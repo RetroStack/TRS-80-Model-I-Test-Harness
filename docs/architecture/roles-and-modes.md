@@ -33,11 +33,45 @@ ceiling from every test that already exists.
 | --- | --- | --- | --- | --- |
 | **Edge connector** (today's default) | Peripheral | Everything the app does now: ROM, DRAM, VRAM, keyboard, cassette, bus integrity | Testing the Z80 itself; anything needing the CPU out of the way | Built and in use |
 | **CPU socket** (Z80 removed) | Master | All of the above, but **immune to the TEST\* flaw**; plus Z80 exerciser tests that cannot exist otherwise; plus `CLK`, which is unreachable elsewhere | Testing the customer's own Z80 - it has been removed | `Arduino_Z80_Hat` exists as KiCad only. Needs assembly **and** a master-mode driver core, which is the real cost |
-| **Expansion Interface, EI detached from the Model I** | Master | EI address decode, FDC registers, RS-232 registers, EI RAM, the real-time clock - all in isolation, with no Model I decode logic to confound results | Anything needing the Model I itself: video, keyboard | Software only, sharing the master-mode core with CPU socket |
-| **Loop-through** (the EI's internal expansion connector) | Peripheral | Whatever the edge connector tests, but through the EI's own buffers - which is exactly how you isolate an EI buffer fault from a mainboard fault | Seeing the raw, unbuffered Model I bus; the EI transceivers are in the way | Connector is real (present in the `Expansion_Interface_C`/`_D` KiCad sources). Needs a cable, not new firmware architecture |
+| **Expansion Interface, EI detached from the Model I** | Master | EI address decode, FDC registers, RS-232 registers, EI RAM, the real-time clock - all in isolation, with no Model I decode logic to confound results | Anything needing the Model I itself: video, keyboard | Master-mode core, **plus the EI's own power supply** - not software only, see below |
+| **Loop-through**, EI Rev C (`J3`) | Peripheral | Whatever the edge connector tests, but through the EI - useful for isolating an EI fault from a mainboard fault | Nothing extra | Rev C's `J3` carries the full bus unbuffered. Needs a cable, not new firmware |
+| **Loop-through**, EI Rev D (`J3`) | **Observe only** | Passive observation of D0-D7 and the unbuffered control lines | **Taking the bus at all.** See the hazard note below | Needs a cable **and** a capability block |
 | **Serial, bus side** (ports 0xE8-0xEB) | Peripheral | TR-1602 UART status, sense switches, baud selection, RX data | Anything at RS-232 line level | Available today and unused. `Model1::readIO`/`writeIO` are implemented but called nowhere in the app |
 | **Serial, wire side** (DB25) | Not on the bus at all | End-to-end loopback through the real UART and its line drivers | Nothing, but 5 V logic cannot touch RS-232 +/-12 V directly | Needs a level shifter - **or** sidestep it entirely with an off-the-shelf DB25 loopback plug and stay on the register side |
 | **Disk connector** (FDC ribbon) | Drive emulation | Nothing with current hardware | Everything, for now | **Out of scope.** Real-time INDEX, STEP, TRACK00, and WRITE-GATE emulation at ~300 RPM is a Gotek/FlashFloppy-class problem - a separate future unit, not an extension of the M1Shield |
+
+### Hazard: loop-through on EI Rev D
+
+**Status: review-sourced, not yet independently confirmed. Treat as true until verified,
+because the conservative action costs nothing.**
+
+The two revisions differ in a way that changes what is electrically safe, not merely what is
+useful:
+
+- **Rev C** passes the Model I bus straight through to `J3`, unbuffered, including
+  `RAS*`/`CAS*`/`MUX`. Loop-through behaves like the edge connector.
+- **Rev D** buffers the address bus and `RD*`/`WR*` outward through `Z44`/`Z45` (74LS244) and
+  `Z30` (74LS243) **with their enables tied to ground - permanently driving Model I to EI**.
+  It also generates `RAS`/`CAS`/`MUX` locally from the Model I's `RAS` via delay line `Z37`,
+  leaving `J3` pins 1, 3 and 16 unconnected.
+
+If that is right, then from `J3` on a Rev D board:
+
+- `readMemory()`, `writeMemory()` and DRAM refresh **cannot work at all**, because they
+  depend entirely on driving `RAS`/`CAS`/`MUX`.
+- `activateTestSignal()` sets the address bus to OUTPUT and drives `RD`/`WR` - **directly
+  into buffer outputs that are permanently enabled.** That is output-versus-output
+  contention on roughly 18 lines.
+
+**Therefore: `EI_LOOPTHROUGH` combined with Rev D must be a hard-blocked combination**, and
+the block belongs in the capability gate below rather than in a menu label. Two consequences:
+
+1. **EI revision becomes a persisted axis**, because the capability matrix depends on it.
+2. It is cheaply auto-detectable: read an EI RAM cell twice, once normally and once with
+   `CAS` deliberately never asserted. Rev D regenerates its own `CAS` and the read succeeds;
+   Rev C depends on the harness's and it fails. One probe, unambiguous.
+
+Verify this against the board before enabling loop-through anywhere.
 
 ## How a test declares where it can run
 
@@ -67,13 +101,137 @@ present, via `ROM::identifyROM()` and the existing checksum path. That distingui
 "attached to a machine that answers" from "attached to a bare EI or to nothing" - which is
 worth surfacing, because it catches the common setup error of a dead or unpowered target.
 
-**Recommendation: operator-selected role, persisted like board revision already is in
-`GlobalsClass`, with ROM presence used as a sanity check** that warns on an obvious
-mismatch. Do not imply six-way auto-detection in the UI.
+**Recommendation: operator-selected role, persisted in EEPROM, with ROM presence used only
+as a sanity check** that warns on an obvious mismatch. Do not imply six-way auto-detection
+in the UI.
+
+**Correction.** An earlier revision of this document said the role would be "persisted like
+board revision already is in `GlobalsClass`". That is false: `boardRevision` is a plain RAM
+member reset to `UNKNOWN` on every power-up (`globals.cpp:9`), and there is **no EEPROM use
+anywhere in the application or the library**. Role persistence would be the first, with no
+existing pattern to copy. See the next section.
 
 Note that `detectBoardRevision()` (`screens/HardwareDetectionConsole.cpp:60-72`) is still
 a stub that always reports `UNKNOWN`. Board revision and harness role are independent
 axes and should not be conflated.
+
+## Selecting, persisting, and validating a role
+
+### Runtime selection, with compile-time trimming - and they are different jobs
+
+Conflating these two is the mistake to avoid:
+
+- **Compile time decides which roles exist in the binary.** `CPU_SOCKET` needs a master-mode
+  HAL that does not exist yet, and a role that cannot execute should not appear in a menu. A
+  stripped build for a multi-unit secondary is another legitimate case.
+- **Runtime decides which of the compiled-in roles is active.** The menu is built by
+  filtering on the compiled set - one mechanism, two purposes, no duplication.
+
+```cpp
+#define ROLE_EDGE_CONNECTOR_ENABLED   1
+#define ROLE_EI_STANDALONE_ENABLED    1
+#define ROLE_EI_LOOPTHROUGH_ENABLED   1
+#define ROLE_CPU_SOCKET_ENABLED       0   // needs the master-mode HAL
+```
+
+**Space is not the reason to reach for a compile flag.** Measured against the current build
+(115,802 B flash, 44.2%; 3,712 B SRAM, 45.3%), the EI work is on the order of 15-20 KB of
+flash against ~140 KB free, and tens of bytes of SRAM against ~4,480 free. Calibration from
+`avr-nm`: `RAMTestSuiteConsole::runAndEvaluate` is 7,756 B, `DiagnosticConsole::_executeOnce`
+4,614 B, a typical screen 800-1,300 B. Say this plainly, because "we might run out of space"
+otherwise invites a premature and awkward decision.
+
+Keep `icRefs[]` tables in PROGMEM rather than `.data`; the existing DRAM array costs SRAM
+today despite its `PROGMEM` qualifier, because the qualifier is on a local.
+
+### Where it goes in the boot flow
+
+Today: logo -> `WelcomeConsole` (auto-forward 5 s) -> `DiagnosticConsole` ->
+`HardwareDetectionConsole` -> `MainMenu`.
+
+**The role must be known before `DiagnosticConsole`**, because that screen asserts `TEST*`
+and drives the bus - precisely what must not happen in a blocked role.
+
+Insert a `RoleConsole` between `WelcomeConsole` and `DiagnosticConsole`, reusing the
+`setAutoForward(true, 5000)` pattern the codebase already uses:
+
+```
+  Harness Role:  EDGE CONNECTOR
+  EI Revision:   Rev D
+  TESTMod fix:   not applied
+
+  Starting in 5 ... press any key to change
+```
+
+- Stored config valid -> 5-second countdown, no friction in the common case.
+- Config absent or invalid -> **no auto-forward**, straight to the menu.
+- Stored role has an unmet safety precondition (loop-through with an unknown EI revision) ->
+  **no auto-forward**, require explicit confirmation.
+
+### EEPROM layout
+
+4 KB, entirely unused today.
+
+```
+0x0000  magic[2]     'M','1'
+0x0002  version      uint8
+0x0003  role         uint8   EDGE_CONNECTOR | EI_STANDALONE | EI_LOOPTHROUGH | CPU_SOCKET
+0x0004  boardRev     uint8   BOARD_REVISION
+0x0005  eiRev        uint8   NONE | REV_C | REV_D | UNKNOWN
+0x0006  dramSizeKB   uint16
+0x0008  unitId       uint8   multi-unit address offset
+0x0009  attachments  uint8   EI_PRESENT | RS232 | PRINTER_LOOPBACK | DRIVE | DISK_IN_DRIVE
+0x000A  flags        uint8   TESTMOD_APPLIED | BUSAK_LEAD_PRESENT
+0x000B  crc8         uint8   over 0x0000..0x000A
+0x0010-0x003F        reserved
+0x0040+              run-all resume state
+```
+
+- Use **`eeprom_update_byte`**, never a blind write, and never on a boot or loop path.
+  Wear is a non-issue for a value a human changes when relocating the unit; an
+  every-boot write would not be.
+- **Put the run-all resume cursor here, not only on SD.** `test-framework.md` requires
+  persist-as-you-go, but SD needs a card present and shares SPI with the display
+  ([constraints.md section 7](../constraints.md#7-spi-is-shared-between-the-display-and-the-sd-card)).
+  Unattended run-all is exactly the mode where a missing card must not lose the run. EEPROM
+  holds the cursor plus a two-bit-per-test verdict bitmap (16 B for 64 tests); SD holds the
+  human-readable report.
+- `TESTMOD_APPLIED` is **operator-declared**, because the harness cannot detect it - BUSAK is
+  not observable without the lead described in
+  [../spikes/reliable-bus-takeover.md](../spikes/reliable-bus-takeover.md). The
+  corruption-rate test is how the declaration gets checked.
+
+### Handling a stale or wrong role - three layers
+
+**Layer 1, structural.** Magic, version and CRC8. Any failure means unconfigured, which
+forces the menu. Covers corruption, first boot, and a firmware upgrade that changed the
+layout.
+
+**Layer 2, plausibility, before the first takeover.** Two cheap non-destructive probes:
+`ROM::identifyROM()` for "a Model I that answers", and a primed differential read of `0x37E0`
+for "an EI that answers".
+
+| Stored role | ROM answers | EI answers | Verdict |
+| --- | --- | --- | --- |
+| EDGE_CONNECTOR | yes | either | consistent |
+| EDGE_CONNECTOR | no | yes | warn - looks like EI standalone |
+| EDGE_CONNECTOR | no | no | warn - nothing is answering |
+| EI_STANDALONE | yes | yes | warn - looks like edge connector with an EI inline |
+| EI_STANDALONE | no | yes | consistent |
+| EI_LOOPTHROUGH | - | - | **indistinguishable** - see layer 3 |
+
+**Never auto-correct.** Present the mismatch and let the operator decide. A silent
+auto-change that *enables* bus driving is strictly worse than a wrong manual setting. And be
+explicit that this layer catches "attached to nothing", not "attached to the wrong position":
+edge connector and loop-through both show a live responding ROM and cannot be told apart by
+any probe proposed so far.
+
+**Layer 3, capability gating - the only layer that protects hardware.** A menu entry prevents
+nothing. Wrap acquisition (see
+[bus-acquisition.md](bus-acquisition.md#scoped-acquisition)) in a guard that consults the
+role's capability mask and **refuses, loudly, when the role says the bus is not drivable**.
+`EI_LOOPTHROUGH` with `eiRev == REV_D` is the hard-blocked case, with an on-screen
+explanation rather than a silent no-op.
 
 ## Multi-unit coordination
 

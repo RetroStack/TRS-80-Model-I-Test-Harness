@@ -31,6 +31,7 @@ to build may depend on an unresolved Spike.** Read it before trusting a document
 | **Ready to build** | Designed against verified code. Can be implemented as written. |
 | **Design ready** | Shape is settled, but some parts need hardware that does not exist yet. |
 | **Living backlog** | An evolving list. Entries are added and re-prioritised freely. |
+| **Schematic-derived, unconfirmed** | Read off a schematic for hardware that has never been powered on. Structurally sound, but not one claim has been observed on a working board. |
 | **Spike** | Research. Has an explicit go/no-go gate that must be passed before committing effort. |
 
 ## The documents
@@ -39,7 +40,11 @@ to build may depend on an unresolved Spike.** Read it before trusting a document
 | --- | --- | --- |
 | [constraints.md](constraints.md) | Binding | Hardware and toolchain invariants every change must respect. **Read this first.** |
 | [architecture/test-framework.md](architecture/test-framework.md) | Ready to build | The test registry, result model, and orchestrator that unify boot diagnostics, single-test selection, and run-all. |
-| [architecture/roles-and-modes.md](architecture/roles-and-modes.md) | Design ready | Physical positions the harness can occupy, capability gating, and the multi-unit coordination spec. |
+| [architecture/bus-acquisition.md](architecture/bus-acquisition.md) | Ready to build | Bus ownership as a scoped, verified, accounted resource - and why the acquisition count dominates run reliability. |
+| [architecture/roles-and-modes.md](architecture/roles-and-modes.md) | Design ready | Physical positions the harness can occupy, capability gating, role selection and persistence, and the multi-unit coordination spec. |
+| [reference/expansion-interface.md](reference/expansion-interface.md) | Schematic-derived, unconfirmed | Expansion Interface hardware reference: address decode, IC designators, bit-to-IC maps, connectors. |
+| [architecture/ei-test-design.md](architecture/ei-test-design.md) | Schematic-derived, unconfirmed | Test designs for EI RAM, the floppy controller, the real-time clock, the printer port, and RS-232. |
+| [spikes/reliable-bus-takeover.md](spikes/reliable-bus-takeover.md) | Spike | Whether the TEST\* flaw can be worked around without the hardware fix. Answers the screen-printer question. |
 | [test-catalog.md](test-catalog.md) | Living backlog | Test opportunities across address decode, Expansion Interface, Z80 exercising, and signal/timing. |
 | [spikes/program-injection.md](spikes/program-injection.md) | Spike | Loading programs from SD into the machine, by cassette replay and by direct bus write. |
 
