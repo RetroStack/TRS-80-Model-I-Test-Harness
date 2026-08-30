@@ -21,6 +21,11 @@ right, and something else breaks. Read this before designing anything new.
 - [11. New .cpp files must be registered twice](#11-new-cpp-files-must-be-registered-twice)
 - [12. The two cassette APIs are electrically disjoint](#12-the-two-cassette-apis-are-electrically-disjoint)
 - [13. Things that simply are not reachable](#13-things-that-simply-are-not-reachable)
+- [14. Writing 0x37EC issues a floppy command](#14-writing-0x37ec-issues-a-floppy-command---it-is-not-a-register-write)
+- [15. Reading 0x37E0 has a side effect](#15-reading-0x37e0-has-a-side-effect)
+- [16. readIO() has no settle delay](#16-readio-has-no-settle-delay)
+- [17. asmWait() truncates above 255](#17-asmwait-truncates-above-255)
+- [18. The harness destroys the target's software state](#18-the-harness-destroys-the-targets-software-state)
 
 ## 1. The TEST\* bus-takeover flaw
 
@@ -136,9 +141,25 @@ The Mega's three spare UARTs are all consumed by bus signals. From
 
 Only `Serial` (USB, pins 0/1) is available, and it is used for logging at 115200 baud.
 
-Free pins are **5, 6, 7, 17, 20 (SDA), 21 (SCL), 53**. Of these only pin 53 has a
+Free pins are **7, 17, 20 (SDA), 21 (SCL), 53**. Of these only pin 53 has a
 pin-change interrupt, which effectively rules out `SoftwareSerial` receive elsewhere.
 I2C is free and `Wire` is already linked into the build.
+
+**Correction: Mega pins 5 and 6 are NOT free - they are tied to the Model I's ground.**
+An earlier revision of this document listed them as free. The shield schematic labels them
+`UNUSED1` and `UNUSED2`, which describes only the *Arduino* side; on
+`Arduino_Mega_Shield/Shield/TRS80_Model_I_Arduino_Mega_Shield.kicad_pcb` the corresponding
+pads are on the `GND` net:
+
+```
+J1 pad 30 -> GND      (UNUSED1, Mega pin 5)
+J1 pad 38 -> GND      (UNUSED2, Mega pin 6)
+```
+
+The shield's J1 maps odd n to Model I edge pin n+1 and even n to n-1, so pads 30 and 38
+land on Model I edge pins 29 and 37 - both grounds, and that routing is correct.
+**Configuring pin 5 or 6 as an output and driving it high shorts to ground.** Do not use
+them, and do not treat a label containing "UNUSED" as evidence that a pin is available.
 
 ## 7. SPI is shared between the display and the SD card
 
@@ -271,3 +292,81 @@ three times**. `Model1.cpp:132` documents it - "memory space is shadowed from 0x
 
 A naive aliasing detector will report every legitimate mirror as a decoder fault. The
 expected shadow map has to be encoded in the test.
+
+The Expansion Interface adds a second case of the same kind: **A4 is not decoded at block
+level**, so `0x37F0-0x37FF` mirrors `0x37E0-0x37EF`. And because A0 and A1 are not decoded
+at block level either, `0x37E0`, `0x37E1`, `0x37E2` and `0x37E3` are the same register -
+so reading *any* of them has the side effect in section 15 below. See
+[reference/expansion-interface.md](reference/expansion-interface.md).
+
+## 14. Writing 0x37EC issues a floppy command - it is not a register write
+
+**This one can destroy a disk.** `0x37EC` is the WD1771's command register. A walking-ones
+or walking-zeros pattern written across it does not test a latch; it issues a sequence of
+real commands - Restore, Seek, Read Sector, Write Sector, and at `0xF0` **Write Track**,
+which formats the disk in the drive.
+
+Rules, not suggestions:
+
+- **Never include a write to 0x37EC in a register walk.** Walk `0x37ED` (track),
+  `0x37EE` (sector) and `0x37EF` (data) instead - those are plain registers.
+- The only command the suite may issue unconditionally is **Force Interrupt (0xD0)**,
+  which stops activity rather than starting it.
+- Anything that steps the head is gated on an operator-declared "no disk in drive", and
+  the default when that is unknown is **blocked**, not permitted.
+
+## 15. Reading 0x37E0 has a side effect
+
+On the Expansion Interface, reading `0x37E0` **clears the real-time-clock interrupt
+latch**. The read's rising edge clocks the second flip-flop with D tied low.
+
+Consequences for test design:
+
+- **The 40 Hz tick rate cannot be measured by polling 0x37E0** - every poll clears the
+  thing being measured. Observe `INT*` directly instead.
+- Because A0/A1/A4 are not decoded (section 13 above), `0x37E1`, `0x37E2`, `0x37E3` and the
+  `0x37F0` mirrors clear it too.
+- The floppy controller's interrupt is wired-OR onto the same `INT*` line, so a stuck FDC
+  interrupt makes any RTC measurement meaningless. Clear the FDC first.
+
+## 16. `readIO()` has no settle delay
+
+`Model1::readIO()` asserts `IN*`, `MUX` and `CAS` and then reads the data bus
+**immediately**, while `readMemory()` waits `asmWait(3)` (772 ns) at the same point
+(`Model1.cpp:323`). At 16 MHz the read happens within roughly 125 ns of `IN*` going low.
+
+No screen in the application has ever called `readIO`/`writeIO`, so this is unproven code
+on the critical path for all RS-232 and port work. **A perfectly good board can look dead.**
+Verify the settle timing before concluding a port test failure is a hardware fault.
+
+Related and harmless, but worth recording so nobody debugs it later:
+`Model1::writeIO()` calls `_addressBus.writeMemoryAddress()` rather than `writeIOAddress()`.
+Both write the full 16-bit value, so behaviour is identical today.
+
+## 17. `asmWait()` truncates above 255
+
+`asmWait(uint16_t wait)` (`utils.cpp:78-91`) loads its argument with `mov r16,%0` - an
+**8-bit** register move. Values above 255 silently become `wait & 0xFF`.
+
+The practical consequence: **"wait longer to be safe" stops working above `asmWait(255)`**
+(~64 us), and does so without any warning. Any settling delay beyond that must use the
+nested-counter variant or `delayMicroseconds()`. This matters directly to any
+quiescence-gating or WAIT-stall experiment - see
+[spikes/reliable-bus-takeover.md](spikes/reliable-bus-takeover.md).
+
+## 18. The harness destroys the target's software state
+
+Taking the bus does not preserve what the machine was doing, and the harness has no way to
+put it back:
+
+- Memory tests overwrite RAM by design.
+- Expansion Interface tests clock the drive-select latch, fire printer strobes, and clear
+  RTC interrupts.
+- `SYS_RES*` is read-only (section 13), so **the harness cannot even reset the machine** to a
+  known state afterwards.
+
+State it plainly in any operator-facing text: a test run leaves the Model I in an undefined
+state and the operator should power-cycle afterwards. No test may claim to be
+non-destructive to running software. The corollary for validity checking is that the useful
+canary is a **takeover-validity** check against unchanging ROM, not an attempt to preserve
+target RAM.
