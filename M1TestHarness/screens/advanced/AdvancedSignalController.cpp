@@ -59,7 +59,9 @@ void AdvancedSignalController::end() {
   if (_isActive) {
     _isActive = false;
 
-    // Restart Model1 to allow it to control signals again
+    // Restart Model1 to allow it to control signals again.
+    // Deliberately begin() and not begin(2) - see DiagnosticConsole::close():
+    // begin(2) would overwrite the refresh period set in setup().
     Model1.begin();
 
     Globals.logger.infoF(F("AdvancedSignalController stopped"));

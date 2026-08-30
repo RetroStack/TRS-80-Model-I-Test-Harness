@@ -35,17 +35,31 @@ void CassetteSongPlayerMenu::playSong(int songIndex) {
     Globals.logger.infoF(F("Playing song: %s"), _songs[songIndex].name);
 
     // Activate test signal for cassette operations
-    Model1.deactivateMemoryRefresh();
     Model1.activateTestSignal();
+
+    // Refresh has to be OFF for the duration of the song, and the disarm must
+    // come AFTER activateTestSignal() - that call re-arms refresh
+    // unconditionally, which is why disarming before it had no effect.
+    //
+    // Cassette::play() times half-periods with delayMicroseconds(), a
+    // cycle-counted busy loop. With the refresh ISR running, every note plays
+    // flat and the song runs long, so refresh and correct pitch are mutually
+    // exclusive here. Pitch wins: this is a play-a-tune feature, not a
+    // diagnostic, and the Model I's DRAM contents are already not preserved
+    // across it.
+    Model1.deactivateMemoryRefresh();
     Globals.logger.infoF(F("Test signal activated for song playback"));
 
     // Play the song using PROGMEM-aware function (this is blocking - will return when complete)
     Globals.cassette.playSongPGM(_songs[songIndex].melody, _songs[songIndex].durations,
                                  _songs[songIndex].length, _songs[songIndex].tempo);
 
-    // Deactivate test signal after playback
+    // Deactivate test signal after playback. Do NOT call
+    // activateMemoryRefresh() here: deactivateTestSignal() has already
+    // disarmed refresh, and re-arming it with TEST released leaves the ISR
+    // running with nothing to turn it off, permanently slowing the whole
+    // harness. activateTestSignal() re-arms it correctly next time.
     Model1.deactivateTestSignal();
-    Model1.activateMemoryRefresh();
     Globals.logger.infoF(F("Test signal deactivated after song playback"));
 
     Globals.logger.infoF(F("%s playback complete"), _songs[songIndex].name);

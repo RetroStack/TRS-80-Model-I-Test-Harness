@@ -62,7 +62,24 @@
 void setup() {
   Serial.begin(115200);
 
-  Model1.begin(-1);  // Setup Timer 2
+  // Timer 2 drives DRAM refresh through ISR(TIMER2_COMPA_vect) below.
+  // This was begin(-1) - "no refresh" - so the ISR was unreachable code and
+  // every TEST-asserted operation ran on unrefreshed DRAM. The retention
+  // test failed on healthy hardware as a result.
+  Model1.begin(2);
+
+  // Slow the refresh down. The library's default (CTC_TRIGGER = 89, prescaler
+  // 1) gives a 90-cycle period against a ~71-cycle ISR - 79% of the CPU, so
+  // everything interruptible runs 4.7x slower whenever TEST is asserted.
+  //
+  // DRAM needs 128 rows refreshed every 2ms. At OCR2A = 200 a full sweep
+  // takes 128 * 201 * 62.5ns = 1.61ms, still inside spec, for 35% CPU. The
+  // library's own sizing comment puts the minimum at 124, so this is
+  // conservative.
+  //
+  // Must be set AFTER begin(2), which writes OCR2A = CTC_TRIGGER itself.
+  OCR2A = 200;
+
   M1Shield.begin(displayProvider);
 
   // Optionally enable joystick input for menus
@@ -78,6 +95,17 @@ void setup() {
   M1Shield.setScreen(new WelcomeConsole());
 }
 
+// DRAM refresh. Armed and disarmed automatically by
+// Model1.activateTestSignal() / deactivateTestSignal(), so it only runs while
+// this harness owns the bus.
+//
+// WARNING: Timer 2 output-compare A is also Mega pin 10, the blue channel of
+// the shield's RGB LED. M1Shield::setLEDColor(r, g, b) calls analogWrite() on
+// that pin, and any value other than 0 or 255 writes OCR2A - silently
+// reprogramming the refresh period set in setup(). Every call site currently
+// uses the LEDColor enum overload, whose cases only ever pass 0 or 255, and
+// analogWrite short-circuits those to digitalWrite without touching the
+// timer. Do not introduce an intermediate-value call.
 ISR(TIMER2_COMPA_vect) {
   Model1.nextUpdate();
 }

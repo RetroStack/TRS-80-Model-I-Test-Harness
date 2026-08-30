@@ -45,7 +45,13 @@ void DiagnosticConsole::close() {
   // Turn off any indicator for now
   M1Shield.setLEDColor(COLOR_OFF);
 
-  // Restart Model1 when leaving diagnostic screen
+  // Restart Model1 when leaving diagnostic screen.
+  //
+  // Deliberately begin() and not begin(2): begin(2) re-runs
+  // _setupMemoryRefreshTimer2(), which overwrites OCR2A with the library
+  // default and would undo the slower refresh period set in setup().
+  // begin(-1) leaves _timer and the Timer 2 registers alone, so refresh
+  // re-arms correctly on the next activateTestSignal().
   Model1.begin();
 
   // Call parent implementation
