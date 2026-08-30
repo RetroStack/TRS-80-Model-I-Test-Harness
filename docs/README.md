@@ -1,0 +1,78 @@
+# TRS-80 Model I Test Harness - Design Documentation
+
+Design notes for where this harness is going. These are working documents, not a
+specification: the harness is under active development and breaking changes are
+expected (see the top-level `README.md`).
+
+## Why these documents exist
+
+The harness today is a linear pipeline - `WelcomeConsole` -> `DiagnosticConsole` ->
+`HardwareDetectionConsole` -> `MainMenu` - after which every test is reached by hand.
+That structure cannot express three things we want:
+
+1. Run a chosen individual test, on demand.
+2. Run everything in one pass and produce a single report.
+3. Know where the harness is physically plugged in, and cooperate with other units.
+
+All three are blocked by the same missing abstraction: there is no first-class notion
+of "a test" that exists independently of the screen that draws it. `struct
+TestSuiteResult` in `M1TestHarness/screens/RAMTestSuiteConsole.h:11` is the fossil of
+an earlier attempt - it is declared and never instantiated, because there is nowhere
+for a result to go once a screen closes.
+
+## Maturity legend
+
+Each document carries a maturity tag. The tag is load-bearing: **nothing tagged Ready
+to build may depend on an unresolved Spike.** Read it before trusting a document.
+
+| Tag | Meaning |
+| --- | --- |
+| **Binding** | Established facts about the hardware and toolchain. Violating these breaks things silently. |
+| **Ready to build** | Designed against verified code. Can be implemented as written. |
+| **Design ready** | Shape is settled, but some parts need hardware that does not exist yet. |
+| **Living backlog** | An evolving list. Entries are added and re-prioritised freely. |
+| **Spike** | Research. Has an explicit go/no-go gate that must be passed before committing effort. |
+
+## The documents
+
+| Document | Maturity | What it covers |
+| --- | --- | --- |
+| [constraints.md](constraints.md) | Binding | Hardware and toolchain invariants every change must respect. **Read this first.** |
+| [architecture/test-framework.md](architecture/test-framework.md) | Ready to build | The test registry, result model, and orchestrator that unify boot diagnostics, single-test selection, and run-all. |
+| [architecture/roles-and-modes.md](architecture/roles-and-modes.md) | Design ready | Physical positions the harness can occupy, capability gating, and the multi-unit coordination spec. |
+| [test-catalog.md](test-catalog.md) | Living backlog | Test opportunities across address decode, Expansion Interface, Z80 exercising, and signal/timing. |
+| [spikes/program-injection.md](spikes/program-injection.md) | Spike | Loading programs from SD into the machine, by cassette replay and by direct bus write. |
+
+## Reading order
+
+- **Adding a test?** `constraints.md`, then `architecture/test-framework.md`, then find
+  or add your entry in `test-catalog.md`.
+- **Working on hardware or a new plug position?** `architecture/roles-and-modes.md`.
+- **Touching anything timing-sensitive, the LED, or `Model1.begin()`?**
+  `constraints.md` - several of its entries describe traps already present in the tree.
+
+## Current state, in one page
+
+Verified against the tree at the time of writing.
+
+**Platform.** Arduino Mega 2560 plus the M1Shield, into the Model I 40-pin expansion
+edge connector. Build is 115,802 bytes flash (44.2%) and 3,712 bytes SRAM (45.3%).
+Flash is comfortable; **SRAM is the binding constraint.**
+
+**Bus access.** `TEST*` is the only bus-takeover primitive. There is no
+BUSRQ/BUSAK/HALT/RFSH/CLK access anywhere in the library. See `constraints.md` for why
+this matters far more than it first appears.
+
+**What exists.** Bus verification (`DiagnosticConsole`), 19 memory-test algorithms with
+failing-bit-to-IC mapping (`RAMTestSuiteConsole`, reused by DRAM and VRAM), ROM
+checksums and identification, a full 64x16 video mirror, a keyboard matrix tester,
+content viewers, and a manual signal generator plus oscilloscope.
+
+**What does not exist.** Any cross-subsystem result, any run-all, any port I/O in the
+application (`Model1::readIO`/`writeIO` are implemented but called nowhere), any
+Expansion Interface support, any SD card use, any CAS or CMD parsing, and any FDC code.
+
+**Known-dormant code.** The cassette test suite is complete but hard-disabled in its
+menu. `verifyUnifiedCrosstalk()` is implemented but commented out at its call site. The
+`include/` tree is dead and not compiled - but it holds the only RS-232 register decode
+in the repository, which is worth porting rather than deleting.
