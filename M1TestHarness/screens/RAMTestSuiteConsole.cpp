@@ -40,17 +40,24 @@ TestResult RAMTestSuiteConsole::runRepeatedWriteTest(uint16_t start, uint16_t le
   setTextColor(0x07FF, 0x0000);  // Cyan
   print(F("Repeated Write Test"));
   setTextColor(0xFFFF, 0x0000);  // White
+  if (toggleStart) {
+    print(F("(normal)"));
+  } else {
+    print(F("(inverted)"));
+  }
+
+  const uint8_t pattern = toggleStart ? 0x55 : 0xAA;
 
   print(F("."));
   for (uint16_t i = 0; i < length; i++) {
     for (uint16_t j = 0; j < 5; j++) {
-      Model1.writeMemory(start + i, 0x55);
+      Model1.writeMemory(start + i, pattern);
     }
   }
   print(F("."));
   for (uint16_t i = 0; i < length; i++) {
     data = Model1.readMemory(start + i);
-    uint8_t diff = data ^ 0x55;
+    uint8_t diff = data ^ pattern;
     UPDATE_ERRORS(diff);
   }
   println();
@@ -66,17 +73,30 @@ TestResult RAMTestSuiteConsole::runRepeatedReadTest(uint16_t start, uint16_t len
   setTextColor(0x07FF, 0x0000);  // Cyan
   print(F("Repeated Read Test"));
   setTextColor(0xFFFF, 0x0000);  // White
+  if (toggleStart) {
+    print(F("(normal)"));
+  } else {
+    print(F("(inverted)"));
+  }
+
+  const uint8_t pattern = toggleStart ? 0x55 : 0xAA;
 
   print(F("."));
   for (uint16_t i = 0; i < length; i++) {
-    Model1.writeMemory(start + i, 0x55);
+    Model1.writeMemory(start + i, pattern);
   }
   print(F("."));
   for (uint16_t i = 0; i < length; i++) {
+    // Accumulate mismatches across all five reads, not just the last one:
+    // a read-disturb fault can show up on any repetition, and only the
+    // final value used to be compared. OR-ing the differences keeps one
+    // bad cell worth one error, so the count stays comparable with the
+    // other tests in the suite.
+    uint8_t diff = 0;
     for (uint16_t j = 0; j < 5; j++) {
       data = Model1.readMemory(start + i);
+      diff |= data ^ pattern;
     }
-    uint8_t diff = data ^ 0x55;
     UPDATE_ERRORS(diff);
   }
   println();
@@ -192,11 +212,18 @@ TestResult RAMTestSuiteConsole::runMarchCTest(uint16_t start, uint16_t length) {
   print(F("March C- Test"));
   setTextColor(0xFFFF, 0x0000);  // White
 
+  // Standard March C-: {w0; UP(r0,w1); UP(r1,w0); DOWN(r0,w1); DOWN(r1,w0); r0}
+  // The descending loops must use a signed type wide enough for `length`:
+  // with length = 49152 an int16_t counter starts at -16385 and the loop
+  // body never executes.
+
+  // Element 1: write 0
   print(F("."));
   for (uint16_t i = 0; i < length; i++) {
     Model1.writeMemory(start + i, 0x00);
   }
 
+  // Element 2: ascending read 0, write 1
   print(F("."));
   for (uint16_t i = 0; i < length; i++) {
     data = Model1.readMemory(start + i);
@@ -205,16 +232,38 @@ TestResult RAMTestSuiteConsole::runMarchCTest(uint16_t start, uint16_t length) {
     Model1.writeMemory(start + i, 0xFF);
   }
 
+  // Element 3: ascending read 1, write 0
   print(F("."));
-  for (int16_t i = length - 1; i >= 0; i--) {
+  for (uint16_t i = 0; i < length; i++) {
     data = Model1.readMemory(start + i);
     uint8_t diff = data ^ 0xFF;
     UPDATE_ERRORS(diff);
     Model1.writeMemory(start + i, 0x00);
   }
 
+  // Element 4: descending read 0, write 1
+  // Detects an idempotent coupling fault whose victim sits at a lower
+  // address than its aggressor - the case no other element covers.
   print(F("."));
-  for (int16_t i = length - 1; i >= 0; i--) {
+  for (int32_t i = length - 1; i >= 0; i--) {
+    data = Model1.readMemory(start + i);
+    uint8_t diff = data ^ 0x00;
+    UPDATE_ERRORS(diff);
+    Model1.writeMemory(start + i, 0xFF);
+  }
+
+  // Element 5: descending read 1, write 0
+  print(F("."));
+  for (int32_t i = length - 1; i >= 0; i--) {
+    data = Model1.readMemory(start + i);
+    uint8_t diff = data ^ 0xFF;
+    UPDATE_ERRORS(diff);
+    Model1.writeMemory(start + i, 0x00);
+  }
+
+  // Element 6: read 0
+  print(F("."));
+  for (uint16_t i = 0; i < length; i++) {
     data = Model1.readMemory(start + i);
     uint8_t diff = data ^ 0x00;
     UPDATE_ERRORS(diff);
@@ -328,7 +377,7 @@ TestResult RAMTestSuiteConsole::runMarchSSTest(uint16_t start, uint16_t length) 
 
   // Phase 3: Down read 1, write 0
   print(F("."));
-  for (int16_t i = length - 1; i >= 0; i--) {
+  for (int32_t i = length - 1; i >= 0; i--) {
     data = Model1.readMemory(start + i);
     uint8_t diff = data ^ 0xFF;
     UPDATE_ERRORS(diff);
@@ -337,7 +386,7 @@ TestResult RAMTestSuiteConsole::runMarchSSTest(uint16_t start, uint16_t length) 
 
   // Phase 4: Down read 0, write 1
   print(F("."));
-  for (int16_t i = length - 1; i >= 0; i--) {
+  for (int32_t i = length - 1; i >= 0; i--) {
     data = Model1.readMemory(start + i);
     uint8_t diff = data ^ 0x00;
     UPDATE_ERRORS(diff);
@@ -373,33 +422,78 @@ TestResult RAMTestSuiteConsole::runMarchLATest(uint16_t start, uint16_t length) 
   print(F("March LA Test"));
   setTextColor(0xFFFF, 0x0000);  // White
 
-  // Phase 1: Up write 0
+  // Standard March LA:
+  //   {w0; UP(r0,w1,w0,w1,r1); UP(r1,w0,w1,w0,r0);
+  //        DOWN(r0,w1,w0,w1,r1); DOWN(r1,w0,w1,w0,r0); r0}
+  // The five-operation elements are what distinguish LA from March C-:
+  // the w-w-w burst between the two reads detects linked faults that a
+  // single write per cell cannot.
+
+  // Element 1: write 0
   print(F("."));
   for (uint16_t i = 0; i < length; i++) {
     Model1.writeMemory(start + i, 0x00);
   }
 
-  // Phase 2: Up read 0, write 1
+  // Element 2: ascending (r0,w1,w0,w1,r1) - leaves 1
   print(F("."));
   for (uint16_t i = 0; i < length; i++) {
     data = Model1.readMemory(start + i);
     uint8_t diff = data ^ 0x00;
     UPDATE_ERRORS(diff);
     Model1.writeMemory(start + i, 0xFF);
+    Model1.writeMemory(start + i, 0x00);
+    Model1.writeMemory(start + i, 0xFF);
+    data = Model1.readMemory(start + i);
+    diff = data ^ 0xFF;
+    UPDATE_ERRORS(diff);
   }
 
-  // Phase 3: Down read 1, write 0
+  // Element 3: ascending (r1,w0,w1,w0,r0) - leaves 0
+  print(F("."));
+  for (uint16_t i = 0; i < length; i++) {
+    data = Model1.readMemory(start + i);
+    uint8_t diff = data ^ 0xFF;
+    UPDATE_ERRORS(diff);
+    Model1.writeMemory(start + i, 0x00);
+    Model1.writeMemory(start + i, 0xFF);
+    Model1.writeMemory(start + i, 0x00);
+    data = Model1.readMemory(start + i);
+    diff = data ^ 0x00;
+    UPDATE_ERRORS(diff);
+  }
+
+  // Element 4: descending (r0,w1,w0,w1,r1) - leaves 1
+  print(F("."));
+  for (int32_t i = length - 1; i >= 0; i--) {
+    data = Model1.readMemory(start + i);
+    uint8_t diff = data ^ 0x00;
+    UPDATE_ERRORS(diff);
+    Model1.writeMemory(start + i, 0xFF);
+    Model1.writeMemory(start + i, 0x00);
+    Model1.writeMemory(start + i, 0xFF);
+    data = Model1.readMemory(start + i);
+    diff = data ^ 0xFF;
+    UPDATE_ERRORS(diff);
+  }
+
+  // Element 5: descending (r1,w0,w1,w0,r0) - leaves 0
   print(F("."));
   for (int32_t i = length - 1; i >= 0; i--) {
     data = Model1.readMemory(start + i);
     uint8_t diff = data ^ 0xFF;
     UPDATE_ERRORS(diff);
     Model1.writeMemory(start + i, 0x00);
+    Model1.writeMemory(start + i, 0xFF);
+    Model1.writeMemory(start + i, 0x00);
+    data = Model1.readMemory(start + i);
+    diff = data ^ 0x00;
+    UPDATE_ERRORS(diff);
   }
 
-  // Phase 4: Down read 0
+  // Element 6: read 0
   print(F("."));
-  for (int32_t i = length - 1; i >= 0; i--) {
+  for (uint16_t i = 0; i < length; i++) {
     data = Model1.readMemory(start + i);
     uint8_t diff = data ^ 0x00;
     UPDATE_ERRORS(diff);
@@ -455,17 +549,25 @@ TestResult RAMTestSuiteConsole::runAddressUniquenessTest(uint16_t start, uint16_
   print(F(")"));
   setTextColor(0xFFFF, 0x0000);  // White
 
+  // Fold the high byte of the offset into the value. Using only (i & 0xFF)
+  // makes the pattern repeat every 256 bytes, so an address-decode fault on
+  // any of A8-A15 stores the same value at both aliased offsets and the
+  // verify pass cannot see it. XOR-ing the two halves keeps the value a
+  // bijection over 0..255 within each 256-byte block - so no coverage is
+  // lost - while making offsets that differ only in the high byte differ in
+  // the stored value.
+
   // Phase 1: Write unique XOR pattern
   print(F("."));
   for (uint16_t i = 0; i < length; i++) {
-    uint8_t value = ((uint8_t)(i & 0xFF)) ^ pattern;
+    uint8_t value = ((uint8_t)(i ^ (i >> 8))) ^ pattern;
     Model1.writeMemory(start + i, value);
   }
 
   // Phase 2: Verify
   print(F("."));
   for (uint16_t i = 0; i < length; i++) {
-    uint8_t expected = ((uint8_t)(i & 0xFF)) ^ pattern;
+    uint8_t expected = ((uint8_t)(i ^ (i >> 8))) ^ pattern;
     data = Model1.readMemory(start + i);
     uint8_t diff = data ^ expected;
     UPDATE_ERRORS(diff);
@@ -561,7 +663,11 @@ void RAMTestSuiteConsole::runAndEvaluate(uint16_t start, uint16_t length,
     totalBitErrors[b] += tempResult.bitErrors[b];
 
   setProgressValue(60);
-  tempResult = runMovingInversionTest(start, length, random(0, 255));
+  // Was random(0, 255): with no randomSeed() anywhere in the tree this
+  // produced the same fixed value on every boot, and never 0xFF. A third
+  // fixed pattern is both reproducible and genuinely distinct from the
+  // 0x00 and 0x55 runs above.
+  tempResult = runMovingInversionTest(start, length, 0xAA);
   totalErrorsOverall += tempResult.totalErrors;
   for (uint8_t b = 0; b < 8; b++)
     totalBitErrors[b] += tempResult.bitErrors[b];
