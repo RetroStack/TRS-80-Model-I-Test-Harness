@@ -14,7 +14,9 @@ void AboutConsole::_executeOnce() {
   // Display information about the test harness
   println(F("TRS-80 Model 1 Test Harness"));
   print(F("Version: "));
-  println(GlobalsClass::VERSION);
+  // VERSION lives in PROGMEM. Passing it to Print::println(const char*)
+  // dereferences the flash offset as a RAM address and prints garbage.
+  println(reinterpret_cast<const __FlashStringHelper *>(GlobalsClass::VERSION));
   println();
   println(F("Developed by:"));
   println(F(" Ven Reddy, Marcel Erz (RetroStack)"));
@@ -45,11 +47,16 @@ void AboutConsole::_executeOnce() {
 }
 
 int AboutConsole::_freeMemory() {
+  // Gap between the top of the heap and the current stack pointer.
+  // avr-libc declares __heap_start as `char` (the linker symbol's address is
+  // what matters) and __brkval as `char *`; declaring __heap_start as
+  // `char *` here read the first bytes of the heap as a pointer instead of
+  // taking its address.
   char top;
-  extern char *__heap_start;
+  extern char __heap_start;
   extern char *__brkval;
 
-  return &top - (__brkval ? __brkval : __heap_start);
+  return &top - (__brkval ? __brkval : &__heap_start);
 }
 
 Screen *AboutConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {

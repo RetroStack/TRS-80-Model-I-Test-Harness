@@ -68,10 +68,11 @@ const __FlashStringHelper* MainMenu::_getMenuItemConfigValueF(uint8_t index) {
 }
 
 bool MainMenu::_isMenuItemEnabled(uint8_t index) const {
-  switch (index) {
-    case 1:          // One-Step Tests
-      return false;  // One-Step Tests is not enabled for now
-    default:
-      return true;
-  }
+  // Index 1 used to be disabled with the comment "One-Step Tests", but there
+  // is no such item - index 1 is "Hardware Detection", and case 1 of
+  // _getSelectedMenuItemScreen returns a working HardwareDetectionConsole.
+  // The disable was left behind by a rename, so detection was unreachable
+  // from this menu and could only ever run once, at boot, via
+  // DiagnosticConsole. Every item here is implemented.
+  return true;
 }

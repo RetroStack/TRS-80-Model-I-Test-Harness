@@ -9,6 +9,7 @@
 #include <M1Shield.h>
 #include <Model1.h>
 
+#include "../../globals.h"
 #include "./VideoMenu.h"
 
 // ============================================================================
@@ -293,6 +294,11 @@ M1Terminal::M1Terminal() : ContentScreen() {
   _horizontalScrollOffset = 0;  // Start with no horizontal scroll
   _verticalScrollOffset = 0;    // Start with no vertical scroll
 
+  // Both 1KB buffers were left uninitialised, so the first render diffed
+  // against whatever the heap happened to contain.
+  memset(_bufferedVidMem, 0, sizeof(_bufferedVidMem));
+  memset(_writtenVidMem, 0, sizeof(_writtenVidMem));
+
   // Initialize display state
   _model1VideoLoadTime = 0;  // Model1 content not yet loaded
   _redrawIndex = -1;         // No redraw in progress
@@ -390,9 +396,10 @@ uint8_t M1Terminal::_getPixelLine(uint8_t charIndex, uint8_t graphicIndex, uint8
  * @param terminalX Character column position (0-63)
  * @param terminalY Character row position (0-15)
  * @param currentCharIndex New character code to display (0-255)
- * @param previousCharIndex Previous character code for comparison (0-255, or 255 for force)
+ * @param previousCharIndex Previous character code for comparison (0-255)
  *
- * @note previousCharIndex of 255 forces a complete redraw (no previous data)
+ * @note A forced full redraw is driven by _redrawIndex in _updatePixelLine(),
+ *       not by an in-band value here.
  * @note Uses graphics repetition: each of 3 base lines repeated 4 times
  * @note GFX batch writing optimizes display communication
  */
@@ -413,10 +420,13 @@ void M1Terminal::_updateXY(uint16_t terminalX, uint16_t terminalY, uint8_t curre
       // Extract pixel patterns for current and previous characters
       uint8_t currentPixelLine =
           _getPixelLine(currentCharIndex, currentGraphicIndex, charY, graphicY);
+      // 255 used to be treated as a "no previous data" sentinel here, but
+      // 0xFF is a legitimate TRS-80 graphics character (all cells set), so a
+      // cell that genuinely held 0xFF diffed against a blank line and left
+      // stale pixels behind. No caller ever passed it as a sentinel, and
+      // forced redraws already go through _redrawIndex in _updatePixelLine().
       uint8_t previousPixelLine =
-          previousCharIndex == 255
-              ? 0
-              : _getPixelLine(previousCharIndex, previousGraphicIndex, charY, graphicY);
+          _getPixelLine(previousCharIndex, previousGraphicIndex, charY, graphicY);
 
       // Update this scanline with differential rendering
       _updatePixelLine(gfx, currentPixelLine, previousPixelLine, terminalX, terminalY, charY);
@@ -483,11 +493,23 @@ void M1Terminal::_updatePixelLine(Adafruit_GFX &gfx, uint8_t currentPixelLine,
   uint16_t fgColor = M1Shield.convertColor(TERMINAL_COLOR_FG);
   uint16_t bgColor = M1Shield.convertColor(TERMINAL_COLOR_BG);
 
+  // Vertical bounds are the same for every pixel in this scanline, so test
+  // once rather than six times. Note `<`, not `<=`: for a content area of
+  // height H the valid rows are 0..H-1.
+  const int16_t rowY = terminalY + (int16_t)y;
+  if (rowY < 0 || rowY >= (int16_t)_contentHeight) {
+    return;
+  }
+
   // Process all 6 pixels in this scanline
   for (int16_t x = 0; x < CHAR_WIDTH; x++) {
-    // Verify pixel is within content area bounds
-    if (terminalX >= 0 && static_cast<uint16_t>(terminalX + x) <= _contentWidth && terminalY >= 0 &&
-        static_cast<uint16_t>(terminalY + y) <= _contentHeight) {
+    // Signed comparison, so a character scrolled partly off the left edge
+    // still draws the columns that ARE visible. The old guard required
+    // terminalX >= 0 for the whole character, which dropped left-clipped
+    // characters entirely even though _updateNext() deliberately passes them
+    // in (it admits terminalX >= -CHAR_WIDTH).
+    const int16_t colX = terminalX + x;
+    if (colX >= 0 && colX < (int16_t)_contentWidth) {
       // Extract current and previous pixel states (MSB = leftmost)
       bool hasPixel = (currentPixelLine & 0x80);
       bool wasPixel = (previousPixelLine & 0x80);
@@ -496,11 +518,13 @@ void M1Terminal::_updatePixelLine(Adafruit_GFX &gfx, uint8_t currentPixelLine,
       if (_redrawIndex != -1 || (hasPixel != wasPixel)) {
         gfx.writePixel(xCoord + x, yCoord, hasPixel ? fgColor : bgColor);
       }
-
-      // Shift to next pixel bit (left to right processing)
-      currentPixelLine <<= 1;
-      previousPixelLine <<= 1;
     }
+
+    // Shift every iteration, including clipped pixels: these used to sit
+    // inside the bounds check, so a clipped column consumed no bit and the
+    // remaining columns rendered the wrong ones.
+    currentPixelLine <<= 1;
+    previousPixelLine <<= 1;
   }
 }
 
@@ -822,11 +846,17 @@ void M1Terminal::_loadFromModel1() {
       _bufferedVidMem[i] = videoData[i];
     }
 
-    // Clean up allocated memory
-    delete[] videoData;
-  }
+    // readMemory() allocates with malloc(), so it must be freed with free().
+    free(videoData);
 
-  _model1VideoLoadTime = millis();  // Mark video memory as loaded
+    // Only mark the buffer as loaded when it actually was. Stamping this
+    // unconditionally meant a single failed 1KB allocation flipped the screen
+    // out of its "No Content" state permanently, leaving stale content on
+    // display with no diagnostic.
+    _model1VideoLoadTime = millis();
+  } else {
+    Globals.logger.errF(F("M1Terminal: video memory read failed (out of RAM?)"));
+  }
 }
 
 /**

@@ -1,3 +1,4 @@
+#include <M1Shield.h>
 #include <avr/pgmspace.h>
 
 // 64x64, 16-color paletted + RLE bitmap of Retro Stack Logo
@@ -142,8 +143,12 @@ static void drawRLEPalettedScaledFill(Adafruit_GFX &gfx, int16_t x0, int16_t y0,
       // Width in destination pixels for this single source pixel
       uint16_t runW = scaleX;  // = 5 when 320 wide
 
-      // Emit one filled rectangle for this single "pixel" in the run
-      gfx.fillRect(curX, curY, runW, rowH, color);
+      // Emit one filled rectangle for this single "pixel" in the run.
+      // convertColor() is required: these are raw RGB565 palette entries, and
+      // on a monochrome provider Adafruit_SSD1306::drawPixel switches on
+      // BLACK/WHITE/INVERSE with no default branch, so anything else is
+      // silently discarded and the logo renders as a blank screen.
+      gfx.fillRect(curX, curY, runW, rowH, M1Shield.convertColor(color));
 
       // Advance
       curX += runW;
@@ -165,11 +170,16 @@ static void drawRLEPalettedScaledFill(Adafruit_GFX &gfx, int16_t x0, int16_t y0,
 }
 
 void drawLogo(Adafruit_GFX &gfx, uint16_t width, uint16_t height) {
-  gfx.fillScreen(0x000F);  // deep navy background
+  gfx.fillScreen(M1Shield.convertColor(0x000F));  // deep navy background
 
   // Scale the 64x64 source to exactly fill the display area.
   // For 320x240 this becomes 320x240 (5x horizontally, 3/4 vertically mixed).
   const int16_t x = 0;
   const int16_t y = 0;
   drawRLEPalettedScaledFill(gfx, x, y, width, height);
+
+  // Push the frame out. Buffered providers (SSD1306/SH1106) show nothing
+  // until this happens, and the caller draws through
+  // displayProvider.getGFX() rather than M1Shield, so nothing else flushes.
+  M1Shield.display();
 }

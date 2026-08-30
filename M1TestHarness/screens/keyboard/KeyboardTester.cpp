@@ -11,6 +11,33 @@
 #define MODE_COUNT 2
 #define HIGHLIGHT_DURATION 500
 #define CHECK_DELAY 100
+#define KEY_LABEL_LEN 4  // longest label is "ENT"/"CLR"/"BRK" plus terminator
+
+// Matrix key labels, indexed [row][col]. Empty entries are positions with no
+// physical key. Stored flat in PROGMEM: as a RAM `static const char *[8][8]`
+// this cost ~128 bytes of pointers plus every literal, permanently.
+static const char KEY_MATRIX[8][8][KEY_LABEL_LEN] PROGMEM = {
+    {"@", "A", "B", "C", "D", "E", "F", "G"},             // Row 0 (0x3801)
+    {"H", "I", "J", "K", "L", "M", "N", "O"},             // Row 1 (0x3802)
+    {"P", "Q", "R", "S", "T", "U", "V", "W"},             // Row 2 (0x3804)
+    {"X", "Y", "Z", "", "", "", "", ""},                  // Row 3 (0x3808) - unused positions 3-7
+    {"0", "1", "2", "3", "4", "5", "6", "7"},             // Row 4 (0x3810)
+    {"8", "9", ":", ";", ",", "-", ".", "/"},             // Row 5 (0x3820)
+    {"ENT", "CLR", "BRK", "UP", "DN", "LF", "RT", "SP"},  // Row 6 (0x3840) - special keys
+    {"SHF", "", "", "", "", "", "", ""}                   // Row 7 (0x3860) - shift and unused
+};
+
+// Copy one label out of PROGMEM into caller-supplied RAM.
+static void copyKeyLabel(uint8_t row, uint8_t col, char *out) {
+  strncpy_P(out, KEY_MATRIX[row][col], KEY_LABEL_LEN);
+  out[KEY_LABEL_LEN - 1] = '\0';
+}
+
+// True when this matrix position has a physical key behind it.
+static bool hasKeyAt(uint8_t row, uint8_t col) {
+  return pgm_read_byte(&KEY_MATRIX[row][col][0]) != '\0';
+}
+
 
 KeyboardTester::KeyboardTester() : ContentScreen() {
   _lastUpdate = 0;
@@ -91,8 +118,6 @@ void KeyboardTester::displayKeyboardStatus() {
     }
   }
 
-  Globals.logger.info("Key checked");
-
   // Use keyboard iterator to get all key changes
   KeyboardChangeIterator it = Globals.keyboard.changes();
   bool anyPressed = false;
@@ -106,7 +131,6 @@ void KeyboardTester::displayKeyboardStatus() {
     if (row < 8 && col < 8) {
       bool isPressed = it.isPressed();
       if (isPressed) {
-        Globals.logger.info("Key pressed");
         anyPressed = true;
         _keyHighlightTime[row][col] = currentTime;
       } else {
@@ -128,13 +152,13 @@ void KeyboardTester::displayKeyboardStatus() {
     // Log key activity
     if (it.wasJustPressed()) {
       String keyName = it.keyName();
-      Globals.logger.infoF(F("Key pressed: %s (0x%s) at row %d, col %d"), keyName,
-                           String(keyValue, HEX), row, col);
+      Globals.logger.infoF(F("Key pressed: %s (0x%02X) at row %d, col %d"), keyName.c_str(),
+                           keyValue, row, col);
 
     } else if (it.wasReleased()) {
       String keyName = it.keyName();
-      Globals.logger.infoF(F("Key released: %s (0x%s) at row %d, col %d"), keyName,
-                           String(keyValue, HEX), row, col);
+      Globals.logger.infoF(F("Key released: %s (0x%02X) at row %d, col %d"), keyName.c_str(),
+                           keyValue, row, col);
     }
 
     it.next();
@@ -152,11 +176,18 @@ void KeyboardTester::displayKeyboardStatus() {
     M1Shield.setLEDColor(COLOR_BLUE);
   }
 
-  // Calculate and update testing progress
-  uint16_t totalKeys = 64;  // 8x8 matrix
+  // Calculate and update testing progress.
+  // Count only positions with a physical key behind them: rows 3 and 7 are
+  // mostly empty, so a denominator of 64 meant progress could never reach
+  // 100% no matter how many keys the operator pressed.
+  uint16_t totalKeys = 0;
   uint16_t testedKeys = 0;
-  for (int row = 0; row < 8; row++) {
-    for (int col = 0; col < 8; col++) {
+  for (uint8_t row = 0; row < 8; row++) {
+    for (uint8_t col = 0; col < 8; col++) {
+      if (!hasKeyAt(row, col)) {
+        continue;
+      }
+      totalKeys++;
       if (_keyTested[row][col]) {
         testedKeys++;
       }
@@ -164,7 +195,7 @@ void KeyboardTester::displayKeyboardStatus() {
   }
 
   // Update progress (0-100%)
-  uint8_t progress = (testedKeys * 100) / totalKeys;
+  uint8_t progress = totalKeys ? (uint8_t)((testedKeys * 100UL) / totalKeys) : 0;
   setProgressValue(progress);
 
   _drawContent();
@@ -407,16 +438,6 @@ void KeyboardTester::processMatrixView(bool fullDraw) {
   int startX, startY, cellWidth, cellHeight;
   calculateMatrixLayout(startX, startY, cellWidth, cellHeight);
 
-  static const char *keyMatrix[8][8] = {
-      {"@", "A", "B", "C", "D", "E", "F", "G"},             // Row 0 (0x3801)
-      {"H", "I", "J", "K", "L", "M", "N", "O"},             // Row 1 (0x3802)
-      {"P", "Q", "R", "S", "T", "U", "V", "W"},             // Row 2 (0x3804)
-      {"X", "Y", "Z", "", "", "", "", ""},                  // Row 3 (0x3808) - unused positions 3-7
-      {"0", "1", "2", "3", "4", "5", "6", "7"},             // Row 4 (0x3810)
-      {"8", "9", ":", ";", ",", "-", ".", "/"},             // Row 5 (0x3820)
-      {"ENT", "CLR", "BRK", "UP", "DN", "LF", "RT", "SP"},  // Row 6 (0x3840) - special keys
-      {"SHF", "", "", "", "", "", "", ""}                   // Row 7 (0x3860) - shift and unused
-  };
 
   Adafruit_GFX &gfx = M1Shield.getGFX();
   bool anyKeyChanged = false;
@@ -455,7 +476,9 @@ void KeyboardTester::processMatrixView(bool fullDraw) {
           }
         }
 
-        drawMatrixCell(x, y, cellWidth - 1, cellHeight - 1, row, col, keyMatrix[row][col], isTested,
+        char label[KEY_LABEL_LEN];
+        copyKeyLabel(row, col, label);
+        drawMatrixCell(x, y, cellWidth - 1, cellHeight - 1, row, col, label, isTested,
                        isHighlighted);
       }
     }
@@ -483,7 +506,9 @@ void KeyboardTester::processMatrixView(bool fullDraw) {
           int y = startY + row * cellHeight;
           bool isTested = _keyTested[row][col];
 
-          drawMatrixCell(x, y, cellWidth - 1, cellHeight - 1, row, col, keyMatrix[row][col],
+          char label[KEY_LABEL_LEN];
+          copyKeyLabel(row, col, label);
+          drawMatrixCell(x, y, cellWidth - 1, cellHeight - 1, row, col, label,
                          isTested, isHighlighted);
         }
       }
@@ -522,7 +547,7 @@ void KeyboardTester::calculateMatrixLayout(int &startX, int &startY, int &cellWi
 }
 
 void KeyboardTester::drawMatrixCell(int x, int y, int width, int height, uint8_t row, uint8_t col,
-                                    String keyChar, bool tested, bool highlighted) {
+                                    const char *keyChar, bool tested, bool highlighted) {
   Adafruit_GFX &gfx = M1Shield.getGFX();
 
   uint16_t bgColor, textColor, borderColor = 0xFFFF;
@@ -549,7 +574,7 @@ void KeyboardTester::drawMatrixCell(int x, int y, int width, int height, uint8_t
   gfx.setTextColor(M1Shield.convertColor(textColor));
   gfx.setTextSize(1);
 
-  int textWidth = keyChar.length() * 6;  // Approximate character width
+  int textWidth = strlen(keyChar) * 6;  // Approximate character width
   int textX = x + (width - textWidth) / 2;
   int textY = y + (height - 8) / 2;  // 8 is approximate character height
 
@@ -580,7 +605,7 @@ Screen *KeyboardTester::actionTaken(ActionTaken action, int8_t offsetX, int8_t o
     updateModeTitle();
     _needsFullRedraw = true;  // Force full redraw for mode change
     _drawContent();           // Redraw the screen with the new mode
-    Globals.logger.info(F("Switched to mode: %d"), _currentMode);
+    Globals.logger.infoF(F("Switched to mode: %d"), _currentMode);
   }
 
   if (action & DOWN_ANY) {  // Cycle to next mode
@@ -588,7 +613,7 @@ Screen *KeyboardTester::actionTaken(ActionTaken action, int8_t offsetX, int8_t o
     updateModeTitle();
     _needsFullRedraw = true;  // Force full redraw for mode change
     _drawContent();           // Redraw the screen with the new mode
-    Globals.logger.info(F("Switched to mode: %d"), _currentMode);
+    Globals.logger.infoF(F("Switched to mode: %d"), _currentMode);
   }
 
   return nullptr;

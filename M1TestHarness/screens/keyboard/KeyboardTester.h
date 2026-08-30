@@ -47,10 +47,9 @@ class KeyboardTester : public ContentScreen {
 
   // Helper Matrix Keyboard
   void processMatrixView(bool fullDraw);
-  String getMatrixKeyName(uint8_t row, uint8_t col);
   void calculateMatrixLayout(int &startX, int &startY, int &cellWidth, int &cellHeight);
-  void drawMatrixCell(int x, int y, int width, int height, uint8_t row, uint8_t col, String keyChar,
-                      bool tested, bool highlighted);
+  void drawMatrixCell(int x, int y, int width, int height, uint8_t row, uint8_t col,
+                      const char *keyChar, bool tested, bool highlighted);
 };
 
 #endif  // KEYBOARD_TESTER_H
