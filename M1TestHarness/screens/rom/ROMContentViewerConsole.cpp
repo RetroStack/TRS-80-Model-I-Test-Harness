@@ -51,8 +51,8 @@ void ROMContentViewerConsole::displayROMContent() {
 
     // Hex bytes
     String hexPart = "";
-    for (uint16_t byte = 0; byte < bytesPerLine; byte++) {
-      uint16_t address = lineAddress + byte;
+    for (uint16_t col = 0; col < bytesPerLine; col++) {
+      uint16_t address = lineAddress + col;
       if (address < 0x3000)  // ROM size limit
       {
         uint8_t value = Model1.readMemory(address);
@@ -67,8 +67,8 @@ void ROMContentViewerConsole::displayROMContent() {
 
     // ASCII representation
     String asciiPart = " ";
-    for (uint16_t byte = 0; byte < bytesPerLine; byte++) {
-      uint16_t address = lineAddress + byte;
+    for (uint16_t col = 0; col < bytesPerLine; col++) {
+      uint16_t address = lineAddress + col;
       if (address < 0x3000) {
         uint8_t value = Model1.readMemory(address);
         // Standard hex editor convention:

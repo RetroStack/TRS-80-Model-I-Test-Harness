@@ -50,8 +50,8 @@ void VRAMContentViewerConsole::displayVRAMContent() {
 
     // Hex bytes
     String hexPart = "";
-    for (uint16_t byte = 0; byte < bytesPerLine; byte++) {
-      uint16_t address = lineAddress + byte;
+    for (uint16_t col = 0; col < bytesPerLine; col++) {
+      uint16_t address = lineAddress + col;
       if (address >= 0x3C00 && address <= 0x3FFF)  // VRAM range (1KB)
       {
         uint8_t value = Model1.readMemory(address);
@@ -66,8 +66,8 @@ void VRAMContentViewerConsole::displayVRAMContent() {
 
     // ASCII/Character representation
     String charPart = " ";
-    for (uint16_t byte = 0; byte < bytesPerLine; byte++) {
-      uint16_t address = lineAddress + byte;
+    for (uint16_t col = 0; col < bytesPerLine; col++) {
+      uint16_t address = lineAddress + col;
       if (address >= 0x3C00 && address <= 0x3FFF) {
         uint8_t value = Model1.readMemory(address);
         // Standard hex editor convention:

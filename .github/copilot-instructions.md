@@ -9,7 +9,7 @@ This is a comprehensive test harness for the TRS-80 Model I computer, built usin
 ### Hardware Platform
 
 - **Target**: Arduino Mega 2560
-- **Display**: ST7789 TFT LCD (240x320 pixels)
+- **Display**: selectable at compile time in `M1TestHarness.ino` - ST7789/ST7796/ST7735/ILI9341/ILI9325/HX8357 colour panels and SSD1306/SH1106 monochrome OLEDs. Do not assume a fixed geometry; use `_getContentWidth()`/`_getContentHeight()` and `M1Shield.convertColor()`.
 - **Build System**: PlatformIO with Arduino framework
 - **Language**: C++ (Arduino/embedded style)
 
@@ -25,20 +25,36 @@ This is a comprehensive test harness for the TRS-80 Model I computer, built usin
 ### File Structure
 
 ```
-├── platformio.ini          # PlatformIO configuration
-├── src/                     # Main application source
-│   ├── main.cpp            # Entry point and setup
-│   ├── MainScreen.cpp      # Primary user interface
-│   ├── DiagnosticScreen.cpp # Hardware diagnostic displays
-│   ├── WelcomeScreen.cpp   # Startup screen
-│   └── globals.cpp         # Global state management
-├── include/                 # Test harness modules
-│   ├── *_th.cpp/h          # Test harness components
-│   ├── lcd_display.cpp/h   # Display abstraction
-│   └── utils_th.cpp/h      # Utility functions
-├── M1TestHarness/          # Arduino sketch compatibility
-└── lib/                    # External libraries
+├── platformio.ini              # PlatformIO configuration
+├── M1TestHarness/              # THE APPLICATION - all real code lives here
+│   ├── M1TestHarness.ino       # Entry point: setup(), loop(), refresh ISR
+│   ├── globals.h/.cpp          # Globals singleton (board rev, DRAM size, library objects)
+│   ├── logo.h                  # Boot logo (RLE, PROGMEM)
+│   ├── arduino_ide_includes.h  # Arduino IDE unity-build include list - SEE BELOW
+│   └── screens/                # One class per screen, grouped by subsystem
+│       ├── *.cpp/h             # Top-level screens (MainMenu, DiagnosticConsole, ...)
+│       ├── about/ advanced/ cassette/ dram/ keyboard/ rom/ video/
+├── src/main.cpp                # 9-line PlatformIO shim that includes the .ino
+├── include/                    # LEGACY, ORPHANED - not built by either path
+└── lib/                        # Empty (PlatformIO placeholder)
 ```
+
+### Build system: two paths over one source tree
+
+- **Arduino IDE** opens `M1TestHarness/M1TestHarness.ino`, which defines
+  `ARDUINO_IDE_COMPILATION` and pulls every screen `.cpp` into a **single translation
+  unit** via `arduino_ide_includes.h`.
+- **PlatformIO** uses `src/main.cpp` (which defines `PLATFORMIO_COMPILATION`, suppressing
+  the above) and compiles each screen `.cpp` as its own translation unit via
+  `build_src_filter`.
+
+**If you add a screen `.cpp`, you MUST add it to `arduino_ide_includes.h`.** Forgetting
+gives a clean PlatformIO build and an undefined-reference link failure for Arduino IDE
+users only. Because the IDE merges translation units, file-scope names (statics, macros)
+must also be globally unique — prefer an anonymous namespace for screen-local helpers.
+
+`include/` is a legacy tree superseded by the TRS-80 Model I Arduino library. Nothing
+includes it, `build_src_filter` excludes it, and it does not compile. Do not add to it.
 
 ## Coding Standards & Conventions
 
@@ -67,11 +83,17 @@ Model1.readMemory(address);
 Model1.writeMemory(address, value);
 Model1.getState();  // Returns bus state string
 
-// Display output (dual LCD/TFT and serial)
-print(TO_LCD, F("Message"));     // LCD only
-println(TO_SERIAL, F("Debug"));  // Serial only
-println(TO_BOTH, F("Info"));     // Both outputs
+// Screen output - screens derive from ConsoleScreen/ContentScreen/MenuScreen
+// and inherit Print, so print()/println() write to the screen itself.
+println(F("Message"));                 // to the console screen
+setTextColor(0x07E0, 0x0000);          // RGB565; green on black
+
+// Serial logging goes through the shared logger; use the F-suffixed
+// variants for flash-resident format strings.
+Globals.logger.infoF(F("DRAM size: %d KB"), sizeKB);
 ```
+
+There is no `TO_LCD` / `TO_SERIAL` / `TO_BOTH` sink API - do not write one.
 
 ### Error Handling
 
@@ -137,12 +159,12 @@ uint8_t original = Model1.readMemory(addr);
 Model1.writeMemory(addr, original);
 
 // Use F() macro for string literals
-println(TO_LCD, F("Status: OK"));
+println(F("Status: OK"));
 
 // Check return values and handle errors
 const char* state = Model1.getState();
 if (!state) {
-  println(TO_LCD, F("ERROR: Failed to get state"));
+  println(F("ERROR: Failed to get state"));
   return;
 }
 ```
@@ -177,13 +199,13 @@ println("Hello World");  // Should be F("Hello World")
 ```cpp
 // Debug patterns for development
 #ifdef DEBUG_MODE
-  println(TO_SERIAL, F("Debug: Signal state = "), signalState);
+  Globals.logger.infoF(F("Signal state = %s"), signalState);
 #endif
 
 // Production error handling
 if (error) {
-  println(TO_LCD, F("ERROR: "), errorMessage);
-  inputPrompt(TO_LCD, F("Press any key to continue..."));
+  print(F("ERROR: ")); println(errorMessage);
+  println(F("Press any key to continue..."));
 }
 ```
 

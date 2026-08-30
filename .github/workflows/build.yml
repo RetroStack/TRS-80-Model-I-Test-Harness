@@ -1,0 +1,63 @@
+name: Build
+
+# Both build paths are exercised, because they compile the same sources
+# differently: the Arduino IDE merges every screen .cpp into one translation
+# unit via arduino_ide_includes.h, while PlatformIO compiles each separately.
+# One path can break while the other keeps working.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  platformio:
+    name: PlatformIO (mega2560)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Cache PlatformIO
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.platformio
+            .pio
+          key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini') }}
+
+      - name: Install PlatformIO
+        run: pip install --upgrade platformio
+
+      # mega2560_ci resolves the TRS-80 Model I library from git.
+      # The default mega2560 env expects it in the local Arduino libraries
+      # folder, which does not exist on a runner.
+      - name: Build
+        run: pio run -e mega2560_ci
+
+  arduino-ide:
+    name: Arduino IDE (arduino:avr:mega)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install arduino-cli
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/arduino/arduino-cli/master/install.sh | sh -s -- -b "$HOME/.local/bin"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Install core and libraries
+        run: |
+          arduino-cli core update-index
+          arduino-cli core install arduino:avr
+          arduino-cli lib install "Adafruit GFX Library"
+          arduino-cli lib install "Adafruit ST7735 and ST7789 Library"
+          arduino-cli lib install --git-url https://github.com/RetroStack/TRS-80-Model-I-Arduino-Library.git
+        env:
+          ARDUINO_LIBRARY_ENABLE_UNSAFE_INSTALL: "true"
+
+      - name: Compile sketch
+        run: arduino-cli compile --fqbn arduino:avr:mega --warnings default M1TestHarness

@@ -15,7 +15,7 @@ class DiagnosticConsole : public ConsoleScreen {
   Screen *actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) override;
 
  private:
-  void _executeOnce();
+  void _executeOnce() override;
   ResetButtonTestResult verifyResetButton();
 };
 
