@@ -1,0 +1,140 @@
+# Bus Acquisition
+
+**Maturity: Ready to build.** Everything here is arithmetic or straightforward code against
+verified behaviour. The unproven mitigations live in
+[../spikes/reliable-bus-takeover.md](../spikes/reliable-bus-takeover.md) and are deliberately
+kept out of this document, because run-all must not be built on an unmeasured premise.
+
+Prerequisite reading: [../constraints.md](../constraints.md), sections 1, 2 and 18.
+
+## The idea
+
+Today `Model1.activateTestSignal()` is called ad hoc at 36 sites, each one an independent,
+unverified roll of the dice described in
+[constraints.md section 1](../constraints.md#1-the-test-bus-takeover-flaw). Nothing tracks
+how many acquisitions a run performs, nothing checks whether an acquisition succeeded, and
+nothing records the result's trustworthiness.
+
+**Treat bus ownership as a first-class, budgeted, verified resource.** Three properties:
+
+1. **Scoped** - acquisitions nest and are reference-counted, so a run performs as few as
+   possible.
+2. **Verified** - every acquisition is checked before results derived from it are trusted.
+3. **Accounted** - the count of acquisitions and their failures is part of the run report.
+
+## Why the count matters more than anything else
+
+The probability a run completes without a bad takeover is `(1 - p)^N`, where `p` is the
+per-acquisition failure rate (0.20-0.30 per `TESTMod.md`) and `N` is the number of
+acquisitions. `N` is the only term the firmware controls.
+
+| p | N = 1 | N = 5 | N = 10 | N = 30 |
+| --- | --- | --- | --- | --- |
+| 0.20 | 80% | 33% | 11% | 0.1% |
+| 0.30 | 70% | 17% | 3% | ~0% |
+
+A per-test acquisition pattern across a few dozen tests is, by this arithmetic, essentially
+guaranteed to be interrupted. Collapsing that to one acquisition per contiguous block moves
+a run from "cannot complete" to "usually completes".
+
+## Scoped acquisition
+
+Wrap the library call rather than replacing it. `Model1::activateTestSignal()` already warns
+and no-ops when `TEST*` is asserted, so a reference-counting wrapper composes cleanly:
+
+```cpp
+class BusScope {                 // RAII; nests safely
+ public:
+  explicit BusScope(BusPurpose purpose);
+  ~BusScope();                   // releases only when the outermost scope ends
+  bool valid() const;            // false if acquisition failed validation
+};
+```
+
+Rules:
+
+- A test body **never** calls `activateTestSignal()` directly; it opens a `BusScope`.
+- The orchestrator opens one scope around a contiguous block of bus-taking tests, so the
+  inner scopes are free.
+- `valid()` must be checked. An invalid scope produces `INCONCLUSIVE`, never `FAIL` - the
+  test did not observe a fault, it failed to observe anything.
+
+### This is a trade, not a free win
+
+Holding `TEST*` for a whole block re-introduces the hazard in
+[constraints.md section 2](../constraints.md#2-dram-refresh-margin-is-about-20-percent): the
+harness owns DRAM refresh for the entire hold, with only ~400 us of slack, and the exposure
+grows with the number of tests inside the hold. The design swaps a well-quantified risk
+(takeover corruption) for a less-quantified one (refresh-margin violation). Anything inside
+a long hold that blocks interrupts - an SD write, a long SPI transfer - must be measured
+against that slack, not against the raw 2 ms.
+
+It is also **not** "one acquisition per run", and the document should not claim that:
+
+- The `fallbackScreen` path in [test-framework.md](test-framework.md) navigates to a screen
+  and waits for an operator; the bus cannot be held across that.
+- Cassette injection deliberately runs with the bus released
+  ([constraints.md section 12](../constraints.md#12-the-two-cassette-apis-are-electrically-disjoint)).
+- Interactive tests need the machine running between steps.
+
+The honest formulation is **one acquisition per contiguous block of non-interactive,
+bus-taking tests**, and the report should state how many blocks a run actually used.
+
+## Verification: the takeover-validity canary
+
+A bad takeover is currently silent. It should not be.
+
+**Check unchanging ROM, not RAM.** The harness cannot preserve target state
+([constraints.md section 18](../constraints.md#18-the-harness-destroys-the-targets-software-state)),
+so a RAM canary conflates "the takeover was bad" with "a previous test wrote here". ROM
+cannot change, so a mismatch is unambiguous evidence that the acquisition itself is
+untrustworthy.
+
+```
+acquire():
+  assert TEST*
+  wait
+  sum = checksum(0x0000 .. 0x00FF)       // ~256 bytes, tens of microseconds
+  if sum != expected:                    // expected captured at first good acquisition
+      release; back off; retry (up to k)
+      on final failure -> scope is invalid
+```
+
+With retries the effective failure rate is `p^k` - at p=0.25 and k=3, about 1.6%. The cost
+is on the order of tens of microseconds per acquisition, which is negligible beside any
+real test.
+
+### Two failure modes, two checks
+
+`TESTMod.md` names both **data corruption** and **crash or reset**. The ROM canary catches
+the first. For the second, check liveness after acquiring - `SYS_RES*` is readable
+(`Model1::readSystemResetSignal()`), and a target that has reset is not a target whose test
+results mean anything.
+
+A canary-only pass therefore means "the bytes I checked survived", not "the machine is
+healthy". Route that to `INCONCLUSIVE` rather than silently retrying into a `PASS`.
+
+## Accounting
+
+The run report must carry, alongside the results themselves:
+
+- acquisitions attempted, and how many needed a retry;
+- canary failures and liveness failures, separately;
+- how many contiguous blocks the run used;
+- whether the TESTMod hardware fix is declared present (the harness cannot detect it - see
+  the spike - so this is operator-declared and belongs in the persisted config);
+- the measured corruption rate, if the corruption-rate test in
+  [../test-catalog.md](../test-catalog.md) has been run on this machine.
+
+Without those, two runs on two machines are not comparable, and a clean-looking run on an
+unmodified machine cannot be distinguished from a lucky one.
+
+## What this does not do
+
+- It does not make takeover reliable. It makes takeover **accounted for**. Reliability is
+  the subject of the spike, and the guaranteed fix remains the hardware modification.
+- It does not preserve target state. Nothing can; see constraints section 18.
+- It does not remove the need for persist-as-you-go and resume in
+  [test-framework.md](test-framework.md#result-persistence). Those remain the mechanism that
+  makes an interrupted run survivable, and they are independent of how often interruption
+  happens.
