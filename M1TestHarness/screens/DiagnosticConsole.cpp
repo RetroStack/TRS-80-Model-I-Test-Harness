@@ -13,6 +13,12 @@ constexpr uint16_t SETTLE_DELAY = 10;
 constexpr uint16_t CONFIRM_DELAY = 1;
 constexpr uint16_t CONFIRM_LOOPS = 200;
 
+// A diagnostic needs three outcomes, not two. "The test could not reach a
+// verdict" is different information from "the hardware is good", and
+// collapsing the two is how a timed-out reset-button test used to render as
+// an overall PASS.
+enum class TestOutcome : uint8_t { PASS, FAIL, INCONCLUSIVE };
+
 DiagnosticConsole::DiagnosticConsole() : ConsoleScreen() {
   setTitleF(F("Diagnostic"));
   setConsoleBackground(0x0000);
@@ -86,22 +92,24 @@ static DataBusVerificationResult verifyDataBus() {
   uint8_t stuckHigh = 0;
   uint8_t stuckLow = 0;
   bool issuesFound = false;
-  uint8_t data = 0;
 
   // Note: TEST signal (BUSREQ) should already be activated at top level
 
-  // Stuck-high test
+  // Stuck-high test: float the bus and look for lines that read high anyway.
   Model1LowLevel::configWriteDataBus(0x00);
   Model1LowLevel::writeDataBus(0x00);
   delay(SETTLE_DELAY);
-  data = Model1LowLevel::readDataBus();
+
+  // Snapshot once. The confirmation loop below must not write back into the
+  // sample this outer loop is iterating over, or every bit after the first
+  // flagged one gets tested against confirmation read #200 instead.
+  const uint8_t snapshot = Model1LowLevel::readDataBus();
   for (uint8_t i = 0; i < 8; i++) {
-    if ((data & (1 << i)) > 0) {
+    if ((snapshot & (1 << i)) > 0) {
       uint16_t bitIssue = 0;
       for (uint16_t j = 0; j < CONFIRM_LOOPS; j++) {
         delay(CONFIRM_DELAY);
-        data = Model1LowLevel::readDataBus();
-        if ((data & (1 << i)) > 0)
+        if ((Model1LowLevel::readDataBus() & (1 << i)) > 0)
           bitIssue++;
       }
       if (bitIssue >= CONFIRM_LOOPS) {
@@ -111,15 +119,36 @@ static DataBusVerificationResult verifyDataBus() {
     }
   }
 
-  // Stuck-low test
-  Model1LowLevel::writeDataBus(0xFF);
-  delay(SETTLE_DELAY);
-  data = Model1LowLevel::readDataBus();
+  // Stuck-low test: this used to write 0xFF with the port still configured
+  // as input, which only enabled pull-ups - a pull-up test, not a drive
+  // test - and had no confirmation loop, so one noisy sample on a floating
+  // input reported a stuck bit.
+  //
+  // Drive ONE line at a time. Driving all eight into a line shorted to
+  // ground would sink ~40mA per pin, ~320mA total, outside the ATmega2560
+  // absolute maximum.
   for (uint8_t i = 0; i < 8; i++) {
-    if ((data & (1 << i)) == 0) {
-      issuesFound = true;
-      bitSet(stuckLow, i);
+    const uint8_t mask = (uint8_t)(1 << i);
+    Model1LowLevel::configWriteDataBus(mask);
+    Model1LowLevel::writeDataBus(mask);
+    delay(SETTLE_DELAY);
+
+    if ((Model1LowLevel::readDataBus() & mask) == 0) {
+      uint16_t bitIssue = 0;
+      for (uint16_t j = 0; j < CONFIRM_LOOPS; j++) {
+        delay(CONFIRM_DELAY);
+        if ((Model1LowLevel::readDataBus() & mask) == 0)
+          bitIssue++;
+      }
+      if (bitIssue >= CONFIRM_LOOPS) {
+        issuesFound = true;
+        bitSet(stuckLow, i);
+      }
     }
+
+    // Release before moving to the next line
+    Model1LowLevel::configWriteDataBus(0x00);
+    Model1LowLevel::writeDataBus(0x00);
   }
 
   // Clean up
@@ -138,22 +167,23 @@ static AddressBusVerificationResult verifyAddressBus() {
   uint16_t stuckHigh = 0;
   uint16_t stuckLow = 0;
   bool issuesFound = false;
-  uint16_t data = 0;
 
   // Note: TEST signal (BUSREQ) should already be activated at top level
 
-  // Stuck-high test
+  // Stuck-high test: float the bus and look for lines that read high anyway.
   Model1LowLevel::configWriteAddressBus(0x0000);
   Model1LowLevel::writeAddressBus(0x0000);
   delay(SETTLE_DELAY);
-  data = Model1LowLevel::readAddressBus();
+
+  // Snapshot once - see the note in verifyDataBus().
+  const uint16_t snapshot = Model1LowLevel::readAddressBus();
   for (uint16_t i = 0; i < 16; i++) {
-    if ((data & (1 << i)) > 0) {
+    const uint16_t mask = (uint16_t)(1UL << i);
+    if ((snapshot & mask) > 0) {
       uint16_t bitIssue = 0;
       for (uint16_t j = 0; j < CONFIRM_LOOPS; j++) {
         delay(CONFIRM_DELAY);
-        data = Model1LowLevel::readAddressBus();
-        if ((data & (1 << i)) > 0)
+        if ((Model1LowLevel::readAddressBus() & mask) > 0)
           bitIssue++;
       }
       if (bitIssue >= CONFIRM_LOOPS) {
@@ -163,15 +193,30 @@ static AddressBusVerificationResult verifyAddressBus() {
     }
   }
 
-  // Stuck-low test
-  Model1LowLevel::writeAddressBus(0xFFFF);
-  delay(SETTLE_DELAY);
-  data = Model1LowLevel::readAddressBus();
+  // Stuck-low test - drive ONE line at a time. See verifyDataBus() for why:
+  // driving all sixteen into a short would be ~640mA.
   for (uint16_t i = 0; i < 16; i++) {
-    if ((data & (1 << i)) == 0) {
-      issuesFound = true;
-      bitSet(stuckLow, i);
+    const uint16_t mask = (uint16_t)(1UL << i);
+    Model1LowLevel::configWriteAddressBus(mask);
+    Model1LowLevel::writeAddressBus(mask);
+    delay(SETTLE_DELAY);
+
+    if ((Model1LowLevel::readAddressBus() & mask) == 0) {
+      uint16_t bitIssue = 0;
+      for (uint16_t j = 0; j < CONFIRM_LOOPS; j++) {
+        delay(CONFIRM_DELAY);
+        if ((Model1LowLevel::readAddressBus() & mask) == 0)
+          bitIssue++;
+      }
+      if (bitIssue >= CONFIRM_LOOPS) {
+        issuesFound = true;
+        bitSet(stuckLow, i);
+      }
     }
+
+    // Release before moving to the next line
+    Model1LowLevel::configWriteAddressBus(0x0000);
+    Model1LowLevel::writeAddressBus(0x0000);
   }
 
   // Clean up
@@ -763,15 +808,30 @@ ResetButtonTestResult DiagnosticConsole::verifyResetButton() {
 
       // Wait for button release (signal goes back HIGH)
       unsigned long releaseStartTime = millis();
+      bool released = false;
       while ((millis() - releaseStartTime) < 5000) {  // 5 second timeout for release
         if (Model1LowLevel::readSYS_RES() == HIGH) {
           setTextColor(0x07E0, 0x0000);  // Green
           println(F("Reset button released."));
-          result.testCompleted = true;
-          result.hasIssues = false;  // Test passed!
+          released = true;
           break;
         }
         delay(50);
+      }
+
+      if (released) {
+        result.testCompleted = true;
+        result.hasIssues = false;  // Test passed!
+      } else if (result.signalActive) {
+        // The press was seen and SYS_RES stayed asserted, but the button was
+        // never released. That is a stuck button or a stuck signal - a real
+        // hardware issue, not the "operator did nothing" case. This used to
+        // fall through with testCompleted false and hasIssues false, which is
+        // indistinguishable from no press at all.
+        setTextColor(0xF800, 0x0000);  // Red
+        println(F("ERROR: Reset button never released."));
+        println(F("Button or SYS_RES may be stuck."));
+        result.hasIssues = true;
       }
       break;
     }
@@ -812,7 +872,17 @@ void DiagnosticConsole::_executeOnce() {
   Model1LowLevel::writeTEST(LOW);  // No pull-up
   delay(SETTLE_DELAY);
 
-  if (Model1LowLevel::readTEST() == LOW) {
+  // Confirm across many samples rather than deciding on one read. This is a
+  // floating input when no Model I is attached, so a single sample makes the
+  // outcome a coin toss.
+  uint16_t testActiveConfirms = 0;
+  for (uint16_t i = 0; i < CONFIRM_LOOPS; i++) {
+    delay(CONFIRM_DELAY);
+    if (Model1LowLevel::readTEST() == LOW)
+      testActiveConfirms++;
+  }
+
+  if (testActiveConfirms >= CONFIRM_LOOPS) {
     M1Shield.setLEDColor(COLOR_RED);  // Critical failure
     setTextColor(0xF800, 0x0000);     // Red
     println(F(" FAILED"));
@@ -832,19 +902,25 @@ void DiagnosticConsole::_executeOnce() {
     println(F("- Another test in progress"));
     println();
     setTextColor(0xF800, 0x0000);  // Red
-    println(F("*** SYSTEM HALTED ***"));
+    println(F("*** BUS TESTS ABORTED ***"));
     println(F("Fix hardware before retrying"));
     println();
     setTextColor(0xFFE0, 0x0000);  // Yellow
-    println(F("Press RESET to restart"));
+    println(F("Press any key to continue"));
 
-    // Block progression - endless loop with pulsing red LED
-    while (true) {
-      M1Shield.setLEDColor(COLOR_RED);
-      delay(500);
-      M1Shield.setLEDColor(COLOR_OFF);
-      delay(500);
-    }
+    // Return instead of spinning in `while (true)`. That loop never called
+    // M1Shield.loop(), so buttons were dead and only a power cycle got out of
+    // it - and it was reachable with no user action at all, because
+    // WelcomeConsole auto-forwards into this screen after 5 seconds.
+    //
+    // Auto-forward must be cancelled too: otherwise returning here just
+    // produces a 5-second error flash before advancing into
+    // HardwareDetectionConsole, which immediately asserts TEST on hardware
+    // that has just failed the TEST check.
+    setAutoForward(false);
+    M1Shield.setLEDColor(COLOR_RED);
+    Model1LowLevel::configWriteTEST(INPUT);  // Leave TEST released
+    return;
   }
   println(F(" OK (inactive)"));
   setProgressValue(2);
@@ -888,19 +964,20 @@ void DiagnosticConsole::_executeOnce() {
     println(F("- Hardware damage"));
     println();
     setTextColor(0xF800, 0x0000);  // Red
-    println(F("*** SYSTEM HALTED ***"));
+    println(F("*** BUS TESTS ABORTED ***"));
     println(F("Fix hardware before retrying"));
     println();
     setTextColor(0xFFE0, 0x0000);  // Yellow
-    println(F("Press RESET to restart"));
+    println(F("Press any key to continue"));
 
-    // Block progression - endless loop with pulsing red LED
-    while (true) {
-      M1Shield.setLEDColor(COLOR_RED);
-      delay(500);
-      M1Shield.setLEDColor(COLOR_OFF);
-      delay(500);
-    }
+    // See the note on the previous abort path. This one additionally has to
+    // release TEST: it is reached with the pin driven LOW (BUSREQ asserted),
+    // so spinning here held the Z80 off its own bus indefinitely.
+    setAutoForward(false);
+    M1Shield.setLEDColor(COLOR_RED);
+    Model1LowLevel::writeTEST(HIGH);
+    Model1LowLevel::configWriteTEST(INPUT);
+    return;
   }
   println(F(" OK (active)"));
   setProgressValue(5);
@@ -1163,10 +1240,23 @@ void DiagnosticConsole::_executeOnce() {
   // Overall summary
   println();
   setProgressValue(95);  // Final results processing
-  bool overallPass = !dataResult.hasIssues && !addrResult.hasIssues && //!crosstalkResult.hasIssues &&
-                     !controlResult.hasIssues && !resetResult.hasIssues;
 
-  if (overallPass) {
+  // Three states, not two. A test that timed out has not been shown to be
+  // good - it has not been shown to be anything. Folding that into PASS is
+  // how this screen used to print "Hardware appears to be functioning
+  // correctly" directly beneath its own "INCONCLUSIVE (timeout)" line.
+  const bool anyFailed = dataResult.hasIssues || addrResult.hasIssues ||
+                         controlResult.hasIssues || resetResult.hasIssues;
+  // The reset test is the only one that can currently be inconclusive: it
+  // needs an operator to press a button within the timeout.
+  const uint8_t inconclusiveCount =
+      (!resetResult.hasIssues && !resetResult.testCompleted) ? 1 : 0;
+
+  const TestOutcome overall =
+      anyFailed ? TestOutcome::FAIL
+                : (inconclusiveCount > 0 ? TestOutcome::INCONCLUSIVE : TestOutcome::PASS);
+
+  if (overall == TestOutcome::PASS) {
     M1Shield.setLEDColor(COLOR_GREEN);  // Success indicator
     setTextColor(0x07E0, 0x0000);       // Green
     println(F("=== OVERALL: PASS ==="));
@@ -1175,9 +1265,20 @@ void DiagnosticConsole::_executeOnce() {
     println(F("successfully. Hardware"));
     println(F("appears to be functioning"));
     println(F("correctly."));
+  } else if (overall == TestOutcome::INCONCLUSIVE) {
+    M1Shield.setLEDColor(COLOR_YELLOW);  // Amber: not verified either way
+    setTextColor(0xFFE0, 0x0000);        // Yellow
+    print(F("=== OVERALL: PASS ("));
+    print(inconclusiveCount);
+    println(F(" INCONCLUSIVE) ==="));
+    setTextColor(0xFFFF, 0x0000);
+    println(F("No faults found, but not"));
+    println(F("every test reached a verdict."));
+    println(F("See the INCONCLUSIVE entries"));
+    println(F("above and re-run them."));
   } else {
-    M1Shield.setLEDColor(COLOR_YELLOW);  // Warning indicator for issues
-    setTextColor(0xF800, 0x0000);        // Red
+    M1Shield.setLEDColor(COLOR_RED);  // Real fault
+    setTextColor(0xF800, 0x0000);     // Red
     println(F("=== OVERALL: ISSUES FOUND ==="));
     setTextColor(0xFFFF, 0x0000);
     println(F("One or more tests failed."));
@@ -1257,14 +1358,13 @@ void DiagnosticConsole::_executeOnce() {
 
   setProgressValue(100);  // All tests complete
 
-  // Final LED status indication
-  // Use previously calculated overallPass result
-
-  // Show result
-  if (overallPass) {
+  // Final LED status indication - same three states as the banner above
+  if (overall == TestOutcome::PASS) {
     M1Shield.setLEDColor(COLOR_GREEN);
-  } else {
+  } else if (overall == TestOutcome::INCONCLUSIVE) {
     M1Shield.setLEDColor(COLOR_YELLOW);
+  } else {
+    M1Shield.setLEDColor(COLOR_RED);
   }
 
   setTextColor(0x07E0, 0x0000);  // Green
