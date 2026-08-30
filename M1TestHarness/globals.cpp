@@ -75,8 +75,9 @@ uint16_t GlobalsClass::getDetectedDRAMSizeKB() const {
 }
 
 void GlobalsClass::setDetectedDRAMSizeKB(uint16_t sizeKB) {
+  // Records only the detected size. This used to also write dramSizeKB when
+  // that was still zero, so the setter's name did not describe what it did
+  // and the two fields could silently diverge. Callers that want detection to
+  // seed the configured size do it explicitly.
   detectedDRAMSizeKB = sizeKB;
-  if (dramSizeKB == 0) {
-    dramSizeKB = sizeKB;  // Set current size if not already set
-  }
 }

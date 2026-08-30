@@ -109,7 +109,7 @@ void HardwareDetectionConsole::detectLowerCaseMod() {
 
 void HardwareDetectionConsole::detectDRAMSize() {
   setTextColor(0xF81F, 0x0000);  // Magenta
-  print(F("DRAM Size: "));
+  print(F("DRAM Detected: "));
 
   Model1.activateTestSignal();
 
@@ -120,9 +120,12 @@ void HardwareDetectionConsole::detectDRAMSize() {
   for (uint16_t testSize = 4; testSize <= 48; testSize += 4) {
     uint16_t testAddress = 0x4000 + ((testSize - 4) * 1024);
 
-    // Don't test beyond reasonable DRAM range
-    if (testAddress >= 0xC000)
-      break;
+    // No guard against 0xC000 here: it fired at testSize == 36, where
+    // testAddress is exactly 0xC000, so detection could never report more
+    // than 32KB and the `testSize <= 48` loop bound was dead. A 48KB machine
+    // was detected as 32KB and its top 16KB was never tested - while the
+    // suite still reported "Total Errors: 0" in green.
+    // The loop bound already keeps testAddress at or below 0xF000.
 
     // Save original values
     uint8_t originalValue1 = Model1.readMemory(testAddress);
@@ -156,7 +159,14 @@ void HardwareDetectionConsole::detectDRAMSize() {
     detectedSize = 16;
   }
 
-  Globals.setDetectedDRAMSizeKB(detectedSize);  // Also store as detected size
+  Globals.setDetectedDRAMSizeKB(detectedSize);
+
+  // Seed the configured size from detection only if the operator has not
+  // already chosen one in DRAMMenu. This used to happen invisibly inside
+  // setDetectedDRAMSizeKB().
+  if (Globals.getDRAMSizeKB() == 0) {
+    Globals.setDRAMSizeKB(detectedSize);
+  }
 
   setTextColor(0xFFE0, 0x0000);  // Yellow
   print(detectedSize);
@@ -181,7 +191,16 @@ void HardwareDetectionConsole::displayResults() {
   println(Globals.getHasLowerCaseMod() ? F("Yes") : F("No"));
 
   setTextColor(0xFFFF, 0x0000);  // White
-  print(F("DRAM Size: "));
+  print(F("DRAM Detected: "));
+  setTextColor(0xFFE0, 0x0000);  // Yellow
+  print(Globals.getDetectedDRAMSizeKB());
+  println(F("KB"));
+
+  // Configured size can differ from detected once the operator overrides it
+  // in DRAMMenu. Both used to print under the same "DRAM Size" label, so the
+  // same screen could show two different numbers with no way to tell why.
+  setTextColor(0xFFFF, 0x0000);  // White
+  print(F("DRAM Configured: "));
   setTextColor(0xFFE0, 0x0000);  // Yellow
   print(Globals.getDRAMSizeKB());
   println(F("KB"));

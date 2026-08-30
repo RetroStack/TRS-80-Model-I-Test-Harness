@@ -125,12 +125,16 @@ Screen *DRAMContentViewerConsole::actionTaken(ActionTaken action, int8_t offsetX
     uint16_t bytesPerLine = getBytesPerLine();
     uint16_t pageSize = bytesPerLine * linesPerPage;
 
-    // Get current DRAM size and calculate end address
+    // Get current DRAM size and calculate end address.
+    // 32-bit: with 48KB selected, 0x4000 + 49152 is 0x10000, which wraps to
+    // 0 in 16 bits and makes the guard below permanently false - paging down
+    // stops working entirely. The operands are widened rather than the
+    // result, so the sum itself cannot wrap.
     uint16_t dramSizeKB = Globals.getDRAMSizeKB();
-    uint16_t dramEndAddress = 0x4000 + (dramSizeKB * 1024);
+    uint32_t dramEndAddress = 0x4000UL + ((uint32_t)dramSizeKB * 1024UL);
 
     // Ensure the next page fits entirely within selected DRAM size
-    if (_currentAddress + pageSize <= dramEndAddress) {
+    if ((uint32_t)_currentAddress + pageSize <= dramEndAddress) {
       _currentAddress += pageSize;
       displayDRAMContent();
     }
