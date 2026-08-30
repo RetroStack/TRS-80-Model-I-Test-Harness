@@ -49,27 +49,53 @@ be the basis for the boundary walk rather than fresh constants.
 
 ## B. Expansion Interface
 
+> **These entries are now designed in detail.** See
+> [architecture/ei-test-design.md](architecture/ei-test-design.md) for the methods, expected
+> values and false-positive guards, and
+> [reference/expansion-interface.md](reference/expansion-interface.md) for the hardware.
+> The table below is the index; the designs are authoritative.
+
 The gap this fills: there is currently **no EI code anywhere in the repository.** Also
 note that `Model1::readIO`/`writeIO` are implemented but called nowhere in the
 application, so the port-access path needs bring-up verification before the RS-232 work
 depends on it.
 
+Three things learned while designing these that change how the table should be read:
+
+- **Order is a gate, not a preference.** Both EI recreations have never been powered on, so
+  the suite opens with a bring-up sequence - rails, presence, decode, a single-cell
+  write-path probe - before any full memory run.
+- **A primed differential read is mandatory**, because most EI registers drive only some
+  data lines and a floating Model I bus holds its last value. Naive reads produce confident
+  false positives.
+- **Writing 0x37EC issues a floppy command**, so the FDC entry below walks 0x37ED/EE/EF only.
+
 | Test | Fault caught | Prereq | Roles | Effort |
 | --- | --- | --- | --- | --- |
 | EI presence probe | Gates everything else. Distinguishes "an EI is attached and answering" from a floating bus | `TEST*` | Edge, loop-through, EI standalone | Low |
-| EI RAM (0x8000-0xFFFF) | Failed expansion RAM, **named down to the IC** | `TEST*`, EI attached | Edge with EI, EI standalone | **Low** |
-| RS-232 register decode (0xE8-0xEB) | Dead or misconfigured TR-1602; wrong baud or framing settings | `TEST*` | Edge with EI | Low-medium |
+| EI RAM, two banks | Failed expansion RAM, **named down to the IC**. Two `icRefs[]` arrays, not one - bit N is a different chip per bank | `TEST*`, EI attached, write-path probe passed | Edge with EI, EI standalone | **Low** |
+| RS-232 register decode (0xE8-0xEB) | Dead or misconfigured TR-1602; wrong baud or framing settings. **The card is not on the EI** - it plugs into J10 | `TEST*`, RS-232 card, `readIO` settle fixed | Edge with EI | Low-medium |
 | RS-232 loopback | Faulty line drivers or receivers, end to end | DB25 loopback plug | Wire side | Medium |
-| WD1771 register sanity (0x37EC-0x37EF) | Dead, wrong, or unsoldered FDC - **without needing a drive attached** | `TEST*`, EI attached | Edge with EI, EI standalone | Medium |
+| FDC polarity calibration | Dead or partly stuck FDC data path; settles the buffer-inversion question at runtime | `TEST*`, EI attached | Edge with EI, EI standalone | Low |
+| FDC register walk (0x37ED/EE/EF only) | Any of the 16 buffer channels; A0/A1 decode | `TEST*`, EI attached | Edge with EI, EI standalone | Medium |
+| **FDC drive-select loopback** | Proves a closed loop through five ICs **with no drive attached** - the flagship EI test | `TEST*`, EI attached | Edge with EI, EI standalone | Medium |
 | Printer port handshake (0x37E8) | Bad strobe/busy handshake timing | `TEST*`, EI attached | Edge with EI | Medium |
-| 40 Hz real-time clock tick count | Dead RTC oscillator or divider - shows up to the user as broken timing software | EI attached, observe `INT*` | Edge with EI | Low-medium |
+| 40 Hz RTC rate | Dead oscillator or divider. **Measured by observing `INT*` directly** - polling 0x37E0 clears the latch being measured. The measured ratio names the failing stage | EI attached, FDC interrupt cleared first | Edge with EI | Low-medium |
 | Loop-through versus edge signal diff | EI buffer faults, by running the same tests at both positions and comparing | `TEST*` | Both, sequentially | Low |
 
-**EI RAM is the best evidence the framework design is right.** It is
-`runSpecializedTest(0x8000, length, eiIcRefs)` - a third `icRefs[]` array and a different
-address range, reusing all 19 algorithms and the failing-bit-to-IC mapping with no new
-algorithm code. Pull the actual IC designators from the `Expansion_Interface_C`/`_D` KiCad
-sources before implementing.
+**EI RAM is the best evidence the framework design is right** - it reuses all 19 algorithms
+and the failing-bit-to-IC mapping with no new algorithm code. But it is **two runs, not
+one**, because bit N maps to a different chip in each bank:
+
+```cpp
+runSpecializedTest(0x8000, 16384, {"Z16","Z15","Z14","Z13","Z12","Z11","Z10","Z9"});
+runSpecializedTest(0xC000, 16384, {"Z8", "Z7", "Z6", "Z5", "Z4", "Z3", "Z2", "Z1"});
+```
+
+The designators are extracted and verified in
+[reference/expansion-interface.md](reference/expansion-interface.md#expansion-ram). A single
+32 KB run would still find faults but could not name the failing IC, which is the entire
+value of this suite.
 
 **RS-232 register decode should be ported, not written.** `include/ports_th.cpp:187-270`
 already decodes 0xE8 status (RXD, RI, CD active-low, DSR, CTS), 0xE9 sense switches (word

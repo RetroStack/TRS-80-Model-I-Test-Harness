@@ -1,0 +1,236 @@
+# Expansion Interface Test Design
+
+**Maturity: Schematic-derived, unconfirmed.** Written against
+[../reference/expansion-interface.md](../reference/expansion-interface.md), which describes
+boards that have never been powered on. Nothing here has been observed working.
+
+Prerequisites: [../constraints.md](../constraints.md) sections 14-18, and
+[bus-acquisition.md](bus-acquisition.md).
+
+## Read this first: the order matters more than the tests
+
+You are bringing up a board that has never run. Running the 19-algorithm memory suite as the
+first act will produce roughly 300,000 errors and tell you nothing.
+
+**Each step is a gate. Stop on failure; do not proceed to the next.**
+
+| # | Step | Why it comes first |
+| --- | --- | --- |
+| 1 | **Power rails, measured off the bus** | The 4116s and the FD1771 need +12 V and -5 V, not just +5 V. A detached EI needs its own supply and a common ground |
+| 2 | **Harness self-check** (AVR Vcc) | Rule out the harness before blaming the board |
+| 3 | **EI presence probe** | Nothing below means anything if the board is not answering |
+| 4 | **Decode, aliasing, quadrant isolation** | A broken decoder makes every subsystem result meaningless |
+| 5 | **RAM write-path probe** - one cell, both write orders | Turns the most likely Rev D failure into a ten-minute answer |
+| 6 | **Single cell per bank** - 4 addresses, not 32,768 | Confirms the path before measuring it |
+| 7 | **Bank independence** | Catches both banks CAS-ing together, which per-cell algorithms miss |
+| 8 | **Full RAM suite, per bank** | Only now |
+| 9 | **FDC**: polarity calibration, status, drive-select loopback | |
+| 10 | **RTC rate** | |
+| 11 | **Printer status; RS-232 presence** | |
+
+The framework has no notion of "stop the run because a prerequisite failed"
+([test-framework.md](test-framework.md)). This is the use case that justifies adding one.
+
+## The primitive everything depends on: a primed differential read
+
+Most EI registers drive only **some** data lines - 0x37E0 drives only D7 and D6, 0x37E8 only
+D7-D4. The rest float, and a floating Model I bus holds its last driven value for
+microseconds. **Every naive read test on this board is a false-positive generator.**
+
+```
+readDriven(addr) -> { value, drivenMask }:
+    write 0x00 to a known-good mainboard RAM address    // prime the bus low
+    v0 = readMemory(addr)
+    write 0xFF to the same address                      // prime the bus high
+    v1 = readMemory(addr)
+    drivenMask = ~(v0 ^ v1)        // bits that did NOT follow the prime are driven
+    value      = v0 & drivenMask
+```
+
+One mechanism gives presence detection, false-positive immunity, and a per-bit map of which
+buffer channels are alive. Make it a named, shared helper - nearly every test below uses it.
+
+**Corollary: never use a RAM write/read-back as a presence probe.** `writeMemory` leaves the
+value on the bus and a `readMemory` microseconds later returns it from bus capacitance. That
+is a guaranteed false positive on a bare machine.
+
+## 1. Presence
+
+| Test | Method | Expected | Reading the result |
+| --- | --- | --- | --- |
+| EI presence | `readDriven(0x37E0)` | `drivenMask == 0xC0` | `0x00` = no EI, or unpowered. `0x40`/`0x80` = half of Z49's bank is dead, or a 7416/pull-up fault |
+| Secondary confirmation | `readDriven(0x37E8)` | `drivenMask == 0xF0` | Confirms the printer status buffer independently |
+
+On a bare Model I, 0x37E0-0x37FF is decoded by nothing, so `drivenMask == 0x00` is the
+correct "no EI" answer rather than an error.
+
+## 2. Decode and aliasing
+
+Run before any subsystem test.
+
+- **Expected-alias verification.** 0x37F0 must behave as 0x37E0 (A4 undecoded). This is
+  *correct behaviour* - the same trap class as the keyboard's 3x shadow. Confirm also that
+  0x37C0 and 0x37D0 do **not** alias, since A5 *is* decoded; if they do, `Z43` has a stuck
+  input and the failing address line names itself.
+- **Quadrant isolation** - the highest-value decode test, and one no per-subsystem test would
+  catch. Let the RTC latch set (wait 30 ms), read 0x37E8, then read 0x37E0: **D7 must still
+  be 1.** If reading the printer quadrant clears the real-time clock, `Z39` or `Z43` is
+  faulty. Repeat across all four quadrants and both strobes.
+- **Mainboard overlap.** Marker at 0x4000 and at 0x8000, confirm independence. Catches an EI
+  decoder claiming the Model I's own range - which `Z40` pin 5 being unconnected is supposed
+  to prevent.
+
+## 3. Expansion RAM
+
+Two runs, with the two IC-reference arrays from the hardware reference:
+
+```cpp
+runSpecializedTest(0x8000, 16384, {"Z16","Z15","Z14","Z13","Z12","Z11","Z10","Z9"});
+runSpecializedTest(0xC000, 16384, {"Z8", "Z7", "Z6", "Z5", "Z4", "Z3", "Z2", "Z1"});
+```
+
+This corrects the headline reuse example in
+[test-framework.md](test-framework.md#reuse-not-replacement), which describes EI RAM as "a
+third `icRefs[]` array". It is two arrays over two ranges, because bit N is a different chip
+in each bank - a single 32 KB run cannot name the failing IC, which is the whole value of the
+suite.
+
+### The Rev D write-path risk - flag this hardest
+
+Rev D does not use the Model I's `CAS` or `MUX`; it regenerates `RAS`/`MUX`/`CAS` locally
+from the Model I's `RAS` through delay line `Z37`. The harness's bit-banged timing was built
+against the bare mainboard and has never been validated against this.
+
+Reasoning about what that implies:
+
+- **Reads should work.** `readMemory` holds `RAS` low for about a microsecond, long enough
+  for the EI's delay chain to fire, and samples well inside that window.
+- **Refresh should work.** Both boards end up with row = A0-A6 and column = A7-A13, and
+  A14/A15 are low during refresh so no spurious quadrant strobes fire.
+- **Writes become a read-modify-write.** `writeMemory` asserts `WR` after `RAS` falls, but the
+  EI's local `CAS` falls before that - so what is an early write on the mainboard becomes an
+  RMW cycle on the EI. That is legal for a 4116, but it is **the single most likely reason EI
+  writes fail while reads succeed on first power-on.**
+
+**Therefore step 5 of the bring-up order is a write-path probe**, not a memory test: try both
+orders on a single cell - the stock sequence, and `WR` before `RAS` via `Model1LowLevel` -
+and report which works. That converts a multi-day mystery into a ten-minute answer, and it is
+exactly what a never-powered board needs.
+
+**Bank independence** deserves its own step: write 0x00 across one bank and 0xFF across the
+other, then verify both. A `Z40`/`Z27` fault that CAS-es both banks together will not show up
+cleanly in per-cell algorithms.
+
+## 4. Floppy controller
+
+**Safety first.** Writing 0x37EC issues a command
+([constraints.md section 14](../constraints.md#14-writing-0x37ec-issues-a-floppy-command---it-is-not-a-register-write)).
+Walk 0x37ED/EE/EF, never 0x37EC. Force Interrupt (0xD0) is the only unconditional command.
+Head movement is gated on a declared "no disk in drive", defaulting to blocked.
+
+### Polarity calibration, which runs first and gates the rest
+
+```
+write 0x00 -> 0x37ED (track register) ; prime ; r0 = readDriven(0x37ED)
+write 0xFF -> 0x37ED                  ; prime ; r1 = readDriven(0x37ED)
+
+r0 == 0x00 && r1 == 0xFF  -> polarity TRUE     (expected)
+r0 == 0xFF && r1 == 0x00  -> polarity INVERTED
+otherwise                 -> FAIL: data path dead or partly stuck; report the mask
+```
+
+Apply the result to every subsequent FDC value. This makes the open question in the hardware
+reference irrelevant at zero cost, instead of betting the suite on an argument.
+
+### The tests
+
+| Test | Method | Expected | Fault caught | False-positive guard |
+| --- | --- | --- | --- | --- |
+| Register walk | Walking 1s and 0s on 0x37ED/EE/EF; then write 0x5A to track and 0xA5 to sector **simultaneously** and read both | Exact readback | Any of the 16 buffer channels; A0/A1 decode; the register block | Two distinct values held at once - bus capacitance cannot fake that |
+| Status sanity | Force Interrupt, settle, read 0x37EC | About 0x80: NOT READY set, BUSY clear, index/track0/write-protect clear with no drive | Dead FDC, no clock, stuck reset | `drivenMask` must be 0xFF - unlike 0x37E0/0x37E8, the FDC drives all eight lines |
+| **Drive-select loopback** | Write 0x01 to 0x37E0, read 0x37EC: **NOT READY must clear**. Write 0x00: it must set again. Repeat for 0x02, 0x04, 0x08 | Bit 7 tracks each selection | **Proves a closed loop through five ICs with no drive attached** - the decoder, the latch, the "any selected" gate, the FDC's READY input, and the read buffer | The bit is driven both ways; a floating bus cannot produce a correlated toggle |
+| Motor one-shot decay | Select drive 0, then poll status without touching 0x37E0 | NOT READY returns after roughly 3 s | The one-shot, its resistor or capacitor | Accept a wide window (1.5-5 s) and **report the measured value** rather than pass/fail alone |
+| Interrupt path | Force Interrupt with immediate-interrupt, then `readDriven(0x37E0)` D6 must be 1; read 0x37EC and it must return to 0 | D6 toggles | The FDC's INTRQ output, the open-collector driver, the status buffer, the wired-OR | Must *clear* on a status read, not merely be high |
+
+The drive-select loopback is the flagship: it is the only test in the whole EI suite that
+proves a multi-IC closed loop with nothing plugged in.
+
+## 5. Real-time clock
+
+**The rate cannot be measured by polling 0x37E0** - every read clears the latch being
+measured ([constraints.md section 15](../constraints.md#15-reading-0x37e0-has-a-side-effect)).
+Observe `INT*` directly.
+
+```
+1. Clear the FDC interrupt first (Force Interrupt, read 0x37EC, verify D6 == 0).
+   The FDC is wired-OR onto the same INT* line; a stuck FDC makes this measurement garbage.
+2. Model1LowLevel::configWriteINT(INPUT);   // stop driving INT*, observe it
+                                            // leave PORT high; do NOT write it low first
+3. read 0x37E0                              // clear and arm
+4. t0 = micros(); count = 0
+   while (micros() - t0 < 1000000):
+       if (readINT() == LOW): read 0x37E0; count++      // clear, re-arm
+5. Model1LowLevel::configWriteINT(OUTPUT);
+```
+
+**Expect 40 plus or minus 1.** A 4 MHz crystal divided by 100,000 is accurate to about
+0.01%, so a tight window is justified - and the ratio names the failing stage:
+
+| Measured | Diagnosis |
+| --- | --- |
+| 40 | Pass |
+| 0 | The flip-flop pair, the open-collector driver, or the oscillator is dead |
+| 400 | One divide-by-10 stage missing |
+| 4000 | Both stages of one CD4518 dead |
+| 200 | The 74LS90's second divider dead |
+| Large, with D6 stuck | Not the RTC - a stuck FDC interrupt |
+
+**Fallback** if `INT*` must keep being driven: clear 0x37E0, wait 100 ms, `readDriven(0x37E0)`
+and expect D7 = 1. That proves it ticks but does not measure the rate. Report which method
+was used.
+
+Do not run this against a Rev C board built from the current sources without first checking
+the capture defects noted in the hardware reference.
+
+## 6. Printer port
+
+Be honest about the ceiling: **with no printer and no loopback plug there is no closed loop
+here.** The latch outputs go only to the connector and nothing reads them back.
+
+| Test | Expected | Note |
+| --- | --- | --- |
+| Status presence | `readDriven(0x37E8).drivenMask == 0xF0` | With no printer, floating TTL inputs give value 0xF0 - "busy, out of paper, selected, no fault". **That is the correct no-printer reading**, not a fault |
+| Status stability | 100 reads identical | Catches an intermittent buffer |
+| Quadrant isolation | Reading 0x37E8 must not clear the RTC latch; writing it must not clock the drive-select latch | The real value here - see section 2 |
+| Optional loopback | Four-wire plug J4 3-21, 5-23, 7-25, 9-28. Write 0x0F then 0x00 and read the status bits | Tests the latch, four outputs, four inputs and the status buffer. **Always write before reading** - the 74LS273 has no reset and powers up random |
+
+The 1-2 us data strobe is not reliably measurable by AVR polling; do not propose a timing
+test that would report noise.
+
+## 7. RS-232
+
+The card is not on the EI - see the hardware reference.
+
+- **Presence**: `readDriven(0xE8).drivenMask == 0x00` means absent, with no false positive.
+- **Register decode**: port from `include/ports_th.cpp:187-270` rather than rewriting. It
+  already decodes 0xE8 status, 0xE9 sense switches, 0xEA UART status and 0xEB RX data, with
+  the baud table.
+- **Loopback**: an off-the-shelf DB25 plug (TX-RX, RTS-CTS, DTR-DSR/CD) avoids needing a
+  level shifter. Write 0xEB, poll data-ready in 0xEA, read 0xEB.
+
+**Blocker to clear first:** `Model1::readIO()` has no settle delay
+([constraints.md section 16](../constraints.md#16-readio-has-no-settle-delay)), and no screen
+has ever called it. A working card can look dead. Verify the port path before concluding
+anything from an RS-232 result.
+
+## Reporting
+
+Because the boards are unverified, the report must distinguish three things that look alike:
+
+1. **The test found a fault** - a specific IC or signal is named.
+2. **The test could not run** - a prerequisite gate failed, or the role does not support it.
+3. **The board has never been known to work** - a first-power-on failure is as likely to be
+   an assembly error, a missing rail, or a capture defect as a component fault.
+
+Until one of these boards has been powered on and passed, every EI result should carry the
+third caveat.
