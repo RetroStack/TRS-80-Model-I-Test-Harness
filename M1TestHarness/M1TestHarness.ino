@@ -13,8 +13,8 @@
 
 // First, tell the system which display you have
 // For ST7789 240x320 displays (most common, landscape becomes 320x240)
-#include <Display_ST7789_320x240.h>
-Display_ST7789_320x240 displayProvider;
+//#include <Display_ST7789_320x240.h>
+//Display_ST7789_320x240 displayProvider;
 
 // Compact logo (64x64, 16-color palette + RLE) in PROGMEM
 #include "logo.h"
@@ -36,8 +36,8 @@ Display_ST7789_320x240 displayProvider;
 // Display_ST7735 displayProvider;
 
 // For large ST7796 320x480 displays (landscape becomes 480x320)
-// #include <Display_ST7796.h>
-// Display_ST7796 displayProvider;
+ #include <Display_ST7796.h>
+ Display_ST7796 displayProvider;
 
 // For parallel ILI9325 240x320 displays (landscape becomes 320x240)
 // #include <Display_ILI9325.h>
