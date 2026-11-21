@@ -213,6 +213,40 @@ What things are called on the display. `docs/conventions.md` has the rules.
 - **About** shows the library version, the display size and the configured board and DRAM
   size.
 
+Using it, on every display:
+
+- **The RAM tests wait for you, and can be stopped.** The DRAM and VRAM tests say what they
+  will overwrite and wait for RIGHT; they used to start by themselves after five seconds.
+  Holding MENU stops a run. A stopped run has no verdict: `RESULT ABORTED`.
+- **Songs** show how far they are and stop when MENU is held.
+- **Start-up.** Any button skips the logo, which is drawn centred and undistorted. The
+  welcome screen fits one page and says what the bus check will ask for; MENU there goes
+  straight to the main menu, without the checks. The RESET step counts down its five
+  seconds.
+- **Menus remember.** Coming back to a menu lands on the row it was left from, and the
+  board revision list opens on the revision that is set. The main menu shows what the bus
+  check, hardware detection and the DRAM, ROM and VRAM tests said when they last ran:
+  `PASS`, `FAIL`, or `INC.` for inconclusive.
+- **Pages.** While a test runs, a full page is cleared and the run goes on; it used to wait
+  there for a button, with the bus held. A result waits for a button.
+- **Text fits the display.** Sentences are broken between words for the width there is:
+  21 characters on the smallest panel, 79 on the largest. They were split by hand for 240
+  pixels and broke inside words on anything narrower. The 128 x 64 panels have a short
+  welcome text and short names for the RAM test passes.
+- **The keyboard test and the oscilloscope take their sizes from the display.** Both ran
+  off the edge of every panel smaller than 320 x 240. The keyboard test shows "37 of 52
+  keys" and says when all have been pressed; on a monochrome panel, where "pressed" and
+  "not pressed" were the same black, they are shapes.
+- **The oscilloscope's title** says which page is shown and whether the plot is held:
+  `Scope 2/6`, `Hold 2/6`. Lines that are active LOW have their asterisk (`RD*`).
+- **Screen mirror.** SELECT holds the picture, and while it is held the Model I's bus is
+  left alone; the mirror otherwise takes it twice a second. The footer says what the
+  buttons do on this display, two bars show which part of the Model I's screen is in view,
+  and 32-character mode is drawn as the Model I shows it: every second column, twice as
+  wide. On leaving, the log says how often the bus was taken.
+- **Joystick** (optional, off by default): held to one side it moves a page or a step every
+  quarter of a second instead of running to the end.
+
 ### Build and repository
 
 - Added this changelog. The firmware version is now 1.1.0; it had read 1.0.0 since the first
@@ -256,6 +290,12 @@ What things are called on the display. `docs/conventions.md` has the rules.
   Signal Generator's settings and guards, the keyboard tables and the key test's state, and
   the mirror's scroll range, the suite's pass table, the first wrong read of a pass and the
   checksums of a ROM area that reads one value: 161 tests.
+- CI compiles the sketch for each of the nine display options, with the driver libraries
+  pinned (`config.h` lists them). Until now only the default display was ever built.
+- Host tests also cover what the display work computes: word wrap, the sizes of the
+  keyboard test and of the oscilloscope on every supported display, the mirror's bars and
+  its 32-character columns, the logo's scale, song timing and the joystick's repeat rate.
+  198 tests.
 - Source layout: every class has one public, one protected and one private section in that
   order, everything non-public starts with an underscore, and `screens/` has one folder per
   main-menu entry. The sources are formatted with clang-format 19.1.7, and
