@@ -29,11 +29,6 @@ AdvancedSignalController::AdvancedSignalController() {
   _waitSignalMode = 0;
   _interruptSignalMode = 0;
 
-  // Initialize signal direction controls - default to read mode (floating) when test signal is
-  // active
-  _addressBusWriteMode = false;  // Start in read/floating mode for input monitoring
-  _dataBusWriteMode = false;     // Start in read/floating mode for input monitoring
-
   // Initialize timing variables
   _lastAddressUpdate = 0;
   _lastDataUpdate = 0;
@@ -132,69 +127,13 @@ uint8_t AdvancedSignalController::getAddressMode() const {
   return _addressMode;
 }
 
-uint8_t AdvancedSignalController::getAddressCountDuration() const {
-  return _addressCountDuration;
-}
-
 uint8_t AdvancedSignalController::getDataMode() const {
   return _dataMode;
-}
-
-uint8_t AdvancedSignalController::getDataCountDuration() const {
-  return _dataCountDuration;
-}
-
-uint8_t AdvancedSignalController::getRasSignalMode() const {
-  return _rasSignalMode;
-}
-
-uint8_t AdvancedSignalController::getCasSignalMode() const {
-  return _casSignalMode;
-}
-
-uint8_t AdvancedSignalController::getMuxSignalMode() const {
-  return _muxSignalMode;
-}
-
-uint8_t AdvancedSignalController::getReadSignalMode() const {
-  return _readSignalMode;
-}
-
-uint8_t AdvancedSignalController::getWriteSignalMode() const {
-  return _writeSignalMode;
-}
-
-uint8_t AdvancedSignalController::getInSignalMode() const {
-  return _inSignalMode;
-}
-
-uint8_t AdvancedSignalController::getOutSignalMode() const {
-  return _outSignalMode;
-}
-
-uint8_t AdvancedSignalController::getWaitSignalMode() const {
-  return _waitSignalMode;
-}
-
-uint8_t AdvancedSignalController::getInterruptSignalMode() const {
-  return _interruptSignalMode;
-}
-
-bool AdvancedSignalController::getAddressBusWriteMode() const {
-  return _addressBusWriteMode;
-}
-
-bool AdvancedSignalController::getDataBusWriteMode() const {
-  return _dataBusWriteMode;
 }
 
 // Configuration setters
 void AdvancedSignalController::setTestSignalActive(bool active) {
   _testSignalActive = active;
-
-  // Set default signal directions to read mode (floating) for input monitoring
-  _addressBusWriteMode = false;
-  _dataBusWriteMode = false;
 
   // Set all individual signals to floating mode (0) by default
   _rasSignalMode = 0;
@@ -363,21 +302,6 @@ void AdvancedSignalController::setInterruptSignalMode(uint8_t mode) {
   _applySignalsToModel1();
 }
 
-// Signal direction setters
-void AdvancedSignalController::setAddressBusWriteMode(bool writeMode) {
-  _addressBusWriteMode = writeMode;
-  _configureSignalDirections();
-  Globals.logger.infoF(_addressBusWriteMode ? F("Address bus set to WRITE mode")
-                                            : F("Address bus set to READ mode (floating)"));
-}
-
-void AdvancedSignalController::setDataBusWriteMode(bool writeMode) {
-  _dataBusWriteMode = writeMode;
-  _configureSignalDirections();
-  Globals.logger.infoF(_dataBusWriteMode ? F("Data bus set to WRITE mode")
-                                         : F("Data bus set to read mode (floating)"));
-}
-
 // Toggle methods
 void AdvancedSignalController::toggleTestSignal() {
   setTestSignalActive(!_testSignalActive);
@@ -433,15 +357,6 @@ void AdvancedSignalController::toggleWaitSignalMode() {
 
 void AdvancedSignalController::toggleInterruptSignalMode() {
   setInterruptSignalMode((_interruptSignalMode + 1) % 3);
-}
-
-// Toggle signal direction methods
-void AdvancedSignalController::toggleAddressBusWriteMode() {
-  setAddressBusWriteMode(!_addressBusWriteMode);
-}
-
-void AdvancedSignalController::toggleDataBusWriteMode() {
-  setDataBusWriteMode(!_dataBusWriteMode);
 }
 
 // Helper methods for menu display
@@ -521,15 +436,6 @@ const __FlashStringHelper* AdvancedSignalController::getDataCountDurationString(
     default:
       return F("1s");
   }
-}
-
-// Signal direction display helpers
-const __FlashStringHelper* AdvancedSignalController::getAddressBusWriteModeString() const {
-  return _addressBusWriteMode ? F("Write") : F("Read");
-}
-
-const __FlashStringHelper* AdvancedSignalController::getDataBusWriteModeString() const {
-  return _dataBusWriteMode ? F("Write") : F("Read");
 }
 
 // Individual signal mode display helpers

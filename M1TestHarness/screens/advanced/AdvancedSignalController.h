@@ -19,22 +19,7 @@ class AdvancedSignalController {
   // Configuration getters
   bool isTestSignalActive() const;
   uint8_t getAddressMode() const;
-  uint8_t getAddressCountDuration() const;
   uint8_t getDataMode() const;
-  uint8_t getDataCountDuration() const;
-  uint8_t getRasSignalMode() const;
-  uint8_t getCasSignalMode() const;
-  uint8_t getMuxSignalMode() const;
-  uint8_t getReadSignalMode() const;
-  uint8_t getWriteSignalMode() const;
-  uint8_t getInSignalMode() const;
-  uint8_t getOutSignalMode() const;
-  uint8_t getWaitSignalMode() const;
-  uint8_t getInterruptSignalMode() const;
-
-  // Signal direction getters (true = write/drive mode, false = read/floating mode)
-  bool getAddressBusWriteMode() const;
-  bool getDataBusWriteMode() const;
 
   // Configuration setters
   void setTestSignalActive(bool active);
@@ -42,10 +27,6 @@ class AdvancedSignalController {
   void setAddressCountDuration(uint8_t duration);
   void setDataMode(uint8_t mode);
   void setDataCountDuration(uint8_t duration);
-
-  // Signal direction setters (true = write/drive mode, false = read/floating mode)
-  void setAddressBusWriteMode(bool writeMode);
-  void setDataBusWriteMode(bool writeMode);
 
   // Individual signal mode setters (0=floating, 1=off/low, 2=on/high)
   void setRasSignalMode(uint8_t mode);
@@ -65,10 +46,6 @@ class AdvancedSignalController {
   void toggleDataMode();
   void toggleDataCountDuration();
 
-  // Toggle signal direction methods
-  void toggleAddressBusWriteMode();
-  void toggleDataBusWriteMode();
-
   // Toggle individual signal modes (0=floating -> 1=off -> 2=on -> 0=floating)
   void toggleRasSignalMode();
   void toggleCasSignalMode();
@@ -85,10 +62,6 @@ class AdvancedSignalController {
   const __FlashStringHelper* getAddressCountDurationString() const;
   const __FlashStringHelper* getDataModeString() const;
   const __FlashStringHelper* getDataCountDurationString() const;
-
-  // Signal direction display helpers
-  const __FlashStringHelper* getAddressBusWriteModeString() const;
-  const __FlashStringHelper* getDataBusWriteModeString() const;
 
   // Individual signal mode display helpers
   const __FlashStringHelper* getRasSignalModeString() const;
@@ -125,11 +98,6 @@ class AdvancedSignalController {
   uint8_t _outSignalMode;
   uint8_t _waitSignalMode;
   uint8_t _interruptSignalMode;
-
-  // Signal direction controls (true = write/OUTPUT mode, false = read/INPUT mode)
-  bool _addressBusWriteMode;  // Default false when test signal active (floating for input
-                              // monitoring)
-  bool _dataBusWriteMode;  // Default false when test signal active (floating for input monitoring)
 
   // Timing control
   unsigned long _lastAddressUpdate;
