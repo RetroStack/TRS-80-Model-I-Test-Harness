@@ -1,0 +1,363 @@
+# User guide
+
+What each screen of the Test Harness does, what it does to the Model I, and how to read
+what it says. For installing the firmware see the [README](../README.md); when something
+does not work, [troubleshooting.md](troubleshooting.md).
+
+This describes firmware 1.1.0.
+
+## Contents
+
+- [Before you start](#before-you-start)
+- [Buttons, results and the LED](#buttons-results-and-the-led)
+- [Start-up](#start-up)
+- [Board Rev](#board-rev)
+- [Bus Check](#bus-check)
+- [HW Detection](#hw-detection)
+- [DRAM](#dram)
+- [ROM](#rom)
+- [Cassette](#cassette)
+- [Video](#video)
+- [Keyboard](#keyboard)
+- [Advanced](#advanced)
+- [About, Shield Test, Help](#about-shield-test-help)
+- [The serial log](#the-serial-log)
+- [Known limitations](#known-limitations)
+
+## Before you start
+
+- **Tests destroy what is in the Model I's memory** and stop the program that was running.
+  Switch the Model I off and on again when you are done.
+- Plug and unplug the cable with the Model I switched off.
+- Have the Model I switched on when the harness starts: its first step is a check of the
+  bus.
+- Connect a serial terminal at 115200 baud if you can. Everything a test finds is written
+  there, in more detail than the display has room for.
+
+**Taking the bus.** To read or write the Model I's memory the harness pulls the `TEST*`
+line, which stops the CPU and disconnects it from the bus. The Model I does this without
+waiting for the CPU to finish its current instruction, so now and then a takeover goes
+wrong: the machine crashes, or the harness reads nonsense for that one run. This is a
+property of the Model I, not a defect of your machine. A result that is different the
+second time is a reason to run the test a third time.
+
+## Buttons, results and the LED
+
+MENU goes back, on every screen. In a menu UP and DOWN move and LEFT or RIGHT opens the
+row. A row that shows a value on its right is a setting: LEFT or RIGHT changes it. `<` marks
+the current choice in a list.
+
+On every other screen the line at the bottom says what the buttons do there, as
+`button:what` - `M:Back`, `RT:Start`, `UP/DN:Page`. `M` is MENU, `LT` `RT` `UP` `DN` the
+direction buttons, `SEL` SELECT. A hint that begins with "Hold" needs the button held down,
+because the harness is busy and only looks at it now and then. Displays 128 pixels high or
+lower have no such line; the screen says it in its text.
+
+A test ends with one of three results:
+
+| Result | Means |
+| --- | --- |
+| PASS | The test looked and found nothing wrong |
+| FAIL | The test found a fault and says where |
+| INCONCLUSIVE | The test could not tell. It is not a pass. The screen says why: a button was not pressed in time, a line reads a level that is normal in one setup and a fault in another, the bus could not be trusted |
+
+A run that was stopped with MENU, or that could not take the bus, has no result at all:
+`ABORTED` or `SKIPPED`.
+
+The LED: **blue** while a test works or the harness holds the bus, **yellow** when you are
+asked to do something or a result is inconclusive, **green** for pass, **red** for fail. It
+goes off when you leave the screen.
+
+The main menu shows beside Bus Check, HW Detection, DRAM, ROM and Video what that test said
+when it last ran: `PASS`, `FAIL` or `INC.`. Nothing is kept when the harness loses power.
+
+## Start-up
+
+1. **Logo.** Five seconds, or until a button is pressed.
+2. **Welcome.** Says that tests overwrite the Model I's memory and what comes next. It
+   moves on after five seconds or on a button. **MENU goes straight to the main menu**
+   without the two steps below - for a harness that is not plugged in yet.
+3. **Bus Check**, described below. It needs you: it asks you to press RESET on the Model I.
+   A FAIL stays on the screen. Anything else moves on after five seconds.
+4. **HW Detection**, described below. Then the main menu.
+
+If the bus check could not take the bus, the next screen is the main menu, and nothing has
+been detected. Fix the cause and run Bus Check and HW Detection from the menu.
+
+## Board Rev
+
+The revision of the Model I's main board: Rev A, D, E, G, or one of the Japanese boards
+(TEC 10 to 50). Nothing on the expansion connector tells them apart, so you set it. It is
+"Unknown" until you do.
+
+What it changes:
+
+- With a **TEC** board set, the RAM tests name that board's chips, which have nothing in
+  common with the US ones, and test all eight bits of video RAM.
+- With **Rev A** set you are shown a caution first and have to press again: that board keeps
+  driving `RAS*`, `CAS*` and `MUX` while the harness drives them too.
+- With nothing set, the RAM tests say that their chip names are those of a US board.
+
+## Bus Check
+
+Looks for lines of the bus that do not move. It runs at start-up and from the main menu.
+
+**What it does to the Model I:** it holds the bus for a few seconds. DRAM is not refreshed
+during that time, so the machine's memory is lost.
+
+In order:
+
+1. **Listening for the Model I.** Before driving anything it watches `RAS*` and `RD*` for
+   ten milliseconds. A running machine moves them thousands of times. "no activity" means
+   the Model I is off, not connected, held in reset, or its CPU does not run. The check goes
+   on either way, and what it says later starts from this.
+2. **TEST\*.** It must read HIGH before the harness pulls it, and LOW once it does. If not,
+   the bus cannot be taken: the check stops there with the likely causes, and the next
+   screen is the main menu.
+3. **Data, address and control lines.** Each is checked for being stuck HIGH or stuck LOW.
+4. **TEST\* release.** The harness lets go of `TEST*` and checks that it returns HIGH.
+5. **Reset button.** You have five seconds to press and release RESET on the Model I. The
+   harness watches `SYS_RES*` go LOW and HIGH again.
+
+The results name every stuck line (`A12`, `D3`, `RD*`). Then the verdict:
+
+- **PASS**: no stuck line, `TEST*` was released, RESET was seen.
+- **INCONCLUSIVE**: nothing is stuck, but something could not be judged. The usual one is
+  that RESET was not pressed in time. Two readings are inconclusive by nature: `INT*` LOW,
+  which is normal with an Expansion Interface attached and a fault without one, and
+  `INT_ACK*` LOW.
+- **FAIL**: with one stuck line, look at that line: its buffer and its trace. With several,
+  the question is what they share - first of all whether the Model I is on and the
+  connector seated, which is also what the listening step tells you.
+
+What it does not check is listed under "Not checked". It cannot see a bridge between two
+lines unless the build has the experimental crosstalk check, which reports pairs of lines
+that follow each other as inconclusive.
+
+## HW Detection
+
+Finds out what it can about the machine and sets the harness up for it. It only reads and
+writes a few bytes.
+
+| Line | What it is |
+| --- | --- |
+| Board Rev | Your setting, never detected |
+| Lowercase Mod | Whether the machine stores bit 6 of video RAM. "inconclusive" keeps the setting as it was |
+| DRAM Detected | How much dynamic RAM answers from `0x4000` up, or "none" |
+| ROM | The ROM set, if its checksums are in the library's table |
+| Char Mode | 64 or 32 characters to the line, as the machine reports it |
+| DRAM Configured | The size the DRAM tests and viewer will use. "(assumed)" when no DRAM answered and the standard 16 KB was taken |
+
+If the result is not complete - something was inconclusive, or the bus could not be
+trusted - the LED is yellow and the main menu shows `INC.`. You can set the DRAM size and
+the lower-case modification by hand in the DRAM and Video menus.
+
+## DRAM
+
+- **DRAM Size** - the size the tests and the viewer use: 4, 8, 16, 32 or 48 KB. LEFT or
+  RIGHT steps through them. A size marked `*` is one that was detected and is not a
+  standard size. Above 16 KB the memory is in the Expansion Interface.
+- **DRAM Viewer** - the memory from `0x4000` as hex and characters. `UP` and `DN` turn the
+  pages; **`RT` sends the whole range to the serial port** as text.
+- **DRAM Tests** - the test suite, below.
+- **DRAM Single** - one algorithm of the suite on its own. Pick it from the list; the rest
+  is as for the suite. Its result does not replace the one shown beside "DRAM Tests".
+
+### The RAM test suite
+
+Nineteen passes of twelve algorithms, each looking for a different kind of fault: bits that
+are stuck, cells that disturb their neighbours, address lines that select the wrong cell,
+data that does not last a second.
+
+**What it does to the Model I:** it overwrites the whole range, many times. DRAM refresh
+keeps running, so memory outside the range is not lost by the test itself - but the machine
+has been stopped mid-program and will not go on sensibly.
+
+1. The first page says what will be tested and which ICs hold which bit. **Nothing is
+   written until you press RIGHT.** MENU goes back with the memory untouched.
+2. While it runs, each pass is one line: its name, a dot for each stage, and PASS or FAIL
+   with the number of wrong reads. **Hold MENU to stop**; a stopped run has no verdict.
+3. The summary:
+
+```text
+=== RESULT: FAIL ===
+4000-7FFF, 19 passes
+Bit 0 (Z17): 0
+Bit 1 (Z16): 0
+Bit 2 (Z18): 0
+Bit 3 (Z19): 412
+...
+Wrong reads: 412
+First: 4A31 exp 0xFF wrong bits 0x08
+Failed passes: 17 of 19
+```
+
+How to read it:
+
+- **Each bit of a byte is its own chip.** The number beside a bit is how often that bit read
+  wrong, and the name in parentheses is the IC that holds it. One bit with a count and
+  seven with zero points at that chip.
+- With more than 16 KB there is a block per bank: "Main board" and two for the Expansion
+  Interface, each with its own chips. Bit 3 of the first bank and bit 3 of the second are
+  different chips on different boards.
+- **Every bit with errors** is not eight bad chips. It is what they share: the Model I off
+  or the connector loose, an address line, `RAS*`, `CAS*`, `MUX`. The summary says so.
+- "Wrong reads" counts every read that came back wrong. A bad cell is read by most of the
+  passes, so it is not a number of bad cells.
+- "First" is where the first wrong read was, what was expected, and which bits differed.
+- "Failed passes": a chip that is dead fails every pass; one that is marginal fails some.
+  The passes are named when it is not all of them.
+- **INCONCLUSIVE with "The ROM read differently than before"**: the harness checks the
+  start of the ROM before and after the passes. If it does not read the same as at earlier
+  takeovers, the bus was not reliable and the counts say nothing about the chips. Run it
+  again; if that repeats, run Bus Check.
+- If you have set more memory than was detected, the first page warns that errors above the
+  detected size are to be expected.
+
+## ROM
+
+- **ROM Detection** - the checksum of each of the four ROM areas with its address range,
+  and the ROM set if the checksums are known:
+  - a name: the ROMs read correctly and are that set (PASS);
+  - "no ROM answers": every address reads the same value - is the Model I on? (FAIL);
+  - "not recognised": the ROMs answer, but their checksums are not in the table. That is a
+    version the table lacks as easily as a bad chip (INCONCLUSIVE). Run it again: if the
+    checksums are the same both times, they are what your ROMs are.
+- **ROM Viewer** - `0x0000` to `0x33FF` as hex and characters; `RT` sends it to the serial
+  port.
+- **ROM Dump** - sends the four areas to the serial port one after the other, each with its
+  checksum, for comparison with a known image. It starts when you open it; hold MENU to
+  stop.
+
+## Cassette
+
+Needs the Model I's cassette cable connected to the shield.
+
+- **Song Player** - plays a tune on the Model I's cassette output. It shows how far it is;
+  hold MENU to stop. **DRAM is not refreshed while a tune plays**: the machine's memory is
+  lost.
+- **Motor Relay** - switches the cassette motor relay, which you can hear click. It is
+  switched off again when you leave the menu.
+- **Cass. Tests** - shown as "WIP" unless the firmware was built with
+  `HARNESS_EXPERIMENTAL=1`. Eleven steps over the relay, the three voltage levels of the
+  output and the input, through the cassette cable with no recorder on it. Each step says
+  PASS, FAIL, NO ANSWER or "DONE (no check)" and what it measured. Its limits come from the
+  circuit diagrams and have not been confirmed on machines: do not change a part on its
+  word alone. With no cable connected the result is INCONCLUSIVE.
+
+## Video
+
+- **Screen Mirror** - shows the Model I's screen on the harness. It takes the bus twice a
+  second to read the video RAM, which a running program does not always survive. **`SEL`
+  holds the picture**, and while it is held the bus is left alone. On a display smaller
+  than the Model I's screen the direction buttons move the view and two bars show which
+  part is in view. The button marked `Font` in the bottom line switches the font the mirror
+  draws with.
+- **VRAM Viewer** - the video RAM, `0x3C00` to `0x3FFF`, as hex and characters; `RT` sends
+  it to the serial port.
+- **VRAM Tests**, **VRAM Single** - the RAM test suite on the video RAM. The Model I's
+  screen flickers while it runs. On a US board without the lower-case modification
+  **bit 6 is "n/a (not tested)"**: such a board has no chip for it. If your machine has the
+  modification and the line still says n/a, set Lowercase Mod below.
+- **Char Mode** - 64 or 32 characters to the line. The value is read back from the machine.
+- **Char Gen** - character generator A or B, on machines that have two. It cannot be read
+  back: the value is what the harness wrote last.
+- **Lowercase Mod** - whether the machine has the lower-case modification. HW Detection
+  sets it; this is for when it could not.
+- **Test Screens** - fills the Model I's screen with a pattern: all characters, a frame,
+  white, black, all `@`. The harness says what the monitor should show; you compare. This
+  is the only way to check the character generator and the video output, which the harness
+  cannot read.
+
+## Keyboard
+
+Shows every key of the Model I's keyboard and marks the ones you press. It holds the bus
+while it is open.
+
+- A key is highlighted while it is down and stays marked once it has been pressed. The
+  count ("37 of 52 keys") shows how far you are.
+- **Keys that are down when the screen opens** are marked as stuck: a key that you are not
+  holding and that reads as pressed is a fault.
+- `UP/DN` switches between the layout of the keyboard and its matrix of rows and columns.
+  In the matrix, a whole row or column that does not respond points at its address or data
+  line.
+- `RT` clears the progress; it asks you to press it twice.
+- When you leave, the serial log lists the keys that were not pressed, and the row or
+  column they share if they share one.
+
+## Advanced
+
+Opening this menu hands the bus pins to these two tools; leaving it gives them back.
+
+- **Oscilloscope** - the level of 36 bus lines over time, a page of them at a time. It only
+  reads. `LT` holds the plot and runs it again, `RT` clears it, `UP/DN` turns the page,
+  **`SEL` writes the bus to the serial log as one line**: address, data, and the control
+  lines that are LOW. The title shows the page and whether the plot is held. It samples
+  about fifty times a second, so it shows levels and slow changes, not the timing of bus
+  cycles.
+- **Signal Gen** - sets bus lines by hand: each control line floating, LOW or HIGH, and a
+  fixed or counting pattern on the address and data bus. **This drives the Model I's bus
+  directly.** With the test signal on, the CPU is off the bus and DRAM is not refreshed.
+  It asks you to press again before a combination that makes two outputs drive against each
+  other or that asserts a write strobe, and while `WR*` is asserted the address counter
+  skips the floppy controller's registers. It is a tool for someone who knows what each
+  line does.
+
+## About, Shield Test, Help
+
+- **About** - version, build, library version, display, settings, free memory. **`RT` sends
+  a report to the serial port**: the same and what each test said when it last ran, between
+  `Report: BEGIN` and `Report: END`. Paste it into a bug report.
+- **Shield Test** - the harness's own buttons and LED. Each button shows while it is down
+  and is counted once seen; the LED goes through red, green, blue, yellow, magenta, cyan and
+  white. MENU is one of the buttons under test: press it twice to leave. Use it when you
+  doubt the harness rather than the Model I.
+- **Help** - six pages of this guide's essentials on the device.
+
+## The serial log
+
+115200 baud, 8 data bits, no parity. Each line starts with a level and the area it comes
+from:
+
+```text
+[INFO] Boot: TRS-80 Model I Test Harness 1.1.0
+[INFO] Diag: Model I running (RAS* edges=1987 RD* edges=1204 in 4000 samples)
+[INFO] DRAM: START range=4000-7FFF tested=FF passes=19 board=Rev G
+[ERR ] DRAM: March C- errors=12 first=4A31 exp=FF bits=08
+[ERR ] DRAM: Main board bit 3 (Z19) errors=412
+[ERR ] DRAM: RESULT FAIL errors=412 first=4A31 exp=FF bits=08 failedPasses=17 ms=184220
+```
+
+- The first lines after power-on say what the firmware is. Include them in a report.
+- Every test writes `START` and exactly one `RESULT` line. Searching a captured log for
+  `RESULT` lists every verdict.
+- `[ERR ]` is a fault found or something the harness could not do, `[WARN]` something not
+  to miss - an inconclusive result, an assumed value - and `[INFO]` the run of things.
+- A dump is the lines between `DUMP BEGIN` and `DUMP END`: an address and sixteen bytes
+  each, without a level in front, so that a program can read them back.
+
+The format is described in [conventions.md](conventions.md), section 3.
+
+## Known limitations
+
+- **The harness cannot test the CPU, the clock or the power supply.** It works by taking
+  the CPU off the bus. It cannot read the character generator ROM or press keys.
+- **A bus takeover can fail** (see "Taking the bus"). The RAM tests, ROM detection and HW
+  detection notice when the ROM reads differently than before; the other screens do not.
+- **The board revision is yours to set.** The chip names for Japanese boards come from the
+  schematics of the TEC 20 and 50; nothing is known here about TEC 10, 30 and 40. The names
+  for memory in the Expansion Interface are those of its Rev D board.
+- **Rev A main boards** keep driving three bus-control lines against the harness. This is
+  read from the schematic and has not been measured.
+- **The "Retention" pass** waits five seconds with DRAM refresh running. It finds cells that
+  lose data although they are refreshed, not cells that would fail without refresh.
+- **ROM identification** knows the ROM sets in the library's table. A set it does not know
+  is "not recognised", which is not a fault.
+- **Settings and results are not saved.** After a power cycle of the harness the board
+  revision is unknown again and detection runs again.
+- **Displays.** Every display option is compiled, but the layouts for the smaller ones are
+  computed from the display's size, not checked on the panel. Displays 128 pixels high or
+  lower show no footer and no notifications. The ST7735 option loses its bottom rows.
+- **Cassette tests and the crosstalk check are experimental** and only in builds that ask
+  for them.
+- **One harness, one connector.** It tests through the main unit's expansion connector.

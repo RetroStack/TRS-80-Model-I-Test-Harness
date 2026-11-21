@@ -154,6 +154,8 @@ asks for them and for the log of the run. A defect that can damage hardware goes
 
 | | |
 | --- | --- |
+| [docs/user-guide.md](docs/user-guide.md) | Every screen: what it does, what it does to the Model I, how to read its results |
+| [docs/troubleshooting.md](docs/troubleshooting.md) | What you see, what it most likely means, what to do |
 | [docs/constraints.md](docs/constraints.md) | What the hardware and the toolchain do not forgive. Binding for every change |
 | [docs/conventions.md](docs/conventions.md) | The wording of screens and log lines, the code conventions |
 | [docs/README.md](docs/README.md) | The design documents: where the harness is going |

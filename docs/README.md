@@ -27,6 +27,7 @@ to build may depend on an unresolved Spike.** Read it before trusting a document
 
 | Tag | Meaning |
 | --- | --- |
+| **As built** | Describes the firmware as it is. Kept in step with the code. |
 | **Binding** | Established facts about the hardware and toolchain. Violating these breaks things silently. |
 | **Ready to build** | Designed against verified code. Can be implemented as written. |
 | **Design ready** | Shape is settled, but some parts need hardware that does not exist yet. |
@@ -38,6 +39,8 @@ to build may depend on an unresolved Spike.** Read it before trusting a document
 
 | Document | Maturity | What it covers |
 | --- | --- | --- |
+| [user-guide.md](user-guide.md) | As built | For whoever uses the harness: every screen, what it does to the Model I, how to read its results. |
+| [troubleshooting.md](troubleshooting.md) | As built | Symptom, likely cause, what to do next. |
 | [constraints.md](constraints.md) | Binding | Hardware and toolchain invariants every change must respect. **Read this first.** |
 | [conventions.md](conventions.md) | Binding | How the firmware is written: screens, the words on the display, the format of the serial log. Binding for new code. |
 | [architecture/test-framework.md](architecture/test-framework.md) | Ready to build | The test registry, result model, and orchestrator that unify boot diagnostics, single-test selection, and run-all. |
