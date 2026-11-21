@@ -474,16 +474,19 @@ Screen *KeyboardTester::actionTaken(ActionTaken action, int8_t offsetX, int8_t o
     return makeScreen<MainMenu>();
   }
 
-  if (action & BUTTON_RIGHT) {  // Reset the progress
+  if (action & RIGHT_ANY) {  // Reset the progress
     _askOrReset();
+    return nullptr;
   }
 
   if (action & UP_ANY) {  // Cycle to previous mode
     _switchMode(MODE_COUNT - 1);
+    return nullptr;
   }
 
   if (action & DOWN_ANY) {  // Cycle to next mode
     _switchMode(1);
+    return nullptr;
   }
 
   return nullptr;

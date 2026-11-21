@@ -148,24 +148,28 @@ Screen* SignalOscilloscope::actionTaken(ActionTaken action, int8_t offsetX, int8
     return makeScreen<AdvancedMenu>();
   }
 
-  if (action & BUTTON_LEFT) {  // Start/Stop
+  if (action & LEFT_ANY) {  // Start/Stop
     _isRunning = !_isRunning;
     Globals.logger.infoF(_isRunning ? F("Signal monitoring started")
                                     : F("Signal monitoring paused"));
+    return nullptr;
   }
 
-  if (action & BUTTON_UP) {
+  if (action & UP_ANY) {
     _changePage(-1);
+    return nullptr;
   }
 
-  if (action & BUTTON_DOWN) {
+  if (action & DOWN_ANY) {
     _changePage(1);
+    return nullptr;
   }
 
-  if (action & BUTTON_RIGHT) {  // Reset: loop() clears the plot
+  if (action & RIGHT_ANY) {  // Reset: loop() clears the plot
     _plotPosition = 0;
     _needsFullRedraw = true;
     Globals.logger.infoF(F("Signal buffer reset"));
+    return nullptr;
   }
 
   return nullptr;
