@@ -18,7 +18,7 @@ namespace LineList {
 // length. A name is at most MAX_NAME_LENGTH characters.
 typedef uint8_t (*Namer)(uint8_t index, char* out);
 
-const uint8_t MAX_NAME_LENGTH = 7;  // "INT_ACK"
+const uint8_t MAX_NAME_LENGTH = 8;  // "INT_ACK*"
 
 // The names of the data and address lines: a letter and the line's number.
 inline uint8_t numberedName(char prefix, uint8_t index, char* out) {

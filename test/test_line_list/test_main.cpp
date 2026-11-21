@@ -24,8 +24,8 @@ const char* whole(LineList::Namer namer, uint16_t mask, uint8_t width) {
 }
 
 uint8_t controlName(uint8_t index, char* out) {
-  static const char* const NAMES[] = {"RAS", "MUX", "CAS",     "RD",  "WR",   "IN",
-                                      "OUT", "SYS_RES", "INT_ACK", "INT", "TEST", "WAIT"};
+  static const char* const NAMES[] = {"RAS*", "MUX",      "CAS*",     "RD*",  "WR*",   "IN*",
+                                      "OUT*", "SYS_RES*", "INT_ACK*", "INT*", "TEST*", "WAIT*"};
   strcpy(out, NAMES[index]);
   return (uint8_t)strlen(out);
 }
@@ -53,8 +53,9 @@ void test_bits_above_the_width_are_ignored() {
 }
 
 void test_named_lines() {
-  TEST_ASSERT_EQUAL_STRING("RAS, CAS, WAIT", whole(controlName, 0x0805, 12));
-  TEST_ASSERT_EQUAL_STRING("INT_ACK", whole(controlName, 0x0100, 12));
+  TEST_ASSERT_EQUAL_STRING("RAS*, CAS*, WAIT*", whole(controlName, 0x0805, 12));
+  TEST_ASSERT_EQUAL_STRING("INT_ACK*", whole(controlName, 0x0100, 12));
+  TEST_ASSERT_TRUE(strlen("INT_ACK*") <= LineList::MAX_NAME_LENGTH);
 }
 
 void test_a_long_list_is_cut_between_names() {
@@ -101,7 +102,7 @@ void test_every_piece_fits_and_no_name_is_split_for_any_mask_and_width() {
 void test_a_name_longer_than_the_piece_is_still_written() {
   char text[16];
   const uint8_t next = LineList::format(controlName, 0x0180, 12, 0, 4, text);
-  TEST_ASSERT_EQUAL_STRING("SYS_RES,", text);  // does not fit 4, but progress is made
+  TEST_ASSERT_EQUAL_STRING("SYS_RES*,", text);  // does not fit 4, but progress is made
   TEST_ASSERT_EQUAL_UINT8(8, next);
 }
 

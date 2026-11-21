@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 
+#include "../../ControlLines.h"
 #include "../../CountOf.h"
 #include "../../ScreenFactory.h"
 #include "../../globals.h"
@@ -23,22 +24,27 @@ bool siggenPowerCycleNoticeShown = false;
 SignalGenerator::SignalGenerator() : MenuScreen() {
   _pendingIndex = -1;
   _pendingSince = 0;
+  _shownAddress = 0;
+  _shownData = 0;
+  _valueText[0] = '\0';
 
   setTitleF(F("Signal Generator"));
 
-  // Create menu items dynamically - they'll be copied by _setMenuItems and these will be freed
-  // automatically
-  const __FlashStringHelper *menuItems[] = {
-      F("Test Signal"), F("Address"),         F("Address Count"), F("Data"),
-      F("Data Count"),  F("RAS Signal"),      F("CAS Signal"),    F("MUX Signal"),
-      F("Read Signal"), F("Write Signal"),    F("In Signal"),     F("Out Signal"),
-      F("Wait Signal"), F("Interrupt Signal")};
-  static_assert(countOf(menuItems) == ITEM_COUNT, "menu items and Item enum differ");
-  setMenuItemsF(menuItems, countOf(menuItems));
-
-  // The rows from "RAS Signal" on are the controller's lines, in its order.
+  // A row that sets a line carries the line's name, the one the log and the
+  // other screens use. The rows from ITEM_RAS on are the controller's lines,
+  // in its order. (The menu copies the list.)
   static_assert(ITEM_COUNT - ITEM_RAS == GENERATOR_LINE_COUNT,
                 "one menu row for each line of the generator");
+  const __FlashStringHelper *menuItems[ITEM_COUNT];
+  menuItems[ITEM_TEST_SIGNAL] = ControlLines::name(ControlLine::TEST);
+  menuItems[ITEM_ADDRESS] = F("Address");
+  menuItems[ITEM_ADDRESS_COUNT] = F("Addr Step");
+  menuItems[ITEM_DATA] = F("Data");
+  menuItems[ITEM_DATA_COUNT] = F("Data Step");
+  for (uint8_t i = ITEM_RAS; i < ITEM_COUNT; i++) {
+    menuItems[i] = AdvancedSignalController::lineName(_lineOfItem(i));
+  }
+  setMenuItemsF(menuItems, countOf(menuItems));
 }
 
 // The line a menu row sets. For the rows from ITEM_RAS on only.
@@ -68,6 +74,18 @@ void SignalGenerator::loop() {
     _pendingIndex = -1;
     refreshMenu();
   }
+
+  // A counting bus shows where it is. Its value changes once per step - a
+  // second at the fastest - and the menu is redrawn only then.
+  const bool addressCounts = AdvancedSignals.addressPattern() == SignalRules::BusPattern::COUNT_UP;
+  const bool dataCounts = AdvancedSignals.dataPattern() == SignalRules::BusPattern::COUNT_UP;
+  const uint16_t address = AdvancedSignals.currentAddressValue();
+  const uint8_t data = AdvancedSignals.currentDataValue();
+  if ((addressCounts && address != _shownAddress) || (dataCounts && data != _shownData)) {
+    refreshMenu();
+  }
+  _shownAddress = address;
+  _shownData = data;
 }
 
 // Asserting a write strobe, or driving the data bus against the Model I, takes
@@ -147,12 +165,19 @@ const __FlashStringHelper *SignalGenerator::_getMenuItemConfigValueF(uint8_t ind
 
   switch (index) {
     case ITEM_TEST_SIGNAL:
-      return AdvancedSignals.isTestSignalActive() ? F("Active") : F("Inactive");
+      // LOW: the harness holds the Model I's bus.
+      return AdvancedSignals.isTestSignalActive() ? F("LOW") : F("HIGH");
     case ITEM_ADDRESS:
+      if (AdvancedSignals.addressPattern() == SignalRules::BusPattern::COUNT_UP) {
+        return nullptr;  // the live value: see _getMenuItemConfigValue()
+      }
       return AdvancedSignals.getAddressPatternString();
     case ITEM_ADDRESS_COUNT:
       return AdvancedSignals.getAddressCountDurationString();
     case ITEM_DATA:
+      if (AdvancedSignals.dataPattern() == SignalRules::BusPattern::COUNT_UP) {
+        return nullptr;
+      }
       return AdvancedSignals.getDataPatternString();
     case ITEM_DATA_COUNT:
       return AdvancedSignals.getDataCountDurationString();
@@ -162,6 +187,24 @@ const __FlashStringHelper *SignalGenerator::_getMenuItemConfigValueF(uint8_t ind
       }
       return AdvancedSignals.getLineDriveString(_lineOfItem(index));
   }
+}
+
+// The rows whose value is not a fixed text: a counting bus shows its counter,
+// "Count 0x1234". The menu asks here when _getMenuItemConfigValueF() has
+// nothing for a row, and draws the text before it asks for the next row.
+const char *SignalGenerator::_getMenuItemConfigValue(uint8_t index) {
+  if (index == ITEM_ADDRESS &&
+      AdvancedSignals.addressPattern() == SignalRules::BusPattern::COUNT_UP) {
+    snprintf_P(_valueText, sizeof(_valueText), PSTR("Count 0x%04X"),
+               AdvancedSignals.currentAddressValue());
+    return _valueText;
+  }
+  if (index == ITEM_DATA && AdvancedSignals.dataPattern() == SignalRules::BusPattern::COUNT_UP) {
+    snprintf_P(_valueText, sizeof(_valueText), PSTR("Count 0x%02X"),
+               AdvancedSignals.currentDataValue());
+    return _valueText;
+  }
+  return nullptr;
 }
 
 bool SignalGenerator::_isMenuItemEnabled(uint8_t index) const {
@@ -191,7 +234,7 @@ void SignalGenerator::_toggleTestSignal() {
   // section 5). Say so the first time.
   if (AdvancedSignals.isTestSignalActive() && !siggenRefreshNoticeShown) {
     siggenRefreshNoticeShown = true;
-    Globals.logger.warnF(F("Signal Generator: DRAM is not refreshed while Test Signal is active"));
+    Globals.logger.warnF(F("Signal Generator: DRAM is not refreshed while TEST* is LOW"));
     if (!isSmallDisplay()) {
       notifyF(F("DRAM not refreshed"));
     }

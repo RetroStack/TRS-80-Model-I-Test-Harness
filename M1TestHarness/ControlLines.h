@@ -59,7 +59,10 @@ void release(ControlLine line);
 // Lets go of RAS to OUT, in that order.
 void releaseBusControl();
 
-// "RAS", "MUX", ... "WAIT".
+// The line's name, for every text that names it - a menu row, a result, a
+// log line: "RAS*", "MUX", "CAS*", "RD*", "WR*", "IN*", "OUT*", "SYS_RES*",
+// "INT_ACK*", "INT*", "TEST*", "WAIT*". The asterisk marks a line whose
+// active level is LOW; MUX is the one that is active HIGH.
 const __FlashStringHelper* name(ControlLine line);
 
 }  // namespace ControlLines

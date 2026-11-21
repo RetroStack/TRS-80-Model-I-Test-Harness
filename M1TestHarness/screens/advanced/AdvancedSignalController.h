@@ -36,6 +36,10 @@ class AdvancedSignalController {
   SignalRules::BusPattern dataPattern() const;
   SignalRules::LineDrive lineDrive(GeneratorLine line) const;
 
+  // Where a bus is: the value of its pattern, or of its counter.
+  uint16_t currentAddressValue() const;
+  uint8_t currentDataValue() const;
+
   // What the next press on a row would start, so the screen can ask first.
   SignalRules::SignalHazard hazardOfNextDataPress() const;
   SignalRules::SignalHazard hazardOfNextPress(GeneratorLine line) const;
@@ -56,7 +60,13 @@ class AdvancedSignalController {
   void toggleDataCountDuration();
   void toggleLineDrive(GeneratorLine line);
 
-  // The value shown beside a menu row.
+  // A line's name, as its menu row and the log show it: "RAS*", "MUX", ...
+  static const __FlashStringHelper* lineName(GeneratorLine line);
+
+  // The value shown beside a menu row, and logged when it changes. A bus is
+  // "Float", a fixed pattern ("0x5555", "0x55") or "Count"; a count period
+  // is "1s" to "60s", or "Off" while its bus does not count; a line is
+  // "Float", "LOW" or "HIGH" - the electrical state of the pin.
   const __FlashStringHelper* getAddressPatternString() const;
   const __FlashStringHelper* getAddressCountDurationString() const;
   const __FlashStringHelper* getDataPatternString() const;

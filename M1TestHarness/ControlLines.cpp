@@ -2,6 +2,16 @@
 
 #include <Model1LowLevel.h>
 
+namespace {
+
+// One row for each ControlLine, in its order. The longest names, "SYS_RES*"
+// and "INT_ACK*", are eight characters.
+const char CONTROL_LINE_NAMES[ControlLines::COUNT][9] PROGMEM = {
+    "RAS*", "MUX",      "CAS*",     "RD*",  "WR*",   "IN*",
+    "OUT*", "SYS_RES*", "INT_ACK*", "INT*", "TEST*", "WAIT*"};
+
+}  // namespace
+
 namespace ControlLines {
 
 uint8_t read(ControlLine line) {
@@ -119,32 +129,7 @@ void releaseBusControl() {
 }
 
 const __FlashStringHelper* name(ControlLine line) {
-  switch (line) {
-    case ControlLine::RAS:
-      return F("RAS");
-    case ControlLine::MUX:
-      return F("MUX");
-    case ControlLine::CAS:
-      return F("CAS");
-    case ControlLine::RD:
-      return F("RD");
-    case ControlLine::WR:
-      return F("WR");
-    case ControlLine::IN:
-      return F("IN");
-    case ControlLine::OUT:
-      return F("OUT");
-    case ControlLine::SYS_RES:
-      return F("SYS_RES");
-    case ControlLine::INT_ACK:
-      return F("INT_ACK");
-    case ControlLine::INT:
-      return F("INT");
-    case ControlLine::TEST:
-      return F("TEST");
-    default:
-      return F("WAIT");
-  }
+  return (const __FlashStringHelper*)CONTROL_LINE_NAMES[(uint8_t)line];
 }
 
 }  // namespace ControlLines

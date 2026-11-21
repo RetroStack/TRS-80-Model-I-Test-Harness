@@ -16,6 +16,7 @@ class SignalGenerator : public MenuScreen {
  protected:
   Screen *_getSelectedMenuItemScreen(int index) override;
   const __FlashStringHelper *_getMenuItemConfigValueF(uint8_t index) override;
+  const char *_getMenuItemConfigValue(uint8_t index) override;
   bool _isMenuItemEnabled(uint8_t index) const override;
 
  private:
@@ -25,6 +26,12 @@ class SignalGenerator : public MenuScreen {
   unsigned long _pendingSince;  // millis() of the first press
 
   static GeneratorLine _lineOfItem(int index);
+
+  // A counting bus shows its value: the text of that row, and the values the
+  // menu was last drawn with.
+  char _valueText[13];  // "Count 0x1234"
+  uint16_t _shownAddress;
+  uint8_t _shownData;
   void _toggleTestSignal();
 
  private:
