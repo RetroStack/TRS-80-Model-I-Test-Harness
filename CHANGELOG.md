@@ -279,8 +279,36 @@ Finished, from what had been started:
     FAIL, NO ANSWER or "DONE (no check)", with what it read; the old steps printed a green
     OK whatever came back. CR2 is never an output. Holding MENU stops the run.
 
+For support - telling what is wrong with the machine from what is wrong with the test:
+
+- **The bus check listens first.** Before it drives anything it listens to RAS* and RD*:
+  a running Model I changes them thousands of times in ten milliseconds. "Listening for
+  the Model I... no activity" means off, not connected, held in reset, or a CPU that does
+  not run - and the texts that follow start from that instead of listing chip faults.
+  The checks run either way.
+- **A takeover that cannot be trusted is not blamed on chips.** The RAM tests, ROM
+  detection and hardware detection read the start of the ROM when they have the bus and
+  compare it with earlier takeovers. If it reads differently, a RAM test ends
+  INCONCLUSIVE with "The ROM read differently than before: the bus is not reliable right
+  now."
+- **Report.** RIGHT in About writes the unit's identity, settings and last results to the
+  serial port, between `Report: BEGIN` and `Report: END`, to paste into a support request.
+- **Dumps.** RIGHT in a memory viewer sends its whole region to the serial port as text.
+- **Snapshot.** SELECT in the oscilloscope writes the bus as one line: address, data, and
+  the control lines that read LOW.
+- **Shield Test** (main menu): the six buttons, the LED's seven colours and, where fitted,
+  the joystick - whether the harness itself works. **Help** (main menu): six pages on the
+  buttons, start-up, the tests, the LED, reports and where to start when nothing passes.
+- **A display that does not start** is reported in the log and by a red LED instead of
+  being drawn to.
+
 ### Build and repository
 
+- `LICENSE` (MIT), `SECURITY.md`, `CONTRIBUTING.md`, issue forms that ask for the system
+  report and the serial log, and a pull request checklist.
+- **Releases.** Pushing the tag `v<version>` builds the firmware for every display option
+  and publishes a release with one `.hex` per display. The version in the firmware, the top
+  entry of this changelog and the tag have to agree (`scripts/version.sh`).
 - Added this changelog. The firmware version is now 1.1.0; it had read 1.0.0 since the first
   screen-based build, below the 1.0.10 of the serial tool it replaced.
 - `.gitignore` now describes this project (build output, editor files) instead of a KiCad
@@ -327,7 +355,7 @@ Finished, from what had been started:
 - Host tests also cover what the display work computes: word wrap, the sizes of the
   keyboard test and of the oscilloscope on every supported display, the mirror's bars and
   its 32-character columns, the logo's scale, song timing and the joystick's repeat rate.
-  250 tests.
+  284 tests.
 - Source layout: every class has one public, one protected and one private section in that
   order, everything non-public starts with an underscore, and `screens/` has one folder per
   main-menu entry. The sources are formatted with clang-format 19.1.7, and
