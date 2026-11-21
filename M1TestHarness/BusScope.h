@@ -50,7 +50,7 @@ const __FlashStringHelper* busRefusedText();
 // about to blame chips for what it reads: whether the start of the ROM reads
 // as it did at earlier takeovers. False means that what this takeover reads
 // cannot be trusted; one warning in the log says why. `who` names the caller
-// there. About eight milliseconds.
+// there. It takes a few milliseconds - an estimate, not a measurement.
 bool busCanaryAgrees(const __FlashStringHelper* who);
 // What a screen shows with its result when the canary did not agree.
 const __FlashStringHelper* busUnreliableText();
