@@ -1,83 +1,109 @@
-# Project TODOs
+# Backlog
 
-General
-- [] input routines, convert lc to uc or such to help slim code
-- [] A window to play on M1 with DRAM refresh running
-- [] Space after comma in input causing problem
-- [] Look at pollSerial() and use it for parsing/parameter in utils file
-- [] seperator standard:  ===, ---, ...
+Engineering backlog for the firmware in `M1TestHarness/`: what works, what is unfinished, and
+what the serial tool this firmware replaced could do that it cannot yet.
 
-System Configuration
-- [*] Display fontset
-- [o] Detect memory size and use in system such as RAM tests
-- [*] Lowercase detection
-- [*] Video in 64 or 32 mode
+- Test *ideas* are in [docs/test-catalog.md](docs/test-catalog.md); designs for the larger
+  subsystems are in [docs/architecture/](docs/architecture/).
+- What changed and when is in [CHANGELOG.md](CHANGELOG.md).
+- `- [x]` is done, `- [ ]` is open.
 
-Keyboard - finished
-- [*] key test
-- [*] stuck key test
+## Works today
 
-ROM - finished
-- [*] show start addresses
-- [*] byte(s) read, write
-- [*] dump ROM to serial port
-- [*] ROM length
-- [*] version ID
-- [*] checksums
+- [x] Bus diagnostic at boot: data, address and control lines, reset button
+- [x] Hardware detection: DRAM size, lower-case modification
+- [x] DRAM and video RAM test suites (19 passes over 12 algorithms) with failing bit mapped to
+      the IC; the DRAM range follows the selected memory size
+- [x] ROM checksums and identification
+- [x] ROM, DRAM and video RAM content viewers
+- [x] Keyboard matrix tester (keys pressed while it is open)
+- [x] Video: 64x16 mirror of the Model I screen, 32/64 column toggle with read-back,
+      character generator select, test screens including the full character set
+- [x] Cassette: motor relay toggle, song player
+- [x] Signal generator (drive any bus signal) and oscilloscope (watch them)
+- [x] Buttons, status LED and display through the library; no separate LCD code
 
-RAM
-- [*] readMemory
-- [*] writeMemory
-- [] *readMemory - returns buffer, need to delete[] afterwards
-- [*] writeMemory
-- [] writeMemory with offset
-- [*] copyMemory
-- [*] fillMemory - byte
-- [o] fillMemory - pattern - seems to be a bug TODO
-- [*] memory tests
-- [] upload data from serial port
+## Unfinished features
 
-Cassette
-- [] update, need to modify library to get state
-- [*] toggle motor
-- [] play sound
-- [] read program
-- [] write program
-- [*] sync cassette state
+Started in the code and not complete. These are to be finished, not removed.
 
-Video
-- [] Character set display - TBD
-- [*] toggle 32/64
-- [] get current mode
-- [] sync state to TH (see cassette docs)
-- []
+- [ ] **Cassette test suite.** Disabled in its menu. Its steps record readings and print OK
+      regardless. Needs pass/fail criteria, and a CR1/CR2 sequence that never has both lines
+      as outputs (docs/constraints.md, section 12).
+- [ ] **Crosstalk test** (`verifyUnifiedCrosstalk()` in `DiagnosticConsole.cpp`). Written,
+      never called. It reported false positives and can assert write strobes on a floating
+      address bus; both have to be fixed before it runs.
+- [ ] **TEST\* release check** after the bus diagnostic. Commented out; the diagnostic
+      releases the line and does not confirm it went high.
+- [ ] **SYS_RES\* and INT_ACK\* idle checks** in the control-bus test. The branches are empty.
+- [ ] **Board revision.** The revision can be selected by hand; detection is a stub, and no
+      test uses the value. The intended use is revision-specific IC names in fault reports.
+- [ ] **Stuck keys.** The keyboard tester does not show a key that is already held when it
+      opens. See "Not ported" below.
+- [ ] **Joystick input.** Screens handle joystick actions; `setup()` never enables it.
+- [ ] **Help.** There is no help text on the device.
 
-Port
-- [*] write
-- [*] read
-- [*] rs-232 ports status
-- [] rs-232 read/write?
-- [*] cassette port status
-- [*] scan all ports
-- [*] video port
+## Not ported from the serial tool
 
-Shield
-- [] BUSAK*
-- [] Buttons
-- [] LED - cut traces
-- [o] LCD - I have text output to LCD display, not using your library (yet)
+The serial-driven tool this firmware replaced lived in `include/` and was removed in 1.1.0
+(last present at commit `6fbd97b`; read it with `git show 6fbd97b:include/<file>`). It could
+do the following, and the screen-based application cannot yet. Each line names the library
+API a port would build on. Building any of them is a separate decision.
 
+- [ ] **Stuck-key test** - a report of keys that are down without being pressed
+      (`keyboard_th.cpp` `stuckKeyTest`; `Keyboard`, or the row addresses read directly).
+- [ ] **Memory tools** - read and write single bytes, fill a range, copy a range, dump a range
+      to serial, run one test algorithm on an arbitrary range (`ram_th.cpp`;
+      `Model1::readMemory`, `writeMemory`, `fillMemory`, `copyMemory`, `printMemoryContents`).
+      All of them need a way to enter an address, which the application does not have.
+- [ ] **Port tools** - read a port, write a port, scan all ports, show the RS-232 card's
+      registers (`ports_th.cpp`; `Model1::readIO`, `writeIO`). The RS-232 register tables are
+      preserved in [docs/reference/expansion-interface.md](docs/reference/expansion-interface.md#rs-232-registers).
+      `readIO` has no settle delay (docs/constraints.md, section 16); verify it first.
+- [ ] **ROM tools** - show each ROM's start address and length, dump a ROM to serial
+      (`rom_th.cpp`; `ROM::getROMStartAddress`, `getROMLength`, `printROMContents`).
+- [ ] **System summary** - ROM identity and video mode in the detection summary, a view of the
+      bus pin directions (`model1_th.cpp`).
+- [ ] **Serial console** - commands typed over the serial port (`menu_th.cpp`,
+      `utils_th.cpp`). The application reads nothing from serial today.
+- [ ] **Upload data from the serial port** into the Model I's memory.
 
-Arduino Library
-- [] video.print() video.println() - support 32 character mode, automatically add space
+Not to be ported: the embedded game image (`ram_th.h`, about 9.5 KB, no recorded licence) and
+its upload routine, which never worked.
 
+## Larger designs
 
-## Bugs
-- [] Model1.getState() memory leak?
-- [] Model1.activateWaitSignal(); // Activate WAIT signal
-- [] Model1.activateInterruptRequestSignal(); // Activate interrupt request signal
-- [] seems to be bug in scrolling. main menu followed by rom menu, bottom part of col 0 are blank
+Designed in `docs/`, with little or no code yet.
 
-## Ideas
-- [] Add real help
-- [] Pin activation
+- [ ] Test framework: a registry of tests, one result type, single-test and run-all
+      ([docs/architecture/test-framework.md](docs/architecture/test-framework.md))
+- [ ] Bus ownership as a scoped, verified, counted resource
+      ([docs/architecture/bus-acquisition.md](docs/architecture/bus-acquisition.md))
+- [ ] Harness roles, settings kept in EEPROM, multi-unit coordination
+      ([docs/architecture/roles-and-modes.md](docs/architecture/roles-and-modes.md))
+- [ ] Expansion Interface tests: RAM banks, floppy controller, clock, printer, RS-232
+      ([docs/architecture/ei-test-design.md](docs/architecture/ei-test-design.md))
+- [ ] SD card: dumps, result files, logging without a PC
+- [ ] Program injection from SD ([docs/spikes/program-injection.md](docs/spikes/program-injection.md))
+- [ ] Whether the TEST\* takeover flaw can be worked around in software
+      ([docs/spikes/reliable-bus-takeover.md](docs/spikes/reliable-bus-takeover.md))
+
+## To check on real hardware
+
+- [ ] The earlier tool showed the bottom of the first column blank after going from the main
+      menu to the ROM menu. Not seen since the move to the library's menu screens; re-test
+      on the current firmware before closing.
+- [ ] BUSAK\* is not wired to the shield (docs/constraints.md, section 8). Observing it needs
+      a clip lead; see the bus-takeover spike.
+
+## For the library
+
+These belong to the TRS-80 Model I Arduino library, not to this repository. Listed so they
+are not lost.
+
+- [ ] `Model1.activateWaitSignal()` and `Model1.activateInterruptRequestSignal()` were noted
+      as not working. No symptom was recorded: reproduce first.
+- [ ] `Model1.getState()` returns a `malloc`ed string the caller must `free()`; easy to leak.
+- [ ] `fillMemory` with a pattern was noted as buggy. No symptom was recorded: reproduce first.
+- [ ] `video.print()` / `println()` in 32-column mode.
+- [ ] `readIO()` has no settle delay.

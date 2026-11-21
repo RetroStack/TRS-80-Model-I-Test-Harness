@@ -212,9 +212,10 @@ test that would report noise.
 The card is not on the EI - see the hardware reference.
 
 - **Presence**: `readDriven(0xE8).drivenMask == 0x00` means absent, with no false positive.
-- **Register decode**: port from `include/ports_th.cpp:187-270` rather than rewriting. It
-  already decodes 0xE8 status, 0xE9 sense switches, 0xEA UART status and 0xEB RX data, with
-  the baud table.
+- **Register decode**: start from the tables in
+  [the hardware reference](../reference/expansion-interface.md#rs-232-registers). The rows
+  taken from the former serial tool are unverified and have known errors; confirm the
+  layout against the fitted card's manual before any verdict depends on it.
 - **Loopback**: an off-the-shelf DB25 plug (TX-RX, RTS-CTS, DTR-DSR/CD) avoids needing a
   level shifter. Write 0xEB, poll data-ready in 0xEA, read 0xEB.
 

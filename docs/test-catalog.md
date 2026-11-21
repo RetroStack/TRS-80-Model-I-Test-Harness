@@ -98,13 +98,12 @@ The designators are extracted and verified in
 32 KB run would still find faults but could not name the failing IC, which is the entire
 value of this suite.
 
-**RS-232 register decode should be ported, not written.** `include/ports_th.cpp:187-270`
-already decodes 0xE8 status (RXD, RI, CD active-low, DSR, CTS), 0xE9 sense switches (word
-length, stop bits, parity, baud), 0xEA UART status (parity error, framing error, overrun,
-TBMT, data ready), 0xEB RX data, and carries the baud lookup table
-`{110, 150, 300, 600, 1200, 2400, 4800, 9600}`. That tree is dead and not compiled, but
-this is the only RS-232 code in the repository and it represents real reverse-engineering
-effort.
+**RS-232 register decode: start from the recorded tables, and verify them first.** The
+project's former serial tool decoded 0xE8 status, 0xE9 sense switches, 0xEA UART status and
+0xEB RX data. That decode is preserved, next to what the hardware reference establishes, in
+[reference/expansion-interface.md](reference/expansion-interface.md#rs-232-registers). The
+two describe different cards and the old decode has known errors, so the first RS-232 test
+is the one that settles which table matches the card on the bench.
 
 ## C. Z80 CPU exercising
 

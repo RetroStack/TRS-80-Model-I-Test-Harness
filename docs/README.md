@@ -55,6 +55,9 @@ to build may depend on an unresolved Spike.** Read it before trusting a document
 - **Working on hardware or a new plug position?** `architecture/roles-and-modes.md`.
 - **Touching anything timing-sensitive, the LED, or `Model1.begin()`?**
   `constraints.md` - several of its entries describe traps already present in the tree.
+- **Looking for what is unfinished or was never ported from the old serial tool?**
+  [`../TODO.md`](../TODO.md), the engineering backlog. `test-catalog.md` holds test ideas;
+  the two do not overlap.
 
 ## Current state, in one page
 

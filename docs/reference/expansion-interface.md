@@ -207,13 +207,52 @@ The 1-2 us strobe is not reliably measurable by polling from the AVR.
   `Z46` (74LS20) plus `Z41` and `Z28`; Rev C uses `Z49` (74LS30) plus `Z23`.
 - `~E8` is delivered to **`J10` pin 3**, along with D0-D7, A0-A2, `IN`, `OUT`, `INT`,
   `SYSRES`, power, and the S0-S15 pass-through.
-- The **card itself** decodes the individual registers. Use **0xE8-0xEB**, matching
-  `include/ports_th.cpp:187-270` - the only RS-232 code in the repository, which decodes
-  0xE8 status, 0xE9 sense switches, 0xEA UART status, 0xEB RX data, with the baud table
-  {110, 150, 300, 600, 1200, 2400, 4800, 9600}.
+- The **card itself** decodes the individual registers, at **0xE8-0xEB**.
 
 There is **no sense-switch DIP block and no DB25 on the EI board** - the only switch is the
 power switch.
+
+### RS-232 registers
+
+No code in this repository touches these ports. Two descriptions exist, they describe two
+different cards, and neither has been checked against hardware from here. **Verify against
+the manual of the card actually fitted before building a test on either.**
+
+**(a) Established by the RetroStack `TRS80_M1_Info` reference**
+(`docs/schematics-model-1-rs232.md`), for the modern rebuild of the card with an HD6402 UART
+and a COM8116 baud-rate generator. That reference says outright that it does not settle
+what the original Radio Shack 26-1145 card had.
+
+| Port | Read | Write |
+| --- | --- | --- |
+| `0xE8` | D7, D6, D5, D4 and D0 carry CTS, DSR, CD, RI and RXD. Which bit is which, and the polarity, are not stated there. D3-D1 are not driven | D0 DTR, D1 RTS, D2 transmit gate (break). Latched; **a reset does not clear the latch**. There is no master reset |
+| `0xE9` | Nothing: the card has no read strobe here, the bus is undriven | D0-D3 receive rate, D4-D7 transmit rate - two independent 4-bit selects, 16 rates from 50 to 19200 baud. The code-to-rate table is not given |
+| `0xEA` | UART status: parity error, framing error, overrun, data received, transmit buffer empty, transmit register empty. Bit positions are not given. An idle UART reports the transmitter empty, so a status of zero is a fault or an absent card, not "idle" | D3 parity inhibit, D4 stop bits, D5/D6 word length, D7 even parity |
+| `0xEB` | Received data | Transmit data, with the load pulse |
+
+**(b) Recorded from this project's former serial tool** (`printModemStatus()` in
+`include/ports_th.cpp`, last present at commit `6fbd97b`), a reading of a card with sense
+switches. **Unverified.** It is kept because it was the only RS-232 decode the project ever
+had.
+
+| Port (read) | What the tool printed |
+| --- | --- |
+| `0xE8` | bit 0 RXD, bit 4 RI, bit 5 CD (printed inverted, as active-low), bit 6 DSR, bit 7 CTS |
+| `0xE9` | "Sense switches": bits 5-6 word length (0 = 5 bits ... 3 = 8 bits); bit 4 stop bits (set = 2); parity disabled when bit 4 is set, otherwise bit 7 selects even or odd; bits 0-2 an index into {110, 150, 300, 600, 1200, 2400, 4800, 9600} baud |
+| `0xEA` | bit 3 parity error, bit 4 framing error, bit 5 overrun, bit 6 transmit buffer empty, bit 7 data ready |
+| `0xEB` | received data |
+
+Known problems in (b):
+
+- Bit 4 of `0xE9` is used for both the stop-bit count and "parity disabled". It cannot be
+  both. The UART's own control layout in (a) puts parity inhibit on D3 and stop bits on D4.
+- The carrier-detect polarity is asserted, not established.
+- A 3-bit baud index contradicts the 4-bit selects of the baud-rate generator in (a). It may
+  be a correct reading of an eight-position switch on the original card; nothing here shows
+  that.
+
+Where the two agree: the `0xE8` bit positions (D0 for RXD, D4-D7 for the modem inputs) and
+the set of flags in `0xEA`.
 
 ## Connectors
 
