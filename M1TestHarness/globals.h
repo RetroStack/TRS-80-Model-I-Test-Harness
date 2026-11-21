@@ -42,6 +42,14 @@ class GlobalsClass {
 
   GlobalsClass();
 
+  // Connects the logger to the library's objects. Called first thing in
+  // setup(), after Serial.begin(). Not done in the constructor: Globals,
+  // Model1 and M1Shield are static objects in different source files, the
+  // order in which their constructors run is unspecified, and the library's
+  // constructors clear their logger - so wiring from this constructor works
+  // only if it happens to run last.
+  void begin();
+
   BOARD_REVISION getBoardRevision() const;
   void setBoardRevision(BOARD_REVISION rev);
   const __FlashStringHelper* getBoardRevisionString(BOARD_REVISION rev) const;

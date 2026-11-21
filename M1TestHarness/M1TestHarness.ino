@@ -62,6 +62,7 @@
 
 void setup() {
   Serial.begin(115200);
+  Globals.begin();  // loggers first, so that everything below can report
 
   // Timer 2 drives DRAM refresh through ISR(TIMER2_COMPA_vect) below.
   // This was begin(-1) - "no refresh" - so the ISR was unreachable code and

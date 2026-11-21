@@ -28,12 +28,10 @@ const __FlashStringHelper* busRefusedText() {
   return F("Bus not available - skipped");
 }
 
-GlobalsClass::GlobalsClass() {
-  boardRevision = UNKNOWN;
-  hasLowerCaseMod = false;
-  dramSizeKB = 0;
-  detectedDRAMSizeKB = 0;  // Initialize detected DRAM size
+GlobalsClass::GlobalsClass()
+    : boardRevision(UNKNOWN), hasLowerCaseMod(false), dramSizeKB(0), detectedDRAMSizeKB(0) {}
 
+void GlobalsClass::begin() {
   Model1.setLogger(logger);
   M1Shield.setLogger(logger);
 
