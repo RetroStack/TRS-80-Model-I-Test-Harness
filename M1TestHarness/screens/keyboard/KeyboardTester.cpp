@@ -6,8 +6,10 @@
 #include <M1Shield.h>
 #include <Model1.h>
 
+#include "../../Buttons.h"
 #include "../../ConsoleStyle.h"
 #include "../../CountOf.h"
+#include "../../KeyGeometry.h"
 #include "../../KeyboardLayout.h"
 #include "../../ScreenFactory.h"
 #include "../../StatusLed.h"
@@ -28,22 +30,16 @@ constexpr uint16_t KEY_INK_UNTESTED = 0x8000;
 constexpr uint16_t KEY_INK_DOWN = Ink::WHITE;
 constexpr uint16_t KEY_INK_CLOSED_AT_ENTRY = Ink::YELLOW;
 constexpr uint16_t KEY_INK_BORDER = 0x5AEB;  // light gray, around the keys of the drawing
+// "No frame", for a key too small to have one. Not a colour that is used:
+// pure blue.
+constexpr uint16_t KEY_NO_BORDER = 0x001F;
 
-// The drawing of the keyboard, in pixels. Its longest row has 14 keys, so it
-// needs a content area at least 306 pixels wide; on a narrower display it is
-// clipped.
-constexpr int KEY_WIDTH = 20;
-constexpr int KEY_HEIGHT = 18;
-constexpr int KEY_GAP = 2;
-constexpr int KEY_SPACE_BAR_WIDTH = 120;
-constexpr int KEY_DRAWING_WIDTH = 14 * (KEY_WIDTH + KEY_GAP) - KEY_GAP;
-constexpr int KEY_DRAWING_HEIGHT = 5 * (KEY_HEIGHT + 5) + 20;  // four rows, the space bar, gaps
+// How large the two views are drawn depends on the display: KeyGeometry.h.
 
-// The 8 x 8 grid of the matrix view, with a line of numbers above and to the
-// left of it.
-constexpr int KEY_CELL_WIDTH = 30;
-constexpr int KEY_CELL_HEIGHT = 15;
-constexpr int KEY_GRID_HEADER = 18;
+// The lines under the keys: how many have been pressed, and the note about
+// keys that were closed when the test began. Drawn where there is room.
+constexpr int KEY_STATUS_GAP = 4;
+constexpr int KEY_STATUS_LINE = 10;
 
 KeyboardTester::KeyboardTester() : ContentScreen() {
   _lastUpdate = 0;
@@ -54,6 +50,9 @@ KeyboardTester::KeyboardTester() : ContentScreen() {
   _resetAskedAt = 0;
   _allPressedLogged = false;
   _shownClosedAtEntry = 0;
+  _statusX = 0;
+  _statusY = NO_STATUS_LINE;
+  _shownTested = NOTHING_SHOWN;
 
   _updateModeTitle();
 
@@ -276,6 +275,7 @@ void KeyboardTester::_pollKeys() {
   if (tested == total && !_allPressedLogged) {
     _allPressedLogged = true;
     Globals.logger.infoF(F("Keyboard: all %u keys pressed"), total);
+    notifyF(F("All keys pressed"));  // once: the progress bar alone is easy to miss
   }
 
   // The note under the keys counts those closed at entry.
@@ -320,28 +320,30 @@ bool KeyboardTester::_drawKeys(bool fullDraw) {
 }
 
 // The top left corner at which a box of the given size is centred in the
-// content area, and never left of or above it. `bias` moves the box right
-// and down by half of it.
-void KeyboardTester::_centerBox(int boxWidth, int boxHeight, int bias, int& x, int& y) const {
-  uint16_t contentLeft = _getContentLeft();
-  uint16_t contentTop = _getContentTop();
-  uint16_t contentWidth = _getContentWidth();
-  uint16_t contentHeight = _getContentHeight();
-
-  int tempX = contentLeft + (contentWidth - boxWidth + bias) / 2;
-  int tempY = contentTop + (contentHeight - boxHeight + bias) / 2;
-
-  // Safety check: ensure coordinates are not negative
-  x = (tempX < (int)contentLeft) ? contentLeft : tempX;
-  y = (tempY < (int)contentTop) ? contentTop : tempY;
+// content area, and never left of or above it.
+void KeyboardTester::_centerBox(int boxWidth, int boxHeight, int& x, int& y) const {
+  const int left = (int)_getContentLeft();
+  const int top = (int)_getContentTop();
+  const int spareX = (int)_getContentWidth() - boxWidth;
+  const int spareY = (int)_getContentHeight() - boxHeight;
+  x = left + (spareX > 0 ? spareX / 2 : 0);
+  y = top + (spareY > 0 ? spareY / 2 : 0);
 }
 
-// Two lines under the keys while any are closed since the test began, if
-// there is room for them. They say what the yellow keys are; on a display
-// without room, the notice at entry and the log do.
-void KeyboardTester::_drawClosedAtEntryNote(int x, int y) {
+// Under the keys, where there is room: how many keys have been pressed, and
+// while any are closed since the test began, what the yellow ones are. On a
+// display without room the progress bar, the notice at entry and the log say
+// it.
+void KeyboardTester::_drawStatusLines(int x, int y) {
+  const int bottom = (int)(_getContentTop() + _getContentHeight());
+  _statusX = (int16_t)x;
+  _statusY = y + 8 <= bottom ? (int16_t)y : NO_STATUS_LINE;
+  _shownTested = NOTHING_SHOWN;
+  _drawTestedCount();
+
   _shownClosedAtEntry = _keys.closedAtEntryCount();
-  if (_shownClosedAtEntry == 0 || y + 18 > (int)(_getContentTop() + _getContentHeight())) {
+  y += KEY_STATUS_LINE;
+  if (_shownClosedAtEntry == 0 || y + 2 * KEY_STATUS_LINE - 2 > bottom) {
     return;
   }
 
@@ -351,25 +353,50 @@ void KeyboardTester::_drawClosedAtEntryNote(int x, int y) {
   gfx.setCursor(x, y);
   if (_keys.everyPositionClosedAtEntry()) {
     gfx.print(F("Every key reads closed."));
-    gfx.setCursor(x, y + 10);
+    gfx.setCursor(x, y + KEY_STATUS_LINE);
     gfx.print(F("Is the Model I on?"));
     return;
   }
   gfx.print(_shownClosedAtEntry);
   gfx.print(_shownClosedAtEntry == 1 ? F(" key closed at entry.") : F(" keys closed at entry."));
-  gfx.setCursor(x, y + 10);
+  gfx.setCursor(x, y + KEY_STATUS_LINE);
   gfx.print(F("Not held by you? Stuck."));
 }
 
-// The keyboard as it is laid out on the machine (KeyboardLayout.h).
+// "37 of 52 keys", where the status lines begin. Drawn again when the count
+// has changed; true when it drew.
+bool KeyboardTester::_drawTestedCount() {
+  const uint8_t tested = _keys.testedCount();
+  if (tested == _shownTested || _statusY == NO_STATUS_LINE) {
+    return false;
+  }
+  _shownTested = tested;
+
+  Adafruit_GFX& gfx = M1Shield.getGFX();
+  gfx.fillRect(_statusX, _statusY, 14 * 6, 8, M1Shield.convertColor(Ink::BACKGROUND));
+  gfx.setTextSize(1);
+  gfx.setTextColor(Ink::device(tested == KeyTest::State::keyCount() ? Ink::PASS : Ink::TEXT));
+  gfx.setCursor(_statusX, _statusY);
+  gfx.print(tested);
+  gfx.print(F(" of "));
+  gfx.print(KeyTest::State::keyCount());
+  gfx.print(F(" keys"));
+  return true;
+}
+
+// The keyboard as it is laid out on the machine (KeyboardLayout.h), as large
+// as this display allows (KeyGeometry.h).
 bool KeyboardTester::_drawKeyboard(bool fullDraw) {
+  const KeyGeometry::Drawing drawing =
+      KeyGeometry::drawingFor(_getContentWidth(), _getContentHeight());
   int startX, startY;
-  _centerBox(KEY_DRAWING_WIDTH, KEY_DRAWING_HEIGHT, 0, startX, startY);
+  _centerBox(drawing.width, drawing.height + KEY_STATUS_GAP + 3 * KEY_STATUS_LINE, startX, startY);
 
   bool drawn = false;
 
   for (uint8_t r = 0; r < KeyboardLayout::DRAWN_ROW_COUNT; r++) {
     const KeyboardLayout::DrawnRow row = KeyboardLayout::drawnRow(r);
+    const int rowX = startX + (int)KeyGeometry::rowOffset(drawing, row.offsetEighths);
     for (uint8_t i = 0; i < row.count; i++) {
       const uint8_t key = KeyboardLayout::drawnKey((uint8_t)(row.first + i));
       const uint8_t matrixRow = KeyboardLayout::rowOf(key);
@@ -379,27 +406,40 @@ bool KeyboardTester::_drawKeyboard(bool fullDraw) {
         continue;
       }
 
+      // The space bar is wide enough for its name wherever a key holds more
+      // than one character.
       char label[KeyboardLayout::DRAWN_LABEL_SIZE];
       KeyboardLayout::copyDrawnLabel(key, label);
-      const int width = key == KeyboardLayout::SPACE_KEY ? KEY_SPACE_BAR_WIDTH : KEY_WIDTH;
-      _drawKeyCell(startX + row.x + i * (KEY_WIDTH + KEY_GAP), startY + row.y, width, KEY_HEIGHT,
-                   label, _keys.look(matrixRow, matrixCol), KEY_INK_BORDER);
+      int width = drawing.keyWidth;
+      uint8_t labelChars = drawing.labelChars;
+      if (key == KeyboardLayout::SPACE_KEY) {
+        width = (int)KeyGeometry::spaceBarWidth(drawing);
+        labelChars = KeyboardLayout::DRAWN_LABEL_SIZE - 1;
+      }
+      label[labelChars] = '\0';
+      _drawKeyCell(rowX + i * drawing.pitchX, startY + r * drawing.pitchY, width, drawing.keyHeight,
+                   label, _keys.look(matrixRow, matrixCol),
+                   drawing.border ? KEY_INK_BORDER : KEY_NO_BORDER);
       drawn = true;
     }
   }
 
   if (fullDraw) {
-    // Below the space bar, whose row starts 100 pixels down.
-    _drawClosedAtEntryNote(startX, startY + 100 + KEY_HEIGHT + 6);
+    _drawStatusLines(startX, startY + (int)drawing.height + KEY_STATUS_GAP);
+  } else if (_drawTestedCount()) {
+    drawn = true;
   }
   return drawn;
 }
 
 // The key matrix as a grid: eight rows of eight positions, numbered.
 bool KeyboardTester::_drawMatrix(bool fullDraw) {
+  const KeyGeometry::Grid grid = KeyGeometry::gridFor(_getContentWidth(), _getContentHeight());
   int startX, startY;
-  _centerBox(8 * KEY_CELL_WIDTH + KEY_GRID_HEADER, 8 * KEY_CELL_HEIGHT + KEY_GRID_HEADER,
-             KEY_GRID_HEADER, startX, startY);
+  _centerBox(grid.width, grid.height + KEY_STATUS_GAP + 3 * KEY_STATUS_LINE, startX, startY);
+  // The cells begin right of and below the numbers.
+  const int cellsX = startX + grid.header;
+  const int cellsY = startY + grid.header;
 
   Adafruit_GFX& gfx = M1Shield.getGFX();
 
@@ -408,9 +448,9 @@ bool KeyboardTester::_drawMatrix(bool fullDraw) {
     gfx.setTextColor(Ink::device(Ink::CYAN));
     gfx.setTextSize(1);
     for (int i = 0; i < 8; i++) {
-      gfx.setCursor(startX + i * KEY_CELL_WIDTH + KEY_CELL_WIDTH / 2 - 3, startY - 15);
+      gfx.setCursor(cellsX + i * grid.cellWidth + (grid.cellWidth - 6) / 2, startY);
       gfx.print(i);
-      gfx.setCursor(startX - 15, startY + i * KEY_CELL_HEIGHT + 6);
+      gfx.setCursor(startX, cellsY + i * grid.cellHeight + (grid.cellHeight - 8) / 2);
       gfx.print(i);
     }
   }
@@ -425,55 +465,90 @@ bool KeyboardTester::_drawMatrix(bool fullDraw) {
 
       char label[KeyboardLayout::LABEL_SIZE];
       KeyboardLayout::copyLabel(row, col, label);
-      _drawKeyCell(startX + col * KEY_CELL_WIDTH, startY + row * KEY_CELL_HEIGHT,
-                   KEY_CELL_WIDTH - 1, KEY_CELL_HEIGHT - 1, label, _keys.look(row, col),
-                   Ink::WHITE);
+      label[grid.labelChars] = '\0';
+      _drawKeyCell(cellsX + col * grid.cellWidth, cellsY + row * grid.cellHeight,
+                   grid.cellWidth - 1, grid.cellHeight - 1, label, _keys.look(row, col),
+                   grid.cellHeight > KeyGeometry::CHAR_HEIGHT + 2 ? Ink::WHITE : KEY_NO_BORDER);
       drawn = true;
     }
   }
 
   if (fullDraw) {
-    _drawClosedAtEntryNote(startX, startY + 8 * KEY_CELL_HEIGHT + 6);
+    _drawStatusLines(startX, startY + (int)grid.height + KEY_STATUS_GAP);
+  } else if (_drawTestedCount()) {
+    drawn = true;
   }
   return drawn;
 }
 
-// One key: a filled, bordered rectangle with its label in the middle.
+// One key: a filled rectangle with its label in the middle, and a frame
+// where the key has room for one (`border` is KEY_NO_BORDER where not).
+//
+// A colour display tells the four looks apart by the fill. A monochrome one
+// has two colours, and the dark red and the dark green of "not pressed yet"
+// and "pressed" are both black there. It gets shapes instead: an empty key
+// has not been pressed, a filled one has, a filled one without its label is
+// down right now, and a struck-through one was closed when the test began.
 void KeyboardTester::_drawKeyCell(int x, int y, int width, int height, const char* label,
                                   KeyTest::Look look, uint16_t border) {
   Adafruit_GFX& gfx = M1Shield.getGFX();
+  const bool monochrome =
+      M1Shield.convertColor(KEY_INK_TESTED) == M1Shield.convertColor(KEY_INK_UNTESTED);
 
   uint16_t bgColor = KEY_INK_UNTESTED;
   uint16_t textColor = Ink::WHITE;
+  bool showLabel = true;
+  bool strike = false;
   switch (look) {
     case KeyTest::Look::UNTESTED:
       break;
     case KeyTest::Look::TESTED:
       bgColor = KEY_INK_TESTED;
+      if (monochrome) {
+        bgColor = Ink::WHITE;
+        textColor = Ink::BLACK;
+      }
       break;
     case KeyTest::Look::DOWN:
       bgColor = KEY_INK_DOWN;
       textColor = Ink::BLACK;
+      showLabel = !monochrome;
       break;
     case KeyTest::Look::CLOSED_AT_ENTRY:
       bgColor = KEY_INK_CLOSED_AT_ENTRY;
       textColor = Ink::BLACK;
+      if (monochrome) {
+        bgColor = Ink::BLACK;
+        textColor = Ink::WHITE;
+        strike = true;
+      }
       break;
   }
 
   gfx.fillRect(x, y, width, height, M1Shield.convertColor(bgColor));
-  gfx.drawRect(x, y, width, height, M1Shield.convertColor(border));
+  if (border != KEY_NO_BORDER) {
+    // The gray of the frame is black on a monochrome display too.
+    gfx.drawRect(x, y, width, height, M1Shield.convertColor(monochrome ? Ink::WHITE : border));
+  }
 
-  // The label, centred. A character of the size-1 font is 6 x 8 pixels.
-  gfx.setTextColor(M1Shield.convertColor(textColor));
-  gfx.setTextSize(1);
-  gfx.setCursor(x + (width - (int)strlen(label) * 6) / 2, y + (height - 8) / 2);
-  gfx.print(label);
+  if (showLabel) {
+    // The label, centred. A character of the size-1 font is 6 x 8 pixels.
+    gfx.setTextColor(M1Shield.convertColor(textColor));
+    gfx.setTextSize(1);
+    gfx.setCursor(x + (width - (int)strlen(label) * 6 + 1) / 2, y + (height - 8 + 1) / 2);
+    gfx.print(label);
+  }
+  if (strike) {
+    gfx.drawLine(x, y + height - 1, x + width - 1, y, M1Shield.convertColor(Ink::WHITE));
+  }
 }
 
 Screen* KeyboardTester::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
   if (action & BUTTON_MENU) {  // MENU
     return makeScreen<MainMenu>();
+  }
+  if (isJoystickRepeat(action, _joystickRepeat)) {
+    return nullptr;  // a joystick held to one side switches the view once at a time
   }
 
   if (action & RIGHT_ANY) {  // Reset the progress
@@ -525,6 +600,11 @@ void KeyboardTester::_askOrReset() {
 // The view `step` places further on, around the end. loop() draws it and
 // its title.
 void KeyboardTester::_switchMode(uint8_t step) {
+  // The grid needs eight rows of text; the smallest panel has the keyboard
+  // view only.
+  if (!KeyGeometry::gridFor(_getContentWidth(), _getContentHeight()).fits) {
+    return;
+  }
   _currentMode = (DisplayMode)((_currentMode + step) % MODE_COUNT);
   _updateModeTitle();
   _needsFullRedraw = true;

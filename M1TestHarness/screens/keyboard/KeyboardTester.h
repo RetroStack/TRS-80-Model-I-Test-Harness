@@ -5,6 +5,7 @@
 
 #include "../../BusScope.h"
 #include "../../KeyTestState.h"
+#include "../../Timing.h"
 
 class KeyboardTester : public ContentScreen {
  public:
@@ -40,6 +41,16 @@ class KeyboardTester : public ContentScreen {
   bool _allPressedLogged;       // "all keys pressed" is logged once
   uint8_t _shownClosedAtEntry;  // the count the note under the keys was drawn with
 
+  // The line "37 of 52 keys" under the keys: where it is - or that this
+  // display has no room for it - and the count it shows.
+  static const uint8_t NOTHING_SHOWN = 0xFF;
+  static const int16_t NO_STATUS_LINE = -1;
+  int16_t _statusX;
+  int16_t _statusY;
+  uint8_t _shownTested;
+
+  RepeatGuard _joystickRepeat;
+
   // The keyboard is read through the bus for as long as the screen is open:
   // taken in open(), given back in close(). When the bus could not be taken
   // the screen stays up but does not poll the keyboard.
@@ -60,8 +71,9 @@ class KeyboardTester : public ContentScreen {
   bool _drawMatrix(bool fullDraw);
   void _drawKeyCell(int x, int y, int width, int height, const char* label, KeyTest::Look look,
                     uint16_t border);
-  void _drawClosedAtEntryNote(int x, int y);
-  void _centerBox(int boxWidth, int boxHeight, int bias, int& x, int& y) const;
+  void _drawStatusLines(int x, int y);
+  bool _drawTestedCount();
+  void _centerBox(int boxWidth, int boxHeight, int& x, int& y) const;
 };
 
 #endif  // KEYBOARD_TESTER_H

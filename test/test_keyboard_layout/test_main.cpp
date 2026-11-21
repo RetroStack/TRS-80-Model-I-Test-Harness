@@ -24,11 +24,10 @@ const char* const ROW_3[] = {"DN", "A", "S", "D", "F", "G", "H", "J", "K", "L", 
 const char* const ROW_4[] = {"SHF", "Z", "X", "C", "V", "B", "N", "M", ",", ".", "/", "SHF"};
 const char* const ROW_5[] = {"SPACE"};
 
-void assertRow(uint8_t index, const char* const* labels, uint8_t count, uint8_t x, uint8_t y) {
+void assertRow(uint8_t index, const char* const* labels, uint8_t count, uint8_t offsetEighths) {
   const KeyboardLayout::DrawnRow row = KeyboardLayout::drawnRow(index);
   TEST_ASSERT_EQUAL_UINT8_MESSAGE(count, row.count, "keys in the row");
-  TEST_ASSERT_EQUAL_UINT8_MESSAGE(x, row.x, "x of the row");
-  TEST_ASSERT_EQUAL_UINT8_MESSAGE(y, row.y, "y of the row");
+  TEST_ASSERT_EQUAL_UINT8_MESSAGE(offsetEighths, row.offsetEighths, "how far the row is set in");
   for (uint8_t i = 0; i < count; i++) {
     char label[KeyboardLayout::DRAWN_LABEL_SIZE];
     KeyboardLayout::copyDrawnLabel(KeyboardLayout::drawnKey((uint8_t)(row.first + i)), label);
@@ -40,11 +39,12 @@ void assertRow(uint8_t index, const char* const* labels, uint8_t count, uint8_t 
 
 void test_the_five_rows_of_the_drawing() {
   TEST_ASSERT_EQUAL_UINT8(5, KeyboardLayout::DRAWN_ROW_COUNT);
-  assertRow(0, ROW_1, 13, 25, 0);
-  assertRow(1, ROW_2, 14, 0, 25);
-  assertRow(2, ROW_3, 13, 10, 50);
-  assertRow(3, ROW_4, 12, 10, 75);
-  assertRow(4, ROW_5, 1, 100, 100);
+  // Set in by eighths of a key: 1 1/8, 0, 1/2, 1/2 and 4 1/2 keys.
+  assertRow(0, ROW_1, 13, 9);
+  assertRow(1, ROW_2, 14, 0);
+  assertRow(2, ROW_3, 13, 4);
+  assertRow(3, ROW_4, 12, 4);
+  assertRow(4, ROW_5, 1, 36);
 }
 
 void test_the_rows_follow_each_other_and_use_every_entry() {

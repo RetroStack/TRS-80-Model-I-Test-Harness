@@ -1,0 +1,158 @@
+#ifndef KEY_GEOMETRY_H
+#define KEY_GEOMETRY_H
+
+// How large the keyboard test draws its two views on a display.
+//
+// Both are as large as they always were where the content area has room for
+// that - a larger display does not get larger keys - and smaller where it
+// does not, down to keys that hold one character. The layout itself, which
+// key is where, is in KeyboardLayout.h.
+//
+// No Arduino dependency: the host tests in test/test_key_geometry run this.
+
+#include <stdint.h>
+
+namespace KeyGeometry {
+
+// A character of the size-1 font.
+const uint8_t CHAR_WIDTH = 6;
+const uint8_t CHAR_HEIGHT = 8;
+
+// ---------------------------------------------------------------------------
+// The keyboard as it is laid out on the machine
+// ---------------------------------------------------------------------------
+
+struct Drawing {
+  uint8_t pitchX;  // from the left edge of a key to that of the next
+  uint8_t pitchY;  // from the top of a row to that of the next
+  uint8_t keyWidth;
+  uint8_t keyHeight;
+  uint8_t labelChars;  // how many characters of a label a key holds
+  bool border;         // whether a key has room for a frame around its label
+  uint16_t width;      // of the whole drawing
+  uint16_t height;
+};
+
+// The widest row, in eighths of a key pitch: the number row, which starts
+// nine eighths in and has thirteen keys (KeyboardLayout::DRAWN_ROWS).
+const uint8_t WIDEST_ROW_EIGHTHS = 9 + 13 * 8;
+const uint8_t ROWS = 5;
+
+// The sizes drawn where there is room.
+const uint8_t FULL_PITCH_X = 22;
+const uint8_t FULL_PITCH_Y = 25;
+
+inline Drawing drawingFor(uint16_t contentWidth, uint16_t contentHeight) {
+  Drawing drawing;
+
+  uint16_t pitchX = (uint16_t)(((uint32_t)contentWidth * 8) / WIDEST_ROW_EIGHTHS);
+  if (pitchX > FULL_PITCH_X) {
+    pitchX = FULL_PITCH_X;
+  }
+  if (pitchX < CHAR_WIDTH + 1) {
+    pitchX = CHAR_WIDTH + 1;  // a character and a gap: nothing smaller is a key
+  }
+  uint16_t pitchY = contentHeight / ROWS;
+  if (pitchY > FULL_PITCH_Y) {
+    pitchY = FULL_PITCH_Y;
+  }
+  if (pitchY < CHAR_HEIGHT + 1) {
+    pitchY = CHAR_HEIGHT + 1;
+  }
+  drawing.pitchX = (uint8_t)pitchX;
+  drawing.pitchY = (uint8_t)pitchY;
+
+  // Between keys: two pixels at full size, one below it.
+  const uint8_t gapX = pitchX >= 20 ? 2 : 1;
+  drawing.keyWidth = (uint8_t)(pitchX - gapX);
+
+  // Between rows: 7 of 25 pixels at full size and in that proportion below
+  // it, but never so much that a character no longer fits the key.
+  uint8_t gapY = (uint8_t)((pitchY * 7) / FULL_PITCH_Y);
+  if (gapY < 1) {
+    gapY = 1;
+  }
+  if (pitchY - gapY < CHAR_HEIGHT) {
+    gapY = (uint8_t)(pitchY - CHAR_HEIGHT);
+  }
+  drawing.keyHeight = (uint8_t)(pitchY - gapY);
+
+  // A label is drawn with a pixel free at its left: 3 characters at full
+  // size, where the longest labels have three.
+  drawing.labelChars = (uint8_t)((drawing.keyWidth - 1) / CHAR_WIDTH);
+  if (drawing.labelChars < 1) {
+    drawing.labelChars = 1;
+  }
+  if (drawing.labelChars > 3) {
+    drawing.labelChars = 3;
+  }
+  drawing.border = drawing.keyHeight >= CHAR_HEIGHT + 2 && drawing.keyWidth >= CHAR_WIDTH + 3;
+
+  drawing.width = (uint16_t)(((uint32_t)WIDEST_ROW_EIGHTHS * pitchX) / 8 - gapX);
+  drawing.height = (uint16_t)((ROWS - 1) * pitchY + drawing.keyHeight);
+  return drawing;
+}
+
+// Where a row begins, in pixels from the left edge of the drawing. A row is
+// set in by a number of eighths of a key pitch (KeyboardLayout::DrawnRow).
+inline uint16_t rowOffset(const Drawing& drawing, uint8_t offsetEighths) {
+  return (uint16_t)(((uint16_t)offsetEighths * drawing.pitchX) / 8);
+}
+
+// The space bar: five and a half keys wide.
+inline uint16_t spaceBarWidth(const Drawing& drawing) {
+  return (uint16_t)((11 * (uint16_t)drawing.pitchX) / 2 - (drawing.pitchX - drawing.keyWidth));
+}
+
+// ---------------------------------------------------------------------------
+// The key matrix as a grid of eight rows and eight columns
+// ---------------------------------------------------------------------------
+
+struct Grid {
+  bool fits;  // false: this display cannot show the grid
+  uint8_t cellWidth;
+  uint8_t cellHeight;
+  uint8_t header;  // room left of and above the cells for their numbers
+  uint8_t labelChars;
+  uint16_t width;  // of the whole grid, numbers included
+  uint16_t height;
+};
+
+const uint8_t FULL_CELL_WIDTH = 30;
+const uint8_t FULL_CELL_HEIGHT = 15;
+const uint8_t FULL_HEADER = 18;
+
+inline Grid gridFor(uint16_t contentWidth, uint16_t contentHeight) {
+  Grid grid;
+  grid.header = FULL_HEADER;
+  // Where the full header leaves no room for eight rows, the numbers stand
+  // close to the cells.
+  if (contentHeight < (uint16_t)(FULL_HEADER + 8 * (CHAR_HEIGHT + 1))) {
+    grid.header = CHAR_HEIGHT + 1;
+  }
+
+  uint16_t cellWidth = contentWidth > grid.header ? (contentWidth - grid.header) / 8 : 0;
+  if (cellWidth > FULL_CELL_WIDTH) {
+    cellWidth = FULL_CELL_WIDTH;
+  }
+  uint16_t cellHeight = contentHeight > grid.header ? (contentHeight - grid.header) / 8 : 0;
+  if (cellHeight > FULL_CELL_HEIGHT) {
+    cellHeight = FULL_CELL_HEIGHT;
+  }
+  grid.cellWidth = (uint8_t)cellWidth;
+  grid.cellHeight = (uint8_t)cellHeight;
+
+  // A cell is drawn one pixel smaller than its pitch and with a frame.
+  grid.fits = cellHeight >= CHAR_HEIGHT + 1 && cellWidth >= CHAR_WIDTH + 3;
+  grid.labelChars = cellWidth >= 3 ? (uint8_t)((cellWidth - 3) / CHAR_WIDTH) : 0;
+  if (grid.labelChars > 3) {
+    grid.labelChars = 3;
+  }
+  grid.width = (uint16_t)(grid.header + 8 * cellWidth);
+  grid.height = (uint16_t)(grid.header + 8 * cellHeight);
+  return grid;
+}
+
+}  // namespace KeyGeometry
+
+#endif  // KEY_GEOMETRY_H

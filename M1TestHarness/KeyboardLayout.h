@@ -90,17 +90,20 @@ const uint8_t DRAWN_KEYS[] PROGMEM = {
     keyAt(6, 7)};
 const uint8_t DRAWN_KEY_COUNT = 53;
 
-// One row of the drawing: which of DRAWN_KEYS it holds, and where its first
-// key starts, in pixels from the top left corner of the keyboard.
+// One row of the drawing, top to bottom: which of DRAWN_KEYS it holds, and
+// how far it is set in from the left edge of the keyboard, in eighths of the
+// distance from one key to the next. The rows of the machine are staggered:
+// the number row begins a little more than a key in, the home row and the
+// one below it half a key, the space bar four and a half. How many pixels
+// that is depends on the display (KeyGeometry.h).
 struct DrawnRow {
   uint8_t first;
   uint8_t count;
-  uint8_t x;
-  uint8_t y;
+  uint8_t offsetEighths;
 };
 
 const DrawnRow DRAWN_ROWS[] PROGMEM = {
-    {0, 13, 25, 0}, {13, 14, 0, 25}, {27, 13, 10, 50}, {40, 12, 10, 75}, {52, 1, 100, 100}};
+    {0, 13, 9}, {13, 14, 0}, {27, 13, 4}, {40, 12, 4}, {52, 1, 36}};
 const uint8_t DRAWN_ROW_COUNT = 5;
 
 inline DrawnRow drawnRow(uint8_t index) {
