@@ -53,8 +53,37 @@ jobs:
       # mega2560_ci resolves the TRS-80 Model I library from git at the pinned
       # commit. The default mega2560 env expects it in the local Arduino
       # libraries folder, which does not exist on a runner.
+      #
+      # Warnings in the project's own sources are errors here (build_src_flags
+      # in platformio.ini), so this step is also the warning gate.
       - name: Build
         run: pio run -e mega2560_ci
+
+      # The toolchain only warns when static data fills the 8 KB of SRAM.
+      # This fails the job when flash or static RAM pass their budget.
+      - name: Flash and SRAM budget
+        run: >
+          sh scripts/size_check.sh
+          "$HOME/.platformio/packages/toolchain-atmelavr/bin/avr-size"
+          .pio/build/mega2560_ci/firmware.elf
+
+  host-tests:
+    name: Host tests (native)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install PlatformIO
+        run: pip install platformio==6.2.0
+
+      - name: Run host tests
+        run: pio test -e native
 
   arduino-ide:
     name: Arduino IDE (arduino:avr:mega)
@@ -92,7 +121,17 @@ jobs:
             "Adafruit ST7735 and ST7789 Library@1.11.0" \
             "SD@1.3.0"
 
+      # Same warning set as the PlatformIO build (-Wall -Wextra -Wshadow, minus
+      # unused parameters). They are shown, not fatal: arduino-cli cannot limit
+      # -Werror to the sketch, and the libraries and core are not warning-free.
       - name: Compile sketch
         run: >
-          arduino-cli compile --fqbn arduino:avr:mega --warnings default
-          --libraries .ci-libraries M1TestHarness
+          arduino-cli compile --fqbn arduino:avr:mega --warnings all
+          --build-property "compiler.cpp.extra_flags=-Wshadow -Wno-unused-parameter"
+          --libraries .ci-libraries --build-path build/arduino M1TestHarness
+
+      - name: Flash and SRAM budget
+        run: >
+          sh scripts/size_check.sh
+          "$(ls "$HOME"/.arduino15/packages/arduino/tools/avr-gcc/*/bin/avr-size | head -n 1)"
+          build/arduino/M1TestHarness.ino.elf
