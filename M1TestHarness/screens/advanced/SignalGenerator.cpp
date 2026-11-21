@@ -36,6 +36,14 @@ SignalGenerator::SignalGenerator() : MenuScreen() {
   static_assert(countOf(menuItems) == ITEM_COUNT, "menu items and Item enum differ");
   setMenuItemsF(menuItems, countOf(menuItems));
 
+  // The rows from "RAS Signal" on are the controller's lines, in its order.
+  static_assert(ITEM_COUNT - ITEM_RAS == GENERATOR_LINE_COUNT,
+                "one menu row for each line of the generator");
+}
+
+// The line a menu row sets. For the rows from ITEM_RAS on only.
+GeneratorLine SignalGenerator::_lineOfItem(int index) {
+  return (GeneratorLine)(index - ITEM_RAS);
 }
 
 bool SignalGenerator::open() {
@@ -71,24 +79,10 @@ bool SignalGenerator::_confirmPress(int index) {
   using SignalRules::SignalHazard;
 
   SignalHazard hazard = SignalHazard::None;
-  switch (index) {
-    case ITEM_DATA:  // Data
-      hazard = AdvancedSignals.hazardOfNextDataPress();
-      break;
-    case ITEM_READ:  // Read Signal
-      hazard = AdvancedSignals.hazardOfNextPress(GeneratorLine::RD);
-      break;
-    case ITEM_WRITE:  // Write Signal
-      hazard = AdvancedSignals.hazardOfNextPress(GeneratorLine::WR);
-      break;
-    case ITEM_IN:  // In Signal
-      hazard = AdvancedSignals.hazardOfNextPress(GeneratorLine::IN);
-      break;
-    case ITEM_OUT:  // Out Signal
-      hazard = AdvancedSignals.hazardOfNextPress(GeneratorLine::OUT);
-      break;
-    default:
-      break;
+  if (index == ITEM_DATA) {
+    hazard = AdvancedSignals.hazardOfNextDataPress();
+  } else if (index >= ITEM_RAS && index < ITEM_COUNT) {
+    hazard = AdvancedSignals.hazardOfNextPress(_lineOfItem(index));
   }
 
   const bool armed =
@@ -118,55 +112,32 @@ Screen *SignalGenerator::_getSelectedMenuItemScreen(int index) {
   }
 
   switch (index) {
-    case ITEM_TEST_SIGNAL:  // Test Signal
+    case ITEM_BACK:
+      return makeScreen<AdvancedMenu>();
+    case ITEM_TEST_SIGNAL:
       _toggleTestSignal();
       return nullptr;
-    case ITEM_ADDRESS:  // Address
-      _toggleAddressMode();
-      return nullptr;
-    case ITEM_ADDRESS_COUNT:  // Address Count
-      _toggleAddressCountDuration();
-      return nullptr;
-    case ITEM_DATA:  // Data
-      _toggleDataMode();
-      return nullptr;
-    case ITEM_DATA_COUNT:  // Data Count
-      _toggleDataCountDuration();
-      return nullptr;
-    case ITEM_RAS:  // RAS Signal
-      _toggleRasSignal();
-      return nullptr;
-    case ITEM_CAS:  // CAS Signal
-      _toggleCasSignal();
-      return nullptr;
-    case ITEM_MUX:  // MUX Signal
-      _toggleMuxSignal();
-      return nullptr;
-    case ITEM_READ:  // Read Signal
-      _toggleReadSignal();
-      return nullptr;
-    case ITEM_WRITE:  // Write Signal
-      _toggleWriteSignal();
-      return nullptr;
-    case ITEM_IN:  // In Signal
-      _toggleInSignal();
-      return nullptr;
-    case ITEM_OUT:  // Out Signal
-      _toggleOutSignal();
-      return nullptr;
-    case ITEM_WAIT:  // Wait Signal
-      _toggleWaitSignal();
-      return nullptr;
-    case ITEM_INTERRUPT:  // Interrupt Signal
-      _toggleInterruptSignal();
-      return nullptr;
-
-    case ITEM_BACK:  // Back to menu
-      return makeScreen<AdvancedMenu>();
-
+    case ITEM_ADDRESS:
+      AdvancedSignals.toggleAddressPattern();
+      break;
+    case ITEM_ADDRESS_COUNT:
+      AdvancedSignals.toggleAddressCountDuration();
+      break;
+    case ITEM_DATA:
+      AdvancedSignals.toggleDataPattern();
+      break;
+    case ITEM_DATA_COUNT:
+      AdvancedSignals.toggleDataCountDuration();
+      break;
     default:
-      return nullptr;
+      if (index < ITEM_RAS || index >= ITEM_COUNT) {
+        return nullptr;  // not a row of this menu
+      }
+      AdvancedSignals.toggleLineDrive(_lineOfItem(index));
+      break;
   }
+  refreshMenu();
+  return nullptr;
 }
 
 const __FlashStringHelper *SignalGenerator::_getMenuItemConfigValueF(uint8_t index) {
@@ -175,125 +146,43 @@ const __FlashStringHelper *SignalGenerator::_getMenuItemConfigValueF(uint8_t ind
   }
 
   switch (index) {
-    case ITEM_TEST_SIGNAL:  // Test Signal
+    case ITEM_TEST_SIGNAL:
       return AdvancedSignals.isTestSignalActive() ? F("Active") : F("Inactive");
-    case ITEM_ADDRESS:  // Address
+    case ITEM_ADDRESS:
       return AdvancedSignals.getAddressPatternString();
-    case ITEM_ADDRESS_COUNT:  // Address Count
+    case ITEM_ADDRESS_COUNT:
       return AdvancedSignals.getAddressCountDurationString();
-    case ITEM_DATA:  // Data
+    case ITEM_DATA:
       return AdvancedSignals.getDataPatternString();
-    case ITEM_DATA_COUNT:  // Data Count
+    case ITEM_DATA_COUNT:
       return AdvancedSignals.getDataCountDurationString();
-    case ITEM_RAS:  // RAS Signal
-      return AdvancedSignals.getLineDriveString(GeneratorLine::RAS);
-    case ITEM_CAS:  // CAS Signal
-      return AdvancedSignals.getLineDriveString(GeneratorLine::CAS);
-    case ITEM_MUX:  // MUX Signal
-      return AdvancedSignals.getLineDriveString(GeneratorLine::MUX);
-    case ITEM_READ:  // Read Signal
-      return AdvancedSignals.getLineDriveString(GeneratorLine::RD);
-    case ITEM_WRITE:  // Write Signal
-      return AdvancedSignals.getLineDriveString(GeneratorLine::WR);
-    case ITEM_IN:  // In Signal
-      return AdvancedSignals.getLineDriveString(GeneratorLine::IN);
-    case ITEM_OUT:  // Out Signal
-      return AdvancedSignals.getLineDriveString(GeneratorLine::OUT);
-    case ITEM_WAIT:  // Wait Signal
-      return AdvancedSignals.getLineDriveString(GeneratorLine::WAIT);
-    case ITEM_INTERRUPT:  // Interrupt Signal
-      return AdvancedSignals.getLineDriveString(GeneratorLine::INT);
     default:
-      return nullptr;
+      if (index < ITEM_RAS || index >= ITEM_COUNT) {
+        return nullptr;
+      }
+      return AdvancedSignals.getLineDriveString(_lineOfItem(index));
   }
 }
 
 bool SignalGenerator::_isMenuItemEnabled(uint8_t index) const {
   switch (index) {
-    case ITEM_TEST_SIGNAL:   // Test Signal - always enabled
-    case ITEM_WAIT:  // Wait Signal - always enabled
-    case ITEM_INTERRUPT:  // Interrupt Signal - always enabled
+    case ITEM_TEST_SIGNAL:  // always
+    case ITEM_WAIT:         // requests to the Z80: they do not need the bus
+    case ITEM_INTERRUPT:
       return true;
-    case ITEM_ADDRESS_COUNT:
-      if (!AdvancedSignals.isTestSignalActive())
-        return false;
-      return AdvancedSignals.addressPattern() == SignalRules::BusPattern::COUNT_UP;
+    case ITEM_ADDRESS_COUNT:  // a count period only while that bus counts
+      return AdvancedSignals.isTestSignalActive() &&
+             AdvancedSignals.addressPattern() == SignalRules::BusPattern::COUNT_UP;
     case ITEM_DATA_COUNT:
-      if (!AdvancedSignals.isTestSignalActive())
-        return false;
-      return AdvancedSignals.dataPattern() == SignalRules::BusPattern::COUNT_UP;
+      return AdvancedSignals.isTestSignalActive() &&
+             AdvancedSignals.dataPattern() == SignalRules::BusPattern::COUNT_UP;
     default:
-      // All other items require test signal to be active
+      // Everything else drives the bus, which needs the test signal.
       return AdvancedSignals.isTestSignalActive();
   }
 }
 
-// Toggle methods implementation
-void SignalGenerator::_toggleAddressMode() {
-  AdvancedSignals.toggleAddressPattern();
-  refreshMenu();
-}
-
-void SignalGenerator::_toggleAddressCountDuration() {
-  AdvancedSignals.toggleAddressCountDuration();
-  refreshMenu();
-}
-
-void SignalGenerator::_toggleDataMode() {
-  AdvancedSignals.toggleDataPattern();
-  refreshMenu();
-}
-
-void SignalGenerator::_toggleDataCountDuration() {
-  AdvancedSignals.toggleDataCountDuration();
-  refreshMenu();
-}
-
-void SignalGenerator::_toggleRasSignal() {
-  AdvancedSignals.toggleLineDrive(GeneratorLine::RAS);
-  refreshMenu();
-}
-
-void SignalGenerator::_toggleCasSignal() {
-  AdvancedSignals.toggleLineDrive(GeneratorLine::CAS);
-  refreshMenu();
-}
-
-void SignalGenerator::_toggleMuxSignal() {
-  AdvancedSignals.toggleLineDrive(GeneratorLine::MUX);
-  refreshMenu();
-}
-
-void SignalGenerator::_toggleReadSignal() {
-  AdvancedSignals.toggleLineDrive(GeneratorLine::RD);
-  refreshMenu();
-}
-
-void SignalGenerator::_toggleWriteSignal() {
-  AdvancedSignals.toggleLineDrive(GeneratorLine::WR);
-  refreshMenu();
-}
-
-void SignalGenerator::_toggleInSignal() {
-  AdvancedSignals.toggleLineDrive(GeneratorLine::IN);
-  refreshMenu();
-}
-
-void SignalGenerator::_toggleOutSignal() {
-  AdvancedSignals.toggleLineDrive(GeneratorLine::OUT);
-  refreshMenu();
-}
-
-void SignalGenerator::_toggleWaitSignal() {
-  AdvancedSignals.toggleLineDrive(GeneratorLine::WAIT);
-  refreshMenu();
-}
-
-void SignalGenerator::_toggleInterruptSignal() {
-  AdvancedSignals.toggleLineDrive(GeneratorLine::INT);
-  refreshMenu();
-}
-
+// Taking and giving back the bus comes with a notice, each once per power-up.
 void SignalGenerator::_toggleTestSignal() {
   AdvancedSignals.toggleTestSignal();
   refreshMenu();

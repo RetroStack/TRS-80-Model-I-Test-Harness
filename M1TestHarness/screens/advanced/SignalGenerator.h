@@ -4,6 +4,8 @@
 
 #include <MenuScreen.h>
 
+#include "./AdvancedSignalController.h"
+
 class SignalGenerator : public MenuScreen {
  public:
   SignalGenerator();
@@ -22,20 +24,7 @@ class SignalGenerator : public MenuScreen {
   int8_t _pendingIndex;         // row waiting for its second press, -1 if none
   unsigned long _pendingSince;  // millis() of the first press
 
-  // Helper methods
-  void _toggleAddressMode();
-  void _toggleAddressCountDuration();
-  void _toggleDataMode();
-  void _toggleDataCountDuration();
-  void _toggleRasSignal();
-  void _toggleCasSignal();
-  void _toggleMuxSignal();
-  void _toggleReadSignal();
-  void _toggleWriteSignal();
-  void _toggleInSignal();
-  void _toggleOutSignal();
-  void _toggleWaitSignal();
-  void _toggleInterruptSignal();
+  static GeneratorLine _lineOfItem(int index);
   void _toggleTestSignal();
 
  private:
