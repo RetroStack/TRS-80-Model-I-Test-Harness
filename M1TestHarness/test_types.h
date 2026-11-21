@@ -37,4 +37,21 @@ inline TestOutcome combine(TestOutcome a, TestOutcome b) {
   return TestOutcome::PASS;
 }
 
+// The verdict on a line that has been let go of and should now read HIGH,
+// from `samples` readings of which `lowSamples` were LOW.
+//
+// LOW every time: something holds the line there, FAIL. HIGH every time:
+// PASS. Both levels: nothing holds it at either - it floats, as it does when
+// no pull-up reaches the pin - and that shows neither a fault nor that the
+// line is free: INCONCLUSIVE.
+inline TestOutcome outcomeOfReleasedLine(uint16_t lowSamples, uint16_t samples) {
+  if (samples == 0) {
+    return TestOutcome::INCONCLUSIVE;
+  }
+  if (lowSamples >= samples) {
+    return TestOutcome::FAIL;
+  }
+  return lowSamples == 0 ? TestOutcome::PASS : TestOutcome::INCONCLUSIVE;
+}
+
 #endif  // TEST_TYPES_H

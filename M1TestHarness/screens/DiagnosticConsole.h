@@ -28,7 +28,7 @@ class DiagnosticConsole : public ConsoleScreen {
   bool _checkTestInactive();
   bool _activateTest();
   void _runBusChecks(Results& results);
-  void _releaseTest();
+  void _releaseTest(Results& results);
   void _runResetButtonCheck(Results& results);
   void _printResults(const Results& results);
   TestOutcome _printOverall(const Results& results);
@@ -45,7 +45,9 @@ class DiagnosticConsole : public ConsoleScreen {
 
   OneShotTimer _autoForward;  // see AutoForward.h
   bool _launchedFromMenu;
-  bool _aborted;  // the TEST* check failed and the bus tests did not run
+  // The bus is not usable: a TEST* check failed and the bus tests did not
+  // run, or TEST* was not released after them. The way on is the main menu.
+  bool _aborted;
 };
 
 #endif  // DIAGNOSTIC_CONSOLE_H

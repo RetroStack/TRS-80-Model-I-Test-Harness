@@ -45,23 +45,53 @@ void test_an_inconclusive_result_is_never_reported_as_a_pass() {
 }
 
 void test_the_bus_diagnostic_cases() {
-  // data, address, control, reset button - as DiagnosticConsole combines them.
+  // data, address, control, the release of TEST*, reset button - as
+  // DiagnosticConsole combines them.
   struct Case {
-    TestOutcome data, address, control, reset, overall;
+    TestOutcome data, address, control, release, reset, overall;
   };
   const Case cases[] = {
-      {PASS, PASS, PASS, PASS, PASS},
-      {PASS, PASS, PASS, INCONCLUSIVE, INCONCLUSIVE},  // unattended boot: nobody pressed RESET
-      {PASS, PASS, INCONCLUSIVE, PASS, INCONCLUSIVE},  // INT* low: Expansion Interface attached
-      {PASS, PASS, INCONCLUSIVE, INCONCLUSIVE, INCONCLUSIVE},
-      {FAIL, PASS, PASS, INCONCLUSIVE, FAIL},  // a stuck data line, and nobody pressed RESET
-      {PASS, PASS, INCONCLUSIVE, FAIL, FAIL},
+      {PASS, PASS, PASS, PASS, PASS, PASS},
+      {PASS, PASS, PASS, PASS, INCONCLUSIVE, INCONCLUSIVE},  // unattended boot: no RESET press
+      {PASS, PASS, INCONCLUSIVE, PASS, PASS, INCONCLUSIVE},  // INT* low: Expansion Interface
+      {PASS, PASS, INCONCLUSIVE, PASS, INCONCLUSIVE, INCONCLUSIVE},
+      {FAIL, PASS, PASS, PASS, INCONCLUSIVE, FAIL},  // a stuck data line, and no RESET press
+      {PASS, PASS, INCONCLUSIVE, PASS, FAIL, FAIL},
+      {PASS, PASS, PASS, INCONCLUSIVE, PASS, INCONCLUSIVE},  // TEST* floats once it is let go
+      {PASS, PASS, PASS, FAIL, PASS, FAIL},                  // TEST* is still LOW
+      {PASS, PASS, PASS, FAIL, INCONCLUSIVE, FAIL},
   };
   for (uint8_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
     const Case& c = cases[i];
-    const TestOutcome overall = combine(combine(c.data, c.address), combine(c.control, c.reset));
+    const TestOutcome overall =
+        combine(combine(combine(c.data, c.address), c.control), combine(c.release, c.reset));
     TEST_ASSERT_TRUE_MESSAGE(c.overall == overall, "bus diagnostic case");
   }
+}
+
+// A line the harness has let go of should read HIGH: the Model I pulls TEST*
+// up. It is sampled many times, and the verdict uses the rule of the check
+// before the run: only a line that reads LOW every time is held LOW.
+void test_a_released_line_that_reads_high_every_time_has_been_released() {
+  TEST_ASSERT_TRUE(PASS == outcomeOfReleasedLine(0, 200));
+}
+
+void test_a_released_line_that_reads_low_every_time_is_still_held() {
+  TEST_ASSERT_TRUE(FAIL == outcomeOfReleasedLine(200, 200));
+  // More LOW readings than samples cannot happen; if it did, it is not a pass.
+  TEST_ASSERT_TRUE(FAIL == outcomeOfReleasedLine(201, 200));
+}
+
+void test_a_released_line_that_reads_both_levels_floats() {
+  // Nothing holds it at either level: no pull-up reaches the pin, as with no
+  // Model I attached. That is not a fault of the line, and not a pass.
+  TEST_ASSERT_TRUE(INCONCLUSIVE == outcomeOfReleasedLine(1, 200));
+  TEST_ASSERT_TRUE(INCONCLUSIVE == outcomeOfReleasedLine(100, 200));
+  TEST_ASSERT_TRUE(INCONCLUSIVE == outcomeOfReleasedLine(199, 200));
+}
+
+void test_no_samples_show_nothing() {
+  TEST_ASSERT_TRUE(INCONCLUSIVE == outcomeOfReleasedLine(0, 0));
 }
 
 int main(int, char**) {
@@ -71,5 +101,9 @@ int main(int, char**) {
   RUN_TEST(test_one_failure_makes_a_failure_whatever_else_was_found);
   RUN_TEST(test_an_inconclusive_result_is_never_reported_as_a_pass);
   RUN_TEST(test_the_bus_diagnostic_cases);
+  RUN_TEST(test_a_released_line_that_reads_high_every_time_has_been_released);
+  RUN_TEST(test_a_released_line_that_reads_low_every_time_is_still_held);
+  RUN_TEST(test_a_released_line_that_reads_both_levels_floats);
+  RUN_TEST(test_no_samples_show_nothing);
   return UNITY_END();
 }

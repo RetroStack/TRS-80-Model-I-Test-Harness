@@ -597,6 +597,11 @@ struct DiagnosticConsole::Results {
   BusChecks::StuckLines address;
   BusChecks::ControlBusVerificationResult control;
   BusChecks::ResetButtonTestResult reset;
+
+  // Whether TEST* read HIGH once the harness had let go of it, and how many
+  // of the CONFIRM_LOOPS samples read LOW.
+  TestOutcome testRelease;
+  uint16_t releaseLowSamples;
 };
 
 DiagnosticConsole::DiagnosticConsole(bool launchedFromMenu) : ConsoleScreen() {
@@ -711,6 +716,17 @@ void DiagnosticConsole::_logBusResults(const Results& results) {
   if (results.control.intLow) {
     Globals.logger.warnF(F("Diag: INT* reads LOW - normal with an Expansion Interface"));
   }
+
+  // Whether the bus went back to the Z80, with what was read.
+  const __FlashStringHelper* format = F("Diag: TEST* release %S (%u of %u LOW)");
+  const __FlashStringHelper* verdict = Text::outcomeWord(results.testRelease);
+  if (results.testRelease == TestOutcome::PASS) {
+    Globals.logger.infoF(format, verdict, results.releaseLowSamples, BusChecks::CONFIRM_LOOPS);
+  } else if (results.testRelease == TestOutcome::INCONCLUSIVE) {
+    Globals.logger.warnF(format, verdict, results.releaseLowSamples, BusChecks::CONFIRM_LOOPS);
+  } else {
+    Globals.logger.errF(format, verdict, results.releaseLowSamples, BusChecks::CONFIRM_LOOPS);
+  }
 }
 
 // One step of the run on screen: its label, then " done" when it returns.
@@ -789,7 +805,7 @@ void DiagnosticConsole::_executeOnce() {
   // logged in between: what the checks found is logged once the bus is back.
   Results results;
   _runBusChecks(results);
-  _releaseTest();
+  _releaseTest(results);
   _logBusResults(results);
   _runResetButtonCheck(results);
 
@@ -898,74 +914,41 @@ void DiagnosticConsole::_runBusChecks(Results& results) {
 // of RESET restarts the Model I instead of acting on a halted Z80. The
 // results that follow can wait at a paging prompt for as long as they
 // like. DRAM is not refreshed while this screen holds the bus.
-void DiagnosticConsole::_releaseTest() {
-  print(F("Deactivating TEST signal..."));
+//
+// Then it is checked that the bus did go back: the pin is made an input and
+// the line is read. The Model I pulls TEST* up (R58, 4.7k), so a line that
+// has been released reads HIGH every time. The rule is that of the check
+// before the run (outcomeOfReleasedLine): LOW every time is a FAIL - the Z80
+// is still held off its bus - and a line that reads both levels floats, which
+// is what the pin does with no Model I attached: INCONCLUSIVE.
+void DiagnosticConsole::_releaseTest(Results& results) {
+  print(F("Releasing TEST*..."));
   Model1LowLevel::configWriteTEST(OUTPUT);
   Model1LowLevel::writeTEST(HIGH);  // Deactivate TEST signal (release BUSREQ)
   delay(BusChecks::SETTLE_DELAY);
-  println(F(" done"));
 
-  // TODO: Something isn't working
-  // Verify signal is deactivated
-  // Model1LowLevel::configWriteTEST(INPUT);
-  // Model1LowLevel::writeTEST(LOW);  // No pull-up
-  // delay(SETTLE_DELAY);
+  Model1LowLevel::configWriteTEST(INPUT);
+  Model1LowLevel::writeTEST(LOW);  // no pull-up: what is read is the line, not the Mega
+  delay(BusChecks::SETTLE_DELAY);
+  results.releaseLowSamples = BusChecks::testLowSamples();
+  results.testRelease = outcomeOfReleasedLine(results.releaseLowSamples, BusChecks::CONFIRM_LOOPS);
 
-  // // Verify TEST signal deactivation with multiple confirmations
-  // bool testDeactivated = false;
-  // uint16_t deactivationConfirms = 0;
-  // for (uint16_t i = 0; i < CONFIRM_LOOPS; i++) {
-  //   delay(CONFIRM_DELAY);
-  //   if (Model1LowLevel::readTEST() == HIGH) {
-  //     deactivationConfirms++;
-  //   }
-  // }
+  if (results.testRelease == TestOutcome::FAIL) {
+    // Something holds the line LOW. The pin stays an input: driving it HIGH
+    // against that would be a short. The next screen is the main menu, as
+    // after an abort, because nothing that takes the bus can work.
+    _aborted = true;
+    setInk(*this, Ink::FAIL);
+    println(F(" FAILED"));
+    setInk(*this, Ink::STEP);
+    return;
+  }
 
-  // if (deactivationConfirms >= (CONFIRM_LOOPS * 0.9)) {
-  //   testDeactivated = true;
-  // }
-
-  // if (!testDeactivated) {
-  //   M1Shield.setLEDColor(COLOR_RED);  // Critical failure
-  //   setTextColor(0xF800, 0x0000);     // Red
-  //   println(F(" FAILED"));
-  //   println(F("ERROR: Cannot deactivate TEST"));
-  //   println(F("signal! The TEST signal is"));
-  //   println(F("stuck active (LOW). This"));
-  //   println(F("prevents normal system"));
-  //   println(F("operation and menu navigation."));
-  //   println(F("The Z80 bus remains under"));
-  //   println(F("external control."));
-  //   println();
-  //   setTextColor(0xFFFF, 0x0000);  // White
-  //   println(F("Possible causes:"));
-  //   println(F("- Short circuit on TEST line"));
-  //   println(F("- GPIO pin stuck low"));
-  //   println(F("- Z80 BUSACK not releasing"));
-  //   println(F("- Hardware fault"));
-  //   println();
-  //   setTextColor(0xF800, 0x0000);  // Red
-  //   println(F("*** SYSTEM HALTED ***"));
-  //   println(F("Fix hardware before retrying"));
-  //   println(F("Test Harness will not work!"));
-  //   println();
-  //   setTextColor(0xFFE0, 0x0000);  // Yellow
-  //   println(F("Press RESET to restart"));
-
-  //   // Block progression - endless loop with pulsing red LED
-  //   // Menu system won't work with TEST stuck active
-  //   while (true) {
-  //     M1Shield.setLEDColor(COLOR_RED);
-  //     delay(500);
-  //     M1Shield.setLEDColor(COLOR_OFF);
-  //     delay(500);
-  //   }
-  // }
-  // println(F(" OK (inactive)"));
-
-  // setTextColor(0x07E0, 0x0000);  // Green
-  // println(F("TEST signal verification"));
-  // println(F("completed successfully."));
+  // Back to how the library leaves the line while it is idle: driven HIGH.
+  // The level first, so that the pin never drives LOW on the way.
+  Model1LowLevel::writeTEST(HIGH);
+  Model1LowLevel::configWriteTEST(OUTPUT);
+  println(results.testRelease == TestOutcome::PASS ? F(" OK (released)") : F(" ? (floating)"));
 }
 
 // The one check that needs the operator, and no bus.
@@ -1128,6 +1111,28 @@ void DiagnosticConsole::_printResults(const Results& results) {
   //   println(F("  PASS"));
   // }
 
+  _printSectionTitle(F("TEST* Release:"));
+  if (results.testRelease == TestOutcome::FAIL) {
+    setInk(*this, Ink::FAIL);
+    println(F("  FAIL (still LOW)"));
+    setInk(*this, Ink::TEXT);
+    printWrapped(*this,
+                 F("TEST* reads LOW after the harness let go of it: the Z80 is still held off "
+                   "its bus. Check TEST* for a short to GND and for an expansion device that "
+                   "holds it."),
+                 2);
+  } else if (results.testRelease == TestOutcome::INCONCLUSIVE) {
+    setInk(*this, Ink::WARN);
+    println(F("  INCONCLUSIVE (floating)"));
+    setInk(*this, Ink::TEXT);
+    printWrapped(*this,
+                 F("TEST* read both HIGH and LOW once it was let go: nothing pulls it up. Is "
+                   "the Model I on and the connector seated?"),
+                 2);
+  } else {
+    _printPass();
+  }
+
   _printSectionTitle(F("Reset Button Test:"));
   if (results.reset.outcome == TestOutcome::FAIL && results.reset.pressSeen) {
     // The press was seen, the release was not.
@@ -1159,7 +1164,6 @@ void DiagnosticConsole::_printResults(const Results& results) {
   setInk(*this, Ink::TEXT);
   println(F("Not checked:"));
   printWrapped(*this, F("Crosstalk (test disabled)"), 2);
-  printWrapped(*this, F("TEST* release (not verified)"), 2);
 }
 
 // The verdict of the run: printed, shown on the LED and returned.
@@ -1172,25 +1176,29 @@ TestOutcome DiagnosticConsole::_printOverall(const Results& results) {
   // how this screen used to print "Hardware appears to be functioning
   // correctly" directly beneath its own "INCONCLUSIVE (timeout)" line.
   //
-  // Two results can be inconclusive: the reset test, which needs an operator
-  // to press a button within the timeout, and the control bus when INT* reads
-  // LOW, which is normal with an Expansion Interface and a fault without one.
+  // Three results can be inconclusive: the reset test, which needs an
+  // operator to press a button within the timeout; the control bus when INT*
+  // reads LOW, which is normal with an Expansion Interface and a fault without
+  // one; and the release of TEST* when the line floats.
   const TestOutcome controlOutcome =
       results.control.lines.any()
           ? TestOutcome::FAIL
           : (results.control.intLow ? TestOutcome::INCONCLUSIVE : TestOutcome::PASS);
   const uint8_t inconclusiveCount =
       (uint8_t)((results.reset.outcome == TestOutcome::INCONCLUSIVE ? 1 : 0) +
-                (controlOutcome == TestOutcome::INCONCLUSIVE ? 1 : 0));
+                (controlOutcome == TestOutcome::INCONCLUSIVE ? 1 : 0) +
+                (results.testRelease == TestOutcome::INCONCLUSIVE ? 1 : 0));
 
   const TestOutcome overall =
-      combine(combine(outcomeOf(results.data.any()), outcomeOf(results.address.any())),
-              combine(controlOutcome, results.reset.outcome));
+      combine(combine(combine(outcomeOf(results.data.any()), outcomeOf(results.address.any())),
+                      controlOutcome),
+              combine(results.testRelease, results.reset.outcome));
   StatusLed::show(overall);
 
   printVerdict(*this, F("OVERALL"), overall);
   if (overall == TestOutcome::PASS) {
-    printWrapped(*this, F("No faults in the data, address, control and reset checks."));
+    printWrapped(*this, F("No faults in the data, address, control and reset checks, and "
+                          "TEST* was released."));
   } else if (overall == TestOutcome::INCONCLUSIVE) {
     println(F("No faults found;"));
     print(inconclusiveCount);
@@ -1210,6 +1218,8 @@ TestOutcome DiagnosticConsole::_printOverall(const Results& results) {
                             "Then check the cable and the shield."));
     } else if (stuckLines == 1) {
       printWrapped(*this, F("One line is stuck. Check its buffer and trace (see above)."));
+    } else if (results.testRelease == TestOutcome::FAIL) {
+      println(F("See TEST* Release above."));
     } else {
       println(F("See Reset Button Test above."));
     }
@@ -1236,8 +1246,10 @@ void DiagnosticConsole::_finish(TestOutcome overall) {
   setProgressValue(100);  // All tests complete
 
   setInk(*this, Ink::GREEN);
-  if (_launchedFromMenu) {
-    // Run on request: the result stays until the operator leaves.
+  if (_launchedFromMenu || _aborted) {
+    // Run on request: the result stays until the operator leaves. The same
+    // when TEST* was not released: hardware detection would take a bus that
+    // is not free, so the way on is the main menu (see actionTaken).
     printWrapped(*this, Text::pressForMainMenu());
     println();
     return;
