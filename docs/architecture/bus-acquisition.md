@@ -13,8 +13,9 @@ Today `Model1.activateTestSignal()` is called ad hoc at 16 sites in 12 files, an
 places assert `TEST*` raw with `Model1LowLevel::writeTEST(LOW)`, bypassing the library call
 and its refresh arming (`DiagnosticConsole::_executeOnce()` and
 `AdvancedSignalController::setTestSignalActive()`). One of the 16, the video mirror,
-re-acquires about twice a second for as long as it is open - the highest acquisition count
-of any screen. Each acquisition is an independent, unverified roll of the dice described in
+re-acquires about twice a second for as long as it is open and live - the highest
+acquisition count of any screen. SELECT holds its picture and stops the acquisitions, and
+on leaving it logs how many there were. Each acquisition is an independent, unverified roll of the dice described in
 [constraints.md section 1](../constraints.md#1-the-test-bus-takeover-flaw). Nothing tracks
 how many acquisitions a run performs, nothing checks whether an acquisition succeeded, and
 nothing records the result's trustworthiness.

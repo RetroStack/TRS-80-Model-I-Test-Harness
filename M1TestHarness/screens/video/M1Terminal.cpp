@@ -16,6 +16,7 @@
 #include "../../ScreenFactory.h"
 #include "../../Texts.h"
 #include "../../Timing.h"
+#include "../../globals.h"
 #include "../../memory_map.h"
 #include "./VideoMenu.h"
 
@@ -29,6 +30,11 @@ constexpr uint16_t TERMINAL_COLOR_BG = 0x0000;
 constexpr uint16_t TERMINAL_COLOR_FG = 0xFFFF;
 
 constexpr uint16_t TERMINAL_PADDING = 3;
+
+// The track of the bars that show where the view is; the bar itself has the
+// colour of the characters. Dark gray: on a monochrome panel only the bar
+// shows.
+constexpr uint16_t MIRROR_BAR_TRACK = 0x4208;
 
 // ============================================================================
 // Character Display Constants
@@ -281,12 +287,92 @@ M1Terminal::M1Terminal() : ContentScreen() {
   // Configure ContentScreen interface
   setTitleF(F("Screen Mirror"));
 
-  // Configure control buttons for terminal operations
-  const __FlashStringHelper* buttonItems[2] = {
-      Hint::back(),
-      F("LT+RT:Font"),  // LEFT and RIGHT together: the other font
-  };
-  setButtonItemsF(buttonItems, countOf(buttonItems));
+  _held = false;
+  _wide = false;
+  _lastReadWide = false;
+  _titleStale = false;
+  _loadCount = 0;
+  _setFooter();
+}
+
+bool M1Terminal::_showsAll() const {
+  return MirrorView::showsAll((uint16_t)(_getContentWidth() - 2 * TERMINAL_PADDING),
+                              (uint16_t)(_getContentHeight() - 2 * TERMINAL_PADDING));
+}
+
+// The footer says what the buttons do in this layout, at this place.
+//
+// Where the display shows all of the Model I's screen there is nothing to
+// move, and LEFT and UP switch the font. Where it shows a part, the four
+// direction buttons - "DIR" - move the view. LEFT at the left edge and UP at
+// the top edge have nowhere to go there and switch the font instead: the
+// hint names the one that does so now, and goes when neither does.
+//
+// SELECT holds the picture, or follows the Model I again.
+void M1Terminal::_setFooter() {
+  const __FlashStringHelper* hints[4];
+  uint8_t count = 0;
+  hints[count++] = Hint::back();
+  if (_showsAll()) {
+    hints[count++] = F("LT/UP:Font");
+  } else {
+    hints[count++] = F("DIR:Move");
+    if (_horizontalScrollOffset == 0) {
+      hints[count++] = F("LT:Font");
+    } else if (_verticalScrollOffset == 0) {
+      hints[count++] = F("UP:Font");
+    }
+  }
+  hints[count++] = _held ? F("SEL:Live") : F("SEL:Hold");
+  setButtonItemsF(hints, count);
+  _shownFooter = _footerNow();
+}
+
+uint8_t M1Terminal::_footerNow() const {
+  return (uint8_t)((_held ? 1 : 0) | (_horizontalScrollOffset == 0 ? 2 : 0) |
+                   (_verticalScrollOffset == 0 ? 4 : 0));
+}
+
+// Below the characters and right of them, in the padding: a track that
+// stands for the 64 columns or the 16 rows, and on it a bar for the ones
+// that are shown. Where all are shown there is no bar.
+void M1Terminal::_drawBars() {
+  if (!isActive() || _contentWidth == 0) {
+    return;
+  }
+  Adafruit_GFX& gfx = M1Shield.getGFX();
+  const uint16_t trackColor = M1Shield.convertColor(MIRROR_BAR_TRACK);
+  const uint16_t barColor = M1Shield.convertColor(TERMINAL_COLOR_FG);
+
+  const uint8_t columns = MirrorView::visibleColumns(_contentWidth);
+  if (columns < TERM_COLS) {
+    const MirrorView::Bar bar =
+        MirrorView::bar(_contentWidth, TERM_COLS, columns, _horizontalScrollOffset);
+    const int16_t y = (int16_t)(_contentTop + _contentHeight + 1);
+    gfx.fillRect(_contentLeft, y, _contentWidth, 2, trackColor);
+    gfx.fillRect(_contentLeft + bar.start, y, bar.length, 2, barColor);
+  }
+
+  const uint8_t rows = MirrorView::visibleRows(_contentHeight);
+  if (rows < TERM_ROWS) {
+    const MirrorView::Bar bar =
+        MirrorView::bar(_contentHeight, TERM_ROWS, rows, _verticalScrollOffset);
+    const int16_t x = (int16_t)(_contentLeft + _contentWidth + 1);
+    gfx.fillRect(x, _contentTop, 2, _contentHeight, trackColor);
+    gfx.fillRect(x, _contentTop + bar.start, 2, bar.length, barColor);
+  }
+  _unflushed = true;
+}
+
+void M1Terminal::_toggleHold() {
+  _held = !_held;
+  _titleStale = true;
+  if (!_held) {
+    // Live again: read at the top of the next sweep, not an interval later.
+    _model1VideoLoadTime = millis() - TERM_RELOAD_INTERVAL_MS;
+  }
+  Globals.logger.infoF(_held ? F("Video: mirror held, the bus is left alone")
+                             : F("Video: mirror live"));
 }
 
 uint8_t M1Terminal::_getPixelLine(uint8_t charIndex, uint8_t graphicIndex, uint8_t charY,
@@ -358,22 +444,27 @@ void M1Terminal::_updatePixelLine(Adafruit_GFX& gfx, uint8_t currentPixelLine,
     return;
   }
 
+  // With 32 characters to the line a pixel of the shape is two pixels wide.
+  const int16_t scale = _wide ? 2 : 1;
+
   // Process all 6 pixels in this scanline
   for (int16_t x = 0; x < TERM_CHAR_WIDTH; x++) {
-    // Signed comparison, so a character scrolled partly off the left edge
-    // still draws the columns that ARE visible. The old guard required
-    // terminalX >= 0 for the whole character, which dropped left-clipped
-    // characters entirely even though _updateNext() deliberately passes them
-    // in (it admits terminalX >= -TERM_CHAR_WIDTH).
-    const int16_t colX = terminalX + x;
-    if (colX >= 0 && colX < (int16_t)_contentWidth) {
-      // Extract current and previous pixel states (MSB = leftmost)
-      bool hasPixel = (currentPixelLine & 0x80);
-      bool wasPixel = (previousPixelLine & 0x80);
+    // Extract current and previous pixel states (MSB = leftmost)
+    bool hasPixel = (currentPixelLine & 0x80);
+    bool wasPixel = (previousPixelLine & 0x80);
 
-      // Update pixel only if it changed or during forced redraw
-      if (_redrawIndex != NO_REDRAW || (hasPixel != wasPixel)) {
-        gfx.writePixel(xCoord + x, yCoord, hasPixel ? fgColor : bgColor);
+    // Update pixel only if it changed or during forced redraw
+    if (_redrawIndex != NO_REDRAW || (hasPixel != wasPixel)) {
+      for (int16_t s = 0; s < scale; s++) {
+        // Signed comparison, so a character scrolled partly off the left
+        // edge still draws the columns that ARE visible. The old guard
+        // required terminalX >= 0 for the whole character, which dropped
+        // left-clipped characters entirely even though _updateNext()
+        // deliberately passes them in (it admits a cell that is partly out).
+        const int16_t colX = terminalX + x * scale + s;
+        if (colX >= 0 && colX < (int16_t)_contentWidth) {
+          gfx.writePixel(xCoord + x * scale + s, yCoord, hasPixel ? fgColor : bgColor);
+        }
       }
     }
 
@@ -400,8 +491,12 @@ bool M1Terminal::_updateNext() {
     int16_t terminalY =
         (_yCoordinate - _verticalScrollOffset) * TERM_CHAR_FULL_HEIGHT;  // Apply vertical scroll
 
-    // Only render if character is within the visible viewport
-    if (terminalX >= -TERM_CHAR_WIDTH && terminalX < (int16_t)_contentWidth &&
+    // Only render if character is within the visible viewport, and one of
+    // those the Model I shows: with 32 to the line, the even columns. Such a
+    // cell is twice as wide and begins where its column begins, so the place
+    // is the same in both modes.
+    if (MirrorView::isShown(_xCoordinate, _wide) &&
+        terminalX >= -(int16_t)MirrorView::cellWidth(_wide) && terminalX < (int16_t)_contentWidth &&
         terminalY >= -TERM_CHAR_FULL_HEIGHT && terminalY < (int16_t)_contentHeight) {
       _updateXY(terminalX, terminalY, _bufferedVidMem[_currentUpdateIndex],
                 _writtenVidMem[_currentUpdateIndex]);
@@ -447,6 +542,7 @@ void M1Terminal::_scrollHorizontal(bool right) {
                                                             MirrorView::maxColumnOffset(visible))
                                   : MirrorView::stepBack(_horizontalScrollOffset, step);
   _redraw();  // the view has moved: draw all of it
+  _drawBars();
 }
 
 void M1Terminal::_scrollVertical(bool down) {
@@ -456,6 +552,7 @@ void M1Terminal::_scrollVertical(bool down) {
       down ? MirrorView::stepForward(_verticalScrollOffset, step, MirrorView::maxRowOffset(visible))
            : MirrorView::stepBack(_verticalScrollOffset, step);
   _redraw();
+  _drawBars();
 }
 
 void M1Terminal::_nextFont() {
@@ -491,7 +588,22 @@ void M1Terminal::_loadFromModel1() {
   for (uint16_t i = 0; i < sizeof(_bufferedVidMem); i++) {
     _bufferedVidMem[i] = Model1.readMemory(MemoryMap::VIDEO_RAM_START + i);
   }
+  // While the bus is taken anyway: 32 or 64 characters to the line.
+  const bool wide = !Globals.cassette.is64CharacterMode();
   bus.release();
+  _loadCount++;
+
+  // The first reading is taken as it is. After that the mirror follows a
+  // change of mode when two reads in a row have said so: the library reads
+  // the port without settle time (docs/constraints.md, section 16), and one
+  // odd reading would draw the whole screen twice.
+  if (wide != _wide && (!_model1Loaded || wide == _lastReadWide)) {
+    _wide = wide;
+    _redraw();
+    Globals.logger.infoF(F("Video: mirror draws %u characters to the line"),
+                         (unsigned int)(_wide ? 32 : 64));
+  }
+  _lastReadWide = wide;
 
   _model1Loaded = true;
 }
@@ -503,10 +615,25 @@ void M1Terminal::loop() {
   if (!isActive())
     return;
 
+  // The footer follows the place of the view and the hold; the title says
+  // when the picture is held. Neither is drawn by being set.
+  if (_footerNow() != _shownFooter) {
+    _setFooter();
+    _drawFooter();
+    _unflushed = true;
+  }
+  if (_titleStale) {
+    setTitleF(_held ? F("Mirror: Hold") : F("Screen Mirror"));
+    _drawHeader();
+    _titleStale = false;
+    _unflushed = true;
+  }
+
   // Load at once when the screen opens, then at the top of a display sweep.
   // Either way the last attempt has to be TERM_RELOAD_INTERVAL_MS old:
   // every load is a bus takeover, and the interval is what limits their rate.
-  if ((!_model1Loaded || _currentUpdateIndex == 0) &&
+  // While the picture is held, nothing is loaded.
+  if (!_held && (!_model1Loaded || _currentUpdateIndex == 0) &&
       Timing::elapsed(millis(), _model1VideoLoadTime, TERM_RELOAD_INTERVAL_MS)) {
     _loadFromModel1();
 
@@ -554,6 +681,7 @@ void M1Terminal::_drawContent() {
 
   if (_model1Loaded) {
     _redraw();  // loop() draws the characters
+    _drawBars();
     return;
   }
 
@@ -577,10 +705,21 @@ Screen* M1Terminal::actionTaken(ActionTaken action, int8_t offsetX, int8_t offse
   }
 
   if (action & BUTTON_MENU) {  // Go back to the menu
+    // How often this visit took the bus: what a crash of the mirrored
+    // machine is to be read with (docs/constraints.md, section 1).
+    Globals.logger.infoF(F("Video: mirror left, bus taken %lu times"), (unsigned long)_loadCount);
     return makeScreen<VideoMenu>();
   }
   if (isJoystickRepeat(action, _joystickRepeat)) {
     return nullptr;  // a joystick held to one side scrolls a step at a time
+  }
+
+  // Hold or live. Not before the first read: there is nothing to hold yet.
+  if (action & BUTTON_SELECT) {
+    if (_contentWidth != 0) {
+      _toggleHold();
+    }
+    return nullptr;
   }
 
   // Font switching (Left + Right combination)

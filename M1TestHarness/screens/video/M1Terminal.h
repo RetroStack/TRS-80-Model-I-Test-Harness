@@ -19,11 +19,19 @@
 //
 // What it does to the Model I. It takes the bus (TEST*) for one read of the
 // 1 KB at 0x3C00 when it opens, and again at the top of every sweep over the
-// screen, at most once in 500 ms, for as long as it is open. A program on
-// the Model I is halted for each read; docs/constraints.md, section 1, says
-// what a takeover can cost on a machine without the TEST* modification. It
-// never writes. When the bus is refused, the mirror keeps what it has, says
-// so once and tries again at the same rate.
+// screen, at most once in 500 ms, for as long as it is open and live. A
+// program on the Model I is halted for each read; docs/constraints.md,
+// section 1, says what a takeover can cost on a machine without the TEST*
+// modification. It never writes. When the bus is refused, the mirror keeps
+// what it has, says so once and tries again at the same rate.
+//
+// SELECT holds the picture. While it is held the mirror leaves the bus
+// alone: that is the way to look at a screen without halting the program
+// that drew it twice a second. The mirror is live when it opens.
+//
+// 32 characters to the line. Each read also asks port 0xFF which mode the
+// Model I is in. In 32-character mode it shows the even columns of video
+// RAM, each as wide as two, and so does the mirror.
 //
 // How it draws. It keeps two copies of video RAM: what was last read and
 // what is on the display. Each pass of loop() looks at one character and,
@@ -32,7 +40,8 @@
 // writes every pixel.
 //
 // Most displays show less than 64 x 16 characters; the buttons move the
-// view (see actionTaken() and MirrorView.h).
+// view (see actionTaken() and MirrorView.h), and a bar below and one right
+// of the characters show which part of the Model I's screen it is.
 //
 // The two copies are 2 KB of the screen object, which exists only while the
 // screen is open.
@@ -49,6 +58,7 @@ class M1Terminal : public ContentScreen {
   // LEFT, UP: move the view left or up; at the left or top edge, where there
   // is nowhere to go, switch the font.
   // LEFT and RIGHT together, or the joystick button: switch the font.
+  // SELECT: hold the picture, or follow the Model I again.
   Screen* actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) override;
 
  protected:
@@ -72,8 +82,25 @@ class M1Terminal : public ContentScreen {
   // Switches to the other font.
   void _nextFont();
 
-  // Reads video RAM into _bufferedVidMem under one bus takeover.
+  // Reads video RAM into _bufferedVidMem, and the 32/64 mode, under one bus
+  // takeover.
   void _loadFromModel1();
+
+  // Holds the picture, or follows the Model I again.
+  void _toggleHold();
+
+  // Sets the footer to what the buttons do in this layout, at this place.
+  void _setFooter();
+
+  // What the footer depends on, as one value: it is set again when this
+  // differs from the value it was set for.
+  uint8_t _footerNow() const;
+
+  // Whether this display shows all of the Model I's screen.
+  bool _showsAll() const;
+
+  // Draws the two bars that show where the view is.
+  void _drawBars();
 
  private:
   // Video RAM as last read: one byte per character, row by row.
@@ -94,6 +121,13 @@ class M1Terminal : public ContentScreen {
   uint8_t _horizontalScrollOffset;
   uint8_t _verticalScrollOffset;
   RepeatGuard _joystickRepeat;  // a joystick held to one side scrolls step by step
+
+  bool _held;            // the picture is held: nothing is read
+  bool _wide;            // drawn with 32 characters to the line
+  bool _lastReadWide;    // what the last read of the mode said
+  bool _titleStale;      // _held changed and the title still says the opposite
+  uint8_t _shownFooter;  // _footerNow() when the footer was set
+  uint32_t _loadCount;   // how often video RAM has been read: bus takeovers
 
   bool _model1Loaded;                  // video RAM has been read at least once
   bool _busRefused;                    // the last load found the bus taken; see _loadFromModel1()

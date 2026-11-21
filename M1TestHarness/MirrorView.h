@@ -45,6 +45,56 @@ inline uint8_t maxRowOffset(uint8_t visibleRows) {
   return ROWS > visibleRows ? (uint8_t)(ROWS - visibleRows) : 0;
 }
 
+// Whether the content area shows all of the Model I's screen: there is then
+// nothing to scroll.
+inline bool showsAll(uint16_t contentWidth, uint16_t contentHeight) {
+  return visibleColumns(contentWidth) >= COLUMNS && visibleRows(contentHeight) >= ROWS;
+}
+
+// 32 characters to the line: the Model I shows every second column of its
+// video RAM, the even ones, each as wide as two. 32 such cells take the room
+// of 64, so the view, its steps and its bars are the same in both modes.
+inline bool isShown(uint8_t column, bool wide) {
+  return !wide || (column & 1) == 0;
+}
+
+inline uint8_t cellWidth(bool wide) {
+  return wide ? (uint8_t)(2 * CELL_WIDTH_PX) : CELL_WIDTH_PX;
+}
+
+// The bar beside the view that shows which part of the Model I's screen it
+// is: of a track `trackPx` long that stands for all `total` columns or rows,
+// the piece for the `visible` ones from `offset` on. At least two pixels
+// long, never outside its track, and at the end of the track when the view
+// is at its end.
+struct Bar {
+  uint16_t start;
+  uint16_t length;
+};
+
+inline Bar bar(uint16_t trackPx, uint8_t total, uint8_t visible, uint8_t offset) {
+  Bar result;
+  if (total == 0 || visible >= total) {
+    result.start = 0;
+    result.length = trackPx;
+    return result;
+  }
+  uint16_t length = (uint16_t)(((uint32_t)trackPx * visible) / total);
+  if (length < 2) {
+    length = 2;
+  }
+  if (length > trackPx) {
+    length = trackPx;
+  }
+  uint16_t start = (uint16_t)(((uint32_t)trackPx * offset) / total);
+  if ((uint16_t)offset + visible >= total || start + length > trackPx) {
+    start = (uint16_t)(trackPx - length);
+  }
+  result.start = start;
+  result.length = length;
+  return result;
+}
+
 // One step toward the start: never below 0.
 inline uint8_t stepBack(uint8_t offset, uint8_t step) {
   return offset >= step ? (uint8_t)(offset - step) : 0;

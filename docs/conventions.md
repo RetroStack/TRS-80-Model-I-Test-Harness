@@ -195,7 +195,8 @@ pixels to the character, and 16 is what a 240-pixel panel shows beside the selec
 
 The keyboard test has two views and its title names the one that is shown: Keyboard, Key
 Matrix. The oscilloscope has pages, and a plot that can be held; its title says which
-page is shown and whether the plot runs: `Scope 2/6`, `Hold 2/6`. A title is set when
+page is shown and whether the plot runs: `Scope 2/6`, `Hold 2/6`. The screen mirror is
+`Mirror: Hold` while its picture is held. A title is set when
 what it says changes, never per frame: setting one copies it to the heap.
 
 A screen that draws its own content takes its sizes from the content area, not from the
@@ -213,7 +214,11 @@ character and divides the width evenly between its hints.
 
 - A hint is `<button>:<verb>`: `M:Back`, `RT:Reset`, `UP/DN:Page`.
 - Buttons are `M`, `LT`, `RT`, `UP`, `DN` and `SEL`. `UP/DN` is either of the two, `LT+RT`
-  is both together, and `Any` stands for any button.
+  is both together, `DIR` stands for the four direction buttons where they move something
+  the way they point, and `Any` for any button.
+- A display that follows the Model I can be held: `Hold` stops it where it is, and what
+  takes it up again is `Run` for the oscilloscope's plot and `Live` for the screen mirror.
+  While it is held, its title says so: `Hold 2/6`, `Mirror: Hold`.
 - `M:Back` comes first on every screen that MENU leaves, and "Back" is the only word for it.
 - At most four hints. With four, a hint is at most 8 characters long; with three, 10; with
   two, 13.
