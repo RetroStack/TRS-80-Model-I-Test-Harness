@@ -23,9 +23,19 @@ phases and this entry grows with each one.
   `platformio.ini` with the unfinished code each belongs to.
 - `scripts/size_check.sh` fails the build when flash or static RAM pass their budget; the
   toolchain only warns when the 8 KB of SRAM is full.
-- `scripts/check.sh` checks the rules no compiler does: ASCII-only sources, every screen
-  source registered for the Arduino IDE build, no machine-specific paths, one library pin for
-  both build paths, and a local library checkout on that pin.
+- `scripts/check.sh` checks the rules no compiler does: ASCII-only sources, LF line endings,
+  every screen source registered for the Arduino IDE build, no machine-specific paths, one
+  library pin for both build paths, and a local library checkout on that pin.
+- Line endings are LF everywhere (`.gitattributes`); three files still had CRLF.
+
+### Removed
+
+- The `include/` directory: 24 files and 6,016 lines of the serial-driven tool this firmware
+  replaced. Neither build compiled it and it could no longer compile. No feature of the
+  firmware is affected. Its RS-232 register decode is preserved in
+  `docs/reference/expansion-interface.md`, the capabilities only it had are listed in
+  `TODO.md`, and the source remains in history (`git show 6fbd97b:include/<file>`).
+- `TODO.md` is now the application's backlog; the old file tracked the removed tool.
 
 ### Documentation
 

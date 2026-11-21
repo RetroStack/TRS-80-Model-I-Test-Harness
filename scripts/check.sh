@@ -32,7 +32,18 @@ else
   pass "source files are ASCII only"
 fi
 
-# 2. Every screen .cpp is registered for the Arduino IDE build, and only those.
+# 2. Line endings are LF.
+#    .gitattributes normalises new files; this catches a file committed with
+#    CRLF before that, or with the attribute overridden.
+crlf="$(git ls-files --eol | awk '$1 ~ /crlf|mixed/ { print $NF }')"
+if [ -n "$crlf" ]; then
+  fail "tracked files with CRLF line endings (run: git add --renormalize <file>):"
+  echo "$crlf" | sed 's/^/        /'
+else
+  pass "tracked files use LF line endings"
+fi
+
+# 3. Every screen .cpp is registered for the Arduino IDE build, and only those.
 #    The IDE compiles the sketch as one translation unit and only sees the
 #    screens/ sources that arduino_ide_includes.h pulls in. A missing entry
 #    builds with PlatformIO and fails to link in the IDE. Sources next to the
@@ -54,7 +65,7 @@ else
   pass "all $(printf '%s\n' "$on_disk" | grep -c .) screen sources are registered for the Arduino IDE build"
 fi
 
-# 3. No machine-specific paths in tracked files.
+# 4. No machine-specific paths in tracked files.
 home_paths="$(git grep -n -I -E '/Users/[A-Za-z]|/home/[a-z]|[A-Z]:\\\\Users' -- . ':!scripts/check.sh' 2>/dev/null)"
 if [ -n "$home_paths" ]; then
   fail "machine-specific home paths in tracked files:"
@@ -63,7 +74,7 @@ else
   pass "no machine-specific home paths in tracked files"
 fi
 
-# 4. Both build paths pin the same commit of the TRS-80 Model I library.
+# 5. Both build paths pin the same commit of the TRS-80 Model I library.
 #    The library's pin map has changed between commits with the same version
 #    number, so the two paths must not drift apart.
 pio_ref="$(sed -n 's|.*TRS-80-Model-I-Arduino-Library\.git#\([0-9a-f]\{40\}\).*|\1|p' platformio.ini | head -n 1)"
@@ -76,7 +87,7 @@ else
   pass "both build paths pin library commit $(printf '%s' "$pio_ref" | cut -c1-7)"
 fi
 
-# 5. Local builds compile the library from the Arduino libraries folder. If a
+# 6. Local builds compile the library from the Arduino libraries folder. If a
 #    checkout exists there, it must be on the pinned commit; otherwise the
 #    local image is not the one CI builds. Skipped where there is no checkout.
 local_lib="${M1_LIBRARY_DIR:-$HOME/Documents/Arduino/libraries/TRS-80-Model-I-Arduino-Library}"

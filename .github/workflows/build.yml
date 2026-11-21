@@ -33,8 +33,9 @@ jobs:
         with:
           persist-credentials: false
 
-      # ASCII-only sources, Arduino IDE registration of every screen source,
-      # no machine-specific paths, one library pin for both build paths.
+      # ASCII-only sources, LF line endings, Arduino IDE registration of every
+      # screen source, no machine-specific paths, one library pin for both
+      # build paths.
       - name: Check project rules
         run: sh scripts/check.sh
 

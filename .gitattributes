@@ -1,0 +1,3 @@
+# Text files are stored and checked out with LF line endings on every platform.
+# scripts/check.sh fails on a tracked file that still has CRLF.
+* text=auto eol=lf
