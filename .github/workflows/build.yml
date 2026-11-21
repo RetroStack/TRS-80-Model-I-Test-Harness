@@ -4,25 +4,43 @@ name: Build
 # differently: the Arduino IDE merges every screen .cpp into one translation
 # unit via arduino_ide_includes.h, while PlatformIO compiles each separately.
 # One path can break while the other keeps working.
+#
+# Everything here is pinned: actions by commit SHA (the tag is in the trailing
+# comment), tools and libraries by exact version, and the co-developed TRS-80
+# Model I library by commit. Dependabot proposes action updates.
 on:
   push:
     branches: [main]
   pull_request:
   workflow_dispatch:
 
+# Least privilege: these jobs only read the repository.
+permissions:
+  contents: read
+
+env:
+  # Commit of RetroStack/TRS-80-Model-I-Arduino-Library the firmware is tested
+  # against. platformio.ini ([env:mega2560_ci]) pins the same commit - change
+  # both together.
+  M1_LIBRARY_REF: a2b61edfebcc51f77d77981c02e2c17ce7738c3f
+
 jobs:
   platformio:
     name: PlatformIO (mega2560)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          python-version: "3.x"
+          persist-credentials: false
 
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      # The key covers platformio.ini, where every version is pinned, so a
+      # cached library can never be older or newer than the one asked for.
       - name: Cache PlatformIO
-        uses: actions/cache@v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.platformio
@@ -30,34 +48,51 @@ jobs:
           key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini') }}
 
       - name: Install PlatformIO
-        run: pip install --upgrade platformio
+        run: pip install platformio==6.2.0
 
-      # mega2560_ci resolves the TRS-80 Model I library from git.
-      # The default mega2560 env expects it in the local Arduino libraries
-      # folder, which does not exist on a runner.
+      # mega2560_ci resolves the TRS-80 Model I library from git at the pinned
+      # commit. The default mega2560 env expects it in the local Arduino
+      # libraries folder, which does not exist on a runner.
       - name: Build
         run: pio run -e mega2560_ci
 
   arduino-ide:
     name: Arduino IDE (arduino:avr:mega)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Checked out at the pinned commit instead of `arduino-cli lib install
+      # --git-url`, which needs the "unsafe install" switch and follows the
+      # default branch.
+      - name: Check out the TRS-80 Model I library
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: RetroStack/TRS-80-Model-I-Arduino-Library
+          ref: ${{ env.M1_LIBRARY_REF }}
+          path: .ci-libraries/TRS-80-Model-I-Arduino-Library
+          persist-credentials: false
 
       - name: Install arduino-cli
-        run: |
-          curl -fsSL https://raw.githubusercontent.com/arduino/arduino-cli/master/install.sh | sh -s -- -b "$HOME/.local/bin"
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+        uses: arduino/setup-arduino-cli@b3cda96fddef6af6c56b4c5efb5c47e2357935db # v2.1.0
+        with:
+          version: 1.4.1
 
+      # --no-deps: every library is listed with its version, so nothing is
+      # pulled in at "latest" behind our back.
       - name: Install core and libraries
         run: |
           arduino-cli core update-index
-          arduino-cli core install arduino:avr
-          arduino-cli lib install "Adafruit GFX Library"
-          arduino-cli lib install "Adafruit ST7735 and ST7789 Library"
-          arduino-cli lib install --git-url https://github.com/RetroStack/TRS-80-Model-I-Arduino-Library.git
-        env:
-          ARDUINO_LIBRARY_ENABLE_UNSAFE_INSTALL: "true"
+          arduino-cli core install arduino:avr@1.8.7
+          arduino-cli lib install --no-deps \
+            "Adafruit BusIO@1.17.4" \
+            "Adafruit GFX Library@1.12.6" \
+            "Adafruit ST7735 and ST7789 Library@1.11.0" \
+            "SD@1.3.0"
 
       - name: Compile sketch
-        run: arduino-cli compile --fqbn arduino:avr:mega --warnings default M1TestHarness
+        run: >
+          arduino-cli compile --fqbn arduino:avr:mega --warnings default
+          --libraries .ci-libraries M1TestHarness

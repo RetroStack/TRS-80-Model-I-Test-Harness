@@ -1,0 +1,8 @@
+# Workflow actions are pinned by commit SHA. Dependabot keeps those pins
+# current by proposing updates, so a pin does not turn into a stale action.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
