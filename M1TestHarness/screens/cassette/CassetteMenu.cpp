@@ -42,7 +42,7 @@ void CassetteMenu::close() {
 
   Globals.logger.infoF(F("Cassette Interface closed"));
 
-  Screen::close();
+  MenuScreen::close();
 }
 
 Screen *CassetteMenu::_getSelectedMenuItemScreen(int index) {
