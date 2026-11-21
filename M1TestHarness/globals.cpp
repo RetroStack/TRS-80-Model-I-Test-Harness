@@ -1,5 +1,6 @@
 #include "./globals.h"
 
+#include "./BusScope.h"
 #include "./ScreenFactory.h"
 
 // Store version string in PROGMEM to save RAM
@@ -12,6 +13,15 @@ GlobalsClass Globals;
 // there when an allocation has just failed.
 void reportScreenAllocationFailure() {
   Serial.println(F("[ERR ] Out of memory: screen not opened"));
+}
+
+// See BusScope.h.
+void reportBusRefused(const __FlashStringHelper* who) {
+  Globals.logger.errF(F("%S: TEST* already asserted - bus not acquired"), who);
+}
+
+const __FlashStringHelper* busRefusedText() {
+  return F("Bus not available - skipped");
 }
 
 GlobalsClass::GlobalsClass() {

@@ -5,6 +5,7 @@
 #include "../ScreenFactory.h"
 #include "../globals.h"
 #include "./BoardRevisionMenu.h"
+#include "./DiagnosticConsole.h"
 #include "./HardwareDetectionConsole.h"
 #include "./about/AboutConsole.h"
 #include "./advanced/AdvancedMenu.h"
@@ -18,9 +19,9 @@
 MainMenu::MainMenu() {
   setTitleF(F("Main Menu"));
   const __FlashStringHelper* menuItems[] = {
-      F("Board Revision"), F("Hardware Detection"), F("DRAM"),     F("ROM"),  F("Cassette"),
-      F("Video"),          F("Keyboard"),           F("Advanced"), F("About")};
-  setMenuItemsF(menuItems, 9);
+      F("Board Revision"), F("Bus Diagnostic"), F("Hardware Detection"), F("DRAM"), F("ROM"),
+      F("Cassette"),       F("Video"),          F("Keyboard"),           F("Advanced"), F("About")};
+  setMenuItemsF(menuItems, 10);
 }
 
 Screen* MainMenu::_getSelectedMenuItemScreen(int index) {
@@ -28,25 +29,28 @@ Screen* MainMenu::_getSelectedMenuItemScreen(int index) {
     case 0:  // Board Revision
       return makeScreen<BoardRevisionMenu>(BoardRevisionSource::MAIN_MENU);
 
-    case 1:  // Hardware Detection
+    case 1:  // Bus Diagnostic - the boot check, run again on request
+      return makeScreen<DiagnosticConsole>(true);
+
+    case 2:  // Hardware Detection
       return makeScreen<HardwareDetectionConsole>();
 
-    case 2:  // DRAM
+    case 3:  // DRAM
       return makeScreen<DRAMMenu>();
 
-    case 3:  // ROM
+    case 4:  // ROM
       return makeScreen<ROMMenu>();
 
-    case 4:  // Cassette
+    case 5:  // Cassette
       return makeScreen<CassetteMenu>();
 
-    case 5:  // Video
+    case 6:  // Video
       return makeScreen<VideoMenu>();
 
-    case 6:  // Keyboard
+    case 7:  // Keyboard
       return makeScreen<KeyboardTester>();
 
-    case 7: {  // Advanced
+    case 8: {  // Advanced
       // The signal controller takes the pins from the library; start it
       // only once the menu that stops it again exists.
       Screen* next = makeScreen<AdvancedMenu>();
@@ -56,7 +60,7 @@ Screen* MainMenu::_getSelectedMenuItemScreen(int index) {
       return next;
     }
 
-    case 8:  // About
+    case 9:  // About
       return makeScreen<AboutConsole>();
 
     default:
@@ -75,11 +79,6 @@ const __FlashStringHelper* MainMenu::_getMenuItemConfigValueF(uint8_t index) {
 }
 
 bool MainMenu::_isMenuItemEnabled(uint8_t index) const {
-  // Index 1 used to be disabled with the comment "One-Step Tests", but there
-  // is no such item - index 1 is "Hardware Detection", and case 1 of
-  // _getSelectedMenuItemScreen returns a working HardwareDetectionConsole.
-  // The disable was left behind by a rename, so detection was unreachable
-  // from this menu and could only ever run once, at boot, via
-  // DiagnosticConsole. Every item here is implemented.
+  // Every item here is implemented.
   return true;
 }

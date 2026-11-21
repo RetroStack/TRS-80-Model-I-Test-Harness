@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <M1Shield.h>
 
+#include "../../BusScope.h"
 #include "../../ScreenFactory.h"
 #include "../../globals.h"
 #include "./ROMMenu.h"
@@ -29,9 +30,13 @@ void ROMDetectionConsole::_executeOnce() {
 
   // Initialize progress and LED
   setProgressValue(0);
+  BusScope bus;
+  if (!bus.acquire(F("ROM detection"))) {
+    setTextColor(0xF800, 0x0000);  // Red
+    println(busRefusedText());
+    return;
+  }
   M1Shield.setLEDColor(COLOR_BLUE);  // Starting ROM detection
-
-  Model1.activateTestSignal();
 
   // Step 1: Read ROM A checksum
   setProgressValue(10);
@@ -96,7 +101,7 @@ void ROMDetectionConsole::_executeOnce() {
   const __FlashStringHelper *romType = Globals.rom.identifyROM();
   println(F(" done"));
 
-  Model1.deactivateTestSignal();
+  bus.release();
 
   print(F("ROM Type: "));
   if (romType != nullptr) {

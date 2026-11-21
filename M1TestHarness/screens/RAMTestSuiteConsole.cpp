@@ -4,7 +4,9 @@
 #include <M1Shield.h>
 #include <Model1.h>
 
+#include "../BusScope.h"
 #include "../globals.h"
+#include "../memory_map.h"
 
 #define INIT_TEST_RESULT TestResult result = {}
 #define UPDATE_ERRORS(diff)           \
@@ -27,7 +29,7 @@ void RAMTestSuiteConsole::close() {
   ConsoleScreen::close();
 }
 
-void RAMTestSuiteConsole::runSpecializedTest(uint16_t start, uint16_t length,
+void RAMTestSuiteConsole::runSpecializedTest(uint16_t start, uint32_t length,
                                              const char *const icRefs[]) {
   runAndEvaluate(start, length, icRefs);
 }
@@ -577,9 +579,33 @@ TestResult RAMTestSuiteConsole::runAddressUniquenessTest(uint16_t start, uint16_
   return result;
 }
 
-void RAMTestSuiteConsole::runAndEvaluate(uint16_t start, uint16_t length,
+void RAMTestSuiteConsole::runAndEvaluate(uint16_t start, uint32_t requestedLength,
                                          const char *const icRefs[]) {
-  Model1.activateTestSignal();
+  // Every algorithm writes the whole range, so a range that must not be
+  // written is refused before the bus is taken.
+  const MemoryMap::RangeCheck check = MemoryMap::checkTestRange(start, requestedLength);
+  if (check != MemoryMap::RangeCheck::Ok) {
+    setTextColor(0xF800, 0x0000);  // Red
+    println(F("ERROR: test range refused"));
+    if (check == MemoryMap::RangeCheck::Empty) {
+      println(F("Length is 0"));
+    } else if (check == MemoryMap::RangeCheck::PastEnd) {
+      println(F("Range runs past FFFF"));
+    } else {
+      println(F("Range touches 37E0-37FF"));
+    }
+    Globals.logger.errF(F("RAM test refused: start=%04X length=%lu reason=%d"), start,
+                        (unsigned long)requestedLength, (int)check);
+    return;
+  }
+  const uint16_t length = (uint16_t)requestedLength;  // fits once the check has passed
+
+  BusScope bus;
+  if (!bus.acquire(F("RAM test"))) {
+    setTextColor(0xF800, 0x0000);  // Red
+    println(busRefusedText());
+    return;
+  }
   M1Shield.setLEDColor(COLOR_BLUE);  // Initialize test suite
   setTextColor(0xFFFF, 0x0000);      // White
 
@@ -749,7 +775,7 @@ void RAMTestSuiteConsole::runAndEvaluate(uint16_t start, uint16_t length,
   println(totalErrorsOverall);
   setTextColor(0xFFFF, 0x0000);  // White
 
-  Model1.deactivateTestSignal();
+  bus.release();
 
   // Final LED status indication based on test results
   if (totalErrorsOverall == 0) {

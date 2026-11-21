@@ -54,7 +54,9 @@ void DRAMTestSuiteConsole::_executeOnce() {
 
   // Local DRAM constants - use selected DRAM size
   const uint16_t start = 0x4000;              // DRAM start address
-  const uint16_t length = dramSizeKB * 1024;  // Selected DRAM size in bytes
+  // In 32 bits: 1024 * 64 would wrap to 0 in 16, and a length of 0 is exactly
+  // what the range check has to see in order to refuse it.
+  const uint32_t length = (uint32_t)dramSizeKB * 1024;  // Selected DRAM size in bytes
   const char *const icRefs[] PROGMEM = {"Z17", "Z16", "Z18", "Z19", "Z15", "Z20", "Z14", "Z13"};
 
   // Run the comprehensive test suite on DRAM

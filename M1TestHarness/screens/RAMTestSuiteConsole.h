@@ -37,10 +37,12 @@ class RAMTestSuiteConsole : public ConsoleScreen {
   void close() override;
 
   // Public method for specialized test suites
-  void runSpecializedTest(uint16_t start, uint16_t length, const char *const icRefs[]);
+  // `length` is 32 bits wide so that a caller can compute it without wrapping;
+  // a range that must not be written is refused (see MemoryMap::checkTestRange).
+  void runSpecializedTest(uint16_t start, uint32_t length, const char *const icRefs[]);
 
  protected:
-  void runAndEvaluate(uint16_t start, uint16_t length, const char *const icRefs[]);
+  void runAndEvaluate(uint16_t start, uint32_t requestedLength, const char *const icRefs[]);
 
  private:
   TestResult runRepeatedWriteTest(uint16_t start, uint16_t length, bool toggleStart);

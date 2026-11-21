@@ -6,9 +6,11 @@
 #include <Model1LowLevel.h>
 
 #include "../AutoForward.h"
+#include "../BusScope.h"
 #include "../ScreenFactory.h"
 #include "../globals.h"
 #include "./HardwareDetectionConsole.h"
+#include "./MainMenu.h"
 #include "Model1LowLevel.h"
 
 constexpr uint16_t SETTLE_DELAY = 10;
@@ -21,7 +23,10 @@ constexpr uint16_t CONFIRM_LOOPS = 200;
 // an overall PASS.
 enum class TestOutcome : uint8_t { PASS, FAIL, INCONCLUSIVE };
 
-DiagnosticConsole::DiagnosticConsole() : ConsoleScreen() {
+DiagnosticConsole::DiagnosticConsole(bool launchedFromMenu) : ConsoleScreen() {
+  _launchedFromMenu = launchedFromMenu;
+  _aborted = false;
+
   setTitleF(F("Diagnostic"));
   setConsoleBackground(0x0000);
   setTextColor(0xFFFF, 0x0000);
@@ -40,7 +45,7 @@ bool DiagnosticConsole::open() {
   bool result = ConsoleScreen::open();
 
   // Stop Model1 to allow low-level access
-  Model1.end();
+  enterLowLevelMode();
 
   return result;
 }
@@ -49,14 +54,9 @@ void DiagnosticConsole::close() {
   // Turn off any indicator for now
   M1Shield.setLEDColor(COLOR_OFF);
 
-  // Restart Model1 when leaving diagnostic screen.
-  //
-  // Deliberately begin() and not begin(2): begin(2) re-runs
-  // _setupMemoryRefreshTimer2(), which overwrites OCR2A with the library
-  // default and would undo the slower refresh period set in setup().
-  // begin(-1) leaves _timer and the Timer 2 registers alone, so refresh
-  // re-arms correctly on the next activateTestSignal().
-  Model1.begin();
+  // Restart Model1 when leaving diagnostic screen (never begin(2): see
+  // exitLowLevelMode()).
+  exitLowLevelMode();
 
   // Call parent implementation
   ConsoleScreen::close();
@@ -928,6 +928,7 @@ void DiagnosticConsole::_executeOnce() {
     // hardware that has just failed the TEST check. The timer is only armed
     // at the end of a completed run; cancelling states the intent.
     _autoForward.cancel();
+    _aborted = true;
     M1Shield.setLEDColor(COLOR_RED);
     Model1LowLevel::configWriteTEST(INPUT);  // Leave TEST released
     return;
@@ -984,6 +985,7 @@ void DiagnosticConsole::_executeOnce() {
     // release TEST: it is reached with the pin driven LOW (BUSREQ asserted),
     // so spinning here held the Z80 off its own bus indefinitely.
     _autoForward.cancel();
+    _aborted = true;
     M1Shield.setLEDColor(COLOR_RED);
     Model1LowLevel::writeTEST(HIGH);
     Model1LowLevel::configWriteTEST(INPUT);
@@ -1378,6 +1380,13 @@ void DiagnosticConsole::_executeOnce() {
   }
 
   setTextColor(0x07E0, 0x0000);  // Green
+  if (_launchedFromMenu) {
+    // Run on request: the result stays until the operator leaves.
+    println(F("Press any key to return to"));
+    println(F("the main menu."));
+    println();
+    return;
+  }
   println(F("Press any key to continue to"));
   println(F("hardware detection."));
   println();
@@ -1389,6 +1398,12 @@ void DiagnosticConsole::_executeOnce() {
 
 Screen* DiagnosticConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
   if (action & (BUTTON_ANY | BUTTON_MENU)) {
+    // After an abort the bus is not usable, and hardware detection would
+    // take it straight away and store what it read. Go to the menu instead;
+    // nothing is locked, and the diagnostic can be run again from there.
+    if (_aborted || _launchedFromMenu) {
+      return makeScreen<MainMenu>();
+    }
     return makeScreen<HardwareDetectionConsole>();
   }
 

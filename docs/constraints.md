@@ -119,13 +119,10 @@ other than corrupted memory readings it would then report as DRAM faults.
 `Model1.begin(2)` re-runs the timer setup and overwrites `OCR2A` with the library
 default, undoing the value set in `setup()`.
 
-The codebase already works around this in two places, both with explanatory comments:
-
-- `DiagnosticConsole::close()`
-- `AdvancedSignalController::end()`
-
-Both deliberately call `Model1.begin()` rather than `begin(2)` when restoring the
-library after `Model1.end()`.
+Two screens take the pins away from the library with `Model1.end()` and have to hand them
+back: the bus diagnostic (`DiagnosticConsole::close()`) and the signal generator
+(`AdvancedSignalController::end()`). Both do it through `exitLowLevelMode()` in
+`BusScope.h`, which deliberately calls `Model1.begin()` rather than `begin(2)`.
 
 **Rule: call `Model1.begin(2)` only in `setup()`.** Everywhere else use `Model1.begin()`,
 which leaves `_timer` and the Timer 2 registers alone so refresh re-arms correctly on the
@@ -157,8 +154,10 @@ In all three the target's DRAM decays. That is acceptable only because section 1
 holds: nothing the harness does preserves the target's memory. It does mean a program in the
 Model I never survives harness power-up, because the boot diagnostic alone is long enough.
 
-**Rule: a new raw `TEST*` hold must be listed here with its reason.** Everything else goes
-through the library call.
+**Rule: a new raw `TEST*` hold must be listed here with its reason.** Everything else takes
+the bus through a `BusScope` (`BusScope.h`), which makes the library call only after
+checking that `TEST*` is free, reports whether it got the bus, and releases only what it
+took.
 
 The useful corollary still stands: any feature that runs with `TEST*` released - cassette
 replay, the Z80 exerciser - has no refresh ISR running, therefore no ISR jitter to fight and

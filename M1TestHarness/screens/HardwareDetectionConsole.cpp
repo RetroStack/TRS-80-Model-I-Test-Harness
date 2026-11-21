@@ -5,6 +5,7 @@
 #include <Model1.h>
 
 #include "../AutoForward.h"
+#include "../BusScope.h"
 #include "../ScreenFactory.h"
 #include "../globals.h"
 #include "./MainMenu.h"
@@ -84,7 +85,13 @@ void HardwareDetectionConsole::detectLowerCaseMod() {
   print(F("Lower-case Mod: "));
 
   // Test for lowercase modification by writing 0x61 ('a') to first video position
-  Model1.activateTestSignal();
+  BusScope bus;
+  if (!bus.acquire(F("Lower-case probe"))) {
+    // No reading, so nothing is stored: the previous setting stays.
+    setTextColor(0xF800, 0x0000);  // Red
+    println(busRefusedText());
+    return;
+  }
 
   // Save original value at video position 0x3C00
   uint8_t originalValue = Model1.readMemory(0x3C00);
@@ -99,7 +106,7 @@ void HardwareDetectionConsole::detectLowerCaseMod() {
   // Restore original value
   Model1.writeMemory(0x3C00, originalValue);
 
-  Model1.deactivateTestSignal();
+  bus.release();
 
   // Check if the value matches what we wrote
   bool hasLowerCase = (readBackValue == 0x61);
@@ -119,7 +126,13 @@ void HardwareDetectionConsole::detectDRAMSize() {
   setTextColor(0xF81F, 0x0000);  // Magenta
   print(F("DRAM Detected: "));
 
-  Model1.activateTestSignal();
+  BusScope bus;
+  if (!bus.acquire(F("DRAM size probe"))) {
+    // No reading, so nothing is stored: the previous sizes stay.
+    setTextColor(0xF800, 0x0000);  // Red
+    println(busRefusedText());
+    return;
+  }
 
   uint16_t detectedSize = 0;
 
@@ -160,7 +173,7 @@ void HardwareDetectionConsole::detectDRAMSize() {
     }
   }
 
-  Model1.deactivateTestSignal();
+  bus.release();
 
   // Default to 16KB if no DRAM detected (standard configuration)
   if (detectedSize == 0) {

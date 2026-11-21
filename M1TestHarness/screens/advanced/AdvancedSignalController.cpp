@@ -4,6 +4,7 @@
 #include <Model1.h>
 #include <Model1LowLevel.h>
 
+#include "../../BusScope.h"
 #include "../../globals.h"
 
 // Global instance
@@ -63,7 +64,7 @@ AdvancedSignalController::AdvancedSignalController() {
 void AdvancedSignalController::begin() {
   if (!_isActive) {
     // Stop the Model1 instance from controlling the signals
-    Model1.end();
+    enterLowLevelMode();
     _isActive = true;
 
     // Bring the pins in line with the model, which says: nothing driven.
@@ -91,10 +92,9 @@ void AdvancedSignalController::end() {
     _currentAddressValue = 0;
     _currentDataValue = 0;
 
-    // Restart Model1 to allow it to control signals again.
-    // Deliberately begin() and not begin(2) - see DiagnosticConsole::close():
-    // begin(2) would overwrite the refresh period set in setup().
-    Model1.begin();
+    // Restart Model1 to allow it to control signals again (never begin(2):
+    // see exitLowLevelMode()).
+    exitLowLevelMode();
 
     Globals.logger.infoF(F("AdvancedSignalController stopped"));
   }

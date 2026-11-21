@@ -14,16 +14,15 @@
 
 #include <stdint.h>
 
+#include "./memory_map.h"
+
 namespace SignalRules {
 
-// 0x37E0-0x37FF is the Expansion Interface's memory-mapped I/O block: drive
-// select, printer latch, and the floppy controller with its command register
-// at 0x37EC (repeated at 0x37FC). The write strobe there is pure address
-// decode, so with WR* held low the address alone issues the command. See
-// docs/constraints.md, section 14.
-const uint16_t GUARDED_FIRST = 0x37E0;
-const uint16_t GUARDED_LAST = 0x37FF;
-const uint16_t GUARDED_RESUME = 0x3800;  // first address past the block
+// The block that must never be on the address bus while WR* is asserted: the
+// Expansion Interface's memory-mapped I/O (see memory_map.h).
+const uint16_t GUARDED_FIRST = MemoryMap::EI_IO_FIRST;
+const uint16_t GUARDED_LAST = MemoryMap::EI_IO_LAST;
+const uint16_t GUARDED_RESUME = MemoryMap::EI_IO_LAST + 1;  // first address past the block
 
 // What a press would start, for the screen to ask about first.
 enum class SignalHazard : uint8_t {
