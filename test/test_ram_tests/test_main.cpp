@@ -103,12 +103,17 @@ void assertOperations(const ModelIo& io, uint32_t reads, uint32_t writes, uint32
 // ---------------------------------------------------------------------------
 
 void test_tally_counts_one_error_per_byte_and_one_per_wrong_bit() {
+  Model1Memory memory(16);
+  ModelIo io(memory);
   Result result = {};
-  RamTests::tally(result, 0x00);
+  RamTests::tally(io, result, 0x4000, 0x00);
   TEST_ASSERT_EQUAL_UINT32(0, result.totalErrors);
-  RamTests::tally(result, 0x81);
-  RamTests::tally(result, 0x01);
+  TEST_ASSERT_EQUAL_UINT32(0, io.faults);  // a correct byte is not reported
+  RamTests::tally(io, result, 0x4001, 0x81);
+  RamTests::tally(io, result, 0x4002, 0x01);
   TEST_ASSERT_EQUAL_UINT32(2, result.totalErrors);
+  TEST_ASSERT_EQUAL_UINT32(2, io.faults);
+  TEST_ASSERT_EQUAL_HEX16(0x4001, io.firstFault);
   TEST_ASSERT_EQUAL_UINT32(2, result.bitErrors[0]);
   TEST_ASSERT_EQUAL_UINT32(1, result.bitErrors[7]);
   for (uint8_t b = 1; b < 7; b++) {
@@ -257,6 +262,72 @@ void test_an_untested_bit_does_not_end_the_read_destructive_test_early() {
   const Result result = RamTests::readDestructive(io, Model1Memory::VIDEO_START, 0x0400, 0x00, 5);
   TEST_ASSERT_EQUAL_UINT32(0, result.totalErrors);
   TEST_ASSERT_EQUAL_UINT32(5 * 0x0400UL, io.reads);
+}
+
+// ---------------------------------------------------------------------------
+// Which bank a fault is in
+// ---------------------------------------------------------------------------
+
+void test_bank_of_an_address() {
+  // DRAM: three banks of 16 KB from 0x4000.
+  TEST_ASSERT_EQUAL_UINT8(0, RamTests::bankOf(DRAM, 0x4000));
+  TEST_ASSERT_EQUAL_UINT8(0, RamTests::bankOf(DRAM, 0x7FFF));
+  TEST_ASSERT_EQUAL_UINT8(1, RamTests::bankOf(DRAM, 0x8000));
+  TEST_ASSERT_EQUAL_UINT8(1, RamTests::bankOf(DRAM, 0xBFFF));
+  TEST_ASSERT_EQUAL_UINT8(2, RamTests::bankOf(DRAM, 0xC000));
+  TEST_ASSERT_EQUAL_UINT8(2, RamTests::bankOf(DRAM, 0xFFFF));
+  // Video RAM is one bank.
+  TEST_ASSERT_EQUAL_UINT8(0, RamTests::bankOf(0x3C00, 0x3C00));
+  TEST_ASSERT_EQUAL_UINT8(0, RamTests::bankOf(0x3C00, 0x3FFF));
+  // A range of more than three banks stays inside the table.
+  TEST_ASSERT_EQUAL_UINT8(2, RamTests::bankOf(0x3800, 0xFFFF));
+}
+
+void test_bank_count_of_a_range() {
+  TEST_ASSERT_EQUAL_UINT8(1, RamTests::bankCount(1));
+  TEST_ASSERT_EQUAL_UINT8(1, RamTests::bankCount(0x0400));   // video RAM
+  TEST_ASSERT_EQUAL_UINT8(1, RamTests::bankCount(0x4000));   // 16 KB
+  TEST_ASSERT_EQUAL_UINT8(2, RamTests::bankCount(0x4001));
+  TEST_ASSERT_EQUAL_UINT8(2, RamTests::bankCount(0x8000));   // 32 KB
+  TEST_ASSERT_EQUAL_UINT8(3, RamTests::bankCount(0xC000));   // 48 KB
+  TEST_ASSERT_EQUAL_UINT8(3, RamTests::bankCount(0xFFFF));
+}
+
+void test_a_dead_chip_in_the_expansion_interface_is_counted_in_its_own_bank() {
+  // The reproducer: 48 KB, with bit 3 of the second bank dead. That chip is
+  // in the Expansion Interface, not on the main board.
+  Model1Memory memory(48);
+  memory.stickBit(0x8000, 0xBFFF, 3, false);
+  ModelIo io(memory);
+  const Result result = RamTests::marchC(io, DRAM, 0xC000);
+
+  TEST_ASSERT_EQUAL_UINT32(2UL * 0x4000, result.bitErrors[3]);
+  TEST_ASSERT_EQUAL_UINT32(2UL * 0x4000, io.banks.bitErrors[1][3]);
+  for (uint8_t b = 0; b < 8; b++) {
+    TEST_ASSERT_EQUAL_UINT32(0, io.banks.bitErrors[0][b]);  // the main board is healthy
+    TEST_ASSERT_EQUAL_UINT32(0, io.banks.bitErrors[2][b]);
+  }
+  TEST_ASSERT_EQUAL_HEX16(0x8000, io.firstFault);
+}
+
+void test_bank_totals_add_up_to_the_per_bit_totals() {
+  // A different dead bit in each bank.
+  Model1Memory memory(48);
+  memory.stickBit(0x4000, 0x7FFF, 0, true);
+  memory.stickBit(0x8000, 0xBFFF, 5, true);
+  memory.stickBit(0xC000, 0xFFFF, 7, false);
+  for (uint8_t pass = 0; pass < PASS_COUNT; pass++) {
+    ModelIo io(memory);
+    const Result result = runPass(pass, io, DRAM, 0xC000);
+    for (uint8_t b = 0; b < 8; b++) {
+      TEST_ASSERT_EQUAL_UINT32(result.bitErrors[b], io.banks.bitTotal(b));
+    }
+    TEST_ASSERT_EQUAL_UINT32(result.totalErrors, io.faults);
+    // Each bank only ever reports its own dead bit.
+    TEST_ASSERT_EQUAL_UINT32(io.banks.bitTotal(0), io.banks.bitErrors[0][0]);
+    TEST_ASSERT_EQUAL_UINT32(io.banks.bitTotal(5), io.banks.bitErrors[1][5]);
+    TEST_ASSERT_EQUAL_UINT32(io.banks.bitTotal(7), io.banks.bitErrors[2][7]);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -423,6 +494,10 @@ int main(int, char**) {
   RUN_TEST(test_stock_video_ram_passes_every_pass_when_bit_6_is_not_under_test);
   RUN_TEST(test_a_fault_in_another_bit_is_still_found_with_bit_6_excluded);
   RUN_TEST(test_an_untested_bit_does_not_end_the_read_destructive_test_early);
+  RUN_TEST(test_bank_of_an_address);
+  RUN_TEST(test_bank_count_of_a_range);
+  RUN_TEST(test_a_dead_chip_in_the_expansion_interface_is_counted_in_its_own_bank);
+  RUN_TEST(test_bank_totals_add_up_to_the_per_bit_totals);
   RUN_TEST(test_a_dead_chip_is_reported_in_its_bit_and_in_no_other);
   RUN_TEST(test_march_c_counts_a_single_stuck_cell_exactly);
   RUN_TEST(test_patterns_alone_miss_what_only_one_level_exposes);

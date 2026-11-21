@@ -7,10 +7,23 @@
 #include <stdint.h>
 
 #include "Model1Memory.h"
+#include "RamTests.h"
 
 struct ModelIo {
-  explicit ModelIo(Model1Memory& model, uint8_t bitsUnderTest = 0xFF)
-      : memory(model), tested(bitsUnderTest), reads(0), writes(0), steps(0), pausedMs(0) {}
+  // rangeStart: where the range under test begins, for per-bank attribution.
+  explicit ModelIo(Model1Memory& model, uint8_t bitsUnderTest = 0xFF,
+                   uint16_t rangeStart = Model1Memory::DRAM_START)
+      : memory(model),
+        tested(bitsUnderTest),
+        start(rangeStart),
+        reads(0),
+        writes(0),
+        steps(0),
+        pausedMs(0),
+        faults(0),
+        firstFault(0) {
+    banks.clear();
+  }
 
   uint8_t read(uint16_t address) {
     reads++;
@@ -21,15 +34,25 @@ struct ModelIo {
     memory.writeMemory(address, value);
   }
   uint8_t testedBits() const { return tested; }
+  void fault(uint16_t address, uint8_t diff) {
+    if (faults++ == 0) {
+      firstFault = address;
+    }
+    banks.add(RamTests::bankOf(start, address), diff);
+  }
   void step() { steps++; }
   void pause(uint32_t ms) { pausedMs += ms; }
 
   Model1Memory& memory;
   uint8_t tested;     // the bits a difference is reported in
+  uint16_t start;
   uint32_t reads;
   uint32_t writes;
   uint32_t steps;     // progress dots the console would have printed
   uint32_t pausedMs;  // time the algorithm asked to wait
+  uint32_t faults;    // bytes reported wrong
+  uint16_t firstFault;
+  RamTests::BankTotals banks;
 };
 
 #endif  // MODEL_IO_H

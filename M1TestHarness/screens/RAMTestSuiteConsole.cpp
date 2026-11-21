@@ -9,25 +9,36 @@
 #include "../globals.h"
 #include "../memory_map.h"
 
-namespace {
-
 // What the algorithms in RamTests.h run on here: the Model I through the
-// library, and one progress dot on the console for every phase.
-struct RamSuiteIo {
-  Print &console;
-  uint8_t tested;  // the bits that are memory in the range under test
+// library, one progress dot on the console for every phase, and each wrong
+// byte counted in the bank it was found in.
+struct RAMTestSuiteConsole::Io {
+  explicit Io(RAMTestSuiteConsole &console)
+      : _console(console),
+        _tested(console._testedBits),
+        _start(console._rangeStart),
+        _totals(console._bankTotals) {}
 
   uint8_t read(uint16_t address) { return Model1.readMemory(address); }
   void write(uint16_t address, uint8_t value) { Model1.writeMemory(address, value); }
-  uint8_t testedBits() const { return tested; }
-  void step() { console.print('.'); }
+  uint8_t testedBits() const { return _tested; }
+  void fault(uint16_t address, uint8_t diff) {
+    _totals.add(RamTests::bankOf(_start, address), diff);
+  }
+  void step() { _console.print('.'); }
   void pause(uint32_t ms) { delay(ms); }
-};
 
-}  // namespace
+ private:
+  Print &_console;
+  uint8_t _tested;  // the bits that are memory in the range under test
+  uint16_t _start;
+  RamTests::BankTotals &_totals;
+};
 
 RAMTestSuiteConsole::RAMTestSuiteConsole() : ConsoleScreen() {
   _testedBits = 0xFF;
+  _rangeStart = 0;
+  _bankTotals.clear();
 }
 
 void RAMTestSuiteConsole::close() {
@@ -39,8 +50,27 @@ void RAMTestSuiteConsole::close() {
 }
 
 void RAMTestSuiteConsole::runSpecializedTest(uint16_t start, uint32_t length,
-                                             const char *const icRefs[], uint8_t testedBits) {
-  runAndEvaluate(start, length, icRefs, testedBits);
+                                             const RamBankInfo *banks, uint8_t bankCount,
+                                             uint8_t testedBits) {
+  runAndEvaluate(start, length, banks, bankCount, testedBits);
+}
+
+void RAMTestSuiteConsole::printIcReferences(const RamBankInfo *banks, uint8_t bankCount) {
+  for (uint8_t bank = 0; bank < bankCount; bank++) {
+    if (bankCount > 1) {
+      print((const __FlashStringHelper *)banks[bank].board);
+      print(F(": "));
+    } else {
+      print(F("IC References: "));
+    }
+    for (uint8_t b = 0; b < 8; b++) {
+      if (b > 0) {
+        print(',');
+      }
+      print((const __FlashStringHelper *)banks[bank].ics[b]);
+    }
+    println();
+  }
 }
 
 TestResult RAMTestSuiteConsole::runRepeatedWriteTest(uint16_t start, uint16_t length,
@@ -54,7 +84,7 @@ TestResult RAMTestSuiteConsole::runRepeatedWriteTest(uint16_t start, uint16_t le
     print(F("(inverted)"));
   }
 
-  RamSuiteIo io = {*this, _testedBits};
+  Io io(*this);
   const TestResult result = RamTests::repeatedWrite(io, start, length, toggleStart);
   println();
 
@@ -72,7 +102,7 @@ TestResult RAMTestSuiteConsole::runRepeatedReadTest(uint16_t start, uint16_t len
     print(F("(inverted)"));
   }
 
-  RamSuiteIo io = {*this, _testedBits};
+  Io io(*this);
   const TestResult result = RamTests::repeatedRead(io, start, length, toggleStart);
   println();
 
@@ -90,7 +120,7 @@ TestResult RAMTestSuiteConsole::runCheckerboardTest(uint16_t start, uint16_t len
     print(F("(inverted)"));
   }
 
-  RamSuiteIo io = {*this, _testedBits};
+  Io io(*this);
   const TestResult result = RamTests::checkerboard(io, start, length, toggleStart);
   println();
 
@@ -102,7 +132,7 @@ TestResult RAMTestSuiteConsole::runWalkingOnesTest(uint16_t start, uint16_t leng
   print(F("Walking Ones Test"));
   setTextColor(0xFFFF, 0x0000);  // White
 
-  RamSuiteIo io = {*this, _testedBits};
+  Io io(*this);
   const TestResult result = RamTests::walkingBit(io, start, length, true);
   println();
 
@@ -114,7 +144,7 @@ TestResult RAMTestSuiteConsole::runWalkingZerosTest(uint16_t start, uint16_t len
   print(F("Walking Zeros Test"));
   setTextColor(0xFFFF, 0x0000);  // White
 
-  RamSuiteIo io = {*this, _testedBits};
+  Io io(*this);
   const TestResult result = RamTests::walkingBit(io, start, length, false);
   println();
 
@@ -126,7 +156,7 @@ TestResult RAMTestSuiteConsole::runMarchCTest(uint16_t start, uint16_t length) {
   print(F("March C- Test"));
   setTextColor(0xFFFF, 0x0000);  // White
 
-  RamSuiteIo io = {*this, _testedBits};
+  Io io(*this);
   const TestResult result = RamTests::marchC(io, start, length);
   println();
 
@@ -141,7 +171,7 @@ TestResult RAMTestSuiteConsole::runMovingInversionTest(uint16_t start, uint16_t 
   print(F(")"));
   setTextColor(0xFFFF, 0x0000);  // White
 
-  RamSuiteIo io = {*this, _testedBits};
+  Io io(*this);
   const TestResult result = RamTests::movingInversion(io, start, length, pattern);
   println();
 
@@ -156,7 +186,7 @@ TestResult RAMTestSuiteConsole::runRetentionTest(uint16_t start, uint16_t length
   print(F(")"));
   setTextColor(0xFFFF, 0x0000);  // White
 
-  RamSuiteIo io = {*this, _testedBits};
+  Io io(*this);
   const TestResult result = RamTests::retention(io, start, length, pattern, delayMs, repeatDelay);
   println();
 
@@ -168,7 +198,7 @@ TestResult RAMTestSuiteConsole::runMarchSSTest(uint16_t start, uint16_t length) 
   print(F("March SS Test"));
   setTextColor(0xFFFF, 0x0000);  // White
 
-  RamSuiteIo io = {*this, _testedBits};
+  Io io(*this);
   const TestResult result = RamTests::marchSS(io, start, length);
   println();
 
@@ -180,7 +210,7 @@ TestResult RAMTestSuiteConsole::runMarchLATest(uint16_t start, uint16_t length) 
   print(F("March LA Test"));
   setTextColor(0xFFFF, 0x0000);  // White
 
-  RamSuiteIo io = {*this, _testedBits};
+  Io io(*this);
   const TestResult result = RamTests::marchLA(io, start, length);
   println();
 
@@ -197,7 +227,7 @@ TestResult RAMTestSuiteConsole::runReadDestructiveTest(uint16_t start, uint16_t 
   print(F(")"));
   setTextColor(0xFFFF, 0x0000);  // White
 
-  RamSuiteIo io = {*this, _testedBits};
+  Io io(*this);
   const TestResult result = RamTests::readDestructive(io, start, length, pattern, numReads);
   println();
 
@@ -212,7 +242,7 @@ TestResult RAMTestSuiteConsole::runAddressUniquenessTest(uint16_t start, uint16_
   print(F(")"));
   setTextColor(0xFFFF, 0x0000);  // White
 
-  RamSuiteIo io = {*this, _testedBits};
+  Io io(*this);
   const TestResult result = RamTests::addressUniqueness(io, start, length, pattern);
   println();
 
@@ -220,8 +250,11 @@ TestResult RAMTestSuiteConsole::runAddressUniquenessTest(uint16_t start, uint16_
 }
 
 void RAMTestSuiteConsole::runAndEvaluate(uint16_t start, uint32_t requestedLength,
-                                         const char *const icRefs[], uint8_t testedBits) {
+                                         const RamBankInfo *banks, uint8_t bankCount,
+                                         uint8_t testedBits) {
   _testedBits = testedBits;
+  _rangeStart = start;
+  _bankTotals.clear();
 
   // Every algorithm writes the whole range, so a range that must not be
   // written is refused before the bus is taken.
@@ -251,17 +284,10 @@ void RAMTestSuiteConsole::runAndEvaluate(uint16_t start, uint32_t requestedLengt
   M1Shield.setLEDColor(COLOR_BLUE);  // Initialize test suite
   setTextColor(0xFFFF, 0x0000);      // White
 
-  // Initialize aggregate totals - no intermediate storage needed
-  uint32_t totalBitErrors[8] = {};
+  // The per-bit totals are kept per bank in _bankTotals, filled in as the
+  // algorithms report each wrong byte. Only the overall count is added up here.
   uint32_t totalErrorsOverall = 0;
-
-  // Run the suite and add each algorithm's result to the totals
-  auto add = [&](const TestResult &result) {
-    totalErrorsOverall += result.totalErrors;
-    for (uint8_t b = 0; b < 8; b++) {
-      totalBitErrors[b] += result.bitErrors[b];
-    }
-  };
+  auto add = [&](const TestResult &result) { totalErrorsOverall += result.totalErrors; };
 
   setProgressValue(5);
   M1Shield.setLEDColor(COLOR_CYAN);  // Basic write tests
@@ -343,26 +369,44 @@ void RAMTestSuiteConsole::runAndEvaluate(uint16_t start, uint32_t requestedLengt
   cls();
   println(F("--- Summary ---"));
 
-  // Print per-bit totals using PROGMEM strings
-  for (uint8_t b = 0; b < 8; b++) {
-    setTextColor(0xFFFF, 0x0000);  // White
-    print(F("Bit "));
-    print(b);
-    print(F(" ("));
-    print(icRefs[b]);
-    print(F("): "));
-    if ((_testedBits & (1 << b)) == 0) {
-      // Not memory in this range, so not compared and not counted.
-      setTextColor(0xFFE0, 0x0000);  // Yellow
-      println(F("n/a (not tested)"));
-      continue;
+  // One block per bank that was tested, each with its own IC names: bit 3 of
+  // the first bank and bit 3 of the second are different chips on different
+  // boards.
+  uint8_t banksTested = RamTests::bankCount(length);
+  if (banksTested > bankCount) {
+    banksTested = bankCount;
+  }
+  for (uint8_t bank = 0; bank < banksTested; bank++) {
+    if (banksTested > 1) {
+      const uint16_t first = (uint16_t)(start + bank * RamTests::BANK_BYTES);
+      setTextColor(0x07FF, 0x0000);  // Cyan
+      print((const __FlashStringHelper *)banks[bank].board);
+      print(' ');
+      print(first, HEX);
+      print('-');
+      println((uint16_t)(first + RamTests::BANK_BYTES - 1), HEX);
     }
-    if (totalBitErrors[b] == 0) {
-      setTextColor(0x07E0, 0x0000);  // Green
-    } else {
-      setTextColor(0xF800, 0x0000);  // Red
+    for (uint8_t b = 0; b < 8; b++) {
+      setTextColor(0xFFFF, 0x0000);  // White
+      print(F("Bit "));
+      print(b);
+      print(F(" ("));
+      print((const __FlashStringHelper *)banks[bank].ics[b]);
+      print(F("): "));
+      if ((_testedBits & (1 << b)) == 0) {
+        // Not memory in this range, so not compared and not counted.
+        setTextColor(0xFFE0, 0x0000);  // Yellow
+        println(F("n/a (not tested)"));
+        continue;
+      }
+      const uint32_t errors = _bankTotals.bitErrors[bank][b];
+      if (errors == 0) {
+        setTextColor(0x07E0, 0x0000);  // Green
+      } else {
+        setTextColor(0xF800, 0x0000);  // Red
+      }
+      println(errors);
     }
-    println(totalBitErrors[b]);
   }
   setTextColor(0xFFFF, 0x0000);  // White
 

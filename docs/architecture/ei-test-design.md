@@ -89,11 +89,14 @@ runSpecializedTest(0x8000, 16384, {"Z16","Z15","Z14","Z13","Z12","Z11","Z10","Z9
 runSpecializedTest(0xC000, 16384, {"Z8", "Z7", "Z6", "Z5", "Z4", "Z3", "Z2", "Z1"});
 ```
 
-This corrects the headline reuse example in
-[test-framework.md](test-framework.md#reuse-not-replacement), which describes EI RAM as "a
-third `icRefs[]` array". It is two arrays over two ranges, because bit N is a different chip
-in each bank - a single 32 KB run cannot name the failing IC, which is the whole value of the
-suite.
+Bit N is a different chip in each bank, so one set of eight IC names for a 32 KB run cannot
+name the failing IC, which is the whole value of the suite.
+
+**As built (1.1.0):** the DRAM suite does this in a single run instead of two. It counts
+wrong bits per 16 KB bank and reports each bank with its own IC names (`DRAM_BANKS` in
+`DRAMTestSuiteConsole.cpp`: main board, then the two Expansion Interface banks above).
+One run over the whole range keeps what two separate runs would lose: the address-uniqueness
+test still sees a fault that makes an address in one bank select a cell in another.
 
 ### The Rev D write-path risk - flag this hardest
 

@@ -74,7 +74,7 @@ Three things learned while designing these that change how the table should be r
 | Test | Fault caught | Prereq | Roles | Effort |
 | --- | --- | --- | --- | --- |
 | EI presence probe | Gates everything else. Distinguishes "an EI is attached and answering" from a floating bus | `TEST*` | Edge, loop-through, EI standalone | Low |
-| EI RAM, two banks | Failed expansion RAM, **named down to the IC**. Two `icRefs[]` arrays, not one - bit N is a different chip per bank | `TEST*`, EI attached, write-path probe passed | Edge with EI, EI standalone | **Low** |
+| EI RAM, two banks | Failed expansion RAM, **named down to the IC**. Bit N is a different chip per bank. The DRAM suite already counts and names per bank at 32/48 KB; what remains is running it only once an EI is known to answer | `TEST*`, EI attached, write-path probe passed | Edge with EI, EI standalone | **Low** |
 | RS-232 register decode (0xE8-0xEB) | Dead or misconfigured TR-1602; wrong baud or framing settings. **The card is not on the EI** - it plugs into J10 | `TEST*`, RS-232 card, `readIO` settle fixed | Edge with EI | Low-medium |
 | RS-232 loopback | Faulty line drivers or receivers, end to end | DB25 loopback plug | Wire side | Medium |
 | FDC polarity calibration | Dead or partly stuck FDC data path; settles the buffer-inversion question at runtime | `TEST*`, EI attached | Edge with EI, EI standalone | Low |

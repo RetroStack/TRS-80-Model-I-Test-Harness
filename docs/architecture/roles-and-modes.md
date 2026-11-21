@@ -141,8 +141,10 @@ flash against ~140 KB free, and tens of bytes of SRAM against ~4,480 free. Calib
 4,614 B, a typical screen 800-1,300 B. Say this plainly, because "we might run out of space"
 otherwise invites a premature and awkward decision.
 
-Keep `icRefs[]` tables in PROGMEM rather than `.data`; the existing DRAM array costs SRAM
-today despite its `PROGMEM` qualifier, because the qualifier is on a local.
+Keep IC name tables in PROGMEM rather than `.data`. `PROGMEM` on a local array of string
+pointers does nothing - the DRAM and video RAM tables used to cost SRAM that way. The
+working pattern is a file-scope `const` table of fixed-width `char` arrays marked
+`PROGMEM` (`RamBankInfo`), printed through a `__FlashStringHelper` cast.
 
 ### Where it goes in the boot flow
 

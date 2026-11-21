@@ -117,19 +117,20 @@ It already:
 
 - implements 19 memory algorithms (march C, march SS, march LA, walking ones and zeros,
   moving inversions, read-destructive, address uniqueness, retention, and more);
-- is parameterised by `(start, length, const char* icRefs[8])`, so it is address-range
-  agnostic;
-- accumulates `totalBitErrors[8]` and `totalErrorsOverall`;
+- is parameterised by `(start, length, bank table, tested bits)`, so it is address-range
+  agnostic. The bank table (`RamBankInfo`, in flash) names the eight ICs of each 16 KB bank;
+- counts wrong bits per bank (`RamTests::BankTotals`) and an overall total;
 - **maps a failing bit to a physical IC reference**, so it names the chip to replace.
 
 That last property is the harness's best diagnostic feature and the reason this framework
 adapts to it rather than the reverse.
 
 The only change needed at layer 1 is that `runAndEvaluate()` should **return** its
-accumulated result instead of discarding it. `runSpecializedTest(start, length, icRefs)`
-stays exactly as it is. Evidence that the seam is in the right place: an
-Expansion-Interface RAM suite becomes a third `icRefs[]` array and a different address
-range, with no new algorithm code at all.
+accumulated result instead of discarding it. `runSpecializedTest()` stays as it is.
+Evidence that the seam is in the right place: Expansion Interface RAM needed two more
+entries in the DRAM bank table and no new algorithm code at all. The algorithms themselves
+are in `RamTests.h`, templated over the memory they run on, and are tested on the host
+against a model of the Model I's memory (`test/test_ram_tests`).
 
 ## SRAM budget
 
