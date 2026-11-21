@@ -4,15 +4,17 @@
 
 #include "../../CountOf.h"
 #include "../../ScreenFactory.h"
+#include "../../Texts.h"
 #include "../MainMenu.h"
 #include "./AdvancedSignalController.h"
 #include "./SignalGenerator.h"
 #include "./SignalOscilloscope.h"
 
 AdvancedMenu::AdvancedMenu() : MenuScreen() {
+  setMenuFooter(*this);
   setTitleF(F("Advanced"));
 
-  const __FlashStringHelper* menuItems[] = {F("Oscilloscope"), F("Signal Generator")};
+  const __FlashStringHelper* menuItems[] = {F("Oscilloscope"), F("Signal Gen")};
   static_assert(countOf(menuItems) == ITEM_COUNT, "menu items and Item enum differ");
   setMenuItemsF(menuItems, countOf(menuItems));
 }
@@ -37,9 +39,9 @@ void AdvancedMenu::loop() {
 
 Screen* AdvancedMenu::_getSelectedMenuItemScreen(int index) {
   switch (index) {
-    case ITEM_OSCILLOSCOPE:  // Signal Oscilloscope
+    case ITEM_OSCILLOSCOPE:
       return makeScreen<SignalOscilloscope>();
-    case ITEM_SIGNAL_GENERATOR:  // Change Signals
+    case ITEM_SIGNAL_GENERATOR:
       return makeScreen<SignalGenerator>();
 
     case ITEM_BACK: {  // Back to Main

@@ -7,6 +7,7 @@
 #include "../../CountOf.h"
 #include "../../ScreenFactory.h"
 #include "../../StatusLed.h"
+#include "../../Texts.h"
 #include "../../globals.h"
 #include "./ROMMenu.h"
 
@@ -20,15 +21,13 @@ ROMDetectionConsole::ROMDetectionConsole() : ConsoleScreen() {
   setTitleF(F("ROM Detection"));
 
   // Set button labels
-  const __FlashStringHelper* buttons[] = {F("M:Back")};
+  const __FlashStringHelper* buttons[] = {Hint::back()};
   setButtonItemsF(buttons, countOf(buttons));
 }
 
 void ROMDetectionConsole::_executeOnce() {
   cls();
   setInk(*this, Ink::TEXT);
-  println(F("=== ROM DETECTION CONSOLE ==="));
-  println();
   println(F("Analyzing ROM contents..."));
   println();
 

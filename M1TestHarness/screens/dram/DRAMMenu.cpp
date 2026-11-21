@@ -4,6 +4,7 @@
 
 #include "../../CountOf.h"
 #include "../../ScreenFactory.h"
+#include "../../Texts.h"
 #include "../../globals.h"
 #include "../../memory_map.h"
 #include "../MainMenu.h"
@@ -14,11 +15,11 @@
 char DRAMMenu::_configBuffer[16];
 
 DRAMMenu::DRAMMenu() : MenuScreen() {
+  setMenuFooter(*this);
   setTitleF(F("DRAM"));
 
   // Create menu items for DRAM features - copy from PROGMEM
-  const __FlashStringHelper* menuItems[] = {F("Memory Size"), F("DRAM Viewer"),
-                                            F("DRAM Test Suite")};
+  const __FlashStringHelper* menuItems[] = {F("DRAM Size"), F("DRAM Viewer"), F("DRAM Tests")};
   static_assert(countOf(menuItems) == ITEM_COUNT, "menu items and Item enum differ");
   setMenuItemsF(menuItems, countOf(menuItems));
 }
@@ -33,14 +34,14 @@ bool DRAMMenu::open() {
 
 Screen* DRAMMenu::_getSelectedMenuItemScreen(int index) {
   switch (index) {
-    case ITEM_MEMORY_SIZE:  // Memory Size - Toggle between standard sizes
+    case ITEM_MEMORY_SIZE:  // the next size
       _toggleDRAMSize();
       return nullptr;  // Stay on this screen
 
     case ITEM_VIEWER:  // DRAM Viewer
       return makeScreen<MemoryViewerConsole>(MemoryViewer::Region::DRAM);
 
-    case ITEM_TEST_SUITE:  // DRAM Test Suite
+    case ITEM_TEST_SUITE:
       return makeScreen<DRAMTestSuiteConsole>();
 
     case ITEM_BACK:  // Back
@@ -66,7 +67,7 @@ const char* DRAMMenu::_getMenuItemConfigValue(uint8_t index) {
   return _configBuffer;
 }
 
-// Memory Size: the next size (MemoryMap::nextDramSizeKB).
+// DRAM Size: the next size (MemoryMap::nextDramSizeKB).
 void DRAMMenu::_toggleDRAMSize() {
   const uint16_t sizeKB =
       MemoryMap::nextDramSizeKB(Globals.getDRAMSizeKB(), Globals.getDetectedDRAMSizeKB());

@@ -10,6 +10,7 @@
 #include "../LineList.h"
 #include "../ScreenFactory.h"
 #include "../StatusLed.h"
+#include "../Texts.h"
 #include "../test_types.h"
 #include "./HardwareDetectionConsole.h"
 #include "./MainMenu.h"
@@ -595,7 +596,7 @@ DiagnosticConsole::DiagnosticConsole(bool launchedFromMenu) : ConsoleScreen() {
   _launchedFromMenu = launchedFromMenu;
   _aborted = false;
 
-  setTitleF(F("Diagnostic"));
+  setTitleF(F("Bus Check"));
 
   clearButtonItems();
 }
@@ -644,12 +645,11 @@ void DiagnosticConsole::_abortBusTests(bool testWasDriven) {
   setInk(*this, Ink::FAIL);
   println(F("*** BUS TESTS ABORTED ***"));
   setInk(*this, Ink::TEXT);
-  println(F("Fix, then run Bus Diagnostic"));
-  println(F("from the main menu."));
+  println(F("Fix, then run Bus Check from"));
+  println(F("the main menu."));
   println();
   setInk(*this, Ink::YELLOW);
-  println(F("Press any button for the"));
-  println(F("main menu."));
+  println(Text::pressForMainMenu());
 
   _autoForward.cancel();
   _aborted = true;
@@ -1160,13 +1160,11 @@ void DiagnosticConsole::_finish(TestOutcome overall) {
   setInk(*this, Ink::GREEN);
   if (_launchedFromMenu) {
     // Run on request: the result stays until the operator leaves.
-    println(F("Press any key to return to"));
-    println(F("the main menu."));
+    println(Text::pressForMainMenu());
     println();
     return;
   }
-  println(F("Press any key to continue to"));
-  println(F("hardware detection."));
+  println(F("Press any button for HW Detection."));
   println();
 
   // A FAIL stays on screen until the operator has seen it. PASS and

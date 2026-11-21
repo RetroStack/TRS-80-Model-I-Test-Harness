@@ -1,8 +1,11 @@
 #include "./AboutConsole.h"
 
 #include <Arduino.h>
+#include <M1Shield.h>
 
+#include "../../CountOf.h"
 #include "../../ScreenFactory.h"
+#include "../../Texts.h"
 #include "../../globals.h"
 #include "../MainMenu.h"
 
@@ -15,11 +18,15 @@ constexpr uint16_t MEGA_SRAM_BYTES = RAMEND - RAMSTART + 1;
 
 AboutConsole::AboutConsole() : ConsoleScreen() {
   setTitleF(F("About"));
+
+  // Every button leaves this screen, not only MENU.
+  const __FlashStringHelper* buttons[] = {F("Any:Back")};
+  setButtonItemsF(buttons, countOf(buttons));
 }
 
 void AboutConsole::_executeOnce() {
   // Display information about the test harness
-  println(F("TRS-80 Model 1 Test Harness"));
+  println(Text::productName());
   print(F("Version: "));
   // VERSION lives in PROGMEM. Passing it to Print::println(const char*)
   // dereferences the flash offset as a RAM address and prints garbage.
@@ -28,29 +35,46 @@ void AboutConsole::_executeOnce() {
   println(F("Developed by:"));
   println(F(" Ven Reddy, Marcel Erz (RetroStack)"));
   println();
-  println(F("Repository: github.com/RetroStack"));
+  println(F("Repository:"));
+  print(' ');
+  println(Text::repositoryHost());
+  print(' ');
+  println(Text::repositoryName());
   println();
 
-  // Display memory usage
+  // What a support request needs to say about this unit.
+  print(F("Display: "));
+  print(M1Shield.getScreenWidth());
+  print('x');
+  println(M1Shield.getScreenHeight());
+  print(F("Board: "));
+  print(Globals.getBoardRevisionString());
+  print(F("   DRAM: "));
+  print(Globals.getDRAMSizeKB());
+  println(F("KB"));
   println();
+
+  // The gap between the top of the heap and the stack, now. Blocks that were
+  // freed below the top of the heap count as used, so "used" is an upper
+  // bound.
   println(F("Memory:"));
   int freeMem = _freeMemory();
-  print(F(" Free RAM: "));
+  print(F(" Free, heap to stack: "));
   print(freeMem);
   println(F(" bytes"));
 
   int usedMem = MEGA_SRAM_BYTES - freeMem;
-  print(F(" Used RAM: "));
+  print(F(" Used, at most: "));
   print(usedMem);
   println(F(" bytes"));
 
   float percentUsed = (float)usedMem / MEGA_SRAM_BYTES * 100.0;
-  print(F(" RAM Usage: "));
+  print(F(" Usage, at most: "));
   print(percentUsed, 1);
   println(F("%"));
 
   println();
-  println(F("Press any key to return..."));
+  println(Text::pressForMainMenu());
 }
 
 int AboutConsole::_freeMemory() {

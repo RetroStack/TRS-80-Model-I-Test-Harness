@@ -11,6 +11,7 @@
 #include "../../KeyboardLayout.h"
 #include "../../ScreenFactory.h"
 #include "../../StatusLed.h"
+#include "../../Texts.h"
 #include "../../globals.h"
 #include "../MainMenu.h"
 
@@ -56,18 +57,18 @@ KeyboardTester::KeyboardTester() : ContentScreen() {
 
   _updateModeTitle();
 
-  const __FlashStringHelper* buttons[] = {F("M:Menu"), F("RT:Reset"), F("UP:Prev"), F("DN:Next")};
+  const __FlashStringHelper* buttons[] = {Hint::back(), F("RT:Reset"), F("UP/DN:View")};
   setButtonItemsF(buttons, countOf(buttons));
 }
 
 const __FlashStringHelper* KeyboardTester::_modeTitle() const {
   switch (_currentMode) {
     case MODE_MATRIX:
-      return F("Matrix Test");
+      return F("Key Matrix");
     case MODE_GRAPHICAL:
       break;
   }
-  return F("Graphical Test");
+  return F("Keyboard");
 }
 
 void KeyboardTester::_updateModeTitle() {

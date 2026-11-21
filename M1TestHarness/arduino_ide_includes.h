@@ -27,7 +27,7 @@
 #include "./screens/advanced/SignalGenerator.cpp"
 #include "./screens/advanced/SignalOscilloscope.cpp"
 
-// Board Revision
+// Board Rev
 #include "./screens/board/BoardRevisionMenu.cpp"
 
 // Cassette

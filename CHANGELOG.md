@@ -46,7 +46,7 @@ Results that were wrong, or said more than was measured.
 
 - **Video RAM test** no longer fails on every stock Model I. Without the lower-case
   modification bit 6 has no memory chip; it is now left out of the comparison, labelled "LC"
-  and shown as "n/a (not tested)". With the modification set (Video > Lower-case Mod) it is
+  and shown as "n/a (not tested)". With the modification set (Video > Lowercase Mod) it is
   tested like the other bits.
 - **DRAM test at 32 and 48 KB** reports errors per 16 KB bank, each with its own IC names:
   the main board for `4000-7FFF`, the Expansion Interface's Z16-Z9 for `8000-BFFF` and Z8-Z1
@@ -124,7 +124,7 @@ Results that were wrong, or said more than was measured.
 
 ### New
 
-- Main menu entry **Bus Diagnostic** runs the boot check again on request.
+- Main menu entry **Bus Check** runs the boot check again on request.
 - **Build options in one file.** `M1TestHarness/config.h` holds the display, the joystick,
   the logo time, the debug log and the experimental features. Each has a default and can
   also be set from the command line (`-DHARNESS_DISPLAY=...`), so choosing a display no

@@ -5,6 +5,7 @@
 #include "../../BusScope.h"
 #include "../../CountOf.h"
 #include "../../ScreenFactory.h"
+#include "../../Texts.h"
 #include "../../config.h"
 #include "../../globals.h"
 #include "../MainMenu.h"
@@ -12,11 +13,12 @@
 #include "./CassetteTestSuiteConsole.h"
 
 CassetteMenu::CassetteMenu() : MenuScreen() {
+  setMenuFooter(*this);
   setTitleF(F("Cassette"));
 
   // Create menu items dynamically - they'll be copied by _setMenuItems and these will be freed
   // automatically
-  const __FlashStringHelper* menuItems[] = {F("Test Suite"), F("Song Player"), F("Remote Control")};
+  const __FlashStringHelper* menuItems[] = {F("Cass. Tests"), F("Song Player"), F("Motor Relay")};
   static_assert(countOf(menuItems) == ITEM_COUNT, "menu items and Item enum differ");
   setMenuItemsF(menuItems, countOf(menuItems));
 
@@ -47,13 +49,13 @@ void CassetteMenu::close() {
 
 Screen* CassetteMenu::_getSelectedMenuItemScreen(int index) {
   switch (index) {
-    case ITEM_TEST_SUITE:  // Test Suite
+    case ITEM_TEST_SUITE:
       return makeScreen<CassetteTestSuiteConsole>();
 
     case ITEM_SONG_PLAYER:  // Song Player
       return makeScreen<CassetteSongPlayerMenu>();
 
-    case ITEM_REMOTE_CONTROL:  // Remote Control (toggle)
+    case ITEM_REMOTE_CONTROL:  // the motor relay, on or off
       _toggleRemote();
       return nullptr;  // Stay on this screen
 
@@ -67,8 +69,8 @@ Screen* CassetteMenu::_getSelectedMenuItemScreen(int index) {
 
 const __FlashStringHelper* CassetteMenu::_getMenuItemConfigValueF(uint8_t index) {
   switch (index) {
-    case ITEM_REMOTE_CONTROL:  // Remote Control
-      return _remoteActive ? F("Active") : F("Inactive");
+    case ITEM_REMOTE_CONTROL:
+      return _remoteActive ? F("On") : F("Off");
     default:
       return nullptr;
   }
@@ -107,7 +109,7 @@ void CassetteMenu::_toggleRemote() {
 
 bool CassetteMenu::_isMenuItemEnabled(uint8_t index) const {
   switch (index) {
-    case ITEM_TEST_SUITE:  // Test Suite
+    case ITEM_TEST_SUITE:
       // Off unless the build asks for experimental features (config.h): the
       // suite does not judge what it measures yet. Today its steps record
       // readings and print OK regardless. A feature to complete, not to

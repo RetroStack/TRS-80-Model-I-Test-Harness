@@ -8,6 +8,7 @@
 #include "../../CountOf.h"
 #include "../../RamTests.h"
 #include "../../StatusLed.h"
+#include "../../Texts.h"
 #include "../../globals.h"
 #include "../../memory_map.h"
 
@@ -54,15 +55,13 @@ RAMTestSuiteConsole::RAMTestSuiteConsole(const __FlashStringHelper* title) : Con
 
   setTitleF(title);
 
-  const __FlashStringHelper* buttons[] = {F("M:Menu")};
+  const __FlashStringHelper* buttons[] = {Hint::back()};
   setButtonItemsF(buttons, countOf(buttons));
 }
 
-void RAMTestSuiteConsole::_printBanner(const __FlashStringHelper* banner) {
+void RAMTestSuiteConsole::_beginIntro() {
   cls();
   setInk(*this, Ink::TEXT);
-  println(banner);
-  println();
 }
 
 void RAMTestSuiteConsole::_printNoticeAndWait(const __FlashStringHelper* overwrites,

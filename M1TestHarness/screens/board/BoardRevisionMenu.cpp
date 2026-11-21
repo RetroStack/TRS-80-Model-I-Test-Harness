@@ -3,6 +3,7 @@
 #include <Arduino.h>
 
 #include "../../ScreenFactory.h"
+#include "../../Texts.h"
 #include "../../globals.h"
 #include "../MainMenu.h"
 
@@ -14,7 +15,8 @@ const unsigned long REV_A_CAUTION_MS = 3000;
 }  // namespace
 
 BoardRevisionMenu::BoardRevisionMenu() : MenuScreen() {
-  setTitleF(F("Board Revision"));
+  setMenuFooter(*this);
+  setTitleF(F("Board Rev"));
 
   // Item n is the revision with the value n (globals.h). The menu copies the
   // list.

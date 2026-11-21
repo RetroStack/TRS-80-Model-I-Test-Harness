@@ -5,6 +5,7 @@
 #include "../../ControlLines.h"
 #include "../../CountOf.h"
 #include "../../ScreenFactory.h"
+#include "../../Texts.h"
 #include "../../globals.h"
 #include "./AdvancedMenu.h"
 #include "./AdvancedSignalController.h"
@@ -28,7 +29,8 @@ SignalGenerator::SignalGenerator() : MenuScreen() {
   _shownData = 0;
   _valueText[0] = '\0';
 
-  setTitleF(F("Signal Generator"));
+  setMenuFooter(*this);
+  setTitleF(F("Signal Gen"));
 
   // A row that sets a line carries the line's name, the one the log and the
   // other screens use. The rows from ITEM_RAS on are the controller's lines,
@@ -37,7 +39,7 @@ SignalGenerator::SignalGenerator() : MenuScreen() {
                 "one menu row for each line of the generator");
   const __FlashStringHelper* menuItems[ITEM_COUNT];
   menuItems[ITEM_TEST_SIGNAL] = ControlLines::name(ControlLine::TEST);
-  menuItems[ITEM_ADDRESS] = F("Address");
+  menuItems[ITEM_ADDRESS] = F("Addr");
   menuItems[ITEM_ADDRESS_COUNT] = F("Addr Step");
   menuItems[ITEM_DATA] = F("Data");
   menuItems[ITEM_DATA_COUNT] = F("Data Step");

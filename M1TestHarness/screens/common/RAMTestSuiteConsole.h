@@ -44,9 +44,9 @@ class RAMTestSuiteConsole : public ConsoleScreen {
   // Sets the title and the one button the suites have.
   explicit RAMTestSuiteConsole(const __FlashStringHelper* title);
 
-  // The first lines of a suite's introduction: a cleared console and the
-  // suite's name.
-  void _printBanner(const __FlashStringHelper* banner);
+  // Before a suite's introduction: a cleared console. The title above it
+  // names the suite.
+  void _beginIntro();
 
   // The last lines of the introduction: what the test overwrites, that the
   // Model I has to be power-cycled afterwards, and a pause to read that

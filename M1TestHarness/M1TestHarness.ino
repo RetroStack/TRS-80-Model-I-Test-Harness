@@ -10,6 +10,7 @@
 #include "./BusScope.h"
 #include "./ScreenFactory.h"
 #include "./StatusLed.h"
+#include "./Texts.h"
 #include "./config.h"
 #include "./globals.h"
 #include "./screens/WelcomeConsole.h"
@@ -89,7 +90,7 @@ void setup() {
   M1Shield.activateJoystick();  // only with a joystick fitted, see config.h
 #endif
 
-  Globals.logger.infoF(F("=== TRS-80 Model 1 Testharness ==="));
+  Globals.logger.infoF(F("=== %S ==="), Text::productName());
 
   // Show logo
   drawLogo(displayProvider.getGFX(), displayProvider.width(), displayProvider.height());

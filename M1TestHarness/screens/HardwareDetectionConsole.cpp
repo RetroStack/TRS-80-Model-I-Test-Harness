@@ -9,6 +9,7 @@
 #include "../Detection.h"
 #include "../ScreenFactory.h"
 #include "../StatusLed.h"
+#include "../Texts.h"
 #include "../globals.h"
 #include "./MainMenu.h"
 
@@ -27,7 +28,7 @@ HardwareDetectionConsole::HardwareDetectionConsole() : ConsoleScreen() {
   _lowerCase = Detection::LowerCaseProbe();
   _lowerCase.verdict = Detection::LowerCase::Inconclusive;
 
-  setTitleF(F("Auto Detection"));
+  setTitleF(F("HW Detection"));
 
   clearButtonItems();
 }
@@ -64,8 +65,7 @@ void HardwareDetectionConsole::_executeOnce() {
 
   setInk(*this, Ink::TEXT);
   println();
-  println(F("Detection complete! Press MENU to"));
-  println(F("continue to main menu."));
+  println(Text::pressForMainMenu());
   println();
 
   // Use notification instead of manual println for auto-forward message
@@ -166,7 +166,7 @@ void HardwareDetectionConsole::_displayResults() {
   // The board revision cannot be detected from the expansion connector. It is
   // the operator's setting, shown as such and never changed here.
   setInk(*this, Ink::TEXT);
-  print(F("Board Revision: "));
+  print(F("Board Rev: "));
   setInk(*this, Ink::VALUE);
   print(Globals.getBoardRevisionString());
   println(Globals.getBoardRevision() == BoardRevision::UNKNOWN ? F(" (set in main menu)")
@@ -179,7 +179,7 @@ void HardwareDetectionConsole::_displayResults() {
     println(F("Nothing was probed. Settings kept."));
   } else {
     setInk(*this, Ink::TEXT);
-    print(F("Lower-case Mod: "));
+    print(F("Lowercase Mod: "));
     if (_lowerCase.verdict == Detection::LowerCase::Inconclusive) {
       setInk(*this, Ink::FAIL);
       println(F("inconclusive"));

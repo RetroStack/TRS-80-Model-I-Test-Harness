@@ -126,6 +126,7 @@ name on every screen, in the log and in the documentation.
 | Yes, No | Enabled/Disabled | Whether hardware is fitted or was detected |
 | On, Off | Active/Inactive | A switch the operator sets |
 | `<` | `*`, `>` | Marks the current choice in a list |
+| `13KB*` | | A `*` after a value: it was detected and is not one of the standard choices |
 
 A result is one of three words, in upper case, wherever it appears:
 
@@ -158,7 +159,22 @@ screen itself. It is at most 13 characters long: titles are drawn 18 pixels to t
 and 13 is what a 240-pixel panel shows.
 
 A menu row that changes a setting is not a screen. Its label says what is set and its value
-shows the setting; label and value together fit a 240-pixel row (about 30 characters).
+shows the setting. Label and value together are at most 16 characters long: a row is drawn 12
+pixels to the character, and 16 is what a 240-pixel panel shows beside the selection mark.
+
+| Menu | Rows |
+| --- | --- |
+| Main Menu | Board Rev, Bus Check, HW Detection, DRAM, ROM, Cassette, Video, Keyboard, Advanced, About |
+| DRAM | DRAM Size (setting), DRAM Viewer, DRAM Tests |
+| ROM | ROM Detection, ROM Viewer |
+| Cassette | Cass. Tests, Song Player, Motor Relay (setting) |
+| Video | Screen Mirror, VRAM Viewer, VRAM Tests, Char Mode, Char Gen, Lowercase Mod (settings), Test Screens |
+| Advanced | Oscilloscope, Signal Gen |
+
+The keyboard test has two views and its title names the one that is shown: Keyboard, Key
+Matrix. In a sentence a screen may have its full name - the Signal Generator, hardware
+detection - but a text that sends the operator somewhere quotes the label: "Set DRAM > DRAM
+Size".
 
 ### 2.4 Footer
 
@@ -166,16 +182,17 @@ The footer says what the buttons do on this screen, now. It is drawn 6 pixels to
 character and divides the width evenly between its hints.
 
 - A hint is `<button>:<verb>`: `M:Back`, `RT:Reset`, `UP/DN:Page`.
-- Buttons are `M`, `LT`, `RT`, `UP`, `DN` and `SEL`, a pair is joined with `/`, and `Any`
-  stands for any button.
+- Buttons are `M`, `LT`, `RT`, `UP`, `DN` and `SEL`. `UP/DN` is either of the two, `LT+RT`
+  is both together, and `Any` stands for any button.
 - `M:Back` comes first on every screen that MENU leaves, and "Back" is the only word for it.
 - At most four hints. With four, a hint is at most 8 characters long; with three, 10; with
   two, 13.
 - A hint is never stale. When a button stops doing what the footer says - a run has ended,
   a view was switched - the footer changes with it.
 
-The shared hints are in `ConsoleStyle.h`. On a panel 128 pixels high or lower the library
-draws no footer, no notification and no dialog; a screen must be usable without them.
+`Hint::back()` and the footer of a menu, `setMenuFooter()`, are in `Texts.h`. On a panel 128
+pixels high or lower the library draws no footer, no notification and no dialog; a screen
+must be usable without them.
 
 ### 2.5 Prompts and messages
 
@@ -191,7 +208,7 @@ draws no footer, no notification and no dialog; a screen must be usable without 
 - A heading inside the content does not repeat the title above it.
 - Every text is ASCII and is stored in flash (`F()`, `PROGMEM`). A phrase that several
   screens show exists once: `powerCycleNotice()`, `busRefusedText()` and the texts in
-  `ConsoleStyle.h`.
+  `Texts.h`.
 
 ## 3. The serial log
 

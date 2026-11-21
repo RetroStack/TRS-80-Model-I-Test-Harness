@@ -6,6 +6,7 @@
 #include "../../BusScope.h"
 #include "../../CountOf.h"
 #include "../../ScreenFactory.h"
+#include "../../Texts.h"
 #include "../../globals.h"
 #include "../../memory_map.h"
 #include "./VideoMenu.h"
@@ -20,6 +21,7 @@ const uint8_t TEST_SCREEN_FILL[] PROGMEM = {0xFF, 0x20, 0x40, 0x00};
 }  // namespace
 
 VideoTestScreensMenu::VideoTestScreensMenu() : MenuScreen() {
+  setMenuFooter(*this);
   setTitleF(F("Test Screens"));
 
   _currentTestScreen = NO_TEST_SCREEN;
@@ -101,7 +103,7 @@ Screen* VideoTestScreensMenu::_getSelectedMenuItemScreen(int index) {
 
 const __FlashStringHelper* VideoTestScreensMenu::_getMenuItemConfigValueF(uint8_t index) {
   if (index == _currentTestScreen) {
-    return F("*");
+    return F("<");  // the pattern on the Model I's screen now
   }
   return nullptr;  // No config value for other indices
 }

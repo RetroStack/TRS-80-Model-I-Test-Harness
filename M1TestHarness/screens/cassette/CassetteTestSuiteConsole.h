@@ -20,6 +20,7 @@ class CassetteTestSuiteConsole : public ConsoleScreen {
   void _executeOnce() override;
 
  private:
+  void _showBackOnly();
   void _showConnectionInstructions();
   void _runAllTests();
   void _testRemoteControl();

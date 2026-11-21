@@ -53,6 +53,7 @@ class SignalOscilloscope : public ContentScreen {
   unsigned long _lastUpdate;
   bool _needsFullRedraw;
   bool _isRunning;
+  bool _footerStale;  // _isRunning changed and the footer still shows the old hint
 
   // Private methods
   void _drawSignalLabels();
@@ -60,6 +61,7 @@ class SignalOscilloscope : public ContentScreen {
   void _drawSignalColumn(int x, uint64_t stateData);
   uint16_t _getSignalColor(int signalIndex) const;
   static bool _extractSignalFromState(uint64_t stateData, int signalIndex);
+  void _setFooter();
 
   // Page management
   void _changePage(int step);

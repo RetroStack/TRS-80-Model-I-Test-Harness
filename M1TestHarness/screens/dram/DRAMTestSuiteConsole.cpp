@@ -27,7 +27,7 @@ static_assert(DRAM_BANK_COUNT == RamTests::MAX_BANKS, "one entry per 16 KB bank 
 DRAMTestSuiteConsole::DRAMTestSuiteConsole() : RAMTestSuiteConsole(F("DRAM Tests")) {}
 
 void DRAMTestSuiteConsole::_executeOnce() {
-  _printBanner(F("=== DRAM TEST SUITE ==="));
+  _beginIntro();
 
   // Get current DRAM size from globals
   uint16_t dramSizeKB = Globals.getDRAMSizeKB();
@@ -35,8 +35,9 @@ void DRAMTestSuiteConsole::_executeOnce() {
   // Validate DRAM size
   if (dramSizeKB == 0) {
     setInk(*this, Ink::FAIL);
-    println(F("ERROR: DRAM size not configured"));
-    println(F("Please run Hardware Detection first"));
+    println(F("ERROR: DRAM size is not set."));
+    println(F("Set DRAM > DRAM Size, or run"));
+    println(F("HW Detection."));
     Globals.logger.errF(F("DRAM test attempted with zero DRAM size"));
     return;
   }

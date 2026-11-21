@@ -21,7 +21,7 @@ const RamBankInfo VRAM_BANK[] PROGMEM = {
 VRAMTestSuiteConsole::VRAMTestSuiteConsole() : RAMTestSuiteConsole(F("VRAM Tests")) {}
 
 void VRAMTestSuiteConsole::_executeOnce() {
-  _printBanner(F("=== VRAM TEST SUITE ==="));
+  _beginIntro();
   println(F("Testing Video RAM (1KB)"));
   println(F("Memory Range: 0x3C00-0x3FFF"));
   printIcReferences(VRAM_BANK, 1);
@@ -31,7 +31,7 @@ void VRAMTestSuiteConsole::_executeOnce() {
   const uint8_t testedBits = MemoryMap::videoRamStoredBits(Globals.getHasLowerCaseMod());
   if ((testedBits & MemoryMap::VIDEO_LOWER_CASE_BIT) == 0) {
     println(F("Bit 6 not tested: no lower-case mod."));
-    println(F("If fitted: Video > Lower-case Mod"));
+    println(F("If fitted: Video > Lowercase Mod"));
   }
   println();
 

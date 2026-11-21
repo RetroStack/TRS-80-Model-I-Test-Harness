@@ -6,13 +6,14 @@
 #include "../../ConsoleStyle.h"
 #include "../../CountOf.h"
 #include "../../ScreenFactory.h"
+#include "../../Texts.h"
 #include "./CassetteMenu.h"
 
 CassetteTestSuiteConsole::CassetteTestSuiteConsole() : ConsoleScreen() {
   setTitleF(F("Cass. Tests"));
 
   // Set button navigation
-  const __FlashStringHelper* buttons[] = {F("M:Menu"), F("Any:Continue")};
+  const __FlashStringHelper* buttons[] = {Hint::back(), F("Any:Start")};
   setButtonItemsF(buttons, countOf(buttons));
 }
 
@@ -34,7 +35,8 @@ void CassetteTestSuiteConsole::_executeOnce() {
     // Check for MENU button press to cancel
     if (M1Shield.wasMenuPressed()) {
       println();
-      println(F("Tests cancelled by user"));
+      println(F("Cancelled."));
+      _showBackOnly();
       return;
     }
 
@@ -48,6 +50,7 @@ void CassetteTestSuiteConsole::_executeOnce() {
   }
 
   cls();
+  _showBackOnly();  // from here on only MENU does something
 
   // Run all tests
   _runAllTests();
@@ -55,6 +58,13 @@ void CassetteTestSuiteConsole::_executeOnce() {
   // Show completion message
   println();
   println(F("All tests completed!"));
+}
+
+// The footer once the start prompt is over.
+void CassetteTestSuiteConsole::_showBackOnly() {
+  const __FlashStringHelper* buttons[] = {Hint::back()};
+  setButtonItemsF(buttons, countOf(buttons));
+  _drawFooter();
 }
 
 void CassetteTestSuiteConsole::_showConnectionInstructions() {
@@ -74,7 +84,7 @@ void CassetteTestSuiteConsole::_showConnectionInstructions() {
 
   setInk(*this, Ink::TEXT);  // White for setup instructions
   println(F("Setup Required:"));
-  println(F("- Connect M1 cassette port to Test harness"));
+  println(F("- Connect Model I cassette port"));
   println(F("- Ensure CR1/CR2 connections are proper"));
   println();
 

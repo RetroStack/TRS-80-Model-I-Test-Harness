@@ -4,6 +4,7 @@
 
 #include "../CountOf.h"
 #include "../ScreenFactory.h"
+#include "../Texts.h"
 #include "../globals.h"
 #include "./DiagnosticConsole.h"
 #include "./HardwareDetectionConsole.h"
@@ -17,23 +18,24 @@
 #include "./video/VideoMenu.h"
 
 MainMenu::MainMenu() {
+  setMenuFooter(*this, false);  // nothing is above the main menu
   setTitleF(F("Main Menu"));
   const __FlashStringHelper* menuItems[] = {
-      F("Board Revision"), F("Bus Diagnostic"), F("Hardware Detection"), F("DRAM"),     F("ROM"),
-      F("Cassette"),       F("Video"),          F("Keyboard"),           F("Advanced"), F("About")};
+      F("Board Rev"), F("Bus Check"), F("HW Detection"), F("DRAM"),     F("ROM"),
+      F("Cassette"),  F("Video"),     F("Keyboard"),     F("Advanced"), F("About")};
   static_assert(countOf(menuItems) == ITEM_COUNT, "menu items and Item enum differ");
   setMenuItemsF(menuItems, countOf(menuItems));
 }
 
 Screen* MainMenu::_getSelectedMenuItemScreen(int index) {
   switch (index) {
-    case ITEM_BOARD_REVISION:  // Board Revision
+    case ITEM_BOARD_REVISION:
       return makeScreen<BoardRevisionMenu>();
 
-    case ITEM_BUS_DIAGNOSTIC:  // Bus Diagnostic - the boot check, run again on request
+    case ITEM_BUS_DIAGNOSTIC:  // the boot check, run again on request
       return makeScreen<DiagnosticConsole>(true);
 
-    case ITEM_HARDWARE_DETECTION:  // Hardware Detection
+    case ITEM_HARDWARE_DETECTION:
       return makeScreen<HardwareDetectionConsole>();
 
     case ITEM_DRAM:  // DRAM
@@ -65,7 +67,7 @@ Screen* MainMenu::_getSelectedMenuItemScreen(int index) {
 
 const __FlashStringHelper* MainMenu::_getMenuItemConfigValueF(uint8_t index) {
   switch (index) {
-    case ITEM_BOARD_REVISION:  // Board Revision
+    case ITEM_BOARD_REVISION:
       return Globals.getBoardRevisionString();
     default:
       return nullptr;

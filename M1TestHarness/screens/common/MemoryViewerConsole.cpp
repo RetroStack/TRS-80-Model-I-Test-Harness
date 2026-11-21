@@ -7,6 +7,7 @@
 #include "../../ConsoleStyle.h"
 #include "../../CountOf.h"
 #include "../../ScreenFactory.h"
+#include "../../Texts.h"
 #include "../../globals.h"
 #include "../dram/DRAMMenu.h"
 #include "../rom/ROMMenu.h"
@@ -31,7 +32,7 @@ MemoryViewerConsole::MemoryViewerConsole(Region region) : ConsoleScreen() {
   }
 
   // Set button labels for navigation
-  const __FlashStringHelper* buttons[] = {F("M:Exit"), F("UP:Prev"), F("DN:Next")};
+  const __FlashStringHelper* buttons[] = {Hint::back(), F("UP:Prev"), F("DN:Next")};
   setButtonItemsF(buttons, countOf(buttons));
 }
 

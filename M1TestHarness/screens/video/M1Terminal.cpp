@@ -13,6 +13,7 @@
 #include "../../CountOf.h"
 #include "../../MirrorView.h"
 #include "../../ScreenFactory.h"
+#include "../../Texts.h"
 #include "../../Timing.h"
 #include "../../memory_map.h"
 #include "./VideoMenu.h"
@@ -277,12 +278,12 @@ M1Terminal::M1Terminal() : ContentScreen() {
   _contentHeight = 0;
 
   // Configure ContentScreen interface
-  setTitleF(F("TRS-80 Terminal"));
+  setTitleF(F("Screen Mirror"));
 
   // Configure control buttons for terminal operations
   const __FlashStringHelper* buttonItems[2] = {
-      F("[M] Exit"),    // Return to menu
-      F("[<&>] Font"),  // Cycle fonts (Left + Right)
+      Hint::back(),
+      F("LT+RT:Font"),  // LEFT and RIGHT together: the other font
   };
   setButtonItemsF(buttonItems, countOf(buttonItems));
 }

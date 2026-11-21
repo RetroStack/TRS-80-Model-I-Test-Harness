@@ -5,6 +5,7 @@
 #include "../../BusScope.h"
 #include "../../CountOf.h"
 #include "../../ScreenFactory.h"
+#include "../../Texts.h"
 #include "../../globals.h"
 #include "../MainMenu.h"
 #include "../common/MemoryViewerConsole.h"
@@ -13,13 +14,14 @@
 #include "./VideoTestScreensMenu.h"
 
 VideoMenu::VideoMenu() : MenuScreen() {
+  setMenuFooter(*this);
   setTitleF(F("Video"));
 
   // Create menu items dynamically - they'll be copied by _setMenuItems and these will be freed
   // automatically
   const __FlashStringHelper* menuItems[] = {
-      F("Mirror"),        F("VRAM Viewer"),    F("VRAM Test Suite"), F("Character Mode"),
-      F("Character Gen"), F("Lower-case Mod"), F("Test Screens")};
+      F("Screen Mirror"), F("VRAM Viewer"),   F("VRAM Tests"),  F("Char Mode"),
+      F("Char Gen"),      F("Lowercase Mod"), F("Test Screens")};
   static_assert(countOf(menuItems) == ITEM_COUNT, "menu items and Item enum differ");
   setMenuItemsF(menuItems, countOf(menuItems));
 
@@ -46,24 +48,24 @@ bool VideoMenu::open() {
 
 Screen* VideoMenu::_getSelectedMenuItemScreen(int index) {
   switch (index) {
-    case ITEM_MIRROR:  // Mirror->M1Terminal (toggle)
+    case ITEM_MIRROR:  // the Model I's screen, shown on the harness (M1Terminal)
       return makeScreen<M1Terminal>();
 
     case ITEM_VRAM_VIEWER:  // VRAM Viewer
       return makeScreen<MemoryViewerConsole>(MemoryViewer::Region::VIDEO_RAM);
 
-    case ITEM_VRAM_TEST_SUITE:  // VRAM Test Suite
+    case ITEM_VRAM_TEST_SUITE:
       return makeScreen<VRAMTestSuiteConsole>();
 
-    case ITEM_CHARACTER_MODE:  // Character Mode (toggle 64/32)
+    case ITEM_CHARACTER_MODE:  // 64 or 32 characters to the line
       _toggleCharacterMode();
       return nullptr;  // Stay on this screen
 
-    case ITEM_CHARACTER_GEN:  // Character Gen (toggle A/B)
+    case ITEM_CHARACTER_GEN:  // character generator A or B
       _toggleCharacterGen();
       return nullptr;  // Stay on this screen
 
-    case ITEM_LOWER_CASE_MOD:  // Lower-case Mod (toggle)
+    case ITEM_LOWER_CASE_MOD:  // whether the lower-case modification is fitted
       _toggleLowerCaseMod();
       return nullptr;  // Stay on this screen
 
@@ -80,20 +82,20 @@ Screen* VideoMenu::_getSelectedMenuItemScreen(int index) {
 
 const __FlashStringHelper* VideoMenu::_getMenuItemConfigValueF(uint8_t index) {
   switch (index) {
-    case ITEM_CHARACTER_MODE:  // Character Mode
-      return _is64CharMode ? F("64 chars") : F("32 chars");
+    case ITEM_CHARACTER_MODE:
+      return _is64CharMode ? F("64") : F("32");
     case ITEM_CHARACTER_GEN:  // the last one this menu selected; it cannot be read back
       switch (Globals.getCharGenWritten()) {
         case CharGen::A:
-          return F("Gen A");
+          return F("A");
         case CharGen::B:
-          return F("Gen B");
+          return F("B");
         case CharGen::UNKNOWN:
           break;
       }
       return F("Unknown");
-    case ITEM_LOWER_CASE_MOD:  // Lower-case Mod
-      return Globals.getHasLowerCaseMod() ? F("Enabled") : F("Disabled");
+    case ITEM_LOWER_CASE_MOD:
+      return Globals.getHasLowerCaseMod() ? F("Yes") : F("No");
   }
   return nullptr;  // No config value for other indices
 }

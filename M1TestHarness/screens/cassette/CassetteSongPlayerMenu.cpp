@@ -5,11 +5,13 @@
 
 #include "../../BusScope.h"
 #include "../../ScreenFactory.h"
+#include "../../Texts.h"
 #include "../../globals.h"
 #include "./CassetteMenu.h"
 #include "./CassetteSongData.h"
 
 CassetteSongPlayerMenu::CassetteSongPlayerMenu() : MenuScreen() {
+  setMenuFooter(*this);
   setTitleF(F("Song Player"));
 
   // One item per song, by its name in the song table. (The menu copies the

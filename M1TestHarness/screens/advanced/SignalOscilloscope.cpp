@@ -10,6 +10,7 @@
 #include "../../CountOf.h"
 #include "../../LineList.h"
 #include "../../ScreenFactory.h"
+#include "../../Texts.h"
 #include "../../globals.h"
 #include "./AdvancedMenu.h"
 #include "./AdvancedSignalController.h"
@@ -60,16 +61,13 @@ SignalOscilloscope::SignalOscilloscope() : ContentScreen() {
 
   setTitleF(F("Oscilloscope"));
 
-  // Set up button labels for paging
-  const __FlashStringHelper* buttons[] = {F("M:Menu"), F("LF:Start/Stop"), F("RT:Reset"),
-                                          F("UP/DN:Pg")};
-  setButtonItemsF(buttons, countOf(buttons));
-
   // Initialize state
   _plotPosition = 0;
   _lastUpdate = 0;
   _needsFullRedraw = true;
   _isRunning = true;
+  _footerStale = false;
+  _setFooter();
 
   // Initialize paging
   _currentPage = 0;
@@ -99,6 +97,14 @@ void SignalOscilloscope::_rowMetrics(int plotHeight, int& rowHeight, int& rowPit
   }
 }
 
+// The footer says what LEFT does now: stop a running plot, or run a stopped
+// one.
+void SignalOscilloscope::_setFooter() {
+  const __FlashStringHelper* buttons[] = {Hint::back(), _isRunning ? F("LT:Pause") : F("LT:Run"),
+                                          F("RT:Clear"), F("UP/DN:Pg")};
+  setButtonItemsF(buttons, countOf(buttons));
+}
+
 void SignalOscilloscope::loop() {
   ContentScreen::loop();  // a notification times out there
 
@@ -110,6 +116,13 @@ void SignalOscilloscope::loop() {
   // A page change or a reset asked for a clean plot.
   if (_needsFullRedraw) {
     _drawContent();
+    drawn = true;
+  }
+
+  if (_footerStale) {
+    _setFooter();
+    _drawFooter();
+    _footerStale = false;
     drawn = true;
   }
 
@@ -150,6 +163,7 @@ Screen* SignalOscilloscope::actionTaken(ActionTaken action, int8_t offsetX, int8
 
   if (action & LEFT_ANY) {  // Start/Stop
     _isRunning = !_isRunning;
+    _footerStale = true;  // LEFT does the opposite now
     Globals.logger.infoF(_isRunning ? F("Signal monitoring started")
                                     : F("Signal monitoring paused"));
     return nullptr;
