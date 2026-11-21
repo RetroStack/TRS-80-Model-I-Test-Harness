@@ -5,6 +5,7 @@
 
 #include "../../BusScope.h"
 #include "../../ScreenFactory.h"
+#include "../../StatusLed.h"
 #include "../../globals.h"
 #include "./ROMMenu.h"
 
@@ -104,14 +105,12 @@ void ROMDetectionConsole::_executeOnce() {
   if (romType != nullptr) {
     setTextColor(0x07E0, 0x0000);  // Green
     println(romType);
-    setProgressValue(100);
-    M1Shield.setLEDColor(COLOR_GREEN);  // Success - ROM identified
   } else {
     setTextColor(0xF800, 0x0000);  // Red
     println(F("Unknown"));
-    setProgressValue(100);
-    M1Shield.setLEDColor(COLOR_RED);  // Failure - unknown ROM
   }
+  setProgressValue(100);
+  StatusLed::show(outcomeOf(romType == nullptr));  // an unknown ROM is shown as a failure
 
   println();
   setTextColor(0xF81F, 0x0000);  // Magenta

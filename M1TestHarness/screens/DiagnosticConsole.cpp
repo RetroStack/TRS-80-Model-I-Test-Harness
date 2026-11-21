@@ -7,6 +7,8 @@
 #include "../AutoForward.h"
 #include "../BusScope.h"
 #include "../ScreenFactory.h"
+#include "../StatusLed.h"
+#include "../test_types.h"
 #include "./HardwareDetectionConsole.h"
 #include "./MainMenu.h"
 
@@ -126,12 +128,6 @@ static bool isStuck(FaultSample sample, uint8_t line) {
   return sample(line) && confirmedByEverySample(sample, line);
 }
 
-// A diagnostic needs three outcomes, not two. "The test could not reach a
-// verdict" is different information from "the hardware is good", and
-// collapsing the two is how a timed-out reset-button test used to render as
-// an overall PASS.
-enum class TestOutcome : uint8_t { PASS, FAIL, INCONCLUSIVE };
-
 DiagnosticConsole::DiagnosticConsole(bool launchedFromMenu) : ConsoleScreen() {
   _launchedFromMenu = launchedFromMenu;
   _aborted = false;
@@ -202,14 +198,12 @@ struct UnifiedCrosstalkResult {
   // Bits 36-63: Reserved for future expansion
 };
 
-// Three outcomes:
-//   FAIL          hasIssues
-//   INCONCLUSIVE  !hasIssues && !testCompleted  (nobody pressed RESET in time)
-//   PASS          !hasIssues && testCompleted
 struct ResetButtonTestResult {
-  bool signalActive;   // A press was seen and SYS_RES* was still LOW 100 ms later
-  bool testCompleted;  // SYS_RES* went LOW on the press and HIGH on release
-  bool hasIssues;      // SYS_RES* LOW from the start, or never released
+  // PASS: SYS_RES* went LOW on the press and HIGH on release.
+  // FAIL: SYS_RES* was LOW from the start, or the release never came.
+  // INCONCLUSIVE: nobody pressed RESET in time.
+  TestOutcome outcome;
+  bool pressSeen;  // a press was seen and SYS_RES* was still LOW 100 ms later
 };
 
 // How many lines a stuck mask names.
@@ -716,9 +710,8 @@ static ControlBusVerificationResult verifyControlBus() {
 
 ResetButtonTestResult DiagnosticConsole::verifyResetButton() {
   ResetButtonTestResult result;
-  result.signalActive = false;
-  result.testCompleted = false;
-  result.hasIssues = false;  // No fault seen yet; testCompleted false keeps it inconclusive
+  result.outcome = TestOutcome::INCONCLUSIVE;  // until a press is seen through to its release
+  result.pressSeen = false;
 
   // SYS_RES is read-only, so we just monitor it
   delay(SETTLE_DELAY);
@@ -753,7 +746,7 @@ ResetButtonTestResult DiagnosticConsole::verifyResetButton() {
       println(F("ERROR: SYS_RES* stayed LOW"));
       println(F("for 5 seconds. RESET is held,"));
       println(F("or its switch/line is stuck."));
-      result.hasIssues = true;
+      result.outcome = TestOutcome::FAIL;
       return result;
     }
 
@@ -791,7 +784,7 @@ ResetButtonTestResult DiagnosticConsole::verifyResetButton() {
       // Wait a moment to confirm the signal stays low
       delay(100);
       if (Model1LowLevel::readSYS_RES() == LOW) {
-        result.signalActive = true;
+        result.pressSeen = true;
       }
 
       // Ask user to release button
@@ -812,17 +805,15 @@ ResetButtonTestResult DiagnosticConsole::verifyResetButton() {
       }
 
       if (released) {
-        result.testCompleted = true;  // Test passed
-      } else if (result.signalActive) {
+        result.outcome = TestOutcome::PASS;
+      } else if (result.pressSeen) {
         // The press was seen and SYS_RES stayed asserted, but the button was
         // never released. That is a stuck button or a stuck signal - a real
-        // hardware issue, not the "operator did nothing" case. This used to
-        // fall through with testCompleted false and hasIssues false, which is
-        // indistinguishable from no press at all.
+        // hardware issue, not the "operator did nothing" case.
         setTextColor(0xF800, 0x0000);  // Red
         println(F("ERROR: RESET was not released"));
         println(F("within 5 seconds."));
-        result.hasIssues = true;
+        result.outcome = TestOutcome::FAIL;
       }
       break;
     }
@@ -835,8 +826,7 @@ ResetButtonTestResult DiagnosticConsole::verifyResetButton() {
     println();
     println(F("Timeout - no reset button press"));
     println(F("detected within 5 seconds."));
-    // Timed out: testCompleted and hasIssues both stay false, which is the
-    // inconclusive result - not a hardware issue.
+    // Timed out: the outcome stays INCONCLUSIVE - not a hardware issue.
   }
 
   return result;
@@ -1288,7 +1278,7 @@ void DiagnosticConsole::_executeOnce() {
 
   setTextColor(0xFFFF, 0x0000);  // White
   println(F("Reset Button Test:"));
-  if (resetResult.hasIssues && resetResult.signalActive) {
+  if (resetResult.outcome == TestOutcome::FAIL && resetResult.pressSeen) {
     // The press was seen, the release was not.
     setTextColor(0xF800, 0x0000);  // Red
     println(F("  FAIL (not released)"));
@@ -1296,14 +1286,14 @@ void DiagnosticConsole::_executeOnce() {
     println(F("  RESET held over 5 s, or"));
     println(F("  SYS_RES* is stuck. Re-run"));
     println(F("  and release promptly."));
-  } else if (resetResult.hasIssues) {
+  } else if (resetResult.outcome == TestOutcome::FAIL) {
     // SYS_RES* was LOW before the prompt and stayed LOW.
     setTextColor(0xF800, 0x0000);  // Red
     println(F("  FAIL (SYS_RES* LOW)"));
     setTextColor(0xFFFF, 0x0000);
     println(F("  SYS_RES* was LOW before the"));
     println(F("  prompt and stayed LOW 5 s."));
-  } else if (!resetResult.testCompleted) {
+  } else if (resetResult.outcome == TestOutcome::INCONCLUSIVE) {
     // Inconclusive: timeout, but not a hardware issue
     setTextColor(0xFFE0, 0x0000);  // Yellow
     println(F("  INCONCLUSIVE (timeout)"));
@@ -1333,30 +1323,32 @@ void DiagnosticConsole::_executeOnce() {
   // good - it has not been shown to be anything. Folding that into PASS is
   // how this screen used to print "Hardware appears to be functioning
   // correctly" directly beneath its own "INCONCLUSIVE (timeout)" line.
-  const bool anyFailed = dataResult.hasIssues || addrResult.hasIssues ||
-                         controlResult.hasIssues || resetResult.hasIssues;
+  //
   // Two results can be inconclusive: the reset test, which needs an operator
   // to press a button within the timeout, and the control bus when INT* reads
   // LOW, which is normal with an Expansion Interface and a fault without one.
+  const TestOutcome controlOutcome =
+      controlResult.hasIssues
+          ? TestOutcome::FAIL
+          : (controlResult.intLow ? TestOutcome::INCONCLUSIVE : TestOutcome::PASS);
   const uint8_t inconclusiveCount =
-      (uint8_t)(((!resetResult.hasIssues && !resetResult.testCompleted) ? 1 : 0) +
-                ((!controlResult.hasIssues && controlResult.intLow) ? 1 : 0));
+      (uint8_t)((resetResult.outcome == TestOutcome::INCONCLUSIVE ? 1 : 0) +
+                (controlOutcome == TestOutcome::INCONCLUSIVE ? 1 : 0));
 
   const TestOutcome overall =
-      anyFailed ? TestOutcome::FAIL
-                : (inconclusiveCount > 0 ? TestOutcome::INCONCLUSIVE : TestOutcome::PASS);
+      combine(combine(outcomeOf(dataResult.hasIssues), outcomeOf(addrResult.hasIssues)),
+              combine(controlOutcome, resetResult.outcome));
+  StatusLed::show(overall);
 
   if (overall == TestOutcome::PASS) {
-    M1Shield.setLEDColor(COLOR_GREEN);  // Success indicator
-    setTextColor(0x07E0, 0x0000);       // Green
+    setTextColor(0x07E0, 0x0000);  // Green
     println(F("=== OVERALL: PASS ==="));
     setTextColor(0xFFFF, 0x0000);
     println(F("No faults in the data,"));
     println(F("address, control and reset"));
     println(F("checks."));
   } else if (overall == TestOutcome::INCONCLUSIVE) {
-    M1Shield.setLEDColor(COLOR_YELLOW);  // Amber: not verified either way
-    setTextColor(0xFFE0, 0x0000);        // Yellow
+    setTextColor(0xFFE0, 0x0000);  // Yellow
     println(F("=== OVERALL: INCONCLUSIVE ==="));
     setTextColor(0xFFFF, 0x0000);
     println(F("No faults found;"));
@@ -1366,8 +1358,7 @@ void DiagnosticConsole::_executeOnce() {
     println(F("above. To re-run: Bus"));
     println(F("Diagnostic in the main menu."));
   } else {
-    M1Shield.setLEDColor(COLOR_RED);  // Real fault
-    setTextColor(0xF800, 0x0000);     // Red
+    setTextColor(0xF800, 0x0000);  // Red
     println(F("=== OVERALL: FAIL ==="));
     setTextColor(0xFFFF, 0x0000);
     // The next step depends on how much is wrong: one line points at that

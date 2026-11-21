@@ -8,6 +8,7 @@
 #include "../BusScope.h"
 #include "../Detection.h"
 #include "../ScreenFactory.h"
+#include "../StatusLed.h"
 #include "../globals.h"
 #include "./MainMenu.h"
 
@@ -60,7 +61,7 @@ void HardwareDetectionConsole::_executeOnce() {
   // not be determined and the screen says so.
   const bool complete = _probed && _lowerCase.verdict != Detection::LowerCase::Inconclusive &&
                         _dram.sizeKB != 0;
-  M1Shield.setLEDColor(complete ? COLOR_GREEN : COLOR_YELLOW);
+  StatusLed::show(complete ? TestOutcome::PASS : TestOutcome::INCONCLUSIVE);
 
   setTextColor(0xFFFF, 0x0000);  // White
   println();

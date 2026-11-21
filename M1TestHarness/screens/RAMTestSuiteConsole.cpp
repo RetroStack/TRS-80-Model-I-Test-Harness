@@ -6,6 +6,7 @@
 
 #include "../BusScope.h"
 #include "../RamTests.h"
+#include "../StatusLed.h"
 #include "../globals.h"
 #include "../memory_map.h"
 
@@ -423,11 +424,5 @@ void RAMTestSuiteConsole::runAndEvaluate(uint16_t start, uint32_t requestedLengt
   setTextColor(0xFFFF, 0x0000);  // White
 
   // Final LED status indication based on test results
-  if (totalErrorsOverall == 0) {
-    // All tests passed
-    M1Shield.setLEDColor(COLOR_GREEN);
-  } else {
-    // Errors found
-    M1Shield.setLEDColor(COLOR_RED);
-  }
+  StatusLed::show(outcomeOf(totalErrorsOverall != 0));
 }
