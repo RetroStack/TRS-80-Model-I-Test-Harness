@@ -90,26 +90,24 @@ void ROMDetectionConsole::_executeOnce() {
     setInk(*this, Ink::FAIL);
     println(F("no ROM answers"));
     setInk(*this, Ink::TEXT);
-    println(F("Every address reads the same value."));
-    println(F("Is the Model I on, and the connector"));
-    println(F("seated? Then run this again."));
+    printWrapped(*this, F("Every address reads the same value. Is the Model I on, and the "
+                          "connector seated? Then run this again."));
   } else {
     outcome = TestOutcome::INCONCLUSIVE;
     setInk(*this, Ink::WARN);
     println(F("not recognised"));
     setInk(*this, Ink::TEXT);
-    println(F("Run this again: a takeover of the"));
-    println(F("bus can go wrong. If the checksums"));
-    println(F("repeat, the ROMs are a version that"));
-    println(F("is not in the table, or a ROM chip"));
-    println(F("or an address line is at fault."));
+    printWrapped(
+        *this,
+        F("Run this again: a takeover of the bus can go wrong. If the checksums repeat, the ROMs "
+          "are a version that is not in the table, or a ROM chip or an address line is at fault."));
   }
   StatusLed::show(outcome);
   Globals.setLastOutcome(TestArea::ROM, outcome);
 
   println();
   setInk(*this, Ink::TEXT);
-  println(Text::pressMenuForBack());
+  printWrapped(*this, Text::pressMenuForBack());
 
   // The checksums are what a report of an unrecognised set needs.
   const __FlashStringHelper* format = F("ROM: RESULT %S type=%S A=%04X B=%04X C=%04X D=%04X");

@@ -4,6 +4,7 @@
 
 #include "../../ConsoleStyle.h"
 #include "../../ScreenFactory.h"
+#include "../../Texts.h"
 #include "../../globals.h"
 #include "../../memory_map.h"
 #include "./DRAMMenu.h"
@@ -36,9 +37,8 @@ void DRAMTestSuiteConsole::_executeOnce() {
   // Validate DRAM size
   if (dramSizeKB == 0) {
     setInk(*this, Ink::FAIL);
-    println(F("ERROR: DRAM size is not set."));
-    println(F("Set DRAM > DRAM Size, or run"));
-    println(F("HW Detection."));
+    printWrapped(*this,
+                 F("ERROR: DRAM size is not set. Set DRAM > DRAM Size, or run HW Detection."));
     Globals.logger.errF(F("DRAM: RESULT SKIPPED DRAM size is not set"));
     _cannotStart();
     return;

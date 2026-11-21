@@ -4,6 +4,7 @@
 
 #include "../../ConsoleStyle.h"
 #include "../../ScreenFactory.h"
+#include "../../Texts.h"
 #include "../../globals.h"
 #include "../../memory_map.h"
 #include "./VideoMenu.h"
@@ -37,14 +38,12 @@ void VRAMTestSuiteConsole::_executeOnce() {
   // modification (LC) adds one. Without it the bit is not memory and is left
   // out of the test.
   if ((_testedBits() & MemoryMap::VIDEO_LOWER_CASE_BIT) == 0) {
-    println(F("Bit 6 not tested: no lower-case mod."));
-    println(F("If fitted: Video > Lowercase Mod"));
+    printWrapped(*this, F("Bit 6 not tested: no lower-case mod. If fitted: Video > Lowercase Mod"));
   }
   println();
 
   setInk(*this, Ink::WARN);
-  println(F("The Model I's screen flickers while"));
-  println(F("the test runs."));
+  printWrapped(*this, F("The Model I's screen flickers while the test runs."));
   println();
 
   _printStartPrompt(F("This test overwrites the screen RAM."));

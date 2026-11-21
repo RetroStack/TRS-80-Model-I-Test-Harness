@@ -222,8 +222,13 @@ must be usable without them.
   does not name a cause the check cannot tell from others.
 - A step in progress ends in three dots and is completed on the same line: `Reading ROM
   A... done`. Nothing else ends in dots, and nothing ends in an exclamation mark.
-- A console line is at most 40 characters long and is broken between words. That is what a
-  240-pixel panel shows; the narrower panels get a shorter text (`isSmallDisplay()`).
+- A sentence is given to `printWrapped()` (`Texts.h`) whole. It breaks the text between
+  words for the width of the display: the panels show from 21 to 79 characters to the line,
+  and the console itself breaks at the character. A text printed with `println()` is one
+  that fits 21 characters, or a line built from parts - a label and a value - that is as
+  short as it can be.
+- Where even the wrapped text is too much for a panel 128 pixels high - six lines - the
+  screen has a short one for it (`isSmallDisplay()`), as the welcome screen does.
 - A heading inside the content does not repeat the title above it.
 - Every text is ASCII and is stored in flash (`F()`, `PROGMEM`). A phrase that several
   screens show exists once: `powerCycleNotice()`, `busRefusedText()` and the texts in

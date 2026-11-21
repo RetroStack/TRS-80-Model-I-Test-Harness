@@ -86,11 +86,10 @@ void HardwareDetectionConsole::_executeOnce() {
 
   setInk(*this, Ink::TEXT);
   println();
-  println(Text::pressForMainMenu());
+  printWrapped(*this, Text::pressForMainMenu());
   println();
 
-  // Use notification instead of manual println for auto-forward message
-  notifyF(autoForwardNotice(), BOOT_AUTO_FORWARD_MS);
+  announceAutoForward(*this);
   _autoForward.arm(millis(), BOOT_AUTO_FORWARD_MS);
 }
 

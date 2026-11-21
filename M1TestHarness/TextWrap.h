@@ -1,0 +1,91 @@
+#ifndef TEXT_WRAP_H
+#define TEXT_WRAP_H
+
+// Breaking a text into display lines between its words.
+//
+// The console of the library wraps at the character. A sentence that is
+// split by hand into lines for one display width breaks inside a word on
+// every narrower display, and the panels the harness runs on show between
+// 21 and 79 characters to the line. A text that is handed over whole is
+// broken here for the width there is; printWrapped() in Texts.h prints it.
+//
+// No Arduino dependency (FlashData.h stands in for flash access on the
+// host): the host tests in test/test_text_wrap run this.
+
+#include <stdint.h>
+
+#include "./FlashData.h"
+
+namespace TextWrap {
+
+// One line of a text: `length` characters to print, and `next`, how far to
+// move on in the text for the line after it. `next` skips the space or the
+// line break the line ended at.
+struct Line {
+  uint8_t length;
+  uint8_t next;
+};
+
+// The first line of `text` (in flash, terminated) on a display `columns`
+// characters wide: as many whole words as fit.
+//
+// - A '\n' in the text ends the line there.
+// - A word that is longer than the line is cut at the edge, as the console
+//   would cut it.
+// - The spaces a line is broken at are not printed.
+//
+// For a text that is not empty, `next` is at least 1.
+inline Line firstLine(const char* text, uint8_t columns) {
+  Line line;
+  if (columns == 0) {
+    columns = 1;
+  }
+
+  uint8_t lastSpace = 0;  // where the last space in the line is; 0: none yet
+  uint8_t i = 0;
+  for (;; i++) {
+    const char c = (char)pgm_read_byte(text + i);
+    if (c == '\0') {
+      line.length = i;
+      line.next = i;
+      return line;
+    }
+    if (c == '\n') {
+      line.length = i;
+      line.next = (uint8_t)(i + 1);
+      return line;
+    }
+    if (i == columns) {
+      break;  // this character does not fit any more
+    }
+    if (c == ' ') {
+      lastSpace = i;
+    }
+  }
+
+  // The line is full, and text[i] is the first character that does not fit.
+  if ((char)pgm_read_byte(text + i) == ' ') {
+    line.length = i;  // the line ends with a whole word
+  } else if (lastSpace > 0) {
+    line.length = lastSpace;  // go back to the end of the last whole word
+  } else {
+    line.length = i;  // one word, longer than the line: cut it
+    line.next = i;
+    return line;
+  }
+
+  // Not printed: the spaces before the break, and those after it.
+  while (line.length > 0 && (char)pgm_read_byte(text + line.length - 1) == ' ') {
+    line.length--;
+  }
+  uint8_t next = line.length;
+  while ((char)pgm_read_byte(text + next) == ' ') {
+    next++;
+  }
+  line.next = next;
+  return line;
+}
+
+}  // namespace TextWrap
+
+#endif  // TEXT_WRAP_H

@@ -77,7 +77,7 @@ class RAMTestSuiteConsole : public ConsoleScreen {
   // Defined in the .cpp.
   struct Io;
 
-  static void _passLabel(const RamTests::Pass& pass, char* out);
+  static void _passLabel(const RamTests::Pass& pass, bool compact, char* out);
   RamTests::Result _runPass(uint8_t index, uint16_t start, uint16_t length);
 
   // The run in progress, set by _runAndEvaluate().

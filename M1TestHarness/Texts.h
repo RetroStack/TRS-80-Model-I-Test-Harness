@@ -37,6 +37,15 @@ const __FlashStringHelper* outcomeWord(TestOutcome outcome);
 
 }  // namespace Text
 
+// Prints a text of any length on a console, broken into lines between its
+// words for the width of this display (TextWrap.h). The text ends with a
+// line break. It must begin at the start of a line; `indent` spaces are put
+// in front of every line of it.
+//
+// For every sentence that is longer than the narrowest panel is wide: 21
+// characters. A sentence split by hand into println() calls fits one width.
+void printWrapped(ConsoleScreen& console, const __FlashStringHelper* text, uint8_t indent = 0);
+
 // The line a result is announced with, in the ink of the outcome:
 //   === RESULT: FAIL ===
 // The console is left with the ink for body text.

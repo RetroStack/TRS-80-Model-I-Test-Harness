@@ -25,11 +25,25 @@ void WelcomeConsole::loop() {
   autoForwardIfDue(_autoForward, *this, BUTTON_SELECT);  // may delete this screen: keep it last
 }
 
-// One page on a 320 x 240 panel: a heading and 17 lines.
+// One page on a 320 x 240 panel: a heading and at most 17 lines. On a panel
+// 128 pixels high or lower - six lines of 21 characters - only what the
+// operator has to know to go on.
 void WelcomeConsole::_executeOnce() {
-  static_assert(BOOT_AUTO_FORWARD_MS == 5000, "the text below says 5 seconds");
+  static_assert(BOOT_AUTO_FORWARD_MS == 5000, "the texts below say 5 seconds");
 
   cls();
+  if (isSmallDisplay()) {
+    setInk(*this, Ink::TEXT);
+    print(F("Test Harness "));
+    println(reinterpret_cast<const __FlashStringHelper*>(GlobalsClass::VERSION));
+    setInk(*this, Ink::WARN);
+    printWrapped(*this, F("Tests overwrite the Model I's memory."));
+    setInk(*this, Ink::PROMPT);
+    printWrapped(*this, F("Bus check in 5 s, or on a button. MENU: main menu."));
+    _autoForward.arm(millis(), BOOT_AUTO_FORWARD_MS);
+    return;
+  }
+
   setInk(*this, Ink::GREEN);
   setTextSize(2);
   println(F("TRS-80 Model I"));
@@ -39,26 +53,24 @@ void WelcomeConsole::_executeOnce() {
   print(F("Test Harness "));
   println(reinterpret_cast<const __FlashStringHelper*>(GlobalsClass::VERSION));
   println();
-  println(F("Tests the Model I through its edge"));
-  println(F("connector, one feature at a time."));
+  printWrapped(*this, F("Tests the Model I through its edge connector, one feature at a time."));
   println();
 
   setInk(*this, Ink::WARN);
-  println(F("Tests overwrite the Model I's memory."));
-  println(powerCycleNotice());
+  printWrapped(*this, F("Tests overwrite the Model I's memory."));
+  printWrapped(*this, powerCycleNotice());
   println();
 
   // What happens next, and that it needs the operator: the RESET step of
   // the bus check is easy to miss when it comes as a surprise.
   setInk(*this, Ink::TEXT);
-  println(F("Next is the bus check. It takes the"));
-  println(F("Model I's bus and asks you to press"));
-  println(F("RESET on the Model I."));
+  printWrapped(*this, F("Next is the bus check. It takes the Model I's bus and asks you to press "
+                        "RESET on the Model I."));
   println();
 
   setInk(*this, Ink::PROMPT);
-  println(F("It starts in 5 seconds, or on a button."));
-  println(F("MENU: main menu, without the check."));
+  printWrapped(*this, F("It starts in 5 seconds, or on a button."));
+  printWrapped(*this, F("MENU: main menu, without the check."));
   println();
 
   setInk(*this, Ink::TEXT);

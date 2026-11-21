@@ -30,9 +30,12 @@
 // How long a boot screen waits before it continues by itself.
 const unsigned long BOOT_AUTO_FORWARD_MS = 5000;
 
-// The notification that announces it. Defined in globals.cpp, where it is
-// checked against the duration above.
-const __FlashStringHelper* autoForwardNotice();
+// Tells the operator that the screen continues by itself: as a notification,
+// or - on the panels that do not draw notifications - as a line of the
+// console. Defined in globals.cpp, where the text is checked against the
+// duration above.
+class ConsoleScreen;
+void announceAutoForward(ConsoleScreen& console);
 
 // Switches to the screen's "continue" target when the timer is due. That
 // target is whatever a press of `button` leads to, so the automatic and the

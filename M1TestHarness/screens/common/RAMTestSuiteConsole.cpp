@@ -136,12 +136,12 @@ void RAMTestSuiteConsole::_beginIntro() {
 void RAMTestSuiteConsole::_printStartPrompt(const __FlashStringHelper* overwrites) {
   setInk(*this, Ink::WARN);
   println(overwrites);
-  println(powerCycleNotice());
+  printWrapped(*this, powerCycleNotice());
   println();
 
   setInk(*this, Ink::PROMPT);
-  println(F("Press RIGHT to start, MENU to go back."));
-  println(F("While it runs: hold MENU to stop."));
+  printWrapped(*this,
+               F("Press RIGHT to start, MENU to go back. While it runs: hold MENU to stop."));
   setInk(*this, Ink::TEXT);
 }
 
@@ -187,6 +187,15 @@ const char RAM_ALGORITHM_NAMES[RamTests::ALGORITHM_COUNT][RAM_ALGORITHM_NAME_SIZ
     "March LA",       "Read Destructive", "Address Uniqueness", "Retention",
 };
 
+// The same for a panel that shows 21 characters to the line: with the dots
+// and the result, a pass is still one line there.
+const uint8_t RAM_ALGORITHM_SHORT_NAME_SIZE = 9;
+const char
+    RAM_ALGORITHM_SHORT_NAMES[RamTests::ALGORITHM_COUNT][RAM_ALGORITHM_SHORT_NAME_SIZE] PROGMEM = {
+        "RepWrite", "RepRead", "Checker", "Walk1",   "Walk0",   "MarchC-",
+        "MovInv",   "MarchSS", "MarchLA", "RdDestr", "AddrUnq", "Reten",
+};
+
 // Room for the longest label of a pass, "Read Destructive 0xAA x5", and its
 // end.
 const uint8_t RAM_PASS_LABEL_SIZE = RAM_ALGORITHM_NAME_SIZE + 9;
@@ -200,22 +209,37 @@ const uint8_t RAM_PASS_LABEL_SIZE = RAM_ALGORITHM_NAME_SIZE + 9;
 //
 // `out` gets the label; it must hold RAM_PASS_LABEL_SIZE characters. The
 // console and the log both print it from there.
-void RAMTestSuiteConsole::_passLabel(const RamTests::Pass& pass, char* out) {
-  strcpy_P(out, RAM_ALGORITHM_NAMES[(uint8_t)pass.algorithm]);
+//
+// compact: for a panel 21 characters wide, "RdDestr AA" - a short name, and
+// the pattern without what goes without saying.
+void RAMTestSuiteConsole::_passLabel(const RamTests::Pass& pass, bool compact, char* out) {
+  if (compact) {
+    strcpy_P(out, RAM_ALGORITHM_SHORT_NAMES[(uint8_t)pass.algorithm]);
+  } else {
+    strcpy_P(out, RAM_ALGORITHM_NAMES[(uint8_t)pass.algorithm]);
+  }
   char* end = out + strlen(out);
   switch (pass.algorithm) {
     case RamTests::Algorithm::REPEATED_WRITE:
     case RamTests::Algorithm::REPEATED_READ:
     case RamTests::Algorithm::CHECKERBOARD:
-      strcpy_P(end, pass.argument != 0 ? PSTR(" normal") : PSTR(" inverted"));
+      if (compact) {
+        strcpy_P(end, pass.argument != 0 ? PSTR(" n") : PSTR(" i"));
+      } else {
+        strcpy_P(end, pass.argument != 0 ? PSTR(" normal") : PSTR(" inverted"));
+      }
       break;
     case RamTests::Algorithm::READ_DESTRUCTIVE:
-      snprintf_P(end, 10, PSTR(" 0x%02X x%u"), pass.argument, RamTests::READ_DESTRUCTIVE_READS);
+      if (compact) {
+        snprintf_P(end, 10, PSTR(" %02X"), pass.argument);
+      } else {
+        snprintf_P(end, 10, PSTR(" 0x%02X x%u"), pass.argument, RamTests::READ_DESTRUCTIVE_READS);
+      }
       break;
     case RamTests::Algorithm::MOVING_INVERSION:
     case RamTests::Algorithm::ADDRESS_UNIQUENESS:
     case RamTests::Algorithm::RETENTION:
-      snprintf_P(end, 10, PSTR(" 0x%02X"), pass.argument);
+      snprintf_P(end, 10, compact ? PSTR(" %02X") : PSTR(" 0x%02X"), pass.argument);
       break;
     default:
       break;
@@ -224,12 +248,14 @@ void RAMTestSuiteConsole::_passLabel(const RamTests::Pass& pass, char* out) {
 
 // One pass of the suite (RamTests::PASSES) on the range.
 RamTests::Result RAMTestSuiteConsole::_runPass(uint8_t index, uint16_t start, uint16_t length) {
+  // The console shows the label that fits it; the log always the full one.
   char label[RAM_PASS_LABEL_SIZE];
-  _passLabel(RamTests::passAt(index), label);
+  _passLabel(RamTests::passAt(index), isSmallDisplay(), label);
   setInk(*this, Ink::STEP);
   print(label);
   print(' ');
   setInk(*this, Ink::TEXT);
+  _passLabel(RamTests::passAt(index), false, label);
 
   Io io(*this);
   const RamTests::Result result = RamTests::runPass(io, index, start, length);
@@ -334,9 +360,9 @@ void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLeng
     print(F("Wrong reads until then: "));
     println(totalErrorsOverall);
     setInk(*this, Ink::WARN);
-    println(powerCycleNotice());
+    printWrapped(*this, powerCycleNotice());
     setInk(*this, Ink::TEXT);
-    println(Text::pressMenuForBack());
+    printWrapped(*this, Text::pressMenuForBack());
     StatusLed::show(TestOutcome::INCONCLUSIVE);
     Globals.logger.warnF(F("%S: RESULT ABORTED pass=%u errors=%lu ms=%lu"), _tag, pass,
                          (unsigned long)totalErrorsOverall, elapsedMs);
@@ -429,18 +455,17 @@ void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLeng
     println();
     if (everyBitWrong) {
       // Eight chips do not fail together. What they share does.
-      println(F("Every bit has errors: is the Model I"));
-      println(F("on, the connector seated? Then the"));
-      println(F("address lines, RAS*, CAS* and MUX."));
+      printWrapped(*this, F("Every bit has errors: is the Model I on, the connector seated? Then "
+                            "the address lines, RAS*, CAS* and MUX."));
     } else {
-      println(F("Check the ICs with a count above."));
+      printWrapped(*this, F("Check the ICs with a count above."));
     }
   }
 
   setInk(*this, Ink::WARN);
-  println(powerCycleNotice());
+  printWrapped(*this, powerCycleNotice());
   setInk(*this, Ink::TEXT);
-  println(Text::pressMenuForBack());
+  printWrapped(*this, Text::pressMenuForBack());
 
   StatusLed::show(outcome);
 

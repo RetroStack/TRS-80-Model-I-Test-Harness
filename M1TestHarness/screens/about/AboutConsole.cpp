@@ -84,7 +84,7 @@ void AboutConsole::_executeOnce() {
   println(F("%"));
 
   println();
-  println(Text::pressForMainMenu());
+  printWrapped(*this, Text::pressForMainMenu());
 }
 
 Screen* AboutConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
