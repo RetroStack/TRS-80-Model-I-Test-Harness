@@ -450,6 +450,11 @@ chars". That makes the menu the cheapest place to settle the timing question bef
 RS-232 work depends on it. For reference, the bit the menu depends on is D6 of port
 `0xFF`, which reads 1 in 64-column mode - the inverse of the bit 3 that was written.
 
+The menu does not depend on that read. It switches from the mode it wrote last, shows what
+the port reads afterwards, and logs both: `Video: character mode 32 set, port reads 32`. A
+line that says `but port reads` is a warning, and it is the evidence that the read is not
+settled on that machine.
+
 For every other port this is unproven code on the critical path. **A perfectly good board
 can look dead.** Verify the settle timing before concluding a port test failure is a
 hardware fault.

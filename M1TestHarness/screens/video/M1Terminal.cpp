@@ -268,6 +268,7 @@ M1Terminal::M1Terminal() : ContentScreen() {
   // One interval in the past, so that the first load is not delayed.
   _model1VideoLoadTime = millis() - TERM_RELOAD_INTERVAL_MS;
   _redrawIndex = NO_REDRAW;
+  _unflushed = false;
 
   // Set initial content area (uninitialized)
   _contentLeft = 0;
@@ -383,9 +384,11 @@ void M1Terminal::_updatePixelLine(Adafruit_GFX &gfx, uint8_t currentPixelLine,
   }
 }
 
-void M1Terminal::_updateNext() {
+bool M1Terminal::_updateNext() {
   if (!isActive())
-    return;
+    return false;
+
+  bool drawn = false;
 
   // Check if character needs updating (changed or during redraw)
   if (_redrawIndex != NO_REDRAW ||
@@ -401,6 +404,7 @@ void M1Terminal::_updateNext() {
         terminalY >= -TERM_CHAR_FULL_HEIGHT && terminalY < (int16_t)_contentHeight) {
       _updateXY(terminalX, terminalY, _bufferedVidMem[_currentUpdateIndex],
                 _writtenVidMem[_currentUpdateIndex]);
+      drawn = true;
     }
 
     // Update shadow buffer to reflect rendered state
@@ -427,6 +431,7 @@ void M1Terminal::_updateNext() {
   if (_currentUpdateIndex == _redrawIndex) {
     _redrawIndex = NO_REDRAW;
   }
+  return drawn;
 }
 
 // Every pixel is written from here until the sweep is back at this position.
@@ -519,9 +524,19 @@ void M1Terminal::loop() {
     }
   }
 
-  // One character per pass. The flush is for buffered displays.
-  _updateNext();
-  M1Shield.display();
+  // One character per pass.
+  if (_updateNext()) {
+    _unflushed = true;
+  }
+
+  // A buffered display (the OLED panels) shows nothing until it is sent its
+  // whole frame, which takes far longer than drawing a character. Once per
+  // sweep, and only when the sweep drew something: sent after every
+  // character, a sweep took 1,024 frames.
+  if (_currentUpdateIndex == 0 && _unflushed) {
+    M1Shield.display();
+    _unflushed = false;
+  }
 }
 
 void M1Terminal::_drawContent() {
@@ -543,11 +558,17 @@ void M1Terminal::_drawContent() {
     return;
   }
 
-  // Nothing has been read yet.
+  // Nothing has been read yet: say whether that is still to come or was
+  // refused. Small text where the large would not fit.
+  const __FlashStringHelper *text = _busRefused ? busRefusedText() : F("Reading VRAM...");
+  const uint16_t length = strlen_P((PGM_P)text);
+  const uint8_t size = (length * 12 <= width) ? 2 : 1;
   gfx.setTextColor(M1Shield.convertColor(NO_DATA_COLOR_FG));
-  gfx.setTextSize(2);
-  gfx.setCursor((width - 130) / 2, (height - 5) / 2);
-  gfx.print(F("No Content"));
+  gfx.setTextSize(size);
+  gfx.setCursor(MirrorView::centred(left, width, length * 6 * size),
+                MirrorView::centred(top, height, 8 * size));
+  gfx.print(text);
+  gfx.setTextSize(1);
 }
 
 Screen *M1Terminal::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {

@@ -40,6 +40,32 @@ void test_the_last_column_can_be_scrolled_into_view() {
   TEST_ASSERT_EQUAL_UINT8(0, MirrorView::maxColumnOffset(79));
 }
 
+void test_the_bottom_row_can_be_scrolled_into_view() {
+  // The vertical range used to end one row early: with 14 of 16 rows visible
+  // the view could move down by one row, and row 15 was never shown.
+  for (uint8_t visible = 1; visible <= 16; visible++) {
+    const uint8_t maxOffset = MirrorView::maxRowOffset(visible);
+    TEST_ASSERT_EQUAL_UINT8(MirrorView::ROWS, (uint8_t)(maxOffset + visible));
+  }
+  TEST_ASSERT_EQUAL_UINT8(2, MirrorView::maxRowOffset(14));
+  // A display taller than the screen does not scroll.
+  TEST_ASSERT_EQUAL_UINT8(0, MirrorView::maxRowOffset(20));
+}
+
+void test_a_box_is_centred_in_its_area() {
+  // "Reading VRAM..." at text size 2 is 180 pixels wide.
+  TEST_ASSERT_EQUAL_INT16(3 + (474 - 180) / 2, MirrorView::centred(3, 474, 180));
+  TEST_ASSERT_EQUAL_INT16(40 + (250 - 16) / 2, MirrorView::centred(40, 250, 16));
+  TEST_ASSERT_EQUAL_INT16(0, MirrorView::centred(0, 180, 180));
+}
+
+void test_a_box_larger_than_its_area_starts_where_the_area_starts() {
+  // In unsigned 16-bit arithmetic 126 - 180 is 65,482, and half of that put
+  // the text 32,000 pixels to the right of a 128 pixel display.
+  TEST_ASSERT_EQUAL_INT16(1, MirrorView::centred(1, 126, 180));
+  TEST_ASSERT_EQUAL_INT16(20, MirrorView::centred(20, 8, 16));
+}
+
 void test_a_step_back_stops_at_the_start() {
   TEST_ASSERT_EQUAL_UINT8(5, MirrorView::stepBack(20, 15));
   TEST_ASSERT_EQUAL_UINT8(0, MirrorView::stepBack(15, 15));
@@ -81,6 +107,9 @@ int main(int, char**) {
   RUN_TEST(test_whole_characters_that_fit);
   RUN_TEST(test_one_press_moves_far_on_a_large_display_and_less_on_a_small_one);
   RUN_TEST(test_the_last_column_can_be_scrolled_into_view);
+  RUN_TEST(test_the_bottom_row_can_be_scrolled_into_view);
+  RUN_TEST(test_a_box_is_centred_in_its_area);
+  RUN_TEST(test_a_box_larger_than_its_area_starts_where_the_area_starts);
   RUN_TEST(test_a_step_back_stops_at_the_start);
   RUN_TEST(test_a_step_forward_stops_at_the_largest_offset);
   RUN_TEST(test_stepping_forward_and_back_stays_in_range);

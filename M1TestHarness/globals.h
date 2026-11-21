@@ -36,10 +36,20 @@ enum class BoardRevision : uint8_t {
   REV_TEC_50 = 9,
 };
 
+// Two settings of the Model I's video circuit that the harness can write: the
+// character generator and the number of characters per line. These are the
+// values the harness wrote last, not measurements. The character generator
+// cannot be read back at all, a program on the Model I can change either,
+// and a power cycle of the Model I resets both.
+enum class CharGen : uint8_t { UNKNOWN, A, B };
+enum class CharMode : uint8_t { UNKNOWN, CHARS_32, CHARS_64 };
+
 class GlobalsClass {
  private:
   BoardRevision boardRevision;
   bool hasLowerCaseMod;
+  CharGen charGenWritten;
+  CharMode charModeWritten;
   uint16_t dramSizeKB;
   uint16_t detectedDRAMSizeKB;  // Store originally detected DRAM size
 
@@ -68,6 +78,12 @@ class GlobalsClass {
 
   bool getHasLowerCaseMod() const;
   void setHasLowerCaseMod(bool hasLowerCase);
+
+  // What the harness wrote last; UNKNOWN until it has written.
+  CharGen getCharGenWritten() const;
+  void setCharGenWritten(CharGen charGen);
+  CharMode getCharModeWritten() const;
+  void setCharModeWritten(CharMode charMode);
 
   uint16_t getDRAMSizeKB() const;
   void setDRAMSizeKB(uint16_t sizeKB);

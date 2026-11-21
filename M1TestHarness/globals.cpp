@@ -39,6 +39,8 @@ const __FlashStringHelper* busRefusedText() {
 GlobalsClass::GlobalsClass()
     : boardRevision(BoardRevision::UNKNOWN),
       hasLowerCaseMod(false),
+      charGenWritten(CharGen::UNKNOWN),
+      charModeWritten(CharMode::UNKNOWN),
       dramSizeKB(0),
       detectedDRAMSizeKB(0) {}
 
@@ -92,6 +94,22 @@ bool GlobalsClass::getHasLowerCaseMod() const {
 
 void GlobalsClass::setHasLowerCaseMod(bool hasLowerCase) {
   hasLowerCaseMod = hasLowerCase;
+}
+
+CharGen GlobalsClass::getCharGenWritten() const {
+  return charGenWritten;
+}
+
+void GlobalsClass::setCharGenWritten(CharGen charGen) {
+  charGenWritten = charGen;
+}
+
+CharMode GlobalsClass::getCharModeWritten() const {
+  return charModeWritten;
+}
+
+void GlobalsClass::setCharModeWritten(CharMode charMode) {
+  charModeWritten = charMode;
 }
 
 uint16_t GlobalsClass::getDRAMSizeKB() const {

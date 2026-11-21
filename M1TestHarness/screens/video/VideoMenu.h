@@ -5,12 +5,10 @@
 
 class VideoMenu : public MenuScreen {
  private:
-  // Which character generator was selected last. It cannot be read back from
-  // the machine, so it is unknown until this menu has selected one.
-  enum class CharGen : uint8_t { UNKNOWN, A, B };
-  CharGen _charGen;
-  bool _is64CharMode;      // Track current character mode state
-  bool _hasLowerCaseMod;   // Track current lower-case mod state
+  // The character mode as port 0xFF last read. It is read when the menu
+  // opens and after a toggle, and shown from here in between: reading it
+  // takes the bus. The other two settings are kept in Globals.
+  bool _is64CharMode;
 
  public:
   VideoMenu();

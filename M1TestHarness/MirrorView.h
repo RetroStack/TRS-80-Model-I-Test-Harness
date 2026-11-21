@@ -35,13 +35,14 @@ inline uint8_t rowStep(uint8_t visibleRows) {
   return visibleRows >= 12 ? 10 : 3;
 }
 
-// The largest offset of the view.
+// The largest offset of the view: with it, the last column or row of the
+// Model I's screen is the last one shown.
 inline uint8_t maxColumnOffset(uint8_t visibleColumns) {
   return COLUMNS > visibleColumns ? (uint8_t)(COLUMNS - visibleColumns) : 0;
 }
 
 inline uint8_t maxRowOffset(uint8_t visibleRows) {
-  return ROWS > visibleRows ? (uint8_t)((ROWS - visibleRows) - 1) : 0;
+  return ROWS > visibleRows ? (uint8_t)(ROWS - visibleRows) : 0;
 }
 
 // One step toward the start: never below 0.
@@ -52,6 +53,13 @@ inline uint8_t stepBack(uint8_t offset, uint8_t step) {
 // One step toward the end: never past maxOffset.
 inline uint8_t stepForward(uint8_t offset, uint8_t step, uint8_t maxOffset) {
   return (uint16_t)offset + step <= maxOffset ? (uint8_t)(offset + step) : maxOffset;
+}
+
+// Where a box of `box` pixels starts when it is centred in an area that
+// begins at `start` and is `size` pixels long. A box larger than the area
+// starts where the area starts.
+inline int16_t centred(uint16_t start, uint16_t size, uint16_t box) {
+  return (int16_t)(size > box ? start + (size - box) / 2 : start);
 }
 
 }  // namespace MirrorView

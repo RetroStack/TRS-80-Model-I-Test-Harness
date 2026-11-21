@@ -59,6 +59,10 @@ class M1Terminal : public ContentScreen {
   bool _busRefused;                    // the last load found the bus taken; see _loadFromModel1()
   unsigned long _model1VideoLoadTime;  // millis() of the last load attempt
 
+  // Something was drawn in this sweep that a buffered display has not been
+  // told about yet. See loop().
+  bool _unflushed;
+
   // A full redraw is a sweep in which every pixel is written. It ends when
   // the sweep is back at this index; NO_REDRAW when none is in progress.
   static const int NO_REDRAW = -1;
@@ -92,11 +96,12 @@ class M1Terminal : public ContentScreen {
 
  protected:
   // The next character of the sweep: drawn if it has changed, or if a full
-  // redraw is in progress.
-  void _updateNext();
+  // redraw is in progress. Returns whether it was drawn.
+  bool _updateNext();
 
-  // Clears the content area and starts a full redraw; before the first load,
-  // a placeholder. The characters themselves are drawn by loop().
+  // Clears the content area and starts a full redraw. Until video RAM has
+  // been read there is nothing to draw, and the area says why. The
+  // characters themselves are drawn by loop().
   void _drawContent() override;
 
   // Starts a full redraw.
@@ -116,7 +121,8 @@ class M1Terminal : public ContentScreen {
  public:
   M1Terminal();
 
-  // Loads video RAM when a load is due, then draws one character.
+  // Loads video RAM when a load is due, then draws one character. A buffered
+  // display is updated once per sweep.
   void loop() override;
 
   // MENU: back to the Video menu.

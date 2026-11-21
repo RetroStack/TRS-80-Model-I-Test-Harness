@@ -10,6 +10,15 @@
 #include "../../../memory_map.h"
 #include "../VideoMenu.h"
 
+namespace {
+
+// What the screens "White", "Black", "All @" and "All 1st Char" fill video
+// RAM with, in the order of their menu items: a full graphics block, a
+// space, and the characters with the codes 0x40 and 0x00.
+const uint8_t TEST_SCREEN_FILL[] PROGMEM = {0xFF, 0x20, 0x40, 0x00};
+
+}  // namespace
+
 VideoTestScreensMenu::VideoTestScreensMenu() : MenuScreen() {
   setTitleF(F("Test Screens"));
 
@@ -20,6 +29,8 @@ VideoTestScreensMenu::VideoTestScreensMenu() : MenuScreen() {
   static_assert(countOf(menuItems) == ITEM_COUNT, "menu items and Item enum differ");
   setMenuItemsF(menuItems, countOf(menuItems));
 
+  static_assert(ITEM_ALL_FIRST_CHAR - ITEM_WHITE + 1 == countOf(TEST_SCREEN_FILL),
+                "one fill character for each of the four filled screens");
 }
 
 Screen *VideoTestScreensMenu::_getSelectedMenuItemScreen(int index) {
@@ -37,11 +48,10 @@ Screen *VideoTestScreensMenu::_getSelectedMenuItemScreen(int index) {
   }
   Globals.logger.infoF(F("Test signal activated for character mode toggle"));
 
-  uint16_t videoAddress;
   switch (index) {
     case ITEM_ALL_CHARACTERS: {  // All Characters
 
-      videoAddress = Globals.video.getAddress(0, 0);
+      const uint16_t videoAddress = Globals.video.getAddress(0, 0);
       for (uint16_t i = 0; i < MemoryMap::VIDEO_RAM_BYTES; i++) {
         Model1.writeMemory(videoAddress + i, i & 0xFF);  // Fill VRAM with test pattern
       }
@@ -55,44 +65,25 @@ Screen *VideoTestScreensMenu::_getSelectedMenuItemScreen(int index) {
         Model1.writeMemory(Globals.video.getAddress(i, 0), 0xFF);
         Model1.writeMemory(Globals.video.getAddress(i, 15), 0xFF);
       }
+      // The right edge is two columns wide. In 32-character mode the Model I
+      // shows only the even columns, so a border in column 63 alone would not
+      // be displayed and the frame would look open on the right.
       for (uint16_t i = 1; i < 15; i++) {
         Model1.writeMemory(Globals.video.getAddress(0, i), 0xFF);
+        Model1.writeMemory(Globals.video.getAddress(62, i), 0xFF);
         Model1.writeMemory(Globals.video.getAddress(63, i), 0xFF);
       }
       break;
     }
 
-    case ITEM_WHITE: {  // White
-      uint16_t address = Globals.video.getAddress(0, 0);
-      for (uint16_t i = 0; i < MemoryMap::VIDEO_RAM_BYTES; i++) {
-        Model1.writeMemory(address + i, 0xFF);
-      }
+    case ITEM_WHITE:
+    case ITEM_BLACK:
+    case ITEM_ALL_AT:
+    case ITEM_ALL_FIRST_CHAR:
+      // The whole screen filled with one character.
+      Model1.fillMemory(pgm_read_byte(&TEST_SCREEN_FILL[index - ITEM_WHITE]),
+                        Globals.video.getAddress(0, 0), MemoryMap::VIDEO_RAM_BYTES);
       break;
-    }
-
-    case ITEM_BLACK: {  // Black
-      uint16_t address = Globals.video.getAddress(0, 0);
-      for (uint16_t i = 0; i < MemoryMap::VIDEO_RAM_BYTES; i++) {
-        Model1.writeMemory(address + i, 0x20);
-      }
-      break;
-    }
-
-    case ITEM_ALL_AT: {  // All @
-      uint16_t address = Globals.video.getAddress(0, 0);
-      for (uint16_t i = 0; i < MemoryMap::VIDEO_RAM_BYTES; i++) {
-        Model1.writeMemory(address + i, 0x40);
-      }
-      break;
-    }
-
-    case ITEM_ALL_FIRST_CHAR: {  // All 1st Char
-      uint16_t address = Globals.video.getAddress(0, 0);
-      for (uint16_t i = 0; i < MemoryMap::VIDEO_RAM_BYTES; i++) {
-        Model1.writeMemory(address + i, 0x00);
-      }
-      break;
-    }
   }
 
   // Deactivate test signal after operation

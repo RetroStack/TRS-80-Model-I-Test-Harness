@@ -23,10 +23,7 @@ VideoMenu::VideoMenu() : MenuScreen() {
   static_assert(countOf(menuItems) == ITEM_COUNT, "menu items and Item enum differ");
   setMenuItemsF(menuItems, countOf(menuItems));
 
-  _charGen = CharGen::UNKNOWN;
-  _is64CharMode =
-      true;  // Initialize to 64-character mode (default assumption; will be set when opened)
-  _hasLowerCaseMod = false;  // Initialize to false; will be read from globals when opened
+  _is64CharMode = true;  // the power-on mode, until open() has read the port
 }
 
 bool VideoMenu::open() {
@@ -38,9 +35,6 @@ bool VideoMenu::open() {
     _is64CharMode = Globals.cassette.is64CharacterMode();
     bus.release();
   }
-
-  // Read and store the current lower-case mod state from globals
-  _hasLowerCaseMod = Globals.getHasLowerCaseMod();
 
   // Call parent implementation
   const bool result = MenuScreen::open();
@@ -88,16 +82,18 @@ const __FlashStringHelper *VideoMenu::_getMenuItemConfigValueF(uint8_t index) {
   switch (index) {
     case ITEM_CHARACTER_MODE:  // Character Mode
       return _is64CharMode ? F("64 chars") : F("32 chars");
-    case ITEM_CHARACTER_GEN:  // Character Gen
-      if (_charGen == CharGen::UNKNOWN) {
-        return F("Unknown");  // If we don't know the state yet
-      } else if (_charGen == CharGen::A) {
-        return F("Gen A");
-      } else {
-        return F("Gen B");
+    case ITEM_CHARACTER_GEN:  // the last one this menu selected; it cannot be read back
+      switch (Globals.getCharGenWritten()) {
+        case CharGen::A:
+          return F("Gen A");
+        case CharGen::B:
+          return F("Gen B");
+        case CharGen::UNKNOWN:
+          break;
       }
+      return F("Unknown");
     case ITEM_LOWER_CASE_MOD:  // Lower-case Mod
-      return _hasLowerCaseMod ? F("Enabled") : F("Disabled");
+      return Globals.getHasLowerCaseMod() ? F("Enabled") : F("Disabled");
   }
   return nullptr;  // No config value for other indices
 }
@@ -111,27 +107,37 @@ void VideoMenu::toggleCharacterMode() {
     }
     return;
   }
-  Globals.logger.infoF(F("Test signal activated for character mode toggle"));
 
-  // Get latest state
-  _is64CharMode = Globals.cassette.is64CharacterMode();
-
-  if (_is64CharMode) {
-    Globals.logger.infoF(F("Switching to 32-character mode..."));
-    Globals.cassette.set32CharacterMode();
-    Globals.logger.infoF(F("Switched to 32-character mode"));
-  } else {
-    Globals.logger.infoF(F("Switching to 64-character mode..."));
-    Globals.cassette.set64CharacterMode();
-    Globals.logger.infoF(F("Switched to 64-character mode"));
+  // Toggle from the mode this menu wrote last. The port is only asked when
+  // nothing has been written yet: its read-back has no settle time in the
+  // library (docs/constraints.md, section 16), and a port that always read
+  // "64" would make every press switch to 32.
+  bool is64 = Globals.cassette.is64CharacterMode();
+  if (Globals.getCharModeWritten() != CharMode::UNKNOWN) {
+    is64 = Globals.getCharModeWritten() == CharMode::CHARS_64;
   }
+  const bool want64 = !is64;
 
-  // Get latest state
+  if (want64) {
+    Globals.cassette.set64CharacterMode();
+  } else {
+    Globals.cassette.set32CharacterMode();
+  }
+  Globals.setCharModeWritten(want64 ? CharMode::CHARS_64 : CharMode::CHARS_32);
+
+  // What the menu shows is what the port reads now.
   _is64CharMode = Globals.cassette.is64CharacterMode();
-
-  // Deactivate test signal after operation
   bus.release();
-  Globals.logger.infoF(F("Test signal deactivated after character mode toggle"));
+
+  // One line, after the fact. A read-back that differs from what was written
+  // is the evidence that settles the timing question, so it is a warning.
+  if (_is64CharMode == want64) {
+    Globals.logger.infoF(F("Video: character mode %u set, port reads %u"), want64 ? 64 : 32,
+                         _is64CharMode ? 64 : 32);
+  } else {
+    Globals.logger.warnF(F("Video: character mode %u set, but port reads %u"), want64 ? 64 : 32,
+                         _is64CharMode ? 64 : 32);
+  }
 
   // Redraw the menu to show updated config value
   refreshMenu();
@@ -146,41 +152,30 @@ void VideoMenu::toggleCharacterGen() {
     }
     return;
   }
-  Globals.logger.infoF(F("Test signal activated for character generator toggle"));
 
-  if (_charGen == CharGen::UNKNOWN) {
-    Globals.logger.infoF(F("Switching to Character Generator A..."));
-    Globals.cassette.setCharGenA();
-    _charGen = CharGen::A;
-    Globals.logger.infoF(F("Character Generator A selected"));
-  } else {
-    Globals.logger.infoF(F("Switching to Character Generator B..."));
+  // A to B, and anything else - B, or not selected yet - to A.
+  const bool toB = Globals.getCharGenWritten() == CharGen::A;
+  if (toB) {
     Globals.cassette.setCharGenB();
-    _charGen = CharGen::B;
-    Globals.logger.infoF(F("Character Generator B selected"));
+  } else {
+    Globals.cassette.setCharGenA();
   }
-
-  // Deactivate test signal after operation
+  Globals.setCharGenWritten(toB ? CharGen::B : CharGen::A);
   bus.release();
-  Globals.logger.infoF(F("Test signal deactivated after character generator toggle"));
+
+  Globals.logger.infoF(F("Video: character generator %S selected"), toB ? F("B") : F("A"));
 
   // Redraw the menu to show updated config value
   refreshMenu();
 }
 
 void VideoMenu::toggleLowerCaseMod() {
-  // Get current state from globals
-  _hasLowerCaseMod = Globals.getHasLowerCaseMod();
-
-  // Toggle the state
-  _hasLowerCaseMod = !_hasLowerCaseMod;
-
-  // Update globals with new state
-  Globals.setHasLowerCaseMod(_hasLowerCaseMod);
+  const bool hasLowerCaseMod = !Globals.getHasLowerCaseMod();
+  Globals.setHasLowerCaseMod(hasLowerCaseMod);
 
   // Log the change
-  Globals.logger.info(_hasLowerCaseMod ? F("Lower-case mod toggled: Enabled")
-                                       : F("Lower-case mod toggled: Disabled"));
+  Globals.logger.info(hasLowerCaseMod ? F("Lower-case mod toggled: Enabled")
+                                      : F("Lower-case mod toggled: Disabled"));
 
   // Redraw the menu to show updated config value
   refreshMenu();
