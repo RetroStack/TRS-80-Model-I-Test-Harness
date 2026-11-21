@@ -35,7 +35,8 @@ This is a comprehensive test harness for the TRS-80 Model I computer, built usin
 │       ├── *.cpp/h             # Top-level screens (MainMenu, DiagnosticConsole, ...)
 │       ├── about/ advanced/ cassette/ dram/ keyboard/ rom/ video/
 ├── src/main.cpp                # 9-line PlatformIO shim that includes the .ino
-└── include/                    # LEGACY, ORPHANED - not built by either path
+├── test/                       # Host unit tests (pio test -e native)
+└── scripts/                    # check.sh (project rules), size_check.sh (flash/SRAM budget)
 ```
 
 ### Build system: two paths over one source tree
@@ -52,8 +53,9 @@ gives a clean PlatformIO build and an undefined-reference link failure for Ardui
 users only. Because the IDE merges translation units, file-scope names (statics, macros)
 must also be globally unique — prefer an anonymous namespace for screen-local helpers.
 
-`include/` is a legacy tree superseded by the TRS-80 Model I Arduino library. Nothing
-includes it, `build_src_filter` excludes it, and it does not compile. Do not add to it.
+There is no `include/` directory. It used to hold the serial-driven tool this firmware
+replaced and was removed in 1.1.0; do not recreate it. Shared headers live next to the
+`.ino` in `M1TestHarness/`.
 
 ## Coding Standards & Conventions
 

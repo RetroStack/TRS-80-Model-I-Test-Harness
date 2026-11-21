@@ -85,6 +85,10 @@ card use, any CAS or CMD parsing, and any FDC code.
 **Known-dormant code.** The cassette test suite is scaffolded and disabled in its menu: its
 steps exercise CR1/CR2 and the cassette pins but never evaluate a reading, so every step
 prints OK. It needs pass/fail criteria and a safe CR1/CR2 sequence (constraints section 12)
-before it is enabled. `verifyUnifiedCrosstalk()` is implemented but commented out at its call site. The
-`include/` tree is dead and not compiled - but it holds the only RS-232 register decode
-in the repository, which is worth porting rather than deleting.
+before it is enabled. `verifyUnifiedCrosstalk()` is implemented but commented out at its call site.
+
+**Removed in 1.1.0.** The `include/` tree, the serial-driven tool this firmware replaced,
+was dead and not compiled. Its RS-232 register decode is preserved in
+[reference/expansion-interface.md](reference/expansion-interface.md#rs-232-registers), and
+the things only it could do are listed in [`../TODO.md`](../TODO.md). The source is in
+history: `git show 6fbd97b:include/<file>`.
