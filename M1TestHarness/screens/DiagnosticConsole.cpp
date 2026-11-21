@@ -17,6 +17,54 @@ constexpr uint16_t SETTLE_DELAY = 10;
 constexpr uint16_t CONFIRM_DELAY = 1;
 constexpr uint16_t CONFIRM_LOOPS = 200;
 
+// How long a line is driven for one sample of the stuck-low test. A healthy
+// line follows the pin within nanoseconds; this is generous.
+constexpr uint16_t DRIVE_PULSE_US = 5;
+
+// One sample of a suspected fault on one line; true when the sample shows it.
+typedef bool (*FaultSample)(uint8_t line);
+
+// A stuck verdict needs every one of CONFIRM_LOOPS samples, taken
+// CONFIRM_DELAY ms apart, to show the fault. One clean sample clears the line.
+static bool confirmedByEverySample(FaultSample sample, uint8_t line) {
+  for (uint16_t j = 0; j < CONFIRM_LOOPS; j++) {
+    delay(CONFIRM_DELAY);
+    if (!sample(line)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+// Stuck-low samples. The line is driven HIGH only for the few microseconds
+// it takes to read it back, then released. A line that cannot be pulled HIGH
+// is shorted to ground or held low by another driver, and holding the pin
+// HIGH against that for the whole confirmation (about 210 ms per line, at
+// every boot) would keep it at its short-circuit current. Pulsed, the pin is
+// driven for about half a percent of the time and the verdict is the same.
+// Level before direction, so the pin never drives its old latch value.
+static bool dataLineLowWhenDriven(uint8_t line) {
+  const uint8_t mask = (uint8_t)(1 << line);
+  Model1LowLevel::writeDataBus(mask);
+  Model1LowLevel::configWriteDataBus(mask);
+  delayMicroseconds(DRIVE_PULSE_US);
+  const bool low = (Model1LowLevel::readDataBus() & mask) == 0;
+  Model1LowLevel::configWriteDataBus(0x00);
+  Model1LowLevel::writeDataBus(0x00);
+  return low;
+}
+
+static bool addressLineLowWhenDriven(uint8_t line) {
+  const uint16_t mask = (uint16_t)(1UL << line);
+  Model1LowLevel::writeAddressBus(mask);
+  Model1LowLevel::configWriteAddressBus(mask);
+  delayMicroseconds(DRIVE_PULSE_US);
+  const bool low = (Model1LowLevel::readAddressBus() & mask) == 0;
+  Model1LowLevel::configWriteAddressBus(0x0000);
+  Model1LowLevel::writeAddressBus(0x0000);
+  return low;
+}
+
 // A diagnostic needs three outcomes, not two. "The test could not reach a
 // verdict" is different information from "the hardware is good", and
 // collapsing the two is how a timed-out reset-button test used to render as
@@ -136,29 +184,13 @@ static DataBusVerificationResult verifyDataBus() {
   //
   // Drive ONE line at a time. Driving all eight into a line shorted to
   // ground would sink ~40mA per pin, ~320mA total, outside the ATmega2560
-  // absolute maximum.
+  // absolute maximum. Each sample is a short pulse that releases the line
+  // again; see dataLineLowWhenDriven().
   for (uint8_t i = 0; i < 8; i++) {
-    const uint8_t mask = (uint8_t)(1 << i);
-    Model1LowLevel::configWriteDataBus(mask);
-    Model1LowLevel::writeDataBus(mask);
-    delay(SETTLE_DELAY);
-
-    if ((Model1LowLevel::readDataBus() & mask) == 0) {
-      uint16_t bitIssue = 0;
-      for (uint16_t j = 0; j < CONFIRM_LOOPS; j++) {
-        delay(CONFIRM_DELAY);
-        if ((Model1LowLevel::readDataBus() & mask) == 0)
-          bitIssue++;
-      }
-      if (bitIssue >= CONFIRM_LOOPS) {
-        issuesFound = true;
-        bitSet(stuckLow, i);
-      }
+    if (dataLineLowWhenDriven(i) && confirmedByEverySample(dataLineLowWhenDriven, i)) {
+      issuesFound = true;
+      bitSet(stuckLow, i);
     }
-
-    // Release before moving to the next line
-    Model1LowLevel::configWriteDataBus(0x00);
-    Model1LowLevel::writeDataBus(0x00);
   }
 
   // Clean up
@@ -205,28 +237,11 @@ static AddressBusVerificationResult verifyAddressBus() {
 
   // Stuck-low test - drive ONE line at a time. See verifyDataBus() for why:
   // driving all sixteen into a short would be ~640mA.
-  for (uint16_t i = 0; i < 16; i++) {
-    const uint16_t mask = (uint16_t)(1UL << i);
-    Model1LowLevel::configWriteAddressBus(mask);
-    Model1LowLevel::writeAddressBus(mask);
-    delay(SETTLE_DELAY);
-
-    if ((Model1LowLevel::readAddressBus() & mask) == 0) {
-      uint16_t bitIssue = 0;
-      for (uint16_t j = 0; j < CONFIRM_LOOPS; j++) {
-        delay(CONFIRM_DELAY);
-        if ((Model1LowLevel::readAddressBus() & mask) == 0)
-          bitIssue++;
-      }
-      if (bitIssue >= CONFIRM_LOOPS) {
-        issuesFound = true;
-        bitSet(stuckLow, i);
-      }
+  for (uint8_t i = 0; i < 16; i++) {
+    if (addressLineLowWhenDriven(i) && confirmedByEverySample(addressLineLowWhenDriven, i)) {
+      issuesFound = true;
+      bitSet(stuckLow, i);
     }
-
-    // Release before moving to the next line
-    Model1LowLevel::configWriteAddressBus(0x0000);
-    Model1LowLevel::writeAddressBus(0x0000);
   }
 
   // Clean up
@@ -549,9 +564,11 @@ static ControlBusVerificationResult verifyControlBus() {
   // ========== Verify write-only output signals (INT, WAIT) ==========
   // Test by briefly setting them as inputs to check behavior
 
-  // Test INT signal
-  Model1LowLevel::writeINT(LOW);
+  // Test INT signal. Direction before level: written the other way round,
+  // a pin still driving HIGH would pull the line LOW for a moment, which is
+  // an interrupt request to the Z80.
   Model1LowLevel::configWriteINT(INPUT);
+  Model1LowLevel::writeINT(LOW);
   delay(SETTLE_DELAY);
   if (Model1LowLevel::readINT() == LOW) {
     bitSet(bitIssues[0], INDEX_INT);  // INT stuck low
@@ -559,8 +576,8 @@ static ControlBusVerificationResult verifyControlBus() {
   }
 
   // Test WAIT signal
-  Model1LowLevel::writeWAIT(LOW);
   Model1LowLevel::configWriteWAIT(INPUT);
+  Model1LowLevel::writeWAIT(LOW);
   delay(SETTLE_DELAY);
   if (Model1LowLevel::readWAIT() == LOW) {
     bitSet(bitIssues[0], INDEX_WAIT);  // WAIT stuck low
@@ -1024,6 +1041,81 @@ void DiagnosticConsole::_executeOnce() {
   // println(F(" done"));
   // setProgressValue(85);
 
+  // ========== COMPREHENSIVE TEST SIGNAL DEACTIVATION ==========
+  // The bus tests are done, so the bus goes back to the Z80 here - before
+  // everything that waits on the operator. The reset-button test only
+  // reads SYS_RES*, which needs no bus, and with the bus released a press
+  // of RESET restarts the Model I instead of acting on a halted Z80. The
+  // results that follow can wait at a paging prompt for as long as they
+  // like. DRAM is not refreshed while this screen holds the bus.
+  print(F("Deactivating TEST signal..."));
+  Model1LowLevel::configWriteTEST(OUTPUT);
+  Model1LowLevel::writeTEST(HIGH);  // Deactivate TEST signal (release BUSREQ)
+  delay(SETTLE_DELAY);
+  println(F(" done"));
+
+  // TODO: Something isn't working
+  // Verify signal is deactivated
+  // Model1LowLevel::configWriteTEST(INPUT);
+  // Model1LowLevel::writeTEST(LOW);  // No pull-up
+  // delay(SETTLE_DELAY);
+
+  // // Verify TEST signal deactivation with multiple confirmations
+  // bool testDeactivated = false;
+  // uint16_t deactivationConfirms = 0;
+  // for (uint16_t i = 0; i < CONFIRM_LOOPS; i++) {
+  //   delay(CONFIRM_DELAY);
+  //   if (Model1LowLevel::readTEST() == HIGH) {
+  //     deactivationConfirms++;
+  //   }
+  // }
+
+  // if (deactivationConfirms >= (CONFIRM_LOOPS * 0.9)) {
+  //   testDeactivated = true;
+  // }
+
+  // if (!testDeactivated) {
+  //   M1Shield.setLEDColor(COLOR_RED);  // Critical failure
+  //   setTextColor(0xF800, 0x0000);     // Red
+  //   println(F(" FAILED"));
+  //   println(F("ERROR: Cannot deactivate TEST"));
+  //   println(F("signal! The TEST signal is"));
+  //   println(F("stuck active (LOW). This"));
+  //   println(F("prevents normal system"));
+  //   println(F("operation and menu navigation."));
+  //   println(F("The Z80 bus remains under"));
+  //   println(F("external control."));
+  //   println();
+  //   setTextColor(0xFFFF, 0x0000);  // White
+  //   println(F("Possible causes:"));
+  //   println(F("- Short circuit on TEST line"));
+  //   println(F("- GPIO pin stuck low"));
+  //   println(F("- Z80 BUSACK not releasing"));
+  //   println(F("- Hardware fault"));
+  //   println();
+  //   setTextColor(0xF800, 0x0000);  // Red
+  //   println(F("*** SYSTEM HALTED ***"));
+  //   println(F("Fix hardware before retrying"));
+  //   println(F("Test Harness will not work!"));
+  //   println();
+  //   setTextColor(0xFFE0, 0x0000);  // Yellow
+  //   println(F("Press RESET to restart"));
+
+  //   // Block progression - endless loop with pulsing red LED
+  //   // Menu system won't work with TEST stuck active
+  //   while (true) {
+  //     M1Shield.setLEDColor(COLOR_RED);
+  //     delay(500);
+  //     M1Shield.setLEDColor(COLOR_OFF);
+  //     delay(500);
+  //   }
+  // }
+  // println(F(" OK (inactive)"));
+
+  // setTextColor(0x07E0, 0x0000);  // Green
+  // println(F("TEST signal verification"));
+  // println(F("completed successfully."));
+
   print(F("Testing reset button..."));
   setProgressValue(87);                // Starting reset button test
   M1Shield.setLEDColor(COLOR_YELLOW);  // Switch to yellow for reset test
@@ -1298,75 +1390,6 @@ void DiagnosticConsole::_executeOnce() {
     println(F("hardware for problems."));
   }
   println();
-
-  // ========== COMPREHENSIVE TEST SIGNAL DEACTIVATION ==========
-  setTextColor(0x07FF, 0x0000);  // Cyan
-  print(F("Deactivating TEST signal..."));
-  Model1LowLevel::configWriteTEST(OUTPUT);
-  Model1LowLevel::writeTEST(HIGH);  // Deactivate TEST signal (release BUSREQ)
-  delay(SETTLE_DELAY);
-
-  // TODO: Something isn't working
-  // Verify signal is deactivated
-  // Model1LowLevel::configWriteTEST(INPUT);
-  // Model1LowLevel::writeTEST(LOW);  // No pull-up
-  // delay(SETTLE_DELAY);
-
-  // // Verify TEST signal deactivation with multiple confirmations
-  // bool testDeactivated = false;
-  // uint16_t deactivationConfirms = 0;
-  // for (uint16_t i = 0; i < CONFIRM_LOOPS; i++) {
-  //   delay(CONFIRM_DELAY);
-  //   if (Model1LowLevel::readTEST() == HIGH) {
-  //     deactivationConfirms++;
-  //   }
-  // }
-
-  // if (deactivationConfirms >= (CONFIRM_LOOPS * 0.9)) {
-  //   testDeactivated = true;
-  // }
-
-  // if (!testDeactivated) {
-  //   M1Shield.setLEDColor(COLOR_RED);  // Critical failure
-  //   setTextColor(0xF800, 0x0000);     // Red
-  //   println(F(" FAILED"));
-  //   println(F("ERROR: Cannot deactivate TEST"));
-  //   println(F("signal! The TEST signal is"));
-  //   println(F("stuck active (LOW). This"));
-  //   println(F("prevents normal system"));
-  //   println(F("operation and menu navigation."));
-  //   println(F("The Z80 bus remains under"));
-  //   println(F("external control."));
-  //   println();
-  //   setTextColor(0xFFFF, 0x0000);  // White
-  //   println(F("Possible causes:"));
-  //   println(F("- Short circuit on TEST line"));
-  //   println(F("- GPIO pin stuck low"));
-  //   println(F("- Z80 BUSACK not releasing"));
-  //   println(F("- Hardware fault"));
-  //   println();
-  //   setTextColor(0xF800, 0x0000);  // Red
-  //   println(F("*** SYSTEM HALTED ***"));
-  //   println(F("Fix hardware before retrying"));
-  //   println(F("Test Harness will not work!"));
-  //   println();
-  //   setTextColor(0xFFE0, 0x0000);  // Yellow
-  //   println(F("Press RESET to restart"));
-
-  //   // Block progression - endless loop with pulsing red LED
-  //   // Menu system won't work with TEST stuck active
-  //   while (true) {
-  //     M1Shield.setLEDColor(COLOR_RED);
-  //     delay(500);
-  //     M1Shield.setLEDColor(COLOR_OFF);
-  //     delay(500);
-  //   }
-  // }
-  // println(F(" OK (inactive)"));
-
-  // setTextColor(0x07E0, 0x0000);  // Green
-  // println(F("TEST signal verification"));
-  // println(F("completed successfully."));
 
   setProgressValue(100);  // All tests complete
 

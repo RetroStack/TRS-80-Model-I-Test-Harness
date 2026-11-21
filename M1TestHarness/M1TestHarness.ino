@@ -5,6 +5,7 @@
 #define ARDUINO_IDE_COMPILATION
 #endif
 
+#include "./BusScope.h"
 #include "./ScreenFactory.h"
 #include "./globals.h"
 #include "./screens/WelcomeConsole.h"
@@ -68,6 +69,7 @@ void setup() {
   // every TEST-asserted operation ran on unrefreshed DRAM. The retention
   // test failed on healthy hardware as a result.
   Model1.begin(2);
+  releaseSharedLines();  // INT* and WAIT* idle as inputs, see BusScope.h
 
   // Slow the refresh down. The library's default (CTC_TRIGGER = 89, prescaler
   // 1) gives a 90-cycle period against a ~71-cycle ISR - 79% of the CPU, so

@@ -146,7 +146,7 @@ refresh, and three paths do exactly that or switch refresh off on purpose:
 
 | Path | How it holds the bus | For how long |
 | --- | --- | --- |
-| `DiagnosticConsole` | `open()` calls `Model1.end()`; `_executeOnce()` asserts `TEST*` raw | The whole bus check, including up to three 5 s waits for the reset button. **Runs at every boot.** |
+| `DiagnosticConsole` | `open()` calls `Model1.end()`; `_executeOnce()` asserts `TEST*` raw | The data, address and control-line checks, a few seconds. The bus is released before the reset-button wait and the results. **Runs at every boot.** |
 | `AdvancedSignalController` | `begin()` calls `Model1.end()`; `setTestSignalActive()` asserts `TEST*` raw | As long as the operator leaves the test signal on |
 | `CassetteSongPlayerMenu` | Library call, then refresh disarmed deliberately so the ISR does not disturb note timing | One whole song, up to about three minutes |
 
@@ -532,7 +532,8 @@ which with `TEST*` held is almost always (section 15).
 
 **Rule: the harness releases `INT*` and `WAIT*` to input whenever it is not asserting them,
 and asserts them only by driving LOW.** The library re-drives them HIGH in `Model1::begin()`
-and nowhere else, so the release has to follow every `begin()`. `TEST*` has no second driver
+and nowhere else, so the release has to follow every `begin()`: `releaseSharedLines()` in
+`BusScope.h`, called from `setup()` and from `exitLowLevelMode()`. `TEST*` has no second driver
 on the main board or in the Expansion Interface, so its push-pull idle level contends only
 with a faulty line.
 

@@ -38,6 +38,7 @@
 
 #include <Arduino.h>
 #include <Model1.h>
+#include <Model1LowLevel.h>
 
 // Defined in globals.cpp, so that each flash string exists once.
 // One log line: "<who>: TEST* already asserted - bus not acquired".
@@ -83,6 +84,25 @@ class BusScope {
   bool _held;
 };
 
+// INT* and WAIT* are shared lines: each has a pull-up on the Model I, and the
+// Expansion Interface pulls INT* low through open-collector outputs. A device
+// on such a line asserts by pulling low and releases by letting go. The
+// library instead leaves both pins driving HIGH whenever they are idle, which
+// fights the Expansion Interface every time it has an interrupt pending.
+//
+// This puts both pins back to input with their pull-ups off. Model1.begin()
+// is the only library call that drives them, so it has to follow every
+// begin(): the one in setup() and the one in exitLowLevelMode(). TEST* is
+// left as the library drives it; it has no second driver. See
+// docs/constraints.md, section 22.
+inline void releaseSharedLines() {
+  // Direction first, so the pin stops driving before its latch changes.
+  Model1LowLevel::configWriteINT(INPUT);
+  Model1LowLevel::writeINT(LOW);
+  Model1LowLevel::configWriteWAIT(INPUT);
+  Model1LowLevel::writeWAIT(LOW);
+}
+
 // Handing the bus pins to code that drives them directly, and back.
 //
 // The bus diagnostic and the signal generator work on the pins with
@@ -98,6 +118,7 @@ inline void enterLowLevelMode() {
 // section 4: begin(2) is called in setup() and nowhere else.
 inline void exitLowLevelMode() {
   Model1.begin();
+  releaseSharedLines();
 }
 
 #endif  // BUS_SCOPE_H

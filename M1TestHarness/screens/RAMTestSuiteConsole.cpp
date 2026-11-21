@@ -746,6 +746,10 @@ void RAMTestSuiteConsole::runAndEvaluate(uint16_t start, uint32_t requestedLengt
 
   setProgressValue(100);
 
+  // All reads and writes are done: give the bus back before the summary,
+  // which can wait at a paging prompt.
+  bus.release();
+
   cls();
   println(F("--- Summary ---"));
 
@@ -774,8 +778,6 @@ void RAMTestSuiteConsole::runAndEvaluate(uint16_t start, uint32_t requestedLengt
   }
   println(totalErrorsOverall);
   setTextColor(0xFFFF, 0x0000);  // White
-
-  bus.release();
 
   // Final LED status indication based on test results
   if (totalErrorsOverall == 0) {
