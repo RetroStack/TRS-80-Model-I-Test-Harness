@@ -10,7 +10,7 @@
 #include "../common/MemoryViewerConsole.h"
 #include "./M1Terminal.h"
 #include "./VRAMTestSuiteConsole.h"
-#include "./test_screens/VideoTestScreensMenu.h"
+#include "./VideoTestScreensMenu.h"
 
 VideoMenu::VideoMenu() : MenuScreen() {
   setTitleF(F("Video"));

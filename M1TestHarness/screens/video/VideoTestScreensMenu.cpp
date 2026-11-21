@@ -3,12 +3,12 @@
 #include <Arduino.h>
 #include <Model1.h>
 
-#include "../../../BusScope.h"
-#include "../../../CountOf.h"
-#include "../../../ScreenFactory.h"
-#include "../../../globals.h"
-#include "../../../memory_map.h"
-#include "../VideoMenu.h"
+#include "../../BusScope.h"
+#include "../../CountOf.h"
+#include "../../ScreenFactory.h"
+#include "../../globals.h"
+#include "../../memory_map.h"
+#include "./VideoMenu.h"
 
 namespace {
 

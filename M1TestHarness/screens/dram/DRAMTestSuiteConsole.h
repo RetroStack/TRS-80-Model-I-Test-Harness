@@ -1,7 +1,7 @@
 #ifndef DRAM_TEST_SUITE_CONSOLE_H
 #define DRAM_TEST_SUITE_CONSOLE_H
 
-#include "../RAMTestSuiteConsole.h"
+#include "../common/RAMTestSuiteConsole.h"
 
 // The RAM test suite on the Model I's dynamic RAM: from 0x4000, as much as
 // the DRAM menu has set (4 to 48 KB). The first 16 KB are on the main board;

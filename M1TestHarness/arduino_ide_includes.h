@@ -12,47 +12,49 @@
 
 #ifdef ARDUINO_IDE_COMPILATION
 
-// Include all screen implementation files - main level
-#include "./screens/BoardRevisionMenu.cpp"
+// The boot chain and the main menu
 #include "./screens/DiagnosticConsole.cpp"
 #include "./screens/HardwareDetectionConsole.cpp"
 #include "./screens/MainMenu.cpp"
-#include "./screens/RAMTestSuiteConsole.cpp"
 #include "./screens/WelcomeConsole.cpp"
 
-// About screens
+// About
 #include "./screens/about/AboutConsole.cpp"
 
-// Advanced screens
+// Advanced
 #include "./screens/advanced/AdvancedMenu.cpp"
 #include "./screens/advanced/AdvancedSignalController.cpp"
 #include "./screens/advanced/SignalGenerator.cpp"
 #include "./screens/advanced/SignalOscilloscope.cpp"
 
-// Cassette screens
+// Board Revision
+#include "./screens/board/BoardRevisionMenu.cpp"
+
+// Cassette
 #include "./screens/cassette/CassetteMenu.cpp"
 #include "./screens/cassette/CassetteSongData.cpp"
 #include "./screens/cassette/CassetteSongPlayerMenu.cpp"
 #include "./screens/cassette/CassetteTestSuiteConsole.cpp"
 
-// Screens shared by several menus
+// Shared by the screens of several menus
 #include "./screens/common/MemoryViewerConsole.cpp"
+#include "./screens/common/RAMTestSuiteConsole.cpp"
 
-// DRAM screens
+// DRAM
 #include "./screens/dram/DRAMMenu.cpp"
 #include "./screens/dram/DRAMTestSuiteConsole.cpp"
 
-// Keyboard screens
+// Keyboard
 #include "./screens/keyboard/KeyboardTester.cpp"
 
-// ROM screens
+// ROM
 #include "./screens/rom/ROMDetectionConsole.cpp"
 #include "./screens/rom/ROMMenu.cpp"
 
-// Video screens
+// Video
 #include "./screens/video/M1Terminal.cpp"
 #include "./screens/video/VRAMTestSuiteConsole.cpp"
 #include "./screens/video/VideoMenu.cpp"
-#include "./screens/video/test_screens/VideoTestScreensMenu.cpp"
+#include "./screens/video/VideoTestScreensMenu.cpp"
 
 #endif  // ARDUINO_IDE_COMPILATION

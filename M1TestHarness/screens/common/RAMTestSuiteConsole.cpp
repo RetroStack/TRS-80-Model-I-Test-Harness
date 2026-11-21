@@ -3,13 +3,13 @@
 #include <Arduino.h>
 #include <Model1.h>
 
-#include "../BusScope.h"
-#include "../ConsoleStyle.h"
-#include "../CountOf.h"
-#include "../RamTests.h"
-#include "../StatusLed.h"
-#include "../globals.h"
-#include "../memory_map.h"
+#include "../../BusScope.h"
+#include "../../ConsoleStyle.h"
+#include "../../CountOf.h"
+#include "../../RamTests.h"
+#include "../../StatusLed.h"
+#include "../../globals.h"
+#include "../../memory_map.h"
 
 // What the algorithms in RamTests.h run on here: the Model I through the
 // library, one progress dot on the console for every phase, and each wrong

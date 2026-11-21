@@ -1,7 +1,7 @@
 #ifndef VRAM_TEST_SUITE_CONSOLE_H
 #define VRAM_TEST_SUITE_CONSOLE_H
 
-#include "../RAMTestSuiteConsole.h"
+#include "../common/RAMTestSuiteConsole.h"
 
 // The RAM test suite on the Model I's video RAM: 1 KB at 0x3C00, one 1K x 1
 // static RAM chip for each stored bit.

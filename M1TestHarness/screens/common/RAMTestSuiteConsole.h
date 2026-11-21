@@ -3,7 +3,7 @@
 
 #include <ConsoleScreen.h>
 
-#include "../RamTests.h"
+#include "../../RamTests.h"
 
 // The chips of one bank of memory: the board they are on and the IC that holds
 // each data bit, bit 0 first. Tables of these are stored in flash (PROGMEM) and

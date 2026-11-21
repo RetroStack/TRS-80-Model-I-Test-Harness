@@ -2,9 +2,9 @@
 
 #include <Arduino.h>
 
-#include "../ScreenFactory.h"
-#include "../globals.h"
-#include "./MainMenu.h"
+#include "../../ScreenFactory.h"
+#include "../../globals.h"
+#include "../MainMenu.h"
 
 namespace {
 

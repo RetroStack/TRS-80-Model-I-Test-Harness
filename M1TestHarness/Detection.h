@@ -21,7 +21,7 @@
 
 #include <stdint.h>
 
-#include "memory_map.h"
+#include "./memory_map.h"
 
 namespace Detection {
 

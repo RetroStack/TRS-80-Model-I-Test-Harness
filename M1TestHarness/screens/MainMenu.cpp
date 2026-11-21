@@ -5,7 +5,7 @@
 #include "../CountOf.h"
 #include "../ScreenFactory.h"
 #include "../globals.h"
-#include "./BoardRevisionMenu.h"
+#include "./board/BoardRevisionMenu.h"
 #include "./DiagnosticConsole.h"
 #include "./HardwareDetectionConsole.h"
 #include "./about/AboutConsole.h"

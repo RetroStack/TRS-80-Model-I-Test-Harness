@@ -3,7 +3,7 @@
 
 #include <MenuScreen.h>
 
-#include "../Timing.h"
+#include "../../Timing.h"
 
 class BoardRevisionMenu : public MenuScreen {
  public:

@@ -82,3 +82,16 @@ A header is guarded by `<FILE_NAME>_H` and closed with `#endif  // <FILE_NAME>_H
 `config.h` uses `HARNESS_CONFIG_H`, like the options it defines. A class has a comment above
 it that says what the screen is for, what it does to the Model I (the bus, the refresh, what
 it overwrites) and how it is left.
+
+### 1.6 Folders
+
+| Where | What |
+| --- | --- |
+| `M1TestHarness/screens/` | The boot chain - `WelcomeConsole`, `DiagnosticConsole`, `HardwareDetectionConsole` - and `MainMenu`. Two of the boot screens are main-menu entries as well. |
+| `screens/<entry>/` | One folder for each other entry of the main menu: `about`, `advanced`, `board`, `cassette`, `dram`, `keyboard`, `rom`, `video`. It holds the entry's menu, the screens reached from it, and a module that only they use (the signal controller, the song data). |
+| `screens/common/` | A class that the screens of several folders use or derive from: `RAMTestSuiteConsole`, `MemoryViewerConsole`. |
+| `M1TestHarness/` | Everything that is not a screen. Most of it is headers without an Arduino dependency, which the host tests compile. |
+
+Every `.cpp` under `screens/` is listed in `arduino_ide_includes.h`, and a `.cpp` next to the
+sketch is not (`constraints.md`, section 11). Local includes are written relative to the
+including file and start with `./` or `../`.

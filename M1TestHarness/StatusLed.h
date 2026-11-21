@@ -22,7 +22,7 @@
 
 #include <M1Shield.h>
 
-#include "test_types.h"
+#include "./test_types.h"
 
 namespace StatusLed {
 
