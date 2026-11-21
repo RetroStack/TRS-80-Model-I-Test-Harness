@@ -11,6 +11,7 @@
 
 CassetteTestSuiteConsole::CassetteTestSuiteConsole() : ConsoleScreen() {
   setTitleF(F("Cass. Tests"));
+  _phase = Phase::GATE;
 
   // Set button navigation
   const __FlashStringHelper* buttons[] = {Hint::back(), F("Any:Start")};
@@ -22,32 +23,27 @@ Screen* CassetteTestSuiteConsole::actionTaken(ActionTaken action, int8_t offsetX
     return makeScreen<CassetteMenu>();
   }
 
-  // Since we handle all interaction in _executeOnce(), we don't need to process other actions here
+  // Any other button starts the tests, once. loop() runs them.
+  if ((action & BUTTON_ANY) && _phase == Phase::GATE) {
+    _phase = Phase::START_REQUESTED;
+  }
   return nullptr;
 }
 
+// The introduction, and nothing else: the screen then waits in the main loop
+// like every other. It used to wait here, in a loop of its own that polled
+// five of the buttons - not SELECT - and kept the library from running.
 void CassetteTestSuiteConsole::_executeOnce() {
-  // Always show instructions first
   _showConnectionInstructions();
+}
 
-  // Wait for user input using endless loop
-  while (true) {
-    // Check for MENU button press to cancel
-    if (M1Shield.wasMenuPressed()) {
-      println();
-      println(F("Cancelled."));
-      _showBackOnly();
-      return;
-    }
+void CassetteTestSuiteConsole::loop() {
+  ConsoleScreen::loop();
 
-    // Check for any other button press to confirm and continue
-    if (M1Shield.wasLeftPressed() || M1Shield.wasRightPressed() || M1Shield.wasUpPressed() ||
-        M1Shield.wasDownPressed() || M1Shield.wasJoystickPressed()) {
-      break;  // Exit the wait loop and start tests
-    }
-
-    delay(50);  // Small delay to prevent busy waiting
+  if (_phase != Phase::START_REQUESTED) {
+    return;
   }
+  _phase = Phase::DONE;
 
   cls();
   _showBackOnly();  // from here on only MENU does something

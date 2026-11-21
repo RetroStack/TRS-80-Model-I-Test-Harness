@@ -14,12 +14,22 @@
 class CassetteTestSuiteConsole : public ConsoleScreen {
  public:
   CassetteTestSuiteConsole();
+
+  // Runs the tests once a button has asked for them.
+  void loop() override;
+
+  // MENU: back to the Cassette menu. Any other button: start the tests.
   Screen* actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) override;
 
  protected:
+  // Prints the introduction. The tests start on a button, not by themselves.
   void _executeOnce() override;
 
  private:
+  // GATE: the introduction is shown and a button starts the tests.
+  enum class Phase : uint8_t { GATE, START_REQUESTED, DONE };
+  Phase _phase;
+
   void _showBackOnly();
   void _showConnectionInstructions();
   void _runAllTests();
