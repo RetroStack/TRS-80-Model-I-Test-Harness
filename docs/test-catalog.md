@@ -84,7 +84,7 @@ Three things learned while designing these that change how the table should be r
 | 40 Hz RTC rate | Dead oscillator or divider. **Measured by observing `INT*` directly** - polling 0x37E0 clears the latch being measured. The measured ratio names the failing stage | EI attached, FDC interrupt cleared first | Edge with EI | Low-medium |
 | Loop-through versus edge signal diff | EI buffer faults, by running the same tests at both positions and comparing | `TEST*` | Both, sequentially | Low |
 
-**EI RAM is the best evidence the framework design is right** - it reuses all 19 algorithms
+**EI RAM is the best evidence the framework design is right** - it reuses all 19 passes
 and the failing-bit-to-IC mapping with no new algorithm code. But it is **two runs, not
 one**, because bit N maps to a different chip in each bank:
 

@@ -111,9 +111,9 @@ member reset to `UNKNOWN` on every power-up (the `GlobalsClass` constructor), an
 anywhere in the application or the library**. Role persistence would be the first, with no
 existing pattern to copy. See the next section.
 
-Note that `HardwareDetectionConsole::detectBoardRevision()` is still
-a stub that always reports `UNKNOWN`. Board revision and harness role are independent
-axes and should not be conflated.
+The board revision is not detected at all - nothing on the expansion connector tells the
+boards apart - and the stub that pretended to was removed in 1.1.0; the operator sets it.
+Board revision and harness role are independent axes and should not be conflated.
 
 ## Selecting, persisting, and validating a role
 
@@ -134,9 +134,9 @@ Conflating these two is the mistake to avoid:
 #define ROLE_CPU_SOCKET_ENABLED       0   // needs the master-mode HAL
 ```
 
-**Space is not the reason to reach for a compile flag.** Measured against the current build
-(115,802 B flash, 44.2%; 3,712 B SRAM, 45.3%), the EI work is on the order of 15-20 KB of
-flash against ~140 KB free, and tens of bytes of SRAM against ~4,480 free. Calibration from
+**Space is not the reason to reach for a compile flag.** Against the current build
+([../README.md](../README.md#build-footprint)) the EI work is on the order of 15-20 KB of
+flash against about 120 KB free, and tens of bytes of static RAM. Calibration from
 `avr-nm`: `RAMTestSuiteConsole::_runAndEvaluate` is 7,756 B, `DiagnosticConsole::_executeOnce`
 4,614 B, a typical screen 800-1,300 B. Say this plainly, because "we might run out of space"
 otherwise invites a premature and awkward decision.
@@ -196,7 +196,8 @@ Insert a `RoleConsole` between `WelcomeConsole` and `DiagnosticConsole`, reusing
   persist-as-you-go, but SD needs a card present and shares SPI with the display
   ([constraints.md section 7](../constraints.md#7-spi-is-shared-between-the-display-and-the-sd-card)).
   Unattended run-all is exactly the mode where a missing card must not lose the run. EEPROM
-  holds the cursor plus a two-bit-per-test verdict bitmap (16 B for 64 tests); SD holds the
+  holds the cursor plus a nibble per test for its verdict (32 B for 64 tests: the verdict
+  has six states, see [test-framework.md](test-framework.md#result-record)); SD holds the
   human-readable report.
 - `TESTMOD_APPLIED` is **operator-declared**, because the harness cannot detect it - BUSAK is
   not observable without the lead described in

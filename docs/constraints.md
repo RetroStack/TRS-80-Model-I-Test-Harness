@@ -41,13 +41,13 @@ the bus and hands address, data, and control to the Arduino.
 
 The Model I has a documented hardware design flaw here, described in the library's
 `docs/TESTMod.md`: `TEST*` gates the bus buffers directly and **does not wait for
-BUSACK**. The CPU may be mid-instruction when the buffers switch. The library's own
+`BUSAK*`**. The CPU may be mid-instruction when the buffers switch. The library's own
 measurement: takeover works in roughly 70-80% of attempts; in the remainder the machine
 can corrupt memory or crash.
 
 The netlists confirm the mechanism on every main-board revision: `TEST*` goes straight to
 the Z80's `BUSRQ*` pin and, through an inverter, disables the address, control and data
-buffers at once. `BUSACK*` is not connected to anything.
+buffers at once. `BUSAK*` is not connected to anything.
 
 **Why this dominates the architecture.** A single interactive test is one roll of that
 dice, which a human can simply retry. An unattended run of N bus-taking tests is not:
@@ -63,7 +63,7 @@ test after it.
 
 **Consequences, which are requirements, not suggestions:**
 
-- The `TESTMod.md` hardware fix (cut the TEST trace to the buffers, jumper BUSACK in its
+- The `TESTMod.md` hardware fix (cut the TEST trace to the buffers, jumper `BUSAK*` in its
   place) is a **hard prerequisite for unattended run-all**, not a footnote. The
   orchestrator must know whether it has been applied and say so in its report.
 - Any run-all implementation must **persist each result as it completes**, so a crash
@@ -387,7 +387,7 @@ select.
 
 ## 14. Writing 0x37EC issues a floppy command - it is not a register write
 
-**This one can destroy a disk.** `0x37EC` is the WD1771's command register. A walking-ones
+**This one can destroy a disk.** `0x37EC` is the FD1771's command register. A walking-ones
 or walking-zeros pattern written across it does not test a latch; it issues a sequence of
 real commands - Restore, Seek, Read Sector, Write Sector, and at `0xF0` **Write Track**,
 which formats the disk in the drive.

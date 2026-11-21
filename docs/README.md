@@ -41,6 +41,7 @@ to build may depend on an unresolved Spike.** Read it before trusting a document
 | --- | --- | --- |
 | [user-guide.md](user-guide.md) | As built | For whoever uses the harness: every screen, what it does to the Model I, how to read its results. |
 | [troubleshooting.md](troubleshooting.md) | As built | Symptom, likely cause, what to do next. |
+| [architecture/current-app.md](architecture/current-app.md) | As built | For whoever changes the firmware: the screens and how they lead to each other, who takes the bus and how, where state and logic live. |
 | [constraints.md](constraints.md) | Binding | Hardware and toolchain invariants every change must respect. **Read this first.** |
 | [conventions.md](conventions.md) | Binding | How the firmware is written: screens, the words on the display, the format of the serial log. Binding for new code. |
 | [architecture/test-framework.md](architecture/test-framework.md) | Ready to build | The test registry, result model, and orchestrator that unify boot diagnostics, single-test selection, and run-all. |
@@ -68,17 +69,36 @@ to build may depend on an unresolved Spike.** Read it before trusting a document
 Verified against the tree at the time of writing.
 
 **Platform.** Arduino Mega 2560 plus the M1Shield, into the Model I 40-pin expansion
-edge connector. Build is 115,802 bytes flash (44.2%) and 3,712 bytes SRAM (45.3%).
-Flash is comfortable; **SRAM is the binding constraint.**
+edge connector. Flash is comfortable; **SRAM is the binding constraint.**
+
+### Build footprint
+
+Measured at commit `def4214` (21 November 2026), default options, ST7796 display:
+
+| Build | Flash | Static RAM |
+| --- | --- | --- |
+| PlatformIO, `mega2560` | 134,034 B (52.8%) | 2,858 B (34.9%) |
+| Arduino IDE / arduino-cli | 135,010 B (53.2%) | 2,971 B (36.3%) |
+
+The percentages are of what the toolchain reports as the maximum: 253,952 bytes of flash
+(the part's 256 KB less the bootloader) and 8,192 bytes of SRAM. Static RAM is `.data` plus
+`.bss`; the rest of the 8 KB is what heap and stack share, and About shows how much of it
+is free at that moment. To measure again: `pio run -e mega2560` prints both figures, and
+`scripts/size_check.sh` is what CI holds them against. This is the one place the figures
+are kept.
 
 **Bus access.** `TEST*` is the only bus-takeover primitive. There is no
 BUSRQ/BUSAK/HALT/RFSH/CLK access anywhere in the library. See `constraints.md` for why
 this matters far more than it first appears.
 
-**What exists.** Bus verification (`DiagnosticConsole`), 19 memory-test algorithms with
-failing-bit-to-IC mapping (`RAMTestSuiteConsole`, reused by DRAM and VRAM), ROM
-checksums and identification, a full 64x16 video mirror, a keyboard matrix tester,
-content viewers, and a manual signal generator plus oscilloscope.
+**What exists.** Described screen by screen in
+[architecture/current-app.md](architecture/current-app.md) and, for its user, in
+[user-guide.md](user-guide.md). In short: bus verification (`DiagnosticConsole`), hardware
+detection, 12 memory-test algorithms in 19 passes with failing-bit-to-IC mapping
+(`RAMTestSuiteConsole`, reused by DRAM and VRAM, on the algorithms of `RamTests.h`), ROM
+checksums, identification and dump, a full 64x16 video mirror, video test screens, a
+keyboard matrix tester, memory viewers with serial dumps, a manual signal generator and an
+oscilloscope, a serial log with a report, a shield test and on-device help.
 
 **What does not exist.** Any cross-subsystem result, any run-all, any port I/O beyond port
 `0xFF` (the library's `Cassette` class reads and writes it through `Model1::readIO`/
@@ -86,11 +106,21 @@ content viewers, and a manual signal generator plus oscilloscope.
 directly and no other port has ever been touched), any Expansion Interface support, any SD
 card use, any CAS or CMD parsing, and any FDC code.
 
-**Experimental code.** The cassette test suite judges three loops through the cassette
-cable (`CassetteChecks.h`) against limits derived from the circuit; it is offered only in a
-build with `HARNESS_EXPERIMENTAL=1` until those have been confirmed on a machine. The bus
-check's crosstalk test (`Crosstalk.h`) runs only in a build
-with `HARNESS_EXPERIMENTAL=1`, until it has been confirmed on a known-good machine.
+**Experimental code.** Written and tested on the host, but judged against limits that come
+from circuit diagrams. Each is a feature to confirm on a known-good machine, not dead code;
+both are compiled in every build and offered only with `HARNESS_EXPERIMENTAL=1`.
+
+| Feature | Where | State | What is missing |
+| --- | --- | --- | --- |
+| Cassette tests | `CassetteChecks.h`, `screens/cassette/CassetteTestSuiteConsole` | Eleven steps over the relay, the output levels and the input flip-flop; nine are judged | A run on a known-good machine: the voltage limits and the input stimulus are unconfirmed ([`../TODO.md`](../TODO.md)) |
+| Crosstalk check | `Crosstalk.h`, run by `DiagnosticConsole` | Pulls one line LOW at a time and reports lines that follow, as inconclusive | A run on a known-good machine and on one with a known bridge, before a pair may count as a fault |
+
+### Sources outside this repository
+
+| What | Where | Version the documents were checked against |
+| --- | --- | --- |
+| TRS-80 Model I Arduino Library (`Model1`, `M1Shield`, the screen classes). Cited as "the library", with paths under its `src/` | <https://github.com/RetroStack/TRS-80-Model-I-Arduino-Library> | Commit `a2b61ed`, labelled 1.4.0. Both build paths are pinned to it; line numbers in these documents refer to it |
+| Schematics and netlists of the main boards and the Expansion Interface | See [constraints.md](constraints.md#where-the-hardware-facts-come-from) | As listed there |
 
 **Removed in 1.1.0.** The `include/` tree, the serial-driven tool this firmware replaced,
 was dead and not compiled. Its RS-232 register decode is preserved in

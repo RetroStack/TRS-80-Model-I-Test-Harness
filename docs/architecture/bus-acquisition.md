@@ -9,16 +9,19 @@ Prerequisite reading: [../constraints.md](../constraints.md), sections 1, 2 and 
 
 ## The idea
 
-Today `Model1.activateTestSignal()` is called ad hoc at 16 sites in 12 files, and two more
-places assert `TEST*` raw with `Model1LowLevel::writeTEST(LOW)`, bypassing the library call
-and its refresh arming (`DiagnosticConsole::_executeOnce()` and
-`AdvancedSignalController::setTestSignalActive()`). One of the 16, the video mirror,
-re-acquires about twice a second for as long as it is open and live - the highest
-acquisition count of any screen. SELECT holds its picture and stops the acquisitions, and
-on leaving it logs how many there were. Each acquisition is an independent, unverified roll of the dice described in
-[constraints.md section 1](../constraints.md#1-the-test-bus-takeover-flaw). Nothing tracks
-how many acquisitions a run performs, nothing checks whether an acquisition succeeded, and
-nothing records the result's trustworthiness.
+Since 1.1.0 every takeover goes through one guard, `BusScope` (`BusScope.h`), which is the
+only caller of `Model1.activateTestSignal()`: twelve screens use it. Two places assert
+`TEST*` raw with `Model1LowLevel::writeTEST(LOW)` instead, without the library's refresh
+arming, because they work on the pins themselves: the bus check and the signal generator.
+One screen, the video mirror, re-acquires about twice a second for as long as it is open
+and live - the highest acquisition count of any screen. SELECT holds its picture and stops
+the acquisitions, and on leaving it logs how many there were.
+
+Each acquisition is an independent roll of the dice described in
+[constraints.md section 1](../constraints.md#1-the-test-bus-takeover-flaw). The guard knows
+that `TEST*` was free and that the request was made. Four tests go further and check the
+takeover against the ROM (see "What is built" below). Nothing yet tracks how many
+acquisitions a run performs or records how far its result can be trusted.
 
 **Treat bus ownership as a first-class, budgeted, verified resource.** Three properties:
 
@@ -106,15 +109,16 @@ untrustworthy.
 acquire():
   assert TEST*
   wait
-  sum = checksum(0x0000 .. 0x00FF)       // ~256 bytes, tens of microseconds
+  sum = checksum(0x0000 .. 0x00FF)       // 256 bytes; milliseconds, see below
   if sum != expected:                    // expected captured at first good acquisition
       release; back off; retry (up to k)
       on final failure -> scope is invalid
 ```
 
 With retries the effective failure rate is `p^k` - at p=0.25 and k=3, about 1.6%. The cost
-is on the order of tens of microseconds per acquisition, which is negligible beside any
-real test.
+is milliseconds per acquisition - about eight as built, for two readings of 256 bytes and
+their CRC, estimated and not measured - which is negligible beside a test and not beside a
+screen that re-acquires twice a second.
 
 ### Two failure modes, two checks
 

@@ -28,13 +28,14 @@ exists**, so this is mostly a re-shaping rather than a rewrite.
 
 | Layer | What it is | Status |
 | --- | --- | --- |
-| 1. Test body | A plain callable. No `Screen` dependency beyond `Print&` for output. | `RAMTestSuiteConsole::_runAndEvaluate()` is ~95% of the way there |
+| 1. Test body | A plain callable. No `Screen` dependency beyond `Print&` for output. | The algorithms are there (`RamTests.h`, no screen in them). The run around them, `RAMTestSuiteConsole::_runAndEvaluate()`, is not: see "Reuse, not replacement" |
 | 2. Test shell | The existing `ConsoleScreen` subclasses, for standalone human use | Unchanged |
 | 3. Orchestrator | A new screen that calls layer-1 bodies and accumulates results | New |
 
 ### Descriptor table
 
-The registry lives in PROGMEM - flash is comfortable at 44%, SRAM is not.
+The registry lives in PROGMEM - flash is comfortable, SRAM is not (the figures are in
+[../README.md](../README.md#build-footprint)).
 
 ```cpp
 typedef TestResultRecord (*TestBodyFn)(Print& out);
@@ -72,26 +73,32 @@ struct TestResultRecord {        // 5 bytes
 };
 ```
 
-`INCONCLUSIVE` already exists in spirit - `DiagnosticConsole.cpp` defines
-`enum class TestOutcome { PASS, FAIL, INCONCLUSIVE }` locally and rolls it up into a
-three-state verdict. That enum should be promoted to a shared header rather than
-duplicated.
+`TestOutcome { PASS, FAIL, INCONCLUSIVE }` exists (`test_types.h`) and every test rolls
+its findings up into it. `TestVerdict` adds the three states that are not the outcome of a
+test. Today those are words in the log (`RESULT SKIPPED`, `RESULT ABORTED`), and `Globals`
+keeps one outcome per test area, or none.
 
-`SKIPPED` and `ABORTED` are new and both matter: a report that silently omits what it did
-not run is the failure mode the current diagnostic already had to be fixed for once.
+`SKIPPED` and `ABORTED` both matter: a report that silently omits what it did not run is
+the failure mode the current diagnostic already had to be fixed for once.
+
+Six states do not fit two bits. Where verdicts are persisted
+([roles-and-modes.md](roles-and-modes.md#eeprom-layout)) a test takes a nibble, which also
+leaves room for a seventh state, "blocked by a failed prerequisite", that
+[ei-test-design.md](ei-test-design.md) needs and this enum does not have yet.
 
 ## Incremental migration, and why it is not a rewrite
 
 The single biggest risk to this design is that **existing tests cannot be called as
 synchronous functions.** Verified examples:
 
-- `CassetteTestSuiteConsole::_executeOnce()` opens with a literal `while (true)` spin
-  waiting for a physical button press before tests begin.
+- `CassetteTestSuiteConsole::_executeOnce()` used to open with a literal `while (true)`
+  spin waiting for a button. Since 1.1.0 its start prompt is a phase of the screen and the
+  run is a synchronous call from `loop()`, as in the RAM suites.
 - `DRAMTestSuiteConsole::_executeOnce()` and `VRAMTestSuiteConsole::_executeOnce()` do not
   run anything: they show what is about to be tested and wait for a start press. The run
   is a separate synchronous call, `_runSuite()`, made from `RAMTestSuiteConsole::loop()`.
   (Until 1.1.0 they ran the suite themselves, after a `delay(5000)`.)
-- `RAMTestSuiteConsole::_runAndEvaluate()` holds `TEST*` across all 19 algorithms.
+- `RAMTestSuiteConsole::_runAndEvaluate()` holds `TEST*` across all 19 passes.
 
 Demanding that all ~20 screens be refactored before any of this ships would stall the
 work. The `run` / `fallbackScreen` pair avoids that:
@@ -105,20 +112,20 @@ Run-all therefore degrades from "fully automatic" to "automatic except for a few
 and each screen is converted one at a time. The registry ships before the refactor
 finishes, and the refactor has a visible, incremental payoff.
 
-**Note the blocking spin is also a latent bug in its own right.**
-The abort path in `DiagnosticConsole::_executeOnce()` documents that a previous
-`while (true)` never called
-`M1Shield.loop()`, so buttons were dead and only a power cycle escaped. The same shape is
-still live in `CassetteTestSuiteConsole`. Extracting it is worth doing on those grounds
-alone.
+**A blocking spin was also a bug in its own right.** A `while (true)` in the diagnostic's
+abort path never called `M1Shield.loop()`, so buttons were dead and only a power cycle
+escaped; the cassette suite had the same shape. Both are gone since 1.1.0. What remains
+blocking are the runs themselves, which sample MENU at checkpoints (see "Progress and
+abort").
 
 ## Reuse, not replacement
 
 `RAMTestSuiteConsole` is the most valuable asset in the tree and must not be rewritten.
 It already:
 
-- implements 19 memory algorithms (march C, march SS, march LA, walking ones and zeros,
-  moving inversions, read-destructive, address uniqueness, retention, and more);
+- implements 12 memory algorithms, run as 19 passes (march C, march SS, march LA, walking
+  ones and zeros, moving inversions, read-destructive, address uniqueness, retention, and
+  more), and can run the passes of one algorithm alone (`RamTests::PassSet`);
 - is parameterised by `(start, length, bank table, tested bits)`, so it is address-range
   agnostic. The bank table (`RamBankInfo`, in flash) names the eight ICs of each 16 KB bank;
 - counts wrong bits per bank (`RamTests::BankTotals`) and an overall total;
@@ -127,8 +134,14 @@ It already:
 That last property is the harness's best diagnostic feature and the reason this framework
 adapts to it rather than the reverse.
 
-The only change needed at layer 1 is that `_runAndEvaluate()` should **return** its
-accumulated result instead of discarding it. `runSpecializedTest()` stays as it is.
+**What layer 1 still needs.** `_runAndEvaluate()` returns nothing and reports as it goes:
+the line of each pass, the progress bar, the LED, the summary and the log are all written
+from inside it, through the console it is a member of. To be a test body it has to return
+a `TestResultRecord` and send that output through a small sink - or take a
+`ConsoleScreen&` - so that the orchestrator can show it its own way. That touches the run
+loop and the summary. It touches none of the algorithms, and `runSpecializedTest()` keeps
+its signature.
+
 Evidence that the seam is in the right place: Expansion Interface RAM needed two more
 entries in the DRAM bank table and no new algorithm code at all. The algorithms themselves
 are in `RamTests.h`, templated over the memory they run on, and are tested on the host
@@ -136,7 +149,10 @@ against a model of the Model I's memory (`test/test_ram_tests`).
 
 ## SRAM budget
 
-Baseline is 3,712 bytes used of 8,192, leaving ~4,480 bytes.
+Static data takes about 2.9 KB of the 8,192 bytes
+([../README.md](../README.md#build-footprint)). What is left is not free: it is shared by
+the heap and the stack. The open screen, the strings a menu copies and the two buffers of
+a formatted log line all come out of it.
 
 | Item | Size | Notes |
 | --- | --- | --- |
@@ -144,14 +160,15 @@ Baseline is 3,712 bytes used of 8,192, leaving ~4,480 bytes.
 | Orchestrator run state | ~16 B | index, count, filter mask, aggregate tallies |
 | Role/mode singleton | ~16 B | current role, unit id, capability cache |
 | Descriptor table | **0 B** | PROGMEM; 80 entries x 12 B = 960 B of flash |
-| **Total new steady-state** | **~350 B** | under 10% of free SRAM |
+| **Total new steady-state** | **~350 B** | about 12% more static data |
 
 Two rules that follow from the budget rather than from taste:
 
 - The orchestrator must call test bodies as **flat function calls**. The existing chain
-  is already `Screen::loop()` -> `ContentScreen::loop()` -> `ConsoleScreen::loop()` ->
-  `_executeOnce()`, which is deep for a part with no stack-overflow detection. Do not add
-  another dispatch layer.
+  is already `M1Shield::loop()` -> the screen's `loop()` -> `ConsoleScreen::loop()` ->
+  `_executeOnce()`, and for a RAM run the screen's `loop()` -> `_runSuite()` ->
+  `_runAndEvaluate()` -> `_runPass()` -> the algorithm. That is deep for a part with no
+  stack-overflow detection. Do not add another dispatch layer.
 - The registry-driven menu allocates through `MenuScreen`'s malloc path
   (see [constraints.md](../constraints.md#10-no-malloc-is-already-false)). Measure free
   heap across long sessions with repeated menu entry and exit, rather than assuming.
@@ -201,5 +218,6 @@ verdict. The bus-verification loops have no such checkpoint yet.
 - Exact `area` and `flags` bit assignments - deferred until the catalog stabilises.
 - Whether the log should be a ring buffer at 64 entries or grow into SD-backed storage
   once the SD plumbing exists.
-- `M1Shield`'s button debounce interaction with abort checkpoints has not been verified
-  in detail; confirm `wasMenuPressed()` behaviour when `loop()` is not being pumped.
+- Settled: abort checkpoints read the level of the pin (`M1Shield.isMenuPressed()`,
+  `menuHeld()` in `Buttons.h`), which works while `loop()` is not being pumped. A tap
+  between two checkpoints is not seen, so the screens say "Hold M".
