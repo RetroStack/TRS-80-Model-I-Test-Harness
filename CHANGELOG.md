@@ -5,8 +5,21 @@ non-breaking changes, minor for breaking changes, major for rewrites.
 
 ## 1.1.0 - 21 November 2026 - Codebase sweep: safety, correctness, cleanup and supportability
 
-Outcome of a full audit of the firmware, its documentation and its build. The work lands in
-phases and this entry grows with each one.
+Outcome of a full audit of the firmware, its documentation and its build: 462 findings in
+twelve areas, from which this release fixes what could damage a Model I or mislead whoever
+repairs one, removes what was dead, and finishes what had been started.
+
+**Read before installing:**
+
+- Tests no longer start by themselves. The DRAM and VRAM tests wait for RIGHT.
+- New rows: Bus Check, Shield Test and Help in the main menu; DRAM Single, VRAM Single and
+  ROM Dump in their menus. The order of the rows that were there is unchanged.
+- Two tests are experimental and off unless the firmware is built with
+  `HARNESS_EXPERIMENTAL=1`: the cassette tests and the crosstalk check.
+- The changes were verified by building both ways for every display, by 284 tests on the
+  development machine, and against the Model I's schematics. What those cannot show is for
+  the bench: the limits of the experimental tests, how the screens look on the displays,
+  and the checks that depend on how a real machine behaves on its bus.
 
 ### Safety
 
@@ -379,6 +392,22 @@ For support - telling what is wrong with the machine from what is wrong with the
 
 ### Documentation
 
+- **For whoever uses the harness:** the README says what it is, what to know before
+  connecting it, how to install and build it and what each menu row leads to;
+  `docs/user-guide.md` goes through every screen - what it does, what it does to the
+  Model I, how to read its results - and `docs/troubleshooting.md` from what you see to
+  what to do.
+- **For whoever changes it:** `docs/architecture/current-app.md` describes the firmware as
+  built - the screens, who takes the bus and how, where state and logic live;
+  `CONTRIBUTING.md` and `.github/copilot-instructions.md` state the rules against the code
+  as it is (the latter described the serial tool this firmware replaced).
+- Every screen class has a comment in its header: what it is for, what it does to the
+  Model I's bus and memory, and how it is left. Comments that told the history of the code
+  say what holds now.
+- The design documents no longer quote the code as it was before this release: twelve
+  algorithms in nineteen passes, one guard for every bus takeover, the board revision set
+  and not detected. Size figures are kept in one place, `docs/README.md`, with their date
+  and what they are a percentage of.
 - `docs/conventions.md` is new: how a screen is written (where it calls its base class, that
   it draws from `loop()`, how button input is dispatched, class layout, names, folders,
   formatting), the words and number formats of the display, and the format of the serial log.
