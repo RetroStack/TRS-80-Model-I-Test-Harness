@@ -3,9 +3,12 @@
 
 #include <ConsoleScreen.h>
 
+#include "../Timing.h"
+
 class HardwareDetectionConsole : public ConsoleScreen {
  public:
   HardwareDetectionConsole();
+  void loop() override;
   Screen *actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) override;
 
  protected:
@@ -16,6 +19,8 @@ class HardwareDetectionConsole : public ConsoleScreen {
   void detectLowerCaseMod();
   void detectDRAMSize();
   void displayResults();
+
+  OneShotTimer _autoForward;  // see AutoForward.h
 };
 
 #endif  // HARDWARE_DETECTION_CONSOLE_H

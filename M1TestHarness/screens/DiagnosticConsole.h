@@ -3,6 +3,8 @@
 
 #include <ConsoleScreen.h>
 
+#include "../Timing.h"
+
 // Forward declaration of result structures
 struct ResetButtonTestResult;
 
@@ -12,11 +14,14 @@ class DiagnosticConsole : public ConsoleScreen {
   DiagnosticConsole();
   bool open() override;
   void close() override;
+  void loop() override;
   Screen *actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) override;
 
  private:
   void _executeOnce() override;
   ResetButtonTestResult verifyResetButton();
+
+  OneShotTimer _autoForward;  // see AutoForward.h
 };
 
 #endif  // DIAGNOSTIC_CONSOLE_H

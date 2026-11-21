@@ -4,6 +4,7 @@
 #include <M1Shield.h>
 #include <Model1.h>
 
+#include "../AutoForward.h"
 #include "../globals.h"
 #include "./MainMenu.h"
 
@@ -13,9 +14,11 @@ HardwareDetectionConsole::HardwareDetectionConsole() : ConsoleScreen() {
   setTextColor(0xFFFF, 0x0000);
 
   clearButtonItems();
+}
 
-  // Enable auto-forward after 5 seconds
-  setAutoForward(true, 5000);
+void HardwareDetectionConsole::loop() {
+  ConsoleScreen::loop();
+  autoForwardIfDue(_autoForward, *this);  // may delete this screen: keep it last
 }
 
 void HardwareDetectionConsole::_executeOnce() {
@@ -44,7 +47,8 @@ void HardwareDetectionConsole::_executeOnce() {
   println();
 
   // Use notification instead of manual println for auto-forward message
-  notifyF(F("Auto-forward in 5 seconds"), 5000);
+  notifyF(F("Auto-forward in 5 seconds"), BOOT_AUTO_FORWARD_MS);
+  _autoForward.arm(millis(), BOOT_AUTO_FORWARD_MS);
 }
 
 Screen *HardwareDetectionConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {

@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 
+#include "../AutoForward.h"
 #include "../globals.h"
 #include "./DiagnosticConsole.h"
 
@@ -12,9 +13,11 @@ WelcomeConsole::WelcomeConsole() : ConsoleScreen() {
   setTextSize(2);
 
   clearButtonItems();
+}
 
-  // Enable auto-forward after 5 seconds
-  setAutoForward(true, 5000);
+void WelcomeConsole::loop() {
+  ConsoleScreen::loop();
+  autoForwardIfDue(_autoForward, *this);  // may delete this screen: keep it last
 }
 
 void WelcomeConsole::_executeOnce() {
@@ -58,6 +61,8 @@ void WelcomeConsole::_executeOnce() {
   println(F("Press any key to start the"));
   println(F("high-level diagnostics."));
   println();
+
+  _autoForward.arm(millis(), BOOT_AUTO_FORWARD_MS);
 }
 
 Screen *WelcomeConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {

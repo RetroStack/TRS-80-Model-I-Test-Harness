@@ -5,6 +5,7 @@
 #include <Model1.h>
 #include <Model1LowLevel.h>
 
+#include "../AutoForward.h"
 #include "../globals.h"
 #include "./HardwareDetectionConsole.h"
 #include "Model1LowLevel.h"
@@ -26,9 +27,11 @@ DiagnosticConsole::DiagnosticConsole() : ConsoleScreen() {
   setTextSize(2);
 
   clearButtonItems();
+}
 
-  // Enable auto-forward after 5 seconds
-  setAutoForward(true, 5000);
+void DiagnosticConsole::loop() {
+  ConsoleScreen::loop();
+  autoForwardIfDue(_autoForward, *this);  // may delete this screen: keep it last
 }
 
 bool DiagnosticConsole::open() {
@@ -919,11 +922,11 @@ void DiagnosticConsole::_executeOnce() {
     // it - and it was reachable with no user action at all, because
     // WelcomeConsole auto-forwards into this screen after 5 seconds.
     //
-    // Auto-forward must be cancelled too: otherwise returning here just
-    // produces a 5-second error flash before advancing into
-    // HardwareDetectionConsole, which immediately asserts TEST on hardware
-    // that has just failed the TEST check.
-    setAutoForward(false);
+    // No auto-forward from here: it would show the error for five seconds
+    // and then advance into HardwareDetectionConsole, which asserts TEST on
+    // hardware that has just failed the TEST check. The timer is only armed
+    // at the end of a completed run; cancelling states the intent.
+    _autoForward.cancel();
     M1Shield.setLEDColor(COLOR_RED);
     Model1LowLevel::configWriteTEST(INPUT);  // Leave TEST released
     return;
@@ -979,7 +982,7 @@ void DiagnosticConsole::_executeOnce() {
     // See the note on the previous abort path. This one additionally has to
     // release TEST: it is reached with the pin driven LOW (BUSREQ asserted),
     // so spinning here held the Z80 off its own bus indefinitely.
-    setAutoForward(false);
+    _autoForward.cancel();
     M1Shield.setLEDColor(COLOR_RED);
     Model1LowLevel::writeTEST(HIGH);
     Model1LowLevel::configWriteTEST(INPUT);
@@ -1379,7 +1382,8 @@ void DiagnosticConsole::_executeOnce() {
   println();
 
   // Use notification instead of manual println for auto-forward message
-  notifyF(F("Auto-forward in 5 seconds"), 5000);
+  notifyF(F("Auto-forward in 5 seconds"), BOOT_AUTO_FORWARD_MS);
+  _autoForward.arm(millis(), BOOT_AUTO_FORWARD_MS);
 }
 
 Screen* DiagnosticConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
