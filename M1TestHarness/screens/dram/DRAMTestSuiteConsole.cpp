@@ -3,7 +3,6 @@
 #include <Arduino.h>
 
 #include "../../ConsoleStyle.h"
-#include "../../CountOf.h"
 #include "../../ScreenFactory.h"
 #include "../../globals.h"
 #include "../../memory_map.h"
@@ -25,19 +24,10 @@ static_assert(DRAM_BANK_COUNT == RamTests::MAX_BANKS, "one entry per 16 KB bank 
 
 }  // namespace
 
-DRAMTestSuiteConsole::DRAMTestSuiteConsole() : RAMTestSuiteConsole() {
-  setTitleF(F("DRAM Tests"));
-
-  // Set button labels
-  const __FlashStringHelper *buttons[] = {F("M:Menu")};
-  setButtonItemsF(buttons, countOf(buttons));
-}
+DRAMTestSuiteConsole::DRAMTestSuiteConsole() : RAMTestSuiteConsole(F("DRAM Tests")) {}
 
 void DRAMTestSuiteConsole::_executeOnce() {
-  cls();
-  setInk(*this, Ink::TEXT);
-  println(F("=== DRAM TEST SUITE ==="));
-  println();
+  _printBanner(F("=== DRAM TEST SUITE ==="));
 
   // Get current DRAM size from globals
   uint16_t dramSizeKB = Globals.getDRAMSizeKB();
@@ -63,18 +53,8 @@ void DRAMTestSuiteConsole::_executeOnce() {
   printIcReferences(DRAM_BANKS, RamTests::bankCount((uint16_t)length));
   println();
 
-  setInk(*this, Ink::WARN);
-  println(F("This test overwrites the tested RAM."));
-  println(powerCycleNotice());
-  println();
-
-  setInk(*this, Ink::MAGENTA);
-  println(F("Starting DRAM comprehensive test..."));
-  println();
-
-  delay(5000);  // time to read the notice above; no button is read meanwhile
-
-  cls();
+  _printNoticeAndWait(F("This test overwrites the tested RAM."),
+                      F("Starting DRAM comprehensive test..."));
 
   // Run the comprehensive test suite on DRAM
   runSpecializedTest(MemoryMap::DRAM_START, length, DRAM_BANKS, DRAM_BANK_COUNT);

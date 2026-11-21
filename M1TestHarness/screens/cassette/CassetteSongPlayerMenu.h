@@ -3,20 +3,9 @@
 
 #include <MenuScreen.h>
 
+// Plays one of the songs of CassetteSongData.h on the cassette output: one
+// menu item per song.
 class CassetteSongPlayerMenu : public MenuScreen {
- private:
-  // Song data structures
-  struct SongData {
-    const char *name;
-    const int *melody;
-    const float *durations;
-    size_t length;
-    int tempo;
-  };
-
-  static const int MAX_SONGS = 8;
-  SongData _songs[MAX_SONGS];
-
  public:
   CassetteSongPlayerMenu();
 
@@ -24,7 +13,6 @@ class CassetteSongPlayerMenu : public MenuScreen {
   Screen *_getSelectedMenuItemScreen(int index) override;
 
  private:
-  void initializeSongs();
   void playSong(int songIndex);
 };
 

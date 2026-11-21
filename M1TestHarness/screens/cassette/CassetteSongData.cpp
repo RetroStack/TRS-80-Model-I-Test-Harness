@@ -18,7 +18,7 @@
                 #melody " and " #durations " must have the same number of entries")
 
 // Imperial March melody stored in PROGMEM
-const int imperialMelody[] PROGMEM = {
+static const int imperialMelody[] PROGMEM = {
     NOTE_A4, NOTE_A4,  NOTE_A4,  NOTE_F4, NOTE_C5,  NOTE_A4,  NOTE_F4,  NOTE_C5, NOTE_A4,
     NOTE_E5, NOTE_E5,  NOTE_E5,  NOTE_F5, NOTE_C5,  NOTE_GS4, NOTE_F4,  NOTE_C5, NOTE_A4,
 
@@ -30,7 +30,7 @@ const int imperialMelody[] PROGMEM = {
     REST,    NOTE_A4,  NOTE_DS5, NOTE_D5, NOTE_CS5, NOTE_C5,  NOTE_B4,  NOTE_C5, REST,
     NOTE_F4, NOTE_GS4, NOTE_F4,  NOTE_A4, NOTE_A4,  NOTE_F4,  NOTE_C5,  NOTE_A4};
 
-const float imperialDurations[] PROGMEM = {
+static const float imperialDurations[] PROGMEM = {
     0.375, 0.375,  0.375,  0.25,    0.125,  0.375,  0.25,   0.125,  0.5,
     0.375, 0.375,  0.375,  0.25,    0.125,  0.375,  0.25,   0.125,  0.5,
 
@@ -43,9 +43,8 @@ const float imperialDurations[] PROGMEM = {
     0.125, 0.25,   0.1875, 0.09375, 0.25,   0.1875, 0.0625, 0.5};
 
 SONG_TABLES_MATCH(imperialMelody, imperialDurations);
-const size_t imperialMelodyLength = sizeof(imperialMelody) / sizeof(imperialMelody[0]);
 
-const int marioMelody[] PROGMEM = {
+static const int marioMelody[] PROGMEM = {
     NOTE_E5, NOTE_E5, REST,    NOTE_E5, REST,    NOTE_C5,  NOTE_E5, REST,
     NOTE_G5, REST,    REST,    REST,    NOTE_G4, REST,     REST,    REST,
 
@@ -61,7 +60,7 @@ const int marioMelody[] PROGMEM = {
     NOTE_G4, NOTE_E5, NOTE_G5, NOTE_A5, REST,    NOTE_F5,  NOTE_G5, REST,
     NOTE_E5, REST,    NOTE_C5, NOTE_D5, NOTE_B4, REST,     REST};
 
-const float marioDurations[] PROGMEM = {
+static const float marioDurations[] PROGMEM = {
     0.0833333, 0.0833333, 0.0833333, 0.0833333, 0.0833333, 0.0833333, 0.0833333, 0.0833333,
     0.0833333, 0.0833333, 0.0833333, 0.0833333, 0.0833333, 0.0833333, 0.0833333, 0.0833333,
 
@@ -78,9 +77,8 @@ const float marioDurations[] PROGMEM = {
     0.0833333, 0.0833333, 0.0833333, 0.0833333, 0.0833333, 0.0833333, 0.0833333};
 
 SONG_TABLES_MATCH(marioMelody, marioDurations);
-const size_t marioMelodyLength = sizeof(marioMelody) / sizeof(marioMelody[0]);
 
-const int tetrisMelody[] PROGMEM = {
+static const int tetrisMelody[] PROGMEM = {
     NOTE_E5, NOTE_B4, NOTE_C5, NOTE_D5, NOTE_C5, NOTE_B4, NOTE_A4, NOTE_A4, NOTE_C5, NOTE_E5,
     NOTE_D5, NOTE_C5, NOTE_B4, NOTE_B4, NOTE_C5, NOTE_D5, NOTE_E5, NOTE_C5, NOTE_A4, NOTE_A4,
     REST,
@@ -88,7 +86,7 @@ const int tetrisMelody[] PROGMEM = {
     NOTE_D5, NOTE_F5, NOTE_A5, NOTE_G5, NOTE_F5, NOTE_E5, NOTE_C5, NOTE_E5, NOTE_D5, NOTE_C5,
     NOTE_B4, NOTE_B4, NOTE_C5, NOTE_D5, NOTE_E5, NOTE_C5, NOTE_A4, NOTE_A4, REST};
 
-const float tetrisDurations[] PROGMEM = {
+static const float tetrisDurations[] PROGMEM = {
     0.25,  0.125, 0.125, 0.25,  0.125, 0.125, 0.25,  0.125, 0.125, 0.25,  0.125,
     0.125, 0.25,  0.125, 0.125, 0.25,  0.25,  0.25,  0.25,  0.25,  0.25,
 
@@ -96,16 +94,15 @@ const float tetrisDurations[] PROGMEM = {
     0.125, 0.125, 0.25,  0.25,  0.25,  0.25,  0.25,  0.25};
 
 SONG_TABLES_MATCH(tetrisMelody, tetrisDurations);
-const size_t tetrisMelodyLength = sizeof(tetrisMelody) / sizeof(tetrisMelody[0]);
 
-const int pacmanMelody[] PROGMEM = {
+static const int pacmanMelody[] PROGMEM = {
     NOTE_B4, NOTE_B5, NOTE_FS5, NOTE_DS5, NOTE_B5, NOTE_FS5, NOTE_DS5, NOTE_C5,  NOTE_C6,
     NOTE_G6, NOTE_E6, NOTE_C6,  NOTE_G6,  NOTE_E6,
 
     NOTE_B4, NOTE_B5, NOTE_FS5, NOTE_DS5, NOTE_B5, NOTE_FS5, NOTE_DS5, NOTE_DS5, NOTE_E5,
     NOTE_F5, NOTE_F5, NOTE_FS5, NOTE_G5,  NOTE_G5, NOTE_GS5, NOTE_A5,  NOTE_B5};
 
-const float pacmanDurations[] PROGMEM = {
+static const float pacmanDurations[] PROGMEM = {
     0.0625,  0.0625,  0.0625,  0.0625,  0.03125, 0.0625,  0.125,  0.0625,  0.0625,
     0.0625,  0.0625,  0.03125, 0.0625,  0.125,
 
@@ -113,9 +110,8 @@ const float pacmanDurations[] PROGMEM = {
     0.03125, 0.03125, 0.03125, 0.03125, 0.03125, 0.03125, 0.0625, 0.125};
 
 SONG_TABLES_MATCH(pacmanMelody, pacmanDurations);
-const size_t pacmanMelodyLength = sizeof(pacmanMelody) / sizeof(pacmanMelody[0]);
 
-const int underworldMelody[] PROGMEM = {
+static const int underworldMelody[] PROGMEM = {
     NOTE_C4,  NOTE_C5,  NOTE_A3,  NOTE_A4,  NOTE_AS3, NOTE_AS4, REST,     REST,
     NOTE_C4,  NOTE_C5,  NOTE_A3,  NOTE_A4,  NOTE_AS3, NOTE_AS4, REST,     REST,
     NOTE_F3,  NOTE_F4,  NOTE_D3,  NOTE_D4,  NOTE_DS3, NOTE_DS4, REST,     REST,
@@ -124,7 +120,7 @@ const int underworldMelody[] PROGMEM = {
     NOTE_CS4, NOTE_C4,  NOTE_FS4, NOTE_F4,  NOTE_E3,  NOTE_AS4, NOTE_A4,  NOTE_GS4,
     NOTE_DS4, NOTE_B3,  NOTE_AS3, NOTE_A3,  NOTE_GS3, REST,     REST,     REST};
 
-const float underworldDurations[] PROGMEM = {
+static const float underworldDurations[] PROGMEM = {
     0.0833333, 0.0833333, 0.0833333, 0.0833333, 0.0833333, 0.0833333, 0.1666667, 0.3333333,
     0.0833333, 0.0833333, 0.0833333, 0.0833333, 0.0833333, 0.0833333, 0.1666667, 0.3333333,
     0.0833333, 0.0833333, 0.0833333, 0.0833333, 0.0833333, 0.0833333, 0.1666667, 0.3333333,
@@ -134,12 +130,13 @@ const float underworldDurations[] PROGMEM = {
     0.1,       0.1,       0.1,       0.1,       0.1,       0.3333333, 0.3333333, 0.3333333};
 
 SONG_TABLES_MATCH(underworldMelody, underworldDurations);
-const size_t underworldMelodyLength = sizeof(underworldMelody) / sizeof(underworldMelody[0]);
 
-const int simpsonsMelody[] PROGMEM = {NOTE_C4, NOTE_E4, NOTE_FS4, NOTE_A4,  NOTE_G4,  NOTE_E4,
-                                      NOTE_C4, NOTE_G3, NOTE_FS3, NOTE_FS3, NOTE_FS3, NOTE_G3};
+static const int simpsonsMelody[] PROGMEM = {
+    NOTE_C4, NOTE_E4, NOTE_FS4, NOTE_A4, NOTE_G4, NOTE_E4, NOTE_C4, NOTE_G3, NOTE_FS3, NOTE_FS3,
+    NOTE_FS3, NOTE_G3,
+};
 
-const float simpsonsDurations[] PROGMEM = {
+static const float simpsonsDurations[] PROGMEM = {
     0.5,    // C4 (half)
     0.25,   // E4 (quarter)
     0.25,   // FS4 (quarter)
@@ -155,9 +152,8 @@ const float simpsonsDurations[] PROGMEM = {
 };
 
 SONG_TABLES_MATCH(simpsonsMelody, simpsonsDurations);
-const size_t simpsonsMelodyLength = sizeof(simpsonsMelody) / sizeof(simpsonsMelody[0]);
 
-const int gameOfThronesMelody[] PROGMEM = {
+static const int gameOfThronesMelody[] PROGMEM = {
     NOTE_G4,  NOTE_C4,  NOTE_DS4, NOTE_F4,  NOTE_G4,  NOTE_C4,  NOTE_DS4, NOTE_F4, NOTE_G4,
     NOTE_C4,  NOTE_DS4, NOTE_F4,  NOTE_G4,  NOTE_C4,  NOTE_DS4, NOTE_F4,  NOTE_G4, NOTE_C4,
     NOTE_E4,  NOTE_F4,  NOTE_G4,  NOTE_C4,  NOTE_E4,  NOTE_F4,  NOTE_G4,  NOTE_C4, NOTE_E4,
@@ -182,7 +178,7 @@ const int gameOfThronesMelody[] PROGMEM = {
     REST,     NOTE_GS5, NOTE_AS5, NOTE_C6,  NOTE_G5,  NOTE_GS5, NOTE_AS5, NOTE_C6, NOTE_G5,
     NOTE_GS5, NOTE_AS5, NOTE_C6,  NOTE_G5,  NOTE_GS5, NOTE_AS5};
 
-const float gameOfThronesDurations[] PROGMEM = {
+static const float gameOfThronesDurations[] PROGMEM = {
     0.125,  0.125,  0.0625, 0.0625, 0.125,  0.125,  0.0625, 0.0625, 0.125,  0.125,  0.0625, 0.0625,
     0.125,  0.125,  0.0625, 0.0625, 0.125,  0.125,  0.0625, 0.0625, 0.125,  0.125,  0.0625, 0.0625,
     0.125,  0.125,  0.0625, 0.0625, 0.125,  0.125,  0.0625, 0.0625, 0.25,   0.25,
@@ -205,9 +201,8 @@ const float gameOfThronesDurations[] PROGMEM = {
     0.125,  0.0625, 0.0625};
 
 SONG_TABLES_MATCH(gameOfThronesMelody, gameOfThronesDurations);
-const size_t gameOfThronesMelodyLength = sizeof(gameOfThronesMelody) / sizeof(gameOfThronesMelody[0]);
 
-const int doomMelody[] PROGMEM = {
+static const int doomMelody[] PROGMEM = {
     NOTE_E2,  NOTE_E2,  NOTE_E3,  NOTE_E2,  NOTE_E2,  NOTE_D3,  NOTE_E2,  NOTE_E2,  NOTE_C3,
     NOTE_E2,  NOTE_E2,  NOTE_AS2, NOTE_E2,  NOTE_E2,  NOTE_B2,  NOTE_C3,  NOTE_E2,  NOTE_E2,
     NOTE_E3,  NOTE_E2,  NOTE_E2,  NOTE_D3,  NOTE_E2,  NOTE_E2,  NOTE_C3,  NOTE_E2,  NOTE_E2,
@@ -331,7 +326,7 @@ const int doomMelody[] PROGMEM = {
 #define DOOM_RIFF DOOM_8THS_12, DOOM_8THS_12, 0.125, 0.125, 0.125, 0.5
 #define DOOM_FILL DOOM_8THS_12, DOOM_8THS_12, DOOM_16THS_12
 
-const float doomDurations[] PROGMEM = {
+static const float doomDurations[] PROGMEM = {
     DOOM_RIFF, DOOM_RIFF, DOOM_RIFF, DOOM_FILL,
     DOOM_RIFF, DOOM_FILL, DOOM_RIFF, DOOM_FILL,
     DOOM_RIFF, DOOM_RIFF, DOOM_RIFF, DOOM_FILL,
@@ -345,7 +340,6 @@ const float doomDurations[] PROGMEM = {
 #undef DOOM_FILL
 
 SONG_TABLES_MATCH(doomMelody, doomDurations);
-const size_t doomMelodyLength = sizeof(doomMelody) / sizeof(doomMelody[0]);
 
 // These macros build initialiser lists and cannot be constants. They end
 // here, so that no file compiled after this one sees them.
@@ -354,3 +348,30 @@ const size_t doomMelodyLength = sizeof(doomMelody) / sizeof(doomMelody[0]);
 #undef DOOM_RIFF
 #undef DOOM_FILL
 #undef SONG_TABLES_MATCH
+
+// One line per song: its name, tables, number of notes and tempo.
+#define SONG_ENTRY(name, melody, durations, tempo) \
+  { name, melody, durations, (uint16_t)(sizeof(melody) / sizeof(melody[0])), tempo }
+
+const Song SONGS[SONG_COUNT] PROGMEM = {
+    SONG_ENTRY("Imperial March", imperialMelody, imperialDurations, 120),
+    SONG_ENTRY("Tetris Theme", tetrisMelody, tetrisDurations, 140),
+    SONG_ENTRY("Super Mario", marioMelody, marioDurations, 180),
+    SONG_ENTRY("Pac-Man", pacmanMelody, pacmanDurations, 120),
+    SONG_ENTRY("Underworld", underworldMelody, underworldDurations, 150),
+    SONG_ENTRY("Simpsons Theme", simpsonsMelody, simpsonsDurations, 160),
+    SONG_ENTRY("Game of Thrones", gameOfThronesMelody, gameOfThronesDurations, 100),
+    SONG_ENTRY("Doom Theme", doomMelody, doomDurations, 120),
+};
+
+#undef SONG_ENTRY
+
+Song songAt(uint8_t index) {
+  Song song;
+  memcpy_P(&song, &SONGS[index], sizeof(song));
+  return song;
+}
+
+const __FlashStringHelper *songName(uint8_t index) {
+  return (const __FlashStringHelper *)SONGS[index].name;
+}

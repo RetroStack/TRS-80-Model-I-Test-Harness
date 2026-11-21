@@ -5,6 +5,7 @@
 
 #include "../BusScope.h"
 #include "../ConsoleStyle.h"
+#include "../CountOf.h"
 #include "../RamTests.h"
 #include "../StatusLed.h"
 #include "../globals.h"
@@ -36,10 +37,37 @@ struct RAMTestSuiteConsole::Io {
   RamTests::BankTotals &_totals;
 };
 
-RAMTestSuiteConsole::RAMTestSuiteConsole() : ConsoleScreen() {
+RAMTestSuiteConsole::RAMTestSuiteConsole(const __FlashStringHelper *title) : ConsoleScreen() {
   _testedBits = 0xFF;
   _rangeStart = 0;
   _bankTotals.clear();
+
+  setTitleF(title);
+
+  const __FlashStringHelper *buttons[] = {F("M:Menu")};
+  setButtonItemsF(buttons, countOf(buttons));
+}
+
+void RAMTestSuiteConsole::_printBanner(const __FlashStringHelper *banner) {
+  cls();
+  setInk(*this, Ink::TEXT);
+  println(banner);
+  println();
+}
+
+void RAMTestSuiteConsole::_printNoticeAndWait(const __FlashStringHelper *overwrites,
+                                              const __FlashStringHelper *starting) {
+  setInk(*this, Ink::WARN);
+  println(overwrites);
+  println(powerCycleNotice());
+  println();
+
+  setInk(*this, Ink::MAGENTA);
+  println(starting);
+  println();
+
+  delay(5000);  // time to read the notice above; no button is read meanwhile
+  cls();
 }
 
 void RAMTestSuiteConsole::close() {
@@ -74,8 +102,8 @@ void RAMTestSuiteConsole::printIcReferences(const RamBankInfo *banks, uint8_t ba
   }
 }
 
-TestResult RAMTestSuiteConsole::runRepeatedWriteTest(uint16_t start, uint16_t length,
-                                                     bool toggleStart) {
+RamTests::Result RAMTestSuiteConsole::runRepeatedWriteTest(uint16_t start, uint16_t length,
+                                                           bool toggleStart) {
   setInk(*this, Ink::STEP);
   print(F("Repeated Write Test"));
   setInk(*this, Ink::TEXT);
@@ -86,14 +114,14 @@ TestResult RAMTestSuiteConsole::runRepeatedWriteTest(uint16_t start, uint16_t le
   }
 
   Io io(*this);
-  const TestResult result = RamTests::repeatedWrite(io, start, length, toggleStart);
+  const RamTests::Result result = RamTests::repeatedWrite(io, start, length, toggleStart);
   println();
 
   return result;
 }
 
-TestResult RAMTestSuiteConsole::runRepeatedReadTest(uint16_t start, uint16_t length,
-                                                    bool toggleStart) {
+RamTests::Result RAMTestSuiteConsole::runRepeatedReadTest(uint16_t start, uint16_t length,
+                                                          bool toggleStart) {
   setInk(*this, Ink::STEP);
   print(F("Repeated Read Test"));
   setInk(*this, Ink::TEXT);
@@ -104,14 +132,14 @@ TestResult RAMTestSuiteConsole::runRepeatedReadTest(uint16_t start, uint16_t len
   }
 
   Io io(*this);
-  const TestResult result = RamTests::repeatedRead(io, start, length, toggleStart);
+  const RamTests::Result result = RamTests::repeatedRead(io, start, length, toggleStart);
   println();
 
   return result;
 }
 
-TestResult RAMTestSuiteConsole::runCheckerboardTest(uint16_t start, uint16_t length,
-                                                    bool toggleStart) {
+RamTests::Result RAMTestSuiteConsole::runCheckerboardTest(uint16_t start, uint16_t length,
+                                                          bool toggleStart) {
   setInk(*this, Ink::STEP);
   print(F("Checkerboard Test"));
   setInk(*this, Ink::TEXT);
@@ -122,50 +150,50 @@ TestResult RAMTestSuiteConsole::runCheckerboardTest(uint16_t start, uint16_t len
   }
 
   Io io(*this);
-  const TestResult result = RamTests::checkerboard(io, start, length, toggleStart);
+  const RamTests::Result result = RamTests::checkerboard(io, start, length, toggleStart);
   println();
 
   return result;
 }
 
-TestResult RAMTestSuiteConsole::runWalkingOnesTest(uint16_t start, uint16_t length) {
+RamTests::Result RAMTestSuiteConsole::runWalkingOnesTest(uint16_t start, uint16_t length) {
   setInk(*this, Ink::STEP);
   print(F("Walking Ones Test"));
   setInk(*this, Ink::TEXT);
 
   Io io(*this);
-  const TestResult result = RamTests::walkingBit(io, start, length, true);
+  const RamTests::Result result = RamTests::walkingBit(io, start, length, true);
   println();
 
   return result;
 }
 
-TestResult RAMTestSuiteConsole::runWalkingZerosTest(uint16_t start, uint16_t length) {
+RamTests::Result RAMTestSuiteConsole::runWalkingZerosTest(uint16_t start, uint16_t length) {
   setInk(*this, Ink::STEP);
   print(F("Walking Zeros Test"));
   setInk(*this, Ink::TEXT);
 
   Io io(*this);
-  const TestResult result = RamTests::walkingBit(io, start, length, false);
+  const RamTests::Result result = RamTests::walkingBit(io, start, length, false);
   println();
 
   return result;
 }
 
-TestResult RAMTestSuiteConsole::runMarchCTest(uint16_t start, uint16_t length) {
+RamTests::Result RAMTestSuiteConsole::runMarchCTest(uint16_t start, uint16_t length) {
   setInk(*this, Ink::STEP);
   print(F("March C- Test"));
   setInk(*this, Ink::TEXT);
 
   Io io(*this);
-  const TestResult result = RamTests::marchC(io, start, length);
+  const RamTests::Result result = RamTests::marchC(io, start, length);
   println();
 
   return result;
 }
 
-TestResult RAMTestSuiteConsole::runMovingInversionTest(uint16_t start, uint16_t length,
-                                                       uint8_t pattern) {
+RamTests::Result RAMTestSuiteConsole::runMovingInversionTest(uint16_t start, uint16_t length,
+                                                             uint8_t pattern) {
   setInk(*this, Ink::STEP);
   print(F("Moving Inversion Test (0x"));
   print(pattern, HEX);
@@ -173,14 +201,15 @@ TestResult RAMTestSuiteConsole::runMovingInversionTest(uint16_t start, uint16_t 
   setInk(*this, Ink::TEXT);
 
   Io io(*this);
-  const TestResult result = RamTests::movingInversion(io, start, length, pattern);
+  const RamTests::Result result = RamTests::movingInversion(io, start, length, pattern);
   println();
 
   return result;
 }
 
-TestResult RAMTestSuiteConsole::runRetentionTest(uint16_t start, uint16_t length, uint8_t pattern,
-                                                 uint32_t delayMs, uint8_t repeatDelay) {
+RamTests::Result RAMTestSuiteConsole::runRetentionTest(uint16_t start, uint16_t length,
+                                                       uint8_t pattern, uint32_t delayMs,
+                                                       uint8_t repeatDelay) {
   setInk(*this, Ink::STEP);
   print(F("Retention Test (0x"));
   print(pattern, HEX);
@@ -188,38 +217,39 @@ TestResult RAMTestSuiteConsole::runRetentionTest(uint16_t start, uint16_t length
   setInk(*this, Ink::TEXT);
 
   Io io(*this);
-  const TestResult result = RamTests::retention(io, start, length, pattern, delayMs, repeatDelay);
+  const RamTests::Result result =
+      RamTests::retention(io, start, length, pattern, delayMs, repeatDelay);
   println();
 
   return result;
 }
 
-TestResult RAMTestSuiteConsole::runMarchSSTest(uint16_t start, uint16_t length) {
+RamTests::Result RAMTestSuiteConsole::runMarchSSTest(uint16_t start, uint16_t length) {
   setInk(*this, Ink::STEP);
   print(F("March SS Test"));
   setInk(*this, Ink::TEXT);
 
   Io io(*this);
-  const TestResult result = RamTests::marchSS(io, start, length);
+  const RamTests::Result result = RamTests::marchSS(io, start, length);
   println();
 
   return result;
 }
 
-TestResult RAMTestSuiteConsole::runMarchLATest(uint16_t start, uint16_t length) {
+RamTests::Result RAMTestSuiteConsole::runMarchLATest(uint16_t start, uint16_t length) {
   setInk(*this, Ink::STEP);
   print(F("March LA Test"));
   setInk(*this, Ink::TEXT);
 
   Io io(*this);
-  const TestResult result = RamTests::marchLA(io, start, length);
+  const RamTests::Result result = RamTests::marchLA(io, start, length);
   println();
 
   return result;
 }
 
-TestResult RAMTestSuiteConsole::runReadDestructiveTest(uint16_t start, uint16_t length,
-                                                       uint8_t pattern, uint8_t numReads) {
+RamTests::Result RAMTestSuiteConsole::runReadDestructiveTest(uint16_t start, uint16_t length,
+                                                             uint8_t pattern, uint8_t numReads) {
   setInk(*this, Ink::STEP);
   print(F("Read Destructive Fault Test (pattern 0x"));
   print(pattern, HEX);
@@ -229,14 +259,14 @@ TestResult RAMTestSuiteConsole::runReadDestructiveTest(uint16_t start, uint16_t 
   setInk(*this, Ink::TEXT);
 
   Io io(*this);
-  const TestResult result = RamTests::readDestructive(io, start, length, pattern, numReads);
+  const RamTests::Result result = RamTests::readDestructive(io, start, length, pattern, numReads);
   println();
 
   return result;
 }
 
-TestResult RAMTestSuiteConsole::runAddressUniquenessTest(uint16_t start, uint16_t length,
-                                                         uint8_t pattern) {
+RamTests::Result RAMTestSuiteConsole::runAddressUniquenessTest(uint16_t start, uint16_t length,
+                                                               uint8_t pattern) {
   setInk(*this, Ink::STEP);
   print(F("Address Uniqueness Test (XOR pattern 0x"));
   print(pattern, HEX);
@@ -244,7 +274,7 @@ TestResult RAMTestSuiteConsole::runAddressUniquenessTest(uint16_t start, uint16_
   setInk(*this, Ink::TEXT);
 
   Io io(*this);
-  const TestResult result = RamTests::addressUniqueness(io, start, length, pattern);
+  const RamTests::Result result = RamTests::addressUniqueness(io, start, length, pattern);
   println();
 
   return result;
@@ -288,7 +318,7 @@ void RAMTestSuiteConsole::runAndEvaluate(uint16_t start, uint32_t requestedLengt
   // The per-bit totals are kept per bank in _bankTotals, filled in as the
   // algorithms report each wrong byte. Only the overall count is added up here.
   uint32_t totalErrorsOverall = 0;
-  auto add = [&](const TestResult &result) { totalErrorsOverall += result.totalErrors; };
+  auto add = [&](const RamTests::Result &result) { totalErrorsOverall += result.totalErrors; };
 
   setProgressValue(5);
   // Basic write tests

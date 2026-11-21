@@ -5,9 +5,6 @@
 
 #include "../RamTests.h"
 
-// One algorithm's error counts; see RamTests.h.
-typedef RamTests::Result TestResult;
-
 // The chips of one bank of memory: the board they are on and the IC that holds
 // each data bit, bit 0 first. Tables of these are stored in flash (PROGMEM) and
 // read from there; the array sizes make the compiler reject a ninth name or a
@@ -17,13 +14,29 @@ struct RamBankInfo {
   char ics[8][4];
 };
 
+// The RAM test suite: 19 passes of 12 algorithms over a range of the Model
+// I's memory, with every wrong bit counted against the IC that holds it. It
+// is the base of the two suites that say which range and which ICs: DRAM and
+// video RAM. They also say where MENU leads.
 class RAMTestSuiteConsole : public ConsoleScreen {
  public:
-  RAMTestSuiteConsole();
-
   void close() override;
 
-  // Public method for specialized test suites
+ protected:
+  // Sets the title and the one button the suites have.
+  explicit RAMTestSuiteConsole(const __FlashStringHelper *title);
+
+  // The first lines of a suite's introduction: a cleared console and the
+  // suite's name.
+  void _printBanner(const __FlashStringHelper *banner);
+
+  // The last lines of the introduction: what the test overwrites, that the
+  // Model I has to be power-cycled afterwards, and a pause to read that
+  // before the console is cleared for the run.
+  void _printNoticeAndWait(const __FlashStringHelper *overwrites,
+                           const __FlashStringHelper *starting);
+
+  // Runs the suite on a range.
   // `length` is 32 bits wide so that a caller can compute it without wrapping;
   // a range that must not be written is refused (see MemoryMap::checkTestRange).
   //
@@ -41,29 +54,28 @@ class RAMTestSuiteConsole : public ConsoleScreen {
   // the summary uses.
   void printIcReferences(const RamBankInfo *banks, uint8_t bankCount);
 
- protected:
+ private:
   void runAndEvaluate(uint16_t start, uint32_t requestedLength, const RamBankInfo *banks,
                       uint8_t bankCount, uint8_t testedBits);
 
- private:
   // What the algorithms in RamTests.h run on: the Model I through the library.
   // Defined in the .cpp.
   struct Io;
 
-  TestResult runRepeatedWriteTest(uint16_t start, uint16_t length, bool toggleStart);
-  TestResult runRepeatedReadTest(uint16_t start, uint16_t length, bool toggleStart);
-  TestResult runCheckerboardTest(uint16_t start, uint16_t length, bool toggleStart);
-  TestResult runWalkingOnesTest(uint16_t start, uint16_t length);
-  TestResult runWalkingZerosTest(uint16_t start, uint16_t length);
-  TestResult runMarchCTest(uint16_t start, uint16_t length);
-  TestResult runMovingInversionTest(uint16_t start, uint16_t length, uint8_t pattern);
-  TestResult runRetentionTest(uint16_t start, uint16_t length, uint8_t pattern, uint32_t delayMs,
-                              uint8_t repeatDelay);
-  TestResult runMarchSSTest(uint16_t start, uint16_t length);
-  TestResult runMarchLATest(uint16_t start, uint16_t length);
-  TestResult runReadDestructiveTest(uint16_t start, uint16_t length, uint8_t pattern,
-                                    uint8_t numReads);
-  TestResult runAddressUniquenessTest(uint16_t start, uint16_t length, uint8_t pattern);
+  RamTests::Result runRepeatedWriteTest(uint16_t start, uint16_t length, bool toggleStart);
+  RamTests::Result runRepeatedReadTest(uint16_t start, uint16_t length, bool toggleStart);
+  RamTests::Result runCheckerboardTest(uint16_t start, uint16_t length, bool toggleStart);
+  RamTests::Result runWalkingOnesTest(uint16_t start, uint16_t length);
+  RamTests::Result runWalkingZerosTest(uint16_t start, uint16_t length);
+  RamTests::Result runMarchCTest(uint16_t start, uint16_t length);
+  RamTests::Result runMovingInversionTest(uint16_t start, uint16_t length, uint8_t pattern);
+  RamTests::Result runRetentionTest(uint16_t start, uint16_t length, uint8_t pattern,
+                                    uint32_t delayMs, uint8_t repeatDelay);
+  RamTests::Result runMarchSSTest(uint16_t start, uint16_t length);
+  RamTests::Result runMarchLATest(uint16_t start, uint16_t length);
+  RamTests::Result runReadDestructiveTest(uint16_t start, uint16_t length, uint8_t pattern,
+                                          uint8_t numReads);
+  RamTests::Result runAddressUniquenessTest(uint16_t start, uint16_t length, uint8_t pattern);
 
   // The run in progress, set by runAndEvaluate().
   uint8_t _testedBits;

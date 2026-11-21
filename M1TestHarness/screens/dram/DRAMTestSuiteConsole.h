@@ -3,23 +3,10 @@
 
 #include "../RAMTestSuiteConsole.h"
 
-/**
- * DRAMTestSuite - Specialized RAM testing for Dynamic RAM
- *
- * This class inherits from RAMTestSuite and focuses specifically on testing the
- * TRS-80 Model 1's dynamic RAM expansion. The DRAM size is configurable and
- * determined by the current DRAM menu selection (4KB, 8KB, 16KB, 32KB, or 48KB).
- * Memory is mapped starting from 0x4000, implemented using 8 DRAM chips.
- *
- * IC References:
- * - Z17, Z16, Z18, Z19, Z15, Z20, Z14, Z13 (8 DRAM chips)
- *
- * Features:
- * - Comprehensive DRAM-specific testing using selected size
- * - Progress tracking during tests
- * - Per-bit error analysis mapped to specific ICs
- * - Automatic TEST signal control
- */
+// The RAM test suite on the Model I's dynamic RAM: from 0x4000, as much as
+// the DRAM menu has set (4 to 48 KB). The first 16 KB are on the main board;
+// what lies above is in the Expansion Interface, and an error is reported
+// with the ICs of the bank it is in. Their names are in the .cpp.
 class DRAMTestSuiteConsole : public RAMTestSuiteConsole {
  public:
   DRAMTestSuiteConsole();

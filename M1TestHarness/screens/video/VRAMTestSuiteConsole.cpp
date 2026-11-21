@@ -3,7 +3,6 @@
 #include <Arduino.h>
 
 #include "../../ConsoleStyle.h"
-#include "../../CountOf.h"
 #include "../../ScreenFactory.h"
 #include "../../globals.h"
 #include "../../memory_map.h"
@@ -19,20 +18,10 @@ const RamBankInfo VRAM_BANK[] PROGMEM = {
 
 }  // namespace
 
-VRAMTestSuiteConsole::VRAMTestSuiteConsole() : RAMTestSuiteConsole() {
-  setTitleF(F("VRAM Tests"));
-
-  // Set button labels
-  const __FlashStringHelper *buttons[] = {F("M:Menu")};
-  setButtonItemsF(buttons, countOf(buttons));
-
-}
+VRAMTestSuiteConsole::VRAMTestSuiteConsole() : RAMTestSuiteConsole(F("VRAM Tests")) {}
 
 void VRAMTestSuiteConsole::_executeOnce() {
-  cls();
-  setInk(*this, Ink::TEXT);
-  println(F("=== VRAM TEST SUITE ==="));
-  println();
+  _printBanner(F("=== VRAM TEST SUITE ==="));
   println(F("Testing Video RAM (1KB)"));
   println(F("Memory Range: 0x3C00-0x3FFF"));
   printIcReferences(VRAM_BANK, 1);
@@ -51,18 +40,8 @@ void VRAMTestSuiteConsole::_executeOnce() {
   println(F("video memory testing!"));
   println();
 
-  setInk(*this, Ink::WARN);
-  println(F("This test overwrites the screen RAM."));
-  println(powerCycleNotice());
-  println();
-
-  setInk(*this, Ink::MAGENTA);
-  println(F("Starting VRAM comprehensive test..."));
-  println();
-
-  delay(5000);  // time to read the notice above; no button is read meanwhile
-
-  cls();
+  _printNoticeAndWait(F("This test overwrites the screen RAM."),
+                      F("Starting VRAM comprehensive test..."));
 
   // Run the comprehensive test suite on VRAM
   runSpecializedTest(MemoryMap::VIDEO_RAM_START, MemoryMap::VIDEO_RAM_BYTES, VRAM_BANK, 1,
