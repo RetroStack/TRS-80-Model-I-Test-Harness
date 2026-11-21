@@ -25,6 +25,19 @@ env:
   M1_LIBRARY_REF: a2b61edfebcc51f77d77981c02e2c17ce7738c3f
 
 jobs:
+  checks:
+    name: Project rules
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # ASCII-only sources, Arduino IDE registration of every screen source,
+      # no machine-specific paths, one library pin for both build paths.
+      - name: Check project rules
+        run: sh scripts/check.sh
+
   platformio:
     name: PlatformIO (mega2560)
     runs-on: ubuntu-24.04

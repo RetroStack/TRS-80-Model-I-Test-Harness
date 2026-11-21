@@ -1,0 +1,98 @@
+#!/bin/sh
+# Project rule checks. Run from anywhere: sh scripts/check.sh
+#
+# These are rules that no compiler enforces and that have each been broken
+# before. CI runs this script; run it locally before committing.
+set -u
+
+cd "$(dirname "$0")/.." || exit 2
+
+failures=0
+fail() {
+  echo "FAIL: $1"
+  failures=$((failures + 1))
+}
+pass() {
+  echo "ok:   $1"
+}
+
+# 1. Sources are ASCII only.
+#    The displays' fonts and the serial log are ASCII; a pasted dash or quote
+#    renders as garbage on the device.
+non_ascii="$(git ls-files 'M1TestHarness/*' 'src/*' 'test/*' 'scripts/*' |
+  while IFS= read -r file; do
+    if LC_ALL=C grep -n '[^[:print:][:space:]]' "$file" >/dev/null 2>&1; then
+      LC_ALL=C grep -n '[^[:print:][:space:]]' "$file" | head -n 3 | sed "s|^|$file:|"
+    fi
+  done)"
+if [ -n "$non_ascii" ]; then
+  fail "non-ASCII characters in source files:"
+  echo "$non_ascii" | sed 's/^/        /'
+else
+  pass "source files are ASCII only"
+fi
+
+# 2. Every screen .cpp is registered for the Arduino IDE build, and only those.
+#    The IDE compiles the sketch as one translation unit and only sees the
+#    screens/ sources that arduino_ide_includes.h pulls in. A missing entry
+#    builds with PlatformIO and fails to link in the IDE. Sources next to the
+#    .ino are compiled by the IDE on their own and must NOT be listed, or
+#    they are defined twice.
+includes="M1TestHarness/arduino_ide_includes.h"
+registered="$(sed -n 's|^#include "\./\(.*\.cpp\)".*|\1|p' "$includes" | sort)"
+on_disk="$(git ls-files 'M1TestHarness/screens/*.cpp' | sed 's|^M1TestHarness/||' | sort)"
+missing="$(printf '%s\n' "$on_disk" | grep -vxF -e "$registered" 2>/dev/null)"
+if [ -z "$registered" ]; then missing="$on_disk"; fi
+stale="$(printf '%s\n' "$registered" | grep -vxF -e "$on_disk" 2>/dev/null)"
+if [ -n "$missing" ]; then
+  fail "screen sources not listed in $includes (Arduino IDE build would not link):"
+  echo "$missing" | sed 's/^/        /'
+elif [ -n "$stale" ]; then
+  fail "$includes lists files that are not screen sources in the repository:"
+  echo "$stale" | sed 's/^/        /'
+else
+  pass "all $(printf '%s\n' "$on_disk" | grep -c .) screen sources are registered for the Arduino IDE build"
+fi
+
+# 3. No machine-specific paths in tracked files.
+home_paths="$(git grep -n -I -E '/Users/[A-Za-z]|/home/[a-z]|[A-Z]:\\\\Users' -- . ':!scripts/check.sh' 2>/dev/null)"
+if [ -n "$home_paths" ]; then
+  fail "machine-specific home paths in tracked files:"
+  echo "$home_paths" | head -n 10 | sed 's/^/        /'
+else
+  pass "no machine-specific home paths in tracked files"
+fi
+
+# 4. Both build paths pin the same commit of the TRS-80 Model I library.
+#    The library's pin map has changed between commits with the same version
+#    number, so the two paths must not drift apart.
+pio_ref="$(sed -n 's|.*TRS-80-Model-I-Arduino-Library\.git#\([0-9a-f]\{40\}\).*|\1|p' platformio.ini | head -n 1)"
+ci_ref="$(sed -n 's|^ *M1_LIBRARY_REF: *\([0-9a-f]\{40\}\).*|\1|p' .github/workflows/build.yml | head -n 1)"
+if [ -z "$pio_ref" ] || [ -z "$ci_ref" ]; then
+  fail "could not find the pinned library commit in platformio.ini and .github/workflows/build.yml"
+elif [ "$pio_ref" != "$ci_ref" ]; then
+  fail "library pin differs: platformio.ini has $pio_ref, build.yml has $ci_ref"
+else
+  pass "both build paths pin library commit $(printf '%s' "$pio_ref" | cut -c1-7)"
+fi
+
+# 5. Local builds compile the library from the Arduino libraries folder. If a
+#    checkout exists there, it must be on the pinned commit; otherwise the
+#    local image is not the one CI builds. Skipped where there is no checkout.
+local_lib="${M1_LIBRARY_DIR:-$HOME/Documents/Arduino/libraries/TRS-80-Model-I-Arduino-Library}"
+if [ -n "$pio_ref" ] && git -C "$local_lib" rev-parse HEAD >/dev/null 2>&1; then
+  local_ref="$(git -C "$local_lib" rev-parse HEAD)"
+  if [ "$local_ref" != "$pio_ref" ]; then
+    fail "local library checkout is on $(printf '%s' "$local_ref" | cut -c1-7), the firmware is pinned to $(printf '%s' "$pio_ref" | cut -c1-7): $local_lib"
+  else
+    pass "local library checkout is on the pinned commit"
+  fi
+else
+  echo "skip: no local library checkout to compare with the pin"
+fi
+
+if [ "$failures" -gt 0 ]; then
+  echo "$failures check(s) failed."
+  exit 1
+fi
+echo "All checks passed."
