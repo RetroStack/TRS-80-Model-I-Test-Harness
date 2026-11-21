@@ -148,11 +148,14 @@ qualifies every other result: it tells the operator whether run-all can be trust
 specific machine, and it gives a hard before-and-after measurement for anyone deciding
 whether to perform the TESTMod hardware fix.
 
-**Crosstalk should be revived, not rewritten.** `verifyUnifiedCrosstalk()` already exists
-in `DiagnosticConsole.cpp` - a 36-signal matrix, several hundred lines - but is commented
-out at both its call site and its report site with "Too many issues. There is something
-wrong here". Debugging it is very likely cheaper than writing a parallel implementation,
-and the suspicion is that it shares a root cause with the RAS/CAS/MUX timing limits below.
+**Crosstalk has been revived** (`Crosstalk.h`, run by the bus check in a build with
+`HARNESS_EXPERIMENTAL=1`). The old `verifyUnifiedCrosstalk()` compared a baseline read
+without pull-ups against readings with the pull-ups of one port switched on, so every
+floating neighbour "changed": that was its "too many issues". It also pulled `WR*` and
+`OUT*` LOW with nothing holding the address bus. The check now reads rest and test in one
+electrical state - every line an input with its pull-up on, one line pulled LOW - never
+pulls a write strobe, and reports pairs of lines that follow each other every time. It is
+a test for bridged lines, not for coupling at speed: see the limits below.
 
 **Two honest limits to state in any implementation:**
 

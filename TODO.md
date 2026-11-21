@@ -31,9 +31,12 @@ Started in the code and not complete. These are to be finished, not removed.
 - [ ] **Cassette test suite.** Disabled in its menu. Its steps record readings and print OK
       regardless. Needs pass/fail criteria, and a CR1/CR2 sequence that never has both lines
       as outputs (docs/constraints.md, section 12).
-- [ ] **Crosstalk test** (`verifyUnifiedCrosstalk()` in `DiagnosticConsole.cpp`). Written,
-      never called. It reported false positives and can assert write strobes on a floating
-      address bus; both have to be fixed before it runs.
+- [ ] **Crosstalk test** (`Crosstalk.h`, run by the bus check). Rewritten: it pulls one
+      line LOW at a time against pull-ups on all the others, never a write strobe, and
+      reports the pairs of lines that follow each other. It runs with
+      `HARNESS_EXPERIMENTAL=1` and reports what it finds as inconclusive. Open: confirm on
+      a known-good Model I that it finds nothing there, then switch it on for every build
+      and let a pair be a FAIL.
 - [x] **TEST\* release check** after the bus check. Once the harness has let go of the
       line it is read 200 times: LOW every time is a FAIL, both levels - a line nothing
       pulls up - INCONCLUSIVE.

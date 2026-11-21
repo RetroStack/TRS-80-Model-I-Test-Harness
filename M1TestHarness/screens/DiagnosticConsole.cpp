@@ -7,10 +7,12 @@
 #include "../BusScope.h"
 #include "../ConsoleStyle.h"
 #include "../ControlLines.h"
+#include "../Crosstalk.h"
 #include "../LineList.h"
 #include "../ScreenFactory.h"
 #include "../StatusLed.h"
 #include "../Texts.h"
+#include "../config.h"
 #include "../globals.h"
 #include "../test_types.h"
 #include "./HardwareDetectionConsole.h"
@@ -186,17 +188,6 @@ struct ControlBusVerificationResult {
   }
 };
 
-struct UnifiedCrosstalkResult {
-  uint64_t crosstalkMatrix[36];  // Detailed mapping: crosstalkMatrix[source] = destination_mask
-  bool hasIssues;
-
-  // Signal mapping for interpretation:
-  // Bits 0-7:   Data bus (D0-D7)
-  // Bits 8-23:  Address bus (A0-A15)
-  // Bits 24-35: Control signals (RAS, MUX, CAS, RD, WR, IN, OUT, SYS_RES, INT_ACK, INT, TEST, WAIT)
-  // Bits 36-63: Reserved for future expansion
-};
-
 struct ResetButtonTestResult {
   // PASS: SYS_RES* went LOW on the press and HIGH on release.
   // FAIL: SYS_RES* was LOW from the start, or the release never came.
@@ -281,163 +272,130 @@ static void releaseDrivenControlLines() {
   ControlLines::release(ControlLine::WAIT);
 }
 
-static UnifiedCrosstalkResult verifyUnifiedCrosstalk() {
-  UnifiedCrosstalkResult result = {0};
-  // Initialize the crosstalk matrix
-  for (int i = 0; i < 36; i++) {
-    result.crosstalkMatrix[i] = 0;
-  }
-  bool issuesFound = false;
+// ---------------------------------------------------------------------------
+// Lines that follow each other (Crosstalk.h), on the pins
+// ---------------------------------------------------------------------------
 
-  // Signal bit positions in the 64-bit unified space
-  const uint8_t DATA_BASE = 0;   // Data bus: bits 0-7
-  const uint8_t ADDR_BASE = 8;   // Address bus: bits 8-23
-  const uint8_t CTRL_BASE = 24;  // Control signals: bits 24-35
+static_assert(Crosstalk::RAS == Crosstalk::CONTROL_FIRST + (uint8_t)ControlLine::RAS &&
+                  Crosstalk::MUX == Crosstalk::CONTROL_FIRST + (uint8_t)ControlLine::MUX &&
+                  Crosstalk::CAS == Crosstalk::CONTROL_FIRST + (uint8_t)ControlLine::CAS &&
+                  Crosstalk::RD == Crosstalk::CONTROL_FIRST + (uint8_t)ControlLine::RD &&
+                  Crosstalk::WR == Crosstalk::CONTROL_FIRST + (uint8_t)ControlLine::WR &&
+                  Crosstalk::IN == Crosstalk::CONTROL_FIRST + (uint8_t)ControlLine::IN &&
+                  Crosstalk::OUT == Crosstalk::CONTROL_FIRST + (uint8_t)ControlLine::OUT &&
+                  Crosstalk::SYS_RES == Crosstalk::CONTROL_FIRST + (uint8_t)ControlLine::SYS_RES &&
+                  Crosstalk::INT_ACK == Crosstalk::CONTROL_FIRST + (uint8_t)ControlLine::INT_ACK &&
+                  Crosstalk::INT == Crosstalk::CONTROL_FIRST + (uint8_t)ControlLine::INT &&
+                  Crosstalk::TEST == Crosstalk::CONTROL_FIRST + (uint8_t)ControlLine::TEST &&
+                  Crosstalk::WAIT == Crosstalk::CONTROL_FIRST + (uint8_t)ControlLine::WAIT &&
+                  Crosstalk::LINE_COUNT == Crosstalk::CONTROL_FIRST + ControlLines::COUNT,
+              "Crosstalk.h numbers the control lines as ControlLine does");
 
-  // Note: TEST signal (BUSREQ) should already be activated at top level
+// How long a line is held LOW before the bus is read, and how long the
+// pull-ups are given to bring everything back up once it is let go. A pull-up
+// of 20 to 50 kOhm against the capacitance of the bus and the cable has a
+// time constant of some 15 microseconds; a driven line follows its pin within
+// nanoseconds.
+constexpr uint16_t CROSSTALK_PULL_US = 20;
+constexpr uint16_t CROSSTALK_RELEASE_US = 300;
 
-  // Helper function to read all signals into a 64-bit value
-  auto readAllSignals = []() -> uint64_t {
-    uint64_t signals = 0;
-
-    // Read data bus (bits 0-7)
-    uint8_t dataValue = Model1LowLevel::readDataBus();
-    signals |= (uint64_t)dataValue;
-
-    // Read address bus (bits 8-23)
-    uint16_t addrValue = Model1LowLevel::readAddressBus();
-    signals |= ((uint64_t)addrValue << ADDR_BASE);
-
-    // Read control signals (bits 24-35), in ControlLine order
-    uint16_t controlValue = 0;
+// The bus as Crosstalk::run() uses it. TEST* is asserted by the caller.
+//
+// While it runs, the address and data lines read all ones except for the one
+// line that is pulled, and WR* and OUT* are HIGH: no address near the floppy
+// controller can come about, and nothing is written. Unless a write strobe
+// is bridged to the line being pulled - then the fault writes, once, what the
+// pull-ups hold on the bus.
+struct CrosstalkBus {
+  void prepare() {
+    Model1LowLevel::configWriteDataBus(0x00);
+    Model1LowLevel::writeDataBus(0xFF);
+    Model1LowLevel::configWriteAddressBus(0x0000);
+    Model1LowLevel::writeAddressBus(0xFFFF);
+    // Every control line but TEST*. For SYS_RES* and INT_ACK*, which the
+    // harness only reads, the two calls do nothing (ControlLines.h).
     for (uint8_t i = 0; i < ControlLines::COUNT; i++) {
-      if (ControlLines::read((ControlLine)i)) {
-        bitSet(controlValue, i);
-      }
-    }
-    signals |= ((uint64_t)controlValue << CTRL_BASE);
-
-    return signals;
-  };
-
-  // Helper function to set a signal by bit position
-  auto setSignal = [](uint8_t bitPos, bool value) {
-    if (bitPos < DATA_BASE + 8) {
-      // Data bus signal (read/write)
-      uint8_t dataBit = bitPos - DATA_BASE;
-      uint8_t currentConfig = 0;
-      bitSet(currentConfig, dataBit);
-      Model1LowLevel::configWriteDataBus(currentConfig);
-      Model1LowLevel::writeDataBus(value ? ~currentConfig
-                                         : currentConfig);  // Active low for testing
-    } else if (bitPos < ADDR_BASE + 16) {
-      // Address bus signal (read/write)
-      uint8_t addrBit = bitPos - ADDR_BASE;
-      uint16_t currentConfig = 0;
-      bitSet(currentConfig, addrBit);
-      Model1LowLevel::configWriteAddressBus(currentConfig);
-      Model1LowLevel::writeAddressBus(value ? ~currentConfig
-                                            : currentConfig);  // Active low for testing
-    } else if (bitPos < CTRL_BASE + 12) {
-      // Control signals. SYS_RES and INT_ACK are inputs only (the calls do
-      // nothing for them); TEST has to stay active for testing.
-      const ControlLine line = (ControlLine)(bitPos - CTRL_BASE);
+      const ControlLine line = (ControlLine)i;
       if (line != ControlLine::TEST) {
-        ControlLines::config(line, OUTPUT);
-        ControlLines::write(line, value ? LOW : HIGH);
+        ControlLines::config(line, INPUT);
+        ControlLines::write(line, HIGH);
       }
     }
-  };
-
-  // Helper function to reset a signal
-  auto resetSignal = [](uint8_t bitPos) {
-    if (bitPos < DATA_BASE + 8) {
-      // Data bus - reset to tristate
-      Model1LowLevel::configWriteDataBus(0x00);
-      Model1LowLevel::writeDataBus(0x00);
-    } else if (bitPos < ADDR_BASE + 16) {
-      // Address bus - reset to tristate
-      Model1LowLevel::configWriteAddressBus(0x0000);
-      Model1LowLevel::writeAddressBus(0x0000);
-    } else if (bitPos < CTRL_BASE + 12) {
-      // Control signals - reset to inactive state
-      const ControlLine line = (ControlLine)(bitPos - CTRL_BASE);
-      if (line != ControlLine::TEST) {
-        ControlLines::release(line);
-      }
-    }
-  };
-
-  // Initialize all signals to known state
-  Model1LowLevel::configWriteDataBus(0x00);
-  Model1LowLevel::writeDataBus(0x00);
-  Model1LowLevel::configWriteAddressBus(0x0000);
-  Model1LowLevel::writeAddressBus(0x0000);
-
-  // Set control signals to inactive state (INPUT mode, no pull-ups)
-  releaseDrivenControlLines();
-
-  delay(SETTLE_DELAY);
-
-  uint64_t baselineSignals = readAllSignals();
-
-  // Test each signal as a potential crosstalk source
-  for (uint8_t sourcePos = 0; sourcePos < 36; sourcePos++) {
-    // Skip signals that cannot be tested as sources
-    if (sourcePos >= CTRL_BASE) {
-      // Skip read-only signals and TEST signal
-      const ControlLine line = (ControlLine)(sourcePos - CTRL_BASE);
-      if (line == ControlLine::SYS_RES || line == ControlLine::INT_ACK ||
-          line == ControlLine::TEST) {
-        continue;
-      }
-    }
-
-    // Set the source signal
-    setSignal(sourcePos, true);
-    delay(SETTLE_DELAY);
-
-    // Read all signals and check for unexpected changes
-    uint64_t currentSignals = readAllSignals();
-    uint64_t expectedMask = (1ULL << sourcePos);
-    uint64_t unexpectedChanges = (currentSignals ^ baselineSignals) & ~expectedMask;
-
-    if (unexpectedChanges != 0) {
-      // Confirm the crosstalk with multiple readings
-      uint16_t confirmedIssues = 0;
-      for (uint16_t j = 0; j < CONFIRM_LOOPS; j++) {
-        delay(CONFIRM_DELAY);
-        uint64_t confirmSignals = readAllSignals();
-        uint64_t confirmChanges = (confirmSignals ^ baselineSignals) & ~expectedMask;
-        if (confirmChanges != 0)
-          confirmedIssues++;
-      }
-
-      if (confirmedIssues >= (CONFIRM_LOOPS * 0.8)) {
-        issuesFound = true;
-        // Store detailed source-to-destination mapping
-        result.crosstalkMatrix[sourcePos] = unexpectedChanges;
-      }
-    }
-
-    // Reset signal
-    resetSignal(sourcePos);
     delay(SETTLE_DELAY);
   }
 
-  // Clean up - reset all signals to safe state
-  Model1LowLevel::configWriteDataBus(0x00);
-  Model1LowLevel::writeDataBus(0x00);
-  Model1LowLevel::configWriteAddressBus(0x0000);
-  Model1LowLevel::writeAddressBus(0x0000);
+  Crosstalk::Levels read() const {
+    Crosstalk::Levels levels;
+    levels.data = Model1LowLevel::readDataBus();
+    levels.address = Model1LowLevel::readAddressBus();
+    levels.control = 0;
+    for (uint8_t i = 0; i < ControlLines::COUNT; i++) {
+      if (ControlLines::read((ControlLine)i) == HIGH) {
+        levels.control |= (uint16_t)(1U << i);
+      }
+    }
+    return levels;
+  }
 
-  // Reset control signals to safe input state
-  releaseDrivenControlLines();
+  // Level before direction: the line's pull-up goes off and then the pin
+  // drives LOW. The pull-ups of the other lines stay on.
+  void pull(uint8_t line) {
+    if (line < Crosstalk::ADDRESS_FIRST) {
+      const uint8_t mask = (uint8_t)(1U << line);
+      Model1LowLevel::writeDataBus((uint8_t)~mask);
+      Model1LowLevel::configWriteDataBus(mask);
+    } else if (line < Crosstalk::CONTROL_FIRST) {
+      const uint16_t mask = (uint16_t)(1U << (line - Crosstalk::ADDRESS_FIRST));
+      Model1LowLevel::writeAddressBus((uint16_t)~mask);
+      Model1LowLevel::configWriteAddressBus(mask);
+    } else {
+      const ControlLine controlLine = (ControlLine)(line - Crosstalk::CONTROL_FIRST);
+      ControlLines::write(controlLine, LOW);
+      ControlLines::config(controlLine, OUTPUT);
+    }
+    delayMicroseconds(CROSSTALK_PULL_US);
+  }
 
-  delay(SETTLE_DELAY);
+  // Direction before level: the pin lets go, then its pull-up comes on. It
+  // never drives HIGH.
+  void release(uint8_t line) {
+    if (line < Crosstalk::ADDRESS_FIRST) {
+      Model1LowLevel::configWriteDataBus(0x00);
+      Model1LowLevel::writeDataBus(0xFF);
+    } else if (line < Crosstalk::CONTROL_FIRST) {
+      Model1LowLevel::configWriteAddressBus(0x0000);
+      Model1LowLevel::writeAddressBus(0xFFFF);
+    } else {
+      const ControlLine controlLine = (ControlLine)(line - Crosstalk::CONTROL_FIRST);
+      ControlLines::config(controlLine, INPUT);
+      ControlLines::write(controlLine, HIGH);
+    }
+    delayMicroseconds(CROSSTALK_RELEASE_US);
+  }
 
-  result.hasIssues = issuesFound;
-  return result;
+  void finish() {
+    floatDataBus();
+    floatAddressBus();
+    releaseDrivenControlLines();
+    delay(SETTLE_DELAY);
+  }
+};
+
+static void verifyCrosstalk(Crosstalk::Result& result) {
+  CrosstalkBus bus;
+  // Rev A keeps driving RAS*, CAS* and MUX: they are not pulled there.
+  Crosstalk::run(bus, Globals.getBoardRevision() == BoardRevision::REV_A, result);
+}
+
+// The name of a line by its number in Crosstalk.h.
+static uint8_t crosstalkLineName(uint8_t line, char* out) {
+  if (line < Crosstalk::ADDRESS_FIRST) {
+    return LineList::dataLineName(line, out);
+  }
+  if (line < Crosstalk::CONTROL_FIRST) {
+    return LineList::addressLineName((uint8_t)(line - Crosstalk::ADDRESS_FIRST), out);
+  }
+  return controlLineName((uint8_t)(line - Crosstalk::CONTROL_FIRST), out);
 }
 
 static ControlBusVerificationResult verifyControlBus() {
@@ -629,6 +587,29 @@ struct DiagnosticConsole::Results {
   // of the CONFIRM_LOOPS samples read LOW.
   TestOutcome testRelease;
   uint16_t releaseLowSamples;
+
+  // Lines that follow each other (Crosstalk.h). OFF: the check is not in this
+  // build. SKIPPED: lines are stuck, and a stuck line follows nothing or
+  // everything. `crosstalk` is valid when DONE.
+  enum class CrosstalkRun : uint8_t { OFF, SKIPPED, DONE };
+  CrosstalkRun crosstalkRun;
+  Crosstalk::Result crosstalk;
+
+  // The two states a build without the check never has. Asked this way,
+  // such a build carries none of the code that reports them.
+  bool crosstalkDone() const {
+    return HARNESS_EXPERIMENTAL != 0 && crosstalkRun == CrosstalkRun::DONE;
+  }
+  bool crosstalkSkipped() const {
+    return HARNESS_EXPERIMENTAL != 0 && crosstalkRun == CrosstalkRun::SKIPPED;
+  }
+
+  // Pairs of lines were found. The check is experimental (config.h): that is
+  // INCONCLUSIVE, not FAIL, until it has been confirmed on a machine that is
+  // known to be good.
+  TestOutcome crosstalkOutcome() const {
+    return crosstalkDone() && crosstalk.count > 0 ? TestOutcome::INCONCLUSIVE : TestOutcome::PASS;
+  }
 };
 
 DiagnosticConsole::DiagnosticConsole(bool launchedFromMenu) : ConsoleScreen() {
@@ -745,6 +726,30 @@ void DiagnosticConsole::_logBusResults(const Results& results) {
   }
   if (results.control.intAckLow) {
     Globals.logger.warnF(F("Diag: INT_ACK* reads LOW while the bus is held - expected HIGH"));
+  }
+
+  // The pairs of lines that follow each other, by name as on the screen.
+  if (results.crosstalkSkipped()) {
+    Globals.logger.warnF(F("Diag: crosstalk not run, lines are stuck"));
+  } else if (results.crosstalkDone()) {
+    const Crosstalk::Result& crosstalk = results.crosstalk;
+    for (uint8_t i = 0; i < crosstalk.count; i++) {
+      char a[LineList::MAX_NAME_LENGTH + 1];
+      char b[LineList::MAX_NAME_LENGTH + 1];
+      BusChecks::crosstalkLineName(crosstalk.pairs[i].a, a);
+      BusChecks::crosstalkLineName(crosstalk.pairs[i].b, b);
+      Globals.logger.warnF(F("Diag: crosstalk %s - %s"), a, b);
+    }
+    const __FlashStringHelper* summary =
+        F("Diag: crosstalk pairs=%u more=%S notJudged data=%02X address=%04X control=%03X");
+    const __FlashStringHelper* more = crosstalk.more ? F("Yes") : F("No");
+    if (crosstalk.count == 0) {
+      Globals.logger.infoF(summary, crosstalk.count, more, crosstalk.idleLow.data,
+                           crosstalk.idleLow.address, crosstalk.idleLow.control);
+    } else {
+      Globals.logger.warnF(summary, crosstalk.count, more, crosstalk.idleLow.data,
+                           crosstalk.idleLow.address, crosstalk.idleLow.control);
+    }
   }
 
   // Whether the bus went back to the Z80, with what was read.
@@ -930,12 +935,21 @@ void DiagnosticConsole::_runBusChecks(Results& results) {
   results.control = BusChecks::verifyControlBus();
   _endStep(65);
 
-  // print(F("Testing unified crosstalk..."));
-  // setProgressValue(70);              // Starting unified crosstalk test
-  // M1Shield.setLEDColor(COLOR_CYAN);  // Switch to cyan for crosstalk
-  // auto crosstalkResult = verifyUnifiedCrosstalk();
-  // println(F(" done"));
-  // setProgressValue(85);
+  // Lines that follow each other. Experimental (config.h): not yet proven on
+  // a machine that is known to be good.
+  results.crosstalkRun = Results::CrosstalkRun::OFF;
+  results.crosstalk.count = 0;
+  results.crosstalk.more = false;
+  if (HARNESS_EXPERIMENTAL != 0) {
+    if (results.data.any() || results.address.any() || results.control.lines.any()) {
+      results.crosstalkRun = Results::CrosstalkRun::SKIPPED;
+    } else {
+      _beginStep(F("Testing crosstalk..."), 70);
+      BusChecks::verifyCrosstalk(results.crosstalk);
+      results.crosstalkRun = Results::CrosstalkRun::DONE;
+      _endStep(85);
+    }
+  }
 }
 
 // The bus tests are done, so the bus goes back to the Z80 here - before
@@ -1070,91 +1084,42 @@ void DiagnosticConsole::_printResults(const Results& results) {
     _printPass();
   }
 
-  // TODO: Too many issues. There is something wrong here
-  // setTextColor(0xFFFF, 0x0000);  // White
-  // println(F("Crosstalk Results:"));
-  // if (crosstalkResult.hasIssues) {
-  //   setTextColor(0xF800, 0x0000);  // Red
-  //   // Helper function to get signal name
-  //   auto getSignalName = [](uint8_t bitPos) -> String {
-  //     if (bitPos < 8)
-  //       return "D" + String(bitPos);  // Data bus
-  //     else if (bitPos < 24)
-  //       return "A" + String(bitPos - 8);  // Address bus
-  //     else if (bitPos < 36) {             // Control signals
-  //       const char* names[] = {"RAS", "MUX",     "CAS",     "RD",  "WR",   "IN",
-  //                              "OUT", "SYS_RES", "INT_ACK", "INT", "TEST", "WAIT"};
-  //       uint8_t ctrlIndex = bitPos - 24;
-  //       if (ctrlIndex < 12)
-  //         return String(names[ctrlIndex]);
-  //     }
-  //     return "UNK" + String(bitPos);
-  //   };
-
-  //   // Display detailed source-to-destination mappings
-  //   println(F("  Detailed crosstalk analysis:"));
-  //   for (uint8_t sourcePos = 0; sourcePos < 36; sourcePos++) {
-  //     if (crosstalkResult.crosstalkMatrix[sourcePos] != 0) {
-  //       setTextColor(0xFFE0, 0x0000);  // Yellow
-  //       print(F("    "));
-  //       print(getSignalName(sourcePos));
-  //       print(F(" -> "));
-
-  //       setTextColor(0xF800, 0x0000);  // Red
-  //       bool firstDest = true;
-  //       for (uint8_t destPos = 0; destPos < 36; destPos++) {
-  //         if (crosstalkResult.crosstalkMatrix[sourcePos] & (1ULL << destPos)) {
-  //           if (!firstDest)
-  //             print(F(", "));
-  //           print(getSignalName(destPos));
-  //           firstDest = false;
-  //         }
-  //       }
-  //       println();
-  //     }
-  //   }
-
-  //   // Display summary
-  //   setTextColor(0xF800, 0x0000);  // Red
-  //   print(F("  Summary - Source signals: "));
-  //   bool firstSource = true;
-  //   for (uint8_t i = 0; i < 36; i++) {
-  //     if (crosstalkResult.crosstalkMatrix[i] != 0) {
-  //       if (!firstSource)
-  //         print(F(", "));
-  //       print(getSignalName(i));
-  //       firstSource = false;
-  //     }
-  //   }
-  //   if (firstSource)
-  //     print(F("None"));
-  //   println();
-
-  //   print(F("  Summary - Affected signals: "));
-  //   bool firstDest = true;
-  //   for (uint8_t i = 0; i < 36; i++) {
-  //     // Check if this signal is affected by any source
-  //     bool isAffected = false;
-  //     for (uint8_t sourcePos = 0; sourcePos < 36; sourcePos++) {
-  //       if (crosstalkResult.crosstalkMatrix[sourcePos] & (1ULL << i)) {
-  //         isAffected = true;
-  //         break;
-  //       }
-  //     }
-  //     if (isAffected) {
-  //       if (!firstDest)
-  //         print(F(", "));
-  //       print(getSignalName(i));
-  //       firstDest = false;
-  //     }
-  //   }
-  //   if (firstDest)
-  //     print(F("None"));
-  //   println();
-  // } else {
-  //   setTextColor(0x07E0, 0x0000);  // Green
-  //   println(F("  PASS"));
-  // }
+  if (results.crosstalkDone()) {
+    _printSectionTitle(F("Crosstalk Results:"));
+    const Crosstalk::Result& crosstalk = results.crosstalk;
+    if (crosstalk.count == 0) {
+      _printPass();
+    } else {
+      setInk(*this, Ink::WARN);
+      println(F("  INCONCLUSIVE (lines follow)"));
+      for (uint8_t i = 0; i < crosstalk.count; i++) {
+        char name[LineList::MAX_NAME_LENGTH + 1];
+        print(F("    "));
+        BusChecks::crosstalkLineName(crosstalk.pairs[i].a, name);
+        print(name);
+        print(F(" - "));
+        BusChecks::crosstalkLineName(crosstalk.pairs[i].b, name);
+        println(name);
+      }
+      if (crosstalk.more) {
+        println(F("    and more"));
+      }
+      setInk(*this, Ink::TEXT);
+      printWrapped(*this,
+                   F("The two lines of a pair went LOW together, every time one of them was "
+                     "pulled LOW: they may be bridged. This check is experimental. Confirm it "
+                     "on a machine that is known to be good."),
+                   2);
+    }
+    // Lines that were LOW before anything was pulled cannot show that they
+    // follow another, and were left out.
+    setInk(*this, Ink::TEXT);
+    _printLineList(F("  Not judged, LOW: "), crosstalk.idleLow.data, 8, LineList::dataLineName);
+    _printLineList(F("  Not judged, LOW: "), crosstalk.idleLow.address, 16,
+                   LineList::addressLineName);
+    _printLineList(F("  Not judged, LOW: "), crosstalk.idleLow.control, ControlLines::COUNT,
+                   BusChecks::controlLineName);
+  }
 
   _printSectionTitle(F("TEST* Release:"));
   if (results.testRelease == TestOutcome::FAIL) {
@@ -1208,7 +1173,15 @@ void DiagnosticConsole::_printResults(const Results& results) {
   // What this run did not check, so that a PASS is not read as more than it is.
   setInk(*this, Ink::TEXT);
   println(F("Not checked:"));
-  printWrapped(*this, F("Crosstalk (test disabled)"), 2);
+  if (results.crosstalkDone()) {
+    // Neither of the two is pulled LOW, so nothing shows one following the
+    // other.
+    printWrapped(*this, F("A bridge between WR* and OUT*"), 2);
+  } else if (results.crosstalkSkipped()) {
+    printWrapped(*this, F("Crosstalk (not run: lines are stuck)"), 2);
+  } else {
+    printWrapped(*this, F("Crosstalk (experimental, not in this build)"), 2);
+  }
 }
 
 // The verdict of the run: printed, shown on the LED and returned.
@@ -1221,19 +1194,22 @@ TestOutcome DiagnosticConsole::_printOverall(const Results& results) {
   // how this screen used to print "Hardware appears to be functioning
   // correctly" directly beneath its own "INCONCLUSIVE (timeout)" line.
   //
-  // Three results can be inconclusive: the reset test, which needs an
+  // Four results can be inconclusive: the reset test, which needs an
   // operator to press a button within the timeout; the control bus when INT*
   // reads LOW, which is normal with an Expansion Interface and a fault without
-  // one, or when INT_ACK* does; and the release of TEST* when the line floats.
+  // one, or when INT_ACK* does; the experimental crosstalk check when it
+  // finds a pair; and the release of TEST* when the line floats.
   const TestOutcome controlOutcome = results.control.outcome();
+  const TestOutcome crosstalkOutcome = results.crosstalkOutcome();
   const uint8_t inconclusiveCount =
       (uint8_t)((results.reset.outcome == TestOutcome::INCONCLUSIVE ? 1 : 0) +
                 (controlOutcome == TestOutcome::INCONCLUSIVE ? 1 : 0) +
+                (crosstalkOutcome == TestOutcome::INCONCLUSIVE ? 1 : 0) +
                 (results.testRelease == TestOutcome::INCONCLUSIVE ? 1 : 0));
 
   const TestOutcome overall =
       combine(combine(combine(outcomeOf(results.data.any()), outcomeOf(results.address.any())),
-                      controlOutcome),
+                      combine(controlOutcome, crosstalkOutcome)),
               combine(results.testRelease, results.reset.outcome));
   StatusLed::show(overall);
 

@@ -125,8 +125,11 @@
 //
 // 1 = features that are written but not yet proven on a known-good Model I
 // can be selected. Their results are not to be trusted until they have been.
-// Today that is the Cassette Test Suite, which records readings but does not
-// judge them yet.
+// Today that is:
+// - the Cassette Test Suite, which records readings but does not judge them
+//   yet;
+// - the crosstalk check of the bus check (Crosstalk.h), which looks for
+//   lines that follow each other. What it finds is reported as inconclusive.
 
 #ifndef HARNESS_EXPERIMENTAL
 #define HARNESS_EXPERIMENTAL 0
