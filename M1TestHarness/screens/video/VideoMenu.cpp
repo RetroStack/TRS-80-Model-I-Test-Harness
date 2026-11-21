@@ -9,6 +9,7 @@
 #include "../../globals.h"
 #include "../MainMenu.h"
 #include "../common/MemoryViewerConsole.h"
+#include "../common/RamSingleTestMenu.h"
 #include "./M1Terminal.h"
 #include "./VRAMTestSuiteConsole.h"
 #include "./VideoTestScreensMenu.h"
@@ -19,9 +20,9 @@ VideoMenu::VideoMenu() : MenuScreen() {
 
   // Create menu items dynamically - they'll be copied by _setMenuItems and these will be freed
   // automatically
-  const __FlashStringHelper* menuItems[] = {
-      F("Screen Mirror"), F("VRAM Viewer"),   F("VRAM Tests"),  F("Char Mode"),
-      F("Char Gen"),      F("Lowercase Mod"), F("Test Screens")};
+  const __FlashStringHelper* menuItems[] = {F("Screen Mirror"), F("VRAM Viewer"), F("VRAM Tests"),
+                                            F("VRAM Single"),   F("Char Mode"),   F("Char Gen"),
+                                            F("Lowercase Mod"), F("Test Screens")};
   static_assert(countOf(menuItems) == ITEM_COUNT, "menu items and Item enum differ");
   setMenuItemsF(menuItems, countOf(menuItems));
   _setSelectedMenuItemIndex(Globals.getMenuItem(MenuId::VIDEO));  // where it was left
@@ -60,6 +61,9 @@ Screen* VideoMenu::_getSelectedMenuItemScreen(int index) {
 
     case ITEM_VRAM_TEST_SUITE:
       return makeScreen<VRAMTestSuiteConsole>();
+
+    case ITEM_VRAM_SINGLE_TEST:  // one algorithm of the suite
+      return makeScreen<RamSingleTestMenu>(TestArea::VRAM);
 
     case ITEM_CHARACTER_MODE:  // 64 or 32 characters to the line
       _toggleCharacterMode();

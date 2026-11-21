@@ -59,10 +59,12 @@ struct RAMTestSuiteConsole::Io {
 };
 
 RAMTestSuiteConsole::RAMTestSuiteConsole(const __FlashStringHelper* title,
-                                         const __FlashStringHelper* tag, TestArea area)
+                                         const __FlashStringHelper* tag, TestArea area,
+                                         RamTests::PassSet passes)
     : ConsoleScreen() {
   _tag = tag;
   _area = area;
+  _passes = passes;
   _phase = Phase::GATE;
   _stopRequested = false;
   _testedBits = 0xFF;
@@ -102,7 +104,9 @@ void RAMTestSuiteConsole::loop() {
   // and the run goes on. With the default it would wait there, with the bus
   // held, for a button or five seconds.
   setPagingMode(PAGING_AUTO_CLEAR);
-  Globals.clearLastOutcome(_area);  // until this run has a verdict
+  if (_runsWholeSuite()) {
+    Globals.clearLastOutcome(_area);  // until this run has a verdict
+  }
   _runSuite();
   _phase = Phase::DONE;
   _showFooter(Hint::back());
@@ -131,6 +135,28 @@ void RAMTestSuiteConsole::_cannotStart() {
 void RAMTestSuiteConsole::_beginIntro() {
   cls();
   setInk(*this, Ink::TEXT);
+}
+
+bool RAMTestSuiteConsole::_runsWholeSuite() const {
+  return _passes == RamTests::ALL_PASSES;
+}
+
+void RAMTestSuiteConsole::_printPasses() {
+  const uint8_t count = RamTests::passCount(_passes);
+  print(count);
+  println(count == 1 ? F(" pass") : F(" passes"));
+  if (_runsWholeSuite()) {
+    return;
+  }
+  // The passes of a set that is not the suite are those of one algorithm:
+  // the first of them names it.
+  for (uint8_t pass = 0; pass < RamTests::PASS_COUNT; pass++) {
+    if (RamTests::hasPass(_passes, pass)) {
+      print(F("Only: "));
+      println(algorithmName(RamTests::passAt(pass).algorithm, isSmallDisplay()));
+      return;
+    }
+  }
 }
 
 void RAMTestSuiteConsole::_printStartPrompt(const __FlashStringHelper* overwrites) {
@@ -202,6 +228,12 @@ const uint8_t RAM_PASS_LABEL_SIZE = RAM_ALGORITHM_NAME_SIZE + 9;
 
 }  // namespace
 
+const __FlashStringHelper* RAMTestSuiteConsole::algorithmName(RamTests::Algorithm algorithm,
+                                                              bool compact) {
+  return compact ? (const __FlashStringHelper*)RAM_ALGORITHM_SHORT_NAMES[(uint8_t)algorithm]
+                 : (const __FlashStringHelper*)RAM_ALGORITHM_NAMES[(uint8_t)algorithm];
+}
+
 // The line a pass begins with: its name and what it is run with, as in
 // "Checkerboard inverted" or "Read Destructive 0xAA x5". The dots of its
 // progress and its result follow on the same line, which is why the names
@@ -213,11 +245,7 @@ const uint8_t RAM_PASS_LABEL_SIZE = RAM_ALGORITHM_NAME_SIZE + 9;
 // compact: for a panel 21 characters wide, "RdDestr AA" - a short name, and
 // the pattern without what goes without saying.
 void RAMTestSuiteConsole::_passLabel(const RamTests::Pass& pass, bool compact, char* out) {
-  if (compact) {
-    strcpy_P(out, RAM_ALGORITHM_SHORT_NAMES[(uint8_t)pass.algorithm]);
-  } else {
-    strcpy_P(out, RAM_ALGORITHM_NAMES[(uint8_t)pass.algorithm]);
-  }
+  strcpy_P(out, (PGM_P)algorithmName(pass.algorithm, compact));
   char* end = out + strlen(out);
   switch (pass.algorithm) {
     case RamTests::Algorithm::REPEATED_WRITE:
@@ -313,8 +341,9 @@ void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLeng
   }
   const uint16_t length = (uint16_t)requestedLength;  // fits once the check has passed
 
+  const uint8_t passesToRun = RamTests::passCount(_passes);
   Globals.logger.infoF(F("%S: START range=%04X-%04X tested=%02X passes=%u"), _tag, start,
-                       (uint16_t)(start + (length - 1)), testedBits, RamTests::PASS_COUNT);
+                       (uint16_t)(start + (length - 1)), testedBits, passesToRun);
   const unsigned long startedAt = millis();
 
   BusScope bus;
@@ -331,12 +360,21 @@ void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLeng
   // algorithms report each wrong byte. Only the overall count is added up here.
   uint32_t totalErrorsOverall = 0;
   RamTests::Result firstFailed = {};  // the first pass that found something
-  uint8_t pass = 0;
-  for (; pass < RamTests::PASS_COUNT && !_stopRequested; pass++) {
-    setProgressValue((uint8_t)(5 + 5 * pass));  // 5% before the first pass, 95% before the last
+  RamTests::PassSet failed = 0;       // the passes that found something
+  uint8_t started = 0;                // how many passes have begun
+  for (uint8_t pass = 0; pass < RamTests::PASS_COUNT && !_stopRequested; pass++) {
+    if (!RamTests::hasPass(_passes, pass)) {
+      continue;
+    }
+    // 5% before the first pass, and short of 100% before the last.
+    setProgressValue((uint8_t)(5 + (90U * started) / passesToRun));
+    started++;
     const RamTests::Result result = _runPass(pass, start, length);
-    if (totalErrorsOverall == 0 && result.totalErrors != 0) {
-      firstFailed = result;
+    if (result.totalErrors != 0) {
+      if (failed == 0) {
+        firstFailed = result;
+      }
+      failed |= (RamTests::PassSet)1 << pass;
     }
     totalErrorsOverall += result.totalErrors;
   }
@@ -347,15 +385,15 @@ void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLeng
   const unsigned long elapsedMs = millis() - startedAt;
 
   if (_stopRequested) {
-    // Stopped by the operator in pass `pass` (counted from 1). There is no
+    // Stopped by the operator in pass `started` (counted from 1). There is no
     // verdict: passes that did not run have not found anything, which is not
     // the same as there being nothing to find. The lines of the passes that
     // ran stay on the screen, with what each of them found.
     printNoVerdict(*this, F("RESULT"), F("ABORTED"));
     print(F("Stopped in pass "));
-    print(pass);
+    print(started);
     print(F(" of "));
-    print(RamTests::PASS_COUNT);
+    print(passesToRun);
     println(F("; no verdict."));
     print(F("Wrong reads until then: "));
     println(totalErrorsOverall);
@@ -364,7 +402,7 @@ void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLeng
     setInk(*this, Ink::TEXT);
     printWrapped(*this, Text::pressMenuForBack());
     StatusLed::show(TestOutcome::INCONCLUSIVE);
-    Globals.logger.warnF(F("%S: RESULT ABORTED pass=%u errors=%lu ms=%lu"), _tag, pass,
+    Globals.logger.warnF(F("%S: RESULT ABORTED pass=%u errors=%lu ms=%lu"), _tag, started,
                          (unsigned long)totalErrorsOverall, elapsedMs);
 
     waitForMenuRelease();  // the press that stopped the run does not also leave the screen
@@ -373,7 +411,9 @@ void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLeng
   setProgressValue(100);
 
   const TestOutcome outcome = outcomeOf(totalErrorsOverall != 0);
-  Globals.setLastOutcome(_area, outcome);
+  if (_runsWholeSuite()) {
+    Globals.setLastOutcome(_area, outcome);
+  }
 
   // The result first, and what it is the result of: the introduction with
   // the range was cleared when the run began. The summary is read, not
@@ -385,8 +425,7 @@ void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLeng
   print('-');
   printHex(*this, (uint16_t)(start + (length - 1)), 4);
   print(F(", "));
-  print(RamTests::PASS_COUNT);
-  println(F(" passes"));
+  _printPasses();
 
   // One block per bank that was tested, each with its own IC names: bit 3 of
   // the first bank and bit 3 of the second are different chips on different
@@ -453,6 +492,28 @@ void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLeng
     print(F(" wrong bits 0x"));
     printHex(*this, firstFailed.firstDiff, 2);
     println();
+
+    // Which passes found something: an algorithm looks for one kind of
+    // fault, and a chip that is dead fails them all.
+    if (passesToRun > 1) {
+      print(F("Failed passes: "));
+      if (failed == _passes) {
+        print(F("all "));
+        println(passesToRun);
+      } else {
+        print(RamTests::passCount(failed));
+        print(F(" of "));
+        println(passesToRun);
+        for (uint8_t pass = 0; pass < RamTests::PASS_COUNT; pass++) {
+          if (RamTests::hasPass(failed, pass)) {
+            char label[RAM_PASS_LABEL_SIZE];
+            _passLabel(RamTests::passAt(pass), isSmallDisplay(), label);
+            print(F("  "));
+            println(label);
+          }
+        }
+      }
+    }
     if (everyBitWrong) {
       // Eight chips do not fail together. What they share does.
       printWrapped(*this, F("Every bit has errors: is the Model I on, the connector seated? Then "
@@ -473,8 +534,9 @@ void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLeng
   if (outcome == TestOutcome::PASS) {
     Globals.logger.infoF(F("%S: RESULT PASS errors=0 ms=%lu"), _tag, elapsedMs);
   } else {
-    Globals.logger.errF(F("%S: RESULT FAIL errors=%lu first=%04X exp=%02X bits=%02X ms=%lu"), _tag,
-                        (unsigned long)totalErrorsOverall, firstFailed.firstAddress,
-                        firstFailed.firstExpected, firstFailed.firstDiff, elapsedMs);
+    Globals.logger.errF(
+        F("%S: RESULT FAIL errors=%lu first=%04X exp=%02X bits=%02X failedPasses=%u ms=%lu"), _tag,
+        (unsigned long)totalErrorsOverall, firstFailed.firstAddress, firstFailed.firstExpected,
+        firstFailed.firstDiff, RamTests::passCount(failed), elapsedMs);
   }
 }

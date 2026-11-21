@@ -23,6 +23,7 @@ class DRAMMenu : public MenuScreen {
     ITEM_MEMORY_SIZE,
     ITEM_VIEWER,
     ITEM_TEST_SUITE,
+    ITEM_SINGLE_TEST,
     ITEM_COUNT
   };
 };

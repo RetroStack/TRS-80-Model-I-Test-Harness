@@ -571,6 +571,35 @@ inline Pass passAt(uint8_t index) {
   return pass;
 }
 
+// A set of passes: bit n is pass n of the suite. The whole suite, or the
+// passes of one algorithm.
+typedef uint32_t PassSet;
+const PassSet ALL_PASSES = ((PassSet)1 << PASS_COUNT) - 1;
+
+inline bool hasPass(PassSet set, uint8_t pass) {
+  return pass < PASS_COUNT && (set & ((PassSet)1 << pass)) != 0;
+}
+
+inline uint8_t passCount(PassSet set) {
+  uint8_t count = 0;
+  for (uint8_t pass = 0; pass < PASS_COUNT; pass++) {
+    count = (uint8_t)(count + (hasPass(set, pass) ? 1 : 0));
+  }
+  return count;
+}
+
+// The passes of the suite that run one algorithm: both of "Checkerboard",
+// the three patterns of "Moving Inversion", the one "March C-".
+inline PassSet passesOf(Algorithm algorithm) {
+  PassSet set = 0;
+  for (uint8_t pass = 0; pass < PASS_COUNT; pass++) {
+    if (passAt(pass).algorithm == algorithm) {
+      set |= (PassSet)1 << pass;
+    }
+  }
+  return set;
+}
+
 // Runs pass `index` of the suite on a range.
 template <typename Io>
 Result runPass(Io& io, uint8_t index, uint16_t start, uint16_t length) {

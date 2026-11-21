@@ -7,9 +7,12 @@
 // the DRAM menu has set (4 to 48 KB). The first 16 KB are on the main board;
 // what lies above is in the Expansion Interface, and an error is reported
 // with the ICs of the bank it is in. Their names are in the .cpp.
+//
+// With a set of passes that is not the whole suite - those of one algorithm,
+// from DRAM > DRAM Single - it runs only those, and MENU leads back there.
 class DRAMTestSuiteConsole : public RAMTestSuiteConsole {
  public:
-  DRAMTestSuiteConsole();
+  explicit DRAMTestSuiteConsole(RamTests::PassSet passes = RamTests::ALL_PASSES);
 
  protected:
   void _executeOnce() override;  // the introduction; RIGHT starts the run

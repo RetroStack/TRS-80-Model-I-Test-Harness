@@ -676,6 +676,68 @@ void test_what_a_stopped_pass_found_so_far_is_kept() {
   TEST_ASSERT_EQUAL_HEX16(0x4000, result.firstAddress);
 }
 
+// ---------------------------------------------------------------------------
+// Sets of passes: the whole suite, or the passes of one algorithm
+// ---------------------------------------------------------------------------
+
+void test_the_whole_suite_is_all_nineteen_passes() {
+  TEST_ASSERT_EQUAL_UINT8(19, RamTests::passCount(RamTests::ALL_PASSES));
+  for (uint8_t pass = 0; pass < RamTests::PASS_COUNT; pass++) {
+    TEST_ASSERT_TRUE(RamTests::hasPass(RamTests::ALL_PASSES, pass));
+  }
+  TEST_ASSERT_FALSE(RamTests::hasPass(RamTests::ALL_PASSES, RamTests::PASS_COUNT));
+  TEST_ASSERT_EQUAL_UINT8(0, RamTests::passCount(0));
+}
+
+void test_every_algorithm_has_its_passes_and_no_pass_has_two_algorithms() {
+  RamTests::PassSet seen = 0;
+  for (uint8_t a = 0; a < RamTests::ALGORITHM_COUNT; a++) {
+    const RamTests::PassSet passes = RamTests::passesOf((RamTests::Algorithm)a);
+    TEST_ASSERT_TRUE_MESSAGE(passes != 0, "an algorithm without a pass");
+    TEST_ASSERT_TRUE_MESSAGE((passes & seen) == 0, "a pass in two algorithms");
+    seen |= passes;
+    // Every pass in the set runs that algorithm.
+    for (uint8_t pass = 0; pass < RamTests::PASS_COUNT; pass++) {
+      if (RamTests::hasPass(passes, pass)) {
+        TEST_ASSERT_EQUAL_UINT8(a, (uint8_t)RamTests::passAt(pass).algorithm);
+      }
+    }
+  }
+  TEST_ASSERT_TRUE(seen == RamTests::ALL_PASSES);
+}
+
+void test_the_passes_of_single_algorithms() {
+  // Run once normal and once inverted.
+  TEST_ASSERT_EQUAL_UINT8(
+      2, RamTests::passCount(RamTests::passesOf(RamTests::Algorithm::CHECKERBOARD)));
+  // No pattern: one pass.
+  TEST_ASSERT_EQUAL_UINT8(1, RamTests::passCount(RamTests::passesOf(RamTests::Algorithm::MARCH_C)));
+  TEST_ASSERT_EQUAL_UINT8(
+      1, RamTests::passCount(RamTests::passesOf(RamTests::Algorithm::WALKING_ONES)));
+}
+
+void test_running_the_passes_of_one_algorithm_finds_what_the_suite_finds_with_it() {
+  // A stuck bit in perfect RAM: the passes of March C- on their own report
+  // the same errors as those passes do inside the whole suite.
+  const RamTests::PassSet passes = RamTests::passesOf(RamTests::Algorithm::MARCH_C);
+  uint32_t alone = 0;
+  uint32_t inSuite = 0;
+  for (uint8_t pass = 0; pass < RamTests::PASS_COUNT; pass++) {
+    Model1Memory memory(16);
+    memory.stickBit(0x4123, 0x4123, 3, false);
+    ModelIo io(memory);
+    const uint32_t errors = RamTests::runPass(io, pass, 0x4000, 0x0400).totalErrors;
+    if (RamTests::hasPass(passes, pass)) {
+      alone += errors;
+    }
+    if ((uint8_t)RamTests::passAt(pass).algorithm == (uint8_t)RamTests::Algorithm::MARCH_C) {
+      inSuite += errors;
+    }
+  }
+  TEST_ASSERT_TRUE(alone > 0);
+  TEST_ASSERT_EQUAL_UINT32(inSuite, alone);
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_the_suite_has_nineteen_passes_of_twelve_algorithms);
@@ -712,5 +774,9 @@ int main(int, char**) {
   RUN_TEST(test_a_pass_that_is_stopped_at_its_first_step_touches_nothing);
   RUN_TEST(test_a_pass_stops_at_the_step_it_is_told_to);
   RUN_TEST(test_what_a_stopped_pass_found_so_far_is_kept);
+  RUN_TEST(test_the_whole_suite_is_all_nineteen_passes);
+  RUN_TEST(test_every_algorithm_has_its_passes_and_no_pass_has_two_algorithms);
+  RUN_TEST(test_the_passes_of_single_algorithms);
+  RUN_TEST(test_running_the_passes_of_one_algorithm_finds_what_the_suite_finds_with_it);
   return UNITY_END();
 }

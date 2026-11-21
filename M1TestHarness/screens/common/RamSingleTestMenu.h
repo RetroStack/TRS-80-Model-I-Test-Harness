@@ -1,0 +1,30 @@
+#ifndef RAM_SINGLE_TEST_MENU_H
+#define RAM_SINGLE_TEST_MENU_H
+
+#include <MenuScreen.h>
+
+#include "../../test_types.h"
+
+// One algorithm of the RAM test suite on its own: the twelve algorithms as a
+// menu, for the DRAM (DRAM > DRAM Single) or for the video RAM (Video > VRAM
+// Single).
+//
+// A row opens the suite's screen with the passes of that algorithm
+// (RamTests::passesOf): the same range, the same start prompt, the same
+// summary - and MENU there leads back here, for the next one. What it is
+// for: a fault that one algorithm shows can be looked at again, after a chip
+// has been changed, without the whole suite.
+class RamSingleTestMenu : public MenuScreen {
+ public:
+  // `area` is TestArea::DRAM or TestArea::VRAM.
+  explicit RamSingleTestMenu(TestArea area);
+
+ protected:
+  // A row: that algorithm on the area's RAM. MENU: the menu of the area.
+  Screen* _getSelectedMenuItemScreen(int index) override;
+
+ private:
+  TestArea _area;
+};
+
+#endif  // RAM_SINGLE_TEST_MENU_H

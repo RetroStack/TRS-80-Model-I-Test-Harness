@@ -11,9 +11,12 @@
 // not memory and is left out of the test, shown as "n/a" in the summary. The
 // lower-case modification adds the eighth chip; with it (Video > Lowercase
 // Mod, or hardware detection) bit 6 is tested like the others.
+//
+// With a set of passes that is not the whole suite - those of one algorithm,
+// from Video > VRAM Single - it runs only those, and MENU leads back there.
 class VRAMTestSuiteConsole : public RAMTestSuiteConsole {
  public:
-  VRAMTestSuiteConsole();
+  explicit VRAMTestSuiteConsole(RamTests::PassSet passes = RamTests::ALL_PASSES);
 
  protected:
   void _executeOnce() override;  // the introduction; RIGHT starts the run

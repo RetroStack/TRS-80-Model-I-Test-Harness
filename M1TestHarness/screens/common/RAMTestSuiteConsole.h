@@ -43,13 +43,27 @@ class RAMTestSuiteConsole : public ConsoleScreen {
   // the summary uses.
   void printIcReferences(const RamBankInfo* banks, uint8_t bankCount);
 
+  // What an algorithm is called: "March C-", or "MarchC-" for a panel that
+  // shows 21 characters to the line.
+  static const __FlashStringHelper* algorithmName(RamTests::Algorithm algorithm, bool compact);
+
  protected:
   // Sets the title and the one button the suites have. `tag` is what the
   // suite's lines in the serial log begin with: "DRAM", "VRAM".
-  // `area` is where the result of a run is kept for the menus
-  // (Globals.setLastOutcome).
+  // `area` is where the result of a run of the whole suite is kept for the
+  // menus (Globals.setLastOutcome).
+  // `passes` is what runs: the whole suite, or the passes of one algorithm
+  // (RamTests::passesOf). A run of one algorithm proves less than the suite
+  // and leaves the result that is kept for the menus alone.
   RAMTestSuiteConsole(const __FlashStringHelper* title, const __FlashStringHelper* tag,
-                      TestArea area);
+                      TestArea area, RamTests::PassSet passes);
+
+  // Whether this screen runs the whole suite.
+  bool _runsWholeSuite() const;
+
+  // Ends the line of the introduction that names the range: "19 passes", and
+  // below it, for a run of one algorithm, its name.
+  void _printPasses();
 
   // Before a suite's introduction: a cleared console. The title above it
   // names the suite.
@@ -92,6 +106,7 @@ class RAMTestSuiteConsole : public ConsoleScreen {
 
   const __FlashStringHelper* _tag;
   TestArea _area;
+  RamTests::PassSet _passes;  // what runs
   uint8_t _testedBits;
   uint16_t _rangeStart;
   RamTests::BankTotals _bankTotals;  // wrong bits per bank, over all passes

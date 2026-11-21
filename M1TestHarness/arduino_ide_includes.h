@@ -39,6 +39,7 @@
 // Shared by the screens of several menus
 #include "./screens/common/MemoryViewerConsole.cpp"
 #include "./screens/common/RAMTestSuiteConsole.cpp"
+#include "./screens/common/RamSingleTestMenu.cpp"
 
 // DRAM
 #include "./screens/dram/DRAMMenu.cpp"

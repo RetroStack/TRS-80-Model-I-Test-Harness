@@ -9,6 +9,7 @@
 #include "../../memory_map.h"
 #include "../MainMenu.h"
 #include "../common/MemoryViewerConsole.h"
+#include "../common/RamSingleTestMenu.h"
 #include "./DRAMTestSuiteConsole.h"
 
 // Static buffer for dynamic string formatting
@@ -19,7 +20,8 @@ DRAMMenu::DRAMMenu() : MenuScreen() {
   setTitleF(F("DRAM"));
 
   // Create menu items for DRAM features - copy from PROGMEM
-  const __FlashStringHelper* menuItems[] = {F("DRAM Size"), F("DRAM Viewer"), F("DRAM Tests")};
+  const __FlashStringHelper* menuItems[] = {F("DRAM Size"), F("DRAM Viewer"), F("DRAM Tests"),
+                                            F("DRAM Single")};
   static_assert(countOf(menuItems) == ITEM_COUNT, "menu items and Item enum differ");
   setMenuItemsF(menuItems, countOf(menuItems));
   _setSelectedMenuItemIndex(Globals.getMenuItem(MenuId::DRAM));  // where it was left
@@ -47,6 +49,9 @@ Screen* DRAMMenu::_getSelectedMenuItemScreen(int index) {
 
     case ITEM_TEST_SUITE:
       return makeScreen<DRAMTestSuiteConsole>();
+
+    case ITEM_SINGLE_TEST:  // one algorithm of the suite
+      return makeScreen<RamSingleTestMenu>(TestArea::DRAM);
 
     case ITEM_BACK:  // Back
       return makeScreen<MainMenu>();

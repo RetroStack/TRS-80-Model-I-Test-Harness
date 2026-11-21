@@ -7,6 +7,7 @@
 #include "../../Texts.h"
 #include "../../globals.h"
 #include "../../memory_map.h"
+#include "../common/RamSingleTestMenu.h"
 #include "./VideoMenu.h"
 
 namespace {
@@ -19,8 +20,9 @@ const RamBankInfo VRAM_BANK[] PROGMEM = {
 
 }  // namespace
 
-VRAMTestSuiteConsole::VRAMTestSuiteConsole()
-    : RAMTestSuiteConsole(F("VRAM Tests"), F("VRAM"), TestArea::VRAM) {}
+VRAMTestSuiteConsole::VRAMTestSuiteConsole(RamTests::PassSet passes)
+    : RAMTestSuiteConsole(passes == RamTests::ALL_PASSES ? F("VRAM Tests") : F("VRAM Single"),
+                          F("VRAM"), TestArea::VRAM, passes) {}
 
 void VRAMTestSuiteConsole::_executeOnce() {
   _beginIntro();
@@ -31,8 +33,7 @@ void VRAMTestSuiteConsole::_executeOnce() {
   print('-');
   printHex(*this, (uint16_t)(MemoryMap::VIDEO_RAM_END - 1), 4);
   print(F(" (1KB), "));
-  print(RamTests::PASS_COUNT);
-  println(F(" passes"));
+  _printPasses();
   printIcReferences(VRAM_BANK, 1);
   // A stock board has no memory chip for bit 6; only the lower-case
   // modification (LC) adds one. Without it the bit is not memory and is left

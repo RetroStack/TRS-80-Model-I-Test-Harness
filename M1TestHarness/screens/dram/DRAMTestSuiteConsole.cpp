@@ -7,6 +7,7 @@
 #include "../../Texts.h"
 #include "../../globals.h"
 #include "../../memory_map.h"
+#include "../common/RamSingleTestMenu.h"
 #include "./DRAMMenu.h"
 
 namespace {
@@ -25,8 +26,9 @@ static_assert(DRAM_BANK_COUNT == RamTests::MAX_BANKS, "one entry per 16 KB bank 
 
 }  // namespace
 
-DRAMTestSuiteConsole::DRAMTestSuiteConsole()
-    : RAMTestSuiteConsole(F("DRAM Tests"), F("DRAM"), TestArea::DRAM) {}
+DRAMTestSuiteConsole::DRAMTestSuiteConsole(RamTests::PassSet passes)
+    : RAMTestSuiteConsole(passes == RamTests::ALL_PASSES ? F("DRAM Tests") : F("DRAM Single"),
+                          F("DRAM"), TestArea::DRAM, passes) {}
 
 void DRAMTestSuiteConsole::_executeOnce() {
   _beginIntro();
@@ -52,8 +54,7 @@ void DRAMTestSuiteConsole::_executeOnce() {
   print(F(" ("));
   print(dramSizeKB);
   print(F("KB), "));
-  print(RamTests::PASS_COUNT);
-  println(F(" passes"));
+  _printPasses();
 
   // In 32 bits: 1024 * 64 would wrap to 0 in 16, and a length of 0 is exactly
   // what the range check has to see in order to refuse it.
@@ -88,5 +89,8 @@ void DRAMTestSuiteConsole::_runSuite() {
 }
 
 Screen* DRAMTestSuiteConsole::_makeParentScreen() {
+  if (!_runsWholeSuite()) {
+    return makeScreen<RamSingleTestMenu>(TestArea::DRAM);  // to pick the next one
+  }
   return makeScreen<DRAMMenu>();
 }

@@ -48,8 +48,8 @@ enum class CharMode : uint8_t { UNKNOWN, CHARS_32, CHARS_64 };
 
 // The menus that other screens return to. Each remembers the row it was left
 // from, so that coming back does not start at the top again.
-enum class MenuId : uint8_t { MAIN, DRAM, ROM, CASSETTE, VIDEO, ADVANCED };
-const uint8_t MENU_ID_COUNT = 6;
+enum class MenuId : uint8_t { MAIN, DRAM, ROM, CASSETTE, VIDEO, ADVANCED, RAM_SINGLE };
+const uint8_t MENU_ID_COUNT = 7;
 
 class GlobalsClass {
  public:
