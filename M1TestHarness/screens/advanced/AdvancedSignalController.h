@@ -87,8 +87,10 @@ class AdvancedSignalController {
   uint8_t _dataMode;           // 0=0x00, 1=0x55, 2=0xAA, 3=0xFF, 4=Count
   uint8_t _dataCountDuration;  // 0=1s, 1=5s, 2=10s, 3=30s, 4=60s
 
-  // Signal controls - individual signal modes (0=floating, 1=on/low (active), 2=off/high
-  // (inactive))
+  // Per-line drive modes. The encoding is electrical:
+  //   0 = floating (input, pull-up off)   1 = driven LOW   2 = driven HIGH
+  // RAS*, CAS*, RD*, WR*, IN*, OUT*, WAIT* and INT* are active-low, so LOW is
+  // their active level. MUX is active-high: LOW is its inactive level.
   uint8_t _rasSignalMode;
   uint8_t _casSignalMode;
   uint8_t _muxSignalMode;
@@ -111,6 +113,8 @@ class AdvancedSignalController {
   uint16_t _getPatternValue16Bit(uint8_t mode, uint16_t currentValue);
   void _applySignalsToModel1();
   void _configureSignalDirections();
+  void _resetModes();
+  void _releaseBus();
 };
 
 // Global instance access

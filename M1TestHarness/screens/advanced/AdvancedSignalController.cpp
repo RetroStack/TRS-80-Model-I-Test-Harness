@@ -9,6 +9,30 @@
 // Global instance
 AdvancedSignalController AdvancedSignals;
 
+namespace {
+
+// Put one control line into the state its mode asks for, without a glitch.
+//   0: input, pull-up off (floating)   1: output LOW   2: output HIGH
+//
+// The order of the two register writes is the point. A pin that becomes an
+// output gets its level first and its direction second, so it never drives
+// the level left in the latch by whoever used it last. A pin that becomes an
+// input gets its direction first and its latch cleared second, so it stops
+// driving before anything changes and its pull-up ends up off. Most of these
+// lines are active-low strobes: a LOW that nobody asked for is a memory or
+// port access on the Model I.
+inline void siggenApplyLine(uint8_t mode, void (*config)(uint8_t), void (*write)(uint8_t)) {
+  if (mode == 0) {
+    config(INPUT);
+    write(LOW);
+  } else {
+    write(mode == 2 ? HIGH : LOW);
+    config(OUTPUT);
+  }
+}
+
+}  // namespace
+
 AdvancedSignalController::AdvancedSignalController() {
   // Initialize state variables
   _isActive = false;
@@ -42,6 +66,11 @@ void AdvancedSignalController::begin() {
     Model1.end();
     _isActive = true;
 
+    // Bring the pins in line with the model, which says: nothing driven.
+    // Model1.end() leaves WAIT* and INT* as outputs driving HIGH; they are
+    // shared lines and float here until the operator sets them.
+    _configureSignalDirections();
+
     // Reset timing when starting
     _lastAddressUpdate = 0;
     _lastDataUpdate = 0;
@@ -53,6 +82,14 @@ void AdvancedSignalController::begin() {
 void AdvancedSignalController::end() {
   if (_isActive) {
     _isActive = false;
+
+    // Let go of every pin before the library takes them back. The library
+    // only undoes pin directions it set itself, so an address or data bus
+    // that this controller switched to output would stay driven - against
+    // the Z80, as soon as TEST* is released.
+    _releaseBus();
+    _currentAddressValue = 0;
+    _currentDataValue = 0;
 
     // Restart Model1 to allow it to control signals again.
     // Deliberately begin() and not begin(2) - see DiagnosticConsole::close():
@@ -133,9 +170,29 @@ uint8_t AdvancedSignalController::getDataMode() const {
 
 // Configuration setters
 void AdvancedSignalController::setTestSignalActive(bool active) {
-  _testSignalActive = active;
+  if (!active) {
+    _releaseBus();
+    Globals.logger.infoF(F("Test signal deactivated - only Wait and Interrupt signals available"));
+    return;
+  }
 
-  // Set all individual signals to floating mode (0) by default
+  // Start from a known state: every line floating.
+  _resetModes();
+
+  // Reset timing when activating
+  _lastAddressUpdate = 0;
+  _lastDataUpdate = 0;
+
+  // Take the bus first, then start driving: the Model I's buffers switch off
+  // with TEST*, so nothing is driven against them.
+  _testSignalActive = true;
+  Model1LowLevel::writeTEST(LOW);
+  _configureSignalDirections();
+  Globals.logger.infoF(F("Test signal activated - hardware controls enabled"));
+}
+
+// Every line back to floating in the model.
+void AdvancedSignalController::_resetModes() {
   _rasSignalMode = 0;
   _casSignalMode = 0;
   _muxSignalMode = 0;
@@ -148,25 +205,29 @@ void AdvancedSignalController::setTestSignalActive(bool active) {
 
   _addressMode = 0;
   _dataMode = 0;
+}
 
-  // Configure all signals as inputs (floating) by default
-  _configureSignalDirections();
-
-  // Reset timing when activating
+// Stop driving everything, then hand the bus back to the Z80. In that order:
+// once TEST* is released the Model I's buffers drive the bus again.
+void AdvancedSignalController::_releaseBus() {
+  _resetModes();
   _lastAddressUpdate = 0;
   _lastDataUpdate = 0;
 
-  if (_testSignalActive) {
-    Model1LowLevel::writeTEST(LOW);
-    Globals.logger.infoF(F("Test signal activated - hardware controls enabled"));
-  } else {
-    Model1LowLevel::writeTEST(HIGH);
-    Globals.logger.infoF(F("Test signal deactivated - only Wait and Interrupt signals available"));
-  }
+  _testSignalActive = false;
+  _configureSignalDirections();
+  Model1LowLevel::writeTEST(HIGH);
 }
 
 void AdvancedSignalController::setAddressMode(uint8_t mode) {
   _addressMode = mode;
+  if (mode >= 1 && mode <= 4) {
+    // A static pattern: have its value in place before the pins drive it.
+    _currentAddressValue = _getPatternValue16Bit(mode, 0);
+  }
+  // The pattern decides the bus direction (0 = floating), so the pins have
+  // to follow every change of it.
+  _configureSignalDirections();
   Globals.logger.infoF(F("Address mode set to %d"), _addressMode);
 }
 
@@ -177,6 +238,10 @@ void AdvancedSignalController::setAddressCountDuration(uint8_t duration) {
 
 void AdvancedSignalController::setDataMode(uint8_t mode) {
   _dataMode = mode;
+  if (mode >= 1 && mode <= 4) {
+    _currentDataValue = _getPatternValue8Bit(mode, 0);
+  }
+  _configureSignalDirections();
   Globals.logger.infoF(F("Data mode set to %d"), _dataMode);
 }
 
@@ -466,13 +531,15 @@ const __FlashStringHelper* AdvancedSignalController::getCasSignalModeString() co
 }
 
 const __FlashStringHelper* AdvancedSignalController::getMuxSignalModeString() const {
+  // MUX is the one active-high line here: mode 1 drives it LOW, which is its
+  // inactive level, and mode 2 drives it HIGH.
   switch (_muxSignalMode) {
     case 0:
       return F("Floating");
     case 1:
-      return F("Active");
-    case 2:
       return F("Inactive");
+    case 2:
+      return F("Active");
     default:
       return F("Floating");
   }
@@ -609,79 +676,50 @@ uint16_t AdvancedSignalController::_getPatternValue16Bit(uint8_t mode, uint16_t 
 }
 
 void AdvancedSignalController::_applySignalsToModel1() {
-  // Apply address and data values
-  Model1LowLevel::writeAddressBus(_currentAddressValue);
-  Model1LowLevel::writeDataBus(_currentDataValue);
-
-  // Apply signal states based on mode (0=floating, 1=off/low, 2=on/high)
-  // Only apply signals that are not in floating mode
-  if (_rasSignalMode != 0) {
-    Model1LowLevel::writeRAS(_rasSignalMode == 2);
+  // Between mode changes only the bus values move (Count mode); the control
+  // lines are placed by _configureSignalDirections(). A bus that is not
+  // driven is not written either: on an input pin a write would switch
+  // pull-ups on.
+  if (_testSignalActive && _addressMode != 0) {
+    Model1LowLevel::writeAddressBus(_currentAddressValue);
   }
-  if (_casSignalMode != 0) {
-    Model1LowLevel::writeCAS(_casSignalMode == 2);
-  }
-  if (_muxSignalMode != 0) {
-    Model1LowLevel::writeMUX(_muxSignalMode == 2);
-  }
-  if (_readSignalMode != 0) {
-    Model1LowLevel::writeRD(_readSignalMode == 2);
-  }
-  if (_writeSignalMode != 0) {
-    Model1LowLevel::writeWR(_writeSignalMode == 2);
-  }
-  if (_inSignalMode != 0) {
-    Model1LowLevel::writeIN(_inSignalMode == 2);
-  }
-  if (_outSignalMode != 0) {
-    Model1LowLevel::writeOUT(_outSignalMode == 2);
-  }
-  if (_waitSignalMode != 0) {
-    Model1LowLevel::writeWAIT(_waitSignalMode == 2);
-  }
-  if (_interruptSignalMode != 0) {
-    Model1LowLevel::writeINT(_interruptSignalMode == 2);
+  if (_testSignalActive && _dataMode != 0) {
+    Model1LowLevel::writeDataBus(_currentDataValue);
   }
 }
 
 void AdvancedSignalController::_configureSignalDirections() {
-  // Address bus: floating if mode 0, otherwise output
-  if (_addressMode == 0) {
-    Model1LowLevel::configWriteAddressBus(0x0000);  // All pins as INPUT (floating)
+  // The bus lines may only be driven while TEST* is asserted; without it the
+  // Z80 owns them. WAIT* and INT* are requests to the Z80 and work either way.
+  const bool ownsBus = _testSignalActive;
+
+  // Address and data bus. Floating: direction first, then clear the latch so
+  // no pull-up stays on. Driven: value first, then direction.
+  if (!ownsBus || _addressMode == 0) {
+    Model1LowLevel::configWriteAddressBus(0x0000);
     Model1LowLevel::writeAddressBus(0x0000);
   } else {
-    Model1LowLevel::configWriteAddressBus(0xFFFF);  // All pins as OUTPUT
     Model1LowLevel::writeAddressBus(_currentAddressValue);
+    Model1LowLevel::configWriteAddressBus(0xFFFF);
   }
 
-  // Data bus: floating if mode 0, otherwise output
-  if (_dataMode == 0) {
-    Model1LowLevel::configWriteDataBus(0x00);  // All pins as INPUT (floating)
+  if (!ownsBus || _dataMode == 0) {
+    Model1LowLevel::configWriteDataBus(0x00);
     Model1LowLevel::writeDataBus(0x00);
   } else {
-    Model1LowLevel::configWriteDataBus(0xFF);  // All pins as OUTPUT
     Model1LowLevel::writeDataBus(_currentDataValue);
+    Model1LowLevel::configWriteDataBus(0xFF);
   }
 
-  // Configure individual signal directions based on mode
-  // 0=floating (INPUT), 1&2=driven (OUTPUT)
-  Model1LowLevel::configWriteRAS(_rasSignalMode == 0 ? INPUT : OUTPUT);
-  Model1LowLevel::configWriteCAS(_casSignalMode == 0 ? INPUT : OUTPUT);
-  Model1LowLevel::configWriteMUX(_muxSignalMode == 0 ? INPUT : OUTPUT);
-  Model1LowLevel::configWriteRD(_readSignalMode == 0 ? INPUT : OUTPUT);
-  Model1LowLevel::configWriteWR(_writeSignalMode == 0 ? INPUT : OUTPUT);
-  Model1LowLevel::configWriteIN(_inSignalMode == 0 ? INPUT : OUTPUT);
-  Model1LowLevel::configWriteOUT(_outSignalMode == 0 ? INPUT : OUTPUT);
-  Model1LowLevel::configWriteWAIT(_waitSignalMode == 0 ? INPUT : OUTPUT);
-  Model1LowLevel::configWriteINT(_interruptSignalMode == 0 ? INPUT : OUTPUT);
-
-  Model1LowLevel::writeRAS(LOW);
-  Model1LowLevel::writeCAS(LOW);
-  Model1LowLevel::writeMUX(LOW);
-  Model1LowLevel::writeRD(LOW);
-  Model1LowLevel::writeWR(LOW);
-  Model1LowLevel::writeIN(LOW);
-  Model1LowLevel::writeOUT(LOW);
-  Model1LowLevel::writeWAIT(LOW);
-  Model1LowLevel::writeINT(LOW);
+  // Control lines: 0 = floating, 1 = driven LOW, 2 = driven HIGH.
+  typedef Model1LowLevel LL;
+  siggenApplyLine(ownsBus ? _rasSignalMode : 0, LL::configWriteRAS, LL::writeRAS);
+  siggenApplyLine(ownsBus ? _casSignalMode : 0, LL::configWriteCAS, LL::writeCAS);
+  siggenApplyLine(ownsBus ? _muxSignalMode : 0, LL::configWriteMUX, LL::writeMUX);
+  siggenApplyLine(ownsBus ? _readSignalMode : 0, LL::configWriteRD, LL::writeRD);
+  siggenApplyLine(ownsBus ? _writeSignalMode : 0, LL::configWriteWR, LL::writeWR);
+  siggenApplyLine(ownsBus ? _inSignalMode : 0, LL::configWriteIN, LL::writeIN);
+  siggenApplyLine(ownsBus ? _outSignalMode : 0, LL::configWriteOUT, LL::writeOUT);
+  siggenApplyLine(_waitSignalMode, LL::configWriteWAIT, LL::writeWAIT);
+  siggenApplyLine(_interruptSignalMode, LL::configWriteINT, LL::writeINT);
 }
