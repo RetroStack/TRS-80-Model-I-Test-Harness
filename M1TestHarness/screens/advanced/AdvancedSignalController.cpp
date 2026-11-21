@@ -6,6 +6,9 @@
 #include "../../BusScope.h"
 #include "../../globals.h"
 
+using SignalRules::BusPattern;
+using SignalRules::LineDrive;
+
 // Global instance
 AdvancedSignalController AdvancedSignals;
 
@@ -199,15 +202,17 @@ void AdvancedSignalController::setTestSignalActive(bool active) {
 SignalRules::SignalHazard AdvancedSignalController::hazardOfNextPress(SignalLine line) const {
   switch (line) {
     case SignalLine::Data:
-      return SignalRules::dataPressHazard(_dataMode, _readSignalMode, _inSignalMode);
+      return SignalRules::dataPressHazard((BusPattern)_dataMode, (LineDrive)_readSignalMode,
+                                          (LineDrive)_inSignalMode);
     case SignalLine::Read:
-      return SignalRules::readStrobePressHazard(_readSignalMode, _dataMode);
+      return SignalRules::readStrobePressHazard((LineDrive)_readSignalMode,
+                                                (BusPattern)_dataMode);
     case SignalLine::In:
-      return SignalRules::readStrobePressHazard(_inSignalMode, _dataMode);
+      return SignalRules::readStrobePressHazard((LineDrive)_inSignalMode, (BusPattern)_dataMode);
     case SignalLine::Write:
-      return SignalRules::writeStrobePressHazard(_writeSignalMode);
+      return SignalRules::writeStrobePressHazard((LineDrive)_writeSignalMode);
     case SignalLine::Out:
-      return SignalRules::writeStrobePressHazard(_outSignalMode);
+      return SignalRules::writeStrobePressHazard((LineDrive)_outSignalMode);
   }
   return SignalRules::SignalHazard::None;
 }

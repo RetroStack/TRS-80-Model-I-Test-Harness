@@ -10,6 +10,8 @@
 
 #include "SignalRules.h"
 
+using SignalRules::BusPattern;
+using SignalRules::LineDrive;
 using SignalRules::SignalHazard;
 
 void setUp() {}
@@ -17,9 +19,9 @@ void tearDown() {}
 
 namespace {
 
-const uint8_t FLOATING = 0;
-const uint8_t LOW_LEVEL = 1;
-const uint8_t HIGH_LEVEL = 2;
+const LineDrive FLOATING = LineDrive::FLOATING;
+const LineDrive LOW_LEVEL = LineDrive::DRIVEN_LOW;
+const LineDrive HIGH_LEVEL = LineDrive::DRIVEN_HIGH;
 
 bool inGuardedBlock(uint32_t address) {
   return address >= 0x37E0 && address <= 0x37FF;
@@ -92,8 +94,9 @@ void test_write_strobe_hazard_only_on_the_press_that_asserts_it() {
 void test_read_strobe_hazard_needs_a_driven_data_bus() {
   // Asserting RD* or IN* makes the Model I drive the data bus. That is only
   // a conflict if the harness is driving it too.
-  for (uint8_t dataMode = 0; dataMode <= 5; dataMode++) {
-    const bool driven = dataMode != 0;
+  for (uint8_t i = 0; i < SignalRules::BUS_PATTERN_COUNT; i++) {
+    const BusPattern dataMode = (BusPattern)i;
+    const bool driven = dataMode != BusPattern::FLOATING;
     TEST_ASSERT_TRUE((driven ? SignalHazard::ReadContention : SignalHazard::None) ==
                      SignalRules::readStrobePressHazard(FLOATING, dataMode));
     TEST_ASSERT_TRUE(SignalHazard::None ==
@@ -106,18 +109,67 @@ void test_read_strobe_hazard_needs_a_driven_data_bus() {
 void test_data_hazard_only_when_leaving_floating_under_a_read_strobe() {
   // Floating -> driven while RD* or IN* is asserted starts the conflict.
   TEST_ASSERT_TRUE(SignalHazard::ReadContention ==
-                   SignalRules::dataPressHazard(0, LOW_LEVEL, FLOATING));
+                   SignalRules::dataPressHazard(BusPattern::FLOATING, LOW_LEVEL, FLOATING));
   TEST_ASSERT_TRUE(SignalHazard::ReadContention ==
-                   SignalRules::dataPressHazard(0, HIGH_LEVEL, LOW_LEVEL));
+                   SignalRules::dataPressHazard(BusPattern::FLOATING, HIGH_LEVEL, LOW_LEVEL));
   // No read strobe asserted: nothing answers, nothing to fight.
-  TEST_ASSERT_TRUE(SignalHazard::None == SignalRules::dataPressHazard(0, FLOATING, FLOATING));
-  TEST_ASSERT_TRUE(SignalHazard::None == SignalRules::dataPressHazard(0, HIGH_LEVEL, HIGH_LEVEL));
+  TEST_ASSERT_TRUE(SignalHazard::None ==
+                   SignalRules::dataPressHazard(BusPattern::FLOATING, FLOATING, FLOATING));
+  TEST_ASSERT_TRUE(SignalHazard::None ==
+                   SignalRules::dataPressHazard(BusPattern::FLOATING, HIGH_LEVEL, HIGH_LEVEL));
   // Already driven: the conflict, if any, was confirmed when it began. The
   // last pattern leads back to floating, which ends it.
-  for (uint8_t dataMode = 1; dataMode <= 5; dataMode++) {
+  for (uint8_t i = 1; i < SignalRules::BUS_PATTERN_COUNT; i++) {
     TEST_ASSERT_TRUE(SignalHazard::None ==
-                     SignalRules::dataPressHazard(dataMode, LOW_LEVEL, LOW_LEVEL));
+                     SignalRules::dataPressHazard((BusPattern)i, LOW_LEVEL, LOW_LEVEL));
   }
+}
+
+// ---------------------------------------------------------------------------
+// The settings. The numeric values are what the serial log prints
+// ("Address mode set to 5"), so they are pinned here.
+// ---------------------------------------------------------------------------
+
+void test_a_line_cycles_floating_low_high() {
+  TEST_ASSERT_TRUE(LineDrive::DRIVEN_LOW == SignalRules::nextLineDrive(LineDrive::FLOATING));
+  TEST_ASSERT_TRUE(LineDrive::DRIVEN_HIGH == SignalRules::nextLineDrive(LineDrive::DRIVEN_LOW));
+  TEST_ASSERT_TRUE(LineDrive::FLOATING == SignalRules::nextLineDrive(LineDrive::DRIVEN_HIGH));
+  TEST_ASSERT_EQUAL_UINT8(0, (uint8_t)LineDrive::FLOATING);
+  TEST_ASSERT_EQUAL_UINT8(1, (uint8_t)LineDrive::DRIVEN_LOW);
+  TEST_ASSERT_EQUAL_UINT8(2, (uint8_t)LineDrive::DRIVEN_HIGH);
+}
+
+void test_a_bus_cycles_through_six_patterns_and_back_to_floating() {
+  const BusPattern order[] = {BusPattern::FLOATING, BusPattern::X00, BusPattern::X55,
+                              BusPattern::XAA,      BusPattern::XFF, BusPattern::COUNT_UP};
+  for (uint8_t i = 0; i < 6; i++) {
+    TEST_ASSERT_EQUAL_UINT8(i, (uint8_t)order[i]);
+    TEST_ASSERT_TRUE(order[(i + 1) % 6] == SignalRules::nextBusPattern(order[i]));
+  }
+}
+
+void test_the_four_fixed_patterns() {
+  TEST_ASSERT_EQUAL_HEX16(0x0000, SignalRules::staticPatternValue(BusPattern::X00));
+  TEST_ASSERT_EQUAL_HEX16(0x5555, SignalRules::staticPatternValue(BusPattern::X55));
+  TEST_ASSERT_EQUAL_HEX16(0xAAAA, SignalRules::staticPatternValue(BusPattern::XAA));
+  TEST_ASSERT_EQUAL_HEX16(0xFFFF, SignalRules::staticPatternValue(BusPattern::XFF));
+  // The data bus takes the low byte.
+  TEST_ASSERT_EQUAL_HEX8(0x55, (uint8_t)SignalRules::staticPatternValue(BusPattern::X55));
+  TEST_ASSERT_EQUAL_HEX8(0xAA, (uint8_t)SignalRules::staticPatternValue(BusPattern::XAA));
+  // Only those four are fixed.
+  TEST_ASSERT_FALSE(SignalRules::isStaticPattern(BusPattern::FLOATING));
+  TEST_ASSERT_TRUE(SignalRules::isStaticPattern(BusPattern::X00));
+  TEST_ASSERT_TRUE(SignalRules::isStaticPattern(BusPattern::XFF));
+  TEST_ASSERT_FALSE(SignalRules::isStaticPattern(BusPattern::COUNT_UP));
+}
+
+void test_count_periods() {
+  const uint16_t expected[] = {1000, 5000, 10000, 30000, 60000};
+  for (uint8_t i = 0; i < SignalRules::COUNT_PERIOD_COUNT; i++) {
+    TEST_ASSERT_EQUAL_UINT16(expected[i], SignalRules::countPeriodMs(i));
+    TEST_ASSERT_EQUAL_UINT8((i + 1) % 5, SignalRules::nextCountPeriod(i));
+  }
+  TEST_ASSERT_EQUAL_UINT16(1000, SignalRules::countPeriodMs(200));  // out of range: 1 s
 }
 
 int main(int, char**) {
@@ -131,5 +183,9 @@ int main(int, char**) {
   RUN_TEST(test_write_strobe_hazard_only_on_the_press_that_asserts_it);
   RUN_TEST(test_read_strobe_hazard_needs_a_driven_data_bus);
   RUN_TEST(test_data_hazard_only_when_leaving_floating_under_a_read_strobe);
+  RUN_TEST(test_a_line_cycles_floating_low_high);
+  RUN_TEST(test_a_bus_cycles_through_six_patterns_and_back_to_floating);
+  RUN_TEST(test_the_four_fixed_patterns);
+  RUN_TEST(test_count_periods);
   return UNITY_END();
 }

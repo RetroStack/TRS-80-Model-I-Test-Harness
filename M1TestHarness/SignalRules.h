@@ -1,22 +1,102 @@
 #ifndef SIGNAL_RULES_H
 #define SIGNAL_RULES_H
 
-// Rules the Signal Generator applies before it drives the bus.
+// What the Signal Generator can be set to, and the rules it applies before
+// it drives the bus.
 //
-// Pure functions with no Arduino dependency, so the host tests in
+// Types and pure functions with no Arduino dependency, so the host tests in
 // test/test_signal_rules run them as they are.
-//
-// Drive modes of a control line, as AdvancedSignalController stores them:
-//   0 = floating   1 = driven LOW   2 = driven HIGH
-// A press on a line's menu row moves it floating -> LOW -> HIGH -> floating.
-// Bus patterns: 0 = floating, 1-5 = driven; a press moves to the next one and
-// from the last back to floating.
 
 #include <stdint.h>
 
 #include "./memory_map.h"
 
 namespace SignalRules {
+
+// ---------------------------------------------------------------------------
+// The settings
+// ---------------------------------------------------------------------------
+
+// How one control line is driven. The encoding is electrical. RAS*, CAS*,
+// RD*, WR*, IN*, OUT*, WAIT* and INT* are active-low, so LOW is their active
+// level; MUX is active-high, so LOW is its inactive level.
+enum class LineDrive : uint8_t {
+  FLOATING = 0,     // input, pull-up off
+  DRIVEN_LOW = 1,
+  DRIVEN_HIGH = 2,
+};
+const uint8_t LINE_DRIVE_COUNT = 3;
+
+// A press on a line's menu row: floating -> LOW -> HIGH -> floating.
+inline LineDrive nextLineDrive(LineDrive drive) {
+  return (LineDrive)(((uint8_t)drive + 1) % LINE_DRIVE_COUNT);
+}
+
+// What is put on the address bus or the data bus.
+enum class BusPattern : uint8_t {
+  FLOATING = 0,  // not driven: every line an input
+  X00 = 1,       // all lines LOW
+  X55 = 2,       // 0x55 on the data bus, 0x5555 on the address bus
+  XAA = 3,
+  XFF = 4,       // all lines HIGH
+  COUNT_UP = 5,  // a counter, one step per count period
+};
+const uint8_t BUS_PATTERN_COUNT = 6;
+
+// A press on the Address or Data row: the next pattern, and from the last
+// one back to floating.
+inline BusPattern nextBusPattern(BusPattern pattern) {
+  return (BusPattern)(((uint8_t)pattern + 1) % BUS_PATTERN_COUNT);
+}
+
+// Whether the pattern is one of the four fixed values.
+inline bool isStaticPattern(BusPattern pattern) {
+  return pattern >= BusPattern::X00 && pattern <= BusPattern::XFF;
+}
+
+// The value of a fixed pattern on the 16-bit address bus; the data bus takes
+// its low byte. 0 for a bus that floats or counts.
+inline uint16_t staticPatternValue(BusPattern pattern) {
+  switch (pattern) {
+    case BusPattern::X55:
+      return 0x5555;
+    case BusPattern::XAA:
+      return 0xAAAA;
+    case BusPattern::XFF:
+      return 0xFFFF;
+    default:
+      return 0x0000;
+  }
+}
+
+// How long a counting bus stays on one value. The setting is an index into
+// this list: 1, 5, 10, 30 and 60 seconds.
+const uint8_t COUNT_PERIOD_COUNT = 5;
+
+inline uint16_t countPeriodMs(uint8_t index) {
+  switch (index) {
+    case 1:
+      return 5000;
+    case 2:
+      return 10000;
+    case 3:
+      return 30000;
+    case 4:
+      return 60000;
+    default:
+      return 1000;
+  }
+}
+
+// A press on a Count row: the next period, and from the longest back to the
+// shortest.
+inline uint8_t nextCountPeriod(uint8_t index) {
+  return (uint8_t)((index + 1) % COUNT_PERIOD_COUNT);
+}
+
+// ---------------------------------------------------------------------------
+// The rules
+// ---------------------------------------------------------------------------
 
 // The block that must never be on the address bus while WR* is asserted: the
 // Expansion Interface's memory-mapped I/O (see memory_map.h).
@@ -46,21 +126,24 @@ inline uint16_t nextCountAddress(uint16_t current, bool writeAsserted) {
 
 // A press on the WR* or OUT* row. Only the press that takes the line from
 // floating to LOW asserts it.
-inline SignalHazard writeStrobePressHazard(uint8_t strobeMode) {
-  return strobeMode == 0 ? SignalHazard::WriteStrobe : SignalHazard::None;
+inline SignalHazard writeStrobePressHazard(LineDrive strobe) {
+  return strobe == LineDrive::FLOATING ? SignalHazard::WriteStrobe : SignalHazard::None;
 }
 
 // A press on the RD* or IN* row. Asserting it makes the Model I drive the
 // data bus, which is a conflict only if the harness drives it as well.
-inline SignalHazard readStrobePressHazard(uint8_t strobeMode, uint8_t dataMode) {
-  return (strobeMode == 0 && dataMode != 0) ? SignalHazard::ReadContention : SignalHazard::None;
+inline SignalHazard readStrobePressHazard(LineDrive strobe, BusPattern data) {
+  return (strobe == LineDrive::FLOATING && data != BusPattern::FLOATING)
+             ? SignalHazard::ReadContention
+             : SignalHazard::None;
 }
 
 // A press on the Data row. Leaving floating while RD* or IN* is asserted
 // starts the same conflict from the other side.
-inline SignalHazard dataPressHazard(uint8_t dataMode, uint8_t readMode, uint8_t inMode) {
-  return (dataMode == 0 && (readMode == 1 || inMode == 1)) ? SignalHazard::ReadContention
-                                                          : SignalHazard::None;
+inline SignalHazard dataPressHazard(BusPattern data, LineDrive read, LineDrive in) {
+  const bool readAsserted = read == LineDrive::DRIVEN_LOW || in == LineDrive::DRIVEN_LOW;
+  return (data == BusPattern::FLOATING && readAsserted) ? SignalHazard::ReadContention
+                                                        : SignalHazard::None;
 }
 
 }  // namespace SignalRules
