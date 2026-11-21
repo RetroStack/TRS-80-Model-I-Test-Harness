@@ -39,10 +39,16 @@ class RAMTestSuiteConsole : public ConsoleScreen {
   // Public method for specialized test suites
   // `length` is 32 bits wide so that a caller can compute it without wrapping;
   // a range that must not be written is refused (see MemoryMap::checkTestRange).
-  void runSpecializedTest(uint16_t start, uint32_t length, const char *const icRefs[]);
+  //
+  // `testedBits` has a 1 for every bit of a byte that is memory in this range.
+  // A bit that is not is left out of every comparison and shown as "n/a" in
+  // the summary (see RamTests::difference).
+  void runSpecializedTest(uint16_t start, uint32_t length, const char *const icRefs[],
+                          uint8_t testedBits = 0xFF);
 
  protected:
-  void runAndEvaluate(uint16_t start, uint32_t requestedLength, const char *const icRefs[]);
+  void runAndEvaluate(uint16_t start, uint32_t requestedLength, const char *const icRefs[],
+                      uint8_t testedBits);
 
  private:
   TestResult runRepeatedWriteTest(uint16_t start, uint16_t length, bool toggleStart);
@@ -59,6 +65,8 @@ class RAMTestSuiteConsole : public ConsoleScreen {
   TestResult runReadDestructiveTest(uint16_t start, uint16_t length, uint8_t pattern,
                                     uint8_t numReads);
   TestResult runAddressUniquenessTest(uint16_t start, uint16_t length, uint8_t pattern);
+
+  uint8_t _testedBits;  // set by runAndEvaluate() for the run in progress
 };
 
 #endif  // RAM_TEST_SUITE_CONSOLE_H

@@ -22,6 +22,16 @@ const uint16_t EI_IO_LAST = 0x37FF;
 // Size of the address space, which does not fit 16 bits.
 const uint32_t ADDRESS_SPACE = 0x10000UL;
 
+// The bits of a video RAM byte that the machine stores. A stock US board has
+// seven video RAM chips: bits 0-5 and bit 7. Bit 6 has no chip and reads back
+// as NOR(bit 5, bit 7), so it cannot be tested as memory. The lower-case
+// modification adds the eighth chip.
+const uint8_t VIDEO_LOWER_CASE_BIT = 0x40;
+
+inline uint8_t videoRamStoredBits(bool hasLowerCaseMod) {
+  return hasLowerCaseMod ? 0xFF : (uint8_t)~VIDEO_LOWER_CASE_BIT;
+}
+
 enum class RangeCheck : uint8_t {
   Ok,
   Empty,        // length 0

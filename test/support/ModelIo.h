@@ -9,7 +9,8 @@
 #include "Model1Memory.h"
 
 struct ModelIo {
-  explicit ModelIo(Model1Memory& model) : memory(model), reads(0), writes(0), steps(0), pausedMs(0) {}
+  explicit ModelIo(Model1Memory& model, uint8_t bitsUnderTest = 0xFF)
+      : memory(model), tested(bitsUnderTest), reads(0), writes(0), steps(0), pausedMs(0) {}
 
   uint8_t read(uint16_t address) {
     reads++;
@@ -19,10 +20,12 @@ struct ModelIo {
     writes++;
     memory.writeMemory(address, value);
   }
+  uint8_t testedBits() const { return tested; }
   void step() { steps++; }
   void pause(uint32_t ms) { pausedMs += ms; }
 
   Model1Memory& memory;
+  uint8_t tested;     // the bits a difference is reported in
   uint32_t reads;
   uint32_t writes;
   uint32_t steps;     // progress dots the console would have printed

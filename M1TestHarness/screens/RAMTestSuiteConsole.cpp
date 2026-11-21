@@ -15,9 +15,11 @@ namespace {
 // library, and one progress dot on the console for every phase.
 struct RamSuiteIo {
   Print &console;
+  uint8_t tested;  // the bits that are memory in the range under test
 
   uint8_t read(uint16_t address) { return Model1.readMemory(address); }
   void write(uint16_t address, uint8_t value) { Model1.writeMemory(address, value); }
+  uint8_t testedBits() const { return tested; }
   void step() { console.print('.'); }
   void pause(uint32_t ms) { delay(ms); }
 };
@@ -25,6 +27,7 @@ struct RamSuiteIo {
 }  // namespace
 
 RAMTestSuiteConsole::RAMTestSuiteConsole() : ConsoleScreen() {
+  _testedBits = 0xFF;
 }
 
 void RAMTestSuiteConsole::close() {
@@ -36,8 +39,8 @@ void RAMTestSuiteConsole::close() {
 }
 
 void RAMTestSuiteConsole::runSpecializedTest(uint16_t start, uint32_t length,
-                                             const char *const icRefs[]) {
-  runAndEvaluate(start, length, icRefs);
+                                             const char *const icRefs[], uint8_t testedBits) {
+  runAndEvaluate(start, length, icRefs, testedBits);
 }
 
 TestResult RAMTestSuiteConsole::runRepeatedWriteTest(uint16_t start, uint16_t length,
@@ -51,7 +54,7 @@ TestResult RAMTestSuiteConsole::runRepeatedWriteTest(uint16_t start, uint16_t le
     print(F("(inverted)"));
   }
 
-  RamSuiteIo io = {*this};
+  RamSuiteIo io = {*this, _testedBits};
   const TestResult result = RamTests::repeatedWrite(io, start, length, toggleStart);
   println();
 
@@ -69,7 +72,7 @@ TestResult RAMTestSuiteConsole::runRepeatedReadTest(uint16_t start, uint16_t len
     print(F("(inverted)"));
   }
 
-  RamSuiteIo io = {*this};
+  RamSuiteIo io = {*this, _testedBits};
   const TestResult result = RamTests::repeatedRead(io, start, length, toggleStart);
   println();
 
@@ -87,7 +90,7 @@ TestResult RAMTestSuiteConsole::runCheckerboardTest(uint16_t start, uint16_t len
     print(F("(inverted)"));
   }
 
-  RamSuiteIo io = {*this};
+  RamSuiteIo io = {*this, _testedBits};
   const TestResult result = RamTests::checkerboard(io, start, length, toggleStart);
   println();
 
@@ -99,7 +102,7 @@ TestResult RAMTestSuiteConsole::runWalkingOnesTest(uint16_t start, uint16_t leng
   print(F("Walking Ones Test"));
   setTextColor(0xFFFF, 0x0000);  // White
 
-  RamSuiteIo io = {*this};
+  RamSuiteIo io = {*this, _testedBits};
   const TestResult result = RamTests::walkingBit(io, start, length, true);
   println();
 
@@ -111,7 +114,7 @@ TestResult RAMTestSuiteConsole::runWalkingZerosTest(uint16_t start, uint16_t len
   print(F("Walking Zeros Test"));
   setTextColor(0xFFFF, 0x0000);  // White
 
-  RamSuiteIo io = {*this};
+  RamSuiteIo io = {*this, _testedBits};
   const TestResult result = RamTests::walkingBit(io, start, length, false);
   println();
 
@@ -123,7 +126,7 @@ TestResult RAMTestSuiteConsole::runMarchCTest(uint16_t start, uint16_t length) {
   print(F("March C- Test"));
   setTextColor(0xFFFF, 0x0000);  // White
 
-  RamSuiteIo io = {*this};
+  RamSuiteIo io = {*this, _testedBits};
   const TestResult result = RamTests::marchC(io, start, length);
   println();
 
@@ -138,7 +141,7 @@ TestResult RAMTestSuiteConsole::runMovingInversionTest(uint16_t start, uint16_t 
   print(F(")"));
   setTextColor(0xFFFF, 0x0000);  // White
 
-  RamSuiteIo io = {*this};
+  RamSuiteIo io = {*this, _testedBits};
   const TestResult result = RamTests::movingInversion(io, start, length, pattern);
   println();
 
@@ -153,7 +156,7 @@ TestResult RAMTestSuiteConsole::runRetentionTest(uint16_t start, uint16_t length
   print(F(")"));
   setTextColor(0xFFFF, 0x0000);  // White
 
-  RamSuiteIo io = {*this};
+  RamSuiteIo io = {*this, _testedBits};
   const TestResult result = RamTests::retention(io, start, length, pattern, delayMs, repeatDelay);
   println();
 
@@ -165,7 +168,7 @@ TestResult RAMTestSuiteConsole::runMarchSSTest(uint16_t start, uint16_t length) 
   print(F("March SS Test"));
   setTextColor(0xFFFF, 0x0000);  // White
 
-  RamSuiteIo io = {*this};
+  RamSuiteIo io = {*this, _testedBits};
   const TestResult result = RamTests::marchSS(io, start, length);
   println();
 
@@ -177,7 +180,7 @@ TestResult RAMTestSuiteConsole::runMarchLATest(uint16_t start, uint16_t length) 
   print(F("March LA Test"));
   setTextColor(0xFFFF, 0x0000);  // White
 
-  RamSuiteIo io = {*this};
+  RamSuiteIo io = {*this, _testedBits};
   const TestResult result = RamTests::marchLA(io, start, length);
   println();
 
@@ -194,7 +197,7 @@ TestResult RAMTestSuiteConsole::runReadDestructiveTest(uint16_t start, uint16_t 
   print(F(")"));
   setTextColor(0xFFFF, 0x0000);  // White
 
-  RamSuiteIo io = {*this};
+  RamSuiteIo io = {*this, _testedBits};
   const TestResult result = RamTests::readDestructive(io, start, length, pattern, numReads);
   println();
 
@@ -209,7 +212,7 @@ TestResult RAMTestSuiteConsole::runAddressUniquenessTest(uint16_t start, uint16_
   print(F(")"));
   setTextColor(0xFFFF, 0x0000);  // White
 
-  RamSuiteIo io = {*this};
+  RamSuiteIo io = {*this, _testedBits};
   const TestResult result = RamTests::addressUniqueness(io, start, length, pattern);
   println();
 
@@ -217,7 +220,9 @@ TestResult RAMTestSuiteConsole::runAddressUniquenessTest(uint16_t start, uint16_
 }
 
 void RAMTestSuiteConsole::runAndEvaluate(uint16_t start, uint32_t requestedLength,
-                                         const char *const icRefs[]) {
+                                         const char *const icRefs[], uint8_t testedBits) {
+  _testedBits = testedBits;
+
   // Every algorithm writes the whole range, so a range that must not be
   // written is refused before the bus is taken.
   const MemoryMap::RangeCheck check = MemoryMap::checkTestRange(start, requestedLength);
@@ -346,6 +351,12 @@ void RAMTestSuiteConsole::runAndEvaluate(uint16_t start, uint32_t requestedLengt
     print(F(" ("));
     print(icRefs[b]);
     print(F("): "));
+    if ((_testedBits & (1 << b)) == 0) {
+      // Not memory in this range, so not compared and not counted.
+      setTextColor(0xFFE0, 0x0000);  // Yellow
+      println(F("n/a (not tested)"));
+      continue;
+    }
     if (totalBitErrors[b] == 0) {
       setTextColor(0x07E0, 0x0000);  // Green
     } else {

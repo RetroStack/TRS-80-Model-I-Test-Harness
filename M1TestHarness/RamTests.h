@@ -8,6 +8,7 @@
 //
 //   uint8_t read(uint16_t address);
 //   void write(uint16_t address, uint8_t value);
+//   uint8_t testedBits();     // the bits that are memory; see difference()
 //   void step();              // a phase begins (the console prints a dot)
 //   void pause(uint32_t ms);  // wait, for the retention test
 //
@@ -48,6 +49,20 @@ inline void tally(Result& result, uint8_t diff) {
   }
 }
 
+// Reads one byte and returns what is wrong with it: a 1 for every bit that
+// differs from `expected`, in the bits under test.
+//
+// Every comparison in this file goes through here, and that is the point. Not
+// every bit of a byte is memory: stock video RAM has no chip for bit 6, which
+// reads back as a function of two other bits. Such a bit must not count as an
+// error, and it must not count as a difference either - the read-destructive
+// test leaves a byte at its first difference, so masking only the error count
+// would still cut that test short.
+template <typename Io>
+uint8_t difference(Io& io, uint16_t address, uint8_t expected) {
+  return (uint8_t)((io.read(address) ^ expected) & io.testedBits());
+}
+
 // ---------------------------------------------------------------------------
 // Building blocks. Addresses ascend unless the name says otherwise.
 // ---------------------------------------------------------------------------
@@ -64,7 +79,7 @@ void fill(Io& io, uint16_t start, uint16_t length, uint8_t value) {
 template <typename Io>
 void verify(Io& io, uint16_t start, uint16_t length, uint8_t expected, Result& result) {
   for (uint16_t i = 0; i < length; i++) {
-    tally(result, (uint8_t)(io.read((uint16_t)(start + i)) ^ expected));
+    tally(result, difference(io, (uint16_t)(start + i), expected));
   }
 }
 
@@ -74,7 +89,7 @@ void marchUp(Io& io, uint16_t start, uint16_t length, uint8_t expected, uint8_t 
              Result& result) {
   for (uint16_t i = 0; i < length; i++) {
     const uint16_t address = (uint16_t)(start + i);
-    tally(result, (uint8_t)(io.read(address) ^ expected));
+    tally(result, difference(io, address, expected));
     io.write(address, next);
   }
 }
@@ -87,7 +102,7 @@ void marchDown(Io& io, uint16_t start, uint16_t length, uint8_t expected, uint8_
                Result& result) {
   for (uint16_t n = length; n > 0; n--) {
     const uint16_t address = (uint16_t)(start + (uint16_t)(n - 1));
-    tally(result, (uint8_t)(io.read(address) ^ expected));
+    tally(result, difference(io, address, expected));
     io.write(address, next);
   }
 }
@@ -95,11 +110,11 @@ void marchDown(Io& io, uint16_t start, uint16_t length, uint8_t expected, uint8_
 // One cell of a March LA element: (r from, w to, w from, w to, r to).
 template <typename Io>
 void marchLaCell(Io& io, uint16_t address, uint8_t from, uint8_t to, Result& result) {
-  tally(result, (uint8_t)(io.read(address) ^ from));
+  tally(result, difference(io, address, from));
   io.write(address, to);
   io.write(address, from);
   io.write(address, to);
-  tally(result, (uint8_t)(io.read(address) ^ to));
+  tally(result, difference(io, address, to));
 }
 
 // The value the address-uniqueness test stores at an offset. Both halves of
@@ -146,7 +161,7 @@ Result repeatedRead(Io& io, uint16_t start, uint16_t length, bool normal) {
   for (uint16_t i = 0; i < length; i++) {
     uint8_t diff = 0;
     for (uint8_t j = 0; j < 5; j++) {
-      diff |= (uint8_t)(io.read((uint16_t)(start + i)) ^ pattern);
+      diff |= difference(io, (uint16_t)(start + i), pattern);
     }
     tally(result, diff);
   }
@@ -167,7 +182,7 @@ Result checkerboard(Io& io, uint16_t start, uint16_t length, bool normal) {
   io.step();
   toggle = normal;
   for (uint16_t i = 0; i < length; i++) {
-    tally(result, (uint8_t)(io.read((uint16_t)(start + i)) ^ (toggle ? 0x55 : 0xAA)));
+    tally(result, difference(io, (uint16_t)(start + i), (toggle ? 0x55 : 0xAA)));
     toggle = !toggle;
   }
   return result;
@@ -287,7 +302,7 @@ Result readDestructive(Io& io, uint16_t start, uint16_t length, uint8_t pattern,
   fill(io, start, length, pattern);
   for (uint16_t i = 0; i < length; i++) {
     for (uint8_t r = 0; r < numReads; r++) {
-      const uint8_t diff = (uint8_t)(io.read((uint16_t)(start + i)) ^ pattern);
+      const uint8_t diff = difference(io, (uint16_t)(start + i), pattern);
       tally(result, diff);
       if (diff != 0) {
         break;
@@ -308,7 +323,7 @@ Result addressUniqueness(Io& io, uint16_t start, uint16_t length, uint8_t patter
   }
   io.step();
   for (uint16_t i = 0; i < length; i++) {
-    tally(result, (uint8_t)(io.read((uint16_t)(start + i)) ^ uniqueValue(i, pattern)));
+    tally(result, difference(io, (uint16_t)(start + i), uniqueValue(i, pattern)));
   }
   return result;
 }

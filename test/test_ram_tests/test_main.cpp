@@ -12,6 +12,7 @@
 
 #include "ModelIo.h"
 #include "RamTests.h"
+#include "memory_map.h"
 
 using RamTests::Result;
 
@@ -222,6 +223,43 @@ void test_the_unique_value_differs_between_offsets_256_apart() {
 }
 
 // ---------------------------------------------------------------------------
+// Bits that are not memory
+// ---------------------------------------------------------------------------
+
+void test_stock_video_ram_passes_every_pass_when_bit_6_is_not_under_test() {
+  // The reproducer for the false failure: a healthy stock machine.
+  const uint8_t tested = MemoryMap::videoRamStoredBits(false);
+  for (uint8_t pass = 0; pass < PASS_COUNT; pass++) {
+    Model1Memory memory(16, false);
+    ModelIo io(memory, tested);
+    assertNoErrors(runPass(pass, io, Model1Memory::VIDEO_START, 0x0400), pass);
+  }
+}
+
+void test_a_fault_in_another_bit_is_still_found_with_bit_6_excluded() {
+  const uint8_t tested = MemoryMap::videoRamStoredBits(false);
+  Model1Memory memory(16, false);
+  memory.stickBit(Model1Memory::VIDEO_START, 0x3FFF, 2, true);
+  ModelIo io(memory, tested);
+  const Result result = RamTests::marchC(io, Model1Memory::VIDEO_START, 0x0400);
+  TEST_ASSERT_EQUAL_UINT32(3 * 0x0400UL, result.bitErrors[2]);
+  TEST_ASSERT_EQUAL_UINT32(0, errorsInOtherBits(result, 2));
+}
+
+void test_an_untested_bit_does_not_end_the_read_destructive_test_early() {
+  // That test leaves a byte at its first wrong read. Written 00, stock video
+  // RAM reads 40 every time: if the untested bit counted as "wrong" there,
+  // every byte would be read once instead of five times and a real fault at
+  // the second to fifth read would be missed.
+  const uint8_t tested = MemoryMap::videoRamStoredBits(false);
+  Model1Memory memory(16, false);
+  ModelIo io(memory, tested);
+  const Result result = RamTests::readDestructive(io, Model1Memory::VIDEO_START, 0x0400, 0x00, 5);
+  TEST_ASSERT_EQUAL_UINT32(0, result.totalErrors);
+  TEST_ASSERT_EQUAL_UINT32(5 * 0x0400UL, io.reads);
+}
+
+// ---------------------------------------------------------------------------
 // Fault injection
 // ---------------------------------------------------------------------------
 
@@ -289,8 +327,8 @@ void test_an_undecoded_address_line_is_found_by_address_uniqueness() {
   // Every cell ends up holding the value of its last alias, the one in the
   // top 256 bytes of the range. Only those 256 offsets read back correctly.
   ModelIo uniqueIo(memory);
-  TEST_ASSERT_EQUAL_UINT32(SIXTEEN_KB - 256UL,
-                           RamTests::addressUniqueness(uniqueIo, DRAM, SIXTEEN_KB, 0x55).totalErrors);
+  const Result unique = RamTests::addressUniqueness(uniqueIo, DRAM, SIXTEEN_KB, 0x55);
+  TEST_ASSERT_EQUAL_UINT32(SIXTEEN_KB - 256UL, unique.totalErrors);
 
   // The marches see it too: the second visit to a cell finds it already
   // changed.
@@ -353,16 +391,19 @@ void test_memory_that_is_not_there_passes_fills_and_fails_everything_else() {
   ModelIo fillIo(memory);
   TEST_ASSERT_EQUAL_UINT32(0, RamTests::repeatedWrite(fillIo, 0x8000, 0x0100, true).totalErrors);
   TEST_ASSERT_EQUAL_UINT32(0, RamTests::walkingBit(fillIo, 0x8000, 0x0100, true).totalErrors);
-  TEST_ASSERT_EQUAL_UINT32(0, RamTests::retention(fillIo, 0x8000, 0x0100, 0xFF, 1000, 5).totalErrors);
+  TEST_ASSERT_EQUAL_UINT32(0,
+                           RamTests::retention(fillIo, 0x8000, 0x0100, 0xFF, 1000, 5).totalErrors);
 
   // Anything that expects neighbouring bytes to differ, or reads a byte after
   // writing a different one, does report it.
   ModelIo checkerIo(memory);
   // The last byte written was 0xAA (256 is even), so every 0x55 byte is wrong.
-  TEST_ASSERT_EQUAL_UINT32(128, RamTests::checkerboard(checkerIo, 0x8000, 0x0100, true).totalErrors);
+  TEST_ASSERT_EQUAL_UINT32(128,
+                           RamTests::checkerboard(checkerIo, 0x8000, 0x0100, true).totalErrors);
   ModelIo uniqueIo(memory);
   // Only the last offset reads back the value written to it.
-  TEST_ASSERT_EQUAL_UINT32(255, RamTests::addressUniqueness(uniqueIo, 0x8000, 0x0100, 0x55).totalErrors);
+  TEST_ASSERT_EQUAL_UINT32(
+      255, RamTests::addressUniqueness(uniqueIo, 0x8000, 0x0100, 0x55).totalErrors);
   ModelIo marchIo(memory);
   TEST_ASSERT_TRUE(RamTests::marchC(marchIo, 0x8000, 0x0100).totalErrors > 0);
 }
@@ -379,6 +420,9 @@ int main(int, char**) {
   RUN_TEST(test_a_range_of_one_byte_is_tested_once_per_element);
   RUN_TEST(test_march_c_leaves_the_range_cleared_and_nothing_outside_it_touched);
   RUN_TEST(test_the_unique_value_differs_between_offsets_256_apart);
+  RUN_TEST(test_stock_video_ram_passes_every_pass_when_bit_6_is_not_under_test);
+  RUN_TEST(test_a_fault_in_another_bit_is_still_found_with_bit_6_excluded);
+  RUN_TEST(test_an_untested_bit_does_not_end_the_read_destructive_test_early);
   RUN_TEST(test_a_dead_chip_is_reported_in_its_bit_and_in_no_other);
   RUN_TEST(test_march_c_counts_a_single_stuck_cell_exactly);
   RUN_TEST(test_patterns_alone_miss_what_only_one_level_exposes);

@@ -70,6 +70,11 @@ void test_every_start_address_for_a_one_byte_range() {
   }
 }
 
+void test_video_ram_stores_seven_bits_unless_the_lower_case_mod_is_fitted() {
+  TEST_ASSERT_EQUAL_HEX8(0xBF, MemoryMap::videoRamStoredBits(false));  // no bit 6
+  TEST_ASSERT_EQUAL_HEX8(0xFF, MemoryMap::videoRamStoredBits(true));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_the_ranges_the_suites_use_are_accepted);
@@ -78,5 +83,6 @@ int main(int, char**) {
   RUN_TEST(test_a_range_touching_the_expansion_io_block_is_refused);
   RUN_TEST(test_ranges_next_to_the_block_are_accepted);
   RUN_TEST(test_every_start_address_for_a_one_byte_range);
+  RUN_TEST(test_video_ram_stores_seven_bits_unless_the_lower_case_mod_is_fitted);
   return UNITY_END();
 }

@@ -59,7 +59,9 @@ class Model1Memory {
   }
 
   // What the ROM holds at an address: any fixed, non-trivial pattern will do.
-  static uint8_t romByte(uint16_t address) { return (uint8_t)(address * 31u + (address >> 8) + 7u); }
+  static uint8_t romByte(uint16_t address) {
+    return (uint8_t)(address * 31u + (address >> 8) + 7u);
+  }
 
   uint8_t readMemory(uint16_t address) const {
     if (address < ROM_END) {

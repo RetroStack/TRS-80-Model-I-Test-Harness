@@ -4,6 +4,7 @@
 
 #include "../../ScreenFactory.h"
 #include "../../globals.h"
+#include "../../memory_map.h"
 #include "./VideoMenu.h"
 
 VRAMTestSuiteConsole::VRAMTestSuiteConsole() : RAMTestSuiteConsole() {
@@ -25,7 +26,15 @@ void VRAMTestSuiteConsole::_executeOnce() {
   setTextColor(0xFFFF, 0x0000);
   println(F("Testing Video RAM (1KB)"));
   println(F("Memory Range: 0x3C00-0x3FFF"));
-  println(F("IC References: Z48,Z47,Z46,Z45,Z61,Z62,Z?,Z63"));
+  println(F("IC References: Z48,Z47,Z46,Z45,Z61,Z62,LC,Z63"));
+  // A stock board has no memory chip for bit 6; only the lower-case
+  // modification (LC) adds one. Without it the bit is not memory and is left
+  // out of the test.
+  const uint8_t testedBits = MemoryMap::videoRamStoredBits(Globals.getHasLowerCaseMod());
+  if ((testedBits & MemoryMap::VIDEO_LOWER_CASE_BIT) == 0) {
+    println(F("Bit 6 not tested: no lower-case mod."));
+    println(F("If fitted: Video > Lower-case Mod"));
+  }
   println();
 
   setTextColor(0xF800, 0x0000);  // Red
@@ -50,10 +59,10 @@ void VRAMTestSuiteConsole::_executeOnce() {
   // Local VRAM constants - only exist when test is running
   const uint16_t start = 0x3C00;  // VRAM start address
   const uint16_t length = 1024;   // 1KB VRAM
-  const char *const icRefs[] PROGMEM = {"Z48", "Z47", "Z46", "Z45", "Z61", "Z62", "Z?", "Z63"};
+  const char *const icRefs[] PROGMEM = {"Z48", "Z47", "Z46", "Z45", "Z61", "Z62", "LC", "Z63"};
 
   // Run the comprehensive test suite on VRAM
-  runSpecializedTest(start, length, icRefs);
+  runSpecializedTest(start, length, icRefs, testedBits);
 }
 
 Screen *VRAMTestSuiteConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
