@@ -70,6 +70,7 @@ class SignalOscilloscope : public ContentScreen {
   uint16_t _getSignalColor(int signalIndex) const;
   static bool _extractSignalFromState(uint64_t stateData, int signalIndex);
   void _setFooter();
+  void _logSnapshot();
   void _setTitle();
 
   // Page management

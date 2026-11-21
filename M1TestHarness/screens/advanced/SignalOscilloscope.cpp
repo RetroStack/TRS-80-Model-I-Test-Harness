@@ -5,6 +5,7 @@
 #include <M1Shield.h>
 #include <Model1.h>
 
+#include "../../BusSnapshot.h"
 #include "../../Buttons.h"
 #include "../../ConsoleStyle.h"
 #include "../../ControlLines.h"
@@ -63,11 +64,23 @@ void scopeSignalLabel(uint8_t index, bool marker, char* out) {
   }
 }
 
+// The full name of the control line behind a trace, for the log: "INT_ACK*".
+uint8_t scopeControlLineName(uint8_t trace, char* out) {
+  const ControlLine line =
+      (ControlLine)pgm_read_byte(&SCOPE_CONTROL_LINES[trace - SCOPE_CONTROL_FIRST]);
+  strcpy_P(out, (PGM_P)ControlLines::name(line));
+  return (uint8_t)strlen(out);
+}
+
 }  // namespace
 
 SignalOscilloscope::SignalOscilloscope() : ContentScreen() {
   static_assert(SCOPE_CONTROL_FIRST + countOf(SCOPE_CONTROL_LINES) == SIGNAL_COUNT,
                 "a control line, or the unused bit, for every trace after the buses");
+  static_assert(SIGNAL_COUNT == BusSnapshot::TRACE_COUNT &&
+                    SCOPE_CONTROL_FIRST == BusSnapshot::FIRST_CONTROL_TRACE &&
+                    SCOPE_PADDING == BusSnapshot::UNUSED_TRACE,
+                "the traces are the bits BusSnapshot.h describes");
 
   // Initialize state
   _plotPosition = 0;
@@ -118,8 +131,11 @@ SignalOscilloscope::PlotArea SignalOscilloscope::_plotArea() const {
 // one.
 void SignalOscilloscope::_setFooter() {
   const __FlashStringHelper* buttons[] = {Hint::back(), _isRunning ? F("LT:Hold") : F("LT:Run"),
-                                          F("RT:Clear"), F("UP/DN:Pg")};
-  setButtonItemsF(buttons, countOf(buttons));
+                                          F("RT:Clear"), F("UP/DN:Pg"), F("SEL:Log")};
+  // Five hints of eight characters need 320 pixels. A narrower panel shows
+  // the first four; SELECT writes its snapshot there all the same.
+  const uint8_t shown = M1Shield.getScreenWidth() >= 320 ? countOf(buttons) : countOf(buttons) - 1;
+  setButtonItemsF(buttons, shown);
 }
 
 // The title says which page is shown and whether the plot runs: "Scope 2/6",
@@ -227,6 +243,11 @@ Screen* SignalOscilloscope::actionTaken(ActionTaken action, int8_t offsetX, int8
     return nullptr;
   }
 
+  if (action & BUTTON_SELECT) {
+    _logSnapshot();
+    return nullptr;
+  }
+
   return nullptr;
 }
 
@@ -318,6 +339,21 @@ void SignalOscilloscope::_drawSignalColumn(int x, uint64_t stateData) {
   }
 }
 
+// The bus as it reads right now, as one line of the log: the address, the
+// data byte, and the control lines that are LOW by name - every other one is
+// HIGH. A plot shows how the lines move; this is what they are, as text that
+// can be sent to someone.
+//
+//   Scope: snapshot addr=3C00 data=41 low=RD*,RAS*,MUX
+void SignalOscilloscope::_logSnapshot() {
+  const uint64_t state = Model1.getStateData();
+  char low[BusSnapshot::LOW_LINES_SIZE];
+  BusSnapshot::formatLowLines(state, scopeControlLineName, low, sizeof(low));
+  Globals.logger.infoF(F("Scope: snapshot addr=%04X data=%02X low=%s"), BusSnapshot::address(state),
+                       BusSnapshot::data(state), low);
+  notifyF(F("Snapshot logged"));
+}
+
 // Trace n is bit 63 - n of getStateData():
 //   bits 63-48  address bus A15-A0
 //   bits 47-40  data bus D7-D0
@@ -327,7 +363,7 @@ bool SignalOscilloscope::_extractSignalFromState(uint64_t stateData, int signalI
   if (signalIndex < 0 || signalIndex >= SIGNAL_COUNT || signalIndex == SCOPE_PADDING) {
     return false;
   }
-  return (stateData >> (63 - signalIndex)) & 1;
+  return BusSnapshot::level(stateData, (uint8_t)signalIndex);
 }
 
 void SignalOscilloscope::_drawSignalLabels() {

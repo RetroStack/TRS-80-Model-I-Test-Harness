@@ -81,6 +81,8 @@ class GlobalsClass {
   // INCONCLUSIVE - four characters are what a row has left - or null when
   // there is no result.
   const __FlashStringHelper* getLastOutcomeMark(TestArea area) const;
+  // The same in full, for the log: "PASS", "FAIL", "INCONCLUSIVE", or "none".
+  const __FlashStringHelper* getLastOutcomeWord(TestArea area) const;
 
  private:
   BoardRevision _boardRevision;
@@ -115,6 +117,12 @@ extern GlobalsClass Globals;
 // this is the least that is free, and the figure that matters: it is what a
 // deeper call or a larger screen has left.
 uint16_t freeRamBytes();
+
+// Writes what a support request needs to the serial log, between a
+// "Report: BEGIN" and a "Report: END" line: the firmware, how it was built,
+// the display, what is set, and what the tests said when they last ran.
+// Nothing is read from the Model I for it. About sends it on RIGHT.
+void logSystemReport();
 
 // The one sentence every destructive feature shows: the harness does not
 // preserve the Model I's memory or its running program (docs/constraints.md,

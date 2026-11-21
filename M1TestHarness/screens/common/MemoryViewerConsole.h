@@ -20,6 +20,11 @@
 class MemoryViewerConsole : public ConsoleScreen {
  public:
   explicit MemoryViewerConsole(MemoryViewer::Region region);
+
+  // Sends the region to the serial port once RIGHT has asked for it.
+  void loop() override;
+
+  // MENU: back. UP, DOWN: a page. RIGHT: the whole region to the serial port.
   Screen* actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) override;
 
  protected:
@@ -27,12 +32,16 @@ class MemoryViewerConsole : public ConsoleScreen {
 
  private:
   void _showPage();
+  void _dump();
+  void _setFooter(bool dumping);
+  const __FlashStringHelper* _regionName() const;
   MemoryViewer::Layout _layout() const;
   uint16_t _pageSize() const;
   uint32_t _regionEnd() const;
 
   MemoryViewer::Region _region;
   uint16_t _currentAddress;  // the first address on the page
+  bool _dumpRequested;       // RIGHT was pressed; loop() sends the region
 };
 
 #endif  // MEMORY_VIEWER_CONSOLE_H

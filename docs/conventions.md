@@ -221,7 +221,8 @@ character and divides the width evenly between its hints.
   While it is held, its title says so: `Hold 2/6`, `Mirror: Hold`.
 - `M:Back` comes first on every screen that MENU leaves, and "Back" is the only word for it.
 - At most four hints. With four, a hint is at most 8 characters long; with three, 10; with
-  two, 13.
+  two, 13. A fifth is shown only where the panel is at least 320 pixels wide (the
+  oscilloscope's `SEL:Log`); the button does the same on a narrower one.
 - A hint is never stale. When a button stops doing what the footer says - a run has ended,
   a view was switched - the footer changes with it.
 
@@ -273,11 +274,12 @@ Every line starts with the area it comes from:
 | `Diag` | The bus check |
 | `Detect` | Hardware detection |
 | `DRAM`, `VRAM` | The RAM tests and viewers |
-| `ROM` | ROM detection and viewer |
+| `ROM` | ROM detection, viewer and dump |
 | `Video` | The video menu, the mirror, the test screens |
 | `Keyboard` | The keyboard test |
 | `Cassette` | The cassette menu, songs, the cassette tests |
 | `SigGen`, `Scope` | The signal generator and the oscilloscope |
+| `Report` | The system report that About sends |
 | `UI` | The harness itself: a screen that could not be created |
 
 The tag is written out in the format string. The library's own lines carry its tags
@@ -300,6 +302,31 @@ A setting is logged where it is stored, once, and only when it changes:
 ```text
 Config: DRAM size 16KB -> 48KB
 ```
+
+Three things are written on request, as text to attach to a support request:
+
+```text
+Report: BEGIN
+Report: firmware=1.1.0 build=7b64f20 library=1.4.0
+Report: busCheck=PASS detection=PASS dram=none vram=none rom=PASS
+Report: END
+
+VRAM: DUMP BEGIN range=3C00-3FFF
+3C00: 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20
+VRAM: DUMP END bytes=1024 checksum=8000
+
+Scope: snapshot addr=3C00 data=41 low=RD*,RAS*
+```
+
+- **The report** (About, RIGHT): the firmware, the display, what is set, and what each test
+  said when it last ran - `none` where it has not, or where its last run was stopped.
+- **A dump** (RIGHT in a viewer, and ROM > ROM Dump): the lines between `DUMP BEGIN` and
+  `DUMP END` are the bytes, sixteen to the line behind their address, without a tag, so
+  that a program can turn them back into the bytes. `checksum` is their sum. A dump that was
+  stopped ends with `DUMP ABORTED`.
+- **A snapshot** (SELECT in the oscilloscope): the address, the data byte, and the control
+  lines that read LOW, by name. Every control line that is not named reads HIGH; `low=-`
+  when none is LOW.
 
 A value in a field is decimal, except an address, a byte or a mask, which are bare hex as in
 section 2.2 (`range=`, `first=`, `exp=`, `bits=`, `tested=`, `stuckHigh=`, a checksum). The

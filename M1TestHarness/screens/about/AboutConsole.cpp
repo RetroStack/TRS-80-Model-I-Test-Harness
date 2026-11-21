@@ -4,6 +4,7 @@
 #include <M1Shield.h>
 #include <Model1.h>
 
+#include "../../Buttons.h"
 #include "../../CountOf.h"
 #include "../../ScreenFactory.h"
 #include "../../Texts.h"
@@ -20,8 +21,9 @@ constexpr uint16_t MEGA_SRAM_BYTES = RAMEND - RAMSTART + 1;
 AboutConsole::AboutConsole() : ConsoleScreen() {
   setTitleF(F("About"));
 
-  // Every button leaves this screen, not only MENU.
-  const __FlashStringHelper* buttons[] = {F("Any:Back")};
+  // RIGHT sends the report; every other button leaves this screen, not only
+  // MENU.
+  const __FlashStringHelper* buttons[] = {Hint::back(), F("RT:Report")};
   setButtonItemsF(buttons, countOf(buttons));
 }
 
@@ -83,11 +85,23 @@ void AboutConsole::_executeOnce() {
   print(percentUsed, 1);
   println(F("%"));
 
-  println();
-  printWrapped(*this, Text::pressForMainMenu());
+  // In place of an empty line and the one-line prompt: the page is as long
+  // as it was.
+  printWrapped(*this, F("RIGHT: report to the serial port. Any other button: main menu."));
 }
 
 Screen* AboutConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
+  if (action & RIGHT_ANY) {
+    // Everything on this page and what the tests said, as text that can be
+    // pasted into a support request.
+    logSystemReport();
+    if (isSmallDisplay()) {
+      println(F("Report sent."));  // a notification is not drawn there
+    } else {
+      notifyF(F("Report sent"));
+    }
+    return nullptr;
+  }
   if (action & BUTTON_ANY) {
     return makeScreen<MainMenu>();
   }

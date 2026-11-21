@@ -5,6 +5,7 @@
 #include "./AutoForward.h"
 #include "./BusScope.h"
 #include "./ScreenFactory.h"
+#include "./Texts.h"
 
 // Store version string in PROGMEM to save RAM
 const char GlobalsClass::VERSION[] PROGMEM = "1.1.0";
@@ -203,6 +204,51 @@ const __FlashStringHelper* GlobalsClass::getLastOutcomeMark(TestArea area) const
     return nullptr;
   }
   return (const __FlashStringHelper*)OUTCOME_MARKS[stored - 1];
+}
+
+const __FlashStringHelper* GlobalsClass::getLastOutcomeWord(TestArea area) const {
+  const uint8_t stored = _lastOutcome[(uint8_t)area];
+  if (stored == 0) {
+    return F("none");
+  }
+  return Text::outcomeWord((TestOutcome)(stored - 1));
+}
+
+void logSystemReport() {
+  Globals.logger.infoF(F("Report: BEGIN"));
+  Globals.logger.infoF(F("Report: firmware=%S build=%S library=%u.%u.%u"), GlobalsClass::VERSION,
+                       GlobalsClass::BUILD_ID, Model1.getVersionMajor(), Model1.getVersionMinor(),
+                       Model1.getVersionRevision());
+  Globals.logger.infoF(
+      F("Report: display=%s %ux%u refresh=OCR2A:%u joystick=%u experimental=%u debug=%u"),
+      M1Shield.getDisplayProvider().name(), M1Shield.getScreenWidth(), M1Shield.getScreenHeight(),
+      (unsigned int)OCR2A, (unsigned int)HARNESS_ENABLE_JOYSTICK,
+      (unsigned int)HARNESS_EXPERIMENTAL, (unsigned int)HARNESS_DEBUG);
+
+  // What the harness wrote last to the two video settings; they cannot be
+  // read back from the machine.
+  const __FlashStringHelper* charGen = F("not written");
+  if (Globals.getCharGenWritten() != CharGen::UNKNOWN) {
+    charGen = Globals.getCharGenWritten() == CharGen::A ? F("A") : F("B");
+  }
+  const __FlashStringHelper* charMode = F("not written");
+  if (Globals.getCharModeWritten() != CharMode::UNKNOWN) {
+    charMode = Globals.getCharModeWritten() == CharMode::CHARS_64 ? F("64") : F("32");
+  }
+  Globals.logger.infoF(
+      F("Report: board=%S lowerCase=%S dram=%uKB detected=%uKB charGen=%S charMode=%S"),
+      Globals.getBoardRevisionString(), Globals.getHasLowerCaseMod() ? F("Yes") : F("No"),
+      Globals.getDRAMSizeKB(), Globals.getDetectedDRAMSizeKB(), charGen, charMode);
+
+  // What each test said when it last ran; "none" where it has not, or where
+  // its last run was stopped.
+  Globals.logger.infoF(
+      F("Report: busCheck=%S detection=%S dram=%S vram=%S rom=%S"),
+      Globals.getLastOutcomeWord(TestArea::BUS_CHECK),
+      Globals.getLastOutcomeWord(TestArea::DETECTION), Globals.getLastOutcomeWord(TestArea::DRAM),
+      Globals.getLastOutcomeWord(TestArea::VRAM), Globals.getLastOutcomeWord(TestArea::ROM));
+  Globals.logger.infoF(F("Report: freeRam=%u uptime=%lus"), freeRamBytes(), millis() / 1000UL);
+  Globals.logger.infoF(F("Report: END"));
 }
 
 uint16_t freeRamBytes() {

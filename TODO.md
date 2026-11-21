@@ -68,8 +68,10 @@ API a port would build on. Building any of them is a separate decision.
 - [ ] **Memory tools** - read and write single bytes, fill a range, copy a range, dump a range
       to serial, run one test algorithm on an arbitrary range (`ram_th.cpp`;
       `Model1::readMemory`, `writeMemory`, `fillMemory`, `copyMemory`, `printMemoryContents`).
-      All of them need a way to enter an address, which the application does not have. One
-      algorithm on the configured range is there: DRAM > DRAM Single and Video > VRAM Single.
+      All of them need a way to enter an address, which the application does not have. Two
+      are there for the ranges the application knows: one algorithm on the configured range
+      (DRAM > DRAM Single, Video > VRAM Single), and RIGHT in a viewer sends its region to
+      the serial port.
 - [ ] **Port tools** - read a port, write a port, scan all ports, show the RS-232 card's
       registers (`ports_th.cpp`; `Model1::readIO`, `writeIO`). The RS-232 register tables are
       preserved in [docs/reference/expansion-interface.md](docs/reference/expansion-interface.md#rs-232-registers).

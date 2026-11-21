@@ -1,11 +1,14 @@
 #include "./MemoryViewerConsole.h"
 
 #include <Arduino.h>
+#include <M1Shield.h>
 #include <Model1.h>
 
 #include "../../BusScope.h"
+#include "../../Buttons.h"
 #include "../../ConsoleStyle.h"
 #include "../../CountOf.h"
+#include "../../MemoryDump.h"
 #include "../../ScreenFactory.h"
 #include "../../Texts.h"
 #include "../../globals.h"
@@ -18,6 +21,7 @@ using MemoryViewer::Region;
 MemoryViewerConsole::MemoryViewerConsole(Region region) : ConsoleScreen() {
   _region = region;
   _currentAddress = MemoryViewer::regionStart(region);
+  _dumpRequested = false;
 
   switch (region) {
     case Region::ROM:
@@ -31,9 +35,97 @@ MemoryViewerConsole::MemoryViewerConsole(Region region) : ConsoleScreen() {
       break;
   }
 
-  // Set button labels for navigation
-  const __FlashStringHelper* buttons[] = {Hint::back(), F("UP:Prev"), F("DN:Next")};
-  setButtonItemsF(buttons, countOf(buttons));
+  _setFooter(false);
+}
+
+// What the buttons do: on a page, and while the region is being sent.
+void MemoryViewerConsole::_setFooter(bool dumping) {
+  if (dumping) {
+    const __FlashStringHelper* buttons[] = {F("Hold M:Stop")};
+    setButtonItemsF(buttons, countOf(buttons));
+  } else {
+    const __FlashStringHelper* buttons[] = {Hint::back(), F("UP:Prev"), F("DN:Next"), F("RT:Dump")};
+    setButtonItemsF(buttons, countOf(buttons));
+  }
+}
+
+// The region as the log names it.
+const __FlashStringHelper* MemoryViewerConsole::_regionName() const {
+  switch (_region) {
+    case Region::ROM:
+      return F("ROM");
+    case Region::VIDEO_RAM:
+      return F("VRAM");
+    default:
+      return F("DRAM");
+  }
+}
+
+// The dump runs here and not in the button handler: 48 KB take a quarter of
+// a minute.
+void MemoryViewerConsole::loop() {
+  ConsoleScreen::loop();
+
+  if (_dumpRequested) {
+    _dumpRequested = false;
+    _dump();
+  }
+}
+
+// The whole region to the serial port as text (MemoryDump.h), whatever page
+// is shown: for a report, or to compare with a known image. It only reads.
+// The bus is held once, with DRAM refresh running, for as long as it takes -
+// about 1.3 seconds for 4 KB - and holding MENU stops it.
+void MemoryViewerConsole::_dump() {
+  const uint16_t start = MemoryViewer::regionStart(_region);
+  const uint32_t end = _regionEnd();
+  if (end <= start) {
+    return;  // DRAM without a size: the page says so
+  }
+
+  // In place of the page, while it runs.
+  cls();
+  setInk(*this, Ink::TEXT);
+  print(_regionName());
+  print(' ');
+  printHex(*this, start, 4);
+  print('-');
+  printHex(*this, (uint16_t)(end - 1), 4);
+  println();
+  printWrapped(*this, F("Sending to the serial port, 115200 baud. Hold MENU to stop."));
+  _setFooter(true);
+  _drawFooter();
+  M1Shield.display();
+
+  const __FlashStringHelper* notice = nullptr;
+  BusScope bus;
+  if (bus.acquire(F("memory dump"))) {
+    // What the lines that follow are, and where they end: a captured log is
+    // cut apart at these two lines.
+    Globals.logger.infoF(F("%S: DUMP BEGIN range=%04X-%04X"), _regionName(), start,
+                         (uint16_t)(end - 1));
+    const MemoryDump dump = dumpMemoryToSerial(start, end);
+    bus.release();
+
+    if (dump.stopped) {
+      Globals.logger.warnF(F("%S: DUMP ABORTED bytes=%lu"), _regionName(),
+                           (unsigned long)dump.bytes);
+      notice = F("Dump stopped");
+      waitForMenuRelease();  // the press that stopped the dump must not also leave the screen
+    } else {
+      Globals.logger.infoF(F("%S: DUMP END bytes=%lu checksum=%04X"), _regionName(),
+                           (unsigned long)dump.bytes, dump.checksum);
+      notice = F("Dump sent");
+    }
+  }
+
+  // The page again. Without the bus it says so itself.
+  _setFooter(false);
+  _drawFooter();
+  _showPage();
+  if (notice != nullptr) {
+    notifyF(notice);
+  }
 }
 
 void MemoryViewerConsole::_executeOnce() {
@@ -181,6 +273,11 @@ Screen* MemoryViewerConsole::actionTaken(ActionTaken action, int8_t offsetX, int
       _currentAddress += pageSize;
       _showPage();
     }
+    return nullptr;
+  }
+
+  if (action & RIGHT_ANY) {
+    _dumpRequested = true;  // loop() sends the region
     return nullptr;
   }
 
