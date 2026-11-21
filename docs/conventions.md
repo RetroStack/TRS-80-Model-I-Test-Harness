@@ -194,8 +194,8 @@ pixels to the character, and 16 is what a 240-pixel panel shows beside the selec
 | Advanced | Oscilloscope, Signal Gen |
 
 The keyboard test has two views and its title names the one that is shown: Keyboard, Key
-Matrix. The oscilloscope has pages, and a plot that can be paused; its title says which
-page is shown and whether the plot runs: `Scope 2/6`, `Paused 2/6`. A title is set when
+Matrix. The oscilloscope has pages, and a plot that can be held; its title says which
+page is shown and whether the plot runs: `Scope 2/6`, `Hold 2/6`. A title is set when
 what it says changes, never per frame: setting one copies it to the heap.
 
 A screen that draws its own content takes its sizes from the content area, not from the

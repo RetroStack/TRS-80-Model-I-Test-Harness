@@ -170,7 +170,7 @@ What things are called on the display. `docs/conventions.md` has the rules.
   "MODEL 1", "M1" and "Testharness".
 - **Footers** use one form, `M:Back  RT:Reset  UP/DN:View`, and "Back" is the one word for
   leaving a screen (it was Menu, Exit, Back and "[M] Exit"). The oscilloscope's hint for
-  LEFT follows what LEFT does: `LT:Pause` or `LT:Run`.
+  LEFT follows what LEFT does: `LT:Hold` or `LT:Run`.
 - `<` marks the current choice in every list. A row that cannot be selected says why
   (`Cass. Tests WIP`, `RD* needs TEST*`).
 - The video test screens say what the Model I's monitor should show.

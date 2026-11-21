@@ -117,20 +117,20 @@ SignalOscilloscope::PlotArea SignalOscilloscope::_plotArea() const {
 // The footer says what LEFT does now: stop a running plot, or run a stopped
 // one.
 void SignalOscilloscope::_setFooter() {
-  const __FlashStringHelper* buttons[] = {Hint::back(), _isRunning ? F("LT:Pause") : F("LT:Run"),
+  const __FlashStringHelper* buttons[] = {Hint::back(), _isRunning ? F("LT:Hold") : F("LT:Run"),
                                           F("RT:Clear"), F("UP/DN:Pg")};
   setButtonItemsF(buttons, countOf(buttons));
 }
 
 // The title says which page is shown and whether the plot runs: "Scope 2/6",
-// "Paused 2/6". A plot that is paused looks like a bus on which nothing
+// "Hold 2/6". A plot that is held looks like a bus on which nothing
 // happens, and on a panel without a footer nothing else tells them apart.
 //
 // Setting a title copies it to the heap: only when the page or the state has
 // changed, never per frame.
 void SignalOscilloscope::_setTitle() {
-  char title[14];  // "Paused 10/10" and its end
-  snprintf_P(title, sizeof(title), _isRunning ? PSTR("Scope %u/%u") : PSTR("Paused %u/%u"),
+  char title[14];  // "Scope 10/10" and its end
+  snprintf_P(title, sizeof(title), _isRunning ? PSTR("Scope %u/%u") : PSTR("Hold %u/%u"),
              (unsigned int)(_currentPage + 1), (unsigned int)_pageCount());
   setTitle(title);
 }
@@ -206,7 +206,7 @@ Screen* SignalOscilloscope::actionTaken(ActionTaken action, int8_t offsetX, int8
     _isRunning = !_isRunning;
     _footerStale = true;  // LEFT does the opposite now
     _titleStale = true;   // and the title says which it is
-    Globals.logger.infoF(_isRunning ? F("Scope: running") : F("Scope: paused"));
+    Globals.logger.infoF(_isRunning ? F("Scope: running") : F("Scope: held"));
     return nullptr;
   }
 
