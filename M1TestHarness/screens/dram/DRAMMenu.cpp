@@ -72,15 +72,12 @@ const char *DRAMMenu::_getMenuItemConfigValue(uint8_t index) {
       // Get the originally detected size from Globals
       uint16_t detectedSize = Globals.getDetectedDRAMSizeKB();
 
-      // Clear buffer to prevent stale data
-      memset(_configBuffer, 0, sizeof(_configBuffer));
-
       // If this is a non-standard size and matches the originally detected size,
       // show it with "*" suffix
       if (!isStandardSize && _currentDRAMSizeKB == detectedSize) {
-        snprintf(_configBuffer, sizeof(_configBuffer) - 1, "%dKB*", _currentDRAMSizeKB);
+        snprintf(_configBuffer, sizeof(_configBuffer), "%dKB*", _currentDRAMSizeKB);
       } else {
-        snprintf(_configBuffer, sizeof(_configBuffer) - 1, "%dKB", _currentDRAMSizeKB);
+        snprintf(_configBuffer, sizeof(_configBuffer), "%dKB", _currentDRAMSizeKB);
       }
 
       return _configBuffer;

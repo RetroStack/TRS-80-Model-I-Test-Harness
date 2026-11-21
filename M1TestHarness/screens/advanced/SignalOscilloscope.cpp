@@ -2,6 +2,7 @@
 
 #include <Adafruit_GFX.h>
 #include <Arduino.h>
+#include <M1Shield.h>
 #include <Model1.h>
 
 #include "../../ScreenFactory.h"
@@ -131,9 +132,6 @@ void SignalOscilloscope::_drawContent() {
   gfx.startWrite();
 
   if (_needsFullRedraw) {
-    // Keep title simple
-    setTitleF(F("Oscilloscope"));
-
     // Clear content area
     uint16_t contentLeft = _getContentLeft();
     uint16_t contentTop = _getContentTop();
@@ -206,7 +204,7 @@ void SignalOscilloscope::drawSignalColumn(int x, uint64_t stateData) {
     int yPos = baseY + (signalValue ? 1 : signalHeight - 2);
 
     // Draw thicker line when signal is high, thinner when low
-    uint16_t color = getSignalColor(actualSignalIndex, signalValue);
+    uint16_t color = getSignalColor(actualSignalIndex);
     if (signalValue) {
       // For larger pages, draw thicker lines
       int thickness = (_currentPage == 0) ? 2 : 3;
@@ -335,7 +333,7 @@ void SignalOscilloscope::drawSignalLabels() {
   }
 }
 
-uint16_t SignalOscilloscope::getSignalColor(int signalIndex, bool state) {
+uint16_t SignalOscilloscope::getSignalColor(int signalIndex) {
   // Special case: padding signal '---' (index 31)
   if (signalIndex == 31) {
     return M1Shield.convertColor(0x2104);  // Very dark gray

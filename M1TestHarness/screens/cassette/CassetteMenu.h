@@ -1,7 +1,6 @@
 #ifndef CASSETTE_MENU_H
 #define CASSETTE_MENU_H
 
-#include <Cassette.h>
 #include <MenuScreen.h>
 
 class CassetteMenu : public MenuScreen {

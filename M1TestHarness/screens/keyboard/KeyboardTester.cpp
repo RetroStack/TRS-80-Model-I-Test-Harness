@@ -2,8 +2,8 @@
 
 #include <Adafruit_GFX.h>
 #include <Arduino.h>
+#include <Keyboard.h>
 #include <M1Shield.h>
-#include <Model1.h>
 
 #include "../../ScreenFactory.h"
 #include "../../globals.h"
@@ -38,7 +38,6 @@ static void copyKeyLabel(uint8_t row, uint8_t col, char *out) {
 static bool hasKeyAt(uint8_t row, uint8_t col) {
   return pgm_read_byte(&KEY_MATRIX[row][col][0]) != '\0';
 }
-
 
 KeyboardTester::KeyboardTester() : ContentScreen() {
   _lastUpdate = 0;
@@ -442,7 +441,6 @@ void KeyboardTester::processMatrixView(bool fullDraw) {
   int startX, startY, cellWidth, cellHeight;
   calculateMatrixLayout(startX, startY, cellWidth, cellHeight);
 
-
   Adafruit_GFX &gfx = M1Shield.getGFX();
   bool anyKeyChanged = false;
 
@@ -482,8 +480,7 @@ void KeyboardTester::processMatrixView(bool fullDraw) {
 
         char label[KEY_LABEL_LEN];
         copyKeyLabel(row, col, label);
-        drawMatrixCell(x, y, cellWidth - 1, cellHeight - 1, row, col, label, isTested,
-                       isHighlighted);
+        drawMatrixCell(x, y, cellWidth - 1, cellHeight - 1, label, isTested, isHighlighted);
       }
     }
     M1Shield.display();
@@ -512,8 +509,7 @@ void KeyboardTester::processMatrixView(bool fullDraw) {
 
           char label[KEY_LABEL_LEN];
           copyKeyLabel(row, col, label);
-          drawMatrixCell(x, y, cellWidth - 1, cellHeight - 1, row, col, label,
-                         isTested, isHighlighted);
+          drawMatrixCell(x, y, cellWidth - 1, cellHeight - 1, label, isTested, isHighlighted);
         }
       }
     }
@@ -550,8 +546,8 @@ void KeyboardTester::calculateMatrixLayout(int &startX, int &startY, int &cellWi
   startY = (tempStartY < (int)contentTop) ? contentTop : tempStartY;
 }
 
-void KeyboardTester::drawMatrixCell(int x, int y, int width, int height, uint8_t row, uint8_t col,
-                                    const char *keyChar, bool tested, bool highlighted) {
+void KeyboardTester::drawMatrixCell(int x, int y, int width, int height, const char *keyChar,
+                                    bool tested, bool highlighted) {
   Adafruit_GFX &gfx = M1Shield.getGFX();
 
   uint16_t bgColor, textColor, borderColor = 0xFFFF;

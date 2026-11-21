@@ -1,10 +1,8 @@
 #include "./AdvancedMenu.h"
 
 #include <Arduino.h>
-#include <Model1.h>
 
 #include "../../ScreenFactory.h"
-#include "../../globals.h"
 #include "../MainMenu.h"
 #include "./AdvancedSignalController.h"
 #include "./SignalGenerator.h"

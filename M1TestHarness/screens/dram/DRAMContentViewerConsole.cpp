@@ -1,6 +1,7 @@
 #include "./DRAMContentViewerConsole.h"
 
 #include <Arduino.h>
+#include <Model1.h>
 
 #include "../../BusScope.h"
 #include "../../ScreenFactory.h"
@@ -9,8 +10,6 @@
 
 DRAMContentViewerConsole::DRAMContentViewerConsole() : ConsoleScreen() {
   setTitleF(F("DRAM Viewer"));
-  setConsoleBackground(0x0000);
-  setTextColor(0xFFFF, 0x0000);
 
   _currentAddress = 0x4000;  // DRAM starts at 0x4000
 

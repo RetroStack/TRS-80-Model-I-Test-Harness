@@ -27,8 +27,6 @@ HardwareDetectionConsole::HardwareDetectionConsole() : ConsoleScreen() {
   _lowerCase.verdict = Detection::LowerCase::Inconclusive;
 
   setTitleF(F("Auto Detection"));
-  setConsoleBackground(0x0000);
-  setTextColor(0xFFFF, 0x0000);
 
   clearButtonItems();
 }
@@ -76,7 +74,7 @@ void HardwareDetectionConsole::_executeOnce() {
 }
 
 Screen *HardwareDetectionConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
-  if (action & (BUTTON_ANY | BUTTON_MENU)) {
+  if (action & BUTTON_ANY) {
     Screen *next = makeScreen<MainMenu>();
     if (next != nullptr) {
       // Turn off LED when exiting

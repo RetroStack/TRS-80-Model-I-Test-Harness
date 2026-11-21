@@ -202,7 +202,6 @@ static const unsigned char PROGMEM characters[CHAR_FONTS][CHAR_COUNT][CHAR_HEIGH
 #define GRAPHICS_HEIGHT 3  // Height in scanlines for base graphics character patterns
 #define GRAPHICS_HEIGHT_REPEAT \
   4                           // Repetition factor for graphics scanlines to fill character height
-#define GRAPHICS_WIDTH 6      // Width of graphics characters in pixels
 #define GRAPHICS_START_BIT 2  // Bit shift applied when rendering graphics characters
 #define TERM_COLS 64          // Terminal display dimensions - columns
 #define TERM_ROWS 16          // Terminal display dimensions - rows
@@ -320,7 +319,6 @@ M1Terminal::M1Terminal() : ContentScreen() {
 
   // Configure ContentScreen interface
   setTitleF(F("TRS-80 Terminal"));
-  setProgressValue(0);
 
   // Configure control buttons for terminal operations
   const __FlashStringHelper *buttonItems[2] = {

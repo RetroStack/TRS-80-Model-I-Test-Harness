@@ -1,4 +1,6 @@
 #include <Arduino.h>
+#include <M1Shield.h>
+#include <Model1.h>
 
 // Define compilation environment for Arduino IDE
 #ifndef PLATFORMIO_COMPILATION
@@ -14,12 +16,10 @@
 #include "./arduino_ide_includes.h"
 
 // First, tell the system which display you have
-// For ST7789 240x320 displays (most common, landscape becomes 320x240)
-//#include <Display_ST7789_320x240.h>
-//Display_ST7789_320x240 displayProvider;
 
-// Compact logo (64x64, 16-color palette + RLE) in PROGMEM
-#include "logo.h"
+// For ST7789 240x320 displays (most common, landscape becomes 320x240)
+// #include <Display_ST7789_320x240.h>
+// Display_ST7789_320x240 displayProvider;
 
 // For ST7789 240x240 square displays
 // #include <Display_ST7789_240x240.h>
@@ -28,10 +28,6 @@
 // For ST7789 320x170 wide displays (landscape)
 // #include <Display_ST7789_320x170.h>
 // Display_ST7789_320x170 displayProvider;
-
-// For ST7789 320x240 alternative displays (landscape)
-// #include <Display_ST7789_320x240.h>
-// Display_ST7789_320x240 displayProvider;
 
 // For smaller ST7735 128x160 displays
 // #include <Display_ST7735.h>
@@ -60,6 +56,9 @@
 // For monochrome SH1106 OLED displays (128x64)
 // #include <Display_SH1106.h>
 // Display_SH1106 displayProvider;
+
+// Compact logo (64x64, 16-color palette + RLE) in PROGMEM
+#include "./logo.h"
 
 void setup() {
   Serial.begin(115200);

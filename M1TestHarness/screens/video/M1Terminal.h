@@ -286,11 +286,6 @@ class M1Terminal : public ContentScreen {
    */
   M1Terminal();
 
-  /**
-   * @brief Virtual destructor for proper cleanup
-   */
-  virtual ~M1Terminal() = default;
-
   // Screen Interface Implementation
 
   /**

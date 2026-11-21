@@ -10,7 +10,7 @@
 #define RETRO_RLE_HEIGHT 64
 #define RETRO_RLE_PALETTE_SIZE 16
 
-const uint16_t retro_stack_64x64_rle_palette[16] PROGMEM = {
+const uint16_t retro_stack_64x64_rle_palette[RETRO_RLE_PALETTE_SIZE] PROGMEM = {
     0xB69C, 0x8D17, 0x9A93, 0x5A92, 0x2AD2, 0xD132, 0x7970, 0x294C,
     0x10A8, 0x2889, 0x0888, 0x0888, 0x0888, 0x0087, 0x986E, 0x0047,
 };
@@ -112,9 +112,6 @@ static void drawRLEPalettedScaledFill(Adafruit_GFX &gfx, int16_t x0, int16_t y0,
   const uint16_t srcW = RETRO_RLE_WIDTH;   // 64
   const uint16_t srcH = RETRO_RLE_HEIGHT;  // 64
   const uint8_t scaleX = dstW / srcW;      // = 5 when 320x240
-  const uint8_t scaleY_min = dstH / srcH;  // = 3 (but we vary between 3 and 4)
-
-  (void)scaleY_min;  // only to quiet warnings if unused
 
   const uint8_t *p = retro_stack_64x64_rle_data;
 

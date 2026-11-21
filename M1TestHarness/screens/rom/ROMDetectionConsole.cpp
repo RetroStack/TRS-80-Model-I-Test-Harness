@@ -10,8 +10,6 @@
 
 ROMDetectionConsole::ROMDetectionConsole() : ConsoleScreen() {
   setTitleF(F("ROM Detection"));
-  setConsoleBackground(0x0000);
-  setTextColor(0xFFFF, 0x0000);
 
   // Set button labels
   const __FlashStringHelper *buttons[] = {F("M:Back")};
@@ -24,7 +22,6 @@ void ROMDetectionConsole::_executeOnce() {
   setTextColor(0xFFFF, 0x0000);  // White
   println(F("=== ROM DETECTION CONSOLE ==="));
   println();
-  setTextColor(0xFFFF, 0x0000);
   println(F("Analyzing ROM contents..."));
   println();
 

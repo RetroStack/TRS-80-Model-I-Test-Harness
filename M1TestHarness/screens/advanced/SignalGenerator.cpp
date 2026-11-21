@@ -1,7 +1,6 @@
 #include "./SignalGenerator.h"
 
 #include <Arduino.h>
-#include <Model1.h>
 
 #include "../../ScreenFactory.h"
 #include "../../globals.h"
@@ -38,19 +37,13 @@ SignalGenerator::SignalGenerator() : MenuScreen() {
 }
 
 bool SignalGenerator::open() {
-  // Start the Advanced Signal Controller
+  // Start the Advanced Signal Controller. It is deliberately not stopped when
+  // this screen closes: the signal configuration persists across the screens
+  // of the Advanced menu, and leaving that menu ends it (AdvancedMenu).
   AdvancedSignals.begin();
 
   // Call parent implementation
   return MenuScreen::open();
-}
-
-void SignalGenerator::close() {
-  // Call parent implementation
-  MenuScreen::close();
-
-  // Note: We don't stop the AdvancedSignalController here because we want
-  // the signal configuration to persist across screens in the Advanced menu
 }
 
 void SignalGenerator::loop() {

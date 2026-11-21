@@ -24,8 +24,6 @@ static_assert(DRAM_BANK_COUNT == RamTests::MAX_BANKS, "one entry per 16 KB bank 
 
 DRAMTestSuiteConsole::DRAMTestSuiteConsole() : RAMTestSuiteConsole() {
   setTitleF(F("DRAM Tests"));
-  setConsoleBackground(0x0000);
-  setTextColor(0xFFFF, 0x0000);
 
   // Set button labels
   const __FlashStringHelper *buttons[] = {F("M:Menu")};
@@ -50,7 +48,6 @@ void DRAMTestSuiteConsole::_executeOnce() {
     return;
   }
 
-  setTextColor(0xFFFF, 0x0000);
   print(F("Testing Dynamic RAM ("));
   print(dramSizeKB);
   println(F("KB)"));
@@ -75,7 +72,6 @@ void DRAMTestSuiteConsole::_executeOnce() {
   delay(5000);
 
   cls();
-  setTextColor(0xFFFF, 0x0000);  // White
 
   const uint16_t start = 0x4000;  // DRAM start address
 

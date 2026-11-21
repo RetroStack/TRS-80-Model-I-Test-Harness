@@ -78,7 +78,3 @@ const __FlashStringHelper* MainMenu::_getMenuItemConfigValueF(uint8_t index) {
   }
 }
 
-bool MainMenu::_isMenuItemEnabled(uint8_t index) const {
-  // Every item here is implemented.
-  return true;
-}

@@ -19,8 +19,6 @@ const RamBankInfo VRAM_BANK[] PROGMEM = {
 
 VRAMTestSuiteConsole::VRAMTestSuiteConsole() : RAMTestSuiteConsole() {
   setTitleF(F("VRAM Tests"));
-  setConsoleBackground(0x0000);
-  setTextColor(0xFFFF, 0x0000);
 
   // Set button labels
   const __FlashStringHelper *buttons[] = {F("M:Menu")};
@@ -33,7 +31,6 @@ void VRAMTestSuiteConsole::_executeOnce() {
   setTextColor(0xFFFF, 0x0000);  // White
   println(F("=== VRAM TEST SUITE ==="));
   println();
-  setTextColor(0xFFFF, 0x0000);
   println(F("Testing Video RAM (1KB)"));
   println(F("Memory Range: 0x3C00-0x3FFF"));
   printIcReferences(VRAM_BANK, 1);
@@ -64,7 +61,6 @@ void VRAMTestSuiteConsole::_executeOnce() {
   delay(5000);
 
   cls();
-  setTextColor(0xFFFF, 0x0000);  // White
 
   // Local VRAM constants - only exist when test is running
   const uint16_t start = 0x3C00;  // VRAM start address

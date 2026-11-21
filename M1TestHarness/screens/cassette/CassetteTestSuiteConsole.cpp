@@ -1,15 +1,13 @@
 #include "./CassetteTestSuiteConsole.h"
 
 #include <Arduino.h>
+#include <M1Shield.h>
 
 #include "../../ScreenFactory.h"
-#include "../../globals.h"
 #include "./CassetteMenu.h"
 
 CassetteTestSuiteConsole::CassetteTestSuiteConsole() : ConsoleScreen() {
   setTitleF(F("Cass. Tests"));
-  setConsoleBackground(0x0000);
-  setTextColor(0xFFFF, 0x0000);
 
   // Set button navigation
   const __FlashStringHelper* buttons[] = {F("M:Menu"), F("Any:Continue")};

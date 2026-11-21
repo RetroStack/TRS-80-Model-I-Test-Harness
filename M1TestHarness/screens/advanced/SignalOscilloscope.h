@@ -47,7 +47,7 @@ class SignalOscilloscope : public ContentScreen {
   void drawSignalLabels();
   void clearPlotColumn(int x, bool clearGap);
   void drawSignalColumn(int x, uint64_t stateData);
-  uint16_t getSignalColor(int signalIndex, bool state);
+  uint16_t getSignalColor(int signalIndex);
   bool extractSignalFromState(uint64_t stateData, int signalIndex);
 
   // Page management

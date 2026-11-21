@@ -1,16 +1,14 @@
 #include "./VRAMContentViewerConsole.h"
 
 #include <Arduino.h>
+#include <Model1.h>
 
 #include "../../BusScope.h"
 #include "../../ScreenFactory.h"
-#include "../../globals.h"
 #include "./VideoMenu.h"
 
 VRAMContentViewerConsole::VRAMContentViewerConsole() : ConsoleScreen() {
   setTitleF(F("VRAM Viewer"));
-  setConsoleBackground(0x0000);
-  setTextColor(0xFFFF, 0x0000);
 
   _currentAddress = 0x3C00;  // VRAM starts at 0x3C00
 

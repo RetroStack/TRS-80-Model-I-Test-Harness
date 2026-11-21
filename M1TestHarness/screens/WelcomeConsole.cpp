@@ -9,9 +9,6 @@
 
 WelcomeConsole::WelcomeConsole() : ConsoleScreen() {
   setTitleF(F("Test Harness"));
-  setConsoleBackground(0x0000);
-  setTextColor(0xFFFF, 0x0000);
-  setTextSize(2);
 
   clearButtonItems();
 }
@@ -72,7 +69,7 @@ void WelcomeConsole::_executeOnce() {
 }
 
 Screen *WelcomeConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
-  if (action & (BUTTON_ANY | BUTTON_MENU)) {
+  if (action & BUTTON_ANY) {
     return makeScreen<DiagnosticConsole>();
   }
 

@@ -4,14 +4,11 @@
 
 #include <MenuScreen.h>
 
-#include "./AdvancedSignalController.h"
-
 class SignalGenerator : public MenuScreen {
  public:
   SignalGenerator();
 
   bool open() override;
-  void close() override;
   void loop() override;
 
  protected:

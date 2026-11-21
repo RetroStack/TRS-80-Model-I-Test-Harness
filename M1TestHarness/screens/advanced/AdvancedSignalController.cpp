@@ -1,7 +1,6 @@
 #include "./AdvancedSignalController.h"
 
 #include <Arduino.h>
-#include <Model1.h>
 #include <Model1LowLevel.h>
 
 #include "../../BusScope.h"

@@ -6,7 +6,6 @@
 #include "../Timing.h"
 
 class WelcomeConsole : public ConsoleScreen {
- private:
  public:
   WelcomeConsole();
   void loop() override;

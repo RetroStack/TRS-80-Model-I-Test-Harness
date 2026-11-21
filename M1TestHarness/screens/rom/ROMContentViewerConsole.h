@@ -2,7 +2,6 @@
 #define ROM_CONTENT_VIEWER_CONSOLE_H
 
 #include <ConsoleScreen.h>
-#include <ROM.h>
 
 class ROMContentViewerConsole : public ConsoleScreen {
  private:

@@ -6,6 +6,12 @@
 #include "../../globals.h"
 #include "../MainMenu.h"
 
+namespace {
+
+constexpr uint16_t MEGA_SRAM_BYTES = 8192;  // ATmega2560
+
+}  // namespace
+
 AboutConsole::AboutConsole() : ConsoleScreen() {
   setTitleF(F("About"));
 
@@ -33,12 +39,12 @@ void AboutConsole::_executeOnce() {
   print(freeMem);
   println(F(" bytes"));
 
-  int usedMem = 8192 - freeMem;  // Arduino Mega has 8KB SRAM
+  int usedMem = MEGA_SRAM_BYTES - freeMem;
   print(F(" Used RAM: "));
   print(usedMem);
   println(F(" bytes"));
 
-  float percentUsed = (float)usedMem / 8192.0 * 100.0;
+  float percentUsed = (float)usedMem / MEGA_SRAM_BYTES * 100.0;
   print(F(" RAM Usage: "));
   print(percentUsed, 1);
   println(F("%"));

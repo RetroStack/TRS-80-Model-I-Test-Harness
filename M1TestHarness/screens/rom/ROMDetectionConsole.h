@@ -2,7 +2,6 @@
 #define ROM_DETECTION_CONSOLE_H
 
 #include <ConsoleScreen.h>
-#include <ROM.h>
 
 class ROMDetectionConsole : public ConsoleScreen {
  public:

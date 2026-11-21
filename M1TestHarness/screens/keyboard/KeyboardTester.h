@@ -2,7 +2,6 @@
 #define KEYBOARD_TESTER_H
 
 #include <ContentScreen.h>
-#include <Keyboard.h>
 
 #include "../../BusScope.h"
 
@@ -55,8 +54,8 @@ class KeyboardTester : public ContentScreen {
   // Helper Matrix Keyboard
   void processMatrixView(bool fullDraw);
   void calculateMatrixLayout(int &startX, int &startY, int &cellWidth, int &cellHeight);
-  void drawMatrixCell(int x, int y, int width, int height, uint8_t row, uint8_t col,
-                      const char *keyChar, bool tested, bool highlighted);
+  void drawMatrixCell(int x, int y, int width, int height, const char *keyChar, bool tested,
+                      bool highlighted);
 };
 
 #endif  // KEYBOARD_TESTER_H

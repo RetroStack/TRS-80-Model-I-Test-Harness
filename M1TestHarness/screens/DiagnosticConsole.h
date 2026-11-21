@@ -9,7 +9,6 @@
 struct ResetButtonTestResult;
 
 class DiagnosticConsole : public ConsoleScreen {
- private:
  public:
   // launchedFromMenu: run on request from the main menu instead of as part of
   // the boot chain. Such a run does not auto-forward and returns to the menu.

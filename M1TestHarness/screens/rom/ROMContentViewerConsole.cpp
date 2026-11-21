@@ -1,16 +1,14 @@
 #include "./ROMContentViewerConsole.h"
 
 #include <Arduino.h>
+#include <Model1.h>
 
 #include "../../BusScope.h"
 #include "../../ScreenFactory.h"
-#include "../../globals.h"
 #include "./ROMMenu.h"
 
 ROMContentViewerConsole::ROMContentViewerConsole() : ConsoleScreen() {
   setTitleF(F("ROM Viewer"));
-  setConsoleBackground(0x0000);
-  setTextColor(0xFFFF, 0x0000);
 
   _currentAddress = 0x0000;
 

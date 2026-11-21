@@ -3,7 +3,6 @@
 #include <Arduino.h>
 
 #include "../../ScreenFactory.h"
-#include "../../globals.h"
 #include "../MainMenu.h"
 #include "./ROMContentViewerConsole.h"
 #include "./ROMDetectionConsole.h"

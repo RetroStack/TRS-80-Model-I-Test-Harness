@@ -1,6 +1,7 @@
 #include "./CassetteSongPlayerMenu.h"
 
 #include <Arduino.h>
+#include <Model1.h>
 
 #include "../../BusScope.h"
 #include "../../ScreenFactory.h"

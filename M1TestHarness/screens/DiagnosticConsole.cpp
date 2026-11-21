@@ -2,16 +2,13 @@
 
 #include <Arduino.h>
 #include <M1Shield.h>
-#include <Model1.h>
 #include <Model1LowLevel.h>
 
 #include "../AutoForward.h"
 #include "../BusScope.h"
 #include "../ScreenFactory.h"
-#include "../globals.h"
 #include "./HardwareDetectionConsole.h"
 #include "./MainMenu.h"
-#include "Model1LowLevel.h"
 
 constexpr uint16_t SETTLE_DELAY = 10;
 constexpr uint16_t CONFIRM_DELAY = 1;
@@ -140,9 +137,6 @@ DiagnosticConsole::DiagnosticConsole(bool launchedFromMenu) : ConsoleScreen() {
   _aborted = false;
 
   setTitleF(F("Diagnostic"));
-  setConsoleBackground(0x0000);
-  setTextColor(0xFFFF, 0x0000);
-  setTextSize(2);
 
   clearButtonItems();
 }
@@ -1423,7 +1417,7 @@ void DiagnosticConsole::_executeOnce() {
 }
 
 Screen* DiagnosticConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
-  if (action & (BUTTON_ANY | BUTTON_MENU)) {
+  if (action & BUTTON_ANY) {
     // After an abort the bus is not usable, and hardware detection would
     // take it straight away and store what it read. Go to the menu instead;
     // nothing is locked, and the diagnostic can be run again from there.
