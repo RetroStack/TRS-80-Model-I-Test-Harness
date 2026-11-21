@@ -82,6 +82,8 @@ void test_video_ram_stores_seven_bits_unless_the_lower_case_mod_is_fitted() {
 void test_regions_meet_where_the_machine_puts_them() {
   TEST_ASSERT_EQUAL_HEX16(0x0000, MemoryMap::ROM_START);
   TEST_ASSERT_EQUAL_HEX16(0x3000, MemoryMap::ROM_ABC_END);  // 12 KB of ROM
+  TEST_ASSERT_EQUAL_HEX16(0x3400, MemoryMap::ROM_END);  // and 1 KB for socket D
+  TEST_ASSERT_TRUE(MemoryMap::ROM_END <= MemoryMap::EI_IO_FIRST);
   TEST_ASSERT_EQUAL_HEX16(0x3C00, MemoryMap::VIDEO_RAM_START);
   TEST_ASSERT_EQUAL_UINT16(64 * 16, MemoryMap::VIDEO_RAM_BYTES);  // one byte per character
   // An END is one past the last byte of its region.

@@ -26,9 +26,13 @@ const uint32_t ADDRESS_SPACE = 0x10000UL;
 // Regions. An END is one past the last byte of its region.
 // ---------------------------------------------------------------------------
 
-// ROM sockets A to C: the 12 KB that Level II BASIC occupies.
+// ROM sockets A to C: the 12 KB that Level II BASIC occupies. Socket D is a
+// further 1 KB that only some machines populate (the Japanese ones); on the
+// others nothing answers there. ROM_END is still well below the Expansion
+// Interface's I/O block, where a read has side effects.
 const uint16_t ROM_START = 0x0000;
 const uint16_t ROM_ABC_END = 0x3000;
+const uint16_t ROM_END = 0x3400;
 
 // Video RAM: one byte for each of the 64 x 16 characters.
 const uint16_t VIDEO_RAM_START = 0x3C00;

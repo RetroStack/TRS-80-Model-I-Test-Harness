@@ -8,6 +8,10 @@
 // A paged hex dump of one region of the Model I's memory: the ROMs, video RAM
 // or DRAM. The ROM, Video and DRAM menus each open it with their region.
 //
+// The first line says where the page is ("DRAM 4000-420F of 7FFF"). How many
+// bytes a line holds, and whether there is room for the character column,
+// follows from the display (MemoryViewer::layoutFor).
+//
 // Each page is read under one bus takeover, which is released before the
 // screen waits for a button. Reading does not change the Model I's memory,
 // but it does stop its program for the time of the read.
@@ -23,7 +27,7 @@ class MemoryViewerConsole : public ConsoleScreen {
 
  private:
   void _showPage();
-  uint16_t _bytesPerLine() const;
+  MemoryViewer::Layout _layout() const;
   uint16_t _pageSize() const;
   uint32_t _regionEnd() const;
 

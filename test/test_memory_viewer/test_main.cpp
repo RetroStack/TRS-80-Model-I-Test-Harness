@@ -1,8 +1,9 @@
 // The memory viewer's arithmetic and text (M1TestHarness/MemoryViewer.h).
 //
-// These cases pin down what the three separate viewers did before they
-// became one, so that merging them changed nothing on screen: the same
-// regions, the same lines per page, the same paging limits and the same text.
+// The viewer is shown on panels from 128 to 480 pixels wide and pages through
+// regions that end anywhere up to the top of memory. What a page holds, where
+// paging stops and what a line looks like is decided here, where it can be
+// checked for every panel and every region without a Model I.
 #include <stdint.h>
 #include <string.h>
 #include <unity.h>
@@ -20,10 +21,17 @@ void tearDown() {}
 
 void test_the_three_regions() {
   TEST_ASSERT_EQUAL_HEX16(0x0000, MemoryViewer::regionStart(Region::ROM));
-  TEST_ASSERT_EQUAL_UINT32(0x3000UL, MemoryViewer::regionEnd(Region::ROM, 16));
+  // ROM includes socket D: 1 KB at 0x3000, used by the Japanese machines.
+  TEST_ASSERT_EQUAL_UINT32(0x3400UL, MemoryViewer::regionEnd(Region::ROM, 16));
   TEST_ASSERT_EQUAL_HEX16(0x3C00, MemoryViewer::regionStart(Region::VIDEO_RAM));
   TEST_ASSERT_EQUAL_UINT32(0x4000UL, MemoryViewer::regionEnd(Region::VIDEO_RAM, 16));
   TEST_ASSERT_EQUAL_HEX16(0x4000, MemoryViewer::regionStart(Region::DRAM));
+}
+
+void test_no_region_reaches_the_expansion_interface_io_block() {
+  // Reading 0x37E0-0x37FF has side effects there (it clears interrupt latches).
+  TEST_ASSERT_TRUE(MemoryViewer::regionEnd(Region::ROM, 48) <= MemoryMap::EI_IO_FIRST);
+  TEST_ASSERT_TRUE(MemoryViewer::regionStart(Region::VIDEO_RAM) > MemoryMap::EI_IO_LAST);
 }
 
 void test_dram_ends_where_the_configured_size_says() {
@@ -31,7 +39,7 @@ void test_dram_ends_where_the_configured_size_says() {
   TEST_ASSERT_EQUAL_UINT32(0x8000UL, MemoryViewer::regionEnd(Region::DRAM, 16));
   TEST_ASSERT_EQUAL_UINT32(0x10000UL, MemoryViewer::regionEnd(Region::DRAM, 48));
   // The size of the other regions does not depend on it.
-  TEST_ASSERT_EQUAL_UINT32(0x3000UL, MemoryViewer::regionEnd(Region::ROM, 48));
+  TEST_ASSERT_EQUAL_UINT32(0x3400UL, MemoryViewer::regionEnd(Region::ROM, 48));
 }
 
 void test_an_address_is_in_a_region_from_its_start_to_one_before_its_end() {
@@ -49,31 +57,56 @@ void test_an_address_is_in_a_region_from_its_start_to_one_before_its_end() {
 // Layout
 // ---------------------------------------------------------------------------
 
-void test_lines_per_page_leaves_two_lines_free() {
-  TEST_ASSERT_EQUAL_UINT16(33, MemoryViewer::linesPerPage(280));
-  TEST_ASSERT_EQUAL_UINT16(23, MemoryViewer::linesPerPage(200));
-  TEST_ASSERT_EQUAL_UINT16(10, MemoryViewer::linesPerPage(100));
+void assertLayout(uint16_t width, uint8_t bytes, bool text, bool compact) {
+  const MemoryViewer::Layout layout = MemoryViewer::layoutFor(width, 200);
+  TEST_ASSERT_EQUAL_UINT8_MESSAGE(bytes, layout.bytesPerLine, "bytes per line");
+  TEST_ASSERT_EQUAL_MESSAGE(text, layout.showText, "text column");
+  TEST_ASSERT_EQUAL_MESSAGE(compact, layout.compactPosition, "compact position line");
 }
 
-void test_lines_per_page_is_never_fewer_than_five() {
-  TEST_ASSERT_EQUAL_UINT16(5, MemoryViewer::linesPerPage(56));  // room for exactly five
-  TEST_ASSERT_EQUAL_UINT16(5, MemoryViewer::linesPerPage(40));  // room for three
+void test_layout_for_each_panel_width() {
+  assertLayout(480, 16, true, false);  // 80 characters: 7 + 4 x 16 = 71
+  assertLayout(320, 8, true, false);   // 53 characters: 16 bytes would need 71
+  assertLayout(240, 8, true, false);   // 40 characters: 7 + 4 x 8 = 39
+  assertLayout(160, 4, true, false);   // 26 characters: 7 + 4 x 4 = 23
+  assertLayout(128, 4, false, true);   // 21 characters: hex only, 6 + 3 x 4 = 18
 }
 
-void test_bytes_per_line_for_the_panel_widths() {
-  TEST_ASSERT_EQUAL_UINT16(16, MemoryViewer::bytesPerLine(480));  // 80 characters
-  TEST_ASSERT_EQUAL_UINT16(8, MemoryViewer::bytesPerLine(320));   // 53 characters
-  TEST_ASSERT_EQUAL_UINT16(8, MemoryViewer::bytesPerLine(240));   // 40 characters
-  // 39 characters hold "XXXX: " + 8 x 3 + 1 + 8 = 39: the narrowest that fits 8.
-  TEST_ASSERT_EQUAL_UINT16(8, MemoryViewer::bytesPerLine(39 * 6));
+void test_a_line_never_exceeds_the_width_of_the_panel() {
+  for (uint16_t width = 108; width <= 1000; width++) {
+    const MemoryViewer::Layout layout = MemoryViewer::layoutFor(width, 200);
+    const uint16_t maxChars = width / 6;
+    const uint16_t lineChars = (uint16_t)(layout.showText ? 7 + 4 * layout.bytesPerLine
+                                                          : 5 + 3 * layout.bytesPerLine);
+    TEST_ASSERT_TRUE_MESSAGE(lineChars <= maxChars, "a dump line wraps");
+    TEST_ASSERT_TRUE(layout.bytesPerLine == 4 || layout.bytesPerLine == 8 ||
+                     layout.bytesPerLine == 16 || layout.bytesPerLine == 32);
+  }
 }
 
-void test_bytes_per_line_is_a_multiple_of_eight_between_8_and_32() {
-  TEST_ASSERT_EQUAL_UINT16(8, MemoryViewer::bytesPerLine(128));   // too narrow for 8: still 8
-  TEST_ASSERT_EQUAL_UINT16(8, MemoryViewer::bytesPerLine(0));
-  TEST_ASSERT_EQUAL_UINT16(24, MemoryViewer::bytesPerLine(103 * 6));  // (103 - 7) / 4 = 24
-  TEST_ASSERT_EQUAL_UINT16(32, MemoryViewer::bytesPerLine(135 * 6));  // exactly 32
-  TEST_ASSERT_EQUAL_UINT16(32, MemoryViewer::bytesPerLine(2000));     // never more
+void test_the_widest_panels_show_32_bytes() {
+  assertLayout(135 * 6, 32, true, false);  // 7 + 4 x 32 = 135 characters
+  assertLayout(2000, 32, true, false);
+}
+
+void test_lines_per_page_leaves_room_for_the_position_line() {
+  // Position line + dump lines, the last of them without a newline, stay
+  // below the console's paging threshold.
+  TEST_ASSERT_EQUAL_UINT16(33, MemoryViewer::layoutFor(480, 280).linesPerPage);
+  TEST_ASSERT_EQUAL_UINT16(23, MemoryViewer::layoutFor(480, 200).linesPerPage);
+  TEST_ASSERT_EQUAL_UINT16(10, MemoryViewer::layoutFor(480, 100).linesPerPage);
+  for (uint16_t height = 24; height <= 480; height++) {
+    const uint16_t lines = MemoryViewer::layoutFor(480, height).linesPerPage;
+    // One position line and `lines` dump lines need lines newlines; the
+    // console pages when the cursor's next line would not fit.
+    TEST_ASSERT_TRUE_MESSAGE((uint16_t)(lines * 8 + 8) < height || lines == 1, "page overflows");
+  }
+}
+
+void test_a_short_panel_gets_the_lines_that_fit_not_a_minimum_of_five() {
+  TEST_ASSERT_EQUAL_UINT16(3, MemoryViewer::layoutFor(128, 40).linesPerPage);
+  TEST_ASSERT_EQUAL_UINT16(1, MemoryViewer::layoutFor(128, 24).linesPerPage);
+  TEST_ASSERT_EQUAL_UINT16(1, MemoryViewer::layoutFor(128, 8).linesPerPage);  // never none
 }
 
 // ---------------------------------------------------------------------------
@@ -90,43 +123,98 @@ void test_page_up_needs_a_whole_page_above() {
   TEST_ASSERT_TRUE(MemoryViewer::canPageUp(page, 0, page));
 }
 
-void test_page_down_stops_when_the_next_page_would_pass_the_end() {
+void test_page_down_never_lands_on_a_page_that_starts_at_the_end() {
   const uint16_t page = 256;
-  // Video RAM is four such pages.
+  // Video RAM is exactly four such pages. From the fourth there is no fifth:
+  // it would start at 0x4000 and show nothing but dashes.
   TEST_ASSERT_TRUE(MemoryViewer::canPageDown(0x3C00, 0x4000, page));
   TEST_ASSERT_TRUE(MemoryViewer::canPageDown(0x3E00, 0x4000, page));
-  TEST_ASSERT_FALSE(MemoryViewer::canPageDown(0x3F01, 0x4000, page));
+  TEST_ASSERT_FALSE(MemoryViewer::canPageDown(0x3F00, 0x4000, page));
+  // A last page that is only partly inside the region can still be reached.
+  TEST_ASSERT_TRUE(MemoryViewer::canPageDown(0x3E80, 0x4000, page));
 }
 
-void test_page_down_is_computed_in_32_bits() {
-  // 48 KB: the region ends at 0x10000. In 16 bits that end is 0 and no page
-  // could ever be "at or before" it.
+void test_page_down_at_the_top_of_memory_does_not_wrap_to_zero() {
+  // 48 KB: the region ends at 0x10000. The page that starts at 0xFF00 is the
+  // last one; one more step would put the 16-bit address at 0x0000.
   const uint16_t page = 256;
   TEST_ASSERT_TRUE(MemoryViewer::canPageDown(0x4000, 0x10000UL, page));
   TEST_ASSERT_TRUE(MemoryViewer::canPageDown(0xFE00, 0x10000UL, page));
+  TEST_ASSERT_FALSE(MemoryViewer::canPageDown(0xFF00, 0x10000UL, page));
+}
+
+void test_walking_down_and_up_again_visits_the_same_pages() {
+  // Every panel layout against every region size: paging down to the end
+  // and back up returns to the start, and never leaves the region.
+  const uint16_t pages[] = {4 * 3, 4 * 10, 8 * 23, 8 * 33, 16 * 33, 32 * 40};
+  const uint32_t ends[] = {0x3400UL, 0x4000UL, 0x5000UL, 0x8000UL, 0xC000UL, 0x10000UL};
+  const uint16_t starts[] = {0x0000, 0x3C00, 0x4000, 0x4000, 0x4000, 0x4000};
+  for (uint8_t p = 0; p < 6; p++) {
+    for (uint8_t r = 0; r < 6; r++) {
+      uint16_t current = starts[r];
+      uint16_t steps = 0;
+      while (MemoryViewer::canPageDown(current, ends[r], pages[p])) {
+        current = (uint16_t)(current + pages[p]);
+        steps++;
+        TEST_ASSERT_TRUE(MemoryViewer::inRegion(current, starts[r], ends[r]));
+      }
+      while (MemoryViewer::canPageUp(current, starts[r], pages[p])) {
+        current = (uint16_t)(current - pages[p]);
+        steps--;
+      }
+      TEST_ASSERT_EQUAL_HEX16(starts[r], current);
+      TEST_ASSERT_EQUAL_UINT16(0, steps);
+    }
+  }
+}
+
+void test_only_lines_inside_the_region_are_shown() {
+  // 0x4000 bytes, 16 per line, 33 lines per page.
+  TEST_ASSERT_EQUAL_UINT16(33, MemoryViewer::linesOnPage(0x4000, 0x8000, 16, 33));
+  // The last page of video RAM with 8 x 23 = 184 bytes per page starts at
+  // 0x3F98 and has 104 bytes left: 13 lines.
+  TEST_ASSERT_EQUAL_UINT16(13, MemoryViewer::linesOnPage(0x3F98, 0x4000, 8, 23));
+  // Top of memory.
+  TEST_ASSERT_EQUAL_UINT16(2, MemoryViewer::linesOnPage(0xFFE0, 0x10000UL, 16, 33));
+  // Nothing configured: nothing to show.
+  TEST_ASSERT_EQUAL_UINT16(0, MemoryViewer::linesOnPage(0x4000, 0x4000, 16, 33));
+}
+
+void test_position_line() {
+  char text[MemoryViewer::POSITION_TEXT_SIZE];
+  MemoryViewer::formatPosition(0x0000, 0x3400, 16 * 33, false, text);
+  TEST_ASSERT_EQUAL_STRING("0000-020F of 33FF", text);
+  MemoryViewer::formatPosition(0x4000, 0x10000UL, 16 * 33, false, text);
+  TEST_ASSERT_EQUAL_STRING("4000-420F of FFFF", text);
+  // The last page ends where the region ends.
+  MemoryViewer::formatPosition(0x3F98, 0x4000, 8 * 23, false, text);
+  TEST_ASSERT_EQUAL_STRING("3F98-3FFF of 3FFF", text);
+  // On a 21-character panel.
+  MemoryViewer::formatPosition(0x3C00, 0x4000, 4 * 3, true, text);
+  TEST_ASSERT_EQUAL_STRING("3C00-3C0B/3FFF", text);
 }
 
 // ---------------------------------------------------------------------------
 // Text
 // ---------------------------------------------------------------------------
 
-void test_address_is_four_lower_case_hex_digits_a_colon_and_a_space() {
+void test_address_is_four_upper_case_hex_digits_a_colon_and_a_space() {
   char text[MemoryViewer::ADDRESS_TEXT_SIZE];
   MemoryViewer::formatAddress(0x4000, text);
   TEST_ASSERT_EQUAL_STRING("4000: ", text);
   MemoryViewer::formatAddress(0x000A, text);
-  TEST_ASSERT_EQUAL_STRING("000a: ", text);
+  TEST_ASSERT_EQUAL_STRING("000A: ", text);
   MemoryViewer::formatAddress(0x3CFF, text);
-  TEST_ASSERT_EQUAL_STRING("3cff: ", text);
+  TEST_ASSERT_EQUAL_STRING("3CFF: ", text);
   MemoryViewer::formatAddress(0xFFFF, text);
-  TEST_ASSERT_EQUAL_STRING("ffff: ", text);
+  TEST_ASSERT_EQUAL_STRING("FFFF: ", text);
 }
 
 void test_hex_column() {
   const uint8_t bytes[8] = {0x00, 0x0A, 0x3E, 0xFF, 0x20, 0x41, 0x7F, 0x80};
   char text[MemoryViewer::HEX_TEXT_SIZE];
   MemoryViewer::formatHex(0x4000, 8, 0x4000, 0x8000, bytes, text);
-  TEST_ASSERT_EQUAL_STRING("00 0a 3e ff 20 41 7f 80 ", text);
+  TEST_ASSERT_EQUAL_STRING("00 0A 3E FF 20 41 7F 80 ", text);
 }
 
 void test_ascii_column_shows_printable_characters_and_dots() {
@@ -143,7 +231,7 @@ void test_addresses_outside_the_region_are_dashes_and_spaces() {
   char ascii[MemoryViewer::ASCII_TEXT_SIZE];
   MemoryViewer::formatHex(0x3FFA, 8, 0x3C00, 0x4000, bytes, hex);
   MemoryViewer::formatAscii(0x3FFA, 8, 0x3C00, 0x4000, bytes, ascii);
-  TEST_ASSERT_EQUAL_STRING("48 45 4c 4c 4f 21 -- -- ", hex);
+  TEST_ASSERT_EQUAL_STRING("48 45 4C 4C 4F 21 -- -- ", hex);
   TEST_ASSERT_EQUAL_STRING(" HELLO!  ", ascii);
 }
 
@@ -170,16 +258,21 @@ void test_the_longest_line_fits_its_buffers() {
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_the_three_regions);
+  RUN_TEST(test_no_region_reaches_the_expansion_interface_io_block);
   RUN_TEST(test_dram_ends_where_the_configured_size_says);
   RUN_TEST(test_an_address_is_in_a_region_from_its_start_to_one_before_its_end);
-  RUN_TEST(test_lines_per_page_leaves_two_lines_free);
-  RUN_TEST(test_lines_per_page_is_never_fewer_than_five);
-  RUN_TEST(test_bytes_per_line_for_the_panel_widths);
-  RUN_TEST(test_bytes_per_line_is_a_multiple_of_eight_between_8_and_32);
+  RUN_TEST(test_layout_for_each_panel_width);
+  RUN_TEST(test_a_line_never_exceeds_the_width_of_the_panel);
+  RUN_TEST(test_the_widest_panels_show_32_bytes);
+  RUN_TEST(test_lines_per_page_leaves_room_for_the_position_line);
+  RUN_TEST(test_a_short_panel_gets_the_lines_that_fit_not_a_minimum_of_five);
   RUN_TEST(test_page_up_needs_a_whole_page_above);
-  RUN_TEST(test_page_down_stops_when_the_next_page_would_pass_the_end);
-  RUN_TEST(test_page_down_is_computed_in_32_bits);
-  RUN_TEST(test_address_is_four_lower_case_hex_digits_a_colon_and_a_space);
+  RUN_TEST(test_page_down_never_lands_on_a_page_that_starts_at_the_end);
+  RUN_TEST(test_page_down_at_the_top_of_memory_does_not_wrap_to_zero);
+  RUN_TEST(test_walking_down_and_up_again_visits_the_same_pages);
+  RUN_TEST(test_only_lines_inside_the_region_are_shown);
+  RUN_TEST(test_position_line);
+  RUN_TEST(test_address_is_four_upper_case_hex_digits_a_colon_and_a_space);
   RUN_TEST(test_hex_column);
   RUN_TEST(test_ascii_column_shows_printable_characters_and_dots);
   RUN_TEST(test_addresses_outside_the_region_are_dashes_and_spaces);

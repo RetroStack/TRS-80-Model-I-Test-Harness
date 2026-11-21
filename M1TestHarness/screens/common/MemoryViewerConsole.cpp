@@ -45,22 +45,52 @@ uint32_t MemoryViewerConsole::_regionEnd() const {
   return MemoryViewer::regionEnd(_region, Globals.getDRAMSizeKB());
 }
 
-uint16_t MemoryViewerConsole::_bytesPerLine() const {
-  return MemoryViewer::bytesPerLine(_getContentWidth());
+MemoryViewer::Layout MemoryViewerConsole::_layout() const {
+  return MemoryViewer::layoutFor(_getContentWidth(), _getContentHeight());
 }
 
 uint16_t MemoryViewerConsole::_pageSize() const {
-  return (uint16_t)(_bytesPerLine() * MemoryViewer::linesPerPage(_getContentHeight()));
+  const MemoryViewer::Layout layout = _layout();
+  return (uint16_t)(layout.bytesPerLine * layout.linesPerPage);
 }
 
 void MemoryViewerConsole::_showPage() {
   cls();
-  setInk(*this, Ink::TEXT);
 
   const uint16_t start = MemoryViewer::regionStart(_region);
   const uint32_t end = _regionEnd();
-  const uint16_t linesPerPage = MemoryViewer::linesPerPage(_getContentHeight());
-  const uint8_t bytesPerLine = (uint8_t)_bytesPerLine();
+  const MemoryViewer::Layout layout = _layout();
+
+  if (end <= start) {
+    // Only DRAM can be empty: its size has not been set or detected yet.
+    setInk(*this, Ink::WARN);
+    println(F("DRAM size is not set."));
+    println(F("Set it in DRAM menu."));
+    return;
+  }
+
+  // One buffer for every part of a line, each printed in one piece: the
+  // console redraws a buffered display on every write, so printing character
+  // by character would redraw it for every character.
+  char text[MemoryViewer::HEX_TEXT_SIZE];
+
+  // Where this page is, and how far the region goes.
+  setInk(*this, Ink::TEXT);
+  if (!layout.compactPosition) {
+    switch (_region) {
+      case Region::ROM:
+        print(F("ROM "));
+        break;
+      case Region::VIDEO_RAM:
+        print(F("VRAM "));
+        break;
+      default:
+        print(F("DRAM "));
+        break;
+    }
+  }
+  MemoryViewer::formatPosition(_currentAddress, end, _pageSize(), layout.compactPosition, text);
+  println(text);
 
   BusScope bus;
   const __FlashStringHelper *who;
@@ -81,13 +111,12 @@ void MemoryViewerConsole::_showPage() {
     return;
   }
 
-  // One buffer for the three parts of a line, each printed in one piece: the
-  // console redraws a buffered display on every write, so printing character
-  // by character would redraw it for every character.
   uint8_t bytes[MemoryViewer::MAX_BYTES_PER_LINE];
-  char text[MemoryViewer::HEX_TEXT_SIZE];
+  const uint8_t bytesPerLine = layout.bytesPerLine;
+  const uint16_t lines =
+      MemoryViewer::linesOnPage(_currentAddress, end, bytesPerLine, layout.linesPerPage);
 
-  for (uint16_t line = 0; line < linesPerPage; line++) {
+  for (uint16_t line = 0; line < lines; line++) {
     const uint16_t lineAddress = (uint16_t)(_currentAddress + line * bytesPerLine);
 
     // Each byte is read once and shown twice, as hex and as a character.
@@ -104,11 +133,22 @@ void MemoryViewerConsole::_showPage() {
 
     setInk(*this, Ink::DATA);
     MemoryViewer::formatHex(lineAddress, bytesPerLine, start, end, bytes, text);
+    if (!layout.showText) {
+      text[bytesPerLine * 3 - 1] = '\0';  // nothing follows the hex: no space after it
+    }
     print(text);
 
-    setInk(*this, Ink::TEXT);
-    MemoryViewer::formatAscii(lineAddress, bytesPerLine, start, end, bytes, text);
-    println(text);
+    if (layout.showText) {
+      setInk(*this, Ink::TEXT);
+      MemoryViewer::formatAscii(lineAddress, bytesPerLine, start, end, bytes, text);
+      print(text);
+    }
+
+    // No newline after the last line: it would move the cursor to the line
+    // at which the console stops and asks for a button.
+    if (line + 1 < lines) {
+      println();
+    }
   }
   bus.release();
 }

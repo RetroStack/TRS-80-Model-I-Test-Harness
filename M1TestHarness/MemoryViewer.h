@@ -30,11 +30,13 @@ inline uint16_t regionStart(Region region) {
 }
 
 // One past the last address of a region. 32 bits: 48 KB of DRAM end at
-// 0x10000. DRAM ends where the configured size says.
+// 0x10000. DRAM ends where the configured size says. ROM includes socket D,
+// which only some machines populate: its bytes decide which ROM set is
+// identified, so they have to be visible.
 inline uint32_t regionEnd(Region region, uint16_t dramSizeKB) {
   switch (region) {
     case Region::ROM:
-      return MemoryMap::ROM_ABC_END;
+      return MemoryMap::ROM_END;
     case Region::VIDEO_RAM:
       return MemoryMap::VIDEO_RAM_END;
     default:
@@ -55,27 +57,47 @@ const uint8_t CHAR_WIDTH_PX = 6;
 const uint8_t LINE_HEIGHT_PX = 8;
 const uint8_t MAX_BYTES_PER_LINE = 32;
 
-// Lines of dump on one page. Two lines of height are left free, which keeps
-// the last line's newline below the console's paging threshold. Never fewer
-// than five.
-inline uint16_t linesPerPage(uint16_t contentHeight) {
-  const uint16_t usableHeight = (uint16_t)(contentHeight - 2 * LINE_HEIGHT_PX);
-  const uint16_t lines = usableHeight / LINE_HEIGHT_PX;
-  return lines < 5 ? 5 : lines;
+// How a page is laid out on a display.
+struct Layout {
+  uint8_t bytesPerLine;   // 4, 8, 16 or 32
+  bool showText;          // the character column beside the hex
+  bool compactPosition;   // the short form of the position line
+  uint16_t linesPerPage;  // lines of dump below the position line
+};
+
+// The characters a dump line takes: "XXXX: " and three per byte for the hex
+// column, whose last space is not printed when nothing follows it; with the
+// character column, that space and one character per byte.
+inline uint16_t lineChars(uint8_t bytesPerLine, bool showText) {
+  return (uint16_t)(showText ? 7 + 4 * bytesPerLine : 5 + 3 * bytesPerLine);
 }
 
-// Bytes on one line. A line is "XXXX: " (6 characters), then three characters
-// per byte of hex, one space, and one character per byte of text: 7 + 4 per
-// byte. Between 8 and 32, and a multiple of 8.
-inline uint16_t bytesPerLine(uint16_t contentWidth) {
+// The layout for a content area of the given size, in pixels.
+//
+// A line holds the most bytes - 32, 16, 8 or 4 - that fit the width with the
+// character column. A panel too narrow even for 4 gets 4 bytes of hex alone.
+//
+// The page is one position line and as many dump lines as fit while the
+// console's cursor stays above the line at which it would stop and ask for a
+// button: (height - 16) / 8 of them, and at least one.
+inline Layout layoutFor(uint16_t contentWidth, uint16_t contentHeight) {
   const uint16_t maxChars = contentWidth / CHAR_WIDTH_PX;
-  uint16_t bytes = (maxChars > 7) ? (uint16_t)((maxChars - 7) / 4) : 8;
-  if (bytes < 8) {
-    bytes = 8;
-  } else if (bytes > MAX_BYTES_PER_LINE) {
-    bytes = MAX_BYTES_PER_LINE;
+  Layout layout;
+  layout.bytesPerLine = 4;
+  layout.showText = false;
+  for (uint8_t bytes = MAX_BYTES_PER_LINE; bytes >= 4; bytes /= 2) {
+    if (lineChars(bytes, true) <= maxChars) {
+      layout.bytesPerLine = bytes;
+      layout.showText = true;
+      break;
+    }
   }
-  return (uint16_t)((bytes / 8) * 8);
+  // "DRAM 4000-420F of FFFF" is 22 characters.
+  layout.compactPosition = maxChars < 22;
+  layout.linesPerPage = contentHeight > 3 * LINE_HEIGHT_PX
+                            ? (uint16_t)((contentHeight - 2 * LINE_HEIGHT_PX) / LINE_HEIGHT_PX)
+                            : 1;
+  return layout;
 }
 
 // ---------------------------------------------------------------------------
@@ -87,35 +109,75 @@ inline bool canPageUp(uint16_t current, uint16_t start, uint16_t pageSize) {
   return current >= (uint16_t)(start + pageSize);
 }
 
-// Whether the viewer may move one page further.
+// Whether there is a further page: one that starts inside the region. A page
+// that would start at the end holds nothing, and at the top of memory its
+// 16-bit address would be 0.
 inline bool canPageDown(uint16_t current, uint32_t end, uint16_t pageSize) {
-  return (uint32_t)current + pageSize <= end;
+  return (uint32_t)current + pageSize < end;
+}
+
+// How many lines of the page that starts at `current` begin inside the region.
+inline uint16_t linesOnPage(uint16_t current, uint32_t end, uint8_t bytesPerLine,
+                            uint16_t linesPerPage) {
+  if (current >= end) {
+    return 0;
+  }
+  const uint32_t lines = (end - current + bytesPerLine - 1) / bytesPerLine;
+  return lines < linesPerPage ? (uint16_t)lines : linesPerPage;
 }
 
 // ---------------------------------------------------------------------------
 // The text of one line. Each function writes a terminated string to `out`.
 // ---------------------------------------------------------------------------
 
-const uint8_t ADDRESS_TEXT_SIZE = 7;                         // "XXXX: " and the terminator
-const uint8_t HEX_TEXT_SIZE = MAX_BYTES_PER_LINE * 3 + 1;    // "XX " per byte
-const uint8_t ASCII_TEXT_SIZE = MAX_BYTES_PER_LINE + 2;      // a space, one character per byte
+const uint8_t ADDRESS_TEXT_SIZE = 7;                       // "XXXX: " and the terminator
+const uint8_t HEX_TEXT_SIZE = MAX_BYTES_PER_LINE * 3 + 1;  // "XX " per byte
+const uint8_t ASCII_TEXT_SIZE = MAX_BYTES_PER_LINE + 2;    // a space, one character per byte
+const uint8_t POSITION_TEXT_SIZE = 18;                     // "XXXX-XXXX of XXXX"
 
 inline char hexDigit(uint8_t nibble) {
-  return (char)(nibble < 10 ? '0' + nibble : 'a' + (nibble - 10));
+  return (char)(nibble < 10 ? '0' + nibble : 'A' + (nibble - 10));
 }
 
-// "4000: " - four hex digits, lower case, then a colon and a space.
+// "4000: " - four hex digits, then a colon and a space.
+inline char* putHex16(uint16_t value, char* out) {
+  *out++ = hexDigit((uint8_t)(value >> 12));
+  *out++ = hexDigit((uint8_t)((value >> 8) & 0x0F));
+  *out++ = hexDigit((uint8_t)((value >> 4) & 0x0F));
+  *out++ = hexDigit((uint8_t)(value & 0x0F));
+  return out;
+}
+
 inline void formatAddress(uint16_t address, char* out) {
-  out[0] = hexDigit((uint8_t)(address >> 12));
-  out[1] = hexDigit((uint8_t)((address >> 8) & 0x0F));
-  out[2] = hexDigit((uint8_t)((address >> 4) & 0x0F));
-  out[3] = hexDigit((uint8_t)(address & 0x0F));
-  out[4] = ':';
-  out[5] = ' ';
-  out[6] = '\0';
+  out = putHex16(address, out);
+  *out++ = ':';
+  *out++ = ' ';
+  *out = '\0';
 }
 
-// "3e 0a -- " - two hex digits and a space per byte; "-- " for an address
+// Where the page is: "4000-420F of FFFF" - first and last address shown, and
+// the last address of the region. The compact form for narrow panels is
+// "4000-420F/FFFF". The last address shown is never past the region's.
+inline void formatPosition(uint16_t current, uint32_t end, uint16_t pageSize, bool compact,
+                           char* out) {
+  const uint32_t pageEnd = (uint32_t)current + pageSize;
+  const uint16_t last = (uint16_t)((pageEnd < end ? pageEnd : end) - 1);
+  out = putHex16(current, out);
+  *out++ = '-';
+  out = putHex16(last, out);
+  if (compact) {
+    *out++ = '/';
+  } else {
+    *out++ = ' ';
+    *out++ = 'o';
+    *out++ = 'f';
+    *out++ = ' ';
+  }
+  out = putHex16((uint16_t)(end - 1), out);
+  *out = '\0';
+}
+
+// "3E 0A -- " - two hex digits and a space per byte; "-- " for an address
 // outside the region. `bytes[i]` is the byte at lineAddress + i and is only
 // looked at for addresses inside the region.
 inline void formatHex(uint16_t lineAddress, uint8_t count, uint16_t start, uint32_t end,
