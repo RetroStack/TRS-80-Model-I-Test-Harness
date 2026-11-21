@@ -1,0 +1,192 @@
+// What the cassette tests make of what they measure
+// (M1TestHarness/CassetteChecks.h).
+//
+// The suite used to read values and print OK whatever they were. Its three
+// loops through the cassette cable can be judged: the motor relay, the
+// output's three voltages, and the flip-flop behind the input.
+#include <stdint.h>
+#include <unity.h>
+
+#include "CassetteChecks.h"
+
+void setUp() {}
+void tearDown() {}
+
+using CassetteChecks::Step;
+
+namespace {
+
+void assertStep(Step expected, Step actual) {
+  TEST_ASSERT_EQUAL_UINT8((uint8_t)expected, (uint8_t)actual);
+}
+
+}  // namespace
+
+// ---------------------------------------------------------------------------
+// The motor relay: port 0xFF bit 2 closes the contacts on CR1 and CR2
+// ---------------------------------------------------------------------------
+
+void test_a_relay_that_follows_the_port_passes() {
+  // open with the bit off, closed with it on, open again.
+  assertStep(Step::PASS, CassetteChecks::relay(false, true, false));
+}
+
+void test_a_relay_that_never_closes_has_not_answered() {
+  // Also what is seen with no cable: not yet a fault of the relay.
+  assertStep(Step::NO_ANSWER, CassetteChecks::relay(false, false, false));
+}
+
+void test_a_relay_that_does_not_follow_fails() {
+  assertStep(Step::FAIL, CassetteChecks::relay(true, true, true));   // contacts joined
+  assertStep(Step::FAIL, CassetteChecks::relay(false, true, true));  // does not open again
+  assertStep(Step::FAIL, CassetteChecks::relay(true, false, true));  // the wrong way round
+  assertStep(Step::FAIL, CassetteChecks::relay(true, true, false));
+}
+
+// ---------------------------------------------------------------------------
+// The output: 0 V, 0.46 V and 0.85 V, read by a 10-bit converter at 5 V
+// ---------------------------------------------------------------------------
+
+void test_the_three_levels_of_a_good_output_pass() {
+  // 0 V, 0.46 V, 0.85 V are 0, 94 and 174 counts.
+  assertStep(Step::PASS, CassetteChecks::outputLevels(0, 94, 174));
+  // TTL outputs and 5% resistors: a quarter less, a quarter more.
+  assertStep(Step::PASS, CassetteChecks::outputLevels(6, 72, 133));
+  assertStep(Step::PASS, CassetteChecks::outputLevels(12, 118, 215));
+}
+
+void test_an_output_that_does_not_move_has_not_answered() {
+  // A pin with nothing connected reads the same whatever is written.
+  assertStep(Step::NO_ANSWER, CassetteChecks::outputLevels(310, 312, 309));
+  assertStep(Step::NO_ANSWER, CassetteChecks::outputLevels(0, 0, 0));
+  assertStep(Step::NO_ANSWER, CassetteChecks::outputLevels(1023, 1023, 1023));
+}
+
+void test_levels_out_of_order_or_too_close_fail() {
+  // One of the two bits does nothing: two levels are the same.
+  assertStep(Step::FAIL, CassetteChecks::outputLevels(0, 94, 96));
+  assertStep(Step::FAIL, CassetteChecks::outputLevels(92, 94, 174));
+  // The steps are there, the wrong way round.
+  assertStep(Step::FAIL, CassetteChecks::outputLevels(174, 94, 0));
+  // The lowest level is not near 0 V.
+  assertStep(Step::FAIL, CassetteChecks::outputLevels(120, 200, 280));
+}
+
+void test_a_step_needs_a_quarter_of_its_nominal_height() {
+  const uint16_t step = CassetteChecks::MIN_STEP;
+  assertStep(Step::PASS, CassetteChecks::outputLevels(0, step, (uint16_t)(2 * step)));
+  assertStep(Step::FAIL, CassetteChecks::outputLevels(0, step, (uint16_t)(2 * step - 1)));
+}
+
+// ---------------------------------------------------------------------------
+// A level that is held
+// ---------------------------------------------------------------------------
+
+void test_the_spread_of_readings() {
+  const uint16_t steady[] = {94, 95, 93, 94, 96};
+  TEST_ASSERT_EQUAL_UINT16(3, CassetteChecks::spread(steady, 5));
+  const uint16_t jumping[] = {94, 95, 180, 94, 20};
+  TEST_ASSERT_EQUAL_UINT16(160, CassetteChecks::spread(jumping, 5));
+  const uint16_t one[] = {512};
+  TEST_ASSERT_EQUAL_UINT16(0, CassetteChecks::spread(one, 1));
+  TEST_ASSERT_EQUAL_UINT16(0, CassetteChecks::spread(one, 0));
+
+  assertStep(Step::PASS, CassetteChecks::steady(steady, 5));
+  assertStep(Step::FAIL, CassetteChecks::steady(jumping, 5));
+}
+
+void test_a_reading_has_moved_when_it_left_the_spread_of_a_steady_level() {
+  TEST_ASSERT_FALSE(CassetteChecks::moved(94, 94));
+  TEST_ASSERT_FALSE(CassetteChecks::moved(94, (uint16_t)(94 + CassetteChecks::MAX_SPREAD)));
+  TEST_ASSERT_TRUE(CassetteChecks::moved(94, (uint16_t)(95 + CassetteChecks::MAX_SPREAD)));
+  TEST_ASSERT_TRUE(CassetteChecks::moved(94, 40));
+}
+
+// ---------------------------------------------------------------------------
+// The input: pulses set a flip-flop, any write to the port clears it
+// ---------------------------------------------------------------------------
+
+void test_a_flip_flop_that_follows_the_input_passes() {
+  // clear while the input is quiet, set after pulses, clear after a write.
+  assertStep(Step::PASS, CassetteChecks::inputLatch(false, true, false));
+}
+
+void test_a_flip_flop_that_is_never_set_has_not_answered() {
+  assertStep(Step::NO_ANSWER, CassetteChecks::inputLatch(false, false, false));
+}
+
+void test_a_flip_flop_that_does_not_follow_fails() {
+  assertStep(Step::FAIL, CassetteChecks::inputLatch(true, true, true));   // never cleared
+  assertStep(Step::FAIL, CassetteChecks::inputLatch(true, true, false));  // set with no pulse
+  assertStep(Step::FAIL, CassetteChecks::inputLatch(false, true, true));  // the write did not clear
+  assertStep(Step::FAIL, CassetteChecks::inputLatch(true, false, false));
+}
+
+// ---------------------------------------------------------------------------
+// A pattern sent through the closed relay
+// ---------------------------------------------------------------------------
+
+void test_the_bits_of_a_pattern_that_came_back_wrong() {
+  TEST_ASSERT_EQUAL_UINT8(0, CassetteChecks::wrongBits(0xB2, 0xB2));
+  TEST_ASSERT_EQUAL_UINT8(1, CassetteChecks::wrongBits(0xB2, 0xB3));
+  TEST_ASSERT_EQUAL_UINT8(8, CassetteChecks::wrongBits(0xB2, 0x4D));
+  // Both levels are in the pattern, so a line that is stuck fails it.
+  TEST_ASSERT_TRUE(CassetteChecks::wrongBits(CassetteChecks::RELAY_PATTERN, 0x00) > 0);
+  TEST_ASSERT_TRUE(CassetteChecks::wrongBits(CassetteChecks::RELAY_PATTERN, 0xFF) > 0);
+}
+
+// ---------------------------------------------------------------------------
+// The verdict of the run
+// ---------------------------------------------------------------------------
+
+void test_a_run_in_which_every_judged_step_passed_is_a_pass() {
+  const Step steps[] = {Step::PASS, Step::NO_CHECK, Step::PASS, Step::PASS, Step::NO_CHECK};
+  TEST_ASSERT_TRUE(TestOutcome::PASS == CassetteChecks::overall(steps, 5));
+}
+
+void test_one_failed_step_fails_the_run() {
+  const Step steps[] = {Step::PASS, Step::NO_CHECK, Step::FAIL, Step::PASS};
+  TEST_ASSERT_TRUE(TestOutcome::FAIL == CassetteChecks::overall(steps, 4));
+}
+
+void test_a_run_in_which_nothing_answered_is_inconclusive() {
+  // No cable, or the Model I is off: that is not three faults.
+  const Step steps[] = {Step::NO_ANSWER, Step::NO_CHECK, Step::NO_ANSWER, Step::NO_ANSWER};
+  TEST_ASSERT_TRUE(TestOutcome::INCONCLUSIVE == CassetteChecks::overall(steps, 4));
+}
+
+void test_when_one_part_answers_a_part_that_does_not_is_a_fault() {
+  // The cable is there, since the output answered: a relay that never closes
+  // is then a finding about the relay.
+  const Step steps[] = {Step::NO_ANSWER, Step::NO_CHECK, Step::PASS, Step::PASS};
+  TEST_ASSERT_TRUE(TestOutcome::FAIL == CassetteChecks::overall(steps, 4));
+}
+
+void test_a_run_without_a_judged_step_is_inconclusive() {
+  const Step none[] = {Step::NO_CHECK, Step::NO_CHECK};
+  TEST_ASSERT_TRUE(TestOutcome::INCONCLUSIVE == CassetteChecks::overall(none, 2));
+  TEST_ASSERT_TRUE(TestOutcome::INCONCLUSIVE == CassetteChecks::overall(none, 0));
+}
+
+int main(int, char**) {
+  UNITY_BEGIN();
+  RUN_TEST(test_a_relay_that_follows_the_port_passes);
+  RUN_TEST(test_a_relay_that_never_closes_has_not_answered);
+  RUN_TEST(test_a_relay_that_does_not_follow_fails);
+  RUN_TEST(test_the_three_levels_of_a_good_output_pass);
+  RUN_TEST(test_an_output_that_does_not_move_has_not_answered);
+  RUN_TEST(test_levels_out_of_order_or_too_close_fail);
+  RUN_TEST(test_a_step_needs_a_quarter_of_its_nominal_height);
+  RUN_TEST(test_the_spread_of_readings);
+  RUN_TEST(test_a_reading_has_moved_when_it_left_the_spread_of_a_steady_level);
+  RUN_TEST(test_a_flip_flop_that_follows_the_input_passes);
+  RUN_TEST(test_a_flip_flop_that_is_never_set_has_not_answered);
+  RUN_TEST(test_a_flip_flop_that_does_not_follow_fails);
+  RUN_TEST(test_the_bits_of_a_pattern_that_came_back_wrong);
+  RUN_TEST(test_a_run_in_which_every_judged_step_passed_is_a_pass);
+  RUN_TEST(test_one_failed_step_fails_the_run);
+  RUN_TEST(test_a_run_in_which_nothing_answered_is_inconclusive);
+  RUN_TEST(test_when_one_part_answers_a_part_that_does_not_is_a_fault);
+  RUN_TEST(test_a_run_without_a_judged_step_is_inconclusive);
+  return UNITY_END();
+}
