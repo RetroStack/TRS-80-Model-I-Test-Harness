@@ -3,6 +3,7 @@
 
 #include <ConsoleScreen.h>
 
+#include "../LineList.h"
 #include "../Timing.h"
 
 // Forward declaration of result structures
@@ -21,6 +22,14 @@ class DiagnosticConsole : public ConsoleScreen {
  private:
   void _executeOnce() override;
   ResetButtonTestResult verifyResetButton();
+
+  void _abortBusTests(bool testWasDriven);
+  void _beginStep(const __FlashStringHelper *label, uint8_t progress);
+  void _endStep(uint8_t progress);
+  void _printSectionTitle(const __FlashStringHelper *title);
+  void _printPass();
+  void _printLineList(const __FlashStringHelper *label, uint16_t mask, uint8_t width,
+                      LineList::Namer namer);
 
   OneShotTimer _autoForward;  // see AutoForward.h
   bool _launchedFromMenu;

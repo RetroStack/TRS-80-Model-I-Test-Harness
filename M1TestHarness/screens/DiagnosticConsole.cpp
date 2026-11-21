@@ -6,6 +6,8 @@
 #include "../AutoForward.h"
 #include "../BusScope.h"
 #include "../ConsoleStyle.h"
+#include "../ControlLines.h"
+#include "../LineList.h"
 #include "../ScreenFactory.h"
 #include "../StatusLed.h"
 #include "../test_types.h"
@@ -92,50 +94,18 @@ static bool addressLineReadsHigh(uint8_t line) {
   return (Model1LowLevel::readAddressBus() & (uint16_t)(1UL << line)) != 0;
 }
 
-// The control lines, by the position each has in the result masks.
-constexpr uint8_t CTRL_RAS = 0;
-constexpr uint8_t CTRL_MUX = 1;
-constexpr uint8_t CTRL_CAS = 2;
-constexpr uint8_t CTRL_RD = 3;
-constexpr uint8_t CTRL_WR = 4;
-constexpr uint8_t CTRL_IN = 5;
-constexpr uint8_t CTRL_OUT = 6;
-// 7 is SYS_RES and 8 is INT_ACK: inputs only, not tested for stuck conditions.
-constexpr uint8_t CTRL_INT = 9;
-constexpr uint8_t CTRL_TEST = 10;
-constexpr uint8_t CTRL_WAIT = 11;
-
-static uint8_t readControlLine(uint8_t line) {
-  switch (line) {
-    case CTRL_RAS:
-      return Model1LowLevel::readRAS();
-    case CTRL_MUX:
-      return Model1LowLevel::readMUX();
-    case CTRL_CAS:
-      return Model1LowLevel::readCAS();
-    case CTRL_RD:
-      return Model1LowLevel::readRD();
-    case CTRL_WR:
-      return Model1LowLevel::readWR();
-    case CTRL_IN:
-      return Model1LowLevel::readIN();
-    case CTRL_OUT:
-      return Model1LowLevel::readOUT();
-    case CTRL_INT:
-      return Model1LowLevel::readINT();
-    case CTRL_TEST:
-      return Model1LowLevel::readTEST();
-    default:
-      return Model1LowLevel::readWAIT();
-  }
-}
-
+// Control lines are sampled by their position in ControlLine (ControlLines.h).
 static bool controlLineReadsHigh(uint8_t line) {
-  return readControlLine(line) == HIGH;
+  return ControlLines::read((ControlLine)line) == HIGH;
 }
 
 static bool controlLineReadsLow(uint8_t line) {
-  return readControlLine(line) == LOW;
+  return ControlLines::read((ControlLine)line) == LOW;
+}
+
+static uint8_t controlLineName(uint8_t line, char* out) {
+  strcpy_P(out, (PGM_P)ControlLines::name((ControlLine)line));
+  return (uint8_t)strlen(out);
 }
 
 // THE rule for calling a line stuck, used for every such verdict in this
@@ -182,22 +152,16 @@ void DiagnosticConsole::close() {
   ConsoleScreen::close();
 }
 
-// --- Bus verification result structs ---
-struct DataBusVerificationResult {
-  uint8_t stuckHigh;
-  uint8_t stuckLow;
-  bool hasIssues;
-};
-struct AddressBusVerificationResult {
+// The lines of one bus found stuck: bit n is set for line n.
+struct StuckLines {
   uint16_t stuckHigh;
   uint16_t stuckLow;
-  bool hasIssues;
+
+  bool any() const { return (stuckHigh | stuckLow) != 0; }
 };
 
 struct ControlBusVerificationResult {
-  uint16_t stuckHigh;  // Control signals stuck high
-  uint16_t stuckLow;   // Control signals stuck low
-  bool hasIssues;
+  StuckLines lines;  // by ControlLine
   // INT* reads LOW. Not a fault by itself: with an Expansion Interface on the
   // bus it is the normal state while the harness holds the bus, because the
   // interface's clock requests an interrupt every 25 ms and nobody answers it
@@ -233,91 +197,71 @@ static uint8_t lineCount(uint16_t mask) {
   return count;
 }
 
-static DataBusVerificationResult verifyDataBus() {
-  uint8_t stuckHigh = 0;
-  uint8_t stuckLow = 0;
-  bool issuesFound = false;
+// The data and the address bus are checked the same way. This is what
+// differs between them.
+struct BusUnderTest {
+  uint8_t width;
+  void (*floatBus)();         // every line an input, pull-ups off
+  FaultSample readsHigh;      // with the bus floating, the line reads HIGH anyway
+  FaultSample lowWhenDriven;  // driven HIGH for a moment, the line reads LOW
+};
 
-  // Note: TEST signal (BUSREQ) should already be activated at top level
-
-  // Stuck-high test: float the bus and look for lines that read high anyway.
+static void floatDataBus() {
   Model1LowLevel::configWriteDataBus(0x00);
   Model1LowLevel::writeDataBus(0x00);
+}
+
+static void floatAddressBus() {
+  Model1LowLevel::configWriteAddressBus(0x0000);
+  Model1LowLevel::writeAddressBus(0x0000);
+}
+
+// Finds the stuck lines of one bus. TEST* is asserted by the caller.
+static StuckLines verifyBus(const BusUnderTest& bus) {
+  StuckLines result = {0, 0};
+
+  // Stuck-high test: float the bus and look for lines that read high anyway.
+  bus.floatBus();
   delay(SETTLE_DELAY);
 
-  for (uint8_t i = 0; i < 8; i++) {
-    if (isStuck(dataLineReadsHigh, i)) {
-      issuesFound = true;
-      bitSet(stuckHigh, i);
+  for (uint8_t i = 0; i < bus.width; i++) {
+    if (isStuck(bus.readsHigh, i)) {
+      result.stuckHigh |= (uint16_t)(1U << i);
     }
   }
 
-  // Stuck-low test: this used to write 0xFF with the port still configured
-  // as input, which only enabled pull-ups - a pull-up test, not a drive
-  // test - and had no confirmation loop, so one noisy sample on a floating
-  // input reported a stuck bit.
-  //
-  // Drive ONE line at a time. Driving all eight into a line shorted to
-  // ground would sink ~40mA per pin, ~320mA total, outside the ATmega2560
-  // absolute maximum. Each sample is a short pulse that releases the line
-  // again; see dataLineLowWhenDriven().
-  for (uint8_t i = 0; i < 8; i++) {
-    if (isStuck(dataLineLowWhenDriven, i)) {
-      issuesFound = true;
-      bitSet(stuckLow, i);
+  // Stuck-low test: drive ONE line at a time. Driving a whole bus into lines
+  // shorted to ground would sink about 40 mA per pin - 320 mA for the data
+  // bus, 640 mA for the address bus - outside the ATmega2560's absolute
+  // maximum. Each sample is a short pulse that releases the line again; see
+  // dataLineLowWhenDriven().
+  for (uint8_t i = 0; i < bus.width; i++) {
+    if (isStuck(bus.lowWhenDriven, i)) {
+      result.stuckLow |= (uint16_t)(1U << i);
     }
   }
 
   // Clean up
-  Model1LowLevel::configWriteDataBus(0x00);
-  Model1LowLevel::writeDataBus(0x00);
+  bus.floatBus();
   delay(SETTLE_DELAY);
-
-  DataBusVerificationResult result;
-  result.stuckLow = stuckLow;
-  result.stuckHigh = stuckHigh;
-  result.hasIssues = issuesFound;
   return result;
 }
 
-static AddressBusVerificationResult verifyAddressBus() {
-  uint16_t stuckHigh = 0;
-  uint16_t stuckLow = 0;
-  bool issuesFound = false;
+static StuckLines verifyDataBus() {
+  const BusUnderTest bus = {8, floatDataBus, dataLineReadsHigh, dataLineLowWhenDriven};
+  return verifyBus(bus);
+}
 
-  // Note: TEST signal (BUSREQ) should already be activated at top level
+static StuckLines verifyAddressBus() {
+  const BusUnderTest bus = {16, floatAddressBus, addressLineReadsHigh, addressLineLowWhenDriven};
+  return verifyBus(bus);
+}
 
-  // Stuck-high test: float the bus and look for lines that read high anyway.
-  Model1LowLevel::configWriteAddressBus(0x0000);
-  Model1LowLevel::writeAddressBus(0x0000);
-  delay(SETTLE_DELAY);
-
-  for (uint8_t i = 0; i < 16; i++) {
-    if (isStuck(addressLineReadsHigh, i)) {
-      issuesFound = true;
-      bitSet(stuckHigh, i);
-    }
-  }
-
-  // Stuck-low test - drive ONE line at a time. See verifyDataBus() for why:
-  // driving all sixteen into a short would be ~640mA.
-  for (uint8_t i = 0; i < 16; i++) {
-    if (isStuck(addressLineLowWhenDriven, i)) {
-      issuesFound = true;
-      bitSet(stuckLow, i);
-    }
-  }
-
-  // Clean up
-  Model1LowLevel::configWriteAddressBus(0x0000);
-  Model1LowLevel::writeAddressBus(0x0000);
-  delay(SETTLE_DELAY);
-
-  AddressBusVerificationResult result;
-  result.stuckLow = stuckLow;
-  result.stuckHigh = stuckHigh;
-  result.hasIssues = issuesFound;
-  return result;
+// Lets go of every control line this file drives: RAS to OUT, INT and WAIT.
+static void releaseDrivenControlLines() {
+  ControlLines::releaseBusControl();
+  ControlLines::release(ControlLine::INT);
+  ControlLines::release(ControlLine::WAIT);
 }
 
 static UnifiedCrosstalkResult verifyUnifiedCrosstalk() {
@@ -347,32 +291,13 @@ static UnifiedCrosstalkResult verifyUnifiedCrosstalk() {
     uint16_t addrValue = Model1LowLevel::readAddressBus();
     signals |= ((uint64_t)addrValue << ADDR_BASE);
 
-    // Read control signals (bits 24-35)
+    // Read control signals (bits 24-35), in ControlLine order
     uint16_t controlValue = 0;
-    if (Model1LowLevel::readRAS())
-      bitSet(controlValue, 0);  // RAS
-    if (Model1LowLevel::readMUX())
-      bitSet(controlValue, 1);  // MUX
-    if (Model1LowLevel::readCAS())
-      bitSet(controlValue, 2);  // CAS
-    if (Model1LowLevel::readRD())
-      bitSet(controlValue, 3);  // RD
-    if (Model1LowLevel::readWR())
-      bitSet(controlValue, 4);  // WR
-    if (Model1LowLevel::readIN())
-      bitSet(controlValue, 5);  // IN
-    if (Model1LowLevel::readOUT())
-      bitSet(controlValue, 6);  // OUT
-    if (Model1LowLevel::readSYS_RES())
-      bitSet(controlValue, 7);  // SYS_RES (read-only)
-    if (Model1LowLevel::readINT_ACK())
-      bitSet(controlValue, 8);  // INT_ACK (read-only)
-    if (Model1LowLevel::readINT())
-      bitSet(controlValue, 9);  // INT (write-only, but can read when set to input)
-    if (Model1LowLevel::readTEST())
-      bitSet(controlValue, 10);  // TEST (we know this is active)
-    if (Model1LowLevel::readWAIT())
-      bitSet(controlValue, 11);  // WAIT (write-only, but can read when set to input)
+    for (uint8_t i = 0; i < ControlLines::COUNT; i++) {
+      if (ControlLines::read((ControlLine)i)) {
+        bitSet(controlValue, i);
+      }
+    }
     signals |= ((uint64_t)controlValue << CTRL_BASE);
 
     return signals;
@@ -397,47 +322,12 @@ static UnifiedCrosstalkResult verifyUnifiedCrosstalk() {
       Model1LowLevel::writeAddressBus(value ? ~currentConfig
                                             : currentConfig);  // Active low for testing
     } else if (bitPos < CTRL_BASE + 12) {
-      // Control signals
-      uint8_t ctrlBit = bitPos - CTRL_BASE;
-      switch (ctrlBit) {
-        case 0:  // RAS (active low, read/write)
-          Model1LowLevel::configWriteRAS(OUTPUT);
-          Model1LowLevel::writeRAS(value ? LOW : HIGH);
-          break;
-        case 1:  // MUX (active low, read/write)
-          Model1LowLevel::configWriteMUX(OUTPUT);
-          Model1LowLevel::writeMUX(value ? LOW : HIGH);
-          break;
-        case 2:  // CAS (active low, read/write)
-          Model1LowLevel::configWriteCAS(OUTPUT);
-          Model1LowLevel::writeCAS(value ? LOW : HIGH);
-          break;
-        case 3:  // RD (active low, read/write)
-          Model1LowLevel::configWriteRD(OUTPUT);
-          Model1LowLevel::writeRD(value ? LOW : HIGH);
-          break;
-        case 4:  // WR (active low, read/write)
-          Model1LowLevel::configWriteWR(OUTPUT);
-          Model1LowLevel::writeWR(value ? LOW : HIGH);
-          break;
-        case 5:  // IN (active low, read/write)
-          Model1LowLevel::configWriteIN(OUTPUT);
-          Model1LowLevel::writeIN(value ? LOW : HIGH);
-          break;
-        case 6:  // OUT (active low, read/write)
-          Model1LowLevel::configWriteOUT(OUTPUT);
-          Model1LowLevel::writeOUT(value ? LOW : HIGH);
-          break;
-        case 9:  // INT (active low, write-only, but can test as input)
-          Model1LowLevel::configWriteINT(OUTPUT);
-          Model1LowLevel::writeINT(value ? LOW : HIGH);
-          break;
-        case 11:  // WAIT (active low, write-only, but can test as input)
-          Model1LowLevel::configWriteWAIT(OUTPUT);
-          Model1LowLevel::writeWAIT(value ? LOW : HIGH);
-          break;
-          // Skip SYS_RES (7) and INT_ACK (8) as they are read-only
-          // Skip TEST (10) as we need it active for testing
+      // Control signals. SYS_RES and INT_ACK are inputs only (the calls do
+      // nothing for them); TEST has to stay active for testing.
+      const ControlLine line = (ControlLine)(bitPos - CTRL_BASE);
+      if (line != ControlLine::TEST) {
+        ControlLines::config(line, OUTPUT);
+        ControlLines::write(line, value ? LOW : HIGH);
       }
     }
   };
@@ -454,44 +344,9 @@ static UnifiedCrosstalkResult verifyUnifiedCrosstalk() {
       Model1LowLevel::writeAddressBus(0x0000);
     } else if (bitPos < CTRL_BASE + 12) {
       // Control signals - reset to inactive state
-      uint8_t ctrlBit = bitPos - CTRL_BASE;
-      switch (ctrlBit) {
-        case 0:  // RAS
-          Model1LowLevel::configWriteRAS(INPUT);
-          Model1LowLevel::writeRAS(LOW);
-          break;
-        case 1:  // MUX
-          Model1LowLevel::configWriteMUX(INPUT);
-          Model1LowLevel::writeMUX(LOW);
-          break;
-        case 2:  // CAS
-          Model1LowLevel::configWriteCAS(INPUT);
-          Model1LowLevel::writeCAS(LOW);
-          break;
-        case 3:  // RD
-          Model1LowLevel::configWriteRD(INPUT);
-          Model1LowLevel::writeRD(LOW);
-          break;
-        case 4:  // WR
-          Model1LowLevel::configWriteWR(INPUT);
-          Model1LowLevel::writeWR(LOW);
-          break;
-        case 5:  // IN
-          Model1LowLevel::configWriteIN(INPUT);
-          Model1LowLevel::writeIN(LOW);
-          break;
-        case 6:  // OUT
-          Model1LowLevel::configWriteOUT(INPUT);
-          Model1LowLevel::writeOUT(LOW);
-          break;
-        case 9:  // INT
-          Model1LowLevel::configWriteINT(INPUT);
-          Model1LowLevel::writeINT(LOW);
-          break;
-        case 11:  // WAIT
-          Model1LowLevel::configWriteWAIT(INPUT);
-          Model1LowLevel::writeWAIT(LOW);
-          break;
+      const ControlLine line = (ControlLine)(bitPos - CTRL_BASE);
+      if (line != ControlLine::TEST) {
+        ControlLines::release(line);
       }
     }
   };
@@ -503,24 +358,7 @@ static UnifiedCrosstalkResult verifyUnifiedCrosstalk() {
   Model1LowLevel::writeAddressBus(0x0000);
 
   // Set control signals to inactive state (INPUT mode, no pull-ups)
-  Model1LowLevel::configWriteRAS(INPUT);
-  Model1LowLevel::writeRAS(LOW);
-  Model1LowLevel::configWriteMUX(INPUT);
-  Model1LowLevel::writeMUX(LOW);
-  Model1LowLevel::configWriteCAS(INPUT);
-  Model1LowLevel::writeCAS(LOW);
-  Model1LowLevel::configWriteRD(INPUT);
-  Model1LowLevel::writeRD(LOW);
-  Model1LowLevel::configWriteWR(INPUT);
-  Model1LowLevel::writeWR(LOW);
-  Model1LowLevel::configWriteIN(INPUT);
-  Model1LowLevel::writeIN(LOW);
-  Model1LowLevel::configWriteOUT(INPUT);
-  Model1LowLevel::writeOUT(LOW);
-  Model1LowLevel::configWriteINT(INPUT);
-  Model1LowLevel::writeINT(LOW);
-  Model1LowLevel::configWriteWAIT(INPUT);
-  Model1LowLevel::writeWAIT(LOW);
+  releaseDrivenControlLines();
 
   delay(SETTLE_DELAY);
 
@@ -529,11 +367,13 @@ static UnifiedCrosstalkResult verifyUnifiedCrosstalk() {
   // Test each signal as a potential crosstalk source
   for (uint8_t sourcePos = 0; sourcePos < 36; sourcePos++) {
     // Skip signals that cannot be tested as sources
-    uint8_t ctrlBit = sourcePos - CTRL_BASE;
     if (sourcePos >= CTRL_BASE) {
       // Skip read-only signals and TEST signal
-      if (ctrlBit == 7 || ctrlBit == 8 || ctrlBit == 10)
-        continue;  // SYS_RES, INT_ACK, TEST
+      const ControlLine line = (ControlLine)(sourcePos - CTRL_BASE);
+      if (line == ControlLine::SYS_RES || line == ControlLine::INT_ACK ||
+          line == ControlLine::TEST) {
+        continue;
+      }
     }
 
     // Set the source signal
@@ -575,24 +415,7 @@ static UnifiedCrosstalkResult verifyUnifiedCrosstalk() {
   Model1LowLevel::writeAddressBus(0x0000);
 
   // Reset control signals to safe input state
-  Model1LowLevel::configWriteRAS(INPUT);
-  Model1LowLevel::writeRAS(LOW);
-  Model1LowLevel::configWriteMUX(INPUT);
-  Model1LowLevel::writeMUX(LOW);
-  Model1LowLevel::configWriteCAS(INPUT);
-  Model1LowLevel::writeCAS(LOW);
-  Model1LowLevel::configWriteRD(INPUT);
-  Model1LowLevel::writeRD(LOW);
-  Model1LowLevel::configWriteWR(INPUT);
-  Model1LowLevel::writeWR(LOW);
-  Model1LowLevel::configWriteIN(INPUT);
-  Model1LowLevel::writeIN(LOW);
-  Model1LowLevel::configWriteOUT(INPUT);
-  Model1LowLevel::writeOUT(LOW);
-  Model1LowLevel::configWriteINT(INPUT);
-  Model1LowLevel::writeINT(LOW);
-  Model1LowLevel::configWriteWAIT(INPUT);
-  Model1LowLevel::writeWAIT(LOW);
+  releaseDrivenControlLines();
 
   delay(SETTLE_DELAY);
 
@@ -601,129 +424,86 @@ static UnifiedCrosstalkResult verifyUnifiedCrosstalk() {
 }
 
 static ControlBusVerificationResult verifyControlBus() {
-  uint16_t bitIssues[2] = {0};  // 0=stuck low, 1=stuck high
-  bool issuesFound = false;
-  bool intLow = false;
+  ControlBusVerificationResult result = {{0, 0}, false};
 
   // Note: TEST signal (BUSREQ) should already be activated at top level
+
   // Verify TEST signal is active as expected
-  if (isStuck(controlLineReadsHigh, CTRL_TEST)) {
+  if (isStuck(controlLineReadsHigh, (uint8_t)ControlLine::TEST)) {
     // TEST is not active as expected - this is a problem
-    bitSet(bitIssues[1], CTRL_TEST);  // TEST not properly activated
-    issuesFound = true;
+    result.lines.stuckHigh |= ControlLines::maskOf(ControlLine::TEST);
   }
 
   // ========== Verify write-only output signals (INT, WAIT) ==========
   // Test by briefly setting them as inputs to check behavior
 
-  // Test INT signal. Direction before level: written the other way round,
+  // Test INT signal. Released direction first: written the other way round,
   // a pin still driving HIGH would pull the line LOW for a moment, which is
   // an interrupt request to the Z80.
-  Model1LowLevel::configWriteINT(INPUT);
-  Model1LowLevel::writeINT(LOW);
+  ControlLines::release(ControlLine::INT);
   delay(SETTLE_DELAY);
   // INT* held LOW is recorded, not failed: see ControlBusVerificationResult.
-  intLow = isStuck(controlLineReadsLow, CTRL_INT);
+  result.intLow = isStuck(controlLineReadsLow, (uint8_t)ControlLine::INT);
 
   // Test WAIT signal
-  Model1LowLevel::configWriteWAIT(INPUT);
-  Model1LowLevel::writeWAIT(LOW);
+  ControlLines::release(ControlLine::WAIT);
   delay(SETTLE_DELAY);
-  if (isStuck(controlLineReadsLow, CTRL_WAIT)) {
-    bitSet(bitIssues[0], CTRL_WAIT);  // WAIT stuck low
-    issuesFound = true;
+  if (isStuck(controlLineReadsLow, (uint8_t)ControlLine::WAIT)) {
+    result.lines.stuckLow |= ControlLines::maskOf(ControlLine::WAIT);
   }
 
-  // ========== Verify read-only input signals (SYS_RES, INT_ACK) ==========
-  // These should normally be inactive (HIGH) - if they're stuck LOW, it's an issue
-  if (Model1LowLevel::readSYS_RES() == LOW) {
-    // Note: SYS_RES should normally be inactive, but if constantly active, it's unusual
-    // We'll mark this as potentially problematic but it might be normal depending on CPU state
-  }
-  if (Model1LowLevel::readINT_ACK() == LOW) {
-    // Similar to SYS_RES - normally inactive
-  }
+  // SYS_RES and INT_ACK, the two inputs, are not judged here. SYS_RES* is
+  // covered by the reset-button test; a check of INT_ACK is still to be
+  // written.
 
   // ========== Verify read/write control signals for stuck-high conditions ==========
-
   // Set all read/write control signals to input mode with no pull-ups
-  Model1LowLevel::configWriteRAS(INPUT);
-  Model1LowLevel::writeRAS(LOW);
-  Model1LowLevel::configWriteMUX(INPUT);
-  Model1LowLevel::writeMUX(LOW);
-  Model1LowLevel::configWriteCAS(INPUT);
-  Model1LowLevel::writeCAS(LOW);
-  Model1LowLevel::configWriteRD(INPUT);
-  Model1LowLevel::writeRD(LOW);
-  Model1LowLevel::configWriteWR(INPUT);
-  Model1LowLevel::writeWR(LOW);
-  Model1LowLevel::configWriteIN(INPUT);
-  Model1LowLevel::writeIN(LOW);
-  Model1LowLevel::configWriteOUT(INPUT);
-  Model1LowLevel::writeOUT(LOW);
-
+  ControlLines::releaseBusControl();
   delay(SETTLE_DELAY);
 
   // Test for stuck-high conditions. The lines float here (TEST* is asserted
   // and there are no pull-ups), so only a line that reads HIGH on every
   // sample is being held there by something.
-  for (uint8_t line = CTRL_RAS; line <= CTRL_OUT; line++) {
+  for (uint8_t line = 0; line < ControlLines::BUS_CONTROL_COUNT; line++) {
     if (isStuck(controlLineReadsHigh, line)) {
-      issuesFound = true;
-      bitSet(bitIssues[1], line);
+      result.lines.stuckHigh |= (uint16_t)(1U << line);
     }
   }
 
   // ========== Test for stuck-low conditions ==========
   // Set signals as pull-ups to test for stuck-low
-  Model1LowLevel::writeRAS(HIGH);
-  Model1LowLevel::writeMUX(HIGH);
-  Model1LowLevel::writeCAS(HIGH);
-  Model1LowLevel::writeRD(HIGH);
-  Model1LowLevel::writeWR(HIGH);
-  Model1LowLevel::writeIN(HIGH);
-  Model1LowLevel::writeOUT(HIGH);
-
+  for (uint8_t line = 0; line < ControlLines::BUS_CONTROL_COUNT; line++) {
+    ControlLines::write((ControlLine)line, HIGH);
+  }
   delay(SETTLE_DELAY);
 
   // Check if any are stuck low: with the pull-up on, a line that still reads
   // LOW on every sample is being held there.
-  for (uint8_t line = CTRL_RAS; line <= CTRL_OUT; line++) {
+  for (uint8_t line = 0; line < ControlLines::BUS_CONTROL_COUNT; line++) {
     if (isStuck(controlLineReadsLow, line)) {
-      issuesFound = true;
-      bitSet(bitIssues[0], line);
+      result.lines.stuckLow |= (uint16_t)(1U << line);
     }
   }
 
   // ========== Clean up ==========
   // Reset all control signals to safe state
-  Model1LowLevel::configWriteRAS(INPUT);
-  Model1LowLevel::writeRAS(LOW);
-  Model1LowLevel::configWriteMUX(INPUT);
-  Model1LowLevel::writeMUX(LOW);
-  Model1LowLevel::configWriteCAS(INPUT);
-  Model1LowLevel::writeCAS(LOW);
-  Model1LowLevel::configWriteRD(INPUT);
-  Model1LowLevel::writeRD(LOW);
-  Model1LowLevel::configWriteWR(INPUT);
-  Model1LowLevel::writeWR(LOW);
-  Model1LowLevel::configWriteIN(INPUT);
-  Model1LowLevel::writeIN(LOW);
-  Model1LowLevel::configWriteOUT(INPUT);
-  Model1LowLevel::writeOUT(LOW);
-  Model1LowLevel::configWriteINT(INPUT);
-  Model1LowLevel::writeINT(LOW);
-  Model1LowLevel::configWriteWAIT(INPUT);
-  Model1LowLevel::writeWAIT(LOW);
-
+  releaseDrivenControlLines();
   delay(SETTLE_DELAY);
 
-  ControlBusVerificationResult result;
-  result.stuckLow = bitIssues[0];
-  result.stuckHigh = bitIssues[1];
-  result.hasIssues = issuesFound;
-  result.intLow = intLow;
   return result;
+}
+
+// Polls SYS_RES* every pollMs until it reads `level`; gives up after
+// timeoutMs. True when the level was seen.
+static bool waitForSysRes(uint8_t level, unsigned long timeoutMs, uint8_t pollMs) {
+  const unsigned long start = millis();
+  while ((millis() - start) < timeoutMs) {
+    if (Model1LowLevel::readSYS_RES() == level) {
+      return true;
+    }
+    delay(pollMs);
+  }
+  return false;
 }
 
 ResetButtonTestResult DiagnosticConsole::verifyResetButton() {
@@ -743,22 +523,7 @@ ResetButtonTestResult DiagnosticConsole::verifyResetButton() {
     println(F("Please release the reset button..."));
     println();
 
-    // Wait for the user to release the button
-    unsigned long releaseStartTime = millis();
-    bool buttonReleased = false;
-
-    while ((millis() - releaseStartTime) < RESET_WAIT_MS) {
-      if (Model1LowLevel::readSYS_RES() == HIGH) {
-        setInk(*this, Ink::PASS);
-        println(F("Reset button released. Continuing..."));
-        buttonReleased = true;
-        break;
-      }
-
-      delay(100);  // Small delay to avoid excessive polling
-    }
-
-    if (!buttonReleased) {
+    if (!waitForSysRes(HIGH, RESET_WAIT_MS, 100)) {
       // Signal stuck low after 5 seconds - this is the failure case
       setInk(*this, Ink::FAIL);
       println(F("ERROR: SYS_RES* stayed LOW"));
@@ -767,6 +532,8 @@ ResetButtonTestResult DiagnosticConsole::verifyResetButton() {
       result.outcome = TestOutcome::FAIL;
       return result;
     }
+    setInk(*this, Ink::PASS);
+    println(F("Reset button released. Continuing..."));
 
     println();  // Add some spacing before continuing
   }
@@ -779,93 +546,137 @@ ResetButtonTestResult DiagnosticConsole::verifyResetButton() {
   println();
   setInk(*this, Ink::YELLOW);
   println(F("Waiting for reset button press"));
-  
+
   // Use notification instead of manual println for timeout message
   notifyF(F("timeout in 5 seconds"), RESET_WAIT_MS);
 
-  // Wait for the button press
-  unsigned long startTime = millis();
-  bool buttonDetected = false;
-
-  while ((millis() - startTime) < RESET_WAIT_MS) {
-    bool currentState = Model1LowLevel::readSYS_RES();
-
-    if (currentState == LOW) {
-      // SYS_RES was HIGH when the wait began (or the function returned above),
-      // so LOW now means it went from HIGH to LOW - the button was pressed.
-      buttonDetected = true;
-
-      setInk(*this, Ink::PASS);
-      print(F("Reset button detected!"));
-      println();
-
-      // Wait a moment to confirm the signal stays low
-      delay(100);
-      if (Model1LowLevel::readSYS_RES() == LOW) {
-        result.pressSeen = true;
-      }
-
-      // Ask user to release button
-      setInk(*this, Ink::PROMPT);
-      println(F("Please release the reset button..."));
-
-      // Wait for button release (signal goes back HIGH)
-      unsigned long releaseStartTime = millis();
-      bool released = false;
-      while ((millis() - releaseStartTime) < RESET_WAIT_MS) {
-        if (Model1LowLevel::readSYS_RES() == HIGH) {
-          setInk(*this, Ink::PASS);
-          println(F("Reset button released."));
-          released = true;
-          break;
-        }
-        delay(50);
-      }
-
-      if (released) {
-        result.outcome = TestOutcome::PASS;
-      } else if (result.pressSeen) {
-        // The press was seen and SYS_RES stayed asserted, but the button was
-        // never released. That is a stuck button or a stuck signal - a real
-        // hardware issue, not the "operator did nothing" case.
-        setInk(*this, Ink::FAIL);
-        println(F("ERROR: RESET was not released"));
-        println(F("within 5 seconds."));
-        result.outcome = TestOutcome::FAIL;
-      }
-      break;
-    }
-
-    delay(100);  // Small delay to avoid excessive polling
-  }
-
-  if (!buttonDetected) {
+  // SYS_RES was HIGH when this wait begins (or the function returned above),
+  // so LOW now means it went from HIGH to LOW - the button was pressed.
+  if (!waitForSysRes(LOW, RESET_WAIT_MS, 100)) {
     setInk(*this, Ink::WARN);
     println();
     println(F("Timeout - no reset button press"));
     println(F("detected within 5 seconds."));
     // Timed out: the outcome stays INCONCLUSIVE - not a hardware issue.
+    return result;
+  }
+
+  setInk(*this, Ink::PASS);
+  print(F("Reset button detected!"));
+  println();
+
+  // Wait a moment to confirm the signal stays low
+  delay(100);
+  if (Model1LowLevel::readSYS_RES() == LOW) {
+    result.pressSeen = true;
+  }
+
+  // Ask user to release button
+  setInk(*this, Ink::PROMPT);
+  println(F("Please release the reset button..."));
+
+  // Wait for button release (signal goes back HIGH)
+  if (waitForSysRes(HIGH, RESET_WAIT_MS, 50)) {
+    setInk(*this, Ink::PASS);
+    println(F("Reset button released."));
+    result.outcome = TestOutcome::PASS;
+  } else if (result.pressSeen) {
+    // The press was seen and SYS_RES stayed asserted, but the button was
+    // never released. That is a stuck button or a stuck signal - a real
+    // hardware issue, not the "operator did nothing" case.
+    setInk(*this, Ink::FAIL);
+    println(F("ERROR: RESET was not released"));
+    println(F("within 5 seconds."));
+    result.outcome = TestOutcome::FAIL;
   }
 
   return result;
 }
 
-void DiagnosticConsole::_executeOnce() {
-  // The end of both abort messages. After an abort the next screen is the
-  // main menu (see actionTaken), where the diagnostic can be run again.
-  auto printAbortTail = [this]() {
-    println();
-    setInk(*this, Ink::FAIL);
-    println(F("*** BUS TESTS ABORTED ***"));
-    setInk(*this, Ink::TEXT);
-    println(F("Fix, then run Bus Diagnostic"));
-    println(F("from the main menu."));
-    println();
-    setInk(*this, Ink::YELLOW);
-    println(F("Press any button for the"));
-    println(F("main menu."));
-  };
+// The end of a run that could not take the bus: the message's last lines, no
+// automatic continuation, and TEST* let go.
+//
+// Returning to the screen loop matters. An endless loop here once left the
+// buttons dead with only a power cycle as the way out, and it was reachable
+// without any action, because the welcome screen forwards here by itself. The
+// auto-forward timer is not armed either: it would show the error for five
+// seconds and then move on to hardware detection, which takes the bus that
+// has just failed its check. After an abort the next screen is the main menu
+// (see actionTaken), where the diagnostic can be run again.
+//
+// testWasDriven: the pin is an output driving LOW, so the Z80 is held off its
+// bus until it is driven HIGH and released.
+void DiagnosticConsole::_abortBusTests(bool testWasDriven) {
+  println();
+  setInk(*this, Ink::FAIL);
+  println(F("*** BUS TESTS ABORTED ***"));
+  setInk(*this, Ink::TEXT);
+  println(F("Fix, then run Bus Diagnostic"));
+  println(F("from the main menu."));
+  println();
+  setInk(*this, Ink::YELLOW);
+  println(F("Press any button for the"));
+  println(F("main menu."));
 
+  _autoForward.cancel();
+  _aborted = true;
+  if (testWasDriven) {
+    Model1LowLevel::writeTEST(HIGH);
+  }
+  Model1LowLevel::configWriteTEST(INPUT);
+}
+
+// One step of the run on screen: its label, then " done" when it returns.
+void DiagnosticConsole::_beginStep(const __FlashStringHelper* label, uint8_t progress) {
+  print(label);
+  setProgressValue(progress);
+}
+
+void DiagnosticConsole::_endStep(uint8_t progress) {
+  println(F(" done"));
+  setProgressValue(progress);
+}
+
+void DiagnosticConsole::_printSectionTitle(const __FlashStringHelper* title) {
+  setInk(*this, Ink::TEXT);
+  println(title);
+}
+
+void DiagnosticConsole::_printPass() {
+  setInk(*this, Ink::PASS);
+  println(F("  PASS"));
+}
+
+// Prints `label` and the names of the lines in `mask`, each with its own
+// name ("A1, A2, A12"). A list too long for the display continues on indented
+// lines and is cut between names. Prints nothing for an empty mask.
+void DiagnosticConsole::_printLineList(const __FlashStringHelper* label, uint16_t mask,
+                                       uint8_t width, LineList::Namer namer) {
+  if (mask == 0) {
+    return;
+  }
+  // Characters per display line, and the room the buffer has for one.
+  const uint8_t maxColumns = 60;
+  char text[maxColumns + LineList::MAX_NAME_LENGTH + 2];
+  const uint16_t displayColumns = _getContentWidth() / 6;
+  const uint8_t columns = displayColumns < maxColumns ? (uint8_t)displayColumns : maxColumns;
+  const uint8_t indent = 4;
+  const uint8_t labelLength = (uint8_t)strlen_P((PGM_P)label);
+
+  print(label);
+  uint8_t room = columns > labelLength ? (uint8_t)(columns - labelLength) : 0;
+  uint8_t from = 0;
+  while (from < width) {
+    from = LineList::format(namer, mask, width, from, room, text);
+    println(text);
+    if (from < width) {
+      print(F("    "));
+      room = columns > indent ? (uint8_t)(columns - indent) : 0;
+    }
+  }
+}
+
+void DiagnosticConsole::_executeOnce() {
   cls();
   setTextSize(1);
   setInk(*this, Ink::TEXT);
@@ -909,20 +720,7 @@ void DiagnosticConsole::_executeOnce() {
     println(F("Other causes:"));
     println(F("- Expansion device holds TEST*"));
     println(F("- TEST* shorted to GND"));
-    printAbortTail();
-
-    // Return instead of spinning in `while (true)`. That loop never called
-    // M1Shield.loop(), so buttons were dead and only a power cycle got out of
-    // it - and it was reachable with no user action at all, because
-    // WelcomeConsole auto-forwards into this screen after 5 seconds.
-    //
-    // No auto-forward from here: it would show the error for five seconds
-    // and then advance into HardwareDetectionConsole, which asserts TEST on
-    // hardware that has just failed the TEST check. The timer is only armed
-    // at the end of a completed run; cancelling states the intent.
-    _autoForward.cancel();
-    _aborted = true;
-    Model1LowLevel::configWriteTEST(INPUT);  // Leave TEST released
+    _abortBusTests(false);  // the pin was never driven
     return;
   }
   println(F(" OK (inactive)"));
@@ -963,38 +761,24 @@ void DiagnosticConsole::_executeOnce() {
     println(F("Possible causes:"));
     println(F("- TEST* shorted to +5V"));
     println(F("- Mega pin 47 or shield trace"));
-    printAbortTail();
-
-    // See the note on the previous abort path. This one additionally has to
-    // release TEST: it is reached with the pin driven LOW (BUSREQ asserted),
-    // so spinning here held the Z80 off its own bus indefinitely.
-    _autoForward.cancel();
-    _aborted = true;
-    Model1LowLevel::writeTEST(HIGH);
-    Model1LowLevel::configWriteTEST(INPUT);
+    _abortBusTests(true);  // the pin drives LOW: release the Z80
     return;
   }
   println(F(" OK (pin LOW)"));
   setProgressValue(5);
 
   setInk(*this, Ink::STEP);
-  print(F("Testing data bus..."));
-  setProgressValue(10);  // Starting data bus test
-  auto dataResult = verifyDataBus();
-  println(F(" done"));
-  setProgressValue(25);
+  _beginStep(F("Testing data bus..."), 10);
+  const StuckLines dataResult = verifyDataBus();
+  _endStep(25);
 
-  print(F("Testing address bus..."));
-  setProgressValue(30);  // Starting address bus test
-  auto addrResult = verifyAddressBus();
-  println(F(" done"));
-  setProgressValue(45);
+  _beginStep(F("Testing address bus..."), 30);
+  const StuckLines addrResult = verifyAddressBus();
+  _endStep(45);
 
-  print(F("Testing control signals..."));
-  setProgressValue(50);  // Starting control signal test
-  auto controlResult = verifyControlBus();
-  println(F(" done"));
-  setProgressValue(65);
+  _beginStep(F("Testing control signals..."), 50);
+  const ControlBusVerificationResult controlResult = verifyControlBus();
+  _endStep(65);
 
   // print(F("Testing unified crosstalk..."));
   // setProgressValue(70);              // Starting unified crosstalk test
@@ -1087,105 +871,31 @@ void DiagnosticConsole::_executeOnce() {
   setProgressValue(90);  // All tests complete, starting results
   cls();
 
-  setInk(*this, Ink::TEXT);
-  println(F("Data Bus Results:"));
-  if (dataResult.hasIssues) {
+  _printSectionTitle(F("Data Bus Results:"));
+  if (dataResult.any()) {
     setInk(*this, Ink::FAIL);
-    if (dataResult.stuckHigh) {
-      print(F("  Stuck HIGH bits: D"));
-      for (uint8_t i = 0; i < 8; i++) {
-        if (dataResult.stuckHigh & (1 << i)) {
-          print(i);
-          print(F(" "));
-        }
-      }
-      println();
-    }
-    if (dataResult.stuckLow) {
-      print(F("  Stuck LOW bits: D"));
-      for (uint8_t i = 0; i < 8; i++) {
-        if (dataResult.stuckLow & (1 << i)) {
-          print(i);
-          print(F(" "));
-        }
-      }
-      println();
-    }
+    _printLineList(F("  Stuck HIGH bits: "), dataResult.stuckHigh, 8, LineList::dataLineName);
+    _printLineList(F("  Stuck LOW bits: "), dataResult.stuckLow, 8, LineList::dataLineName);
   } else {
-    setInk(*this, Ink::PASS);
-    println(F("  PASS"));
+    _printPass();
   }
 
-  setInk(*this, Ink::TEXT);
-  println(F("Address Bus Results:"));
-  if (addrResult.hasIssues) {
+  _printSectionTitle(F("Address Bus Results:"));
+  if (addrResult.any()) {
     setInk(*this, Ink::FAIL);
-    if (addrResult.stuckHigh) {
-      print(F("  Stuck HIGH bits: A"));
-      for (uint16_t i = 0; i < 16; i++) {
-        if (addrResult.stuckHigh & (1 << i)) {
-          print(i);
-          print(F(" "));
-        }
-      }
-      println();
-    }
-    if (addrResult.stuckLow) {
-      print(F("  Stuck LOW bits: A"));
-      for (uint16_t i = 0; i < 16; i++) {
-        if (addrResult.stuckLow & (1 << i)) {
-          print(i);
-          print(F(" "));
-        }
-      }
-      println();
-    }
+    _printLineList(F("  Stuck HIGH bits: "), addrResult.stuckHigh, 16, LineList::addressLineName);
+    _printLineList(F("  Stuck LOW bits: "), addrResult.stuckLow, 16, LineList::addressLineName);
   } else {
-    setInk(*this, Ink::PASS);
-    println(F("  PASS"));
+    _printPass();
   }
 
-  setInk(*this, Ink::TEXT);
-  println(F("Control Bus Results:"));
-  if (controlResult.hasIssues) {
+  _printSectionTitle(F("Control Bus Results:"));
+  if (controlResult.lines.any()) {
     setInk(*this, Ink::FAIL);
-
-    // Helper function to get control signal name
-    auto getControlSignalName = [](int bitIndex) -> String {
-      const char* names[] = {"RAS", "MUX",     "CAS",     "RD",  "WR",   "IN",
-                             "OUT", "SYS_RES", "INT_ACK", "INT", "TEST", "WAIT"};
-      if (bitIndex >= 0 && bitIndex < 12) {
-        return String(names[bitIndex]);
-      }
-      return "UNK" + String(bitIndex);
-    };
-
-    if (controlResult.stuckLow) {
-      print(F("  Stuck LOW signals: "));
-      bool first = true;
-      for (int i = 0; i < 12; i++) {
-        if (bitRead(controlResult.stuckLow, i)) {
-          if (!first)
-            print(F(", "));
-          print(getControlSignalName(i));
-          first = false;
-        }
-      }
-      println();
-    }
-    if (controlResult.stuckHigh) {
-      print(F("  Stuck HIGH signals: "));
-      bool first = true;
-      for (int i = 0; i < 12; i++) {
-        if (bitRead(controlResult.stuckHigh, i)) {
-          if (!first)
-            print(F(", "));
-          print(getControlSignalName(i));
-          first = false;
-        }
-      }
-      println();
-    }
+    _printLineList(F("  Stuck LOW signals: "), controlResult.lines.stuckLow, ControlLines::COUNT,
+                   controlLineName);
+    _printLineList(F("  Stuck HIGH signals: "), controlResult.lines.stuckHigh, ControlLines::COUNT,
+                   controlLineName);
     if (controlResult.intLow) {
       // Not part of the failure, but worth knowing next to it.
       setInk(*this, Ink::WARN);
@@ -1200,8 +910,7 @@ void DiagnosticConsole::_executeOnce() {
     println(F("  Interface attached. Without"));
     println(F("  one, INT* is held low."));
   } else {
-    setInk(*this, Ink::PASS);
-    println(F("  PASS"));
+    _printPass();
   }
 
   // TODO: Too many issues. There is something wrong here
@@ -1290,8 +999,7 @@ void DiagnosticConsole::_executeOnce() {
   //   println(F("  PASS"));
   // }
 
-  setInk(*this, Ink::TEXT);
-  println(F("Reset Button Test:"));
+  _printSectionTitle(F("Reset Button Test:"));
   if (resetResult.outcome == TestOutcome::FAIL && resetResult.pressSeen) {
     // The press was seen, the release was not.
     setInk(*this, Ink::FAIL);
@@ -1316,8 +1024,7 @@ void DiagnosticConsole::_executeOnce() {
     println(F("  within 5 seconds."));
   } else {
     // Test completed successfully
-    setInk(*this, Ink::PASS);
-    println(F("  PASS"));
+    _printPass();
     setInk(*this, Ink::TEXT);
     println(F("  SYS_RES* went LOW on the"));
     println(F("  press, HIGH on release."));
@@ -1342,7 +1049,7 @@ void DiagnosticConsole::_executeOnce() {
   // to press a button within the timeout, and the control bus when INT* reads
   // LOW, which is normal with an Expansion Interface and a fault without one.
   const TestOutcome controlOutcome =
-      controlResult.hasIssues
+      controlResult.lines.any()
           ? TestOutcome::FAIL
           : (controlResult.intLow ? TestOutcome::INCONCLUSIVE : TestOutcome::PASS);
   const uint8_t inconclusiveCount =
@@ -1350,7 +1057,7 @@ void DiagnosticConsole::_executeOnce() {
                 (controlOutcome == TestOutcome::INCONCLUSIVE ? 1 : 0));
 
   const TestOutcome overall =
-      combine(combine(outcomeOf(dataResult.hasIssues), outcomeOf(addrResult.hasIssues)),
+      combine(combine(outcomeOf(dataResult.any()), outcomeOf(addrResult.any())),
               combine(controlOutcome, resetResult.outcome));
   StatusLed::show(overall);
 
@@ -1380,7 +1087,7 @@ void DiagnosticConsole::_executeOnce() {
     const uint8_t stuckLines =
         (uint8_t)(lineCount(dataResult.stuckHigh | dataResult.stuckLow) +
                   lineCount(addrResult.stuckHigh | addrResult.stuckLow) +
-                  lineCount(controlResult.stuckHigh | controlResult.stuckLow));
+                  lineCount(controlResult.lines.stuckHigh | controlResult.lines.stuckLow));
     if (stuckLines > 1) {
       println(F("Several lines are stuck."));
       println(F("Is the Model I on and the"));
