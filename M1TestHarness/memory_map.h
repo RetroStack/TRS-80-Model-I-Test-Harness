@@ -22,6 +22,49 @@ const uint16_t EI_IO_LAST = 0x37FF;
 // Size of the address space, which does not fit 16 bits.
 const uint32_t ADDRESS_SPACE = 0x10000UL;
 
+// ---------------------------------------------------------------------------
+// Regions. An END is one past the last byte of its region.
+// ---------------------------------------------------------------------------
+
+// ROM sockets A to C: the 12 KB that Level II BASIC occupies.
+const uint16_t ROM_START = 0x0000;
+const uint16_t ROM_ABC_END = 0x3000;
+
+// Video RAM: one byte for each of the 64 x 16 characters.
+const uint16_t VIDEO_RAM_START = 0x3C00;
+const uint16_t VIDEO_RAM_BYTES = 0x0400;
+const uint16_t VIDEO_RAM_END = 0x4000;
+
+// DRAM starts here. How far it goes depends on what is fitted.
+const uint16_t DRAM_START = 0x4000;
+
+// Bytes of DRAM for a size in KB. 32 bits wide: 64 KB is 0x10000.
+inline uint32_t dramBytes(uint16_t sizeKB) {
+  return (uint32_t)sizeKB * 1024UL;
+}
+
+// One past the last DRAM address for a size in KB. 32 bits wide: with 48 KB
+// it is 0x10000, which is 0 in 16 bits. The last address itself always fits:
+// (uint16_t)(dramEnd(sizeKB) - 1).
+inline uint32_t dramEnd(uint16_t sizeKB) {
+  return (uint32_t)DRAM_START + dramBytes(sizeKB);
+}
+
+// The sizes the DRAM menu steps through, in KB. Detection measures in 4 KB
+// steps and can report a size that is not in this list.
+const uint8_t STANDARD_DRAM_SIZE_COUNT = 5;
+const uint16_t STANDARD_DRAM_SIZES_KB[STANDARD_DRAM_SIZE_COUNT] = {4, 8, 16, 32, 48};
+
+// Position of a size in STANDARD_DRAM_SIZES_KB, or -1 when it is not one.
+inline int8_t standardDramSizeIndex(uint16_t sizeKB) {
+  for (uint8_t i = 0; i < STANDARD_DRAM_SIZE_COUNT; i++) {
+    if (STANDARD_DRAM_SIZES_KB[i] == sizeKB) {
+      return (int8_t)i;
+    }
+  }
+  return -1;
+}
+
 // The bits of a video RAM byte that the machine stores. A stock US board has
 // seven video RAM chips: bits 0-5 and bit 7. Bit 6 has no chip and reads back
 // as NOR(bit 5, bit 7), so it cannot be tested as memory. The lower-case

@@ -6,12 +6,13 @@
 #include "../../BusScope.h"
 #include "../../ScreenFactory.h"
 #include "../../globals.h"
+#include "../../memory_map.h"
 #include "./DRAMMenu.h"
 
 DRAMContentViewerConsole::DRAMContentViewerConsole() : ConsoleScreen() {
   setTitleF(F("DRAM Viewer"));
 
-  _currentAddress = 0x4000;  // DRAM starts at 0x4000
+  _currentAddress = MemoryMap::DRAM_START;
 
   // Set button labels for navigation
   const __FlashStringHelper *buttons[] = {F("M:Exit"), F("UP:Prev"), F("DN:Next")};
@@ -28,7 +29,7 @@ void DRAMContentViewerConsole::displayDRAMContent() {
 
   // Get current DRAM size from globals
   uint16_t dramSizeKB = Globals.getDRAMSizeKB();
-  uint16_t dramEndAddress = 0x4000 + (dramSizeKB * 1024) - 1;
+  const uint16_t dramEndAddress = (uint16_t)(MemoryMap::dramEnd(dramSizeKB) - 1);  // last address
 
   // Get dynamic dimensions based on available screen space
   uint16_t linesPerPage = getLinesPerPage();
@@ -62,7 +63,7 @@ void DRAMContentViewerConsole::displayDRAMContent() {
     String hexPart = "";
     for (uint16_t col = 0; col < bytesPerLine; col++) {
       uint16_t address = lineAddress + col;
-      if (address >= 0x4000 && address <= dramEndAddress)  // Use selected DRAM size
+      if (address >= MemoryMap::DRAM_START && address <= dramEndAddress)  // selected size
       {
         uint8_t value = Model1.readMemory(address);
         if (value < 0x10)
@@ -78,7 +79,7 @@ void DRAMContentViewerConsole::displayDRAMContent() {
     String asciiPart = " ";
     for (uint16_t col = 0; col < bytesPerLine; col++) {
       uint16_t address = lineAddress + col;
-      if (address >= 0x4000 && address <= dramEndAddress) {
+      if (address >= MemoryMap::DRAM_START && address <= dramEndAddress) {
         uint8_t value = Model1.readMemory(address);
         // Standard hex editor convention:
         // 0x00-0x1F: Control characters -> "."
@@ -118,8 +119,8 @@ Screen *DRAMContentViewerConsole::actionTaken(ActionTaken action, int8_t offsetX
     uint16_t linesPerPage = getLinesPerPage();
     uint16_t bytesPerLine = getBytesPerLine();
     uint16_t pageSize = bytesPerLine * linesPerPage;
-    // Ensure we don't go below DRAM start (0x4000) and have a full page to go back
-    if (_currentAddress >= 0x4000 + pageSize) {
+    // Ensure we don't go below DRAM start and have a full page to go back
+    if (_currentAddress >= MemoryMap::DRAM_START + pageSize) {
       _currentAddress -= pageSize;
       displayDRAMContent();
     }
@@ -131,13 +132,10 @@ Screen *DRAMContentViewerConsole::actionTaken(ActionTaken action, int8_t offsetX
     uint16_t bytesPerLine = getBytesPerLine();
     uint16_t pageSize = bytesPerLine * linesPerPage;
 
-    // Get current DRAM size and calculate end address.
-    // 32-bit: with 48KB selected, 0x4000 + 49152 is 0x10000, which wraps to
-    // 0 in 16 bits and makes the guard below permanently false - paging down
-    // stops working entirely. The operands are widened rather than the
-    // result, so the sum itself cannot wrap.
-    uint16_t dramSizeKB = Globals.getDRAMSizeKB();
-    uint32_t dramEndAddress = 0x4000UL + ((uint32_t)dramSizeKB * 1024UL);
+    // The end of the selected DRAM, one past its last byte. 32 bits: with
+    // 48 KB it is 0x10000, which would be 0 in 16 bits and make the guard
+    // below permanently false.
+    const uint32_t dramEndAddress = MemoryMap::dramEnd(Globals.getDRAMSizeKB());
 
     // Ensure the next page fits entirely within selected DRAM size
     if ((uint32_t)_currentAddress + pageSize <= dramEndAddress) {

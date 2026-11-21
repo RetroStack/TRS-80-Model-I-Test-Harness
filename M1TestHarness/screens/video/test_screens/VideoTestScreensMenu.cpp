@@ -6,6 +6,7 @@
 #include "../../../BusScope.h"
 #include "../../../ScreenFactory.h"
 #include "../../../globals.h"
+#include "../../../memory_map.h"
 #include "../VideoMenu.h"
 
 VideoTestScreensMenu::VideoTestScreensMenu() : MenuScreen() {
@@ -39,7 +40,7 @@ Screen *VideoTestScreensMenu::_getSelectedMenuItemScreen(int index) {
     case 0: {  // All Characters
 
       videoAddress = Globals.video.getAddress(0, 0);
-      for (uint16_t i = 0; i < 1024; i++) {
+      for (uint16_t i = 0; i < MemoryMap::VIDEO_RAM_BYTES; i++) {
         Model1.writeMemory(videoAddress + i, i & 0xFF);  // Fill VRAM with test pattern
       }
       break;
@@ -61,7 +62,7 @@ Screen *VideoTestScreensMenu::_getSelectedMenuItemScreen(int index) {
 
     case 2: {  // White
       uint16_t address = Globals.video.getAddress(0, 0);
-      for (uint16_t i = 0; i < 1024; i++) {
+      for (uint16_t i = 0; i < MemoryMap::VIDEO_RAM_BYTES; i++) {
         Model1.writeMemory(address + i, 0xFF);
       }
       break;
@@ -69,7 +70,7 @@ Screen *VideoTestScreensMenu::_getSelectedMenuItemScreen(int index) {
 
     case 3: {  // Black
       uint16_t address = Globals.video.getAddress(0, 0);
-      for (uint16_t i = 0; i < 1024; i++) {
+      for (uint16_t i = 0; i < MemoryMap::VIDEO_RAM_BYTES; i++) {
         Model1.writeMemory(address + i, 0x20);
       }
       break;
@@ -77,7 +78,7 @@ Screen *VideoTestScreensMenu::_getSelectedMenuItemScreen(int index) {
 
     case 4: {  // All @
       uint16_t address = Globals.video.getAddress(0, 0);
-      for (uint16_t i = 0; i < 1024; i++) {
+      for (uint16_t i = 0; i < MemoryMap::VIDEO_RAM_BYTES; i++) {
         Model1.writeMemory(address + i, 0x40);
       }
       break;
@@ -85,7 +86,7 @@ Screen *VideoTestScreensMenu::_getSelectedMenuItemScreen(int index) {
 
     case 5: {  // All 1st Char
       uint16_t address = Globals.video.getAddress(0, 0);
-      for (uint16_t i = 0; i < 1024; i++) {
+      for (uint16_t i = 0; i < MemoryMap::VIDEO_RAM_BYTES; i++) {
         Model1.writeMemory(address + i, 0x00);
       }
       break;

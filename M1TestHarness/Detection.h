@@ -21,13 +21,14 @@
 
 #include <stdint.h>
 
+#include "memory_map.h"
+
 namespace Detection {
 
 // ---------------------------------------------------------------------------
 // DRAM size
 // ---------------------------------------------------------------------------
 
-const uint16_t DRAM_START = 0x4000;
 const uint16_t DRAM_BLOCK_BYTES = 0x1000;  // the scan works in 4 KB steps
 const uint8_t DRAM_BLOCKS = 12;            // up to 48 KB
 
@@ -52,7 +53,7 @@ inline uint8_t dramSignature(uint8_t block) {
   return (uint8_t)(0xA0 | block);
 }
 
-// How much DRAM answers, in 4 KB steps from 0x4000.
+// How much DRAM answers, in 4 KB steps from the start of DRAM.
 //
 // Every block gets its signature before any is verified, written from the
 // top block down, so the lowest address is written last. If several blocks
@@ -64,14 +65,14 @@ template <typename Io>
 DramSize dramSize(Io& io) {
   uint8_t saved[DRAM_BLOCKS][2];
   for (uint8_t block = 0; block < DRAM_BLOCKS; block++) {
-    const uint16_t address = (uint16_t)(DRAM_START + block * DRAM_BLOCK_BYTES);
+    const uint16_t address = (uint16_t)(MemoryMap::DRAM_START + block * DRAM_BLOCK_BYTES);
     saved[block][0] = io.read(address);
     saved[block][1] = io.read((uint16_t)(address + 1));
   }
 
   for (uint8_t n = DRAM_BLOCKS; n > 0; n--) {
     const uint8_t block = (uint8_t)(n - 1);
-    const uint16_t address = (uint16_t)(DRAM_START + block * DRAM_BLOCK_BYTES);
+    const uint16_t address = (uint16_t)(MemoryMap::DRAM_START + block * DRAM_BLOCK_BYTES);
     io.write(address, dramSignature(block));
     io.write((uint16_t)(address + 1), (uint8_t)~dramSignature(block));
   }
@@ -82,7 +83,7 @@ DramSize dramSize(Io& io) {
 
   DramSize result = {0, 0, 0, 0, 0, 0};
   for (uint8_t block = 0; block < DRAM_BLOCKS; block++) {
-    const uint16_t address = (uint16_t)(DRAM_START + block * DRAM_BLOCK_BYTES);
+    const uint16_t address = (uint16_t)(MemoryMap::DRAM_START + block * DRAM_BLOCK_BYTES);
     const uint8_t first = io.read(address);
     const uint8_t second = io.read((uint16_t)(address + 1));
     if (first != dramSignature(block) || second != (uint8_t)~dramSignature(block)) {
@@ -101,7 +102,7 @@ DramSize dramSize(Io& io) {
   // was read before anything was written.
   for (uint8_t n = DRAM_BLOCKS; n > 0; n--) {
     const uint8_t block = (uint8_t)(n - 1);
-    const uint16_t address = (uint16_t)(DRAM_START + block * DRAM_BLOCK_BYTES);
+    const uint16_t address = (uint16_t)(MemoryMap::DRAM_START + block * DRAM_BLOCK_BYTES);
     io.write(address, saved[block][0]);
     io.write((uint16_t)(address + 1), saved[block][1]);
   }
@@ -126,7 +127,7 @@ struct LowerCaseProbe {
   uint8_t readAfter60;
 };
 
-const uint16_t VIDEO_PROBE_ADDRESS = 0x3C00;
+const uint16_t VIDEO_PROBE_ADDRESS = MemoryMap::VIDEO_RAM_START;
 
 // Whether video RAM stores bit 6.
 //

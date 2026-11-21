@@ -5,12 +5,13 @@
 
 #include "../../BusScope.h"
 #include "../../ScreenFactory.h"
+#include "../../memory_map.h"
 #include "./VideoMenu.h"
 
 VRAMContentViewerConsole::VRAMContentViewerConsole() : ConsoleScreen() {
   setTitleF(F("VRAM Viewer"));
 
-  _currentAddress = 0x3C00;  // VRAM starts at 0x3C00
+  _currentAddress = MemoryMap::VIDEO_RAM_START;
 
   // Set button labels for navigation
   const __FlashStringHelper *buttons[] = {F("M:Exit"), F("UP:Prev"), F("DN:Next")};
@@ -57,7 +58,7 @@ void VRAMContentViewerConsole::displayVRAMContent() {
     String hexPart = "";
     for (uint16_t col = 0; col < bytesPerLine; col++) {
       uint16_t address = lineAddress + col;
-      if (address >= 0x3C00 && address <= 0x3FFF)  // VRAM range (1KB)
+      if (address >= MemoryMap::VIDEO_RAM_START && address < MemoryMap::VIDEO_RAM_END)
       {
         uint8_t value = Model1.readMemory(address);
         if (value < 0x10)
@@ -73,7 +74,7 @@ void VRAMContentViewerConsole::displayVRAMContent() {
     String charPart = " ";
     for (uint16_t col = 0; col < bytesPerLine; col++) {
       uint16_t address = lineAddress + col;
-      if (address >= 0x3C00 && address <= 0x3FFF) {
+      if (address >= MemoryMap::VIDEO_RAM_START && address < MemoryMap::VIDEO_RAM_END) {
         uint8_t value = Model1.readMemory(address);
         // Standard hex editor convention:
         // 0x00-0x1F: Control characters -> "."
@@ -113,8 +114,8 @@ Screen *VRAMContentViewerConsole::actionTaken(ActionTaken action, int8_t offsetX
     uint16_t linesPerPage = getLinesPerPage();
     uint16_t bytesPerLine = getBytesPerLine();
     uint16_t pageSize = bytesPerLine * linesPerPage;
-    // Ensure we don't go below VRAM start (0x3C00) and have a full page to go back
-    if (_currentAddress >= 0x3C00 + pageSize) {
+    // Ensure we don't go below VRAM start and have a full page to go back
+    if (_currentAddress >= MemoryMap::VIDEO_RAM_START + pageSize) {
       _currentAddress -= pageSize;
       displayVRAMContent();
     }
@@ -125,8 +126,8 @@ Screen *VRAMContentViewerConsole::actionTaken(ActionTaken action, int8_t offsetX
     uint16_t linesPerPage = getLinesPerPage();
     uint16_t bytesPerLine = getBytesPerLine();
     uint16_t pageSize = bytesPerLine * linesPerPage;
-    // Ensure the next page fits entirely within VRAM (0x3C00-0x3FFF, 1KB)
-    if (_currentAddress + pageSize <= 0x4000) {
+    // Ensure the next page fits entirely within VRAM
+    if (_currentAddress + pageSize <= MemoryMap::VIDEO_RAM_END) {
       _currentAddress += pageSize;
       displayVRAMContent();
     }

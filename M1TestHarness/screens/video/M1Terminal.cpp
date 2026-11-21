@@ -12,6 +12,7 @@
 #include "../../BusScope.h"
 #include "../../ScreenFactory.h"
 #include "../../Timing.h"
+#include "../../memory_map.h"
 #include "./VideoMenu.h"
 
 // ============================================================================
@@ -844,7 +845,7 @@ void M1Terminal::_loadFromModel1() {
   _busRefused = false;
 
   for (uint16_t i = 0; i < sizeof(_bufferedVidMem); i++) {
-    _bufferedVidMem[i] = Model1.readMemory(0x3C00 + i);
+    _bufferedVidMem[i] = Model1.readMemory(MemoryMap::VIDEO_RAM_START + i);
   }
   bus.release();
 

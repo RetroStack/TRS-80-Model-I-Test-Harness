@@ -62,11 +62,9 @@ void VRAMTestSuiteConsole::_executeOnce() {
 
   cls();
 
-  // Local VRAM constants - only exist when test is running
-  const uint16_t start = 0x3C00;  // VRAM start address
-  const uint16_t length = 1024;   // 1KB VRAM
   // Run the comprehensive test suite on VRAM
-  runSpecializedTest(start, length, VRAM_BANK, 1, testedBits);
+  runSpecializedTest(MemoryMap::VIDEO_RAM_START, MemoryMap::VIDEO_RAM_BYTES, VRAM_BANK, 1,
+                     testedBits);
 }
 
 Screen *VRAMTestSuiteConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {

@@ -11,6 +11,8 @@
 #include <Arduino.h>
 #include <ContentScreen.h>
 
+#include "../../memory_map.h"
+
 /**
  * @brief TRS-80 Model I terminal screen with character grid rendering and dual display support
  *
@@ -88,10 +90,10 @@
  */
 class M1Terminal : public ContentScreen {
  private:
-  uint8_t _bufferedVidMem[1024];  // Video memory buffer storing current character data (64x16 =
-                                  // 1024 bytes)
-  uint8_t _writtenVidMem[1024];  // Shadow buffer tracking previously rendered characters for change
-                                 // detection
+  // Video memory as last read: one byte per character (64 x 16)
+  uint8_t _bufferedVidMem[MemoryMap::VIDEO_RAM_BYTES];
+  // What is drawn on the display: compared with the above to find changes
+  uint8_t _writtenVidMem[MemoryMap::VIDEO_RAM_BYTES];
 
   int _currentUpdateIndex;  // Current index for incremental character updates (0-1023)
 

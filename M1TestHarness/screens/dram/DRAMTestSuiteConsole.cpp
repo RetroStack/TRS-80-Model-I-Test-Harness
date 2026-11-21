@@ -4,6 +4,7 @@
 
 #include "../../ScreenFactory.h"
 #include "../../globals.h"
+#include "../../memory_map.h"
 #include "./DRAMMenu.h"
 
 namespace {
@@ -52,11 +53,11 @@ void DRAMTestSuiteConsole::_executeOnce() {
   print(dramSizeKB);
   println(F("KB)"));
   print(F("Memory Range: 0x4000-0x"));
-  println(0x4000 + (dramSizeKB * 1024) - 1, HEX);
+  println((uint16_t)(MemoryMap::dramEnd(dramSizeKB) - 1), HEX);
 
   // In 32 bits: 1024 * 64 would wrap to 0 in 16, and a length of 0 is exactly
   // what the range check has to see in order to refuse it.
-  const uint32_t length = (uint32_t)dramSizeKB * 1024;  // Selected DRAM size in bytes
+  const uint32_t length = MemoryMap::dramBytes(dramSizeKB);  // Selected DRAM size in bytes
   printIcReferences(DRAM_BANKS, RamTests::bankCount((uint16_t)length));
   println();
 
@@ -73,10 +74,8 @@ void DRAMTestSuiteConsole::_executeOnce() {
 
   cls();
 
-  const uint16_t start = 0x4000;  // DRAM start address
-
   // Run the comprehensive test suite on DRAM
-  runSpecializedTest(start, length, DRAM_BANKS, DRAM_BANK_COUNT);
+  runSpecializedTest(MemoryMap::DRAM_START, length, DRAM_BANKS, DRAM_BANK_COUNT);
 }
 
 Screen *DRAMTestSuiteConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {

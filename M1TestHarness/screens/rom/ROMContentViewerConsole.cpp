@@ -5,12 +5,13 @@
 
 #include "../../BusScope.h"
 #include "../../ScreenFactory.h"
+#include "../../memory_map.h"
 #include "./ROMMenu.h"
 
 ROMContentViewerConsole::ROMContentViewerConsole() : ConsoleScreen() {
   setTitleF(F("ROM Viewer"));
 
-  _currentAddress = 0x0000;
+  _currentAddress = MemoryMap::ROM_START;
 
   // Set button labels for navigation
   const __FlashStringHelper *buttons[] = {F("M:Exit"), F("UP:Prev"), F("DN:Next")};
@@ -58,7 +59,7 @@ void ROMContentViewerConsole::displayROMContent() {
     String hexPart = "";
     for (uint16_t col = 0; col < bytesPerLine; col++) {
       uint16_t address = lineAddress + col;
-      if (address < 0x3000)  // ROM size limit
+      if (address < MemoryMap::ROM_ABC_END)  // ROM size limit
       {
         uint8_t value = Model1.readMemory(address);
         if (value < 0x10)
@@ -74,7 +75,7 @@ void ROMContentViewerConsole::displayROMContent() {
     String asciiPart = " ";
     for (uint16_t col = 0; col < bytesPerLine; col++) {
       uint16_t address = lineAddress + col;
-      if (address < 0x3000) {
+      if (address < MemoryMap::ROM_ABC_END) {
         uint8_t value = Model1.readMemory(address);
         // Standard hex editor convention:
         // 0x00-0x1F: Control characters -> "."
@@ -126,8 +127,8 @@ Screen *ROMContentViewerConsole::actionTaken(ActionTaken action, int8_t offsetX,
     uint16_t linesPerPage = getLinesPerPage();
     uint16_t bytesPerLine = getBytesPerLine();
     uint16_t pageSize = bytesPerLine * linesPerPage;
-    // Ensure the next page fits entirely within ROM (0x0000-0x2FFF, 12KB)
-    if (_currentAddress + pageSize <= 0x3000) {
+    // Ensure the next page fits entirely within ROMs A to C (12 KB)
+    if (_currentAddress + pageSize <= MemoryMap::ROM_ABC_END) {
       _currentAddress += pageSize;
       displayROMContent();
     }

@@ -75,6 +75,64 @@ void test_video_ram_stores_seven_bits_unless_the_lower_case_mod_is_fitted() {
   TEST_ASSERT_EQUAL_HEX8(0xFF, MemoryMap::videoRamStoredBits(true));
 }
 
+// ---------------------------------------------------------------------------
+// The regions
+// ---------------------------------------------------------------------------
+
+void test_regions_meet_where_the_machine_puts_them() {
+  TEST_ASSERT_EQUAL_HEX16(0x0000, MemoryMap::ROM_START);
+  TEST_ASSERT_EQUAL_HEX16(0x3000, MemoryMap::ROM_ABC_END);  // 12 KB of ROM
+  TEST_ASSERT_EQUAL_HEX16(0x3C00, MemoryMap::VIDEO_RAM_START);
+  TEST_ASSERT_EQUAL_UINT16(64 * 16, MemoryMap::VIDEO_RAM_BYTES);  // one byte per character
+  // An END is one past the last byte of its region.
+  TEST_ASSERT_EQUAL_HEX16(MemoryMap::VIDEO_RAM_START + MemoryMap::VIDEO_RAM_BYTES,
+                          MemoryMap::VIDEO_RAM_END);
+  // DRAM follows video RAM directly.
+  TEST_ASSERT_EQUAL_HEX16(MemoryMap::VIDEO_RAM_END, MemoryMap::DRAM_START);
+}
+
+void test_dram_extent_for_each_size() {
+  TEST_ASSERT_EQUAL_UINT32(0x1000UL, MemoryMap::dramBytes(4));
+  TEST_ASSERT_EQUAL_UINT32(0xC000UL, MemoryMap::dramBytes(48));
+  TEST_ASSERT_EQUAL_UINT32(0x5000UL, MemoryMap::dramEnd(4));
+  TEST_ASSERT_EQUAL_UINT32(0x8000UL, MemoryMap::dramEnd(16));
+  TEST_ASSERT_EQUAL_UINT32(0xC000UL, MemoryMap::dramEnd(32));
+  // With 48 KB the end is one past 0xFFFF, which is 0 in 16 bits. A guard
+  // "address + page <= end" computed in 16 bits is then never true.
+  TEST_ASSERT_EQUAL_UINT32(0x10000UL, MemoryMap::dramEnd(48));
+  TEST_ASSERT_EQUAL_HEX16(0xFFFF, (uint16_t)(MemoryMap::dramEnd(48) - 1));  // last address
+  // Nothing fitted: the range is empty and ends where it starts.
+  TEST_ASSERT_EQUAL_UINT32(0, MemoryMap::dramBytes(0));
+  TEST_ASSERT_EQUAL_UINT32(MemoryMap::DRAM_START, MemoryMap::dramEnd(0));
+  // A size that does not fit the address space is still computed without
+  // wrapping; refusing it is checkTestRange's job.
+  TEST_ASSERT_EQUAL_UINT32(0x10000UL, MemoryMap::dramBytes(64));
+  TEST_ASSERT_TRUE(RangeCheck::PastEnd ==
+                   MemoryMap::checkTestRange(MemoryMap::DRAM_START, MemoryMap::dramBytes(64)));
+}
+
+void test_every_standard_dram_size_is_a_range_the_tests_accept() {
+  for (uint8_t i = 0; i < MemoryMap::STANDARD_DRAM_SIZE_COUNT; i++) {
+    const uint16_t sizeKB = MemoryMap::STANDARD_DRAM_SIZES_KB[i];
+    const uint32_t length = MemoryMap::dramBytes(sizeKB);
+    TEST_ASSERT_TRUE(RangeCheck::Ok == MemoryMap::checkTestRange(MemoryMap::DRAM_START, length));
+  }
+}
+
+void test_position_of_a_size_in_the_standard_list() {
+  // The list the DRAM menu steps through, in this order.
+  TEST_ASSERT_EQUAL_INT8(0, MemoryMap::standardDramSizeIndex(4));
+  TEST_ASSERT_EQUAL_INT8(1, MemoryMap::standardDramSizeIndex(8));
+  TEST_ASSERT_EQUAL_INT8(2, MemoryMap::standardDramSizeIndex(16));
+  TEST_ASSERT_EQUAL_INT8(3, MemoryMap::standardDramSizeIndex(32));
+  TEST_ASSERT_EQUAL_INT8(4, MemoryMap::standardDramSizeIndex(48));
+  TEST_ASSERT_EQUAL_UINT8(5, MemoryMap::STANDARD_DRAM_SIZE_COUNT);
+  // Detection reports in 4 KB steps, so it can find sizes that are not in the list.
+  TEST_ASSERT_EQUAL_INT8(-1, MemoryMap::standardDramSizeIndex(12));
+  TEST_ASSERT_EQUAL_INT8(-1, MemoryMap::standardDramSizeIndex(0));
+  TEST_ASSERT_EQUAL_INT8(-1, MemoryMap::standardDramSizeIndex(64));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_the_ranges_the_suites_use_are_accepted);
@@ -84,5 +142,9 @@ int main(int, char**) {
   RUN_TEST(test_ranges_next_to_the_block_are_accepted);
   RUN_TEST(test_every_start_address_for_a_one_byte_range);
   RUN_TEST(test_video_ram_stores_seven_bits_unless_the_lower_case_mod_is_fitted);
+  RUN_TEST(test_regions_meet_where_the_machine_puts_them);
+  RUN_TEST(test_dram_extent_for_each_size);
+  RUN_TEST(test_every_standard_dram_size_is_a_range_the_tests_accept);
+  RUN_TEST(test_position_of_a_size_in_the_standard_list);
   return UNITY_END();
 }

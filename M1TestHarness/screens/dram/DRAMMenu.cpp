@@ -4,6 +4,7 @@
 
 #include "../../ScreenFactory.h"
 #include "../../globals.h"
+#include "../../memory_map.h"
 #include "../MainMenu.h"
 #include "./DRAMContentViewerConsole.h"
 #include "./DRAMTestSuiteConsole.h"
@@ -58,16 +59,7 @@ const char *DRAMMenu::_getMenuItemConfigValue(uint8_t index) {
   switch (index) {
     case 0:  // Memory Size
       // Check if this is the originally detected size and it's not a standard size
-      const uint16_t standardSizes[] = {4, 8, 16, 32, 48};
-      const uint8_t numStandardSizes = 5;
-
-      bool isStandardSize = false;
-      for (uint8_t i = 0; i < numStandardSizes; i++) {
-        if (_currentDRAMSizeKB == standardSizes[i]) {
-          isStandardSize = true;
-          break;
-        }
-      }
+      const bool isStandardSize = MemoryMap::standardDramSizeIndex(_currentDRAMSizeKB) >= 0;
 
       // Get the originally detected size from Globals
       uint16_t detectedSize = Globals.getDetectedDRAMSizeKB();
@@ -86,37 +78,21 @@ const char *DRAMMenu::_getMenuItemConfigValue(uint8_t index) {
 }
 
 void DRAMMenu::toggleDRAMSize() {
-  // Standard TRS-80 DRAM configurations
-  const uint16_t standardSizes[] = {4, 8, 16, 32, 48};
-  const uint8_t numStandardSizes = 5;
-
   // Get the originally detected size
   uint16_t detectedSize = Globals.getDetectedDRAMSizeKB();
 
-  // Check if current size is one of the standard sizes
-  int currentIndex = -1;
-  for (uint8_t i = 0; i < numStandardSizes; i++) {
-    if (_currentDRAMSizeKB == standardSizes[i]) {
-      currentIndex = i;
-      break;
-    }
-  }
+  // Check if current size is one of the standard sizes (MemoryMap)
+  int currentIndex = MemoryMap::standardDramSizeIndex(_currentDRAMSizeKB);
 
   if (currentIndex >= 0) {
     // Current size is standard, move to next standard size
-    currentIndex = (currentIndex + 1) % numStandardSizes;
-    _currentDRAMSizeKB = standardSizes[currentIndex];
+    currentIndex = (currentIndex + 1) % MemoryMap::STANDARD_DRAM_SIZE_COUNT;
+    _currentDRAMSizeKB = MemoryMap::STANDARD_DRAM_SIZES_KB[currentIndex];
 
     // After cycling through all standard sizes, offer the detected size if it's different
     if (currentIndex == 0) {  // We've wrapped around to 4KB
       // Check if detected size is different from any standard size
-      bool detectedIsStandard = false;
-      for (uint8_t i = 0; i < numStandardSizes; i++) {
-        if (detectedSize == standardSizes[i]) {
-          detectedIsStandard = true;
-          break;
-        }
-      }
+      const bool detectedIsStandard = MemoryMap::standardDramSizeIndex(detectedSize) >= 0;
 
       // If detected size is non-standard, use it instead of 4KB
       if (!detectedIsStandard && detectedSize > 0) {
@@ -125,7 +101,7 @@ void DRAMMenu::toggleDRAMSize() {
     }
   } else {
     // Current size is not standard (likely the detected odd size), move to first standard size
-    _currentDRAMSizeKB = standardSizes[0];  // Start with 4KB
+    _currentDRAMSizeKB = MemoryMap::STANDARD_DRAM_SIZES_KB[0];  // Start with 4KB
   }
 
   // Update globals with new size
