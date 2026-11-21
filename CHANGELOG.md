@@ -247,6 +247,38 @@ Using it, on every display:
 - **Joystick** (optional, off by default): held to one side it moves a page or a step every
   quarter of a second instead of running to the end.
 
+Finished, from what had been started:
+
+- **The bus check checks that it gave the bus back.** After its tests it releases TEST* and
+  reads the line: HIGH is a pass; LOW in every sample is a fail, and the check then ends at
+  the main menu with the pin left as an input. The check had been written and commented
+  out, with a halt in it.
+- **Control lines.** A line that the harness cannot pull HIGH is found with a pulse of five
+  microseconds instead of by holding a possibly shorted line HIGH. INT_ACK*, which the Model
+  I makes from two lines the harness holds HIGH, is read: LOW there is reported as
+  inconclusive. The two empty checks are gone.
+- **ROM.** ROM Detection shows the addresses each checksum covers. **ROM > ROM Dump** sends
+  the four ROM areas to the serial port as text, sixteen bytes to the line, between a
+  `ROM: DUMP BEGIN` and a `ROM: DUMP END` line with the checksum. HW Detection also reports
+  which ROM set the machine has and its character mode.
+- **RAM tests name the passes that failed** ("Failed passes: 2 of 19" and their names, or
+  "all 19"), and **one algorithm can be run on its own**: DRAM > DRAM Single and Video >
+  VRAM Single list the twelve; a row runs the passes of that algorithm on the configured
+  range. Such a run leaves the result beside "DRAM Tests" and "VRAM Tests" alone.
+- **The board revision is used.** With one of the TEC entries set, the RAM tests name the
+  chips of a Japanese board (DRAM Z22 to Z15, video RAM Z10 and Z9) and test all eight bits
+  of its video RAM. With no revision set they say that their names are those of a US board.
+- **Experimental, in a build with `HARNESS_EXPERIMENTAL=1`** - both judge against limits that
+  come from the circuit diagrams and have not been confirmed on machines:
+  - **Crosstalk** in the bus check: one line at a time is pulled LOW against the pull-ups of
+    the others, and a line that follows is reported with the line it followed. A pair is
+    reported as inconclusive, never as a fail. The write strobes are never pulled. The old
+    test, which was never run, drove lines against each other.
+  - **Cassette tests**: eleven steps over the motor relay, the three levels of the output
+    and the input flip-flop, through the cassette cable. Each step measures and says PASS,
+    FAIL, NO ANSWER or "DONE (no check)", with what it read; the old steps printed a green
+    OK whatever came back. CR2 is never an output. Holding MENU stops the run.
+
 ### Build and repository
 
 - Added this changelog. The firmware version is now 1.1.0; it had read 1.0.0 since the first
@@ -295,7 +327,7 @@ Using it, on every display:
 - Host tests also cover what the display work computes: word wrap, the sizes of the
   keyboard test and of the oscilloscope on every supported display, the mirror's bars and
   its 32-character columns, the logo's scale, song timing and the joystick's repeat rate.
-  198 tests.
+  250 tests.
 - Source layout: every class has one public, one protected and one private section in that
   order, everything non-public starts with an underscore, and `screens/` has one folder per
   main-menu entry. The sources are formatted with clang-format 19.1.7, and
