@@ -98,6 +98,13 @@ void test_matrix_positions() {
   TEST_ASSERT_TRUE(KeyboardLayout::hasKeyAt(5, 7));
 }
 
+void test_each_row_is_read_at_its_own_address_line() {
+  TEST_ASSERT_EQUAL_HEX16(0x3801, KeyboardLayout::rowAddress(0));
+  TEST_ASSERT_EQUAL_HEX16(0x3802, KeyboardLayout::rowAddress(1));
+  TEST_ASSERT_EQUAL_HEX16(0x3840, KeyboardLayout::rowAddress(6));
+  TEST_ASSERT_EQUAL_HEX16(0x3880, KeyboardLayout::rowAddress(7));
+}
+
 void test_a_key_packs_its_row_and_column() {
   for (uint8_t row = 0; row < 8; row++) {
     for (uint8_t column = 0; column < 8; column++) {
@@ -114,6 +121,7 @@ int main(int, char**) {
   RUN_TEST(test_the_rows_follow_each_other_and_use_every_entry);
   RUN_TEST(test_every_key_of_the_matrix_is_drawn_and_nothing_else);
   RUN_TEST(test_matrix_positions);
+  RUN_TEST(test_each_row_is_read_at_its_own_address_line);
   RUN_TEST(test_a_key_packs_its_row_and_column);
   return UNITY_END();
 }

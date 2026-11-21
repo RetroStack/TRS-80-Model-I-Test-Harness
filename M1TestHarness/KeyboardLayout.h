@@ -21,8 +21,14 @@ const uint8_t ROWS = 8;
 const uint8_t COLUMNS = 8;
 const uint8_t LABEL_SIZE = 4;  // the longest labels, "ENT", "CLR", "BRK", "SHF", and the end
 
-// The key at each position. Row r is read at address 0x3800 | (1 << r), and a
-// pressed key sets data bit c. An empty label: no key at that position.
+// The address at which a row of the matrix is read: address line r selects
+// row r.
+inline uint16_t rowAddress(uint8_t row) {
+  return (uint16_t)(0x3800 | (1 << row));
+}
+
+// The key at each position. Row r is read at rowAddress(r), and a pressed key
+// sets data bit c. An empty label: no key at that position.
 const char LABELS[ROWS][COLUMNS][LABEL_SIZE] PROGMEM = {
     {"@", "A", "B", "C", "D", "E", "F", "G"},             // row 0 (0x3801)
     {"H", "I", "J", "K", "L", "M", "N", "O"},             // row 1 (0x3802)

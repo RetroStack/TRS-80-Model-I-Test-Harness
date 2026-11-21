@@ -4,6 +4,7 @@
 #include <ContentScreen.h>
 
 #include "../../BusScope.h"
+#include "../../KeyTestState.h"
 
 class KeyboardTester : public ContentScreen {
  public:
@@ -14,14 +15,21 @@ class KeyboardTester : public ContentScreen {
   static const uint8_t MODE_COUNT = 2;  // the number of DisplayMode values
 
  private:
-  // Key testing tracking - using matrix coordinates [row][col]
-  bool _keyTested[8][8];       // Track which keys have been pressed in the past (8x8 matrix)
-  bool _keyJustPressed[8][8];  // Track just pressed state for change detection
-  unsigned long _keyHighlightTime[8][8];  // Track when keys were pressed for highlight timing
+  // What is known about each key: down, pressed before, closed since the
+  // test began.
+  KeyTest::State _keys;
 
   unsigned long _lastUpdate;
   DisplayMode _currentMode;
   bool _needsFullRedraw;  // Flag to indicate full redraw is needed
+  bool _headerStale;      // the title changed and has not been drawn
+
+  // The reset button asks first: see _askOrReset().
+  bool _resetAsked;
+  unsigned long _resetAskedAt;
+
+  bool _allPressedLogged;       // "all keys pressed" is logged once
+  uint8_t _shownClosedAtEntry;  // the count the note under the keys was drawn with
 
   // The keyboard is read through the bus for as long as the screen is open:
   // taken in open(), given back in close(). When the bus could not be taken
@@ -39,18 +47,22 @@ class KeyboardTester : public ContentScreen {
   void _drawContent() override;
 
  private:
+  const __FlashStringHelper *_modeTitle() const;
   void updateModeTitle();
   void _switchMode(uint8_t step);
-  void _resetKeyState();
+  void _askOrReset();
+  void _readKeysAtEntry();
   void _pollKeys();
+  void _logRow(const __FlashStringHelper *text, uint8_t row, uint8_t mask);
+  void _logSummary();
 
   // Drawing. Both views are made of the same cells.
   bool _drawKeys(bool fullDraw);
   bool _drawKeyboard(bool fullDraw);
   bool _drawMatrix(bool fullDraw);
-  bool _keyDue(bool fullDraw, uint8_t row, uint8_t col, unsigned long now, bool &highlighted);
-  void _drawKeyCell(int x, int y, int width, int height, const char *label, bool tested,
-                    bool highlighted, uint16_t border);
+  void _drawKeyCell(int x, int y, int width, int height, const char *label, KeyTest::Look look,
+                    uint16_t border);
+  void _drawClosedAtEntryNote(int x, int y);
   void _centerBox(int boxWidth, int boxHeight, int bias, int &x, int &y) const;
 };
 

@@ -16,7 +16,8 @@ what the serial tool this firmware replaced could do that it cannot yet.
       the IC; the DRAM range follows the selected memory size
 - [x] ROM checksums and identification
 - [x] ROM, DRAM and video RAM content viewers
-- [x] Keyboard matrix tester (keys pressed while it is open)
+- [x] Keyboard matrix tester: keys pressed while it is open, keys held, and keys that are
+      already closed when it opens (held, or stuck); the keys never pressed go to the serial log
 - [x] Video: 64x16 mirror of the Model I screen, 32/64 column toggle with read-back,
       character generator select, test screens including the full character set
 - [x] Cassette: motor relay toggle, song player
@@ -41,8 +42,6 @@ Started in the code and not complete. These are to be finished, not removed.
       nothing on the expansion connector is known to tell the revisions apart. (Hardware
       detection used to "detect" it by resetting the setting to Unknown; it now leaves the
       setting alone and shows it as manual.)
-- [ ] **Stuck keys.** The keyboard tester does not show a key that is already held when it
-      opens. See "Not ported" below.
 - [ ] **Joystick input.** Screens handle joystick actions; `setup()` never enables it.
 - [ ] **Help.** There is no help text on the device.
 
@@ -53,8 +52,9 @@ The serial-driven tool this firmware replaced lived in `include/` and was remove
 do the following, and the screen-based application cannot yet. Each line names the library
 API a port would build on. Building any of them is a separate decision.
 
-- [ ] **Stuck-key test** - a report of keys that are down without being pressed
-      (`keyboard_th.cpp` `stuckKeyTest`; `Keyboard`, or the row addresses read directly).
+- [ ] **Stuck-key watch** - a timed, hands-off scan that reports keys which close by
+      themselves (`keyboard_th.cpp` `stuckKeyTest`). The keyboard tester shows keys that are
+      closed when it opens; an intermittent closure is only seen if someone is watching.
 - [ ] **Memory tools** - read and write single bytes, fill a range, copy a range, dump a range
       to serial, run one test algorithm on an arbitrary range (`ram_th.cpp`;
       `Model1::readMemory`, `writeMemory`, `fillMemory`, `copyMemory`, `printMemoryContents`).
