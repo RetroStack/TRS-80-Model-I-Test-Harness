@@ -6,7 +6,9 @@
 #include <Model1.h>
 
 #include "../../ConsoleStyle.h"
+#include "../../ControlLines.h"
 #include "../../CountOf.h"
+#include "../../LineList.h"
 #include "../../ScreenFactory.h"
 #include "../../globals.h"
 #include "./AdvancedMenu.h"
@@ -18,9 +20,44 @@ namespace {
 // legible on monochrome panels, where it disappears.
 constexpr uint16_t SCOPE_PADDING_INK = 0x2104;  // very dark gray
 
+// The traces, top to bottom, are the bits of Model1.getStateData() from bit
+// 63 down: A15-A0, D7-D0, seven bus-control lines, one bit that is not used,
+// and five system lines.
+constexpr uint8_t SCOPE_DATA_FIRST = 16;
+constexpr uint8_t SCOPE_CONTROL_FIRST = 24;
+constexpr uint8_t SCOPE_PADDING = 31;  // the unused bit: a trace without a line
+constexpr uint8_t SCOPE_SYSTEM_FIRST = 32;
+
+// The control line behind each trace from SCOPE_CONTROL_FIRST on, in the
+// order getStateData() packs them.
+const ControlLine SCOPE_CONTROL_LINES[] PROGMEM = {
+    ControlLine::RD,      ControlLine::WR,      ControlLine::IN,  ControlLine::OUT,
+    ControlLine::RAS,     ControlLine::CAS,     ControlLine::MUX, ControlLine::COUNT,  // unused bit
+    ControlLine::SYS_RES, ControlLine::INT_ACK, ControlLine::INT, ControlLine::TEST,
+    ControlLine::WAIT};
+
+// The label of a trace. At most three characters: the overview page sets the
+// labels in columns 23 pixels apart.
+void scopeSignalLabel(uint8_t index, char* out) {
+  if (index < SCOPE_DATA_FIRST) {
+    LineList::numberedName('A', (uint8_t)(15 - index), out);
+  } else if (index < SCOPE_CONTROL_FIRST) {
+    LineList::numberedName('D', (uint8_t)(23 - index), out);
+  } else if (index == SCOPE_PADDING) {
+    strcpy_P(out, PSTR("---"));
+  } else {
+    const ControlLine line =
+        (ControlLine)pgm_read_byte(&SCOPE_CONTROL_LINES[index - SCOPE_CONTROL_FIRST]);
+    strcpy_P(out, (PGM_P)ControlLines::shortName(line));
+  }
+}
+
 }  // namespace
 
 SignalOscilloscope::SignalOscilloscope() : ContentScreen() {
+  static_assert(SCOPE_CONTROL_FIRST + countOf(SCOPE_CONTROL_LINES) == SIGNAL_COUNT,
+                "a control line, or the unused bit, for every trace after the buses");
+
   setTitleF(F("Oscilloscope"));
 
   // Set up button labels for paging
@@ -40,43 +77,69 @@ SignalOscilloscope::SignalOscilloscope() : ContentScreen() {
       1 + ((SIGNAL_COUNT + SIGNALS_PER_PAGE - 1) / SIGNALS_PER_PAGE);  // 1 overview + detail pages
 }
 
+SignalOscilloscope::PlotArea SignalOscilloscope::_plotArea() const {
+  PlotArea plot;
+  plot.x = _getContentLeft() + LABEL_WIDTH;
+  plot.y = _getContentTop() + 2;
+  plot.width = _getContentWidth() - LABEL_WIDTH - 2;  // leave a margin
+  plot.height = _getContentHeight() - 2;
+  return plot;
+}
+
+void SignalOscilloscope::_rowMetrics(int plotHeight, int& rowHeight, int& rowPitch) const {
+  const int signalsOnPage = getSignalsOnCurrentPage();
+  if (_currentPage == 0) {
+    // First page: compact view, fit all signals exactly
+    rowHeight = plotHeight / signalsOnPage;
+    rowPitch = rowHeight;  // No extra gap, fits perfectly
+  } else {
+    // Other pages: larger view with more space
+    rowHeight = (plotHeight - 20) / signalsOnPage;
+    rowPitch = rowHeight + 2;  // Bigger gaps
+  }
+}
+
 void SignalOscilloscope::loop() {
+  ContentScreen::loop();  // a notification times out there
+
   // Let the global signal controller handle signal updates
   AdvancedSignals.loop();
 
-  unsigned long currentTime = millis();
+  bool drawn = false;
+
+  // A page change or a reset asked for a clean plot.
+  if (_needsFullRedraw) {
+    _drawContent();
+    drawn = true;
+  }
 
   // Update signal states at regular intervals
+  const unsigned long currentTime = millis();
   if (_isRunning && currentTime - _lastUpdate > UPDATE_INTERVAL) {
     _lastUpdate = currentTime;
 
-    // Calculate plot dimensions from content size
-    uint16_t contentWidth = _getContentWidth();
-    int labelWidth = 70;                            // Increased space for 4-column staggered labels
-    int plotWidth = contentWidth - labelWidth - 2;  // Leave margin
+    const int plotWidth = _plotArea().width;
 
     // Read state data once per update cycle for efficiency
     uint64_t stateData = Model1.getStateData();
 
-    // Clear gap columns (increased gap - clear 2 pixels after current position)
-    int gapX1 = (_plotPosition + 1) % plotWidth;
-    int gapX2 = (_plotPosition + 2) % plotWidth;
-    int gapX3 = (_plotPosition + 3) % plotWidth;
-    clearPlotColumn(gapX1, false);
-    clearPlotColumn(gapX2, false);
-    clearPlotColumn(gapX3, true);
+    // Ahead of the trace: a red cursor column, and a cleared one before the
+    // old trace begins.
+    clearPlotColumn((_plotPosition + 2) % plotWidth, false);
+    clearPlotColumn((_plotPosition + 3) % plotWidth, true);
 
-    // Move to next position (skip the gap)
+    // Move to the next position, which was the cursor column until now.
     _plotPosition = (_plotPosition + 1) % plotWidth;
-    clearPlotColumn(gapX1, true);
+    clearPlotColumn(_plotPosition, true);
 
     // Draw all signals at current position with continuous lines
     drawSignalColumn(_plotPosition, stateData);
+    drawn = true;
   }
 
-  // Handle redraw if needed
-  if (_needsFullRedraw) {
-    _drawContent();
+  // A buffered display shows nothing until it is told to.
+  if (drawn) {
+    M1Shield.display();
   }
 }
 
@@ -91,41 +154,15 @@ Screen* SignalOscilloscope::actionTaken(ActionTaken action, int8_t offsetX, int8
                                     : F("Signal monitoring paused"));
   }
 
-  if (action & BUTTON_UP) {  // Page Up
-    if (_currentPage > 0) {
-      _currentPage--;
-      _needsFullRedraw = true;
-      Globals.logger.infoF(F("Page up to %d (signals %d-%d)"), _currentPage + 1,
-                           getFirstSignalOnCurrentPage(),
-                           getFirstSignalOnCurrentPage() + getSignalsOnCurrentPage() - 1);
-    }
+  if (action & BUTTON_UP) {
+    _changePage(-1);
   }
 
-  if (action & BUTTON_DOWN) {  // Page Down
-    if (_currentPage < _totalPages - 1) {
-      _currentPage++;
-      _needsFullRedraw = true;
-      Globals.logger.infoF(F("Page down to %d (signals %d-%d)"), _currentPage + 1,
-                           getFirstSignalOnCurrentPage(),
-                           getFirstSignalOnCurrentPage() + getSignalsOnCurrentPage() - 1);
-    }
+  if (action & BUTTON_DOWN) {
+    _changePage(1);
   }
 
-  if (action & BUTTON_RIGHT) {  // Reset
-    // Clear the entire plot area using calculated dimensions
-    uint16_t contentLeft = _getContentLeft();
-    uint16_t contentTop = _getContentTop();
-    uint16_t contentWidth = _getContentWidth();
-    uint16_t contentHeight = _getContentHeight();
-    int labelWidth = 70;
-    int plotX = contentLeft + labelWidth;
-    int plotY = contentTop + 2;
-    int plotWidth = contentWidth - labelWidth - 2;
-    int plotHeight = contentHeight - 2;
-
-    Adafruit_GFX& gfx = M1Shield.getGFX();
-    gfx.fillRect(plotX, plotY, plotWidth, plotHeight, M1Shield.convertColor(Ink::BACKGROUND));
-
+  if (action & BUTTON_RIGHT) {  // Reset: loop() clears the plot
     _plotPosition = 0;
     _needsFullRedraw = true;
     Globals.logger.infoF(F("Signal buffer reset"));
@@ -134,6 +171,21 @@ Screen* SignalOscilloscope::actionTaken(ActionTaken action, int8_t offsetX, int8
   return nullptr;
 }
 
+// One page up (-1) or down (1), if there is one. loop() draws it.
+void SignalOscilloscope::_changePage(int step) {
+  const int page = _currentPage + step;
+  if (page < 0 || page >= _totalPages) {
+    return;
+  }
+  _currentPage = page;
+  _needsFullRedraw = true;
+  Globals.logger.infoF(F("Page %S to %d (signals %d-%d)"), step < 0 ? F("up") : F("down"),
+                       _currentPage + 1, getFirstSignalOnCurrentPage(),
+                       getFirstSignalOnCurrentPage() + getSignalsOnCurrentPage() - 1);
+}
+
+// The empty plot and its labels. The traces are added by loop(), a column at
+// a time.
 void SignalOscilloscope::_drawContent() {
   if (!isActive())
     return;
@@ -141,76 +193,44 @@ void SignalOscilloscope::_drawContent() {
   Adafruit_GFX& gfx = M1Shield.getGFX();
   gfx.startWrite();
 
-  if (_needsFullRedraw) {
-    // Clear content area
-    uint16_t contentLeft = _getContentLeft();
-    uint16_t contentTop = _getContentTop();
-    uint16_t contentWidth = _getContentWidth();
-    uint16_t contentHeight = _getContentHeight();
-
-    gfx.fillRect(contentLeft, contentTop, contentWidth, contentHeight,
-                 M1Shield.convertColor(Ink::BACKGROUND));
-
-    // Draw static elements
-    drawSignalLabels();
-
-    _needsFullRedraw = false;
-  }
+  gfx.fillRect(_getContentLeft(), _getContentTop(), _getContentWidth(), _getContentHeight(),
+               M1Shield.convertColor(Ink::BACKGROUND));
+  drawSignalLabels();
 
   gfx.endWrite();
+  _needsFullRedraw = false;
 }
 
 void SignalOscilloscope::clearPlotColumn(int x, bool clearGap) {
   Adafruit_GFX& gfx = M1Shield.getGFX();
-  uint16_t contentLeft = _getContentLeft();
-  uint16_t contentTop = _getContentTop();
-  uint16_t contentHeight = _getContentHeight();
-
-  int labelWidth = 70;  // Updated to match loop()
-  int plotX = contentLeft + labelWidth + x;
-  int plotY = contentTop + 2;
-  int plotHeight = contentHeight - 2;
+  const PlotArea plot = _plotArea();
 
   // Clear only this single vertical column (creates the gap)
   if (clearGap) {
-    gfx.drawFastVLine(plotX, plotY, plotHeight, M1Shield.convertColor(Ink::BACKGROUND));
+    gfx.drawFastVLine(plot.x + x, plot.y, plot.height, M1Shield.convertColor(Ink::BACKGROUND));
   } else {
-    gfx.drawFastVLine(plotX, plotY, plotHeight, Ink::device(Ink::RED));
+    gfx.drawFastVLine(plot.x + x, plot.y, plot.height, Ink::device(Ink::RED));
   }
 }
 
 void SignalOscilloscope::drawSignalColumn(int x, uint64_t stateData) {
   Adafruit_GFX& gfx = M1Shield.getGFX();
-  uint16_t contentLeft = _getContentLeft();
-  uint16_t contentTop = _getContentTop();
-  uint16_t contentHeight = _getContentHeight();
-
-  int labelWidth = 70;  // Updated to 70 for 4-column staggering
-  int plotX = contentLeft + labelWidth + x;
-  int plotY = contentTop + 2;
-  int plotHeight = contentHeight - 2;
+  const PlotArea plot = _plotArea();
+  const int plotX = plot.x + x;
 
   // Draw signal values for this column
   int signalsOnPage = getSignalsOnCurrentPage();
   int firstSignal = getFirstSignalOnCurrentPage();
 
   int signalHeight, signalSpacing;
-  if (_currentPage == 0) {
-    // First page: compact view, fit all signals exactly
-    signalHeight = plotHeight / signalsOnPage;
-    signalSpacing = signalHeight;  // No extra gap, fits perfectly
-  } else {
-    // Other pages: larger view with more space
-    signalHeight = (plotHeight - 20) / signalsOnPage;
-    signalSpacing = signalHeight + 2;  // Bigger gaps
-  }
+  _rowMetrics(plot.height, signalHeight, signalSpacing);
 
   for (int i = 0; i < signalsOnPage; i++) {
     int actualSignalIndex = firstSignal + i;
     bool signalValue = extractSignalFromState(stateData, actualSignalIndex);
 
     // Calculate position for this signal on the page
-    int baseY = plotY + (i * signalSpacing);
+    int baseY = plot.y + (i * signalSpacing);
     int yPos = baseY + (signalValue ? 1 : signalHeight - 2);
 
     // Draw thicker line when signal is high, thinner when low
@@ -226,80 +246,39 @@ void SignalOscilloscope::drawSignalColumn(int x, uint64_t stateData) {
   }
 }
 
+// Trace n is bit 63 - n of getStateData():
+//   bits 63-48  address bus A15-A0
+//   bits 47-40  data bus D7-D0
+//   bits 39-33  RD, WR, IN, OUT, RAS, CAS, MUX; bit 32 is not used
+//   bits 31-27  SYS_RES, INT_ACK, INT, TEST, WAIT
 bool SignalOscilloscope::extractSignalFromState(uint64_t stateData, int signalIndex) {
-  // Extract signal from packed state data - matches getStateData() layout:
-  // Bits 63-48: Address bus A15-A0 (16 bits)
-  // Bits 47-40: Data bus D7-D0 (8 bits)
-  // Bits 39-32: Memory control RD,WR,IN,OUT,RAS,CAS,MUX,reserved (8 bits)
-  // Bits 31-24: System signals SYS_RES,INT_ACK,INT,TEST,WAIT,reserved (8 bits)
-  // Bits 23-0:  Reserved for future expansion
-  // Total displayed: 37 signals (Address + Data + Memory + padding + System)
-
-  if (signalIndex < 16) {
-    // Address bus A15-A0 (bits 63-48) - indices 0-15
-    return (stateData >> (63 - signalIndex)) & 1;
-  } else if (signalIndex < 24) {
-    // Data bus D7-D0 (bits 47-40) - indices 16-23
-    return (stateData >> (47 - (signalIndex - 16))) & 1;
-  } else if (signalIndex < 31) {
-    // Memory control signals - indices 24-30 (RD, WR, IN, OUT, RAS, CAS, MUX)
-    return (stateData >> (39 - (signalIndex - 24))) & 1;
-  } else if (signalIndex == 31) {
-    // Padding/unused - index 31
+  if (signalIndex < 0 || signalIndex >= SIGNAL_COUNT || signalIndex == SCOPE_PADDING) {
     return false;
-  } else if (signalIndex < 37) {
-    // System signals - indices 32-36 (RST, IACK, INT, TEST, WAIT)
-    switch (signalIndex) {
-      case 32:
-        return (stateData >> 31) & 1;  // RST (SYS_RES)
-      case 33:
-        return (stateData >> 30) & 1;  // IACK (INT_ACK)
-      case 34:
-        return (stateData >> 29) & 1;  // INT
-      case 35:
-        return (stateData >> 28) & 1;  // TEST
-      case 36:
-        return (stateData >> 27) & 1;  // WAIT
-      default:
-        return false;
-    }
   }
-  return false;
+  return (stateData >> (63 - signalIndex)) & 1;
 }
 
 void SignalOscilloscope::drawSignalLabels() {
   Adafruit_GFX& gfx = M1Shield.getGFX();
-  uint16_t contentLeft = _getContentLeft();
-  uint16_t contentTop = _getContentTop();
-  uint16_t contentHeight = _getContentHeight();
-
-  // Use the class member signal names array
-  const char* const* signalNames = _signalNames;
-
-  gfx.setTextSize(1);
-  int plotHeight = contentHeight - 2;
+  const PlotArea plot = _plotArea();
+  const int contentLeft = _getContentLeft();
 
   int signalsOnPage = getSignalsOnCurrentPage();
   int firstSignal = getFirstSignalOnCurrentPage();
 
   int signalHeight, signalSpacing;
-  if (_currentPage == 0) {
-    // First page: compact view, fit all signals exactly
-    signalHeight = plotHeight / signalsOnPage;
-    signalSpacing = signalHeight;  // No extra gap, fits perfectly
-  } else {
-    // Other pages: larger view with more space
-    signalHeight = (plotHeight - 20) / signalsOnPage;
-    signalSpacing = signalHeight + 2;  // Bigger gaps
-  }
+  _rowMetrics(plot.height, signalHeight, signalSpacing);
+
+  // The overview sets small labels in three staggered columns; the other
+  // pages have room for larger ones.
+  gfx.setTextSize(_currentPage == 0 ? 1 : 2);
 
   for (int i = 0; i < signalsOnPage; i++) {
     int actualSignalIndex = firstSignal + i;
 
     // Calculate position for this signal on the page
-    int baseY = contentTop + 2 + (i * signalSpacing);
+    int baseY = plot.y + (i * signalSpacing);
 
-    // Staggering logic based on page type
     int labelX, labelY;
     if (_currentPage == 0) {
       // First page: 3-column staggering to prevent overlap
@@ -307,59 +286,35 @@ void SignalOscilloscope::drawSignalLabels() {
       labelX = contentLeft + 2 + (column * 23);  // 23 pixels apart for 3-char labels
       labelY = baseY + (signalHeight / 2) - 3;   // Center vertically in signal space
     } else {
-      // Other pages: larger text, simple left alignment with larger size
-      gfx.setTextSize(2);  // Bigger text for individual pages
       labelX = contentLeft + 15;
       labelY = baseY + (signalHeight / 2) - 6;  // Center for larger text
     }
 
-    // Use different colors for different signal groups (page-aligned)
-    uint16_t textColor;
-    if (actualSignalIndex < 16) {
-      textColor = Ink::device(Ink::YELLOW);  // address (pages 1&2)
-    } else if (actualSignalIndex < 24) {
-      textColor = Ink::device(Ink::GREEN);  // data (page 3)
-    } else if (actualSignalIndex < 32) {
-      textColor = Ink::device(Ink::CYAN);  // memory control (page 4)
-    } else {
-      textColor = Ink::device(Ink::MAGENTA);  // system signals (page 5)
-    }
-
-    gfx.setTextColor(textColor);
+    // A label has the colour of its trace.
+    gfx.setTextColor(getSignalColor(actualSignalIndex));
     gfx.setCursor(labelX, labelY);
 
-    // Don't show padding signals prominently
-    if (strcmp(signalNames[actualSignalIndex], "---") == 0) {
-      // Make padding signals dimmer
-      gfx.setTextColor(M1Shield.convertColor(SCOPE_PADDING_INK));
-    }
-
-    gfx.print(signalNames[actualSignalIndex]);
-
-    // Reset text size for next iteration if we changed it
-    if (_currentPage != 0) {
-      gfx.setTextSize(1);
-    }
+    char label[4];
+    scopeSignalLabel((uint8_t)actualSignalIndex, label);
+    gfx.print(label);
   }
+
+  gfx.setTextSize(1);
 }
 
-uint16_t SignalOscilloscope::getSignalColor(int signalIndex) {
-  // Special case: padding signal '---' (index 31)
-  if (signalIndex == 31) {
+// Each group of signals has its colour, and the detail pages follow the
+// groups: address (two pages), data, bus control, system.
+uint16_t SignalOscilloscope::getSignalColor(int signalIndex) const {
+  if (signalIndex == SCOPE_PADDING) {
     return M1Shield.convertColor(SCOPE_PADDING_INK);
   }
-  // Use page-aligned colors for consistency
-  if (signalIndex < 16) {
-    // Address bus signals (pages 1&2)
+  if (signalIndex < SCOPE_DATA_FIRST) {
     return Ink::device(Ink::YELLOW);
-  } else if (signalIndex < 24) {
-    // Data bus signals (page 3)
+  } else if (signalIndex < SCOPE_CONTROL_FIRST) {
     return Ink::device(Ink::GREEN);
-  } else if (signalIndex < 32) {
-    // Memory control signals (page 4)
+  } else if (signalIndex < SCOPE_SYSTEM_FIRST) {
     return Ink::device(Ink::CYAN);
-  } else if (signalIndex <= 36) {
-    // System signals (page 5) including WAIT
+  } else if (signalIndex < SIGNAL_COUNT) {
     return Ink::device(Ink::MAGENTA);
   }
 
@@ -379,7 +334,7 @@ int SignalOscilloscope::getSignalsOnCurrentPage() const {
   }
 }
 
-int SignalOscilloscope::getFirstSignalOnCurrentPage() {
+int SignalOscilloscope::getFirstSignalOnCurrentPage() const {
   if (_currentPage == 0) {
     return 0;  // First page starts at signal 0 and shows all
   } else {

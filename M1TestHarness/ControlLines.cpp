@@ -10,6 +10,10 @@ const char CONTROL_LINE_NAMES[ControlLines::COUNT][9] PROGMEM = {
     "RAS*", "MUX",      "CAS*",     "RD*",  "WR*",   "IN*",
     "OUT*", "SYS_RES*", "INT_ACK*", "INT*", "TEST*", "WAIT*"};
 
+// The same lines in three characters.
+const char CONTROL_LINE_SHORT_NAMES[ControlLines::COUNT][4] PROGMEM = {
+    "RAS", "MUX", "CAS", "RD", "WR", "IN", "OUT", "RST", "IAK", "INT", "TST", "WAI"};
+
 }  // namespace
 
 namespace ControlLines {
@@ -130,6 +134,10 @@ void releaseBusControl() {
 
 const __FlashStringHelper* name(ControlLine line) {
   return (const __FlashStringHelper*)CONTROL_LINE_NAMES[(uint8_t)line];
+}
+
+const __FlashStringHelper* shortName(ControlLine line) {
+  return (const __FlashStringHelper*)CONTROL_LINE_SHORT_NAMES[(uint8_t)line];
 }
 
 }  // namespace ControlLines

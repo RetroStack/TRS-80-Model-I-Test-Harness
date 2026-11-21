@@ -102,6 +102,8 @@ void KeyboardTester::close() {
 }
 
 void KeyboardTester::loop() {
+  ContentScreen::loop();  // a notification times out there
+
   unsigned long currentTime = millis();
 
   // Update keyboard status every KEY_POLL_MS ms for responsive key detection

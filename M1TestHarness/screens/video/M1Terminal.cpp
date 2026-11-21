@@ -881,6 +881,8 @@ void M1Terminal::_loadFromModel1() {
  * @see _updateNext() For character rendering implementation
  */
 void M1Terminal::loop() {
+  ContentScreen::loop();  // a notification times out there
+
   // Process incremental character rendering when terminal is active
   if (!isActive())
     return;

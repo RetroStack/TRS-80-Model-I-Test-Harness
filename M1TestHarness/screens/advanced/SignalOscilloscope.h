@@ -3,6 +3,16 @@
 
 #include <ContentScreen.h>
 
+// A rolling plot of every line the harness can read: the address and data
+// bus and twelve control lines, sampled every UPDATE_INTERVAL ms. Page 1 is
+// an overview of all of them; the pages after it show eight at a time.
+//
+// It only reads. What is on the lines is whatever the Model I, or the Signal
+// Generator, puts there.
+//
+// Drawing happens in loop() and nowhere else: a button sets a flag. Each pass
+// that drew something ends with one M1Shield.display(), without which a
+// buffered display (the OLED panels) would show nothing.
 class SignalOscilloscope : public ContentScreen {
  public:
   SignalOscilloscope();
@@ -17,19 +27,20 @@ class SignalOscilloscope : public ContentScreen {
   static const int SIGNAL_COUNT = 37;
   static const int UPDATE_INTERVAL = 20;  // ms between updates - faster for responsiveness
   static const int SIGNALS_PER_PAGE = 8;  // Max signals per page (except first page shows all)
+  static const int LABEL_WIDTH = 70;      // pixels left of the plot, for the labels
 
-  // Signal names and their current states
-  const char* _signalNames[SIGNAL_COUNT] = {
-      "A15", "A14", "A13", "A12", "A11",
-      "A10", "A9",  "A8",  // Address bus high bits (0-7)
-      "A7",  "A6",  "A5",  "A4",  "A3",
-      "A2",  "A1",  "A0",  // Address bus low bits (8-15)
-      "D7",  "D6",  "D5",  "D4",  "D3",
-      "D2",  "D1",  "D0",  // Data bus (16-23)
-      "RD",  "WR",  "IN",  "OUT", "RAS",
-      "CAS", "MUX", "---",               // Memory control (24-30) + padding (31)
-      "RST", "IAK", "INT", "TST", "WAI"  // System signals (32-36)
+  // Where the traces are drawn, in display pixels.
+  struct PlotArea {
+    int x;
+    int y;
+    int width;
+    int height;
   };
+  PlotArea _plotArea() const;
+
+  // The height of one trace on the current page, and the distance from one
+  // trace to the next.
+  void _rowMetrics(int plotHeight, int& rowHeight, int& rowPitch) const;
 
   // Current position in the rolling display
   int _plotPosition;  // Current X position for drawing
@@ -47,12 +58,13 @@ class SignalOscilloscope : public ContentScreen {
   void drawSignalLabels();
   void clearPlotColumn(int x, bool clearGap);
   void drawSignalColumn(int x, uint64_t stateData);
-  uint16_t getSignalColor(int signalIndex);
-  bool extractSignalFromState(uint64_t stateData, int signalIndex);
+  uint16_t getSignalColor(int signalIndex) const;
+  static bool extractSignalFromState(uint64_t stateData, int signalIndex);
 
   // Page management
+  void _changePage(int step);
   int getSignalsOnCurrentPage() const;
-  int getFirstSignalOnCurrentPage();
+  int getFirstSignalOnCurrentPage() const;
 };
 
 #endif  // SIGNAL_OSCILLOSCOPE_H

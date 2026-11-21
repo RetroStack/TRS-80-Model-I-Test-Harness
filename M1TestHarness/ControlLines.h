@@ -65,6 +65,11 @@ void releaseBusControl();
 // active level is LOW; MUX is the one that is active HIGH.
 const __FlashStringHelper* name(ControlLine line);
 
+// The line in at most three characters, for a label with no room for its
+// name: "RAS", "MUX", "CAS", "RD", "WR", "IN", "OUT", "RST" (SYS_RES*), "IAK"
+// (INT_ACK*), "INT", "TST" (TEST*), "WAI" (WAIT*).
+const __FlashStringHelper* shortName(ControlLine line);
+
 }  // namespace ControlLines
 
 #endif  // CONTROL_LINES_H
