@@ -73,9 +73,12 @@ void setup() {
   // everything interruptible runs 4.7x slower whenever TEST is asserted.
   //
   // DRAM needs 128 rows refreshed every 2ms. At OCR2A = 200 a full sweep
-  // takes 128 * 201 * 62.5ns = 1.61ms, still inside spec, for 35% CPU. The
-  // library's own sizing comment puts the minimum at 124, so this is
-  // conservative.
+  // takes 128 * 201 * 62.5ns = 1.61ms, still inside spec, for 35% CPU.
+  //
+  // This is deliberately slower than the library's own target: its sizing
+  // comment calls OCR2A = 124 (a 1.0ms sweep) the minimum needed. The margin
+  // here is about 0.39ms (20%) against the 2ms DRAM figure, calculated, not
+  // measured. Do not raise the value: about 249 is the 2.0ms limit.
   //
   // Must be set AFTER begin(2), which writes OCR2A = CTC_TRIGGER itself.
   OCR2A = 200;
@@ -95,9 +98,12 @@ void setup() {
   M1Shield.setScreen(new WelcomeConsole());
 }
 
-// DRAM refresh. Armed and disarmed automatically by
-// Model1.activateTestSignal() / deactivateTestSignal(), so it only runs while
-// this harness owns the bus.
+// DRAM refresh. Armed and disarmed by Model1.activateTestSignal() /
+// deactivateTestSignal(), so it runs only while the bus is held through
+// those calls. Code that asserts TEST* with the raw Model1LowLevel call gets
+// no refresh at all: the bus diagnostic, the signal generator, and the song
+// player (which switches refresh off on purpose). See docs/constraints.md,
+// section 5.
 //
 // WARNING: Timer 2 output-compare A is also Mega pin 10, the blue channel of
 // the shield's RGB LED. M1Shield::setLEDColor(r, g, b) calls analogWrite() on

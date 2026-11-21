@@ -9,8 +9,12 @@ Prerequisite reading: [../constraints.md](../constraints.md), sections 1, 2 and 
 
 ## The idea
 
-Today `Model1.activateTestSignal()` is called ad hoc at 36 sites, each one an independent,
-unverified roll of the dice described in
+Today `Model1.activateTestSignal()` is called ad hoc at 16 sites in 12 files, and two more
+places assert `TEST*` raw with `Model1LowLevel::writeTEST(LOW)`, bypassing the library call
+and its refresh arming (`DiagnosticConsole::_executeOnce()` and
+`AdvancedSignalController::setTestSignalActive()`). One of the 16, the video mirror,
+re-acquires about twice a second for as long as it is open - the highest acquisition count
+of any screen. Each acquisition is an independent, unverified roll of the dice described in
 [constraints.md section 1](../constraints.md#1-the-test-bus-takeover-flaw). Nothing tracks
 how many acquisitions a run performs, nothing checks whether an acquisition succeeded, and
 nothing records the result's trustworthiness.
@@ -58,6 +62,13 @@ Rules:
   inner scopes are free.
 - `valid()` must be checked. An invalid scope produces `INCONCLUSIVE`, never `FAIL` - the
   test did not observe a fault, it failed to observe anything.
+- A raw `Model1LowLevel::writeTEST(LOW)` either goes through `BusScope` or is exempted
+  explicitly, with its reason stated at the call site and in
+  [constraints.md section 5](../constraints.md#5-who-refreshes-dram-and-when). The two
+  exemptions today are the bus diagnostic (refresh would disturb the line checks) and the
+  signal generator (the operator drives `RAS*`/`CAS*` by hand). A migration that wraps only
+  the library call would miss both, and the mirror's periodic re-acquisition has to be
+  counted too.
 
 ### This is a trade, not a free win
 

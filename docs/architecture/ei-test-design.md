@@ -219,8 +219,8 @@ The card is not on the EI - see the hardware reference.
   level shifter. Write 0xEB, poll data-ready in 0xEA, read 0xEB.
 
 **Blocker to clear first:** `Model1::readIO()` has no settle delay
-([constraints.md section 16](../constraints.md#16-readio-has-no-settle-delay)), and no screen
-has ever called it. A working card can look dead. Verify the port path before concluding
+([constraints.md section 16](../constraints.md#16-readio-has-no-settle-delay)), and it has
+only ever been used on port `0xFF`. A working card can look dead. Verify the port path before concluding
 anything from an RS-232 result.
 
 ## Reporting

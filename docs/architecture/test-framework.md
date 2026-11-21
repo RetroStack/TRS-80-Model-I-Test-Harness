@@ -18,7 +18,7 @@ Today none are possible in general, because a test is not a thing. It is fused i
 screen that draws it. `DRAMTestSuiteConsole` is simultaneously the UI (a `ConsoleScreen`),
 the navigation (`actionTaken` returns `new DRAMMenu()`), and the algorithm
 (`_executeOnce()` runs it inline). That fusion is exactly why `TestSuiteResult`
-(`screens/RAMTestSuiteConsole.h:11`) is declared and never instantiated: there is no seam
+(in `screens/RAMTestSuiteConsole.h`) is declared and never instantiated: there is no seam
 through which a result could escape a screen.
 
 ## The mechanism
@@ -85,10 +85,10 @@ not run is the failure mode the current diagnostic already had to be fixed for o
 The single biggest risk to this design is that **existing tests cannot be called as
 synchronous functions.** Verified examples:
 
-- `screens/cassette/CassetteTestSuiteConsole.cpp:32` is a literal `while (true)` spin
+- `CassetteTestSuiteConsole::_executeOnce()` opens with a literal `while (true)` spin
   waiting for a physical button press before tests begin.
-- `screens/dram/DRAMTestSuiteConsole.cpp:49` and
-  `screens/video/VRAMTestSuiteConsole.cpp:39` each `delay(5000)`.
+- `DRAMTestSuiteConsole::_executeOnce()` and `VRAMTestSuiteConsole::_executeOnce()` each
+  `delay(5000)`.
 - `RAMTestSuiteConsole::runAndEvaluate()` holds `TEST*` across all 19 algorithms.
 
 Demanding that all ~20 screens be refactored before any of this ships would stall the
@@ -104,7 +104,8 @@ and each screen is converted one at a time. The registry ships before the refact
 finishes, and the refactor has a visible, incremental payoff.
 
 **Note the blocking spin is also a latent bug in its own right.**
-`DiagnosticConsole.cpp:917-925` documents that a previous `while (true)` never called
+The abort path in `DiagnosticConsole::_executeOnce()` documents that a previous
+`while (true)` never called
 `M1Shield.loop()`, so buttons were dead and only a power cycle escaped. The same shape is
 still live in `CassetteTestSuiteConsole`. Extracting it is worth doing on those grounds
 alone.

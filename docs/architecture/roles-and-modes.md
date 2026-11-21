@@ -18,7 +18,7 @@ driver: **which side of the CPU relationship the harness is playing.**
 | Is a live Z80 present? | Yes, running | No - removed or absent |
 | How the bus is obtained | Request it with `TEST*` | Owned continuously; nothing to negotiate with |
 | Subject to the TESTMod flaw | **Yes** | **No** |
-| Who refreshes DRAM | Harness while it holds the bus, CPU otherwise | Harness, always |
+| Who refreshes DRAM | Harness while it holds the bus through the library call, CPU otherwise; three paths hold the bus with no refresh ([constraints section 5](../constraints.md#5-who-refreshes-dram-and-when)) | Harness, always |
 | Status | Built, in use today | Not built |
 
 This distinction carries real weight. The TEST\* takeover flaw
@@ -36,7 +36,7 @@ ceiling from every test that already exists.
 | **Expansion Interface, EI detached from the Model I** | Master | EI address decode, FDC registers, RS-232 registers, EI RAM, the real-time clock - all in isolation, with no Model I decode logic to confound results | Anything needing the Model I itself: video, keyboard | Master-mode core, **plus the EI's own power supply** - not software only, see below |
 | **Loop-through**, EI Rev C (`J3`) | Peripheral | Whatever the edge connector tests, but through the EI - useful for isolating an EI fault from a mainboard fault | Nothing extra | Rev C's `J3` carries the full bus unbuffered. Needs a cable, not new firmware |
 | **Loop-through**, EI Rev D (`J3`) | **Observe only** | Passive observation of D0-D7 and the unbuffered control lines | **Taking the bus at all.** See the hazard note below | Needs a cable **and** a capability block |
-| **Serial, bus side** (ports 0xE8-0xEB) | Peripheral | TR-1602 UART status, sense switches, baud selection, RX data | Anything at RS-232 line level | Available today and unused. `Model1::readIO`/`writeIO` are implemented but called nowhere in the app |
+| **Serial, bus side** (ports 0xE8-0xEB) | Peripheral | TR-1602 UART status, sense switches, baud selection, RX data | Anything at RS-232 line level | Available today and unused. `Model1::readIO`/`writeIO` have only ever been exercised on port 0xFF, through the library's `Cassette` class; ports 0xE8-0xEB are untouched |
 | **Serial, wire side** (DB25) | Not on the bus at all | End-to-end loopback through the real UART and its line drivers | Nothing, but 5 V logic cannot touch RS-232 +/-12 V directly | Needs a level shifter - **or** sidestep it entirely with an off-the-shelf DB25 loopback plug and stay on the register side |
 | **Disk connector** (FDC ribbon) | Drive emulation | Nothing with current hardware | Everything, for now | **Out of scope.** Real-time INDEX, STEP, TRACK00, and WRITE-GATE emulation at ~300 RPM is a Gotek/FlashFloppy-class problem - a separate future unit, not an extension of the M1Shield |
 
@@ -107,11 +107,11 @@ in the UI.
 
 **Correction.** An earlier revision of this document said the role would be "persisted like
 board revision already is in `GlobalsClass`". That is false: `boardRevision` is a plain RAM
-member reset to `UNKNOWN` on every power-up (`globals.cpp:9`), and there is **no EEPROM use
+member reset to `UNKNOWN` on every power-up (the `GlobalsClass` constructor), and there is **no EEPROM use
 anywhere in the application or the library**. Role persistence would be the first, with no
 existing pattern to copy. See the next section.
 
-Note that `detectBoardRevision()` (`screens/HardwareDetectionConsole.cpp:60-72`) is still
+Note that `HardwareDetectionConsole::detectBoardRevision()` is still
 a stub that always reports `UNKNOWN`. Board revision and harness role are independent
 axes and should not be conflated.
 
@@ -249,7 +249,9 @@ machines is a substantially harder problem for no gain.
 
 Two planes, because one transport cannot serve both needs.
 
-**Control plane: I2C on pins 20/21.** Free, and `Wire` is already linked into the build
+**Control plane: I2C on pins 20/21.** Free with an SPI display; an I2C OLED build already
+uses the bus at address `0x3C`, so unit addresses must avoid it. `Wire` is compiled in
+through Adafruit BusIO
 (see [constraints.md](../constraints.md#6-there-is-no-spare-hardware-uart)). Multi-drop,
 addressable, short wiring. Addresses assigned from a small reserved block via a menu and
 persisted in EEPROM, so no jumpers are needed.
@@ -276,11 +278,13 @@ by observing a shared reality rather than by one unit telling the other what to 
 `CR1`/`CR2` are **not** available as a sync strobe. They are the cassette remote
 motor-control lines, already used by `CassetteTestSuiteConsole` and needed by program
 injection (see [constraints.md](../constraints.md#12-the-two-cassette-apis-are-electrically-disjoint)).
-If a dedicated hardware strobe is later required, use one of the genuinely free pins
-(17 or 53).
+If a dedicated hardware strobe is later required, use pin 7, or pin 53 as an output only -
+pin 53 is the SPI `SS` pin and pin 17 is not free at all (see
+[constraints.md](../constraints.md#6-there-is-no-spare-hardware-uart)).
 
 Rejected transports, for the record: hardware UART (none spare); `SoftwareSerial`
-(blocking, imprecise, and only pin 53 has a pin-change interrupt); SPI (already shared
+(blocking, imprecise, and the one free pin with a pin-change interrupt, 53, is the SPI `SS`
+pin and cannot be an input); SPI (already shared
 between TFT and SD, and AVR slave mode is awkward here); wireless (right answer for
 physically separated units later, but needs new hardware and blocks nothing now).
 

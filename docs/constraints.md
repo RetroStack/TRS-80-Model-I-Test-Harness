@@ -18,14 +18,21 @@ right, and something else breaks. Read this before designing anything new.
 - [8. The library PinMapping.md is stale and wrong](#8-the-library-pinmappingmd-is-stale-and-wrong)
 - [9. -flto is load-bearing](#9--flto-is-load-bearing)
 - [10. "No malloc" is already false](#10-no-malloc-is-already-false)
-- [11. New .cpp files must be registered twice](#11-new-cpp-files-must-be-registered-twice)
+- [11. New screen .cpp files must be added to arduino_ide_includes.h](#11-new-screen-cpp-files-must-be-added-to-arduino_ide_includesh)
 - [12. The two cassette APIs are electrically disjoint](#12-the-two-cassette-apis-are-electrically-disjoint)
 - [13. Things that simply are not reachable](#13-things-that-simply-are-not-reachable)
+- [13a. Expected aliasing, which is not a fault](#13a-expected-aliasing-which-is-not-a-fault)
 - [14. Writing 0x37EC issues a floppy command](#14-writing-0x37ec-issues-a-floppy-command---it-is-not-a-register-write)
 - [15. Reading 0x37E0 has a side effect](#15-reading-0x37e0-has-a-side-effect)
 - [16. readIO() has no settle delay](#16-readio-has-no-settle-delay)
 - [17. asmWait() truncates above 255](#17-asmwait-truncates-above-255)
 - [18. The harness destroys the target's software state](#18-the-harness-destroys-the-targets-software-state)
+- [19. Rev A main boards keep driving RAS\*, CAS\* and MUX under TEST\*](#19-rev-a-main-boards-keep-driving-ras-cas-and-mux-under-test)
+- [20. A read where nothing responds echoes the last byte written](#20-a-read-where-nothing-responds-echoes-the-last-byte-written)
+- [21. Edge connector pin 39 is not the same on every board](#21-edge-connector-pin-39-is-not-the-same-on-every-board)
+- [22. INT\*, WAIT\* and TEST\* are shared lines with pull-ups](#22-int-wait-and-test-are-shared-lines-with-pull-ups)
+- [23. The Expansion Interface is not a transparent extension of the bus](#23-the-expansion-interface-is-not-a-transparent-extension-of-the-bus)
+- [Where the hardware facts come from](#where-the-hardware-facts-come-from)
 
 ## 1. The TEST\* bus-takeover flaw
 
@@ -37,6 +44,10 @@ The Model I has a documented hardware design flaw here, described in the library
 BUSACK**. The CPU may be mid-instruction when the buffers switch. The library's own
 measurement: takeover works in roughly 70-80% of attempts; in the remainder the machine
 can corrupt memory or crash.
+
+The netlists confirm the mechanism on every main-board revision: `TEST*` goes straight to
+the Z80's `BUSRQ*` pin and, through an inverter, disables the address, control and data
+buffers at once. `BUSACK*` is not connected to anything.
 
 **Why this dominates the architecture.** A single interactive test is one roll of that
 dice, which a human can simply retry. An unattended run of N bus-taking tests is not:
@@ -61,14 +72,20 @@ test after it.
 
 ## 2. DRAM refresh margin is about 20 percent
 
-While the harness holds the bus, the CPU is not refreshing DRAM - the harness is, from
-`ISR(TIMER2_COMPA_vect)`.
+While the harness holds the bus through `Model1.activateTestSignal()`, the CPU is not
+refreshing DRAM - the harness is, from `ISR(TIMER2_COMPA_vect)`. (Not every bus hold goes
+through that call; section 5 lists the ones that run with no refresh at all.)
 
-`M1TestHarness.ino:81` sets `OCR2A = 200` deliberately. Per the sizing comment at
-`M1TestHarness.ino:65-80`: 128 rows at 201 ticks of 62.5 ns is a **1.61 ms** full sweep,
-against a DRAM retention spec of **2 ms**. That is roughly **400 us (20%) of slack**,
-traded down from the library default (`CTC_TRIGGER = 89`) which would cost 79% of the
-CPU instead of 35%.
+`setup()` in `M1TestHarness.ino` sets `OCR2A = 200` deliberately. Per the sizing comment
+there: 128 rows at 201 ticks of 62.5 ns is a **1.61 ms** full sweep, against a DRAM
+retention spec of **2 ms**. That is roughly **400 us (20%) of slack**, traded down from the
+library default (`CTC_TRIGGER = 89`) which would cost 79% of the CPU instead of 35%.
+
+This setting is **not conservative**. The library's own sizing comment calls `OCR2A = 124`
+(a 1.0 ms sweep) the minimum needed; 200 refreshes about 60% slower than that target and
+relies on the 2 ms figure instead. `OCR2A` of about 249 is the 2.0 ms limit - do not raise
+it. The 20% margin is calculated, not measured, and the 2 ms figure is the usual 4116
+datasheet value; nothing in the hardware reference states it.
 
 **Anything that blocks interrupts for longer than that slack risks silent DRAM
 corruption on the target machine** - not on the Arduino, on the machine under test.
@@ -80,7 +97,8 @@ Budget against the ~400 us of slack, never against the raw 2 ms.
 ## 3. Pin 10 is OC2A and will silently reprogram refresh
 
 Timer 2 output-compare A is Mega pin 10, which is also the blue channel of the shield's
-RGB LED. This is documented in full at `M1TestHarness.ino:98-108`.
+RGB LED. This is documented in full in the comment above `ISR(TIMER2_COMPA_vect)` in
+`M1TestHarness.ino`.
 
 `M1Shield::setLEDColor(r, g, b)` calls `analogWrite()` on that pin. **Any value other
 than 0 or 255 writes `OCR2A` and silently changes the DRAM refresh period.**
@@ -88,6 +106,9 @@ than 0 or 255 writes `OCR2A` and silently changes the DRAM refresh period.**
 Current call sites are safe only by accident: they all use the `LEDColor` enum overload,
 whose cases only ever pass 0 or 255, and `analogWrite` short-circuits those to
 `digitalWrite` without touching the timer.
+
+The red and green channels are no safer: they sit on Timer 1 outputs (pins 11 and 12), so
+an intermediate value there reprograms Timer 1.
 
 **Rule: never call `setLEDColor` with an intermediate channel value.** A new test using
 the LED for progress or intensity feedback would break refresh with no visible symptom
@@ -100,8 +121,8 @@ default, undoing the value set in `setup()`.
 
 The codebase already works around this in two places, both with explanatory comments:
 
-- `M1TestHarness/screens/DiagnosticConsole.cpp:44-58`
-- `M1TestHarness/screens/advanced/AdvancedSignalController.cpp:58-69`
+- `DiagnosticConsole::close()`
+- `AdvancedSignalController::end()`
 
 Both deliberately call `Model1.begin()` rather than `begin(2)` when restoring the
 library after `Model1.end()`.
@@ -112,19 +133,36 @@ next `activateTestSignal()`.
 
 ## 5. Who refreshes DRAM, and when
 
-This is simpler than it looks and worth stating plainly, because two features depend on
-it:
+Refresh is armed by one thing only, the library call:
 
 - `Model1::begin()` ends with `deactivateMemoryRefresh()` - refresh starts **off**.
-- `activateTestSignal()` arms the refresh ISR (`Model1.cpp:783-787`).
-- `deactivateTestSignal()` disarms it (`Model1.cpp:800-804`).
+- `activateTestSignal()` arms the refresh ISR (library `Model1.cpp`).
+- `deactivateTestSignal()` disarms it.
+- `Model1::end()` disarms it.
 
-So: **the harness refreshes DRAM exactly while it holds the bus, and the CPU refreshes it
-the rest of the time.** There is no window where nobody does.
+So: **while the bus is held through `Model1.activateTestSignal()`, the harness refreshes
+DRAM, and with `TEST*` released the CPU does.**
 
-The useful corollary: any feature that runs with `TEST*` released - cassette replay, the
-Z80 exerciser - has no refresh ISR running, therefore no ISR jitter to fight and no decay
-risk, because the live Z80 is refreshing through its normal instruction fetch.
+**Correction.** An earlier revision said "there is no window where nobody does". That is
+false. Code that asserts `TEST*` with the raw `Model1LowLevel::writeTEST(LOW)` gets no
+refresh, and three paths do exactly that or switch refresh off on purpose:
+
+| Path | How it holds the bus | For how long |
+| --- | --- | --- |
+| `DiagnosticConsole` | `open()` calls `Model1.end()`; `_executeOnce()` asserts `TEST*` raw | The whole bus check, including up to three 5 s waits for the reset button. **Runs at every boot.** |
+| `AdvancedSignalController` | `begin()` calls `Model1.end()`; `setTestSignalActive()` asserts `TEST*` raw | As long as the operator leaves the test signal on |
+| `CassetteSongPlayerMenu` | Library call, then refresh disarmed deliberately so the ISR does not disturb note timing | One whole song, up to about three minutes |
+
+In all three the target's DRAM decays. That is acceptable only because section 18 already
+holds: nothing the harness does preserves the target's memory. It does mean a program in the
+Model I never survives harness power-up, because the boot diagnostic alone is long enough.
+
+**Rule: a new raw `TEST*` hold must be listed here with its reason.** Everything else goes
+through the library call.
+
+The useful corollary still stands: any feature that runs with `TEST*` released - cassette
+replay, the Z80 exerciser - has no refresh ISR running, therefore no ISR jitter to fight and
+no decay risk, because the live Z80 is refreshing through its normal instruction fetch.
 
 ## 6. There is no spare hardware UART
 
@@ -141,9 +179,25 @@ The Mega's three spare UARTs are all consumed by bus signals. From
 
 Only `Serial` (USB, pins 0/1) is available, and it is used for logging at 115200 baud.
 
-Free pins are **7, 17, 20 (SDA), 21 (SCL), 53**. Of these only pin 53 has a
-pin-change interrupt, which effectively rules out `SoftwareSerial` receive elsewhere.
-I2C is free and `Wire` is already linked into the build.
+Free pins are **7, 20 (SDA), 21 (SCL), 53**, each with a condition:
+
+- **Pin 53 is the AVR's hardware SPI `SS` pin. Use it as an output only.** The display and
+  the SD card run the Mega as SPI master. If `SS` is an input and is pulled low, the AVR
+  drops out of master mode and both stop working. An earlier revision recommended pin 53
+  as an input because it is the only free pin with a pin-change interrupt; do not do that.
+- **Pins 20 and 21 are free only with an SPI display.** They are the I2C bus, and the
+  selectable SH1106 OLED (and the SSD1306 in its I2C variant) sits on it at address `0x3C`.
+  They also carry the external interrupts INT1 and INT0, which makes them the better
+  choice for an edge-triggered input when no I2C display is fitted.
+- Pin 7 has no interrupt; it can only be polled.
+
+**Correction: Mega pin 17 is NOT free.** Earlier revisions listed it. On the shield it is the
+`DETECT_5V` net, routed to `J1` pad 40 and from there to Model I edge pin 39 - which is +5 V
+on Rev A, D and E and ground on Rev G and the Japanese boards (section 21). **Configured as
+an output it shorts to one rail or the other.** It may only ever be an input. As an input it
+is a Model I power indicator on Rev A/D/E and reads low on Rev G whatever the machine does.
+
+`Wire` is compiled in through Adafruit BusIO but is used only by an I2C display build.
 
 **Correction: Mega pins 5 and 6 are NOT free - they are tied to the Model I's ground.**
 An earlier revision of this document listed them as free. The shield schematic labels them
@@ -164,7 +218,8 @@ them, and do not treat a label containing "UNUSED" as evidence that a pin is ava
 ## 7. SPI is shared between the display and the SD card
 
 Hardware SPI (pins 50 MISO / 51 MOSI / 52 SCK) drives both the TFT and the SD card, with
-separate chip selects only (TFT CS on pin 9, SD CS on pin 49).
+separate chip selects only (TFT CS on pin 9, SD CS on pin 49). Pin 53, the AVR's own `SS`,
+must stay an output for this to work at all (section 6).
 
 **A screen redraw serialises against an SD read.** Any feature that streams from SD while
 updating the display - progress bars during a file load, most obviously - must account
@@ -225,7 +280,7 @@ non-compacting allocator with 8 KB of SRAM. Budget for fragmentation and measure
 heap across long sessions with many menu re-entries. Do not claim the feature is
 allocation-free.
 
-## 11. New .cpp files must be registered twice
+## 11. New screen .cpp files must be added to arduino_ide_includes.h
 
 The project builds two ways over one source tree:
 
@@ -233,9 +288,16 @@ The project builds two ways over one source tree:
   `.cpp` into a **single translation unit** via `arduino_ide_includes.h`.
 - **PlatformIO** compiles each `.cpp` separately via `build_src_filter`.
 
-CI builds both. **A new `.cpp` that is not added to `arduino_ide_includes.h` gives a
-clean PlatformIO build and an undefined-reference link failure for Arduino IDE users
-only.**
+CI builds both. **A new `.cpp` under `screens/` that is not added to
+`arduino_ide_includes.h` gives a clean PlatformIO build and an undefined-reference link
+failure for Arduino IDE users only.** PlatformIO needs no registration: its
+`build_src_filter` glob picks the file up.
+
+The opposite rule holds for a `.cpp` placed next to the `.ino` (as `globals.cpp` is): the
+Arduino IDE compiles every source file in the sketch folder on its own, so such a file must
+**not** be listed in `arduino_ide_includes.h`, or everything in it is defined twice.
+
+`scripts/check.sh` checks both halves of this rule.
 
 Because the IDE merges translation units, file-scope names (statics, macros) must also be
 globally unique across all screens. Prefer an anonymous namespace for screen-local
@@ -259,9 +321,19 @@ threshold `digitalWrite`. For a cassette input, which is a zero-crossing compara
 is an acceptable match rather than a limitation - but it does mean no analog shaping is
 available despite the `uint8_t value` signature.
 
-`CR1`/`CR2` (pins 43/42) are the cassette remote motor-control lines. They are already
-used extensively by `CassetteTestSuiteConsole` and are needed by injection. **They are
-not available to be repurposed** as, for example, an inter-unit sync strobe.
+`CR1`/`CR2` (pins 43/42) connect to the two contacts of the Model I's cassette motor relay.
+They do not control the motor - the relay is switched by port `0xFF` bit 2 - they are the
+relay's contact pair, floating on the Model I side, with no series resistor on the shield.
+The harness can only *sense* whether the relay is closed.
+
+**Never configure both as outputs.** With the relay closed the two Mega pins are shorted
+together; at opposite levels that is a direct pin-to-pin short, and the library header says
+so (`M1Shield.h`: "Incorrect usage can damage your Arduino"). The safe way to sense the
+relay is one pin driven LOW and the other an input with its pull-up on, read after about
+20 ms (there is a capacitor across the contacts): LOW means the relay is closed.
+
+They are already used by `CassetteTestSuiteConsole` and are needed by injection. **They
+are not available to be repurposed** as, for example, an inter-unit sync strobe.
 
 ## 13. Things that simply are not reachable
 
@@ -282,7 +354,7 @@ Recorded so they are not re-proposed:
   anything that needs a command entered on the machine.
 - **`NMI` is not in the pin set**, and its vector (0x0066) is in ROM regardless.
 
-## Expected aliasing, which is not a fault
+## 13a. Expected aliasing, which is not a fault
 
 For anyone writing address-decode tests: the keyboard region is **intentionally shadowed
 three times**. `Model1.cpp:132` documents it - "memory space is shadowed from 0x3900 to
@@ -299,6 +371,11 @@ at block level either, `0x37E0`, `0x37E1`, `0x37E2` and `0x37E3` are the same re
 so reading *any* of them has the side effect in section 15 below. See
 [reference/expansion-interface.md](reference/expansion-interface.md).
 
+The mirror is a mirror of *everything* in the block, so it is not a harmless range:
+`0x37FC-0x37FF` is the floppy controller again (section 14 applies to `0x37FC` exactly as
+it does to `0x37EC`), `0x37F8-0x37FB` is the printer latch and `0x37F4-0x37F7` the cassette
+select.
+
 ## 14. Writing 0x37EC issues a floppy command - it is not a register write
 
 **This one can destroy a disk.** `0x37EC` is the WD1771's command register. A walking-ones
@@ -306,8 +383,17 @@ or walking-zeros pattern written across it does not test a latch; it issues a se
 real commands - Restore, Seek, Read Sector, Write Sector, and at `0xF0` **Write Track**,
 which formats the disk in the drive.
 
+**The write strobe is not edge-qualified.** In the Expansion Interface the controller's
+write-enable is pure address decode gated by `WR*` (and `RAS*`): with `WR*` held low, the
+address alone produces the strobe, and the controller latches when the address leaves the
+group. A tool that holds `WR*` asserted while an address counter runs therefore issues a
+command every time it passes `0x37EC` or its mirror `0x37FC`. The same sweep loads the
+printer latch (`0x37E8`) and selects drives and starts their motors (`0x37E0`).
+
 Rules, not suggestions:
 
+- **Never present `0x37E0-0x37FF` on the address bus while `WR*` is asserted** unless the
+  write is one specific, intended register access.
 - **Never include a write to 0x37EC in a register walk.** Walk `0x37ED` (track),
   `0x37EE` (sector) and `0x37EF` (data) instead - those are plain registers.
 - The only command the suite may issue unconditionally is **Force Interrupt (0xD0)**,
@@ -320,12 +406,20 @@ Rules, not suggestions:
 On the Expansion Interface, reading `0x37E0` **clears the real-time-clock interrupt
 latch**. The read's rising edge clocks the second flip-flop with D tied low.
 
+The read returns the timer latch on D7 and the floppy controller's interrupt request on
+D6; D5-D0 are not driven. An idle read is therefore `0x3F` and a pending tick `0xBF`, not
+`0x00`/`0x80`.
+
 Consequences for test design:
 
 - **The 40 Hz tick rate cannot be measured by polling 0x37E0** - every poll clears the
   thing being measured. Observe `INT*` directly instead.
-- Because A0/A1/A4 are not decoded (section 13 above), `0x37E1`, `0x37E2`, `0x37E3` and the
-  `0x37F0` mirrors clear it too.
+- Because A0/A1/A4 are not decoded (section 13a above), `0x37E1`, `0x37E2`, `0x37E3` and
+  `0x37F0-0x37F3` clear it too.
+- **With an Expansion Interface attached, `INT*` reads LOW whenever the harness holds the
+  bus for more than 25 ms.** The clock sets its latch every 25 ms, only a read of `0x37E0`
+  clears it, and while `TEST*` is held nobody reads it. `INT*` LOW is then the normal
+  state, not a stuck line.
 - The floppy controller's interrupt is wired-OR onto the same `INT*` line, so a stuck FDC
   interrupt makes any RTC measurement meaningless. Clear the FDC first.
 
@@ -335,9 +429,21 @@ Consequences for test design:
 **immediately**, while `readMemory()` waits `asmWait(3)` (772 ns) at the same point
 (`Model1.cpp:323`). At 16 MHz the read happens within roughly 125 ns of `IN*` going low.
 
-No screen in the application has ever called `readIO`/`writeIO`, so this is unproven code
-on the critical path for all RS-232 and port work. **A perfectly good board can look dead.**
-Verify the settle timing before concluding a port test failure is a hardware fault.
+**Correction.** An earlier revision said no screen has ever called `readIO`/`writeIO`. No
+screen calls them *directly*, but the library's `Cassette` class does, on port `0xFF`:
+every `Cassette` getter reads the port and every setter writes it. So `VideoMenu` reads
+port `0xFF` each time it opens (the 32/64 column state), `VideoMenu` and `CassetteMenu`
+write it on every toggle, and the song player writes it thousands of times per song. No
+other port has ever been read or written; `0xE8-0xEB` are untouched.
+
+The unsettled read is therefore already in use: it is what `VideoMenu` shows as "64/32
+chars". That makes the menu the cheapest place to settle the timing question before any
+RS-232 work depends on it. For reference, the bit the menu depends on is D6 of port
+`0xFF`, which reads 1 in 64-column mode - the inverse of the bit 3 that was written.
+
+For every other port this is unproven code on the critical path. **A perfectly good board
+can look dead.** Verify the settle timing before concluding a port test failure is a
+hardware fault.
 
 Related and harmless, but worth recording so nobody debugs it later:
 `Model1::writeIO()` calls `_addressBus.writeMemoryAddress()` rather than `writeIOAddress()`.
@@ -360,6 +466,8 @@ Taking the bus does not preserve what the machine was doing, and the harness has
 put it back:
 
 - Memory tests overwrite RAM by design.
+- The boot diagnostic holds the bus for seconds with no DRAM refresh (section 5), so DRAM
+  contents decay at every harness power-up even if no test is ever started.
 - Expansion Interface tests clock the drive-select latch, fire printer strobes, and clear
   RTC interrupts.
 - `SYS_RES*` is read-only (section 13), so **the harness cannot even reset the machine** to a
@@ -370,3 +478,86 @@ state and the operator should power-cycle afterwards. No test may claim to be
 non-destructive to running software. The corollary for validity checking is that the useful
 canary is a **takeover-validity** check against unchanging ROM, not an attempt to preserve
 target RAM.
+
+## 19. Rev A main boards keep driving RAS\*, CAS\* and MUX under TEST\*
+
+On Rev D, E and G main boards, `TEST*` also disables the buffer (`Z72`) that drives `RAS*`,
+`CAS*` and `MUX` onto the expansion connector, so those three lines float and the harness can
+drive them. That is what every harness memory access relies on.
+
+**On Rev A that buffer's enable pin is tied to ground.** `RAS*`, `CAS*`, `MUX` and the CPU
+clock keep being driven by the main board while `TEST*` is held. A harness that drives the
+same lines fights the main board's buffer on every memory access.
+
+This is read from the Rev A netlist, not measured. Until it has been checked on a real Rev A
+board, treat harness memory access on Rev A as unverified and potentially harmful to the
+buffer and to the Mega's pins. The firmware cannot detect the board revision; the operator's
+revision setting is the only place to act on this.
+
+## 20. A read where nothing responds echoes the last byte written
+
+US main boards have **no pull-ups on the data bus** (the Japanese boards have a 4.7k pack).
+With `TEST*` asserted, a read from an address where no device responds leaves D0-D7 undriven.
+
+What the harness then reads is not random and not `0xFF`: the library switches the Mega's
+data port to input without clearing its output latch, so the AVR's internal pull-ups stay on
+for exactly the bits that were 1 in **the last byte the harness wrote**. An unmapped read
+tends to return that byte.
+
+**Rule: never test for the presence of memory by writing a value and reading the same value
+back from the same address.** An empty socket passes. Write to two addresses with different
+values and read the *first* one back (as `detectDRAMSize()` does with `0xAA`/`0x55`), or
+write a second, different value elsewhere before reading. For the same reason the checksum of
+an unpopulated ROM range is not a fixed value.
+
+## 21. Edge connector pin 39 is not the same on every board
+
+Expansion edge connector pin 39 is **+5 V on Rev A, D and E** and **ground on Rev G and the
+Japanese boards**. Never use it as a supply or as a reference without knowing the revision.
+
+The shield wires it to Mega pin 17 (`DETECT_5V`, `J1` pad 40). The library does not use that
+pin. It must stay an input (section 6); read as an input it tells whether a Rev A/D/E machine
+is powered, and tells nothing on Rev G or a Japanese board.
+
+## 22. INT\*, WAIT\* and TEST\* are shared lines with pull-ups
+
+On every main-board revision `INT*`, `WAIT*` and `TEST*` each have a 4.7k pull-up to +5 V
+(`R50`, `R51`, `R58` on the US boards). The main board only *receives* them. The Expansion
+Interface drives `INT*` low through open-collector outputs, for its clock and for the floppy
+controller, and passes `WAIT*` and `TEST*` straight through.
+
+They are therefore open-drain lines: a device asserts by pulling low and releases by letting
+go. **The library does not treat them that way** - it drives all three push-pull HIGH when
+idle. On `INT*` that fights the Expansion Interface whenever it has an interrupt pending,
+which with `TEST*` held is almost always (section 15).
+
+**Rule: the harness releases `INT*` and `WAIT*` to input whenever it is not asserting them,
+and asserts them only by driving LOW.** The library re-drives them HIGH in `Model1::begin()`
+and nowhere else, so the release has to follow every `begin()`. `TEST*` has no second driver
+on the main board or in the Expansion Interface, so its push-pull idle level contends only
+with a faulty line.
+
+The control strobes `RD*`, `WR*`, `IN*` and `OUT*` are the opposite case: with `TEST*`
+asserted they are not driven and have no pull-up, so the harness must hold them HIGH itself
+whenever they are idle.
+
+## 23. The Expansion Interface is not a transparent extension of the bus
+
+- **Its decode works only while `RAS*` is low**, like the main board's. It ignores the bus
+  `CAS*` and `MUX` lines.
+- **The harness cannot work from the Expansion Interface's own expansion connector (`J3`) on
+  Rev D.** `RAS*` is not connected there and its address pins are buffer *outputs*, so a
+  harness plugged into `J3` cannot address anything in the Expansion Interface.
+- **Reads have side effects there too.** A read of `0x37E0` acknowledges the clock interrupt
+  (section 15); a read of `0x37EC` or `0x37FC` clears the floppy controller's interrupt
+  request. A read sweep across the block changes what `INT*` shows afterwards.
+
+## Where the hardware facts come from
+
+Sections 1, 13a, 14, 15 and 19 to 23 state facts about the Model I and the Expansion
+Interface that were read from RetroStack's `TRS80_M1_Info` reference: its netlists of the
+Rev A, D, E, G and Japanese main boards and of the Expansion Interface Rev D
+(`netlists/*.md`), and its `docs/video.md`, `docs/cassette.md` and
+`docs/schematics-model-1-ei-rev-d.md`. Several were also run on the RetroStack Model I
+emulator, which is built from the same schematics and so corroborates them rather than
+proving them. Where a statement has not been observed on real hardware, the section says so.

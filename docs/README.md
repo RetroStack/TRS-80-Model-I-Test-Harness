@@ -16,7 +16,7 @@ That structure cannot express three things we want:
 
 All three are blocked by the same missing abstraction: there is no first-class notion
 of "a test" that exists independently of the screen that draws it. `struct
-TestSuiteResult` in `M1TestHarness/screens/RAMTestSuiteConsole.h:11` is the fossil of
+TestSuiteResult` in `M1TestHarness/screens/RAMTestSuiteConsole.h` is the fossil of
 an earlier attempt - it is declared and never instantiated, because there is nowhere
 for a result to go once a screen closes.
 
@@ -73,11 +73,15 @@ failing-bit-to-IC mapping (`RAMTestSuiteConsole`, reused by DRAM and VRAM), ROM
 checksums and identification, a full 64x16 video mirror, a keyboard matrix tester,
 content viewers, and a manual signal generator plus oscilloscope.
 
-**What does not exist.** Any cross-subsystem result, any run-all, any port I/O in the
-application (`Model1::readIO`/`writeIO` are implemented but called nowhere), any
-Expansion Interface support, any SD card use, any CAS or CMD parsing, and any FDC code.
+**What does not exist.** Any cross-subsystem result, any run-all, any port I/O beyond port
+`0xFF` (the library's `Cassette` class reads and writes it through `Model1::readIO`/
+`writeIO` for the video and cassette menus and the song player; no screen calls those two
+directly and no other port has ever been touched), any Expansion Interface support, any SD
+card use, any CAS or CMD parsing, and any FDC code.
 
-**Known-dormant code.** The cassette test suite is complete but hard-disabled in its
-menu. `verifyUnifiedCrosstalk()` is implemented but commented out at its call site. The
+**Known-dormant code.** The cassette test suite is scaffolded and disabled in its menu: its
+steps exercise CR1/CR2 and the cassette pins but never evaluate a reading, so every step
+prints OK. It needs pass/fail criteria and a safe CR1/CR2 sequence (constraints section 12)
+before it is enabled. `verifyUnifiedCrosstalk()` is implemented but commented out at its call site. The
 `include/` tree is dead and not compiled - but it holds the only RS-232 register decode
 in the repository, which is worth porting rather than deleting.

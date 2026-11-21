@@ -73,7 +73,7 @@ A7, A8, A9, A10, A12, A13) feeds the second half of `Z40` (with `A1` = A11), who
 A0-A2 also reach `J10`, so the RS-232 card can decode its own registers.
 
 An aliasing test must encode this map, exactly as it must for the keyboard's 3x shadow -
-see [../constraints.md](../constraints.md#expected-aliasing-which-is-not-a-fault).
+see [../constraints.md](../constraints.md#13a-expected-aliasing-which-is-not-a-fault).
 
 ## Expansion RAM
 

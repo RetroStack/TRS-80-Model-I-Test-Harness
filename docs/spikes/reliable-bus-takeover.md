@@ -175,8 +175,11 @@ acceptance test.
 A clip lead from `Z40` pin 23 to a free Arduino pin, so the harness can see when the CPU
 actually released the bus.
 
-- **Use Mega pin 53.** It is genuinely free and the only free pin with a pin-change
-  interrupt (PCINT0), which is what a timed "wait for BUSAK" needs. Pin 7 is the fallback.
+- **Use Mega pin 20 or 21** (external interrupts INT1/INT0) when no I2C display is fitted;
+  that gives the edge interrupt a timed "wait for BUSAK" needs. Otherwise poll pin 7.
+  **Do not use pin 53**, although an earlier revision recommended it: it is the AVR's SPI
+  `SS` pin, BUSAK is active-low, and an `SS` input pulled low takes the display and SD card
+  off the bus.
   **Do not use pins 5 or 6** - they are tied to ground; see
   [constraints.md section 6](../constraints.md#6-there-is-no-spare-hardware-uart).
 - **This is instrumentation, not mitigation.** The corruption happens at assertion;

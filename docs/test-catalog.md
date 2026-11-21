@@ -56,9 +56,10 @@ be the basis for the boundary walk rather than fresh constants.
 > The table below is the index; the designs are authoritative.
 
 The gap this fills: there is currently **no EI code anywhere in the repository.** Also
-note that `Model1::readIO`/`writeIO` are implemented but called nowhere in the
-application, so the port-access path needs bring-up verification before the RS-232 work
-depends on it.
+note that `Model1::readIO`/`writeIO` have only ever been exercised on port `0xFF`, through
+the library's `Cassette` class, so the port-access path needs bring-up verification before
+the RS-232 work depends on it. The video menu's 32/64 read-back is the existing path to
+verify it on first.
 
 Three things learned while designing these that change how the table should be read:
 

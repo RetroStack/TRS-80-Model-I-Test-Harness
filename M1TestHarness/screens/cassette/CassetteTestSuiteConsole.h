@@ -3,6 +3,14 @@
 
 #include <ConsoleScreen.h>
 
+// Cassette interface test suite. WORK IN PROGRESS - disabled in CassetteMenu.
+//
+// The steps exercise the cassette remote lines (CR1/CR2) and the cassette
+// input and output pins, but none of them evaluates what it reads: every
+// step prints OK. Before it is enabled it needs pass/fail criteria for each
+// reading, and a CR1/CR2 sequence that never has both lines configured as
+// outputs (they are the two contacts of the motor relay; see
+// docs/constraints.md, section 12).
 class CassetteTestSuiteConsole : public ConsoleScreen {
  public:
   CassetteTestSuiteConsole();

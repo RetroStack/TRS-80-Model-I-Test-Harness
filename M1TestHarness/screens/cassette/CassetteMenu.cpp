@@ -94,9 +94,11 @@ void CassetteMenu::toggleRemote() {
 
 bool CassetteMenu::_isMenuItemEnabled(uint8_t index) const {
   switch (index) {
-    case 0:          // Test Suite
-                     // TODO: Work in progress
-      return false;  // Test Suite is permanently disabled
+    case 0:  // Test Suite
+      // Disabled until the suite judges what it measures. Today its steps
+      // record readings and print OK regardless. A feature to complete, not
+      // to remove; see the class comment in CassetteTestSuiteConsole.h.
+      return false;
     default:
       return true;
   }

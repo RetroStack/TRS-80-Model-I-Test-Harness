@@ -1,6 +1,14 @@
-// Arduino IDE helper file to ensure all screen .cpp files are compiled
-// This file should only be used when compiling with Arduino IDE
-// PlatformIO doesn't need this as it handles subdirectories automatically
+// Arduino IDE helper file to ensure all screen .cpp files are compiled.
+//
+// The Arduino IDE compiles the sketch folder but not its subfolders, so every
+// .cpp under screens/ is pulled into the sketch's translation unit here.
+// PlatformIO does not use this file: the build_src_filter in platformio.ini
+// compiles those sources one by one.
+//
+// Rule: every new .cpp under screens/ must be added below. A .cpp next to the
+// .ino (such as globals.cpp) must NOT be added: the IDE already compiles it on
+// its own, and listing it here would define everything in it twice.
+// scripts/check.sh verifies both.
 
 #ifdef ARDUINO_IDE_COMPILATION
 
