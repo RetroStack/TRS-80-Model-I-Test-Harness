@@ -1,276 +1,153 @@
-# GitHub Copilot Instructions for TRS-80 Model I Test Harness
+# Instructions for AI assistants - TRS-80 Model I Test Harness
 
-## Project Overview
+Firmware for an Arduino Mega 2560 with the RetroStack M1Shield. It takes over the bus of a
+TRS-80 Model I through the expansion connector and tests the machine. It is wired pin to
+pin to forty-year-old hardware: a wrong line of code can damage it.
 
-This is a comprehensive test harness for the TRS-80 Model I computer, built using PlatformIO for Arduino Mega 2560. The project provides hardware-level testing, diagnostics, and emulation capabilities for vintage TRS-80 Model I systems.
+## Read these first
 
-## Architecture & Components
+1. **[docs/constraints.md](../docs/constraints.md) is binding.** What the hardware and the
+   toolchain do not forgive. When this file and that one disagree, that one is right.
+2. **[docs/conventions.md](../docs/conventions.md)**: how screens are written, the words on
+   the display, the format of the serial log.
+3. **[CONTRIBUTING.md](../CONTRIBUTING.md)**: the two build paths and what a change needs.
 
-### Hardware Platform
+Do not restate hardware rules from memory. Look them up there and cite the section.
 
-- **Target**: Arduino Mega 2560
-- **Display**: selectable at compile time in `M1TestHarness.ino` - ST7789/ST7796/ST7735/ILI9341/ILI9325/HX8357 colour panels and SSD1306/SH1106 monochrome OLEDs. Do not assume a fixed geometry; use `_getContentWidth()`/`_getContentHeight()` and `M1Shield.convertColor()`.
-- **Build System**: PlatformIO with Arduino framework
-- **Language**: C++ (Arduino/embedded style)
-
-### Core Modules
-
-- **Model1 Library**: Hardware abstraction layer for TRS-80 Model I
-- **Video System**: Terminal emulation and display management
-- **Memory Testing**: RAM/ROM verification and diagnostic tools
-- **Signal Testing**: Bus signal analysis and crosstalk detection
-- **I/O Port Testing**: Cassette, keyboard, and peripheral interfaces
-- **Test Harness Framework**: Menu-driven diagnostic interface
-
-### File Structure
+## Where things are
 
 ```
-├── platformio.ini              # PlatformIO configuration
-├── M1TestHarness/              # THE APPLICATION - all real code lives here
-│   ├── M1TestHarness.ino       # Entry point: setup(), loop(), refresh ISR
-│   ├── globals.h/.cpp          # Globals singleton (board rev, DRAM size, library objects)
-│   ├── logo.h                  # Boot logo (RLE, PROGMEM)
-│   ├── arduino_ide_includes.h  # Arduino IDE unity-build include list - SEE BELOW
-│   └── screens/                # One class per screen, grouped by subsystem
-│       ├── *.cpp/h             # Top-level screens (MainMenu, DiagnosticConsole, ...)
-│       ├── about/ advanced/ cassette/ dram/ keyboard/ rom/ video/
-├── src/main.cpp                # 9-line PlatformIO shim that includes the .ino
-├── test/                       # Host unit tests (pio test -e native)
-└── scripts/                    # check.sh (project rules), size_check.sh (flash/SRAM budget)
+M1TestHarness/              the application; open M1TestHarness.ino in the Arduino IDE
+  M1TestHarness.ino         setup(), loop(), the DRAM refresh interrupt
+  config.h                  build options (HARNESS_DISPLAY, HARNESS_EXPERIMENTAL, ...)
+  globals.h, globals.cpp    the library objects, the settings, the last results
+  arduino_ide_includes.h    every .cpp under screens/, for the Arduino IDE build
+  *.h                       shared headers; many have no Arduino dependency (see below)
+  screens/                  one class per screen, one folder per main-menu entry
+    common/                 what several entries share: memory viewer, RAM test suite
+src/main.cpp                PlatformIO entry: includes the .ino
+test/test_*/                host tests (pio test -e native); test/support/ is their model
+scripts/                    check.sh (project rules), version.sh, size_check.sh
+docs/                       constraints, conventions, design documents
 ```
 
-### Build system: two paths over one source tree
+The TRS-80 Model I Arduino Library (`Model1`, `M1Shield`, the screen base classes) is a
+separate repository, pinned to one commit. Do not edit it from here and do not assume a
+newer version of it.
 
-- **Arduino IDE** opens `M1TestHarness/M1TestHarness.ino`, which defines
-  `ARDUINO_IDE_COMPILATION` and pulls every screen `.cpp` into a **single translation
-  unit** via `arduino_ide_includes.h`.
-- **PlatformIO** uses `src/main.cpp` (which defines `PLATFORMIO_COMPILATION`, suppressing
-  the above) and compiles each screen `.cpp` as its own translation unit via
-  `build_src_filter`.
+There is no `include/` directory. It held the serial-driven tool this firmware replaced
+and was removed in 1.1.0. Do not recreate it, and do not write code against its APIs
+(`Model1TH`, `TO_LCD`, `MEMORY_PAGE_SIZE`, `parseSignalState`): they do not exist.
 
-**If you add a screen `.cpp`, you MUST add it to `arduino_ide_includes.h`.** Forgetting
-gives a clean PlatformIO build and an undefined-reference link failure for Arduino IDE
-users only. Because the IDE merges translation units, file-scope names (statics, macros)
-must also be globally unique — prefer an anonymous namespace for screen-local helpers.
+## Two build paths, one source tree
 
-There is no `include/` directory. It used to hold the serial-driven tool this firmware
-replaced and was removed in 1.1.0; do not recreate it. Shared headers live next to the
-`.ino` in `M1TestHarness/`.
+- **Arduino IDE**: one translation unit. `arduino_ide_includes.h` includes every `.cpp`
+  under `screens/`.
+- **PlatformIO**: every `.cpp` on its own, warnings as errors (`-Wshadow` included).
 
-## Coding Standards & Conventions
+Consequences (docs/constraints.md, section 11):
 
-### Code Style
+- A new `.cpp` under `screens/` must be added to `arduino_ide_includes.h`. A `.cpp` next
+  to the `.ino` must not be.
+- A file-scope name is visible in every screen compiled after it. Give it a prefix that
+  says whose it is (`SCOPE_`, `KEY_`, `RAM_`). An anonymous namespace does not isolate it.
+- No constant is a macro; use `constexpr`.
+- Include what you use. A missing include can pass the Arduino build and fail PlatformIO.
 
-- **Character Encoding**: ASCII ONLY - No Unicode characters allowed
-- **Indentation**: 2 spaces, no tabs
-- **Line Endings**: Unix (LF)
-- **Function Names**: camelCase
-- **Constants**: UPPER_SNAKE_CASE
-- **Variables**: camelCase
-- **Classes**: PascalCase
+## The rules that damage hardware when broken
 
-### Memory Management
+Each is in docs/constraints.md; the section is in parentheses.
 
-- **Static Allocation Preferred**: Avoid dynamic allocation on Arduino
-- **Buffer Sizes**: Use predefined constants (e.g., MEMORY_PAGE_SIZE = 256)
-- **PROGMEM**: Store large constant data in flash memory
-- **String Literals**: Use F() macro for flash storage: `println(F("Hello"))`
+- **Take the bus through `BusScope`** (`BusScope.h`) and check what `acquire()` returns.
+  When it is false the bus is not yours: show `busRefusedText()` and touch nothing (1, 5).
+- **`Model1.begin(2)` only in `setup()`.** It reprograms the DRAM refresh timer (4).
+- **The LED only through `StatusLed.h`.** The other `setLEDColor` overload can reprogram
+  the refresh timer (3).
+- **Never write `0x37E0`-`0x37FF`.** A write there is a floppy controller command (14).
+  A memory test takes its range through `MemoryMap::checkTestRange()`.
+- **CR1 and CR2 are never both outputs.** They are the two contacts of the motor relay (12).
+- **INT\* and WAIT\* idle as inputs** (`releaseSharedLines()`), never driven HIGH (22).
+- **The harness does not preserve the Model I's memory or program** (18). Do not write
+  "save, test, restore" code: say on the screen that the test overwrites, as the RAM tests
+  do, and show `powerCycleNotice()`.
+- **Presence of memory is never tested by writing a value and reading it back** from the
+  same address: where nothing answers, the bus echoes the last byte written (20).
 
-### Hardware Interaction Patterns
+## Memory: 8 KB for everything
 
-```cpp
-// Model1 library usage
-Model1.readMemory(address);
-Model1.writeMemory(address, value);
-Model1.getState();  // Returns bus state string
+Static data, heap and stack share 8192 bytes; about 2.9 KB are static today.
 
-// Screen output - screens derive from ConsoleScreen/ContentScreen/MenuScreen
-// and inherit Print, so print()/println() write to the screen itself.
-println(F("Message"));                 // to the console screen
-setTextColor(0x07E0, 0x0000);          // RGB565; green on black
+- Strings in flash: `F("...")`, `PROGMEM` tables read with `pgm_read_*`. No `String`.
+- No allocation in code that runs per byte, per line or per frame. Screens are allocated
+  once, with `makeScreen<T>()` (`ScreenFactory.h`), which returns null when there is no
+  room; a null screen leaves the current one in place.
+- A new class with virtual functions costs about 50 bytes of static RAM for its vtable.
+  Say in the commit message what a change adds to static RAM.
+- `Model1.getStateData()` returns the bus as a `uint64_t` without allocating. Do not use
+  `Model1.getState()`: it returns a `malloc`ed string that the caller has to `free()`.
+- A formatted log call needs about 550 bytes of stack for its duration. Log from shallow
+  frames, not from inside a test loop.
 
-// Serial logging goes through the shared logger; use the F-suffixed
-// variants for flash-resident format strings.
-Globals.logger.infoF(F("DRAM size: %d KB"), sizeKB);
+## Screens
+
+Screens derive from the library's `ConsoleScreen`, `ContentScreen` or `MenuScreen`
+(docs/conventions.md, section 1).
+
+- A screen changes to another by returning it from `actionTaken()`. It never calls
+  `M1Shield.setScreen()` on itself; the boot chain's timed forward is in `AutoForward.h`.
+- Work that takes longer than a moment does not run in `actionTaken()`. The handler sets
+  a flag and `loop()` does the work (the RAM tests, the dumps).
+- An override calls its base class: `ConsoleScreen::loop()` first, `close()` of the base
+  last. A screen that sets the LED switches it off in `close()`.
+- Colours are roles from `ConsoleStyle.h`: `setInk(*this, Ink::FAIL)`. No RGB565 literals.
+  They are legible on the monochrome displays as well.
+- Text is handed over whole and broken for the display: `printWrapped(*this, F("..."))`.
+  A verdict is printed with `printVerdict()`, and `M:Back` is `Hint::back()`.
+- Sizes come from `_getContentWidth()` and `_getContentHeight()`. The displays range from
+  128 x 64 monochrome to 480 x 320; below 128 pixels of height there is no footer, no
+  notification and no dialog.
+- A result is a `TestOutcome` (`test_types.h`): PASS, FAIL or INCONCLUSIVE. A test that
+  could not judge is INCONCLUSIVE, never PASS.
+
+## The serial log
+
+`Globals.logger.infoF/warnF/errF(F("Tag: what happened key=value"), ...)`, with `%S` for a
+flash string. Every test writes a START line and exactly one `RESULT` line
+(docs/conventions.md, section 3). `LOG_DEBUG(...)` is compiled in only with
+`HARNESS_DEBUG=1`. Nothing is logged while the bus is held without DRAM refresh.
+
+## Logic goes where it can be tested
+
+Arithmetic, rules and text formatting live in headers without an Arduino dependency
+(`RamTests.h`, `Detection.h`, `MemoryViewer.h`, `CassetteChecks.h`, `BusCanary.h`, ...) and
+have host tests under `test/`. `FlashData.h` stands in for flash access on the host.
+
+- Write the test first, and make it fail for the right reason before the fix.
+- A test checks what the code is for - the fault is found, the healthy machine passes - not
+  that the code runs.
+- A limit that comes from a circuit diagram and not from a measurement is marked as such,
+  and the feature that depends on it goes behind `HARNESS_EXPERIMENTAL`.
+
+## Before a change is done
+
+```sh
+pio run -e mega2560_ci          # PlatformIO, the library at its pinned commit
+pio run -e mega2560_ci_options  # every build option on
+pio test -e native              # host tests
+sh scripts/check.sh             # ASCII, line endings, registration, version, formatting
 ```
 
-There is no `TO_LCD` / `TO_SERIAL` / `TO_BOTH` sink API - do not write one.
+and the Arduino build: `arduino-cli compile --fqbn arduino:avr:mega M1TestHarness`.
 
-### Error Handling
+## Style
 
-- **Defensive Programming**: Always check pointers for NULL
-- **State Validation**: Verify hardware state before operations
-- **Timeout Patterns**: Use millis() for non-blocking timeouts
-- **Error Reporting**: Clear, actionable error messages to user
-
-## Key Technical Concepts
-
-### Signal State Parsing
-
-The system parses hardware state strings in format:
-
-```
-"RD<o>(1),WR<o>(1),ADDR<o o-w>(00111100),DATA<i-r>(00111001)"
-```
-
-- Signal name, direction in angle brackets, value in parentheses
-- Use `parseSignalState()` and `isSignalHigh()` helpers
-
-### Crosstalk Detection
-
-Enhanced crosstalk matrix tracks signal interactions:
-
-```cpp
-struct CrosstalkResult {
-  uint64_t crosstalkMatrix[36];  // Bit matrix for 36 signals
-  uint16_t totalCrosstalkCount;
-  // Detailed source-to-destination mapping
-};
-```
-
-### Memory Testing Patterns
-
-```cpp
-// Memory verification with restore
-uint8_t orig = Model1.readMemory(addr);
-uint8_t test = ~orig;  // Invert pattern
-Model1.writeMemory(addr, test);
-bool ok = (Model1.readMemory(addr) == test);
-Model1.writeMemory(addr, orig);  // Always restore
-```
-
-### Display Management
-
-- **Dual Output**: TFT LCD for user interface, Serial for debugging
-- **Screen Management**: Welcome → Main → Diagnostic screens
-- **Text Formatting**: 80-character width with wrapping
-- **Color Coding**: Use ST77XX color constants
-
-## Common Patterns & Anti-Patterns
-
-### ✅ Do This
-
-```cpp
-// Use static buffers to avoid stack allocation
-static char buffer[128];
-
-// Always restore hardware state after testing
-uint8_t original = Model1.readMemory(addr);
-// ... test code ...
-Model1.writeMemory(addr, original);
-
-// Use F() macro for string literals
-println(F("Status: OK"));
-
-// Check return values and handle errors
-const char* state = Model1.getState();
-if (!state) {
-  println(F("ERROR: Failed to get state"));
-  return;
-}
-```
-
-### ❌ Avoid This
-
-```cpp
-// Don't use dynamic allocation
-char* buffer = malloc(128);  // NO!
-
-// Don't use Unicode characters
-println("Status: ✓");  // NO! ASCII only
-
-// Don't ignore error conditions
-Model1.writeMemory(addr, value);  // Should check if successful
-
-// Don't use naked string literals (wastes RAM)
-println("Hello World");  // Should be F("Hello World")
-```
-
-## Testing & Debugging
-
-### Unit Testing Approach
-
-- **Hardware Mocking**: Use Model1TH namespace for mock implementations
-- **State Verification**: Compare expected vs actual signal states
-- **Memory Patterns**: Use known patterns (0x55, 0xAA, incremental)
-- **Boundary Testing**: Test memory limits and edge cases
-
-### Debug Output
-
-```cpp
-// Debug patterns for development
-#ifdef DEBUG_MODE
-  Globals.logger.infoF(F("Signal state = %s"), signalState);
-#endif
-
-// Production error handling
-if (error) {
-  print(F("ERROR: ")); println(errorMessage);
-  println(F("Press any key to continue..."));
-}
-```
-
-### Signal Analysis
-
-- **Bus State Monitoring**: Real-time signal level display
-- **Crosstalk Detection**: Matrix-based interference analysis
-- **Timing Analysis**: Signal transition monitoring
-- **Protocol Verification**: Memory/IO operation validation
-
-## Integration Guidelines
-
-### Model1 Library Integration
-
-- **State Management**: Use getState() for real-time bus monitoring
-- **Memory Operations**: Prefer readMemory/writeMemory over direct access
-- **Signal Control**: Use library functions for TEST, WAIT, INT signals
-- **Hardware Abstraction**: Don't bypass library for hardware access
-
-### Display Integration
-
-- **Screen Navigation**: Maintain consistent menu structure
-- **User Feedback**: Provide clear progress indicators
-- **Error Display**: User-friendly error messages with recovery options
-- **Status Reporting**: Real-time hardware status updates
-
-### Performance Considerations
-
-- **Minimize Memory Allocation**: Use static/global buffers
-- **Optimize Display Updates**: Batch screen operations when possible
-- **Reduce String Operations**: Minimize dynamic string manipulation
-- **Hardware Access Patterns**: Batch read/write operations efficiently
-
-## Special Considerations
-
-### ASCII-Only Requirement
-
-- **Strict ASCII**: All source files must contain only ASCII characters (0x00-0x7F)
-- **No Unicode**: Replace any Unicode with ASCII equivalents
-- **Character Validation**: Use `grep -P '[^\x00-\x7F]'` to verify compliance
-- **Common Replacements**:
-  - Smart quotes → ASCII quotes `"`
-  - Em/en dashes → ASCII hyphens `-`
-  - Approximately equal `≈` → ASCII tilde `~`
-
-### Hardware Compatibility
-
-- **Signal Timing**: Respect TRS-80 Model I timing requirements
-- **Voltage Levels**: Ensure 5V TTL compatibility
-- **Bus Loading**: Minimize electrical impact on original hardware
-- **Safety**: Always restore original state after testing
-
-### Error Recovery
-
-- **Graceful Degradation**: Continue operation when possible
-- **State Restoration**: Always restore hardware to safe state
-- **User Guidance**: Provide clear recovery instructions
-- **System Reset**: Implement emergency reset procedures
-
-## Documentation Standards
-
-- **Function Comments**: Describe purpose, parameters, return values
-- **Code Comments**: Explain complex logic and hardware interactions
-- **User Messages**: Clear, actionable text for operators
-- **Error Messages**: Specific problem description with suggested action
-
-Remember: This is embedded systems code for vintage hardware testing. Prioritize reliability, safety, and clear user feedback over advanced language features.
+- ASCII only, in sources, comments and documents. LF line endings.
+- Formatting is `.clang-format` (2 spaces, 100 columns); CI checks it with clang-format
+  19.1.7.
+- Classes `PascalCase`, functions and variables `camelCase`, constants `UPPER_SNAKE_CASE`,
+  private members and methods with a leading underscore.
+- Every class has a comment in its header: what it is for, what it does to the Model I's
+  bus and memory, and how it is left.
+- A comment states what is true now and why. It does not tell the history of the code.
+- Signal names carry their asterisk when they are active LOW: `RD*`, `TEST*`.
+- User-visible changes get an entry in `CHANGELOG.md`.

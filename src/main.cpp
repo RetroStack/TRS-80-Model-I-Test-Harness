@@ -1,9 +1,13 @@
 /*
- * TRS-80 Model 1 Test Harness - PlatformIO Entry Point
+ * TRS-80 Model I Test Harness - PlatformIO entry point
  *
- * This file serves as the PlatformIO entry point while maintaining
- * compatibility with Arduino IDE. The actual implementation is in
- * the M1TestHarness folder for Arduino IDE compatibility.
+ * The application is the Arduino sketch in the M1TestHarness folder, so that
+ * the Arduino IDE can open it. PlatformIO builds this file, which includes
+ * the sketch.
+ *
+ * PLATFORMIO_COMPILATION tells the sketch not to pull the screen sources in
+ * through arduino_ide_includes.h: PlatformIO compiles each of them on its
+ * own (build_src_filter in platformio.ini), and they would be defined twice.
  */
 #define PLATFORMIO_COMPILATION
 #include "../M1TestHarness/M1TestHarness.ino"
