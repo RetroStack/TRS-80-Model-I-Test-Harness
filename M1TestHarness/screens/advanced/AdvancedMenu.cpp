@@ -5,6 +5,7 @@
 #include "../../CountOf.h"
 #include "../../ScreenFactory.h"
 #include "../../Texts.h"
+#include "../../globals.h"
 #include "../MainMenu.h"
 #include "./AdvancedSignalController.h"
 #include "./SignalGenerator.h"
@@ -17,6 +18,7 @@ AdvancedMenu::AdvancedMenu() : MenuScreen() {
   const __FlashStringHelper* menuItems[] = {F("Oscilloscope"), F("Signal Gen")};
   static_assert(countOf(menuItems) == ITEM_COUNT, "menu items and Item enum differ");
   setMenuItemsF(menuItems, countOf(menuItems));
+  _setSelectedMenuItemIndex(Globals.getMenuItem(MenuId::ADVANCED));  // where it was left
 }
 
 // The signal controller belongs to the screens of this menu: it takes the
@@ -38,6 +40,9 @@ void AdvancedMenu::loop() {
 }
 
 Screen* AdvancedMenu::_getSelectedMenuItemScreen(int index) {
+  if (index >= 0) {
+    Globals.setMenuItem(MenuId::ADVANCED, (uint8_t)index);  // to come back to this row
+  }
   switch (index) {
     case ITEM_OSCILLOSCOPE:
       return makeScreen<SignalOscilloscope>();

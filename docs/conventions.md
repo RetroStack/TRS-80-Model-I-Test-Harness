@@ -38,6 +38,14 @@ screen it is made from.
 
 Screens are created with `makeScreen<T>()` (`ScreenFactory.h`), never with a bare `new`.
 
+A console pages when it is full, and how it does so is set for what is being printed
+(`setPagingMode()`):
+
+| While | Mode | Why |
+| --- | --- | --- |
+| a test runs, and whenever the bus is held | `PAGING_AUTO_CLEAR` | The lines are progress. Nothing may wait for a button with the Model I's bus held |
+| a result is shown | `PAGING_WAIT_BUTTON` | It is read, not watched. In the boot chain the library's default stays, which also moves on by itself |
+
 ### 1.2 Input
 
 `actionTaken()` has one shape:
@@ -50,7 +58,8 @@ Screens are created with `makeScreen<T>()` (`ScreenFactory.h`), never with a bar
 4. A screen that leaves on any button tests `BUTTON_ANY`, and its text says "any button".
 
 In a menu, the item handler either returns a new screen, or runs one action and returns
-`nullptr`. Items are named by a private `enum Item` whose first enumerator is
+`nullptr`. A menu that other screens return to opens on the row it was left from
+(`Globals.getMenuItem()`), and a list of choices opens on the current one. Items are named by a private `enum Item` whose first enumerator is
 `ITEM_BACK = -1`, and a `static_assert` ties the number of labels to `ITEM_COUNT`.
 
 ### 1.3 Class layout
@@ -138,6 +147,10 @@ A result is one of three words, in upper case, wherever it appears:
 
 A screen announces its result with `printVerdict()` (`Texts.h`): `=== RESULT: FAIL ===`, in
 the ink of the outcome. No other line has that form.
+
+The result of a test's last run is shown beside the menu rows that lead to it. Four
+characters are what such a row has left: PASS, FAIL, and `INC.` for INCONCLUSIVE. A run
+without a result shows nothing there.
 
 Three more words say that there is no result. SKIPPED: the check did not run (the bus was
 not available). ABORTED: the run was stopped, by the operator or by the harness. DONE: the

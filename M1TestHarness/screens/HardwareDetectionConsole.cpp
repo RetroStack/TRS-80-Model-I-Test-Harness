@@ -62,6 +62,8 @@ void HardwareDetectionConsole::_executeOnce() {
   const bool complete =
       _probed && _lowerCase.verdict != Detection::LowerCase::Inconclusive && _dram.sizeKB != 0;
   StatusLed::show(complete ? TestOutcome::PASS : TestOutcome::INCONCLUSIVE);
+  Globals.setLastOutcome(TestArea::DETECTION,
+                         complete ? TestOutcome::PASS : TestOutcome::INCONCLUSIVE);
 
   // What is set after this run, whether detection set it or left it. The
   // lines above this one in the log say what each probe read.

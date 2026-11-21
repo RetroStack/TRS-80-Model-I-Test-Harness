@@ -25,6 +25,9 @@ BoardRevisionMenu::BoardRevisionMenu() : MenuScreen() {
     menuItems[i] = Globals.getBoardRevisionString((BoardRevision)i);
   }
   setMenuItemsF(menuItems, BOARD_REVISION_COUNT);
+
+  // The list opens on the revision that is set, not on its first row.
+  _setSelectedMenuItemIndex((uint8_t)Globals.getBoardRevision());
 }
 
 void BoardRevisionMenu::loop() {

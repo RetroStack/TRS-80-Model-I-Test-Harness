@@ -4,6 +4,7 @@
 #include <ConsoleScreen.h>
 
 #include "../../RamTests.h"
+#include "../../test_types.h"
 
 // The chips of one bank of memory: the board they are on and the IC that holds
 // each data bit, bit 0 first. Tables of these are stored in flash (PROGMEM) and
@@ -45,7 +46,10 @@ class RAMTestSuiteConsole : public ConsoleScreen {
  protected:
   // Sets the title and the one button the suites have. `tag` is what the
   // suite's lines in the serial log begin with: "DRAM", "VRAM".
-  RAMTestSuiteConsole(const __FlashStringHelper* title, const __FlashStringHelper* tag);
+  // `area` is where the result of a run is kept for the menus
+  // (Globals.setLastOutcome).
+  RAMTestSuiteConsole(const __FlashStringHelper* title, const __FlashStringHelper* tag,
+                      TestArea area);
 
   // Before a suite's introduction: a cleared console. The title above it
   // names the suite.
@@ -87,6 +91,7 @@ class RAMTestSuiteConsole : public ConsoleScreen {
   bool _stopRequested;  // MENU was held during the run, see Io::step()
 
   const __FlashStringHelper* _tag;
+  TestArea _area;
   uint8_t _testedBits;
   uint16_t _rangeStart;
   RamTests::BankTotals _bankTotals;  // wrong bits per bank, over all passes

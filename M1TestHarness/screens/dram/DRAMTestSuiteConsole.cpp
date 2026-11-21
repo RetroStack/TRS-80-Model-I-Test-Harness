@@ -24,7 +24,8 @@ static_assert(DRAM_BANK_COUNT == RamTests::MAX_BANKS, "one entry per 16 KB bank 
 
 }  // namespace
 
-DRAMTestSuiteConsole::DRAMTestSuiteConsole() : RAMTestSuiteConsole(F("DRAM Tests"), F("DRAM")) {}
+DRAMTestSuiteConsole::DRAMTestSuiteConsole()
+    : RAMTestSuiteConsole(F("DRAM Tests"), F("DRAM"), TestArea::DRAM) {}
 
 void DRAMTestSuiteConsole::_executeOnce() {
   _beginIntro();

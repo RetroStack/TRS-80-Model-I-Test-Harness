@@ -24,6 +24,7 @@ VideoMenu::VideoMenu() : MenuScreen() {
       F("Char Gen"),      F("Lowercase Mod"), F("Test Screens")};
   static_assert(countOf(menuItems) == ITEM_COUNT, "menu items and Item enum differ");
   setMenuItemsF(menuItems, countOf(menuItems));
+  _setSelectedMenuItemIndex(Globals.getMenuItem(MenuId::VIDEO));  // where it was left
 
   _is64CharMode = true;  // the power-on mode, until open() has read the port
 }
@@ -47,6 +48,9 @@ bool VideoMenu::open() {
 }
 
 Screen* VideoMenu::_getSelectedMenuItemScreen(int index) {
+  if (index >= 0) {
+    Globals.setMenuItem(MenuId::VIDEO, (uint8_t)index);  // to come back to this row
+  }
   switch (index) {
     case ITEM_MIRROR:  // the Model I's screen, shown on the harness (M1Terminal)
       return makeScreen<M1Terminal>();
@@ -82,6 +86,8 @@ Screen* VideoMenu::_getSelectedMenuItemScreen(int index) {
 
 const __FlashStringHelper* VideoMenu::_getMenuItemConfigValueF(uint8_t index) {
   switch (index) {
+    case ITEM_VRAM_TEST_SUITE:  // the result of the last run
+      return Globals.getLastOutcomeMark(TestArea::VRAM);
     case ITEM_CHARACTER_MODE:
       return _is64CharMode ? F("64") : F("32");
     case ITEM_CHARACTER_GEN:  // the last one this menu selected; it cannot be read back

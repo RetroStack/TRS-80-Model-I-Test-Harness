@@ -22,6 +22,7 @@ DRAMMenu::DRAMMenu() : MenuScreen() {
   const __FlashStringHelper* menuItems[] = {F("DRAM Size"), F("DRAM Viewer"), F("DRAM Tests")};
   static_assert(countOf(menuItems) == ITEM_COUNT, "menu items and Item enum differ");
   setMenuItemsF(menuItems, countOf(menuItems));
+  _setSelectedMenuItemIndex(Globals.getMenuItem(MenuId::DRAM));  // where it was left
 }
 
 bool DRAMMenu::open() {
@@ -33,6 +34,9 @@ bool DRAMMenu::open() {
 }
 
 Screen* DRAMMenu::_getSelectedMenuItemScreen(int index) {
+  if (index >= 0) {
+    Globals.setMenuItem(MenuId::DRAM, (uint8_t)index);  // to come back to this row
+  }
   switch (index) {
     case ITEM_MEMORY_SIZE:  // the next size
       _toggleDRAMSize();
@@ -50,6 +54,12 @@ Screen* DRAMMenu::_getSelectedMenuItemScreen(int index) {
     default:
       return nullptr;
   }
+}
+
+// The result of the last run beside the tests' row. Null for the other
+// rows, which sends the menu on to _getMenuItemConfigValue().
+const __FlashStringHelper* DRAMMenu::_getMenuItemConfigValueF(uint8_t index) {
+  return index == ITEM_TEST_SUITE ? Globals.getLastOutcomeMark(TestArea::DRAM) : nullptr;
 }
 
 const char* DRAMMenu::_getMenuItemConfigValue(uint8_t index) {

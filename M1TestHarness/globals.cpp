@@ -53,7 +53,9 @@ GlobalsClass::GlobalsClass()
       _charGenWritten(CharGen::UNKNOWN),
       _charModeWritten(CharMode::UNKNOWN),
       _dramSizeKB(0),
-      _detectedDRAMSizeKB(0) {}
+      _detectedDRAMSizeKB(0),
+      _menuItem(),
+      _lastOutcome() {}
 
 void GlobalsClass::begin() {
   Model1.setLogger(logger);
@@ -161,6 +163,37 @@ void GlobalsClass::setDetectedDRAMSizeKB(uint16_t sizeKB) {
   // and the two fields could silently diverge. Callers that want detection to
   // seed the configured size do it explicitly.
   _detectedDRAMSizeKB = sizeKB;
+}
+
+uint8_t GlobalsClass::getMenuItem(MenuId menu) const {
+  return _menuItem[(uint8_t)menu];
+}
+
+void GlobalsClass::setMenuItem(MenuId menu, uint8_t index) {
+  _menuItem[(uint8_t)menu] = index;
+}
+
+void GlobalsClass::setLastOutcome(TestArea area, TestOutcome outcome) {
+  _lastOutcome[(uint8_t)area] = (uint8_t)(1 + (uint8_t)outcome);
+}
+
+void GlobalsClass::clearLastOutcome(TestArea area) {
+  _lastOutcome[(uint8_t)area] = 0;
+}
+
+namespace {
+
+// By TestOutcome.
+const char OUTCOME_MARKS[3][5] PROGMEM = {"PASS", "FAIL", "INC."};
+
+}  // namespace
+
+const __FlashStringHelper* GlobalsClass::getLastOutcomeMark(TestArea area) const {
+  const uint8_t stored = _lastOutcome[(uint8_t)area];
+  if (stored == 0) {
+    return nullptr;
+  }
+  return (const __FlashStringHelper*)OUTCOME_MARKS[stored - 1];
 }
 
 uint16_t freeRamBytes() {

@@ -25,9 +25,13 @@ MainMenu::MainMenu() {
       F("Cassette"),  F("Video"),     F("Keyboard"),     F("Advanced"), F("About")};
   static_assert(countOf(menuItems) == ITEM_COUNT, "menu items and Item enum differ");
   setMenuItemsF(menuItems, countOf(menuItems));
+  _setSelectedMenuItemIndex(Globals.getMenuItem(MenuId::MAIN));  // where it was left
 }
 
 Screen* MainMenu::_getSelectedMenuItemScreen(int index) {
+  if (index >= 0) {
+    Globals.setMenuItem(MenuId::MAIN, (uint8_t)index);  // to come back to this row
+  }
   switch (index) {
     case ITEM_BOARD_REVISION:
       return makeScreen<BoardRevisionMenu>();
@@ -69,6 +73,17 @@ const __FlashStringHelper* MainMenu::_getMenuItemConfigValueF(uint8_t index) {
   switch (index) {
     case ITEM_BOARD_REVISION:
       return Globals.getBoardRevisionString();
+    // What the test behind a row said when it last ran.
+    case ITEM_BUS_DIAGNOSTIC:
+      return Globals.getLastOutcomeMark(TestArea::BUS_CHECK);
+    case ITEM_HARDWARE_DETECTION:
+      return Globals.getLastOutcomeMark(TestArea::DETECTION);
+    case ITEM_DRAM:
+      return Globals.getLastOutcomeMark(TestArea::DRAM);
+    case ITEM_ROM:
+      return Globals.getLastOutcomeMark(TestArea::ROM);
+    case ITEM_VIDEO:
+      return Globals.getLastOutcomeMark(TestArea::VRAM);
     default:
       return nullptr;
   }

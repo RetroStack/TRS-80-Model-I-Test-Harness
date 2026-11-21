@@ -59,9 +59,10 @@ struct RAMTestSuiteConsole::Io {
 };
 
 RAMTestSuiteConsole::RAMTestSuiteConsole(const __FlashStringHelper* title,
-                                         const __FlashStringHelper* tag)
+                                         const __FlashStringHelper* tag, TestArea area)
     : ConsoleScreen() {
   _tag = tag;
+  _area = area;
   _phase = Phase::GATE;
   _stopRequested = false;
   _testedBits = 0xFF;
@@ -97,6 +98,11 @@ void RAMTestSuiteConsole::loop() {
   _stopRequested = false;
   _showFooter(F("Hold M:Stop"));
   cls();
+  // The lines of the passes are progress: when the page is full it is cleared
+  // and the run goes on. With the default it would wait there, with the bus
+  // held, for a button or five seconds.
+  setPagingMode(PAGING_AUTO_CLEAR);
+  Globals.clearLastOutcome(_area);  // until this run has a verdict
   _runSuite();
   _phase = Phase::DONE;
   _showFooter(Hint::back());
@@ -341,9 +347,12 @@ void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLeng
   setProgressValue(100);
 
   const TestOutcome outcome = outcomeOf(totalErrorsOverall != 0);
+  Globals.setLastOutcome(_area, outcome);
 
   // The result first, and what it is the result of: the introduction with
-  // the range was cleared when the run began.
+  // the range was cleared when the run began. The summary is read, not
+  // watched: a full page of it waits for a button.
+  setPagingMode(PAGING_WAIT_BUTTON);
   cls();
   printVerdict(*this, F("RESULT"), outcome);
   printHex(*this, start, 4);

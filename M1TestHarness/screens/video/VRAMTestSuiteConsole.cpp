@@ -18,7 +18,8 @@ const RamBankInfo VRAM_BANK[] PROGMEM = {
 
 }  // namespace
 
-VRAMTestSuiteConsole::VRAMTestSuiteConsole() : RAMTestSuiteConsole(F("VRAM Tests"), F("VRAM")) {}
+VRAMTestSuiteConsole::VRAMTestSuiteConsole()
+    : RAMTestSuiteConsole(F("VRAM Tests"), F("VRAM"), TestArea::VRAM) {}
 
 void VRAMTestSuiteConsole::_executeOnce() {
   _beginIntro();

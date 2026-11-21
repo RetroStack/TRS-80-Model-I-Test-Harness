@@ -677,6 +677,7 @@ void DiagnosticConsole::_abortBusTests(bool testWasDriven, uint16_t lowSamples) 
                           : F("Diag: TEST* LOW before the harness drives it (%u of %u LOW)"),
                       lowSamples, BusChecks::CONFIRM_LOOPS);
   Globals.logger.errF(F("Diag: RESULT ABORTED"));
+  Globals.setLastOutcome(TestArea::BUS_CHECK, TestOutcome::FAIL);  // as the LED shows it
 }
 
 namespace BusChecks {
@@ -781,6 +782,12 @@ void DiagnosticConsole::_executeOnce() {
   StatusLed::working();
   Globals.logger.infoF(F("Diag: START from=%S"), _launchedFromMenu ? F("menu") : F("boot"));
 
+  // While the checks run, a full page is cleared and the run goes on: this
+  // screen holds the Model I's bus without DRAM refresh and must not stop
+  // there for a button.
+  const ConsolePagingMode pagingAtEntry = getPagingMode();
+  setPagingMode(PAGING_AUTO_CLEAR);
+
   if (!_checkTestInactive() || !_activateTest()) {
     return;  // aborted: the reason is on screen and in the log, TEST* is let go
   }
@@ -793,6 +800,10 @@ void DiagnosticConsole::_executeOnce() {
   _logBusResults(results);
   _runResetButtonCheck(results);
 
+  // The results are read, not watched. Run from the menu, a full page waits
+  // for a button. At boot it waits as long as the boot chain allows, and
+  // moves on by itself.
+  setPagingMode(_launchedFromMenu ? PAGING_WAIT_BUTTON : pagingAtEntry);
   _printResults(results);
   _finish(_printOverall(results));
 }
@@ -1225,6 +1236,8 @@ TestOutcome DiagnosticConsole::_printOverall(const Results& results) {
     }
   }
   println();
+
+  Globals.setLastOutcome(TestArea::BUS_CHECK, overall);
 
   // The one line a captured log is searched for.
   const __FlashStringHelper* format = F("Diag: RESULT %S inconclusive=%u");

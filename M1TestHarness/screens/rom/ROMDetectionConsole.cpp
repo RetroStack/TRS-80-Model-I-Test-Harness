@@ -35,9 +35,15 @@ void ROMDetectionConsole::_executeOnce() {
     setInk(*this, Ink::FAIL);
     println(busRefusedText());
     Globals.logger.errF(F("ROM: RESULT SKIPPED bus not available"));
+    Globals.clearLastOutcome(TestArea::ROM);
     return;
   }
   StatusLed::working();
+
+  // Nothing waits for a button while the bus is held: a page that fills up
+  // on a small panel is cleared and the run goes on.
+  const ConsolePagingMode pagingAtEntry = getPagingMode();
+  setPagingMode(PAGING_AUTO_CLEAR);
 
   // The checksum of each of the four ROM sockets, A to D. A line appears
   // when its checksum is there.
@@ -63,6 +69,7 @@ void ROMDetectionConsole::_executeOnce() {
   println(F(" done"));
 
   bus.release();
+  setPagingMode(pagingAtEntry);
   setProgressValue(100);
 
   // Three results. The ROMs are a set the library knows. Or nothing drives
@@ -98,6 +105,7 @@ void ROMDetectionConsole::_executeOnce() {
     println(F("or an address line is at fault."));
   }
   StatusLed::show(outcome);
+  Globals.setLastOutcome(TestArea::ROM, outcome);
 
   println();
   setInk(*this, Ink::TEXT);

@@ -11,6 +11,7 @@
 #include <Video.h>
 
 #include "./config.h"
+#include "./test_types.h"
 
 // The main board the harness is plugged into. The operator chooses it (Board
 // Revision in the main menu); nothing on the expansion connector tells the
@@ -44,6 +45,11 @@ const uint8_t BOARD_REVISION_COUNT = 10;
 // and a power cycle of the Model I resets both.
 enum class CharGen : uint8_t { UNKNOWN, A, B };
 enum class CharMode : uint8_t { UNKNOWN, CHARS_32, CHARS_64 };
+
+// The menus that other screens return to. Each remembers the row it was left
+// from, so that coming back does not start at the top again.
+enum class MenuId : uint8_t { MAIN, DRAM, ROM, CASSETTE, VIDEO, ADVANCED };
+const uint8_t MENU_ID_COUNT = 6;
 
 class GlobalsClass {
  public:
@@ -86,6 +92,20 @@ class GlobalsClass {
   uint16_t getDetectedDRAMSizeKB() const;
   void setDetectedDRAMSizeKB(uint16_t sizeKB);
 
+  // The row a menu was left from; 0 until it has been left.
+  uint8_t getMenuItem(MenuId menu) const;
+  void setMenuItem(MenuId menu, uint8_t index);
+
+  // What a test said when it last ran. A run without a verdict - stopped,
+  // or not started - clears it: the earlier result no longer describes the
+  // machine as the run left it.
+  void setLastOutcome(TestArea area, TestOutcome outcome);
+  void clearLastOutcome(TestArea area);
+  // For the value column of a menu row: "PASS", "FAIL", "INC." for
+  // INCONCLUSIVE - four characters are what a row has left - or null when
+  // there is no result.
+  const __FlashStringHelper* getLastOutcomeMark(TestArea area) const;
+
  private:
   BoardRevision _boardRevision;
   bool _hasLowerCaseMod;
@@ -93,6 +113,8 @@ class GlobalsClass {
   CharMode _charModeWritten;
   uint16_t _dramSizeKB;
   uint16_t _detectedDRAMSizeKB;  // Store originally detected DRAM size
+  uint8_t _menuItem[MENU_ID_COUNT];
+  uint8_t _lastOutcome[TEST_AREA_COUNT];  // 0: none, otherwise 1 + TestOutcome
 };
 
 extern GlobalsClass Globals;

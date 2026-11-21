@@ -21,6 +21,7 @@ CassetteMenu::CassetteMenu() : MenuScreen() {
   const __FlashStringHelper* menuItems[] = {F("Cass. Tests"), F("Song Player"), F("Motor Relay")};
   static_assert(countOf(menuItems) == ITEM_COUNT, "menu items and Item enum differ");
   setMenuItemsF(menuItems, countOf(menuItems));
+  _setSelectedMenuItemIndex(Globals.getMenuItem(MenuId::CASSETTE));  // where it was left
 
   _remoteActive = false;  // Initialize remote as inactive
 }
@@ -44,6 +45,9 @@ void CassetteMenu::close() {
 }
 
 Screen* CassetteMenu::_getSelectedMenuItemScreen(int index) {
+  if (index >= 0) {
+    Globals.setMenuItem(MenuId::CASSETTE, (uint8_t)index);  // to come back to this row
+  }
   switch (index) {
     case ITEM_TEST_SUITE:
       return makeScreen<CassetteTestSuiteConsole>();
