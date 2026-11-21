@@ -4,6 +4,8 @@
 #include <Model1LowLevel.h>
 
 #include "../../BusScope.h"
+#include "../../ControlLines.h"
+#include "../../CountOf.h"
 #include "../../globals.h"
 
 using SignalRules::BusPattern;
@@ -14,8 +16,42 @@ AdvancedSignalController AdvancedSignals;
 
 namespace {
 
-// Put one control line into the state its mode asks for, without a glitch.
-//   0: input, pull-up off (floating)   1: output LOW   2: output HIGH
+// The pin behind each line of the generator, in GeneratorLine order.
+const ControlLine SIGGEN_CONTROL_LINES[] PROGMEM = {
+    ControlLine::RAS, ControlLine::CAS, ControlLine::MUX,  ControlLine::RD, ControlLine::WR,
+    ControlLine::IN,  ControlLine::OUT, ControlLine::WAIT, ControlLine::INT};
+static_assert(countOf(SIGGEN_CONTROL_LINES) == GENERATOR_LINE_COUNT,
+              "one pin for each line of the generator");
+
+ControlLine siggenControlLine(GeneratorLine line) {
+  return (ControlLine)pgm_read_byte(&SIGGEN_CONTROL_LINES[(uint8_t)line]);
+}
+
+// What the serial log calls each line.
+const __FlashStringHelper* siggenLogName(GeneratorLine line) {
+  switch (line) {
+    case GeneratorLine::RAS:
+      return F("RAS");
+    case GeneratorLine::CAS:
+      return F("CAS");
+    case GeneratorLine::MUX:
+      return F("MUX");
+    case GeneratorLine::RD:
+      return F("Read");
+    case GeneratorLine::WR:
+      return F("Write");
+    case GeneratorLine::IN:
+      return F("IN");
+    case GeneratorLine::OUT:
+      return F("OUT");
+    case GeneratorLine::WAIT:
+      return F("WAIT");
+    default:
+      return F("INTERRUPT");
+  }
+}
+
+// Put one control line into the state its setting asks for, without a glitch.
 //
 // The order of the two register writes is the point. A pin that becomes an
 // output gets its level first and its direction second, so it never drives
@@ -24,39 +60,61 @@ namespace {
 // driving before anything changes and its pull-up ends up off. Most of these
 // lines are active-low strobes: a LOW that nobody asked for is a memory or
 // port access on the Model I.
-inline void siggenApplyLine(uint8_t mode, void (*config)(uint8_t), void (*write)(uint8_t)) {
-  if (mode == 0) {
-    config(INPUT);
-    write(LOW);
+void siggenApplyLine(ControlLine line, LineDrive drive) {
+  if (drive == LineDrive::FLOATING) {
+    ControlLines::config(line, INPUT);
+    ControlLines::write(line, LOW);
   } else {
-    write(mode == 2 ? HIGH : LOW);
-    config(OUTPUT);
+    ControlLines::write(line, drive == LineDrive::DRIVEN_HIGH ? HIGH : LOW);
+    ControlLines::config(line, OUTPUT);
+  }
+}
+
+const __FlashStringHelper* siggenPatternString(BusPattern pattern) {
+  switch (pattern) {
+    case BusPattern::X00:
+      return F("0x00");
+    case BusPattern::X55:
+      return F("0x55");
+    case BusPattern::XAA:
+      return F("0xAA");
+    case BusPattern::XFF:
+      return F("0xFF");
+    case BusPattern::COUNT_UP:
+      return F("Count");
+    default:
+      return F("Floating");
+  }
+}
+
+// The count period of a bus, "Off" unless the bus counts.
+const __FlashStringHelper* siggenDurationString(BusPattern pattern, uint8_t index) {
+  if (pattern != BusPattern::COUNT_UP) {
+    return F("Off");
+  }
+  switch (index) {
+    case 1:
+      return F("5s");
+    case 2:
+      return F("10s");
+    case 3:
+      return F("30s");
+    case 4:
+      return F("60s");
+    default:
+      return F("1s");
   }
 }
 
 }  // namespace
 
 AdvancedSignalController::AdvancedSignalController() {
-  // Initialize state variables
   _isActive = false;
   _testSignalActive = false;
-  _addressMode = 0;           // Default to 0x00
-  _addressCountDuration = 0;  // Default to 1s
-  _dataMode = 0;              // Default to 0x00
-  _dataCountDuration = 0;     // Default to 1s
+  _addressCountDuration = 0;  // 1 s
+  _dataCountDuration = 0;
+  _resetModes();  // both buses and every line floating
 
-  // Initialize individual signal modes - default to floating (0) when test signal is active
-  _rasSignalMode = 0;  // 0=floating, 1=off/low, 2=on/high
-  _casSignalMode = 0;
-  _muxSignalMode = 0;
-  _readSignalMode = 0;
-  _writeSignalMode = 0;
-  _inSignalMode = 0;
-  _outSignalMode = 0;
-  _waitSignalMode = 0;
-  _interruptSignalMode = 0;
-
-  // Initialize timing variables
   _lastAddressUpdate = 0;
   _lastDataUpdate = 0;
   _currentAddressValue = 0;
@@ -111,15 +169,12 @@ void AdvancedSignalController::loop() {
   unsigned long currentTime = millis();
   bool updateNeeded = false;
 
-  // Address bus: mode 0 = floating, do not drive or update value
-  if (_addressMode == 0) {
-    // Set to floating, do not update value
-    // (Handled in _applySignalsToModel1)
-  } else if (_addressMode == 5) {  // Count mode
-    unsigned long addressInterval = _getDurationMs(_addressCountDuration);
-    if (currentTime - _lastAddressUpdate >= addressInterval) {
+  // Address bus. A floating bus keeps its value and is not driven; the pins
+  // are placed by _configureSignalDirections().
+  if (_addressPattern == BusPattern::COUNT_UP) {
+    if (currentTime - _lastAddressUpdate >= SignalRules::countPeriodMs(_addressCountDuration)) {
       // While WR* is asserted the counter steps over 0x37E0-0x37FF.
-      const bool writeAsserted = _writeSignalMode == 1;
+      const bool writeAsserted = lineDrive(GeneratorLine::WR) == LineDrive::DRIVEN_LOW;
       const uint16_t next = SignalRules::nextCountAddress(_currentAddressValue, writeAsserted);
       if (next != (uint16_t)(_currentAddressValue + 1)) {
         Globals.logger.warnF(F("Signal Generator: address count skipped 37E0-37FF, WR* is low"));
@@ -128,29 +183,25 @@ void AdvancedSignalController::loop() {
       _lastAddressUpdate = currentTime;
       updateNeeded = true;
     }
-  } else {
+  } else if (_addressPattern != BusPattern::FLOATING) {
     // Static address pattern
-    uint16_t newAddressValue = _getPatternValue16Bit(_addressMode, 0);
+    const uint16_t newAddressValue = SignalRules::staticPatternValue(_addressPattern);
     if (_currentAddressValue != newAddressValue) {
       _currentAddressValue = newAddressValue;
       updateNeeded = true;
     }
   }
 
-  // Data bus: mode 0 = floating, do not drive or update value
-  if (_dataMode == 0) {
-    // Set to floating, do not update value
-    // (Handled in _applySignalsToModel1)
-  } else if (_dataMode == 5) {  // Count mode
-    unsigned long dataInterval = _getDurationMs(_dataCountDuration);
-    if (currentTime - _lastDataUpdate >= dataInterval) {
-      _currentDataValue = _getPatternValue8Bit(_dataMode, _currentDataValue);
+  // Data bus, the same way. Its counter wraps from 0xFF to 0x00.
+  if (_dataPattern == BusPattern::COUNT_UP) {
+    if (currentTime - _lastDataUpdate >= SignalRules::countPeriodMs(_dataCountDuration)) {
+      _currentDataValue = (uint8_t)(_currentDataValue + 1);
       _lastDataUpdate = currentTime;
       updateNeeded = true;
     }
-  } else {
+  } else if (_dataPattern != BusPattern::FLOATING) {
     // Static data pattern
-    uint8_t newDataValue = _getPatternValue8Bit(_dataMode, 0);
+    const uint8_t newDataValue = (uint8_t)SignalRules::staticPatternValue(_dataPattern);
     if (_currentDataValue != newDataValue) {
       _currentDataValue = newDataValue;
       updateNeeded = true;
@@ -168,12 +219,16 @@ bool AdvancedSignalController::isTestSignalActive() const {
   return _testSignalActive;
 }
 
-uint8_t AdvancedSignalController::getAddressMode() const {
-  return _addressMode;
+BusPattern AdvancedSignalController::addressPattern() const {
+  return _addressPattern;
 }
 
-uint8_t AdvancedSignalController::getDataMode() const {
-  return _dataMode;
+BusPattern AdvancedSignalController::dataPattern() const {
+  return _dataPattern;
+}
+
+LineDrive AdvancedSignalController::lineDrive(GeneratorLine line) const {
+  return _lineDrive[(uint8_t)line];
 }
 
 // Configuration setters
@@ -199,29 +254,29 @@ void AdvancedSignalController::setTestSignalActive(bool active) {
   Globals.logger.infoF(F("Test signal activated - hardware controls enabled"));
 }
 
-SignalRules::SignalHazard AdvancedSignalController::hazardOfNextPress(SignalLine line) const {
+SignalRules::SignalHazard AdvancedSignalController::hazardOfNextDataPress() const {
+  return SignalRules::dataPressHazard(_dataPattern, lineDrive(GeneratorLine::RD),
+                                      lineDrive(GeneratorLine::IN));
+}
+
+SignalRules::SignalHazard AdvancedSignalController::hazardOfNextPress(GeneratorLine line) const {
   switch (line) {
-    case SignalLine::Data:
-      return SignalRules::dataPressHazard((BusPattern)_dataMode, (LineDrive)_readSignalMode,
-                                          (LineDrive)_inSignalMode);
-    case SignalLine::Read:
-      return SignalRules::readStrobePressHazard((LineDrive)_readSignalMode,
-                                                (BusPattern)_dataMode);
-    case SignalLine::In:
-      return SignalRules::readStrobePressHazard((LineDrive)_inSignalMode, (BusPattern)_dataMode);
-    case SignalLine::Write:
-      return SignalRules::writeStrobePressHazard((LineDrive)_writeSignalMode);
-    case SignalLine::Out:
-      return SignalRules::writeStrobePressHazard((LineDrive)_outSignalMode);
+    case GeneratorLine::RD:
+    case GeneratorLine::IN:
+      return SignalRules::readStrobePressHazard(lineDrive(line), _dataPattern);
+    case GeneratorLine::WR:
+    case GeneratorLine::OUT:
+      return SignalRules::writeStrobePressHazard(lineDrive(line));
+    default:
+      return SignalRules::SignalHazard::None;
   }
-  return SignalRules::SignalHazard::None;
 }
 
 // docs/constraints.md, section 14: 0x37E0-0x37FF must never be on the address
 // bus while WR* is asserted. Called before the pins are updated whenever WR*
 // or the address pattern changes; the counter applies the same rule per step.
 void AdvancedSignalController::_guardAddressForWrite() {
-  if (_writeSignalMode != 1) {
+  if (lineDrive(GeneratorLine::WR) != LineDrive::DRIVEN_LOW) {
     return;
   }
   const uint16_t safe = SignalRules::addressForWrite(_currentAddressValue);
@@ -233,18 +288,11 @@ void AdvancedSignalController::_guardAddressForWrite() {
 
 // Every line back to floating in the model.
 void AdvancedSignalController::_resetModes() {
-  _rasSignalMode = 0;
-  _casSignalMode = 0;
-  _muxSignalMode = 0;
-  _readSignalMode = 0;
-  _writeSignalMode = 0;
-  _inSignalMode = 0;
-  _outSignalMode = 0;
-  _waitSignalMode = 0;
-  _interruptSignalMode = 0;
-
-  _addressMode = 0;
-  _dataMode = 0;
+  for (uint8_t i = 0; i < GENERATOR_LINE_COUNT; i++) {
+    _lineDrive[i] = LineDrive::FLOATING;
+  }
+  _addressPattern = BusPattern::FLOATING;
+  _dataPattern = BusPattern::FLOATING;
 }
 
 // Stop driving everything, then hand the bus back to the Z80. In that order:
@@ -259,471 +307,113 @@ void AdvancedSignalController::_releaseBus() {
   Model1LowLevel::writeTEST(HIGH);
 }
 
-void AdvancedSignalController::setAddressMode(uint8_t mode) {
-  _addressMode = mode;
-  if (mode >= 1 && mode <= 4) {
+void AdvancedSignalController::setAddressPattern(BusPattern pattern) {
+  _addressPattern = pattern;
+  if (SignalRules::isStaticPattern(pattern)) {
     // A static pattern: have its value in place before the pins drive it.
-    _currentAddressValue = _getPatternValue16Bit(mode, 0);
+    _currentAddressValue = SignalRules::staticPatternValue(pattern);
   }
   _guardAddressForWrite();
-  // The pattern decides the bus direction (0 = floating), so the pins have
-  // to follow every change of it.
+  // The pattern decides the bus direction (floating or driven), so the pins
+  // have to follow every change of it.
   _configureSignalDirections();
-  Globals.logger.infoF(F("Address mode set to %d"), _addressMode);
+  Globals.logger.infoF(F("Address mode set to %d"), (int)_addressPattern);
 }
 
-void AdvancedSignalController::setAddressCountDuration(uint8_t duration) {
-  _addressCountDuration = duration;
+void AdvancedSignalController::setAddressCountDuration(uint8_t index) {
+  _addressCountDuration = index;
   Globals.logger.infoF(F("Address count duration set to %d"), _addressCountDuration);
 }
 
-void AdvancedSignalController::setDataMode(uint8_t mode) {
-  _dataMode = mode;
-  if (mode >= 1 && mode <= 4) {
-    _currentDataValue = _getPatternValue8Bit(mode, 0);
+void AdvancedSignalController::setDataPattern(BusPattern pattern) {
+  _dataPattern = pattern;
+  if (SignalRules::isStaticPattern(pattern)) {
+    _currentDataValue = (uint8_t)SignalRules::staticPatternValue(pattern);
   }
   _configureSignalDirections();
-  Globals.logger.infoF(F("Data mode set to %d"), _dataMode);
+  Globals.logger.infoF(F("Data mode set to %d"), (int)_dataPattern);
 }
 
-void AdvancedSignalController::setDataCountDuration(uint8_t duration) {
-  _dataCountDuration = duration;
+void AdvancedSignalController::setDataCountDuration(uint8_t index) {
+  _dataCountDuration = index;
   Globals.logger.infoF(F("Data count duration set to %d"), _dataCountDuration);
 }
 
-void AdvancedSignalController::setRasSignalMode(uint8_t mode) {
-  _rasSignalMode = mode;
-  if (mode == 0) {
-    Globals.logger.infoF(F("RAS Signal mode: floating"));
-  } else if (mode == 1) {
-    Globals.logger.infoF(F("RAS Signal mode: off"));
-  } else {
-    Globals.logger.infoF(F("RAS Signal mode: on"));
+void AdvancedSignalController::setLineDrive(GeneratorLine line, LineDrive drive) {
+  _lineDrive[(uint8_t)line] = drive;
+  Globals.logger.infoF(F("%S Signal mode: %S"), siggenLogName(line),
+                       drive == LineDrive::FLOATING
+                           ? F("floating")
+                           : (drive == LineDrive::DRIVEN_LOW ? F("off") : F("on")));
+  if (line == GeneratorLine::WR) {
+    _guardAddressForWrite();
   }
   _configureSignalDirections();
   _applySignalsToModel1();
 }
 
-void AdvancedSignalController::setCasSignalMode(uint8_t mode) {
-  _casSignalMode = mode;
-  if (mode == 0) {
-    Globals.logger.infoF(F("CAS Signal mode: floating"));
-  } else if (mode == 1) {
-    Globals.logger.infoF(F("CAS Signal mode: off"));
-  } else {
-    Globals.logger.infoF(F("CAS Signal mode: on"));
-  }
-  _configureSignalDirections();
-  _applySignalsToModel1();
-}
-
-void AdvancedSignalController::setMuxSignalMode(uint8_t mode) {
-  _muxSignalMode = mode;
-  if (mode == 0) {
-    Globals.logger.infoF(F("MUX Signal mode: floating"));
-  } else if (mode == 1) {
-    Globals.logger.infoF(F("MUX Signal mode: off"));
-  } else {
-    Globals.logger.infoF(F("MUX Signal mode: on"));
-  }
-  _configureSignalDirections();
-  _applySignalsToModel1();
-}
-
-void AdvancedSignalController::setReadSignalMode(uint8_t mode) {
-  _readSignalMode = mode;
-  if (mode == 0) {
-    Globals.logger.infoF(F("Read Signal mode: floating"));
-  } else if (mode == 1) {
-    Globals.logger.infoF(F("Read Signal mode: off"));
-  } else {
-    Globals.logger.infoF(F("Read Signal mode: on"));
-  }
-  _configureSignalDirections();
-  _applySignalsToModel1();
-}
-
-void AdvancedSignalController::setWriteSignalMode(uint8_t mode) {
-  _writeSignalMode = mode;
-  if (mode == 0) {
-    Globals.logger.infoF(F("Write Signal mode: floating"));
-  } else if (mode == 1) {
-    Globals.logger.infoF(F("Write Signal mode: off"));
-  } else {
-    Globals.logger.infoF(F("Write Signal mode: on"));
-  }
-  _guardAddressForWrite();
-  _configureSignalDirections();
-  _applySignalsToModel1();
-}
-
-void AdvancedSignalController::setInSignalMode(uint8_t mode) {
-  _inSignalMode = mode;
-  if (mode == 0) {
-    Globals.logger.infoF(F("IN Signal mode: floating"));
-  } else if (mode == 1) {
-    Globals.logger.infoF(F("IN Signal mode: off"));
-  } else {
-    Globals.logger.infoF(F("IN Signal mode: on"));
-  }
-  _configureSignalDirections();
-  _applySignalsToModel1();
-}
-
-void AdvancedSignalController::setOutSignalMode(uint8_t mode) {
-  _outSignalMode = mode;
-  if (mode == 0) {
-    Globals.logger.infoF(F("OUT Signal mode: floating"));
-  } else if (mode == 1) {
-    Globals.logger.infoF(F("OUT Signal mode: off"));
-  } else {
-    Globals.logger.infoF(F("OUT Signal mode: on"));
-  }
-  _configureSignalDirections();
-  _applySignalsToModel1();
-}
-
-void AdvancedSignalController::setWaitSignalMode(uint8_t mode) {
-  _waitSignalMode = mode;
-  if (mode == 0) {
-    Globals.logger.infoF(F("WAIT Signal mode: floating"));
-  } else if (mode == 1) {
-    Globals.logger.infoF(F("WAIT Signal mode: off"));
-  } else {
-    Globals.logger.infoF(F("WAIT Signal mode: on"));
-  }
-  _configureSignalDirections();
-  _applySignalsToModel1();
-}
-
-void AdvancedSignalController::setInterruptSignalMode(uint8_t mode) {
-  _interruptSignalMode = mode;
-  if (mode == 0) {
-    Globals.logger.infoF(F("INTERRUPT Signal mode: floating"));
-  } else if (mode == 1) {
-    Globals.logger.infoF(F("INTERRUPT Signal mode: off"));
-  } else {
-    Globals.logger.infoF(F("INTERRUPT Signal mode: on"));
-  }
-  _configureSignalDirections();
-  _applySignalsToModel1();
-}
-
-// Toggle methods
+// A press on a menu row.
 void AdvancedSignalController::toggleTestSignal() {
   setTestSignalActive(!_testSignalActive);
 }
 
-void AdvancedSignalController::toggleAddressMode() {
-  setAddressMode((_addressMode + 1) % 6);  // Cycle through 0-5 (now includes floating)
+void AdvancedSignalController::toggleAddressPattern() {
+  setAddressPattern(SignalRules::nextBusPattern(_addressPattern));
 }
 
 void AdvancedSignalController::toggleAddressCountDuration() {
-  setAddressCountDuration((_addressCountDuration + 1) % 5);  // Cycle through 0-4
+  setAddressCountDuration(SignalRules::nextCountPeriod(_addressCountDuration));
 }
 
-void AdvancedSignalController::toggleDataMode() {
-  setDataMode((_dataMode + 1) % 6);  // Cycle through 0-5 (now includes floating)
+void AdvancedSignalController::toggleDataPattern() {
+  setDataPattern(SignalRules::nextBusPattern(_dataPattern));
 }
 
 void AdvancedSignalController::toggleDataCountDuration() {
-  setDataCountDuration((_dataCountDuration + 1) % 5);  // Cycle through 0-4
+  setDataCountDuration(SignalRules::nextCountPeriod(_dataCountDuration));
 }
 
-void AdvancedSignalController::toggleRasSignalMode() {
-  setRasSignalMode((_rasSignalMode + 1) % 3);
+void AdvancedSignalController::toggleLineDrive(GeneratorLine line) {
+  setLineDrive(line, SignalRules::nextLineDrive(lineDrive(line)));
 }
 
-void AdvancedSignalController::toggleCasSignalMode() {
-  setCasSignalMode((_casSignalMode + 1) % 3);
-}
-
-void AdvancedSignalController::toggleMuxSignalMode() {
-  setMuxSignalMode((_muxSignalMode + 1) % 3);
-}
-
-void AdvancedSignalController::toggleReadSignalMode() {
-  setReadSignalMode((_readSignalMode + 1) % 3);
-}
-
-void AdvancedSignalController::toggleWriteSignalMode() {
-  setWriteSignalMode((_writeSignalMode + 1) % 3);
-}
-
-void AdvancedSignalController::toggleInSignalMode() {
-  setInSignalMode((_inSignalMode + 1) % 3);
-}
-
-void AdvancedSignalController::toggleOutSignalMode() {
-  setOutSignalMode((_outSignalMode + 1) % 3);
-}
-
-void AdvancedSignalController::toggleWaitSignalMode() {
-  setWaitSignalMode((_waitSignalMode + 1) % 3);
-}
-
-void AdvancedSignalController::toggleInterruptSignalMode() {
-  setInterruptSignalMode((_interruptSignalMode + 1) % 3);
-}
-
-// Helper methods for menu display
-const __FlashStringHelper* AdvancedSignalController::getAddressModeString() const {
-  switch (_addressMode) {
-    case 0:
-      return F("Floating");
-    case 1:
-      return F("0x00");
-    case 2:
-      return F("0x55");
-    case 3:
-      return F("0xAA");
-    case 4:
-      return F("0xFF");
-    case 5:
-      return F("Count");
-    default:
-      return F("Floating");
-  }
+// The value shown beside a menu row.
+const __FlashStringHelper* AdvancedSignalController::getAddressPatternString() const {
+  return siggenPatternString(_addressPattern);
 }
 
 const __FlashStringHelper* AdvancedSignalController::getAddressCountDurationString() const {
-  if (_addressMode != 5)
-    return F("Off");  // Only active when Address is "Count" (mode 5)
-
-  switch (_addressCountDuration) {
-    case 0:
-      return F("1s");
-    case 1:
-      return F("5s");
-    case 2:
-      return F("10s");
-    case 3:
-      return F("30s");
-    case 4:
-      return F("60s");
-    default:
-      return F("1s");
-  }
+  return siggenDurationString(_addressPattern, _addressCountDuration);
 }
 
-const __FlashStringHelper* AdvancedSignalController::getDataModeString() const {
-  switch (_dataMode) {
-    case 0:
-      return F("Floating");
-    case 1:
-      return F("0x00");
-    case 2:
-      return F("0x55");
-    case 3:
-      return F("0xAA");
-    case 4:
-      return F("0xFF");
-    case 5:
-      return F("Count");
-    default:
-      return F("Floating");
-  }
+const __FlashStringHelper* AdvancedSignalController::getDataPatternString() const {
+  return siggenPatternString(_dataPattern);
 }
 
 const __FlashStringHelper* AdvancedSignalController::getDataCountDurationString() const {
-  if (_dataMode != 5)
-    return F("Off");  // Only active when Data is "Count" (mode 5)
-
-  switch (_dataCountDuration) {
-    case 0:
-      return F("1s");
-    case 1:
-      return F("5s");
-    case 2:
-      return F("10s");
-    case 3:
-      return F("30s");
-    case 4:
-      return F("60s");
-    default:
-      return F("1s");
-  }
+  return siggenDurationString(_dataPattern, _dataCountDuration);
 }
 
-// Individual signal mode display helpers
-const __FlashStringHelper* AdvancedSignalController::getRasSignalModeString() const {
-  switch (_rasSignalMode) {
-    case 0:
-      return F("Floating");
-    case 1:
-      return F("Active");
-    case 2:
-      return F("Inactive");
-    default:
-      return F("Floating");
+const __FlashStringHelper* AdvancedSignalController::getLineDriveString(GeneratorLine line) const {
+  const LineDrive drive = lineDrive(line);
+  if (drive == LineDrive::FLOATING) {
+    return F("Floating");
   }
-}
-
-const __FlashStringHelper* AdvancedSignalController::getCasSignalModeString() const {
-  switch (_casSignalMode) {
-    case 0:
-      return F("Floating");
-    case 1:
-      return F("Active");
-    case 2:
-      return F("Inactive");
-    default:
-      return F("Floating");
-  }
-}
-
-const __FlashStringHelper* AdvancedSignalController::getMuxSignalModeString() const {
-  // MUX is the one active-high line here: mode 1 drives it LOW, which is its
-  // inactive level, and mode 2 drives it HIGH.
-  switch (_muxSignalMode) {
-    case 0:
-      return F("Floating");
-    case 1:
-      return F("Inactive");
-    case 2:
-      return F("Active");
-    default:
-      return F("Floating");
-  }
-}
-
-const __FlashStringHelper* AdvancedSignalController::getReadSignalModeString() const {
-  switch (_readSignalMode) {
-    case 0:
-      return F("Floating");
-    case 1:
-      return F("Active");
-    case 2:
-      return F("Inactive");
-    default:
-      return F("Floating");
-  }
-}
-
-const __FlashStringHelper* AdvancedSignalController::getWriteSignalModeString() const {
-  switch (_writeSignalMode) {
-    case 0:
-      return F("Floating");
-    case 1:
-      return F("Active");
-    case 2:
-      return F("Inactive");
-    default:
-      return F("Floating");
-  }
-}
-
-const __FlashStringHelper* AdvancedSignalController::getInSignalModeString() const {
-  switch (_inSignalMode) {
-    case 0:
-      return F("Floating");
-    case 1:
-      return F("Active");
-    case 2:
-      return F("Inactive");
-    default:
-      return F("Floating");
-  }
-}
-
-const __FlashStringHelper* AdvancedSignalController::getOutSignalModeString() const {
-  switch (_outSignalMode) {
-    case 0:
-      return F("Floating");
-    case 1:
-      return F("Active");
-    case 2:
-      return F("Inactive");
-    default:
-      return F("Floating");
-  }
-}
-
-const __FlashStringHelper* AdvancedSignalController::getWaitSignalModeString() const {
-  switch (_waitSignalMode) {
-    case 0:
-      return F("Floating");
-    case 1:
-      return F("Active");
-    case 2:
-      return F("Inactive");
-    default:
-      return F("Floating");
-  }
-}
-
-const __FlashStringHelper* AdvancedSignalController::getInterruptSignalModeString() const {
-  switch (_interruptSignalMode) {
-    case 0:
-      return F("Floating");
-    case 1:
-      return F("Active");
-    case 2:
-      return F("Inactive");
-    default:
-      return F("Floating");
-  }
+  // MUX is the one active-high line here: LOW is its inactive level.
+  const bool lowIsActive = line != GeneratorLine::MUX;
+  return (drive == LineDrive::DRIVEN_LOW) == lowIsActive ? F("Active") : F("Inactive");
 }
 
 // Private helper methods
-unsigned long AdvancedSignalController::_getDurationMs(uint8_t durationIndex) {
-  switch (durationIndex) {
-    case 0:
-      return 1000;  // 1s
-    case 1:
-      return 5000;  // 5s
-    case 2:
-      return 10000;  // 10s
-    case 3:
-      return 30000;  // 30s
-    case 4:
-      return 60000;  // 60s
-    default:
-      return 1000;
-  }
-}
-
-uint8_t AdvancedSignalController::_getPatternValue8Bit(uint8_t mode, uint8_t currentValue) {
-  switch (mode) {
-    case 1:
-      return 0x00;
-    case 2:
-      return 0x55;
-    case 3:
-      return 0xAA;
-    case 4:
-      return 0xFF;
-    case 5:                     // Count mode - increment from 0x00 to 0xFF, then wrap to 0x00
-      return currentValue + 1;  // uint8_t will automatically wrap from 0xFF to 0x00
-    default:
-      return 0x00;
-  }
-}
-
-uint16_t AdvancedSignalController::_getPatternValue16Bit(uint8_t mode, uint16_t currentValue) {
-  switch (mode) {
-    case 1:
-      return 0x0000;
-    case 2:
-      return 0x5555;
-    case 3:
-      return 0xAAAA;
-    case 4:
-      return 0xFFFF;
-    default:
-      return 0x0000;
-  }
-}
-
 void AdvancedSignalController::_applySignalsToModel1() {
   // Between mode changes only the bus values move (Count mode); the control
   // lines are placed by _configureSignalDirections(). A bus that is not
   // driven is not written either: on an input pin a write would switch
   // pull-ups on.
-  if (_testSignalActive && _addressMode != 0) {
+  if (_testSignalActive && _addressPattern != BusPattern::FLOATING) {
     Model1LowLevel::writeAddressBus(_currentAddressValue);
   }
-  if (_testSignalActive && _dataMode != 0) {
+  if (_testSignalActive && _dataPattern != BusPattern::FLOATING) {
     Model1LowLevel::writeDataBus(_currentDataValue);
   }
 }
@@ -735,7 +425,7 @@ void AdvancedSignalController::_configureSignalDirections() {
 
   // Address and data bus. Floating: direction first, then clear the latch so
   // no pull-up stays on. Driven: value first, then direction.
-  if (!ownsBus || _addressMode == 0) {
+  if (!ownsBus || _addressPattern == BusPattern::FLOATING) {
     Model1LowLevel::configWriteAddressBus(0x0000);
     Model1LowLevel::writeAddressBus(0x0000);
   } else {
@@ -743,7 +433,7 @@ void AdvancedSignalController::_configureSignalDirections() {
     Model1LowLevel::configWriteAddressBus(0xFFFF);
   }
 
-  if (!ownsBus || _dataMode == 0) {
+  if (!ownsBus || _dataPattern == BusPattern::FLOATING) {
     Model1LowLevel::configWriteDataBus(0x00);
     Model1LowLevel::writeDataBus(0x00);
   } else {
@@ -751,15 +441,11 @@ void AdvancedSignalController::_configureSignalDirections() {
     Model1LowLevel::configWriteDataBus(0xFF);
   }
 
-  // Control lines: 0 = floating, 1 = driven LOW, 2 = driven HIGH.
-  typedef Model1LowLevel LL;
-  siggenApplyLine(ownsBus ? _rasSignalMode : 0, LL::configWriteRAS, LL::writeRAS);
-  siggenApplyLine(ownsBus ? _casSignalMode : 0, LL::configWriteCAS, LL::writeCAS);
-  siggenApplyLine(ownsBus ? _muxSignalMode : 0, LL::configWriteMUX, LL::writeMUX);
-  siggenApplyLine(ownsBus ? _readSignalMode : 0, LL::configWriteRD, LL::writeRD);
-  siggenApplyLine(ownsBus ? _writeSignalMode : 0, LL::configWriteWR, LL::writeWR);
-  siggenApplyLine(ownsBus ? _inSignalMode : 0, LL::configWriteIN, LL::writeIN);
-  siggenApplyLine(ownsBus ? _outSignalMode : 0, LL::configWriteOUT, LL::writeOUT);
-  siggenApplyLine(_waitSignalMode, LL::configWriteWAIT, LL::writeWAIT);
-  siggenApplyLine(_interruptSignalMode, LL::configWriteINT, LL::writeINT);
+  // Control lines, in GeneratorLine order. WAIT* and INT* are the two that
+  // may be driven without the bus.
+  for (uint8_t i = 0; i < GENERATOR_LINE_COUNT; i++) {
+    const GeneratorLine line = (GeneratorLine)i;
+    const bool mayDrive = ownsBus || line == GeneratorLine::WAIT || line == GeneratorLine::INT;
+    siggenApplyLine(siggenControlLine(line), mayDrive ? _lineDrive[i] : LineDrive::FLOATING);
+  }
 }

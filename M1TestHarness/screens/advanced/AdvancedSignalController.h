@@ -5,120 +5,81 @@
 
 #include "../../SignalRules.h"
 
-// The menu rows whose next press can start something hazardous.
-enum class SignalLine : uint8_t { Data, Read, Write, In, Out };
+// The control lines the Signal Generator can set, in the order of its menu.
+enum class GeneratorLine : uint8_t { RAS, CAS, MUX, RD, WR, IN, OUT, WAIT, INT };
+const uint8_t GENERATOR_LINE_COUNT = 9;
 
+// What the Signal Generator drives onto the Model I's bus: a pattern on the
+// address bus, one on the data bus, and a level on each of nine control
+// lines. The settings are kept here, not in the screen, so that they stay in
+// force while the operator looks at the bus with the oscilloscope screen;
+// leaving the Advanced menu ends them.
+//
+// SignalRules.h has the settings' types (BusPattern, LineDrive, the count
+// periods) and what each value means.
 class AdvancedSignalController {
  public:
   AdvancedSignalController();
 
-  // Initialize the controller
+  // Takes the pins from the library; every line floats.
   void begin();
 
-  // Stop the controller
+  // Lets go of every pin and gives them back to the library.
   void end();
 
-  // Main loop function to be called continuously by all Advanced screens
+  // Steps a counting bus. Called continuously by every Advanced screen.
   void loop();
 
-  // Configuration getters
+  // The settings.
   bool isTestSignalActive() const;
-  uint8_t getAddressMode() const;
-  uint8_t getDataMode() const;
+  SignalRules::BusPattern addressPattern() const;
+  SignalRules::BusPattern dataPattern() const;
+  SignalRules::LineDrive lineDrive(GeneratorLine line) const;
 
   // What the next press on a row would start, so the screen can ask first.
-  SignalRules::SignalHazard hazardOfNextPress(SignalLine line) const;
+  SignalRules::SignalHazard hazardOfNextDataPress() const;
+  SignalRules::SignalHazard hazardOfNextPress(GeneratorLine line) const;
 
-  // Configuration setters
+  // Each setter brings the pins in line with the new setting.
   void setTestSignalActive(bool active);
-  void setAddressMode(uint8_t mode);
-  void setAddressCountDuration(uint8_t duration);
-  void setDataMode(uint8_t mode);
-  void setDataCountDuration(uint8_t duration);
+  void setAddressPattern(SignalRules::BusPattern pattern);
+  void setAddressCountDuration(uint8_t index);  // see SignalRules::countPeriodMs()
+  void setDataPattern(SignalRules::BusPattern pattern);
+  void setDataCountDuration(uint8_t index);
+  void setLineDrive(GeneratorLine line, SignalRules::LineDrive drive);
 
-  // Individual signal mode setters (0=floating, 1=off/low, 2=on/high)
-  void setRasSignalMode(uint8_t mode);
-  void setCasSignalMode(uint8_t mode);
-  void setMuxSignalMode(uint8_t mode);
-  void setReadSignalMode(uint8_t mode);
-  void setWriteSignalMode(uint8_t mode);
-  void setInSignalMode(uint8_t mode);
-  void setOutSignalMode(uint8_t mode);
-  void setWaitSignalMode(uint8_t mode);
-  void setInterruptSignalMode(uint8_t mode);
-
-  // Toggle methods for easy menu integration
+  // A press on a menu row: the setting's next value.
   void toggleTestSignal();
-  void toggleAddressMode();
+  void toggleAddressPattern();
   void toggleAddressCountDuration();
-  void toggleDataMode();
+  void toggleDataPattern();
   void toggleDataCountDuration();
+  void toggleLineDrive(GeneratorLine line);
 
-  // Toggle individual signal modes (0=floating -> 1=off -> 2=on -> 0=floating)
-  void toggleRasSignalMode();
-  void toggleCasSignalMode();
-  void toggleMuxSignalMode();
-  void toggleReadSignalMode();
-  void toggleWriteSignalMode();
-  void toggleInSignalMode();
-  void toggleOutSignalMode();
-  void toggleWaitSignalMode();
-  void toggleInterruptSignalMode();
-
-  // Helper methods for menu display
-  const __FlashStringHelper* getAddressModeString() const;
+  // The value shown beside a menu row.
+  const __FlashStringHelper* getAddressPatternString() const;
   const __FlashStringHelper* getAddressCountDurationString() const;
-  const __FlashStringHelper* getDataModeString() const;
+  const __FlashStringHelper* getDataPatternString() const;
   const __FlashStringHelper* getDataCountDurationString() const;
-
-  // Individual signal mode display helpers
-  const __FlashStringHelper* getRasSignalModeString() const;
-  const __FlashStringHelper* getCasSignalModeString() const;
-  const __FlashStringHelper* getMuxSignalModeString() const;
-  const __FlashStringHelper* getReadSignalModeString() const;
-  const __FlashStringHelper* getWriteSignalModeString() const;
-  const __FlashStringHelper* getInSignalModeString() const;
-  const __FlashStringHelper* getOutSignalModeString() const;
-  const __FlashStringHelper* getWaitSignalModeString() const;
-  const __FlashStringHelper* getInterruptSignalModeString() const;
+  const __FlashStringHelper* getLineDriveString(GeneratorLine line) const;
 
  private:
-  // Configuration state
-  bool _isActive;  // Whether the controller is managing signals
+  bool _isActive;  // between begin() and end(): the controller has the pins
   bool _testSignalActive;
 
-  // Address control
-  uint8_t _addressMode;           // 0=0x00, 1=0x55, 2=0xAA, 3=0xFF, 4=Count
-  uint8_t _addressCountDuration;  // 0=1s, 1=5s, 2=10s, 3=30s, 4=60s
+  SignalRules::BusPattern _addressPattern;
+  uint8_t _addressCountDuration;  // index of the count period
+  SignalRules::BusPattern _dataPattern;
+  uint8_t _dataCountDuration;
 
-  // Data control
-  uint8_t _dataMode;           // 0=0x00, 1=0x55, 2=0xAA, 3=0xFF, 4=Count
-  uint8_t _dataCountDuration;  // 0=1s, 1=5s, 2=10s, 3=30s, 4=60s
+  SignalRules::LineDrive _lineDrive[GENERATOR_LINE_COUNT];  // by GeneratorLine
 
-  // Per-line drive modes. The encoding is electrical:
-  //   0 = floating (input, pull-up off)   1 = driven LOW   2 = driven HIGH
-  // RAS*, CAS*, RD*, WR*, IN*, OUT*, WAIT* and INT* are active-low, so LOW is
-  // their active level. MUX is active-high: LOW is its inactive level.
-  uint8_t _rasSignalMode;
-  uint8_t _casSignalMode;
-  uint8_t _muxSignalMode;
-  uint8_t _readSignalMode;
-  uint8_t _writeSignalMode;
-  uint8_t _inSignalMode;
-  uint8_t _outSignalMode;
-  uint8_t _waitSignalMode;
-  uint8_t _interruptSignalMode;
-
-  // Timing control
+  // A counting bus: when it last stepped and where it is.
   unsigned long _lastAddressUpdate;
   unsigned long _lastDataUpdate;
   uint16_t _currentAddressValue;
   uint8_t _currentDataValue;
 
-  // Helper methods
-  unsigned long _getDurationMs(uint8_t durationIndex);
-  uint8_t _getPatternValue8Bit(uint8_t mode, uint8_t currentValue);
-  uint16_t _getPatternValue16Bit(uint8_t mode, uint16_t currentValue);
   void _applySignalsToModel1();
   void _configureSignalDirections();
   void _resetModes();

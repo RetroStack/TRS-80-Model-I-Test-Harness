@@ -73,19 +73,19 @@ bool SignalGenerator::_confirmPress(int index) {
   SignalHazard hazard = SignalHazard::None;
   switch (index) {
     case ITEM_DATA:  // Data
-      hazard = AdvancedSignals.hazardOfNextPress(SignalLine::Data);
+      hazard = AdvancedSignals.hazardOfNextDataPress();
       break;
     case ITEM_READ:  // Read Signal
-      hazard = AdvancedSignals.hazardOfNextPress(SignalLine::Read);
+      hazard = AdvancedSignals.hazardOfNextPress(GeneratorLine::RD);
       break;
     case ITEM_WRITE:  // Write Signal
-      hazard = AdvancedSignals.hazardOfNextPress(SignalLine::Write);
+      hazard = AdvancedSignals.hazardOfNextPress(GeneratorLine::WR);
       break;
     case ITEM_IN:  // In Signal
-      hazard = AdvancedSignals.hazardOfNextPress(SignalLine::In);
+      hazard = AdvancedSignals.hazardOfNextPress(GeneratorLine::IN);
       break;
     case ITEM_OUT:  // Out Signal
-      hazard = AdvancedSignals.hazardOfNextPress(SignalLine::Out);
+      hazard = AdvancedSignals.hazardOfNextPress(GeneratorLine::OUT);
       break;
     default:
       break;
@@ -178,31 +178,31 @@ const __FlashStringHelper *SignalGenerator::_getMenuItemConfigValueF(uint8_t ind
     case ITEM_TEST_SIGNAL:  // Test Signal
       return AdvancedSignals.isTestSignalActive() ? F("Active") : F("Inactive");
     case ITEM_ADDRESS:  // Address
-      return AdvancedSignals.getAddressModeString();
+      return AdvancedSignals.getAddressPatternString();
     case ITEM_ADDRESS_COUNT:  // Address Count
       return AdvancedSignals.getAddressCountDurationString();
     case ITEM_DATA:  // Data
-      return AdvancedSignals.getDataModeString();
+      return AdvancedSignals.getDataPatternString();
     case ITEM_DATA_COUNT:  // Data Count
       return AdvancedSignals.getDataCountDurationString();
     case ITEM_RAS:  // RAS Signal
-      return AdvancedSignals.getRasSignalModeString();
+      return AdvancedSignals.getLineDriveString(GeneratorLine::RAS);
     case ITEM_CAS:  // CAS Signal
-      return AdvancedSignals.getCasSignalModeString();
+      return AdvancedSignals.getLineDriveString(GeneratorLine::CAS);
     case ITEM_MUX:  // MUX Signal
-      return AdvancedSignals.getMuxSignalModeString();
+      return AdvancedSignals.getLineDriveString(GeneratorLine::MUX);
     case ITEM_READ:  // Read Signal
-      return AdvancedSignals.getReadSignalModeString();
+      return AdvancedSignals.getLineDriveString(GeneratorLine::RD);
     case ITEM_WRITE:  // Write Signal
-      return AdvancedSignals.getWriteSignalModeString();
+      return AdvancedSignals.getLineDriveString(GeneratorLine::WR);
     case ITEM_IN:  // In Signal
-      return AdvancedSignals.getInSignalModeString();
+      return AdvancedSignals.getLineDriveString(GeneratorLine::IN);
     case ITEM_OUT:  // Out Signal
-      return AdvancedSignals.getOutSignalModeString();
+      return AdvancedSignals.getLineDriveString(GeneratorLine::OUT);
     case ITEM_WAIT:  // Wait Signal
-      return AdvancedSignals.getWaitSignalModeString();
+      return AdvancedSignals.getLineDriveString(GeneratorLine::WAIT);
     case ITEM_INTERRUPT:  // Interrupt Signal
-      return AdvancedSignals.getInterruptSignalModeString();
+      return AdvancedSignals.getLineDriveString(GeneratorLine::INT);
     default:
       return nullptr;
   }
@@ -217,11 +217,11 @@ bool SignalGenerator::_isMenuItemEnabled(uint8_t index) const {
     case ITEM_ADDRESS_COUNT:
       if (!AdvancedSignals.isTestSignalActive())
         return false;
-      return AdvancedSignals.getAddressMode() == 5;  // Count mode is now 5
+      return AdvancedSignals.addressPattern() == SignalRules::BusPattern::COUNT_UP;
     case ITEM_DATA_COUNT:
       if (!AdvancedSignals.isTestSignalActive())
         return false;
-      return AdvancedSignals.getDataMode() == 5;  // Count mode is now 5
+      return AdvancedSignals.dataPattern() == SignalRules::BusPattern::COUNT_UP;
     default:
       // All other items require test signal to be active
       return AdvancedSignals.isTestSignalActive();
@@ -230,7 +230,7 @@ bool SignalGenerator::_isMenuItemEnabled(uint8_t index) const {
 
 // Toggle methods implementation
 void SignalGenerator::_toggleAddressMode() {
-  AdvancedSignals.toggleAddressMode();
+  AdvancedSignals.toggleAddressPattern();
   refreshMenu();
 }
 
@@ -240,7 +240,7 @@ void SignalGenerator::_toggleAddressCountDuration() {
 }
 
 void SignalGenerator::_toggleDataMode() {
-  AdvancedSignals.toggleDataMode();
+  AdvancedSignals.toggleDataPattern();
   refreshMenu();
 }
 
@@ -250,47 +250,47 @@ void SignalGenerator::_toggleDataCountDuration() {
 }
 
 void SignalGenerator::_toggleRasSignal() {
-  AdvancedSignals.toggleRasSignalMode();
+  AdvancedSignals.toggleLineDrive(GeneratorLine::RAS);
   refreshMenu();
 }
 
 void SignalGenerator::_toggleCasSignal() {
-  AdvancedSignals.toggleCasSignalMode();
+  AdvancedSignals.toggleLineDrive(GeneratorLine::CAS);
   refreshMenu();
 }
 
 void SignalGenerator::_toggleMuxSignal() {
-  AdvancedSignals.toggleMuxSignalMode();
+  AdvancedSignals.toggleLineDrive(GeneratorLine::MUX);
   refreshMenu();
 }
 
 void SignalGenerator::_toggleReadSignal() {
-  AdvancedSignals.toggleReadSignalMode();
+  AdvancedSignals.toggleLineDrive(GeneratorLine::RD);
   refreshMenu();
 }
 
 void SignalGenerator::_toggleWriteSignal() {
-  AdvancedSignals.toggleWriteSignalMode();
+  AdvancedSignals.toggleLineDrive(GeneratorLine::WR);
   refreshMenu();
 }
 
 void SignalGenerator::_toggleInSignal() {
-  AdvancedSignals.toggleInSignalMode();
+  AdvancedSignals.toggleLineDrive(GeneratorLine::IN);
   refreshMenu();
 }
 
 void SignalGenerator::_toggleOutSignal() {
-  AdvancedSignals.toggleOutSignalMode();
+  AdvancedSignals.toggleLineDrive(GeneratorLine::OUT);
   refreshMenu();
 }
 
 void SignalGenerator::_toggleWaitSignal() {
-  AdvancedSignals.toggleWaitSignalMode();
+  AdvancedSignals.toggleLineDrive(GeneratorLine::WAIT);
   refreshMenu();
 }
 
 void SignalGenerator::_toggleInterruptSignal() {
-  AdvancedSignals.toggleInterruptSignalMode();
+  AdvancedSignals.toggleLineDrive(GeneratorLine::INT);
   refreshMenu();
 }
 
