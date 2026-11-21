@@ -163,7 +163,8 @@ void HardwareDetectionConsole::displayResults() {
   print(F("Board Revision: "));
   setInk(*this, Ink::VALUE);
   print(Globals.getBoardRevisionString(Globals.getBoardRevision()));
-  println(Globals.getBoardRevision() == UNKNOWN ? F(" (set in main menu)") : F(" (manual)"));
+  println(Globals.getBoardRevision() == BoardRevision::UNKNOWN ? F(" (set in main menu)")
+                                                             : F(" (manual)"));
 
   if (!_probed) {
     setInk(*this, Ink::FAIL);

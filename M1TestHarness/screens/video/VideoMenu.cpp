@@ -3,6 +3,7 @@
 #include <Arduino.h>
 
 #include "../../BusScope.h"
+#include "../../CountOf.h"
 #include "../../ScreenFactory.h"
 #include "../../globals.h"
 #include "../MainMenu.h"
@@ -19,9 +20,10 @@ VideoMenu::VideoMenu() : MenuScreen() {
   const __FlashStringHelper *menuItems[] = {
       F("Mirror"),        F("VRAM Viewer"),    F("VRAM Test Suite"), F("Character Mode"),
       F("Character Gen"), F("Lower-case Mod"), F("Test Screens")};
-  setMenuItemsF(menuItems, 7);
+  static_assert(countOf(menuItems) == ITEM_COUNT, "menu items and Item enum differ");
+  setMenuItemsF(menuItems, countOf(menuItems));
 
-  _charGen = 0;  // Initialize to "unknown"; can't be determined
+  _charGen = CharGen::UNKNOWN;
   _is64CharMode =
       true;  // Initialize to 64-character mode (default assumption; will be set when opened)
   _hasLowerCaseMod = false;  // Initialize to false; will be read from globals when opened
@@ -50,31 +52,31 @@ bool VideoMenu::open() {
 
 Screen *VideoMenu::_getSelectedMenuItemScreen(int index) {
   switch (index) {
-    case 0:  // Mirror->M1Terminal (toggle)
+    case ITEM_MIRROR:  // Mirror->M1Terminal (toggle)
       return makeScreen<M1Terminal>();
 
-    case 1:  // VRAM Viewer
+    case ITEM_VRAM_VIEWER:  // VRAM Viewer
       return makeScreen<VRAMContentViewerConsole>();
 
-    case 2:  // VRAM Test Suite
+    case ITEM_VRAM_TEST_SUITE:  // VRAM Test Suite
       return makeScreen<VRAMTestSuiteConsole>();
 
-    case 3:  // Character Mode (toggle 64/32)
+    case ITEM_CHARACTER_MODE:  // Character Mode (toggle 64/32)
       toggleCharacterMode();
       return nullptr;  // Stay on this screen
 
-    case 4:  // Character Gen (toggle A/B)
+    case ITEM_CHARACTER_GEN:  // Character Gen (toggle A/B)
       toggleCharacterGen();
       return nullptr;  // Stay on this screen
 
-    case 5:  // Lower-case Mod (toggle)
+    case ITEM_LOWER_CASE_MOD:  // Lower-case Mod (toggle)
       toggleLowerCaseMod();
       return nullptr;  // Stay on this screen
 
-    case 6:  // Test Screens
+    case ITEM_TEST_SCREENS:  // Test Screens
       return makeScreen<VideoTestScreensMenu>();
 
-    case -1:  // Back to Main
+    case ITEM_BACK:  // Back to Main
       return makeScreen<MainMenu>();
 
     default:
@@ -84,17 +86,17 @@ Screen *VideoMenu::_getSelectedMenuItemScreen(int index) {
 
 const __FlashStringHelper *VideoMenu::_getMenuItemConfigValueF(uint8_t index) {
   switch (index) {
-    case 3:  // Character Mode
+    case ITEM_CHARACTER_MODE:  // Character Mode
       return _is64CharMode ? F("64 chars") : F("32 chars");
-    case 4:  // Character Gen
-      if (_charGen == 0) {
+    case ITEM_CHARACTER_GEN:  // Character Gen
+      if (_charGen == CharGen::UNKNOWN) {
         return F("Unknown");  // If we don't know the state yet
-      } else if (_charGen == 1) {
+      } else if (_charGen == CharGen::A) {
         return F("Gen A");
       } else {
         return F("Gen B");
       }
-    case 5:  // Lower-case Mod
+    case ITEM_LOWER_CASE_MOD:  // Lower-case Mod
       return _hasLowerCaseMod ? F("Enabled") : F("Disabled");
   }
   return nullptr;  // No config value for other indices
@@ -146,15 +148,15 @@ void VideoMenu::toggleCharacterGen() {
   }
   Globals.logger.infoF(F("Test signal activated for character generator toggle"));
 
-  if (_charGen < 1) {
+  if (_charGen == CharGen::UNKNOWN) {
     Globals.logger.infoF(F("Switching to Character Generator A..."));
     Globals.cassette.setCharGenA();
-    _charGen = 1;
+    _charGen = CharGen::A;
     Globals.logger.infoF(F("Character Generator A selected"));
   } else {
     Globals.logger.infoF(F("Switching to Character Generator B..."));
     Globals.cassette.setCharGenB();
-    _charGen = 2;
+    _charGen = CharGen::B;
     Globals.logger.infoF(F("Character Generator B selected"));
   }
 

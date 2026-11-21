@@ -5,6 +5,7 @@
 
 #include "../../BusScope.h"
 #include "../../ConsoleStyle.h"
+#include "../../CountOf.h"
 #include "../../ScreenFactory.h"
 #include "../../memory_map.h"
 #include "./ROMMenu.h"
@@ -16,7 +17,7 @@ ROMContentViewerConsole::ROMContentViewerConsole() : ConsoleScreen() {
 
   // Set button labels for navigation
   const __FlashStringHelper *buttons[] = {F("M:Exit"), F("UP:Prev"), F("DN:Next")};
-  setButtonItemsF(buttons, 3);
+  setButtonItemsF(buttons, countOf(buttons));
 
 }
 

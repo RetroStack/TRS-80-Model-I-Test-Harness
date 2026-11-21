@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 
+#include "../../CountOf.h"
 #include "../../ScreenFactory.h"
 #include "../../globals.h"
 #include "./AdvancedMenu.h"
@@ -32,7 +33,8 @@ SignalGenerator::SignalGenerator() : MenuScreen() {
       F("Data Count"),  F("RAS Signal"),      F("CAS Signal"),    F("MUX Signal"),
       F("Read Signal"), F("Write Signal"),    F("In Signal"),     F("Out Signal"),
       F("Wait Signal"), F("Interrupt Signal")};
-  setMenuItemsF(menuItems, 14);
+  static_assert(countOf(menuItems) == ITEM_COUNT, "menu items and Item enum differ");
+  setMenuItemsF(menuItems, countOf(menuItems));
 
 }
 
@@ -70,19 +72,19 @@ bool SignalGenerator::_confirmPress(int index) {
 
   SignalHazard hazard = SignalHazard::None;
   switch (index) {
-    case 3:  // Data
+    case ITEM_DATA:  // Data
       hazard = AdvancedSignals.hazardOfNextPress(SignalLine::Data);
       break;
-    case 8:  // Read Signal
+    case ITEM_READ:  // Read Signal
       hazard = AdvancedSignals.hazardOfNextPress(SignalLine::Read);
       break;
-    case 9:  // Write Signal
+    case ITEM_WRITE:  // Write Signal
       hazard = AdvancedSignals.hazardOfNextPress(SignalLine::Write);
       break;
-    case 10:  // In Signal
+    case ITEM_IN:  // In Signal
       hazard = AdvancedSignals.hazardOfNextPress(SignalLine::In);
       break;
-    case 11:  // Out Signal
+    case ITEM_OUT:  // Out Signal
       hazard = AdvancedSignals.hazardOfNextPress(SignalLine::Out);
       break;
     default:
@@ -116,50 +118,50 @@ Screen *SignalGenerator::_getSelectedMenuItemScreen(int index) {
   }
 
   switch (index) {
-    case 0:  // Test Signal
+    case ITEM_TEST_SIGNAL:  // Test Signal
       _toggleTestSignal();
       return nullptr;
-    case 1:  // Address
+    case ITEM_ADDRESS:  // Address
       _toggleAddressMode();
       return nullptr;
-    case 2:  // Address Count
+    case ITEM_ADDRESS_COUNT:  // Address Count
       _toggleAddressCountDuration();
       return nullptr;
-    case 3:  // Data
+    case ITEM_DATA:  // Data
       _toggleDataMode();
       return nullptr;
-    case 4:  // Data Count
+    case ITEM_DATA_COUNT:  // Data Count
       _toggleDataCountDuration();
       return nullptr;
-    case 5:  // RAS Signal
+    case ITEM_RAS:  // RAS Signal
       _toggleRasSignal();
       return nullptr;
-    case 6:  // CAS Signal
+    case ITEM_CAS:  // CAS Signal
       _toggleCasSignal();
       return nullptr;
-    case 7:  // MUX Signal
+    case ITEM_MUX:  // MUX Signal
       _toggleMuxSignal();
       return nullptr;
-    case 8:  // Read Signal
+    case ITEM_READ:  // Read Signal
       _toggleReadSignal();
       return nullptr;
-    case 9:  // Write Signal
+    case ITEM_WRITE:  // Write Signal
       _toggleWriteSignal();
       return nullptr;
-    case 10:  // In Signal
+    case ITEM_IN:  // In Signal
       _toggleInSignal();
       return nullptr;
-    case 11:  // Out Signal
+    case ITEM_OUT:  // Out Signal
       _toggleOutSignal();
       return nullptr;
-    case 12:  // Wait Signal
+    case ITEM_WAIT:  // Wait Signal
       _toggleWaitSignal();
       return nullptr;
-    case 13:  // Interrupt Signal
+    case ITEM_INTERRUPT:  // Interrupt Signal
       _toggleInterruptSignal();
       return nullptr;
 
-    case -1:  // Back to menu
+    case ITEM_BACK:  // Back to menu
       return makeScreen<AdvancedMenu>();
 
     default:
@@ -173,33 +175,33 @@ const __FlashStringHelper *SignalGenerator::_getMenuItemConfigValueF(uint8_t ind
   }
 
   switch (index) {
-    case 0:  // Test Signal
+    case ITEM_TEST_SIGNAL:  // Test Signal
       return AdvancedSignals.isTestSignalActive() ? F("Active") : F("Inactive");
-    case 1:  // Address
+    case ITEM_ADDRESS:  // Address
       return AdvancedSignals.getAddressModeString();
-    case 2:  // Address Count
+    case ITEM_ADDRESS_COUNT:  // Address Count
       return AdvancedSignals.getAddressCountDurationString();
-    case 3:  // Data
+    case ITEM_DATA:  // Data
       return AdvancedSignals.getDataModeString();
-    case 4:  // Data Count
+    case ITEM_DATA_COUNT:  // Data Count
       return AdvancedSignals.getDataCountDurationString();
-    case 5:  // RAS Signal
+    case ITEM_RAS:  // RAS Signal
       return AdvancedSignals.getRasSignalModeString();
-    case 6:  // CAS Signal
+    case ITEM_CAS:  // CAS Signal
       return AdvancedSignals.getCasSignalModeString();
-    case 7:  // MUX Signal
+    case ITEM_MUX:  // MUX Signal
       return AdvancedSignals.getMuxSignalModeString();
-    case 8:  // Read Signal
+    case ITEM_READ:  // Read Signal
       return AdvancedSignals.getReadSignalModeString();
-    case 9:  // Write Signal
+    case ITEM_WRITE:  // Write Signal
       return AdvancedSignals.getWriteSignalModeString();
-    case 10:  // In Signal
+    case ITEM_IN:  // In Signal
       return AdvancedSignals.getInSignalModeString();
-    case 11:  // Out Signal
+    case ITEM_OUT:  // Out Signal
       return AdvancedSignals.getOutSignalModeString();
-    case 12:  // Wait Signal
+    case ITEM_WAIT:  // Wait Signal
       return AdvancedSignals.getWaitSignalModeString();
-    case 13:  // Interrupt Signal
+    case ITEM_INTERRUPT:  // Interrupt Signal
       return AdvancedSignals.getInterruptSignalModeString();
     default:
       return nullptr;
@@ -208,15 +210,15 @@ const __FlashStringHelper *SignalGenerator::_getMenuItemConfigValueF(uint8_t ind
 
 bool SignalGenerator::_isMenuItemEnabled(uint8_t index) const {
   switch (index) {
-    case 0:   // Test Signal - always enabled
-    case 12:  // Wait Signal - always enabled
-    case 13:  // Interrupt Signal - always enabled
+    case ITEM_TEST_SIGNAL:   // Test Signal - always enabled
+    case ITEM_WAIT:  // Wait Signal - always enabled
+    case ITEM_INTERRUPT:  // Interrupt Signal - always enabled
       return true;
-    case 2:
+    case ITEM_ADDRESS_COUNT:
       if (!AdvancedSignals.isTestSignalActive())
         return false;
       return AdvancedSignals.getAddressMode() == 5;  // Count mode is now 5
-    case 4:
+    case ITEM_DATA_COUNT:
       if (!AdvancedSignals.isTestSignalActive())
         return false;
       return AdvancedSignals.getDataMode() == 5;  // Count mode is now 5

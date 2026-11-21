@@ -6,12 +6,12 @@
 #include <M1Shield.h>
 
 #include "../../ConsoleStyle.h"
+#include "../../CountOf.h"
 #include "../../ScreenFactory.h"
 #include "../../StatusLed.h"
 #include "../../globals.h"
 #include "../MainMenu.h"
 
-#define MODE_COUNT 2
 #define HIGHLIGHT_DURATION 500
 #define CHECK_DELAY 100
 #define KEY_LABEL_LEN 4  // longest label is "ENT"/"CLR"/"BRK" plus terminator
@@ -58,7 +58,7 @@ KeyboardTester::KeyboardTester() : ContentScreen() {
   updateModeTitle();
 
   const __FlashStringHelper *buttons[] = {F("M:Menu"), F("RT:Reset"), F("UP:Prev"), F("DN:Next")};
-  setButtonItemsF(buttons, 4);
+  setButtonItemsF(buttons, countOf(buttons));
 }
 
 void KeyboardTester::updateModeTitle() {

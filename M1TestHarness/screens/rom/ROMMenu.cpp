@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 
+#include "../../CountOf.h"
 #include "../../ScreenFactory.h"
 #include "../MainMenu.h"
 #include "./ROMContentViewerConsole.h"
@@ -12,19 +13,20 @@ ROMMenu::ROMMenu() : MenuScreen() {
 
   // Create menu items for ROM features - copy from PROGMEM
   const __FlashStringHelper *menuItems[] = {F("ROM Detection"), F("ROM Contents")};
-  setMenuItemsF(menuItems, 2);
+  static_assert(countOf(menuItems) == ITEM_COUNT, "menu items and Item enum differ");
+  setMenuItemsF(menuItems, countOf(menuItems));
 
 }
 
 Screen *ROMMenu::_getSelectedMenuItemScreen(int index) {
   switch (index) {
-    case 0:  // ROM Detection
+    case ITEM_DETECTION:  // ROM Detection
       return makeScreen<ROMDetectionConsole>();
 
-    case 1:  // ROM Contents
+    case ITEM_CONTENTS:  // ROM Contents
       return makeScreen<ROMContentViewerConsole>();
 
-    case -1:  // Back
+    case ITEM_BACK:  // Back
       return makeScreen<MainMenu>();
 
     default:

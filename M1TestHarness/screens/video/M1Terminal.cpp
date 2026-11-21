@@ -10,6 +10,7 @@
 #include <Model1.h>
 
 #include "../../BusScope.h"
+#include "../../CountOf.h"
 #include "../../ScreenFactory.h"
 #include "../../Timing.h"
 #include "../../memory_map.h"
@@ -310,7 +311,7 @@ M1Terminal::M1Terminal() : ContentScreen() {
   _busRefused = false;
   // One interval in the past, so that the first load is not delayed.
   _model1VideoLoadTime = millis() - MODEL1_RELOAD_INTERVAL_MS;
-  _redrawIndex = -1;         // No redraw in progress
+  _redrawIndex = NO_REDRAW;
 
   // Set initial content area (uninitialized)
   _contentLeft = 0;
@@ -326,7 +327,7 @@ M1Terminal::M1Terminal() : ContentScreen() {
       F("[M] Exit"),    // Return to menu
       F("[<&>] Font"),  // Cycle fonts (Left + Right)
   };
-  setButtonItemsF(buttonItems, 2);
+  setButtonItemsF(buttonItems, countOf(buttonItems));
 }
 
 /**
@@ -523,7 +524,7 @@ void M1Terminal::_updatePixelLine(Adafruit_GFX &gfx, uint8_t currentPixelLine,
       bool wasPixel = (previousPixelLine & 0x80);
 
       // Update pixel only if it changed or during forced redraw
-      if (_redrawIndex != -1 || (hasPixel != wasPixel)) {
+      if (_redrawIndex != NO_REDRAW || (hasPixel != wasPixel)) {
         gfx.writePixel(xCoord + x, yCoord, hasPixel ? fgColor : bgColor);
       }
     }
@@ -582,7 +583,7 @@ void M1Terminal::_updateNext() {
     return;
 
   // Check if character needs updating (changed or during redraw)
-  if (_redrawIndex != -1 ||
+  if (_redrawIndex != NO_REDRAW ||
       _bufferedVidMem[_currentUpdateIndex] != _writtenVidMem[_currentUpdateIndex]) {
     // Convert character grid coordinates to pixel coordinates
     int16_t terminalX =
@@ -619,7 +620,7 @@ void M1Terminal::_updateNext() {
 
   // Check if full redraw cycle is complete
   if (_currentUpdateIndex == _redrawIndex) {
-    _redrawIndex = -1;  // Clear redraw flag
+    _redrawIndex = NO_REDRAW;
   }
 }
 

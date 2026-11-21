@@ -10,7 +10,17 @@
 #include <SerialLogger.h>
 #include <Video.h>
 
-enum BOARD_REVISION {
+// The main board the harness is plugged into. The operator chooses it (Board
+// Revision in the main menu); nothing on the expansion connector tells the
+// boards apart, so it cannot be detected.
+//
+// REV_A to REV_G are the US boards. The REV_TEC entries are the boards of the
+// Japanese Model I, which carry the name TEC; the number is that series'
+// revision counter. They use different IC designators from the US boards and
+// store all eight bits of video RAM (docs/constraints.md).
+//
+// The numeric values are also the positions in the Board Revision menu.
+enum class BoardRevision : uint8_t {
   UNKNOWN = 0,
 
   REV_A = 1,
@@ -26,7 +36,7 @@ enum BOARD_REVISION {
 
 class GlobalsClass {
  private:
-  BOARD_REVISION boardRevision;
+  BoardRevision boardRevision;
   bool hasLowerCaseMod;
   uint16_t dramSizeKB;
   uint16_t detectedDRAMSizeKB;  // Store originally detected DRAM size
@@ -50,9 +60,9 @@ class GlobalsClass {
   // only if it happens to run last.
   void begin();
 
-  BOARD_REVISION getBoardRevision() const;
-  void setBoardRevision(BOARD_REVISION rev);
-  const __FlashStringHelper* getBoardRevisionString(BOARD_REVISION rev) const;
+  BoardRevision getBoardRevision() const;
+  void setBoardRevision(BoardRevision rev);
+  const __FlashStringHelper* getBoardRevisionString(BoardRevision rev) const;
 
   bool getHasLowerCaseMod() const;
   void setHasLowerCaseMod(bool hasLowerCase);

@@ -4,6 +4,7 @@
 #include <M1Shield.h>
 
 #include "../../ConsoleStyle.h"
+#include "../../CountOf.h"
 #include "../../ScreenFactory.h"
 #include "./CassetteMenu.h"
 
@@ -12,7 +13,7 @@ CassetteTestSuiteConsole::CassetteTestSuiteConsole() : ConsoleScreen() {
 
   // Set button navigation
   const __FlashStringHelper* buttons[] = {F("M:Menu"), F("Any:Continue")};
-  setButtonItemsF(buttons, 2);
+  setButtonItemsF(buttons, countOf(buttons));
 }
 
 Screen* CassetteTestSuiteConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {

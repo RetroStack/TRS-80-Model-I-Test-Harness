@@ -4,6 +4,7 @@
 
 #include "../../BusScope.h"
 #include "../../ConsoleStyle.h"
+#include "../../CountOf.h"
 #include "../../ScreenFactory.h"
 #include "../../StatusLed.h"
 #include "../../globals.h"
@@ -14,7 +15,7 @@ ROMDetectionConsole::ROMDetectionConsole() : ConsoleScreen() {
 
   // Set button labels
   const __FlashStringHelper *buttons[] = {F("M:Back")};
-  setButtonItemsF(buttons, 1);
+  setButtonItemsF(buttons, countOf(buttons));
 
 }
 

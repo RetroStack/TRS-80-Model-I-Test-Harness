@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 
+#include "../../CountOf.h"
 #include "../../ScreenFactory.h"
 #include "../../globals.h"
 #include "../../memory_map.h"
@@ -18,7 +19,8 @@ DRAMMenu::DRAMMenu() : MenuScreen() {
   // Create menu items for DRAM features - copy from PROGMEM
   const __FlashStringHelper *menuItems[] = {F("Memory Size"), F("DRAM Viewer"),
                                             F("DRAM Test Suite")};
-  setMenuItemsF(menuItems, 3);
+  static_assert(countOf(menuItems) == ITEM_COUNT, "menu items and Item enum differ");
+  setMenuItemsF(menuItems, countOf(menuItems));
 
   // Initialize DRAM size values - will be set properly in open()
   _currentDRAMSizeKB = 0;
@@ -37,17 +39,17 @@ bool DRAMMenu::open() {
 
 Screen *DRAMMenu::_getSelectedMenuItemScreen(int index) {
   switch (index) {
-    case 0:  // Memory Size - Toggle between standard sizes
+    case ITEM_MEMORY_SIZE:  // Memory Size - Toggle between standard sizes
       toggleDRAMSize();
       return nullptr;  // Stay on this screen
 
-    case 1:  // DRAM Viewer
+    case ITEM_VIEWER:  // DRAM Viewer
       return makeScreen<DRAMContentViewerConsole>();
 
-    case 2:  // DRAM Test Suite
+    case ITEM_TEST_SUITE:  // DRAM Test Suite
       return makeScreen<DRAMTestSuiteConsole>();
 
-    case -1:  // Back
+    case ITEM_BACK:  // Back
       return makeScreen<MainMenu>();
 
     default:
@@ -57,7 +59,7 @@ Screen *DRAMMenu::_getSelectedMenuItemScreen(int index) {
 
 const char *DRAMMenu::_getMenuItemConfigValue(uint8_t index) {
   switch (index) {
-    case 0:  // Memory Size
+    case ITEM_MEMORY_SIZE:  // Memory Size
       // Check if this is the originally detected size and it's not a standard size
       const bool isStandardSize = MemoryMap::standardDramSizeIndex(_currentDRAMSizeKB) >= 0;
 

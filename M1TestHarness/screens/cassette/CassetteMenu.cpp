@@ -3,6 +3,7 @@
 #include <Arduino.h>
 
 #include "../../BusScope.h"
+#include "../../CountOf.h"
 #include "../../ScreenFactory.h"
 #include "../../globals.h"
 #include "../MainMenu.h"
@@ -15,7 +16,8 @@ CassetteMenu::CassetteMenu() : MenuScreen() {
   // Create menu items dynamically - they'll be copied by _setMenuItems and these will be freed
   // automatically
   const __FlashStringHelper *menuItems[] = {F("Test Suite"), F("Song Player"), F("Remote Control")};
-  setMenuItemsF(menuItems, 3);
+  static_assert(countOf(menuItems) == ITEM_COUNT, "menu items and Item enum differ");
+  setMenuItemsF(menuItems, countOf(menuItems));
 
   _remoteActive = false;  // Initialize remote as inactive
 }
@@ -44,17 +46,17 @@ void CassetteMenu::close() {
 
 Screen *CassetteMenu::_getSelectedMenuItemScreen(int index) {
   switch (index) {
-    case 0:  // Test Suite
+    case ITEM_TEST_SUITE:  // Test Suite
       return makeScreen<CassetteTestSuiteConsole>();
 
-    case 1:  // Song Player
+    case ITEM_SONG_PLAYER:  // Song Player
       return makeScreen<CassetteSongPlayerMenu>();
 
-    case 2:  // Remote Control (toggle)
+    case ITEM_REMOTE_CONTROL:  // Remote Control (toggle)
       toggleRemote();
       return nullptr;  // Stay on this screen
 
-    case -1:  // Back to Main
+    case ITEM_BACK:  // Back to Main
       return makeScreen<MainMenu>();
 
     default:
@@ -64,7 +66,7 @@ Screen *CassetteMenu::_getSelectedMenuItemScreen(int index) {
 
 const __FlashStringHelper *CassetteMenu::_getMenuItemConfigValueF(uint8_t index) {
   switch (index) {
-    case 2:  // Remote Control
+    case ITEM_REMOTE_CONTROL:  // Remote Control
       return _remoteActive ? F("Active") : F("Inactive");
     default:
       return nullptr;
@@ -104,7 +106,7 @@ void CassetteMenu::toggleRemote() {
 
 bool CassetteMenu::_isMenuItemEnabled(uint8_t index) const {
   switch (index) {
-    case 0:  // Test Suite
+    case ITEM_TEST_SUITE:  // Test Suite
       // Disabled until the suite judges what it measures. Today its steps
       // record readings and print OK regardless. A feature to complete, not
       // to remove; see the class comment in CassetteTestSuiteConsole.h.

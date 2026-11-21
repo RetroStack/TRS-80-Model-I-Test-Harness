@@ -4,6 +4,7 @@
 #include <Model1.h>
 
 #include "../../../BusScope.h"
+#include "../../../CountOf.h"
 #include "../../../ScreenFactory.h"
 #include "../../../globals.h"
 #include "../../../memory_map.h"
@@ -12,16 +13,17 @@
 VideoTestScreensMenu::VideoTestScreensMenu() : MenuScreen() {
   setTitleF(F("Test Screens"));
 
-  _currentTestScreen = -1;  // Non selected
+  _currentTestScreen = NO_TEST_SCREEN;
 
   const __FlashStringHelper *menuItems[] = {F("All Characters"), F("Frame"), F("White"),
                                             F("Black"),          F("All @"), F("All 1st Char")};
-  setMenuItemsF(menuItems, 6);
+  static_assert(countOf(menuItems) == ITEM_COUNT, "menu items and Item enum differ");
+  setMenuItemsF(menuItems, countOf(menuItems));
 
 }
 
 Screen *VideoTestScreensMenu::_getSelectedMenuItemScreen(int index) {
-  if (index == -1) {
+  if (index == ITEM_BACK) {
     return makeScreen<VideoMenu>();
   }
 
@@ -37,7 +39,7 @@ Screen *VideoTestScreensMenu::_getSelectedMenuItemScreen(int index) {
 
   uint16_t videoAddress;
   switch (index) {
-    case 0: {  // All Characters
+    case ITEM_ALL_CHARACTERS: {  // All Characters
 
       videoAddress = Globals.video.getAddress(0, 0);
       for (uint16_t i = 0; i < MemoryMap::VIDEO_RAM_BYTES; i++) {
@@ -46,7 +48,7 @@ Screen *VideoTestScreensMenu::_getSelectedMenuItemScreen(int index) {
       break;
     }
 
-    case 1: {  // Frame
+    case ITEM_FRAME: {  // Frame
 
       Globals.video.cls();
       for (uint16_t i = 0; i < 64; i++) {
@@ -60,7 +62,7 @@ Screen *VideoTestScreensMenu::_getSelectedMenuItemScreen(int index) {
       break;
     }
 
-    case 2: {  // White
+    case ITEM_WHITE: {  // White
       uint16_t address = Globals.video.getAddress(0, 0);
       for (uint16_t i = 0; i < MemoryMap::VIDEO_RAM_BYTES; i++) {
         Model1.writeMemory(address + i, 0xFF);
@@ -68,7 +70,7 @@ Screen *VideoTestScreensMenu::_getSelectedMenuItemScreen(int index) {
       break;
     }
 
-    case 3: {  // Black
+    case ITEM_BLACK: {  // Black
       uint16_t address = Globals.video.getAddress(0, 0);
       for (uint16_t i = 0; i < MemoryMap::VIDEO_RAM_BYTES; i++) {
         Model1.writeMemory(address + i, 0x20);
@@ -76,7 +78,7 @@ Screen *VideoTestScreensMenu::_getSelectedMenuItemScreen(int index) {
       break;
     }
 
-    case 4: {  // All @
+    case ITEM_ALL_AT: {  // All @
       uint16_t address = Globals.video.getAddress(0, 0);
       for (uint16_t i = 0; i < MemoryMap::VIDEO_RAM_BYTES; i++) {
         Model1.writeMemory(address + i, 0x40);
@@ -84,7 +86,7 @@ Screen *VideoTestScreensMenu::_getSelectedMenuItemScreen(int index) {
       break;
     }
 
-    case 5: {  // All 1st Char
+    case ITEM_ALL_FIRST_CHAR: {  // All 1st Char
       uint16_t address = Globals.video.getAddress(0, 0);
       for (uint16_t i = 0; i < MemoryMap::VIDEO_RAM_BYTES; i++) {
         Model1.writeMemory(address + i, 0x00);

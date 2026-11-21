@@ -18,6 +18,16 @@ class DRAMMenu : public MenuScreen {
  private:
   void toggleDRAMSize();
   static char _configBuffer[16];  // Static buffer for dynamic string formatting
+
+ private:
+  // The menu's items, in the order they are shown.
+  enum Item : int8_t {
+    ITEM_BACK = -1,  // what the menu reports for MENU
+    ITEM_MEMORY_SIZE,
+    ITEM_VIEWER,
+    ITEM_TEST_SUITE,
+    ITEM_COUNT
+  };
 };
 
 #endif  // DRAM_MENU_SCREEN_H

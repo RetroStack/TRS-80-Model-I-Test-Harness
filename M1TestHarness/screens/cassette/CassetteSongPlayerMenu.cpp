@@ -4,6 +4,7 @@
 #include <Model1.h>
 
 #include "../../BusScope.h"
+#include "../../CountOf.h"
 #include "../../ScreenFactory.h"
 #include "../../globals.h"
 #include "./CassetteMenu.h"
@@ -15,7 +16,8 @@ CassetteSongPlayerMenu::CassetteSongPlayerMenu() : MenuScreen() {
   const __FlashStringHelper *menuItems[] = {
       F("Imperial March"), F("Tetris Theme"),   F("Super Mario"),     F("Pac-Man"),
       F("Underworld"),     F("Simpsons Theme"), F("Game of Thrones"), F("Doom Theme")};
-  setMenuItemsF(menuItems, 8);
+  static_assert(countOf(menuItems) == MAX_SONGS, "one menu item per song");
+  setMenuItemsF(menuItems, countOf(menuItems));
 
   initializeSongs();
 

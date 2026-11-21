@@ -37,6 +37,27 @@ class SignalGenerator : public MenuScreen {
   void _toggleWaitSignal();
   void _toggleInterruptSignal();
   void _toggleTestSignal();
+
+ private:
+  // The menu's items, in the order they are shown.
+  enum Item : int8_t {
+    ITEM_BACK = -1,  // what the menu reports for MENU
+    ITEM_TEST_SIGNAL,
+    ITEM_ADDRESS,
+    ITEM_ADDRESS_COUNT,
+    ITEM_DATA,
+    ITEM_DATA_COUNT,
+    ITEM_RAS,
+    ITEM_CAS,
+    ITEM_MUX,
+    ITEM_READ,
+    ITEM_WRITE,
+    ITEM_IN,
+    ITEM_OUT,
+    ITEM_WAIT,
+    ITEM_INTERRUPT,
+    ITEM_COUNT
+  };
 };
 
 #endif  // SIGNAL_GENERATOR_H

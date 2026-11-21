@@ -6,6 +6,7 @@
 #include <Model1.h>
 
 #include "../../ConsoleStyle.h"
+#include "../../CountOf.h"
 #include "../../ScreenFactory.h"
 #include "../../globals.h"
 #include "./AdvancedMenu.h"
@@ -25,7 +26,7 @@ SignalOscilloscope::SignalOscilloscope() : ContentScreen() {
   // Set up button labels for paging
   const __FlashStringHelper* buttons[] = {F("M:Menu"), F("LF:Start/Stop"), F("RT:Reset"),
                                           F("UP/DN:Pg")};
-  setButtonItemsF(buttons, 4);
+  setButtonItemsF(buttons, countOf(buttons));
 
   // Initialize state
   _plotPosition = 0;

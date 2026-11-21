@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 
+#include "../../CountOf.h"
 #include "../../ScreenFactory.h"
 #include "../MainMenu.h"
 #include "./AdvancedSignalController.h"
@@ -12,7 +13,8 @@ AdvancedMenu::AdvancedMenu() : MenuScreen() {
   setTitleF(F("Advanced"));
 
   const __FlashStringHelper *menuItems[] = {F("Oscilloscope"), F("Signal Generator")};
-  setMenuItemsF(menuItems, 2);
+  static_assert(countOf(menuItems) == ITEM_COUNT, "menu items and Item enum differ");
+  setMenuItemsF(menuItems, countOf(menuItems));
 
 }
 
@@ -26,12 +28,12 @@ void AdvancedMenu::loop() {
 
 Screen *AdvancedMenu::_getSelectedMenuItemScreen(int index) {
   switch (index) {
-    case 0:  // Signal Oscilloscope
+    case ITEM_OSCILLOSCOPE:  // Signal Oscilloscope
       return makeScreen<SignalOscilloscope>();
-    case 1:  // Change Signals
+    case ITEM_SIGNAL_GENERATOR:  // Change Signals
       return makeScreen<SignalGenerator>();
 
-    case -1: {  // Back to Main
+    case ITEM_BACK: {  // Back to Main
       // Stop the signal controller when leaving Advanced - but only when
       // actually leaving.
       Screen *next = makeScreen<MainMenu>();

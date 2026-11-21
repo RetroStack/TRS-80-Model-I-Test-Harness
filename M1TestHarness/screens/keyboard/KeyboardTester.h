@@ -11,6 +11,7 @@ class KeyboardTester : public ContentScreen {
     MODE_GRAPHICAL = 0,  // Visual TRS-80 keyboard layout
     MODE_MATRIX = 1,     // 8x8 matrix grid view
   };
+  static const uint8_t MODE_COUNT = 2;  // the number of DisplayMode values
 
  private:
   // Key testing tracking - using matrix coordinates [row][col]

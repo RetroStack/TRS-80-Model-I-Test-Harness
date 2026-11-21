@@ -3,6 +3,7 @@
 #include <Arduino.h>
 
 #include "../../ConsoleStyle.h"
+#include "../../CountOf.h"
 #include "../../ScreenFactory.h"
 #include "../../globals.h"
 #include "../../memory_map.h"
@@ -23,7 +24,7 @@ VRAMTestSuiteConsole::VRAMTestSuiteConsole() : RAMTestSuiteConsole() {
 
   // Set button labels
   const __FlashStringHelper *buttons[] = {F("M:Menu")};
-  setButtonItemsF(buttons, 1);
+  setButtonItemsF(buttons, countOf(buttons));
 
 }
 

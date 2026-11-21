@@ -109,7 +109,8 @@ class M1Terminal : public ContentScreen {
   bool _busRefused;                    // The last load found the bus taken; see _loadFromModel1()
   unsigned long _model1VideoLoadTime;  // millis() of the last load attempt
 
-  int _redrawIndex;  // Index for full screen redraw operations
+  static const int NO_REDRAW = -1;
+  int _redrawIndex;  // where a full redraw ends, or NO_REDRAW when none is in progress
 
   uint16_t _contentLeft;
   uint16_t _contentTop;

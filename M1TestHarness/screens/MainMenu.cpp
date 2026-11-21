@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 
+#include "../CountOf.h"
 #include "../ScreenFactory.h"
 #include "../globals.h"
 #include "./BoardRevisionMenu.h"
@@ -21,36 +22,37 @@ MainMenu::MainMenu() {
   const __FlashStringHelper* menuItems[] = {
       F("Board Revision"), F("Bus Diagnostic"), F("Hardware Detection"), F("DRAM"), F("ROM"),
       F("Cassette"),       F("Video"),          F("Keyboard"),           F("Advanced"), F("About")};
-  setMenuItemsF(menuItems, 10);
+  static_assert(countOf(menuItems) == ITEM_COUNT, "menu items and Item enum differ");
+  setMenuItemsF(menuItems, countOf(menuItems));
 }
 
 Screen* MainMenu::_getSelectedMenuItemScreen(int index) {
   switch (index) {
-    case 0:  // Board Revision
+    case ITEM_BOARD_REVISION:  // Board Revision
       return makeScreen<BoardRevisionMenu>();
 
-    case 1:  // Bus Diagnostic - the boot check, run again on request
+    case ITEM_BUS_DIAGNOSTIC:  // Bus Diagnostic - the boot check, run again on request
       return makeScreen<DiagnosticConsole>(true);
 
-    case 2:  // Hardware Detection
+    case ITEM_HARDWARE_DETECTION:  // Hardware Detection
       return makeScreen<HardwareDetectionConsole>();
 
-    case 3:  // DRAM
+    case ITEM_DRAM:  // DRAM
       return makeScreen<DRAMMenu>();
 
-    case 4:  // ROM
+    case ITEM_ROM:  // ROM
       return makeScreen<ROMMenu>();
 
-    case 5:  // Cassette
+    case ITEM_CASSETTE:  // Cassette
       return makeScreen<CassetteMenu>();
 
-    case 6:  // Video
+    case ITEM_VIDEO:  // Video
       return makeScreen<VideoMenu>();
 
-    case 7:  // Keyboard
+    case ITEM_KEYBOARD:  // Keyboard
       return makeScreen<KeyboardTester>();
 
-    case 8: {  // Advanced
+    case ITEM_ADVANCED: {  // Advanced
       // The signal controller takes the pins from the library; start it
       // only once the menu that stops it again exists.
       Screen* next = makeScreen<AdvancedMenu>();
@@ -60,7 +62,7 @@ Screen* MainMenu::_getSelectedMenuItemScreen(int index) {
       return next;
     }
 
-    case 9:  // About
+    case ITEM_ABOUT:  // About
       return makeScreen<AboutConsole>();
 
     default:
@@ -71,7 +73,7 @@ Screen* MainMenu::_getSelectedMenuItemScreen(int index) {
 
 const __FlashStringHelper* MainMenu::_getMenuItemConfigValueF(uint8_t index) {
   switch (index) {
-    case 0:  // Board Revision
+    case ITEM_BOARD_REVISION:  // Board Revision
       return Globals.getBoardRevisionString(Globals.getBoardRevision());
     default:
       return nullptr;
