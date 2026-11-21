@@ -33,5 +33,12 @@ class CassetteTestSuiteConsole : public ConsoleScreen {
   void testSignalIntegrity();
   void testCrosstalk();
   void testEndurance();
+
+  // The only ways this class changes the direction of CR1 and CR2. They are
+  // the two contacts of one relay and must never both be outputs; see the
+  // definitions.
+  void _driveOnlyCR1();
+  void _driveOnlyCR2();
+  void _releaseCR();
 };
 #endif  // CASSETTE_TEST_SUITE_CONSOLE_H

@@ -105,13 +105,39 @@ void CassetteTestSuiteConsole::runAllTests() {
   testEndurance();
 }
 
+// WARNING - CR1 and CR2 must never both be outputs.
+//
+// The library says so itself (M1Shield.h): "WARNING: Incorrect usage can
+// damage your Arduino! CR1 and CR2 may be connected together on some
+// systems." They are: the two pins go to the two contacts of the Model I's
+// cassette motor relay, with no series resistor on the shield. When the relay
+// is closed the two Mega pins are joined, and two outputs at opposite levels
+// are then a direct short from one pin to the other.
+//
+// So at most one of them drives, and the one that drives now goes to input
+// BEFORE the other one becomes an output. These three functions are the only
+// place the directions change. See docs/constraints.md, section 12.
+void CassetteTestSuiteConsole::_driveOnlyCR1() {
+  M1Shield.setCR2Mode(false);  // CR2 to input first
+  M1Shield.setCR1Mode(true);   // then CR1 as output
+}
+
+void CassetteTestSuiteConsole::_driveOnlyCR2() {
+  M1Shield.setCR1Mode(false);  // CR1 to input first
+  M1Shield.setCR2Mode(true);   // then CR2 as output
+}
+
+void CassetteTestSuiteConsole::_releaseCR() {
+  M1Shield.setCR1Mode(false);
+  M1Shield.setCR2Mode(false);
+}
+
 void CassetteTestSuiteConsole::testRemoteControl() {
   println(F("Testing Remote Control (CR1/CR2)..."));
 
   // Test CR1 as output, CR2 as input
   println(F("Configuring CR1 as output, CR2 as input..."));
-  M1Shield.setCR1Mode(true);   // CR1 as output
-  M1Shield.setCR2Mode(false);  // CR2 as input
+  _driveOnlyCR1();
   delay(100);
 
   // Test CR1 output states
@@ -121,10 +147,10 @@ void CassetteTestSuiteConsole::testRemoteControl() {
   M1Shield.writeCR1(false);  // CR1 LOW
   delay(100);
 
-  // Test CR2 as output, CR1 as input (if safe)
+  // Test CR2 as output, CR1 as input. CR1 has to stop driving before CR2
+  // starts; _driveOnlyCR2() does it in that order.
   println(F("Configuring CR2 as output, CR1 as input..."));
-  M1Shield.setCR2Mode(true);   // CR2 as output
-  M1Shield.setCR1Mode(false);  // CR1 as input
+  _driveOnlyCR2();
   delay(100);
 
   // Test CR2 output states
@@ -133,6 +159,8 @@ void CassetteTestSuiteConsole::testRemoteControl() {
   delay(100);
   M1Shield.writeCR2(false);  // CR2 LOW
   delay(100);
+
+  _releaseCR();  // do not leave CR2 driving into the next test
 
   setTextColor(0x07E0, 0x0000);  // Green
   println(F("[OK] Remote control test completed"));
@@ -146,8 +174,7 @@ void CassetteTestSuiteConsole::testCassettePinConfiguration() {
   println(F("Testing CR1/CR2 pin mode switching..."));
 
   // Configuration 1: Both as inputs (safe)
-  M1Shield.setCR1Mode(false);  // CR1 as input
-  M1Shield.setCR2Mode(false);  // CR2 as input
+  _releaseCR();
   delay(100);
 
   // Read both inputs
@@ -257,9 +284,9 @@ void CassetteTestSuiteConsole::testPatternIntegrity() {
   // Test complex pattern with both CR pins and analog interface
   println(F("Testing digital pattern integrity..."));
 
-  // Configure one CR pin as output for pattern generation
-  M1Shield.setCR1Mode(true);   // CR1 as output
-  M1Shield.setCR2Mode(false);  // CR2 as input for monitoring
+  // Configure one CR pin as output for pattern generation, the other as
+  // input for monitoring
+  _driveOnlyCR1();
 
   // Test digital pattern on CR1
   bool digitalPattern[] = {true, false, true, true, false, false, true, false};
@@ -301,7 +328,7 @@ void CassetteTestSuiteConsole::testPatternIntegrity() {
   }
 
   // Reset to safe state
-  M1Shield.setCR1Mode(false);     // CR1 as input
+  _releaseCR();
   M1Shield.writeCassetteIn(128);  // Neutral analog level
 
   setTextColor(0x07E0, 0x0000);  // Green
@@ -314,8 +341,7 @@ void CassetteTestSuiteConsole::testTimingAndFrequency() {
 
   // Test different timing speeds for digital signals
   println(F("Testing digital signal timing..."));
-  M1Shield.setCR1Mode(true);   // CR1 as output
-  M1Shield.setCR2Mode(false);  // CR2 as input
+  _driveOnlyCR1();
 
   // Test slow timing (typical cassette speed)
   for (int i = 0; i < 10; i++) {
@@ -344,7 +370,7 @@ void CassetteTestSuiteConsole::testTimingAndFrequency() {
     }
   }
 
-  M1Shield.setCR1Mode(false);     // Reset to input
+  _releaseCR();
   M1Shield.writeCassetteIn(128);  // Neutral
 
   setTextColor(0x07E0, 0x0000);  // Green
@@ -433,8 +459,9 @@ void CassetteTestSuiteConsole::testCrosstalk() {
   // Test if CR pin activity affects analog signals
   println(F("Testing CR to analog crosstalk..."));
 
-  M1Shield.setCR1Mode(true);  // CR1 as output
-  M1Shield.setCR2Mode(true);  // CR2 as output (if safe)
+  // Only CR1 drives. This step used to drive both pins at opposite levels,
+  // which is the short described above _driveOnlyCR1().
+  _driveOnlyCR1();
 
   // Set baseline analog level
   M1Shield.writeCassetteIn(128);
@@ -444,7 +471,6 @@ void CassetteTestSuiteConsole::testCrosstalk() {
   // Toggle CR pins while monitoring analog
   for (int i = 0; i < 10; i++) {
     M1Shield.writeCR1(i % 2);
-    M1Shield.writeCR2((i + 1) % 2);
     delay(50);
 
     uint16_t reading = M1Shield.readCassetteOut();
@@ -453,8 +479,7 @@ void CassetteTestSuiteConsole::testCrosstalk() {
 
   // Test if analog activity affects CR pins
   println(F("Testing analog to CR crosstalk..."));
-  M1Shield.setCR1Mode(false);  // CR1 as input
-  M1Shield.setCR2Mode(false);  // CR2 as input
+  _releaseCR();
 
   // Read baseline CR states
   bool cr1_baseline = M1Shield.readCR1();
@@ -483,8 +508,7 @@ void CassetteTestSuiteConsole::testEndurance() {
   println(F("Running sustained operation test..."));
 
   // Configure for stress test
-  M1Shield.setCR1Mode(true);   // CR1 as output
-  M1Shield.setCR2Mode(false);  // CR2 as input
+  _driveOnlyCR1();
 
   // Run rapid cycling for endurance
   for (int cycle = 0; cycle < 100; cycle++) {
@@ -511,7 +535,7 @@ void CassetteTestSuiteConsole::testEndurance() {
 
   // Cool down and return to safe state
   println(F("Cooling down..."));
-  M1Shield.setCR1Mode(false);     // CR1 as input
+  _releaseCR();
   M1Shield.writeCassetteIn(128);  // Neutral analog
   delay(500);
 
