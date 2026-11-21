@@ -27,7 +27,7 @@ MainMenu::MainMenu() {
 Screen* MainMenu::_getSelectedMenuItemScreen(int index) {
   switch (index) {
     case 0:  // Board Revision
-      return makeScreen<BoardRevisionMenu>(BoardRevisionSource::MAIN_MENU);
+      return makeScreen<BoardRevisionMenu>();
 
     case 1:  // Bus Diagnostic - the boot check, run again on request
       return makeScreen<DiagnosticConsole>(true);

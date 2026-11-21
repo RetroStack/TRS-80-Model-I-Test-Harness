@@ -15,10 +15,10 @@ That structure cannot express three things we want:
 3. Know where the harness is physically plugged in, and cooperate with other units.
 
 All three are blocked by the same missing abstraction: there is no first-class notion
-of "a test" that exists independently of the screen that draws it. `struct
-TestSuiteResult` in `M1TestHarness/screens/RAMTestSuiteConsole.h` is the fossil of
-an earlier attempt - it is declared and never instantiated, because there is nowhere
-for a result to go once a screen closes.
+of "a test" that exists independently of the screen that draws it. An earlier attempt
+left a `struct TestSuiteResult` (one result per RAM test pass) that was declared and
+never instantiated, because there is nowhere for a result to go once a screen closes.
+It was removed in 1.1.0; `git log -S TestSuiteResult` finds it.
 
 ## Maturity legend
 

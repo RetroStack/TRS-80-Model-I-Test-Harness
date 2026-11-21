@@ -114,6 +114,12 @@ Results that were wrong, or said more than was measured.
   `docs/reference/expansion-interface.md`, the capabilities only it had are listed in
   `TODO.md`, and the source remains in history (`git show 6fbd97b:include/<file>`).
 - `TODO.md` is now the application's backlog; the old file tracked the removed tool.
+- Unused code in the application, with no change in behaviour: 21 include lines, the 90
+  note-frequency macros copied from the library (the library's are used), a second copy of
+  the 24 song declarations, a result struct that was never instantiated, an enum with one
+  value, overrides that only repeated their base class, constructor calls that restated the
+  library's defaults, unreachable branches, and parameters nothing read. Each source file
+  now includes the library headers it uses and no others.
 
 ### Documentation
 

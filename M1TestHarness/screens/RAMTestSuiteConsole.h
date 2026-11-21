@@ -17,28 +17,6 @@ struct RamBankInfo {
   char ics[8][4];
 };
 
-struct TestSuiteResult {
-  TestResult repeatedWriteNormal;
-  TestResult repeatedWriteInverted;
-  TestResult repeatedReadNormal;
-  TestResult repeatedReadInverted;
-  TestResult checkerboardNormal;
-  TestResult checkerboardInverted;
-  TestResult walkingOnes;
-  TestResult walkingZeros;
-  TestResult marchC;
-  TestResult movingInversionZero;
-  TestResult movingInversion55;
-  TestResult movingInversionRandom;
-  TestResult marchSS;
-  TestResult marchLA;
-  TestResult readDestructiveAA;
-  TestResult readDestructive55;
-  TestResult addressUniqueness55;
-  TestResult addressUniquenessAA;
-  TestResult retention;
-};
-
 class RAMTestSuiteConsole : public ConsoleScreen {
  public:
   RAMTestSuiteConsole();

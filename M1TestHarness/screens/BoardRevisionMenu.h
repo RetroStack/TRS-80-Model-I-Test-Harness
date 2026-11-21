@@ -5,11 +5,9 @@
 
 #include "../Timing.h"
 
-enum class BoardRevisionSource { MAIN_MENU };
-
 class BoardRevisionMenu : public MenuScreen {
  public:
-  BoardRevisionMenu(BoardRevisionSource source = BoardRevisionSource::MAIN_MENU);
+  BoardRevisionMenu();
   void loop() override;
 
  protected:
@@ -17,8 +15,6 @@ class BoardRevisionMenu : public MenuScreen {
   const __FlashStringHelper *_getMenuItemConfigValueF(uint8_t index) override;
 
  private:
-  BoardRevisionSource _source;
-
   // Selecting Revision A takes two presses: the first shows the caution and
   // starts this window, a second one inside it selects. See the definition.
   OneShotTimer _revACaution;

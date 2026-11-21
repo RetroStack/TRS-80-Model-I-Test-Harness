@@ -23,7 +23,7 @@ CassetteSongPlayerMenu::CassetteSongPlayerMenu() : MenuScreen() {
 
 void CassetteSongPlayerMenu::initializeSongs() {
   _songs[0] = {"Imperial March", imperialMelody, imperialDurations, imperialMelodyLength, 120};
-  _songs[1] = {"Tetris Theme", tetrisMelodyLead, tetrisDurationsLead, tetrisMelodyLength, 140};
+  _songs[1] = {"Tetris Theme", tetrisMelody, tetrisDurations, tetrisMelodyLength, 140};
   _songs[2] = {"Super Mario", marioMelody, marioDurations, marioMelodyLength, 180};
   _songs[3] = {"Pac-Man", pacmanMelody, pacmanDurations, pacmanMelodyLength, 120};
   _songs[4] = {"Underworld", underworldMelody, underworldDurations, underworldMelodyLength, 150};

@@ -13,7 +13,7 @@ const unsigned long REV_A_CAUTION_MS = 3000;
 
 }  // namespace
 
-BoardRevisionMenu::BoardRevisionMenu(BoardRevisionSource source) : MenuScreen(), _source(source) {
+BoardRevisionMenu::BoardRevisionMenu() : MenuScreen() {
   setTitleF(F("Board Revision"));
 
   // Create menu items using the global board revision strings
@@ -42,14 +42,7 @@ void BoardRevisionMenu::loop() {
 }
 
 Screen *BoardRevisionMenu::_getSelectedMenuItemScreen(int index) {
-  Screen *returnScreen = nullptr;
-
-  // Determine the return screen based on source
-  if (_source == BoardRevisionSource::MAIN_MENU) {
-    returnScreen = makeScreen<MainMenu>();
-  } else {
-    returnScreen = makeScreen<MainMenu>();
-  }
+  Screen *returnScreen = makeScreen<MainMenu>();
 
   switch (index) {
     case 0:  // Unknown

@@ -17,9 +17,9 @@ missing abstraction:
 Today none are possible in general, because a test is not a thing. It is fused into the
 screen that draws it. `DRAMTestSuiteConsole` is simultaneously the UI (a `ConsoleScreen`),
 the navigation (`actionTaken` returns `new DRAMMenu()`), and the algorithm
-(`_executeOnce()` runs it inline). That fusion is exactly why `TestSuiteResult`
-(in `screens/RAMTestSuiteConsole.h`) is declared and never instantiated: there is no seam
-through which a result could escape a screen.
+(`_executeOnce()` runs it inline). That fusion is exactly why `TestSuiteResult`, a struct
+with one result per RAM test pass, was declared and never instantiated (removed in 1.1.0,
+see git history): there is no seam through which a result could escape a screen.
 
 ## The mechanism
 

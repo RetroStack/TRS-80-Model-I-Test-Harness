@@ -1,6 +1,7 @@
 #include "./CassetteSongData.h"
 
 #include <Arduino.h>
+#include <Cassette.h>  // NOTE_* and REST
 
 // Song data format.
 //
@@ -79,7 +80,7 @@ const float marioDurations[] PROGMEM = {
 SONG_TABLES_MATCH(marioMelody, marioDurations);
 const size_t marioMelodyLength = sizeof(marioMelody) / sizeof(marioMelody[0]);
 
-const int tetrisMelodyLead[] PROGMEM = {
+const int tetrisMelody[] PROGMEM = {
     NOTE_E5, NOTE_B4, NOTE_C5, NOTE_D5, NOTE_C5, NOTE_B4, NOTE_A4, NOTE_A4, NOTE_C5, NOTE_E5,
     NOTE_D5, NOTE_C5, NOTE_B4, NOTE_B4, NOTE_C5, NOTE_D5, NOTE_E5, NOTE_C5, NOTE_A4, NOTE_A4,
     REST,
@@ -87,15 +88,15 @@ const int tetrisMelodyLead[] PROGMEM = {
     NOTE_D5, NOTE_F5, NOTE_A5, NOTE_G5, NOTE_F5, NOTE_E5, NOTE_C5, NOTE_E5, NOTE_D5, NOTE_C5,
     NOTE_B4, NOTE_B4, NOTE_C5, NOTE_D5, NOTE_E5, NOTE_C5, NOTE_A4, NOTE_A4, REST};
 
-const float tetrisDurationsLead[] PROGMEM = {
+const float tetrisDurations[] PROGMEM = {
     0.25,  0.125, 0.125, 0.25,  0.125, 0.125, 0.25,  0.125, 0.125, 0.25,  0.125,
     0.125, 0.25,  0.125, 0.125, 0.25,  0.25,  0.25,  0.25,  0.25,  0.25,
 
     0.375, 0.125, 0.25,  0.125, 0.125, 0.375, 0.125, 0.25,  0.125, 0.125, 0.25,
     0.125, 0.125, 0.25,  0.25,  0.25,  0.25,  0.25,  0.25};
 
-SONG_TABLES_MATCH(tetrisMelodyLead, tetrisDurationsLead);
-const size_t tetrisMelodyLength = sizeof(tetrisMelodyLead) / sizeof(tetrisMelodyLead[0]);
+SONG_TABLES_MATCH(tetrisMelody, tetrisDurations);
+const size_t tetrisMelodyLength = sizeof(tetrisMelody) / sizeof(tetrisMelody[0]);
 
 const int pacmanMelody[] PROGMEM = {
     NOTE_B4, NOTE_B5, NOTE_FS5, NOTE_DS5, NOTE_B5, NOTE_FS5, NOTE_DS5, NOTE_C5,  NOTE_C6,

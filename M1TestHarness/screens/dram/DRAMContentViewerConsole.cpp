@@ -196,8 +196,6 @@ uint16_t DRAMContentViewerConsole::getBytesPerLine() const {
 
   // Prefer multiples of 8 for better alignment
   calculatedBytes = (calculatedBytes / 8) * 8;
-  if (calculatedBytes == 0)
-    calculatedBytes = 8;
 
   return calculatedBytes;
 }
