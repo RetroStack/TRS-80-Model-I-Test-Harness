@@ -14,6 +14,12 @@
 #include "./HardwareDetectionConsole.h"
 #include "./MainMenu.h"
 
+// The checks themselves, and what they measure with. They are in a namespace
+// of their own because the Arduino IDE compiles every screen as one
+// translation unit, where a file-scope name is visible to every screen after
+// it (docs/constraints.md, section 11).
+namespace BusChecks {
+
 // After a pin changes direction or level, before it is read (ms). Far longer
 // than a TTL line needs; it covers the shield's and the cable's capacitance.
 constexpr uint16_t SETTLE_DELAY = 10;
@@ -117,39 +123,17 @@ static bool isStuck(FaultSample sample, uint8_t line) {
   return sample(line) && confirmedByEverySample(sample, line);
 }
 
-DiagnosticConsole::DiagnosticConsole(bool launchedFromMenu) : ConsoleScreen() {
-  _launchedFromMenu = launchedFromMenu;
-  _aborted = false;
-
-  setTitleF(F("Diagnostic"));
-
-  clearButtonItems();
-}
-
-void DiagnosticConsole::loop() {
-  ConsoleScreen::loop();
-  autoForwardIfDue(_autoForward, *this);  // may delete this screen: keep it last
-}
-
-bool DiagnosticConsole::open() {
-  // Call parent implementation
-  bool result = ConsoleScreen::open();
-
-  // Stop Model1 to allow low-level access
-  enterLowLevelMode();
-
-  return result;
-}
-
-void DiagnosticConsole::close() {
-  StatusLed::off();
-
-  // Restart Model1 when leaving diagnostic screen (never begin(2): see
-  // exitLowLevelMode()).
-  exitLowLevelMode();
-
-  // Call parent implementation
-  ConsoleScreen::close();
+// How many of CONFIRM_LOOPS samples of the TEST* pin, CONFIRM_DELAY ms apart,
+// read LOW.
+static uint16_t testLowSamples() {
+  uint16_t low = 0;
+  for (uint16_t i = 0; i < CONFIRM_LOOPS; i++) {
+    delay(CONFIRM_DELAY);
+    if (Model1LowLevel::readTEST() == LOW) {
+      low++;
+    }
+  }
+  return low;
 }
 
 // The lines of one bus found stuck: bit n is set for line n.
@@ -506,7 +490,9 @@ static bool waitForSysRes(uint8_t level, unsigned long timeoutMs, uint8_t pollMs
   return false;
 }
 
-ResetButtonTestResult DiagnosticConsole::verifyResetButton() {
+// Asks the operator to press RESET and watches SYS_RES*. It only reads the
+// line, so it needs no bus; `console` is where it prompts and reports.
+static ResetButtonTestResult verifyResetButton(ConsoleScreen& console) {
   ResetButtonTestResult result;
   result.outcome = TestOutcome::INCONCLUSIVE;  // until a press is seen through to its release
   result.pressSeen = false;
@@ -517,53 +503,53 @@ ResetButtonTestResult DiagnosticConsole::verifyResetButton() {
   // Check initial state - SYS_RES should be inactive (HIGH) normally
   if (Model1LowLevel::readSYS_RES() == LOW) {
     // SYS_RES is already active - give user time to release button
-    setInk(*this, Ink::WARN);
-    println();
-    println(F("SYS_RES signal already active!"));
-    println(F("Please release the reset button..."));
-    println();
+    setInk(console, Ink::WARN);
+    console.println();
+    console.println(F("SYS_RES signal already active!"));
+    console.println(F("Please release the reset button..."));
+    console.println();
 
     if (!waitForSysRes(HIGH, RESET_WAIT_MS, 100)) {
       // Signal stuck low after 5 seconds - this is the failure case
-      setInk(*this, Ink::FAIL);
-      println(F("ERROR: SYS_RES* stayed LOW"));
-      println(F("for 5 seconds. RESET is held,"));
-      println(F("or its switch/line is stuck."));
+      setInk(console, Ink::FAIL);
+      console.println(F("ERROR: SYS_RES* stayed LOW"));
+      console.println(F("for 5 seconds. RESET is held,"));
+      console.println(F("or its switch/line is stuck."));
       result.outcome = TestOutcome::FAIL;
       return result;
     }
-    setInk(*this, Ink::PASS);
-    println(F("Reset button released. Continuing..."));
+    setInk(console, Ink::PASS);
+    console.println(F("Reset button released. Continuing..."));
 
-    println();  // Add some spacing before continuing
+    console.println();  // Add some spacing before continuing
   }
 
   // Prompt user to press reset button
-  setInk(*this, Ink::PROMPT);
-  println();
-  println(F("Press and release RESET on"));
-  println(F("the TRS-80 Model I..."));
-  println();
-  setInk(*this, Ink::YELLOW);
-  println(F("Waiting for reset button press"));
+  setInk(console, Ink::PROMPT);
+  console.println();
+  console.println(F("Press and release RESET on"));
+  console.println(F("the TRS-80 Model I..."));
+  console.println();
+  setInk(console, Ink::YELLOW);
+  console.println(F("Waiting for reset button press"));
 
   // Use notification instead of manual println for timeout message
-  notifyF(F("timeout in 5 seconds"), RESET_WAIT_MS);
+  console.notifyF(F("timeout in 5 seconds"), RESET_WAIT_MS);
 
   // SYS_RES was HIGH when this wait begins (or the function returned above),
   // so LOW now means it went from HIGH to LOW - the button was pressed.
   if (!waitForSysRes(LOW, RESET_WAIT_MS, 100)) {
-    setInk(*this, Ink::WARN);
-    println();
-    println(F("Timeout - no reset button press"));
-    println(F("detected within 5 seconds."));
+    setInk(console, Ink::WARN);
+    console.println();
+    console.println(F("Timeout - no reset button press"));
+    console.println(F("detected within 5 seconds."));
     // Timed out: the outcome stays INCONCLUSIVE - not a hardware issue.
     return result;
   }
 
-  setInk(*this, Ink::PASS);
-  print(F("Reset button detected!"));
-  println();
+  setInk(console, Ink::PASS);
+  console.print(F("Reset button detected!"));
+  console.println();
 
   // Wait a moment to confirm the signal stays low
   delay(100);
@@ -572,25 +558,70 @@ ResetButtonTestResult DiagnosticConsole::verifyResetButton() {
   }
 
   // Ask user to release button
-  setInk(*this, Ink::PROMPT);
-  println(F("Please release the reset button..."));
+  setInk(console, Ink::PROMPT);
+  console.println(F("Please release the reset button..."));
 
   // Wait for button release (signal goes back HIGH)
   if (waitForSysRes(HIGH, RESET_WAIT_MS, 50)) {
-    setInk(*this, Ink::PASS);
-    println(F("Reset button released."));
+    setInk(console, Ink::PASS);
+    console.println(F("Reset button released."));
     result.outcome = TestOutcome::PASS;
   } else if (result.pressSeen) {
     // The press was seen and SYS_RES stayed asserted, but the button was
     // never released. That is a stuck button or a stuck signal - a real
     // hardware issue, not the "operator did nothing" case.
-    setInk(*this, Ink::FAIL);
-    println(F("ERROR: RESET was not released"));
-    println(F("within 5 seconds."));
+    setInk(console, Ink::FAIL);
+    console.println(F("ERROR: RESET was not released"));
+    console.println(F("within 5 seconds."));
     result.outcome = TestOutcome::FAIL;
   }
 
   return result;
+}
+
+}  // namespace BusChecks
+
+// What one run found.
+struct DiagnosticConsole::Results {
+  BusChecks::StuckLines data;
+  BusChecks::StuckLines address;
+  BusChecks::ControlBusVerificationResult control;
+  BusChecks::ResetButtonTestResult reset;
+};
+
+DiagnosticConsole::DiagnosticConsole(bool launchedFromMenu) : ConsoleScreen() {
+  _launchedFromMenu = launchedFromMenu;
+  _aborted = false;
+
+  setTitleF(F("Diagnostic"));
+
+  clearButtonItems();
+}
+
+void DiagnosticConsole::loop() {
+  ConsoleScreen::loop();
+  autoForwardIfDue(_autoForward, *this);  // may delete this screen: keep it last
+}
+
+bool DiagnosticConsole::open() {
+  // Call parent implementation
+  bool result = ConsoleScreen::open();
+
+  // Stop Model1 to allow low-level access
+  enterLowLevelMode();
+
+  return result;
+}
+
+void DiagnosticConsole::close() {
+  StatusLed::off();
+
+  // Restart Model1 when leaving diagnostic screen (never begin(2): see
+  // exitLowLevelMode()).
+  exitLowLevelMode();
+
+  // Call parent implementation
+  ConsoleScreen::close();
 }
 
 // The end of a run that could not take the bus: the message's last lines, no
@@ -687,26 +718,34 @@ void DiagnosticConsole::_executeOnce() {
   setProgressValue(0);
   StatusLed::working();
 
-  // ========== COMPREHENSIVE TEST SIGNAL VERIFICATION ==========
+  if (!_checkTestInactive() || !_activateTest()) {
+    return;  // aborted: the reason is on screen and TEST* is let go
+  }
+
+  Results results;
+  _runBusChecks(results);
+  _releaseTest();
+  _runResetButtonCheck(results);
+
+  _printResults(results);
+  _finish(_printOverall(results));
+}
+
+// TEST* must not be asserted before the harness asserts it. False when it
+// is: the run has been aborted.
+bool DiagnosticConsole::_checkTestInactive() {
   setInk(*this, Ink::STEP);
   print(F("Checking TEST signal state..."));
 
   // First, check if TEST signal is already active (it shouldn't be)
   Model1LowLevel::configWriteTEST(INPUT);
   Model1LowLevel::writeTEST(LOW);  // No pull-up
-  delay(SETTLE_DELAY);
+  delay(BusChecks::SETTLE_DELAY);
 
   // Confirm across many samples rather than deciding on one read. This is a
   // floating input when no Model I is attached, so a single sample makes the
   // outcome a coin toss.
-  uint16_t testActiveConfirms = 0;
-  for (uint16_t i = 0; i < CONFIRM_LOOPS; i++) {
-    delay(CONFIRM_DELAY);
-    if (Model1LowLevel::readTEST() == LOW)
-      testActiveConfirms++;
-  }
-
-  if (testActiveConfirms >= CONFIRM_LOOPS) {
+  if (BusChecks::testLowSamples() >= BusChecks::CONFIRM_LOOPS) {
     StatusLed::show(TestOutcome::FAIL);
     setInk(*this, Ink::FAIL);
     println(F(" FAILED"));
@@ -721,36 +760,27 @@ void DiagnosticConsole::_executeOnce() {
     println(F("- Expansion device holds TEST*"));
     println(F("- TEST* shorted to GND"));
     _abortBusTests(false);  // the pin was never driven
-    return;
+    return false;
   }
   println(F(" OK (inactive)"));
   setProgressValue(2);
+  return true;
+}
 
-  // Now try to activate TEST signal
+// Asserts TEST* and reads the pin back. False when it does not read LOW: the
+// run has been aborted. On true the harness holds the bus.
+bool DiagnosticConsole::_activateTest() {
   setInk(*this, Ink::STEP);
   print(F("Activating TEST signal..."));
   Model1LowLevel::configWriteTEST(OUTPUT);
   Model1LowLevel::writeTEST(LOW);  // Activate TEST signal (active low - BUSREQ)
-  delay(SETTLE_DELAY);
+  delay(BusChecks::SETTLE_DELAY);
 
   // Read the pin back. This is the harness reading its own output: it shows
   // that the pin went LOW, which a short to +5 V or a dead pin would prevent.
   // It cannot show that the line reaches the Z80 or that the Z80 let go of
   // the bus (BUSACK is not on the connector), and the text does not claim so.
-  bool testActivated = false;
-  uint16_t activationConfirms = 0;
-  for (uint16_t i = 0; i < CONFIRM_LOOPS; i++) {
-    delay(CONFIRM_DELAY);
-    if (Model1LowLevel::readTEST() == LOW) {
-      activationConfirms++;
-    }
-  }
-
-  if (activationConfirms >= TEST_ACTIVE_SAMPLES) {
-    testActivated = true;
-  }
-
-  if (!testActivated) {
+  if (BusChecks::testLowSamples() < BusChecks::TEST_ACTIVE_SAMPLES) {
     StatusLed::show(TestOutcome::FAIL);
     setInk(*this, Ink::FAIL);
     println(F(" FAILED"));
@@ -762,22 +792,26 @@ void DiagnosticConsole::_executeOnce() {
     println(F("- TEST* shorted to +5V"));
     println(F("- Mega pin 47 or shield trace"));
     _abortBusTests(true);  // the pin drives LOW: release the Z80
-    return;
+    return false;
   }
   println(F(" OK (pin LOW)"));
   setProgressValue(5);
+  return true;
+}
 
+// The checks that need the bus. TEST* is asserted.
+void DiagnosticConsole::_runBusChecks(Results& results) {
   setInk(*this, Ink::STEP);
   _beginStep(F("Testing data bus..."), 10);
-  const StuckLines dataResult = verifyDataBus();
+  results.data = BusChecks::verifyDataBus();
   _endStep(25);
 
   _beginStep(F("Testing address bus..."), 30);
-  const StuckLines addrResult = verifyAddressBus();
+  results.address = BusChecks::verifyAddressBus();
   _endStep(45);
 
   _beginStep(F("Testing control signals..."), 50);
-  const ControlBusVerificationResult controlResult = verifyControlBus();
+  results.control = BusChecks::verifyControlBus();
   _endStep(65);
 
   // print(F("Testing unified crosstalk..."));
@@ -786,18 +820,19 @@ void DiagnosticConsole::_executeOnce() {
   // auto crosstalkResult = verifyUnifiedCrosstalk();
   // println(F(" done"));
   // setProgressValue(85);
+}
 
-  // ========== COMPREHENSIVE TEST SIGNAL DEACTIVATION ==========
-  // The bus tests are done, so the bus goes back to the Z80 here - before
-  // everything that waits on the operator. The reset-button test only
-  // reads SYS_RES*, which needs no bus, and with the bus released a press
-  // of RESET restarts the Model I instead of acting on a halted Z80. The
-  // results that follow can wait at a paging prompt for as long as they
-  // like. DRAM is not refreshed while this screen holds the bus.
+// The bus tests are done, so the bus goes back to the Z80 here - before
+// everything that waits on the operator. The reset-button test only
+// reads SYS_RES*, which needs no bus, and with the bus released a press
+// of RESET restarts the Model I instead of acting on a halted Z80. The
+// results that follow can wait at a paging prompt for as long as they
+// like. DRAM is not refreshed while this screen holds the bus.
+void DiagnosticConsole::_releaseTest() {
   print(F("Deactivating TEST signal..."));
   Model1LowLevel::configWriteTEST(OUTPUT);
   Model1LowLevel::writeTEST(HIGH);  // Deactivate TEST signal (release BUSREQ)
-  delay(SETTLE_DELAY);
+  delay(BusChecks::SETTLE_DELAY);
   println(F(" done"));
 
   // TODO: Something isn't working
@@ -861,48 +896,56 @@ void DiagnosticConsole::_executeOnce() {
   // setTextColor(0x07E0, 0x0000);  // Green
   // println(F("TEST signal verification"));
   // println(F("completed successfully."));
+}
 
+// The one check that needs the operator, and no bus.
+void DiagnosticConsole::_runResetButtonCheck(Results& results) {
   print(F("Testing reset button..."));
   setProgressValue(87);    // Starting reset button test
   StatusLed::attention();  // the operator is asked to press RESET
-  auto resetResult = verifyResetButton();
+  results.reset = BusChecks::verifyResetButton(*this);
   println();
+}
 
+// A section per check, and what the run did not check.
+void DiagnosticConsole::_printResults(const Results& results) {
   setProgressValue(90);  // All tests complete, starting results
   cls();
 
   _printSectionTitle(F("Data Bus Results:"));
-  if (dataResult.any()) {
+  if (results.data.any()) {
     setInk(*this, Ink::FAIL);
-    _printLineList(F("  Stuck HIGH bits: "), dataResult.stuckHigh, 8, LineList::dataLineName);
-    _printLineList(F("  Stuck LOW bits: "), dataResult.stuckLow, 8, LineList::dataLineName);
+    _printLineList(F("  Stuck HIGH bits: "), results.data.stuckHigh, 8, LineList::dataLineName);
+    _printLineList(F("  Stuck LOW bits: "), results.data.stuckLow, 8, LineList::dataLineName);
   } else {
     _printPass();
   }
 
   _printSectionTitle(F("Address Bus Results:"));
-  if (addrResult.any()) {
+  if (results.address.any()) {
     setInk(*this, Ink::FAIL);
-    _printLineList(F("  Stuck HIGH bits: "), addrResult.stuckHigh, 16, LineList::addressLineName);
-    _printLineList(F("  Stuck LOW bits: "), addrResult.stuckLow, 16, LineList::addressLineName);
+    _printLineList(F("  Stuck HIGH bits: "), results.address.stuckHigh, 16,
+                   LineList::addressLineName);
+    _printLineList(F("  Stuck LOW bits: "), results.address.stuckLow, 16,
+                   LineList::addressLineName);
   } else {
     _printPass();
   }
 
   _printSectionTitle(F("Control Bus Results:"));
-  if (controlResult.lines.any()) {
+  if (results.control.lines.any()) {
     setInk(*this, Ink::FAIL);
-    _printLineList(F("  Stuck LOW signals: "), controlResult.lines.stuckLow, ControlLines::COUNT,
-                   controlLineName);
-    _printLineList(F("  Stuck HIGH signals: "), controlResult.lines.stuckHigh, ControlLines::COUNT,
-                   controlLineName);
-    if (controlResult.intLow) {
+    _printLineList(F("  Stuck LOW signals: "), results.control.lines.stuckLow,
+                   ControlLines::COUNT, BusChecks::controlLineName);
+    _printLineList(F("  Stuck HIGH signals: "), results.control.lines.stuckHigh,
+                   ControlLines::COUNT, BusChecks::controlLineName);
+    if (results.control.intLow) {
       // Not part of the failure, but worth knowing next to it.
       setInk(*this, Ink::WARN);
       println(F("  INT* is LOW (normal with an"));
       println(F("  Expansion Interface)"));
     }
-  } else if (controlResult.intLow) {
+  } else if (results.control.intLow) {
     setInk(*this, Ink::WARN);
     println(F("  INCONCLUSIVE (INT* is LOW)"));
     setInk(*this, Ink::TEXT);
@@ -1000,7 +1043,7 @@ void DiagnosticConsole::_executeOnce() {
   // }
 
   _printSectionTitle(F("Reset Button Test:"));
-  if (resetResult.outcome == TestOutcome::FAIL && resetResult.pressSeen) {
+  if (results.reset.outcome == TestOutcome::FAIL && results.reset.pressSeen) {
     // The press was seen, the release was not.
     setInk(*this, Ink::FAIL);
     println(F("  FAIL (not released)"));
@@ -1008,14 +1051,14 @@ void DiagnosticConsole::_executeOnce() {
     println(F("  RESET held over 5 s, or"));
     println(F("  SYS_RES* is stuck. Re-run"));
     println(F("  and release promptly."));
-  } else if (resetResult.outcome == TestOutcome::FAIL) {
+  } else if (results.reset.outcome == TestOutcome::FAIL) {
     // SYS_RES* was LOW before the prompt and stayed LOW.
     setInk(*this, Ink::FAIL);
     println(F("  FAIL (SYS_RES* LOW)"));
     setInk(*this, Ink::TEXT);
     println(F("  SYS_RES* was LOW before the"));
     println(F("  prompt and stayed LOW 5 s."));
-  } else if (resetResult.outcome == TestOutcome::INCONCLUSIVE) {
+  } else if (results.reset.outcome == TestOutcome::INCONCLUSIVE) {
     // Inconclusive: timeout, but not a hardware issue
     setInk(*this, Ink::WARN);
     println(F("  INCONCLUSIVE (timeout)"));
@@ -1035,8 +1078,10 @@ void DiagnosticConsole::_executeOnce() {
   println(F("Not checked:"));
   println(F("  Crosstalk (test disabled)"));
   println(F("  TEST* release (not verified)"));
+}
 
-  // Overall summary
+// The verdict of the run: printed, shown on the LED and returned.
+TestOutcome DiagnosticConsole::_printOverall(const Results& results) {
   println();
   setProgressValue(95);  // Final results processing
 
@@ -1049,16 +1094,16 @@ void DiagnosticConsole::_executeOnce() {
   // to press a button within the timeout, and the control bus when INT* reads
   // LOW, which is normal with an Expansion Interface and a fault without one.
   const TestOutcome controlOutcome =
-      controlResult.lines.any()
+      results.control.lines.any()
           ? TestOutcome::FAIL
-          : (controlResult.intLow ? TestOutcome::INCONCLUSIVE : TestOutcome::PASS);
+          : (results.control.intLow ? TestOutcome::INCONCLUSIVE : TestOutcome::PASS);
   const uint8_t inconclusiveCount =
-      (uint8_t)((resetResult.outcome == TestOutcome::INCONCLUSIVE ? 1 : 0) +
+      (uint8_t)((results.reset.outcome == TestOutcome::INCONCLUSIVE ? 1 : 0) +
                 (controlOutcome == TestOutcome::INCONCLUSIVE ? 1 : 0));
 
   const TestOutcome overall =
-      combine(combine(outcomeOf(dataResult.any()), outcomeOf(addrResult.any())),
-              combine(controlOutcome, resetResult.outcome));
+      combine(combine(outcomeOf(results.data.any()), outcomeOf(results.address.any())),
+              combine(controlOutcome, results.reset.outcome));
   StatusLed::show(overall);
 
   if (overall == TestOutcome::PASS) {
@@ -1084,10 +1129,11 @@ void DiagnosticConsole::_executeOnce() {
     setInk(*this, Ink::TEXT);
     // The next step depends on how much is wrong: one line points at that
     // line, several at something they share.
+    const BusChecks::StuckLines& control = results.control.lines;
     const uint8_t stuckLines =
-        (uint8_t)(lineCount(dataResult.stuckHigh | dataResult.stuckLow) +
-                  lineCount(addrResult.stuckHigh | addrResult.stuckLow) +
-                  lineCount(controlResult.lines.stuckHigh | controlResult.lines.stuckLow));
+        (uint8_t)(BusChecks::lineCount(results.data.stuckHigh | results.data.stuckLow) +
+                  BusChecks::lineCount(results.address.stuckHigh | results.address.stuckLow) +
+                  BusChecks::lineCount(control.stuckHigh | control.stuckLow));
     if (stuckLines > 1) {
       println(F("Several lines are stuck."));
       println(F("Is the Model I on and the"));
@@ -1101,7 +1147,12 @@ void DiagnosticConsole::_executeOnce() {
     }
   }
   println();
+  return overall;
+}
 
+// Where the run leads: back to the menu it was started from, or on to
+// hardware detection during boot.
+void DiagnosticConsole::_finish(TestOutcome overall) {
   setProgressValue(100);  // All tests complete
 
   setInk(*this, Ink::GREEN);

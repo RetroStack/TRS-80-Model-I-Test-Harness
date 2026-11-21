@@ -5,9 +5,7 @@
 
 #include "../LineList.h"
 #include "../Timing.h"
-
-// Forward declaration of result structures
-struct ResetButtonTestResult;
+#include "../test_types.h"
 
 class DiagnosticConsole : public ConsoleScreen {
  public:
@@ -21,7 +19,19 @@ class DiagnosticConsole : public ConsoleScreen {
 
  private:
   void _executeOnce() override;
-  ResetButtonTestResult verifyResetButton();
+
+  // What one run found. Defined with the checks, in the .cpp.
+  struct Results;
+
+  // The run, in this order. The first two return false when they aborted it.
+  bool _checkTestInactive();
+  bool _activateTest();
+  void _runBusChecks(Results &results);
+  void _releaseTest();
+  void _runResetButtonCheck(Results &results);
+  void _printResults(const Results &results);
+  TestOutcome _printOverall(const Results &results);
+  void _finish(TestOutcome overall);
 
   void _abortBusTests(bool testWasDriven);
   void _beginStep(const __FlashStringHelper *label, uint8_t progress);
