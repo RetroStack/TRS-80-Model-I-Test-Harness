@@ -9,6 +9,7 @@
 #include "../ControlLines.h"
 #include "../Crosstalk.h"
 #include "../LineList.h"
+#include "../Presence.h"
 #include "../ScreenFactory.h"
 #include "../StatusLed.h"
 #include "../Texts.h"
@@ -615,6 +616,7 @@ struct DiagnosticConsole::Results {
 DiagnosticConsole::DiagnosticConsole(bool launchedFromMenu) : ConsoleScreen() {
   _launchedFromMenu = launchedFromMenu;
   _aborted = false;
+  _modelRunning = false;
 
   setTitleF(F("Bus Check"));
 
@@ -832,6 +834,7 @@ void DiagnosticConsole::_executeOnce() {
   const ConsolePagingMode pagingAtEntry = getPagingMode();
   setPagingMode(PAGING_AUTO_CLEAR);
 
+  _listenForModel1();
   if (!_checkTestInactive() || !_activateTest()) {
     return;  // aborted: the reason is on screen and in the log, TEST* is let go
   }
@@ -854,6 +857,53 @@ void DiagnosticConsole::_executeOnce() {
 
 // TEST* must not be asserted before the harness asserts it. False when it
 // is: the run has been aborted.
+namespace {
+
+// RAS* and RD*, read and nothing else.
+struct BusListener {
+  bool ras() {
+    return Model1LowLevel::readRAS() != 0;
+  }
+  bool rd() {
+    return Model1LowLevel::readRD() != 0;
+  }
+};
+
+}  // namespace
+
+// Before anything is driven: is a Model I running at the other end? The two
+// lines are inputs here - open() has stopped the library - and stay inputs.
+// The answer does not decide what is tested. It is what the texts further
+// down start from when lines are stuck: a machine that is off reads like a
+// board full of faults.
+void DiagnosticConsole::_listenForModel1() {
+  setInk(*this, Ink::STEP);
+  print(F("Listening for the Model I..."));
+
+  ControlLines::release(ControlLine::RAS);
+  ControlLines::release(ControlLine::RD);
+  BusListener listener;
+  const Presence::Activity activity = Presence::listen(listener, Presence::SAMPLES);
+  _modelRunning = Presence::running(activity);
+
+  const __FlashStringHelper* format =
+      F("Diag: Model I %S (RAS* edges=%u RD* edges=%u in %u samples)");
+  if (_modelRunning) {
+    println(F(" running"));
+    Globals.logger.infoF(format, F("running"), activity.rasEdges, activity.rdEdges,
+                         activity.samples);
+    return;
+  }
+  setInk(*this, Ink::WARN);
+  println(F(" no activity"));
+  printWrapped(*this,
+               F("Nothing moves on RAS* or RD*: the Model I is off, not connected, held in "
+                 "reset, or its CPU does not run. The checks go on."),
+               2);
+  Globals.logger.warnF(format, F("not seen"), activity.rasEdges, activity.rdEdges,
+                       activity.samples);
+}
+
 bool DiagnosticConsole::_checkTestInactive() {
   setInk(*this, Ink::STEP);
   print(F("Checking TEST signal state..."));
@@ -876,10 +926,17 @@ bool DiagnosticConsole::_checkTestInactive() {
         F("ABORTED: TEST* reads LOW before the harness drives it. The bus cannot be taken."));
     println();
     setInk(*this, Ink::TEXT);
-    printWrapped(*this, F("Is the Model I on and the connector seated?"));
-    println(F("Other causes:"));
-    printWrapped(*this, F("- Expansion device holds TEST*"));
-    printWrapped(*this, F("- TEST* shorted to GND"));
+    if (_modelRunning) {
+      // With TEST* LOW at the Model I its CPU would be off the bus and
+      // nothing would have moved: the LOW is on the harness's side.
+      printWrapped(*this, F("The Model I runs, so its own TEST* is not LOW: the harness's pin "
+                            "does not reach it. Check TEST* on the cable and the shield."));
+    } else {
+      printWrapped(*this, F("Is the Model I on and the connector seated?"));
+      println(F("Other causes:"));
+      printWrapped(*this, F("- Expansion device holds TEST*"));
+      printWrapped(*this, F("- TEST* shorted to GND"));
+    }
     _abortBusTests(false, lowSamples);  // the pin was never driven
     return false;
   }
@@ -1231,9 +1288,14 @@ TestOutcome DiagnosticConsole::_printOverall(const Results& results) {
         (uint8_t)(BusChecks::lineCount(results.data.stuckHigh | results.data.stuckLow) +
                   BusChecks::lineCount(results.address.stuckHigh | results.address.stuckLow) +
                   BusChecks::lineCount(control.stuckHigh | control.stuckLow));
-    if (stuckLines > 1) {
-      printWrapped(*this, F("Several lines are stuck. Is the Model I on and the connector seated? "
-                            "Then check the cable and the shield."));
+    if (stuckLines > 1 && !_modelRunning) {
+      printWrapped(*this, F("Several lines are stuck, and nothing moved on the bus before the "
+                            "checks: first make sure the Model I is on and the connector seated."));
+    } else if (stuckLines > 1) {
+      // The machine was seen running: it is on, and at least part of the
+      // cable carries signals.
+      printWrapped(*this, F("Several lines are stuck although the Model I runs. Check the "
+                            "connector and the cable for the lines above, then the shield."));
     } else if (stuckLines == 1) {
       printWrapped(*this, F("One line is stuck. Check its buffer and trace (see above)."));
     } else if (results.testRelease == TestOutcome::FAIL) {

@@ -24,7 +24,9 @@ class DiagnosticConsole : public ConsoleScreen {
   // What one run found. Defined with the checks, in the .cpp.
   struct Results;
 
-  // The run, in this order. The first two return false when they aborted it.
+  // The run, in this order. The second and third return false when they
+  // aborted it.
+  void _listenForModel1();
   bool _checkTestInactive();
   bool _activateTest();
   void _runBusChecks(Results& results);
@@ -48,6 +50,10 @@ class DiagnosticConsole : public ConsoleScreen {
   // The bus is not usable: a TEST* check failed and the bus tests did not
   // run, or TEST* was not released after them. The way on is the main menu.
   bool _aborted;
+  // RAS* or RD* moved while the check listened, before it took the bus
+  // (Presence.h). Without that, a row of stuck lines is first of all a
+  // machine that is off or not connected.
+  bool _modelRunning;
 };
 
 #endif  // DIAGNOSTIC_CONSOLE_H
