@@ -15,7 +15,8 @@ ROMMenu::ROMMenu() : MenuScreen() {
   setMenuFooter(*this);
   setTitleF(F("ROM"));
 
-  // Create menu items for ROM features - copy from PROGMEM
+  // The labels stay in flash. setMenuItemsF() copies them to the heap, so
+  // this array may go out of scope.
   const __FlashStringHelper* menuItems[] = {F("ROM Detection"), F("ROM Viewer"), F("ROM Dump")};
   static_assert(countOf(menuItems) == ITEM_COUNT, "menu items and Item enum differ");
   setMenuItemsF(menuItems, countOf(menuItems));

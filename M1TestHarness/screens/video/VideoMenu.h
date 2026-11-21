@@ -3,6 +3,14 @@
 
 #include <MenuScreen.h>
 
+// The Video menu: the screen mirror, the video RAM viewer and tests, the
+// test screens, and three settings.
+//
+// What it does to the Model I. Opening the menu takes the bus once to read
+// the character mode from port 0xFF. "Char Mode" and "Char Gen" each write
+// that port; the mode is read back afterwards, the character generator
+// cannot be and is shown as last written. "Lowercase Mod" is a setting of
+// the harness alone: whether bit 6 of video RAM is tested as memory.
 class VideoMenu : public MenuScreen {
  public:
   VideoMenu();

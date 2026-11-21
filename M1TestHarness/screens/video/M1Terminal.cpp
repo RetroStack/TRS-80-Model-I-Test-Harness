@@ -409,11 +409,10 @@ void M1Terminal::_updateXY(int16_t terminalX, int16_t terminalY, uint8_t current
       // Extract pixel patterns for current and previous characters
       uint8_t currentPixelLine =
           _getPixelLine(currentCharIndex, currentGraphicIndex, charY, graphicY);
-      // 255 used to be treated as a "no previous data" sentinel here, but
-      // 0xFF is a legitimate TRS-80 graphics character (all cells set), so a
-      // cell that genuinely held 0xFF diffed against a blank line and left
-      // stale pixels behind. No caller ever passed it as a sentinel, and
-      // forced redraws already go through _redrawIndex in _updatePixelLine().
+      // No value of the previous character means "nothing was there": 0xFF
+      // is a graphics character like any other (all cells set), and a cell
+      // that held it has to be compared like any other. A redraw that must
+      // not compare goes through _redrawIndex in _updatePixelLine().
       uint8_t previousPixelLine =
           _getPixelLine(previousCharIndex, previousGraphicIndex, charY, graphicY);
 
@@ -456,11 +455,9 @@ void M1Terminal::_updatePixelLine(Adafruit_GFX& gfx, uint8_t currentPixelLine,
     // Update pixel only if it changed or during forced redraw
     if (_redrawIndex != NO_REDRAW || (hasPixel != wasPixel)) {
       for (int16_t s = 0; s < scale; s++) {
-        // Signed comparison, so a character scrolled partly off the left
-        // edge still draws the columns that ARE visible. The old guard
-        // required terminalX >= 0 for the whole character, which dropped
-        // left-clipped characters entirely even though _updateNext()
-        // deliberately passes them in (it admits a cell that is partly out).
+        // Each column is checked on its own, with a signed comparison: a
+        // character scrolled partly off the left edge draws the columns that
+        // are visible. _updateNext() passes such a cell in on purpose.
         const int16_t colX = terminalX + x * scale + s;
         if (colX >= 0 && colX < (int16_t)_contentWidth) {
           gfx.writePixel(xCoord + x * scale + s, yCoord, hasPixel ? fgColor : bgColor);
@@ -468,9 +465,9 @@ void M1Terminal::_updatePixelLine(Adafruit_GFX& gfx, uint8_t currentPixelLine,
       }
     }
 
-    // Shift every iteration, including clipped pixels: these used to sit
-    // inside the bounds check, so a clipped column consumed no bit and the
-    // remaining columns rendered the wrong ones.
+    // Shift in every iteration, for a clipped column as well: a column
+    // that is not drawn still uses up its bit, or the columns after it would
+    // show the wrong ones.
     currentPixelLine <<= 1;
     previousPixelLine <<= 1;
   }

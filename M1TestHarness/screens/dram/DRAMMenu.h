@@ -3,6 +3,13 @@
 
 #include <MenuScreen.h>
 
+// The DRAM menu: the memory size the tests and the viewer use, the viewer,
+// the RAM test suite, and one algorithm of it on its own.
+//
+// "DRAM Size" is a setting. Each press takes the next of the standard sizes
+// (4, 8, 16, 32, 48 KB); a size marked "*" is one that hardware detection
+// found and that is not a standard size. Beside "DRAM Tests" is what the
+// suite said when it last ran. The menu itself does not touch the Model I.
 class DRAMMenu : public MenuScreen {
  public:
   DRAMMenu();

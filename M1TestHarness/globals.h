@@ -27,6 +27,16 @@ enum class CharMode : uint8_t { UNKNOWN, CHARS_32, CHARS_64 };
 enum class MenuId : uint8_t { MAIN, DRAM, ROM, CASSETTE, VIDEO, ADVANCED, RAM_SINGLE };
 const uint8_t MENU_ID_COUNT = 7;
 
+// What outlives a screen: the library's objects, the settings, and what the
+// tests said when they last ran. One object, `Globals`.
+//
+// All of it is RAM. Nothing is written to EEPROM: after a power cycle of the
+// harness the board revision is unknown again, no DRAM size is set, and no
+// test has a result.
+//
+// A setter logs the change ("Config: DRAM size 16KB -> 48KB") when the value
+// really changes, so a setting is logged where it is stored and nowhere
+// else.
 class GlobalsClass {
  public:
   Cassette cassette;
@@ -35,7 +45,9 @@ class GlobalsClass {
   SerialLogger logger;
   Video video;
 
-  static const char VERSION[];
+  // Both are in flash (PROGMEM). Print them as a flash string - with %S in a
+  // log format, or cast to const __FlashStringHelper* - never as a char*.
+  static const char VERSION[];   // "1.1.0"; the top entry of CHANGELOG.md is the same
   static const char BUILD_ID[];  // which source this was built from, see config.h
 
   GlobalsClass();
@@ -89,8 +101,8 @@ class GlobalsClass {
   bool _hasLowerCaseMod;
   CharGen _charGenWritten;
   CharMode _charModeWritten;
-  uint16_t _dramSizeKB;
-  uint16_t _detectedDRAMSizeKB;  // Store originally detected DRAM size
+  uint16_t _dramSizeKB;          // what the tests and the viewer use; 0: not set
+  uint16_t _detectedDRAMSizeKB;  // what hardware detection found; 0: none, or not run
   uint8_t _menuItem[MENU_ID_COUNT];
   uint8_t _lastOutcome[TEST_AREA_COUNT];  // 0: none, otherwise 1 + TestOutcome
 };

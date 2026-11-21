@@ -201,10 +201,9 @@ uint16_t GlobalsClass::getDetectedDRAMSizeKB() const {
 }
 
 void GlobalsClass::setDetectedDRAMSizeKB(uint16_t sizeKB) {
-  // Records only the detected size. This used to also write _dramSizeKB when
-  // that was still zero, so the setter's name did not describe what it did
-  // and the two fields could silently diverge. Callers that want detection to
-  // seed the configured size do it explicitly.
+  // Records the detected size and nothing else. The size the tests use is a
+  // setting of its own (setDRAMSizeKB()); hardware detection sets it from
+  // this one where the operator has not chosen.
   _detectedDRAMSizeKB = sizeKB;
 }
 

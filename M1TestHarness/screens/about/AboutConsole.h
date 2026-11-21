@@ -3,6 +3,12 @@
 
 #include <ConsoleScreen.h>
 
+// About: what this unit is - version, build, library, display, the settings
+// that matter for a report, and how much RAM is free right now.
+//
+// RIGHT writes the same and what the tests said when they last ran to the
+// serial log (logSystemReport()). Every other button leads back to the main
+// menu. It does not touch the Model I.
 class AboutConsole : public ConsoleScreen {
  public:
   AboutConsole();

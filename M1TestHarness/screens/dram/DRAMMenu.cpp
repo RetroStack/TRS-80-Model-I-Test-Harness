@@ -19,7 +19,8 @@ DRAMMenu::DRAMMenu() : MenuScreen() {
   setMenuFooter(*this);
   setTitleF(F("DRAM"));
 
-  // Create menu items for DRAM features - copy from PROGMEM
+  // The labels stay in flash. setMenuItemsF() copies them to the heap, so
+  // this array may go out of scope.
   const __FlashStringHelper* menuItems[] = {F("DRAM Size"), F("DRAM Viewer"), F("DRAM Tests"),
                                             F("DRAM Single")};
   static_assert(countOf(menuItems) == ITEM_COUNT, "menu items and Item enum differ");

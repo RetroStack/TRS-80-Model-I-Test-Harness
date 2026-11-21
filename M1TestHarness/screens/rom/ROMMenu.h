@@ -3,6 +3,9 @@
 
 #include <MenuScreen.h>
 
+// The ROM menu: detection (checksums and the ROM set), the viewer, and the
+// dump of the four ROM areas to the serial port. The menu itself does not
+// touch the Model I.
 class ROMMenu : public MenuScreen {
  public:
   ROMMenu();

@@ -3,6 +3,17 @@
 
 #include <MenuScreen.h>
 
+// Test screens for the Model I's monitor: each row fills the video RAM with
+// a pattern and says what the monitor should show. The operator compares.
+// This is the one way to check the character generator and the video output,
+// neither of which the harness can read.
+//
+// What it does to the Model I. A row takes the bus once and overwrites all
+// 1024 bytes of video RAM; what was on the screen is gone. The menu stays
+// open, and "<" marks the pattern that was written last.
+//
+// The patterns are laid out for 64 characters to the line. In 32-character
+// mode the Model I shows every second column of them.
 class VideoTestScreensMenu : public MenuScreen {
  public:
   VideoTestScreensMenu();

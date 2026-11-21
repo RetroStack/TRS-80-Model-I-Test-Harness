@@ -18,8 +18,8 @@ VideoMenu::VideoMenu() : MenuScreen() {
   setMenuFooter(*this);
   setTitleF(F("Video"));
 
-  // Create menu items dynamically - they'll be copied by _setMenuItems and these will be freed
-  // automatically
+  // The labels stay in flash. setMenuItemsF() copies them to the heap, so
+  // this array may go out of scope.
   const __FlashStringHelper* menuItems[] = {F("Screen Mirror"), F("VRAM Viewer"), F("VRAM Tests"),
                                             F("VRAM Single"),   F("Char Mode"),   F("Char Gen"),
                                             F("Lowercase Mod"), F("Test Screens")};

@@ -5,6 +5,18 @@
 
 #include "../../Timing.h"
 
+// The Board Rev menu: which main board the harness is plugged into. Nothing
+// on the expansion connector tells the boards apart, so the operator says.
+// Row n is the revision with the value n (BoardRevision.h); "<" marks the one
+// that is set, and the list opens on it.
+//
+// What follows from the setting: the RAM tests name the chips of the board's
+// family and, for a Japanese board, test all eight bits of video RAM.
+// Selecting Rev A takes a second press after a caution: that board keeps
+// driving RAS*, CAS* and MUX while the harness holds the bus
+// (docs/constraints.md, section 19).
+//
+// The menu does not touch the Model I.
 class BoardRevisionMenu : public MenuScreen {
  public:
   BoardRevisionMenu();
