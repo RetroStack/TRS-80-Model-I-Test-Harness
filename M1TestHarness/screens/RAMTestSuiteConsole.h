@@ -3,10 +3,10 @@
 
 #include <ConsoleScreen.h>
 
-struct TestResult {
-  uint32_t totalErrors;
-  uint32_t bitErrors[8];  // bitErrors[0] = failures of bit 0, etc.
-};
+#include "../RamTests.h"
+
+// One algorithm's error counts; see RamTests.h.
+typedef RamTests::Result TestResult;
 
 struct TestSuiteResult {
   TestResult repeatedWriteNormal;
