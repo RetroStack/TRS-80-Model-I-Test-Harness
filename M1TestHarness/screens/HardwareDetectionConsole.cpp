@@ -6,11 +6,26 @@
 
 #include "../AutoForward.h"
 #include "../BusScope.h"
+#include "../Detection.h"
 #include "../ScreenFactory.h"
 #include "../globals.h"
 #include "./MainMenu.h"
 
+namespace {
+
+// The size the DRAM tests are set up for when no DRAM answered and the
+// operator has not chosen one: the standard machine.
+const uint16_t ASSUMED_DRAM_KB = 16;
+
+}  // namespace
+
 HardwareDetectionConsole::HardwareDetectionConsole() : ConsoleScreen() {
+  _probed = false;
+  _dramAssumed = false;
+  _dram = Detection::DramSize();
+  _lowerCase = Detection::LowerCaseProbe();
+  _lowerCase.verdict = Detection::LowerCase::Inconclusive;
+
   setTitleF(F("Auto Detection"));
   setConsoleBackground(0x0000);
   setTextColor(0xFFFF, 0x0000);
@@ -26,21 +41,28 @@ void HardwareDetectionConsole::loop() {
 void HardwareDetectionConsole::_executeOnce() {
   setTextColor(0x07FF, 0x0000);  // Cyan
   println(F("Detecting hardware configuration..."));
-  println();
 
   // Set LED to blue to indicate detection in progress
   M1Shield.setLEDColor(COLOR_BLUE);
+  Globals.logger.infoF(F("Detect: START"));
 
-  // Perform detections
-  detectBoardRevision();
-  detectLowerCaseMod();
-  detectDRAMSize();
+  // One bus takeover for both probes. Without the bus nothing is probed and
+  // nothing that is stored changes.
+  BusScope bus;
+  _probed = bus.acquire(F("Hardware detection"));
+  if (_probed) {
+    detectLowerCaseMod();
+    detectDRAMSize();
+    bus.release();
+  }
 
-  // Display results
   displayResults();
 
-  // Set LED to green when complete
-  M1Shield.setLEDColor(COLOR_GREEN);
+  // Green only when every probe gave an answer; yellow when something could
+  // not be determined and the screen says so.
+  const bool complete = _probed && _lowerCase.verdict != Detection::LowerCase::Inconclusive &&
+                        _dram.sizeKB != 0;
+  M1Shield.setLEDColor(complete ? COLOR_GREEN : COLOR_YELLOW);
 
   setTextColor(0xFFFF, 0x0000);  // White
   println();
@@ -66,134 +88,70 @@ Screen *HardwareDetectionConsole::actionTaken(ActionTaken action, int8_t offsetX
   return nullptr;
 }
 
-void HardwareDetectionConsole::detectBoardRevision() {
-  setTextColor(0xF81F, 0x0000);  // Magenta
-  print(F("Board Revision: "));
-
-  // For now, set to UNKNOWN as requested
-  // TODO: Implement actual board revision detection logic
-  Globals.setBoardRevision(UNKNOWN);
-
-  setTextColor(0xFFE0, 0x0000);  // Yellow
-  println(Globals.getBoardRevisionString(Globals.getBoardRevision()));
-
-  Globals.logger.infoF(F("Board revision set to UNKNOWN (default)"));
-}
+// The probes themselves are in Detection.h, where the host tests run them
+// against a model of the Model I's memory. Here they run on the machine.
+struct HardwareDetectionConsole::Io {
+  uint8_t read(uint16_t address) { return Model1.readMemory(address); }
+  void write(uint16_t address, uint8_t value) { Model1.writeMemory(address, value); }
+  void pause(uint32_t ms) { delay(ms); }
+};
 
 void HardwareDetectionConsole::detectLowerCaseMod() {
-  setTextColor(0xF81F, 0x0000);  // Magenta
-  print(F("Lower-case Mod: "));
+  Io io;
+  _lowerCase = Detection::lowerCaseMod(io);
 
-  // Test for lowercase modification by writing 0x61 ('a') to first video position
-  BusScope bus;
-  if (!bus.acquire(F("Lower-case probe"))) {
-    // No reading, so nothing is stored: the previous setting stays.
-    setTextColor(0xF800, 0x0000);  // Red
-    println(busRefusedText());
-    return;
+  // A reading replaces the stored setting; no reading leaves it alone.
+  if (_lowerCase.verdict == Detection::LowerCase::Fitted) {
+    Globals.setHasLowerCaseMod(true);
+  } else if (_lowerCase.verdict == Detection::LowerCase::Stock) {
+    Globals.setHasLowerCaseMod(false);
   }
 
-  // Save original value at video position 0x3C00
-  uint8_t originalValue = Model1.readMemory(0x3C00);
-
-  // Write lowercase 'a' (0x61) to first video position
-  Model1.writeMemory(0x3C00, 0x61);
-  delay(10);  // Allow time for write to settle
-
-  // Read back the value
-  uint8_t readBackValue = Model1.readMemory(0x3C00);
-
-  // Restore original value
-  Model1.writeMemory(0x3C00, originalValue);
-
-  bus.release();
-
-  // Check if the value matches what we wrote
-  bool hasLowerCase = (readBackValue == 0x61);
-  Globals.setHasLowerCaseMod(hasLowerCase);
-
-  setTextColor(0xFFE0, 0x0000);  // Yellow
-  if (hasLowerCase) {
-    println(F("Yes"));
-    Globals.logger.infoF(F("Lower-case modification detected"));
+  if (_lowerCase.verdict == Detection::LowerCase::Inconclusive) {
+    Globals.logger.warnF(
+        F("Detect: lower-case mod inconclusive (3C00: 00 read %02X, 60 read %02X)"),
+        _lowerCase.readAfter00, _lowerCase.readAfter60);
   } else {
-    println(F("No"));
-    Globals.logger.infoF(F("Lower-case modification not detected"));
+    Globals.logger.infoF(F("Detect: lower-case mod %S (3C00: 00 read %02X, 60 read %02X)"),
+                         Globals.getHasLowerCaseMod() ? F("fitted") : F("not fitted"),
+                         _lowerCase.readAfter00, _lowerCase.readAfter60);
   }
 }
 
 void HardwareDetectionConsole::detectDRAMSize() {
-  setTextColor(0xF81F, 0x0000);  // Magenta
-  print(F("DRAM Detected: "));
+  Io io;
+  _dram = Detection::dramSize(io);
 
-  BusScope bus;
-  if (!bus.acquire(F("DRAM size probe"))) {
-    // No reading, so nothing is stored: the previous sizes stay.
-    setTextColor(0xF800, 0x0000);  // Red
-    println(busRefusedText());
-    return;
+  // The detected size is what was measured, including "none".
+  Globals.setDetectedDRAMSizeKB(_dram.sizeKB);
+
+  if (_dram.endAddress != 0) {
+    // What ended the scan: the first block that did not return what was
+    // written to it.
+    Globals.logger.infoF(F("Detect: DRAM scan ended at %04X (wrote %02X/%02X, read %02X/%02X)"),
+                         _dram.endAddress, _dram.wroteFirst, _dram.wroteSecond, _dram.readFirst,
+                         _dram.readSecond);
   }
 
-  uint16_t detectedSize = 0;
-
-  // Test DRAM in 4KB increments from 0x4000 upward
-  // Standard TRS-80 configurations: 4KB, 16KB, 32KB, 48KB
-  for (uint16_t testSize = 4; testSize <= 48; testSize += 4) {
-    uint16_t testAddress = 0x4000 + ((testSize - 4) * 1024);
-
-    // No guard against 0xC000 here: it fired at testSize == 36, where
-    // testAddress is exactly 0xC000, so detection could never report more
-    // than 32KB and the `testSize <= 48` loop bound was dead. A 48KB machine
-    // was detected as 32KB and its top 16KB was never tested - while the
-    // suite still reported "Total Errors: 0" in green.
-    // The loop bound already keeps testAddress at or below 0xF000.
-
-    // Save original values
-    uint8_t originalValue1 = Model1.readMemory(testAddress);
-    uint8_t originalValue2 = Model1.readMemory(testAddress + 1);
-
-    // Write test patterns
-    Model1.writeMemory(testAddress, 0xAA);
-    Model1.writeMemory(testAddress + 1, 0x55);
-    delay(5);
-
-    // Read back and verify
-    uint8_t readBack1 = Model1.readMemory(testAddress);
-    uint8_t readBack2 = Model1.readMemory(testAddress + 1);
-
-    // Restore original values
-    Model1.writeMemory(testAddress, originalValue1);
-    Model1.writeMemory(testAddress + 1, originalValue2);
-
-    // Check if memory responded correctly
-    if (readBack1 == 0xAA && readBack2 == 0x55) {
-      detectedSize = testSize;
+  // The configured size is the operator's once it is set (DRAMMenu). While it
+  // is not, it follows detection - and when nothing answered it is set to
+  // 16 KB, the standard machine, so that the DRAM tests can still be run and
+  // show what is wrong. That is an assumption and is shown as one.
+  _dramAssumed = false;
+  if (Globals.getDRAMSizeKB() == 0) {
+    if (_dram.sizeKB == 0) {
+      Globals.setDRAMSizeKB(ASSUMED_DRAM_KB);
+      _dramAssumed = true;
     } else {
-      break;  // Memory test failed, we've found the limit
+      Globals.setDRAMSizeKB(_dram.sizeKB);
     }
   }
 
-  bus.release();
-
-  // Default to 16KB if no DRAM detected (standard configuration)
-  if (detectedSize == 0) {
-    detectedSize = 16;
+  if (_dram.sizeKB == 0) {
+    Globals.logger.warnF(F("Detect: no DRAM answered at 4000 - check Model I power and connector"));
+  } else {
+    Globals.logger.infoF(F("Detect: DRAM %u KB"), _dram.sizeKB);
   }
-
-  Globals.setDetectedDRAMSizeKB(detectedSize);
-
-  // Seed the configured size from detection only if the operator has not
-  // already chosen one in DRAMMenu. This used to happen invisibly inside
-  // setDetectedDRAMSizeKB().
-  if (Globals.getDRAMSizeKB() == 0) {
-    Globals.setDRAMSizeKB(detectedSize);
-  }
-
-  setTextColor(0xFFE0, 0x0000);  // Yellow
-  print(detectedSize);
-  println(F("KB"));
-
-  Globals.logger.infoF(F("DRAM size detected: %d KB"), detectedSize);
 }
 
 void HardwareDetectionConsole::displayResults() {
@@ -201,28 +159,55 @@ void HardwareDetectionConsole::displayResults() {
   setTextColor(0xFFFF, 0x0000);  // White
   println(F("=== DETECTION RESULTS ==="));
 
+  // The board revision cannot be detected from the expansion connector. It is
+  // the operator's setting, shown as such and never changed here.
   setTextColor(0xFFFF, 0x0000);  // White
   print(F("Board Revision: "));
   setTextColor(0xFFE0, 0x0000);  // Yellow
-  println(Globals.getBoardRevisionString(Globals.getBoardRevision()));
+  print(Globals.getBoardRevisionString(Globals.getBoardRevision()));
+  println(Globals.getBoardRevision() == UNKNOWN ? F(" (set in main menu)") : F(" (manual)"));
 
-  setTextColor(0xFFFF, 0x0000);  // White
-  print(F("Lower-case Mod: "));
-  setTextColor(0xFFE0, 0x0000);  // Yellow
-  println(Globals.getHasLowerCaseMod() ? F("Yes") : F("No"));
+  if (!_probed) {
+    setTextColor(0xF800, 0x0000);  // Red
+    println(busRefusedText());
+    setTextColor(0xFFFF, 0x0000);  // White
+    println(F("Nothing was probed. Settings kept."));
+  } else {
+    setTextColor(0xFFFF, 0x0000);  // White
+    print(F("Lower-case Mod: "));
+    if (_lowerCase.verdict == Detection::LowerCase::Inconclusive) {
+      setTextColor(0xF800, 0x0000);  // Red
+      println(F("inconclusive"));
+      setTextColor(0xFFE0, 0x0000);  // Yellow
+      print(F("  keeping: "));
+      println(Globals.getHasLowerCaseMod() ? F("Yes") : F("No"));
+    } else {
+      setTextColor(0xFFE0, 0x0000);  // Yellow
+      println(Globals.getHasLowerCaseMod() ? F("Yes") : F("No"));
+    }
 
-  setTextColor(0xFFFF, 0x0000);  // White
-  print(F("DRAM Detected: "));
-  setTextColor(0xFFE0, 0x0000);  // Yellow
-  print(Globals.getDetectedDRAMSizeKB());
-  println(F("KB"));
+    setTextColor(0xFFFF, 0x0000);  // White
+    print(F("DRAM Detected: "));
+    if (_dram.sizeKB == 0) {
+      setTextColor(0xF800, 0x0000);  // Red
+      println(F("none"));
+    } else {
+      setTextColor(0xFFE0, 0x0000);  // Yellow
+      print(_dram.sizeKB);
+      println(F("KB"));
+    }
+  }
 
   // Configured size can differ from detected once the operator overrides it
-  // in DRAMMenu. Both used to print under the same "DRAM Size" label, so the
-  // same screen could show two different numbers with no way to tell why.
+  // in DRAMMenu.
   setTextColor(0xFFFF, 0x0000);  // White
   print(F("DRAM Configured: "));
   setTextColor(0xFFE0, 0x0000);  // Yellow
   print(Globals.getDRAMSizeKB());
-  println(F("KB"));
+  println(_dramAssumed ? F("KB (assumed)") : F("KB"));
+
+  Globals.logger.infoF(F("Detect: SUMMARY board=%S lcmod=%S dram=%uKB configured=%uKB"),
+                       Globals.getBoardRevisionString(Globals.getBoardRevision()),
+                       Globals.getHasLowerCaseMod() ? F("yes") : F("no"),
+                       Globals.getDetectedDRAMSizeKB(), Globals.getDRAMSizeKB());
 }

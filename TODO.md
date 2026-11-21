@@ -36,8 +36,11 @@ Started in the code and not complete. These are to be finished, not removed.
 - [ ] **TEST\* release check** after the bus diagnostic. Commented out; the diagnostic
       releases the line and does not confirm it went high.
 - [ ] **SYS_RES\* and INT_ACK\* idle checks** in the control-bus test. The branches are empty.
-- [ ] **Board revision.** The revision can be selected by hand; detection is a stub, and no
-      test uses the value. The intended use is revision-specific IC names in fault reports.
+- [ ] **Board revision.** The revision is selected by hand and no test uses the value yet;
+      the intended use is revision-specific IC names in fault reports. Detecting it is open:
+      nothing on the expansion connector is known to tell the revisions apart. (Hardware
+      detection used to "detect" it by resetting the setting to Unknown; it now leaves the
+      setting alone and shows it as manual.)
 - [ ] **Stuck keys.** The keyboard tester does not show a key that is already held when it
       opens. See "Not ported" below.
 - [ ] **Joystick input.** Screens handle joystick actions; `setup()` never enables it.

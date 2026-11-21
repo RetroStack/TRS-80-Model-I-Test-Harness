@@ -1,0 +1,167 @@
+// The hardware detection probes (M1TestHarness/Detection.h), run against the
+// memory model.
+//
+// What detection reports is shown to the operator as fact and decides what
+// the memory tests do next, so the probes must not be fooled by the ways a
+// machine can be wrong: memory that repeats, memory that is not there, and a
+// bus that returns the last byte written when nothing answers.
+#include <stdint.h>
+#include <unity.h>
+
+#include "Detection.h"
+#include "ModelIo.h"
+
+using Detection::LowerCase;
+
+void setUp() {}
+void tearDown() {}
+
+// ---------------------------------------------------------------------------
+// DRAM size
+// ---------------------------------------------------------------------------
+
+void test_dram_size_of_the_standard_configurations() {
+  const uint16_t sizes[] = {4, 16, 32, 48};
+  for (uint8_t i = 0; i < 4; i++) {
+    Model1Memory memory(sizes[i]);
+    ModelIo io(memory);
+    TEST_ASSERT_EQUAL_UINT16(sizes[i], Detection::dramSize(io).sizeKB);
+  }
+}
+
+void test_no_dram_answering_is_zero_not_a_default() {
+  Model1Memory memory(0);
+  ModelIo io(memory);
+  TEST_ASSERT_EQUAL_UINT16(0, Detection::dramSize(io).sizeKB);
+}
+
+void test_memory_that_repeats_is_counted_once() {
+  // A 4 KB machine whose upper address lines are not decoded: the same 4 KB
+  // answer at every 4 KB step. Probing each block on its own finds "working
+  // memory" in all of them.
+  Model1Memory fourK(16);
+  fourK.repeatDramEvery(0x1000);
+  ModelIo fourKIo(fourK);
+  TEST_ASSERT_EQUAL_UINT16(4, Detection::dramSize(fourKIo).sizeKB);
+
+  // 16 KB answering throughout the 48 KB space.
+  Model1Memory sixteenK(48);
+  sixteenK.repeatDramEvery(0x4000);
+  ModelIo sixteenKIo(sixteenK);
+  TEST_ASSERT_EQUAL_UINT16(16, Detection::dramSize(sixteenKIo).sizeKB);
+}
+
+void test_a_block_that_does_not_hold_data_ends_the_scan() {
+  // 16 KB fitted, but bit 2 of everything from 0x6000 up is dead.
+  Model1Memory memory(16);
+  memory.stickBit(0x6000, 0x7FFF, 2, false);
+  ModelIo io(memory);
+  const Detection::DramSize result = Detection::dramSize(io);
+  TEST_ASSERT_EQUAL_UINT16(8, result.sizeKB);
+  // The evidence for the log: where the scan ended and what came back.
+  TEST_ASSERT_EQUAL_HEX16(0x6000, result.endAddress);
+  TEST_ASSERT_TRUE(result.readFirst != result.wroteFirst ||
+                   result.readSecond != result.wroteSecond);
+}
+
+void test_a_complete_scan_reports_no_end_address() {
+  Model1Memory memory(48);
+  ModelIo io(memory);
+  TEST_ASSERT_EQUAL_HEX16(0x0000, Detection::dramSize(io).endAddress);
+}
+
+void test_the_dram_probe_leaves_memory_as_it_found_it() {
+  Model1Memory memory(48);
+  for (uint32_t address = 0x4000; address <= 0xFFFF; address += 0x1000) {
+    memory.writeMemory((uint16_t)address, (uint8_t)(address >> 8));
+    memory.writeMemory((uint16_t)(address + 1), (uint8_t)~(address >> 8));
+  }
+  ModelIo io(memory);
+  Detection::dramSize(io);
+  for (uint32_t address = 0x4000; address <= 0xFFFF; address += 0x1000) {
+    TEST_ASSERT_EQUAL_HEX8((uint8_t)(address >> 8), memory.readMemory((uint16_t)address));
+    TEST_ASSERT_EQUAL_HEX8((uint8_t)~(address >> 8), memory.readMemory((uint16_t)(address + 1)));
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Lower-case modification
+// ---------------------------------------------------------------------------
+
+void test_a_stock_board_is_recognised() {
+  Model1Memory memory(16, false);
+  ModelIo io(memory);
+  const Detection::LowerCaseProbe probe = Detection::lowerCaseMod(io);
+  TEST_ASSERT_TRUE(LowerCase::Stock == probe.verdict);
+  // The readings behind the verdict, for the log: 00 reads 40, 60 reads 20.
+  TEST_ASSERT_EQUAL_HEX8(0x40, probe.readAfter00);
+  TEST_ASSERT_EQUAL_HEX8(0x20, probe.readAfter60);
+}
+
+void test_a_board_with_the_modification_is_recognised() {
+  Model1Memory memory(16, true);
+  ModelIo io(memory);
+  const Detection::LowerCaseProbe probe = Detection::lowerCaseMod(io);
+  TEST_ASSERT_TRUE(LowerCase::Fitted == probe.verdict);
+  TEST_ASSERT_EQUAL_HEX8(0x00, probe.readAfter00);
+  TEST_ASSERT_EQUAL_HEX8(0x60, probe.readAfter60);
+}
+
+void test_no_video_ram_answering_is_inconclusive_not_fitted() {
+  // Nothing answers, so a read returns the last byte written. A probe that
+  // writes a value and reads the same address back sees its own value and
+  // concludes that the bit is stored.
+  Model1Memory memory(16, false);
+  memory.removeVideoRam();
+  ModelIo io(memory);
+  TEST_ASSERT_TRUE(LowerCase::Inconclusive == Detection::lowerCaseMod(io).verdict);
+}
+
+void test_a_dead_bit_6_chip_is_inconclusive() {
+  // The modification is fitted but its chip is stuck: neither pattern fits.
+  for (uint8_t level = 0; level < 2; level++) {
+    Model1Memory memory(16, true);
+    memory.stickBit(0x3C00, 0x3FFF, 6, level != 0);
+    ModelIo io(memory);
+    TEST_ASSERT_TRUE(LowerCase::Inconclusive == Detection::lowerCaseMod(io).verdict);
+  }
+}
+
+void test_a_fault_in_an_unrelated_bit_does_not_change_the_verdict() {
+  Model1Memory stock(16, false);
+  stock.stickBit(0x3C00, 0x3FFF, 0, true);
+  ModelIo stockIo(stock);
+  TEST_ASSERT_TRUE(LowerCase::Stock == Detection::lowerCaseMod(stockIo).verdict);
+
+  Model1Memory fitted(16, true);
+  fitted.stickBit(0x3C00, 0x3FFF, 3, true);
+  ModelIo fittedIo(fitted);
+  TEST_ASSERT_TRUE(LowerCase::Fitted == Detection::lowerCaseMod(fittedIo).verdict);
+}
+
+void test_the_lower_case_probe_leaves_the_screen_as_it_found_it() {
+  Model1Memory memory(16, true);
+  memory.writeMemory(0x3C00, 0x41);
+  memory.writeMemory(0x3C01, 0x42);
+  ModelIo io(memory);
+  Detection::lowerCaseMod(io);
+  TEST_ASSERT_EQUAL_HEX8(0x41, memory.readMemory(0x3C00));
+  TEST_ASSERT_EQUAL_HEX8(0x42, memory.readMemory(0x3C01));
+}
+
+int main(int, char**) {
+  UNITY_BEGIN();
+  RUN_TEST(test_dram_size_of_the_standard_configurations);
+  RUN_TEST(test_no_dram_answering_is_zero_not_a_default);
+  RUN_TEST(test_memory_that_repeats_is_counted_once);
+  RUN_TEST(test_a_block_that_does_not_hold_data_ends_the_scan);
+  RUN_TEST(test_a_complete_scan_reports_no_end_address);
+  RUN_TEST(test_the_dram_probe_leaves_memory_as_it_found_it);
+  RUN_TEST(test_a_stock_board_is_recognised);
+  RUN_TEST(test_a_board_with_the_modification_is_recognised);
+  RUN_TEST(test_no_video_ram_answering_is_inconclusive_not_fitted);
+  RUN_TEST(test_a_dead_bit_6_chip_is_inconclusive);
+  RUN_TEST(test_a_fault_in_an_unrelated_bit_does_not_change_the_verdict);
+  RUN_TEST(test_the_lower_case_probe_leaves_the_screen_as_it_found_it);
+  return UNITY_END();
+}

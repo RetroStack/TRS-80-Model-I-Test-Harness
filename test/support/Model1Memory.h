@@ -49,6 +49,7 @@ class Model1Memory {
         _lowerCaseMod(lowerCaseMod),
         _repeatBytes(0),
         _lastWritten(0xFF),
+        _videoFitted(true),
         _stuckCount(0),
         _coupled(false),
         _disturbed(false) {
@@ -67,7 +68,7 @@ class Model1Memory {
     if (address < ROM_END) {
       return _cells[address];
     }
-    if (isVideo(address)) {
+    if (isVideo(address) && _videoFitted) {
       uint8_t value = _cells[address];
       if (!_lowerCaseMod) {
         // Bit 6 is not stored: it is NOR(bit 5, bit 7).
@@ -77,6 +78,9 @@ class Model1Memory {
     }
     if (address >= KEYBOARD_START && address < VIDEO_START) {
       return 0x00;
+    }
+    if (isVideo(address)) {
+      return _lastWritten;  // no video RAM answering
     }
     if (isDram(address)) {
       const uint16_t cell = dramCell(address);
@@ -93,7 +97,9 @@ class Model1Memory {
   void writeMemory(uint16_t address, uint8_t value) {
     _lastWritten = value;
     if (isVideo(address)) {
-      _cells[address] = _lowerCaseMod ? value : (uint8_t)(value & 0xBF);
+      if (_videoFitted) {
+        _cells[address] = _lowerCaseMod ? value : (uint8_t)(value & 0xBF);
+      }
     } else if (isDram(address)) {
       const uint16_t cell = dramCell(address);
       const uint8_t rising = (uint8_t)(~_cells[cell] & value);
@@ -108,6 +114,9 @@ class Model1Memory {
   }
 
   // ---- fault injection ----
+
+  // No video RAM answers at all: reads there return the last byte written.
+  void removeVideoRam() { _videoFitted = false; }
 
   // One data bit reads as `level` for every address in first..last, whatever
   // was written. A dead memory chip is one bit over its whole bank.
@@ -180,6 +189,7 @@ class Model1Memory {
   bool _lowerCaseMod;
   uint16_t _repeatBytes;
   uint8_t _lastWritten;
+  bool _videoFitted;
   Stuck _stuck[MAX_STUCK];
   uint8_t _stuckCount;
 

@@ -1,0 +1,179 @@
+#ifndef DETECTION_H
+#define DETECTION_H
+
+// Hardware detection probes: how much DRAM answers, and whether the
+// lower-case modification is fitted.
+//
+// Function templates over an "Io" type (read, write, pause), like the RAM
+// tests, with no Arduino dependency, so the host tests in test/test_detection
+// run them against the memory model.
+//
+// Two properties of the bus shape both probes:
+//
+//  - Where nothing answers, a read returns the last byte the harness wrote
+//    (the US data bus has no pull-ups, and the harness's pins keep theirs on
+//    for the bits of that byte). So a probe never reads back the byte it has
+//    just written to the same address: between the write and the read there
+//    is always a write of a different value somewhere else.
+//  - Memory can repeat. When address lines above the fitted size are not
+//    decoded, the same cells answer at several addresses, and each of those
+//    addresses looks like working memory if it is tested on its own.
+
+#include <stdint.h>
+
+namespace Detection {
+
+// ---------------------------------------------------------------------------
+// DRAM size
+// ---------------------------------------------------------------------------
+
+const uint16_t DRAM_START = 0x4000;
+const uint16_t DRAM_BLOCK_BYTES = 0x1000;  // the scan works in 4 KB steps
+const uint8_t DRAM_BLOCKS = 12;            // up to 48 KB
+
+struct DramSize {
+  uint16_t sizeKB;  // 0 when not even the first block answered
+
+  // Evidence, for the log. The block at which the scan ended: its address, the
+  // two bytes written there and the two read back. endAddress is 0 when every
+  // block answered.
+  uint16_t endAddress;
+  uint8_t wroteFirst;
+  uint8_t wroteSecond;
+  uint8_t readFirst;
+  uint8_t readSecond;
+};
+
+// The two bytes written to the first two addresses of a block. They differ
+// from block to block, so memory that repeats cannot hold the right pair for
+// more than one of them, and they differ from each other, so a bus that
+// returns one value for both reads cannot match the pair.
+inline uint8_t dramSignature(uint8_t block) {
+  return (uint8_t)(0xA0 | block);
+}
+
+// How much DRAM answers, in 4 KB steps from 0x4000.
+//
+// Every block gets its signature before any is verified, written from the
+// top block down, so the lowest address is written last. If several blocks
+// are the same cells, those cells end up holding the signature of the lowest
+// of them, and the others fail when the blocks are verified from the bottom
+// up. The scan ends at the first block that does not return its own
+// signature; what the Model I held at the probe addresses is put back.
+template <typename Io>
+DramSize dramSize(Io& io) {
+  uint8_t saved[DRAM_BLOCKS][2];
+  for (uint8_t block = 0; block < DRAM_BLOCKS; block++) {
+    const uint16_t address = (uint16_t)(DRAM_START + block * DRAM_BLOCK_BYTES);
+    saved[block][0] = io.read(address);
+    saved[block][1] = io.read((uint16_t)(address + 1));
+  }
+
+  for (uint8_t n = DRAM_BLOCKS; n > 0; n--) {
+    const uint8_t block = (uint8_t)(n - 1);
+    const uint16_t address = (uint16_t)(DRAM_START + block * DRAM_BLOCK_BYTES);
+    io.write(address, dramSignature(block));
+    io.write((uint16_t)(address + 1), (uint8_t)~dramSignature(block));
+  }
+
+  // A pause between writing and verifying, kept from the original probe. No
+  // hardware reason for it is recorded.
+  io.pause(5);
+
+  DramSize result = {0, 0, 0, 0, 0, 0};
+  for (uint8_t block = 0; block < DRAM_BLOCKS; block++) {
+    const uint16_t address = (uint16_t)(DRAM_START + block * DRAM_BLOCK_BYTES);
+    const uint8_t first = io.read(address);
+    const uint8_t second = io.read((uint16_t)(address + 1));
+    if (first != dramSignature(block) || second != (uint8_t)~dramSignature(block)) {
+      result.endAddress = address;
+      result.wroteFirst = dramSignature(block);
+      result.wroteSecond = (uint8_t)~dramSignature(block);
+      result.readFirst = first;
+      result.readSecond = second;
+      break;
+    }
+    result.sizeKB = (uint16_t)((block + 1) * (DRAM_BLOCK_BYTES / 1024));
+  }
+
+  // Put the original contents back, top block first for the same reason as
+  // above: where blocks are the same cells, the lowest address wins, and it
+  // was read before anything was written.
+  for (uint8_t n = DRAM_BLOCKS; n > 0; n--) {
+    const uint8_t block = (uint8_t)(n - 1);
+    const uint16_t address = (uint16_t)(DRAM_START + block * DRAM_BLOCK_BYTES);
+    io.write(address, saved[block][0]);
+    io.write((uint16_t)(address + 1), saved[block][1]);
+  }
+  return result;
+}
+
+// ---------------------------------------------------------------------------
+// Lower-case modification
+// ---------------------------------------------------------------------------
+
+enum class LowerCase : uint8_t {
+  Stock,         // seven video RAM chips: bit 6 is generated, not stored
+  Fitted,        // eight chips: bit 6 is stored
+  Inconclusive,  // neither pattern: no video RAM answering, or a fault
+};
+
+struct LowerCaseProbe {
+  LowerCase verdict;
+  // Evidence, for the log: what the first video RAM byte returned after 00
+  // and after 60 were written to it.
+  uint8_t readAfter00;
+  uint8_t readAfter60;
+};
+
+const uint16_t VIDEO_PROBE_ADDRESS = 0x3C00;
+
+// Whether video RAM stores bit 6.
+//
+// A stock board has no chip for bit 6; a read returns NOR(bit 5, bit 7) in
+// its place. The modification adds the chip. Two writes tell them apart:
+//
+//   written   stock reads   with the modification
+//     00          40               00
+//     60          20               60
+//
+// Only bits 5, 6 and 7 are compared, so a fault in another bit does not change
+// the answer. Anything else is inconclusive, never a guess. After each write
+// the neighbouring byte is written with FF, so that a socket with nothing in
+// it returns FF both times (bits 5-7: E0 and E0) and matches neither row.
+template <typename Io>
+LowerCaseProbe lowerCaseMod(Io& io) {
+  const uint16_t probe = VIDEO_PROBE_ADDRESS;
+  const uint16_t neighbour = (uint16_t)(VIDEO_PROBE_ADDRESS + 1);
+  const uint8_t savedProbe = io.read(probe);
+  const uint8_t savedNeighbour = io.read(neighbour);
+
+  LowerCaseProbe result;
+  io.write(probe, 0x00);
+  io.write(neighbour, 0xFF);
+  io.pause(10);
+  result.readAfter00 = io.read(probe);
+
+  io.write(probe, 0x60);
+  io.write(neighbour, 0xFF);
+  io.pause(10);
+  result.readAfter60 = io.read(probe);
+
+  io.write(neighbour, savedNeighbour);
+  io.write(probe, savedProbe);
+
+  const uint8_t after00 = (uint8_t)(result.readAfter00 & 0xE0);
+  const uint8_t after60 = (uint8_t)(result.readAfter60 & 0xE0);
+  if (after00 == 0x40 && after60 == 0x20) {
+    result.verdict = LowerCase::Stock;
+  } else if (after00 == 0x00 && after60 == 0x60) {
+    result.verdict = LowerCase::Fitted;
+  } else {
+    result.verdict = LowerCase::Inconclusive;
+  }
+  return result;
+}
+
+}  // namespace Detection
+
+#endif  // DETECTION_H

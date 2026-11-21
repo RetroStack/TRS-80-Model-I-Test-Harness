@@ -3,6 +3,7 @@
 
 #include <ConsoleScreen.h>
 
+#include "../Detection.h"
 #include "../Timing.h"
 
 class HardwareDetectionConsole : public ConsoleScreen {
@@ -15,10 +16,17 @@ class HardwareDetectionConsole : public ConsoleScreen {
   void _executeOnce() override;
 
  private:
-  void detectBoardRevision();
+  struct Io;  // the Model I through the library; defined in the .cpp
+
   void detectLowerCaseMod();
   void detectDRAMSize();
   void displayResults();
+
+  // What this run found, for displayResults().
+  bool _probed;       // the bus was available and the probes ran
+  bool _dramAssumed;  // no DRAM answered; the configured size is an assumption
+  Detection::DramSize _dram;
+  Detection::LowerCaseProbe _lowerCase;
 
   OneShotTimer _autoForward;  // see AutoForward.h
 };
