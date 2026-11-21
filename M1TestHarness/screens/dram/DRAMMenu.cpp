@@ -21,17 +21,11 @@ DRAMMenu::DRAMMenu() : MenuScreen() {
                                             F("DRAM Test Suite")};
   static_assert(countOf(menuItems) == ITEM_COUNT, "menu items and Item enum differ");
   setMenuItemsF(menuItems, countOf(menuItems));
-
-  // Initialize DRAM size values - will be set properly in open()
-  _currentDRAMSizeKB = 0;
 }
 
 bool DRAMMenu::open() {
-  // Read current DRAM size from globals
-  _currentDRAMSizeKB = Globals.getDRAMSizeKB();
-
-  Globals.logger.infoF(F("DRAM Menu opened - Current: %d KB, Detected: %d KB"), _currentDRAMSizeKB,
-                       Globals.getDetectedDRAMSizeKB());
+  Globals.logger.infoF(F("DRAM Menu opened - Current: %d KB, Detected: %d KB"),
+                       Globals.getDRAMSizeKB(), Globals.getDetectedDRAMSizeKB());
 
   // Call parent implementation
   return MenuScreen::open();
@@ -58,59 +52,28 @@ Screen *DRAMMenu::_getSelectedMenuItemScreen(int index) {
 }
 
 const char *DRAMMenu::_getMenuItemConfigValue(uint8_t index) {
-  switch (index) {
-    case ITEM_MEMORY_SIZE:  // Memory Size
-      // Check if this is the originally detected size and it's not a standard size
-      const bool isStandardSize = MemoryMap::standardDramSizeIndex(_currentDRAMSizeKB) >= 0;
-
-      // Get the originally detected size from Globals
-      uint16_t detectedSize = Globals.getDetectedDRAMSizeKB();
-
-      // If this is a non-standard size and matches the originally detected size,
-      // show it with "*" suffix
-      if (!isStandardSize && _currentDRAMSizeKB == detectedSize) {
-        snprintf(_configBuffer, sizeof(_configBuffer), "%dKB*", _currentDRAMSizeKB);
-      } else {
-        snprintf(_configBuffer, sizeof(_configBuffer), "%dKB", _currentDRAMSizeKB);
-      }
-
-      return _configBuffer;
+  if (index != ITEM_MEMORY_SIZE) {
+    return nullptr;
   }
-  return nullptr;
+
+  // A size that is not one of the standard ones can only be the size that
+  // was detected. It is marked, so that it is not taken for a typo.
+  const uint16_t sizeKB = Globals.getDRAMSizeKB();
+  const bool detectedOddSize = MemoryMap::standardDramSizeIndex(sizeKB) < 0 &&
+                               sizeKB == Globals.getDetectedDRAMSizeKB();
+  snprintf_P(_configBuffer, sizeof(_configBuffer), detectedOddSize ? PSTR("%dKB*") : PSTR("%dKB"),
+             sizeKB);
+  return _configBuffer;
 }
 
+// Memory Size: the next size (MemoryMap::nextDramSizeKB).
 void DRAMMenu::toggleDRAMSize() {
-  // Get the originally detected size
-  uint16_t detectedSize = Globals.getDetectedDRAMSizeKB();
-
-  // Check if current size is one of the standard sizes (MemoryMap)
-  int currentIndex = MemoryMap::standardDramSizeIndex(_currentDRAMSizeKB);
-
-  if (currentIndex >= 0) {
-    // Current size is standard, move to next standard size
-    currentIndex = (currentIndex + 1) % MemoryMap::STANDARD_DRAM_SIZE_COUNT;
-    _currentDRAMSizeKB = MemoryMap::STANDARD_DRAM_SIZES_KB[currentIndex];
-
-    // After cycling through all standard sizes, offer the detected size if it's different
-    if (currentIndex == 0) {  // We've wrapped around to 4KB
-      // Check if detected size is different from any standard size
-      const bool detectedIsStandard = MemoryMap::standardDramSizeIndex(detectedSize) >= 0;
-
-      // If detected size is non-standard, use it instead of 4KB
-      if (!detectedIsStandard && detectedSize > 0) {
-        _currentDRAMSizeKB = detectedSize;
-      }
-    }
-  } else {
-    // Current size is not standard (likely the detected odd size), move to first standard size
-    _currentDRAMSizeKB = MemoryMap::STANDARD_DRAM_SIZES_KB[0];  // Start with 4KB
-  }
-
-  // Update globals with new size
-  Globals.setDRAMSizeKB(_currentDRAMSizeKB);
+  const uint16_t sizeKB =
+      MemoryMap::nextDramSizeKB(Globals.getDRAMSizeKB(), Globals.getDetectedDRAMSizeKB());
+  Globals.setDRAMSizeKB(sizeKB);
 
   // Log the change
-  Globals.logger.infoF(F("DRAM size toggled to: %d KB"), _currentDRAMSizeKB);
+  Globals.logger.infoF(F("DRAM size toggled to: %d KB"), sizeKB);
 
   // Redraw the menu to show updated config value
   refreshMenu();

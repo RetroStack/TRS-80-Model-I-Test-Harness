@@ -88,6 +88,10 @@ const __FlashStringHelper* GlobalsClass::getBoardRevisionString(BoardRevision re
   }
 }
 
+const __FlashStringHelper* GlobalsClass::getBoardRevisionString() const {
+  return getBoardRevisionString(boardRevision);
+}
+
 bool GlobalsClass::getHasLowerCaseMod() const {
   return hasLowerCaseMod;
 }

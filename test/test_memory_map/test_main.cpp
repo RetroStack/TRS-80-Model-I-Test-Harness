@@ -135,6 +135,33 @@ void test_position_of_a_size_in_the_standard_list() {
   TEST_ASSERT_EQUAL_INT8(-1, MemoryMap::standardDramSizeIndex(64));
 }
 
+void test_the_dram_menu_cycles_through_the_standard_sizes() {
+  // Nothing odd detected: 4 -> 8 -> 16 -> 32 -> 48 -> 4, whatever was detected.
+  const uint16_t detected[] = {0, 4, 16, 48};
+  for (uint8_t d = 0; d < 4; d++) {
+    TEST_ASSERT_EQUAL_UINT16(8, MemoryMap::nextDramSizeKB(4, detected[d]));
+    TEST_ASSERT_EQUAL_UINT16(16, MemoryMap::nextDramSizeKB(8, detected[d]));
+    TEST_ASSERT_EQUAL_UINT16(32, MemoryMap::nextDramSizeKB(16, detected[d]));
+    TEST_ASSERT_EQUAL_UINT16(48, MemoryMap::nextDramSizeKB(32, detected[d]));
+    TEST_ASSERT_EQUAL_UINT16(4, MemoryMap::nextDramSizeKB(48, detected[d]));
+  }
+  // Not set yet: the first press gives the smallest size.
+  TEST_ASSERT_EQUAL_UINT16(4, MemoryMap::nextDramSizeKB(0, 0));
+}
+
+void test_a_detected_odd_size_has_its_place_in_the_cycle() {
+  // 12 KB detected: ... -> 48 -> 12 -> 4 -> ...
+  TEST_ASSERT_EQUAL_UINT16(12, MemoryMap::nextDramSizeKB(48, 12));
+  TEST_ASSERT_EQUAL_UINT16(4, MemoryMap::nextDramSizeKB(12, 12));
+  TEST_ASSERT_EQUAL_UINT16(8, MemoryMap::nextDramSizeKB(4, 12));
+  // Every size is reached again: seven presses from 4 KB end at 8 KB.
+  uint16_t size = 4;
+  for (uint8_t i = 0; i < 7; i++) {
+    size = MemoryMap::nextDramSizeKB(size, 12);
+  }
+  TEST_ASSERT_EQUAL_UINT16(8, size);
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_the_ranges_the_suites_use_are_accepted);
@@ -148,5 +175,7 @@ int main(int, char**) {
   RUN_TEST(test_dram_extent_for_each_size);
   RUN_TEST(test_every_standard_dram_size_is_a_range_the_tests_accept);
   RUN_TEST(test_position_of_a_size_in_the_standard_list);
+  RUN_TEST(test_the_dram_menu_cycles_through_the_standard_sizes);
+  RUN_TEST(test_a_detected_odd_size_has_its_place_in_the_cycle);
   return UNITY_END();
 }

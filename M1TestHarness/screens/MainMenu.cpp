@@ -10,7 +10,6 @@
 #include "./HardwareDetectionConsole.h"
 #include "./about/AboutConsole.h"
 #include "./advanced/AdvancedMenu.h"
-#include "./advanced/AdvancedSignalController.h"
 #include "./cassette/CassetteMenu.h"
 #include "./dram/DRAMMenu.h"
 #include "./keyboard/KeyboardTester.h"
@@ -52,15 +51,8 @@ Screen* MainMenu::_getSelectedMenuItemScreen(int index) {
     case ITEM_KEYBOARD:  // Keyboard
       return makeScreen<KeyboardTester>();
 
-    case ITEM_ADVANCED: {  // Advanced
-      // The signal controller takes the pins from the library; start it
-      // only once the menu that stops it again exists.
-      Screen* next = makeScreen<AdvancedMenu>();
-      if (next != nullptr) {
-        AdvancedSignals.begin();
-      }
-      return next;
-    }
+    case ITEM_ADVANCED:  // Advanced
+      return makeScreen<AdvancedMenu>();
 
     case ITEM_ABOUT:  // About
       return makeScreen<AboutConsole>();
@@ -74,7 +66,7 @@ Screen* MainMenu::_getSelectedMenuItemScreen(int index) {
 const __FlashStringHelper* MainMenu::_getMenuItemConfigValueF(uint8_t index) {
   switch (index) {
     case ITEM_BOARD_REVISION:  // Board Revision
-      return Globals.getBoardRevisionString(Globals.getBoardRevision());
+      return Globals.getBoardRevisionString();
     default:
       return nullptr;
   }

@@ -69,6 +69,23 @@ inline int8_t standardDramSizeIndex(uint16_t sizeKB) {
   return -1;
 }
 
+// The size the DRAM menu moves to from `currentKB`: the next standard size,
+// and from the largest back to the smallest. A machine can have a size that
+// is not standard - `detectedKB`, as hardware detection found it, or 0. Such
+// a size has its place in the cycle after the largest standard one, and from
+// it the cycle starts over.
+inline uint16_t nextDramSizeKB(uint16_t currentKB, uint16_t detectedKB) {
+  const int8_t index = standardDramSizeIndex(currentKB);
+  if (index < 0) {
+    return STANDARD_DRAM_SIZES_KB[0];
+  }
+  if (index + 1 < STANDARD_DRAM_SIZE_COUNT) {
+    return STANDARD_DRAM_SIZES_KB[index + 1];
+  }
+  const bool detectedIsOdd = detectedKB > 0 && standardDramSizeIndex(detectedKB) < 0;
+  return detectedIsOdd ? detectedKB : STANDARD_DRAM_SIZES_KB[0];
+}
+
 // The bits of a video RAM byte that the machine stores. A stock US board has
 // seven video RAM chips: bits 0-5 and bit 7. Bit 6 has no chip and reads back
 // as NOR(bit 5, bit 7), so it cannot be tested as memory. The lower-case

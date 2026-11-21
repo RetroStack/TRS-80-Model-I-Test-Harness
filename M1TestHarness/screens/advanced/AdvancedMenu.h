@@ -7,6 +7,7 @@ class AdvancedMenu : public MenuScreen {
  public:
   AdvancedMenu();
 
+  bool open() override;
   void loop() override;
 
  protected:

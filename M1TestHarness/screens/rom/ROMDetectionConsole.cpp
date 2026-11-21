@@ -10,6 +10,12 @@
 #include "../../globals.h"
 #include "./ROMMenu.h"
 
+namespace {
+
+const uint8_t ROM_SOCKETS = 4;  // A, B, C and D
+
+}  // namespace
+
 ROMDetectionConsole::ROMDetectionConsole() : ConsoleScreen() {
   setTitleF(F("ROM Detection"));
 
@@ -37,56 +43,27 @@ void ROMDetectionConsole::_executeOnce() {
   }
   StatusLed::working();
 
-  // Step 1: Read ROM A checksum
-  setProgressValue(10);
-  setInk(*this, Ink::STEP);
-  print(F("Reading ROM A..."));
-  uint16_t a = Globals.rom.getChecksum(0);
-  println(F(" done"));
-
-  // Step 2: Read ROM B checksum
-  setProgressValue(30);
-  setInk(*this, Ink::STEP);
-  print(F("Reading ROM B..."));
-  uint16_t b = Globals.rom.getChecksum(1);
-  println(F(" done"));
-
-  // Step 3: Read ROM C checksum
-  setProgressValue(50);
-  setInk(*this, Ink::STEP);
-  print(F("Reading ROM C..."));
-  uint16_t c = Globals.rom.getChecksum(2);
-  println(F(" done"));
-
-  // Step 4: Read ROM D checksum
-  setProgressValue(70);
-  setInk(*this, Ink::STEP);
-  print(F("Reading ROM D..."));
-  uint16_t d = Globals.rom.getChecksum(3);
-  println(F(" done"));
-
+  // The checksum of each of the four ROM sockets, A to D.
+  uint16_t checksums[ROM_SOCKETS];
+  for (uint8_t socket = 0; socket < ROM_SOCKETS; socket++) {
+    setProgressValue((uint8_t)(10 + 20 * socket));
+    setInk(*this, Ink::STEP);
+    print(F("Reading ROM "));
+    print((char)('A' + socket));
+    print(F("..."));
+    checksums[socket] = Globals.rom.getChecksum(socket);
+    println(F(" done"));
+  }
   println();
 
-  // Display checksums
-  setInk(*this, Ink::TEXT);
-  print(F("Checksum ROM A: "));
-  setInk(*this, Ink::DATA);
-  println(a, HEX);
-
-  setInk(*this, Ink::TEXT);
-  print(F("Checksum ROM B: "));
-  setInk(*this, Ink::DATA);
-  println(b, HEX);
-
-  setInk(*this, Ink::TEXT);
-  print(F("Checksum ROM C: "));
-  setInk(*this, Ink::DATA);
-  println(c, HEX);
-
-  setInk(*this, Ink::TEXT);
-  print(F("Checksum ROM D: "));
-  setInk(*this, Ink::DATA);
-  println(d, HEX);
+  for (uint8_t socket = 0; socket < ROM_SOCKETS; socket++) {
+    setInk(*this, Ink::TEXT);
+    print(F("Checksum ROM "));
+    print((char)('A' + socket));
+    print(F(": "));
+    setInk(*this, Ink::DATA);
+    println(checksums[socket], HEX);
+  }
 
   // Step 5: ROM identification
   setProgressValue(85);

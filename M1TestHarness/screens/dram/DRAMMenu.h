@@ -4,9 +4,6 @@
 #include <MenuScreen.h>
 
 class DRAMMenu : public MenuScreen {
- private:
-  uint16_t _currentDRAMSizeKB;  // Track current DRAM size
-
  public:
   DRAMMenu();
   bool open() override;

@@ -162,7 +162,7 @@ void HardwareDetectionConsole::displayResults() {
   setInk(*this, Ink::TEXT);
   print(F("Board Revision: "));
   setInk(*this, Ink::VALUE);
-  print(Globals.getBoardRevisionString(Globals.getBoardRevision()));
+  print(Globals.getBoardRevisionString());
   println(Globals.getBoardRevision() == BoardRevision::UNKNOWN ? F(" (set in main menu)")
                                                              : F(" (manual)"));
 
@@ -206,7 +206,7 @@ void HardwareDetectionConsole::displayResults() {
   println(_dramAssumed ? F("KB (assumed)") : F("KB"));
 
   Globals.logger.infoF(F("Detect: SUMMARY board=%S lcmod=%S dram=%uKB configured=%uKB"),
-                       Globals.getBoardRevisionString(Globals.getBoardRevision()),
+                       Globals.getBoardRevisionString(),
                        Globals.getHasLowerCaseMod() ? F("yes") : F("no"),
                        Globals.getDetectedDRAMSizeKB(), Globals.getDRAMSizeKB());
 }

@@ -35,6 +35,7 @@ enum class BoardRevision : uint8_t {
   REV_TEC_40 = 8,
   REV_TEC_50 = 9,
 };
+const uint8_t BOARD_REVISION_COUNT = 10;
 
 // Two settings of the Model I's video circuit that the harness can write: the
 // character generator and the number of characters per line. These are the
@@ -75,6 +76,7 @@ class GlobalsClass {
   BoardRevision getBoardRevision() const;
   void setBoardRevision(BoardRevision rev);
   const __FlashStringHelper* getBoardRevisionString(BoardRevision rev) const;
+  const __FlashStringHelper* getBoardRevisionString() const;  // of the current setting
 
   bool getHasLowerCaseMod() const;
   void setHasLowerCaseMod(bool hasLowerCase);
