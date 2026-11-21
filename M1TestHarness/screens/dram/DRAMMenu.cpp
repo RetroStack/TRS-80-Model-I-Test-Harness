@@ -25,8 +25,8 @@ DRAMMenu::DRAMMenu() : MenuScreen() {
 }
 
 bool DRAMMenu::open() {
-  Globals.logger.infoF(F("DRAM Menu opened - Current: %d KB, Detected: %d KB"),
-                       Globals.getDRAMSizeKB(), Globals.getDetectedDRAMSizeKB());
+  LOG_DEBUG(F("DRAM: menu, size %uKB, detected %uKB"), Globals.getDRAMSizeKB(),
+            Globals.getDetectedDRAMSizeKB());
 
   // Call parent implementation
   return MenuScreen::open();
@@ -71,10 +71,7 @@ const char* DRAMMenu::_getMenuItemConfigValue(uint8_t index) {
 void DRAMMenu::_toggleDRAMSize() {
   const uint16_t sizeKB =
       MemoryMap::nextDramSizeKB(Globals.getDRAMSizeKB(), Globals.getDetectedDRAMSizeKB());
-  Globals.setDRAMSizeKB(sizeKB);
-
-  // Log the change
-  Globals.logger.infoF(F("DRAM size toggled to: %d KB"), sizeKB);
+  Globals.setDRAMSizeKB(sizeKB);  // logs the change
 
   // Redraw the menu to show updated config value
   refreshMenu();

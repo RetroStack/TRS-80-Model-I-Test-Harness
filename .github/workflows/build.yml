@@ -153,10 +153,13 @@ jobs:
       # Same warning set as the PlatformIO build (-Wall -Wextra -Wshadow, minus
       # unused parameters). They are shown, not fatal: arduino-cli cannot limit
       # -Werror to the sketch, and the libraries and core are not warning-free.
+      # HARNESS_BUILD_ID: the commit, for the boot log and the About screen.
+      # The PlatformIO job gets it from scripts/build_id.py.
       - name: Compile sketch
         run: >
           arduino-cli compile --fqbn arduino:avr:mega --warnings all
-          --build-property "compiler.cpp.extra_flags=-Wshadow -Wno-unused-parameter"
+          --build-property "compiler.cpp.extra_flags=-Wshadow -Wno-unused-parameter
+          -DHARNESS_BUILD_ID=\"$(git describe --always --dirty)\""
           --libraries .ci-libraries --build-path build/arduino M1TestHarness
 
       - name: Flash and SRAM budget

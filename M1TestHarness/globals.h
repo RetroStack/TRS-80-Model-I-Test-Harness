@@ -54,6 +54,7 @@ class GlobalsClass {
   Video video;
 
   static const char VERSION[];
+  static const char BUILD_ID[];  // which source this was built from, see config.h
 
   GlobalsClass();
 
@@ -110,6 +111,12 @@ extern GlobalsClass Globals;
   do {                 \
   } while (0)
 #endif
+
+// The RAM that is free right now: the gap between the top of the heap and the
+// stack. Memory that was freed below the top of the heap is not in it, so
+// this is the least that is free, and the figure that matters: it is what a
+// deeper call or a larger screen has left.
+uint16_t freeRamBytes();
 
 // The one sentence every destructive feature shows: the harness does not
 // preserve the Model I's memory or its running program (docs/constraints.md,

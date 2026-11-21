@@ -62,6 +62,18 @@ void setup() {
   Serial.begin(115200);
   Globals.begin();  // loggers first, so that everything below can report
 
+  // Who is speaking, before anything else writes to the log: a captured log
+  // starts with what a support request has to say about the firmware.
+  Globals.logger.infoF(F("Boot: %S %S"), Text::productName(), GlobalsClass::VERSION);
+  Globals.logger.infoF(F("Boot: build %S (%S), library %u.%u.%u"), GlobalsClass::BUILD_ID,
+#ifdef PLATFORMIO_COMPILATION
+                       F("PlatformIO"),
+#else
+                       F("Arduino"),
+#endif
+                       Model1.getVersionMajor(), Model1.getVersionMinor(),
+                       Model1.getVersionRevision());
+
   // Timer 2 drives DRAM refresh through ISR(TIMER2_COMPA_vect) below.
   // This was begin(-1) - "no refresh" - so the ISR was unreachable code and
   // every TEST-asserted operation ran on unrefreshed DRAM. The retention
@@ -83,18 +95,21 @@ void setup() {
   //
   // Must be set AFTER begin(2), which writes OCR2A = CTC_TRIGGER itself.
   OCR2A = 200;
+  Globals.logger.infoF(F("Boot: DRAM refresh OCR2A=%u"), (unsigned int)OCR2A);
 
   M1Shield.begin(displayProvider);
+  Globals.logger.infoF(F("Boot: display %s, %ux%u"), displayProvider.name(),
+                       M1Shield.getScreenWidth(), M1Shield.getScreenHeight());
 
 #if HARNESS_ENABLE_JOYSTICK
   M1Shield.activateJoystick();  // only with a joystick fitted, see config.h
 #endif
 
-  Globals.logger.infoF(F("=== %S ==="), Text::productName());
-
   // Show logo
   drawLogo(displayProvider.getGFX(), displayProvider.width(), displayProvider.height());
   delay(HARNESS_BOOT_LOGO_MS);
+
+  Globals.logger.infoF(F("Boot: free RAM %u bytes"), freeRamBytes());
 
   // Start with the welcome console
   Screen* first = makeScreen<WelcomeConsole>();

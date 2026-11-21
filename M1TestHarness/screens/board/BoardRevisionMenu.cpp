@@ -65,8 +65,7 @@ Screen* BoardRevisionMenu::_getSelectedMenuItemScreen(int index) {
     _revACaution.cancel();
   }
 
-  Globals.logger.infoF(F("Setting board revision to %S"), Globals.getBoardRevisionString(revision));
-  Globals.setBoardRevision(revision);
+  Globals.setBoardRevision(revision);  // logs the change
   return makeScreen<MainMenu>();
 }
 

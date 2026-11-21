@@ -90,6 +90,20 @@
 #endif
 
 // ---------------------------------------------------------------------------
+// Build identifier: HARNESS_BUILD_ID
+// ---------------------------------------------------------------------------
+//
+// A text that says which source the firmware was built from. The boot log
+// and the About screen show it beside the version, so that a report can be
+// matched to a commit.
+//
+// It has no default here, because nobody sets it by hand:
+//   PlatformIO   scripts/build_id.py writes `git describe --always --dirty`
+//                into a generated header that globals.cpp includes.
+//   arduino-cli  pass -DHARNESS_BUILD_ID=\"...\" as above; the CI job does.
+//   Arduino IDE  nothing sets it, and it reads "dev".
+
+// ---------------------------------------------------------------------------
 // Experimental features: HARNESS_EXPERIMENTAL
 // ---------------------------------------------------------------------------
 //

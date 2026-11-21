@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 #include <M1Shield.h>
+#include <Model1.h>
 
 #include "../../CountOf.h"
 #include "../../ScreenFactory.h"
@@ -30,7 +31,16 @@ void AboutConsole::_executeOnce() {
   print(F("Version: "));
   // VERSION lives in PROGMEM. Passing it to Print::println(const char*)
   // dereferences the flash offset as a RAM address and prints garbage.
-  println(reinterpret_cast<const __FlashStringHelper*>(GlobalsClass::VERSION));
+  print(reinterpret_cast<const __FlashStringHelper*>(GlobalsClass::VERSION));
+  print(F(" (build "));
+  print(reinterpret_cast<const __FlashStringHelper*>(GlobalsClass::BUILD_ID));
+  println(')');
+  print(F("Library: "));
+  print(Model1.getVersionMajor());
+  print('.');
+  print(Model1.getVersionMinor());
+  print('.');
+  println(Model1.getVersionRevision());
   println();
   println(F("Developed by:"));
   println(F(" Ven Reddy, Marcel Erz (RetroStack)"));
@@ -58,12 +68,12 @@ void AboutConsole::_executeOnce() {
   // freed below the top of the heap count as used, so "used" is an upper
   // bound.
   println(F("Memory:"));
-  int freeMem = _freeMemory();
+  const uint16_t freeMem = freeRamBytes();
   print(F(" Free, heap to stack: "));
   print(freeMem);
   println(F(" bytes"));
 
-  int usedMem = MEGA_SRAM_BYTES - freeMem;
+  const uint16_t usedMem = MEGA_SRAM_BYTES - freeMem;
   print(F(" Used, at most: "));
   print(usedMem);
   println(F(" bytes"));
@@ -75,19 +85,6 @@ void AboutConsole::_executeOnce() {
 
   println();
   println(Text::pressForMainMenu());
-}
-
-int AboutConsole::_freeMemory() {
-  // Gap between the top of the heap and the current stack pointer.
-  // avr-libc declares __heap_start as `char` (the linker symbol's address is
-  // what matters) and __brkval as `char *`; declaring __heap_start as
-  // `char *` here read the first bytes of the heap as a pointer instead of
-  // taking its address.
-  char top;
-  extern char __heap_start;
-  extern char* __brkval;
-
-  return &top - (__brkval ? __brkval : &__heap_start);
 }
 
 Screen* AboutConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {

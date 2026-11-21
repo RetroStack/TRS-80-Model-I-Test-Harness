@@ -172,12 +172,7 @@ void VideoMenu::_toggleCharacterGen() {
 }
 
 void VideoMenu::_toggleLowerCaseMod() {
-  const bool hasLowerCaseMod = !Globals.getHasLowerCaseMod();
-  Globals.setHasLowerCaseMod(hasLowerCaseMod);
-
-  // Log the change
-  Globals.logger.info(hasLowerCaseMod ? F("Lower-case mod toggled: Enabled")
-                                      : F("Lower-case mod toggled: Disabled"));
+  Globals.setHasLowerCaseMod(!Globals.getHasLowerCaseMod());  // logs the change
 
   // Redraw the menu to show updated config value
   refreshMenu();

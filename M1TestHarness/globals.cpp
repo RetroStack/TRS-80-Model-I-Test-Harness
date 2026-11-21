@@ -7,6 +7,18 @@
 // Store version string in PROGMEM to save RAM
 const char GlobalsClass::VERSION[] PROGMEM = "1.1.0";
 
+// HARNESS_BUILD_ID (config.h): from the command line, or from the header
+// that scripts/build_id.py generates for a PlatformIO build, or "dev".
+#if !defined(HARNESS_BUILD_ID) && defined(__has_include)
+#if __has_include(<harness_build_id.h>)
+#include <harness_build_id.h>
+#endif
+#endif
+#ifndef HARNESS_BUILD_ID
+#define HARNESS_BUILD_ID "dev"
+#endif
+const char GlobalsClass::BUILD_ID[] PROGMEM = HARNESS_BUILD_ID;
+
 GlobalsClass Globals;
 
 // See ScreenFactory.h. Written straight to the serial port, in the logger's
@@ -57,7 +69,15 @@ BoardRevision GlobalsClass::getBoardRevision() const {
   return _boardRevision;
 }
 
+// A setting is logged here, where it is stored, and only when it changes:
+// whoever sets it - a menu, hardware detection - the log has the line, and
+// has it once (docs/conventions.md, section 3.1).
 void GlobalsClass::setBoardRevision(BoardRevision rev) {
+  if (rev == _boardRevision) {
+    return;
+  }
+  logger.infoF(F("Config: board revision %S -> %S"), getBoardRevisionString(),
+               getBoardRevisionString(rev));
   _boardRevision = rev;
 }
 
@@ -96,6 +116,10 @@ bool GlobalsClass::getHasLowerCaseMod() const {
 }
 
 void GlobalsClass::setHasLowerCaseMod(bool hasLowerCase) {
+  if (hasLowerCase == _hasLowerCaseMod) {
+    return;
+  }
+  logger.infoF(F("Config: lower-case mod %S"), hasLowerCase ? F("No -> Yes") : F("Yes -> No"));
   _hasLowerCaseMod = hasLowerCase;
 }
 
@@ -120,6 +144,10 @@ uint16_t GlobalsClass::getDRAMSizeKB() const {
 }
 
 void GlobalsClass::setDRAMSizeKB(uint16_t sizeKB) {
+  if (sizeKB == _dramSizeKB) {
+    return;
+  }
+  logger.infoF(F("Config: DRAM size %uKB -> %uKB"), _dramSizeKB, sizeKB);  // 0KB: not set
   _dramSizeKB = sizeKB;
 }
 
@@ -133,4 +161,14 @@ void GlobalsClass::setDetectedDRAMSizeKB(uint16_t sizeKB) {
   // and the two fields could silently diverge. Callers that want detection to
   // seed the configured size do it explicitly.
   _detectedDRAMSizeKB = sizeKB;
+}
+
+uint16_t freeRamBytes() {
+  // avr-libc declares __heap_start as `char` (the linker symbol's address is
+  // what matters) and __brkval as `char*`, which is null until the first
+  // allocation.
+  extern char __heap_start;
+  extern char* __brkval;
+  char top;
+  return (uint16_t)(&top - (__brkval != nullptr ? __brkval : &__heap_start));
 }
