@@ -59,6 +59,13 @@ Results that were wrong, or said more than was measured.
     absent or faulty video RAM used to be reported as "modification fitted".
   - The board revision you selected is no longer reset to Unknown.
   - The LED ends yellow, not green, when something could not be determined.
+- **Monochrome displays** (SSD1306, SH1106) showed every ERROR and FAIL line, every non-zero
+  error count and the oscilloscope's system signals in black on black, because their driver
+  turns red and magenta into black. Text and traces now fall back to white where the display
+  cannot show their colour.
+- **Serial log wiring** no longer depends on the order in which the compiler happens to
+  construct three global objects; with the wrong order the library's own log lines were
+  silently lost.
 - **Bus diagnostic.**
   - Every "stuck" verdict needs 200 agreeing samples. RD*, WR*, IN*, OUT*, INT*, WAIT* and
     TEST* used to be judged on a single read of a floating input.
@@ -76,6 +83,16 @@ Results that were wrong, or said more than was measured.
 ### New
 
 - Main menu entry **Bus Diagnostic** runs the boot check again on request.
+- **Build options in one file.** `M1TestHarness/config.h` holds the display, the joystick,
+  the logo time, the debug log and the experimental features. Each has a default and can
+  also be set from the command line (`-DHARNESS_DISPLAY=...`), so choosing a display no
+  longer means editing commented-out code in the sketch. Selecting the ILI9325, for which
+  no usable driver exists, stops the build with a message that says so.
+- **The status LED means the same on every screen:** blue while a test works or the bus is
+  held, yellow when you are asked to do something or a result is inconclusive, green for
+  pass, red for fail, off otherwise. Tests no longer cycle through cyan and magenta, ROM
+  detection keeps its result colour until you leave the screen (it used to block for two
+  seconds and then switch it off), and no colour is left lit in the menus.
 - **Operator notices.** "Power-cycle Model I after tests" on the welcome screen, on the RAM
   test banners and summary, and in the Signal Generator, which also says that DRAM is not
   refreshed while its test signal is on. Selecting board revision A shows a caution first:
@@ -97,6 +114,13 @@ Results that were wrong, or said more than was measured.
   injected chip faults), and `scripts/emu_facts.py` checks that model's rules against the
   emulator.
 - The IC name tables of the RAM tests are stored in flash; they occupied static RAM.
+- Shared headers replace values that were typed in wherever they were needed: the memory map
+  (`memory_map.h`), the three-state test outcome (`test_types.h`), the LED vocabulary
+  (`StatusLed.h`), the text colours by role (`ConsoleStyle.h`) and `countOf()` for the 20
+  hand-counted menu and button lists. Menu items have names instead of numbers, constants
+  are no longer macros that leak into every later screen of the Arduino IDE build, and
+  texts that name a duration are checked against it at compile time.
+- CI also builds with every option of `config.h` switched on.
 - Warnings in the project's own sources are errors. The remaining exceptions are listed in
   `platformio.ini` with the unfinished code each belongs to.
 - `scripts/size_check.sh` fails the build when flash or static RAM pass their budget; the

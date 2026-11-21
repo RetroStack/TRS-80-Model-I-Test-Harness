@@ -81,6 +81,12 @@ jobs:
           "$HOME/.platformio/packages/toolchain-atmelavr/bin/avr-size"
           .pio/build/mega2560_ci/firmware.elf
 
+      # The build options of M1TestHarness/config.h, all switched on (debug
+      # log, experimental features, joystick), so that no optional code path
+      # stops compiling unnoticed. Not a configuration to flash.
+      - name: Build with every option on
+        run: pio run -e mega2560_ci_options
+
   host-tests:
     name: Host tests (native)
     runs-on: ubuntu-24.04

@@ -5,6 +5,7 @@
 #include "../../BusScope.h"
 #include "../../CountOf.h"
 #include "../../ScreenFactory.h"
+#include "../../config.h"
 #include "../../globals.h"
 #include "../MainMenu.h"
 #include "./CassetteSongPlayerMenu.h"
@@ -107,10 +108,11 @@ void CassetteMenu::toggleRemote() {
 bool CassetteMenu::_isMenuItemEnabled(uint8_t index) const {
   switch (index) {
     case ITEM_TEST_SUITE:  // Test Suite
-      // Disabled until the suite judges what it measures. Today its steps
-      // record readings and print OK regardless. A feature to complete, not
-      // to remove; see the class comment in CassetteTestSuiteConsole.h.
-      return false;
+      // Off unless the build asks for experimental features (config.h): the
+      // suite does not judge what it measures yet. Today its steps record
+      // readings and print OK regardless. A feature to complete, not to
+      // remove; see the class comment in CassetteTestSuiteConsole.h.
+      return HARNESS_EXPERIMENTAL != 0;
     default:
       return true;
   }

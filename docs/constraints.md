@@ -308,7 +308,9 @@ source compiled after it. Two consequences:
 - **No constant is a macro.** A `#define` in one screen stays defined for every screen after
   it and rewrites their text without a word; use `constexpr`. A macro that cannot be a
   constant, because it builds an initialiser list, is `#undef`ed at the end of its file
-  (`CassetteSongData.cpp`).
+  (`CassetteSongData.cpp`). Build options are the other exception: they are macros because
+  the preprocessor has to see them, they live in `config.h` only, and they all start with
+  `HARNESS_`.
 
 ## 12. The two cassette APIs are electrically disjoint
 

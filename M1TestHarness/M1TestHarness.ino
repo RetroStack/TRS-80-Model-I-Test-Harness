@@ -10,53 +10,49 @@
 #include "./BusScope.h"
 #include "./ScreenFactory.h"
 #include "./StatusLed.h"
+#include "./config.h"
 #include "./globals.h"
 #include "./screens/WelcomeConsole.h"
 
 // Arduino IDE helper - include all source files
 #include "./arduino_ide_includes.h"
 
-// First, tell the system which display you have
-
-// For ST7789 240x320 displays (most common, landscape becomes 320x240)
-// #include <Display_ST7789_320x240.h>
-// Display_ST7789_320x240 displayProvider;
-
-// For ST7789 240x240 square displays
-// #include <Display_ST7789_240x240.h>
-// Display_ST7789_240x240 displayProvider;
-
-// For ST7789 320x170 wide displays (landscape)
-// #include <Display_ST7789_320x170.h>
-// Display_ST7789_320x170 displayProvider;
-
-// For smaller ST7735 128x160 displays
-// #include <Display_ST7735.h>
-// Display_ST7735 displayProvider;
-
-// For large ST7796 320x480 displays (landscape becomes 480x320)
- #include <Display_ST7796.h>
- Display_ST7796 displayProvider;
-
-// For parallel ILI9325 240x320 displays (landscape becomes 320x240)
-// #include <Display_ILI9325.h>
-// Display_ILI9325 displayProvider;
-
-// For ILI9341 240x320 displays (landscape becomes 320x240)
-// #include <Display_ILI9341.h>
-// Display_ILI9341 displayProvider;
-
-// For large HX8357 320x480 displays
-// #include <Display_HX8357.h>
-// Display_HX8357 displayProvider;
-
-// For monochrome SSD1306 OLED displays (128x64)
-// #include <Display_SSD1306.h>
-// Display_SSD1306 displayProvider;
-
-// For monochrome SH1106 OLED displays (128x64)
-// #include <Display_SH1106.h>
-// Display_SH1106 displayProvider;
+// The display, chosen with HARNESS_DISPLAY in config.h.
+#if HARNESS_DISPLAY == HARNESS_DISPLAY_ST7789_320x240
+#include <Display_ST7789_320x240.h>
+Display_ST7789_320x240 displayProvider;
+#elif HARNESS_DISPLAY == HARNESS_DISPLAY_ST7789_240x240
+#include <Display_ST7789_240x240.h>
+Display_ST7789_240x240 displayProvider;
+#elif HARNESS_DISPLAY == HARNESS_DISPLAY_ST7789_320x170
+#include <Display_ST7789_320x170.h>
+Display_ST7789_320x170 displayProvider;
+#elif HARNESS_DISPLAY == HARNESS_DISPLAY_ST7735
+#include <Display_ST7735.h>
+Display_ST7735 displayProvider;
+#elif HARNESS_DISPLAY == HARNESS_DISPLAY_ST7796
+#include <Display_ST7796.h>
+Display_ST7796 displayProvider;
+#elif HARNESS_DISPLAY == HARNESS_DISPLAY_ILI9341
+#include <Display_ILI9341.h>
+Display_ILI9341 displayProvider;
+#elif HARNESS_DISPLAY == HARNESS_DISPLAY_HX8357
+#include <Display_HX8357.h>
+Display_HX8357 displayProvider;
+#elif HARNESS_DISPLAY == HARNESS_DISPLAY_SSD1306
+#include <Display_SSD1306.h>
+Display_SSD1306 displayProvider;
+#elif HARNESS_DISPLAY == HARNESS_DISPLAY_SH1106
+#include <Display_SH1106.h>
+Display_SH1106 displayProvider;
+#elif HARNESS_DISPLAY == HARNESS_DISPLAY_ILI9325
+// The library's Display_ILI9325.h needs <Adafruit_ILI9325.h>, which no library
+// provides. The ILI9325 drivers that do exist use an 8-bit parallel interface
+// on the port pins that carry the Model I's bus, so they cannot be used here.
+#error "HARNESS_DISPLAY_ILI9325 cannot be built: no usable driver exists. See config.h."
+#else
+#error "HARNESS_DISPLAY has no known value. See the list in config.h."
+#endif
 
 // Compact logo (64x64, 16-color palette + RLE) in PROGMEM
 #include "./logo.h"
@@ -89,14 +85,15 @@ void setup() {
 
   M1Shield.begin(displayProvider);
 
-  // Optionally enable joystick input for menus
-  // M1Shield.activateJoystick();
+#if HARNESS_ENABLE_JOYSTICK
+  M1Shield.activateJoystick();  // only with a joystick fitted, see config.h
+#endif
 
   Globals.logger.infoF(F("=== TRS-80 Model 1 Testharness ==="));
 
   // Show logo
   drawLogo(displayProvider.getGFX(), displayProvider.width(), displayProvider.height());
-  delay(5000);  // the logo stays for five seconds
+  delay(HARNESS_BOOT_LOGO_MS);
 
   // Start with the welcome console
   Screen* first = makeScreen<WelcomeConsole>();
