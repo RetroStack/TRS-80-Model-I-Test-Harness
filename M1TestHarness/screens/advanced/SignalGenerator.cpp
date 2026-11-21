@@ -7,7 +7,20 @@
 #include "./AdvancedMenu.h"
 #include "./AdvancedSignalController.h"
 
+namespace {
+
+// A hazardous press has to be repeated within this time to take effect.
+const unsigned long SIGGEN_CONFIRM_WINDOW_MS = 3000;
+
+// The refresh notice is shown once per power-up.
+bool siggenRefreshNoticeShown = false;
+
+}  // namespace
+
 SignalGenerator::SignalGenerator() : MenuScreen() {
+  _pendingIndex = -1;
+  _pendingSince = 0;
+
   setTitleF(F("Signal Generator"));
 
   // Create menu items dynamically - they'll be copied by _setMenuItems and these will be freed
@@ -43,9 +56,69 @@ void SignalGenerator::loop() {
 
   // Let the global signal controller handle timing and signal updates
   AdvancedSignals.loop();
+
+  // An unanswered confirmation lapses, and the row shows its value again.
+  if (_pendingIndex >= 0 && millis() - _pendingSince >= SIGGEN_CONFIRM_WINDOW_MS) {
+    _pendingIndex = -1;
+    refreshMenu();
+  }
+}
+
+// Asserting a write strobe, or driving the data bus against the Model I, takes
+// two presses: the first arms the row, which then reads "Again?", and a second
+// one within SIGGEN_CONFIRM_WINDOW_MS goes ahead. Nothing is blocked. A row
+// value is used because the library draws neither its confirm dialog nor its
+// notifications on small displays. Returns true when the press may proceed.
+bool SignalGenerator::_confirmPress(int index) {
+  using SignalRules::SignalHazard;
+
+  SignalHazard hazard = SignalHazard::None;
+  switch (index) {
+    case 3:  // Data
+      hazard = AdvancedSignals.hazardOfNextPress(SignalLine::Data);
+      break;
+    case 8:  // Read Signal
+      hazard = AdvancedSignals.hazardOfNextPress(SignalLine::Read);
+      break;
+    case 9:  // Write Signal
+      hazard = AdvancedSignals.hazardOfNextPress(SignalLine::Write);
+      break;
+    case 10:  // In Signal
+      hazard = AdvancedSignals.hazardOfNextPress(SignalLine::In);
+      break;
+    case 11:  // Out Signal
+      hazard = AdvancedSignals.hazardOfNextPress(SignalLine::Out);
+      break;
+    default:
+      break;
+  }
+
+  const bool armed =
+      _pendingIndex == index && millis() - _pendingSince < SIGGEN_CONFIRM_WINDOW_MS;
+  _pendingIndex = -1;  // any press ends a pending confirmation
+  if (hazard == SignalHazard::None || armed) {
+    return true;
+  }
+
+  _pendingIndex = (int8_t)index;
+  _pendingSince = millis();
+  refreshMenu();
+
+  const bool isWrite = hazard == SignalHazard::WriteStrobe;
+  Globals.logger.warnF(isWrite ? F("Signal Generator: write strobe, press again to assert")
+                               : F("Signal Generator: data bus conflict, press again to drive"));
+  if (!isSmallDisplay()) {
+    notifyF(isWrite ? F("Again: write strobe") : F("Again: bus conflict"),
+            SIGGEN_CONFIRM_WINDOW_MS);
+  }
+  return false;
 }
 
 Screen *SignalGenerator::_getSelectedMenuItemScreen(int index) {
+  if (index >= 0 && !_confirmPress(index)) {
+    return nullptr;
+  }
+
   switch (index) {
     case 0:  // Test Signal
       _toggleTestSignal();
@@ -99,6 +172,10 @@ Screen *SignalGenerator::_getSelectedMenuItemScreen(int index) {
 }
 
 const __FlashStringHelper *SignalGenerator::_getMenuItemConfigValueF(uint8_t index) {
+  if (_pendingIndex == (int8_t)index) {
+    return F("Again?");  // waiting for the second press, see _confirmPress()
+  }
+
   switch (index) {
     case 0:  // Test Signal
       return AdvancedSignals.isTestSignalActive() ? F("Active") : F("Inactive");
@@ -222,4 +299,14 @@ void SignalGenerator::_toggleInterruptSignal() {
 void SignalGenerator::_toggleTestSignal() {
   AdvancedSignals.toggleTestSignal();
   refreshMenu();
+
+  // The harness holds the bus here without refreshing DRAM (docs/constraints.md,
+  // section 5). Say so the first time.
+  if (AdvancedSignals.isTestSignalActive() && !siggenRefreshNoticeShown) {
+    siggenRefreshNoticeShown = true;
+    Globals.logger.warnF(F("Signal Generator: DRAM is not refreshed while Test Signal is active"));
+    if (!isSmallDisplay()) {
+      notifyF(F("DRAM not refreshed"));
+    }
+  }
 }

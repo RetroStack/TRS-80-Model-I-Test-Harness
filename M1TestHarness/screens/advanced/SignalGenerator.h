@@ -20,6 +20,11 @@ class SignalGenerator : public MenuScreen {
   bool _isMenuItemEnabled(uint8_t index) const override;
 
  private:
+  // Hazardous presses take two; see _confirmPress().
+  bool _confirmPress(int index);
+  int8_t _pendingIndex;         // row waiting for its second press, -1 if none
+  unsigned long _pendingSince;  // millis() of the first press
+
   // Helper methods
   void _toggleAddressMode();
   void _toggleAddressCountDuration();

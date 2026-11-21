@@ -3,6 +3,11 @@
 
 #include <Arduino.h>
 
+#include "../../SignalRules.h"
+
+// The menu rows whose next press can start something hazardous.
+enum class SignalLine : uint8_t { Data, Read, Write, In, Out };
+
 class AdvancedSignalController {
  public:
   AdvancedSignalController();
@@ -20,6 +25,9 @@ class AdvancedSignalController {
   bool isTestSignalActive() const;
   uint8_t getAddressMode() const;
   uint8_t getDataMode() const;
+
+  // What the next press on a row would start, so the screen can ask first.
+  SignalRules::SignalHazard hazardOfNextPress(SignalLine line) const;
 
   // Configuration setters
   void setTestSignalActive(bool active);
@@ -115,6 +123,7 @@ class AdvancedSignalController {
   void _configureSignalDirections();
   void _resetModes();
   void _releaseBus();
+  void _guardAddressForWrite();
 };
 
 // Global instance access

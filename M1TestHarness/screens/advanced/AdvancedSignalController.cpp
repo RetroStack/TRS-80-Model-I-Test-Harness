@@ -116,7 +116,13 @@ void AdvancedSignalController::loop() {
   } else if (_addressMode == 5) {  // Count mode
     unsigned long addressInterval = _getDurationMs(_addressCountDuration);
     if (currentTime - _lastAddressUpdate >= addressInterval) {
-      _currentAddressValue = _getPatternValue16Bit(_addressMode, _currentAddressValue);
+      // While WR* is asserted the counter steps over 0x37E0-0x37FF.
+      const bool writeAsserted = _writeSignalMode == 1;
+      const uint16_t next = SignalRules::nextCountAddress(_currentAddressValue, writeAsserted);
+      if (next != (uint16_t)(_currentAddressValue + 1)) {
+        Globals.logger.warnF(F("Signal Generator: address count skipped 37E0-37FF, WR* is low"));
+      }
+      _currentAddressValue = next;
       _lastAddressUpdate = currentTime;
       updateNeeded = true;
     }
@@ -191,6 +197,36 @@ void AdvancedSignalController::setTestSignalActive(bool active) {
   Globals.logger.infoF(F("Test signal activated - hardware controls enabled"));
 }
 
+SignalRules::SignalHazard AdvancedSignalController::hazardOfNextPress(SignalLine line) const {
+  switch (line) {
+    case SignalLine::Data:
+      return SignalRules::dataPressHazard(_dataMode, _readSignalMode, _inSignalMode);
+    case SignalLine::Read:
+      return SignalRules::readStrobePressHazard(_readSignalMode, _dataMode);
+    case SignalLine::In:
+      return SignalRules::readStrobePressHazard(_inSignalMode, _dataMode);
+    case SignalLine::Write:
+      return SignalRules::writeStrobePressHazard(_writeSignalMode);
+    case SignalLine::Out:
+      return SignalRules::writeStrobePressHazard(_outSignalMode);
+  }
+  return SignalRules::SignalHazard::None;
+}
+
+// docs/constraints.md, section 14: 0x37E0-0x37FF must never be on the address
+// bus while WR* is asserted. Called before the pins are updated whenever WR*
+// or the address pattern changes; the counter applies the same rule per step.
+void AdvancedSignalController::_guardAddressForWrite() {
+  if (_writeSignalMode != 1) {
+    return;
+  }
+  const uint16_t safe = SignalRules::addressForWrite(_currentAddressValue);
+  if (safe != _currentAddressValue) {
+    _currentAddressValue = safe;
+    Globals.logger.warnF(F("Signal Generator: address moved past 37E0-37FF, WR* is low"));
+  }
+}
+
 // Every line back to floating in the model.
 void AdvancedSignalController::_resetModes() {
   _rasSignalMode = 0;
@@ -225,6 +261,7 @@ void AdvancedSignalController::setAddressMode(uint8_t mode) {
     // A static pattern: have its value in place before the pins drive it.
     _currentAddressValue = _getPatternValue16Bit(mode, 0);
   }
+  _guardAddressForWrite();
   // The pattern decides the bus direction (0 = floating), so the pins have
   // to follow every change of it.
   _configureSignalDirections();
@@ -311,6 +348,7 @@ void AdvancedSignalController::setWriteSignalMode(uint8_t mode) {
   } else {
     Globals.logger.infoF(F("Write Signal mode: on"));
   }
+  _guardAddressForWrite();
   _configureSignalDirections();
   _applySignalsToModel1();
 }
@@ -668,8 +706,6 @@ uint16_t AdvancedSignalController::_getPatternValue16Bit(uint8_t mode, uint16_t 
       return 0xAAAA;
     case 4:
       return 0xFFFF;
-    case 5:                     // Count mode - increment from 0x0000 to 0xFFFF, then wrap to 0x0000
-      return currentValue + 1;  // uint16_t will automatically wrap from 0xFFFF to 0x0000
     default:
       return 0x0000;
   }
