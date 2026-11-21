@@ -65,6 +65,70 @@ static bool addressLineLowWhenDriven(uint8_t line) {
   return low;
 }
 
+// Stuck-high samples: the bus is floating, and the line reads HIGH anyway.
+static bool dataLineReadsHigh(uint8_t line) {
+  return (Model1LowLevel::readDataBus() & (uint8_t)(1 << line)) != 0;
+}
+
+static bool addressLineReadsHigh(uint8_t line) {
+  return (Model1LowLevel::readAddressBus() & (uint16_t)(1UL << line)) != 0;
+}
+
+// The control lines, by the position each has in the result masks.
+constexpr uint8_t CTRL_RAS = 0;
+constexpr uint8_t CTRL_MUX = 1;
+constexpr uint8_t CTRL_CAS = 2;
+constexpr uint8_t CTRL_RD = 3;
+constexpr uint8_t CTRL_WR = 4;
+constexpr uint8_t CTRL_IN = 5;
+constexpr uint8_t CTRL_OUT = 6;
+// 7 is SYS_RES and 8 is INT_ACK: inputs only, not tested for stuck conditions.
+constexpr uint8_t CTRL_INT = 9;
+constexpr uint8_t CTRL_TEST = 10;
+constexpr uint8_t CTRL_WAIT = 11;
+
+static uint8_t readControlLine(uint8_t line) {
+  switch (line) {
+    case CTRL_RAS:
+      return Model1LowLevel::readRAS();
+    case CTRL_MUX:
+      return Model1LowLevel::readMUX();
+    case CTRL_CAS:
+      return Model1LowLevel::readCAS();
+    case CTRL_RD:
+      return Model1LowLevel::readRD();
+    case CTRL_WR:
+      return Model1LowLevel::readWR();
+    case CTRL_IN:
+      return Model1LowLevel::readIN();
+    case CTRL_OUT:
+      return Model1LowLevel::readOUT();
+    case CTRL_INT:
+      return Model1LowLevel::readINT();
+    case CTRL_TEST:
+      return Model1LowLevel::readTEST();
+    default:
+      return Model1LowLevel::readWAIT();
+  }
+}
+
+static bool controlLineReadsHigh(uint8_t line) {
+  return readControlLine(line) == HIGH;
+}
+
+static bool controlLineReadsLow(uint8_t line) {
+  return readControlLine(line) == LOW;
+}
+
+// THE rule for calling a line stuck, used for every such verdict in this
+// file: the first sample shows the fault and so does every confirmation
+// sample after it. A line that is merely floating shows the fault on some
+// samples and not on others, and is not reported. Before this rule was
+// applied everywhere, some lines were condemned on a single read.
+static bool isStuck(FaultSample sample, uint8_t line) {
+  return sample(line) && confirmedByEverySample(sample, line);
+}
+
 // A diagnostic needs three outcomes, not two. "The test could not reach a
 // verdict" is different information from "the hardware is good", and
 // collapsing the two is how a timed-out reset-button test used to render as
@@ -126,6 +190,11 @@ struct ControlBusVerificationResult {
   uint16_t stuckHigh;  // Control signals stuck high
   uint16_t stuckLow;   // Control signals stuck low
   bool hasIssues;
+  // INT* reads LOW. Not a fault by itself: with an Expansion Interface on the
+  // bus it is the normal state while the harness holds the bus, because the
+  // interface's clock requests an interrupt every 25 ms and nobody answers it
+  // (docs/constraints.md, section 15). Reported as inconclusive.
+  bool intLow;
 };
 
 struct UnifiedCrosstalkResult {
@@ -140,7 +209,6 @@ struct UnifiedCrosstalkResult {
 };
 
 struct ResetButtonTestResult {
-  bool buttonPressed;  // Whether the reset button was pressed during test
   bool signalActive;   // Whether RST signal went active-low when pressed
   bool testCompleted;  // Whether the test completed (not timed out)
   bool hasIssues;      // Overall test result (false = pass, true = fail/inconclusive)
@@ -158,22 +226,10 @@ static DataBusVerificationResult verifyDataBus() {
   Model1LowLevel::writeDataBus(0x00);
   delay(SETTLE_DELAY);
 
-  // Snapshot once. The confirmation loop below must not write back into the
-  // sample this outer loop is iterating over, or every bit after the first
-  // flagged one gets tested against confirmation read #200 instead.
-  const uint8_t snapshot = Model1LowLevel::readDataBus();
   for (uint8_t i = 0; i < 8; i++) {
-    if ((snapshot & (1 << i)) > 0) {
-      uint16_t bitIssue = 0;
-      for (uint16_t j = 0; j < CONFIRM_LOOPS; j++) {
-        delay(CONFIRM_DELAY);
-        if ((Model1LowLevel::readDataBus() & (1 << i)) > 0)
-          bitIssue++;
-      }
-      if (bitIssue >= CONFIRM_LOOPS) {
-        issuesFound = true;
-        bitSet(stuckHigh, i);
-      }
+    if (isStuck(dataLineReadsHigh, i)) {
+      issuesFound = true;
+      bitSet(stuckHigh, i);
     }
   }
 
@@ -187,7 +243,7 @@ static DataBusVerificationResult verifyDataBus() {
   // absolute maximum. Each sample is a short pulse that releases the line
   // again; see dataLineLowWhenDriven().
   for (uint8_t i = 0; i < 8; i++) {
-    if (dataLineLowWhenDriven(i) && confirmedByEverySample(dataLineLowWhenDriven, i)) {
+    if (isStuck(dataLineLowWhenDriven, i)) {
       issuesFound = true;
       bitSet(stuckLow, i);
     }
@@ -217,28 +273,17 @@ static AddressBusVerificationResult verifyAddressBus() {
   Model1LowLevel::writeAddressBus(0x0000);
   delay(SETTLE_DELAY);
 
-  // Snapshot once - see the note in verifyDataBus().
-  const uint16_t snapshot = Model1LowLevel::readAddressBus();
-  for (uint16_t i = 0; i < 16; i++) {
-    const uint16_t mask = (uint16_t)(1UL << i);
-    if ((snapshot & mask) > 0) {
-      uint16_t bitIssue = 0;
-      for (uint16_t j = 0; j < CONFIRM_LOOPS; j++) {
-        delay(CONFIRM_DELAY);
-        if ((Model1LowLevel::readAddressBus() & mask) > 0)
-          bitIssue++;
-      }
-      if (bitIssue >= CONFIRM_LOOPS) {
-        issuesFound = true;
-        bitSet(stuckHigh, i);
-      }
+  for (uint8_t i = 0; i < 16; i++) {
+    if (isStuck(addressLineReadsHigh, i)) {
+      issuesFound = true;
+      bitSet(stuckHigh, i);
     }
   }
 
   // Stuck-low test - drive ONE line at a time. See verifyDataBus() for why:
   // driving all sixteen into a short would be ~640mA.
   for (uint8_t i = 0; i < 16; i++) {
-    if (addressLineLowWhenDriven(i) && confirmedByEverySample(addressLineLowWhenDriven, i)) {
+    if (isStuck(addressLineLowWhenDriven, i)) {
       issuesFound = true;
       bitSet(stuckLow, i);
     }
@@ -537,27 +582,15 @@ static UnifiedCrosstalkResult verifyUnifiedCrosstalk() {
 }
 
 static ControlBusVerificationResult verifyControlBus() {
-  const int INDEX_RAS = 0;
-  const int INDEX_MUX = 1;
-  const int INDEX_CAS = 2;
-  const int INDEX_RD = 3;
-  const int INDEX_WR = 4;
-  const int INDEX_IN = 5;
-  const int INDEX_OUT = 6;
-  // INDEX_SYS_RES = 7;     // Read-only signal, not tested for stuck conditions
-  // INDEX_INT_ACK = 8;     // Read-only signal, not tested for stuck conditions
-  const int INDEX_INT = 9;
-  const int INDEX_TEST = 10;
-  const int INDEX_WAIT = 11;
-
   uint16_t bitIssues[2] = {0};  // 0=stuck low, 1=stuck high
   bool issuesFound = false;
+  bool intLow = false;
 
   // Note: TEST signal (BUSREQ) should already be activated at top level
   // Verify TEST signal is active as expected
-  if (Model1LowLevel::readTEST() != LOW) {
+  if (isStuck(controlLineReadsHigh, CTRL_TEST)) {
     // TEST is not active as expected - this is a problem
-    bitSet(bitIssues[1], INDEX_TEST);  // TEST not properly activated
+    bitSet(bitIssues[1], CTRL_TEST);  // TEST not properly activated
     issuesFound = true;
   }
 
@@ -570,17 +603,15 @@ static ControlBusVerificationResult verifyControlBus() {
   Model1LowLevel::configWriteINT(INPUT);
   Model1LowLevel::writeINT(LOW);
   delay(SETTLE_DELAY);
-  if (Model1LowLevel::readINT() == LOW) {
-    bitSet(bitIssues[0], INDEX_INT);  // INT stuck low
-    issuesFound = true;
-  }
+  // INT* held LOW is recorded, not failed: see ControlBusVerificationResult.
+  intLow = isStuck(controlLineReadsLow, CTRL_INT);
 
   // Test WAIT signal
   Model1LowLevel::configWriteWAIT(INPUT);
   Model1LowLevel::writeWAIT(LOW);
   delay(SETTLE_DELAY);
-  if (Model1LowLevel::readWAIT() == LOW) {
-    bitSet(bitIssues[0], INDEX_WAIT);  // WAIT stuck low
+  if (isStuck(controlLineReadsLow, CTRL_WAIT)) {
+    bitSet(bitIssues[0], CTRL_WAIT);  // WAIT stuck low
     issuesFound = true;
   }
 
@@ -614,62 +645,14 @@ static ControlBusVerificationResult verifyControlBus() {
 
   delay(SETTLE_DELAY);
 
-  // Test for stuck-high conditions
-  if (Model1LowLevel::readRAS() == HIGH) {
-    uint16_t bitIssue = 0;
-    for (uint16_t j = 0; j < CONFIRM_LOOPS; j++) {
-      delay(CONFIRM_DELAY);
-      if (Model1LowLevel::readRAS() == HIGH)
-        bitIssue++;
-    }
-    if (bitIssue >= CONFIRM_LOOPS) {
+  // Test for stuck-high conditions. The lines float here (TEST* is asserted
+  // and there are no pull-ups), so only a line that reads HIGH on every
+  // sample is being held there by something.
+  for (uint8_t line = CTRL_RAS; line <= CTRL_OUT; line++) {
+    if (isStuck(controlLineReadsHigh, line)) {
       issuesFound = true;
-      bitSet(bitIssues[1], INDEX_RAS);  // RAS stuck high
+      bitSet(bitIssues[1], line);
     }
-  }
-
-  if (Model1LowLevel::readMUX() == HIGH) {
-    uint16_t bitIssue = 0;
-    for (uint16_t j = 0; j < CONFIRM_LOOPS; j++) {
-      delay(CONFIRM_DELAY);
-      if (Model1LowLevel::readMUX() == HIGH)
-        bitIssue++;
-    }
-    if (bitIssue >= CONFIRM_LOOPS) {
-      issuesFound = true;
-      bitSet(bitIssues[1], INDEX_MUX);  // MUX stuck high
-    }
-  }
-
-  if (Model1LowLevel::readCAS() == HIGH) {
-    uint16_t bitIssue = 0;
-    for (uint16_t j = 0; j < CONFIRM_LOOPS; j++) {
-      delay(CONFIRM_DELAY);
-      if (Model1LowLevel::readCAS() == HIGH)
-        bitIssue++;
-    }
-    if (bitIssue >= CONFIRM_LOOPS) {
-      issuesFound = true;
-      bitSet(bitIssues[1], INDEX_CAS);  // CAS stuck high
-    }
-  }
-
-  // Test other read/write control signals similarly
-  if (Model1LowLevel::readRD() == HIGH) {
-    issuesFound = true;
-    bitSet(bitIssues[1], INDEX_RD);  // RD stuck high
-  }
-  if (Model1LowLevel::readWR() == HIGH) {
-    issuesFound = true;
-    bitSet(bitIssues[1], INDEX_WR);  // WR stuck high
-  }
-  if (Model1LowLevel::readIN() == HIGH) {
-    issuesFound = true;
-    bitSet(bitIssues[1], INDEX_IN);  // IN stuck high
-  }
-  if (Model1LowLevel::readOUT() == HIGH) {
-    issuesFound = true;
-    bitSet(bitIssues[1], INDEX_OUT);  // OUT stuck high
   }
 
   // ========== Test for stuck-low conditions ==========
@@ -684,34 +667,13 @@ static ControlBusVerificationResult verifyControlBus() {
 
   delay(SETTLE_DELAY);
 
-  // Check if any are stuck low
-  if (Model1LowLevel::readRAS() == LOW) {
-    issuesFound = true;
-    bitSet(bitIssues[0], INDEX_RAS);  // RAS stuck low
-  }
-  if (Model1LowLevel::readMUX() == LOW) {
-    issuesFound = true;
-    bitSet(bitIssues[0], INDEX_MUX);  // MUX stuck low
-  }
-  if (Model1LowLevel::readCAS() == LOW) {
-    issuesFound = true;
-    bitSet(bitIssues[0], INDEX_CAS);  // CAS stuck low
-  }
-  if (Model1LowLevel::readRD() == LOW) {
-    issuesFound = true;
-    bitSet(bitIssues[0], INDEX_RD);  // RD stuck low
-  }
-  if (Model1LowLevel::readWR() == LOW) {
-    issuesFound = true;
-    bitSet(bitIssues[0], INDEX_WR);  // WR stuck low
-  }
-  if (Model1LowLevel::readIN() == LOW) {
-    issuesFound = true;
-    bitSet(bitIssues[0], INDEX_IN);  // IN stuck low
-  }
-  if (Model1LowLevel::readOUT() == LOW) {
-    issuesFound = true;
-    bitSet(bitIssues[0], INDEX_OUT);  // OUT stuck low
+  // Check if any are stuck low: with the pull-up on, a line that still reads
+  // LOW on every sample is being held there.
+  for (uint8_t line = CTRL_RAS; line <= CTRL_OUT; line++) {
+    if (isStuck(controlLineReadsLow, line)) {
+      issuesFound = true;
+      bitSet(bitIssues[0], line);
+    }
   }
 
   // ========== Clean up ==========
@@ -741,12 +703,12 @@ static ControlBusVerificationResult verifyControlBus() {
   result.stuckLow = bitIssues[0];
   result.stuckHigh = bitIssues[1];
   result.hasIssues = issuesFound;
+  result.intLow = intLow;
   return result;
 }
 
 ResetButtonTestResult DiagnosticConsole::verifyResetButton() {
   ResetButtonTestResult result;
-  result.buttonPressed = false;
   result.signalActive = false;
   result.testCompleted = false;
   result.hasIssues = false;  // Default to inconclusive
@@ -755,8 +717,7 @@ ResetButtonTestResult DiagnosticConsole::verifyResetButton() {
   delay(SETTLE_DELAY);
 
   // Check initial state - SYS_RES should be inactive (HIGH) normally
-  bool initialState = Model1LowLevel::readSYS_RES();
-  if (initialState == LOW) {
+  if (Model1LowLevel::readSYS_RES() == LOW) {
     // SYS_RES is already active - give user time to release button
     setTextColor(0xFFE0, 0x0000);  // Yellow
     println();
@@ -773,7 +734,6 @@ ResetButtonTestResult DiagnosticConsole::verifyResetButton() {
         setTextColor(0x07E0, 0x0000);  // Green
         println(F("Reset button released. Continuing..."));
         buttonReleased = true;
-        initialState = HIGH;  // OK, continue with test
         break;
       }
 
@@ -787,9 +747,6 @@ ResetButtonTestResult DiagnosticConsole::verifyResetButton() {
       println(F("Reset signal is permanently active."));
       println(F("Check hardware connections."));
       result.hasIssues = true;
-      result.testCompleted = false;
-      result.buttonPressed = false;
-      result.signalActive = false;
       return result;
     }
 
@@ -815,8 +772,9 @@ ResetButtonTestResult DiagnosticConsole::verifyResetButton() {
   while ((millis() - startTime) < 5000) {  // 5 second timeout
     bool currentState = Model1LowLevel::readSYS_RES();
 
-    if (currentState == LOW && initialState == HIGH) {
-      // SYS_RES signal went from HIGH to LOW - button was pressed!
+    if (currentState == LOW) {
+      // SYS_RES was HIGH when the wait began (or the function returned above),
+      // so LOW now means it went from HIGH to LOW - the button was pressed.
       buttonDetected = true;
 
       setTextColor(0x07E0, 0x0000);  // Green
@@ -847,8 +805,7 @@ ResetButtonTestResult DiagnosticConsole::verifyResetButton() {
       }
 
       if (released) {
-        result.testCompleted = true;
-        result.hasIssues = false;  // Test passed!
+        result.testCompleted = true;  // Test passed
       } else if (result.signalActive) {
         // The press was seen and SYS_RES stayed asserted, but the button was
         // never released. That is a stuck button or a stuck signal - a real
@@ -871,11 +828,10 @@ ResetButtonTestResult DiagnosticConsole::verifyResetButton() {
     println();
     println(F("Timeout - no reset button press"));
     println(F("detected within 5 seconds."));
-    result.testCompleted = false;  // Timed out
-    result.hasIssues = false;      // Not a hardware issue, just inconclusive
+    // Timed out: testCompleted and hasIssues both stay false, which is the
+    // inconclusive result - not a hardware issue.
   }
 
-  result.buttonPressed = buttonDetected;
   return result;
 }
 
@@ -946,7 +902,6 @@ void DiagnosticConsole::_executeOnce() {
     // at the end of a completed run; cancelling states the intent.
     _autoForward.cancel();
     _aborted = true;
-    M1Shield.setLEDColor(COLOR_RED);
     Model1LowLevel::configWriteTEST(INPUT);  // Leave TEST released
     return;
   }
@@ -1003,7 +958,6 @@ void DiagnosticConsole::_executeOnce() {
     // so spinning here held the Z80 off its own bus indefinitely.
     _autoForward.cancel();
     _aborted = true;
-    M1Shield.setLEDColor(COLOR_RED);
     Model1LowLevel::writeTEST(HIGH);
     Model1LowLevel::configWriteTEST(INPUT);
     return;
@@ -1120,7 +1074,6 @@ void DiagnosticConsole::_executeOnce() {
   setProgressValue(87);                // Starting reset button test
   M1Shield.setLEDColor(COLOR_YELLOW);  // Switch to yellow for reset test
   auto resetResult = verifyResetButton();
-  setProgressValue(90);
   println();
 
   setProgressValue(90);  // All tests complete, starting results
@@ -1225,6 +1178,19 @@ void DiagnosticConsole::_executeOnce() {
       }
       println();
     }
+    if (controlResult.intLow) {
+      // Not part of the failure, but worth knowing next to it.
+      setTextColor(0xFFE0, 0x0000);  // Yellow
+      println(F("  INT* is LOW (normal with an"));
+      println(F("  Expansion Interface)"));
+    }
+  } else if (controlResult.intLow) {
+    setTextColor(0xFFE0, 0x0000);  // Yellow
+    println(F("  INCONCLUSIVE (INT* is LOW)"));
+    setTextColor(0xFFFF, 0x0000);
+    println(F("  Normal with an Expansion"));
+    println(F("  Interface attached. Without"));
+    println(F("  one, INT* is held low."));
   } else {
     setTextColor(0x07E0, 0x0000);  // Green
     println(F("  PASS"));
@@ -1351,10 +1317,12 @@ void DiagnosticConsole::_executeOnce() {
   // correctly" directly beneath its own "INCONCLUSIVE (timeout)" line.
   const bool anyFailed = dataResult.hasIssues || addrResult.hasIssues ||
                          controlResult.hasIssues || resetResult.hasIssues;
-  // The reset test is the only one that can currently be inconclusive: it
-  // needs an operator to press a button within the timeout.
+  // Two results can be inconclusive: the reset test, which needs an operator
+  // to press a button within the timeout, and the control bus when INT* reads
+  // LOW, which is normal with an Expansion Interface and a fault without one.
   const uint8_t inconclusiveCount =
-      (!resetResult.hasIssues && !resetResult.testCompleted) ? 1 : 0;
+      (uint8_t)(((!resetResult.hasIssues && !resetResult.testCompleted) ? 1 : 0) +
+                ((!controlResult.hasIssues && controlResult.intLow) ? 1 : 0));
 
   const TestOutcome overall =
       anyFailed ? TestOutcome::FAIL
@@ -1392,15 +1360,6 @@ void DiagnosticConsole::_executeOnce() {
   println();
 
   setProgressValue(100);  // All tests complete
-
-  // Final LED status indication - same three states as the banner above
-  if (overall == TestOutcome::PASS) {
-    M1Shield.setLEDColor(COLOR_GREEN);
-  } else if (overall == TestOutcome::INCONCLUSIVE) {
-    M1Shield.setLEDColor(COLOR_YELLOW);
-  } else {
-    M1Shield.setLEDColor(COLOR_RED);
-  }
 
   setTextColor(0x07E0, 0x0000);  // Green
   if (_launchedFromMenu) {
