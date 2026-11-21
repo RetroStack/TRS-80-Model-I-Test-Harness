@@ -49,7 +49,9 @@ const __FlashStringHelper* busRefusedText();
 class BusScope {
  public:
   BusScope() : _held(false) {}
-  ~BusScope() { release(); }
+  ~BusScope() {
+    release();
+  }
 
   // Takes the bus. `who` names the caller in the log. Returns false, with one
   // log line and no bus access, when TEST* already reads LOW: something else
@@ -75,7 +77,9 @@ class BusScope {
     }
   }
 
-  bool held() const { return _held; }
+  bool held() const {
+    return _held;
+  }
 
  private:
   BusScope(const BusScope&) = delete;

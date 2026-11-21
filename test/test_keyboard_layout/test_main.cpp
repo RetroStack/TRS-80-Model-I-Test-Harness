@@ -18,7 +18,7 @@ namespace {
 
 // The keyboard, row by row, as the labels that are drawn.
 const char* const ROW_1[] = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "0", ":", "-", "BRK"};
-const char* const ROW_2[] = {"UP", "Q", "W", "E", "R", "T", "Y",
+const char* const ROW_2[] = {"UP", "Q", "W", "E", "R", "T",  "Y",
                              "U",  "I", "O", "P", "@", "LF", "RT"};
 const char* const ROW_3[] = {"DN", "A", "S", "D", "F", "G", "H", "J", "K", "L", ";", "ENT", "CLR"};
 const char* const ROW_4[] = {"SHF", "Z", "X", "C", "V", "B", "N", "M", ",", ".", "/", "SHF"};

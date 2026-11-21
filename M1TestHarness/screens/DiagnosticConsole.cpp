@@ -141,7 +141,9 @@ struct StuckLines {
   uint16_t stuckHigh;
   uint16_t stuckLow;
 
-  bool any() const { return (stuckHigh | stuckLow) != 0; }
+  bool any() const {
+    return (stuckHigh | stuckLow) != 0;
+  }
 };
 
 struct ControlBusVerificationResult {
@@ -935,8 +937,8 @@ void DiagnosticConsole::_printResults(const Results& results) {
   _printSectionTitle(F("Control Bus Results:"));
   if (results.control.lines.any()) {
     setInk(*this, Ink::FAIL);
-    _printLineList(F("  Stuck LOW signals: "), results.control.lines.stuckLow,
-                   ControlLines::COUNT, BusChecks::controlLineName);
+    _printLineList(F("  Stuck LOW signals: "), results.control.lines.stuckLow, ControlLines::COUNT,
+                   BusChecks::controlLineName);
     _printLineList(F("  Stuck HIGH signals: "), results.control.lines.stuckHigh,
                    ControlLines::COUNT, BusChecks::controlLineName);
     if (results.control.intLow) {

@@ -17,7 +17,7 @@ VideoMenu::VideoMenu() : MenuScreen() {
 
   // Create menu items dynamically - they'll be copied by _setMenuItems and these will be freed
   // automatically
-  const __FlashStringHelper *menuItems[] = {
+  const __FlashStringHelper* menuItems[] = {
       F("Mirror"),        F("VRAM Viewer"),    F("VRAM Test Suite"), F("Character Mode"),
       F("Character Gen"), F("Lower-case Mod"), F("Test Screens")};
   static_assert(countOf(menuItems) == ITEM_COUNT, "menu items and Item enum differ");
@@ -44,7 +44,7 @@ bool VideoMenu::open() {
   return result;
 }
 
-Screen *VideoMenu::_getSelectedMenuItemScreen(int index) {
+Screen* VideoMenu::_getSelectedMenuItemScreen(int index) {
   switch (index) {
     case ITEM_MIRROR:  // Mirror->M1Terminal (toggle)
       return makeScreen<M1Terminal>();
@@ -78,7 +78,7 @@ Screen *VideoMenu::_getSelectedMenuItemScreen(int index) {
   }
 }
 
-const __FlashStringHelper *VideoMenu::_getMenuItemConfigValueF(uint8_t index) {
+const __FlashStringHelper* VideoMenu::_getMenuItemConfigValueF(uint8_t index) {
   switch (index) {
     case ITEM_CHARACTER_MODE:  // Character Mode
       return _is64CharMode ? F("64 chars") : F("32 chars");

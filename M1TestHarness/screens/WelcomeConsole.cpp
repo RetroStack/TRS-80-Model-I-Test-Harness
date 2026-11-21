@@ -69,7 +69,7 @@ void WelcomeConsole::_executeOnce() {
   _autoForward.arm(millis(), BOOT_AUTO_FORWARD_MS);
 }
 
-Screen *WelcomeConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
+Screen* WelcomeConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
   if (action & BUTTON_ANY) {
     return makeScreen<DiagnosticConsole>();
   }

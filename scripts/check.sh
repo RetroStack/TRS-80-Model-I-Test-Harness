@@ -102,6 +102,29 @@ else
   echo "skip: no local library checkout to compare with the pin"
 fi
 
+# 7. Sources are formatted as .clang-format says.
+#    Versions of clang-format differ in a few constructs, so one version is
+#    the reference: the one CI installs. With another version, or none, the
+#    check is skipped here and CI is the judge.
+#      pip install clang-format==19.1.7
+clang_format_version="19.1.7"
+clang_format="${CLANG_FORMAT:-clang-format}"
+if "$clang_format" --version 2>/dev/null | grep -q "version $clang_format_version"; then
+  unformatted="$(git ls-files 'M1TestHarness/*.h' 'M1TestHarness/*.cpp' 'M1TestHarness/*.ino' \
+    'test/*.h' 'test/*.cpp' |
+    while IFS= read -r file; do
+      "$clang_format" --dry-run --Werror "$file" >/dev/null 2>&1 || echo "$file"
+    done)"
+  if [ -n "$unformatted" ]; then
+    fail "not formatted (run: clang-format -i <file>):"
+    echo "$unformatted" | sed 's/^/        /'
+  else
+    pass "sources are formatted"
+  fi
+else
+  echo "skip: clang-format $clang_format_version not found; formatting is checked in CI"
+fi
+
 if [ "$failures" -gt 0 ]; then
   echo "$failures check(s) failed."
   exit 1

@@ -8,8 +8,8 @@ class VideoTestScreensMenu : public MenuScreen {
   VideoTestScreensMenu();
 
  protected:
-  Screen *_getSelectedMenuItemScreen(int index) override;
-  const __FlashStringHelper *_getMenuItemConfigValueF(uint8_t index) override;
+  Screen* _getSelectedMenuItemScreen(int index) override;
+  const __FlashStringHelper* _getMenuItemConfigValueF(uint8_t index) override;
 
  private:
   static const int NO_TEST_SCREEN = -1;

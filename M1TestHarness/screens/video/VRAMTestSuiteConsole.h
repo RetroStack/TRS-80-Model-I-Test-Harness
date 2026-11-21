@@ -14,7 +14,7 @@
 class VRAMTestSuiteConsole : public RAMTestSuiteConsole {
  public:
   VRAMTestSuiteConsole();
-  Screen *actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) override;
+  Screen* actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) override;
 
  protected:
   void _executeOnce() override;

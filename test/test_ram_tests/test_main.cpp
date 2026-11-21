@@ -164,17 +164,17 @@ void test_each_algorithm_does_the_reads_and_writes_of_its_definition() {
     uint32_t reads, writes, steps;
   };
   const Expected expected[PASS_COUNT] = {
-      {n, 5 * n, 2},      {n, 5 * n, 2},       // repeated write
-      {5 * n, n, 2},      {5 * n, n, 2},       // repeated read
-      {n, n, 2},          {n, n, 2},           // checkerboard
-      {8 * n, 8 * n, 8},  {8 * n, 8 * n, 8},   // walking ones, zeros
-      {5 * n, 5 * n, 6},                       // March C-
-      {3 * n, 3 * n, 4},  {3 * n, 3 * n, 4},  {3 * n, 3 * n, 4},  // moving inversion
-      {5 * n, 5 * n, 6},                       // March SS
-      {9 * n, 13 * n, 6},                      // March LA
-      {5 * n, n, 1},      {5 * n, n, 1},       // read destructive, 5 reads
-      {n, n, 2},          {n, n, 2},           // address uniqueness
-      {n, n, 7},                               // retention: fill, 5 waits, verify
+      {n, 5 * n, 2},      {n, 5 * n, 2},                         // repeated write
+      {5 * n, n, 2},      {5 * n, n, 2},                         // repeated read
+      {n, n, 2},          {n, n, 2},                             // checkerboard
+      {8 * n, 8 * n, 8},  {8 * n, 8 * n, 8},                     // walking ones, zeros
+      {5 * n, 5 * n, 6},                                         // March C-
+      {3 * n, 3 * n, 4},  {3 * n, 3 * n, 4}, {3 * n, 3 * n, 4},  // moving inversion
+      {5 * n, 5 * n, 6},                                         // March SS
+      {9 * n, 13 * n, 6},                                        // March LA
+      {5 * n, n, 1},      {5 * n, n, 1},                         // read destructive, 5 reads
+      {n, n, 2},          {n, n, 2},                             // address uniqueness
+      {n, n, 7},                                                 // retention: fill, 5 waits, verify
   };
   for (uint8_t pass = 0; pass < PASS_COUNT; pass++) {
     Model1Memory memory(16);
@@ -285,11 +285,11 @@ void test_bank_of_an_address() {
 
 void test_bank_count_of_a_range() {
   TEST_ASSERT_EQUAL_UINT8(1, RamTests::bankCount(1));
-  TEST_ASSERT_EQUAL_UINT8(1, RamTests::bankCount(0x0400));   // video RAM
-  TEST_ASSERT_EQUAL_UINT8(1, RamTests::bankCount(0x4000));   // 16 KB
+  TEST_ASSERT_EQUAL_UINT8(1, RamTests::bankCount(0x0400));  // video RAM
+  TEST_ASSERT_EQUAL_UINT8(1, RamTests::bankCount(0x4000));  // 16 KB
   TEST_ASSERT_EQUAL_UINT8(2, RamTests::bankCount(0x4001));
-  TEST_ASSERT_EQUAL_UINT8(2, RamTests::bankCount(0x8000));   // 32 KB
-  TEST_ASSERT_EQUAL_UINT8(3, RamTests::bankCount(0xC000));   // 48 KB
+  TEST_ASSERT_EQUAL_UINT8(2, RamTests::bankCount(0x8000));  // 32 KB
+  TEST_ASSERT_EQUAL_UINT8(3, RamTests::bankCount(0xC000));  // 48 KB
   TEST_ASSERT_EQUAL_UINT8(3, RamTests::bankCount(0xFFFF));
 }
 
@@ -348,9 +348,8 @@ void test_a_dead_chip_is_reported_in_its_bit_and_in_no_other() {
       {6, false, 1 * n},  // walking ones: bit 3 is 1 in one of the eight patterns
       {6, true, 7 * n},   //               and 0 in the other seven
       {7, false, 7 * n},  // walking zeros: the other way round
-      {7, true, 1 * n},
-      {8, false, 2 * n},  // March C-: two "read 1" elements
-      {8, true, 3 * n},   //           three "read 0" elements
+      {7, true, 1 * n},  {8, false, 2 * n},  // March C-: two "read 1" elements
+      {8, true, 3 * n},                      //           three "read 0" elements
   };
   for (uint8_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
     Model1Memory memory(16);
@@ -473,8 +472,8 @@ void test_memory_that_is_not_there_passes_fills_and_fails_everything_else() {
                            RamTests::checkerboard(checkerIo, 0x8000, 0x0100, true).totalErrors);
   ModelIo uniqueIo(memory);
   // Only the last offset reads back the value written to it.
-  TEST_ASSERT_EQUAL_UINT32(
-      255, RamTests::addressUniqueness(uniqueIo, 0x8000, 0x0100, 0x55).totalErrors);
+  TEST_ASSERT_EQUAL_UINT32(255,
+                           RamTests::addressUniqueness(uniqueIo, 0x8000, 0x0100, 0x55).totalErrors);
   ModelIo marchIo(memory);
   TEST_ASSERT_TRUE(RamTests::marchC(marchIo, 0x8000, 0x0100).totalErrors > 0);
 }

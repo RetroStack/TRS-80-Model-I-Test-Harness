@@ -48,7 +48,7 @@ class M1Terminal : public ContentScreen {
   // LEFT, UP: move the view left or up; at the left or top edge, where there
   // is nowhere to go, switch the font.
   // LEFT and RIGHT together, or the joystick button: switch the font.
-  Screen *actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) override;
+  Screen* actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) override;
 
  protected:
   // The next character of the sweep: drawn if it has changed, or if a full
@@ -129,7 +129,7 @@ class M1Terminal : public ContentScreen {
 
   // Draws row y (0-11) of a cell: the six pixels of the two patterns that
   // differ and lie inside the content area.
-  void _updatePixelLine(Adafruit_GFX &gfx, uint8_t currentPixelLine, uint8_t previousPixelLine,
+  void _updatePixelLine(Adafruit_GFX& gfx, uint8_t currentPixelLine, uint8_t previousPixelLine,
                         int16_t terminalX, int16_t terminalY, uint16_t y);
 };
 

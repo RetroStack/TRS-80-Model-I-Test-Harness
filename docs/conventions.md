@@ -95,3 +95,11 @@ it overwrites) and how it is left.
 Every `.cpp` under `screens/` is listed in `arduino_ide_includes.h`, and a `.cpp` next to the
 sketch is not (`constraints.md`, section 11). Local includes are written relative to the
 including file and start with `./` or `../`.
+
+### 1.7 Formatting
+
+The sources are formatted by `clang-format` with the repository's `.clang-format`: Google
+style, 100 columns, pointers and references bound to the type (`Screen* next`). The reference
+version is 19.1.7 (`pip install clang-format==19.1.7`); `scripts/check.sh` compares against it
+and CI fails on a file that is not formatted. With another version installed, the check is
+skipped locally.

@@ -9,8 +9,8 @@ class DRAMMenu : public MenuScreen {
   bool open() override;
 
  protected:
-  Screen *_getSelectedMenuItemScreen(int index) override;
-  const char *_getMenuItemConfigValue(uint8_t index) override;
+  Screen* _getSelectedMenuItemScreen(int index) override;
+  const char* _getMenuItemConfigValue(uint8_t index) override;
 
  private:
   void _toggleDRAMSize();

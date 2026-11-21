@@ -80,8 +80,8 @@ void test_every_piece_fits_and_no_name_is_split_for_any_mask_and_width() {
       uint8_t from = 0;
       uint8_t pieces = 0;
       while (from < 16) {
-        from = LineList::format(LineList::addressLineName, (uint16_t)mask, 16, from, widths[w],
-                                text);
+        from =
+            LineList::format(LineList::addressLineName, (uint16_t)mask, 16, from, widths[w], text);
         TEST_ASSERT_TRUE_MESSAGE(strlen(text) <= widths[w], "piece too long");
         if (strlen(text) > 0) {
           // A piece starts with a name and ends with a digit or a comma.

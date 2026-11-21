@@ -14,7 +14,7 @@ CassetteSongPlayerMenu::CassetteSongPlayerMenu() : MenuScreen() {
 
   // One item per song, by its name in the song table. (The menu copies the
   // list.)
-  const __FlashStringHelper *menuItems[SONG_COUNT];
+  const __FlashStringHelper* menuItems[SONG_COUNT];
   for (uint8_t i = 0; i < SONG_COUNT; i++) {
     menuItems[i] = songName(i);
   }
@@ -63,7 +63,7 @@ void CassetteSongPlayerMenu::_playSong(int songIndex) {
   }
 }
 
-Screen *CassetteSongPlayerMenu::_getSelectedMenuItemScreen(int index) {
+Screen* CassetteSongPlayerMenu::_getSelectedMenuItemScreen(int index) {
   if (index == -1) {  // MENU
     return makeScreen<CassetteMenu>();
   }

@@ -18,6 +18,7 @@
 // side effect only if that worked.
 
 #include <Arduino.h>
+
 #include <new>
 
 // One line on the serial port, written without the logger: its formatting

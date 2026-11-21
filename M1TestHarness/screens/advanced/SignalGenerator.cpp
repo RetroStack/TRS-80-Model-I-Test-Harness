@@ -35,7 +35,7 @@ SignalGenerator::SignalGenerator() : MenuScreen() {
   // in its order. (The menu copies the list.)
   static_assert(ITEM_COUNT - ITEM_RAS == GENERATOR_LINE_COUNT,
                 "one menu row for each line of the generator");
-  const __FlashStringHelper *menuItems[ITEM_COUNT];
+  const __FlashStringHelper* menuItems[ITEM_COUNT];
   menuItems[ITEM_TEST_SIGNAL] = ControlLines::name(ControlLine::TEST);
   menuItems[ITEM_ADDRESS] = F("Address");
   menuItems[ITEM_ADDRESS_COUNT] = F("Addr Step");
@@ -103,8 +103,7 @@ bool SignalGenerator::_confirmPress(int index) {
     hazard = AdvancedSignals.hazardOfNextPress(_lineOfItem(index));
   }
 
-  const bool armed =
-      _pendingIndex == index && millis() - _pendingSince < SIGGEN_CONFIRM_WINDOW_MS;
+  const bool armed = _pendingIndex == index && millis() - _pendingSince < SIGGEN_CONFIRM_WINDOW_MS;
   _pendingIndex = -1;  // any press ends a pending confirmation
   if (hazard == SignalHazard::None || armed) {
     return true;
@@ -124,7 +123,7 @@ bool SignalGenerator::_confirmPress(int index) {
   return false;
 }
 
-Screen *SignalGenerator::_getSelectedMenuItemScreen(int index) {
+Screen* SignalGenerator::_getSelectedMenuItemScreen(int index) {
   if (index >= 0 && !_confirmPress(index)) {
     return nullptr;
   }
@@ -158,7 +157,7 @@ Screen *SignalGenerator::_getSelectedMenuItemScreen(int index) {
   return nullptr;
 }
 
-const __FlashStringHelper *SignalGenerator::_getMenuItemConfigValueF(uint8_t index) {
+const __FlashStringHelper* SignalGenerator::_getMenuItemConfigValueF(uint8_t index) {
   if (_pendingIndex == (int8_t)index) {
     return F("Again?");  // waiting for the second press, see _confirmPress()
   }
@@ -192,7 +191,7 @@ const __FlashStringHelper *SignalGenerator::_getMenuItemConfigValueF(uint8_t ind
 // The rows whose value is not a fixed text: a counting bus shows its counter,
 // "Count 0x1234". The menu asks here when _getMenuItemConfigValueF() has
 // nothing for a row, and draws the text before it asks for the next row.
-const char *SignalGenerator::_getMenuItemConfigValue(uint8_t index) {
+const char* SignalGenerator::_getMenuItemConfigValue(uint8_t index) {
   if (index == ITEM_ADDRESS &&
       AdvancedSignals.addressPattern() == SignalRules::BusPattern::COUNT_UP) {
     snprintf_P(_valueText, sizeof(_valueText), PSTR("Count 0x%04X"),

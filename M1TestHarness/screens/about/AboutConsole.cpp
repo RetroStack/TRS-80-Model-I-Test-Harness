@@ -15,7 +15,6 @@ constexpr uint16_t MEGA_SRAM_BYTES = RAMEND - RAMSTART + 1;
 
 AboutConsole::AboutConsole() : ConsoleScreen() {
   setTitleF(F("About"));
-
 }
 
 void AboutConsole::_executeOnce() {
@@ -24,7 +23,7 @@ void AboutConsole::_executeOnce() {
   print(F("Version: "));
   // VERSION lives in PROGMEM. Passing it to Print::println(const char*)
   // dereferences the flash offset as a RAM address and prints garbage.
-  println(reinterpret_cast<const __FlashStringHelper *>(GlobalsClass::VERSION));
+  println(reinterpret_cast<const __FlashStringHelper*>(GlobalsClass::VERSION));
   println();
   println(F("Developed by:"));
   println(F(" Ven Reddy, Marcel Erz (RetroStack)"));
@@ -62,12 +61,12 @@ int AboutConsole::_freeMemory() {
   // taking its address.
   char top;
   extern char __heap_start;
-  extern char *__brkval;
+  extern char* __brkval;
 
   return &top - (__brkval ? __brkval : &__heap_start);
 }
 
-Screen *AboutConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
+Screen* AboutConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
   if (action & BUTTON_ANY) {
     return makeScreen<MainMenu>();
   }

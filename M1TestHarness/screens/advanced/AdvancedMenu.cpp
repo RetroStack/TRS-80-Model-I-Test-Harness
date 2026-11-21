@@ -12,10 +12,9 @@
 AdvancedMenu::AdvancedMenu() : MenuScreen() {
   setTitleF(F("Advanced"));
 
-  const __FlashStringHelper *menuItems[] = {F("Oscilloscope"), F("Signal Generator")};
+  const __FlashStringHelper* menuItems[] = {F("Oscilloscope"), F("Signal Generator")};
   static_assert(countOf(menuItems) == ITEM_COUNT, "menu items and Item enum differ");
   setMenuItemsF(menuItems, countOf(menuItems));
-
 }
 
 // The signal controller belongs to the screens of this menu: it takes the
@@ -36,7 +35,7 @@ void AdvancedMenu::loop() {
   AdvancedSignals.loop();
 }
 
-Screen *AdvancedMenu::_getSelectedMenuItemScreen(int index) {
+Screen* AdvancedMenu::_getSelectedMenuItemScreen(int index) {
   switch (index) {
     case ITEM_OSCILLOSCOPE:  // Signal Oscilloscope
       return makeScreen<SignalOscilloscope>();
@@ -46,7 +45,7 @@ Screen *AdvancedMenu::_getSelectedMenuItemScreen(int index) {
     case ITEM_BACK: {  // Back to Main
       // Stop the signal controller when leaving Advanced - but only when
       // actually leaving.
-      Screen *next = makeScreen<MainMenu>();
+      Screen* next = makeScreen<MainMenu>();
       if (next != nullptr) {
         AdvancedSignals.end();
       }

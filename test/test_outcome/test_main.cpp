@@ -59,8 +59,7 @@ void test_the_bus_diagnostic_cases() {
   };
   for (uint8_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
     const Case& c = cases[i];
-    const TestOutcome overall =
-        combine(combine(c.data, c.address), combine(c.control, c.reset));
+    const TestOutcome overall = combine(combine(c.data, c.address), combine(c.control, c.reset));
     TEST_ASSERT_TRUE_MESSAGE(c.overall == overall, "bus diagnostic case");
   }
 }

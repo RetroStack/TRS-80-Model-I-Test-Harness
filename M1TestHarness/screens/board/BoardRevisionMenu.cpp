@@ -18,7 +18,7 @@ BoardRevisionMenu::BoardRevisionMenu() : MenuScreen() {
 
   // Item n is the revision with the value n (globals.h). The menu copies the
   // list.
-  const __FlashStringHelper *menuItems[BOARD_REVISION_COUNT];
+  const __FlashStringHelper* menuItems[BOARD_REVISION_COUNT];
   for (uint8_t i = 0; i < BOARD_REVISION_COUNT; i++) {
     menuItems[i] = Globals.getBoardRevisionString((BoardRevision)i);
   }
@@ -34,7 +34,7 @@ void BoardRevisionMenu::loop() {
   }
 }
 
-Screen *BoardRevisionMenu::_getSelectedMenuItemScreen(int index) {
+Screen* BoardRevisionMenu::_getSelectedMenuItemScreen(int index) {
   if (index == -1) {  // MENU: back, nothing changed
     return makeScreen<MainMenu>();
   }
@@ -63,13 +63,12 @@ Screen *BoardRevisionMenu::_getSelectedMenuItemScreen(int index) {
     _revACaution.cancel();
   }
 
-  Globals.logger.infoF(F("Setting board revision to %S"),
-                       Globals.getBoardRevisionString(revision));
+  Globals.logger.infoF(F("Setting board revision to %S"), Globals.getBoardRevisionString(revision));
   Globals.setBoardRevision(revision);
   return makeScreen<MainMenu>();
 }
 
-const __FlashStringHelper *BoardRevisionMenu::_getMenuItemConfigValueF(uint8_t index) {
+const __FlashStringHelper* BoardRevisionMenu::_getMenuItemConfigValueF(uint8_t index) {
   if (index == (uint8_t)BoardRevision::REV_A && _revACaution.isArmed()) {
     return F("Again?");  // caution shown, waiting for the second press
   }

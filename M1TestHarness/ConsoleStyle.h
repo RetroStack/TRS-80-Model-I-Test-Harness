@@ -65,7 +65,7 @@ inline uint16_t device(uint16_t ink) {
 }  // namespace Ink
 
 // Sets the colour of the text a console prints next.
-inline void setInk(ConsoleScreen &console, uint16_t ink) {
+inline void setInk(ConsoleScreen& console, uint16_t ink) {
   console.setTextColor(Ink::legible(ink));
 }
 

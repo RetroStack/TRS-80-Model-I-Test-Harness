@@ -15,7 +15,7 @@ class DiagnosticConsole : public ConsoleScreen {
   bool open() override;
   void close() override;
   void loop() override;
-  Screen *actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) override;
+  Screen* actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) override;
 
  protected:
   void _executeOnce() override;
@@ -27,19 +27,19 @@ class DiagnosticConsole : public ConsoleScreen {
   // The run, in this order. The first two return false when they aborted it.
   bool _checkTestInactive();
   bool _activateTest();
-  void _runBusChecks(Results &results);
+  void _runBusChecks(Results& results);
   void _releaseTest();
-  void _runResetButtonCheck(Results &results);
-  void _printResults(const Results &results);
-  TestOutcome _printOverall(const Results &results);
+  void _runResetButtonCheck(Results& results);
+  void _printResults(const Results& results);
+  TestOutcome _printOverall(const Results& results);
   void _finish(TestOutcome overall);
 
   void _abortBusTests(bool testWasDriven);
-  void _beginStep(const __FlashStringHelper *label, uint8_t progress);
+  void _beginStep(const __FlashStringHelper* label, uint8_t progress);
   void _endStep(uint8_t progress);
-  void _printSectionTitle(const __FlashStringHelper *title);
+  void _printSectionTitle(const __FlashStringHelper* title);
   void _printPass();
-  void _printLineList(const __FlashStringHelper *label, uint16_t mask, uint8_t width,
+  void _printLineList(const __FlashStringHelper* label, uint16_t mask, uint8_t width,
                       LineList::Namer namer);
 
   OneShotTimer _autoForward;  // see AutoForward.h

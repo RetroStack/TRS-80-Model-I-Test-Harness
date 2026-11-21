@@ -20,7 +20,7 @@
 class MemoryViewerConsole : public ConsoleScreen {
  public:
   explicit MemoryViewerConsole(MemoryViewer::Region region);
-  Screen *actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) override;
+  Screen* actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) override;
 
  protected:
   void _executeOnce() override;

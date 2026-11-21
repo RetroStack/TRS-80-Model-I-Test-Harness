@@ -21,7 +21,7 @@ namespace SignalRules {
 // RD*, WR*, IN*, OUT*, WAIT* and INT* are active-low, so LOW is their active
 // level; MUX is active-high, so LOW is its inactive level.
 enum class LineDrive : uint8_t {
-  FLOATING = 0,     // input, pull-up off
+  FLOATING = 0,  // input, pull-up off
   DRIVEN_LOW = 1,
   DRIVEN_HIGH = 2,
 };

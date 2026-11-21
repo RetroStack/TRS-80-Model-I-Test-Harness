@@ -56,11 +56,11 @@ KeyboardTester::KeyboardTester() : ContentScreen() {
 
   _updateModeTitle();
 
-  const __FlashStringHelper *buttons[] = {F("M:Menu"), F("RT:Reset"), F("UP:Prev"), F("DN:Next")};
+  const __FlashStringHelper* buttons[] = {F("M:Menu"), F("RT:Reset"), F("UP:Prev"), F("DN:Next")};
   setButtonItemsF(buttons, countOf(buttons));
 }
 
-const __FlashStringHelper *KeyboardTester::_modeTitle() const {
+const __FlashStringHelper* KeyboardTester::_modeTitle() const {
   switch (_currentMode) {
     case MODE_MATRIX:
       return F("Matrix Test");
@@ -120,7 +120,7 @@ void KeyboardTester::_readKeysAtEntry() {
 
 // One warning for the keys in `mask` of a row; nothing for an empty mask.
 // The text takes the row, its address and the keys' labels.
-void KeyboardTester::_logRow(const __FlashStringHelper *text, uint8_t row, uint8_t mask) {
+void KeyboardTester::_logRow(const __FlashStringHelper* text, uint8_t row, uint8_t mask) {
   if (mask == 0) {
     return;
   }
@@ -154,12 +154,12 @@ void KeyboardTester::_logSummary() {
   uint8_t index = 0;
   switch (_keys.notPressedShare(index)) {
     case KeyTest::SharedLine::ROW:
-      Globals.logger.warnF(F("Keyboard: all of them are in row %u - check address line A%u"),
-                           index, index);
+      Globals.logger.warnF(F("Keyboard: all of them are in row %u - check address line A%u"), index,
+                           index);
       break;
     case KeyTest::SharedLine::COLUMN:
-      Globals.logger.warnF(F("Keyboard: all of them are in column %u - check data line D%u"),
-                           index, index);
+      Globals.logger.warnF(F("Keyboard: all of them are in column %u - check data line D%u"), index,
+                           index);
       break;
     case KeyTest::SharedLine::NONE:
       break;
@@ -198,7 +198,7 @@ void KeyboardTester::loop() {
 
     // The keys whose state changed. Not when everything is redrawn anyway.
     if (!_needsFullRedraw && isActive()) {
-      Adafruit_GFX &gfx = M1Shield.getGFX();
+      Adafruit_GFX& gfx = M1Shield.getGFX();
       gfx.startWrite();
       drawn = _drawKeys(false);
       gfx.endWrite();
@@ -289,7 +289,7 @@ void KeyboardTester::_drawContent() {
   if (!isActive())
     return;
 
-  Adafruit_GFX &gfx = M1Shield.getGFX();
+  Adafruit_GFX& gfx = M1Shield.getGFX();
   gfx.startWrite();
 
   gfx.fillRect(_getContentLeft(), _getContentTop(), _getContentWidth(), _getContentHeight(),
@@ -320,7 +320,7 @@ bool KeyboardTester::_drawKeys(bool fullDraw) {
 // The top left corner at which a box of the given size is centred in the
 // content area, and never left of or above it. `bias` moves the box right
 // and down by half of it.
-void KeyboardTester::_centerBox(int boxWidth, int boxHeight, int bias, int &x, int &y) const {
+void KeyboardTester::_centerBox(int boxWidth, int boxHeight, int bias, int& x, int& y) const {
   uint16_t contentLeft = _getContentLeft();
   uint16_t contentTop = _getContentTop();
   uint16_t contentWidth = _getContentWidth();
@@ -343,7 +343,7 @@ void KeyboardTester::_drawClosedAtEntryNote(int x, int y) {
     return;
   }
 
-  Adafruit_GFX &gfx = M1Shield.getGFX();
+  Adafruit_GFX& gfx = M1Shield.getGFX();
   gfx.setTextSize(1);
   gfx.setTextColor(Ink::device(Ink::WARN));
   gfx.setCursor(x, y);
@@ -399,7 +399,7 @@ bool KeyboardTester::_drawMatrix(bool fullDraw) {
   _centerBox(8 * KEY_CELL_WIDTH + KEY_GRID_HEADER, 8 * KEY_CELL_HEIGHT + KEY_GRID_HEADER,
              KEY_GRID_HEADER, startX, startY);
 
-  Adafruit_GFX &gfx = M1Shield.getGFX();
+  Adafruit_GFX& gfx = M1Shield.getGFX();
 
   if (fullDraw) {
     // The numbers of the columns above the grid and of the rows left of it.
@@ -437,9 +437,9 @@ bool KeyboardTester::_drawMatrix(bool fullDraw) {
 }
 
 // One key: a filled, bordered rectangle with its label in the middle.
-void KeyboardTester::_drawKeyCell(int x, int y, int width, int height, const char *label,
+void KeyboardTester::_drawKeyCell(int x, int y, int width, int height, const char* label,
                                   KeyTest::Look look, uint16_t border) {
-  Adafruit_GFX &gfx = M1Shield.getGFX();
+  Adafruit_GFX& gfx = M1Shield.getGFX();
 
   uint16_t bgColor = KEY_INK_UNTESTED;
   uint16_t textColor = Ink::WHITE;
@@ -469,7 +469,7 @@ void KeyboardTester::_drawKeyCell(int x, int y, int width, int height, const cha
   gfx.print(label);
 }
 
-Screen *KeyboardTester::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
+Screen* KeyboardTester::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
   if (action & BUTTON_MENU) {  // MENU
     return makeScreen<MainMenu>();
   }

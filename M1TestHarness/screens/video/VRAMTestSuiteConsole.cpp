@@ -48,7 +48,7 @@ void VRAMTestSuiteConsole::_executeOnce() {
                      testedBits);
 }
 
-Screen *VRAMTestSuiteConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
+Screen* VRAMTestSuiteConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
   if (action & BUTTON_MENU) {
     return makeScreen<VideoMenu>();
   }

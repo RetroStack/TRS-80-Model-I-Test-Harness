@@ -12,13 +12,12 @@ ROMMenu::ROMMenu() : MenuScreen() {
   setTitleF(F("ROM"));
 
   // Create menu items for ROM features - copy from PROGMEM
-  const __FlashStringHelper *menuItems[] = {F("ROM Detection"), F("ROM Contents")};
+  const __FlashStringHelper* menuItems[] = {F("ROM Detection"), F("ROM Contents")};
   static_assert(countOf(menuItems) == ITEM_COUNT, "menu items and Item enum differ");
   setMenuItemsF(menuItems, countOf(menuItems));
-
 }
 
-Screen *ROMMenu::_getSelectedMenuItemScreen(int index) {
+Screen* ROMMenu::_getSelectedMenuItemScreen(int index) {
   switch (index) {
     case ITEM_DETECTION:  // ROM Detection
       return makeScreen<ROMDetectionConsole>();

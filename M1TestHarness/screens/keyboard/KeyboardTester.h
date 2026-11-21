@@ -18,7 +18,7 @@ class KeyboardTester : public ContentScreen {
   bool open() override;
   void close() override;
   void loop() override;
-  Screen *actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) override;
+  Screen* actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) override;
 
  protected:
   void _drawContent() override;
@@ -45,23 +45,23 @@ class KeyboardTester : public ContentScreen {
   // the screen stays up but does not poll the keyboard.
   BusScope _bus;
 
-  const __FlashStringHelper *_modeTitle() const;
+  const __FlashStringHelper* _modeTitle() const;
   void _updateModeTitle();
   void _switchMode(uint8_t step);
   void _askOrReset();
   void _readKeysAtEntry();
   void _pollKeys();
-  void _logRow(const __FlashStringHelper *text, uint8_t row, uint8_t mask);
+  void _logRow(const __FlashStringHelper* text, uint8_t row, uint8_t mask);
   void _logSummary();
 
   // Drawing. Both views are made of the same cells.
   bool _drawKeys(bool fullDraw);
   bool _drawKeyboard(bool fullDraw);
   bool _drawMatrix(bool fullDraw);
-  void _drawKeyCell(int x, int y, int width, int height, const char *label, KeyTest::Look look,
+  void _drawKeyCell(int x, int y, int width, int height, const char* label, KeyTest::Look look,
                     uint16_t border);
   void _drawClosedAtEntryNote(int x, int y);
-  void _centerBox(int boxWidth, int boxHeight, int bias, int &x, int &y) const;
+  void _centerBox(int boxWidth, int boxHeight, int bias, int& x, int& y) const;
 };
 
 #endif  // KEYBOARD_TESTER_H

@@ -42,7 +42,7 @@ static void test_host_int_is_wider_than_the_targets() {
   TEST_ASSERT_GREATER_THAN_UINT(2, sizeof(int));
 }
 
-int main(int, char **) {
+int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_fixed_width_types_match_the_target);
   RUN_TEST(test_uint16_wraps_at_the_top_of_the_address_space);

@@ -12,9 +12,8 @@
 // durations table is a read past the end of the array, and the song is played
 // with the bus held. SONG_TABLES_MATCH checks that at compile time for every
 // song, and each length is derived from its table, never typed in.
-#define SONG_TABLES_MATCH(melody, durations)                                    \
-  static_assert(sizeof(melody) / sizeof(melody[0]) ==                           \
-                    sizeof(durations) / sizeof(durations[0]),                   \
+#define SONG_TABLES_MATCH(melody, durations)                                                    \
+  static_assert(sizeof(melody) / sizeof(melody[0]) == sizeof(durations) / sizeof(durations[0]), \
                 #melody " and " #durations " must have the same number of entries")
 
 // Imperial March melody stored in PROGMEM
@@ -132,8 +131,8 @@ static const float underworldDurations[] PROGMEM = {
 SONG_TABLES_MATCH(underworldMelody, underworldDurations);
 
 static const int simpsonsMelody[] PROGMEM = {
-    NOTE_C4, NOTE_E4, NOTE_FS4, NOTE_A4, NOTE_G4, NOTE_E4, NOTE_C4, NOTE_G3, NOTE_FS3, NOTE_FS3,
-    NOTE_FS3, NOTE_G3,
+    NOTE_C4, NOTE_E4, NOTE_FS4, NOTE_A4,  NOTE_G4,  NOTE_E4,
+    NOTE_C4, NOTE_G3, NOTE_FS3, NOTE_FS3, NOTE_FS3, NOTE_G3,
 };
 
 static const float simpsonsDurations[] PROGMEM = {
@@ -327,12 +326,9 @@ static const int doomMelody[] PROGMEM = {
 #define DOOM_FILL DOOM_8THS_12, DOOM_8THS_12, DOOM_16THS_12
 
 static const float doomDurations[] PROGMEM = {
-    DOOM_RIFF, DOOM_RIFF, DOOM_RIFF, DOOM_FILL,
-    DOOM_RIFF, DOOM_FILL, DOOM_RIFF, DOOM_FILL,
-    DOOM_RIFF, DOOM_RIFF, DOOM_RIFF, DOOM_FILL,
-    DOOM_RIFF, DOOM_FILL, DOOM_RIFF, DOOM_FILL,
-    DOOM_RIFF, DOOM_FILL, DOOM_RIFF, DOOM_RIFF,
-    DOOM_RIFF, DOOM_FILL};
+    DOOM_RIFF, DOOM_RIFF, DOOM_RIFF, DOOM_FILL, DOOM_RIFF, DOOM_FILL, DOOM_RIFF, DOOM_FILL,
+    DOOM_RIFF, DOOM_RIFF, DOOM_RIFF, DOOM_FILL, DOOM_RIFF, DOOM_FILL, DOOM_RIFF, DOOM_FILL,
+    DOOM_RIFF, DOOM_FILL, DOOM_RIFF, DOOM_RIFF, DOOM_RIFF, DOOM_FILL};
 
 #undef DOOM_8THS_12
 #undef DOOM_16THS_12
@@ -351,7 +347,7 @@ SONG_TABLES_MATCH(doomMelody, doomDurations);
 
 // One line per song: its name, tables, number of notes and tempo.
 #define SONG_ENTRY(name, melody, durations, tempo) \
-  { name, melody, durations, (uint16_t)(sizeof(melody) / sizeof(melody[0])), tempo }
+  {name, melody, durations, (uint16_t)(sizeof(melody) / sizeof(melody[0])), tempo}
 
 const Song SONGS[SONG_COUNT] PROGMEM = {
     SONG_ENTRY("Imperial March", imperialMelody, imperialDurations, 120),
@@ -372,6 +368,6 @@ Song songAt(uint8_t index) {
   return song;
 }
 
-const __FlashStringHelper *songName(uint8_t index) {
-  return (const __FlashStringHelper *)SONGS[index].name;
+const __FlashStringHelper* songName(uint8_t index) {
+  return (const __FlashStringHelper*)SONGS[index].name;
 }

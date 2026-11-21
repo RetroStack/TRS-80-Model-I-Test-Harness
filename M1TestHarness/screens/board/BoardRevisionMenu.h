@@ -11,8 +11,8 @@ class BoardRevisionMenu : public MenuScreen {
   void loop() override;
 
  protected:
-  Screen *_getSelectedMenuItemScreen(int index) override;
-  const __FlashStringHelper *_getMenuItemConfigValueF(uint8_t index) override;
+  Screen* _getSelectedMenuItemScreen(int index) override;
+  const __FlashStringHelper* _getMenuItemConfigValueF(uint8_t index) override;
 
  private:
   // Selecting Revision A takes two presses: the first shows the caution and

@@ -33,30 +33,30 @@ class RAMTestSuiteConsole : public ConsoleScreen {
   // `testedBits` has a 1 for every bit of a byte that is memory in this range.
   // A bit that is not is left out of every comparison and shown as "n/a" in
   // the summary (see RamTests::difference).
-  void runSpecializedTest(uint16_t start, uint32_t length, const RamBankInfo *banks,
+  void runSpecializedTest(uint16_t start, uint32_t length, const RamBankInfo* banks,
                           uint8_t bankCount, uint8_t testedBits = 0xFF);
 
   // Prints the IC names of the first `bankCount` banks, from the same table
   // the summary uses.
-  void printIcReferences(const RamBankInfo *banks, uint8_t bankCount);
+  void printIcReferences(const RamBankInfo* banks, uint8_t bankCount);
 
  protected:
   // Sets the title and the one button the suites have.
-  explicit RAMTestSuiteConsole(const __FlashStringHelper *title);
+  explicit RAMTestSuiteConsole(const __FlashStringHelper* title);
 
   // The first lines of a suite's introduction: a cleared console and the
   // suite's name.
-  void _printBanner(const __FlashStringHelper *banner);
+  void _printBanner(const __FlashStringHelper* banner);
 
   // The last lines of the introduction: what the test overwrites, that the
   // Model I has to be power-cycled afterwards, and a pause to read that
   // before the console is cleared for the run.
-  void _printNoticeAndWait(const __FlashStringHelper *overwrites,
-                           const __FlashStringHelper *starting);
+  void _printNoticeAndWait(const __FlashStringHelper* overwrites,
+                           const __FlashStringHelper* starting);
 
  private:
-  void _runAndEvaluate(uint16_t start, uint32_t requestedLength, const RamBankInfo *banks,
-                      uint8_t bankCount, uint8_t testedBits);
+  void _runAndEvaluate(uint16_t start, uint32_t requestedLength, const RamBankInfo* banks,
+                       uint8_t bankCount, uint8_t testedBits);
 
   // What the algorithms in RamTests.h run on: the Model I through the library.
   // Defined in the .cpp.
@@ -70,11 +70,11 @@ class RAMTestSuiteConsole : public ConsoleScreen {
   RamTests::Result _runMarchCTest(uint16_t start, uint16_t length);
   RamTests::Result _runMovingInversionTest(uint16_t start, uint16_t length, uint8_t pattern);
   RamTests::Result _runRetentionTest(uint16_t start, uint16_t length, uint8_t pattern,
-                                    uint32_t delayMs, uint8_t repeatDelay);
+                                     uint32_t delayMs, uint8_t repeatDelay);
   RamTests::Result _runMarchSSTest(uint16_t start, uint16_t length);
   RamTests::Result _runMarchLATest(uint16_t start, uint16_t length);
   RamTests::Result _runReadDestructiveTest(uint16_t start, uint16_t length, uint8_t pattern,
-                                          uint8_t numReads);
+                                           uint8_t numReads);
   RamTests::Result _runAddressUniquenessTest(uint16_t start, uint16_t length, uint8_t pattern);
 
   // The run in progress, set by _runAndEvaluate().

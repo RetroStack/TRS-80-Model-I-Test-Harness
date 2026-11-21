@@ -39,7 +39,7 @@
 
 class Model1Memory {
  public:
-  static const uint16_t ROM_END = 0x3000;        // first address after the ROM
+  static const uint16_t ROM_END = 0x3000;  // first address after the ROM
   static const uint16_t KEYBOARD_START = 0x3800;
   static const uint16_t VIDEO_START = 0x3C00;
   static const uint16_t DRAM_START = 0x4000;
@@ -116,7 +116,9 @@ class Model1Memory {
   // ---- fault injection ----
 
   // No video RAM answers at all: reads there return the last byte written.
-  void removeVideoRam() { _videoFitted = false; }
+  void removeVideoRam() {
+    _videoFitted = false;
+  }
 
   // One data bit reads as `level` for every address in first..last, whatever
   // was written. A dead memory chip is one bit over its whole bank.
@@ -132,7 +134,9 @@ class Model1Memory {
 
   // The DRAM repeats every `bytes` bytes, as it does when the address lines
   // above that size are not decoded. 0 switches the repeat off.
-  void repeatDramEvery(uint16_t bytes) { _repeatBytes = bytes; }
+  void repeatDramEvery(uint16_t bytes) {
+    _repeatBytes = bytes;
+  }
 
   // Idempotent coupling fault between two DRAM cells: a write that takes
   // `bit` of the aggressor from 0 to 1 also sets that bit of the victim.
@@ -162,8 +166,12 @@ class Model1Memory {
     bool level;
   };
 
-  static bool isVideo(uint16_t address) { return address >= VIDEO_START && address < DRAM_START; }
-  bool isDram(uint16_t address) const { return address >= DRAM_START && address < _dramEnd; }
+  static bool isVideo(uint16_t address) {
+    return address >= VIDEO_START && address < DRAM_START;
+  }
+  bool isDram(uint16_t address) const {
+    return address >= DRAM_START && address < _dramEnd;
+  }
 
   uint16_t dramCell(uint16_t address) const {
     if (_repeatBytes == 0) {

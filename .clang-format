@@ -17,7 +17,9 @@ AllowShortIfStatementsOnASingleLine: false
 AllowShortLoopsOnASingleLine: false
 AllowShortBlocksOnASingleLine: Empty
 
-# Pointer and reference alignment
+# Pointer and reference alignment. The Google base style derives the alignment
+# from each file; without switching that off, the two lines below do nothing.
+DerivePointerAlignment: false
 PointerAlignment: Left
 ReferenceAlignment: Left
 

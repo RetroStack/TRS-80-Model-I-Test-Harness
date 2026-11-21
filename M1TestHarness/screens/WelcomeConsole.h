@@ -9,7 +9,7 @@ class WelcomeConsole : public ConsoleScreen {
  public:
   WelcomeConsole();
   void loop() override;
-  Screen *actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) override;
+  Screen* actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) override;
 
  protected:
   void _executeOnce() override;

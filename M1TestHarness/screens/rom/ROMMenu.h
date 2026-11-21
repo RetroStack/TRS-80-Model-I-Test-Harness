@@ -8,7 +8,7 @@ class ROMMenu : public MenuScreen {
   ROMMenu();
 
  protected:
-  Screen *_getSelectedMenuItemScreen(int index) override;
+  Screen* _getSelectedMenuItemScreen(int index) override;
 
  private:
   // The menu's items, in the order they are shown.

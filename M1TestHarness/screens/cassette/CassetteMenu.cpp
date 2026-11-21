@@ -16,7 +16,7 @@ CassetteMenu::CassetteMenu() : MenuScreen() {
 
   // Create menu items dynamically - they'll be copied by _setMenuItems and these will be freed
   // automatically
-  const __FlashStringHelper *menuItems[] = {F("Test Suite"), F("Song Player"), F("Remote Control")};
+  const __FlashStringHelper* menuItems[] = {F("Test Suite"), F("Song Player"), F("Remote Control")};
   static_assert(countOf(menuItems) == ITEM_COUNT, "menu items and Item enum differ");
   setMenuItemsF(menuItems, countOf(menuItems));
 
@@ -45,7 +45,7 @@ void CassetteMenu::close() {
   MenuScreen::close();
 }
 
-Screen *CassetteMenu::_getSelectedMenuItemScreen(int index) {
+Screen* CassetteMenu::_getSelectedMenuItemScreen(int index) {
   switch (index) {
     case ITEM_TEST_SUITE:  // Test Suite
       return makeScreen<CassetteTestSuiteConsole>();
@@ -65,7 +65,7 @@ Screen *CassetteMenu::_getSelectedMenuItemScreen(int index) {
   }
 }
 
-const __FlashStringHelper *CassetteMenu::_getMenuItemConfigValueF(uint8_t index) {
+const __FlashStringHelper* CassetteMenu::_getMenuItemConfigValueF(uint8_t index) {
   switch (index) {
     case ITEM_REMOTE_CONTROL:  // Remote Control
       return _remoteActive ? F("Active") : F("Inactive");

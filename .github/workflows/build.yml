@@ -33,9 +33,18 @@ jobs:
         with:
           persist-credentials: false
 
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      # The formatter the check compares against. scripts/check.sh names the
+      # same version and skips the comparison with any other.
+      - name: Install clang-format
+        run: pip install clang-format==19.1.7
+
       # ASCII-only sources, LF line endings, Arduino IDE registration of every
       # screen source, no machine-specific paths, one library pin for both
-      # build paths.
+      # build paths, formatting.
       - name: Check project rules
         run: sh scripts/check.sh
 

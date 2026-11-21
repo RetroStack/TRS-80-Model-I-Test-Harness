@@ -60,7 +60,7 @@ void DRAMTestSuiteConsole::_executeOnce() {
   runSpecializedTest(MemoryMap::DRAM_START, length, DRAM_BANKS, DRAM_BANK_COUNT);
 }
 
-Screen *DRAMTestSuiteConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
+Screen* DRAMTestSuiteConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
   if (action & BUTTON_MENU) {
     return makeScreen<DRAMMenu>();
   }

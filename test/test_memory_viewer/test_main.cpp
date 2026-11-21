@@ -76,8 +76,8 @@ void test_a_line_never_exceeds_the_width_of_the_panel() {
   for (uint16_t width = 108; width <= 1000; width++) {
     const MemoryViewer::Layout layout = MemoryViewer::layoutFor(width, 200);
     const uint16_t maxChars = width / 6;
-    const uint16_t lineChars = (uint16_t)(layout.showText ? 7 + 4 * layout.bytesPerLine
-                                                          : 5 + 3 * layout.bytesPerLine);
+    const uint16_t lineChars =
+        (uint16_t)(layout.showText ? 7 + 4 * layout.bytesPerLine : 5 + 3 * layout.bytesPerLine);
     TEST_ASSERT_TRUE_MESSAGE(lineChars <= maxChars, "a dump line wraps");
     TEST_ASSERT_TRUE(layout.bytesPerLine == 4 || layout.bytesPerLine == 8 ||
                      layout.bytesPerLine == 16 || layout.bytesPerLine == 32);

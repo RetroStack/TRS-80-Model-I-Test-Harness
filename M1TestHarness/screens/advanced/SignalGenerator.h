@@ -13,9 +13,9 @@ class SignalGenerator : public MenuScreen {
   void loop() override;
 
  protected:
-  Screen *_getSelectedMenuItemScreen(int index) override;
-  const __FlashStringHelper *_getMenuItemConfigValueF(uint8_t index) override;
-  const char *_getMenuItemConfigValue(uint8_t index) override;
+  Screen* _getSelectedMenuItemScreen(int index) override;
+  const __FlashStringHelper* _getMenuItemConfigValueF(uint8_t index) override;
+  const char* _getMenuItemConfigValue(uint8_t index) override;
   bool _isMenuItemEnabled(uint8_t index) const override;
 
  private:

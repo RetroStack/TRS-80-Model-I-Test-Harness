@@ -31,7 +31,7 @@ MemoryViewerConsole::MemoryViewerConsole(Region region) : ConsoleScreen() {
   }
 
   // Set button labels for navigation
-  const __FlashStringHelper *buttons[] = {F("M:Exit"), F("UP:Prev"), F("DN:Next")};
+  const __FlashStringHelper* buttons[] = {F("M:Exit"), F("UP:Prev"), F("DN:Next")};
   setButtonItemsF(buttons, countOf(buttons));
 }
 
@@ -93,7 +93,7 @@ void MemoryViewerConsole::_showPage() {
   println(text);
 
   BusScope bus;
-  const __FlashStringHelper *who;
+  const __FlashStringHelper* who;
   switch (_region) {
     case Region::ROM:
       who = F("ROM viewer");
@@ -153,7 +153,7 @@ void MemoryViewerConsole::_showPage() {
   bus.release();
 }
 
-Screen *MemoryViewerConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
+Screen* MemoryViewerConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
   if (action & BUTTON_MENU) {
     switch (_region) {
       case Region::ROM:

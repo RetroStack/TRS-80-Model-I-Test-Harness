@@ -10,7 +10,7 @@ class CassetteSongPlayerMenu : public MenuScreen {
   CassetteSongPlayerMenu();
 
  protected:
-  Screen *_getSelectedMenuItemScreen(int index) override;
+  Screen* _getSelectedMenuItemScreen(int index) override;
 
  private:
   void _playSong(int songIndex);

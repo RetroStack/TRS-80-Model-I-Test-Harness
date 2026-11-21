@@ -99,7 +99,7 @@ const uint8_t retro_stack_64x64_rle_data[] PROGMEM = {
 
 // ---------- Small helpers ----------
 // 16-bit read from PROGMEM (works on AVR; on non-AVR pgm_read_word usually maps to regular read)
-static inline uint16_t pgm_read_u16(const void *addr) {
+static inline uint16_t pgm_read_u16(const void* addr) {
   return pgm_read_word(addr);
 }
 
@@ -114,13 +114,13 @@ static uint8_t scaledRowHeight(uint16_t r, uint16_t srcH, uint16_t dstH) {
 
 // Draw 64x64 paletted+RLE image scaled to exactly dstW x dstH,
 // using filled rectangles (fast & blocky).
-static void drawRLEPalettedScaledFill(Adafruit_GFX &gfx, int16_t x0, int16_t y0, uint16_t dstW,
+static void drawRLEPalettedScaledFill(Adafruit_GFX& gfx, int16_t x0, int16_t y0, uint16_t dstW,
                                       uint16_t dstH) {
   const uint16_t srcW = RETRO_RLE_WIDTH;   // 64
   const uint16_t srcH = RETRO_RLE_HEIGHT;  // 64
   const uint8_t scaleX = dstW / srcW;      // = 5 when 320x240
 
-  const uint8_t *p = retro_stack_64x64_rle_data;
+  const uint8_t* p = retro_stack_64x64_rle_data;
 
   // Track source-space position to decide when we wrap rows.
   uint16_t srcX = 0;
@@ -173,7 +173,7 @@ static void drawRLEPalettedScaledFill(Adafruit_GFX &gfx, int16_t x0, int16_t y0,
   }
 }
 
-inline void drawLogo(Adafruit_GFX &gfx, uint16_t width, uint16_t height) {
+inline void drawLogo(Adafruit_GFX& gfx, uint16_t width, uint16_t height) {
   gfx.fillScreen(M1Shield.convertColor(0x000F));  // deep navy background
 
   // Scale the 64x64 source to exactly fill the display area.

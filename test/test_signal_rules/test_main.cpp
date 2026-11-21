@@ -99,8 +99,7 @@ void test_read_strobe_hazard_needs_a_driven_data_bus() {
     const bool driven = dataMode != BusPattern::FLOATING;
     TEST_ASSERT_TRUE((driven ? SignalHazard::ReadContention : SignalHazard::None) ==
                      SignalRules::readStrobePressHazard(FLOATING, dataMode));
-    TEST_ASSERT_TRUE(SignalHazard::None ==
-                     SignalRules::readStrobePressHazard(LOW_LEVEL, dataMode));
+    TEST_ASSERT_TRUE(SignalHazard::None == SignalRules::readStrobePressHazard(LOW_LEVEL, dataMode));
     TEST_ASSERT_TRUE(SignalHazard::None ==
                      SignalRules::readStrobePressHazard(HIGH_LEVEL, dataMode));
   }

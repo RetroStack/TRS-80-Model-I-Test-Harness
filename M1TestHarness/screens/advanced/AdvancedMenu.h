@@ -11,7 +11,7 @@ class AdvancedMenu : public MenuScreen {
   void loop() override;
 
  protected:
-  Screen *_getSelectedMenuItemScreen(int index) override;
+  Screen* _getSelectedMenuItemScreen(int index) override;
 
  private:
   // The menu's items, in the order they are shown.

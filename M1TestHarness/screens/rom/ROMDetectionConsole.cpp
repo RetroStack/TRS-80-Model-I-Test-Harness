@@ -20,9 +20,8 @@ ROMDetectionConsole::ROMDetectionConsole() : ConsoleScreen() {
   setTitleF(F("ROM Detection"));
 
   // Set button labels
-  const __FlashStringHelper *buttons[] = {F("M:Back")};
+  const __FlashStringHelper* buttons[] = {F("M:Back")};
   setButtonItemsF(buttons, countOf(buttons));
-
 }
 
 void ROMDetectionConsole::_executeOnce() {
@@ -69,7 +68,7 @@ void ROMDetectionConsole::_executeOnce() {
   setProgressValue(85);
   setInk(*this, Ink::STEP);
   print(F("Identifying ROM type..."));
-  const __FlashStringHelper *romType = Globals.rom.identifyROM();
+  const __FlashStringHelper* romType = Globals.rom.identifyROM();
   println(F(" done"));
 
   bus.release();
@@ -95,7 +94,7 @@ void ROMDetectionConsole::close() {
   ConsoleScreen::close();
 }
 
-Screen *ROMDetectionConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
+Screen* ROMDetectionConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
   if (action & BUTTON_MENU) {
     return makeScreen<ROMMenu>();
   }

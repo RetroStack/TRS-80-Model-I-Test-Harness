@@ -53,7 +53,9 @@ inline void formatLabels(uint8_t row, uint8_t mask, char* out) {
 
 class State {
  public:
-  State() { clear(); }
+  State() {
+    clear();
+  }
 
   // The test begins. `rows` is what each row of the matrix reads now: bit c
   // of rows[r] is set when the key at row r, column c is closed. Those keys
@@ -116,7 +118,9 @@ class State {
   }
 
   // The positions of a row that were closed at entry and have not opened.
-  uint8_t closedAtEntry(uint8_t row) const { return _closedAtEntry[row]; }
+  uint8_t closedAtEntry(uint8_t row) const {
+    return _closedAtEntry[row];
+  }
 
   uint8_t closedAtEntryCount() const {
     uint8_t count = 0;
@@ -140,7 +144,9 @@ class State {
 
   // Whether a key's look has changed since clearDirty(). Not cleared by
   // asking: two keys of the drawing can be the same position (SHIFT).
-  bool isDirty(uint8_t row, uint8_t column) const { return (_dirty[row] & (1 << column)) != 0; }
+  bool isDirty(uint8_t row, uint8_t column) const {
+    return (_dirty[row] & (1 << column)) != 0;
+  }
 
   bool anyDirty() const {
     for (uint8_t row = 0; row < KeyboardLayout::ROWS; row++) {
@@ -176,7 +182,9 @@ class State {
   }
 
   // The keys of a row that were never pressed.
-  uint8_t notPressed(uint8_t row) const { return (uint8_t)(keysOf(row) & ~_tested[row]); }
+  uint8_t notPressed(uint8_t row) const {
+    return (uint8_t)(keysOf(row) & ~_tested[row]);
+  }
 
   // Whether the keys that were never pressed all lie in one row or in one
   // column of the matrix - then that line is the suspect, not the keys.

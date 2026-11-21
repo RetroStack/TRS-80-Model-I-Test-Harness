@@ -17,7 +17,7 @@ DRAMMenu::DRAMMenu() : MenuScreen() {
   setTitleF(F("DRAM"));
 
   // Create menu items for DRAM features - copy from PROGMEM
-  const __FlashStringHelper *menuItems[] = {F("Memory Size"), F("DRAM Viewer"),
+  const __FlashStringHelper* menuItems[] = {F("Memory Size"), F("DRAM Viewer"),
                                             F("DRAM Test Suite")};
   static_assert(countOf(menuItems) == ITEM_COUNT, "menu items and Item enum differ");
   setMenuItemsF(menuItems, countOf(menuItems));
@@ -31,7 +31,7 @@ bool DRAMMenu::open() {
   return MenuScreen::open();
 }
 
-Screen *DRAMMenu::_getSelectedMenuItemScreen(int index) {
+Screen* DRAMMenu::_getSelectedMenuItemScreen(int index) {
   switch (index) {
     case ITEM_MEMORY_SIZE:  // Memory Size - Toggle between standard sizes
       _toggleDRAMSize();
@@ -51,7 +51,7 @@ Screen *DRAMMenu::_getSelectedMenuItemScreen(int index) {
   }
 }
 
-const char *DRAMMenu::_getMenuItemConfigValue(uint8_t index) {
+const char* DRAMMenu::_getMenuItemConfigValue(uint8_t index) {
   if (index != ITEM_MEMORY_SIZE) {
     return nullptr;
   }
@@ -59,8 +59,8 @@ const char *DRAMMenu::_getMenuItemConfigValue(uint8_t index) {
   // A size that is not one of the standard ones can only be the size that
   // was detected. It is marked, so that it is not taken for a typo.
   const uint16_t sizeKB = Globals.getDRAMSizeKB();
-  const bool detectedOddSize = MemoryMap::standardDramSizeIndex(sizeKB) < 0 &&
-                               sizeKB == Globals.getDetectedDRAMSizeKB();
+  const bool detectedOddSize =
+      MemoryMap::standardDramSizeIndex(sizeKB) < 0 && sizeKB == Globals.getDetectedDRAMSizeKB();
   snprintf_P(_configBuffer, sizeof(_configBuffer), detectedOddSize ? PSTR("%dKB*") : PSTR("%dKB"),
              sizeKB);
   return _configBuffer;

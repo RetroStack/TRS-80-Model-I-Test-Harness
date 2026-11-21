@@ -9,8 +9,8 @@ class VideoMenu : public MenuScreen {
   bool open() override;
 
  protected:
-  Screen *_getSelectedMenuItemScreen(int index) override;
-  const __FlashStringHelper *_getMenuItemConfigValueF(uint8_t index) override;
+  Screen* _getSelectedMenuItemScreen(int index) override;
+  const __FlashStringHelper* _getMenuItemConfigValueF(uint8_t index) override;
 
  private:
   // The character mode as port 0xFF last read. It is read when the menu

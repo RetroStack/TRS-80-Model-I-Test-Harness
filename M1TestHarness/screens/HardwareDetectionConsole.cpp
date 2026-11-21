@@ -58,8 +58,8 @@ void HardwareDetectionConsole::_executeOnce() {
 
   // Green only when every probe gave an answer; yellow when something could
   // not be determined and the screen says so.
-  const bool complete = _probed && _lowerCase.verdict != Detection::LowerCase::Inconclusive &&
-                        _dram.sizeKB != 0;
+  const bool complete =
+      _probed && _lowerCase.verdict != Detection::LowerCase::Inconclusive && _dram.sizeKB != 0;
   StatusLed::show(complete ? TestOutcome::PASS : TestOutcome::INCONCLUSIVE);
 
   setInk(*this, Ink::TEXT);
@@ -73,7 +73,7 @@ void HardwareDetectionConsole::_executeOnce() {
   _autoForward.arm(millis(), BOOT_AUTO_FORWARD_MS);
 }
 
-Screen *HardwareDetectionConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
+Screen* HardwareDetectionConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
   if (action & BUTTON_ANY) {
     return makeScreen<MainMenu>();
   }
@@ -89,9 +89,15 @@ void HardwareDetectionConsole::close() {
 // The probes themselves are in Detection.h, where the host tests run them
 // against a model of the Model I's memory. Here they run on the machine.
 struct HardwareDetectionConsole::Io {
-  uint8_t read(uint16_t address) { return Model1.readMemory(address); }
-  void write(uint16_t address, uint8_t value) { Model1.writeMemory(address, value); }
-  void pause(uint32_t ms) { delay(ms); }
+  uint8_t read(uint16_t address) {
+    return Model1.readMemory(address);
+  }
+  void write(uint16_t address, uint8_t value) {
+    Model1.writeMemory(address, value);
+  }
+  void pause(uint32_t ms) {
+    delay(ms);
+  }
 };
 
 void HardwareDetectionConsole::_detectLowerCaseMod() {
@@ -164,7 +170,7 @@ void HardwareDetectionConsole::_displayResults() {
   setInk(*this, Ink::VALUE);
   print(Globals.getBoardRevisionString());
   println(Globals.getBoardRevision() == BoardRevision::UNKNOWN ? F(" (set in main menu)")
-                                                             : F(" (manual)"));
+                                                               : F(" (manual)"));
 
   if (!_probed) {
     setInk(*this, Ink::FAIL);

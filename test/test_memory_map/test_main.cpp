@@ -48,18 +48,18 @@ void test_a_range_past_the_top_of_memory_is_refused() {
 }
 
 void test_a_range_touching_the_expansion_io_block_is_refused() {
-  assertCheck(RangeCheck::TouchesEiIo, 0x37E0, 1);       // first byte of the block
-  assertCheck(RangeCheck::TouchesEiIo, 0x37FF, 1);       // last byte of the block
-  assertCheck(RangeCheck::TouchesEiIo, 0x37EC, 1);       // the command register
-  assertCheck(RangeCheck::TouchesEiIo, 0x37DF, 2);       // runs into it
-  assertCheck(RangeCheck::TouchesEiIo, 0x37FF, 2);       // starts on its last byte
-  assertCheck(RangeCheck::TouchesEiIo, 0x3000, 0x1000);  // spans it
+  assertCheck(RangeCheck::TouchesEiIo, 0x37E0, 1);          // first byte of the block
+  assertCheck(RangeCheck::TouchesEiIo, 0x37FF, 1);          // last byte of the block
+  assertCheck(RangeCheck::TouchesEiIo, 0x37EC, 1);          // the command register
+  assertCheck(RangeCheck::TouchesEiIo, 0x37DF, 2);          // runs into it
+  assertCheck(RangeCheck::TouchesEiIo, 0x37FF, 2);          // starts on its last byte
+  assertCheck(RangeCheck::TouchesEiIo, 0x3000, 0x1000);     // spans it
   assertCheck(RangeCheck::TouchesEiIo, 0x0000, 0x10000UL);  // all of memory
 }
 
 void test_ranges_next_to_the_block_are_accepted() {
-  assertCheck(RangeCheck::Ok, 0x37DF, 1);  // the byte before it
-  assertCheck(RangeCheck::Ok, 0x3800, 1);  // the byte after it
+  assertCheck(RangeCheck::Ok, 0x37DF, 1);       // the byte before it
+  assertCheck(RangeCheck::Ok, 0x3800, 1);       // the byte after it
   assertCheck(RangeCheck::Ok, 0x3000, 0x07E0);  // ends at 0x37DF
 }
 
@@ -82,7 +82,7 @@ void test_video_ram_stores_seven_bits_unless_the_lower_case_mod_is_fitted() {
 void test_regions_meet_where_the_machine_puts_them() {
   TEST_ASSERT_EQUAL_HEX16(0x0000, MemoryMap::ROM_START);
   TEST_ASSERT_EQUAL_HEX16(0x3000, MemoryMap::ROM_ABC_END);  // 12 KB of ROM
-  TEST_ASSERT_EQUAL_HEX16(0x3400, MemoryMap::ROM_END);  // and 1 KB for socket D
+  TEST_ASSERT_EQUAL_HEX16(0x3400, MemoryMap::ROM_END);      // and 1 KB for socket D
   TEST_ASSERT_TRUE(MemoryMap::ROM_END <= MemoryMap::EI_IO_FIRST);
   TEST_ASSERT_EQUAL_HEX16(0x3C00, MemoryMap::VIDEO_RAM_START);
   TEST_ASSERT_EQUAL_UINT16(64 * 16, MemoryMap::VIDEO_RAM_BYTES);  // one byte per character

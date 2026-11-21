@@ -5,11 +5,11 @@
 #include "../CountOf.h"
 #include "../ScreenFactory.h"
 #include "../globals.h"
-#include "./board/BoardRevisionMenu.h"
 #include "./DiagnosticConsole.h"
 #include "./HardwareDetectionConsole.h"
 #include "./about/AboutConsole.h"
 #include "./advanced/AdvancedMenu.h"
+#include "./board/BoardRevisionMenu.h"
 #include "./cassette/CassetteMenu.h"
 #include "./dram/DRAMMenu.h"
 #include "./keyboard/KeyboardTester.h"
@@ -19,7 +19,7 @@
 MainMenu::MainMenu() {
   setTitleF(F("Main Menu"));
   const __FlashStringHelper* menuItems[] = {
-      F("Board Revision"), F("Bus Diagnostic"), F("Hardware Detection"), F("DRAM"), F("ROM"),
+      F("Board Revision"), F("Bus Diagnostic"), F("Hardware Detection"), F("DRAM"),     F("ROM"),
       F("Cassette"),       F("Video"),          F("Keyboard"),           F("Advanced"), F("About")};
   static_assert(countOf(menuItems) == ITEM_COUNT, "menu items and Item enum differ");
   setMenuItemsF(menuItems, countOf(menuItems));
@@ -71,4 +71,3 @@ const __FlashStringHelper* MainMenu::_getMenuItemConfigValueF(uint8_t index) {
       return nullptr;
   }
 }
-

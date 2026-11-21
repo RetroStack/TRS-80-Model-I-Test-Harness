@@ -12,8 +12,8 @@
 // end, with the bus held.
 struct Song {
   char name[16];           // as the menu and the log show it
-  const int *melody;       // NOTE_* frequencies and REST, in flash
-  const float *durations;  // one per note, in flash
+  const int* melody;       // NOTE_* frequencies and REST, in flash
+  const float* durations;  // one per note, in flash
   uint16_t length;         // notes
   uint8_t tempo;           // beats per minute
 };
@@ -27,6 +27,6 @@ extern const Song SONGS[SONG_COUNT];
 Song songAt(uint8_t index);
 
 // A song's name as a flash string.
-const __FlashStringHelper *songName(uint8_t index);
+const __FlashStringHelper* songName(uint8_t index);
 
 #endif  // CASSETTE_SONG_DATA_H

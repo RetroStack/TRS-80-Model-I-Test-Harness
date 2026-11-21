@@ -33,9 +33,13 @@ class OneShotTimer {
     _armed = true;
   }
 
-  void cancel() { _armed = false; }
+  void cancel() {
+    _armed = false;
+  }
 
-  bool isArmed() const { return _armed; }
+  bool isArmed() const {
+    return _armed;
+  }
 
   // True exactly once, on the first call after the delay has passed.
   bool due(uint32_t now) {

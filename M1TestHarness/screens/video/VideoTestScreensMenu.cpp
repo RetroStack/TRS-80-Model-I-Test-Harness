@@ -24,7 +24,7 @@ VideoTestScreensMenu::VideoTestScreensMenu() : MenuScreen() {
 
   _currentTestScreen = NO_TEST_SCREEN;
 
-  const __FlashStringHelper *menuItems[] = {F("All Characters"), F("Frame"), F("White"),
+  const __FlashStringHelper* menuItems[] = {F("All Characters"), F("Frame"), F("White"),
                                             F("Black"),          F("All @"), F("All 1st Char")};
   static_assert(countOf(menuItems) == ITEM_COUNT, "menu items and Item enum differ");
   setMenuItemsF(menuItems, countOf(menuItems));
@@ -33,7 +33,7 @@ VideoTestScreensMenu::VideoTestScreensMenu() : MenuScreen() {
                 "one fill character for each of the four filled screens");
 }
 
-Screen *VideoTestScreensMenu::_getSelectedMenuItemScreen(int index) {
+Screen* VideoTestScreensMenu::_getSelectedMenuItemScreen(int index) {
   if (index == ITEM_BACK) {
     return makeScreen<VideoMenu>();
   }
@@ -99,7 +99,7 @@ Screen *VideoTestScreensMenu::_getSelectedMenuItemScreen(int index) {
   return nullptr;
 }
 
-const __FlashStringHelper *VideoTestScreensMenu::_getMenuItemConfigValueF(uint8_t index) {
+const __FlashStringHelper* VideoTestScreensMenu::_getMenuItemConfigValueF(uint8_t index) {
   if (index == _currentTestScreen) {
     return F("*");
   }

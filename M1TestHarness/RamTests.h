@@ -356,8 +356,7 @@ Result marchLA(Io& io, uint16_t start, uint16_t length) {
 // numReads times without writing it again. A byte is left at its first wrong
 // read, so it counts at most once.
 template <typename Io>
-Result readDestructive(Io& io, uint16_t start, uint16_t length, uint8_t pattern,
-                       uint8_t numReads) {
+Result readDestructive(Io& io, uint16_t start, uint16_t length, uint8_t pattern, uint8_t numReads) {
   Result result = {};
   io.step();
   fill(io, start, length, pattern);

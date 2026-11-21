@@ -33,18 +33,24 @@ struct ModelIo {
     writes++;
     memory.writeMemory(address, value);
   }
-  uint8_t testedBits() const { return tested; }
+  uint8_t testedBits() const {
+    return tested;
+  }
   void fault(uint16_t address, uint8_t diff) {
     if (faults++ == 0) {
       firstFault = address;
     }
     banks.add(RamTests::bankOf(start, address), diff);
   }
-  void step() { steps++; }
-  void pause(uint32_t ms) { pausedMs += ms; }
+  void step() {
+    steps++;
+  }
+  void pause(uint32_t ms) {
+    pausedMs += ms;
+  }
 
   Model1Memory& memory;
-  uint8_t tested;     // the bits a difference is reported in
+  uint8_t tested;  // the bits a difference is reported in
   uint16_t start;
   uint32_t reads;
   uint32_t writes;
