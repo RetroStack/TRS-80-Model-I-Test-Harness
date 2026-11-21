@@ -10,7 +10,7 @@
 #include <Model1.h>
 
 #include "../../ScreenFactory.h"
-#include "../../globals.h"
+#include "../../Timing.h"
 #include "./VideoMenu.h"
 
 // ============================================================================
@@ -206,6 +206,10 @@ static const unsigned char PROGMEM characters[CHAR_FONTS][CHAR_COUNT][CHAR_HEIGH
 #define TERM_COLS 64          // Terminal display dimensions - columns
 #define TERM_ROWS 16          // Terminal display dimensions - rows
 
+// Minimum time between two loads of the Model I's video memory. Each load is
+// a bus takeover.
+#define MODEL1_RELOAD_INTERVAL_MS 500
+
 // ============================================================================
 // TRS-80 Graphics Character Data
 // ============================================================================
@@ -301,7 +305,8 @@ M1Terminal::M1Terminal() : ContentScreen() {
   memset(_writtenVidMem, 0, sizeof(_writtenVidMem));
 
   // Initialize display state
-  _model1VideoLoadTime = 0;  // Model1 content not yet loaded
+  _model1Loaded = false;  // Model1 content not yet loaded
+  _model1VideoLoadTime = 0;
   _redrawIndex = -1;         // No redraw in progress
 
   // Set initial content area (uninitialized)
@@ -805,59 +810,26 @@ void M1Terminal::_nextFont() {
 }
 
 /**
- * @brief Load video memory content from Model1 system when test signal is active
+ * @brief Load the Model I's video memory into the terminal's buffer
  *
- * Reads the TRS-80 Model I video memory (0x3C00-0x3FFF) from the Model1
- * system and copies it to the terminal's video buffer. This synchronizes
- * the terminal display with the actual Model1 state.
+ * Takes the bus, reads 0x3C00-0x3FFF (1024 bytes) straight into
+ * _bufferedVidMem, and releases the bus. One takeover covers the whole read.
  *
- * ## Integration Process
- * 1. Check if Model1 test signal is active using hasActiveTestSignal()
- * 2. Read 1024 bytes from Model1 video memory range (0x3C00-0x3FFF)
- * 3. Copy data to local video buffer using readMemory()
- * 4. Clean up allocated memory and mark display for redraw
+ * The bytes are read one at a time on purpose. The library's block read runs
+ * the same per-byte loop, but into a buffer it allocates with malloc(), which
+ * would mean a 1 KB allocation, a copy and a free on every reload.
  *
- * ## Video Memory Mapping
- * - **Model1 Range**: 0x3C00-0x3FFF (1024 bytes)
- * - **Local Buffer**: _bufferedVidMem[1024]
- * - **Character Layout**: Same 64x16 grid as TRS-80 Model I
- *
- * ## Fallback Behavior
- * If Model1 test signal is not active or memory reading fails, the method
- * exits gracefully without changes, preserving existing content.
- *
- * @note Only loads when Model1.hasActiveTestSignal() returns true
- * @note Uses Model1.readMemory() to fetch video memory content
+ * @note Called from loop(), at most every MODEL1_RELOAD_INTERVAL_MS
  */
 void M1Terminal::_loadFromModel1() {
-  // Check if Model1 test signal is active
-  // if (!Model1.hasActiveTestSignal())
-  // {
-  //     return; // Model1 not available or test signal inactive
-  // }
-
-  // Read video memory from Model1 system (0x3C00-0x3FFF = 1024 bytes)
   Model1.activateTestSignal();
-  uint8_t *videoData = Model1.readMemory(0x3C00, 1024);
+  for (uint16_t i = 0; i < sizeof(_bufferedVidMem); i++) {
+    _bufferedVidMem[i] = Model1.readMemory(0x3C00 + i);
+  }
   Model1.deactivateTestSignal();
 
-  if (videoData != nullptr) {
-    // Copy Model1 video memory to local buffer
-    for (int i = 0; i < 1024; i++) {
-      _bufferedVidMem[i] = videoData[i];
-    }
-
-    // readMemory() allocates with malloc(), so it must be freed with free().
-    free(videoData);
-
-    // Only mark the buffer as loaded when it actually was. Stamping this
-    // unconditionally meant a single failed 1KB allocation flipped the screen
-    // out of its "No Content" state permanently, leaving stale content on
-    // display with no diagnostic.
-    _model1VideoLoadTime = millis();
-  } else {
-    Globals.logger.errF(F("M1Terminal: video memory read failed (out of RAM?)"));
-  }
+  _model1Loaded = true;
+  _model1VideoLoadTime = millis();
 }
 
 /**
@@ -892,8 +864,12 @@ void M1Terminal::loop() {
   if (!isActive())
     return;
 
-  if (_model1VideoLoadTime == 0 ||
-      (_currentUpdateIndex == 0 && _model1VideoLoadTime + 500 < millis())) {
+  // Load once at the start, then at the top of a display sweep when the last
+  // load is at least MODEL1_RELOAD_INTERVAL_MS old. Every load is a bus
+  // takeover, so the interval is what limits their rate.
+  if (!_model1Loaded ||
+      (_currentUpdateIndex == 0 &&
+       Timing::elapsed(millis(), _model1VideoLoadTime, MODEL1_RELOAD_INTERVAL_MS))) {
     _loadFromModel1();
 
     // First time setting content area dimensions
@@ -941,7 +917,7 @@ void M1Terminal::_drawContent() {
 
   Adafruit_GFX &gfx = M1Shield.getGFX();
 
-  if (_model1VideoLoadTime > 0) {
+  if (_model1Loaded) {
     // Clear with normal background color
     gfx.fillRect(left, top, width, height, M1Shield.convertColor(TERMINAL_COLOR_BG));
 

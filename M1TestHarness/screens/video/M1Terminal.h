@@ -79,7 +79,7 @@
  * ## Model1 Integration
  *
  * The terminal can automatically load content from the Model1 system:
- * - Reads video memory from Model1 (0x3C00-0x3FFF) when test signal is active
+ * - Takes the bus and reads video memory from Model1 (0x3C00-0x3FFF), about twice a second
  * - Syncs with actual TRS-80 Model I display state
  * - Falls back to demo pattern when Model1 is not available
  *
@@ -103,7 +103,8 @@ class M1Terminal : public ContentScreen {
   uint8_t _horizontalScrollOffset;  // Horizontal scroll offset
   uint8_t _verticalScrollOffset;    // Vertical scroll offset
 
-  unsigned long _model1VideoLoadTime;  // Timestamp for when Model1 video memory was loaded
+  bool _model1Loaded;                  // Whether Model1 video memory has been loaded at all
+  unsigned long _model1VideoLoadTime;  // millis() of the last load
 
   int _redrawIndex;  // Index for full screen redraw operations
 
@@ -268,21 +269,10 @@ class M1Terminal : public ContentScreen {
   void _nextFont();
 
   /**
-   * @brief Load video memory content from Model1 system
+   * @brief Load the Model I's video memory into the terminal's buffer
    *
-   * Reads the TRS-80 Model I video memory (0x3C00-0x3FFF) from the Model1
-   * system and copies it to the terminal's video buffer. This synchronizes
-   * the terminal display with the actual Model1 state.
-   *
-   * ## Integration Process
-   * 1. Check if Model1 test signal is active
-   * 2. Read 1024 bytes from Model1 video memory range
-   * 3. Copy data to local video buffer
-   * 4. Mark display for redraw to show new content
-   *
-   * @note Only loads when Model1 test signal is active
-   * @note Called automatically during initialization when index 1 is reached
-   * @note Falls back to demo pattern if Model1 is unavailable
+   * Takes the bus, reads 0x3C00-0x3FFF straight into _bufferedVidMem and
+   * releases the bus. See the definition for why it reads byte by byte.
    */
   void _loadFromModel1();
 

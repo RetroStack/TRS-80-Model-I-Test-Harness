@@ -63,6 +63,16 @@ void test_elapsed_across_the_rollover() {
   TEST_ASSERT_TRUE(Timing::elapsed(500, 500, 0));
 }
 
+void test_reload_interval_just_before_the_rollover() {
+  // The video mirror reloads at most every 500 ms. Written as
+  // `loadTime + 500 < now`, a load 256 ms before the wrap would be due at
+  // once (the sum wraps to a small number) and on every sweep after it.
+  const uint32_t loadTime = 0xFFFFFF00UL;
+  TEST_ASSERT_FALSE(Timing::elapsed(0xFFFFFF10UL, loadTime, 500));  // 16 ms later
+  TEST_ASSERT_FALSE(Timing::elapsed(0x000000F3UL, loadTime, 500));  // 499 ms later
+  TEST_ASSERT_TRUE(Timing::elapsed(0x000000F4UL, loadTime, 500));   // 500 ms later
+}
+
 void test_rearming_restarts_the_delay() {
   OneShotTimer timer;
   timer.arm(0, 100);
@@ -79,6 +89,7 @@ int main(int, char**) {
   RUN_TEST(test_cancel_stops_a_pending_timer);
   RUN_TEST(test_correct_across_the_millis_rollover);
   RUN_TEST(test_elapsed_across_the_rollover);
+  RUN_TEST(test_reload_interval_just_before_the_rollover);
   RUN_TEST(test_rearming_restarts_the_delay);
   return UNITY_END();
 }
