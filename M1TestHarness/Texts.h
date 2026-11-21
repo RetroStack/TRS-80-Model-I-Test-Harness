@@ -42,6 +42,11 @@ const __FlashStringHelper* outcomeWord(TestOutcome outcome);
 // The console is left with the ink for body text.
 void printVerdict(ConsoleScreen& console, const __FlashStringHelper* what, TestOutcome outcome);
 
+// The same line for a run that has no outcome, with the word that says why:
+//   === RESULT: ABORTED ===
+void printNoVerdict(ConsoleScreen& console, const __FlashStringHelper* what,
+                    const __FlashStringHelper* reason);
+
 // Footer hints: what a button does on this screen, as "<button>:<verb>".
 namespace Hint {
 

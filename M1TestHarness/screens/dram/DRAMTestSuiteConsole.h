@@ -10,10 +10,11 @@
 class DRAMTestSuiteConsole : public RAMTestSuiteConsole {
  public:
   DRAMTestSuiteConsole();
-  Screen* actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) override;
 
  protected:
-  void _executeOnce() override;
+  void _executeOnce() override;  // the introduction; RIGHT starts the run
+  void _runSuite() override;
+  Screen* _makeParentScreen() override;
 };
 
 #endif  // DRAM_TEST_SUITE_CONSOLE_H

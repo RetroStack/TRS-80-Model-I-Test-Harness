@@ -1,6 +1,7 @@
 #include "./RAMTestSuiteConsole.h"
 
 #include <Arduino.h>
+#include <M1Shield.h>
 #include <Model1.h>
 
 #include "../../BusScope.h"
@@ -34,15 +35,23 @@ struct RAMTestSuiteConsole::Io {
   void fault(uint16_t address, uint8_t diff) {
     _totals.add(RamTests::bankOf(_start, address), diff);
   }
-  void step() {
+  // A phase of a pass begins. This is also where the operator can stop the
+  // run: MENU is sampled here, between the loops that read and write and
+  // never inside them. A phase over 48 KB takes seconds, so the button has
+  // to be held - a tap between two samples is not seen.
+  bool step() {
     _console.print('.');
+    if (M1Shield.isMenuPressed()) {
+      _console._stopRequested = true;
+    }
+    return !_console._stopRequested;
   }
   void pause(uint32_t ms) {
     delay(ms);
   }
 
  private:
-  Print& _console;
+  RAMTestSuiteConsole& _console;
   uint8_t _tested;  // the bits that are memory in the range under test
   uint16_t _start;
   RamTests::BankTotals& _totals;
@@ -52,14 +61,64 @@ RAMTestSuiteConsole::RAMTestSuiteConsole(const __FlashStringHelper* title,
                                          const __FlashStringHelper* tag)
     : ConsoleScreen() {
   _tag = tag;
+  _phase = Phase::GATE;
+  _stopRequested = false;
   _testedBits = 0xFF;
   _rangeStart = 0;
   _bankTotals.clear();
 
   setTitleF(title);
 
-  const __FlashStringHelper* buttons[] = {Hint::back()};
+  const __FlashStringHelper* buttons[] = {Hint::back(), F("RT:Start")};
   setButtonItemsF(buttons, countOf(buttons));
+}
+
+// The footer for what the buttons do from now on. Setting the items does not
+// draw them.
+void RAMTestSuiteConsole::_showFooter(const __FlashStringHelper* hint) {
+  const __FlashStringHelper* buttons[] = {hint};
+  setButtonItemsF(buttons, countOf(buttons));
+  _drawFooter();
+  M1Shield.display();
+}
+
+// The suite does not start by itself: it overwrites memory, and the operator
+// says when. _executeOnce() of the subclass has shown what is about to be
+// tested; RIGHT asks for the run, and it starts here, in loop() - a run
+// blocks for minutes and must not be started from inside a button handler.
+void RAMTestSuiteConsole::loop() {
+  ConsoleScreen::loop();
+
+  if (_phase != Phase::START_REQUESTED) {
+    return;
+  }
+  _phase = Phase::RUNNING;
+  _stopRequested = false;
+  _showFooter(F("Hold M:Stop"));
+  cls();
+  _runSuite();
+  _phase = Phase::DONE;
+  _showFooter(Hint::back());
+}
+
+Screen* RAMTestSuiteConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
+  if (action & BUTTON_MENU) {
+    return _makeParentScreen();
+  }
+
+  if ((action & RIGHT_ANY) && _phase == Phase::GATE) {
+    _phase = Phase::START_REQUESTED;  // loop() starts the run
+    return nullptr;
+  }
+
+  return nullptr;
+}
+
+// The introduction ended without anything to start: the reason is on the
+// screen, and only MENU does something.
+void RAMTestSuiteConsole::_cannotStart() {
+  _phase = Phase::DONE;
+  _showFooter(Hint::back());
 }
 
 void RAMTestSuiteConsole::_beginIntro() {
@@ -67,19 +126,16 @@ void RAMTestSuiteConsole::_beginIntro() {
   setInk(*this, Ink::TEXT);
 }
 
-void RAMTestSuiteConsole::_printNoticeAndWait(const __FlashStringHelper* overwrites,
-                                              const __FlashStringHelper* starting) {
+void RAMTestSuiteConsole::_printStartPrompt(const __FlashStringHelper* overwrites) {
   setInk(*this, Ink::WARN);
   println(overwrites);
   println(powerCycleNotice());
   println();
 
-  setInk(*this, Ink::MAGENTA);
-  println(starting);
-  println();
-
-  delay(5000);  // time to read the notice above; no button is read meanwhile
-  cls();
+  setInk(*this, Ink::PROMPT);
+  println(F("Press RIGHT to start, MENU to go back."));
+  println(F("While it runs: hold MENU to stop."));
+  setInk(*this, Ink::TEXT);
 }
 
 void RAMTestSuiteConsole::close() {
@@ -242,7 +298,8 @@ void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLeng
   // algorithms report each wrong byte. Only the overall count is added up here.
   uint32_t totalErrorsOverall = 0;
   RamTests::Result firstFailed = {};  // the first pass that found something
-  for (uint8_t pass = 0; pass < RamTests::PASS_COUNT; pass++) {
+  uint8_t pass = 0;
+  for (; pass < RamTests::PASS_COUNT && !_stopRequested; pass++) {
     setProgressValue((uint8_t)(5 + 5 * pass));  // 5% before the first pass, 95% before the last
     const RamTests::Result result = _runPass(pass, start, length);
     if (totalErrorsOverall == 0 && result.totalErrors != 0) {
@@ -250,12 +307,41 @@ void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLeng
     }
     totalErrorsOverall += result.totalErrors;
   }
-  setProgressValue(100);
 
   // All reads and writes are done: give the bus back before the summary,
   // which can wait at a paging prompt.
   bus.release();
   const unsigned long elapsedMs = millis() - startedAt;
+
+  if (_stopRequested) {
+    // Stopped by the operator in pass `pass` (counted from 1). There is no
+    // verdict: passes that did not run have not found anything, which is not
+    // the same as there being nothing to find. The lines of the passes that
+    // ran stay on the screen, with what each of them found.
+    printNoVerdict(*this, F("RESULT"), F("ABORTED"));
+    print(F("Stopped in pass "));
+    print(pass);
+    print(F(" of "));
+    print(RamTests::PASS_COUNT);
+    println(F("; no verdict."));
+    print(F("Wrong reads until then: "));
+    println(totalErrorsOverall);
+    setInk(*this, Ink::WARN);
+    println(powerCycleNotice());
+    setInk(*this, Ink::TEXT);
+    println(Text::pressMenuForBack());
+    StatusLed::show(TestOutcome::INCONCLUSIVE);
+    Globals.logger.warnF(F("%S: RESULT ABORTED pass=%u errors=%lu ms=%lu"), _tag, pass,
+                         (unsigned long)totalErrorsOverall, elapsedMs);
+
+    // The press that stopped the run is not also the press that leaves the
+    // screen: wait until MENU is let go (not forever, should it be stuck).
+    for (uint16_t waited = 0; M1Shield.isMenuPressed() && waited < 5000; waited += 10) {
+      delay(10);
+    }
+    return;
+  }
+  setProgressValue(100);
 
   const TestOutcome outcome = outcomeOf(totalErrorsOverall != 0);
 

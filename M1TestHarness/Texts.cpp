@@ -41,14 +41,28 @@ const __FlashStringHelper* outcomeWord(TestOutcome outcome) {
 
 }  // namespace Text
 
-void printVerdict(ConsoleScreen& console, const __FlashStringHelper* what, TestOutcome outcome) {
-  setInk(console, inkOf(outcome));
+namespace {
+
+void printResultLine(ConsoleScreen& console, const __FlashStringHelper* what,
+                     const __FlashStringHelper* outcome, uint16_t ink) {
+  setInk(console, ink);
   console.print(F("=== "));
   console.print(what);
   console.print(F(": "));
-  console.print(Text::outcomeWord(outcome));
+  console.print(outcome);
   console.println(F(" ==="));
   setInk(console, Ink::TEXT);
+}
+
+}  // namespace
+
+void printVerdict(ConsoleScreen& console, const __FlashStringHelper* what, TestOutcome outcome) {
+  printResultLine(console, what, Text::outcomeWord(outcome), inkOf(outcome));
+}
+
+void printNoVerdict(ConsoleScreen& console, const __FlashStringHelper* what,
+                    const __FlashStringHelper* reason) {
+  printResultLine(console, what, reason, Ink::WARN);
 }
 
 namespace Hint {

@@ -39,14 +39,20 @@ void DRAMTestSuiteConsole::_executeOnce() {
     println(F("Set DRAM > DRAM Size, or run"));
     println(F("HW Detection."));
     Globals.logger.errF(F("DRAM: RESULT SKIPPED DRAM size is not set"));
+    _cannotStart();
     return;
   }
 
-  print(F("Testing Dynamic RAM ("));
+  // What is about to be tested.
+  print(F("DRAM "));
+  printHex(*this, MemoryMap::DRAM_START, 4);
+  print('-');
+  printHex(*this, (uint16_t)(MemoryMap::dramEnd(dramSizeKB) - 1), 4);
+  print(F(" ("));
   print(dramSizeKB);
-  println(F("KB)"));
-  print(F("Memory Range: 0x4000-0x"));
-  println((uint16_t)(MemoryMap::dramEnd(dramSizeKB) - 1), HEX);
+  print(F("KB), "));
+  print(RamTests::PASS_COUNT);
+  println(F(" passes"));
 
   // In 32 bits: 1024 * 64 would wrap to 0 in 16, and a length of 0 is exactly
   // what the range check has to see in order to refuse it.
@@ -71,17 +77,15 @@ void DRAMTestSuiteConsole::_executeOnce() {
     Globals.logger.warnF(F("DRAM: testing %uKB, detected %uKB"), dramSizeKB, detectedKB);
   }
 
-  _printNoticeAndWait(F("This test overwrites the tested RAM."),
-                      F("Starting DRAM comprehensive test..."));
-
-  // Run the comprehensive test suite on DRAM
-  runSpecializedTest(MemoryMap::DRAM_START, length, DRAM_BANKS, DRAM_BANK_COUNT);
+  _printStartPrompt(F("This test overwrites the tested RAM."));
 }
 
-Screen* DRAMTestSuiteConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
-  if (action & BUTTON_MENU) {
-    return makeScreen<DRAMMenu>();
-  }
+void DRAMTestSuiteConsole::_runSuite() {
+  // In 32 bits, as above: a length of 0 is what the range check has to see.
+  runSpecializedTest(MemoryMap::DRAM_START, MemoryMap::dramBytes(Globals.getDRAMSizeKB()),
+                     DRAM_BANKS, DRAM_BANK_COUNT);
+}
 
-  return nullptr;
+Screen* DRAMTestSuiteConsole::_makeParentScreen() {
+  return makeScreen<DRAMMenu>();
 }

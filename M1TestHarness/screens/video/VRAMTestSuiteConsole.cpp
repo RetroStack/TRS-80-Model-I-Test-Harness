@@ -22,36 +22,43 @@ VRAMTestSuiteConsole::VRAMTestSuiteConsole() : RAMTestSuiteConsole(F("VRAM Tests
 
 void VRAMTestSuiteConsole::_executeOnce() {
   _beginIntro();
-  println(F("Testing Video RAM (1KB)"));
-  println(F("Memory Range: 0x3C00-0x3FFF"));
+
+  // What is about to be tested.
+  print(F("Video RAM "));
+  printHex(*this, MemoryMap::VIDEO_RAM_START, 4);
+  print('-');
+  printHex(*this, (uint16_t)(MemoryMap::VIDEO_RAM_END - 1), 4);
+  print(F(" (1KB), "));
+  print(RamTests::PASS_COUNT);
+  println(F(" passes"));
   printIcReferences(VRAM_BANK, 1);
   // A stock board has no memory chip for bit 6; only the lower-case
   // modification (LC) adds one. Without it the bit is not memory and is left
   // out of the test.
-  const uint8_t testedBits = MemoryMap::videoRamStoredBits(Globals.getHasLowerCaseMod());
-  if ((testedBits & MemoryMap::VIDEO_LOWER_CASE_BIT) == 0) {
+  if ((_testedBits() & MemoryMap::VIDEO_LOWER_CASE_BIT) == 0) {
     println(F("Bit 6 not tested: no lower-case mod."));
     println(F("If fitted: Video > Lowercase Mod"));
   }
   println();
 
-  setInk(*this, Ink::RED);
-  println(F("WARNING: Screen may flicker during"));
-  println(F("video memory testing!"));
+  setInk(*this, Ink::WARN);
+  println(F("The Model I's screen flickers while"));
+  println(F("the test runs."));
   println();
 
-  _printNoticeAndWait(F("This test overwrites the screen RAM."),
-                      F("Starting VRAM comprehensive test..."));
-
-  // Run the comprehensive test suite on VRAM
-  runSpecializedTest(MemoryMap::VIDEO_RAM_START, MemoryMap::VIDEO_RAM_BYTES, VRAM_BANK, 1,
-                     testedBits);
+  _printStartPrompt(F("This test overwrites the screen RAM."));
 }
 
-Screen* VRAMTestSuiteConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
-  if (action & BUTTON_MENU) {
-    return makeScreen<VideoMenu>();
-  }
+// The bits of a video RAM byte that are memory on this machine.
+uint8_t VRAMTestSuiteConsole::_testedBits() {
+  return MemoryMap::videoRamStoredBits(Globals.getHasLowerCaseMod());
+}
 
-  return nullptr;
+void VRAMTestSuiteConsole::_runSuite() {
+  runSpecializedTest(MemoryMap::VIDEO_RAM_START, MemoryMap::VIDEO_RAM_BYTES, VRAM_BANK, 1,
+                     _testedBits());
+}
+
+Screen* VRAMTestSuiteConsole::_makeParentScreen() {
+  return makeScreen<VideoMenu>();
 }

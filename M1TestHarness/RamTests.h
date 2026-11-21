@@ -10,7 +10,8 @@
 //   void write(uint16_t address, uint8_t value);
 //   uint8_t testedBits();     // the bits that are memory; see difference()
 //   void fault(uint16_t address, uint8_t diff);  // a byte was wrong, here
-//   void step();              // a phase begins (the console prints a dot)
+//   bool step();              // a phase begins (the console prints a dot);
+//                             // false: stop here, see below
 //   void pause(uint32_t ms);  // wait, for the retention test
 //
 // On the target Io reads and writes the Model I through the library. In the
@@ -19,6 +20,12 @@
 // the target the per-byte code is the same as if the library calls were
 // written out here, and its timing under the refresh interrupt does not
 // change.
+//
+// A pass can be stopped where one of its phases begins: step() returns false
+// and the algorithm returns at once, with what it has found until then. That
+// is as often as it can be asked without a test in the loops that read and
+// write, whose timing matters. What a stopped pass leaves in memory is
+// whatever its last phase wrote.
 //
 // No Arduino dependency (FlashData.h stands in for flash access on the
 // host). All loop arithmetic uses explicitly sized types: on
@@ -215,13 +222,17 @@ Result repeatedWrite(Io& io, uint16_t start, uint16_t length, bool normal) {
   Result result = {};
   const uint8_t pattern = normal ? 0x55 : 0xAA;
 
-  io.step();
+  if (!io.step()) {
+    return result;
+  }
   for (uint16_t i = 0; i < length; i++) {
     for (uint8_t j = 0; j < 5; j++) {
       io.write((uint16_t)(start + i), pattern);
     }
   }
-  io.step();
+  if (!io.step()) {
+    return result;
+  }
   verify(io, start, length, pattern, result);
   return result;
 }
@@ -234,9 +245,13 @@ Result repeatedRead(Io& io, uint16_t start, uint16_t length, bool normal) {
   Result result = {};
   const uint8_t pattern = normal ? 0x55 : 0xAA;
 
-  io.step();
+  if (!io.step()) {
+    return result;
+  }
   fill(io, start, length, pattern);
-  io.step();
+  if (!io.step()) {
+    return result;
+  }
   for (uint16_t i = 0; i < length; i++) {
     uint8_t diff = 0;
     for (uint8_t j = 0; j < 5; j++) {
@@ -252,13 +267,17 @@ template <typename Io>
 Result checkerboard(Io& io, uint16_t start, uint16_t length, bool normal) {
   Result result = {};
 
-  io.step();
+  if (!io.step()) {
+    return result;
+  }
   bool toggle = normal;
   for (uint16_t i = 0; i < length; i++) {
     io.write((uint16_t)(start + i), toggle ? 0x55 : 0xAA);
     toggle = !toggle;
   }
-  io.step();
+  if (!io.step()) {
+    return result;
+  }
   toggle = normal;
   for (uint16_t i = 0; i < length; i++) {
     check(io, result, (uint16_t)(start + i), (toggle ? 0x55 : 0xAA));
@@ -274,7 +293,9 @@ Result walkingBit(Io& io, uint16_t start, uint16_t length, bool ones) {
   for (uint8_t bit = 0; bit < 8; bit++) {
     const uint8_t one = (uint8_t)(1 << bit);
     const uint8_t pattern = ones ? one : (uint8_t)~one;
-    io.step();
+    if (!io.step()) {
+      return result;
+    }
     fill(io, start, length, pattern);
     verify(io, start, length, pattern, result);
   }
@@ -288,17 +309,29 @@ Result walkingBit(Io& io, uint16_t start, uint16_t length, bool ones) {
 template <typename Io>
 Result marchC(Io& io, uint16_t start, uint16_t length) {
   Result result = {};
-  io.step();
+  if (!io.step()) {
+    return result;
+  }
   fill(io, start, length, 0x00);
-  io.step();
+  if (!io.step()) {
+    return result;
+  }
   marchUp(io, start, length, 0x00, 0xFF, result);
-  io.step();
+  if (!io.step()) {
+    return result;
+  }
   marchUp(io, start, length, 0xFF, 0x00, result);
-  io.step();
+  if (!io.step()) {
+    return result;
+  }
   marchDown(io, start, length, 0x00, 0xFF, result);
-  io.step();
+  if (!io.step()) {
+    return result;
+  }
   marchDown(io, start, length, 0xFF, 0x00, result);
-  io.step();
+  if (!io.step()) {
+    return result;
+  }
   verify(io, start, length, 0x00, result);
   return result;
 }
@@ -308,13 +341,21 @@ template <typename Io>
 Result movingInversion(Io& io, uint16_t start, uint16_t length, uint8_t pattern) {
   Result result = {};
   const uint8_t antipattern = (uint8_t)~pattern;
-  io.step();
+  if (!io.step()) {
+    return result;
+  }
   fill(io, start, length, pattern);
-  io.step();
+  if (!io.step()) {
+    return result;
+  }
   marchUp(io, start, length, pattern, antipattern, result);
-  io.step();
+  if (!io.step()) {
+    return result;
+  }
   marchUp(io, start, length, antipattern, pattern, result);
-  io.step();
+  if (!io.step()) {
+    return result;
+  }
   verify(io, start, length, pattern, result);
   return result;
 }
@@ -324,17 +365,29 @@ Result movingInversion(Io& io, uint16_t start, uint16_t length, uint8_t pattern)
 template <typename Io>
 Result marchSS(Io& io, uint16_t start, uint16_t length) {
   Result result = {};
-  io.step();
+  if (!io.step()) {
+    return result;
+  }
   fill(io, start, length, 0x00);
-  io.step();
+  if (!io.step()) {
+    return result;
+  }
   marchUp(io, start, length, 0x00, 0xFF, result);
-  io.step();
+  if (!io.step()) {
+    return result;
+  }
   marchDown(io, start, length, 0xFF, 0x00, result);
-  io.step();
+  if (!io.step()) {
+    return result;
+  }
   marchDown(io, start, length, 0x00, 0xFF, result);
-  io.step();
+  if (!io.step()) {
+    return result;
+  }
   marchUp(io, start, length, 0xFF, 0x00, result);
-  io.step();
+  if (!io.step()) {
+    return result;
+  }
   verify(io, start, length, 0x00, result);
   return result;
 }
@@ -347,25 +400,37 @@ Result marchSS(Io& io, uint16_t start, uint16_t length) {
 template <typename Io>
 Result marchLA(Io& io, uint16_t start, uint16_t length) {
   Result result = {};
-  io.step();
+  if (!io.step()) {
+    return result;
+  }
   fill(io, start, length, 0x00);
-  io.step();
+  if (!io.step()) {
+    return result;
+  }
   for (uint16_t i = 0; i < length; i++) {
     marchLaCell(io, (uint16_t)(start + i), 0x00, 0xFF, result);
   }
-  io.step();
+  if (!io.step()) {
+    return result;
+  }
   for (uint16_t i = 0; i < length; i++) {
     marchLaCell(io, (uint16_t)(start + i), 0xFF, 0x00, result);
   }
-  io.step();
+  if (!io.step()) {
+    return result;
+  }
   for (uint16_t n = length; n > 0; n--) {
     marchLaCell(io, (uint16_t)(start + (uint16_t)(n - 1)), 0x00, 0xFF, result);
   }
-  io.step();
+  if (!io.step()) {
+    return result;
+  }
   for (uint16_t n = length; n > 0; n--) {
     marchLaCell(io, (uint16_t)(start + (uint16_t)(n - 1)), 0xFF, 0x00, result);
   }
-  io.step();
+  if (!io.step()) {
+    return result;
+  }
   verify(io, start, length, 0x00, result);
   return result;
 }
@@ -376,7 +441,9 @@ Result marchLA(Io& io, uint16_t start, uint16_t length) {
 template <typename Io>
 Result readDestructive(Io& io, uint16_t start, uint16_t length, uint8_t pattern, uint8_t numReads) {
   Result result = {};
-  io.step();
+  if (!io.step()) {
+    return result;
+  }
   fill(io, start, length, pattern);
   for (uint16_t i = 0; i < length; i++) {
     for (uint8_t r = 0; r < numReads; r++) {
@@ -395,11 +462,15 @@ Result readDestructive(Io& io, uint16_t start, uint16_t length, uint8_t pattern,
 template <typename Io>
 Result addressUniqueness(Io& io, uint16_t start, uint16_t length, uint8_t pattern) {
   Result result = {};
-  io.step();
+  if (!io.step()) {
+    return result;
+  }
   for (uint16_t i = 0; i < length; i++) {
     io.write((uint16_t)(start + i), uniqueValue(i, pattern));
   }
-  io.step();
+  if (!io.step()) {
+    return result;
+  }
   for (uint16_t i = 0; i < length; i++) {
     check(io, result, (uint16_t)(start + i), uniqueValue(i, pattern));
   }
@@ -414,13 +485,19 @@ template <typename Io>
 Result retention(Io& io, uint16_t start, uint16_t length, uint8_t pattern, uint32_t delayMs,
                  uint8_t repeatDelay) {
   Result result = {};
-  io.step();
+  if (!io.step()) {
+    return result;
+  }
   fill(io, start, length, pattern);
   for (uint8_t i = 0; i < repeatDelay; i++) {
-    io.step();
+    if (!io.step()) {
+      return result;
+    }
     io.pause(delayMs);
   }
-  io.step();
+  if (!io.step()) {
+    return result;
+  }
   verify(io, start, length, pattern, result);
   return result;
 }

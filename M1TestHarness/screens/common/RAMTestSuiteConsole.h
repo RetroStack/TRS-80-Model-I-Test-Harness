@@ -21,6 +21,8 @@ struct RamBankInfo {
 class RAMTestSuiteConsole : public ConsoleScreen {
  public:
   void close() override;
+  void loop() override;
+  Screen* actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) override;
 
   // Runs the suite on a range.
   // `length` is 32 bits wide so that a caller can compute it without wrapping;
@@ -50,10 +52,18 @@ class RAMTestSuiteConsole : public ConsoleScreen {
   void _beginIntro();
 
   // The last lines of the introduction: what the test overwrites, that the
-  // Model I has to be power-cycled afterwards, and a pause to read that
-  // before the console is cleared for the run.
-  void _printNoticeAndWait(const __FlashStringHelper* overwrites,
-                           const __FlashStringHelper* starting);
+  // Model I has to be power-cycled afterwards, and which button starts the
+  // run. A subclass ends its _executeOnce() with this - or with
+  // _cannotStart(), when it has shown why there is nothing to run.
+  void _printStartPrompt(const __FlashStringHelper* overwrites);
+  void _cannotStart();
+
+  // The run itself: the subclass calls runSpecializedTest() with its range.
+  // Called from loop() once the operator has pressed RIGHT.
+  virtual void _runSuite() = 0;
+
+  // The menu the suite was opened from, where MENU leads.
+  virtual Screen* _makeParentScreen() = 0;
 
  private:
   void _runAndEvaluate(uint16_t start, uint32_t requestedLength, const RamBankInfo* banks,
@@ -67,6 +77,15 @@ class RAMTestSuiteConsole : public ConsoleScreen {
   RamTests::Result _runPass(uint8_t index, uint16_t start, uint16_t length);
 
   // The run in progress, set by _runAndEvaluate().
+  void _showFooter(const __FlashStringHelper* hint);
+
+  // Where the screen is. The introduction waits at GATE; RIGHT asks for the
+  // run and loop() starts it; after it, and when there is nothing to run,
+  // only MENU is left.
+  enum class Phase : uint8_t { GATE, START_REQUESTED, RUNNING, DONE };
+  Phase _phase;
+  bool _stopRequested;  // MENU was held during the run, see Io::step()
+
   const __FlashStringHelper* _tag;
   uint8_t _testedBits;
   uint16_t _rangeStart;

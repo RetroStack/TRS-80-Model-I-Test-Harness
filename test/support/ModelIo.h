@@ -19,6 +19,7 @@ struct ModelIo {
         reads(0),
         writes(0),
         steps(0),
+        stopAtStep(0),
         pausedMs(0),
         faults(0),
         firstFault(0) {
@@ -42,8 +43,11 @@ struct ModelIo {
     }
     banks.add(RamTests::bankOf(start, address), diff);
   }
-  void step() {
+  // A phase begins. False when the test has asked for the pass to stop here
+  // (stopAtStep), as an operator does by holding MENU.
+  bool step() {
     steps++;
+    return stopAtStep == 0 || steps < stopAtStep;
   }
   void pause(uint32_t ms) {
     pausedMs += ms;
@@ -54,9 +58,10 @@ struct ModelIo {
   uint16_t start;
   uint32_t reads;
   uint32_t writes;
-  uint32_t steps;     // progress dots the console would have printed
-  uint32_t pausedMs;  // time the algorithm asked to wait
-  uint32_t faults;    // bytes reported wrong
+  uint32_t steps;       // progress dots the console would have printed
+  uint32_t stopAtStep;  // the step at which step() says "stop"; 0: never
+  uint32_t pausedMs;    // time the algorithm asked to wait
+  uint32_t faults;      // bytes reported wrong
   uint16_t firstFault;
   RamTests::BankTotals banks;
 };

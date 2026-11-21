@@ -87,8 +87,10 @@ synchronous functions.** Verified examples:
 
 - `CassetteTestSuiteConsole::_executeOnce()` opens with a literal `while (true)` spin
   waiting for a physical button press before tests begin.
-- `DRAMTestSuiteConsole::_executeOnce()` and `VRAMTestSuiteConsole::_executeOnce()` each
-  `delay(5000)`.
+- `DRAMTestSuiteConsole::_executeOnce()` and `VRAMTestSuiteConsole::_executeOnce()` do not
+  run anything: they show what is about to be tested and wait for a start press. The run
+  is a separate synchronous call, `_runSuite()`, made from `RAMTestSuiteConsole::loop()`.
+  (Until 1.1.0 they ran the suite themselves, after a `delay(5000)`.)
 - `RAMTestSuiteConsole::_runAndEvaluate()` holds `TEST*` across all 19 algorithms.
 
 Demanding that all ~20 screens be refactored before any of this ships would stall the
@@ -182,15 +184,17 @@ before-and-after comparison across a repair, and the cold-versus-warm differenti
 "test N of M" and maps each test's own 0-100 into a slice of the overall bar. `estSeconds`
 gives a remaining-time estimate.
 
-**Abort** deserves an explicit scope limit. None of the 19 memory algorithms, and none of
-the bus-verification loops, currently check for input mid-loop - they are tight `for`
-loops around `Model1.readMemory()` and `writeMemory()`. Threading an abort check through
-all of them is exactly the invasive change this design is trying to avoid.
+**Abort** deserves an explicit scope limit. The loops that read and write - tight `for`
+loops around `Model1.readMemory()` and `writeMemory()` - do not check for input, and they
+should not: their timing matters. Threading an abort check through them is exactly the
+invasive change this design is trying to avoid.
 
-Recommendation: **coarse-grained abort for v1.** `_runAndEvaluate()` already dispatches the
-algorithms one at a time, which is a natural checkpoint - one abort check between each of
-the ~19 calls touches one function, not nineteen. Mid-algorithm abort (stopping a 48 KB
-march partway) is a reasonable follow-up, not a v1 requirement.
+What exists since 1.1.0 is **abort at phase boundaries.** A RAM algorithm announces each of
+its phases with `Io::step()`, and a `false` from it ends the pass there (`RamTests.h`). The
+suite's console samples MENU in that call, and `_runAndEvaluate()` leaves its loop over the
+19 passes (`RamTests::PASSES`) when a stop was asked for. The latency is one phase: seconds
+on 48 KB, which is why the screen says "hold MENU". The run then reports `ABORTED`, never a
+verdict. The bus-verification loops have no such checkpoint yet.
 
 ## Open questions
 

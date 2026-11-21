@@ -609,6 +609,73 @@ void test_the_first_fault_of_every_pass_names_a_wrong_bit_that_is_under_test() {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Stopping a pass
+// ---------------------------------------------------------------------------
+
+void test_a_pass_that_is_stopped_at_its_first_step_touches_nothing() {
+  for (uint8_t pass = 0; pass < PASS_COUNT; pass++) {
+    Model1Memory memory(16);
+    ModelIo io(memory);
+    io.stopAtStep = 1;
+    const Result result = runPass(pass, io, DRAM, 0x0400);
+
+    char message[32];
+    snprintf(message, sizeof(message), "pass %u", pass);
+    TEST_ASSERT_EQUAL_UINT32_MESSAGE(1, io.steps, message);
+    TEST_ASSERT_EQUAL_UINT32_MESSAGE(0, io.reads, message);
+    TEST_ASSERT_EQUAL_UINT32_MESSAGE(0, io.writes, message);
+    TEST_ASSERT_EQUAL_UINT32_MESSAGE(0, io.pausedMs, message);
+    TEST_ASSERT_EQUAL_UINT32_MESSAGE(0, result.totalErrors, message);
+  }
+}
+
+// Stopped at step n, a pass has done what the whole pass does before its
+// step n and nothing after: it ends at that step, and the later the stop,
+// the more it has read and written - up to the whole pass.
+void test_a_pass_stops_at_the_step_it_is_told_to() {
+  for (uint8_t pass = 0; pass < PASS_COUNT; pass++) {
+    Model1Memory wholeMemory(16);
+    ModelIo whole(wholeMemory);
+    runPass(pass, whole, DRAM, 0x0400);
+
+    uint32_t reads = 0;
+    uint32_t writes = 0;
+    for (uint32_t stop = 1; stop <= whole.steps; stop++) {
+      Model1Memory memory(16);
+      ModelIo io(memory);
+      io.stopAtStep = stop;
+      runPass(pass, io, DRAM, 0x0400);
+
+      char message[40];
+      snprintf(message, sizeof(message), "pass %u stopped at step %u", pass, (unsigned)stop);
+      TEST_ASSERT_EQUAL_UINT32_MESSAGE(stop, io.steps, message);
+      TEST_ASSERT_GREATER_OR_EQUAL_UINT32_MESSAGE(reads, io.reads, message);
+      TEST_ASSERT_GREATER_OR_EQUAL_UINT32_MESSAGE(writes, io.writes, message);
+      TEST_ASSERT_LESS_OR_EQUAL_UINT32_MESSAGE(whole.reads, io.reads, message);
+      TEST_ASSERT_LESS_OR_EQUAL_UINT32_MESSAGE(whole.writes, io.writes, message);
+      reads = io.reads;
+      writes = io.writes;
+    }
+    // Stopping at the last step still leaves out what follows it.
+    TEST_ASSERT_TRUE(reads < whole.reads || writes < whole.writes);
+  }
+}
+
+void test_what_a_stopped_pass_found_so_far_is_kept() {
+  // A dead chip and March C-: its second step already reads every cell wrong
+  // (it reads the 00 the first step wrote, and the bit is stuck at 1).
+  Model1Memory memory(16);
+  memory.stickBit(0x4000, 0x7FFF, 1, true);
+  ModelIo io(memory);
+  io.stopAtStep = 3;
+  const Result result = RamTests::marchC(io, DRAM, 0x0400);
+
+  TEST_ASSERT_EQUAL_UINT32(0x0400, result.totalErrors);
+  TEST_ASSERT_EQUAL_UINT32(0x0400, result.bitErrors[1]);
+  TEST_ASSERT_EQUAL_HEX16(0x4000, result.firstAddress);
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_the_suite_has_nineteen_passes_of_twelve_algorithms);
@@ -642,5 +709,8 @@ int main(int, char**) {
   RUN_TEST(test_the_first_fault_is_where_and_what_the_first_wrong_read_was);
   RUN_TEST(test_later_faults_do_not_replace_the_first);
   RUN_TEST(test_the_first_fault_of_every_pass_names_a_wrong_bit_that_is_under_test);
+  RUN_TEST(test_a_pass_that_is_stopped_at_its_first_step_touches_nothing);
+  RUN_TEST(test_a_pass_stops_at_the_step_it_is_told_to);
+  RUN_TEST(test_what_a_stopped_pass_found_so_far_is_kept);
   return UNITY_END();
 }

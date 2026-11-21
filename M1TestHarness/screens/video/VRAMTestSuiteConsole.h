@@ -9,15 +9,19 @@
 // A stock US board stores seven bits. There is no chip for bit 6: on a read
 // it is generated as NOR(bit 5, bit 7), so writing 00 reads back 40. It is
 // not memory and is left out of the test, shown as "n/a" in the summary. The
-// lower-case modification adds the eighth chip; with it (Video > Lower-case
+// lower-case modification adds the eighth chip; with it (Video > Lowercase
 // Mod, or hardware detection) bit 6 is tested like the others.
 class VRAMTestSuiteConsole : public RAMTestSuiteConsole {
  public:
   VRAMTestSuiteConsole();
-  Screen* actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) override;
 
  protected:
-  void _executeOnce() override;
+  void _executeOnce() override;  // the introduction; RIGHT starts the run
+  void _runSuite() override;
+  Screen* _makeParentScreen() override;
+
+ private:
+  static uint8_t _testedBits();
 };
 
 #endif  // VRAM_TEST_SUITE_CONSOLE_H
