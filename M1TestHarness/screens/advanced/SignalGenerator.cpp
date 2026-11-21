@@ -13,8 +13,10 @@ namespace {
 // A hazardous press has to be repeated within this time to take effect.
 const unsigned long SIGGEN_CONFIRM_WINDOW_MS = 3000;
 
-// The refresh notice is shown once per power-up.
+// The refresh notice (on taking the bus) and the power-cycle notice (on
+// giving it back) are each shown once per power-up.
 bool siggenRefreshNoticeShown = false;
+bool siggenPowerCycleNoticeShown = false;
 
 }  // namespace
 
@@ -308,6 +310,14 @@ void SignalGenerator::_toggleTestSignal() {
     Globals.logger.warnF(F("Signal Generator: DRAM is not refreshed while Test Signal is active"));
     if (!isSmallDisplay()) {
       notifyF(F("DRAM not refreshed"));
+    }
+  } else if (!AdvancedSignals.isTestSignalActive() && !siggenPowerCycleNoticeShown) {
+    // The bus is back with the Z80, and the Model I's memory is not what it
+    // was. Say what to do about it the first time.
+    siggenPowerCycleNoticeShown = true;
+    Globals.logger.warnF(F("Signal Generator: %S"), powerCycleNotice());
+    if (!isSmallDisplay()) {
+      notifyF(powerCycleNotice());
     }
   }
 }

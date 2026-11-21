@@ -777,6 +777,9 @@ void RAMTestSuiteConsole::runAndEvaluate(uint16_t start, uint32_t requestedLengt
     setTextColor(0xF800, 0x0000);  // Red
   }
   println(totalErrorsOverall);
+
+  setTextColor(0xFFE0, 0x0000);  // Yellow
+  println(powerCycleNotice());
   setTextColor(0xFFFF, 0x0000);  // White
 
   // Final LED status indication based on test results

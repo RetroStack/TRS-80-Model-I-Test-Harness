@@ -33,6 +33,11 @@ void VRAMTestSuiteConsole::_executeOnce() {
   println(F("video memory testing!"));
   println();
 
+  setTextColor(0xFFE0, 0x0000);  // Yellow
+  println(F("This test overwrites the screen RAM."));
+  println(powerCycleNotice());
+  println();
+
   setTextColor(0xF81F, 0x0000);  // Magenta
   println(F("Starting VRAM comprehensive test..."));
   println();

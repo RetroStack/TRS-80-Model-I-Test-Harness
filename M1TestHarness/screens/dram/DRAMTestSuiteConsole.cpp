@@ -43,6 +43,11 @@ void DRAMTestSuiteConsole::_executeOnce() {
   println(F("IC References: Z17,Z16,Z18,Z19,Z15,Z20,Z14,Z13"));
   println();
 
+  setTextColor(0xFFE0, 0x0000);  // Yellow
+  println(F("This test overwrites the tested RAM."));
+  println(powerCycleNotice());
+  println();
+
   setTextColor(0xF81F, 0x0000);  // Magenta
   println(F("Starting DRAM comprehensive test..."));
   println();

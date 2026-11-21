@@ -38,6 +38,11 @@ void WelcomeConsole::_executeOnce() {
   println(F("the Model 1 through the edge connector"));
   println();
 
+  setTextColor(0xFFE0, 0x0000);  // Yellow
+  println(F("Tests overwrite the Model I's memory."));
+  println(powerCycleNotice());
+  println();
+
   setTextColor(0xFFFF, 0x0000);  // White
   println(F("More info available at:"));
   setTextColor(0xFFE0, 0x0000);  // Yellow

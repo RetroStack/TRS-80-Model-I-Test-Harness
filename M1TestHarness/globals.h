@@ -58,4 +58,9 @@ class GlobalsClass {
 
 extern GlobalsClass Globals;
 
+// The one sentence every destructive feature shows: the harness does not
+// preserve the Model I's memory or its running program (docs/constraints.md,
+// section 18). Kept in one place so the wording cannot drift.
+const __FlashStringHelper* powerCycleNotice();
+
 #endif  // GLOBALS_H

@@ -20,6 +20,10 @@ void reportBusRefused(const __FlashStringHelper* who) {
   Globals.logger.errF(F("%S: TEST* already asserted - bus not acquired"), who);
 }
 
+const __FlashStringHelper* powerCycleNotice() {
+  return F("Power-cycle Model I after tests");
+}
+
 const __FlashStringHelper* busRefusedText() {
   return F("Bus not available - skipped");
 }

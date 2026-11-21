@@ -6,6 +6,13 @@
 #include "../globals.h"
 #include "./MainMenu.h"
 
+namespace {
+
+// How long the Revision A caution waits for the confirming second press.
+const unsigned long REV_A_CAUTION_MS = 3000;
+
+}  // namespace
+
 BoardRevisionMenu::BoardRevisionMenu(BoardRevisionSource source) : MenuScreen(), _source(source) {
   setTitleF(F("Board Revision"));
 
@@ -25,6 +32,15 @@ BoardRevisionMenu::BoardRevisionMenu(BoardRevisionSource source) : MenuScreen(),
 
 }
 
+void BoardRevisionMenu::loop() {
+  MenuScreen::loop();
+
+  // An unanswered caution lapses, and the row shows its value again.
+  if (_revACaution.due(millis())) {
+    refreshMenu();
+  }
+}
+
 Screen *BoardRevisionMenu::_getSelectedMenuItemScreen(int index) {
   Screen *returnScreen = nullptr;
 
@@ -42,6 +58,24 @@ Screen *BoardRevisionMenu::_getSelectedMenuItemScreen(int index) {
       return returnScreen;
 
     case 1:  // Revision A
+      // On a Rev A main board the buffer that drives RAS*, CAS* and MUX onto
+      // the expansion connector is permanently enabled, so those lines stay
+      // driven while the harness holds the bus and drives them too
+      // (docs/constraints.md, section 19). Nothing is blocked, but the
+      // operator is told before the choice takes effect: the first press
+      // shows the caution, a second one within REV_A_CAUTION_MS selects.
+      if (!(_revACaution.isArmed() && !_revACaution.due(millis()))) {
+        _revACaution.arm(millis(), REV_A_CAUTION_MS);
+        Globals.logger.warnF(
+            F("Rev A keeps driving RAS*/CAS*/MUX under TEST* - press again to select"));
+        refreshMenu();
+        if (!isSmallDisplay()) {
+          notifyF(F("Rev A drives RAS/CAS/MUX"), REV_A_CAUTION_MS);
+        }
+        delete returnScreen;  // not leaving yet
+        return nullptr;
+      }
+      _revACaution.cancel();
       Globals.logger.infoF(F("Setting board revision to A"));
       Globals.setBoardRevision(REV_A);
       return returnScreen;
@@ -104,6 +138,9 @@ const __FlashStringHelper *BoardRevisionMenu::_getMenuItemConfigValueF(uint8_t i
       return (currentRevision == UNKNOWN) ? F("<") : nullptr;
 
     case 1:  // Revision A
+      if (_revACaution.isArmed()) {
+        return F("Again?");  // caution shown, waiting for the second press
+      }
       return (currentRevision == REV_A) ? F("<") : nullptr;
 
     case 2:  // Revision D
