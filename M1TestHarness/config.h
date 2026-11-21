@@ -22,22 +22,37 @@
 // interface cannot be used: the port pins such a driver needs carry the
 // Model I's address and data bus.
 //
-//   value                            panel                    driver header
-//   HARNESS_DISPLAY_ST7789_320x240   ST7789, 320 x 240        Adafruit_ST7789.h
-//   HARNESS_DISPLAY_ST7789_240x240   ST7789, 240 x 240        Adafruit_ST7789.h
-//   HARNESS_DISPLAY_ST7789_320x170   ST7789, 320 x 170        Adafruit_ST7789.h
-//   HARNESS_DISPLAY_ST7735           ST7735, 128 x 160        Adafruit_ST7735.h
-//   HARNESS_DISPLAY_ST7796           ST7796, 480 x 320        Adafruit_ST7796S.h
-//   HARNESS_DISPLAY_ILI9341          ILI9341, 320 x 240       Adafruit_ILI9341.h
-//   HARNESS_DISPLAY_HX8357           HX8357, 320 x 480        Adafruit_HX8357.h
-//   HARNESS_DISPLAY_SSD1306          SSD1306 OLED, 128 x 64   Adafruit_SSD1306.h
-//   HARNESS_DISPLAY_SH1106           SH1106 OLED, 128 x 64    Adafruit_SH110X.h
+//   value                            panel                    library (below)
+//   HARNESS_DISPLAY_ST7789_320x240   ST7789, 320 x 240        1
+//   HARNESS_DISPLAY_ST7789_240x240   ST7789, 240 x 240        1
+//   HARNESS_DISPLAY_ST7789_320x170   ST7789, 320 x 170        1
+//   HARNESS_DISPLAY_ST7735           ST7735, 128 x 160        1
+//   HARNESS_DISPLAY_ST7796           ST7796, 480 x 320        1
+//   HARNESS_DISPLAY_ILI9341          ILI9341, 320 x 240       2
+//   HARNESS_DISPLAY_HX8357           HX8357, 320 x 480        3
+//   HARNESS_DISPLAY_SSD1306          SSD1306 OLED, 128 x 64   4
+//   HARNESS_DISPLAY_SH1106           SH1106 OLED, 128 x 64    5
 //   HARNESS_DISPLAY_ILI9325          cannot be built, see the sketch
 //
-// The first five drivers come with the "Adafruit ST7735 and ST7789 Library"
-// (1.11.0 or newer for the ST7796), which both build paths install. For any
-// other panel, install the library that provides its driver header as well.
-// The two OLED panels are monochrome.
+// The library that has the driver of the panel, and the version every build
+// in CI is made with:
+//
+//   1  Adafruit ST7735 and ST7789 Library  1.11.0  (the first to have the ST7796)
+//   2  Adafruit ILI9341                    1.6.3
+//   3  Adafruit HX8357 Library             1.1.20
+//   4  Adafruit SSD1306                    2.5.16
+//   5  Adafruit SH110X                     2.1.14
+//
+// Library 1 is installed by both build paths (platformio.ini, the Arduino
+// Library Manager). For another panel install its library as well: in the
+// Arduino IDE with the Library Manager, in PlatformIO by adding it to
+// lib_deps. They all need the Adafruit GFX Library and Adafruit BusIO, which
+// are there already.
+//
+// CI compiles the sketch for each of the nine panels (.github/workflows/
+// build.yml). That shows that an option builds, not what it looks like on
+// glass: the screens take their sizes from the width and height the panel
+// reports. The two OLED panels are monochrome.
 
 #define HARNESS_DISPLAY_ST7789_320x240 1
 #define HARNESS_DISPLAY_ST7789_240x240 2

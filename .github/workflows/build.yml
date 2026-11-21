@@ -114,9 +114,27 @@ jobs:
       - name: Run host tests
         run: pio test -e native
 
+  # One leg per display option of M1TestHarness/config.h, so that none of them
+  # stops compiling unnoticed: a screen that draws its own content, or a
+  # library header that changes, can break a panel nobody has on the bench.
+  # ST7796 is the default, the one a release is built for. ILI9325 is not in
+  # the list: it cannot be built (see config.h).
   arduino-ide:
-    name: Arduino IDE (arduino:avr:mega)
+    name: Arduino IDE (arduino:avr:mega, ${{ matrix.display }})
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        display:
+          - ST7796
+          - ST7789_320x240
+          - ST7789_240x240
+          - ST7789_320x170
+          - ST7735
+          - ILI9341
+          - HX8357
+          - SSD1306
+          - SH1106
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -139,7 +157,10 @@ jobs:
           version: 1.4.1
 
       # --no-deps: every library is listed with its version, so nothing is
-      # pulled in at "latest" behind our back.
+      # pulled in at "latest" behind our back. The last four are the drivers
+      # of the displays that the ST7735/ST7789 library does not cover; each of
+      # them needs GFX and BusIO and nothing else. config.h lists the same
+      # versions for whoever builds for such a panel.
       - name: Install core and libraries
         run: |
           arduino-cli core update-index
@@ -148,17 +169,24 @@ jobs:
             "Adafruit BusIO@1.17.4" \
             "Adafruit GFX Library@1.12.6" \
             "Adafruit ST7735 and ST7789 Library@1.11.0" \
-            "SD@1.3.0"
+            "SD@1.3.0" \
+            "Adafruit ILI9341@1.6.3" \
+            "Adafruit HX8357 Library@1.1.20" \
+            "Adafruit SSD1306@2.5.16" \
+            "Adafruit SH110X@2.1.14"
 
       # Same warning set as the PlatformIO build (-Wall -Wextra -Wshadow, minus
       # unused parameters). They are shown, not fatal: arduino-cli cannot limit
       # -Werror to the sketch, and the libraries and core are not warning-free.
       # HARNESS_BUILD_ID: the commit, for the boot log and the About screen.
       # The PlatformIO job gets it from scripts/build_id.py.
+      # HARNESS_DISPLAY: the display of this leg; the value is one of the
+      # fixed names in the matrix above.
       - name: Compile sketch
         run: >
           arduino-cli compile --fqbn arduino:avr:mega --warnings all
           --build-property "compiler.cpp.extra_flags=-Wshadow -Wno-unused-parameter
+          -DHARNESS_DISPLAY=HARNESS_DISPLAY_${{ matrix.display }}
           -DHARNESS_BUILD_ID=\"$(git describe --always --dirty)\""
           --libraries .ci-libraries --build-path build/arduino M1TestHarness
 
