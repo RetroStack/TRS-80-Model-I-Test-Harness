@@ -104,8 +104,7 @@ void setup() {
     // can be drawn - drawing would go through a display that does not exist.
     // The log says so, the LED shows it, and no screen is opened; loop() runs
     // without one.
-    Globals.logger.errF(F("Boot: display %s did not start. Was the firmware built for the "
-                          "display that is fitted? See HARNESS_DISPLAY in config.h."),
+    Globals.logger.errF(F("Boot: display %s did not start. Check HARNESS_DISPLAY in config.h"),
                         displayProvider.name());
     StatusLed::show(TestOutcome::FAIL);
     return;
