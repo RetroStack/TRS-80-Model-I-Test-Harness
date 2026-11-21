@@ -3,6 +3,11 @@
 
 #include <MenuScreen.h>
 
+// The main menu: one row per area of the harness. A row opens a screen or a
+// menu. Beside the rows of the tests it shows what each said when it last ran
+// (Globals), and beside Board Rev the revision that is set.
+//
+// Nothing is above it: MENU does nothing here. It does not touch the Model I.
 class MainMenu : public MenuScreen {
  public:
   MainMenu();

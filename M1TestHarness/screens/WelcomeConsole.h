@@ -5,6 +5,12 @@
 
 #include "../Timing.h"
 
+// The first screen after the logo: what the harness is, that its tests
+// overwrite the Model I's memory, and what comes next. It does not touch the
+// Model I.
+//
+// It moves on to the bus check after five seconds or on a button. MENU leads
+// past the bus check and hardware detection, straight to the main menu.
 class WelcomeConsole : public ConsoleScreen {
  public:
   WelcomeConsole();

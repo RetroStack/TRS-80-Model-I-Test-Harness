@@ -75,10 +75,10 @@ void setup() {
                        Model1.getVersionMajor(), Model1.getVersionMinor(),
                        Model1.getVersionRevision());
 
-  // Timer 2 drives DRAM refresh through ISR(TIMER2_COMPA_vect) below.
-  // This was begin(-1) - "no refresh" - so the ISR was unreachable code and
-  // every TEST-asserted operation ran on unrefreshed DRAM. The retention
-  // test failed on healthy hardware as a result.
+  // Timer 2 drives DRAM refresh through ISR(TIMER2_COMPA_vect) below, and
+  // begin(2) is what sets it up. Without it the interrupt never runs: every
+  // operation under TEST* is then on DRAM that is not refreshed, and the
+  // retention pass fails on healthy hardware.
   Model1.begin(2);
   releaseSharedLines();  // INT* and WAIT* idle as inputs, see BusScope.h
 

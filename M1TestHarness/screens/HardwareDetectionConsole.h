@@ -6,6 +6,21 @@
 #include "../Detection.h"
 #include "../Timing.h"
 
+// Hardware detection: what can be found out about the machine through its
+// bus, and the settings the other screens take from it. The third screen of
+// the boot chain and "HW Detection" in the main menu.
+//
+// It probes for the lower-case modification and for the size of the DRAM
+// (Detection.h) and stores what it finds; a probe without an answer leaves
+// its setting as it was. It also reports the ROM set and the character mode,
+// which are not stored. The board revision cannot be detected and is shown
+// as the operator set it.
+//
+// What it does to the Model I. One takeover of the bus, with DRAM refresh
+// running. It writes to two cells of video RAM and to one address in each
+// 4 KB block of DRAM, and puts back what was there.
+//
+// It moves on to the main menu after five seconds or on any button.
 class HardwareDetectionConsole : public ConsoleScreen {
  public:
   HardwareDetectionConsole();

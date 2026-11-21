@@ -59,7 +59,7 @@ with the takeover, and releases exactly once.
 | Screen | Holds the bus | DRAM refresh | What it does to the Model I |
 | --- | --- | --- | --- |
 | `DiagnosticConsole` | For its bus checks, a few seconds; drives `TEST*` itself, the library is stopped (`enterLowLevelMode()`) | **Off** | Drives each line briefly; writes no memory. Memory is lost for lack of refresh |
-| `HardwareDetectionConsole` | Once, for all probes | On | Writes probe bytes to `0x3C00` and into each DRAM block it tests; reads the ROM |
+| `HardwareDetectionConsole` | Once, for all probes | On | Writes probe bytes to two cells of video RAM and into each DRAM block it tests, and puts back what was there; reads the ROM |
 | `MemoryViewerConsole` | Per page shown, and once for a dump | On | Reads only |
 | `DRAMTestSuiteConsole`, `VRAMTestSuiteConsole` | For the whole run, minutes | On | Overwrites its range many times |
 | `ROMDetectionConsole`, `ROMDumpConsole` | Once | On | Reads only |

@@ -15,10 +15,27 @@ struct RamBankInfo {
   char ics[8][4];
 };
 
-// The RAM test suite: 19 passes of 12 algorithms over a range of the Model
-// I's memory, with every wrong bit counted against the IC that holds it. It
-// is the base of the two suites that say which range and which ICs: DRAM and
-// video RAM. They also say where MENU leads.
+// The RAM test suite: 19 passes of 12 algorithms (RamTests.h) over a range of
+// the Model I's memory, with every wrong bit counted against the IC that
+// holds it. It is the base of the two suites that say which range and which
+// ICs: DRAM and video RAM. They also say where MENU leads.
+//
+// What it does to the Model I. It overwrites the whole range, many times, and
+// holds the bus for the whole run - minutes for 48 KB - with DRAM refresh
+// running. Nothing is written before the operator has pressed RIGHT.
+//
+// How it runs. The subclass prints the introduction (_executeOnce()) and ends
+// it with _printStartPrompt(). RIGHT asks for the run, and loop() starts it:
+// a run blocks. While it runs the console shows one line per pass, the
+// progress bar follows the passes, the LED is blue, and MENU is looked at
+// between the phases of a pass - holding it stops the run, which then has no
+// verdict. Afterwards come the summary, the LED in the colour of the result,
+// one RESULT line in the log and, for a run of the whole suite, the result
+// that the menus show.
+//
+// Before a wrong byte counts against a chip, the takeover is checked against
+// the ROM (BusCanary.h), when the bus has been taken and again when the
+// passes are done. A run on a takeover that does not hold is INCONCLUSIVE.
 class RAMTestSuiteConsole : public ConsoleScreen {
  public:
   void close() override;

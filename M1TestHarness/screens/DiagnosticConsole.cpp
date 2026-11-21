@@ -239,11 +239,12 @@ static StuckLines verifyBus(const BusUnderTest& bus) {
     }
   }
 
-  // Stuck-low test: drive ONE line at a time. Driving a whole bus into lines
-  // shorted to ground would sink about 40 mA per pin - 320 mA for the data
-  // bus, 640 mA for the address bus - outside the ATmega2560's absolute
-  // maximum. Each sample is a short pulse that releases the line again; see
-  // dataLineLowWhenDriven().
+  // Stuck-low test: drive ONE line at a time. If something holds several
+  // lines LOW, driving a whole bus HIGH would source about 40 mA per pin -
+  // 320 mA for the data bus, 640 mA for the address bus - far beyond what the
+  // ATmega2560 may carry in total. One line that is shorted still takes the
+  // limit of its own pin, so each sample is a short pulse that releases the
+  // line again; see dataLineLowWhenDriven().
   for (uint8_t i = 0; i < bus.width; i++) {
     if (isStuck(bus.lowWhenDriven, i)) {
       result.stuckLow |= (uint16_t)(1U << i);
@@ -1247,9 +1248,9 @@ TestOutcome DiagnosticConsole::_printOverall(const Results& results) {
   setProgressValue(95);  // Final results processing
 
   // Three states, not two. A test that timed out has not been shown to be
-  // good - it has not been shown to be anything. Folding that into PASS is
-  // how this screen used to print "Hardware appears to be functioning
-  // correctly" directly beneath its own "INCONCLUSIVE (timeout)" line.
+  // good - it has not been shown to be anything. Folded into PASS, the
+  // screen would say that no faults were found directly beneath its own
+  // "INCONCLUSIVE" line.
   //
   // Four results can be inconclusive: the reset test, which needs an
   // operator to press a button within the timeout; the control bus when INT*

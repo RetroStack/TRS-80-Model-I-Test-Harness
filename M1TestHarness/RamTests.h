@@ -362,6 +362,8 @@ Result movingInversion(Io& io, uint16_t start, uint16_t length, uint8_t pattern)
 
 // The march the suite labels "March SS":
 // {w0; UP(r0,w1); DOWN(r1,w0); DOWN(r0,w1); UP(r1,w0); r0}.
+// Ten operations per cell. It is not the March SS of the literature, which
+// has 22: the name is the one the suite has always shown for this pass.
 template <typename Io>
 Result marchSS(Io& io, uint16_t start, uint16_t length) {
   Result result = {};
@@ -537,9 +539,9 @@ const uint8_t RETENTION_DELAYS = 5;        // and how many of them
 
 // The suite, in the order it runs: algorithm, argument.
 //
-// The third moving-inversion pattern is fixed. It used to be random(0, 255)
-// without a seed, which is the same value on every boot and never 0xFF; a
-// third fixed pattern is reproducible and differs from the other two.
+// All three moving-inversion patterns are fixed. A run has to be repeatable:
+// a pattern that differed from run to run would find a fault once and not
+// the next time.
 const uint8_t PASS_COUNT = 19;
 const uint8_t PASSES[PASS_COUNT][2] PROGMEM = {
     {(uint8_t)Algorithm::REPEATED_WRITE, 1},

@@ -7,6 +7,23 @@
 #include "../Timing.h"
 #include "../test_types.h"
 
+// The bus check: looks for lines of the Model I's bus that are stuck, checks
+// that TEST* can be asserted and is released again, and that the RESET
+// button reaches SYS_RES*. It is the second screen of the boot chain and
+// "Bus Check" in the main menu.
+//
+// What it does to the Model I. It stops the library (open()) and works on the
+// pins itself, through Model1LowLevel and ControlLines. TEST* is driven
+// directly, so DRAM is not refreshed while the checks hold the bus - a few
+// seconds - and the machine's memory is lost. It drives one line at a time,
+// briefly, and writes to no address. close() starts the library again.
+//
+// How it ends. It waits for the operator once: five seconds for a press of
+// RESET. In the boot chain it then moves on to hardware detection by itself,
+// unless the result is FAIL, which stays on the screen. Run from the menu, a
+// button leads back to it. When TEST* could not be asserted, or was not
+// released, the bus is not usable: the way on is the main menu, and nothing
+// moves on by itself.
 class DiagnosticConsole : public ConsoleScreen {
  public:
   // launchedFromMenu: run on request from the main menu instead of as part of
