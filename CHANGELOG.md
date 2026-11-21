@@ -40,6 +40,39 @@ Electrical and memory safety of the harness and of the Model I it is plugged int
   compile-time check now covers every song.
 - **Cassette test suite** (still disabled) can no longer short CR1 against CR2.
 
+### Fixed
+
+Results that were wrong, or said more than was measured.
+
+- **Video RAM test** no longer fails on every stock Model I. Without the lower-case
+  modification bit 6 has no memory chip; it is now left out of the comparison, labelled "LC"
+  and shown as "n/a (not tested)". With the modification set (Video > Lower-case Mod) it is
+  tested like the other bits.
+- **DRAM test at 32 and 48 KB** reports errors per 16 KB bank, each with its own IC names:
+  the main board for `4000-7FFF`, the Expansion Interface's Z16-Z9 for `8000-BFFF` and Z8-Z1
+  for `C000-FFFF`. It used to name main-board chips for every fault.
+- **Hardware detection** reports what it measured:
+  - "DRAM Detected: none" when nothing answers, where it used to say 16KB. The configured
+    size then reads "16KB (assumed)".
+  - Memory that repeats (a 4 KB machine answering at every 4 KB step) is counted once.
+  - The lower-case probe tells a stock board, a modified board and "inconclusive" apart. An
+    absent or faulty video RAM used to be reported as "modification fitted".
+  - The board revision you selected is no longer reset to Unknown.
+  - The LED ends yellow, not green, when something could not be determined.
+- **Bus diagnostic.**
+  - Every "stuck" verdict needs 200 agreeing samples. RD*, WR*, IN*, OUT*, INT*, WAIT* and
+    TEST* used to be judged on a single read of a floating input.
+  - INT* reading LOW is INCONCLUSIVE, not a failure: with an Expansion Interface attached it
+    is the normal state while the harness holds the bus.
+  - The banner reads "OVERALL: INCONCLUSIVE" or "OVERALL: FAIL"; it used to print "PASS
+    (1 INCONCLUSIVE)" and "ISSUES FOUND". PASS names what was checked, and the summary lists
+    what was not (crosstalk, TEST* release).
+  - At boot a FAIL stays on screen until a button is pressed.
+  - The two TEST* abort messages name causes the check can detect and say what to do next.
+    The activation check is described as what it is, a read-back of the harness's own pin.
+  - The reset step asks to "press and release" RESET. It asked to press and hold, and then
+    failed the test when the button was still held.
+
 ### New
 
 - Main menu entry **Bus Diagnostic** runs the boot check again on request.
@@ -59,6 +92,11 @@ Electrical and memory safety of the harness and of the Model I it is plugged int
   to exact versions, and the CI actions to commit SHAs. CI runs with a read-only token.
 - Uploads are verified again (`avrdude -V` removed).
 - New host test environment: `pio test -e native` runs unit tests on the development machine.
+- Host tests cover the RAM test algorithms and the detection probes. They run against a
+  model of the Model I's memory (7-bit video RAM, ROM, RAM size, repeating and absent memory,
+  injected chip faults), and `scripts/emu_facts.py` checks that model's rules against the
+  emulator.
+- The IC name tables of the RAM tests are stored in flash; they occupied static RAM.
 - Warnings in the project's own sources are errors. The remaining exceptions are listed in
   `platformio.ini` with the unfinished code each belongs to.
 - `scripts/size_check.sh` fails the build when flash or static RAM pass their budget; the

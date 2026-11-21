@@ -208,11 +208,24 @@ struct UnifiedCrosstalkResult {
   // Bits 36-63: Reserved for future expansion
 };
 
+// Three outcomes:
+//   FAIL          hasIssues
+//   INCONCLUSIVE  !hasIssues && !testCompleted  (nobody pressed RESET in time)
+//   PASS          !hasIssues && testCompleted
 struct ResetButtonTestResult {
-  bool signalActive;   // Whether RST signal went active-low when pressed
-  bool testCompleted;  // Whether the test completed (not timed out)
-  bool hasIssues;      // Overall test result (false = pass, true = fail/inconclusive)
+  bool signalActive;   // A press was seen and SYS_RES* was still LOW 100 ms later
+  bool testCompleted;  // SYS_RES* went LOW on the press and HIGH on release
+  bool hasIssues;      // SYS_RES* LOW from the start, or never released
 };
+
+// How many lines a stuck mask names.
+static uint8_t lineCount(uint16_t mask) {
+  uint8_t count = 0;
+  for (; mask != 0; mask >>= 1) {
+    count += (uint8_t)(mask & 1);
+  }
+  return count;
+}
 
 static DataBusVerificationResult verifyDataBus() {
   uint8_t stuckHigh = 0;
@@ -711,7 +724,7 @@ ResetButtonTestResult DiagnosticConsole::verifyResetButton() {
   ResetButtonTestResult result;
   result.signalActive = false;
   result.testCompleted = false;
-  result.hasIssues = false;  // Default to inconclusive
+  result.hasIssues = false;  // No fault seen yet; testCompleted false keeps it inconclusive
 
   // SYS_RES is read-only, so we just monitor it
   delay(SETTLE_DELAY);
@@ -743,9 +756,9 @@ ResetButtonTestResult DiagnosticConsole::verifyResetButton() {
     if (!buttonReleased) {
       // Signal stuck low after 5 seconds - this is the failure case
       setTextColor(0xF800, 0x0000);  // Red
-      println(F("ERROR: SYS_RES signal stuck LOW!"));
-      println(F("Reset signal is permanently active."));
-      println(F("Check hardware connections."));
+      println(F("ERROR: SYS_RES* stayed LOW"));
+      println(F("for 5 seconds. RESET is held,"));
+      println(F("or its switch/line is stuck."));
       result.hasIssues = true;
       return result;
     }
@@ -756,8 +769,8 @@ ResetButtonTestResult DiagnosticConsole::verifyResetButton() {
   // Prompt user to press reset button
   setTextColor(0x07FF, 0x0000);  // Cyan
   println();
-  println(F("Please press and hold the RESET"));
-  println(F("button on the TRS-80 Model 1..."));
+  println(F("Press and release RESET on"));
+  println(F("the TRS-80 Model I..."));
   println();
   setTextColor(0xFFE0, 0x0000);  // Yellow
   println(F("Waiting for reset button press"));
@@ -813,8 +826,8 @@ ResetButtonTestResult DiagnosticConsole::verifyResetButton() {
         // fall through with testCompleted false and hasIssues false, which is
         // indistinguishable from no press at all.
         setTextColor(0xF800, 0x0000);  // Red
-        println(F("ERROR: Reset button never released."));
-        println(F("Button or SYS_RES may be stuck."));
+        println(F("ERROR: RESET was not released"));
+        println(F("within 5 seconds."));
         result.hasIssues = true;
       }
       break;
@@ -836,6 +849,21 @@ ResetButtonTestResult DiagnosticConsole::verifyResetButton() {
 }
 
 void DiagnosticConsole::_executeOnce() {
+  // The end of both abort messages. After an abort the next screen is the
+  // main menu (see actionTaken), where the diagnostic can be run again.
+  auto printAbortTail = [this]() {
+    println();
+    setTextColor(0xF800, 0x0000);  // Red
+    println(F("*** BUS TESTS ABORTED ***"));
+    setTextColor(0xFFFF, 0x0000);  // White
+    println(F("Fix, then run Bus Diagnostic"));
+    println(F("from the main menu."));
+    println();
+    setTextColor(0xFFE0, 0x0000);  // Yellow
+    println(F("Press any button for the"));
+    println(F("main menu."));
+  };
+
   cls();
   setTextSize(1);
   setTextColor(0xFFFF, 0x0000);  // White
@@ -869,27 +897,17 @@ void DiagnosticConsole::_executeOnce() {
     M1Shield.setLEDColor(COLOR_RED);  // Critical failure
     setTextColor(0xF800, 0x0000);     // Red
     println(F(" FAILED"));
-    println(F("ERROR: TEST signal already"));
-    println(F("active! Cannot proceed with"));
-    println(F("bus testing. The TEST signal"));
-    println(F("should be inactive (HIGH) when"));
-    println(F("not in use. This indicates a"));
-    println(F("hardware fault or another"));
-    println(F("process controlling the bus."));
+    println(F("ABORTED: TEST* reads LOW"));
+    println(F("before the harness drives it."));
+    println(F("The bus cannot be taken."));
     println();
     setTextColor(0xFFFF, 0x0000);  // White
-    println(F("Possible causes:"));
-    println(F("- Short circuit on TEST line"));
-    println(F("- Z80 BUSREQ stuck active"));
-    println(F("- Hardware fault"));
-    println(F("- Another test in progress"));
-    println();
-    setTextColor(0xF800, 0x0000);  // Red
-    println(F("*** BUS TESTS ABORTED ***"));
-    println(F("Fix hardware before retrying"));
-    println();
-    setTextColor(0xFFE0, 0x0000);  // Yellow
-    println(F("Press any key to continue"));
+    println(F("Is the Model I on and the"));
+    println(F("connector seated?"));
+    println(F("Other causes:"));
+    println(F("- Expansion device holds TEST*"));
+    println(F("- TEST* shorted to GND"));
+    printAbortTail();
 
     // Return instead of spinning in `while (true)`. That loop never called
     // M1Shield.loop(), so buttons were dead and only a power cycle got out of
@@ -915,7 +933,10 @@ void DiagnosticConsole::_executeOnce() {
   Model1LowLevel::writeTEST(LOW);  // Activate TEST signal (active low - BUSREQ)
   delay(SETTLE_DELAY);
 
-  // Verify TEST signal activation with multiple confirmations
+  // Read the pin back. This is the harness reading its own output: it shows
+  // that the pin went LOW, which a short to +5 V or a dead pin would prevent.
+  // It cannot show that the line reaches the Z80 or that the Z80 let go of
+  // the bus (BUSACK is not on the connector), and the text does not claim so.
   bool testActivated = false;
   uint16_t activationConfirms = 0;
   for (uint16_t i = 0; i < CONFIRM_LOOPS; i++) {
@@ -933,25 +954,14 @@ void DiagnosticConsole::_executeOnce() {
     M1Shield.setLEDColor(COLOR_RED);  // Critical failure
     setTextColor(0xF800, 0x0000);     // Red
     println(F(" FAILED"));
-    println(F("ERROR: Cannot activate TEST"));
-    println(F("signal (BUSREQ). Bus access"));
-    println(F("not available. TEST signal"));
-    println(F("is not responding to control"));
-    println(F("commands."));
+    println(F("ABORTED: the TEST* pin does"));
+    println(F("not read LOW when driven LOW."));
     println();
     setTextColor(0xFFFF, 0x0000);  // White
     println(F("Possible causes:"));
-    println(F("- Disconnected TEST line"));
-    println(F("- Z80 BUSREQ not connected"));
-    println(F("- GPIO pin fault"));
-    println(F("- Hardware damage"));
-    println();
-    setTextColor(0xF800, 0x0000);  // Red
-    println(F("*** BUS TESTS ABORTED ***"));
-    println(F("Fix hardware before retrying"));
-    println();
-    setTextColor(0xFFE0, 0x0000);  // Yellow
-    println(F("Press any key to continue"));
+    println(F("- TEST* shorted to +5V"));
+    println(F("- Mega pin 47 or shield trace"));
+    printAbortTail();
 
     // See the note on the previous abort path. This one additionally has to
     // release TEST: it is reached with the pin driven LOW (BUSREQ asserted),
@@ -962,7 +972,7 @@ void DiagnosticConsole::_executeOnce() {
     Model1LowLevel::configWriteTEST(INPUT);
     return;
   }
-  println(F(" OK (active)"));
+  println(F(" OK (pin LOW)"));
   setProgressValue(5);
   M1Shield.setLEDColor(COLOR_CYAN);  // Test in progress
 
@@ -1284,28 +1294,42 @@ void DiagnosticConsole::_executeOnce() {
 
   setTextColor(0xFFFF, 0x0000);  // White
   println(F("Reset Button Test:"));
-  if (resetResult.hasIssues) {
-    // Only real hardware issue: signal stuck low
+  if (resetResult.hasIssues && resetResult.signalActive) {
+    // The press was seen, the release was not.
     setTextColor(0xF800, 0x0000);  // Red
-    println(F("  FAIL (signal stuck)"));
+    println(F("  FAIL (not released)"));
     setTextColor(0xFFFF, 0x0000);
-    println(F("  SYS_RES signal stuck LOW."));
-    println(F("  Reset circuit malfunction."));
+    println(F("  RESET held over 5 s, or"));
+    println(F("  SYS_RES* is stuck. Re-run"));
+    println(F("  and release promptly."));
+  } else if (resetResult.hasIssues) {
+    // SYS_RES* was LOW before the prompt and stayed LOW.
+    setTextColor(0xF800, 0x0000);  // Red
+    println(F("  FAIL (SYS_RES* LOW)"));
+    setTextColor(0xFFFF, 0x0000);
+    println(F("  SYS_RES* was LOW before the"));
+    println(F("  prompt and stayed LOW 5 s."));
   } else if (!resetResult.testCompleted) {
     // Inconclusive: timeout, but not a hardware issue
     setTextColor(0xFFE0, 0x0000);  // Yellow
     println(F("  INCONCLUSIVE (timeout)"));
     setTextColor(0xFFFF, 0x0000);
-    println(F("  User did not press reset"));
-    println(F("  button within 5 seconds."));
+    println(F("  RESET was not pressed"));
+    println(F("  within 5 seconds."));
   } else {
     // Test completed successfully
     setTextColor(0x07E0, 0x0000);  // Green
     println(F("  PASS"));
     setTextColor(0xFFFF, 0x0000);
-    println(F("  Reset button works correctly."));
-    println(F("  SYS_RES signal detected."));
+    println(F("  SYS_RES* went LOW on the"));
+    println(F("  press, HIGH on release."));
   }
+
+  // What this run did not check, so that a PASS is not read as more than it is.
+  setTextColor(0xFFFF, 0x0000);  // White
+  println(F("Not checked:"));
+  println(F("  Crosstalk (test disabled)"));
+  println(F("  TEST* release (not verified)"));
 
   // Overall summary
   println();
@@ -1333,29 +1357,42 @@ void DiagnosticConsole::_executeOnce() {
     setTextColor(0x07E0, 0x0000);       // Green
     println(F("=== OVERALL: PASS ==="));
     setTextColor(0xFFFF, 0x0000);
-    println(F("All bus tests completed"));
-    println(F("successfully. Hardware"));
-    println(F("appears to be functioning"));
-    println(F("correctly."));
+    println(F("No faults in the data,"));
+    println(F("address, control and reset"));
+    println(F("checks."));
   } else if (overall == TestOutcome::INCONCLUSIVE) {
     M1Shield.setLEDColor(COLOR_YELLOW);  // Amber: not verified either way
     setTextColor(0xFFE0, 0x0000);        // Yellow
-    print(F("=== OVERALL: PASS ("));
-    print(inconclusiveCount);
-    println(F(" INCONCLUSIVE) ==="));
+    println(F("=== OVERALL: INCONCLUSIVE ==="));
     setTextColor(0xFFFF, 0x0000);
-    println(F("No faults found, but not"));
-    println(F("every test reached a verdict."));
+    println(F("No faults found;"));
+    print(inconclusiveCount);
+    println(inconclusiveCount == 1 ? F(" check inconclusive.") : F(" checks inconclusive."));
     println(F("See the INCONCLUSIVE entries"));
-    println(F("above and re-run them."));
+    println(F("above. To re-run: Bus"));
+    println(F("Diagnostic in the main menu."));
   } else {
     M1Shield.setLEDColor(COLOR_RED);  // Real fault
     setTextColor(0xF800, 0x0000);     // Red
-    println(F("=== OVERALL: ISSUES FOUND ==="));
+    println(F("=== OVERALL: FAIL ==="));
     setTextColor(0xFFFF, 0x0000);
-    println(F("One or more tests failed."));
-    println(F("Check connections and"));
-    println(F("hardware for problems."));
+    // The next step depends on how much is wrong: one line points at that
+    // line, several at something they share.
+    const uint8_t stuckLines =
+        (uint8_t)(lineCount(dataResult.stuckHigh | dataResult.stuckLow) +
+                  lineCount(addrResult.stuckHigh | addrResult.stuckLow) +
+                  lineCount(controlResult.stuckHigh | controlResult.stuckLow));
+    if (stuckLines > 1) {
+      println(F("Several lines are stuck."));
+      println(F("Is the Model I on and the"));
+      println(F("connector seated? Then check"));
+      println(F("the cable and the shield."));
+    } else if (stuckLines == 1) {
+      println(F("One line is stuck. Check its"));
+      println(F("buffer and trace (see above)."));
+    } else {
+      println(F("See Reset Button Test above."));
+    }
   }
   println();
 
@@ -1372,6 +1409,13 @@ void DiagnosticConsole::_executeOnce() {
   println(F("Press any key to continue to"));
   println(F("hardware detection."));
   println();
+
+  // A FAIL stays on screen until the operator has seen it. PASS and
+  // INCONCLUSIVE move on by themselves: an unattended boot is normally
+  // inconclusive, because nobody pressed RESET.
+  if (overall == TestOutcome::FAIL) {
+    return;
+  }
 
   // Use notification instead of manual println for auto-forward message
   notifyF(F("Auto-forward in 5 seconds"), BOOT_AUTO_FORWARD_MS);
