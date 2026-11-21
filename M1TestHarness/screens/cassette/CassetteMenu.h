@@ -3,6 +3,16 @@
 
 #include <MenuScreen.h>
 
+// The Cassette menu: the cassette tests, the song player, and a row that
+// switches the motor relay.
+//
+// What it does to the Model I. The relay is bit 2 of port 0xFF: each change
+// takes the bus for one port write. The port cannot be read back for that
+// bit, so the value shown is what this menu wrote last. On the way out to
+// the main menu a relay that is on is switched off.
+//
+// The cassette tests are offered only in a build with HARNESS_EXPERIMENTAL
+// (config.h); otherwise the row shows "WIP" and cannot be opened.
 class CassetteMenu : public MenuScreen {
  public:
   CassetteMenu();

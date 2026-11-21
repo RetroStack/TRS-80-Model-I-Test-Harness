@@ -3,6 +3,14 @@
 
 #include <MenuScreen.h>
 
+// The Advanced menu: the oscilloscope and the signal generator, the two
+// tools that work on the bus pins directly.
+//
+// What it does to the Model I. Opening this menu stops the library and hands
+// the pins to AdvancedSignalController; from then on they are what the signal
+// generator sets, and they stay so while the operator moves between the two
+// tools. Leaving for the main menu releases every line and starts the library
+// again. Nothing is driven until the operator sets it.
 class AdvancedMenu : public MenuScreen {
  public:
   AdvancedMenu();

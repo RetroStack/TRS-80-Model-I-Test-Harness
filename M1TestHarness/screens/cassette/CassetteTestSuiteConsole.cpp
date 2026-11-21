@@ -75,8 +75,8 @@ Screen* CassetteTestSuiteConsole::actionTaken(ActionTaken action, int8_t offsetX
 }
 
 // The introduction, and nothing else: the screen then waits in the main loop
-// like every other. It used to wait here, in a loop of its own that polled
-// five of the buttons - not SELECT - and kept the library from running.
+// like every other, where every button is seen and the library keeps
+// running. A loop of its own here would have neither.
 void CassetteTestSuiteConsole::_executeOnce() {
   _showConnectionInstructions();
 }

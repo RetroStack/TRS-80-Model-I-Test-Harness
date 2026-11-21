@@ -7,6 +7,24 @@
 #include "../../KeyTestState.h"
 #include "../../Timing.h"
 
+// The keyboard test: every key of the Model I's keyboard, marked while it is
+// down and once it has been pressed, in the layout of the keyboard or as its
+// matrix of eight rows and eight columns (UP/DOWN switch between the two).
+//
+// The keyboard is memory to the Model I: row r is read at 0x3800 | (1 << r),
+// and a key that is down sets its column's bit. The test only reads.
+//
+// What it does to the Model I. It holds the bus from open() to close(), with
+// DRAM refresh running, and reads the eight rows ten times a second.
+// The machine's program is stopped for as long as the screen is open.
+//
+// What it shows beyond presses. Keys that are down when the screen opens are
+// marked as stuck: nobody is holding them yet. On leaving, the log lists the
+// keys that were never pressed and, when they share one, their row or
+// column (KeyTestState.h).
+//
+// The LED shows key activity here, not a result. RIGHT clears the progress,
+// and asks for a second press first.
 class KeyboardTester : public ContentScreen {
  public:
   enum DisplayMode {

@@ -16,8 +16,8 @@ CassetteMenu::CassetteMenu() : MenuScreen() {
   setMenuFooter(*this);
   setTitleF(F("Cassette"));
 
-  // Create menu items dynamically - they'll be copied by _setMenuItems and these will be freed
-  // automatically
+  // The labels stay in flash. setMenuItemsF() copies them to the heap, so
+  // this array may go out of scope.
   const __FlashStringHelper* menuItems[] = {F("Cass. Tests"), F("Song Player"), F("Motor Relay")};
   static_assert(countOf(menuItems) == ITEM_COUNT, "menu items and Item enum differ");
   setMenuItemsF(menuItems, countOf(menuItems));

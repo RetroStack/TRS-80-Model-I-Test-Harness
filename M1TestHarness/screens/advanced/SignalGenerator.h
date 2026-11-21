@@ -5,6 +5,23 @@
 
 #include "./AdvancedSignalController.h"
 
+// The signal generator: a menu in which each row sets what the harness puts
+// on a part of the Model I's bus - TEST*, a pattern on the address bus and
+// one on the data bus with their step rates, and a level on each of nine
+// control lines (floating, LOW or HIGH). The settings live in
+// AdvancedSignalController and stay in force in the oscilloscope.
+//
+// What it does to the Model I. Whatever the operator sets. With TEST* on, the
+// CPU is off the bus and DRAM is not refreshed: the machine's memory is lost.
+// WAIT* and INT* can be set without TEST*; they are requests to a running
+// CPU. The rows that would drive the bus need TEST* first and say so.
+//
+// What it guards (SignalRules.h). It asks for a second press before a
+// setting that makes the harness and the Model I drive the data bus against
+// each other, and before a write strobe is asserted. While WR* is asserted
+// the address counter does not enter 0x37E0-0x37FF, where a write is a
+// command to the floppy controller. Everything else is the operator's to
+// know.
 class SignalGenerator : public MenuScreen {
  public:
   SignalGenerator();
