@@ -367,6 +367,10 @@ void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLeng
   StatusLed::working();
   setInk(*this, Ink::TEXT);
 
+  // Before a wrong byte is counted against a chip: does this takeover read
+  // the ROM as the earlier ones did? Asked again when the passes are done.
+  bool busTrusted = busCanaryAgrees(_tag);
+
   // The per-bit totals are kept per bank in _bankTotals, filled in as the
   // algorithms report each wrong byte. Only the overall count is added up here.
   uint32_t totalErrorsOverall = 0;
@@ -388,6 +392,10 @@ void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLeng
       failed |= (RamTests::PassSet)1 << pass;
     }
     totalErrorsOverall += result.totalErrors;
+  }
+
+  if (!_stopRequested) {
+    busTrusted = busCanaryAgrees(_tag) && busTrusted;
   }
 
   // All reads and writes are done: give the bus back before the summary,
@@ -421,7 +429,10 @@ void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLeng
   }
   setProgressValue(100);
 
-  const TestOutcome outcome = outcomeOf(totalErrorsOverall != 0);
+  // A takeover that reads the ROM differently says nothing about the RAM,
+  // whether it found errors or none.
+  const TestOutcome outcome =
+      busTrusted ? outcomeOf(totalErrorsOverall != 0) : TestOutcome::INCONCLUSIVE;
   if (_runsWholeSuite()) {
     Globals.setLastOutcome(_area, outcome);
   }
@@ -493,6 +504,13 @@ void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLeng
   println(totalErrorsOverall);
   setInk(*this, Ink::TEXT);
 
+  if (!busTrusted) {
+    // In place of the advice on chips: the counts above are what was read,
+    // not what the chips are.
+    setInk(*this, Ink::WARN);
+    printWrapped(*this, busUnreliableText());
+    setInk(*this, Ink::TEXT);
+  }
   if (outcome == TestOutcome::FAIL) {
     // Where the first wrong read was: a count alone cannot tell one stuck
     // cell from a row of them.
@@ -543,7 +561,10 @@ void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLeng
   StatusLed::show(outcome);
 
   // The one line a captured log is searched for.
-  if (outcome == TestOutcome::PASS) {
+  if (outcome == TestOutcome::INCONCLUSIVE) {
+    Globals.logger.warnF(F("%S: RESULT INCONCLUSIVE errors=%lu ms=%lu, ROM canary"), _tag,
+                         (unsigned long)totalErrorsOverall, elapsedMs);
+  } else if (outcome == TestOutcome::PASS) {
     Globals.logger.infoF(F("%S: RESULT PASS errors=0 ms=%lu"), _tag, elapsedMs);
   } else {
     Globals.logger.errF(

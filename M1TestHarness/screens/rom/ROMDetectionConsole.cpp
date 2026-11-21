@@ -45,6 +45,10 @@ void ROMDetectionConsole::_executeOnce() {
   const ConsolePagingMode pagingAtEntry = getPagingMode();
   setPagingMode(PAGING_AUTO_CLEAR);
 
+  // Whether this takeover reads the start of the ROM as earlier ones did:
+  // for the text of a set that is not recognised, below.
+  const bool busTrusted = busCanaryAgrees(F("ROM detection"));
+
   // The checksum of each of the four ROM sockets, A to D, with the addresses
   // it covers: "ROM A 0000-0FFF: 0xAE5D". A line appears when its checksum is
   // there.
@@ -103,10 +107,14 @@ void ROMDetectionConsole::_executeOnce() {
     setInk(*this, Ink::WARN);
     println(F("not recognised"));
     setInk(*this, Ink::TEXT);
-    printWrapped(
-        *this,
-        F("Run this again: a takeover of the bus can go wrong. If the checksums repeat, the ROMs "
-          "are a version that is not in the table, or a ROM chip or an address line is at fault."));
+    if (!busTrusted) {
+      // It is known that this takeover went wrong, or the one before it.
+      printWrapped(*this, busUnreliableText());
+    } else {
+      printWrapped(*this, F("Run this again: a takeover of the bus can go wrong. If the checksums "
+                            "repeat, the ROMs are a version that is not in the table, or a ROM "
+                            "chip or an address line is at fault."));
+    }
   }
   StatusLed::show(outcome);
   Globals.setLastOutcome(TestArea::ROM, outcome);

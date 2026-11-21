@@ -3,6 +3,7 @@
 #include <ConsoleScreen.h>
 
 #include "./AutoForward.h"
+#include "./BusCanary.h"
 #include "./BusScope.h"
 #include "./ScreenFactory.h"
 #include "./Texts.h"
@@ -47,6 +48,38 @@ void announceAutoForward(ConsoleScreen& console) {
   } else {
     console.notifyF(notice, BOOT_AUTO_FORWARD_MS);
   }
+}
+
+namespace {
+
+// What the canary read at earlier takeovers. One for the session: it is the
+// machine that is compared with itself.
+BusCanary::Known busCanaryKnown = {false, 0};
+
+struct CanaryIo {
+  uint8_t read(uint16_t address) {
+    return Model1.readMemory(address);
+  }
+};
+
+}  // namespace
+
+bool busCanaryAgrees(const __FlashStringHelper* who) {
+  CanaryIo io;
+  const uint16_t before = busCanaryKnown.signature;
+  const BusCanary::Verdict verdict = BusCanary::check(io, busCanaryKnown);
+  if (verdict == BusCanary::Verdict::UNSTABLE) {
+    Globals.logger.warnF(F("Bus: ROM canary unstable (%S), two readings differ"), who);
+  } else if (verdict == BusCanary::Verdict::CHANGED) {
+    Globals.logger.warnF(F("Bus: ROM canary changed (%S), was %04X"), who, before);
+  }
+  return BusCanary::trustworthy(verdict);
+}
+
+const __FlashStringHelper* busUnreliableText() {
+  return F(
+      "The ROM read differently than before: the bus is not reliable right now. Run this "
+      "again; if it repeats, run Bus Check.");
 }
 
 const __FlashStringHelper* powerCycleNotice() {

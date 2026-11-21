@@ -126,6 +126,27 @@ results mean anything.
 A canary-only pass therefore means "the bytes I checked survived", not "the machine is
 healthy". Route that to `INCONCLUSIVE` rather than silently retrying into a `PASS`.
 
+### What is built
+
+A first slice of the canary, without retries and without the liveness check
+(`BusCanary.h`, `busCanaryAgrees()`):
+
+- The DRAM and VRAM tests ask it after taking the bus and again when their passes are done;
+  ROM detection and hardware detection ask it once. The other takeovers - viewers, mirror,
+  menus - do not.
+- It reads `0x0000`-`0x00FF` twice and compares a CRC-16 of the bytes, not their sum: a sum
+  is the same when two bytes change places or when a data line reads inverted in every byte.
+- Two readings that differ are `UNSTABLE`. A steady reading that is not what an earlier
+  takeover read is `CHANGED`; it then becomes what the next takeover is compared with,
+  because which of the two was the bad one cannot be known. One value in every byte with
+  nothing known from before is `NO_ROM`: no ROM answers, which says nothing about the
+  takeover.
+- A RAM test whose takeover is `UNSTABLE` or `CHANGED` ends `INCONCLUSIVE`, with its counts
+  shown and the advice on chips replaced by "The ROM read differently than before". Hardware
+  detection is then not complete. ROM detection keeps its verdicts and says the same in
+  place of its general advice.
+- It cannot tell a good ROM from one that is wrong the same way every time.
+
 ## Accounting
 
 The run report must carry, alongside the results themselves:

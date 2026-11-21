@@ -23,6 +23,7 @@ const uint16_t ASSUMED_DRAM_KB = 16;
 
 HardwareDetectionConsole::HardwareDetectionConsole() : ConsoleScreen() {
   _probed = false;
+  _busTrusted = true;
   _dramAssumed = false;
   _dram = Detection::DramSize();
   _lowerCase = Detection::LowerCaseProbe();
@@ -52,6 +53,7 @@ void HardwareDetectionConsole::_executeOnce() {
   BusScope bus;
   _probed = bus.acquire(F("hardware detection"));
   if (_probed) {
+    _busTrusted = busCanaryAgrees(F("hardware detection"));
     _detectLowerCaseMod();
     _detectDRAMSize();
     // While the bus is held anyway: which ROMs these are, and the video mode.
@@ -69,8 +71,9 @@ void HardwareDetectionConsole::_executeOnce() {
 
   // Green only when every probe gave an answer; yellow when something could
   // not be determined and the screen says so.
-  const bool complete =
-      _probed && _lowerCase.verdict != Detection::LowerCase::Inconclusive && _dram.sizeKB != 0;
+  const bool complete = _probed && _busTrusted &&
+                        _lowerCase.verdict != Detection::LowerCase::Inconclusive &&
+                        _dram.sizeKB != 0;
   StatusLed::show(complete ? TestOutcome::PASS : TestOutcome::INCONCLUSIVE);
   Globals.setLastOutcome(TestArea::DETECTION,
                          complete ? TestOutcome::PASS : TestOutcome::INCONCLUSIVE);
@@ -246,6 +249,13 @@ void HardwareDetectionConsole::_displayResults() {
     print(F("Char Mode: "));
     setInk(*this, Ink::VALUE);
     println(_is64Characters ? F("64") : F("32"));
+
+    if (!_busTrusted) {
+      // What was found is shown and stored as found; that it may be wrong is
+      // said, and the result is not a pass.
+      setInk(*this, Ink::WARN);
+      printWrapped(*this, busUnreliableText());
+    }
   }
 
   // Configured size can differ from detected once the operator overrides it

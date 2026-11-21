@@ -46,6 +46,15 @@ void reportBusRefused(const __FlashStringHelper* who);
 // What a screen shows instead of a result when acquire() was refused.
 const __FlashStringHelper* busRefusedText();
 
+// The takeover canary (BusCanary.h), for a test that holds the bus and is
+// about to blame chips for what it reads: whether the start of the ROM reads
+// as it did at earlier takeovers. False means that what this takeover reads
+// cannot be trusted; one warning in the log says why. `who` names the caller
+// there. About eight milliseconds.
+bool busCanaryAgrees(const __FlashStringHelper* who);
+// What a screen shows with its result when the canary did not agree.
+const __FlashStringHelper* busUnreliableText();
+
 class BusScope {
  public:
   BusScope() : _held(false) {}

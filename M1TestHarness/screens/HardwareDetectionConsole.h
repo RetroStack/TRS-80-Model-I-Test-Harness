@@ -25,6 +25,7 @@ class HardwareDetectionConsole : public ConsoleScreen {
 
   // What this run found, for _displayResults().
   bool _probed;       // the bus was available and the probes ran
+  bool _busTrusted;   // the takeover read the ROM as earlier ones did (BusCanary.h)
   bool _dramAssumed;  // no DRAM answered; the configured size is an assumption
   Detection::DramSize _dram;
   Detection::LowerCaseProbe _lowerCase;
