@@ -53,7 +53,8 @@ Started in the code and not complete. These are to be finished, not removed.
       detection used to "detect" it by resetting the setting to Unknown; it now leaves the
       setting alone and shows it as manual.)
 - [ ] **Joystick input.** Screens handle joystick actions; `setup()` never enables it.
-- [ ] **Help.** There is no help text on the device.
+- [x] **Help.** Main menu > Help: six pages on the buttons, start-up, the tests, the LED,
+      reports and what to do when nothing passes.
 
 ## Not ported from the serial tool
 

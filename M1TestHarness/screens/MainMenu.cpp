@@ -13,16 +13,19 @@
 #include "./board/BoardRevisionMenu.h"
 #include "./cassette/CassetteMenu.h"
 #include "./dram/DRAMMenu.h"
+#include "./help/HelpConsole.h"
 #include "./keyboard/KeyboardTester.h"
 #include "./rom/ROMMenu.h"
+#include "./shield/ShieldTestConsole.h"
 #include "./video/VideoMenu.h"
 
 MainMenu::MainMenu() {
   setMenuFooter(*this, false);  // nothing is above the main menu
   setTitleF(F("Main Menu"));
-  const __FlashStringHelper* menuItems[] = {
-      F("Board Rev"), F("Bus Check"), F("HW Detection"), F("DRAM"),     F("ROM"),
-      F("Cassette"),  F("Video"),     F("Keyboard"),     F("Advanced"), F("About")};
+  const __FlashStringHelper* menuItems[] = {F("Board Rev"), F("Bus Check"),   F("HW Detection"),
+                                            F("DRAM"),      F("ROM"),         F("Cassette"),
+                                            F("Video"),     F("Keyboard"),    F("Advanced"),
+                                            F("About"),     F("Shield Test"), F("Help")};
   static_assert(countOf(menuItems) == ITEM_COUNT, "menu items and Item enum differ");
   setMenuItemsF(menuItems, countOf(menuItems));
   _setSelectedMenuItemIndex(Globals.getMenuItem(MenuId::MAIN));  // where it was left
@@ -62,6 +65,12 @@ Screen* MainMenu::_getSelectedMenuItemScreen(int index) {
 
     case ITEM_ABOUT:  // About
       return makeScreen<AboutConsole>();
+
+    case ITEM_SHIELD_TEST:  // the harness's own buttons and LED
+      return makeScreen<ShieldTestConsole>();
+
+    case ITEM_HELP:
+      return makeScreen<HelpConsole>();
 
     default:
       // No action for invalid index

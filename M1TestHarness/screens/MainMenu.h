@@ -24,6 +24,8 @@ class MainMenu : public MenuScreen {
     ITEM_KEYBOARD,
     ITEM_ADVANCED,
     ITEM_ABOUT,
+    ITEM_SHIELD_TEST,
+    ITEM_HELP,
     ITEM_COUNT
   };
 };

@@ -186,7 +186,7 @@ pixels to the character, and 16 is what a 240-pixel panel shows beside the selec
 
 | Menu | Rows |
 | --- | --- |
-| Main Menu | Board Rev, Bus Check, HW Detection, DRAM, ROM, Cassette, Video, Keyboard, Advanced, About |
+| Main Menu | Board Rev, Bus Check, HW Detection, DRAM, ROM, Cassette, Video, Keyboard, Advanced, About, Shield Test, Help |
 | DRAM | DRAM Size (setting), DRAM Viewer, DRAM Tests, DRAM Single |
 | ROM | ROM Detection, ROM Viewer, ROM Dump |
 | Cassette | Cass. Tests, Song Player, Motor Relay (setting) |
@@ -280,6 +280,7 @@ Every line starts with the area it comes from:
 | `Cassette` | The cassette menu, songs, the cassette tests |
 | `SigGen`, `Scope` | The signal generator and the oscilloscope |
 | `Report` | The system report that About sends |
+| `Shield` | The shield test: which buttons were seen |
 | `UI` | The harness itself: a screen that could not be created |
 
 The tag is written out in the format string. The library's own lines carry its tags

@@ -1,0 +1,154 @@
+#include "./ShieldTestConsole.h"
+
+#include <Arduino.h>
+#include <M1Shield.h>
+
+#include "../../ConsoleStyle.h"
+#include "../../CountOf.h"
+#include "../../ScreenFactory.h"
+#include "../../ShieldButtons.h"
+#include "../../StatusLed.h"
+#include "../../Texts.h"
+#include "../../config.h"
+#include "../../globals.h"
+#include "../MainMenu.h"
+
+namespace {
+
+// How long the LED shows each of its colours.
+constexpr unsigned long SHIELD_LED_COLOR_MS = 1000;
+
+// The joystick button, beside the direction in ShieldTestConsole::_joystick.
+constexpr uint8_t SHIELD_JOYSTICK_PRESSED = 0x80;
+
+// The directions, by JoystickDirection.
+const char SHIELD_JOYSTICK_DIRECTIONS[][11] PROGMEM = {
+    "centre", "left", "right", "up", "down", "up-left", "up-right", "down-left", "down-right",
+};
+
+}  // namespace
+
+ShieldTestConsole::ShieldTestConsole() : ConsoleScreen() {
+  setTitleF(F("Shield Test"));
+  _joystick = 0;
+  _color = 0;
+  _colorAt = 0;
+
+  const __FlashStringHelper* buttons[] = {F("M twice:Back")};
+  setButtonItemsF(buttons, countOf(buttons));
+}
+
+void ShieldTestConsole::_executeOnce() {
+  _colorAt = millis();
+  StatusLed::showTestColor(_color);
+  _show();
+}
+
+void ShieldTestConsole::loop() {
+  ConsoleScreen::loop();
+
+  // The levels of the buttons, as they are now.
+  uint8_t down = 0;
+  down |= M1Shield.isMenuPressed() ? (uint8_t)(1 << ShieldButtons::MENU) : 0;
+  down |= M1Shield.isSelectPressed() ? (uint8_t)(1 << ShieldButtons::SELECT) : 0;
+  down |= M1Shield.isUpPressed() ? (uint8_t)(1 << ShieldButtons::UP) : 0;
+  down |= M1Shield.isDownPressed() ? (uint8_t)(1 << ShieldButtons::DOWN) : 0;
+  down |= M1Shield.isLeftPressed() ? (uint8_t)(1 << ShieldButtons::LEFT) : 0;
+  down |= M1Shield.isRightPressed() ? (uint8_t)(1 << ShieldButtons::RIGHT) : 0;
+  bool changed = ShieldButtons::update(_buttons, down);
+
+  // Without a joystick its inputs float: they are read only in a build that
+  // says one is fitted.
+  if (HARNESS_ENABLE_JOYSTICK != 0) {
+    const uint8_t joystick =
+        (uint8_t)((uint8_t)M1Shield.getJoystickDirection() |
+                  (M1Shield.isJoystickPressed() ? SHIELD_JOYSTICK_PRESSED : 0));
+    changed = changed || joystick != _joystick;
+    _joystick = joystick;
+  }
+
+  // The screen is drawn again only when what it shows has changed.
+  if (changed) {
+    _show();
+  }
+
+  const unsigned long now = millis();
+  if (now - _colorAt >= SHIELD_LED_COLOR_MS) {
+    _colorAt = now;
+    _color = (uint8_t)((_color + 1) % StatusLed::TEST_COLOR_COUNT);
+    StatusLed::showTestColor(_color);
+  }
+}
+
+void ShieldTestConsole::_show() {
+  cls();
+  char names[ShieldButtons::NAMES_SIZE];
+
+  // A panel with six lines has room for the readings only.
+  setInk(*this, Ink::TEXT);
+  if (!isSmallDisplay()) {
+    printWrapped(*this, F("Press every button. Each is shown while it is down."));
+    println();
+  }
+
+  print(F("Down: "));
+  ShieldButtons::formatNames(_buttons.down, names);
+  setInk(*this, Ink::VALUE);
+  println(names);
+
+  setInk(*this, Ink::TEXT);
+  print(F("Seen: "));
+  print(ShieldButtons::count(_buttons.seen));
+  print(F(" of "));
+  println(ShieldButtons::COUNT);
+
+  if (ShieldButtons::allSeen(_buttons)) {
+    setInk(*this, Ink::PASS);
+    println(F("All six buttons seen."));
+  } else {
+    setInk(*this, Ink::WARN);
+    print(F("Not yet: "));
+    ShieldButtons::formatNames(ShieldButtons::missing(_buttons), names);
+    println(names);
+  }
+
+  setInk(*this, Ink::TEXT);
+  if (HARNESS_ENABLE_JOYSTICK != 0) {
+    print(F("Joystick: "));
+    print((const __FlashStringHelper*)
+              SHIELD_JOYSTICK_DIRECTIONS[_joystick & (uint8_t)~SHIELD_JOYSTICK_PRESSED]);
+    println((_joystick & SHIELD_JOYSTICK_PRESSED) != 0 ? F(", pressed") : F(""));
+  }
+  if (!isSmallDisplay()) {
+    println();
+    printWrapped(*this, F("LED: red, green, blue, yellow, magenta, cyan, white - a second each."));
+  }
+
+  setInk(*this, Ink::PROMPT);
+  println(F("MENU twice: back."));
+  setInk(*this, Ink::TEXT);
+}
+
+Screen* ShieldTestConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
+  // The first press of MENU is the test of that button.
+  if ((action & BUTTON_MENU) && ShieldButtons::menuLeaves(_buttons)) {
+    return makeScreen<MainMenu>();
+  }
+  return nullptr;
+}
+
+void ShieldTestConsole::close() {
+  // What a report about a button that does not work needs.
+  if (ShieldButtons::allSeen(_buttons)) {
+    Globals.logger.infoF(F("Shield: buttons seen=%u of %u"), ShieldButtons::COUNT,
+                         ShieldButtons::COUNT);
+  } else {
+    char names[ShieldButtons::NAMES_SIZE];
+    ShieldButtons::formatNames(ShieldButtons::missing(_buttons), names);
+    Globals.logger.warnF(F("Shield: buttons seen=%u of %u, not seen: %s"),
+                         ShieldButtons::count(_buttons.seen), ShieldButtons::COUNT, names);
+  }
+
+  StatusLed::off();
+  ConsoleScreen::close();
+}

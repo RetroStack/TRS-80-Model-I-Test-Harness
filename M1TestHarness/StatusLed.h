@@ -13,8 +13,9 @@
 // result stays lit for as long as the screen that produced it is open and
 // never carries over into the next screen.
 //
-// One screen uses the LED differently while it is open: the keyboard tester
-// shows key activity with it (KeyboardTester.cpp).
+// Two screens use the LED differently while they are open: the keyboard
+// tester shows key activity with it (KeyboardTester.cpp), and the shield
+// test shows the LED itself, every colour in turn (showTestColor()).
 //
 // Only the LEDColor overload of setLEDColor() is used: the overload that
 // takes channel values can reprogram the DRAM refresh timer
@@ -39,6 +40,16 @@ inline void attention() {
 // Nothing to report. Called from close() by every screen that uses the LED.
 inline void off() {
   M1Shield.setLEDColor(COLOR_OFF);
+}
+
+// The LED itself under test (the shield test): its seven colours in turn,
+// so that each of its three channels is seen alone and together. Red, green,
+// blue, yellow, magenta, cyan, white - the order of the library's LEDColor
+// after COLOR_OFF.
+const uint8_t TEST_COLOR_COUNT = 7;
+inline void showTestColor(uint8_t index) {
+  static_assert(COLOR_WHITE - COLOR_RED + 1 == TEST_COLOR_COUNT, "the colours after COLOR_OFF");
+  M1Shield.setLEDColor((LEDColor)(COLOR_RED + index % TEST_COLOR_COUNT));
 }
 
 // The result of a test: green for PASS, red for FAIL, yellow for

@@ -46,6 +46,7 @@
 #include "./screens/dram/DRAMTestSuiteConsole.cpp"
 
 // Keyboard
+#include "./screens/help/HelpConsole.cpp"
 #include "./screens/keyboard/KeyboardTester.cpp"
 
 // ROM
@@ -54,6 +55,7 @@
 #include "./screens/rom/ROMMenu.cpp"
 
 // Video
+#include "./screens/shield/ShieldTestConsole.cpp"
 #include "./screens/video/M1Terminal.cpp"
 #include "./screens/video/VRAMTestSuiteConsole.cpp"
 #include "./screens/video/VideoMenu.cpp"
