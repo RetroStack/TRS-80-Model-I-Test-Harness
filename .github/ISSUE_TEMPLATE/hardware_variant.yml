@@ -1,0 +1,33 @@
+name: Board or hardware variant
+description: A main board, Expansion Interface or modification the harness does not know
+labels: [hardware]
+body:
+  - type: input
+    id: board
+    attributes:
+      label: The board
+      description: Main board or Expansion Interface, revision, country, what is printed on it
+    validations:
+      required: true
+  - type: textarea
+    id: differs
+    attributes:
+      label: What differs from what the harness assumes
+      description: >
+        For example the IC that holds each data bit of the DRAM or the video RAM (bit 0
+        first), or how many bits of video RAM the board stores.
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Where this is from
+      description: A schematic (with its source), the board in front of you, a measurement
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: System report, if the harness runs on this board
+      description: About, RIGHT, with a serial terminal at 115200 baud.
+      render: text

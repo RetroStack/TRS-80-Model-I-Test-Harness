@@ -1,0 +1,40 @@
+name: ROM set not recognised
+description: ROM Detection says "not recognised" for a machine whose ROMs you believe are good
+labels: [rom]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Run ROM Detection twice first. If the four checksums differ between the runs, the
+        bus was not read reliably and this is a bug report, not an unknown ROM.
+  - type: textarea
+    id: checksums
+    attributes:
+      label: 'The "ROM: RESULT" line of the serial log, from both runs'
+      description: It carries the four checksums, A to D.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: roms
+    attributes:
+      label: What the ROMs are
+      description: Level and version if known, part numbers on the chips, original or replacement
+      placeholder: Level II 1.3, 2364 + 2332
+    validations:
+      required: true
+  - type: input
+    id: machine
+    attributes:
+      label: The Model I
+      description: Board revision, country
+      placeholder: Rev G, US
+    validations:
+      required: true
+  - type: textarea
+    id: dump
+    attributes:
+      label: ROM dump (optional)
+      description: >
+        ROM > ROM Dump sends the four ROM areas to the serial port. Attach the captured text
+        as a file if you may share the ROM contents.

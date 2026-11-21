@@ -125,6 +125,22 @@ else
   echo "skip: clang-format $clang_format_version not found; formatting is checked in CI"
 fi
 
+# 8. The firmware's version and the top entry of the changelog are the same.
+#    A release is cut from that version (.github/workflows/release.yml).
+if version="$(sh scripts/version.sh 2>&1)"; then
+  pass "firmware and changelog agree on version $version"
+else
+  fail "$version"
+fi
+
+# 9. The release workflow builds against the same library commit as the rest.
+release_ref="$(sed -n 's|^ *M1_LIBRARY_REF: *\([0-9a-f]\{40\}\).*|\1|p' .github/workflows/release.yml | head -n 1)"
+if [ "$release_ref" != "$pio_ref" ]; then
+  fail "library pin differs: platformio.ini has $pio_ref, release.yml has ${release_ref:-none}"
+else
+  pass "the release workflow pins the same library commit"
+fi
+
 if [ "$failures" -gt 0 ]; then
   echo "$failures check(s) failed."
   exit 1
