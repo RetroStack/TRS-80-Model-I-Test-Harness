@@ -116,11 +116,64 @@ Results that were wrong, or said more than was measured.
     show fewer than 16 rows. Before the first read it says "Reading VRAM..." in the middle
     of its area; on small panels its "No Content" was drawn off-screen. OLED panels are
     updated once per pass over the screen instead of once per character.
-  - "Character Gen" switches between A and B (it stuck on B) and is still shown after
+  - "Char Gen" switches between A and B (it stuck on B) and is still shown after
     leaving and re-entering the menu.
-  - "Character Mode" switches from the mode the menu set last, not from a port read that
+  - "Char Mode" switches from the mode the menu set last, not from a port read that
     the library does not let settle, and logs what the port reads afterwards.
   - The "Frame" test screen has a visible right edge in 32-character mode.
+
+- **RAM tests** say what they found.
+  - The summary starts with `=== RESULT: PASS ===` or `=== RESULT: FAIL ===` and the range
+    that was tested. Pass or fail used to be the colour of a digit under "--- Summary ---".
+  - Every pass ends with its own result on its line: `March C- ...... FAIL (12)`.
+  - A FAIL shows where the first wrong read was (`First: 4A31 exp 0xFF wrong bits 0x08`) and
+    says where to look: the ICs with a count, or - when every bit of a bank has errors -
+    power and connector first, then the lines all eight chips share.
+  - "Total Errors" is "Wrong reads": one bad cell is counted in most of the 19 passes, and
+    the old name read like a number of faults.
+  - The DRAM tests warn when more memory is configured than was detected.
+- **ROM detection.** A set of ROMs that is not in the table was a red "Unknown". It is "not
+  recognised", yellow, with what to do next: a ROM version the table lacks reads the same
+  way as a faulty set. A ROM area in which every address reads the same value is told apart
+  from that: "no ROM answers", check power and connector. Checksums have four digits
+  (`0x0ABC` was shown as `ABC`).
+- **Menu footers** said "[M/<] Exit". LEFT does not leave a menu: it selects the marked
+  row, which in the signal generator's menu is TEST*. They say `M:Back  LT/RT:Select`.
+- **Prompts** ask for "any button". They asked for "any key" - the Model I's keyboard is
+  not read there - and one for MENU where every button works.
+
+### Changed
+
+What things are called on the display. `docs/conventions.md` has the rules.
+
+- **A screen has one name**, for its menu row and its title, short enough for the title of
+  a 240-pixel panel:
+
+  | Was | Is |
+  | --- | --- |
+  | Board Revision | Board Rev |
+  | Bus Diagnostic (title: Diagnostic) | Bus Check |
+  | Hardware Detection (title: Auto Detection) | HW Detection |
+  | Memory Size | DRAM Size |
+  | DRAM Test Suite, VRAM Test Suite | DRAM Tests, VRAM Tests |
+  | ROM Contents (title: ROM Viewer) | ROM Viewer |
+  | Test Suite (title: Cass. Tests) | Cass. Tests |
+  | Remote Control: Active / Inactive | Motor Relay: On / Off |
+  | Mirror (title: TRS-80 Terminal) | Screen Mirror |
+  | Character Mode: 64 chars / 32 chars | Char Mode: 64 / 32 |
+  | Character Gen: Gen A / Gen B | Char Gen: A / B |
+  | Lower-case Mod: Enabled / Disabled | Lowercase Mod: Yes / No |
+  | Signal Generator | Signal Gen |
+  | Graphical Test, Matrix Test | Keyboard, Key Matrix |
+
+- **"TRS-80 Model I" and "Test Harness"** everywhere; screens and log said "Model 1",
+  "MODEL 1", "M1" and "Testharness".
+- **Footers** use one form, `M:Back  RT:Reset  UP/DN:View`, and "Back" is the one word for
+  leaving a screen (it was Menu, Exit, Back and "[M] Exit"). The oscilloscope's hint for
+  LEFT follows what LEFT does: `LT:Pause` or `LT:Run`.
+- `<` marks the current choice in every list. A row that cannot be selected says why
+  (`Cass. Tests WIP`, `RD* needs TEST*`).
+- The video test screens say what the Model I's monitor should show.
 
 ### New
 
@@ -143,9 +196,22 @@ Results that were wrong, or said more than was measured.
 - **The keyboard test leaves a result in the serial log:** how many of the 52 keys were
   pressed, the keys that were not, by row, and - when they share one - the row or column to
   check ("check address line A3").
-- **`docs/conventions.md`**: how a screen is written - where it calls its base class, that it
-  draws from `loop()`, how button input is dispatched, class layout, names, folders and
-  formatting.
+- **The serial log is a record** (115200 baud). Every line starts with the area it comes
+  from, and the format is described in `docs/conventions.md`.
+  - It begins with what a support request needs: version, build, library version, the DRAM
+    refresh setting, display and free RAM.
+  - Every test logs its start and one `RESULT` line with PASS, FAIL, INCONCLUSIVE, SKIPPED or
+    ABORTED, so that a captured log can be searched for verdicts:
+    `DRAM: RESULT FAIL errors=412 first=4A31 exp=FF bits=08 ms=184220`. The RAM tests add a
+    line per pass and one per IC with errors, the bus check the stuck lines by name, ROM
+    detection the four checksums.
+  - A setting is logged where it is stored, when it changes:
+    `Config: DRAM size 16KB -> 48KB`.
+- **Build identifier.** The boot log and About show which commit the firmware was built
+  from (`git describe`). PlatformIO and CI builds set it; a build from the Arduino IDE
+  reads "dev".
+- **About** shows the library version, the display size and the configured board and DRAM
+  size.
 
 ### Build and repository
 
@@ -184,10 +250,12 @@ Results that were wrong, or said more than was measured.
   RAM ten times a second; the songs are one table. Together with the fixes above: 6.7 KB
   less flash and 980 B less static RAM than before this phase, and several hundred bytes
   less in the screen objects.
-- The bus diagnostic's 450-line run is a list of named steps.
+- The bus diagnostic's 450-line run is a list of named steps, and the RAM tests' nineteen
+  passes are a table (`RamTests::PASSES`) that the screen runs in a loop.
 - Host tests now also cover the viewer's layout and paging, the lists of stuck lines, the
   Signal Generator's settings and guards, the keyboard tables and the key test's state, and
-  the mirror's scroll range: 152 tests.
+  the mirror's scroll range, the suite's pass table, the first wrong read of a pass and the
+  checksums of a ROM area that reads one value: 161 tests.
 - Source layout: every class has one public, one protected and one private section in that
   order, everything non-public starts with an underscore, and `screens/` has one folder per
   main-menu entry. The sources are formatted with clang-format 19.1.7, and
@@ -210,6 +278,10 @@ Results that were wrong, or said more than was measured.
   now includes the library headers it uses and no others.
 
 ### Documentation
+
+- `docs/conventions.md` is new: how a screen is written (where it calls its base class, that
+  it draws from `loop()`, how button input is dispatched, class layout, names, folders,
+  formatting), the words and number formats of the display, and the format of the serial log.
 
 - `docs/constraints.md`, which is binding, had statements that were false:
   - DRAM is *not* refreshed in every bus hold. The boot diagnostic, the signal generator and
