@@ -127,7 +127,7 @@ void AdvancedSignalController::begin() {
     _lastAddressUpdate = 0;
     _lastDataUpdate = 0;
 
-    Globals.logger.infoF(F("AdvancedSignalController started"));
+    Globals.logger.infoF(F("SigGen: started, the harness drives the pins itself"));
   }
 }
 
@@ -147,7 +147,7 @@ void AdvancedSignalController::end() {
     // see exitLowLevelMode()).
     exitLowLevelMode();
 
-    Globals.logger.infoF(F("AdvancedSignalController stopped"));
+    Globals.logger.infoF(F("SigGen: stopped, all lines released to the library"));
   }
 }
 
@@ -168,7 +168,7 @@ void AdvancedSignalController::loop() {
       const bool writeAsserted = lineDrive(GeneratorLine::WR) == LineDrive::DRIVEN_LOW;
       const uint16_t next = SignalRules::nextCountAddress(_currentAddressValue, writeAsserted);
       if (next != (uint16_t)(_currentAddressValue + 1)) {
-        Globals.logger.warnF(F("Signal Generator: address count skipped 37E0-37FF, WR* is LOW"));
+        Globals.logger.warnF(F("SigGen: address count skipped 37E0-37FF, WR* is LOW"));
       }
       _currentAddressValue = next;
       _lastAddressUpdate = currentTime;
@@ -226,7 +226,7 @@ LineDrive AdvancedSignalController::lineDrive(GeneratorLine line) const {
 void AdvancedSignalController::setTestSignalActive(bool active) {
   if (!active) {
     _releaseBus();
-    Globals.logger.infoF(F("Signal Generator: TEST* = HIGH, bus released, all lines float"));
+    Globals.logger.infoF(F("SigGen: TEST* = HIGH, bus released, all lines float"));
     return;
   }
 
@@ -242,7 +242,7 @@ void AdvancedSignalController::setTestSignalActive(bool active) {
   _testSignalActive = true;
   Model1LowLevel::writeTEST(LOW);
   _configureSignalDirections();
-  Globals.logger.infoF(F("Signal Generator: TEST* = LOW, bus taken"));
+  Globals.logger.infoF(F("SigGen: TEST* = LOW, bus taken"));
 }
 
 SignalRules::SignalHazard AdvancedSignalController::hazardOfNextDataPress() const {
@@ -273,7 +273,7 @@ void AdvancedSignalController::_guardAddressForWrite() {
   const uint16_t safe = SignalRules::addressForWrite(_currentAddressValue);
   if (safe != _currentAddressValue) {
     _currentAddressValue = safe;
-    Globals.logger.warnF(F("Signal Generator: address moved past 37E0-37FF, WR* is LOW"));
+    Globals.logger.warnF(F("SigGen: address moved past 37E0-37FF, WR* is LOW"));
   }
 }
 
@@ -308,12 +308,12 @@ void AdvancedSignalController::setAddressPattern(BusPattern pattern) {
   // The pattern decides the bus direction (floating or driven), so the pins
   // have to follow every change of it.
   _configureSignalDirections();
-  Globals.logger.infoF(F("Signal Generator: Address = %S"), getAddressPatternString());
+  Globals.logger.infoF(F("SigGen: Address = %S"), getAddressPatternString());
 }
 
 void AdvancedSignalController::setAddressCountDuration(uint8_t index) {
   _addressCountDuration = index;
-  Globals.logger.infoF(F("Signal Generator: Addr Step = %S"),
+  Globals.logger.infoF(F("SigGen: Addr Step = %S"),
                        siggenDurationString(BusPattern::COUNT_UP, _addressCountDuration));
 }
 
@@ -323,12 +323,12 @@ void AdvancedSignalController::setDataPattern(BusPattern pattern) {
     _currentDataValue = (uint8_t)SignalRules::staticPatternValue(pattern);
   }
   _configureSignalDirections();
-  Globals.logger.infoF(F("Signal Generator: Data = %S"), getDataPatternString());
+  Globals.logger.infoF(F("SigGen: Data = %S"), getDataPatternString());
 }
 
 void AdvancedSignalController::setDataCountDuration(uint8_t index) {
   _dataCountDuration = index;
-  Globals.logger.infoF(F("Signal Generator: Data Step = %S"),
+  Globals.logger.infoF(F("SigGen: Data Step = %S"),
                        siggenDurationString(BusPattern::COUNT_UP, _dataCountDuration));
 }
 
@@ -342,7 +342,7 @@ void AdvancedSignalController::setLineDrive(GeneratorLine line, LineDrive drive)
   // Logged once the pin is there, in the words the menu row shows. A line
   // that needs the bus is only driven while TEST* is LOW; the menu does not
   // offer it otherwise.
-  Globals.logger.infoF(F("Signal Generator: %S = %S"), lineName(line), getLineDriveString(line));
+  Globals.logger.infoF(F("SigGen: %S = %S"), lineName(line), getLineDriveString(line));
 }
 
 // A press on a menu row.

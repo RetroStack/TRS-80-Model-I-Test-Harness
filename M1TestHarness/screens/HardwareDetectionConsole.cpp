@@ -48,7 +48,7 @@ void HardwareDetectionConsole::_executeOnce() {
   // One bus takeover for both probes. Without the bus nothing is probed and
   // nothing that is stored changes.
   BusScope bus;
-  _probed = bus.acquire(F("Detect"));
+  _probed = bus.acquire(F("hardware detection"));
   if (_probed) {
     _detectLowerCaseMod();
     _detectDRAMSize();

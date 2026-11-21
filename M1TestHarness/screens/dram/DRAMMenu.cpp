@@ -62,7 +62,7 @@ const char* DRAMMenu::_getMenuItemConfigValue(uint8_t index) {
   const uint16_t sizeKB = Globals.getDRAMSizeKB();
   const bool detectedOddSize =
       MemoryMap::standardDramSizeIndex(sizeKB) < 0 && sizeKB == Globals.getDetectedDRAMSizeKB();
-  snprintf_P(_configBuffer, sizeof(_configBuffer), detectedOddSize ? PSTR("%dKB*") : PSTR("%dKB"),
+  snprintf_P(_configBuffer, sizeof(_configBuffer), detectedOddSize ? PSTR("%uKB*") : PSTR("%uKB"),
              sizeKB);
   return _configBuffer;
 }

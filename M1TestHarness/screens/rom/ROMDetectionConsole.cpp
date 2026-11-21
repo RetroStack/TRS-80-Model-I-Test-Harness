@@ -31,7 +31,7 @@ void ROMDetectionConsole::_executeOnce() {
   setProgressValue(0);
 
   BusScope bus;
-  if (!bus.acquire(F("ROM"))) {
+  if (!bus.acquire(F("ROM detection"))) {
     setInk(*this, Ink::FAIL);
     println(busRefusedText());
     Globals.logger.errF(F("ROM: RESULT SKIPPED bus not available"));

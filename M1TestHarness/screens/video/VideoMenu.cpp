@@ -32,7 +32,7 @@ bool VideoMenu::open() {
   // Take the bus to read the current character mode. Without the bus the
   // mode keeps its default and nothing is read.
   BusScope bus;
-  const bool busTaken = bus.acquire(F("Video menu"));
+  const bool busTaken = bus.acquire(F("video menu"));
   if (busTaken) {
     _is64CharMode = Globals.cassette.is64CharacterMode();
     bus.release();
@@ -103,7 +103,7 @@ const __FlashStringHelper* VideoMenu::_getMenuItemConfigValueF(uint8_t index) {
 void VideoMenu::_toggleCharacterMode() {
   // Briefly activate test signal for video operations
   BusScope bus;
-  if (!bus.acquire(F("Video mode toggle"))) {
+  if (!bus.acquire(F("character mode"))) {
     if (!isSmallDisplay()) {
       notifyF(busRefusedText());
     }
@@ -148,7 +148,7 @@ void VideoMenu::_toggleCharacterMode() {
 void VideoMenu::_toggleCharacterGen() {
   // Briefly activate test signal for video operations
   BusScope bus;
-  if (!bus.acquire(F("Character generator toggle"))) {
+  if (!bus.acquire(F("character generator"))) {
     if (!isSmallDisplay()) {
       notifyF(busRefusedText());
     }
@@ -165,7 +165,8 @@ void VideoMenu::_toggleCharacterGen() {
   Globals.setCharGenWritten(toB ? CharGen::B : CharGen::A);
   bus.release();
 
-  Globals.logger.infoF(F("Video: character generator %S selected"), toB ? F("B") : F("A"));
+  // The selection is written and cannot be read back.
+  Globals.logger.infoF(F("Video: character generator %S written"), toB ? F("B") : F("A"));
 
   // Redraw the menu to show updated config value
   refreshMenu();

@@ -18,6 +18,12 @@ namespace {
 // space, and the characters with the codes 0x40 and 0x00.
 const uint8_t TEST_SCREEN_FILL[] PROGMEM = {0xFF, 0x20, 0x40, 0x00};
 
+// The screens, as the menu and the log name them.
+const uint8_t TEST_SCREEN_LABEL_SIZE = 15;
+const char TEST_SCREEN_LABELS[][TEST_SCREEN_LABEL_SIZE] PROGMEM = {
+    "All Characters", "Frame", "White", "Black", "All @", "All 1st Char",
+};
+
 // What the Model I's monitor should show for each screen, in the order of
 // the menu. The character generator cannot be read from the bus, so looking
 // is the whole test, and this says what to look for. A notification is 12
@@ -37,9 +43,11 @@ VideoTestScreensMenu::VideoTestScreensMenu() : MenuScreen() {
 
   _currentTestScreen = NO_TEST_SCREEN;
 
-  const __FlashStringHelper* menuItems[] = {F("All Characters"), F("Frame"), F("White"),
-                                            F("Black"),          F("All @"), F("All 1st Char")};
-  static_assert(countOf(menuItems) == ITEM_COUNT, "menu items and Item enum differ");
+  static_assert(countOf(TEST_SCREEN_LABELS) == ITEM_COUNT, "menu items and Item enum differ");
+  const __FlashStringHelper* menuItems[ITEM_COUNT];
+  for (uint8_t i = 0; i < ITEM_COUNT; i++) {
+    menuItems[i] = (const __FlashStringHelper*)TEST_SCREEN_LABELS[i];
+  }
   setMenuItemsF(menuItems, countOf(menuItems));
 
   static_assert(ITEM_ALL_FIRST_CHAR - ITEM_WHITE + 1 == countOf(TEST_SCREEN_FILL),
@@ -53,13 +61,12 @@ Screen* VideoTestScreensMenu::_getSelectedMenuItemScreen(int index) {
 
   // Briefly activate test signal for video operations
   BusScope bus;
-  if (!bus.acquire(F("Video test screen"))) {
+  if (!bus.acquire(F("video test screen"))) {
     if (!isSmallDisplay()) {
       notifyF(busRefusedText());
     }
     return nullptr;
   }
-  Globals.logger.infoF(F("Test signal activated for character mode toggle"));
 
   switch (index) {
     case ITEM_ALL_CHARACTERS: {  // All Characters
@@ -101,7 +108,7 @@ Screen* VideoTestScreensMenu::_getSelectedMenuItemScreen(int index) {
 
   // Deactivate test signal after operation
   bus.release();
-  Globals.logger.infoF(F("Test signal deactivated after character mode toggle"));
+  Globals.logger.infoF(F("Video: test screen %S written"), TEST_SCREEN_LABELS[index]);
 
   // Remember the test screen selected to highlight it
   _currentTestScreen = index;

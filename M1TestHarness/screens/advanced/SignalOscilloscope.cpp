@@ -164,8 +164,7 @@ Screen* SignalOscilloscope::actionTaken(ActionTaken action, int8_t offsetX, int8
   if (action & LEFT_ANY) {  // Start/Stop
     _isRunning = !_isRunning;
     _footerStale = true;  // LEFT does the opposite now
-    Globals.logger.infoF(_isRunning ? F("Signal monitoring started")
-                                    : F("Signal monitoring paused"));
+    Globals.logger.infoF(_isRunning ? F("Scope: running") : F("Scope: paused"));
     return nullptr;
   }
 
@@ -182,7 +181,7 @@ Screen* SignalOscilloscope::actionTaken(ActionTaken action, int8_t offsetX, int8
   if (action & RIGHT_ANY) {  // Reset: loop() clears the plot
     _plotPosition = 0;
     _needsFullRedraw = true;
-    Globals.logger.infoF(F("Signal buffer reset"));
+    Globals.logger.infoF(F("Scope: plot cleared"));
     return nullptr;
   }
 
@@ -197,9 +196,18 @@ void SignalOscilloscope::_changePage(int step) {
   }
   _currentPage = page;
   _needsFullRedraw = true;
-  Globals.logger.infoF(F("Page %S to %d (signals %d-%d)"), step < 0 ? F("up") : F("down"),
-                       _currentPage + 1, _getFirstSignalOnCurrentPage(),
-                       _getFirstSignalOnCurrentPage() + _getSignalsOnCurrentPage() - 1);
+
+  // Which traces are shown, by the names beside them. Turning a page is not
+  // an event of the run: a debug line.
+#if HARNESS_DEBUG
+  char first[4];  // a label is at most three characters
+  char last[4];
+  scopeSignalLabel((uint8_t)_getFirstSignalOnCurrentPage(), first);
+  scopeSignalLabel((uint8_t)(_getFirstSignalOnCurrentPage() + _getSignalsOnCurrentPage() - 1),
+                   last);
+  LOG_DEBUG(F("Scope: page %u of %u, %s to %s"), (unsigned int)(_currentPage + 1),
+            (unsigned int)_totalPages, first, last);
+#endif
 }
 
 // The empty plot and its labels. The traces are added by loop(), a column at

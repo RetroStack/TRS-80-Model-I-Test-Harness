@@ -80,10 +80,11 @@ bool KeyboardTester::open() {
   bool result = ContentScreen::open();
 
   // Activate test signal to allow keyboard access
-  if (_bus.acquire(F("Keyboard test"))) {
+  if (_bus.acquire(F("keyboard test"))) {
     // The library reports changes from here on, so a key that is already
     // closed never shows up as one. What is closed now is read separately.
     Globals.keyboard.update();
+    Globals.logger.infoF(F("Keyboard: START keys=%u"), KeyTest::State::keyCount());
     _readKeysAtEntry();
   } else if (!isSmallDisplay()) {
     notifyF(busRefusedText());

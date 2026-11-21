@@ -29,13 +29,12 @@ void CassetteSongPlayerMenu::_playSong(int songIndex) {
 
     // Activate test signal for cassette operations
     BusScope bus;
-    if (!bus.acquire(F("Song player"))) {
+    if (!bus.acquire(F("song player"))) {
       if (!isSmallDisplay()) {
         notifyF(busRefusedText());
       }
       return;
     }
-    Globals.logger.infoF(F("Playing song: %S"), songName((uint8_t)songIndex));
 
     // Refresh has to be OFF for the duration of the song, and the disarm must
     // come AFTER activateTestSignal() - that call re-arms refresh
@@ -48,7 +47,7 @@ void CassetteSongPlayerMenu::_playSong(int songIndex) {
     // diagnostic, and the Model I's DRAM contents are already not preserved
     // across it.
     Model1.deactivateMemoryRefresh();
-    Globals.logger.infoF(F("Test signal activated for song playback"));
+    const unsigned long startedAt = millis();
 
     // Play the song using PROGMEM-aware function (this is blocking - will return when complete)
     Globals.cassette.playSongPGM(song.melody, song.durations, song.length, song.tempo);
@@ -59,9 +58,11 @@ void CassetteSongPlayerMenu::_playSong(int songIndex) {
     // running with nothing to turn it off, permanently slowing the whole
     // harness. activateTestSignal() re-arms it correctly next time.
     bus.release();
-    Globals.logger.infoF(F("Test signal deactivated after song playback"));
 
-    Globals.logger.infoF(F("%S playback complete"), songName((uint8_t)songIndex));
+    // Logged once the bus is back: DRAM was not refreshed while the song
+    // played, and that is the line a later memory fault has to be read with.
+    Globals.logger.warnF(F("Cassette: played %S, bus held %lu ms without DRAM refresh"),
+                         songName((uint8_t)songIndex), millis() - startedAt);
   }
 }
 

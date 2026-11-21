@@ -25,12 +25,12 @@ GlobalsClass Globals;
 // format, because the logger's own formatting needs stack that may not be
 // there when an allocation has just failed.
 void reportScreenAllocationFailure() {
-  Serial.println(F("[ERR ] Out of memory: screen not opened"));
+  Serial.println(F("[ERR ] UI: out of memory, screen not opened"));
 }
 
 // See BusScope.h.
 void reportBusRefused(const __FlashStringHelper* who) {
-  Globals.logger.errF(F("%S: TEST* already asserted - bus not acquired"), who);
+  Globals.logger.errF(F("Bus: not taken (%S), TEST* is already LOW"), who);
 }
 
 // See AutoForward.h. The text names the duration, so the two are tied here.

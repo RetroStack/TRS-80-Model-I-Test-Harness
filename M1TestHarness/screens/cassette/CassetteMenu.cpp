@@ -28,21 +28,17 @@ CassetteMenu::CassetteMenu() : MenuScreen() {
 void CassetteMenu::close() {
   // Deactivate remote if it's currently active when leaving the menu
   if (_remoteActive) {
-    Globals.logger.infoF(F("Deactivating remote control before leaving cassette menu..."));
-
     // Briefly activate test signal for the deactivation operation. If the
     // bus cannot be taken the relay stays as it is; that has been logged.
     BusScope bus;
-    if (bus.acquire(F("Cassette remote off"))) {
+    if (bus.acquire(F("motor relay"))) {
       Globals.cassette.deactivateRemote();
       _remoteActive = false;
       bus.release();
 
-      Globals.logger.infoF(F("Remote control deactivated"));
+      Globals.logger.infoF(F("Cassette: motor relay Off, on leaving the menu"));
     }
   }
-
-  Globals.logger.infoF(F("Cassette Interface closed"));
 
   MenuScreen::close();
 }
@@ -83,29 +79,27 @@ const __FlashStringHelper* CassetteMenu::_getMenuItemConfigValueF(uint8_t index)
 void CassetteMenu::_toggleRemote() {
   // Briefly activate test signal for cassette operations
   BusScope bus;
-  if (!bus.acquire(F("Cassette remote toggle"))) {
+  if (!bus.acquire(F("motor relay"))) {
     if (!isSmallDisplay()) {
       notifyF(busRefusedText());
     }
     return;
   }
-  Globals.logger.infoF(F("Test signal activated for remote toggle"));
 
   if (_remoteActive) {
-    Globals.logger.infoF(F("Deactivating cassette remote control..."));
     Globals.cassette.deactivateRemote();
     _remoteActive = false;
-    Globals.logger.infoF(F("Cassette remote control deactivated"));
   } else {
-    Globals.logger.infoF(F("Activating cassette remote control..."));
     Globals.cassette.activateRemote();
     _remoteActive = true;
-    Globals.logger.infoF(F("Cassette remote control activated"));
   }
 
   // Deactivate test signal after operation
   bus.release();
-  Globals.logger.infoF(F("Test signal deactivated after remote toggle"));
+
+  // The relay is switched by a bit of port 0xFF and cannot be read back:
+  // this is what was written.
+  Globals.logger.infoF(F("Cassette: motor relay %S"), _remoteActive ? F("On") : F("Off"));
 
   // Redraw the menu to show updated config value
   refreshMenu();

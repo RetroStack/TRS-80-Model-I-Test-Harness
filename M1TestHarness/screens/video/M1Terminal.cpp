@@ -478,7 +478,7 @@ void M1Terminal::_loadFromModel1() {
   }
 
   BusScope bus;
-  if (!bus.acquire(F("Video mirror"))) {
+  if (!bus.acquire(F("screen mirror"))) {
     if (!_busRefused && !isSmallDisplay()) {
       notifyF(busRefusedText());
     }

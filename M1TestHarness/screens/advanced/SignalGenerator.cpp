@@ -116,8 +116,8 @@ bool SignalGenerator::_confirmPress(int index) {
   refreshMenu();
 
   const bool isWrite = hazard == SignalHazard::WriteStrobe;
-  Globals.logger.warnF(isWrite ? F("Signal Generator: write strobe, press again to assert")
-                               : F("Signal Generator: data bus conflict, press again to drive"));
+  Globals.logger.warnF(isWrite ? F("SigGen: write strobe, press again to assert")
+                               : F("SigGen: data bus conflict, press again to drive"));
   if (!isSmallDisplay()) {
     notifyF(isWrite ? F("Again: write strobe") : F("Again: bus conflict"),
             SIGGEN_CONFIRM_WINDOW_MS);
@@ -243,7 +243,7 @@ void SignalGenerator::_toggleTestSignal() {
   // section 5). Say so the first time.
   if (AdvancedSignals.isTestSignalActive() && !siggenRefreshNoticeShown) {
     siggenRefreshNoticeShown = true;
-    Globals.logger.warnF(F("Signal Generator: DRAM is not refreshed while TEST* is LOW"));
+    Globals.logger.warnF(F("SigGen: DRAM is not refreshed while TEST* is LOW"));
     if (!isSmallDisplay()) {
       notifyF(F("DRAM not refreshed"));
     }
@@ -251,7 +251,7 @@ void SignalGenerator::_toggleTestSignal() {
     // The bus is back with the Z80, and the Model I's memory is not what it
     // was. Say what to do about it the first time.
     siggenPowerCycleNoticeShown = true;
-    Globals.logger.warnF(F("Signal Generator: %S"), powerCycleNotice());
+    Globals.logger.warnF(F("SigGen: %S"), powerCycleNotice());
     if (!isSmallDisplay()) {
       notifyF(powerCycleNotice());
     }

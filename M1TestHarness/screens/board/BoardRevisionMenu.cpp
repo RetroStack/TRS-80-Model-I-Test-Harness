@@ -55,7 +55,7 @@ Screen* BoardRevisionMenu::_getSelectedMenuItemScreen(int index) {
     if (!(_revACaution.isArmed() && !_revACaution.due(millis()))) {
       _revACaution.arm(millis(), REV_A_CAUTION_MS);
       Globals.logger.warnF(
-          F("Rev A keeps driving RAS*/CAS*/MUX under TEST* - press again to select"));
+          F("Config: Rev A keeps driving RAS*, CAS* and MUX under TEST* - press again"));
       refreshMenu();
       if (!isSmallDisplay()) {
         notifyF(F("Rev A drives RAS/CAS/MUX"), REV_A_CAUTION_MS);
