@@ -177,11 +177,11 @@ void test_tally_counts_one_error_per_byte_and_one_per_wrong_bit() {
   Model1Memory memory(16);
   ModelIo io(memory);
   Result result = {};
-  RamTests::tally(io, result, 0x4000, 0x00);
+  RamTests::tally(io, result, 0x4000, 0x55, 0x00);
   TEST_ASSERT_EQUAL_UINT32(0, result.totalErrors);
   TEST_ASSERT_EQUAL_UINT32(0, io.faults);  // a correct byte is not reported
-  RamTests::tally(io, result, 0x4001, 0x81);
-  RamTests::tally(io, result, 0x4002, 0x01);
+  RamTests::tally(io, result, 0x4001, 0xAA, 0x81);
+  RamTests::tally(io, result, 0x4002, 0x55, 0x01);
   TEST_ASSERT_EQUAL_UINT32(2, result.totalErrors);
   TEST_ASSERT_EQUAL_UINT32(2, io.faults);
   TEST_ASSERT_EQUAL_HEX16(0x4001, io.firstFault);
@@ -190,6 +190,10 @@ void test_tally_counts_one_error_per_byte_and_one_per_wrong_bit() {
   for (uint8_t b = 1; b < 7; b++) {
     TEST_ASSERT_EQUAL_UINT32(0, result.bitErrors[b]);
   }
+  // The first wrong byte is kept, the second does not replace it.
+  TEST_ASSERT_EQUAL_HEX16(0x4001, result.firstAddress);
+  TEST_ASSERT_EQUAL_HEX8(0xAA, result.firstExpected);
+  TEST_ASSERT_EQUAL_HEX8(0x81, result.firstDiff);
 }
 
 void test_healthy_16k_dram_passes_every_pass() {
@@ -549,6 +553,62 @@ void test_memory_that_is_not_there_passes_fills_and_fails_everything_else() {
   TEST_ASSERT_TRUE(RamTests::marchC(marchIo, 0x8000, 0x0100).totalErrors > 0);
 }
 
+// ---------------------------------------------------------------------------
+// The first fault of a pass
+// ---------------------------------------------------------------------------
+
+void test_a_pass_without_errors_has_no_first_fault() {
+  Model1Memory memory(16);
+  ModelIo io(memory);
+  const Result result = RamTests::marchC(io, DRAM, SIXTEEN_KB);
+  TEST_ASSERT_EQUAL_UINT32(0, result.totalErrors);
+  TEST_ASSERT_EQUAL_HEX8(0, result.firstDiff);
+}
+
+void test_the_first_fault_is_where_and_what_the_first_wrong_read_was() {
+  // Bit 3 of one cell stuck at 0. March C- reads 00 everywhere first, which
+  // the cell gets right, and then FF - where it reads F7.
+  Model1Memory memory(16);
+  memory.stickBit(0x4A31, 0x4A31, 3, false);
+  ModelIo io(memory);
+  const Result result = RamTests::marchC(io, DRAM, SIXTEEN_KB);
+
+  TEST_ASSERT_GREATER_THAN_UINT32(0, result.totalErrors);
+  TEST_ASSERT_EQUAL_HEX16(0x4A31, result.firstAddress);
+  TEST_ASSERT_EQUAL_HEX8(0xFF, result.firstExpected);
+  TEST_ASSERT_EQUAL_HEX8(0x08, result.firstDiff);
+}
+
+void test_later_faults_do_not_replace_the_first() {
+  // A dead chip: every address is wrong, in ascending order of the first
+  // read. The first fault is the first address, not the last.
+  Model1Memory memory(16);
+  memory.stickBit(0x4000, 0x7FFF, 5, true);
+  ModelIo io(memory);
+  const Result result = RamTests::checkerboard(io, DRAM, SIXTEEN_KB, true);
+
+  TEST_ASSERT_GREATER_THAN_UINT32(1, result.totalErrors);
+  TEST_ASSERT_EQUAL_HEX16(io.firstFault, result.firstAddress);
+  TEST_ASSERT_EQUAL_HEX8(0x20, result.firstDiff);
+  // The cell was expected to hold a value with bit 5 clear.
+  TEST_ASSERT_EQUAL_HEX8(0, result.firstExpected & 0x20);
+}
+
+void test_the_first_fault_of_every_pass_names_a_wrong_bit_that_is_under_test() {
+  // Stock video RAM: bit 6 is not memory. With it excluded a fault in bit 2
+  // is the first fault; bit 6 never shows up in it.
+  for (uint8_t pass = 0; pass < PASS_COUNT; pass++) {
+    Model1Memory memory(16, false);
+    memory.stickBit(0x3C10, 0x3C10, 2, true);
+    ModelIo io(memory, 0xBF, Model1Memory::VIDEO_START);
+    const Result result = runPass(pass, io, Model1Memory::VIDEO_START, 0x0400);
+    if (result.totalErrors != 0) {
+      TEST_ASSERT_EQUAL_HEX16(0x3C10, result.firstAddress);
+      TEST_ASSERT_EQUAL_HEX8(0x04, result.firstDiff);
+    }
+  }
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_the_suite_has_nineteen_passes_of_twelve_algorithms);
@@ -578,5 +638,9 @@ int main(int, char**) {
   RUN_TEST(test_a_coupling_fault_with_the_victim_below_is_found_by_march_c);
   RUN_TEST(test_a_read_disturb_fault_is_found_by_the_repeated_read_tests_only);
   RUN_TEST(test_memory_that_is_not_there_passes_fills_and_fails_everything_else);
+  RUN_TEST(test_a_pass_without_errors_has_no_first_fault);
+  RUN_TEST(test_the_first_fault_is_where_and_what_the_first_wrong_read_was);
+  RUN_TEST(test_later_faults_do_not_replace_the_first);
+  RUN_TEST(test_the_first_fault_of_every_pass_names_a_wrong_bit_that_is_under_test);
   return UNITY_END();
 }

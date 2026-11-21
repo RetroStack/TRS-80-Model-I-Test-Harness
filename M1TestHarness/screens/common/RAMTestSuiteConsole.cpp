@@ -48,7 +48,10 @@ struct RAMTestSuiteConsole::Io {
   RamTests::BankTotals& _totals;
 };
 
-RAMTestSuiteConsole::RAMTestSuiteConsole(const __FlashStringHelper* title) : ConsoleScreen() {
+RAMTestSuiteConsole::RAMTestSuiteConsole(const __FlashStringHelper* title,
+                                         const __FlashStringHelper* tag)
+    : ConsoleScreen() {
+  _tag = tag;
   _testedBits = 0xFF;
   _rangeStart = 0;
   _bankTotals.clear();
@@ -121,42 +124,49 @@ const char RAM_ALGORITHM_NAMES[RamTests::ALGORITHM_COUNT][RAM_ALGORITHM_NAME_SIZ
     "March LA",       "Read Destructive", "Address Uniqueness", "Retention",
 };
 
+// Room for the longest label of a pass, "Read Destructive 0xAA x5", and its
+// end.
+const uint8_t RAM_PASS_LABEL_SIZE = RAM_ALGORITHM_NAME_SIZE + 9;
+
 }  // namespace
 
 // The line a pass begins with: its name and what it is run with, as in
 // "Checkerboard inverted" or "Read Destructive 0xAA x5". The dots of its
 // progress and its result follow on the same line, which is why the names
 // are short: 40 characters is what a 240-pixel panel shows.
-void RAMTestSuiteConsole::_printPassHeader(const RamTests::Pass& pass) {
-  setInk(*this, Ink::STEP);
-  print((const __FlashStringHelper*)RAM_ALGORITHM_NAMES[(uint8_t)pass.algorithm]);
+//
+// `out` gets the label; it must hold RAM_PASS_LABEL_SIZE characters. The
+// console and the log both print it from there.
+void RAMTestSuiteConsole::_passLabel(const RamTests::Pass& pass, char* out) {
+  strcpy_P(out, RAM_ALGORITHM_NAMES[(uint8_t)pass.algorithm]);
+  char* end = out + strlen(out);
   switch (pass.algorithm) {
     case RamTests::Algorithm::REPEATED_WRITE:
     case RamTests::Algorithm::REPEATED_READ:
     case RamTests::Algorithm::CHECKERBOARD:
-      print(pass.argument != 0 ? F(" normal") : F(" inverted"));
+      strcpy_P(end, pass.argument != 0 ? PSTR(" normal") : PSTR(" inverted"));
+      break;
+    case RamTests::Algorithm::READ_DESTRUCTIVE:
+      snprintf_P(end, 10, PSTR(" 0x%02X x%u"), pass.argument, RamTests::READ_DESTRUCTIVE_READS);
       break;
     case RamTests::Algorithm::MOVING_INVERSION:
     case RamTests::Algorithm::ADDRESS_UNIQUENESS:
     case RamTests::Algorithm::RETENTION:
-    case RamTests::Algorithm::READ_DESTRUCTIVE:
-      print(F(" 0x"));
-      printHex(*this, pass.argument, 2);
-      if (pass.algorithm == RamTests::Algorithm::READ_DESTRUCTIVE) {
-        print(F(" x"));
-        print(RamTests::READ_DESTRUCTIVE_READS);
-      }
+      snprintf_P(end, 10, PSTR(" 0x%02X"), pass.argument);
       break;
     default:
       break;
   }
-  print(' ');
-  setInk(*this, Ink::TEXT);
 }
 
 // One pass of the suite (RamTests::PASSES) on the range.
 RamTests::Result RAMTestSuiteConsole::_runPass(uint8_t index, uint16_t start, uint16_t length) {
-  _printPassHeader(RamTests::passAt(index));
+  char label[RAM_PASS_LABEL_SIZE];
+  _passLabel(RamTests::passAt(index), label);
+  setInk(*this, Ink::STEP);
+  print(label);
+  print(' ');
+  setInk(*this, Ink::TEXT);
 
   Io io(*this);
   const RamTests::Result result = RamTests::runPass(io, index, start, length);
@@ -174,6 +184,17 @@ RamTests::Result RAMTestSuiteConsole::_runPass(uint8_t index, uint16_t start, ui
   println();
   setInk(*this, Ink::TEXT);
 
+  // One line per pass, as it ends: a run takes minutes, and whoever watches
+  // the log sees where it is. The suites hold the bus with DRAM refresh
+  // running, so the few milliseconds a line takes cost nothing.
+  if (outcome == TestOutcome::PASS) {
+    Globals.logger.infoF(F("%S: %s errors=0"), _tag, label);
+  } else {
+    Globals.logger.errF(F("%S: %s errors=%lu first=%04X exp=%02X bits=%02X"), _tag, label,
+                        (unsigned long)result.totalErrors, result.firstAddress,
+                        result.firstExpected, result.firstDiff);
+  }
+
   return result;
 }
 
@@ -188,25 +209,30 @@ void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLeng
   // written is refused before the bus is taken.
   const MemoryMap::RangeCheck check = MemoryMap::checkTestRange(start, requestedLength);
   if (check != MemoryMap::RangeCheck::Ok) {
+    const __FlashStringHelper* reason = F("Range touches 37E0-37FF");
+    if (check == MemoryMap::RangeCheck::Empty) {
+      reason = F("Length is 0");
+    } else if (check == MemoryMap::RangeCheck::PastEnd) {
+      reason = F("Range runs past FFFF");
+    }
     setInk(*this, Ink::FAIL);
     println(F("ERROR: test range refused"));
-    if (check == MemoryMap::RangeCheck::Empty) {
-      println(F("Length is 0"));
-    } else if (check == MemoryMap::RangeCheck::PastEnd) {
-      println(F("Range runs past FFFF"));
-    } else {
-      println(F("Range touches 37E0-37FF"));
-    }
-    Globals.logger.errF(F("RAM test refused: start=%04X length=%lu reason=%d"), start,
-                        (unsigned long)requestedLength, (int)check);
+    println(reason);
+    Globals.logger.errF(F("%S: RESULT SKIPPED start=%04X length=%lu: %S"), _tag, start,
+                        (unsigned long)requestedLength, reason);
     return;
   }
   const uint16_t length = (uint16_t)requestedLength;  // fits once the check has passed
 
+  Globals.logger.infoF(F("%S: START range=%04X-%04X tested=%02X passes=%u"), _tag, start,
+                       (uint16_t)(start + (length - 1)), testedBits, RamTests::PASS_COUNT);
+  const unsigned long startedAt = millis();
+
   BusScope bus;
-  if (!bus.acquire(F("RAM test"))) {
+  if (!bus.acquire(_tag)) {
     setInk(*this, Ink::FAIL);
     println(busRefusedText());
+    Globals.logger.errF(F("%S: RESULT SKIPPED bus not available"), _tag);
     return;
   }
   StatusLed::working();
@@ -215,15 +241,21 @@ void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLeng
   // The per-bit totals are kept per bank in _bankTotals, filled in as the
   // algorithms report each wrong byte. Only the overall count is added up here.
   uint32_t totalErrorsOverall = 0;
+  RamTests::Result firstFailed = {};  // the first pass that found something
   for (uint8_t pass = 0; pass < RamTests::PASS_COUNT; pass++) {
     setProgressValue((uint8_t)(5 + 5 * pass));  // 5% before the first pass, 95% before the last
-    totalErrorsOverall += _runPass(pass, start, length).totalErrors;
+    const RamTests::Result result = _runPass(pass, start, length);
+    if (totalErrorsOverall == 0 && result.totalErrors != 0) {
+      firstFailed = result;
+    }
+    totalErrorsOverall += result.totalErrors;
   }
   setProgressValue(100);
 
   // All reads and writes are done: give the bus back before the summary,
   // which can wait at a paging prompt.
   bus.release();
+  const unsigned long elapsedMs = millis() - startedAt;
 
   const TestOutcome outcome = outcomeOf(totalErrorsOverall != 0);
 
@@ -274,6 +306,9 @@ void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLeng
       const uint32_t errors = _bankTotals.bitErrors[bank][b];
       if (errors == 0) {
         allWrong = false;
+      } else {
+        Globals.logger.errF(F("%S: %S bit %u (%S) errors=%lu"), _tag, banks[bank].board, b,
+                            banks[bank].ics[b], (unsigned long)errors);
       }
       setInk(*this, inkOf(outcomeOf(errors != 0)));
       println(errors);
@@ -291,6 +326,15 @@ void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLeng
   setInk(*this, Ink::TEXT);
 
   if (outcome == TestOutcome::FAIL) {
+    // Where the first wrong read was: a count alone cannot tell one stuck
+    // cell from a row of them.
+    print(F("First: "));
+    printHex(*this, firstFailed.firstAddress, 4);
+    print(F(" exp 0x"));
+    printHex(*this, firstFailed.firstExpected, 2);
+    print(F(" wrong bits 0x"));
+    printHex(*this, firstFailed.firstDiff, 2);
+    println();
     if (everyBitWrong) {
       // Eight chips do not fail together. What they share does.
       println(F("Every bit has errors: is the Model I"));
@@ -307,4 +351,13 @@ void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLeng
   println(Text::pressMenuForBack());
 
   StatusLed::show(outcome);
+
+  // The one line a captured log is searched for.
+  if (outcome == TestOutcome::PASS) {
+    Globals.logger.infoF(F("%S: RESULT PASS errors=0 ms=%lu"), _tag, elapsedMs);
+  } else {
+    Globals.logger.errF(F("%S: RESULT FAIL errors=%lu first=%04X exp=%02X bits=%02X ms=%lu"), _tag,
+                        (unsigned long)totalErrorsOverall, firstFailed.firstAddress,
+                        firstFailed.firstExpected, firstFailed.firstDiff, elapsedMs);
+  }
 }

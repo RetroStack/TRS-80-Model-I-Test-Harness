@@ -36,9 +36,18 @@ namespace RamTests {
 
 // Errors found by one algorithm. An error is one compared byte that differed;
 // bitErrors[n] counts the compared bytes in which bit n differed.
+//
+// The first error is kept as it was found: a count says how much is wrong,
+// an address says where to look. One stuck cell, a whole chip and a fault on
+// an address line give counts that look alike and first errors that do not.
 struct Result {
   uint32_t totalErrors;
   uint32_t bitErrors[8];
+
+  // Valid when totalErrors is not 0.
+  uint16_t firstAddress;  // where the first wrong byte was read
+  uint8_t firstExpected;  // what it should have been
+  uint8_t firstDiff;      // a 1 for every bit that was wrong, in the bits under test
 };
 
 // Memory is fitted in banks of 16 KB, each with its own eight chips: the main
@@ -91,12 +100,18 @@ struct BankTotals {
   }
 };
 
-// Counts one compared byte. `diff` has a 1 for every bit that was wrong. A
-// wrong byte is also reported to the Io with its address, because the address
-// decides which chip the bit is in.
+// Counts one compared byte. `diff` has a 1 for every bit that was wrong, and
+// `expected` is what the byte was compared with. A wrong byte is also
+// reported to the Io with its address, because the address decides which
+// chip the bit is in.
 template <typename Io>
-void tally(Io& io, Result& result, uint16_t address, uint8_t diff) {
+void tally(Io& io, Result& result, uint16_t address, uint8_t expected, uint8_t diff) {
   if (diff != 0) {
+    if (result.totalErrors == 0) {
+      result.firstAddress = address;
+      result.firstExpected = expected;
+      result.firstDiff = diff;
+    }
     result.totalErrors++;
     for (uint8_t b = 0; b < 8; b++) {
       if (diff & (uint8_t)(1 << b)) {
@@ -124,7 +139,7 @@ uint8_t difference(Io& io, uint16_t address, uint8_t expected) {
 // Reads one byte, compares it with `expected` and counts the outcome.
 template <typename Io>
 void check(Io& io, Result& result, uint16_t address, uint8_t expected) {
-  tally(io, result, address, difference(io, address, expected));
+  tally(io, result, address, expected, difference(io, address, expected));
 }
 
 // ---------------------------------------------------------------------------
@@ -227,7 +242,7 @@ Result repeatedRead(Io& io, uint16_t start, uint16_t length, bool normal) {
     for (uint8_t j = 0; j < 5; j++) {
       diff |= difference(io, (uint16_t)(start + i), pattern);
     }
-    tally(io, result, (uint16_t)(start + i), diff);
+    tally(io, result, (uint16_t)(start + i), pattern, diff);
   }
   return result;
 }
@@ -366,7 +381,7 @@ Result readDestructive(Io& io, uint16_t start, uint16_t length, uint8_t pattern,
   for (uint16_t i = 0; i < length; i++) {
     for (uint8_t r = 0; r < numReads; r++) {
       const uint8_t diff = difference(io, (uint16_t)(start + i), pattern);
-      tally(io, result, (uint16_t)(start + i), diff);
+      tally(io, result, (uint16_t)(start + i), pattern, diff);
       if (diff != 0) {
         break;
       }

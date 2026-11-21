@@ -11,6 +11,7 @@
 #include "../ScreenFactory.h"
 #include "../StatusLed.h"
 #include "../Texts.h"
+#include "../globals.h"
 #include "../test_types.h"
 #include "./HardwareDetectionConsole.h"
 #include "./MainMenu.h"
@@ -640,7 +641,9 @@ void DiagnosticConsole::close() {
 //
 // testWasDriven: the pin is an output driving LOW, so the Z80 is held off its
 // bus until it is driven HIGH and released.
-void DiagnosticConsole::_abortBusTests(bool testWasDriven) {
+// lowSamples: how many of the CONFIRM_LOOPS samples of the pin read LOW, for
+// the log.
+void DiagnosticConsole::_abortBusTests(bool testWasDriven, uint16_t lowSamples) {
   println();
   setInk(*this, Ink::FAIL);
   println(F("*** BUS TESTS ABORTED ***"));
@@ -657,6 +660,51 @@ void DiagnosticConsole::_abortBusTests(bool testWasDriven) {
     Model1LowLevel::writeTEST(HIGH);
   }
   Model1LowLevel::configWriteTEST(INPUT);
+
+  Globals.logger.errF(testWasDriven
+                          ? F("Diag: TEST* pin does not read LOW when driven (%u of %u LOW)")
+                          : F("Diag: TEST* LOW before the harness drives it (%u of %u LOW)"),
+                      lowSamples, BusChecks::CONFIRM_LOOPS);
+  Globals.logger.errF(F("Diag: RESULT ABORTED"));
+}
+
+namespace BusChecks {
+
+// One bus in the log: its masks, and when a line is stuck the names of the
+// lines, as the screen shows them.
+static void logStuckLines(const __FlashStringHelper* bus, const StuckLines& lines, uint8_t width,
+                          LineList::Namer namer) {
+  if (!lines.any()) {
+    Globals.logger.infoF(F("Diag: %S stuckHigh=0000 stuckLow=0000"), bus);
+    return;
+  }
+  Globals.logger.errF(F("Diag: %S stuckHigh=%04X stuckLow=%04X"), bus, lines.stuckHigh,
+                      lines.stuckLow);
+
+  const uint8_t columns = 60;
+  char text[columns + LineList::MAX_NAME_LENGTH + 2];
+  for (uint8_t level = 0; level < 2; level++) {
+    const uint16_t mask = level == 0 ? lines.stuckHigh : lines.stuckLow;
+    for (uint8_t from = 0; mask != 0 && from < width;) {
+      from = LineList::format(namer, mask, width, from, columns, text);
+      Globals.logger.errF(F("Diag: %S stuck %S: %s"), bus, level == 0 ? F("HIGH") : F("LOW"), text);
+    }
+  }
+}
+
+}  // namespace BusChecks
+
+// What the three bus checks found, for the log. Called with the bus given
+// back. A bus is one line when nothing is stuck, and names its lines when
+// something is - the names the screen shows.
+void DiagnosticConsole::_logBusResults(const Results& results) {
+  BusChecks::logStuckLines(F("data"), results.data, 8, LineList::dataLineName);
+  BusChecks::logStuckLines(F("address"), results.address, 16, LineList::addressLineName);
+  BusChecks::logStuckLines(F("control"), results.control.lines, ControlLines::COUNT,
+                           BusChecks::controlLineName);
+  if (results.control.intLow) {
+    Globals.logger.warnF(F("Diag: INT* reads LOW - normal with an Expansion Interface"));
+  }
 }
 
 // One step of the run on screen: its label, then " done" when it returns.
@@ -719,14 +767,18 @@ void DiagnosticConsole::_executeOnce() {
 
   setProgressValue(0);
   StatusLed::working();
+  Globals.logger.infoF(F("Diag: START from=%S"), _launchedFromMenu ? F("menu") : F("boot"));
 
   if (!_checkTestInactive() || !_activateTest()) {
-    return;  // aborted: the reason is on screen and TEST* is let go
+    return;  // aborted: the reason is on screen and in the log, TEST* is let go
   }
 
+  // DRAM is not refreshed while this screen holds the bus, so nothing is
+  // logged in between: what the checks found is logged once the bus is back.
   Results results;
   _runBusChecks(results);
   _releaseTest();
+  _logBusResults(results);
   _runResetButtonCheck(results);
 
   _printResults(results);
@@ -747,7 +799,8 @@ bool DiagnosticConsole::_checkTestInactive() {
   // Confirm across many samples rather than deciding on one read. This is a
   // floating input when no Model I is attached, so a single sample makes the
   // outcome a coin toss.
-  if (BusChecks::testLowSamples() >= BusChecks::CONFIRM_LOOPS) {
+  const uint16_t lowSamples = BusChecks::testLowSamples();
+  if (lowSamples >= BusChecks::CONFIRM_LOOPS) {
     StatusLed::show(TestOutcome::FAIL);
     setInk(*this, Ink::FAIL);
     println(F(" FAILED"));
@@ -761,7 +814,7 @@ bool DiagnosticConsole::_checkTestInactive() {
     println(F("Other causes:"));
     println(F("- Expansion device holds TEST*"));
     println(F("- TEST* shorted to GND"));
-    _abortBusTests(false);  // the pin was never driven
+    _abortBusTests(false, lowSamples);  // the pin was never driven
     return false;
   }
   println(F(" OK (inactive)"));
@@ -782,7 +835,8 @@ bool DiagnosticConsole::_activateTest() {
   // that the pin went LOW, which a short to +5 V or a dead pin would prevent.
   // It cannot show that the line reaches the Z80 or that the Z80 let go of
   // the bus (BUSACK is not on the connector), and the text does not claim so.
-  if (BusChecks::testLowSamples() < BusChecks::TEST_ACTIVE_SAMPLES) {
+  const uint16_t lowSamples = BusChecks::testLowSamples();
+  if (lowSamples < BusChecks::TEST_ACTIVE_SAMPLES) {
     StatusLed::show(TestOutcome::FAIL);
     setInk(*this, Ink::FAIL);
     println(F(" FAILED"));
@@ -793,7 +847,7 @@ bool DiagnosticConsole::_activateTest() {
     println(F("Possible causes:"));
     println(F("- TEST* shorted to +5V"));
     println(F("- Mega pin 47 or shield trace"));
-    _abortBusTests(true);  // the pin drives LOW: release the Z80
+    _abortBusTests(true, lowSamples);  // the pin drives LOW: release the Z80
     return false;
   }
   println(F(" OK (pin LOW)"));
@@ -907,6 +961,24 @@ void DiagnosticConsole::_runResetButtonCheck(Results& results) {
   StatusLed::attention();  // the operator is asked to press RESET
   results.reset = BusChecks::verifyResetButton(*this);
   println();
+
+  // FAIL has two causes, and the result says which: without a press that
+  // was seen, SYS_RES* was LOW from the start.
+  const unsigned int waitMs = (unsigned int)BusChecks::RESET_WAIT_MS;
+  switch (results.reset.outcome) {
+    case TestOutcome::PASS:
+      Globals.logger.infoF(F("Diag: reset PASS"));
+      break;
+    case TestOutcome::INCONCLUSIVE:
+      Globals.logger.warnF(F("Diag: reset INCONCLUSIVE, no press within %u ms"), waitMs);
+      break;
+    case TestOutcome::FAIL:
+      Globals.logger.errF(results.reset.pressSeen
+                              ? F("Diag: reset FAIL, not released within %u ms")
+                              : F("Diag: reset FAIL, SYS_RES* LOW from the start for %u ms"),
+                          waitMs);
+      break;
+  }
 }
 
 // A section per check, and what the run did not check.
@@ -1141,6 +1213,16 @@ TestOutcome DiagnosticConsole::_printOverall(const Results& results) {
     }
   }
   println();
+
+  // The one line a captured log is searched for.
+  const __FlashStringHelper* format = F("Diag: RESULT %S inconclusive=%u");
+  if (overall == TestOutcome::PASS) {
+    Globals.logger.infoF(format, Text::outcomeWord(overall), inconclusiveCount);
+  } else if (overall == TestOutcome::INCONCLUSIVE) {
+    Globals.logger.warnF(format, Text::outcomeWord(overall), inconclusiveCount);
+  } else {
+    Globals.logger.errF(format, Text::outcomeWord(overall), inconclusiveCount);
+  }
   return overall;
 }
 

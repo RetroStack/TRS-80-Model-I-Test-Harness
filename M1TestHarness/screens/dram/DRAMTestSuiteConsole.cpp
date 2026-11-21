@@ -24,7 +24,7 @@ static_assert(DRAM_BANK_COUNT == RamTests::MAX_BANKS, "one entry per 16 KB bank 
 
 }  // namespace
 
-DRAMTestSuiteConsole::DRAMTestSuiteConsole() : RAMTestSuiteConsole(F("DRAM Tests")) {}
+DRAMTestSuiteConsole::DRAMTestSuiteConsole() : RAMTestSuiteConsole(F("DRAM Tests"), F("DRAM")) {}
 
 void DRAMTestSuiteConsole::_executeOnce() {
   _beginIntro();
@@ -38,7 +38,7 @@ void DRAMTestSuiteConsole::_executeOnce() {
     println(F("ERROR: DRAM size is not set."));
     println(F("Set DRAM > DRAM Size, or run"));
     println(F("HW Detection."));
-    Globals.logger.errF(F("DRAM test attempted with zero DRAM size"));
+    Globals.logger.errF(F("DRAM: RESULT SKIPPED DRAM size is not set"));
     return;
   }
 

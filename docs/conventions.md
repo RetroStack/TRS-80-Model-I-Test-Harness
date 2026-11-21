@@ -250,9 +250,9 @@ The tag is written out in the format string. The library's own lines carry its t
 A test writes three kinds of line, and the third exactly once per run:
 
 ```text
-DRAM: START range=4000-7FFF size=16KB
-DRAM: March C- errors=0
-DRAM: RESULT FAIL errors=12 first=4A31 exp=55 got=54 ms=184220
+DRAM: START range=4000-7FFF tested=FF passes=19
+DRAM: March C- errors=12 first=4A31 exp=FF bits=08
+DRAM: RESULT FAIL errors=12 first=4A31 exp=FF bits=08 ms=184220
 ```
 
 `RESULT` is followed by one of PASS, FAIL, INCONCLUSIVE, SKIPPED or ABORTED (section 2.1),
@@ -266,8 +266,10 @@ Config: DRAM size 16KB -> 48KB
 ```
 
 A value in a field is decimal, except an address, a byte or a mask, which are bare hex as in
-section 2.2 (`addr=`, `range=`, `first=`, `exp=`, `got=`, `mask=`). The unit is part of the
-key or of the value: `ms=184220`, `size=16KB`.
+section 2.2 (`range=`, `first=`, `exp=`, `bits=`, `tested=`, `stuckHigh=`, a checksum). The
+unit is part of the key or of the value: `ms=184220`, `dram=16KB`. In the example, `first` is
+where the first wrong byte was read, `exp` what it should have been and `bits` a 1 for every
+bit that was wrong.
 
 ### 3.2 Levels
 
@@ -289,8 +291,10 @@ stack share the few kilobytes that the static data leaves of the 8 KB. So:
 - A line is written from a method of the screen, not from a helper deep inside a test loop,
   and never once per byte, cell or sample. A test keeps what it found in a variable and logs
   it when the pass is over.
-- Results are logged after the bus has been given back. A line takes up to 9 ms to send, and
-  in several places DRAM is not refreshed while the harness holds the bus.
+- A line takes up to 9 ms to send. Where the harness holds the bus without refreshing DRAM -
+  the bus check, the signal generator, the song player - nothing is logged until the bus has
+  been given back. The RAM tests hold it with refresh running and log one line as each pass
+  ends, so that a run of many minutes can be followed.
 - A line describes what has happened, after the hardware was touched. It does not announce
   what is about to be tried.
 

@@ -41,8 +41,9 @@ class RAMTestSuiteConsole : public ConsoleScreen {
   void printIcReferences(const RamBankInfo* banks, uint8_t bankCount);
 
  protected:
-  // Sets the title and the one button the suites have.
-  explicit RAMTestSuiteConsole(const __FlashStringHelper* title);
+  // Sets the title and the one button the suites have. `tag` is what the
+  // suite's lines in the serial log begin with: "DRAM", "VRAM".
+  RAMTestSuiteConsole(const __FlashStringHelper* title, const __FlashStringHelper* tag);
 
   // Before a suite's introduction: a cleared console. The title above it
   // names the suite.
@@ -62,10 +63,11 @@ class RAMTestSuiteConsole : public ConsoleScreen {
   // Defined in the .cpp.
   struct Io;
 
-  void _printPassHeader(const RamTests::Pass& pass);
+  static void _passLabel(const RamTests::Pass& pass, char* out);
   RamTests::Result _runPass(uint8_t index, uint16_t start, uint16_t length);
 
   // The run in progress, set by _runAndEvaluate().
+  const __FlashStringHelper* _tag;
   uint8_t _testedBits;
   uint16_t _rangeStart;
   RamTests::BankTotals _bankTotals;  // wrong bits per bank, over all passes

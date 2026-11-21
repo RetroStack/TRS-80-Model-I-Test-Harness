@@ -48,7 +48,7 @@ void HardwareDetectionConsole::_executeOnce() {
   // One bus takeover for both probes. Without the bus nothing is probed and
   // nothing that is stored changes.
   BusScope bus;
-  _probed = bus.acquire(F("Hardware detection"));
+  _probed = bus.acquire(F("Detect"));
   if (_probed) {
     _detectLowerCaseMod();
     _detectDRAMSize();
@@ -62,6 +62,25 @@ void HardwareDetectionConsole::_executeOnce() {
   const bool complete =
       _probed && _lowerCase.verdict != Detection::LowerCase::Inconclusive && _dram.sizeKB != 0;
   StatusLed::show(complete ? TestOutcome::PASS : TestOutcome::INCONCLUSIVE);
+
+  // What is set after this run, whether detection set it or left it. The
+  // lines above this one in the log say what each probe read.
+  if (!_probed) {
+    Globals.logger.errF(F("Detect: RESULT SKIPPED bus not available"));
+  } else {
+    const __FlashStringHelper* format =
+        F("Detect: RESULT %S board=%S lcmod=%S dram=%uKB configured=%uKB");
+    const __FlashStringHelper* lowerCase = Globals.getHasLowerCaseMod() ? F("Yes") : F("No");
+    if (complete) {
+      Globals.logger.infoF(format, Text::outcomeWord(TestOutcome::PASS),
+                           Globals.getBoardRevisionString(), lowerCase,
+                           Globals.getDetectedDRAMSizeKB(), Globals.getDRAMSizeKB());
+    } else {
+      Globals.logger.warnF(format, Text::outcomeWord(TestOutcome::INCONCLUSIVE),
+                           Globals.getBoardRevisionString(), lowerCase,
+                           Globals.getDetectedDRAMSizeKB(), Globals.getDRAMSizeKB());
+    }
+  }
 
   setInk(*this, Ink::TEXT);
   println();
@@ -210,9 +229,4 @@ void HardwareDetectionConsole::_displayResults() {
   setInk(*this, Ink::VALUE);
   print(Globals.getDRAMSizeKB());
   println(_dramAssumed ? F("KB (assumed)") : F("KB"));
-
-  Globals.logger.infoF(F("Detect: SUMMARY board=%S lcmod=%S dram=%uKB configured=%uKB"),
-                       Globals.getBoardRevisionString(),
-                       Globals.getHasLowerCaseMod() ? F("yes") : F("no"),
-                       Globals.getDetectedDRAMSizeKB(), Globals.getDRAMSizeKB());
 }
