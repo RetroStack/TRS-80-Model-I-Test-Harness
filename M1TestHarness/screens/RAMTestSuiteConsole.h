@@ -22,20 +22,6 @@ class RAMTestSuiteConsole : public ConsoleScreen {
  public:
   void close() override;
 
- protected:
-  // Sets the title and the one button the suites have.
-  explicit RAMTestSuiteConsole(const __FlashStringHelper *title);
-
-  // The first lines of a suite's introduction: a cleared console and the
-  // suite's name.
-  void _printBanner(const __FlashStringHelper *banner);
-
-  // The last lines of the introduction: what the test overwrites, that the
-  // Model I has to be power-cycled afterwards, and a pause to read that
-  // before the console is cleared for the run.
-  void _printNoticeAndWait(const __FlashStringHelper *overwrites,
-                           const __FlashStringHelper *starting);
-
   // Runs the suite on a range.
   // `length` is 32 bits wide so that a caller can compute it without wrapping;
   // a range that must not be written is refused (see MemoryMap::checkTestRange).
@@ -54,30 +40,44 @@ class RAMTestSuiteConsole : public ConsoleScreen {
   // the summary uses.
   void printIcReferences(const RamBankInfo *banks, uint8_t bankCount);
 
+ protected:
+  // Sets the title and the one button the suites have.
+  explicit RAMTestSuiteConsole(const __FlashStringHelper *title);
+
+  // The first lines of a suite's introduction: a cleared console and the
+  // suite's name.
+  void _printBanner(const __FlashStringHelper *banner);
+
+  // The last lines of the introduction: what the test overwrites, that the
+  // Model I has to be power-cycled afterwards, and a pause to read that
+  // before the console is cleared for the run.
+  void _printNoticeAndWait(const __FlashStringHelper *overwrites,
+                           const __FlashStringHelper *starting);
+
  private:
-  void runAndEvaluate(uint16_t start, uint32_t requestedLength, const RamBankInfo *banks,
+  void _runAndEvaluate(uint16_t start, uint32_t requestedLength, const RamBankInfo *banks,
                       uint8_t bankCount, uint8_t testedBits);
 
   // What the algorithms in RamTests.h run on: the Model I through the library.
   // Defined in the .cpp.
   struct Io;
 
-  RamTests::Result runRepeatedWriteTest(uint16_t start, uint16_t length, bool toggleStart);
-  RamTests::Result runRepeatedReadTest(uint16_t start, uint16_t length, bool toggleStart);
-  RamTests::Result runCheckerboardTest(uint16_t start, uint16_t length, bool toggleStart);
-  RamTests::Result runWalkingOnesTest(uint16_t start, uint16_t length);
-  RamTests::Result runWalkingZerosTest(uint16_t start, uint16_t length);
-  RamTests::Result runMarchCTest(uint16_t start, uint16_t length);
-  RamTests::Result runMovingInversionTest(uint16_t start, uint16_t length, uint8_t pattern);
-  RamTests::Result runRetentionTest(uint16_t start, uint16_t length, uint8_t pattern,
+  RamTests::Result _runRepeatedWriteTest(uint16_t start, uint16_t length, bool toggleStart);
+  RamTests::Result _runRepeatedReadTest(uint16_t start, uint16_t length, bool toggleStart);
+  RamTests::Result _runCheckerboardTest(uint16_t start, uint16_t length, bool toggleStart);
+  RamTests::Result _runWalkingOnesTest(uint16_t start, uint16_t length);
+  RamTests::Result _runWalkingZerosTest(uint16_t start, uint16_t length);
+  RamTests::Result _runMarchCTest(uint16_t start, uint16_t length);
+  RamTests::Result _runMovingInversionTest(uint16_t start, uint16_t length, uint8_t pattern);
+  RamTests::Result _runRetentionTest(uint16_t start, uint16_t length, uint8_t pattern,
                                     uint32_t delayMs, uint8_t repeatDelay);
-  RamTests::Result runMarchSSTest(uint16_t start, uint16_t length);
-  RamTests::Result runMarchLATest(uint16_t start, uint16_t length);
-  RamTests::Result runReadDestructiveTest(uint16_t start, uint16_t length, uint8_t pattern,
+  RamTests::Result _runMarchSSTest(uint16_t start, uint16_t length);
+  RamTests::Result _runMarchLATest(uint16_t start, uint16_t length);
+  RamTests::Result _runReadDestructiveTest(uint16_t start, uint16_t length, uint8_t pattern,
                                           uint8_t numReads);
-  RamTests::Result runAddressUniquenessTest(uint16_t start, uint16_t length, uint8_t pattern);
+  RamTests::Result _runAddressUniquenessTest(uint16_t start, uint16_t length, uint8_t pattern);
 
-  // The run in progress, set by runAndEvaluate().
+  // The run in progress, set by _runAndEvaluate().
   uint8_t _testedBits;
   uint16_t _rangeStart;
   RamTests::BankTotals _bankTotals;  // wrong bits per bank, over all passes

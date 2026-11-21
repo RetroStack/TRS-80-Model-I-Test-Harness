@@ -13,10 +13,9 @@ class DRAMMenu : public MenuScreen {
   const char *_getMenuItemConfigValue(uint8_t index) override;
 
  private:
-  void toggleDRAMSize();
+  void _toggleDRAMSize();
   static char _configBuffer[16];  // Static buffer for dynamic string formatting
 
- private:
   // The menu's items, in the order they are shown.
   enum Item : int8_t {
     ITEM_BACK = -1,  // what the menu reports for MENU
@@ -27,4 +26,4 @@ class DRAMMenu : public MenuScreen {
   };
 };
 
-#endif  // DRAM_MENU_SCREEN_H
+#endif  // DRAM_MENU_H

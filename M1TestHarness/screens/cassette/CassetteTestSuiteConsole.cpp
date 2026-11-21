@@ -27,7 +27,7 @@ Screen* CassetteTestSuiteConsole::actionTaken(ActionTaken action, int8_t offsetX
 
 void CassetteTestSuiteConsole::_executeOnce() {
   // Always show instructions first
-  showConnectionInstructions();
+  _showConnectionInstructions();
 
   // Wait for user input using endless loop
   while (true) {
@@ -50,14 +50,14 @@ void CassetteTestSuiteConsole::_executeOnce() {
   cls();
 
   // Run all tests
-  runAllTests();
+  _runAllTests();
 
   // Show completion message
   println();
   println(F("All tests completed!"));
 }
 
-void CassetteTestSuiteConsole::showConnectionInstructions() {
+void CassetteTestSuiteConsole::_showConnectionInstructions() {
   println(F("Cassette Interface Comprehensive Test"));
   println();
   println(F("This test will verify:"));
@@ -84,25 +84,25 @@ void CassetteTestSuiteConsole::showConnectionInstructions() {
   setInk(*this, Ink::TEXT);  // Back to white
 }
 
-void CassetteTestSuiteConsole::runAllTests() {
+void CassetteTestSuiteConsole::_runAllTests() {
   println();
   println(F("Starting Cassette Interface Tests..."));
   println();
 
   // Basic functionality tests
-  testRemoteControl();
-  testCassettePinConfiguration();
-  testDataOutput();
-  testDataInput();
-  testAnalogCassetteInterface();
+  _testRemoteControl();
+  _testCassettePinConfiguration();
+  _testDataOutput();
+  _testDataInput();
+  _testAnalogCassetteInterface();
 
   // Advanced tests
-  testTimingAndFrequency();
-  testVoltageRange();
-  testSignalIntegrity();
-  testCrosstalk();
-  testPatternIntegrity();
-  testEndurance();
+  _testTimingAndFrequency();
+  _testVoltageRange();
+  _testSignalIntegrity();
+  _testCrosstalk();
+  _testPatternIntegrity();
+  _testEndurance();
 }
 
 // WARNING - CR1 and CR2 must never both be outputs.
@@ -132,7 +132,7 @@ void CassetteTestSuiteConsole::_releaseCR() {
   M1Shield.setCR2Mode(false);
 }
 
-void CassetteTestSuiteConsole::testRemoteControl() {
+void CassetteTestSuiteConsole::_testRemoteControl() {
   println(F("Testing Remote Control (CR1/CR2)..."));
 
   // Test CR1 as output, CR2 as input
@@ -167,7 +167,7 @@ void CassetteTestSuiteConsole::testRemoteControl() {
   setInk(*this, Ink::TEXT);  // Back to white
 }
 
-void CassetteTestSuiteConsole::testCassettePinConfiguration() {
+void CassetteTestSuiteConsole::_testCassettePinConfiguration() {
   println(F("Testing Cassette Pin Configuration..."));
 
   // Test different pin configurations safely
@@ -189,7 +189,7 @@ void CassetteTestSuiteConsole::testCassettePinConfiguration() {
   setInk(*this, Ink::TEXT);  // Back to white
 }
 
-void CassetteTestSuiteConsole::testDataOutput() {
+void CassetteTestSuiteConsole::_testDataOutput() {
   println(F("Testing Data Output (writeCassetteIn)..."));
 
   // Test various analog output values to Model 1 cassette input
@@ -222,7 +222,7 @@ void CassetteTestSuiteConsole::testDataOutput() {
   setInk(*this, Ink::TEXT);  // Back to white
 }
 
-void CassetteTestSuiteConsole::testDataInput() {
+void CassetteTestSuiteConsole::_testDataInput() {
   println(F("Testing Data Input (readCassetteOut)..."));
 
   // Test reading from Model 1 cassette output
@@ -243,7 +243,7 @@ void CassetteTestSuiteConsole::testDataInput() {
   setInk(*this, Ink::TEXT);  // Back to white
 }
 
-void CassetteTestSuiteConsole::testAnalogCassetteInterface() {
+void CassetteTestSuiteConsole::_testAnalogCassetteInterface() {
   println(F("Testing Analog Cassette Interface..."));
 
   // Test combined input/output operation
@@ -278,7 +278,7 @@ void CassetteTestSuiteConsole::testAnalogCassetteInterface() {
   setInk(*this, Ink::TEXT);  // Back to white
 }
 
-void CassetteTestSuiteConsole::testPatternIntegrity() {
+void CassetteTestSuiteConsole::_testPatternIntegrity() {
   println(F("Testing Pattern Integrity..."));
 
   // Test complex pattern with both CR pins and analog interface
@@ -336,7 +336,7 @@ void CassetteTestSuiteConsole::testPatternIntegrity() {
   setInk(*this, Ink::TEXT);  // Back to white
 }
 
-void CassetteTestSuiteConsole::testTimingAndFrequency() {
+void CassetteTestSuiteConsole::_testTimingAndFrequency() {
   println(F("Testing Timing and Frequency Response..."));
 
   // Test different timing speeds for digital signals
@@ -378,7 +378,7 @@ void CassetteTestSuiteConsole::testTimingAndFrequency() {
   setInk(*this, Ink::TEXT);  // Back to white
 }
 
-void CassetteTestSuiteConsole::testVoltageRange() {
+void CassetteTestSuiteConsole::_testVoltageRange() {
   println(F("Testing Voltage Range Validation..."));
 
   // Test full analog output range and measure input response
@@ -419,7 +419,7 @@ void CassetteTestSuiteConsole::testVoltageRange() {
   setInk(*this, Ink::TEXT);  // Back to white
 }
 
-void CassetteTestSuiteConsole::testSignalIntegrity() {
+void CassetteTestSuiteConsole::_testSignalIntegrity() {
   println(F("Testing Signal Integrity..."));
 
   // Test for signal stability over time
@@ -453,7 +453,7 @@ void CassetteTestSuiteConsole::testSignalIntegrity() {
   setInk(*this, Ink::TEXT);  // Back to white
 }
 
-void CassetteTestSuiteConsole::testCrosstalk() {
+void CassetteTestSuiteConsole::_testCrosstalk() {
   println(F("Testing Crosstalk and Interference..."));
 
   // Test if CR pin activity affects analog signals
@@ -502,7 +502,7 @@ void CassetteTestSuiteConsole::testCrosstalk() {
   setInk(*this, Ink::TEXT);  // Back to white
 }
 
-void CassetteTestSuiteConsole::testEndurance() {
+void CassetteTestSuiteConsole::_testEndurance() {
   println(F("Testing Endurance and Stress..."));
 
   println(F("Running sustained operation test..."));

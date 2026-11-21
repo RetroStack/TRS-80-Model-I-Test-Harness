@@ -19,11 +19,11 @@ class HardwareDetectionConsole : public ConsoleScreen {
  private:
   struct Io;  // the Model I through the library; defined in the .cpp
 
-  void detectLowerCaseMod();
-  void detectDRAMSize();
-  void displayResults();
+  void _detectLowerCaseMod();
+  void _detectDRAMSize();
+  void _displayResults();
 
-  // What this run found, for displayResults().
+  // What this run found, for _displayResults().
   bool _probed;       // the bus was available and the probes ran
   bool _dramAssumed;  // no DRAM answered; the configured size is an assumption
   Detection::DramSize _dram;

@@ -37,12 +37,12 @@ const __FlashStringHelper* busRefusedText() {
 }
 
 GlobalsClass::GlobalsClass()
-    : boardRevision(BoardRevision::UNKNOWN),
-      hasLowerCaseMod(false),
-      charGenWritten(CharGen::UNKNOWN),
-      charModeWritten(CharMode::UNKNOWN),
-      dramSizeKB(0),
-      detectedDRAMSizeKB(0) {}
+    : _boardRevision(BoardRevision::UNKNOWN),
+      _hasLowerCaseMod(false),
+      _charGenWritten(CharGen::UNKNOWN),
+      _charModeWritten(CharMode::UNKNOWN),
+      _dramSizeKB(0),
+      _detectedDRAMSizeKB(0) {}
 
 void GlobalsClass::begin() {
   Model1.setLogger(logger);
@@ -55,11 +55,11 @@ void GlobalsClass::begin() {
 }
 
 BoardRevision GlobalsClass::getBoardRevision() const {
-  return boardRevision;
+  return _boardRevision;
 }
 
 void GlobalsClass::setBoardRevision(BoardRevision rev) {
-  boardRevision = rev;
+  _boardRevision = rev;
 }
 
 const __FlashStringHelper* GlobalsClass::getBoardRevisionString(BoardRevision rev) const {
@@ -89,49 +89,49 @@ const __FlashStringHelper* GlobalsClass::getBoardRevisionString(BoardRevision re
 }
 
 const __FlashStringHelper* GlobalsClass::getBoardRevisionString() const {
-  return getBoardRevisionString(boardRevision);
+  return getBoardRevisionString(_boardRevision);
 }
 
 bool GlobalsClass::getHasLowerCaseMod() const {
-  return hasLowerCaseMod;
+  return _hasLowerCaseMod;
 }
 
 void GlobalsClass::setHasLowerCaseMod(bool hasLowerCase) {
-  hasLowerCaseMod = hasLowerCase;
+  _hasLowerCaseMod = hasLowerCase;
 }
 
 CharGen GlobalsClass::getCharGenWritten() const {
-  return charGenWritten;
+  return _charGenWritten;
 }
 
 void GlobalsClass::setCharGenWritten(CharGen charGen) {
-  charGenWritten = charGen;
+  _charGenWritten = charGen;
 }
 
 CharMode GlobalsClass::getCharModeWritten() const {
-  return charModeWritten;
+  return _charModeWritten;
 }
 
 void GlobalsClass::setCharModeWritten(CharMode charMode) {
-  charModeWritten = charMode;
+  _charModeWritten = charMode;
 }
 
 uint16_t GlobalsClass::getDRAMSizeKB() const {
-  return dramSizeKB;
+  return _dramSizeKB;
 }
 
 void GlobalsClass::setDRAMSizeKB(uint16_t sizeKB) {
-  dramSizeKB = sizeKB;
+  _dramSizeKB = sizeKB;
 }
 
 uint16_t GlobalsClass::getDetectedDRAMSizeKB() const {
-  return detectedDRAMSizeKB;
+  return _detectedDRAMSizeKB;
 }
 
 void GlobalsClass::setDetectedDRAMSizeKB(uint16_t sizeKB) {
-  // Records only the detected size. This used to also write dramSizeKB when
+  // Records only the detected size. This used to also write _dramSizeKB when
   // that was still zero, so the setter's name did not describe what it did
   // and the two fields could silently diverge. Callers that want detection to
   // seed the configured size do it explicitly.
-  detectedDRAMSizeKB = sizeKB;
+  _detectedDRAMSizeKB = sizeKB;
 }

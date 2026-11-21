@@ -28,7 +28,7 @@ exists**, so this is mostly a re-shaping rather than a rewrite.
 
 | Layer | What it is | Status |
 | --- | --- | --- |
-| 1. Test body | A plain callable. No `Screen` dependency beyond `Print&` for output. | `RAMTestSuiteConsole::runAndEvaluate()` is ~95% of the way there |
+| 1. Test body | A plain callable. No `Screen` dependency beyond `Print&` for output. | `RAMTestSuiteConsole::_runAndEvaluate()` is ~95% of the way there |
 | 2. Test shell | The existing `ConsoleScreen` subclasses, for standalone human use | Unchanged |
 | 3. Orchestrator | A new screen that calls layer-1 bodies and accumulates results | New |
 
@@ -89,7 +89,7 @@ synchronous functions.** Verified examples:
   waiting for a physical button press before tests begin.
 - `DRAMTestSuiteConsole::_executeOnce()` and `VRAMTestSuiteConsole::_executeOnce()` each
   `delay(5000)`.
-- `RAMTestSuiteConsole::runAndEvaluate()` holds `TEST*` across all 19 algorithms.
+- `RAMTestSuiteConsole::_runAndEvaluate()` holds `TEST*` across all 19 algorithms.
 
 Demanding that all ~20 screens be refactored before any of this ships would stall the
 work. The `run` / `fallbackScreen` pair avoids that:
@@ -125,7 +125,7 @@ It already:
 That last property is the harness's best diagnostic feature and the reason this framework
 adapts to it rather than the reverse.
 
-The only change needed at layer 1 is that `runAndEvaluate()` should **return** its
+The only change needed at layer 1 is that `_runAndEvaluate()` should **return** its
 accumulated result instead of discarding it. `runSpecializedTest()` stays as it is.
 Evidence that the seam is in the right place: Expansion Interface RAM needed two more
 entries in the DRAM bank table and no new algorithm code at all. The algorithms themselves
@@ -187,7 +187,7 @@ the bus-verification loops, currently check for input mid-loop - they are tight 
 loops around `Model1.readMemory()` and `writeMemory()`. Threading an abort check through
 all of them is exactly the invasive change this design is trying to avoid.
 
-Recommendation: **coarse-grained abort for v1.** `runAndEvaluate()` already dispatches the
+Recommendation: **coarse-grained abort for v1.** `_runAndEvaluate()` already dispatches the
 algorithms one at a time, which is a natural checkpoint - one abort check between each of
 the ~19 calls touches one function, not nineteen. Mid-algorithm abort (stopping a 48 KB
 march partway) is a reasonable follow-up, not a v1 requirement.

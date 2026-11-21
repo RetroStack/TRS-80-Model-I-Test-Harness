@@ -13,7 +13,7 @@ class CassetteSongPlayerMenu : public MenuScreen {
   Screen *_getSelectedMenuItemScreen(int index) override;
 
  private:
-  void playSong(int songIndex);
+  void _playSong(int songIndex);
 };
 
 #endif  // CASSETTE_SONG_PLAYER_MENU_H

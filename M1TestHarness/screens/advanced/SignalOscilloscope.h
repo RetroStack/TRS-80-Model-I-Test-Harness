@@ -55,16 +55,16 @@ class SignalOscilloscope : public ContentScreen {
   bool _isRunning;
 
   // Private methods
-  void drawSignalLabels();
-  void clearPlotColumn(int x, bool clearGap);
-  void drawSignalColumn(int x, uint64_t stateData);
-  uint16_t getSignalColor(int signalIndex) const;
-  static bool extractSignalFromState(uint64_t stateData, int signalIndex);
+  void _drawSignalLabels();
+  void _clearPlotColumn(int x, bool clearGap);
+  void _drawSignalColumn(int x, uint64_t stateData);
+  uint16_t _getSignalColor(int signalIndex) const;
+  static bool _extractSignalFromState(uint64_t stateData, int signalIndex);
 
   // Page management
   void _changePage(int step);
-  int getSignalsOnCurrentPage() const;
-  int getFirstSignalOnCurrentPage() const;
+  int _getSignalsOnCurrentPage() const;
+  int _getFirstSignalOnCurrentPage() const;
 };
 
 #endif  // SIGNAL_OSCILLOSCOPE_H

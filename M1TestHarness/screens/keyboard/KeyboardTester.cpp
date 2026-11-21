@@ -54,7 +54,7 @@ KeyboardTester::KeyboardTester() : ContentScreen() {
   _allPressedLogged = false;
   _shownClosedAtEntry = 0;
 
-  updateModeTitle();
+  _updateModeTitle();
 
   const __FlashStringHelper *buttons[] = {F("M:Menu"), F("RT:Reset"), F("UP:Prev"), F("DN:Next")};
   setButtonItemsF(buttons, countOf(buttons));
@@ -70,7 +70,7 @@ const __FlashStringHelper *KeyboardTester::_modeTitle() const {
   return F("Graphical Test");
 }
 
-void KeyboardTester::updateModeTitle() {
+void KeyboardTester::_updateModeTitle() {
   setTitleF(_modeTitle());
 }
 
@@ -521,7 +521,7 @@ void KeyboardTester::_askOrReset() {
 // its title.
 void KeyboardTester::_switchMode(uint8_t step) {
   _currentMode = (DisplayMode)((_currentMode + step) % MODE_COUNT);
-  updateModeTitle();
+  _updateModeTitle();
   _needsFullRedraw = true;
   _headerStale = true;
   Globals.logger.infoF(F("Keyboard: view %S"), _modeTitle());

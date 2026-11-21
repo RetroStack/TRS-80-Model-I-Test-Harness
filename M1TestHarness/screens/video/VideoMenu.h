@@ -4,12 +4,6 @@
 #include <MenuScreen.h>
 
 class VideoMenu : public MenuScreen {
- private:
-  // The character mode as port 0xFF last read. It is read when the menu
-  // opens and after a toggle, and shown from here in between: reading it
-  // takes the bus. The other two settings are kept in Globals.
-  bool _is64CharMode;
-
  public:
   VideoMenu();
   bool open() override;
@@ -19,11 +13,15 @@ class VideoMenu : public MenuScreen {
   const __FlashStringHelper *_getMenuItemConfigValueF(uint8_t index) override;
 
  private:
-  void toggleCharacterMode();
-  void toggleCharacterGen();
-  void toggleLowerCaseMod();
+  // The character mode as port 0xFF last read. It is read when the menu
+  // opens and after a toggle, and shown from here in between: reading it
+  // takes the bus. The other two settings are kept in Globals.
+  bool _is64CharMode;
 
- private:
+  void _toggleCharacterMode();
+  void _toggleCharacterGen();
+  void _toggleLowerCaseMod();
+
   // The menu's items, in the order they are shown.
   enum Item : int8_t {
     ITEM_BACK = -1,  // what the menu reports for MENU

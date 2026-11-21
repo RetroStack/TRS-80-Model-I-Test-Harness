@@ -20,19 +20,19 @@ class CassetteTestSuiteConsole : public ConsoleScreen {
   void _executeOnce() override;
 
  private:
-  void showConnectionInstructions();
-  void runAllTests();
-  void testRemoteControl();
-  void testDataOutput();
-  void testDataInput();
-  void testCassettePinConfiguration();
-  void testAnalogCassetteInterface();
-  void testPatternIntegrity();
-  void testTimingAndFrequency();
-  void testVoltageRange();
-  void testSignalIntegrity();
-  void testCrosstalk();
-  void testEndurance();
+  void _showConnectionInstructions();
+  void _runAllTests();
+  void _testRemoteControl();
+  void _testDataOutput();
+  void _testDataInput();
+  void _testCassettePinConfiguration();
+  void _testAnalogCassetteInterface();
+  void _testPatternIntegrity();
+  void _testTimingAndFrequency();
+  void _testVoltageRange();
+  void _testSignalIntegrity();
+  void _testCrosstalk();
+  void _testEndurance();
 
   // The only ways this class changes the direction of CR1 and CR2. They are
   // the two contacts of one relay and must never both be outputs; see the

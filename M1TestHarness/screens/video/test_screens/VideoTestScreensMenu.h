@@ -4,10 +4,6 @@
 #include <MenuScreen.h>
 
 class VideoTestScreensMenu : public MenuScreen {
- private:
-  static const int NO_TEST_SCREEN = -1;
-  int _currentTestScreen;  // the pattern on the Model I's screen, or NO_TEST_SCREEN
-
  public:
   VideoTestScreensMenu();
 
@@ -16,6 +12,9 @@ class VideoTestScreensMenu : public MenuScreen {
   const __FlashStringHelper *_getMenuItemConfigValueF(uint8_t index) override;
 
  private:
+  static const int NO_TEST_SCREEN = -1;
+  int _currentTestScreen;  // the pattern on the Model I's screen, or NO_TEST_SCREEN
+
   // The menu's items, in the order they are shown.
   enum Item : int8_t {
     ITEM_BACK = -1,  // what the menu reports for MENU

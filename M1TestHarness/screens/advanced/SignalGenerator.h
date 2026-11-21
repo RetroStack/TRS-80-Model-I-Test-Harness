@@ -1,4 +1,3 @@
-
 #ifndef SIGNAL_GENERATOR_H
 #define SIGNAL_GENERATOR_H
 
@@ -34,7 +33,6 @@ class SignalGenerator : public MenuScreen {
   uint8_t _shownData;
   void _toggleTestSignal();
 
- private:
   // The menu's items, in the order they are shown.
   enum Item : int8_t {
     ITEM_BACK = -1,  // what the menu reports for MENU

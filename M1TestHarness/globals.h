@@ -46,14 +46,6 @@ enum class CharGen : uint8_t { UNKNOWN, A, B };
 enum class CharMode : uint8_t { UNKNOWN, CHARS_32, CHARS_64 };
 
 class GlobalsClass {
- private:
-  BoardRevision boardRevision;
-  bool hasLowerCaseMod;
-  CharGen charGenWritten;
-  CharMode charModeWritten;
-  uint16_t dramSizeKB;
-  uint16_t detectedDRAMSizeKB;  // Store originally detected DRAM size
-
  public:
   Cassette cassette;
   Keyboard keyboard;
@@ -92,6 +84,14 @@ class GlobalsClass {
 
   uint16_t getDetectedDRAMSizeKB() const;
   void setDetectedDRAMSizeKB(uint16_t sizeKB);
+
+ private:
+  BoardRevision _boardRevision;
+  bool _hasLowerCaseMod;
+  CharGen _charGenWritten;
+  CharMode _charModeWritten;
+  uint16_t _dramSizeKB;
+  uint16_t _detectedDRAMSizeKB;  // Store originally detected DRAM size
 };
 
 extern GlobalsClass Globals;

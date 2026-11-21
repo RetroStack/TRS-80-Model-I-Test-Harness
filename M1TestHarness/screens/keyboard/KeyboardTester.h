@@ -14,6 +14,15 @@ class KeyboardTester : public ContentScreen {
   };
   static const uint8_t MODE_COUNT = 2;  // the number of DisplayMode values
 
+  KeyboardTester();
+  bool open() override;
+  void close() override;
+  void loop() override;
+  Screen *actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) override;
+
+ protected:
+  void _drawContent() override;
+
  private:
   // What is known about each key: down, pressed before, closed since the
   // test began.
@@ -36,19 +45,8 @@ class KeyboardTester : public ContentScreen {
   // the screen stays up but does not poll the keyboard.
   BusScope _bus;
 
- public:
-  KeyboardTester();
-  bool open() override;
-  void close() override;
-  void loop() override;
-  Screen *actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) override;
-
- protected:
-  void _drawContent() override;
-
- private:
   const __FlashStringHelper *_modeTitle() const;
-  void updateModeTitle();
+  void _updateModeTitle();
   void _switchMode(uint8_t step);
   void _askOrReset();
   void _readKeysAtEntry();

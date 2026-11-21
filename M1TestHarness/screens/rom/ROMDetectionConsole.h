@@ -9,8 +9,9 @@ class ROMDetectionConsole : public ConsoleScreen {
   void close() override;
   Screen *actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) override;
 
- private:
+ protected:
   void _executeOnce() override;
+
 };
 
 #endif  // ROM_DETECTION_CONSOLE_H

@@ -36,6 +36,44 @@
 // The two copies are 2 KB of the screen object, which exists only while the
 // screen is open.
 class M1Terminal : public ContentScreen {
+ public:
+  M1Terminal();
+
+  // Loads video RAM when a load is due, then draws one character. A buffered
+  // display is updated once per sweep.
+  void loop() override;
+
+  // MENU: back to the Video menu.
+  // RIGHT, DOWN: move the view right or down.
+  // LEFT, UP: move the view left or up; at the left or top edge, where there
+  // is nowhere to go, switch the font.
+  // LEFT and RIGHT together, or the joystick button: switch the font.
+  Screen *actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) override;
+
+ protected:
+  // The next character of the sweep: drawn if it has changed, or if a full
+  // redraw is in progress. Returns whether it was drawn.
+  bool _updateNext();
+
+  // Clears the content area and starts a full redraw. Until video RAM has
+  // been read there is nothing to draw, and the area says why. The
+  // characters themselves are drawn by loop().
+  void _drawContent() override;
+
+  // Starts a full redraw.
+  void _redraw();
+
+  // Moves the view one step: left or right, up or down. A step is several
+  // characters and never leaves the Model I's screen.
+  void _scrollHorizontal(bool right);
+  void _scrollVertical(bool down);
+
+  // Switches to the other font.
+  void _nextFont();
+
+  // Reads video RAM into _bufferedVidMem under one bus takeover.
+  void _loadFromModel1();
+
  private:
   // Video RAM as last read: one byte per character, row by row.
   uint8_t _bufferedVidMem[MemoryMap::VIDEO_RAM_BYTES];
@@ -93,44 +131,6 @@ class M1Terminal : public ContentScreen {
   // differ and lie inside the content area.
   void _updatePixelLine(Adafruit_GFX &gfx, uint8_t currentPixelLine, uint8_t previousPixelLine,
                         int16_t terminalX, int16_t terminalY, uint16_t y);
-
- protected:
-  // The next character of the sweep: drawn if it has changed, or if a full
-  // redraw is in progress. Returns whether it was drawn.
-  bool _updateNext();
-
-  // Clears the content area and starts a full redraw. Until video RAM has
-  // been read there is nothing to draw, and the area says why. The
-  // characters themselves are drawn by loop().
-  void _drawContent() override;
-
-  // Starts a full redraw.
-  void _redraw();
-
-  // Moves the view one step: left or right, up or down. A step is several
-  // characters and never leaves the Model I's screen.
-  void _scrollHorizontal(bool right);
-  void _scrollVertical(bool down);
-
-  // Switches to the other font.
-  void _nextFont();
-
-  // Reads video RAM into _bufferedVidMem under one bus takeover.
-  void _loadFromModel1();
-
- public:
-  M1Terminal();
-
-  // Loads video RAM when a load is due, then draws one character. A buffered
-  // display is updated once per sweep.
-  void loop() override;
-
-  // MENU: back to the Video menu.
-  // RIGHT, DOWN: move the view right or down.
-  // LEFT, UP: move the view left or up; at the left or top edge, where there
-  // is nowhere to go, switch the font.
-  // LEFT and RIGHT together, or the joystick button: switch the font.
-  Screen *actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) override;
 };
 
-#endif /* M1_TERMINAL_H */
+#endif  // M1_TERMINAL_H

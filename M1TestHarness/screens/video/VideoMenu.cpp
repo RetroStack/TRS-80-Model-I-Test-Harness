@@ -56,15 +56,15 @@ Screen *VideoMenu::_getSelectedMenuItemScreen(int index) {
       return makeScreen<VRAMTestSuiteConsole>();
 
     case ITEM_CHARACTER_MODE:  // Character Mode (toggle 64/32)
-      toggleCharacterMode();
+      _toggleCharacterMode();
       return nullptr;  // Stay on this screen
 
     case ITEM_CHARACTER_GEN:  // Character Gen (toggle A/B)
-      toggleCharacterGen();
+      _toggleCharacterGen();
       return nullptr;  // Stay on this screen
 
     case ITEM_LOWER_CASE_MOD:  // Lower-case Mod (toggle)
-      toggleLowerCaseMod();
+      _toggleLowerCaseMod();
       return nullptr;  // Stay on this screen
 
     case ITEM_TEST_SCREENS:  // Test Screens
@@ -98,7 +98,7 @@ const __FlashStringHelper *VideoMenu::_getMenuItemConfigValueF(uint8_t index) {
   return nullptr;  // No config value for other indices
 }
 
-void VideoMenu::toggleCharacterMode() {
+void VideoMenu::_toggleCharacterMode() {
   // Briefly activate test signal for video operations
   BusScope bus;
   if (!bus.acquire(F("Video mode toggle"))) {
@@ -143,7 +143,7 @@ void VideoMenu::toggleCharacterMode() {
   refreshMenu();
 }
 
-void VideoMenu::toggleCharacterGen() {
+void VideoMenu::_toggleCharacterGen() {
   // Briefly activate test signal for video operations
   BusScope bus;
   if (!bus.acquire(F("Character generator toggle"))) {
@@ -169,7 +169,7 @@ void VideoMenu::toggleCharacterGen() {
   refreshMenu();
 }
 
-void VideoMenu::toggleLowerCaseMod() {
+void VideoMenu::_toggleLowerCaseMod() {
   const bool hasLowerCaseMod = !Globals.getHasLowerCaseMod();
   Globals.setHasLowerCaseMod(hasLowerCaseMod);
 

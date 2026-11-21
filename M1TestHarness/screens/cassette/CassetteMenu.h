@@ -4,9 +4,6 @@
 #include <MenuScreen.h>
 
 class CassetteMenu : public MenuScreen {
- private:
-  bool _remoteActive;
-
  public:
   CassetteMenu();
   void close() override;
@@ -17,9 +14,10 @@ class CassetteMenu : public MenuScreen {
   bool _isMenuItemEnabled(uint8_t index) const override;
 
  private:
-  void toggleRemote();
+  bool _remoteActive;
 
- private:
+  void _toggleRemote();
+
   // The menu's items, in the order they are shown.
   enum Item : int8_t {
     ITEM_BACK = -1,  // what the menu reports for MENU

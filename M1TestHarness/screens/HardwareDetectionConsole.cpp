@@ -49,12 +49,12 @@ void HardwareDetectionConsole::_executeOnce() {
   BusScope bus;
   _probed = bus.acquire(F("Hardware detection"));
   if (_probed) {
-    detectLowerCaseMod();
-    detectDRAMSize();
+    _detectLowerCaseMod();
+    _detectDRAMSize();
     bus.release();
   }
 
-  displayResults();
+  _displayResults();
 
   // Green only when every probe gave an answer; yellow when something could
   // not be determined and the screen says so.
@@ -94,7 +94,7 @@ struct HardwareDetectionConsole::Io {
   void pause(uint32_t ms) { delay(ms); }
 };
 
-void HardwareDetectionConsole::detectLowerCaseMod() {
+void HardwareDetectionConsole::_detectLowerCaseMod() {
   Io io;
   _lowerCase = Detection::lowerCaseMod(io);
 
@@ -116,7 +116,7 @@ void HardwareDetectionConsole::detectLowerCaseMod() {
   }
 }
 
-void HardwareDetectionConsole::detectDRAMSize() {
+void HardwareDetectionConsole::_detectDRAMSize() {
   Io io;
   _dram = Detection::dramSize(io);
 
@@ -152,7 +152,7 @@ void HardwareDetectionConsole::detectDRAMSize() {
   }
 }
 
-void HardwareDetectionConsole::displayResults() {
+void HardwareDetectionConsole::_displayResults() {
   println();
   setInk(*this, Ink::TEXT);
   println(F("=== DETECTION RESULTS ==="));

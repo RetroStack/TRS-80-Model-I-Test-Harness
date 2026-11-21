@@ -520,7 +520,7 @@ tends to return that byte.
 
 **Rule: never test for the presence of memory by writing a value and reading the same value
 back from the same address.** An empty socket passes. Write to two addresses with different
-values and read the *first* one back (as `detectDRAMSize()` does with `0xAA`/`0x55`), or
+values and read the *first* one back (as `Detection::dramSize()` does with a signature and its complement), or
 write a second, different value elsewhere before reading. For the same reason the checksum of
 an unpopulated ROM range is not a fixed value.
 

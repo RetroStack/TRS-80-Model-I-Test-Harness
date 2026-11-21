@@ -17,9 +17,10 @@ class DiagnosticConsole : public ConsoleScreen {
   void loop() override;
   Screen *actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) override;
 
- private:
+ protected:
   void _executeOnce() override;
 
+ private:
   // What one run found. Defined with the checks, in the .cpp.
   struct Results;
 

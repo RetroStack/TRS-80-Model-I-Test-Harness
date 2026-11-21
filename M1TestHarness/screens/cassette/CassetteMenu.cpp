@@ -54,7 +54,7 @@ Screen *CassetteMenu::_getSelectedMenuItemScreen(int index) {
       return makeScreen<CassetteSongPlayerMenu>();
 
     case ITEM_REMOTE_CONTROL:  // Remote Control (toggle)
-      toggleRemote();
+      _toggleRemote();
       return nullptr;  // Stay on this screen
 
     case ITEM_BACK:  // Back to Main
@@ -74,7 +74,7 @@ const __FlashStringHelper *CassetteMenu::_getMenuItemConfigValueF(uint8_t index)
   }
 }
 
-void CassetteMenu::toggleRemote() {
+void CassetteMenu::_toggleRemote() {
   // Briefly activate test signal for cassette operations
   BusScope bus;
   if (!bus.acquire(F("Cassette remote toggle"))) {

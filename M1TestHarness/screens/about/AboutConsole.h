@@ -12,7 +12,7 @@ class AboutConsole : public ConsoleScreen {
   void _executeOnce() override;
 
  private:
-  int _freeMemory();
+  static int _freeMemory();
 };
 
 #endif  // ABOUT_CONSOLE_H

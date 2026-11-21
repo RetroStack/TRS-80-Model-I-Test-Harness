@@ -87,7 +87,7 @@ SignalOscilloscope::PlotArea SignalOscilloscope::_plotArea() const {
 }
 
 void SignalOscilloscope::_rowMetrics(int plotHeight, int& rowHeight, int& rowPitch) const {
-  const int signalsOnPage = getSignalsOnCurrentPage();
+  const int signalsOnPage = _getSignalsOnCurrentPage();
   if (_currentPage == 0) {
     // First page: compact view, fit all signals exactly
     rowHeight = plotHeight / signalsOnPage;
@@ -125,15 +125,15 @@ void SignalOscilloscope::loop() {
 
     // Ahead of the trace: a red cursor column, and a cleared one before the
     // old trace begins.
-    clearPlotColumn((_plotPosition + 2) % plotWidth, false);
-    clearPlotColumn((_plotPosition + 3) % plotWidth, true);
+    _clearPlotColumn((_plotPosition + 2) % plotWidth, false);
+    _clearPlotColumn((_plotPosition + 3) % plotWidth, true);
 
     // Move to the next position, which was the cursor column until now.
     _plotPosition = (_plotPosition + 1) % plotWidth;
-    clearPlotColumn(_plotPosition, true);
+    _clearPlotColumn(_plotPosition, true);
 
     // Draw all signals at current position with continuous lines
-    drawSignalColumn(_plotPosition, stateData);
+    _drawSignalColumn(_plotPosition, stateData);
     drawn = true;
   }
 
@@ -180,8 +180,8 @@ void SignalOscilloscope::_changePage(int step) {
   _currentPage = page;
   _needsFullRedraw = true;
   Globals.logger.infoF(F("Page %S to %d (signals %d-%d)"), step < 0 ? F("up") : F("down"),
-                       _currentPage + 1, getFirstSignalOnCurrentPage(),
-                       getFirstSignalOnCurrentPage() + getSignalsOnCurrentPage() - 1);
+                       _currentPage + 1, _getFirstSignalOnCurrentPage(),
+                       _getFirstSignalOnCurrentPage() + _getSignalsOnCurrentPage() - 1);
 }
 
 // The empty plot and its labels. The traces are added by loop(), a column at
@@ -195,13 +195,13 @@ void SignalOscilloscope::_drawContent() {
 
   gfx.fillRect(_getContentLeft(), _getContentTop(), _getContentWidth(), _getContentHeight(),
                M1Shield.convertColor(Ink::BACKGROUND));
-  drawSignalLabels();
+  _drawSignalLabels();
 
   gfx.endWrite();
   _needsFullRedraw = false;
 }
 
-void SignalOscilloscope::clearPlotColumn(int x, bool clearGap) {
+void SignalOscilloscope::_clearPlotColumn(int x, bool clearGap) {
   Adafruit_GFX& gfx = M1Shield.getGFX();
   const PlotArea plot = _plotArea();
 
@@ -213,28 +213,28 @@ void SignalOscilloscope::clearPlotColumn(int x, bool clearGap) {
   }
 }
 
-void SignalOscilloscope::drawSignalColumn(int x, uint64_t stateData) {
+void SignalOscilloscope::_drawSignalColumn(int x, uint64_t stateData) {
   Adafruit_GFX& gfx = M1Shield.getGFX();
   const PlotArea plot = _plotArea();
   const int plotX = plot.x + x;
 
   // Draw signal values for this column
-  int signalsOnPage = getSignalsOnCurrentPage();
-  int firstSignal = getFirstSignalOnCurrentPage();
+  int signalsOnPage = _getSignalsOnCurrentPage();
+  int firstSignal = _getFirstSignalOnCurrentPage();
 
   int signalHeight, signalSpacing;
   _rowMetrics(plot.height, signalHeight, signalSpacing);
 
   for (int i = 0; i < signalsOnPage; i++) {
     int actualSignalIndex = firstSignal + i;
-    bool signalValue = extractSignalFromState(stateData, actualSignalIndex);
+    bool signalValue = _extractSignalFromState(stateData, actualSignalIndex);
 
     // Calculate position for this signal on the page
     int baseY = plot.y + (i * signalSpacing);
     int yPos = baseY + (signalValue ? 1 : signalHeight - 2);
 
     // Draw thicker line when signal is high, thinner when low
-    uint16_t color = getSignalColor(actualSignalIndex);
+    uint16_t color = _getSignalColor(actualSignalIndex);
     if (signalValue) {
       // For larger pages, draw thicker lines
       int thickness = (_currentPage == 0) ? 2 : 3;
@@ -251,20 +251,20 @@ void SignalOscilloscope::drawSignalColumn(int x, uint64_t stateData) {
 //   bits 47-40  data bus D7-D0
 //   bits 39-33  RD, WR, IN, OUT, RAS, CAS, MUX; bit 32 is not used
 //   bits 31-27  SYS_RES, INT_ACK, INT, TEST, WAIT
-bool SignalOscilloscope::extractSignalFromState(uint64_t stateData, int signalIndex) {
+bool SignalOscilloscope::_extractSignalFromState(uint64_t stateData, int signalIndex) {
   if (signalIndex < 0 || signalIndex >= SIGNAL_COUNT || signalIndex == SCOPE_PADDING) {
     return false;
   }
   return (stateData >> (63 - signalIndex)) & 1;
 }
 
-void SignalOscilloscope::drawSignalLabels() {
+void SignalOscilloscope::_drawSignalLabels() {
   Adafruit_GFX& gfx = M1Shield.getGFX();
   const PlotArea plot = _plotArea();
   const int contentLeft = _getContentLeft();
 
-  int signalsOnPage = getSignalsOnCurrentPage();
-  int firstSignal = getFirstSignalOnCurrentPage();
+  int signalsOnPage = _getSignalsOnCurrentPage();
+  int firstSignal = _getFirstSignalOnCurrentPage();
 
   int signalHeight, signalSpacing;
   _rowMetrics(plot.height, signalHeight, signalSpacing);
@@ -291,7 +291,7 @@ void SignalOscilloscope::drawSignalLabels() {
     }
 
     // A label has the colour of its trace.
-    gfx.setTextColor(getSignalColor(actualSignalIndex));
+    gfx.setTextColor(_getSignalColor(actualSignalIndex));
     gfx.setCursor(labelX, labelY);
 
     char label[4];
@@ -304,7 +304,7 @@ void SignalOscilloscope::drawSignalLabels() {
 
 // Each group of signals has its colour, and the detail pages follow the
 // groups: address (two pages), data, bus control, system.
-uint16_t SignalOscilloscope::getSignalColor(int signalIndex) const {
+uint16_t SignalOscilloscope::_getSignalColor(int signalIndex) const {
   if (signalIndex == SCOPE_PADDING) {
     return M1Shield.convertColor(SCOPE_PADDING_INK);
   }
@@ -322,7 +322,7 @@ uint16_t SignalOscilloscope::getSignalColor(int signalIndex) const {
   return Ink::device(Ink::WHITE);
 }
 
-int SignalOscilloscope::getSignalsOnCurrentPage() const {
+int SignalOscilloscope::_getSignalsOnCurrentPage() const {
   if (_currentPage == 0) {
     // First page shows all signals (overview)
     return SIGNAL_COUNT;
@@ -334,7 +334,7 @@ int SignalOscilloscope::getSignalsOnCurrentPage() const {
   }
 }
 
-int SignalOscilloscope::getFirstSignalOnCurrentPage() const {
+int SignalOscilloscope::_getFirstSignalOnCurrentPage() const {
   if (_currentPage == 0) {
     return 0;  // First page starts at signal 0 and shows all
   } else {

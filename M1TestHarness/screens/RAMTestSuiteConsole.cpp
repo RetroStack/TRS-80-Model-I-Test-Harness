@@ -81,7 +81,7 @@ void RAMTestSuiteConsole::close() {
 void RAMTestSuiteConsole::runSpecializedTest(uint16_t start, uint32_t length,
                                              const RamBankInfo *banks, uint8_t bankCount,
                                              uint8_t testedBits) {
-  runAndEvaluate(start, length, banks, bankCount, testedBits);
+  _runAndEvaluate(start, length, banks, bankCount, testedBits);
 }
 
 void RAMTestSuiteConsole::printIcReferences(const RamBankInfo *banks, uint8_t bankCount) {
@@ -102,7 +102,7 @@ void RAMTestSuiteConsole::printIcReferences(const RamBankInfo *banks, uint8_t ba
   }
 }
 
-RamTests::Result RAMTestSuiteConsole::runRepeatedWriteTest(uint16_t start, uint16_t length,
+RamTests::Result RAMTestSuiteConsole::_runRepeatedWriteTest(uint16_t start, uint16_t length,
                                                            bool toggleStart) {
   setInk(*this, Ink::STEP);
   print(F("Repeated Write Test"));
@@ -120,7 +120,7 @@ RamTests::Result RAMTestSuiteConsole::runRepeatedWriteTest(uint16_t start, uint1
   return result;
 }
 
-RamTests::Result RAMTestSuiteConsole::runRepeatedReadTest(uint16_t start, uint16_t length,
+RamTests::Result RAMTestSuiteConsole::_runRepeatedReadTest(uint16_t start, uint16_t length,
                                                           bool toggleStart) {
   setInk(*this, Ink::STEP);
   print(F("Repeated Read Test"));
@@ -138,7 +138,7 @@ RamTests::Result RAMTestSuiteConsole::runRepeatedReadTest(uint16_t start, uint16
   return result;
 }
 
-RamTests::Result RAMTestSuiteConsole::runCheckerboardTest(uint16_t start, uint16_t length,
+RamTests::Result RAMTestSuiteConsole::_runCheckerboardTest(uint16_t start, uint16_t length,
                                                           bool toggleStart) {
   setInk(*this, Ink::STEP);
   print(F("Checkerboard Test"));
@@ -156,7 +156,7 @@ RamTests::Result RAMTestSuiteConsole::runCheckerboardTest(uint16_t start, uint16
   return result;
 }
 
-RamTests::Result RAMTestSuiteConsole::runWalkingOnesTest(uint16_t start, uint16_t length) {
+RamTests::Result RAMTestSuiteConsole::_runWalkingOnesTest(uint16_t start, uint16_t length) {
   setInk(*this, Ink::STEP);
   print(F("Walking Ones Test"));
   setInk(*this, Ink::TEXT);
@@ -168,7 +168,7 @@ RamTests::Result RAMTestSuiteConsole::runWalkingOnesTest(uint16_t start, uint16_
   return result;
 }
 
-RamTests::Result RAMTestSuiteConsole::runWalkingZerosTest(uint16_t start, uint16_t length) {
+RamTests::Result RAMTestSuiteConsole::_runWalkingZerosTest(uint16_t start, uint16_t length) {
   setInk(*this, Ink::STEP);
   print(F("Walking Zeros Test"));
   setInk(*this, Ink::TEXT);
@@ -180,7 +180,7 @@ RamTests::Result RAMTestSuiteConsole::runWalkingZerosTest(uint16_t start, uint16
   return result;
 }
 
-RamTests::Result RAMTestSuiteConsole::runMarchCTest(uint16_t start, uint16_t length) {
+RamTests::Result RAMTestSuiteConsole::_runMarchCTest(uint16_t start, uint16_t length) {
   setInk(*this, Ink::STEP);
   print(F("March C- Test"));
   setInk(*this, Ink::TEXT);
@@ -192,7 +192,7 @@ RamTests::Result RAMTestSuiteConsole::runMarchCTest(uint16_t start, uint16_t len
   return result;
 }
 
-RamTests::Result RAMTestSuiteConsole::runMovingInversionTest(uint16_t start, uint16_t length,
+RamTests::Result RAMTestSuiteConsole::_runMovingInversionTest(uint16_t start, uint16_t length,
                                                              uint8_t pattern) {
   setInk(*this, Ink::STEP);
   print(F("Moving Inversion Test (0x"));
@@ -207,7 +207,7 @@ RamTests::Result RAMTestSuiteConsole::runMovingInversionTest(uint16_t start, uin
   return result;
 }
 
-RamTests::Result RAMTestSuiteConsole::runRetentionTest(uint16_t start, uint16_t length,
+RamTests::Result RAMTestSuiteConsole::_runRetentionTest(uint16_t start, uint16_t length,
                                                        uint8_t pattern, uint32_t delayMs,
                                                        uint8_t repeatDelay) {
   setInk(*this, Ink::STEP);
@@ -224,7 +224,7 @@ RamTests::Result RAMTestSuiteConsole::runRetentionTest(uint16_t start, uint16_t 
   return result;
 }
 
-RamTests::Result RAMTestSuiteConsole::runMarchSSTest(uint16_t start, uint16_t length) {
+RamTests::Result RAMTestSuiteConsole::_runMarchSSTest(uint16_t start, uint16_t length) {
   setInk(*this, Ink::STEP);
   print(F("March SS Test"));
   setInk(*this, Ink::TEXT);
@@ -236,7 +236,7 @@ RamTests::Result RAMTestSuiteConsole::runMarchSSTest(uint16_t start, uint16_t le
   return result;
 }
 
-RamTests::Result RAMTestSuiteConsole::runMarchLATest(uint16_t start, uint16_t length) {
+RamTests::Result RAMTestSuiteConsole::_runMarchLATest(uint16_t start, uint16_t length) {
   setInk(*this, Ink::STEP);
   print(F("March LA Test"));
   setInk(*this, Ink::TEXT);
@@ -248,7 +248,7 @@ RamTests::Result RAMTestSuiteConsole::runMarchLATest(uint16_t start, uint16_t le
   return result;
 }
 
-RamTests::Result RAMTestSuiteConsole::runReadDestructiveTest(uint16_t start, uint16_t length,
+RamTests::Result RAMTestSuiteConsole::_runReadDestructiveTest(uint16_t start, uint16_t length,
                                                              uint8_t pattern, uint8_t numReads) {
   setInk(*this, Ink::STEP);
   print(F("Read Destructive Fault Test (pattern 0x"));
@@ -265,7 +265,7 @@ RamTests::Result RAMTestSuiteConsole::runReadDestructiveTest(uint16_t start, uin
   return result;
 }
 
-RamTests::Result RAMTestSuiteConsole::runAddressUniquenessTest(uint16_t start, uint16_t length,
+RamTests::Result RAMTestSuiteConsole::_runAddressUniquenessTest(uint16_t start, uint16_t length,
                                                                uint8_t pattern) {
   setInk(*this, Ink::STEP);
   print(F("Address Uniqueness Test (XOR pattern 0x"));
@@ -280,7 +280,7 @@ RamTests::Result RAMTestSuiteConsole::runAddressUniquenessTest(uint16_t start, u
   return result;
 }
 
-void RAMTestSuiteConsole::runAndEvaluate(uint16_t start, uint32_t requestedLength,
+void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLength,
                                          const RamBankInfo *banks, uint8_t bankCount,
                                          uint8_t testedBits) {
   _testedBits = testedBits;
@@ -322,74 +322,74 @@ void RAMTestSuiteConsole::runAndEvaluate(uint16_t start, uint32_t requestedLengt
 
   setProgressValue(5);
   // Basic write tests
-  add(runRepeatedWriteTest(start, length, true));
+  add(_runRepeatedWriteTest(start, length, true));
 
   setProgressValue(10);
-  add(runRepeatedWriteTest(start, length, false));
+  add(_runRepeatedWriteTest(start, length, false));
 
   setProgressValue(15);
   // Read tests
-  add(runRepeatedReadTest(start, length, true));
+  add(_runRepeatedReadTest(start, length, true));
 
   setProgressValue(20);
-  add(runRepeatedReadTest(start, length, false));
+  add(_runRepeatedReadTest(start, length, false));
 
   setProgressValue(25);
   // Pattern tests
-  add(runCheckerboardTest(start, length, true));
+  add(_runCheckerboardTest(start, length, true));
 
   setProgressValue(30);
-  add(runCheckerboardTest(start, length, false));
+  add(_runCheckerboardTest(start, length, false));
 
   setProgressValue(35);
   // Walking bit tests
-  add(runWalkingOnesTest(start, length));
+  add(_runWalkingOnesTest(start, length));
 
   setProgressValue(40);
-  add(runWalkingZerosTest(start, length));
+  add(_runWalkingZerosTest(start, length));
 
   setProgressValue(45);
   // March tests (algorithmic)
-  add(runMarchCTest(start, length));
+  add(_runMarchCTest(start, length));
 
   setProgressValue(50);
   // Moving inversion tests
-  add(runMovingInversionTest(start, length, 0x00));
+  add(_runMovingInversionTest(start, length, 0x00));
 
   setProgressValue(55);
-  add(runMovingInversionTest(start, length, 0x55));
+  add(_runMovingInversionTest(start, length, 0x55));
 
   setProgressValue(60);
   // Was random(0, 255): with no randomSeed() anywhere in the tree this
   // produced the same fixed value on every boot, and never 0xFF. A third
   // fixed pattern is both reproducible and genuinely distinct from the
   // 0x00 and 0x55 runs above.
-  add(runMovingInversionTest(start, length, 0xAA));
+  add(_runMovingInversionTest(start, length, 0xAA));
 
   setProgressValue(65);
   // Advanced march tests
-  add(runMarchSSTest(start, length));
+  add(_runMarchSSTest(start, length));
 
   setProgressValue(70);
-  add(runMarchLATest(start, length));
+  add(_runMarchLATest(start, length));
 
   setProgressValue(75);
   // Destructive/stress tests
-  add(runReadDestructiveTest(start, length, 0xAA, 5));
+  add(_runReadDestructiveTest(start, length, 0xAA, 5));
 
   setProgressValue(80);
-  add(runReadDestructiveTest(start, length, 0x55, 5));
+  add(_runReadDestructiveTest(start, length, 0x55, 5));
 
   setProgressValue(85);
   // Address uniqueness tests
-  add(runAddressUniquenessTest(start, length, 0x55));
+  add(_runAddressUniquenessTest(start, length, 0x55));
 
   setProgressValue(90);
-  add(runAddressUniquenessTest(start, length, 0xAA));
+  add(_runAddressUniquenessTest(start, length, 0xAA));
 
   setProgressValue(95);
   // Final retention test
-  add(runRetentionTest(start, length, 0xFF, 1000, 5));
+  add(_runRetentionTest(start, length, 0xFF, 1000, 5));
 
   setProgressValue(100);
 

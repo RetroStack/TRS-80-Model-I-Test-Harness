@@ -1,5 +1,5 @@
-#ifndef MAIN_SCREEN_H
-#define MAIN_SCREEN_H
+#ifndef MAIN_MENU_H
+#define MAIN_MENU_H
 
 #include <MenuScreen.h>
 
@@ -28,4 +28,4 @@ class MainMenu : public MenuScreen {
   };
 };
 
-#endif  // MAIN_SCREEN_H
+#endif  // MAIN_MENU_H

@@ -137,7 +137,7 @@ Conflating these two is the mistake to avoid:
 **Space is not the reason to reach for a compile flag.** Measured against the current build
 (115,802 B flash, 44.2%; 3,712 B SRAM, 45.3%), the EI work is on the order of 15-20 KB of
 flash against ~140 KB free, and tens of bytes of SRAM against ~4,480 free. Calibration from
-`avr-nm`: `RAMTestSuiteConsole::runAndEvaluate` is 7,756 B, `DiagnosticConsole::_executeOnce`
+`avr-nm`: `RAMTestSuiteConsole::_runAndEvaluate` is 7,756 B, `DiagnosticConsole::_executeOnce`
 4,614 B, a typical screen 800-1,300 B. Say this plainly, because "we might run out of space"
 otherwise invites a premature and awkward decision.
 

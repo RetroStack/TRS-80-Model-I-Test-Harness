@@ -21,7 +21,7 @@ CassetteSongPlayerMenu::CassetteSongPlayerMenu() : MenuScreen() {
   setMenuItemsF(menuItems, SONG_COUNT);
 }
 
-void CassetteSongPlayerMenu::playSong(int songIndex) {
+void CassetteSongPlayerMenu::_playSong(int songIndex) {
   if (songIndex >= 0 && songIndex < SONG_COUNT) {
     const Song song = songAt((uint8_t)songIndex);
 
@@ -69,6 +69,6 @@ Screen *CassetteSongPlayerMenu::_getSelectedMenuItemScreen(int index) {
   }
 
   // Item n is song n; anything else is not a song and is ignored.
-  playSong(index);
+  _playSong(index);
   return nullptr;
 }

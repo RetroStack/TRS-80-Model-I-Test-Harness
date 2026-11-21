@@ -34,7 +34,7 @@ bool DRAMMenu::open() {
 Screen *DRAMMenu::_getSelectedMenuItemScreen(int index) {
   switch (index) {
     case ITEM_MEMORY_SIZE:  // Memory Size - Toggle between standard sizes
-      toggleDRAMSize();
+      _toggleDRAMSize();
       return nullptr;  // Stay on this screen
 
     case ITEM_VIEWER:  // DRAM Viewer
@@ -67,7 +67,7 @@ const char *DRAMMenu::_getMenuItemConfigValue(uint8_t index) {
 }
 
 // Memory Size: the next size (MemoryMap::nextDramSizeKB).
-void DRAMMenu::toggleDRAMSize() {
+void DRAMMenu::_toggleDRAMSize() {
   const uint16_t sizeKB =
       MemoryMap::nextDramSizeKB(Globals.getDRAMSizeKB(), Globals.getDetectedDRAMSizeKB());
   Globals.setDRAMSizeKB(sizeKB);
