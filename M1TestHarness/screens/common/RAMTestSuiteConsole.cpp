@@ -203,6 +203,15 @@ void RAMTestSuiteConsole::printIcReferences(const RamBankInfo* banks, uint8_t ba
   }
 }
 
+void RAMTestSuiteConsole::printIcNameNote() {
+  const BoardRevision revision = Globals.getBoardRevision();
+  if (familyOf(revision) == BoardFamily::JAPANESE) {
+    printWrapped(*this, F("IC names: Japanese board, from the TEC 20 and 50 schematics."));
+  } else if (revision == BoardRevision::UNKNOWN) {
+    printWrapped(*this, F("IC names: US board. Japanese board? Set Board Rev in the main menu."));
+  }
+}
+
 namespace {
 
 // What a pass is called, by algorithm (RamTests::Algorithm).
@@ -342,8 +351,10 @@ void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLeng
   const uint16_t length = (uint16_t)requestedLength;  // fits once the check has passed
 
   const uint8_t passesToRun = RamTests::passCount(_passes);
-  Globals.logger.infoF(F("%S: START range=%04X-%04X tested=%02X passes=%u"), _tag, start,
-                       (uint16_t)(start + (length - 1)), testedBits, passesToRun);
+  // The board is part of what the IC names in the lines that follow mean.
+  Globals.logger.infoF(F("%S: START range=%04X-%04X tested=%02X passes=%u board=%S"), _tag, start,
+                       (uint16_t)(start + (length - 1)), testedBits, passesToRun,
+                       Globals.getBoardRevisionString());
   const unsigned long startedAt = millis();
 
   BusScope bus;
@@ -521,6 +532,7 @@ void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLeng
     } else {
       printWrapped(*this, F("Check the ICs with a count above."));
     }
+    printIcNameNote();
   }
 
   setInk(*this, Ink::WARN);

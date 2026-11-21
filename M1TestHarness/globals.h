@@ -10,33 +10,9 @@
 #include <SerialLogger.h>
 #include <Video.h>
 
+#include "./BoardRevision.h"
 #include "./config.h"
 #include "./test_types.h"
-
-// The main board the harness is plugged into. The operator chooses it (Board
-// Revision in the main menu); nothing on the expansion connector tells the
-// boards apart, so it cannot be detected.
-//
-// REV_A to REV_G are the US boards. The REV_TEC entries are the boards of the
-// Japanese Model I, which carry the name TEC; the number is that series'
-// revision counter. They use different IC designators from the US boards and
-// store all eight bits of video RAM (docs/constraints.md).
-//
-// The numeric values are also the positions in the Board Revision menu.
-enum class BoardRevision : uint8_t {
-  UNKNOWN = 0,
-
-  REV_A = 1,
-  REV_D = 2,
-  REV_E = 3,
-  REV_G = 4,
-  REV_TEC_10 = 5,
-  REV_TEC_20 = 6,
-  REV_TEC_30 = 7,
-  REV_TEC_40 = 8,
-  REV_TEC_50 = 9,
-};
-const uint8_t BOARD_REVISION_COUNT = 10;
 
 // Two settings of the Model I's video circuit that the harness can write: the
 // character generator and the number of characters per line. These are the

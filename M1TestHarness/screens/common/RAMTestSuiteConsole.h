@@ -43,6 +43,11 @@ class RAMTestSuiteConsole : public ConsoleScreen {
   // the summary uses.
   void printIcReferences(const RamBankInfo* banks, uint8_t bankCount);
 
+  // Says which board the IC names are of, where that is not the plain case:
+  // a Japanese board, or no board revision set. The designators of the two
+  // families are unrelated, and a name of the wrong one is a wrong chip.
+  void printIcNameNote();
+
   // What an algorithm is called: "March C-", or "MarchC-" for a panel that
   // shows 21 characters to the line.
   static const __FlashStringHelper* algorithmName(RamTests::Algorithm algorithm, bool compact);

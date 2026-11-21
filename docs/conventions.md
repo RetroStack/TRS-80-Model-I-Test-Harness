@@ -286,7 +286,7 @@ The tag is written out in the format string. The library's own lines carry its t
 A test writes three kinds of line, and the third exactly once per run:
 
 ```text
-DRAM: START range=4000-7FFF tested=FF passes=19
+DRAM: START range=4000-7FFF tested=FF passes=19 board=Rev G
 DRAM: March C- errors=12 first=4A31 exp=FF bits=08
 DRAM: RESULT FAIL errors=12 first=4A31 exp=FF bits=08 failedPasses=1 ms=184220
 ```

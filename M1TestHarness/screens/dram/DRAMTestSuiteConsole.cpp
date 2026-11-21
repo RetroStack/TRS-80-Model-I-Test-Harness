@@ -16,13 +16,31 @@ namespace {
 // 0x4000. The first bank is on the main board. The second and third are in
 // the Expansion Interface (designators of the Rev D board), so the same bit
 // is a different chip there.
-const RamBankInfo DRAM_BANKS[] PROGMEM = {
+//
+// A table per family of main board (BoardRevision.h). The US boards - Rev A,
+// D, E and G - agree. A Japanese board has its eight 4116s at Z22 down to
+// Z15, bit 0 first (netlists of the TEC 20 and 50 boards). Nothing is known
+// here about an Expansion Interface of its own for the Japanese machine: its
+// banks carry the names of the US one.
+const RamBankInfo DRAM_BANKS_US[] PROGMEM = {
     {"Main board", {"Z17", "Z16", "Z18", "Z19", "Z15", "Z20", "Z14", "Z13"}},
     {"Exp. Interface", {"Z16", "Z15", "Z14", "Z13", "Z12", "Z11", "Z10", "Z9"}},
     {"Exp. Interface", {"Z8", "Z7", "Z6", "Z5", "Z4", "Z3", "Z2", "Z1"}},
 };
-const uint8_t DRAM_BANK_COUNT = sizeof(DRAM_BANKS) / sizeof(DRAM_BANKS[0]);
+const RamBankInfo DRAM_BANKS_JAPANESE[] PROGMEM = {
+    {"Main board", {"Z22", "Z21", "Z20", "Z19", "Z18", "Z17", "Z16", "Z15"}},
+    {"Exp. Interface", {"Z16", "Z15", "Z14", "Z13", "Z12", "Z11", "Z10", "Z9"}},
+    {"Exp. Interface", {"Z8", "Z7", "Z6", "Z5", "Z4", "Z3", "Z2", "Z1"}},
+};
+const uint8_t DRAM_BANK_COUNT = sizeof(DRAM_BANKS_US) / sizeof(DRAM_BANKS_US[0]);
 static_assert(DRAM_BANK_COUNT == RamTests::MAX_BANKS, "one entry per 16 KB bank of DRAM");
+static_assert(sizeof(DRAM_BANKS_JAPANESE) == sizeof(DRAM_BANKS_US), "the same banks per family");
+
+// The table of the board the operator has set.
+const RamBankInfo* dramBanks() {
+  return familyOf(Globals.getBoardRevision()) == BoardFamily::JAPANESE ? DRAM_BANKS_JAPANESE
+                                                                       : DRAM_BANKS_US;
+}
 
 }  // namespace
 
@@ -59,7 +77,8 @@ void DRAMTestSuiteConsole::_executeOnce() {
   // In 32 bits: 1024 * 64 would wrap to 0 in 16, and a length of 0 is exactly
   // what the range check has to see in order to refuse it.
   const uint32_t length = MemoryMap::dramBytes(dramSizeKB);  // Selected DRAM size in bytes
-  printIcReferences(DRAM_BANKS, RamTests::bankCount((uint16_t)length));
+  printIcReferences(dramBanks(), RamTests::bankCount((uint16_t)length));
+  printIcNameNote();
   println();
 
   // More is about to be tested than detection found. Where no memory
@@ -85,7 +104,7 @@ void DRAMTestSuiteConsole::_executeOnce() {
 void DRAMTestSuiteConsole::_runSuite() {
   // In 32 bits, as above: a length of 0 is what the range check has to see.
   runSpecializedTest(MemoryMap::DRAM_START, MemoryMap::dramBytes(Globals.getDRAMSizeKB()),
-                     DRAM_BANKS, DRAM_BANK_COUNT);
+                     dramBanks(), DRAM_BANK_COUNT);
 }
 
 Screen* DRAMTestSuiteConsole::_makeParentScreen() {

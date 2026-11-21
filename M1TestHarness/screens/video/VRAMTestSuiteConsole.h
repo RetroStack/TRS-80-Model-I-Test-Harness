@@ -12,6 +12,10 @@
 // lower-case modification adds the eighth chip; with it (Video > Lowercase
 // Mod, or hardware detection) bit 6 is tested like the others.
 //
+// A Japanese board (Board Rev: one of the TEC entries) stores all eight bits
+// in two 1K x 4 chips. There every bit is tested, whatever the lower-case
+// setting says, and the summary names those two chips.
+//
 // With a set of passes that is not the whole suite - those of one algorithm,
 // from Video > VRAM Single - it runs only those, and MENU leads back there.
 class VRAMTestSuiteConsole : public RAMTestSuiteConsole {

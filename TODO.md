@@ -46,8 +46,9 @@ Started in the code and not complete. These are to be finished, not removed.
       while the bus is taken is reported, as inconclusive until it has been seen on a real
       fault. SYS_RES\* stuck LOW is the reset-button test's finding, which can tell it from
       a button that is held.
-- [ ] **Board revision.** The revision is selected by hand and no test uses the value yet;
-      the intended use is revision-specific IC names in fault reports. Detecting it is open:
+- [ ] **Board revision.** The revision is selected by hand. The RAM suites use it: a Japanese
+      board (TEC) gets its own IC names and has all eight bits of video RAM tested. Open: the
+      bus check names no buffer ICs for a stuck line, for either family. Detecting it is open:
       nothing on the expansion connector is known to tell the revisions apart. (Hardware
       detection used to "detect" it by resetting the setting to Unknown; it now leaves the
       setting alone and shows it as manual.)
