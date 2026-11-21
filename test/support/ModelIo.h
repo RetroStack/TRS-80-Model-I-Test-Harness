@@ -1,0 +1,32 @@
+#ifndef MODEL_IO_H
+#define MODEL_IO_H
+
+// The "Io" the RAM test algorithms run on in the host tests: the memory model
+// instead of the Model I, with everything the algorithm does counted.
+
+#include <stdint.h>
+
+#include "Model1Memory.h"
+
+struct ModelIo {
+  explicit ModelIo(Model1Memory& model) : memory(model), reads(0), writes(0), steps(0), pausedMs(0) {}
+
+  uint8_t read(uint16_t address) {
+    reads++;
+    return memory.readMemory(address);
+  }
+  void write(uint16_t address, uint8_t value) {
+    writes++;
+    memory.writeMemory(address, value);
+  }
+  void step() { steps++; }
+  void pause(uint32_t ms) { pausedMs += ms; }
+
+  Model1Memory& memory;
+  uint32_t reads;
+  uint32_t writes;
+  uint32_t steps;     // progress dots the console would have printed
+  uint32_t pausedMs;  // time the algorithm asked to wait
+};
+
+#endif  // MODEL_IO_H

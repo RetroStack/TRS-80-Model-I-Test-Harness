@@ -114,6 +114,32 @@ void test_repeating_dram_aliases_addresses() {
   TEST_ASSERT_EQUAL_HEX8(0x22, memory.readMemory(0x7000));
 }
 
+void test_coupling_sets_the_victim_when_the_aggressor_bit_rises() {
+  Model1Memory memory(16);
+  memory.couple(0x4200, 0x4100, 2);
+  memory.writeMemory(0x4100, 0x00);
+  memory.writeMemory(0x4200, 0x00);
+  memory.writeMemory(0x4200, 0x04);  // bit 2 rises
+  TEST_ASSERT_EQUAL_HEX8(0x04, memory.readMemory(0x4100));
+  // A falling bit, and a bit that is already set, do nothing.
+  memory.writeMemory(0x4100, 0x00);
+  memory.writeMemory(0x4200, 0x04);
+  memory.writeMemory(0x4200, 0x00);
+  TEST_ASSERT_EQUAL_HEX8(0x00, memory.readMemory(0x4100));
+}
+
+void test_read_disturb_flips_a_bit_on_the_nth_read_until_rewritten() {
+  Model1Memory memory(16);
+  memory.disturbOnRead(0x4300, 7, 3);
+  memory.writeMemory(0x4300, 0x00);
+  TEST_ASSERT_EQUAL_HEX8(0x00, memory.readMemory(0x4300));
+  TEST_ASSERT_EQUAL_HEX8(0x00, memory.readMemory(0x4300));
+  TEST_ASSERT_EQUAL_HEX8(0x80, memory.readMemory(0x4300));  // third read
+  TEST_ASSERT_EQUAL_HEX8(0x80, memory.readMemory(0x4300));  // stays damaged
+  memory.writeMemory(0x4300, 0x00);                         // a write restores it
+  TEST_ASSERT_EQUAL_HEX8(0x00, memory.readMemory(0x4300));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_rom_ignores_writes);
@@ -126,5 +152,7 @@ int main(int, char**) {
   RUN_TEST(test_an_unanswered_read_echoes_the_last_byte_written);
   RUN_TEST(test_a_stuck_bit_ignores_what_was_written);
   RUN_TEST(test_repeating_dram_aliases_addresses);
+  RUN_TEST(test_coupling_sets_the_victim_when_the_aggressor_bit_rises);
+  RUN_TEST(test_read_disturb_flips_a_bit_on_the_nth_read_until_rewritten);
   return UNITY_END();
 }

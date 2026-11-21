@@ -25,9 +25,14 @@
 // scripts/emu_facts.py asserts the Model I rules against the RetroStack
 // emulator, so the model and the emulator cannot quietly disagree.
 //
-// Faults can be injected: a bit stuck at 0 or 1 over an address range (a dead
-// chip is one bit over a whole bank), and an address line that is not decoded
-// (the memory repeats).
+// Faults can be injected:
+//  - a bit stuck at 0 or 1 over an address range (a dead chip is one bit over
+//    a whole bank);
+//  - an address line that is not decoded (the memory repeats);
+//  - a coupling fault: a 0-to-1 write to a bit of one cell sets the same bit
+//    of another cell;
+//  - a read-disturb fault: a cell loses a bit when it is read several times
+//    without being written in between.
 
 #include <stdint.h>
 #include <string.h>
@@ -44,7 +49,9 @@ class Model1Memory {
         _lowerCaseMod(lowerCaseMod),
         _repeatBytes(0),
         _lastWritten(0xFF),
-        _stuckCount(0) {
+        _stuckCount(0),
+        _coupled(false),
+        _disturbed(false) {
     memset(_cells, 0, sizeof(_cells));
     for (uint32_t address = 0; address < ROM_END; address++) {
       _cells[address] = romByte((uint16_t)address);
@@ -70,7 +77,13 @@ class Model1Memory {
       return 0x00;
     }
     if (isDram(address)) {
-      return applyStuck(address, _cells[dramCell(address)]);
+      const uint16_t cell = dramCell(address);
+      if (_disturbed && cell == _disturbCell && _disturbReadsLeft > 0) {
+        if (--_disturbReadsLeft == 0) {
+          _cells[cell] ^= _disturbMask;  // this read returns the damaged value
+        }
+      }
+      return applyStuck(address, _cells[cell]);
     }
     return _lastWritten;  // nothing drives the bus
   }
@@ -80,7 +93,15 @@ class Model1Memory {
     if (isVideo(address)) {
       _cells[address] = _lowerCaseMod ? value : (uint8_t)(value & 0xBF);
     } else if (isDram(address)) {
-      _cells[dramCell(address)] = value;
+      const uint16_t cell = dramCell(address);
+      const uint8_t rising = (uint8_t)(~_cells[cell] & value);
+      _cells[cell] = value;
+      if (_coupled && cell == _aggressor && (rising & _couplingMask) != 0) {
+        _cells[_victim] |= _couplingMask;
+      }
+      if (_disturbed && cell == _disturbCell) {
+        _disturbReadsLeft = _disturbAfterReads;  // a write restores the cell
+      }
     }
   }
 
@@ -101,6 +122,25 @@ class Model1Memory {
   // The DRAM repeats every `bytes` bytes, as it does when the address lines
   // above that size are not decoded. 0 switches the repeat off.
   void repeatDramEvery(uint16_t bytes) { _repeatBytes = bytes; }
+
+  // Idempotent coupling fault between two DRAM cells: a write that takes
+  // `bit` of the aggressor from 0 to 1 also sets that bit of the victim.
+  void couple(uint16_t aggressor, uint16_t victim, uint8_t bit) {
+    _coupled = true;
+    _aggressor = aggressor;
+    _victim = victim;
+    _couplingMask = (uint8_t)(1 << bit);
+  }
+
+  // Read-disturb fault in one DRAM cell: the `reads`-th read after a write
+  // flips `bit`, and it stays flipped until the cell is written again.
+  void disturbOnRead(uint16_t address, uint8_t bit, uint8_t reads) {
+    _disturbed = true;
+    _disturbCell = address;
+    _disturbMask = (uint8_t)(1 << bit);
+    _disturbAfterReads = reads;
+    _disturbReadsLeft = reads;
+  }
 
  private:
   static const uint8_t MAX_STUCK = 4;
@@ -131,13 +171,26 @@ class Model1Memory {
     return value;
   }
 
-  uint8_t _cells[0x10000];
+  // readMemory() is const for its callers, but a read-disturb fault changes
+  // the cell it reads.
+  mutable uint8_t _cells[0x10000];
   uint32_t _dramEnd;  // first address after the DRAM; 0x10000 for 48 KB
   bool _lowerCaseMod;
   uint16_t _repeatBytes;
   uint8_t _lastWritten;
   Stuck _stuck[MAX_STUCK];
   uint8_t _stuckCount;
+
+  bool _coupled;
+  uint16_t _aggressor;
+  uint16_t _victim;
+  uint8_t _couplingMask;
+
+  bool _disturbed;
+  uint16_t _disturbCell;
+  uint8_t _disturbMask;
+  uint8_t _disturbAfterReads;
+  mutable uint8_t _disturbReadsLeft;
 };
 
 #endif  // MODEL1_MEMORY_H

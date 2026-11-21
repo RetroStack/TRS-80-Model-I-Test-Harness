@@ -1,0 +1,390 @@
+// The RAM test algorithms (M1TestHarness/RamTests.h), run against the memory
+// model.
+//
+// Two kinds of test. Characterisation: on healthy memory every algorithm
+// reports nothing, and does exactly the reads and writes its definition says.
+// Fault injection: each kind of fault is found by the algorithm that exists
+// to find it - and, where it matters, is shown to be missed by a simpler one,
+// which is the reason the suite runs more than one algorithm.
+#include <stdint.h>
+#include <stdio.h>
+#include <unity.h>
+
+#include "ModelIo.h"
+#include "RamTests.h"
+
+using RamTests::Result;
+
+void setUp() {}
+void tearDown() {}
+
+namespace {
+
+const uint16_t DRAM = 0x4000;
+const uint16_t SIXTEEN_KB = 0x4000;
+
+// The nineteen passes of the suite, in the order the firmware runs them.
+const uint8_t PASS_COUNT = 19;
+
+template <typename Io>
+Result runPass(uint8_t pass, Io& io, uint16_t start, uint16_t length) {
+  switch (pass) {
+    case 0:
+      return RamTests::repeatedWrite(io, start, length, true);
+    case 1:
+      return RamTests::repeatedWrite(io, start, length, false);
+    case 2:
+      return RamTests::repeatedRead(io, start, length, true);
+    case 3:
+      return RamTests::repeatedRead(io, start, length, false);
+    case 4:
+      return RamTests::checkerboard(io, start, length, true);
+    case 5:
+      return RamTests::checkerboard(io, start, length, false);
+    case 6:
+      return RamTests::walkingBit(io, start, length, true);
+    case 7:
+      return RamTests::walkingBit(io, start, length, false);
+    case 8:
+      return RamTests::marchC(io, start, length);
+    case 9:
+      return RamTests::movingInversion(io, start, length, 0x00);
+    case 10:
+      return RamTests::movingInversion(io, start, length, 0x55);
+    case 11:
+      return RamTests::movingInversion(io, start, length, 0xAA);
+    case 12:
+      return RamTests::marchSS(io, start, length);
+    case 13:
+      return RamTests::marchLA(io, start, length);
+    case 14:
+      return RamTests::readDestructive(io, start, length, 0xAA, 5);
+    case 15:
+      return RamTests::readDestructive(io, start, length, 0x55, 5);
+    case 16:
+      return RamTests::addressUniqueness(io, start, length, 0x55);
+    case 17:
+      return RamTests::addressUniqueness(io, start, length, 0xAA);
+    default:
+      return RamTests::retention(io, start, length, 0xFF, 1000, 5);
+  }
+}
+
+uint32_t errorsInOtherBits(const Result& result, uint8_t bit) {
+  uint32_t others = 0;
+  for (uint8_t b = 0; b < 8; b++) {
+    if (b != bit) {
+      others += result.bitErrors[b];
+    }
+  }
+  return others;
+}
+
+void assertNoErrors(const Result& result, uint8_t pass) {
+  char message[48];
+  snprintf(message, sizeof(message), "pass %u reported errors on healthy memory", pass);
+  TEST_ASSERT_EQUAL_UINT32_MESSAGE(0, result.totalErrors, message);
+  for (uint8_t b = 0; b < 8; b++) {
+    TEST_ASSERT_EQUAL_UINT32_MESSAGE(0, result.bitErrors[b], message);
+  }
+}
+
+void assertOperations(const ModelIo& io, uint32_t reads, uint32_t writes, uint32_t steps) {
+  TEST_ASSERT_EQUAL_UINT32(reads, io.reads);
+  TEST_ASSERT_EQUAL_UINT32(writes, io.writes);
+  TEST_ASSERT_EQUAL_UINT32(steps, io.steps);
+}
+
+}  // namespace
+
+// ---------------------------------------------------------------------------
+// Characterisation
+// ---------------------------------------------------------------------------
+
+void test_tally_counts_one_error_per_byte_and_one_per_wrong_bit() {
+  Result result = {};
+  RamTests::tally(result, 0x00);
+  TEST_ASSERT_EQUAL_UINT32(0, result.totalErrors);
+  RamTests::tally(result, 0x81);
+  RamTests::tally(result, 0x01);
+  TEST_ASSERT_EQUAL_UINT32(2, result.totalErrors);
+  TEST_ASSERT_EQUAL_UINT32(2, result.bitErrors[0]);
+  TEST_ASSERT_EQUAL_UINT32(1, result.bitErrors[7]);
+  for (uint8_t b = 1; b < 7; b++) {
+    TEST_ASSERT_EQUAL_UINT32(0, result.bitErrors[b]);
+  }
+}
+
+void test_healthy_16k_dram_passes_every_pass() {
+  for (uint8_t pass = 0; pass < PASS_COUNT; pass++) {
+    Model1Memory memory(16);
+    ModelIo io(memory);
+    assertNoErrors(runPass(pass, io, DRAM, SIXTEEN_KB), pass);
+  }
+}
+
+void test_healthy_48k_dram_passes_up_to_the_last_address() {
+  // 0x4000 + 0xC000 ends exactly at the top of memory: start + i must not
+  // wrap, and the descending loops must reach the first byte.
+  for (uint8_t pass = 0; pass < PASS_COUNT; pass++) {
+    Model1Memory memory(48);
+    ModelIo io(memory);
+    assertNoErrors(runPass(pass, io, DRAM, 0xC000), pass);
+  }
+}
+
+void test_healthy_video_ram_with_lower_case_mod_passes_every_pass() {
+  for (uint8_t pass = 0; pass < PASS_COUNT; pass++) {
+    Model1Memory memory(16, true);
+    ModelIo io(memory);
+    assertNoErrors(runPass(pass, io, Model1Memory::VIDEO_START, 0x0400), pass);
+  }
+}
+
+void test_stock_video_ram_is_only_ever_reported_in_bit_6() {
+  // Seven bits are stored; bit 6 is regenerated from bits 5 and 7. Nothing
+  // else may be reported there.
+  for (uint8_t pass = 0; pass < PASS_COUNT; pass++) {
+    Model1Memory memory(16, false);
+    ModelIo io(memory);
+    const Result result = runPass(pass, io, Model1Memory::VIDEO_START, 0x0400);
+    TEST_ASSERT_EQUAL_UINT32(0, errorsInOtherBits(result, 6));
+  }
+}
+
+void test_each_algorithm_does_the_reads_and_writes_of_its_definition() {
+  const uint32_t n = 300;  // not a multiple of 256
+  struct Expected {
+    uint32_t reads, writes, steps;
+  };
+  const Expected expected[PASS_COUNT] = {
+      {n, 5 * n, 2},      {n, 5 * n, 2},       // repeated write
+      {5 * n, n, 2},      {5 * n, n, 2},       // repeated read
+      {n, n, 2},          {n, n, 2},           // checkerboard
+      {8 * n, 8 * n, 8},  {8 * n, 8 * n, 8},   // walking ones, zeros
+      {5 * n, 5 * n, 6},                       // March C-
+      {3 * n, 3 * n, 4},  {3 * n, 3 * n, 4},  {3 * n, 3 * n, 4},  // moving inversion
+      {5 * n, 5 * n, 6},                       // March SS
+      {9 * n, 13 * n, 6},                      // March LA
+      {5 * n, n, 1},      {5 * n, n, 1},       // read destructive, 5 reads
+      {n, n, 2},          {n, n, 2},           // address uniqueness
+      {n, n, 7},                               // retention: fill, 5 waits, verify
+  };
+  for (uint8_t pass = 0; pass < PASS_COUNT; pass++) {
+    Model1Memory memory(16);
+    ModelIo io(memory);
+    runPass(pass, io, DRAM, (uint16_t)n);
+    assertOperations(io, expected[pass].reads, expected[pass].writes, expected[pass].steps);
+  }
+}
+
+void test_retention_waits_the_requested_time() {
+  Model1Memory memory(16);
+  ModelIo io(memory);
+  RamTests::retention(io, DRAM, 16, 0xFF, 1000, 5);
+  TEST_ASSERT_EQUAL_UINT32(5000, io.pausedMs);
+}
+
+void test_a_range_of_one_byte_is_tested_once_per_element() {
+  Model1Memory memory(16);
+  ModelIo io(memory);
+  const Result result = RamTests::marchC(io, 0x7FFF, 1);  // the last byte of 16 KB
+  TEST_ASSERT_EQUAL_UINT32(0, result.totalErrors);
+  assertOperations(io, 5, 5, 6);
+}
+
+void test_march_c_leaves_the_range_cleared_and_nothing_outside_it_touched() {
+  Model1Memory memory(16);
+  memory.writeMemory(0x40FF, 0x77);  // just below
+  memory.writeMemory(0x4200, 0x99);  // just above
+  ModelIo io(memory);
+  RamTests::marchC(io, 0x4100, 0x0100);
+  TEST_ASSERT_EQUAL_HEX8(0x00, memory.readMemory(0x4100));
+  TEST_ASSERT_EQUAL_HEX8(0x00, memory.readMemory(0x41FF));
+  TEST_ASSERT_EQUAL_HEX8(0x77, memory.readMemory(0x40FF));
+  TEST_ASSERT_EQUAL_HEX8(0x99, memory.readMemory(0x4200));
+}
+
+void test_the_unique_value_differs_between_offsets_256_apart() {
+  // The reason both halves of the offset are folded into the value.
+  for (uint16_t low = 0; low < 256; low++) {
+    TEST_ASSERT_NOT_EQUAL(RamTests::uniqueValue(low, 0x55),
+                          RamTests::uniqueValue((uint16_t)(low + 0x0100), 0x55));
+  }
+  // Within one 256-byte block every value occurs exactly once.
+  bool seen[256] = {};
+  for (uint16_t offset = 0x0300; offset < 0x0400; offset++) {
+    seen[RamTests::uniqueValue(offset, 0xAA)] = true;
+  }
+  for (uint16_t value = 0; value < 256; value++) {
+    TEST_ASSERT_TRUE(seen[value]);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Fault injection
+// ---------------------------------------------------------------------------
+
+void test_a_dead_chip_is_reported_in_its_bit_and_in_no_other() {
+  // One 4116 holds one bit of the whole bank: bit 3 of all 16,384 bytes,
+  // stuck at 0 and then stuck at 1. The expected counts follow from how often
+  // each algorithm reads that bit expecting the level it cannot have.
+  const uint32_t n = SIXTEEN_KB;
+  struct Case {
+    uint8_t pass;
+    bool level;
+    uint32_t errors;
+  };
+  const Case cases[] = {
+      {6, false, 1 * n},  // walking ones: bit 3 is 1 in one of the eight patterns
+      {6, true, 7 * n},   //               and 0 in the other seven
+      {7, false, 7 * n},  // walking zeros: the other way round
+      {7, true, 1 * n},
+      {8, false, 2 * n},  // March C-: two "read 1" elements
+      {8, true, 3 * n},   //           three "read 0" elements
+  };
+  for (uint8_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    Model1Memory memory(16);
+    memory.stickBit(DRAM, 0x7FFF, 3, cases[i].level);
+    ModelIo io(memory);
+    const Result result = runPass(cases[i].pass, io, DRAM, SIXTEEN_KB);
+    TEST_ASSERT_EQUAL_UINT32(cases[i].errors, result.bitErrors[3]);
+    TEST_ASSERT_EQUAL_UINT32(cases[i].errors, result.totalErrors);
+    TEST_ASSERT_EQUAL_UINT32(0, errorsInOtherBits(result, 3));
+  }
+}
+
+void test_march_c_counts_a_single_stuck_cell_exactly() {
+  // Bit 5 of one cell stuck at 1: wrong at each of the three "read 0"
+  // elements, right at the two "read 1" elements.
+  Model1Memory memory(16);
+  memory.stickBit(0x5123, 0x5123, 5, true);
+  ModelIo io(memory);
+  const Result result = RamTests::marchC(io, DRAM, SIXTEEN_KB);
+  TEST_ASSERT_EQUAL_UINT32(3, result.totalErrors);
+  TEST_ASSERT_EQUAL_UINT32(3, result.bitErrors[5]);
+  TEST_ASSERT_EQUAL_UINT32(0, errorsInOtherBits(result, 5));
+}
+
+void test_patterns_alone_miss_what_only_one_level_exposes() {
+  // 0x55 has bit 3 clear: a cell whose bit 3 is stuck at 0 passes the 0x55
+  // pass and fails the 0xAA pass. This is why each pattern test runs twice.
+  Model1Memory memory(16);
+  memory.stickBit(DRAM, 0x7FFF, 3, false);
+  ModelIo normalIo(memory);
+  TEST_ASSERT_EQUAL_UINT32(0, RamTests::repeatedWrite(normalIo, DRAM, 256, true).totalErrors);
+  ModelIo invertedIo(memory);
+  TEST_ASSERT_EQUAL_UINT32(256, RamTests::repeatedWrite(invertedIo, DRAM, 256, false).totalErrors);
+}
+
+void test_an_undecoded_address_line_is_found_by_address_uniqueness() {
+  // A8 and up not decoded: 16 KB of addresses answered by 256 bytes.
+  Model1Memory memory(16);
+  memory.repeatDramEvery(0x0100);
+
+  // A pattern that is the same in every cell cannot see it.
+  ModelIo walkingIo(memory);
+  TEST_ASSERT_EQUAL_UINT32(0, RamTests::walkingBit(walkingIo, DRAM, SIXTEEN_KB, true).totalErrors);
+
+  // Every cell ends up holding the value of its last alias, the one in the
+  // top 256 bytes of the range. Only those 256 offsets read back correctly.
+  ModelIo uniqueIo(memory);
+  TEST_ASSERT_EQUAL_UINT32(SIXTEEN_KB - 256UL,
+                           RamTests::addressUniqueness(uniqueIo, DRAM, SIXTEEN_KB, 0x55).totalErrors);
+
+  // The marches see it too: the second visit to a cell finds it already
+  // changed.
+  ModelIo marchIo(memory);
+  TEST_ASSERT_TRUE(RamTests::marchC(marchIo, DRAM, SIXTEEN_KB).totalErrors > 0);
+}
+
+void test_a_coupling_fault_with_the_victim_below_is_found_by_march_c() {
+  // A 0-to-1 write to bit 2 of 0x4200 also sets bit 2 of 0x4100, which lies
+  // below it. Only a descending "read 0, write 1" visits the aggressor first
+  // and then finds the victim already set.
+  Model1Memory forMarch(16);
+  forMarch.couple(0x4200, 0x4100, 2);
+  ModelIo marchIo(forMarch);
+  const Result march = RamTests::marchC(marchIo, DRAM, SIXTEEN_KB);
+  TEST_ASSERT_EQUAL_UINT32(1, march.totalErrors);
+  TEST_ASSERT_EQUAL_UINT32(1, march.bitErrors[2]);
+
+  // Ascending pattern tests write the victim before the aggressor and never
+  // notice.
+  Model1Memory forWalking(16);
+  forWalking.couple(0x4200, 0x4100, 2);
+  ModelIo walkingIo(forWalking);
+  TEST_ASSERT_EQUAL_UINT32(0, RamTests::walkingBit(walkingIo, DRAM, SIXTEEN_KB, true).totalErrors);
+}
+
+void test_a_read_disturb_fault_is_found_by_the_repeated_read_tests_only() {
+  // Bit 7 of one cell flips at the third read after a write.
+  Model1Memory forDestructive(16);
+  forDestructive.disturbOnRead(0x6000, 7, 3);
+  ModelIo destructiveIo(forDestructive);
+  const Result destructive = RamTests::readDestructive(destructiveIo, DRAM, SIXTEEN_KB, 0xAA, 5);
+  // Found once: the cell is left at its first wrong read.
+  TEST_ASSERT_EQUAL_UINT32(1, destructive.totalErrors);
+  TEST_ASSERT_EQUAL_UINT32(1, destructive.bitErrors[7]);
+  // Two reads fewer than five were needed for that cell.
+  TEST_ASSERT_EQUAL_UINT32(5UL * SIXTEEN_KB - 2, destructiveIo.reads);
+
+  Model1Memory forRepeated(16);
+  forRepeated.disturbOnRead(0x6000, 7, 3);
+  ModelIo repeatedIo(forRepeated);
+  const Result repeated = RamTests::repeatedRead(repeatedIo, DRAM, SIXTEEN_KB, true);
+  // Three of the five reads are wrong; the cell still counts once.
+  TEST_ASSERT_EQUAL_UINT32(1, repeated.totalErrors);
+
+  // March C- never reads a cell twice without writing it in between.
+  Model1Memory forMarch(16);
+  forMarch.disturbOnRead(0x6000, 7, 3);
+  ModelIo marchIo(forMarch);
+  TEST_ASSERT_EQUAL_UINT32(0, RamTests::marchC(marchIo, DRAM, SIXTEEN_KB).totalErrors);
+}
+
+void test_memory_that_is_not_there_passes_fills_and_fails_everything_else() {
+  // 16 KB fitted, the 256 bytes after it tested. Nothing answers there, so
+  // every read returns the last byte the harness wrote.
+  //
+  // Filling the range with one value and reading it back therefore reports
+  // nothing at all - on memory that does not exist.
+  Model1Memory memory(16);
+  ModelIo fillIo(memory);
+  TEST_ASSERT_EQUAL_UINT32(0, RamTests::repeatedWrite(fillIo, 0x8000, 0x0100, true).totalErrors);
+  TEST_ASSERT_EQUAL_UINT32(0, RamTests::walkingBit(fillIo, 0x8000, 0x0100, true).totalErrors);
+  TEST_ASSERT_EQUAL_UINT32(0, RamTests::retention(fillIo, 0x8000, 0x0100, 0xFF, 1000, 5).totalErrors);
+
+  // Anything that expects neighbouring bytes to differ, or reads a byte after
+  // writing a different one, does report it.
+  ModelIo checkerIo(memory);
+  // The last byte written was 0xAA (256 is even), so every 0x55 byte is wrong.
+  TEST_ASSERT_EQUAL_UINT32(128, RamTests::checkerboard(checkerIo, 0x8000, 0x0100, true).totalErrors);
+  ModelIo uniqueIo(memory);
+  // Only the last offset reads back the value written to it.
+  TEST_ASSERT_EQUAL_UINT32(255, RamTests::addressUniqueness(uniqueIo, 0x8000, 0x0100, 0x55).totalErrors);
+  ModelIo marchIo(memory);
+  TEST_ASSERT_TRUE(RamTests::marchC(marchIo, 0x8000, 0x0100).totalErrors > 0);
+}
+
+int main(int, char**) {
+  UNITY_BEGIN();
+  RUN_TEST(test_tally_counts_one_error_per_byte_and_one_per_wrong_bit);
+  RUN_TEST(test_healthy_16k_dram_passes_every_pass);
+  RUN_TEST(test_healthy_48k_dram_passes_up_to_the_last_address);
+  RUN_TEST(test_healthy_video_ram_with_lower_case_mod_passes_every_pass);
+  RUN_TEST(test_stock_video_ram_is_only_ever_reported_in_bit_6);
+  RUN_TEST(test_each_algorithm_does_the_reads_and_writes_of_its_definition);
+  RUN_TEST(test_retention_waits_the_requested_time);
+  RUN_TEST(test_a_range_of_one_byte_is_tested_once_per_element);
+  RUN_TEST(test_march_c_leaves_the_range_cleared_and_nothing_outside_it_touched);
+  RUN_TEST(test_the_unique_value_differs_between_offsets_256_apart);
+  RUN_TEST(test_a_dead_chip_is_reported_in_its_bit_and_in_no_other);
+  RUN_TEST(test_march_c_counts_a_single_stuck_cell_exactly);
+  RUN_TEST(test_patterns_alone_miss_what_only_one_level_exposes);
+  RUN_TEST(test_an_undecoded_address_line_is_found_by_address_uniqueness);
+  RUN_TEST(test_a_coupling_fault_with_the_victim_below_is_found_by_march_c);
+  RUN_TEST(test_a_read_disturb_fault_is_found_by_the_repeated_read_tests_only);
+  RUN_TEST(test_memory_that_is_not_there_passes_fills_and_fails_everything_else);
+  return UNITY_END();
+}
