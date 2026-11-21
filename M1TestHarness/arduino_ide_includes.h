@@ -35,8 +35,10 @@
 #include "./screens/cassette/CassetteSongPlayerMenu.cpp"
 #include "./screens/cassette/CassetteTestSuiteConsole.cpp"
 
+// Screens shared by several menus
+#include "./screens/common/MemoryViewerConsole.cpp"
+
 // DRAM screens
-#include "./screens/dram/DRAMContentViewerConsole.cpp"
 #include "./screens/dram/DRAMMenu.cpp"
 #include "./screens/dram/DRAMTestSuiteConsole.cpp"
 
@@ -44,13 +46,11 @@
 #include "./screens/keyboard/KeyboardTester.cpp"
 
 // ROM screens
-#include "./screens/rom/ROMContentViewerConsole.cpp"
 #include "./screens/rom/ROMDetectionConsole.cpp"
 #include "./screens/rom/ROMMenu.cpp"
 
 // Video screens
 #include "./screens/video/M1Terminal.cpp"
-#include "./screens/video/VRAMContentViewerConsole.cpp"
 #include "./screens/video/VRAMTestSuiteConsole.cpp"
 #include "./screens/video/VideoMenu.cpp"
 #include "./screens/video/test_screens/VideoTestScreensMenu.cpp"

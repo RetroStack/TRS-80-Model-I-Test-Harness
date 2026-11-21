@@ -7,7 +7,7 @@
 #include "../../globals.h"
 #include "../../memory_map.h"
 #include "../MainMenu.h"
-#include "./DRAMContentViewerConsole.h"
+#include "../common/MemoryViewerConsole.h"
 #include "./DRAMTestSuiteConsole.h"
 
 // Static buffer for dynamic string formatting
@@ -44,7 +44,7 @@ Screen *DRAMMenu::_getSelectedMenuItemScreen(int index) {
       return nullptr;  // Stay on this screen
 
     case ITEM_VIEWER:  // DRAM Viewer
-      return makeScreen<DRAMContentViewerConsole>();
+      return makeScreen<MemoryViewerConsole>(MemoryViewer::Region::DRAM);
 
     case ITEM_TEST_SUITE:  // DRAM Test Suite
       return makeScreen<DRAMTestSuiteConsole>();

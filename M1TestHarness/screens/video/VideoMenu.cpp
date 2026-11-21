@@ -7,8 +7,8 @@
 #include "../../ScreenFactory.h"
 #include "../../globals.h"
 #include "../MainMenu.h"
+#include "../common/MemoryViewerConsole.h"
 #include "./M1Terminal.h"
-#include "./VRAMContentViewerConsole.h"
 #include "./VRAMTestSuiteConsole.h"
 #include "./test_screens/VideoTestScreensMenu.h"
 
@@ -56,7 +56,7 @@ Screen *VideoMenu::_getSelectedMenuItemScreen(int index) {
       return makeScreen<M1Terminal>();
 
     case ITEM_VRAM_VIEWER:  // VRAM Viewer
-      return makeScreen<VRAMContentViewerConsole>();
+      return makeScreen<MemoryViewerConsole>(MemoryViewer::Region::VIDEO_RAM);
 
     case ITEM_VRAM_TEST_SUITE:  // VRAM Test Suite
       return makeScreen<VRAMTestSuiteConsole>();

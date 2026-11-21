@@ -1,0 +1,34 @@
+#ifndef MEMORY_VIEWER_CONSOLE_H
+#define MEMORY_VIEWER_CONSOLE_H
+
+#include <ConsoleScreen.h>
+
+#include "../../MemoryViewer.h"
+
+// A paged hex dump of one region of the Model I's memory: the ROMs, video RAM
+// or DRAM. The ROM, Video and DRAM menus each open it with their region.
+//
+// Each page is read under one bus takeover, which is released before the
+// screen waits for a button. Reading does not change the Model I's memory,
+// but it does stop its program for the time of the read.
+//
+// UP and DOWN page; MENU returns to the menu the region belongs to.
+class MemoryViewerConsole : public ConsoleScreen {
+ public:
+  explicit MemoryViewerConsole(MemoryViewer::Region region);
+  Screen *actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) override;
+
+ protected:
+  void _executeOnce() override;
+
+ private:
+  void _showPage();
+  uint16_t _bytesPerLine() const;
+  uint16_t _pageSize() const;
+  uint32_t _regionEnd() const;
+
+  MemoryViewer::Region _region;
+  uint16_t _currentAddress;  // the first address on the page
+};
+
+#endif  // MEMORY_VIEWER_CONSOLE_H

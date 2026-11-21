@@ -5,7 +5,7 @@
 #include "../../CountOf.h"
 #include "../../ScreenFactory.h"
 #include "../MainMenu.h"
-#include "./ROMContentViewerConsole.h"
+#include "../common/MemoryViewerConsole.h"
 #include "./ROMDetectionConsole.h"
 
 ROMMenu::ROMMenu() : MenuScreen() {
@@ -24,7 +24,7 @@ Screen *ROMMenu::_getSelectedMenuItemScreen(int index) {
       return makeScreen<ROMDetectionConsole>();
 
     case ITEM_CONTENTS:  // ROM Contents
-      return makeScreen<ROMContentViewerConsole>();
+      return makeScreen<MemoryViewerConsole>(MemoryViewer::Region::ROM);
 
     case ITEM_BACK:  // Back
       return makeScreen<MainMenu>();
