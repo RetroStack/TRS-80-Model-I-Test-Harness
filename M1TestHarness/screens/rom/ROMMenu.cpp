@@ -9,13 +9,14 @@
 #include "../MainMenu.h"
 #include "../common/MemoryViewerConsole.h"
 #include "./ROMDetectionConsole.h"
+#include "./ROMDumpConsole.h"
 
 ROMMenu::ROMMenu() : MenuScreen() {
   setMenuFooter(*this);
   setTitleF(F("ROM"));
 
   // Create menu items for ROM features - copy from PROGMEM
-  const __FlashStringHelper* menuItems[] = {F("ROM Detection"), F("ROM Viewer")};
+  const __FlashStringHelper* menuItems[] = {F("ROM Detection"), F("ROM Viewer"), F("ROM Dump")};
   static_assert(countOf(menuItems) == ITEM_COUNT, "menu items and Item enum differ");
   setMenuItemsF(menuItems, countOf(menuItems));
   _setSelectedMenuItemIndex(Globals.getMenuItem(MenuId::ROM));  // where it was left
@@ -31,6 +32,9 @@ Screen* ROMMenu::_getSelectedMenuItemScreen(int index) {
 
     case ITEM_CONTENTS:  // the ROM viewer
       return makeScreen<MemoryViewerConsole>(MemoryViewer::Region::ROM);
+
+    case ITEM_DUMP:  // the ROMs to the serial port
+      return makeScreen<ROMDumpConsole>();
 
     case ITEM_BACK:  // Back
       return makeScreen<MainMenu>();

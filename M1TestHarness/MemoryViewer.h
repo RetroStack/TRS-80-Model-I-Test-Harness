@@ -213,6 +213,37 @@ inline void formatAscii(uint16_t lineAddress, uint8_t count, uint16_t start, uin
   *out = '\0';
 }
 
+// ---------------------------------------------------------------------------
+// The dump to the serial port. Sixteen bytes to the line whatever the display
+// shows, and no character column: a captured dump is for a program to read.
+// ---------------------------------------------------------------------------
+
+const uint8_t DUMP_BYTES_PER_LINE = 16;
+const uint8_t DUMP_LINE_SIZE = 6 + 3 * DUMP_BYTES_PER_LINE;  // "XXXX: ", "XX " per byte, the end
+
+// How many bytes the line that starts at `address` holds: sixteen, or what is
+// left of the region that ends before `end`.
+inline uint8_t dumpLineBytes(uint16_t address, uint32_t end) {
+  if (address >= end) {
+    return 0;
+  }
+  const uint32_t left = end - address;
+  return left < DUMP_BYTES_PER_LINE ? (uint8_t)left : DUMP_BYTES_PER_LINE;
+}
+
+// "0000: F3 AF C3 74" - the address, then `count` bytes with a space between
+// them and none at the end. `out` holds DUMP_LINE_SIZE characters.
+inline void formatDumpLine(uint16_t address, uint8_t count, const uint8_t* bytes, char* out) {
+  out = putHex16(address, out);
+  *out++ = ':';
+  for (uint8_t i = 0; i < count && i < DUMP_BYTES_PER_LINE; i++) {
+    *out++ = ' ';
+    *out++ = hexDigit((uint8_t)(bytes[i] >> 4));
+    *out++ = hexDigit((uint8_t)(bytes[i] & 0x0F));
+  }
+  *out = '\0';
+}
+
 }  // namespace MemoryViewer
 
 #endif  // MEMORY_VIEWER_H

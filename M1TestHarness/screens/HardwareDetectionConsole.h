@@ -28,6 +28,8 @@ class HardwareDetectionConsole : public ConsoleScreen {
   bool _dramAssumed;  // no DRAM answered; the configured size is an assumption
   Detection::DramSize _dram;
   Detection::LowerCaseProbe _lowerCase;
+  const __FlashStringHelper* _romType;  // the ROM set, or null when it is not recognised
+  bool _is64Characters;                 // the video mode port 0xFF reports
 
   OneShotTimer _autoForward;  // see AutoForward.h
 };

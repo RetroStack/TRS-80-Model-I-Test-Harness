@@ -72,10 +72,11 @@ API a port would build on. Building any of them is a separate decision.
       registers (`ports_th.cpp`; `Model1::readIO`, `writeIO`). The RS-232 register tables are
       preserved in [docs/reference/expansion-interface.md](docs/reference/expansion-interface.md#rs-232-registers).
       `readIO` has no settle delay (docs/constraints.md, section 16); verify it first.
-- [ ] **ROM tools** - show each ROM's start address and length, dump a ROM to serial
-      (`rom_th.cpp`; `ROM::getROMStartAddress`, `getROMLength`, `printROMContents`).
-- [ ] **System summary** - ROM identity and video mode in the detection summary, a view of the
-      bus pin directions (`model1_th.cpp`).
+- [x] **ROM tools** - each ROM's range beside its checksum in ROM Detection, and ROM > ROM
+      Dump, which sends the four ROM areas to the serial port as text. Still open: a dump
+      to SD (`ROM::dumpROMToSD`), which waits for SD card support.
+- [ ] **System summary** - a view of the bus pin directions (`model1_th.cpp`). The other half,
+      ROM identity and video mode in the detection summary, is in HW Detection.
 - [ ] **Serial console** - commands typed over the serial port (`menu_th.cpp`,
       `utils_th.cpp`). The application reads nothing from serial today.
 - [ ] **Upload data from the serial port** into the Model I's memory.

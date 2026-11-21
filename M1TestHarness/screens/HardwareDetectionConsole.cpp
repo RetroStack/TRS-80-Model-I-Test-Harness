@@ -27,6 +27,8 @@ HardwareDetectionConsole::HardwareDetectionConsole() : ConsoleScreen() {
   _dram = Detection::DramSize();
   _lowerCase = Detection::LowerCaseProbe();
   _lowerCase.verdict = Detection::LowerCase::Inconclusive;
+  _romType = nullptr;
+  _is64Characters = true;
 
   setTitleF(F("HW Detection"));
 
@@ -52,7 +54,15 @@ void HardwareDetectionConsole::_executeOnce() {
   if (_probed) {
     _detectLowerCaseMod();
     _detectDRAMSize();
+    // While the bus is held anyway: which ROMs these are, and the video mode.
+    // Both are only reported. Nothing is stored, and neither decides whether
+    // detection was complete.
+    _romType = Globals.rom.identifyROM();
+    _is64Characters = Globals.cassette.is64CharacterMode();
     bus.release();
+    Globals.logger.infoF(F("Detect: ROM %S, character mode %u"),
+                         _romType != nullptr ? _romType : F("not recognised"),
+                         (unsigned int)(_is64Characters ? 64 : 32));
   }
 
   _displayResults();
@@ -221,6 +231,21 @@ void HardwareDetectionConsole::_displayResults() {
       print(_dram.sizeKB);
       println(F("KB"));
     }
+
+    // Not settings, and not part of the result: what else the machine is.
+    setInk(*this, Ink::TEXT);
+    print(F("ROM: "));
+    if (_romType != nullptr) {
+      setInk(*this, Ink::VALUE);
+      println(_romType);
+    } else {
+      setInk(*this, Ink::WARN);
+      println(F("not recognised"));
+    }
+    setInk(*this, Ink::TEXT);
+    print(F("Char Mode: "));
+    setInk(*this, Ink::VALUE);
+    println(_is64Characters ? F("64") : F("32"));
   }
 
   // Configured size can differ from detected once the operator overrides it

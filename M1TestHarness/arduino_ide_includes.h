@@ -49,6 +49,7 @@
 
 // ROM
 #include "./screens/rom/ROMDetectionConsole.cpp"
+#include "./screens/rom/ROMDumpConsole.cpp"
 #include "./screens/rom/ROMMenu.cpp"
 
 // Video

@@ -255,6 +255,60 @@ void test_the_longest_line_fits_its_buffers() {
   TEST_ASSERT_EQUAL_UINT(MemoryViewer::ASCII_TEXT_SIZE - 1, strlen(ascii));
 }
 
+// ---------------------------------------------------------------------------
+// The dump to the serial port: sixteen bytes to the line, whatever the display
+// ---------------------------------------------------------------------------
+
+void test_a_dump_line_is_the_address_and_its_bytes() {
+  const uint8_t bytes[] = {0xF3, 0xAF, 0xC3, 0x74, 0x06, 0xC3, 0x00, 0x40,
+                           0xC3, 0x00, 0x40, 0xE1, 0xE9, 0xC3, 0x9F, 0x06};
+  char text[MemoryViewer::DUMP_LINE_SIZE];
+  MemoryViewer::formatDumpLine(0x0000, 16, bytes, text);
+  TEST_ASSERT_EQUAL_STRING("0000: F3 AF C3 74 06 C3 00 40 C3 00 40 E1 E9 C3 9F 06", text);
+  // The longest line there is, and it fits its buffer exactly.
+  TEST_ASSERT_EQUAL_UINT(MemoryViewer::DUMP_LINE_SIZE - 1, strlen(text));
+
+  // A line that ends with the region is as long as what is left, and has no
+  // space at its end either.
+  MemoryViewer::formatDumpLine(0x33FC, 4, bytes, text);
+  TEST_ASSERT_EQUAL_STRING("33FC: F3 AF C3 74", text);
+  MemoryViewer::formatDumpLine(0xFFFF, 1, bytes, text);
+  TEST_ASSERT_EQUAL_STRING("FFFF: F3", text);
+}
+
+void test_how_many_bytes_a_dump_line_holds() {
+  TEST_ASSERT_EQUAL_UINT8(16, MemoryViewer::dumpLineBytes(0x0000, 0x1000));
+  TEST_ASSERT_EQUAL_UINT8(16, MemoryViewer::dumpLineBytes(0x0FF0, 0x1000));
+  TEST_ASSERT_EQUAL_UINT8(8, MemoryViewer::dumpLineBytes(0x0FF8, 0x1000));
+  TEST_ASSERT_EQUAL_UINT8(0, MemoryViewer::dumpLineBytes(0x1000, 0x1000));
+  // The top of memory: the end is 0x10000, which a 16-bit address cannot be.
+  TEST_ASSERT_EQUAL_UINT8(16, MemoryViewer::dumpLineBytes(0xFFF0, 0x10000UL));
+  TEST_ASSERT_EQUAL_UINT8(1, MemoryViewer::dumpLineBytes(0xFFFF, 0x10000UL));
+}
+
+void test_the_lines_of_a_dump_cover_the_region_once() {
+  const uint32_t regions[][2] = {
+      {0x0000, 0x1000},     // a 4 KB ROM
+      {0x3000, 0x3400},     // the 1 KB one
+      {0x3C00, 0x4000},     // video RAM
+      {0x4000, 0x10000UL},  // 48 KB of DRAM, to the top of memory
+      {0x4005, 0x4027},     // nothing aligned
+  };
+  for (uint8_t r = 0; r < sizeof(regions) / sizeof(regions[0]); r++) {
+    const uint32_t end = regions[r][1];
+    uint32_t address = regions[r][0];
+    uint32_t lines = 0;
+    while (address < end) {
+      const uint8_t count = MemoryViewer::dumpLineBytes((uint16_t)address, end);
+      TEST_ASSERT_TRUE(count >= 1 && count <= 16);
+      address += count;
+      lines++;
+    }
+    TEST_ASSERT_EQUAL_UINT32(end, address);
+    TEST_ASSERT_EQUAL_UINT32((end - regions[r][0] + 15) / 16, lines);
+  }
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_the_three_regions);
@@ -278,5 +332,8 @@ int main(int, char**) {
   RUN_TEST(test_addresses_outside_the_region_are_dashes_and_spaces);
   RUN_TEST(test_a_line_that_runs_past_the_top_of_memory_wraps_to_addresses_outside_the_region);
   RUN_TEST(test_the_longest_line_fits_its_buffers);
+  RUN_TEST(test_a_dump_line_is_the_address_and_its_bytes);
+  RUN_TEST(test_how_many_bytes_a_dump_line_holds);
+  RUN_TEST(test_the_lines_of_a_dump_cover_the_region_once);
   return UNITY_END();
 }

@@ -16,6 +16,7 @@ class ROMMenu : public MenuScreen {
     ITEM_BACK = -1,  // what the menu reports for MENU
     ITEM_DETECTION,
     ITEM_CONTENTS,
+    ITEM_DUMP,
     ITEM_COUNT
   };
 };

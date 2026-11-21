@@ -188,7 +188,7 @@ pixels to the character, and 16 is what a 240-pixel panel shows beside the selec
 | --- | --- |
 | Main Menu | Board Rev, Bus Check, HW Detection, DRAM, ROM, Cassette, Video, Keyboard, Advanced, About |
 | DRAM | DRAM Size (setting), DRAM Viewer, DRAM Tests |
-| ROM | ROM Detection, ROM Viewer |
+| ROM | ROM Detection, ROM Viewer, ROM Dump |
 | Cassette | Cass. Tests, Song Player, Motor Relay (setting) |
 | Video | Screen Mirror, VRAM Viewer, VRAM Tests, Char Mode, Char Gen, Lowercase Mod (settings), Test Screens |
 | Advanced | Oscilloscope, Signal Gen |
