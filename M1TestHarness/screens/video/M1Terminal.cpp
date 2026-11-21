@@ -1,5 +1,5 @@
 /*
- * M1Terminal.cpp - TRS-80 Model I Terminal screen implementation
+ * M1Terminal.cpp - a mirror of the TRS-80 Model I's screen
  * Authors: Marcel Erz (RetroStack)
  * Released under the MIT License.
  */
@@ -43,29 +43,15 @@ constexpr uint8_t TERM_CHAR_FONTS = 2;         // font sets
 // TRS-80 Character Font Data
 // ============================================================================
 
-/**
- * @brief TRS-80 Model I character font bitmaps stored in program memory
- *
- * Contains two complete font sets, each with 128 characters represented as
- * 8-byte vertical scanlines. Each character is 6 pixels wide by 8 pixels tall.
- * Font data is stored in PROGMEM to conserve RAM on Arduino platforms.
- *
- * ## Font Structure
- * - Font 0: Standard TRS-80 character set
- * - Font 1: Alternative/graphics character set
- * - Each character: 8 bytes (one per horizontal scanline)
- * - Each byte represents 6 pixels (bits 5-0, MSB first)
- *
- * ## Memory Layout
- * ```
- * characters[font][char][scanline] = pixel_data
- * Font:     0-1 (two fonts available)
- * Char:     0-127 (ASCII range)
- * Scanline: 0-7 (top to bottom)
- * ```
- *
- * @note Total size: 2 fonts x 128 chars x 8 bytes = 2,048 bytes in PROGMEM
- */
+// The character shapes: two fonts of 128 characters. A character is eight
+// rows of five pixels, one byte per row from the top, with the leftmost pixel
+// in bit 4. In its 6 x 12 pixel cell the shape has one empty column to its
+// left and four empty rows below it.
+//
+// Codes 128-255 are not in this table. They are the block graphics below, the
+// same in both fonts.
+//
+// Which character generator ROM each font was taken from is not recorded.
 static const unsigned char PROGMEM
     TERM_CHARACTERS[TERM_CHAR_FONTS][TERM_CHAR_COUNT][TERM_CHAR_HEIGHT] = {
     {{14, 17, 1, 13, 21, 21, 14, 0},  {4, 10, 17, 17, 31, 17, 17, 0},
@@ -217,27 +203,13 @@ constexpr uint16_t TERM_RELOAD_INTERVAL_MS = 500;
 // TRS-80 Graphics Character Data
 // ============================================================================
 
-/**
- * @brief TRS-80 Model I graphics character patterns stored in program memory
- *
- * Contains 64 graphics characters used for block graphics, line drawing,
- * and special symbols. Each graphics character is defined as 3 scanlines
- * that are repeated 4 times each to fill the 12-pixel character height.
- *
- * ## Graphics Structure
- * - 64 graphics characters (indices 128-191 in character set)
- * - Each character: 3 bytes (one per base scanline)
- * - Each scanline repeated 4 times for full height
- * - 6 pixels wide (bits 5-0, MSB first)
- *
- * ## Usage
- * Graphics characters are accessed when character code >= 128:
- * ```
- * graphicIndex = characterCode % 64  // Maps 128-191 to 0-63
- * ```
- *
- * @note Total size: 64 chars x 3 bytes = 192 bytes in PROGMEM
- */
+// The block graphics: codes 128-191, and 192-255, which show the same 64
+// shapes (the code is taken modulo 64). A cell is two blocks wide and three
+// high. Bit 0 of the code is the top left block, bit 1 the top right, and so
+// on down to bit 5, the bottom right.
+//
+// One byte per row of blocks: bits 5-3 are the three pixels of the left
+// block, bits 2-0 those of the right. Each row is drawn four pixels high.
 static const unsigned char PROGMEM TERM_GRAPHICS[][TERM_GRAPHICS_HEIGHT] = {
     {0, 0, 0},   {56, 0, 0},   {7, 0, 0},   {63, 0, 0},
 
@@ -276,23 +248,6 @@ static const unsigned char PROGMEM TERM_GRAPHICS[][TERM_GRAPHICS_HEIGHT] = {
 // M1TerminalScreen Implementation
 // ============================================================================
 
-/**
- * @brief Constructor initializing terminal screen with default configuration
- *
- * Sets up the terminal display with initial state, clears video memory,
- * configures the content screen interface, and initializes control buttons.
- * The terminal starts in left-view mode with font 0 selected.
- *
- * ## Initialization Process
- * 1. Reset cursor position and display state
- * 2. Configure ContentScreen title and buttons
- *
- * ## Default State
- * - Position: (0,0) top-left corner
- * - Font: 0 (standard character set)
- * - Scroll: No offset (0,0)
- * - Active: Initially inactive until first draw
- */
 M1Terminal::M1Terminal() : ContentScreen() {
   // Initialize rendering state
   _currentUpdateIndex = 0;      // Start at first character position
@@ -331,43 +286,6 @@ M1Terminal::M1Terminal() : ContentScreen() {
   setButtonItemsF(buttonItems, countOf(buttonItems));
 }
 
-/**
- * @brief Extract pixel data for a specific scanline of a character or graphics element
- *
- * Retrieves the horizontal pixel pattern for a given scanline within a character,
- * handling both ASCII characters (0-127) and graphics characters (128+). The method
- * automatically selects between character font data and graphics patterns based on
- * the character index.
- *
- * ## Character Selection Logic
- * - **ASCII Characters (0-127)**: Use font bitmap data from characters array
- * - **Graphics Characters (128+)**: Use graphics pattern data with repetition
- *
- * ## Coordinate System
- * - **charY**: Scanline within 8-pixel character height (0-7)
- * - **graphicY**: Base scanline within 3-line graphics pattern (0-2)
- *
- * ## Pixel Format
- * The returned byte represents 6 pixels shifted left by TERM_CHAR_START_BIT:
- * ```
- * Bit 7: Leftmost pixel  (after shift)
- * Bit 6: Pixel 1
- * Bit 5: Pixel 2
- * Bit 4: Pixel 3
- * Bit 3: Pixel 4
- * Bit 2: Rightmost pixel (after shift)
- * Bit 1-0: Unused (padding)
- * ```
- *
- * @param charIndex Character code (0-255) determining character or graphics mode
- * @param graphicIndex Graphics character index (charIndex % 64) for graphics lookup
- * @param charY Vertical scanline position within character height (0-7)
- * @param graphicY Vertical position within graphics base pattern (0-2)
- * @return 8-bit pixel pattern with 6 pixels shifted left by TERM_CHAR_START_BIT
- *
- * @note Character data is read from PROGMEM using pgm_read_byte()
- * @note Returns 0 for scanlines beyond character height, meaning no pixel to be drawn
- */
 uint8_t M1Terminal::_getPixelLine(uint8_t charIndex, uint8_t graphicIndex, uint8_t charY,
                                   uint8_t graphicY) {
   if (charIndex < 128) {
@@ -386,34 +304,6 @@ uint8_t M1Terminal::_getPixelLine(uint8_t charIndex, uint8_t graphicIndex, uint8
   }
 }
 
-/**
- * @brief Render a character at specific terminal coordinates with change detection
- *
- * Updates the display for a single character position, comparing the new character
- * against the previously rendered character to optimize drawing. Only pixel lines
- * that have actually changed are updated, providing efficient incremental rendering.
- *
- * ## Rendering Process
- * 1. Calculate graphics indices for both current and previous characters
- * 2. Iterate through all scanlines
- * 3. Extract pixel data for each scanline using _getPixelLine()
- * 4. Update only scanlines where pixel patterns have changed
- *
- * ## Optimization Features
- * - **Change Detection**: Compare current vs previous character
- * - **Pixel-Level Updates**: Only changed scanlines are redrawn
- * - **Batch Operations**: Uses GFX startWrite()/endWrite() for efficiency
- *
- * @param terminalX Character column position (0-63)
- * @param terminalY Character row position (0-15)
- * @param currentCharIndex New character code to display (0-255)
- * @param previousCharIndex Previous character code for comparison (0-255)
- *
- * @note A forced full redraw is driven by _redrawIndex in _updatePixelLine(),
- *       not by an in-band value here.
- * @note Uses graphics repetition: each of 3 base lines repeated 4 times
- * @note GFX batch writing optimizes display communication
- */
 void M1Terminal::_updateXY(int16_t terminalX, int16_t terminalY, uint8_t currentCharIndex,
                            uint8_t previousCharIndex) {
   // Get display reference and begin batch update
@@ -448,52 +338,6 @@ void M1Terminal::_updateXY(int16_t terminalX, int16_t terminalY, uint8_t current
   gfx.endWrite();
 }
 
-/**
- * @brief Render a single horizontal scanline with pixel-level change detection
- *
- * Updates one horizontal line within a character, comparing new and previous pixel
- * patterns to draw only pixels that have actually changed. This provides the finest
- * level of rendering granularity for maximum display efficiency.
- *
- * ## Pixel Processing
- * 1. Calculate absolute screen coordinates within content area
- * 2. Iterate through all pixels in the scanline (MSB to LSB)
- * 3. Compare each pixel bit between current and previous patterns
- * 4. Update only pixels that have changed state (on->off or off->on)
- *
- * ## Coordinate System
- * - **terminalX/Y**: Character position in pixels relative to content area
- * - **xCoord/yCoord**: Absolute screen coordinates including content offset
- * - **Bounds Checking**: Ensures all pixels are within content area
- *
- * ## Optimization Features
- * - **Differential Updates**: Only changed pixels are drawn
- * - **Bounds Safety**: Clips rendering to content area boundaries
- * - **Bit-Level Processing**: Examines each pixel individually
- * - **Force Redraw**: Honors global redraw requests
- *
- * ## Pixel Encoding
- * Each byte represents 6 horizontal pixels:
- * ```
- * Bit 7: Leftmost pixel  (drawn first)
- * Bit 6: Pixel 1
- * Bit 5: Pixel 2
- * Bit 4: Pixel 3
- * Bit 3: Pixel 4
- * Bit 2: Rightmost pixel (drawn last)
- * ```
- *
- * @param gfx Reference to Adafruit_GFX object for direct pixel writing
- * @param currentPixelLine New pixel pattern (6 bits in MSB positions)
- * @param previousPixelLine Previous pixel pattern for comparison
- * @param terminalX Character X position in pixels relative to content area
- * @param terminalY Character Y position in pixels relative to content area
- * @param y Scanline offset within character (0-11)
- *
- * @note Pixel colors: 1 bit = FG, 0 bit = BG
- * @note Uses left-shift to process pixels from MSB to LSB
- * @note Respects content area boundaries for clipping
- */
 void M1Terminal::_updatePixelLine(Adafruit_GFX &gfx, uint8_t currentPixelLine,
                                   uint8_t previousPixelLine, int16_t terminalX, int16_t terminalY,
                                   uint16_t y) {
@@ -539,47 +383,6 @@ void M1Terminal::_updatePixelLine(Adafruit_GFX &gfx, uint8_t currentPixelLine,
   }
 }
 
-/**
- * @brief Process the next character in the incremental rendering cycle
- *
- * Advances through the video memory buffer, performing change detection and
- * rendering for one character position per call. This method distributes the
- * rendering workload across multiple frames to maintain smooth performance.
- *
- * ## Incremental Rendering Process
- * 1. **Change Detection**: Compare current vs shadow buffer at current index
- * 2. **Coordinate Calculation**: Convert buffer index to pixel coordinates
- * 3. **Scroll Adjustment**: Apply horizontal and vertical scroll offsets
- * 4. **Viewport Culling**: Only render characters within visible area
- * 5. **Character Update**: Render character if changed or during redraw
- * 6. **Position Advance**: Move to next character with wraparound
- *
- * ## Coordinate Conversion
- * ```
- * Buffer Index -> Grid Position:
- * x = index % TERM_COLS  (0-63)
- * y = index / TERM_COLS  (0-15)
- *
- * Grid Position -> Pixel Position:
- * pixelX = (x - _horizontalScrollOffset) * TERM_CHAR_WIDTH
- * pixelY = (y - _verticalScrollOffset) * TERM_CHAR_FULL_HEIGHT
- * ```
- *
- * ## Scrollable Viewport
- * - **Horizontal**: Scroll offset determines visible columns
- * - **Vertical**: Vertical offset determines visible rows based on content area
- * - **Viewport Culling**: Only characters within display bounds are rendered
- *
- * ## State Management
- * - **Buffer Tracking**: Updates shadow buffer after successful render
- * - **Cursor Advancement**: Maintains current X/Y coordinates
- * - **Wraparound**: Resets to (0,0) after processing all 1024 positions
- * - **Redraw Completion**: Clears redraw flag when cycle completes
- *
- * @note Called once per frame to maintain smooth animation
- * @note Only processes one character per call for performance
- * @note Handles both incremental updates and full redraws
- */
 void M1Terminal::_updateNext() {
   if (!isActive())
     return;
@@ -626,35 +429,11 @@ void M1Terminal::_updateNext() {
   }
 }
 
-/**
- * @brief Schedule a complete screen redraw over multiple frames
- *
- * Initiates a full redraw operation that will be completed incrementally
- * over multiple rendering cycles. This provides complete display refresh
- * while maintaining smooth frame rates.
- *
- * ## Redraw Process
- * 1. Sets redraw marker to current position
- * 2. Incremental rendering continues from current position
- * 3. All characters are redrawn as the cycle progresses
- * 4. Redraw completes when cycle returns to starting position
- *
- * ## Performance Benefits
- * - Distributes rendering load across multiple frames
- * - Maintains responsive user interface during refresh
- * - Avoids display freezing during full updates
- *
- * @note Redraw progresses with normal incremental rendering
- * @note Call after major state changes (font, view mode, etc.)
- */
+// Every pixel is written from here until the sweep is back at this position.
 void M1Terminal::_redraw() {
-  // Mark current position as redraw target
-  // Incremental rendering will continue until it loops back to this position
   _redrawIndex = _currentUpdateIndex;
 }
 
-// One step of the view. MirrorView.h has the arithmetic: how far a step goes
-// and where it stops.
 void M1Terminal::_scrollHorizontal(bool right) {
   const uint8_t visible = MirrorView::visibleColumns(_contentWidth);
   const uint8_t step = MirrorView::columnStep(visible);
@@ -675,38 +454,15 @@ void M1Terminal::_scrollVertical(bool down) {
   _redraw();
 }
 
-/**
- * @brief Cycle to the next available character font
- *
- * Advances to the next font in the available font collection, wrapping
- * around to the first font after the last. This allows switching between
- * different TRS-80 character sets and display styles.
- *
- * ## Font Management
- * - Current font stored in _fontIndex (0 to TERM_CHAR_FONTS-1)
- * - Modulo arithmetic ensures wraparound: (index + 1) % TERM_CHAR_FONTS
- * - Font change affects character rendering in _getPixelLine()
- *
- * @note Triggers full redraw to display characters with new font
- * @note Font change is visible immediately during next render cycle
- */
 void M1Terminal::_nextFont() {
   _fontIndex = (_fontIndex + 1) % TERM_CHAR_FONTS;
   _redraw();  // Schedule full redraw with new font
 }
 
-/**
- * @brief Load the Model I's video memory into the terminal's buffer
- *
- * Takes the bus, reads 0x3C00-0x3FFF (1024 bytes) straight into
- * _bufferedVidMem, and releases the bus. One takeover covers the whole read.
- *
- * The bytes are read one at a time on purpose. The library's block read runs
- * the same per-byte loop, but into a buffer it allocates with malloc(), which
- * would mean a 1 KB allocation, a copy and a free on every reload.
- *
- * @note Called from loop(), at most every TERM_RELOAD_INTERVAL_MS
- */
+// One takeover covers the whole read. The bytes are read one at a time on
+// purpose: the library's block read runs the same per-byte loop, but into a
+// buffer it allocates, which would be a 1 KB malloc, a copy and a free on
+// every load.
 void M1Terminal::_loadFromModel1() {
   // Stamped on every attempt, so that a refused takeover is retried at the
   // reload interval and not on every pass of the loop.
@@ -736,33 +492,6 @@ void M1Terminal::_loadFromModel1() {
   _model1Loaded = true;
 }
 
-/**
- * @brief Main update loop for terminal processing and incremental rendering
- *
- * Handles the terminal's frame-by-frame processing, delegating to the parent
- * ContentScreen for base functionality and managing incremental character
- * rendering when the terminal is active.
- *
- * ## Processing Flow
- * 1. **Parent Processing**: Call ContentScreen::loop() for base screen management
- * 2. **Active Check**: Only process rendering when terminal is active
- * 3. **Data Loading**: Loads data from the Model 1 when necessary
- * 4. **Incremental Update**: Process one character per frame via _updateNext()
- *
- * ## Performance Design
- * The loop processes only one character per frame to maintain smooth
- * performance. Over 1024 frames, the entire screen will be updated, but
- * each individual frame remains responsive.
- *
- * ## State Management
- * - Active state prevents unnecessary processing when terminal is hidden
- * - Incremental rendering distributes CPU load evenly across frames
- * - Parent loop handles input processing and screen management
- *
- * @note Called once per application frame
- * @note Processes exactly one character position per call when active
- * @see _updateNext() For character rendering implementation
- */
 void M1Terminal::loop() {
   ContentScreen::loop();  // a notification times out there
 
@@ -795,22 +524,6 @@ void M1Terminal::loop() {
   M1Shield.display();
 }
 
-/**
- * @brief Initialize terminal content area and begin active rendering
- *
- * Implementation of ContentScreen's pure virtual method. Sets up the terminal
- * for active display by scheduling a full redraw and enabling the incremental
- * rendering system.
- *
- * ## ContentScreen Integration
- * This method is called automatically by ContentScreen when the terminal
- * becomes the active content. The actual drawing is performed incrementally
- * by _updateNext() during subsequent loop() calls.
- *
- * @note Called automatically when screen becomes active
- * @note Actual rendering occurs incrementally via loop() -> _updateNext()
- * @see loop() For ongoing rendering process
- */
 void M1Terminal::_drawContent() {
   if (!isActive())
     return;
@@ -837,40 +550,6 @@ void M1Terminal::_drawContent() {
   gfx.print(F("No Content"));
 }
 
-/**
- * @brief Process user input for terminal control and navigation
- *
- * Handles input actions specific to terminal operation, including 2D scrolling,
- * font cycling, redraw requests, and menu navigation. Input is only processed
- * when the terminal is the active screen.
- *
- * ## Input Mapping
- * - **BUTTON_RIGHT**: Scroll viewport right (-> key equivalent)
- * - **BUTTON_LEFT**: Scroll viewport left (<- key equivalent)
- * - **BUTTON_UP**: Scroll viewport up (up key equivalent)
- * - **BUTTON_DOWN**: Scroll viewport down (down key equivalent)
- * - **BUTTON_LEFT + BUTTON_RIGHT**: Switch font
- * - **BUTTON_MENU**: Exit terminal (M key equivalent)
- *
- * ## State Management
- * All terminal control actions trigger appropriate state changes and
- * screen updates. 2D scrolling actions adjust both horizontal and vertical
- * viewport offsets while navigation actions may return different screens.
- *
- * ## Performance Considerations
- * Scroll changes trigger automatic _redraw() for smooth visual updates.
- * Input processing is lightweight and responds immediately.
- *
- * @param action Bitfield of input actions that occurred
- * @param offsetX Horizontal analog input offset
- * @param offsetY Vertical analog input offset
- * @return Screen pointer for navigation (nullptr = stay on terminal)
- *
- * @note Only processes input when terminal isActive()
- * @note Returns nullptr for all actions (stays on terminal)
- * @note All scroll changes trigger automatic redraw
- * @note Returning the parent for the Menu button needs to be handled by a specific screen
- */
 Screen *M1Terminal::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
   // Only process input when terminal is active
   if (!isActive()) {
@@ -887,13 +566,13 @@ Screen *M1Terminal::actionTaken(ActionTaken action, int8_t offsetX, int8_t offse
     return nullptr;
   }
 
-  // Scroll right (Right button / -> key)
   if (action & RIGHT_ANY) {
     _scrollHorizontal(true);
     return nullptr;
   }
 
-  // Scroll left (Left button / <- key)
+  // At the left and at the top edge there is nowhere to scroll to: there
+  // these two buttons switch the font.
   if (action & LEFT_ANY) {
     if (_horizontalScrollOffset == 0) {
       _nextFont();
@@ -903,7 +582,6 @@ Screen *M1Terminal::actionTaken(ActionTaken action, int8_t offsetX, int8_t offse
     return nullptr;
   }
 
-  // Scroll up (Up button / up key)
   if (action & UP_ANY) {
     if (_verticalScrollOffset == 0) {
       _nextFont();
@@ -913,7 +591,6 @@ Screen *M1Terminal::actionTaken(ActionTaken action, int8_t offsetX, int8_t offse
     return nullptr;
   }
 
-  // Scroll down (Down button / down key)
   if (action & DOWN_ANY) {
     _scrollVertical(true);
     return nullptr;
