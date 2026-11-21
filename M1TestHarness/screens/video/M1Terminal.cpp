@@ -11,6 +11,7 @@
 
 #include "../../BusScope.h"
 #include "../../CountOf.h"
+#include "../../MirrorView.h"
 #include "../../ScreenFactory.h"
 #include "../../Timing.h"
 #include "../../memory_map.h"
@@ -31,9 +32,9 @@ constexpr uint16_t TERMINAL_PADDING = 3;
 // Character Display Constants
 // ============================================================================
 
-constexpr uint8_t TERM_CHAR_FULL_HEIGHT = 12;  // vertical space per character, with padding (px)
-constexpr uint8_t TERM_CHAR_HEIGHT = 8;        // height of the character bitmap (px)
-constexpr uint8_t TERM_CHAR_WIDTH = 6;         // width of a character (px)
+constexpr uint8_t TERM_CHAR_FULL_HEIGHT = MirrorView::CELL_HEIGHT_PX;  // a cell, with spacing
+constexpr uint8_t TERM_CHAR_HEIGHT = 8;                               // the shape in it (px)
+constexpr uint8_t TERM_CHAR_WIDTH = MirrorView::CELL_WIDTH_PX;
 constexpr uint8_t TERM_CHAR_START_BIT = 2;     // bit shift applied when rendering character pixels
 constexpr uint8_t TERM_CHAR_COUNT = 128;       // characters in each font set
 constexpr uint8_t TERM_CHAR_FONTS = 2;         // font sets
@@ -66,7 +67,7 @@ constexpr uint8_t TERM_CHAR_FONTS = 2;         // font sets
  * @note Total size: 2 fonts x 128 chars x 8 bytes = 2,048 bytes in PROGMEM
  */
 static const unsigned char PROGMEM
-    characters[TERM_CHAR_FONTS][TERM_CHAR_COUNT][TERM_CHAR_HEIGHT] = {
+    TERM_CHARACTERS[TERM_CHAR_FONTS][TERM_CHAR_COUNT][TERM_CHAR_HEIGHT] = {
     {{14, 17, 1, 13, 21, 21, 14, 0},  {4, 10, 17, 17, 31, 17, 17, 0},
      {30, 9, 9, 14, 9, 9, 30, 0},     {14, 17, 16, 16, 16, 17, 14, 0},
      {30, 9, 9, 9, 9, 9, 30, 0},      {31, 16, 16, 28, 16, 16, 31, 0},
@@ -205,8 +206,8 @@ static const unsigned char PROGMEM
 constexpr uint8_t TERM_GRAPHICS_HEIGHT = 3;         // scanlines in a graphics character pattern
 constexpr uint8_t TERM_GRAPHICS_HEIGHT_REPEAT = 4;  // each scanline is repeated to fill the height
 constexpr uint8_t TERM_GRAPHICS_START_BIT = 2;      // bit shift applied when rendering graphics
-constexpr uint8_t TERM_COLS = 64;              // the Model I's screen, in characters
-constexpr uint8_t TERM_ROWS = 16;
+constexpr uint8_t TERM_COLS = MirrorView::COLUMNS;  // the Model I's screen, in characters
+constexpr uint8_t TERM_ROWS = MirrorView::ROWS;
 
 // Minimum time between two loads of the Model I's video memory. Each load is
 // a bus takeover.
@@ -237,7 +238,7 @@ constexpr uint16_t TERM_RELOAD_INTERVAL_MS = 500;
  *
  * @note Total size: 64 chars x 3 bytes = 192 bytes in PROGMEM
  */
-static const unsigned char PROGMEM graphics[][TERM_GRAPHICS_HEIGHT] = {
+static const unsigned char PROGMEM TERM_GRAPHICS[][TERM_GRAPHICS_HEIGHT] = {
     {0, 0, 0},   {56, 0, 0},   {7, 0, 0},   {63, 0, 0},
 
     {0, 56, 0},  {56, 56, 0},  {7, 56, 0},  {63, 56, 0},
@@ -373,14 +374,15 @@ uint8_t M1Terminal::_getPixelLine(uint8_t charIndex, uint8_t graphicIndex, uint8
     // ASCII character: use font bitmap data
     if (charY < TERM_CHAR_HEIGHT) {
       // Read character scanline from PROGMEM and apply bit shift
-      return pgm_read_byte(&(characters[_fontIndex][charIndex][charY])) << TERM_CHAR_START_BIT;
+      return pgm_read_byte(&(TERM_CHARACTERS[_fontIndex][charIndex][charY]))
+             << TERM_CHAR_START_BIT;
     } else {
       // Beyond character height: return blank scanline
       return 0;
     }
   } else {
     // Graphics character: use graphics pattern data
-    return pgm_read_byte(&(graphics[graphicIndex][graphicY])) << TERM_GRAPHICS_START_BIT;
+    return pgm_read_byte(&(TERM_GRAPHICS[graphicIndex][graphicY])) << TERM_GRAPHICS_START_BIT;
   }
 }
 
@@ -412,7 +414,7 @@ uint8_t M1Terminal::_getPixelLine(uint8_t charIndex, uint8_t graphicIndex, uint8
  * @note Uses graphics repetition: each of 3 base lines repeated 4 times
  * @note GFX batch writing optimizes display communication
  */
-void M1Terminal::_updateXY(uint16_t terminalX, uint16_t terminalY, uint8_t currentCharIndex,
+void M1Terminal::_updateXY(int16_t terminalX, int16_t terminalY, uint8_t currentCharIndex,
                            uint8_t previousCharIndex) {
   // Get display reference and begin batch update
   Adafruit_GFX &gfx = M1Shield.getGFX();
@@ -651,145 +653,26 @@ void M1Terminal::_redraw() {
   _redrawIndex = _currentUpdateIndex;
 }
 
-/**
- * @brief Scroll the viewport left by up to N characters with dynamic bounds checking
- *
- * Moves the viewport left within the 64-column terminal display, adapting to
- * the available content area width. The scroll amount is clamped to maintain
- * viewport boundaries and provide smooth scrolling experience.
- *
- * ## Scroll Behavior
- * - Maximum step: N characters per call (depends on screen size)
- * - Minimum offset: 0 (leftmost position)
- * - Triggers redraw to update display with new viewport
- *
- * ## Dynamic Viewport Calculation
- * The visible column range is calculated based on content area width:
- * - Visible columns = contentWidth / TERM_CHAR_WIDTH
- * - Scroll range: 0 to max(0, 64 - visibleColumns)
- *
- * @note Scroll amount is limited to N characters maximum
- * @note Triggers full redraw to update display with new viewport
- */
-void M1Terminal::_scrollLeft() {
-  // Determine scroll amount based on screen size
-  uint8_t visibleColumns = _contentWidth / TERM_CHAR_WIDTH;
-  uint8_t scrollAmount = (visibleColumns >= 30) ? 15 : 10;
-
-  // Scroll left by up to scrollAmount characters, but not below 0
-  if (_horizontalScrollOffset >= scrollAmount) {
-    _horizontalScrollOffset -= scrollAmount;
-  } else {
-    _horizontalScrollOffset = 0;
-  }
-  _redraw();  // Schedule full redraw with new viewport
+// One step of the view. MirrorView.h has the arithmetic: how far a step goes
+// and where it stops.
+void M1Terminal::_scrollHorizontal(bool right) {
+  const uint8_t visible = MirrorView::visibleColumns(_contentWidth);
+  const uint8_t step = MirrorView::columnStep(visible);
+  _horizontalScrollOffset =
+      right ? MirrorView::stepForward(_horizontalScrollOffset, step,
+                                      MirrorView::maxColumnOffset(visible))
+            : MirrorView::stepBack(_horizontalScrollOffset, step);
+  _redraw();  // the view has moved: draw all of it
 }
 
-/**
- * @brief Scroll the viewport right by up to N characters with dynamic bounds checking
- *
- * Moves the viewport right within the 64-column terminal display, adapting to
- * the available content area width. The scroll amount is clamped to maintain
- * viewport boundaries and provide smooth scrolling experience.
- *
- * ## Scroll Behavior
- * - Maximum step: N characters per call (depends on screen size)
- * - Maximum offset: Dynamically calculated from content area width
- * - Triggers redraw to update display with new viewport
- *
- * ## Dynamic Viewport Calculation
- * The visible column range is calculated based on content area width:
- * - Visible columns = contentWidth / TERM_CHAR_WIDTH
- * - Maximum scroll = max(0, 64 - visibleColumns)
- *
- * @note Scroll amount is limited to N characters maximum
- * @note Triggers full redraw to update display with new viewport
- */
-void M1Terminal::_scrollRight() {
-  // Calculate maximum scroll offset based on content area width
-  uint8_t visibleColumns = _contentWidth / TERM_CHAR_WIDTH;
-  uint8_t maxScrollOffset = (TERM_COLS > visibleColumns) ? (TERM_COLS - visibleColumns) : 0;
-  uint8_t scrollAmount = (visibleColumns >= 30) ? 15 : 10;
-
-  // Scroll right by up to scrollAmount characters, but not beyond maximum
-  if (maxScrollOffset >= scrollAmount &&
-      _horizontalScrollOffset <= maxScrollOffset - scrollAmount) {
-    _horizontalScrollOffset += scrollAmount;
-  } else {
-    _horizontalScrollOffset = maxScrollOffset;
-  }
-  _redraw();  // Schedule full redraw with new viewport
-}
-
-/**
- * @brief Scroll the viewport up by up to N rows with dynamic bounds checking
- *
- * Moves the viewport up within the 16-row terminal display based on available
- * content area height. The scroll amount is calculated dynamically and limited
- * to maintain viewport boundaries.
- *
- * ## Scroll Behavior
- * - Maximum step: N rows per call (depends on screen size)
- * - Minimum offset: 0 (topmost position)
- * - Triggers redraw to update display with new viewport
- *
- * ## Dynamic Content Area
- * The maximum scroll range depends on content area height:
- * - Available rows = contentHeight / TERM_CHAR_FULL_HEIGHT
- * - If all 16 rows fit, no scrolling is needed
- * - Otherwise, scroll to show different sections of the 16-row grid
- *
- * @note Scroll amount is limited to N rows maximum
- * @note Triggers full redraw to update display with new viewport
- */
-void M1Terminal::_scrollUp() {
-  // Determine scroll amount based on screen size
-  uint8_t visibleRows = _contentHeight / TERM_CHAR_FULL_HEIGHT;
-  uint8_t scrollAmount = (visibleRows >= 12) ? 10 : 3;
-
-  // Scroll up by up to scrollAmount rows, but not below 0
-  if (_verticalScrollOffset >= scrollAmount) {
-    _verticalScrollOffset -= scrollAmount;
-  } else {
-    _verticalScrollOffset = 0;
-  }
-  _redraw();  // Schedule full redraw with new viewport
-}
-
-/**
- * @brief Scroll the viewport down by up to N rows with dynamic bounds checking
- *
- * Moves the viewport down within the 16-row terminal display based on available
- * content area height. The scroll amount is calculated dynamically and limited
- * to maintain viewport boundaries.
- *
- * ## Scroll Behavior
- * - Maximum step: N rows per call (depends on screen size)
- * - Maximum offset: Calculated based on content area height
- * - Triggers redraw to update display with new viewport
- *
- * ## Dynamic Content Area
- * The maximum scroll range depends on content area height:
- * - Available rows = contentHeight / TERM_CHAR_FULL_HEIGHT
- * - Maximum offset = max(0, 16 - available rows)
- * - Ensures all displayable content remains accessible
- *
- * @note Scroll amount is limited to N rows maximum
- * @note Triggers full redraw to update display with new viewport
- */
-void M1Terminal::_scrollDown() {
-  // Calculate maximum scroll based on content area height
-  uint8_t visibleRows = _contentHeight / TERM_CHAR_FULL_HEIGHT;
-  uint8_t maxVerticalScroll = (TERM_ROWS > visibleRows) ? (TERM_ROWS - visibleRows) - 1 : 0;
-  uint8_t scrollAmount = (visibleRows >= 12) ? 10 : 3;
-
-  // Scroll down by up to scrollAmount rows, but not beyond maximum
-  if (_verticalScrollOffset + scrollAmount <= maxVerticalScroll) {
-    _verticalScrollOffset += scrollAmount;
-  } else {
-    _verticalScrollOffset = maxVerticalScroll;
-  }
-  _redraw();  // Schedule full redraw with new viewport
+void M1Terminal::_scrollVertical(bool down) {
+  const uint8_t visible = MirrorView::visibleRows(_contentHeight);
+  const uint8_t step = MirrorView::rowStep(visible);
+  _verticalScrollOffset =
+      down ? MirrorView::stepForward(_verticalScrollOffset, step,
+                                     MirrorView::maxRowOffset(visible))
+           : MirrorView::stepBack(_verticalScrollOffset, step);
+  _redraw();
 }
 
 /**
@@ -894,7 +777,8 @@ void M1Terminal::loop() {
       Timing::elapsed(millis(), _model1VideoLoadTime, TERM_RELOAD_INTERVAL_MS)) {
     _loadFromModel1();
 
-    // First time setting content area dimensions
+    // The first load is also when the content area is measured. The full
+    // draw that follows clears it; the characters come with the next passes.
     if (_contentHeight == 0 || _contentWidth == 0) {
       _contentLeft = _getContentLeft() + TERMINAL_PADDING;
       _contentTop = _getContentTop() + TERMINAL_PADDING;
@@ -902,14 +786,13 @@ void M1Terminal::loop() {
       _contentHeight = _getContentHeight() - TERMINAL_PADDING - TERMINAL_PADDING;
 
       refresh();
-    } else {
-      _updateNext();  // Update one character position per frame
-      M1Shield.display();
+      return;
     }
-  } else {
-    _updateNext();  // Update one character position per frame
-    M1Shield.display();
   }
+
+  // One character per pass. The flush is for buffered displays.
+  _updateNext();
+  M1Shield.display();
 }
 
 /**
@@ -939,22 +822,19 @@ void M1Terminal::_drawContent() {
 
   Adafruit_GFX &gfx = M1Shield.getGFX();
 
+  gfx.fillRect(left, top, width, height,
+               M1Shield.convertColor(_model1Loaded ? TERMINAL_COLOR_BG : NO_DATA_COLOR_BG));
+
   if (_model1Loaded) {
-    // Clear with normal background color
-    gfx.fillRect(left, top, width, height, M1Shield.convertColor(TERMINAL_COLOR_BG));
-
-    // Schedule complete terminal redraw
-    _redraw();
-  } else {
-    // Clear with normal background color
-    gfx.fillRect(left, top, width, height, M1Shield.convertColor(NO_DATA_COLOR_BG));
-
-    // Show that there is no data available
-    gfx.setTextColor(M1Shield.convertColor(NO_DATA_COLOR_FG));
-    gfx.setTextSize(2);
-    gfx.setCursor((width - 130) / 2, (height - 5) / 2);
-    gfx.print(F("No Content"));
+    _redraw();  // loop() draws the characters
+    return;
   }
+
+  // Nothing has been read yet.
+  gfx.setTextColor(M1Shield.convertColor(NO_DATA_COLOR_FG));
+  gfx.setTextSize(2);
+  gfx.setCursor((width - 130) / 2, (height - 5) / 2);
+  gfx.print(F("No Content"));
 }
 
 /**
@@ -1009,7 +889,7 @@ Screen *M1Terminal::actionTaken(ActionTaken action, int8_t offsetX, int8_t offse
 
   // Scroll right (Right button / -> key)
   if (action & RIGHT_ANY) {
-    _scrollRight();
+    _scrollHorizontal(true);
     return nullptr;
   }
 
@@ -1018,7 +898,7 @@ Screen *M1Terminal::actionTaken(ActionTaken action, int8_t offsetX, int8_t offse
     if (_horizontalScrollOffset == 0) {
       _nextFont();
     } else {
-      _scrollLeft();
+      _scrollHorizontal(false);
     }
     return nullptr;
   }
@@ -1028,14 +908,14 @@ Screen *M1Terminal::actionTaken(ActionTaken action, int8_t offsetX, int8_t offse
     if (_verticalScrollOffset == 0) {
       _nextFont();
     } else {
-      _scrollUp();
+      _scrollVertical(false);
     }
     return nullptr;
   }
 
   // Scroll down (Down button / down key)
   if (action & DOWN_ANY) {
-    _scrollDown();
+    _scrollVertical(true);
     return nullptr;
   }
 

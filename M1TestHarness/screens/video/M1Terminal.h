@@ -150,7 +150,8 @@ class M1Terminal : public ContentScreen {
    * @note Only updates pixels that have actually changed
    * @note Handles horizontal scrolling coordinate mapping based on _horizontalScrollOffset
    */
-  void _updateXY(uint16_t terminalX, uint16_t terminalY, uint8_t index, uint8_t previousIndex);
+  void _updateXY(int16_t terminalX, int16_t terminalY, uint8_t currentCharIndex,
+                 uint8_t previousCharIndex);
 
   /**
    * @brief Update a single pixel line within a character with differential rendering
@@ -207,59 +208,10 @@ class M1Terminal : public ContentScreen {
    */
   void _redraw();
 
-  /**
-   * @brief Scroll the viewport left by up to 5 characters
-   *
-   * Moves the viewport left within the 64-column terminal display, adapting
-   * to the available content area width. The scroll amount is limited to
-   * maintain viewport boundaries and provide smooth scrolling with a maximum
-   * step of 5 characters.
-   *
-   * @note Scroll offset is clamped to valid range (0 to max displayable columns)
-   * @note Maximum scroll dynamically calculated from content area width
-   * @note Triggers redraw to update display with new viewport
-   */
-  void _scrollLeft();
-
-  /**
-   * @brief Scroll the viewport right by up to 5 characters
-   *
-   * Moves the viewport right within the 64-column terminal display, adapting
-   * to the available content area width. The scroll amount is limited to
-   * maintain viewport boundaries and provide smooth scrolling with a maximum
-   * step of 5 characters.
-   *
-   * @note Scroll offset is clamped to valid range (0 to max displayable columns)
-   * @note Maximum scroll dynamically calculated from content area width
-   * @note Triggers redraw to update display with new viewport
-   */
-  void _scrollRight();
-
-  /**
-   * @brief Scroll the viewport up by up to 3 rows
-   *
-   * Moves the viewport up within the 16-row terminal display based on
-   * available content area height. The scroll amount is calculated dynamically
-   * and limited to maintain viewport boundaries.
-   *
-   * @note Scroll offset is clamped to valid range (0 to max displayable rows)
-   * @note Triggers redraw to update display with new viewport
-   * @note Scroll amount depends on content area height
-   */
-  void _scrollUp();
-
-  /**
-   * @brief Scroll the viewport down by up to 3 rows
-   *
-   * Moves the viewport down within the 16-row terminal display based on
-   * available content area height. The scroll amount is calculated dynamically
-   * and limited to maintain viewport boundaries.
-   *
-   * @note Scroll offset is clamped to valid range (0 to max displayable rows)
-   * @note Triggers redraw to update display with new viewport
-   * @note Scroll amount depends on content area height
-   */
-  void _scrollDown();
+  // Moves the view one step: left or right, up or down. A step is several
+  // characters and never leaves the Model I's screen (MirrorView.h).
+  void _scrollHorizontal(bool right);
+  void _scrollVertical(bool down);
 
   /**
    * @brief Cycle to the next available font set

@@ -1,0 +1,59 @@
+#ifndef MIRROR_VIEW_H
+#define MIRROR_VIEW_H
+
+// The part of the Model I's 64 x 16 screen that the video mirror shows, and
+// how its buttons move that part.
+//
+// No Arduino dependency: test/test_mirror_view runs this as it is.
+
+#include <stdint.h>
+
+namespace MirrorView {
+
+const uint8_t COLUMNS = 64;  // the Model I's screen, in characters
+const uint8_t ROWS = 16;
+
+const uint8_t CELL_WIDTH_PX = 6;    // a character on the display
+const uint8_t CELL_HEIGHT_PX = 12;  // eight rows of shape and four of spacing
+
+// How many whole characters the content area shows.
+inline uint8_t visibleColumns(uint16_t contentWidth) {
+  return (uint8_t)(contentWidth / CELL_WIDTH_PX);
+}
+
+inline uint8_t visibleRows(uint16_t contentHeight) {
+  return (uint8_t)(contentHeight / CELL_HEIGHT_PX);
+}
+
+// How far one press moves the view: far on a display that shows much of the
+// screen, less on one that shows little.
+inline uint8_t columnStep(uint8_t visibleColumns) {
+  return visibleColumns >= 30 ? 15 : 10;
+}
+
+inline uint8_t rowStep(uint8_t visibleRows) {
+  return visibleRows >= 12 ? 10 : 3;
+}
+
+// The largest offset of the view.
+inline uint8_t maxColumnOffset(uint8_t visibleColumns) {
+  return COLUMNS > visibleColumns ? (uint8_t)(COLUMNS - visibleColumns) : 0;
+}
+
+inline uint8_t maxRowOffset(uint8_t visibleRows) {
+  return ROWS > visibleRows ? (uint8_t)((ROWS - visibleRows) - 1) : 0;
+}
+
+// One step toward the start: never below 0.
+inline uint8_t stepBack(uint8_t offset, uint8_t step) {
+  return offset >= step ? (uint8_t)(offset - step) : 0;
+}
+
+// One step toward the end: never past maxOffset.
+inline uint8_t stepForward(uint8_t offset, uint8_t step, uint8_t maxOffset) {
+  return (uint16_t)offset + step <= maxOffset ? (uint8_t)(offset + step) : maxOffset;
+}
+
+}  // namespace MirrorView
+
+#endif  // MIRROR_VIEW_H
