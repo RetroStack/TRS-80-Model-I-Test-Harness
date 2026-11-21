@@ -40,23 +40,18 @@ class KeyboardTester : public ContentScreen {
 
  private:
   void updateModeTitle();
-  void displayKeyboardStatus();
+  void _switchMode(uint8_t step);
+  void _resetKeyState();
+  void _pollKeys();
 
-  // Helper Graphical Keyboard
-  void processGraphicalKeyboard(bool fullDraw);
-  void calculateGraphicalLayout(int &startX, int &startY, int &keyWidth, int &keyHeight);
-  void drawKeyboardRow(const char *keys[], int keyCount, int keyMatrix[][2], int startX, int y,
-                       int keyWidth, int keyHeight);
-  void updateKeyboardRow(const char *keys[], int keyCount, int keyMatrix[][2], int startX, int y,
-                         int keyWidth, int keyHeight, bool &anyKeyChanged);
-  void drawKey(int x, int y, int width, int height, const char *label, bool tested,
-               bool highlighted);
-
-  // Helper Matrix Keyboard
-  void processMatrixView(bool fullDraw);
-  void calculateMatrixLayout(int &startX, int &startY, int &cellWidth, int &cellHeight);
-  void drawMatrixCell(int x, int y, int width, int height, const char *keyChar, bool tested,
-                      bool highlighted);
+  // Drawing. Both views are made of the same cells.
+  bool _drawKeys(bool fullDraw);
+  bool _drawKeyboard(bool fullDraw);
+  bool _drawMatrix(bool fullDraw);
+  bool _keyDue(bool fullDraw, uint8_t row, uint8_t col, unsigned long now, bool &highlighted);
+  void _drawKeyCell(int x, int y, int width, int height, const char *label, bool tested,
+                    bool highlighted, uint16_t border);
+  void _centerBox(int boxWidth, int boxHeight, int bias, int &x, int &y) const;
 };
 
 #endif  // KEYBOARD_TESTER_H
