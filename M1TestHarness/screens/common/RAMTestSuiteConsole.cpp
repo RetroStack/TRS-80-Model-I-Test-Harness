@@ -5,6 +5,7 @@
 #include <Model1.h>
 
 #include "../../BusScope.h"
+#include "../../Buttons.h"
 #include "../../ConsoleStyle.h"
 #include "../../CountOf.h"
 #include "../../RamTests.h"
@@ -41,7 +42,7 @@ struct RAMTestSuiteConsole::Io {
   // to be held - a tap between two samples is not seen.
   bool step() {
     _console.print('.');
-    if (M1Shield.isMenuPressed()) {
+    if (menuHeld()) {
       _console._stopRequested = true;
     }
     return !_console._stopRequested;
@@ -334,11 +335,7 @@ void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLeng
     Globals.logger.warnF(F("%S: RESULT ABORTED pass=%u errors=%lu ms=%lu"), _tag, pass,
                          (unsigned long)totalErrorsOverall, elapsedMs);
 
-    // The press that stopped the run is not also the press that leaves the
-    // screen: wait until MENU is let go (not forever, should it be stuck).
-    for (uint16_t waited = 0; M1Shield.isMenuPressed() && waited < 5000; waited += 10) {
-      delay(10);
-    }
+    waitForMenuRelease();  // the press that stopped the run does not also leave the screen
     return;
   }
   setProgressValue(100);

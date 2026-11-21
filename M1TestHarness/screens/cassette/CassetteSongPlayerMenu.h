@@ -4,7 +4,9 @@
 #include <MenuScreen.h>
 
 // Plays one of the songs of CassetteSongData.h on the cassette output: one
-// menu item per song.
+// menu item per song. A song shows its progress and stops when MENU is held.
+// The harness holds the Model I's bus for as long as a song plays, without
+// DRAM refresh.
 class CassetteSongPlayerMenu : public MenuScreen {
  public:
   CassetteSongPlayerMenu();
@@ -14,6 +16,7 @@ class CassetteSongPlayerMenu : public MenuScreen {
 
  private:
   void _playSong(int songIndex);
+  void _showFooter(bool playing);
 };
 
 #endif  // CASSETTE_SONG_PLAYER_MENU_H
