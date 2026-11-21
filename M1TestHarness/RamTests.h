@@ -20,7 +20,8 @@
 // written out here, and its timing under the refresh interrupt does not
 // change.
 //
-// No Arduino dependency. All loop arithmetic uses explicitly sized types: on
+// No Arduino dependency (FlashData.h stands in for flash access on the
+// host). All loop arithmetic uses explicitly sized types: on
 // the AVR `int` is 16 bits and on the host 32, and the same source has to do
 // the same thing on both.
 //
@@ -28,6 +29,8 @@
 // is at least 1 and `start + length` does not pass the top of memory.
 
 #include <stdint.h>
+
+#include "./FlashData.h"
 
 namespace RamTests {
 
@@ -405,6 +408,108 @@ Result retention(Io& io, uint16_t start, uint16_t length, uint8_t pattern, uint3
   io.step();
   verify(io, start, length, pattern, result);
   return result;
+}
+
+// ---------------------------------------------------------------------------
+// The suite: which algorithms run, with what, in which order
+// ---------------------------------------------------------------------------
+
+enum class Algorithm : uint8_t {
+  REPEATED_WRITE,
+  REPEATED_READ,
+  CHECKERBOARD,
+  WALKING_ONES,
+  WALKING_ZEROS,
+  MARCH_C,
+  MOVING_INVERSION,
+  MARCH_SS,
+  MARCH_LA,
+  READ_DESTRUCTIVE,
+  ADDRESS_UNIQUENESS,
+  RETENTION,
+};
+const uint8_t ALGORITHM_COUNT = 12;
+
+// One pass of the suite: an algorithm and what it is run with. `argument` is
+// the pattern, for the algorithms that take one. For the first three it says
+// which of their two passes this is: 1 the normal one, 0 the inverted one.
+// The others have none.
+struct Pass {
+  Algorithm algorithm;
+  uint8_t argument;
+};
+
+const uint8_t READ_DESTRUCTIVE_READS = 5;  // reads of each byte per check
+const uint16_t RETENTION_DELAY_MS = 1000;  // one wait of the retention pass
+const uint8_t RETENTION_DELAYS = 5;        // and how many of them
+
+// The suite, in the order it runs: algorithm, argument.
+//
+// The third moving-inversion pattern is fixed. It used to be random(0, 255)
+// without a seed, which is the same value on every boot and never 0xFF; a
+// third fixed pattern is reproducible and differs from the other two.
+const uint8_t PASS_COUNT = 19;
+const uint8_t PASSES[PASS_COUNT][2] PROGMEM = {
+    {(uint8_t)Algorithm::REPEATED_WRITE, 1},
+    {(uint8_t)Algorithm::REPEATED_WRITE, 0},
+    {(uint8_t)Algorithm::REPEATED_READ, 1},
+    {(uint8_t)Algorithm::REPEATED_READ, 0},
+    {(uint8_t)Algorithm::CHECKERBOARD, 1},
+    {(uint8_t)Algorithm::CHECKERBOARD, 0},
+    {(uint8_t)Algorithm::WALKING_ONES, 0},
+    {(uint8_t)Algorithm::WALKING_ZEROS, 0},
+    {(uint8_t)Algorithm::MARCH_C, 0},
+    {(uint8_t)Algorithm::MOVING_INVERSION, 0x00},
+    {(uint8_t)Algorithm::MOVING_INVERSION, 0x55},
+    {(uint8_t)Algorithm::MOVING_INVERSION, 0xAA},
+    {(uint8_t)Algorithm::MARCH_SS, 0},
+    {(uint8_t)Algorithm::MARCH_LA, 0},
+    {(uint8_t)Algorithm::READ_DESTRUCTIVE, 0xAA},
+    {(uint8_t)Algorithm::READ_DESTRUCTIVE, 0x55},
+    {(uint8_t)Algorithm::ADDRESS_UNIQUENESS, 0x55},
+    {(uint8_t)Algorithm::ADDRESS_UNIQUENESS, 0xAA},
+    {(uint8_t)Algorithm::RETENTION, 0xFF},
+};
+
+// Pass `index` of the suite, 0 to PASS_COUNT - 1.
+inline Pass passAt(uint8_t index) {
+  Pass pass;
+  pass.algorithm = (Algorithm)pgm_read_byte(&PASSES[index][0]);
+  pass.argument = pgm_read_byte(&PASSES[index][1]);
+  return pass;
+}
+
+// Runs pass `index` of the suite on a range.
+template <typename Io>
+Result runPass(Io& io, uint8_t index, uint16_t start, uint16_t length) {
+  const Pass pass = passAt(index);
+  switch (pass.algorithm) {
+    case Algorithm::REPEATED_WRITE:
+      return repeatedWrite(io, start, length, pass.argument != 0);
+    case Algorithm::REPEATED_READ:
+      return repeatedRead(io, start, length, pass.argument != 0);
+    case Algorithm::CHECKERBOARD:
+      return checkerboard(io, start, length, pass.argument != 0);
+    case Algorithm::WALKING_ONES:
+      return walkingBit(io, start, length, true);
+    case Algorithm::WALKING_ZEROS:
+      return walkingBit(io, start, length, false);
+    case Algorithm::MARCH_C:
+      return marchC(io, start, length);
+    case Algorithm::MOVING_INVERSION:
+      return movingInversion(io, start, length, pass.argument);
+    case Algorithm::MARCH_SS:
+      return marchSS(io, start, length);
+    case Algorithm::MARCH_LA:
+      return marchLA(io, start, length);
+    case Algorithm::READ_DESTRUCTIVE:
+      return readDestructive(io, start, length, pass.argument, READ_DESTRUCTIVE_READS);
+    case Algorithm::ADDRESS_UNIQUENESS:
+      return addressUniqueness(io, start, length, pass.argument);
+    case Algorithm::RETENTION:
+      return retention(io, start, length, pass.argument, RETENTION_DELAY_MS, RETENTION_DELAYS);
+  }
+  return Result();
 }
 
 }  // namespace RamTests

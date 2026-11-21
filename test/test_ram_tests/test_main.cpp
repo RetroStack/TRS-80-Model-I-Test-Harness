@@ -24,11 +24,18 @@ namespace {
 const uint16_t DRAM = 0x4000;
 const uint16_t SIXTEEN_KB = 0x4000;
 
-// The nineteen passes of the suite, in the order the firmware runs them.
-const uint8_t PASS_COUNT = 19;
+const uint8_t PASS_COUNT = RamTests::PASS_COUNT;
 
+// A pass of the suite as the firmware runs it.
 template <typename Io>
 Result runPass(uint8_t pass, Io& io, uint16_t start, uint16_t length) {
+  return RamTests::runPass(io, pass, start, length);
+}
+
+// The nineteen passes written out by hand, in the order the suite has always
+// run them. What RamTests::runPass() is checked against.
+template <typename Io>
+Result passByHand(uint8_t pass, Io& io, uint16_t start, uint16_t length) {
   switch (pass) {
     case 0:
       return RamTests::repeatedWrite(io, start, length, true);
@@ -97,6 +104,70 @@ void assertOperations(const ModelIo& io, uint32_t reads, uint32_t writes, uint32
 }
 
 }  // namespace
+
+// ---------------------------------------------------------------------------
+// The suite
+// ---------------------------------------------------------------------------
+
+void test_the_suite_has_nineteen_passes_of_twelve_algorithms() {
+  TEST_ASSERT_EQUAL_UINT8(19, RamTests::PASS_COUNT);
+  TEST_ASSERT_EQUAL_UINT8(12, RamTests::ALGORITHM_COUNT);
+
+  // Every algorithm is in the suite, and the suite names no other.
+  bool used[RamTests::ALGORITHM_COUNT] = {};
+  for (uint8_t pass = 0; pass < RamTests::PASS_COUNT; pass++) {
+    const uint8_t algorithm = (uint8_t)RamTests::passAt(pass).algorithm;
+    TEST_ASSERT_LESS_THAN_UINT8(RamTests::ALGORITHM_COUNT, algorithm);
+    used[algorithm] = true;
+  }
+  for (uint8_t algorithm = 0; algorithm < RamTests::ALGORITHM_COUNT; algorithm++) {
+    TEST_ASSERT_TRUE(used[algorithm]);
+  }
+}
+
+void test_the_suite_starts_with_the_fills_and_ends_with_retention() {
+  using RamTests::Algorithm;
+  TEST_ASSERT_TRUE(RamTests::passAt(0).algorithm == Algorithm::REPEATED_WRITE);
+  TEST_ASSERT_EQUAL_UINT8(1, RamTests::passAt(0).argument);  // the normal pass first
+  TEST_ASSERT_EQUAL_UINT8(0, RamTests::passAt(1).argument);  // then the inverted one
+  TEST_ASSERT_TRUE(RamTests::passAt(8).algorithm == Algorithm::MARCH_C);
+  TEST_ASSERT_TRUE(RamTests::passAt(11).algorithm == Algorithm::MOVING_INVERSION);
+  TEST_ASSERT_EQUAL_HEX8(0xAA, RamTests::passAt(11).argument);
+  TEST_ASSERT_TRUE(RamTests::passAt(18).algorithm == Algorithm::RETENTION);
+  TEST_ASSERT_EQUAL_HEX8(0xFF, RamTests::passAt(18).argument);
+}
+
+// Each pass does what the pass written out by hand does: the same result,
+// the same number of reads, writes, progress steps and waiting, on memory
+// with a dead chip so that there is something to find.
+void test_every_pass_of_the_suite_is_the_pass_written_out_by_hand() {
+  for (uint8_t pass = 0; pass < RamTests::PASS_COUNT; pass++) {
+    Model1Memory memoryA(16);
+    Model1Memory memoryB(16);
+    memoryA.stickBit(0x4000, 0x7FFF, 3, false);
+    memoryB.stickBit(0x4000, 0x7FFF, 3, false);
+    ModelIo ioA(memoryA);
+    ModelIo ioB(memoryB);
+
+    const Result suite = RamTests::runPass(ioA, pass, DRAM, 0x0400);
+    const Result hand = passByHand(pass, ioB, DRAM, 0x0400);
+
+    char message[32];
+    snprintf(message, sizeof(message), "pass %u", pass);
+    TEST_ASSERT_EQUAL_UINT32_MESSAGE(hand.totalErrors, suite.totalErrors, message);
+    for (uint8_t b = 0; b < 8; b++) {
+      TEST_ASSERT_EQUAL_UINT32_MESSAGE(hand.bitErrors[b], suite.bitErrors[b], message);
+    }
+    TEST_ASSERT_EQUAL_UINT32_MESSAGE(ioB.reads, ioA.reads, message);
+    TEST_ASSERT_EQUAL_UINT32_MESSAGE(ioB.writes, ioA.writes, message);
+    TEST_ASSERT_EQUAL_UINT32_MESSAGE(ioB.steps, ioA.steps, message);
+    TEST_ASSERT_EQUAL_UINT32_MESSAGE(ioB.pausedMs, ioA.pausedMs, message);
+    for (uint16_t address = 0x4000; address < 0x4400; address++) {
+      TEST_ASSERT_EQUAL_HEX8_MESSAGE(memoryB.readMemory(address), memoryA.readMemory(address),
+                                     message);
+    }
+  }
+}
 
 // ---------------------------------------------------------------------------
 // Characterisation
@@ -480,6 +551,9 @@ void test_memory_that_is_not_there_passes_fills_and_fails_everything_else() {
 
 int main(int, char**) {
   UNITY_BEGIN();
+  RUN_TEST(test_the_suite_has_nineteen_passes_of_twelve_algorithms);
+  RUN_TEST(test_the_suite_starts_with_the_fills_and_ends_with_retention);
+  RUN_TEST(test_every_pass_of_the_suite_is_the_pass_written_out_by_hand);
   RUN_TEST(test_tally_counts_one_error_per_byte_and_one_per_wrong_bit);
   RUN_TEST(test_healthy_16k_dram_passes_every_pass);
   RUN_TEST(test_healthy_48k_dram_passes_up_to_the_last_address);

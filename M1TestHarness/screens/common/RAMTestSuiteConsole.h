@@ -62,20 +62,8 @@ class RAMTestSuiteConsole : public ConsoleScreen {
   // Defined in the .cpp.
   struct Io;
 
-  RamTests::Result _runRepeatedWriteTest(uint16_t start, uint16_t length, bool toggleStart);
-  RamTests::Result _runRepeatedReadTest(uint16_t start, uint16_t length, bool toggleStart);
-  RamTests::Result _runCheckerboardTest(uint16_t start, uint16_t length, bool toggleStart);
-  RamTests::Result _runWalkingOnesTest(uint16_t start, uint16_t length);
-  RamTests::Result _runWalkingZerosTest(uint16_t start, uint16_t length);
-  RamTests::Result _runMarchCTest(uint16_t start, uint16_t length);
-  RamTests::Result _runMovingInversionTest(uint16_t start, uint16_t length, uint8_t pattern);
-  RamTests::Result _runRetentionTest(uint16_t start, uint16_t length, uint8_t pattern,
-                                     uint32_t delayMs, uint8_t repeatDelay);
-  RamTests::Result _runMarchSSTest(uint16_t start, uint16_t length);
-  RamTests::Result _runMarchLATest(uint16_t start, uint16_t length);
-  RamTests::Result _runReadDestructiveTest(uint16_t start, uint16_t length, uint8_t pattern,
-                                           uint8_t numReads);
-  RamTests::Result _runAddressUniquenessTest(uint16_t start, uint16_t length, uint8_t pattern);
+  void _printPassHeader(const RamTests::Pass& pass);
+  RamTests::Result _runPass(uint8_t index, uint16_t start, uint16_t length);
 
   // The run in progress, set by _runAndEvaluate().
   uint8_t _testedBits;
