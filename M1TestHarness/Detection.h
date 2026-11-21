@@ -175,6 +175,25 @@ LowerCaseProbe lowerCaseMod(Io& io) {
   return result;
 }
 
+// ---------------------------------------------------------------------------
+// ROM checksums
+// ---------------------------------------------------------------------------
+
+// Whether four ROM checksums are those of an area that reads one and the same
+// value at every address: a bus that nothing drives, not a ROM.
+//
+// A checksum is the sum of the bytes modulo 65536, over 4 KB for the sockets
+// A, B and C and over 1 KB for D (the library's ROM class). 4096 times a
+// value leaves only its low four bits, in the top four of the sum; 1024
+// times a value leaves its low six bits, in the top six. One value
+// everywhere therefore gives three equal sums with nothing in their low 12
+// bits, and a fourth with nothing in its low 10 bits that agrees with them
+// in the four bits they share. A set of ROMs does not do that by chance.
+inline bool romChecksumsOfOneValue(uint16_t a, uint16_t b, uint16_t c, uint16_t d) {
+  return a == b && b == c && (a & 0x0FFF) == 0 && (d & 0x03FF) == 0 &&
+         ((d >> 10) & 0x0F) == (a >> 12);
+}
+
 }  // namespace Detection
 
 #endif  // DETECTION_H

@@ -1,6 +1,9 @@
 #include "./Texts.h"
 
+#include <ConsoleScreen.h>
 #include <ContentScreen.h>
+
+#include "./ConsoleStyle.h"
 
 namespace Text {
 
@@ -20,7 +23,33 @@ const __FlashStringHelper* pressForMainMenu() {
   return F("Press any button for the main menu.");
 }
 
+const __FlashStringHelper* pressMenuForBack() {
+  return F("Press MENU to go back.");
+}
+
+namespace {
+
+// By TestOutcome. A table, not a switch: the compiler would turn a switch
+// that only returns addresses into a table of its own, in RAM.
+const char OUTCOME_WORDS[3][13] PROGMEM = {"PASS", "FAIL", "INCONCLUSIVE"};
+
+}  // namespace
+
+const __FlashStringHelper* outcomeWord(TestOutcome outcome) {
+  return (const __FlashStringHelper*)OUTCOME_WORDS[(uint8_t)outcome];
+}
+
 }  // namespace Text
+
+void printVerdict(ConsoleScreen& console, const __FlashStringHelper* what, TestOutcome outcome) {
+  setInk(console, inkOf(outcome));
+  console.print(F("=== "));
+  console.print(what);
+  console.print(F(": "));
+  console.print(Text::outcomeWord(outcome));
+  console.println(F(" ==="));
+  setInk(console, Ink::TEXT);
+}
 
 namespace Hint {
 

@@ -5,6 +5,7 @@
 #include "../../BusScope.h"
 #include "../../ConsoleStyle.h"
 #include "../../CountOf.h"
+#include "../../Detection.h"
 #include "../../ScreenFactory.h"
 #include "../../StatusLed.h"
 #include "../../Texts.h"
@@ -27,12 +28,8 @@ ROMDetectionConsole::ROMDetectionConsole() : ConsoleScreen() {
 
 void ROMDetectionConsole::_executeOnce() {
   cls();
-  setInk(*this, Ink::TEXT);
-  println(F("Analyzing ROM contents..."));
-  println();
-
-  // Initialize progress and LED
   setProgressValue(0);
+
   BusScope bus;
   if (!bus.acquire(F("ROM detection"))) {
     setInk(*this, Ink::FAIL);
@@ -41,29 +38,23 @@ void ROMDetectionConsole::_executeOnce() {
   }
   StatusLed::working();
 
-  // The checksum of each of the four ROM sockets, A to D.
+  // The checksum of each of the four ROM sockets, A to D. A line appears
+  // when its checksum is there.
   uint16_t checksums[ROM_SOCKETS];
   for (uint8_t socket = 0; socket < ROM_SOCKETS; socket++) {
     setProgressValue((uint8_t)(10 + 20 * socket));
-    setInk(*this, Ink::STEP);
-    print(F("Reading ROM "));
-    print((char)('A' + socket));
-    print(F("..."));
-    checksums[socket] = Globals.rom.getChecksum(socket);
-    println(F(" done"));
-  }
-  println();
-
-  for (uint8_t socket = 0; socket < ROM_SOCKETS; socket++) {
     setInk(*this, Ink::TEXT);
     print(F("Checksum ROM "));
     print((char)('A' + socket));
     print(F(": "));
+    checksums[socket] = Globals.rom.getChecksum(socket);
     setInk(*this, Ink::DATA);
-    println(checksums[socket], HEX);
+    print(F("0x"));
+    printHex(*this, checksums[socket], 4);
+    println();
   }
+  println();
 
-  // Step 5: ROM identification
   setProgressValue(85);
   setInk(*this, Ink::STEP);
   print(F("Identifying ROM type..."));
@@ -71,21 +62,45 @@ void ROMDetectionConsole::_executeOnce() {
   println(F(" done"));
 
   bus.release();
+  setProgressValue(100);
 
+  // Three results. The ROMs are a set the library knows. Or nothing drives
+  // the bus in the ROM area, which is a fault and has nothing to do with the
+  // ROMs. Or the ROMs are there and not in the table, which says nothing
+  // about them being faulty: a version the table lacks reads the same way as
+  // a set with one bad chip.
+  setInk(*this, Ink::TEXT);
   print(F("ROM Type: "));
+  TestOutcome outcome;
   if (romType != nullptr) {
+    outcome = TestOutcome::PASS;
     setInk(*this, Ink::PASS);
     println(romType);
-  } else {
+  } else if (Detection::romChecksumsOfOneValue(checksums[0], checksums[1], checksums[2],
+                                               checksums[3])) {
+    outcome = TestOutcome::FAIL;
     setInk(*this, Ink::FAIL);
-    println(F("Unknown"));
+    println(F("no ROM answers"));
+    setInk(*this, Ink::TEXT);
+    println(F("Every address reads the same value."));
+    println(F("Is the Model I on, and the connector"));
+    println(F("seated? Then run this again."));
+  } else {
+    outcome = TestOutcome::INCONCLUSIVE;
+    setInk(*this, Ink::WARN);
+    println(F("not recognised"));
+    setInk(*this, Ink::TEXT);
+    println(F("Run this again: a takeover of the"));
+    println(F("bus can go wrong. If the checksums"));
+    println(F("repeat, the ROMs are a version that"));
+    println(F("is not in the table, or a ROM chip"));
+    println(F("or an address line is at fault."));
   }
-  setProgressValue(100);
-  StatusLed::show(outcomeOf(romType == nullptr));  // an unknown ROM is shown as a failure
+  StatusLed::show(outcome);
 
   println();
-  setInk(*this, Ink::MAGENTA);
-  println(F("Detection complete!"));
+  setInk(*this, Ink::TEXT);
+  println(Text::pressMenuForBack());
 }
 
 void ROMDetectionConsole::close() {

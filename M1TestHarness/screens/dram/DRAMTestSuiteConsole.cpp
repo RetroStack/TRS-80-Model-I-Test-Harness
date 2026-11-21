@@ -54,6 +54,23 @@ void DRAMTestSuiteConsole::_executeOnce() {
   printIcReferences(DRAM_BANKS, RamTests::bankCount((uint16_t)length));
   println();
 
+  // More is about to be tested than detection found. Where no memory
+  // answers every pass fails, and the summary would read like eight dead
+  // chips.
+  const uint16_t detectedKB = Globals.getDetectedDRAMSizeKB();
+  if (detectedKB != 0 && dramSizeKB > detectedKB) {
+    setInk(*this, Ink::WARN);
+    print(F("Only "));
+    print(detectedKB);
+    println(F("KB was detected: errors"));
+    print(F("from "));
+    printHex(*this, MemoryMap::dramEnd(detectedKB), 4);
+    println(F(" up are to be expected."));
+    println();
+    setInk(*this, Ink::TEXT);
+    Globals.logger.warnF(F("DRAM: testing %uKB, detected %uKB"), dramSizeKB, detectedKB);
+  }
+
   _printNoticeAndWait(F("This test overwrites the tested RAM."),
                       F("Starting DRAM comprehensive test..."));
 

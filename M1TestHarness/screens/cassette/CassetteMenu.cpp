@@ -69,6 +69,10 @@ Screen* CassetteMenu::_getSelectedMenuItemScreen(int index) {
 
 const __FlashStringHelper* CassetteMenu::_getMenuItemConfigValueF(uint8_t index) {
   switch (index) {
+    case ITEM_TEST_SUITE:
+      // Why the row cannot be selected: work in progress, see
+      // _isMenuItemEnabled().
+      return HARNESS_EXPERIMENTAL != 0 ? nullptr : F("WIP");
     case ITEM_REMOTE_CONTROL:
       return _remoteActive ? F("On") : F("Off");
     default:

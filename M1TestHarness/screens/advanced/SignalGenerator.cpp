@@ -164,6 +164,14 @@ const __FlashStringHelper* SignalGenerator::_getMenuItemConfigValueF(uint8_t ind
     return F("Again?");  // waiting for the second press, see _confirmPress()
   }
 
+  // A row that needs the bus cannot be set without it. It is greyed out, and
+  // its value says why. (Its line floats: without TEST* nothing is driven.)
+  // The two step rows keep their value: they are also greyed out while their
+  // bus does not count.
+  if (index != ITEM_ADDRESS_COUNT && index != ITEM_DATA_COUNT && !_isMenuItemEnabled(index)) {
+    return F("needs TEST*");
+  }
+
   switch (index) {
     case ITEM_TEST_SIGNAL:
       // LOW: the harness holds the Model I's bus.

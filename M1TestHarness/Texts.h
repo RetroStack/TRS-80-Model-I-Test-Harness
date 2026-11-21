@@ -10,6 +10,9 @@
 
 #include <Arduino.h>
 
+#include "./test_types.h"
+
+class ConsoleScreen;
 class ContentScreen;
 
 namespace Text {
@@ -25,7 +28,19 @@ const __FlashStringHelper* repositoryName();
 // "Press any button for the main menu."
 const __FlashStringHelper* pressForMainMenu();
 
+// "Press MENU to go back." For a screen whose footer says M:Back: a panel
+// 128 pixels high or lower shows no footer.
+const __FlashStringHelper* pressMenuForBack();
+
+// PASS, FAIL or INCONCLUSIVE.
+const __FlashStringHelper* outcomeWord(TestOutcome outcome);
+
 }  // namespace Text
+
+// The line a result is announced with, in the ink of the outcome:
+//   === RESULT: FAIL ===
+// The console is left with the ink for body text.
+void printVerdict(ConsoleScreen& console, const __FlashStringHelper* what, TestOutcome outcome);
 
 // Footer hints: what a button does on this screen, as "<button>:<verb>".
 namespace Hint {

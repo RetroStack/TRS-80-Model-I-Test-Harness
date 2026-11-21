@@ -12,6 +12,8 @@
 #include <ConsoleScreen.h>
 #include <M1Shield.h>
 
+#include "./test_types.h"
+
 namespace Ink {
 
 // ---------------------------------------------------------------------------
@@ -67,6 +69,25 @@ inline uint16_t device(uint16_t ink) {
 // Sets the colour of the text a console prints next.
 inline void setInk(ConsoleScreen& console, uint16_t ink) {
   console.setTextColor(Ink::legible(ink));
+}
+
+// The ink a result is printed in.
+inline uint16_t inkOf(TestOutcome outcome) {
+  if (outcome == TestOutcome::PASS) {
+    return Ink::PASS;
+  }
+  return outcome == TestOutcome::FAIL ? Ink::FAIL : Ink::WARN;
+}
+
+// A value in hex: upper case and with leading zeros, `digits` of them. Two
+// for a byte, four for an address or a checksum (docs/conventions.md, 2.2).
+// Print's own HEX drops leading zeros: 0x0ABC comes out as "ABC".
+inline void printHex(Print& out, uint16_t value, uint8_t digits) {
+  for (uint8_t shift = (uint8_t)(4 * digits); shift != 0;) {
+    shift = (uint8_t)(shift - 4);
+    const uint8_t nibble = (uint8_t)((value >> shift) & 0x0F);
+    out.print((char)(nibble < 10 ? '0' + nibble : 'A' + nibble - 10));
+  }
 }
 
 #endif  // CONSOLE_STYLE_H

@@ -18,9 +18,20 @@ namespace {
 // space, and the characters with the codes 0x40 and 0x00.
 const uint8_t TEST_SCREEN_FILL[] PROGMEM = {0xFF, 0x20, 0x40, 0x00};
 
+// What the Model I's monitor should show for each screen, in the order of
+// the menu. The character generator cannot be read from the bus, so looking
+// is the whole test, and this says what to look for. A notification is 12
+// pixels to the character: 19 of them fit a 240-pixel panel.
+const uint8_t TEST_SCREEN_EXPECT_SIZE = 20;
+const char TEST_SCREEN_EXPECT[][TEST_SCREEN_EXPECT_SIZE] PROGMEM = {
+    "256 codes, 4 times", "Border, all 4 edges", "Every cell lit",
+    "Screen blank",       "Every cell an @",     "Every cell: 0x00",
+};
+
 }  // namespace
 
 VideoTestScreensMenu::VideoTestScreensMenu() : MenuScreen() {
+  static_assert(countOf(TEST_SCREEN_EXPECT) == ITEM_COUNT, "one expectation per test screen");
   setMenuFooter(*this);
   setTitleF(F("Test Screens"));
 
@@ -97,6 +108,10 @@ Screen* VideoTestScreensMenu::_getSelectedMenuItemScreen(int index) {
 
   // Redraw the menu to show updated config value
   refreshMenu();
+
+  if (!isSmallDisplay()) {
+    notifyF((const __FlashStringHelper*)TEST_SCREEN_EXPECT[index]);
+  }
 
   return nullptr;
 }

@@ -136,6 +136,9 @@ A result is one of three words, in upper case, wherever it appears:
 | FAIL | A fault was measured |
 | INCONCLUSIVE | The check could not decide: nobody pressed RESET, a line reads LOW for a reason that can be normal |
 
+A screen announces its result with `printVerdict()` (`Texts.h`): `=== RESULT: FAIL ===`, in
+the ink of the outcome. No other line has that form.
+
 Three more words say that there is no result. SKIPPED: the check did not run (the bus was
 not available). ABORTED: the run was stopped, by the operator or by the harness. DONE: the
 step only drives outputs and checks nothing. `test_types.h` holds the outcome type and its
@@ -147,7 +150,8 @@ LED colour (`StatusLed.h`); a screen does not invent a fourth verdict.
   value.
 - An address or a range of addresses is written bare, because an address is never decimal:
   `4000-7FFF`, `37E0`. Any other hex value in a sentence or a label has the prefix: `0x55`.
-  In a dump or a table of bytes nothing has a prefix.
+  In a dump or a table of bytes nothing has a prefix. `printHex()` in `ConsoleStyle.h` prints
+  the digits; `Print`'s own `HEX` drops leading zeros.
 - A memory size is a number and its unit without a space: `16KB`.
 - A text that names a duration is built from the constant that holds it, or checked against
   it with a `static_assert` (`Timing.h`).
@@ -197,7 +201,9 @@ must be usable without them.
 ### 2.5 Prompts and messages
 
 - A prompt names the buttons that are accepted and where they lead: "Press any button for
-  the main menu". It is not "to continue" when the next screen takes the bus.
+  the main menu". It is not "to continue" when the next screen takes the bus. A screen that
+  only MENU leaves ends with "Press MENU to go back.", because the smallest panels have no
+  footer to say so.
 - A message about a failure says what was measured, and then what to check - the cheapest
   cause first, which is nearly always "Is the Model I on, and the connector seated?". It
   does not name a cause the check cannot tell from others.

@@ -1108,27 +1108,19 @@ TestOutcome DiagnosticConsole::_printOverall(const Results& results) {
               combine(controlOutcome, results.reset.outcome));
   StatusLed::show(overall);
 
+  printVerdict(*this, F("OVERALL"), overall);
   if (overall == TestOutcome::PASS) {
-    setInk(*this, Ink::PASS);
-    println(F("=== OVERALL: PASS ==="));
-    setInk(*this, Ink::TEXT);
     println(F("No faults in the data,"));
     println(F("address, control and reset"));
     println(F("checks."));
   } else if (overall == TestOutcome::INCONCLUSIVE) {
-    setInk(*this, Ink::WARN);
-    println(F("=== OVERALL: INCONCLUSIVE ==="));
-    setInk(*this, Ink::TEXT);
     println(F("No faults found;"));
     print(inconclusiveCount);
     println(inconclusiveCount == 1 ? F(" check inconclusive.") : F(" checks inconclusive."));
     println(F("See the INCONCLUSIVE entries"));
-    println(F("above. To re-run: Bus"));
-    println(F("Diagnostic in the main menu."));
+    println(F("above. To re-run: Bus Check"));
+    println(F("in the main menu."));
   } else {
-    setInk(*this, Ink::FAIL);
-    println(F("=== OVERALL: FAIL ==="));
-    setInk(*this, Ink::TEXT);
     // The next step depends on how much is wrong: one line points at that
     // line, several at something they share.
     const BusChecks::StuckLines& control = results.control.lines;

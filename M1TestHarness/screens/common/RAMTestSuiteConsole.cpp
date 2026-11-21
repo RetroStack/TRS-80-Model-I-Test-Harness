@@ -113,19 +113,20 @@ void RAMTestSuiteConsole::printIcReferences(const RamBankInfo* banks, uint8_t ba
 
 namespace {
 
-// What a pass is called on the console, by algorithm (RamTests::Algorithm).
-const uint8_t RAM_ALGORITHM_NAME_SIZE = 28;
+// What a pass is called, by algorithm (RamTests::Algorithm).
+const uint8_t RAM_ALGORITHM_NAME_SIZE = 19;
 const char RAM_ALGORITHM_NAMES[RamTests::ALGORITHM_COUNT][RAM_ALGORITHM_NAME_SIZE] PROGMEM = {
-    "Repeated Write Test",         "Repeated Read Test",      "Checkerboard Test",
-    "Walking Ones Test",           "Walking Zeros Test",      "March C- Test",
-    "Moving Inversion Test",       "March SS Test",           "March LA Test",
-    "Read Destructive Fault Test", "Address Uniqueness Test", "Retention Test",
+    "Repeated Write", "Repeated Read",    "Checkerboard",       "Walking Ones",
+    "Walking Zeros",  "March C-",         "Moving Inversion",   "March SS",
+    "March LA",       "Read Destructive", "Address Uniqueness", "Retention",
 };
 
 }  // namespace
 
-// The line a pass begins with: its name and what it is run with. The dots of
-// its progress follow on the same line.
+// The line a pass begins with: its name and what it is run with, as in
+// "Checkerboard inverted" or "Read Destructive 0xAA x5". The dots of its
+// progress and its result follow on the same line, which is why the names
+// are short: 40 characters is what a 240-pixel panel shows.
 void RAMTestSuiteConsole::_printPassHeader(const RamTests::Pass& pass) {
   setInk(*this, Ink::STEP);
   print((const __FlashStringHelper*)RAM_ALGORITHM_NAMES[(uint8_t)pass.algorithm]);
@@ -133,30 +134,23 @@ void RAMTestSuiteConsole::_printPassHeader(const RamTests::Pass& pass) {
     case RamTests::Algorithm::REPEATED_WRITE:
     case RamTests::Algorithm::REPEATED_READ:
     case RamTests::Algorithm::CHECKERBOARD:
-      setInk(*this, Ink::TEXT);
-      print(pass.argument != 0 ? F("(normal)") : F("(inverted)"));
+      print(pass.argument != 0 ? F(" normal") : F(" inverted"));
       break;
     case RamTests::Algorithm::MOVING_INVERSION:
-    case RamTests::Algorithm::RETENTION:
-      print(F(" (0x"));
-      print(pass.argument, HEX);
-      print(F(")"));
-      break;
-    case RamTests::Algorithm::READ_DESTRUCTIVE:
-      print(F(" (pattern 0x"));
-      print(pass.argument, HEX);
-      print(F(", reads: "));
-      print(RamTests::READ_DESTRUCTIVE_READS);
-      print(F(")"));
-      break;
     case RamTests::Algorithm::ADDRESS_UNIQUENESS:
-      print(F(" (XOR pattern 0x"));
-      print(pass.argument, HEX);
-      print(F(")"));
+    case RamTests::Algorithm::RETENTION:
+    case RamTests::Algorithm::READ_DESTRUCTIVE:
+      print(F(" 0x"));
+      printHex(*this, pass.argument, 2);
+      if (pass.algorithm == RamTests::Algorithm::READ_DESTRUCTIVE) {
+        print(F(" x"));
+        print(RamTests::READ_DESTRUCTIVE_READS);
+      }
       break;
     default:
       break;
   }
+  print(' ');
   setInk(*this, Ink::TEXT);
 }
 
@@ -166,7 +160,19 @@ RamTests::Result RAMTestSuiteConsole::_runPass(uint8_t index, uint16_t start, ui
 
   Io io(*this);
   const RamTests::Result result = RamTests::runPass(io, index, start, length);
+
+  // What the pass found, on its own line: the dots are where it is read.
+  const TestOutcome outcome = outcomeOf(result.totalErrors != 0);
+  setInk(*this, inkOf(outcome));
+  print(' ');
+  print(Text::outcomeWord(outcome));
+  if (outcome == TestOutcome::FAIL) {
+    print(F(" ("));
+    print(result.totalErrors);
+    print(')');
+  }
   println();
+  setInk(*this, Ink::TEXT);
 
   return result;
 }
@@ -219,8 +225,18 @@ void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLeng
   // which can wait at a paging prompt.
   bus.release();
 
+  const TestOutcome outcome = outcomeOf(totalErrorsOverall != 0);
+
+  // The result first, and what it is the result of: the introduction with
+  // the range was cleared when the run began.
   cls();
-  println(F("--- Summary ---"));
+  printVerdict(*this, F("RESULT"), outcome);
+  printHex(*this, start, 4);
+  print('-');
+  printHex(*this, (uint16_t)(start + (length - 1)), 4);
+  print(F(", "));
+  print(RamTests::PASS_COUNT);
+  println(F(" passes"));
 
   // One block per bank that was tested, each with its own IC names: bit 3 of
   // the first bank and bit 3 of the second are different chips on different
@@ -229,16 +245,19 @@ void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLeng
   if (banksTested > bankCount) {
     banksTested = bankCount;
   }
+  bool everyBitWrong = false;  // in some bank, every tested bit has errors
   for (uint8_t bank = 0; bank < banksTested; bank++) {
     if (banksTested > 1) {
       const uint16_t first = (uint16_t)(start + bank * RamTests::BANK_BYTES);
       setInk(*this, Ink::STEP);
       print((const __FlashStringHelper*)banks[bank].board);
       print(' ');
-      print(first, HEX);
+      printHex(*this, first, 4);
       print('-');
-      println((uint16_t)(first + RamTests::BANK_BYTES - 1), HEX);
+      printHex(*this, (uint16_t)(first + RamTests::BANK_BYTES - 1), 4);
+      println();
     }
+    bool allWrong = true;
     for (uint8_t b = 0; b < 8; b++) {
       setInk(*this, Ink::TEXT);
       print(F("Bit "));
@@ -254,27 +273,38 @@ void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLeng
       }
       const uint32_t errors = _bankTotals.bitErrors[bank][b];
       if (errors == 0) {
-        setInk(*this, Ink::PASS);
-      } else {
-        setInk(*this, Ink::FAIL);
+        allWrong = false;
       }
+      setInk(*this, inkOf(outcomeOf(errors != 0)));
       println(errors);
     }
+    everyBitWrong = everyBitWrong || allWrong;
   }
   setInk(*this, Ink::TEXT);
 
-  print(F("Total Errors: "));
-  if (totalErrorsOverall == 0) {
-    setInk(*this, Ink::PASS);
-  } else {
-    setInk(*this, Ink::FAIL);
-  }
+  // One wrong read is counted once here and once for each of its wrong bits
+  // above. A cell that is bad is read wrong by most of the passes, so this
+  // is not a number of bad cells.
+  print(F("Wrong reads: "));
+  setInk(*this, inkOf(outcome));
   println(totalErrorsOverall);
+  setInk(*this, Ink::TEXT);
+
+  if (outcome == TestOutcome::FAIL) {
+    if (everyBitWrong) {
+      // Eight chips do not fail together. What they share does.
+      println(F("Every bit has errors: is the Model I"));
+      println(F("on, the connector seated? Then the"));
+      println(F("address lines, RAS*, CAS* and MUX."));
+    } else {
+      println(F("Check the ICs with a count above."));
+    }
+  }
 
   setInk(*this, Ink::WARN);
   println(powerCycleNotice());
   setInk(*this, Ink::TEXT);
+  println(Text::pressMenuForBack());
 
-  // Final LED status indication based on test results
-  StatusLed::show(outcomeOf(totalErrorsOverall != 0));
+  StatusLed::show(outcome);
 }

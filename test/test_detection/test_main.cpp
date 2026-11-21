@@ -149,6 +149,42 @@ void test_the_lower_case_probe_leaves_the_screen_as_it_found_it() {
   TEST_ASSERT_EQUAL_HEX8(0x42, memory.readMemory(0x3C01));
 }
 
+// ---------------------------------------------------------------------------
+// ROM checksums of a bus that reads one value
+// ---------------------------------------------------------------------------
+
+// The sum of `count` bytes that are all `value`, as the library computes a
+// ROM checksum: modulo 65536.
+static uint16_t sumOf(uint8_t value, uint16_t count) {
+  return (uint16_t)((uint32_t)value * count);
+}
+
+void test_a_rom_area_that_reads_one_value_is_recognised() {
+  // Nothing drives the bus and it reads FF, or 00: not a ROM.
+  TEST_ASSERT_TRUE(Detection::romChecksumsOfOneValue(0xF000, 0xF000, 0xF000, 0xFC00));
+  TEST_ASSERT_TRUE(Detection::romChecksumsOfOneValue(0x0000, 0x0000, 0x0000, 0x0000));
+
+  // Any value: an open bus can hold the last byte that was on it.
+  for (uint16_t value = 0; value < 256; value++) {
+    const uint16_t fourK = sumOf((uint8_t)value, 4096);
+    const uint16_t oneK = sumOf((uint8_t)value, 1024);
+    TEST_ASSERT_TRUE(Detection::romChecksumsOfOneValue(fourK, fourK, fourK, oneK));
+  }
+}
+
+void test_the_checksums_of_real_roms_are_not_taken_for_one_value() {
+  // Level II 1.3, and the same with nothing in the fourth socket's range
+  // answering.
+  TEST_ASSERT_FALSE(Detection::romChecksumsOfOneValue(0xAE5D, 0xDA84, 0x4002, 0xFC00));
+  TEST_ASSERT_FALSE(Detection::romChecksumsOfOneValue(0xAE5D, 0xDA84, 0x4002, 0x0000));
+  // Three equal sums that no single value produces.
+  TEST_ASSERT_FALSE(Detection::romChecksumsOfOneValue(0x1234, 0x1234, 0x1234, 0xFC00));
+  // The 4 KB sums of FF with the 1 KB sum of another value.
+  TEST_ASSERT_FALSE(Detection::romChecksumsOfOneValue(0xF000, 0xF000, 0xF000, 0x0400));
+  // One socket differs: a ROM is answering there.
+  TEST_ASSERT_FALSE(Detection::romChecksumsOfOneValue(0xF000, 0xF000, 0xE000, 0xFC00));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_dram_size_of_the_standard_configurations);
@@ -163,5 +199,7 @@ int main(int, char**) {
   RUN_TEST(test_a_dead_bit_6_chip_is_inconclusive);
   RUN_TEST(test_a_fault_in_an_unrelated_bit_does_not_change_the_verdict);
   RUN_TEST(test_the_lower_case_probe_leaves_the_screen_as_it_found_it);
+  RUN_TEST(test_a_rom_area_that_reads_one_value_is_recognised);
+  RUN_TEST(test_the_checksums_of_real_roms_are_not_taken_for_one_value);
   return UNITY_END();
 }
