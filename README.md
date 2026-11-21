@@ -1,2 +1,167 @@
-**NOTE**: There are still a lot of changes that are happening within this code. Use this only for testing purposes and giving early feedback. We will make breaking changes. A stable version will be released shortly before TA 2025.
+# TRS-80 Model I Test Harness
 
+Firmware for an Arduino Mega 2560 with the RetroStack M1Shield that tests a TRS-80 Model I
+through its expansion connector: it takes over the machine's bus and checks the bus lines,
+the ROMs, the dynamic and video RAM, the keyboard and the video circuit, with the results on
+the shield's display and on the serial port.
+
+**Status: 1.1.0, in development.** The firmware works on the bench it was written on. It has
+not been tried on every board revision or every display it can be built for, and two of its
+tests are experimental and switched off by default. What changed and when is in
+[CHANGELOG.md](CHANGELOG.md); what is unfinished is in [TODO.md](TODO.md).
+
+## Read this before you connect it
+
+- **Tests destroy what is in the Model I's memory**, and taking over the bus stops whatever
+  program was running. Switch the Model I off and on again after testing.
+- **Plug and unplug the cable only with the Model I switched off.**
+- **Taking over the bus does not always work.** The Model I's `TEST*` line stops the CPU
+  without waiting for it to finish what it is doing. A result that changes from one run to
+  the next is a reason to run the test again, not yet a reason to change a chip. The RAM
+  tests compare each takeover with the ROM and say INCONCLUSIVE when it does not hold.
+- **The Signal Generator (Advanced menu) drives the Model I's bus lines directly.** It can
+  set lines against a running machine. It asks before the combinations that are known to
+  be harmful; it cannot know all of them.
+- **A Rev A main board** keeps driving three of the lines the harness drives. The firmware
+  shows a caution when that revision is selected.
+
+The rules behind these, and the rest of what the hardware does not forgive, are in
+[docs/constraints.md](docs/constraints.md).
+
+## What you need
+
+- An Arduino Mega 2560 and the M1Shield, with one of the displays below.
+- The cable from the shield to the 40-pin expansion connector of the Model I's main unit.
+  Do not plug the harness into an Expansion Interface's own expansion connector: on a
+  Rev D Expansion Interface the bus cannot be taken from there
+  ([docs/constraints.md](docs/constraints.md), section 23).
+- For the cassette features, the Model I's cassette cable to the shield.
+- A USB cable to the Mega. It powers the harness and carries the serial log (115200 baud).
+
+| Display | Size | Build option |
+| --- | --- | --- |
+| ST7796 (default) | 480 x 320 | `HARNESS_DISPLAY_ST7796` |
+| HX8357 | 480 x 320 | `HARNESS_DISPLAY_HX8357` |
+| ILI9341 | 320 x 240 | `HARNESS_DISPLAY_ILI9341` |
+| ST7789 | 320 x 240, 240 x 240, 320 x 170 | `HARNESS_DISPLAY_ST7789_320x240`, `..._240x240`, `..._320x170` |
+| ST7735 | 128 x 160 | `HARNESS_DISPLAY_ST7735` |
+| SSD1306, SH1106 (monochrome) | 128 x 64 | `HARNESS_DISPLAY_SSD1306`, `HARNESS_DISPLAY_SH1106` |
+
+Every one of these is compiled on each change. That shows that an option builds, not what
+it looks like on glass: the screens take their sizes from the width and height the display
+reports. For the ST7735 the library reports a size that puts the bottom rows off the panel;
+that is the library's to correct.
+
+## Installing
+
+### A release file
+
+Each release has one `.hex` file per display. Write the one for your display to the Mega:
+
+```sh
+avrdude -p atmega2560 -c wiring -P <port> -b 115200 -D -U flash:w:<file>.hex:i
+```
+
+### Building with the Arduino IDE
+
+1. Install the board package "Arduino AVR Boards" 1.8.7 and select "Arduino Mega or Mega
+   2560".
+2. Install with the Library Manager: Adafruit GFX Library 1.12.6, Adafruit BusIO 1.17.4,
+   Adafruit ST7735 and ST7789 Library 1.11.0 and SD 1.3.0. Another display needs its own
+   library as well; `M1TestHarness/config.h` lists them with their versions.
+3. Put the [TRS-80 Model I Arduino Library](https://github.com/RetroStack/TRS-80-Model-I-Arduino-Library)
+   into your Arduino `libraries` folder, at commit `a2b61ed`. The firmware is built and
+   tested against that commit; the library's pin assignments have changed between commits.
+4. Open `M1TestHarness/M1TestHarness.ino` and upload.
+
+### Building with PlatformIO
+
+```sh
+pio run -e mega2560_ci -t upload   # the library is fetched at the pinned commit
+pio run -e mega2560 -t upload      # the library is taken from ~/Documents/Arduino/libraries
+```
+
+`pio test -e native` runs the host tests, `sh scripts/check.sh` the project's rule checks.
+
+### Build options
+
+`M1TestHarness/config.h` holds them, each with its default. Change them there, or on the
+command line:
+
+```sh
+arduino-cli compile --fqbn arduino:avr:mega \
+  --build-property "compiler.cpp.extra_flags=-DHARNESS_DISPLAY=HARNESS_DISPLAY_ILI9341" \
+  M1TestHarness
+```
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `HARNESS_DISPLAY` | ST7796 | Which display the firmware drives |
+| `HARNESS_ENABLE_JOYSTICK` | 0 | 1 with a joystick fitted to the shield; without one its inputs float |
+| `HARNESS_BOOT_LOGO_MS` | 5000 | How long the logo is shown |
+| `HARNESS_DEBUG` | 0 | 1 adds debug lines to the serial log |
+| `HARNESS_EXPERIMENTAL` | 0 | 1 offers the cassette tests and the crosstalk check, whose limits have not been confirmed on machines |
+
+## Using it
+
+Have the Model I switched on when the harness starts. After the logo it checks the bus - it
+asks you to press RESET on the Model I - detects the DRAM size and the lower-case
+modification, and opens the main menu. Each step moves on by itself or on a button; MENU on the welcome
+screen goes straight to the menu. If the Model I was off, the bus check says so, and
+"Bus Check" in the main menu runs it again.
+
+MENU goes back on every screen. In a menu UP and DOWN move and LEFT or RIGHT opens the
+row or changes its setting. On the other screens the bottom line says what the buttons do
+there.
+
+| Main menu | What is behind it |
+| --- | --- |
+| Board Rev | The main board's revision. It cannot be detected; a Japanese (TEC) board gets its own IC names |
+| Bus Check | Stuck data, address and control lines, the RESET button, the release of `TEST*` |
+| HW Detection | DRAM size, lower-case modification, ROM set, character mode |
+| DRAM | Memory size, viewer, the RAM test suite (19 passes of 12 algorithms), one algorithm on its own |
+| ROM | Checksums and identification, viewer, a dump to the serial port |
+| Cassette | Song player, motor relay; with `HARNESS_EXPERIMENTAL` the cassette tests |
+| Video | A mirror of the Model I's screen, video RAM viewer and tests, character mode and generator, test screens |
+| Keyboard | Every key, in the layout of the keyboard or of its matrix |
+| Advanced | An oscilloscope view of 36 bus lines; the Signal Generator |
+| About | Version and build; RIGHT sends a report to the serial port |
+| Shield Test | The harness's own buttons and LED |
+| Help | Six pages of help on the device |
+
+A result is PASS, FAIL or INCONCLUSIVE - not shown either way. The LED says the same: blue
+while a test works or the bus is held, yellow when you are asked to do something or a result
+is inconclusive, green for pass, red for fail.
+
+**The serial port is the record.** At 115200 baud every test writes its start and one
+`RESULT` line, the RAM tests a line per pass and per IC with errors:
+
+```text
+[INFO] DRAM: START range=4000-7FFF tested=FF passes=19 board=Rev G
+[ERR ] DRAM: March C- errors=12 first=4A31 exp=FF bits=08
+[ERR ] DRAM: RESULT FAIL errors=12 first=4A31 exp=FF bits=08 failedPasses=1 ms=184220
+```
+
+## Reporting a problem
+
+Open About and press RIGHT with a serial terminal connected: the lines between
+`Report: BEGIN` and `Report: END` say what the unit is and what its tests said. The
+[bug report form](https://github.com/RetroStack/TRS-80-Model-I-Test-Harness/issues/new/choose)
+asks for them and for the log of the run. A defect that can damage hardware goes through
+[SECURITY.md](SECURITY.md) instead.
+
+## Documentation
+
+| | |
+| --- | --- |
+| [docs/constraints.md](docs/constraints.md) | What the hardware and the toolchain do not forgive. Binding for every change |
+| [docs/conventions.md](docs/conventions.md) | The wording of screens and log lines, the code conventions |
+| [docs/README.md](docs/README.md) | The design documents: where the harness is going |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | The two build paths and what a change needs |
+| [CHANGELOG.md](CHANGELOG.md), [TODO.md](TODO.md) | What changed; what is unfinished |
+
+## Licence and support
+
+Released under the [MIT License](LICENSE). The harness, the shield and the library are
+RetroStack projects; you can support the work on
+[Patreon](https://www.patreon.com/RetroStack).
