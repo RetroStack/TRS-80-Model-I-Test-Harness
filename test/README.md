@@ -10,6 +10,26 @@ They cover logic that needs neither the hardware nor the Arduino core: arithmeti
 lookups, range checks, and the memory-test algorithms run against a model of the Model I's
 memory. Each test folder (`test_<topic>/`) builds into its own program.
 
+## The memory model
+
+`support/Model1Memory.h` models the Model I's memory as the harness sees it while it holds
+the bus: read-only ROM, the keyboard, seven-bit video RAM (eight with the lower-case
+modification), DRAM of a given size, and what a read returns where nothing answers. Faults
+can be injected: a stuck bit over a range, and memory that repeats. Code that is written
+against "read a byte, write a byte" runs against this model unchanged.
+
+The model's rules are tested in `test_memory_model/`. The rules that describe the Model I
+are also put to the RetroStack emulator:
+
+```sh
+TRS80_EMULATOR=/path/to/trs80 python3 scripts/emu_facts.py
+```
+
+Without the emulator that script reports a skip and succeeds; it is not part of CI. The
+emulator is built from the same schematics as the hardware reference, so it corroborates a
+rule and does not prove it. One rule cannot be checked there at all: what the harness reads
+where nothing answers depends on the shield and the library, not on the Model I.
+
 ## What these tests cannot see
 
 - **Anything electrical.** Pin sequencing, bus contention, timing against the DRAM refresh
