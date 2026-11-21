@@ -18,7 +18,8 @@
 // and the output are set, and the input flip-flop is read, through port 0xFF.
 //
 // What it does to the Model I. It holds the bus for the run, about five
-// seconds, with DRAM refresh running. The motor relay clicks. Port 0xFF is
+// seconds, with DRAM refresh running. Holding MENU stops it after the step
+// that is running. The motor relay clicks. Port 0xFF is
 // left with the relay off, the output at rest and the video mode as found.
 //
 // CR1 and CR2 are the two contacts of the motor relay and are never both
@@ -29,6 +30,9 @@ class CassetteTestSuiteConsole : public ConsoleScreen {
 
   // Runs the tests once a button has asked for them.
   void loop() override;
+
+  // Switches the LED off: a result is shown for as long as the screen is open.
+  void close() override;
 
   // MENU: back to the Cassette menu. Any other button: start the tests.
   Screen* actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) override;
@@ -53,11 +57,11 @@ class CassetteTestSuiteConsole : public ConsoleScreen {
   CassetteChecks::Step _outputStep;
   CassetteChecks::Step _inputStep;
 
-  void _showBackOnly();
+  void _showFooter(const __FlashStringHelper* hint);
   void _showConnectionInstructions();
   void _runAllTests();
   CassetteChecks::Step _runStep(uint8_t index, char* detail);
-  void _printStepResult(CassetteChecks::Step result);
+  const __FlashStringHelper* _printStepResult(CassetteChecks::Step result);
 
   // The steps, in the order they run. Each writes what it measured to
   // `detail`, which holds DETAIL_SIZE characters.

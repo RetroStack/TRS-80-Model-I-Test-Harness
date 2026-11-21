@@ -70,7 +70,7 @@ Screen* CassetteMenu::_getSelectedMenuItemScreen(int index) {
 const __FlashStringHelper* CassetteMenu::_getMenuItemConfigValueF(uint8_t index) {
   switch (index) {
     case ITEM_TEST_SUITE:
-      // Why the row cannot be selected: work in progress, see
+      // Why the row cannot be selected: experimental, see
       // _isMenuItemEnabled().
       return HARNESS_EXPERIMENTAL != 0 ? nullptr : F("WIP");
     case ITEM_REMOTE_CONTROL:
@@ -113,9 +113,9 @@ bool CassetteMenu::_isMenuItemEnabled(uint8_t index) const {
   switch (index) {
     case ITEM_TEST_SUITE:
       // Off unless the build asks for experimental features (config.h): the
-      // suite does not judge what it measures yet. Today its steps record
-      // readings and print OK regardless. A feature to complete, not to
-      // remove; see the class comment in CassetteTestSuiteConsole.h.
+      // suite judges what it measures, but against limits that come from the
+      // circuit and have not been confirmed on machines. See the class
+      // comment in CassetteTestSuiteConsole.h.
       return HARNESS_EXPERIMENTAL != 0;
     default:
       return true;

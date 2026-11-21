@@ -28,9 +28,11 @@ what the serial tool this firmware replaced could do that it cannot yet.
 
 Started in the code and not complete. These are to be finished, not removed.
 
-- [ ] **Cassette test suite.** Disabled in its menu. Its steps record readings and print OK
-      regardless. Needs pass/fail criteria, and a CR1/CR2 sequence that never has both lines
-      as outputs (docs/constraints.md, section 12).
+- [ ] **Cassette test suite.** Its steps close three loops through the cassette cable - the
+      motor relay, the output's three levels, the input flip-flop - and judge what comes
+      back (`CassetteChecks.h`); CR2 is never an output. It is offered in a build with
+      `HARNESS_EXPERIMENTAL=1`. Open: run it on a known-good Model I, correct the limits
+      and the input stimulus if needed, then offer it in every build.
 - [ ] **Crosstalk test** (`Crosstalk.h`, run by the bus check). Rewritten: it pulls one
       line LOW at a time against pull-ups on all the others, never a write strobe, and
       reports the pairs of lines that follow each other. It runs with

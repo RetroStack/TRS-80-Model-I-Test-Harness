@@ -83,10 +83,10 @@ content viewers, and a manual signal generator plus oscilloscope.
 directly and no other port has ever been touched), any Expansion Interface support, any SD
 card use, any CAS or CMD parsing, and any FDC code.
 
-**Known-dormant code.** The cassette test suite is scaffolded and disabled in its menu: its
-steps exercise CR1/CR2 and the cassette pins but never evaluate a reading, so every step
-prints OK. It needs pass/fail criteria and a safe CR1/CR2 sequence (constraints section 12)
-before it is enabled. The bus check's crosstalk test (`Crosstalk.h`) runs only in a build
+**Experimental code.** The cassette test suite judges three loops through the cassette
+cable (`CassetteChecks.h`) against limits derived from the circuit; it is offered only in a
+build with `HARNESS_EXPERIMENTAL=1` until those have been confirmed on a machine. The bus
+check's crosstalk test (`Crosstalk.h`) runs only in a build
 with `HARNESS_EXPERIMENTAL=1`, until it has been confirmed on a known-good machine.
 
 **Removed in 1.1.0.** The `include/` tree, the serial-driven tool this firmware replaced,

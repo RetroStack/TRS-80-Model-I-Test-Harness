@@ -4,10 +4,12 @@
 #include <M1Shield.h>
 
 #include "../../BusScope.h"
+#include "../../Buttons.h"
 #include "../../CassetteChecks.h"
 #include "../../ConsoleStyle.h"
 #include "../../CountOf.h"
 #include "../../ScreenFactory.h"
+#include "../../StatusLed.h"
 #include "../../Texts.h"
 #include "../../globals.h"
 #include "../../test_types.h"
@@ -88,15 +90,23 @@ void CassetteTestSuiteConsole::loop() {
   _phase = Phase::DONE;
 
   cls();
-  _showBackOnly();  // from here on only MENU does something
+  _showFooter(F("Hold M:Stop"));  // MENU is looked at between the steps
   _runAllTests();
+  _showFooter(Hint::back());
 }
 
-// The footer once the start prompt is over.
-void CassetteTestSuiteConsole::_showBackOnly() {
-  const __FlashStringHelper* buttons[] = {Hint::back()};
+// A result stays on the LED for as long as the screen is open.
+void CassetteTestSuiteConsole::close() {
+  StatusLed::off();
+  ConsoleScreen::close();
+}
+
+// The footer after the start prompt: one hint, for what MENU does now.
+void CassetteTestSuiteConsole::_showFooter(const __FlashStringHelper* hint) {
+  const __FlashStringHelper* buttons[] = {hint};
   setButtonItemsF(buttons, countOf(buttons));
   _drawFooter();
+  M1Shield.display();
 }
 
 void CassetteTestSuiteConsole::_showConnectionInstructions() {
@@ -125,6 +135,9 @@ void CassetteTestSuiteConsole::_showConnectionInstructions() {
 // ---------------------------------------------------------------------------
 
 void CassetteTestSuiteConsole::_runAllTests() {
+  Globals.logger.infoF(F("Cassette: START steps=%u"), STEP_COUNT);
+  const unsigned long startedAt = millis();
+
   BusScope bus;
   if (!bus.acquire(F("cassette tests"))) {
     setInk(*this, Ink::FAIL);
@@ -132,8 +145,10 @@ void CassetteTestSuiteConsole::_runAllTests() {
     setInk(*this, Ink::TEXT);
     println();
     printWrapped(*this, Text::pressMenuForBack());
+    Globals.logger.errF(F("Cassette: RESULT SKIPPED bus not available"));
     return;
   }
+  StatusLed::working();
 
   // What the latch of port 0xFF holds besides the cassette bits - the video
   // mode - is read once, so that the writes of the steps keep it.
@@ -144,25 +159,61 @@ void CassetteTestSuiteConsole::_runAllTests() {
   setPagingMode(PAGING_AUTO_CLEAR);
 
   Step steps[STEP_COUNT];
-  for (uint8_t i = 0; i < STEP_COUNT; i++) {
+  uint8_t done = 0;
+  for (; done < STEP_COUNT && !menuHeld(); done++) {
+    setProgressValue((uint8_t)((done * 100U) / STEP_COUNT));
+    const __FlashStringHelper* name = (const __FlashStringHelper*)CASSETTE_STEP_NAMES[done];
     setInk(*this, Ink::STEP);
-    print((const __FlashStringHelper*)CASSETTE_STEP_NAMES[i]);
+    print(name);
     print(F("... "));
 
     char detail[DETAIL_SIZE];
     detail[0] = '\0';
-    steps[i] = _runStep(i, detail);
+    steps[done] = _runStep(done, detail);
 
-    _printStepResult(steps[i]);
+    const __FlashStringHelper* verdict = _printStepResult(steps[done]);
     if (detail[0] != '\0') {
       setInk(*this, Ink::TEXT);
       print(F("  "));
       println(detail);
     }
+
+    // One line per step, as it ends, with what the screen shows. The bus is
+    // held with DRAM refresh running, so the line costs nothing but its 9 ms.
+    const __FlashStringHelper* format = F("Cassette: %S %S: %s");
+    if (steps[done] == Step::FAIL) {
+      Globals.logger.errF(format, name, verdict, detail);
+    } else if (steps[done] == Step::NO_ANSWER) {
+      Globals.logger.warnF(format, name, verdict, detail);
+    } else {
+      Globals.logger.infoF(format, name, verdict, detail);
+    }
   }
 
   _restoreIdle();
   bus.release();
+  const unsigned long elapsedMs = millis() - startedAt;
+
+  // MENU was held: the steps that ran are on the screen, and there is no
+  // verdict over a part of the run.
+  if (done < STEP_COUNT) {
+    println();
+    printNoVerdict(*this, F("RESULT"), F("ABORTED"));
+    setInk(*this, Ink::TEXT);
+    print(F("Stopped before step "));
+    print(done + 1);
+    print(F(" of "));
+    print(STEP_COUNT);
+    println('.');
+    printWrapped(*this, Text::pressMenuForBack());
+    StatusLed::off();
+    Globals.logger.warnF(F("Cassette: RESULT ABORTED step=%u ms=%lu"), (unsigned int)(done + 1),
+                         elapsedMs);
+    // The press that stopped the run must not also leave the screen.
+    waitForMenuRelease();
+    return;
+  }
+  setProgressValue(100);
 
   // The result is read, not watched: a full page of it waits for a button.
   setPagingMode(PAGING_WAIT_BUTTON);
@@ -201,6 +252,19 @@ void CassetteTestSuiteConsole::_runAllTests() {
   println();
   setInk(*this, Ink::TEXT);
   printWrapped(*this, Text::pressMenuForBack());
+
+  StatusLed::show(outcome);
+
+  // The one line a captured log is searched for.
+  const __FlashStringHelper* result =
+      F("Cassette: RESULT %S passed=%u failed=%u noAnswer=%u ms=%lu");
+  if (outcome == TestOutcome::PASS) {
+    Globals.logger.infoF(result, Text::outcomeWord(outcome), passed, failed, noAnswer, elapsedMs);
+  } else if (outcome == TestOutcome::INCONCLUSIVE) {
+    Globals.logger.warnF(result, Text::outcomeWord(outcome), passed, failed, noAnswer, elapsedMs);
+  } else {
+    Globals.logger.errF(result, Text::outcomeWord(outcome), passed, failed, noAnswer, elapsedMs);
+  }
 }
 
 Step CassetteTestSuiteConsole::_runStep(uint8_t index, char* detail) {
@@ -231,26 +295,29 @@ Step CassetteTestSuiteConsole::_runStep(uint8_t index, char* detail) {
 }
 
 // What a step found, ending its line. A step that only drives outputs says
-// so: nothing came back that could be judged.
-void CassetteTestSuiteConsole::_printStepResult(Step result) {
+// so: nothing came back that could be judged. Returns the word, for the log.
+const __FlashStringHelper* CassetteTestSuiteConsole::_printStepResult(Step result) {
+  const __FlashStringHelper* text = F("DONE (no check)");
+  uint16_t ink = Ink::TEXT;
   switch (result) {
     case Step::PASS:
-      setInk(*this, Ink::PASS);
-      println(F("PASS"));
+      text = F("PASS");
+      ink = Ink::PASS;
       break;
     case Step::FAIL:
-      setInk(*this, Ink::FAIL);
-      println(F("FAIL"));
+      text = F("FAIL");
+      ink = Ink::FAIL;
       break;
     case Step::NO_ANSWER:
-      setInk(*this, Ink::WARN);
-      println(F("NO ANSWER"));
+      text = F("NO ANSWER");
+      ink = Ink::WARN;
       break;
     case Step::NO_CHECK:
-      setInk(*this, Ink::TEXT);
-      println(F("DONE (no check)"));
       break;
   }
+  setInk(*this, ink);
+  println(text);
+  return text;
 }
 
 // ---------------------------------------------------------------------------
