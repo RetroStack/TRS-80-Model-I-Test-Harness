@@ -17,9 +17,11 @@ namespace Ink {
 // ---------------------------------------------------------------------------
 // Hues, as RGB565.
 //
-// A hue is used directly only where a text's colour does not fit a role yet.
-// Those places are the open questions of the colour scheme: searching for
-// "Ink::RED", "Ink::GREEN", "Ink::YELLOW" or "Ink::MAGENTA" lists them.
+// A hue is used directly in two cases. Where a colour identifies something:
+// the oscilloscope gives each group of signals its own. And where a text's
+// colour does not fit a role yet: those texts are the open questions of the
+// colour scheme, and searching the console screens for "Ink::RED",
+// "Ink::GREEN", "Ink::YELLOW" or "Ink::MAGENTA" lists them.
 // ---------------------------------------------------------------------------
 
 constexpr uint16_t BLACK = 0x0000;

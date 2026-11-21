@@ -5,6 +5,7 @@
 #include <Keyboard.h>
 #include <M1Shield.h>
 
+#include "../../ConsoleStyle.h"
 #include "../../ScreenFactory.h"
 #include "../../StatusLed.h"
 #include "../../globals.h"
@@ -225,7 +226,7 @@ void KeyboardTester::_drawContent() {
     uint16_t contentHeight = _getContentHeight();
 
     gfx.fillRect(contentLeft, contentTop, contentWidth, contentHeight,
-                 M1Shield.convertColor(0x0000));
+                 M1Shield.convertColor(Ink::BACKGROUND));
 
     switch (_currentMode) {
       case MODE_GRAPHICAL:
@@ -456,7 +457,7 @@ void KeyboardTester::processMatrixView(bool fullDraw) {
     for (int col = 0; col < 8; col++) {
       int x = startX + col * cellWidth + cellWidth / 2 - 3;
       gfx.setCursor(x, startY - 15);
-      gfx.setTextColor(M1Shield.convertColor(0x07FF));
+      gfx.setTextColor(Ink::device(Ink::CYAN));
       gfx.setTextSize(1);
       gfx.print(col);
     }
@@ -467,7 +468,7 @@ void KeyboardTester::processMatrixView(bool fullDraw) {
 
       // Row header
       gfx.setCursor(startX - 15, y + 6);
-      gfx.setTextColor(M1Shield.convertColor(0x07FF));
+      gfx.setTextColor(Ink::device(Ink::CYAN));
       gfx.setTextSize(1);
       gfx.print(row);
 

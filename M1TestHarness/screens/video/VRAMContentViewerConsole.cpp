@@ -4,6 +4,7 @@
 #include <Model1.h>
 
 #include "../../BusScope.h"
+#include "../../ConsoleStyle.h"
 #include "../../ScreenFactory.h"
 #include "../../memory_map.h"
 #include "./VideoMenu.h"
@@ -24,7 +25,7 @@ void VRAMContentViewerConsole::_executeOnce() {
 
 void VRAMContentViewerConsole::displayVRAMContent() {
   cls();
-  setTextColor(0xFFFF, 0x0000);  // White
+  setInk(*this, Ink::TEXT);
 
   // Get dynamic dimensions based on available screen space
   uint16_t linesPerPage = getLinesPerPage();
@@ -33,7 +34,7 @@ void VRAMContentViewerConsole::displayVRAMContent() {
   // Display hex dump
   BusScope bus;
   if (!bus.acquire(F("VRAM viewer"))) {
-    setTextColor(0xF800, 0x0000);  // Red
+    setInk(*this, Ink::FAIL);
     println(busRefusedText());
     return;
   }
@@ -91,15 +92,15 @@ void VRAMContentViewerConsole::displayVRAMContent() {
     }
 
     // Print address in yellow
-    setTextColor(0xFFE0, 0x0000);  // Yellow
+    setInk(*this, Ink::VALUE);
     print(addressPart);
 
     // Print hex bytes in cyan
-    setTextColor(0x07FF, 0x0000);  // Cyan
+    setInk(*this, Ink::DATA);
     print(hexPart);
 
     // Print characters in white
-    setTextColor(0xFFFF, 0x0000);  // White
+    setInk(*this, Ink::TEXT);
     println(charPart);
   }
   bus.release();

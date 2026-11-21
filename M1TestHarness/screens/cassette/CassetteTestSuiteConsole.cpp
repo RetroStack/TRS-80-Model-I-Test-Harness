@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <M1Shield.h>
 
+#include "../../ConsoleStyle.h"
 #include "../../ScreenFactory.h"
 #include "./CassetteMenu.h"
 
@@ -70,16 +71,16 @@ void CassetteTestSuiteConsole::showConnectionInstructions() {
   println(F("- Endurance testing"));
   println();
 
-  setTextColor(0xFFFF, 0x0000);  // White for setup instructions
+  setInk(*this, Ink::TEXT);  // White for setup instructions
   println(F("Setup Required:"));
   println(F("- Connect M1 cassette port to Test harness"));
   println(F("- Ensure CR1/CR2 connections are proper"));
   println();
 
-  setTextColor(0x07FF, 0x0000);  // Cyan for call-to-action
+  setInk(*this, Ink::PROMPT);  // Cyan for call-to-action
   println(F("Press any button to start tests"));
   println(F("Press MENU to cancel"));
-  setTextColor(0xFFFF, 0x0000);  // Back to white
+  setInk(*this, Ink::TEXT);  // Back to white
 }
 
 void CassetteTestSuiteConsole::runAllTests() {
@@ -160,9 +161,9 @@ void CassetteTestSuiteConsole::testRemoteControl() {
 
   _releaseCR();  // do not leave CR2 driving into the next test
 
-  setTextColor(0x07E0, 0x0000);  // Green
+  setInk(*this, Ink::PASS);
   println(F("[OK] Remote control test completed"));
-  setTextColor(0xFFFF, 0x0000);  // Back to white
+  setInk(*this, Ink::TEXT);  // Back to white
 }
 
 void CassetteTestSuiteConsole::testCassettePinConfiguration() {
@@ -182,9 +183,9 @@ void CassetteTestSuiteConsole::testCassettePinConfiguration() {
 
   delay(200);
 
-  setTextColor(0x07E0, 0x0000);  // Green
+  setInk(*this, Ink::PASS);
   println(F("[OK] Pin configuration test completed"));
-  setTextColor(0xFFFF, 0x0000);  // Back to white
+  setInk(*this, Ink::TEXT);  // Back to white
 }
 
 void CassetteTestSuiteConsole::testDataOutput() {
@@ -215,9 +216,9 @@ void CassetteTestSuiteConsole::testDataOutput() {
   // Return to neutral
   M1Shield.writeCassetteIn(128);
 
-  setTextColor(0x07E0, 0x0000);  // Green
+  setInk(*this, Ink::PASS);
   println(F("[OK] Data output test completed"));
-  setTextColor(0xFFFF, 0x0000);  // Back to white
+  setInk(*this, Ink::TEXT);  // Back to white
 }
 
 void CassetteTestSuiteConsole::testDataInput() {
@@ -236,9 +237,9 @@ void CassetteTestSuiteConsole::testDataInput() {
 
   println(F("Sampling complete - interface responsive"));
 
-  setTextColor(0x07E0, 0x0000);  // Green
+  setInk(*this, Ink::PASS);
   println(F("[OK] Data input test completed"));
-  setTextColor(0xFFFF, 0x0000);  // Back to white
+  setInk(*this, Ink::TEXT);  // Back to white
 }
 
 void CassetteTestSuiteConsole::testAnalogCassetteInterface() {
@@ -271,9 +272,9 @@ void CassetteTestSuiteConsole::testAnalogCassetteInterface() {
   // Return to neutral
   M1Shield.writeCassetteIn(128);
 
-  setTextColor(0x07E0, 0x0000);  // Green
+  setInk(*this, Ink::PASS);
   println(F("[OK] Analog cassette interface test completed"));
-  setTextColor(0xFFFF, 0x0000);  // Back to white
+  setInk(*this, Ink::TEXT);  // Back to white
 }
 
 void CassetteTestSuiteConsole::testPatternIntegrity() {
@@ -329,9 +330,9 @@ void CassetteTestSuiteConsole::testPatternIntegrity() {
   _releaseCR();
   M1Shield.writeCassetteIn(128);  // Neutral analog level
 
-  setTextColor(0x07E0, 0x0000);  // Green
+  setInk(*this, Ink::PASS);
   println(F("[OK] Pattern integrity test completed"));
-  setTextColor(0xFFFF, 0x0000);  // Back to white
+  setInk(*this, Ink::TEXT);  // Back to white
 }
 
 void CassetteTestSuiteConsole::testTimingAndFrequency() {
@@ -371,9 +372,9 @@ void CassetteTestSuiteConsole::testTimingAndFrequency() {
   _releaseCR();
   M1Shield.writeCassetteIn(128);  // Neutral
 
-  setTextColor(0x07E0, 0x0000);  // Green
+  setInk(*this, Ink::PASS);
   println(F("[OK] Timing and frequency test completed"));
-  setTextColor(0xFFFF, 0x0000);  // Back to white
+  setInk(*this, Ink::TEXT);  // Back to white
 }
 
 void CassetteTestSuiteConsole::testVoltageRange() {
@@ -394,9 +395,9 @@ void CassetteTestSuiteConsole::testVoltageRange() {
     // Check for reasonable response (basic sanity check)
     if (response > 1023) {
       // Error condition - readings should be 0-1023
-      setTextColor(0xF800, 0x0000);  // Red
+      setInk(*this, Ink::FAIL);
       println(F("[ERROR] Invalid voltage reading detected"));
-      setTextColor(0xFFFF, 0x0000);  // Back to white
+      setInk(*this, Ink::TEXT);  // Back to white
     }
   }
 
@@ -412,9 +413,9 @@ void CassetteTestSuiteConsole::testVoltageRange() {
 
   M1Shield.writeCassetteIn(128);  // Return to neutral
 
-  setTextColor(0x07E0, 0x0000);  // Green
+  setInk(*this, Ink::PASS);
   println(F("[OK] Voltage range test completed"));
-  setTextColor(0xFFFF, 0x0000);  // Back to white
+  setInk(*this, Ink::TEXT);  // Back to white
 }
 
 void CassetteTestSuiteConsole::testSignalIntegrity() {
@@ -446,9 +447,9 @@ void CassetteTestSuiteConsole::testSignalIntegrity() {
 
   M1Shield.writeCassetteIn(128);  // Return to neutral
 
-  setTextColor(0x07E0, 0x0000);  // Green
+  setInk(*this, Ink::PASS);
   println(F("[OK] Signal integrity test completed"));
-  setTextColor(0xFFFF, 0x0000);  // Back to white
+  setInk(*this, Ink::TEXT);  // Back to white
 }
 
 void CassetteTestSuiteConsole::testCrosstalk() {
@@ -495,9 +496,9 @@ void CassetteTestSuiteConsole::testCrosstalk() {
 
   M1Shield.writeCassetteIn(128);  // Return to neutral
 
-  setTextColor(0x07E0, 0x0000);  // Green
+  setInk(*this, Ink::PASS);
   println(F("[OK] Crosstalk test completed"));
-  setTextColor(0xFFFF, 0x0000);  // Back to white
+  setInk(*this, Ink::TEXT);  // Back to white
 }
 
 void CassetteTestSuiteConsole::testEndurance() {
@@ -524,9 +525,9 @@ void CassetteTestSuiteConsole::testEndurance() {
 
     // Basic sanity check
     if (analog_reading > 1023) {
-      setTextColor(0xF800, 0x0000);  // Red
+      setInk(*this, Ink::FAIL);
       println(F("[ERROR] Stress test detected failure"));
-      setTextColor(0xFFFF, 0x0000);  // Back to white
+      setInk(*this, Ink::TEXT);  // Back to white
       break;
     }
   }
@@ -537,7 +538,7 @@ void CassetteTestSuiteConsole::testEndurance() {
   M1Shield.writeCassetteIn(128);  // Neutral analog
   delay(500);
 
-  setTextColor(0x07E0, 0x0000);  // Green
+  setInk(*this, Ink::PASS);
   println(F("[OK] Endurance test completed"));
-  setTextColor(0xFFFF, 0x0000);  // Back to white
+  setInk(*this, Ink::TEXT);  // Back to white
 }

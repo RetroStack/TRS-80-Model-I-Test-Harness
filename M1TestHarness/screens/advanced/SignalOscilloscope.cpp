@@ -5,10 +5,19 @@
 #include <M1Shield.h>
 #include <Model1.h>
 
+#include "../../ConsoleStyle.h"
 #include "../../ScreenFactory.h"
 #include "../../globals.h"
 #include "./AdvancedMenu.h"
 #include "./AdvancedSignalController.h"
+
+namespace {
+
+// The padding entry "---" is drawn barely visible. It is deliberately not made
+// legible on monochrome panels, where it disappears.
+constexpr uint16_t SCOPE_PADDING_INK = 0x2104;  // very dark gray
+
+}  // namespace
 
 SignalOscilloscope::SignalOscilloscope() : ContentScreen() {
   setTitleF(F("Oscilloscope"));
@@ -114,7 +123,7 @@ Screen* SignalOscilloscope::actionTaken(ActionTaken action, int8_t offsetX, int8
     int plotHeight = contentHeight - 2;
 
     Adafruit_GFX& gfx = M1Shield.getGFX();
-    gfx.fillRect(plotX, plotY, plotWidth, plotHeight, M1Shield.convertColor(0x0000));
+    gfx.fillRect(plotX, plotY, plotWidth, plotHeight, M1Shield.convertColor(Ink::BACKGROUND));
 
     _plotPosition = 0;
     _needsFullRedraw = true;
@@ -139,7 +148,7 @@ void SignalOscilloscope::_drawContent() {
     uint16_t contentHeight = _getContentHeight();
 
     gfx.fillRect(contentLeft, contentTop, contentWidth, contentHeight,
-                 M1Shield.convertColor(0x0000));
+                 M1Shield.convertColor(Ink::BACKGROUND));
 
     // Draw static elements
     drawSignalLabels();
@@ -163,9 +172,9 @@ void SignalOscilloscope::clearPlotColumn(int x, bool clearGap) {
 
   // Clear only this single vertical column (creates the gap)
   if (clearGap) {
-    gfx.drawFastVLine(plotX, plotY, plotHeight, M1Shield.convertColor(0x0000));
+    gfx.drawFastVLine(plotX, plotY, plotHeight, M1Shield.convertColor(Ink::BACKGROUND));
   } else {
-    gfx.drawFastVLine(plotX, plotY, plotHeight, M1Shield.convertColor(0xF800));
+    gfx.drawFastVLine(plotX, plotY, plotHeight, Ink::device(Ink::RED));
   }
 }
 
@@ -306,13 +315,13 @@ void SignalOscilloscope::drawSignalLabels() {
     // Use different colors for different signal groups (page-aligned)
     uint16_t textColor;
     if (actualSignalIndex < 16) {
-      textColor = M1Shield.convertColor(0xFFE0);  // Yellow for address (pages 1&2)
+      textColor = Ink::device(Ink::YELLOW);  // address (pages 1&2)
     } else if (actualSignalIndex < 24) {
-      textColor = M1Shield.convertColor(0x07E0);  // Green for data (page 3)
+      textColor = Ink::device(Ink::GREEN);  // data (page 3)
     } else if (actualSignalIndex < 32) {
-      textColor = M1Shield.convertColor(0x07FF);  // Cyan for memory control (page 4)
+      textColor = Ink::device(Ink::CYAN);  // memory control (page 4)
     } else {
-      textColor = M1Shield.convertColor(0xF81F);  // Magenta for system signals (page 5)
+      textColor = Ink::device(Ink::MAGENTA);  // system signals (page 5)
     }
 
     gfx.setTextColor(textColor);
@@ -321,7 +330,7 @@ void SignalOscilloscope::drawSignalLabels() {
     // Don't show padding signals prominently
     if (strcmp(signalNames[actualSignalIndex], "---") == 0) {
       // Make padding signals dimmer
-      gfx.setTextColor(M1Shield.convertColor(0x2104));  // Very dark gray
+      gfx.setTextColor(M1Shield.convertColor(SCOPE_PADDING_INK));
     }
 
     gfx.print(signalNames[actualSignalIndex]);
@@ -336,25 +345,25 @@ void SignalOscilloscope::drawSignalLabels() {
 uint16_t SignalOscilloscope::getSignalColor(int signalIndex) {
   // Special case: padding signal '---' (index 31)
   if (signalIndex == 31) {
-    return M1Shield.convertColor(0x2104);  // Very dark gray
+    return M1Shield.convertColor(SCOPE_PADDING_INK);
   }
   // Use page-aligned colors for consistency
   if (signalIndex < 16) {
-    // Address bus signals (pages 1&2) - yellow
-    return M1Shield.convertColor(0xFFE0);
+    // Address bus signals (pages 1&2)
+    return Ink::device(Ink::YELLOW);
   } else if (signalIndex < 24) {
-    // Data bus signals (page 3) - green
-    return M1Shield.convertColor(0x07E0);
+    // Data bus signals (page 3)
+    return Ink::device(Ink::GREEN);
   } else if (signalIndex < 32) {
-    // Memory control signals (page 4) - cyan
-    return M1Shield.convertColor(0x07FF);
+    // Memory control signals (page 4)
+    return Ink::device(Ink::CYAN);
   } else if (signalIndex <= 36) {
-    // System signals (page 5) including WAIT - magenta
-    return M1Shield.convertColor(0xF81F);
+    // System signals (page 5) including WAIT
+    return Ink::device(Ink::MAGENTA);
   }
 
   // Default fallback
-  return M1Shield.convertColor(0xFFFF);  // White
+  return Ink::device(Ink::WHITE);
 }
 
 int SignalOscilloscope::getSignalsOnCurrentPage() const {

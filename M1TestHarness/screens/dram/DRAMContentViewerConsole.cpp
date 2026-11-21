@@ -4,6 +4,7 @@
 #include <Model1.h>
 
 #include "../../BusScope.h"
+#include "../../ConsoleStyle.h"
 #include "../../ScreenFactory.h"
 #include "../../globals.h"
 #include "../../memory_map.h"
@@ -25,7 +26,7 @@ void DRAMContentViewerConsole::_executeOnce() {
 
 void DRAMContentViewerConsole::displayDRAMContent() {
   cls();
-  setTextColor(0xFFFF, 0x0000);  // White
+  setInk(*this, Ink::TEXT);
 
   // Get current DRAM size from globals
   uint16_t dramSizeKB = Globals.getDRAMSizeKB();
@@ -38,7 +39,7 @@ void DRAMContentViewerConsole::displayDRAMContent() {
   // Display hex dump
   BusScope bus;
   if (!bus.acquire(F("DRAM viewer"))) {
-    setTextColor(0xF800, 0x0000);  // Red
+    setInk(*this, Ink::FAIL);
     println(busRefusedText());
     return;
   }
@@ -96,15 +97,15 @@ void DRAMContentViewerConsole::displayDRAMContent() {
     }
 
     // Print address in yellow
-    setTextColor(0xFFE0, 0x0000);  // Yellow
+    setInk(*this, Ink::VALUE);
     print(addressPart);
 
     // Print hex bytes in cyan
-    setTextColor(0x07FF, 0x0000);  // Cyan
+    setInk(*this, Ink::DATA);
     print(hexPart);
 
     // Print ASCII in white
-    setTextColor(0xFFFF, 0x0000);  // White
+    setInk(*this, Ink::TEXT);
     println(asciiPart);
   }
   bus.release();
