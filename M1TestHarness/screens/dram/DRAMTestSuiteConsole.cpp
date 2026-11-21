@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 
+#include "../../ConsoleStyle.h"
 #include "../../ScreenFactory.h"
 #include "../../globals.h"
 #include "../../memory_map.h"
@@ -33,7 +34,7 @@ DRAMTestSuiteConsole::DRAMTestSuiteConsole() : RAMTestSuiteConsole() {
 
 void DRAMTestSuiteConsole::_executeOnce() {
   cls();
-  setTextColor(0xFFFF, 0x0000);  // White
+  setInk(*this, Ink::TEXT);
   println(F("=== DRAM TEST SUITE ==="));
   println();
 
@@ -42,7 +43,7 @@ void DRAMTestSuiteConsole::_executeOnce() {
 
   // Validate DRAM size
   if (dramSizeKB == 0) {
-    setTextColor(0xF800, 0x0000);  // Red
+    setInk(*this, Ink::FAIL);
     println(F("ERROR: DRAM size not configured"));
     println(F("Please run Hardware Detection first"));
     Globals.logger.errF(F("DRAM test attempted with zero DRAM size"));
@@ -61,12 +62,12 @@ void DRAMTestSuiteConsole::_executeOnce() {
   printIcReferences(DRAM_BANKS, RamTests::bankCount((uint16_t)length));
   println();
 
-  setTextColor(0xFFE0, 0x0000);  // Yellow
+  setInk(*this, Ink::WARN);
   println(F("This test overwrites the tested RAM."));
   println(powerCycleNotice());
   println();
 
-  setTextColor(0xF81F, 0x0000);  // Magenta
+  setInk(*this, Ink::MAGENTA);
   println(F("Starting DRAM comprehensive test..."));
   println();
 

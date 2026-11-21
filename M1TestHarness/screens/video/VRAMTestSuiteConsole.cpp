@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 
+#include "../../ConsoleStyle.h"
 #include "../../ScreenFactory.h"
 #include "../../globals.h"
 #include "../../memory_map.h"
@@ -28,7 +29,7 @@ VRAMTestSuiteConsole::VRAMTestSuiteConsole() : RAMTestSuiteConsole() {
 
 void VRAMTestSuiteConsole::_executeOnce() {
   cls();
-  setTextColor(0xFFFF, 0x0000);  // White
+  setInk(*this, Ink::TEXT);
   println(F("=== VRAM TEST SUITE ==="));
   println();
   println(F("Testing Video RAM (1KB)"));
@@ -44,17 +45,17 @@ void VRAMTestSuiteConsole::_executeOnce() {
   }
   println();
 
-  setTextColor(0xF800, 0x0000);  // Red
+  setInk(*this, Ink::RED);
   println(F("WARNING: Screen may flicker during"));
   println(F("video memory testing!"));
   println();
 
-  setTextColor(0xFFE0, 0x0000);  // Yellow
+  setInk(*this, Ink::WARN);
   println(F("This test overwrites the screen RAM."));
   println(powerCycleNotice());
   println();
 
-  setTextColor(0xF81F, 0x0000);  // Magenta
+  setInk(*this, Ink::MAGENTA);
   println(F("Starting VRAM comprehensive test..."));
   println();
 

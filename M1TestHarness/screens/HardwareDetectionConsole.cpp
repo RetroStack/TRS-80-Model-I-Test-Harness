@@ -5,6 +5,7 @@
 
 #include "../AutoForward.h"
 #include "../BusScope.h"
+#include "../ConsoleStyle.h"
 #include "../Detection.h"
 #include "../ScreenFactory.h"
 #include "../StatusLed.h"
@@ -37,7 +38,7 @@ void HardwareDetectionConsole::loop() {
 }
 
 void HardwareDetectionConsole::_executeOnce() {
-  setTextColor(0x07FF, 0x0000);  // Cyan
+  setInk(*this, Ink::STEP);
   println(F("Detecting hardware configuration..."));
 
   StatusLed::working();
@@ -61,7 +62,7 @@ void HardwareDetectionConsole::_executeOnce() {
                         _dram.sizeKB != 0;
   StatusLed::show(complete ? TestOutcome::PASS : TestOutcome::INCONCLUSIVE);
 
-  setTextColor(0xFFFF, 0x0000);  // White
+  setInk(*this, Ink::TEXT);
   println();
   println(F("Detection complete! Press MENU to"));
   println(F("continue to main menu."));
@@ -153,43 +154,43 @@ void HardwareDetectionConsole::detectDRAMSize() {
 
 void HardwareDetectionConsole::displayResults() {
   println();
-  setTextColor(0xFFFF, 0x0000);  // White
+  setInk(*this, Ink::TEXT);
   println(F("=== DETECTION RESULTS ==="));
 
   // The board revision cannot be detected from the expansion connector. It is
   // the operator's setting, shown as such and never changed here.
-  setTextColor(0xFFFF, 0x0000);  // White
+  setInk(*this, Ink::TEXT);
   print(F("Board Revision: "));
-  setTextColor(0xFFE0, 0x0000);  // Yellow
+  setInk(*this, Ink::VALUE);
   print(Globals.getBoardRevisionString(Globals.getBoardRevision()));
   println(Globals.getBoardRevision() == UNKNOWN ? F(" (set in main menu)") : F(" (manual)"));
 
   if (!_probed) {
-    setTextColor(0xF800, 0x0000);  // Red
+    setInk(*this, Ink::FAIL);
     println(busRefusedText());
-    setTextColor(0xFFFF, 0x0000);  // White
+    setInk(*this, Ink::TEXT);
     println(F("Nothing was probed. Settings kept."));
   } else {
-    setTextColor(0xFFFF, 0x0000);  // White
+    setInk(*this, Ink::TEXT);
     print(F("Lower-case Mod: "));
     if (_lowerCase.verdict == Detection::LowerCase::Inconclusive) {
-      setTextColor(0xF800, 0x0000);  // Red
+      setInk(*this, Ink::FAIL);
       println(F("inconclusive"));
-      setTextColor(0xFFE0, 0x0000);  // Yellow
+      setInk(*this, Ink::VALUE);
       print(F("  keeping: "));
       println(Globals.getHasLowerCaseMod() ? F("Yes") : F("No"));
     } else {
-      setTextColor(0xFFE0, 0x0000);  // Yellow
+      setInk(*this, Ink::VALUE);
       println(Globals.getHasLowerCaseMod() ? F("Yes") : F("No"));
     }
 
-    setTextColor(0xFFFF, 0x0000);  // White
+    setInk(*this, Ink::TEXT);
     print(F("DRAM Detected: "));
     if (_dram.sizeKB == 0) {
-      setTextColor(0xF800, 0x0000);  // Red
+      setInk(*this, Ink::FAIL);
       println(F("none"));
     } else {
-      setTextColor(0xFFE0, 0x0000);  // Yellow
+      setInk(*this, Ink::VALUE);
       print(_dram.sizeKB);
       println(F("KB"));
     }
@@ -197,9 +198,9 @@ void HardwareDetectionConsole::displayResults() {
 
   // Configured size can differ from detected once the operator overrides it
   // in DRAMMenu.
-  setTextColor(0xFFFF, 0x0000);  // White
+  setInk(*this, Ink::TEXT);
   print(F("DRAM Configured: "));
-  setTextColor(0xFFE0, 0x0000);  // Yellow
+  setInk(*this, Ink::VALUE);
   print(Globals.getDRAMSizeKB());
   println(_dramAssumed ? F("KB (assumed)") : F("KB"));
 

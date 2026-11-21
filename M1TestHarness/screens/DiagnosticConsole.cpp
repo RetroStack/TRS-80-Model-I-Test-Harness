@@ -5,6 +5,7 @@
 
 #include "../AutoForward.h"
 #include "../BusScope.h"
+#include "../ConsoleStyle.h"
 #include "../ScreenFactory.h"
 #include "../StatusLed.h"
 #include "../test_types.h"
@@ -717,7 +718,7 @@ ResetButtonTestResult DiagnosticConsole::verifyResetButton() {
   // Check initial state - SYS_RES should be inactive (HIGH) normally
   if (Model1LowLevel::readSYS_RES() == LOW) {
     // SYS_RES is already active - give user time to release button
-    setTextColor(0xFFE0, 0x0000);  // Yellow
+    setInk(*this, Ink::WARN);
     println();
     println(F("SYS_RES signal already active!"));
     println(F("Please release the reset button..."));
@@ -729,7 +730,7 @@ ResetButtonTestResult DiagnosticConsole::verifyResetButton() {
 
     while ((millis() - releaseStartTime) < 5000) {  // 5 second timeout
       if (Model1LowLevel::readSYS_RES() == HIGH) {
-        setTextColor(0x07E0, 0x0000);  // Green
+        setInk(*this, Ink::PASS);
         println(F("Reset button released. Continuing..."));
         buttonReleased = true;
         break;
@@ -740,7 +741,7 @@ ResetButtonTestResult DiagnosticConsole::verifyResetButton() {
 
     if (!buttonReleased) {
       // Signal stuck low after 5 seconds - this is the failure case
-      setTextColor(0xF800, 0x0000);  // Red
+      setInk(*this, Ink::FAIL);
       println(F("ERROR: SYS_RES* stayed LOW"));
       println(F("for 5 seconds. RESET is held,"));
       println(F("or its switch/line is stuck."));
@@ -752,12 +753,12 @@ ResetButtonTestResult DiagnosticConsole::verifyResetButton() {
   }
 
   // Prompt user to press reset button
-  setTextColor(0x07FF, 0x0000);  // Cyan
+  setInk(*this, Ink::PROMPT);
   println();
   println(F("Press and release RESET on"));
   println(F("the TRS-80 Model I..."));
   println();
-  setTextColor(0xFFE0, 0x0000);  // Yellow
+  setInk(*this, Ink::YELLOW);
   println(F("Waiting for reset button press"));
   
   // Use notification instead of manual println for timeout message
@@ -775,7 +776,7 @@ ResetButtonTestResult DiagnosticConsole::verifyResetButton() {
       // so LOW now means it went from HIGH to LOW - the button was pressed.
       buttonDetected = true;
 
-      setTextColor(0x07E0, 0x0000);  // Green
+      setInk(*this, Ink::PASS);
       print(F("Reset button detected!"));
       println();
 
@@ -786,7 +787,7 @@ ResetButtonTestResult DiagnosticConsole::verifyResetButton() {
       }
 
       // Ask user to release button
-      setTextColor(0x07FF, 0x0000);  // Cyan
+      setInk(*this, Ink::PROMPT);
       println(F("Please release the reset button..."));
 
       // Wait for button release (signal goes back HIGH)
@@ -794,7 +795,7 @@ ResetButtonTestResult DiagnosticConsole::verifyResetButton() {
       bool released = false;
       while ((millis() - releaseStartTime) < 5000) {  // 5 second timeout for release
         if (Model1LowLevel::readSYS_RES() == HIGH) {
-          setTextColor(0x07E0, 0x0000);  // Green
+          setInk(*this, Ink::PASS);
           println(F("Reset button released."));
           released = true;
           break;
@@ -808,7 +809,7 @@ ResetButtonTestResult DiagnosticConsole::verifyResetButton() {
         // The press was seen and SYS_RES stayed asserted, but the button was
         // never released. That is a stuck button or a stuck signal - a real
         // hardware issue, not the "operator did nothing" case.
-        setTextColor(0xF800, 0x0000);  // Red
+        setInk(*this, Ink::FAIL);
         println(F("ERROR: RESET was not released"));
         println(F("within 5 seconds."));
         result.outcome = TestOutcome::FAIL;
@@ -820,7 +821,7 @@ ResetButtonTestResult DiagnosticConsole::verifyResetButton() {
   }
 
   if (!buttonDetected) {
-    setTextColor(0xFFE0, 0x0000);  // Yellow
+    setInk(*this, Ink::WARN);
     println();
     println(F("Timeout - no reset button press"));
     println(F("detected within 5 seconds."));
@@ -835,20 +836,20 @@ void DiagnosticConsole::_executeOnce() {
   // main menu (see actionTaken), where the diagnostic can be run again.
   auto printAbortTail = [this]() {
     println();
-    setTextColor(0xF800, 0x0000);  // Red
+    setInk(*this, Ink::FAIL);
     println(F("*** BUS TESTS ABORTED ***"));
-    setTextColor(0xFFFF, 0x0000);  // White
+    setInk(*this, Ink::TEXT);
     println(F("Fix, then run Bus Diagnostic"));
     println(F("from the main menu."));
     println();
-    setTextColor(0xFFE0, 0x0000);  // Yellow
+    setInk(*this, Ink::YELLOW);
     println(F("Press any button for the"));
     println(F("main menu."));
   };
 
   cls();
   setTextSize(1);
-  setTextColor(0xFFFF, 0x0000);  // White
+  setInk(*this, Ink::TEXT);
   println(F("Running bus verification..."));
   println(F("This may take a moment..."));
   println();
@@ -857,7 +858,7 @@ void DiagnosticConsole::_executeOnce() {
   StatusLed::working();
 
   // ========== COMPREHENSIVE TEST SIGNAL VERIFICATION ==========
-  setTextColor(0x07FF, 0x0000);  // Cyan
+  setInk(*this, Ink::STEP);
   print(F("Checking TEST signal state..."));
 
   // First, check if TEST signal is already active (it shouldn't be)
@@ -877,13 +878,13 @@ void DiagnosticConsole::_executeOnce() {
 
   if (testActiveConfirms >= CONFIRM_LOOPS) {
     StatusLed::show(TestOutcome::FAIL);
-    setTextColor(0xF800, 0x0000);  // Red
+    setInk(*this, Ink::FAIL);
     println(F(" FAILED"));
     println(F("ABORTED: TEST* reads LOW"));
     println(F("before the harness drives it."));
     println(F("The bus cannot be taken."));
     println();
-    setTextColor(0xFFFF, 0x0000);  // White
+    setInk(*this, Ink::TEXT);
     println(F("Is the Model I on and the"));
     println(F("connector seated?"));
     println(F("Other causes:"));
@@ -909,7 +910,7 @@ void DiagnosticConsole::_executeOnce() {
   setProgressValue(2);
 
   // Now try to activate TEST signal
-  setTextColor(0x07FF, 0x0000);  // Cyan
+  setInk(*this, Ink::STEP);
   print(F("Activating TEST signal..."));
   Model1LowLevel::configWriteTEST(OUTPUT);
   Model1LowLevel::writeTEST(LOW);  // Activate TEST signal (active low - BUSREQ)
@@ -934,12 +935,12 @@ void DiagnosticConsole::_executeOnce() {
 
   if (!testActivated) {
     StatusLed::show(TestOutcome::FAIL);
-    setTextColor(0xF800, 0x0000);  // Red
+    setInk(*this, Ink::FAIL);
     println(F(" FAILED"));
     println(F("ABORTED: the TEST* pin does"));
     println(F("not read LOW when driven LOW."));
     println();
-    setTextColor(0xFFFF, 0x0000);  // White
+    setInk(*this, Ink::TEXT);
     println(F("Possible causes:"));
     println(F("- TEST* shorted to +5V"));
     println(F("- Mega pin 47 or shield trace"));
@@ -957,7 +958,7 @@ void DiagnosticConsole::_executeOnce() {
   println(F(" OK (pin LOW)"));
   setProgressValue(5);
 
-  setTextColor(0x07FF, 0x0000);  // Cyan
+  setInk(*this, Ink::STEP);
   print(F("Testing data bus..."));
   setProgressValue(10);  // Starting data bus test
   auto dataResult = verifyDataBus();
@@ -1067,10 +1068,10 @@ void DiagnosticConsole::_executeOnce() {
   setProgressValue(90);  // All tests complete, starting results
   cls();
 
-  setTextColor(0xFFFF, 0x0000);  // White
+  setInk(*this, Ink::TEXT);
   println(F("Data Bus Results:"));
   if (dataResult.hasIssues) {
-    setTextColor(0xF800, 0x0000);  // Red
+    setInk(*this, Ink::FAIL);
     if (dataResult.stuckHigh) {
       print(F("  Stuck HIGH bits: D"));
       for (uint8_t i = 0; i < 8; i++) {
@@ -1092,14 +1093,14 @@ void DiagnosticConsole::_executeOnce() {
       println();
     }
   } else {
-    setTextColor(0x07E0, 0x0000);  // Green
+    setInk(*this, Ink::PASS);
     println(F("  PASS"));
   }
 
-  setTextColor(0xFFFF, 0x0000);  // White
+  setInk(*this, Ink::TEXT);
   println(F("Address Bus Results:"));
   if (addrResult.hasIssues) {
-    setTextColor(0xF800, 0x0000);  // Red
+    setInk(*this, Ink::FAIL);
     if (addrResult.stuckHigh) {
       print(F("  Stuck HIGH bits: A"));
       for (uint16_t i = 0; i < 16; i++) {
@@ -1121,14 +1122,14 @@ void DiagnosticConsole::_executeOnce() {
       println();
     }
   } else {
-    setTextColor(0x07E0, 0x0000);  // Green
+    setInk(*this, Ink::PASS);
     println(F("  PASS"));
   }
 
-  setTextColor(0xFFFF, 0x0000);  // White
+  setInk(*this, Ink::TEXT);
   println(F("Control Bus Results:"));
   if (controlResult.hasIssues) {
-    setTextColor(0xF800, 0x0000);  // Red
+    setInk(*this, Ink::FAIL);
 
     // Helper function to get control signal name
     auto getControlSignalName = [](int bitIndex) -> String {
@@ -1168,19 +1169,19 @@ void DiagnosticConsole::_executeOnce() {
     }
     if (controlResult.intLow) {
       // Not part of the failure, but worth knowing next to it.
-      setTextColor(0xFFE0, 0x0000);  // Yellow
+      setInk(*this, Ink::WARN);
       println(F("  INT* is LOW (normal with an"));
       println(F("  Expansion Interface)"));
     }
   } else if (controlResult.intLow) {
-    setTextColor(0xFFE0, 0x0000);  // Yellow
+    setInk(*this, Ink::WARN);
     println(F("  INCONCLUSIVE (INT* is LOW)"));
-    setTextColor(0xFFFF, 0x0000);
+    setInk(*this, Ink::TEXT);
     println(F("  Normal with an Expansion"));
     println(F("  Interface attached. Without"));
     println(F("  one, INT* is held low."));
   } else {
-    setTextColor(0x07E0, 0x0000);  // Green
+    setInk(*this, Ink::PASS);
     println(F("  PASS"));
   }
 
@@ -1270,41 +1271,41 @@ void DiagnosticConsole::_executeOnce() {
   //   println(F("  PASS"));
   // }
 
-  setTextColor(0xFFFF, 0x0000);  // White
+  setInk(*this, Ink::TEXT);
   println(F("Reset Button Test:"));
   if (resetResult.outcome == TestOutcome::FAIL && resetResult.pressSeen) {
     // The press was seen, the release was not.
-    setTextColor(0xF800, 0x0000);  // Red
+    setInk(*this, Ink::FAIL);
     println(F("  FAIL (not released)"));
-    setTextColor(0xFFFF, 0x0000);
+    setInk(*this, Ink::TEXT);
     println(F("  RESET held over 5 s, or"));
     println(F("  SYS_RES* is stuck. Re-run"));
     println(F("  and release promptly."));
   } else if (resetResult.outcome == TestOutcome::FAIL) {
     // SYS_RES* was LOW before the prompt and stayed LOW.
-    setTextColor(0xF800, 0x0000);  // Red
+    setInk(*this, Ink::FAIL);
     println(F("  FAIL (SYS_RES* LOW)"));
-    setTextColor(0xFFFF, 0x0000);
+    setInk(*this, Ink::TEXT);
     println(F("  SYS_RES* was LOW before the"));
     println(F("  prompt and stayed LOW 5 s."));
   } else if (resetResult.outcome == TestOutcome::INCONCLUSIVE) {
     // Inconclusive: timeout, but not a hardware issue
-    setTextColor(0xFFE0, 0x0000);  // Yellow
+    setInk(*this, Ink::WARN);
     println(F("  INCONCLUSIVE (timeout)"));
-    setTextColor(0xFFFF, 0x0000);
+    setInk(*this, Ink::TEXT);
     println(F("  RESET was not pressed"));
     println(F("  within 5 seconds."));
   } else {
     // Test completed successfully
-    setTextColor(0x07E0, 0x0000);  // Green
+    setInk(*this, Ink::PASS);
     println(F("  PASS"));
-    setTextColor(0xFFFF, 0x0000);
+    setInk(*this, Ink::TEXT);
     println(F("  SYS_RES* went LOW on the"));
     println(F("  press, HIGH on release."));
   }
 
   // What this run did not check, so that a PASS is not read as more than it is.
-  setTextColor(0xFFFF, 0x0000);  // White
+  setInk(*this, Ink::TEXT);
   println(F("Not checked:"));
   println(F("  Crosstalk (test disabled)"));
   println(F("  TEST* release (not verified)"));
@@ -1335,16 +1336,16 @@ void DiagnosticConsole::_executeOnce() {
   StatusLed::show(overall);
 
   if (overall == TestOutcome::PASS) {
-    setTextColor(0x07E0, 0x0000);  // Green
+    setInk(*this, Ink::PASS);
     println(F("=== OVERALL: PASS ==="));
-    setTextColor(0xFFFF, 0x0000);
+    setInk(*this, Ink::TEXT);
     println(F("No faults in the data,"));
     println(F("address, control and reset"));
     println(F("checks."));
   } else if (overall == TestOutcome::INCONCLUSIVE) {
-    setTextColor(0xFFE0, 0x0000);  // Yellow
+    setInk(*this, Ink::WARN);
     println(F("=== OVERALL: INCONCLUSIVE ==="));
-    setTextColor(0xFFFF, 0x0000);
+    setInk(*this, Ink::TEXT);
     println(F("No faults found;"));
     print(inconclusiveCount);
     println(inconclusiveCount == 1 ? F(" check inconclusive.") : F(" checks inconclusive."));
@@ -1352,9 +1353,9 @@ void DiagnosticConsole::_executeOnce() {
     println(F("above. To re-run: Bus"));
     println(F("Diagnostic in the main menu."));
   } else {
-    setTextColor(0xF800, 0x0000);  // Red
+    setInk(*this, Ink::FAIL);
     println(F("=== OVERALL: FAIL ==="));
-    setTextColor(0xFFFF, 0x0000);
+    setInk(*this, Ink::TEXT);
     // The next step depends on how much is wrong: one line points at that
     // line, several at something they share.
     const uint8_t stuckLines =
@@ -1377,7 +1378,7 @@ void DiagnosticConsole::_executeOnce() {
 
   setProgressValue(100);  // All tests complete
 
-  setTextColor(0x07E0, 0x0000);  // Green
+  setInk(*this, Ink::GREEN);
   if (_launchedFromMenu) {
     // Run on request: the result stays until the operator leaves.
     println(F("Press any key to return to"));

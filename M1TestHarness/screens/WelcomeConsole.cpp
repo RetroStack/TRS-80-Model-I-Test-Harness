@@ -3,6 +3,7 @@
 #include <Arduino.h>
 
 #include "../AutoForward.h"
+#include "../ConsoleStyle.h"
 #include "../ScreenFactory.h"
 #include "../globals.h"
 #include "./DiagnosticConsole.h"
@@ -20,13 +21,13 @@ void WelcomeConsole::loop() {
 
 void WelcomeConsole::_executeOnce() {
   cls();
-  setTextColor(0x07E0, 0x0000);  // Green
+  setInk(*this, Ink::GREEN);
   setTextSize(2);
   println(F("TRS-80 MODEL 1"));
   println();
 
   setTextSize(1);
-  setTextColor(0xFFFF, 0x0000);  // White
+  setInk(*this, Ink::TEXT);
   println(F("This test harness verifies individual"));
   println(F("features of the TRS-80 Model 1."));
   println();
@@ -35,19 +36,19 @@ void WelcomeConsole::_executeOnce() {
   println(F("the Model 1 through the edge connector"));
   println();
 
-  setTextColor(0xFFE0, 0x0000);  // Yellow
+  setInk(*this, Ink::WARN);
   println(F("Tests overwrite the Model I's memory."));
   println(powerCycleNotice());
   println();
 
-  setTextColor(0xFFFF, 0x0000);  // White
+  setInk(*this, Ink::TEXT);
   println(F("More info available at:"));
-  setTextColor(0xFFE0, 0x0000);  // Yellow
+  setInk(*this, Ink::YELLOW);
   println(F("www.github.com/RetroStack/"));
   println(F("TRS-80-Model-I-Test-Harness"));
   println();
 
-  setTextColor(0xFFFF, 0x0000);  // White
+  setInk(*this, Ink::TEXT);
   println(F("In the next screen, basic"));
   println(F("functionality will be tested to"));
   println(F("ensure communication with the"));
@@ -60,7 +61,7 @@ void WelcomeConsole::_executeOnce() {
   println(F("components or traces."));
   println();
 
-  setTextColor(0x07FF, 0x0000);  // Cyan
+  setInk(*this, Ink::PROMPT);
   println(F("Press any key to start the"));
   println(F("high-level diagnostics."));
   println();

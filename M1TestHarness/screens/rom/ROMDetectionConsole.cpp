@@ -3,6 +3,7 @@
 #include <Arduino.h>
 
 #include "../../BusScope.h"
+#include "../../ConsoleStyle.h"
 #include "../../ScreenFactory.h"
 #include "../../StatusLed.h"
 #include "../../globals.h"
@@ -19,7 +20,7 @@ ROMDetectionConsole::ROMDetectionConsole() : ConsoleScreen() {
 
 void ROMDetectionConsole::_executeOnce() {
   cls();
-  setTextColor(0xFFFF, 0x0000);  // White
+  setInk(*this, Ink::TEXT);
   println(F("=== ROM DETECTION CONSOLE ==="));
   println();
   println(F("Analyzing ROM contents..."));
@@ -29,7 +30,7 @@ void ROMDetectionConsole::_executeOnce() {
   setProgressValue(0);
   BusScope bus;
   if (!bus.acquire(F("ROM detection"))) {
-    setTextColor(0xF800, 0x0000);  // Red
+    setInk(*this, Ink::FAIL);
     println(busRefusedText());
     return;
   }
@@ -37,28 +38,28 @@ void ROMDetectionConsole::_executeOnce() {
 
   // Step 1: Read ROM A checksum
   setProgressValue(10);
-  setTextColor(0x07FF, 0x0000);  // Cyan
+  setInk(*this, Ink::STEP);
   print(F("Reading ROM A..."));
   uint16_t a = Globals.rom.getChecksum(0);
   println(F(" done"));
 
   // Step 2: Read ROM B checksum
   setProgressValue(30);
-  setTextColor(0x07FF, 0x0000);  // Cyan
+  setInk(*this, Ink::STEP);
   print(F("Reading ROM B..."));
   uint16_t b = Globals.rom.getChecksum(1);
   println(F(" done"));
 
   // Step 3: Read ROM C checksum
   setProgressValue(50);
-  setTextColor(0x07FF, 0x0000);  // Cyan
+  setInk(*this, Ink::STEP);
   print(F("Reading ROM C..."));
   uint16_t c = Globals.rom.getChecksum(2);
   println(F(" done"));
 
   // Step 4: Read ROM D checksum
   setProgressValue(70);
-  setTextColor(0x07FF, 0x0000);  // Cyan
+  setInk(*this, Ink::STEP);
   print(F("Reading ROM D..."));
   uint16_t d = Globals.rom.getChecksum(3);
   println(F(" done"));
@@ -66,29 +67,29 @@ void ROMDetectionConsole::_executeOnce() {
   println();
 
   // Display checksums
-  setTextColor(0xFFFF, 0x0000);
+  setInk(*this, Ink::TEXT);
   print(F("Checksum ROM A: "));
-  setTextColor(0x07FF, 0x0000);
+  setInk(*this, Ink::DATA);
   println(a, HEX);
 
-  setTextColor(0xFFFF, 0x0000);
+  setInk(*this, Ink::TEXT);
   print(F("Checksum ROM B: "));
-  setTextColor(0x07FF, 0x0000);
+  setInk(*this, Ink::DATA);
   println(b, HEX);
 
-  setTextColor(0xFFFF, 0x0000);
+  setInk(*this, Ink::TEXT);
   print(F("Checksum ROM C: "));
-  setTextColor(0x07FF, 0x0000);
+  setInk(*this, Ink::DATA);
   println(c, HEX);
 
-  setTextColor(0xFFFF, 0x0000);
+  setInk(*this, Ink::TEXT);
   print(F("Checksum ROM D: "));
-  setTextColor(0x07FF, 0x0000);
+  setInk(*this, Ink::DATA);
   println(d, HEX);
 
   // Step 5: ROM identification
   setProgressValue(85);
-  setTextColor(0x07FF, 0x0000);  // Cyan
+  setInk(*this, Ink::STEP);
   print(F("Identifying ROM type..."));
   const __FlashStringHelper *romType = Globals.rom.identifyROM();
   println(F(" done"));
@@ -97,17 +98,17 @@ void ROMDetectionConsole::_executeOnce() {
 
   print(F("ROM Type: "));
   if (romType != nullptr) {
-    setTextColor(0x07E0, 0x0000);  // Green
+    setInk(*this, Ink::PASS);
     println(romType);
   } else {
-    setTextColor(0xF800, 0x0000);  // Red
+    setInk(*this, Ink::FAIL);
     println(F("Unknown"));
   }
   setProgressValue(100);
   StatusLed::show(outcomeOf(romType == nullptr));  // an unknown ROM is shown as a failure
 
   println();
-  setTextColor(0xF81F, 0x0000);  // Magenta
+  setInk(*this, Ink::MAGENTA);
   println(F("Detection complete!"));
 }
 

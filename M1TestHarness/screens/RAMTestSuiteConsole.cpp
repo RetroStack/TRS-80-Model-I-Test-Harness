@@ -4,6 +4,7 @@
 #include <Model1.h>
 
 #include "../BusScope.h"
+#include "../ConsoleStyle.h"
 #include "../RamTests.h"
 #include "../StatusLed.h"
 #include "../globals.h"
@@ -75,9 +76,9 @@ void RAMTestSuiteConsole::printIcReferences(const RamBankInfo *banks, uint8_t ba
 
 TestResult RAMTestSuiteConsole::runRepeatedWriteTest(uint16_t start, uint16_t length,
                                                      bool toggleStart) {
-  setTextColor(0x07FF, 0x0000);  // Cyan
+  setInk(*this, Ink::STEP);
   print(F("Repeated Write Test"));
-  setTextColor(0xFFFF, 0x0000);  // White
+  setInk(*this, Ink::TEXT);
   if (toggleStart) {
     print(F("(normal)"));
   } else {
@@ -93,9 +94,9 @@ TestResult RAMTestSuiteConsole::runRepeatedWriteTest(uint16_t start, uint16_t le
 
 TestResult RAMTestSuiteConsole::runRepeatedReadTest(uint16_t start, uint16_t length,
                                                     bool toggleStart) {
-  setTextColor(0x07FF, 0x0000);  // Cyan
+  setInk(*this, Ink::STEP);
   print(F("Repeated Read Test"));
-  setTextColor(0xFFFF, 0x0000);  // White
+  setInk(*this, Ink::TEXT);
   if (toggleStart) {
     print(F("(normal)"));
   } else {
@@ -111,9 +112,9 @@ TestResult RAMTestSuiteConsole::runRepeatedReadTest(uint16_t start, uint16_t len
 
 TestResult RAMTestSuiteConsole::runCheckerboardTest(uint16_t start, uint16_t length,
                                                     bool toggleStart) {
-  setTextColor(0x07FF, 0x0000);  // Cyan
+  setInk(*this, Ink::STEP);
   print(F("Checkerboard Test"));
-  setTextColor(0xFFFF, 0x0000);  // White
+  setInk(*this, Ink::TEXT);
   if (toggleStart) {
     print(F("(normal)"));
   } else {
@@ -128,9 +129,9 @@ TestResult RAMTestSuiteConsole::runCheckerboardTest(uint16_t start, uint16_t len
 }
 
 TestResult RAMTestSuiteConsole::runWalkingOnesTest(uint16_t start, uint16_t length) {
-  setTextColor(0x07FF, 0x0000);  // Cyan
+  setInk(*this, Ink::STEP);
   print(F("Walking Ones Test"));
-  setTextColor(0xFFFF, 0x0000);  // White
+  setInk(*this, Ink::TEXT);
 
   Io io(*this);
   const TestResult result = RamTests::walkingBit(io, start, length, true);
@@ -140,9 +141,9 @@ TestResult RAMTestSuiteConsole::runWalkingOnesTest(uint16_t start, uint16_t leng
 }
 
 TestResult RAMTestSuiteConsole::runWalkingZerosTest(uint16_t start, uint16_t length) {
-  setTextColor(0x07FF, 0x0000);  // Cyan
+  setInk(*this, Ink::STEP);
   print(F("Walking Zeros Test"));
-  setTextColor(0xFFFF, 0x0000);  // White
+  setInk(*this, Ink::TEXT);
 
   Io io(*this);
   const TestResult result = RamTests::walkingBit(io, start, length, false);
@@ -152,9 +153,9 @@ TestResult RAMTestSuiteConsole::runWalkingZerosTest(uint16_t start, uint16_t len
 }
 
 TestResult RAMTestSuiteConsole::runMarchCTest(uint16_t start, uint16_t length) {
-  setTextColor(0x07FF, 0x0000);  // Cyan
+  setInk(*this, Ink::STEP);
   print(F("March C- Test"));
-  setTextColor(0xFFFF, 0x0000);  // White
+  setInk(*this, Ink::TEXT);
 
   Io io(*this);
   const TestResult result = RamTests::marchC(io, start, length);
@@ -165,11 +166,11 @@ TestResult RAMTestSuiteConsole::runMarchCTest(uint16_t start, uint16_t length) {
 
 TestResult RAMTestSuiteConsole::runMovingInversionTest(uint16_t start, uint16_t length,
                                                        uint8_t pattern) {
-  setTextColor(0x07FF, 0x0000);  // Cyan
+  setInk(*this, Ink::STEP);
   print(F("Moving Inversion Test (0x"));
   print(pattern, HEX);
   print(F(")"));
-  setTextColor(0xFFFF, 0x0000);  // White
+  setInk(*this, Ink::TEXT);
 
   Io io(*this);
   const TestResult result = RamTests::movingInversion(io, start, length, pattern);
@@ -180,11 +181,11 @@ TestResult RAMTestSuiteConsole::runMovingInversionTest(uint16_t start, uint16_t 
 
 TestResult RAMTestSuiteConsole::runRetentionTest(uint16_t start, uint16_t length, uint8_t pattern,
                                                  uint32_t delayMs, uint8_t repeatDelay) {
-  setTextColor(0x07FF, 0x0000);  // Cyan
+  setInk(*this, Ink::STEP);
   print(F("Retention Test (0x"));
   print(pattern, HEX);
   print(F(")"));
-  setTextColor(0xFFFF, 0x0000);  // White
+  setInk(*this, Ink::TEXT);
 
   Io io(*this);
   const TestResult result = RamTests::retention(io, start, length, pattern, delayMs, repeatDelay);
@@ -194,9 +195,9 @@ TestResult RAMTestSuiteConsole::runRetentionTest(uint16_t start, uint16_t length
 }
 
 TestResult RAMTestSuiteConsole::runMarchSSTest(uint16_t start, uint16_t length) {
-  setTextColor(0x07FF, 0x0000);  // Cyan
+  setInk(*this, Ink::STEP);
   print(F("March SS Test"));
-  setTextColor(0xFFFF, 0x0000);  // White
+  setInk(*this, Ink::TEXT);
 
   Io io(*this);
   const TestResult result = RamTests::marchSS(io, start, length);
@@ -206,9 +207,9 @@ TestResult RAMTestSuiteConsole::runMarchSSTest(uint16_t start, uint16_t length) 
 }
 
 TestResult RAMTestSuiteConsole::runMarchLATest(uint16_t start, uint16_t length) {
-  setTextColor(0x07FF, 0x0000);  // Cyan
+  setInk(*this, Ink::STEP);
   print(F("March LA Test"));
-  setTextColor(0xFFFF, 0x0000);  // White
+  setInk(*this, Ink::TEXT);
 
   Io io(*this);
   const TestResult result = RamTests::marchLA(io, start, length);
@@ -219,13 +220,13 @@ TestResult RAMTestSuiteConsole::runMarchLATest(uint16_t start, uint16_t length) 
 
 TestResult RAMTestSuiteConsole::runReadDestructiveTest(uint16_t start, uint16_t length,
                                                        uint8_t pattern, uint8_t numReads) {
-  setTextColor(0x07FF, 0x0000);  // Cyan
+  setInk(*this, Ink::STEP);
   print(F("Read Destructive Fault Test (pattern 0x"));
   print(pattern, HEX);
   print(F(", reads: "));
   print(numReads);
   print(F(")"));
-  setTextColor(0xFFFF, 0x0000);  // White
+  setInk(*this, Ink::TEXT);
 
   Io io(*this);
   const TestResult result = RamTests::readDestructive(io, start, length, pattern, numReads);
@@ -236,11 +237,11 @@ TestResult RAMTestSuiteConsole::runReadDestructiveTest(uint16_t start, uint16_t 
 
 TestResult RAMTestSuiteConsole::runAddressUniquenessTest(uint16_t start, uint16_t length,
                                                          uint8_t pattern) {
-  setTextColor(0x07FF, 0x0000);  // Cyan
+  setInk(*this, Ink::STEP);
   print(F("Address Uniqueness Test (XOR pattern 0x"));
   print(pattern, HEX);
   print(F(")"));
-  setTextColor(0xFFFF, 0x0000);  // White
+  setInk(*this, Ink::TEXT);
 
   Io io(*this);
   const TestResult result = RamTests::addressUniqueness(io, start, length, pattern);
@@ -260,7 +261,7 @@ void RAMTestSuiteConsole::runAndEvaluate(uint16_t start, uint32_t requestedLengt
   // written is refused before the bus is taken.
   const MemoryMap::RangeCheck check = MemoryMap::checkTestRange(start, requestedLength);
   if (check != MemoryMap::RangeCheck::Ok) {
-    setTextColor(0xF800, 0x0000);  // Red
+    setInk(*this, Ink::FAIL);
     println(F("ERROR: test range refused"));
     if (check == MemoryMap::RangeCheck::Empty) {
       println(F("Length is 0"));
@@ -277,12 +278,12 @@ void RAMTestSuiteConsole::runAndEvaluate(uint16_t start, uint32_t requestedLengt
 
   BusScope bus;
   if (!bus.acquire(F("RAM test"))) {
-    setTextColor(0xF800, 0x0000);  // Red
+    setInk(*this, Ink::FAIL);
     println(busRefusedText());
     return;
   }
   StatusLed::working();
-  setTextColor(0xFFFF, 0x0000);  // White
+  setInk(*this, Ink::TEXT);
 
   // The per-bit totals are kept per bank in _bankTotals, filled in as the
   // algorithms report each wrong byte. Only the overall count is added up here.
@@ -379,7 +380,7 @@ void RAMTestSuiteConsole::runAndEvaluate(uint16_t start, uint32_t requestedLengt
   for (uint8_t bank = 0; bank < banksTested; bank++) {
     if (banksTested > 1) {
       const uint16_t first = (uint16_t)(start + bank * RamTests::BANK_BYTES);
-      setTextColor(0x07FF, 0x0000);  // Cyan
+      setInk(*this, Ink::STEP);
       print((const __FlashStringHelper *)banks[bank].board);
       print(' ');
       print(first, HEX);
@@ -387,7 +388,7 @@ void RAMTestSuiteConsole::runAndEvaluate(uint16_t start, uint32_t requestedLengt
       println((uint16_t)(first + RamTests::BANK_BYTES - 1), HEX);
     }
     for (uint8_t b = 0; b < 8; b++) {
-      setTextColor(0xFFFF, 0x0000);  // White
+      setInk(*this, Ink::TEXT);
       print(F("Bit "));
       print(b);
       print(F(" ("));
@@ -395,32 +396,32 @@ void RAMTestSuiteConsole::runAndEvaluate(uint16_t start, uint32_t requestedLengt
       print(F("): "));
       if ((_testedBits & (1 << b)) == 0) {
         // Not memory in this range, so not compared and not counted.
-        setTextColor(0xFFE0, 0x0000);  // Yellow
+        setInk(*this, Ink::WARN);
         println(F("n/a (not tested)"));
         continue;
       }
       const uint32_t errors = _bankTotals.bitErrors[bank][b];
       if (errors == 0) {
-        setTextColor(0x07E0, 0x0000);  // Green
+        setInk(*this, Ink::PASS);
       } else {
-        setTextColor(0xF800, 0x0000);  // Red
+        setInk(*this, Ink::FAIL);
       }
       println(errors);
     }
   }
-  setTextColor(0xFFFF, 0x0000);  // White
+  setInk(*this, Ink::TEXT);
 
   print(F("Total Errors: "));
   if (totalErrorsOverall == 0) {
-    setTextColor(0x07E0, 0x0000);  // Green
+    setInk(*this, Ink::PASS);
   } else {
-    setTextColor(0xF800, 0x0000);  // Red
+    setInk(*this, Ink::FAIL);
   }
   println(totalErrorsOverall);
 
-  setTextColor(0xFFE0, 0x0000);  // Yellow
+  setInk(*this, Ink::WARN);
   println(powerCycleNotice());
-  setTextColor(0xFFFF, 0x0000);  // White
+  setInk(*this, Ink::TEXT);
 
   // Final LED status indication based on test results
   StatusLed::show(outcomeOf(totalErrorsOverall != 0));
