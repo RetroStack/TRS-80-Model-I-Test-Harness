@@ -37,7 +37,10 @@ Started in the code and not complete. These are to be finished, not removed.
 - [x] **TEST\* release check** after the bus check. Once the harness has let go of the
       line it is read 200 times: LOW every time is a FAIL, both levels - a line nothing
       pulls up - INCONCLUSIVE.
-- [ ] **SYS_RES\* and INT_ACK\* idle checks** in the control-bus test. The branches are empty.
+- [x] **SYS_RES\* and INT_ACK\* idle checks** in the control-bus test. INT_ACK\* held LOW
+      while the bus is taken is reported, as inconclusive until it has been seen on a real
+      fault. SYS_RES\* stuck LOW is the reset-button test's finding, which can tell it from
+      a button that is held.
 - [ ] **Board revision.** The revision is selected by hand and no test uses the value yet;
       the intended use is revision-specific IC names in fault reports. Detecting it is open:
       nothing on the expansion connector is known to tell the revisions apart. (Hardware

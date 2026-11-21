@@ -111,6 +111,21 @@ static bool controlLineReadsLow(uint8_t line) {
   return ControlLines::read((ControlLine)line) == LOW;
 }
 
+// The stuck-low sample of a control line the harness drives, as for the data
+// and the address bus: driven HIGH for a moment, the line reads LOW. HIGH is
+// the level at which the six strobes are inactive, so the pulse starts no bus
+// cycle. MUX is active HIGH, but it only selects which half of an address the
+// DRAM is given, and moves nothing while RAS* and CAS* are inactive.
+static bool controlLineLowWhenDriven(uint8_t line) {
+  const ControlLine controlLine = (ControlLine)line;
+  ControlLines::write(controlLine, HIGH);  // level before direction
+  ControlLines::config(controlLine, OUTPUT);
+  delayMicroseconds(DRIVE_PULSE_US);
+  const bool low = ControlLines::read(controlLine) == LOW;
+  ControlLines::release(controlLine);
+  return low;
+}
+
 static uint8_t controlLineName(uint8_t line, char* out) {
   strcpy_P(out, (PGM_P)ControlLines::name((ControlLine)line));
   return (uint8_t)strlen(out);
@@ -155,6 +170,20 @@ struct ControlBusVerificationResult {
   // interface's clock requests an interrupt every 25 ms and nobody answers it
   // (docs/constraints.md, section 15). Reported as inconclusive.
   bool intLow;
+  // INT_ACK* reads LOW. The Model I always drives this line: it is IORQ* or
+  // M1*, from a gate that TEST* does not switch off (Z73 on the US boards).
+  // With the Z80 off its bus M1* is HIGH, and so is the line; LOW on every
+  // sample is a fault of that gate or of the line. Reported as inconclusive
+  // until the check has been seen on more than the netlists.
+  bool intAckLow;
+
+  // What the control bus adds to the verdict of the run.
+  TestOutcome outcome() const {
+    if (lines.any()) {
+      return TestOutcome::FAIL;
+    }
+    return intLow || intAckLow ? TestOutcome::INCONCLUSIVE : TestOutcome::PASS;
+  }
 };
 
 struct UnifiedCrosstalkResult {
@@ -412,7 +441,7 @@ static UnifiedCrosstalkResult verifyUnifiedCrosstalk() {
 }
 
 static ControlBusVerificationResult verifyControlBus() {
-  ControlBusVerificationResult result = {{0, 0}, false};
+  ControlBusVerificationResult result = {{0, 0}, false, false};
 
   // Note: TEST signal (BUSREQ) should already be activated at top level
 
@@ -440,9 +469,10 @@ static ControlBusVerificationResult verifyControlBus() {
     result.lines.stuckLow |= ControlLines::maskOf(ControlLine::WAIT);
   }
 
-  // SYS_RES and INT_ACK, the two inputs, are not judged here. SYS_RES* is
-  // covered by the reset-button test; a check of INT_ACK is still to be
-  // written.
+  // The two lines the harness only reads. SYS_RES* is not judged here: the
+  // reset-button test finds it stuck LOW, and tells that from a button that
+  // is held. INT_ACK* is: see ControlBusVerificationResult.
+  result.intAckLow = isStuck(controlLineReadsLow, (uint8_t)ControlLine::INT_ACK);
 
   // ========== Verify read/write control signals for stuck-high conditions ==========
   // Set all read/write control signals to input mode with no pull-ups
@@ -459,16 +489,13 @@ static ControlBusVerificationResult verifyControlBus() {
   }
 
   // ========== Test for stuck-low conditions ==========
-  // Set signals as pull-ups to test for stuck-low
+  // One line at a time is driven HIGH for a moment and read back, as on the
+  // data and the address bus. A line that cannot be raised is held LOW by
+  // something. This used the pull-ups of the pins instead, all seven at once:
+  // a pull-up of some 35k cannot raise a line against a weak load that any
+  // driver on the Model I overcomes, and such a line was called stuck.
   for (uint8_t line = 0; line < ControlLines::BUS_CONTROL_COUNT; line++) {
-    ControlLines::write((ControlLine)line, HIGH);
-  }
-  delay(SETTLE_DELAY);
-
-  // Check if any are stuck low: with the pull-up on, a line that still reads
-  // LOW on every sample is being held there.
-  for (uint8_t line = 0; line < ControlLines::BUS_CONTROL_COUNT; line++) {
-    if (isStuck(controlLineReadsLow, line)) {
+    if (isStuck(controlLineLowWhenDriven, line)) {
       result.lines.stuckLow |= (uint16_t)(1U << line);
     }
   }
@@ -715,6 +742,9 @@ void DiagnosticConsole::_logBusResults(const Results& results) {
                            BusChecks::controlLineName);
   if (results.control.intLow) {
     Globals.logger.warnF(F("Diag: INT* reads LOW - normal with an Expansion Interface"));
+  }
+  if (results.control.intAckLow) {
+    Globals.logger.warnF(F("Diag: INT_ACK* reads LOW while the bus is held - expected HIGH"));
   }
 
   // Whether the bus went back to the Z80, with what was read.
@@ -1010,17 +1040,32 @@ void DiagnosticConsole::_printResults(const Results& results) {
                    BusChecks::controlLineName);
     _printLineList(F("  Stuck HIGH signals: "), results.control.lines.stuckHigh,
                    ControlLines::COUNT, BusChecks::controlLineName);
+    // Not part of the failure, but worth knowing next to it.
+    setInk(*this, Ink::WARN);
     if (results.control.intLow) {
-      // Not part of the failure, but worth knowing next to it.
-      setInk(*this, Ink::WARN);
       printWrapped(*this, F("INT* is LOW (normal with an Expansion Interface)"), 2);
     }
-  } else if (results.control.intLow) {
-    setInk(*this, Ink::WARN);
-    println(F("  INCONCLUSIVE (INT* is LOW)"));
-    setInk(*this, Ink::TEXT);
-    printWrapped(
-        *this, F("Normal with an Expansion Interface attached. Without one, INT* is held low."), 2);
+    if (results.control.intAckLow) {
+      printWrapped(*this, F("INT_ACK* is LOW (expected HIGH)"), 2);
+    }
+  } else if (results.control.intLow || results.control.intAckLow) {
+    if (results.control.intLow) {
+      setInk(*this, Ink::WARN);
+      println(F("  INCONCLUSIVE (INT* is LOW)"));
+      setInk(*this, Ink::TEXT);
+      printWrapped(*this,
+                   F("Normal with an Expansion Interface attached. Without one, INT* is held low."),
+                   2);
+    }
+    if (results.control.intAckLow) {
+      setInk(*this, Ink::WARN);
+      println(F("  INCONCLUSIVE (INT_ACK* is LOW)"));
+      setInk(*this, Ink::TEXT);
+      printWrapped(*this,
+                   F("INT_ACK* should read HIGH while the Z80 is off its bus. Check the line "
+                     "for a short to GND, then the gate that drives it (Z73 on US boards)."),
+                   2);
+    }
   } else {
     _printPass();
   }
@@ -1179,11 +1224,8 @@ TestOutcome DiagnosticConsole::_printOverall(const Results& results) {
   // Three results can be inconclusive: the reset test, which needs an
   // operator to press a button within the timeout; the control bus when INT*
   // reads LOW, which is normal with an Expansion Interface and a fault without
-  // one; and the release of TEST* when the line floats.
-  const TestOutcome controlOutcome =
-      results.control.lines.any()
-          ? TestOutcome::FAIL
-          : (results.control.intLow ? TestOutcome::INCONCLUSIVE : TestOutcome::PASS);
+  // one, or when INT_ACK* does; and the release of TEST* when the line floats.
+  const TestOutcome controlOutcome = results.control.outcome();
   const uint8_t inconclusiveCount =
       (uint8_t)((results.reset.outcome == TestOutcome::INCONCLUSIVE ? 1 : 0) +
                 (controlOutcome == TestOutcome::INCONCLUSIVE ? 1 : 0) +

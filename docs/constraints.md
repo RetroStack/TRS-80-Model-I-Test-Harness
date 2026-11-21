@@ -556,6 +556,12 @@ The control strobes `RD*`, `WR*`, `IN*` and `OUT*` are the opposite case: with `
 asserted they are not driven and have no pull-up, so the harness must hold them HIGH itself
 whenever they are idle.
 
+`INT_ACK*` is the one control line on the connector that the main board keeps driving
+whatever `TEST*` says. It is `IORQ*` OR `M1*`, from a gate without an enable (`Z73` pin 3
+on the US boards, `Z64` pin 8 on the Japanese ones, straight to pin 14 of the connector).
+With the Z80 off its bus `M1*` is HIGH, and so is the line. The harness only reads it, and
+the bus check reports an `INT_ACK*` that reads LOW on every sample while the bus is held.
+
 ## 23. The Expansion Interface is not a transparent extension of the bus
 
 - **Its decode works only while `RAS*` is low**, like the main board's. It ignores the bus
