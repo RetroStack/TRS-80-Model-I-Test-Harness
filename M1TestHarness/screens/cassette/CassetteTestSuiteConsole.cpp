@@ -3,15 +3,57 @@
 #include <Arduino.h>
 #include <M1Shield.h>
 
+#include "../../BusScope.h"
+#include "../../CassetteChecks.h"
 #include "../../ConsoleStyle.h"
 #include "../../CountOf.h"
 #include "../../ScreenFactory.h"
 #include "../../Texts.h"
+#include "../../globals.h"
+#include "../../test_types.h"
 #include "./CassetteMenu.h"
 
+using CassetteChecks::Step;
+
+namespace {
+
+// The steps, as the console names them.
+const uint8_t CASSETTE_STEP_NAME_SIZE = 18;
+const char CASSETTE_STEP_NAMES[][CASSETTE_STEP_NAME_SIZE] PROGMEM = {
+    "Motor relay",       "Contacts at rest", "Output levels", "Input flip-flop",
+    "Output at rest",    "Output held",      "Crosstalk",     "Relay pattern",
+    "Input pulse rates", "Input levels",     "Endurance",
+};
+
+// A small relay has switched within 10 ms of the port being written.
+constexpr uint8_t CASSETTE_RELAY_SETTLE_MS = 60;
+
+// The contacts have a 0.1 uF capacitor across them. Against the pull-up of
+// a pin that is a time constant of about 3.5 ms.
+constexpr uint8_t CASSETTE_CONTACT_SETTLE_MS = 25;
+
+// The output is a resistor ladder of about 1 kOhm: it has settled long
+// before this. A reading is the mean of several conversions.
+constexpr uint8_t CASSETTE_OUTPUT_SETTLE_MS = 5;
+constexpr uint8_t CASSETTE_OUTPUT_SAMPLES = 8;
+
+// What sets the input flip-flop: twenty pulses at 1 kHz, the rate of the
+// pulses the ROM itself writes to tape.
+constexpr uint8_t CASSETTE_INPUT_PULSES = 20;
+constexpr uint16_t CASSETTE_INPUT_HALF_PERIOD_US = 500;
+
+constexpr uint8_t CASSETTE_ENDURANCE_CYCLES = 100;
+
+}  // namespace
+
 CassetteTestSuiteConsole::CassetteTestSuiteConsole() : ConsoleScreen() {
+  static_assert(countOf(CASSETTE_STEP_NAMES) == STEP_COUNT, "a name for every step");
+
   setTitleF(F("Cass. Tests"));
   _phase = Phase::GATE;
+  _relayStep = Step::NO_ANSWER;
+  _outputStep = Step::NO_ANSWER;
+  _inputStep = Step::NO_ANSWER;
 
   // Set button navigation
   const __FlashStringHelper* buttons[] = {Hint::back(), F("Any:Start")};
@@ -47,13 +89,7 @@ void CassetteTestSuiteConsole::loop() {
 
   cls();
   _showBackOnly();  // from here on only MENU does something
-
-  // Run all tests
   _runAllTests();
-
-  // Show completion message
-  println();
-  println(F("All tests completed!"));
 }
 
 // The footer once the start prompt is over.
@@ -64,52 +100,162 @@ void CassetteTestSuiteConsole::_showBackOnly() {
 }
 
 void CassetteTestSuiteConsole::_showConnectionInstructions() {
-  println(F("Cassette Interface Comprehensive Test"));
+  setInk(*this, Ink::TEXT);
+  printWrapped(*this, F("Tests the Model I's cassette port through its cable: the motor relay, "
+                        "the three levels of the output, and the input."));
   println();
-  println(F("This test will verify:"));
-  println(F("- Remote1/Remote2 (CR1/CR2) pin configuration"));
-  println(F("- Data output (writeCassetteIn)"));
-  println(F("- Data input (readCassetteOut)"));
-  println(F("- Analog cassette interface"));
-  println(F("- Pattern integrity testing"));
-  println(F("- Timing and frequency response"));
-  println(F("- Voltage range validation"));
-  println(F("- Signal integrity and crosstalk"));
-  println(F("- Endurance testing"));
+  println(F("Needs:"));
+  printWrapped(*this, F("- The cassette cable from the Model I to the shield"));
+  printWrapped(*this, F("- No recorder on that cable"));
   println();
 
-  setInk(*this, Ink::TEXT);  // White for setup instructions
-  println(F("Setup Required:"));
-  println(F("- Connect Model I cassette port"));
-  println(F("- Ensure CR1/CR2 connections are proper"));
+  setInk(*this, Ink::WARN);
+  printWrapped(*this, F("Takes the Model I's bus for about five seconds. The motor relay "
+                        "clicks."));
+  printWrapped(*this, powerCycleNotice());
   println();
 
-  setInk(*this, Ink::PROMPT);  // Cyan for call-to-action
-  println(F("Press any button to start tests"));
-  println(F("Press MENU to cancel"));
-  setInk(*this, Ink::TEXT);  // Back to white
+  setInk(*this, Ink::PROMPT);
+  printWrapped(*this, F("Press any button to start, MENU to go back."));
+  setInk(*this, Ink::TEXT);
 }
+
+// ---------------------------------------------------------------------------
+// The run
+// ---------------------------------------------------------------------------
 
 void CassetteTestSuiteConsole::_runAllTests() {
-  println();
-  println(F("Starting Cassette Interface Tests..."));
-  println();
+  BusScope bus;
+  if (!bus.acquire(F("cassette tests"))) {
+    setInk(*this, Ink::FAIL);
+    println(busRefusedText());
+    setInk(*this, Ink::TEXT);
+    println();
+    printWrapped(*this, Text::pressMenuForBack());
+    return;
+  }
 
-  // Basic functionality tests
-  _testRemoteControl();
-  _testCassettePinConfiguration();
-  _testDataOutput();
-  _testDataInput();
-  _testAnalogCassetteInterface();
+  // What the latch of port 0xFF holds besides the cassette bits - the video
+  // mode - is read once, so that the writes of the steps keep it.
+  Globals.cassette.update();
 
-  // Advanced tests
-  _testTimingAndFrequency();
-  _testVoltageRange();
-  _testSignalIntegrity();
-  _testCrosstalk();
-  _testPatternIntegrity();
-  _testEndurance();
+  // The lines of the steps are progress: nothing waits for a button while
+  // the bus is held.
+  setPagingMode(PAGING_AUTO_CLEAR);
+
+  Step steps[STEP_COUNT];
+  for (uint8_t i = 0; i < STEP_COUNT; i++) {
+    setInk(*this, Ink::STEP);
+    print((const __FlashStringHelper*)CASSETTE_STEP_NAMES[i]);
+    print(F("... "));
+
+    char detail[DETAIL_SIZE];
+    detail[0] = '\0';
+    steps[i] = _runStep(i, detail);
+
+    _printStepResult(steps[i]);
+    if (detail[0] != '\0') {
+      setInk(*this, Ink::TEXT);
+      print(F("  "));
+      println(detail);
+    }
+  }
+
+  _restoreIdle();
+  bus.release();
+
+  // The result is read, not watched: a full page of it waits for a button.
+  setPagingMode(PAGING_WAIT_BUTTON);
+  uint8_t passed = 0;
+  uint8_t failed = 0;
+  uint8_t noAnswer = 0;
+  for (uint8_t i = 0; i < STEP_COUNT; i++) {
+    passed = (uint8_t)(passed + (steps[i] == Step::PASS ? 1 : 0));
+    failed = (uint8_t)(failed + (steps[i] == Step::FAIL ? 1 : 0));
+    noAnswer = (uint8_t)(noAnswer + (steps[i] == Step::NO_ANSWER ? 1 : 0));
+  }
+  const TestOutcome outcome = CassetteChecks::overall(
+      steps, STEP_COUNT, CassetteChecks::anyLoopAnswered(_relayStep, _outputStep, _inputStep));
+
+  println();
+  printVerdict(*this, F("RESULT"), outcome);
+  setInk(*this, Ink::TEXT);
+  print(F("Passed "));
+  print(passed);
+  print(F(", failed "));
+  print(failed);
+  print(F(", no answer "));
+  println(noAnswer);
+
+  if (outcome == TestOutcome::INCONCLUSIVE) {
+    printWrapped(*this, F("Nothing came back through the cable. Is the cassette cable plugged "
+                          "into the Model I and the shield, and the Model I on?"));
+  } else if (outcome == TestOutcome::FAIL) {
+    printWrapped(*this, F("See the steps above. Where a step has no answer, check that line "
+                          "of the cable first."));
+  }
+  setInk(*this, Ink::WARN);
+  printWrapped(*this, F("Experimental: the limits come from the circuit and are not yet "
+                        "confirmed on machines."));
+  printWrapped(*this, powerCycleNotice());
+  println();
+  setInk(*this, Ink::TEXT);
+  printWrapped(*this, Text::pressMenuForBack());
 }
+
+Step CassetteTestSuiteConsole::_runStep(uint8_t index, char* detail) {
+  switch (index) {
+    case 0:
+      return _testMotorRelay(detail);
+    case 1:
+      return _testContactsAtRest(detail);
+    case 2:
+      return _testOutputLevels(detail);
+    case 3:
+      return _testInputFlipFlop(detail);
+    case 4:
+      return _testOutputAtRest(detail);
+    case 5:
+      return _testOutputHeld(detail);
+    case 6:
+      return _testCrosstalk(detail);
+    case 7:
+      return _testRelayPattern(detail);
+    case 8:
+      return _testInputPulseRates(detail);
+    case 9:
+      return _testInputLevels(detail);
+    default:
+      return _testEndurance(detail);
+  }
+}
+
+// What a step found, ending its line. A step that only drives outputs says
+// so: nothing came back that could be judged.
+void CassetteTestSuiteConsole::_printStepResult(Step result) {
+  switch (result) {
+    case Step::PASS:
+      setInk(*this, Ink::PASS);
+      println(F("PASS"));
+      break;
+    case Step::FAIL:
+      setInk(*this, Ink::FAIL);
+      println(F("FAIL"));
+      break;
+    case Step::NO_ANSWER:
+      setInk(*this, Ink::WARN);
+      println(F("NO ANSWER"));
+      break;
+    case Step::NO_CHECK:
+      setInk(*this, Ink::TEXT);
+      println(F("DONE (no check)"));
+      break;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// What the steps share
+// ---------------------------------------------------------------------------
 
 // WARNING - CR1 and CR2 must never both be outputs.
 //
@@ -120,432 +266,305 @@ void CassetteTestSuiteConsole::_runAllTests() {
 // is closed the two Mega pins are joined, and two outputs at opposite levels
 // are then a direct short from one pin to the other.
 //
-// So at most one of them drives, and the one that drives now goes to input
-// BEFORE the other one becomes an output. These three functions are the only
-// place the directions change. See docs/constraints.md, section 12.
-void CassetteTestSuiteConsole::_driveOnlyCR1() {
+// So CR2 is never an output in this file, and it is made an input before
+// CR1 becomes one. These two functions are the only place the directions
+// change. See docs/constraints.md, section 12.
+void CassetteTestSuiteConsole::_driveOnlyCR1(bool level) {
   M1Shield.setCR2Mode(false);  // CR2 to input first
-  M1Shield.setCR1Mode(true);   // then CR1 as output
+  M1Shield.writeCR1(level);    // the level before the direction
+  M1Shield.setCR1Mode(true);
 }
 
-void CassetteTestSuiteConsole::_driveOnlyCR2() {
-  M1Shield.setCR1Mode(false);  // CR1 to input first
-  M1Shield.setCR2Mode(true);   // then CR2 as output
-}
-
+// Both inputs, pull-ups off.
 void CassetteTestSuiteConsole::_releaseCR() {
   M1Shield.setCR1Mode(false);
   M1Shield.setCR2Mode(false);
+  M1Shield.writeCR1(false);
+  M1Shield.writeCR2(false);
 }
 
-void CassetteTestSuiteConsole::_testRemoteControl() {
-  println(F("Testing Remote Control (CR1/CR2)..."));
-
-  // Test CR1 as output, CR2 as input
-  println(F("Configuring CR1 as output, CR2 as input..."));
-  _driveOnlyCR1();
-  delay(100);
-
-  // Test CR1 output states
-  println(F("Testing CR1 output states..."));
-  M1Shield.writeCR1(true);  // CR1 HIGH
-  delay(100);
-  M1Shield.writeCR1(false);  // CR1 LOW
-  delay(100);
-
-  // Test CR2 as output, CR1 as input. CR1 has to stop driving before CR2
-  // starts; _driveOnlyCR2() does it in that order.
-  println(F("Configuring CR2 as output, CR1 as input..."));
-  _driveOnlyCR2();
-  delay(100);
-
-  // Test CR2 output states
-  println(F("Testing CR2 output states..."));
-  M1Shield.writeCR2(true);  // CR2 HIGH
-  delay(100);
-  M1Shield.writeCR2(false);  // CR2 LOW
-  delay(100);
-
-  _releaseCR();  // do not leave CR2 driving into the next test
-
-  setInk(*this, Ink::PASS);
-  println(F("[OK] Remote control test completed"));
-  setInk(*this, Ink::TEXT);  // Back to white
+void CassetteTestSuiteConsole::_setRelay(bool on) {
+  if (on) {
+    Globals.cassette.activateRemote();
+  } else {
+    Globals.cassette.deactivateRemote();
+  }
+  delay(CASSETTE_RELAY_SETTLE_MS);
 }
 
-void CassetteTestSuiteConsole::_testCassettePinConfiguration() {
-  println(F("Testing Cassette Pin Configuration..."));
-
-  // Test different pin configurations safely
-  println(F("Testing CR1/CR2 pin mode switching..."));
-
-  // Configuration 1: Both as inputs (safe)
+// Whether the contacts of the motor relay are joined: CR1 drives LOW, CR2 is
+// an input with its pull-up on, and reads LOW when the relay connects them.
+// A plain input would not do: the capacitor across the contacts couples the
+// edge of CR1 onto a line that floats.
+bool CassetteTestSuiteConsole::_relayClosed() {
+  _driveOnlyCR1(false);
+  M1Shield.writeCR2(true);  // the pull-up of an input
+  delay(CASSETTE_CONTACT_SETTLE_MS);
+  const bool closed = !M1Shield.readCR2();
   _releaseCR();
-  delay(100);
-
-  // Read both inputs
-  bool cr1_val = M1Shield.readCR1();
-  bool cr2_val = M1Shield.readCR2();
-  println(F("Both pins configured as inputs"));
-
-  delay(200);
-
-  setInk(*this, Ink::PASS);
-  println(F("[OK] Pin configuration test completed"));
-  setInk(*this, Ink::TEXT);  // Back to white
+  return closed;
 }
 
-void CassetteTestSuiteConsole::_testDataOutput() {
-  println(F("Testing Data Output (writeCassetteIn)..."));
+// The level of the cassette output, in counts.
+uint16_t CassetteTestSuiteConsole::_readOutput() {
+  uint16_t sum = 0;
+  for (uint8_t i = 0; i < CASSETTE_OUTPUT_SAMPLES; i++) {
+    sum = (uint16_t)(sum + M1Shield.readCassetteOut());
+  }
+  return (uint16_t)(sum / CASSETTE_OUTPUT_SAMPLES);
+}
 
-  // Test various analog output values to Model 1 cassette input
-  println(F("Testing analog output levels..."));
+// Writes bits 0 and 1 of port 0xFF and reads the output. 00 is the level at
+// rest, 0.46 V; 01 is 0.85 V; 10 is 0 V.
+uint16_t CassetteTestSuiteConsole::_outputAt(bool bit0, bool bit1) {
+  Globals.cassette.writeRaw(bit0, bit1);
+  delay(CASSETTE_OUTPUT_SETTLE_MS);
+  return _readOutput();
+}
 
-  // Test low level
+// Pulses on the Model I's cassette input. The pin has no PWM: a value below
+// 128 is LOW and one from 128 is HIGH (docs/constraints.md, section 12).
+void CassetteTestSuiteConsole::_pulseInput(uint8_t pulses, uint16_t halfPeriodUs) {
+  for (uint8_t i = 0; i < pulses; i++) {
+    M1Shield.writeCassetteIn(255);
+    delayMicroseconds(halfPeriodUs);
+    M1Shield.writeCassetteIn(0);
+    delayMicroseconds(halfPeriodUs);
+  }
+}
+
+// Holds the output at one level and reads it several times: at rest, or at
+// the high level.
+Step CassetteTestSuiteConsole::_steadyOutput(bool high, uint8_t readings, uint8_t gapMs,
+                                             char* detail) {
+  if (!CassetteChecks::canBuildOn(_outputStep)) {
+    strcpy_P(detail, PSTR("not run: needs the output levels"));
+    return CassetteChecks::withoutLoop(_outputStep);
+  }
+
+  uint16_t values[10];
+  if (readings > countOf(values)) {
+    readings = countOf(values);
+  }
+  _outputAt(high, false);
+  uint16_t lowest = 0xFFFF;
+  uint16_t highest = 0;
+  for (uint8_t i = 0; i < readings; i++) {
+    delay(gapMs);
+    values[i] = _readOutput();
+    lowest = values[i] < lowest ? values[i] : lowest;
+    highest = values[i] > highest ? values[i] : highest;
+  }
+  _outputAt(false, false);
+
+  snprintf_P(detail, DETAIL_SIZE, PSTR("%u to %u mV"), CassetteChecks::toMillivolts(lowest),
+             CassetteChecks::toMillivolts(highest));
+  return CassetteChecks::steady(values, readings);
+}
+
+// Relay off, output at rest, input LOW, contacts let go.
+void CassetteTestSuiteConsole::_restoreIdle() {
+  _setRelay(false);
+  Globals.cassette.writeRaw(false, false);
   M1Shield.writeCassetteIn(0);
-  delay(100);
-
-  // Test medium level
-  M1Shield.writeCassetteIn(128);
-  delay(100);
-
-  // Test high level
-  M1Shield.writeCassetteIn(255);
-  delay(100);
-
-  // Test pattern: ramp up
-  println(F("Testing output ramp pattern..."));
-  for (int i = 0; i <= 255; i += 32) {
-    M1Shield.writeCassetteIn(i);
-    delay(20);
-  }
-
-  // Return to neutral
-  M1Shield.writeCassetteIn(128);
-
-  setInk(*this, Ink::PASS);
-  println(F("[OK] Data output test completed"));
-  setInk(*this, Ink::TEXT);  // Back to white
-}
-
-void CassetteTestSuiteConsole::_testDataInput() {
-  println(F("Testing Data Input (readCassetteOut)..."));
-
-  // Test reading from Model 1 cassette output
-  println(F("Reading cassette output levels..."));
-
-  // Take multiple readings
-  for (int i = 0; i < 5; i++) {
-    uint16_t reading = M1Shield.readCassetteOut();
-    // Note: We can't easily display the value without printf-style formatting
-    // Just confirm the interface responds
-    delay(100);
-  }
-
-  println(F("Sampling complete - interface responsive"));
-
-  setInk(*this, Ink::PASS);
-  println(F("[OK] Data input test completed"));
-  setInk(*this, Ink::TEXT);  // Back to white
-}
-
-void CassetteTestSuiteConsole::_testAnalogCassetteInterface() {
-  println(F("Testing Analog Cassette Interface..."));
-
-  // Test combined input/output operation
-  println(F("Testing combined analog I/O..."));
-
-  // Send patterns while monitoring input
-  uint8_t testLevels[] = {0, 64, 128, 192, 255};
-
-  for (int i = 0; i < 5; i++) {
-    // Send test level
-    M1Shield.writeCassetteIn(testLevels[i]);
-    delay(50);
-
-    // Read response
-    uint16_t response = M1Shield.readCassetteOut();
-    delay(50);
-  }
-
-  // Test rapid pattern
-  println(F("Testing rapid pattern switching..."));
-  for (int i = 0; i < 20; i++) {
-    M1Shield.writeCassetteIn(i % 2 ? 255 : 0);
-    uint16_t reading = M1Shield.readCassetteOut();
-    delay(25);
-  }
-
-  // Return to neutral
-  M1Shield.writeCassetteIn(128);
-
-  setInk(*this, Ink::PASS);
-  println(F("[OK] Analog cassette interface test completed"));
-  setInk(*this, Ink::TEXT);  // Back to white
-}
-
-void CassetteTestSuiteConsole::_testPatternIntegrity() {
-  println(F("Testing Pattern Integrity..."));
-
-  // Test complex pattern with both CR pins and analog interface
-  println(F("Testing digital pattern integrity..."));
-
-  // Configure one CR pin as output for pattern generation, the other as
-  // input for monitoring
-  _driveOnlyCR1();
-
-  // Test digital pattern on CR1
-  bool digitalPattern[] = {true, false, true, true, false, false, true, false};
-  for (int i = 0; i < 8; i++) {
-    M1Shield.writeCR1(digitalPattern[i]);
-    delay(50);
-    // Monitor CR2 response
-    bool response = M1Shield.readCR2();
-    delay(50);
-  }
-
-  println(F("Testing analog pattern integrity..."));
-
-  // Test analog pattern integrity
-  uint8_t analogPattern[] = {0, 32, 64, 96, 128, 160, 192, 224, 255};
-  for (int i = 0; i < 9; i++) {
-    // Send analog pattern
-    M1Shield.writeCassetteIn(analogPattern[i]);
-    delay(75);
-
-    // Read response for integrity check
-    uint16_t response = M1Shield.readCassetteOut();
-    delay(25);
-  }
-
-  // Combined test: Digital + Analog
-  println(F("Testing combined digital/analog patterns..."));
-  for (int i = 0; i < 4; i++) {
-    // Digital pattern on CR1
-    M1Shield.writeCR1(i % 2 == 0);
-    // Analog pattern on cassette interface
-    M1Shield.writeCassetteIn(i * 64);
-    delay(100);
-
-    // Read both interfaces
-    bool digitalResp = M1Shield.readCR2();
-    uint16_t analogResp = M1Shield.readCassetteOut();
-    delay(50);
-  }
-
-  // Reset to safe state
   _releaseCR();
-  M1Shield.writeCassetteIn(128);  // Neutral analog level
-
-  setInk(*this, Ink::PASS);
-  println(F("[OK] Pattern integrity test completed"));
-  setInk(*this, Ink::TEXT);  // Back to white
 }
 
-void CassetteTestSuiteConsole::_testTimingAndFrequency() {
-  println(F("Testing Timing and Frequency Response..."));
+// ---------------------------------------------------------------------------
+// The steps
+// ---------------------------------------------------------------------------
 
-  // Test different timing speeds for digital signals
-  println(F("Testing digital signal timing..."));
-  _driveOnlyCR1();
+// Port 0xFF bit 2 switches the relay, and its contacts are on CR1 and CR2:
+// open, joined, open again.
+Step CassetteTestSuiteConsole::_testMotorRelay(char* detail) {
+  _setRelay(false);
+  const bool closedWhenOff = _relayClosed();
+  _setRelay(true);
+  const bool closedWhenOn = _relayClosed();
+  _setRelay(false);
+  const bool closedWhenOffAgain = _relayClosed();
 
-  // Test slow timing (typical cassette speed)
-  for (int i = 0; i < 10; i++) {
-    M1Shield.writeCR1(i % 2);
-    delay(100);  // 10 Hz
-  }
+  snprintf_P(detail, DETAIL_SIZE, PSTR("off: %S  on: %S  off: %S"),
+             closedWhenOff ? PSTR("closed") : PSTR("open"),
+             closedWhenOn ? PSTR("closed") : PSTR("open"),
+             closedWhenOffAgain ? PSTR("closed") : PSTR("open"));
+  _relayStep = CassetteChecks::relay(closedWhenOff, closedWhenOn, closedWhenOffAgain);
+  return _relayStep;
+}
 
-  // Test medium timing
-  for (int i = 0; i < 20; i++) {
-    M1Shield.writeCR1(i % 2);
-    delay(50);  // 20 Hz
-  }
-
-  // Test faster timing
-  for (int i = 0; i < 50; i++) {
-    M1Shield.writeCR1(i % 2);
-    delay(20);  // 50 Hz
-  }
-
-  println(F("Testing analog frequency response..."));
-  // Test analog signal frequency response
-  for (int freq = 0; freq < 10; freq++) {
-    for (int cycle = 0; cycle < 4; cycle++) {
-      M1Shield.writeCassetteIn(cycle % 2 ? 255 : 0);
-      delay(10 + freq * 5);  // Variable frequency
-    }
-  }
-
+// With the relay off, neither contact is connected to anything: as inputs
+// with their pull-ups on, both read HIGH. A LOW is a short to ground on that
+// line. This looks at the shield's side only, and passes without a cable.
+Step CassetteTestSuiteConsole::_testContactsAtRest(char* detail) {
   _releaseCR();
-  M1Shield.writeCassetteIn(128);  // Neutral
+  M1Shield.writeCR1(true);
+  M1Shield.writeCR2(true);
+  delay(CASSETTE_CONTACT_SETTLE_MS);
+  const bool cr1 = M1Shield.readCR1();
+  const bool cr2 = M1Shield.readCR2();
+  _releaseCR();
 
-  setInk(*this, Ink::PASS);
-  println(F("[OK] Timing and frequency test completed"));
-  setInk(*this, Ink::TEXT);  // Back to white
+  snprintf_P(detail, DETAIL_SIZE, PSTR("CR1: %S  CR2: %S"), cr1 ? PSTR("HIGH") : PSTR("LOW"),
+             cr2 ? PSTR("HIGH") : PSTR("LOW"));
+  return cr1 && cr2 ? Step::PASS : Step::FAIL;
 }
 
-void CassetteTestSuiteConsole::_testVoltageRange() {
-  println(F("Testing Voltage Range Validation..."));
+// The three voltages of the output, by the two bits that make them.
+Step CassetteTestSuiteConsole::_testOutputLevels(char* detail) {
+  const uint16_t low = _outputAt(false, true);
+  const uint16_t idle = _outputAt(false, false);
+  const uint16_t high = _outputAt(true, false);
+  _outputAt(false, false);
 
-  // Test full analog output range and measure input response
-  println(F("Testing analog output range coverage..."));
-
-  // Test each voltage increment and read response
-  for (int voltage = 0; voltage <= 255; voltage += 17) {  // 16 steps
-    M1Shield.writeCassetteIn(voltage);
-    delay(50);
-
-    // Read input to verify voltage handling
-    uint16_t response = M1Shield.readCassetteOut();
-    delay(25);
-
-    // Check for reasonable response (basic sanity check)
-    if (response > 1023) {
-      // Error condition - readings should be 0-1023
-      setInk(*this, Ink::FAIL);
-      println(F("[ERROR] Invalid voltage reading detected"));
-      setInk(*this, Ink::TEXT);  // Back to white
-    }
-  }
-
-  // Test boundary conditions
-  println(F("Testing boundary conditions..."));
-  M1Shield.writeCassetteIn(0);  // Minimum
-  delay(100);
-  uint16_t minResp = M1Shield.readCassetteOut();
-
-  M1Shield.writeCassetteIn(255);  // Maximum
-  delay(100);
-  uint16_t maxResp = M1Shield.readCassetteOut();
-
-  M1Shield.writeCassetteIn(128);  // Return to neutral
-
-  setInk(*this, Ink::PASS);
-  println(F("[OK] Voltage range test completed"));
-  setInk(*this, Ink::TEXT);  // Back to white
+  snprintf_P(detail, DETAIL_SIZE, PSTR("%u, %u, %u mV (0, 460, 850)"),
+             CassetteChecks::toMillivolts(low), CassetteChecks::toMillivolts(idle),
+             CassetteChecks::toMillivolts(high));
+  _outputStep = CassetteChecks::outputLevels(low, idle, high);
+  return _outputStep;
 }
 
-void CassetteTestSuiteConsole::_testSignalIntegrity() {
-  println(F("Testing Signal Integrity..."));
+// Pulses on the input set the flip-flop behind bit 7 of port 0xFF, and a
+// write to the port clears it. Cassette::readRaw() reads the bit and then
+// writes the port: every reading is also a clearing.
+Step CassetteTestSuiteConsole::_testInputFlipFlop(char* detail) {
+  M1Shield.writeCassetteIn(0);
+  delay(CASSETTE_OUTPUT_SETTLE_MS);
+  Globals.cassette.readRaw();  // whatever was there
+  delay(CASSETTE_OUTPUT_SETTLE_MS);
+  const bool setWhenQuiet = Globals.cassette.readRaw();
+  _pulseInput(CASSETTE_INPUT_PULSES, CASSETTE_INPUT_HALF_PERIOD_US);
+  const bool setAfterPulses = Globals.cassette.readRaw();
+  delay(CASSETTE_OUTPUT_SETTLE_MS);
+  const bool setAfterClear = Globals.cassette.readRaw();
 
-  // Test for signal stability over time
-  println(F("Testing signal stability..."));
+  snprintf_P(detail, DETAIL_SIZE, PSTR("quiet: %u  pulses: %u  cleared: %u"), setWhenQuiet ? 1 : 0,
+             setAfterPulses ? 1 : 0, setAfterClear ? 1 : 0);
+  _inputStep = CassetteChecks::inputLatch(setWhenQuiet, setAfterPulses, setAfterClear);
+  return _inputStep;
+}
 
-  // Set a known level and monitor for drift
-  M1Shield.writeCassetteIn(128);
-  uint16_t readings[10];
+// The output at rest, read five times in a tenth of a second.
+Step CassetteTestSuiteConsole::_testOutputAtRest(char* detail) {
+  return _steadyOutput(false, 5, 20, detail);
+}
 
-  for (int i = 0; i < 10; i++) {
-    delay(100);
-    readings[i] = M1Shield.readCassetteOut();
+// The output at its high level for a second.
+Step CassetteTestSuiteConsole::_testOutputHeld(char* detail) {
+  return _steadyOutput(true, 10, 100, detail);
+}
+
+// The paths must not move each other: the output stays where it is while a
+// contact is toggled and while the input is pulsed, and the contacts stay
+// HIGH while the input is pulsed.
+Step CassetteTestSuiteConsole::_testCrosstalk(char* detail) {
+  if (!CassetteChecks::canBuildOn(_outputStep)) {
+    strcpy_P(detail, PSTR("not run: needs the output levels"));
+    return CassetteChecks::withoutLoop(_outputStep);
   }
+  const uint16_t rest = _outputAt(false, false);
+  uint8_t outputMoved = 0;
+  uint8_t contactLow = 0;
 
-  // Check for excessive variation (simple stability test)
-  println(F("Signal stability test completed"));
-
-  // Test rapid transitions for ringing/overshoot
-  println(F("Testing transition integrity..."));
-  for (int i = 0; i < 20; i++) {
-    M1Shield.writeCassetteIn(i % 2 ? 255 : 0);  // Rapid transitions
+  for (uint8_t i = 0; i < 10; i++) {
+    _driveOnlyCR1(i % 2 == 0);
     delay(10);
-    uint16_t reading = M1Shield.readCassetteOut();
+    outputMoved = (uint8_t)(outputMoved + (CassetteChecks::moved(rest, _readOutput()) ? 1 : 0));
+  }
+
+  _releaseCR();
+  M1Shield.writeCR1(true);  // both inputs, pull-ups on
+  M1Shield.writeCR2(true);
+  delay(CASSETTE_CONTACT_SETTLE_MS);
+  for (uint8_t i = 0; i < 5; i++) {
+    _pulseInput(CASSETTE_INPUT_PULSES, CASSETTE_INPUT_HALF_PERIOD_US);
+    outputMoved = (uint8_t)(outputMoved + (CassetteChecks::moved(rest, _readOutput()) ? 1 : 0));
+    contactLow = (uint8_t)(contactLow + (M1Shield.readCR1() && M1Shield.readCR2() ? 0 : 1));
+  }
+  _releaseCR();
+  Globals.cassette.readRaw();  // the pulses set the flip-flop
+
+  snprintf_P(detail, DETAIL_SIZE, PSTR("output moved: %u  contact LOW: %u"), outputMoved,
+             contactLow);
+  return outputMoved == 0 && contactLow == 0 ? Step::PASS : Step::FAIL;
+}
+
+// Eight levels through the closed relay: CR1 sends them, CR2 has to read
+// them back.
+Step CassetteTestSuiteConsole::_testRelayPattern(char* detail) {
+  if (!CassetteChecks::canBuildOn(_relayStep)) {
+    strcpy_P(detail, PSTR("not run: needs the motor relay"));
+    return CassetteChecks::withoutLoop(_relayStep);
+  }
+  _setRelay(true);
+  uint8_t received = 0;
+  for (uint8_t bit = 0; bit < 8; bit++) {
+    _driveOnlyCR1((CassetteChecks::RELAY_PATTERN & (uint8_t)(0x80 >> bit)) != 0);
+    M1Shield.writeCR2(true);  // the pull-up of an input
+    delay(5);
+    received = (uint8_t)((received << 1) | (M1Shield.readCR2() ? 1 : 0));
+  }
+  _releaseCR();
+  _setRelay(false);
+
+  snprintf_P(detail, DETAIL_SIZE, PSTR("sent 0x%02X  got 0x%02X"), CassetteChecks::RELAY_PATTERN,
+             received);
+  return CassetteChecks::wrongBits(CassetteChecks::RELAY_PATTERN, received) == 0 ? Step::PASS
+                                                                                 : Step::FAIL;
+}
+
+// Pulses on the input at five rates, and a square wave on CR1 at three.
+// Nothing comes back from either that says how fast is fast enough.
+Step CassetteTestSuiteConsole::_testInputPulseRates(char* detail) {
+  static const uint16_t halfPeriodsUs[] PROGMEM = {100, 250, 500, 1000, 2000};
+  for (uint8_t i = 0; i < countOf(halfPeriodsUs); i++) {
+    _pulseInput(10, pgm_read_word(&halfPeriodsUs[i]));
     delay(5);
   }
+  Globals.cassette.readRaw();  // the pulses set the flip-flop
 
-  M1Shield.writeCassetteIn(128);  // Return to neutral
-
-  setInk(*this, Ink::PASS);
-  println(F("[OK] Signal integrity test completed"));
-  setInk(*this, Ink::TEXT);  // Back to white
-}
-
-void CassetteTestSuiteConsole::_testCrosstalk() {
-  println(F("Testing Crosstalk and Interference..."));
-
-  // Test if CR pin activity affects analog signals
-  println(F("Testing CR to analog crosstalk..."));
-
-  // Only CR1 drives. This step used to drive both pins at opposite levels,
-  // which is the short described above _driveOnlyCR1().
-  _driveOnlyCR1();
-
-  // Set baseline analog level
-  M1Shield.writeCassetteIn(128);
-  delay(100);
-  uint16_t baseline = M1Shield.readCassetteOut();
-
-  // Toggle CR pins while monitoring analog
-  for (int i = 0; i < 10; i++) {
-    M1Shield.writeCR1(i % 2);
-    delay(50);
-
-    uint16_t reading = M1Shield.readCassetteOut();
-    delay(50);
-  }
-
-  // Test if analog activity affects CR pins
-  println(F("Testing analog to CR crosstalk..."));
-  _releaseCR();
-
-  // Read baseline CR states
-  bool cr1_baseline = M1Shield.readCR1();
-  bool cr2_baseline = M1Shield.readCR2();
-
-  // Vary analog levels while monitoring CR pins
-  for (int level = 0; level <= 255; level += 64) {
-    M1Shield.writeCassetteIn(level);
-    delay(50);
-
-    bool cr1_reading = M1Shield.readCR1();
-    bool cr2_reading = M1Shield.readCR2();
-    delay(50);
-  }
-
-  M1Shield.writeCassetteIn(128);  // Return to neutral
-
-  setInk(*this, Ink::PASS);
-  println(F("[OK] Crosstalk test completed"));
-  setInk(*this, Ink::TEXT);  // Back to white
-}
-
-void CassetteTestSuiteConsole::_testEndurance() {
-  println(F("Testing Endurance and Stress..."));
-
-  println(F("Running sustained operation test..."));
-
-  // Configure for stress test
-  _driveOnlyCR1();
-
-  // Run rapid cycling for endurance
-  for (int cycle = 0; cycle < 100; cycle++) {
-    // Digital stress test
-    M1Shield.writeCR1(cycle % 2);
-
-    // Analog stress test
-    M1Shield.writeCassetteIn(cycle % 2 ? 255 : 0);
-
-    // Monitor for any issues
-    bool cr2_state = M1Shield.readCR2();
-    uint16_t analog_reading = M1Shield.readCassetteOut();
-
-    delay(25);  // Rapid cycling
-
-    // Basic sanity check
-    if (analog_reading > 1023) {
-      setInk(*this, Ink::FAIL);
-      println(F("[ERROR] Stress test detected failure"));
-      setInk(*this, Ink::TEXT);  // Back to white
-      break;
+  // Half a period of 100, 50 and 20 ms: 5, 10 and 25 Hz, four periods each.
+  static const uint8_t halfPeriodsMs[] PROGMEM = {100, 50, 20};
+  for (uint8_t i = 0; i < countOf(halfPeriodsMs); i++) {
+    for (uint8_t edge = 0; edge < 8; edge++) {
+      _driveOnlyCR1(edge % 2 == 0);
+      delay(pgm_read_byte(&halfPeriodsMs[i]));
     }
   }
-
-  // Cool down and return to safe state
-  println(F("Cooling down..."));
   _releaseCR();
-  M1Shield.writeCassetteIn(128);  // Neutral analog
-  delay(500);
 
-  setInk(*this, Ink::PASS);
-  println(F("[OK] Endurance test completed"));
-  setInk(*this, Ink::TEXT);  // Back to white
+  strcpy_P(detail, PSTR("5 pulse rates; CR1 at 5, 10, 25 Hz"));
+  return Step::NO_CHECK;
+}
+
+// The five values the input was written with since this suite was first
+// written. The pin makes two levels of them: LOW below 128, HIGH from 128.
+Step CassetteTestSuiteConsole::_testInputLevels(char* detail) {
+  static const uint8_t values[] PROGMEM = {0, 64, 128, 192, 255};
+  for (uint8_t i = 0; i < countOf(values); i++) {
+    M1Shield.writeCassetteIn(pgm_read_byte(&values[i]));
+    delay(20);
+  }
+  M1Shield.writeCassetteIn(0);
+  Globals.cassette.readRaw();  // an edge may have set the flip-flop
+
+  strcpy_P(detail, PSTR("LOW below 128, HIGH from 128"));
+  return Step::NO_CHECK;
+}
+
+// A hundred steps from rest to the high level and back: every one has to be
+// a step.
+Step CassetteTestSuiteConsole::_testEndurance(char* detail) {
+  if (!CassetteChecks::canBuildOn(_outputStep)) {
+    strcpy_P(detail, PSTR("not run: needs the output levels"));
+    return CassetteChecks::withoutLoop(_outputStep);
+  }
+  uint8_t wrong = 0;
+  for (uint8_t i = 0; i < CASSETTE_ENDURANCE_CYCLES; i++) {
+    const uint16_t high = _outputAt(true, false);
+    const uint16_t idle = _outputAt(false, false);
+    wrong = (uint8_t)(wrong + (high >= idle + CassetteChecks::MIN_STEP ? 0 : 1));
+  }
+
+  snprintf_P(detail, DETAIL_SIZE, PSTR("%u cycles, %u wrong"), CASSETTE_ENDURANCE_CYCLES, wrong);
+  return wrong == 0 ? Step::PASS : Step::FAIL;
 }

@@ -3,14 +3,26 @@
 
 #include <ConsoleScreen.h>
 
-// Cassette interface test suite. WORK IN PROGRESS - disabled in CassetteMenu.
+#include "../../CassetteChecks.h"
+
+// The cassette tests: eleven steps over the three paths of the Model I's
+// cassette port, through the cassette cable. CassetteChecks.h says what the
+// paths are and what a reading has to be.
 //
-// The steps exercise the cassette remote lines (CR1/CR2) and the cassette
-// input and output pins, but none of them evaluates what it reads: every
-// step prints OK. Before it is enabled it needs pass/fail criteria for each
-// reading, and a CR1/CR2 sequence that never has both lines configured as
-// outputs (they are the two contacts of the motor relay; see
-// docs/constraints.md, section 12).
+// Experimental (config.h): the limits are derived from the circuit and have
+// not been confirmed on machines. The Cassette menu offers the suite only in
+// a build with HARNESS_EXPERIMENTAL.
+//
+// What it needs. The cassette cable between the Model I's cassette socket
+// and the shield, with nothing else on it, and the Model I's bus: the relay
+// and the output are set, and the input flip-flop is read, through port 0xFF.
+//
+// What it does to the Model I. It holds the bus for the run, about five
+// seconds, with DRAM refresh running. The motor relay clicks. Port 0xFF is
+// left with the relay off, the output at rest and the video mode as found.
+//
+// CR1 and CR2 are the two contacts of the motor relay and are never both
+// outputs: see _relayClosed() and docs/constraints.md, section 12.
 class CassetteTestSuiteConsole : public ConsoleScreen {
  public:
   CassetteTestSuiteConsole();
@@ -30,26 +42,46 @@ class CassetteTestSuiteConsole : public ConsoleScreen {
   enum class Phase : uint8_t { GATE, START_REQUESTED, DONE };
   Phase _phase;
 
+  static const uint8_t STEP_COUNT = 11;
+
+  // What a step measured, as one line of the console: 40 characters.
+  static const uint8_t DETAIL_SIZE = 41;
+
+  // The three loops, as their steps found them. The later steps build on the
+  // relay and on the output.
+  CassetteChecks::Step _relayStep;
+  CassetteChecks::Step _outputStep;
+  CassetteChecks::Step _inputStep;
+
   void _showBackOnly();
   void _showConnectionInstructions();
   void _runAllTests();
-  void _testRemoteControl();
-  void _testDataOutput();
-  void _testDataInput();
-  void _testCassettePinConfiguration();
-  void _testAnalogCassetteInterface();
-  void _testPatternIntegrity();
-  void _testTimingAndFrequency();
-  void _testVoltageRange();
-  void _testSignalIntegrity();
-  void _testCrosstalk();
-  void _testEndurance();
+  CassetteChecks::Step _runStep(uint8_t index, char* detail);
+  void _printStepResult(CassetteChecks::Step result);
 
-  // The only ways this class changes the direction of CR1 and CR2. They are
-  // the two contacts of one relay and must never both be outputs; see the
-  // definitions.
-  void _driveOnlyCR1();
-  void _driveOnlyCR2();
+  // The steps, in the order they run. Each writes what it measured to
+  // `detail`, which holds DETAIL_SIZE characters.
+  CassetteChecks::Step _testMotorRelay(char* detail);
+  CassetteChecks::Step _testContactsAtRest(char* detail);
+  CassetteChecks::Step _testOutputLevels(char* detail);
+  CassetteChecks::Step _testInputFlipFlop(char* detail);
+  CassetteChecks::Step _testOutputAtRest(char* detail);
+  CassetteChecks::Step _testOutputHeld(char* detail);
+  CassetteChecks::Step _testCrosstalk(char* detail);
+  CassetteChecks::Step _testRelayPattern(char* detail);
+  CassetteChecks::Step _testInputPulseRates(char* detail);
+  CassetteChecks::Step _testInputLevels(char* detail);
+  CassetteChecks::Step _testEndurance(char* detail);
+
+  // What the steps share.
+  void _setRelay(bool on);
+  bool _relayClosed();
+  void _driveOnlyCR1(bool level);
   void _releaseCR();
+  uint16_t _readOutput();
+  uint16_t _outputAt(bool bit0, bool bit1);
+  void _pulseInput(uint8_t pulses, uint16_t halfPeriodUs);
+  CassetteChecks::Step _steadyOutput(bool high, uint8_t readings, uint8_t gapMs, char* detail);
+  void _restoreIdle();
 };
 #endif  // CASSETTE_TEST_SUITE_CONSOLE_H
