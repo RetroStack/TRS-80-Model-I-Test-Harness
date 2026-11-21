@@ -3,6 +3,9 @@
 
 #include <ContentScreen.h>
 
+#include "../../ScopeLayout.h"
+#include "../../Timing.h"
+
 // A rolling plot of every line the harness can read: the address and data
 // bus and twelve control lines, sampled every UPDATE_INTERVAL ms. Page 1 is
 // an overview of all of them; the pages after it show eight at a time.
@@ -24,10 +27,8 @@ class SignalOscilloscope : public ContentScreen {
 
  private:
   // Signal definitions - ALL available signals from getStateData()
-  static const int SIGNAL_COUNT = 37;
+  static const int SIGNAL_COUNT = ScopeLayout::SIGNAL_COUNT;
   static const int UPDATE_INTERVAL = 20;  // ms between updates - faster for responsiveness
-  static const int SIGNALS_PER_PAGE = 8;  // Max signals per page (except first page shows all)
-  static const int LABEL_WIDTH = 70;      // pixels left of the plot, for the labels
 
   // Where the traces are drawn, in display pixels.
   struct PlotArea {
@@ -38,22 +39,29 @@ class SignalOscilloscope : public ContentScreen {
   };
   PlotArea _plotArea() const;
 
-  // The height of one trace on the current page, and the distance from one
-  // trace to the next.
-  void _rowMetrics(int plotHeight, int& rowHeight, int& rowPitch) const;
+  // How the plot is divided on this display (ScopeLayout.h): what the traces
+  // share, whether the current page is the overview of all of them, how many
+  // pages there are, the text size of the labels, and the height of one trace
+  // with the distance to the next.
+  uint16_t _plotHeight() const;
+  bool _onOverview() const;
+  int _pageCount() const;
+  uint8_t _labelSize() const;
+  ScopeLayout::Rows _rows() const;
 
   // Current position in the rolling display
   int _plotPosition;  // Current X position for drawing
 
   // Paging support
   int _currentPage;  // Current page number (0-based)
-  int _totalPages;   // Total number of pages
 
   // Timing and state tracking
   unsigned long _lastUpdate;
   bool _needsFullRedraw;
   bool _isRunning;
   bool _footerStale;  // _isRunning changed and the footer still shows the old hint
+  bool _titleStale;   // the page or _isRunning changed and the title still shows the old one
+  RepeatGuard _joystickRepeat;
 
   // Private methods
   void _drawSignalLabels();
@@ -62,6 +70,7 @@ class SignalOscilloscope : public ContentScreen {
   uint16_t _getSignalColor(int signalIndex) const;
   static bool _extractSignalFromState(uint64_t stateData, int signalIndex);
   void _setFooter();
+  void _setTitle();
 
   // Page management
   void _changePage(int step);

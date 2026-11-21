@@ -55,12 +55,17 @@ A console pages when it is full, and how it does so is set for what is being pri
    so a screen works the same with and without one. An exact `BUTTON_*` mask is for a
    combination of buttons only.
 3. Every branch returns. One press is one action.
-4. A screen that leaves on any button tests `BUTTON_ANY`, and its text says "any button".
+4. A screen that steps on a direction - a page, a view, a scroll position - asks
+   `isJoystickRepeat()` (`Buttons.h`) after the MENU branch and ignores the action when it
+   says so. A button is reported once per press; a joystick that is held to one side is
+   reported on every pass of the main loop.
+5. A screen that leaves on any button tests `BUTTON_ANY`, and its text says "any button".
 
 In a menu, the item handler either returns a new screen, or runs one action and returns
 `nullptr`. A menu that other screens return to opens on the row it was left from
-(`Globals.getMenuItem()`), and a list of choices opens on the current one. Items are named by a private `enum Item` whose first enumerator is
-`ITEM_BACK = -1`, and a `static_assert` ties the number of labels to `ITEM_COUNT`.
+(`Globals.getMenuItem()`), and a list of choices opens on the current one. Items are named
+by a private `enum Item` whose first enumerator is `ITEM_BACK = -1`, and a `static_assert`
+ties the number of labels to `ITEM_COUNT`.
 
 ### 1.3 Class layout
 
@@ -189,7 +194,15 @@ pixels to the character, and 16 is what a 240-pixel panel shows beside the selec
 | Advanced | Oscilloscope, Signal Gen |
 
 The keyboard test has two views and its title names the one that is shown: Keyboard, Key
-Matrix. In a sentence a screen may have its full name - the Signal Generator, hardware
+Matrix. The oscilloscope has pages, and a plot that can be paused; its title says which
+page is shown and whether the plot runs: `Scope 2/6`, `Paused 2/6`. A title is set when
+what it says changes, never per frame: setting one copies it to the heap.
+
+A screen that draws its own content takes its sizes from the content area, not from the
+panel it was written on: the functions that do this are in headers without an Arduino
+dependency (`KeyGeometry.h`, `ScopeLayout.h`), with host tests for every supported
+display. Where colour alone tells two states apart, a monochrome panel gets a shape for
+each instead. In a sentence a screen may have its full name - the Signal Generator, hardware
 detection - but a text that sends the operator somewhere quotes the label: "Set DRAM > DRAM
 Size".
 

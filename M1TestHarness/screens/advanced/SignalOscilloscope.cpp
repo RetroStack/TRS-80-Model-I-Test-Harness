@@ -5,10 +5,12 @@
 #include <M1Shield.h>
 #include <Model1.h>
 
+#include "../../Buttons.h"
 #include "../../ConsoleStyle.h"
 #include "../../ControlLines.h"
 #include "../../CountOf.h"
 #include "../../LineList.h"
+#include "../../ScopeLayout.h"
 #include "../../ScreenFactory.h"
 #include "../../Texts.h"
 #include "../../globals.h"
@@ -37,9 +39,14 @@ const ControlLine SCOPE_CONTROL_LINES[] PROGMEM = {
     ControlLine::SYS_RES, ControlLine::INT_ACK, ControlLine::INT, ControlLine::TEST,
     ControlLine::WAIT};
 
-// The label of a trace. At most three characters: the overview page sets the
-// labels in columns 23 pixels apart.
-void scopeSignalLabel(uint8_t index, char* out) {
+// Room for the longest label, "RAS*", and its end.
+constexpr uint8_t SCOPE_LABEL_SIZE = 5;
+
+// The label of a trace: three characters at most, as the overview needs them
+// for its columns 23 pixels apart. With `marker`, a control line that is
+// active when it is LOW gets its asterisk, "RD*": four characters at most.
+// `out` holds SCOPE_LABEL_SIZE characters.
+void scopeSignalLabel(uint8_t index, bool marker, char* out) {
   if (index < SCOPE_DATA_FIRST) {
     LineList::numberedName('A', (uint8_t)(15 - index), out);
   } else if (index < SCOPE_CONTROL_FIRST) {
@@ -50,6 +57,9 @@ void scopeSignalLabel(uint8_t index, char* out) {
     const ControlLine line =
         (ControlLine)pgm_read_byte(&SCOPE_CONTROL_LINES[index - SCOPE_CONTROL_FIRST]);
     strcpy_P(out, (PGM_P)ControlLines::shortName(line));
+    if (marker && line != ControlLine::MUX) {  // MUX is the one line that is active HIGH
+      strcat_P(out, PSTR("*"));
+    }
   }
 }
 
@@ -59,42 +69,49 @@ SignalOscilloscope::SignalOscilloscope() : ContentScreen() {
   static_assert(SCOPE_CONTROL_FIRST + countOf(SCOPE_CONTROL_LINES) == SIGNAL_COUNT,
                 "a control line, or the unused bit, for every trace after the buses");
 
-  setTitleF(F("Oscilloscope"));
-
   // Initialize state
   _plotPosition = 0;
   _lastUpdate = 0;
   _needsFullRedraw = true;
   _isRunning = true;
   _footerStale = false;
-  _setFooter();
-
-  // Initialize paging
+  _titleStale = false;
   _currentPage = 0;
-  _totalPages =
-      1 + ((SIGNAL_COUNT + SIGNALS_PER_PAGE - 1) / SIGNALS_PER_PAGE);  // 1 overview + detail pages
+  _setFooter();
+  _setTitle();
+}
+
+// What the traces share: the height of the content area less its margin.
+// Which traces a page shows, and how high they are, follows from it
+// (ScopeLayout.h).
+uint16_t SignalOscilloscope::_plotHeight() const {
+  return (uint16_t)(_getContentHeight() - 2);
+}
+
+bool SignalOscilloscope::_onOverview() const {
+  return ScopeLayout::isOverview((uint8_t)_currentPage, _plotHeight());
+}
+
+int SignalOscilloscope::_pageCount() const {
+  return ScopeLayout::pageCount(_plotHeight());
+}
+
+uint8_t SignalOscilloscope::_labelSize() const {
+  return _onOverview() ? 1 : ScopeLayout::detailLabelSize(_plotHeight(), _getContentWidth());
+}
+
+ScopeLayout::Rows SignalOscilloscope::_rows() const {
+  return ScopeLayout::rows(_plotHeight(), (uint8_t)_getSignalsOnCurrentPage(), _onOverview());
 }
 
 SignalOscilloscope::PlotArea SignalOscilloscope::_plotArea() const {
+  const int labelWidth = ScopeLayout::labelWidth(_onOverview(), _labelSize());
   PlotArea plot;
-  plot.x = _getContentLeft() + LABEL_WIDTH;
+  plot.x = _getContentLeft() + labelWidth;
   plot.y = _getContentTop() + 2;
-  plot.width = _getContentWidth() - LABEL_WIDTH - 2;  // leave a margin
-  plot.height = _getContentHeight() - 2;
+  plot.width = _getContentWidth() - labelWidth - 2;  // leave a margin
+  plot.height = _plotHeight();
   return plot;
-}
-
-void SignalOscilloscope::_rowMetrics(int plotHeight, int& rowHeight, int& rowPitch) const {
-  const int signalsOnPage = _getSignalsOnCurrentPage();
-  if (_currentPage == 0) {
-    // First page: compact view, fit all signals exactly
-    rowHeight = plotHeight / signalsOnPage;
-    rowPitch = rowHeight;  // No extra gap, fits perfectly
-  } else {
-    // Other pages: larger view with more space
-    rowHeight = (plotHeight - 20) / signalsOnPage;
-    rowPitch = rowHeight + 2;  // Bigger gaps
-  }
 }
 
 // The footer says what LEFT does now: stop a running plot, or run a stopped
@@ -103,6 +120,19 @@ void SignalOscilloscope::_setFooter() {
   const __FlashStringHelper* buttons[] = {Hint::back(), _isRunning ? F("LT:Pause") : F("LT:Run"),
                                           F("RT:Clear"), F("UP/DN:Pg")};
   setButtonItemsF(buttons, countOf(buttons));
+}
+
+// The title says which page is shown and whether the plot runs: "Scope 2/6",
+// "Paused 2/6". A plot that is paused looks like a bus on which nothing
+// happens, and on a panel without a footer nothing else tells them apart.
+//
+// Setting a title copies it to the heap: only when the page or the state has
+// changed, never per frame.
+void SignalOscilloscope::_setTitle() {
+  char title[14];  // "Paused 10/10" and its end
+  snprintf_P(title, sizeof(title), _isRunning ? PSTR("Scope %u/%u") : PSTR("Paused %u/%u"),
+             (unsigned int)(_currentPage + 1), (unsigned int)_pageCount());
+  setTitle(title);
 }
 
 void SignalOscilloscope::loop() {
@@ -123,6 +153,14 @@ void SignalOscilloscope::loop() {
     _setFooter();
     _drawFooter();
     _footerStale = false;
+    drawn = true;
+  }
+
+  // Setting a title does not draw it.
+  if (_titleStale) {
+    _setTitle();
+    _drawHeader();
+    _titleStale = false;
     drawn = true;
   }
 
@@ -160,10 +198,14 @@ Screen* SignalOscilloscope::actionTaken(ActionTaken action, int8_t offsetX, int8
   if (action & BUTTON_MENU) {
     return makeScreen<AdvancedMenu>();
   }
+  if (isJoystickRepeat(action, _joystickRepeat)) {
+    return nullptr;  // a joystick held to one side turns a page at a time
+  }
 
   if (action & LEFT_ANY) {  // Start/Stop
     _isRunning = !_isRunning;
     _footerStale = true;  // LEFT does the opposite now
+    _titleStale = true;   // and the title says which it is
     Globals.logger.infoF(_isRunning ? F("Scope: running") : F("Scope: paused"));
     return nullptr;
   }
@@ -191,22 +233,23 @@ Screen* SignalOscilloscope::actionTaken(ActionTaken action, int8_t offsetX, int8
 // One page up (-1) or down (1), if there is one. loop() draws it.
 void SignalOscilloscope::_changePage(int step) {
   const int page = _currentPage + step;
-  if (page < 0 || page >= _totalPages) {
+  if (page < 0 || page >= _pageCount()) {
     return;
   }
   _currentPage = page;
   _needsFullRedraw = true;
+  _titleStale = true;
 
   // Which traces are shown, by the names beside them. Turning a page is not
   // an event of the run: a debug line.
 #if HARNESS_DEBUG
-  char first[4];  // a label is at most three characters
-  char last[4];
-  scopeSignalLabel((uint8_t)_getFirstSignalOnCurrentPage(), first);
+  char first[SCOPE_LABEL_SIZE];
+  char last[SCOPE_LABEL_SIZE];
+  scopeSignalLabel((uint8_t)_getFirstSignalOnCurrentPage(), false, first);
   scopeSignalLabel((uint8_t)(_getFirstSignalOnCurrentPage() + _getSignalsOnCurrentPage() - 1),
-                   last);
+                   false, last);
   LOG_DEBUG(F("Scope: page %u of %u, %s to %s"), (unsigned int)(_currentPage + 1),
-            (unsigned int)_totalPages, first, last);
+            (unsigned int)_pageCount(), first, last);
 #endif
 }
 
@@ -248,22 +291,25 @@ void SignalOscilloscope::_drawSignalColumn(int x, uint64_t stateData) {
   int signalsOnPage = _getSignalsOnCurrentPage();
   int firstSignal = _getFirstSignalOnCurrentPage();
 
-  int signalHeight, signalSpacing;
-  _rowMetrics(plot.height, signalHeight, signalSpacing);
+  const bool overview = _onOverview();
+  const ScopeLayout::Rows rows = _rows();
 
   for (int i = 0; i < signalsOnPage; i++) {
     int actualSignalIndex = firstSignal + i;
+    if (!overview && actualSignalIndex == SCOPE_PADDING) {
+      continue;  // the bit that is not used: a gap in the overview, nothing here
+    }
     bool signalValue = _extractSignalFromState(stateData, actualSignalIndex);
 
     // Calculate position for this signal on the page
-    int baseY = plot.y + (i * signalSpacing);
-    int yPos = baseY + (signalValue ? 1 : signalHeight - 2);
+    int baseY = plot.y + (i * rows.pitch);
+    int yPos = baseY + (signalValue ? 1 : rows.height - 2);
 
     // Draw thicker line when signal is high, thinner when low
     uint16_t color = _getSignalColor(actualSignalIndex);
     if (signalValue) {
       // For larger pages, draw thicker lines
-      int thickness = (_currentPage == 0) ? 2 : 3;
+      int thickness = overview ? 2 : 3;
       gfx.drawFastVLine(plotX, yPos, thickness, color);
     } else {
       // Draw single pixel for low signal
@@ -292,36 +338,46 @@ void SignalOscilloscope::_drawSignalLabels() {
   int signalsOnPage = _getSignalsOnCurrentPage();
   int firstSignal = _getFirstSignalOnCurrentPage();
 
-  int signalHeight, signalSpacing;
-  _rowMetrics(plot.height, signalHeight, signalSpacing);
+  const bool overview = _onOverview();
+  const ScopeLayout::Rows rows = _rows();
 
-  // The overview sets small labels in three staggered columns; the other
-  // pages have room for larger ones.
-  gfx.setTextSize(_currentPage == 0 ? 1 : 2);
+  // The overview sets small labels in three staggered columns. The other
+  // pages have a label per row: large where the rows are high enough and the
+  // display is wide enough, small where not.
+  const uint8_t labelSize = _labelSize();
+  gfx.setTextSize(labelSize);
 
   for (int i = 0; i < signalsOnPage; i++) {
     int actualSignalIndex = firstSignal + i;
+    if (!overview && actualSignalIndex == SCOPE_PADDING) {
+      continue;  // the bit that is not used has no row of its own to name
+    }
 
     // Calculate position for this signal on the page
-    int baseY = plot.y + (i * signalSpacing);
+    int baseY = plot.y + (i * rows.pitch);
 
     int labelX, labelY;
-    if (_currentPage == 0) {
-      // First page: 3-column staggering to prevent overlap
+    if (overview) {
+      // 3-column staggering to prevent overlap
       int column = i % 3;
       labelX = contentLeft + 2 + (column * 23);  // 23 pixels apart for 3-char labels
-      labelY = baseY + (signalHeight / 2) - 3;   // Center vertically in signal space
-    } else {
+      labelY = baseY + (rows.height / 2) - 3;    // Center vertically in signal space
+    } else if (labelSize >= 2) {
       labelX = contentLeft + 15;
-      labelY = baseY + (signalHeight / 2) - 6;  // Center for larger text
+      labelY = baseY + (rows.height / 2) - 6;  // Center for larger text
+    } else {
+      labelX = contentLeft + 2;
+      labelY = baseY + (rows.height / 2) - 3;
     }
 
     // A label has the colour of its trace.
     gfx.setTextColor(_getSignalColor(actualSignalIndex));
     gfx.setCursor(labelX, labelY);
 
-    char label[4];
-    scopeSignalLabel((uint8_t)actualSignalIndex, label);
+    // Where a row has a label to itself there is room for the asterisk of a
+    // line that is active LOW.
+    char label[SCOPE_LABEL_SIZE];
+    scopeSignalLabel((uint8_t)actualSignalIndex, !overview, label);
     gfx.print(label);
   }
 
@@ -349,22 +405,9 @@ uint16_t SignalOscilloscope::_getSignalColor(int signalIndex) const {
 }
 
 int SignalOscilloscope::_getSignalsOnCurrentPage() const {
-  if (_currentPage == 0) {
-    // First page shows all signals (overview)
-    return SIGNAL_COUNT;
-  } else {
-    // Other pages show up to SIGNALS_PER_PAGE signals
-    int startSignal = (_currentPage - 1) * SIGNALS_PER_PAGE;
-    int remainingSignals = SIGNAL_COUNT - startSignal;
-    return (remainingSignals < SIGNALS_PER_PAGE) ? remainingSignals : SIGNALS_PER_PAGE;
-  }
+  return ScopeLayout::signalsOn((uint8_t)_currentPage, _plotHeight());
 }
 
 int SignalOscilloscope::_getFirstSignalOnCurrentPage() const {
-  if (_currentPage == 0) {
-    return 0;  // First page starts at signal 0 and shows all
-  } else {
-    // Page 1 starts at signal 0, page 2 at signal 8, page 3 at signal 16, etc.
-    return (_currentPage - 1) * SIGNALS_PER_PAGE;
-  }
+  return ScopeLayout::firstSignal((uint8_t)_currentPage, _plotHeight());
 }
