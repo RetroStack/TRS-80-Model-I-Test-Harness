@@ -80,6 +80,48 @@ Results that were wrong, or said more than was measured.
   - The reset step asks to "press and release" RESET. It asked to press and hold, and then
     failed the test when the button was still held.
 
+- **Memory viewers** (ROM, DRAM, video RAM).
+  - With 48 KB of DRAM, paging down past the last page wrapped to address 0000, and paging
+    up from there did nothing. Paging stops at the last page.
+  - On displays narrower than 240 pixels every line wrapped and the dump stopped mid-page
+    for a button press, with the bus held. A line now holds as many bytes as fit: 16, 8 or
+    4, and on the narrowest panels the hex without the character column.
+  - The first line shows where the page is: `DRAM 4000-420F of 7FFF`.
+  - The ROM viewer includes socket D (`3000-33FF`), whose checksum ROM detection reports.
+  - Hex is upper case.
+- **Bus diagnostic** lists stuck lines by name: `A1, A2` used to be printed as `A1 2`, which
+  reads as A12. Control lines carry the names of the schematic, `RAS*`, `SYS_RES*`.
+- **Signal Generator** shows what is on the pin.
+  - A line's row reads `Float`, `LOW` or `HIGH`. It read "Active" where the serial log said
+    "off", and MUX, the one active-high line, needed a special case.
+  - Rows are named for the lines: `TEST*`, `RAS*`, `RD*`, `INT*` instead of "Test Signal",
+    "RAS Signal", "Read Signal", "Interrupt Signal". "Address Count" and "Data Count", which
+    set the time per step, are `Addr Step` and `Data Step`.
+  - The address patterns are shown as the 16 bits that are driven (`0x5555`), and a
+    counting bus shows where it is (`Count 0x1234`).
+  - The log is written after the pin is set, in the words of the screen:
+    `Signal Generator: RD* = LOW`.
+- **Oscilloscope** on the OLED panels: the plot stayed empty, because the display was never
+  told to show what had been drawn.
+- **Keyboard tester.**
+  - A held key stays highlighted for as long as it is held; it went dark after 500 ms.
+  - A key that is already closed when the screen opens - held, or stuck - is shown in
+    yellow, counted under the keys and named in the log. It used to look like a key nobody
+    had pressed.
+  - Both SHIFT keys of the drawing go dark again after a press; the right one stayed lit.
+  - After switching the view, the header shows the new view's name.
+  - RESET of the progress asks first: press RT twice within three seconds.
+- **Video.**
+  - Mirror: the bottom row of the Model I's screen can be scrolled into view on displays that
+    show fewer than 16 rows. Before the first read it says "Reading VRAM..." in the middle
+    of its area; on small panels its "No Content" was drawn off-screen. OLED panels are
+    updated once per pass over the screen instead of once per character.
+  - "Character Gen" switches between A and B (it stuck on B) and is still shown after
+    leaving and re-entering the menu.
+  - "Character Mode" switches from the mode the menu set last, not from a port read that
+    the library does not let settle, and logs what the port reads afterwards.
+  - The "Frame" test screen has a visible right edge in 32-character mode.
+
 ### New
 
 - Main menu entry **Bus Diagnostic** runs the boot check again on request.
@@ -97,6 +139,13 @@ Results that were wrong, or said more than was measured.
   test banners and summary, and in the Signal Generator, which also says that DRAM is not
   refreshed while its test signal is on. Selecting board revision A shows a caution first:
   that board keeps driving RAS*, CAS* and MUX while the harness holds the bus.
+
+- **The keyboard test leaves a result in the serial log:** how many of the 52 keys were
+  pressed, the keys that were not, by row, and - when they share one - the row or column to
+  check ("check address line A3").
+- **`docs/conventions.md`**: how a screen is written - where it calls its base class, that it
+  draws from `loop()`, how button input is dispatched, class layout, names, folders and
+  formatting.
 
 ### Build and repository
 
@@ -128,6 +177,21 @@ Results that were wrong, or said more than was measured.
 - `scripts/check.sh` checks the rules no compiler does: ASCII-only sources, LF line endings,
   every screen source registered for the Arduino IDE build, no machine-specific paths, one
   library pin for both build paths, and a local library checkout on that pin.
+- One implementation where there were copies. The three memory viewers are one screen; the
+  bus diagnostic and the Signal Generator share one table of the control lines and their
+  names; the Signal Generator's nine copies of every per-line function are one indexed
+  table; the keyboard tester draws from flash tables instead of rebuilding its layout in
+  RAM ten times a second; the songs are one table. Together with the fixes above: 6.7 KB
+  less flash and 980 B less static RAM than before this phase, and several hundred bytes
+  less in the screen objects.
+- The bus diagnostic's 450-line run is a list of named steps.
+- Host tests now also cover the viewer's layout and paging, the lists of stuck lines, the
+  Signal Generator's settings and guards, the keyboard tables and the key test's state, and
+  the mirror's scroll range: 152 tests.
+- Source layout: every class has one public, one protected and one private section in that
+  order, everything non-public starts with an underscore, and `screens/` has one folder per
+  main-menu entry. The sources are formatted with clang-format 19.1.7, and
+  `scripts/check.sh` and CI check that they stay formatted.
 - Line endings are LF everywhere (`.gitattributes`); three files still had CRLF.
 
 ### Removed
@@ -161,5 +225,8 @@ Results that were wrong, or said more than was measured.
   echoes the last byte written; edge pin 39 differs by board revision; `INT*`, `WAIT*` and
   `TEST*` are shared, pulled-up lines; the floppy controller's write strobe is not
   edge-qualified and repeats at `0x37FC`.
+- The video mirror's documentation described a passive check of TEST* and a demo pattern
+  that do not exist. It now says what the screen does: it takes the bus for one read of
+  video RAM when it opens and then at most twice a second, and it never writes.
 - Design documents cite code by function name instead of line number, so later edits cannot
   silently break the citations.
