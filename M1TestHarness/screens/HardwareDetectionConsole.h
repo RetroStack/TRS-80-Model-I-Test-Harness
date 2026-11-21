@@ -10,6 +10,7 @@ class HardwareDetectionConsole : public ConsoleScreen {
  public:
   HardwareDetectionConsole();
   void loop() override;
+  void close() override;
   Screen *actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) override;
 
  protected:

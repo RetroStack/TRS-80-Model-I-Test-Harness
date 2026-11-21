@@ -1,7 +1,6 @@
 #include "./HardwareDetectionConsole.h"
 
 #include <Arduino.h>
-#include <M1Shield.h>
 #include <Model1.h>
 
 #include "../AutoForward.h"
@@ -41,8 +40,7 @@ void HardwareDetectionConsole::_executeOnce() {
   setTextColor(0x07FF, 0x0000);  // Cyan
   println(F("Detecting hardware configuration..."));
 
-  // Set LED to blue to indicate detection in progress
-  M1Shield.setLEDColor(COLOR_BLUE);
+  StatusLed::working();
   Globals.logger.infoF(F("Detect: START"));
 
   // One bus takeover for both probes. Without the bus nothing is probed and
@@ -76,15 +74,15 @@ void HardwareDetectionConsole::_executeOnce() {
 
 Screen *HardwareDetectionConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
   if (action & BUTTON_ANY) {
-    Screen *next = makeScreen<MainMenu>();
-    if (next != nullptr) {
-      // Turn off LED when exiting
-      M1Shield.setLEDColor(COLOR_OFF);
-    }
-    return next;
+    return makeScreen<MainMenu>();
   }
 
   return nullptr;
+}
+
+void HardwareDetectionConsole::close() {
+  StatusLed::off();
+  ConsoleScreen::close();
 }
 
 // The probes themselves are in Detection.h, where the host tests run them

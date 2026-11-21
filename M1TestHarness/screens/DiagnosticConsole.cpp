@@ -1,7 +1,6 @@
 #include "./DiagnosticConsole.h"
 
 #include <Arduino.h>
-#include <M1Shield.h>
 #include <Model1LowLevel.h>
 
 #include "../AutoForward.h"
@@ -153,8 +152,7 @@ bool DiagnosticConsole::open() {
 }
 
 void DiagnosticConsole::close() {
-  // Turn off any indicator for now
-  M1Shield.setLEDColor(COLOR_OFF);
+  StatusLed::off();
 
   // Restart Model1 when leaving diagnostic screen (never begin(2): see
   // exitLowLevelMode()).
@@ -856,7 +854,7 @@ void DiagnosticConsole::_executeOnce() {
   println();
 
   setProgressValue(0);
-  M1Shield.setLEDColor(COLOR_BLUE);  // Indicate test starting
+  StatusLed::working();
 
   // ========== COMPREHENSIVE TEST SIGNAL VERIFICATION ==========
   setTextColor(0x07FF, 0x0000);  // Cyan
@@ -878,8 +876,8 @@ void DiagnosticConsole::_executeOnce() {
   }
 
   if (testActiveConfirms >= CONFIRM_LOOPS) {
-    M1Shield.setLEDColor(COLOR_RED);  // Critical failure
-    setTextColor(0xF800, 0x0000);     // Red
+    StatusLed::show(TestOutcome::FAIL);
+    setTextColor(0xF800, 0x0000);  // Red
     println(F(" FAILED"));
     println(F("ABORTED: TEST* reads LOW"));
     println(F("before the harness drives it."));
@@ -935,8 +933,8 @@ void DiagnosticConsole::_executeOnce() {
   }
 
   if (!testActivated) {
-    M1Shield.setLEDColor(COLOR_RED);  // Critical failure
-    setTextColor(0xF800, 0x0000);     // Red
+    StatusLed::show(TestOutcome::FAIL);
+    setTextColor(0xF800, 0x0000);  // Red
     println(F(" FAILED"));
     println(F("ABORTED: the TEST* pin does"));
     println(F("not read LOW when driven LOW."));
@@ -958,26 +956,22 @@ void DiagnosticConsole::_executeOnce() {
   }
   println(F(" OK (pin LOW)"));
   setProgressValue(5);
-  M1Shield.setLEDColor(COLOR_CYAN);  // Test in progress
 
   setTextColor(0x07FF, 0x0000);  // Cyan
   print(F("Testing data bus..."));
-  setProgressValue(10);                 // Starting data bus test
-  M1Shield.setLEDColor(COLOR_MAGENTA);  // Switch to magenta for data bus
+  setProgressValue(10);  // Starting data bus test
   auto dataResult = verifyDataBus();
   println(F(" done"));
   setProgressValue(25);
 
   print(F("Testing address bus..."));
-  setProgressValue(30);              // Starting address bus test
-  M1Shield.setLEDColor(COLOR_CYAN);  // Switch to cyan for address bus
+  setProgressValue(30);  // Starting address bus test
   auto addrResult = verifyAddressBus();
   println(F(" done"));
   setProgressValue(45);
 
   print(F("Testing control signals..."));
-  setProgressValue(50);                 // Starting control signal test
-  M1Shield.setLEDColor(COLOR_MAGENTA);  // Switch to magenta for control signals
+  setProgressValue(50);  // Starting control signal test
   auto controlResult = verifyControlBus();
   println(F(" done"));
   setProgressValue(65);
@@ -1065,8 +1059,8 @@ void DiagnosticConsole::_executeOnce() {
   // println(F("completed successfully."));
 
   print(F("Testing reset button..."));
-  setProgressValue(87);                // Starting reset button test
-  M1Shield.setLEDColor(COLOR_YELLOW);  // Switch to yellow for reset test
+  setProgressValue(87);    // Starting reset button test
+  StatusLed::attention();  // the operator is asked to press RESET
   auto resetResult = verifyResetButton();
   println();
 

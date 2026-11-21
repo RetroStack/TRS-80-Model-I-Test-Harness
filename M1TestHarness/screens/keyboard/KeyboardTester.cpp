@@ -6,6 +6,7 @@
 #include <M1Shield.h>
 
 #include "../../ScreenFactory.h"
+#include "../../StatusLed.h"
 #include "../../globals.h"
 #include "../MainMenu.h"
 
@@ -90,6 +91,10 @@ bool KeyboardTester::open() {
 void KeyboardTester::close() {
   // Deactivate test signal when screen is closed
   _bus.release();
+
+  // The LED follows the keys while this screen is open; it does not carry
+  // over into the menu.
+  StatusLed::off();
 
   // Call parent implementation
   ContentScreen::close();

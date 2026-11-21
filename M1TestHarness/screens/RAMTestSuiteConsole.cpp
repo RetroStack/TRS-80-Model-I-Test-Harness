@@ -1,7 +1,6 @@
 #include "./RAMTestSuiteConsole.h"
 
 #include <Arduino.h>
-#include <M1Shield.h>
 #include <Model1.h>
 
 #include "../BusScope.h"
@@ -44,7 +43,7 @@ RAMTestSuiteConsole::RAMTestSuiteConsole() : ConsoleScreen() {
 
 void RAMTestSuiteConsole::close() {
   // Turn off LED indicator when leaving the screen
-  M1Shield.setLEDColor(COLOR_OFF);
+  StatusLed::off();
 
   // Call parent implementation
   ConsoleScreen::close();
@@ -282,8 +281,8 @@ void RAMTestSuiteConsole::runAndEvaluate(uint16_t start, uint32_t requestedLengt
     println(busRefusedText());
     return;
   }
-  M1Shield.setLEDColor(COLOR_BLUE);  // Initialize test suite
-  setTextColor(0xFFFF, 0x0000);      // White
+  StatusLed::working();
+  setTextColor(0xFFFF, 0x0000);  // White
 
   // The per-bit totals are kept per bank in _bankTotals, filled in as the
   // algorithms report each wrong byte. Only the overall count is added up here.
@@ -291,39 +290,39 @@ void RAMTestSuiteConsole::runAndEvaluate(uint16_t start, uint32_t requestedLengt
   auto add = [&](const TestResult &result) { totalErrorsOverall += result.totalErrors; };
 
   setProgressValue(5);
-  M1Shield.setLEDColor(COLOR_CYAN);  // Basic write tests
+  // Basic write tests
   add(runRepeatedWriteTest(start, length, true));
 
   setProgressValue(10);
   add(runRepeatedWriteTest(start, length, false));
 
   setProgressValue(15);
-  M1Shield.setLEDColor(COLOR_MAGENTA);  // Read tests
+  // Read tests
   add(runRepeatedReadTest(start, length, true));
 
   setProgressValue(20);
   add(runRepeatedReadTest(start, length, false));
 
   setProgressValue(25);
-  M1Shield.setLEDColor(COLOR_CYAN);  // Pattern tests
+  // Pattern tests
   add(runCheckerboardTest(start, length, true));
 
   setProgressValue(30);
   add(runCheckerboardTest(start, length, false));
 
   setProgressValue(35);
-  M1Shield.setLEDColor(COLOR_MAGENTA);  // Walking bit tests
+  // Walking bit tests
   add(runWalkingOnesTest(start, length));
 
   setProgressValue(40);
   add(runWalkingZerosTest(start, length));
 
   setProgressValue(45);
-  M1Shield.setLEDColor(COLOR_CYAN);  // March tests (algorithmic)
+  // March tests (algorithmic)
   add(runMarchCTest(start, length));
 
   setProgressValue(50);
-  M1Shield.setLEDColor(COLOR_MAGENTA);  // Moving inversion tests
+  // Moving inversion tests
   add(runMovingInversionTest(start, length, 0x00));
 
   setProgressValue(55);
@@ -337,28 +336,28 @@ void RAMTestSuiteConsole::runAndEvaluate(uint16_t start, uint32_t requestedLengt
   add(runMovingInversionTest(start, length, 0xAA));
 
   setProgressValue(65);
-  M1Shield.setLEDColor(COLOR_CYAN);  // Advanced march tests
+  // Advanced march tests
   add(runMarchSSTest(start, length));
 
   setProgressValue(70);
   add(runMarchLATest(start, length));
 
   setProgressValue(75);
-  M1Shield.setLEDColor(COLOR_MAGENTA);  // Destructive/stress tests
+  // Destructive/stress tests
   add(runReadDestructiveTest(start, length, 0xAA, 5));
 
   setProgressValue(80);
   add(runReadDestructiveTest(start, length, 0x55, 5));
 
   setProgressValue(85);
-  M1Shield.setLEDColor(COLOR_CYAN);  // Address uniqueness tests
+  // Address uniqueness tests
   add(runAddressUniquenessTest(start, length, 0x55));
 
   setProgressValue(90);
   add(runAddressUniquenessTest(start, length, 0xAA));
 
   setProgressValue(95);
-  M1Shield.setLEDColor(COLOR_MAGENTA);  // Final retention test
+  // Final retention test
   add(runRetentionTest(start, length, 0xFF, 1000, 5));
 
   setProgressValue(100);

@@ -9,6 +9,7 @@
 
 #include "./BusScope.h"
 #include "./ScreenFactory.h"
+#include "./StatusLed.h"
 #include "./globals.h"
 #include "./screens/WelcomeConsole.h"
 
@@ -102,7 +103,7 @@ void setup() {
   if (first == nullptr) {
     // Nothing can be shown. The failure is already on the serial port;
     // the LED is the only other way to say so.
-    M1Shield.setLEDColor(COLOR_RED);
+    StatusLed::show(TestOutcome::FAIL);
     return;
   }
   M1Shield.setScreen(first);
