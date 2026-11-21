@@ -140,33 +140,47 @@ inline Step inputLatch(bool setWhenQuiet, bool setAfterPulses, bool setAfterClea
 // The run
 // ---------------------------------------------------------------------------
 
-// The verdict over all steps. A step that failed fails the run. When some
-// steps got no answer and others passed, the cable is there and what did not
-// answer is a fault. When nothing that was judged got an answer, nothing has
-// been shown: the cable is not plugged in, or the Model I is off.
-inline TestOutcome overall(const Step* steps, uint8_t count) {
-  uint8_t passed = 0;
-  uint8_t failed = 0;
-  uint8_t noAnswer = 0;
+// Whether anything came back through the cable: one of the three loops gave
+// an answer, right or wrong.
+inline bool anyLoopAnswered(Step relayStep, Step outputStep, Step inputStep) {
+  return relayStep != Step::NO_ANSWER || outputStep != Step::NO_ANSWER ||
+         inputStep != Step::NO_ANSWER;
+}
+
+// A step that measures through a loop - a pattern through the closed relay,
+// the output over a second - can only do so when that loop works.
+inline bool canBuildOn(Step loop) {
+  return loop == Step::PASS;
+}
+
+// What such a step says when it cannot run. Its loop did not answer: neither
+// did the step. Its loop failed: the step judged nothing.
+inline Step withoutLoop(Step loop) {
+  return loop == Step::NO_ANSWER ? Step::NO_ANSWER : Step::NO_CHECK;
+}
+
+// The verdict over all steps.
+// - A step that failed fails the run.
+// - When nothing came back through the cable, nothing has been shown: the
+//   cable is not plugged in, or the Model I is off. That is not three faults.
+// - When something did, a step without an answer is a fault of what it tests.
+inline TestOutcome overall(const Step* steps, uint8_t count, bool cableAnswers) {
+  bool noAnswer = false;
   for (uint8_t i = 0; i < count; i++) {
-    switch (steps[i]) {
-      case Step::PASS:
-        passed++;
-        break;
-      case Step::FAIL:
-        failed++;
-        break;
-      case Step::NO_ANSWER:
-        noAnswer++;
-        break;
-      case Step::NO_CHECK:
-        break;
+    if (steps[i] == Step::FAIL) {
+      return TestOutcome::FAIL;
     }
+    noAnswer = noAnswer || steps[i] == Step::NO_ANSWER;
   }
-  if (failed > 0 || (noAnswer > 0 && passed > 0)) {
-    return TestOutcome::FAIL;
+  if (!cableAnswers) {
+    return TestOutcome::INCONCLUSIVE;
   }
-  return passed > 0 ? TestOutcome::PASS : TestOutcome::INCONCLUSIVE;
+  return noAnswer ? TestOutcome::FAIL : TestOutcome::PASS;
+}
+
+// A reading as the voltage it stands for, in millivolts.
+inline uint16_t toMillivolts(uint16_t counts) {
+  return (uint16_t)(((uint32_t)counts * 5000UL) / 1023UL);
 }
 
 }  // namespace CassetteChecks

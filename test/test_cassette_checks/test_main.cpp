@@ -141,31 +141,58 @@ void test_the_bits_of_a_pattern_that_came_back_wrong() {
 
 void test_a_run_in_which_every_judged_step_passed_is_a_pass() {
   const Step steps[] = {Step::PASS, Step::NO_CHECK, Step::PASS, Step::PASS, Step::NO_CHECK};
-  TEST_ASSERT_TRUE(TestOutcome::PASS == CassetteChecks::overall(steps, 5));
+  TEST_ASSERT_TRUE(TestOutcome::PASS == CassetteChecks::overall(steps, 5, true));
 }
 
 void test_one_failed_step_fails_the_run() {
   const Step steps[] = {Step::PASS, Step::NO_CHECK, Step::FAIL, Step::PASS};
-  TEST_ASSERT_TRUE(TestOutcome::FAIL == CassetteChecks::overall(steps, 4));
+  TEST_ASSERT_TRUE(TestOutcome::FAIL == CassetteChecks::overall(steps, 4, true));
+  // Also when nothing came back through the cable: a contact that reads LOW
+  // with nothing connected is a finding whatever else is missing.
+  const Step local[] = {Step::NO_ANSWER, Step::FAIL, Step::NO_ANSWER, Step::NO_ANSWER};
+  TEST_ASSERT_TRUE(TestOutcome::FAIL == CassetteChecks::overall(local, 4, false));
 }
 
 void test_a_run_in_which_nothing_answered_is_inconclusive() {
-  // No cable, or the Model I is off: that is not three faults.
-  const Step steps[] = {Step::NO_ANSWER, Step::NO_CHECK, Step::NO_ANSWER, Step::NO_ANSWER};
-  TEST_ASSERT_TRUE(TestOutcome::INCONCLUSIVE == CassetteChecks::overall(steps, 4));
+  // No cable, or the Model I is off: that is not three faults. The step that
+  // only looks at the shield's own pins passes, and changes nothing.
+  const Step steps[] = {Step::NO_ANSWER, Step::PASS, Step::NO_ANSWER, Step::NO_ANSWER};
+  TEST_ASSERT_TRUE(TestOutcome::INCONCLUSIVE == CassetteChecks::overall(steps, 4, false));
 }
 
 void test_when_one_part_answers_a_part_that_does_not_is_a_fault() {
   // The cable is there, since the output answered: a relay that never closes
   // is then a finding about the relay.
   const Step steps[] = {Step::NO_ANSWER, Step::NO_CHECK, Step::PASS, Step::PASS};
-  TEST_ASSERT_TRUE(TestOutcome::FAIL == CassetteChecks::overall(steps, 4));
+  TEST_ASSERT_TRUE(TestOutcome::FAIL == CassetteChecks::overall(steps, 4, true));
 }
 
-void test_a_run_without_a_judged_step_is_inconclusive() {
-  const Step none[] = {Step::NO_CHECK, Step::NO_CHECK};
-  TEST_ASSERT_TRUE(TestOutcome::INCONCLUSIVE == CassetteChecks::overall(none, 2));
-  TEST_ASSERT_TRUE(TestOutcome::INCONCLUSIVE == CassetteChecks::overall(none, 0));
+void test_whether_anything_came_back_through_the_cable() {
+  TEST_ASSERT_FALSE(
+      CassetteChecks::anyLoopAnswered(Step::NO_ANSWER, Step::NO_ANSWER, Step::NO_ANSWER));
+  TEST_ASSERT_TRUE(CassetteChecks::anyLoopAnswered(Step::PASS, Step::NO_ANSWER, Step::NO_ANSWER));
+  // A loop that answered wrongly has answered.
+  TEST_ASSERT_TRUE(CassetteChecks::anyLoopAnswered(Step::NO_ANSWER, Step::FAIL, Step::NO_ANSWER));
+  TEST_ASSERT_TRUE(CassetteChecks::anyLoopAnswered(Step::NO_ANSWER, Step::NO_ANSWER, Step::PASS));
+}
+
+void test_a_step_that_builds_on_a_loop_follows_that_loop() {
+  // The loop works: the step runs.
+  TEST_ASSERT_TRUE(CassetteChecks::canBuildOn(Step::PASS));
+  // The loop did not answer: neither can the step, and it says the same.
+  TEST_ASSERT_FALSE(CassetteChecks::canBuildOn(Step::NO_ANSWER));
+  assertStep(Step::NO_ANSWER, CassetteChecks::withoutLoop(Step::NO_ANSWER));
+  // The loop failed: the step has nothing to stand on and judges nothing. The
+  // run has failed already.
+  TEST_ASSERT_FALSE(CassetteChecks::canBuildOn(Step::FAIL));
+  assertStep(Step::NO_CHECK, CassetteChecks::withoutLoop(Step::FAIL));
+}
+
+void test_counts_as_millivolts() {
+  TEST_ASSERT_EQUAL_UINT16(0, CassetteChecks::toMillivolts(0));
+  TEST_ASSERT_EQUAL_UINT16(459, CassetteChecks::toMillivolts(94));   // the level at rest
+  TEST_ASSERT_EQUAL_UINT16(850, CassetteChecks::toMillivolts(174));  // the high level
+  TEST_ASSERT_EQUAL_UINT16(5000, CassetteChecks::toMillivolts(1023));
 }
 
 int main(int, char**) {
@@ -187,6 +214,8 @@ int main(int, char**) {
   RUN_TEST(test_one_failed_step_fails_the_run);
   RUN_TEST(test_a_run_in_which_nothing_answered_is_inconclusive);
   RUN_TEST(test_when_one_part_answers_a_part_that_does_not_is_a_fault);
-  RUN_TEST(test_a_run_without_a_judged_step_is_inconclusive);
+  RUN_TEST(test_whether_anything_came_back_through_the_cable);
+  RUN_TEST(test_a_step_that_builds_on_a_loop_follows_that_loop);
+  RUN_TEST(test_counts_as_millivolts);
   return UNITY_END();
 }
