@@ -12,9 +12,28 @@
 #include "./HardwareDetectionConsole.h"
 #include "./MainMenu.h"
 
+// After a pin changes direction or level, before it is read (ms). Far longer
+// than a TTL line needs; it covers the shield's and the cable's capacitance.
 constexpr uint16_t SETTLE_DELAY = 10;
+
+// A stuck verdict is confirmed with CONFIRM_LOOPS samples, CONFIRM_DELAY ms
+// apart: 200 ms in all, long enough for a line that merely floats to show
+// both levels.
 constexpr uint16_t CONFIRM_DELAY = 1;
 constexpr uint16_t CONFIRM_LOOPS = 200;
+
+// How many of the CONFIRM_LOOPS samples must read LOW for the TEST* pin to
+// count as driven LOW: nine in ten. The pin is the harness's own output, so a
+// healthy one gives all of them; the margin is kept from the original check.
+constexpr uint16_t TEST_ACTIVE_SAMPLES = CONFIRM_LOOPS / 10 * 9;
+static_assert(TEST_ACTIVE_SAMPLES == 180, "nine in ten of the confirmation samples");
+
+// How long the reset-button test waits at each of its three steps: for a
+// button that is already down to be let go, for the press, and for the
+// release. The texts of this file that name the time say "5 seconds" and
+// "5 s"; change them together with this value.
+constexpr unsigned long RESET_WAIT_MS = 5000;
+static_assert(RESET_WAIT_MS == 5000, "the reset-button texts say 5 seconds");
 
 // How long a line is driven for one sample of the stuck-low test. A healthy
 // line follows the pin within nanoseconds; this is generous.
@@ -724,11 +743,11 @@ ResetButtonTestResult DiagnosticConsole::verifyResetButton() {
     println(F("Please release the reset button..."));
     println();
 
-    // Wait up to 5 seconds for user to release button
+    // Wait for the user to release the button
     unsigned long releaseStartTime = millis();
     bool buttonReleased = false;
 
-    while ((millis() - releaseStartTime) < 5000) {  // 5 second timeout
+    while ((millis() - releaseStartTime) < RESET_WAIT_MS) {
       if (Model1LowLevel::readSYS_RES() == HIGH) {
         setInk(*this, Ink::PASS);
         println(F("Reset button released. Continuing..."));
@@ -762,13 +781,13 @@ ResetButtonTestResult DiagnosticConsole::verifyResetButton() {
   println(F("Waiting for reset button press"));
   
   // Use notification instead of manual println for timeout message
-  notifyF(F("timeout in 5 seconds"), 5000);
+  notifyF(F("timeout in 5 seconds"), RESET_WAIT_MS);
 
-  // Wait up to 5 seconds for button press
+  // Wait for the button press
   unsigned long startTime = millis();
   bool buttonDetected = false;
 
-  while ((millis() - startTime) < 5000) {  // 5 second timeout
+  while ((millis() - startTime) < RESET_WAIT_MS) {
     bool currentState = Model1LowLevel::readSYS_RES();
 
     if (currentState == LOW) {
@@ -793,7 +812,7 @@ ResetButtonTestResult DiagnosticConsole::verifyResetButton() {
       // Wait for button release (signal goes back HIGH)
       unsigned long releaseStartTime = millis();
       bool released = false;
-      while ((millis() - releaseStartTime) < 5000) {  // 5 second timeout for release
+      while ((millis() - releaseStartTime) < RESET_WAIT_MS) {
         if (Model1LowLevel::readSYS_RES() == HIGH) {
           setInk(*this, Ink::PASS);
           println(F("Reset button released."));
@@ -929,7 +948,7 @@ void DiagnosticConsole::_executeOnce() {
     }
   }
 
-  if (activationConfirms >= (CONFIRM_LOOPS * 0.9)) {
+  if (activationConfirms >= TEST_ACTIVE_SAMPLES) {
     testActivated = true;
   }
 
@@ -1398,7 +1417,7 @@ void DiagnosticConsole::_executeOnce() {
   }
 
   // Use notification instead of manual println for auto-forward message
-  notifyF(F("Auto-forward in 5 seconds"), BOOT_AUTO_FORWARD_MS);
+  notifyF(autoForwardNotice(), BOOT_AUTO_FORWARD_MS);
   _autoForward.arm(millis(), BOOT_AUTO_FORWARD_MS);
 }
 

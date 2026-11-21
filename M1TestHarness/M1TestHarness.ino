@@ -96,7 +96,7 @@ void setup() {
 
   // Show logo
   drawLogo(displayProvider.getGFX(), displayProvider.width(), displayProvider.height());
-  delay(5000);
+  delay(5000);  // the logo stays for five seconds
 
   // Start with the welcome console
   Screen* first = makeScreen<WelcomeConsole>();

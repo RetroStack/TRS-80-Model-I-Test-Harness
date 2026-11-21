@@ -12,9 +12,9 @@
 #include "../../globals.h"
 #include "../MainMenu.h"
 
-#define HIGHLIGHT_DURATION 500
-#define CHECK_DELAY 100
-#define KEY_LABEL_LEN 4  // longest label is "ENT"/"CLR"/"BRK" plus terminator
+constexpr uint16_t KEY_HIGHLIGHT_MS = 500;  // how long a key stays highlighted after a press
+constexpr uint16_t KEY_POLL_MS = 100;       // how often the key matrix is read
+constexpr uint8_t KEY_LABEL_LEN = 4;        // longest label is "ENT"/"CLR"/"BRK" plus terminator
 
 // Matrix key labels, indexed [row][col]. Empty entries are positions with no
 // physical key. Stored flat in PROGMEM: as a RAM `static const char *[8][8]`
@@ -104,8 +104,8 @@ void KeyboardTester::close() {
 void KeyboardTester::loop() {
   unsigned long currentTime = millis();
 
-  // Update keyboard status every CHECK_DELAY ms for responsive key detection
-  if (_bus.held() && currentTime - _lastUpdate > CHECK_DELAY) {
+  // Update keyboard status every KEY_POLL_MS ms for responsive key detection
+  if (_bus.held() && currentTime - _lastUpdate > KEY_POLL_MS) {
     _lastUpdate = currentTime;
     displayKeyboardStatus();  // Update status display and track key presses
   }
@@ -143,7 +143,7 @@ void KeyboardTester::displayKeyboardStatus() {
         anyPressed = true;
         _keyHighlightTime[row][col] = currentTime;
       } else {
-        if (currentTime - _keyHighlightTime[row][col] > HIGHLIGHT_DURATION) {
+        if (currentTime - _keyHighlightTime[row][col] > KEY_HIGHLIGHT_MS) {
           _keyHighlightTime[row][col] = 0;
         }
       }
@@ -315,7 +315,8 @@ void KeyboardTester::calculateGraphicalLayout(int &startX, int &startY, int &key
   uint16_t contentHeight = _getContentHeight();
 
   // Define key dimensions and spacing - sized to fit in available space
-  // Available width: 318px, need to fit 14 keys max
+  // The layout assumes a content width of at least 318 px (14 keys in the
+  // longest row); on a narrower display the keyboard is clipped.
   keyWidth = 20;
   keyHeight = 18;
   const int keySpacing = 2;
@@ -352,7 +353,7 @@ void KeyboardTester::drawKeyboardRow(const char *keys[], int keyCount, int keyMa
 
       if (_keyHighlightTime[matrixByte][matrixBit] != 0) {
         isHighlighted =
-            (currentTime - _keyHighlightTime[matrixByte][matrixBit] < HIGHLIGHT_DURATION);
+            (currentTime - _keyHighlightTime[matrixByte][matrixBit] < KEY_HIGHLIGHT_MS);
         if (!isHighlighted) {
           _keyHighlightTime[matrixByte][matrixBit] = 0;
         }
@@ -384,7 +385,7 @@ void KeyboardTester::updateKeyboardRow(const char *keys[], int keyCount, int key
 
       if (_keyHighlightTime[matrixByte][matrixBit] != 0) {
         isHighlighted =
-            (currentTime - _keyHighlightTime[matrixByte][matrixBit] < HIGHLIGHT_DURATION);
+            (currentTime - _keyHighlightTime[matrixByte][matrixBit] < KEY_HIGHLIGHT_MS);
         if (!isHighlighted) {
           _keyHighlightTime[matrixByte][matrixBit] = 0;
           highlightChanged = true;
@@ -478,7 +479,7 @@ void KeyboardTester::processMatrixView(bool fullDraw) {
         bool isHighlighted = false;
 
         if (_keyHighlightTime[row][col] != 0) {
-          isHighlighted = (currentTime - _keyHighlightTime[row][col] < HIGHLIGHT_DURATION);
+          isHighlighted = (currentTime - _keyHighlightTime[row][col] < KEY_HIGHLIGHT_MS);
           if (!isHighlighted) {
             _keyHighlightTime[row][col] = 0;
           }
@@ -500,7 +501,7 @@ void KeyboardTester::processMatrixView(bool fullDraw) {
         bool isHighlighted = false;
 
         if (_keyHighlightTime[row][col] != 0) {
-          isHighlighted = (currentTime - _keyHighlightTime[row][col] < HIGHLIGHT_DURATION);
+          isHighlighted = (currentTime - _keyHighlightTime[row][col] < KEY_HIGHLIGHT_MS);
           if (!isHighlighted) {
             _keyHighlightTime[row][col] = 0;
             highlightChanged = true;

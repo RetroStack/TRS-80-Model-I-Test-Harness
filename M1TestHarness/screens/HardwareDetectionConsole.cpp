@@ -69,7 +69,7 @@ void HardwareDetectionConsole::_executeOnce() {
   println();
 
   // Use notification instead of manual println for auto-forward message
-  notifyF(F("Auto-forward in 5 seconds"), BOOT_AUTO_FORWARD_MS);
+  notifyF(autoForwardNotice(), BOOT_AUTO_FORWARD_MS);
   _autoForward.arm(millis(), BOOT_AUTO_FORWARD_MS);
 }
 

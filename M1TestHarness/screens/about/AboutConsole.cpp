@@ -8,7 +8,8 @@
 
 namespace {
 
-constexpr uint16_t MEGA_SRAM_BYTES = 8192;  // ATmega2560
+// The processor's SRAM, from its own header: 8192 bytes on the ATmega2560.
+constexpr uint16_t MEGA_SRAM_BYTES = RAMEND - RAMSTART + 1;
 
 }  // namespace
 

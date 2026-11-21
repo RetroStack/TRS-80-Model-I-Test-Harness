@@ -1,5 +1,7 @@
 #include "./globals.h"
 
+#include "./AutoForward.h"
+
 #include "./BusScope.h"
 #include "./ScreenFactory.h"
 
@@ -18,6 +20,12 @@ void reportScreenAllocationFailure() {
 // See BusScope.h.
 void reportBusRefused(const __FlashStringHelper* who) {
   Globals.logger.errF(F("%S: TEST* already asserted - bus not acquired"), who);
+}
+
+// See AutoForward.h. The text names the duration, so the two are tied here.
+static_assert(BOOT_AUTO_FORWARD_MS == 5000, "the auto-forward notice says 5 seconds");
+const __FlashStringHelper* autoForwardNotice() {
+  return F("Auto-forward in 5 seconds");
 }
 
 const __FlashStringHelper* powerCycleNotice() {

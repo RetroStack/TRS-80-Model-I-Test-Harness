@@ -6,9 +6,9 @@
 // - Palette: 16 x uint16_t (RGB565)
 // - Data: RLE stream of bytes: [ (len-1)<<4 | colorIndex ] where len in [1..16]
 
-#define RETRO_RLE_WIDTH 64
-#define RETRO_RLE_HEIGHT 64
-#define RETRO_RLE_PALETTE_SIZE 16
+constexpr uint8_t RETRO_RLE_WIDTH = 64;
+constexpr uint8_t RETRO_RLE_HEIGHT = 64;
+constexpr uint8_t RETRO_RLE_PALETTE_SIZE = 16;
 
 const uint16_t retro_stack_64x64_rle_palette[RETRO_RLE_PALETTE_SIZE] PROGMEM = {
     0xB69C, 0x8D17, 0x9A93, 0x5A92, 0x2AD2, 0xD132, 0x7970, 0x294C,

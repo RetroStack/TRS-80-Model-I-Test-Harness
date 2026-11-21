@@ -298,9 +298,17 @@ Arduino IDE compiles every source file in the sketch folder on its own, so such 
 
 `scripts/check.sh` checks both halves of this rule.
 
-Because the IDE merges translation units, file-scope names (statics, macros) must also be
-globally unique across all screens. Prefer an anonymous namespace for screen-local
-helpers.
+Because the IDE merges translation units, a file-scope name is visible to every screen
+source compiled after it. Two consequences:
+
+- **File-scope names must be unique across all screens.** An anonymous namespace does not
+  help: in one translation unit all anonymous namespaces are the same namespace. Give a
+  file-local name a prefix that says whose it is (`TERM_COLS`, `KEY_POLL_MS`,
+  `SIGGEN_CONFIRM_WINDOW_MS`).
+- **No constant is a macro.** A `#define` in one screen stays defined for every screen after
+  it and rewrites their text without a word; use `constexpr`. A macro that cannot be a
+  constant, because it builds an initialiser list, is `#undef`ed at the end of its file
+  (`CassetteSongData.cpp`).
 
 ## 12. The two cassette APIs are electrically disjoint
 

@@ -31,12 +31,12 @@ constexpr uint16_t TERMINAL_PADDING = 3;
 // Character Display Constants
 // ============================================================================
 
-#define CHAR_FULL_HEIGHT 12  // Full vertical space allocated to each character including padding
-#define CHAR_HEIGHT 8        // Actual height of character bitmap data in pixels
-#define CHAR_WIDTH 6         // Width of each character in pixels
-#define CHAR_START_BIT 2     // Bit shift applied when rendering character pixels
-#define CHAR_COUNT 128       // Number of ASCII characters in each font set
-#define CHAR_FONTS 2         // Number of available font sets
+constexpr uint8_t TERM_CHAR_FULL_HEIGHT = 12;  // vertical space per character, with padding (px)
+constexpr uint8_t TERM_CHAR_HEIGHT = 8;        // height of the character bitmap (px)
+constexpr uint8_t TERM_CHAR_WIDTH = 6;         // width of a character (px)
+constexpr uint8_t TERM_CHAR_START_BIT = 2;     // bit shift applied when rendering character pixels
+constexpr uint8_t TERM_CHAR_COUNT = 128;       // characters in each font set
+constexpr uint8_t TERM_CHAR_FONTS = 2;         // font sets
 
 // ============================================================================
 // TRS-80 Character Font Data
@@ -65,7 +65,8 @@ constexpr uint16_t TERMINAL_PADDING = 3;
  *
  * @note Total size: 2 fonts x 128 chars x 8 bytes = 2,048 bytes in PROGMEM
  */
-static const unsigned char PROGMEM characters[CHAR_FONTS][CHAR_COUNT][CHAR_HEIGHT] = {
+static const unsigned char PROGMEM
+    characters[TERM_CHAR_FONTS][TERM_CHAR_COUNT][TERM_CHAR_HEIGHT] = {
     {{14, 17, 1, 13, 21, 21, 14, 0},  {4, 10, 17, 17, 31, 17, 17, 0},
      {30, 9, 9, 14, 9, 9, 30, 0},     {14, 17, 16, 16, 16, 17, 14, 0},
      {30, 9, 9, 9, 9, 9, 30, 0},      {31, 16, 16, 28, 16, 16, 31, 0},
@@ -201,16 +202,15 @@ static const unsigned char PROGMEM characters[CHAR_FONTS][CHAR_COUNT][CHAR_HEIGH
 // TRS-80 Graphics Character Constants
 // ============================================================================
 
-#define GRAPHICS_HEIGHT 3  // Height in scanlines for base graphics character patterns
-#define GRAPHICS_HEIGHT_REPEAT \
-  4                           // Repetition factor for graphics scanlines to fill character height
-#define GRAPHICS_START_BIT 2  // Bit shift applied when rendering graphics characters
-#define TERM_COLS 64          // Terminal display dimensions - columns
-#define TERM_ROWS 16          // Terminal display dimensions - rows
+constexpr uint8_t TERM_GRAPHICS_HEIGHT = 3;         // scanlines in a graphics character pattern
+constexpr uint8_t TERM_GRAPHICS_HEIGHT_REPEAT = 4;  // each scanline is repeated to fill the height
+constexpr uint8_t TERM_GRAPHICS_START_BIT = 2;      // bit shift applied when rendering graphics
+constexpr uint8_t TERM_COLS = 64;              // the Model I's screen, in characters
+constexpr uint8_t TERM_ROWS = 16;
 
 // Minimum time between two loads of the Model I's video memory. Each load is
 // a bus takeover.
-#define MODEL1_RELOAD_INTERVAL_MS 500
+constexpr uint16_t TERM_RELOAD_INTERVAL_MS = 500;
 
 // ============================================================================
 // TRS-80 Graphics Character Data
@@ -237,7 +237,7 @@ static const unsigned char PROGMEM characters[CHAR_FONTS][CHAR_COUNT][CHAR_HEIGH
  *
  * @note Total size: 64 chars x 3 bytes = 192 bytes in PROGMEM
  */
-static const unsigned char PROGMEM graphics[][GRAPHICS_HEIGHT] = {
+static const unsigned char PROGMEM graphics[][TERM_GRAPHICS_HEIGHT] = {
     {0, 0, 0},   {56, 0, 0},   {7, 0, 0},   {63, 0, 0},
 
     {0, 56, 0},  {56, 56, 0},  {7, 56, 0},  {63, 56, 0},
@@ -310,7 +310,7 @@ M1Terminal::M1Terminal() : ContentScreen() {
   _model1Loaded = false;  // Model1 content not yet loaded
   _busRefused = false;
   // One interval in the past, so that the first load is not delayed.
-  _model1VideoLoadTime = millis() - MODEL1_RELOAD_INTERVAL_MS;
+  _model1VideoLoadTime = millis() - TERM_RELOAD_INTERVAL_MS;
   _redrawIndex = NO_REDRAW;
 
   // Set initial content area (uninitialized)
@@ -347,7 +347,7 @@ M1Terminal::M1Terminal() : ContentScreen() {
  * - **graphicY**: Base scanline within 3-line graphics pattern (0-2)
  *
  * ## Pixel Format
- * The returned byte represents 6 pixels shifted left by CHAR_START_BIT:
+ * The returned byte represents 6 pixels shifted left by TERM_CHAR_START_BIT:
  * ```
  * Bit 7: Leftmost pixel  (after shift)
  * Bit 6: Pixel 1
@@ -362,7 +362,7 @@ M1Terminal::M1Terminal() : ContentScreen() {
  * @param graphicIndex Graphics character index (charIndex % 64) for graphics lookup
  * @param charY Vertical scanline position within character height (0-7)
  * @param graphicY Vertical position within graphics base pattern (0-2)
- * @return 8-bit pixel pattern with 6 pixels shifted left by CHAR_START_BIT
+ * @return 8-bit pixel pattern with 6 pixels shifted left by TERM_CHAR_START_BIT
  *
  * @note Character data is read from PROGMEM using pgm_read_byte()
  * @note Returns 0 for scanlines beyond character height, meaning no pixel to be drawn
@@ -371,16 +371,16 @@ uint8_t M1Terminal::_getPixelLine(uint8_t charIndex, uint8_t graphicIndex, uint8
                                   uint8_t graphicY) {
   if (charIndex < 128) {
     // ASCII character: use font bitmap data
-    if (charY < CHAR_HEIGHT) {
+    if (charY < TERM_CHAR_HEIGHT) {
       // Read character scanline from PROGMEM and apply bit shift
-      return pgm_read_byte(&(characters[_fontIndex][charIndex][charY])) << CHAR_START_BIT;
+      return pgm_read_byte(&(characters[_fontIndex][charIndex][charY])) << TERM_CHAR_START_BIT;
     } else {
       // Beyond character height: return blank scanline
       return 0;
     }
   } else {
     // Graphics character: use graphics pattern data
-    return pgm_read_byte(&(graphics[graphicIndex][graphicY])) << GRAPHICS_START_BIT;
+    return pgm_read_byte(&(graphics[graphicIndex][graphicY])) << TERM_GRAPHICS_START_BIT;
   }
 }
 
@@ -424,8 +424,8 @@ void M1Terminal::_updateXY(uint16_t terminalX, uint16_t terminalY, uint8_t curre
 
   // Render all scanlines for this character position
   // Graphics: 3 base lines x 4 repetitions = 12 total lines
-  for (int16_t graphicY = 0, charY = 0; graphicY < GRAPHICS_HEIGHT; graphicY++) {
-    for (int16_t i = 0; i < GRAPHICS_HEIGHT_REPEAT; i++, charY++) {
+  for (int16_t graphicY = 0, charY = 0; graphicY < TERM_GRAPHICS_HEIGHT; graphicY++) {
+    for (int16_t i = 0; i < TERM_GRAPHICS_HEIGHT_REPEAT; i++, charY++) {
       // Extract pixel patterns for current and previous characters
       uint8_t currentPixelLine =
           _getPixelLine(currentCharIndex, currentGraphicIndex, charY, graphicY);
@@ -511,12 +511,12 @@ void M1Terminal::_updatePixelLine(Adafruit_GFX &gfx, uint8_t currentPixelLine,
   }
 
   // Process all 6 pixels in this scanline
-  for (int16_t x = 0; x < CHAR_WIDTH; x++) {
+  for (int16_t x = 0; x < TERM_CHAR_WIDTH; x++) {
     // Signed comparison, so a character scrolled partly off the left edge
     // still draws the columns that ARE visible. The old guard required
     // terminalX >= 0 for the whole character, which dropped left-clipped
     // characters entirely even though _updateNext() deliberately passes them
-    // in (it admits terminalX >= -CHAR_WIDTH).
+    // in (it admits terminalX >= -TERM_CHAR_WIDTH).
     const int16_t colX = terminalX + x;
     if (colX >= 0 && colX < (int16_t)_contentWidth) {
       // Extract current and previous pixel states (MSB = leftmost)
@@ -559,8 +559,8 @@ void M1Terminal::_updatePixelLine(Adafruit_GFX &gfx, uint8_t currentPixelLine,
  * y = index / TERM_COLS  (0-15)
  *
  * Grid Position -> Pixel Position:
- * pixelX = (x - _horizontalScrollOffset) * CHAR_WIDTH
- * pixelY = (y - _verticalScrollOffset) * CHAR_FULL_HEIGHT
+ * pixelX = (x - _horizontalScrollOffset) * TERM_CHAR_WIDTH
+ * pixelY = (y - _verticalScrollOffset) * TERM_CHAR_FULL_HEIGHT
  * ```
  *
  * ## Scrollable Viewport
@@ -587,13 +587,13 @@ void M1Terminal::_updateNext() {
       _bufferedVidMem[_currentUpdateIndex] != _writtenVidMem[_currentUpdateIndex]) {
     // Convert character grid coordinates to pixel coordinates
     int16_t terminalX =
-        (_xCoordinate - _horizontalScrollOffset) * CHAR_WIDTH;  // Apply horizontal scroll
+        (_xCoordinate - _horizontalScrollOffset) * TERM_CHAR_WIDTH;  // Apply horizontal scroll
     int16_t terminalY =
-        (_yCoordinate - _verticalScrollOffset) * CHAR_FULL_HEIGHT;  // Apply vertical scroll
+        (_yCoordinate - _verticalScrollOffset) * TERM_CHAR_FULL_HEIGHT;  // Apply vertical scroll
 
     // Only render if character is within the visible viewport
-    if (terminalX >= -CHAR_WIDTH && terminalX < (int16_t)_contentWidth &&
-        terminalY >= -CHAR_FULL_HEIGHT && terminalY < (int16_t)_contentHeight) {
+    if (terminalX >= -TERM_CHAR_WIDTH && terminalX < (int16_t)_contentWidth &&
+        terminalY >= -TERM_CHAR_FULL_HEIGHT && terminalY < (int16_t)_contentHeight) {
       _updateXY(terminalX, terminalY, _bufferedVidMem[_currentUpdateIndex],
                 _writtenVidMem[_currentUpdateIndex]);
     }
@@ -665,7 +665,7 @@ void M1Terminal::_redraw() {
  *
  * ## Dynamic Viewport Calculation
  * The visible column range is calculated based on content area width:
- * - Visible columns = contentWidth / CHAR_WIDTH
+ * - Visible columns = contentWidth / TERM_CHAR_WIDTH
  * - Scroll range: 0 to max(0, 64 - visibleColumns)
  *
  * @note Scroll amount is limited to N characters maximum
@@ -673,7 +673,7 @@ void M1Terminal::_redraw() {
  */
 void M1Terminal::_scrollLeft() {
   // Determine scroll amount based on screen size
-  uint8_t visibleColumns = _contentWidth / CHAR_WIDTH;
+  uint8_t visibleColumns = _contentWidth / TERM_CHAR_WIDTH;
   uint8_t scrollAmount = (visibleColumns >= 30) ? 15 : 10;
 
   // Scroll left by up to scrollAmount characters, but not below 0
@@ -699,7 +699,7 @@ void M1Terminal::_scrollLeft() {
  *
  * ## Dynamic Viewport Calculation
  * The visible column range is calculated based on content area width:
- * - Visible columns = contentWidth / CHAR_WIDTH
+ * - Visible columns = contentWidth / TERM_CHAR_WIDTH
  * - Maximum scroll = max(0, 64 - visibleColumns)
  *
  * @note Scroll amount is limited to N characters maximum
@@ -707,7 +707,7 @@ void M1Terminal::_scrollLeft() {
  */
 void M1Terminal::_scrollRight() {
   // Calculate maximum scroll offset based on content area width
-  uint8_t visibleColumns = _contentWidth / CHAR_WIDTH;
+  uint8_t visibleColumns = _contentWidth / TERM_CHAR_WIDTH;
   uint8_t maxScrollOffset = (TERM_COLS > visibleColumns) ? (TERM_COLS - visibleColumns) : 0;
   uint8_t scrollAmount = (visibleColumns >= 30) ? 15 : 10;
 
@@ -735,7 +735,7 @@ void M1Terminal::_scrollRight() {
  *
  * ## Dynamic Content Area
  * The maximum scroll range depends on content area height:
- * - Available rows = contentHeight / CHAR_FULL_HEIGHT
+ * - Available rows = contentHeight / TERM_CHAR_FULL_HEIGHT
  * - If all 16 rows fit, no scrolling is needed
  * - Otherwise, scroll to show different sections of the 16-row grid
  *
@@ -744,7 +744,7 @@ void M1Terminal::_scrollRight() {
  */
 void M1Terminal::_scrollUp() {
   // Determine scroll amount based on screen size
-  uint8_t visibleRows = _contentHeight / CHAR_FULL_HEIGHT;
+  uint8_t visibleRows = _contentHeight / TERM_CHAR_FULL_HEIGHT;
   uint8_t scrollAmount = (visibleRows >= 12) ? 10 : 3;
 
   // Scroll up by up to scrollAmount rows, but not below 0
@@ -770,7 +770,7 @@ void M1Terminal::_scrollUp() {
  *
  * ## Dynamic Content Area
  * The maximum scroll range depends on content area height:
- * - Available rows = contentHeight / CHAR_FULL_HEIGHT
+ * - Available rows = contentHeight / TERM_CHAR_FULL_HEIGHT
  * - Maximum offset = max(0, 16 - available rows)
  * - Ensures all displayable content remains accessible
  *
@@ -779,7 +779,7 @@ void M1Terminal::_scrollUp() {
  */
 void M1Terminal::_scrollDown() {
   // Calculate maximum scroll based on content area height
-  uint8_t visibleRows = _contentHeight / CHAR_FULL_HEIGHT;
+  uint8_t visibleRows = _contentHeight / TERM_CHAR_FULL_HEIGHT;
   uint8_t maxVerticalScroll = (TERM_ROWS > visibleRows) ? (TERM_ROWS - visibleRows) - 1 : 0;
   uint8_t scrollAmount = (visibleRows >= 12) ? 10 : 3;
 
@@ -800,15 +800,15 @@ void M1Terminal::_scrollDown() {
  * different TRS-80 character sets and display styles.
  *
  * ## Font Management
- * - Current font stored in _fontIndex (0 to CHAR_FONTS-1)
- * - Modulo arithmetic ensures wraparound: (index + 1) % CHAR_FONTS
+ * - Current font stored in _fontIndex (0 to TERM_CHAR_FONTS-1)
+ * - Modulo arithmetic ensures wraparound: (index + 1) % TERM_CHAR_FONTS
  * - Font change affects character rendering in _getPixelLine()
  *
  * @note Triggers full redraw to display characters with new font
  * @note Font change is visible immediately during next render cycle
  */
 void M1Terminal::_nextFont() {
-  _fontIndex = (_fontIndex + 1) % CHAR_FONTS;
+  _fontIndex = (_fontIndex + 1) % TERM_CHAR_FONTS;
   _redraw();  // Schedule full redraw with new font
 }
 
@@ -822,7 +822,7 @@ void M1Terminal::_nextFont() {
  * the same per-byte loop, but into a buffer it allocates with malloc(), which
  * would mean a 1 KB allocation, a copy and a free on every reload.
  *
- * @note Called from loop(), at most every MODEL1_RELOAD_INTERVAL_MS
+ * @note Called from loop(), at most every TERM_RELOAD_INTERVAL_MS
  */
 void M1Terminal::_loadFromModel1() {
   // Stamped on every attempt, so that a refused takeover is retried at the
@@ -886,10 +886,10 @@ void M1Terminal::loop() {
     return;
 
   // Load at once when the screen opens, then at the top of a display sweep.
-  // Either way the last attempt has to be MODEL1_RELOAD_INTERVAL_MS old:
+  // Either way the last attempt has to be TERM_RELOAD_INTERVAL_MS old:
   // every load is a bus takeover, and the interval is what limits their rate.
   if ((!_model1Loaded || _currentUpdateIndex == 0) &&
-      Timing::elapsed(millis(), _model1VideoLoadTime, MODEL1_RELOAD_INTERVAL_MS)) {
+      Timing::elapsed(millis(), _model1VideoLoadTime, TERM_RELOAD_INTERVAL_MS)) {
     _loadFromModel1();
 
     // First time setting content area dimensions

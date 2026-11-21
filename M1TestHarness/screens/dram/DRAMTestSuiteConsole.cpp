@@ -72,7 +72,7 @@ void DRAMTestSuiteConsole::_executeOnce() {
   println(F("Starting DRAM comprehensive test..."));
   println();
 
-  delay(5000);
+  delay(5000);  // time to read the notice above; no button is read meanwhile
 
   cls();
 

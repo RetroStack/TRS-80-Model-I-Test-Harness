@@ -347,4 +347,10 @@ const float doomDurations[] PROGMEM = {
 SONG_TABLES_MATCH(doomMelody, doomDurations);
 const size_t doomMelodyLength = sizeof(doomMelody) / sizeof(doomMelody[0]);
 
+// These macros build initialiser lists and cannot be constants. They end
+// here, so that no file compiled after this one sees them.
+#undef DOOM_8THS_12
+#undef DOOM_16THS_12
+#undef DOOM_RIFF
+#undef DOOM_FILL
 #undef SONG_TABLES_MATCH
