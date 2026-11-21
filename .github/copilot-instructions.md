@@ -35,8 +35,7 @@ This is a comprehensive test harness for the TRS-80 Model I computer, built usin
 │       ├── *.cpp/h             # Top-level screens (MainMenu, DiagnosticConsole, ...)
 │       ├── about/ advanced/ cassette/ dram/ keyboard/ rom/ video/
 ├── src/main.cpp                # 9-line PlatformIO shim that includes the .ino
-├── include/                    # LEGACY, ORPHANED - not built by either path
-└── lib/                        # Empty (PlatformIO placeholder)
+└── include/                    # LEGACY, ORPHANED - not built by either path
 ```
 
 ### Build system: two paths over one source tree

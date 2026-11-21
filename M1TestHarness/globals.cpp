@@ -1,7 +1,7 @@
 #include "./globals.h"
 
 // Store version string in PROGMEM to save RAM
-const char GlobalsClass::VERSION[] PROGMEM = "1.0.0";
+const char GlobalsClass::VERSION[] PROGMEM = "1.1.0";
 
 GlobalsClass Globals;
 
