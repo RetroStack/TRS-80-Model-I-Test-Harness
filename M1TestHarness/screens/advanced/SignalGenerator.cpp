@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <Model1.h>
 
+#include "../../ScreenFactory.h"
 #include "../../globals.h"
 #include "./AdvancedMenu.h"
 #include "./AdvancedSignalController.h"
@@ -164,7 +165,7 @@ Screen *SignalGenerator::_getSelectedMenuItemScreen(int index) {
       return nullptr;
 
     case -1:  // Back to menu
-      return new AdvancedMenu();
+      return makeScreen<AdvancedMenu>();
 
     default:
       return nullptr;

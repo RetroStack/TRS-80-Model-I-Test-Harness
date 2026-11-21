@@ -6,6 +6,7 @@
 #include <Model1LowLevel.h>
 
 #include "../AutoForward.h"
+#include "../ScreenFactory.h"
 #include "../globals.h"
 #include "./HardwareDetectionConsole.h"
 #include "Model1LowLevel.h"
@@ -1388,7 +1389,7 @@ void DiagnosticConsole::_executeOnce() {
 
 Screen* DiagnosticConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
   if (action & (BUTTON_ANY | BUTTON_MENU)) {
-    return new HardwareDetectionConsole();
+    return makeScreen<HardwareDetectionConsole>();
   }
 
   return nullptr;

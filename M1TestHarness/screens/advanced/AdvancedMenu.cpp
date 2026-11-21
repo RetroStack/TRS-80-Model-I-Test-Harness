@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <Model1.h>
 
+#include "../../ScreenFactory.h"
 #include "../../globals.h"
 #include "../MainMenu.h"
 #include "./AdvancedSignalController.h"
@@ -28,13 +29,19 @@ void AdvancedMenu::loop() {
 Screen *AdvancedMenu::_getSelectedMenuItemScreen(int index) {
   switch (index) {
     case 0:  // Signal Oscilloscope
-      return new SignalOscilloscope();
+      return makeScreen<SignalOscilloscope>();
     case 1:  // Change Signals
-      return new SignalGenerator();
+      return makeScreen<SignalGenerator>();
 
-    case -1:  // Back to Main
-      AdvancedSignals.end();  // Stop signal controller when leaving Advanced system
-      return new MainMenu();
+    case -1: {  // Back to Main
+      // Stop the signal controller when leaving Advanced - but only when
+      // actually leaving.
+      Screen *next = makeScreen<MainMenu>();
+      if (next != nullptr) {
+        AdvancedSignals.end();
+      }
+      return next;
+    }
 
     default:
       return nullptr;

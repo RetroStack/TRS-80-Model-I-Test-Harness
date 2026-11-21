@@ -5,6 +5,7 @@
 #define ARDUINO_IDE_COMPILATION
 #endif
 
+#include "./ScreenFactory.h"
 #include "./globals.h"
 #include "./screens/WelcomeConsole.h"
 
@@ -95,7 +96,14 @@ void setup() {
   delay(5000);
 
   // Start with the welcome console
-  M1Shield.setScreen(new WelcomeConsole());
+  Screen* first = makeScreen<WelcomeConsole>();
+  if (first == nullptr) {
+    // Nothing can be shown. The failure is already on the serial port;
+    // the LED is the only other way to say so.
+    M1Shield.setLEDColor(COLOR_RED);
+    return;
+  }
+  M1Shield.setScreen(first);
 }
 
 // DRAM refresh. Armed and disarmed by Model1.activateTestSignal() /

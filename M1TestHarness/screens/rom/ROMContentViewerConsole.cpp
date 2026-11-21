@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 
+#include "../../ScreenFactory.h"
 #include "../../globals.h"
 #include "./ROMMenu.h"
 
@@ -102,7 +103,7 @@ void ROMContentViewerConsole::displayROMContent() {
 
 Screen *ROMContentViewerConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
   if (action & BUTTON_MENU) {
-    return new ROMMenu();
+    return makeScreen<ROMMenu>();
   }
 
   if (action & UP_ANY) {

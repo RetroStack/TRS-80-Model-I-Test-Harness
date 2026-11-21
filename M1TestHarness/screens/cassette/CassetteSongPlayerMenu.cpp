@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 
+#include "../../ScreenFactory.h"
 #include "../../globals.h"
 #include "./CassetteMenu.h"
 #include "./CassetteSongData.h"
@@ -101,7 +102,7 @@ Screen *CassetteSongPlayerMenu::_getSelectedMenuItemScreen(int index) {
       return nullptr;
 
     case -1:  // Back to Main
-      return new CassetteMenu();
+      return makeScreen<CassetteMenu>();
 
     default:
       return nullptr;

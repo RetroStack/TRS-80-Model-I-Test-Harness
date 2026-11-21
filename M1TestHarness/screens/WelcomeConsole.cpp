@@ -3,6 +3,7 @@
 #include <Arduino.h>
 
 #include "../AutoForward.h"
+#include "../ScreenFactory.h"
 #include "../globals.h"
 #include "./DiagnosticConsole.h"
 
@@ -67,7 +68,7 @@ void WelcomeConsole::_executeOnce() {
 
 Screen *WelcomeConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
   if (action & (BUTTON_ANY | BUTTON_MENU)) {
-    return new DiagnosticConsole();
+    return makeScreen<DiagnosticConsole>();
   }
 
   return nullptr;

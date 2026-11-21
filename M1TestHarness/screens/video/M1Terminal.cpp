@@ -9,6 +9,7 @@
 #include <M1Shield.h>
 #include <Model1.h>
 
+#include "../../ScreenFactory.h"
 #include "../../globals.h"
 #include "./VideoMenu.h"
 
@@ -999,7 +1000,7 @@ Screen *M1Terminal::actionTaken(ActionTaken action, int8_t offsetX, int8_t offse
   }
 
   if (action & BUTTON_MENU) {  // Go back to the menu
-    return new VideoMenu();
+    return makeScreen<VideoMenu>();
   }
 
   // Font switching (Left + Right combination)

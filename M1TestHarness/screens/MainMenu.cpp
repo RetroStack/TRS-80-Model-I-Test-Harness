@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 
+#include "../ScreenFactory.h"
 #include "../globals.h"
 #include "./BoardRevisionMenu.h"
 #include "./HardwareDetectionConsole.h"
@@ -25,32 +26,38 @@ MainMenu::MainMenu() {
 Screen* MainMenu::_getSelectedMenuItemScreen(int index) {
   switch (index) {
     case 0:  // Board Revision
-      return new BoardRevisionMenu(BoardRevisionSource::MAIN_MENU);
+      return makeScreen<BoardRevisionMenu>(BoardRevisionSource::MAIN_MENU);
 
     case 1:  // Hardware Detection
-      return new HardwareDetectionConsole();
+      return makeScreen<HardwareDetectionConsole>();
 
     case 2:  // DRAM
-      return new DRAMMenu();
+      return makeScreen<DRAMMenu>();
 
     case 3:  // ROM
-      return new ROMMenu();
+      return makeScreen<ROMMenu>();
 
     case 4:  // Cassette
-      return new CassetteMenu();
+      return makeScreen<CassetteMenu>();
 
     case 5:  // Video
-      return new VideoMenu();
+      return makeScreen<VideoMenu>();
 
     case 6:  // Keyboard
-      return new KeyboardTester();
+      return makeScreen<KeyboardTester>();
 
-    case 7:  // Advanced
-      AdvancedSignals.begin();
-      return new AdvancedMenu();
+    case 7: {  // Advanced
+      // The signal controller takes the pins from the library; start it
+      // only once the menu that stops it again exists.
+      Screen* next = makeScreen<AdvancedMenu>();
+      if (next != nullptr) {
+        AdvancedSignals.begin();
+      }
+      return next;
+    }
 
     case 8:  // About
-      return new AboutConsole();
+      return makeScreen<AboutConsole>();
 
     default:
       // No action for invalid index

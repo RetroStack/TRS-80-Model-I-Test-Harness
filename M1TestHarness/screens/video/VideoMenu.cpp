@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <Model1.h>
 
+#include "../../ScreenFactory.h"
 #include "../../globals.h"
 #include "../MainMenu.h"
 #include "./M1Terminal.h"
@@ -46,13 +47,13 @@ bool VideoMenu::open() {
 Screen *VideoMenu::_getSelectedMenuItemScreen(int index) {
   switch (index) {
     case 0:  // Mirror->M1Terminal (toggle)
-      return new M1Terminal();
+      return makeScreen<M1Terminal>();
 
     case 1:  // VRAM Viewer
-      return new VRAMContentViewerConsole();
+      return makeScreen<VRAMContentViewerConsole>();
 
     case 2:  // VRAM Test Suite
-      return new VRAMTestSuiteConsole();
+      return makeScreen<VRAMTestSuiteConsole>();
 
     case 3:  // Character Mode (toggle 64/32)
       toggleCharacterMode();
@@ -67,10 +68,10 @@ Screen *VideoMenu::_getSelectedMenuItemScreen(int index) {
       return nullptr;  // Stay on this screen
 
     case 6:  // Test Screens
-      return new VideoTestScreensMenu();
+      return makeScreen<VideoTestScreensMenu>();
 
     case -1:  // Back to Main
-      return new MainMenu();
+      return makeScreen<MainMenu>();
 
     default:
       return nullptr;

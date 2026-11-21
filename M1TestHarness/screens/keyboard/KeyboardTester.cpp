@@ -5,6 +5,7 @@
 #include <M1Shield.h>
 #include <Model1.h>
 
+#include "../../ScreenFactory.h"
 #include "../../globals.h"
 #include "../MainMenu.h"
 
@@ -584,7 +585,7 @@ void KeyboardTester::drawMatrixCell(int x, int y, int width, int height, uint8_t
 
 Screen *KeyboardTester::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
   if (action & BUTTON_MENU) {  // MENU
-    return new MainMenu();
+    return makeScreen<MainMenu>();
   }
 
   if (action & BUTTON_RIGHT) {  // RESET - Reset all key testing status

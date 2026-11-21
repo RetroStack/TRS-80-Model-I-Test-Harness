@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 
+#include "../../ScreenFactory.h"
 #include "../../globals.h"
 #include "../MainMenu.h"
 #include "./ROMContentViewerConsole.h"
@@ -19,13 +20,13 @@ ROMMenu::ROMMenu() : MenuScreen() {
 Screen *ROMMenu::_getSelectedMenuItemScreen(int index) {
   switch (index) {
     case 0:  // ROM Detection
-      return new ROMDetectionConsole();
+      return makeScreen<ROMDetectionConsole>();
 
     case 1:  // ROM Contents
-      return new ROMContentViewerConsole();
+      return makeScreen<ROMContentViewerConsole>();
 
     case -1:  // Back
-      return new MainMenu();
+      return makeScreen<MainMenu>();
 
     default:
       return nullptr;

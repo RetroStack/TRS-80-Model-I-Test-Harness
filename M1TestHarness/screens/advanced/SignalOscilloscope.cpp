@@ -4,6 +4,7 @@
 #include <Arduino.h>
 #include <Model1.h>
 
+#include "../../ScreenFactory.h"
 #include "../../globals.h"
 #include "./AdvancedMenu.h"
 #include "./AdvancedSignalController.h"
@@ -70,7 +71,7 @@ void SignalOscilloscope::loop() {
 
 Screen* SignalOscilloscope::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
   if (action & BUTTON_MENU) {
-    return new AdvancedMenu();
+    return makeScreen<AdvancedMenu>();
   }
 
   if (action & BUTTON_LEFT) {  // Start/Stop

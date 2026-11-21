@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <Model1.h>
 
+#include "../../../ScreenFactory.h"
 #include "../../../globals.h"
 #include "../VideoMenu.h"
 
@@ -19,7 +20,7 @@ VideoTestScreensMenu::VideoTestScreensMenu() : MenuScreen() {
 
 Screen *VideoTestScreensMenu::_getSelectedMenuItemScreen(int index) {
   if (index == -1) {
-    return new VideoMenu();
+    return makeScreen<VideoMenu>();
   }
 
   // Briefly activate test signal for video operations

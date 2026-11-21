@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <M1Shield.h>
 
+#include "../../ScreenFactory.h"
 #include "../../globals.h"
 #include "./ROMMenu.h"
 
@@ -121,7 +122,7 @@ void ROMDetectionConsole::_executeOnce() {
 
 Screen *ROMDetectionConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
   if (action & BUTTON_MENU) {
-    return new ROMMenu();
+    return makeScreen<ROMMenu>();
   }
 
   return nullptr;

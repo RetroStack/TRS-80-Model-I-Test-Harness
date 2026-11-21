@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 
+#include "../../ScreenFactory.h"
 #include "../../globals.h"
 #include "../MainMenu.h"
 
@@ -61,7 +62,7 @@ int AboutConsole::_freeMemory() {
 
 Screen *AboutConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
   if (action & BUTTON_ANY) {
-    return new MainMenu();
+    return makeScreen<MainMenu>();
   }
 
   return nullptr;

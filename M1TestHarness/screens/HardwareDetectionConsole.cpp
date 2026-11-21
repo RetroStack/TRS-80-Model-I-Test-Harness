@@ -5,6 +5,7 @@
 #include <Model1.h>
 
 #include "../AutoForward.h"
+#include "../ScreenFactory.h"
 #include "../globals.h"
 #include "./MainMenu.h"
 
@@ -53,9 +54,12 @@ void HardwareDetectionConsole::_executeOnce() {
 
 Screen *HardwareDetectionConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
   if (action & (BUTTON_ANY | BUTTON_MENU)) {
-    // Turn off LED when exiting
-    M1Shield.setLEDColor(COLOR_OFF);
-    return new MainMenu();
+    Screen *next = makeScreen<MainMenu>();
+    if (next != nullptr) {
+      // Turn off LED when exiting
+      M1Shield.setLEDColor(COLOR_OFF);
+    }
+    return next;
   }
 
   return nullptr;

@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 
+#include "../../ScreenFactory.h"
 #include "../../globals.h"
 #include "./VideoMenu.h"
 
@@ -101,7 +102,7 @@ void VRAMContentViewerConsole::displayVRAMContent() {
 
 Screen *VRAMContentViewerConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
   if (action & BUTTON_MENU) {
-    return new VideoMenu();
+    return makeScreen<VideoMenu>();
   }
 
   if (action & UP_ANY) {

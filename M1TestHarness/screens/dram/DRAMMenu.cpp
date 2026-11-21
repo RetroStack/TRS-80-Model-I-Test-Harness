@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 
+#include "../../ScreenFactory.h"
 #include "../../globals.h"
 #include "../MainMenu.h"
 #include "./DRAMContentViewerConsole.h"
@@ -40,13 +41,13 @@ Screen *DRAMMenu::_getSelectedMenuItemScreen(int index) {
       return nullptr;  // Stay on this screen
 
     case 1:  // DRAM Viewer
-      return new DRAMContentViewerConsole();
+      return makeScreen<DRAMContentViewerConsole>();
 
     case 2:  // DRAM Test Suite
-      return new DRAMTestSuiteConsole();
+      return makeScreen<DRAMTestSuiteConsole>();
 
     case -1:  // Back
-      return new MainMenu();
+      return makeScreen<MainMenu>();
 
     default:
       return nullptr;

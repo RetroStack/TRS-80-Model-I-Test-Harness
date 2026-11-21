@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 
+#include "../../ScreenFactory.h"
 #include "../../globals.h"
 #include "./CassetteMenu.h"
 
@@ -17,7 +18,7 @@ CassetteTestSuiteConsole::CassetteTestSuiteConsole() : ConsoleScreen() {
 
 Screen* CassetteTestSuiteConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
   if (action & BUTTON_MENU) {
-    return new CassetteMenu();
+    return makeScreen<CassetteMenu>();
   }
 
   // Since we handle all interaction in _executeOnce(), we don't need to process other actions here

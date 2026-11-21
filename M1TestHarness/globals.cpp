@@ -1,9 +1,18 @@
 #include "./globals.h"
 
+#include "./ScreenFactory.h"
+
 // Store version string in PROGMEM to save RAM
 const char GlobalsClass::VERSION[] PROGMEM = "1.1.0";
 
 GlobalsClass Globals;
+
+// See ScreenFactory.h. Written straight to the serial port, in the logger's
+// format, because the logger's own formatting needs stack that may not be
+// there when an allocation has just failed.
+void reportScreenAllocationFailure() {
+  Serial.println(F("[ERR ] Out of memory: screen not opened"));
+}
 
 GlobalsClass::GlobalsClass() {
   boardRevision = UNKNOWN;

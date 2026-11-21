@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 
+#include "../ScreenFactory.h"
 #include "../globals.h"
 #include "./MainMenu.h"
 
@@ -29,9 +30,9 @@ Screen *BoardRevisionMenu::_getSelectedMenuItemScreen(int index) {
 
   // Determine the return screen based on source
   if (_source == BoardRevisionSource::MAIN_MENU) {
-    returnScreen = new MainMenu();
+    returnScreen = makeScreen<MainMenu>();
   } else {
-    returnScreen = new MainMenu();
+    returnScreen = makeScreen<MainMenu>();
   }
 
   switch (index) {

@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <Model1.h>
 
+#include "../../ScreenFactory.h"
 #include "../../globals.h"
 #include "../MainMenu.h"
 #include "./CassetteSongPlayerMenu.h"
@@ -41,17 +42,17 @@ void CassetteMenu::close() {
 Screen *CassetteMenu::_getSelectedMenuItemScreen(int index) {
   switch (index) {
     case 0:  // Test Suite
-      return new CassetteTestSuiteConsole();
+      return makeScreen<CassetteTestSuiteConsole>();
 
     case 1:  // Song Player
-      return new CassetteSongPlayerMenu();
+      return makeScreen<CassetteSongPlayerMenu>();
 
     case 2:  // Remote Control (toggle)
       toggleRemote();
       return nullptr;  // Stay on this screen
 
     case -1:  // Back to Main
-      return new MainMenu();
+      return makeScreen<MainMenu>();
 
     default:
       return nullptr;

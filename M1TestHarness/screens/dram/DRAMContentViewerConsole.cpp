@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 
+#include "../../ScreenFactory.h"
 #include "../../globals.h"
 #include "./DRAMMenu.h"
 
@@ -105,7 +106,7 @@ void DRAMContentViewerConsole::displayDRAMContent() {
 
 Screen *DRAMContentViewerConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
   if (action & BUTTON_MENU) {
-    return new DRAMMenu();
+    return makeScreen<DRAMMenu>();
   }
 
   if (action & UP_ANY) {
