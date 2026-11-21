@@ -11,6 +11,7 @@
 #include <Arduino.h>
 #include <ContentScreen.h>
 
+#include "../../Timing.h"
 #include "../../memory_map.h"
 
 // A read-only mirror of the Model I's screen: the 64 x 16 characters of its
@@ -92,6 +93,7 @@ class M1Terminal : public ContentScreen {
   // left of the content area.
   uint8_t _horizontalScrollOffset;
   uint8_t _verticalScrollOffset;
+  RepeatGuard _joystickRepeat;  // a joystick held to one side scrolls step by step
 
   bool _model1Loaded;                  // video RAM has been read at least once
   bool _busRefused;                    // the last load found the bus taken; see _loadFromModel1()

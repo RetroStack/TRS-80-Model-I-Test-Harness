@@ -10,6 +10,7 @@
 #include <Model1.h>
 
 #include "../../BusScope.h"
+#include "../../Buttons.h"
 #include "../../CountOf.h"
 #include "../../MirrorView.h"
 #include "../../ScreenFactory.h"
@@ -577,6 +578,9 @@ Screen* M1Terminal::actionTaken(ActionTaken action, int8_t offsetX, int8_t offse
 
   if (action & BUTTON_MENU) {  // Go back to the menu
     return makeScreen<VideoMenu>();
+  }
+  if (isJoystickRepeat(action, _joystickRepeat)) {
+    return nullptr;  // a joystick held to one side scrolls a step at a time
   }
 
   // Font switching (Left + Right combination)

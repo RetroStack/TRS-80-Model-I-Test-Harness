@@ -81,6 +81,34 @@ void test_rearming_restarts_the_delay() {
   TEST_ASSERT_TRUE(timer.due(190));
 }
 
+// An input that is reported on every pass of the main loop while it lasts -
+// a joystick held to one side - is acted on at once, and then at a rate a
+// person can follow.
+void test_a_repeating_input_is_let_through_once_per_interval() {
+  RepeatGuard guard;
+  TEST_ASSERT_TRUE(guard.accept(1000, 250));   // the first report: at once
+  TEST_ASSERT_FALSE(guard.accept(1001, 250));  // the passes that follow
+  TEST_ASSERT_FALSE(guard.accept(1249, 250));
+  TEST_ASSERT_TRUE(guard.accept(1250, 250));  // held: again after the interval
+  TEST_ASSERT_FALSE(guard.accept(1251, 250));
+  TEST_ASSERT_TRUE(guard.accept(1500, 250));
+}
+
+void test_the_first_input_is_let_through_whenever_it_comes() {
+  RepeatGuard early;
+  TEST_ASSERT_TRUE(early.accept(0, 250));  // right after power-on
+  RepeatGuard late;
+  TEST_ASSERT_TRUE(late.accept(100, 250));  // less than an interval after it
+}
+
+void test_the_repeat_interval_is_kept_across_the_rollover() {
+  RepeatGuard guard;
+  TEST_ASSERT_TRUE(guard.accept(0xFFFFFF9CUL, 250));   // 100 ms before the counter wraps
+  TEST_ASSERT_FALSE(guard.accept(0xFFFFFFFFUL, 250));  // 99 ms later
+  TEST_ASSERT_FALSE(guard.accept(149, 250));           // 249 ms later, past the wrap
+  TEST_ASSERT_TRUE(guard.accept(150, 250));            // 250 ms later
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_unarmed_timer_is_never_due);
@@ -91,5 +119,8 @@ int main(int, char**) {
   RUN_TEST(test_elapsed_across_the_rollover);
   RUN_TEST(test_reload_interval_just_before_the_rollover);
   RUN_TEST(test_rearming_restarts_the_delay);
+  RUN_TEST(test_a_repeating_input_is_let_through_once_per_interval);
+  RUN_TEST(test_the_first_input_is_let_through_whenever_it_comes);
+  RUN_TEST(test_the_repeat_interval_is_kept_across_the_rollover);
   return UNITY_END();
 }

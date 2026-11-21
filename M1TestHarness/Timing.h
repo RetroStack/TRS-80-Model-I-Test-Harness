@@ -56,4 +56,25 @@ class OneShotTimer {
   bool _armed;
 };
 
+// Lets an input that keeps being reported through at a set rate: the first
+// report at once, then one per interval for as long as they keep coming.
+class RepeatGuard {
+ public:
+  RepeatGuard() : _last(0), _seen(false) {}
+
+  // True when the report at `now` is to be acted on.
+  bool accept(uint32_t now, uint32_t intervalMs) {
+    if (_seen && !Timing::elapsed(now, _last, intervalMs)) {
+      return false;
+    }
+    _seen = true;
+    _last = now;
+    return true;
+  }
+
+ private:
+  uint32_t _last;
+  bool _seen;
+};
+
 #endif  // TIMING_H

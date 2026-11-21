@@ -11,6 +11,9 @@
 
 #include <Arduino.h>
 #include <M1Shield.h>
+#include <Screen.h>
+
+#include "./Timing.h"
 
 // Whether any button has been pressed since this was last asked. It takes
 // the press: the library does not report it again, so the press that ended a
@@ -39,6 +42,24 @@ inline void waitForMenuRelease() {
   for (uint16_t waited = 0; M1Shield.isMenuPressed() && waited < 5000; waited += 10) {
     delay(10);
   }
+}
+
+// How often a joystick that is held to one side moves a screen on.
+constexpr uint16_t JOYSTICK_REPEAT_MS = 250;
+
+// Whether `action` is a joystick direction that comes too soon after the last
+// one to be acted on.
+//
+// A button is reported once per press. A joystick held off-centre is reported
+// on every pass of the main loop, hundreds of times a second: a screen that
+// turns a page or scrolls on a direction would run to the end at once. Such a
+// screen asks this first, with a guard of its own, and ignores the action
+// when it says so. An action that includes a button is never held back.
+inline bool isJoystickRepeat(ActionTaken action, RepeatGuard& guard) {
+  if ((action & BUTTON_ANY) != 0 || (action & JOYSTICK_ANY) == 0) {
+    return false;
+  }
+  return !guard.accept(millis(), JOYSTICK_REPEAT_MS);
 }
 
 #endif  // BUTTONS_H
