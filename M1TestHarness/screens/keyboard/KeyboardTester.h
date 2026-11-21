@@ -4,6 +4,8 @@
 #include <ContentScreen.h>
 #include <Keyboard.h>
 
+#include "../../BusScope.h"
+
 class KeyboardTester : public ContentScreen {
  public:
   enum DisplayMode {
@@ -20,6 +22,11 @@ class KeyboardTester : public ContentScreen {
   unsigned long _lastUpdate;
   DisplayMode _currentMode;
   bool _needsFullRedraw;  // Flag to indicate full redraw is needed
+
+  // The keyboard is read through the bus for as long as the screen is open:
+  // taken in open(), given back in close(). When the bus could not be taken
+  // the screen stays up but does not poll the keyboard.
+  BusScope _bus;
 
  public:
   KeyboardTester();

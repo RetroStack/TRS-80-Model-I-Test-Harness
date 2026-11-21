@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <Model1.h>
 
+#include "../../BusScope.h"
 #include "../../ScreenFactory.h"
 #include "../../globals.h"
 #include "../MainMenu.h"
@@ -25,13 +26,16 @@ void CassetteMenu::close() {
   if (_remoteActive) {
     Globals.logger.infoF(F("Deactivating remote control before leaving cassette menu..."));
 
-    // Briefly activate test signal for the deactivation operation
-    Model1.activateTestSignal();
-    Globals.cassette.deactivateRemote();
-    _remoteActive = false;
-    Model1.deactivateTestSignal();
+    // Briefly activate test signal for the deactivation operation. If the
+    // bus cannot be taken the relay stays as it is; that has been logged.
+    BusScope bus;
+    if (bus.acquire(F("Cassette remote off"))) {
+      Globals.cassette.deactivateRemote();
+      _remoteActive = false;
+      bus.release();
 
-    Globals.logger.infoF(F("Remote control deactivated"));
+      Globals.logger.infoF(F("Remote control deactivated"));
+    }
   }
 
   Globals.logger.infoF(F("Cassette Interface closed"));
@@ -70,7 +74,13 @@ const __FlashStringHelper *CassetteMenu::_getMenuItemConfigValueF(uint8_t index)
 
 void CassetteMenu::toggleRemote() {
   // Briefly activate test signal for cassette operations
-  Model1.activateTestSignal();
+  BusScope bus;
+  if (!bus.acquire(F("Cassette remote toggle"))) {
+    if (!isSmallDisplay()) {
+      notifyF(busRefusedText());
+    }
+    return;
+  }
   Globals.logger.infoF(F("Test signal activated for remote toggle"));
 
   if (_remoteActive) {
@@ -86,7 +96,7 @@ void CassetteMenu::toggleRemote() {
   }
 
   // Deactivate test signal after operation
-  Model1.deactivateTestSignal();
+  bus.release();
   Globals.logger.infoF(F("Test signal deactivated after remote toggle"));
 
   // Redraw the menu to show updated config value

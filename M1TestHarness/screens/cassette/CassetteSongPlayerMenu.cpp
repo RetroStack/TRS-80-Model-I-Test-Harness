@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 
+#include "../../BusScope.h"
 #include "../../ScreenFactory.h"
 #include "../../globals.h"
 #include "./CassetteMenu.h"
@@ -33,10 +34,15 @@ void CassetteSongPlayerMenu::initializeSongs() {
 
 void CassetteSongPlayerMenu::playSong(int songIndex) {
   if (songIndex >= 0 && songIndex < MAX_SONGS && _songs[songIndex].name != nullptr) {
-    Globals.logger.infoF(F("Playing song: %s"), _songs[songIndex].name);
-
     // Activate test signal for cassette operations
-    Model1.activateTestSignal();
+    BusScope bus;
+    if (!bus.acquire(F("Song player"))) {
+      if (!isSmallDisplay()) {
+        notifyF(busRefusedText());
+      }
+      return;
+    }
+    Globals.logger.infoF(F("Playing song: %s"), _songs[songIndex].name);
 
     // Refresh has to be OFF for the duration of the song, and the disarm must
     // come AFTER activateTestSignal() - that call re-arms refresh
@@ -60,7 +66,7 @@ void CassetteSongPlayerMenu::playSong(int songIndex) {
     // disarmed refresh, and re-arming it with TEST released leaves the ISR
     // running with nothing to turn it off, permanently slowing the whole
     // harness. activateTestSignal() re-arms it correctly next time.
-    Model1.deactivateTestSignal();
+    bus.release();
     Globals.logger.infoF(F("Test signal deactivated after song playback"));
 
     Globals.logger.infoF(F("%s playback complete"), _songs[songIndex].name);

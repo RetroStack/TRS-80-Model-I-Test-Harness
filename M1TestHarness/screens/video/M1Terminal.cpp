@@ -9,6 +9,7 @@
 #include <M1Shield.h>
 #include <Model1.h>
 
+#include "../../BusScope.h"
 #include "../../ScreenFactory.h"
 #include "../../Timing.h"
 #include "./VideoMenu.h"
@@ -306,7 +307,9 @@ M1Terminal::M1Terminal() : ContentScreen() {
 
   // Initialize display state
   _model1Loaded = false;  // Model1 content not yet loaded
-  _model1VideoLoadTime = 0;
+  _busRefused = false;
+  // One interval in the past, so that the first load is not delayed.
+  _model1VideoLoadTime = millis() - MODEL1_RELOAD_INTERVAL_MS;
   _redrawIndex = -1;         // No redraw in progress
 
   // Set initial content area (uninitialized)
@@ -822,14 +825,32 @@ void M1Terminal::_nextFont() {
  * @note Called from loop(), at most every MODEL1_RELOAD_INTERVAL_MS
  */
 void M1Terminal::_loadFromModel1() {
-  Model1.activateTestSignal();
+  // Stamped on every attempt, so that a refused takeover is retried at the
+  // reload interval and not on every pass of the loop.
+  _model1VideoLoadTime = millis();
+
+  // While a refusal lasts, do not ask again: each refusal is a log line, and
+  // one per run of them is enough.
+  if (_busRefused && Model1.hasActiveTestSignal()) {
+    return;
+  }
+
+  BusScope bus;
+  if (!bus.acquire(F("Video mirror"))) {
+    if (!_busRefused && !isSmallDisplay()) {
+      notifyF(busRefusedText());
+    }
+    _busRefused = true;
+    return;
+  }
+  _busRefused = false;
+
   for (uint16_t i = 0; i < sizeof(_bufferedVidMem); i++) {
     _bufferedVidMem[i] = Model1.readMemory(0x3C00 + i);
   }
-  Model1.deactivateTestSignal();
+  bus.release();
 
   _model1Loaded = true;
-  _model1VideoLoadTime = millis();
 }
 
 /**
@@ -864,12 +885,11 @@ void M1Terminal::loop() {
   if (!isActive())
     return;
 
-  // Load once at the start, then at the top of a display sweep when the last
-  // load is at least MODEL1_RELOAD_INTERVAL_MS old. Every load is a bus
-  // takeover, so the interval is what limits their rate.
-  if (!_model1Loaded ||
-      (_currentUpdateIndex == 0 &&
-       Timing::elapsed(millis(), _model1VideoLoadTime, MODEL1_RELOAD_INTERVAL_MS))) {
+  // Load at once when the screen opens, then at the top of a display sweep.
+  // Either way the last attempt has to be MODEL1_RELOAD_INTERVAL_MS old:
+  // every load is a bus takeover, and the interval is what limits their rate.
+  if ((!_model1Loaded || _currentUpdateIndex == 0) &&
+      Timing::elapsed(millis(), _model1VideoLoadTime, MODEL1_RELOAD_INTERVAL_MS)) {
     _loadFromModel1();
 
     // First time setting content area dimensions

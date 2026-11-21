@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <Model1.h>
 
+#include "../../../BusScope.h"
 #include "../../../ScreenFactory.h"
 #include "../../../globals.h"
 #include "../VideoMenu.h"
@@ -24,7 +25,13 @@ Screen *VideoTestScreensMenu::_getSelectedMenuItemScreen(int index) {
   }
 
   // Briefly activate test signal for video operations
-  Model1.activateTestSignal();
+  BusScope bus;
+  if (!bus.acquire(F("Video test screen"))) {
+    if (!isSmallDisplay()) {
+      notifyF(busRefusedText());
+    }
+    return nullptr;
+  }
   Globals.logger.infoF(F("Test signal activated for character mode toggle"));
 
   uint16_t videoAddress;
@@ -86,7 +93,7 @@ Screen *VideoTestScreensMenu::_getSelectedMenuItemScreen(int index) {
   }
 
   // Deactivate test signal after operation
-  Model1.deactivateTestSignal();
+  bus.release();
   Globals.logger.infoF(F("Test signal deactivated after character mode toggle"));
 
   // Remember the test screen selected to highlight it

@@ -104,7 +104,8 @@ class M1Terminal : public ContentScreen {
   uint8_t _verticalScrollOffset;    // Vertical scroll offset
 
   bool _model1Loaded;                  // Whether Model1 video memory has been loaded at all
-  unsigned long _model1VideoLoadTime;  // millis() of the last load
+  bool _busRefused;                    // The last load found the bus taken; see _loadFromModel1()
+  unsigned long _model1VideoLoadTime;  // millis() of the last load attempt
 
   int _redrawIndex;  // Index for full screen redraw operations
 

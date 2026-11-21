@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <Model1.h>
 
+#include "../../BusScope.h"
 #include "../../ScreenFactory.h"
 #include "../../globals.h"
 #include "../MainMenu.h"
@@ -28,20 +29,24 @@ VideoMenu::VideoMenu() : MenuScreen() {
 }
 
 bool VideoMenu::open() {
-  // Activate test signal to read initial hardware state
-  Model1.activateTestSignal();
-
-  // Read and store the current character mode state
-  _is64CharMode = Globals.cassette.is64CharacterMode();
+  // Take the bus to read the current character mode. Without the bus the
+  // mode keeps its default and nothing is read.
+  BusScope bus;
+  const bool busTaken = bus.acquire(F("Video menu"));
+  if (busTaken) {
+    _is64CharMode = Globals.cassette.is64CharacterMode();
+    bus.release();
+  }
 
   // Read and store the current lower-case mod state from globals
   _hasLowerCaseMod = Globals.getHasLowerCaseMod();
 
-  // Deactivate test signal after reading
-  Model1.deactivateTestSignal();
-
   // Call parent implementation
-  return MenuScreen::open();
+  const bool result = MenuScreen::open();
+  if (!busTaken && !isSmallDisplay()) {
+    notifyF(busRefusedText());
+  }
+  return result;
 }
 
 Screen *VideoMenu::_getSelectedMenuItemScreen(int index) {
@@ -98,7 +103,13 @@ const __FlashStringHelper *VideoMenu::_getMenuItemConfigValueF(uint8_t index) {
 
 void VideoMenu::toggleCharacterMode() {
   // Briefly activate test signal for video operations
-  Model1.activateTestSignal();
+  BusScope bus;
+  if (!bus.acquire(F("Video mode toggle"))) {
+    if (!isSmallDisplay()) {
+      notifyF(busRefusedText());
+    }
+    return;
+  }
   Globals.logger.infoF(F("Test signal activated for character mode toggle"));
 
   // Get latest state
@@ -118,7 +129,7 @@ void VideoMenu::toggleCharacterMode() {
   _is64CharMode = Globals.cassette.is64CharacterMode();
 
   // Deactivate test signal after operation
-  Model1.deactivateTestSignal();
+  bus.release();
   Globals.logger.infoF(F("Test signal deactivated after character mode toggle"));
 
   // Redraw the menu to show updated config value
@@ -127,7 +138,13 @@ void VideoMenu::toggleCharacterMode() {
 
 void VideoMenu::toggleCharacterGen() {
   // Briefly activate test signal for video operations
-  Model1.activateTestSignal();
+  BusScope bus;
+  if (!bus.acquire(F("Character generator toggle"))) {
+    if (!isSmallDisplay()) {
+      notifyF(busRefusedText());
+    }
+    return;
+  }
   Globals.logger.infoF(F("Test signal activated for character generator toggle"));
 
   if (_charGen < 1) {
@@ -143,7 +160,7 @@ void VideoMenu::toggleCharacterGen() {
   }
 
   // Deactivate test signal after operation
-  Model1.deactivateTestSignal();
+  bus.release();
   Globals.logger.infoF(F("Test signal deactivated after character generator toggle"));
 
   // Redraw the menu to show updated config value

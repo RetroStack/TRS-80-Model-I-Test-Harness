@@ -76,8 +76,11 @@ bool KeyboardTester::open() {
   bool result = ContentScreen::open();
 
   // Activate test signal to allow keyboard access
-  Model1.activateTestSignal();
-  Globals.keyboard.update();  // Keep keyboard state current
+  if (_bus.acquire(F("Keyboard test"))) {
+    Globals.keyboard.update();  // Keep keyboard state current
+  } else if (!isSmallDisplay()) {
+    notifyF(busRefusedText());
+  }
 
   // Force a full redraw when opening
   _needsFullRedraw = true;
@@ -87,7 +90,7 @@ bool KeyboardTester::open() {
 
 void KeyboardTester::close() {
   // Deactivate test signal when screen is closed
-  Model1.deactivateTestSignal();
+  _bus.release();
 
   // Call parent implementation
   ContentScreen::close();
@@ -97,7 +100,7 @@ void KeyboardTester::loop() {
   unsigned long currentTime = millis();
 
   // Update keyboard status every CHECK_DELAY ms for responsive key detection
-  if (currentTime - _lastUpdate > CHECK_DELAY) {
+  if (_bus.held() && currentTime - _lastUpdate > CHECK_DELAY) {
     _lastUpdate = currentTime;
     displayKeyboardStatus();  // Update status display and track key presses
   }

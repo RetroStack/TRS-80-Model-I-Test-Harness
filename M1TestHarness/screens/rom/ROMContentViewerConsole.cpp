@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 
+#include "../../BusScope.h"
 #include "../../ScreenFactory.h"
 #include "../../globals.h"
 #include "./ROMMenu.h"
@@ -32,7 +33,12 @@ void ROMContentViewerConsole::displayROMContent() {
   uint16_t bytesPerLine = getBytesPerLine();
 
   // Display hex dump
-  Model1.activateTestSignal();
+  BusScope bus;
+  if (!bus.acquire(F("ROM viewer"))) {
+    setTextColor(0xF800, 0x0000);  // Red
+    println(busRefusedText());
+    return;
+  }
   for (uint16_t line = 0; line < linesPerPage; line++) {
     uint16_t lineAddress = _currentAddress + (line * bytesPerLine);
 
@@ -98,7 +104,7 @@ void ROMContentViewerConsole::displayROMContent() {
     setTextColor(0xFFFF, 0x0000);  // White
     println(asciiPart);
   }
-  Model1.deactivateTestSignal();
+  bus.release();
 }
 
 Screen *ROMContentViewerConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
