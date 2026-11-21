@@ -39,7 +39,7 @@ to build may depend on an unresolved Spike.** Read it before trusting a document
 | Document | Maturity | What it covers |
 | --- | --- | --- |
 | [constraints.md](constraints.md) | Binding | Hardware and toolchain invariants every change must respect. **Read this first.** |
-| [conventions.md](conventions.md) | Binding | How the source is written: screen lifecycle, input handling, class layout, names. Binding for new code. |
+| [conventions.md](conventions.md) | Binding | How the firmware is written: screens, the words on the display, the format of the serial log. Binding for new code. |
 | [architecture/test-framework.md](architecture/test-framework.md) | Ready to build | The test registry, result model, and orchestrator that unify boot diagnostics, single-test selection, and run-all. |
 | [architecture/bus-acquisition.md](architecture/bus-acquisition.md) | Ready to build | Bus ownership as a scoped, verified, accounted resource - and why the acquisition count dominates run reliability. |
 | [architecture/roles-and-modes.md](architecture/roles-and-modes.md) | Design ready | Physical positions the harness can occupy, capability gating, role selection and persistence, and the multi-unit coordination spec. |

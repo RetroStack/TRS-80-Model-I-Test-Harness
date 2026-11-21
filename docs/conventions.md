@@ -2,9 +2,10 @@
 
 **Maturity: Binding** for new code.
 
-How the firmware's source is written, so that one screen reads like another.
-`constraints.md` holds the rules the hardware and the toolchain impose; these are the ones
-the project chose. A change to one of them is a change to this file first.
+How the firmware is written - its source, the text it shows and the log it writes - so that
+one screen reads like another. `constraints.md` holds the rules the hardware and the
+toolchain impose; these are the ones the project chose. A change to one of them is a change
+to this file first.
 
 ## 1. Screens
 
@@ -103,3 +104,184 @@ style, 100 columns, pointers and references bound to the type (`Screen* next`). 
 version is 19.1.7 (`pip install clang-format==19.1.7`); `scripts/check.sh` compares against it
 and CI fails on a file that is not formatted. With another version installed, the check is
 skipped locally.
+
+## 2. Text on the display
+
+Everything the operator reads follows one vocabulary, so that the same thing has the same
+name on every screen, in the log and in the documentation.
+
+### 2.1 Words
+
+| Write | Not | Remark |
+| --- | --- | --- |
+| TRS-80 Model I, Model I | Model 1, MODEL 1, M1 | Identifiers such as `Model1` and `M1Shield` are the library's and stay |
+| Test Harness, the harness | Testharness | |
+| button | key | What the shield has: MENU, LEFT, RIGHT, UP, DOWN, SELECT |
+| key | button | Only a key of the Model I's keyboard |
+| main board | motherboard, keyboard unit | The board in the Model I's case |
+| Expansion Interface | EI, expansion box | "EI" where a column is too narrow |
+| DRAM, VRAM, ROM | Dynamic RAM, Video Memory | "video RAM" in a sentence |
+| `TEST*`, `RD*`, `SYS_RES*` | TEST, Test signal, /RD | A line has the name of the schematic, with `*` for active-low. `ControlLines.h` holds the names; nothing else spells them |
+| HIGH, LOW, Float | Active/Inactive, on/off, Hi-Z | The level on a line. The two driven levels are upper case |
+| Yes, No | Enabled/Disabled | Whether hardware is fitted or was detected |
+| On, Off | Active/Inactive | A switch the operator sets |
+| `<` | `*`, `>` | Marks the current choice in a list |
+
+A result is one of three words, in upper case, wherever it appears:
+
+| Word | Meaning |
+| --- | --- |
+| PASS | Everything that was checked is in order |
+| FAIL | A fault was measured |
+| INCONCLUSIVE | The check could not decide: nobody pressed RESET, a line reads LOW for a reason that can be normal |
+
+Three more words say that there is no result. SKIPPED: the check did not run (the bus was
+not available). ABORTED: the run was stopped, by the operator or by the harness. DONE: the
+step only drives outputs and checks nothing. `test_types.h` holds the outcome type and its
+LED colour (`StatusLed.h`); a screen does not invent a fourth verdict.
+
+### 2.2 Numbers
+
+- Hex is upper case and zero-padded: two digits for a byte, four for an address or a 16-bit
+  value.
+- An address or a range of addresses is written bare, because an address is never decimal:
+  `4000-7FFF`, `37E0`. Any other hex value in a sentence or a label has the prefix: `0x55`.
+  In a dump or a table of bytes nothing has a prefix.
+- A memory size is a number and its unit without a space: `16KB`.
+- A text that names a duration is built from the constant that holds it, or checked against
+  it with a `static_assert` (`Timing.h`).
+
+### 2.3 Names of screens
+
+A screen has one name. It is the label of the menu row that opens it and the title of the
+screen itself. It is at most 13 characters long: titles are drawn 18 pixels to the character,
+and 13 is what a 240-pixel panel shows.
+
+A menu row that changes a setting is not a screen. Its label says what is set and its value
+shows the setting; label and value together fit a 240-pixel row (about 30 characters).
+
+### 2.4 Footer
+
+The footer says what the buttons do on this screen, now. It is drawn 6 pixels to the
+character and divides the width evenly between its hints.
+
+- A hint is `<button>:<verb>`: `M:Back`, `RT:Reset`, `UP/DN:Page`.
+- Buttons are `M`, `LT`, `RT`, `UP`, `DN` and `SEL`, a pair is joined with `/`, and `Any`
+  stands for any button.
+- `M:Back` comes first on every screen that MENU leaves, and "Back" is the only word for it.
+- At most four hints. With four, a hint is at most 8 characters long; with three, 10; with
+  two, 13.
+- A hint is never stale. When a button stops doing what the footer says - a run has ended,
+  a view was switched - the footer changes with it.
+
+The shared hints are in `ConsoleStyle.h`. On a panel 128 pixels high or lower the library
+draws no footer, no notification and no dialog; a screen must be usable without them.
+
+### 2.5 Prompts and messages
+
+- A prompt names the buttons that are accepted and where they lead: "Press any button for
+  the main menu". It is not "to continue" when the next screen takes the bus.
+- A message about a failure says what was measured, and then what to check - the cheapest
+  cause first, which is nearly always "Is the Model I on, and the connector seated?". It
+  does not name a cause the check cannot tell from others.
+- A step in progress ends in three dots and is completed on the same line: `Reading ROM
+  A... done`. Nothing else ends in dots, and nothing ends in an exclamation mark.
+- A console line is at most 40 characters long and is broken between words. That is what a
+  240-pixel panel shows; the narrower panels get a shorter text (`isSmallDisplay()`).
+- A heading inside the content does not repeat the title above it.
+- Every text is ASCII and is stored in flash (`F()`, `PROGMEM`). A phrase that several
+  screens show exists once: `powerCycleNotice()`, `busRefusedText()` and the texts in
+  `ConsoleStyle.h`.
+
+## 3. The serial log
+
+The log is the record that outlasts the screen: what the harness was, what it was set to,
+what every test found. It is written at 115200 baud through `Globals.logger`.
+
+### 3.1 Lines
+
+Every line starts with the area it comes from:
+
+```text
+<Tag>: <what happened> [key=value ...]
+```
+
+| Tag | Area |
+| --- | --- |
+| `Boot` | Start-up: version, build, display, free RAM |
+| `Config` | A setting that changed |
+| `Bus` | Taking and releasing the Model I's bus |
+| `Diag` | The bus check |
+| `Detect` | Hardware detection |
+| `DRAM`, `VRAM` | The RAM tests and viewers |
+| `ROM` | ROM detection and viewer |
+| `Video` | The video menu, the mirror, the test screens |
+| `Keyboard` | The keyboard test |
+| `Cassette` | The cassette menu, songs, the cassette tests |
+| `SigGen`, `Scope` | The signal generator and the oscilloscope |
+| `UI` | The harness itself: a screen that could not be created |
+
+The tag is written out in the format string. The library's own lines carry its tags
+(`Model1:`, `M1Shield:`, `MenuScreen:`).
+
+A test writes three kinds of line, and the third exactly once per run:
+
+```text
+DRAM: START range=4000-7FFF size=16KB
+DRAM: March C- errors=0
+DRAM: RESULT FAIL errors=12 first=4A31 exp=55 got=54 ms=184220
+```
+
+`RESULT` is followed by one of PASS, FAIL, INCONCLUSIVE, SKIPPED or ABORTED (section 2.1),
+so that `grep RESULT` over a captured log lists every verdict. A FAIL of a test that takes
+the bus says what the screen says, in the same words and from the same variable.
+
+A setting is logged where it is stored, once, and only when it changes:
+
+```text
+Config: DRAM size 16KB -> 48KB
+```
+
+A value in a field is decimal, except an address, a byte or a mask, which are bare hex as in
+section 2.2 (`addr=`, `range=`, `first=`, `exp=`, `got=`, `mask=`). The unit is part of the
+key or of the value: `ms=184220`, `size=16KB`.
+
+### 3.2 Levels
+
+| Level | For |
+| --- | --- |
+| `errF` | A fault was found, or the harness could not do what was asked: the bus was not available, a screen could not be created |
+| `warnF` | Something the reader should not miss, short of a fault: an inconclusive result, a timeout, an assumed value, a caution shown to the operator |
+| `infoF` | The run of things: start-up, a test's START and its PASS, a changed setting |
+| `LOG_DEBUG` | Detail per event, wanted only while something is being investigated. Compiled in with `HARNESS_DEBUG` (`config.h`), otherwise it costs nothing |
+
+### 3.3 What a line costs
+
+The library formats a line twice into buffers on the stack: a call needs between 520 and 600
+bytes of stack while it runs, and what is longer than 254 characters is cut off. Heap and
+stack share the few kilobytes that the static data leaves of the 8 KB. So:
+
+- Only the `...F` calls with an `F()` format. Never `info(String)`.
+- A line is at most 100 characters long.
+- A line is written from a method of the screen, not from a helper deep inside a test loop,
+  and never once per byte, cell or sample. A test keeps what it found in a variable and logs
+  it when the pass is over.
+- Results are logged after the bus has been given back. A line takes up to 9 ms to send, and
+  in several places DRAM is not refreshed while the harness holds the bus.
+- A line describes what has happened, after the hardware was touched. It does not announce
+  what is about to be tried.
+
+Format arguments on the AVR:
+
+| Value | Write |
+| --- | --- |
+| `uint8_t`, `uint16_t` | `%u`; hex `%02X`, `%04X` |
+| `int8_t`, `int16_t` | `%d` |
+| `uint32_t`, `unsigned long` | `%lu`, `%lX` |
+| A text in flash (`F()`, `PROGMEM`) | `%S`, upper case |
+| A text in RAM | `%s`, lower case |
+| `bool` | A word through `%S`: `flag ? F("Yes") : F("No")` |
+| `float`, 64-bit | Not available. Split a 64-bit value into two `%lX` |
+
+`%d` for a `uint16_t` prints a negative number from 32768 on. Nothing checks a format against
+its arguments when the format is in flash, so a wrong letter compiles.
