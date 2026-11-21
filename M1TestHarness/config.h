@@ -72,7 +72,8 @@
 // Boot logo: HARNESS_BOOT_LOGO_MS
 // ---------------------------------------------------------------------------
 //
-// How long the logo is shown at power-on, in milliseconds.
+// How long the logo is shown at power-on, in milliseconds. Any button ends it
+// sooner.
 
 #ifndef HARNESS_BOOT_LOGO_MS
 #define HARNESS_BOOT_LOGO_MS 5000

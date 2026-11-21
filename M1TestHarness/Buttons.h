@@ -12,6 +12,21 @@
 #include <Arduino.h>
 #include <M1Shield.h>
 
+// Whether any button has been pressed since this was last asked. It takes
+// the press: the library does not report it again, so the press that ended a
+// wait is not also the first input of the screen that follows.
+inline bool anyButtonWasPressed() {
+  // Every button is asked, so that none keeps a press for later: "|", not
+  // "||".
+  bool pressed = M1Shield.wasMenuPressed();
+  pressed = M1Shield.wasSelectPressed() | pressed;
+  pressed = M1Shield.wasLeftPressed() | pressed;
+  pressed = M1Shield.wasRightPressed() | pressed;
+  pressed = M1Shield.wasUpPressed() | pressed;
+  pressed = M1Shield.wasDownPressed() | pressed;
+  return pressed;
+}
+
 // Whether MENU is down right now.
 inline bool menuHeld() {
   return M1Shield.isMenuPressed();

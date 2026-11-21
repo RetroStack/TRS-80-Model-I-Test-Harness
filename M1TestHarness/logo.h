@@ -8,6 +8,8 @@
 #include <M1Shield.h>
 #include <avr/pgmspace.h>
 
+#include "./LogoLayout.h"
+
 // 64x64, 16-color paletted + RLE bitmap of Retro Stack Logo
 // Storage format:
 // - Palette: 16 x uint16_t (RGB565)
@@ -16,6 +18,9 @@
 constexpr uint8_t RETRO_RLE_WIDTH = 64;
 constexpr uint8_t RETRO_RLE_HEIGHT = 64;
 constexpr uint8_t RETRO_RLE_PALETTE_SIZE = 16;
+static_assert(RETRO_RLE_WIDTH == LogoLayout::SOURCE_SIZE &&
+                  RETRO_RLE_HEIGHT == LogoLayout::SOURCE_SIZE,
+              "LogoLayout.h places a logo of this size");
 
 const uint16_t retro_stack_64x64_rle_palette[RETRO_RLE_PALETTE_SIZE] PROGMEM = {
     0xB69C, 0x8D17, 0x9A93, 0x5A92, 0x2AD2, 0xD132, 0x7970, 0x294C,
@@ -97,90 +102,48 @@ const uint8_t retro_stack_64x64_rle_data[] PROGMEM = {
     0xFB, 0xFB, 0xFB,
 };
 
-// ---------- Small helpers ----------
-// 16-bit read from PROGMEM (works on AVR; on non-AVR pgm_read_word usually maps to regular read)
-static inline uint16_t pgm_read_u16(const void* addr) {
-  return pgm_read_word(addr);
-}
-
-// Return the output height (in pixels) for source row r in [0..srcH-1],
-// scaled to total dstH using pure integer math.
-// This yields 3 or 4 for 320x240 from 64.
-static uint8_t scaledRowHeight(uint16_t r, uint16_t srcH, uint16_t dstH) {
-  uint16_t prev = (uint32_t)r * dstH / srcH;
-  uint16_t next = (uint32_t)(r + 1) * dstH / srcH;
-  return (uint8_t)(next - prev);  // 3 or 4 for 240/64
-}
-
-// Draw 64x64 paletted+RLE image scaled to exactly dstW x dstH,
-// using filled rectangles (fast & blocky).
-static void drawRLEPalettedScaledFill(Adafruit_GFX& gfx, int16_t x0, int16_t y0, uint16_t dstW,
-                                      uint16_t dstH) {
-  const uint16_t srcW = RETRO_RLE_WIDTH;   // 64
-  const uint16_t srcH = RETRO_RLE_HEIGHT;  // 64
-  const uint8_t scaleX = dstW / srcW;      // = 5 when 320x240
-
+// Draws the logo with its top left corner at (x0, y0), `scale` display pixels
+// to each of its pixels.
+//
+// The stream is a sequence of runs, each a colour and a length, row after
+// row; a run can end in the next row. Every piece of a run that lies in one
+// row is one filled rectangle.
+static void drawLogoImage(Adafruit_GFX& gfx, int16_t x0, int16_t y0, uint8_t scale) {
   const uint8_t* p = retro_stack_64x64_rle_data;
+  uint8_t column = 0;
+  uint8_t row = 0;
 
-  // Track source-space position to decide when we wrap rows.
-  uint16_t srcX = 0;
-  uint16_t srcY = 0;
+  while (row < RETRO_RLE_HEIGHT) {
+    const uint8_t run = pgm_read_byte(p++);
+    uint8_t length = (uint8_t)((run >> 4) + 1);  // 1 to 16 logo pixels
 
-  // Current destination cursor
-  int16_t curX = x0;
-  int16_t curY = y0;
+    // convertColor() is required: the palette holds raw RGB565 values, and a
+    // monochrome display draws nothing at all for a colour it does not know.
+    const uint16_t color =
+        M1Shield.convertColor(pgm_read_word(&retro_stack_64x64_rle_palette[run & 0x0F]));
 
-  // Height of the current output row (3 or 4)
-  uint8_t rowH = scaledRowHeight(srcY, srcH, dstH);
-
-  // Process stream until we render all source pixels.
-  const uint32_t totalSrc = (uint32_t)srcW * srcH;
-  uint32_t drawnSrc = 0;
-
-  while (drawnSrc < totalSrc) {
-    uint8_t b = pgm_read_byte(p++);
-    uint8_t len = (b >> 4) + 1;  // 1..16 pixels in source
-    uint8_t ci = (b & 0x0F);     // palette index
-    uint16_t color = pgm_read_u16(&retro_stack_64x64_rle_palette[ci]);
-
-    while (len--) {
-      // Width in destination pixels for this single source pixel
-      uint16_t runW = scaleX;  // = 5 when 320 wide
-
-      // Emit one filled rectangle for this single "pixel" in the run.
-      // convertColor() is required: these are raw RGB565 palette entries, and
-      // on a monochrome provider Adafruit_SSD1306::drawPixel switches on
-      // BLACK/WHITE/INVERSE with no default branch, so anything else is
-      // silently discarded and the logo renders as a blank screen.
-      gfx.fillRect(curX, curY, runW, rowH, M1Shield.convertColor(color));
-
-      // Advance
-      curX += runW;
-      srcX++;
-      drawnSrc++;
-
-      // End of source row? wrap
-      if (srcX >= srcW) {
-        srcX = 0;
-        srcY++;
-
-        // advance destination Y by the row height and compute next row's height
-        curY += rowH;
-        rowH = (srcY < srcH) ? scaledRowHeight(srcY, srcH, dstH) : 0;
-        curX = x0;
+    while (length > 0 && row < RETRO_RLE_HEIGHT) {
+      const uint8_t leftInRow = (uint8_t)(RETRO_RLE_WIDTH - column);
+      const uint8_t piece = length < leftInRow ? length : leftInRow;
+      gfx.fillRect((int16_t)(x0 + column * scale), (int16_t)(y0 + row * scale),
+                   (int16_t)(piece * scale), scale, color);
+      length = (uint8_t)(length - piece);
+      column = (uint8_t)(column + piece);
+      if (column >= RETRO_RLE_WIDTH) {
+        column = 0;
+        row++;
       }
     }
   }
 }
 
+// The boot logo on a display of the given size: on a navy background, in the
+// middle, as large as a whole-number scale allows (LogoLayout.h).
 inline void drawLogo(Adafruit_GFX& gfx, uint16_t width, uint16_t height) {
   gfx.fillScreen(M1Shield.convertColor(0x000F));  // deep navy background
 
-  // Scale the 64x64 source to exactly fill the display area.
-  // For 320x240 this becomes 320x240 (5x horizontally, 3/4 vertically mixed).
-  const int16_t x = 0;
-  const int16_t y = 0;
-  drawRLEPalettedScaledFill(gfx, x, y, width, height);
+  const uint8_t scale = LogoLayout::scale(width, height);
+  drawLogoImage(gfx, LogoLayout::origin(width, scale), LogoLayout::origin(height, scale), scale);
 
   // Push the frame out. Buffered providers (SSD1306/SH1106) show nothing
   // until this happens, and the caller draws through

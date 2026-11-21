@@ -8,6 +8,7 @@
 #endif
 
 #include "./BusScope.h"
+#include "./Buttons.h"
 #include "./ScreenFactory.h"
 #include "./StatusLed.h"
 #include "./Texts.h"
@@ -105,9 +106,14 @@ void setup() {
   M1Shield.activateJoystick();  // only with a joystick fitted, see config.h
 #endif
 
-  // Show logo
+  // The logo, for HARNESS_BOOT_LOGO_MS or until a button is pressed.
   drawLogo(displayProvider.getGFX(), displayProvider.width(), displayProvider.height());
-  delay(HARNESS_BOOT_LOGO_MS);
+  for (const unsigned long shownAt = millis(); millis() - shownAt < HARNESS_BOOT_LOGO_MS;) {
+    if (anyButtonWasPressed()) {
+      break;
+    }
+    delay(10);
+  }
 
   Globals.logger.infoF(F("Boot: free RAM %u bytes"), freeRamBytes());
 

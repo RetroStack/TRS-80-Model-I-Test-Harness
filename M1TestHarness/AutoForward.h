@@ -35,16 +35,19 @@ const unsigned long BOOT_AUTO_FORWARD_MS = 5000;
 const __FlashStringHelper* autoForwardNotice();
 
 // Switches to the screen's "continue" target when the timer is due. That
-// target is whatever a press of MENU leads to, so the automatic and the manual
-// path cannot drift apart.
+// target is whatever a press of `button` leads to, so the automatic and the
+// manual path cannot drift apart. MENU on most screens; the welcome screen
+// keeps MENU for the way past the boot checks and continues as any other
+// button does.
 //
 // When this switches screens, `screen` and `timer` (a member of it) are gone
 // by the time it returns. The caller must return immediately.
-inline void autoForwardIfDue(OneShotTimer& timer, Screen& screen) {
+inline void autoForwardIfDue(OneShotTimer& timer, Screen& screen,
+                             ActionTaken button = BUTTON_MENU) {
   if (!timer.due(millis())) {
     return;
   }
-  Screen* next = screen.actionTaken(BUTTON_MENU, 0, 0);
+  Screen* next = screen.actionTaken(button, 0, 0);
   if (next != nullptr) {
     M1Shield.setScreen(next);
   }

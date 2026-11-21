@@ -483,11 +483,23 @@ static ControlBusVerificationResult verifyControlBus() {
 
 // Polls SYS_RES* every pollMs until it reads `level`; gives up after
 // timeoutMs. True when the level was seen.
-static bool waitForSysRes(uint8_t level, unsigned long timeoutMs, uint8_t pollMs) {
+//
+// With `countdown`, the seconds that are left are printed there as they
+// pass, on one line: "5 4 3 2 1". A notification is not drawn on the
+// smallest panels and does not count; this is text, and it does.
+static bool waitForSysRes(uint8_t level, unsigned long timeoutMs, uint8_t pollMs,
+                          Print* countdown = nullptr) {
   const unsigned long start = millis();
+  unsigned long printedSeconds = 0;  // how many seconds have been counted off
   while ((millis() - start) < timeoutMs) {
     if (Model1LowLevel::readSYS_RES() == level) {
       return true;
+    }
+    const unsigned long elapsed = millis() - start;
+    if (countdown != nullptr && elapsed >= printedSeconds * 1000UL) {
+      countdown->print((timeoutMs - printedSeconds * 1000UL + 999) / 1000);
+      countdown->print(' ');
+      printedSeconds++;
     }
     delay(pollMs);
   }
@@ -535,14 +547,13 @@ static ResetButtonTestResult verifyResetButton(ConsoleScreen& console) {
   console.println(F("the TRS-80 Model I..."));
   console.println();
   setInk(console, Ink::YELLOW);
-  console.println(F("Waiting for reset button press"));
-
-  // Use notification instead of manual println for timeout message
-  console.notifyF(F("timeout in 5 seconds"), RESET_WAIT_MS);
+  console.print(F("Waiting for RESET: "));
 
   // SYS_RES was HIGH when this wait begins (or the function returned above),
   // so LOW now means it went from HIGH to LOW - the button was pressed.
-  if (!waitForSysRes(LOW, RESET_WAIT_MS, 100)) {
+  const bool pressed = waitForSysRes(LOW, RESET_WAIT_MS, 100, &console);
+  console.println();
+  if (!pressed) {
     setInk(console, Ink::WARN);
     console.println();
     console.println(F("Timeout - no reset button press"));
@@ -762,7 +773,8 @@ void DiagnosticConsole::_executeOnce() {
   setTextSize(1);
   setInk(*this, Ink::TEXT);
   println(F("Running bus verification..."));
-  println(F("This may take a moment..."));
+  println(F("Then: press RESET on the Model I"));
+  println(F("when asked to."));
   println();
 
   setProgressValue(0);
