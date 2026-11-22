@@ -3,6 +3,12 @@
 Newest entry first. Versions follow `major.minor.revision`: revision for additions and
 non-breaking changes, minor for breaking changes, major for rewrites.
 
+## 1.2.0 - 22 November 2026 - Diagnosis by elimination, a simulated bench, an Expansion Interface tester
+
+The harness learns to say which part is at fault, is exercised against a simulated Model I
+before it meets a real one, and can test an Expansion Interface on its own. The work lands
+in phases and this entry grows with each one.
+
 ## 1.1.0 - 21 November 2026 - Codebase sweep: safety, correctness, cleanup and supportability
 
 Outcome of a full audit of the firmware, its documentation and its build: 462 findings in

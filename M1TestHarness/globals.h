@@ -47,7 +47,7 @@ class GlobalsClass {
 
   // Both are in flash (PROGMEM). Print them as a flash string - with %S in a
   // log format, or cast to const __FlashStringHelper* - never as a char*.
-  static const char VERSION[];   // "1.1.0"; the top entry of CHANGELOG.md is the same
+  static const char VERSION[];   // as in the top entry of CHANGELOG.md (scripts/version.sh)
   static const char BUILD_ID[];  // which source this was built from, see config.h
 
   GlobalsClass();
