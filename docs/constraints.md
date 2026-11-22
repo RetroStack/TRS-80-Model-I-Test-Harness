@@ -32,6 +32,10 @@ right, and something else breaks. Read this before designing anything new.
 - [21. Edge connector pin 39 is not the same on every board](#21-edge-connector-pin-39-is-not-the-same-on-every-board)
 - [22. INT\*, WAIT\* and TEST\* are shared lines with pull-ups](#22-int-wait-and-test-are-shared-lines-with-pull-ups)
 - [23. The Expansion Interface is not a transparent extension of the bus](#23-the-expansion-interface-is-not-a-transparent-extension-of-the-bus)
+- [24. The keyboard answers to RAS\* and the address alone](#24-the-keyboard-answers-to-ras-and-the-address-alone)
+- [25. SYS_RES\* is an output of the main board](#25-sys_res-is-an-output-of-the-main-board)
+- [26. What TEST\* switches off, and what it switches on](#26-what-test-switches-off-and-what-it-switches-on)
+- [27. RAS\* on the connector is the Z80's MREQ\*](#27-ras-on-the-connector-is-the-z80s-mreq)
 - [Where the hardware facts come from](#where-the-hardware-facts-come-from)
 
 ## 1. The TEST\* bus-takeover flaw
@@ -356,7 +360,7 @@ Recorded so they are not re-proposed:
   measured from the edge connector - only from the CPU socket, where a hat would sit on
   the Z80's own clock pin.
 - **`SYS_RES*` is read-only to the harness.** It can observe the reset button but cannot
-  pulse reset.
+  pulse reset, and must not try (section 25).
 - **The keyboard is read-only.** `Keyboard` offers `update()`, `changes()`,
   `isKeyPressed()` and no write path, and the matrix is not reachable from the edge
   connector. **The harness cannot type for the operator** - which shapes the UX of
@@ -529,9 +533,17 @@ an unpopulated ROM range is not a fixed value.
 Expansion edge connector pin 39 is **+5 V on Rev A, D and E** and **ground on Rev G and the
 Japanese boards**. Never use it as a supply or as a reference without knowing the revision.
 
-The shield wires it to Mega pin 17 (`DETECT_5V`, `J1` pad 40). The library does not use that
-pin. It must stay an input (section 6); read as an input it tells whether a Rev A/D/E machine
-is powered, and tells nothing on Rev G or a Japanese board.
+The shield wires it to Mega pin 17 (`DETECT_5V`, `J1` pad 40), with nothing in between. The
+library does not use that pin. It must stay an input (section 6); the Mega's pull-up may be
+on. What it then reads, from the netlists and not yet from a bench:
+
+| Pin 17 reads | What is on the cable |
+| --- | --- |
+| LOW | A main board: the ground of a Rev G or Japanese board, powered or not, or the +5 V rail of a Rev A, D or E board that is switched off |
+| HIGH | A powered Rev A, D or E board; or an Expansion Interface alone (its pin 39 is not connected); or an Expansion Interface's pass-through connector, which carries the interface's own +5 V there; or nothing |
+
+So LOW says "a main board is there" and HIGH says nothing by itself. It tells Rev G and the
+Japanese boards from Rev A, D and E only while a Model I is known to be powered and answering.
 
 ## 22. INT\*, WAIT\* and TEST\* are shared lines with pull-ups
 
@@ -573,9 +585,109 @@ the bus check reports an `INT_ACK*` that reads LOW on every sample while the bus
   (section 15); a read of `0x37EC` or `0x37FC` clears the floppy controller's interrupt
   request. A read sweep across the block changes what `INT*` shows afterwards.
 
+**What its bus connector (`J2`) carries**, pin for pin the same as the main board's connector
+(Rev D netlist):
+
+- Of the three DRAM timing lines it uses **only `RAS*`** (pin 1). From it a delay line makes
+  the interface's own `RAS`, `MUX` and `CAS`. Pins 3 (`CAS*`) and 16 (`MUX`) are not connected.
+- The address lines and `RD*`/`WR*` go into buffers whose enables are tied on. `D0-D7` are
+  **not buffered**: they are the same wires as the main board's.
+- `TEST*`, `WAIT*` and `INT_ACK*` only pass through to `J3`. The interface neither reads nor
+  drives them.
+- **There is no pull-up on `INT*`.** The interface pulls it low through open-collector
+  outputs; the pull-up is the main board's `R50`. With no main board on the cable the line
+  floats when released, and whoever reads it has to pull it up.
+- `SYS_RES*` reaches only the floppy controller's reset input and the socket of the RS-232
+  card, with a 10k pull-up. Nothing resets the clock, the drive-select latch, the printer
+  latch or the cassette latch.
+- Pin 39 is not connected, and nothing of the interface's power supply reaches `J2`.
+- The 40 Hz clock runs from the interface's own 4 MHz crystal, whatever the Model I does.
+
+It follows that the library's memory cycles can drive an Expansion Interface that is **not**
+connected to a Model I: they drive `RAS*`, the address, the strobes and the data, which is
+all it uses, and asserting `TEST*` reaches nothing there. That has not been tried on a
+powered interface. `SYS_RES*` and `INT*` need the care described above, and the interface
+needs its own power.
+
+## 24. The keyboard answers to RAS\* and the address alone
+
+The keyboard's select is decoded from `A10`-`A15` and `RAS*`, and from nothing else: on Rev G
+it is `Z36` pin 11, an OR of `A10` with the decoder's `3000` block and `A11`, and the decoder
+(`Z21`) is enabled by `A15` OR `RAS*`. Neither `RD*` nor `WR*` takes part, and on the keyboard
+board that select alone enables the two buffers (74LS368) that drive `D0-D7`. Rev A is wired
+the same way.
+
+**So whenever `RAS*` is low and the address is in `0x3800-0x3BFF`, the keyboard drives the
+data bus** - with no key down, all eight lines LOW. For a read that is what the address is
+for. In every other case it is a second driver:
+
+- **A memory write to `0x3800-0x3BFF` puts the harness's data against the keyboard's
+  buffers.** No test may write there, and `MemoryMap::checkTestRange()` refuses a range that
+  touches it.
+- **In the Signal Generator, `RAS*` low with the data bus driven and an address in that range
+  is the same contention, whatever `WR*` and `RD*` are.** `SignalRules.h` treats it as a
+  hazard and keeps the address counter out of the range while the two hold.
+
+ROM, DRAM and video RAM are different: their data buffers are enabled only together with
+`RD*`, so a write cycle to their addresses turns no driver on.
+
+## 25. SYS_RES\* is an output of the main board
+
+On Rev A, D, E and G, pin 2 of the connector is driven by a gate with a totem-pole output
+(`Z37` pin 1, a 74LS02) and connects to nothing else; on the Japanese boards it also goes to
+the daughter-board connector. It is LOW while the RESET button is held or the power-on delay
+runs.
+
+- **The harness must never drive `SYS_RES*` while a main board is on the cable.** It would
+  fight that gate.
+- **Driving it would not reset the Z80 anyway**: nothing leads from the connector pin back to
+  the CPU's reset. The RESET button reaches the Z80 as a non-maskable interrupt.
+- On an Expansion Interface alone the line has only a pull-up and the floppy controller's
+  reset input on it (section 23). Driving it there is electrically possible and is not done
+  by the firmware.
+
+## 26. What TEST\* switches off, and what it switches on
+
+Read from the Rev G netlist; `TEST*` goes to the Z80's bus request and to two gates.
+
+**Switched off** (through the inverter `Z52` pin 4, which is the enable of these buffers):
+the drivers of `A0-A15` (`Z38`, `Z39`, parts of `Z22` and `Z55`), of `RD*`, `WR*`, `IN*`,
+`OUT*` (`Z22`) and of `RAS*`, `CAS*`, `MUX` (`Z72`; on Rev A that enable is tied on, section
+19). **Also off:** the drivers of `D0-D7` towards the connector (`Z75` and half of `Z76`),
+whose enable is `TEST*` AND the Z80 not reading.
+
+**Switched on:** the eight channels that carry `D0-D7` *into* the Z80 (half of `Z55`, half of
+`Z76`). Their enable is the opposite of the one above, so while `TEST*` is low whatever is on
+the data bus is driven onto the Z80's own data pins. This is also the path on which the
+harness and a Z80 that has not yet let go meet (section 1).
+
+**Always on:** the Z80's clock (a channel of `Z72` with its enable tied on).
+
+Two consequences for any test:
+
+- **A cycle the harness runs passes through none of the connector-side drivers.** Whether the
+  Z80, its clock or those buffers work cannot be learned from a harness-run test, only from
+  what a running machine does.
+- **That the lines are released is the one thing a harness-run test does show about them.** A
+  line that is still driven under `TEST*` reads as stuck in the bus check.
+
+## 27. RAS\* on the connector is the Z80's MREQ\*
+
+`RAS*` (pin 1) is the Z80's `MREQ*` through a buffer. The Z80's `RFSH` and `BUSAK` pins are
+not connected to anything.
+
+- **Every memory cycle of the Z80 pulses `RAS*`, refresh cycles included**, and during a
+  refresh cycle the refresh address is on `A0-A6`.
+- **`RD*` and `WR*` on the connector are memory strobes only** (`MREQ*` OR-ed with the Z80's
+  `RD` and `WR`); port accesses show on `IN*` and `OUT*`.
+- A machine without an Expansion Interface never pulls `INT*` or `WAIT*` low: nothing on the
+  main board drives them.
+- Not on the connector at all: the clock, `M1*` and `IORQ*` by themselves, `HALT*`, `NMI*`,
+  the CPU's reset, the chip selects, and everything of the video and cassette circuits.
+
 ## Where the hardware facts come from
 
-Sections 1, 13a, 14, 15 and 19 to 23 state facts about the Model I and the Expansion
+Sections 1, 13a, 14, 15 and 19 to 27 state facts about the Model I and the Expansion
 Interface that were read from RetroStack's `TRS80_M1_Info` reference: its netlists of the
 Rev A, D, E, G and Japanese main boards and of the Expansion Interface Rev D
 (`netlists/*.md`), and its `docs/video.md`, `docs/cassette.md` and

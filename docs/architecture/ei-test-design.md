@@ -177,16 +177,26 @@ Observe `INT*` directly.
 ```
 
 **Expect 40 plus or minus 1.** A 4 MHz crystal divided by 100,000 is accurate to about
-0.01%, so a tight window is justified - and the ratio names the failing stage:
+0.01%, so a tight window is justified.
 
-| Measured | Diagnosis |
+The dividers are one chain: the oscillator (`Z19`), the 74LS90 (`Z22`), then the four halves
+of the two 4518s (`Z23`, `Z24`), each clocked by the one before, and at the end the two
+flip-flops (`Z26`) and the open-collector driver (`Z34`). **A dead stage stops everything
+after it**, so a dead part anywhere gives 0, and 0 cannot say which.
+
+| Measured | What it means |
 | --- | --- |
 | 40 | Pass |
-| 0 | The flip-flop pair, the open-collector driver, or the oscillator is dead |
-| 400 | One divide-by-10 stage missing |
-| 4000 | Both stages of one CD4518 dead |
-| 200 | The 74LS90's second divider dead |
-| Large, with D6 stuck | Not the RTC - a stuck FDC interrupt |
+| 0 | Something in the whole chain, the flip-flops, the driver or the `INT*` line itself. All of them are suspects |
+| Any other figure | Wrong division. A stage is bypassed or a wrong part is fitted: a build error, not a dead chip |
+| Large, with D6 set | Not the clock - the floppy controller's interrupt request, on the same line |
+
+An earlier revision of this table named a dead stage for 200, 400 and 4000. A dead stage
+cannot produce those figures.
+
+On an interface that is not connected to a Model I, nothing has reset the floppy controller
+(`SYS_RES*` has only a pull-up there), so its interrupt request is undefined after power-on.
+Read `0x37EC` once before counting; that clears it.
 
 **Fallback** if `INT*` must keep being driven: clear 0x37E0, wait 100 ms, `readDriven(0x37E0)`
 and expect D7 = 1. That proves it ticks but does not measure the rate. Report which method
