@@ -44,6 +44,7 @@ to build may depend on an unresolved Spike.** Read it before trusting a document
 | [architecture/current-app.md](architecture/current-app.md) | As built | For whoever changes the firmware: the screens and how they lead to each other, who takes the bus and how, where state and logic live. |
 | [constraints.md](constraints.md) | Binding | Hardware and toolchain invariants every change must respect. **Read this first.** |
 | [conventions.md](conventions.md) | Binding | How the firmware is written: screens, the words on the display, the format of the serial log. Binding for new code. |
+| [simulated-bench.md](simulated-bench.md) | As built | The firmware image in an AVR simulator against board models generated from the netlists: how to run it, how to write a scenario, what it has measured, and what it cannot show. |
 | [architecture/test-framework.md](architecture/test-framework.md) | Ready to build | The test registry, result model, and orchestrator that unify boot diagnostics, single-test selection, and run-all. |
 | [architecture/bus-acquisition.md](architecture/bus-acquisition.md) | Ready to build | Bus ownership as a scoped, verified, accounted resource - and why the acquisition count dominates run reliability. |
 | [architecture/roles-and-modes.md](architecture/roles-and-modes.md) | Design ready | Physical positions the harness can occupy, capability gating, role selection and persistence, and the multi-unit coordination spec. |
@@ -60,6 +61,8 @@ to build may depend on an unresolved Spike.** Read it before trusting a document
 - **Working on hardware or a new plug position?** `architecture/roles-and-modes.md`.
 - **Touching anything timing-sensitive, the LED, or `Model1.begin()`?**
   `constraints.md` - several of its entries describe traps already present in the tree.
+- **Want to see what a change does on a machine, without one?** `simulated-bench.md`, and
+  read its last section first.
 - **Looking for what is unfinished or was never ported from the old serial tool?**
   [`../TODO.md`](../TODO.md), the engineering backlog. `test-catalog.md` holds test ideas;
   the two do not overlap.

@@ -90,6 +90,14 @@ jobs:
           "$HOME/.platformio/packages/toolchain-atmelavr/bin/avr-size"
           .pio/build/mega2560_ci/firmware.elf
 
+      # The image that was just built, run in an AVR simulator with its pins on
+      # models of the Model I's boards (docs/simulated-bench.md): it has to
+      # boot, find what the models hold and name the part a scenario breaks,
+      # without breaking a binding rule. simavr is fetched at a pinned commit
+      # by sim/build_simavr.sh and is not part of this repository.
+      - name: Simulated bench, short set
+        run: FIRMWARE_HEX=.pio/build/mega2560_ci/firmware.hex sh sim/run.sh short
+
       # The build options of M1TestHarness/config.h, all switched on (debug
       # log, experimental features, joystick), so that no optional code path
       # stops compiling unnoticed. Not a configuration to flash.
