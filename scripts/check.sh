@@ -168,6 +168,25 @@ else
   fail "$stale"
 fi
 
+# 12. Edge connector pin 39 is only read.
+#     It is +5 V on some main boards and ground on others (docs/constraints.md,
+#     section 21): the Mega's pin on it, 17, must never be an output. One
+#     header names the pin and reads it, with the pull-up on; nothing else in
+#     the firmware names it, by its constant or by its number.
+pin_header="M1TestHarness/EdgePin39.h"
+pin_abuse="$(grep -nE 'OUTPUT|digitalWrite|analogWrite|DDRH|PORTH' "$pin_header" || true)"
+pin_elsewhere="$(git grep -nE 'EDGE_PIN_39|(pinMode|digitalWrite|digitalRead|analogWrite) *\( *17 *[,)]' \
+  -- 'M1TestHarness/*.h' 'M1TestHarness/*.cpp' 'M1TestHarness/*.ino' ":!$pin_header" || true)"
+if [ -n "$pin_abuse" ]; then
+  fail "$pin_header drives edge connector pin 39, which is only to be read:"
+  echo "$pin_abuse" | sed 's/^/        /'
+elif [ -n "$pin_elsewhere" ]; then
+  fail "edge connector pin 39 (Mega pin 17) is named outside $pin_header:"
+  echo "$pin_elsewhere" | sed 's/^/        /'
+else
+  pass "edge connector pin 39 is only read, and only in $pin_header"
+fi
+
 if [ "$failures" -gt 0 ]; then
   echo "$failures check(s) failed."
   exit 1

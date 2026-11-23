@@ -8,6 +8,7 @@
 #include "../BusScope.h"
 #include "../ConsoleStyle.h"
 #include "../Detection.h"
+#include "../EdgePin39.h"
 #include "../Probes.h"
 #include "../ScreenFactory.h"
 #include "../SeenWorking.h"
@@ -33,6 +34,8 @@ HardwareDetectionConsole::HardwareDetectionConsole() : ConsoleScreen() {
   _lowerCase.verdict = Detection::LowerCase::Inconclusive;
   _romType = nullptr;
   _is64Characters = true;
+  _romDrives = false;
+  _fittingBoards = RevisionHints::ALL;
   _quickProbes = 0;
   _quickProbesFailed = 0;
 
@@ -63,6 +66,7 @@ void HardwareDetectionConsole::_executeOnce() {
     _detectLowerCaseMod();
     _detectDRAMSize();
     _runQuickProbes();
+    _hintAtRevision();
     // While the bus is held anyway: which ROMs these are, and the video mode.
     // Both are only reported. Nothing is stored, and neither decides whether
     // detection was complete.
@@ -171,6 +175,37 @@ void HardwareDetectionConsole::_lookForPrompt() {
   }
 }
 
+// Which boards fit what has been seen of this one: pin 39, what the bus check
+// found of RAS* and CAS*, and whether video RAM keeps bit 6. A hint, and a
+// warning when the revision that is set is not among them. Nothing is set.
+void HardwareDetectionConsole::_hintAtRevision() {
+  const Diagnosis::Evidence& evidence = Globals.getEvidence();
+  const uint8_t ras = Probes::id(Probes::CONTROL_NOT_HIGH, 0);
+  const uint8_t cas = Probes::id(Probes::CONTROL_NOT_HIGH, 2);
+  const RevisionHints::Signs signs = {
+      _busTrusted && _romDrives,
+      edgePin39IsLow(),
+      evidence.ran(ras) && evidence.ran(cas),
+      evidence.failed.has(ras) && evidence.failed.has(cas),
+      _lowerCase.verdict != Detection::LowerCase::Inconclusive,
+      _lowerCase.verdict == Detection::LowerCase::Fitted,
+  };
+  _fittingBoards = RevisionHints::fitting(signs);
+  char boards[RevisionHints::TEXT_SIZE];
+  RevisionHints::describe(_fittingBoards, boards, sizeof(boards));
+  if (_fittingBoards == 0) {
+    strcpy_P(boards, PSTR("no board fits"));
+  }
+  Globals.logger.infoF(
+      F("Detect: revision hint: %s (answers=%u pin39low=%u rasCasHeld=%u/%u bit6=%u/%u)"), boards,
+      signs.modelIAnswers, signs.pin39Low, signs.rasCasHeldHigh, signs.busChecked, signs.storesBit6,
+      signs.videoKnown);
+  if (RevisionHints::contradicts(Globals.getBoardRevision(), _fittingBoards)) {
+    Globals.logger.warnF(F("Detect: board revision is set to %S, which does not fit"),
+                         Globals.getBoardRevisionString());
+  }
+}
+
 // The quick probes, for the diagnosis. They run on what detection has just
 // found: with or without a stored bit 6 in video RAM, and on as many banks
 // of DRAM as answered.
@@ -194,6 +229,7 @@ void HardwareDetectionConsole::_runQuickProbes() {
   Probes::probeModePort(io, findings);
   Probes::probeKeyboardAtRest(io, findings);
 
+  _romDrives = !findings.failed.has(Probes::id(Probes::ROM_DRIVEN));
   for (uint8_t probe = 0; probe < Probes::COUNT; probe++) {
     _quickProbes = (uint8_t)(_quickProbes + (findings.ran.has(probe) ? 1 : 0));
     _quickProbesFailed = (uint8_t)(_quickProbesFailed + (findings.failed.has(probe) ? 1 : 0));
@@ -287,6 +323,20 @@ void HardwareDetectionConsole::_displayResults() {
   print(Globals.getBoardRevisionString());
   println(Globals.getBoardRevision() == BoardRevision::UNKNOWN ? F(" (set in main menu)")
                                                                : F(" (manual)"));
+  // What it looks like from here: a hint, with its other explanations in
+  // the guide. No line when nothing is ruled out.
+  if (_probed && RevisionHints::narrows(_fittingBoards)) {
+    char boards[RevisionHints::TEXT_SIZE];
+    RevisionHints::describe(_fittingBoards, boards, sizeof(boards));
+    const bool wrong = RevisionHints::contradicts(Globals.getBoardRevision(), _fittingBoards);
+    setInk(*this, wrong || _fittingBoards == 0 ? Ink::WARN : Ink::TEXT);
+    if (_fittingBoards == 0) {
+      printWrapped(*this, F("Pin 39 and RAS*, CAS* fit no board together: see Bus Check."), 2);
+    } else {
+      print(wrong ? F("  does not fit: looks like ") : F("  looks like "));
+      println(boards);
+    }
+  }
 
   if (!_probed) {
     setInk(*this, Ink::FAIL);

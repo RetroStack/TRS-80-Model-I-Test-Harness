@@ -9,6 +9,7 @@
 #include "../../ConsoleStyle.h"
 #include "../../ControlLines.h"
 #include "../../CountOf.h"
+#include "../../EdgePin39.h"
 #include "../../Presence.h"
 #include "../../ScreenFactory.h"
 #include "../../StatusLed.h"
@@ -18,11 +19,6 @@
 #include "../MainMenu.h"
 
 namespace {
-
-// Pin 39 of the edge connector, on the Mega's pin 17 with nothing in
-// between. It is +5 V on some boards and ground on others: this pin is read,
-// with its pull-up on, and never driven (docs/constraints.md, section 21).
-const uint8_t EDGE_PIN_39 = 17;
 
 // RAS* and RD*, read and nothing else.
 struct Listener {
@@ -92,9 +88,7 @@ void TargetConsole::_executeOnce() {
   const Presence::Activity activity = Presence::listen(listener, Presence::SAMPLES);
   signs.rasMoves = activity.rasEdges >= Presence::MIN_EDGES;
   signs.rdMoves = activity.rdEdges >= Presence::MIN_EDGES;
-  pinMode(EDGE_PIN_39, INPUT_PULLUP);
-  delay(1);  // the pull-up against the capacitance of the cable
-  signs.pin39Low = digitalRead(EDGE_PIN_39) == LOW;
+  signs.pin39Low = edgePin39IsLow();
 
   printSign(*this, F("RAS* "), signs.rasMoves, F("moves"), F("is still"));
   printSign(*this, F("RD* "), signs.rdMoves, F("moves"), F("is still"));

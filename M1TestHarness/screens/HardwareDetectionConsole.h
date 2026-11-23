@@ -4,6 +4,7 @@
 #include <ConsoleScreen.h>
 
 #include "../Detection.h"
+#include "../RevisionHints.h"
 #include "../Timing.h"
 
 // Hardware detection: what can be found out about the machine through its
@@ -46,6 +47,7 @@ class HardwareDetectionConsole : public ConsoleScreen {
   void _detectLowerCaseMod();
   void _detectDRAMSize();
   void _runQuickProbes();
+  void _hintAtRevision();
   void _displayResults();
 
   // What this run found, for _displayResults().
@@ -56,6 +58,8 @@ class HardwareDetectionConsole : public ConsoleScreen {
   Detection::LowerCaseProbe _lowerCase;
   const __FlashStringHelper* _romType;  // the ROM set, or null when it is not recognised
   bool _is64Characters;                 // the video mode port 0xFF reports
+  bool _romDrives;                      // something drives the bus where the ROM is
+  uint8_t _fittingBoards;               // the boards that fit what was seen (RevisionHints.h)
   uint8_t _quickProbes;                 // how many quick probes ran
   uint8_t _quickProbesFailed;           // and how many of them failed
 

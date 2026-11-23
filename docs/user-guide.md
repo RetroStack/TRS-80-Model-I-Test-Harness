@@ -102,6 +102,22 @@ What it changes:
   driving `RAS*`, `CAS*` and `MUX` while the harness drives them too.
 - With nothing set, the RAM tests say that their chip names are those of a US board.
 
+**A hint, not a setting.** Nothing tells the boards apart for certain, but three things the
+harness sees anyway narrow it down. HW Detection shows what fits under the Board Rev line -
+"looks like Rev G" - and "does not fit" when what you have set is not among them:
+
+| Seen | Says | Unless |
+| --- | --- | --- |
+| Pin 39 of the connector at ground | Rev G or a Japanese board | - |
+| Pin 39 not at ground, and the board answers | Rev A, D or E | the wire is broken |
+| `RAS*` and `CAS*` held high with `TEST*` low (Bus Check) | Rev A, which keeps driving them | the lines are shorted to +5 V |
+| The same two let go | Not a Rev A | its gate is dead |
+| Video RAM does not keep bit 6 | Not a Japanese board | a chip of bit 6 is missing |
+
+Together they single out a stock Rev G and a Rev A. Rev D and Rev E look the same from the
+connector. A Rev G with the lower-case modification looks like a Japanese board. A board
+that is off gives no hint at all.
+
 ## Target
 
 What is at the other end of the cable. The forty pins are the same whatever it is, so the
@@ -195,7 +211,7 @@ writes a few bytes, and puts back what it wrote over.
 
 | Line | What it is |
 | --- | --- |
-| Board Rev | Your setting, never detected |
+| Board Rev | Your setting, never detected. Under it, when the harness can narrow it down: "looks like Rev G", or "does not fit: looks like Rev A, D or E" when your setting is not among the boards that fit. See [Board Rev](#board-rev) |
 | Lowercase Mod | Whether the machine stores bit 6 of video RAM. "inconclusive" keeps the setting as it was |
 | DRAM Detected | How much dynamic RAM answers from `0x4000` up, or "none". A line "8000 answers, wrong bits 08" under it: where the count stopped there is memory, but with those bits wrong - a bad chip, not the end of memory |
 | Quick probes | A short look at everything the bus reaches, while the bus is held anyway: is the ROM's place driven and the gap behind it silent, does each bit of video RAM and of each 16K of DRAM keep what is written, does port FF answer, is the keyboard at rest. "28 passed", or "1 of 28 failed". They decide nothing on this screen; what they found goes to the parts ledger, which says which parts it clears and which it puts under suspicion |

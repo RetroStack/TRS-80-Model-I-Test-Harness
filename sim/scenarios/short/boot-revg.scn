@@ -34,6 +34,9 @@ expect  "Detect: lower-case mod not fitted (3C00: 00 read 40, 60 read 20)" 10000
 # anywhere, which was 5F (docs/constraints.md, section 20).
 expect  "Detect: DRAM scan ended at 8000 (wrote A4/5B, read 5F/5F)" 10000
 expect  "Detect: DRAM 16 KB" 5000
+# Ground on pin 39, RAS* and CAS* let go, seven bits of video RAM: of the
+# boards there are, only a Rev G is all three. A hint; nothing is set.
+expect  "Detect: revision hint: Rev G (answers=1 pin39low=1 rasCasHeld=0/1 bit6=0/1)" 20000
 expect  "Detect: RESULT PASS" 5000
 wait    "Opening screen 'Main Menu'" 15000
 
