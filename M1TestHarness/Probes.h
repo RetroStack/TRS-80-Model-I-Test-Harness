@@ -254,6 +254,10 @@ void probeDram(Bus& bus, uint8_t bank, Findings& findings) {
 // and the write clears the cassette flip-flop, bit 7. The width is left as
 // it was found; cassette output and motor are written off, as they are at
 // rest.
+//
+// A port that does not answer reads the echo of what was written to it,
+// with bit 7 clear: the flip-flop would pass by silence. It is asked about
+// only when the width has shown that the port answers.
 template <typename Bus>
 void probeModePort(Bus& bus, Findings& findings) {
   const uint8_t before = bus.in(MODE_PORT);
@@ -262,8 +266,11 @@ void probeModePort(Bus& bus, Findings& findings) {
   bus.out(MODE_PORT, 0x00);
   const uint8_t normal = bus.in(MODE_PORT);
   bus.out(MODE_PORT, (before & 0x40) ? 0x00 : 0x08);
-  findings.note(id(MODE_LATCH), (wide & 0x40) == 0 && (normal & 0x40) != 0);
-  findings.note(id(CASSETTE_LATCH), ((wide | normal) & 0x80) == 0);
+  const bool answers = (wide & 0x40) == 0 && (normal & 0x40) != 0;
+  findings.note(id(MODE_LATCH), answers);
+  if (answers) {
+    findings.note(id(CASSETTE_LATCH), ((wide | normal) & 0x80) == 0);
+  }
 }
 
 // The keyboard with nobody at it: all rows at once read 00, and driven so.
