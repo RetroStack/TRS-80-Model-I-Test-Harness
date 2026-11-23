@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """The fault dictionary: which probe fails for which fault of which part.
 
-Builds scripts/diagnosis/faults.cpp, which puts every fault the board model
+Builds scripts/diagnosis/faults.cpp, which puts every fault a board model
 can hold onto the model and runs every probe of Probes.h, and writes from
-what it prints
+what it prints, for each machine there is a model of - the Rev G main board
+with its keyboard, and an Expansion Interface alone on the harness's cable -
 
     M1TestHarness/dictionaries/Dictionary<Board>.h   the tables the firmware
                                                      eliminates with
@@ -60,8 +61,14 @@ SOURCES = [
     "test/support/boardsim/ProbeRun.h",
     "test/support/boardsim/SimBus.h",
     "test/support/boardsim/boards/BoardAlps.h",
+    "test/support/boardsim/boards/BoardEi.h",
     "test/support/boardsim/boards/BoardRevG.h",
 ]
+
+# What can still be said about a part, or the rest of a part, that no probe
+# reaches: by the schematic sheet it is on. 1: the machine running its ROM
+# shows it working. 2: the picture shows it working, to whoever looks.
+NOT_REACHED, SEEN_WORKING, BY_EYE = 0, 1, 2
 
 MACHINES = [
     {
@@ -69,6 +76,37 @@ MACHINES = [
         "title": "Rev G main board with its keyboard",
         "namespace": "DictionaryRevG",
         "header": "M1TestHarness/dictionaries/DictionaryRevG.h",
+        "note": [
+            "Computed with the main board and its keyboard on the harness's cable, and no",
+            "Expansion Interface.",
+        ],
+        "evidence": {
+            "CPU": SEEN_WORKING, "CPU Gating": SEEN_WORKING, "Clock": SEEN_WORKING,
+            "Video Counter": BY_EYE, "Video Generator": BY_EYE, "Video Latch": BY_EYE,
+            "Video Mixer": BY_EYE, "Video Sync": BY_EYE,
+        },
+    },
+    {
+        # Nothing of an Expansion Interface shows in a prompt or a picture:
+        # what no probe reaches there is out of reach.
+        "name": "ei",
+        "title": "Expansion Interface, alone on the cable",
+        "namespace": "DictionaryEi",
+        "header": "M1TestHarness/dictionaries/DictionaryEi.h",
+        "note": [
+            "Computed with the interface alone on the harness's cable, asked as the Bus Check",
+            "and the EI Check ask it there: `TEST*`, `INT*` and `WAIT*` read with the harness's",
+            "own pull-ups, no RESET, `INTAK*` not judged.",
+            "",
+            "Both banks of RAM are fitted in the model. The EI Check leaves a bank alone where",
+            "no memory answers - an interface may have 32K, 16K or none - so what is listed",
+            "here for a bank holds where that bank is fitted and was asked.",
+            "",
+            "With a Model I on the cable as well, the firmware reads this table next to the",
+            "main board's. Each judges the same findings by itself, as if its board were",
+            "alone: a fault of one board that shows on shared lines makes suspects on both.",
+        ],
+        "evidence": {},
     },
 ]
 
@@ -103,15 +141,6 @@ GROUPS = [
 ]
 PROBE_COUNT = sum(size for _, size, _ in GROUPS)
 
-# What can still be said about a part, or the rest of a part, that no probe
-# reaches: by the schematic sheet it is on. 1: the machine running its ROM
-# shows it working. 2: the picture shows it working, to whoever looks.
-NOT_REACHED, SEEN_WORKING, BY_EYE = 0, 1, 2
-EVIDENCE_OF_SHEET = {
-    "CPU": SEEN_WORKING, "CPU Gating": SEEN_WORKING, "Clock": SEEN_WORKING,
-    "Video Counter": BY_EYE, "Video Generator": BY_EYE, "Video Latch": BY_EYE,
-    "Video Mixer": BY_EYE, "Video Sync": BY_EYE,
-}
 EVIDENCE_TEXT = {NOT_REACHED: "-", SEEN_WORKING: "seen working", BY_EYE: "by eye"}
 EVIDENCE_NAMES = {NOT_REACHED: "NOT_REACHED", SEEN_WORKING: "SEEN_WORKING", BY_EYE: "BY_EYE"}
 
@@ -210,8 +239,8 @@ def run_machine(tool, machine):
             healthy = probes_of(failed)
             continue
         part = parts[(board, ref)]
-        if board == "main" and ref == "J4":
-            part["value"] = value
+        if " shorted " in what:
+            part["value"] = value  # the connector, called what it is
         part["faults"].append((what, probes_of(failed)))
     if healthy is None or healthy:
         fail("the healthy machine fails a probe: nothing can be told from that")
@@ -231,7 +260,7 @@ def fault_order(what):
 # The dictionary
 # ---------------------------------------------------------------------------
 
-def dictionary_of(parts):
+def dictionary_of(parts, evidence_of_sheet):
     """Parts in the order of the tables, and the classes of faults."""
     listed = [part for part in parts.values() if part["faults"] or LISTED.match(part["ref"])]
     listed.sort(key=lambda part: (BOARDS.index(part["board"]), natural(part["ref"])))
@@ -241,7 +270,7 @@ def dictionary_of(parts):
     for index, part in enumerate(listed):
         part["index"] = index
         part["detected"] = sum(1 for _, probes in part["faults"] if probes)
-        part["evidence"] = EVIDENCE_OF_SHEET.get(part["sheet"], NOT_REACHED)
+        part["evidence"] = evidence_of_sheet.get(part["sheet"], NOT_REACHED)
         if len(part["faults"]) > 255:
             fail("more than 255 faults of " + part["ref"])
         for _, probes in part["faults"]:
@@ -441,10 +470,12 @@ def document_text(results, digest):
         "- each part out of its socket;",
         "- each pair of a strapping block and each key the other way round from how the board",
         "  is built;",
-        "- each signal of the expansion connector shorted to ground and to +5 V.",
+        "- each signal of the connector the harness's cable is on, shorted to ground and to",
+        "  +5 V.",
         "",
-        "With each fault every probe of `Probes.h` is run through the harness's own bus cycles,",
-        "and what failed is kept. A fault is **seen** when at least one probe fails for it. The",
+        "With each fault every probe the machine can be asked (`Probes.h`, `EiChecks.h`) is run",
+        "through the harness's own bus cycles, and what failed is kept. A fault is **seen** when",
+        "at least one probe fails for it. The",
         "firmware's Diagnosis works from the same tables (`M1TestHarness/dictionaries/`): a probe",
         "that passes clears a part of exactly the faults listed here as failing it, and no other.",
         "",
@@ -455,8 +486,8 @@ def document_text(results, digest):
         "  weak output and a fault that comes and goes are not in the list of faults.",
         "- **Not a statement about the Z80 side.** While the harness holds the bus, the buffers",
         "  between the Z80 and the bus are off. Nothing the harness does passes through them.",
-        "- **Not measured.** No Model I has been asked. Where the model is wrong about a board,",
-        "  this table is wrong with it.",
+        "- **Not measured.** No Model I and no Expansion Interface has been asked. Where the",
+        "  model is wrong about a board, this table is wrong with it.",
         "",
         "The probes, by the test that asks them:",
         "",
@@ -475,8 +506,7 @@ def document_text(results, digest):
         faults = sum(len(part["faults"]) for part in listed)
         seen = sum(part["detected"] for part in listed)
         modelled = [part for part in listed if part["faults"]]
-        lines += [
-            "## " + machine["title"],
+        lines += ["## " + machine["title"], ""] + machine["note"] + [
             "",
             "| | |",
             "| --- | --- |",
@@ -579,7 +609,8 @@ def main():
         tool = build_tool(directory, "faults")
         results = []
         for machine in MACHINES:
-            listed, classes = dictionary_of(run_machine(tool, machine["name"]))
+            listed, classes = dictionary_of(run_machine(tool, machine["name"]),
+                                            machine["evidence"])
             results.append([machine, listed, classes, None])
         headers = {machine["header"]: header_text(machine, listed, classes, digest)
                    for machine, listed, classes, _ in results}

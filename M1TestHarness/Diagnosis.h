@@ -361,9 +361,10 @@ inline void removeExplained(const FaultDictionary::Dictionary& dictionary, const
 // ---------------------------------------------------------------------------
 
 // The tests that ask the probes.
-enum class Test : uint8_t { BUS_CHECK, HW_DETECTION, ROM_DETECTION, NONE };
+enum class Test : uint8_t { BUS_CHECK, HW_DETECTION, ROM_DETECTION, EI_CHECK, NONE };
 
-inline Test testOf(Probes::Group group) {
+// The test that asks a probe: its group, and its place in the group.
+inline Test testOf(Probes::Group group, uint8_t index = 0) {
   switch (group) {
     case Probes::DATA_NOT_HIGH:
     case Probes::DATA_NOT_LOW:
@@ -375,6 +376,13 @@ inline Test testOf(Probes::Group group) {
       return Test::BUS_CHECK;
     case Probes::ROM_AREA:
       return Test::ROM_DETECTION;
+    case Probes::EI_CHECK:
+      return Test::EI_CHECK;
+    case Probes::DRAM_BIT:
+      // The first bank is the main board's. The other two are in the
+      // Expansion Interface, whose check asks them with or without a
+      // Model I.
+      return index < 8 ? Test::HW_DETECTION : Test::EI_CHECK;
     default:
       return Test::HW_DETECTION;
   }
@@ -399,12 +407,13 @@ inline Test nextTest(const FaultDictionary::Dictionary& dictionary, const Eviden
   for (uint8_t probe = 0; probe < Probes::COUNT; probe++) {
     if (!evidence.ran(probe)) {
       uint8_t index = 0;
-      asks[(uint8_t)testOf(Probes::groupOf(probe, index))].add(probe);
+      const Probes::Group group = Probes::groupOf(probe, index);
+      asks[(uint8_t)testOf(group, index)].add(probe);
     }
   }
 
-  uint16_t suspectsIn[(uint8_t)Test::NONE] = {0, 0, 0};
-  uint16_t openIn[(uint8_t)Test::NONE] = {0, 0, 0};
+  uint16_t suspectsIn[(uint8_t)Test::NONE] = {0};
+  uint16_t openIn[(uint8_t)Test::NONE] = {0};
   uint16_t suspects = 0;
   uint16_t first = FaultDictionary::firstMemberOf(dictionary, 0);
   for (uint16_t fault = 0; fault < dictionary.classCount; fault++) {

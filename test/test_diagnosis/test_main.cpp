@@ -8,6 +8,7 @@
 #include "Diagnosis.h"
 #include "boardsim/FaultCheck.h"
 #include "boardsim/ProbeRun.h"
+#include "dictionaries/DictionaryEi.h"
 #include "dictionaries/DictionaryRevG.h"
 
 using Diagnosis::Evidence;
@@ -410,6 +411,51 @@ void test_every_probe_group_has_a_test_that_asks_it() {
   TEST_ASSERT_EQUAL((int)Test::HW_DETECTION, (int)Diagnosis::testOf(Probes::GAP_3000));
 }
 
+void test_the_expansion_interface_is_asked_by_its_own_check() {
+  TEST_ASSERT_EQUAL((int)Test::EI_CHECK,
+                    (int)Diagnosis::testOf(Probes::EI_CHECK, Probes::EI_TIMER_RATE));
+  // The first bank of DRAM is the main board's, and hardware detection
+  // asks it. The other two are in the interface.
+  TEST_ASSERT_EQUAL((int)Test::HW_DETECTION, (int)Diagnosis::testOf(Probes::DRAM_BIT, 7));
+  TEST_ASSERT_EQUAL((int)Test::EI_CHECK, (int)Diagnosis::testOf(Probes::DRAM_BIT, 8));
+  TEST_ASSERT_EQUAL((int)Test::EI_CHECK, (int)Diagnosis::testOf(Probes::DRAM_BIT, 23));
+}
+
+void test_faults_only_the_interface_check_sees_make_it_the_next_test() {
+  // One part, two classes: three faults stop the clock's bit, two fail bit
+  // 3 of the interface's first bank. The bus check has run and found
+  // nothing; it could not have.
+  const Part parts[1] = {
+      {"Z24", 0, FaultDictionary::EXPANSION_INTERFACE, FaultDictionary::NOT_REACHED, 5, 5}};
+  const uint8_t fails[2] = {Probes::id(Probes::EI_CHECK, Probes::EI_TIMER_SETS),
+                            Probes::id(Probes::DRAM_BIT, 8 + 3)};
+  uint8_t probes[2 * Probes::Set::BYTES];
+  memset(probes, 0, sizeof(probes));
+  for (uint8_t fault = 0; fault < 2; fault++) {
+    probes[fault * Probes::Set::BYTES + (fails[fault] >> 3)] |= (uint8_t)(1 << (fails[fault] & 7));
+  }
+  const uint16_t first[3] = {0, 1, 2};
+  const FaultDictionary::Member members[2] = {{0, 3}, {0, 2}};
+  const Dictionary dictionary = {parts, SMALL_VALUES, probes, first, members, 1, 2};
+
+  Evidence evidence = nothingKnown();
+  evidence.note(A, true);
+  Verdicts verdicts;
+  Diagnosis::judge(dictionary, evidence, verdicts);
+  uint16_t decides = 0;
+  TEST_ASSERT_EQUAL((int)Test::EI_CHECK,
+                    (int)Diagnosis::nextTest(dictionary, evidence, verdicts, decides));
+  TEST_ASSERT_EQUAL_UINT16(5, decides);
+
+  // The clock's bit came: three faults are cleared. The bank was not
+  // asked, the check is still the one that would.
+  evidence.note(fails[0], true);
+  Diagnosis::judge(dictionary, evidence, verdicts);
+  TEST_ASSERT_EQUAL((int)Test::EI_CHECK,
+                    (int)Diagnosis::nextTest(dictionary, evidence, verdicts, decides));
+  TEST_ASSERT_EQUAL_UINT16(2, decides);
+}
+
 // ---------------------------------------------------------------------------
 // The Rev G dictionary, with evidence from the board model
 // ---------------------------------------------------------------------------
@@ -417,6 +463,7 @@ void test_every_probe_group_has_a_test_that_asks_it() {
 namespace {
 
 const Dictionary REV_G = DictionaryRevG::dictionary();
+const Dictionary EI = DictionaryEi::dictionary();
 
 struct Diagnosed {
   Evidence evidence;
@@ -564,7 +611,8 @@ void test_a_sample_of_all_faults_leads_back_to_the_part() {
   TEST_ASSERT_TRUE(count > 2000);
   uint8_t seen = 0;
   for (size_t index = 1; index < count; index += 89) {
-    const BoardSim::FaultOutcome outcome = BoardSim::checkFault(REV_G, index);
+    const BoardSim::FaultOutcome outcome =
+        BoardSim::checkFault<BoardSim::RevGMachine>(REV_G, index);
     char message[40];
     snprintf(message, sizeof(message), "fault %u", (unsigned)index);
     TEST_ASSERT_TRUE_MESSAGE(outcome.right(), message);
@@ -576,6 +624,28 @@ void test_a_sample_of_all_faults_leads_back_to_the_part() {
     }
   }
   TEST_ASSERT_TRUE(seen >= 8);  // the sample is not all faults nothing sees
+}
+
+void test_a_sample_of_the_interface_faults_leads_back_to_the_part() {
+  // The same for an Expansion Interface alone and its own table: every
+  // 173rd of its faults here, all of them when the table is written.
+  BoardSim::EiMachine first(false);
+  const size_t count = BoardSim::allFaults(first).size();
+  TEST_ASSERT_TRUE(count > 1500);
+  uint8_t seen = 0;
+  for (size_t index = 1; index < count; index += 173) {
+    const BoardSim::FaultOutcome outcome = BoardSim::checkFault<BoardSim::EiMachine>(EI, index);
+    char message[40];
+    snprintf(message, sizeof(message), "fault %u", (unsigned)index);
+    TEST_ASSERT_TRUE_MESSAGE(outcome.right(), message);
+    if (outcome.seen) {
+      seen++;
+      TEST_ASSERT_TRUE_MESSAGE(outcome.suspects >= 1 && outcome.suspects <= 14, message);
+    } else {
+      TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, outcome.suspects, message);
+    }
+  }
+  TEST_ASSERT_TRUE(seen >= 3);
 }
 
 namespace {
@@ -641,7 +711,7 @@ void test_a_machine_that_does_not_answer_is_told_from_one_with_a_fault() {
 }
 
 void test_the_machine_without_a_fault_has_no_suspect() {
-  const BoardSim::FaultOutcome outcome = BoardSim::checkFault(REV_G, 0);
+  const BoardSim::FaultOutcome outcome = BoardSim::checkFault<BoardSim::RevGMachine>(REV_G, 0);
   TEST_ASSERT_FALSE(outcome.seen);
   TEST_ASSERT_EQUAL_UINT8(0, outcome.suspects);
   TEST_ASSERT_TRUE(outcome.right());
@@ -666,6 +736,8 @@ int main(int, char**) {
   RUN_TEST(test_when_nothing_splits_the_suspects_the_next_test_asks_about_the_rest);
   RUN_TEST(test_when_every_probe_has_run_there_is_no_next_test);
   RUN_TEST(test_every_probe_group_has_a_test_that_asks_it);
+  RUN_TEST(test_the_expansion_interface_is_asked_by_its_own_check);
+  RUN_TEST(test_faults_only_the_interface_check_sees_make_it_the_next_test);
   RUN_TEST(test_the_dictionary_fits_the_verdicts);
   RUN_TEST(test_a_healthy_rev_g_clears_every_fault_a_probe_sees);
   RUN_TEST(test_one_dead_dram_is_the_only_suspect_and_the_rest_is_tested_good);
@@ -675,5 +747,6 @@ int main(int, char**) {
   RUN_TEST(test_a_machine_that_does_not_answer_is_told_from_one_with_a_fault);
   RUN_TEST(test_the_machine_without_a_fault_has_no_suspect);
   RUN_TEST(test_a_sample_of_all_faults_leads_back_to_the_part);
+  RUN_TEST(test_a_sample_of_the_interface_faults_leads_back_to_the_part);
   return UNITY_END();
 }

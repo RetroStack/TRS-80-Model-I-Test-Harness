@@ -3,7 +3,8 @@
 //
 //   faults <machine> <of> <which>
 //
-// machine: "revg" - the Rev G main board with its keyboard.
+// machine: "revg" - the Rev G main board with its keyboard;
+//          "ei"   - an Expansion Interface alone on the harness's cable.
 // Runs the faults whose number modulo <of> is <which>, so that several of
 // these can share the work, and prints a line for each:
 //
@@ -24,20 +25,19 @@
 //   every simulated part out of its socket
 //   every pair of a strapping block and every key, the other way round from
 //     how the board is built: a strap missing or wrong, a key that sticks
-//   every signal of the expansion connector shorted to ground and to +5 V
+//   every signal of the connector the harness's cable is on, shorted to
+//     ground and to +5 V
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 
-#include "boardsim/FaultList.h"
-#include "boardsim/ProbeRun.h"
+#include "boardsim/FaultCheck.h"
 
 namespace {
 
 using BoardSim::allFaults;
 using BoardSim::BOARD_NAMES;
 using BoardSim::Fault;
-using BoardSim::ModelIMachine;
 
 void printSet(const Probes::Set& set) {
   for (uint8_t i = 0; i < Probes::Set::BYTES; i++) {
@@ -45,46 +45,32 @@ void printSet(const Probes::Set& set) {
   }
 }
 
-}  // namespace
+template <typename Machine>
+void listParts() {
+  Machine machine(false);
+  for (int part = 0; part < (int)machine.board.partCount(); part++) {
+    const BoardSim::PartDef& def = machine.board.partDef(part);
+    printf("%s\t%s\t%s\t%s\t%d\n",
+           BOARD_NAMES[BoardSim::kindOf(machine, machine.board.boardOf(part))], def.ref,
+           def.value[0] != '\0' ? def.value : "-", def.sheet[0] != '\0' ? def.sheet : "-",
+           def.simulated && !machine.board.pinsOf(part).empty() ? 1 : 0);
+  }
+}
 
-int main(int argc, char** argv) {
-  if (argc == 3 && strcmp(argv[1], "revg") == 0 && strcmp(argv[2], "probes") == 0) {
-    for (uint8_t group = 0; group < Probes::GROUP_COUNT; group++) {
-      printf("%u\n", Probes::GROUP_SIZE[group]);
-    }
-    return 0;
-  }
-  if (argc == 3 && strcmp(argv[1], "revg") == 0 && strcmp(argv[2], "parts") == 0) {
-    ModelIMachine machine(BoardSim::Revision::G, false);
-    for (int part = 0; part < (int)machine.board.partCount(); part++) {
-      const BoardSim::PartDef& def = machine.board.partDef(part);
-      printf("%s\t%s\t%s\t%s\t%d\n", BOARD_NAMES[machine.board.boardOf(part)], def.ref,
-             def.value[0] != '\0' ? def.value : "-", def.sheet[0] != '\0' ? def.sheet : "-",
-             def.simulated && !machine.board.pinsOf(part).empty() ? 1 : 0);
-    }
-    return 0;
-  }
-  if (argc != 4 || strcmp(argv[1], "revg") != 0) {
-    fprintf(stderr, "usage: faults revg <of> <which> | faults revg parts | faults revg probes\n");
-    return 2;
-  }
-  const unsigned of = (unsigned)atoi(argv[2]);
-  const unsigned which = (unsigned)atoi(argv[3]);
-  if (of == 0 || which >= of) {
-    return 2;
-  }
+template <typename Machine>
+void runFaults(unsigned of, unsigned which) {
   size_t count = 0;
   {
-    ModelIMachine first(BoardSim::Revision::G, false);
+    Machine first(false);
     count = allFaults(first).size();
   }
   for (size_t index = which; index < count; index += of) {
     // A machine of its own for every fault: nothing one fault left behind
     // may be taken for the next.
-    ModelIMachine machine(BoardSim::Revision::G, false);
+    Machine machine(false);
     const Fault fault = allFaults(machine)[index];
     BoardSim::apply(machine, fault);
-    const Probes::Findings findings = BoardSim::runProbes(machine);
+    const Probes::Findings findings = BoardSim::allProbes(machine);
     char board[16];
     char part[48];
     char value[48];
@@ -95,6 +81,46 @@ int main(int argc, char** argv) {
     printf("\t");
     printSet(findings.ran);
     printf("\n");
+  }
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+  const bool revG = argc >= 3 && strcmp(argv[1], "revg") == 0;
+  const bool ei = argc >= 3 && strcmp(argv[1], "ei") == 0;
+  if (!revG && !ei) {
+    fprintf(stderr,
+            "usage: faults revg|ei <of> <which> | faults revg|ei parts | "
+            "faults revg|ei probes\n");
+    return 2;
+  }
+  if (argc == 3 && strcmp(argv[2], "probes") == 0) {
+    for (uint8_t group = 0; group < Probes::GROUP_COUNT; group++) {
+      printf("%u\n", Probes::GROUP_SIZE[group]);
+    }
+    return 0;
+  }
+  if (argc == 3 && strcmp(argv[2], "parts") == 0) {
+    if (revG) {
+      listParts<BoardSim::RevGMachine>();
+    } else {
+      listParts<BoardSim::EiMachine>();
+    }
+    return 0;
+  }
+  if (argc != 4) {
+    return 2;
+  }
+  const unsigned of = (unsigned)atoi(argv[2]);
+  const unsigned which = (unsigned)atoi(argv[3]);
+  if (of == 0 || which >= of) {
+    return 2;
+  }
+  if (revG) {
+    runFaults<BoardSim::RevGMachine>(of, which);
+  } else {
+    runFaults<BoardSim::EiMachine>(of, which);
   }
   return 0;
 }

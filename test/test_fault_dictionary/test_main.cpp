@@ -1,6 +1,7 @@
-// The generated fault dictionary (dictionaries/, FaultDictionary.h): that
-// its tables hang together, and a few things about the Rev G board that
-// have to be in them, each known from the board model's own tests.
+// The generated fault dictionaries (dictionaries/, FaultDictionary.h): that
+// their tables hang together, and a few things about the Rev G board and
+// the Expansion Interface that have to be in them, each known from the
+// board models' own tests.
 //
 // That every fault leads back to its part is the generator's business and
 // is checked there, over all of them: scripts/diagnosis/gen_dictionary.py.
@@ -9,6 +10,7 @@
 #include <unity.h>
 
 #include "FaultDictionary.h"
+#include "dictionaries/DictionaryEi.h"
 #include "dictionaries/DictionaryRevG.h"
 
 using FaultDictionary::Dictionary;
@@ -21,6 +23,7 @@ void tearDown() {}
 namespace {
 
 const Dictionary REV_G = DictionaryRevG::dictionary();
+const Dictionary EI = DictionaryEi::dictionary();
 
 int partNamed(const Dictionary& dictionary, const char* ref, uint8_t board) {
   for (uint8_t i = 0; i < dictionary.partCount; i++) {
@@ -65,46 +68,46 @@ uint8_t shareOf(const Dictionary& dictionary, int fault, int part) {
 }  // namespace
 
 // ---------------------------------------------------------------------------
-// The tables hang together
+// The tables hang together: each of these for both
 // ---------------------------------------------------------------------------
 
-void test_every_class_fails_something_and_no_two_fail_the_same() {
-  TEST_ASSERT_GREATER_THAN_UINT16(100, REV_G.classCount);
-  for (uint16_t a = 0; a < REV_G.classCount; a++) {
+void every_class_fails_something_and_no_two_fail_the_same(const Dictionary& table) {
+  TEST_ASSERT_GREATER_THAN_UINT16(100, table.classCount);  // 236 and 131
+  for (uint16_t a = 0; a < table.classCount; a++) {
     Probes::Set first;
-    FaultDictionary::probesOf(REV_G, a, first);
+    FaultDictionary::probesOf(table, a, first);
     TEST_ASSERT_FALSE(first.empty());
     for (uint8_t probe = Probes::COUNT; probe < Probes::Set::BYTES * 8; probe++) {
       TEST_ASSERT_FALSE(first.has(probe));  // no probe that does not exist
     }
-    for (uint16_t b = (uint16_t)(a + 1); b < REV_G.classCount; b++) {
+    for (uint16_t b = (uint16_t)(a + 1); b < table.classCount; b++) {
       Probes::Set second;
-      FaultDictionary::probesOf(REV_G, b, second);
+      FaultDictionary::probesOf(table, b, second);
       TEST_ASSERT_TRUE(memcmp(first.bits, second.bits, Probes::Set::BYTES) != 0);
     }
   }
 }
 
-void test_fails_agrees_with_the_set_of_a_class() {
-  for (uint16_t c = 0; c < REV_G.classCount; c += 7) {
+void fails_agrees_with_the_set_of_a_class(const Dictionary& table) {
+  for (uint16_t c = 0; c < table.classCount; c += 7) {
     Probes::Set set;
-    FaultDictionary::probesOf(REV_G, c, set);
+    FaultDictionary::probesOf(table, c, set);
     for (uint8_t probe = 0; probe < Probes::COUNT; probe++) {
-      TEST_ASSERT_EQUAL(set.has(probe), FaultDictionary::fails(REV_G, c, probe));
+      TEST_ASSERT_EQUAL(set.has(probe), FaultDictionary::fails(table, c, probe));
     }
   }
 }
 
-void test_every_class_has_members_and_they_are_parts() {
-  TEST_ASSERT_EQUAL_UINT16(0, FaultDictionary::firstMemberOf(REV_G, 0));
-  for (uint16_t c = 0; c < REV_G.classCount; c++) {
-    const uint16_t first = FaultDictionary::firstMemberOf(REV_G, c);
-    const uint16_t end = FaultDictionary::firstMemberOf(REV_G, (uint16_t)(c + 1));
+void every_class_has_members_and_they_are_parts(const Dictionary& table) {
+  TEST_ASSERT_EQUAL_UINT16(0, FaultDictionary::firstMemberOf(table, 0));
+  for (uint16_t c = 0; c < table.classCount; c++) {
+    const uint16_t first = FaultDictionary::firstMemberOf(table, c);
+    const uint16_t end = FaultDictionary::firstMemberOf(table, (uint16_t)(c + 1));
     TEST_ASSERT_TRUE(end > first);
     int last = -1;
     for (uint16_t m = first; m < end; m++) {
-      const Member member = FaultDictionary::memberAt(REV_G, m);
-      TEST_ASSERT_TRUE(member.part < REV_G.partCount);
+      const Member member = FaultDictionary::memberAt(table, m);
+      TEST_ASSERT_TRUE(member.part < table.partCount);
       TEST_ASSERT_TRUE(member.faults > 0);
       TEST_ASSERT_TRUE((int)member.part > last);  // each part once
       last = member.part;
@@ -112,21 +115,41 @@ void test_every_class_has_members_and_they_are_parts() {
   }
 }
 
-void test_a_parts_detected_faults_are_the_ones_in_the_classes() {
+void a_parts_detected_faults_are_the_ones_in_the_classes(const Dictionary& table) {
   uint16_t inClasses[256] = {0};
-  const uint16_t members = FaultDictionary::firstMemberOf(REV_G, REV_G.classCount);
+  const uint16_t members = FaultDictionary::firstMemberOf(table, table.classCount);
   for (uint16_t m = 0; m < members; m++) {
-    const Member member = FaultDictionary::memberAt(REV_G, m);
+    const Member member = FaultDictionary::memberAt(table, m);
     inClasses[member.part] = (uint16_t)(inClasses[member.part] + member.faults);
   }
-  for (uint8_t i = 0; i < REV_G.partCount; i++) {
+  for (uint8_t i = 0; i < table.partCount; i++) {
     Part part;
-    FaultDictionary::partAt(REV_G, i, part);
+    FaultDictionary::partAt(table, i, part);
     TEST_ASSERT_TRUE_MESSAGE(part.detected <= part.faults, part.ref);
     TEST_ASSERT_EQUAL_UINT16_MESSAGE(part.detected, inClasses[i], part.ref);
     TEST_ASSERT_TRUE(part.board < FaultDictionary::BOARD_COUNT);
     TEST_ASSERT_TRUE(part.ref[0] != '\0' && strlen(part.ref) < FaultDictionary::REF_SIZE);
   }
+}
+
+void test_every_class_fails_something_and_no_two_fail_the_same() {
+  every_class_fails_something_and_no_two_fail_the_same(REV_G);
+  every_class_fails_something_and_no_two_fail_the_same(EI);
+}
+
+void test_fails_agrees_with_the_set_of_a_class() {
+  fails_agrees_with_the_set_of_a_class(REV_G);
+  fails_agrees_with_the_set_of_a_class(EI);
+}
+
+void test_every_class_has_members_and_they_are_parts() {
+  every_class_has_members_and_they_are_parts(REV_G);
+  every_class_has_members_and_they_are_parts(EI);
+}
+
+void test_a_parts_detected_faults_are_the_ones_in_the_classes() {
+  a_parts_detected_faults_are_the_ones_in_the_classes(REV_G);
+  a_parts_detected_faults_are_the_ones_in_the_classes(EI);
 }
 
 // ---------------------------------------------------------------------------
@@ -205,6 +228,95 @@ void test_what_no_probe_reaches_is_listed_with_what_else_can_show_it() {
   TEST_ASSERT_EQUAL_UINT8(FaultDictionary::NOT_REACHED, part.evidence);
 }
 
+// ---------------------------------------------------------------------------
+// The Expansion Interface's table
+// ---------------------------------------------------------------------------
+
+namespace {
+
+const uint8_t INTERFACE = FaultDictionary::EXPANSION_INTERFACE;
+
+uint8_t eiProbe(Probes::EiProbe probe) {
+  return Probes::id(Probes::EI_CHECK, probe);
+}
+
+// The parts of a class, as "Z19 Z22 ...".
+void membersOf(const Dictionary& dictionary, int fault, char* out, size_t size) {
+  out[0] = '\0';
+  for (uint16_t m = FaultDictionary::firstMemberOf(dictionary, (uint16_t)fault);
+       m < FaultDictionary::firstMemberOf(dictionary, (uint16_t)(fault + 1)); m++) {
+    Part part;
+    FaultDictionary::partAt(dictionary, FaultDictionary::memberAt(dictionary, m).part, part);
+    if (out[0] != '\0') {
+      strncat(out, " ", size - strlen(out) - 1);
+    }
+    strncat(out, part.ref, size - strlen(out) - 1);
+  }
+}
+
+}  // namespace
+
+void test_every_part_of_the_interface_table_is_on_the_interface() {
+  for (uint8_t i = 0; i < EI.partCount; i++) {
+    Part part;
+    FaultDictionary::partAt(EI, i, part);
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE(INTERFACE, part.board, part.ref);
+    // Nothing of an interface shows in a prompt or in a picture.
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE(FaultDictionary::NOT_REACHED, part.evidence, part.ref);
+  }
+  // Its connector is the one the harness's cable is on.
+  TEST_ASSERT_TRUE(partNamed(EI, "J2", INTERFACE) >= 0);
+  TEST_ASSERT_EQUAL(-1, partNamed(EI, "J4", FaultDictionary::MAIN_BOARD));
+}
+
+void test_a_clock_that_does_not_run_is_the_oscillator_the_dividers_or_the_latch() {
+  // The bit never comes, here or at 37F0, INT* never asks, the count is 0.
+  // No probe can say where in the chain it stops.
+  const uint8_t dead[] = {eiProbe(Probes::EI_TIMER_SETS), eiProbe(Probes::EI_TIMER_MIRROR),
+                          eiProbe(Probes::EI_INT_FOLLOWS), eiProbe(Probes::EI_TIMER_RATE), 0xFF};
+  const int fault = classFailing(EI, dead);
+  TEST_ASSERT_TRUE(fault >= 0);
+  char members[64];
+  membersOf(EI, fault, members, sizeof(members));
+  TEST_ASSERT_EQUAL_STRING("Z19 Z22 Z23 Z24 Z26", members);
+}
+
+void test_a_clock_bit_that_never_reads_is_the_status_buffer_alone() {
+  // Neither 0 nor 1, while INT* goes on asking 40 times a second.
+  const uint8_t deaf[] = {eiProbe(Probes::EI_TIMER_CLEARS), eiProbe(Probes::EI_TIMER_SETS),
+                          eiProbe(Probes::EI_TIMER_MIRROR), 0xFF};
+  const int fault = classFailing(EI, deaf);
+  TEST_ASSERT_TRUE(fault >= 0);
+  char members[64];
+  membersOf(EI, fault, members, sizeof(members));
+  TEST_ASSERT_EQUAL_STRING("Z49", members);
+}
+
+void test_one_bit_of_an_interface_bank_wrong_is_that_bits_chip_in_that_bank() {
+  // Bit 3: Z13 in the bank at 8000, Z5 in the bank at C000.
+  const uint8_t lower[] = {Probes::id(Probes::DRAM_BIT, 8 + 3), 0xFF};
+  const uint8_t upper[] = {Probes::id(Probes::DRAM_BIT, 16 + 3), 0xFF};
+  const int inLower = classFailing(EI, lower);
+  const int inUpper = classFailing(EI, upper);
+  TEST_ASSERT_TRUE(inLower >= 0 && inUpper >= 0);
+  TEST_ASSERT_TRUE(shareOf(EI, inLower, partNamed(EI, "Z13", INTERFACE)) > 0);
+  TEST_ASSERT_EQUAL_UINT8(0, shareOf(EI, inLower, partNamed(EI, "Z5", INTERFACE)));
+  TEST_ASSERT_TRUE(shareOf(EI, inUpper, partNamed(EI, "Z5", INTERFACE)) > 0);
+  TEST_ASSERT_EQUAL_UINT8(0, shareOf(EI, inUpper, partNamed(EI, "Z13", INTERFACE)));
+}
+
+void test_no_fault_of_the_interface_is_known_by_a_main_boards_probe() {
+  // Computed alone: the ROM, the video RAM, the keyboard and the first
+  // bank of DRAM were never asked.
+  for (uint16_t c = 0; c < EI.classCount; c++) {
+    TEST_ASSERT_FALSE(FaultDictionary::fails(EI, c, Probes::id(Probes::ROM_DRIVEN)));
+    TEST_ASSERT_FALSE(FaultDictionary::fails(EI, c, Probes::id(Probes::ROM_AREA, 0)));
+    TEST_ASSERT_FALSE(FaultDictionary::fails(EI, c, Probes::id(Probes::VIDEO_BIT, 0)));
+    TEST_ASSERT_FALSE(FaultDictionary::fails(EI, c, Probes::id(Probes::DRAM_BIT, 0)));
+    TEST_ASSERT_FALSE(FaultDictionary::fails(EI, c, Probes::id(Probes::KEYBOARD_REST, 0)));
+  }
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_every_class_fails_something_and_no_two_fail_the_same);
@@ -216,5 +328,10 @@ int main(int, char**) {
   RUN_TEST(test_every_bit_of_the_dram_wrong_is_what_the_chips_share_not_a_chip);
   RUN_TEST(test_a_key_that_sticks_is_in_its_columns_class_with_the_buffer);
   RUN_TEST(test_what_no_probe_reaches_is_listed_with_what_else_can_show_it);
+  RUN_TEST(test_every_part_of_the_interface_table_is_on_the_interface);
+  RUN_TEST(test_a_clock_that_does_not_run_is_the_oscillator_the_dividers_or_the_latch);
+  RUN_TEST(test_a_clock_bit_that_never_reads_is_the_status_buffer_alone);
+  RUN_TEST(test_one_bit_of_an_interface_bank_wrong_is_that_bits_chip_in_that_bank);
+  RUN_TEST(test_no_fault_of_the_interface_is_known_by_a_main_boards_probe);
   return UNITY_END();
 }

@@ -1,11 +1,11 @@
 // Every fault of the board model, end to end through the firmware's own
-// code: the probes of Probes.h, the elimination of Diagnosis.h and the
-// generated dictionary. For each fault a probe sees, the part it is a fault
-// of has to come out as a suspect, one fault of it has to explain
-// everything that failed, and nobody may be suspected beside it but the
-// parts no probe can tell from it.
+// code: the probes of Probes.h and EiChecks.h, the elimination of
+// Diagnosis.h and the generated dictionary. For each fault a probe sees,
+// the part it is a fault of has to come out as a suspect, one fault of it
+// has to explain everything that failed, and nobody may be suspected beside
+// it but the parts no probe can tell from it.
 //
-//   verify revg <of> <which>
+//   verify <machine> <of> <which>        machine: revg, ei (see faults.cpp)
 //
 // Runs the faults whose number modulo <of> is <which> and prints for each
 //
@@ -19,27 +19,21 @@
 #include <cstring>
 
 #include "boardsim/FaultCheck.h"
+#include "dictionaries/DictionaryEi.h"
 #include "dictionaries/DictionaryRevG.h"
 
-int main(int argc, char** argv) {
-  if (argc != 4 || strcmp(argv[1], "revg") != 0) {
-    fprintf(stderr, "usage: verify revg <of> <which>\n");
-    return 2;
-  }
-  const unsigned of = (unsigned)atoi(argv[2]);
-  const unsigned which = (unsigned)atoi(argv[3]);
-  if (of == 0 || which >= of) {
-    return 2;
-  }
-  const FaultDictionary::Dictionary dictionary = DictionaryRevG::dictionary();
+namespace {
+
+template <typename Machine>
+void verify(const FaultDictionary::Dictionary& dictionary, unsigned of, unsigned which) {
   size_t count = 0;
   {
-    BoardSim::ModelIMachine first(BoardSim::Revision::G, false);
+    Machine first(false);
     count = BoardSim::allFaults(first).size();
   }
   for (size_t index = which; index < count; index += of) {
-    const BoardSim::FaultOutcome outcome = BoardSim::checkFault(dictionary, index);
-    BoardSim::ModelIMachine machine(BoardSim::Revision::G, false);
+    const BoardSim::FaultOutcome outcome = BoardSim::checkFault<Machine>(dictionary, index);
+    Machine machine(false);
     char board[16];
     char part[48];
     char value[48];
@@ -48,6 +42,27 @@ int main(int argc, char** argv) {
                        sizeof(part));
     printf("%d\t%d\t%u\t%s\t%s\t%s\n", outcome.right() ? 1 : 0, outcome.seen ? 1 : 0,
            outcome.suspects, board, part, what);
+  }
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+  const bool revG = argc == 4 && strcmp(argv[1], "revg") == 0;
+  const bool ei = argc == 4 && strcmp(argv[1], "ei") == 0;
+  if (!revG && !ei) {
+    fprintf(stderr, "usage: verify revg|ei <of> <which>\n");
+    return 2;
+  }
+  const unsigned of = (unsigned)atoi(argv[2]);
+  const unsigned which = (unsigned)atoi(argv[3]);
+  if (of == 0 || which >= of) {
+    return 2;
+  }
+  if (revG) {
+    verify<BoardSim::RevGMachine>(DictionaryRevG::dictionary(), of, which);
+  } else {
+    verify<BoardSim::EiMachine>(DictionaryEi::dictionary(), of, which);
   }
   return 0;
 }

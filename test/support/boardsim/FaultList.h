@@ -9,10 +9,15 @@
 //   every simulated part out of its socket
 //   every pair of a strapping block and every key, the other way round from
 //     how the board is built: a strap missing or wrong, a key that sticks
-//   every signal of the expansion connector shorted to ground and to +5 V
+//   every signal of the connector the harness's cable is on, shorted to
+//     ground and to +5 V
 //
 // The first of the list is no fault at all. scripts/diagnosis runs the
 // probes against each of them, and test_diagnosis against a sample.
+//
+// The machine is a ModelIMachine or an EiMachine: the functions here are
+// templates over it, and the few things that differ are in cableOf() and
+// kindOf().
 
 #include <stdint.h>
 #include <stdio.h>
@@ -41,7 +46,36 @@ struct Fault {
   bool closed;    // LINK: what the link is made to be
 };
 
+// The boards as FaultDictionary::Board numbers them.
 static const char* const BOARD_NAMES[] = {"main", "keyboard", "ei"};
+
+// The connector a machine has the harness's cable on: the board it is on,
+// its reference, which board of BOARD_NAMES that is, and what to call it.
+struct Cable {
+  uint8_t board;
+  const char* connector;
+  uint8_t kind;
+  const char* value;
+};
+
+inline Cable cableOf(const ModelIMachine& machine) {
+  const Cable cable = {machine.main, "J4", 0, "expansion connector"};
+  return cable;
+}
+
+inline Cable cableOf(const EiMachine& machine) {
+  const Cable cable = {machine.ei, "J2", 2, "bus connector"};
+  return cable;
+}
+
+// Which board of BOARD_NAMES a board of the machine is.
+inline uint8_t kindOf(const ModelIMachine& machine, uint8_t board) {
+  return (uint8_t)(board == machine.main ? 0 : (board == machine.keyboard ? 1 : 2));
+}
+
+inline uint8_t kindOf(const EiMachine&, uint8_t) {
+  return 2;
+}
 
 // The signals of the expansion connector, by pin.
 inline const char* connectorSignal(uint8_t pin) {
@@ -53,7 +87,8 @@ inline const char* connectorSignal(uint8_t pin) {
   return names[pin];
 }
 
-inline std::vector<Fault> allFaults(ModelIMachine& machine) {
+template <typename Machine>
+std::vector<Fault> allFaults(Machine& machine) {
   std::vector<Fault> faults;
   const Fault none = {FaultKind::NONE, -1, 0, false};
   faults.push_back(none);
@@ -88,8 +123,11 @@ inline std::vector<Fault> allFaults(ModelIMachine& machine) {
       }
     }
   }
+  const Cable cable = cableOf(machine);
   for (uint8_t pin = 1; pin <= 40; pin++) {
-    if (connectorSignal(pin)[0] != '\0') {
+    // A signal the board does not have on its connector is no fault of it.
+    if (connectorSignal(pin)[0] != '\0' &&
+        board.connectorNet(cable.board, cable.connector, pin) != 0) {
       const Fault low = {FaultKind::CONNECTOR_LOW, pin, 0, false};
       const Fault high = {FaultKind::CONNECTOR_HIGH, pin, 0, false};
       faults.push_back(low);
@@ -99,7 +137,8 @@ inline std::vector<Fault> allFaults(ModelIMachine& machine) {
   return faults;
 }
 
-inline void apply(ModelIMachine& machine, const Fault& fault) {
+template <typename Machine>
+void apply(Machine& machine, const Fault& fault) {
   BoardSim::Board& board = machine.board;
   switch (fault.kind) {
     case FaultKind::PIN_LOW:
@@ -119,7 +158,8 @@ inline void apply(ModelIMachine& machine, const Fault& fault) {
       break;
     case FaultKind::CONNECTOR_LOW:
     case FaultKind::CONNECTOR_HIGH:
-      board.stickNet(board.connectorNet(machine.main, "J4", (uint8_t)fault.part),
+      board.stickNet(board.connectorNet(cableOf(machine).board, cableOf(machine).connector,
+                                        (uint8_t)fault.part),
                      fault.kind == FaultKind::CONNECTOR_LOW ? BoardSim::L0 : BoardSim::L1);
       break;
     case FaultKind::NONE:
@@ -127,8 +167,9 @@ inline void apply(ModelIMachine& machine, const Fault& fault) {
   }
 }
 
-inline void describe(const ModelIMachine& machine, const Fault& fault, char* board, char* part,
-                     char* value, char* what, size_t size) {
+template <typename Machine>
+void describe(const Machine& machine, const Fault& fault, char* board, char* part, char* value,
+              char* what, size_t size) {
   if (fault.kind == FaultKind::NONE) {
     snprintf(board, size, "-");
     snprintf(part, size, "-");
@@ -137,15 +178,15 @@ inline void describe(const ModelIMachine& machine, const Fault& fault, char* boa
     return;
   }
   if (fault.kind == FaultKind::CONNECTOR_LOW || fault.kind == FaultKind::CONNECTOR_HIGH) {
-    snprintf(board, size, "main");
-    snprintf(part, size, "J4");
-    snprintf(value, size, "expansion connector");
+    snprintf(board, size, "%s", BOARD_NAMES[cableOf(machine).kind]);
+    snprintf(part, size, "%s", cableOf(machine).connector);
+    snprintf(value, size, "%s", cableOf(machine).value);
     snprintf(what, size, "%s shorted %s", connectorSignal((uint8_t)fault.part),
              fault.kind == FaultKind::CONNECTOR_LOW ? "low" : "high");
     return;
   }
   const BoardSim::PartDef& def = machine.board.partDef(fault.part);
-  snprintf(board, size, "%s", BOARD_NAMES[machine.board.boardOf(fault.part)]);
+  snprintf(board, size, "%s", BOARD_NAMES[kindOf(machine, machine.board.boardOf(fault.part))]);
   snprintf(part, size, "%s", def.ref);
   snprintf(value, size, "%s", def.value[0] != '\0' ? def.value : "-");
   switch (fault.kind) {

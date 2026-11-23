@@ -9,6 +9,10 @@
 // This is the proof of the chain, and it is run for every fault there is
 // (scripts/diagnosis/verify.cpp, by gen_dictionary.py) and for a sample of
 // them with the host tests (test_diagnosis).
+//
+// The machine is RevGMachine or EiMachine: each has a constructor that
+// takes "the harness holds the bus", a list of faults (FaultList.h) and its
+// own run of probes (allProbes).
 
 #include <stdint.h>
 #include <string.h>
@@ -49,23 +53,34 @@ inline int dictionaryPart(const FaultDictionary::Dictionary& dictionary, const c
 }
 
 // The part a fault is a fault of, as the dictionary numbers it.
-inline int faultyPart(const FaultDictionary::Dictionary& dictionary, const ModelIMachine& machine,
-                      const Fault& fault) {
+template <typename Machine>
+int faultyPart(const FaultDictionary::Dictionary& dictionary, const Machine& machine,
+               const Fault& fault) {
   if (fault.kind == FaultKind::CONNECTOR_LOW || fault.kind == FaultKind::CONNECTOR_HIGH) {
-    return dictionaryPart(dictionary, "J4", FaultDictionary::MAIN_BOARD);
+    return dictionaryPart(dictionary, cableOf(machine).connector, cableOf(machine).kind);
   }
   return dictionaryPart(dictionary, machine.board.partDef(fault.part).ref,
-                        machine.board.boardOf(fault.part));
+                        kindOf(machine, machine.board.boardOf(fault.part)));
 }
 
-inline FaultOutcome checkFault(const FaultDictionary::Dictionary& dictionary, size_t index) {
-  ModelIMachine machine(Revision::G, false);
+// Every probe a machine is asked, as the dictionary of it is computed.
+inline Probes::Findings allProbes(ModelIMachine& machine) {
+  return runProbes(machine);
+}
+
+inline Probes::Findings allProbes(EiMachine& machine) {
+  return runEiProbes(machine);
+}
+
+template <typename Machine>
+FaultOutcome checkFault(const FaultDictionary::Dictionary& dictionary, size_t index) {
+  Machine machine(false);
   const Fault fault = allFaults(machine)[index];
   apply(machine, fault);
 
   Diagnosis::Evidence evidence;
   evidence.clear();
-  evidence.record(runProbes(machine));
+  evidence.record(allProbes(machine));
   Diagnosis::Verdicts verdicts;
   Diagnosis::judge(dictionary, evidence, verdicts);
 
