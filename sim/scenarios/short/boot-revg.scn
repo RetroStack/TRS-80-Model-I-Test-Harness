@@ -1,0 +1,35 @@
+name    A healthy Rev G: boot, bus check, hardware detection
+#
+# Nobody touches the harness: the welcome screen and both checks go on by
+# themselves after their five seconds. The Model I of the model does not run
+# a program (it has no Z80), so the bus check does not see it move, and
+# nobody presses its RESET: both are "inconclusive", not failures.
+
+target  model-i revg
+
+expect  "Boot: TRS-80 Model I Test Harness" 2000
+expect  "Boot: DRAM refresh OCR2A=200" 2000
+expect  "Boot: free RAM" 20000
+
+wait    "Opening screen 'Bus Check'" 15000
+expect  "Diag: data stuckHigh=0000 stuckLow=0000" 20000
+expect  "Diag: address stuckHigh=0000 stuckLow=0000" 5000
+expect  "Diag: control stuckHigh=0000 stuckLow=0000" 5000
+expect  "Diag: TEST* release PASS" 5000
+expect  "Diag: reset INCONCLUSIVE" 10000
+expect  "Diag: RESULT INCONCLUSIVE inconclusive=1" 5000
+
+wait    "Opening screen 'HW Detection'" 15000
+# Bit 6 of video RAM is made from bits 5 and 7, not stored.
+expect  "Detect: lower-case mod not fitted (3C00: 00 read 40, 60 read 20)" 10000
+# Above the 16K nothing answers: what comes back is the last byte written
+# anywhere, which was 5F (docs/constraints.md, section 20).
+expect  "Detect: DRAM scan ended at 8000 (wrote A4/5B, read 5F/5F)" 10000
+expect  "Detect: DRAM 16 KB" 5000
+expect  "Detect: RESULT PASS" 5000
+wait    "Opening screen 'Main Menu'" 15000
+
+refuse  "[ERR"
+rules   clean
+fights  none
+refresh below 2000
