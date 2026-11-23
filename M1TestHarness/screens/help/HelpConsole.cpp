@@ -56,7 +56,8 @@ const char HELP_DIAGNOSIS[] PROGMEM =
     "the harness does passes through it.\n"
     "It names the test to run next; RIGHT opens it. LEFT forgets everything, for another "
     "machine.\n"
-    "Set Board Rev first: the parts are those of the Rev G board.";
+    "Set Board Rev and Target first: the parts are those of a Rev G, of an Expansion "
+    "Interface, or of the two together.";
 
 const char HELP_EXPANSION[] PROGMEM =
     "Exp Interface in the main menu is for an Expansion Interface, with a Model I or alone.\n"
