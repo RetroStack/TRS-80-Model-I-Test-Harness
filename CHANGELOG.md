@@ -3,11 +3,171 @@
 Newest entry first. Versions follow `major.minor.revision`: revision for additions and
 non-breaking changes, minor for breaking changes, major for rewrites.
 
-## 1.2.0 - 22 November 2026 - Diagnosis by elimination, a simulated bench, an Expansion Interface tester
+## 1.2.0 - 23 November 2026 - Diagnosis by elimination, a simulated bench, an Expansion Interface tester
 
-The harness learns to say which part is at fault, is exercised against a simulated Model I
-before it meets a real one, and can test an Expansion Interface on its own. The work lands
-in phases and this entry grows with each one.
+The harness learns to say which part is at fault, is exercised against simulated boards
+before it meets a real one, and can test an Expansion Interface on its own.
+
+**Read before installing:**
+
+- **None of what is new has run on a machine.** It was written against models of the boards
+  that are generated from their schematics, and run on a simulated bench with those models
+  on the Mega's pins. Where a model is wrong about a board, what rests on it is wrong with
+  it. What to check first on real hardware is in [TODO.md](TODO.md).
+- The start has a new first step, **Target**: what is on the cable. It proposes, you
+  decide; it moves on by itself unless what it proposes changes what the harness does to
+  the bus.
+- Three new rows in the main menu: **Target** and **Diagnosis** after Board Rev and HW
+  Detection, **Exp Interface** before About. Video > Test Screens has a new last row,
+  **Looks right?**. The other rows are where they were.
+- **Diagnosis names parts on a Rev G**, with an Expansion Interface or without, and on an
+  Expansion Interface alone. It goes by Board Rev and Target: set them first. On other
+  boards it lists what failed and names no part.
+- **An Expansion Interface has two bus connectors.** The harness goes where the Model I's
+  cable goes. On the other one the interface drives the bus itself; the firmware refuses
+  the bus there only if it hears a running Model I behind the interface.
+
+### Diagnosis
+
+- **Probes.** What a test finds is recorded as probes, one yes or no each: "data line 3 is
+  not held low", "bit 3 of the DRAM keeps what is written to it". 122 of them. The bus
+  check, HW Detection, ROM Detection, the RAM suites and the EI Check record them; HW
+  Detection also runs a few hundred bus cycles of quick probes for it.
+- **Fault dictionaries, computed.** A model of the board is given every fault it can hold -
+  each pin of each chip held low, held high or open, each chip out of its socket, each
+  line of the connector shorted - and the firmware's own probe code is run against each.
+  The tables that come out are in the firmware, and to read in
+  [docs/reference/parts-coverage.md](docs/reference/parts-coverage.md). Nobody wrote a list
+  of "parts on the path".
+
+  | Machine | Faults | Seen by a probe | Alone a suspect, of those seen |
+  | --- | --- | --- | --- |
+  | Rev G with its keyboard | 2,154 | 55 % | 32 % |
+  | Expansion Interface alone | 1,560 | 63 % | 49 % |
+  | Rev G with Expansion Interface | 3,642 | 58 % | 39 % |
+
+  Every fault a probe sees was then taken back through the firmware's elimination, and
+  names its part.
+
+  The third table is not the first two side by side. A fault on an address or select line
+  of one board makes it answer where the other's memory is; on the model, 15 of the
+  interface's faults then pass a probe they fail alone, and its own table would clear the
+  faulty part in 5 of them. The ledger reads one table, the one for what Target says is on
+  the cable.
+- **Elimination** (`Diagnosis.h`). A probe that passes clears a part of exactly the faults
+  that would have made it fail. A failure keeps its suspects. A part that only failed
+  along with a suspect - every chip on a data line that something holds low - is
+  *undecided*, not suspect. A probe that has both passed and failed clears nothing.
+- **The Diagnosis screen**: how many parts are in which state, the suspects with what each
+  explains, what failed and no part explains, and the test to run next - the one that would
+  split the suspects - which RIGHT opens. LEFT forgets what was recorded. The same goes to
+  the serial log and into the About report.
+- **Three kinds of good, kept apart.** *Tested good*: a test would have caught the fault.
+  *Seen working*: the machine ran its ROM - its prompt was on the screen, or its keyboard
+  scan was heard on the bus - which it cannot do without its Z80, clock and gating. *By
+  eye*: you found the picture right on the test screens.
+- **A clear is at the harness's speed.** A slow chip or one that fails warm passes. The
+  screen and the guide say so.
+
+### What is on the cable
+
+- **Target** listens before it drives - do `RAS*` and `RD*` move, is pin 39 at ground - and
+  then reads three places without writing: where the ROM is, the keyboard port, and the
+  Expansion Interface's clock, which a bus with nothing on it cannot imitate. It proposes a
+  Model I, a Model I with an Expansion Interface, an interface alone, or nothing. One sign
+  of a Model I is enough: a main board with a dead ROM is not an empty cable.
+- **With an interface alone** the bus check leaves out what only a main board has: no
+  listening for a Z80, no RESET prompt, `INT*`, `WAIT*` and `TEST*` read with the Mega's
+  own pull-ups, `INTAK*` not judged. The start then goes to the main menu.
+- **The outward connector of an Expansion Interface** is recognised when `RD*` moves and
+  `RAS*` never does, and nothing takes the bus while that is the target.
+- **Revision hints.** HW Detection says which board revisions fit what it sees - pin 39,
+  what the board holds under `TEST*`, bit 6 of video RAM - and warns when the revision that
+  is set is not among them. It sets nothing. A stock Rev G and a Rev A are singled out.
+- **Pin 39** of the connector, which is +5 V on some boards and ground on others, is read
+  in one place and never driven; a check holds the source to that.
+
+### Expansion Interface
+
+- **Exp Interface > EI Check**: the clock's bit at `37E0` and its mirror, that the
+  registers next to it do not answer it, `INT*` with it, forty requests in a second, and
+  both banks of RAM. Nothing is written to `37E0`-`37FF`. Only what an empty cable cannot do
+  is judged; the printer's and the floppy controller's status are shown.
+- **Exp Interface > EI RAM**: the RAM test suite from `8000`, on the banks where memory
+  answers, with the interface's chip names. It runs with no Model I on the cable.
+- **The parts ledger of an interface alone**, and of a Rev G with one.
+
+### Board models and the simulated bench
+
+- **A model of each board from its netlist** (`scripts/boardsim/`, `test/support/boardsim/`):
+  Rev A, D, E and G, the keyboard, the Expansion Interface. Each part type has a small
+  behaviour; faults go onto pins and nets. The models reproduce what the reference
+  documents of the machine, and the host tests run the firmware's logic on them.
+- **The simulated bench** (`sim/`, [docs/simulated-bench.md](docs/simulated-bench.md)): the
+  firmware image that PlatformIO builds, in an AVR simulator, with a board model on its
+  pins and a script at its buttons. Monitors turn the binding rules into assertions: no
+  write cycle at `37E0`-`37FF`, no driven data against the keyboard's buffers, no bus pin
+  driven without `TEST*`, pin 39 never an output, how long two outputs fight, the longest
+  gap in DRAM refresh. 33 scenarios; CI runs the short set of 17.
+- 602 tests on the development machine, where 1.1.0 had 284.
+
+### Safety
+
+- **Signal Generator**: with `RAS*` low and an address in `3800`-`3BFF` the keyboard's
+  buffers drive the data bus, whatever `WR*` does. Driving data there is now a hazard that
+  asks first, and the address counter steps over the range.
+- **Asking whether a line is driven at all** (`pull()`, new): the data bus is read against
+  both states of the Mega's pull-ups. An undriven line keeps its charge, so the Mega
+  discharges the lines first: it drives them for two instructions, with no strobe active,
+  which is no write cycle.
+
+### Fixed
+
+Found by the models and the bench, each with a scenario or a test that failed first.
+
+- **HW Detection** called one bad DRAM chip "no DRAM answered". It now says that memory
+  answers and which bits come back wrong.
+- **RAM tests**: the LED, the per-chip log lines and the RESULT line come before the
+  summary, which pages and waits for a button. A log captured unattended used to end
+  without a verdict when three banks were tested.
+- **Bus Check on a Rev A**: the three lines that board holds by design were reported as
+  stuck, every time, also with Board Rev set to Rev A. They are now shown as held by the
+  board and not counted; with another revision set, the check says that this is the
+  pattern of a Rev A.
+
+### Documentation
+
+- The user guide has Target, Diagnosis and Exp Interface; troubleshooting has tables for
+  the three; the architecture document says where the new logic lives and what is
+  generated from what.
+- `docs/constraints.md`: the keyboard's select, what `TEST*` switches off and on,
+  `SYS_RES*` as an output of the main board, the Expansion Interface's connector, and what
+  the models added to sections 19, 20 and 22.
+- `docs/test-catalog.md`, section F: the ideas that came up and were not built, ranked.
+
+### Size
+
+| Build | Flash | Static RAM |
+| --- | --- | --- |
+| PlatformIO, `mega2560` | 185,950 | 3,306 |
+| Arduino IDE / arduino-cli | 186,922 | 3,419 |
+
+Bytes, with the ST7796 display. 1.1.0 was 134,034 and 2,858. The three fault dictionaries
+are 21 KB of the flash. The budgets CI holds every display's build to are 200,000 and
+4,096; the largest builds are 188,450 (SSD1306) and 3,607 (SH1106).
+
+### How it was verified
+
+- Both build paths for every commit that changes the firmware; all nine displays on the
+  Arduino path for the final image.
+- 602 host tests, among them the firmware's own probe and elimination code run on the board
+  models.
+- For each of the three fault dictionaries: every fault a probe sees, put back onto the
+  model and taken through the elimination, names its part or the group the coverage
+  document lists as inseparable from it.
+- The 33 scenarios of the simulated bench on the final image: none failed, no binding rule
+  broken in any of them.
+- **Not on a Model I, and not on an Expansion Interface.**
 
 ## 1.1.0 - 21 November 2026 - Codebase sweep: safety, correctness, cleanup and supportability
 
