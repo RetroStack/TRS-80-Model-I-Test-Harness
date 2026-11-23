@@ -86,6 +86,12 @@ The tables carry a hash of what they are computed from; `scripts/check.sh` fails
 has changed since. `test_fault_dictionary` checks that the tables hang together and hold a few
 things the board model's own tests have established. `test_probes` runs the probes themselves.
 
+After writing the tables the script puts every fault back onto the model and takes it through
+the firmware's own elimination (`Diagnosis.h`) with them: the part has to come out as a
+suspect, one fault of it has to explain everything that failed, and nobody may be suspected
+beside it but the parts no probe can tell from it. `test_diagnosis` holds the rules of the
+elimination one by one, and does the same for every 89th fault.
+
 ## What these tests cannot see
 
 - **Anything electrical.** Pin sequencing, bus contention, timing against the DRAM refresh

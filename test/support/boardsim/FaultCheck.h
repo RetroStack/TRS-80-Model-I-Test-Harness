@@ -1,0 +1,99 @@
+#ifndef BOARDSIM_FAULT_CHECK_H
+#define BOARDSIM_FAULT_CHECK_H
+
+// One fault of FaultList.h, end to end: onto a fresh machine, every probe
+// run through the harness's bus cycles, what they found through the
+// elimination of Diagnosis.h with the board's fault dictionary - and whether
+// what comes out names the part.
+//
+// This is the proof of the chain, and it is run for every fault there is
+// (scripts/diagnosis/verify.cpp, by gen_dictionary.py) and for a sample of
+// them with the host tests (test_diagnosis).
+
+#include <stdint.h>
+#include <string.h>
+
+#include "Diagnosis.h"
+#include "FaultList.h"
+#include "ProbeRun.h"
+
+namespace BoardSim {
+
+struct FaultOutcome {
+  bool seen;          // some probe failed
+  bool named;         // the part with the fault is a suspect
+  bool sufficient;    // and one fault of it explains everything that failed
+  bool nothingElse;   // every suspected class explains everything that
+                      // failed: the suspects are the parts no probe can
+                      // tell from the faulty one, and nobody else
+  bool allExplained;  // no failure is left without a suspect
+  uint8_t suspects;   // how many parts are suspected
+
+  // What has to hold for a fault that is seen.
+  bool right() const {
+    return !seen || (named && sufficient && nothingElse && allExplained);
+  }
+};
+
+// The number a part has in a dictionary, or -1.
+inline int dictionaryPart(const FaultDictionary::Dictionary& dictionary, const char* ref,
+                          uint8_t board) {
+  for (uint8_t i = 0; i < dictionary.partCount; i++) {
+    FaultDictionary::Part part;
+    FaultDictionary::partAt(dictionary, i, part);
+    if (part.board == board && strcmp(part.ref, ref) == 0) {
+      return i;
+    }
+  }
+  return -1;
+}
+
+// The part a fault is a fault of, as the dictionary numbers it.
+inline int faultyPart(const FaultDictionary::Dictionary& dictionary, const ModelIMachine& machine,
+                      const Fault& fault) {
+  if (fault.kind == FaultKind::CONNECTOR_LOW || fault.kind == FaultKind::CONNECTOR_HIGH) {
+    return dictionaryPart(dictionary, "J4", FaultDictionary::MAIN_BOARD);
+  }
+  return dictionaryPart(dictionary, machine.board.partDef(fault.part).ref,
+                        machine.board.boardOf(fault.part));
+}
+
+inline FaultOutcome checkFault(const FaultDictionary::Dictionary& dictionary, size_t index) {
+  ModelIMachine machine(Revision::G, false);
+  const Fault fault = allFaults(machine)[index];
+  apply(machine, fault);
+
+  Diagnosis::Evidence evidence;
+  evidence.clear();
+  evidence.record(runProbes(machine));
+  Diagnosis::Verdicts verdicts;
+  Diagnosis::judge(dictionary, evidence, verdicts);
+
+  FaultOutcome outcome = {!evidence.failed.empty(), false, false, true, false, 0};
+  const int part = fault.kind == FaultKind::NONE ? -1 : faultyPart(dictionary, machine, fault);
+  if (part >= 0) {
+    outcome.named = Diagnosis::tallyOf(dictionary, verdicts, (uint8_t)part).suspect != 0;
+    Diagnosis::explainsAtOnce(dictionary, evidence, verdicts, (uint8_t)part, outcome.sufficient);
+  }
+  for (uint16_t c = 0; c < dictionary.classCount; c++) {
+    if (verdicts.of(c) == Diagnosis::Verdict::SUSPECT) {
+      Probes::Set which;
+      Diagnosis::explainsOf(dictionary, c, evidence.failed, which);
+      outcome.nothingElse =
+          outcome.nothingElse && memcmp(which.bits, evidence.failed.bits, Probes::Set::BYTES) == 0;
+    }
+  }
+  for (uint8_t i = 0; i < dictionary.partCount; i++) {
+    outcome.suspects =
+        (uint8_t)(outcome.suspects +
+                  (Diagnosis::tallyOf(dictionary, verdicts, i).suspect != 0 ? 1 : 0));
+  }
+  Probes::Set left = evidence.failed;
+  Diagnosis::removeExplained(dictionary, verdicts, left);
+  outcome.allExplained = left.empty();
+  return outcome;
+}
+
+}  // namespace BoardSim
+
+#endif  // BOARDSIM_FAULT_CHECK_H

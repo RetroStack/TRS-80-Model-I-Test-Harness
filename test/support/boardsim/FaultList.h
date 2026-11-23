@@ -1,0 +1,176 @@
+#ifndef BOARDSIM_FAULT_LIST_H
+#define BOARDSIM_FAULT_LIST_H
+
+// Every fault a machine of the board model can hold, in a fixed order:
+//
+//   every pin of every simulated part: held low, held high and - for a pin
+//     the part drives - open. (An input that is open reads high, like one
+//     that is held high: that is one fault, not two.)
+//   every simulated part out of its socket
+//   every pair of a strapping block and every key, the other way round from
+//     how the board is built: a strap missing or wrong, a key that sticks
+//   every signal of the expansion connector shorted to ground and to +5 V
+//
+// The first of the list is no fault at all. scripts/diagnosis runs the
+// probes against each of them, and test_diagnosis against a sample.
+
+#include <stdint.h>
+#include <stdio.h>
+
+#include <vector>
+
+#include "ModelIMachine.h"
+
+namespace BoardSim {
+
+enum class FaultKind {
+  NONE,
+  PIN_LOW,
+  PIN_HIGH,
+  PIN_OPEN,
+  REMOVED,
+  LINK,
+  CONNECTOR_LOW,
+  CONNECTOR_HIGH
+};
+
+struct Fault {
+  FaultKind kind;
+  int part;       // or, for a connector fault, the connector's pin
+  uint8_t which;  // the part's pin, or the link's pair
+  bool closed;    // LINK: what the link is made to be
+};
+
+static const char* const BOARD_NAMES[] = {"main", "keyboard", "ei"};
+
+// The signals of the expansion connector, by pin.
+inline const char* connectorSignal(uint8_t pin) {
+  static const char* const names[41] = {
+      "",      "RAS*",  "SYSRES*", "CAS*",   "A10", "A12", "A13", "A15", "",    "A11", "A14",
+      "A8",    "OUT*",  "WR*",     "INTAK*", "RD*", "MUX", "A9",  "D4",  "IN*", "D7",  "INT*",
+      "D1",    "TEST*", "D6",      "A0",     "D3",  "A1",  "D5",  "",    "D0",  "A4",  "D2",
+      "WAIT*", "A3",    "A5",      "A7",     "",    "A6",  "",    "A2"};
+  return names[pin];
+}
+
+inline std::vector<Fault> allFaults(ModelIMachine& machine) {
+  std::vector<Fault> faults;
+  const Fault none = {FaultKind::NONE, -1, 0, false};
+  faults.push_back(none);
+  const BoardSim::Board& board = machine.board;
+  for (int part = 0; part < (int)board.partCount(); part++) {
+    if (!board.partDef(part).simulated) {
+      continue;
+    }
+    const std::vector<BoardSim::Board::PartPin> pins = board.pinsOf(part);
+    for (size_t i = 0; i < pins.size(); i++) {
+      const Fault low = {FaultKind::PIN_LOW, part, pins[i].number, false};
+      const Fault high = {FaultKind::PIN_HIGH, part, pins[i].number, false};
+      faults.push_back(low);
+      faults.push_back(high);
+      if (pins[i].output) {
+        const Fault open = {FaultKind::PIN_OPEN, part, pins[i].number, false};
+        faults.push_back(open);
+      }
+    }
+    if (!pins.empty()) {
+      const Fault removed = {FaultKind::REMOVED, part, 0, false};
+      faults.push_back(removed);
+    }
+    const std::vector<BoardSim::Board::PartLink> links = board.linksOf(part);
+    for (size_t i = 0; i < links.size(); i++) {
+      // A series resistor (pair 0 of a part that is no switch) stays a wire.
+      const bool isSwitch = !links[i].closed;
+      const bool isStrap = links[i].pair != 0 || links.size() > 1;
+      if (isSwitch || isStrap) {
+        const Fault link = {FaultKind::LINK, part, links[i].pair, !links[i].closed};
+        faults.push_back(link);
+      }
+    }
+  }
+  for (uint8_t pin = 1; pin <= 40; pin++) {
+    if (connectorSignal(pin)[0] != '\0') {
+      const Fault low = {FaultKind::CONNECTOR_LOW, pin, 0, false};
+      const Fault high = {FaultKind::CONNECTOR_HIGH, pin, 0, false};
+      faults.push_back(low);
+      faults.push_back(high);
+    }
+  }
+  return faults;
+}
+
+inline void apply(ModelIMachine& machine, const Fault& fault) {
+  BoardSim::Board& board = machine.board;
+  switch (fault.kind) {
+    case FaultKind::PIN_LOW:
+      board.faultPin(fault.part, fault.which, PinFault::STUCK_LOW);
+      break;
+    case FaultKind::PIN_HIGH:
+      board.faultPin(fault.part, fault.which, PinFault::STUCK_HIGH);
+      break;
+    case FaultKind::PIN_OPEN:
+      board.faultPin(fault.part, fault.which, PinFault::OPEN);
+      break;
+    case FaultKind::REMOVED:
+      board.removePart(fault.part);
+      break;
+    case FaultKind::LINK:
+      board.setLink(fault.part, fault.which, fault.closed);
+      break;
+    case FaultKind::CONNECTOR_LOW:
+    case FaultKind::CONNECTOR_HIGH:
+      board.stickNet(board.connectorNet(machine.main, "J4", (uint8_t)fault.part),
+                     fault.kind == FaultKind::CONNECTOR_LOW ? BoardSim::L0 : BoardSim::L1);
+      break;
+    case FaultKind::NONE:
+      break;
+  }
+}
+
+inline void describe(const ModelIMachine& machine, const Fault& fault, char* board, char* part,
+                     char* value, char* what, size_t size) {
+  if (fault.kind == FaultKind::NONE) {
+    snprintf(board, size, "-");
+    snprintf(part, size, "-");
+    snprintf(value, size, "-");
+    snprintf(what, size, "none");
+    return;
+  }
+  if (fault.kind == FaultKind::CONNECTOR_LOW || fault.kind == FaultKind::CONNECTOR_HIGH) {
+    snprintf(board, size, "main");
+    snprintf(part, size, "J4");
+    snprintf(value, size, "expansion connector");
+    snprintf(what, size, "%s shorted %s", connectorSignal((uint8_t)fault.part),
+             fault.kind == FaultKind::CONNECTOR_LOW ? "low" : "high");
+    return;
+  }
+  const BoardSim::PartDef& def = machine.board.partDef(fault.part);
+  snprintf(board, size, "%s", BOARD_NAMES[machine.board.boardOf(fault.part)]);
+  snprintf(part, size, "%s", def.ref);
+  snprintf(value, size, "%s", def.value[0] != '\0' ? def.value : "-");
+  switch (fault.kind) {
+    case FaultKind::PIN_LOW:
+      snprintf(what, size, "pin %u low", fault.which);
+      break;
+    case FaultKind::PIN_HIGH:
+      snprintf(what, size, "pin %u high", fault.which);
+      break;
+    case FaultKind::PIN_OPEN:
+      snprintf(what, size, "pin %u open", fault.which);
+      break;
+    case FaultKind::REMOVED:
+      snprintf(what, size, "removed");
+      break;
+    default:
+      if (fault.which == 0) {
+        snprintf(what, size, fault.closed ? "closed" : "open");
+      } else {
+        snprintf(what, size, "pair %u %s", fault.which, fault.closed ? "closed" : "open");
+      }
+      break;
+  }
+}
+
+}  // namespace BoardSim
+
+#endif  // BOARDSIM_FAULT_LIST_H

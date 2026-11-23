@@ -1,10 +1,14 @@
 // Diagnosis.h: the rules of elimination, each on a dictionary small enough
-// to follow by hand.
+// to follow by hand, and then on the Rev G dictionary with evidence from
+// the board model.
 #include <stdint.h>
 #include <string.h>
 #include <unity.h>
 
 #include "Diagnosis.h"
+#include "boardsim/FaultCheck.h"
+#include "boardsim/ProbeRun.h"
+#include "dictionaries/DictionaryRevG.h"
 
 using Diagnosis::Evidence;
 using Diagnosis::PartState;
@@ -85,6 +89,10 @@ uint8_t countOf(const Probes::Set& set) {
     count = (uint8_t)(count + (set.has(probe) ? 1 : 0));
   }
   return count;
+}
+
+int partNamed(const Dictionary& dictionary, const char* ref, uint8_t board) {
+  return BoardSim::dictionaryPart(dictionary, ref, board);
 }
 
 }  // namespace
@@ -407,6 +415,181 @@ void test_every_probe_group_has_a_test_that_asks_it() {
   TEST_ASSERT_EQUAL((int)Test::HW_DETECTION, (int)Diagnosis::testOf(Probes::GAP_3000));
 }
 
+// ---------------------------------------------------------------------------
+// The Rev G dictionary, with evidence from the board model
+// ---------------------------------------------------------------------------
+
+namespace {
+
+const Dictionary REV_G = DictionaryRevG::dictionary();
+
+struct Diagnosed {
+  Evidence evidence;
+  Verdicts verdicts;
+};
+
+Diagnosed diagnose(BoardSim::ModelIMachine& machine) {
+  Diagnosed result;
+  result.evidence.clear();
+  result.evidence.record(BoardSim::runProbes(machine));
+  Diagnosis::judge(REV_G, result.evidence, result.verdicts);
+  return result;
+}
+
+PartState stateIn(const Diagnosed& diagnosed, const char* ref, uint8_t board = 0) {
+  const int index = partNamed(REV_G, ref, board);
+  TEST_ASSERT_TRUE_MESSAGE(index >= 0, ref);
+  Part part;
+  FaultDictionary::partAt(REV_G, (uint8_t)index, part);
+  return Diagnosis::stateOf(part, Diagnosis::tallyOf(REV_G, diagnosed.verdicts, (uint8_t)index),
+                            diagnosed.evidence);
+}
+
+}  // namespace
+
+void test_the_dictionary_fits_the_verdicts() {
+  TEST_ASSERT_TRUE(REV_G.classCount <= Diagnosis::MAX_CLASSES);
+}
+
+void test_a_healthy_rev_g_clears_every_fault_a_probe_sees() {
+  BoardSim::RevGMachine machine;
+  const Diagnosed diagnosed = diagnose(machine);
+  for (uint16_t fault = 0; fault < REV_G.classCount; fault++) {
+    TEST_ASSERT_EQUAL((int)Verdict::CLEARED, (int)diagnosed.verdicts.of(fault));
+  }
+  uint8_t counts[(uint8_t)PartState::COUNT] = {0};
+  for (uint8_t i = 0; i < REV_G.partCount; i++) {
+    Part part;
+    FaultDictionary::partAt(REV_G, i, part);
+    counts[(uint8_t)Diagnosis::stateOf(part, Diagnosis::tallyOf(REV_G, diagnosed.verdicts, i),
+                                       diagnosed.evidence)]++;
+  }
+  TEST_ASSERT_EQUAL_UINT8(0, counts[(uint8_t)PartState::SUSPECT]);
+  TEST_ASSERT_EQUAL_UINT8(0, counts[(uint8_t)PartState::NOT_TESTED]);
+  TEST_ASSERT_EQUAL_UINT8(0, counts[(uint8_t)PartState::PARTLY_TESTED]);
+  TEST_ASSERT_EQUAL_UINT8(115, counts[(uint8_t)PartState::TESTED_GOOD]);
+  // The Z80, the video chain, the power supply: nothing was asked of them.
+  TEST_ASSERT_EQUAL_UINT8(REV_G.partCount - 115, counts[(uint8_t)PartState::NOT_REACHED]);
+
+  uint16_t decides = 0;
+  TEST_ASSERT_EQUAL((int)Test::NONE, (int)Diagnosis::nextTest(REV_G, diagnosed.evidence,
+                                                              diagnosed.verdicts, decides));
+}
+
+void test_one_dead_dram_is_the_only_suspect_and_the_rest_is_tested_good() {
+  BoardSim::RevGMachine machine;
+  machine.board.faultPin(machine.part("Z19"), 14, BoardSim::PinFault::OPEN);
+  const Diagnosed diagnosed = diagnose(machine);
+  TEST_ASSERT_EQUAL((int)PartState::SUSPECT, (int)stateIn(diagnosed, "Z19"));
+  uint8_t suspects = 0;
+  for (uint8_t i = 0; i < REV_G.partCount; i++) {
+    suspects = (uint8_t)(suspects +
+                         (Diagnosis::tallyOf(REV_G, diagnosed.verdicts, i).suspect != 0 ? 1 : 0));
+  }
+  TEST_ASSERT_EQUAL_UINT8(1, suspects);
+  TEST_ASSERT_EQUAL((int)PartState::TESTED_GOOD, (int)stateIn(diagnosed, "Z20"));
+  TEST_ASSERT_EQUAL((int)PartState::TESTED_GOOD, (int)stateIn(diagnosed, "Z35"));
+
+  bool everything = false;
+  Diagnosis::explainsAtOnce(REV_G, diagnosed.evidence, diagnosed.verdicts,
+                            (uint8_t)partNamed(REV_G, "Z19", 0), everything);
+  TEST_ASSERT_TRUE(everything);
+}
+
+void test_a_data_line_held_low_leaves_the_parts_on_it_and_clears_the_memories() {
+  BoardSim::RevGMachine machine;
+  machine.board.stickNet(machine.bus.netOfData(7), BoardSim::L0);
+  const Diagnosed diagnosed = diagnose(machine);
+  // What the coverage document lists for D7 held low.
+  TEST_ASSERT_EQUAL((int)PartState::SUSPECT, (int)stateIn(diagnosed, "J4"));
+  TEST_ASSERT_EQUAL((int)PartState::SUSPECT, (int)stateIn(diagnosed, "Z75"));
+  TEST_ASSERT_EQUAL((int)PartState::SUSPECT, (int)stateIn(diagnosed, "Z67"));
+  // The chips behind the line - bit 7 of the DRAM, of the video RAM, the
+  // ROMs - failed with it. Nothing says they are bad and nothing can say
+  // they are good: undecided, and not on the list of suspects.
+  TEST_ASSERT_EQUAL((int)PartState::UNDECIDED, (int)stateIn(diagnosed, "Z13"));
+  TEST_ASSERT_EQUAL((int)PartState::UNDECIDED, (int)stateIn(diagnosed, "Z63"));
+  TEST_ASSERT_EQUAL((int)PartState::UNDECIDED, (int)stateIn(diagnosed, "Z33"));
+  // Bit 3 was not touched by any of it.
+  TEST_ASSERT_EQUAL((int)PartState::TESTED_GOOD, (int)stateIn(diagnosed, "Z19"));
+  uint8_t suspects = 0;
+  for (uint8_t i = 0; i < REV_G.partCount; i++) {
+    suspects = (uint8_t)(suspects +
+                         (Diagnosis::tallyOf(REV_G, diagnosed.verdicts, i).suspect != 0 ? 1 : 0));
+  }
+  TEST_ASSERT_EQUAL_UINT8(6, suspects);  // J4, Z44, Z60, Z67, Z75 and the keyboard's Z4
+
+  Probes::Set left = diagnosed.evidence.failed;
+  Diagnosis::removeExplained(REV_G, diagnosed.verdicts, left);
+  TEST_ASSERT_TRUE(left.empty());
+}
+
+void test_two_faults_at_once_are_two_suspects_each_for_its_own_failure() {
+  BoardSim::RevGMachine machine;
+  machine.board.faultPin(machine.part("Z19"), 14, BoardSim::PinFault::OPEN);  // DRAM bit 3
+  machine.board.removePart(machine.part("Z45"));                              // video RAM bit 3
+  const Diagnosed diagnosed = diagnose(machine);
+  TEST_ASSERT_EQUAL((int)PartState::SUSPECT, (int)stateIn(diagnosed, "Z19"));
+  TEST_ASSERT_EQUAL((int)PartState::SUSPECT, (int)stateIn(diagnosed, "Z45"));
+
+  Probes::Set explained;
+  Diagnosis::explainedBy(REV_G, diagnosed.evidence, diagnosed.verdicts,
+                         (uint8_t)partNamed(REV_G, "Z19", 0), explained);
+  TEST_ASSERT_TRUE(explained.has(Probes::id(Probes::DRAM_BIT, 3)));
+  TEST_ASSERT_FALSE(explained.has(Probes::id(Probes::VIDEO_BIT, 3)));
+  bool everything = true;
+  Diagnosis::explainsAtOnce(REV_G, diagnosed.evidence, diagnosed.verdicts,
+                            (uint8_t)partNamed(REV_G, "Z45", 0), everything);
+  TEST_ASSERT_FALSE(everything);
+
+  Probes::Set left = diagnosed.evidence.failed;
+  Diagnosis::removeExplained(REV_G, diagnosed.verdicts, left);
+  TEST_ASSERT_TRUE(left.empty());
+}
+
+void test_a_fault_that_goes_away_keeps_its_suspect() {
+  // Failed on one run, passed on the next: Z19 stays a suspect.
+  BoardSim::RevGMachine machine;
+  machine.board.faultPin(machine.part("Z19"), 14, BoardSim::PinFault::OPEN);
+  Diagnosed diagnosed = diagnose(machine);
+  machine.board.clearFaults();
+  diagnosed.evidence.record(BoardSim::runProbes(machine));
+  Diagnosis::judge(REV_G, diagnosed.evidence, diagnosed.verdicts);
+  TEST_ASSERT_TRUE(diagnosed.evidence.comesAndGoes(Probes::id(Probes::DRAM_BIT, 3)));
+  TEST_ASSERT_EQUAL((int)PartState::SUSPECT, (int)stateIn(diagnosed, "Z19"));
+  TEST_ASSERT_EQUAL((int)PartState::TESTED_GOOD, (int)stateIn(diagnosed, "Z20"));
+}
+
+void test_a_sample_of_all_faults_leads_back_to_the_part() {
+  // Every fault there is goes through this with scripts/diagnosis/verify.cpp
+  // when the dictionary is written (some minutes of processor time in this
+  // build). Here, every 89th.
+  BoardSim::ModelIMachine first(BoardSim::Revision::G, false);
+  const size_t count = BoardSim::allFaults(first).size();
+  TEST_ASSERT_TRUE(count > 2000);
+  uint8_t seen = 0;
+  for (size_t index = 1; index < count; index += 89) {
+    const BoardSim::FaultOutcome outcome = BoardSim::checkFault(REV_G, index);
+    char message[40];
+    snprintf(message, sizeof(message), "fault %u", (unsigned)index);
+    TEST_ASSERT_TRUE_MESSAGE(outcome.right(), message);
+    if (outcome.seen) {
+      seen++;
+      TEST_ASSERT_TRUE_MESSAGE(outcome.suspects >= 1 && outcome.suspects <= 13, message);
+    } else {
+      TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, outcome.suspects, message);
+    }
+  }
+  TEST_ASSERT_TRUE(seen >= 8);  // the sample is not all faults nothing sees
+}
+
+void test_the_machine_without_a_fault_has_no_suspect() {
+  const BoardSim::FaultOutcome outcome = BoardSim::checkFault(REV_G, 0);
+  TEST_ASSERT_FALSE(outcome.seen);
+  TEST_ASSERT_EQUAL_UINT8(0, outcome.suspects);
+  TEST_ASSERT_TRUE(outcome.right());
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_with_nothing_known_nothing_is_cleared_and_nothing_suspected);
@@ -426,5 +609,13 @@ int main(int, char**) {
   RUN_TEST(test_when_nothing_splits_the_suspects_the_next_test_asks_about_the_rest);
   RUN_TEST(test_when_every_probe_has_run_there_is_no_next_test);
   RUN_TEST(test_every_probe_group_has_a_test_that_asks_it);
+  RUN_TEST(test_the_dictionary_fits_the_verdicts);
+  RUN_TEST(test_a_healthy_rev_g_clears_every_fault_a_probe_sees);
+  RUN_TEST(test_one_dead_dram_is_the_only_suspect_and_the_rest_is_tested_good);
+  RUN_TEST(test_a_data_line_held_low_leaves_the_parts_on_it_and_clears_the_memories);
+  RUN_TEST(test_two_faults_at_once_are_two_suspects_each_for_its_own_failure);
+  RUN_TEST(test_a_fault_that_goes_away_keeps_its_suspect);
+  RUN_TEST(test_the_machine_without_a_fault_has_no_suspect);
+  RUN_TEST(test_a_sample_of_all_faults_leads_back_to_the_part);
   return UNITY_END();
 }

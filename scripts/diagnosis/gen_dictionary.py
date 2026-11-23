@@ -46,6 +46,7 @@ SOURCES = [
     "test/support/boardsim/BoardDef.h",
     "test/support/boardsim/BoardSim.h",
     "test/support/boardsim/CounterChips.h",
+    "test/support/boardsim/FaultList.h",
     "test/support/boardsim/MemoryChips.h",
     "test/support/boardsim/ModelIMachine.h",
     "test/support/boardsim/ProbeRun.h",
@@ -132,15 +133,44 @@ def natural(ref):
 # Running the model
 # ---------------------------------------------------------------------------
 
-def build_tool(directory):
-    tool = os.path.join(directory, "faults")
+def build_tool(directory, name):
+    tool = os.path.join(directory, name)
+    source = "scripts/diagnosis/%s.cpp" % name
     command = [os.environ.get("CXX", "c++"), "-std=gnu++11", "-O2", "-Wall", "-Wextra", "-Werror",
-               "-I", "M1TestHarness", "-I", "test/support", "scripts/diagnosis/faults.cpp",
-               "-o", tool]
+               "-I", "M1TestHarness", "-I", "test/support", source, "-o", tool]
     result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
     if result.returncode != 0:
-        fail("faults.cpp does not build:\n" + result.stderr)
+        fail("%s does not build:\n%s" % (source, result.stderr))
     return tool
+
+
+def in_parallel(tool, machine):
+    """The lines the tool prints, the faults split over the processors."""
+    jobs = os.cpu_count() or 2
+    running = [subprocess.Popen([tool, machine, str(jobs), str(k)], stdout=subprocess.PIPE,
+                                text=True) for k in range(jobs)]
+    lines = []
+    for process in running:
+        output = process.communicate()[0]
+        if process.returncode != 0:
+            fail("%s failed" % os.path.basename(tool))
+        lines += output.splitlines()
+    return lines
+
+
+def run_verify(tool, machine):
+    """How many faults are seen with how many parts suspected: {parts: faults}."""
+    narrow, wrong = collections.Counter(), []
+    for line in in_parallel(tool, machine):
+        right, seen, suspects, board, part, what = line.split("\t")
+        if right != "1":
+            wrong.append("%s %s %s" % (board, part, what))
+        elif seen == "1":
+            narrow[int(suspects)] += 1
+    if wrong:
+        fail("the elimination does not lead back to the part for %d fault(s): %s" %
+             (len(wrong), "; ".join(wrong[:10])))
+    return narrow
 
 
 def probes_of(text):
@@ -161,23 +191,16 @@ def run_machine(tool, machine):
         parts[(board, ref)] = {"board": board, "ref": ref, "value": value, "sheet": sheet,
                                "faults": []}
 
-    jobs = os.cpu_count() or 2
-    running = [subprocess.Popen([tool, machine, str(jobs), str(k)], stdout=subprocess.PIPE,
-                                text=True) for k in range(jobs)]
     healthy = None
-    for process in running:
-        output = process.communicate()[0]
-        if process.returncode != 0:
-            fail("the fault run failed")
-        for line in output.splitlines():
-            board, ref, value, what, failed, _ = line.split("\t")
-            if what == "none":
-                healthy = probes_of(failed)
-                continue
-            part = parts[(board, ref)]
-            if board == "main" and ref == "J4":
-                part["value"] = value
-            part["faults"].append((what, probes_of(failed)))
+    for line in in_parallel(tool, machine):
+        board, ref, value, what, failed, _ = line.split("\t")
+        if what == "none":
+            healthy = probes_of(failed)
+            continue
+        part = parts[(board, ref)]
+        if board == "main" and ref == "J4":
+            part["value"] = value
+        part["faults"].append((what, probes_of(failed)))
     if healthy is None or healthy:
         fail("the healthy machine fails a probe: nothing can be told from that")
     for part in parts.values():
@@ -436,7 +459,7 @@ def document_text(results, digest):
         lines.append("| %s | %s |" % (test, cell("; ".join(names))))
     lines.append("")
 
-    for machine, listed, classes in results:
+    for machine, listed, classes, narrow in results:
         faults = sum(len(part["faults"]) for part in listed)
         seen = sum(part["detected"] for part in listed)
         modelled = [part for part in listed if part["faults"]]
@@ -453,6 +476,23 @@ def document_text(results, digest):
             "| Parts with no fault seen | %d |" %
             sum(1 for part in modelled if part["detected"] == 0),
             "| Sets of faults no probe tells apart | %d |" % len(classes),
+            "",
+            "### How narrow the answer is",
+            "",
+            "Every fault was then put back onto the model and taken through the firmware's",
+            "own elimination with these tables. For each fault a probe sees, the part came out",
+            "as a suspect, and with it only the parts no probe can tell from it. How many",
+            "parts that leaves to choose from:",
+            "",
+            "| Parts suspected | Faults | Of the faults seen, up to here |",
+            "| --- | --- | --- |",
+        ]
+        running = 0
+        for parts_suspected in sorted(narrow):
+            running += narrow[parts_suspected]
+            lines.append("| %d | %d | %d %% |" % (parts_suspected, narrow[parts_suspected],
+                                                 round(100.0 * running / seen)))
+        lines += [
             "",
             "### Part by part",
             "",
@@ -516,39 +556,52 @@ def main():
                  "scripts/diagnosis/gen_dictionary.py" % ", ".join(old))
         return
 
-    directory = tempfile.mkdtemp(prefix="dictionary-")
-    try:
-        tool = build_tool(directory)
-        results = []
-        for machine in MACHINES:
-            listed, classes = dictionary_of(run_machine(tool, machine["name"]))
-            results.append((machine, listed, classes))
-    finally:
-        shutil.rmtree(directory, ignore_errors=True)
-
-    files = {machine["header"]: header_text(machine, listed, classes, digest)
-             for machine, listed, classes in results}
-    files[COVERAGE] = document_text(results, digest)
-
-    if arguments.full_check:
-        differing = [path for path, text in files.items() if stale(path, text)]
-        if differing:
-            fail("not what the model gives: " + ", ".join(differing))
-        # One result broken in memory: the first class loses a probe. The
-        # comparison above has to notice, or it compares nothing.
-        machine, listed, classes = results[0]
-        probes, counts = classes[0]
-        broken = [(frozenset(sorted(probes)[1:]) or frozenset([PROBE_COUNT - 1]), counts)]
-        if not stale(machine["header"], header_text(machine, listed, broken + classes[1:], digest)):
-            fail("a broken result compares equal: the full check checks nothing")
-        print("gen_dictionary.py: the committed tables are what the model gives")
-        return
-
-    for path, text in files.items():
+    def write(path, text):
         os.makedirs(os.path.dirname(os.path.join(ROOT, path)), exist_ok=True)
         with open(os.path.join(ROOT, path), "w", encoding="utf-8") as handle:
             handle.write(text)
         print("wrote " + path)
+
+    directory = tempfile.mkdtemp(prefix="dictionary-")
+    try:
+        tool = build_tool(directory, "faults")
+        results = []
+        for machine in MACHINES:
+            listed, classes = dictionary_of(run_machine(tool, machine["name"]))
+            results.append([machine, listed, classes, None])
+        headers = {machine["header"]: header_text(machine, listed, classes, digest)
+                   for machine, listed, classes, _ in results}
+        if arguments.full_check:
+            differing = [path for path, text in headers.items() if stale(path, text)]
+            if differing:
+                fail("not what the model gives: " + ", ".join(differing))
+        else:
+            for path, text in headers.items():
+                write(path, text)
+
+        # Every fault once more, now through the tables as the firmware
+        # reads them and through its elimination: the part has to come out.
+        checker = build_tool(directory, "verify")
+        for result in results:
+            result[3] = run_verify(checker, result[0]["name"])
+    finally:
+        shutil.rmtree(directory, ignore_errors=True)
+
+    document = document_text(results, digest)
+    if arguments.full_check:
+        if stale(COVERAGE, document):
+            fail("not what the model gives: " + COVERAGE)
+        # One result broken in memory: the first class loses a probe. The
+        # comparison above has to notice, or it compares nothing.
+        machine, listed, classes, _ = results[0]
+        probes, counts = classes[0]
+        broken = [(frozenset(sorted(probes)[1:]) or frozenset([PROBE_COUNT - 1]), counts)]
+        if not stale(machine["header"], header_text(machine, listed, broken + classes[1:], digest)):
+            fail("a broken result compares equal: the full check checks nothing")
+        print("gen_dictionary.py: the committed tables are what the model gives, and every "
+              "fault a probe sees leads back to its part")
+        return
+    write(COVERAGE, document)
 
 
 if __name__ == "__main__":
