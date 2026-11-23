@@ -147,6 +147,17 @@ class Board {
     return -1;
   }
 
+  // The n-th part with this value in the schematic: a key by what is
+  // printed on it.
+  int partByValue(const char* value, uint8_t board = 0, uint8_t nth = 0) const {
+    for (size_t i = 0; i < defs_[board]->partCount; i++) {
+      if (strcmp(defs_[board]->parts[i].value, value) == 0 && nth-- == 0) {
+        return (int)(partBase_[board] + i);
+      }
+    }
+    return -1;
+  }
+
   // The net on a connector's pin.
   uint16_t connectorNet(uint8_t board, const char* connector, uint8_t pin) const {
     const ConnectorDef* found = connector_(board, connector);

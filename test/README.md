@@ -33,9 +33,10 @@ where nothing answers depends on the shield and the library, not on the Model I.
 ## The board model
 
 `support/boardsim/` holds a second, much more detailed model: the main board at the level of
-its parts. `boards/BoardRevG.h` is every net and every part of the Rev G board, generated from
-the KiCad netlist in RetroStack's hardware reference, and `BoardSim.h` simulates it at logic
-level: every gate, buffer channel, flip-flop and memory chip, with the nets between them.
+its parts. `boards/BoardRevG.h` is every net and every part of the Rev G board and
+`boards/BoardAlps.h` of its keyboard, generated from the KiCad netlists in RetroStack's
+hardware reference. `BoardSim.h` simulates them at logic level, joined by their connectors:
+every gate, buffer channel, flip-flop, memory chip and key, with the nets between them.
 Nothing about how the board behaves is written by hand except what a part type does
 (`scripts/boardsim/parts.py`). The Z80, the video timing chain and everything analogue are
 not simulated.
@@ -43,6 +44,12 @@ not simulated.
 It exists so that faults can be put where faults are - an output pin stuck, a net shorted, a
 chip missing - and the firmware's logic run against the result. What a test then reports
 for a given fault is found out, not assumed.
+
+`test_boardsim_reference` is the model's own test: behaviours the reference documents for the
+real machine (port FF, the video RAM's rebuilt bit, the keyboard matrix and its repeats, what
+answers where, what `TEST*` switches off), each of which the model has to show without having
+been told. The firmware's keyboard table is checked there against the keyboard's netlist,
+key by key.
 
 The generated files are committed. To write them again, or to check that they are current:
 

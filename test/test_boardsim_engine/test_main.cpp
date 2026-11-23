@@ -368,6 +368,10 @@ void test_nets_and_parts_are_found_by_name() {
   TEST_ASSERT_EQUAL_UINT16(0, bench.board.net("NO_SUCH_NET"));
   TEST_ASSERT_EQUAL(U_FF, bench.board.part("U6"));
   TEST_ASSERT_EQUAL(-1, bench.board.part("U99"));
+  // By what the schematic calls it: a key is found by its legend.
+  TEST_ASSERT_EQUAL(U_FF, bench.board.partByValue("74LS74"));
+  TEST_ASSERT_EQUAL(-1, bench.board.partByValue("74LS74", 0, 1));  // there is only one
+  TEST_ASSERT_EQUAL(-1, bench.board.partByValue("7400"));
   TEST_ASSERT_EQUAL_UINT16(NAND_Y, bench.board.connectorNet(0, "J1", 3));
   TEST_ASSERT_EQUAL_UINT16(0, bench.board.connectorNet(0, "J1", 5));
   TEST_ASSERT_EQUAL_UINT16(0, bench.board.connectorNet(0, "J9", 1));

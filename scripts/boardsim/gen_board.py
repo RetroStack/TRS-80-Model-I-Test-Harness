@@ -36,6 +36,7 @@ OUT_DIR = REPO / "test" / "support" / "boardsim" / "boards"
 # board key -> (netlist file, C++ namespace, title)
 BOARDS = {
     "revg": ("revg.net", "BoardRevG", "Model I main board, Rev G"),
+    "alps": ("alps.net", "BoardAlps", "ALPS keyboard"),
 }
 
 RAIL_LEVEL = {"+5V": "NET_HIGH", "GND": "NET_LOW"}
@@ -141,6 +142,10 @@ class Model:
             self.add_straps(ref)
         elif lib_part == "R":
             self.add_resistor(ref, value)
+        elif lib_part.startswith(parts.RESISTOR_NETWORK_PREFIX):
+            self.add_resistor_network(ref)
+        elif lib_part in parts.SWITCH_LIBRARY_PARTS:
+            self.add_switch(ref)
         elif re.match(r"(J|CN)\d", ref):
             self.add_connector(ref)
 
@@ -189,6 +194,24 @@ class Model:
         resistance = ohms(value)
         if resistance is not None and resistance <= parts.SERIES_RESISTOR_MAX_OHMS:
             self.series_candidates.append((ref, a, b))
+
+    def add_resistor_network(self, ref):
+        """Resistors with one common pin (pin 1). On a rail, each is a pull."""
+        rail = self.rail_of(self.net(ref, 1))
+        if not rail:
+            return
+        for number in sorted(int(n) for n in self.lib_pins(ref) if n != "1"):
+            net = self.net(ref, number)
+            if net and not self.rail_of(net):
+                self.pulls.setdefault(net, set()).add(rail)
+                self.simulated.add(ref)
+
+    def add_switch(self, ref):
+        """A key or a button: its two pins are one net while it is closed."""
+        a, b = self.net(ref, 1), self.net(ref, 2)
+        if a and b and a != b:
+            self.links.append((a, b, self.part_index[ref], 0, False))
+            self.simulated.add(ref)
 
     def add_series_resistors(self):
         """A small resistor between two logic nets is a wire to the model.
@@ -279,6 +302,8 @@ class Model:
         for a, b, part, pair, closed in self.links:
             w("    {%d, %d, %d, %d, %s},  // %s" % (a, b, part, pair, "true" if closed else "false",
                                                     self.refs[part]))
+        if not self.links:
+            w("    {0, 0, 0, 0, false},  // none: an array cannot be empty")
         w("};")
         w("")
         for ref in sorted(self.connectors, key=natural):
@@ -292,8 +317,11 @@ class Model:
         w("")
         w("const BoardSim::BoardDef DEF = {")
         w('    "%s",' % title)
-        for table in ("NETS", "PARTS", "PINS", "ELEMENTS", "LINKS", "CONNECTORS"):
-            w("    %s, sizeof(%s) / sizeof(%s[0])," % (table, table, table))
+        counts = (len(self.net_names), len(self.refs), len(self.pins), len(self.elements),
+                  len(self.links), len(self.connectors))
+        for table, count in zip(("NETS", "PARTS", "PINS", "ELEMENTS", "LINKS", "CONNECTORS"),
+                                counts):
+            w("    %s, %d," % (table, count))
         w("};")
         w("")
         w("}  // namespace %s" % namespace)

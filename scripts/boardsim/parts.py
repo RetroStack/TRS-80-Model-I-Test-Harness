@@ -107,6 +107,12 @@ STRAPS = {
     "revg": {"Z3": [2, 3, 4, 5, 6, 7, 8], "Z71": [1, 3, 5]},
 }
 
+# Resistor networks with one common pin (pin 1): "R_Network08_Split".
+RESISTOR_NETWORK_PREFIX = "R_Network"
+
+# Keys and buttons: two pins that are joined while the switch is closed.
+SWITCH_LIBRARY_PARTS = ("SW_Push",)
+
 # A resistor between two signal nets is a wire to the model when it is small
 # enough to pass a logic level; a larger one is ignored.
 SERIES_RESISTOR_MAX_OHMS = 1000
