@@ -1,0 +1,63 @@
+name    An Expansion Interface alone with 16K and a bad chip: EI RAM tests the bank that answers and names the chip
+#
+# The upper bank's sockets are empty, as on an interface with 16K, and in
+# the lower bank Z13 - bit 3 - is out. The introduction asks where memory
+# answers: at 8000 it does, seven bits of eight are enough to know memory
+# from an empty bus; at C000 it does not. The suite runs on 8000-BFFF and
+# counts every error against bit 3, whose chip there is Z13.
+
+target  ei
+fault   remove ei:Z1
+fault   remove ei:Z2
+fault   remove ei:Z3
+fault   remove ei:Z4
+fault   remove ei:Z5
+fault   remove ei:Z6
+fault   remove ei:Z7
+fault   remove ei:Z8
+fault   remove ei:Z13
+
+expect  "Target: RESULT proposed=EI alone" 30000
+press   SELECT
+wait    "Opening screen 'Main Menu'" 60000
+
+# Exp Interface, then its second row.
+press   DOWN 11
+press   SELECT
+wait    "Opening screen 'Exp Interface'" 5000
+press   DOWN 1
+press   SELECT
+wait    "Opening screen 'EI RAM'" 5000
+expect  "EI RAM: memory answers at 8000=1 C000=0" 10000
+# Nothing is written before RIGHT - but for the two cells of each bank that
+# were asked, and put back.
+refuse  "EI RAM: START"
+press   RIGHT
+expect  "EI RAM: START range=8000-BFFF" 30000
+expect  "EI RAM: Exp. Interface bit 3 (Z13) errors=" 900000
+expect  "Ledger: EI RAM test, 8 probes, 1 failed" 5000
+expect  "EI RAM: RESULT FAIL" 5000
+refuse  "(Z12) errors="
+refuse  "(Z14) errors="
+
+# The summary is longer than a page and waits there for a button: any one
+# pages on, and RIGHT does nothing else once the run is over.
+press   RIGHT
+press   RIGHT
+
+# What the suite found is in the ledger, with no EI Check run.
+press   MENU
+wait    "Opening screen 'Exp Interface'" 10000
+press   MENU
+wait    "Opening screen 'Main Menu'" 5000
+press   UP 7
+press   SELECT
+expect  "Ledger: suspect ei.Z13 MK4116 explains" 30000
+# The suite alone leaves three parts that could explain the bit - the chip,
+# the chip of the same bit in the other bank, a data buffer - and the ledger
+# names the test that tells them apart.
+expect  "Ledger: next EI Check" 5000
+wait    "Ledger: END" 10000
+
+rules   clean
+fights  none but INT*

@@ -8,11 +8,12 @@
 #include "../../globals.h"
 #include "../MainMenu.h"
 #include "./EiCheckConsole.h"
+#include "./EiRamTestSuiteConsole.h"
 
 ExpansionMenu::ExpansionMenu() : MenuScreen() {
   setMenuFooter(*this);
   setTitleF(F("Exp Interface"));
-  const __FlashStringHelper* menuItems[] = {F("EI Check")};
+  const __FlashStringHelper* menuItems[] = {F("EI Check"), F("EI RAM")};
   static_assert(countOf(menuItems) == ITEM_COUNT, "menu items and Item enum differ");
   setMenuItemsF(menuItems, countOf(menuItems));
   _setSelectedMenuItemIndex(Globals.getMenuItem(MenuId::EXPANSION));  // where it was left
@@ -26,6 +27,9 @@ Screen* ExpansionMenu::_getSelectedMenuItemScreen(int index) {
     case ITEM_CHECK:
       return makeScreen<EiCheckConsole>();
 
+    case ITEM_RAM_TESTS:
+      return makeScreen<EiRamTestSuiteConsole>();
+
     case ITEM_BACK:
       return makeScreen<MainMenu>();
 
@@ -36,5 +40,12 @@ Screen* ExpansionMenu::_getSelectedMenuItemScreen(int index) {
 
 // The result of the last run beside its row.
 const __FlashStringHelper* ExpansionMenu::_getMenuItemConfigValueF(uint8_t index) {
-  return index == ITEM_CHECK ? Globals.getLastOutcomeMark(TestArea::EI_CHECK) : nullptr;
+  switch (index) {
+    case ITEM_CHECK:
+      return Globals.getLastOutcomeMark(TestArea::EI_CHECK);
+    case ITEM_RAM_TESTS:
+      return Globals.getLastOutcomeMark(TestArea::EI_RAM);
+    default:
+      return nullptr;
+  }
 }

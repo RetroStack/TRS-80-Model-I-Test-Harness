@@ -43,12 +43,12 @@ Folders under `M1TestHarness/screens/` follow the main menu. Titles are the menu
 | Video | `video/VideoMenu` | `video/M1Terminal`, `common/MemoryViewerConsole(VIDEO_RAM)`, `video/VRAMTestSuiteConsole`, `common/RamSingleTestMenu(VRAM)`, `video/VideoTestScreensMenu` |
 | Keyboard | `keyboard/KeyboardTester` | - |
 | Advanced | `advanced/AdvancedMenu` | `advanced/SignalOscilloscope`, `advanced/SignalGenerator` |
-| Exp Interface | `expansion/ExpansionMenu` | `expansion/EiCheckConsole` |
+| Exp Interface | `expansion/ExpansionMenu` | `expansion/EiCheckConsole`, `expansion/EiRamTestSuiteConsole` |
 | About | `about/AboutConsole` | - |
 | Shield Test | `shield/ShieldTestConsole` | - |
 | Help | `help/HelpConsole` | - |
 
-`common/RAMTestSuiteConsole` is the base of the two RAM suites: it owns the start prompt,
+`common/RAMTestSuiteConsole` is the base of the three RAM suites: it owns the start prompt,
 the run, the stop and the summary; the subclasses say which range and which ICs.
 `RamSingleTestMenu` opens the same suite screens with the passes of one algorithm.
 MENU leads from every screen to the menu it was opened from.

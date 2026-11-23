@@ -15,6 +15,7 @@
 #include "../MainMenu.h"
 #include "../dram/DRAMTestSuiteConsole.h"
 #include "../expansion/EiCheckConsole.h"
+#include "../expansion/EiRamTestSuiteConsole.h"
 #include "../rom/ROMDetectionConsole.h"
 #include "../video/VRAMTestSuiteConsole.h"
 
@@ -238,13 +239,15 @@ void DiagnosisConsole::_executeOnce() {
     // The probes have asked what they can. The two suites go further than
     // the quick probes of hardware detection: every cell, every pattern.
     // Both are a Model I's: with an interface alone there is nothing at
-    // their addresses.
-    if (target == Target::Kind::EI_ALONE) {
-      _next = Next::NONE;
-    } else if (Globals.getLastOutcomeMark(TestArea::DRAM) == nullptr) {
+    // their addresses. The interface's memory has a suite of its own.
+    const bool mainBoard = target != Target::Kind::EI_ALONE;
+    if (mainBoard && Globals.getLastOutcomeMark(TestArea::DRAM) == nullptr) {
       _next = Next::DRAM_TESTS;
-    } else if (Globals.getLastOutcomeMark(TestArea::VRAM) == nullptr) {
+    } else if (mainBoard && Globals.getLastOutcomeMark(TestArea::VRAM) == nullptr) {
       _next = Next::VRAM_TESTS;
+    } else if (Target::hasExpansionInterface(target) &&
+               Globals.getLastOutcomeMark(TestArea::EI_RAM) == nullptr) {
+      _next = Next::EI_RAM_TESTS;
     }
     println();
     setInk(*this, Ink::PROMPT);
@@ -252,8 +255,10 @@ void DiagnosisConsole::_executeOnce() {
       println(F("NEXT: nothing is left to ask."));
     } else {
       print(F("NEXT: "));
-      print(_next == Next::DRAM_TESTS ? F("DRAM") : F("VRAM"));
-      println(F(" Tests (RIGHT): every cell"));
+      print(_next == Next::DRAM_TESTS   ? F("DRAM Tests")
+            : _next == Next::VRAM_TESTS ? F("VRAM Tests")
+                                        : F("EI RAM"));
+      println(F(" (RIGHT): every cell"));
     }
   }
 
@@ -287,6 +292,8 @@ Screen* DiagnosisConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t
         return makeScreen<DRAMTestSuiteConsole>();
       case Next::VRAM_TESTS:
         return makeScreen<VRAMTestSuiteConsole>();
+      case Next::EI_RAM_TESTS:
+        return makeScreen<EiRamTestSuiteConsole>();
       default:
         return nullptr;
     }

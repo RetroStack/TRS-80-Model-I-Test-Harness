@@ -46,6 +46,7 @@
 #include "./screens/dram/DRAMMenu.cpp"
 #include "./screens/dram/DRAMTestSuiteConsole.cpp"
 #include "./screens/expansion/EiCheckConsole.cpp"
+#include "./screens/expansion/EiRamTestSuiteConsole.cpp"
 #include "./screens/expansion/ExpansionMenu.cpp"
 
 // Keyboard

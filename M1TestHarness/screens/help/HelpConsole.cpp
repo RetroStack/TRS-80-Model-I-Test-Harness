@@ -63,7 +63,8 @@ const char HELP_EXPANSION[] PROGMEM =
     "Alone: the cable goes onto the interface's own bus connector, never the one on its "
     "other side, and Target is set to EI alone. The interface needs its own power.\n"
     "EI Check asks its clock at 37E0, the INT* line and its RAM. It writes nothing to "
-    "37E0-37FF. What it finds goes to Diagnosis, whose parts of the interface begin with ei.";
+    "37E0-37FF. EI RAM is the RAM test from 8000, on the banks where memory answers.\n"
+    "What they find goes to Diagnosis, whose parts of the interface begin with ei.";
 
 const char HELP_REPORTS[] PROGMEM =
     "The serial port, at 115200 baud, has a line for every test and its RESULT.\n"

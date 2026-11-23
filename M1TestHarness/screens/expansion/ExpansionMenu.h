@@ -17,6 +17,7 @@ class ExpansionMenu : public MenuScreen {
   enum Item : int8_t {
     ITEM_BACK = -1,  // what the menu reports for MENU
     ITEM_CHECK,
+    ITEM_RAM_TESTS,
     ITEM_COUNT
   };
 };

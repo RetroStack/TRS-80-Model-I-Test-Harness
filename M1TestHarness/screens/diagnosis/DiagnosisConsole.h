@@ -32,7 +32,8 @@ class DiagnosisConsole : public ConsoleScreen {
     ROM_DETECTION,
     EI_CHECK,
     DRAM_TESTS,
-    VRAM_TESTS
+    VRAM_TESTS,
+    EI_RAM_TESTS
   };
 
   class Page;  // the reader of the ledger that prints this screen

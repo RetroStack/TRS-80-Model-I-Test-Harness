@@ -271,7 +271,7 @@ chip of that bit, the two ROMs and a data buffer, which all sit on the same line
 parts nothing has asked about; RIGHT opens it. In the example it is ROM Detection: with the
 ROMs reading as they should, the chip is the one suspect left. When the ledger has nothing
 left to ask it offers the DRAM and VRAM tests, which go through every cell where hardware
-detection tries a few.
+detection tries a few, and EI RAM where there is an Expansion Interface.
 
 Two headings appear only when there is something under them. *Failed, and no part explains
 it*: no single fault of the model fits. *Comes and goes*: the same question has passed once
@@ -495,6 +495,22 @@ says so.
 
 What it finds goes to [Diagnosis](#diagnosis) - unless Target says there is no Expansion
 Interface: then it is shown and not kept.
+
+### EI RAM
+
+[The RAM test suite](#the-ram-test-suite) on the interface's own memory, `8000`-`FFFF`, with
+a Model I on the cable or without one. DRAM > DRAM Tests starts at `4000`, where the main
+board's memory is; with an interface alone nothing is there, and every pass would fail
+before the interface's chips are reached.
+
+Which of the two banks it tests is asked, not set. The introduction takes the bus for a
+moment and looks where memory answers - two cells of each bank are written and put back -
+and says so: `8000: memory answers`, `C000: nothing answers`. A bank that answers is tested.
+Where neither answers both are, if you press RIGHT all the same: without memory every pass
+fails.
+
+The chips are named as in the DRAM tests: bit 0 to 7 are `Z16` down to `Z9` at `8000` and
+`Z8` down to `Z1` at `C000`. The result goes to Diagnosis bit by bit.
 
 ## About, Shield Test, Help
 

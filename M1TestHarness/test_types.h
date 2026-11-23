@@ -16,8 +16,8 @@ enum class TestOutcome : uint8_t { PASS, FAIL, INCONCLUSIVE };
 
 // The tests whose last result is kept for the menus, until the next run or a
 // reset (GlobalsClass::setLastOutcome).
-enum class TestArea : uint8_t { BUS_CHECK, DETECTION, DRAM, VRAM, ROM, EI_CHECK };
-const uint8_t TEST_AREA_COUNT = 6;
+enum class TestArea : uint8_t { BUS_CHECK, DETECTION, DRAM, VRAM, ROM, EI_CHECK, EI_RAM };
+const uint8_t TEST_AREA_COUNT = 7;
 
 // The outcome of a check that can only pass or fail.
 inline TestOutcome outcomeOf(bool failed) {

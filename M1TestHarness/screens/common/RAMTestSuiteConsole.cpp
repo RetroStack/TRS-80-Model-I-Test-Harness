@@ -469,7 +469,9 @@ void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLeng
   if (busTrusted) {
     Probes::Findings findings;
     findings.clear();
-    const bool isDram = _area == TestArea::DRAM;
+    // The Expansion Interface's memory is DRAM as well: its banks follow the
+    // main board's.
+    const bool isDram = _area != TestArea::VRAM;
     const uint8_t firstBank =
         isDram ? (uint8_t)((start - MemoryMap::DRAM_START) / RamTests::BANK_BYTES) : 0;
     for (uint8_t bank = 0; bank < banksTested; bank++) {
@@ -486,7 +488,9 @@ void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLeng
                                  (uint8_t)(firstBank + bank), _testedBits, wrong, whole, findings);
       }
     }
-    Globals.recordEvidence(findings, isDram ? F("DRAM test") : F("VRAM test"));
+    Globals.recordEvidence(findings, _area == TestArea::EI_RAM ? F("EI RAM test")
+                                     : isDram                  ? F("DRAM test")
+                                                               : F("VRAM test"));
   }
 
   if (outcome == TestOutcome::INCONCLUSIVE) {
