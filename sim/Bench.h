@@ -1,0 +1,509 @@
+#ifndef SIM_BENCH_H
+#define SIM_BENCH_H
+
+// The simulated bench: the firmware image, as it is flashed, running in an
+// AVR simulator (simavr) with its pins on a board model.
+//
+// What is real here: every instruction of the firmware and of the library it
+// is built with, the Mega's ports, timers, UART and SPI as simavr has them.
+// What is a model: everything outside the Mega. The boards are the ones of
+// test/support/boardsim, generated from the netlists; the shield's buttons
+// are pressed by the caller; what the firmware sends to its display goes
+// nowhere, and what it writes to the serial port is the bench's eyes.
+//
+// How the two are joined. A pin of the Mega is a direction bit and a latch
+// bit. Whenever the firmware writes either, the pins of that port are put on
+// the board model - driving high or low, or let go with or without the pull-
+// up - and the board settles. After every instruction that changed something,
+// the levels of the board's nets are put back into the Mega's pin registers,
+// so the next read sees them. Time is the Mega's cycle count: sixteen cycles
+// are a microsecond, in which an Expansion Interface's oscillator turns over
+// eight times.
+//
+// What this cannot show: anything electrical. See docs/simulated-bench.md.
+
+extern "C" {
+#include "avr_ioport.h"
+#include "avr_uart.h"
+#include "sim_avr.h"
+#include "sim_hex.h"
+}
+
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include <string>
+#include <vector>
+
+#include "boardsim/ModelIMachine.h"
+
+namespace SimBench {
+
+// What is on the other end of the harness's cable.
+enum class Target : uint8_t { NOTHING, MODEL_I, MODEL_I_WITH_EI, EI_ALONE };
+
+// The shield's buttons.
+enum class Button : uint8_t { MENU, SELECT, LEFT, RIGHT, DOWN, UP, COUNT };
+
+const uint32_t CPU_HZ = 16000000;
+const uint32_t CYCLES_PER_MS = CPU_HZ / 1000;
+
+// The cable with nothing on it: forty wires that end in the air.
+namespace OpenCable {
+const BoardSim::NetDef NETS[41] = {
+    {"", 0},        {"wire 1", 0},  {"wire 2", 0},  {"wire 3", 0},  {"wire 4", 0},  {"wire 5", 0},
+    {"wire 6", 0},  {"wire 7", 0},  {"wire 8", 0},  {"wire 9", 0},  {"wire 10", 0}, {"wire 11", 0},
+    {"wire 12", 0}, {"wire 13", 0}, {"wire 14", 0}, {"wire 15", 0}, {"wire 16", 0}, {"wire 17", 0},
+    {"wire 18", 0}, {"wire 19", 0}, {"wire 20", 0}, {"wire 21", 0}, {"wire 22", 0}, {"wire 23", 0},
+    {"wire 24", 0}, {"wire 25", 0}, {"wire 26", 0}, {"wire 27", 0}, {"wire 28", 0}, {"wire 29", 0},
+    {"wire 30", 0}, {"wire 31", 0}, {"wire 32", 0}, {"wire 33", 0}, {"wire 34", 0}, {"wire 35", 0},
+    {"wire 36", 0}, {"wire 37", 0}, {"wire 38", 0}, {"wire 39", 0}, {"wire 40", 0},
+};
+const BoardSim::PartDef PARTS[] = {{"J1", "Cable", "Cable", false}};
+const BoardSim::PinDef PINS[] = {{0, 0}};
+const BoardSim::ElementDef ELEMENTS[] = {{BoardSim::Kind::BUF, 0, 0, 0, 0, 0}};
+const BoardSim::LinkDef LINKS[] = {{0, 0, 0, 0, false}};
+const uint16_t CONNECTOR_J1[41] = {0,  1,  2,  3,  4,  5,  6,  7,  8,  9,  10, 11, 12, 13,
+                                   14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27,
+                                   28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40};
+const BoardSim::ConnectorDef CONNECTORS[] = {{"J1", CONNECTOR_J1, 40}};
+const BoardSim::BoardDef DEF = {
+    "The cable with nothing on it",
+    NETS,
+    41,
+    PARTS,
+    1,
+    PINS,
+    0,
+    ELEMENTS,
+    0,
+    LINKS,
+    0,
+    CONNECTORS,
+    1,
+};
+}  // namespace OpenCable
+
+// The boards on the cable, put together and powered.
+struct Rig {
+  Rig(Target rigTarget, BoardSim::Revision rigRevision)
+      : target(rigTarget), revision(rigRevision), cable(0), connector("J1"), ei(0), eiClock(-1) {
+    const bool modelI = target == Target::MODEL_I || target == Target::MODEL_I_WITH_EI;
+    const bool expansion = target == Target::MODEL_I_WITH_EI || target == Target::EI_ALONE;
+    if (modelI) {
+      cable = board.add(BoardSim::mainBoardOf(revision));
+      connector = "J4";
+      const uint8_t keyboard = board.add(BoardAlps::DEF);
+      board.join(cable, "J100", keyboard, "J1");
+    }
+    if (expansion) {
+      ei = board.add(BoardEi::DEF);
+      if (modelI) {
+        board.join(cable, "J4", ei, "J2");
+      } else {
+        cable = ei;
+        connector = "J2";
+      }
+    }
+    if (target == Target::NOTHING) {
+      cable = board.add(OpenCable::DEF);
+    }
+    board.powerUp();
+    if (expansion) {
+      eiClock = board.clockOf(board.part("Z19", ei));
+    }
+    if (modelI) {
+      // Rev G: 8K and 4K; before it two 4K parts told apart by A12
+      // (ModelIMachine.h). Contents that say where they are, unless a ROM
+      // image is loaded over them.
+      const bool twoSelects = revision == BoardSim::Revision::G;
+      for (uint16_t i = 0; i < sizeof(romA); i++) {
+        romA[i] = BoardSim::romByteAt(i);
+      }
+      for (uint16_t i = 0; i < sizeof(romB); i++) {
+        romB[i] = BoardSim::romByteAt((uint16_t)((twoSelects ? 0x2000 : 0x1000) + i));
+      }
+      board.setRom(board.part("Z33", cable), romA, twoSelects ? 0x2000 : 0x1000);
+      board.setRom(board.part("Z34", cable), romB, sizeof(romB));
+    }
+  }
+
+  // A ROM image of 12K (Level II) over the made-up contents. Rev G only:
+  // the older boards hold 8K in their two sockets.
+  bool loadRom(const char* path) {
+    if (revision != BoardSim::Revision::G) {
+      return false;
+    }
+    FILE* file = fopen(path, "rb");
+    if (file == nullptr) {
+      return false;
+    }
+    uint8_t image[0x3000];
+    const size_t got = fread(image, 1, sizeof(image), file);
+    fclose(file);
+    if (got != sizeof(image)) {
+      return false;
+    }
+    memcpy(romA, image, sizeof(romA));
+    memcpy(romB, image + sizeof(romA), sizeof(romB));
+    return true;
+  }
+
+  Target target;
+  BoardSim::Revision revision;
+  BoardSim::Board board;
+  uint8_t cable;          // the board the harness's cable is on
+  const char* connector;  // and its connector
+  uint8_t ei;
+  int eiClock;
+  uint8_t romA[0x2000];
+  uint8_t romB[0x1000];
+};
+
+class Bench {
+ public:
+  // hexPath: the firmware image as PlatformIO writes it.
+  Bench(const char* hexPath, Target target, BoardSim::Revision revision = BoardSim::Revision::G)
+      : rig(target, revision),
+        avr_(nullptr),
+        dirty_(true),
+        floatingReadsHigh_(false),
+        pressed_(0),
+        tickDebt_(0),
+        loaded_(false) {
+    memset(pinsOfPort_, 0, sizeof(pinsOfPort_));
+    avr_ = avr_make_mcu_by_name("atmega2560");
+    if (avr_ == nullptr) {
+      return;
+    }
+    avr_init(avr_);
+    avr_->frequency = CPU_HZ;
+    avr_->log = LOG_ERROR;
+    uint32_t size = 0;
+    uint32_t start = 0;
+    uint8_t* image = read_ihex_file(hexPath, &size, &start);
+    if (image == nullptr || size == 0 || start + size > avr_->flashend + 1) {
+      free(image);
+      return;
+    }
+    memcpy(avr_->flash + start, image, size);
+    free(image);
+    avr_->codeend = avr_->flashend;
+    loaded_ = true;
+
+    connectBus_();
+    connectSerial_();
+  }
+
+  virtual ~Bench() {
+    if (avr_ != nullptr) {
+      avr_terminate(avr_);
+      free(avr_);
+    }
+  }
+
+  bool loaded() const {
+    return loaded_;
+  }
+
+  // What an input pin of the Mega reads on a line that nothing drives or
+  // pulls. Not known on the real bus: a result must not depend on it.
+  void setFloatingReadsHigh(bool high) {
+    floatingReadsHigh_ = high;
+    dirty_ = true;
+  }
+
+  // ---------------------------------------------------------------------
+  // Time
+  // ---------------------------------------------------------------------
+
+  uint64_t cycles() const {
+    return avr_->cycle;
+  }
+  uint32_t milliseconds() const {
+    return (uint32_t)(avr_->cycle / CYCLES_PER_MS);
+  }
+
+  // One instruction of the firmware, and what follows from it.
+  void step() {
+    const avr_cycle_count_t before = avr_->cycle;
+    avr_run(avr_);
+    if (rig.eiClock >= 0) {
+      // Two cycles of the Mega are one turn of the 4 MHz oscillator.
+      tickDebt_ += (uint32_t)(avr_->cycle - before);
+      const uint32_t ticks = tickDebt_ / 2;
+      if (ticks != 0) {
+        tickDebt_ -= ticks * 2;
+        rig.board.run(rig.eiClock, ticks);
+        dirty_ = true;
+      }
+    }
+    if (dirty_) {
+      syncInputs_();
+    }
+  }
+
+  void runFor(uint32_t ms) {
+    const uint64_t until = avr_->cycle + (uint64_t)ms * CYCLES_PER_MS;
+    while (avr_->cycle < until && running()) {
+      step();
+    }
+  }
+
+  // Runs until the serial log holds `text` after position `from`, or for
+  // `timeoutMs`. Returns where the text begins, or npos.
+  size_t runUntilLog(const char* text, uint32_t timeoutMs, size_t from = 0) {
+    const uint64_t until = avr_->cycle + (uint64_t)timeoutMs * CYCLES_PER_MS;
+    size_t scanned = from;
+    for (;;) {
+      const size_t at = log_.find(text, scanned);
+      if (at != std::string::npos) {
+        return at;
+      }
+      // Whatever arrives next can only complete a match that begins here.
+      const size_t length = strlen(text);
+      scanned = log_.size() > length ? log_.size() - length : 0;
+      if (scanned < from) {
+        scanned = from;
+      }
+      if (avr_->cycle >= until || !running()) {
+        return std::string::npos;
+      }
+      for (uint16_t i = 0; i < 2000 && avr_->cycle < until; i++) {
+        step();
+      }
+    }
+  }
+
+  // False once the simulated Mega has stopped: crashed, or done.
+  bool running() const {
+    return avr_->state == cpu_Running || avr_->state == cpu_Sleeping;
+  }
+
+  // ---------------------------------------------------------------------
+  // The operator
+  // ---------------------------------------------------------------------
+
+  void hold(Button button, bool down) {
+    const uint8_t mask = (uint8_t)(1 << (uint8_t)button);
+    pressed_ = down ? (uint8_t)(pressed_ | mask) : (uint8_t)(pressed_ & ~mask);
+    dirty_ = true;
+  }
+
+  // A press as a finger makes it: down for a while, then up for a while.
+  void press(Button button, uint32_t downMs = 120, uint32_t upMs = 250) {
+    hold(button, true);
+    runFor(downMs);
+    hold(button, false);
+    runFor(upMs);
+  }
+
+  // ---------------------------------------------------------------------
+  // What the firmware said
+  // ---------------------------------------------------------------------
+
+  const std::string& log() const {
+    return log_;
+  }
+
+  // The Mega's registers, for whoever watches its pins.
+  uint8_t ddr(char port) const {
+    return avr_->data[pinAddress_(port) + 1];
+  }
+  uint8_t latch(char port) const {
+    return avr_->data[pinAddress_(port) + 2];
+  }
+
+  Rig rig;
+
+ protected:
+  // Called after the pins of a port were put on the board: for monitors.
+  virtual void portChanged_(char /*port*/) {}
+
+ private:
+  struct Pin {
+    char port;
+    uint8_t bit;
+    uint16_t net;
+    uint16_t driver;
+  };
+  struct PortHook {
+    Bench* bench;
+    char port;
+  };
+
+  static uint16_t pinAddress_(char port) {
+    // PINx in the Mega's data space; DDRx and PORTx follow it.
+    switch (port) {
+      case 'A':
+        return 0x20;
+      case 'B':
+        return 0x23;
+      case 'C':
+        return 0x26;
+      case 'D':
+        return 0x29;
+      case 'E':
+        return 0x2C;
+      case 'F':
+        return 0x2F;
+      case 'G':
+        return 0x32;
+      case 'H':
+        return 0x100;
+      case 'J':
+        return 0x103;
+      case 'K':
+        return 0x106;
+      default:
+        return 0x109;  // L
+    }
+  }
+
+  void addPin_(char port, uint8_t bit, uint8_t connectorPin) {
+    Pin pin;
+    pin.port = port;
+    pin.bit = bit;
+    pin.net = rig.board.connectorNet(rig.cable, rig.connector, connectorPin);
+    pin.driver = rig.board.addDriver(pin.net);
+    pins_.push_back(pin);
+  }
+
+  // The pins of the library's port_config.h, and pin 17 on the edge
+  // connector's pin 39.
+  void connectBus_() {
+    using BoardSim::BusLine;
+    using BoardSim::SimBus;
+    for (uint8_t bit = 0; bit < 8; bit++) {
+      addPin_('A', bit, SimBus::pinOfAddress(bit));
+      addPin_('C', bit, SimBus::pinOfAddress((uint8_t)(8 + bit)));
+      addPin_('F', bit, SimBus::pinOfData(bit));
+    }
+    addPin_('E', 4, SimBus::pinOfLine(BusLine::RAS));
+    addPin_('E', 5, SimBus::pinOfLine(BusLine::CAS));
+    addPin_('H', 1, SimBus::pinOfLine(BusLine::MUX));
+    addPin_('D', 2, SimBus::pinOfLine(BusLine::RD));
+    addPin_('J', 0, SimBus::pinOfLine(BusLine::WR));
+    addPin_('D', 3, SimBus::pinOfLine(BusLine::IN));
+    addPin_('J', 1, SimBus::pinOfLine(BusLine::OUT));
+    addPin_('L', 1, SimBus::pinOfLine(BusLine::INT));
+    addPin_('L', 2, SimBus::pinOfLine(BusLine::TEST));
+    addPin_('L', 3, SimBus::pinOfLine(BusLine::WAIT));
+    addPin_('L', 4, SimBus::pinOfLine(BusLine::SYS_RES));
+    addPin_('L', 5, SimBus::pinOfLine(BusLine::INT_ACK));
+    addPin_('H', 0, 39);
+
+    // Every port that has a pin on the board or a button: told when the
+    // firmware writes its direction or its latch.
+    static const char ports[] = {'A', 'C', 'D', 'E', 'F', 'G', 'H', 'J', 'K', 'L'};
+    for (size_t i = 0; i < sizeof(ports); i++) {
+      hooks_[i].bench = this;
+      hooks_[i].port = ports[i];
+      avr_irq_t* base = avr_io_getirq(avr_, AVR_IOCTL_IOPORT_GETIRQ(ports[i]), 0);
+      avr_irq_register_notify(base + IOPORT_IRQ_DIRECTION_ALL, onPortWrite_, &hooks_[i]);
+      avr_irq_register_notify(base + IOPORT_IRQ_REG_PORT, onPortWrite_, &hooks_[i]);
+    }
+    for (size_t i = 0; i < pins_.size(); i++) {
+      pinsOfPort_[pins_[i].port - 'A']++;
+    }
+  }
+
+  static void onPortWrite_(struct avr_irq_t* irq, uint32_t value, void* param) {
+    PortHook* hook = static_cast<PortHook*>(param);
+    hook->bench->applyPort_(hook->port, irq->irq == IOPORT_IRQ_DIRECTION_ALL, (uint8_t)value);
+  }
+
+  // The firmware wrote DDRx or PORTx: the notification comes before simavr
+  // has stored the value, so the new one is taken from the notification and
+  // the other register from the Mega's memory.
+  void applyPort_(char port, bool direction, uint8_t value) {
+    dirty_ = true;
+    if (pinsOfPort_[port - 'A'] == 0) {
+      return;
+    }
+    const uint16_t address = pinAddress_(port);
+    const uint8_t ddrNow = direction ? value : avr_->data[address + 1];
+    const uint8_t latchNow = direction ? avr_->data[address + 2] : value;
+    rig.board.hold();
+    for (size_t i = 0; i < pins_.size(); i++) {
+      const Pin& pin = pins_[i];
+      if (pin.port != port) {
+        continue;
+      }
+      const bool output = ((ddrNow >> pin.bit) & 1) != 0;
+      const bool high = ((latchNow >> pin.bit) & 1) != 0;
+      if (output) {
+        rig.board.drive(pin.driver, high ? BoardSim::L1 : BoardSim::L0);
+      } else {
+        rig.board.drive(pin.driver, BoardSim::LZ, high);
+      }
+    }
+    rig.board.release();
+    portChanged_(port);
+  }
+
+  // The board's levels, and the buttons, into the Mega's pin registers.
+  void syncInputs_() {
+    dirty_ = false;
+    for (size_t i = 0; i < pins_.size(); i++) {
+      const Pin& pin = pins_[i];
+      const BoardSim::Level level = rig.board.level(pin.net);
+      setInput_(pin.port, pin.bit,
+                level == BoardSim::LZ ? floatingReadsHigh_ : level == BoardSim::L1);
+    }
+    // A button pulls its pin to ground; let go, the pin's pull-up holds it high.
+    setInput_('G', 0, !isDown_(Button::MENU));
+    setInput_('G', 1, !isDown_(Button::SELECT));
+    setInput_('K', 0, !isDown_(Button::LEFT));
+    setInput_('K', 1, !isDown_(Button::RIGHT));
+    setInput_('K', 2, !isDown_(Button::DOWN));
+    setInput_('K', 3, !isDown_(Button::UP));
+  }
+
+  bool isDown_(Button button) const {
+    return (pressed_ & (1 << (uint8_t)button)) != 0;
+  }
+
+  void setInput_(char port, uint8_t bit, bool high) {
+    const uint16_t address = pinAddress_(port);
+    const uint8_t mask = (uint8_t)(1 << bit);
+    if (avr_->data[address + 1] & mask) {
+      return;  // an output: the Mega reads its own latch
+    }
+    avr_->data[address] =
+        high ? (uint8_t)(avr_->data[address] | mask) : (uint8_t)(avr_->data[address] & ~mask);
+  }
+
+  void connectSerial_() {
+    uint32_t flags = 0;
+    avr_ioctl(avr_, AVR_IOCTL_UART_GET_FLAGS('0'), &flags);
+    flags &= ~(uint32_t)(AVR_UART_FLAG_STDIO | AVR_UART_FLAG_POLL_SLEEP);
+    avr_ioctl(avr_, AVR_IOCTL_UART_SET_FLAGS('0'), &flags);
+    avr_irq_t* out = avr_io_getirq(avr_, AVR_IOCTL_UART_GETIRQ('0'), UART_IRQ_OUTPUT);
+    avr_irq_register_notify(out, onSerial_, this);
+  }
+
+  static void onSerial_(struct avr_irq_t*, uint32_t value, void* param) {
+    static_cast<Bench*>(param)->log_.push_back((char)value);
+  }
+
+ protected:
+  avr_t* avr_;
+
+ private:
+  std::vector<Pin> pins_;
+  PortHook hooks_[10];
+  uint8_t pinsOfPort_[12];
+  bool dirty_;
+  bool floatingReadsHigh_;
+  uint8_t pressed_;
+  uint32_t tickDebt_;
+  bool loaded_;
+  std::string log_;
+};
+
+}  // namespace SimBench
+
+#endif  // SIM_BENCH_H

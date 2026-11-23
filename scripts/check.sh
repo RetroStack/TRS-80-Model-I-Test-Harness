@@ -19,7 +19,7 @@ pass() {
 # 1. Sources are ASCII only.
 #    The displays' fonts and the serial log are ASCII; a pasted dash or quote
 #    renders as garbage on the device.
-non_ascii="$(git ls-files 'M1TestHarness/*' 'src/*' 'test/*' 'scripts/*' |
+non_ascii="$(git ls-files 'M1TestHarness/*' 'src/*' 'test/*' 'scripts/*' 'sim/*' |
   while IFS= read -r file; do
     if LC_ALL=C grep -n '[^[:print:][:space:]]' "$file" >/dev/null 2>&1; then
       LC_ALL=C grep -n '[^[:print:][:space:]]' "$file" | head -n 3 | sed "s|^|$file:|"
@@ -111,7 +111,7 @@ clang_format_version="19.1.7"
 clang_format="${CLANG_FORMAT:-clang-format}"
 if "$clang_format" --version 2>/dev/null | grep -q "version $clang_format_version"; then
   unformatted="$(git ls-files 'M1TestHarness/*.h' 'M1TestHarness/*.cpp' 'M1TestHarness/*.ino' \
-    'test/*.h' 'test/*.cpp' |
+    'test/*.h' 'test/*.cpp' 'sim/*.h' 'sim/*.cpp' |
     while IFS= read -r file; do
       "$clang_format" --dry-run --Werror "$file" >/dev/null 2>&1 || echo "$file"
     done)"
