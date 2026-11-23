@@ -143,7 +143,7 @@ writes a few bytes.
 | --- | --- |
 | Board Rev | Your setting, never detected |
 | Lowercase Mod | Whether the machine stores bit 6 of video RAM. "inconclusive" keeps the setting as it was |
-| DRAM Detected | How much dynamic RAM answers from `0x4000` up, or "none" |
+| DRAM Detected | How much dynamic RAM answers from `0x4000` up, or "none". A line "8000 answers, wrong bits 08" under it: where the count stopped there is memory, but with those bits wrong - a bad chip, not the end of memory |
 | ROM | The ROM set, if its checksums are in the library's table |
 | Char Mode | 64 or 32 characters to the line, as the machine reports it |
 | DRAM Configured | The size the DRAM tests and viewer will use. "(assumed)" when no DRAM answered and the standard 16 KB was taken |

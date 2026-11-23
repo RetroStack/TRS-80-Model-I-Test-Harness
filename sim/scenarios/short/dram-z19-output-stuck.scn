@@ -9,10 +9,13 @@ fault   pin Z19 14 low
 
 # Detection writes A0 and 5F to the first block and gets A0 and 57 back: one
 # bit wrong, so the block does not count and no size is found. The size
-# falls back to 16K, which is what lets the DRAM test run at all.
+# falls back to 16K, which is what lets the DRAM test run at all. That the
+# block answered, and in which bit it is wrong, is said - not "no DRAM".
 expect  "Detect: DRAM scan ended at 4000 (wrote A0/5F, read A0/57)" 60000
 expect  "Config: DRAM size 0KB -> 16KB" 5000
+expect  "Detect: DRAM at 4000 answers with bits 08 wrong" 5000
 expect  "Detect: RESULT INCONCLUSIVE" 5000
+refuse  "no DRAM answered"
 wait    "Opening screen 'Main Menu'" 60000
 press   DOWN 3
 press   SELECT

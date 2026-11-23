@@ -184,10 +184,19 @@ void HardwareDetectionConsole::_detectDRAMSize() {
     }
   }
 
-  if (_dram.sizeKB == 0) {
-    Globals.logger.warnF(F("Detect: no DRAM answered at 4000 - check Model I power and connector"));
-  } else {
+  // Memory that answers with a bit or two wrong ends the scan like no memory
+  // at all, and calls for the opposite: a chip, not the power.
+  const uint8_t faulty = Detection::dramFaultyBits(_dram);
+  if (faulty != 0) {
+    Globals.logger.warnF(
+        F("Detect: DRAM at %04X answers with bits %02X wrong - a chip or a data line, run the "
+          "DRAM tests"),
+        _dram.endAddress, faulty);
+  }
+  if (_dram.sizeKB != 0) {
     Globals.logger.infoF(F("Detect: DRAM %u KB"), _dram.sizeKB);
+  } else if (faulty == 0) {
+    Globals.logger.warnF(F("Detect: no DRAM answered at 4000 - check Model I power and connector"));
   }
 }
 
@@ -233,6 +242,17 @@ void HardwareDetectionConsole::_displayResults() {
       setInk(*this, Ink::VALUE);
       print(_dram.sizeKB);
       println(F("KB"));
+    }
+    // Where the scan ended there is memory, with a fault: the size above is
+    // not the whole story, and the DRAM tests name the chip.
+    const uint8_t faulty = Detection::dramFaultyBits(_dram);
+    if (faulty != 0) {
+      setInk(*this, Ink::WARN);
+      print(F("  "));
+      printHex(*this, _dram.endAddress, 4);
+      print(F(" answers, wrong bits "));
+      printHex(*this, faulty, 2);
+      println();
     }
 
     // Not settings, and not part of the result: what else the machine is.

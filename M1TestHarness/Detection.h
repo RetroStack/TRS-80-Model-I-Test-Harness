@@ -109,6 +109,33 @@ DramSize dramSize(Io& io) {
   return result;
 }
 
+// What the block that ended the scan says about why it ended.
+//
+// Nothing answering and memory answering with a fault both end the scan, and
+// they call for opposite things: look at the power and the cable, or replace
+// a chip. The two bytes that came back tell them apart. A bus that nothing
+// drives returns one value for both - the echo of the last byte written
+// (docs/constraints.md, section 20). Memory returns the two bytes it was
+// given, which differ in every bit, except in the bits that are at fault.
+//
+// Returns the bits that came back wrong where memory answered: at most
+// DRAM_FAULT_BITS_MAX of them. 0 when nothing answered, when the scan ran to
+// its end, or when so much is wrong that it cannot be told from noise.
+const uint8_t DRAM_FAULT_BITS_MAX = 3;
+
+inline uint8_t dramFaultyBits(const DramSize& size) {
+  if (size.endAddress == 0 || size.readFirst == size.readSecond) {
+    return 0;
+  }
+  const uint8_t wrong =
+      (uint8_t)((size.wroteFirst ^ size.readFirst) | (size.wroteSecond ^ size.readSecond));
+  uint8_t count = 0;
+  for (uint8_t bits = wrong; bits != 0; bits = (uint8_t)(bits & (bits - 1))) {
+    count++;
+  }
+  return count <= DRAM_FAULT_BITS_MAX ? wrong : (uint8_t)0;
+}
+
 // ---------------------------------------------------------------------------
 // Lower-case modification
 // ---------------------------------------------------------------------------

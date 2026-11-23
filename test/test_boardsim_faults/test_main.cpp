@@ -199,6 +199,43 @@ void test_with_the_address_decoder_dead_nothing_answers() {
   TEST_ASSERT_FALSE(known.valid);
 }
 
+void test_detection_tells_a_bad_chip_from_a_machine_that_is_off() {
+  // Both end the scan at its first block. What came back says which it was.
+  {
+    Machine machine;
+    machine.board.faultPin(machine.part("Z19"), 14, PinFault::STUCK_LOW);
+    BoardIo io(machine.bus);
+    const Detection::DramSize size = Detection::dramSize(io);
+    TEST_ASSERT_EQUAL_UINT16(0, size.sizeKB);
+    TEST_ASSERT_EQUAL_HEX8(0x08, Detection::dramFaultyBits(size));
+  }
+  {
+    Machine machine;
+    machine.board.stickNet(machine.bus.netOfData(0), L0);
+    BoardIo io(machine.bus);
+    TEST_ASSERT_EQUAL_HEX8(0x01, Detection::dramFaultyBits(Detection::dramSize(io)));
+  }
+  {
+    Machine machine;
+    machine.board.removePart(machine.part("Z21"));  // nothing is selected any more
+    BoardIo io(machine.bus);
+    const Detection::DramSize size = Detection::dramSize(io);
+    TEST_ASSERT_EQUAL_UINT16(0, size.sizeKB);
+    TEST_ASSERT_EQUAL_HEX8(0x00, Detection::dramFaultyBits(size));
+  }
+  {
+    // A bad chip in the Expansion Interface: 16K is found, and the block
+    // that ended the scan is memory with a fault, not the end of memory.
+    BoardSim::ModelIMachine machine(BoardSim::Revision::G, true, true);
+    machine.board.removePart(machine.eiPart("Z13"));
+    BoardIo io(machine.bus);
+    const Detection::DramSize size = Detection::dramSize(io);
+    TEST_ASSERT_EQUAL_UINT16(16, size.sizeKB);
+    TEST_ASSERT_EQUAL_HEX16(0x8000, size.endAddress);
+    TEST_ASSERT_EQUAL_HEX8(0x08, Detection::dramFaultyBits(size));
+  }
+}
+
 void test_a_rom_out_of_its_socket_is_no_rom_or_a_change() {
   // The first ROM gone: its buffers pass on FF for every byte.
   Machine machine;
@@ -274,6 +311,7 @@ int main(int, char**) {
   RUN_TEST(test_an_open_address_pin_of_one_dram_is_found_in_its_bit);
   RUN_TEST(test_a_dead_address_multiplexer_output_is_found_in_every_bit);
   RUN_TEST(test_with_the_address_decoder_dead_nothing_answers);
+  RUN_TEST(test_detection_tells_a_bad_chip_from_a_machine_that_is_off);
   RUN_TEST(test_a_rom_out_of_its_socket_is_no_rom_or_a_change);
   RUN_TEST(test_a_data_line_that_goes_bad_between_takeovers_is_a_change);
   RUN_TEST(test_a_stuck_address_line_is_a_change_and_ram_errors_in_every_bit);

@@ -185,6 +185,52 @@ void test_the_checksums_of_real_roms_are_not_taken_for_one_value() {
   TEST_ASSERT_FALSE(Detection::romChecksumsOfOneValue(0xF000, 0xF000, 0xE000, 0xFC00));
 }
 
+// What the scan's evidence says about why it ended.
+
+namespace {
+
+Detection::DramSize endedAt(uint16_t address, uint16_t sizeKB, uint8_t readFirst,
+                            uint8_t readSecond) {
+  const uint8_t block = (uint8_t)((address - 0x4000) / Detection::DRAM_BLOCK_BYTES);
+  Detection::DramSize size = {sizeKB, address,   Detection::dramSignature(block),
+                              0,      readFirst, readSecond};
+  size.wroteSecond = (uint8_t)~Detection::dramSignature(block);
+  return size;
+}
+
+}  // namespace
+
+void test_a_bus_that_echoes_is_silence_not_a_fault() {
+  // Nothing answers: both reads return the last byte written, whatever it was.
+  TEST_ASSERT_EQUAL_HEX8(0x00, Detection::dramFaultyBits(endedAt(0x4000, 0, 0x5F, 0x5F)));
+  TEST_ASSERT_EQUAL_HEX8(0x00, Detection::dramFaultyBits(endedAt(0x4000, 0, 0xFF, 0xFF)));
+  TEST_ASSERT_EQUAL_HEX8(0x00, Detection::dramFaultyBits(endedAt(0x4000, 0, 0x00, 0x00)));
+  // The same above the last block of a healthy machine.
+  TEST_ASSERT_EQUAL_HEX8(0x00, Detection::dramFaultyBits(endedAt(0x8000, 16, 0x5F, 0x5F)));
+}
+
+void test_memory_with_a_bad_bit_is_a_fault_not_silence() {
+  // Wrote A0 and 5F. Bit 3 stuck low: A0 and 57. Stuck high: A8 and 5F.
+  TEST_ASSERT_EQUAL_HEX8(0x08, Detection::dramFaultyBits(endedAt(0x4000, 0, 0xA0, 0x57)));
+  TEST_ASSERT_EQUAL_HEX8(0x08, Detection::dramFaultyBits(endedAt(0x4000, 0, 0xA8, 0x5F)));
+  // Two chips, bits 0 and 7.
+  TEST_ASSERT_EQUAL_HEX8(0x81, Detection::dramFaultyBits(endedAt(0x4000, 0, 0x20, 0x5E)));
+  // In a later block: the second bank, in an Expansion Interface. Wrote A4 and 5B.
+  TEST_ASSERT_EQUAL_HEX8(0x08, Detection::dramFaultyBits(endedAt(0x8000, 16, 0xA4, 0x53)));
+}
+
+void test_too_many_wrong_bits_are_not_called_a_fault() {
+  // More than three: that is no longer a chip or two, and noise on a bus
+  // that nothing drives looks the same.
+  TEST_ASSERT_EQUAL_HEX8(0x00, Detection::dramFaultyBits(endedAt(0x4000, 0, 0xAF, 0x5F)));
+  TEST_ASSERT_EQUAL_HEX8(0x00, Detection::dramFaultyBits(endedAt(0x4000, 0, 0x12, 0x34)));
+}
+
+void test_a_scan_that_ran_to_the_end_has_no_fault_to_name() {
+  const Detection::DramSize whole = {48, 0, 0, 0, 0, 0};
+  TEST_ASSERT_EQUAL_HEX8(0x00, Detection::dramFaultyBits(whole));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_dram_size_of_the_standard_configurations);
@@ -193,6 +239,10 @@ int main(int, char**) {
   RUN_TEST(test_a_block_that_does_not_hold_data_ends_the_scan);
   RUN_TEST(test_a_complete_scan_reports_no_end_address);
   RUN_TEST(test_the_dram_probe_leaves_memory_as_it_found_it);
+  RUN_TEST(test_a_bus_that_echoes_is_silence_not_a_fault);
+  RUN_TEST(test_memory_with_a_bad_bit_is_a_fault_not_silence);
+  RUN_TEST(test_too_many_wrong_bits_are_not_called_a_fault);
+  RUN_TEST(test_a_scan_that_ran_to_the_end_has_no_fault_to_name);
   RUN_TEST(test_a_stock_board_is_recognised);
   RUN_TEST(test_a_board_with_the_modification_is_recognised);
   RUN_TEST(test_no_video_ram_answering_is_inconclusive_not_fitted);
