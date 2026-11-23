@@ -58,6 +58,7 @@ fights  none
 | --- | --- |
 | `target` | `nothing`, `model-i <rev>`, `model-i+ei <rev>`, `ei`; `<rev>` is `reva`, `revd`, `reve`, `revg` |
 | `rom level2` | the image named by `TRS80_M1_ROM` in the ROM sockets (Rev G) |
+| `screen <line> "<text>"` | a line of the Model I's screen, 0 to 15, as its ROM left it: the models have no Z80 to print one. Before the firmware runs |
 | `float high` / `low` | what the Mega reads on a line that nothing drives; `low` unless said |
 | `fault remove <part>` | a part out of its socket |
 | `fault pin <part> <pin> low` / `high` / `open` | one pin of a part |
@@ -128,7 +129,9 @@ Two defects of the firmware, each found by a scenario and fixed with it:
   models answer at once. A chip that is too slow passes here.
 - **The Z80.** The models have none: the Model I of the model never runs a program, the bus
   check does not see it move, and the moment of taking the bus from a running CPU - the
-  riskiest moment there is - does not exist here.
+  riskiest moment there is - does not exist here. Listening for the ROM's keyboard scan is
+  therefore never reached on the bench; its rule is tested on the host, and whether the Mega
+  samples a Z80's read cycle fast enough is for a real machine to say.
 - **The display.** What the firmware draws goes nowhere. Only what it writes to the serial
   port is checked.
 - **Any path no scenario walks.**

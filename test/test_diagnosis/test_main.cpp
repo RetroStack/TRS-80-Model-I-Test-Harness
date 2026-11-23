@@ -148,15 +148,10 @@ void test_other_evidence_is_kept_apart_from_tested() {
   TEST_ASSERT_EQUAL((int)PartState::BY_EYE, (int)stateOfPart(dictionary, evidence, U4));
 
   // A part the probes do reach is not made good by the machine running:
-  // it is what the probes say, and the rest is shown beside it.
+  // it is what the probes say.
   TEST_ASSERT_EQUAL((int)PartState::NOT_TESTED, (int)stateOfPart(dictionary, evidence, U5));
   evidence.note(C, true);
   TEST_ASSERT_EQUAL((int)PartState::TESTED_GOOD, (int)stateOfPart(dictionary, evidence, U5));
-  Part u5;
-  FaultDictionary::partAt(dictionary, U5, u5);
-  TEST_ASSERT_TRUE(Diagnosis::restIsShown(u5, evidence));
-  evidence.machineRan = false;
-  TEST_ASSERT_FALSE(Diagnosis::restIsShown(u5, evidence));
 }
 
 // ---------------------------------------------------------------------------

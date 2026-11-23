@@ -22,7 +22,9 @@ refuse  "Ledger: cleared"
 # Diagnosis is the fourth row.
 press   DOWN 3
 press   SELECT
-expect  "Ledger: BEGIN board=Rev G passed=96 failed=0" 20000
+# Whatever the video RAM came up with is no prompt: nothing is said about
+# the Z80.
+expect  "Ledger: BEGIN board=Rev G passed=96 failed=0 ran=no" 20000
 # 108 parts with every fault a probe sees cleared. Seven more are cleared in
 # part: the two ROMs and what selects and buffers them, whose other faults
 # only the ROM's contents would show - and those are the next thing to ask.
@@ -31,6 +33,7 @@ expect  "Ledger: next ROM Detection" 5000
 expect  "Ledger: PARTLY TESTED: Z3 Z21 Z33-34 Z67 Z73-74" 5000
 expect  "Ledger: END" 5000
 refuse  "Ledger: suspect Z"
+refuse  "Ledger: machine seen"
 refuse  "Ledger: not explained"
 
 rules   clean

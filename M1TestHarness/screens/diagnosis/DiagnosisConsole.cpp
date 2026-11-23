@@ -54,11 +54,9 @@ class DiagnosisConsole::Page : public Ledger::Reader {
     _count(F("  Partly "), byState[(uint8_t)Diagnosis::PartState::PARTLY_TESTED], Ink::WARN);
     _count(F("  Not tested "), byState[(uint8_t)Diagnosis::PartState::NOT_TESTED], Ink::WARN);
     _console.println();
-    _count(F("Out of reach "),
-           (uint8_t)(byState[(uint8_t)Diagnosis::PartState::NOT_REACHED] +
-                     byState[(uint8_t)Diagnosis::PartState::SEEN_WORKING] +
-                     byState[(uint8_t)Diagnosis::PartState::BY_EYE]),
-           Ink::TEXT);
+    // What no test reaches, and what can be said of it all the same.
+    _count(F("Out of reach "), byState[(uint8_t)Diagnosis::PartState::NOT_REACHED], Ink::TEXT);
+    _count(F("  Seen working "), byState[(uint8_t)Diagnosis::PartState::SEEN_WORKING], Ink::PASS);
     _console.println();
   }
 
@@ -208,6 +206,7 @@ void DiagnosisConsole::_executeOnce() {
                           "that say most; RIGHT opens the first."));
     _next = Next::BUS_CHECK;
     Globals.logger.infoF(F("Ledger: empty"));
+    printWrapped(*this, Text::pressMenuForBack());
     return;
   }
 
@@ -243,6 +242,8 @@ void DiagnosisConsole::_executeOnce() {
   setInk(*this, Ink::TEXT);
   printWrapped(*this, F("Tested good means: not stuck, open or missing, at the harness's "
                         "speed. A slow or a warm-only fault passes."));
+  // The smallest panels have no footer to say so.
+  printWrapped(*this, F("RIGHT: the next test. LEFT: forget all of this. MENU: back."));
 }
 
 Screen* DiagnosisConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {

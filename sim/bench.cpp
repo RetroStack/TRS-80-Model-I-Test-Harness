@@ -15,6 +15,9 @@
 //                                       <rev>: reva, revd, reve, revg
 //   rom      level2                     the ROM image named by TRS80_M1_ROM
 //                                       (12K); without it the scenario is skipped
+//   screen   <line> "<text>"            a line of the Model I's screen, 0 to
+//                                       15, as its ROM left it; before the
+//                                       firmware runs
 //   float    high | low                 what an undriven line reads
 //   fault    remove <part>              a part out of its socket
 //   fault    pin <part> <pin> low | high | open
@@ -230,6 +233,14 @@ class Run {
         return Verdict::SKIPPED;
       }
       return rig.loadRom(path) ? Verdict::PASS : fail_("cannot load the ROM image (12K, Rev G)");
+    }
+    if (verb == "screen" && parts.size() == 3) {
+      if (bench_->cycles() != 0) {
+        return fail_("the screen is written before the firmware runs");
+      }
+      return rig.printOnScreen((uint8_t)atoi(parts[1].c_str()), parts[2])
+                 ? Verdict::PASS
+                 : fail_("cannot write that line to a Model I's screen");
     }
     if (verb == "float" && parts.size() == 2) {
       bench_->setFloatingReadsHigh(parts[1] == "high");

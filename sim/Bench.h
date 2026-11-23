@@ -135,6 +135,36 @@ struct Rig {
     }
   }
 
+  // A line of text in the Model I's video RAM, as its ROM would have left
+  // it there: written through the connector by a second pair of hands, the
+  // Z80 this model does not have, which then lets go of every line. Only
+  // before the firmware has run, while the Mega's pins are still inputs.
+  bool printOnScreen(uint8_t line, const std::string& text) {
+    const bool modelI = target == Target::MODEL_I || target == Target::MODEL_I_WITH_EI;
+    if (!modelI || line >= 16 || text.size() > 64) {
+      return false;
+    }
+    BoardSim::SimBus writer(board, cable, connector);
+    writer.begin();
+    writer.releaseSharedLines();
+    if (!writer.takeBus()) {
+      return false;
+    }
+    for (size_t i = 0; i < text.size(); i++) {
+      writer.writeMemory((uint16_t)(0x3C00 + line * 64 + i), (uint8_t)text[i]);
+    }
+    writer.releaseBus();
+    for (uint8_t l = 0; l < (uint8_t)BoardSim::BusLine::COUNT; l++) {
+      writer.configLine((BoardSim::BusLine)l, false);
+      writer.writeLine((BoardSim::BusLine)l, false);
+    }
+    writer.configAddressBus(false);
+    writer.writeAddressBus(0x0000);
+    writer.configDataBus(false);
+    writer.writeDataBus(0x00);
+    return true;
+  }
+
   // A ROM image of 12K (Level II) over the made-up contents. Rev G only:
   // the older boards hold 8K in their two sockets.
   bool loadRom(const char* path) {

@@ -12,6 +12,7 @@
 #include "../Presence.h"
 #include "../ProbeEvidence.h"
 #include "../ScreenFactory.h"
+#include "../SeenWorking.h"
 #include "../StatusLed.h"
 #include "../Texts.h"
 #include "../config.h"
@@ -904,13 +905,16 @@ void DiagnosticConsole::_recordEvidence(const Results& results) {
 // is: the run has been aborted.
 namespace {
 
-// RAS* and RD*, read and nothing else.
+// RAS*, RD* and the address lines, read and nothing else.
 struct BusListener {
   bool ras() {
     return Model1LowLevel::readRAS() != 0;
   }
   bool rd() {
     return Model1LowLevel::readRD() != 0;
+  }
+  uint16_t address() {
+    return Model1LowLevel::readAddressBus();
   }
 };
 
@@ -937,6 +941,16 @@ void DiagnosticConsole::_listenForModel1() {
     println(F(" running"));
     Globals.logger.infoF(format, F("running"), activity.rasEdges, activity.rdEdges,
                          activity.samples);
+    // Lines that move are not a CPU that works. The ROM's keyboard scan is:
+    // for the diagnosis, which has nothing else to say about the Z80.
+    const SeenWorking::Scan scan =
+        SeenWorking::listenForKeyboardScan(listener, SeenWorking::SCAN_SAMPLES);
+    Globals.logger.infoF(F("Diag: keyboard scan %S (reads=%u elsewhere=%u in %u samples)"),
+                         SeenWorking::romScansKeyboard(scan) ? F("heard") : F("not heard"),
+                         scan.reads, scan.strays, SeenWorking::SCAN_SAMPLES);
+    if (SeenWorking::romScansKeyboard(scan)) {
+      Globals.noteMachineRan(F("keyboard scan on the bus"));
+    }
     return;
   }
   setInk(*this, Ink::WARN);

@@ -275,13 +275,6 @@ inline PartState stateOf(const FaultDictionary::Part& part, const Tally& tally,
   return PartState::NOT_REACHED;
 }
 
-// Whether the faults of a part that no probe sees have other evidence for
-// them: for a part that is tested good as far as the probes go.
-inline bool restIsShown(const FaultDictionary::Part& part, const Evidence& evidence) {
-  return (part.evidence == FaultDictionary::SEEN_WORKING && evidence.machineRan) ||
-         (part.evidence == FaultDictionary::BY_EYE && evidence.pictureGood);
-}
-
 // ---------------------------------------------------------------------------
 // The suspects
 // ---------------------------------------------------------------------------

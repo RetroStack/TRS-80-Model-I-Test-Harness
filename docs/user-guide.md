@@ -171,6 +171,7 @@ is kept.
 | Undecided | It failed together with a suspect and cannot be judged until that is mended. A data line held low makes every chip on that line fail; the ledger suspects what can hold the line, not the chips |
 | Not tested, partly tested | Faults of it that a test would see have not been asked about yet |
 | Tested good | Every fault of it that a test would see is ruled out |
+| Seen working | Out of the tests' reach, and the machine ran its ROM, which it cannot do without them: the Z80, its crystal and clock divider, the gates around it. Not tested - seen |
 | Out of reach | Nothing the harness does passes through it: the Z80 and its buffers, the video timing, the power supply |
 
 How it decides is not a judgement. A model of the board, made from its schematic, was given
@@ -194,6 +195,18 @@ detection tries a few.
 Two headings appear only when there is something under them. *Failed, and no part explains
 it*: no single fault of the model fits. *Comes and goes*: the same question has passed once
 and failed once, and a pass like that clears nothing.
+
+**Seen working** needs the machine to have been running when the harness met it. Two signs
+count, and only these, because lines that move prove nothing - a crashed CPU moves them
+too:
+
+- the ROM's prompt on the Model I's screen, read by HW Detection before it writes anything:
+  `MEMORY SIZE?` or `MEM SIZE?`, or `READY` with `>` on the line below;
+- the ROM's keyboard scan, heard by Bus Check before it drives anything: reads of the
+  keyboard rows, one at a time, and no read anywhere else in the keyboard's range.
+
+So switch the Model I on and let it reach its prompt before you start the harness. No prompt
+and no scan is no evidence. It is not held against any part.
 
 What "tested good" does not say:
 

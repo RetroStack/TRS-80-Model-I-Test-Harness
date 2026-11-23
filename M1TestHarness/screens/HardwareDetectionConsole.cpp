@@ -10,6 +10,7 @@
 #include "../Detection.h"
 #include "../Probes.h"
 #include "../ScreenFactory.h"
+#include "../SeenWorking.h"
 #include "../StatusLed.h"
 #include "../Texts.h"
 #include "../globals.h"
@@ -58,6 +59,7 @@ void HardwareDetectionConsole::_executeOnce() {
   _probed = bus.acquire(F("hardware detection"));
   if (_probed) {
     _busTrusted = busCanaryAgrees(F("hardware detection"));
+    _lookForPrompt();  // before anything is written to video RAM
     _detectLowerCaseMod();
     _detectDRAMSize();
     _runQuickProbes();
@@ -149,6 +151,15 @@ struct HardwareDetectionConsole::Io {
     Model1LowLevel::writeDataBus(value);
   }
 };
+
+// The ROM's prompt in video RAM, as the machine left it: for the diagnosis,
+// the sign that the Z80 ran the ROM. Only read.
+void HardwareDetectionConsole::_lookForPrompt() {
+  Io io;
+  if (_busTrusted && SeenWorking::promptOnScreen(io)) {
+    Globals.noteMachineRan(F("prompt on the screen"));
+  }
+}
 
 // The quick probes, for the diagnosis. They run on what detection has just
 // found: with or without a stored bit 6 in video RAM, and on as many banks

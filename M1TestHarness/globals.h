@@ -105,6 +105,9 @@ class GlobalsClass {
   const Diagnosis::Evidence& getEvidence() const;
   // Adds what a test found. `from` names the test in the log.
   void recordEvidence(const Probes::Findings& findings, const __FlashStringHelper* from);
+  // The machine was seen running its ROM (SeenWorking.h). `how` is for the
+  // log: "prompt on the screen".
+  void noteMachineRan(const __FlashStringHelper* how);
   void clearEvidence();
 
  private:

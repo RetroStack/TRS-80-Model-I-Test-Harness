@@ -151,6 +151,13 @@ void GlobalsClass::recordEvidence(const Probes::Findings& findings,
   logger.infoF(F("Ledger: %S, %u probes, %u failed"), from, ran, failed);
 }
 
+void GlobalsClass::noteMachineRan(const __FlashStringHelper* how) {
+  if (!_evidence.machineRan) {
+    logger.infoF(F("Ledger: machine seen running its ROM (%S)"), how);
+  }
+  _evidence.machineRan = true;
+}
+
 void GlobalsClass::clearEvidence() {
   if (!_evidence.empty()) {
     logger.infoF(F("Ledger: cleared"));
