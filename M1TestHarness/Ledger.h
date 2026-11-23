@@ -38,6 +38,7 @@ class Reader {
   virtual void counts(const uint8_t* byState) = 0;
   // Everything that could fail has: the machine is probably off.
   virtual void nothingAnswers() = 0;
+  virtual void interfaceSilent() = 0;
   // A suspect: "Z19", "4116", "DRAM 4000 bit 3". alone: one fault of this
   // part explains everything that failed.
   virtual void suspect(const char* part, const char* value, const char* explains, bool alone) = 0;
@@ -51,9 +52,6 @@ class Reader {
   virtual void stateEnd() = 0;
 };
 
-// Whether there is a table of parts for a board revision.
-bool hasTable(BoardRevision revision);
-
 void read(Reader& reader);
 
 // The reader that writes the ledger into the serial log, a line per call:
@@ -65,6 +63,7 @@ class LogReader : public Reader {
   void noTable() override;
   void counts(const uint8_t* byState) override;
   void nothingAnswers() override;
+  void interfaceSilent() override;
   void suspect(const char* part, const char* value, const char* explains, bool alone) override;
   void moreSuspects(uint8_t count) override;
   void failure(const char* what, Failure kind) override;

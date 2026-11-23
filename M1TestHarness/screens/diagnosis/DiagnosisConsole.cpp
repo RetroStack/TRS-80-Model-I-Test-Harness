@@ -14,6 +14,7 @@
 #include "../HardwareDetectionConsole.h"
 #include "../MainMenu.h"
 #include "../dram/DRAMTestSuiteConsole.h"
+#include "../expansion/EiCheckConsole.h"
 #include "../rom/ROMDetectionConsole.h"
 #include "../video/VRAMTestSuiteConsole.h"
 
@@ -37,15 +38,12 @@ class DiagnosisConsole::Page : public Ledger::Reader {
     _log.noTable();
     hasTable = false;
     setInk(_console, Ink::WARN);
-    if (Globals.getTarget() == Target::Kind::EI_ALONE) {
-      printWrapped(_console, F("No table of parts for an Expansion Interface alone."));
-      return;
-    }
     _console.print(F("No table of parts for "));
     _console.println(Globals.getBoardRevisionString());
     setInk(_console, Ink::TEXT);
-    printWrapped(_console, F("The ledger knows the Rev G board. If this is one, set Board Rev in "
-                             "the main menu: what was recorded is kept."));
+    printWrapped(_console, F("The ledger knows the Rev G main board, and an Expansion "
+                             "Interface alone. If this is a Rev G, set Board Rev in the main "
+                             "menu: what was recorded is kept."));
   }
 
   void counts(const uint8_t* byState) override {
@@ -70,6 +68,14 @@ class DiagnosisConsole::Page : public Ledger::Reader {
     setInk(_console, Ink::WARN);
     printWrapped(_console, F("Nothing answers. Is the Model I on, and the cable seated? If it "
                              "is, read on."));
+  }
+
+  void interfaceSilent() override {
+    _log.interfaceSilent();
+    setInk(_console, Ink::WARN);
+    printWrapped(_console, F("The Expansion Interface gives no sign of itself. Is it on the "
+                             "cable, and has it power? It has a supply of its own. If it has, "
+                             "read on."));
   }
 
   void suspect(const char* part, const char* value, const char* explains, bool alone) override {
@@ -201,9 +207,12 @@ void DiagnosisConsole::_executeOnce() {
   // The ledger is read, not watched: a full page waits for a button.
   setPagingMode(PAGING_WAIT_BUTTON);
 
+  // Whose parts: the main board that is set, or an Expansion Interface's.
+  const Target::Kind target = Globals.getTarget();
   setInk(*this, Ink::STEP);
   print(F("PARTS LEDGER  "));
-  println(Globals.getBoardRevisionString());
+  println(target == Target::Kind::EI_ALONE ? Globals.getTargetString()
+                                           : Globals.getBoardRevisionString());
 
   if (Globals.getEvidence().empty()) {
     setInk(*this, Ink::TEXT);
@@ -223,11 +232,16 @@ void DiagnosisConsole::_executeOnce() {
   _next = page.asked == Diagnosis::Test::BUS_CHECK       ? Next::BUS_CHECK
           : page.asked == Diagnosis::Test::HW_DETECTION  ? Next::HW_DETECTION
           : page.asked == Diagnosis::Test::ROM_DETECTION ? Next::ROM_DETECTION
+          : page.asked == Diagnosis::Test::EI_CHECK      ? Next::EI_CHECK
                                                          : Next::NONE;
   if (_next == Next::NONE && page.hasTable) {
     // The probes have asked what they can. The two suites go further than
     // the quick probes of hardware detection: every cell, every pattern.
-    if (Globals.getLastOutcomeMark(TestArea::DRAM) == nullptr) {
+    // Both are a Model I's: with an interface alone there is nothing at
+    // their addresses.
+    if (target == Target::Kind::EI_ALONE) {
+      _next = Next::NONE;
+    } else if (Globals.getLastOutcomeMark(TestArea::DRAM) == nullptr) {
       _next = Next::DRAM_TESTS;
     } else if (Globals.getLastOutcomeMark(TestArea::VRAM) == nullptr) {
       _next = Next::VRAM_TESTS;
@@ -267,6 +281,8 @@ Screen* DiagnosisConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t
         return makeScreen<HardwareDetectionConsole>();
       case Next::ROM_DETECTION:
         return makeScreen<ROMDetectionConsole>();
+      case Next::EI_CHECK:
+        return makeScreen<EiCheckConsole>();
       case Next::DRAM_TESTS:
         return makeScreen<DRAMTestSuiteConsole>();
       case Next::VRAM_TESTS:

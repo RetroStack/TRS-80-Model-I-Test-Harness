@@ -178,6 +178,39 @@ inline void ofRom(const uint16_t* sums, Probes::Findings& findings) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// The Expansion Interface
+// ---------------------------------------------------------------------------
+
+// Whether an Expansion Interface that was asked gave no sign of itself:
+// the clock's bit neither clears nor comes, INT* never asks, and not one
+// bit of its memory kept what was written. That is an interface that is
+// not there, or has no power, far more often than one on which all of that
+// is broken - and whoever reads a list of suspects has to be told so first.
+//
+// passed, failed: the probes so far, as Diagnosis::Evidence has them.
+inline bool failedAndNeverPassed(const Probes::Set& passed, const Probes::Set& failed,
+                                 Probes::EiProbe probe) {
+  const uint8_t number = Probes::id(Probes::EI_CHECK, probe);
+  return failed.has(number) && !passed.has(number);
+}
+
+inline bool interfaceSilent(const Probes::Set& passed, const Probes::Set& failed) {
+  if (!failedAndNeverPassed(passed, failed, Probes::EI_TIMER_CLEARS) ||
+      !failedAndNeverPassed(passed, failed, Probes::EI_TIMER_SETS) ||
+      !failedAndNeverPassed(passed, failed, Probes::EI_INT_FOLLOWS) ||
+      !failedAndNeverPassed(passed, failed, Probes::EI_TIMER_RATE)) {
+    return false;
+  }
+  // Its two banks follow the main board's one.
+  for (uint8_t bit = 8; bit < Probes::DRAM_BANKS * 8; bit++) {
+    if (passed.has(Probes::id(Probes::DRAM_BIT, bit))) {
+      return false;
+    }
+  }
+  return true;
+}
+
 }  // namespace ProbeEvidence
 
 #endif  // PROBE_EVIDENCE_H

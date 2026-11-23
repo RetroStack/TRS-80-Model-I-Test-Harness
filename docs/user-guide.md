@@ -22,6 +22,7 @@ This describes firmware 1.1.0.
 - [Video](#video)
 - [Keyboard](#keyboard)
 - [Advanced](#advanced)
+- [Exp Interface](#exp-interface)
 - [About, Shield Test, Help](#about-shield-test-help)
 - [The serial log](#the-serial-log)
 - [Known limitations](#known-limitations)
@@ -236,9 +237,13 @@ time: this line is not held low, that bit of the DRAM keeps what is written to i
 screen puts those together and says, for every part of the board, where it stands. It reads
 nothing from the Model I.
 
-**Set Board Rev to Rev G first.** The ledger has the parts of that board. On any other
-setting it lists what failed and names no part. What the tests recorded before you set it
-is kept.
+**Set Board Rev to Rev G first.** The ledger has the parts of that main board. On any other
+setting it lists what failed and names no part of it. What the tests recorded before you set
+it is kept.
+
+**An Expansion Interface alone** has a ledger of its own: when [Target](#target) says "EI
+alone", the parts are the interface's, with `ei.` in front - `ei.Z13` - whatever Board Rev
+is set to. [EI Check](#ei-check) is the test that asks about most of them.
 
 | State | What it means |
 | --- | --- |
@@ -454,6 +459,43 @@ Opening this menu hands the bus pins to these two tools; leaving it gives them b
   answers there to `RAS*` alone. The address counter steps over them and the serial log
   says so. It is a tool for someone who knows what each line does.
 
+## Exp Interface
+
+For an Expansion Interface: with a Model I on its cable, or alone. Alone, the harness's
+cable goes onto the interface's own bus connector, where the Model I's cable would go, and
+[Target](#target) is set to "EI alone". **Never the connector on its other side**, where the
+interface drives the bus itself.
+
+The interface has a power supply of its own, and it has to be on. Before the cable goes
+onto an interface for the first time, check with a meter that the signals arrive where they
+should: pin 1 `RAS*`, pin 23 `TEST*`, ground on pins 8, 29 and 37.
+
+### EI Check
+
+About two seconds. It reads the interface's registers at `37E0`-`37FF` and **writes nothing
+there**: no drive is selected, nothing goes to a printer, the floppy controller gets no
+command. Reading answers the clock's interrupt, which nobody else counts while the harness
+holds the bus. In each bank of RAM that answers, fifteen cells are written and put back.
+
+Only what an empty cable cannot do is judged - a register that merely reads the right value
+proves nothing on a bus where the harness's own pull-ups decide what an undriven line reads:
+
+| On the screen | What is asked |
+| --- | --- |
+| Clock bit clears on a read, and is set within 30 ms | The interface's clock sets bit 7 of `37E0` every 25 ms; reading `37E0` clears it |
+| The same at 37F0 | The register repeats there |
+| Kept by 37E4, 37E8, 37EC | Reading the registers next to it must not clear it |
+| INT* low when it asks, let go by the read | The clock's request on the interrupt line |
+| Asks *n* times a second | Counted for one second on `INT*`. 40 is right; 38 to 42 pass. "never": the clock does not run, or nothing drives the line. "INT* is held": something holds it low. Any other figure is a clock at another rate - a crystal that is not 4 MHz, a counter of another type. No stuck or open pin does that, and Diagnosis will name no part for it |
+| RAM 8000, RAM C000 | PASS; FAIL with the chips of the bits that are wrong; or "nothing answers". No memory in a bank is not a fault: an interface has 32K, 16K or none |
+| Printer 37E8, Floppy 37EC | What they read and which bits are driven. Shown, not judged. With no printer the top four bits read 1 |
+
+When nothing answers at all, the interface is not there or has no power, and the screen
+says so.
+
+What it finds goes to [Diagnosis](#diagnosis) - unless Target says there is no Expansion
+Interface: then it is shown and not kept.
+
 ## About, Shield Test, Help
 
 - **About** - version, build, library version, display, settings, free memory. **`RT` sends
@@ -463,7 +505,7 @@ Opening this menu hands the bus pins to these two tools; leaving it gives them b
   and is counted once seen; the LED goes through red, green, blue, yellow, magenta, cyan and
   white. MENU is one of the buttons under test: press it twice to leave. Use it when you
   doubt the harness rather than the Model I.
-- **Help** - six pages of this guide's essentials on the device.
+- **Help** - eight pages of this guide's essentials on the device.
 
 ## The serial log
 

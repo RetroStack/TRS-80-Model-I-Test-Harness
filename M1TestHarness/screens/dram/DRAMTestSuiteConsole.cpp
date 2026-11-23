@@ -44,6 +44,10 @@ const RamBankInfo* dramBanks() {
 
 }  // namespace
 
+const RamBankInfo* DRAMTestSuiteConsole::banks() {
+  return dramBanks();
+}
+
 DRAMTestSuiteConsole::DRAMTestSuiteConsole(RamTests::PassSet passes)
     : RAMTestSuiteConsole(passes == RamTests::ALL_PASSES ? F("DRAM Tests") : F("DRAM Single"),
                           F("DRAM"), TestArea::DRAM, passes) {}

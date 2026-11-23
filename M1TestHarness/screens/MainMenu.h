@@ -30,6 +30,7 @@ class MainMenu : public MenuScreen {
     ITEM_VIDEO,
     ITEM_KEYBOARD,
     ITEM_ADVANCED,
+    ITEM_EXPANSION,
     ITEM_ABOUT,
     ITEM_SHIELD_TEST,
     ITEM_HELP,

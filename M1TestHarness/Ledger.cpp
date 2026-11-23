@@ -1,6 +1,8 @@
 #include "./Ledger.h"
 
 #include "./LedgerText.h"
+#include "./ProbeEvidence.h"
+#include "./dictionaries/DictionaryEi.h"
 #include "./dictionaries/DictionaryRevG.h"
 #include "./globals.h"
 
@@ -8,12 +10,17 @@ namespace Ledger {
 
 namespace {
 
-// The table of the board that is set. There is one for Rev G so far - a
-// main board: with an Expansion Interface alone on the cable none of its
-// parts is there to be cleared or suspected.
-bool tableFor(BoardRevision revision, FaultDictionary::Dictionary& out) {
-  if (Globals.getTarget() == Target::Kind::EI_ALONE) {
-    return false;
+// The table of what is on the cable. An Expansion Interface alone has its
+// own, whatever board revision is set. A Model I has one when it is a
+// Rev G; a target that is not set is taken for a Model I, as everywhere.
+//
+// Each table is computed with exactly the boards it is for (docs/reference/
+// parts-coverage.md), and only one is ever read: a table judges findings of
+// another set of boards wrongly.
+bool tableFor(Target::Kind target, BoardRevision revision, FaultDictionary::Dictionary& out) {
+  if (target == Target::Kind::EI_ALONE) {
+    out = DictionaryEi::dictionary();
+    return true;
   }
   if (revision == BoardRevision::REV_G) {
     out = DictionaryRevG::dictionary();
@@ -22,7 +29,8 @@ bool tableFor(BoardRevision revision, FaultDictionary::Dictionary& out) {
   return false;
 }
 
-static_assert(DictionaryRevG::CLASS_COUNT <= Diagnosis::MAX_CLASSES,
+static_assert(DictionaryRevG::CLASS_COUNT <= Diagnosis::MAX_CLASSES &&
+                  DictionaryEi::CLASS_COUNT <= Diagnosis::MAX_CLASSES,
               "more classes than Diagnosis::Verdicts holds");
 
 uint8_t countOf(const Probes::Set& set) {
@@ -57,15 +65,10 @@ void tellFailures(Reader& reader, const Probes::Set& set, Failure kind) {
 
 }  // namespace
 
-bool hasTable(BoardRevision revision) {
-  FaultDictionary::Dictionary unused;
-  return tableFor(revision, unused);
-}
-
 void read(Reader& reader) {
   const Diagnosis::Evidence& evidence = Globals.getEvidence();
   FaultDictionary::Dictionary dictionary;
-  if (!tableFor(Globals.getBoardRevision(), dictionary)) {
+  if (!tableFor(Globals.getTarget(), Globals.getBoardRevision(), dictionary)) {
     reader.noTable();
     tellFailures(reader, evidence.failed, Failure::WITHOUT_TABLE);
     return;
@@ -87,6 +90,9 @@ void read(Reader& reader) {
   reader.counts(counts);
   if (Diagnosis::nothingAnswers(evidence)) {
     reader.nothingAnswers();
+  }
+  if (ProbeEvidence::interfaceSilent(evidence.passed, evidence.failed)) {
+    reader.interfaceSilent();
   }
 
   // The suspects, the most telling first.
@@ -197,6 +203,8 @@ const __FlashStringHelper* testName(Diagnosis::Test test) {
       return F("HW Detection");
     case Diagnosis::Test::ROM_DETECTION:
       return F("ROM Detection");
+    case Diagnosis::Test::EI_CHECK:
+      return F("EI Check");
     default:
       return F("none");
   }
@@ -221,6 +229,11 @@ void LogReader::counts(const uint8_t* byState) {
 
 void LogReader::nothingAnswers() {
   Globals.logger.warnF(F("Ledger: nothing answers - is the Model I on, the cable seated?"));
+}
+
+void LogReader::interfaceSilent() {
+  Globals.logger.warnF(
+      F("Ledger: the Expansion Interface gives no sign of itself - is it there, has it power?"));
 }
 
 void LogReader::suspect(const char* part, const char* value, const char* explains, bool alone) {
@@ -276,10 +289,10 @@ void LogReader::_flush() {
 
 void logBegin() {
   const Diagnosis::Evidence& evidence = Globals.getEvidence();
-  Globals.logger.infoF(F("Ledger: BEGIN board=%S passed=%u failed=%u ran=%S%S"),
+  Globals.logger.infoF(F("Ledger: BEGIN board=%S passed=%u failed=%u ran=%S%S target=%S"),
                        Globals.getBoardRevisionString(), countOf(evidence.passed),
                        countOf(evidence.failed), evidence.machineRan ? F("yes") : F("no"),
-                       evidence.pictureGood ? F(" picture=yes") : F(""));
+                       evidence.pictureGood ? F(" picture=yes") : F(""), Globals.getTargetString());
 }
 
 void logEnd() {

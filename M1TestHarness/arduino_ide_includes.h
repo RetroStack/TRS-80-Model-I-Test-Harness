@@ -45,6 +45,8 @@
 #include "./screens/diagnosis/DiagnosisConsole.cpp"
 #include "./screens/dram/DRAMMenu.cpp"
 #include "./screens/dram/DRAMTestSuiteConsole.cpp"
+#include "./screens/expansion/EiCheckConsole.cpp"
+#include "./screens/expansion/ExpansionMenu.cpp"
 
 // Keyboard
 #include "./screens/help/HelpConsole.cpp"

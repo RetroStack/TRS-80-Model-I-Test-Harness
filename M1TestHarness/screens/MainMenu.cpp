@@ -14,6 +14,7 @@
 #include "./cassette/CassetteMenu.h"
 #include "./diagnosis/DiagnosisConsole.h"
 #include "./dram/DRAMMenu.h"
+#include "./expansion/ExpansionMenu.h"
 #include "./help/HelpConsole.h"
 #include "./keyboard/KeyboardTester.h"
 #include "./rom/ROMMenu.h"
@@ -25,9 +26,9 @@ MainMenu::MainMenu() {
   setMenuFooter(*this, false);  // nothing is above the main menu
   setTitleF(F("Main Menu"));
   const __FlashStringHelper* menuItems[] = {
-      F("Board Rev"), F("Target"), F("Bus Check"),   F("HW Detection"), F("Diagnosis"),
-      F("DRAM"),      F("ROM"),    F("Cassette"),    F("Video"),        F("Keyboard"),
-      F("Advanced"),  F("About"),  F("Shield Test"), F("Help")};
+      F("Board Rev"), F("Target"),        F("Bus Check"), F("HW Detection"), F("Diagnosis"),
+      F("DRAM"),      F("ROM"),           F("Cassette"),  F("Video"),        F("Keyboard"),
+      F("Advanced"),  F("Exp Interface"), F("About"),     F("Shield Test"),  F("Help")};
   static_assert(countOf(menuItems) == ITEM_COUNT, "menu items and Item enum differ");
   setMenuItemsF(menuItems, countOf(menuItems));
   _setSelectedMenuItemIndex(Globals.getMenuItem(MenuId::MAIN));  // where it was left
@@ -71,6 +72,9 @@ Screen* MainMenu::_getSelectedMenuItemScreen(int index) {
     case ITEM_ADVANCED:  // Advanced
       return makeScreen<AdvancedMenu>();
 
+    case ITEM_EXPANSION:  // the Expansion Interface's own checks
+      return makeScreen<ExpansionMenu>();
+
     case ITEM_ABOUT:  // About
       return makeScreen<AboutConsole>();
 
@@ -103,6 +107,8 @@ const __FlashStringHelper* MainMenu::_getMenuItemConfigValueF(uint8_t index) {
       return Globals.getLastOutcomeMark(TestArea::ROM);
     case ITEM_VIDEO:
       return Globals.getLastOutcomeMark(TestArea::VRAM);
+    case ITEM_EXPANSION:
+      return Globals.getLastOutcomeMark(TestArea::EI_CHECK);
     default:
       return nullptr;
   }

@@ -30,6 +30,7 @@ class DiagnosisConsole : public ConsoleScreen {
     BUS_CHECK,
     HW_DETECTION,
     ROM_DETECTION,
+    EI_CHECK,
     DRAM_TESTS,
     VRAM_TESTS
   };

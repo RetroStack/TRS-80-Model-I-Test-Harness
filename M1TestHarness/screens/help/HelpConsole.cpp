@@ -58,6 +58,13 @@ const char HELP_DIAGNOSIS[] PROGMEM =
     "machine.\n"
     "Set Board Rev first: the parts are those of the Rev G board.";
 
+const char HELP_EXPANSION[] PROGMEM =
+    "Exp Interface in the main menu is for an Expansion Interface, with a Model I or alone.\n"
+    "Alone: the cable goes onto the interface's own bus connector, never the one on its "
+    "other side, and Target is set to EI alone. The interface needs its own power.\n"
+    "EI Check asks its clock at 37E0, the INT* line and its RAM. It writes nothing to "
+    "37E0-37FF. What it finds goes to Diagnosis, whose parts of the interface begin with ei.";
+
 const char HELP_REPORTS[] PROGMEM =
     "The serial port, at 115200 baud, has a line for every test and its RESULT.\n"
     "About, RIGHT: a report on this unit and what its tests said.\n"
@@ -71,9 +78,9 @@ const char HELP_TROUBLE[] PROGMEM =
     "After any test the Model I's program is gone: switch it off and on.";
 
 const HelpPage HELP_PAGES[] PROGMEM = {
-    {"Buttons", HELP_BUTTONS},     {"Start-up", HELP_START}, {"Tests", HELP_TESTS},
-    {"Diagnosis", HELP_DIAGNOSIS}, {"LED", HELP_LED},        {"Reports", HELP_REPORTS},
-    {"Trouble", HELP_TROUBLE},
+    {"Buttons", HELP_BUTTONS},     {"Start-up", HELP_START},      {"Tests", HELP_TESTS},
+    {"Diagnosis", HELP_DIAGNOSIS}, {"Interface", HELP_EXPANSION}, {"LED", HELP_LED},
+    {"Reports", HELP_REPORTS},     {"Trouble", HELP_TROUBLE},
 };
 constexpr uint8_t HELP_PAGE_COUNT = sizeof(HELP_PAGES) / sizeof(HELP_PAGES[0]);
 

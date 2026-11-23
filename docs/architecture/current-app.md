@@ -36,13 +36,14 @@ Folders under `M1TestHarness/screens/` follow the main menu. Titles are the menu
 | Target | `target/TargetConsole(true)` | - |
 | Bus Check | `DiagnosticConsole(true)` | - |
 | HW Detection | `HardwareDetectionConsole` | - |
-| Diagnosis | `diagnosis/DiagnosisConsole` | the test the ledger asks for: `DiagnosticConsole(true)`, `HardwareDetectionConsole`, `rom/ROMDetectionConsole`, `dram/DRAMTestSuiteConsole`, `video/VRAMTestSuiteConsole` |
+| Diagnosis | `diagnosis/DiagnosisConsole` | the test the ledger asks for: `DiagnosticConsole(true)`, `HardwareDetectionConsole`, `rom/ROMDetectionConsole`, `expansion/EiCheckConsole`, `dram/DRAMTestSuiteConsole`, `video/VRAMTestSuiteConsole` |
 | DRAM | `dram/DRAMMenu` | `common/MemoryViewerConsole(DRAM)`, `dram/DRAMTestSuiteConsole`, `common/RamSingleTestMenu(DRAM)` |
 | ROM | `rom/ROMMenu` | `rom/ROMDetectionConsole`, `common/MemoryViewerConsole(ROM)`, `rom/ROMDumpConsole` |
 | Cassette | `cassette/CassetteMenu` | `cassette/CassetteTestSuiteConsole`, `cassette/CassetteSongPlayerMenu` |
 | Video | `video/VideoMenu` | `video/M1Terminal`, `common/MemoryViewerConsole(VIDEO_RAM)`, `video/VRAMTestSuiteConsole`, `common/RamSingleTestMenu(VRAM)`, `video/VideoTestScreensMenu` |
 | Keyboard | `keyboard/KeyboardTester` | - |
 | Advanced | `advanced/AdvancedMenu` | `advanced/SignalOscilloscope`, `advanced/SignalGenerator` |
+| Exp Interface | `expansion/ExpansionMenu` | `expansion/EiCheckConsole` |
 | About | `about/AboutConsole` | - |
 | Shield Test | `shield/ShieldTestConsole` | - |
 | Help | `help/HelpConsole` | - |

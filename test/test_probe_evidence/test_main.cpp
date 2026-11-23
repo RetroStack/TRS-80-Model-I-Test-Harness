@@ -232,6 +232,79 @@ void test_a_4k_rom_is_not_asked_for_areas_it_does_not_have() {
   TEST_ASSERT_FALSE(ran(findings, Probes::ROM_AREA, 2));
 }
 
+// ---------------------------------------------------------------------------
+// The Expansion Interface
+// ---------------------------------------------------------------------------
+
+namespace {
+
+uint8_t ei(Probes::EiProbe probe) {
+  return Probes::id(Probes::EI_CHECK, probe);
+}
+
+// What the EI Check finds where nothing is: the bit reads what the
+// pull-ups say, INT* never moves - and is "let go", as an empty cable is.
+Probes::Findings ofAnEmptyCable() {
+  Probes::Findings findings;
+  findings.clear();
+  findings.note(ei(Probes::EI_TIMER_CLEARS), false);
+  findings.note(ei(Probes::EI_TIMER_SETS), false);
+  findings.note(ei(Probes::EI_TIMER_MIRROR), false);
+  findings.note(ei(Probes::EI_INT_FOLLOWS), false);
+  findings.note(ei(Probes::EI_INT_RELEASED), true);
+  findings.note(ei(Probes::EI_TIMER_RATE), false);
+  return findings;
+}
+
+bool silent(const Probes::Findings& findings) {
+  Probes::Set passed = findings.ran;
+  for (uint8_t i = 0; i < Probes::Set::BYTES; i++) {
+    passed.bits[i] = (uint8_t)(passed.bits[i] & ~findings.failed.bits[i]);
+  }
+  return ProbeEvidence::interfaceSilent(passed, findings.failed);
+}
+
+}  // namespace
+
+void test_an_interface_that_gives_no_sign_of_itself_is_silent() {
+  TEST_ASSERT_TRUE(silent(ofAnEmptyCable()));
+}
+
+void test_an_interface_that_was_not_asked_is_not_silent() {
+  Probes::Findings findings;
+  findings.clear();
+  TEST_ASSERT_FALSE(silent(findings));
+  // Nor one of which only the bus check has spoken.
+  findings.note(Probes::id(Probes::DATA_NOT_LOW, 3), true);
+  TEST_ASSERT_FALSE(silent(findings));
+}
+
+void test_any_sign_of_an_interface_ends_the_silence() {
+  // The bit clears: a buffer drove a 0 against the pull-ups.
+  Probes::Findings findings = ofAnEmptyCable();
+  findings.failed.clear();
+  findings.note(ei(Probes::EI_TIMER_SETS), false);
+  findings.note(ei(Probes::EI_INT_FOLLOWS), false);
+  findings.note(ei(Probes::EI_TIMER_RATE), false);
+  TEST_ASSERT_FALSE(silent(findings));
+
+  // INT* asks, though the bit is dead: the clock runs.
+  findings = ofAnEmptyCable();
+  findings.failed.clear();
+  findings.note(ei(Probes::EI_TIMER_CLEARS), false);
+  findings.note(ei(Probes::EI_TIMER_SETS), false);
+  TEST_ASSERT_FALSE(silent(findings));
+
+  // One bit of its memory keeps what is written.
+  findings = ofAnEmptyCable();
+  findings.note(Probes::id(Probes::DRAM_BIT, 8 + 5), true);
+  TEST_ASSERT_FALSE(silent(findings));
+  // The main board's memory says nothing about the interface.
+  findings = ofAnEmptyCable();
+  findings.note(Probes::id(Probes::DRAM_BIT, 5), true);
+  TEST_ASSERT_TRUE(silent(findings));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_a_clean_bus_check_passes_every_line_it_judges);
@@ -249,5 +322,8 @@ int main(int, char**) {
   RUN_TEST(test_an_area_that_fits_one_of_several_sets_passes);
   RUN_TEST(test_roms_nobody_knows_are_not_judged);
   RUN_TEST(test_a_4k_rom_is_not_asked_for_areas_it_does_not_have);
+  RUN_TEST(test_an_interface_that_gives_no_sign_of_itself_is_silent);
+  RUN_TEST(test_an_interface_that_was_not_asked_is_not_silent);
+  RUN_TEST(test_any_sign_of_an_interface_ends_the_silence);
   return UNITY_END();
 }

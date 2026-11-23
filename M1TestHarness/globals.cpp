@@ -371,10 +371,11 @@ void logSystemReport() {
   // What each test said when it last ran; "none" where it has not, or where
   // its last run was stopped.
   Globals.logger.infoF(
-      F("Report: busCheck=%S detection=%S dram=%S vram=%S rom=%S"),
+      F("Report: busCheck=%S detection=%S dram=%S vram=%S rom=%S eiCheck=%S"),
       Globals.getLastOutcomeWord(TestArea::BUS_CHECK),
       Globals.getLastOutcomeWord(TestArea::DETECTION), Globals.getLastOutcomeWord(TestArea::DRAM),
-      Globals.getLastOutcomeWord(TestArea::VRAM), Globals.getLastOutcomeWord(TestArea::ROM));
+      Globals.getLastOutcomeWord(TestArea::VRAM), Globals.getLastOutcomeWord(TestArea::ROM),
+      Globals.getLastOutcomeWord(TestArea::EI_CHECK));
   Globals.logger.infoF(F("Report: freeRam=%u uptime=%lus"), freeRamBytes(), millis() / 1000UL);
 
   // The parts ledger, as the Diagnosis screen has it.

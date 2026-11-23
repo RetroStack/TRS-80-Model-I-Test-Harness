@@ -1,0 +1,51 @@
+name    An Expansion Interface alone: EI Check passes, and the ledger has its parts
+#
+# The interface's netlist with nothing else on the cable. After the start -
+# Target asks, the bus check runs without the Model I's steps - the EI
+# Check reads the clock at 37E0 and its mirror, watches INT*, counts the
+# clock for a second and tries both banks of RAM.
+#
+# The model's dividers give 40 Hz from the 4 MHz crystal. The count is 39
+# or 40 here: the second is the Mega's, and its first tick may fall outside.
+#
+# rules clean: among them, no write cycle at 37E0-37FF.
+
+target  ei
+
+expect  "Target: RESULT proposed=EI alone" 30000
+press   SELECT
+wait    "Opening screen 'Main Menu'" 60000
+
+# Exp Interface is the twelfth row; EI Check its first.
+press   DOWN 11
+press   SELECT
+wait    "Opening screen 'Exp Interface'" 5000
+press   SELECT
+expect  "EI: START target=EI alone" 5000
+expect  "EI: clock clears=1 sets=1 mirror=1 kept=1/1 intFollows=1 intReleased=1 ticks=" 30000
+expect  "EI: RAM 8000 answers=1 wrongBits=00" 5000
+expect  "EI: RAM C000 answers=1 wrongBits=00" 5000
+# No printer: the four status bits are driven and read 1; the rest is the
+# harness's pull-ups.
+expect  "EI: printer 37E8=FF driven=F0" 5000
+expect  "Ledger: EI check, 23 probes, 0 failed" 5000
+expect  "EI: RESULT PASS ticks=" 5000
+refuse  "ticks=0"
+
+# The ledger: the interface's parts, and no table of a main board missed.
+press   MENU
+wait    "Opening screen 'Exp Interface'" 5000
+press   MENU
+wait    "Opening screen 'Main Menu'" 5000
+press   UP 7
+press   SELECT
+expect  "Ledger: BEGIN board=Unknown passed=88 failed=0 ran=no target=EI alone" 30000
+expect  "Ledger: suspect=0 undecided=0 untested=0 partly=0 good=45 seen=0 eye=0 unreached=14" 5000
+expect  "Ledger: next none" 5000
+expect  "Ledger: TESTED GOOD: ei.J2 ei.R19 ei.R26-27 ei.Z1-16 ei.Z19 ei.Z22-24 ei.Z26-32" 5000
+wait    "Ledger: END" 10000
+refuse  "Ledger: no table"
+refuse  "[ERR"
+
+rules   clean
+fights  none but INT*
