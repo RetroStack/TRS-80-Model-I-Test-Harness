@@ -98,8 +98,9 @@ void test_a_healthy_rev_g_fails_no_probe() {
   const Findings findings = BoardSim::runProbes(machine);
   const uint8_t none[] = {0xFF};
   assertFailedOnly(findings, none, "healthy");
-  // Everything ran but the two banks it does not have.
-  TEST_ASSERT_EQUAL_UINT8(Probes::COUNT - 16, countOf(findings.ran));
+  // Everything ran but the two banks it does not have, and the checks of
+  // the Expansion Interface it does not have either.
+  TEST_ASSERT_EQUAL_UINT8(Probes::COUNT - 16 - Probes::EI_CHECK_COUNT, countOf(findings.ran));
   TEST_ASSERT_EQUAL_UINT32(0, machine.board.contentions());
 }
 
@@ -107,7 +108,7 @@ void test_a_healthy_rev_g_with_expansion_interface_fails_no_probe() {
   BoardSim::ModelIMachine machine(BoardSim::Revision::G, true, true);
   answerInterrupts(machine);
   machine.board.resetContentions();
-  const Findings findings = BoardSim::runProbes(machine, 3);
+  const Findings findings = BoardSim::runProbes(machine, 3, true);
   const uint8_t none[] = {0xFF};
   assertFailedOnly(findings, none, "with Expansion Interface");
   TEST_ASSERT_EQUAL_UINT8(Probes::COUNT, countOf(findings.ran));

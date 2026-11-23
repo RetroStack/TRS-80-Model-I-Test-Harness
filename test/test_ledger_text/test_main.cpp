@@ -57,6 +57,27 @@ void test_every_probe_has_a_name_that_fits() {
   }
 }
 
+void test_the_expansion_interface_probes_say_what_the_clock_did() {
+  TEST_ASSERT_EQUAL_STRING(
+      "EI clock bit stays 1",
+      failureOf(Probes::id(Probes::EI_CHECK, Probes::EI_TIMER_CLEARS)).c_str());
+  TEST_ASSERT_EQUAL_STRING("EI clock bit stays 0",
+                           failureOf(Probes::id(Probes::EI_CHECK, Probes::EI_TIMER_SETS)).c_str());
+  TEST_ASSERT_EQUAL_STRING(
+      "EI clock not at 37F0",
+      failureOf(Probes::id(Probes::EI_CHECK, Probes::EI_TIMER_MIRROR)).c_str());
+  TEST_ASSERT_EQUAL_STRING("EI clock bit not kept",
+                           failureOf(Probes::id(Probes::EI_CHECK, Probes::EI_TIMER_KEPT)).c_str());
+  TEST_ASSERT_EQUAL_STRING("INT* not pulled low",
+                           failureOf(Probes::id(Probes::EI_CHECK, Probes::EI_INT_FOLLOWS)).c_str());
+  TEST_ASSERT_EQUAL_STRING(
+      "INT* not let go", failureOf(Probes::id(Probes::EI_CHECK, Probes::EI_INT_RELEASED)).c_str());
+  TEST_ASSERT_EQUAL_STRING("EI clock not 40 Hz",
+                           failureOf(Probes::id(Probes::EI_CHECK, Probes::EI_TIMER_RATE)).c_str());
+  // The group before it keeps its own.
+  TEST_ASSERT_EQUAL_STRING("3000-37DF answers", failureOf(Probes::id(Probes::GAP_3000)).c_str());
+}
+
 void test_failures_are_said_as_what_is_wrong() {
   TEST_ASSERT_EQUAL_STRING("D3 held low", failureOf(Probes::id(Probes::DATA_NOT_LOW, 3)).c_str());
   TEST_ASSERT_EQUAL_STRING("D7 held high", failureOf(Probes::id(Probes::DATA_NOT_HIGH, 7)).c_str());
@@ -144,6 +165,7 @@ void test_a_part_is_named_with_its_board() {
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_every_probe_has_a_name_that_fits);
+  RUN_TEST(test_the_expansion_interface_probes_say_what_the_clock_did);
   RUN_TEST(test_failures_are_said_as_what_is_wrong);
   RUN_TEST(test_a_name_is_cut_to_its_buffer_and_ended);
   RUN_TEST(test_several_failures_are_the_first_and_a_count);

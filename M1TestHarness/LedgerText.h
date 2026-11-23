@@ -80,6 +80,9 @@ const char MODE_TEXT[] PROGMEM = "mode latch";
 const char CASSETTE_TEXT[] PROGMEM = "cassette flip-flop";
 const char KEY_TEXT[] PROGMEM = "key down, bit ";
 const char GAP_TEXT[] PROGMEM = "3000-37DF answers";
+const char EI_TEXTS[] PROGMEM =
+    "EI clock bit stays 1\0EI clock bit stays 0\0EI clock not at 37F0\0EI clock bit not "
+    "kept\0INT* not pulled low\0INT* not let go\0EI clock not 40 Hz\0";
 
 // The n-th of several texts that follow each other in flash, each ended.
 inline const char* nth(const char* texts, uint8_t n) {
@@ -148,8 +151,11 @@ inline void failure(uint8_t probe, char* out, uint8_t size) {
       text.addFlash(KEY_TEXT);
       text.number(index);
       break;
-    default:
+    case Probes::GAP_3000:
       text.addFlash(GAP_TEXT);
+      break;
+    default:
+      text.addFlash(nth(EI_TEXTS, index));
       break;
   }
 }

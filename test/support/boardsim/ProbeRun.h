@@ -19,11 +19,17 @@
 //
 // The simulated bench runs the real ones on the same models and has to
 // report what this reports (sim/scenarios).
+//
+// An Expansion Interface alone is asked differently (runEiProbes): the bus
+// check as Target::busCheckPlan has it for that target, then the checks of
+// EiChecks.h, which are the firmware's own code as well.
 
 #include <stdint.h>
 
+#include "EiChecks.h"
 #include "ModelIMachine.h"
 #include "Probes.h"
+#include "Target.h"
 
 namespace BoardSim {
 
@@ -54,22 +60,63 @@ struct ProbeBus {
   SimBus& bus;
 };
 
+// The io of EiChecks.h on a machine with an Expansion Interface. Time
+// passes when it pauses, and only then: a bus cycle takes none.
+template <typename Machine>
+struct EiIo {
+  explicit EiIo(Machine& theMachine) : machine(theMachine), now(0) {}
+  uint8_t read(uint16_t address) {
+    return machine.bus.readMemory(address);
+  }
+  void write(uint16_t address, uint8_t value) {
+    machine.bus.writeMemory(address, value);
+  }
+  void pull(uint8_t value) {
+    machine.bus.writeDataBus(value);
+    machine.bus.configDataBus(true);
+    machine.bus.configDataBus(false);
+  }
+  void pause(uint32_t ms) {
+    machine.run(ms * 1000);
+    now += ms;
+  }
+  uint32_t millis() const {
+    return now;
+  }
+  // INT* with the harness's own pull-up on.
+  bool intLow() {
+    machine.bus.configLine(BusLine::INT, false);
+    machine.bus.writeLine(BusLine::INT, true);
+    return !machine.bus.readLine(BusLine::INT);
+  }
+  Machine& machine;
+  uint32_t now;
+};
+
 // The bus check's stuck-line tests. The bus must not be held: this takes
 // TEST* itself, as the bus check does, and gives it back. Returns false
 // when TEST* is held low by something else, or does not go low when the
 // harness drives it: the bus check stops there.
-inline bool probeBusLines(SimBus& bus, Probes::Findings& findings) {
+//
+// plan: what the bus check leaves out, and reads with the harness's own
+// pull-ups, where there is no main board.
+inline bool probeBusLines(
+    SimBus& bus, Probes::Findings& findings,
+    const Target::BusCheckPlan& plan = Target::busCheckPlan(Target::Kind::MODEL_I)) {
   static const BusLine control[7] = {BusLine::RAS, BusLine::MUX, BusLine::CAS, BusLine::RD,
                                      BusLine::WR,  BusLine::IN,  BusLine::OUT};
   bus.configLine(BusLine::TEST, false);
-  bus.writeLine(BusLine::TEST, false);  // no pull-up: the line, not the Mega
+  // With a main board no pull-up: the line, not the Mega.
+  bus.writeLine(BusLine::TEST, plan.sharedPullUps);
   const bool testFree = bus.readLine(BusLine::TEST);
   findings.note(Probes::id(Probes::OTHER_LINE, Probes::TEST_NOT_LOW), testFree);
   if (!testFree) {
     return false;
   }
-  findings.note(Probes::id(Probes::OTHER_LINE, Probes::SYS_RES_NOT_LOW),
-                bus.readLine(BusLine::SYS_RES));
+  if (plan.resetButton) {
+    findings.note(Probes::id(Probes::OTHER_LINE, Probes::SYS_RES_NOT_LOW),
+                  bus.readLine(BusLine::SYS_RES));
+  }
 
   bus.writeLine(BusLine::TEST, false);
   bus.configLine(BusLine::TEST, true);
@@ -83,15 +130,21 @@ inline bool probeBusLines(SimBus& bus, Probes::Findings& findings) {
   }
 
   // INT* and WAIT* let go, as ControlLines::release() does; INTAK* is only
-  // ever read.
+  // ever read. An Expansion Interface alone has INT* low whenever its clock
+  // asks, which is most of the time: low is not a finding there, and the
+  // firmware does not keep it as one (ProbeEvidence::ofBusCheck).
   bus.configLine(BusLine::INT, false);
-  bus.writeLine(BusLine::INT, false);
-  findings.note(Probes::id(Probes::OTHER_LINE, Probes::INT_NOT_LOW), bus.readLine(BusLine::INT));
+  bus.writeLine(BusLine::INT, plan.sharedPullUps);
+  if (plan.listenForZ80 || bus.readLine(BusLine::INT)) {
+    findings.note(Probes::id(Probes::OTHER_LINE, Probes::INT_NOT_LOW), bus.readLine(BusLine::INT));
+  }
   bus.configLine(BusLine::WAIT, false);
-  bus.writeLine(BusLine::WAIT, false);
+  bus.writeLine(BusLine::WAIT, plan.sharedPullUps);
   findings.note(Probes::id(Probes::OTHER_LINE, Probes::WAIT_NOT_LOW), bus.readLine(BusLine::WAIT));
-  findings.note(Probes::id(Probes::OTHER_LINE, Probes::INT_ACK_NOT_LOW),
-                bus.readLine(BusLine::INT_ACK));
+  if (plan.judgeIntAck) {
+    findings.note(Probes::id(Probes::OTHER_LINE, Probes::INT_ACK_NOT_LOW),
+                  bus.readLine(BusLine::INT_ACK));
+  }
 
   // Held high: every line let go, pull-ups off.
   bus.configDataPins(0x00);
@@ -140,6 +193,9 @@ inline bool probeBusLines(SimBus& bus, Probes::Findings& findings) {
   // Back to where the firmware is between two takeovers.
   bus.begin();
   bus.releaseSharedLines();
+  if (plan.sharedPullUps) {
+    bus.writeLine(BusLine::INT, true);
+  }
   return true;
 }
 
@@ -155,7 +211,8 @@ inline uint16_t romAreaSum(SimBus& bus, uint8_t area) {
 // Every probe there is, in the order the firmware meets them: the bus check
 // first, without the bus; then, holding it, the ROM and the quick probes.
 // banks: how many 16K banks of DRAM the machine has.
-inline Probes::Findings runProbes(ModelIMachine& machine, uint8_t banks = 1) {
+// eiCheck: the clock of the Expansion Interface on its cable is asked too.
+inline Probes::Findings runProbes(ModelIMachine& machine, uint8_t banks = 1, bool eiCheck = false) {
   Probes::Findings findings;
   findings.clear();
   machine.bus.releaseBus();
@@ -177,6 +234,40 @@ inline Probes::Findings runProbes(ModelIMachine& machine, uint8_t banks = 1) {
   }
   Probes::probeModePort(bus, findings);
   Probes::probeKeyboardAtRest(bus, findings);
+  if (eiCheck) {
+    EiIo<ModelIMachine> io(machine);
+    EiChecks::Clock clock;
+    EiChecks::checkClock(io, clock);
+    EiChecks::note(clock, findings);
+  }
+  return findings;
+}
+
+// Every probe an Expansion Interface alone can be asked: the bus check as
+// it runs for that target, the clock and its interrupt, and both banks of
+// RAM.
+//
+// The banks are asked here whether they answer or not. The firmware's EI
+// Check leaves a bank alone where no memory answers (EiChecks::checkBank):
+// it cannot know whether one is fitted. The RAM test, which the operator
+// starts, does ask - so what a fault does to a bank that is fitted belongs
+// in the table. A probe the firmware did not ask clears nothing and
+// suspects nothing.
+inline Probes::Findings runEiProbes(EiMachine& machine) {
+  Probes::Findings findings;
+  findings.clear();
+  machine.bus.releaseBus();
+  if (!probeBusLines(machine.bus, findings, Target::busCheckPlan(Target::Kind::EI_ALONE)) ||
+      !machine.bus.takeBus()) {
+    return findings;
+  }
+  EiIo<EiMachine> io(machine);
+  EiChecks::Clock clock;
+  EiChecks::checkClock(io, clock);
+  EiChecks::note(clock, findings);
+  for (uint8_t bank = 0; bank < EiChecks::BANKS; bank++) {
+    Probes::probeDram(io, (uint8_t)(EiChecks::FIRST_BANK + bank), findings);
+  }
   return findings;
 }
 

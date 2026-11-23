@@ -44,6 +44,7 @@ enum Group : uint8_t {
   CASSETTE_LATCH,  // port FF: the cassette flip-flop is clear after a write
   KEYBOARD_REST,   // with no key down, bit n of every keyboard row reads 0, driven
   GAP_3000,        // nothing answers at 3000-37DF
+  EI_CHECK,        // the Expansion Interface's clock and interrupt: see EiProbe
   GROUP_COUNT
 };
 
@@ -60,12 +61,26 @@ enum OtherLine : uint8_t {
   OTHER_LINE_COUNT
 };
 
+// The probes of EI_CHECK, which EiChecks.h asks. None of them can be passed
+// by a bus that nothing drives: each needs a bit, or a line, that changes
+// with time.
+enum EiProbe : uint8_t {
+  EI_TIMER_CLEARS,  // bit 7 of 37E0 is 0 right after a read of 37E0
+  EI_TIMER_SETS,    // and 1 again within 30 ms
+  EI_TIMER_MIRROR,  // both, at 37F0: A4 is not decoded
+  EI_TIMER_KEPT,    // reads of 37E4, 37E8 and 37EC leave the bit set
+  EI_INT_FOLLOWS,   // INT* goes low when the clock asks
+  EI_INT_RELEASED,  // and is let go by the read that answers it
+  EI_TIMER_RATE,    // the clock asks 40 times in a second
+  EI_CHECK_COUNT
+};
+
 const uint8_t DRAM_BANKS = 3;
 
 const uint8_t GROUP_SIZE[GROUP_COUNT] PROGMEM = {8, 8,  16, 16, 7, 7, OTHER_LINE_COUNT, 3, 1,
-                                                 8, 24, 1,  1,  8, 1};
+                                                 8, 24, 1,  1,  8, 1, EI_CHECK_COUNT};
 
-const uint8_t COUNT = 115;
+const uint8_t COUNT = 122;
 
 // The number of a probe.
 inline uint8_t id(Group group, uint8_t index = 0) {

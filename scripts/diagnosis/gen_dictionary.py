@@ -42,9 +42,11 @@ COVERAGE = "docs/reference/parts-coverage.md"
 # them makes both stale.
 SOURCES = [
     "M1TestHarness/Diagnosis.h",
+    "M1TestHarness/EiChecks.h",
     "M1TestHarness/FaultDictionary.h",
     "M1TestHarness/FlashData.h",
     "M1TestHarness/Probes.h",
+    "M1TestHarness/Target.h",
     "scripts/diagnosis/faults.cpp",
     "scripts/diagnosis/gen_dictionary.py",
     "scripts/diagnosis/verify.cpp",
@@ -78,6 +80,9 @@ BOARD_TITLES = {"main": "Main board", "keyboard": "Keyboard", "ei": "Expansion I
 CONTROL = ["RAS*", "MUX", "CAS*", "RD*", "WR*", "IN*", "OUT*"]
 OTHER = ["TEST* high at rest", "TEST* low when driven", "WAIT* not held low",
          "INT* not held low", "INTAK* not held low", "SYSRES* not held low"]
+EI_CLOCK = ["clock bit clear after a read", "clock bit set again within 30 ms",
+            "clock bit the same at 37F0", "clock bit kept by reads of 37E4, 37E8, 37EC",
+            "INT* low when the clock asks", "INT* let go by the read", "clock asks 40 times a second"]
 GROUPS = [
     ("Bus Check", 8, lambda i: "D%d not held high" % i),
     ("Bus Check", 8, lambda i: "D%d not held low" % i),
@@ -94,6 +99,7 @@ GROUPS = [
     ("Port FF", 1, lambda i: "cassette flip-flop"),
     ("Keyboard at rest", 8, lambda i: "keyboard at rest bit %d" % i),
     ("Decoding", 1, lambda i: "3000-37DF silent"),
+    ("EI Check", 7, lambda i: EI_CLOCK[i]),
 ]
 PROBE_COUNT = sum(size for _, size, _ in GROUPS)
 
