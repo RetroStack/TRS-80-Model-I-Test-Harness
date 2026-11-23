@@ -9,7 +9,9 @@
 // flip-flop, one memory chip. Setting a level from outside (a connector pin)
 // lets the change run through the elements until nothing changes any more.
 // There is no time in it: an element answers at once, and what is seen after
-// settle() is the state the real board would reach.
+// a change is the state the real board would reach. Two things stand in for
+// time where a circuit needs it: an oscillator turns over when it is told to
+// (tick()), and the taps of a delay line follow each other in order.
 //
 // What it is for. The firmware's logic is run against it on the PC, with and
 // without faults, and the simulated bench connects the firmware image's pins
@@ -30,6 +32,7 @@
 #include <vector>
 
 #include "BoardDef.h"
+#include "CounterChips.h"
 #include "MemoryChips.h"
 
 namespace BoardSim {
@@ -75,6 +78,9 @@ class Board {
       element.firstSlot = (uint32_t)slots_.size();
       element.pinCount = source.pinCount;
       element.state = newState_(source.kind);
+      if (source.kind == Kind::CLOCK) {
+        clocks_.push_back((uint32_t)elements_.size());
+      }
       for (uint8_t p = 0; p < source.pinCount; p++) {
         const PinDef& pin = def.pins[source.firstPin + p];
         Slot slot;
@@ -220,6 +226,49 @@ class Board {
     weakUp_[group] = (uint16_t)(weakUp_[group] + (driver.pullUp ? 1 : 0));
     refresh_(group);
     if (held_ == 0) {
+      settle_();
+    }
+  }
+
+  // ---------------------------------------------------------------------
+  // Oscillators: the only time there is.
+  // ---------------------------------------------------------------------
+
+  // The oscillator of a part (a crystal's inverter), or -1.
+  int clockOf(int part) const {
+    for (size_t i = 0; i < clocks_.size(); i++) {
+      if (elements_[clocks_[i]].part == part) {
+        return (int)i;
+      }
+    }
+    return -1;
+  }
+
+  // Half a period: the oscillator's output turns over and the board settles.
+  void tick(int clock) {
+    const Element& element = elements_[clocks_[(size_t)clock]];
+    const Slot& slot = slots_[element.firstSlot];
+    out_(element, 0, slot.drive == L1 ? L0 : L1);
+    settle_();
+  }
+
+  // So many half periods.
+  void run(int clock, uint32_t ticks) {
+    for (uint32_t i = 0; i < ticks; i++) {
+      tick(clock);
+    }
+  }
+
+  // The interrupt request of a floppy controller, as it stands: a test's way
+  // to start from a known state.
+  void setInterruptRequest(int part, bool asking) {
+    for (size_t e = 0; e < elements_.size(); e++) {
+      if (elements_[e].kind == Kind::FD1771 && elements_[e].part == part) {
+        fdcs_[elements_[e].state].interruptRequest = asking;
+        enqueue_((uint32_t)e);
+      }
+    }
+    if (powered_) {
       settle_();
     }
   }
@@ -439,19 +488,40 @@ class Board {
         roms_.push_back(state);
         return (uint32_t)(roms_.size() - 1);
       }
+      case Kind::DIV_2_5: {
+        dividers_.push_back(Divider7490());
+        dividers_.back().powerUp((uint32_t)(dividers_.size() * 7));
+        return (uint32_t)(dividers_.size() - 1);
+      }
+      case Kind::BCD_COUNTER: {
+        counters_.push_back(Counter4518());
+        counters_.back().powerUp((uint32_t)(counters_.size() * 3));
+        return (uint32_t)(counters_.size() - 1);
+      }
+      case Kind::FD1771: {
+        fdcs_.push_back(Fd1771());
+        fdcs_.back().powerUp();
+        return (uint32_t)(fdcs_.size() - 1);
+      }
       default:
         return 0;
     }
   }
 
-  static uint8_t outputCount_(Kind kind) {
-    switch (kind) {
+  static uint8_t outputCount_(const Element& element) {
+    switch (element.kind) {
       case Kind::DEC4:
+      case Kind::DIV_2_5:
+      case Kind::BCD_COUNTER:
         return 4;
       case Kind::DFF:
         return 2;
       case Kind::ROM:
         return 8;
+      case Kind::FD1771:
+        return 9;
+      case Kind::DELAY_LINE:
+        return element.param;
       default:
         return 1;
     }
@@ -460,7 +530,8 @@ class Board {
   // Elements with a memory are looked at only once the gates have settled,
   // so that a glitch on the way there is not taken for a clock edge.
   static bool isSequential_(Kind kind) {
-    return kind == Kind::DFF || kind == Kind::RAM1 || kind == Kind::DRAM;
+    return kind == Kind::DFF || kind == Kind::RAM1 || kind == Kind::DRAM || kind == Kind::DIV_2_5 ||
+           kind == Kind::BCD_COUNTER || kind == Kind::FD1771;
   }
 
   // -- nets ---------------------------------------------------------------
@@ -558,7 +629,7 @@ class Board {
     }
     for (size_t e = 0; e < elements_.size(); e++) {
       const Element& element = elements_[e];
-      const uint8_t inputs = (uint8_t)(element.pinCount - outputCount_(element.kind));
+      const uint8_t inputs = (uint8_t)(element.pinCount - outputCount_(element));
       for (uint8_t p = 0; p < element.pinCount; p++) {
         Slot& slot = slots_[element.firstSlot + p];
         slot.group = group_[slot.net];
@@ -584,6 +655,7 @@ class Board {
     queued_.assign(elements_.size(), 0);
     combQueue_.clear();
     seqQueue_.clear();
+    delayQueue_.clear();
     for (size_t e = 0; e < elements_.size(); e++) {
       enqueue_((uint32_t)e);
     }
@@ -630,7 +702,9 @@ class Board {
       return;
     }
     queued_[element] = 1;
-    if (isSequential_(elements_[element].kind)) {
+    if (elements_[element].kind == Kind::DELAY_LINE) {
+      delayQueue_.push_back(element);
+    } else if (isSequential_(elements_[element].kind)) {
       seqQueue_.push_back(element);
     } else {
       combQueue_.push_back(element);
@@ -769,6 +843,58 @@ class Board {
     out_(element, 11, out);
   }
 
+  // The first tap that is not yet where the input is goes there. The taps
+  // after it are for later, when what this one moved has come to rest.
+  void evaluateDelayLine_(uint32_t index) {
+    const Element& element = elements_[index];
+    const Level in = (Level)in_(element, 0);
+    for (uint8_t tap = 1; tap <= element.param; tap++) {
+      if (slots_[element.firstSlot + tap].drive != in) {
+        out_(element, tap, in);
+        if (tap < element.param) {
+          enqueue_(index);
+        }
+        return;
+      }
+    }
+  }
+
+  void evaluateDivider_(const Element& element) {
+    const uint8_t q = dividers_[element.state].step(in_(element, 0), in_(element, 1),
+                                                    in_(element, 2) == 1 && in_(element, 3) == 1,
+                                                    in_(element, 4) == 1 && in_(element, 5) == 1);
+    for (uint8_t i = 0; i < 4; i++) {
+      out_(element, (uint8_t)(6 + i), (Level)((q >> i) & 1));
+    }
+  }
+
+  void evaluateCounter_(const Element& element) {
+    const uint8_t q =
+        counters_[element.state].step(in_(element, 0), in_(element, 1), in_(element, 2) == 1);
+    for (uint8_t i = 0; i < 4; i++) {
+      out_(element, (uint8_t)(3 + i), (Level)((q >> i) & 1));
+    }
+  }
+
+  // The controller's data pins are inverted and go both ways: they are read
+  // here although they are its outputs, which is right while it does not
+  // drive them.
+  void evaluateFloppyController_(const Element& element) {
+    Fd1771& chip = fdcs_[element.state];
+    uint8_t dataIn = 0;
+    for (uint8_t i = 0; i < 8; i++) {
+      dataIn = (uint8_t)(dataIn | ((in_(element, (uint8_t)(6 + i)) ^ 1) << i));
+    }
+    bool driving = false;
+    const uint8_t value = chip.step(in_(element, 1) == 0, in_(element, 2), in_(element, 0),
+                                    (uint8_t)(in_(element, 3) | (in_(element, 4) << 1)), dataIn,
+                                    in_(element, 5) == 0, driving);
+    for (uint8_t i = 0; i < 8; i++) {
+      out_(element, (uint8_t)(6 + i), driving ? (Level)(((value >> i) & 1) ^ 1) : LZ);
+    }
+    out_(element, 14, chip.interruptRequest ? LZ : L0);
+  }
+
   void evaluate_(uint32_t index) {
     const Element& element = elements_[index];
     evaluations_++;
@@ -776,9 +902,27 @@ class Board {
       case Kind::TRI:
       case Kind::TRI_INV: {
         const uint8_t value = (uint8_t)(in_(element, 0) ^ (element.kind == Kind::TRI_INV ? 1 : 0));
-        out_(element, 2, in_(element, 1) == 0 ? (Level)value : LZ);
+        const uint8_t enabledAt = (element.flags & ENABLE1_HIGH) ? 1 : 0;
+        out_(element, 2, in_(element, 1) == enabledAt ? (Level)value : LZ);
         break;
       }
+      case Kind::CLOCK:
+        if (slots_[element.firstSlot].drive == LZ) {
+          out_(element, 0, L0);  // it starts somewhere; tick() does the rest
+        }
+        break;
+      case Kind::DELAY_LINE:
+        evaluateDelayLine_(index);
+        break;
+      case Kind::DIV_2_5:
+        evaluateDivider_(element);
+        break;
+      case Kind::BCD_COUNTER:
+        evaluateCounter_(element);
+        break;
+      case Kind::FD1771:
+        evaluateFloppyController_(element);
+        break;
       case Kind::MUX2: {
         const uint8_t value = in_(element, 0) ? in_(element, 3) : in_(element, 2);
         out_(element, 4, in_(element, 1) == 0 ? (Level)value : L0);
@@ -806,9 +950,20 @@ class Board {
   }
 
   // Gates first, until they are at rest; then the elements with a memory
-  // look at what they see; and again, until nothing is due.
+  // look at what they see; and again, until nothing is due. Only then does a
+  // delay line move one tap, and everything starts over.
   void settle_() {
     evaluations_ = 0;
+    while (settleLogic_() && !delayQueue_.empty()) {
+      const uint32_t element = delayQueue_.front();
+      delayQueue_.erase(delayQueue_.begin());
+      queued_[element] = 0;
+      evaluate_(element);
+    }
+  }
+
+  // False when the logic never came to rest.
+  bool settleLogic_() {
     while (!combQueue_.empty() || !seqQueue_.empty()) {
       while (!combQueue_.empty()) {
         const uint32_t element = combQueue_.back();
@@ -820,8 +975,9 @@ class Board {
           unstableAt_ = elements_[element].part;
           combQueue_.clear();
           seqQueue_.clear();
+          delayQueue_.clear();
           queued_.assign(elements_.size(), 0);
-          return;
+          return false;
         }
       }
       // What is due now is looked at with the levels as they are; what that
@@ -835,6 +991,7 @@ class Board {
       }
       seqDue_.clear();
     }
+    return true;
   }
 
   bool powered_;
@@ -862,6 +1019,10 @@ class Board {
   std::vector<StaticRam2102> ram1s_;
   std::vector<DynamicRam4116> drams_;
   std::vector<RomState> roms_;
+  std::vector<Divider7490> dividers_;
+  std::vector<Counter4518> counters_;
+  std::vector<Fd1771> fdcs_;
+  std::vector<uint32_t> clocks_;  // the elements that are oscillators
 
   // Per net; only a group's own entry is used.
   std::vector<uint16_t> group_;
@@ -875,6 +1036,7 @@ class Board {
   std::vector<uint32_t> combQueue_;
   std::vector<uint32_t> seqQueue_;
   std::vector<uint32_t> seqDue_;
+  std::vector<uint32_t> delayQueue_;  // delay lines, first in first out
   std::vector<uint8_t> queued_;
 };
 

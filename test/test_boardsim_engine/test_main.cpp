@@ -772,6 +772,215 @@ void test_a_fault_on_a_memory_pin() {
   TEST_ASSERT_EQUAL(L0, bench.dynamicRead(0, 0));
 }
 
+// ---------------------------------------------------------------------------
+// Time: an oscillator, a counter behind it, a delay line, a transceiver
+// ---------------------------------------------------------------------------
+
+namespace {
+
+enum TimeNet : uint16_t {
+  T_NONE,
+  T_OSC,  // the oscillator's output, into the counter's first clock
+  T_Q0,   // the counter's Q0, wired back into its second clock
+  T_Q3,   // a tenth of the oscillator
+  T_GND,
+  T_LINE_IN,  // the delay line
+  T_TAP1,
+  T_TAP2,
+  T_TAP3,
+  T_SEEN1,  // flip-flops that note what the taps looked like when one rose
+  T_SEEN2,
+  T_HIGH,
+  T_SIDE_A,  // a transceiver channel
+  T_SIDE_B,
+  T_TO_B,  // its enables: low passes A to B, high passes B to A
+  T_TO_A,
+  TIME_NET_COUNT
+};
+
+const BoardSim::NetDef TIME_NETS[TIME_NET_COUNT] = {
+    {"", 0},
+    {"/OSC", 0},
+    {"/Q0", 0},
+    {"/Q3", 0},
+    {"GND", BoardSim::NET_LOW},
+    {"/LINE_IN", 0},
+    {"/TAP1", 0},
+    {"/TAP2", 0},
+    {"/TAP3", 0},
+    {"/SEEN1", 0},
+    {"/SEEN2", 0},
+    {"+5V", BoardSim::NET_HIGH},
+    {"/SIDE_A", 0},
+    {"/SIDE_B", 0},
+    {"/TO_B", 0},
+    {"/TO_A", 0},
+};
+
+const BoardSim::PartDef TIME_PARTS[] = {
+    {"U20", "4049B", "Test", true},   {"U21", "74LS90", "Test", true},
+    {"U22", "DELAY", "Test", true},   {"U23", "74LS74", "Test", true},
+    {"U24", "74LS243", "Test", true},
+};
+
+const BoardSim::PinDef TIME_PINS[] = {
+    // 0: the oscillator
+    {T_OSC, 12},
+    // 1: the 7490 - cp0, cp1, r0a, r0b, r9a, r9b, q0, q1, q2, q3
+    {T_OSC, 14},
+    {T_Q0, 1},
+    {T_GND, 2},
+    {T_GND, 3},
+    {T_GND, 6},
+    {T_GND, 7},
+    {T_Q0, 12},
+    {T_NONE, 9},
+    {T_NONE, 8},
+    {T_Q3, 11},
+    // 11: the delay line - in, three taps
+    {T_LINE_IN, 1},
+    {T_TAP1, 12},
+    {T_TAP2, 4},
+    {T_TAP3, 6},
+    // 15: a flip-flop clocked by tap 2 that takes tap 1; 21: by tap 2, taking tap 3
+    {T_TAP1, 2},
+    {T_TAP2, 3},
+    {T_HIGH, 4},
+    {T_HIGH, 1},
+    {T_SEEN1, 5},
+    {T_NONE, 6},
+    {T_TAP3, 12},
+    {T_TAP2, 11},
+    {T_HIGH, 10},
+    {T_HIGH, 13},
+    {T_SEEN2, 9},
+    {T_NONE, 8},
+    // 27: the transceiver - A to B (enable low), B to A (enable high)
+    {T_SIDE_A, 3},
+    {T_TO_B, 1},
+    {T_SIDE_B, 11},
+    {T_SIDE_B, 11},
+    {T_TO_A, 13},
+    {T_SIDE_A, 3},
+};
+
+const BoardSim::ElementDef TIME_ELEMENTS[] = {
+    {Kind::CLOCK, 0, 0, 0, 0, 1},
+    {Kind::DIV_2_5, 0, 0, 1, 1, 10},
+    {Kind::DELAY_LINE, 0, 3, 2, 11, 4},
+    {Kind::DFF, 0, 0, 3, 15, 6},
+    {Kind::DFF, 0, 0, 3, 21, 6},
+    {Kind::TRI, 0, 0, 4, 27, 3},
+    {Kind::TRI, BoardSim::ENABLE1_HIGH, 0, 4, 30, 3},
+};
+
+const BoardSim::BoardDef TIME_DEF = {
+    "Time test board",
+    TIME_NETS,
+    TIME_NET_COUNT,
+    TIME_PARTS,
+    sizeof(TIME_PARTS) / sizeof(TIME_PARTS[0]),
+    TIME_PINS,
+    sizeof(TIME_PINS) / sizeof(TIME_PINS[0]),
+    TIME_ELEMENTS,
+    sizeof(TIME_ELEMENTS) / sizeof(TIME_ELEMENTS[0]),
+    nullptr,
+    0,
+    nullptr,
+    0,
+};
+
+struct TimeBench {
+  TimeBench() {
+    board.add(TIME_DEF);
+    for (uint16_t n = 0; n < TIME_NET_COUNT; n++) {
+      drivers[n] = board.addDriver(n);
+    }
+    board.powerUp();
+    board.drive(drivers[T_TO_B], L1);  // the transceiver off both ways
+    board.drive(drivers[T_TO_A], L0);
+  }
+  void set(uint16_t net, Level level) {
+    board.drive(drivers[net], level);
+  }
+  Level at(uint16_t net) const {
+    return board.level(net);
+  }
+  Board board;
+  uint16_t drivers[TIME_NET_COUNT];
+};
+
+}  // namespace
+
+void test_an_oscillator_turns_over_when_it_is_told_to() {
+  TimeBench bench;
+  const int clock = bench.board.clockOf(bench.board.part("U20"));
+  TEST_ASSERT_TRUE(clock >= 0);
+  TEST_ASSERT_EQUAL(-1, bench.board.clockOf(bench.board.part("U21")));
+  const Level before = bench.at(T_OSC);
+  TEST_ASSERT_TRUE(before != LZ);
+  bench.board.tick(clock);
+  TEST_ASSERT_TRUE(bench.at(T_OSC) != before && bench.at(T_OSC) != LZ);
+  bench.board.tick(clock);
+  TEST_ASSERT_EQUAL(before, bench.at(T_OSC));
+}
+
+void test_a_counter_behind_an_oscillator_divides_it() {
+  // The 7490 with Q0 into its second clock: Q3 falls once in ten periods of
+  // the oscillator, which is twenty ticks. Where it starts is not known.
+  TimeBench bench;
+  const int clock = bench.board.clockOf(bench.board.part("U20"));
+  uint32_t falls = 0;
+  Level last = bench.at(T_Q3);
+  for (uint32_t tick = 0; tick < 2000; tick++) {
+    bench.board.tick(clock);
+    const Level now = bench.at(T_Q3);
+    falls += (last == L1 && now == L0) ? 1 : 0;
+    last = now;
+  }
+  TEST_ASSERT_EQUAL_UINT32(100, falls);
+  TEST_ASSERT_FALSE(bench.board.unstable());
+}
+
+void test_the_taps_of_a_delay_line_follow_each_other() {
+  // All three taps end where the input is. On the way, tap 2 rises when tap 1
+  // has and tap 3 has not: the two flip-flops clocked by tap 2 see just that.
+  TimeBench bench;
+  bench.set(T_LINE_IN, L0);
+  TEST_ASSERT_EQUAL(L0, bench.at(T_TAP1));
+  TEST_ASSERT_EQUAL(L0, bench.at(T_TAP3));
+  bench.set(T_LINE_IN, L1);
+  TEST_ASSERT_EQUAL(L1, bench.at(T_TAP1));
+  TEST_ASSERT_EQUAL(L1, bench.at(T_TAP2));
+  TEST_ASSERT_EQUAL(L1, bench.at(T_TAP3));
+  TEST_ASSERT_EQUAL(L1, bench.at(T_SEEN1));  // tap 1 was already up
+  TEST_ASSERT_EQUAL(L0, bench.at(T_SEEN2));  // tap 3 was not yet
+}
+
+void test_a_stuck_tap_does_not_hold_the_ones_after_it() {
+  TimeBench bench;
+  bench.set(T_LINE_IN, L0);
+  bench.board.faultPin(bench.board.part("U22"), 12, PinFault::STUCK_LOW);  // tap 1
+  bench.set(T_LINE_IN, L1);
+  TEST_ASSERT_EQUAL(L0, bench.at(T_TAP1));
+  TEST_ASSERT_EQUAL(L1, bench.at(T_TAP2));
+  TEST_ASSERT_EQUAL(L1, bench.at(T_TAP3));
+}
+
+void test_a_transceiver_passes_each_way_on_its_own_enable() {
+  TimeBench bench;
+  bench.set(T_SIDE_A, L0);
+  TEST_ASSERT_EQUAL(LZ, bench.at(T_SIDE_B));
+  bench.set(T_TO_B, L0);  // A to B: enabled by a low
+  TEST_ASSERT_EQUAL(L0, bench.at(T_SIDE_B));
+  bench.set(T_TO_B, L1);
+  bench.set(T_SIDE_A, LZ);
+  bench.set(T_SIDE_B, L1);
+  TEST_ASSERT_EQUAL(LZ, bench.at(T_SIDE_A));
+  bench.set(T_TO_A, L1);  // B to A: enabled by a high
+  TEST_ASSERT_EQUAL(L1, bench.at(T_SIDE_A));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_a_nand_gate);
@@ -796,6 +1005,11 @@ int main(int, char**) {
   RUN_TEST(test_a_net_shorted_to_a_rail);
   RUN_TEST(test_two_nets_bridged);
   RUN_TEST(test_a_part_that_is_not_there);
+  RUN_TEST(test_an_oscillator_turns_over_when_it_is_told_to);
+  RUN_TEST(test_a_counter_behind_an_oscillator_divides_it);
+  RUN_TEST(test_the_taps_of_a_delay_line_follow_each_other);
+  RUN_TEST(test_a_stuck_tap_does_not_hold_the_ones_after_it);
+  RUN_TEST(test_a_transceiver_passes_each_way_on_its_own_enable);
   RUN_TEST(test_a_static_ram_keeps_every_cell_apart);
   RUN_TEST(test_a_dynamic_ram_keeps_every_cell_apart);
   RUN_TEST(test_a_rom_answers_when_every_select_is_at_its_level);

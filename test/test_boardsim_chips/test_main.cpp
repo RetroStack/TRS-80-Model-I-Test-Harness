@@ -1,12 +1,17 @@
-// The two RAM chips of the board simulator, from their pins: a 2102 (video
-// RAM) and a 4116 (main memory). What is checked here is what the data
-// sheets say the chips do with the strobes the Model I gives them.
+// The chips of the board simulator that have a behaviour of their own, from
+// their pins: a 2102 (video RAM), a 4116 (main memory), the two counters of
+// the Expansion Interface's timer and its floppy controller. What is checked
+// here is what the data sheets say the chips do with what they are given.
 #include <stdint.h>
 #include <unity.h>
 
+#include "boardsim/CounterChips.h"
 #include "boardsim/MemoryChips.h"
 
+using BoardSim::Counter4518;
+using BoardSim::Divider7490;
 using BoardSim::DynamicRam4116;
+using BoardSim::Fd1771;
 using BoardSim::L0;
 using BoardSim::L1;
 using BoardSim::Level;
@@ -231,6 +236,176 @@ void test_a_4116_takes_the_row_when_ras_falls_and_not_later() {
   dram.setRas(1);
 }
 
+// ---------------------------------------------------------------------------
+// 7490
+// ---------------------------------------------------------------------------
+
+namespace {
+
+// A 7490 with Q0 wired to the second clock, as a decade counter is.
+struct Decade {
+  Decade() : q(0) {
+    chip.powerUp(0);
+    q = chip.step(1, 0, true, false);  // through its reset, to a known count
+    q = chip.step(1, (uint8_t)(q & 1), false, false);
+  }
+  // One period of the input clock.
+  void clock() {
+    q = chip.step(0, (uint8_t)(q & 1), false, false);
+    q = chip.step(0, (uint8_t)(q & 1), false, false);  // Q0 has moved: the second clock sees it
+    q = chip.step(1, (uint8_t)(q & 1), false, false);
+  }
+  Divider7490 chip;
+  uint8_t q;
+};
+
+}  // namespace
+
+void test_a_7490_divides_by_two_and_then_by_five() {
+  Decade decade;
+  TEST_ASSERT_EQUAL_HEX8(0x0, decade.q);
+  // Q0 turns over with every clock; Q3 is high for two clocks in ten.
+  const uint8_t expected[10] = {0x1, 0x2, 0x3, 0x4, 0x5, 0x6, 0x7, 0x8, 0x9, 0x0};
+  for (uint8_t round = 0; round < 2; round++) {
+    for (uint8_t i = 0; i < 10; i++) {
+      decade.clock();
+      TEST_ASSERT_EQUAL_HEX8(expected[i], decade.q);
+    }
+  }
+}
+
+void test_a_7490_counts_on_the_falling_edge_only() {
+  Divider7490 chip;
+  chip.powerUp(0);
+  uint8_t q = chip.step(1, 1, true, false);
+  q = chip.step(1, 1, false, false);
+  TEST_ASSERT_EQUAL_HEX8(0x0, q);
+  q = chip.step(0, 1, false, false);  // falls: counts
+  TEST_ASSERT_EQUAL_HEX8(0x1, q);
+  q = chip.step(1, 1, false, false);  // rises: nothing
+  TEST_ASSERT_EQUAL_HEX8(0x1, q);
+  q = chip.step(1, 0, false, false);  // the other clock falls: the fives count
+  TEST_ASSERT_EQUAL_HEX8(0x3, q);
+}
+
+void test_a_7490_set_to_nine_wins_over_reset() {
+  Divider7490 chip;
+  chip.powerUp(3);
+  TEST_ASSERT_EQUAL_HEX8(0x0, chip.step(1, 1, true, false));
+  TEST_ASSERT_EQUAL_HEX8(0x9, chip.step(1, 1, false, true));
+  TEST_ASSERT_EQUAL_HEX8(0x9, chip.step(1, 1, true, true));
+}
+
+void test_a_7490_finds_no_edge_in_its_first_look() {
+  // Whatever the clocks are when the power comes on is not a clock edge.
+  Divider7490 chip;
+  chip.powerUp(0);
+  const uint8_t before = chip.step(0, 0, false, false);
+  TEST_ASSERT_EQUAL_HEX8(before, chip.step(0, 0, false, false));
+}
+
+// ---------------------------------------------------------------------------
+// 4518
+// ---------------------------------------------------------------------------
+
+void test_a_4518_counts_ten_on_its_clock_while_enabled() {
+  Counter4518 chip;
+  chip.powerUp(0);
+  TEST_ASSERT_EQUAL_UINT8(0, chip.step(0, 1, true));
+  TEST_ASSERT_EQUAL_UINT8(0, chip.step(0, 1, false));
+  for (uint8_t i = 1; i <= 12; i++) {
+    TEST_ASSERT_EQUAL_UINT8(i % 10, chip.step(1, 1, false));  // rising: counts
+    TEST_ASSERT_EQUAL_UINT8(i % 10, chip.step(0, 1, false));  // falling: nothing
+  }
+  // Not enabled: the clock does nothing. (The enable is taken away while
+  // the clock is high; while it is low that would be a count of its own.)
+  TEST_ASSERT_EQUAL_UINT8(3, chip.step(1, 1, false));
+  TEST_ASSERT_EQUAL_UINT8(3, chip.step(1, 0, false));
+  TEST_ASSERT_EQUAL_UINT8(3, chip.step(0, 0, false));
+  TEST_ASSERT_EQUAL_UINT8(3, chip.step(1, 0, false));
+}
+
+void test_a_4518_counts_on_its_enable_falling_while_the_clock_is_low() {
+  // How the timer chain uses it: clock grounded, the stage before on enable.
+  Counter4518 chip;
+  chip.powerUp(0);
+  chip.step(0, 1, true);
+  for (uint8_t i = 1; i <= 10; i++) {
+    TEST_ASSERT_EQUAL_UINT8((i - 1) % 10, chip.step(0, 1, false));  // rising: nothing
+    TEST_ASSERT_EQUAL_UINT8(i % 10, chip.step(0, 0, false));        // falling: counts
+  }
+}
+
+void test_a_4518_q4_falls_once_in_ten_counts() {
+  // Q4 is what clocks the next stage: high at 8 and 9, so it falls once per
+  // round - a division by ten.
+  Counter4518 chip;
+  chip.powerUp(0);
+  chip.step(0, 0, true);
+  uint8_t falls = 0;
+  uint8_t last = 0;
+  for (uint8_t i = 0; i < 30; i++) {
+    chip.step(0, 1, false);
+    const uint8_t q4 = (uint8_t)((chip.step(0, 0, false) >> 3) & 1);
+    falls = (uint8_t)(falls + ((last == 1 && q4 == 0) ? 1 : 0));
+    last = q4;
+  }
+  TEST_ASSERT_EQUAL_UINT8(3, falls);
+}
+
+// ---------------------------------------------------------------------------
+// FD1771, as far as it is modelled
+// ---------------------------------------------------------------------------
+
+void test_an_fd1771_reads_its_four_registers_while_selected_and_read() {
+  Fd1771 chip;
+  chip.powerUp();
+  bool driving = true;
+  chip.step(true, 1, 1, 0, 0, false, driving);
+  TEST_ASSERT_FALSE(driving);  // no strobe
+  chip.step(false, 0, 1, 0, 0, false, driving);
+  TEST_ASSERT_FALSE(driving);  // not selected
+  TEST_ASSERT_EQUAL_HEX8(Fd1771::STATUS_NOT_READY, chip.step(true, 0, 1, 0, 0, false, driving));
+  TEST_ASSERT_TRUE(driving);
+  TEST_ASSERT_EQUAL_HEX8(0xFF, chip.step(true, 0, 1, 1, 0, false, driving));  // track
+  TEST_ASSERT_EQUAL_HEX8(0x01, chip.step(true, 0, 1, 2, 0, false, driving));  // sector
+}
+
+void test_an_fd1771_takes_a_write_when_the_strobe_ends() {
+  Fd1771 chip;
+  chip.powerUp();
+  bool driving = false;
+  chip.step(true, 1, 0, 2, 0x12, false, driving);  // write strobe on, sector register
+  TEST_ASSERT_EQUAL_HEX8(0x01, chip.registers[2]);
+  chip.step(true, 1, 1, 2, 0x34, false, driving);  // strobe ends: what is there now
+  TEST_ASSERT_EQUAL_HEX8(0x34, chip.registers[2]);
+}
+
+void test_an_fd1771_interrupt_request_goes_with_a_status_read_only() {
+  Fd1771 chip;
+  chip.powerUp();
+  bool driving = false;
+  TEST_ASSERT_TRUE(chip.interruptRequest);      // it comes up asking
+  chip.step(true, 0, 1, 1, 0, false, driving);  // the track register: no
+  TEST_ASSERT_TRUE(chip.interruptRequest);
+  chip.step(true, 0, 1, 0, 0, false, driving);  // the status register: yes
+  TEST_ASSERT_FALSE(chip.interruptRequest);
+  // A command: over at once, and it asks again.
+  chip.step(true, 1, 0, 0, 0xD0, false, driving);
+  chip.step(true, 1, 1, 0, 0xD0, false, driving);
+  TEST_ASSERT_TRUE(chip.interruptRequest);
+}
+
+void test_an_fd1771_master_reset_clears_it() {
+  Fd1771 chip;
+  chip.powerUp();
+  bool driving = true;
+  chip.step(true, 0, 1, 1, 0, true, driving);
+  TEST_ASSERT_FALSE(driving);
+  TEST_ASSERT_FALSE(chip.interruptRequest);
+  TEST_ASSERT_EQUAL_HEX8(0x00, chip.registers[1]);
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_a_2102_keeps_every_cell_apart);
@@ -244,5 +419,16 @@ int main(int, char**) {
   RUN_TEST(test_a_4116_refresh_changes_nothing);
   RUN_TEST(test_a_4116_ignores_cas_without_ras);
   RUN_TEST(test_a_4116_takes_the_row_when_ras_falls_and_not_later);
+  RUN_TEST(test_a_7490_divides_by_two_and_then_by_five);
+  RUN_TEST(test_a_7490_counts_on_the_falling_edge_only);
+  RUN_TEST(test_a_7490_set_to_nine_wins_over_reset);
+  RUN_TEST(test_a_7490_finds_no_edge_in_its_first_look);
+  RUN_TEST(test_a_4518_counts_ten_on_its_clock_while_enabled);
+  RUN_TEST(test_a_4518_counts_on_its_enable_falling_while_the_clock_is_low);
+  RUN_TEST(test_a_4518_q4_falls_once_in_ten_counts);
+  RUN_TEST(test_an_fd1771_reads_its_four_registers_while_selected_and_read);
+  RUN_TEST(test_an_fd1771_takes_a_write_when_the_strobe_ends);
+  RUN_TEST(test_an_fd1771_interrupt_request_goes_with_a_status_read_only);
+  RUN_TEST(test_an_fd1771_master_reset_clears_it);
   return UNITY_END();
 }
