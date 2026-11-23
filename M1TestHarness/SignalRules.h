@@ -104,6 +104,13 @@ const uint16_t GUARDED_FIRST = MemoryMap::EI_IO_FIRST;
 const uint16_t GUARDED_LAST = MemoryMap::EI_IO_LAST;
 const uint16_t GUARDED_RESUME = MemoryMap::EI_IO_LAST + 1;  // first address past the block
 
+// The keyboard's window, and the first address past it. With RAS* low and an
+// address in the window the keyboard drives the data bus, whatever RD* and
+// WR* are (docs/constraints.md, section 24).
+const uint16_t KEYBOARD_FIRST = MemoryMap::KEYBOARD_FIRST;
+const uint16_t KEYBOARD_LAST = MemoryMap::KEYBOARD_LAST;
+const uint16_t KEYBOARD_RESUME = MemoryMap::KEYBOARD_LAST + 1;
+
 // What a press would start, for the screen to ask about first.
 enum class SignalHazard : uint8_t {
   None,
@@ -117,11 +124,32 @@ inline uint16_t addressForWrite(uint16_t address) {
   return (address >= GUARDED_FIRST && address <= GUARDED_LAST) ? GUARDED_RESUME : address;
 }
 
-// The next address of the address counter. While WR* is asserted the counter
-// steps over the guarded block; otherwise it is a plain 16-bit increment.
-inline uint16_t nextCountAddress(uint16_t current, bool writeAsserted) {
-  const uint16_t next = (uint16_t)(current + 1);
-  return writeAsserted ? addressForWrite(next) : next;
+// Whether the keyboard and the generator would both drive the data bus if
+// the address were in the keyboard's window: RAS* asserted, which selects the
+// keyboard there, and a data bus that the generator drives.
+inline bool keyboardWouldFight(LineDrive ras, BusPattern data) {
+  return ras == LineDrive::DRIVEN_LOW && data != BusPattern::FLOATING;
+}
+
+// The address to drive under both rules: out of the Expansion Interface's
+// block while WR* is asserted, and out of the keyboard's window while the
+// keyboard would fight. The first block ends where the window begins, so the
+// rules are applied in that order.
+inline uint16_t addressForDrive(uint16_t address, bool writeAsserted, bool keyboardFights) {
+  if (writeAsserted) {
+    address = addressForWrite(address);
+  }
+  if (keyboardFights && address >= KEYBOARD_FIRST && address <= KEYBOARD_LAST) {
+    address = KEYBOARD_RESUME;
+  }
+  return address;
+}
+
+// The next address of the address counter: a 16-bit increment that steps
+// over the blocks addressForDrive() keeps the address out of.
+inline uint16_t nextCountAddress(uint16_t current, bool writeAsserted,
+                                 bool keyboardFights = false) {
+  return addressForDrive((uint16_t)(current + 1), writeAsserted, keyboardFights);
 }
 
 // A press on the WR* or OUT* row. Only the press that takes the line from

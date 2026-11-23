@@ -299,9 +299,11 @@ Opening this menu hands the bus pins to these two tools; leaving it gives them b
   fixed or counting pattern on the address and data bus. **This drives the Model I's bus
   directly.** With the test signal on, the CPU is off the bus and DRAM is not refreshed.
   It asks you to press again before a combination that makes two outputs drive against each
-  other or that asserts a write strobe, and while `WR*` is asserted the address counter
-  skips the floppy controller's registers. It is a tool for someone who knows what each
-  line does.
+  other or that asserts a write strobe. Two address ranges are kept off the bus: the floppy
+  controller's registers while `WR*` is asserted, and the keyboard's addresses
+  (`3800`-`3BFF`) while `RAS*` is asserted and the data bus is driven, because the keyboard
+  answers there to `RAS*` alone. The address counter steps over them and the serial log
+  says so. It is a tool for someone who knows what each line does.
 
 ## About, Shield Test, Help
 

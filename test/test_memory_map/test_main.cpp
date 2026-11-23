@@ -59,14 +59,37 @@ void test_a_range_touching_the_expansion_io_block_is_refused() {
 
 void test_ranges_next_to_the_block_are_accepted() {
   assertCheck(RangeCheck::Ok, 0x37DF, 1);       // the byte before it
-  assertCheck(RangeCheck::Ok, 0x3800, 1);       // the byte after it
   assertCheck(RangeCheck::Ok, 0x3000, 0x07E0);  // ends at 0x37DF
+}
+
+// docs/constraints.md, section 24: with RAS* low and an address in
+// 0x3800-0x3BFF the keyboard drives the data bus, whatever WR* does. A write
+// there puts the harness's data against it.
+void test_a_range_that_touches_the_keyboard_is_refused() {
+  assertCheck(RangeCheck::TouchesKeyboard, 0x3800, 1);       // its first address
+  assertCheck(RangeCheck::TouchesKeyboard, 0x3BFF, 1);       // its last one
+  assertCheck(RangeCheck::TouchesKeyboard, 0x3801, 1);       // row 0
+  assertCheck(RangeCheck::TouchesKeyboard, 0x3900, 0x0100);  // one of its repeats
+  assertCheck(RangeCheck::TouchesKeyboard, 0x3BFF, 2);       // starts on its last byte
+  assertCheck(RangeCheck::TouchesKeyboard, 0x3800, 0x0800);  // keyboard and video RAM
+  // The block of the Expansion Interface comes first in memory and in the answer.
+  assertCheck(RangeCheck::TouchesEiIo, 0x37FF, 2);
+}
+
+void test_video_ram_right_after_the_keyboard_is_accepted() {
+  assertCheck(RangeCheck::Ok, 0x3C00, 1);
+  assertCheck(RangeCheck::Ok, 0x3C00, 0x0400);
 }
 
 void test_every_start_address_for_a_one_byte_range() {
   for (uint32_t start = 0; start <= 0xFFFF; start++) {
-    const bool inBlock = start >= 0x37E0 && start <= 0x37FF;
-    assertCheck(inBlock ? RangeCheck::TouchesEiIo : RangeCheck::Ok, (uint16_t)start, 1);
+    RangeCheck expected = RangeCheck::Ok;
+    if (start >= 0x37E0 && start <= 0x37FF) {
+      expected = RangeCheck::TouchesEiIo;
+    } else if (start >= 0x3800 && start <= 0x3BFF) {
+      expected = RangeCheck::TouchesKeyboard;
+    }
+    assertCheck(expected, (uint16_t)start, 1);
   }
 }
 
@@ -169,6 +192,8 @@ int main(int, char**) {
   RUN_TEST(test_a_range_past_the_top_of_memory_is_refused);
   RUN_TEST(test_a_range_touching_the_expansion_io_block_is_refused);
   RUN_TEST(test_ranges_next_to_the_block_are_accepted);
+  RUN_TEST(test_a_range_that_touches_the_keyboard_is_refused);
+  RUN_TEST(test_video_ram_right_after_the_keyboard_is_accepted);
   RUN_TEST(test_every_start_address_for_a_one_byte_range);
   RUN_TEST(test_video_ram_stores_seven_bits_unless_the_lower_case_mod_is_fitted);
   RUN_TEST(test_regions_meet_where_the_machine_puts_them);

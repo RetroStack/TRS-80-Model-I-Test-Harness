@@ -19,9 +19,10 @@
 // What it guards (SignalRules.h). It asks for a second press before a
 // setting that makes the harness and the Model I drive the data bus against
 // each other, and before a write strobe is asserted. While WR* is asserted
-// the address counter does not enter 0x37E0-0x37FF, where a write is a
-// command to the floppy controller. Everything else is the operator's to
-// know.
+// the address does not enter 0x37E0-0x37FF, where a write is a command to
+// the floppy controller. While RAS* is asserted and the data bus is driven it
+// does not enter 0x3800-0x3BFF, where the keyboard would drive the data bus
+// as well. Everything else is the operator's to know.
 class SignalGenerator : public MenuScreen {
  public:
   SignalGenerator();

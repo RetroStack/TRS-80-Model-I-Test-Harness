@@ -164,11 +164,16 @@ void AdvancedSignalController::loop() {
   // are placed by _configureSignalDirections().
   if (_addressPattern == BusPattern::COUNT_UP) {
     if (currentTime - _lastAddressUpdate >= SignalRules::countPeriodMs(_addressCountDuration)) {
-      // While WR* is asserted the counter steps over 0x37E0-0x37FF.
+      // The counter steps over 0x37E0-0x37FF while WR* is asserted, and over
+      // the keyboard's 0x3800-0x3BFF while the keyboard would drive against
+      // the data bus.
       const bool writeAsserted = lineDrive(GeneratorLine::WR) == LineDrive::DRIVEN_LOW;
-      const uint16_t next = SignalRules::nextCountAddress(_currentAddressValue, writeAsserted);
+      const bool keyboardFights =
+          SignalRules::keyboardWouldFight(lineDrive(GeneratorLine::RAS), _dataPattern);
+      const uint16_t next =
+          SignalRules::nextCountAddress(_currentAddressValue, writeAsserted, keyboardFights);
       if (next != (uint16_t)(_currentAddressValue + 1)) {
-        Globals.logger.warnF(F("SigGen: address count skipped 37E0-37FF, WR* is LOW"));
+        Globals.logger.warnF(F("SigGen: address count skipped to %04X"), next);
       }
       _currentAddressValue = next;
       _lastAddressUpdate = currentTime;
@@ -263,17 +268,22 @@ SignalRules::SignalHazard AdvancedSignalController::hazardOfNextPress(GeneratorL
   }
 }
 
-// docs/constraints.md, section 14: 0x37E0-0x37FF must never be on the address
-// bus while WR* is asserted. Called before the pins are updated whenever WR*
-// or the address pattern changes; the counter applies the same rule per step.
-void AdvancedSignalController::_guardAddressForWrite() {
-  if (lineDrive(GeneratorLine::WR) != LineDrive::DRIVEN_LOW) {
-    return;
-  }
-  const uint16_t safe = SignalRules::addressForWrite(_currentAddressValue);
+// Two blocks an address must not be in (docs/constraints.md, sections 14 and
+// 24): 0x37E0-0x37FF while WR* is asserted, where the address alone issues a
+// command to the Expansion Interface, and the keyboard's 0x3800-0x3BFF while
+// RAS* is asserted and the data bus is driven, where the keyboard drives the
+// data bus as well. Called before the pins are updated whenever WR*, RAS*,
+// the data pattern or the address pattern changes; the counter applies the
+// same rules per step.
+void AdvancedSignalController::_guardAddress() {
+  const bool writeAsserted = lineDrive(GeneratorLine::WR) == LineDrive::DRIVEN_LOW;
+  const bool keyboardFights =
+      SignalRules::keyboardWouldFight(lineDrive(GeneratorLine::RAS), _dataPattern);
+  const uint16_t safe =
+      SignalRules::addressForDrive(_currentAddressValue, writeAsserted, keyboardFights);
   if (safe != _currentAddressValue) {
+    Globals.logger.warnF(F("SigGen: address moved from %04X to %04X"), _currentAddressValue, safe);
     _currentAddressValue = safe;
-    Globals.logger.warnF(F("SigGen: address moved past 37E0-37FF, WR* is LOW"));
   }
 }
 
@@ -304,7 +314,7 @@ void AdvancedSignalController::setAddressPattern(BusPattern pattern) {
     // A static pattern: have its value in place before the pins drive it.
     _currentAddressValue = SignalRules::staticPatternValue(pattern);
   }
-  _guardAddressForWrite();
+  _guardAddress();
   // The pattern decides the bus direction (floating or driven), so the pins
   // have to follow every change of it.
   _configureSignalDirections();
@@ -322,6 +332,7 @@ void AdvancedSignalController::setDataPattern(BusPattern pattern) {
   if (SignalRules::isStaticPattern(pattern)) {
     _currentDataValue = (uint8_t)SignalRules::staticPatternValue(pattern);
   }
+  _guardAddress();
   _configureSignalDirections();
   Globals.logger.infoF(F("SigGen: Data = %S"), getDataPatternString());
 }
@@ -334,8 +345,8 @@ void AdvancedSignalController::setDataCountDuration(uint8_t index) {
 
 void AdvancedSignalController::setLineDrive(GeneratorLine line, LineDrive drive) {
   _lineDrive[(uint8_t)line] = drive;
-  if (line == GeneratorLine::WR) {
-    _guardAddressForWrite();
+  if (line == GeneratorLine::WR || line == GeneratorLine::RAS) {
+    _guardAddress();
   }
   _configureSignalDirections();
   _applySignalsToModel1();

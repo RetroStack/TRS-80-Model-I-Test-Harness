@@ -27,6 +27,10 @@ bool inGuardedBlock(uint32_t address) {
   return address >= 0x37E0 && address <= 0x37FF;
 }
 
+bool inKeyboardWindow(uint32_t address) {
+  return address >= 0x3800 && address <= 0x3BFF;
+}
+
 }  // namespace
 
 void test_count_is_plain_increment_without_write_strobe() {
@@ -81,6 +85,77 @@ void test_static_patterns_are_outside_the_block() {
   TEST_ASSERT_EQUAL_HEX16(0x5555, SignalRules::addressForWrite(0x5555));
   TEST_ASSERT_EQUAL_HEX16(0xAAAA, SignalRules::addressForWrite(0xAAAA));
   TEST_ASSERT_EQUAL_HEX16(0xFFFF, SignalRules::addressForWrite(0xFFFF));
+}
+
+// ---------------------------------------------------------------------------
+// The keyboard's window (docs/constraints.md, section 24). The keyboard is
+// selected by the address and RAS* alone: with RAS* low and an address in
+// 0x3800-0x3BFF its buffers drive D0-D7, whatever RD* and WR* are. If the
+// generator drives the data bus at the same time, two drivers meet.
+// ---------------------------------------------------------------------------
+
+void test_the_keyboard_fights_only_with_ras_low_and_data_driven() {
+  for (uint8_t i = 0; i < SignalRules::BUS_PATTERN_COUNT; i++) {
+    const BusPattern data = (BusPattern)i;
+    const bool driven = data != BusPattern::FLOATING;
+    TEST_ASSERT_EQUAL(driven, SignalRules::keyboardWouldFight(LOW_LEVEL, data));
+    // RAS* not asserted: the keyboard is not selected at any address.
+    TEST_ASSERT_FALSE(SignalRules::keyboardWouldFight(HIGH_LEVEL, data));
+    TEST_ASSERT_FALSE(SignalRules::keyboardWouldFight(FLOATING, data));
+  }
+}
+
+void test_an_address_in_the_keyboard_window_moves_to_video_ram() {
+  for (uint32_t address = 0; address <= 0xFFFF; address++) {
+    const uint16_t moved = SignalRules::addressForDrive((uint16_t)address, false, true);
+    TEST_ASSERT_EQUAL_HEX16(inKeyboardWindow(address) ? 0x3C00 : (uint16_t)address, moved);
+  }
+}
+
+void test_without_either_condition_no_address_moves() {
+  for (uint32_t address = 0x3700; address <= 0x3C10; address++) {
+    TEST_ASSERT_EQUAL_HEX16((uint16_t)address,
+                            SignalRules::addressForDrive((uint16_t)address, false, false));
+  }
+}
+
+void test_both_guards_together_leave_neither_block() {
+  // WR* asserted moves an address out of the Expansion Interface's block to
+  // 0x3800, which is the keyboard's first address: it has to move on.
+  for (uint32_t address = 0x37E0; address <= 0x3BFF; address++) {
+    TEST_ASSERT_EQUAL_HEX16(0x3C00, SignalRules::addressForDrive((uint16_t)address, true, true));
+  }
+  TEST_ASSERT_EQUAL_HEX16(0x37DF, SignalRules::addressForDrive(0x37DF, true, true));
+  TEST_ASSERT_EQUAL_HEX16(0x3C00, SignalRules::addressForDrive(0x3C00, true, true));
+}
+
+void test_count_steps_over_the_keyboard_window_while_it_would_fight() {
+  TEST_ASSERT_EQUAL_HEX16(0x37FF, SignalRules::nextCountAddress(0x37FE, false, true));
+  TEST_ASSERT_EQUAL_HEX16(0x3C00, SignalRules::nextCountAddress(0x37FF, false, true));
+  TEST_ASSERT_EQUAL_HEX16(0x3C01, SignalRules::nextCountAddress(0x3C00, false, true));
+  // With WR* asserted as well, one step leads past both blocks.
+  TEST_ASSERT_EQUAL_HEX16(0x3C00, SignalRules::nextCountAddress(0x37DF, true, true));
+}
+
+void test_full_sweep_with_both_guards_presents_neither_block() {
+  uint16_t address = 0x0000;
+  uint32_t steps = 0;
+  do {
+    TEST_ASSERT_FALSE(inGuardedBlock(address));
+    TEST_ASSERT_FALSE(inKeyboardWindow(address));
+    address = SignalRules::nextCountAddress(address, true, true);
+    steps++;
+  } while (address != 0x0000 && steps <= 0x10000UL);
+  TEST_ASSERT_EQUAL_UINT32(0x10000UL - 32 - 0x0400, steps);
+}
+
+void test_static_patterns_are_outside_the_keyboard_window() {
+  for (uint8_t i = 0; i < SignalRules::BUS_PATTERN_COUNT; i++) {
+    const BusPattern pattern = (BusPattern)i;
+    if (SignalRules::isStaticPattern(pattern)) {
+      TEST_ASSERT_FALSE(inKeyboardWindow(SignalRules::staticPatternValue(pattern)));
+    }
+  }
 }
 
 void test_write_strobe_hazard_only_on_the_press_that_asserts_it() {
@@ -179,6 +254,13 @@ int main(int, char**) {
   RUN_TEST(test_full_sweep_with_write_asserted_never_presents_the_block);
   RUN_TEST(test_address_for_write_moves_only_guarded_addresses);
   RUN_TEST(test_static_patterns_are_outside_the_block);
+  RUN_TEST(test_the_keyboard_fights_only_with_ras_low_and_data_driven);
+  RUN_TEST(test_an_address_in_the_keyboard_window_moves_to_video_ram);
+  RUN_TEST(test_without_either_condition_no_address_moves);
+  RUN_TEST(test_both_guards_together_leave_neither_block);
+  RUN_TEST(test_count_steps_over_the_keyboard_window_while_it_would_fight);
+  RUN_TEST(test_full_sweep_with_both_guards_presents_neither_block);
+  RUN_TEST(test_static_patterns_are_outside_the_keyboard_window);
   RUN_TEST(test_write_strobe_hazard_only_on_the_press_that_asserts_it);
   RUN_TEST(test_read_strobe_hazard_needs_a_driven_data_bus);
   RUN_TEST(test_data_hazard_only_when_leaving_floating_under_a_read_strobe);

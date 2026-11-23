@@ -340,6 +340,8 @@ void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLeng
       reason = F("Length is 0");
     } else if (check == MemoryMap::RangeCheck::PastEnd) {
       reason = F("Range runs past FFFF");
+    } else if (check == MemoryMap::RangeCheck::TouchesKeyboard) {
+      reason = F("Range touches 3800-3BFF");
     }
     setInk(*this, Ink::FAIL);
     println(F("ERROR: test range refused"));

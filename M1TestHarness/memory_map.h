@@ -19,6 +19,13 @@ namespace MemoryMap {
 const uint16_t EI_IO_FIRST = 0x37E0;
 const uint16_t EI_IO_LAST = 0x37FF;
 
+// The keyboard: eight rows at 0x3801, 0x3802 ... 0x3880, and the same again
+// three more times up to 0x3BFF. It is selected by the address and RAS*
+// alone, so its buffers drive the data bus in a write cycle as well. Nothing
+// may write here. See docs/constraints.md, section 24.
+const uint16_t KEYBOARD_FIRST = 0x3800;
+const uint16_t KEYBOARD_LAST = 0x3BFF;
+
 // Size of the address space, which does not fit 16 bits.
 const uint32_t ADDRESS_SPACE = 0x10000UL;
 
@@ -98,9 +105,10 @@ inline uint8_t videoRamStoredBits(bool hasLowerCaseMod) {
 
 enum class RangeCheck : uint8_t {
   Ok,
-  Empty,        // length 0
-  PastEnd,      // runs past 0xFFFF
-  TouchesEiIo,  // overlaps EI_IO_FIRST..EI_IO_LAST
+  Empty,            // length 0
+  PastEnd,          // runs past 0xFFFF
+  TouchesEiIo,      // overlaps EI_IO_FIRST..EI_IO_LAST
+  TouchesKeyboard,  // overlaps KEYBOARD_FIRST..KEYBOARD_LAST
 };
 
 // Whether a memory test may write the `length` bytes starting at `start`.
@@ -119,6 +127,9 @@ inline RangeCheck checkTestRange(uint16_t start, uint32_t length) {
   const uint32_t last = (uint32_t)start + length - 1;
   if (start <= EI_IO_LAST && last >= EI_IO_FIRST) {
     return RangeCheck::TouchesEiIo;
+  }
+  if (start <= KEYBOARD_LAST && last >= KEYBOARD_FIRST) {
+    return RangeCheck::TouchesKeyboard;
   }
   return RangeCheck::Ok;
 }

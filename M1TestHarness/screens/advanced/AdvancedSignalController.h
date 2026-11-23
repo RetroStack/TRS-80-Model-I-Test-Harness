@@ -94,7 +94,7 @@ class AdvancedSignalController {
   void _configureSignalDirections();
   void _resetModes();
   void _releaseBus();
-  void _guardAddressForWrite();
+  void _guardAddress();
 };
 
 // Global instance access

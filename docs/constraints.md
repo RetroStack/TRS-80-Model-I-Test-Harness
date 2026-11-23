@@ -625,8 +625,9 @@ for. In every other case it is a second driver:
   buffers.** No test may write there, and `MemoryMap::checkTestRange()` refuses a range that
   touches it.
 - **In the Signal Generator, `RAS*` low with the data bus driven and an address in that range
-  is the same contention, whatever `WR*` and `RD*` are.** `SignalRules.h` treats it as a
-  hazard and keeps the address counter out of the range while the two hold.
+  is the same contention, whatever `WR*` and `RD*` are.** `SignalRules.h` keeps the address
+  out of the range while the two hold: the counter steps over it, and an address that is
+  inside it when they begin to hold moves to `0x3C00`.
 
 ROM, DRAM and video RAM are different: their data buffers are enabled only together with
 `RD*`, so a write cycle to their addresses turns no driver on.
