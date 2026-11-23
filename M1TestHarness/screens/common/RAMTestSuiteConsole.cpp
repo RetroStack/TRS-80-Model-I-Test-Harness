@@ -439,6 +439,41 @@ void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLeng
     Globals.setLastOutcome(_area, outcome);
   }
 
+  // One block per bank that was tested, each with its own IC names: bit 3 of
+  // the first bank and bit 3 of the second are different chips on different
+  // boards.
+  uint8_t banksTested = RamTests::bankCount(length);
+  if (banksTested > bankCount) {
+    banksTested = bankCount;
+  }
+
+  // The LED and the log have the verdict before the screen has all of it:
+  // the summary below waits for a button at every page break, and three
+  // banks are more than a page. Neither someone who watches the LED nor a
+  // captured log may wait with it. The chips first, the line a log is
+  // searched for last.
+  StatusLed::show(outcome);
+  for (uint8_t bank = 0; bank < banksTested; bank++) {
+    for (uint8_t b = 0; b < 8; b++) {
+      const uint32_t errors = _bankTotals.bitErrors[bank][b];
+      if ((_testedBits & (1 << b)) != 0 && errors != 0) {
+        Globals.logger.errF(F("%S: %S bit %u (%S) errors=%lu"), _tag, banks[bank].board, b,
+                            banks[bank].ics[b], (unsigned long)errors);
+      }
+    }
+  }
+  if (outcome == TestOutcome::INCONCLUSIVE) {
+    Globals.logger.warnF(F("%S: RESULT INCONCLUSIVE errors=%lu ms=%lu, ROM canary"), _tag,
+                         (unsigned long)totalErrorsOverall, elapsedMs);
+  } else if (outcome == TestOutcome::PASS) {
+    Globals.logger.infoF(F("%S: RESULT PASS errors=0 ms=%lu"), _tag, elapsedMs);
+  } else {
+    Globals.logger.errF(
+        F("%S: RESULT FAIL errors=%lu first=%04X exp=%02X bits=%02X failedPasses=%u ms=%lu"), _tag,
+        (unsigned long)totalErrorsOverall, firstFailed.firstAddress, firstFailed.firstExpected,
+        firstFailed.firstDiff, RamTests::passCount(failed), elapsedMs);
+  }
+
   // The result first, and what it is the result of: the introduction with
   // the range was cleared when the run began. The summary is read, not
   // watched: a full page of it waits for a button.
@@ -451,13 +486,6 @@ void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLeng
   print(F(", "));
   _printPasses();
 
-  // One block per bank that was tested, each with its own IC names: bit 3 of
-  // the first bank and bit 3 of the second are different chips on different
-  // boards.
-  uint8_t banksTested = RamTests::bankCount(length);
-  if (banksTested > bankCount) {
-    banksTested = bankCount;
-  }
   bool everyBitWrong = false;  // in some bank, every tested bit has errors
   for (uint8_t bank = 0; bank < banksTested; bank++) {
     if (banksTested > 1) {
@@ -487,9 +515,6 @@ void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLeng
       const uint32_t errors = _bankTotals.bitErrors[bank][b];
       if (errors == 0) {
         allWrong = false;
-      } else {
-        Globals.logger.errF(F("%S: %S bit %u (%S) errors=%lu"), _tag, banks[bank].board, b,
-                            banks[bank].ics[b], (unsigned long)errors);
       }
       setInk(*this, inkOf(outcomeOf(errors != 0)));
       println(errors);
@@ -559,19 +584,4 @@ void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLeng
   printWrapped(*this, powerCycleNotice());
   setInk(*this, Ink::TEXT);
   printWrapped(*this, Text::pressMenuForBack());
-
-  StatusLed::show(outcome);
-
-  // The one line a captured log is searched for.
-  if (outcome == TestOutcome::INCONCLUSIVE) {
-    Globals.logger.warnF(F("%S: RESULT INCONCLUSIVE errors=%lu ms=%lu, ROM canary"), _tag,
-                         (unsigned long)totalErrorsOverall, elapsedMs);
-  } else if (outcome == TestOutcome::PASS) {
-    Globals.logger.infoF(F("%S: RESULT PASS errors=0 ms=%lu"), _tag, elapsedMs);
-  } else {
-    Globals.logger.errF(
-        F("%S: RESULT FAIL errors=%lu first=%04X exp=%02X bits=%02X failedPasses=%u ms=%lu"), _tag,
-        (unsigned long)totalErrorsOverall, firstFailed.firstAddress, firstFailed.firstExpected,
-        firstFailed.firstDiff, RamTests::passCount(failed), elapsedMs);
-  }
 }

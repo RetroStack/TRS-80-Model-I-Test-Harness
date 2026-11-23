@@ -1,0 +1,41 @@
+name    Rev G with Expansion Interface, one of its DRAMs out: bank and chip named
+#
+# Z13 of the Expansion Interface holds bit 3 of 8000-BFFF. The main board has
+# a Z13 too - bit 7 of 4000-7FFF - and it is not the one that is named.
+
+target  model-i+ei revg
+fault   remove ei:Z13
+
+# Detection stops counting at the bad bank and says that memory is there:
+# with the chip gone its bit reads 1, so A4 comes back as AC.
+expect  "Detect: DRAM scan ended at 8000 (wrote A4/5B, read AC/5B)" 90000
+expect  "Detect: DRAM at 8000 answers with bits 08 wrong" 5000
+expect  "Detect: DRAM 16 KB" 5000
+wait    "Opening screen 'Main Menu'" 30000
+
+# DRAM > DRAM Size, twice: 16K, 32K, 48K. Then DRAM Single > Checkerboard.
+press   DOWN 3
+press   SELECT
+wait    "Opening screen 'DRAM'" 5000
+press   SELECT
+wait    "Config: DRAM size 16KB -> 32KB" 5000
+press   SELECT
+wait    "Config: DRAM size 32KB -> 48KB" 5000
+press   DOWN 3
+press   SELECT
+wait    "Opening screen 'DRAM Single'" 5000
+press   DOWN 2
+press   SELECT
+wait    "Opening screen 'DRAM Single'" 5000
+press   RIGHT
+
+expect  "DRAM: START range=4000-FFFF" 10000
+expect  "DRAM: Exp. Interface bit 3 (Z13)" 120000
+# The summary of three banks is longer than a page and waits for a button
+# at the page break. The verdict is in the log, and on the LED, before that:
+# nobody presses anything here.
+expect  "DRAM: RESULT FAIL" 5000
+refuse  "Main board bit"
+
+rules   clean
+fights  none but INT*
