@@ -177,6 +177,17 @@ What it does not check is listed under "Not checked". It cannot see a bridge bet
 lines unless the build has the experimental crosstalk check, which reports pairs of lines
 that follow each other as inconclusive.
 
+**With an Expansion Interface alone as the target** the check leaves out what only a main
+board has. It does not listen for a Z80 and does not ask for RESET. `TEST*`, `INT*` and
+`WAIT*` have their pull-up resistors on the main board; without one the harness reads them
+with its own pull-ups on, or they would read whatever they like. `INT_ACK*`, which only a
+main board drives, is not judged. `INT*` LOW is the normal state there: the interface's
+clock asks every 25 ms and nobody answers while the bus is held. Afterwards the start goes to
+the main menu: HW Detection asks a Model I's questions.
+
+With **nothing** as the target the check runs as for a Model I. If it finds lines held, the
+start does not go on to HW Detection, which would drive them.
+
 ## HW Detection
 
 Finds out what it can about the machine and sets the harness up for it. It only reads and

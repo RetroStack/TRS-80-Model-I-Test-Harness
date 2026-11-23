@@ -46,7 +46,7 @@ bool ran(const Findings& findings, Probes::Group group, uint8_t index = 0) {
 // ---------------------------------------------------------------------------
 
 void test_a_clean_bus_check_passes_every_line_it_judges() {
-  const ProbeEvidence::BusCheck clean = {0, 0, 0, 0, 0, 0, false, false, false};
+  const ProbeEvidence::BusCheck clean = {0, 0, 0, 0, 0, 0, false, false, false, true};
   Findings findings = none();
   ProbeEvidence::ofBusCheck(clean, false, findings);
   // 8 + 8 data, 16 + 16 address, 7 + 7 control, and TEST*, WAIT*, INTAK*, INT*.
@@ -58,7 +58,7 @@ void test_a_clean_bus_check_passes_every_line_it_judges() {
 }
 
 void test_each_stuck_line_fails_its_own_probe() {
-  ProbeEvidence::BusCheck found = {0, 0, 0, 0, 0, 0, false, false, false};
+  ProbeEvidence::BusCheck found = {0, 0, 0, 0, 0, 0, false, false, false, true};
   found.dataLow = 0x08;        // D3
   found.dataHigh = 0x80;       // D7
   found.addressHigh = 0x8000;  // A15
@@ -79,7 +79,7 @@ void test_each_stuck_line_fails_its_own_probe() {
 }
 
 void test_the_lines_the_bus_is_not_run_with() {
-  ProbeEvidence::BusCheck found = {0, 0, 0, 0, 0, 0, false, false, false};
+  ProbeEvidence::BusCheck found = {0, 0, 0, 0, 0, 0, false, false, false, true};
   found.controlHigh = (uint16_t)(1U << ProbeEvidence::TEST_BIT);
   found.controlLow = (uint16_t)(1U << ProbeEvidence::WAIT_BIT);
   found.intAckLow = true;
@@ -95,8 +95,17 @@ void test_the_lines_the_bus_is_not_run_with() {
   }
 }
 
+void test_intak_is_not_judged_where_nothing_drives_it() {
+  // An Expansion Interface alone: the line floats, and low says nothing.
+  ProbeEvidence::BusCheck found = {0, 0, 0, 0, 0, 0, false, true, false, false};
+  Findings findings = none();
+  ProbeEvidence::ofBusCheck(found, false, findings);
+  TEST_ASSERT_FALSE(ran(findings, Probes::OTHER_LINE, Probes::INT_ACK_NOT_LOW));
+  TEST_ASSERT_TRUE(findings.failed.empty());
+}
+
 void test_int_low_is_a_fault_only_where_nothing_may_ask() {
-  ProbeEvidence::BusCheck found = {0, 0, 0, 0, 0, 0, true, false, false};
+  ProbeEvidence::BusCheck found = {0, 0, 0, 0, 0, 0, true, false, false, true};
   Findings findings = none();
   ProbeEvidence::ofBusCheck(found, false, findings);  // an Expansion Interface may be there
   TEST_ASSERT_FALSE(ran(findings, Probes::OTHER_LINE, Probes::INT_NOT_LOW));
@@ -228,6 +237,7 @@ int main(int, char**) {
   RUN_TEST(test_a_clean_bus_check_passes_every_line_it_judges);
   RUN_TEST(test_each_stuck_line_fails_its_own_probe);
   RUN_TEST(test_the_lines_the_bus_is_not_run_with);
+  RUN_TEST(test_intak_is_not_judged_where_nothing_drives_it);
   RUN_TEST(test_int_low_is_a_fault_only_where_nothing_may_ask);
   RUN_TEST(test_test_and_reset_are_noted_where_they_are_asked);
   RUN_TEST(test_a_whole_suite_passes_the_bits_without_errors);

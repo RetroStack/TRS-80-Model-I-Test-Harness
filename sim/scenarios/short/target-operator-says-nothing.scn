@@ -1,0 +1,25 @@
+name    The bare cable where an open wire reads high: the operator says "nothing"
+#
+# The limit of asking with pull-ups: eight open wires that read high look
+# like a main board without ROMs, and the proposal is a Model I. The
+# operator knows better and says so with UP. The bus check then finds every
+# line held - and with nothing on the cable the start does not go on to
+# hardware detection, which would drive them.
+
+target  nothing
+float   high
+
+expect  "Target: ras=0 rd=0 pin39low=0 asked=1 rom=1 keyboard=0 clock=0" 30000
+expect  "Target: RESULT proposed=Model I" 5000
+press   UP
+press   SELECT
+expect  "Config: target not set -> nothing" 5000
+
+wait    "Opening screen 'Bus Check'" 5000
+expect  "Diag: RESULT FAIL" 60000
+press   SELECT
+wait    "Opening screen 'Main Menu'" 10000
+refuse  "Opening screen 'HW Detection'"
+
+rules   clean
+fights  none

@@ -35,9 +35,10 @@ struct BusCheck {
   uint16_t addressLow;
   uint16_t controlHigh;  // by ControlLine
   uint16_t controlLow;
-  bool intLow;     // INT* read low when let go
-  bool intAckLow;  // INTAK* read low
-  bool sysResLow;  // SYSRES* was low with nobody at the button
+  bool intLow;        // INT* read low when let go
+  bool intAckLow;     // INTAK* read low
+  bool sysResLow;     // SYSRES* was low with nobody at the button
+  bool intAckJudged;  // false where nothing drives INTAK*: no main board
 };
 
 // TEST* before the harness drives it: the first thing the bus check asks,
@@ -72,7 +73,9 @@ inline void ofBusCheck(const BusCheck& found, bool intLowIsAFault, Probes::Findi
                 (found.controlHigh & (1U << TEST_BIT)) == 0);
   findings.note(Probes::id(Probes::OTHER_LINE, Probes::WAIT_NOT_LOW),
                 (found.controlLow & (1U << WAIT_BIT)) == 0);
-  findings.note(Probes::id(Probes::OTHER_LINE, Probes::INT_ACK_NOT_LOW), !found.intAckLow);
+  if (found.intAckJudged) {
+    findings.note(Probes::id(Probes::OTHER_LINE, Probes::INT_ACK_NOT_LOW), !found.intAckLow);
+  }
   if (!found.intLow || intLowIsAFault) {
     findings.note(Probes::id(Probes::OTHER_LINE, Probes::INT_NOT_LOW), !found.intLow);
   }

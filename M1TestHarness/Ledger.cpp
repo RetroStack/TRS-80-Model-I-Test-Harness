@@ -8,8 +8,13 @@ namespace Ledger {
 
 namespace {
 
-// The table of the board that is set. There is one for Rev G so far.
+// The table of the board that is set. There is one for Rev G so far - a
+// main board: with an Expansion Interface alone on the cable none of its
+// parts is there to be cleared or suspected.
 bool tableFor(BoardRevision revision, FaultDictionary::Dictionary& out) {
+  if (Globals.getTarget() == Target::Kind::EI_ALONE) {
+    return false;
+  }
   if (revision == BoardRevision::REV_G) {
     out = DictionaryRevG::dictionary();
     return true;
@@ -202,7 +207,8 @@ const __FlashStringHelper* testName(Diagnosis::Test test) {
 // ---------------------------------------------------------------------------
 
 void LogReader::noTable() {
-  Globals.logger.warnF(F("Ledger: no table of parts for %S"), Globals.getBoardRevisionString());
+  Globals.logger.warnF(F("Ledger: no table of parts for target %S, board %S"),
+                       Globals.getTargetString(), Globals.getBoardRevisionString());
 }
 
 void LogReader::counts(const uint8_t* byState) {

@@ -225,6 +225,9 @@ void GlobalsClass::setTarget(Target::Kind target) {
   logger.infoF(F("Config: target %S -> %S"), getTargetString(), getTargetString(target));
   _target = target;
   clearEvidence();  // what was found out was found out about something else
+  // Nor is the start of the ROM, by which a takeover is judged, the one of
+  // the machine that was there before.
+  busCanaryKnown.valid = false;
 }
 
 const __FlashStringHelper* GlobalsClass::getTargetString(Target::Kind target) const {

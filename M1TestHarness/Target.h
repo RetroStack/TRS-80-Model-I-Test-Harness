@@ -90,6 +90,41 @@ inline bool hasExpansionInterface(Kind kind) {
 }
 
 // ---------------------------------------------------------------------------
+// What the bus check does for a target
+//
+// Only an Expansion Interface alone differs: what the main board supplies
+// is not there. With nothing set, or nothing found, the check runs as for a
+// Model I - that is the side to err on.
+// ---------------------------------------------------------------------------
+
+struct BusCheckPlan {
+  bool listenForZ80;   // is a CPU running at the other end?
+  bool sharedPullUps;  // INT*, WAIT* and TEST* are read with the Mega's own
+                       // pull-ups on: their resistors are on the main board
+                       // (docs/constraints.md, section 22), and without them
+                       // a line that nobody holds reads whatever it likes
+  bool judgeIntAck;    // INTAK* is driven by the main board at all times
+  bool resetButton;    // the RESET button is the Model I's
+};
+
+inline BusCheckPlan busCheckPlan(Kind kind) {
+  const bool mainBoard = kind != Kind::EI_ALONE;
+  const BusCheckPlan plan = {mainBoard, !mainBoard, mainBoard, mainBoard};
+  return plan;
+}
+
+// Whether the start goes on from the bus check to hardware detection, which
+// asks a Model I's questions and takes the bus to do it. Not with an
+// Expansion Interface alone. And not when lines are held on a cable where
+// nothing was found: whatever holds them, it is not something to drive.
+inline bool hardwareDetectionFollows(Kind kind, bool linesHeld) {
+  if (kind == Kind::EI_ALONE || kind == Kind::PASS_THROUGH) {
+    return false;
+  }
+  return !(kind == Kind::NOTHING && linesHeld);
+}
+
+// ---------------------------------------------------------------------------
 // Asking
 //
 // `bus` reads memory while the harness holds the bus:

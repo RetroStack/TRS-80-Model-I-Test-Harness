@@ -412,7 +412,16 @@ static uint8_t crosstalkLineName(uint8_t line, char* out) {
   return controlLineName((uint8_t)(line - Crosstalk::CONTROL_FIRST), out);
 }
 
-static ControlBusVerificationResult verifyControlBus() {
+// Lets a shared line go: direction first. Without a main board its pull-up
+// is missing, and the Mega's own is switched on in its place.
+static void releaseSharedLine(ControlLine line, bool ownPullUp) {
+  ControlLines::release(line);
+  if (ownPullUp) {
+    ControlLines::write(line, HIGH);  // the pin is an input: this is its pull-up
+  }
+}
+
+static ControlBusVerificationResult verifyControlBus(const Target::BusCheckPlan& plan) {
   ControlBusVerificationResult result = {{0, 0}, false, false};
 
   // Note: TEST signal (BUSREQ) should already be activated at top level
@@ -429,13 +438,13 @@ static ControlBusVerificationResult verifyControlBus() {
   // Test INT signal. Released direction first: written the other way round,
   // a pin still driving HIGH would pull the line LOW for a moment, which is
   // an interrupt request to the Z80.
-  ControlLines::release(ControlLine::INT);
+  releaseSharedLine(ControlLine::INT, plan.sharedPullUps);
   delay(SETTLE_DELAY);
   // INT* held LOW is recorded, not failed: see ControlBusVerificationResult.
   result.intLow = isStuck(controlLineReadsLow, (uint8_t)ControlLine::INT);
 
   // Test WAIT signal
-  ControlLines::release(ControlLine::WAIT);
+  releaseSharedLine(ControlLine::WAIT, plan.sharedPullUps);
   delay(SETTLE_DELAY);
   if (isStuck(controlLineReadsLow, (uint8_t)ControlLine::WAIT)) {
     result.lines.stuckLow |= ControlLines::maskOf(ControlLine::WAIT);
@@ -444,7 +453,9 @@ static ControlBusVerificationResult verifyControlBus() {
   // The two lines the harness only reads. SYS_RES* is not judged here: the
   // reset-button test finds it stuck LOW, and tells that from a button that
   // is held. INT_ACK* is: see ControlBusVerificationResult.
-  result.intAckLow = isStuck(controlLineReadsLow, (uint8_t)ControlLine::INT_ACK);
+  // Without a main board nothing drives it, and LOW says nothing.
+  result.intAckLow =
+      plan.judgeIntAck && isStuck(controlLineReadsLow, (uint8_t)ControlLine::INT_ACK);
 
   // ========== Verify read/write control signals for stuck-high conditions ==========
   // Set all read/write control signals to input mode with no pull-ups
@@ -596,6 +607,7 @@ struct DiagnosticConsole::Results {
   BusChecks::StuckLines address;
   BusChecks::ControlBusVerificationResult control;
   BusChecks::ResetButtonTestResult reset;
+  bool resetRun;  // false with an Expansion Interface alone: `reset` is then a filler
 
   // Whether TEST* read HIGH once the harness had let go of it, and how many
   // of the CONFIRM_LOOPS samples read LOW.
@@ -630,6 +642,8 @@ DiagnosticConsole::DiagnosticConsole(bool launchedFromMenu) : ConsoleScreen() {
   _launchedFromMenu = launchedFromMenu;
   _aborted = false;
   _modelRunning = false;
+  _plan = Target::busCheckPlan(Target::Kind::UNKNOWN);
+  _failed = false;
 
   setTitleF(F("Bus Check"));
 
@@ -867,7 +881,16 @@ void DiagnosticConsole::_executeOnce() {
   const ConsolePagingMode pagingAtEntry = getPagingMode();
   setPagingMode(PAGING_AUTO_CLEAR);
 
-  _listenForModel1();
+  _plan = Target::busCheckPlan(Globals.getTarget());
+  if (_plan.listenForZ80) {
+    _listenForModel1();
+  } else {
+    setInk(*this, Ink::TEXT);
+    printWrapped(*this, F("Expansion Interface alone: no Z80 to listen for, no RESET to "
+                          "press; INT*, WAIT* and TEST* are read with the harness's pull-ups."));
+    Globals.logger.infoF(F("Diag: target %S, without the Model I's steps"),
+                         Globals.getTargetString());
+  }
   if (!_checkTestInactive() || !_activateTest()) {
     return;  // aborted: the reason is on screen and in the log, TEST* is let go
   }
@@ -902,13 +925,16 @@ void DiagnosticConsole::_recordEvidence(const Results& results) {
                                          results.control.lines.stuckLow,
                                          results.control.intLow,
                                          results.control.intAckLow,
-                                         false};
+                                         false,
+                                         _plan.judgeIntAck};
   // INT* low is not held against the machine: an Expansion Interface that
   // asks reads the same, and this screen cannot tell which it is.
   ProbeEvidence::ofBusCheck(found, false, findings);
   // SYS_RES* low from the start, with no press seen, is a line held low.
-  ProbeEvidence::ofSysRes(results.reset.outcome == TestOutcome::FAIL && !results.reset.pressSeen,
-                          findings);
+  if (results.resetRun) {
+    ProbeEvidence::ofSysRes(results.reset.outcome == TestOutcome::FAIL && !results.reset.pressSeen,
+                            findings);
+  }
   Globals.recordEvidence(findings, F("bus check"));
 }
 
@@ -978,9 +1004,11 @@ bool DiagnosticConsole::_checkTestInactive() {
   setInk(*this, Ink::STEP);
   print(F("Checking TEST signal state..."));
 
-  // First, check if TEST signal is already active (it shouldn't be)
+  // First, check if TEST signal is already active (it shouldn't be). The
+  // line's pull-up is on the main board; without one the Mega's own stands
+  // in, or the line would read whatever it likes.
   Model1LowLevel::configWriteTEST(INPUT);
-  Model1LowLevel::writeTEST(LOW);  // No pull-up
+  Model1LowLevel::writeTEST(_plan.sharedPullUps ? HIGH : LOW);
   delay(BusChecks::SETTLE_DELAY);
 
   // Confirm across many samples rather than deciding on one read. This is a
@@ -1059,7 +1087,7 @@ void DiagnosticConsole::_runBusChecks(Results& results) {
   _endStep(45);
 
   _beginStep(F("Testing control signals..."), 50);
-  results.control = BusChecks::verifyControlBus();
+  results.control = BusChecks::verifyControlBus(_plan);
   _endStep(65);
 
   // Lines that follow each other. Experimental (config.h): not yet proven on
@@ -1099,7 +1127,9 @@ void DiagnosticConsole::_releaseTest(Results& results) {
   delay(BusChecks::SETTLE_DELAY);
 
   Model1LowLevel::configWriteTEST(INPUT);
-  Model1LowLevel::writeTEST(LOW);  // no pull-up: what is read is the line, not the Mega
+  // No pull-up: what is read is the line, not the Mega - unless there is no
+  // main board to pull it up, where the Mega's own has to.
+  Model1LowLevel::writeTEST(_plan.sharedPullUps ? HIGH : LOW);
   delay(BusChecks::SETTLE_DELAY);
   results.releaseLowSamples = BusChecks::testLowSamples();
   results.testRelease = outcomeOfReleasedLine(results.releaseLowSamples, BusChecks::CONFIRM_LOOPS);
@@ -1124,6 +1154,14 @@ void DiagnosticConsole::_releaseTest(Results& results) {
 
 // The one check that needs the operator, and no bus.
 void DiagnosticConsole::_runResetButtonCheck(Results& results) {
+  results.resetRun = _plan.resetButton;
+  if (!results.resetRun) {
+    // No button to press. Neither a pass nor a fault: it does not count.
+    results.reset.outcome = TestOutcome::PASS;
+    results.reset.pressSeen = false;
+    Globals.logger.infoF(F("Diag: reset not run, no Model I"));
+    return;
+  }
   print(F("Testing reset button..."));
   setProgressValue(87);    // Starting reset button test
   StatusLed::attention();  // the operator is asked to press RESET
@@ -1271,7 +1309,10 @@ void DiagnosticConsole::_printResults(const Results& results) {
   }
 
   _printSectionTitle(F("Reset Button Test:"));
-  if (results.reset.outcome == TestOutcome::FAIL && results.reset.pressSeen) {
+  if (!results.resetRun) {
+    setInk(*this, Ink::TEXT);
+    println(F("  not run (no Model I)"));
+  } else if (results.reset.outcome == TestOutcome::FAIL && results.reset.pressSeen) {
     // The press was seen, the release was not.
     setInk(*this, Ink::FAIL);
     println(F("  FAIL (not released)"));
@@ -1342,8 +1383,11 @@ TestOutcome DiagnosticConsole::_printOverall(const Results& results) {
 
   printVerdict(*this, F("OVERALL"), overall);
   if (overall == TestOutcome::PASS) {
-    printWrapped(*this, F("No faults in the data, address, control and reset checks, and "
-                          "TEST* was released."));
+    printWrapped(*this, results.resetRun
+                            ? F("No faults in the data, address, control and reset checks, and "
+                                "TEST* was released.")
+                            : F("No faults in the data, address and control checks, and TEST* "
+                                "was released."));
   } else if (overall == TestOutcome::INCONCLUSIVE) {
     println(F("No faults found;"));
     print(inconclusiveCount);
@@ -1358,7 +1402,10 @@ TestOutcome DiagnosticConsole::_printOverall(const Results& results) {
         (uint8_t)(BusChecks::lineCount(results.data.stuckHigh | results.data.stuckLow) +
                   BusChecks::lineCount(results.address.stuckHigh | results.address.stuckLow) +
                   BusChecks::lineCount(control.stuckHigh | control.stuckLow));
-    if (stuckLines > 1 && !_modelRunning) {
+    if (stuckLines > 1 && !_plan.listenForZ80) {
+      printWrapped(*this, F("Several lines are stuck: first make sure the Expansion Interface "
+                            "has its power and the connector is seated."));
+    } else if (stuckLines > 1 && !_modelRunning) {
       printWrapped(*this, F("Several lines are stuck, and nothing moved on the bus before the "
                             "checks: first make sure the Model I is on and the connector seated."));
     } else if (stuckLines > 1) {
@@ -1377,6 +1424,7 @@ TestOutcome DiagnosticConsole::_printOverall(const Results& results) {
   println();
 
   Globals.setLastOutcome(TestArea::BUS_CHECK, overall);
+  _failed = overall == TestOutcome::FAIL;
 
   // The one line a captured log is searched for.
   const __FlashStringHelper* format = F("Diag: RESULT %S inconclusive=%u");
@@ -1395,22 +1443,23 @@ TestOutcome DiagnosticConsole::_printOverall(const Results& results) {
 void DiagnosticConsole::_finish(TestOutcome overall) {
   setProgressValue(100);  // All tests complete
 
+  // Where a button leads from here: see actionTaken.
+  const bool toMainMenu = _launchedFromMenu || _aborted ||
+                          !Target::hardwareDetectionFollows(Globals.getTarget(), _failed);
   setInk(*this, Ink::GREEN);
-  if (_launchedFromMenu || _aborted) {
-    // Run on request: the result stays until the operator leaves. The same
-    // when TEST* was not released: hardware detection would take a bus that
-    // is not free, so the way on is the main menu (see actionTaken).
+  if (toMainMenu) {
     printWrapped(*this, Text::pressForMainMenu());
-    println();
-    return;
+  } else {
+    printWrapped(*this, F("Press any button for HW Detection."));
   }
-  printWrapped(*this, F("Press any button for HW Detection."));
   println();
 
-  // A FAIL stays on screen until the operator has seen it. PASS and
-  // INCONCLUSIVE move on by themselves: an unattended boot is normally
-  // inconclusive, because nobody pressed RESET.
-  if (overall == TestOutcome::FAIL) {
+  // Run on request, the result stays until the operator leaves. The same
+  // when TEST* was not released. And a FAIL stays on screen until the
+  // operator has seen it. At the start, PASS and INCONCLUSIVE move on by
+  // themselves: an unattended boot is normally inconclusive, because nobody
+  // pressed RESET.
+  if (_launchedFromMenu || _aborted || overall == TestOutcome::FAIL) {
     return;
   }
 
@@ -1423,7 +1472,10 @@ Screen* DiagnosticConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_
     // After an abort the bus is not usable, and hardware detection would
     // take it straight away and store what it read. Go to the menu instead;
     // nothing is locked, and the diagnostic can be run again from there.
-    if (_aborted || _launchedFromMenu) {
+    // Nor is hardware detection the next step where there is no Model I to
+    // ask, or where lines are held on a cable with nothing found on it.
+    if (_aborted || _launchedFromMenu ||
+        !Target::hardwareDetectionFollows(Globals.getTarget(), _failed)) {
       return makeScreen<MainMenu>();
     }
     return makeScreen<HardwareDetectionConsole>();

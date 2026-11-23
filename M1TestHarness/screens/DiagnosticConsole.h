@@ -4,6 +4,7 @@
 #include <ConsoleScreen.h>
 
 #include "../LineList.h"
+#include "../Target.h"
 #include "../Timing.h"
 #include "../test_types.h"
 
@@ -65,6 +66,10 @@ class DiagnosticConsole : public ConsoleScreen {
 
   OneShotTimer _autoForward;  // see AutoForward.h
   bool _launchedFromMenu;
+  // What this run does and leaves out for what is on the cable (Target.h),
+  // and whether it found a fault: both decide where the start goes next.
+  Target::BusCheckPlan _plan;
+  bool _failed;
   // The bus is not usable: a TEST* check failed and the bus tests did not
   // run, or TEST* was not released after them. The way on is the main menu.
   bool _aborted;

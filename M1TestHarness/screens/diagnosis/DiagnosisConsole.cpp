@@ -37,6 +37,10 @@ class DiagnosisConsole::Page : public Ledger::Reader {
     _log.noTable();
     hasTable = false;
     setInk(_console, Ink::WARN);
+    if (Globals.getTarget() == Target::Kind::EI_ALONE) {
+      printWrapped(_console, F("No table of parts for an Expansion Interface alone."));
+      return;
+    }
     _console.print(F("No table of parts for "));
     _console.println(Globals.getBoardRevisionString());
     setInk(_console, Ink::TEXT);

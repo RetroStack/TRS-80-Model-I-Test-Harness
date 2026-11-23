@@ -146,6 +146,33 @@ void test_which_kinds_have_which_boards() {
   TEST_ASSERT_FALSE(Target::hasExpansionInterface(Kind::MODEL_I));
 }
 
+void test_the_bus_check_leaves_out_only_what_an_interface_alone_does_not_have() {
+  const Kind asForAModelI[] = {Kind::UNKNOWN, Kind::NOTHING, Kind::MODEL_I, Kind::MODEL_I_WITH_EI};
+  for (uint8_t i = 0; i < 4; i++) {
+    const Target::BusCheckPlan plan = Target::busCheckPlan(asForAModelI[i]);
+    TEST_ASSERT_TRUE(plan.listenForZ80 && plan.judgeIntAck && plan.resetButton);
+    TEST_ASSERT_FALSE(plan.sharedPullUps);  // the main board's resistors do that
+  }
+  const Target::BusCheckPlan alone = Target::busCheckPlan(Kind::EI_ALONE);
+  TEST_ASSERT_FALSE(alone.listenForZ80 || alone.judgeIntAck || alone.resetButton);
+  TEST_ASSERT_TRUE(alone.sharedPullUps);
+}
+
+void test_where_the_start_goes_after_the_bus_check() {
+  // A Model I, with faults or without: hardware detection.
+  TEST_ASSERT_TRUE(Target::hardwareDetectionFollows(Kind::MODEL_I, false));
+  TEST_ASSERT_TRUE(Target::hardwareDetectionFollows(Kind::MODEL_I, true));
+  TEST_ASSERT_TRUE(Target::hardwareDetectionFollows(Kind::MODEL_I_WITH_EI, true));
+  TEST_ASSERT_TRUE(Target::hardwareDetectionFollows(Kind::UNKNOWN, true));  // as before 1.2.0
+  // Nothing found and nothing held: as before. Nothing found and lines
+  // held: not on to a screen that drives them.
+  TEST_ASSERT_TRUE(Target::hardwareDetectionFollows(Kind::NOTHING, false));
+  TEST_ASSERT_FALSE(Target::hardwareDetectionFollows(Kind::NOTHING, true));
+  // Hardware detection asks a Model I's questions.
+  TEST_ASSERT_FALSE(Target::hardwareDetectionFollows(Kind::EI_ALONE, false));
+  TEST_ASSERT_FALSE(Target::hardwareDetectionFollows(Kind::PASS_THROUGH, false));
+}
+
 // ---------------------------------------------------------------------------
 // Asking, on the board models
 // ---------------------------------------------------------------------------
@@ -286,6 +313,8 @@ int main(int, char**) {
   RUN_TEST(test_a_model_i_that_is_off_with_an_interface_that_is_on);
   RUN_TEST(test_rd_moving_without_ras_is_the_pass_through_whatever_else);
   RUN_TEST(test_which_kinds_have_which_boards);
+  RUN_TEST(test_the_bus_check_leaves_out_only_what_an_interface_alone_does_not_have);
+  RUN_TEST(test_where_the_start_goes_after_the_bus_check);
   RUN_TEST(test_a_rev_g_model_i_answers_as_one);
   RUN_TEST(test_an_older_board_has_no_ground_on_pin_39_and_answers_all_the_same);
   RUN_TEST(test_a_model_i_with_an_expansion_interface);

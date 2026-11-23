@@ -1,0 +1,38 @@
+name    An Expansion Interface alone: asked for, then checked without the Model I's steps
+#
+# Only the interface's clock answers. That is proposed as "EI alone?" and
+# nothing goes on until a button says yes: with no Model I the bus check
+# leaves out what only a main board has. TEST*, INT* and WAIT* have their
+# pull-ups there; here the harness reads them with its own. Nobody is asked
+# to press RESET. INT* is low because the interface's clock asks every
+# 25 ms and nobody answers while the bus is held: that is its normal state.
+
+target  ei
+
+expect  "Target: ras=0 rd=0 pin39low=0 asked=1 rom=0 keyboard=0 clock=1" 30000
+expect  "Target: RESULT proposed=EI alone" 5000
+# Seven seconds, and it is still waiting.
+run     7000
+refuse  "Opening screen 'Bus Check'"
+refuse  "Config: target"
+
+press   SELECT
+expect  "Config: target not set -> EI alone" 5000
+wait    "Opening screen 'Bus Check'" 5000
+expect  "Diag: target EI alone, without the Model I's steps" 10000
+expect  "Diag: data stuckHigh=0000 stuckLow=0000" 30000
+expect  "Diag: address stuckHigh=0000 stuckLow=0000" 5000
+expect  "Diag: control stuckHigh=0000 stuckLow=0000" 5000
+expect  "Diag: INT* reads LOW - normal with an Expansion Interface" 5000
+expect  "Diag: TEST* release PASS" 5000
+expect  "Diag: reset not run, no Model I" 5000
+expect  "Diag: RESULT INCONCLUSIVE inconclusive=1" 5000
+refuse  "Diag: TEST* LOW before the harness drives it"
+refuse  "Diag: Model I"
+
+# Hardware detection asks a Model I's questions: the start ends here.
+wait    "Opening screen 'Main Menu'" 20000
+refuse  "Opening screen 'HW Detection'"
+
+rules   clean
+fights  none but INT*
