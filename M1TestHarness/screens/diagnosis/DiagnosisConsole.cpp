@@ -57,6 +57,7 @@ class DiagnosisConsole::Page : public Ledger::Reader {
     // What no test reaches, and what can be said of it all the same.
     _count(F("Out of reach "), byState[(uint8_t)Diagnosis::PartState::NOT_REACHED], Ink::TEXT);
     _count(F("  Seen working "), byState[(uint8_t)Diagnosis::PartState::SEEN_WORKING], Ink::PASS);
+    _count(F("  By eye "), byState[(uint8_t)Diagnosis::PartState::BY_EYE], Ink::PASS);
     _console.println();
   }
 

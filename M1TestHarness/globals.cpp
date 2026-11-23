@@ -158,6 +158,15 @@ void GlobalsClass::noteMachineRan(const __FlashStringHelper* how) {
   _evidence.machineRan = true;
 }
 
+void GlobalsClass::setPictureJudged(bool right) {
+  if (right) {
+    logger.infoF(F("Ledger: picture judged right by the operator"));
+  } else {
+    logger.warnF(F("Ledger: picture judged wrong by the operator"));
+  }
+  _evidence.pictureGood = right;
+}
+
 void GlobalsClass::clearEvidence() {
   if (!_evidence.empty()) {
     logger.infoF(F("Ledger: cleared"));

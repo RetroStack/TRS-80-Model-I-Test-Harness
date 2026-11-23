@@ -108,6 +108,9 @@ class GlobalsClass {
   // The machine was seen running its ROM (SeenWorking.h). `how` is for the
   // log: "prompt on the screen".
   void noteMachineRan(const __FlashStringHelper* how);
+  // The operator looked at a test screen on the Model I's monitor and found
+  // it right, or not: the evidence there is for the video chain.
+  void setPictureJudged(bool right);
   void clearEvidence();
 
  private:

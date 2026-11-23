@@ -14,6 +14,12 @@
 //
 // The patterns are laid out for 64 characters to the line. In 32-character
 // mode the Model I shows every second column of them.
+//
+// The last row is a question, not a pattern: "Looks right?". The answer is
+// the one piece of evidence there is for the video chain - counters, sync,
+// character generator, shift register, mixer - which the harness cannot
+// read. Yes puts those parts into the parts ledger as judged by eye; No
+// takes that back. It can be answered once a pattern is on the screen.
 class VideoTestScreensMenu : public MenuScreen {
  public:
   VideoTestScreensMenu();
@@ -35,8 +41,14 @@ class VideoTestScreensMenu : public MenuScreen {
     ITEM_BLACK,
     ITEM_ALL_AT,
     ITEM_ALL_FIRST_CHAR,
+    ITEM_LOOKS_RIGHT,  // the question; the rows before it are the patterns
     ITEM_COUNT
   };
+  static const uint8_t PATTERN_COUNT = ITEM_LOOKS_RIGHT;
+
+  // What the operator said of the picture, in this visit or an earlier one.
+  enum class Answer : uint8_t { NONE, YES, NO };
+  Answer _answer;
 };
 
 #endif  // VIDEO_TEST_SCREENS_MENU_H

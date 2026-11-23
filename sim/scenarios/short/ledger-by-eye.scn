@@ -1,0 +1,55 @@
+name    A healthy Rev G: the operator finds the picture right, the video chain is by eye
+#
+# Counters, sync, character generator, shift registers, mixer: the harness
+# cannot read any of it. Somebody has to look at the monitor. The last row
+# of Video > Test Screens asks, once a pattern is on the screen.
+
+target  model-i revg
+
+wait    "Opening screen 'Main Menu'" 60000
+press   DOWN 7
+press   SELECT
+wait    "Opening screen 'Video'" 5000
+press   DOWN 7
+press   SELECT
+wait    "Opening screen 'Test Screens'" 5000
+
+# No pattern yet: there is nothing to judge, and nothing is recorded.
+press   DOWN 6
+press   SELECT
+expect  "Video: no test screen is shown, nothing to judge" 5000
+refuse  "Ledger: picture judged"
+
+press   UP 6
+press   SELECT
+expect  "Video: test screen All Characters written" 10000
+press   DOWN 6
+press   SELECT
+expect  "Ledger: picture judged right by the operator" 5000
+# The answer can be taken back, and given again.
+press   SELECT
+expect  "Ledger: picture judged wrong by the operator" 5000
+press   SELECT
+expect  "Ledger: picture judged right by the operator" 5000
+
+press   MENU
+wait    "Opening screen 'Video'" 5000
+press   MENU
+wait    "Opening screen 'Main Menu'" 5000
+press   UP 7
+press   SELECT
+wait    "Opening screen 'Board Rev'" 5000
+press   DOWN 4
+press   SELECT
+wait    "Opening screen 'Main Menu'" 5000
+press   DOWN 3
+press   SELECT
+
+# 21 parts on the video sheets that no probe sees any fault of.
+expect  "Ledger: BEGIN board=Rev G passed=96 failed=0 ran=no picture=yes" 20000
+expect  "good=108 seen=0 eye=21 unreached=17" 5000
+expect  "Ledger: BY EYE: Q1-2 Z5-12 Z26-29 Z32 Z43 Z50 Z57-58 Z65-66" 5000
+expect  "Ledger: END" 5000
+
+rules   clean
+fights  none

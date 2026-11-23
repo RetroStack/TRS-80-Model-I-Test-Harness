@@ -21,7 +21,7 @@ const uint8_t TEST_SCREEN_FILL[] PROGMEM = {0xFF, 0x20, 0x40, 0x00};
 // The screens, as the menu and the log name them.
 const uint8_t TEST_SCREEN_LABEL_SIZE = 15;
 const char TEST_SCREEN_LABELS[][TEST_SCREEN_LABEL_SIZE] PROGMEM = {
-    "All Characters", "Frame", "White", "Black", "All @", "All 1st Char",
+    "All Characters", "Frame", "White", "Black", "All @", "All 1st Char", "Looks right?",
 };
 
 // What the Model I's monitor should show for each screen, in the order of
@@ -37,11 +37,12 @@ const char TEST_SCREEN_EXPECT[][TEST_SCREEN_EXPECT_SIZE] PROGMEM = {
 }  // namespace
 
 VideoTestScreensMenu::VideoTestScreensMenu() : MenuScreen() {
-  static_assert(countOf(TEST_SCREEN_EXPECT) == ITEM_COUNT, "one expectation per test screen");
+  static_assert(countOf(TEST_SCREEN_EXPECT) == PATTERN_COUNT, "one expectation per pattern");
   setMenuFooter(*this);
   setTitleF(F("Test Screens"));
 
   _currentTestScreen = NO_TEST_SCREEN;
+  _answer = Globals.getEvidence().pictureGood ? Answer::YES : Answer::NONE;
 
   static_assert(countOf(TEST_SCREEN_LABELS) == ITEM_COUNT, "menu items and Item enum differ");
   const __FlashStringHelper* menuItems[ITEM_COUNT];
@@ -57,6 +58,21 @@ VideoTestScreensMenu::VideoTestScreensMenu() : MenuScreen() {
 Screen* VideoTestScreensMenu::_getSelectedMenuItemScreen(int index) {
   if (index == ITEM_BACK) {
     return makeScreen<VideoMenu>();
+  }
+
+  if (index == ITEM_LOOKS_RIGHT) {
+    // An answer is about a pattern: without one there is nothing to judge.
+    if (_currentTestScreen == NO_TEST_SCREEN) {
+      Globals.logger.infoF(F("Video: no test screen is shown, nothing to judge"));
+      if (!isSmallDisplay()) {
+        notifyF(F("Show a screen first"));
+      }
+      return nullptr;
+    }
+    _answer = _answer == Answer::YES ? Answer::NO : Answer::YES;
+    Globals.setPictureJudged(_answer == Answer::YES);
+    refreshMenu();
+    return nullptr;
   }
 
   // Briefly activate test signal for video operations
@@ -126,6 +142,9 @@ Screen* VideoTestScreensMenu::_getSelectedMenuItemScreen(int index) {
 const __FlashStringHelper* VideoTestScreensMenu::_getMenuItemConfigValueF(uint8_t index) {
   if (index == _currentTestScreen) {
     return F("<");  // the pattern on the Model I's screen now
+  }
+  if (index == ITEM_LOOKS_RIGHT) {
+    return _answer == Answer::YES ? F("Yes") : _answer == Answer::NO ? F("No") : F("-");
   }
   return nullptr;  // No config value for other indices
 }

@@ -172,7 +172,8 @@ is kept.
 | Not tested, partly tested | Faults of it that a test would see have not been asked about yet |
 | Tested good | Every fault of it that a test would see is ruled out |
 | Seen working | Out of the tests' reach, and the machine ran its ROM, which it cannot do without them: the Z80, its crystal and clock divider, the gates around it. Not tested - seen |
-| Out of reach | Nothing the harness does passes through it: the Z80 and its buffers, the video timing, the power supply |
+| By eye | Out of the tests' reach, and you found the picture right on Video > Test Screens: the video counters and sync, the character generator, the shift registers, the mixer. Your judgement, not a test |
+| Out of reach | Nothing the harness does passes through it, and nothing else has been seen of it: the power supply, the cassette input, and the two groups above until there is something to go by |
 
 How it decides is not a judgement. A model of the board, made from its schematic, was given
 every fault it can hold - each pin of each chip held low, held high or open, each chip
@@ -336,6 +337,11 @@ Needs the Model I's cassette cable connected to the shield.
   white, black, all `@`. The harness says what the monitor should show; you compare. This
   is the only way to check the character generator and the video output, which the harness
   cannot read.
+  The last row, **Looks right?**, is a question for you: with a pattern on the monitor,
+  SELECT answers Yes, and again No. Yes is the one piece of evidence there is for the
+  video chain - counters, sync, character generator, mixer - and puts its parts into the
+  parts ledger as *by eye* ([Diagnosis](#diagnosis)). Look at All Characters and Frame
+  before you say so.
 
 ## Keyboard
 
