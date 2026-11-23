@@ -1,0 +1,850 @@
+#ifndef BOARD_SIM_H
+#define BOARD_SIM_H
+
+// A logic-level model of one or more boards, built from the tables that
+// scripts/boardsim/gen_board.py writes from KiCad netlists.
+//
+// What it is. Every net of the board with whatever drives it, and every
+// simulated part broken into elements: one gate, one buffer channel, one
+// flip-flop, one memory chip. Setting a level from outside (a connector pin)
+// lets the change run through the elements until nothing changes any more.
+// There is no time in it: an element answers at once, and what is seen after
+// settle() is the state the real board would reach.
+//
+// What it is for. The firmware's logic is run against it on the PC, with and
+// without faults, and the simulated bench connects the firmware image's pins
+// to it. A fault is put on a pin, a net or a part - never on "what the test
+// would see" - so what a test makes of a fault is found out, not assumed.
+//
+// What it does not know. Voltages, currents, delays and anything analogue. A
+// net that nothing drives is "floating"; an input on it sees HIGH, as a TTL
+// input does. Two outputs at opposite levels are counted as a contention and
+// the net reads LOW.
+//
+// No Arduino dependency. C++11.
+
+#include <stddef.h>
+#include <stdint.h>
+#include <string.h>
+
+#include <vector>
+
+#include "BoardDef.h"
+#include "MemoryChips.h"
+
+namespace BoardSim {
+
+class Board {
+ public:
+  Board()
+      : powered_(false), unstable_(false), unstableAt_(NO_PART), contentions_(0), evaluations_(0) {
+    netName_.push_back("");
+    netFlags_.push_back(NET_PLAIN);
+  }
+
+  // ---------------------------------------------------------------------
+  // Putting the model together. All of it before powerUp().
+  // ---------------------------------------------------------------------
+
+  // Adds a board and returns its number, for the lookups below.
+  uint8_t add(const BoardDef& def) {
+    const uint8_t board = (uint8_t)defs_.size();
+    defs_.push_back(&def);
+    netBase_.push_back((uint16_t)(netName_.size() - 1));
+    partBase_.push_back((uint16_t)partDef_.size());
+    for (size_t i = 1; i < def.netCount; i++) {
+      netName_.push_back(def.nets[i].name);
+      netFlags_.push_back(def.nets[i].flags);
+    }
+    for (size_t i = 0; i < def.partCount; i++) {
+      partDef_.push_back(&def.parts[i]);
+      partRemoved_.push_back(false);
+    }
+    for (size_t i = 0; i < def.elementCount; i++) {
+      const ElementDef& source = def.elements[i];
+      Element element;
+      element.kind = source.kind;
+      element.flags = source.flags;
+      element.param = source.param;
+      element.part = (uint16_t)(partBase_[board] + source.part);
+      element.firstSlot = (uint32_t)slots_.size();
+      element.pinCount = source.pinCount;
+      element.state = newState_(source.kind);
+      for (uint8_t p = 0; p < source.pinCount; p++) {
+        const PinDef& pin = def.pins[source.firstPin + p];
+        Slot slot;
+        slot.net = globalNet_(board, pin.net);
+        slot.pin = pin.number;
+        slot.drive = LZ;
+        slot.fault = PinFault::NONE;
+        slots_.push_back(slot);
+      }
+      elements_.push_back(element);
+    }
+    for (size_t i = 0; i < def.linkCount; i++) {
+      Link link;
+      link.a = globalNet_(board, def.links[i].a);
+      link.b = globalNet_(board, def.links[i].b);
+      link.part = (uint16_t)(partBase_[board] + def.links[i].part);
+      link.pair = def.links[i].pair;
+      link.closed = def.links[i].closed;
+      links_.push_back(link);
+    }
+    return board;
+  }
+
+  // Joins two connectors pin for pin, as a cable does.
+  void join(uint8_t boardA, const char* connectorA, uint8_t boardB, const char* connectorB) {
+    const ConnectorDef* a = connector_(boardA, connectorA);
+    const ConnectorDef* b = connector_(boardB, connectorB);
+    if (a == nullptr || b == nullptr) {
+      return;
+    }
+    const uint8_t pins = a->pinCount < b->pinCount ? a->pinCount : b->pinCount;
+    for (uint8_t pin = 1; pin <= pins; pin++) {
+      Link link;
+      link.a = globalNet_(boardA, a->nets[pin]);
+      link.b = globalNet_(boardB, b->nets[pin]);
+      link.part = NO_PART;
+      link.pair = 0;
+      link.closed = true;
+      if (link.a != 0 && link.b != 0) {
+        links_.push_back(link);
+      }
+    }
+  }
+
+  // Everything is in place: work out the nets and let the board settle.
+  void powerUp() {
+    powered_ = true;
+    rebuild_();
+  }
+
+  // ---------------------------------------------------------------------
+  // Finding things. 0 (a net) or -1 (a part) when there is no such thing.
+  // ---------------------------------------------------------------------
+
+  // A net by its name in the netlist, with or without its sheet path.
+  uint16_t net(const char* name, uint8_t board = 0) const {
+    const uint16_t first = (uint16_t)(netBase_[board] + 1);
+    const uint16_t last = (uint16_t)(netBase_[board] + defs_[board]->netCount - 1);
+    for (uint16_t n = first; n <= last; n++) {
+      const char* full = netName_[n];
+      const char* slash = strrchr(full, '/');
+      if (strcmp(full, name) == 0 || (slash != nullptr && strcmp(slash + 1, name) == 0)) {
+        return n;
+      }
+    }
+    return 0;
+  }
+
+  int part(const char* ref, uint8_t board = 0) const {
+    for (size_t i = 0; i < defs_[board]->partCount; i++) {
+      if (strcmp(defs_[board]->parts[i].ref, ref) == 0) {
+        return (int)(partBase_[board] + i);
+      }
+    }
+    return -1;
+  }
+
+  // The net on a connector's pin.
+  uint16_t connectorNet(uint8_t board, const char* connector, uint8_t pin) const {
+    const ConnectorDef* found = connector_(board, connector);
+    return (found != nullptr && pin >= 1 && pin <= found->pinCount)
+               ? globalNet_(board, found->nets[pin])
+               : (uint16_t)0;
+  }
+
+  const char* netName(uint16_t net) const {
+    return netName_[net];
+  }
+  const PartDef& partDef(int part) const {
+    return *partDef_[(size_t)part];
+  }
+  size_t partCount() const {
+    return partDef_.size();
+  }
+  size_t netCount() const {
+    return netName_.size();
+  }
+
+  // ---------------------------------------------------------------------
+  // Driving and reading from outside: a connector pin's other end.
+  // ---------------------------------------------------------------------
+
+  // Something outside the board that can drive a net. Returns its handle.
+  uint16_t addDriver(uint16_t net) {
+    Driver driver;
+    driver.net = net;
+    driver.strong = LZ;
+    driver.pullUp = false;
+    drivers_.push_back(driver);
+    return (uint16_t)(drivers_.size() - 1);
+  }
+
+  // L0 or L1 drives the net; LZ lets go, with a weak pull-up or without.
+  // The board settles before this returns.
+  void drive(uint16_t handle, Level strong, bool pullUp = false) {
+    Driver& driver = drivers_[handle];
+    if (driver.strong == strong && driver.pullUp == pullUp) {
+      return;
+    }
+    if (!powered_) {
+      driver.strong = strong;
+      driver.pullUp = pullUp;
+      return;
+    }
+    const uint16_t group = group_[driver.net];
+    count_(group, driver.strong, -1);
+    weakUp_[group] = (uint16_t)(weakUp_[group] - (driver.pullUp ? 1 : 0));
+    driver.strong = strong;
+    driver.pullUp = pullUp;
+    count_(group, driver.strong, +1);
+    weakUp_[group] = (uint16_t)(weakUp_[group] + (driver.pullUp ? 1 : 0));
+    refresh_(group);
+    settle_();
+  }
+
+  // The level of a net: L0, L1, or LZ when nothing drives or pulls it.
+  Level level(uint16_t net) const {
+    return (Level)level_[group_[net]];
+  }
+
+  // Whether two outputs drive the net against each other right now.
+  bool contends(uint16_t net) const {
+    const uint16_t group = group_[net];
+    return strong0_[group] > 0 && strong1_[group] > 0;
+  }
+
+  // ---------------------------------------------------------------------
+  // What is in the parts, and how the board is set up.
+  // ---------------------------------------------------------------------
+
+  // The contents of a ROM. Without contents the socket is empty.
+  void setRom(int part, const uint8_t* data, uint32_t size) {
+    for (size_t e = 0; e < elements_.size(); e++) {
+      if (elements_[e].kind == Kind::ROM && elements_[e].part == part) {
+        roms_[elements_[e].state].data = data;
+        roms_[elements_[e].state].size = size;
+        enqueue_((uint32_t)e);
+      }
+    }
+    if (powered_) {
+      settle_();
+    }
+  }
+
+  // Opens or closes a link of a part: a strap pair by its lower pin number,
+  // or a switch (pair 0).
+  void setLink(int part, uint8_t pair, bool closed) {
+    for (size_t i = 0; i < links_.size(); i++) {
+      if (links_[i].part == part && links_[i].pair == pair) {
+        links_[i].closed = closed;
+      }
+    }
+    if (powered_) {
+      rebuild_();
+    }
+  }
+
+  // ---------------------------------------------------------------------
+  // Faults.
+  // ---------------------------------------------------------------------
+
+  // A fault on every element pin that is this pin of this part.
+  void faultPin(int part, uint8_t pin, PinFault fault) {
+    for (size_t e = 0; e < elements_.size(); e++) {
+      if (elements_[e].part != part) {
+        continue;
+      }
+      for (uint8_t p = 0; p < elements_[e].pinCount; p++) {
+        Slot& slot = slots_[elements_[e].firstSlot + p];
+        if (slot.pin == pin) {
+          slot.fault = fault;
+        }
+      }
+    }
+    rebuildIfPowered_();
+  }
+
+  // A net shorted to ground (L0) or to +5 V (L1); LZ takes the short away.
+  void stickNet(uint16_t net, Level level) {
+    if (netStuck_.size() < netName_.size()) {
+      netStuck_.resize(netName_.size(), (uint8_t)LZ);
+    }
+    netStuck_[net] = level;
+    rebuildIfPowered_();
+  }
+
+  // Two nets shorted to each other.
+  void bridge(uint16_t netA, uint16_t netB) {
+    Link link;
+    link.a = netA;
+    link.b = netB;
+    link.part = NO_PART;
+    link.pair = BRIDGE;
+    link.closed = true;
+    links_.push_back(link);
+    rebuildIfPowered_();
+  }
+
+  // A part that is not there, or dead: none of its outputs drives.
+  void removePart(int part) {
+    partRemoved_[(size_t)part] = true;
+    rebuildIfPowered_();
+  }
+
+  // The board as it was built: no pin, net or part fault, no bridge.
+  void clearFaults() {
+    for (size_t i = 0; i < slots_.size(); i++) {
+      slots_[i].fault = PinFault::NONE;
+    }
+    netStuck_.assign(netName_.size(), (uint8_t)LZ);
+    partRemoved_.assign(partRemoved_.size(), false);
+    for (size_t i = links_.size(); i > 0; i--) {
+      if (links_[i - 1].pair == BRIDGE && links_[i - 1].part == NO_PART) {
+        links_.erase(links_.begin() + (long)(i - 1));
+      }
+    }
+    rebuildIfPowered_();
+  }
+
+  // ---------------------------------------------------------------------
+  // What the model noticed.
+  // ---------------------------------------------------------------------
+
+  // How often a net was found driven both ways since the last reset.
+  uint32_t contentions() const {
+    return contentions_;
+  }
+  void resetContentions() {
+    contentions_ = 0;
+  }
+  // The elements never came to rest (a loop that oscillates), and the part
+  // that was being worked out when the model gave up.
+  bool unstable() const {
+    return unstable_;
+  }
+  const char* unstableAt() const {
+    return unstableAt_ == NO_PART ? "" : partDef_[unstableAt_]->ref;
+  }
+
+ private:
+  static const uint16_t NO_PART = 0xFFFF;
+  static const uint8_t BRIDGE = 0xFF;
+  static const uint32_t MAX_EVALUATIONS = 200000;
+
+  struct Slot {
+    uint16_t net;
+    uint8_t pin;
+    uint8_t drive;  // what the element puts out here; LZ on inputs
+    PinFault fault;
+  };
+  struct Element {
+    Kind kind;
+    uint8_t flags;
+    uint8_t param;
+    uint16_t part;
+    uint32_t firstSlot;
+    uint8_t pinCount;
+    uint32_t state;  // index into the state list of its kind
+  };
+  struct Link {
+    uint16_t a;
+    uint16_t b;
+    uint16_t part;
+    uint8_t pair;
+    bool closed;
+  };
+  struct Driver {
+    uint16_t net;
+    uint8_t strong;
+    bool pullUp;
+  };
+  struct DffState {
+    uint8_t q;
+    uint8_t lastClock;
+  };
+  struct RomState {
+    const uint8_t* data;
+    uint32_t size;
+  };
+
+  // -- construction helpers ---------------------------------------------
+
+  uint16_t globalNet_(uint8_t board, uint16_t local) const {
+    return local == 0 ? (uint16_t)0 : (uint16_t)(netBase_[board] + local);
+  }
+
+  const ConnectorDef* connector_(uint8_t board, const char* ref) const {
+    for (size_t i = 0; i < defs_[board]->connectorCount; i++) {
+      if (strcmp(defs_[board]->connectors[i].ref, ref) == 0) {
+        return &defs_[board]->connectors[i];
+      }
+    }
+    return nullptr;
+  }
+
+  uint32_t newState_(Kind kind) {
+    switch (kind) {
+      case Kind::DFF: {
+        DffState state = {0, 1};
+        dffs_.push_back(state);
+        return (uint32_t)(dffs_.size() - 1);
+      }
+      case Kind::RAM1: {
+        ram1s_.push_back(StaticRam2102());
+        ram1s_.back().powerUp((uint32_t)ram1s_.size());
+        return (uint32_t)(ram1s_.size() - 1);
+      }
+      case Kind::DRAM: {
+        drams_.push_back(DynamicRam4116());
+        drams_.back().powerUp((uint32_t)(drams_.size() + 100));
+        return (uint32_t)(drams_.size() - 1);
+      }
+      case Kind::ROM: {
+        RomState state = {nullptr, 0};
+        roms_.push_back(state);
+        return (uint32_t)(roms_.size() - 1);
+      }
+      default:
+        return 0;
+    }
+  }
+
+  static uint8_t outputCount_(Kind kind) {
+    switch (kind) {
+      case Kind::DEC4:
+        return 4;
+      case Kind::DFF:
+        return 2;
+      case Kind::ROM:
+        return 8;
+      default:
+        return 1;
+    }
+  }
+
+  // Elements with a memory are looked at only once the gates have settled,
+  // so that a glitch on the way there is not taken for a clock edge.
+  static bool isSequential_(Kind kind) {
+    return kind == Kind::DFF || kind == Kind::RAM1 || kind == Kind::DRAM;
+  }
+
+  // -- nets ---------------------------------------------------------------
+
+  uint16_t find_(uint16_t net) {
+    while (group_[net] != net) {
+      group_[net] = group_[group_[net]];
+      net = group_[net];
+    }
+    return net;
+  }
+
+  void rebuildIfPowered_() {
+    if (powered_) {
+      rebuild_();
+    }
+  }
+
+  void count_(uint16_t group, uint8_t level, int delta) {
+    if (level == L0) {
+      strong0_[group] = (uint16_t)(strong0_[group] + delta);
+    } else if (level == L1) {
+      strong1_[group] = (uint16_t)(strong1_[group] + delta);
+    }
+  }
+
+  Level effective_(const Slot& slot, uint16_t part) const {
+    if (partRemoved_[part]) {
+      return LZ;
+    }
+    switch (slot.fault) {
+      case PinFault::STUCK_LOW:
+        return L0;
+      case PinFault::STUCK_HIGH:
+        return L1;
+      case PinFault::OPEN:
+        return LZ;
+      default:
+        return (Level)slot.drive;
+    }
+  }
+
+  // Works out which nets are one, who drives each, and who listens to each;
+  // then lets everything settle from scratch.
+  void rebuild_() {
+    const size_t nets = netName_.size();
+    netStuck_.resize(nets, (uint8_t)LZ);
+    group_.resize(nets);
+    for (size_t n = 0; n < nets; n++) {
+      group_[n] = (uint16_t)n;
+    }
+    for (size_t i = 0; i < links_.size(); i++) {
+      if (links_[i].closed && links_[i].a != 0 && links_[i].b != 0) {
+        const uint16_t a = find_(links_[i].a);
+        const uint16_t b = find_(links_[i].b);
+        if (a != b) {
+          group_[b] = a;
+        }
+      }
+    }
+    for (size_t n = 0; n < nets; n++) {
+      group_[n] = find_((uint16_t)n);
+    }
+
+    strong0_.assign(nets, 0);
+    strong1_.assign(nets, 0);
+    weakUp_.assign(nets, 0);
+    weakDown_.assign(nets, 0);
+    level_.assign(nets, (uint8_t)LZ);
+    fanout_.assign(nets, std::vector<uint32_t>());
+
+    for (size_t n = 1; n < nets; n++) {
+      const uint16_t group = group_[n];
+      const uint8_t flags = netFlags_[n];
+      if (flags & NET_LOW) {
+        strong0_[group]++;
+      }
+      if (flags & NET_HIGH) {
+        strong1_[group]++;
+      }
+      if (flags & NET_PULL_UP) {
+        weakUp_[group]++;
+      }
+      if (flags & NET_PULL_DOWN) {
+        weakDown_[group]++;
+      }
+      count_(group, netStuck_[n], +1);
+    }
+    for (size_t d = 0; d < drivers_.size(); d++) {
+      const uint16_t group = group_[drivers_[d].net];
+      count_(group, drivers_[d].strong, +1);
+      if (drivers_[d].pullUp) {
+        weakUp_[group]++;
+      }
+    }
+    for (size_t e = 0; e < elements_.size(); e++) {
+      const Element& element = elements_[e];
+      const uint8_t inputs = (uint8_t)(element.pinCount - outputCount_(element.kind));
+      for (uint8_t p = 0; p < element.pinCount; p++) {
+        const Slot& slot = slots_[element.firstSlot + p];
+        if (slot.net == 0) {
+          continue;
+        }
+        const uint16_t group = group_[slot.net];
+        if (p < inputs) {
+          std::vector<uint32_t>& listeners = fanout_[group];
+          if (listeners.empty() || listeners.back() != e) {
+            listeners.push_back((uint32_t)e);
+          }
+        } else {
+          count_(group, effective_(slot, element.part), +1);
+        }
+      }
+    }
+    for (size_t n = 1; n < nets; n++) {
+      if (group_[n] == n) {
+        level_[n] = resolve_((uint16_t)n);
+      }
+    }
+    queued_.assign(elements_.size(), false);
+    combQueue_.clear();
+    seqQueue_.clear();
+    for (size_t e = 0; e < elements_.size(); e++) {
+      enqueue_((uint32_t)e);
+    }
+    settle_();
+  }
+
+  uint8_t resolve_(uint16_t group) {
+    if (strong0_[group] > 0) {
+      if (strong1_[group] > 0) {
+        contentions_++;
+      }
+      return L0;
+    }
+    if (strong1_[group] > 0) {
+      return L1;
+    }
+    if (weakUp_[group] > 0) {
+      return L1;
+    }
+    if (weakDown_[group] > 0) {
+      return L0;
+    }
+    return LZ;
+  }
+
+  // The group's level may have changed: if it has, whoever listens is due.
+  void refresh_(uint16_t group) {
+    const uint8_t now = resolve_(group);
+    if (now == level_[group]) {
+      return;
+    }
+    level_[group] = now;
+    const std::vector<uint32_t>& listeners = fanout_[group];
+    for (size_t i = 0; i < listeners.size(); i++) {
+      enqueue_(listeners[i]);
+    }
+  }
+
+  void enqueue_(uint32_t element) {
+    if (queued_.size() != elements_.size()) {
+      queued_.assign(elements_.size(), false);
+    }
+    if (queued_[element]) {
+      return;
+    }
+    queued_[element] = true;
+    if (isSequential_(elements_[element].kind)) {
+      seqQueue_.push_back(element);
+    } else {
+      combQueue_.push_back(element);
+    }
+  }
+
+  // -- elements -------------------------------------------------------------
+
+  // What an element sees on one of its inputs: 0 or 1. A floating input, a
+  // pin that is not there and an open pin all read 1.
+  uint8_t in_(const Element& element, uint8_t index) const {
+    const Slot& slot = slots_[element.firstSlot + index];
+    switch (slot.fault) {
+      case PinFault::STUCK_LOW:
+        return 0;
+      case PinFault::STUCK_HIGH:
+      case PinFault::OPEN:
+        return 1;
+      default:
+        break;
+    }
+    if (slot.net == 0) {
+      return 1;
+    }
+    return level_[group_[slot.net]] == L0 ? 0 : 1;
+  }
+
+  void out_(const Element& element, uint8_t index, Level level) {
+    Slot& slot = slots_[element.firstSlot + index];
+    if (slot.drive == level) {
+      return;
+    }
+    const Level before = effective_(slot, element.part);
+    slot.drive = level;
+    const Level after = effective_(slot, element.part);
+    if (slot.net == 0 || before == after) {
+      return;
+    }
+    const uint16_t group = group_[slot.net];
+    count_(group, before, -1);
+    count_(group, after, +1);
+    refresh_(group);
+  }
+
+  uint16_t address_(const Element& element, uint8_t first, uint8_t count) const {
+    uint16_t address = 0;
+    for (uint8_t i = 0; i < count; i++) {
+      address = (uint16_t)(address | (in_(element, (uint8_t)(first + i)) << i));
+    }
+    return address;
+  }
+
+  void evaluateGate_(const Element& element) {
+    const uint8_t inputs = (uint8_t)(element.pinCount - 1);
+    uint8_t all = 1;
+    uint8_t any = 0;
+    for (uint8_t i = 0; i < inputs; i++) {
+      const uint8_t value = in_(element, i);
+      all = (uint8_t)(all & value);
+      any = (uint8_t)(any | value);
+    }
+    uint8_t y = 0;
+    switch (element.kind) {
+      case Kind::AND:
+      case Kind::BUF:
+        y = all;
+        break;
+      case Kind::NAND:
+      case Kind::INV:
+        y = (uint8_t)!all;
+        break;
+      case Kind::OR:
+        y = any;
+        break;
+      default:  // NOR
+        y = (uint8_t)!any;
+        break;
+    }
+    const bool openCollector = (element.flags & OPEN_COLLECTOR) != 0;
+    out_(element, inputs, y ? (openCollector ? LZ : L1) : L0);
+  }
+
+  void evaluateDecoder_(const Element& element) {
+    const bool first = (element.flags & ENABLE1_HIGH) ? in_(element, 2) == 1 : in_(element, 2) == 0;
+    const bool enabled = first && in_(element, 3) == 0;
+    const uint8_t chosen = (uint8_t)(in_(element, 0) | (in_(element, 1) << 1));
+    const Level idle = (element.flags & OPEN_COLLECTOR) ? LZ : L1;
+    for (uint8_t i = 0; i < 4; i++) {
+      out_(element, (uint8_t)(4 + i), (enabled && i == chosen) ? L0 : idle);
+    }
+  }
+
+  void evaluateRom_(const Element& element) {
+    const RomState& rom = roms_[element.state];
+    const uint8_t addressPins = (uint8_t)(element.param & 0x0F);
+    const uint8_t selects = (uint8_t)(element.param >> 4);
+    bool selected = rom.data != nullptr && rom.size > 0;
+    for (uint8_t i = 0; i < selects; i++) {
+      const uint8_t activeLevel = (uint8_t)((element.flags >> i) & 1);
+      selected = selected && in_(element, (uint8_t)(addressPins + i)) == activeLevel;
+    }
+    const uint8_t firstData = (uint8_t)(addressPins + selects);
+    uint8_t value = 0;
+    if (selected) {
+      value = rom.data[address_(element, 0, addressPins) % rom.size];
+    }
+    for (uint8_t i = 0; i < 8; i++) {
+      out_(element, (uint8_t)(firstData + i), selected ? (Level)((value >> i) & 1) : LZ);
+    }
+  }
+
+  void evaluateFlipFlop_(const Element& element) {
+    DffState& state = dffs_[element.state];
+    const uint8_t clock = in_(element, 1);
+    if (in_(element, 3) == 0) {
+      state.q = 0;
+    } else if (in_(element, 2) == 0) {
+      state.q = 1;
+    } else if (clock == 1 && state.lastClock == 0) {
+      state.q = in_(element, 0);
+    }
+    state.lastClock = clock;
+    out_(element, 4, (Level)state.q);
+    out_(element, 5, (Level)!state.q);
+  }
+
+  // The memory chips: what they do is in MemoryChips.h; here their pins are
+  // read and their output is put on its net.
+  void evaluateStaticRam_(const Element& element) {
+    const Level out = ram1s_[element.state].step(address_(element, 0, 10), in_(element, 11) == 0,
+                                                 in_(element, 12) == 0, in_(element, 10));
+    out_(element, 13, out);
+  }
+
+  void evaluateDynamicRam_(const Element& element) {
+    const Level out =
+        drams_[element.state].step((uint8_t)address_(element, 0, 7), in_(element, 8),
+                                   in_(element, 9), in_(element, 10), in_(element, 7));
+    out_(element, 11, out);
+  }
+
+  void evaluate_(uint32_t index) {
+    const Element& element = elements_[index];
+    evaluations_++;
+    switch (element.kind) {
+      case Kind::TRI:
+      case Kind::TRI_INV: {
+        const uint8_t value = (uint8_t)(in_(element, 0) ^ (element.kind == Kind::TRI_INV ? 1 : 0));
+        out_(element, 2, in_(element, 1) == 0 ? (Level)value : LZ);
+        break;
+      }
+      case Kind::MUX2: {
+        const uint8_t value = in_(element, 0) ? in_(element, 3) : in_(element, 2);
+        out_(element, 4, in_(element, 1) == 0 ? (Level)value : L0);
+        break;
+      }
+      case Kind::DEC4:
+        evaluateDecoder_(element);
+        break;
+      case Kind::ROM:
+        evaluateRom_(element);
+        break;
+      case Kind::DFF:
+        evaluateFlipFlop_(element);
+        break;
+      case Kind::RAM1:
+        evaluateStaticRam_(element);
+        break;
+      case Kind::DRAM:
+        evaluateDynamicRam_(element);
+        break;
+      default:
+        evaluateGate_(element);
+        break;
+    }
+  }
+
+  // Gates first, until they are at rest; then the elements with a memory
+  // look at what they see; and again, until nothing is due.
+  void settle_() {
+    evaluations_ = 0;
+    std::vector<uint32_t> due;
+    while (!combQueue_.empty() || !seqQueue_.empty()) {
+      while (!combQueue_.empty()) {
+        const uint32_t element = combQueue_.back();
+        combQueue_.pop_back();
+        queued_[element] = false;
+        evaluate_(element);
+        if (evaluations_ > MAX_EVALUATIONS) {
+          unstable_ = true;
+          unstableAt_ = elements_[element].part;
+          combQueue_.clear();
+          seqQueue_.clear();
+          queued_.assign(elements_.size(), false);
+          return;
+        }
+      }
+      due.swap(seqQueue_);
+      for (size_t i = 0; i < due.size(); i++) {
+        queued_[due[i]] = false;
+      }
+      for (size_t i = 0; i < due.size(); i++) {
+        evaluate_(due[i]);
+      }
+      due.clear();
+    }
+  }
+
+  bool powered_;
+  bool unstable_;
+  uint16_t unstableAt_;
+  uint32_t contentions_;
+  uint32_t evaluations_;
+
+  std::vector<const BoardDef*> defs_;
+  std::vector<uint16_t> netBase_;
+  std::vector<uint16_t> partBase_;
+  std::vector<const char*> netName_;
+  std::vector<uint8_t> netFlags_;
+  std::vector<const PartDef*> partDef_;
+  std::vector<bool> partRemoved_;
+
+  std::vector<Element> elements_;
+  std::vector<Slot> slots_;
+  std::vector<Link> links_;
+  std::vector<Driver> drivers_;
+  std::vector<uint8_t> netStuck_;
+
+  std::vector<DffState> dffs_;
+  std::vector<StaticRam2102> ram1s_;
+  std::vector<DynamicRam4116> drams_;
+  std::vector<RomState> roms_;
+
+  // Per net; only a group's own entry is used.
+  std::vector<uint16_t> group_;
+  std::vector<uint16_t> strong0_;
+  std::vector<uint16_t> strong1_;
+  std::vector<uint16_t> weakUp_;
+  std::vector<uint16_t> weakDown_;
+  std::vector<uint8_t> level_;
+  std::vector<std::vector<uint32_t> > fanout_;
+
+  std::vector<uint32_t> combQueue_;
+  std::vector<uint32_t> seqQueue_;
+  std::vector<bool> queued_;
+};
+
+}  // namespace BoardSim
+
+#endif  // BOARD_SIM_H
