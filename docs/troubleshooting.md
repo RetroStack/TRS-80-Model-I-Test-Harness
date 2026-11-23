@@ -23,6 +23,17 @@ Two questions come before any of the tables:
 | A screen does not open; the log has `UI: out of memory, screen not opened` | The harness ran out of RAM | The current screen stays usable. Report it with the About report |
 | Nothing arrives on the serial port | Wrong speed, wrong port, or another program has the port open | 115200 baud. The first lines after a reset of the Mega start with `Boot:` |
 
+## Target
+
+| You see | Most likely | Do this |
+| --- | --- | --- |
+| "LOOKS LIKE: nothing" with a Model I on the cable | The Model I is off, or the connector is not seated: no ROM, no keyboard port answers | Power and connector. Then Target in the main menu asks again |
+| "LOOKS LIKE: nothing" or "Model I" with an Expansion Interface there | Its clock does not answer: the interface has no power - it has a supply of its own - or the clock is at fault | Check its power. If it has power, say what is there with UP and DOWN, and run Exp Interface > EI Check |
+| "LOOKS LIKE: Model I" with nothing on the cable | On this harness a wire with nothing on it reads high, which is also how a main board with empty ROM sockets reads | Say "nothing" with UP and DOWN. Nothing is wrong |
+| "LOOKS LIKE: EI alone?" and it waits | Only the interface's clock answers. With no Model I the bus check leaves out what a Model I has, so it asks first | Any button, if that is what is there. If a Model I is there too, it is off |
+| "LOOKS LIKE: EI outward?" | The cable is on the outward connector of an Expansion Interface, whose own buffers drive the bus there | Switch off and move the cable to the Model I, or to the interface's own bus connector. Nothing takes the bus while this is the target |
+| "Bus not taken ... outward connector" on every test | Target is set to "EI outward" | Move the cable, then set Target again |
+
 ## Bus Check
 
 | You see | Most likely | Do this |
@@ -47,6 +58,34 @@ Two questions come before any of the tables:
 | "Lowercase Mod: inconclusive" | Video RAM did not read back as either kind of machine does | Run it again. Set Video, Lowercase Mod by hand if you know the machine |
 | "ROM: not recognised" | The ROMs are a version the table does not have, or a ROM or an address line is at fault | ROM, ROM Detection, twice. The same checksums both times are what your ROMs are; the form "ROM set not recognised" takes them |
 | "The ROM read differently than before" | This takeover of the bus, or the one before it, went wrong | Run it again. If it repeats, run Bus Check |
+
+## Diagnosis
+
+| You see | Most likely | Do this |
+| --- | --- | --- |
+| "No table of parts for ..." | The ledger has the parts of a Rev G main board, with an Expansion Interface or without, and of an interface alone | If the machine is a Rev G, set Board Rev. What was recorded is kept. On another board the failures are listed and no part is named |
+| "Nothing answers", then a long list of suspects | The Model I is off or the cable is not seated. Everything fails then, and the list is what could explain everything | Power and connector first. The list means something only if the machine is on |
+| "The Expansion Interface gives no sign of itself" | The interface is not on the cable or has no power | Its own supply, then the cable |
+| Several suspects for one failure | No test can tell them apart: they sit on the same line. [reference/parts-coverage.md](reference/parts-coverage.md) lists which parts go together | Run the test NEXT names; it is chosen to split them. What is left is a choice by socket: the cheapest, or the one that is socketed, first |
+| Undecided parts | They failed together with a suspect - every chip on a data line that something holds low | Mend the suspect first, then run the tests again |
+| "Failed, and no part explains it" | No single fault of the model fits: two faults at once, or one the model does not hold - a bridge between two lines, a wrong part, a clock at the wrong rate | Start from the failure itself, with the schematic |
+| "Comes and goes" | The same question has passed once and failed once: a takeover that went wrong, or a fault that is not always there | Run the test again. If it keeps changing, think of heat and of contacts |
+| Parts stay "seen working" or "by eye" at 0 | The machine was not at its prompt when the harness started; nobody answered "Looks right?" on the test screens | Let the Model I reach its prompt, then restart the harness. Video > Test Screens > Looks right? |
+| The ledger describes another machine | It keeps what the tests recorded until it is told otherwise | LEFT on the Diagnosis screen forgets it. Changing Target does too |
+
+## Expansion Interface
+
+| You see | Most likely | Do this |
+| --- | --- | --- |
+| EI Check: "Nothing answers" | The interface is not on the cable, or it has no power | It has a supply of its own |
+| The clock's bit fails, `INT*` passes, the count is 40 | The clock runs and asks; its bit does not reach the data bus. The status buffer `Z49` | Diagnosis names it |
+| The bit passes, `INT*` never goes low, "never" | The gate that drives `INT*`, `Z34`, or the line itself | Diagnosis |
+| The bit never comes, "never" | The clock does not run: its crystal, the oscillator, a divider or the latch (`Y1`, `Z19`, `Z22`-`Z24`, `Z26`). Nothing the harness can ask says which | A scope or a logic probe along the chain, from the crystal |
+| "INT* is held" | Something holds `INT*` low. The floppy controller `Z42` asks on the same line, and an interface without one is held | Diagnosis lists what can hold it |
+| A count that is neither 40 nor 0 | The clock runs at another rate: a crystal that is not 4 MHz, a counter of another type. No stuck or open pin does that | Diagnosis names no part. Check `Y1` and the types of `Z22`-`Z24` |
+| "RAM C000: nothing answers" | No memory in the upper bank: an interface with 16K | Not a fault by itself. If chips are fitted there, this is the finding: the bank is not selected, or something all its chips share is at fault. EI RAM tests the bank that answers |
+| EI RAM fails every pass | No memory answered in either bank and the run was started all the same | The interface's power and its RAM chips |
+| Printer 37E8 reads F in its top four bits | No printer is attached | Nothing. It is shown, not judged |
 
 ## RAM tests
 

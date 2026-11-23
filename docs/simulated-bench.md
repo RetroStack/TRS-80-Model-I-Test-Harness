@@ -25,8 +25,8 @@ repository or linked into the firmware.
 
 ```sh
 pio run -e mega2560          # the image
-sh sim/run.sh short          # the short set, about four minutes
-sh sim/run.sh                # everything, about a quarter of an hour
+sh sim/run.sh short          # the short set, about five minutes
+sh sim/run.sh                # everything, a good half hour
 sh sim/run.sh -v -l sim/scenarios/short/keyboard.scn
 ```
 
@@ -106,6 +106,8 @@ Measured in simulation, each for the first time:
 | Longest gap between two cycles of a DRAM row, bus held, over 10.4 million refresh cycles | **1.65 ms** (the limit is 2 ms; the firmware's calculated figure for `OCR2A = 200` is 1.61 ms) |
 | The whole DRAM suite on 16K | 102 s with the bus held throughout, no error |
 | `INT*` driven high against an Expansion Interface that is asking, between the library's `begin()` and the firmware's release | 8.0 us, twice per start |
+| A Rev A main board and the harness driving `RAS*`, `CAS*` and `MUX` against each other, over `long/boot-reva`: a start, hardware detection and a second bus check | 0.28 s in all; on `RAS*` alone 59,828 times ([constraints.md](constraints.md), section 19) |
+| The Expansion Interface's clock, counted on `INT*` by EI Check for one second of the Mega's | 39 or 40, by where in a period the second begins |
 | Main menu drawn (480x320 ST7796) | 1.1 s |
 | One row down in a menu | 0.5 s |
 | The introduction of a RAM test drawn | 2.3 s |
@@ -113,12 +115,25 @@ Measured in simulation, each for the first time:
 The firmware does not look at its buttons while it draws. A press that begins and ends inside
 those times is lost, on the bench and on the device.
 
-Two defects of the firmware, each found by a scenario and fixed with it:
+Three defects of the firmware, each found by a scenario and fixed with it:
 
 | Scenario | What the firmware did |
 | --- | --- |
 | `short/dram-z19-output-stuck` | With one bit of the first DRAM block wrong, hardware detection said "no DRAM answered - check Model I power and connector". It now says that memory answers and which bits are wrong |
 | `long/ei-dram-chip-removed` | A RAM test over more than one bank logged its verdict, and set the LED, only after the operator had paged through the summary. Both now come first |
+| `long/boot-reva` | On a Rev A board the bus check reported the three lines that board holds by design as stuck, also with Board Rev set to Rev A. They are now shown as held by the board and not counted |
+
+And what the bench found out about the models' and the harness's own assumptions:
+
+- **An undriven line keeps its charge.** Asking "is this line driven" with the pull-ups off
+  read 1 on a bare cable where an open wire reads high. The firmware now discharges the
+  lines first (`pull()`), and the bench has the step `float high` to ask the question.
+- **The monitors were one write late.** The simulator announces a port write before it
+  stores it; a fight that lasted exactly one write was missed until the monitors took the
+  value in flight. The figures in the table above are from after that.
+- **Target cannot know an Expansion Interface whose clock's bit is dead.** Two of the four
+  fault scenarios of the interface start with "nothing" proposed and the operator saying
+  what is there.
 
 ## What it cannot show
 

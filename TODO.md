@@ -23,6 +23,16 @@ what the serial tool this firmware replaced could do that it cannot yet.
 - [x] Cassette: motor relay toggle, song player
 - [x] Signal generator (drive any bus signal) and oscilloscope (watch them)
 - [x] Buttons, status LED and display through the library; no separate LCD code
+- [x] What is on the cable (Target): a Model I, one with an Expansion Interface, an
+      interface alone, nothing - proposed at the start, changed by the operator
+- [x] The parts ledger (Diagnosis): every test leaves what it found, and a table computed
+      from the board's netlist says which parts that clears and which it suspects. Rev G,
+      with an Expansion Interface or without, and an Expansion Interface alone
+- [x] Expansion Interface: its clock, its interrupt line and its RAM (EI Check, EI RAM),
+      with no write to `37E0`-`37FF`
+- [x] A simulated bench: the firmware image against models of the boards, with the rules of
+      [docs/constraints.md](docs/constraints.md) as assertions
+      ([docs/simulated-bench.md](docs/simulated-bench.md))
 
 ## Unfinished features
 
@@ -47,14 +57,15 @@ Started in the code and not complete. These are to be finished, not removed.
       fault. SYS_RES\* stuck LOW is the reset-button test's finding, which can tell it from
       a button that is held.
 - [ ] **Board revision.** The revision is selected by hand. The RAM suites use it: a Japanese
-      board (TEC) gets its own IC names and has all eight bits of video RAM tested. Open: the
-      bus check names no buffer ICs for a stuck line, for either family. Detecting it is open:
-      nothing on the expansion connector is known to tell the revisions apart. (Hardware
-      detection used to "detect" it by resetting the setting to Unknown; it now leaves the
-      setting alone and shows it as manual.)
+      board (TEC) gets its own IC names and has all eight bits of video RAM tested. HW
+      Detection says which revisions fit what it sees - pin 39, what the board holds under
+      `TEST*`, bit 6 of video RAM - and warns when the setting is not among them; it sets
+      nothing. A stock Rev G and a Rev A are singled out; Rev D and E look the same from the
+      connector. Open: a parts table for the boards other than Rev G (Diagnosis names
+      parts on Rev G only), and the Japanese boards, of which there is no model.
 - [ ] **Joystick input.** Screens handle joystick actions; `setup()` never enables it.
-- [x] **Help.** Main menu > Help: six pages on the buttons, start-up, the tests, the LED,
-      reports and what to do when nothing passes.
+- [x] **Help.** Main menu > Help: eight pages on the buttons, start-up, the tests, the parts
+      ledger, the Expansion Interface, the LED, reports and what to do when nothing passes.
 
 ## Not ported from the serial tool
 
@@ -99,14 +110,35 @@ Designed in `docs/`, with little or no code yet.
       ([docs/architecture/bus-acquisition.md](docs/architecture/bus-acquisition.md))
 - [ ] Harness roles, settings kept in EEPROM, multi-unit coordination
       ([docs/architecture/roles-and-modes.md](docs/architecture/roles-and-modes.md))
-- [ ] Expansion Interface tests: RAM banks, floppy controller, clock, printer, RS-232
-      ([docs/architecture/ei-test-design.md](docs/architecture/ei-test-design.md))
+- [ ] Expansion Interface tests: floppy controller, printer, RS-232, and the registers
+      behind a write to `37E0`-`37FF`
+      ([docs/architecture/ei-test-design.md](docs/architecture/ei-test-design.md)). The
+      clock and the RAM banks are built (Exp Interface in the main menu)
 - [ ] SD card: dumps, result files, logging without a PC
 - [ ] Program injection from SD ([docs/spikes/program-injection.md](docs/spikes/program-injection.md))
 - [ ] Whether the TEST\* takeover flaw can be worked around in software
       ([docs/spikes/reliable-bus-takeover.md](docs/spikes/reliable-bus-takeover.md))
 
 ## To check on real hardware
+
+What 1.2.0 added has run against models of the boards only. Before any of it is relied on:
+
+- [ ] Before the cable goes onto an Expansion Interface for the first time: with a meter,
+      that each signal arrives at the pin the netlist gives (1 `RAS*`, 23 `TEST*`, ground
+      on 8, 29 and 37, nothing on 39), and that the interface has its own power. Never its
+      outward connector.
+- [ ] Target on the four things it can find: a Model I, one with an interface, an interface
+      alone, the bare cable - and what an open wire reads on the harness, which decides
+      whether the bare cable is called "nothing" or a Model I.
+- [ ] Pin 39 (Mega pin 17) on a Rev G and on an older board, powered and off.
+- [ ] Whether the Mega samples a Z80 read cycle fast enough to hear the ROM's keyboard scan
+      (Bus Check), and whether the ROM's prompt is still in video RAM when HW Detection
+      looks for it, after the bus check has driven every line.
+- [ ] EI Check on a powered interface: the count of 40, `INT*` with the Mega's pull-up, and
+      the two banks of RAM.
+- [ ] A Rev A board: that it holds `RAS*` and `CAS*` high and `MUX` low under `TEST*`, as
+      its netlist says, and what its memory does while the harness drives against that.
+- [ ] One part with a known fault, to see the ledger name it.
 
 - [ ] The earlier tool showed the bottom of the first column blank after going from the main
       menu to the ROM menu. Not seen since the move to the library's menu screens; re-test

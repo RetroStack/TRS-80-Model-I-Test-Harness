@@ -31,6 +31,24 @@ first act will produce roughly 300,000 errors and tell you nothing.
 The framework has no notion of "stop the run because a prerequisite failed"
 ([test-framework.md](test-framework.md)). This is the use case that justifies adding one.
 
+**What is built (1.2.0).** Of the steps above: 3, the presence probe, as the clock's bit in
+the Target step; the read side of 4; 6, as fifteen cells of each bank in EI Check; 8 as
+EI RAM, on the banks where memory answers - and with it 7, where both answer and are
+tested as one range; and 10. Rules in `EiChecks.h`, screens under `screens/expansion/`,
+what the operator sees in [../user-guide.md](../user-guide.md#exp-interface). Nothing built
+writes to `37E0`-`37FF`, so all of step 9 is open; so are step 5's two write orders. Steps
+1 and 2 are still the operator's. It has run against a model of the interface generated
+from its netlist, and against no interface.
+
+Two things came out differently from what this document expected:
+
+- **The measured rate does not name a failing stage.** On the model no stuck or open pin
+  of a divider gives another ratio: a divider runs or it stops, and a clock that has
+  stopped reads the same from the connector wherever in the chain it stopped. A count that
+  is neither 40 nor 0 is a wrong crystal or a counter of another type.
+- **The primed differential read is `pull()`**, and it has to discharge the lines as well
+  as switch the pull-ups: [../constraints.md](../constraints.md), section 20.
+
 ## The primitive everything depends on: a primed differential read
 
 Most EI registers drive only **some** data lines - 0x37E0 drives only D7 and D6, 0x37E8 only

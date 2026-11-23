@@ -34,8 +34,8 @@ exists**, so this is mostly a re-shaping rather than a rewrite.
 
 ### Descriptor table
 
-The registry lives in PROGMEM - flash is comfortable, SRAM is not (the figures are in
-[../README.md](../README.md#build-footprint)).
+The registry lives in PROGMEM - flash has more room than SRAM, though since 1.2.0 not much
+of either (the figures are in [../README.md](../README.md#build-footprint)).
 
 ```cpp
 typedef TestResultRecord (*TestBodyFn)(Print& out);

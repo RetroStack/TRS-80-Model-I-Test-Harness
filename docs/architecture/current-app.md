@@ -63,6 +63,9 @@ with the takeover, and releases exactly once.
 | --- | --- | --- | --- |
 | `DiagnosticConsole` | For its bus checks, a few seconds; drives `TEST*` itself, the library is stopped (`enterLowLevelMode()`) | **Off** | Drives each line briefly; writes no memory. Memory is lost for lack of refresh |
 | `HardwareDetectionConsole` | Once, for all probes | On | Writes probe bytes to two cells of video RAM and into each DRAM block it tests, and puts back what was there; reads the ROM |
+| `target/TargetConsole` | Once, for three reads; not at all when it hears the outward connector of an Expansion Interface | On | Reads only: the ROM's place, the keyboard port, `37E0` (which answers the interface's clock) |
+| `expansion/EiCheckConsole` | Once, about two seconds | On | Reads `37E0`-`37FF`; writes fifteen cells of each bank of the interface's RAM that answers and puts them back. No write to `37E0`-`37FF` |
+| `expansion/EiRamTestSuiteConsole` | Briefly for its introduction (two cells per bank, put back), then for the whole run | On | Overwrites `8000`-`FFFF`, or the bank of it that answers |
 | `MemoryViewerConsole` | Per page shown, and once for a dump | On | Reads only |
 | `DRAMTestSuiteConsole`, `VRAMTestSuiteConsole` | For the whole run, minutes | On | Overwrites its range many times |
 | `ROMDetectionConsole`, `ROMDumpConsole` | Once | On | Reads only |
@@ -88,10 +91,16 @@ running machine before it starts (`Presence.h`).
 ## Where state lives
 
 `Globals` (`globals.h`) is the one object that outlives screens: the library objects
-(`logger`, `cassette`, `keyboard`, `rom`, `video`), the settings (board revision, lower-case
-modification, DRAM size set and detected, the video settings last written), the row each
-menu was left on, and one `TestOutcome` per test area for the menus and the report.
+(`logger`, `cassette`, `keyboard`, `rom`, `video`), the settings (board revision, what is on
+the cable, lower-case modification, DRAM size set and detected, the video settings last
+written), the row each menu was left on, one `TestOutcome` per test area for the menus and
+the report, and the evidence for the parts ledger: which probes have passed and which have
+failed, a bit each (`Diagnosis::Evidence`). Every test that judges something records it
+there; changing the target forgets it, and so does LEFT on the Diagnosis screen.
 Nothing is written to EEPROM: a power cycle of the harness starts from the defaults.
+
+One setting stops the bus being taken at all: with the target "EI outward", `BusScope`
+refuses, and so do the two paths that work on the pins directly.
 
 Build options are macros in `config.h`, all starting with `HARNESS_`.
 
@@ -115,15 +124,35 @@ without an Arduino dependency, which the host tests compile as it is:
 | `MirrorView.h` | Scrolling, bars and 32-character columns of the mirror | Screen mirror |
 | `SignalRules.h` | Which signal combinations need confirming, which addresses the counter skips | Signal generator |
 | `ShieldButtons.h` | Buttons down and seen | Shield test |
+| `Probes.h`, `ProbeEvidence.h` | A probe is one yes or no about the machine. The quick probes, as templates over a bus; what each test's own result is in probes | HW Detection; Bus Check, the RAM suites, ROM detection |
+| `Diagnosis.h`, `FaultDictionary.h`, `LedgerText.h` | Elimination over a fault dictionary: what a pass clears, what a failure suspects, which test to run next. Reading the generated tables. The ledger's words | `Ledger.cpp`, Diagnosis |
+| `SeenWorking.h` | The ROM's prompt in video RAM; its keyboard scan heard on the bus | HW Detection, Bus Check |
+| `Target.h`, `RevisionHints.h` | What is on the cable, from what is heard and read; what the bus check leaves out for it; which board revisions fit what was seen | Target, Bus Check, HW Detection |
+| `EiChecks.h` | The Expansion Interface's clock, its interrupt line and its RAM: what a bus with nothing on it cannot pass | EI Check, EI RAM |
 | `TextWrap.h`, `Timing.h`, `SongTiming.h`, `LogoLayout.h`, `test_types.h` | Word wrap, timers, note lengths, logo scale, `TestOutcome` | Several |
 
 The tests are in `test/test_*`, one folder per header, and run with `pio test -e native`.
 `test/support/` holds a model of the Model I's memory that the RAM and detection tests run
 against; `scripts/emu_facts.py` checks that model's rules against an emulator.
 
+Three things are computed, not written, and each has a check that fails when it is stale
+(`scripts/check.sh`):
+
+| What | From | By | Used by |
+| --- | --- | --- | --- |
+| `test/support/boardsim/boards/Board*.h`: a model of each board, part by part and net by net | The KiCad netlists of the reference (`TRS80_M1_INFO`) | `scripts/boardsim/gen_board.py` | The host tests of the probes, of the elimination and of the interface checks; the dictionaries; the simulated bench |
+| `M1TestHarness/dictionaries/Dictionary*.h` and [../reference/parts-coverage.md](../reference/parts-coverage.md): which probe fails for which fault of which part | The board models, with every fault put onto them and the firmware's own probe code run against each | `scripts/diagnosis/gen_dictionary.py` | `Ledger.cpp` |
+| What the firmware image does on those models, pin by pin | `sim/`: the image in an AVR simulator, the board models on its pins | `sim/run.sh` ([../simulated-bench.md](../simulated-bench.md)) | CI, and whoever changes something that touches the bus |
+
+A dictionary is computed for exactly the boards that are on the cable together: the Rev G
+alone, the Expansion Interface alone, and the two together. They are not combined at run
+time. A fault on an address or select line of one board makes it answer where the other
+board's memory is, so a table computed for one board judges findings from two wrongly.
+
 Shared code that does depend on the Arduino core: `BusScope.h`, `ControlLines.{h,cpp}`,
 `StatusLed.h`, `ConsoleStyle.h`, `Texts.{h,cpp}`, `Buttons.h`, `ScreenFactory.h`,
-`MemoryDump.{h,cpp}`, `AutoForward.h`.
+`MemoryDump.{h,cpp}`, `AutoForward.h`, `Ledger.{h,cpp}` (the ledger read from `Globals` for
+the screen and for the log), `EdgePin39.h` (the one place that names connector pin 39).
 
 ## Two build paths
 
@@ -136,6 +165,6 @@ Arduino path. The consequences for code are in
 ## What is not here
 
 No test registry and no run-all ([test-framework.md](test-framework.md)), no persistence,
-no SD card use, no Expansion Interface tests beyond its RAM
-([ei-test-design.md](ei-test-design.md)), no roles
+no SD card use, no Expansion Interface tests beyond its clock, its interrupt line and its
+RAM ([ei-test-design.md](ei-test-design.md)), no roles
 ([roles-and-modes.md](roles-and-modes.md)). The backlog is [`../../TODO.md`](../../TODO.md).

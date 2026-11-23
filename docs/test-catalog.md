@@ -55,8 +55,16 @@ be the basis for the boundary walk rather than fresh constants.
 > [reference/expansion-interface.md](reference/expansion-interface.md) for the hardware.
 > The table below is the index; the designs are authoritative.
 
-The gap this fills: there is currently **no EI code anywhere in the repository.** Also
-note that `Model1::readIO`/`writeIO` have only ever been exercised on port `0xFF`, through
+**Built in 1.2.0, the first slice:** the presence probe (the clock's bit, in Target), the
+40 Hz rate on `INT*`, the interrupt path, the decode of the `37E0` block as far as reads
+show it, and EI RAM by IC with or without a Model I - `EiChecks.h`, Exp Interface in the
+main menu, [user-guide.md](user-guide.md#exp-interface). Nothing in it writes to
+`37E0`-`37FF`. What a wrong rate says turned out differently from the row below: on the
+netlist's model no stuck or open pin gives a ratio. A divider runs or stops, and the
+stages of a clock that has stopped cannot be told apart from the connector.
+
+Still open: everything behind a write, and everything behind a port. Note that
+`Model1::readIO`/`writeIO` have only ever been exercised on port `0xFF`, through
 the library's `Cassette` class, so the port-access path needs bring-up verification before
 the RS-232 work depends on it. The video menu's 32/64 read-back is the existing path to
 verify it on first.
@@ -187,6 +195,52 @@ is the strongest practical argument for building that first, beyond tidiness.
 
 The self-Vcc check is worth doing early for a different reason: it makes every other
 result more trustworthy by ruling out the harness itself as the fault.
+
+## F. Ideas from 1.2.0
+
+1.2.0 built a model of each board from its netlist, a simulated bench on top of it, the
+fault dictionary and the parts ledger, target detection, revision hints and the first
+slice of the Expansion Interface tests. These came up on the way and were not built,
+ranked by what they would give someone repairing a machine:
+
+| # | Idea | What it gives | Needs | Effort |
+| --- | --- | --- | --- | --- |
+| 1 | Swap and confirm | After a suspect is named: "swap it with its neighbour and run again"; the fault follows the chip or stays with the socket | The ledger | Low |
+| 2 | Capture the harness's own bus cycles with a logic analyser and compare them with the bench's | The first real-hardware check of the bench, with no Model I at risk | A cheap analyser | Low |
+| 3 | The Z80 tests itself | A routine written into RAM and hooked into a vector the ROM calls; the CPU runs an instruction and at-speed memory test and leaves the verdict in RAM. The only test of the Z80 and of real bus timing; checkable on the emulator | The program-injection gates | High |
+| 4 | Soak and repeat | A test looped for hours, failures by time: warm-only and intermittent faults | Counters | Low |
+| 5 | Takeover reliability figure | How often a takeover corrupts on this machine | Bench | Medium |
+| 6 | Guided physical steps | "Unplug the keyboard cable and run Bus Check again" to split the parts on one stuck line | The ledger | Medium |
+| 7 | Repair map on the PC | The board drawn from its KiCad layout, parts coloured by ledger state | The ledger's log lines | Medium |
+| 8 | Settings, evidence and a before/after report in EEPROM | Results survive power-off; proof that a repair worked | - | Medium |
+| 9 | EI drive-select loop, register walk, printer loop-back, RS-232 | More of the Expansion Interface by part; they write `37E0`-`37EF` | A consent step, the bench | Medium |
+| 10 | Virtual tape recorder | Programs played into the cassette input and CSAVE recorded | The cassette tests' limits | High |
+| 11 | True retention test | Refresh paused for growing intervals finds weak DRAM cells | Bench | Medium |
+| 12 | Breadboard target | An EPROM and a static RAM on the connector as a known-good "machine" | Parts | Medium |
+| 13 | Loop-back plug and supply self-check | Shield, cable and the Mega's own voltage ruled out | A plug | Low-medium |
+| 14 | Results to SD; the report as a QR code | A report without a PC | SD, flash | Medium |
+| 15 | Known-good baseline | A healthy machine's signatures stored and compared | EEPROM or SD | Medium |
+| 16 | `WAIT*` round trip | The wait path to the Z80 | A library bug first | Medium |
+| 17 | Run-all with stop on a failed gate | Unattended diagnosis | The test framework | High |
+
+Smaller ones, each an extension of something that is there:
+
+- **"No" on Video > Test Screens > Looks right?** could name the video chain's parts as
+  suspects. Today a "no" only withholds "by eye".
+- **The keyboard tester and the cassette loop** could feed the ledger. They do not: a key
+  is the operator's finger, and the cassette tests are experimental.
+- **Parts tables for Rev A, D and E.** Their models exist and pass the reference checks;
+  each table is about 7 KB of flash and would better be a build option.
+- **The interface's crystal** is listed as out of reach while its clock demonstrably runs
+  at 40 Hz: it is not a part of the model. A fourth kind of evidence would say so.
+- **`INT*` held low on a Model I without an interface** is never recorded as a failure,
+  because the bus check cannot tell it from an interface asking. With Target saying "no
+  interface" it could.
+- **A second sign of an Expansion Interface for Target.** Today it is the clock's bit
+  alone: an interface whose clock has stopped, or whose status buffer does not drive, is
+  proposed as "nothing" and the operator has to say what is there. Memory that answers at
+  `8000` with none at `4000` would be a second sign - at the price of writing two cells
+  before anyone has said what is on the cable.
 
 ## Explicitly excluded
 

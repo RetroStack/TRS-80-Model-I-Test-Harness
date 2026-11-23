@@ -576,4 +576,11 @@ The format is described in [conventions.md](conventions.md), section 3.
   lower show no footer and no notifications. The ST7735 option loses its bottom rows.
 - **Cassette tests and the crosstalk check are experimental** and only in builds that ask
   for them.
-- **One harness, one connector.** It tests through the main unit's expansion connector.
+- **The parts ledger knows three machines:** a Rev G main board, a Rev G with an Expansion
+  Interface, and an Expansion Interface alone. On any other board Diagnosis lists what
+  failed and names no part.
+- **What 1.2.0 added has not met a machine.** The parts ledger, Target, the revision hints
+  and the Expansion Interface checks were run against models of the boards made from their
+  schematics. Where a model is wrong about a board, they are wrong with it.
+- **One harness, one connector.** It tests through the main unit's expansion connector, or,
+  for an Expansion Interface alone, through the interface's own bus connector.

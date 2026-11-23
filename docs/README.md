@@ -73,16 +73,22 @@ to build may depend on an unresolved Spike.** Read it before trusting a document
 Verified against the tree at the time of writing.
 
 **Platform.** Arduino Mega 2560 plus the M1Shield, into the Model I 40-pin expansion
-edge connector. Flash is comfortable; **SRAM is the binding constraint.**
+edge connector. **SRAM is the binding constraint.** Flash has room, but no longer for
+anything: the three fault dictionaries of 1.2.0 are 21 KB of it, and the budget CI holds
+leaves some 12 KB.
 
 ### Build footprint
 
-Measured at commit `def4214` (21 November 2026), default options, ST7796 display:
+Measured at commit `c243239` (23 November 2026), default options, ST7796 display:
 
 | Build | Flash | Static RAM |
 | --- | --- | --- |
-| PlatformIO, `mega2560` | 134,034 B (52.8%) | 2,858 B (34.9%) |
-| Arduino IDE / arduino-cli | 135,010 B (53.2%) | 2,971 B (36.3%) |
+| PlatformIO, `mega2560` | 185,950 B (73.2%) | 3,306 B (40.4%) |
+| Arduino IDE / arduino-cli | 186,922 B (73.6%) | 3,419 B (41.7%) |
+
+The largest of the nine display builds are the two OLED ones: 188,450 B of flash with the
+SSD1306 and 3,607 B of static RAM with the SH1106. The budgets CI holds every build to are
+200,000 B and 4,096 B. 1.1.0 was 134,034 B and 2,858 B.
 
 The percentages are of what the toolchain reports as the maximum: 253,952 bytes of flash
 (the part's 256 KB less the bootloader) and 8,192 bytes of SRAM. Static RAM is `.data` plus
@@ -104,11 +110,20 @@ checksums, identification and dump, a full 64x16 video mirror, video test screen
 keyboard matrix tester, memory viewers with serial dumps, a manual signal generator and an
 oscilloscope, a serial log with a report, a shield test and on-device help.
 
-**What does not exist.** Any cross-subsystem result, any run-all, any port I/O beyond port
-`0xFF` (the library's `Cassette` class reads and writes it through `Model1::readIO`/
-`writeIO` for the video and cassette menus and the song player; no screen calls those two
-directly and no other port has ever been touched), any Expansion Interface support, any SD
-card use, any CAS or CMD parsing, and any FDC code.
+Since 1.2.0 also: a step that says what is on the cable (`Target.h`); a parts ledger that
+puts the results of all tests together and says which parts they clear and which they
+suspect (`Diagnosis.h`, on fault dictionaries computed from models of the boards -
+[reference/parts-coverage.md](reference/parts-coverage.md)); hints at the board revision;
+and the first tests of an Expansion Interface, with a Model I or alone: its clock, its
+interrupt line and its RAM (`EiChecks.h`). All of it has run on the simulated bench
+([simulated-bench.md](simulated-bench.md)) and on no machine.
+
+**What does not exist.** Any run-all, any port I/O beyond port `0xFF` (the library's
+`Cassette` class reads and writes it through `Model1::readIO`/`writeIO` for the video and
+cassette menus and the song player; no screen calls those two directly and no other port
+has ever been touched), anything of the Expansion Interface that is behind a write to
+`37E0`-`37FF` - floppy controller, printer, drive selects - or behind a port, any SD card
+use, any CAS or CMD parsing.
 
 **Experimental code.** Written and tested on the host, but judged against limits that come
 from circuit diagrams. Each is a feature to confirm on a known-good machine, not dead code;

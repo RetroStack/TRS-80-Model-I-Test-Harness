@@ -512,6 +512,22 @@ board, treat harness memory access on Rev A as unverified and potentially harmfu
 buffer and to the Mega's pins. The firmware cannot detect the board revision; the operator's
 revision setting is the only place to act on this.
 
+What the model of the Rev A board, generated from that netlist, adds (1.2.0):
+
+- With `TEST*` held the board holds `RAS*` and `CAS*` high and `MUX` low: the idle levels
+  of a Z80 that is off its bus. The bus check reads exactly that as three stuck lines. With
+  Board Rev set to Rev A it does not count them; with anything else set it says that this
+  is the pattern of a Rev A (`RevisionHints.h`). The pattern is also the one thing on the
+  connector that tells a Rev A from a Rev D or E.
+- On the simulated bench the harness and the board drive those three lines against each
+  other for as long as the bus is held: tens of thousands of fights in one start. That is
+  the hazard above, counted. Nothing in the firmware avoids it; the caution on the Board
+  Rev screen is still all there is.
+- With `MUX` held low by the board, the address multiplexers never switch: a 4116 is given
+  the same address bits as its row and as its column. The model predicts memory that
+  repeats - hardware detection finds 4 KB on its 16 KB board. A DRAM result from a Rev A is
+  not to be trusted until this has been seen on a board.
+
 ## 20. A read where nothing responds echoes the last byte written
 
 US main boards have **no pull-ups on the data bus** (the Japanese boards have a 4.7k pack).
@@ -527,6 +543,25 @@ back from the same address.** An empty socket passes. Write to two addresses wit
 values and read the *first* one back (as `Detection::dramSize()` does with a signature and its complement), or
 write a second, different value elsewhere before reading. For the same reason the checksum of
 an unpopulated ROM range is not a fixed value.
+
+**The same property is how the harness asks whether a line is driven at all** (`pull()` in
+`Probes.h`, 1.2.0): read once with the pull-ups on and once with them off. A bit that reads
+the same both times is driven; one that follows the pull-ups is not. Two things have to
+hold for that:
+
+- Switching the pull-ups off is not enough to read a 0. A line with nothing on it keeps its
+  charge and goes on reading 1. The Mega drives the value onto the lines for two
+  instructions, with interrupts off, and then lets go - a write to the data port with no
+  strobe active, which is no write cycle.
+- It assumes that a line nobody drives follows the Mega's pull-up and its last level. If
+  an open wire reads high whatever the pull-ups do, eight undriven lines look like a board
+  that drives `FF`: an empty ROM socket and a bare cable cannot be told apart then. Not
+  measured yet.
+
+**A register that reads "the right value" therefore proves nothing.** What can be judged on
+such a bus is a bit that changes with time, two cells that return two different bytes, and
+a line that reads the same against both pull-up states. The Expansion Interface checks are
+built on that (`EiChecks.h`).
 
 ## 21. Edge connector pin 39 is not the same on every board
 
@@ -567,6 +602,14 @@ with a faulty line.
 The control strobes `RD*`, `WR*`, `IN*` and `OUT*` are the opposite case: with `TEST*`
 asserted they are not driven and have no pull-up, so the harness must hold them HIGH itself
 whenever they are idle.
+
+**Without a main board the pull-ups are gone** (1.2.0). An Expansion Interface alone on
+the harness's cable has no resistor on `INT*`, `WAIT*` or `TEST*`: the lines read whatever
+they like when nobody holds them. The harness then reads all three with the Mega's own
+pull-ups on (`Target::busCheckPlan`), which next to a main board's 4.7k would do no harm
+either. `INT*` is low there most of the time: the interface's clock asks every 25 ms and
+nobody answers while the bus is held, so a low `INT*` is its normal state and is not kept
+as a finding.
 
 `INT_ACK*` is the one control line on the connector that the main board keeps driving
 whatever `TEST*` says. It is `IORQ*` OR `M1*`, from a gate without an enable (`Z73` pin 3

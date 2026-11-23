@@ -78,13 +78,19 @@ and key the other way round, each line of the connector shorted - and runs every
 eliminates with (`M1TestHarness/dictionaries/`) and `docs/reference/parts-coverage.md`.
 
 ```sh
-python3 scripts/diagnosis/gen_dictionary.py                # write both, half a minute on 8 cores
+python3 scripts/diagnosis/gen_dictionary.py                # write the tables and the document
 python3 scripts/diagnosis/gen_dictionary.py --full-check   # compute again and compare
 ```
+
+Three machines are computed: a Rev G with its keyboard, an Expansion Interface alone on the
+cable, and the two together. With the check of every fault at the end, described below, that
+took about an hour on a busy 16-core machine, most of it for the machine of both boards.
 
 The tables carry a hash of what they are computed from; `scripts/check.sh` fails when a source
 has changed since. `test_fault_dictionary` checks that the tables hang together and hold a few
 things the board model's own tests have established. `test_probes` runs the probes themselves.
+`test_two_boards` is about the table of both boards, and shows why it is a table of its own
+and not the other two side by side.
 
 After writing the tables the script puts every fault back onto the model and takes it through
 the firmware's own elimination (`Diagnosis.h`) with them: the part has to come out as a

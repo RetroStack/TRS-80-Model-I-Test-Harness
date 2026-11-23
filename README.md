@@ -3,12 +3,17 @@
 Firmware for an Arduino Mega 2560 with the RetroStack M1Shield that tests a TRS-80 Model I
 through its expansion connector: it takes over the machine's bus and checks the bus lines,
 the ROMs, the dynamic and video RAM, the keyboard and the video circuit, with the results on
-the shield's display and on the serial port.
+the shield's display and on the serial port. From what the tests find it works out which
+parts are cleared and which are suspect. It can also test an Expansion Interface, with a
+Model I or on its own.
 
-**Status: 1.1.0, in development.** The firmware works on the bench it was written on. It has
+**Status: 1.2.0, in development.** The firmware works on the bench it was written on. It has
 not been tried on every board revision or every display it can be built for, and two of its
-tests are experimental and switched off by default. What changed and when is in
-[CHANGELOG.md](CHANGELOG.md); what is unfinished is in [TODO.md](TODO.md).
+tests are experimental and switched off by default. What is new in 1.2.0 - the parts
+ledger, what is on the cable, the Expansion Interface checks - has been run against models
+of the boards made from their schematics ([docs/simulated-bench.md](docs/simulated-bench.md))
+and on no machine yet. What changed and when is in [CHANGELOG.md](CHANGELOG.md); what is
+unfinished is in [TODO.md](TODO.md).
 
 ## Read this before you connect it
 
@@ -24,6 +29,9 @@ tests are experimental and switched off by default. What changed and when is in
   be harmful; it cannot know all of them.
 - **A Rev A main board** keeps driving three of the lines the harness drives. The firmware
   shows a caution when that revision is selected.
+- **An Expansion Interface has two bus connectors.** The harness goes where the Model I's
+  cable goes, never onto the one on the other side: there the interface drives the bus
+  itself.
 
 The rules behind these, and the rest of what the hardware does not forgive, are in
 [docs/constraints.md](docs/constraints.md).
@@ -104,9 +112,11 @@ arduino-cli compile --fqbn arduino:avr:mega \
 
 ## Using it
 
-Have the Model I switched on when the harness starts. After the logo it checks the bus - it
-asks you to press RESET on the Model I - detects the DRAM size and the lower-case
-modification, and opens the main menu. Each step moves on by itself or on a button; MENU on the welcome
+Have the Model I switched on when the harness starts, and let it reach its prompt. After the
+logo the harness says what it finds on the cable - a Model I, one with an Expansion
+Interface, an interface alone, nothing - then checks the bus - it asks you to press RESET on
+the Model I - detects the DRAM size and the lower-case modification, and opens the main
+menu. Each step moves on by itself or on a button; MENU on the welcome
 screen goes straight to the menu. If the Model I was off, the bus check says so, and
 "Bus Check" in the main menu runs it again.
 
@@ -116,18 +126,21 @@ there.
 
 | Main menu | What is behind it |
 | --- | --- |
-| Board Rev | The main board's revision. It cannot be detected; a Japanese (TEC) board gets its own IC names |
+| Board Rev | The main board's revision. It is set by hand; HW Detection says which revisions fit what it sees. A Japanese (TEC) board gets its own IC names |
+| Target | What is on the cable: a Model I, one with an Expansion Interface, an interface alone, nothing. Proposed, and yours to change |
 | Bus Check | Stuck data, address and control lines, the RESET button, the release of `TEST*` |
 | HW Detection | DRAM size, lower-case modification, ROM set, character mode |
+| Diagnosis | The parts ledger: which parts the tests so far have cleared, which are suspect, and the test to run next |
 | DRAM | Memory size, viewer, the RAM test suite (19 passes of 12 algorithms), one algorithm on its own |
 | ROM | Checksums and identification, viewer, a dump to the serial port |
 | Cassette | Song player, motor relay; with `HARNESS_EXPERIMENTAL` the cassette tests |
 | Video | A mirror of the Model I's screen, video RAM viewer and tests, character mode and generator, test screens |
 | Keyboard | Every key, in the layout of the keyboard or of its matrix |
 | Advanced | An oscilloscope view of 36 bus lines; the Signal Generator |
+| Exp Interface | The Expansion Interface's clock, its interrupt line and its RAM, with a Model I or without |
 | About | Version and build; RIGHT sends a report to the serial port |
 | Shield Test | The harness's own buttons and LED |
-| Help | Six pages of help on the device |
+| Help | Eight pages of help on the device |
 
 A result is PASS, FAIL or INCONCLUSIVE - not shown either way. The LED says the same: blue
 while a test works or the bus is held, yellow when you are asked to do something or a result
@@ -157,6 +170,8 @@ asks for them and for the log of the run. A defect that can damage hardware goes
 | [docs/user-guide.md](docs/user-guide.md) | Every screen: what it does, what it does to the Model I, how to read its results |
 | [docs/troubleshooting.md](docs/troubleshooting.md) | What you see, what it most likely means, what to do |
 | [docs/constraints.md](docs/constraints.md) | What the hardware and the toolchain do not forgive. Binding for every change |
+| [docs/reference/parts-coverage.md](docs/reference/parts-coverage.md) | Part by part: which faults the tests see, which they cannot, and which parts no test tells apart |
+| [docs/simulated-bench.md](docs/simulated-bench.md) | The firmware image run against models of the boards: what that shows and what it cannot |
 | [docs/conventions.md](docs/conventions.md) | The wording of screens and log lines, the code conventions |
 | [docs/README.md](docs/README.md) | The design documents: where the harness is going |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | The two build paths and what a change needs |
