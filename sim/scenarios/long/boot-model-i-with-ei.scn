@@ -1,0 +1,18 @@
+name    A healthy Rev G with its Expansion Interface: 48K, and INT* low
+#
+# The Expansion Interface asks for an interrupt forty times a second and
+# nobody answers while the bus is held: INT* reads low, which the bus check
+# calls normal. The only fight is the start-up's: the library drives INT*
+# high for the moment between its begin() and the firmware's release.
+
+target  model-i+ei revg
+expect  "Diag: INT* reads LOW - normal with an Expansion Interface" 60000
+expect  "Diag: RESULT INCONCLUSIVE" 20000
+expect  "Detect: DRAM 48 KB" 30000
+expect  "Detect: RESULT PASS" 5000
+wait    "Opening screen 'Main Menu'" 15000
+
+refuse  "[ERR"
+rules   clean
+fights  none but INT*
+refresh below 2000

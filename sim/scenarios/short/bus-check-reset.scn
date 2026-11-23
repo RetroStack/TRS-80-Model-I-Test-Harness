@@ -1,0 +1,15 @@
+name    A healthy Rev G: RESET pressed when the bus check asks for it
+#
+# The bus check's last step waits five seconds for SYS_RES* to go low and
+# come back. With the press its verdict is PASS instead of INCONCLUSIVE.
+
+target  model-i revg
+wait    "Diag: TEST* release PASS" 60000
+run     1000
+reset   300
+expect  "Diag: reset PASS" 10000
+expect  "Diag: RESULT PASS inconclusive=0" 5000
+
+refuse  "[ERR"
+rules   clean
+fights  none

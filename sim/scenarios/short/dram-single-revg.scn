@@ -1,0 +1,28 @@
+name    A healthy Rev G: one DRAM test, started with the buttons
+#
+# Main Menu > DRAM > DRAM Single > Checkerboard, then RIGHT to start.
+# A row of a menu is reached by counting presses of DOWN from the top: every
+# menu of a freshly started harness stands on its first row. A press waits
+# until the screen before it has been drawn.
+
+target  model-i revg
+wait    "Opening screen 'Main Menu'" 60000
+press   DOWN 3
+press   SELECT
+wait    "Opening screen 'DRAM'" 5000
+press   DOWN 3
+press   SELECT
+wait    "Opening screen 'DRAM Single'" 5000
+press   DOWN 2
+press   SELECT
+press   RIGHT
+
+expect  "DRAM: START range=4000-7FFF tested=FF passes=2" 10000
+expect  "DRAM: Checkerboard normal errors=0" 60000
+expect  "DRAM: Checkerboard inverted errors=0" 60000
+expect  "DRAM: RESULT PASS errors=0" 10000
+
+refuse  "[ERR"
+rules   clean
+fights  none
+refresh below 2000

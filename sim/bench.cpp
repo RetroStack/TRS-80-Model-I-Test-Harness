@@ -1,6 +1,10 @@
 // The simulated bench's command line: runs scenarios against a firmware image.
 //
-//   bench <firmware.hex> <scenario>... [-v]
+//   bench <firmware.hex> <scenario>... [-v] [-l]
+//
+//   -v  the monitors' report after every scenario, and more of the log when
+//       one fails
+//   -l  the whole serial log of every scenario
 //
 // A scenario is a text file: what is on the cable, what is broken on it, what
 // the operator does, and what the firmware has to say on its serial port.
@@ -22,7 +26,9 @@
 //   expect   "<text>" <ms>              the same; the two differ in what a
 //                                       failure is called
 //   refuse   "<text>"                   the log so far must not say so
-//   press    <button> [<times>]         MENU SELECT LEFT RIGHT UP DOWN
+//   press    <button> [<times>]         MENU SELECT LEFT RIGHT UP DOWN; each
+//                                       press waits until the screen is drawn
+//   idle                                run until the screen is drawn
 //   reset    <ms>                       the Model I's RESET, held that long
 //   key      <legend> down | up         a key of the Model I's keyboard
 //   run      <ms>
@@ -179,6 +185,12 @@ class Run {
     }
   }
 
+  void printLog() const {
+    if (bench_ != nullptr) {
+      printLines_(bench_->log());
+    }
+  }
+
  private:
   Verdict fail_(const std::string& why) {
     why_ = why;
@@ -281,6 +293,10 @@ class Run {
       }
       bench_->runFor(1);
       return found ? Verdict::PASS : fail_("no such key");
+    }
+    if (verb == "idle" && parts.size() == 1) {
+      bench_->waitForDisplay();
+      return Verdict::PASS;
     }
     if (verb == "run" && parts.size() == 2) {
       bench_->runFor((uint32_t)atol(parts[1].c_str()));
@@ -419,7 +435,11 @@ class Run {
       }
     }
     printf("    the log ends:\n");
-    std::istringstream text(log.substr(from));
+    printLines_(log.substr(from));
+  }
+
+  static void printLines_(const std::string& log) {
+    std::istringstream text(log);
     std::string line;
     while (std::getline(text, line)) {
       if (!line.empty() && line[line.size() - 1] == '\r') {
@@ -441,16 +461,19 @@ class Run {
 
 int main(int argc, char** argv) {
   bool verbose = false;
+  bool wholeLog = false;
   std::vector<const char*> paths;
   for (int i = 1; i < argc; i++) {
     if (strcmp(argv[i], "-v") == 0) {
       verbose = true;
+    } else if (strcmp(argv[i], "-l") == 0) {
+      wholeLog = true;
     } else {
       paths.push_back(argv[i]);
     }
   }
   if (paths.size() < 2) {
-    fprintf(stderr, "usage: bench <firmware.hex> <scenario>... [-v]\n");
+    fprintf(stderr, "usage: bench <firmware.hex> <scenario>... [-v] [-l]\n");
     return 2;
   }
   int failed = 0;
@@ -473,6 +496,9 @@ int main(int argc, char** argv) {
            : verdict == Verdict::FAIL ? "FAIL"
                                       : "SKIP",
            scenario.name.c_str(), seconds);
+    if (wholeLog) {
+      run.printLog();
+    }
     if (verbose || verdict == Verdict::FAIL) {
       run.report();
     }

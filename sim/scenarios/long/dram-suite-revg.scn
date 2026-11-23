@@ -1,0 +1,22 @@
+name    A healthy Rev G: the whole DRAM suite, 19 passes over 16K
+#
+# About 100 seconds of the bus held without a break. The refresh interrupt
+# has to keep every row of the DRAM alive through all of it.
+
+target  model-i revg
+wait    "Opening screen 'Main Menu'" 60000
+press   DOWN 3
+press   SELECT
+wait    "Opening screen 'DRAM'" 5000
+press   DOWN 2
+press   SELECT
+wait    "Opening screen 'DRAM Tests'" 5000
+press   RIGHT
+
+expect  "DRAM: START range=4000-7FFF tested=FF passes=19" 10000
+expect  "DRAM: RESULT PASS errors=0" 600000
+
+refuse  "[ERR"
+rules   clean
+fights  none
+refresh below 2000

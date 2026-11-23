@@ -1,0 +1,16 @@
+name    A healthy Rev G with a Level II ROM: detection knows the set
+#
+# Needs a 12K Level II image named by TRS80_M1_ROM; skipped without one.
+
+target  model-i revg
+rom     level2
+wait    "Opening screen 'Main Menu'" 60000
+press   DOWN 4
+press   SELECT
+wait    "Opening screen 'ROM'" 5000
+press   SELECT
+expect  "ROM: RESULT PASS" 60000
+
+refuse  "[ERR"
+rules   clean
+fights  none

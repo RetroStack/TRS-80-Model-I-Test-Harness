@@ -1,0 +1,24 @@
+name    A healthy Rev G: the keyboard tester sees the keys of the netlist
+#
+# Main Menu > Keyboard. A key of the keyboard model is a switch between a row
+# and a column; the firmware finds it where its own table has it.
+
+target  model-i revg
+wait    "Opening screen 'Main Menu'" 60000
+press   DOWN 7
+press   SELECT
+expect  "Keyboard: START keys=52" 10000
+idle
+key     A down
+expect  "Keyboard: key A down (row 0, col 1)" 5000
+key     A up
+key     ENTER down
+expect  "Keyboard: key ENT down (row 6, col 0)" 5000
+key     ENTER up
+key     LSHIFT down
+expect  "Keyboard: key SHF down (row 7, col 0)" 5000
+key     LSHIFT up
+
+refuse  "[ERR"
+rules   clean
+fights  none

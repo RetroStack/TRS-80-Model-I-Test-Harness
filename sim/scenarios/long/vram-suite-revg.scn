@@ -1,0 +1,22 @@
+name    A healthy Rev G: the whole video RAM suite
+#
+# Main Menu > Video > VRAM Tests. Bit 6 is not stored on a stock board and is
+# left out: tested=BF.
+
+target  model-i revg
+wait    "Opening screen 'Main Menu'" 60000
+press   DOWN 6
+press   SELECT
+wait    "Opening screen 'Video'" 5000
+press   DOWN 2
+press   SELECT
+wait    "Opening screen 'VRAM Tests'" 5000
+press   RIGHT
+
+expect  "VRAM: START range=3C00-3FFF tested=BF passes=19" 10000
+expect  "VRAM: RESULT PASS errors=0" 120000
+
+refuse  "[ERR"
+rules   clean
+fights  none
+refresh below 2000

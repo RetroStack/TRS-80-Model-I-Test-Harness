@@ -4,7 +4,8 @@
 #   sh sim/run.sh                       every scenario in sim/scenarios
 #   sh sim/run.sh short                 the short set (sim/scenarios/short)
 #   sh sim/run.sh path/to/a.scn ...     these scenarios
-#   sh sim/run.sh -v ...                with the monitors' report and more log
+#   sh sim/run.sh -v ...                with the monitors' report
+#   sh sim/run.sh -l ...                with the whole serial log
 #
 # The firmware image is .pio/build/mega2560/firmware.hex, or the file named by
 # FIRMWARE_HEX. Build it first: pio run -e mega2560
@@ -29,14 +30,16 @@ if [ ! -x "$bench" ] || [ -n "$(find sim/bench.cpp sim/Bench.h sim/Monitors.h te
     sim/bench.cpp sim/build/simavr/libsimavr.a -o "$bench"
 fi
 
-verbose=""
-if [ "${1:-}" = "-v" ]; then
-  verbose="-v"
+# -v and -l go on to the bench (see sim/bench.cpp).
+options=""
+while [ "${1:-}" = "-v" ] || [ "${1:-}" = "-l" ]; do
+  options="$options $1"
   shift
-fi
+done
 if [ "$#" -eq 0 ]; then
   set -- sim/scenarios/short/*.scn sim/scenarios/long/*.scn
 elif [ "$1" = "short" ]; then
   set -- sim/scenarios/short/*.scn
 fi
-exec "$bench" "$hex" "$@" $verbose
+# shellcheck disable=SC2086
+exec "$bench" "$hex" "$@" $options

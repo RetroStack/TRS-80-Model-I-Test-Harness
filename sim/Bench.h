@@ -9,14 +9,18 @@
 // What is a model: everything outside the Mega. The boards are the ones of
 // test/support/boardsim, generated from the netlists; the shield's buttons
 // are pressed by the caller; what the firmware sends to its display goes
-// nowhere, and what it writes to the serial port is the bench's eyes.
+// nowhere - only that it is sending is noted, because the firmware does not
+// look at its buttons while it draws - and what it writes to the serial port
+// is the bench's eyes.
 //
 // How the two are joined. A pin of the Mega is a direction bit and a latch
 // bit. Whenever the firmware writes either, the pins of that port are put on
 // the board model - driving high or low, or let go with or without the pull-
 // up - and the board settles. After every instruction that changed something,
 // the levels of the board's nets are put back into the Mega's pin registers,
-// so the next read sees them. Time is the Mega's cycle count: sixteen cycles
+// so the next read sees them. A read of a pin that is an output returns the
+// level of its line as well, as on the chip: a line shorted to ground reads
+// low however hard the pin drives it. Time is the Mega's cycle count: sixteen cycles
 // are a microsecond, in which an Expansion Interface's oscillator turns over
 // eight times.
 //
@@ -24,6 +28,7 @@
 
 extern "C" {
 #include "avr_ioport.h"
+#include "avr_spi.h"
 #include "avr_uart.h"
 #include "sim_avr.h"
 #include "sim_hex.h"
@@ -172,6 +177,8 @@ class Bench {
         floatingReadsHigh_(false),
         pressed_(0),
         tickDebt_(0),
+        displayBytes_(0),
+        lastDisplayByte_(0),
         loaded_(false) {
     memset(pinsOfPort_, 0, sizeof(pinsOfPort_));
     avr_ = avr_make_mcu_by_name("atmega2560");
@@ -292,12 +299,36 @@ class Bench {
     dirty_ = true;
   }
 
-  // A press as a finger makes it: down for a while, then up for a while.
-  void press(Button button, uint32_t downMs = 120, uint32_t upMs = 250) {
+  // Runs until the firmware has sent nothing to its display for `quietMs`:
+  // the screen is drawn and the firmware is looking at its buttons again.
+  // Gives up after `timeoutMs`, for the screens that never stop drawing.
+  void waitForDisplay(uint32_t quietMs = 150, uint32_t timeoutMs = 6000) {
+    const uint64_t until = avr_->cycle + (uint64_t)timeoutMs * CYCLES_PER_MS;
+    const uint64_t quiet = (uint64_t)quietMs * CYCLES_PER_MS;
+    const uint64_t from = avr_->cycle;
+    while (avr_->cycle < until && running()) {
+      const uint64_t last = lastDisplayByte_ > from ? lastDisplayByte_ : from;
+      if (avr_->cycle - last >= quiet) {
+        return;
+      }
+      step();
+    }
+  }
+
+  uint64_t displayBytes() const {
+    return displayBytes_;
+  }
+
+  // A press as an operator makes it: when the screen has been drawn, down
+  // for a moment, up again. The firmware looks at its buttons between two
+  // things it draws, and a screen takes from half a second to several to
+  // draw: a press made while it draws is lost - as it is on the device.
+  void press(Button button, uint32_t downMs = 200) {
+    waitForDisplay();
     hold(button, true);
     runFor(downMs);
     hold(button, false);
-    runFor(upMs);
+    runFor(50);
   }
 
   // ---------------------------------------------------------------------
@@ -332,6 +363,12 @@ class Bench {
   struct PortHook {
     Bench* bench;
     char port;
+  };
+  struct ReadHook {
+    Bench* bench;
+    char port;
+    avr_io_read_t inner;  // simavr's own handler, asked first
+    void* innerParam;
   };
 
   static uint16_t pinAddress_(char port) {
@@ -408,6 +445,38 @@ class Bench {
     for (size_t i = 0; i < pins_.size(); i++) {
       pinsOfPort_[pins_[i].port - 'A']++;
     }
+
+    // Reads of those ports' pin registers come here first. simavr answers
+    // an output pin with its latch; the chip answers with the pin.
+    for (size_t i = 0; i < sizeof(ports); i++) {
+      if (pinsOfPort_[ports[i] - 'A'] == 0) {
+        continue;
+      }
+      const avr_io_addr_t io = AVR_DATA_TO_IO(pinAddress_(ports[i]));
+      readHooks_[i].bench = this;
+      readHooks_[i].port = ports[i];
+      readHooks_[i].inner = avr_->io[io].r.c;
+      readHooks_[i].innerParam = avr_->io[io].r.param;
+      avr_->io[io].r.c = onPinRead_;
+      avr_->io[io].r.param = &readHooks_[i];
+    }
+  }
+
+  static uint8_t onPinRead_(struct avr_t* avr, avr_io_addr_t address, void* param) {
+    ReadHook* hook = static_cast<ReadHook*>(param);
+    uint8_t value = hook->inner(avr, address, hook->innerParam);
+    const Bench* bench = hook->bench;
+    const uint8_t outputs = avr->data[address + 1];
+    for (size_t i = 0; i < bench->pins_.size(); i++) {
+      const Pin& pin = bench->pins_[i];
+      const uint8_t mask = (uint8_t)(1 << pin.bit);
+      if (pin.port != hook->port || (outputs & mask) == 0) {
+        continue;
+      }
+      const bool high = bench->rig.board.level(pin.net) == BoardSim::L1;
+      value = high ? (uint8_t)(value | mask) : (uint8_t)(value & ~mask);
+    }
+    return value;
   }
 
   static void onPortWrite_(struct avr_irq_t* irq, uint32_t value, void* param) {
@@ -483,6 +552,14 @@ class Bench {
     avr_ioctl(avr_, AVR_IOCTL_UART_SET_FLAGS('0'), &flags);
     avr_irq_t* out = avr_io_getirq(avr_, AVR_IOCTL_UART_GETIRQ('0'), UART_IRQ_OUTPUT);
     avr_irq_register_notify(out, onSerial_, this);
+    avr_irq_t* display = avr_io_getirq(avr_, AVR_IOCTL_SPI_GETIRQ(0), SPI_IRQ_OUTPUT);
+    avr_irq_register_notify(display, onDisplay_, this);
+  }
+
+  static void onDisplay_(struct avr_irq_t*, uint32_t, void* param) {
+    Bench* bench = static_cast<Bench*>(param);
+    bench->displayBytes_++;
+    bench->lastDisplayByte_ = bench->avr_->cycle;
   }
 
   static void onSerial_(struct avr_irq_t*, uint32_t value, void* param) {
@@ -495,11 +572,14 @@ class Bench {
  private:
   std::vector<Pin> pins_;
   PortHook hooks_[10];
+  ReadHook readHooks_[10];
   uint8_t pinsOfPort_[12];
   bool dirty_;
   bool floatingReadsHigh_;
   uint8_t pressed_;
   uint32_t tickDebt_;
+  uint64_t displayBytes_;
+  uint64_t lastDisplayByte_;
   bool loaded_;
   std::string log_;
 };

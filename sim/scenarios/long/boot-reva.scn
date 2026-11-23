@@ -1,0 +1,9 @@
+name    Rev A with the revision not set: the bus check finds RAS* and CAS* held
+#
+# A Rev A main board keeps driving RAS*, CAS* and MUX while TEST* is low
+# (docs/constraints.md, section 19). The bus check, not told the revision,
+# reports the two it finds high as stuck.
+
+target  model-i reva
+expect  "Diag: control stuck HIGH: RAS*, CAS*" 60000
+expect  "Diag: RESULT FAIL" 20000

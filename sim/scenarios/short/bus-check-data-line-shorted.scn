@@ -1,0 +1,15 @@
+name    Rev G, D3 shorted to ground: the bus check names the line
+#
+# The stuck-low test drives one line high for a moment and reads it back: a
+# read of the pin, not of the latch. The fight it causes on purpose is short.
+
+target  model-i revg
+fault   net D3 low
+
+expect  "Diag: data stuckHigh=0000 stuckLow=0008" 60000
+expect  "Diag: data stuck LOW: D3" 5000
+expect  "Diag: address stuckHigh=0000 stuckLow=0000" 5000
+expect  "Diag: RESULT FAIL" 20000
+
+rules   clean
+fights  none but D3

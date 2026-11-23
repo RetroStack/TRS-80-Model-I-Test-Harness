@@ -1,0 +1,23 @@
+name    Rev G, a video RAM chip out of its socket: the firmware names it
+#
+# Z45 is the 2102 behind bit 3 of the video RAM.
+
+target  model-i revg
+fault   remove Z45
+wait    "Opening screen 'Main Menu'" 60000
+press   DOWN 6
+press   SELECT
+wait    "Opening screen 'Video'" 5000
+press   DOWN 3
+press   SELECT
+wait    "Opening screen 'VRAM Single'" 5000
+press   DOWN 2
+press   SELECT
+wait    "Opening screen 'VRAM Single'" 5000
+press   RIGHT
+
+expect  "VRAM: Main board bit 3 (Z45)" 60000
+expect  "VRAM: RESULT FAIL" 10000
+
+rules   clean
+fights  none
