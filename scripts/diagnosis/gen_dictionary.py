@@ -37,15 +37,21 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 COVERAGE = "docs/reference/parts-coverage.md"
 
-# What the tables are computed from. A change to any of them makes them stale.
+# What the tables and the document are computed from, the elimination among
+# them: the document says how narrow its answers are. A change to any of
+# them makes both stale.
 SOURCES = [
+    "M1TestHarness/Diagnosis.h",
+    "M1TestHarness/FaultDictionary.h",
     "M1TestHarness/FlashData.h",
     "M1TestHarness/Probes.h",
     "scripts/diagnosis/faults.cpp",
     "scripts/diagnosis/gen_dictionary.py",
+    "scripts/diagnosis/verify.cpp",
     "test/support/boardsim/BoardDef.h",
     "test/support/boardsim/BoardSim.h",
     "test/support/boardsim/CounterChips.h",
+    "test/support/boardsim/FaultCheck.h",
     "test/support/boardsim/FaultList.h",
     "test/support/boardsim/MemoryChips.h",
     "test/support/boardsim/ModelIMachine.h",
