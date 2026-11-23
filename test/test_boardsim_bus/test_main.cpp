@@ -10,7 +10,7 @@
 
 #include "ModelIo.h"
 #include "RamTests.h"
-#include "boardsim/RevGMachine.h"
+#include "boardsim/ModelIMachine.h"
 
 using BoardSim::BusLine;
 using BoardSim::L0;

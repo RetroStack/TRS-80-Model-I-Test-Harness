@@ -92,18 +92,35 @@ MEMORIES = {
 # low when its name is written ~{...} and active high otherwise.
 ROM_LIBRARY_PREFIX = "ROM_"
 
-# Strapping blocks: a 16-pin position whose pin n can be joined to pin 17-n.
-# For each board, the pairs (by their lower pin) that are joined in the
-# configuration the model starts in. Others can be set by a test.
-STRAP_LIBRARY_PARTS = ("TRS80_Model_I_X3", "TRS80_Model_I_X71")
+# Strapping blocks: a position whose pin n can be joined to the pin across
+# from it - pin 17-n of 16, or pin 15-n of the 14 on Rev A. For each board,
+# the pairs (by their lower pin) that are joined in the configuration the
+# model starts in. Others can be set by a test.
+STRAP_LIBRARY_PARTS = ("TRS80_Model_I_X3", "TRS80_Model_I_X71",
+                       "TRS80_Model_I_X3_A", "TRS80_Model_I_X71_A")
 
-# Rev G with Level II ROMs (one 8K part and one 4K part) and 16K of DRAM:
+# Every board as a machine with 16K of DRAM and ROM in both sockets.
+#
+# Rev G (one 8K ROM and one 4K ROM, each with its own select):
 #   Z3  2..5: the four 4K blocks 4000-7FFF select the RAM
 #       6:    block 2000 selects ROM B;  7, 8: blocks 0000 and 1000 select ROM A
 #   Z71 1:    the multiplexer's seventh column bit is A13 (16K parts)
 #       3:    the DRAMs' pin 13 is the seventh address bit (16K parts)
 #       5:    CAS reaches the DRAMs only while the RAM is selected
+#
+# Rev D and E (two 4K ROMs on one select, told apart by A12): block 4000 is
+# wired to the RAM select without a strap.
+#   Z3  3..5: blocks 5000-7FFF select the RAM
+#       6, 7, 8: blocks 2000, 0000 and 1000 select the ROMs
+#   Z71 as on Rev G
+#
+# Rev A (14 pins): blocks 4000 and 0000 are wired without a strap.
+#   Z3  3..5: blocks 5000-7FFF select the RAM;  6, 7: blocks 2000 and 1000 the ROMs
+#   Z71 1, 3, 5: as on Rev G
 STRAPS = {
+    "reva": {"Z3": [3, 4, 5, 6, 7], "Z71": [1, 3, 5]},
+    "revd": {"Z3": [3, 4, 5, 6, 7, 8], "Z71": [1, 3, 5]},
+    "reve": {"Z3": [3, 4, 5, 6, 7, 8], "Z71": [1, 3, 5]},
     "revg": {"Z3": [2, 3, 4, 5, 6, 7, 8], "Z71": [1, 3, 5]},
 }
 

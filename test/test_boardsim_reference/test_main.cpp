@@ -12,7 +12,7 @@
 #include <unity.h>
 
 #include "KeyboardLayout.h"
-#include "boardsim/RevGMachine.h"
+#include "boardsim/ModelIMachine.h"
 
 using BoardSim::BusLine;
 using BoardSim::L0;
@@ -394,6 +394,163 @@ void test_a_whole_session_on_a_healthy_board_has_no_contention() {
   TEST_ASSERT_FALSE(machine.board.unstable());
 }
 
+// ---------------------------------------------------------------------------
+// Rev A, D and E (reference: docs/revisions.md)
+// ---------------------------------------------------------------------------
+
+namespace {
+
+const BoardSim::Revision OLDER[] = {BoardSim::Revision::A, BoardSim::Revision::D,
+                                    BoardSim::Revision::E};
+const char* const OLDER_NAMES[] = {"Rev A", "Rev D", "Rev E"};
+const size_t OLDER_COUNT = sizeof(OLDER) / sizeof(OLDER[0]);
+
+// Rev A keeps driving RAS*, CAS* and MUX under TEST* (the last tests of this
+// section): on it the harness's strobes fight the board's on every cycle.
+// The board holds RAS* and CAS* high and MUX low. The model lets the low
+// level win, as a TTL output does against one that pulls up: the harness
+// gets its RAS* and CAS*, and never its MUX.
+bool fightsByDesign(BoardSim::Revision revision) {
+  return revision == BoardSim::Revision::A;
+}
+
+}  // namespace
+
+void test_the_older_boards_are_the_same_machine_to_a_program() {
+  // "What is the same on all four": the address map, the seven-bit video
+  // RAM, port FF, the keyboard.
+  for (size_t i = 0; i < OLDER_COUNT; i++) {
+    BoardSim::ModelIMachine machine(OLDER[i]);
+    const char* name = OLDER_NAMES[i];
+    TEST_ASSERT_FALSE_MESSAGE(machine.board.unstable(), name);
+
+    machine.bus.writeMemory(0x3C00, 0x00);
+    TEST_ASSERT_EQUAL_HEX8_MESSAGE(0x40, machine.bus.readMemory(0x3C00), name);
+    machine.bus.writeMemory(0x3C00, 0xFF);
+    TEST_ASSERT_EQUAL_HEX8_MESSAGE(0xBF, machine.bus.readMemory(0x3C00), name);
+
+    machine.bus.writeIO(0xFF, 0x00);
+    machine.bus.writeDataBus(0xFF);
+    TEST_ASSERT_EQUAL_HEX8_MESSAGE(0x7F, machine.bus.readIO(0xFF), name);
+    machine.bus.writeIO(0xFF, 0x08);
+    machine.bus.writeDataBus(0xFF);
+    TEST_ASSERT_EQUAL_HEX8_MESSAGE(0x3F, machine.bus.readIO(0xFF), name);
+
+    machine.bus.writeDataBus(0xFF);
+    TEST_ASSERT_EQUAL_HEX8_MESSAGE(0x00, machine.bus.readMemory(0x3800), name);
+    machine.press("A");
+    TEST_ASSERT_EQUAL_HEX8_MESSAGE(0x02, machine.bus.readMemory(0x3801), name);
+    TEST_ASSERT_EQUAL_HEX8_MESSAGE(0x02, machine.bus.readMemory(0x3B01), name);
+    machine.press("A", false);
+
+    // DRAM needs MUX, which the harness does not get on Rev A (see below).
+    if (!fightsByDesign(OLDER[i])) {
+      machine.bus.writeMemory(0x4000, 0xF0);
+      for (uint8_t line = 0; line < 14; line++) {
+        machine.bus.writeMemory((uint16_t)(0x4000 | (1 << line)), (uint8_t)(0x10 + line));
+      }
+      TEST_ASSERT_EQUAL_HEX8_MESSAGE(0xF0, machine.bus.readMemory(0x4000), name);
+      for (uint8_t line = 0; line < 14; line++) {
+        TEST_ASSERT_EQUAL_HEX8_MESSAGE(
+            (uint8_t)(0x10 + line), machine.bus.readMemory((uint16_t)(0x4000 | (1 << line))), name);
+      }
+    }
+
+    TEST_ASSERT_EQUAL_HEX8_MESSAGE(0x00, machine.drivenBits(0x3000), name);
+    TEST_ASSERT_EQUAL_HEX8_MESSAGE(0x00, machine.drivenBits(0x37E0), name);
+    TEST_ASSERT_EQUAL_HEX8_MESSAGE(0x00, machine.drivenBits(0x8000), name);
+    TEST_ASSERT_EQUAL_HEX8_MESSAGE(0x00, machine.drivenBits(0xFFFF), name);
+  }
+}
+
+void test_the_older_boards_tell_two_roms_apart_by_a12() {
+  // "one select feeds both sockets, and the two devices are told apart by
+  // A12": Z33 where A12 is low, Z34 where it is high, over three 4K blocks.
+  for (size_t i = 0; i < OLDER_COUNT; i++) {
+    BoardSim::ModelIMachine machine(OLDER[i]);
+    const char* name = OLDER_NAMES[i];
+    const uint16_t addresses[] = {0x0000, 0x0FFF, 0x1000, 0x1FFF, 0x2000, 0x2FFF};
+    for (size_t a = 0; a < sizeof(addresses) / sizeof(addresses[0]); a++) {
+      TEST_ASSERT_EQUAL_HEX8_MESSAGE(machine.romAt(addresses[a]),
+                                     machine.bus.readMemory(addresses[a]), name);
+      TEST_ASSERT_EQUAL_HEX8_MESSAGE(0xFF, machine.drivenBits(addresses[a]), name);
+    }
+    machine.board.removePart(machine.part("Z34"));
+    TEST_ASSERT_EQUAL_HEX8_MESSAGE(machine.romAt(0x0000), machine.bus.readMemory(0x0000), name);
+    TEST_ASSERT_EQUAL_HEX8_MESSAGE(0xFF, machine.bus.readMemory(0x1000), name);  // the empty socket
+    TEST_ASSERT_EQUAL_HEX8_MESSAGE(machine.romAt(0x2000), machine.bus.readMemory(0x2000), name);
+    if (!fightsByDesign(OLDER[i])) {
+      TEST_ASSERT_EQUAL_UINT32_MESSAGE(0, machine.board.contentions(), name);
+    }
+  }
+}
+
+void test_pin_39_is_plus_five_before_rev_g_and_ground_on_it() {
+  // Difference 5, and docs/constraints.md section 21: what Mega pin 17 sees.
+  for (size_t i = 0; i < OLDER_COUNT; i++) {
+    BoardSim::ModelIMachine machine(OLDER[i], false);
+    TEST_ASSERT_EQUAL_MESSAGE(L1, machine.board.level(machine.board.connectorNet(0, "J4", 39)),
+                              OLDER_NAMES[i]);
+  }
+  Machine revG(false);
+  TEST_ASSERT_EQUAL(L0, revG.board.level(revG.board.connectorNet(0, "J4", 39)));
+}
+
+void test_rev_a_keeps_driving_ras_cas_and_mux_under_test() {
+  // Difference 4, and docs/constraints.md section 19: on Rev A the enable of
+  // that buffer is tied to ground. From Rev D on the three lines are let go.
+  const BusLine lines[] = {BusLine::RAS, BusLine::CAS, BusLine::MUX};
+  for (size_t i = 0; i < OLDER_COUNT; i++) {
+    BoardSim::ModelIMachine machine(OLDER[i], false);
+    machine.bus.writeLine(BusLine::TEST, false);  // TEST* alone
+    for (size_t line = 0; line < 3; line++) {
+      const bool driven = machine.board.level(machine.bus.netOfLine(lines[line])) != LZ;
+      TEST_ASSERT_EQUAL_MESSAGE(fightsByDesign(OLDER[i]), driven, OLDER_NAMES[i]);
+    }
+    // Every other line is let go on all of them.
+    TEST_ASSERT_EQUAL_MESSAGE(LZ, machine.board.level(machine.bus.netOfLine(BusLine::RD)),
+                              OLDER_NAMES[i]);
+    TEST_ASSERT_EQUAL_MESSAGE(LZ, machine.board.level(machine.bus.netOfAddress(0)), OLDER_NAMES[i]);
+    TEST_ASSERT_EQUAL_MESSAGE(LZ, machine.board.level(machine.bus.netOfData(0)), OLDER_NAMES[i]);
+  }
+}
+
+void test_on_rev_a_the_board_holds_mux_against_the_harness() {
+  // What section 19 means for a DRAM access. The multiplexer's select is the
+  // board's MUX, low while its Z80 is off the bus; the harness's HIGH for the
+  // column half of a cycle meets that LOW. If the board wins, as the model
+  // has it, the DRAMs get the row address twice and their cells fall onto
+  // each other: a healthy Rev A would fail its DRAM test through the
+  // harness. Not measured on a board.
+  BoardSim::ModelIMachine machine(BoardSim::Revision::A);
+  const uint16_t mux = machine.bus.netOfLine(BusLine::MUX);
+  TEST_ASSERT_EQUAL(L0, machine.board.level(mux));
+  TEST_ASSERT_FALSE(machine.board.contends(mux));
+  machine.bus.writeLine(BusLine::MUX, true);
+  TEST_ASSERT_TRUE(machine.board.contends(mux));
+  machine.bus.writeLine(BusLine::MUX, false);
+  // Cells that differ only in the column half read as one.
+  machine.bus.writeMemory(0x4000, 0x11);
+  machine.bus.writeMemory(0x6000, 0x22);  // A13 is a column bit
+  TEST_ASSERT_EQUAL_HEX8(0x22, machine.bus.readMemory(0x4000));
+}
+
+void test_a_session_fights_on_rev_a_and_on_no_other() {
+  for (size_t i = 0; i < OLDER_COUNT; i++) {
+    BoardSim::ModelIMachine machine(OLDER[i], false);
+    machine.board.resetContentions();
+    machine.bus.takeBus();
+    machine.bus.readMemory(0x0000);
+    machine.bus.writeMemory(0x4000, 0x99);
+    machine.bus.readMemory(0x4000);
+    machine.bus.writeIO(0xFF, 0x04);
+    machine.bus.refreshNextRow();
+    machine.bus.releaseBus();
+    TEST_ASSERT_EQUAL_MESSAGE(fightsByDesign(OLDER[i]), machine.board.contentions() > 0,
+                              OLDER_NAMES[i]);
+  }
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_video_ram_stores_seven_bits_and_rebuilds_the_eighth);
@@ -421,5 +578,11 @@ int main(int, char**) {
   RUN_TEST(test_under_test_the_data_bus_reaches_the_z80);
   RUN_TEST(test_int_ack_and_sys_res_stay_driven_under_test);
   RUN_TEST(test_a_whole_session_on_a_healthy_board_has_no_contention);
+  RUN_TEST(test_the_older_boards_are_the_same_machine_to_a_program);
+  RUN_TEST(test_the_older_boards_tell_two_roms_apart_by_a12);
+  RUN_TEST(test_pin_39_is_plus_five_before_rev_g_and_ground_on_it);
+  RUN_TEST(test_rev_a_keeps_driving_ras_cas_and_mux_under_test);
+  RUN_TEST(test_on_rev_a_the_board_holds_mux_against_the_harness);
+  RUN_TEST(test_a_session_fights_on_rev_a_and_on_no_other);
   return UNITY_END();
 }

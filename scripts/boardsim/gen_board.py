@@ -35,6 +35,9 @@ OUT_DIR = REPO / "test" / "support" / "boardsim" / "boards"
 
 # board key -> (netlist file, C++ namespace, title)
 BOARDS = {
+    "reva": ("reva.net", "BoardRevA", "Model I main board, Rev A"),
+    "revd": ("revd.net", "BoardRevD", "Model I main board, Rev D"),
+    "reve": ("reve.net", "BoardRevE", "Model I main board, Rev E"),
     "revg": ("revg.net", "BoardRevG", "Model I main board, Rev G"),
     "alps": ("alps.net", "BoardAlps", "ALPS keyboard"),
 }
@@ -175,9 +178,10 @@ class Model:
         closed = parts.STRAPS.get(self.board_key, {}).get(ref)
         if closed is None:
             fail("no strap configuration for %s on board %s (parts.STRAPS)" % (ref, self.board_key))
-        for low in range(1, 9):
-            self.links.append((self.net(ref, low), self.net(ref, 17 - low), self.part_index[ref],
-                               low, low in closed))
+        positions = len(self.lib_pins(ref))  # 16, or 14 on Rev A
+        for low in range(1, positions // 2 + 1):
+            self.links.append((self.net(ref, low), self.net(ref, positions + 1 - low),
+                               self.part_index[ref], low, low in closed))
         self.simulated.add(ref)
 
     def add_resistor(self, ref, value):

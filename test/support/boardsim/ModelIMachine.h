@@ -1,9 +1,9 @@
-#ifndef BOARDSIM_REV_G_MACHINE_H
-#define BOARDSIM_REV_G_MACHINE_H
+#ifndef BOARDSIM_MODEL_I_MACHINE_H
+#define BOARDSIM_MODEL_I_MACHINE_H
 
-// A Model I for the host tests: the Rev G main board and its keyboard, each
-// generated from its netlist, joined by their connectors, with Level II ROMs
-// in the sockets and the harness on the expansion connector.
+// A Model I for the host tests: a main board and its keyboard, each generated
+// from its netlist, joined by their connectors, with ROMs in both sockets and
+// the harness on the expansion connector.
 //
 // The ROMs' contents are not Radio Shack's. Every byte says where it is, so
 // that a read from a wrong address shows, and the two chips differ.
@@ -12,36 +12,68 @@
 
 #include "SimBus.h"
 #include "boards/BoardAlps.h"
+#include "boards/BoardRevA.h"
+#include "boards/BoardRevD.h"
+#include "boards/BoardRevE.h"
 #include "boards/BoardRevG.h"
 
 namespace BoardSim {
+
+// The main boards there is a model of.
+enum class Revision : uint8_t { A, D, E, G };
+
+inline const BoardDef& mainBoardOf(Revision revision) {
+  switch (revision) {
+    case Revision::A:
+      return BoardRevA::DEF;
+    case Revision::D:
+      return BoardRevD::DEF;
+    case Revision::E:
+      return BoardRevE::DEF;
+    default:
+      return BoardRevG::DEF;
+  }
+}
 
 // What the machine's ROMs hold at an address, 0000 to 2FFF.
 inline uint8_t romByteAt(uint16_t address) {
   return (uint8_t)((address * 7) ^ (address >> 8) ^ 0x5A);
 }
 
-struct RevGMachine {
+struct ModelIMachine {
   // takeBus: whether the harness holds the bus when the constructor is done,
   // as it does inside every test of the firmware.
-  explicit RevGMachine(bool takeBus = true)
-      : main(board.add(BoardRevG::DEF)),
+  explicit ModelIMachine(Revision boardRevision = Revision::G, bool takeBus = true)
+      : revision(boardRevision),
+        main(board.add(mainBoardOf(boardRevision))),
         keyboard(board.add(BoardAlps::DEF)),
         bus(board, main, "J4") {
+    // Rev G: an 8K ROM at 0000 and a 4K ROM at 2000. Before it: two 4K ROMs
+    // on one select, the first where A12 is low and the second where it is
+    // high - so the first answers at 0000 and again at 2000.
+    const bool twoSelects = revision == Revision::G;
     for (uint16_t i = 0; i < sizeof(romA); i++) {
       romA[i] = romByteAt(i);
     }
     for (uint16_t i = 0; i < sizeof(romB); i++) {
-      romB[i] = romByteAt((uint16_t)(0x2000 + i));
+      romB[i] = romByteAt((uint16_t)((twoSelects ? 0x2000 : 0x1000) + i));
     }
     board.join(main, "J100", keyboard, "J1");
     board.powerUp();
-    board.setRom(board.part("Z33"), romA, sizeof(romA));
+    board.setRom(board.part("Z33"), romA, twoSelects ? 0x2000 : 0x1000);
     board.setRom(board.part("Z34"), romB, sizeof(romB));
     bus.begin();
     if (takeBus) {
       bus.takeBus();
     }
+  }
+
+  // What a read of ROM returns at an address, 0000 to 2FFF.
+  uint8_t romAt(uint16_t address) const {
+    if (revision != Revision::G && address >= 0x2000) {
+      address = (uint16_t)(address - 0x2000);
+    }
+    return romByteAt(address);
   }
 
   // A part of the main board by its reference; the test fails to link a
@@ -96,6 +128,7 @@ struct RevGMachine {
     return data;
   }
 
+  Revision revision;
   Board board;
   uint8_t main;
   uint8_t keyboard;
@@ -104,6 +137,11 @@ struct RevGMachine {
   uint8_t romB[0x1000];
 };
 
+// The board most of the tests are written for.
+struct RevGMachine : ModelIMachine {
+  explicit RevGMachine(bool takeBus = true) : ModelIMachine(Revision::G, takeBus) {}
+};
+
 }  // namespace BoardSim
 
-#endif  // BOARDSIM_REV_G_MACHINE_H
+#endif  // BOARDSIM_MODEL_I_MACHINE_H
