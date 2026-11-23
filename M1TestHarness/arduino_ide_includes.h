@@ -42,6 +42,7 @@
 #include "./screens/common/RamSingleTestMenu.cpp"
 
 // DRAM
+#include "./screens/diagnosis/DiagnosisConsole.cpp"
 #include "./screens/dram/DRAMMenu.cpp"
 #include "./screens/dram/DRAMTestSuiteConsole.cpp"
 

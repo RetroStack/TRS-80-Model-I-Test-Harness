@@ -1,0 +1,37 @@
+name    A healthy Rev G: the parts ledger after the boot checks
+#
+# Nobody runs a test here. The bus check and hardware detection of the start
+# have recorded 96 probes, all passed, and the ledger says what that clears.
+
+target  model-i revg
+
+wait    "Opening screen 'Main Menu'" 60000
+refuse  "Ledger: bus check, 68 probes, 1 failed"
+refuse  "Ledger: hardware detection, 28 probes, 1 failed"
+
+# Board Rev > Rev G: the table of parts is that board's. What the checks of
+# the start recorded is kept.
+press   SELECT
+wait    "Opening screen 'Board Rev'" 5000
+press   DOWN 4
+press   SELECT
+wait    "Config: board revision Unknown -> Rev G" 5000
+wait    "Opening screen 'Main Menu'" 5000
+refuse  "Ledger: cleared"
+
+# Diagnosis is the fourth row.
+press   DOWN 3
+press   SELECT
+expect  "Ledger: BEGIN board=Rev G passed=96 failed=0" 20000
+# 108 parts with every fault a probe sees cleared. Seven more are cleared in
+# part: the two ROMs and what selects and buffers them, whose other faults
+# only the ROM's contents would show - and those are the next thing to ask.
+expect  "Ledger: suspect=0 undecided=0 untested=0 partly=7 good=108" 5000
+expect  "Ledger: next ROM Detection" 5000
+expect  "Ledger: PARTLY TESTED: Z3 Z21 Z33-34 Z67 Z73-74" 5000
+expect  "Ledger: END" 5000
+refuse  "Ledger: suspect Z"
+refuse  "Ledger: not explained"
+
+rules   clean
+fights  none

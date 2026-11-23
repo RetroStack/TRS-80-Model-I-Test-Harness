@@ -5,6 +5,7 @@
 #include "./AutoForward.h"
 #include "./BusCanary.h"
 #include "./BusScope.h"
+#include "./Ledger.h"
 #include "./ScreenFactory.h"
 #include "./Texts.h"
 
@@ -125,10 +126,10 @@ void GlobalsClass::setBoardRevision(BoardRevision rev) {
   }
   logger.infoF(F("Config: board revision %S -> %S"), getBoardRevisionString(),
                getBoardRevisionString(rev));
+  // The evidence stays. It is about the machine on the cable, which is the
+  // same one; the revision says which parts stand behind it, and it is set
+  // after the boot checks have run, every time the harness is switched on.
   _boardRevision = rev;
-  // What was found out was found out about a board that is now said to be
-  // another one, with other parts behind the same probes.
-  clearEvidence();
 }
 
 const Diagnosis::Evidence& GlobalsClass::getEvidence() const {
@@ -311,6 +312,14 @@ void logSystemReport() {
       Globals.getLastOutcomeWord(TestArea::DETECTION), Globals.getLastOutcomeWord(TestArea::DRAM),
       Globals.getLastOutcomeWord(TestArea::VRAM), Globals.getLastOutcomeWord(TestArea::ROM));
   Globals.logger.infoF(F("Report: freeRam=%u uptime=%lus"), freeRamBytes(), millis() / 1000UL);
+
+  // The parts ledger, as the Diagnosis screen has it.
+  if (!Globals.getEvidence().empty()) {
+    Ledger::logBegin();
+    Ledger::LogReader ledger;
+    Ledger::read(ledger);
+    Ledger::logEnd();
+  }
   Globals.logger.infoF(F("Report: END"));
 }
 

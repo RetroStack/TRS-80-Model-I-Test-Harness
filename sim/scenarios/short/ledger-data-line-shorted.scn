@@ -1,0 +1,41 @@
+name    Rev G, D7 shorted to ground: six suspects, and the chips behind it undecided
+#
+# The bus check finds the line. Hardware detection, which follows on a
+# button, finds what the line takes with it: bit 7 of the DRAM, bits 6 and 7
+# of video RAM, and data where there should be silence. The ledger names the
+# six parts that can hold D7 low - the connector, the four buffers on the
+# line and the keyboard's - and no memory chip: the chips of bit 7 failed
+# with the line and stand undecided until it is mended.
+
+target  model-i revg
+fault   net D7 low
+
+wait    "Ledger: bus check, 68 probes, 1 failed" 60000
+wait    "Diag: RESULT FAIL" 20000
+press   SELECT
+wait    "Ledger: hardware detection, 28 probes, 4 failed" 30000
+wait    "Opening screen 'Main Menu'" 30000
+press   SELECT
+wait    "Opening screen 'Board Rev'" 5000
+press   DOWN 4
+press   SELECT
+wait    "Opening screen 'Main Menu'" 5000
+press   DOWN 3
+press   SELECT
+
+expect  "Ledger: BEGIN board=Rev G passed=91 failed=5" 20000
+expect  "Ledger: suspect=6 undecided=11" 5000
+expect  "Ledger: suspect J4" 5000
+expect  "Ledger: suspect Z44 74LS367 explains" 5000
+expect  "Ledger: suspect Z60 74LS367 explains" 5000
+expect  "Ledger: suspect Z67 74LS367 explains" 5000
+expect  "Ledger: suspect Z75 74LS367 explains" 5000
+expect  "Ledger: suspect kb.Z4 74LS368 explains" 5000
+expect  "Ledger: UNDECIDED: Z13 Z21 Z30 Z33-34 Z36-37 Z63 Z71 Z73-74" 5000
+expect  "Ledger: END" 5000
+refuse  "Ledger: suspect Z13"
+refuse  "Ledger: suspect Z63"
+refuse  "Ledger: not explained"
+
+rules   clean
+fights  none but D7

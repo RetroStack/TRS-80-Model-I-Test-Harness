@@ -25,7 +25,7 @@ repository or linked into the firmware.
 
 ```sh
 pio run -e mega2560          # the image
-sh sim/run.sh short          # the short set, about a minute
+sh sim/run.sh short          # the short set, about three minutes
 sh sim/run.sh                # everything, several minutes
 sh sim/run.sh -v -l sim/scenarios/short/keyboard.scn
 ```
@@ -33,7 +33,7 @@ sh sim/run.sh -v -l sim/scenarios/short/keyboard.scn
 `-v` prints what the monitors saw, `-l` the whole serial log. CI runs the short set on the
 image it has just built.
 
-One scenario needs a Level II ROM image, which is not in this repository; it is skipped unless
+Two scenarios need a Level II ROM image, which is not in this repository; they are skipped unless
 `TRS80_M1_ROM` names one (12K, the three 4K parts in order).
 
 ## A scenario

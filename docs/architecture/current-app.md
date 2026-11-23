@@ -35,6 +35,7 @@ Folders under `M1TestHarness/screens/` follow the main menu. Titles are the menu
 | Board Rev | `board/BoardRevisionMenu` | - |
 | Bus Check | `DiagnosticConsole(true)` | - |
 | HW Detection | `HardwareDetectionConsole` | - |
+| Diagnosis | `diagnosis/DiagnosisConsole` | the test the ledger asks for: `DiagnosticConsole(true)`, `HardwareDetectionConsole`, `rom/ROMDetectionConsole`, `dram/DRAMTestSuiteConsole`, `video/VRAMTestSuiteConsole` |
 | DRAM | `dram/DRAMMenu` | `common/MemoryViewerConsole(DRAM)`, `dram/DRAMTestSuiteConsole`, `common/RamSingleTestMenu(DRAM)` |
 | ROM | `rom/ROMMenu` | `rom/ROMDetectionConsole`, `common/MemoryViewerConsole(ROM)`, `rom/ROMDumpConsole` |
 | Cassette | `cassette/CassetteMenu` | `cassette/CassetteTestSuiteConsole`, `cassette/CassetteSongPlayerMenu` |

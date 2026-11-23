@@ -46,6 +46,16 @@ const char HELP_LED[] PROGMEM =
     "Red: fail.\n"
     "Off: nothing to report.";
 
+const char HELP_DIAGNOSIS[] PROGMEM =
+    "Diagnosis in the main menu is the parts ledger: what the tests so far say about each "
+    "part.\n"
+    "Tested good: every fault of it a test would see is ruled out. Suspect: a fault of it "
+    "explains a failure. Undecided: it failed along with a suspect. Out of reach: nothing "
+    "the harness does passes through it.\n"
+    "It names the test to run next; RIGHT opens it. LEFT forgets everything, for another "
+    "machine.\n"
+    "Set Board Rev first: the parts are those of the Rev G board.";
+
 const char HELP_REPORTS[] PROGMEM =
     "The serial port, at 115200 baud, has a line for every test and its RESULT.\n"
     "About, RIGHT: a report on this unit and what its tests said.\n"
@@ -59,8 +69,9 @@ const char HELP_TROUBLE[] PROGMEM =
     "After any test the Model I's program is gone: switch it off and on.";
 
 const HelpPage HELP_PAGES[] PROGMEM = {
-    {"Buttons", HELP_BUTTONS}, {"Start-up", HELP_START},  {"Tests", HELP_TESTS},
-    {"LED", HELP_LED},         {"Reports", HELP_REPORTS}, {"Trouble", HELP_TROUBLE},
+    {"Buttons", HELP_BUTTONS},     {"Start-up", HELP_START}, {"Tests", HELP_TESTS},
+    {"Diagnosis", HELP_DIAGNOSIS}, {"LED", HELP_LED},        {"Reports", HELP_REPORTS},
+    {"Trouble", HELP_TROUBLE},
 };
 constexpr uint8_t HELP_PAGE_COUNT = sizeof(HELP_PAGES) / sizeof(HELP_PAGES[0]);
 

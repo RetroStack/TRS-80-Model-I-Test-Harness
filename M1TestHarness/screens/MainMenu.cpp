@@ -12,6 +12,7 @@
 #include "./advanced/AdvancedMenu.h"
 #include "./board/BoardRevisionMenu.h"
 #include "./cassette/CassetteMenu.h"
+#include "./diagnosis/DiagnosisConsole.h"
 #include "./dram/DRAMMenu.h"
 #include "./help/HelpConsole.h"
 #include "./keyboard/KeyboardTester.h"
@@ -22,10 +23,10 @@
 MainMenu::MainMenu() {
   setMenuFooter(*this, false);  // nothing is above the main menu
   setTitleF(F("Main Menu"));
-  const __FlashStringHelper* menuItems[] = {F("Board Rev"), F("Bus Check"),   F("HW Detection"),
-                                            F("DRAM"),      F("ROM"),         F("Cassette"),
-                                            F("Video"),     F("Keyboard"),    F("Advanced"),
-                                            F("About"),     F("Shield Test"), F("Help")};
+  const __FlashStringHelper* menuItems[] = {
+      F("Board Rev"), F("Bus Check"),   F("HW Detection"), F("Diagnosis"), F("DRAM"),
+      F("ROM"),       F("Cassette"),    F("Video"),        F("Keyboard"),  F("Advanced"),
+      F("About"),     F("Shield Test"), F("Help")};
   static_assert(countOf(menuItems) == ITEM_COUNT, "menu items and Item enum differ");
   setMenuItemsF(menuItems, countOf(menuItems));
   _setSelectedMenuItemIndex(Globals.getMenuItem(MenuId::MAIN));  // where it was left
@@ -44,6 +45,9 @@ Screen* MainMenu::_getSelectedMenuItemScreen(int index) {
 
     case ITEM_HARDWARE_DETECTION:
       return makeScreen<HardwareDetectionConsole>();
+
+    case ITEM_DIAGNOSIS:  // the parts ledger
+      return makeScreen<DiagnosisConsole>();
 
     case ITEM_DRAM:  // DRAM
       return makeScreen<DRAMMenu>();

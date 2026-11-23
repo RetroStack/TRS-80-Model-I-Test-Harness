@@ -1,0 +1,35 @@
+name    Rev G, the output of one DRAM stuck low: the ledger's suspects
+#
+# The quick probes of hardware detection find bit 3 of the DRAM wrong. Four
+# parts have a fault that does that: the DRAM of that bit, the two ROMs and
+# the data buffer, which share the line the DRAM puts its bit on. The ROM's
+# contents would tell them apart, and ROM Detection is what the ledger asks
+# for next. Every other DRAM is tested good.
+
+target  model-i revg
+fault   pin Z19 14 low
+
+wait    "Ledger: hardware detection, 28 probes, 1 failed" 60000
+wait    "Opening screen 'Main Menu'" 30000
+press   SELECT
+wait    "Opening screen 'Board Rev'" 5000
+press   DOWN 4
+press   SELECT
+wait    "Opening screen 'Main Menu'" 5000
+press   DOWN 3
+press   SELECT
+
+expect  "Ledger: BEGIN board=Rev G passed=95 failed=1" 20000
+expect  "Ledger: suspect=4 undecided=0" 5000
+expect  "Ledger: suspect Z19 4116 explains" 5000
+expect  "Ledger: suspect Z33" 5000
+expect  "Ledger: suspect Z34" 5000
+expect  "Ledger: suspect Z68 74LS367 explains" 5000
+expect  "Ledger: next ROM Detection" 5000
+expect  "Ledger: TESTED GOOD: J4 Z13-18 Z20" 5000
+expect  "Ledger: END" 5000
+refuse  "Ledger: and"
+refuse  "Ledger: not explained"
+
+rules   clean
+fights  none

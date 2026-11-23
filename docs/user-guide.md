@@ -14,6 +14,7 @@ This describes firmware 1.1.0.
 - [Board Rev](#board-rev)
 - [Bus Check](#bus-check)
 - [HW Detection](#hw-detection)
+- [Diagnosis](#diagnosis)
 - [DRAM](#dram)
 - [ROM](#rom)
 - [Cassette](#cassette)
@@ -152,6 +153,59 @@ writes a few bytes, and puts back what it wrote over.
 If the result is not complete - something was inconclusive, or the bus could not be
 trusted - the LED is yellow and the main menu shows `INC.`. You can set the DRAM size and
 the lower-case modification by hand in the DRAM and Video menus.
+
+## Diagnosis
+
+The parts ledger. Every test that runs leaves behind what it found, one yes or no at a
+time: this line is not held low, that bit of the DRAM keeps what is written to it. This
+screen puts those together and says, for every part of the board, where it stands. It reads
+nothing from the Model I.
+
+**Set Board Rev to Rev G first.** The ledger has the parts of that board. On any other
+setting it lists what failed and names no part. What the tests recorded before you set it
+is kept.
+
+| State | What it means |
+| --- | --- |
+| Suspect | A fault of this part explains something that failed, and nothing that passed rules it out |
+| Undecided | It failed together with a suspect and cannot be judged until that is mended. A data line held low makes every chip on that line fail; the ledger suspects what can hold the line, not the chips |
+| Not tested, partly tested | Faults of it that a test would see have not been asked about yet |
+| Tested good | Every fault of it that a test would see is ruled out |
+| Out of reach | Nothing the harness does passes through it: the Z80 and its buffers, the video timing, the power supply |
+
+How it decides is not a judgement. A model of the board, made from its schematic, was given
+every fault it can hold - each pin of each chip held low, held high or open, each chip
+missing - and every test was run against each. A test that passes clears a part of exactly
+the faults that would have made it fail, and of no other;
+[reference/parts-coverage.md](reference/parts-coverage.md) lists them part by part.
+
+The suspects come first, the most telling at the top, each with what it explains: `Z19
+4116: DRAM 4000 bit 3`. A `~` after a line means that this part explains only some of what
+failed: there is more than one fault. Often several parts are named for one failure. They
+are the ones no test can tell apart - for one bit of the DRAM wrong after the start, the
+chip of that bit, the two ROMs and a data buffer, which all sit on the same line.
+
+**NEXT** names the test that would tell the suspects apart, or that asks about the most
+parts nothing has asked about; RIGHT opens it. In the example it is ROM Detection: with the
+ROMs reading as they should, the chip is the one suspect left. When the ledger has nothing
+left to ask it offers the DRAM and VRAM tests, which go through every cell where hardware
+detection tries a few.
+
+Two headings appear only when there is something under them. *Failed, and no part explains
+it*: no single fault of the model fits. *Comes and goes*: the same question has passed once
+and failed once, and a pass like that clears nothing.
+
+What "tested good" does not say:
+
+- **Nothing about speed.** The harness runs the bus far slower than the Z80 does. A chip
+  that is too slow, or that fails when warm, passes.
+- **Nothing about faults the model does not hold.** Stuck, open and missing are in it. A
+  weak output, a noisy line and two lines shorted to each other on the board are not.
+- **Nothing measured.** No Model I has been compared with the model yet.
+
+LEFT forgets everything that was recorded: for another machine, or after a repair, when the
+old findings are no longer true. Run Bus Check and HW Detection again then. The ledger is
+also part of the report that About sends to the serial port.
 
 ## DRAM
 

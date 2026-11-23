@@ -7,7 +7,7 @@ name    A healthy Rev G: one DRAM test, started with the buttons
 
 target  model-i revg
 wait    "Opening screen 'Main Menu'" 60000
-press   DOWN 3
+press   DOWN 4
 press   SELECT
 wait    "Opening screen 'DRAM'" 5000
 press   DOWN 3

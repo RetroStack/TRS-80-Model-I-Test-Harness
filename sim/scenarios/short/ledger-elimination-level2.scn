@@ -1,0 +1,40 @@
+name    Rev G with a Level II ROM, one DRAM output dead: a second test leaves one suspect
+#
+# After the start four parts are suspected of bit 3 of the DRAM: its chip,
+# and the ROMs and the buffer that share its line. The ledger asks for ROM
+# Detection. The ROMs read as Level II should, which a fault of the other
+# three would have prevented - and the chip is the one suspect left.
+
+target  model-i revg
+rom     level2
+fault   pin Z19 14 open
+
+wait    "Ledger: hardware detection, 28 probes, 1 failed" 60000
+wait    "Opening screen 'Main Menu'" 30000
+press   SELECT
+wait    "Opening screen 'Board Rev'" 5000
+press   DOWN 4
+press   SELECT
+wait    "Opening screen 'Main Menu'" 5000
+press   DOWN 3
+press   SELECT
+expect  "Ledger: suspect=4 undecided=0" 20000
+expect  "Ledger: next ROM Detection" 5000
+wait    "Ledger: END" 5000
+
+# RIGHT opens the test the ledger asks for.
+press   RIGHT
+expect  "Ledger: ROM detection, 3 probes, 0 failed" 60000
+wait    "ROM: RESULT PASS" 10000
+press   MENU
+wait    "Opening screen 'ROM'" 5000
+press   MENU
+wait    "Opening screen 'Main Menu'" 5000
+press   SELECT
+expect  "Ledger: suspect=1 undecided=0 untested=0 partly=0 good=114" 20000
+expect  "Ledger: suspect Z19 4116 explains" 5000
+expect  "Ledger: next none" 5000
+wait    "Ledger: END" 5000
+
+rules   clean
+fights  none

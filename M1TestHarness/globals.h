@@ -99,7 +99,9 @@ class GlobalsClass {
 
   // What the tests have found out about the machine so far, probe by probe:
   // what the Diagnosis screen eliminates with (Diagnosis.h). It is about one
-  // machine: a new board revision clears it, and so does the operator.
+  // machine, and the operator clears it for the next one. Setting the board
+  // revision does not: that changes which parts are meant, not what was
+  // found.
   const Diagnosis::Evidence& getEvidence() const;
   // Adds what a test found. `from` names the test in the log.
   void recordEvidence(const Probes::Findings& findings, const __FlashStringHelper* from);
