@@ -47,9 +47,18 @@ inline const BoardDef& mainBoardOf(Revision revision) {
 // microsecond: 4 MHz, two half periods each.
 const uint32_t EI_TICKS_PER_MICROSECOND = 8;
 
-// What the machine's ROMs hold at an address, 0000 to 2FFF.
+// What the machine's ROMs hold at an address, 0000 to 2FFF: bytes without
+// any order in them, as a program has. With contents that follow a rule, a
+// sum over them can come out the same when an address line is stuck, which
+// the sum over a real ROM does not.
 inline uint8_t romByteAt(uint16_t address) {
-  return (uint8_t)((address * 7) ^ (address >> 8) ^ 0x5A);
+  uint32_t x = (uint32_t)address * 2654435761UL + 0x9E3779B9UL;
+  x ^= x >> 15;
+  x *= 0x2C1B3C6DUL;
+  x ^= x >> 12;
+  x *= 0x297A2D39UL;
+  x ^= x >> 15;
+  return (uint8_t)x;
 }
 
 struct ModelIMachine {

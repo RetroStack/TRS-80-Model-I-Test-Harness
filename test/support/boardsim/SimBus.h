@@ -109,6 +109,28 @@ class SimBus {
     return value;
   }
 
+  // Some pins of a bus as outputs and the others as inputs, as
+  // Model1LowLevel::configWriteDataBus(mask) does: the bus check drives one
+  // line at a time.
+  void configDataPins(uint8_t outputs) {
+    board_.hold();
+    for (uint8_t i = 0; i < 8; i++) {
+      data_[i].output = ((outputs >> i) & 1) != 0;
+      apply_(data_[i]);
+    }
+    board_.release();
+  }
+  void configAddressPins(uint16_t outputs) {
+    for (uint8_t port = 0; port < 2; port++) {
+      board_.hold();
+      for (uint8_t i = (uint8_t)(port * 8); i < (uint8_t)(port * 8 + 8); i++) {
+        address_[i].output = ((outputs >> i) & 1) != 0;
+        apply_(address_[i]);
+      }
+      board_.release();
+    }
+  }
+
   // The data bus is one port: its eight pins change together.
   void configDataBus(bool output) {
     board_.hold();

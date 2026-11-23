@@ -1,8 +1,7 @@
 name    A healthy Rev G: ROM detection with contents it cannot know
 #
-# The model's ROMs hold made-up bytes whose sum is the same for every 4K
-# (F800); where socket D would be nothing answers. No known set matches:
-# inconclusive, never a guess.
+# The model's ROMs hold made-up bytes; where socket D would be nothing
+# answers. No known set matches: inconclusive, never a guess.
 
 target  model-i revg
 wait    "Opening screen 'Main Menu'" 60000
@@ -10,7 +9,7 @@ press   DOWN 4
 press   SELECT
 wait    "Opening screen 'ROM'" 5000
 press   SELECT
-expect  "ROM: RESULT INCONCLUSIVE type=- A=F800 B=F800 C=F800" 60000
+expect  "ROM: RESULT INCONCLUSIVE type=- A=E076 B=F152 C=F88B" 60000
 
 rules   clean
 fights  none
