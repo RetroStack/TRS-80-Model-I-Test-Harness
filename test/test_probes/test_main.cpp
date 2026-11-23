@@ -106,10 +106,14 @@ void test_a_healthy_rev_g_fails_no_probe() {
 void test_a_healthy_rev_g_with_expansion_interface_fails_no_probe() {
   BoardSim::ModelIMachine machine(BoardSim::Revision::G, true, true);
   answerInterrupts(machine);
+  machine.board.resetContentions();
   const Findings findings = BoardSim::runProbes(machine, 3);
   const uint8_t none[] = {0xFF};
   assertFailedOnly(findings, none, "with Expansion Interface");
   TEST_ASSERT_EQUAL_UINT8(Probes::COUNT, countOf(findings.ran));
+  // The probes put a value on the data bus between cycles (pull): nothing
+  // on either board drives it then.
+  TEST_ASSERT_EQUAL_UINT32(0, machine.board.contentions());
 }
 
 void test_the_quick_probes_leave_memory_and_mode_as_they_found_them() {

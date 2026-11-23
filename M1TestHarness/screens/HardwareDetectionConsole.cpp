@@ -145,10 +145,20 @@ struct HardwareDetectionConsole::Io {
   void out(uint8_t port, uint8_t value) {
     Model1.writeIO(port, value);
   }
-  // The pull-ups of the data pins, on for the 1 bits: between two cycles
-  // the pins are inputs, and what is written to them is their pull-ups.
+  // What an undriven data line reads next. Between two cycles the pins are
+  // inputs: they drive the value for two instructions - a line with nothing
+  // on it keeps that as its charge - and are inputs again, with their
+  // pull-ups on for the 1 bits. Nothing on the Model I drives the data bus
+  // between cycles while RAS* is high, and no refresh cycle, which pulls
+  // RAS* low with the address as the last cycle left it (section 24), can
+  // fall into those two instructions.
   void pull(uint8_t value) {
+    const uint8_t oldSREG = SREG;
+    noInterrupts();
     Model1LowLevel::writeDataBus(value);
+    Model1LowLevel::configWriteDataBus(0xFF);
+    Model1LowLevel::configWriteDataBus(0x00);
+    SREG = oldSREG;
   }
 };
 

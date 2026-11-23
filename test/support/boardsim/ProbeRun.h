@@ -42,8 +42,14 @@ struct ProbeBus {
   void out(uint8_t port, uint8_t value) {
     bus.writeIO(port, value);
   }
+  // As the firmware does it: the value driven for a moment, then let go
+  // with the pull-ups of its 1 bits. The model keeps no charge; what the
+  // moment of driving shows here is whether anything else drives the bus
+  // between two cycles, which counts as a contention.
   void pull(uint8_t value) {
     bus.writeDataBus(value);
+    bus.configDataBus(true);
+    bus.configDataBus(false);
   }
   SimBus& bus;
 };

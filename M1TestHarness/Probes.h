@@ -154,9 +154,12 @@ struct Findings {
 //
 // `bus` reads and writes memory and ports while the harness holds the bus:
 //   read(address), write(address, value), in(port), out(port, value)
-//   pull(value): the pull-ups of the Mega's data pins, on for the 1 bits.
-//       A data line that nothing drives then reads that bit; one that is
-//       driven does not care (docs/constraints.md, section 20).
+//   pull(value): what a data line that nothing drives will read next:
+//       the Mega's pins put `value` on the lines for a moment and let go,
+//       with their pull-ups on for the 1 bits. A line that is driven does
+//       not care (docs/constraints.md, section 20). Switching the pull-ups
+//       off is not enough for a 0: a line with nothing on it keeps its
+//       charge, and would go on reading 1.
 // ---------------------------------------------------------------------------
 
 const uint16_t VIDEO_RAM = 0x3C00;
