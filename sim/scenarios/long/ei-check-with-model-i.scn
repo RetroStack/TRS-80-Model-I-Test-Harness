@@ -1,0 +1,31 @@
+name    A healthy Rev G with its Expansion Interface: EI Check passes with the Model I on the cable
+#
+# The same questions as with an interface alone, asked through the main
+# board's connector. INT* has the main board's pull-up here, the harness's
+# own comes on top of it for the check and goes off again; the memory of
+# both banks answers, as hardware detection found before.
+
+target  model-i+ei revg
+
+expect  "Target: RESULT proposed=Model I + EI" 30000
+expect  "Detect: DRAM 48 KB" 120000
+wait    "Opening screen 'Main Menu'" 60000
+
+press   DOWN 11
+press   SELECT
+wait    "Opening screen 'Exp Interface'" 5000
+press   SELECT
+expect  "EI: START target=Model I + EI" 5000
+expect  "EI: clock clears=1 sets=1 mirror=1 kept=1/1 intFollows=1 intReleased=1 ticks=" 30000
+expect  "EI: RAM 8000 answers=1 wrongBits=00" 5000
+expect  "EI: RAM C000 answers=1 wrongBits=00" 5000
+expect  "Ledger: EI check, 23 probes, 0 failed" 5000
+expect  "EI: RESULT PASS" 5000
+press   MENU
+wait    "Opening screen 'Exp Interface'" 5000
+
+refuse  "[ERR"
+refuse  "not kept for the ledger"
+rules   clean
+fights  none but INT*
+refresh below 2000

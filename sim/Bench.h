@@ -185,7 +185,8 @@ struct Rig {
   const char* connector;  // and its connector
   uint8_t ei;
   int eiClock;
-  int z80Ras = -1;  // the drivers of startZ80Behind(), or -1
+  uint32_t eiCrystalHz = 4000000;  // what is fitted as the interface's Y1
+  int z80Ras = -1;                 // the drivers of startZ80Behind(), or -1
   int z80Rd = -1;
   uint8_t romA[0x2000];
   uint8_t romB[0x1000];
@@ -262,11 +263,12 @@ class Bench {
     const avr_cycle_count_t before = avr_->cycle;
     avr_run(avr_);
     if (rig.eiClock >= 0) {
-      // Two cycles of the Mega are one turn of the 4 MHz oscillator.
-      tickDebt_ += (uint32_t)(avr_->cycle - before);
-      const uint32_t ticks = tickDebt_ / 2;
+      // The oscillator turns over twice in a period of its crystal: with
+      // 4 MHz, once in two cycles of the Mega.
+      tickDebt_ += (uint64_t)(avr_->cycle - before) * 2 * rig.eiCrystalHz;
+      const uint32_t ticks = (uint32_t)(tickDebt_ / CPU_HZ);
       if (ticks != 0) {
-        tickDebt_ -= ticks * 2;
+        tickDebt_ -= (uint64_t)ticks * CPU_HZ;
         rig.board.run(rig.eiClock, ticks);
         dirty_ = true;
       }
@@ -622,7 +624,7 @@ class Bench {
   uint8_t writingValue_ = 0;
   bool floatingReadsHigh_;
   uint8_t pressed_;
-  uint32_t tickDebt_;
+  uint64_t tickDebt_;  // turns of the interface's oscillator still owed, times CPU_HZ
   uint64_t displayBytes_;
   uint64_t lastDisplayByte_;
   bool loaded_;

@@ -1,0 +1,54 @@
+name    An Expansion Interface whose clock does not run: five suspects, and nothing says which
+#
+# The last divider of the interface's clock is out of its socket. The bit
+# at 37E0 still reads 0 - the status buffer drives it - and never 1; INT*
+# never asks; the count is 0. The ledger names the oscillator, the three
+# dividers and the latch: from the connector a clock that has stopped looks
+# the same wherever it stopped.
+#
+# Target does not know this interface for one: its sign of an interface is
+# the clock. It proposes "nothing", and the operator says what is there.
+
+target  ei
+fault   remove ei:Z24
+
+expect  "Target: ras=0 rd=0 pin39low=0 asked=1 rom=0 keyboard=0 clock=0" 30000
+expect  "Target: RESULT proposed=nothing" 5000
+# Three down from "nothing" is "EI alone".
+press   DOWN 3
+press   SELECT
+expect  "Config: target not set -> EI alone" 5000
+wait    "Opening screen 'Main Menu'" 60000
+
+press   DOWN 11
+press   SELECT
+wait    "Opening screen 'Exp Interface'" 5000
+press   SELECT
+expect  "EI: clock clears=1 sets=0 mirror=0 kept=0/0 intFollows=0 intReleased=1 ticks=0" 30000
+# Its memory answers: this is an interface with a fault, not an empty cable.
+expect  "EI: RAM 8000 answers=1 wrongBits=00" 5000
+expect  "EI: RAM C000 answers=1 wrongBits=00" 5000
+expect  "Ledger: EI check, 22 probes, 4 failed" 5000
+expect  "EI: RESULT FAIL" 5000
+refuse  "nothing answers"
+
+press   MENU
+wait    "Opening screen 'Exp Interface'" 5000
+press   MENU
+wait    "Opening screen 'Main Menu'" 5000
+press   UP 7
+press   SELECT
+expect  "Ledger: suspect=5 undecided=4 untested=0 partly=0 good=36 seen=0 eye=0 unreached=14" 30000
+expect  "Ledger: suspect ei.Z19 4049B explains" 5000
+expect  "Ledger: suspect ei.Z22 74LS90 explains" 5000
+expect  "Ledger: suspect ei.Z23 4518 explains" 5000
+expect  "Ledger: suspect ei.Z24 4518 explains" 5000
+expect  "Ledger: suspect ei.Z26 74LS74 explains" 5000
+# What also takes part in what failed, and cannot be judged while a suspect stands.
+expect  "Ledger: UNDECIDED: ei.J2 ei.Z34 ei.Z40 ei.Z49" 5000
+wait    "Ledger: END" 10000
+refuse  "Ledger: the Expansion Interface gives no sign of itself"
+refuse  "Ledger: not explained"
+
+rules   clean
+fights  none but INT*

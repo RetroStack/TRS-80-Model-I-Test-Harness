@@ -18,6 +18,8 @@
 //   z80      running                    with ei or ei-outward: a Model I runs
 //                                       behind the interface - RAS* and RD*
 //                                       move on its bus connector
+//   crystal  <Hz>                       the crystal fitted in the Expansion
+//                                       Interface; 4000000 unless said
 //   rom      level2                     the ROM image named by TRS80_M1_ROM
 //                                       (12K); without it the scenario is skipped
 //   screen   <line> "<text>"            a line of the Model I's screen, 0 to
@@ -242,6 +244,14 @@ class Run {
     if (verb == "z80" && parts.size() == 2 && parts[1] == "running") {
       return rig.startZ80Behind() ? Verdict::PASS
                                   : fail_("a Z80 can run only behind an interface: ei, ei-outward");
+    }
+    if (verb == "crystal" && parts.size() == 2) {
+      const long hz = atol(parts[1].c_str());
+      if (rig.eiClock < 0 || hz < 100000 || hz > 8000000) {
+        return fail_("crystal: 100000 to 8000000 Hz, on a target with an interface");
+      }
+      rig.eiCrystalHz = (uint32_t)hz;
+      return Verdict::PASS;
     }
     if (verb == "screen" && parts.size() == 3) {
       if (bench_->cycles() != 0) {

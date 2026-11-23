@@ -1,0 +1,39 @@
+name    An Expansion Interface with one RAM chip out: EI Check names it, and it is the one suspect
+#
+# Z13 holds bit 3 of the bank at 8000. Without it the bank still answers -
+# seven bits come back as written - and bit 3 does not keep anything. The
+# clock is not touched by it. In the ledger the chip is alone: on the
+# interface's board no other part has a fault that fails only that bit.
+
+target  ei
+fault   remove ei:Z13
+
+expect  "Target: RESULT proposed=EI alone" 30000
+press   SELECT
+wait    "Opening screen 'Main Menu'" 60000
+
+press   DOWN 11
+press   SELECT
+wait    "Opening screen 'Exp Interface'" 5000
+press   SELECT
+expect  "EI: clock clears=1 sets=1 mirror=1 kept=1/1 intFollows=1 intReleased=1 ticks=" 30000
+expect  "EI: RAM 8000 answers=1 wrongBits=08" 5000
+expect  "EI: RAM C000 answers=1 wrongBits=00" 5000
+expect  "Ledger: EI check, 23 probes, 1 failed" 5000
+expect  "EI: RESULT FAIL" 5000
+
+press   MENU
+wait    "Opening screen 'Exp Interface'" 5000
+press   MENU
+wait    "Opening screen 'Main Menu'" 5000
+press   UP 7
+press   SELECT
+expect  "Ledger: suspect=1 undecided=0 untested=0 partly=0 good=44 seen=0 eye=0 unreached=14" 30000
+expect  "Ledger: suspect ei.Z13 MK4116 explains" 5000
+expect  "alone=1" 5000
+expect  "Ledger: TESTED GOOD: ei.J2 ei.R19 ei.R26-27 ei.Z1-12 ei.Z14-16" 5000
+wait    "Ledger: END" 10000
+refuse  "Ledger: not explained"
+
+rules   clean
+fights  none but INT*
