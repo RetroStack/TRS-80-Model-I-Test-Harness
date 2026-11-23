@@ -34,6 +34,7 @@ enum Group : uint8_t {
   ADDRESS_NOT_LOW,
   CONTROL_NOT_HIGH,  // RAS*, MUX, CAS*, RD*, WR*, IN*, OUT*, as ControlLine counts them
   CONTROL_NOT_LOW,
+  OTHER_LINE,      // the lines the bus is not run with: see OtherLine
   ROM_AREA,        // ROM area A, B, C reads the contents of a known ROM
   ROM_DRIVEN,      // where the ROM is, all eight data lines are driven
   VIDEO_BIT,       // video RAM keeps bit n at every address - or, for a bit
@@ -46,11 +47,25 @@ enum Group : uint8_t {
   GROUP_COUNT
 };
 
+// The probes of OTHER_LINE. The first is asked before anything is driven:
+// with TEST* held low by something else the bus cannot be taken, and no
+// other probe runs.
+enum OtherLine : uint8_t {
+  TEST_NOT_LOW,     // before the harness drives it, TEST* is high
+  TEST_NOT_HIGH,    // driven low by the harness, TEST* reads low
+  WAIT_NOT_LOW,     // WAIT*, let go, is high
+  INT_NOT_LOW,      // INT*, let go, is high (not so while an Expansion Interface asks)
+  INT_ACK_NOT_LOW,  // INTAK*, which the Model I drives at all times, is high
+  SYS_RES_NOT_LOW,  // SYSRES* is high with nobody at the RESET button
+  OTHER_LINE_COUNT
+};
+
 const uint8_t DRAM_BANKS = 3;
 
-const uint8_t GROUP_SIZE[GROUP_COUNT] PROGMEM = {8, 8, 16, 16, 7, 7, 3, 1, 8, 24, 1, 1, 8, 1};
+const uint8_t GROUP_SIZE[GROUP_COUNT] PROGMEM = {8, 8,  16, 16, 7, 7, OTHER_LINE_COUNT, 3, 1,
+                                                 8, 24, 1,  1,  8, 1};
 
-const uint8_t COUNT = 109;
+const uint8_t COUNT = 115;
 
 // The number of a probe.
 inline uint8_t id(Group group, uint8_t index = 0) {

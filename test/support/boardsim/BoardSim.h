@@ -193,6 +193,70 @@ class Board {
   }
 
   // ---------------------------------------------------------------------
+  // What a part consists of, for whoever wants to put a fault on each of
+  // its pins in turn.
+  // ---------------------------------------------------------------------
+
+  struct PartPin {
+    uint8_t number;  // the package's pin
+    bool output;     // some element drives it
+  };
+  struct PartLink {
+    uint8_t pair;
+    bool closed;  // as the board is built
+  };
+
+  // The board a part is on.
+  uint8_t boardOf(int part) const {
+    uint8_t board = 0;
+    while ((size_t)(board + 1) < partBase_.size() && partBase_[board + 1] <= (uint16_t)part) {
+      board++;
+    }
+    return board;
+  }
+
+  // The pins of a part that the model knows, each once, lowest first.
+  std::vector<PartPin> pinsOf(int part) const {
+    bool seen[256] = {false};
+    bool drives[256] = {false};
+    for (size_t e = 0; e < elements_.size(); e++) {
+      const Element& element = elements_[e];
+      if (element.part != part) {
+        continue;
+      }
+      const uint8_t inputs = (uint8_t)(element.pinCount - outputCount_(element));
+      for (uint8_t p = 0; p < element.pinCount; p++) {
+        const Slot& slot = slots_[element.firstSlot + p];
+        if (slot.pin == 0 || slot.net == 0) {
+          continue;
+        }
+        seen[slot.pin] = true;
+        drives[slot.pin] = drives[slot.pin] || p >= inputs;
+      }
+    }
+    std::vector<PartPin> pins;
+    for (uint16_t number = 1; number < 256; number++) {
+      if (seen[number]) {
+        const PartPin pin = {(uint8_t)number, drives[number]};
+        pins.push_back(pin);
+      }
+    }
+    return pins;
+  }
+
+  // The links of a part: the pairs of a strapping block, or a switch.
+  std::vector<PartLink> linksOf(int part) const {
+    std::vector<PartLink> links;
+    for (size_t i = 0; i < links_.size(); i++) {
+      if (links_[i].part == part && links_[i].a != 0 && links_[i].b != 0) {
+        const PartLink link = {links_[i].pair, links_[i].closed};
+        links.push_back(link);
+      }
+    }
+    return links;
+  }
+
+  // ---------------------------------------------------------------------
   // Driving and reading from outside: a connector pin's other end.
   // ---------------------------------------------------------------------
 
@@ -604,6 +668,7 @@ class Board {
 
     strong0_.assign(nets, 0);
     strong1_.assign(nets, 0);
+    railHigh_.assign(nets, 0);
     weakUp_.assign(nets, 0);
     weakDown_.assign(nets, 0);
     level_.assign(nets, (uint8_t)LZ);
@@ -625,6 +690,9 @@ class Board {
         weakDown_[group]++;
       }
       count_(group, netStuck_[n], +1);
+      if (netStuck_[n] == L1) {
+        railHigh_[group]++;
+      }
     }
     for (size_t d = 0; d < drivers_.size(); d++) {
       const uint16_t group = group_[drivers_[d].net];
@@ -668,13 +736,15 @@ class Board {
     settle_();
   }
 
+  // Two outputs against each other: the one that pulls low wins. A line
+  // shorted to +5 V is not an output: the rail wins.
   uint8_t resolve_(uint16_t group) {
     if (strong0_[group] > 0) {
       if (strong1_[group] > 0) {
         contentions_++;
         contendedNet_ = group;
       }
-      return L0;
+      return railHigh_[group] > 0 ? L1 : L0;
     }
     if (strong1_[group] > 0) {
       return L1;
@@ -1036,6 +1106,7 @@ class Board {
   std::vector<uint16_t> group_;
   std::vector<uint16_t> strong0_;
   std::vector<uint16_t> strong1_;
+  std::vector<uint16_t> railHigh_;  // nets of the group that are shorted to +5 V
   std::vector<uint16_t> weakUp_;
   std::vector<uint16_t> weakDown_;
   std::vector<uint8_t> level_;

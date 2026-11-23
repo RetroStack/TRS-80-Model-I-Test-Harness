@@ -40,6 +40,14 @@ void assertFailedOnly(const Findings& findings, const uint8_t* expected, const c
   }
 }
 
+// An Expansion Interface comes up asking for an interrupt, its timer and its
+// floppy controller both: reading their status answers them, so that INT*
+// is at rest for the bus check.
+void answerInterrupts(BoardSim::ModelIMachine& machine) {
+  machine.bus.readMemory(0x37E0);
+  machine.bus.readMemory(0x37EC);
+}
+
 }  // namespace
 
 // ---------------------------------------------------------------------------
@@ -97,7 +105,7 @@ void test_a_healthy_rev_g_fails_no_probe() {
 
 void test_a_healthy_rev_g_with_expansion_interface_fails_no_probe() {
   BoardSim::ModelIMachine machine(BoardSim::Revision::G, true, true);
-  machine.bus.readMemory(0x37EC);  // the floppy controller's own request, out of the way
+  answerInterrupts(machine);
   const Findings findings = BoardSim::runProbes(machine, 3);
   const uint8_t none[] = {0xFF};
   assertFailedOnly(findings, none, "with Expansion Interface");
@@ -124,6 +132,38 @@ void test_the_quick_probes_leave_memory_and_mode_as_they_found_them() {
 // ---------------------------------------------------------------------------
 // One fault, and what it is seen by
 // ---------------------------------------------------------------------------
+
+void test_with_test_held_low_by_something_else_only_that_is_found() {
+  // The bus check stops there and no screen takes the bus: one probe ran.
+  Machine machine;
+  machine.board.stickNet(machine.bus.netOfLine(BoardSim::BusLine::TEST), L0);
+  const Findings findings = BoardSim::runProbes(machine);
+  const uint8_t expected[] = {Probes::id(Probes::OTHER_LINE, Probes::TEST_NOT_LOW), 0xFF};
+  assertFailedOnly(findings, expected, "TEST* low");
+  TEST_ASSERT_EQUAL_UINT8(1, countOf(findings.ran));
+}
+
+void test_the_lines_the_bus_is_not_run_with_are_each_found_held() {
+  struct Case {
+    BoardSim::BusLine line;
+    BoardSim::Level level;
+    uint8_t probe;
+  };
+  const Case cases[] = {
+      {BoardSim::BusLine::TEST, BoardSim::L1, Probes::TEST_NOT_HIGH},
+      {BoardSim::BusLine::WAIT, L0, Probes::WAIT_NOT_LOW},
+      {BoardSim::BusLine::INT, L0, Probes::INT_NOT_LOW},
+      {BoardSim::BusLine::INT_ACK, L0, Probes::INT_ACK_NOT_LOW},
+      {BoardSim::BusLine::SYS_RES, L0, Probes::SYS_RES_NOT_LOW},
+  };
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    Machine machine;
+    machine.board.stickNet(machine.bus.netOfLine(cases[i].line), cases[i].level);
+    const Findings findings = BoardSim::runProbes(machine);
+    TEST_ASSERT_TRUE_MESSAGE(findings.failed.has(Probes::id(Probes::OTHER_LINE, cases[i].probe)),
+                             "line held");
+  }
+}
 
 void test_a_dram_output_that_drives_nothing_fails_its_bit_and_nothing_else() {
   Machine machine;
@@ -240,7 +280,7 @@ void test_with_the_decoder_dead_the_gap_is_not_asked_about() {
 
 void test_a_chip_of_the_expansion_interface_fails_its_bank_and_bit() {
   BoardSim::ModelIMachine machine(BoardSim::Revision::G, true, true);
-  machine.bus.readMemory(0x37EC);
+  answerInterrupts(machine);
   machine.board.removePart(machine.eiPart("Z13"));  // lower bank, bit 3
   const uint8_t expected[] = {Probes::id(Probes::DRAM_BIT, 8 + 3), 0xFF};
   assertFailedOnly(BoardSim::runProbes(machine, 3), expected, "EI Z13");
@@ -254,6 +294,8 @@ int main(int, char**) {
   RUN_TEST(test_a_healthy_rev_g_fails_no_probe);
   RUN_TEST(test_a_healthy_rev_g_with_expansion_interface_fails_no_probe);
   RUN_TEST(test_the_quick_probes_leave_memory_and_mode_as_they_found_them);
+  RUN_TEST(test_with_test_held_low_by_something_else_only_that_is_found);
+  RUN_TEST(test_the_lines_the_bus_is_not_run_with_are_each_found_held);
   RUN_TEST(test_a_dram_output_that_drives_nothing_fails_its_bit_and_nothing_else);
   RUN_TEST(test_a_dram_output_shorted_low_takes_the_rom_with_it);
   RUN_TEST(test_a_video_ram_chip_out_fails_its_bit_and_nothing_else);

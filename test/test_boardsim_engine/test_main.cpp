@@ -467,6 +467,14 @@ void test_a_net_shorted_to_a_rail() {
   TEST_ASSERT_TRUE(bench.board.contends(BUS));  // the buffer still drives against it
   bench.board.stickNet(BUS, LZ);
   TEST_ASSERT_EQUAL(L1, bench.at(BUS));
+
+  // To +5 V: the rail wins against an output that pulls low, which between
+  // two outputs would win.
+  bench.set(T_IN, L0);
+  TEST_ASSERT_EQUAL(L0, bench.at(BUS));
+  bench.board.stickNet(BUS, L1);
+  TEST_ASSERT_EQUAL(L1, bench.at(BUS));
+  TEST_ASSERT_TRUE(bench.board.contends(BUS));
 }
 
 void test_two_nets_bridged() {

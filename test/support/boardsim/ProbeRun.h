@@ -8,11 +8,12 @@
 // not, because the firmware has them in screens and in the library, and they
 // are written here a second time, step for step:
 //
-//   the bus check   as DiagnosticConsole.cpp does it: TEST* held with the
-//                   raw call, each bus let go with its pull-ups off and read
-//                   (a line that reads high is held high), then one line at
-//                   a time driven high for a moment and read back (a line
-//                   that reads low is held low)
+//   the bus check   as DiagnosticConsole.cpp does it: TEST* read before it
+//                   is driven, then held with the raw call; the lines the
+//                   harness shares or only reads; each bus let go with its
+//                   pull-ups off and read (a line that reads high is held
+//                   high), then one line at a time driven high for a moment
+//                   and read back (a line that reads low is held low)
 //   the ROM areas   the library's sum of an area's bytes, compared here with
 //                   the sum the model's ROMs give when nothing is wrong
 //
@@ -48,12 +49,36 @@ struct ProbeBus {
 };
 
 // The bus check's stuck-line tests. The bus must not be held: this takes
-// TEST* itself, as the bus check does, and gives it back.
-inline void probeBusLines(SimBus& bus, Probes::Findings& findings) {
+// TEST* itself, as the bus check does, and gives it back. Returns false
+// when TEST* is held low by something else: the bus check stops there.
+inline bool probeBusLines(SimBus& bus, Probes::Findings& findings) {
   static const BusLine control[7] = {BusLine::RAS, BusLine::MUX, BusLine::CAS, BusLine::RD,
                                      BusLine::WR,  BusLine::IN,  BusLine::OUT};
-  bus.configLine(BusLine::TEST, true);
+  bus.configLine(BusLine::TEST, false);
+  bus.writeLine(BusLine::TEST, true);  // its pull-up
+  const bool testFree = bus.readLine(BusLine::TEST);
+  findings.note(Probes::id(Probes::OTHER_LINE, Probes::TEST_NOT_LOW), testFree);
+  if (!testFree) {
+    return false;
+  }
+  findings.note(Probes::id(Probes::OTHER_LINE, Probes::SYS_RES_NOT_LOW),
+                bus.readLine(BusLine::SYS_RES));
+
   bus.writeLine(BusLine::TEST, false);
+  bus.configLine(BusLine::TEST, true);
+  findings.note(Probes::id(Probes::OTHER_LINE, Probes::TEST_NOT_HIGH),
+                !bus.readLine(BusLine::TEST));
+
+  // INT* and WAIT* let go, as ControlLines::release() does; INTAK* is only
+  // ever read.
+  bus.configLine(BusLine::INT, false);
+  bus.writeLine(BusLine::INT, false);
+  findings.note(Probes::id(Probes::OTHER_LINE, Probes::INT_NOT_LOW), bus.readLine(BusLine::INT));
+  bus.configLine(BusLine::WAIT, false);
+  bus.writeLine(BusLine::WAIT, false);
+  findings.note(Probes::id(Probes::OTHER_LINE, Probes::WAIT_NOT_LOW), bus.readLine(BusLine::WAIT));
+  findings.note(Probes::id(Probes::OTHER_LINE, Probes::INT_ACK_NOT_LOW),
+                bus.readLine(BusLine::INT_ACK));
 
   // Held high: every line let go, pull-ups off.
   bus.configDataPins(0x00);
@@ -102,6 +127,7 @@ inline void probeBusLines(SimBus& bus, Probes::Findings& findings) {
   // Back to where the firmware is between two takeovers.
   bus.begin();
   bus.releaseSharedLines();
+  return true;
 }
 
 // The sum of a ROM area as the library makes it: 4K of bytes, modulo 65536.
@@ -120,9 +146,7 @@ inline Probes::Findings runProbes(ModelIMachine& machine, uint8_t banks = 1) {
   Probes::Findings findings;
   findings.clear();
   machine.bus.releaseBus();
-  probeBusLines(machine.bus, findings);
-
-  if (!machine.bus.takeBus()) {
+  if (!probeBusLines(machine.bus, findings) || !machine.bus.takeBus()) {
     return findings;  // TEST* is held by something: nothing more can be asked
   }
   for (uint8_t area = 0; area < 3; area++) {
