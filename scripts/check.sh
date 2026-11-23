@@ -157,6 +157,17 @@ else
   echo "skip: board models not compared with the netlists (set TRS80_M1_INFO)"
 fi
 
+# 11. The fault dictionary is not older than what it is computed from.
+#     The tables in M1TestHarness/dictionaries and docs/reference/parts-coverage.md
+#     carry a hash of their sources: the probes, the board models, the tool
+#     that runs them. Computing them again takes a few minutes of processor
+#     time and is `gen_dictionary.py --full-check`; this only compares hashes.
+if stale="$(python3 scripts/diagnosis/gen_dictionary.py --check 2>&1)"; then
+  pass "the fault dictionary is as new as its sources"
+else
+  fail "$stale"
+fi
+
 if [ "$failures" -gt 0 ]; then
   echo "$failures check(s) failed."
   exit 1

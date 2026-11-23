@@ -69,6 +69,23 @@ The model knows levels and nothing else: no voltages, no delays, no timing. A ne
 nothing drives is "floating", and what an input pin of the Mega reads there is a setting of
 the test, because on the real bus it is not known.
 
+## The fault dictionary
+
+`scripts/diagnosis/gen_dictionary.py` puts every fault the board model can hold onto the
+model - each pin of each part held low, high or open, each part out of its socket, each strap
+and key the other way round, each line of the connector shorted - and runs every probe of
+`Probes.h` against it. What fails for which fault becomes the tables the firmware's Diagnosis
+eliminates with (`M1TestHarness/dictionaries/`) and `docs/reference/parts-coverage.md`.
+
+```sh
+python3 scripts/diagnosis/gen_dictionary.py                # write both, half a minute on 8 cores
+python3 scripts/diagnosis/gen_dictionary.py --full-check   # compute again and compare
+```
+
+The tables carry a hash of what they are computed from; `scripts/check.sh` fails when a source
+has changed since. `test_fault_dictionary` checks that the tables hang together and hold a few
+things the board model's own tests have established. `test_probes` runs the probes themselves.
+
 ## What these tests cannot see
 
 - **Anything electrical.** Pin sequencing, bus contention, timing against the DRAM refresh

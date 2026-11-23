@@ -1,0 +1,555 @@
+#!/usr/bin/env python3
+"""The fault dictionary: which probe fails for which fault of which part.
+
+Builds scripts/diagnosis/faults.cpp, which puts every fault the board model
+can hold onto the model and runs every probe of Probes.h, and writes from
+what it prints
+
+    M1TestHarness/dictionaries/Dictionary<Board>.h   the tables the firmware
+                                                     eliminates with
+    docs/reference/parts-coverage.md                 the same, to read
+
+Usage:
+    python3 scripts/diagnosis/gen_dictionary.py [--check | --full-check]
+
+    --check       do not write; fail if a source of the tables has changed
+                  since they were written (a hash, quick: scripts/check.sh)
+    --full-check  do not write; compute everything again and fail if a
+                  committed file differs. Also breaks one result in memory
+                  and expects the comparison to fail, so that a check that
+                  cannot fail is noticed.
+
+Nothing here is written by hand about any part: the parts, their pins and
+what they are wired to come from the board models, which come from the
+netlists (scripts/boardsim/gen_board.py).
+"""
+
+import argparse
+import collections
+import hashlib
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+COVERAGE = "docs/reference/parts-coverage.md"
+
+# What the tables are computed from. A change to any of them makes them stale.
+SOURCES = [
+    "M1TestHarness/FlashData.h",
+    "M1TestHarness/Probes.h",
+    "scripts/diagnosis/faults.cpp",
+    "scripts/diagnosis/gen_dictionary.py",
+    "test/support/boardsim/BoardDef.h",
+    "test/support/boardsim/BoardSim.h",
+    "test/support/boardsim/CounterChips.h",
+    "test/support/boardsim/MemoryChips.h",
+    "test/support/boardsim/ModelIMachine.h",
+    "test/support/boardsim/ProbeRun.h",
+    "test/support/boardsim/SimBus.h",
+    "test/support/boardsim/boards/BoardAlps.h",
+    "test/support/boardsim/boards/BoardRevG.h",
+]
+
+MACHINES = [
+    {
+        "name": "revg",
+        "title": "Rev G main board with its keyboard",
+        "namespace": "DictionaryRevG",
+        "header": "M1TestHarness/dictionaries/DictionaryRevG.h",
+    },
+]
+
+BOARDS = ["main", "keyboard", "ei"]
+BOARD_TITLES = {"main": "Main board", "keyboard": "Keyboard", "ei": "Expansion Interface"}
+
+# The probe groups of Probes.h, in their order: how a probe is called, and the
+# test that asks it. The sizes are checked against what the tool reports.
+CONTROL = ["RAS*", "MUX", "CAS*", "RD*", "WR*", "IN*", "OUT*"]
+OTHER = ["TEST* high at rest", "TEST* low when driven", "WAIT* not held low",
+         "INT* not held low", "INTAK* not held low", "SYSRES* not held low"]
+GROUPS = [
+    ("Bus Check", 8, lambda i: "D%d not held high" % i),
+    ("Bus Check", 8, lambda i: "D%d not held low" % i),
+    ("Bus Check", 16, lambda i: "A%d not held high" % i),
+    ("Bus Check", 16, lambda i: "A%d not held low" % i),
+    ("Bus Check", 7, lambda i: "%s not held high" % CONTROL[i]),
+    ("Bus Check", 7, lambda i: "%s not held low" % CONTROL[i]),
+    ("Bus Check", 6, lambda i: OTHER[i]),
+    ("ROM", 3, lambda i: "ROM %s contents" % "ABC"[i]),
+    ("Decoding", 1, lambda i: "ROM drives the data bus"),
+    ("Video RAM", 8, lambda i: "video RAM bit %d" % i),
+    ("DRAM", 24, lambda i: "DRAM %04X bit %d" % (0x4000 + 0x4000 * (i // 8), i % 8)),
+    ("Port FF", 1, lambda i: "mode latch"),
+    ("Port FF", 1, lambda i: "cassette flip-flop"),
+    ("Keyboard at rest", 8, lambda i: "keyboard at rest bit %d" % i),
+    ("Decoding", 1, lambda i: "3000-37DF silent"),
+]
+PROBE_COUNT = sum(size for _, size, _ in GROUPS)
+
+# What can still be said about a part, or the rest of a part, that no probe
+# reaches: by the schematic sheet it is on. 1: the machine running its ROM
+# shows it working. 2: the picture shows it working, to whoever looks.
+NOT_REACHED, SEEN_WORKING, BY_EYE = 0, 1, 2
+EVIDENCE_OF_SHEET = {
+    "CPU": SEEN_WORKING, "CPU Gating": SEEN_WORKING, "Clock": SEEN_WORKING,
+    "Video Counter": BY_EYE, "Video Generator": BY_EYE, "Video Latch": BY_EYE,
+    "Video Mixer": BY_EYE, "Video Sync": BY_EYE,
+}
+EVIDENCE_TEXT = {NOT_REACHED: "-", SEEN_WORKING: "seen working", BY_EYE: "by eye"}
+EVIDENCE_NAMES = {NOT_REACHED: "NOT_REACHED", SEEN_WORKING: "SEEN_WORKING", BY_EYE: "BY_EYE"}
+
+# Parts of the boards that are no logic and are listed all the same: the
+# ledger names every IC, transistor and crystal, reached or not.
+LISTED = re.compile(r"^(Z|Q|Y)\d+$")
+
+
+def fail(message):
+    sys.exit("gen_dictionary.py: " + message)
+
+
+def read(path):
+    with open(os.path.join(ROOT, path), encoding="utf-8") as handle:
+        return handle.read()
+
+
+def sources_hash():
+    digest = hashlib.sha256()
+    for path in SOURCES:
+        digest.update(path.encode() + b"\0" + read(path).encode() + b"\0")
+    return digest.hexdigest()
+
+
+def natural(ref):
+    match = re.match(r"([A-Za-z]+)(\d+)$", ref)
+    return (match.group(1), int(match.group(2))) if match else (ref, 0)
+
+
+# ---------------------------------------------------------------------------
+# Running the model
+# ---------------------------------------------------------------------------
+
+def build_tool(directory):
+    tool = os.path.join(directory, "faults")
+    command = [os.environ.get("CXX", "c++"), "-std=gnu++11", "-O2", "-Wall", "-Wextra", "-Werror",
+               "-I", "M1TestHarness", "-I", "test/support", "scripts/diagnosis/faults.cpp",
+               "-o", tool]
+    result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
+    if result.returncode != 0:
+        fail("faults.cpp does not build:\n" + result.stderr)
+    return tool
+
+
+def probes_of(text):
+    data = bytes.fromhex(text)
+    return frozenset(p for p in range(PROBE_COUNT) if data[p >> 3] >> (p & 7) & 1)
+
+
+def run_machine(tool, machine):
+    """Every part of the machine, and every fault with the probes it fails."""
+    sizes = subprocess.run([tool, machine, "probes"], capture_output=True, text=True, check=True)
+    if [int(line) for line in sizes.stdout.split()] != [size for _, size, _ in GROUPS]:
+        fail("the probe groups of Probes.h are not the ones named in this script")
+
+    listing = subprocess.run([tool, machine, "parts"], capture_output=True, text=True, check=True)
+    parts = collections.OrderedDict()
+    for line in listing.stdout.splitlines():
+        board, ref, value, sheet, _ = line.split("\t")
+        parts[(board, ref)] = {"board": board, "ref": ref, "value": value, "sheet": sheet,
+                               "faults": []}
+
+    jobs = os.cpu_count() or 2
+    running = [subprocess.Popen([tool, machine, str(jobs), str(k)], stdout=subprocess.PIPE,
+                                text=True) for k in range(jobs)]
+    healthy = None
+    for process in running:
+        output = process.communicate()[0]
+        if process.returncode != 0:
+            fail("the fault run failed")
+        for line in output.splitlines():
+            board, ref, value, what, failed, _ = line.split("\t")
+            if what == "none":
+                healthy = probes_of(failed)
+                continue
+            part = parts[(board, ref)]
+            if board == "main" and ref == "J4":
+                part["value"] = value
+            part["faults"].append((what, probes_of(failed)))
+    if healthy is None or healthy:
+        fail("the healthy machine fails a probe: nothing can be told from that")
+    for part in parts.values():
+        part["faults"].sort(key=lambda fault: fault_order(fault[0]))
+    return parts
+
+
+def fault_order(what):
+    match = re.match(r"(pin|pair) (\d+) (\w+)", what)
+    if match:
+        return (0, int(match.group(2)), match.group(3))
+    return (1, 0, what)
+
+
+# ---------------------------------------------------------------------------
+# The dictionary
+# ---------------------------------------------------------------------------
+
+def dictionary_of(parts):
+    """Parts in the order of the tables, and the classes of faults."""
+    listed = [part for part in parts.values() if part["faults"] or LISTED.match(part["ref"])]
+    listed.sort(key=lambda part: (BOARDS.index(part["board"]), natural(part["ref"])))
+    if len(listed) > 255:
+        fail("more than 255 parts: FaultDictionary::Member counts them in a byte")
+    classes = collections.defaultdict(lambda: collections.Counter())
+    for index, part in enumerate(listed):
+        part["index"] = index
+        part["detected"] = sum(1 for _, probes in part["faults"] if probes)
+        part["evidence"] = EVIDENCE_OF_SHEET.get(part["sheet"], NOT_REACHED)
+        if len(part["faults"]) > 255:
+            fail("more than 255 faults of " + part["ref"])
+        for _, probes in part["faults"]:
+            if probes:
+                classes[probes][index] += 1
+    ordered = sorted(classes.items(), key=lambda item: sorted(item[0]))
+    return listed, ordered
+
+
+def c_string(text):
+    return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def flash_value(part):
+    return "" if part["value"] in ("~", "-") else part["value"]
+
+
+def header_text(machine, listed, classes, digest):
+    guard = re.sub(r"(?<!^)(?=[A-Z])", "_", machine["namespace"]).upper() + "_H"
+    values = sorted(set(flash_value(part) for part in listed))
+    lines = [
+        "#ifndef " + guard,
+        "#define " + guard,
+        "",
+        "// GENERATED by scripts/diagnosis/gen_dictionary.py - do not edit.",
+        "// Sources: sha256 " + digest,
+        "//",
+        "// The fault dictionary of the " + machine["title"] + ": see",
+        "// FaultDictionary.h for what the tables hold, and",
+        "// docs/reference/parts-coverage.md for the same data to read.",
+        "",
+        '#include "../FaultDictionary.h"',
+        "",
+        "namespace " + machine["namespace"] + " {",
+        "",
+    ]
+    for index, value in enumerate(values):
+        lines.append("const char VALUE_%d[] PROGMEM = %s;" % (index, c_string(value)))
+    lines.append("const char* const VALUES[] PROGMEM = {%s};" %
+                 ", ".join("VALUE_%d" % index for index in range(len(values))))
+    lines.append("")
+    lines.append("const uint8_t PART_COUNT = %d;" % len(listed))
+    lines.append("const FaultDictionary::Part PARTS[PART_COUNT] PROGMEM = {")
+    for part in listed:
+        lines.append("    {%s, %d, FaultDictionary::%s, FaultDictionary::%s, %d, %d}," % (
+            c_string(part["ref"]), values.index(flash_value(part)),
+            {"main": "MAIN_BOARD", "keyboard": "KEYBOARD",
+             "ei": "EXPANSION_INTERFACE"}[part["board"]],
+            EVIDENCE_NAMES[part["evidence"]], len(part["faults"]), part["detected"]))
+    lines.append("};")
+    lines.append("")
+    lines.append("const uint16_t CLASS_COUNT = %d;" % len(classes))
+    lines.append("const uint8_t CLASS_PROBES[CLASS_COUNT * Probes::Set::BYTES] PROGMEM = {")
+    width = (PROBE_COUNT + 7) // 8
+    for probes, _ in classes:
+        data = bytearray(width)
+        for probe in probes:
+            data[probe >> 3] |= 1 << (probe & 7)
+        lines.append("    " + " ".join("0x%02X," % byte for byte in data))
+    lines.append("};")
+    lines.append("")
+    firsts, members = [], []
+    for _, counts in classes:
+        firsts.append(len(members))
+        for index in sorted(counts):
+            members.append("{%d, %d}" % (index, counts[index]))
+    firsts.append(len(members))
+    lines.append("const uint16_t CLASS_MEMBERS[CLASS_COUNT + 1] PROGMEM = {%s};" %
+                 ", ".join(str(first) for first in firsts))
+    lines.append("")
+    lines.append("const FaultDictionary::Member MEMBERS[%d] PROGMEM = {%s};" %
+                 (len(members), ", ".join(members)))
+    lines.append("")
+    lines.append("// The tables as one thing. Nothing of it is kept in RAM.")
+    lines.append("inline FaultDictionary::Dictionary dictionary() {")
+    lines.append("  const FaultDictionary::Dictionary all = {PARTS, VALUES, CLASS_PROBES, "
+                 "CLASS_MEMBERS, MEMBERS, PART_COUNT, CLASS_COUNT};")
+    lines.append("  return all;")
+    lines.append("}")
+    lines.append("")
+    lines.append("}  // namespace " + machine["namespace"])
+    lines.append("")
+    lines.append("#endif  // " + guard)
+    return clang_format("\n".join(lines) + "\n", machine["header"])
+
+
+def clang_format(text, path):
+    tool = os.environ.get("CLANG_FORMAT") or shutil.which("clang-format")
+    if not tool:
+        fail("clang-format not found (set CLANG_FORMAT); the generated file must be formatted")
+    result = subprocess.run([tool, "--assume-filename=" + os.path.join(ROOT, path)], input=text,
+                            capture_output=True, text=True, cwd=ROOT)
+    if result.returncode != 0:
+        fail("clang-format failed: " + result.stderr)
+    return result.stdout
+
+
+# ---------------------------------------------------------------------------
+# The document
+# ---------------------------------------------------------------------------
+
+def ranges(numbers):
+    """[0, 1, 2, 5] as "0-2, 5"."""
+    out, numbers = [], sorted(numbers)
+    while numbers:
+        end = 0
+        while end + 1 < len(numbers) and numbers[end + 1] == numbers[end] + 1:
+            end += 1
+        out.append(str(numbers[0]) if end == 0 else "%d-%d" % (numbers[0], numbers[end]))
+        numbers = numbers[end + 1:]
+    return ", ".join(out)
+
+
+def probe_names(probes):
+    """A set of probes in words, a group at a time."""
+    out, first = [], 0
+    for _, size, name in GROUPS:
+        inside = sorted(p - first for p in probes if first <= p < first + size)
+        first += size
+        if not inside:
+            continue
+        names = [name(i) for i in inside]
+        # "D0 not held low", "D1 not held low" as "D0, D1 not held low", and
+        # "video RAM bit 0" to "bit 7" as "video RAM bits 0-7".
+        heads = [re.match(r"^(DRAM [0-9A-F]{4} bit|video RAM bit|keyboard at rest bit) (\d)$", n)
+                 for n in names]
+        tails = [re.match(r"^(\S+) (not held (?:high|low))$", n) for n in names]
+        if len(names) > 1 and all(heads):
+            for prefix in dict.fromkeys(m.group(1) for m in heads):
+                bits = [int(m.group(2)) for m in heads if m.group(1) == prefix]
+                out.append("%s%s %s" % (prefix, "s" if len(bits) > 1 else "", ranges(bits)))
+        elif len(names) > 1 and all(tails):
+            out.append("%s %s" % (lines_text([m.group(1) for m in tails]), tails[0].group(2)))
+        else:
+            out.extend(names)
+    return "; ".join(out)
+
+
+def lines_text(names):
+    """["D0", "D1", "D2", "RD*"] as "D0-D2, RD*"."""
+    out, index = [], 0
+    while index < len(names):
+        match = re.match(r"^([AD])(\d+)$", names[index])
+        end = index
+        while match and end + 1 < len(names) and \
+                names[end + 1] == "%s%d" % (match.group(1), int(match.group(2)) + end + 1 - index):
+            end += 1
+        out.append(names[index] if end == index else "%s-%s" % (names[index], names[end]))
+        index = end + 1
+    return ", ".join(out)
+
+
+def tests_of(probes):
+    out, first = [], 0
+    for test, size, _ in GROUPS:
+        if any(first <= p < first + size for p in probes) and test not in out:
+            out.append(test)
+        first += size
+    return out
+
+
+def unseen_text(part):
+    unseen = [what for what, probes in part["faults"] if not probes]
+    if not unseen:
+        return "-"
+    if len(unseen) == len(part["faults"]):
+        return "all"
+    by_kind, other = collections.OrderedDict(), []
+    for what in unseen:
+        match = re.match(r"pin (\d+) (low|high|open)$", what)
+        if match:
+            by_kind.setdefault(match.group(2), []).append(int(match.group(1)))
+        else:
+            other.append(what)
+    out = ["%s %s %s" % ("pin" if len(pins) == 1 else "pins", ranges(pins), kind)
+           for kind, pins in by_kind.items()]
+    return "; ".join(out + other)
+
+
+def cell(text):
+    return text.replace("|", "\\|")
+
+
+def document_text(results, digest):
+    lines = [
+        "# Parts coverage",
+        "",
+        "<!-- GENERATED by scripts/diagnosis/gen_dictionary.py - do not edit. -->",
+        "<!-- Sources: sha256 %s -->" % digest,
+        "",
+        "What the harness can find out about each part of a board, and what it cannot.",
+        "",
+        "Nobody wrote this table. A model of each board is generated from its KiCad netlist",
+        "(`scripts/boardsim/gen_board.py`). Onto that model goes one fault at a time:",
+        "",
+        "- each pin of each part held low, held high and - for a pin the part drives - open;",
+        "- each part out of its socket;",
+        "- each pair of a strapping block and each key the other way round from how the board",
+        "  is built;",
+        "- each signal of the expansion connector shorted to ground and to +5 V.",
+        "",
+        "With each fault every probe of `Probes.h` is run through the harness's own bus cycles,",
+        "and what failed is kept. A fault is **seen** when at least one probe fails for it. The",
+        "firmware's Diagnosis works from the same tables (`M1TestHarness/dictionaries/`): a probe",
+        "that passes clears a part of exactly the faults listed here as failing it, and no other.",
+        "",
+        "What this is not:",
+        "",
+        "- **Not a statement about speed, levels or margins.** The model is logic: a line is",
+        "  high, low or not driven, and every part answers at once. A chip that is too slow, a",
+        "  weak output and a fault that comes and goes are not in the list of faults.",
+        "- **Not a statement about the Z80 side.** While the harness holds the bus, the buffers",
+        "  between the Z80 and the bus are off. Nothing the harness does passes through them.",
+        "- **Not measured.** No Model I has been asked. Where the model is wrong about a board,",
+        "  this table is wrong with it.",
+        "",
+        "The probes, by the test that asks them:",
+        "",
+        "| Test | Probes |",
+        "| --- | --- |",
+    ]
+    by_test, first = collections.OrderedDict(), 0
+    for test, size, name in GROUPS:
+        by_test.setdefault(test, []).append(probe_names(range(first, first + size)))
+        first += size
+    for test, names in by_test.items():
+        lines.append("| %s | %s |" % (test, cell("; ".join(names))))
+    lines.append("")
+
+    for machine, listed, classes in results:
+        faults = sum(len(part["faults"]) for part in listed)
+        seen = sum(part["detected"] for part in listed)
+        modelled = [part for part in listed if part["faults"]]
+        lines += [
+            "## " + machine["title"],
+            "",
+            "| | |",
+            "| --- | --- |",
+            "| Parts with faults in the model | %d |" % len(modelled),
+            "| Faults | %d |" % faults,
+            "| Seen by at least one probe | %d (%d %%) |" % (seen, round(100.0 * seen / faults)),
+            "| Parts with every fault seen | %d |" %
+            sum(1 for part in modelled if part["detected"] == len(part["faults"])),
+            "| Parts with no fault seen | %d |" %
+            sum(1 for part in modelled if part["detected"] == 0),
+            "| Sets of faults no probe tells apart | %d |" % len(classes),
+            "",
+            "### Part by part",
+            "",
+            "\"Otherwise\" is what can still be said about the faults no probe sees: *seen",
+            "working* when the machine runs its ROM, *by eye* when the picture is right.",
+            "",
+            "| Board | Part | Type | Sheet | Faults | Seen | Seen by | Not seen | Otherwise |",
+            "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        ]
+        for part in listed:
+            probes = set()
+            for _, failed in part["faults"]:
+                probes |= failed
+            lines.append("| %s | %s | %s | %s | %d | %d | %s | %s | %s |" % (
+                BOARD_TITLES[part["board"]], part["ref"], cell(flash_value(part) or "-"),
+                part["sheet"], len(part["faults"]), part["detected"],
+                ", ".join(tests_of(probes)) or "-",
+                unseen_text(part) if part["faults"] else "not in the model",
+                EVIDENCE_TEXT[part["evidence"]]))
+        lines += [
+            "",
+            "### Faults that look the same",
+            "",
+            "Each row is a set of probes and every fault that fails exactly those. With more",
+            "than one part in a row, no probe can say which of them it is: they are suspects",
+            "together. The figure after a part is how many of its faults are in the row.",
+            "",
+            "| Fails | Parts |",
+            "| --- | --- |",
+        ]
+        for probes, counts in classes:
+            members = ", ".join("%s%s (%d)" % (
+                "" if listed[index]["board"] == "main" else
+                BOARD_TITLES[listed[index]["board"]].lower() + " ",
+                listed[index]["ref"], counts[index]) for index in sorted(counts))
+            lines.append("| %s | %s |" % (cell(probe_names(probes)), members))
+        lines.append("")
+    return "\n".join(lines)
+
+
+# ---------------------------------------------------------------------------
+
+def stale(path, text):
+    full = os.path.join(ROOT, path)
+    return not os.path.exists(full) or read(path) != text
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--check", action="store_true")
+    parser.add_argument("--full-check", action="store_true")
+    arguments = parser.parse_args()
+    digest = sources_hash()
+
+    if arguments.check:
+        marker = "sha256 " + digest
+        old = [path for path in [m["header"] for m in MACHINES] + [COVERAGE]
+               if not os.path.exists(os.path.join(ROOT, path)) or marker not in read(path)]
+        if old:
+            fail("the fault dictionary is older than its sources (%s): run "
+                 "scripts/diagnosis/gen_dictionary.py" % ", ".join(old))
+        return
+
+    directory = tempfile.mkdtemp(prefix="dictionary-")
+    try:
+        tool = build_tool(directory)
+        results = []
+        for machine in MACHINES:
+            listed, classes = dictionary_of(run_machine(tool, machine["name"]))
+            results.append((machine, listed, classes))
+    finally:
+        shutil.rmtree(directory, ignore_errors=True)
+
+    files = {machine["header"]: header_text(machine, listed, classes, digest)
+             for machine, listed, classes in results}
+    files[COVERAGE] = document_text(results, digest)
+
+    if arguments.full_check:
+        differing = [path for path, text in files.items() if stale(path, text)]
+        if differing:
+            fail("not what the model gives: " + ", ".join(differing))
+        # One result broken in memory: the first class loses a probe. The
+        # comparison above has to notice, or it compares nothing.
+        machine, listed, classes = results[0]
+        probes, counts = classes[0]
+        broken = [(frozenset(sorted(probes)[1:]) or frozenset([PROBE_COUNT - 1]), counts)]
+        if not stale(machine["header"], header_text(machine, listed, broken + classes[1:], digest)):
+            fail("a broken result compares equal: the full check checks nothing")
+        print("gen_dictionary.py: the committed tables are what the model gives")
+        return
+
+    for path, text in files.items():
+        os.makedirs(os.path.dirname(os.path.join(ROOT, path)), exist_ok=True)
+        with open(os.path.join(ROOT, path), "w", encoding="utf-8") as handle:
+            handle.write(text)
+        print("wrote " + path)
+
+
+if __name__ == "__main__":
+    main()
