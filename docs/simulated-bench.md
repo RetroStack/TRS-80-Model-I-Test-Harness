@@ -101,9 +101,9 @@ Measured in simulation, each for the first time:
 
 | | |
 | --- | --- |
-| Longest gap between two cycles of a DRAM row, bus held, over 10.4 million refresh cycles | **1.63 ms** (the limit is 2 ms; the firmware's calculated figure for `OCR2A = 200` is 1.61 ms) |
+| Longest gap between two cycles of a DRAM row, bus held, over 10.4 million refresh cycles | **1.65 ms** (the limit is 2 ms; the firmware's calculated figure for `OCR2A = 200` is 1.61 ms) |
 | The whole DRAM suite on 16K | 102 s with the bus held throughout, no error |
-| `INT*` driven high against an Expansion Interface that is asking, between the library's `begin()` and the firmware's release | 6.8 us, twice per start |
+| `INT*` driven high against an Expansion Interface that is asking, between the library's `begin()` and the firmware's release | 8.0 us, twice per start |
 | Main menu drawn (480x320 ST7796) | 1.1 s |
 | One row down in a menu | 0.5 s |
 | The introduction of a RAM test drawn | 2.3 s |

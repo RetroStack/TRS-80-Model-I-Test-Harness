@@ -369,12 +369,18 @@ class Bench {
     return log_;
   }
 
-  // The Mega's registers, for whoever watches its pins.
+  // The Mega's registers, for whoever watches its pins. While a write is
+  // being applied the register that is written reads as it will be: simavr
+  // stores it only afterwards, and a monitor that looked at the stored value
+  // would judge every write one write late - and miss what lasts from one
+  // write to the next.
   uint8_t ddr(char port) const {
-    return avr_->data[pinAddress_(port) + 1];
+    return writing_ == port && writingDirection_ ? writingValue_
+                                                 : avr_->data[pinAddress_(port) + 1];
   }
   uint8_t latch(char port) const {
-    return avr_->data[pinAddress_(port) + 2];
+    return writing_ == port && !writingDirection_ ? writingValue_
+                                                  : avr_->data[pinAddress_(port) + 2];
   }
 
   Rig rig;
@@ -540,7 +546,11 @@ class Bench {
       }
     }
     rig.board.release();
+    writing_ = port;
+    writingDirection_ = direction;
+    writingValue_ = value;
     portChanged_(port);
+    writing_ = 0;
   }
 
   // The board's levels, and the buttons, into the Mega's pin registers.
@@ -605,6 +615,9 @@ class Bench {
   ReadHook readHooks_[10];
   uint8_t pinsOfPort_[12];
   bool dirty_;
+  char writing_ = 0;  // the port whose register is being written, see ddr()
+  bool writingDirection_ = false;
+  uint8_t writingValue_ = 0;
   bool floatingReadsHigh_;
   uint8_t pressed_;
   uint32_t tickDebt_;
