@@ -30,6 +30,31 @@ emulator is built from the same schematics as the hardware reference, so it corr
 rule and does not prove it. One rule cannot be checked there at all: what the harness reads
 where nothing answers depends on the shield and the library, not on the Model I.
 
+## The board model
+
+`support/boardsim/` holds a second, much more detailed model: the main board at the level of
+its parts. `boards/BoardRevG.h` is every net and every part of the Rev G board, generated from
+the KiCad netlist in RetroStack's hardware reference, and `BoardSim.h` simulates it at logic
+level: every gate, buffer channel, flip-flop and memory chip, with the nets between them.
+Nothing about how the board behaves is written by hand except what a part type does
+(`scripts/boardsim/parts.py`). The Z80, the video timing chain and everything analogue are
+not simulated.
+
+It exists so that faults can be put where faults are - an output pin stuck, a net shorted, a
+chip missing - and the firmware's logic run against the result. What a test then reports
+for a given fault is found out, not assumed.
+
+The generated files are committed. To write them again, or to check that they are current:
+
+```sh
+TRS80_M1_INFO=/path/to/TRS80_M1_Info python3 scripts/boardsim/gen_board.py
+TRS80_M1_INFO=/path/to/TRS80_M1_Info sh scripts/check.sh
+```
+
+The model knows levels and nothing else: no voltages, no delays, no timing. A net that
+nothing drives is "floating", and what an input pin of the Mega reads there is a setting of
+the test, because on the real bus it is not known.
+
 ## What these tests cannot see
 
 - **Anything electrical.** Pin sequencing, bus contention, timing against the DRAM refresh

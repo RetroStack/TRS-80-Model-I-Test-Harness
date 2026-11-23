@@ -141,6 +141,22 @@ else
   pass "the release workflow pins the same library commit"
 fi
 
+# 10. The board models are what the generator writes from the netlists.
+#     They are generated from RetroStack's hardware reference (TRS80_M1_Info),
+#     which is not part of this repository: with TRS80_M1_INFO pointing at a
+#     checkout of it the committed files are compared with what the generator
+#     writes now; without it, or without the reference clang-format, skipped.
+if [ -n "${TRS80_M1_INFO:-}" ] && "$clang_format" --version 2>/dev/null |
+  grep -q "version $clang_format_version"; then
+  if stale="$(CLANG_FORMAT="$clang_format" python3 scripts/boardsim/gen_board.py --check 2>&1)"; then
+    pass "the board models match the reference's netlists"
+  else
+    fail "$stale"
+  fi
+else
+  echo "skip: board models not compared with the netlists (set TRS80_M1_INFO)"
+fi
+
 if [ "$failures" -gt 0 ]; then
   echo "$failures check(s) failed."
   exit 1
