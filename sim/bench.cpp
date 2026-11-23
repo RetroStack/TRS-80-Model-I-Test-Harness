@@ -11,8 +11,13 @@
 // One step per line; '#' starts a comment.
 //
 //   name     <text>                     what the scenario shows
-//   target   nothing | model-i <rev> | model-i+ei <rev> | ei
+//   target   nothing | model-i <rev> | model-i+ei <rev> | ei | ei-outward
 //                                       <rev>: reva, revd, reve, revg
+//                                       ei-outward: the cable on the outward
+//                                       connector of an Expansion Interface
+//   z80      running                    with ei or ei-outward: a Model I runs
+//                                       behind the interface - RAS* and RD*
+//                                       move on its bus connector
 //   rom      level2                     the ROM image named by TRS80_M1_ROM
 //                                       (12K); without it the scenario is skipped
 //   screen   <line> "<text>"            a line of the Model I's screen, 0 to
@@ -234,6 +239,10 @@ class Run {
       }
       return rig.loadRom(path) ? Verdict::PASS : fail_("cannot load the ROM image (12K, Rev G)");
     }
+    if (verb == "z80" && parts.size() == 2 && parts[1] == "running") {
+      return rig.startZ80Behind() ? Verdict::PASS
+                                  : fail_("a Z80 can run only behind an interface: ei, ei-outward");
+    }
     if (verb == "screen" && parts.size() == 3) {
       if (bench_->cycles() != 0) {
         return fail_("the screen is written before the firmware runs");
@@ -372,11 +381,13 @@ class Run {
       target = Target::NOTHING;
     } else if (kind == "ei" && parts.size() == 2) {
       target = Target::EI_ALONE;
+    } else if (kind == "ei-outward" && parts.size() == 2) {
+      target = Target::EI_OUTWARD;
     } else if ((kind == "model-i" || kind == "model-i+ei") && parts.size() == 3 &&
                revisionOf(parts[2], revision)) {
       target = kind == "model-i" ? Target::MODEL_I : Target::MODEL_I_WITH_EI;
     } else {
-      return fail_("target: nothing | model-i <rev> | model-i+ei <rev> | ei");
+      return fail_("target: nothing | model-i <rev> | model-i+ei <rev> | ei | ei-outward");
     }
     bench_ = new MonitoredBench(hexPath_, target, revision);
     if (!bench_->loaded()) {

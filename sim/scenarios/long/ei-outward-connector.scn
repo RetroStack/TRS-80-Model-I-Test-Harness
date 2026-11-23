@@ -1,0 +1,43 @@
+name    The outward connector of an Expansion Interface: heard, and the bus is not taken
+#
+# On that connector the interface's own buffers drive the sixteen address
+# lines, RD* and WR*, all the time, and RAS*, CAS* and MUX are not connected.
+# A harness that takes the bus there drives eighteen outputs against outputs.
+#
+# It can be told by listening, while the Model I behind the interface runs:
+# RD* comes through the buffers and moves, RAS* never does. The Target step
+# then asks nothing - asking is taking the bus - and waits for a button.
+# Once that is the target nothing takes the bus: not the bus check, not
+# hardware detection, not a test.
+
+target  ei-outward
+z80     running
+
+expect  "Target: ras=0 rd=1 pin39low=0 asked=0 rom=0 keyboard=0 clock=0" 30000
+expect  "Target: RESULT proposed=EI outward" 5000
+run     7000
+refuse  "Config: target"
+refuse  "Opening screen 'Bus Check'"
+
+press   SELECT
+expect  "Config: target not set -> EI outward" 5000
+# Not on to the bus check: the main menu.
+wait    "Opening screen 'Main Menu'" 5000
+refuse  "Diag: START"
+
+# Bus Check from the menu, the third row.
+press   DOWN 2
+press   SELECT
+expect  "Bus: not taken (bus check), the target is an interface's outward connector" 10000
+expect  "Diag: RESULT SKIPPED bus must not be taken" 5000
+press   SELECT
+wait    "Opening screen 'Main Menu'" 5000
+
+# HW Detection, the row below.
+press   DOWN 1
+press   SELECT
+expect  "Bus: not taken (hardware detection), the target is an interface's outward connector" 10000
+expect  "Detect: RESULT SKIPPED bus not available" 5000
+
+rules   clean
+fights  none but INT*

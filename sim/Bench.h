@@ -48,7 +48,10 @@ extern "C" {
 namespace SimBench {
 
 // What is on the other end of the harness's cable.
-enum class Target : uint8_t { NOTHING, MODEL_I, MODEL_I_WITH_EI, EI_ALONE };
+// EI_OUTWARD: the cable on the outward connector of an Expansion Interface
+// (J3), where the interface's own buffers drive the address lines, RD* and
+// WR*, and RAS*, CAS* and MUX are not connected.
+enum class Target : uint8_t { NOTHING, MODEL_I, MODEL_I_WITH_EI, EI_ALONE, EI_OUTWARD };
 
 // The shield's buttons.
 enum class Button : uint8_t { MENU, SELECT, LEFT, RIGHT, DOWN, UP, COUNT };
@@ -61,7 +64,8 @@ struct Rig {
   Rig(Target rigTarget, BoardSim::Revision rigRevision)
       : target(rigTarget), revision(rigRevision), cable(0), connector("J1"), ei(0), eiClock(-1) {
     const bool modelI = target == Target::MODEL_I || target == Target::MODEL_I_WITH_EI;
-    const bool expansion = target == Target::MODEL_I_WITH_EI || target == Target::EI_ALONE;
+    const bool expansion = target == Target::MODEL_I_WITH_EI || target == Target::EI_ALONE ||
+                           target == Target::EI_OUTWARD;
     if (modelI) {
       cable = board.add(BoardSim::mainBoardOf(revision));
       connector = "J4";
@@ -74,7 +78,7 @@ struct Rig {
         board.join(cable, "J4", ei, "J2");
       } else {
         cable = ei;
-        connector = "J2";
+        connector = target == Target::EI_OUTWARD ? "J3" : "J2";
       }
     }
     if (target == Target::NOTHING) {
@@ -98,6 +102,29 @@ struct Rig {
       board.setRom(board.part("Z33", cable), romA, twoSelects ? 0x2000 : 0x1000);
       board.setRom(board.part("Z34", cable), romB, sizeof(romB));
     }
+  }
+
+  // A Z80 behind an Expansion Interface that stands alone on the bench:
+  // the two lines the harness listens to, RAS* and RD*, driven on the
+  // interface's own bus connector as a running Model I drives them. The
+  // models have no Z80; this is all of one that is needed to be heard.
+  bool startZ80Behind() {
+    if (target != Target::EI_ALONE && target != Target::EI_OUTWARD) {
+      return false;
+    }
+    z80Ras = board.addDriver(board.connectorNet(ei, "J2", 1));
+    z80Rd = board.addDriver(board.connectorNet(ei, "J2", 15));
+    board.drive(z80Ras, BoardSim::L1);
+    board.drive(z80Rd, BoardSim::L1);
+    return true;
+  }
+
+  // One step of that Z80: a read cycle of two microseconds, then two of rest.
+  void turnZ80(bool reading) {
+    board.hold();
+    board.drive(z80Ras, reading ? BoardSim::L0 : BoardSim::L1);
+    board.drive(z80Rd, reading ? BoardSim::L0 : BoardSim::L1);
+    board.release();
   }
 
   // A line of text in the Model I's video RAM, as its ROM would have left
@@ -158,6 +185,8 @@ struct Rig {
   const char* connector;  // and its connector
   uint8_t ei;
   int eiClock;
+  int z80Ras = -1;  // the drivers of startZ80Behind(), or -1
+  int z80Rd = -1;
   uint8_t romA[0x2000];
   uint8_t romB[0x1000];
 };
@@ -241,6 +270,12 @@ class Bench {
         rig.board.run(rig.eiClock, ticks);
         dirty_ = true;
       }
+    }
+    if (rig.z80Ras >= 0 && avr_->cycle >= z80Next_) {
+      z80Reading_ = !z80Reading_;
+      rig.turnZ80(z80Reading_);
+      z80Next_ = avr_->cycle + 2 * (CPU_HZ / 1000000);  // every two microseconds
+      dirty_ = true;
     }
     if (dirty_) {
       syncInputs_();
@@ -580,7 +615,9 @@ class Bench {
   ReadHook readHooks_[10];
   uint8_t pinsOfPort_[12];
   bool dirty_;
-  char writing_ = 0;  // the port whose register is being written, see ddr()
+  uint64_t z80Next_ = 0;     // when the Z80 behind the interface turns next
+  bool z80Reading_ = false;  // and whether it is in a read cycle
+  char writing_ = 0;         // the port whose register is being written, see ddr()
   bool writingDirection_ = false;
   uint8_t writingValue_ = 0;
   bool floatingReadsHigh_;

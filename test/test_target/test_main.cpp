@@ -295,6 +295,40 @@ void test_an_interface_whose_clock_is_dead_is_not_seen() {
   TEST_ASSERT_EQUAL((int)Kind::NOTHING, (int)Target::classify(signs));
 }
 
+void test_on_the_outward_connector_the_interface_drives_what_the_harness_would() {
+  // The reason for the one rule that goes the other way. On J3 of the
+  // Expansion Interface its buffers put the address lines, RD* and WR* out,
+  // whatever comes in on its own bus connector; RAS* is not there at all.
+  BoardSim::Board board;
+  const uint8_t ei = board.add(BoardEi::DEF);
+  board.powerUp();
+  const int rd = board.addDriver(board.connectorNet(ei, "J2", 15));
+  const int a0 = board.addDriver(board.connectorNet(ei, "J2", 25));
+  board.drive(rd, BoardSim::L0);
+  board.drive(a0, BoardSim::L0);
+  TEST_ASSERT_EQUAL(BoardSim::L0, board.level(board.connectorNet(ei, "J3", 15)));
+  TEST_ASSERT_EQUAL(BoardSim::L0, board.level(board.connectorNet(ei, "J3", 25)));
+  board.drive(rd, BoardSim::L1);
+  board.drive(a0, BoardSim::L1);
+  TEST_ASSERT_EQUAL(BoardSim::L1, board.level(board.connectorNet(ei, "J3", 15)));
+  TEST_ASSERT_EQUAL(BoardSim::L1, board.level(board.connectorNet(ei, "J3", 25)));
+  TEST_ASSERT_EQUAL(BoardSim::LZ, board.level(board.connectorNet(ei, "J3", 1)));  // RAS*
+
+  // A harness that only listens there contends with nothing. One that
+  // takes the bus drives its address against those buffers.
+  BoardSim::SimBus harness(board, ei, "J3");
+  harness.setFloatingReadsHigh(true);  // TEST* has no pull-up without a Model I
+  harness.begin();
+  harness.releaseSharedLines();
+  board.resetContentions();
+  harness.readLine(BoardSim::BusLine::RD);
+  harness.readLine(BoardSim::BusLine::RAS);
+  TEST_ASSERT_EQUAL_UINT32(0, board.contentions());
+  TEST_ASSERT_TRUE(harness.takeBus());
+  harness.readMemory(0x0000);  // address lines low, against buffers that drive A0 high
+  TEST_ASSERT_TRUE(board.contentions() > 0);
+}
+
 void test_asking_writes_nothing() {
   BoardSim::RevGMachine machine;
   machine.bus.writeMemory(0x3C00, 0x21);
@@ -324,6 +358,7 @@ int main(int, char**) {
   RUN_TEST(test_a_model_i_whose_memories_are_silent_is_known_by_its_ground);
   RUN_TEST(test_an_empty_rom_socket_does_not_make_the_model_i_disappear);
   RUN_TEST(test_an_interface_whose_clock_is_dead_is_not_seen);
+  RUN_TEST(test_on_the_outward_connector_the_interface_drives_what_the_harness_would);
   RUN_TEST(test_asking_writes_nothing);
   return UNITY_END();
 }

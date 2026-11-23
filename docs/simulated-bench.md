@@ -25,8 +25,8 @@ repository or linked into the firmware.
 
 ```sh
 pio run -e mega2560          # the image
-sh sim/run.sh short          # the short set, about three minutes
-sh sim/run.sh                # everything, several minutes
+sh sim/run.sh short          # the short set, about four minutes
+sh sim/run.sh                # everything, about a quarter of an hour
 sh sim/run.sh -v -l sim/scenarios/short/keyboard.scn
 ```
 
@@ -56,7 +56,8 @@ fights  none
 
 | Step | Meaning |
 | --- | --- |
-| `target` | `nothing`, `model-i <rev>`, `model-i+ei <rev>`, `ei`; `<rev>` is `reva`, `revd`, `reve`, `revg` |
+| `target` | `nothing`, `model-i <rev>`, `model-i+ei <rev>`, `ei`, `ei-outward`; `<rev>` is `reva`, `revd`, `reve`, `revg`. `ei-outward` puts the cable on the outward connector of an Expansion Interface |
+| `z80 running` | with `ei` or `ei-outward`: a Model I runs behind the interface. `RAS*` and `RD*` move on its bus connector, which is all of a Z80 that the harness listens for |
 | `rom level2` | the image named by `TRS80_M1_ROM` in the ROM sockets (Rev G) |
 | `screen <line> "<text>"` | a line of the Model I's screen, 0 to 15, as its ROM left it: the models have no Z80 to print one. Before the firmware runs |
 | `float high` / `low` | what the Mega reads on a line that nothing drives; `low` unless said |
@@ -132,6 +133,12 @@ Two defects of the firmware, each found by a scenario and fixed with it:
   riskiest moment there is - does not exist here. Listening for the ROM's keyboard scan is
   therefore never reached on the bench; its rule is tested on the host, and whether the Mega
   samples a Z80's read cycle fast enough is for a real machine to say.
+- **A board that is switched off.** The models are logic with their power on. A Model I
+  that is off while its Expansion Interface is on would load the bus through the protection
+  diodes of every chip on it and pull `TEST*`, `INT*` and `WAIT*` down through their
+  resistors to a dead rail. None of that is logic, and there is no scenario for it; what the
+  Target step makes of the one sign such a board still gives - its ground on pin 39 - is a
+  host test of the rule.
 - **The display.** What the firmware draws goes nowhere. Only what it writes to the serial
   port is checked.
 - **Any path no scenario walks.**
