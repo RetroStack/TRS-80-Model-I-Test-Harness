@@ -204,6 +204,12 @@ the main menu: HW Detection asks a Model I's questions.
 With **nothing** as the target the check runs as for a Model I. If it finds lines held, the
 start does not go on to HW Detection, which would drive them.
 
+**On a Rev A board** `RAS*` and `CAS*` read as held HIGH and `MUX` as held LOW: that board
+keeps driving them while `TEST*` is low. With Board Rev set to Rev A the three are shown as
+held by the board and are not counted. With anything else set they are three stuck lines and
+a FAIL, with a line that says this is exactly what a Rev A holds - set Board Rev if it is
+one. One of the three held the other way round is a fault on any board.
+
 ## HW Detection
 
 Finds out what it can about the machine and sets the harness up for it. It only reads and

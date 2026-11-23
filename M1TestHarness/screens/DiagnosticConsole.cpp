@@ -11,6 +11,7 @@
 #include "../LineList.h"
 #include "../Presence.h"
 #include "../ProbeEvidence.h"
+#include "../RevisionHints.h"
 #include "../ScreenFactory.h"
 #include "../SeenWorking.h"
 #include "../StatusLed.h"
@@ -609,6 +610,13 @@ struct DiagnosticConsole::Results {
   BusChecks::ResetButtonTestResult reset;
   bool resetRun;  // false with an Expansion Interface alone: `reset` is then a filler
 
+  // The control lines as they were read, before what a Rev A holds by
+  // design was taken out of `control` (RevisionHints.h): for the evidence,
+  // which is about what the lines do and not about what is forgiven.
+  BusChecks::StuckLines controlAsRead;
+  bool heldAsRevA;     // the board is set to Rev A and holds RAS*, CAS* or MUX: not counted
+  bool looksLikeRevA;  // it is not set to Rev A and holds exactly those three
+
   // Whether TEST* read HIGH once the harness had let go of it, and how many
   // of the CONFIRM_LOOPS samples read LOW.
   TestOutcome testRelease;
@@ -759,6 +767,14 @@ void DiagnosticConsole::_logBusResults(const Results& results) {
   BusChecks::logStuckLines(F("address"), results.address, 16, LineList::addressLineName);
   BusChecks::logStuckLines(F("control"), results.control.lines, ControlLines::COUNT,
                            BusChecks::controlLineName);
+  if (results.heldAsRevA) {
+    Globals.logger.infoF(
+        F("Diag: RAS*, CAS*, MUX held by the board, as a Rev A does - not counted"));
+  }
+  if (results.looksLikeRevA) {
+    Globals.logger.warnF(F(
+        "Diag: RAS*, CAS* HIGH and MUX LOW is what a Rev A holds - set Board Rev if this is one"));
+  }
   if (results.control.intLow) {
     Globals.logger.warnF(F("Diag: INT* reads LOW - normal with an Expansion Interface"));
   }
@@ -921,8 +937,8 @@ void DiagnosticConsole::_recordEvidence(const Results& results) {
                                          (uint8_t)results.data.stuckLow,
                                          results.address.stuckHigh,
                                          results.address.stuckLow,
-                                         results.control.lines.stuckHigh,
-                                         results.control.lines.stuckLow,
+                                         results.controlAsRead.stuckHigh,
+                                         results.controlAsRead.stuckLow,
                                          results.control.intLow,
                                          results.control.intAckLow,
                                          false,
@@ -1088,6 +1104,17 @@ void DiagnosticConsole::_runBusChecks(Results& results) {
 
   _beginStep(F("Testing control signals..."), 50);
   results.control = BusChecks::verifyControlBus(_plan);
+  // A Rev A keeps driving RAS* and CAS* high and MUX low with TEST* held
+  // (docs/constraints.md, section 19). On a board set to Rev A that is how
+  // it is built and no fault; on any other it is three stuck lines, and a
+  // reason to ask whether the setting is right.
+  results.controlAsRead = results.control.lines;
+  const bool setToRevA = Globals.getBoardRevision() == BoardRevision::REV_A;
+  results.heldAsRevA = setToRevA && RevisionHints::forgiveRevA(results.control.lines.stuckHigh,
+                                                               results.control.lines.stuckLow);
+  results.looksLikeRevA =
+      !setToRevA && RevisionHints::showsRevAPattern(results.control.lines.stuckHigh,
+                                                    results.control.lines.stuckLow);
   _endStep(65);
 
   // Lines that follow each other. Experimental (config.h): not yet proven on
@@ -1247,6 +1274,18 @@ void DiagnosticConsole::_printResults(const Results& results) {
     }
   } else {
     _printPass();
+  }
+  if (results.heldAsRevA) {
+    setInk(*this, Ink::TEXT);
+    printWrapped(*this,
+                 F("RAS*, CAS* and MUX are held by the board, as a Rev A does: not counted."), 2);
+  }
+  if (results.looksLikeRevA) {
+    setInk(*this, Ink::WARN);
+    printWrapped(*this,
+                 F("RAS*, CAS* HIGH and MUX LOW is what a Rev A board holds. If this is "
+                   "one, set Board Rev: it is then no fault."),
+                 2);
   }
 
   if (results.crosstalkDone()) {

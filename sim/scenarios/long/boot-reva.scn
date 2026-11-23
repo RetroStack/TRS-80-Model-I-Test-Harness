@@ -1,9 +1,43 @@
-name    Rev A with the revision not set: the bus check finds RAS* and CAS* held
+name    Rev A: the bus check points at the revision, and stops failing once it is set
 #
-# A Rev A main board keeps driving RAS*, CAS* and MUX while TEST* is low
-# (docs/constraints.md, section 19). The bus check, not told the revision,
-# reports the two it finds high as stuck.
+# A Rev A main board keeps driving RAS* and CAS* high and MUX low while
+# TEST* is held (docs/constraints.md, section 19). Not told the revision,
+# the bus check reports three stuck lines - and says that this is exactly
+# what a Rev A holds. Hardware detection says the same from its side. Told
+# the revision, the bus check counts the three as how the board is built.
+#
+# The fights on RAS*, CAS* and MUX are the hazard the caution on the Board
+# Rev screen is about: the harness drives those lines and so does the board.
 
 target  model-i reva
+
 expect  "Diag: control stuck HIGH: RAS*, CAS*" 60000
+expect  "Diag: control stuck LOW: MUX" 5000
+expect  "Diag: RAS*, CAS* HIGH and MUX LOW is what a Rev A holds" 5000
 expect  "Diag: RESULT FAIL" 20000
+
+# A FAIL stays until somebody has seen it.
+press   SELECT
+wait    "Opening screen 'HW Detection'" 5000
+expect  "Detect: revision hint: Rev A (answers=1 pin39low=0 rasCasHeld=1/1 bit6=0/1)" 60000
+wait    "Opening screen 'Main Menu'" 30000
+
+# Board Rev > Rev A: a caution first, then the second press sets it.
+press   SELECT
+wait    "Opening screen 'Board Rev'" 5000
+press   DOWN 1
+press   SELECT
+expect  "Config: Rev A keeps driving RAS*, CAS* and MUX under TEST* - press again" 5000
+press   SELECT
+expect  "Config: board revision Unknown -> Rev A" 5000
+wait    "Opening screen 'Main Menu'" 5000
+
+# Bus Check, from the menu.
+press   DOWN 2
+press   SELECT
+expect  "Diag: control stuckHigh=0000 stuckLow=0000" 60000
+expect  "Diag: RAS*, CAS*, MUX held by the board, as a Rev A does - not counted" 5000
+expect  "Diag: RESULT INCONCLUSIVE inconclusive=1" 20000
+
+rules   clean
+fights  none but RAS* CAS* MUX
