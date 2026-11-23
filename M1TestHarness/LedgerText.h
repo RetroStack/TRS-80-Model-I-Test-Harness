@@ -1,0 +1,278 @@
+#ifndef LEDGER_TEXT_H
+#define LEDGER_TEXT_H
+
+// The words of the parts ledger: what a failed probe means, and a list of
+// parts short enough to read.
+//
+// No Arduino dependency: test/test_ledger_text.
+
+#include <stdint.h>
+#include <string.h>
+
+#include "./FaultDictionary.h"
+#include "./FlashData.h"
+#include "./Probes.h"
+
+namespace LedgerText {
+
+// Text put together piece by piece in a buffer that is never overrun and
+// always ended.
+struct Builder {
+  char* out;
+  uint8_t size;
+  uint8_t used;
+
+  Builder(char* buffer, uint8_t bufferSize) : out(buffer), size(bufferSize), used(0) {
+    out[0] = '\0';
+  }
+  void add(char c) {
+    if (used + 1 < size) {
+      out[used++] = c;
+      out[used] = '\0';
+    }
+  }
+  void add(const char* text) {
+    for (; *text != '\0'; text++) {
+      add(*text);
+    }
+  }
+  void addFlash(const char* text) {
+    for (char c = (char)pgm_read_byte(text); c != '\0'; c = (char)pgm_read_byte(++text)) {
+      add(c);
+    }
+  }
+  void number(uint16_t value) {
+    char digits[5];
+    uint8_t count = 0;
+    do {
+      digits[count++] = (char)('0' + value % 10);
+      value = (uint16_t)(value / 10);
+    } while (value != 0);
+    while (count != 0) {
+      add(digits[--count]);
+    }
+  }
+  void hex4(uint16_t value) {
+    for (int8_t shift = 12; shift >= 0; shift = (int8_t)(shift - 4)) {
+      const uint8_t digit = (uint8_t)((value >> shift) & 0xF);
+      add((char)(digit < 10 ? '0' + digit : 'A' + digit - 10));
+    }
+  }
+};
+
+// ---------------------------------------------------------------------------
+// What a failed probe means
+// ---------------------------------------------------------------------------
+
+const char HELD_HIGH[] PROGMEM = " held high";
+const char HELD_LOW[] PROGMEM = " held low";
+const char CONTROL_NAMES[] PROGMEM = "RAS*\0MUX\0CAS*\0RD*\0WR*\0IN*\0OUT*\0";
+const char OTHER_NAMES[] PROGMEM =
+    "TEST* low at rest\0TEST* does not go low\0WAIT* held low\0INT* held low\0INTAK* held "
+    "low\0SYSRES* held low\0";
+const char ROM_AREA_TEXT[] PROGMEM = "ROM ";
+const char ROM_WRONG[] PROGMEM = " wrong";
+const char ROM_SILENT[] PROGMEM = "ROM does not drive";
+const char VRAM_BIT[] PROGMEM = "VRAM bit ";
+const char DRAM_TEXT[] PROGMEM = "DRAM ";
+const char BIT_TEXT[] PROGMEM = " bit ";
+const char MODE_TEXT[] PROGMEM = "mode latch";
+const char CASSETTE_TEXT[] PROGMEM = "cassette flip-flop";
+const char KEY_TEXT[] PROGMEM = "key down, bit ";
+const char GAP_TEXT[] PROGMEM = "3000-37DF answers";
+
+// The n-th of several texts that follow each other in flash, each ended.
+inline const char* nth(const char* texts, uint8_t n) {
+  while (n != 0) {
+    while (pgm_read_byte(texts++) != '\0') {}
+    n--;
+  }
+  return texts;
+}
+
+// What it means that this probe failed: "D3 held low", "DRAM 4000 bit 3".
+// At most 21 characters.
+const uint8_t FAILURE_SIZE = 22;
+
+inline void failure(uint8_t probe, char* out, uint8_t size) {
+  Builder text(out, size);
+  uint8_t index = 0;
+  switch (Probes::groupOf(probe, index)) {
+    case Probes::DATA_NOT_HIGH:
+    case Probes::DATA_NOT_LOW:
+      text.add('D');
+      text.number(index);
+      text.addFlash(Probes::groupOf(probe, index) == Probes::DATA_NOT_HIGH ? HELD_HIGH : HELD_LOW);
+      break;
+    case Probes::ADDRESS_NOT_HIGH:
+    case Probes::ADDRESS_NOT_LOW:
+      text.add('A');
+      text.number(index);
+      text.addFlash(Probes::groupOf(probe, index) == Probes::ADDRESS_NOT_HIGH ? HELD_HIGH
+                                                                              : HELD_LOW);
+      break;
+    case Probes::CONTROL_NOT_HIGH:
+    case Probes::CONTROL_NOT_LOW:
+      text.addFlash(nth(CONTROL_NAMES, index));
+      text.addFlash(Probes::groupOf(probe, index) == Probes::CONTROL_NOT_HIGH ? HELD_HIGH
+                                                                              : HELD_LOW);
+      break;
+    case Probes::OTHER_LINE:
+      text.addFlash(nth(OTHER_NAMES, index));
+      break;
+    case Probes::ROM_AREA:
+      text.addFlash(ROM_AREA_TEXT);
+      text.add((char)('A' + index));
+      text.addFlash(ROM_WRONG);
+      break;
+    case Probes::ROM_DRIVEN:
+      text.addFlash(ROM_SILENT);
+      break;
+    case Probes::VIDEO_BIT:
+      text.addFlash(VRAM_BIT);
+      text.number(index);
+      break;
+    case Probes::DRAM_BIT:
+      text.addFlash(DRAM_TEXT);
+      text.hex4((uint16_t)(Probes::DRAM + (index / 8) * Probes::DRAM_BANK_BYTES));
+      text.addFlash(BIT_TEXT);
+      text.number(index % 8);
+      break;
+    case Probes::MODE_LATCH:
+      text.addFlash(MODE_TEXT);
+      break;
+    case Probes::CASSETTE_LATCH:
+      text.addFlash(CASSETTE_TEXT);
+      break;
+    case Probes::KEYBOARD_REST:
+      text.addFlash(KEY_TEXT);
+      text.number(index);
+      break;
+    default:
+      text.addFlash(GAP_TEXT);
+      break;
+  }
+}
+
+// A set of failed probes in one line: the first of them by name, and how
+// many more there are: "D7 held low +7".
+inline void failures(const Probes::Set& set, char* out, uint8_t size) {
+  uint8_t count = 0;
+  int16_t first = -1;
+  for (uint8_t probe = 0; probe < Probes::COUNT; probe++) {
+    if (set.has(probe)) {
+      count++;
+      first = first < 0 ? probe : first;
+    }
+  }
+  out[0] = '\0';
+  if (first < 0) {
+    return;
+  }
+  failure((uint8_t)first, out, size);
+  if (count > 1) {
+    const uint8_t length = (uint8_t)strlen(out);
+    Builder text(out + length, (uint8_t)(size - length));
+    text.add(' ');
+    text.add('+');
+    text.number((uint16_t)(count - 1));
+  }
+}
+
+// ---------------------------------------------------------------------------
+// A list of parts
+// ---------------------------------------------------------------------------
+
+const char BOARD_PREFIXES[] PROGMEM = "\0kb.\0ei.\0";
+
+// Parts that follow each other as one word: Z13, Z14, Z15 are "Z13-15".
+// Fed the parts of a list in the order of the dictionary; whenever a word
+// is finished it is handed out.
+//
+//   Runs runs;
+//   for each part of the list:
+//     if (runs.add(part, word, sizeof(word))) print(word);
+//   if (runs.end(word, sizeof(word))) print(word);
+const uint8_t WORD_SIZE = 16;  // "kb.SW100-165" and its end
+
+struct Runs {
+  char prefix[FaultDictionary::REF_SIZE];  // the letters: "Z", "SW"
+  uint8_t board;
+  uint16_t first;
+  uint16_t last;
+  bool open;
+  bool numberless;  // the open word is a reference without a number
+
+  Runs() : board(0), first(0), last(0), open(false), numberless(false) {
+    prefix[0] = '\0';
+  }
+
+  // The letters and the number of a reference. A reference without a number
+  // is all letters, and never part of a run.
+  static bool split(const char* ref, char* letters, uint16_t& number) {
+    uint8_t i = 0;
+    while (ref[i] != '\0' && (ref[i] < '0' || ref[i] > '9')) {
+      letters[i] = ref[i];
+      i++;
+    }
+    letters[i] = '\0';
+    if (ref[i] == '\0') {
+      return false;
+    }
+    number = 0;
+    for (; ref[i] >= '0' && ref[i] <= '9'; i++) {
+      number = (uint16_t)(number * 10 + (ref[i] - '0'));
+    }
+    return ref[i] == '\0';
+  }
+
+  // Takes the next part. True when a word is finished and in `out`.
+  bool add(const FaultDictionary::Part& part, char* out, uint8_t size) {
+    char letters[FaultDictionary::REF_SIZE];
+    uint16_t number = 0;
+    const bool numbered = split(part.ref, letters, number);
+    if (open && numbered && part.board == board && strcmp(letters, prefix) == 0 &&
+        number == (uint16_t)(last + 1)) {
+      last = number;
+      return false;
+    }
+    const bool finished = end(out, size);
+    strcpy(prefix, numbered ? letters : part.ref);
+    board = part.board;
+    first = number;
+    last = number;
+    open = true;
+    numberless = !numbered;
+    return finished;
+  }
+
+  // The word that is still open, if there is one.
+  bool end(char* out, uint8_t size) {
+    if (!open) {
+      return false;
+    }
+    Builder text(out, size);
+    text.addFlash(nth(BOARD_PREFIXES, board));
+    text.add(prefix);
+    if (!numberless) {
+      text.number(first);
+      if (last != first) {
+        text.add('-');
+        text.number(last);
+      }
+    }
+    open = false;
+    return true;
+  }
+};
+
+// One part by name, with its board: "Z19", "kb.Z4".
+inline void partName(const FaultDictionary::Part& part, char* out, uint8_t size) {
+  Builder text(out, size);
+  text.addFlash(nth(BOARD_PREFIXES, part.board));
+  text.add(part.ref);
+}
+
+}  // namespace LedgerText
+
+#endif  // LEDGER_TEXT_H

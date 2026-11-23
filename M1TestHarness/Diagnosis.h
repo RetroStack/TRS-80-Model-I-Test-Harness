@@ -74,6 +74,25 @@ struct Evidence {
   }
 };
 
+// Whether what failed is everything that could: the ROM's place is not
+// driven, no bit of video RAM or of the first bank of DRAM keeps anything,
+// port FF does not answer. That is a machine that is off or a cable that is
+// not on it far more often than a board on which all of that is broken, and
+// whoever reads the list of suspects has to be told so first.
+inline bool nothingAnswers(const Evidence& evidence) {
+  if (!evidence.failed.has(Probes::id(Probes::ROM_DRIVEN)) ||
+      !evidence.failed.has(Probes::id(Probes::MODE_LATCH))) {
+    return false;
+  }
+  for (uint8_t bit = 0; bit < 8; bit++) {
+    if (!evidence.failed.has(Probes::id(Probes::VIDEO_BIT, bit)) ||
+        !evidence.failed.has(Probes::id(Probes::DRAM_BIT, bit))) {
+      return false;
+    }
+  }
+  return true;
+}
+
 // ---------------------------------------------------------------------------
 // The classes of faults, judged
 // ---------------------------------------------------------------------------

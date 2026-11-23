@@ -1,0 +1,156 @@
+// LedgerText.h: the names of failures and the lists of parts.
+#include <stdint.h>
+#include <string.h>
+#include <unity.h>
+
+#include <string>
+
+#include "LedgerText.h"
+
+using FaultDictionary::Part;
+
+void setUp() {}
+void tearDown() {}
+
+namespace {
+
+std::string failureOf(uint8_t probe) {
+  char text[LedgerText::FAILURE_SIZE];
+  LedgerText::failure(probe, text, sizeof(text));
+  return text;
+}
+
+Part part(const char* ref, uint8_t board = FaultDictionary::MAIN_BOARD) {
+  Part made = {{0}, 0, board, 0, 1, 1};
+  strcpy(made.ref, ref);
+  return made;
+}
+
+// The words a list of parts comes out as, with spaces between them.
+std::string wordsOf(const Part* parts, uint8_t count) {
+  std::string all;
+  char word[LedgerText::WORD_SIZE];
+  LedgerText::Runs runs;
+  for (uint8_t i = 0; i < count; i++) {
+    if (runs.add(parts[i], word, sizeof(word))) {
+      all += std::string(word) + " ";
+    }
+  }
+  if (runs.end(word, sizeof(word))) {
+    all += word;
+  }
+  return all;
+}
+
+}  // namespace
+
+void test_every_probe_has_a_name_that_fits() {
+  for (uint8_t probe = 0; probe < Probes::COUNT; probe++) {
+    char text[64];
+    LedgerText::failure(probe, text, sizeof(text));
+    TEST_ASSERT_TRUE_MESSAGE(strlen(text) > 0, "a probe without a name");
+    TEST_ASSERT_TRUE_MESSAGE(strlen(text) < LedgerText::FAILURE_SIZE, text);
+    // And no two the same.
+    for (uint8_t other = 0; other < probe; other++) {
+      TEST_ASSERT_TRUE_MESSAGE(failureOf(other) != text, text);
+    }
+  }
+}
+
+void test_failures_are_said_as_what_is_wrong() {
+  TEST_ASSERT_EQUAL_STRING("D3 held low", failureOf(Probes::id(Probes::DATA_NOT_LOW, 3)).c_str());
+  TEST_ASSERT_EQUAL_STRING("D7 held high", failureOf(Probes::id(Probes::DATA_NOT_HIGH, 7)).c_str());
+  TEST_ASSERT_EQUAL_STRING("A15 held low",
+                           failureOf(Probes::id(Probes::ADDRESS_NOT_LOW, 15)).c_str());
+  TEST_ASSERT_EQUAL_STRING("RAS* held high",
+                           failureOf(Probes::id(Probes::CONTROL_NOT_HIGH, 0)).c_str());
+  TEST_ASSERT_EQUAL_STRING("OUT* held low",
+                           failureOf(Probes::id(Probes::CONTROL_NOT_LOW, 6)).c_str());
+  TEST_ASSERT_EQUAL_STRING("TEST* low at rest",
+                           failureOf(Probes::id(Probes::OTHER_LINE, Probes::TEST_NOT_LOW)).c_str());
+  TEST_ASSERT_EQUAL_STRING(
+      "SYSRES* held low",
+      failureOf(Probes::id(Probes::OTHER_LINE, Probes::SYS_RES_NOT_LOW)).c_str());
+  TEST_ASSERT_EQUAL_STRING("ROM B wrong", failureOf(Probes::id(Probes::ROM_AREA, 1)).c_str());
+  TEST_ASSERT_EQUAL_STRING("VRAM bit 6", failureOf(Probes::id(Probes::VIDEO_BIT, 6)).c_str());
+  TEST_ASSERT_EQUAL_STRING("DRAM 4000 bit 3", failureOf(Probes::id(Probes::DRAM_BIT, 3)).c_str());
+  TEST_ASSERT_EQUAL_STRING("DRAM C000 bit 7", failureOf(Probes::id(Probes::DRAM_BIT, 23)).c_str());
+  TEST_ASSERT_EQUAL_STRING("key down, bit 1",
+                           failureOf(Probes::id(Probes::KEYBOARD_REST, 1)).c_str());
+  TEST_ASSERT_EQUAL_STRING("3000-37DF answers", failureOf(Probes::id(Probes::GAP_3000)).c_str());
+}
+
+void test_a_name_is_cut_to_its_buffer_and_ended() {
+  char text[8];
+  memset(text, 'x', sizeof(text));
+  LedgerText::failure(Probes::id(Probes::DRAM_BIT, 3), text, sizeof(text));
+  TEST_ASSERT_EQUAL_STRING("DRAM 40", text);
+}
+
+void test_several_failures_are_the_first_and_a_count() {
+  Probes::Set set;
+  set.clear();
+  char text[32];
+  LedgerText::failures(set, text, sizeof(text));
+  TEST_ASSERT_EQUAL_STRING("", text);
+  set.add(Probes::id(Probes::DRAM_BIT, 3));
+  LedgerText::failures(set, text, sizeof(text));
+  TEST_ASSERT_EQUAL_STRING("DRAM 4000 bit 3", text);
+  set.add(Probes::id(Probes::DATA_NOT_LOW, 3));
+  set.add(Probes::id(Probes::VIDEO_BIT, 3));
+  LedgerText::failures(set, text, sizeof(text));
+  TEST_ASSERT_EQUAL_STRING("D3 held low +2", text);
+}
+
+void test_parts_in_a_row_are_one_word() {
+  const Part parts[] = {part("Z13"), part("Z14"), part("Z15"),
+                        part("Z17"), part("Z19"), part("Z20")};
+  TEST_ASSERT_EQUAL_STRING("Z13-15 Z17 Z19-20", wordsOf(parts, 6).c_str());
+}
+
+void test_a_run_does_not_cross_letters_or_boards() {
+  const Part parts[] = {part("J4"),
+                        part("Q1"),
+                        part("Q2"),
+                        part("Z3"),
+                        part("SW1", FaultDictionary::KEYBOARD),
+                        part("SW2", FaultDictionary::KEYBOARD),
+                        part("Z3", FaultDictionary::KEYBOARD),
+                        part("Z4", FaultDictionary::KEYBOARD),
+                        part("Z5", FaultDictionary::EXPANSION_INTERFACE)};
+  TEST_ASSERT_EQUAL_STRING("J4 Q1-2 Z3 kb.SW1-2 kb.Z3-4 ei.Z5", wordsOf(parts, 9).c_str());
+}
+
+void test_one_part_and_no_part() {
+  const Part one[] = {part("Z40")};
+  TEST_ASSERT_EQUAL_STRING("Z40", wordsOf(one, 1).c_str());
+  TEST_ASSERT_EQUAL_STRING("", wordsOf(one, 0).c_str());
+}
+
+void test_the_longest_word_fits() {
+  const Part parts[] = {part("SW100", FaultDictionary::KEYBOARD),
+                        part("SW101", FaultDictionary::KEYBOARD)};
+  TEST_ASSERT_EQUAL_STRING("kb.SW100-101", wordsOf(parts, 2).c_str());
+}
+
+void test_a_part_is_named_with_its_board() {
+  char name[12];
+  LedgerText::partName(part("Z19"), name, sizeof(name));
+  TEST_ASSERT_EQUAL_STRING("Z19", name);
+  LedgerText::partName(part("Z4", FaultDictionary::KEYBOARD), name, sizeof(name));
+  TEST_ASSERT_EQUAL_STRING("kb.Z4", name);
+}
+
+int main(int, char**) {
+  UNITY_BEGIN();
+  RUN_TEST(test_every_probe_has_a_name_that_fits);
+  RUN_TEST(test_failures_are_said_as_what_is_wrong);
+  RUN_TEST(test_a_name_is_cut_to_its_buffer_and_ended);
+  RUN_TEST(test_several_failures_are_the_first_and_a_count);
+  RUN_TEST(test_parts_in_a_row_are_one_word);
+  RUN_TEST(test_a_run_does_not_cross_letters_or_boards);
+  RUN_TEST(test_one_part_and_no_part);
+  RUN_TEST(test_the_longest_word_fits);
+  RUN_TEST(test_a_part_is_named_with_its_board);
+  return UNITY_END();
+}

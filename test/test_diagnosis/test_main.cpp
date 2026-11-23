@@ -583,6 +583,68 @@ void test_a_sample_of_all_faults_leads_back_to_the_part() {
   TEST_ASSERT_TRUE(seen >= 8);  // the sample is not all faults nothing sees
 }
 
+namespace {
+
+// A cable with nothing at its other end, or a machine that is off: every
+// read returns what the Mega's own pins hold - the pull-ups of the last
+// byte written (docs/constraints.md, section 20).
+struct EchoBus {
+  uint8_t last = 0;
+  uint8_t read(uint16_t) {
+    return last;
+  }
+  void write(uint16_t, uint8_t value) {
+    last = value;
+  }
+  uint8_t in(uint8_t) {
+    return last;
+  }
+  void out(uint8_t, uint8_t value) {
+    last = value;
+  }
+  void pull(uint8_t value) {
+    last = value;
+  }
+};
+
+}  // namespace
+
+void test_a_machine_that_does_not_answer_is_told_from_one_with_a_fault() {
+  // Nothing at the other end: every quick probe that can fail does.
+  EchoBus echo;
+  Probes::Findings findings;
+  findings.clear();
+  Probes::probeDecoding(echo, findings);
+  Probes::probeVideoRam(echo, false, findings);
+  Probes::probeDram(echo, 0, findings);
+  Probes::probeModePort(echo, findings);
+  Evidence silent = nothingKnown();
+  silent.record(findings);
+  TEST_ASSERT_TRUE(Diagnosis::nothingAnswers(silent));
+  // And what would pass by that silence was not asked.
+  TEST_ASSERT_FALSE(silent.ran(Probes::id(Probes::GAP_3000)));
+  TEST_ASSERT_FALSE(silent.ran(Probes::id(Probes::CASSETTE_LATCH)));
+
+  // The decoder out of its socket silences every memory - and port FF, which
+  // it does not select, still answers. That is a fault of the board, not a
+  // machine that is off.
+  BoardSim::RevGMachine decoderGone;
+  decoderGone.board.removePart(decoderGone.part("Z21"));
+  const Diagnosed withoutDecoder = diagnose(decoderGone);
+  TEST_ASSERT_TRUE(withoutDecoder.evidence.failed.has(Probes::id(Probes::ROM_DRIVEN)));
+  TEST_ASSERT_TRUE(withoutDecoder.evidence.clears(Probes::id(Probes::MODE_LATCH)));
+  TEST_ASSERT_FALSE(Diagnosis::nothingAnswers(withoutDecoder.evidence));
+
+  // A data line held low breaks a lot, and the machine answers.
+  BoardSim::RevGMachine shorted;
+  shorted.board.stickNet(shorted.bus.netOfData(7), BoardSim::L0);
+  TEST_ASSERT_FALSE(Diagnosis::nothingAnswers(diagnose(shorted).evidence));
+
+  BoardSim::RevGMachine healthy;
+  TEST_ASSERT_FALSE(Diagnosis::nothingAnswers(diagnose(healthy).evidence));
+  TEST_ASSERT_FALSE(Diagnosis::nothingAnswers(nothingKnown()));
+}
+
 void test_the_machine_without_a_fault_has_no_suspect() {
   const BoardSim::FaultOutcome outcome = BoardSim::checkFault(REV_G, 0);
   TEST_ASSERT_FALSE(outcome.seen);
@@ -615,6 +677,7 @@ int main(int, char**) {
   RUN_TEST(test_a_data_line_held_low_leaves_the_parts_on_it_and_clears_the_memories);
   RUN_TEST(test_two_faults_at_once_are_two_suspects_each_for_its_own_failure);
   RUN_TEST(test_a_fault_that_goes_away_keeps_its_suspect);
+  RUN_TEST(test_a_machine_that_does_not_answer_is_told_from_one_with_a_fault);
   RUN_TEST(test_the_machine_without_a_fault_has_no_suspect);
   RUN_TEST(test_a_sample_of_all_faults_leads_back_to_the_part);
   return UNITY_END();
