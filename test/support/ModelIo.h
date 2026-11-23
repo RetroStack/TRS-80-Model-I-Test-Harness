@@ -1,18 +1,23 @@
 #ifndef MODEL_IO_H
 #define MODEL_IO_H
 
-// The "Io" the RAM test algorithms run on in the host tests: the memory model
-// instead of the Model I, with everything the algorithm does counted.
+// The "Io" the RAM test algorithms run on in the host tests: a model instead
+// of the Model I, with everything the algorithm does counted.
+//
+// The model is anything with readMemory() and writeMemory(): the memory model
+// of Model1Memory.h (ModelIo), or a board model behind the harness's bus pins
+// (BasicModelIo<BoardSim::SimBus>).
 
 #include <stdint.h>
 
 #include "Model1Memory.h"
 #include "RamTests.h"
 
-struct ModelIo {
+template <typename Memory>
+struct BasicModelIo {
   // rangeStart: where the range under test begins, for per-bank attribution.
-  explicit ModelIo(Model1Memory& model, uint8_t bitsUnderTest = 0xFF,
-                   uint16_t rangeStart = Model1Memory::DRAM_START)
+  explicit BasicModelIo(Memory& model, uint8_t bitsUnderTest = 0xFF,
+                        uint16_t rangeStart = Model1Memory::DRAM_START)
       : memory(model),
         tested(bitsUnderTest),
         start(rangeStart),
@@ -53,7 +58,7 @@ struct ModelIo {
     pausedMs += ms;
   }
 
-  Model1Memory& memory;
+  Memory& memory;
   uint8_t tested;  // the bits a difference is reported in
   uint16_t start;
   uint32_t reads;
@@ -65,5 +70,7 @@ struct ModelIo {
   uint16_t firstFault;
   RamTests::BankTotals banks;
 };
+
+typedef BasicModelIo<Model1Memory> ModelIo;
 
 #endif  // MODEL_IO_H
