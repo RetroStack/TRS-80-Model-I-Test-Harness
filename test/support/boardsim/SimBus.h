@@ -157,6 +157,16 @@ class SimBus {
     held_ = false;
   }
 
+  // What the firmware does after every begin() (BusScope.h): INT* and WAIT*
+  // back to inputs with their pull-ups off, because the library leaves them
+  // driving HIGH and an Expansion Interface pulls INT* low.
+  void releaseSharedLines() {
+    configLine(BusLine::INT, false);
+    writeLine(BusLine::INT, false);
+    configLine(BusLine::WAIT, false);
+    writeLine(BusLine::WAIT, false);
+  }
+
   // activateTestSignal(): refused when TEST* already reads LOW. Returns
   // whether the bus is held afterwards (the library returns nothing).
   bool takeBus() {
@@ -279,6 +289,17 @@ class SimBus {
     refreshRow_ = (uint8_t)((refreshRow_ + 1) & 0x7F);
     writeLine(BusLine::RAS, false);
     writeLine(BusLine::RAS, true);
+  }
+
+  // Which data bits something drives at this address: a line that nothing
+  // drives follows the Mega's pull-ups, so it reads 0 with the data latch at
+  // 0x00 and 1 with it at 0xFF. A driven line does not care.
+  uint8_t drivenBits(uint16_t address) {
+    writeDataBus(0x00);
+    const uint8_t low = readMemory(address);
+    writeDataBus(0xFF);
+    const uint8_t high = readMemory(address);
+    return (uint8_t)~(low ^ high);
   }
 
   Board& board() {

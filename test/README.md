@@ -33,23 +33,30 @@ where nothing answers depends on the shield and the library, not on the Model I.
 ## The board model
 
 `support/boardsim/` holds a second, much more detailed model: the main board at the level of
-its parts. `boards/BoardRevG.h` is every net and every part of the Rev G board and
-`boards/BoardAlps.h` of its keyboard, generated from the KiCad netlists in RetroStack's
-hardware reference. `BoardSim.h` simulates them at logic level, joined by their connectors:
-every gate, buffer channel, flip-flop, memory chip and key, with the nets between them.
+its parts. `boards/` holds every net and every part of the four US main boards (Rev A, D, E
+and G), the keyboard and the Expansion Interface, generated from the KiCad netlists in
+RetroStack's hardware reference. `BoardSim.h` simulates them at logic level, joined by their
+connectors: every gate, buffer channel, flip-flop, counter, memory chip and key, with the nets
+between them. `ModelIMachine.h` puts them together as the machines the tests use.
 Nothing about how the board behaves is written by hand except what a part type does
 (`scripts/boardsim/parts.py`). The Z80, the video timing chain and everything analogue are
-not simulated.
+not simulated; of the floppy controller only its registers and its interrupt request are. The
+Japanese boards have no model yet.
 
 It exists so that faults can be put where faults are - an output pin stuck, a net shorted, a
 chip missing - and the firmware's logic run against the result. What a test then reports
 for a given fault is found out, not assumed.
 
-`test_boardsim_reference` is the model's own test: behaviours the reference documents for the
-real machine (port FF, the video RAM's rebuilt bit, the keyboard matrix and its repeats, what
-answers where, what `TEST*` switches off), each of which the model has to show without having
-been told. The firmware's keyboard table is checked there against the keyboard's netlist,
-key by key.
+`test_boardsim_reference` and `test_boardsim_ei` are the models' own tests: behaviours the
+reference documents for the real machine (port FF, the video RAM's rebuilt bit, the keyboard
+matrix and its repeats, what answers where, what `TEST*` switches off, the Expansion
+Interface's 40 Hz timer and how it is acknowledged), each of which the model has to show
+without having been told. The firmware's keyboard table and its tables of RAM chips are
+checked there against the netlists, key by key and chip by chip.
+
+Time exists only in the Expansion Interface: its 4 MHz oscillator turns over when a test says
+so (`run()`), and its timer counts that. A simulated second costs several real ones in this
+build, so the tests that need time take little of it.
 
 The generated files are committed. To write them again, or to check that they are current:
 

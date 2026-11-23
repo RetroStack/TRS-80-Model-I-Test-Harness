@@ -1,17 +1,25 @@
 #ifndef BOARDSIM_MODEL_I_MACHINE_H
 #define BOARDSIM_MODEL_I_MACHINE_H
 
-// A Model I for the host tests: a main board and its keyboard, each generated
-// from its netlist, joined by their connectors, with ROMs in both sockets and
-// the harness on the expansion connector.
+// The machines of the host tests, each board generated from its netlist and
+// joined to the others by their connectors, with the harness on the expansion
+// connector as the firmware leaves it after setup():
+//
+//   ModelIMachine  a main board and its keyboard, ROMs in both sockets, and
+//                  an Expansion Interface on its connector if asked for
+//   EiMachine      an Expansion Interface with nothing else
 //
 // The ROMs' contents are not Radio Shack's. Every byte says where it is, so
 // that a read from a wrong address shows, and the two chips differ.
+//
+// Time passes only when run() is called: it turns the Expansion Interface's
+// 4 MHz oscillator, which is all its timer knows of time.
 
 #include <stdint.h>
 
 #include "SimBus.h"
 #include "boards/BoardAlps.h"
+#include "boards/BoardEi.h"
 #include "boards/BoardRevA.h"
 #include "boards/BoardRevD.h"
 #include "boards/BoardRevE.h"
@@ -35,6 +43,10 @@ inline const BoardDef& mainBoardOf(Revision revision) {
   }
 }
 
+// The Expansion Interface's oscillator turns over eight times in a
+// microsecond: 4 MHz, two half periods each.
+const uint32_t EI_TICKS_PER_MICROSECOND = 8;
+
 // What the machine's ROMs hold at an address, 0000 to 2FFF.
 inline uint8_t romByteAt(uint16_t address) {
   return (uint8_t)((address * 7) ^ (address >> 8) ^ 0x5A);
@@ -43,11 +55,14 @@ inline uint8_t romByteAt(uint16_t address) {
 struct ModelIMachine {
   // takeBus: whether the harness holds the bus when the constructor is done,
   // as it does inside every test of the firmware.
-  explicit ModelIMachine(Revision boardRevision = Revision::G, bool takeBus = true)
+  explicit ModelIMachine(Revision boardRevision = Revision::G, bool takeBus = true,
+                         bool withExpansionInterface = false)
       : revision(boardRevision),
         main(board.add(mainBoardOf(boardRevision))),
         keyboard(board.add(BoardAlps::DEF)),
-        bus(board, main, "J4") {
+        ei(withExpansionInterface ? board.add(BoardEi::DEF) : main),
+        bus(board, main, "J4"),
+        eiClock(-1) {
     // Rev G: an 8K ROM at 0000 and a 4K ROM at 2000. Before it: two 4K ROMs
     // on one select, the first where A12 is low and the second where it is
     // high - so the first answers at 0000 and again at 2000.
@@ -59,13 +74,36 @@ struct ModelIMachine {
       romB[i] = romByteAt((uint16_t)((twoSelects ? 0x2000 : 0x1000) + i));
     }
     board.join(main, "J100", keyboard, "J1");
+    if (withExpansionInterface) {
+      board.join(main, "J4", ei, "J2");  // pin for pin, as its cable does
+    }
     board.powerUp();
     board.setRom(board.part("Z33"), romA, twoSelects ? 0x2000 : 0x1000);
     board.setRom(board.part("Z34"), romB, sizeof(romB));
+    if (withExpansionInterface) {
+      eiClock = board.clockOf(board.part("Z19", ei));
+    }
     bus.begin();
+    bus.releaseSharedLines();
+    // Between those two the library drives INT* high against an Expansion
+    // Interface that is asking (test_boardsim_ei shows it). That moment is
+    // the start-up's, not the business of a test that uses this machine.
+    board.resetContentions();
     if (takeBus) {
       bus.takeBus();
     }
+  }
+
+  // Time passes, if there is an Expansion Interface to know of it.
+  void run(uint32_t microseconds) {
+    if (eiClock >= 0) {
+      board.run(eiClock, microseconds * EI_TICKS_PER_MICROSECOND);
+    }
+  }
+
+  // A part of the Expansion Interface by its reference.
+  int eiPart(const char* ref) const {
+    return board.part(ref, ei);
   }
 
   // What a read of ROM returns at an address, 0000 to 2FFF.
@@ -92,15 +130,8 @@ struct ModelIMachine {
     }
   }
 
-  // Which data bits something on the board drives at this address: a line
-  // that nothing drives follows the Mega's pull-ups, so it reads 0 with the
-  // data latch at 0x00 and 1 with it at 0xFF. A driven line does not care.
   uint8_t drivenBits(uint16_t address) {
-    bus.writeDataBus(0x00);
-    const uint8_t low = bus.readMemory(address);
-    bus.writeDataBus(0xFF);
-    const uint8_t high = bus.readMemory(address);
-    return (uint8_t)~(low ^ high);
+    return bus.drivenBits(address);
   }
 
   // A read cycle by hand, to leave a strobe out.
@@ -132,7 +163,9 @@ struct ModelIMachine {
   Board board;
   uint8_t main;
   uint8_t keyboard;
+  uint8_t ei;  // the Expansion Interface's board, or `main` when there is none
   SimBus bus;
+  int eiClock;
   uint8_t romA[0x2000];
   uint8_t romB[0x1000];
 };
@@ -140,6 +173,42 @@ struct ModelIMachine {
 // The board most of the tests are written for.
 struct RevGMachine : ModelIMachine {
   explicit RevGMachine(bool takeBus = true) : ModelIMachine(Revision::G, takeBus) {}
+};
+
+// An Expansion Interface with no Model I on its cable: the harness is the
+// only thing on its bus connector.
+struct EiMachine {
+  explicit EiMachine(bool takeBus = true) : ei(board.add(BoardEi::DEF)), bus(board, ei, "J2") {
+    board.powerUp();
+    clock = board.clockOf(board.part("Z19", ei));
+    bus.begin();
+    bus.releaseSharedLines();
+    board.resetContentions();  // see ModelIMachine: the start-up's own fight on INT*
+    // Nothing here pulls INT* up - that resistor is on the main board. The
+    // harness reads the line with its own pull-up on.
+    bus.writeLine(BusLine::INT, true);
+    if (takeBus) {
+      bus.takeBus();
+    }
+  }
+
+  int part(const char* ref) const {
+    return board.part(ref, ei);
+  }
+
+  void run(uint32_t microseconds) {
+    board.run(clock, microseconds * EI_TICKS_PER_MICROSECOND);
+  }
+
+  // Whether INT* is pulled low right now.
+  bool interrupting() const {
+    return board.level(bus.netOfLine(BusLine::INT)) == L0;
+  }
+
+  Board board;
+  uint8_t ei;
+  SimBus bus;
+  int clock;
 };
 
 }  // namespace BoardSim

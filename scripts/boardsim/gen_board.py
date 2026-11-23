@@ -40,6 +40,7 @@ BOARDS = {
     "reve": ("reve.net", "BoardRevE", "Model I main board, Rev E"),
     "revg": ("revg.net", "BoardRevG", "Model I main board, Rev G"),
     "alps": ("alps.net", "BoardAlps", "ALPS keyboard"),
+    "ei": ("ei.net", "BoardEi", "Expansion Interface"),
 }
 
 RAIL_LEVEL = {"+5V": "NET_HIGH", "GND": "NET_LOW"}
@@ -66,6 +67,12 @@ def load_netlist(file_name):
 def natural(ref):
     match = re.match(r"([A-Za-z_]*)(\d*)(.*)", ref)
     return (match.group(1), int(match.group(2) or 0), match.group(3))
+
+
+def c_string(text):
+    """A C string literal. A value may run over several lines in the schematic."""
+    text = " ".join(text.split())
+    return '"%s"' % text.replace("\\", "\\\\").replace('"', '\\"')
 
 
 def ohms(value):
@@ -95,7 +102,13 @@ class Model:
         self.elements = []  # (kind, flags, param, part index, first pin, pin count)
         self.links = []     # (net a, net b, part index, pair id, closed)
         self.connectors = {}
-        self.series_candidates = []  # (ref, net a, net b): resistors between two signal nets
+        self.series_candidates = []  # (ref, net a, net b, pair): between two signal nets
+        self.crystal_nets = set()
+        for ref in self.refs:
+            lib = netlist.comps[ref]["lib"]
+            if lib and lib[1] == parts.CRYSTAL_LIBRARY_PART:
+                self.crystal_nets.update(self.net(ref, pin) for pin in (1, 2))
+        self.crystal_nets.discard(0)
         for ref in self.refs:
             self.add_part(ref)
         self.add_series_resistors()
@@ -134,7 +147,12 @@ class Model:
         lib_part = comp["lib"][1] if comp["lib"] else ""
         if value in parts.PART_TYPES:
             for kind, flags, param, pin_numbers in parts.PART_TYPES[value]:
-                self.add_element(ref, kind, flags, param, pin_numbers)
+                if kind == "INV" and self.net(ref, pin_numbers[0]) in self.crystal_nets:
+                    self.add_element(ref, "CLOCK", 0, 0, pin_numbers[1:])  # the oscillator
+                else:
+                    self.add_element(ref, kind, flags, param, pin_numbers)
+        elif lib_part in parts.DELAY_LINES:
+            self.add_delay_line(ref, *parts.DELAY_LINES[lib_part])
         elif value in parts.MEMORIES:
             kind, address_names, other_names = parts.MEMORIES[value]
             numbers = [self.pin_named(ref, name) for name in address_names + other_names]
@@ -144,9 +162,12 @@ class Model:
         elif lib_part in parts.STRAP_LIBRARY_PARTS:
             self.add_straps(ref)
         elif lib_part == "R":
-            self.add_resistor(ref, value)
+            self.add_resistor(ref, value, 1, 2)
         elif lib_part.startswith(parts.RESISTOR_NETWORK_PREFIX):
             self.add_resistor_network(ref)
+        elif lib_part.startswith(parts.RESISTOR_PACK_PREFIX):
+            for low in range(1, len(self.lib_pins(ref)), 2):
+                self.add_resistor(ref, value, low, low + 1)
         elif lib_part in parts.SWITCH_LIBRARY_PARTS:
             self.add_switch(ref)
         elif re.match(r"(J|CN)\d", ref):
@@ -184,8 +205,19 @@ class Model:
                                self.part_index[ref], low, low in closed))
         self.simulated.add(ref)
 
-    def add_resistor(self, ref, value):
-        a, b = self.net(ref, 1), self.net(ref, 2)
+    def add_delay_line(self, ref, input_name, tap_prefix):
+        taps = []
+        for number, (name, _type) in self.lib_pins(ref).items():
+            if re.fullmatch(re.escape(tap_prefix) + r"\d+", name):
+                taps.append((int(name[len(tap_prefix):]), int(number)))
+        if not taps:
+            fail("%s: no taps named %s.." % (ref, tap_prefix))
+        self.add_element(ref, "DELAY_LINE", 0, len(taps),
+                         [self.pin_named(ref, input_name)] + [n for _tap, n in sorted(taps)])
+
+    def add_resistor(self, ref, value, pin_a, pin_b):
+        """One resistor: pins 1 and 2 of a single one, or one pair of a pack."""
+        a, b = self.net(ref, pin_a), self.net(ref, pin_b)
         if not a or not b or a == b:
             return
         rail_a, rail_b = self.rail_of(a), self.rail_of(b)
@@ -197,7 +229,7 @@ class Model:
             return
         resistance = ohms(value)
         if resistance is not None and resistance <= parts.SERIES_RESISTOR_MAX_OHMS:
-            self.series_candidates.append((ref, a, b))
+            self.series_candidates.append((ref, a, b, 0 if pin_a == 1 and pin_b == 2 else pin_a))
 
     def add_resistor_network(self, ref):
         """Resistors with one common pin (pin 1). On a rail, each is a pull."""
@@ -231,15 +263,15 @@ class Model:
             logic.update(table)
         logic.discard(0)
         feedback = set()
-        for kind, _flags, _param, _part, first, count in self.elements:
-            outputs = parts.OUTPUT_PINS.get(kind, 1)
+        for kind, _flags, param, _part, first, count in self.elements:
+            outputs = parts.output_pins(kind, param)
             nets = [net for net, _number in self.pins[first:first + count]]
             for source in nets[:count - outputs]:
                 for sink in nets[count - outputs:]:
                     feedback.add(frozenset((source, sink)))
-        for ref, a, b in self.series_candidates:
+        for ref, a, b, pair in self.series_candidates:
             if a in logic and b in logic and frozenset((a, b)) not in feedback:
-                self.links.append((a, b, self.part_index[ref], 0, True))
+                self.links.append((a, b, self.part_index[ref], pair, True))
                 self.simulated.add(ref)
 
     def add_connector(self, ref):
@@ -281,13 +313,14 @@ class Model:
         w("")
         w("const BoardSim::NetDef NETS[] = {")
         for index, name in enumerate(self.net_names):
-            w('    {"%s", %s},' % (name.replace("\\", "\\\\"), self.net_flag_text(index)))
+            w('    {%s, %s},' % (c_string(name), self.net_flag_text(index)))
         w("};")
         w("")
         w("const BoardSim::PartDef PARTS[] = {")
         for ref in self.refs:
             comp = self.nl.comps[ref]
-            w('    {"%s", "%s", "%s", %s},' % (ref, comp["value"].replace('"', "'"), comp["sheet"],
+            w('    {%s, %s, %s, %s},' % (c_string(ref), c_string(comp["value"]),
+                                             c_string(comp["sheet"]),
                                              "true" if ref in self.simulated else "false"))
         w("};")
         w("")

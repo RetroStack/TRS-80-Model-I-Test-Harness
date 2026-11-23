@@ -42,6 +42,7 @@ class Board {
   Board()
       : powered_(false),
         held_(0),
+        contendedNet_(0),
         unstable_(false),
         unstableAt_(NO_PART),
         contentions_(0),
@@ -397,7 +398,12 @@ class Board {
   uint32_t contentions() const {
     return contentions_;
   }
+  // The net of the latest one, by its name; "" when there was none.
+  const char* contentionAt() const {
+    return netName_[contendedNet_];
+  }
   void resetContentions() {
+    contendedNet_ = 0;
     contentions_ = 0;
   }
   // The elements never came to rest (a loop that oscillates), and the part
@@ -666,6 +672,7 @@ class Board {
     if (strong0_[group] > 0) {
       if (strong1_[group] > 0) {
         contentions_++;
+        contendedNet_ = group;
       }
       return L0;
     }
@@ -996,6 +1003,7 @@ class Board {
 
   bool powered_;
   uint16_t held_;  // hold() calls not yet released
+  uint16_t contendedNet_;
   bool unstable_;
   uint16_t unstableAt_;
   uint32_t contentions_;

@@ -18,11 +18,16 @@ An element is a tuple (kind, flags, param, pins):
 """
 
 OPEN_COLLECTOR = 1  # the output pulls low or lets go; it never drives high
-ENABLE1_HIGH = 2    # DEC4: the first enable is active high
+ENABLE1_HIGH = 2    # DEC4, TRI: the (first) enable is active high
 
 # How many of an element's pins are outputs; they are the last ones. One,
 # unless the kind is listed here. (BoardSim.h has the same numbers.)
-OUTPUT_PINS = {"DEC4": 4, "DFF": 2, "ROM": 8}
+OUTPUT_PINS = {"DEC4": 4, "DFF": 2, "ROM": 8, "DIV_2_5": 4, "BCD_COUNTER": 4, "FD1771": 9}
+
+
+def output_pins(kind, param):
+    """A delay line has as many outputs as it has taps, which is its param."""
+    return param if kind == "DELAY_LINE" else OUTPUT_PINS.get(kind, 1)
 
 
 def gates(kind, groups, flags=0):
@@ -37,6 +42,13 @@ HEX_1_INPUT = [((1,), 2), ((3,), 4), ((5,), 6), ((9,), 8), ((11,), 10), ((13,), 
 def tri_state(kind):
     """74LS367/368: enable 1 gates four channels, enable 15 gates two."""
     channels = [(2, 1, 3), (4, 1, 5), (6, 1, 7), (10, 1, 9), (12, 15, 11), (14, 15, 13)]
+    return [(kind, 0, 0, [i, enable, o]) for i, enable, o in channels]
+
+
+def octal_buffer(kind):
+    """74LS240/244: enable 1 gates four channels one way, enable 19 four the other."""
+    channels = [(2, 1, 18), (4, 1, 16), (6, 1, 14), (8, 1, 12),
+                (11, 19, 9), (13, 19, 7), (15, 19, 5), (17, 19, 3)]
     return [(kind, 0, 0, [i, enable, o]) for i, enable, o in channels]
 
 
@@ -56,11 +68,22 @@ PART_TYPES = {
     "74LS04": gates("INV", HEX_1_INPUT),
     "74C04": gates("INV", HEX_1_INPUT),
     "74LS05": gates("INV", HEX_1_INPUT, OPEN_COLLECTOR),
+    "7416": gates("INV", HEX_1_INPUT, OPEN_COLLECTOR),
+    "4049B": gates("INV", [((3,), 2), ((5,), 4), ((7,), 6), ((9,), 10), ((11,), 12), ((14,), 15)]),
+    # Dual peripheral driver: two NANDs with open-collector outputs.
+    "75452": gates("NAND", [((1, 2), 3), ((6, 7), 5)], OPEN_COLLECTOR),
     "74LS11": gates("AND", [((1, 2, 13), 12), ((3, 4, 5), 6), ((9, 10, 11), 8)]),
     "74LS20": gates("NAND", [((1, 2, 4, 5), 6), ((9, 10, 12, 13), 8)]),
     "74LS30": gates("NAND", [((1, 2, 3, 4, 5, 6, 11, 12), 8)]),
     "74LS367": tri_state("TRI"),
     "74LS368": tri_state("TRI_INV"),
+    "74LS244": octal_buffer("TRI"),
+    "74LS244_Split": octal_buffer("TRI"),
+    "74LS240": octal_buffer("TRI_INV"),
+    "74LS240_Split": octal_buffer("TRI_INV"),
+    # Quad bus transceiver: A to B while pin 1 is low, B to A while pin 13 is high.
+    "74LS243": ([("TRI", 0, 0, [a, 1, b]) for a, b in [(3, 11), (4, 10), (5, 9), (6, 8)]] +
+                [("TRI", ENABLE1_HIGH, 0, [b, 13, a]) for a, b in [(3, 11), (4, 10), (5, 9), (6, 8)]]),
     # Quad 2-to-1 multiplexer: select 1, strobe 15; pins are select, strobe, a, b, y.
     "74LS157": [("MUX2", 0, 0, [1, 15, a, b, y])
                 for a, b, y in [(2, 3, 4), (5, 6, 7), (11, 10, 9), (14, 13, 12)]],
@@ -71,21 +94,51 @@ PART_TYPES = {
         ("DEC4", OPEN_COLLECTOR | ENABLE1_HIGH, 0, [13, 3, 1, 2, 7, 6, 5, 4]),
         ("DEC4", OPEN_COLLECTOR, 0, [13, 3, 15, 14, 9, 10, 11, 12]),
     ],
+    # The 156 with totem-pole outputs.
+    "74LS155": [
+        ("DEC4", ENABLE1_HIGH, 0, [13, 3, 1, 2, 7, 6, 5, 4]),
+        ("DEC4", 0, 0, [13, 3, 15, 14, 9, 10, 11, 12]),
+    ],
+    # Dual 2-to-4 decoder with one enable each; it stands in both places.
+    "74LS139": [
+        ("DEC4", 0, 0, [2, 3, 1, 1, 4, 5, 6, 7]),
+        ("DEC4", 0, 0, [14, 13, 15, 15, 12, 11, 10, 9]),
+    ],
     # Dual D flip-flop. Pins: d, clock, preset, clear, q, qn.
     "74LS74": [("DFF", 0, 0, [2, 3, 4, 1, 5, 6]), ("DFF", 0, 0, [12, 11, 10, 13, 9, 8])],
     "74LS175": d_flip_flops(9, 1, [(4, 2, 3), (5, 7, 6), (12, 10, 11), (13, 15, 14)]),
     "74LS174": d_flip_flops(9, 1, [(3, 2, 0), (4, 5, 0), (6, 7, 0), (11, 10, 0), (13, 12, 0),
                                    (14, 15, 0)]),
+    "74LS273": d_flip_flops(11, 1, [(3, 2, 0), (4, 5, 0), (7, 6, 0), (8, 9, 0), (13, 12, 0),
+                                    (14, 15, 0), (17, 16, 0), (18, 19, 0)]),
+    # Decade counter: cp0, cp1, the two resets to 0, the two sets to 9, q0..q3.
+    "74LS90": [("DIV_2_5", 0, 0, [14, 1, 2, 3, 6, 7, 12, 9, 8, 11])],
+    # Dual decade counter: clock, enable, reset, q1..q4.
+    "4518": [("BCD_COUNTER", 0, 0, [1, 2, 7, 3, 4, 5, 6]),
+             ("BCD_COUNTER", 0, 0, [9, 10, 15, 11, 12, 13, 14])],
 }
 
-# Memories, by the schematic's value. Their pins are found by the names the
-# KiCad symbol gives them, which the netlist carries.
+# Memories and the floppy controller, by the schematic's value. Their pins
+# are found by the names the KiCad symbol gives them, which the netlist
+# carries.
 #
 #   kind, address pin names, then the kind's other pins by name.
+DRAM_PINS = ("DRAM", ["A%d" % i for i in range(7)], ["IN", "~{WR}", "~{RAS}", "~{CAS}", "OUT"])
 MEMORIES = {
     "2102": ("RAM1", ["A%d" % i for i in range(10)], ["IN", "~{CE}", "R/~{W}", "OUT"]),
-    "4116": ("DRAM", ["A%d" % i for i in range(7)], ["IN", "~{WR}", "~{RAS}", "~{CAS}", "OUT"]),
+    "4116": DRAM_PINS,
+    "MK4116": DRAM_PINS,
+    "FD1771": ("FD1771", [], ["~{WE}", "~{CS}", "~{RE}", "A0", "A1", "~{MR}"] +
+               ["DI%d" % i for i in range(8)] + ["~{INTRQ}"]),
 }
+
+# Delay lines, by their library part: the name of the input pin and what the
+# names of the taps begin with. The taps follow each other by their number.
+DELAY_LINES = {"DDU_4_7835": ("Input", "Tr")}
+
+# A crystal. The inverter whose input is on one of its pins is the oscillator:
+# in the model it is a clock that turns over when told to.
+CRYSTAL_LIBRARY_PART = "Crystal"
 
 # ROMs are recognised by their library part ("ROM_2364_20L"): address pins
 # A0.., data pins D0..D7, and every other signal pin is a chip select, active
@@ -126,6 +179,9 @@ STRAPS = {
 
 # Resistor networks with one common pin (pin 1): "R_Network08_Split".
 RESISTOR_NETWORK_PREFIX = "R_Network"
+
+# Resistor packs: separate resistors, pins 1-2, 3-4, ...: "R_Pack04_SIP_Split".
+RESISTOR_PACK_PREFIX = "R_Pack"
 
 # Keys and buttons: two pins that are joined while the switch is closed.
 SWITCH_LIBRARY_PARTS = ("SW_Push",)

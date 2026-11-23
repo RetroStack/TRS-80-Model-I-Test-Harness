@@ -82,12 +82,13 @@ void test_which_parts_are_simulated() {
   TEST_ASSERT_EQUAL_UINT32(230, board.partCount());
   // Memories, gates and buffers are; the Z80, the counters of the video
   // chain and everything analogue are not.
-  const char* simulated[] = {"Z19", "Z21", "Z33", "Z34", "Z45", "Z59", "Z67", "Z75", "Z3", "Z71"};
+  const char* simulated[] = {"Z19", "Z21", "Z33", "Z34", "Z45", "Z59",
+                             "Z67", "Z75", "Z3",  "Z71", "Z41"};
   for (size_t i = 0; i < sizeof(simulated) / sizeof(simulated[0]); i++) {
     TEST_ASSERT_TRUE_MESSAGE(board.part(simulated[i]) >= 0, simulated[i]);
     TEST_ASSERT_TRUE_MESSAGE(board.partDef(board.part(simulated[i])).simulated, simulated[i]);
   }
-  const char* notSimulated[] = {"Z40", "Z4", "Z29", "Z56", "Z12", "Z1", "Z41"};
+  const char* notSimulated[] = {"Z40", "Z4", "Z29", "Z56", "Z12", "Z1"};
   for (size_t i = 0; i < sizeof(notSimulated) / sizeof(notSimulated[0]); i++) {
     TEST_ASSERT_TRUE_MESSAGE(board.part(notSimulated[i]) >= 0, notSimulated[i]);
     TEST_ASSERT_FALSE_MESSAGE(board.partDef(board.part(notSimulated[i])).simulated,
