@@ -241,9 +241,16 @@ nothing from the Model I.
 setting it lists what failed and names no part of it. What the tests recorded before you set
 it is kept.
 
-**An Expansion Interface alone** has a ledger of its own: when [Target](#target) says "EI
-alone", the parts are the interface's, with `ei.` in front - `ei.Z13` - whatever Board Rev
-is set to. [EI Check](#ei-check) is the test that asks about most of them.
+**With an Expansion Interface** the ledger follows [Target](#target). Its parts have `ei.`
+in front: `ei.Z13`.
+
+- "EI alone": the parts are the interface's, whatever Board Rev is set to.
+- "Model I + EI" on a Rev G: the parts of both boards, in one ledger.
+
+[EI Check](#ei-check) is the test that asks about most of the interface's parts. The three
+ledgers - a Rev G, a Rev G with an interface, an interface alone - are three tables, each
+worked out for exactly those boards on the cable. So say what is there before you read it:
+a table for one set of boards judges another set wrongly.
 
 | State | What it means |
 | --- | --- |

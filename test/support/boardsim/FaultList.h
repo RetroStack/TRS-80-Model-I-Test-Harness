@@ -15,9 +15,11 @@
 // The first of the list is no fault at all. scripts/diagnosis runs the
 // probes against each of them, and test_diagnosis against a sample.
 //
-// The machine is a ModelIMachine or an EiMachine: the functions here are
-// templates over it, and the few things that differ are in cableOf() and
-// kindOf().
+// The machine is a ModelIMachine - with an Expansion Interface on its
+// connector or without - or an EiMachine: the functions here are templates
+// over it, and the few things that differ are in cableOf() and kindOf().
+// With both boards the interface's bus connector is the main board's
+// expansion connector, wire for wire: its signals are listed once.
 
 #include <stdint.h>
 #include <stdio.h>

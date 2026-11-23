@@ -4,6 +4,7 @@
 #include "./ProbeEvidence.h"
 #include "./dictionaries/DictionaryEi.h"
 #include "./dictionaries/DictionaryRevG.h"
+#include "./dictionaries/DictionaryRevGEi.h"
 #include "./globals.h"
 
 namespace Ledger {
@@ -12,25 +13,29 @@ namespace {
 
 // The table of what is on the cable. An Expansion Interface alone has its
 // own, whatever board revision is set. A Model I has one when it is a
-// Rev G; a target that is not set is taken for a Model I, as everywhere.
+// Rev G - one without an Expansion Interface and one with; a target that
+// is not set is taken for a Model I, as everywhere.
 //
 // Each table is computed with exactly the boards it is for (docs/reference/
-// parts-coverage.md), and only one is ever read: a table judges findings of
-// another set of boards wrongly.
+// parts-coverage.md), and only one is ever read. A table judges findings of
+// another set of boards wrongly: a fault on an address line of one board
+// makes it answer where the other's memory is.
 bool tableFor(Target::Kind target, BoardRevision revision, FaultDictionary::Dictionary& out) {
   if (target == Target::Kind::EI_ALONE) {
     out = DictionaryEi::dictionary();
     return true;
   }
   if (revision == BoardRevision::REV_G) {
-    out = DictionaryRevG::dictionary();
+    out = target == Target::Kind::MODEL_I_WITH_EI ? DictionaryRevGEi::dictionary()
+                                                  : DictionaryRevG::dictionary();
     return true;
   }
   return false;
 }
 
 static_assert(DictionaryRevG::CLASS_COUNT <= Diagnosis::MAX_CLASSES &&
-                  DictionaryEi::CLASS_COUNT <= Diagnosis::MAX_CLASSES,
+                  DictionaryEi::CLASS_COUNT <= Diagnosis::MAX_CLASSES &&
+                  DictionaryRevGEi::CLASS_COUNT <= Diagnosis::MAX_CLASSES,
               "more classes than Diagnosis::Verdicts holds");
 
 uint8_t countOf(const Probes::Set& set) {

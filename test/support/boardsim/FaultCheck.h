@@ -10,9 +10,9 @@
 // (scripts/diagnosis/verify.cpp, by gen_dictionary.py) and for a sample of
 // them with the host tests (test_diagnosis).
 //
-// The machine is RevGMachine or EiMachine: each has a constructor that
-// takes "the harness holds the bus", a list of faults (FaultList.h) and its
-// own run of probes (allProbes).
+// The machine is RevGMachine, EiMachine or RevGWithEiMachine: each has a
+// constructor that takes "the harness holds the bus", a list of faults
+// (FaultList.h) and its own run of probes (allProbes).
 
 #include <stdint.h>
 #include <string.h>
@@ -70,6 +70,12 @@ inline Probes::Findings allProbes(ModelIMachine& machine) {
 
 inline Probes::Findings allProbes(EiMachine& machine) {
   return runEiProbes(machine);
+}
+
+// Both boards: the bus check, hardware detection's quick probes with all
+// three banks, and the EI Check's clock.
+inline Probes::Findings allProbes(RevGWithEiMachine& machine) {
+  return runProbes(machine, Probes::DRAM_BANKS, true);
 }
 
 template <typename Machine>

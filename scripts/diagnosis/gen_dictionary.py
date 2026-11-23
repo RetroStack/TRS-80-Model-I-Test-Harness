@@ -4,7 +4,8 @@
 Builds scripts/diagnosis/faults.cpp, which puts every fault a board model
 can hold onto the model and runs every probe of Probes.h, and writes from
 what it prints, for each machine there is a model of - the Rev G main board
-with its keyboard, and an Expansion Interface alone on the harness's cable -
+with its keyboard, an Expansion Interface alone on the harness's cable, and
+the two together -
 
     M1TestHarness/dictionaries/Dictionary<Board>.h   the tables the firmware
                                                      eliminates with
@@ -70,6 +71,16 @@ SOURCES = [
 # shows it working. 2: the picture shows it working, to whoever looks.
 NOT_REACHED, SEEN_WORKING, BY_EYE = 0, 1, 2
 
+# By sheet of the main board's schematic. The sheets of an Expansion
+# Interface have names of their own, one of them the same - "Clock": nothing
+# of an interface shows in a prompt or a picture, whatever its sheet is
+# called, and what no probe reaches there is out of reach.
+REV_G_EVIDENCE = {
+    "CPU": SEEN_WORKING, "CPU Gating": SEEN_WORKING, "Clock": SEEN_WORKING,
+    "Video Counter": BY_EYE, "Video Generator": BY_EYE, "Video Latch": BY_EYE,
+    "Video Mixer": BY_EYE, "Video Sync": BY_EYE,
+}
+
 MACHINES = [
     {
         "name": "revg",
@@ -80,15 +91,9 @@ MACHINES = [
             "Computed with the main board and its keyboard on the harness's cable, and no",
             "Expansion Interface.",
         ],
-        "evidence": {
-            "CPU": SEEN_WORKING, "CPU Gating": SEEN_WORKING, "Clock": SEEN_WORKING,
-            "Video Counter": BY_EYE, "Video Generator": BY_EYE, "Video Latch": BY_EYE,
-            "Video Mixer": BY_EYE, "Video Sync": BY_EYE,
-        },
+        "evidence": REV_G_EVIDENCE,
     },
     {
-        # Nothing of an Expansion Interface shows in a prompt or a picture:
-        # what no probe reaches there is out of reach.
         "name": "ei",
         "title": "Expansion Interface, alone on the cable",
         "namespace": "DictionaryEi",
@@ -102,11 +107,30 @@ MACHINES = [
             "no memory answers - an interface may have 32K, 16K or none - so what is listed",
             "here for a bank holds where that bank is fitted and was asked.",
             "",
-            "With a Model I on the cable as well, the firmware reads this table next to the",
-            "main board's. Each judges the same findings by itself, as if its board were",
-            "alone: a fault of one board that shows on shared lines makes suspects on both.",
+            "With a Model I on the cable as well this table is not used: see the next one.",
         ],
         "evidence": {},
+    },
+    {
+        "name": "revg+ei",
+        "title": "Rev G main board with its keyboard and an Expansion Interface",
+        "namespace": "DictionaryRevGEi",
+        "header": "M1TestHarness/dictionaries/DictionaryRevGEi.h",
+        "note": [
+            "Computed with all three boards on the harness's cable, asked what the firmware",
+            "asks there: the Bus Check, the quick probes of HW Detection with 48K, and the",
+            "clock of the EI Check. The firmware uses this table when Target says there is a",
+            "Model I with an Expansion Interface.",
+            "",
+            "It is a table of its own, and not the two above side by side, because the boards",
+            "are not independent. A fault on an address or select line of one makes it answer",
+            "where the other's memory is: a probe that fails with the board alone passes with",
+            "both, and the board's own table would then clear the part that is at fault.",
+            "",
+            "The interface's bus connector is the main board's expansion connector, wire for",
+            "wire: its signals are listed once, under the main board's.",
+        ],
+        "evidence": REV_G_EVIDENCE,
     },
 ]
 
@@ -270,7 +294,8 @@ def dictionary_of(parts, evidence_of_sheet):
     for index, part in enumerate(listed):
         part["index"] = index
         part["detected"] = sum(1 for _, probes in part["faults"] if probes)
-        part["evidence"] = evidence_of_sheet.get(part["sheet"], NOT_REACHED)
+        part["evidence"] = NOT_REACHED if part["board"] == "ei" else \
+            evidence_of_sheet.get(part["sheet"], NOT_REACHED)
         if len(part["faults"]) > 255:
             fail("more than 255 faults of " + part["ref"])
         for _, probes in part["faults"]:

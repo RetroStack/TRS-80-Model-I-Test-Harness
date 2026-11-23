@@ -3,8 +3,9 @@
 //
 //   faults <machine> <of> <which>
 //
-// machine: "revg" - the Rev G main board with its keyboard;
-//          "ei"   - an Expansion Interface alone on the harness's cable.
+// machine: "revg"    - the Rev G main board with its keyboard;
+//          "ei"      - an Expansion Interface alone on the harness's cable;
+//          "revg+ei" - the Rev G with an Expansion Interface on its connector.
 // Runs the faults whose number modulo <of> is <which>, so that several of
 // these can share the work, and prints a line for each:
 //
@@ -89,10 +90,11 @@ void runFaults(unsigned of, unsigned which) {
 int main(int argc, char** argv) {
   const bool revG = argc >= 3 && strcmp(argv[1], "revg") == 0;
   const bool ei = argc >= 3 && strcmp(argv[1], "ei") == 0;
-  if (!revG && !ei) {
+  const bool both = argc >= 3 && strcmp(argv[1], "revg+ei") == 0;
+  if (!revG && !ei && !both) {
     fprintf(stderr,
-            "usage: faults revg|ei <of> <which> | faults revg|ei parts | "
-            "faults revg|ei probes\n");
+            "usage: faults <machine> <of> <which> | faults <machine> parts | "
+            "faults <machine> probes        machine: revg, ei, revg+ei\n");
     return 2;
   }
   if (argc == 3 && strcmp(argv[2], "probes") == 0) {
@@ -104,8 +106,10 @@ int main(int argc, char** argv) {
   if (argc == 3 && strcmp(argv[2], "parts") == 0) {
     if (revG) {
       listParts<BoardSim::RevGMachine>();
-    } else {
+    } else if (ei) {
       listParts<BoardSim::EiMachine>();
+    } else {
+      listParts<BoardSim::RevGWithEiMachine>();
     }
     return 0;
   }
@@ -119,8 +123,10 @@ int main(int argc, char** argv) {
   }
   if (revG) {
     runFaults<BoardSim::RevGMachine>(of, which);
-  } else {
+  } else if (ei) {
     runFaults<BoardSim::EiMachine>(of, which);
+  } else {
+    runFaults<BoardSim::RevGWithEiMachine>(of, which);
   }
   return 0;
 }

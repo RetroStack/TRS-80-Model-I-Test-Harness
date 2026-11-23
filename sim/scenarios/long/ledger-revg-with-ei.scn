@@ -1,0 +1,50 @@
+name    A Rev G with its Expansion Interface, one RAM chip of the interface out: one ledger for both boards
+#
+# Z13 of the interface holds bit 3 of the bank at 8000. Hardware detection
+# finds 16K and says why it stops there; the EI Check finds the bit; and the
+# ledger, which for a Rev G with an interface is a table worked out for the
+# two boards together, has one suspect, on the interface. The main board's
+# parts are tested good by the same table.
+
+target  model-i+ei revg
+fault   remove ei:Z13
+
+expect  "Target: RESULT proposed=Model I + EI" 30000
+expect  "Detect: DRAM at 8000 answers with bits 08 wrong" 120000
+wait    "Opening screen 'Main Menu'" 60000
+
+# Board Rev > Rev G: the fifth row.
+press   SELECT
+wait    "Opening screen 'Board Rev'" 5000
+press   DOWN 4
+press   SELECT
+expect  "Config: board revision Unknown -> Rev G" 5000
+wait    "Opening screen 'Main Menu'" 5000
+
+# Exp Interface > EI Check.
+press   DOWN 11
+press   SELECT
+wait    "Opening screen 'Exp Interface'" 5000
+press   SELECT
+expect  "EI: START target=Model I + EI" 5000
+expect  "EI: clock clears=1 sets=1 mirror=1 kept=1/1 intFollows=1 intReleased=1 ticks=" 30000
+expect  "EI: RAM 8000 answers=1 wrongBits=08" 5000
+expect  "EI: RAM C000 answers=1 wrongBits=00" 5000
+expect  "EI: RESULT FAIL" 5000
+
+# Diagnosis.
+press   MENU
+wait    "Opening screen 'Exp Interface'" 5000
+press   MENU
+wait    "Opening screen 'Main Menu'" 5000
+press   UP 7
+press   SELECT
+expect  "Ledger: BEGIN board=Rev G" 30000
+expect  "target=Model I + EI" 5000
+expect  "Ledger: suspect ei.Z13 MK4116 explains" 5000
+wait    "Ledger: END" 10000
+refuse  "Ledger: no table"
+refuse  "Ledger: not explained"
+
+rules   clean
+fights  none but INT*

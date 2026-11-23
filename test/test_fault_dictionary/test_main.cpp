@@ -12,6 +12,7 @@
 #include "FaultDictionary.h"
 #include "dictionaries/DictionaryEi.h"
 #include "dictionaries/DictionaryRevG.h"
+#include "dictionaries/DictionaryRevGEi.h"
 
 using FaultDictionary::Dictionary;
 using FaultDictionary::Member;
@@ -24,6 +25,7 @@ namespace {
 
 const Dictionary REV_G = DictionaryRevG::dictionary();
 const Dictionary EI = DictionaryEi::dictionary();
+const Dictionary PAIR = DictionaryRevGEi::dictionary();
 
 int partNamed(const Dictionary& dictionary, const char* ref, uint8_t board) {
   for (uint8_t i = 0; i < dictionary.partCount; i++) {
@@ -68,11 +70,11 @@ uint8_t shareOf(const Dictionary& dictionary, int fault, int part) {
 }  // namespace
 
 // ---------------------------------------------------------------------------
-// The tables hang together: each of these for both
+// The tables hang together: each of these for all three
 // ---------------------------------------------------------------------------
 
 void every_class_fails_something_and_no_two_fail_the_same(const Dictionary& table) {
-  TEST_ASSERT_GREATER_THAN_UINT16(100, table.classCount);  // 236 and 131
+  TEST_ASSERT_GREATER_THAN_UINT16(100, table.classCount);  // 236, 131 and 311
   for (uint16_t a = 0; a < table.classCount; a++) {
     Probes::Set first;
     FaultDictionary::probesOf(table, a, first);
@@ -135,21 +137,25 @@ void a_parts_detected_faults_are_the_ones_in_the_classes(const Dictionary& table
 void test_every_class_fails_something_and_no_two_fail_the_same() {
   every_class_fails_something_and_no_two_fail_the_same(REV_G);
   every_class_fails_something_and_no_two_fail_the_same(EI);
+  every_class_fails_something_and_no_two_fail_the_same(PAIR);
 }
 
 void test_fails_agrees_with_the_set_of_a_class() {
   fails_agrees_with_the_set_of_a_class(REV_G);
   fails_agrees_with_the_set_of_a_class(EI);
+  fails_agrees_with_the_set_of_a_class(PAIR);
 }
 
 void test_every_class_has_members_and_they_are_parts() {
   every_class_has_members_and_they_are_parts(REV_G);
   every_class_has_members_and_they_are_parts(EI);
+  every_class_has_members_and_they_are_parts(PAIR);
 }
 
 void test_a_parts_detected_faults_are_the_ones_in_the_classes() {
   a_parts_detected_faults_are_the_ones_in_the_classes(REV_G);
   a_parts_detected_faults_are_the_ones_in_the_classes(EI);
+  a_parts_detected_faults_are_the_ones_in_the_classes(PAIR);
 }
 
 // ---------------------------------------------------------------------------
@@ -317,6 +323,47 @@ void test_no_fault_of_the_interface_is_known_by_a_main_boards_probe() {
   }
 }
 
+// ---------------------------------------------------------------------------
+// The table of both boards
+// ---------------------------------------------------------------------------
+
+void test_the_pairs_table_is_not_the_two_others_put_together() {
+  // Fewer classes than the two have between them: a line both boards share
+  // is held by parts of either, and those faults look the same.
+  TEST_ASSERT_TRUE(PAIR.classCount < REV_G.classCount + EI.classCount);
+  TEST_ASSERT_TRUE(PAIR.classCount > REV_G.classCount);
+  // Every part of the main board's table and of the interface's is in it,
+  // but for the interface's connector: with both boards that is the main
+  // board's, wire for wire.
+  for (uint8_t i = 0; i < REV_G.partCount; i++) {
+    Part part;
+    FaultDictionary::partAt(REV_G, i, part);
+    TEST_ASSERT_TRUE_MESSAGE(partNamed(PAIR, part.ref, part.board) >= 0, part.ref);
+  }
+  for (uint8_t i = 0; i < EI.partCount; i++) {
+    Part part;
+    FaultDictionary::partAt(EI, i, part);
+    TEST_ASSERT_EQUAL_MESSAGE(strcmp(part.ref, "J2") != 0,
+                              partNamed(PAIR, part.ref, part.board) >= 0, part.ref);
+  }
+  TEST_ASSERT_EQUAL_UINT8(REV_G.partCount + EI.partCount - 1, PAIR.partCount);
+}
+
+void test_a_dram_bit_of_the_main_board_is_still_that_bits_chip_with_an_interface() {
+  // Bit 3 of the bank at 4000 is Z19 on the main board; the interface's
+  // chips of bit 3 are in classes of their own banks.
+  const uint8_t main[] = {Probes::id(Probes::DRAM_BIT, 3), 0xFF};
+  const uint8_t lower[] = {Probes::id(Probes::DRAM_BIT, 8 + 3), 0xFF};
+  const int ofMain = classFailing(PAIR, main);
+  const int ofLower = classFailing(PAIR, lower);
+  TEST_ASSERT_TRUE(ofMain >= 0 && ofLower >= 0);
+  TEST_ASSERT_TRUE(shareOf(PAIR, ofMain, partNamed(PAIR, "Z19", FaultDictionary::MAIN_BOARD)) > 0);
+  TEST_ASSERT_EQUAL_UINT8(0, shareOf(PAIR, ofMain, partNamed(PAIR, "Z13", INTERFACE)));
+  TEST_ASSERT_TRUE(shareOf(PAIR, ofLower, partNamed(PAIR, "Z13", INTERFACE)) > 0);
+  TEST_ASSERT_EQUAL_UINT8(
+      0, shareOf(PAIR, ofLower, partNamed(PAIR, "Z19", FaultDictionary::MAIN_BOARD)));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_every_class_fails_something_and_no_two_fail_the_same);
@@ -333,5 +380,7 @@ int main(int, char**) {
   RUN_TEST(test_a_clock_bit_that_never_reads_is_the_status_buffer_alone);
   RUN_TEST(test_one_bit_of_an_interface_bank_wrong_is_that_bits_chip_in_that_bank);
   RUN_TEST(test_no_fault_of_the_interface_is_known_by_a_main_boards_probe);
+  RUN_TEST(test_the_pairs_table_is_not_the_two_others_put_together);
+  RUN_TEST(test_a_dram_bit_of_the_main_board_is_still_that_bits_chip_with_an_interface);
   return UNITY_END();
 }

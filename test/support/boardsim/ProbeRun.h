@@ -100,9 +100,14 @@ struct EiIo {
 //
 // plan: what the bus check leaves out, and reads with the harness's own
 // pull-ups, where there is no main board.
+// interfaceAsks: an Expansion Interface is on the bus. Its clock has INT*
+// low whenever nobody has answered it, which while the bus is checked is
+// most of the time: low is not a finding then, and the firmware does not
+// keep it as one (ProbeEvidence::ofBusCheck).
 inline bool probeBusLines(
     SimBus& bus, Probes::Findings& findings,
-    const Target::BusCheckPlan& plan = Target::busCheckPlan(Target::Kind::MODEL_I)) {
+    const Target::BusCheckPlan& plan = Target::busCheckPlan(Target::Kind::MODEL_I),
+    bool interfaceAsks = false) {
   static const BusLine control[7] = {BusLine::RAS, BusLine::MUX, BusLine::CAS, BusLine::RD,
                                      BusLine::WR,  BusLine::IN,  BusLine::OUT};
   bus.configLine(BusLine::TEST, false);
@@ -130,12 +135,10 @@ inline bool probeBusLines(
   }
 
   // INT* and WAIT* let go, as ControlLines::release() does; INTAK* is only
-  // ever read. An Expansion Interface alone has INT* low whenever its clock
-  // asks, which is most of the time: low is not a finding there, and the
-  // firmware does not keep it as one (ProbeEvidence::ofBusCheck).
+  // ever read.
   bus.configLine(BusLine::INT, false);
   bus.writeLine(BusLine::INT, plan.sharedPullUps);
-  if (plan.listenForZ80 || bus.readLine(BusLine::INT)) {
+  if (!interfaceAsks || bus.readLine(BusLine::INT)) {
     findings.note(Probes::id(Probes::OTHER_LINE, Probes::INT_NOT_LOW), bus.readLine(BusLine::INT));
   }
   bus.configLine(BusLine::WAIT, false);
@@ -216,7 +219,8 @@ inline Probes::Findings runProbes(ModelIMachine& machine, uint8_t banks = 1, boo
   Probes::Findings findings;
   findings.clear();
   machine.bus.releaseBus();
-  if (!probeBusLines(machine.bus, findings) || !machine.bus.takeBus()) {
+  if (!probeBusLines(machine.bus, findings, Target::busCheckPlan(Target::Kind::MODEL_I), eiCheck) ||
+      !machine.bus.takeBus()) {
     return findings;  // TEST* is held by something: nothing more can be asked
   }
   for (uint8_t area = 0; area < 3; area++) {
@@ -257,7 +261,7 @@ inline Probes::Findings runEiProbes(EiMachine& machine) {
   Probes::Findings findings;
   findings.clear();
   machine.bus.releaseBus();
-  if (!probeBusLines(machine.bus, findings, Target::busCheckPlan(Target::Kind::EI_ALONE)) ||
+  if (!probeBusLines(machine.bus, findings, Target::busCheckPlan(Target::Kind::EI_ALONE), true) ||
       !machine.bus.takeBus()) {
     return findings;
   }

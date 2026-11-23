@@ -42,9 +42,10 @@ class DiagnosisConsole::Page : public Ledger::Reader {
     _console.print(F("No table of parts for "));
     _console.println(Globals.getBoardRevisionString());
     setInk(_console, Ink::TEXT);
-    printWrapped(_console, F("The ledger knows the Rev G main board, and an Expansion "
-                             "Interface alone. If this is a Rev G, set Board Rev in the main "
-                             "menu: what was recorded is kept."));
+    printWrapped(_console, F("The ledger knows the Rev G main board, with an Expansion "
+                             "Interface or without, and an interface alone. If this is a "
+                             "Rev G, set Board Rev in the main menu: what was recorded is "
+                             "kept."));
   }
 
   void counts(const uint8_t* byState) override {
@@ -208,12 +209,17 @@ void DiagnosisConsole::_executeOnce() {
   // The ledger is read, not watched: a full page waits for a button.
   setPagingMode(PAGING_WAIT_BUTTON);
 
-  // Whose parts: the main board that is set, or an Expansion Interface's.
+  // Whose parts: the main board that is set, an Expansion Interface's, or
+  // those of both.
   const Target::Kind target = Globals.getTarget();
   setInk(*this, Ink::STEP);
   print(F("PARTS LEDGER  "));
-  println(target == Target::Kind::EI_ALONE ? Globals.getTargetString()
-                                           : Globals.getBoardRevisionString());
+  if (target == Target::Kind::EI_ALONE) {
+    println(Globals.getTargetString());
+  } else {
+    print(Globals.getBoardRevisionString());
+    println(target == Target::Kind::MODEL_I_WITH_EI ? F(" + EI") : F(""));
+  }
 
   if (Globals.getEvidence().empty()) {
     setInk(*this, Ink::TEXT);

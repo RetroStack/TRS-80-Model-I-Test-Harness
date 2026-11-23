@@ -7,6 +7,8 @@
 //
 //   ModelIMachine  a main board and its keyboard, ROMs in both sockets, and
 //                  an Expansion Interface on its connector if asked for
+//                  (RevGMachine and RevGWithEiMachine are the two of them
+//                  the fault dictionaries are computed for)
 //   EiMachine      an Expansion Interface with nothing else
 //
 // The ROMs' contents are not Radio Shack's. Every byte says where it is, so
@@ -182,6 +184,11 @@ struct ModelIMachine {
 // The board most of the tests are written for.
 struct RevGMachine : ModelIMachine {
   explicit RevGMachine(bool takeBus = true) : ModelIMachine(Revision::G, takeBus) {}
+};
+
+// The same board with an Expansion Interface on its connector.
+struct RevGWithEiMachine : ModelIMachine {
+  explicit RevGWithEiMachine(bool takeBus = true) : ModelIMachine(Revision::G, takeBus, true) {}
 };
 
 // An Expansion Interface with no Model I on its cable: the harness is the

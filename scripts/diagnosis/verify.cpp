@@ -5,7 +5,7 @@
 // has to explain everything that failed, and nobody may be suspected beside
 // it but the parts no probe can tell from it.
 //
-//   verify <machine> <of> <which>        machine: revg, ei (see faults.cpp)
+//   verify <machine> <of> <which>     machine: revg, ei, revg+ei (see faults.cpp)
 //
 // Runs the faults whose number modulo <of> is <which> and prints for each
 //
@@ -21,6 +21,7 @@
 #include "boardsim/FaultCheck.h"
 #include "dictionaries/DictionaryEi.h"
 #include "dictionaries/DictionaryRevG.h"
+#include "dictionaries/DictionaryRevGEi.h"
 
 namespace {
 
@@ -50,8 +51,9 @@ void verify(const FaultDictionary::Dictionary& dictionary, unsigned of, unsigned
 int main(int argc, char** argv) {
   const bool revG = argc == 4 && strcmp(argv[1], "revg") == 0;
   const bool ei = argc == 4 && strcmp(argv[1], "ei") == 0;
-  if (!revG && !ei) {
-    fprintf(stderr, "usage: verify revg|ei <of> <which>\n");
+  const bool both = argc == 4 && strcmp(argv[1], "revg+ei") == 0;
+  if (!revG && !ei && !both) {
+    fprintf(stderr, "usage: verify revg|ei|revg+ei <of> <which>\n");
     return 2;
   }
   const unsigned of = (unsigned)atoi(argv[2]);
@@ -61,8 +63,10 @@ int main(int argc, char** argv) {
   }
   if (revG) {
     verify<BoardSim::RevGMachine>(DictionaryRevG::dictionary(), of, which);
-  } else {
+  } else if (ei) {
     verify<BoardSim::EiMachine>(DictionaryEi::dictionary(), of, which);
+  } else {
+    verify<BoardSim::RevGWithEiMachine>(DictionaryRevGEi::dictionary(), of, which);
   }
   return 0;
 }

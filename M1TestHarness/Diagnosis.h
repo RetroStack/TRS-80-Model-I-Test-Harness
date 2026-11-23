@@ -106,7 +106,7 @@ enum class Verdict : uint8_t {
             // while that suspect stands
 };
 
-const uint16_t MAX_CLASSES = 400;
+const uint16_t MAX_CLASSES = 512;
 
 // A verdict for every class of a dictionary.
 struct Verdicts {
