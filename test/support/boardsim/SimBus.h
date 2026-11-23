@@ -79,16 +79,26 @@ class SimBus {
     return read_(line_[(uint8_t)line]);
   }
 
+  // The address bus is two ports of the Mega, the low byte and the high
+  // byte: the pins of one port change together, the low byte first.
   void configAddressBus(bool output) {
-    for (uint8_t i = 0; i < 16; i++) {
-      address_[i].output = output;
-      apply_(address_[i]);
+    for (uint8_t port = 0; port < 2; port++) {
+      board_.hold();
+      for (uint8_t i = (uint8_t)(port * 8); i < (uint8_t)(port * 8 + 8); i++) {
+        address_[i].output = output;
+        apply_(address_[i]);
+      }
+      board_.release();
     }
   }
   void writeAddressBus(uint16_t value) {
-    for (uint8_t i = 0; i < 16; i++) {
-      address_[i].latch = ((value >> i) & 1) != 0;
-      apply_(address_[i]);
+    for (uint8_t port = 0; port < 2; port++) {
+      board_.hold();
+      for (uint8_t i = (uint8_t)(port * 8); i < (uint8_t)(port * 8 + 8); i++) {
+        address_[i].latch = ((value >> i) & 1) != 0;
+        apply_(address_[i]);
+      }
+      board_.release();
     }
   }
   uint16_t readAddressBus() const {
@@ -99,17 +109,22 @@ class SimBus {
     return value;
   }
 
+  // The data bus is one port: its eight pins change together.
   void configDataBus(bool output) {
+    board_.hold();
     for (uint8_t i = 0; i < 8; i++) {
       data_[i].output = output;
       apply_(data_[i]);
     }
+    board_.release();
   }
   void writeDataBus(uint8_t value) {
+    board_.hold();
     for (uint8_t i = 0; i < 8; i++) {
       data_[i].latch = ((value >> i) & 1) != 0;
       apply_(data_[i]);
     }
+    board_.release();
   }
   uint8_t readDataBus() const {
     uint8_t value = 0;

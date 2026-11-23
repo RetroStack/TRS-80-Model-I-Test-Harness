@@ -87,6 +87,12 @@ struct DynamicRam4116 {
     reading = false;
   }
 
+  // Whether a step with these strobes takes a row or a column from the
+  // address pins. At any other moment the chip does not look at them.
+  bool takesAddress(uint8_t ras, uint8_t cas) const {
+    return ras == 0 && (lastRas == 1 || (lastCas == 1 && cas == 0));
+  }
+
   Level step(uint8_t address, uint8_t write, uint8_t ras, uint8_t cas, uint8_t dataIn) {
     if (lastRas == 1 && ras == 0) {
       row = address;

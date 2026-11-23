@@ -37,7 +37,12 @@ namespace BoardSim {
 class Board {
  public:
   Board()
-      : powered_(false), unstable_(false), unstableAt_(NO_PART), contentions_(0), evaluations_(0) {
+      : powered_(false),
+        held_(0),
+        unstable_(false),
+        unstableAt_(NO_PART),
+        contentions_(0),
+        evaluations_(0) {
     netName_.push_back("");
     netFlags_.push_back(NET_PLAIN);
   }
@@ -58,7 +63,7 @@ class Board {
     }
     for (size_t i = 0; i < def.partCount; i++) {
       partDef_.push_back(&def.parts[i]);
-      partRemoved_.push_back(false);
+      partRemoved_.push_back(0);
     }
     for (size_t i = 0; i < def.elementCount; i++) {
       const ElementDef& source = def.elements[i];
@@ -74,6 +79,7 @@ class Board {
         const PinDef& pin = def.pins[source.firstPin + p];
         Slot slot;
         slot.net = globalNet_(board, pin.net);
+        slot.group = 0;
         slot.pin = pin.number;
         slot.drive = LZ;
         slot.fault = PinFault::NONE;
@@ -213,7 +219,21 @@ class Board {
     count_(group, driver.strong, +1);
     weakUp_[group] = (uint16_t)(weakUp_[group] + (driver.pullUp ? 1 : 0));
     refresh_(group);
-    settle_();
+    if (held_ == 0) {
+      settle_();
+    }
+  }
+
+  // Several drivers that change at the same moment - the pins of one port of
+  // a microcontroller, written with one instruction: between hold() and
+  // release() nothing settles, and the board sees the changes as one.
+  void hold() {
+    held_++;
+  }
+  void release() {
+    if (--held_ == 0 && powered_) {
+      settle_();
+    }
   }
 
   // The level of a net: L0, L1, or LZ when nothing drives or pulls it.
@@ -301,7 +321,7 @@ class Board {
 
   // A part that is not there, or dead: none of its outputs drives.
   void removePart(int part) {
-    partRemoved_[(size_t)part] = true;
+    partRemoved_[(size_t)part] = 1;
     rebuildIfPowered_();
   }
 
@@ -311,7 +331,7 @@ class Board {
       slots_[i].fault = PinFault::NONE;
     }
     netStuck_.assign(netName_.size(), (uint8_t)LZ);
-    partRemoved_.assign(partRemoved_.size(), false);
+    partRemoved_.assign(partRemoved_.size(), 0);
     for (size_t i = links_.size(); i > 0; i--) {
       if (links_[i - 1].pair == BRIDGE && links_[i - 1].part == NO_PART) {
         links_.erase(links_.begin() + (long)(i - 1));
@@ -347,6 +367,7 @@ class Board {
 
   struct Slot {
     uint16_t net;
+    uint16_t group;  // of its net, as the links stand; set by rebuild_()
     uint8_t pin;
     uint8_t drive;  // what the element puts out here; LZ on inputs
     PinFault fault;
@@ -539,11 +560,12 @@ class Board {
       const Element& element = elements_[e];
       const uint8_t inputs = (uint8_t)(element.pinCount - outputCount_(element.kind));
       for (uint8_t p = 0; p < element.pinCount; p++) {
-        const Slot& slot = slots_[element.firstSlot + p];
+        Slot& slot = slots_[element.firstSlot + p];
+        slot.group = group_[slot.net];
         if (slot.net == 0) {
           continue;
         }
-        const uint16_t group = group_[slot.net];
+        const uint16_t group = slot.group;
         if (p < inputs) {
           std::vector<uint32_t>& listeners = fanout_[group];
           if (listeners.empty() || listeners.back() != e) {
@@ -559,7 +581,7 @@ class Board {
         level_[n] = resolve_((uint16_t)n);
       }
     }
-    queued_.assign(elements_.size(), false);
+    queued_.assign(elements_.size(), 0);
     combQueue_.clear();
     seqQueue_.clear();
     for (size_t e = 0; e < elements_.size(); e++) {
@@ -602,12 +624,12 @@ class Board {
 
   void enqueue_(uint32_t element) {
     if (queued_.size() != elements_.size()) {
-      queued_.assign(elements_.size(), false);
+      queued_.assign(elements_.size(), 0);
     }
     if (queued_[element]) {
       return;
     }
-    queued_[element] = true;
+    queued_[element] = 1;
     if (isSequential_(elements_[element].kind)) {
       seqQueue_.push_back(element);
     } else {
@@ -621,19 +643,10 @@ class Board {
   // pin that is not there and an open pin all read 1.
   uint8_t in_(const Element& element, uint8_t index) const {
     const Slot& slot = slots_[element.firstSlot + index];
-    switch (slot.fault) {
-      case PinFault::STUCK_LOW:
-        return 0;
-      case PinFault::STUCK_HIGH:
-      case PinFault::OPEN:
-        return 1;
-      default:
-        break;
+    if (slot.fault != PinFault::NONE) {
+      return slot.fault == PinFault::STUCK_LOW ? 0 : 1;
     }
-    if (slot.net == 0) {
-      return 1;
-    }
-    return level_[group_[slot.net]] == L0 ? 0 : 1;
+    return level_[slot.group] == L0 ? 0 : 1;  // "no net" is group 0, which floats
   }
 
   void out_(const Element& element, uint8_t index, Level level) {
@@ -647,10 +660,9 @@ class Board {
     if (slot.net == 0 || before == after) {
       return;
     }
-    const uint16_t group = group_[slot.net];
-    count_(group, before, -1);
-    count_(group, after, +1);
-    refresh_(group);
+    count_(slot.group, before, -1);
+    count_(slot.group, after, +1);
+    refresh_(slot.group);
   }
 
   uint16_t address_(const Element& element, uint8_t first, uint8_t count) const {
@@ -737,16 +749,23 @@ class Board {
 
   // The memory chips: what they do is in MemoryChips.h; here their pins are
   // read and their output is put on its net.
+  // The address pins are read only when the chip looks at them: most of
+  // what happens on an address line happens to a chip that is not selected.
   void evaluateStaticRam_(const Element& element) {
-    const Level out = ram1s_[element.state].step(address_(element, 0, 10), in_(element, 11) == 0,
-                                                 in_(element, 12) == 0, in_(element, 10));
+    const bool enabled = in_(element, 11) == 0;
+    const uint16_t address = enabled ? address_(element, 0, 10) : (uint16_t)0;
+    const Level out =
+        ram1s_[element.state].step(address, enabled, in_(element, 12) == 0, in_(element, 10));
     out_(element, 13, out);
   }
 
   void evaluateDynamicRam_(const Element& element) {
-    const Level out =
-        drams_[element.state].step((uint8_t)address_(element, 0, 7), in_(element, 8),
-                                   in_(element, 9), in_(element, 10), in_(element, 7));
+    DynamicRam4116& chip = drams_[element.state];
+    const uint8_t ras = in_(element, 9);
+    const uint8_t cas = in_(element, 10);
+    const uint8_t address =
+        chip.takesAddress(ras, cas) ? (uint8_t)address_(element, 0, 7) : (uint8_t)0;
+    const Level out = chip.step(address, in_(element, 8), ras, cas, in_(element, 7));
     out_(element, 11, out);
   }
 
@@ -790,34 +809,36 @@ class Board {
   // look at what they see; and again, until nothing is due.
   void settle_() {
     evaluations_ = 0;
-    std::vector<uint32_t> due;
     while (!combQueue_.empty() || !seqQueue_.empty()) {
       while (!combQueue_.empty()) {
         const uint32_t element = combQueue_.back();
         combQueue_.pop_back();
-        queued_[element] = false;
+        queued_[element] = 0;
         evaluate_(element);
         if (evaluations_ > MAX_EVALUATIONS) {
           unstable_ = true;
           unstableAt_ = elements_[element].part;
           combQueue_.clear();
           seqQueue_.clear();
-          queued_.assign(elements_.size(), false);
+          queued_.assign(elements_.size(), 0);
           return;
         }
       }
-      due.swap(seqQueue_);
-      for (size_t i = 0; i < due.size(); i++) {
-        queued_[due[i]] = false;
+      // What is due now is looked at with the levels as they are; what that
+      // makes due is for the next round.
+      seqDue_.swap(seqQueue_);
+      for (size_t i = 0; i < seqDue_.size(); i++) {
+        queued_[seqDue_[i]] = 0;
       }
-      for (size_t i = 0; i < due.size(); i++) {
-        evaluate_(due[i]);
+      for (size_t i = 0; i < seqDue_.size(); i++) {
+        evaluate_(seqDue_[i]);
       }
-      due.clear();
+      seqDue_.clear();
     }
   }
 
   bool powered_;
+  uint16_t held_;  // hold() calls not yet released
   bool unstable_;
   uint16_t unstableAt_;
   uint32_t contentions_;
@@ -829,7 +850,7 @@ class Board {
   std::vector<const char*> netName_;
   std::vector<uint8_t> netFlags_;
   std::vector<const PartDef*> partDef_;
-  std::vector<bool> partRemoved_;
+  std::vector<uint8_t> partRemoved_;
 
   std::vector<Element> elements_;
   std::vector<Slot> slots_;
@@ -853,7 +874,8 @@ class Board {
 
   std::vector<uint32_t> combQueue_;
   std::vector<uint32_t> seqQueue_;
-  std::vector<bool> queued_;
+  std::vector<uint32_t> seqDue_;
+  std::vector<uint8_t> queued_;
 };
 
 }  // namespace BoardSim

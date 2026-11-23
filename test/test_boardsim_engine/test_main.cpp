@@ -187,6 +187,22 @@ void test_a_nand_gate() {
   }
 }
 
+void test_changes_held_back_arrive_as_one() {
+  // The pins of one port change with one instruction: between hold() and
+  // release() the board sees nothing, then all of it.
+  Bench bench;
+  bench.set(A, L1);
+  bench.set(B, L0);
+  TEST_ASSERT_EQUAL(L1, bench.at(NAND_Y));
+  bench.board.hold();
+  bench.set(B, L1);
+  TEST_ASSERT_EQUAL(L1, bench.at(NAND_Y));  // not yet
+  bench.set(A, L0);
+  bench.set(A, L1);
+  bench.board.release();
+  TEST_ASSERT_EQUAL(L0, bench.at(NAND_Y));
+}
+
 void test_an_input_nothing_drives_reads_high() {
   Bench bench;
   bench.set(A, L1);  // B is left alone
@@ -759,6 +775,7 @@ void test_a_fault_on_a_memory_pin() {
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_a_nand_gate);
+  RUN_TEST(test_changes_held_back_arrive_as_one);
   RUN_TEST(test_an_input_nothing_drives_reads_high);
   RUN_TEST(test_rails_and_pulls);
   RUN_TEST(test_a_driver_can_pull_up_what_it_does_not_drive);

@@ -12,103 +12,23 @@
 #include <unity.h>
 
 #include "KeyboardLayout.h"
-#include "boardsim/SimBus.h"
-#include "boardsim/boards/BoardAlps.h"
-#include "boardsim/boards/BoardRevG.h"
+#include "boardsim/RevGMachine.h"
 
-using BoardSim::Board;
 using BoardSim::BusLine;
 using BoardSim::L0;
 using BoardSim::L1;
 using BoardSim::LZ;
-using BoardSim::SimBus;
 
 void setUp() {}
 void tearDown() {}
 
 namespace {
 
-uint8_t romA[0x2000];
-uint8_t romB[0x1000];
+typedef BoardSim::RevGMachine Machine;
 
 uint8_t romByte(uint16_t address) {
-  return (uint8_t)((address * 7) ^ (address >> 8) ^ 0x5A);
+  return BoardSim::romByteAt(address);
 }
-
-// A Rev G machine with its keyboard and Level II ROMs, the harness on the
-// expansion connector and holding the bus.
-struct Machine {
-  explicit Machine(bool takeBus = true)
-      : main(board.add(BoardRevG::DEF)),
-        keyboard(board.add(BoardAlps::DEF)),
-        bus(board, main, "J4") {
-    for (uint16_t i = 0; i < sizeof(romA); i++) {
-      romA[i] = romByte(i);
-    }
-    for (uint16_t i = 0; i < sizeof(romB); i++) {
-      romB[i] = romByte((uint16_t)(0x2000 + i));
-    }
-    board.join(main, "J100", keyboard, "J1");
-    board.powerUp();
-    board.setRom(board.part("Z33"), romA, sizeof(romA));
-    board.setRom(board.part("Z34"), romB, sizeof(romB));
-    bus.begin();
-    if (takeBus) {
-      bus.takeBus();
-    }
-  }
-
-  // The keys with this legend (the keypad repeats some of the main keys).
-  void press(const char* legend, bool down = true) {
-    for (uint8_t nth = 0; nth < 4; nth++) {
-      const int key = board.partByValue(legend, keyboard, nth);
-      if (key >= 0) {
-        board.setLink(key, 0, down);
-      }
-    }
-  }
-
-  // Which data bits something on the board drives at this address: a line
-  // that nothing drives follows the Mega's pull-ups, so it reads 0 with the
-  // data latch at 0x00 and 1 with it at 0xFF. A driven line does not care.
-  uint8_t drivenBits(uint16_t address) {
-    bus.writeDataBus(0x00);
-    const uint8_t low = bus.readMemory(address);
-    bus.writeDataBus(0xFF);
-    const uint8_t high = bus.readMemory(address);
-    return (uint8_t)~(low ^ high);
-  }
-
-  // A read cycle by hand, to leave a strobe out.
-  uint8_t rawRead(uint16_t address, bool ras, bool rd) {
-    bus.writeAddressBus(address);
-    if (ras) {
-      bus.writeLine(BusLine::RAS, false);
-    }
-    if (rd) {
-      bus.writeLine(BusLine::RD, false);
-    }
-    const uint8_t data = bus.readDataBus();
-    bus.writeLine(BusLine::RD, true);
-    bus.writeLine(BusLine::RAS, true);
-    return data;
-  }
-
-  // An IN cycle with a full 16-bit address (the library's puts 0 above the
-  // port number).
-  uint8_t rawIn(uint16_t address) {
-    bus.writeAddressBus(address);
-    bus.writeLine(BusLine::IN, false);
-    const uint8_t data = bus.readDataBus();
-    bus.writeLine(BusLine::IN, true);
-    return data;
-  }
-
-  Board board;
-  uint8_t main;
-  uint8_t keyboard;
-  SimBus bus;
-};
 
 // The legend of the key switch behind a label of the firmware's layout table.
 const char* legendOf(const char* label) {

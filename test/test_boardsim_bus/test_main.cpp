@@ -10,10 +10,8 @@
 
 #include "ModelIo.h"
 #include "RamTests.h"
-#include "boardsim/SimBus.h"
-#include "boardsim/boards/BoardRevG.h"
+#include "boardsim/RevGMachine.h"
 
-using BoardSim::Board;
 using BoardSim::BusLine;
 using BoardSim::L0;
 using BoardSim::L1;
@@ -24,36 +22,14 @@ void tearDown() {}
 
 namespace {
 
-// ROM contents that say where they are: a different byte at every address,
-// and the two chips apart.
-uint8_t romA[0x2000];
-uint8_t romB[0x1000];
+// The machine as it is after the library's begin(): the bus not yet taken.
+struct Machine : BoardSim::RevGMachine {
+  Machine() : BoardSim::RevGMachine(false) {}
+};
 
 uint8_t romByte(uint16_t address) {
-  return (uint8_t)((address * 7) ^ (address >> 8) ^ 0x5A);
+  return BoardSim::romByteAt(address);
 }
-
-// A Rev G board with Level II ROMs and the harness on its expansion
-// connector, as it is after the library's begin().
-struct Machine {
-  Machine() : bus(board, add(), "J4") {
-    for (uint16_t i = 0; i < sizeof(romA); i++) {
-      romA[i] = romByte(i);
-    }
-    for (uint16_t i = 0; i < sizeof(romB); i++) {
-      romB[i] = romByte((uint16_t)(0x2000 + i));
-    }
-    board.powerUp();
-    board.setRom(board.part("Z33"), romA, sizeof(romA));
-    board.setRom(board.part("Z34"), romB, sizeof(romB));
-    bus.begin();
-  }
-  uint8_t add() {
-    return board.add(BoardRevG::DEF);
-  }
-  Board board;
-  SimBus bus;
-};
 
 }  // namespace
 
