@@ -5,7 +5,7 @@ name    A healthy Rev G: the whole video RAM suite
 
 target  model-i revg
 wait    "Opening screen 'Main Menu'" 60000
-press   DOWN 7
+press   DOWN 8
 press   SELECT
 wait    "Opening screen 'Video'" 5000
 press   DOWN 2

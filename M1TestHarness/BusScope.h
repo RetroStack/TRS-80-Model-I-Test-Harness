@@ -43,6 +43,13 @@
 // Defined in globals.cpp, so that each flash string exists once.
 // One log line: "<who>: TEST* already asserted - bus not acquired".
 void reportBusRefused(const __FlashStringHelper* who);
+
+// True, and a line in the log, when the bus must not be taken at all: the
+// target is the outward connector of an Expansion Interface, whose buffers
+// drive the lines the harness would drive (Target.h). Every way of taking
+// the bus asks this first: BusScope below, and the two screens that drive
+// the pins themselves.
+bool busMustNotBeTaken(const __FlashStringHelper* who);
 // What a screen shows instead of a result when acquire() was refused.
 const __FlashStringHelper* busRefusedText();
 
@@ -68,6 +75,9 @@ class BusScope {
   bool acquire(const __FlashStringHelper* who) {
     if (_held) {
       return true;
+    }
+    if (busMustNotBeTaken(who)) {
+      return false;
     }
     if (Model1.hasActiveTestSignal()) {
       reportBusRefused(who);

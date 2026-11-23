@@ -11,6 +11,14 @@ expect  "Boot: TRS-80 Model I Test Harness" 2000
 expect  "Boot: DRAM refresh OCR2A=200" 2000
 expect  "Boot: free RAM" 20000
 
+# Target: nothing moves - the model has no Z80 - but pin 39 is at ground
+# and the ROM's place and the keyboard port answer. A Model I, taken after
+# five seconds with nobody at the buttons.
+wait    "Opening screen 'Target'" 15000
+expect  "Target: ras=0 rd=0 pin39low=1 asked=1 rom=1 keyboard=1 clock=0" 10000
+expect  "Target: RESULT proposed=Model I" 5000
+expect  "Config: target not set -> Model I" 15000
+
 wait    "Opening screen 'Bus Check'" 15000
 expect  "Diag: data stuckHigh=0000 stuckLow=0000" 20000
 expect  "Diag: address stuckHigh=0000 stuckLow=0000" 5000

@@ -20,6 +20,7 @@ class MainMenu : public MenuScreen {
   // The menu's items, in the order they are shown.
   enum Item : int8_t {
     ITEM_BOARD_REVISION,
+    ITEM_TARGET,
     ITEM_BUS_DIAGNOSTIC,
     ITEM_HARDWARE_DETECTION,
     ITEM_DIAGNOSIS,

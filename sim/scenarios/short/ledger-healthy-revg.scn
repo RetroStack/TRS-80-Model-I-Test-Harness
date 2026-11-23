@@ -19,8 +19,8 @@ wait    "Config: board revision Unknown -> Rev G" 5000
 wait    "Opening screen 'Main Menu'" 5000
 refuse  "Ledger: cleared"
 
-# Diagnosis is the fourth row.
-press   DOWN 3
+# Diagnosis is the fifth row.
+press   DOWN 4
 press   SELECT
 # Whatever the video RAM came up with is no prompt: nothing is said about
 # the Z80.

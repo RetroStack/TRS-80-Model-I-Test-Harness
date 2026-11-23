@@ -847,6 +847,17 @@ void DiagnosticConsole::_executeOnce() {
   println();
 
   setProgressValue(0);
+  if (busMustNotBeTaken(F("bus check"))) {
+    // Every step of this check drives a line.
+    setInk(*this, Ink::FAIL);
+    printWrapped(*this, F("Not run: the target is the outward connector of an Expansion "
+                          "Interface, where the harness must not drive the bus. Target in the "
+                          "main menu says what is on the cable."));
+    Globals.logger.errF(F("Diag: RESULT SKIPPED bus must not be taken"));
+    Globals.clearLastOutcome(TestArea::BUS_CHECK);
+    _aborted = true;  // the next screen is the main menu
+    return;
+  }
   StatusLed::working();
   Globals.logger.infoF(F("Diag: START from=%S"), _launchedFromMenu ? F("menu") : F("boot"));
 

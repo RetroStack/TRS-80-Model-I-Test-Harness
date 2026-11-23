@@ -31,8 +31,9 @@ Folders under `M1TestHarness/screens/` follow the main menu. Titles are the menu
 
 | Main menu row | Screen class | Leads to |
 | --- | --- | --- |
-| (boot) | `WelcomeConsole`, `DiagnosticConsole`, `HardwareDetectionConsole` | each other, then `MainMenu` |
+| (boot) | `WelcomeConsole`, `target/TargetConsole`, `DiagnosticConsole`, `HardwareDetectionConsole` | each other, then `MainMenu` |
 | Board Rev | `board/BoardRevisionMenu` | - |
+| Target | `target/TargetConsole(true)` | - |
 | Bus Check | `DiagnosticConsole(true)` | - |
 | HW Detection | `HardwareDetectionConsole` | - |
 | Diagnosis | `diagnosis/DiagnosisConsole` | the test the ledger asks for: `DiagnosticConsole(true)`, `HardwareDetectionConsole`, `rom/ROMDetectionConsole`, `dram/DRAMTestSuiteConsole`, `video/VRAMTestSuiteConsole` |

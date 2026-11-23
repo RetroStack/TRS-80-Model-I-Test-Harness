@@ -12,6 +12,7 @@
 
 #include "./BoardRevision.h"
 #include "./Diagnosis.h"
+#include "./Target.h"
 #include "./config.h"
 #include "./test_types.h"
 
@@ -66,6 +67,14 @@ class GlobalsClass {
   const __FlashStringHelper* getBoardRevisionString(BoardRevision rev) const;
   const __FlashStringHelper* getBoardRevisionString() const;  // of the current setting
 
+  // What is at the other end of the cable, as the Target screen proposed
+  // and the operator took it; UNKNOWN until then. Setting another one
+  // forgets what the tests recorded: it is another machine.
+  Target::Kind getTarget() const;
+  void setTarget(Target::Kind target);
+  const __FlashStringHelper* getTargetString(Target::Kind target) const;
+  const __FlashStringHelper* getTargetString() const;  // of the current setting
+
   bool getHasLowerCaseMod() const;
   void setHasLowerCaseMod(bool hasLowerCase);
 
@@ -115,6 +124,7 @@ class GlobalsClass {
 
  private:
   BoardRevision _boardRevision;
+  Target::Kind _target;
   bool _hasLowerCaseMod;
   CharGen _charGenWritten;
   CharMode _charModeWritten;

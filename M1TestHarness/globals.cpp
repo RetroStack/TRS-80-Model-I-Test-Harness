@@ -38,6 +38,15 @@ void reportBusRefused(const __FlashStringHelper* who) {
   Globals.logger.errF(F("Bus: not taken (%S), TEST* is already LOW"), who);
 }
 
+bool busMustNotBeTaken(const __FlashStringHelper* who) {
+  if (Globals.getTarget() != Target::Kind::PASS_THROUGH) {
+    return false;
+  }
+  Globals.logger.errF(F("Bus: not taken (%S), the target is an interface's outward connector"),
+                      who);
+  return true;
+}
+
 // See AutoForward.h. The text names the duration, so the two are tied here.
 static_assert(BOOT_AUTO_FORWARD_MS == 5000, "the auto-forward notice says 5 seconds");
 void announceAutoForward(ConsoleScreen& console) {
@@ -93,6 +102,7 @@ const __FlashStringHelper* busRefusedText() {
 
 GlobalsClass::GlobalsClass()
     : _boardRevision(BoardRevision::UNKNOWN),
+      _target(Target::Kind::UNKNOWN),
       _hasLowerCaseMod(false),
       _charGenWritten(CharGen::UNKNOWN),
       _charModeWritten(CharMode::UNKNOWN),
@@ -202,6 +212,40 @@ const __FlashStringHelper* GlobalsClass::getBoardRevisionString(BoardRevision re
 
 const __FlashStringHelper* GlobalsClass::getBoardRevisionString() const {
   return getBoardRevisionString(_boardRevision);
+}
+
+Target::Kind GlobalsClass::getTarget() const {
+  return _target;
+}
+
+void GlobalsClass::setTarget(Target::Kind target) {
+  if (target == _target) {
+    return;
+  }
+  logger.infoF(F("Config: target %S -> %S"), getTargetString(), getTargetString(target));
+  _target = target;
+  clearEvidence();  // what was found out was found out about something else
+}
+
+const __FlashStringHelper* GlobalsClass::getTargetString(Target::Kind target) const {
+  switch (target) {
+    case Target::Kind::NOTHING:
+      return F("nothing");
+    case Target::Kind::MODEL_I:
+      return F("Model I");
+    case Target::Kind::MODEL_I_WITH_EI:
+      return F("Model I + EI");
+    case Target::Kind::EI_ALONE:
+      return F("EI alone");
+    case Target::Kind::PASS_THROUGH:
+      return F("EI outward");
+    default:
+      return F("not set");
+  }
+}
+
+const __FlashStringHelper* GlobalsClass::getTargetString() const {
+  return getTargetString(_target);
 }
 
 bool GlobalsClass::getHasLowerCaseMod() const {
@@ -316,9 +360,10 @@ void logSystemReport() {
     charMode = Globals.getCharModeWritten() == CharMode::CHARS_64 ? F("64") : F("32");
   }
   Globals.logger.infoF(
-      F("Report: board=%S lowerCase=%S dram=%uKB detected=%uKB charGen=%S charMode=%S"),
-      Globals.getBoardRevisionString(), Globals.getHasLowerCaseMod() ? F("Yes") : F("No"),
-      Globals.getDRAMSizeKB(), Globals.getDetectedDRAMSizeKB(), charGen, charMode);
+      F("Report: target=%S board=%S lowerCase=%S dram=%uKB detected=%uKB charGen=%S charMode=%S"),
+      Globals.getTargetString(), Globals.getBoardRevisionString(),
+      Globals.getHasLowerCaseMod() ? F("Yes") : F("No"), Globals.getDRAMSizeKB(),
+      Globals.getDetectedDRAMSizeKB(), charGen, charMode);
 
   // What each test said when it last ran; "none" where it has not, or where
   // its last run was stopped.

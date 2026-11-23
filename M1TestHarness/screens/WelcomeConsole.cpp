@@ -8,8 +8,8 @@
 #include "../ScreenFactory.h"
 #include "../Texts.h"
 #include "../globals.h"
-#include "./DiagnosticConsole.h"
 #include "./MainMenu.h"
+#include "./target/TargetConsole.h"
 
 WelcomeConsole::WelcomeConsole() : ConsoleScreen() {
   setTitleF(F("Test Harness"));
@@ -91,7 +91,7 @@ Screen* WelcomeConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t o
   }
 
   if (action & BUTTON_ANY) {
-    return makeScreen<DiagnosticConsole>();
+    return makeScreen<TargetConsole>();
   }
 
   return nullptr;

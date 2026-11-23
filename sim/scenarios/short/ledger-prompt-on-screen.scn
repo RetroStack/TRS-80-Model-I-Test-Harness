@@ -25,7 +25,7 @@ wait    "Opening screen 'Board Rev'" 5000
 press   DOWN 4
 press   SELECT
 wait    "Opening screen 'Main Menu'" 5000
-press   DOWN 3
+press   DOWN 4
 press   SELECT
 
 # The crystal, the Z80, its clock divider and three packages of its own

@@ -7,7 +7,7 @@ name    A healthy Rev G: the operator finds the picture right, the video chain i
 target  model-i revg
 
 wait    "Opening screen 'Main Menu'" 60000
-press   DOWN 7
+press   DOWN 8
 press   SELECT
 wait    "Opening screen 'Video'" 5000
 press   DOWN 7
@@ -36,13 +36,13 @@ press   MENU
 wait    "Opening screen 'Video'" 5000
 press   MENU
 wait    "Opening screen 'Main Menu'" 5000
-press   UP 7
+press   UP 8
 press   SELECT
 wait    "Opening screen 'Board Rev'" 5000
 press   DOWN 4
 press   SELECT
 wait    "Opening screen 'Main Menu'" 5000
-press   DOWN 3
+press   DOWN 4
 press   SELECT
 
 # 21 parts on the video sheets that no probe sees any fault of.

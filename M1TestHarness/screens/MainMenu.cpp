@@ -18,15 +18,16 @@
 #include "./keyboard/KeyboardTester.h"
 #include "./rom/ROMMenu.h"
 #include "./shield/ShieldTestConsole.h"
+#include "./target/TargetConsole.h"
 #include "./video/VideoMenu.h"
 
 MainMenu::MainMenu() {
   setMenuFooter(*this, false);  // nothing is above the main menu
   setTitleF(F("Main Menu"));
   const __FlashStringHelper* menuItems[] = {
-      F("Board Rev"), F("Bus Check"),   F("HW Detection"), F("Diagnosis"), F("DRAM"),
-      F("ROM"),       F("Cassette"),    F("Video"),        F("Keyboard"),  F("Advanced"),
-      F("About"),     F("Shield Test"), F("Help")};
+      F("Board Rev"), F("Target"), F("Bus Check"),   F("HW Detection"), F("Diagnosis"),
+      F("DRAM"),      F("ROM"),    F("Cassette"),    F("Video"),        F("Keyboard"),
+      F("Advanced"),  F("About"),  F("Shield Test"), F("Help")};
   static_assert(countOf(menuItems) == ITEM_COUNT, "menu items and Item enum differ");
   setMenuItemsF(menuItems, countOf(menuItems));
   _setSelectedMenuItemIndex(Globals.getMenuItem(MenuId::MAIN));  // where it was left
@@ -39,6 +40,9 @@ Screen* MainMenu::_getSelectedMenuItemScreen(int index) {
   switch (index) {
     case ITEM_BOARD_REVISION:
       return makeScreen<BoardRevisionMenu>();
+
+    case ITEM_TARGET:  // what is on the cable, asked again
+      return makeScreen<TargetConsole>(true);
 
     case ITEM_BUS_DIAGNOSTIC:  // the boot check, run again on request
       return makeScreen<DiagnosticConsole>(true);
@@ -86,6 +90,8 @@ const __FlashStringHelper* MainMenu::_getMenuItemConfigValueF(uint8_t index) {
   switch (index) {
     case ITEM_BOARD_REVISION:
       return Globals.getBoardRevisionString();
+    case ITEM_TARGET:
+      return Globals.getTargetString();
     // What the test behind a row said when it last ran.
     case ITEM_BUS_DIAGNOSTIC:
       return Globals.getLastOutcomeMark(TestArea::BUS_CHECK);

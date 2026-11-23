@@ -16,7 +16,7 @@ wait    "Opening screen 'Board Rev'" 5000
 press   DOWN 4
 press   SELECT
 wait    "Opening screen 'Main Menu'" 5000
-press   DOWN 3
+press   DOWN 4
 press   SELECT
 expect  "Ledger: suspect=4 undecided=0" 20000
 expect  "Ledger: next ROM Detection" 5000

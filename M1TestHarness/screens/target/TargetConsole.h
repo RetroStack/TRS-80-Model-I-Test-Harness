@@ -1,0 +1,49 @@
+#ifndef TARGET_CONSOLE_H
+#define TARGET_CONSOLE_H
+
+#include <ConsoleScreen.h>
+
+#include "../../Target.h"
+#include "../../Timing.h"
+
+// Target: what is at the other end of the cable. The first step of the
+// start, before the bus check, and "Target" in the main menu.
+//
+// It listens first, with every pin an input: do RAS* and RD* move, and is
+// pin 39 at ground. Then it takes the bus once, in the usual guarded way,
+// and reads three places without writing anything: where the ROM is, the
+// keyboard port, and the Expansion Interface's clock at 37E0 (which costs
+// that clock a tick). From that it proposes one of: a Model I, a Model I
+// with an Expansion Interface, an Expansion Interface alone, nothing - the
+// rules are in Target.h.
+//
+// One case stops it before the bus is taken: RD* moves and RAS* never
+// does. That is the outward connector of an Expansion Interface, whose
+// buffers drive those lines. Nothing takes the bus while that is the
+// target.
+//
+// It proposes; the operator decides. UP and DOWN change the proposal, any
+// other button takes it. At the start it moves on by itself after five
+// seconds - except where the proposal changes what the harness does to the
+// bus: an Expansion Interface alone, and the outward connector, wait for a
+// button. No screen is closed because of what is set here.
+class TargetConsole : public ConsoleScreen {
+ public:
+  explicit TargetConsole(bool launchedFromMenu = false);
+  void loop() override;
+  Screen* actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) override;
+
+ protected:
+  void _executeOnce() override;
+
+ private:
+  struct Io;  // the bus through the library; defined in the .cpp
+
+  void _printChoice(bool proposed);
+
+  bool _launchedFromMenu;
+  Target::Kind _choice;
+  OneShotTimer _autoForward;
+};
+
+#endif  // TARGET_CONSOLE_H

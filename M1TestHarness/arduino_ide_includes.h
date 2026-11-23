@@ -57,6 +57,7 @@
 
 // Video
 #include "./screens/shield/ShieldTestConsole.cpp"
+#include "./screens/target/TargetConsole.cpp"
 #include "./screens/video/M1Terminal.cpp"
 #include "./screens/video/VRAMTestSuiteConsole.cpp"
 #include "./screens/video/VideoMenu.cpp"

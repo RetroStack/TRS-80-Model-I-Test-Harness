@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 
+#include "../../BusScope.h"
 #include "../../CountOf.h"
 #include "../../ScreenFactory.h"
 #include "../../Texts.h"
@@ -47,6 +48,13 @@ Screen* AdvancedMenu::_getSelectedMenuItemScreen(int index) {
     case ITEM_OSCILLOSCOPE:
       return makeScreen<SignalOscilloscope>();
     case ITEM_SIGNAL_GENERATOR:
+      // It drives whatever line the operator points it at.
+      if (busMustNotBeTaken(F("signal generator"))) {
+        if (!isSmallDisplay()) {
+          notifyF(F("Not on this target"));
+        }
+        return nullptr;
+      }
       return makeScreen<SignalGenerator>();
 
     case ITEM_BACK: {  // Back to Main

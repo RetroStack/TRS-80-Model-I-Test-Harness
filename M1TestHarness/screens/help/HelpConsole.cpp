@@ -25,8 +25,10 @@ const char HELP_BUTTONS[] PROGMEM =
     "display has no such line: the screen says it in its text.";
 
 const char HELP_START[] PROGMEM =
-    "After the logo comes the bus check: it takes the Model I's bus, looks for stuck lines "
-    "and asks you to press RESET on the Model I.\n"
+    "After the logo, Target says what is on the cable: UP and DOWN change it, any other "
+    "button takes it.\n"
+    "Then the bus check takes the Model I's bus, looks for stuck lines and asks you to press "
+    "RESET on the Model I.\n"
     "Then hardware detection finds the DRAM size and the lower-case modification.\n"
     "Each step moves on by itself or on a button. MENU on the welcome screen goes straight "
     "to the main menu.";

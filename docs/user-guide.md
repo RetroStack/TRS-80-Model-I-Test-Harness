@@ -12,6 +12,7 @@ This describes firmware 1.1.0.
 - [Buttons, results and the LED](#buttons-results-and-the-led)
 - [Start-up](#start-up)
 - [Board Rev](#board-rev)
+- [Target](#target)
 - [Bus Check](#bus-check)
 - [HW Detection](#hw-detection)
 - [Diagnosis](#diagnosis)
@@ -77,10 +78,12 @@ when it last ran: `PASS`, `FAIL` or `INC.`. Nothing is kept when the harness los
 1. **Logo.** Five seconds, or until a button is pressed.
 2. **Welcome.** Says that tests overwrite the Model I's memory and what comes next. It
    moves on after five seconds or on a button. **MENU goes straight to the main menu**
-   without the two steps below - for a harness that is not plugged in yet.
-3. **Bus Check**, described below. It needs you: it asks you to press RESET on the Model I.
+   without the steps below - for a harness that is not plugged in yet.
+3. **Target**, described below: what is on the cable. It moves on after five seconds or on
+   a button, and waits for you where its answer changes what the harness does to the bus.
+4. **Bus Check**, described below. It needs you: it asks you to press RESET on the Model I.
    A FAIL stays on the screen. Anything else moves on after five seconds.
-4. **HW Detection**, described below. Then the main menu.
+5. **HW Detection**, described below. Then the main menu.
 
 If the bus check could not take the bus, the next screen is the main menu, and nothing has
 been detected. Fix the cause and run Bus Check and HW Detection from the menu.
@@ -98,6 +101,45 @@ What it changes:
 - With **Rev A** set you are shown a caution first and have to press again: that board keeps
   driving `RAS*`, `CAS*` and `MUX` while the harness drives them too.
 - With nothing set, the RAM tests say that their chip names are those of a US board.
+
+## Target
+
+What is at the other end of the cable. The forty pins are the same whatever it is, so the
+harness cannot read it off them. It collects signs and proposes; you decide.
+
+It listens first, with every pin an input, and then takes the bus once and reads three
+places. It writes nothing.
+
+| Line | What it means |
+| --- | --- |
+| RAS\*, RD\* move | A Z80 is running at the other end |
+| Pin 39 at ground | A main board is there: a Rev G or a Japanese one, on or off, or an older one that is switched off. "Not at ground" says nothing by itself |
+| ROM's place answers | Something drives the data bus at `0000`. Empty ROM sockets answer too: the board's buffers do |
+| Keyboard port answers | `3800` reads `00`, driven |
+| Interface clock ticks | Bit 7 of `37E0` is clear after a read and set again within 30 ms: the Expansion Interface's 25 ms clock. Reading it costs that clock one tick |
+
+| It proposes | When |
+| --- | --- |
+| Model I | Any one sign of a Model I. One is enough on purpose: a main board with a dead ROM is a Model I with a fault, not an empty cable |
+| Model I + EI | The same, and the clock ticks |
+| EI alone? | Only the clock ticks. It waits for a button: with no Model I the harness leaves out what only a Model I has |
+| nothing | No sign at all |
+| EI outward? | `RD*` moves and `RAS*` never does: the cable is on the outward connector of an Expansion Interface, whose own buffers drive the bus there. It waits for a button, and **nothing takes the bus while this is the target** |
+
+UP and DOWN change the proposal; any other button takes it. Nothing is closed to you because
+of what is set here, with the one exception above. Setting another target forgets what the
+tests recorded for the parts ledger: it is another machine.
+
+What it cannot see:
+
+- **The outward connector while the Model I behind it is not running.** The harness then
+  hears nothing, asks, and drives against the interface's buffers. Do not plug the harness
+  into the outward connector of an Expansion Interface; this screen is a second line of
+  defence, not the first.
+- **An Expansion Interface whose clock is dead.** It looks like no interface. Say so
+  yourself with UP and DOWN.
+- **A cable with nothing on it, for certain.** If an open wire reads high on your harness,
+  the empty cable looks like a main board without ROMs and is called a Model I.
 
 ## Bus Check
 
