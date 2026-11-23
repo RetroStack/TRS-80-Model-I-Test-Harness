@@ -10,6 +10,7 @@
 #include "../Crosstalk.h"
 #include "../LineList.h"
 #include "../Presence.h"
+#include "../ProbeEvidence.h"
 #include "../ScreenFactory.h"
 #include "../StatusLed.h"
 #include "../Texts.h"
@@ -277,6 +278,16 @@ static void releaseDrivenControlLines() {
 // ---------------------------------------------------------------------------
 // Lines that follow each other (Crosstalk.h), on the pins
 // ---------------------------------------------------------------------------
+
+// ProbeEvidence.h has the bits of the control lines without ControlLines.h.
+static_assert(ProbeEvidence::BUS_CONTROL_LINES == ControlLines::BUS_CONTROL_COUNT &&
+                  ProbeEvidence::TEST_BIT == (uint8_t)ControlLine::TEST &&
+                  ProbeEvidence::WAIT_BIT == (uint8_t)ControlLine::WAIT &&
+                  (uint8_t)ControlLine::RAS == 0 && (uint8_t)ControlLine::MUX == 1 &&
+                  (uint8_t)ControlLine::CAS == 2 && (uint8_t)ControlLine::RD == 3 &&
+                  (uint8_t)ControlLine::WR == 4 && (uint8_t)ControlLine::IN == 5 &&
+                  (uint8_t)ControlLine::OUT == 6,
+              "ProbeEvidence.h and Probes.h number the control lines as ControlLine does");
 
 static_assert(Crosstalk::RAS == Crosstalk::CONTROL_FIRST + (uint8_t)ControlLine::RAS &&
                   Crosstalk::MUX == Crosstalk::CONTROL_FIRST + (uint8_t)ControlLine::MUX &&
@@ -688,6 +699,15 @@ void DiagnosticConsole::_abortBusTests(bool testWasDriven, uint16_t lowSamples) 
                       lowSamples, BusChecks::CONFIRM_LOOPS);
   Globals.logger.errF(F("Diag: RESULT ABORTED"));
   Globals.setLastOutcome(TestArea::BUS_CHECK, TestOutcome::FAIL);  // as the LED shows it
+
+  // For the diagnosis: which of the two it was. Nothing else was asked.
+  Probes::Findings findings;
+  findings.clear();
+  ProbeEvidence::ofTestAtRest(!testWasDriven, findings);
+  if (testWasDriven) {
+    findings.note(Probes::id(Probes::OTHER_LINE, Probes::TEST_NOT_HIGH), false);
+  }
+  Globals.recordEvidence(findings, F("bus check"));
 }
 
 namespace BusChecks {
@@ -852,8 +872,32 @@ void DiagnosticConsole::_executeOnce() {
   // for a button. At boot it waits as long as the boot chain allows, and
   // moves on by itself.
   setPagingMode(_launchedFromMenu ? PAGING_WAIT_BUTTON : pagingAtEntry);
+  _recordEvidence(results);
   _printResults(results);
   _finish(_printOverall(results));
+}
+
+// What the run found, line by line, for the diagnosis.
+void DiagnosticConsole::_recordEvidence(const Results& results) {
+  Probes::Findings findings;
+  findings.clear();
+  ProbeEvidence::ofTestAtRest(false, findings);  // or the run would have been aborted
+  const ProbeEvidence::BusCheck found = {(uint8_t)results.data.stuckHigh,
+                                         (uint8_t)results.data.stuckLow,
+                                         results.address.stuckHigh,
+                                         results.address.stuckLow,
+                                         results.control.lines.stuckHigh,
+                                         results.control.lines.stuckLow,
+                                         results.control.intLow,
+                                         results.control.intAckLow,
+                                         false};
+  // INT* low is not held against the machine: an Expansion Interface that
+  // asks reads the same, and this screen cannot tell which it is.
+  ProbeEvidence::ofBusCheck(found, false, findings);
+  // SYS_RES* low from the start, with no press seen, is a line held low.
+  ProbeEvidence::ofSysRes(results.reset.outcome == TestOutcome::FAIL && !results.reset.pressSeen,
+                          findings);
+  Globals.recordEvidence(findings, F("bus check"));
 }
 
 // TEST* must not be asserted before the harness asserts it. False when it

@@ -16,9 +16,17 @@
 // which are not stored. The board revision cannot be detected and is shown
 // as the operator set it.
 //
+// With the bus held anyway it asks the quick probes of Probes.h - is the
+// ROM's place driven and the gap behind it silent, does each bit of video
+// RAM and of each 16K of DRAM keep what is written, does port FF answer, is
+// the keyboard at rest - and hands what they find to the diagnosis. They
+// decide nothing here: the result of this screen is about the settings.
+//
 // What it does to the Model I. One takeover of the bus, with DRAM refresh
 // running. It writes to two cells of video RAM and to one address in each
-// 4 KB block of DRAM, and puts back what was there.
+// 4 KB block of DRAM, and puts back what was there. The quick probes write
+// to eleven cells of video RAM and fifteen of each 16K of DRAM and put those
+// back too, and write the display width to port FF and set it back.
 //
 // It moves on to the main menu after five seconds or on any button.
 class HardwareDetectionConsole : public ConsoleScreen {
@@ -36,6 +44,7 @@ class HardwareDetectionConsole : public ConsoleScreen {
 
   void _detectLowerCaseMod();
   void _detectDRAMSize();
+  void _runQuickProbes();
   void _displayResults();
 
   // What this run found, for _displayResults().
@@ -46,6 +55,8 @@ class HardwareDetectionConsole : public ConsoleScreen {
   Detection::LowerCaseProbe _lowerCase;
   const __FlashStringHelper* _romType;  // the ROM set, or null when it is not recognised
   bool _is64Characters;                 // the video mode port 0xFF reports
+  uint8_t _quickProbes;                 // how many quick probes ran
+  uint8_t _quickProbesFailed;           // and how many of them failed
 
   OneShotTimer _autoForward;  // see AutoForward.h
 };

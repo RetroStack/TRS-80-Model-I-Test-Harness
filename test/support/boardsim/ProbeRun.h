@@ -50,12 +50,13 @@ struct ProbeBus {
 
 // The bus check's stuck-line tests. The bus must not be held: this takes
 // TEST* itself, as the bus check does, and gives it back. Returns false
-// when TEST* is held low by something else: the bus check stops there.
+// when TEST* is held low by something else, or does not go low when the
+// harness drives it: the bus check stops there.
 inline bool probeBusLines(SimBus& bus, Probes::Findings& findings) {
   static const BusLine control[7] = {BusLine::RAS, BusLine::MUX, BusLine::CAS, BusLine::RD,
                                      BusLine::WR,  BusLine::IN,  BusLine::OUT};
   bus.configLine(BusLine::TEST, false);
-  bus.writeLine(BusLine::TEST, true);  // its pull-up
+  bus.writeLine(BusLine::TEST, false);  // no pull-up: the line, not the Mega
   const bool testFree = bus.readLine(BusLine::TEST);
   findings.note(Probes::id(Probes::OTHER_LINE, Probes::TEST_NOT_LOW), testFree);
   if (!testFree) {
@@ -66,8 +67,14 @@ inline bool probeBusLines(SimBus& bus, Probes::Findings& findings) {
 
   bus.writeLine(BusLine::TEST, false);
   bus.configLine(BusLine::TEST, true);
-  findings.note(Probes::id(Probes::OTHER_LINE, Probes::TEST_NOT_HIGH),
-                !bus.readLine(BusLine::TEST));
+  const bool testFollows = !bus.readLine(BusLine::TEST);
+  findings.note(Probes::id(Probes::OTHER_LINE, Probes::TEST_NOT_HIGH), testFollows);
+  if (!testFollows) {
+    // The pin does not go low: the Z80 was not asked for its bus, and the
+    // bus check stops here as well.
+    bus.writeLine(BusLine::TEST, true);
+    return false;
+  }
 
   // INT* and WAIT* let go, as ControlLines::release() does; INTAK* is only
   // ever read.

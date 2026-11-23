@@ -1,0 +1,180 @@
+#ifndef PROBE_EVIDENCE_H
+#define PROBE_EVIDENCE_H
+
+// What the existing tests find, said as probes (Probes.h): the step from a
+// test's own result to the evidence the diagnosis works on.
+//
+// A test says here only what it has judged. A line the bus check does not
+// judge, a bit a RAM test left out, a ROM nobody knows: no probe is noted
+// for them, neither passed nor failed.
+//
+// No Arduino dependency: test/test_probe_evidence.
+
+#include <stdint.h>
+
+#include "./FlashData.h"
+#include "./Probes.h"
+
+namespace ProbeEvidence {
+
+// ---------------------------------------------------------------------------
+// The bus check
+// ---------------------------------------------------------------------------
+
+// The bits of the lines in a mask of control lines, as ControlLine counts
+// them (ControlLines.h; DiagnosticConsole.cpp holds the two together).
+const uint8_t BUS_CONTROL_LINES = 7;  // RAS* to OUT*: bits 0 to 6
+const uint8_t TEST_BIT = 10;
+const uint8_t WAIT_BIT = 11;
+
+// What the bus check found, as it has it. A set bit is a line held there.
+struct BusCheck {
+  uint8_t dataHigh;
+  uint8_t dataLow;
+  uint16_t addressHigh;
+  uint16_t addressLow;
+  uint16_t controlHigh;  // by ControlLine
+  uint16_t controlLow;
+  bool intLow;     // INT* read low when let go
+  bool intAckLow;  // INTAK* read low
+  bool sysResLow;  // SYSRES* was low with nobody at the button
+};
+
+// TEST* before the harness drives it: the first thing the bus check asks,
+// and when it is low the last.
+inline void ofTestAtRest(bool low, Probes::Findings& findings) {
+  findings.note(Probes::id(Probes::OTHER_LINE, Probes::TEST_NOT_LOW), !low);
+}
+
+// The reset-button step: SYSRES* low from the start is a line held low,
+// whatever else the step says about the button.
+inline void ofSysRes(bool low, Probes::Findings& findings) {
+  findings.note(Probes::id(Probes::OTHER_LINE, Probes::SYS_RES_NOT_LOW), !low);
+}
+
+// The stuck-line tests, which ran with TEST* held.
+//
+// INT* low is noted as a failure only when the caller says it is one
+// (intLowIsAFault): with an Expansion Interface on the bus the line is low
+// most of the time, and that is the interface asking, not a fault.
+inline void ofBusCheck(const BusCheck& found, bool intLowIsAFault, Probes::Findings& findings) {
+  findings.noteBits(Probes::DATA_NOT_HIGH, 0, 0xFF, found.dataHigh);
+  findings.noteBits(Probes::DATA_NOT_LOW, 0, 0xFF, found.dataLow);
+  findings.noteBits(Probes::ADDRESS_NOT_HIGH, 0, 0xFF, (uint8_t)found.addressHigh);
+  findings.noteBits(Probes::ADDRESS_NOT_HIGH, 8, 0xFF, (uint8_t)(found.addressHigh >> 8));
+  findings.noteBits(Probes::ADDRESS_NOT_LOW, 0, 0xFF, (uint8_t)found.addressLow);
+  findings.noteBits(Probes::ADDRESS_NOT_LOW, 8, 0xFF, (uint8_t)(found.addressLow >> 8));
+  const uint8_t busControl = (uint8_t)((1 << BUS_CONTROL_LINES) - 1);
+  findings.noteBits(Probes::CONTROL_NOT_HIGH, 0, busControl, (uint8_t)found.controlHigh);
+  findings.noteBits(Probes::CONTROL_NOT_LOW, 0, busControl, (uint8_t)found.controlLow);
+
+  findings.note(Probes::id(Probes::OTHER_LINE, Probes::TEST_NOT_HIGH),
+                (found.controlHigh & (1U << TEST_BIT)) == 0);
+  findings.note(Probes::id(Probes::OTHER_LINE, Probes::WAIT_NOT_LOW),
+                (found.controlLow & (1U << WAIT_BIT)) == 0);
+  findings.note(Probes::id(Probes::OTHER_LINE, Probes::INT_ACK_NOT_LOW), !found.intAckLow);
+  if (!found.intLow || intLowIsAFault) {
+    findings.note(Probes::id(Probes::OTHER_LINE, Probes::INT_NOT_LOW), !found.intLow);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// The RAM tests
+// ---------------------------------------------------------------------------
+
+// One bank of a RAM test: group is VIDEO_BIT (bank 0) or DRAM_BIT.
+//
+// A bit with errors has failed, whichever test found them. A bit without
+// errors has passed only when the whole suite ran: one algorithm alone does
+// not find everything the probe stands for - a checkerboard passes over an
+// address line that is stuck - and a pass clears parts.
+inline void ofRamBank(Probes::Group group, uint8_t bank, uint8_t testedBits, uint8_t wrongBits,
+                      bool wholeSuite, Probes::Findings& findings) {
+  findings.noteBits(group, (uint8_t)(bank * 8),
+                    (uint8_t)(testedBits & (wholeSuite ? 0xFF : wrongBits)), wrongBits);
+}
+
+// ---------------------------------------------------------------------------
+// The ROMs
+// ---------------------------------------------------------------------------
+
+// The sums of the three 4K areas of every ROM set the library knows
+// (TRS-80-Model-I-Arduino-Library, ROM.cpp, at the commit platformio.ini
+// pins). 0: the set has nothing there, or the library does not ask.
+const uint8_t ROM_AREAS = 3;
+const uint16_t KNOWN_ROMS[][ROM_AREAS] PROGMEM = {
+    {0xA74E, 0xDA67, 0x40BA},  // System-80 ROM 4 and 5
+    {0xA94F, 0xDA67, 0x40BA},  // System-80 ROM 1 to 3
+    {0xAB79, 0xDA56, 0x40BA},  // LNW-80 ROM 2
+    {0xAB79, 0xDA45, 0x40BA},  // LNW-80 ROM 1
+    {0xC437, 0xDA30, 0x40BA},  // HT-1080Z
+    {0xA1CA, 0xDA45, 0x3DC0},  // Level II 1.3, TEC
+    {0xB77B, 0xDA45, 0x3DF9},  // Level II 1.3, hard disk patch
+    {0xB058, 0xDA45, 0x4006},  // Level II 1.3, lower-case patch
+    {0xB078, 0xDA45, 0x4006},  // Level II 1.3
+    {0xAD8C, 0xDA45, 0x40BA},  // Level II 1.2, delay patch
+    {0xAE60, 0xDA45, 0x40BA},  // Level II 1.2
+    {0xAE60, 0xDA45, 0x3E3E},  // Level II 1.1b
+    {0xAE60, 0xDA45, 0x40E0},  // Level II 1.1a
+    {0xAE5D, 0xDA84, 0x4002},  // Level II 1.0
+    {0x5D0C, 0x99C2, 0x0000},  // Level I 1.2
+    {0x5A51, 0x9F9A, 0x0000},  // Level I 1.1
+    {0xF6CE, 0x0000, 0x0000},  // Level I 1.0
+    {0xAE31, 0x0000, 0x0000},  // diagnostic ROM
+};
+const uint8_t KNOWN_ROM_COUNT = sizeof(KNOWN_ROMS) / sizeof(KNOWN_ROMS[0]);
+
+inline uint16_t knownRomSum(uint8_t set, uint8_t area) {
+  uint16_t sum;
+  memcpy_P(&sum, &KNOWN_ROMS[set][area], sizeof(sum));
+  return sum;
+}
+
+// How many areas of a known set the sums match.
+inline uint8_t romMatches(uint8_t set, const uint16_t* sums) {
+  uint8_t matches = 0;
+  for (uint8_t area = 0; area < ROM_AREAS; area++) {
+    const uint16_t known = knownRomSum(set, area);
+    matches = (uint8_t)(matches + (known != 0 && known == sums[area] ? 1 : 0));
+  }
+  return matches;
+}
+
+// The three ROM areas, each against the known sets.
+//
+// The sets that fit best - the most areas matching - say what the others
+// should read. An area passes when it matches in one of them and fails when
+// it matches in none: with two areas of Level II 1.3 there, the third is a
+// bad or missing ROM. When no area matches any set nothing is noted: these
+// ROMs are not known, and "unknown" is not "faulty".
+//
+// One thing reads the same as a bad ROM and is not: a version the table
+// lacks that shares its other areas with one it has.
+inline void ofRom(const uint16_t* sums, Probes::Findings& findings) {
+  uint8_t best = 0;
+  for (uint8_t set = 0; set < KNOWN_ROM_COUNT; set++) {
+    const uint8_t matches = romMatches(set, sums);
+    best = matches > best ? matches : best;
+  }
+  if (best == 0) {
+    return;
+  }
+  for (uint8_t area = 0; area < ROM_AREAS; area++) {
+    bool judged = false;
+    bool matched = false;
+    for (uint8_t set = 0; set < KNOWN_ROM_COUNT; set++) {
+      const uint16_t known = knownRomSum(set, area);
+      if (known != 0 && romMatches(set, sums) == best) {
+        judged = true;
+        matched = matched || known == sums[area];
+      }
+    }
+    if (judged) {
+      findings.note(Probes::id(Probes::ROM_AREA, area), matched);
+    }
+  }
+}
+
+}  // namespace ProbeEvidence
+
+#endif  // PROBE_EVIDENCE_H

@@ -2,11 +2,13 @@
 
 #include <Arduino.h>
 #include <Model1.h>
+#include <Model1LowLevel.h>
 
 #include "../AutoForward.h"
 #include "../BusScope.h"
 #include "../ConsoleStyle.h"
 #include "../Detection.h"
+#include "../Probes.h"
 #include "../ScreenFactory.h"
 #include "../StatusLed.h"
 #include "../Texts.h"
@@ -30,6 +32,8 @@ HardwareDetectionConsole::HardwareDetectionConsole() : ConsoleScreen() {
   _lowerCase.verdict = Detection::LowerCase::Inconclusive;
   _romType = nullptr;
   _is64Characters = true;
+  _quickProbes = 0;
+  _quickProbesFailed = 0;
 
   setTitleF(F("HW Detection"));
 
@@ -56,6 +60,7 @@ void HardwareDetectionConsole::_executeOnce() {
     _busTrusted = busCanaryAgrees(F("hardware detection"));
     _detectLowerCaseMod();
     _detectDRAMSize();
+    _runQuickProbes();
     // While the bus is held anyway: which ROMs these are, and the video mode.
     // Both are only reported. Nothing is stored, and neither decides whether
     // detection was complete.
@@ -131,7 +136,55 @@ struct HardwareDetectionConsole::Io {
   void pause(uint32_t ms) {
     delay(ms);
   }
+  // For the quick probes (Probes.h).
+  uint8_t in(uint8_t port) {
+    return Model1.readIO(port);
+  }
+  void out(uint8_t port, uint8_t value) {
+    Model1.writeIO(port, value);
+  }
+  // The pull-ups of the data pins, on for the 1 bits: between two cycles
+  // the pins are inputs, and what is written to them is their pull-ups.
+  void pull(uint8_t value) {
+    Model1LowLevel::writeDataBus(value);
+  }
 };
+
+// The quick probes, for the diagnosis. They run on what detection has just
+// found: with or without a stored bit 6 in video RAM, and on as many banks
+// of DRAM as answered.
+void HardwareDetectionConsole::_runQuickProbes() {
+  Io io;
+  Probes::Findings findings;
+  findings.clear();
+  Probes::probeDecoding(io, findings);
+  Probes::probeVideoRam(io, Globals.getHasLowerCaseMod(), findings);
+  // A bank is 16K. A machine with less - 4K, of other chips, with fewer
+  // address lines - is not what the probe was made for and is left out;
+  // with none found, the first bank is asked all the same, and says why.
+  const uint16_t sizeKB = _dram.sizeKB;
+  if (sizeKB == 0 || sizeKB >= 16) {
+    uint8_t banks = (uint8_t)(sizeKB / 16);
+    banks = banks == 0 ? 1 : (banks > Probes::DRAM_BANKS ? Probes::DRAM_BANKS : banks);
+    for (uint8_t bank = 0; bank < banks; bank++) {
+      Probes::probeDram(io, bank, findings);
+    }
+  }
+  Probes::probeModePort(io, findings);
+  Probes::probeKeyboardAtRest(io, findings);
+
+  for (uint8_t probe = 0; probe < Probes::COUNT; probe++) {
+    _quickProbes = (uint8_t)(_quickProbes + (findings.ran.has(probe) ? 1 : 0));
+    _quickProbesFailed = (uint8_t)(_quickProbesFailed + (findings.failed.has(probe) ? 1 : 0));
+  }
+  if (_busTrusted) {
+    Globals.recordEvidence(findings, F("hardware detection"));
+  } else {
+    // A takeover that reads the ROM differently says nothing about a part.
+    Globals.logger.warnF(F("Detect: quick probes not kept, ROM canary (%u of %u failed)"),
+                         _quickProbesFailed, _quickProbes);
+  }
+}
 
 void HardwareDetectionConsole::_detectLowerCaseMod() {
   Io io;
@@ -253,6 +306,21 @@ void HardwareDetectionConsole::_displayResults() {
       print(F(" answers, wrong bits "));
       printHex(*this, faulty, 2);
       println();
+    }
+
+    // What the quick probes found is the diagnosis's to explain.
+    setInk(*this, Ink::TEXT);
+    print(F("Quick probes: "));
+    if (_quickProbesFailed == 0) {
+      setInk(*this, Ink::PASS);
+      print(_quickProbes);
+      println(F(" passed"));
+    } else {
+      setInk(*this, Ink::FAIL);
+      print(_quickProbesFailed);
+      print(F(" of "));
+      print(_quickProbes);
+      println(F(" failed"));
     }
 
     // Not settings, and not part of the result: what else the machine is.

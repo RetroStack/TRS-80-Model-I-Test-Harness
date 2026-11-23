@@ -6,6 +6,7 @@
 #include "../../ConsoleStyle.h"
 #include "../../CountOf.h"
 #include "../../Detection.h"
+#include "../../ProbeEvidence.h"
 #include "../../ScreenFactory.h"
 #include "../../StatusLed.h"
 #include "../../Texts.h"
@@ -118,6 +119,15 @@ void ROMDetectionConsole::_executeOnce() {
   }
   StatusLed::show(outcome);
   Globals.setLastOutcome(TestArea::ROM, outcome);
+
+  // For the diagnosis: each area against the sets that are known. Sums of a
+  // takeover that is not to be trusted are not held against a ROM.
+  if (busTrusted) {
+    Probes::Findings findings;
+    findings.clear();
+    ProbeEvidence::ofRom(checksums, findings);
+    Globals.recordEvidence(findings, F("ROM detection"));
+  }
 
   println();
   setInk(*this, Ink::TEXT);

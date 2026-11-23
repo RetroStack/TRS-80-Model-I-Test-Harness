@@ -1,0 +1,243 @@
+// ProbeEvidence.h: what each test's result says in probes, and what it
+// does not say.
+#include <stdint.h>
+#include <unity.h>
+
+#include "ProbeEvidence.h"
+
+using Probes::Findings;
+
+void setUp() {}
+void tearDown() {}
+
+namespace {
+
+Findings none() {
+  Findings findings;
+  findings.clear();
+  return findings;
+}
+
+uint8_t countOf(const Probes::Set& set) {
+  uint8_t count = 0;
+  for (uint8_t probe = 0; probe < Probes::COUNT; probe++) {
+    count = (uint8_t)(count + (set.has(probe) ? 1 : 0));
+  }
+  return count;
+}
+
+bool passed(const Findings& findings, Probes::Group group, uint8_t index = 0) {
+  const uint8_t probe = Probes::id(group, index);
+  return findings.ran.has(probe) && !findings.failed.has(probe);
+}
+
+bool failed(const Findings& findings, Probes::Group group, uint8_t index = 0) {
+  return findings.failed.has(Probes::id(group, index));
+}
+
+bool ran(const Findings& findings, Probes::Group group, uint8_t index = 0) {
+  return findings.ran.has(Probes::id(group, index));
+}
+
+}  // namespace
+
+// ---------------------------------------------------------------------------
+// The bus check
+// ---------------------------------------------------------------------------
+
+void test_a_clean_bus_check_passes_every_line_it_judges() {
+  const ProbeEvidence::BusCheck clean = {0, 0, 0, 0, 0, 0, false, false, false};
+  Findings findings = none();
+  ProbeEvidence::ofBusCheck(clean, false, findings);
+  // 8 + 8 data, 16 + 16 address, 7 + 7 control, and TEST*, WAIT*, INTAK*, INT*.
+  TEST_ASSERT_EQUAL_UINT8(66, countOf(findings.ran));
+  TEST_ASSERT_TRUE(findings.failed.empty());
+  // The two it asks at other moments are not in it.
+  TEST_ASSERT_FALSE(ran(findings, Probes::OTHER_LINE, Probes::TEST_NOT_LOW));
+  TEST_ASSERT_FALSE(ran(findings, Probes::OTHER_LINE, Probes::SYS_RES_NOT_LOW));
+}
+
+void test_each_stuck_line_fails_its_own_probe() {
+  ProbeEvidence::BusCheck found = {0, 0, 0, 0, 0, 0, false, false, false};
+  found.dataLow = 0x08;        // D3
+  found.dataHigh = 0x80;       // D7
+  found.addressHigh = 0x8000;  // A15
+  found.addressLow = 0x0101;   // A0, A8
+  found.controlHigh = 0x0001;  // RAS*
+  found.controlLow = 0x0040;   // OUT*
+  Findings findings = none();
+  ProbeEvidence::ofBusCheck(found, false, findings);
+  TEST_ASSERT_TRUE(failed(findings, Probes::DATA_NOT_LOW, 3));
+  TEST_ASSERT_TRUE(failed(findings, Probes::DATA_NOT_HIGH, 7));
+  TEST_ASSERT_TRUE(failed(findings, Probes::ADDRESS_NOT_HIGH, 15));
+  TEST_ASSERT_TRUE(failed(findings, Probes::ADDRESS_NOT_LOW, 0));
+  TEST_ASSERT_TRUE(failed(findings, Probes::ADDRESS_NOT_LOW, 8));
+  TEST_ASSERT_TRUE(failed(findings, Probes::CONTROL_NOT_HIGH, 0));
+  TEST_ASSERT_TRUE(failed(findings, Probes::CONTROL_NOT_LOW, 6));
+  TEST_ASSERT_EQUAL_UINT8(7, countOf(findings.failed));
+  TEST_ASSERT_TRUE(passed(findings, Probes::DATA_NOT_HIGH, 3));  // low is not high
+}
+
+void test_the_lines_the_bus_is_not_run_with() {
+  ProbeEvidence::BusCheck found = {0, 0, 0, 0, 0, 0, false, false, false};
+  found.controlHigh = (uint16_t)(1U << ProbeEvidence::TEST_BIT);
+  found.controlLow = (uint16_t)(1U << ProbeEvidence::WAIT_BIT);
+  found.intAckLow = true;
+  Findings findings = none();
+  ProbeEvidence::ofBusCheck(found, false, findings);
+  TEST_ASSERT_TRUE(failed(findings, Probes::OTHER_LINE, Probes::TEST_NOT_HIGH));
+  TEST_ASSERT_TRUE(failed(findings, Probes::OTHER_LINE, Probes::WAIT_NOT_LOW));
+  TEST_ASSERT_TRUE(failed(findings, Probes::OTHER_LINE, Probes::INT_ACK_NOT_LOW));
+  // Those bits are not strobes of the bus: no strobe failed.
+  for (uint8_t line = 0; line < ProbeEvidence::BUS_CONTROL_LINES; line++) {
+    TEST_ASSERT_TRUE(passed(findings, Probes::CONTROL_NOT_HIGH, line));
+    TEST_ASSERT_TRUE(passed(findings, Probes::CONTROL_NOT_LOW, line));
+  }
+}
+
+void test_int_low_is_a_fault_only_where_nothing_may_ask() {
+  ProbeEvidence::BusCheck found = {0, 0, 0, 0, 0, 0, true, false, false};
+  Findings findings = none();
+  ProbeEvidence::ofBusCheck(found, false, findings);  // an Expansion Interface may be there
+  TEST_ASSERT_FALSE(ran(findings, Probes::OTHER_LINE, Probes::INT_NOT_LOW));
+  findings = none();
+  ProbeEvidence::ofBusCheck(found, true, findings);  // a Model I by itself
+  TEST_ASSERT_TRUE(failed(findings, Probes::OTHER_LINE, Probes::INT_NOT_LOW));
+  // High is a pass either way.
+  found.intLow = false;
+  findings = none();
+  ProbeEvidence::ofBusCheck(found, false, findings);
+  TEST_ASSERT_TRUE(passed(findings, Probes::OTHER_LINE, Probes::INT_NOT_LOW));
+}
+
+void test_test_and_reset_are_noted_where_they_are_asked() {
+  Findings findings = none();
+  ProbeEvidence::ofTestAtRest(true, findings);
+  TEST_ASSERT_TRUE(failed(findings, Probes::OTHER_LINE, Probes::TEST_NOT_LOW));
+  TEST_ASSERT_EQUAL_UINT8(1, countOf(findings.ran));
+  findings = none();
+  ProbeEvidence::ofTestAtRest(false, findings);
+  ProbeEvidence::ofSysRes(false, findings);
+  TEST_ASSERT_TRUE(passed(findings, Probes::OTHER_LINE, Probes::TEST_NOT_LOW));
+  TEST_ASSERT_TRUE(passed(findings, Probes::OTHER_LINE, Probes::SYS_RES_NOT_LOW));
+  findings = none();
+  ProbeEvidence::ofSysRes(true, findings);
+  TEST_ASSERT_TRUE(failed(findings, Probes::OTHER_LINE, Probes::SYS_RES_NOT_LOW));
+}
+
+// ---------------------------------------------------------------------------
+// The RAM tests
+// ---------------------------------------------------------------------------
+
+void test_a_whole_suite_passes_the_bits_without_errors() {
+  Findings findings = none();
+  ProbeEvidence::ofRamBank(Probes::DRAM_BIT, 0, 0xFF, 0x08, true, findings);
+  TEST_ASSERT_TRUE(failed(findings, Probes::DRAM_BIT, 3));
+  TEST_ASSERT_TRUE(passed(findings, Probes::DRAM_BIT, 2));
+  TEST_ASSERT_EQUAL_UINT8(8, countOf(findings.ran));
+}
+
+void test_the_second_bank_is_the_second_banks_probes() {
+  Findings findings = none();
+  ProbeEvidence::ofRamBank(Probes::DRAM_BIT, 1, 0xFF, 0x01, true, findings);
+  TEST_ASSERT_TRUE(failed(findings, Probes::DRAM_BIT, 8));
+  TEST_ASSERT_FALSE(ran(findings, Probes::DRAM_BIT, 0));
+}
+
+void test_one_algorithm_alone_fails_bits_and_passes_none() {
+  Findings findings = none();
+  ProbeEvidence::ofRamBank(Probes::DRAM_BIT, 0, 0xFF, 0x08, false, findings);
+  TEST_ASSERT_TRUE(failed(findings, Probes::DRAM_BIT, 3));
+  TEST_ASSERT_EQUAL_UINT8(1, countOf(findings.ran));
+  findings = none();
+  ProbeEvidence::ofRamBank(Probes::DRAM_BIT, 0, 0xFF, 0x00, false, findings);
+  TEST_ASSERT_TRUE(findings.ran.empty());
+}
+
+void test_a_bit_that_was_not_tested_says_nothing() {
+  // Video RAM of a stock board: bit 6 is not memory and is left out.
+  Findings findings = none();
+  ProbeEvidence::ofRamBank(Probes::VIDEO_BIT, 0, 0xBF, 0x00, true, findings);
+  TEST_ASSERT_FALSE(ran(findings, Probes::VIDEO_BIT, 6));
+  TEST_ASSERT_TRUE(passed(findings, Probes::VIDEO_BIT, 5));
+  TEST_ASSERT_EQUAL_UINT8(7, countOf(findings.ran));
+}
+
+// ---------------------------------------------------------------------------
+// The ROMs
+// ---------------------------------------------------------------------------
+
+void test_a_known_set_passes_its_areas() {
+  const uint16_t level2[3] = {0xB078, 0xDA45, 0x4006};  // Level II 1.3
+  Findings findings = none();
+  ProbeEvidence::ofRom(level2, findings);
+  TEST_ASSERT_TRUE(passed(findings, Probes::ROM_AREA, 0));
+  TEST_ASSERT_TRUE(passed(findings, Probes::ROM_AREA, 1));
+  TEST_ASSERT_TRUE(passed(findings, Probes::ROM_AREA, 2));
+}
+
+void test_one_area_wrong_among_known_ones_fails() {
+  const uint16_t badC[3] = {0xB078, 0xDA45, 0x1234};
+  Findings findings = none();
+  ProbeEvidence::ofRom(badC, findings);
+  TEST_ASSERT_TRUE(passed(findings, Probes::ROM_AREA, 0));
+  TEST_ASSERT_TRUE(passed(findings, Probes::ROM_AREA, 1));
+  TEST_ASSERT_TRUE(failed(findings, Probes::ROM_AREA, 2));
+
+  // A wrong while B and C are those of Level II 1.3 - and of its lower-case
+  // patch, which differs in A only. It matches neither.
+  const uint16_t badA[3] = {0x1234, 0xDA45, 0x4006};
+  findings = none();
+  ProbeEvidence::ofRom(badA, findings);
+  TEST_ASSERT_TRUE(failed(findings, Probes::ROM_AREA, 0));
+  TEST_ASSERT_TRUE(passed(findings, Probes::ROM_AREA, 1));
+  TEST_ASSERT_TRUE(passed(findings, Probes::ROM_AREA, 2));
+}
+
+void test_an_area_that_fits_one_of_several_sets_passes() {
+  // A and B are those of Level II 1.1a, 1.1b and 1.2; C says which.
+  const uint16_t level2v12[3] = {0xAE60, 0xDA45, 0x40BA};
+  Findings findings = none();
+  ProbeEvidence::ofRom(level2v12, findings);
+  TEST_ASSERT_TRUE(findings.failed.empty());
+  TEST_ASSERT_EQUAL_UINT8(3, countOf(findings.ran));
+}
+
+void test_roms_nobody_knows_are_not_judged() {
+  const uint16_t unknown[3] = {0x1111, 0x2222, 0x3333};
+  Findings findings = none();
+  ProbeEvidence::ofRom(unknown, findings);
+  TEST_ASSERT_TRUE(findings.ran.empty());
+  // Nothing answering: every area the same sum.
+  const uint16_t silent[3] = {0xF000, 0xF000, 0xF000};
+  ProbeEvidence::ofRom(silent, findings);
+  TEST_ASSERT_TRUE(findings.ran.empty());
+}
+
+void test_a_4k_rom_is_not_asked_for_areas_it_does_not_have() {
+  const uint16_t level1[3] = {0xF6CE, 0xF000, 0xF000};  // Level I 1.0, 4K
+  Findings findings = none();
+  ProbeEvidence::ofRom(level1, findings);
+  TEST_ASSERT_TRUE(passed(findings, Probes::ROM_AREA, 0));
+  TEST_ASSERT_FALSE(ran(findings, Probes::ROM_AREA, 1));
+  TEST_ASSERT_FALSE(ran(findings, Probes::ROM_AREA, 2));
+}
+
+int main(int, char**) {
+  UNITY_BEGIN();
+  RUN_TEST(test_a_clean_bus_check_passes_every_line_it_judges);
+  RUN_TEST(test_each_stuck_line_fails_its_own_probe);
+  RUN_TEST(test_the_lines_the_bus_is_not_run_with);
+  RUN_TEST(test_int_low_is_a_fault_only_where_nothing_may_ask);
+  RUN_TEST(test_test_and_reset_are_noted_where_they_are_asked);
+  RUN_TEST(test_a_whole_suite_passes_the_bits_without_errors);
+  RUN_TEST(test_the_second_bank_is_the_second_banks_probes);
+  RUN_TEST(test_one_algorithm_alone_fails_bits_and_passes_none);
+  RUN_TEST(test_a_bit_that_was_not_tested_says_nothing);
+  RUN_TEST(test_a_known_set_passes_its_areas);
+  RUN_TEST(test_one_area_wrong_among_known_ones_fails);
+  RUN_TEST(test_an_area_that_fits_one_of_several_sets_passes);
+  RUN_TEST(test_roms_nobody_knows_are_not_judged);
+  RUN_TEST(test_a_4k_rom_is_not_asked_for_areas_it_does_not_have);
+  return UNITY_END();
+}

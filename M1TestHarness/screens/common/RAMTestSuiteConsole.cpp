@@ -8,6 +8,7 @@
 #include "../../Buttons.h"
 #include "../../ConsoleStyle.h"
 #include "../../CountOf.h"
+#include "../../ProbeEvidence.h"
 #include "../../RamTests.h"
 #include "../../StatusLed.h"
 #include "../../Texts.h"
@@ -462,6 +463,32 @@ void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLeng
       }
     }
   }
+  // For the diagnosis, bit by bit and bank by bank - unless the takeover is
+  // not to be trusted. A bit without errors counts as passed only when the
+  // whole suite ran over the whole bank.
+  if (busTrusted) {
+    Probes::Findings findings;
+    findings.clear();
+    const bool isDram = _area == TestArea::DRAM;
+    const uint8_t firstBank =
+        isDram ? (uint8_t)((start - MemoryMap::DRAM_START) / RamTests::BANK_BYTES) : 0;
+    for (uint8_t bank = 0; bank < banksTested; bank++) {
+      uint8_t wrong = 0;
+      for (uint8_t b = 0; b < 8; b++) {
+        wrong = (uint8_t)(wrong | (_bankTotals.bitErrors[bank][b] != 0 ? (1 << b) : 0));
+      }
+      const bool whole =
+          _runsWholeSuite() &&
+          (isDram ? length >= (uint32_t)(bank + 1) * RamTests::BANK_BYTES
+                  : length == (uint32_t)(MemoryMap::VIDEO_RAM_END - MemoryMap::VIDEO_RAM_START));
+      if (firstBank + bank < Probes::DRAM_BANKS) {
+        ProbeEvidence::ofRamBank(isDram ? Probes::DRAM_BIT : Probes::VIDEO_BIT,
+                                 (uint8_t)(firstBank + bank), _testedBits, wrong, whole, findings);
+      }
+    }
+    Globals.recordEvidence(findings, isDram ? F("DRAM test") : F("VRAM test"));
+  }
+
   if (outcome == TestOutcome::INCONCLUSIVE) {
     Globals.logger.warnF(F("%S: RESULT INCONCLUSIVE errors=%lu ms=%lu, ROM canary"), _tag,
                          (unsigned long)totalErrorsOverall, elapsedMs);

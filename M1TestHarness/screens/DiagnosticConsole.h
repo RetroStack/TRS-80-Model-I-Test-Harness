@@ -55,6 +55,7 @@ class DiagnosticConsole : public ConsoleScreen {
 
   void _abortBusTests(bool testWasDriven, uint16_t lowSamples);
   void _logBusResults(const Results& results);
+  void _recordEvidence(const Results& results);
   void _beginStep(const __FlashStringHelper* label, uint8_t progress);
   void _endStep(uint8_t progress);
   void _printSectionTitle(const __FlashStringHelper* title);

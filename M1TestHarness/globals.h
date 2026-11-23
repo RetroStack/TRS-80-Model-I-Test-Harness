@@ -11,6 +11,7 @@
 #include <Video.h>
 
 #include "./BoardRevision.h"
+#include "./Diagnosis.h"
 #include "./config.h"
 #include "./test_types.h"
 
@@ -96,6 +97,14 @@ class GlobalsClass {
   // The same in full, for the log: "PASS", "FAIL", "INCONCLUSIVE", or "none".
   const __FlashStringHelper* getLastOutcomeWord(TestArea area) const;
 
+  // What the tests have found out about the machine so far, probe by probe:
+  // what the Diagnosis screen eliminates with (Diagnosis.h). It is about one
+  // machine: a new board revision clears it, and so does the operator.
+  const Diagnosis::Evidence& getEvidence() const;
+  // Adds what a test found. `from` names the test in the log.
+  void recordEvidence(const Probes::Findings& findings, const __FlashStringHelper* from);
+  void clearEvidence();
+
  private:
   BoardRevision _boardRevision;
   bool _hasLowerCaseMod;
@@ -105,6 +114,7 @@ class GlobalsClass {
   uint16_t _detectedDRAMSizeKB;  // what hardware detection found; 0: none, or not run
   uint8_t _menuItem[MENU_ID_COUNT];
   uint8_t _lastOutcome[TEST_AREA_COUNT];  // 0: none, otherwise 1 + TestOutcome
+  Diagnosis::Evidence _evidence;
 };
 
 extern GlobalsClass Globals;

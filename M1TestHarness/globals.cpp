@@ -98,7 +98,9 @@ GlobalsClass::GlobalsClass()
       _dramSizeKB(0),
       _detectedDRAMSizeKB(0),
       _menuItem(),
-      _lastOutcome() {}
+      _lastOutcome() {
+  _evidence.clear();
+}
 
 void GlobalsClass::begin() {
   Model1.setLogger(logger);
@@ -124,6 +126,35 @@ void GlobalsClass::setBoardRevision(BoardRevision rev) {
   logger.infoF(F("Config: board revision %S -> %S"), getBoardRevisionString(),
                getBoardRevisionString(rev));
   _boardRevision = rev;
+  // What was found out was found out about a board that is now said to be
+  // another one, with other parts behind the same probes.
+  clearEvidence();
+}
+
+const Diagnosis::Evidence& GlobalsClass::getEvidence() const {
+  return _evidence;
+}
+
+void GlobalsClass::recordEvidence(const Probes::Findings& findings,
+                                  const __FlashStringHelper* from) {
+  uint8_t ran = 0;
+  uint8_t failed = 0;
+  for (uint8_t probe = 0; probe < Probes::COUNT; probe++) {
+    ran = (uint8_t)(ran + (findings.ran.has(probe) ? 1 : 0));
+    failed = (uint8_t)(failed + (findings.failed.has(probe) ? 1 : 0));
+  }
+  if (ran == 0) {
+    return;
+  }
+  _evidence.record(findings);
+  logger.infoF(F("Ledger: %S, %u probes, %u failed"), from, ran, failed);
+}
+
+void GlobalsClass::clearEvidence() {
+  if (!_evidence.empty()) {
+    logger.infoF(F("Ledger: cleared"));
+  }
+  _evidence.clear();
 }
 
 const __FlashStringHelper* GlobalsClass::getBoardRevisionString(BoardRevision rev) const {
