@@ -6,16 +6,16 @@ name    An Expansion Interface whose clock does not run: five suspects, and noth
 # dividers and the latch: from the connector a clock that has stopped looks
 # the same wherever it stopped.
 #
-# Target does not know this interface for one: its sign of an interface is
-# the clock. It proposes "nothing", and the operator says what is there.
+# Target does not see this interface's clock, its first sign of an
+# interface. Where the reading has come to nothing it asks for memory: at
+# 8000 it answers, at 4000 nothing does. That is an interface alone, which
+# waits for the operator's yes.
 
 target  ei
 fault   remove ei:Z24
 
-expect  "Target: ras=0 rd=0 pin39low=0 asked=1 rom=0 keyboard=0 clock=0" 30000
-expect  "Target: RESULT proposed=nothing" 5000
-# Three down from "nothing" is "EI alone".
-press   DOWN 3
+expect  "Target: ras=0 rd=0 pin39low=0 asked=1 rom=0 keyboard=0 clock=0 memAsked=1 mem8000=1 mem4000=0" 30000
+expect  "Target: RESULT proposed=EI alone" 5000
 press   SELECT
 expect  "Config: target not set -> EI alone" 5000
 wait    "Opening screen 'Main Menu'" 60000

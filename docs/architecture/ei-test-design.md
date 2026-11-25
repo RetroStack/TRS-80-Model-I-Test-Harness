@@ -31,8 +31,9 @@ first act will produce roughly 300,000 errors and tell you nothing.
 The framework has no notion of "stop the run because a prerequisite failed"
 ([test-framework.md](test-framework.md)). This is the use case that justifies adding one.
 
-**What is built (1.2.0).** Of the steps above: 3, the presence probe, as the clock's bit in
-the Target step; the read side of 4; 6, as fifteen cells of each bank in EI Check; 8 as
+**What is built (1.2.0, 1.2.1).** Of the steps above: 3, the presence probe, as the clock's
+bit in the Target step - and, since 1.2.1, as memory at `8000` or `C000` with none at
+`4000` where the clock gives no sign; the read side of 4; 6, as fifteen cells of each bank in EI Check; 8 as
 EI RAM, on the banks where memory answers - and with it 7, where both answer and are
 tested as one range; and 10. Rules in `EiChecks.h`, screens under `screens/expansion/`,
 what the operator sees in [../user-guide.md](../user-guide.md#exp-interface). Nothing built

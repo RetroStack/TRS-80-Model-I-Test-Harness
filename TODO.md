@@ -130,6 +130,9 @@ What 1.2.0 added has run against models of the boards only. Before any of it is 
 - [ ] Target on the four things it can find: a Model I, one with an interface, an interface
       alone, the bare cable - and what an open wire reads on the harness, which decides
       whether the bare cable is called "nothing" or a Model I.
+- [ ] Target on an Expansion Interface that is switched on with a chip of its clock pulled
+      (`Z24`): "EI alone?", from its memory. And on the bare cable, where the same question
+      is asked: that two cells written into nothing do not read back as memory there.
 - [ ] Pin 39 (Mega pin 17) on a Rev G and on an older board, powered and off.
 - [ ] Whether the Mega samples a Z80 read cycle fast enough to hear the ROM's keyboard scan
       (Bus Check), and whether the ROM's prompt is still in video RAM when HW Detection

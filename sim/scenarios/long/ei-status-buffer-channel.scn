@@ -5,14 +5,13 @@ name    An Expansion Interface whose status buffer has a dead channel: the bit i
 # while INT* goes on asking 39 or 40 times a second. That is what tells
 # the buffer from the clock: the ledger has one suspect.
 #
-# Target cannot know this interface for one, as with a clock that does not
-# run: the bit is its only sign. The operator says what is there.
+# Target does not see the clock either: the bit is what it reads. The
+# interface's memory says what it is, as with a clock that does not run.
 
 target  ei
 fault   pin ei:Z49 11 open
 
-expect  "Target: RESULT proposed=nothing" 30000
-press   DOWN 3
+expect  "Target: RESULT proposed=EI alone" 30000
 press   SELECT
 expect  "Config: target not set -> EI alone" 5000
 wait    "Opening screen 'Main Menu'" 60000

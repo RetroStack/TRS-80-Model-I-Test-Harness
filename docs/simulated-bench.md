@@ -131,9 +131,10 @@ And what the bench found out about the models' and the harness's own assumptions
 - **The monitors were one write late.** The simulator announces a port write before it
   stores it; a fight that lasted exactly one write was missed until the monitors took the
   value in flight. The figures in the table above are from after that.
-- **Target cannot know an Expansion Interface whose clock's bit is dead.** Two of the four
-  fault scenarios of the interface start with "nothing" proposed and the operator saying
-  what is there.
+- **Target could not know an Expansion Interface whose clock's bit is dead.** Two of the
+  four fault scenarios of the interface started with "nothing" proposed and the operator
+  saying what is there. Since 1.2.1 Target asks such a cable for memory, and both start
+  with "EI alone?".
 
 ## What it cannot show
 

@@ -13,6 +13,7 @@
 #include "../../Presence.h"
 #include "../../ScreenFactory.h"
 #include "../../StatusLed.h"
+#include "../../TargetMemory.h"
 #include "../../Texts.h"
 #include "../../globals.h"
 #include "../DiagnosticConsole.h"
@@ -40,10 +41,14 @@ void printSign(ConsoleScreen& console, const __FlashStringHelper* what, bool see
 
 }  // namespace
 
-// The three questions of Target.h on the machine. Nothing is written.
+// The questions of Target.h on the machine, which write nothing, and the
+// one of TargetMemory.h, which writes and is asked only where it says.
 struct TargetConsole::Io {
   uint8_t read(uint16_t address) {
     return Model1.readMemory(address);
+  }
+  void write(uint16_t address, uint8_t value) {
+    Model1.writeMemory(address, value);
   }
   void pause(uint32_t ms) {
     delay(ms);
@@ -80,6 +85,7 @@ void TargetConsole::_executeOnce() {
   Globals.logger.infoF(F("Target: START from=%S"), _launchedFromMenu ? F("menu") : F("boot"));
 
   Target::Signs signs = {false, false, false, false, false, false, false};
+  Target::Memory memory = {false, false, false};
 
   // Heard, with every pin an input.
   ControlLines::release(ControlLine::RAS);
@@ -106,21 +112,32 @@ void TargetConsole::_executeOnce() {
     if (bus.acquire(F("target"))) {
       Io io;
       Target::ask(io, signs);
+      if (Target::worthAskingMemory(signs)) {
+        Target::askMemory(io, memory);
+      }
       bus.release();
       printSign(*this, F("ROM's place "), signs.romDrives, F("answers"), F("is silent"));
       printSign(*this, F("Keyboard port "), signs.keyboardDrives, F("answers"), F("is silent"));
       printSign(*this, F("Interface clock "), signs.timerAnswers, F("ticks"), F("is silent"));
+      if (memory.asked) {
+        printSign(*this, F("Memory 8000-FFFF "), memory.high, F("answers"), F("is silent"));
+      }
+      if (memory.high) {
+        printSign(*this, F("Memory at 4000 "), memory.low, F("answers"), F("is silent"));
+      }
     } else {
       setInk(*this, Ink::WARN);
       println(busRefusedText());
     }
   }
 
-  Globals.logger.infoF(F("Target: ras=%u rd=%u pin39low=%u asked=%u rom=%u keyboard=%u clock=%u"),
+  Globals.logger.infoF(F("Target: ras=%u rd=%u pin39low=%u asked=%u rom=%u keyboard=%u clock=%u "
+                         "memAsked=%u mem8000=%u mem4000=%u"),
                        signs.rasMoves, signs.rdMoves, signs.pin39Low, signs.asked, signs.romDrives,
-                       signs.keyboardDrives, signs.timerAnswers);
+                       signs.keyboardDrives, signs.timerAnswers, memory.asked, memory.high,
+                       memory.low);
 
-  _choice = Target::classify(signs);
+  _choice = Target::propose(signs, memory);
   Globals.logger.infoF(F("Target: RESULT proposed=%S"), Globals.getTargetString(_choice));
   println();
   _printChoice(true);

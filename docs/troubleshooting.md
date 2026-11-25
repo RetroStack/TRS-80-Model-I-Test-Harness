@@ -28,9 +28,10 @@ Two questions come before any of the tables:
 | You see | Most likely | Do this |
 | --- | --- | --- |
 | "LOOKS LIKE: nothing" with a Model I on the cable | The Model I is off, or the connector is not seated: no ROM, no keyboard port answers | Power and connector. Then Target in the main menu asks again |
-| "LOOKS LIKE: nothing" or "Model I" with an Expansion Interface there | Its clock does not answer: the interface has no power - it has a supply of its own - or the clock is at fault | Check its power. If it has power, say what is there with UP and DOWN, and run Exp Interface > EI Check |
+| "LOOKS LIKE: nothing" with an Expansion Interface alone on the cable | Neither its clock nor its memory answers: the interface has no power - it has a supply of its own - or it has no memory fitted and its clock is at fault | Check its power. If it has power, say what is there with UP and DOWN, and run Exp Interface > EI Check |
+| "LOOKS LIKE: Model I" with an Expansion Interface on it as well | Its clock does not answer: no power, or the clock is at fault. Next to a Model I the interface's memory is not taken for a sign of it | Check its power. If it has power, say "Model I + EI" with UP and DOWN, and run Exp Interface > EI Check |
 | "LOOKS LIKE: Model I" with nothing on the cable | On this harness a wire with nothing on it reads high, which is also how a main board with empty ROM sockets reads | Say "nothing" with UP and DOWN. Nothing is wrong |
-| "LOOKS LIKE: EI alone?" and it waits | Only the interface's clock answers. With no Model I the bus check leaves out what a Model I has, so it asks first | Any button, if that is what is there. If a Model I is there too, it is off |
+| "LOOKS LIKE: EI alone?" and it waits | Nothing of a Model I answers, and the interface's clock does, or its memory. With no Model I the bus check leaves out what a Model I has, so it asks first | Any button, if that is what is there. If a Model I is there too, it is off, or on and giving no sign of itself: say "Model I + EI" |
 | "LOOKS LIKE: EI outward?" | The cable is on the outward connector of an Expansion Interface, whose own buffers drive the bus there | Switch off and move the cable to the Model I, or to the interface's own bus connector. Nothing takes the bus while this is the target |
 | "Bus not taken ... outward connector" on every test | Target is set to "EI outward" | Move the cable, then set Target again |
 

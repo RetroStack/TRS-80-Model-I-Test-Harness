@@ -63,7 +63,7 @@ with the takeover, and releases exactly once.
 | --- | --- | --- | --- |
 | `DiagnosticConsole` | For its bus checks, a few seconds; drives `TEST*` itself, the library is stopped (`enterLowLevelMode()`) | **Off** | Drives each line briefly; writes no memory. Memory is lost for lack of refresh |
 | `HardwareDetectionConsole` | Once, for all probes | On | Writes probe bytes to two cells of video RAM and into each DRAM block it tests, and puts back what was there; reads the ROM |
-| `target/TargetConsole` | Once, for three reads; not at all when it hears the outward connector of an Expansion Interface | On | Reads only: the ROM's place, the keyboard port, `37E0` (which answers the interface's clock) |
+| `target/TargetConsole` | Once, for three reads; not at all when it hears the outward connector of an Expansion Interface | On | Reads the ROM's place, the keyboard port, `37E0` (which answers the interface's clock). Where those found nothing and no data line is held, writes two cells at `8000`, at `C000` and at `4000` and puts them back (`TargetMemory.h`) |
 | `expansion/EiCheckConsole` | Once, about two seconds | On | Reads `37E0`-`37FF`; writes fifteen cells of each bank of the interface's RAM that answers and puts them back. No write to `37E0`-`37FF` |
 | `expansion/EiRamTestSuiteConsole` | Briefly for its introduction (two cells per bank, put back), then for the whole run | On | Overwrites `8000`-`FFFF`, or the bank of it that answers |
 | `MemoryViewerConsole` | Per page shown, and once for a dump | On | Reads only |
@@ -127,7 +127,7 @@ without an Arduino dependency, which the host tests compile as it is:
 | `Probes.h`, `ProbeEvidence.h` | A probe is one yes or no about the machine. The quick probes, as templates over a bus; what each test's own result is in probes | HW Detection; Bus Check, the RAM suites, ROM detection |
 | `Diagnosis.h`, `FaultDictionary.h`, `LedgerText.h` | Elimination over a fault dictionary: what a pass clears, what a failure suspects, which test to run next. Reading the generated tables. The ledger's words | `Ledger.cpp`, Diagnosis |
 | `SeenWorking.h` | The ROM's prompt in video RAM; its keyboard scan heard on the bus | HW Detection, Bus Check |
-| `Target.h`, `RevisionHints.h` | What is on the cable, from what is heard and read; what the bus check leaves out for it; which board revisions fit what was seen | Target, Bus Check, HW Detection |
+| `Target.h`, `TargetMemory.h`, `RevisionHints.h` | What is on the cable, from what is heard and read - and, where that is nothing, from where memory answers; what the bus check leaves out for it; which board revisions fit what was seen | Target, Bus Check, HW Detection |
 | `EiChecks.h` | The Expansion Interface's clock, its interrupt line and its RAM: what a bus with nothing on it cannot pass | EI Check, EI RAM |
 | `TextWrap.h`, `Timing.h`, `SongTiming.h`, `LogoLayout.h`, `test_types.h` | Word wrap, timers, note lengths, logo scale, `TestOutcome` | Several |
 

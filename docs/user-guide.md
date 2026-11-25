@@ -125,7 +125,9 @@ What is at the other end of the cable. The forty pins are the same whatever it i
 harness cannot read it off them. It collects signs and proposes; you decide.
 
 It listens first, with every pin an input, and then takes the bus once and reads three
-places. It writes nothing.
+places. To a Model I it writes nothing. Where all of that has found nothing, and no data
+line is held, it asks one thing more, which writes: whether memory answers at `8000` or
+`C000`, and if so at `4000`. Two cells each, and what they held is put back.
 
 | Line | What it means |
 | --- | --- |
@@ -134,12 +136,14 @@ places. It writes nothing.
 | ROM's place answers | Something drives the data bus at `0000`. Empty ROM sockets answer too: the board's buffers do |
 | Keyboard port answers | `3800` reads `00`, driven |
 | Interface clock ticks | Bit 7 of `37E0` is clear after a read and set again within 30 ms: the Expansion Interface's 25 ms clock. Reading it costs that clock one tick |
+| Memory 8000-FFFF answers | Shown only when it was asked. Two cells there keep two different bytes: an Expansion Interface's memory. A cable with nothing on it cannot do that |
+| Memory at 4000 answers | Asked only when the line above answered. A main board's memory: an interface has none there |
 
 | It proposes | When |
 | --- | --- |
 | Model I | Any one sign of a Model I. One is enough on purpose: a main board with a dead ROM is a Model I with a fault, not an empty cable |
 | Model I + EI | The same, and the clock ticks |
-| EI alone? | Only the clock ticks. It waits for a button: with no Model I the harness leaves out what only a Model I has |
+| EI alone? | No sign of a Model I, and the clock ticks - or memory answers at `8000` or `C000` and none at `4000`. It waits for a button: with no Model I the harness leaves out what only a Model I has |
 | nothing | No sign at all |
 | EI outward? | `RD*` moves and `RAS*` never does: the cable is on the outward connector of an Expansion Interface, whose own buffers drive the bus there. It waits for a button, and **nothing takes the bus while this is the target** |
 
@@ -153,8 +157,15 @@ What it cannot see:
   hears nothing, asks, and drives against the interface's buffers. Do not plug the harness
   into the outward connector of an Expansion Interface; this screen is a second line of
   defence, not the first.
-- **An Expansion Interface whose clock is dead.** It looks like no interface. Say so
-  yourself with UP and DOWN.
+- **An Expansion Interface whose clock is dead, next to a Model I.** It looks like no
+  interface: memory at `8000` beside a Model I is not a sign of one, there are main boards
+  with 48K on them. Say so yourself with UP and DOWN. Alone on the cable such an interface
+  is known by its memory - unless it has none fitted, and then it is "nothing".
+- **An older main board that gives no sign of itself, with an interface behind it.** A
+  Rev A, D or E whose address decoder is dead and whose Z80 does not run answers nowhere,
+  and has no ground on pin 39. If the interface behind it has no clock either, all that
+  answers is the interface's memory, and the proposal is "EI alone?". You see where the
+  cable goes: say Model I + EI.
 - **A cable with nothing on it, for certain.** If an open wire reads high on your harness,
   the empty cable looks like a main board without ROMs and is called a Model I.
 
