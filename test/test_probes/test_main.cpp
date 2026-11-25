@@ -2,6 +2,7 @@
 // bus check find on the board model - nothing on a healthy machine, and the
 // right thing, and only that, for a fault put on a pin, a net or a part.
 #include <stdint.h>
+#include <stdio.h>
 #include <unity.h>
 
 #include "Probes.h"

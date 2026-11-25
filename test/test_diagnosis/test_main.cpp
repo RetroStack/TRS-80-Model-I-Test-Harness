@@ -2,6 +2,7 @@
 // to follow by hand, and then on the Rev G dictionary with evidence from
 // the board model.
 #include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 #include <unity.h>
 
