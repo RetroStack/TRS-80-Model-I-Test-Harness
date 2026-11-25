@@ -3,6 +3,10 @@
 Newest entry first. Versions follow `major.minor.revision`: revision for additions and
 non-breaking changes, minor for breaking changes, major for rewrites.
 
+## 1.2.1 - 24 November 2026 - Swap and confirm, a second sign of an interface, the bench against a logic analyser
+
+In progress.
+
 ## 1.2.0 - 23 November 2026 - Diagnosis by elimination, a simulated bench, an Expansion Interface tester
 
 The harness learns to say which part is at fault, is exercised against simulated boards
