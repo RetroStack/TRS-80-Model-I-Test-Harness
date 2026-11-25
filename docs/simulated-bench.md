@@ -76,6 +76,7 @@ fights  none
 | `rules clean [but <rule>...]` | no binding rule was broken |
 | `fights none [but <line>...]` | the Mega never drove a line against the board |
 | `refresh below <us>` | no DRAM row went longer without a cycle while the bus was held |
+| `trace start <name>`, `trace stop` | from here to there the six strobes, `MUX` and `TEST*` are written to `sim/build/traces/<name>.vcd`, as a logic analyser on the cable would record them: for [the comparison below](#the-bench-against-a-logic-analyser). `stop` fails when no line moved |
 
 A part or net of the Expansion Interface is written `ei:Z13`. Menu rows are reached by counting
 presses of `DOWN`: a freshly started harness stands on the first row of every menu.
@@ -96,6 +97,102 @@ Mega's pins, checked every time the firmware writes a port:
 
 and two measurements: for every line, how often and for how long the Mega drove it against the
 board; and the longest any of the 128 DRAM rows went without a cycle while `TEST*` was held.
+
+## The bench against a logic analyser
+
+The bench runs the firmware in a simulator of the Mega. Whether that simulator keeps the
+Mega's time - how long an instruction takes, when an interrupt gets in - only a Mega can
+say. So far none has: every figure above is the simulator's, and one of them is the margin
+of the DRAM refresh ([constraints.md](constraints.md), section 2), which is "calculated,
+not measured".
+
+A logic analyser on the harness's own cable can say it, **with nothing on the cable**: no
+Model I is at risk. The bench writes what it believes the bus lines do as a trace, you
+capture what they do, and `scripts/trace/compare.py` puts the two side by side.
+
+**What you need.** An analyser with 8 channels that samples at 24 MHz and whose inputs
+stand 5 V (the usual small USB ones do), PulseView or sigrok-cli, and three resistors of
+about 10 kOhm.
+
+**The resistors.** From `TEST*`, `RAS*` and `RD*` to +5 V (the Mega's 5V pin). A Model I
+has such a resistor on `TEST*`; without one the line floats, and the harness does not take
+a bus whose `TEST*` reads low. `RAS*` and `RD*` float as well until the harness has held
+the bus once, and Target listens to them before that: if they pick up noise it hears a
+running machine, or the outward connector of an interface, where nothing takes the bus.
+
+**The clips.** On the 40-pin end of the cable, so that the shield and the cable are in the
+picture too; ground on pin 8, 29 or 37.
+
+| Line | Connector pin | Mega pin |
+| --- | --- | --- |
+| `RAS*` | 1 | 2 |
+| `CAS*` | 3 | 3 |
+| `MUX` | 16 | 16 |
+| `RD*` | 15 | 19 |
+| `WR*` | 13 | 15 |
+| `IN*` | 19 | 18 |
+| `OUT*` | 12 | 14 |
+| `TEST*` | 23 | 47 |
+
+Name the channels in PulseView as in the first column, with or without the asterisk. If
+they stay `D0` to `D7`, tell the tool: `--map D0=RAS,D1=CAS,...`. With fewer channels, what
+is there is compared; `RAS*` has to be.
+
+**The capture.**
+
+1. Flash the image the bench runs (`pio run -e mega2560 -t upload`), so that both are the
+   same build.
+2. Start the harness with nothing on the cable. If Target proposes anything but "nothing",
+   say "nothing" with UP and DOWN. The bus check fails - there is nothing there - and any
+   button leads to the main menu.
+3. Open ROM. In PulseView: 24 MHz, three seconds' worth of samples. Start the capture, then
+   press SELECT on ROM Detection. It reads the ROM's place for about a second, with nothing
+   to read: the same read cycle some 27,000 times, the DRAM refresh between them.
+4. Export the capture as VCD ("Value Change Dump").
+
+**The comparison.**
+
+```sh
+sh sim/run.sh sim/scenarios/long/bus-cycles.scn     # writes sim/build/traces/bus-cycles.vcd
+python3 scripts/trace/compare.py sim/build/traces/bus-cycles.vcd capture.vcd
+```
+
+It does not lay the two recordings over each other: they start at different moments, and
+one runs on a simulated clock. It cuts each into bus cycles - from the first strobe going
+low until all are high again and `MUX` has fallen - and compares, kind by kind (a read, a
+refresh), where each edge falls from the cycle's start. Then what a simulator is most
+likely to get wrong, which the inside of a cycle cannot show because a cycle runs with
+interrupts off:
+
+| Figure | The bench says | What it is |
+| --- | --- | --- |
+| refresh period | 12.56 us | the timer |
+| cycle to refresh | 5.5 us | how soon after a read the refresh that waited gets in: the interrupt's way in |
+| read to the next | 36.3 us | the loop around a read, and what the refresh costs it |
+| 128 refreshes, the longest | 1.616 ms | every row of the DRAM once. This is the figure the 2 ms of [constraints.md](constraints.md), section 2, is about |
+
+An edge may be off by two sample periods and a hundredth - the two clocks are not the same
+crystal. The tool takes the sample rate from the file where sigrok has written it, else
+from the times in it; `--rate-hz 24000000` says it outright. It prints both tables and ends
+with "The capture agrees with the bench" (exit status 0) or with one `DIFFERENT` line for
+each figure that is off (1). What it cannot read it says, with status 2.
+
+**What a difference means.** Inside a cycle: the bench stamps a pin at the wrong moment,
+or the two are not the same build. Between cycles: the simulator's timer or its interrupts
+are not the Mega's - then the figures of the bench are to be corrected, the refresh margin
+first, and not the tool. A few cycles "of kinds the bench does not make" are lines that
+nobody drives; many are the harness doing something the bench does not.
+
+**What it cannot show.** Levels and edges: an analyser sees 0 and 1. Anything shorter than
+two samples, which it says it has not judged. The address and data lines, which eight
+channels do not hold. And nothing about a bus with a Model I on it.
+
+The tool's own tests (`scripts/trace/test_compare.py`, run by `scripts/check.sh`) make a
+capture from a recording - sampled at another moment, by a clock that is off, under other
+names, with noise on the open lines - and change one thing at a time in it. **No real
+capture has been read by it yet.** The reader keeps to the VCD format as it is specified
+and to how sigrok lays its files out as far as that is known here; the first capture is
+its test.
 
 ## What it has shown so far
 

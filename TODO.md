@@ -123,6 +123,10 @@ Designed in `docs/`, with little or no code yet.
 
 What 1.2.0 added has run against models of the boards only. Before any of it is relied on:
 
+- [ ] A logic analyser on the harness with nothing on the cable, compared with the bench's
+      trace: [docs/simulated-bench.md](docs/simulated-bench.md#the-bench-against-a-logic-analyser).
+      It needs no Model I and risks none, and it is the first measurement of anything here -
+      of the DRAM refresh margin above all.
 - [ ] Before the cable goes onto an Expansion Interface for the first time: with a meter,
       that each signal arrives at the pin the netlist gives (1 `RAS*`, 23 `TEST*`, ground
       on 8, 29 and 37, nothing on 39), and that the interface has its own power. Never its
