@@ -63,7 +63,7 @@ fights  none
 | `screen <line> "<text>"` | a line of the Model I's screen, 0 to 15, as its ROM left it: the models have no Z80 to print one. Before the firmware runs |
 | `float high` / `low` | what the Mega reads on a line that nothing drives; `low` unless said |
 | `fault remove <part>` | a part out of its socket |
-| `fault pin <part> <pin> low` / `high` / `open` | one pin of a part |
+| `fault pin <part> <pin> low` / `high` / `open` / `none` | one pin of a part; `none` takes the fault back, for a chip that has been pulled or swapped |
 | `fault net <name> low` / `high` | a line shorted to a rail |
 | `fault bridge <name> <name>` | two lines shorted to each other |
 | `wait "<text>" <ms>`, `expect "<text>" <ms>` | run until the serial log says so, looking only after the last match |

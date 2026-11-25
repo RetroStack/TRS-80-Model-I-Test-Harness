@@ -291,6 +291,42 @@ ROMs reading as they should, the chip is the one suspect left. When the ledger h
 left to ask it offers the DRAM and VRAM tests, which go through every cell where hardware
 detection tries a few, and EI RAM where there is an Expansion Interface.
 
+**SWAP.** When the suspects are several and no test is left that would tell them apart -
+NEXT names nothing, or a test you have run already - the ledger offers the repairer's next
+step, as its last line: `SELECT: swap Z19 with Z18 (4116)`. It is the first suspect that has
+a part of its own type on the same board that is tested good, the nearest in number. ROMs
+and the character generator are never offered: the same type, other contents. Nor are the
+straps.
+
+1. SELECT opens the page for it: which two chips, and what to do. Nothing has happened yet;
+   MENU goes back. (Where the ledger runs over more than one page, read it to its end
+   first: SELECT does nothing while a page waits for a button.)
+2. Switch the Model I off - and the Expansion Interface, for a part of it - and swap the two
+   chips, if both sit in sockets. Mind the notch. Switch on again. **Leave the harness on**:
+   it holds what failed before in its memory, and nowhere else.
+3. RIGHT says "they are swapped". What was recorded is then forgotten - it was found about
+   another arrangement of chips - and the ledger leads you through the tests that had run:
+   `Run again: Bus Check (RIGHT)`, then the next. A RAM test that had found something has
+   to be run again as the whole suite.
+4. When all have run, the top of the ledger says what the swap has shown:
+
+| It says | What it means | What to do |
+| --- | --- | --- |
+| Now at Z18: it went with the chip | Something else fails than before, and the socket the suspect's chip went into explains it | That chip is the faulty one. Replace it, then LEFT |
+| Still at Z19, with another chip | Exactly what failed before fails again | The chip that left the socket is good. Left are the socket, its solder and traces - and the other suspects. The next one is offered |
+| Nothing fails now | What failed before has passed | A bad contact that pulling the chip has cured, or a fault of the chip that its new place does not use. LEFT, swap back, run the tests: if it fails again, it is the chip |
+| Something else fails now | Other things fail, and the partner's socket does not explain them | Something else changed with the swap. Are both chips seated, no pin bent? LEFT starts afresh |
+
+What a swap cannot do:
+
+- **It assumes one fault at a time**, and that the partner's chip is good in every part of
+  it. "Tested good" was said of the chip in its old place, which may use fewer of its
+  gates than the new one.
+- **It knows no sockets.** On an original board most chips are soldered. Then the suspects
+  are as far as the harness goes.
+- **It does not survive the harness being switched off**, and LEFT, another Target or
+  another Board Rev forget it.
+
 Two headings appear only when there is something under them. *Failed, and no part explains
 it*: no single fault of the model fits. *Comes and goes*: the same question has passed once
 and failed once, and a pass like that clears nothing.

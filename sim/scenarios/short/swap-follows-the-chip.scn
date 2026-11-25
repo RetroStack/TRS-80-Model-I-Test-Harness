@@ -1,0 +1,77 @@
+name    Rev G, the output of one DRAM stuck low: a swap shows that it is the chip
+#
+# Four parts are suspected of bit 3 of the DRAM, and with ROMs nobody knows
+# ROM Detection cannot take the two ROMs off the list. No test is left that
+# would tell the suspects apart, and the ledger offers a swap: Z19, the
+# DRAM of that bit, with Z18, its neighbour, which is tested good.
+#
+# The swap is entered on the screen's second page. The chips change places
+# - the fault is then in Z18's socket - and the ledger leads through the
+# tests that had run. Bit 2 fails where bit 3 did: the fault went with the
+# chip.
+
+target  model-i revg
+fault   pin Z19 14 low
+
+wait    "Ledger: hardware detection, 28 probes, 1 failed" 60000
+wait    "Opening screen 'Main Menu'" 30000
+press   SELECT
+wait    "Opening screen 'Board Rev'" 5000
+press   DOWN 4
+press   SELECT
+wait    "Opening screen 'Main Menu'" 5000
+press   DOWN 4
+press   SELECT
+expect  "Ledger: suspect=4 undecided=0" 20000
+expect  "Ledger: next ROM Detection" 5000
+wait    "Ledger: END" 5000
+# A test is left that might decide: no swap yet.
+refuse  "Ledger: swap "
+
+press   RIGHT
+wait    "ROM: RESULT INCONCLUSIVE" 60000
+press   MENU
+wait    "Opening screen 'ROM'" 5000
+press   MENU
+wait    "Opening screen 'Main Menu'" 5000
+press   SELECT
+expect  "Ledger: swap Z19 with Z18 (4116)" 20000
+wait    "Ledger: END" 5000
+
+# SELECT opens the page where the swap is entered - once the ledger has been
+# read to its end: where it runs over a page, DOWN pages on and SELECT does
+# not. SELECT on the swap's page does nothing: two presses of one button do
+# not forget what was recorded.
+press   DOWN
+press   SELECT
+expect  "Swap: offered Z19 and Z18 (4116)" 10000
+press   SELECT
+refuse  "Swap: entered"
+press   RIGHT
+expect  "Swap: entered" 10000
+expect  "Ledger: swapped Z19 and Z18: waiting, run again Bus Check" 20000
+wait    "Ledger: END" 5000
+
+# The two chips change places.
+fault   pin Z19 14 none
+fault   pin Z18 14 low
+
+press   RIGHT
+wait    "Diag: RESULT" 120000
+press   SELECT
+wait    "Opening screen 'Main Menu'" 10000
+press   SELECT
+expect  "Ledger: swapped Z19 and Z18: waiting, run again HW Detection" 20000
+wait    "Ledger: END" 5000
+press   RIGHT
+wait    "Ledger: hardware detection, 28 probes, 1 failed" 60000
+wait    "Detect: RESULT" 30000
+press   SELECT
+wait    "Opening screen 'Main Menu'" 10000
+press   SELECT
+expect  "Ledger: swapped Z19 and Z18: went with the chip" 20000
+expect  "Ledger: suspect Z18 4116 explains" 5000
+wait    "Ledger: END" 5000
+
+rules   clean
+fights  none

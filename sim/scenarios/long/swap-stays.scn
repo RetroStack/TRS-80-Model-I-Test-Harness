@@ -1,0 +1,84 @@
+name    Rev G, the output of one DRAM stuck low, and the swap does not move it
+#
+# As in the short scenario of the swap, up to where the chips change places.
+# Here the fault is not the chip's: it stays in Z19's socket, with Z18's
+# chip in it - a contact, a joint, a trace. The same bit fails again, and
+# the ledger says that the chip which left the socket is good.
+#
+# Then the next suspect is due. The two ROMs are not parts to swap - the
+# same type, other contents - so it is Z68, the data buffer. Z19 is not
+# offered again.
+
+target  model-i revg
+fault   pin Z19 14 low
+
+wait    "Ledger: hardware detection, 28 probes, 1 failed" 60000
+wait    "Opening screen 'Main Menu'" 30000
+press   SELECT
+wait    "Opening screen 'Board Rev'" 5000
+press   DOWN 4
+press   SELECT
+wait    "Opening screen 'Main Menu'" 5000
+press   DOWN 4
+press   SELECT
+wait    "Ledger: END" 20000
+press   RIGHT
+wait    "ROM: RESULT INCONCLUSIVE" 60000
+press   MENU
+wait    "Opening screen 'ROM'" 5000
+press   MENU
+wait    "Opening screen 'Main Menu'" 5000
+press   SELECT
+expect  "Ledger: swap Z19 with Z18 (4116)" 20000
+wait    "Ledger: END" 5000
+press   DOWN
+press   SELECT
+expect  "Swap: offered Z19 and Z18 (4116)" 10000
+
+# MENU there leaves everything as it is.
+press   MENU
+expect  "Ledger: BEGIN board=Rev G passed=95 failed=1" 20000
+wait    "Ledger: END" 5000
+refuse  "Swap: entered"
+refuse  "Ledger: swapped"
+
+press   DOWN
+press   SELECT
+wait    "Swap: offered Z19 and Z18 (4116)" 10000
+press   RIGHT
+expect  "Swap: entered" 10000
+expect  "Ledger: cleared" 5000
+expect  "Ledger: swapped Z19 and Z18: waiting, run again Bus Check" 20000
+wait    "Ledger: END" 5000
+
+# The chips are swapped, and the fault is where it was.
+press   RIGHT
+wait    "Diag: RESULT" 120000
+press   SELECT
+wait    "Opening screen 'Main Menu'" 10000
+press   SELECT
+expect  "Ledger: swapped Z19 and Z18: waiting, run again HW Detection" 20000
+wait    "Ledger: END" 5000
+press   RIGHT
+wait    "Ledger: hardware detection, 28 probes, 1 failed" 60000
+wait    "Detect: RESULT" 30000
+press   SELECT
+wait    "Opening screen 'Main Menu'" 10000
+press   SELECT
+expect  "Ledger: swapped Z19 and Z18: stayed" 20000
+expect  "Ledger: swap Z68 with Z" 5000
+expect  "Ledger: suspect Z19 4116 explains" 5000
+wait    "Ledger: END" 5000
+
+# The next swap is entered: what the first has shown is kept.
+press   DOWN
+press   SELECT
+expect  "Swap: offered Z68 and Z" 10000
+press   RIGHT
+expect  "Swap: entered" 10000
+expect  "Ledger: swapped Z68 and Z" 20000
+wait    "Ledger: END" 5000
+refuse  "Ledger: swapped Z68 and Z19"
+
+rules   clean
+fights  none

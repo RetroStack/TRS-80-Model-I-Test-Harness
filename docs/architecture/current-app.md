@@ -36,7 +36,7 @@ Folders under `M1TestHarness/screens/` follow the main menu. Titles are the menu
 | Target | `target/TargetConsole(true)` | - |
 | Bus Check | `DiagnosticConsole(true)` | - |
 | HW Detection | `HardwareDetectionConsole` | - |
-| Diagnosis | `diagnosis/DiagnosisConsole` | the test the ledger asks for: `DiagnosticConsole(true)`, `HardwareDetectionConsole`, `rom/ROMDetectionConsole`, `expansion/EiCheckConsole`, `dram/DRAMTestSuiteConsole`, `video/VRAMTestSuiteConsole` |
+| Diagnosis | `diagnosis/DiagnosisConsole` | the test the ledger asks for: `DiagnosticConsole(true)`, `HardwareDetectionConsole`, `rom/ROMDetectionConsole`, `expansion/EiCheckConsole`, `dram/DRAMTestSuiteConsole`, `video/VRAMTestSuiteConsole`, `expansion/EiRamTestSuiteConsole`; and itself a second time, as the page where a swap is entered (`DiagnosisConsole(from, with, stayed)`, title "Swap") |
 | DRAM | `dram/DRAMMenu` | `common/MemoryViewerConsole(DRAM)`, `dram/DRAMTestSuiteConsole`, `common/RamSingleTestMenu(DRAM)` |
 | ROM | `rom/ROMMenu` | `rom/ROMDetectionConsole`, `common/MemoryViewerConsole(ROM)`, `rom/ROMDumpConsole` |
 | Cassette | `cassette/CassetteMenu` | `cassette/CassetteTestSuiteConsole`, `cassette/CassetteSongPlayerMenu` |
@@ -96,7 +96,11 @@ the cable, lower-case modification, DRAM size set and detected, the video settin
 written), the row each menu was left on, one `TestOutcome` per test area for the menus and
 the report, and the evidence for the parts ledger: which probes have passed and which have
 failed, a bit each (`Diagnosis::Evidence`). Every test that judges something records it
-there; changing the target forgets it, and so does LEFT on the Diagnosis screen.
+there; changing the target forgets it, and so does LEFT on the Diagnosis screen. With it
+are kept which tests have recorded and which have recorded a failure, a bit each, and a
+swap that is being judged (`SwapCheck::Swap`): its two parts and what had run and failed
+before it. Entering a swap forgets the evidence and keeps that; a change of target or of
+board revision, and LEFT, forget the swap as well.
 Nothing is written to EEPROM: a power cycle of the harness starts from the defaults.
 
 One setting stops the bus being taken at all: with the target "EI outward", `BusScope`
@@ -126,6 +130,7 @@ without an Arduino dependency, which the host tests compile as it is:
 | `ShieldButtons.h` | Buttons down and seen | Shield test |
 | `Probes.h`, `ProbeEvidence.h` | A probe is one yes or no about the machine. The quick probes, as templates over a bus; what each test's own result is in probes | HW Detection; Bus Check, the RAM suites, ROM detection |
 | `Diagnosis.h`, `FaultDictionary.h`, `LedgerText.h` | Elimination over a fault dictionary: what a pass clears, what a failure suspects, which test to run next. Reading the generated tables. The ledger's words | `Ledger.cpp`, Diagnosis |
+| `SwapCheck.h` | Swap and confirm: which part a suspect changes places with, which tests are owed again after the swap, and what they then say - went with the chip, stayed, gone, unclear | `Ledger.cpp`, Diagnosis |
 | `SeenWorking.h` | The ROM's prompt in video RAM; its keyboard scan heard on the bus | HW Detection, Bus Check |
 | `Target.h`, `TargetMemory.h`, `RevisionHints.h` | What is on the cable, from what is heard and read - and, where that is nothing, from where memory answers; what the bus check leaves out for it; which board revisions fit what was seen | Target, Bus Check, HW Detection |
 | `EiChecks.h` | The Expansion Interface's clock, its interrupt line and its RAM: what a bus with nothing on it cannot pass | EI Check, EI RAM |

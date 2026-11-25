@@ -27,7 +27,9 @@
 //                                       firmware runs
 //   float    high | low                 what an undriven line reads
 //   fault    remove <part>              a part out of its socket
-//   fault    pin <part> <pin> low | high | open
+//   fault    pin <part> <pin> low | high | open | none
+//                                       none takes the fault back: a chip
+//                                       that has been pulled, or mended
 //   fault    net <name> low | high      a line shorted to a rail
 //   fault    bridge <name> <name>       two lines shorted to each other
 //                                       a part of the Expansion Interface is
@@ -423,9 +425,18 @@ class Run {
       if (part < 0) {
         return fail_("no such part");
       }
-      const BoardSim::PinFault fault = parts[4] == "low"    ? BoardSim::PinFault::STUCK_LOW
-                                       : parts[4] == "high" ? BoardSim::PinFault::STUCK_HIGH
-                                                            : BoardSim::PinFault::OPEN;
+      BoardSim::PinFault fault;
+      if (parts[4] == "low") {
+        fault = BoardSim::PinFault::STUCK_LOW;
+      } else if (parts[4] == "high") {
+        fault = BoardSim::PinFault::STUCK_HIGH;
+      } else if (parts[4] == "open") {
+        fault = BoardSim::PinFault::OPEN;
+      } else if (parts[4] == "none") {
+        fault = BoardSim::PinFault::NONE;
+      } else {
+        return fail_("fault pin: low | high | open | none");
+      }
       board.faultPin(part, (uint8_t)atoi(parts[3].c_str()), fault);
       return Verdict::PASS;
     }
