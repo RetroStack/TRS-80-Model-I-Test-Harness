@@ -1,0 +1,510 @@
+#!/usr/bin/env python3
+"""Compares a logic analyser's capture of the harness's bus with the bench's trace.
+
+    python3 scripts/trace/compare.py <bench.vcd> <capture.vcd> [options]
+    python3 scripts/trace/compare.py --describe <file.vcd> [options]
+
+The simulated bench (docs/simulated-bench.md) runs the firmware in a
+simulator of the Mega. Whether that simulator keeps the Mega's time - how
+long an instruction takes, when an interrupt gets in - only a Mega can say.
+This puts the two side by side: the bench's trace of a scenario
+(`trace start` in sim/bench.cpp), and a capture of the real harness doing
+the same thing, exported as VCD (PulseView, sigrok-cli).
+
+It does not compare the two recordings edge for edge: they do not start at
+the same moment, and one runs on a simulated clock. It cuts each into bus
+cycles and compares what the cycles look like and how they follow each
+other:
+
+  - A cycle runs from the first strobe going low (RAS*, CAS*, RD*, WR*,
+    IN*, OUT*) until all of them are high again, and on to the fall of MUX
+    right after it. Its kind is which edges each line has in it: a read, a
+    write, a refresh (RAS* alone), a port cycle.
+  - For each kind: how many, and where each edge falls from the cycle's
+    start.
+  - What a simulator is most likely to get wrong, which the inside of a
+    cycle cannot show - a cycle runs with interrupts off: the refresh
+    pulse's period, how soon after a cycle the refresh that waited gets in,
+    how long 128 refreshes in a row take (every row of the DRAM once), and
+    the time from one cycle to the next of its kind.
+
+Channels are known by name - RAS, CAS, MUX, RD, WR, IN, OUT, TEST, with or
+without an asterisk, "_N" or "~" - or by --map D0=RAS,D1=CAS,... for an
+analyser that calls them D0 to D7. What both files have is compared; RAS*
+has to be among it.
+
+Exit status: 0 the two agree, 1 they differ, 2 a file cannot be read or
+compared. Standard library only.
+"""
+
+import argparse
+import statistics
+import sys
+
+STROBES = ("RAS", "CAS", "RD", "WR", "IN", "OUT")
+CHANNELS = STROBES + ("MUX", "TEST")
+UNIT_NS = {"s": 1e9, "ms": 1e6, "us": 1e3, "ns": 1.0, "ps": 1e-3, "fs": 1e-6}
+
+# A cycle's MUX falls a call after its last strobe has risen: about a
+# microsecond in the firmware as it is built.
+TAIL_NS = 2000.0
+# Refreshes further apart than this are not one run of them: the bus was let
+# go in between.
+RUN_GAP_NS = 2e6
+ROWS = 128
+# A kind the bench has fewer of than this is not asked of the capture, and a
+# kind the capture has fewer of than this is not judged.
+MIN_IN_BENCH = 20
+MIN_IN_CAPTURE = 5
+# Of the capture's cycles, how many may be of kinds the bench does not make
+# before that is a difference: lines that nobody drives make a few.
+STRAY_SHARE = 0.01
+RELATIVE = 0.01       # the two clocks
+RELATIVE_SPAN = 0.02  # the longest of many: it moves more
+
+
+class Unreadable(Exception):
+    pass
+
+
+# ---------------------------------------------------------------------------
+# Reading
+# ---------------------------------------------------------------------------
+
+def canonical(name):
+    """RAS* / ras_n / ~RAS / RAS# -> RAS; None for a name that is no bus line."""
+    text = name.strip().upper().lstrip("~/!")
+    for suffix in ("*", "#", "_N", "_B", "_L"):
+        if text.endswith(suffix):
+            text = text[:-len(suffix)]
+    return text if text in CHANNELS else None
+
+
+class Recording:
+    """What a VCD file holds of the bus."""
+
+    def __init__(self):
+        self.changes = {}  # line -> [(time in ns, 0 / 1 / None for z and x)]
+        self.unit = None   # the file's unit of time, in ns
+        self.rate = None   # the sample rate in Hz, where the file says so
+
+
+def read_vcd(stream, mapping=None):
+    """Reads a VCD file. Token by token: sigrok writes several changes on one line."""
+    mapping = mapping or {}
+    tokens = stream.read().split()
+    recording = Recording()
+    changes = recording.changes
+    ids = {}
+    time = 0.0
+    i = 0
+    count = len(tokens)
+    while i < count:
+        token = tokens[i]
+        if token == "$timescale":
+            end = end_of(tokens, i)
+            text = "".join(tokens[i + 1:end])
+            digits = text.rstrip("abcdefghijklmnopqrstuvwxyz")
+            unit = text[len(digits):]
+            if unit not in UNIT_NS or not digits.isdigit():
+                raise Unreadable("timescale %r is not one this reads" % text)
+            recording.unit = int(digits) * UNIT_NS[unit]
+            i = end + 1
+        elif token == "$var":
+            end = end_of(tokens, i)
+            fields = tokens[i + 1:end]
+            if len(fields) >= 4 and fields[1] == "1":
+                given = fields[3]
+                line = canonical(mapping.get(given, given))
+                if line is not None:
+                    if line in changes:
+                        raise Unreadable("two channels are called %s" % line)
+                    ids[fields[2]] = line
+                    changes[line] = []
+            i = end + 1
+        elif token == "$comment":
+            # sigrok: "Acquisition with 8/8 channels at 24 MHz".
+            end = end_of(tokens, i)
+            words = tokens[i + 1:end]
+            for at, word in enumerate(words[:-2]):
+                factor = {"Hz": 1.0, "kHz": 1e3, "MHz": 1e6, "GHz": 1e9}.get(words[at + 2])
+                if word == "at" and factor is not None:
+                    try:
+                        recording.rate = float(words[at + 1]) * factor
+                    except ValueError:
+                        pass
+            i = end + 1
+        elif token in ("$dumpvars", "$dumpall", "$dumpon", "$dumpoff", "$end"):
+            i += 1  # the values between them are changes like any other
+        elif token.startswith("$"):
+            i = end_of(tokens, i) + 1
+        elif token[0] == "#":
+            if recording.unit is None:
+                raise Unreadable("a time before any timescale")
+            try:
+                time = int(token[1:]) * recording.unit
+            except ValueError:
+                raise Unreadable("%r is no time" % token)
+            i += 1
+        elif token[0] in "bBrR":
+            # A vector or a real: its value, then its identifier.
+            if i + 1 >= count:
+                raise Unreadable("a value without its identifier at the end")
+            line = ids.get(tokens[i + 1])
+            if line is not None and token[0] in "bB":
+                changes[line].append((time, {"0": 0, "1": 1}.get(token[-1])))
+            i += 2
+        elif token[0] in "01xXzZ":
+            line = ids.get(token[1:])
+            if line is not None:
+                changes[line].append((time, {"0": 0, "1": 1}.get(token[0])))
+            i += 1
+        else:
+            raise Unreadable("%r is nothing a VCD file has there" % token)
+    if not changes:
+        raise Unreadable("no channel is called like a bus line (RAS, CAS, MUX, RD, WR, "
+                         "IN, OUT, TEST): name them, or use --map")
+    return recording
+
+
+def end_of(tokens, start):
+    try:
+        return tokens.index("$end", start)
+    except ValueError:
+        raise Unreadable("%s without its $end" % tokens[start])
+
+
+def sample_period(recording, lines):
+    """The capture's sample period in ns, from the times of its changes.
+
+    Every change is on a sample, so every step between two of them is a
+    whole number of samples. Edges of a bus cycle are several samples apart,
+    so the smallest step is not one sample: the period is the largest that
+    divides the smallest step and fits all the steps near it - up to what
+    the file's unit of time rounds away.
+    """
+    times = sorted(set(time for line in lines for time, _ in recording.changes[line]))
+    steps = sorted(set(round(b - a, 4) for a, b in zip(times, times[1:]) if b > a))
+    if not steps:
+        raise Unreadable("nothing changes in it")
+    smallest = steps[0]
+    near = [step for step in steps if step <= 64 * smallest][:4000]
+    unit = recording.unit
+    for divisor in range(1, 65):
+        period = smallest / divisor
+        if all(abs(step - round(step / period) * period)
+               <= unit * (1.0 + round(step / period) / divisor) + 1e-4 for step in near):
+            return period
+    raise Unreadable("its sample rate cannot be told from it: give --rate-hz")
+
+
+# ---------------------------------------------------------------------------
+# Cycles
+# ---------------------------------------------------------------------------
+
+class Cycle:
+    __slots__ = ("start", "end", "edges", "kind")
+
+    def __init__(self, start):
+        self.start = start
+        self.end = start
+        self.edges = []  # (line, "f" or "r", ns from the start)
+        self.kind = None
+
+
+def kind_of(edges, lines):
+    """Which edges each line has, in the order of CHANNELS: (("RAS", "fr"), ...)."""
+    return tuple((line, "".join(way for name, way, _ in edges if name == line))
+                 for line in CHANNELS if line in lines and any(name == line for name, _, _ in edges))
+
+
+def name_of(kind):
+    have = dict(kind)
+    if set(have) <= {"RAS"}:
+        return "refresh"
+    for line, name in (("RD", "read"), ("WR", "write"), ("IN", "port read"), ("OUT", "port write")):
+        if line in have:
+            return name
+    return "other"
+
+
+def signature(kind):
+    return " ".join("%s:%s" % (line, ways.replace("f", "\\").replace("r", "/"))
+                    for line, ways in kind)
+
+
+def cycles_of(changes, lines):
+    """The bus cycles in the changes of a recording, over the lines given.
+
+    A cycle that begins or runs while one of its strobes is not driven is
+    left out: it is the bus being taken or let go, or noise on an open wire.
+    """
+    strobes = [line for line in STROBES if line in lines]
+    events = sorted((time, line, level) for line in lines for time, level in changes[line])
+    level = {line: None for line in lines}
+    cycles = []
+    current = None
+    broken = False
+    closed = None  # the cycle that has just ended, still open to its MUX fall
+    for time, line, new in events:
+        old = level[line]
+        if new == old:
+            continue
+        level[line] = new
+        low = [s for s in strobes if level[s] == 0]
+        unknown = [s for s in strobes if level[s] is None]
+        if current is None:
+            if line == "MUX" and closed is not None and old == 1 and new == 0 and \
+                    time - closed.end <= TAIL_NS:
+                closed.edges.append(("MUX", "f", time - closed.start))
+                closed = None
+                continue
+            if line in strobes and new == 0 and low == [line]:
+                closed = None
+                current = Cycle(time)
+                current.edges.append((line, "f", 0.0))
+                broken = bool(unknown)
+            continue
+        if old is None or new is None:
+            broken = True
+        else:
+            current.edges.append((line, "f" if new == 0 else "r", time - current.start))
+        if not low:
+            current.end = time
+            if not broken and not unknown:
+                cycles.append(current)
+                closed = current
+            current = None
+    for cycle in cycles:
+        cycle.kind = kind_of(cycle.edges, lines)
+    return cycles
+
+
+# ---------------------------------------------------------------------------
+# What is compared
+# ---------------------------------------------------------------------------
+
+def shortest_pulse(cycle):
+    """The shortest time one line stays at a level within the cycle."""
+    last = {}
+    shortest = None
+    for line, _, at in cycle.edges:
+        if line in last and (shortest is None or at - last[line] < shortest):
+            shortest = at - last[line]
+        last[line] = at
+    return shortest
+
+
+def summary_of(changes, lines):
+    """Everything compare() looks at, for one recording."""
+    cycles = cycles_of(changes, lines)
+    kinds = {}
+    for cycle in cycles:
+        kinds.setdefault(cycle.kind, []).append(cycle)
+    shapes = {}
+    for kind, members in kinds.items():
+        edges = len(members[0].edges)
+        offsets = [statistics.median(c.edges[e][2] for c in members) for e in range(edges)]
+        labels = []
+        seen = {}
+        for line, way, _ in members[0].edges:
+            seen[(line, way)] = seen.get((line, way), 0) + 1
+            labels.append("%s %s%s" % (line, "falls" if way == "f" else "rises",
+                                       "" if seen[(line, way)] == 1 else " (%d)" % seen[(line, way)]))
+        pulses = [p for p in (shortest_pulse(c) for c in members) if p is not None]
+        shapes[kind] = {"count": len(members), "labels": labels, "offsets": offsets,
+                        "pulse": min(pulses) if pulses else None}
+
+    figures = {}
+    refresh = [c for c in cycles if name_of(c.kind) == "refresh"]
+    periods = [b.start - a.start for a, b in zip(refresh, refresh[1:])
+               if b.start - a.start <= RUN_GAP_NS]
+    if len(periods) >= MIN_IN_CAPTURE:
+        figures["refresh period"] = statistics.median(periods)
+    # Every row once: 128 refreshes in a row, the bus held all the while.
+    spans = []
+    run = []
+    for cycle in refresh:
+        if run and cycle.start - run[-1] > RUN_GAP_NS:
+            run = []
+        run.append(cycle.start)
+        if len(run) >= ROWS:
+            spans.append(run[-1] - run[-ROWS])
+    if spans:
+        figures["128 refreshes, the longest"] = max(spans)
+    # A refresh that had to wait for a cycle: how soon after it gets in.
+    waits = [b.start - a.end for a, b in zip(cycles, cycles[1:])
+             if name_of(a.kind) != "refresh" and name_of(b.kind) == "refresh"
+             and b.start - a.end <= RUN_GAP_NS]
+    if len(waits) >= MIN_IN_CAPTURE:
+        figures["cycle to refresh, the shortest"] = min(waits)
+        figures["cycle to refresh, the median"] = statistics.median(waits)
+    # From one cycle to the next of its kind, refreshes between them or
+    # not: the loop around the cycle, and what the refresh costs it.
+    for kind, members in kinds.items():
+        if name_of(kind) == "refresh" or len(members) < MIN_IN_BENCH:
+            continue
+        steps = [b.start - a.start for a, b in zip(members, members[1:])
+                 if b.start - a.start <= RUN_GAP_NS]
+        if len(steps) >= MIN_IN_CAPTURE:
+            figures["%s to the next (%s)" % (name_of(kind), signature(kind))] = \
+                statistics.median(steps)
+    return {"cycles": len(cycles), "shapes": shapes, "figures": figures}
+
+
+def describe(summary, out):
+    out.write("%d cycles\n" % summary["cycles"])
+    for kind, shape in sorted(summary["shapes"].items(), key=lambda item: -item[1]["count"]):
+        out.write("  %-10s %7d  %s\n" % (name_of(kind), shape["count"], signature(kind)))
+        if shape["count"] >= MIN_IN_CAPTURE:
+            for label, offset in zip(shape["labels"], shape["offsets"]):
+                out.write("      %-16s %9.1f ns\n" % (label, offset))
+    for name, value in sorted(summary["figures"].items()):
+        out.write("  %-44s %12.1f ns\n" % (name, value))
+
+
+def compare(bench, capture, sample, tolerance=None):
+    """The differences between two summaries, as lines of text, and what was not judged.
+
+    sample: the capture's sample period in ns. An edge is where the analyser
+    saw it, up to a sample late; two of them are allowed, and a hundredth
+    for the two clocks.
+    """
+    absolute = 2 * sample if tolerance is None else tolerance
+    differences = []
+    skipped = []
+
+    def off(name, expected, found, relative=RELATIVE):
+        allowed = absolute + relative * abs(expected)
+        if abs(found - expected) > allowed:
+            differences.append("%s: %.1f ns in the bench, %.1f ns in the capture (%.1f allowed)"
+                               % (name, expected, found, allowed))
+
+    for kind, shape in sorted(bench["shapes"].items(), key=lambda item: -item[1]["count"]):
+        if shape["count"] < MIN_IN_BENCH:
+            continue
+        title = "%s (%s)" % (name_of(kind), signature(kind))
+        if shape["pulse"] is not None and shape["pulse"] < 2 * sample:
+            skipped.append("%s: a pulse of %.0f ns in it, sampled every %.0f ns"
+                           % (title, shape["pulse"], sample))
+            continue
+        other = capture["shapes"].get(kind)
+        if other is None or other["count"] < MIN_IN_CAPTURE:
+            differences.append("%s: %d in the bench, %d in the capture"
+                               % (title, shape["count"], other["count"] if other else 0))
+            continue
+        # Edge by edge, by its name: the same edges in another order show as
+        # the edges that have moved.
+        mine = dict(zip(shape["labels"], shape["offsets"]))
+        theirs = dict(zip(other["labels"], other["offsets"]))
+        for label in shape["labels"]:
+            off("%s, %s" % (title, label), mine[label], theirs[label])
+
+    judged = set(kind for kind, shape in bench["shapes"].items()
+                 if shape["count"] >= MIN_IN_BENCH)
+    stray = sum(shape["count"] for kind, shape in capture["shapes"].items() if kind not in judged)
+    if capture["cycles"] and stray > STRAY_SHARE * capture["cycles"]:
+        worst = sorted(((shape["count"], kind) for kind, shape in capture["shapes"].items()
+                        if kind not in judged), reverse=True)[:3]
+        differences.append("%d of the capture's %d cycles are of kinds the bench does not make: %s"
+                           % (stray, capture["cycles"],
+                              "; ".join("%d x %s" % (n, signature(k)) for n, k in worst)))
+
+    for name, value in sorted(bench["figures"].items()):
+        if name not in capture["figures"]:
+            differences.append("%s: %.1f ns in the bench, not found in the capture" % (name, value))
+        else:
+            off(name, value, capture["figures"][name],
+                RELATIVE_SPAN if name.startswith("128") else RELATIVE)
+    return differences, skipped
+
+
+# ---------------------------------------------------------------------------
+
+def parse_map(text):
+    mapping = {}
+    for pair in filter(None, (text or "").split(",")):
+        if "=" not in pair:
+            raise Unreadable("--map wants D0=RAS,D1=CAS,...: %r" % pair)
+        given, line = pair.split("=", 1)
+        if canonical(line) is None:
+            raise Unreadable("--map: %r is no bus line" % line)
+        mapping[given.strip()] = line.strip()
+    return mapping
+
+
+def load(path, mapping):
+    try:
+        with open(path) as stream:
+            return read_vcd(stream, mapping)
+    except OSError as error:
+        raise Unreadable("%s: %s" % (path, error.strerror))
+    except Unreadable as error:
+        raise Unreadable("%s: %s" % (path, error))
+
+
+def main(arguments, out=sys.stdout):
+    parser = argparse.ArgumentParser(
+        description="Compares a logic analyser's capture of the harness's bus (VCD) with the "
+                    "simulated bench's trace of the same.")
+    parser.add_argument("bench", help="the bench's trace, or with --describe any VCD file")
+    parser.add_argument("capture", nargs="?", help="the capture, exported as VCD")
+    parser.add_argument("--describe", action="store_true",
+                        help="print the cycles of one file and compare nothing")
+    parser.add_argument("--map", default="",
+                        help="channels by another name: D0=RAS,D1=CAS,... (the capture's)")
+    parser.add_argument("--rate-hz", type=float,
+                        help="the capture's sample rate; else what the file says, or what the "
+                             "times in it show")
+    parser.add_argument("--tolerance-ns", type=float,
+                        help="how far an edge may be off; else two sample periods (and 1 %%)")
+    options = parser.parse_args(arguments)
+    try:
+        mapping = parse_map(options.map)
+        if options.describe:
+            recording = load(options.bench, mapping)
+            describe(summary_of(recording.changes, sorted(recording.changes)), out)
+            return 0
+        if options.capture is None:
+            raise Unreadable("two files to compare, or --describe with one")
+        bench = load(options.bench, {})
+        capture = load(options.capture, mapping)
+        lines = [line for line in CHANNELS if line in bench.changes and line in capture.changes]
+        if "RAS" not in lines:
+            raise Unreadable("RAS* has to be in both files: every cycle is cut by it")
+        if options.rate_hz:
+            sample, how = 1e9 / options.rate_hz, "given"
+        elif capture.rate:
+            sample, how = 1e9 / capture.rate, "the file says"
+        else:
+            sample, how = sample_period(capture, lines), "from the times in it"
+        ours = summary_of(bench.changes, lines)
+        theirs = summary_of(capture.changes, lines)
+    except Unreadable as error:
+        sys.stderr.write("compare.py: %s\n" % error)
+        return 2
+
+    out.write("Lines compared: %s\n" % ", ".join(lines))
+    left_out = [line for line in CHANNELS if line in bench.changes and line not in capture.changes]
+    if left_out:
+        out.write("Not in the capture, and left out: %s\n" % ", ".join(left_out))
+    out.write("The capture's sample period: %.1f ns (%s)\n\nThe bench\n" % (sample, how))
+    describe(ours, out)
+    out.write("\nThe capture\n")
+    describe(theirs, out)
+    differences, skipped = compare(ours, theirs, sample, options.tolerance_ns)
+    out.write("\n")
+    for line in skipped:
+        out.write("NOT JUDGED  %s\n" % line)
+    for line in differences:
+        out.write("DIFFERENT   %s\n" % line)
+    if differences:
+        out.write("\nThe capture differs from the bench in %d place(s).\n" % len(differences))
+        return 1
+    out.write("The capture agrees with the bench%s.\n"
+              % (", where it could be judged" if skipped else ""))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

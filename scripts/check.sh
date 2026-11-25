@@ -187,6 +187,18 @@ else
   pass "edge connector pin 39 is only read, and only in $pin_header"
 fi
 
+# 13. The tool that compares a logic analyser's capture with the bench's
+#     trace passes its own tests.
+#     There is no analyser in CI and no capture in this repository: the tests
+#     make one from a recording, and the comparison has to agree with it and
+#     to find each thing that is then changed (scripts/trace/test_compare.py).
+if trace_tests="$(python3 -B scripts/trace/test_compare.py 2>&1)"; then
+  pass "the capture comparison passes its tests"
+else
+  fail "scripts/trace/test_compare.py:"
+  echo "$trace_tests" | tail -n 20 | sed 's/^/        /'
+fi
+
 if [ "$failures" -gt 0 ]; then
   echo "$failures check(s) failed."
   exit 1
