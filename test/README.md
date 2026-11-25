@@ -10,6 +10,12 @@ They cover logic that needs neither the hardware nor the Arduino core: arithmeti
 lookups, range checks, and the memory-test algorithms run against a model of the Model I's
 memory. Each test folder (`test_<topic>/`) builds into its own program.
 
+They are built with `-O1` (`platformio.ini`): the board model below is several times
+slower without optimisation, and the whole run takes about three minutes with it where it
+took ten. CI builds them with GCC; a Mac builds them with clang, which accepts a few things
+GCC does not - a missing `#include <stdio.h>`, for one. If a GCC is installed, put it first
+on the path as `gcc` and `g++` for a run before pushing.
+
 ## The memory model
 
 `support/Model1Memory.h` models the Model I's memory as the harness sees it while it holds
