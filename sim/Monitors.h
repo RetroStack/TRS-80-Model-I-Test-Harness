@@ -24,19 +24,23 @@
 //   SYS_RES_DRIVEN   SYS_RES* an output: it is a gate output of the main
 //                    board (section 25)
 //
-// And two measurements:
+// And two measurements, and one record:
 //
 //   contention       for each line, how long the Mega and the board drove it
 //                    against each other, and how often
 //   refresh          while TEST* is held, the longest time any one of the
 //                    128 DRAM rows went without a cycle - any cycle that
 //                    puts the row on the address lines with RAS* refreshes it
+//   trace            the strobes, MUX and TEST* as a logic analyser on the
+//                    cable would record them, to a file (Trace.h)
 
 #include <stdint.h>
+#include <sys/stat.h>
 
 #include <string>
 
 #include "Bench.h"
+#include "Trace.h"
 
 namespace SimBench {
 
@@ -160,6 +164,22 @@ class MonitoredBench : public Bench {
     return refreshCycles_;
   }
 
+  // Begins the trace sim/build/traces/<name>.vcd. False when the file
+  // cannot be written.
+  bool startTrace(const std::string& name) {
+    mkdir("sim/build/traces", 0777);
+    char levels[TRACE_LINES];
+    traceLevels_(levels);
+    return trace_.start(("sim/build/traces/" + name + ".vcd").c_str(),
+                        avr_->cycle * TRACE_UNITS_PER_CYCLE, levels);
+  }
+
+  // Ends it; how often a line changed in it.
+  uint32_t stopTrace() {
+    trace_.stop(avr_->cycle * TRACE_UNITS_PER_CYCLE);
+    return trace_.changes();
+  }
+
   // What the monitors saw, as text for a report.
   std::string report() const {
     std::string text;
@@ -213,6 +233,11 @@ class MonitoredBench : public Bench {
 
     watchFights_();
     watchRefresh_(testLow, rasLow, addressDriven, address);
+    if (trace_.running()) {
+      char levels[TRACE_LINES];
+      traceLevels_(levels);
+      trace_.note(pinTime_(), levels);
+    }
   }
 
  private:
@@ -225,6 +250,34 @@ class MonitoredBench : public Bench {
     record.fights = 0;
     record.fightCycles = 0;
     record.since = 0;
+  }
+
+  // The traced lines as a probe on the cable sees them (Trace.h).
+  void traceLevels_(char* levels) const {
+    for (uint8_t i = 0; i < TRACE_LINES; i++) {
+      const LineRecord* record = line(TRACE_LINE_NAMES[i]);
+      const uint8_t mask = (uint8_t)(1 << record->bit);
+      const bool high = (latch(record->port) & mask) != 0;
+      if ((ddr(record->port) & mask) != 0) {
+        levels[i] = high ? '1' : '0';
+        continue;
+      }
+      const BoardSim::Level level = rig.board.level(record->net);
+      levels[i] = level == BoardSim::L0 ? '0' : (level == BoardSim::L1 || high) ? '1' : 'z';
+    }
+  }
+
+  // When a pin changes: at the end of the instruction that writes its
+  // port. simavr tells of the write while the instruction runs and counts
+  // the instruction's cycles after it (sim_core.c), so its clock still
+  // shows the cycle the instruction began in. An OUT takes one cycle; every
+  // other instruction that can write a port - SBI, CBI, STS, ST, STD - two.
+  // Without this the lines on the ports OUT cannot reach (H, J, L: MUX,
+  // WR*, OUT*, TEST*) would be a cycle early against the others.
+  uint64_t pinTime_() const {
+    const uint16_t opcode = (uint16_t)(avr_->flash[avr_->pc] | (avr_->flash[avr_->pc + 1] << 8));
+    const uint8_t cycles = (opcode & 0xF800) == 0xB800 ? 1 : 2;
+    return (avr_->cycle + cycles) * TRACE_UNITS_PER_CYCLE;
   }
 
   bool drivenLow_(char port, uint8_t bit) const {
@@ -305,6 +358,7 @@ class MonitoredBench : public Bench {
   RuleRecord rules_[(uint8_t)Rule::COUNT];
   LineRecord lines_[36];
   uint8_t lineCount_;
+  Trace trace_;
 
   bool holding_;
   bool rasWasLow_;

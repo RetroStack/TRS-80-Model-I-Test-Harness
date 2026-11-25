@@ -23,7 +23,7 @@ fi
 
 # The bench is rebuilt when one of its sources or a board model is newer.
 bench=sim/build/bench
-if [ ! -x "$bench" ] || [ -n "$(find sim/bench.cpp sim/Bench.h sim/Monitors.h test/support/boardsim \
+if [ ! -x "$bench" ] || [ -n "$(find sim/bench.cpp sim/Bench.h sim/Monitors.h sim/Trace.h test/support/boardsim \
   -newer "$bench" -print 2>/dev/null | head -n 1)" ]; then
   c++ -std=gnu++11 -O2 -Wall -Wextra -Werror \
     -I sim -isystem sim/build/simavr/include -I test/support \

@@ -47,6 +47,10 @@
 //   rules    clean [but <rule>...]      no binding rule broken (Monitors.h)
 //   fights   none [but <line>...]       no line driven against the board
 //   refresh  below <microseconds>       no DRAM row left longer than that
+//   trace    start <name>               the strobes, MUX and TEST* from here
+//                                       on to sim/build/traces/<name>.vcd,
+//                                       for scripts/trace/compare.py
+//   trace    stop                       ends it; fails when no line moved
 //
 // "wait" and "expect" look only at what was logged after the last match, so a
 // line that comes twice can be waited for twice.
@@ -368,6 +372,14 @@ class Run {
         return fail_(text);
       }
       return Verdict::PASS;
+    }
+    if (verb == "trace" && parts.size() == 3 && parts[1] == "start") {
+      return bench_->startTrace(parts[2])
+                 ? Verdict::PASS
+                 : fail_("cannot write sim/build/traces/" + parts[2] + ".vcd");
+    }
+    if (verb == "trace" && parts.size() == 2 && parts[1] == "stop") {
+      return bench_->stopTrace() != 0 ? Verdict::PASS : fail_("no line moved while it was traced");
     }
     return fail_("not a step this bench knows");
   }

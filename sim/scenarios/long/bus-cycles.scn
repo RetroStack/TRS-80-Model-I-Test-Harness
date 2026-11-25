@@ -1,0 +1,34 @@
+name    The harness alone: its bus cycles as a trace, for a logic analyser to compare with
+#
+# Nothing is on the cable, and the open wires read high - on the real
+# harness three resistors do that for TEST*, RAS* and RD*
+# (docs/simulated-bench.md). The operator says "nothing" and opens ROM
+# Detection, which reads the ROM's 12K and has no ROM to read: the same
+# read cycle twelve thousand times, with the DRAM refresh between them.
+#
+# The strobes, MUX and TEST* of that are written to
+# sim/build/traces/bus-cycles.vcd. scripts/trace/compare.py puts a capture
+# of the same from a logic analyser beside it.
+
+target  nothing
+float   high
+
+expect  "Target: RESULT proposed=Model I" 30000
+press   UP
+press   SELECT
+expect  "Config: target not set -> nothing" 5000
+wait    "Opening screen 'Bus Check'" 5000
+expect  "Diag: RESULT FAIL" 60000
+press   SELECT
+wait    "Opening screen 'Main Menu'" 10000
+
+press   DOWN 6
+press   SELECT
+wait    "Opening screen 'ROM'" 5000
+trace   start bus-cycles
+press   SELECT
+expect  "ROM: RESULT" 60000
+trace   stop
+
+rules   clean
+fights  none
