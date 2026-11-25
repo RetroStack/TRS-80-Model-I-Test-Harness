@@ -730,7 +730,7 @@ void DiagnosticConsole::_abortBusTests(bool testWasDriven, uint16_t lowSamples) 
   if (testWasDriven) {
     findings.note(Probes::id(Probes::OTHER_LINE, Probes::TEST_NOT_HIGH), false);
   }
-  Globals.recordEvidence(findings, F("bus check"));
+  Globals.recordEvidence(findings, F("bus check"), TestArea::BUS_CHECK);
 }
 
 namespace BusChecks {
@@ -951,7 +951,7 @@ void DiagnosticConsole::_recordEvidence(const Results& results) {
     ProbeEvidence::ofSysRes(results.reset.outcome == TestOutcome::FAIL && !results.reset.pressSeen,
                             findings);
   }
-  Globals.recordEvidence(findings, F("bus check"));
+  Globals.recordEvidence(findings, F("bus check"), TestArea::BUS_CHECK);
 }
 
 // TEST* must not be asserted before the harness asserts it. False when it

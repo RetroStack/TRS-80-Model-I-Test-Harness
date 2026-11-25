@@ -185,7 +185,7 @@ void EiCheckConsole::_executeOnce() {
   // about a part.
   const bool kept = trusted && Target::hasExpansionInterface(Globals.getTarget());
   if (kept) {
-    Globals.recordEvidence(findings, F("EI check"));
+    Globals.recordEvidence(findings, F("EI check"), TestArea::EI_CHECK);
   } else {
     Globals.logger.warnF(F("EI: not kept for the ledger (%S)"),
                          trusted ? F("the target has no Expansion Interface") : F("ROM canary"));

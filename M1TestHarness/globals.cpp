@@ -109,8 +109,11 @@ GlobalsClass::GlobalsClass()
       _dramSizeKB(0),
       _detectedDRAMSizeKB(0),
       _menuItem(),
-      _lastOutcome() {
+      _lastOutcome(),
+      _areasRecorded(0),
+      _areasFailed(0) {
   _evidence.clear();
+  _swap.clear();
 }
 
 void GlobalsClass::begin() {
@@ -139,15 +142,21 @@ void GlobalsClass::setBoardRevision(BoardRevision rev) {
   // The evidence stays. It is about the machine on the cable, which is the
   // same one; the revision says which parts stand behind it, and it is set
   // after the boot checks have run, every time the harness is switched on.
+  // A swap does not stay: its two parts are numbers in a table of parts.
   _boardRevision = rev;
+  _swap.clear();
 }
 
 const Diagnosis::Evidence& GlobalsClass::getEvidence() const {
   return _evidence;
 }
 
-void GlobalsClass::recordEvidence(const Probes::Findings& findings,
-                                  const __FlashStringHelper* from) {
+uint8_t GlobalsClass::getAreasRecorded() const {
+  return _areasRecorded;
+}
+
+void GlobalsClass::recordEvidence(const Probes::Findings& findings, const __FlashStringHelper* from,
+                                  TestArea area) {
   uint8_t ran = 0;
   uint8_t failed = 0;
   for (uint8_t probe = 0; probe < Probes::COUNT; probe++) {
@@ -158,6 +167,10 @@ void GlobalsClass::recordEvidence(const Probes::Findings& findings,
     return;
   }
   _evidence.record(findings);
+  _areasRecorded = (uint8_t)(_areasRecorded | SwapCheck::bitOf(area));
+  if (failed != 0) {
+    _areasFailed = (uint8_t)(_areasFailed | SwapCheck::bitOf(area));
+  }
   logger.infoF(F("Ledger: %S, %u probes, %u failed"), from, ran, failed);
 }
 
@@ -177,11 +190,30 @@ void GlobalsClass::setPictureJudged(bool right) {
   _evidence.pictureGood = right;
 }
 
-void GlobalsClass::clearEvidence() {
+void GlobalsClass::_forgetEvidence() {
   if (!_evidence.empty()) {
     logger.infoF(F("Ledger: cleared"));
   }
   _evidence.clear();
+  _areasRecorded = 0;
+  _areasFailed = 0;
+}
+
+void GlobalsClass::clearEvidence() {
+  _forgetEvidence();
+  _swap.clear();
+}
+
+const SwapCheck::Swap& GlobalsClass::getSwap() const {
+  return _swap;
+}
+
+void GlobalsClass::beginSwap(uint8_t from, uint8_t with, bool stayed) {
+  _swap.begin(from, with, _evidence, _areasFailed, stayed);
+  _forgetEvidence();
+  // A swap can change what the start of the ROM reads, by which a takeover
+  // is judged: it is learnt again.
+  busCanaryKnown.valid = false;
 }
 
 const __FlashStringHelper* GlobalsClass::getBoardRevisionString(BoardRevision rev) const {

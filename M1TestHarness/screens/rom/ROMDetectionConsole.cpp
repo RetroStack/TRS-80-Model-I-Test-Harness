@@ -126,7 +126,7 @@ void ROMDetectionConsole::_executeOnce() {
     Probes::Findings findings;
     findings.clear();
     ProbeEvidence::ofRom(checksums, findings);
-    Globals.recordEvidence(findings, F("ROM detection"));
+    Globals.recordEvidence(findings, F("ROM detection"), TestArea::ROM);
   }
 
   println();

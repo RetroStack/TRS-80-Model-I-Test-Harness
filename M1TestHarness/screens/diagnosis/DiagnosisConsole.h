@@ -14,31 +14,44 @@
 //
 // RIGHT opens the test it names. LEFT forgets everything that was recorded,
 // for another machine or after a repair. MENU leads back to the main menu.
+//
+// When the ledger has its suspects and no test is left that would tell them
+// apart, it offers a swap: the first suspect with a part of its type that
+// is tested good (SwapCheck.h). SELECT then opens this screen's second page,
+// where the swap is entered: which two parts, what to do, and RIGHT for
+// "they are swapped" - what was recorded is then forgotten, because it was
+// found about another arrangement of chips, and the ledger leads through
+// the tests again and says whether the fault went with the chip. MENU there
+// leaves everything as it is. SELECT does nothing on that page: two presses
+// of one button must not forget the record.
 class DiagnosisConsole : public ConsoleScreen {
  public:
   DiagnosisConsole();
+  // The page where a swap is entered: the two parts by their numbers in the
+  // table of parts in use. `stayed`: the swap before this one ended with the
+  // same failures.
+  DiagnosisConsole(uint8_t from, uint8_t with, bool stayed);
   Screen* actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) override;
 
  protected:
   void _executeOnce() override;
 
  private:
-  // What RIGHT opens: a test the ledger asks for, or one of the two suites
-  // when the probes have nothing left to ask.
-  enum class Next : uint8_t {
-    NONE,
-    BUS_CHECK,
-    HW_DETECTION,
-    ROM_DETECTION,
-    EI_CHECK,
-    DRAM_TESTS,
-    VRAM_TESTS,
-    EI_RAM_TESTS
-  };
-
   class Page;  // the reader of the ledger that prints this screen
 
-  Next _next;
+  void _printSwap();
+
+  // What RIGHT opens, a TestArea: the test to run again after a swap, the
+  // test the ledger asks for, or one of the suites when the probes have
+  // nothing left to ask. SwapCheck::NO_AREA: nothing.
+  uint8_t _next;
+  // The swap SELECT opens - or, on the second page, the one that is being
+  // entered - by the parts' numbers in the table, and whether the swap
+  // before it ended with the same failures. SwapCheck::NO_PART: none.
+  uint8_t _offerFrom;
+  uint8_t _offerWith;
+  bool _stayed;
+  bool _entering;  // this is the second page
 };
 
 #endif  // DIAGNOSIS_CONSOLE_H

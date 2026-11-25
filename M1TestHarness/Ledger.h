@@ -6,10 +6,11 @@
 // the fault dictionary of that board.
 //
 // read() goes through it once and tells a Reader, in this order: how many
-// parts are in which state; the suspects, the most telling first; what
-// failed and no part explains; what comes and goes; the test worth running
-// next; and the parts, state by state. The Diagnosis screen is one reader
-// and the serial log another.
+// parts are in which state; a swap that is being judged, and one that is
+// offered (SwapCheck.h); the suspects, the most telling first; what failed
+// and no part explains; what comes and goes; the test worth running next;
+// and the parts, state by state. The Diagnosis screen is one reader and the
+// serial log another.
 //
 // It reads nothing from the Model I.
 
@@ -17,6 +18,7 @@
 
 #include "./BoardRevision.h"
 #include "./Diagnosis.h"
+#include "./SwapCheck.h"
 
 namespace Ledger {
 
@@ -39,6 +41,14 @@ class Reader {
   // Everything that could fail has: the machine is probably off.
   virtual void nothingAnswers() = 0;
   virtual void interfaceSilent() = 0;
+  // Two parts have changed places, "Z19" and "Z18": what the tests since
+  // say, and while that is WAITING the test to run again, a TestArea.
+  virtual void swapPending(const char* from, const char* with, SwapCheck::Outcome outcome,
+                           uint8_t runAgain) = 0;
+  // A suspect that could change places with a part of its value that is
+  // tested good: both by name and by their numbers in the table.
+  virtual void swapOffer(const char* part, const char* with, const char* value, uint8_t partIndex,
+                         uint8_t withIndex) = 0;
   // A suspect: "Z19", "4116", "DRAM 4000 bit 3". alone: one fault of this
   // part explains everything that failed.
   virtual void suspect(const char* part, const char* value, const char* explains, bool alone) = 0;
@@ -64,6 +74,10 @@ class LogReader : public Reader {
   void counts(const uint8_t* byState) override;
   void nothingAnswers() override;
   void interfaceSilent() override;
+  void swapPending(const char* from, const char* with, SwapCheck::Outcome outcome,
+                   uint8_t runAgain) override;
+  void swapOffer(const char* part, const char* with, const char* value, uint8_t partIndex,
+                 uint8_t withIndex) override;
   void suspect(const char* part, const char* value, const char* explains, bool alone) override;
   void moreSuspects(uint8_t count) override;
   void failure(const char* what, Failure kind) override;
@@ -85,6 +99,14 @@ void logEnd();    // "Ledger: END"
 
 const __FlashStringHelper* stateName(Diagnosis::PartState state);
 const __FlashStringHelper* testName(Diagnosis::Test test);
+// A test by the area its result is kept under: "DRAM Tests".
+const __FlashStringHelper* areaName(TestArea area);
+
+// A part of the table in use, by its number: "Z19", "4116", and whether it
+// is on the Expansion Interface. False when there is no table or no such
+// part; the texts are then empty.
+bool describePart(uint8_t index, char* name, uint8_t nameSize, char* value, uint8_t valueSize,
+                  bool& onInterface);
 
 }  // namespace Ledger
 

@@ -7,6 +7,7 @@
 #include "../../ConsoleStyle.h"
 #include "../../CountOf.h"
 #include "../../Ledger.h"
+#include "../../LedgerText.h"
 #include "../../ScreenFactory.h"
 #include "../../Texts.h"
 #include "../../globals.h"
@@ -26,14 +27,25 @@ class DiagnosisConsole::Page : public Ledger::Reader {
   explicit Page(ConsoleScreen& console)
       : asked(Diagnosis::Test::NONE),
         hasTable(true),
+        runAgain(SwapCheck::NO_AREA),
+        offerFrom(SwapCheck::NO_PART),
+        offerWith(SwapCheck::NO_PART),
+        stayed(false),
         _console(console),
         _suspects(0),
         _partial(false),
         _headed(0xFF),
-        _used(0) {}
+        _used(0) {
+    offer[0] = '\0';
+  }
 
   Diagnosis::Test asked;  // the test the ledger asks for
   bool hasTable;
+  uint8_t runAgain;   // after a swap: the test to run again, a TestArea
+  uint8_t offerFrom;  // the swap that is offered, by the parts' numbers
+  uint8_t offerWith;
+  char offer[2 * LedgerText::WORD_SIZE + SwapCheck::VALUE_SIZE + 8];  // "Z19 with Z18 (4116)"
+  bool stayed;  // the swap that was made ended with the same failures
 
   void noTable() override {
     _log.noTable();
@@ -78,6 +90,71 @@ class DiagnosisConsole::Page : public Ledger::Reader {
     printWrapped(_console, F("The Expansion Interface gives no sign of itself. Is it on the "
                              "cable, and has it power? It has a supply of its own. If it has, "
                              "read on."));
+  }
+
+  void swapPending(const char* from, const char* with, SwapCheck::Outcome outcome,
+                   uint8_t area) override {
+    _log.swapPending(from, with, outcome, area);
+    stayed = outcome == SwapCheck::Outcome::STAYED;
+    setInk(_console, Ink::STEP);
+    _console.print(F("SWAPPED "));
+    _console.print(from);
+    _console.print(F(" AND "));
+    _console.println(with);
+    switch (outcome) {
+      case SwapCheck::Outcome::WAITING:
+        runAgain = area;
+        setInk(_console, Ink::PROMPT);
+        _console.print(F("Run again: "));
+        _console.print(Ledger::areaName((TestArea)area));
+        _console.println(F(" (RIGHT)"));
+        break;
+      case SwapCheck::Outcome::FOLLOWED:
+        setInk(_console, Ink::FAIL);
+        _console.print(F("Now at "));
+        _console.print(with);
+        _console.println(F(": it went with the chip."));
+        setInk(_console, Ink::TEXT);
+        printWrapped(_console, F("The chip in that socket now is the faulty one. Replace it, "
+                                 "then LEFT to start afresh."));
+        break;
+      case SwapCheck::Outcome::STAYED:
+        setInk(_console, Ink::WARN);
+        _console.print(F("Still at "));
+        _console.print(from);
+        _console.println(F(", with another chip."));
+        setInk(_console, Ink::TEXT);
+        printWrapped(_console, F("The chip that was there is good. Left are its socket, the "
+                                 "solder and traces there, and the other suspects."));
+        break;
+      case SwapCheck::Outcome::GONE:
+        setInk(_console, Ink::WARN);
+        _console.println(F("Nothing fails now."));
+        setInk(_console, Ink::TEXT);
+        printWrapped(_console, F("A bad contact, or a fault the chip's new place does not use. "
+                                 "LEFT, swap back and run the tests: if it fails again, it is "
+                                 "the chip."));
+        break;
+      default:
+        setInk(_console, Ink::WARN);
+        _console.println(F("Something else fails now."));
+        setInk(_console, Ink::TEXT);
+        printWrapped(_console, F("The swap does not explain it. Are both chips seated, no pin "
+                                 "bent? LEFT starts afresh."));
+        break;
+    }
+    _console.println();
+  }
+
+  // Kept, and printed by the screen as its last line: SELECT does nothing
+  // while a full page waits for a button, so the prompt for it stands where
+  // the pages have been read.
+  void swapOffer(const char* part, const char* with, const char* value, uint8_t partIndex,
+                 uint8_t withIndex) override {
+    _log.swapOffer(part, with, value, partIndex, withIndex);
+    offerFrom = partIndex;
+    offerWith = withIndex;
+    snprintf_P(offer, sizeof(offer), PSTR("%s with %s (%s)"), part, with, value);
   }
 
   void suspect(const char* part, const char* value, const char* explains, bool alone) override {
@@ -131,8 +208,8 @@ class DiagnosisConsole::Page : public Ledger::Reader {
       setInk(_console, Ink::TEXT);
       printWrapped(_console, F("~ explains part of what failed: more than one fault."));
     }
-    if (test == Diagnosis::Test::NONE) {
-      return;  // the screen says what else there is to run
+    if (test == Diagnosis::Test::NONE || runAgain != SwapCheck::NO_AREA) {
+      return;  // the screen says what else there is to run, or the swap has
     }
     _console.println();
     setInk(_console, Ink::PROMPT);
@@ -198,14 +275,72 @@ class DiagnosisConsole::Page : public Ledger::Reader {
   uint8_t _used;    // columns used on the line of words
 };
 
-DiagnosisConsole::DiagnosisConsole() : ConsoleScreen(), _next(Next::NONE) {
+DiagnosisConsole::DiagnosisConsole()
+    : ConsoleScreen(),
+      _next(SwapCheck::NO_AREA),
+      _offerFrom(SwapCheck::NO_PART),
+      _offerWith(SwapCheck::NO_PART),
+      _stayed(false),
+      _entering(false) {
   setTitleF(F("Diagnosis"));
   const __FlashStringHelper* buttons[] = {Hint::back(), F("LT:Clear"), F("RT:Next")};
   setButtonItemsF(buttons, countOf(buttons));
 }
 
+DiagnosisConsole::DiagnosisConsole(uint8_t from, uint8_t with, bool stayed)
+    : ConsoleScreen(),
+      _next(SwapCheck::NO_AREA),
+      _offerFrom(from),
+      _offerWith(with),
+      _stayed(stayed),
+      _entering(true) {
+  setTitleF(F("Swap"));
+  const __FlashStringHelper* buttons[] = {Hint::back(), F("RT:Swapped")};
+  setButtonItemsF(buttons, countOf(buttons));
+}
+
+// The second page: which two parts to swap, and how.
+void DiagnosisConsole::_printSwap() {
+  char from[LedgerText::WORD_SIZE];
+  char with[LedgerText::WORD_SIZE];
+  char value[SwapCheck::VALUE_SIZE];
+  char same[SwapCheck::VALUE_SIZE];
+  bool onInterface = false;
+  bool unused = false;
+  Ledger::describePart(_offerFrom, from, sizeof(from), value, sizeof(value), onInterface);
+  Ledger::describePart(_offerWith, with, sizeof(with), same, sizeof(same), unused);
+
+  setInk(*this, Ink::STEP);
+  print(F("SWAP "));
+  print(from);
+  print(F(" AND "));
+  println(with);
+  setInk(*this, Ink::TEXT);
+  print(F("Both are "));
+  print(value);
+  print(F("; "));
+  print(with);
+  println(F(" is tested good."));
+  println();
+  printWrapped(*this, onInterface ? F("1. Switch the Expansion Interface off, and the Model I.")
+                                  : F("1. Switch the Model I off."));
+  printWrapped(*this, F("2. Swap the two chips, if both sit in sockets. Mind the notch."));
+  printWrapped(*this, F("3. Switch on again. Leave the harness on: it remembers what failed."));
+  println();
+  printWrapped(*this, F("Then the tests run again, and Diagnosis says whether the fault went "
+                        "with the chip. One fault at a time is assumed."));
+  println();
+  setInk(*this, Ink::PROMPT);
+  printWrapped(*this, F("RIGHT: they are swapped. MENU: not now."));
+  Globals.logger.infoF(F("Swap: offered %s and %s (%s)"), from, with, value);
+}
+
 void DiagnosisConsole::_executeOnce() {
   cls();
+  if (_entering) {
+    _printSwap();
+    return;
+  }
   // The ledger is read, not watched: a full page waits for a button.
   setPagingMode(PAGING_WAIT_BUTTON);
 
@@ -221,11 +356,13 @@ void DiagnosisConsole::_executeOnce() {
     println(target == Target::Kind::MODEL_I_WITH_EI ? F(" + EI") : F(""));
   }
 
-  if (Globals.getEvidence().empty()) {
+  // After a swap nothing is recorded either, and the ledger says what to
+  // run again.
+  if (Globals.getEvidence().empty() && !Globals.getSwap().pending) {
     setInk(*this, Ink::TEXT);
     printWrapped(*this, F("Nothing is recorded yet. Bus Check and HW Detection are the two "
                           "that say most; RIGHT opens the first."));
-    _next = Next::BUS_CHECK;
+    _next = (uint8_t)TestArea::BUS_CHECK;
     Globals.logger.infoF(F("Ledger: empty"));
     printWrapped(*this, Text::pressMenuForBack());
     return;
@@ -236,34 +373,33 @@ void DiagnosisConsole::_executeOnce() {
   Ledger::read(page);
   Ledger::logEnd();
 
-  _next = page.asked == Diagnosis::Test::BUS_CHECK       ? Next::BUS_CHECK
-          : page.asked == Diagnosis::Test::HW_DETECTION  ? Next::HW_DETECTION
-          : page.asked == Diagnosis::Test::ROM_DETECTION ? Next::ROM_DETECTION
-          : page.asked == Diagnosis::Test::EI_CHECK      ? Next::EI_CHECK
-                                                         : Next::NONE;
-  if (_next == Next::NONE && page.hasTable) {
+  _offerFrom = page.offerFrom;
+  _offerWith = page.offerWith;
+  _stayed = page.stayed;
+  _next = page.runAgain != SwapCheck::NO_AREA   ? page.runAgain
+          : page.asked != Diagnosis::Test::NONE ? (uint8_t)SwapCheck::areaOfTest(page.asked)
+                                                : SwapCheck::NO_AREA;
+  if (_next == SwapCheck::NO_AREA && page.hasTable) {
     // The probes have asked what they can. The two suites go further than
     // the quick probes of hardware detection: every cell, every pattern.
     // Both are a Model I's: with an interface alone there is nothing at
     // their addresses. The interface's memory has a suite of its own.
     const bool mainBoard = target != Target::Kind::EI_ALONE;
     if (mainBoard && Globals.getLastOutcomeMark(TestArea::DRAM) == nullptr) {
-      _next = Next::DRAM_TESTS;
+      _next = (uint8_t)TestArea::DRAM;
     } else if (mainBoard && Globals.getLastOutcomeMark(TestArea::VRAM) == nullptr) {
-      _next = Next::VRAM_TESTS;
+      _next = (uint8_t)TestArea::VRAM;
     } else if (Target::hasExpansionInterface(target) &&
                Globals.getLastOutcomeMark(TestArea::EI_RAM) == nullptr) {
-      _next = Next::EI_RAM_TESTS;
+      _next = (uint8_t)TestArea::EI_RAM;
     }
     println();
     setInk(*this, Ink::PROMPT);
-    if (_next == Next::NONE) {
+    if (_next == SwapCheck::NO_AREA) {
       println(F("NEXT: nothing is left to ask."));
     } else {
       print(F("NEXT: "));
-      print(_next == Next::DRAM_TESTS   ? F("DRAM Tests")
-            : _next == Next::VRAM_TESTS ? F("VRAM Tests")
-                                        : F("EI RAM"));
+      print(Ledger::areaName((TestArea)_next));
       println(F(" (RIGHT): every cell"));
     }
   }
@@ -274,9 +410,22 @@ void DiagnosisConsole::_executeOnce() {
                         "speed. A slow or a warm-only fault passes."));
   // The smallest panels have no footer to say so.
   printWrapped(*this, F("RIGHT: the next test. LEFT: forget all of this. MENU: back."));
+  if (_offerFrom != SwapCheck::NO_PART) {
+    setInk(*this, Ink::PROMPT);
+    print(F("SELECT: swap "));
+    println(page.offer);
+  }
 }
 
 Screen* DiagnosisConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
+  if (_entering) {
+    if (action & RIGHT_ANY) {
+      Globals.logger.infoF(F("Swap: entered"));
+      Globals.beginSwap(_offerFrom, _offerWith, _stayed);
+      return makeScreen<DiagnosisConsole>();
+    }
+    return (action & BUTTON_MENU) ? makeScreen<DiagnosisConsole>() : nullptr;
+  }
   if (action & BUTTON_MENU) {
     return makeScreen<MainMenu>();
   }
@@ -284,24 +433,25 @@ Screen* DiagnosisConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t
     Globals.clearEvidence();
     return makeScreen<DiagnosisConsole>();  // the empty ledger
   }
-  if (action & RIGHT_ANY) {
-    switch (_next) {
-      case Next::BUS_CHECK:
+  if ((action & BUTTON_SELECT) && _offerFrom != SwapCheck::NO_PART) {
+    return makeScreen<DiagnosisConsole>(_offerFrom, _offerWith, _stayed);
+  }
+  if ((action & RIGHT_ANY) && _next != SwapCheck::NO_AREA) {
+    switch ((TestArea)_next) {
+      case TestArea::BUS_CHECK:
         return makeScreen<DiagnosticConsole>(true);
-      case Next::HW_DETECTION:
+      case TestArea::DETECTION:
         return makeScreen<HardwareDetectionConsole>();
-      case Next::ROM_DETECTION:
+      case TestArea::ROM:
         return makeScreen<ROMDetectionConsole>();
-      case Next::EI_CHECK:
+      case TestArea::EI_CHECK:
         return makeScreen<EiCheckConsole>();
-      case Next::DRAM_TESTS:
+      case TestArea::DRAM:
         return makeScreen<DRAMTestSuiteConsole>();
-      case Next::VRAM_TESTS:
+      case TestArea::VRAM:
         return makeScreen<VRAMTestSuiteConsole>();
-      case Next::EI_RAM_TESTS:
-        return makeScreen<EiRamTestSuiteConsole>();
       default:
-        return nullptr;
+        return makeScreen<EiRamTestSuiteConsole>();
     }
   }
   return nullptr;

@@ -56,6 +56,8 @@ const char HELP_DIAGNOSIS[] PROGMEM =
     "the harness does passes through it.\n"
     "It names the test to run next; RIGHT opens it. LEFT forgets everything, for another "
     "machine.\n"
+    "When no test is left to tell the suspects apart it offers a swap with a part that is "
+    "tested good: SELECT. After the swap it says whether the fault went with the chip.\n"
     "Set Board Rev and Target first: the parts are those of a Rev G, of an Expansion "
     "Interface, or of the two together.";
 

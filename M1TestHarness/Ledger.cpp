@@ -58,6 +58,13 @@ struct Ranked {
   }
 };
 
+// A part by its number: "Z19", "ei.Z13".
+void nameOf(const FaultDictionary::Dictionary& dictionary, uint8_t index, char* out) {
+  FaultDictionary::Part part;
+  FaultDictionary::partAt(dictionary, index, part);
+  LedgerText::partName(part, out, LedgerText::WORD_SIZE);
+}
+
 void tellFailures(Reader& reader, const Probes::Set& set, Failure kind) {
   char text[LedgerText::FAILURE_SIZE];
   for (uint8_t probe = 0; probe < Probes::COUNT; probe++) {
@@ -100,6 +107,25 @@ void read(Reader& reader) {
     reader.interfaceSilent();
   }
 
+  // The test worth running next: the ledger says so further down, and a
+  // swap is offered only when it would decide nothing.
+  uint16_t decides = 0;
+  const Diagnosis::Test test = Diagnosis::nextTest(dictionary, evidence, verdicts, decides);
+
+  // A swap that has been made, judged by what the tests since have found.
+  const SwapCheck::Swap& swap = Globals.getSwap();
+  SwapCheck::Outcome outcome = SwapCheck::Outcome::WAITING;
+  if (swap.pending) {
+    const uint8_t areas = Globals.getAreasRecorded();
+    outcome = SwapCheck::outcomeOf(swap, evidence, areas,
+                                   states[swap.with] == (uint8_t)Diagnosis::PartState::SUSPECT);
+    char from[LedgerText::WORD_SIZE];
+    char with[LedgerText::WORD_SIZE];
+    nameOf(dictionary, swap.from, from);
+    nameOf(dictionary, swap.with, with);
+    reader.swapPending(from, with, outcome, SwapCheck::runAgain(swap, evidence, areas));
+  }
+
   // The suspects, the most telling first.
   Ranked ranked[SUSPECTS_LISTED];
   uint8_t listed = 0;
@@ -123,6 +149,28 @@ void read(Reader& reader) {
       listed = (uint8_t)(listed < SUSPECTS_LISTED ? listed + 1 : listed);
     }
   }
+  // A swap for the first of them that has somebody to swap with, when no
+  // test is left that would tell the suspects apart.
+  const bool nextHasRun = test != Diagnosis::Test::NONE &&
+                          Globals.getLastOutcomeMark(SwapCheck::areaOfTest(test)) != nullptr;
+  if (SwapCheck::mayOffer(swap, outcome, test, nextHasRun)) {
+    for (uint8_t i = 0; i < listed; i++) {
+      const uint8_t partner = SwapCheck::offerFor(dictionary, states, swap, ranked[i].part);
+      if (partner != SwapCheck::NO_PART) {
+        FaultDictionary::Part part;
+        FaultDictionary::partAt(dictionary, ranked[i].part, part);
+        char name[LedgerText::WORD_SIZE];
+        char with[LedgerText::WORD_SIZE];
+        char value[SwapCheck::VALUE_SIZE];
+        nameOf(dictionary, ranked[i].part, name);
+        nameOf(dictionary, partner, with);
+        FaultDictionary::valueOf(dictionary, part, value, sizeof(value));
+        reader.swapOffer(name, with, value, ranked[i].part, partner);
+        break;
+      }
+    }
+  }
+
   for (uint8_t i = 0; i < listed; i++) {
     FaultDictionary::Part part;
     FaultDictionary::partAt(dictionary, ranked[i].part, part);
@@ -150,8 +198,6 @@ void read(Reader& reader) {
   }
   tellFailures(reader, both, Failure::COMES_AND_GOES);
 
-  uint16_t decides = 0;
-  const Diagnosis::Test test = Diagnosis::nextTest(dictionary, evidence, verdicts, decides);
   reader.next(test, decides);
 
   // The parts, state by state. The suspects have been named.
@@ -215,6 +261,59 @@ const __FlashStringHelper* testName(Diagnosis::Test test) {
   }
 }
 
+// (Comparisons, here and below, and no switch: see SwapCheck::areaOfTest.)
+const __FlashStringHelper* areaName(TestArea area) {
+  if (area == TestArea::BUS_CHECK) {
+    return testName(Diagnosis::Test::BUS_CHECK);
+  }
+  if (area == TestArea::DETECTION) {
+    return testName(Diagnosis::Test::HW_DETECTION);
+  }
+  if (area == TestArea::ROM) {
+    return testName(Diagnosis::Test::ROM_DETECTION);
+  }
+  if (area == TestArea::EI_CHECK) {
+    return testName(Diagnosis::Test::EI_CHECK);
+  }
+  if (area == TestArea::DRAM) {
+    return F("DRAM Tests");
+  }
+  return area == TestArea::VRAM ? F("VRAM Tests") : F("EI RAM");
+}
+
+bool describePart(uint8_t index, char* name, uint8_t nameSize, char* value, uint8_t valueSize,
+                  bool& onInterface) {
+  name[0] = '\0';
+  value[0] = '\0';
+  onInterface = false;
+  FaultDictionary::Dictionary dictionary;
+  if (!tableFor(Globals.getTarget(), Globals.getBoardRevision(), dictionary) ||
+      index >= dictionary.partCount) {
+    return false;
+  }
+  FaultDictionary::Part part;
+  FaultDictionary::partAt(dictionary, index, part);
+  LedgerText::partName(part, name, nameSize);
+  FaultDictionary::valueOf(dictionary, part, value, valueSize);
+  onInterface = part.board == FaultDictionary::EXPANSION_INTERFACE;
+  return true;
+}
+
+namespace {
+
+// What a swap has shown, for the log.
+const __FlashStringHelper* outcomeName(SwapCheck::Outcome outcome) {
+  if (outcome == SwapCheck::Outcome::FOLLOWED) {
+    return F("went with the chip");
+  }
+  if (outcome == SwapCheck::Outcome::STAYED) {
+    return F("stayed");
+  }
+  return outcome == SwapCheck::Outcome::GONE ? F("gone") : F("unclear");
+}
+
+}  // namespace
+
 // ---------------------------------------------------------------------------
 // The ledger in the serial log
 // ---------------------------------------------------------------------------
@@ -239,6 +338,20 @@ void LogReader::nothingAnswers() {
 void LogReader::interfaceSilent() {
   Globals.logger.warnF(
       F("Ledger: the Expansion Interface gives no sign of itself - is it there, has it power?"));
+}
+
+void LogReader::swapPending(const char* from, const char* with, SwapCheck::Outcome outcome,
+                            uint8_t runAgain) {
+  if (outcome == SwapCheck::Outcome::WAITING) {
+    Globals.logger.infoF(F("Ledger: swapped %s and %s: waiting, run again %S"), from, with,
+                         areaName((TestArea)runAgain));
+  } else {
+    Globals.logger.infoF(F("Ledger: swapped %s and %s: %S"), from, with, outcomeName(outcome));
+  }
+}
+
+void LogReader::swapOffer(const char* part, const char* with, const char* value, uint8_t, uint8_t) {
+  Globals.logger.infoF(F("Ledger: swap %s with %s (%s)"), part, with, value);
 }
 
 void LogReader::suspect(const char* part, const char* value, const char* explains, bool alone) {

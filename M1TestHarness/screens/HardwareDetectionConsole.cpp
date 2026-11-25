@@ -235,7 +235,7 @@ void HardwareDetectionConsole::_runQuickProbes() {
     _quickProbesFailed = (uint8_t)(_quickProbesFailed + (findings.failed.has(probe) ? 1 : 0));
   }
   if (_busTrusted) {
-    Globals.recordEvidence(findings, F("hardware detection"));
+    Globals.recordEvidence(findings, F("hardware detection"), TestArea::DETECTION);
   } else {
     // A takeover that reads the ROM differently says nothing about a part.
     Globals.logger.warnF(F("Detect: quick probes not kept, ROM canary (%u of %u failed)"),

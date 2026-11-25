@@ -12,6 +12,7 @@
 
 #include "./BoardRevision.h"
 #include "./Diagnosis.h"
+#include "./SwapCheck.h"
 #include "./Target.h"
 #include "./config.h"
 #include "./test_types.h"
@@ -112,15 +113,29 @@ class GlobalsClass {
   // revision does not: that changes which parts are meant, not what was
   // found.
   const Diagnosis::Evidence& getEvidence() const;
-  // Adds what a test found. `from` names the test in the log.
-  void recordEvidence(const Probes::Findings& findings, const __FlashStringHelper* from);
+  // Adds what a test found. `from` names the test in the log, `area` says
+  // which test it was.
+  void recordEvidence(const Probes::Findings& findings, const __FlashStringHelper* from,
+                      TestArea area);
+  // The tests that have recorded something since the evidence was last
+  // cleared, a bit each (SwapCheck::bitOf).
+  uint8_t getAreasRecorded() const;
   // The machine was seen running its ROM (SeenWorking.h). `how` is for the
   // log: "prompt on the screen".
   void noteMachineRan(const __FlashStringHelper* how);
   // The operator looked at a test screen on the Model I's monitor and found
   // it right, or not: the evidence there is for the video chain.
   void setPictureJudged(bool right);
+  // Forgets all of it, a swap that is being judged included.
   void clearEvidence();
+
+  // Two parts have changed places (SwapCheck.h): by their numbers in the
+  // table of parts in use. What ran and what failed is kept to judge the
+  // tests that follow by; the evidence itself is forgotten - it was found
+  // about another arrangement of chips. `stayed`: the swap before this one
+  // ended with the same failures.
+  const SwapCheck::Swap& getSwap() const;
+  void beginSwap(uint8_t from, uint8_t with, bool stayed);
 
  private:
   BoardRevision _boardRevision;
@@ -133,6 +148,11 @@ class GlobalsClass {
   uint8_t _menuItem[MENU_ID_COUNT];
   uint8_t _lastOutcome[TEST_AREA_COUNT];  // 0: none, otherwise 1 + TestOutcome
   Diagnosis::Evidence _evidence;
+  uint8_t _areasRecorded;  // the tests that have recorded evidence, a bit each
+  uint8_t _areasFailed;    // and the ones that have recorded a failure
+  SwapCheck::Swap _swap;
+
+  void _forgetEvidence();
 };
 
 extern GlobalsClass Globals;
