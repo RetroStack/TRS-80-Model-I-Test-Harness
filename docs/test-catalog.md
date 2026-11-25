@@ -201,27 +201,28 @@ result more trustworthy by ruling out the harness itself as the fault.
 1.2.0 built a model of each board from its netlist, a simulated bench on top of it, the
 fault dictionary and the parts ledger, target detection, revision hints and the first
 slice of the Expansion Interface tests. These came up on the way and were not built,
-ranked by what they would give someone repairing a machine:
+ranked by what they would give someone repairing a machine. Three of the list as it first
+stood were built in 1.2.1 and are no longer on it: swap and confirm, the capture of the
+harness's own bus cycles compared with the bench's, and a second sign of an Expansion
+Interface for Target.
 
 | # | Idea | What it gives | Needs | Effort |
 | --- | --- | --- | --- | --- |
-| 1 | Swap and confirm | After a suspect is named: "swap it with its neighbour and run again"; the fault follows the chip or stays with the socket | The ledger | Low |
-| 2 | Capture the harness's own bus cycles with a logic analyser and compare them with the bench's | The first real-hardware check of the bench, with no Model I at risk | A cheap analyser | Low |
-| 3 | The Z80 tests itself | A routine written into RAM and hooked into a vector the ROM calls; the CPU runs an instruction and at-speed memory test and leaves the verdict in RAM. The only test of the Z80 and of real bus timing; checkable on the emulator | The program-injection gates | High |
-| 4 | Soak and repeat | A test looped for hours, failures by time: warm-only and intermittent faults | Counters | Low |
-| 5 | Takeover reliability figure | How often a takeover corrupts on this machine | Bench | Medium |
-| 6 | Guided physical steps | "Unplug the keyboard cable and run Bus Check again" to split the parts on one stuck line | The ledger | Medium |
-| 7 | Repair map on the PC | The board drawn from its KiCad layout, parts coloured by ledger state | The ledger's log lines | Medium |
-| 8 | Settings, evidence and a before/after report in EEPROM | Results survive power-off; proof that a repair worked | - | Medium |
-| 9 | EI drive-select loop, register walk, printer loop-back, RS-232 | More of the Expansion Interface by part; they write `37E0`-`37EF` | A consent step, the bench | Medium |
-| 10 | Virtual tape recorder | Programs played into the cassette input and CSAVE recorded | The cassette tests' limits | High |
-| 11 | True retention test | Refresh paused for growing intervals finds weak DRAM cells | Bench | Medium |
-| 12 | Breadboard target | An EPROM and a static RAM on the connector as a known-good "machine" | Parts | Medium |
-| 13 | Loop-back plug and supply self-check | Shield, cable and the Mega's own voltage ruled out | A plug | Low-medium |
-| 14 | Results to SD; the report as a QR code | A report without a PC | SD, flash | Medium |
-| 15 | Known-good baseline | A healthy machine's signatures stored and compared | EEPROM or SD | Medium |
-| 16 | `WAIT*` round trip | The wait path to the Z80 | A library bug first | Medium |
-| 17 | Run-all with stop on a failed gate | Unattended diagnosis | The test framework | High |
+| 1 | The Z80 tests itself | A routine written into RAM and hooked into a vector the ROM calls; the CPU runs an instruction and at-speed memory test and leaves the verdict in RAM. The only test of the Z80 and of real bus timing; checkable on the emulator | The program-injection gates | High |
+| 2 | Soak and repeat | A test looped for hours, failures by time: warm-only and intermittent faults | Counters | Low |
+| 3 | Takeover reliability figure | How often a takeover corrupts on this machine | Bench | Medium |
+| 4 | Guided physical steps | "Unplug the keyboard cable and run Bus Check again" to split the parts on one stuck line | The ledger | Medium |
+| 5 | Repair map on the PC | The board drawn from its KiCad layout, parts coloured by ledger state | The ledger's log lines | Medium |
+| 6 | Settings, evidence and a before/after report in EEPROM | Results survive power-off; proof that a repair worked | - | Medium |
+| 7 | EI drive-select loop, register walk, printer loop-back, RS-232 | More of the Expansion Interface by part; they write `37E0`-`37EF` | A consent step, the bench | Medium |
+| 8 | Virtual tape recorder | Programs played into the cassette input and CSAVE recorded | The cassette tests' limits | High |
+| 9 | True retention test | Refresh paused for growing intervals finds weak DRAM cells | Bench | Medium |
+| 10 | Breadboard target | An EPROM and a static RAM on the connector as a known-good "machine" | Parts | Medium |
+| 11 | Loop-back plug and supply self-check | Shield, cable and the Mega's own voltage ruled out | A plug | Low-medium |
+| 12 | Results to SD; the report as a QR code | A report without a PC | SD, flash | Medium |
+| 13 | Known-good baseline | A healthy machine's signatures stored and compared | EEPROM or SD | Medium |
+| 14 | `WAIT*` round trip | The wait path to the Z80 | A library bug first | Medium |
+| 15 | Run-all with stop on a failed gate | Unattended diagnosis | The test framework | High |
 
 Smaller ones, each an extension of something that is there:
 
@@ -236,11 +237,18 @@ Smaller ones, each an extension of something that is there:
 - **`INT*` held low on a Model I without an interface** is never recorded as a failure,
   because the bus check cannot tell it from an interface asking. With Target saying "no
   interface" it could.
-- **A second sign of an Expansion Interface for Target.** Today it is the clock's bit
-  alone: an interface whose clock has stopped, or whose status buffer does not drive, is
-  proposed as "nothing" and the operator has to say what is there. Memory that answers at
-  `8000` with none at `4000` would be a second sign - at the price of writing two cells
-  before anyone has said what is on the cable.
+- **After a swap that went with the chip** the ledger still lists the other parts on the
+  chip's line as suspects - in the DRAM example the ROMs and the data buffer. The swap
+  has cleared them, and the tables cannot say so.
+- **An interface that gives no sign next to a Model I** is proposed as no interface, since
+  memory at `8000` beside a Model I may be the board's own. HW Detection, which finds
+  that memory anyway, could say "memory above 16K, and Target says no interface".
+- **Memory at `4000` asked on its own.** Target asks it only where memory answered at
+  `8000`: a Rev A, D or E with a dead decoder input, a Z80 that does not run and no
+  interface behind it is still "nothing", though its DRAM would answer.
+- **The other lines in the trace.** The bench writes, and the comparison reads, the eight
+  lines that make a cycle. A 16-channel analyser could have the low address byte as well,
+  and say that the refresh walks the rows.
 
 ## Explicitly excluded
 

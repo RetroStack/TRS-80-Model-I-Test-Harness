@@ -626,8 +626,12 @@ The format is described in [conventions.md](conventions.md), section 3.
 - **The parts ledger knows three machines:** a Rev G main board, a Rev G with an Expansion
   Interface, and an Expansion Interface alone. On any other board Diagnosis lists what
   failed and names no part.
-- **What 1.2.0 added has not met a machine.** The parts ledger, Target, the revision hints
-  and the Expansion Interface checks were run against models of the boards made from their
-  schematics. Where a model is wrong about a board, they are wrong with it.
+- **A swap is judged for one fault at a time.** Two faults that change together, or a
+  partner whose chip is bad in a gate its old place did not use, can lead it astray. It
+  is remembered only while the harness stays on.
+- **What 1.2.0 and 1.2.1 added has not met a machine.** The parts ledger and its swap,
+  Target, the revision hints and the Expansion Interface checks were run against models of
+  the boards made from their schematics. Where a model is wrong about a board, they are
+  wrong with it.
 - **One harness, one connector.** It tests through the main unit's expansion connector, or,
   for an Expansion Interface alone, through the interface's own bus connector.

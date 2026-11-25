@@ -3,9 +3,136 @@
 Newest entry first. Versions follow `major.minor.revision`: revision for additions and
 non-breaking changes, minor for breaking changes, major for rewrites.
 
-## 1.2.1 - 24 November 2026 - Swap and confirm, a second sign of an interface, the bench against a logic analyser
+## 1.2.1 - 25 November 2026 - Swap and confirm, a second sign of an interface, the bench against a logic analyser
 
-In progress.
+The four things 1.2.0 ended with as suggestions, built: the parts ledger offers a swap and
+says whether the fault went with the chip; Target knows an Expansion Interface that shows no
+clock; the bench's bus cycles can be compared with a logic analyser's; and the host tests
+run in a third of the time.
+
+**Read before installing:**
+
+- **Still none of it has run on a machine.** What to check first on real hardware is in
+  [TODO.md](TODO.md); the first item there needs no Model I at all.
+- **Target can now write.** Only where its reading has found nothing - no sign of a
+  Model I, no interface's clock - and no data line is held: two cells at `8000`, at `C000`
+  and, if one of those answered, at `4000`, each put back. A Model I, running or off, is
+  never written to by it.
+- **Diagnosis has a use for SELECT**, when its last line offers a swap. During a swap the
+  harness has to stay on: what failed before is kept in its memory and nowhere else.
+
+### Diagnosis: swap and confirm
+
+- **The offer.** When the ledger has its suspects and no test is left that would tell them
+  apart - it asks for none, or for one that has been run and did not decide - its last
+  line offers a swap: `SELECT: swap Z19 with Z18 (4116)`. The suspect, and a part of the
+  same type on the same board that is tested good, the nearest in number. Never a ROM or
+  the character generator, which are of one type and hold different contents; never the
+  two blocks of straps.
+- **Entering it.** SELECT opens a second page: which two chips, and what to do - switch
+  off, swap them if both sit in sockets, switch on, leave the harness on. RIGHT says "they
+  are swapped"; MENU leaves everything as it is; SELECT does nothing there, so two presses
+  of one button cannot forget the record.
+- **The tests again.** A swap forgets what was recorded - it was found about another
+  arrangement of chips - and the top of the ledger leads through the tests that had run:
+  `Run again: Bus Check (RIGHT)`. A RAM test that had found something has to run as the
+  whole suite: the quick probe of HW Detection asks the same bit and passes a single bad
+  cell.
+- **The verdict**, when all have run:
+
+  | The ledger says | When |
+  | --- | --- |
+  | Now at Z18: it went with the chip | something else fails than before, and the socket the suspect's chip went into is a suspect for it |
+  | Still at Z19, with another chip | what was asked again came out as before. The next suspect is offered; this socket is not offered again |
+  | Nothing fails now | what had failed has passed: a bad contact, or a fault the chip's new place does not use |
+  | Something else fails now | other things fail, and that socket does not explain them |
+
+- **Sound without knowing the pin.** The tables say which part a fault is in, not which
+  pin. The verdict never guesses what the moved fault looks like: it judges what the tests
+  find afterwards with the same tables, and the partner had to be tested good where it
+  sat. On the model of a Rev G, every pin fault of a DRAM and of a video RAM chip that
+  makes the chip a suspect with somebody to swap with ends, moved to the partner's
+  socket, as "went with the chip".
+- The evidence now records which test it came from, so that "the same tests again" can be
+  asked for.
+
+### What is on the cable
+
+- **Memory as a second sign of an Expansion Interface.** Target knew an interface by the
+  bit of its clock alone. One whose clock has stopped, or whose status buffer does not put
+  the bit on the bus, was "nothing". Where the reading has come to nothing it now asks
+  whether memory answers at `8000` or `C000` and not at `4000`: that is an interface alone,
+  proposed as "EI alone?" and waiting for you as before.
+- Memory that also answers at `4000` is a main board's: "Model I".
+- Next to a Model I an interface that shows no clock is still not proposed. There are main
+  boards with 48K on them, and memory at `8000` beside a Model I may be the board's own.
+
+### The simulated bench
+
+- **A trace.** `trace start <name>` and `trace stop` in a scenario write the six strobes,
+  `MUX` and `TEST*` to a VCD file as a logic analyser on the cable would record them, with
+  each pin's time corrected to the end of the instruction that writes it.
+- **The comparison.** `scripts/trace/compare.py` puts a capture of the real harness, with
+  nothing on its cable, beside that trace. It compares the shape of each kind of bus cycle
+  and what a simulator is most likely to get wrong: the refresh pulse's period, how soon
+  after a cycle the refresh that waited gets in, the time from one read to the next, and
+  how long 128 refreshes in a row take - 1.616 ms on the bench, of the 2 ms a row of the
+  DRAM may wait. That margin has been calculated until now and never measured.
+  [docs/simulated-bench.md](docs/simulated-bench.md) says how to make the capture: an
+  8-channel analyser, three resistors, PulseView.
+- `fault pin <part> <pin> none` takes a fault back, for a chip that has changed places.
+- Three scenarios more, 36 in all: the swap that follows the chip (in the short set that
+  CI runs), the swap that does not, and the trace.
+
+### Host tests
+
+- **Built with `-O1`.** The tests that run the board models were most of the time: 651 s
+  before, 190 s after, on the same machine.
+- **Built with GCC here for the first time**, as CI builds them. See Fixed.
+
+### Fixed
+
+- **A host test did not compile with GCC.** `test_probes` used `snprintf` without including
+  `stdio.h`; Apple's clang lets that through. Nothing of 1.2.0 had been pushed, so CI had
+  not said so yet: its first run would have failed.
+- **The bench took any word for "open".** `fault pin Z19 14 opne` was a pin left open. It
+  is refused now.
+
+### Documentation
+
+- The user guide has the swap step by step, with what each verdict means and what a swap
+  cannot do, and Target's new question with its limits. Troubleshooting, the architecture
+  notes, the bench document and Help on the device follow.
+- The idea catalogue ([docs/test-catalog.md](docs/test-catalog.md), section F) no longer
+  lists the three that were built, and has four smaller ones that came up now.
+
+### Size
+
+| Build | Flash | Static RAM |
+| --- | --- | --- |
+| PlatformIO, `mega2560` | 191,312 | 3,367 |
+| Arduino IDE / arduino-cli | 192,252 | 3,480 |
+
+Bytes, with the ST7796 display. 1.2.0 was 185,950 and 3,306: the swap is 5.1 KB and 61
+bytes of that, Target's question 0.3 KB. The budgets CI holds every display's build to are
+200,000 and 4,096; the largest builds are 193,780 (SSD1306) and 3,670 (SH1106).
+
+### How it was verified
+
+- Both build paths for every commit that changes the firmware; all nine displays on the
+  Arduino path for the final image.
+- 636 host tests, built with clang and with GCC 15. The rules of the swap and of Target's
+  new question were each broken on purpose, in fifteen and in four ways, and their tests
+  caught every one.
+- The swap from the offer to the verdict on the model of a Rev G, and through the firmware
+  image on the bench in two scenarios; Target's question on the models of every main board
+  revision, of the interface with and without clock and memory, and of the bare cable.
+- The 36 scenarios of the simulated bench on the final image: none failed or was skipped,
+  and no binding rule was broken in any of them.
+- The comparison tool against a capture made up from a recording, with one thing changed
+  at a time; and the bench's own trace against itself and against a copy sampled at
+  24 MHz. **No logic analyser has been near it.**
+- **Not on a Model I, and not on an Expansion Interface.**
 
 ## 1.2.0 - 23 November 2026 - Diagnosis by elimination, a simulated bench, an Expansion Interface tester
 

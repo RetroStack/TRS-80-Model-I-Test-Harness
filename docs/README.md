@@ -75,20 +75,21 @@ Verified against the tree at the time of writing.
 **Platform.** Arduino Mega 2560 plus the M1Shield, into the Model I 40-pin expansion
 edge connector. **SRAM is the binding constraint.** Flash has room, but no longer for
 anything: the three fault dictionaries of 1.2.0 are 21 KB of it, and the budget CI holds
-leaves some 12 KB.
+leaves some 6 KB. A new screen class costs static RAM as well - its table of virtual
+functions is kept there, 54 bytes of it - and so does a `switch` that only maps values.
 
 ### Build footprint
 
-Measured at commit `c243239` (23 November 2026), default options, ST7796 display:
+Measured at commit `63b9cd4` (25 November 2026), default options, ST7796 display:
 
 | Build | Flash | Static RAM |
 | --- | --- | --- |
-| PlatformIO, `mega2560` | 185,950 B (73.2%) | 3,306 B (40.4%) |
-| Arduino IDE / arduino-cli | 186,922 B (73.6%) | 3,419 B (41.7%) |
+| PlatformIO, `mega2560` | 191,312 B (75.3%) | 3,367 B (41.1%) |
+| Arduino IDE / arduino-cli | 192,252 B (75.7%) | 3,480 B (42.5%) |
 
-The largest of the nine display builds are the two OLED ones: 188,450 B of flash with the
-SSD1306 and 3,607 B of static RAM with the SH1106. The budgets CI holds every build to are
-200,000 B and 4,096 B. 1.1.0 was 134,034 B and 2,858 B.
+The largest of the nine display builds are the two OLED ones: 193,780 B of flash with the
+SSD1306 and 3,670 B of static RAM with the SH1106. The budgets CI holds every build to are
+200,000 B and 4,096 B. 1.2.0 was 185,950 B and 3,306 B, 1.1.0 134,034 B and 2,858 B.
 
 The percentages are of what the toolchain reports as the maximum: 253,952 bytes of flash
 (the part's 256 KB less the bootloader) and 8,192 bytes of SRAM. Static RAM is `.data` plus
@@ -115,7 +116,11 @@ puts the results of all tests together and says which parts they clear and which
 suspect (`Diagnosis.h`, on fault dictionaries computed from models of the boards -
 [reference/parts-coverage.md](reference/parts-coverage.md)); hints at the board revision;
 and the first tests of an Expansion Interface, with a Model I or alone: its clock, its
-interrupt line and its RAM (`EiChecks.h`). All of it has run on the simulated bench
+interrupt line and its RAM (`EiChecks.h`). Since 1.2.1: the ledger offers a swap of a
+suspect with a part that is tested good and judges the tests that follow (`SwapCheck.h`);
+Target knows an interface that shows no clock by its memory (`TargetMemory.h`); and the
+bench writes its bus cycles as a trace that `scripts/trace/compare.py` compares with a
+logic analyser's capture. All of it has run on the simulated bench
 ([simulated-bench.md](simulated-bench.md)) and on no machine.
 
 **What does not exist.** Any run-all, any port I/O beyond port `0xFF` (the library's

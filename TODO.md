@@ -27,12 +27,15 @@ what the serial tool this firmware replaced could do that it cannot yet.
       interface alone, nothing - proposed at the start, changed by the operator
 - [x] The parts ledger (Diagnosis): every test leaves what it found, and a table computed
       from the board's netlist says which parts that clears and which it suspects. Rev G,
-      with an Expansion Interface or without, and an Expansion Interface alone
+      with an Expansion Interface or without, and an Expansion Interface alone. Where no
+      test tells the suspects apart it offers a swap with a part that is tested good, and
+      says after the tests have run again whether the fault went with the chip
 - [x] Expansion Interface: its clock, its interrupt line and its RAM (EI Check, EI RAM),
       with no write to `37E0`-`37FF`
 - [x] A simulated bench: the firmware image against models of the boards, with the rules of
       [docs/constraints.md](docs/constraints.md) as assertions
-      ([docs/simulated-bench.md](docs/simulated-bench.md))
+      ([docs/simulated-bench.md](docs/simulated-bench.md)), and a tool that compares its
+      bus cycles with a logic analyser's capture of the real harness
 
 ## Unfinished features
 
@@ -121,7 +124,8 @@ Designed in `docs/`, with little or no code yet.
 
 ## To check on real hardware
 
-What 1.2.0 added has run against models of the boards only. Before any of it is relied on:
+What 1.2.0 and 1.2.1 added has run against models of the boards only. Before any of it is
+relied on:
 
 - [ ] A logic analyser on the harness with nothing on the cable, compared with the bench's
       trace: [docs/simulated-bench.md](docs/simulated-bench.md#the-bench-against-a-logic-analyser).
@@ -137,6 +141,8 @@ What 1.2.0 added has run against models of the boards only. Before any of it is 
 - [ ] Target on an Expansion Interface that is switched on with a chip of its clock pulled
       (`Z24`): "EI alone?", from its memory. And on the bare cable, where the same question
       is asked: that two cells written into nothing do not read back as memory there.
+- [ ] A swap through Diagnosis on a real fault: two DRAMs in sockets, one known bad - "it
+      went with the chip" - and with a contact that is bad, not a chip: "still at".
 - [ ] Pin 39 (Mega pin 17) on a Rev G and on an older board, powered and off.
 - [ ] Whether the Mega samples a Z80 read cycle fast enough to hear the ROM's keyboard scan
       (Bus Check), and whether the ROM's prompt is still in video RAM when HW Detection
