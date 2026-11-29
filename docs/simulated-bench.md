@@ -85,7 +85,7 @@ fights  none
 | `run <ms>` | let time pass |
 | `rules clean [but <rule>...]` | no binding rule was broken |
 | `fights none [but <line>...]` | the Mega never drove a line against the board |
-| `refresh below <us>` | no DRAM row went longer without a cycle while the bus was held |
+| `refresh below <us>` | no DRAM row went longer without a cycle while the bus was held, the hold going on now included; and no hold made 128 memory cycles without 128 refresh cycles, which means its refresh stopped |
 | `trace start <name>`, `trace stop` | from here to there the six strobes, `MUX` and `TEST*` are written to `sim/build/traces/<name>.vcd`, as a logic analyser on the cable would record them: for [the comparison below](#the-bench-against-a-logic-analyser). `stop` fails when no line moved |
 | `joystick <position>` / `press` / `release` | the shield's joystick: `centre`, `up`, `down`, `left`, `right`, `up-left`, `up-right`, `down-left`, `down-right`; its button pressed or released. Centred and released unless said, for the builds with `HARNESS_ENABLE_JOYSTICK` |
 | `mega reset` | the Mega reset, as by its reset button or by a terminal opening the serial port |
@@ -124,7 +124,13 @@ Mega's pins, checked every time the firmware writes a port:
 | `sys-res-driven` | `SYS_RES*` is an output | 25 |
 
 and two measurements: for every line, how often and for how long the Mega drove it against the
-board; and the longest any of the 128 DRAM rows went without a cycle while `TEST*` was held.
+board; and the longest any of the 128 DRAM rows went without a cycle while `TEST*` was held
+(`sim/RefreshWatch.h`). Every cycle with `RAS*` refreshes its row; a cycle counts as a refresh
+cycle only when `RAS*` rises with `RD*`, `WR*` and `CAS*` left high, since the library lowers
+`RAS*` first. A hold is judged once it has refreshed every row; the raw holds of
+[constraints.md](constraints.md), section 5, which run with no refresh on purpose, make no memory
+cycles and are not judged. The six rules are a function of the ports alone (`sim/Rules.h`), and
+`test/test_sim_rules` breaks and keeps each of them once.
 
 ## The bench against a logic analyser
 
@@ -197,7 +203,7 @@ interrupts off:
 | refresh period | 12.56 us | the timer |
 | cycle to refresh | 5.5 us | how soon after a read the refresh that waited gets in: the interrupt's way in |
 | read to the next | 36.3 us | the loop around a read, and what the refresh costs it |
-| 128 refreshes, the longest | 1.616 ms | every row of the DRAM once. This is the figure the 2 ms of [constraints.md](constraints.md), section 2, is about |
+| 128 refreshes, the longest | 1.630 ms | every row of the DRAM once. This is the figure the 2 ms of [constraints.md](constraints.md), section 2, is about |
 
 An edge may be off by two sample periods and a hundredth - the two clocks are not the same
 crystal. The tool takes the sample rate from the file where sigrok has written it, else
@@ -228,7 +234,7 @@ Measured in simulation, each for the first time:
 
 | | |
 | --- | --- |
-| Longest gap between two cycles of a DRAM row, bus held, over 10.4 million refresh cycles | **1.65 ms** (the limit is 2 ms; the firmware's calculated figure for `OCR2A = 200` is 1.61 ms) |
+| Longest gap between two cycles of a DRAM row, bus held, over every scenario (1.2.1, which counted every cycle with `RAS*` as a refresh) | **1.65 ms** (the limit is 2 ms; the firmware's calculated figure for `OCR2A = 200` is 1.61 ms) |
 | The whole DRAM suite on 16K | 102 s with the bus held throughout, no error |
 | `INT*` driven high against an Expansion Interface that is asking, between the library's `begin()` and the firmware's release | 8.0 us, twice per start |
 | A Rev A main board and the harness driving `RAS*`, `CAS*` and `MUX` against each other, over `long/boot-reva`: a start, hardware detection and a second bus check | 0.28 s in all; on `RAS*` alone 59,828 times ([constraints.md](constraints.md), section 19) |

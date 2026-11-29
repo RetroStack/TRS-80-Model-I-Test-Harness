@@ -244,9 +244,21 @@ class Cycles(unittest.TestCase):
         name = [key for key in figures if key.startswith("read to the next")][0]
         self.assertAlmostEqual(figures[name], 36312.5)
 
+    def test_128_refreshes_in_a_row_are_128_periods(self):
+        # A row comes round again 128 periods after its last refresh: from a
+        # refresh to the 128th after it.
+        events = [(0.0, "RAS", 1), (0.0, "TEST", 0)]
+        at = 1000.0
+        for _ in range(300):
+            events += [(at, "RAS", 0), (at + 1000.0, "RAS", 1)]
+            at += 12000.0
+        result = summary(events, lines=("RAS", "TEST"))
+        self.assertAlmostEqual(result["figures"]["128 refreshes, the longest"], 128 * 12000.0)
+
     def test_how_long_128_refreshes_in_a_row_take_at_their_longest(self):
         # 300 refreshes 12 us apart, one of them 5 us late and one missing:
-        # the longest 128 in a row have both in them.
+        # the longest 128 in a row have both in them, and the missing one
+        # adds a period.
         events = [(0.0, "RAS", 1), (0.0, "TEST", 0)]
         at = 1000.0
         for n in range(300):
@@ -255,11 +267,11 @@ class Cycles(unittest.TestCase):
                 events += [(at + late, "RAS", 0), (at + late + 1000.0, "RAS", 1)]
             at += 12000.0
         result = summary(events, lines=("RAS", "TEST"))
-        self.assertAlmostEqual(result["figures"]["128 refreshes, the longest"], 128 * 12000.0)
+        self.assertAlmostEqual(result["figures"]["128 refreshes, the longest"], 129 * 12000.0)
         # Refreshes with the bus let go in between are not one row of them.
         apart = events + [(time + 1e7, line, level) for time, line, level in events]
         self.assertAlmostEqual(summary(apart, lines=("RAS", "TEST"))["figures"]
-                               ["128 refreshes, the longest"], 128 * 12000.0)
+                               ["128 refreshes, the longest"], 129 * 12000.0)
 
     def test_a_cycle_on_lines_nobody_drives_is_no_cycle(self):
         # RAS* falls and rises while CAS* is not driven: the bus is not held.

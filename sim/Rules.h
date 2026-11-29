@@ -75,6 +75,7 @@ struct BusView {
   bool dataDriven;
   bool strobesDriven;  // RAS*, CAS*, MUX, RD*, WR*, IN*, OUT*
   bool rasLow;
+  bool casLow;
   bool rdLow;
   bool wrLow;
   bool testLow;
@@ -101,6 +102,7 @@ inline BusView busViewOf(const PortState& ports) {
     view.strobesDriven = view.strobesDriven || ports.output(*busLine(strobes[i]));
   }
   view.rasLow = ports.drivenLow(*busLine("RAS*"));
+  view.casLow = ports.drivenLow(*busLine("CAS*"));
   view.rdLow = ports.drivenLow(*busLine("RD*"));
   view.wrLow = ports.drivenLow(*busLine("WR*"));
   view.testLow = ports.drivenLow(*busLine("TEST*"));

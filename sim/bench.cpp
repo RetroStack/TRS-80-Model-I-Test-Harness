@@ -46,7 +46,9 @@
 //   run      <ms>
 //   rules    clean [but <rule>...]      no binding rule broken (Monitors.h)
 //   fights   none [but <line>...]       no line driven against the board
-//   refresh  below <microseconds>       no DRAM row left longer than that
+//   refresh  below <microseconds>       no DRAM row left longer than that,
+//                                       and no hold of memory cycles without
+//                                       refresh (RefreshWatch.h)
 //   trace    start <name>               the strobes, MUX and TEST* from here
 //                                       on to sim/build/traces/<name>.vcd,
 //                                       for scripts/trace/compare.py
@@ -488,6 +490,11 @@ class Run {
         numberOf(parts[2], 1, 1000000, number)) {
       if (bench_->refreshCycles() == 0) {
         return fail_("no refresh cycle was seen");
+      }
+      if (bench_->unrefreshedHolds() != 0) {
+        return fail_(
+            "a bus hold made 128 memory cycles and not 128 refresh cycles: "
+            "its refresh stopped");
       }
       if (bench_->longestRefreshGapUs() >= (uint32_t)number) {
         char text[96];

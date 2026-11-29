@@ -10,6 +10,7 @@
 #include <unity.h>
 
 #include "PinMap.h"
+#include "RefreshWatch.h"
 #include "Rules.h"
 
 using SimBench::PortState;
@@ -211,6 +212,103 @@ void test_the_pin_table_agrees_with_the_board_models(void) {
   }
 }
 
+namespace {
+
+// A held bus, as RefreshWatch sees it: TEST* low, the row on the address
+// lines, and the strobes as a cycle sets them.
+SimBench::BusView bus(bool rasLow, bool rdLow = false, bool casLow = false, uint8_t row = 0) {
+  SimBench::BusView view;
+  view.address = row;
+  view.addressDriven = true;
+  view.dataDriven = false;
+  view.strobesDriven = true;
+  view.rasLow = rasLow;
+  view.casLow = casLow;
+  view.rdLow = rdLow;
+  view.wrLow = false;
+  view.testLow = true;
+  return view;
+}
+
+SimBench::BusView released() {
+  SimBench::BusView view = bus(false);
+  view.testLow = false;
+  return view;
+}
+
+// A refresh cycle of `row` at `at`: RAS* alone.
+void refresh(SimBench::RefreshWatch& watch, uint8_t row, uint64_t at) {
+  watch.note(bus(true, false, false, row), at);
+  watch.note(bus(false, false, false, row), at + 1);
+}
+
+// A read as the library makes it: RAS* first, RD* and CAS* after it.
+void read(SimBench::RefreshWatch& watch, uint8_t row, uint64_t at) {
+  watch.note(bus(true, false, false, row), at);
+  watch.note(bus(true, true, false, row), at + 1);
+  watch.note(bus(true, true, true, row), at + 2);
+  watch.note(bus(false, false, false, row), at + 3);
+}
+
+}  // namespace
+
+void test_a_cycle_is_a_refresh_only_when_ras_rises_with_nothing_else_low(void) {
+  SimBench::RefreshWatch watch;
+  watch.note(released(), 0);
+  watch.note(bus(false), 1);
+  read(watch, 5, 10);
+  TEST_ASSERT_EQUAL_UINT32(0, watch.refreshCycles());
+  TEST_ASSERT_EQUAL_UINT32(1, watch.memoryCycles());
+  refresh(watch, 6, 20);
+  TEST_ASSERT_EQUAL_UINT32(1, watch.refreshCycles());
+  TEST_ASSERT_EQUAL_UINT32(1, watch.memoryCycles());
+}
+
+void test_a_hold_of_reads_without_refresh_is_counted(void) {
+  SimBench::RefreshWatch watch;
+  watch.note(released(), 0);
+  watch.note(bus(false), 1);
+  for (uint16_t i = 0; i < 200; i++) {
+    read(watch, (uint8_t)(i & 127), 10 + 10 * (uint64_t)i);
+  }
+  watch.note(released(), 5000);
+  TEST_ASSERT_EQUAL_UINT32(1, watch.unrefreshedHolds());
+  TEST_ASSERT_EQUAL_UINT64(0, watch.longestGap(5000));
+}
+
+void test_a_short_raw_hold_says_nothing(void) {
+  SimBench::RefreshWatch watch;
+  watch.note(released(), 0);
+  watch.note(bus(false), 1);
+  for (uint16_t i = 0; i < 20; i++) {
+    read(watch, (uint8_t)i, 10 + 10 * (uint64_t)i);
+  }
+  watch.note(released(), 500);
+  TEST_ASSERT_EQUAL_UINT32(0, watch.unrefreshedHolds());
+}
+
+void test_the_longest_gap_of_a_row_is_measured_in_a_refreshed_hold(void) {
+  SimBench::RefreshWatch watch;
+  watch.note(released(), 0);
+  watch.note(bus(false), 100);
+  // Two sweeps of the rows, 10 apart; row 7 is skipped once in the second.
+  uint64_t at = 100;
+  for (uint16_t n = 0; n < 256; n++) {
+    at += 10;
+    if (n != 128 + 7) {
+      refresh(watch, (uint8_t)(n & 127), at);
+    }
+  }
+  TEST_ASSERT_EQUAL_UINT32(255, watch.refreshCycles());
+  // The hold is still going on: row 7 has gone from its first refresh
+  // until now, and that counts already.
+  const uint64_t row7 = 100 + 10 * 8;
+  TEST_ASSERT_EQUAL_UINT64(at + 50 - row7, watch.longestGap(at + 50));
+  watch.note(released(), at + 50);
+  TEST_ASSERT_EQUAL_UINT64(at + 50 - row7, watch.longestGap(at + 1000));
+  TEST_ASSERT_EQUAL_UINT32(0, watch.unrefreshedHolds());
+}
+
 int main(void) {
   UNITY_BEGIN();
   RUN_TEST(test_a_held_bus_breaks_no_rule);
@@ -226,5 +324,9 @@ int main(void) {
   RUN_TEST(test_the_pin_table_has_each_port_bit_and_connector_pin_once);
   RUN_TEST(test_the_address_and_data_lines_stand_in_bit_order);
   RUN_TEST(test_the_pin_table_agrees_with_the_board_models);
+  RUN_TEST(test_a_cycle_is_a_refresh_only_when_ras_rises_with_nothing_else_low);
+  RUN_TEST(test_a_hold_of_reads_without_refresh_is_counted);
+  RUN_TEST(test_a_short_raw_hold_says_nothing);
+  RUN_TEST(test_the_longest_gap_of_a_row_is_measured_in_a_refreshed_hold);
   return UNITY_END();
 }

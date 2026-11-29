@@ -18,7 +18,12 @@ key     ENTER up
 key     LSHIFT down
 expect  "Keyboard: key SHF down (row 7, col 0)" 5000
 key     LSHIFT up
+press   MENU
+expect  "Keyboard: 3 of 52 keys pressed" 5000
+expect  "Keyboard: not pressed, row 0 (3801): @ B C D E F G" 5000
+wait    "Opening screen 'Main Menu'" 5000
 
 refuse  "[ERR"
 rules   clean
 fights  none
+refresh below 2000

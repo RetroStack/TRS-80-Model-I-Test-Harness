@@ -322,14 +322,16 @@ def summary_of(changes, lines):
     if len(periods) >= MIN_IN_CAPTURE:
         figures["refresh period"] = statistics.median(periods)
     # Every row once: 128 refreshes in a row, the bus held all the while.
+    # A row is refreshed again 128 refresh periods after it was last, which
+    # is the span from one refresh to the 128th after it: 129 of them.
     spans = []
     run = []
     for cycle in refresh:
         if run and cycle.start - run[-1] > RUN_GAP_NS:
             run = []
         run.append(cycle.start)
-        if len(run) >= ROWS:
-            spans.append(run[-1] - run[-ROWS])
+        if len(run) > ROWS:
+            spans.append(run[-1] - run[-(ROWS + 1)])
     if spans:
         figures["128 refreshes, the longest"] = max(spans)
     # A refresh that had to wait for a cycle: how soon after it gets in.

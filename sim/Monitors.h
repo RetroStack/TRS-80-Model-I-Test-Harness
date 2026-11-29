@@ -28,6 +28,7 @@
 
 #include "Bench.h"
 #include "PinMap.h"
+#include "RefreshWatch.h"
 #include "Rules.h"
 #include "Trace.h"
 
@@ -54,16 +55,8 @@ class MonitoredBench : public Bench {
  public:
   MonitoredBench(const char* hexPath, Target target,
                  BoardSim::Revision revision = BoardSim::Revision::G)
-      : Bench(hexPath, target, revision),
-        lineCount_(0),
-        holding_(false),
-        rasWasLow_(false),
-        holdStart_(0),
-        longestGap_(0),
-        longestHold_(0),
-        refreshCycles_(0) {
+      : Bench(hexPath, target, revision), lineCount_(0) {
     memset(rules_, 0, sizeof(rules_));
-    memset(rowSeen_, 0, sizeof(rowSeen_));
     for (uint8_t i = 0; i < BUS_LINE_COUNT; i++) {
       addLine_(BUS_LINES[i]);
     }
@@ -83,17 +76,26 @@ class MonitoredBench : public Bench {
   }
 
   // The longest a DRAM row went without a cycle while TEST* was held, in
-  // microseconds. Only holds in which the refresh ran are counted: the
-  // screens that take the bus with the raw calls have none, on purpose
-  // (docs/constraints.md, section 5).
+  // microseconds, the hold going on now included. Only holds in which the
+  // refresh ran are counted: the screens that take the bus with the raw
+  // calls have none, on purpose (docs/constraints.md, section 5). See
+  // RefreshWatch.h.
   uint32_t longestRefreshGapUs() const {
-    return (uint32_t)(longestGap_ / 16);
+    return (uint32_t)(refresh_.longestGap(avr_->cycle) / 16);
   }
   uint32_t longestHoldMs() const {
-    return (uint32_t)(longestHold_ / CYCLES_PER_MS);
+    return (uint32_t)(refresh_.longestHold(avr_->cycle) / CYCLES_PER_MS);
   }
+  // RAS* alone, judged when it rises.
   uint32_t refreshCycles() const {
-    return refreshCycles_;
+    return refresh_.refreshCycles();
+  }
+  uint32_t memoryCycles() const {
+    return refresh_.memoryCycles();
+  }
+  // Holds with a sweep's worth of memory cycles and no sweep of refresh.
+  uint32_t unrefreshedHolds() const {
+    return refresh_.unrefreshedHolds();
   }
 
   // Begins the trace sim/build/traces/<name>.vcd. False when the file
@@ -129,13 +131,18 @@ class MonitoredBench : public Bench {
       if (lines_[i].fights == 0) {
         continue;
       }
-      snprintf(line, sizeof(line), "  %s: %u fight(s), %.1f us together\n", lines_[i].name,
-               (unsigned)lines_[i].fights, (double)lines_[i].fightCycles / 16.0);
+      const uint64_t running = lines_[i].since != 0 ? avr_->cycle - lines_[i].since : 0;
+      snprintf(line, sizeof(line), "  %s: %u fight(s), %.1f us together%s\n", lines_[i].name,
+               (unsigned)lines_[i].fights, (double)(lines_[i].fightCycles + running) / 16.0,
+               running != 0 ? ", one still going on" : "");
       text += line;
     }
     snprintf(line, sizeof(line),
-             "  refresh: %u cycles, longest gap of a row %u us, longest hold %u ms\n",
-             (unsigned)refreshCycles_, (unsigned)longestRefreshGapUs(), (unsigned)longestHoldMs());
+             "  refresh: %u cycles (and %u memory cycles), longest gap of a row %u us, longest "
+             "hold %u ms%s\n",
+             (unsigned)refresh_.refreshCycles(), (unsigned)refresh_.memoryCycles(),
+             (unsigned)longestRefreshGapUs(), (unsigned)longestHoldMs(),
+             refresh_.unrefreshedHolds() != 0 ? ", holds without refresh" : "");
     text += line;
     return text;
   }
@@ -157,7 +164,7 @@ class MonitoredBench : public Bench {
     }
 
     watchFights_();
-    watchRefresh_(bus);
+    refresh_.note(bus, avr_->cycle);
     if (trace_.running()) {
       char levels[TRACE_LINES];
       traceLevels_(levels);
@@ -232,65 +239,11 @@ class MonitoredBench : public Bench {
     }
   }
 
-  void watchRefresh_(const BusView& bus) {
-    const bool testLow = bus.testLow;
-    const bool rasLow = bus.rasLow;
-    const uint64_t now = avr_->cycle;
-    if (testLow && !holding_) {
-      holding_ = true;
-      holdStart_ = now;
-      holdRefreshes_ = 0;
-      holdGap_ = 0;
-      for (uint8_t row = 0; row < 128; row++) {
-        rowSeen_[row] = now;
-      }
-    } else if (!testLow && holding_) {
-      holding_ = false;
-      if (holdRefreshes_ >= 128) {  // a hold with the refresh running
-        for (uint8_t row = 0; row < 128; row++) {
-          noteGap_(now - rowSeen_[row]);
-        }
-        if (holdGap_ > longestGap_) {
-          longestGap_ = holdGap_;
-        }
-        if (now - holdStart_ > longestHold_) {
-          longestHold_ = now - holdStart_;
-        }
-      }
-    }
-    if (holding_ && rasLow && !rasWasLow_ && bus.addressDriven) {
-      const uint8_t row = (uint8_t)(bus.address & 0x7F);
-      noteGap_(now - rowSeen_[row]);
-      rowSeen_[row] = now;
-      // A refresh cycle is RAS* with nothing else: no read, no write.
-      if (!bus.rdLow && !bus.wrLow) {
-        holdRefreshes_++;
-        refreshCycles_++;
-      }
-    }
-    rasWasLow_ = rasLow;
-  }
-
-  void noteGap_(uint64_t gap) {
-    if (gap > holdGap_) {
-      holdGap_ = gap;
-    }
-  }
-
   RuleRecord rules_[(uint8_t)Rule::COUNT];
   LineRecord lines_[BUS_LINE_COUNT];
   uint8_t lineCount_;
   Trace trace_;
-
-  bool holding_;
-  bool rasWasLow_;
-  uint64_t holdStart_;
-  uint64_t rowSeen_[128];
-  uint64_t holdGap_ = 0;
-  uint32_t holdRefreshes_ = 0;
-  uint64_t longestGap_;
-  uint64_t longestHold_;
-  uint32_t refreshCycles_;
+  RefreshWatch refresh_;
 };
 
 }  // namespace SimBench
