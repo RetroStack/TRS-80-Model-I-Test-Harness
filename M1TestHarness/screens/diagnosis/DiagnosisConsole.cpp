@@ -74,16 +74,16 @@ class DiagnosisConsole::Page : public Ledger::Reader {
     // The bad news first, then how far the testing has got.
     _count(F("Suspect "), byState[(uint8_t)Diagnosis::PartState::SUSPECT], Ink::FAIL);
     _count(F("  Undecided "), byState[(uint8_t)Diagnosis::PartState::UNDECIDED], Ink::WARN);
-    _console.println();
+    _endLine();
     _count(F("Tested good "), byState[(uint8_t)Diagnosis::PartState::TESTED_GOOD], Ink::PASS);
     _count(F("  Partly "), byState[(uint8_t)Diagnosis::PartState::PARTLY_TESTED], Ink::WARN);
     _count(F("  Not tested "), byState[(uint8_t)Diagnosis::PartState::NOT_TESTED], Ink::WARN);
-    _console.println();
+    _endLine();
     // What no test reaches, and what can be said of it all the same.
     _count(F("Out of reach "), byState[(uint8_t)Diagnosis::PartState::NOT_REACHED], Ink::TEXT);
     _count(F("  Seen working "), byState[(uint8_t)Diagnosis::PartState::SEEN_WORKING], Ink::PASS);
     _count(F("  By eye "), byState[(uint8_t)Diagnosis::PartState::BY_EYE], Ink::PASS);
-    _console.println();
+    _endLine();
   }
 
   void nothingAnswers() override {
@@ -247,11 +247,8 @@ class DiagnosisConsole::Page : public Ledger::Reader {
   }
 
   void word(const char* text) override {
-    // The console is the display's width less a pixel at each side, and its
-    // text is 6 pixels to the character (Texts.cpp).
-    const uint16_t columns = (uint16_t)((M1Shield.getScreenWidth() - 2) / 6);
     const uint8_t length = (uint8_t)strlen(text);
-    if (_used != 0 && (uint16_t)(_used + 1 + length) > columns) {
+    if (_used != 0 && (uint16_t)(_used + 1 + length) > _columns()) {
       _console.println();
       _used = 0;
     }
@@ -270,11 +267,37 @@ class DiagnosisConsole::Page : public Ledger::Reader {
   }
 
  private:
+  // The console is the display's width less a pixel at each side, and its
+  // text is 6 pixels to the character (Texts.cpp).
+  static uint16_t _columns() {
+    return (uint16_t)((M1Shield.getScreenWidth() - 2) / 6);
+  }
+
+  // A count on the line so far where label and number fit; otherwise on a
+  // line of its own, without the spaces that part it from the one before.
   void _count(const __FlashStringHelper* label, uint8_t count, uint16_t inkWhenAny) {
+    const char* text = (const char*)label;
+    uint8_t length = (uint8_t)strlen_P(text);
+    const uint8_t digits = (uint8_t)(count >= 100 ? 3 : count >= 10 ? 2 : 1);
+    if (_used != 0 && (uint16_t)(_used + length + digits) > _columns()) {
+      _endLine();
+    }
+    if (_used == 0) {
+      while (pgm_read_byte(text) == ' ') {
+        text++;
+        length--;
+      }
+    }
     setInk(_console, Ink::TEXT);
-    _console.print(label);
+    _console.print((const __FlashStringHelper*)text);
     setInk(_console, count != 0 ? inkWhenAny : Ink::TEXT);
     _console.print(count);
+    _used = (uint8_t)(_used + length + digits);
+  }
+
+  void _endLine() {
+    _console.println();
+    _used = 0;
   }
 
   ConsoleScreen& _console;

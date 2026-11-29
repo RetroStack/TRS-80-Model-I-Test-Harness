@@ -22,6 +22,20 @@
 #include "./target/TargetConsole.h"
 #include "./video/VideoMenu.h"
 
+namespace {
+
+// The Target row's value: the target's name, short where label and value
+// would not fit the 16 characters a 240-pixel panel shows beside the
+// selection mark (conventions 2.3). The log and the Target screen keep the
+// long names. By Target::Kind; scripts/check_menus.py adds each to the label.
+const char TARGET_ROW_NAMES[(uint8_t)Target::Kind::COUNT][11] PROGMEM = {
+    "not set", "nothing", "Model I", "Model I+EI", "EI alone", "EI outward",
+};
+static_assert((uint8_t)Target::Kind::UNKNOWN == 0 && (uint8_t)Target::Kind::PASS_THROUGH == 5,
+              "TARGET_ROW_NAMES is in the order of Target::Kind");
+
+}  // namespace
+
 MainMenu::MainMenu() {
   setMenuFooter(*this, false);  // nothing is above the main menu
   setTitleF(F("Main Menu"));
@@ -104,8 +118,11 @@ const __FlashStringHelper* MainMenu::_getMenuItemConfigValueF(uint8_t index) {
   switch (index) {
     case ITEM_BOARD_REVISION:
       return Globals.getBoardRevisionString();
-    case ITEM_TARGET:
-      return Globals.getTargetString();
+    case ITEM_TARGET: {
+      const uint8_t kind = (uint8_t)Globals.getTarget();
+      return (const __FlashStringHelper*)
+          TARGET_ROW_NAMES[kind < (uint8_t)Target::Kind::COUNT ? kind : 0];
+    }
     // What the test behind a row said when it last ran.
     case ITEM_BUS_DIAGNOSTIC:
       return Globals.getLastOutcomeMark(TestArea::BUS_CHECK);

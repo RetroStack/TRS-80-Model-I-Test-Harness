@@ -8,8 +8,12 @@ has to be made in the table too, or scenarios select the wrong row.
 
 A source is an array of labels: its initializer is read in order.
 
+It also adds each row of the main menu that shows a value to the longest value it can
+show: label and value together fit the 16 characters a 240-pixel panel shows beside the
+selection mark (docs/conventions.md, 2.3), but for the rows named there as cut.
+
 Run: python3 scripts/check_menus.py   (scripts/check.sh does)
-Exit status 0 when every menu agrees, 1 with the differences.
+Exit status 0 when every menu agrees and every row fits, 1 with the differences.
 """
 
 import os
@@ -18,6 +22,12 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TABLE = os.path.join(ROOT, "sim", "scenarios", "menus.txt")
+
+ROW_COLUMNS = 16
+MARKS = ["PASS", "FAIL", "INC."]  # Globals.getLastOutcomeMark()
+AGAIN = ["Again?"]  # HeldLineGate::value()
+# Rows the conventions name as cut on a 240-pixel panel.
+CUT = {"Exp Interface", "HW Detection"}
 
 
 def read_table(path):
@@ -57,8 +67,41 @@ def strings_of_array(text, name):
     return re.findall(r'"((?:[^"\\]|\\.)*)"', text[match.end():end])
 
 
-def main():
+def row_widths():
+    """The main menu's rows whose label and longest value exceed ROW_COLUMNS."""
+    def source(path):
+        with open(os.path.join(ROOT, path), encoding="ascii") as file:
+            return file.read()
+
+    menu = source("M1TestHarness/screens/MainMenu.cpp")
+    values = {
+        "Board Rev": strings_of_array(source("M1TestHarness/globals.cpp"), "BOARD_REVISION_NAMES"),
+        "Target": strings_of_array(menu, "TARGET_ROW_NAMES"),
+        "Bus Check": MARKS,
+        "HW Detection": MARKS + AGAIN,
+        "DRAM": MARKS,
+        "ROM": MARKS,
+        "Video": MARKS,
+        "Keyboard": AGAIN,
+        "Exp Interface": MARKS,
+    }
+    labels = strings_of_array(menu, "menuItems") or []
     problems = []
+    for label, shown in sorted(values.items()):
+        if label not in labels:
+            problems.append("main menu: no row %s" % label)
+        elif not shown:
+            problems.append("main menu: no values found for %s" % label)
+        else:
+            longest = max(shown, key=len)
+            if len(label) + len(longest) > ROW_COLUMNS and label not in CUT:
+                problems.append("main menu: %s and %s are %d characters, more than %d"
+                                % (label, longest, len(label) + len(longest), ROW_COLUMNS))
+    return problems
+
+
+def main():
+    problems = row_widths()
     for menu in read_table(TABLE):
         if menu["from"] is None:
             problems.append("menu %s: no from line" % menu["title"])

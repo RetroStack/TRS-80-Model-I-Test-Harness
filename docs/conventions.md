@@ -194,11 +194,15 @@ and 13 is what a 240-pixel panel shows.
 
 A menu row that changes a setting is not a screen. Its label says what is set and its value
 shows the setting. Label and value together are at most 16 characters long: a row is drawn 12
-pixels to the character, and 16 is what a 240-pixel panel shows beside the selection mark.
+pixels to the character, and 16 is what a 240-pixel panel shows beside the selection mark. The
+same holds for a row that shows the result of its test's last run (`PASS`, `FAIL`, `INC.`) or
+asks again (`Again?`); `scripts/check_menus.py` adds each main-menu label to its longest value.
+Two rows are longer and are cut on a 240-pixel panel: Exp Interface with a result
+(`Exp Inter... PASS`) and HW Detection asking again.
 
 | Menu | Rows |
 | --- | --- |
-| Main Menu | Board Rev, Bus Check, HW Detection, DRAM, ROM, Cassette, Video, Keyboard, Advanced, About, Shield Test, Help |
+| Main Menu | Board Rev, Target (settings), Bus Check, HW Detection, Diagnosis, DRAM, ROM, Cassette, Video, Keyboard, Advanced, Exp Interface, About, Shield Test, Help |
 | DRAM | DRAM Size (setting), DRAM Viewer, DRAM Tests, DRAM Single |
 | ROM | ROM Detection, ROM Viewer, ROM Dump |
 | Cassette | Cass. Tests, Song Player, Motor Relay (setting) |
