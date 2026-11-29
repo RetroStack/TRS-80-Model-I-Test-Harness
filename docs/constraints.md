@@ -596,10 +596,22 @@ on. What it then reads, from the netlists and not yet from a bench:
 | Pin 17 reads | What is on the cable |
 | --- | --- |
 | LOW | A main board: the ground of a Rev G or Japanese board, powered or not, or the +5 V rail of a Rev A, D or E board that is switched off |
-| HIGH | A powered Rev A, D or E board; or an Expansion Interface alone (its pin 39 is not connected); or an Expansion Interface's pass-through connector, which carries the interface's own +5 V there; or nothing |
+| HIGH | A powered Rev A, D or E board; or an Expansion Interface alone (its pin 39 is not connected); or an Expansion Interface's outward connector (`J3`), which carries the interface's own +5 V there; or nothing |
 
 So LOW says "a main board is there" and HIGH says nothing by itself. It tells Rev G and the
 Japanese boards from Rev A, D and E only while a Model I is known to be powered and answering.
+
+**Power order.** With nothing in between, a Rev A, D or E board that is on puts its +5 V on
+pin 17 also when the harness has no power - the USB cable pulled, or the Model I switched on
+first. The Mega's 5 V net (the controller, the display, the USB chip) is then fed through the
+pin's clamp diode, which is rated for static discharge, not for a board's load. **The harness
+has power whenever its cable is on a Model I that is on:** USB in before the Model I is
+switched on, the Model I off before USB comes out. The other way round, a powered harness on a
+Model I that is off - as during a swap - drives `TEST*` HIGH through `R58` (4.7k) into the
+board's unpowered +5 V rail, about a milliampere, and every other connector pin is an input
+while the bus is not taken. Both are read from the netlists and not measured (TODO, "To check
+on real hardware"). A series resistor on `DETECT_5V` on the shield, sized against the Mega's
+20-50k pull-up, would remove the first; that is for the shield's design.
 
 **Held by:** `scripts/check.sh` rule 12 (only `EdgePin39.h` names the pin, and only reads it);
 on the simulated bench the rule `pin-17-driven`.
@@ -652,7 +664,7 @@ high for longer than the library's own moment of it at `begin()`.
 
 - **Its decode works only while `RAS*` is low**, like the main board's. It ignores the bus
   `CAS*` and `MUX` lines.
-- **The harness cannot work from the Expansion Interface's own expansion connector (`J3`) on
+- **The harness cannot work from the Expansion Interface's outward connector (`J3`) on
   Rev D.** `RAS*` is not connected there and its address pins are buffer *outputs*, so a
   harness plugged into `J3` cannot address anything in the Expansion Interface.
 - **Reads have side effects there too.** A read of `0x37E0` acknowledges the clock interrupt

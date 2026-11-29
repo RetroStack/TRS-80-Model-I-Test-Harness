@@ -143,7 +143,13 @@ relied on:
       is asked: that two cells written into nothing do not read back as memory there.
 - [ ] A swap through Diagnosis on a real fault: two DRAMs in sockets, one known bad - "it
       went with the chip" - and with a contact that is bad, not a chip: "still at".
-- [ ] Pin 39 (Mega pin 17) on a Rev G and on an older board, powered and off.
+- [ ] Pin 39 (Mega pin 17) on a Rev G and on an older board, powered and off; and on a Rev A,
+      D or E that is on with the harness unpowered: the current through pin 17's clamp
+      diode, which the power order in README avoids.
+- [ ] A powered harness on a Model I that is off, as during a swap: what flows from `TEST*`,
+      driven HIGH, into the board's unpowered rail.
+- [ ] Where the bus connector (`J2`) and the outward connector (`J3`) sit on an Expansion
+      Interface's case, so that the guide can say how to tell them apart.
 - [ ] Whether the Mega samples a Z80 read cycle fast enough to hear the ROM's keyboard scan
       (Bus Check), and whether the ROM's prompt is still in video RAM when HW Detection
       looks for it, after the bus check has driven every line.

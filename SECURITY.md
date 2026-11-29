@@ -11,7 +11,9 @@ vulnerability**) for:
 
 - a way the firmware can damage a Model I, an Expansion Interface, the shield or the
   Arduino - two outputs driving against each other, a write to the floppy controller's
-  registers at `0x37E0`-`0x37FF`, a bus that stays driven after a screen is left;
+  registers at `0x37E0`-`0x37FF`, a bus that stays driven after a screen is left, the bus
+  driven on an Expansion Interface's outward connector, edge connector pin 39 (Mega pin 17)
+  driven;
 - a problem in the build or release process that could put other code into a released
   firmware image.
 

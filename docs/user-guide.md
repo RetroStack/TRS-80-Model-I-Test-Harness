@@ -32,6 +32,12 @@ This describes firmware 1.1.0.
 - **Tests destroy what is in the Model I's memory** and stop the program that was running.
   Switch the Model I off and on again when you are done.
 - Plug and unplug the cable with the Model I switched off.
+- **Power the harness first.** USB into the Mega, then the Model I on; the Model I off before
+  USB comes out. On a Rev A, D or E board a Model I that is on feeds an unpowered harness
+  through Mega pin 17. Flash new firmware with the Model I off or the cable unplugged.
+- **On an Expansion Interface**, the cable goes onto its bus connector (`J2`), where the
+  Model I's cable goes - never onto its outward connector (`J3`) on the other side, where the
+  interface drives the bus itself. See [Exp Interface](#exp-interface).
 - Have the Model I switched on when the harness starts: its first step is a check of the
   bus.
 - Connect a serial terminal at 115200 baud if you can. Everything a test finds is written
@@ -534,8 +540,8 @@ Opening this menu hands the bus pins to these two tools; leaving it gives them b
 ## Exp Interface
 
 For an Expansion Interface: with a Model I on its cable, or alone. Alone, the harness's
-cable goes onto the interface's own bus connector, where the Model I's cable would go, and
-[Target](#target) is set to "EI alone". **Never the connector on its other side**, where the
+cable goes onto the interface's bus connector (`J2`), where the Model I's cable would go, and
+[Target](#target) is set to "EI alone". **Never its outward connector (`J3`)**, where the
 interface drives the bus itself.
 
 The interface has a power supply of its own, and it has to be on. Before the cable goes
@@ -652,4 +658,4 @@ The format is described in [conventions.md](conventions.md), section 3.
   the boards made from their schematics. Where a model is wrong about a board, they are
   wrong with it.
 - **One harness, one connector.** It tests through the main unit's expansion connector, or,
-  for an Expansion Interface alone, through the interface's own bus connector.
+  for an Expansion Interface alone, through the interface's bus connector (`J2`).

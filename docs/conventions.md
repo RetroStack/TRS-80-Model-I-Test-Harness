@@ -136,6 +136,8 @@ name on every screen, in the log and in the documentation.
 | key | button | Only a key of the Model I's keyboard |
 | main board | motherboard, keyboard unit | The board in the Model I's case |
 | Expansion Interface | EI, expansion box | "EI" where a column is too narrow |
+| bus connector (`J2`) | own bus connector, input connector | The Expansion Interface's connector where the Model I's cable goes, and where the harness may go |
+| outward connector (`J3`) | expansion connector, pass-through connector, the one on the other side | The Expansion Interface's connector for devices behind it. The harness never goes there |
 | DRAM, VRAM, ROM | Dynamic RAM, Video Memory | "video RAM" in a sentence |
 | `TEST*`, `RD*`, `SYS_RES*` | TEST, Test signal, /RD | A line has the name of the schematic, with `*` for active-low. `ControlLines.h` holds the names; nothing else spells them |
 | HIGH, LOW, Float | Active/Inactive, on/off, Hi-Z | The level on a line. The two driven levels are upper case |

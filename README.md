@@ -20,6 +20,12 @@ unfinished is in [TODO.md](TODO.md).
 - **Tests destroy what is in the Model I's memory**, and taking over the bus stops whatever
   program was running. Switch the Model I off and on again after testing.
 - **Plug and unplug the cable only with the Model I switched off.**
+- **The harness has power whenever its cable is on a Model I that is on.** Plug USB into the
+  Mega before you switch the Model I on, and switch the Model I off before USB comes out. On
+  a Rev A, D or E main board edge connector pin 39 is the +5 V rail, and it reaches the Mega's
+  pin 17 with nothing in between: a Model I that is on feeds an unpowered harness through that
+  pin's protection diode, which is not made for it. Flash new firmware with the Model I off or
+  the cable unplugged. ([docs/constraints.md](docs/constraints.md), section 21)
 - **Taking over the bus does not always work.** The Model I's `TEST*` line stops the CPU
   without waiting for it to finish what it is doing. A result that changes from one run to
   the next is a reason to run the test again, not yet a reason to change a chip. The RAM
@@ -29,9 +35,10 @@ unfinished is in [TODO.md](TODO.md).
   be harmful; it cannot know all of them.
 - **A Rev A main board** keeps driving three of the lines the harness drives. The firmware
   shows a caution when that revision is selected.
-- **An Expansion Interface has two bus connectors.** The harness goes where the Model I's
-  cable goes, never onto the one on the other side: there the interface drives the bus
-  itself.
+- **An Expansion Interface has two bus connectors**: its **bus connector** (`J2`), where the
+  Model I's cable goes, and its **outward connector** (`J3`), for devices behind it. The
+  harness goes onto the bus connector, never onto the outward connector: there the interface
+  drives the bus itself.
 
 The rules behind these, and the rest of what the hardware does not forgive, are in
 [docs/constraints.md](docs/constraints.md).
@@ -40,9 +47,8 @@ The rules behind these, and the rest of what the hardware does not forgive, are 
 
 - An Arduino Mega 2560 and the M1Shield, with one of the displays below.
 - The cable from the shield to the 40-pin expansion connector of the Model I's main unit.
-  Do not plug the harness into an Expansion Interface's own expansion connector: on a
-  Rev D Expansion Interface the bus cannot be taken from there
-  ([docs/constraints.md](docs/constraints.md), section 23).
+  Not the outward connector (`J3`) of an Expansion Interface: on a Rev D interface the bus
+  cannot be taken from there ([docs/constraints.md](docs/constraints.md), section 23).
 - For the cassette features, the Model I's cassette cable to the shield.
 - A USB cable to the Mega. It powers the harness and carries the serial log (115200 baud).
 

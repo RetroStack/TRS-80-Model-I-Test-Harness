@@ -67,6 +67,13 @@ Each is in docs/constraints.md; the section is in parentheses.
   A memory test takes its range through `MemoryMap::checkTestRange()`.
 - **CR1 and CR2 are never both outputs.** They are the two contacts of the motor relay (12).
 - **INT\* and WAIT\* idle as inputs** (`releaseSharedLines()`), never driven HIGH (22).
+- **Edge connector pin 39 (Mega pin 17) is only read**, and only in `EdgePin39.h`: it is
+  +5 V on some boards and ground on others (21).
+- **Code that drives the pins asks `busMustNotBeTaken()` first**: on an Expansion
+  Interface's outward connector the interface drives the bus itself (23).
+- **No data driven at `0x3800`-`0x3BFF` while `RAS*` is low.** The keyboard drives the data
+  bus there too (24).
+- **`SYS_RES*` is never an output.** It is a gate output of the main board (25).
 - **The harness does not preserve the Model I's memory or program** (18). Do not write
   "save, test, restore" code: say on the screen that the test overwrites, as the RAM tests
   do, and show `powerCycleNotice()`.
