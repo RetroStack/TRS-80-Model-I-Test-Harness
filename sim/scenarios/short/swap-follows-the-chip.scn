@@ -46,7 +46,7 @@ expect  "Swap: offered Z19 and Z18 (4116)" 10000
 press   SELECT
 refuse  "Swap: entered"
 press   RIGHT
-expect  "Swap: entered" 10000
+expect  "Swap: entered Z19 and Z18" 10000
 expect  "Ledger: swapped Z19 and Z18: waiting, run again Bus Check" 20000
 wait    "Ledger: END" 5000
 

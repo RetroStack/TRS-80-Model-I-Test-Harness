@@ -543,7 +543,13 @@ Screen* DiagnosisConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t
     if ((action & RIGHT_ANY) && pressIsDeliberate()) {
       Screen* next = makeScreen<DiagnosisConsole>();
       if (next != nullptr) {
-        Globals.logger.infoF(F("Swap: entered"));
+        char from[LedgerText::WORD_SIZE];
+        char with[LedgerText::WORD_SIZE];
+        char value[SwapCheck::VALUE_SIZE];
+        bool onInterface = false;
+        Ledger::describePart(_offerFrom, from, sizeof(from), value, sizeof(value), onInterface);
+        Ledger::describePart(_offerWith, with, sizeof(with), value, sizeof(value), onInterface);
+        Globals.logger.infoF(F("Swap: entered %s and %s"), from, with);
         Globals.beginSwap(_offerFrom, _offerWith, _stayed);
       }
       return next;

@@ -26,6 +26,7 @@ ROMDetectionConsole::ROMDetectionConsole() : ConsoleScreen() {
 void ROMDetectionConsole::_executeOnce() {
   cls();
   setProgressValue(0);
+  Globals.logger.infoF(F("ROM: START"));
 
   BusScope bus;
   if (!bus.acquire(F("ROM detection"))) {
@@ -133,17 +134,18 @@ void ROMDetectionConsole::_executeOnce() {
   printWrapped(*this, Text::pressMenuForBack());
 
   // The checksums are what a report of an unrecognised set needs.
-  const __FlashStringHelper* format = F("ROM: RESULT %S type=%S A=%04X B=%04X C=%04X D=%04X");
+  // A FAIL says what the screen says.
+  const __FlashStringHelper* format = F("ROM: RESULT %S type=%S A=%04X B=%04X C=%04X D=%04X%S");
   const __FlashStringHelper* type = romType != nullptr ? romType : F("-");
   if (outcome == TestOutcome::PASS) {
     Globals.logger.infoF(format, Text::outcomeWord(outcome), type, checksums[0], checksums[1],
-                         checksums[2], checksums[3]);
+                         checksums[2], checksums[3], F(""));
   } else if (outcome == TestOutcome::INCONCLUSIVE) {
     Globals.logger.warnF(format, Text::outcomeWord(outcome), type, checksums[0], checksums[1],
-                         checksums[2], checksums[3]);
+                         checksums[2], checksums[3], F(""));
   } else {
     Globals.logger.errF(format, Text::outcomeWord(outcome), type, checksums[0], checksums[1],
-                        checksums[2], checksums[3]);
+                        checksums[2], checksums[3], F(" no ROM answers"));
   }
 }
 
