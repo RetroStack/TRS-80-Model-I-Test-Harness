@@ -146,8 +146,10 @@ The tests are in `test/test_*`, one folder per header, and run with `pio test -e
 `test/support/` holds a model of the Model I's memory that the RAM and detection tests run
 against; `scripts/emu_facts.py` checks that model's rules against an emulator.
 
-Three things are computed, not written, and each has a check that fails when it is stale
-(`scripts/check.sh`):
+Three things are computed, not written. `scripts/check.sh` checks the first two: their files
+against `scripts/generated.sha256` everywhere, CI included; the dictionaries' sources against
+the hash they carry; and, only with a checkout of the reference (`TRS80_M1_INFO`), the board
+models against what the generator writes now. The third is run by CI:
 
 | What | From | By | Used by |
 | --- | --- | --- | --- |

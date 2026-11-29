@@ -14,8 +14,13 @@ is on. The engine interprets it. Nothing about how the board behaves is
 written here by hand except what a part type does (parts.py).
 
 Options:
-    --check    do not write; fail if the committed file differs from what
-               would be written (scripts/check.sh uses this)
+    --check        do not write; fail if a committed board or this generator
+                   differs from scripts/generated.sha256 (no reference needed)
+    --full-check   do not write; fail if the committed file differs from what
+                   would be written (scripts/check.sh uses this with the reference)
+
+After writing, run scripts/diagnosis/gen_dictionary.py (three of the boards are
+its sources) and then scripts/generated_manifest.py --write.
 """
 import argparse
 import hashlib
@@ -410,9 +415,21 @@ def main():
     parser.add_argument("boards", nargs="*", default=sorted(BOARDS), metavar="board",
                         help="which boards (default: all): %s" % ", ".join(sorted(BOARDS)))
     parser.add_argument("--check", action="store_true",
+                        help="fail if a committed file differs from scripts/generated.sha256 "
+                             "(no reference needed)")
+    parser.add_argument("--full-check", action="store_true",
                         help="fail if a committed file differs from what would be written")
     args = parser.parse_args()
 
+    if args.check:
+        # The manifest's entries for the boards and this generator.
+        result = subprocess.run([sys.executable, "-B", str(REPO / "scripts" / "generated_manifest.py")],
+                                capture_output=True, text=True)
+        board_lines = [line for line in result.stdout.splitlines()
+                       if line.startswith(("test/support/boardsim/boards/", "scripts/boardsim/"))]
+        if board_lines:
+            fail("\n".join(board_lines))
+        return
     formatter()
     stale = []
     for key in args.boards:
@@ -423,7 +440,7 @@ def main():
         model = Model(netlist, key)
         text = formatted(model.emit(namespace, title, file_name, digest))
         path = OUT_DIR / (namespace + ".h")
-        if args.check:
+        if args.full_check:
             if not path.is_file() or path.read_text() != text:
                 stale.append(path.name)
             continue

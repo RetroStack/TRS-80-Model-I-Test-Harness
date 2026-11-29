@@ -45,11 +45,20 @@ tracked() {
   git -c core.quotePath=off ls-files -z -- "$@"
 }
 
-# 1. Sources are ASCII only.
+# The trees with sources in them: rules 1 and 7 cover the same ones.
+source_trees="M1TestHarness src test scripts sim"
+in_trees() { # pathspecs <pattern> in every source tree: in_trees '*.cpp'
+  for tree in $source_trees; do
+    printf '%s/%s\n' "$tree" "$1"
+  done
+}
+
+# 1. Sources and documents are ASCII only.
 #    The displays' fonts and the serial log are ASCII; a pasted dash or quote
-#    renders as garbage on the device.
+#    renders as garbage on the device, and the documents quote both.
 rule=1
-non_ascii="$(tracked 'M1TestHarness/*' 'src/*' 'test/*' 'scripts/*' 'sim/*' |
+# shellcheck disable=SC2046 # one pathspec a line, none with a blank
+non_ascii="$(tracked $(in_trees '*') '*.md' |
   xargs -0 sh -c 'for file; do
     LC_ALL=C grep -n "[^[:print:][:space:]]" "$file" 2>/dev/null | head -n 3 | sed "s|^|$file:|"
   done' sh)"
@@ -57,7 +66,7 @@ if [ -n "$non_ascii" ]; then
   fail "non-ASCII characters in source files:"
   echo "$non_ascii" | sed 's/^/        /'
 else
-  pass "source files are ASCII only"
+  pass "sources and documents are ASCII only"
 fi
 
 # 2. Line endings are LF.
@@ -160,8 +169,8 @@ rule=7
 clang_format_version="19.1.7"
 clang_format="${CLANG_FORMAT:-clang-format}"
 if "$clang_format" --version 2>/dev/null | grep -q "version $clang_format_version"; then
-  unformatted="$(tracked 'M1TestHarness/*.h' 'M1TestHarness/*.cpp' 'M1TestHarness/*.ino' \
-    'test/*.h' 'test/*.cpp' 'sim/*.h' 'sim/*.cpp' |
+  # shellcheck disable=SC2046 # one pathspec a line, none with a blank
+  unformatted="$(tracked $(in_trees '*.h') $(in_trees '*.cpp') $(in_trees '*.ino') |
     CF="$clang_format" xargs -0 sh -c 'for file; do
       "$CF" --dry-run --Werror "$file" >/dev/null 2>&1 || echo "$file"
     done' sh)"
@@ -203,7 +212,7 @@ if [ -z "${TRS80_M1_INFO:-}" ]; then
   skip boards "board models not compared with the netlists (set TRS80_M1_INFO)"
 elif ! "$clang_format" --version 2>/dev/null | grep -q "version $clang_format_version"; then
   skip boards "board models not compared with the netlists (needs clang-format $clang_format_version)"
-elif stale="$(CLANG_FORMAT="$clang_format" python3 scripts/boardsim/gen_board.py --check 2>&1)"; then
+elif stale="$(CLANG_FORMAT="$clang_format" python3 scripts/boardsim/gen_board.py --full-check 2>&1)"; then
   pass "the board models match the reference's netlists"
 else
   fail "$stale"
@@ -229,7 +238,7 @@ fi
 rule=12
 pin_header="M1TestHarness/EdgePin39.h"
 pin_abuse="$(grep -nE 'OUTPUT|digitalWrite|analogWrite|DDRH|PORTH' "$pin_header" || true)"
-pin_elsewhere="$(git grep -nE 'EDGE_PIN_39|(pinMode|digitalWrite|digitalRead|analogWrite) *\( *17 *[,)]' \
+pin_elsewhere="$(git grep -nE 'EDGE_PIN_39|(pinMode|digitalWrite|digitalRead|analogWrite) *\( *17 *[,)]|DDRH *\|?=[^=]' \
   -- 'M1TestHarness/*.h' 'M1TestHarness/*.cpp' 'M1TestHarness/*.ino' ":!$pin_header" || true)"
 if [ -n "$pin_abuse" ]; then
   fail "$pin_header drives edge connector pin 39, which is only to be read:"
@@ -363,6 +372,18 @@ if [ -n "$bare_auto_clear" ]; then
   echo "$bare_auto_clear" | sed 's/^/        /'
 else
   pass "auto-clear is set only through setAutoClearPaging()"
+fi
+
+# 19. Generated files are what their generator wrote: the sha256 of each,
+#     and of the generator files no other hash covers, is in
+#     scripts/generated.sha256. Needs neither the reference nor clang-format,
+#     so it runs in CI, where rule 10 cannot.
+rule=19
+if generated="$(python3 -B scripts/generated_manifest.py 2>&1)"; then
+  pass "generated files match scripts/generated.sha256"
+else
+  fail "generated files differ from scripts/generated.sha256:"
+  echo "$generated" | sed 's/^/        /'
 fi
 
 summary="$passes ok, $skips skipped${skipped:+ ($skipped)}, $failures failed"
