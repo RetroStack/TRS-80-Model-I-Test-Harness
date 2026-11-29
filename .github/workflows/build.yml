@@ -37,15 +37,18 @@ jobs:
         with:
           python-version: "3.12"
 
-      # The formatter the check compares against. scripts/check.sh names the
-      # same version and skips the comparison with any other.
+      # The formatter the check compares against: the version scripts/check.sh
+      # names, read from there so that the two cannot drift apart.
       - name: Install clang-format
-        run: pip install clang-format==19.1.7
+        run: >
+          pip install
+          "clang-format==$(sed -n 's/^clang_format_version="\(.*\)"$/\1/p' scripts/check.sh)"
 
-      # ASCII-only sources, LF line endings, Arduino IDE registration of every
-      # screen source, no machine-specific paths, one library pin for both
-      # build paths, formatting.
+      # The rules are listed and explained in scripts/check.sh. Here the
+      # formatting rule must run: a skipped one fails the job.
       - name: Check project rules
+        env:
+          CHECK_REQUIRE: format
         run: sh scripts/check.sh
 
   platformio:

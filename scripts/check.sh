@@ -3,28 +3,56 @@
 #
 # These are rules that no compiler enforces and that have each been broken
 # before. CI runs this script; run it locally before committing.
+#
+# Each line says which rule it is about: "ok:   [3] ...", "skip: [7] ...",
+# "FAIL: [4] ...". A rule that cannot run here - no clang-format of the
+# reference version, no local library, no hardware reference - is skipped and
+# counted, and the last line says how many were. CHECK_REQUIRE names rules
+# that must not be skipped in this run, by these words: "library" (6),
+# "format" (7), "boards" (10), "versions" (15). CI sets CHECK_REQUIRE=format.
 set -u
 
 cd "$(dirname "$0")/.." || exit 2
 
+rule=0
 failures=0
+passes=0
+skips=0
+skipped=""
 fail() {
-  echo "FAIL: $1"
+  echo "FAIL: [$rule] $1"
   failures=$((failures + 1))
 }
 pass() {
-  echo "ok:   $1"
+  echo "ok:   [$rule] $1"
+  passes=$((passes + 1))
+}
+skip() { # the rule's word for CHECK_REQUIRE, then why it is skipped
+  case " ${CHECK_REQUIRE:-} " in
+    *" $1 "*)
+      fail "required in this run, but skipped: $2"
+      return
+      ;;
+  esac
+  echo "skip: [$rule] $2"
+  skips=$((skips + 1))
+  skipped="${skipped:+$skipped, }$rule"
+}
+
+# Tracked files, NUL-separated, so that a name with blanks or other unusual
+# characters reaches the rule as it is: tracked <pathspec>...
+tracked() {
+  git -c core.quotePath=off ls-files -z -- "$@"
 }
 
 # 1. Sources are ASCII only.
 #    The displays' fonts and the serial log are ASCII; a pasted dash or quote
 #    renders as garbage on the device.
-non_ascii="$(git ls-files 'M1TestHarness/*' 'src/*' 'test/*' 'scripts/*' 'sim/*' |
-  while IFS= read -r file; do
-    if LC_ALL=C grep -n '[^[:print:][:space:]]' "$file" >/dev/null 2>&1; then
-      LC_ALL=C grep -n '[^[:print:][:space:]]' "$file" | head -n 3 | sed "s|^|$file:|"
-    fi
-  done)"
+rule=1
+non_ascii="$(tracked 'M1TestHarness/*' 'src/*' 'test/*' 'scripts/*' 'sim/*' |
+  xargs -0 sh -c 'for file; do
+    LC_ALL=C grep -n "[^[:print:][:space:]]" "$file" 2>/dev/null | head -n 3 | sed "s|^|$file:|"
+  done' sh)"
 if [ -n "$non_ascii" ]; then
   fail "non-ASCII characters in source files:"
   echo "$non_ascii" | sed 's/^/        /'
@@ -33,6 +61,7 @@ else
 fi
 
 # 2. Line endings are LF.
+rule=2
 #    .gitattributes normalises new files; this catches a file committed with
 #    CRLF before that, or with the attribute overridden.
 crlf="$(git ls-files --eol | awk '$1 ~ /crlf|mixed/ { print $NF }')"
@@ -43,6 +72,7 @@ else
   pass "tracked files use LF line endings"
 fi
 
+rule=3
 # 3. Every screen .cpp is registered for the Arduino IDE build, and only those.
 #    The IDE compiles the sketch as one translation unit and only sees the
 #    screens/ sources that arduino_ide_includes.h pulls in. A missing entry
@@ -65,8 +95,11 @@ else
   pass "all $(printf '%s\n' "$on_disk" | grep -c .) screen sources are registered for the Arduino IDE build"
 fi
 
-# 4. No machine-specific paths in tracked files.
-home_paths="$(git grep -n -I -E '/Users/[A-Za-z]|/home/[a-z]|[A-Z]:\\\\Users' -- . ':!scripts/check.sh' 2>/dev/null)"
+# 4. No machine-specific paths in tracked files: a home folder on macOS,
+#    Linux or Windows, written with either slash.
+rule=4
+home_paths="$(git grep -n -I -i -E '/Users/[^/ ]+/|/home/[^/ ]+/|/root/|[a-z]:[\\/]+Users' \
+  -- . ':!scripts/check.sh' 2>/dev/null)"
 if [ -n "$home_paths" ]; then
   fail "machine-specific home paths in tracked files:"
   echo "$home_paths" | head -n 10 | sed 's/^/        /'
@@ -74,6 +107,7 @@ else
   pass "no machine-specific home paths in tracked files"
 fi
 
+rule=5
 # 5. Both build paths pin the same commit of the TRS-80 Model I library.
 #    The library's pin map has changed between commits with the same version
 #    number, so the two paths must not drift apart.
@@ -87,19 +121,28 @@ else
   pass "both build paths pin library commit $(printf '%s' "$pio_ref" | cut -c1-7)"
 fi
 
-# 6. Local builds compile the library from the Arduino libraries folder. If a
-#    checkout exists there, it must be on the pinned commit; otherwise the
-#    local image is not the one CI builds. Skipped where there is no checkout.
-local_lib="${M1_LIBRARY_DIR:-$HOME/Documents/Arduino/libraries/TRS-80-Model-I-Arduino-Library}"
-if [ -n "$pio_ref" ] && git -C "$local_lib" rev-parse HEAD >/dev/null 2>&1; then
+# 6. Local builds compile the library from the Arduino libraries folder (the
+#    folder [env:mega2560] reads). If it is there, it must be a git checkout
+#    of the pinned commit with nothing changed in its sources; otherwise the
+#    local image is not the one CI builds. Skipped where there is none.
+rule=6
+arduino_libraries="$HOME/Documents/Arduino/libraries"
+local_lib="$arduino_libraries/TRS-80-Model-I-Arduino-Library"
+if [ ! -d "$local_lib" ]; then
+  skip library "no local library checkout to compare with the pin"
+elif ! git -C "$local_lib" rev-parse HEAD >/dev/null 2>&1; then
+  fail "the local library is not a git checkout, so its commit cannot be told: $local_lib"
+else
   local_ref="$(git -C "$local_lib" rev-parse HEAD)"
+  local_changes="$(git -C "$local_lib" status --porcelain --untracked-files=no -- src library.properties)"
   if [ "$local_ref" != "$pio_ref" ]; then
     fail "local library checkout is on $(printf '%s' "$local_ref" | cut -c1-7), the firmware is pinned to $(printf '%s' "$pio_ref" | cut -c1-7): $local_lib"
+  elif [ -n "$local_changes" ]; then
+    fail "local library checkout has changes in its sources: $local_lib"
+    echo "$local_changes" | sed 's/^/        /'
   else
-    pass "local library checkout is on the pinned commit"
+    pass "local library checkout is on the pinned commit, unchanged"
   fi
-else
-  echo "skip: no local library checkout to compare with the pin"
 fi
 
 # 7. Sources are formatted as .clang-format says.
@@ -107,14 +150,16 @@ fi
 #    the reference: the one CI installs. With another version, or none, the
 #    check is skipped here and CI is the judge.
 #      pip install clang-format==19.1.7
+#    CI installs the version written here (.github/workflows/build.yml reads it).
+rule=7
 clang_format_version="19.1.7"
 clang_format="${CLANG_FORMAT:-clang-format}"
 if "$clang_format" --version 2>/dev/null | grep -q "version $clang_format_version"; then
-  unformatted="$(git ls-files 'M1TestHarness/*.h' 'M1TestHarness/*.cpp' 'M1TestHarness/*.ino' \
+  unformatted="$(tracked 'M1TestHarness/*.h' 'M1TestHarness/*.cpp' 'M1TestHarness/*.ino' \
     'test/*.h' 'test/*.cpp' 'sim/*.h' 'sim/*.cpp' |
-    while IFS= read -r file; do
-      "$clang_format" --dry-run --Werror "$file" >/dev/null 2>&1 || echo "$file"
-    done)"
+    CF="$clang_format" xargs -0 sh -c 'for file; do
+      "$CF" --dry-run --Werror "$file" >/dev/null 2>&1 || echo "$file"
+    done' sh)"
   if [ -n "$unformatted" ]; then
     fail "not formatted (run: clang-format -i <file>):"
     echo "$unformatted" | sed 's/^/        /'
@@ -122,9 +167,10 @@ if "$clang_format" --version 2>/dev/null | grep -q "version $clang_format_versio
     pass "sources are formatted"
   fi
 else
-  echo "skip: clang-format $clang_format_version not found; formatting is checked in CI"
+  skip format "clang-format $clang_format_version not found; formatting is checked in CI"
 fi
 
+rule=8
 # 8. The firmware's version and the top entry of the changelog are the same.
 #    A release is cut from that version (.github/workflows/release.yml).
 if version="$(sh scripts/version.sh 2>&1)"; then
@@ -133,6 +179,7 @@ else
   fail "$version"
 fi
 
+rule=9
 # 9. The release workflow builds against the same library commit as the rest.
 release_ref="$(sed -n 's|^ *M1_LIBRARY_REF: *\([0-9a-f]\{40\}\).*|\1|p' .github/workflows/release.yml | head -n 1)"
 if [ "$release_ref" != "$pio_ref" ]; then
@@ -146,17 +193,18 @@ fi
 #     which is not part of this repository: with TRS80_M1_INFO pointing at a
 #     checkout of it the committed files are compared with what the generator
 #     writes now; without it, or without the reference clang-format, skipped.
-if [ -n "${TRS80_M1_INFO:-}" ] && "$clang_format" --version 2>/dev/null |
-  grep -q "version $clang_format_version"; then
-  if stale="$(CLANG_FORMAT="$clang_format" python3 scripts/boardsim/gen_board.py --check 2>&1)"; then
-    pass "the board models match the reference's netlists"
-  else
-    fail "$stale"
-  fi
+rule=10
+if [ -z "${TRS80_M1_INFO:-}" ]; then
+  skip boards "board models not compared with the netlists (set TRS80_M1_INFO)"
+elif ! "$clang_format" --version 2>/dev/null | grep -q "version $clang_format_version"; then
+  skip boards "board models not compared with the netlists (needs clang-format $clang_format_version)"
+elif stale="$(CLANG_FORMAT="$clang_format" python3 scripts/boardsim/gen_board.py --check 2>&1)"; then
+  pass "the board models match the reference's netlists"
 else
-  echo "skip: board models not compared with the netlists (set TRS80_M1_INFO)"
+  fail "$stale"
 fi
 
+rule=11
 # 11. The fault dictionary is not older than what it is computed from.
 #     The tables in M1TestHarness/dictionaries and docs/reference/parts-coverage.md
 #     carry a hash of their sources: the probes, the board models, the tool
@@ -173,6 +221,7 @@ fi
 #     section 21): the Mega's pin on it, 17, must never be an output. One
 #     header names the pin and reads it, with the pull-up on; nothing else in
 #     the firmware names it, by its constant or by its number.
+rule=12
 pin_header="M1TestHarness/EdgePin39.h"
 pin_abuse="$(grep -nE 'OUTPUT|digitalWrite|analogWrite|DDRH|PORTH' "$pin_header" || true)"
 pin_elsewhere="$(git grep -nE 'EDGE_PIN_39|(pinMode|digitalWrite|digitalRead|analogWrite) *\( *17 *[,)]' \
@@ -192,6 +241,7 @@ fi
 #     There is no analyser in CI and no capture in this repository: the tests
 #     make one from a recording, and the comparison has to agree with it and
 #     to find each thing that is then changed (scripts/trace/test_compare.py).
+rule=13
 if trace_tests="$(python3 -B scripts/trace/test_compare.py 2>&1)"; then
   pass "the capture comparison passes its tests"
 else
@@ -208,6 +258,7 @@ fi
 #     with no refresh and has to be listed in section 5; CR1 and CR2 both
 #     outputs short the relay's contacts (section 12). A new place for one of
 #     them is a change to its section first, and to this list with it.
+rule=14
 guarded() { # an extended regular expression, then the files allowed to have it
   pattern="$1"
   shift
@@ -240,8 +291,41 @@ else
   pass "refresh, raw bus holds and the relay pins only where docs/constraints.md allows them"
 fi
 
+# 15. The other libraries in the local Arduino folder are the versions CI
+#     installs. [env:mega2560] compiles them from there, so an older display
+#     driver there makes a local image that is not the one CI tested. The
+#     versions are those of the Arduino job in .github/workflows/build.yml.
+#     Skipped where there is no such folder.
+rule=15
+if [ ! -d "$arduino_libraries" ]; then
+  skip versions "no local Arduino libraries folder to compare with the pinned versions"
+else
+  off_pin="$(sed -n 's/^ *"\([^"@]*\)@\([0-9][0-9.]*\)" *\\*$/\1|\2/p' .github/workflows/build.yml |
+    while IFS='|' read -r name version; do
+      for properties in "$arduino_libraries"/*/library.properties; do
+        [ -f "$properties" ] || continue
+        if [ "$(sed -n 's/^name=//p' "$properties" | tr -d '\r')" = "$name" ]; then
+          have="$(sed -n 's/^version=//p' "$properties" | tr -d '\r')"
+          if [ "$have" != "$version" ]; then
+            echo "$name is $have here, CI installs $version: $(dirname "$properties")"
+          fi
+        fi
+      done
+    done)"
+  if [ -n "$off_pin" ]; then
+    fail "libraries in the local Arduino folder that are not the versions CI installs:"
+    echo "$off_pin" | sed 's/^/        /'
+  else
+    pass "the local Arduino libraries are the versions CI installs"
+  fi
+fi
+
+summary="$passes ok, $skips skipped${skipped:+ ($skipped)}, $failures failed"
+if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+  echo "scripts/check.sh: $summary" >>"$GITHUB_STEP_SUMMARY"
+fi
 if [ "$failures" -gt 0 ]; then
-  echo "$failures check(s) failed."
+  echo "$summary."
   exit 1
 fi
-echo "All checks passed."
+echo "All checks passed: $summary."

@@ -31,9 +31,19 @@ if [ ! -d "$source/.git" ]; then
   mkdir -p "$build"
   git clone --quiet "$SIMAVR_URL" "$source"
 fi
+# The checkout has to come from the pinned repository and be the pinned
+# commit with nothing changed: the bench is only as true as its simulator.
+if [ "$(git -C "$source" remote get-url origin)" != "$SIMAVR_URL" ]; then
+  echo "$source is not a clone of $SIMAVR_URL: remove it to fetch it again." >&2
+  exit 1
+fi
 if [ "$(git -C "$source" rev-parse HEAD)" != "$SIMAVR_COMMIT" ]; then
   git -C "$source" fetch --quiet origin
   git -C "$source" checkout --quiet "$SIMAVR_COMMIT"
+fi
+if [ -n "$(git -C "$source" status --porcelain --untracked-files=no)" ]; then
+  echo "$source has local changes: remove it to fetch it again." >&2
+  exit 1
 fi
 
 rm -rf "$out"
