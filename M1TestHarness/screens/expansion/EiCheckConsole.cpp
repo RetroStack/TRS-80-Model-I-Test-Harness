@@ -9,6 +9,7 @@
 #include "../../ControlLines.h"
 #include "../../CountOf.h"
 #include "../../EiChecks.h"
+#include "../../IntRise.h"
 #include "../../ProbeEvidence.h"
 #include "../../ScreenFactory.h"
 #include "../../StatusLed.h"
@@ -67,6 +68,9 @@ struct EiCheckConsole::Io {
   bool intLow() {
     return ControlLines::read(ControlLine::INT) == LOW;
   }
+  void pauseMicros(uint16_t us) {
+    delayMicroseconds(us);
+  }
 };
 
 EiCheckConsole::EiCheckConsole() : ConsoleScreen() {
@@ -100,7 +104,9 @@ void EiCheckConsole::_executeOnce() {
   Probes::Findings findings;
   findings.clear();
   EiChecks::Clock clock;
-  EiChecks::checkClock(io, clock);
+  // INT* read once it has had time to rise (IntRise.h).
+  IntRise::Settled<Io> settled = {io};
+  EiChecks::checkClock(settled, clock);
   EiChecks::note(clock, findings);
   EiChecks::Bank banks[EiChecks::BANKS];
   for (uint8_t bank = 0; bank < EiChecks::BANKS; bank++) {

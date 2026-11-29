@@ -5,6 +5,7 @@
 #include <unity.h>
 
 #include "EiChecks.h"
+#include "IntRise.h"
 #include "boardsim/ProbeRun.h"
 
 using BoardSim::EiIo;
@@ -88,7 +89,61 @@ struct WatchedIo {
   uint16_t lowestWrite;
 };
 
+// A healthy interface alone on the cable, where only the Mega's pull-up
+// raises INT*: after the read of 37E0 that lets it go, the line reads LOW
+// for some microseconds yet.
+struct SlowRiseIo {
+  explicit SlowRiseIo(EiMachine& machine) : io(machine), sinceLetGo(1000000) {}
+  uint8_t read(uint16_t address) {
+    if (address == EiChecks::STATUS) {
+      sinceLetGo = 0;
+    }
+    return io.read(address);
+  }
+  void write(uint16_t address, uint8_t value) {
+    io.write(address, value);
+  }
+  void pull(uint8_t value) {
+    io.pull(value);
+  }
+  void pause(uint32_t ms) {
+    sinceLetGo += ms * 1000;
+    io.pause(ms);
+  }
+  void pauseMicros(uint16_t us) {
+    sinceLetGo += us;
+  }
+  uint32_t millis() const {
+    return io.millis();
+  }
+  bool intLow() {
+    return io.intLow() || sinceLetGo < 20;
+  }
+  EiIo<EiMachine> io;
+  uint32_t sinceLetGo;
+};
+
 }  // namespace
+
+// INT* read at once after the read that lets it go has not risen yet, and
+// the check would say the interface never lets go. Read once it has had
+// time to rise, it has; the count of a second is the same.
+void test_int_is_read_once_it_has_had_time_to_rise() {
+  EiMachine soon;
+  SlowRiseIo raw(soon);
+  Clock tooSoon;
+  EiChecks::checkClock(raw, tooSoon);
+  TEST_ASSERT_FALSE(tooSoon.intReleased);
+
+  EiMachine later;
+  SlowRiseIo slow(later);
+  IntRise::Settled<SlowRiseIo> settled = {slow};
+  Clock clock;
+  EiChecks::checkClock(settled, clock);
+  TEST_ASSERT_TRUE(clock.intReleased);
+  TEST_ASSERT_TRUE(clock.intFollows);
+  TEST_ASSERT_UINT16_WITHIN(1, 40, clock.ticks);
+}
 
 // ---------------------------------------------------------------------------
 // The healthy interface
@@ -347,6 +402,7 @@ void test_the_findings_are_the_probes_of_the_ledger() {
 
 int main(int, char**) {
   UNITY_BEGIN();
+  RUN_TEST(test_int_is_read_once_it_has_had_time_to_rise);
   RUN_TEST(test_a_healthy_interface_passes_every_check_of_the_clock);
   RUN_TEST(test_the_checks_write_nothing_below_the_ram_and_fight_nobody);
   RUN_TEST(test_a_healthy_interface_alone_fails_no_probe);
