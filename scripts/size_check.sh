@@ -70,11 +70,11 @@ fi
 
 status=0
 if [ "$flash" -gt "$FLASH_BUDGET" ]; then
-  echo "ERROR: flash use exceeds the budget by $((flash - FLASH_BUDGET)) bytes." >&2
+  echo "ERROR: flash use exceeds the budget by $((flash - FLASH_BUDGET)) B. See docs/README.md, Build footprint, for what takes it, before raising the budget." >&2
   status=1
 fi
 if [ "$ram" -gt "$RAM_BUDGET" ]; then
-  echo "ERROR: static RAM exceeds the budget by $((ram - RAM_BUDGET)) bytes. Move tables and strings to flash (PROGMEM) before raising the budget." >&2
+  echo "ERROR: static RAM exceeds the budget by $((ram - RAM_BUDGET)) B. Move tables and strings to flash (PROGMEM) before raising the budget." >&2
   status=1
 fi
 if [ "$near_left" -lt "$NEAR_MARGIN" ]; then

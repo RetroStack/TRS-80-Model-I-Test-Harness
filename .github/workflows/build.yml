@@ -89,7 +89,7 @@ jobs:
       # This fails the job when flash or static RAM pass their budget, or when
       # the flash data that 16-bit reads reach ends less than 256 bytes below
       # 64 KB.
-      - name: Flash and SRAM budget
+      - name: Flash and static RAM budget
         run: >
           sh scripts/size_check.sh
           "$HOME/.platformio/packages/toolchain-atmelavr/bin/avr-size"
@@ -218,7 +218,7 @@ jobs:
           -DHARNESS_BUILD_ID=\"$(git describe --always --dirty)\""
           --libraries .ci-libraries --build-path build/arduino M1TestHarness
 
-      - name: Flash and SRAM budget
+      - name: Flash and static RAM budget
         run: >
           sh scripts/size_check.sh
           "$(ls "$HOME"/.arduino15/packages/arduino/tools/avr-gcc/*/bin/avr-size | head -n 1)"
