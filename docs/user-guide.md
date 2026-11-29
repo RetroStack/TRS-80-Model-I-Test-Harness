@@ -621,7 +621,7 @@ proves nothing on a bus where the harness's own pull-ups decide what an undriven
 | INT* low when it asks, let go by the read | The clock's request on the interrupt line |
 | Asks *n* times a second | Counted for one second on `INT*`. 40 is right; 38 to 42 pass. "never": the clock does not run, or nothing drives the line. "INT* is held": something holds it low. Any other figure is a clock at another rate - a crystal that is not 4 MHz, a counter of another type. No stuck or open pin does that, and Diagnosis will name no part for it |
 | RAM 8000, RAM C000 | PASS; FAIL with the chips of the bits that are wrong; or "nothing answers". No memory in a bank is not a fault: an interface has 32K, 16K or none. On an interface known to have the memory, "nothing answers" can also mean writes that do not reach the chips, which nothing here checks yet |
-| Printer 37E8, Floppy 37EC | What they read and which bits are driven. Shown, not judged. With no printer the top four bits read 1 |
+| Printer 37E8, Floppy 37EC, Requests 37E0 | What they read and which bits are driven. Shown, not judged. With no printer the top four bits read 1. At `37E0` bit 7 is the clock's request and bit 6 the floppy controller's; where `INT*` is held and bit 6 is set, the screen says the floppy controller asks |
 
 When nothing answers at all, the interface is not there or has no power, and the screen
 says so.

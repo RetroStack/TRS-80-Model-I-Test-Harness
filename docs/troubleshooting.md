@@ -101,7 +101,7 @@ Two questions come before any of the tables:
 | The clock's bit fails, `INT*` passes, the count is 40 | The clock runs and asks; its bit does not reach the data bus. The status buffer `Z49` | Diagnosis names it |
 | The bit passes, `INT*` never goes low, "never" | The gate that drives `INT*`, `Z34`, or the line itself | Diagnosis |
 | The bit never comes, "never" | The clock does not run: its crystal, the oscillator, a divider or the latch (`Y1`, `Z19`, `Z22`-`Z24`, `Z26`). Nothing the harness can ask says which | A scope or a logic probe along the chain, from the crystal |
-| "INT* is held" | Something holds `INT*` low. The floppy controller `Z42` asks on the same line, and an interface without one is held | Diagnosis lists what can hold it |
+| "INT* is held" | Something holds `INT*` low. The floppy controller `Z42` asks on the same line - the screen says so where bit 6 of `37E0` is set - and an interface without one is held | Diagnosis lists what can hold it |
 | A count that is neither 40 nor 0 | The clock runs at another rate: a crystal that is not 4 MHz, a counter of another type. No stuck or open pin does that | Diagnosis names no part. Check `Y1` and the types of `Z22`-`Z24` |
 | "RAM C000: nothing answers" | No memory in the upper bank: an interface with 16K | Not a fault by itself. If chips are fitted there, this is the finding: the bank is not selected, or something all its chips share is at fault. EI RAM tests the bank that answers |
 | EI RAM fails every pass | No memory answered in either bank and the run was started all the same | The interface's power and its RAM chips |

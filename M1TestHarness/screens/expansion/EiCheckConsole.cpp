@@ -122,6 +122,10 @@ void EiCheckConsole::_executeOnce() {
     EiChecks::checkBank(io, bank, banks[bank], findings);
   }
   const EiChecks::Status printer = EiChecks::statusAt(io, EiChecks::PRINTER);
+  // 37E0 before 37EC: reading the floppy controller's status answers its
+  // request, bit 6 here. Read after the count, the clearing of the clock's
+  // bit that comes with it does not matter.
+  const EiChecks::Status requests = EiChecks::statusAt(io, EiChecks::STATUS);
   const EiChecks::Status floppy = EiChecks::statusAt(io, EiChecks::FLOPPY);
 
   ControlLines::release(ControlLine::INT);
@@ -162,6 +166,12 @@ void EiCheckConsole::_executeOnce() {
           : rate == EiChecks::Rate::NONE   ? F("never")
           : rate == EiChecks::Rate::ALWAYS ? F("INT* is held")
                                            : F("not 40"));
+  // A line that is held, and the floppy controller asking on it.
+  const uint8_t FLOPPY_ASKS = 0x40;
+  if (rate == EiChecks::Rate::ALWAYS && (requests.driven & requests.value & FLOPPY_ASKS) != 0) {
+    setInk(*this, Ink::TEXT);
+    printWrapped(*this, F("The floppy controller asks (bit 6 of 37E0)."), 2);
+  }
   // At the level of what the screen shows: a clock that fails is an error.
   const __FlashStringHelper* clockFormat =
       F("EI: clock clears=%u sets=%u mirror=%u kept=%u/%u intFollows=%u intReleased=%u ticks=%u");
@@ -217,9 +227,11 @@ void EiCheckConsole::_executeOnce() {
   // Shown, not judged.
   printStatus(*this, F("Printer 37E8: "), printer);
   printStatus(*this, F("Floppy 37EC: "), floppy);
-  Globals.logger.infoF(F("EI: printer 37E8=%02X driven=%02X, floppy 37EC=%02X driven=%02X (shown, "
-                         "not judged)"),
-                       printer.value, printer.driven, floppy.value, floppy.driven);
+  printStatus(*this, F("Requests 37E0: "), requests);
+  Globals.logger.infoF(F("EI: printer 37E8=%02X driven=%02X, floppy 37EC=%02X driven=%02X, "
+                         "requests 37E0=%02X driven=%02X (shown, not judged)"),
+                       printer.value, printer.driven, floppy.value, floppy.driven, requests.value,
+                       requests.driven);
 
   // For the ledger - where the takeover holds, and where there is an
   // interface to speak of: on a target without one this is no finding
