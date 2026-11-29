@@ -36,6 +36,7 @@ const char* const OFFERED =
 [ERR ] Ledger: suspect Z34 2332_20L_21L explains "DRAM 4000 bit 3" alone=1
 [ERR ] Ledger: suspect Z68 74LS367 explains "DRAM 4000 bit 3" alone=1
 [INFO] Ledger: next ROM Detection decides=5
+[INFO] Ledger: then DRAM Tests
 [INFO] Ledger: PARTLY TESTED: Z3 Z21 Z67 Z73-74
 [INFO] Ledger: TESTED GOOD: J4 Z13-18 Z20 Z22 Z24-25 Z30-31 Z35-39 Z44-49 Z51-55 Z59-64
 [INFO] Ledger: TESTED GOOD: Z71-72 Z75-76 kb.SW1-65 kb.Z3-4
@@ -54,6 +55,7 @@ const char* const JUDGED =
 [ERR ] Ledger: suspect Z34 2332_20L_21L explains "DRAM 4000 bit 3" alone=1
 [ERR ] Ledger: suspect Z68 74LS367 explains "DRAM 4000 bit 3" alone=1
 [INFO] Ledger: next ROM Detection decides=5
+[INFO] Ledger: then DRAM Tests
 [INFO] Ledger: PARTLY TESTED: Z3 Z21 Z67 Z73-74
 [INFO] Ledger: TESTED GOOD: J4 Z13-18 Z20 Z22 Z24-25 Z30-31 Z35-39 Z44-49 Z51-55 Z59-64
 [INFO] Ledger: TESTED GOOD: Z71-72 Z75-76 kb.SW1-65 kb.Z3-4
@@ -73,6 +75,7 @@ const char* const JUDGED =
 [ERR ] Ledger: suspect Z34 2332_20L_21L explains "DRAM 4000 bit 2" alone=1
 [ERR ] Ledger: suspect Z68 74LS367 explains "DRAM 4000 bit 2" alone=1
 [INFO] Ledger: next ROM Detection decides=5
+[INFO] Ledger: then DRAM Tests
 [INFO] Ledger: PARTLY TESTED: Z3 Z21 Z67 Z73-74
 [INFO] Ledger: TESTED GOOD: J4 Z13-17 Z19-20 Z22 Z24-25 Z30-31 Z35-39 Z44-49 Z51-55 Z59-64
 [INFO] Ledger: TESTED GOOD: Z71-72 Z75-76 kb.SW1-65 kb.Z3-4

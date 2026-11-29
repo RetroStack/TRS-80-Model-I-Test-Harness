@@ -57,6 +57,15 @@ expect  "Report: BEGIN" 10000
 expect  "Ledger: swapped Z19 and Z18: waiting, run again Bus Check" 10000
 expect  "Report: END" 10000
 
+# A change of Board Rev drops the swap being judged, and says so.
+press   MENU
+wait    "Opening screen 'Main Menu'" 5000
+select  "Board Rev"
+wait    "Opening screen 'Board Rev'" 5000
+select  "Rev D"
+expect  "Config: board revision Rev G -> Rev D" 5000
+expect  "Swap: dropped" 5000
+
 rules   clean
 fights  none
 refresh below 2000

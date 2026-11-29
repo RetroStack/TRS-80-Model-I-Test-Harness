@@ -198,6 +198,7 @@ class GlobalsClass {
   HeldLines::Record _heldLines;
 
   void _forgetEvidence();
+  void _forgetSwap();  // a swap being judged is dropped, and logged
 };
 
 extern GlobalsClass Globals;

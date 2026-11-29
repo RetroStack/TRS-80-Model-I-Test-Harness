@@ -9,7 +9,7 @@ name    Rev G, the output of one DRAM stuck low: the ledger's suspects
 target  model-i revg
 fault   pin Z19 14 low
 
-wait    "Ledger: hardware detection, 28 probes, 1 failed" 60000
+wait    "Ledger: hardware detection, 28 probes, 1 failed: DRAM 4000 bit 3" 60000
 wait    "Opening screen 'Main Menu'" 30000
 select  "Board Rev"
 wait    "Opening screen 'Board Rev'" 5000

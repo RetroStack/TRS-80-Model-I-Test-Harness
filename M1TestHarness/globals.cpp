@@ -7,6 +7,7 @@
 #include "./BusScope.h"
 #include "./ConsoleStyle.h"
 #include "./Ledger.h"
+#include "./LedgerText.h"
 #include "./ScreenFactory.h"
 #include "./StatusLed.h"
 #include "./Texts.h"
@@ -205,7 +206,7 @@ void GlobalsClass::setBoardRevision(BoardRevision rev) {
   // after the boot checks have run, every time the harness is switched on.
   // A swap does not stay: its two parts are numbers in a table of parts.
   _boardRevision = rev;
-  _swap.clear();
+  _forgetSwap();
 }
 
 const Diagnosis::Evidence& GlobalsClass::getEvidence() const {
@@ -255,7 +256,15 @@ bool GlobalsClass::recordEvidence(const Probes::Findings& findings, const __Flas
   if (failed != 0) {
     _areasFailed = (uint8_t)(_areasFailed | SwapCheck::bitOf(area));
   }
-  logger.infoF(F("Ledger: %S, %u probes, %u failed"), from, ran, failed);
+  if (failed == 0) {
+    logger.infoF(F("Ledger: %S, %u probes, %u failed"), from, ran, failed);
+  } else {
+    // What failed first, by the ledger's name, and how many more. A warning,
+    // not an error: a board set to Rev A records the three lines it holds.
+    char first[LedgerText::FAILURE_SIZE + 5];
+    LedgerText::failures(findings.failed, first, sizeof(first));
+    logger.warnF(F("Ledger: %S, %u probes, %u failed: %s"), from, ran, failed, first);
+  }
   return true;
 }
 
@@ -285,9 +294,18 @@ void GlobalsClass::_forgetEvidence() {
   _ramSuites.clear();
 }
 
+// A swap being judged that goes says so: "Ledger: cleared" is written only
+// when there was evidence, and right after "Swap: entered" there is none.
+void GlobalsClass::_forgetSwap() {
+  if (_swap.pending) {
+    logger.infoF(F("Swap: dropped"));
+  }
+  _swap.clear();
+}
+
 void GlobalsClass::clearEvidence() {
   _forgetEvidence();
-  _swap.clear();
+  _forgetSwap();
   // The marks of the last results say "this test has run on this machine":
   // the ledger offers a swap, and Diagnosis the suites, by them. Forgetting
   // everything forgets them too. A swap keeps them (beginSwap()): it is the

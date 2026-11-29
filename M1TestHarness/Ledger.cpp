@@ -28,7 +28,7 @@ void read(Reader& reader) {
   FaultDictionary::Dictionary dictionary;
   const bool table = tableFor(Globals.getTarget(), Globals.getBoardRevision(), dictionary);
   readLedger(reader, table ? &dictionary : nullptr, Globals.getEvidence(), Globals.getSwap(),
-             Globals.getAreasRecorded(), hasResult);
+             Globals.getAreasRecorded(), hasResult, (uint8_t)Globals.getTarget());
 }
 
 void logThenRead(Reader& page) {
@@ -44,11 +44,12 @@ void logThenRead(Reader& page) {
   }
   Judged judged;
   judgeLedger(dictionary, evidence, judged);
+  const uint8_t target = (uint8_t)Globals.getTarget();
   tellLedger(log, dictionary, judged, evidence, Globals.getSwap(), Globals.getAreasRecorded(),
-             hasResult);
+             hasResult, target);
   logEnd();
   tellLedger(page, dictionary, judged, evidence, Globals.getSwap(), Globals.getAreasRecorded(),
-             hasResult);
+             hasResult, target);
 }
 
 // The names are the log's (LedgerLog.h).

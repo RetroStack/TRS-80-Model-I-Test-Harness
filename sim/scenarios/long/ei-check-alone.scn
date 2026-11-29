@@ -40,6 +40,7 @@ select  "Diagnosis"
 expect  "Ledger: BEGIN board=Unknown passed=88 failed=0 ran=no target=EI alone" 30000
 expect  "Ledger: suspect=0 undecided=0 untested=0 partly=0 good=45 seen=0 eye=0 unreached=14" 5000
 expect  "Ledger: next none" 5000
+expect  "Ledger: then EI RAM" 5000
 expect  "Ledger: TESTED GOOD: ei.J2 ei.R19 ei.R26-27 ei.Z1-16 ei.Z19 ei.Z22-24 ei.Z26-32" 5000
 wait    "Ledger: END" 10000
 refuse  "Ledger: no table"

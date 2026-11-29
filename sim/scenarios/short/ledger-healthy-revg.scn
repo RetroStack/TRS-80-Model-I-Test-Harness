@@ -5,6 +5,7 @@ name    A healthy Rev G: the parts ledger after the boot checks
 
 target  model-i revg
 
+expect  "Diag: START from=boot target=Model I board=Unknown" 60000
 expect  "Ledger: bus check, 68 probes, 0 failed" 60000
 expect  "Ledger: hardware detection, 28 probes, 0 failed" 60000
 wait    "Opening screen 'Main Menu'" 60000

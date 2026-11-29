@@ -45,8 +45,15 @@ struct Told : Ledger::Reader {
   uint8_t withoutTable;
   char comesAndGoesText[40];
   Test nextTest;
+  uint8_t then;  // the suite offered with it (Ledger::Reader::next())
 
-  Told() : calls(0), noTableSeen(false), suspectCount(0), more(0), offered(false) {
+  Told()
+      : calls(0),
+        noTableSeen(false),
+        suspectCount(0),
+        more(0),
+        offered(false),
+        then(Ledger::NO_SUITE_OFFERED) {
     memset(kinds, 0, sizeof(kinds));
     memset(byState, 0, sizeof(byState));
     notExplained = comesAndGoes = withoutTable = 0;
@@ -112,9 +119,10 @@ struct Told : Ledger::Reader {
       withoutTable++;
     }
   }
-  void next(Test test, uint16_t) override {
+  void next(Test test, uint16_t, uint8_t offer) override {
     kind('X');
     nextTest = test;
+    then = offer;
   }
   void stateBegin(PartState, uint8_t) override {
     kind('B');
@@ -140,6 +148,12 @@ bool noResult(TestArea) {
 bool everyResult(TestArea) {
   return true;
 }
+// The tests that have a result, a bit each by TestArea, for ranArea().
+uint8_t ran = 0;
+bool ranArea(TestArea area) {
+  return (ran & (1 << (uint8_t)area)) != 0;
+}
+const uint8_t MODEL_I = (uint8_t)Target::Kind::MODEL_I;
 
 SwapCheck::Swap noSwap() {
   SwapCheck::Swap swap;
@@ -156,7 +170,7 @@ Diagnosis::Evidence evidenceOf(BoardSim::RevGMachine& machine) {
 
 void read(Told& told, const Diagnosis::Evidence& evidence, bool (*hasResult)(TestArea),
           const Dictionary* table = &REV_G) {
-  Ledger::readLedger(told, table, evidence, noSwap(), 0, hasResult);
+  Ledger::readLedger(told, table, evidence, noSwap(), 0, hasResult, MODEL_I);
 }
 
 }  // namespace
@@ -184,8 +198,8 @@ void test_one_judgement_tells_the_log_and_the_screen_the_same_ledger() {
     Ledger::judgeLedger(REV_G, evidence, judged);
     Told log;
     Told page;
-    Ledger::tellLedger(log, REV_G, judged, evidence, noSwap(), 0, everyResult);
-    Ledger::tellLedger(page, REV_G, judged, evidence, noSwap(), 0, everyResult);
+    Ledger::tellLedger(log, REV_G, judged, evidence, noSwap(), 0, everyResult, MODEL_I);
+    Ledger::tellLedger(page, REV_G, judged, evidence, noSwap(), 0, everyResult, MODEL_I);
     const Told* told[] = {&log, &page};
     for (const Told* reader : told) {
       TEST_ASSERT_EQUAL_STRING(alone.kinds, reader->kinds);
@@ -200,6 +214,7 @@ void test_one_judgement_tells_the_log_and_the_screen_the_same_ledger() {
         TEST_ASSERT_EQUAL_STRING(alone.offerWith, reader->offerWith);
       }
       TEST_ASSERT_EQUAL(alone.nextTest, reader->nextTest);
+      TEST_ASSERT_EQUAL_UINT8(alone.then, reader->then);
     }
   }
 }
@@ -331,6 +346,65 @@ void test_the_reader_is_told_in_one_order() {
 }
 
 // A board without a table: the failures, as such, and no counts.
+// Where the ledger asks for no test, the suites are offered in turn - the
+// main board's two where there is a Model I, EI RAM where there is an
+// interface - and then nothing.
+void test_the_suites_are_offered_in_turn_and_then_nothing() {
+  const uint8_t withEi = (uint8_t)Target::Kind::MODEL_I_WITH_EI;
+  const uint8_t eiAlone = (uint8_t)Target::Kind::EI_ALONE;
+  const uint8_t dram = (uint8_t)(1 << (uint8_t)TestArea::DRAM);
+  const uint8_t vram = (uint8_t)(1 << (uint8_t)TestArea::VRAM);
+  const uint8_t eiRam = (uint8_t)(1 << (uint8_t)TestArea::EI_RAM);
+  ran = 0;
+  TEST_ASSERT_EQUAL_UINT8((uint8_t)TestArea::DRAM, Ledger::suiteOffered(MODEL_I, ranArea));
+  ran = dram;
+  TEST_ASSERT_EQUAL_UINT8((uint8_t)TestArea::VRAM, Ledger::suiteOffered(MODEL_I, ranArea));
+  ran = (uint8_t)(dram | vram);
+  TEST_ASSERT_EQUAL_UINT8(SwapCheck::NO_AREA, Ledger::suiteOffered(MODEL_I, ranArea));
+  TEST_ASSERT_EQUAL_UINT8((uint8_t)TestArea::EI_RAM, Ledger::suiteOffered(withEi, ranArea));
+  // An interface alone has nothing at the main board's addresses.
+  ran = 0;
+  TEST_ASSERT_EQUAL_UINT8((uint8_t)TestArea::EI_RAM, Ledger::suiteOffered(eiAlone, ranArea));
+  ran = eiRam;
+  TEST_ASSERT_EQUAL_UINT8(SwapCheck::NO_AREA, Ledger::suiteOffered(eiAlone, ranArea));
+}
+
+// The offer comes with the next test, to the log and the screen alike: none
+// while the test the ledger asks for has not run; the first suite once that
+// test has run and decided nothing; nothing once every suite has run.
+void test_the_offer_comes_with_the_next_test() {
+  // A dead DRAM, and every probe but ROM Detection's: the ledger asks for
+  // ROM Detection (test_a_swap_is_offered_only_when_no_test_is_left_or_it_has_run).
+  BoardSim::RevGMachine machine;
+  machine.board.faultPin(machine.part("Z19"), 14, BoardSim::PinFault::OPEN);
+  const Probes::Findings found = BoardSim::runProbes(machine);
+  Probes::Findings findings;
+  findings.clear();
+  for (uint8_t probe = 0; probe < Probes::COUNT; probe++) {
+    uint8_t index = 0;
+    if (found.ran.has(probe) && Probes::groupOf(probe, index) != Probes::ROM_AREA) {
+      findings.note(probe, !found.failed.has(probe));
+    }
+  }
+  Diagnosis::Evidence evidence;
+  evidence.clear();
+  evidence.record(findings);
+  Told asked;
+  read(asked, evidence, noResult);
+  TEST_ASSERT_EQUAL_MESSAGE((int)Test::ROM_DETECTION, (int)asked.nextTest,
+                            "the case is one that asks for a test");
+  TEST_ASSERT_EQUAL_UINT8(Ledger::NO_SUITE_OFFERED, asked.then);
+
+  ran = (uint8_t)(1 << (uint8_t)SwapCheck::areaOfTest(asked.nextTest));
+  Told passedOver;
+  read(passedOver, evidence, ranArea);
+  TEST_ASSERT_EQUAL_UINT8((uint8_t)TestArea::DRAM, passedOver.then);
+
+  Told allRun;
+  read(allRun, evidence, everyResult);
+  TEST_ASSERT_EQUAL_UINT8(SwapCheck::NO_AREA, allRun.then);
+}
+
 void test_without_a_table_only_the_failures_are_told() {
   BoardSim::RevGMachine machine;
   machine.board.faultPin(machine.part("Z19"), 14, BoardSim::PinFault::OPEN);
@@ -421,6 +495,8 @@ int main(int, char**) {
   RUN_TEST(test_the_reader_is_told_in_one_order);
   RUN_TEST(test_one_judgement_tells_the_log_and_the_screen_the_same_ledger);
   RUN_TEST(test_without_a_table_only_the_failures_are_told);
+  RUN_TEST(test_the_suites_are_offered_in_turn_and_then_nothing);
+  RUN_TEST(test_the_offer_comes_with_the_next_test);
   RUN_TEST(test_a_machine_off_then_on_is_not_one_where_nothing_answers);
   RUN_TEST(test_one_bad_cell_the_quick_probe_missed_is_a_failure);
   return UNITY_END();

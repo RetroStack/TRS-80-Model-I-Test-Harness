@@ -186,9 +186,16 @@ class LineWriter : public Reader {
          what);
   }
 
-  void next(Diagnosis::Test test, uint16_t decides) override {
+  // The test asked for, and - where it does not stand - what the screen
+  // offers instead: "Ledger: then DRAM Tests", "Ledger: then nothing".
+  void next(Diagnosis::Test test, uint16_t decides, uint8_t then) override {
     _put(Level::INFO, LEDGER_P("Ledger: next " LEDGER_FS " decides=%u"), testNameOf(test),
          (unsigned)decides);
+    if (then == SwapCheck::NO_AREA) {
+      _put(Level::INFO, LEDGER_P("Ledger: then nothing"));
+    } else if (then != NO_SUITE_OFFERED) {
+      _put(Level::INFO, LEDGER_P("Ledger: then " LEDGER_FS), areaNameOf(then));
+    }
   }
 
   void stateBegin(Diagnosis::PartState state, uint8_t) override {

@@ -202,7 +202,7 @@ inline std::vector<std::string> replay(const Recorded& recorded) {
   const bool table =
       Ledger::tableFor((Target::Kind)recorded.target, (BoardRevision)recorded.board, dictionary);
   Ledger::readLedger(writer, table ? &dictionary : nullptr, recorded.evidence, recorded.swap,
-                     recorded.areas, detail::hasResult);
+                     recorded.areas, detail::hasResult, recorded.target);
   detail::written() = nullptr;
   return lines;
 }

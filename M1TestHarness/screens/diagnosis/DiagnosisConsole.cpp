@@ -31,6 +31,7 @@ class DiagnosisConsole::Page : public Ledger::Reader {
  public:
   explicit Page(ConsoleScreen& console, bool parts = false)
       : asked(Diagnosis::Test::NONE),
+        offered(Ledger::NO_SUITE_OFFERED),
         hasTable(true),
         runAgain(SwapCheck::NO_AREA),
         offerFrom(SwapCheck::NO_PART),
@@ -47,6 +48,7 @@ class DiagnosisConsole::Page : public Ledger::Reader {
   }
 
   Diagnosis::Test asked;  // the test the ledger asks for
+  uint8_t offered;        // a suite in its place (Ledger::Reader::next())
   bool hasTable;
   uint8_t runAgain;   // after a swap: the test to run again, a TestArea
   uint8_t offerFrom;  // the swap that is offered, by the parts' numbers
@@ -247,11 +249,12 @@ class DiagnosisConsole::Page : public Ledger::Reader {
     _console.println(what);
   }
 
-  void next(Diagnosis::Test test, uint16_t decides) override {
+  void next(Diagnosis::Test test, uint16_t decides, uint8_t then) override {
     if (_parts) {
       return;
     }
     asked = test;
+    offered = then;
     if (_partial) {
       setInk(_console, Ink::TEXT);
       printWrapped(_console, F("~ explains part of what failed: more than one fault."));
@@ -536,25 +539,11 @@ void DiagnosisConsole::_executeOnce() {
   _next = page.runAgain != SwapCheck::NO_AREA   ? page.runAgain
           : page.asked != Diagnosis::Test::NONE ? (uint8_t)SwapCheck::areaOfTest(page.asked)
                                                 : SwapCheck::NO_AREA;
-  // A test the ledger asks for that has run and decided nothing - ROM
-  // Detection on ROMs it does not know - is passed over for the suites.
-  if (page.runAgain == SwapCheck::NO_AREA && _next != SwapCheck::NO_AREA &&
-      Globals.hasLastOutcome((TestArea)_next)) {
-    _next = SwapCheck::NO_AREA;
-  }
-  if (_next == SwapCheck::NO_AREA && page.hasTable) {
-    // The probes have asked what they can. The two suites go further than
-    // the quick probes of hardware detection: every cell, every pattern.
-    // Both are a Model I's: with an interface alone there is nothing at
-    // their addresses. The interface's memory has a suite of its own.
-    const bool mainBoard = target != Target::Kind::EI_ALONE;
-    if (mainBoard && !Globals.hasLastOutcome(TestArea::DRAM)) {
-      _next = (uint8_t)TestArea::DRAM;
-    } else if (mainBoard && !Globals.hasLastOutcome(TestArea::VRAM)) {
-      _next = (uint8_t)TestArea::VRAM;
-    } else if (Target::hasExpansionInterface(target) && !Globals.hasLastOutcome(TestArea::EI_RAM)) {
-      _next = (uint8_t)TestArea::EI_RAM;
-    }
+  // Where the ledger's test does not stand - none asked, or one that has
+  // run and decided nothing - the suite it offers instead, which the log
+  // has named too (Ledger::suiteOffered).
+  if (page.offered != Ledger::NO_SUITE_OFFERED) {
+    _next = page.offered;
     println();
     setInk(*this, Ink::PROMPT);
     if (_next == SwapCheck::NO_AREA) {

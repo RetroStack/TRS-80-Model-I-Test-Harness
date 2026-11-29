@@ -30,6 +30,8 @@ expect  "Opening screen 'Diagnosis'" 5000
 expect  "Ledger: suspect=1 undecided=0 untested=0 partly=0 good=114" 20000
 expect  "Ledger: suspect Z19 4116 explains \"DRAM 4000 bit 3\" alone=1" 5000
 expect  "Ledger: next none" 5000
+# Nothing left to ask: the screen offers DRAM Tests, and the log says so.
+expect  "Ledger: then DRAM Tests" 5000
 wait    "Ledger: END" 5000
 
 rules   clean

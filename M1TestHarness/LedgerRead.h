@@ -21,6 +21,7 @@
 #include "./LedgerText.h"
 #include "./ProbeEvidence.h"
 #include "./SwapCheck.h"
+#include "./Target.h"
 #include "./test_types.h"
 
 namespace Ledger {
@@ -59,8 +60,11 @@ class Reader {
   virtual void suspect(const char* part, const char* value, const char* explains, bool alone) = 0;
   virtual void moreSuspects(uint8_t count) = 0;
   virtual void failure(const char* what, Failure kind) = 0;
-  // NONE when no probe is left that would decide anything.
-  virtual void next(Diagnosis::Test test, uint16_t decides) = 0;
+  // NONE when no probe is left that would decide anything. `then`: the
+  // suite offered in its place (suiteOffered), SwapCheck::NO_AREA when
+  // nothing is left to ask, NO_SUITE_OFFERED when the ledger's test, or the
+  // one to run again after a swap, stands.
+  virtual void next(Diagnosis::Test test, uint16_t decides, uint8_t then) = 0;
   // The parts of one state, as words: "Z13-21", "kb.SW1-65".
   virtual void stateBegin(Diagnosis::PartState state, uint8_t count) = 0;
   virtual void word(const char* text) = 0;
@@ -69,6 +73,29 @@ class Reader {
 
 static_assert(SwapCheck::CLEARED_MAX >= SUSPECTS_LISTED,
               "a swap has to be able to clear every suspect the ledger names");
+
+const uint8_t NO_SUITE_OFFERED = 0xFE;  // see Reader::next()
+
+// When the ledger asks for no test, or for one that has run and decided
+// nothing - ROM Detection on ROMs it does not know - the suites go further
+// than the quick probes of hardware detection: every cell, every pattern.
+// DRAM Tests and VRAM Tests are a Model I's; with an interface alone there
+// is nothing at their addresses. EI RAM where there is an interface. The
+// first of them that has not run, or SwapCheck::NO_AREA.
+inline uint8_t suiteOffered(uint8_t target, bool (*hasResult)(TestArea)) {
+  const Target::Kind kind = (Target::Kind)target;
+  const bool mainBoard = kind != Target::Kind::EI_ALONE;
+  if (mainBoard && !hasResult(TestArea::DRAM)) {
+    return (uint8_t)TestArea::DRAM;
+  }
+  if (mainBoard && !hasResult(TestArea::VRAM)) {
+    return (uint8_t)TestArea::VRAM;
+  }
+  if (Target::hasExpansionInterface(kind) && !hasResult(TestArea::EI_RAM)) {
+    return (uint8_t)TestArea::EI_RAM;
+  }
+  return SwapCheck::NO_AREA;
+}
 
 // What readLedger() uses on the way; not for anyone else.
 namespace LedgerReading {
@@ -152,7 +179,7 @@ inline void tellWithoutTable(Reader& reader, const Diagnosis::Evidence& evidence
 inline void tellLedger(Reader& reader, const FaultDictionary::Dictionary& dictionary,
                        const Judged& judged, const Diagnosis::Evidence& evidence,
                        const SwapCheck::Swap& swap, uint8_t areasRecorded,
-                       bool (*hasResult)(TestArea)) {
+                       bool (*hasResult)(TestArea), uint8_t target) {
   using namespace LedgerReading;
   const Diagnosis::Verdicts& verdicts = judged.verdicts;
   const uint8_t* states = judged.states;
@@ -174,6 +201,7 @@ inline void tellLedger(Reader& reader, const FaultDictionary::Dictionary& dictio
 
   // A swap that has been made, judged by what the tests since have found.
   SwapCheck::Outcome outcome = SwapCheck::Outcome::WAITING;
+  uint8_t owed = SwapCheck::NO_AREA;  // the test to run again, while waiting
   if (swap.pending) {
     const uint8_t areas = areasRecorded;
     outcome = SwapCheck::outcomeOf(swap, evidence, areas,
@@ -182,7 +210,9 @@ inline void tellLedger(Reader& reader, const FaultDictionary::Dictionary& dictio
     char with[LedgerText::WORD_SIZE];
     nameOf(dictionary, swap.from, from);
     nameOf(dictionary, swap.with, with);
-    reader.swapPending(from, with, outcome, SwapCheck::runAgain(swap, evidence, areas));
+    const uint8_t again = SwapCheck::runAgain(swap, evidence, areas);
+    owed = outcome == SwapCheck::Outcome::WAITING ? again : SwapCheck::NO_AREA;
+    reader.swapPending(from, with, outcome, again);
   }
 
   // The suspects, the most telling first.
@@ -256,7 +286,14 @@ inline void tellLedger(Reader& reader, const FaultDictionary::Dictionary& dictio
   }
   tellFailures(reader, both, Failure::COMES_AND_GOES);
 
-  reader.next(test, decides);
+  // Nothing owed after a swap, and no test asked for that has not run: a
+  // suite in its place, or nothing.
+  uint8_t then = NO_SUITE_OFFERED;
+  if (owed == SwapCheck::NO_AREA &&
+      (test == Diagnosis::Test::NONE || hasResult(SwapCheck::areaOfTest(test)))) {
+    then = suiteOffered(target, hasResult);
+  }
+  reader.next(test, decides, then);
 
   // The parts, state by state. The suspects have been named.
   for (uint8_t state = (uint8_t)Diagnosis::PartState::UNDECIDED;
@@ -287,14 +324,14 @@ inline void tellLedger(Reader& reader, const FaultDictionary::Dictionary& dictio
 // failures follow - over `evidence`, judged and told to `reader`.
 inline void readLedger(Reader& reader, const FaultDictionary::Dictionary* table,
                        const Diagnosis::Evidence& evidence, const SwapCheck::Swap& swap,
-                       uint8_t areasRecorded, bool (*hasResult)(TestArea)) {
+                       uint8_t areasRecorded, bool (*hasResult)(TestArea), uint8_t target) {
   if (table == nullptr) {
     tellWithoutTable(reader, evidence);
     return;
   }
   Judged judged;
   judgeLedger(*table, evidence, judged);
-  tellLedger(reader, *table, judged, evidence, swap, areasRecorded, hasResult);
+  tellLedger(reader, *table, judged, evidence, swap, areasRecorded, hasResult, target);
 }
 
 }  // namespace Ledger

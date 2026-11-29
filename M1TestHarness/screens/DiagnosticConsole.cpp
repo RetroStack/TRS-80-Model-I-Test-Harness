@@ -788,8 +788,11 @@ void DiagnosticConsole::_logBusResults(const Results& results) {
   BusChecks::logStuckLines(F("control"), results.control.lines, ControlLines::COUNT,
                            BusChecks::controlLineName);
   if (results.heldAsRevA) {
-    Globals.logger.infoF(
-        F("Diag: RAS*, CAS*, MUX held by the board, as a Rev A does - not counted"));
+    // The masks above are what is counted, without the three; these are
+    // what was read, which the ledger keeps.
+    Globals.logger.infoF(F("Diag: RAS*, CAS*, MUX held by the board, as a Rev A does - not "
+                           "counted (read stuckHigh=%04X stuckLow=%04X)"),
+                         results.controlAsRead.stuckHigh, results.controlAsRead.stuckLow);
   }
   if (results.looksLikeRevA) {
     Globals.logger.warnF(F(
@@ -922,7 +925,9 @@ void DiagnosticConsole::_run() {
     return;
   }
   StatusLed::working();
-  Globals.logger.infoF(F("Diag: START from=%S"), _launchedFromMenu ? F("menu") : F("boot"));
+  Globals.logger.infoF(F("Diag: START from=%S target=%S board=%S"),
+                       _launchedFromMenu ? F("menu") : F("boot"), Globals.getTargetString(),
+                       Globals.getBoardRevisionString());
 
   // While the checks run, a full page is cleared and the run goes on: this
   // screen holds the Model I's bus without DRAM refresh and must not stop
