@@ -141,6 +141,7 @@ void CassetteTestSuiteConsole::_runAllTests() {
 
   BusScope bus;
   if (!bus.acquire(F("cassette tests"))) {
+    Globals.clearLastOutcome(TestArea::CASSETTE);  // no verdict: no mark
     showBusRefused(*this, F("Cassette"));
     return;
   }
@@ -203,6 +204,7 @@ void CassetteTestSuiteConsole::_runAllTests() {
     println('.');
     printWrapped(*this, Text::pressMenuForBack());
     StatusLed::off();
+    Globals.clearLastOutcome(TestArea::CASSETTE);  // no verdict: no mark
     Globals.logger.warnF(F("Cassette: RESULT ABORTED step=%u ms=%lu"), (unsigned int)(done + 1),
                          elapsedMs);
     // The press that stopped the run must not also leave the screen.
@@ -250,6 +252,7 @@ void CassetteTestSuiteConsole::_runAllTests() {
   printWrapped(*this, Text::pressMenuForBack());
 
   StatusLed::show(outcome);
+  Globals.setLastOutcome(TestArea::CASSETTE, outcome);
 
   // The one line a captured log is searched for.
   const __FlashStringHelper* result =
@@ -577,13 +580,20 @@ Step CassetteTestSuiteConsole::_testRelayPattern(char* detail) {
 
 // Pulses on the input at five rates, and a square wave on CR1 at three.
 // Nothing comes back from either that says how fast is fast enough.
+//
+// After each rate the flip-flop is read (and so cleared): a 1 or a 0 per
+// rate, slowest last, for the log. Not judged until the limits are known
+// from a machine that works (TODO).
 Step CassetteTestSuiteConsole::_testInputPulseRates(char* detail) {
   static const uint16_t halfPeriodsUs[] PROGMEM = {100, 250, 500, 1000, 2000};
+  char set[countOf(halfPeriodsUs) + 1];
+  Globals.cassette.readRaw();  // whatever was there
   for (uint8_t i = 0; i < countOf(halfPeriodsUs); i++) {
     _pulseInput(10, pgm_read_word(&halfPeriodsUs[i]));
     delay(5);
+    set[i] = Globals.cassette.readRaw() ? '1' : '0';
   }
-  Globals.cassette.readRaw();  // the pulses set the flip-flop
+  set[countOf(halfPeriodsUs)] = '\0';
 
   // Half a period of 100, 50 and 20 ms: 5, 10 and 25 Hz, four periods each.
   static const uint8_t halfPeriodsMs[] PROGMEM = {100, 50, 20};
@@ -595,22 +605,28 @@ Step CassetteTestSuiteConsole::_testInputPulseRates(char* detail) {
   }
   _releaseCR();
 
-  strcpy_P(detail, PSTR("5 pulse rates; CR1 at 5, 10, 25 Hz"));
+  snprintf_P(detail, DETAIL_SIZE, PSTR("5 pulse rates set %s; CR1 at 5, 10, 25 Hz"), set);
   return Step::NO_CHECK;
 }
 
 // The five values the input was written with since this suite was first
 // written. The pin makes two levels of them: LOW below 128, HIGH from 128.
+// After each the flip-flop is read, as after the pulse rates: an edge may
+// have set it.
 Step CassetteTestSuiteConsole::_testInputLevels(char* detail) {
   static const uint8_t values[] PROGMEM = {0, 64, 128, 192, 255};
+  char set[countOf(values) + 1];
+  Globals.cassette.readRaw();  // whatever was there
   for (uint8_t i = 0; i < countOf(values); i++) {
     M1Shield.writeCassetteIn(pgm_read_byte(&values[i]));
     delay(20);
+    set[i] = Globals.cassette.readRaw() ? '1' : '0';
   }
+  set[countOf(values)] = '\0';
   M1Shield.writeCassetteIn(0);
-  Globals.cassette.readRaw();  // an edge may have set the flip-flop
+  Globals.cassette.readRaw();  // the last edge, cleared
 
-  strcpy_P(detail, PSTR("LOW below 128, HIGH from 128"));
+  snprintf_P(detail, DETAIL_SIZE, PSTR("LOW below 128, HIGH from 128; set %s"), set);
   return Step::NO_CHECK;
 }
 

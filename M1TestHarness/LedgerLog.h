@@ -94,13 +94,13 @@ inline const char* testNameOf(Diagnosis::Test test) {
 // A test by the area its result is kept under (TestArea): "DRAM Tests".
 // Anything beyond is "EI RAM".
 inline const char* areaNameOf(uint8_t area) {
-  static const char NAMES[TEST_AREA_COUNT][14] PROGMEM = {
+  static const char NAMES[LEDGER_AREA_COUNT][14] PROGMEM = {
       "Bus Check",     "HW Detection", "DRAM Tests", "VRAM Tests",
       "ROM Detection", "EI Check",     "EI RAM",
   };
-  static_assert((uint8_t)TestArea::EI_RAM == 6 && TEST_AREA_COUNT == 7,
+  static_assert((uint8_t)TestArea::EI_RAM == 6 && LEDGER_AREA_COUNT == 7,
                 "the names are in the order of TestArea");
-  return NAMES[area < TEST_AREA_COUNT ? area : TEST_AREA_COUNT - 1];
+  return NAMES[area < LEDGER_AREA_COUNT ? area : LEDGER_AREA_COUNT - 1];
 }
 
 // ---------------------------------------------------------------------------

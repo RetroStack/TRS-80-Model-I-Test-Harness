@@ -251,6 +251,15 @@ void test_every_test_that_had_run_is_owed_again_the_quick_ones_first() {
   TEST_ASSERT_EQUAL(SwapCheck::NO_AREA, SwapCheck::runAgain(swap, since, QUICK));
 }
 
+// The cassette suite keeps a result for its menu row, and records nothing
+// for the ledger: a swap never waits for it.
+void test_the_cassette_suite_is_never_owed() {
+  Evidence none;
+  none.clear();
+  const Swap swap = begun(none, SwapCheck::bitOf(TestArea::CASSETTE));
+  TEST_ASSERT_EQUAL(SwapCheck::NO_AREA, SwapCheck::runAgain(swap, none, 0));
+}
+
 void test_a_failure_that_only_the_ram_suite_finds_waits_for_the_suite() {
   // One bad cell: the quick probe of hardware detection passes the bit, the
   // suite fails it. After the swap hardware detection passes the bit again.
@@ -660,5 +669,6 @@ int main(int, char**) {
   RUN_TEST(test_a_ram_chip_with_its_output_stuck_from_the_offer_to_the_verdict);
   RUN_TEST(test_whatever_pin_of_a_chip_is_at_fault_a_fault_that_moves_is_never_called_the_same);
   RUN_TEST(test_while_every_bit_fails_no_ram_chip_has_anybody_to_swap_with);
+  RUN_TEST(test_the_cassette_suite_is_never_owed);
   return UNITY_END();
 }

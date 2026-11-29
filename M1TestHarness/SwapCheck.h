@@ -205,11 +205,12 @@ inline uint8_t runAgain(const Swap& swap, const Diagnosis::Evidence& since, uint
       owed = (uint8_t)(owed | (bitOf(areaOf(probe)) & ~areasSince));
     }
   }
-  static const uint8_t order[TEST_AREA_COUNT] PROGMEM = {
+  // The ledger's tests: the cassette suite records nothing to wait for.
+  static const uint8_t order[LEDGER_AREA_COUNT] PROGMEM = {
       (uint8_t)TestArea::BUS_CHECK, (uint8_t)TestArea::DETECTION, (uint8_t)TestArea::ROM,
       (uint8_t)TestArea::EI_CHECK,  (uint8_t)TestArea::DRAM,      (uint8_t)TestArea::VRAM,
       (uint8_t)TestArea::EI_RAM};
-  for (uint8_t i = 0; i < TEST_AREA_COUNT; i++) {
+  for (uint8_t i = 0; i < LEDGER_AREA_COUNT; i++) {
     const uint8_t area = pgm_read_byte(&order[i]);
     if (owed & (1 << area)) {
       return area;

@@ -16,8 +16,14 @@ enum class TestOutcome : uint8_t { PASS, FAIL, INCONCLUSIVE };
 
 // The tests whose last result is kept for the menus, until the next run or a
 // reset (GlobalsClass::setLastOutcome).
-enum class TestArea : uint8_t { BUS_CHECK, DETECTION, DRAM, VRAM, ROM, EI_CHECK, EI_RAM };
-const uint8_t TEST_AREA_COUNT = 7;
+enum class TestArea : uint8_t { BUS_CHECK, DETECTION, DRAM, VRAM, ROM, EI_CHECK, EI_RAM, CASSETTE };
+const uint8_t TEST_AREA_COUNT = 8;
+// The ones that record evidence for the ledger: all but the cassette suite,
+// which notes no probe. Only these are in a swap's tests, the ledger's names
+// and its evidence line, a bit each of one byte.
+const uint8_t LEDGER_AREA_COUNT = 7;
+static_assert((uint8_t)TestArea::CASSETTE == LEDGER_AREA_COUNT, "the ledger's areas come first");
+static_assert(TEST_AREA_COUNT <= 8, "a byte has a bit for each area (SwapCheck::bitOf)");
 
 // The outcome of a check that can only pass or fail.
 inline TestOutcome outcomeOf(bool failed) {

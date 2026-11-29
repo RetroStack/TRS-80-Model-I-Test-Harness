@@ -513,6 +513,9 @@ void logSystemReport() {
       Globals.getLastOutcomeWord(TestArea::DETECTION), Globals.getLastOutcomeWord(TestArea::DRAM),
       Globals.getLastOutcomeWord(TestArea::VRAM), Globals.getLastOutcomeWord(TestArea::ROM),
       Globals.getLastOutcomeWord(TestArea::EI_CHECK), Globals.getLastOutcomeWord(TestArea::EI_RAM));
+  if (HARNESS_EXPERIMENTAL != 0) {  // the only builds with the cassette suite
+    Globals.logger.infoF(F("Report: cassette=%S"), Globals.getLastOutcomeWord(TestArea::CASSETTE));
+  }
   Globals.logger.infoF(F("Report: freeRam=%u uptime=%lus"), freeRamBytes(), millis() / 1000UL);
 
   // The parts ledger, as the Diagnosis screen has it.

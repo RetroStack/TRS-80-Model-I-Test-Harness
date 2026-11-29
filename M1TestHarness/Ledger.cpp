@@ -115,7 +115,7 @@ void logBegin() {
 
   // What the ledger is computed from, for a replay (LedgerLog.h).
   uint8_t results = 0;
-  for (uint8_t area = 0; area < TEST_AREA_COUNT; area++) {
+  for (uint8_t area = 0; area < LEDGER_AREA_COUNT; area++) {
     if (Globals.hasLastOutcome((TestArea)area)) {
       results = (uint8_t)(results | (1 << area));
     }
