@@ -14,6 +14,7 @@
 #include "../../Paging.h"
 #include "../../Presence.h"
 #include "../../ScreenFactory.h"
+#include "../../SeenWorking.h"
 #include "../../StatusLed.h"
 #include "../../TargetMemory.h"
 #include "../../Texts.h"
@@ -30,6 +31,9 @@ struct Listener {
   }
   bool rd() {
     return Model1LowLevel::readRD() != 0;
+  }
+  uint16_t address() {
+    return Model1LowLevel::readAddressBus();
   }
 };
 
@@ -72,6 +76,7 @@ TargetConsole::TargetConsole(bool launchedFromMenu)
       _launchedFromMenu(launchedFromMenu),
       _ready(false),
       _choice(Target::Kind::NOTHING) {
+  _scanHeard = false;
   setTitleF(F("Target"));
   // From the main menu MENU goes back, the setting as it was; at boot every
   // button but UP and DOWN takes the proposal.
@@ -114,6 +119,19 @@ void TargetConsole::_ask() {
   signs.rasMoves = activity.rasEdges >= Presence::MIN_EDGES;
   signs.rdMoves = activity.rdEdges >= Presence::MIN_EDGES;
   signs.pin39Low = edgePin39IsLow();
+
+  // A machine that runs: is it its ROM, scanning the keyboard? Heard here,
+  // before anything takes the bus, and noted for the ledger once the target
+  // is set - setting it can clear the evidence (SeenWorking.h).
+  _scanHeard = false;
+  if (signs.rasMoves && signs.rdMoves) {
+    const SeenWorking::Scan scan =
+        SeenWorking::listenForKeyboardScan(listener, SeenWorking::SCAN_SAMPLES);
+    _scanHeard = SeenWorking::romScansKeyboard(scan);
+    Globals.logger.infoF(F("Target: keyboard scan %S (reads=%u elsewhere=%u in %u samples)"),
+                         _scanHeard ? F("heard") : F("not heard"), scan.reads, scan.strays,
+                         SeenWorking::SCAN_SAMPLES);
+  }
 
   printSign(*this, F("RAS* "), signs.rasMoves, F("moves"), F("is still"));
   printSign(*this, F("RD* "), signs.rdMoves, F("moves"), F("is still"));
@@ -263,6 +281,9 @@ Screen* TargetConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t of
         Globals.logger.infoF(F("Target: kept %S"), Globals.getTargetString());
       }
       Globals.setTarget(_choice);
+      if (_scanHeard) {
+        Globals.noteMachineRan(F("keyboard scan on the bus"));
+      }
     }
     return next;
   }

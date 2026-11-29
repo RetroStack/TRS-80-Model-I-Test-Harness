@@ -396,8 +396,8 @@ too:
 
 - the ROM's prompt on the Model I's screen, read by HW Detection before it writes anything:
   `MEMORY SIZE?` or `MEM SIZE?`, or `READY` with `>` on the line below;
-- the ROM's keyboard scan, heard by Bus Check before it drives anything: reads of the
-  keyboard rows, one at a time, and no read anywhere else in the keyboard's range.
+- the ROM's keyboard scan, heard by Target and by Bus Check before either takes the bus: reads
+  of the keyboard rows, one at a time, and no read anywhere else in the keyboard's range.
 
 So switch the Model I on and let it reach its prompt before you start the harness. No prompt
 and no scan is no evidence. It is not held against any part.
