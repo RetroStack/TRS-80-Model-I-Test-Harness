@@ -326,6 +326,10 @@ missing - and every test was run against each. A test that passes clears a part 
 the faults that would have made it fail, and of no other;
 [reference/parts-coverage.md](reference/parts-coverage.md) lists them part by part.
 
+The first page is what the ledger concludes: how many parts are in each state, the suspects,
+what failed, the test worth running next and the buttons. **DOWN** shows every part, state by
+state; any button leads back.
+
 The suspects come first, the most telling at the top, each with what it explains: `Z19
 4116: DRAM 4000 bit 3`. A `~` after a line means that this part explains only some of what
 failed: there is more than one fault. `+N` after a failure means N more that the part
@@ -348,8 +352,8 @@ and the character generator are never offered: the same type, other contents. No
 straps.
 
 1. SELECT opens the page for it: which two chips, and what to do. Nothing has happened yet;
-   MENU goes back. (Where the ledger runs over more than one page, read it to its end
-   first: SELECT does nothing while a page waits for a button.)
+   MENU goes back. (Where the first page runs over the panel - on the small ones - read it
+   to its end first: SELECT does nothing while a page waits for a button.)
 2. Switch the Model I off - and the Expansion Interface, for a part of it - and swap the two
    chips, if both sit in sockets. Mind the notch. Switch on again. **Leave the harness on**:
    it holds what failed before in its memory, and nowhere else. Do not open a serial

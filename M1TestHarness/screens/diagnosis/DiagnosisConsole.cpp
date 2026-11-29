@@ -24,9 +24,12 @@
 
 // Prints the ledger as it is read. The log has had it before, from a reader
 // of its own (_executeOnce()).
+//
+// The first page leaves out the lists of parts, state by state; the page of
+// the parts (`parts`) has only those.
 class DiagnosisConsole::Page : public Ledger::Reader {
  public:
-  explicit Page(ConsoleScreen& console)
+  explicit Page(ConsoleScreen& console, bool parts = false)
       : asked(Diagnosis::Test::NONE),
         hasTable(true),
         runAgain(SwapCheck::NO_AREA),
@@ -34,6 +37,7 @@ class DiagnosisConsole::Page : public Ledger::Reader {
         offerWith(SwapCheck::NO_PART),
         stayed(false),
         _console(console),
+        _parts(parts),
         _suspects(0),
         _partial(false),
         _more(false),
@@ -52,6 +56,9 @@ class DiagnosisConsole::Page : public Ledger::Reader {
 
   void noTable() override {
     hasTable = false;
+    if (_parts) {
+      return;
+    }
     setInk(_console, Ink::WARN);
     _console.print(F("No table of parts for "));
     _console.println(Globals.getBoardRevisionString());
@@ -71,6 +78,9 @@ class DiagnosisConsole::Page : public Ledger::Reader {
   }
 
   void counts(const uint8_t* byState) override {
+    if (_parts) {
+      return;
+    }
     // The bad news first, then how far the testing has got.
     _count(F("Suspect "), byState[(uint8_t)Diagnosis::PartState::SUSPECT], Ink::FAIL);
     _count(F("  Undecided "), byState[(uint8_t)Diagnosis::PartState::UNDECIDED], Ink::WARN);
@@ -87,6 +97,9 @@ class DiagnosisConsole::Page : public Ledger::Reader {
   }
 
   void nothingAnswers() override {
+    if (_parts) {
+      return;
+    }
     setInk(_console, Ink::WARN);
     printWrapped(_console, F("Nothing answers."));
     printWrapped(_console, Text::isModelIOn());
@@ -94,12 +107,18 @@ class DiagnosisConsole::Page : public Ledger::Reader {
   }
 
   void answeredSince() override {
+    if (_parts) {
+      return;
+    }
     setInk(_console, Ink::WARN);
     printWrapped(_console, F("Everything failed once and has answered since: was the Model I "
                              "off, or the cable loose? LEFT, and run the tests again."));
   }
 
   void interfaceSilent() override {
+    if (_parts) {
+      return;
+    }
     setInk(_console, Ink::WARN);
     printWrapped(_console, F("The Expansion Interface gives no sign of itself. Is it on the "
                              "cable, and has it power? It has a supply of its own. If it has, "
@@ -108,6 +127,9 @@ class DiagnosisConsole::Page : public Ledger::Reader {
 
   void swapPending(const char* from, const char* with, SwapCheck::Outcome outcome,
                    uint8_t area) override {
+    if (_parts) {
+      return;
+    }
     stayed = outcome == SwapCheck::Outcome::STAYED;
     setInk(_console, Ink::STEP);
     _console.print(F("SWAPPED "));
@@ -164,12 +186,18 @@ class DiagnosisConsole::Page : public Ledger::Reader {
   // the pages have been read.
   void swapOffer(const char* part, const char* with, const char* value, uint8_t partIndex,
                  uint8_t withIndex) override {
+    if (_parts) {
+      return;
+    }
     offerFrom = partIndex;
     offerWith = withIndex;
     snprintf_P(offer, sizeof(offer), PSTR("%s with %s (%s)"), part, with, value);
   }
 
   void suspect(const char* part, const char* value, const char* explains, bool alone) override {
+    if (_parts) {
+      return;
+    }
     if (_suspects++ == 0) {
       _console.println();
       setInk(_console, Ink::FAIL);
@@ -192,6 +220,9 @@ class DiagnosisConsole::Page : public Ledger::Reader {
   }
 
   void moreSuspects(uint8_t count) override {
+    if (_parts) {
+      return;
+    }
     setInk(_console, Ink::TEXT);
     _console.print(F("...and "));
     _console.print(count);
@@ -199,6 +230,9 @@ class DiagnosisConsole::Page : public Ledger::Reader {
   }
 
   void failure(const char* what, Ledger::Failure kind) override {
+    if (_parts) {
+      return;
+    }
     if (_headed != (uint8_t)kind) {
       _headed = (uint8_t)kind;
       _console.println();
@@ -214,6 +248,9 @@ class DiagnosisConsole::Page : public Ledger::Reader {
   }
 
   void next(Diagnosis::Test test, uint16_t decides) override {
+    if (_parts) {
+      return;
+    }
     asked = test;
     if (_partial) {
       setInk(_console, Ink::TEXT);
@@ -236,6 +273,9 @@ class DiagnosisConsole::Page : public Ledger::Reader {
   }
 
   void stateBegin(Diagnosis::PartState state, uint8_t count) override {
+    if (!_parts) {
+      return;
+    }
     _console.println();
     setInk(_console, state == Diagnosis::PartState::TESTED_GOOD   ? Ink::PASS
                      : state == Diagnosis::PartState::NOT_REACHED ? Ink::TEXT
@@ -249,6 +289,9 @@ class DiagnosisConsole::Page : public Ledger::Reader {
   }
 
   void word(const char* text) override {
+    if (!_parts) {
+      return;
+    }
     const uint8_t length = (uint8_t)strlen(text);
     if (_used != 0 && (uint16_t)(_used + 1 + length) > _columns()) {
       _console.println();
@@ -263,6 +306,9 @@ class DiagnosisConsole::Page : public Ledger::Reader {
   }
 
   void stateEnd() override {
+    if (!_parts) {
+      return;
+    }
     if (_used != 0) {
       _console.println();
     }
@@ -303,6 +349,7 @@ class DiagnosisConsole::Page : public Ledger::Reader {
   }
 
   ConsoleScreen& _console;
+  bool _parts;  // the lists of parts, and nothing else
   uint8_t _suspects;
   bool _partial;    // a suspect was marked as explaining only part
   bool _more;       // a suspect's failures were the first and a count
@@ -316,6 +363,7 @@ DiagnosisConsole::DiagnosisConsole()
       _offerFrom(SwapCheck::NO_PART),
       _offerWith(SwapCheck::NO_PART),
       _stayed(false),
+      _parts(false),
       _mode(Mode::LEDGER) {
   setTitleF(F("Diagnosis"));
   // RT and SEL join once the ledger has been read (_showFooter).
@@ -329,10 +377,22 @@ DiagnosisConsole::DiagnosisConsole(Mode mode)
       _offerFrom(SwapCheck::NO_PART),
       _offerWith(SwapCheck::NO_PART),
       _stayed(false),
+      _parts(false),
       _mode(mode) {
-  setTitleF(F("Clear"));
-  const __FlashStringHelper* buttons[] = {F("M:Keep"), F("RT:Clear")};
-  setButtonItemsF(buttons, countOf(buttons));
+  if (mode == Mode::CLEAR) {
+    setTitleF(F("Clear"));
+    const __FlashStringHelper* buttons[] = {F("M:Keep"), F("RT:Clear")};
+    setButtonItemsF(buttons, countOf(buttons));
+  } else if (mode == Mode::PARTS) {
+    setTitleF(F("Parts"));
+    const __FlashStringHelper* buttons[] = {Hint::back()};
+    setButtonItemsF(buttons, countOf(buttons));
+  } else {
+    setTitleF(F("Diagnosis"));
+    // RT and SEL join once the ledger has been read (_showFooter).
+    const __FlashStringHelper* buttons[] = {Hint::back(), F("LT:Clear")};
+    setButtonItemsF(buttons, countOf(buttons));
+  }
 }
 
 DiagnosisConsole::DiagnosisConsole(uint8_t from, uint8_t with, bool stayed)
@@ -341,6 +401,7 @@ DiagnosisConsole::DiagnosisConsole(uint8_t from, uint8_t with, bool stayed)
       _offerFrom(from),
       _offerWith(with),
       _stayed(stayed),
+      _parts(false),
       _mode(Mode::SWAP) {
   setTitleF(F("Swap"));
   const __FlashStringHelper* buttons[] = {Hint::back(), F("RT:Swapped")};
@@ -386,6 +447,16 @@ void DiagnosisConsole::_printSwap() {
   Globals.logger.infoF(F("Swap: offered %s and %s (%s)"), from, with, value);
 }
 
+// Every part, state by state: the ledger read again, not logged again.
+void DiagnosisConsole::_printParts() {
+  setPagingMode(PAGING_WAIT_BUTTON);
+  Page page(*this, true);
+  Ledger::read(page);
+  println();
+  setInk(*this, Ink::PROMPT);
+  printWrapped(*this, F("Any button: back to the ledger."));
+}
+
 // The third page: whether to clear the ledger.
 void DiagnosisConsole::_printClear() {
   setPagingMode(PAGING_WAIT_BUTTON);
@@ -409,6 +480,10 @@ void DiagnosisConsole::_executeOnce() {
   }
   if (_mode == Mode::CLEAR) {
     _printClear();
+    return;
+  }
+  if (_mode == Mode::PARTS) {
+    _printParts();
     return;
   }
   // The ledger is read, not watched: a full page waits for a button.
@@ -446,8 +521,14 @@ void DiagnosisConsole::_executeOnce() {
 
   // The log first, in one go, and then the screen: a full page waits for a
   // button, and the ledger's lines would wait with it. Judged once for both.
+  // Back from the parts the log has it already.
   Page page(*this);
-  Ledger::logThenRead(page);
+  if (_mode == Mode::LEDGER_SEEN) {
+    Ledger::read(page);
+  } else {
+    Ledger::logThenRead(page);
+  }
+  _parts = page.hasTable;
 
   _offerFrom = page.offerFrom;
   _offerWith = page.offerWith;
@@ -502,6 +583,9 @@ void DiagnosisConsole::_executeOnce() {
   printWrapped(*this, _next != SwapCheck::NO_AREA
                           ? F("RIGHT: the next test. LEFT: clear the ledger. MENU: back.")
                           : F("LEFT: clear the ledger. MENU: back."));
+  if (_parts) {
+    printWrapped(*this, F("DOWN: every part, by state."));
+  }
   if (_offerFrom != SwapCheck::NO_PART) {
     setInk(*this, Ink::PROMPT);
     print(F("SELECT: swap "));
@@ -511,7 +595,8 @@ void DiagnosisConsole::_executeOnce() {
 }
 
 // The footer once the ledger has been read: RIGHT only where it opens a
-// test, SELECT only where a swap is offered (conventions 2.4).
+// test, SELECT only where a swap is offered (conventions 2.4), DOWN where
+// there are parts and room. The page says all of them.
 void DiagnosisConsole::_showFooter() {
   const __FlashStringHelper* buttons[4] = {Hint::back(), F("LT:Clear")};
   uint8_t count = 2;
@@ -520,6 +605,9 @@ void DiagnosisConsole::_showFooter() {
   }
   if (_offerFrom != SwapCheck::NO_PART) {
     buttons[count++] = F("SEL:Swap");
+  }
+  if (_parts && count < 4) {
+    buttons[count++] = F("DN:Parts");
   }
   setButtonItemsF(buttons, count);
   _drawFooter();
@@ -546,6 +634,9 @@ Screen* DiagnosisConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t
     }
     return nullptr;
   }
+  if (_mode == Mode::PARTS) {
+    return makeScreen<DiagnosisConsole>(Mode::LEDGER_SEEN);  // any button
+  }
   if (_mode == Mode::SWAP) {
     if (action & BUTTON_MENU) {
       return makeScreen<DiagnosisConsole>();
@@ -571,6 +662,9 @@ Screen* DiagnosisConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t
   }
   if (action & LEFT_ANY) {
     return makeScreen<DiagnosisConsole>(Mode::CLEAR);
+  }
+  if ((action & DOWN_ANY) && _parts) {
+    return makeScreen<DiagnosisConsole>(Mode::PARTS);
   }
   if ((action & BUTTON_SELECT) && _offerFrom != SwapCheck::NO_PART) {
     return makeScreen<DiagnosisConsole>(_offerFrom, _offerWith, _stayed);

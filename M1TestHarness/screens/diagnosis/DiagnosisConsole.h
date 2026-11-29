@@ -15,6 +15,11 @@
 // It only reads what the tests recorded (Ledger.h) and writes the same to
 // the serial log. It does not touch the Model I.
 //
+// The first page is what the ledger concludes and what to do: the counts,
+// the suspects, what failed, the test worth running next and the buttons.
+// DOWN shows every part, state by state, read again but not logged again;
+// any button there leads back.
+//
 // RIGHT opens the test it names. LEFT opens a third page that asks before
 // the ledger is cleared - everything that was recorded, and a swap being
 // judged, for another machine or after a repair: RIGHT there clears it,
@@ -35,10 +40,12 @@ class DiagnosisConsole : public ConsoleScreen {
  public:
   PAGE_WAIT_CUE
 
-  enum class Mode : uint8_t { LEDGER, SWAP, CLEAR };
+  // LEDGER_SEEN: the ledger again, from its parts: the log has it already.
+  enum class Mode : uint8_t { LEDGER, SWAP, CLEAR, PARTS, LEDGER_SEEN };
 
   DiagnosisConsole();
-  // The page that asks before the ledger is cleared (Mode::CLEAR).
+  // The page that asks before the ledger is cleared (Mode::CLEAR), every part
+  // by state (PARTS), or the ledger again (LEDGER_SEEN).
   explicit DiagnosisConsole(Mode mode);
   // The page where a swap is entered: the two parts by their numbers in the
   // table of parts in use. `stayed`: the swap before this one ended with the
@@ -55,6 +62,7 @@ class DiagnosisConsole : public ConsoleScreen {
 
   void _printSwap();
   void _printClear();
+  void _printParts();
   void _showFooter();
 
   // What RIGHT opens, a TestArea: the test to run again after a swap, the
@@ -67,6 +75,7 @@ class DiagnosisConsole : public ConsoleScreen {
   uint8_t _offerFrom;
   uint8_t _offerWith;
   bool _stayed;
+  bool _parts;  // DOWN shows the parts: the board has a table
   Mode _mode;
 };
 

@@ -41,7 +41,6 @@ wait    "Opening screen 'Main Menu'" 5000
 select  "Diagnosis"
 expect  "Ledger: swap Z19 with Z18 (4116)" 20000
 wait    "Ledger: END" 5000
-press   DOWN
 press   SELECT
 expect  "Swap: offered Z19 and Z18 (4116)" 10000
 press   RIGHT

@@ -29,6 +29,12 @@ expect  "Ledger: suspect=0 undecided=0 untested=0 partly=7 good=108" 5000
 expect  "Ledger: next ROM Detection" 5000
 expect  "Ledger: PARTLY TESTED: Z3 Z21 Z33-34 Z67 Z73-74" 5000
 expect  "Ledger: END" 5000
+
+# DOWN shows every part by state, and any button leads back to the ledger.
+press   DOWN
+expect  "Opening screen 'Parts'" 5000
+press   RIGHT
+expect  "Opening screen 'Diagnosis'" 5000
 refuse  "Ledger: suspect Z"
 refuse  "Ledger: machine seen"
 refuse  "Ledger: not explained"

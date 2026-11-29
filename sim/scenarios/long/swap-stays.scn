@@ -29,7 +29,6 @@ wait    "Opening screen 'Main Menu'" 5000
 select  "Diagnosis"
 expect  "Ledger: swap Z19 with Z18 (4116)" 20000
 wait    "Ledger: END" 5000
-press   DOWN
 press   SELECT
 expect  "Swap: offered Z19 and Z18 (4116)" 10000
 
@@ -40,7 +39,6 @@ wait    "Ledger: END" 5000
 refuse  "Swap: entered"
 refuse  "Ledger: swapped"
 
-press   DOWN
 press   SELECT
 wait    "Swap: offered Z19 and Z18 (4116)" 10000
 press   RIGHT
@@ -69,7 +67,6 @@ expect  "Ledger: suspect Z19 4116 explains \"DRAM 4000 bit 3\" alone=1" 5000
 wait    "Ledger: END" 5000
 
 # The next swap is entered: what the first has shown is kept.
-press   DOWN
 press   SELECT
 expect  "Swap: offered Z68 and Z" 10000
 press   RIGHT

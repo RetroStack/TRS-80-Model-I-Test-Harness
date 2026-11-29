@@ -96,7 +96,7 @@ fights  none
 | `fault bridge <name> <name>` | two lines shorted to each other |
 | `wait "<text>" <ms>`, `expect "<text>" <ms>` | run until the serial log says so, looking only after the last match |
 | `refuse "<text>"` | the log so far must not say so |
-| `press <button> [<times>]` | `MENU SELECT LEFT RIGHT UP DOWN`; waits until the screen is drawn, as an operator does |
+| `press <button> [<times>]` | `MENU SELECT LEFT RIGHT UP DOWN`; waits until the screen is drawn and the firmware reads its buttons, as an operator waits for a screen to be finished |
 | `hold <button> <ms>` | a button held that long, once the screen is drawn: for what looks at a button only now and then, as a RAM run looks at MENU between its phases |
 | `select "<row>"` | a row of the menu that is open, by its label: `UP` or `DOWN` the shorter way to it, `SELECT`, and the log has to say that row was selected. The menus and their rows are in `sim/scenarios/menus.txt` |
 | `idle` | run until the screen is drawn |
@@ -293,8 +293,9 @@ Measured in simulation, each for the first time:
 | One row down in a menu | 0.5 s |
 | The introduction of a RAM test drawn | 2.3 s |
 
-The firmware does not look at its buttons while it draws. A press that begins and ends inside
-those times is lost, on the bench and on the device.
+The firmware does not look at its buttons while it draws, nor while it computes what to
+draw - Diagnosis judges the ledger for most of a second before a line of it shows. A press
+that begins and ends inside those times is lost, on the bench and on the device.
 
 Three defects of the firmware, each found by a scenario and fixed with it:
 

@@ -316,6 +316,7 @@ class Bench {
         pressed_(0),
         tickDebt_(0),
         lastDisplayByte_(0),
+        lastButtonRead_(0),
         loaded_(false) {
     memset(pinsOfPort_, 0, sizeof(pinsOfPort_));
     avr_ = avr_make_mcu_by_name("atmega2560");
@@ -558,12 +559,26 @@ class Bench {
     }
   }
 
+  // Runs until the firmware reads its buttons: a screen that computes before
+  // it draws - the parts ledger is judged for most of a second - sends the
+  // display nothing then, and does not look at them either. Gives up after
+  // `timeoutMs`.
+  void waitForButtons(uint32_t timeoutMs = 6000) {
+    const uint64_t until = avr_->cycle + (uint64_t)timeoutMs * CYCLES_PER_MS;
+    const uint64_t from = avr_->cycle;
+    while (avr_->cycle < until && running() && lastButtonRead_ <= from) {
+      step();
+    }
+  }
+
   // A press as an operator makes it: when the screen has been drawn, down
   // for a moment, up again. The firmware looks at its buttons between two
   // things it draws, and a screen takes from half a second to several to
-  // draw: a press made while it draws is lost - as it is on the device.
+  // draw: a press made while it draws, or computes, is lost - as it is on the
+  // device.
   void press(Button button, uint32_t downMs = 200) {
     waitForDisplay();
+    waitForButtons();
     hold(button, true);
     runFor(downMs);
     hold(button, false);
@@ -709,6 +724,25 @@ class Bench {
       avr_->io[io].r.c = onPinRead_;
       avr_->io[io].r.param = &readHooks_[i];
     }
+
+    // Reads of the buttons' pin registers are noted, after whatever answers
+    // them: the firmware is looking at its buttons.
+    static const char buttonPorts[] = {'G', 'K'};
+    for (size_t i = 0; i < sizeof(buttonPorts); i++) {
+      const avr_io_addr_t io = AVR_DATA_TO_IO(pinAddress_(buttonPorts[i]));
+      buttonHooks_[i].bench = this;
+      buttonHooks_[i].port = buttonPorts[i];
+      buttonHooks_[i].inner = avr_->io[io].r.c;
+      buttonHooks_[i].innerParam = avr_->io[io].r.param;
+      avr_->io[io].r.c = onButtonRead_;
+      avr_->io[io].r.param = &buttonHooks_[i];
+    }
+  }
+
+  static uint8_t onButtonRead_(struct avr_t* avr, avr_io_addr_t address, void* param) {
+    ReadHook* hook = static_cast<ReadHook*>(param);
+    hook->bench->lastButtonRead_ = avr->cycle;
+    return hook->inner(avr, address, hook->innerParam);
   }
 
   static uint8_t onPinRead_(struct avr_t* avr, avr_io_addr_t address, void* param) {
@@ -843,6 +877,7 @@ class Bench {
   std::vector<Pin> pins_;
   PortHook hooks_[10];
   ReadHook readHooks_[10];
+  ReadHook buttonHooks_[2];
   uint8_t pinsOfPort_[12];
   bool dirty_;
   uint64_t z80Next_ = 0;     // when the Z80 behind the interface turns next
@@ -854,6 +889,7 @@ class Bench {
   uint8_t pressed_;
   uint64_t tickDebt_;  // turns of the interface's oscillator still owed, times CPU_HZ
   uint64_t lastDisplayByte_;
+  uint64_t lastButtonRead_;  // the cycle the firmware last read a button
   bool loaded_;
   std::string loadError_;
   std::string log_;

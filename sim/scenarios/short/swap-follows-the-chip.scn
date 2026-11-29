@@ -36,11 +36,10 @@ select  "Diagnosis"
 expect  "Ledger: swap Z19 with Z18 (4116)" 20000
 wait    "Ledger: END" 5000
 
-# SELECT opens the page where the swap is entered - once the ledger has been
-# read to its end: where it runs over a page, DOWN pages on and SELECT does
-# not. SELECT on the swap's page does nothing: two presses of one button do
-# not forget what was recorded.
-press   DOWN
+# SELECT opens the page where the swap is entered: the ledger's first page
+# has the conclusions and the prompts, and the parts are on DOWN. SELECT on
+# the swap's page does nothing: two presses of one button do not forget what
+# was recorded.
 press   SELECT
 expect  "Swap: offered Z19 and Z18 (4116)" 10000
 press   SELECT

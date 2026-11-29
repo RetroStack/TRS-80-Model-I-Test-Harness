@@ -40,6 +40,7 @@
 //   refuse   "<text>"                   the log so far must not say so
 //   press    <button> [<times>]         MENU SELECT LEFT RIGHT UP DOWN; each
 //                                       press waits until the screen is drawn
+//                                       and the firmware reads its buttons
 //   hold     <button> <ms>              a button held that long once the
 //                                       screen is drawn: what looks at it
 //                                       only now and then sees it
