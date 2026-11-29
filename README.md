@@ -72,7 +72,9 @@ sketch reports the size it is turned to.
 
 Each release has one `.hex` file per display, named `M1TestHarness-<version>-<display>.hex`;
 none has been published yet. Write the one for your display to the Mega, with the Model I
-switched off or the cable unplugged:
+switched off or the cable unplugged. A file for another colour display does not show an
+error: the screen stays white or garbled, and the serial log's `Boot: display` line names
+the display it is for.
 
 ```sh
 avrdude -p atmega2560 -c wiring -P <port> -b 115200 -D -U flash:w:<file>.hex:i

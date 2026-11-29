@@ -16,7 +16,8 @@ Two questions come before any of the tables:
 
 | You see | Most likely | Do this |
 | --- | --- | --- |
-| The display stays blank and the LED is red after power-on | The display did not start: the firmware was built for another display | The serial log says `Boot: display ... did not start`. Build or install the firmware for the display that is fitted (`HARNESS_DISPLAY`, README) |
+| An OLED stays blank and the LED is red after power-on | The display did not start: the firmware was built for another display. Only the two OLEDs can tell | The serial log says `Boot: display ... did not start`. Build or install the firmware for the display that is fitted (`HARNESS_DISPLAY`, README) |
+| A colour display stays white, blank or garbled, and the LED is not red | The firmware was built for another display. The colour displays cannot tell: the harness goes on, and the start-up checks take the bus all the same | The serial log's `Boot: display` line names the display the firmware was built for. Install the file for the display that is fitted |
 | The picture is cut off, shifted or mirrored | The firmware was built for a display of another size | As above |
 | A button does nothing, or you doubt the LED | A fault on the shield | Main menu, Shield Test: every button and every LED colour is shown |
 | The selection in a menu moves by itself | The firmware was built with the joystick enabled and none is fitted; its inputs float | Build with `HARNESS_ENABLE_JOYSTICK=0`, the default |
@@ -36,6 +37,7 @@ Two questions come before any of the tables:
 | "LOOKS LIKE: EI outward?" | The cable is on the outward connector of an Expansion Interface, whose own buffers drive the bus there. Or it is on a Model I whose `RAS*` does not reach the cable: pin 1 of the edge connector | Switch off and move the cable to the Model I, or to the interface's own bus connector; on a Model I, clean its edge connector. Nothing takes the bus while this is the target |
 | "No bus: EI outward" on every test (in the log: "Bus: not taken ... outward connector") | Target is set to "EI outward" | Move the cable, then run Target again: once it hears `RAS*` it asks and proposes what is there |
 | Target: "Not asked: Target is EI outward and RAS* is still" | The cable has not moved, or the Model I behind it is off | Choose the target with UP and DOWN |
+| "Not on this target" on Signal Gen | Target is "EI outward": the generator would drive against the interface's buffers | Move the cable to the Model I or the interface's bus connector, then Main menu > Target |
 
 ## Bus Check
 
@@ -53,6 +55,10 @@ Two questions come before any of the tables:
 | Reset Button Test INCONCLUSIVE | RESET was not pressed within five seconds | Run Bus Check from the main menu and press RESET when asked |
 | "SYS_RES* stayed LOW" | RESET is held down, or its switch or line is stuck | Release the button; if it is not pressed, look at the switch |
 | TEST* Release FAIL | `TEST*` did not return HIGH after the harness let go of it. The Model I's CPU stays off the bus | The check ends at the main menu. Power-cycle the Model I and look for what holds the line |
+| TEST* Release "? (floating)", INCONCLUSIVE | `TEST*` read both HIGH and LOW once the harness let go of it: nothing pulls it up | Is the Model I on, and the connector seated? |
+| "INCONCLUSIVE (INT_ACK* is LOW)" | `INT_ACK*` should read HIGH while the Z80 is off its bus: the line is shorted to ground, or the gate that drives it is at fault | Check the line for a short to GND, then the gate (`Z73` on US boards) |
+| "RAS*, CAS* HIGH and MUX LOW is what a Rev A board holds" | A Rev A drives these three lines while the harness holds the bus: by design, not a fault ([user guide, Board Rev](user-guide.md#board-rev)) | If the board is a Rev A, set Board Rev to Rev A: the three lines are then not counted |
+| Crosstalk "INCONCLUSIVE (lines follow)" (experimental builds) | When the harness pulls one line, another follows it: a bridge between the two, or coupling in a long cable | The pairs are listed under it. Check them for a short; a shorter cable rules out coupling |
 
 ## Hardware detection
 
@@ -63,6 +69,10 @@ Two questions come before any of the tables:
 | "Lowercase Mod: inconclusive" | Video RAM did not read back as either kind of machine does | Run it again. Set Video, Lowercase Mod by hand if you know the machine |
 | "ROM: not recognised" | The ROMs are a version the table does not have, or a ROM or an address line is at fault | ROM, ROM Detection, twice. The same checksums both times are what your ROMs are; the form "ROM set not recognised" takes them |
 | "The ROM read differently than before" | This takeover of the bus, or the one before it, went wrong | Run it again. If it repeats, run Bus Check |
+| "Pin 39 and RAS*, CAS* fit no board together: see Bus Check." | What the edge connector's pin 39 says and what Bus Check found of `RAS*` and `CAS*` contradict each other | Run Bus Check again; a stuck `RAS*` or `CAS*` there explains it |
+| "does not fit: looks like ..." under Board Rev | The Board Rev setting is not among the boards that fit what was seen | Check the board's revision and set Board Rev ([user guide, Board Rev](user-guide.md#board-rev)) |
+| "Quick probes: ... failed" | A short look found a fault: a bit of video RAM or DRAM, the ROM's place, port FF or the keyboard | Diagnosis in the main menu names the parts |
+| "Not kept for Diagnosis: Target is not one with this board." | The test ran on a board the target says is not there, so the parts ledger does not keep it | Main menu > Target: say what is on the cable |
 
 ## Diagnosis
 
@@ -97,6 +107,13 @@ Two questions come before any of the tables:
 | EI RAM fails every pass | No memory answered in either bank and the run was started all the same | The interface's power and its RAM chips |
 | Printer 37E8 reads F in its top four bits | No printer is attached | Nothing. It is shown, not judged |
 
+## ROM
+
+| You see | Most likely | Do this |
+| --- | --- | --- |
+| "ROM Type: no ROM answers", RESULT FAIL | Every address of the ROM area reads the same value: nothing drives the bus there | Is the Model I on, and the connector seated? Then run ROM Detection again; if it stays, the ROM select or the data buffer |
+| "ROM Type: not recognised", RESULT INCONCLUSIVE | The ROMs are a version the table does not have, or a ROM chip or an address line is at fault | Run it again: a takeover can go wrong. If the checksums repeat, report them (the `ROM: RESULT` line) |
+
 ## RAM tests
 
 | You see | Most likely | Do this |
@@ -111,6 +128,7 @@ Two questions come before any of the tables:
 | "Bus not available" | `TEST*` already reads LOW - the line is stuck, or something else holds it - or does not go LOW when driven | Bus Check says which |
 | "No bus: EI outward" | Target is set to "EI outward": the harness does not drive the bus there | Main menu > Target, once the cable is on the Model I's own connector |
 | "DRAM size is not set" | Detection was skipped or found nothing, and no size was chosen | DRAM, DRAM Size, or run HW Detection |
+| "ERROR: test range refused" | The range to test is empty, runs past `FFFF`, or touches the keyboard's `3800-3BFF`: the line under it says which | DRAM > DRAM Size |
 | RESULT ABORTED | MENU was held during the run | A stopped run has no verdict |
 
 ## Video and keyboard

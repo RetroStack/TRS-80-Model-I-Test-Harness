@@ -100,6 +100,8 @@ jobs:
 
           `<port>` is the serial port of the Mega, for example `/dev/ttyACM0` or `COM3`.
           Disconnect the harness from the Model I, or switch the Model I off, while you do.
+          A file for another colour display shows no error: the screen stays white or
+          garbled, and the serial log's `Boot: display` line names the display it is for.
           NOTES
 
       - name: Publish the release
