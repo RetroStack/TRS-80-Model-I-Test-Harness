@@ -6,6 +6,9 @@ Every entry here is a trap that already exists in the tree or in the hardware. T
 recorded because each one fails *silently* - the build stays green, the screen looks
 right, and something else breaks. Read this before designing anything new.
 
+Paths under `src/` are the TRS-80 Model I Arduino library's, at the commit `platformio.ini`
+pins; the others are this repository's.
+
 ## Table of contents
 
 - [1. The TEST\* bus-takeover flaw](#1-the-test-bus-takeover-flaw)
@@ -85,6 +88,11 @@ there: 128 rows at 201 ticks of 62.5 ns is a **1.61 ms** full sweep, against a D
 retention spec of **2 ms**. That is roughly **400 us (20%) of slack**, traded down from the
 library default (`CTC_TRIGGER = 89`) which would cost 79% of the CPU instead of 35%.
 
+What the simulated bench measured: the longest gap between two cycles of a DRAM row with the
+bus held, over every scenario, is about **1.65 ms** - some **350 us** left of the 2 ms
+([simulated-bench.md](simulated-bench.md), "What it has shown so far"). It is a model's
+figure; a logic analyser on a real board is the first real measurement to come (TODO.md).
+
 This setting is **not conservative**. The library's own sizing comment calls `OCR2A = 124`
 (a 1.0 ms sweep) the minimum needed; 200 refreshes about 60% slower than that target and
 relies on the 2 ms figure instead. `OCR2A` of about 249 is the 2.0 ms limit - do not raise
@@ -96,7 +104,8 @@ corruption on the target machine** - not on the Arduino, on the machine under te
 Watch for: `noInterrupts()` blocks, long SPI or SD transactions while `TEST*` is held,
 and any new ISR that delays Timer 2.
 
-Budget against the ~400 us of slack, never against the raw 2 ms.
+Budget against the ~350 us the bench left, never against the raw 2 ms. This is the one place
+that figure is kept; other documents link here.
 
 ## 3. Pin 10 is OC2A and will silently reprogram refresh
 
@@ -268,6 +277,52 @@ The real signal set, from `src/port_config.h`, is the Model I expansion edge con
 **`src/port_config.h` is the only source of truth for pin assignments.** Do not build
 against `PinMapping.md`, and do not "discover" BUSAK on pin 6 - it is not wired.
 
+The 40-pin edge connector pin by pin, from the bench's pin map (`sim/PinMap.h`, which
+`test/test_sim_rules` ties to the board models' list of the connector's signals):
+
+| Edge pin | Signal | Mega pin | Port |
+| --- | --- | --- | --- |
+| 1 | `RAS*` | 2 | PE4 |
+| 2 | `SYS_RES*` | 45 | PL4 |
+| 3 | `CAS*` | 3 | PE5 |
+| 4 | `A10` | 35 | PC2 |
+| 5 | `A12` | 33 | PC4 |
+| 6 | `A13` | 32 | PC5 |
+| 7 | `A15` | 30 | PC7 |
+| 8 | ground | - | - |
+| 9 | `A11` | 34 | PC3 |
+| 10 | `A14` | 31 | PC6 |
+| 11 | `A8` | 37 | PC0 |
+| 12 | `OUT*` | 14 | PJ1 |
+| 13 | `WR*` | 15 | PJ0 |
+| 14 | `INT_ACK*` | 44 | PL5 |
+| 15 | `RD*` | 19 | PD2 |
+| 16 | `MUX` | 16 | PH1 |
+| 17 | `A9` | 36 | PC1 |
+| 18 | `D4` | A4 (58) | PF4 |
+| 19 | `IN*` | 18 | PD3 |
+| 20 | `D7` | A7 (61) | PF7 |
+| 21 | `INT*` | 48 | PL1 |
+| 22 | `D1` | A1 (55) | PF1 |
+| 23 | `TEST*` | 47 | PL2 |
+| 24 | `D6` | A6 (60) | PF6 |
+| 25 | `A0` | 22 | PA0 |
+| 26 | `D3` | A3 (57) | PF3 |
+| 27 | `A1` | 23 | PA1 |
+| 28 | `D5` | A5 (59) | PF5 |
+| 29 | ground | - | - |
+| 30 | `D0` | A0 (54) | PF0 |
+| 31 | `A4` | 26 | PA4 |
+| 32 | `D2` | A2 (56) | PF2 |
+| 33 | `WAIT*` | 46 | PL3 |
+| 34 | `A3` | 25 | PA3 |
+| 35 | `A5` | 27 | PA5 |
+| 36 | `A7` | 29 | PA7 |
+| 37 | ground | - | - |
+| 38 | `A6` | 28 | PA6 |
+| 39 | +5 V on Rev A, D and E; ground on Rev G and the Japanese boards; not connected on an interface's `J2` (section 21) | 17, read only | PH0 |
+| 40 | `A2` | 24 | PA2 |
+
 Note also that the address and data buses are driven with whole-register writes
 (`DDRA`/`DDRC`/`DDRF`), so nothing else may share ports A, C, or F.
 
@@ -282,11 +337,11 @@ its own Timer 2 period and **livelocks**.
 
 ## 10. "No malloc" is already false
 
-`.github/copilot-instructions.md` says to prefer static allocation and avoid dynamic
-allocation. That is good advice for new leaf code, but it is not an accurate description
-of the substrate, and a design that assumes a malloc-free heap will be wrong:
+Static allocation is good advice for new leaf code, but it is not a description of the
+substrate, and a design that assumes a malloc-free heap will be wrong:
 
-- Every screen transition is `new SomeScreen()`, freed by `M1Shield::setScreen`.
+- Every screen transition is `makeScreen<T>()` (`ScreenFactory.h`), a `new` that returns
+  null when the heap is short, freed by `M1Shield::setScreen`.
 - `MenuScreen` allocates a fresh item array, with per-item string copies, every time
   menu items are set.
 - `ContentScreen` allocates for button labels, notifications, and text truncation.
@@ -441,8 +496,8 @@ On the Expansion Interface, reading `0x37E0` **clears the real-time-clock interr
 latch**. The read's rising edge clocks the second flip-flop with D tied low.
 
 The read returns the timer latch on D7 and the floppy controller's interrupt request on
-D6; D5-D0 are not driven. An idle read is therefore `0x3F` and a pending tick `0xBF`, not
-`0x00`/`0x80`.
+D6; D5-D0 are not driven, and read what section 20 says an undriven line reads: the bits of
+the last byte the harness wrote. Judge D7 and D6 alone.
 
 Consequences for test design:
 
@@ -463,8 +518,9 @@ Consequences for test design:
 **immediately**, while `readMemory()` waits `asmWait(3)` (772 ns) at the same point
 (`Model1.cpp:323`). At 16 MHz the read happens within roughly 125 ns of `IN*` going low.
 
-**Correction.** An earlier revision said no screen has ever called `readIO`/`writeIO`. No
-screen calls them *directly*, but the library's `Cassette` class does, on port `0xFF`:
+**Correction.** An earlier revision said no screen has ever called `readIO`/`writeIO`. One
+screen calls `writeIO` directly: hardware detection's quick probe, on port `0xFF` (its read
+is a cycle of its own, below). And the library's `Cassette` class calls both, on port `0xFF`:
 every `Cassette` getter reads the port and every setter writes it. So `VideoMenu` reads
 port `0xFF` each time it opens (the 32/64 column state), `VideoMenu` and `CassetteMenu`
 write it on every toggle, and the song player writes it thousands of times per song. No
@@ -514,8 +570,9 @@ put it back:
 - Memory tests overwrite RAM by design.
 - The boot diagnostic holds the bus for seconds with no DRAM refresh (section 5), so DRAM
   contents decay at every harness power-up even if no test is ever started.
-- Expansion Interface tests clock the drive-select latch, fire printer strobes, and clear
-  RTC interrupts.
+- EI Check clears the clock's interrupt (it reads `37E0`, section 15). The tests designed
+  behind a write - the drive-select latch, the printer strobes - would do more; none is
+  built.
 - `SYS_RES*` is read-only (section 13), so **the harness cannot even reset the machine** to a
   known state afterwards.
 

@@ -131,8 +131,8 @@ logic analyser's capture. All of it has run on the simulated bench
 
 **What does not exist.** Any run-all, any port I/O beyond port `0xFF` (the library's
 `Cassette` class reads and writes it through `Model1::readIO`/`writeIO` for the video and
-cassette menus and the song player; no screen calls those two directly and no other port
-has ever been touched), anything of the Expansion Interface that is behind a write to
+cassette menus and the song player, and hardware detection's quick probe writes it with
+`writeIO` and reads it with a settled cycle of its own; no other port has ever been touched), anything of the Expansion Interface that is behind a write to
 `37E0`-`37FF` - floppy controller, printer, drive selects - or behind a port, any SD card
 use, any CAS or CMD parsing.
 

@@ -78,7 +78,7 @@ Rules:
 
 Holding `TEST*` for a whole block re-introduces the hazard in
 [constraints.md section 2](../constraints.md#2-dram-refresh-margin-is-about-20-percent): the
-harness owns DRAM refresh for the entire hold, with only ~400 us of slack, and the exposure
+harness owns DRAM refresh for the entire hold, with only the slack that section gives, and the exposure
 grows with the number of tests inside the hold. The design swaps a well-quantified risk
 (takeover corruption) for a less-quantified one (refresh-margin violation). Anything inside
 a long hold that blocks interrupts - an SD write, a long SPI transfer - must be measured

@@ -65,7 +65,7 @@ stages of a clock that has stopped cannot be told apart from the connector.
 
 Still open: everything behind a write, and everything behind a port. Note that
 `Model1::readIO`/`writeIO` have only ever been exercised on port `0xFF`, through
-the library's `Cassette` class, so the port-access path needs bring-up verification before
+the library's `Cassette` class and hardware detection's quick probe, so the port-access path needs bring-up verification before
 the RS-232 work depends on it. The video menu's 32/64 read-back is the existing path to
 verify it on first.
 
