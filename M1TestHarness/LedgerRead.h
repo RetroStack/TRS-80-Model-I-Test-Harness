@@ -65,6 +65,9 @@ class Reader {
   virtual void stateEnd() = 0;
 };
 
+static_assert(SwapCheck::CLEARED_MAX >= SUSPECTS_LISTED,
+              "a swap has to be able to clear every suspect the ledger names");
+
 // What readLedger() uses on the way; not for anyone else.
 namespace LedgerReading {
 

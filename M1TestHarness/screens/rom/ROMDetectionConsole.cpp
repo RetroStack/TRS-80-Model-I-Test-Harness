@@ -9,6 +9,7 @@
 #include "../../ProbeEvidence.h"
 #include "../../ScreenFactory.h"
 #include "../../StatusLed.h"
+#include "../../SwapCheck.h"
 #include "../../Texts.h"
 #include "../../globals.h"
 #include "./ROMMenu.h"
@@ -124,6 +125,7 @@ void ROMDetectionConsole::_executeOnce() {
     Probes::Findings findings;
     findings.clear();
     ProbeEvidence::ofRom(checksums, findings);
+    SwapCheck::noteRomAreasLost(Globals.getSwap(), findings);
     Globals.recordEvidence(findings, F("ROM detection"), TestArea::ROM);
   }
 

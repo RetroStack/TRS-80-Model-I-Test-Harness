@@ -424,20 +424,31 @@ void DiagnosisConsole::_executeOnce() {
 }
 
 Screen* DiagnosisConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
+  // The screen first, and what changes only once it is there
+  // (ScreenFactory.h). Its constructor reads nothing and logs nothing.
   if (_entering) {
-    if (action & RIGHT_ANY) {
-      Globals.logger.infoF(F("Swap: entered"));
-      Globals.beginSwap(_offerFrom, _offerWith, _stayed);
+    if (action & BUTTON_MENU) {
       return makeScreen<DiagnosisConsole>();
     }
-    return (action & BUTTON_MENU) ? makeScreen<DiagnosisConsole>() : nullptr;
+    if (action & RIGHT_ANY) {
+      Screen* next = makeScreen<DiagnosisConsole>();
+      if (next != nullptr) {
+        Globals.logger.infoF(F("Swap: entered"));
+        Globals.beginSwap(_offerFrom, _offerWith, _stayed);
+      }
+      return next;
+    }
+    return nullptr;
   }
   if (action & BUTTON_MENU) {
     return makeScreen<MainMenu>();
   }
   if (action & LEFT_ANY) {
-    Globals.clearEvidence();
-    return makeScreen<DiagnosisConsole>();  // the empty ledger
+    Screen* next = makeScreen<DiagnosisConsole>();  // the empty ledger
+    if (next != nullptr) {
+      Globals.clearEvidence();
+    }
+    return next;
   }
   if ((action & BUTTON_SELECT) && _offerFrom != SwapCheck::NO_PART) {
     return makeScreen<DiagnosisConsole>(_offerFrom, _offerWith, _stayed);

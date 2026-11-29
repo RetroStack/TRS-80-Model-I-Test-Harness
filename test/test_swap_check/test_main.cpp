@@ -10,6 +10,7 @@
 
 #include <vector>
 
+#include "LedgerRead.h"
 #include "SwapCheck.h"
 #include "boardsim/FaultCheck.h"
 #include "boardsim/ProbeRun.h"
@@ -422,6 +423,69 @@ void test_a_socket_whose_chip_a_swap_has_shown_good_is_not_offered_again() {
   TEST_ASSERT_EQUAL(z18, SwapCheck::offerFor(REV_G, states, swap, z19));
 }
 
+// The DRAM suite run on less than 16 KB, or ROM Detection on ROMs it does
+// not know, notes no probe. It has run all the same: once its area has
+// recorded, it is not owed again, and the swap is judged.
+void test_a_test_that_ran_and_noted_nothing_is_not_owed_again() {
+  const uint8_t ran[] = {dramBit(3)};
+  const uint8_t failed[] = {dramBit(3)};
+  const Swap swap = begun(evidenceOf(ran, 1, failed, 1), DRAM_SUITE);
+  Evidence since = evidenceOf(ran, 1, nullptr, 0);  // hardware detection passes the bit
+  TEST_ASSERT_EQUAL((uint8_t)TestArea::DRAM, SwapCheck::runAgain(swap, since, QUICK));
+  const uint8_t all = (uint8_t)(QUICK | DRAM_SUITE);
+  TEST_ASSERT_EQUAL(SwapCheck::NO_AREA, SwapCheck::runAgain(swap, since, all));
+  TEST_ASSERT_EQUAL((int)Outcome::GONE, (int)SwapCheck::outcomeOf(swap, since, all, false));
+}
+
+// ROMs the table knew before a swap and that read as no known set after
+// it: ROM Detection notes nothing for ROMs it does not know, but these it
+// knew. Their areas fail, and the swap is not taken for "nothing fails".
+void test_roms_that_no_longer_read_after_a_swap_fail() {
+  const uint8_t rom[] = {Probes::id(Probes::ROM_AREA, 0), Probes::id(Probes::ROM_AREA, 1),
+                         Probes::id(Probes::ROM_AREA, 2), dramBit(3)};
+  const uint8_t failed[] = {dramBit(3)};
+  const Swap swap = begun(evidenceOf(rom, 4, failed, 1), DETECTION);
+
+  Probes::Findings findings;
+  findings.clear();  // what ROM Detection noted: nothing
+  SwapCheck::noteRomAreasLost(swap, findings);
+  for (uint8_t area = 0; area < 3; area++) {
+    TEST_ASSERT_TRUE(findings.failed.has(Probes::id(Probes::ROM_AREA, area)));
+  }
+  Evidence since = evidenceOf(rom + 3, 1, nullptr, 0);  // bit 3 passes now
+  since.record(findings);
+  TEST_ASSERT_TRUE(Outcome::GONE != SwapCheck::outcomeOf(swap, since, QUICK, false));
+
+  // ROMs that read as a set it knows are noted as such and left alone.
+  Probes::Findings known;
+  known.clear();
+  known.note(Probes::id(Probes::ROM_AREA, 0), true);
+  SwapCheck::noteRomAreasLost(swap, known);
+  TEST_ASSERT_FALSE(known.ran.has(Probes::id(Probes::ROM_AREA, 1)));
+  // Without a swap nothing is added: unknown ROMs are not faulty ones.
+  Swap none;
+  none.clear();
+  Probes::Findings unknown;
+  unknown.clear();
+  SwapCheck::noteRomAreasLost(none, unknown);
+  TEST_ASSERT_FALSE(unknown.ran.has(Probes::id(Probes::ROM_AREA, 0)));
+}
+
+// Every suspect the ledger names can have its chip shown good in turn:
+// none is offered again, not even a fifth.
+void test_every_listed_socket_shown_good_stays_cleared() {
+  Evidence empty;
+  empty.clear();
+  Swap swap;
+  swap.clear();
+  for (uint8_t socket = 1; socket <= Ledger::SUSPECTS_LISTED + 1; socket++) {
+    swap.begin(socket, 200, empty, 0, socket > 1);
+  }
+  for (uint8_t socket = 1; socket <= Ledger::SUSPECTS_LISTED; socket++) {
+    TEST_ASSERT_TRUE_MESSAGE(swap.isCleared(socket), "a socket shown good is offered again");
+  }
+}
+
 void test_a_swap_keeps_what_had_run_and_what_had_failed() {
   const uint8_t ran[] = {dramBit(2), dramBit(3)};
   const uint8_t failed[] = {dramBit(3)};
@@ -590,6 +654,9 @@ int main(int, char**) {
   RUN_TEST(test_no_second_swap_while_the_first_is_judged);
   RUN_TEST(test_a_socket_whose_chip_a_swap_has_shown_good_is_not_offered_again);
   RUN_TEST(test_a_swap_keeps_what_had_run_and_what_had_failed);
+  RUN_TEST(test_a_test_that_ran_and_noted_nothing_is_not_owed_again);
+  RUN_TEST(test_roms_that_no_longer_read_after_a_swap_fail);
+  RUN_TEST(test_every_listed_socket_shown_good_stays_cleared);
   RUN_TEST(test_a_ram_chip_with_its_output_stuck_from_the_offer_to_the_verdict);
   RUN_TEST(test_whatever_pin_of_a_chip_is_at_fault_a_fault_that_moves_is_never_called_the_same);
   RUN_TEST(test_while_every_bit_fails_no_ram_chip_has_anybody_to_swap_with);

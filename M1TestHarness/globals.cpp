@@ -179,11 +179,14 @@ void GlobalsClass::recordEvidence(const Probes::Findings& findings, const __Flas
     ran = (uint8_t)(ran + (findings.ran.has(probe) ? 1 : 0));
     failed = (uint8_t)(failed + (findings.failed.has(probe) ? 1 : 0));
   }
+  // The test has run, whether or not it noted a probe - ROM Detection on
+  // ROMs it does not know, a DRAM suite on less than 16 KB: a swap waits for
+  // it no longer.
+  _areasRecorded = (uint8_t)(_areasRecorded | SwapCheck::bitOf(area));
   if (ran == 0) {
     return;
   }
   _evidence.record(findings);
-  _areasRecorded = (uint8_t)(_areasRecorded | SwapCheck::bitOf(area));
   if (failed != 0) {
     _areasFailed = (uint8_t)(_areasFailed | SwapCheck::bitOf(area));
   }
@@ -223,6 +226,9 @@ void GlobalsClass::clearEvidence() {
   // everything forgets them too. A swap keeps them (beginSwap()): it is the
   // same machine, and the tests that ran are what it is judged by.
   memset(_lastOutcome, 0, sizeof(_lastOutcome));
+  // Nor is the start of the ROM, by which a takeover is judged, known any
+  // more: another machine, or one that has been repaired.
+  busCanaryKnown.valid = false;
 }
 
 const SwapCheck::Swap& GlobalsClass::getSwap() const {
@@ -278,9 +284,6 @@ void GlobalsClass::setTarget(Target::Kind target) {
   logger.infoF(F("Config: target %S -> %S"), getTargetString(), getTargetString(target));
   _target = target;
   clearEvidence();  // what was found out was found out about something else
-  // Nor is the start of the ROM, by which a takeover is judged, the one of
-  // the machine that was there before.
-  busCanaryKnown.valid = false;
 }
 
 const __FlashStringHelper* GlobalsClass::getTargetString(Target::Kind target) const {

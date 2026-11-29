@@ -176,12 +176,19 @@ Screen* TargetConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t of
     return nullptr;
   }
   if (action & BUTTON_ANY) {
-    Globals.setTarget(_choice);
     // Where the bus must not be taken, the bus check is not the next step.
+    // The screen first, and the target set once it is there
+    // (ScreenFactory.h); neither constructor reads it.
+    Screen* next = nullptr;
     if (_launchedFromMenu || _choice == Target::Kind::PASS_THROUGH) {
-      return makeScreen<MainMenu>();
+      next = makeScreen<MainMenu>();
+    } else {
+      next = makeScreen<DiagnosticConsole>();
     }
-    return makeScreen<DiagnosticConsole>();
+    if (next != nullptr) {
+      Globals.setTarget(_choice);
+    }
+    return next;
   }
   return nullptr;
 }

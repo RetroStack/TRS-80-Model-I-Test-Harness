@@ -43,7 +43,9 @@ namespace SwapCheck {
 
 const uint8_t NO_PART = 0xFF;
 const uint8_t NO_AREA = 0xFF;
-const uint8_t CLEARED_MAX = 4;
+// As many as the ledger names suspects (LedgerRead.h asserts it): each of
+// them can have its chip shown good in turn.
+const uint8_t CLEARED_MAX = 12;
 const uint8_t VALUE_SIZE = 20;  // as the ledger reads a part's value
 
 // ---------------------------------------------------------------------------
@@ -223,6 +225,29 @@ enum class Outcome : uint8_t {
   GONE,      // nothing fails any more
   UNCLEAR    // something else fails, and the partner's socket does not explain it
 };
+
+// ROM Detection after a swap: ROMs the table knew before it and that read
+// as no set it knows now. For ROMs it does not know nothing is noted
+// (ProbeEvidence::ofRom) - unknown is not faulty - but these it knew: the
+// areas that had been judged fail, and the swap is judged by them. Nothing
+// is added while no swap is pending, or when any area was noted.
+inline void noteRomAreasLost(const Swap& swap, Probes::Findings& findings) {
+  const uint8_t areas = 3;  // ProbeEvidence::ROM_AREAS
+  if (!swap.pending) {
+    return;
+  }
+  for (uint8_t area = 0; area < areas; area++) {
+    if (findings.ran.has(Probes::id(Probes::ROM_AREA, area))) {
+      return;
+    }
+  }
+  for (uint8_t area = 0; area < areas; area++) {
+    const uint8_t probe = Probes::id(Probes::ROM_AREA, area);
+    if (swap.ranBefore.has(probe)) {
+      findings.note(probe, false);
+    }
+  }
+}
 
 // What the swap has shown. `partnerSuspect`: the socket the suspect's chip
 // went into is a suspect by the evidence since.
