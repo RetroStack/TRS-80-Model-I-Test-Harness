@@ -499,7 +499,8 @@ Needs the Model I's cassette cable connected to the shield.
 - **Char Gen** - character generator A or B, on machines that have two. It cannot be read
   back: the value is what the harness wrote last.
 - **Lowercase Mod** - whether the machine has the lower-case modification. HW Detection
-  sets it; this is for when it could not.
+  sets it; this is for when it could not. The parts ledger has no place for the chip it adds:
+  its bit (video bit 6) is tested by VRAM Tests and left out of the ledger.
 - **Test Screens** - fills the Model I's screen with a pattern: all characters, a frame,
   white, black, all `@`. The harness says what the monitor should show; you compare. This
   is the only way to check the character generator and the video output, which the harness

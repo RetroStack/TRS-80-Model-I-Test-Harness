@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <M1Shield.h>
 
+#include "../../BoardRevision.h"
 #include "../../Buttons.h"
 #include "../../ConsoleStyle.h"
 #include "../../CountOf.h"
@@ -412,6 +413,13 @@ void DiagnosisConsole::_executeOnce() {
 
   println();
   setInk(*this, Ink::TEXT);
+  // The lower-case chip is not in the tables, which are made for a stock
+  // board: its bit is not handed to them (ProbeEvidence::keepForBoard).
+  if (page.hasTable && Globals.getHasLowerCaseMod() &&
+      familyOf(Globals.getBoardRevision()) == BoardFamily::US) {
+    printWrapped(*this, F("The lower-case chip (video bit 6) is not in the table: test it "
+                          "with VRAM Tests."));
+  }
   printWrapped(*this, F("Tested good means: not stuck, open or missing, at the harness's "
                         "speed. A slow or a warm-only fault passes."));
   // The smallest panels have no footer to say so.

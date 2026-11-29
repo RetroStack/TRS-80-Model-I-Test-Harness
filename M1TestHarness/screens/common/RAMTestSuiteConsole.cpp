@@ -495,6 +495,7 @@ void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLeng
                                  (uint8_t)(firstBank + bank), _testedBits, wrong, whole, findings);
       }
     }
+    ProbeEvidence::keepForBoard(Globals.getBoardRevision(), Globals.getHasLowerCaseMod(), findings);
     Globals.recordEvidence(findings,
                            _area == TestArea::EI_RAM ? F("EI RAM test")
                            : isDram                  ? F("DRAM test")

@@ -9,6 +9,7 @@
 #include "../ConsoleStyle.h"
 #include "../Detection.h"
 #include "../EdgePin39.h"
+#include "../ProbeEvidence.h"
 #include "../Probes.h"
 #include "../ScreenFactory.h"
 #include "../SeenWorking.h"
@@ -219,7 +220,8 @@ void HardwareDetectionConsole::_runQuickProbes() {
   Probes::Findings findings;
   findings.clear();
   Probes::probeDecoding(io, findings);
-  Probes::probeVideoRam(io, Globals.getHasLowerCaseMod(), findings);
+  Probes::probeVideoRam(
+      io, storesVideoBit6(Globals.getBoardRevision(), Globals.getHasLowerCaseMod()), findings);
   // A bank is 16K. A machine with less - 4K, of other chips, with fewer
   // address lines - is not what the probe was made for and is left out;
   // with none found, the first bank is asked all the same, and says why.
@@ -234,6 +236,8 @@ void HardwareDetectionConsole::_runQuickProbes() {
   }
   Probes::probeModePort(io, findings);
   Probes::probeKeyboardAtRest(io, findings);
+  // Counted, shown and kept as far as they hold for this board.
+  ProbeEvidence::keepForBoard(Globals.getBoardRevision(), Globals.getHasLowerCaseMod(), findings);
 
   _romDrives = !findings.failed.has(Probes::id(Probes::ROM_DRIVEN));
   for (uint8_t probe = 0; probe < Probes::COUNT; probe++) {

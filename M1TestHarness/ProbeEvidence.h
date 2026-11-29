@@ -12,6 +12,7 @@
 
 #include <stdint.h>
 
+#include "./BoardRevision.h"
 #include "./FlashData.h"
 #include "./Probes.h"
 
@@ -175,6 +176,34 @@ inline void ofRom(const uint16_t* sums, Probes::Findings& findings) {
     if (judged) {
       findings.note(Probes::id(Probes::ROM_AREA, area), matched);
     }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// What a table of parts can take on this board
+// ---------------------------------------------------------------------------
+
+inline void forget(Probes::Findings& findings, uint8_t probe) {
+  const uint8_t mask = (uint8_t)~(1 << (probe & 7));
+  findings.ran.bits[probe >> 3] = (uint8_t)(findings.ran.bits[probe >> 3] & mask);
+  findings.failed.bits[probe >> 3] = (uint8_t)(findings.failed.bits[probe >> 3] & mask);
+}
+
+// The probes were made on the US boards, and two of their facts are not
+// facts of every board. What a test found is handed to the ledger without
+// them where they do not hold:
+//  - Nothing answers at 3000-37DF (GAP_3000). On a Japanese board ROM
+//    socket D is at 3000.
+//  - Bit 6 of video RAM is made by a gate from bits 5 and 7, and the tables
+//    are computed so. With the lower-case modification it is a chip that no
+//    table has, and a bad one would put the gate under suspicion. (A
+//    Japanese board stores the bit too, but has no table: its failures are
+//    listed as they are.)
+inline void keepForBoard(BoardRevision revision, bool hasLowerCaseMod, Probes::Findings& findings) {
+  if (familyOf(revision) == BoardFamily::JAPANESE) {
+    forget(findings, Probes::id(Probes::GAP_3000));
+  } else if (hasLowerCaseMod) {
+    forget(findings, Probes::id(Probes::VIDEO_BIT, 6));
   }
 }
 

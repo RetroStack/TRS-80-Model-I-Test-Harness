@@ -305,6 +305,56 @@ void test_any_sign_of_an_interface_ends_the_silence() {
   TEST_ASSERT_TRUE(silent(findings));
 }
 
+// ---------------------------------------------------------------------------
+// What a table can take on this board
+// ---------------------------------------------------------------------------
+
+namespace {
+
+Probes::Findings quickProbes() {
+  Probes::Findings findings;
+  findings.clear();
+  findings.note(Probes::id(Probes::GAP_3000), false);
+  for (uint8_t bit = 0; bit < 8; bit++) {
+    findings.note(Probes::id(Probes::VIDEO_BIT, bit), bit != 6);
+  }
+  return findings;
+}
+
+}  // namespace
+
+// ROM socket D of a Japanese board is at 3000: something answering there is
+// not a fault, and the gap is not noted.
+void test_the_gap_at_3000_is_not_noted_on_a_japanese_board() {
+  Probes::Findings findings = quickProbes();
+  ProbeEvidence::keepForBoard(BoardRevision::REV_TEC_10, false, findings);
+  TEST_ASSERT_FALSE(findings.ran.has(Probes::id(Probes::GAP_3000)));
+  TEST_ASSERT_FALSE(findings.failed.has(Probes::id(Probes::GAP_3000)));
+  // Bit 6 is memory there and no table says otherwise: kept.
+  TEST_ASSERT_TRUE(findings.failed.has(Probes::id(Probes::VIDEO_BIT, 6)));
+
+  Probes::Findings us = quickProbes();
+  ProbeEvidence::keepForBoard(BoardRevision::REV_G, false, us);
+  TEST_ASSERT_TRUE(us.failed.has(Probes::id(Probes::GAP_3000)));
+}
+
+// The tables are made with bit 6 made by a gate. With the lower-case
+// modification it is a chip no table has, and the gate would be suspected
+// for it: the bit is not handed on, and nothing else is touched.
+void test_the_lower_case_chip_bit_is_not_judged_by_a_stock_table() {
+  Probes::Findings findings = quickProbes();
+  ProbeEvidence::keepForBoard(BoardRevision::REV_G, true, findings);
+  TEST_ASSERT_FALSE(findings.ran.has(Probes::id(Probes::VIDEO_BIT, 6)));
+  TEST_ASSERT_FALSE(findings.failed.has(Probes::id(Probes::VIDEO_BIT, 6)));
+  TEST_ASSERT_TRUE(findings.ran.has(Probes::id(Probes::VIDEO_BIT, 5)));
+  TEST_ASSERT_TRUE(findings.ran.has(Probes::id(Probes::VIDEO_BIT, 7)));
+  TEST_ASSERT_TRUE(findings.failed.has(Probes::id(Probes::GAP_3000)));
+
+  Probes::Findings stock = quickProbes();
+  ProbeEvidence::keepForBoard(BoardRevision::REV_G, false, stock);
+  TEST_ASSERT_TRUE(stock.failed.has(Probes::id(Probes::VIDEO_BIT, 6)));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_a_clean_bus_check_passes_every_line_it_judges);
@@ -325,5 +375,7 @@ int main(int, char**) {
   RUN_TEST(test_an_interface_that_gives_no_sign_of_itself_is_silent);
   RUN_TEST(test_an_interface_that_was_not_asked_is_not_silent);
   RUN_TEST(test_any_sign_of_an_interface_ends_the_silence);
+  RUN_TEST(test_the_gap_at_3000_is_not_noted_on_a_japanese_board);
+  RUN_TEST(test_the_lower_case_chip_bit_is_not_judged_by_a_stock_table);
   return UNITY_END();
 }

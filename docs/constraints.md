@@ -584,6 +584,12 @@ such a bus is a bit that changes with time, two cells that return two different 
 a line that reads the same against both pull-up states. The Expansion Interface checks are
 built on that (`EiChecks.h`).
 
+All of this is a fact of the US boards. A Japanese board's 4.7k pack pulls an undriven line
+to 1 against both pull-up states, and its ROM socket D sits at `3000`, which the quick probe
+`GAP_3000` expects to be silent. Hardware detection therefore does not note that probe on a
+Japanese board (`ProbeEvidence::keepForBoard`); how "driven" reads there has not been
+measured.
+
 ## 21. Edge connector pin 39 is not the same on every board
 
 Expansion edge connector pin 39 is **+5 V on Rev A, D and E** and **ground on Rev G and the
