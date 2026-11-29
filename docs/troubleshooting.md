@@ -109,7 +109,7 @@ Two questions come before any of the tables:
 | A different result every run | Bus takeovers that go wrong | Run it several times. A fault that is real shows every time, in the same bit |
 | "Bus not available" | `TEST*` already reads LOW - the line is stuck, or something else holds it - or does not go LOW when driven | Bus Check says which |
 | "No bus: EI outward" | Target is set to "EI outward": the harness does not drive the bus there | Main menu > Target, once the cable is on the Model I's own connector |
-| "ERROR: DRAM size is not set" | Detection was skipped or found nothing, and no size was chosen | DRAM, DRAM Size, or run HW Detection |
+| "DRAM size is not set" | Detection was skipped or found nothing, and no size was chosen | DRAM, DRAM Size, or run HW Detection |
 | RESULT ABORTED | MENU was held during the run | A stopped run has no verdict |
 
 ## Video and keyboard

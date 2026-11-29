@@ -667,8 +667,9 @@ void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLeng
     }
     if (everyBitWrong) {
       // Eight chips do not fail together. What they share does.
-      printWrapped(*this, F("Every bit has errors: is the Model I on, the connector seated? Then "
-                            "the address lines, RAS*, CAS* and MUX."));
+      printWrapped(*this, F("Every bit has errors."));
+      printWrapped(*this, Text::isModelIOn());
+      printWrapped(*this, F("Then the address lines, RAS*, CAS* and MUX."));
     } else {
       printWrapped(*this, F("Check the ICs with a count above."));
     }

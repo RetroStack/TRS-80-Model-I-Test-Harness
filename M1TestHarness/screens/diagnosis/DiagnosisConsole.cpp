@@ -88,8 +88,9 @@ class DiagnosisConsole::Page : public Ledger::Reader {
 
   void nothingAnswers() override {
     setInk(_console, Ink::WARN);
-    printWrapped(_console, F("Nothing answers. Is the Model I on, and the cable seated? If it "
-                             "is, read on."));
+    printWrapped(_console, F("Nothing answers."));
+    printWrapped(_console, Text::isModelIOn());
+    printWrapped(_console, F("If it is, read on."));
   }
 
   void answeredSince() override {

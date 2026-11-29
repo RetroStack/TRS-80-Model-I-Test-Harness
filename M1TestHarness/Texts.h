@@ -36,6 +36,11 @@ const __FlashStringHelper* notKeptForDiagnosis();
 // "Diagnosis in the main menu names the parts." Under a failure that the
 // ledger has kept.
 const __FlashStringHelper* diagnosisNamesParts();
+// "Is the Model I on, and the connector seated?" The cheapest cause, named
+// first (conventions 2.5), as a sentence of its own after what was measured.
+const __FlashStringHelper* isModelIOn();
+// "DRAM size is not set. Set DRAM > DRAM Size, or run HW Detection."
+const __FlashStringHelper* dramSizeNotSet();
 
 // PASS, FAIL or INCONCLUSIVE.
 const __FlashStringHelper* outcomeWord(TestOutcome outcome);

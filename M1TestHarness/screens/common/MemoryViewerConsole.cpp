@@ -157,8 +157,7 @@ void MemoryViewerConsole::_showPage() {
   if (end <= start) {
     // Only DRAM can be empty: its size has not been set or detected yet.
     setInk(*this, Ink::WARN);
-    println(F("DRAM size is not set."));
-    println(F("Set it in DRAM menu."));
+    printWrapped(*this, Text::dramSizeNotSet());
     setInk(*this, Ink::TEXT);
     printWrapped(*this, Text::pressMenuForBack());
     return;

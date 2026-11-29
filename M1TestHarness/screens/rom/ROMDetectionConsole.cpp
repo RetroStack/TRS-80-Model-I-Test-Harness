@@ -96,8 +96,9 @@ void ROMDetectionConsole::_executeOnce() {
     setInk(*this, Ink::FAIL);
     println(F("no ROM answers"));
     setInk(*this, Ink::TEXT);
-    printWrapped(*this, F("Every address reads the same value. Is the Model I on, and the "
-                          "connector seated? Then run this again."));
+    printWrapped(*this, F("Every address reads the same value."));
+    printWrapped(*this, Text::isModelIOn());
+    printWrapped(*this, F("Then run this again."));
   } else {
     outcome = TestOutcome::INCONCLUSIVE;
     setInk(*this, Ink::WARN);

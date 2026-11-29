@@ -181,7 +181,7 @@ void LogReader::counts(const uint8_t* byState) {
 }
 
 void LogReader::nothingAnswers() {
-  Globals.logger.warnF(F("Ledger: nothing answers - is the Model I on, the cable seated?"));
+  Globals.logger.warnF(F("Ledger: nothing answers - is the Model I on, the connector seated?"));
 }
 
 void LogReader::answeredSince() {

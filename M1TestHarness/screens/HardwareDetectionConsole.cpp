@@ -377,8 +377,13 @@ void HardwareDetectionConsole::_displayResults(bool complete) {
   print(F("Board Rev: "));
   setInk(*this, Ink::VALUE);
   print(Globals.getBoardRevisionString());
-  println(Globals.getBoardRevision() == BoardRevision::UNKNOWN ? F(" (set in main menu)")
-                                                               : F(" (manual)"));
+  if (Globals.getBoardRevision() == BoardRevision::UNKNOWN) {
+    println();
+    setInk(*this, Ink::TEXT);
+    printWrapped(*this, F("Set Board Rev in the main menu."), 2);
+  } else {
+    println(F(" (manual)"));
+  }
   // What it looks like from here: a hint, with its other explanations in
   // the guide. No line when nothing is ruled out.
   if (_probed && RevisionHints::narrows(_fittingBoards)) {

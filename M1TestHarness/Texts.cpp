@@ -29,6 +29,14 @@ const __FlashStringHelper* pressMenuForBack() {
   return F("Press MENU to go back.");
 }
 
+const __FlashStringHelper* isModelIOn() {
+  return F("Is the Model I on, and the connector seated?");
+}
+
+const __FlashStringHelper* dramSizeNotSet() {
+  return F("DRAM size is not set. Set DRAM > DRAM Size, or run HW Detection.");
+}
+
 const __FlashStringHelper* diagnosisNamesParts() {
   return F("Diagnosis in the main menu names the parts.");
 }

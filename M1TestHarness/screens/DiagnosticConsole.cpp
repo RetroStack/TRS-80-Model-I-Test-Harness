@@ -46,10 +46,10 @@ static_assert(TEST_ACTIVE_SAMPLES == 180, "nine in ten of the confirmation sampl
 
 // How long the reset-button test waits at each of its three steps: for a
 // button that is already down to be let go, for the press, and for the
-// release. The texts of this file that name the time say "5 seconds" and
-// "5 s"; change them together with this value.
+// release. The texts of this file that name the time say "5 s"; change them
+// together with this value.
 constexpr unsigned long RESET_WAIT_MS = 5000;
-static_assert(RESET_WAIT_MS == 5000, "the reset-button texts say 5 seconds");
+static_assert(RESET_WAIT_MS == 5000, "the reset-button texts say 5 s");
 
 // How long a line is driven for one sample of the stuck-low test. A healthy
 // line follows the pin within nanoseconds; this is generous.
@@ -538,8 +538,7 @@ static ResetButtonTestResult verifyResetButton(ConsoleScreen& console) {
     if (!waitForSysRes(HIGH, RESET_WAIT_MS, 100)) {
       // Signal stuck low after 5 seconds - this is the failure case
       setInk(console, Ink::FAIL);
-      printWrapped(console, F("ERROR: SYS_RES* stayed LOW for 5 seconds. RESET is held, or its "
-                              "switch or line is stuck."));
+      printWrapped(console, F("SYS_RES* stuck LOW."));
       result.outcome = TestOutcome::FAIL;
       return result;
     }
@@ -564,13 +563,13 @@ static ResetButtonTestResult verifyResetButton(ConsoleScreen& console) {
   if (!pressed) {
     setInk(console, Ink::WARN);
     console.println();
-    printWrapped(console, F("No press of RESET within 5 seconds."));
+    printWrapped(console, F("RESET: timeout."));
     // Timed out: the outcome stays INCONCLUSIVE - not a hardware issue.
     return result;
   }
 
   setInk(console, Ink::PASS);
-  console.print(F("Reset button detected!"));
+  console.print(F("RESET pressed."));
   console.println();
 
   // Wait a moment to confirm the signal stays low
@@ -593,7 +592,7 @@ static ResetButtonTestResult verifyResetButton(ConsoleScreen& console) {
     // never released. That is a stuck button or a stuck signal - a real
     // hardware issue, not the "operator did nothing" case.
     setInk(console, Ink::FAIL);
-    printWrapped(console, F("ERROR: RESET was not released within 5 seconds."));
+    printWrapped(console, F("RESET not released."));
     result.outcome = TestOutcome::FAIL;
   }
 
@@ -902,7 +901,7 @@ void DiagnosticConsole::_run() {
   cls();
   setTextSize(1);
   setInk(*this, Ink::TEXT);
-  println(F("Running bus verification..."));
+  println(F("Running Bus Check..."));
   printWrapped(*this, F("Then: press RESET on the Model I when asked to."));
   println();
 
@@ -1091,7 +1090,7 @@ void DiagnosticConsole::_listenForModel1() {
 
 bool DiagnosticConsole::_checkTestInactive() {
   setInk(*this, Ink::STEP);
-  print(F("Checking TEST signal state..."));
+  print(F("Checking TEST*..."));
 
   // First, check if TEST signal is already active (it shouldn't be). The
   // line's pull-up is on the main board; without one the Mega's own stands
@@ -1121,7 +1120,7 @@ bool DiagnosticConsole::_checkTestInactive() {
       printWrapped(*this, F("The Model I runs, so its own TEST* is not LOW: the harness's pin "
                             "does not reach it. Check TEST* on the cable and the shield."));
     } else {
-      printWrapped(*this, F("Is the Model I on and the connector seated?"));
+      printWrapped(*this, Text::isModelIOn());
       println(F("Other causes:"));
       printWrapped(*this, F("- Expansion device holds TEST*"));
       printWrapped(*this, F("- TEST* shorted to GND"));
@@ -1129,7 +1128,7 @@ bool DiagnosticConsole::_checkTestInactive() {
     _abortBusTests(false, lowSamples);  // the pin was never driven
     return false;
   }
-  println(F(" OK (inactive)"));
+  println(F(" OK (HIGH)"));
   setProgressValue(2);
   return true;
 }
@@ -1138,7 +1137,7 @@ bool DiagnosticConsole::_checkTestInactive() {
 // run has been aborted. On true the harness holds the bus.
 bool DiagnosticConsole::_activateTest() {
   setInk(*this, Ink::STEP);
-  print(F("Activating TEST signal..."));
+  print(F("Taking the bus (TEST* LOW)..."));
   Model1LowLevel::configWriteTEST(OUTPUT);
   Model1LowLevel::writeTEST(LOW);  // Activate TEST signal (active low - BUSREQ)
   delay(BusChecks::SETTLE_DELAY);
@@ -1300,8 +1299,8 @@ void DiagnosticConsole::_printResults(const Results& results) {
   _printSectionTitle(F("Data Bus Results:"));
   if (results.data.any()) {
     setInk(*this, Ink::FAIL);
-    _printLineList(F("  Stuck HIGH bits: "), results.data.stuckHigh, 8, LineList::dataLineName);
-    _printLineList(F("  Stuck LOW bits: "), results.data.stuckLow, 8, LineList::dataLineName);
+    _printLineList(F("  Stuck HIGH: "), results.data.stuckHigh, 8, LineList::dataLineName);
+    _printLineList(F("  Stuck LOW: "), results.data.stuckLow, 8, LineList::dataLineName);
   } else {
     _printPass();
   }
@@ -1309,10 +1308,8 @@ void DiagnosticConsole::_printResults(const Results& results) {
   _printSectionTitle(F("Address Bus Results:"));
   if (results.address.any()) {
     setInk(*this, Ink::FAIL);
-    _printLineList(F("  Stuck HIGH bits: "), results.address.stuckHigh, 16,
-                   LineList::addressLineName);
-    _printLineList(F("  Stuck LOW bits: "), results.address.stuckLow, 16,
-                   LineList::addressLineName);
+    _printLineList(F("  Stuck HIGH: "), results.address.stuckHigh, 16, LineList::addressLineName);
+    _printLineList(F("  Stuck LOW: "), results.address.stuckLow, 16, LineList::addressLineName);
   } else {
     _printPass();
   }
@@ -1320,10 +1317,10 @@ void DiagnosticConsole::_printResults(const Results& results) {
   _printSectionTitle(F("Control Bus Results:"));
   if (results.control.lines.any()) {
     setInk(*this, Ink::FAIL);
-    _printLineList(F("  Stuck LOW signals: "), results.control.lines.stuckLow, ControlLines::COUNT,
+    _printLineList(F("  Stuck HIGH: "), results.control.lines.stuckHigh, ControlLines::COUNT,
                    BusChecks::controlLineName);
-    _printLineList(F("  Stuck HIGH signals: "), results.control.lines.stuckHigh,
-                   ControlLines::COUNT, BusChecks::controlLineName);
+    _printLineList(F("  Stuck LOW: "), results.control.lines.stuckLow, ControlLines::COUNT,
+                   BusChecks::controlLineName);
     // Not part of the failure, but worth knowing next to it.
     setInk(*this, Ink::WARN);
     if (results.control.intLow) {
@@ -1415,10 +1412,9 @@ void DiagnosticConsole::_printResults(const Results& results) {
     setInk(*this, Ink::WARN);
     println(F("  INCONCLUSIVE (floating)"));
     setInk(*this, Ink::TEXT);
-    printWrapped(*this,
-                 F("TEST* read both HIGH and LOW once it was let go: nothing pulls it up. Is "
-                   "the Model I on and the connector seated?"),
+    printWrapped(*this, F("TEST* read both HIGH and LOW once it was let go: nothing pulls it up."),
                  2);
+    printWrapped(*this, Text::isModelIOn(), 2);
   } else {
     _printPass();
   }
@@ -1439,13 +1435,16 @@ void DiagnosticConsole::_printResults(const Results& results) {
     setInk(*this, Ink::FAIL);
     println(F("  FAIL (SYS_RES* LOW)"));
     setInk(*this, Ink::TEXT);
-    printWrapped(*this, F("SYS_RES* was LOW before the prompt and stayed LOW 5 s."), 2);
+    printWrapped(*this,
+                 F("SYS_RES* stayed LOW for 5 s from before the prompt: RESET is held, or its "
+                   "switch or line is stuck."),
+                 2);
   } else if (results.reset.outcome == TestOutcome::INCONCLUSIVE) {
     // Inconclusive: timeout, but not a hardware issue
     setInk(*this, Ink::WARN);
     println(F("  INCONCLUSIVE (timeout)"));
     setInk(*this, Ink::TEXT);
-    printWrapped(*this, F("RESET was not pressed within 5 seconds."), 2);
+    printWrapped(*this, F("RESET was not pressed within 5 s."), 2);
   } else {
     // Test completed successfully
     _printPass();

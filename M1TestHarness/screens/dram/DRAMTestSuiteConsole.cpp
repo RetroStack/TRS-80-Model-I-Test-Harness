@@ -88,8 +88,7 @@ void DRAMTestSuiteConsole::_executeOnce() {
   // Validate DRAM size
   if (dramSizeKB == 0) {
     setInk(*this, Ink::FAIL);
-    printWrapped(*this,
-                 F("ERROR: DRAM size is not set. Set DRAM > DRAM Size, or run HW Detection."));
+    printWrapped(*this, Text::dramSizeNotSet());
     Globals.logger.errF(F("DRAM: RESULT SKIPPED DRAM size is not set"));
     setInk(*this, Ink::TEXT);
     printWrapped(*this, Text::pressMenuForBack());
