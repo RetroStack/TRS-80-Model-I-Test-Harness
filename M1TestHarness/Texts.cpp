@@ -29,6 +29,10 @@ const __FlashStringHelper* pressMenuForBack() {
   return F("Press MENU to go back.");
 }
 
+const __FlashStringHelper* notKeptForDiagnosis() {
+  return F("Not kept for Diagnosis: Target is not one with this board.");
+}
+
 namespace {
 
 // By TestOutcome. A table, not a switch: the compiler would turn a switch

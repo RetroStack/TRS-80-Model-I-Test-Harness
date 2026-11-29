@@ -171,8 +171,22 @@ uint8_t GlobalsClass::getAreasRecorded() const {
   return _areasRecorded;
 }
 
-void GlobalsClass::recordEvidence(const Probes::Findings& findings, const __FlashStringHelper* from,
+bool GlobalsClass::keepsEvidenceOf(TestArea area) const {
+  if (area == TestArea::BUS_CHECK) {
+    return true;
+  }
+  if (area == TestArea::EI_CHECK || area == TestArea::EI_RAM) {
+    return Target::hasExpansionInterface(_target);
+  }
+  return Target::hasModelI(_target) || _target == Target::Kind::UNKNOWN;
+}
+
+bool GlobalsClass::recordEvidence(const Probes::Findings& findings, const __FlashStringHelper* from,
                                   TestArea area) {
+  if (!keepsEvidenceOf(area)) {
+    logger.warnF(F("Ledger: %S not kept, the target is %S"), from, getTargetString());
+    return false;
+  }
   uint8_t ran = 0;
   uint8_t failed = 0;
   for (uint8_t probe = 0; probe < Probes::COUNT; probe++) {
@@ -184,13 +198,14 @@ void GlobalsClass::recordEvidence(const Probes::Findings& findings, const __Flas
   // it no longer.
   _areasRecorded = (uint8_t)(_areasRecorded | SwapCheck::bitOf(area));
   if (ran == 0) {
-    return;
+    return true;
   }
   _evidence.record(findings);
   if (failed != 0) {
     _areasFailed = (uint8_t)(_areasFailed | SwapCheck::bitOf(area));
   }
   logger.infoF(F("Ledger: %S, %u probes, %u failed"), from, ran, failed);
+  return true;
 }
 
 void GlobalsClass::noteMachineRan(const __FlashStringHelper* how) {

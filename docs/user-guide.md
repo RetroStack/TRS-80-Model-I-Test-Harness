@@ -589,7 +589,10 @@ When nothing answers at all, the interface is not there or has no power, and the
 says so.
 
 What it finds goes to [Diagnosis](#diagnosis) - unless Target says there is no Expansion
-Interface: then it is shown and not kept.
+Interface: then it is shown and not kept, and the screen says so. The same holds for every
+test: what HW Detection, ROM Detection and the DRAM and VRAM tests find is kept only when
+Target has a Model I (or is not set), what EI Check and EI RAM find only when it has an
+interface. The bus check is always kept.
 
 ### EI RAM
 

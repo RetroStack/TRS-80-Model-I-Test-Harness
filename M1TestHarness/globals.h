@@ -118,9 +118,17 @@ class GlobalsClass {
   // revision does not: that changes which parts are meant, not what was
   // found.
   const Diagnosis::Evidence& getEvidence() const;
-  // Adds what a test found. `from` names the test in the log, `area` says
-  // which test it was.
-  void recordEvidence(const Probes::Findings& findings, const __FlashStringHelper* from,
+  // Whether what a test of `area` finds is kept for the parts ledger with
+  // the target that is set. A main board's tests need a target with a
+  // Model I - or one not set, which counts as a Model I everywhere; an
+  // interface's tests need a target with an interface; the bus check is kept
+  // whatever the target. A finding about a board the target says is not
+  // there is no finding about one of its parts.
+  bool keepsEvidenceOf(TestArea area) const;
+  // Adds what a test found, where keepsEvidenceOf() says so: true when it
+  // was kept. `from` names the test in the log, `area` says which test it
+  // was.
+  bool recordEvidence(const Probes::Findings& findings, const __FlashStringHelper* from,
                       TestArea area);
   // The tests that have recorded something since the evidence was last
   // cleared, a bit each (SwapCheck::bitOf).

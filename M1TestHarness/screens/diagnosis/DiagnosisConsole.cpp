@@ -361,8 +361,13 @@ void DiagnosisConsole::_executeOnce() {
   // run again.
   if (!Ledger::hasAnything()) {
     setInk(*this, Ink::TEXT);
-    printWrapped(*this, F("Nothing is recorded yet. Bus Check and HW Detection are the two "
-                          "that say most; RIGHT opens the first."));
+    // An interface alone has no main board for HW Detection to probe: its
+    // own check is the second test that says most there.
+    printWrapped(*this, Globals.getTarget() == Target::Kind::EI_ALONE
+                            ? F("Nothing is recorded yet. Bus Check and EI Check are the two that "
+                                "say most; RIGHT opens the first.")
+                            : F("Nothing is recorded yet. Bus Check and HW Detection are the two "
+                                "that say most; RIGHT opens the first."));
     _next = (uint8_t)TestArea::BUS_CHECK;
     Ledger::logEmpty();
     printWrapped(*this, Text::pressMenuForBack());

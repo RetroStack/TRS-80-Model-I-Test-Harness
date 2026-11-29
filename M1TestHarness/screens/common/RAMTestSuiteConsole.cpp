@@ -486,6 +486,7 @@ void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLeng
   // For the diagnosis, bit by bit and bank by bank - unless the takeover is
   // not to be trusted. A bit without errors counts as passed only when the
   // whole suite ran over the whole bank.
+  bool kept = true;  // by the ledger, where the takeover is trusted
   if (busTrusted) {
     Probes::Findings findings;
     findings.clear();
@@ -509,11 +510,11 @@ void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLeng
       }
     }
     ProbeEvidence::keepForBoard(Globals.getBoardRevision(), Globals.getHasLowerCaseMod(), findings);
-    Globals.recordEvidence(findings,
-                           _area == TestArea::EI_RAM ? F("EI RAM test")
-                           : isDram                  ? F("DRAM test")
-                                                     : F("VRAM test"),
-                           _area);
+    kept = Globals.recordEvidence(findings,
+                                  _area == TestArea::EI_RAM ? F("EI RAM test")
+                                  : isDram                  ? F("DRAM test")
+                                                            : F("VRAM test"),
+                                  _area);
   }
 
   if (outcome == TestOutcome::INCONCLUSIVE) {
@@ -643,6 +644,9 @@ void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLeng
   }
 
   setInk(*this, Ink::WARN);
+  if (!kept) {
+    printWrapped(*this, Text::notKeptForDiagnosis());
+  }
   printWrapped(*this, powerCycleNotice());
   setInk(*this, Ink::TEXT);
   printWrapped(*this, Text::pressMenuForBack());

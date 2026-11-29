@@ -62,6 +62,7 @@ class HardwareDetectionConsole : public ConsoleScreen {
   uint8_t _fittingBoards;               // the boards that fit what was seen (RevisionHints.h)
   uint8_t _quickProbes;                 // how many quick probes ran
   uint8_t _quickProbesFailed;           // and how many of them failed
+  bool _kept;                           // and whether the ledger kept them
 
   OneShotTimer _autoForward;  // see AutoForward.h
 };

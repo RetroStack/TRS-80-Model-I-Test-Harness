@@ -38,6 +38,7 @@ HardwareDetectionConsole::HardwareDetectionConsole() : ConsoleScreen() {
   _fittingBoards = RevisionHints::ALL;
   _quickProbes = 0;
   _quickProbesFailed = 0;
+  _kept = true;
 
   setTitleF(F("HW Detection"));
 
@@ -245,7 +246,7 @@ void HardwareDetectionConsole::_runQuickProbes() {
     _quickProbesFailed = (uint8_t)(_quickProbesFailed + (findings.failed.has(probe) ? 1 : 0));
   }
   if (_busTrusted) {
-    Globals.recordEvidence(findings, F("hardware detection"), TestArea::DETECTION);
+    _kept = Globals.recordEvidence(findings, F("hardware detection"), TestArea::DETECTION);
   } else {
     // A takeover that reads the ROM differently says nothing about a part.
     Globals.logger.warnF(F("Detect: quick probes not kept, ROM canary (%u of %u failed)"),
@@ -401,6 +402,10 @@ void HardwareDetectionConsole::_displayResults() {
       print(F(" of "));
       print(_quickProbes);
       println(F(" failed"));
+    }
+    if (!_kept) {
+      setInk(*this, Ink::WARN);
+      printWrapped(*this, Text::notKeptForDiagnosis());
     }
 
     // Not settings, and not part of the result: what else the machine is.

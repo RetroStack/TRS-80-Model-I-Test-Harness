@@ -1,0 +1,29 @@
+name    An Expansion Interface alone: HW Detection from the menu, and nothing of it kept for the ledger
+
+# The start leaves HW Detection out for an interface alone: there is no main
+# board for it to probe. Opened from the main menu it runs all the same, and
+# before 1.3.0 it put a Model I's failures into the interface's ledger - ROM
+# not driven, video RAM, the DRAM at 4000, port FF. Now it shows what it
+# found and keeps none of it, and the ledger opens with nothing recorded but
+# the bus check.
+
+target  ei
+
+expect  "Target: RESULT proposed=EI alone" 30000
+press   SELECT
+wait    "Opening screen 'Main Menu'" 60000
+
+select  "HW Detection"
+expect  "Ledger: hardware detection not kept, the target is EI alone" 60000
+wait    "Detect: RESULT" 10000
+refuse  "Ledger: hardware detection,"
+press   SELECT
+wait    "Opening screen 'Main Menu'" 5000
+select  "Diagnosis"
+expect  "Ledger: BEGIN board=Unknown passed=65 failed=0 ran=no target=EI alone" 30000
+wait    "Ledger: END" 10000
+refuse  "Ledger: nothing answers"
+
+rules   clean
+fights  none but INT* 100us
+refresh below 2000

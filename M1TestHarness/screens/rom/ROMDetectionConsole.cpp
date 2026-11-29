@@ -126,7 +126,11 @@ void ROMDetectionConsole::_executeOnce() {
     findings.clear();
     ProbeEvidence::ofRom(checksums, findings);
     SwapCheck::noteRomAreasLost(Globals.getSwap(), findings);
-    Globals.recordEvidence(findings, F("ROM detection"), TestArea::ROM);
+    if (!Globals.recordEvidence(findings, F("ROM detection"), TestArea::ROM)) {
+      println();
+      setInk(*this, Ink::WARN);
+      printWrapped(*this, Text::notKeptForDiagnosis());
+    }
   }
 
   println();

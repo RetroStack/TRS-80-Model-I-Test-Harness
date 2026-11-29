@@ -31,6 +31,8 @@ const __FlashStringHelper* pressForMainMenu();
 // "Press MENU to go back." For a screen whose footer says M:Back: a panel
 // 128 pixels high or lower shows no footer.
 const __FlashStringHelper* pressMenuForBack();
+// What a test shows when GlobalsClass::keepsEvidenceOf() keeps nothing.
+const __FlashStringHelper* notKeptForDiagnosis();
 
 // PASS, FAIL or INCONCLUSIVE.
 const __FlashStringHelper* outcomeWord(TestOutcome outcome);

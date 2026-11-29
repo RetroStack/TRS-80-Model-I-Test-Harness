@@ -178,13 +178,12 @@ void EiCheckConsole::_executeOnce() {
 
   // For the ledger - where the takeover holds, and where there is an
   // interface to speak of: on a target without one this is no finding
-  // about a part.
-  const bool kept = trusted && Target::hasExpansionInterface(Globals.getTarget());
-  if (kept) {
-    Globals.recordEvidence(findings, F("EI check"), TestArea::EI_CHECK);
+  // about a part (GlobalsClass::keepsEvidenceOf).
+  bool kept = false;
+  if (trusted) {
+    kept = Globals.recordEvidence(findings, F("EI check"), TestArea::EI_CHECK);
   } else {
-    Globals.logger.warnF(F("EI: not kept for the ledger (%S)"),
-                         trusted ? F("the target has no Expansion Interface") : F("ROM canary"));
+    Globals.logger.warnF(F("EI: not kept for the ledger (ROM canary)"));
   }
 
   const bool failed = !EiChecks::passed(clock) || ramFailed;
@@ -212,8 +211,7 @@ void EiCheckConsole::_executeOnce() {
   }
   if (!kept && trusted) {
     setInk(*this, Ink::WARN);
-    printWrapped(*this, F("Not kept for Diagnosis: the target that is set has no Expansion "
-                          "Interface."));
+    printWrapped(*this, Text::notKeptForDiagnosis());
   }
 
   // The smallest panels have no footer to say so.
