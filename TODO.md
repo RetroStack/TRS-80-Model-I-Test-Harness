@@ -127,6 +127,9 @@ Designed in `docs/`, with little or no code yet.
 What 1.2.0 and 1.2.1 added has run against models of the boards only. Before any of it is
 relied on:
 
+- [ ] Port `0xFF` read with and without the settle time (constraints section 16): the quick
+      probe now waits 772 ns before it samples, the `Cassette` class not at all. Both on a
+      healthy board, at 32 and 64 characters.
 - [ ] On a Japanese board: what the quick probes read at `3000`-`37DF`, and whether "driven"
       can be told from a line its 4.7k data pull-up pack holds (constraints section 20). The
       gap is not noted there today; whether the gap at `3400` alone can be asked waits for this.

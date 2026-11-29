@@ -484,6 +484,13 @@ For every other port this is unproven code on the critical path. **A perfectly g
 can look dead.** Verify the settle timing before concluding a port test failure is a
 hardware fault.
 
+Since 1.2.0 the parts ledger depends on port `0xFF` too: hardware detection's quick probe
+judges the display width bit and the cassette flip-flop by it. That probe reads the port
+with a cycle of its own (`HardwareDetectionConsole`'s `Io::in()`): the library's cycle with
+the `asmWait(3)` that `readMemory()` has before it samples. On the bench `IN*` then stays
+low 5.0 us instead of 3.25 us. Whether 772 ns is enough on a real board is not measured.
+The `Cassette` class's reads - the menu, `is64CharacterMode()` - are still the library's.
+
 Related and harmless, but worth recording so nobody debugs it later:
 `Model1::writeIO()` calls `_addressBus.writeMemoryAddress()` rather than `writeIOAddress()`.
 Both write the full 16-bit value, so behaviour is identical today.

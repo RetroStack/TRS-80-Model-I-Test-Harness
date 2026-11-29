@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <Model1.h>
 #include <Model1LowLevel.h>
+#include <utils.h>
 
 #include "../AutoForward.h"
 #include "../BusScope.h"
@@ -149,9 +150,26 @@ struct HardwareDetectionConsole::Io {
   void pause(uint32_t ms) {
     delay(ms);
   }
-  // For the quick probes (Probes.h).
+  // For the quick probes (Probes.h). The library's readIO() samples the
+  // data bus right after IN* falls (docs/constraints.md, section 16), and
+  // the ledger judges port FF by this read. It is the same cycle with the
+  // wait readMemory() has before it samples, 772 ns; whether a board needs
+  // that long or longer has not been measured (TODO). Interrupts are off
+  // for about a microsecond, as in every library cycle.
   uint8_t in(uint8_t port) {
-    return Model1.readIO(port);
+    const uint8_t oldSREG = SREG;
+    noInterrupts();
+    Model1LowLevel::writeAddressBus(port);
+    Model1LowLevel::writeIN(LOW);
+    Model1LowLevel::writeMUX(HIGH);
+    Model1LowLevel::writeCAS(LOW);
+    asmWait(3);
+    const uint8_t data = Model1LowLevel::readDataBus();
+    Model1LowLevel::writeCAS(HIGH);
+    Model1LowLevel::writeIN(HIGH);
+    Model1LowLevel::writeMUX(LOW);
+    SREG = oldSREG;
+    return data;
   }
   void out(uint8_t port, uint8_t value) {
     Model1.writeIO(port, value);
@@ -236,6 +254,11 @@ void HardwareDetectionConsole::_runQuickProbes() {
     }
   }
   Probes::probeModePort(io, findings);
+  // The probe writes port FF with bit 7, the character generator's select,
+  // clear: where B was written, it is written again.
+  if (Globals.getCharGenWritten() == CharGen::B) {
+    Globals.cassette.setCharGenB();
+  }
   Probes::probeKeyboardAtRest(io, findings);
   // Counted, shown and kept as far as they hold for this board.
   ProbeEvidence::keepForBoard(Globals.getBoardRevision(), Globals.getHasLowerCaseMod(), findings);
