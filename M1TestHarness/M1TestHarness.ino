@@ -116,6 +116,7 @@ void releaseBusAtStart() {
 #include "./logo.h"
 
 void setup() {
+  paintFreeRam();  // first: the report's low-water mark counts from here
   Serial.begin(115200);
   Globals.begin();  // loggers first, so that everything below can report
 

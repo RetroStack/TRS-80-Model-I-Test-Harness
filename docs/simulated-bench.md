@@ -96,6 +96,7 @@ fights  none
 | `fault bridge <name> <name>` | two lines shorted to each other |
 | `wait "<text>" <ms>`, `expect "<text>" <ms>` | run until the serial log says so, looking only after the last match |
 | `refuse "<text>"` | the log so far must not say so |
+| `atleast "<text>" <number>` | the number right after the text, where the log last says it, is at least that: `atleast "minFree=" 400` |
 | `press <button> [<times>]` | `MENU SELECT LEFT RIGHT UP DOWN`; waits until the screen is drawn and the firmware reads its buttons, as an operator waits for a screen to be finished |
 | `hold <button> <ms>` | a button held that long, once the screen is drawn: for what looks at a button only now and then, as a RAM run looks at MENU between its phases |
 | `select "<row>"` | a row of the menu that is open, by its label: `UP` or `DOWN` the shorter way to it, `SELECT`, and the log has to say that row was selected. The menus and their rows are in `sim/scenarios/menus.txt` |

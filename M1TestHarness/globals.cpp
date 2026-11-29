@@ -38,9 +38,14 @@ GlobalsClass Globals;
 
 // See ScreenFactory.h. Written straight to the serial port, in the logger's
 // format, because the logger's own formatting needs stack that may not be
-// there when an allocation has just failed.
-void reportScreenAllocationFailure() {
-  Serial.println(F("[ERR ] UI: out of memory, screen not opened"));
+// there when an allocation has just failed. size=: what the screen's object
+// needs; free=: the gap between the heap and the stack now, which a screen
+// cannot take whole (the heap's blocks and the stack's next calls).
+void reportScreenAllocationFailure(size_t size) {
+  Serial.print(F("[ERR ] UI: out of memory, screen not opened size="));
+  Serial.print((unsigned int)size);
+  Serial.print(F(" free="));
+  Serial.println(freeRamBytes());
 }
 
 // See BusScope.h.
@@ -536,7 +541,8 @@ void logSystemReport() {
   if (HARNESS_EXPERIMENTAL != 0) {  // the only builds with the cassette suite
     Globals.logger.infoF(F("Report: cassette=%S"), Globals.getLastOutcomeWord(TestArea::CASSETTE));
   }
-  Globals.logger.infoF(F("Report: freeRam=%u uptime=%lus"), freeRamBytes(), millis() / 1000UL);
+  Globals.logger.infoF(F("Report: freeRam=%u minFree=%u uptime=%lus"), freeRamBytes(),
+                       minFreeRamBytes(), millis() / 1000UL);
 
   // The parts ledger, as the Diagnosis screen has it.
   // The ledger, also while a swap is being judged and nothing is recorded
@@ -557,6 +563,44 @@ const __FlashStringHelper* dramSizeAssumedText() {
   const bool assumed = Globals.getDetectedDRAMSizeKB() == 0 && !Globals.isDRAMSizeChosen() &&
                        Globals.getDRAMSizeKB() != 0;
   return assumed ? F(" assumed") : F("");
+}
+
+namespace {
+const uint8_t RAM_PAINT = 0xA5;  // what the gap is filled with at the start
+}  // namespace
+
+// The gap between the heap and the stack filled with a pattern, at the
+// start, so that the report can say how close the two have come since
+// (minFreeRamBytes). It stops 64 bytes below this function's own frame:
+// above that the stack is in use.
+void paintFreeRam() {
+  extern char __heap_start;
+  extern char* __brkval;
+  char here;
+  uint8_t* const to = (uint8_t*)(&here - 64);
+  for (uint8_t* p = (uint8_t*)(__brkval != nullptr ? __brkval : &__heap_start); p < to; p++) {
+    *p = RAM_PAINT;
+  }
+}
+
+// The room that neither the heap nor the stack has used since
+// paintFreeRam(): the longest run of the pattern that neither has written
+// over. A lower bound of the least room there has been, and often well
+// below it: the heap's highest point and the stack's deepest need not have
+// come at the same moment. (A byte of either that happens to be the pattern
+// may join a run.)
+uint16_t minFreeRamBytes() {
+  extern char __heap_start;
+  extern char* __brkval;
+  char here;
+  uint16_t longest = 0;
+  uint16_t run = 0;
+  for (const uint8_t* p = (const uint8_t*)(__brkval != nullptr ? __brkval : &__heap_start);
+       p < (const uint8_t*)&here; p++) {
+    run = *p == RAM_PAINT ? (uint16_t)(run + 1) : 0;
+    longest = run > longest ? run : longest;
+  }
+  return longest;
 }
 
 uint16_t freeRamBytes() {

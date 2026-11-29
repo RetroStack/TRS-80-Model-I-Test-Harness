@@ -225,6 +225,8 @@ extern GlobalsClass Globals;
 // is the fallback, not what detection measured or the operator set; "".
 const __FlashStringHelper* dramSizeAssumedText();
 uint16_t freeRamBytes();
+void paintFreeRam();         // once, at the start of setup()
+uint16_t minFreeRamBytes();  // the least free there has been since
 
 // Writes what a support request needs to the serial log, between a
 // "Report: BEGIN" and a "Report: END" line: the firmware, how it was built,

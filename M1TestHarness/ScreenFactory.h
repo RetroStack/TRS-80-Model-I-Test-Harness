@@ -11,7 +11,8 @@
 //
 // A null result is safe to hand back to the library. A menu or actionTaken()
 // that returns null simply stays on the current screen. So when memory runs
-// out, a screen does not open and one line is logged.
+// out, a screen does not open and one line is logged, with the size the
+// screen asked for and the room there was.
 //
 // Where opening a screen comes with a side effect (stopping the signal
 // controller, switching the LED off), create the screen first and apply the
@@ -24,13 +25,13 @@
 // One line on the serial port, written without the logger: its formatting
 // needs several hundred bytes of stack, which is the wrong thing to ask for
 // at the moment memory has run out. Defined in globals.cpp.
-void reportScreenAllocationFailure();
+void reportScreenAllocationFailure(size_t size);
 
 template <typename T, typename... Args>
 T* makeScreen(Args&&... args) {
   T* screen = new (std::nothrow) T(static_cast<Args&&>(args)...);
   if (screen == nullptr) {
-    reportScreenAllocationFailure();
+    reportScreenAllocationFailure(sizeof(T));
   }
   return screen;
 }

@@ -1,0 +1,4 @@
+# must fail: atleast: "<text>" <number 0-1000000>
+name    A number to compare with, missing
+target  nothing
+atleast "minFree="

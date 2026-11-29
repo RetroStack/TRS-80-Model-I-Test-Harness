@@ -38,6 +38,9 @@
 //   expect   "<text>" <ms>              the same; the two differ in what a
 //                                       failure is called
 //   refuse   "<text>"                   the log so far must not say so
+//   atleast  "<text>" <number>          the number right after the text,
+//                                       where the log last says it, is at
+//                                       least that
 //   press    <button> [<times>]         MENU SELECT LEFT RIGHT UP DOWN; each
 //                                       press waits until the screen is drawn
 //                                       and the firmware reads its buttons
@@ -234,6 +237,7 @@ const char* usageOf(const std::string& verb) {
       {"wait", "wait: \"<text>\" <ms>"},
       {"expect", "expect: \"<text>\" <ms>"},
       {"refuse", "refuse: \"<text>\""},
+      {"atleast", "atleast: \"<text>\" <number 0-1000000>"},
       {"press", "press: MENU|SELECT|LEFT|RIGHT|UP|DOWN [<times 1-100>]"},
       {"hold", "hold: MENU|SELECT|LEFT|RIGHT|UP|DOWN <ms 1-60000>"},
       {"select",
@@ -501,6 +505,28 @@ class Run {
       return bench_->log().find(parts[1]) == std::string::npos
                  ? Verdict::PASS
                  : fail_("the log says \"" + parts[1] + "\"");
+    }
+    if (verb == "atleast" && parts.size() == 3 && text_(parts[1]) &&
+        numberOf(parts[2], 0, 1000000, number)) {
+      const std::string& log = bench_->log();
+      const size_t at = log.rfind(parts[1]);
+      if (at == std::string::npos) {
+        return fail_("the log never says \"" + parts[1] + "\"");
+      }
+      long value = 0;
+      size_t digits = 0;
+      for (size_t i = at + parts[1].size(); i < log.size() && digits < 9; i++, digits++) {
+        if (log[i] < '0' || log[i] > '9') {
+          break;
+        }
+        value = value * 10 + (log[i] - '0');
+      }
+      if (digits == 0) {
+        return fail_("no number after \"" + parts[1] + "\"");
+      }
+      return value >= number ? Verdict::PASS
+                             : fail_("\"" + parts[1] + "\" " + std::to_string(value) +
+                                     ", less than " + parts[2]);
     }
     if (verb == "press" && (parts.size() == 2 || parts.size() == 3)) {
       Button button;
