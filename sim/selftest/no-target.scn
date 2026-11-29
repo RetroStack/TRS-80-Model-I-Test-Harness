@@ -1,0 +1,3 @@
+# must fail: no target yet: the first step has to be "target"
+name    A step before the target
+run     10

@@ -1,0 +1,4 @@
+# must fail: rules: no rule nosuch
+name    An exemption for a rule that does not exist
+target  nothing
+rules   clean but nosuch

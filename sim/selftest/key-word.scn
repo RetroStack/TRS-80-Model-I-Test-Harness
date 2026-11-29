@@ -1,0 +1,4 @@
+# must fail: key: <legend> down | up
+name    A key direction that is neither word
+target  model-i revg
+key     A dwn

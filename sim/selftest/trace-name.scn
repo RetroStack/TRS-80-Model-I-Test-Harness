@@ -1,0 +1,4 @@
+# must fail: trace: start <name of letters, digits, - and _> | stop
+name    A trace name that is a path
+target  nothing
+trace   start ../x

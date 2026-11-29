@@ -1,0 +1,4 @@
+# must fail: press: MENU|SELECT|LEFT|RIGHT|UP|DOWN [<times 1-100>]
+name    A count that is no number
+target  nothing
+press   DOWN x

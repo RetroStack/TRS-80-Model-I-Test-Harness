@@ -21,10 +21,10 @@ press   SELECT
 
 expect  "Ledger: BEGIN board=Rev G passed=95 failed=1" 20000
 expect  "Ledger: suspect=4 undecided=0" 5000
-expect  "Ledger: suspect Z19 4116 explains" 5000
+expect  "Ledger: suspect Z19 4116 explains \"DRAM 4000 bit 3\" alone=1" 5000
 expect  "Ledger: suspect Z33" 5000
 expect  "Ledger: suspect Z34" 5000
-expect  "Ledger: suspect Z68 74LS367 explains" 5000
+expect  "Ledger: suspect Z68 74LS367 explains \"DRAM 4000 bit 3\" alone=1" 5000
 expect  "Ledger: next ROM Detection" 5000
 expect  "Ledger: TESTED GOOD: J4 Z13-18 Z20" 5000
 expect  "Ledger: END" 5000

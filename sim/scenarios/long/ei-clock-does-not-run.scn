@@ -39,11 +39,11 @@ wait    "Opening screen 'Main Menu'" 5000
 press   UP 7
 press   SELECT
 expect  "Ledger: suspect=5 undecided=4 untested=0 partly=0 good=36 seen=0 eye=0 unreached=14" 30000
-expect  "Ledger: suspect ei.Z19 4049B explains" 5000
-expect  "Ledger: suspect ei.Z22 74LS90 explains" 5000
-expect  "Ledger: suspect ei.Z23 4518 explains" 5000
-expect  "Ledger: suspect ei.Z24 4518 explains" 5000
-expect  "Ledger: suspect ei.Z26 74LS74 explains" 5000
+expect  "Ledger: suspect ei.Z19 4049B explains \"EI clock bit stays 0 +3\" alone=1" 5000
+expect  "Ledger: suspect ei.Z22 74LS90 explains \"EI clock bit stays 0 +3\" alone=1" 5000
+expect  "Ledger: suspect ei.Z23 4518 explains \"EI clock bit stays 0 +3\" alone=1" 5000
+expect  "Ledger: suspect ei.Z24 4518 explains \"EI clock bit stays 0 +3\" alone=1" 5000
+expect  "Ledger: suspect ei.Z26 74LS74 explains \"EI clock bit stays 0 +3\" alone=1" 5000
 # What also takes part in what failed, and cannot be judged while a suspect stands.
 expect  "Ledger: UNDECIDED: ei.J2 ei.Z34 ei.Z40 ei.Z49" 5000
 wait    "Ledger: END" 10000

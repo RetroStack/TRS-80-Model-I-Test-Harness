@@ -52,7 +52,7 @@ press   MENU
 wait    "Opening screen 'Main Menu'" 5000
 press   UP 7
 press   SELECT
-expect  "Ledger: suspect ei.Z13 MK4116 explains" 30000
+expect  "Ledger: suspect ei.Z13 MK4116 explains \"DRAM 8000 bit 3\" alone=1" 30000
 # The suite alone leaves three parts that could explain the bit - the chip,
 # the chip of the same bit in the other bank, a data buffer - and the ledger
 # names the test that tells them apart.

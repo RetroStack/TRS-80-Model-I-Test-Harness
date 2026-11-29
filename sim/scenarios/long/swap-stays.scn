@@ -67,7 +67,7 @@ wait    "Opening screen 'Main Menu'" 10000
 press   SELECT
 expect  "Ledger: swapped Z19 and Z18: stayed" 20000
 expect  "Ledger: swap Z68 with Z" 5000
-expect  "Ledger: suspect Z19 4116 explains" 5000
+expect  "Ledger: suspect Z19 4116 explains \"DRAM 4000 bit 3\" alone=1" 5000
 wait    "Ledger: END" 5000
 
 # The next swap is entered: what the first has shown is kept.

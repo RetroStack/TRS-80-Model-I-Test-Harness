@@ -1,0 +1,4 @@
+# must fail: fights: no line D8
+name    An exemption for a line that does not exist
+target  nothing
+fights  none but D8

@@ -41,7 +41,7 @@ press   UP 7
 press   SELECT
 expect  "Ledger: BEGIN board=Rev G" 30000
 expect  "target=Model I + EI" 5000
-expect  "Ledger: suspect ei.Z13 MK4116 explains" 5000
+expect  "Ledger: suspect ei.Z13 MK4116 explains \"DRAM 8000 bit 3\" alone=1" 5000
 wait    "Ledger: END" 10000
 refuse  "Ledger: no table"
 refuse  "Ledger: not explained"

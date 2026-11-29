@@ -1,0 +1,4 @@
+# must fail: no Expansion Interface on this target: ei:Z13
+name    A part of an interface that is not there
+target  model-i revg
+fault   remove ei:Z13

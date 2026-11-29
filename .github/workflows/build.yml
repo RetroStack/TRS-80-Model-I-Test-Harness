@@ -98,6 +98,11 @@ jobs:
       - name: Simulated bench, short set
         run: FIRMWARE_HEX=.pio/build/mega2560_ci/firmware.hex sh sim/run.sh short
 
+      # The bench's own test: malformed scenarios and an image cut short,
+      # each of which it has to refuse with its reason.
+      - name: Simulated bench, its own test
+        run: FIRMWARE_HEX=.pio/build/mega2560_ci/firmware.hex sh sim/selftest.sh
+
       # The build options of M1TestHarness/config.h, all switched on (debug
       # log, experimental features, joystick), so that no optional code path
       # stops compiling unnoticed. Not a configuration to flash.

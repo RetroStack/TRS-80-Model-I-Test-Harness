@@ -1,0 +1,2 @@
+# must fail: the scenario has no target step
+name    A scenario with no step at all

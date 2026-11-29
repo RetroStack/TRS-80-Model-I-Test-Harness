@@ -1,0 +1,4 @@
+# must fail: float: high | low
+name    A level that is neither word
+target  nothing
+float   hgh

@@ -26,12 +26,22 @@ repository or linked into the firmware.
 ```sh
 pio run -e mega2560          # the image
 sh sim/run.sh short          # the short set, about five minutes
+sh sim/run.sh long           # the long set
 sh sim/run.sh                # everything, a good half hour
 sh sim/run.sh -v -l sim/scenarios/short/keyboard.scn
+sh sim/selftest.sh           # the bench's own test
 ```
 
-`-v` prints what the monitors saw, `-l` the whole serial log. CI runs the short set on the
-image it has just built.
+`-v` prints what the monitors saw, `-l` the whole serial log; both may stand anywhere on the
+line. `run.sh` says which image it runs and when it was built, and warns when a source under
+`M1TestHarness/` or `src/` is newer. The bench reads the image itself and refuses one it cannot
+read in full: a bad line, a gap, no end-of-file record. Its exit status is 0 when every
+scenario passed or was skipped, 1 when one failed and 2 when it could not start. CI runs the
+short set and the self-test on the image it has just built.
+
+`sim/selftest.sh` runs the scenarios in `sim/selftest/`, each malformed on purpose and each
+naming on a line `# must fail: <text>` what the bench has to say about it, and then an image
+cut short. A new check of a step's words gets a scenario there.
 
 Two scenarios need a Level II ROM image, which is not in this repository; they are skipped unless
 `TRS80_M1_ROM` names one (12K, the three 4K parts in order).
@@ -78,8 +88,16 @@ fights  none
 | `refresh below <us>` | no DRAM row went longer without a cycle while the bus was held |
 | `trace start <name>`, `trace stop` | from here to there the six strobes, `MUX` and `TEST*` are written to `sim/build/traces/<name>.vcd`, as a logic analyser on the cable would record them: for [the comparison below](#the-bench-against-a-logic-analyser). `stop` fails when no line moved |
 
-A part or net of the Expansion Interface is written `ei:Z13`. Menu rows are reached by counting
-presses of `DOWN`: a freshly started harness stands on the first row of every menu.
+A part or net of the Expansion Interface is written `ei:Z13`; on a target without an interface
+that fails the scenario. Menu rows are reached by counting presses of `DOWN`: a freshly started
+harness stands on the first row of every menu.
+
+Every word is checked. A level or a direction that is neither of its two words, a number that is
+not one (`5s`, `x`), a pin the model does not connect, a key that is not on the keyboard, a rule
+or a line after `but` that does not exist, an empty text, a trace name that is not letters,
+digits, `-` and `_`: each fails with the step's grammar. A scenario without a `target` step
+fails. Inside a quoted text `\"` is a double quote and `\\` a backslash, so a whole ledger line
+can be expected: `expect "Ledger: suspect Z19 4116 explains \"DRAM 4000 bit 3\" alone=1" 5000`.
 
 ## The monitors
 

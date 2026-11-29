@@ -1,0 +1,4 @@
+# must fail: no such key: NOSUCH
+name    A key that is not on the keyboard
+target  model-i revg
+key     NOSUCH down

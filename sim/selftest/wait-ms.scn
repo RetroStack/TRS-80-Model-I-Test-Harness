@@ -1,0 +1,4 @@
+# must fail: wait: "<text>" <ms>
+name    A time with a unit
+target  nothing
+wait    "Boot" 5s

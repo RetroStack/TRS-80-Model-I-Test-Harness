@@ -1,0 +1,4 @@
+# must fail: no keyboard on this target
+name    A key on a target without a Model I
+target  nothing
+key     A down

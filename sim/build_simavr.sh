@@ -91,4 +91,6 @@ ar rcs "$out/libsimavr.a" "$out"/obj/*.o
 
 # The headers the bench includes.
 cp "$source"/simavr/sim/*.h "$out/include/"
+# Which commit this is, for run.sh to notice a new pin.
+echo "$SIMAVR_COMMIT" >"$out/COMMIT"
 echo "simavr $(git -C "$source" describe --tags) built: $out/libsimavr.a"

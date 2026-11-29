@@ -1,0 +1,4 @@
+# must fail: not a step this bench knows
+name    A step the bench does not know
+target  nothing
+jump    10

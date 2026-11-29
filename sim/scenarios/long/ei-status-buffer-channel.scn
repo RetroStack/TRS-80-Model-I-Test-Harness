@@ -33,8 +33,7 @@ wait    "Opening screen 'Main Menu'" 5000
 press   UP 7
 press   SELECT
 expect  "Ledger: suspect=1 undecided=1 untested=0 partly=0 good=43 seen=0 eye=0 unreached=14" 30000
-expect  "Ledger: suspect ei.Z49 74LS367 explains" 5000
-expect  "alone=1" 5000
+expect  "Ledger: suspect ei.Z49 74LS367 explains \"EI clock bit stays 1 +2\" alone=1" 5000
 expect  "Ledger: UNDECIDED: ei.Z40" 5000
 wait    "Ledger: END" 10000
 refuse  "Ledger: suspect ei.Z19"

@@ -1,0 +1,4 @@
+# must fail: no pin 41 on Z19
+name    A pin the chip does not have
+target  model-i revg
+fault   pin Z19 41 low

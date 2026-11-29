@@ -1,0 +1,4 @@
+# must fail: fault net: <name> low | high
+name    A short to a rail that is neither word
+target  model-i revg
+fault   net D3 lo

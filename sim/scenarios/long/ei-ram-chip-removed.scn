@@ -29,8 +29,7 @@ wait    "Opening screen 'Main Menu'" 5000
 press   UP 7
 press   SELECT
 expect  "Ledger: suspect=1 undecided=0 untested=0 partly=0 good=44 seen=0 eye=0 unreached=14" 30000
-expect  "Ledger: suspect ei.Z13 MK4116 explains" 5000
-expect  "alone=1" 5000
+expect  "Ledger: suspect ei.Z13 MK4116 explains \"DRAM 8000 bit 3\" alone=1" 5000
 expect  "Ledger: TESTED GOOD: ei.J2 ei.R19 ei.R26-27 ei.Z1-12 ei.Z14-16" 5000
 wait    "Ledger: END" 10000
 refuse  "Ledger: not explained"

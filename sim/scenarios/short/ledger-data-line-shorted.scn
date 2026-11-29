@@ -26,11 +26,11 @@ press   SELECT
 expect  "Ledger: BEGIN board=Rev G passed=91 failed=5" 20000
 expect  "Ledger: suspect=6 undecided=11" 5000
 expect  "Ledger: suspect J4" 5000
-expect  "Ledger: suspect Z44 74LS367 explains" 5000
-expect  "Ledger: suspect Z60 74LS367 explains" 5000
-expect  "Ledger: suspect Z67 74LS367 explains" 5000
-expect  "Ledger: suspect Z75 74LS367 explains" 5000
-expect  "Ledger: suspect kb.Z4 74LS368 explains" 5000
+expect  "Ledger: suspect Z44 74LS367 explains \"D7 held low +4\" alone=1" 5000
+expect  "Ledger: suspect Z60 74LS367 explains \"D7 held low +4\" alone=1" 5000
+expect  "Ledger: suspect Z67 74LS367 explains \"D7 held low +4\" alone=1" 5000
+expect  "Ledger: suspect Z75 74LS367 explains \"D7 held low +4\" alone=1" 5000
+expect  "Ledger: suspect kb.Z4 74LS368 explains \"D7 held low +4\" alone=1" 5000
 expect  "Ledger: UNDECIDED: Z13 Z21 Z30 Z33-34 Z36-37 Z63 Z71 Z73-74" 5000
 expect  "Ledger: END" 5000
 refuse  "Ledger: suspect Z13"

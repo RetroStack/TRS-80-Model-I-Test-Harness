@@ -31,7 +31,6 @@ extern "C" {
 #include "avr_spi.h"
 #include "avr_uart.h"
 #include "sim_avr.h"
-#include "sim_hex.h"
 }
 
 #include <stdint.h>
@@ -39,6 +38,7 @@ extern "C" {
 #include <stdlib.h>
 #include <string.h>
 
+#include <fstream>
 #include <string>
 #include <vector>
 
@@ -59,17 +59,121 @@ enum class Button : uint8_t { MENU, SELECT, LEFT, RIGHT, DOWN, UP, COUNT };
 const uint32_t CPU_HZ = 16000000;
 const uint32_t CYCLES_PER_MS = CPU_HZ / 1000;
 
+// A board number for a board that is not on the bench.
+const uint8_t NO_BOARD = 0xFF;
+
+// Reads a firmware image in Intel HEX as avr-objcopy writes it, into one
+// block that begins at `start`. Every line is checked: its form, its
+// checksum, an address that continues the block, and the end-of-file record.
+// On failure `why` says what was wrong. simavr's own reader stops quietly at
+// the first bad line and keeps only the first block, so a truncated image
+// would run as far as it went.
+inline bool readIntelHex(const char* path, std::vector<uint8_t>& image, uint32_t& start,
+                         std::string& why) {
+  std::ifstream file(path);
+  if (!file) {
+    why = "cannot open it";
+    return false;
+  }
+  image.clear();
+  start = 0;
+  uint32_t base = 0;
+  uint32_t next = 0;
+  bool ended = false;
+  std::string line;
+  for (unsigned number = 1; std::getline(file, line); number++) {
+    if (!line.empty() && line[line.size() - 1] == '\r') {
+      line.erase(line.size() - 1);
+    }
+    if (line.empty()) {
+      continue;
+    }
+    const std::string where = "line " + std::to_string(number) + ": ";
+    if (ended) {
+      why = where + "data after the end-of-file record";
+      return false;
+    }
+    if (line[0] != ':' || line.size() < 11 || line.size() % 2 == 0) {
+      why = where + "not a record";
+      return false;
+    }
+    std::vector<uint8_t> bytes;
+    for (size_t i = 1; i + 1 < line.size(); i += 2) {
+      char* end = nullptr;
+      const std::string pair = line.substr(i, 2);
+      const unsigned long value = strtoul(pair.c_str(), &end, 16);
+      if (end != pair.c_str() + 2) {
+        why = where + "not hexadecimal";
+        return false;
+      }
+      bytes.push_back((uint8_t)value);
+    }
+    const uint8_t count = bytes[0];
+    if (bytes.size() != (size_t)count + 5) {
+      why = where + "its length does not match its byte count";
+      return false;
+    }
+    uint8_t sum = 0;
+    for (size_t i = 0; i < bytes.size(); i++) {
+      sum = (uint8_t)(sum + bytes[i]);
+    }
+    if (sum != 0) {
+      why = where + "wrong checksum";
+      return false;
+    }
+    const uint16_t offset = (uint16_t)((bytes[1] << 8) | bytes[2]);
+    const uint8_t type = bytes[3];
+    if (type == 0x00) {
+      const uint32_t address = base + offset;
+      if (image.empty()) {
+        start = address;
+      } else if (address != next) {
+        why = where + "a gap in the image: it is not one block";
+        return false;
+      }
+      image.insert(image.end(), bytes.begin() + 4, bytes.begin() + 4 + count);
+      next = address + count;
+    } else if (type == 0x01) {
+      ended = true;
+    } else if (type == 0x02 && count == 2) {
+      base = (uint32_t)((bytes[4] << 8) | bytes[5]) << 4;
+    } else if (type == 0x04 && count == 2) {
+      base = (uint32_t)((bytes[4] << 8) | bytes[5]) << 16;
+    } else if (type == 0x03 || type == 0x05) {
+      // a start address: the Mega starts at 0 whatever it says
+    } else {
+      why = where + "a record of a type this reader does not know";
+      return false;
+    }
+  }
+  if (!ended) {
+    why = "no end-of-file record: the image is cut short";
+    return false;
+  }
+  if (image.empty()) {
+    why = "no data in it";
+    return false;
+  }
+  return true;
+}
+
 // The boards on the cable, put together and powered.
 struct Rig {
   Rig(Target rigTarget, BoardSim::Revision rigRevision)
-      : target(rigTarget), revision(rigRevision), cable(0), connector("J1"), ei(0), eiClock(-1) {
+      : target(rigTarget),
+        revision(rigRevision),
+        cable(0),
+        connector("J1"),
+        keyboard(NO_BOARD),
+        ei(NO_BOARD),
+        eiClock(-1) {
     const bool modelI = target == Target::MODEL_I || target == Target::MODEL_I_WITH_EI;
     const bool expansion = target == Target::MODEL_I_WITH_EI || target == Target::EI_ALONE ||
                            target == Target::EI_OUTWARD;
     if (modelI) {
       cable = board.add(BoardSim::mainBoardOf(revision));
       connector = "J4";
-      const uint8_t keyboard = board.add(BoardAlps::DEF);
+      keyboard = board.add(BoardAlps::DEF);
       board.join(cable, "J100", keyboard, "J1");
     }
     if (expansion) {
@@ -183,7 +287,8 @@ struct Rig {
   BoardSim::Board board;
   uint8_t cable;          // the board the harness's cable is on
   const char* connector;  // and its connector
-  uint8_t ei;
+  uint8_t keyboard;       // the Model I's keyboard, or NO_BOARD
+  uint8_t ei;             // the Expansion Interface, or NO_BOARD
   int eiClock;
   uint32_t eiCrystalHz = 4000000;  // what is fitted as the interface's Y1
   int z80Ras = -1;                 // the drivers of startZ80Behind(), or -1
@@ -208,20 +313,22 @@ class Bench {
     memset(pinsOfPort_, 0, sizeof(pinsOfPort_));
     avr_ = avr_make_mcu_by_name("atmega2560");
     if (avr_ == nullptr) {
+      loadError_ = "simavr has no ATmega2560";
       return;
     }
     avr_init(avr_);
     avr_->frequency = CPU_HZ;
     avr_->log = LOG_ERROR;
-    uint32_t size = 0;
+    std::vector<uint8_t> image;
     uint32_t start = 0;
-    uint8_t* image = read_ihex_file(hexPath, &size, &start);
-    if (image == nullptr || size == 0 || start + size > avr_->flashend + 1) {
-      free(image);
+    if (!readIntelHex(hexPath, image, start, loadError_)) {
       return;
     }
-    memcpy(avr_->flash + start, image, size);
-    free(image);
+    if (start + image.size() > (uint32_t)avr_->flashend + 1) {
+      loadError_ = "larger than the ATmega2560's flash";
+      return;
+    }
+    memcpy(avr_->flash + start, image.data(), image.size());
     avr_->codeend = avr_->flashend;
     loaded_ = true;
 
@@ -238,6 +345,11 @@ class Bench {
 
   bool loaded() const {
     return loaded_;
+  }
+
+  // Why the image did not load.
+  const std::string& loadError() const {
+    return loadError_;
   }
 
   // What an input pin of the Mega reads on a line that nothing drives or
@@ -628,6 +740,7 @@ class Bench {
   uint64_t displayBytes_;
   uint64_t lastDisplayByte_;
   bool loaded_;
+  std::string loadError_;
   std::string log_;
 };
 

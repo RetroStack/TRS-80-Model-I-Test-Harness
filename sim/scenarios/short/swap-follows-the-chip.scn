@@ -70,7 +70,7 @@ press   SELECT
 wait    "Opening screen 'Main Menu'" 10000
 press   SELECT
 expect  "Ledger: swapped Z19 and Z18: went with the chip" 20000
-expect  "Ledger: suspect Z18 4116 explains" 5000
+expect  "Ledger: suspect Z18 4116 explains \"DRAM 4000 bit 2\" alone=1" 5000
 wait    "Ledger: END" 5000
 
 rules   clean

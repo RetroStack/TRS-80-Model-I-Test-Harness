@@ -1,0 +1,4 @@
+# must fail: expect: "<text>" <ms>
+name    An empty text, which would match at once
+target  nothing
+expect  "" 100

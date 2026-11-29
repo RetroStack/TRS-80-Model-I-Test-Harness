@@ -32,7 +32,7 @@ press   MENU
 wait    "Opening screen 'Main Menu'" 5000
 press   SELECT
 expect  "Ledger: suspect=1 undecided=0 untested=0 partly=0 good=114" 20000
-expect  "Ledger: suspect Z19 4116 explains" 5000
+expect  "Ledger: suspect Z19 4116 explains \"DRAM 4000 bit 3\" alone=1" 5000
 expect  "Ledger: next none" 5000
 wait    "Ledger: END" 5000
 

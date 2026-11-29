@@ -53,9 +53,19 @@
 //   trace    stop                       ends it; fails when no line moved
 //
 // "wait" and "expect" look only at what was logged after the last match, so a
-// line that comes twice can be waited for twice.
+// line that comes twice can be waited for twice. Inside a quoted text \" is a
+// double quote and \\ a backslash; a text may not be empty.
 //
-// Exit status: the number of scenarios that failed.
+// Every word is checked: a level or a direction that is neither of its two
+// words, a number that is not one, a pin the part does not have, a rule or a
+// line after "but" that does not exist, "ei:" on a target without an
+// Expansion Interface - each fails the scenario with the step's grammar. A
+// scenario without a target fails.
+//
+// Exit status: 0 when every scenario passed or was skipped, 1 when one
+// failed, 2 when the bench could not start (usage, or an image it cannot
+// read in full).
+#include <cerrno>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -83,14 +93,17 @@ struct Scenario {
 };
 
 std::vector<std::string> words(const std::string& line) {
-  // Splits at blanks; a part in double quotes is one word.
+  // Splits at blanks; a part in double quotes is one word, in which \" is a
+  // quote and \\ a backslash.
   std::vector<std::string> out;
   std::string word;
   bool quoted = false;
   bool any = false;
   for (size_t i = 0; i < line.size(); i++) {
     const char c = line[i];
-    if (c == '"') {
+    if (quoted && c == '\\' && i + 1 < line.size() && (line[i + 1] == '"' || line[i + 1] == '\\')) {
+      word.push_back(line[++i]);
+    } else if (c == '"') {
       quoted = !quoted;
       any = true;
     } else if (!quoted && (c == ' ' || c == '\t')) {
@@ -161,6 +174,62 @@ bool buttonOf(const std::string& word, Button& button) {
   return false;
 }
 
+// A whole number from min to max, written in decimal and nothing after it.
+bool numberOf(const std::string& word, long min, long max, long& out) {
+  if (word.empty()) {
+    return false;
+  }
+  char* end = nullptr;
+  errno = 0;
+  const long value = strtol(word.c_str(), &end, 10);
+  if (errno != 0 || end != word.c_str() + word.size() || value < min || value > max) {
+    return false;
+  }
+  out = value;
+  return true;
+}
+
+// What each step takes, as a failure says it.
+const char* usageOf(const std::string& verb) {
+  static const char* const usages[][2] = {
+      {"target", "target: nothing | model-i <rev> | model-i+ei <rev> | ei | ei-outward"},
+      {"z80", "z80: running"},
+      {"crystal", "crystal: <Hz>, 100000 to 8000000, on a target with an interface"},
+      {"rom", "rom: level2"},
+      {"screen", "screen: <line 0-15> \"<text>\""},
+      {"float", "float: high | low"},
+      {"fault",
+       "fault: remove <part> | pin <part> <pin> low|high|open|none | net <name> low|high | "
+       "bridge <name> <name>"},
+      {"wait", "wait: \"<text>\" <ms>"},
+      {"expect", "expect: \"<text>\" <ms>"},
+      {"refuse", "refuse: \"<text>\""},
+      {"press", "press: MENU|SELECT|LEFT|RIGHT|UP|DOWN [<times 1-100>]"},
+      {"idle", "idle"},
+      {"reset", "reset: <ms>"},
+      {"key", "key: <legend> down | up"},
+      {"run", "run: <ms>"},
+      {"rules", "rules: clean [but <rule>...]"},
+      {"fights", "fights: none [but <line>...]"},
+      {"refresh", "refresh: below <microseconds>"},
+      {"trace", "trace: start <name of letters, digits, - and _> | stop"},
+  };
+  for (size_t i = 0; i < sizeof(usages) / sizeof(usages[0]); i++) {
+    if (verb == usages[i][0]) {
+      return usages[i][1];
+    }
+  }
+  return nullptr;
+}
+
+// The lines "fights" can name.
+const char* const FIGHT_LINES[] = {
+    "RAS*",  "CAS*",     "MUX",      "RD*", "WR*", "IN*", "OUT*", "INT*", "TEST*",
+    "WAIT*", "SYS_RES*", "INT_ACK*", "A0",  "A1",  "A2",  "A3",   "A4",   "A5",
+    "A6",    "A7",       "A8",       "A9",  "A10", "A11", "A12",  "A13",  "A14",
+    "A15",   "D0",       "D1",       "D2",  "D3",  "D4",  "D5",   "D6",   "D7"};
+const size_t FIGHT_LINE_COUNT = sizeof(FIGHT_LINES) / sizeof(FIGHT_LINES[0]);
+
 // One scenario from its first step to its verdict.
 class Run {
  public:
@@ -185,7 +254,12 @@ class Run {
         return verdict;
       }
     }
-    if (bench_ != nullptr && !bench_->running()) {
+    if (bench_ == nullptr) {
+      why_ = "the scenario has no target step";
+      printf("    %s\n", why_.c_str());
+      return Verdict::FAIL;
+    }
+    if (!bench_->running()) {
       why_ = "the simulated Mega stopped";
       printf("    %s\n", why_.c_str());
       tail_();
@@ -222,12 +296,29 @@ class Run {
   }
 
   // A part or a net, on the board the cable is on unless it says "ei:".
-  uint8_t boardOf_(std::string& name) const {
+  // False, with the reason, for "ei:" on a target without an interface.
+  bool boardOf_(std::string& name, uint8_t& board) {
     if (name.compare(0, 3, "ei:") == 0) {
       name.erase(0, 3);
-      return bench_->rig.ei;
+      if (bench_->rig.ei == SimBench::NO_BOARD) {
+        why_ = "no Expansion Interface on this target: ei:" + name;
+        return false;
+      }
+      board = bench_->rig.ei;
+      return true;
     }
-    return bench_->rig.cable;
+    board = bench_->rig.cable;
+    return true;
+  }
+
+  Verdict usage_(const std::string& verb) {
+    const char* usage = usageOf(verb);
+    return fail_(usage != nullptr ? usage : "not a step this bench knows");
+  }
+
+  // A quoted text: not empty.
+  static bool text_(const std::string& word) {
+    return !word.empty();
   }
 
   Verdict step_(const std::vector<std::string>& parts) {
@@ -235,10 +326,14 @@ class Run {
     if (verb == "target") {
       return target_(parts);
     }
+    if (usageOf(verb) == nullptr) {
+      return fail_("not a step this bench knows");
+    }
     if (!need_()) {
       return Verdict::FAIL;
     }
     SimBench::Rig& rig = bench_->rig;
+    long number = 0;
     if (verb == "rom" && parts.size() == 2 && parts[1] == "level2") {
       const char* path = getenv("TRS80_M1_ROM");
       if (path == nullptr || path[0] == '\0') {
@@ -251,32 +346,29 @@ class Run {
       return rig.startZ80Behind() ? Verdict::PASS
                                   : fail_("a Z80 can run only behind an interface: ei, ei-outward");
     }
-    if (verb == "crystal" && parts.size() == 2) {
-      const long hz = atol(parts[1].c_str());
-      if (rig.eiClock < 0 || hz < 100000 || hz > 8000000) {
-        return fail_("crystal: 100000 to 8000000 Hz, on a target with an interface");
-      }
-      rig.eiCrystalHz = (uint32_t)hz;
+    if (verb == "crystal" && parts.size() == 2 && numberOf(parts[1], 100000, 8000000, number) &&
+        rig.eiClock >= 0) {
+      rig.eiCrystalHz = (uint32_t)number;
       return Verdict::PASS;
     }
-    if (verb == "screen" && parts.size() == 3) {
+    if (verb == "screen" && parts.size() == 3 && numberOf(parts[1], 0, 15, number)) {
       if (bench_->cycles() != 0) {
         return fail_("the screen is written before the firmware runs");
       }
-      return rig.printOnScreen((uint8_t)atoi(parts[1].c_str()), parts[2])
+      return rig.printOnScreen((uint8_t)number, parts[2])
                  ? Verdict::PASS
                  : fail_("cannot write that line to a Model I's screen");
     }
-    if (verb == "float" && parts.size() == 2) {
+    if (verb == "float" && parts.size() == 2 && (parts[1] == "high" || parts[1] == "low")) {
       bench_->setFloatingReadsHigh(parts[1] == "high");
       return Verdict::PASS;
     }
     if (verb == "fault") {
       return fault_(parts);
     }
-    if ((verb == "wait" || verb == "expect") && parts.size() == 3) {
-      const size_t at =
-          bench_->runUntilLog(parts[1].c_str(), (uint32_t)atol(parts[2].c_str()), mark_);
+    if ((verb == "wait" || verb == "expect") && parts.size() == 3 && text_(parts[1]) &&
+        numberOf(parts[2], 1, 3600000, number)) {
+      const size_t at = bench_->runUntilLog(parts[1].c_str(), (uint32_t)number, mark_);
       if (at == std::string::npos) {
         return fail_(verb == "wait" ? "never got there: the log did not say \"" + parts[1] + "\""
                                     : "expected \"" + parts[1] + "\" in the log");
@@ -284,61 +376,70 @@ class Run {
       mark_ = at + parts[1].size();
       return Verdict::PASS;
     }
-    if (verb == "refuse" && parts.size() == 2) {
+    if (verb == "refuse" && parts.size() == 2 && text_(parts[1])) {
       return bench_->log().find(parts[1]) == std::string::npos
                  ? Verdict::PASS
                  : fail_("the log says \"" + parts[1] + "\"");
     }
-    if (verb == "press" && parts.size() >= 2) {
+    if (verb == "press" && (parts.size() == 2 || parts.size() == 3)) {
       Button button;
-      if (!buttonOf(parts[1], button)) {
-        return fail_("no such button");
+      long times = 1;
+      if (!buttonOf(parts[1], button) ||
+          (parts.size() == 3 && !numberOf(parts[2], 1, 100, times))) {
+        return usage_(verb);
       }
-      const int times = parts.size() > 2 ? atoi(parts[2].c_str()) : 1;
-      for (int i = 0; i < times; i++) {
+      for (long i = 0; i < times; i++) {
         bench_->press(button);
       }
       return Verdict::PASS;
     }
-    if (verb == "reset" && parts.size() == 2) {
+    if (verb == "reset" && parts.size() == 2 && numberOf(parts[1], 1, 60000, number)) {
       const uint16_t net = rig.board.net("~{SYSRES}", rig.cable);
       if (net == 0) {
         return fail_("nothing on the cable has a RESET");
       }
       rig.board.stickNet(net, BoardSim::L0);
-      bench_->runFor((uint32_t)atol(parts[1].c_str()));
+      bench_->runFor((uint32_t)number);
       rig.board.stickNet(net, BoardSim::LZ);
       bench_->runFor(1);
       return Verdict::PASS;
     }
-    if (verb == "key" && parts.size() == 3) {
+    if (verb == "key" && parts.size() == 3 && (parts[2] == "down" || parts[2] == "up")) {
+      if (rig.keyboard == SimBench::NO_BOARD) {
+        return fail_("no keyboard on this target: model-i or model-i+ei");
+      }
       bool found = false;
-      for (uint8_t board = 0; board < 4 && !found; board++) {
-        for (uint8_t nth = 0; nth < 4; nth++) {
-          const int key = board == rig.cable || board == rig.ei
-                              ? -1
-                              : rig.board.partByValue(parts[1].c_str(), board, nth);
-          if (key >= 0) {
-            rig.board.setLink(key, 0, parts[2] == "down");
-            found = true;
-          }
-        }
-        if (rig.target != Target::MODEL_I && rig.target != Target::MODEL_I_WITH_EI) {
-          break;
+      for (uint8_t nth = 0; nth < 4; nth++) {
+        const int key = rig.board.partByValue(parts[1].c_str(), rig.keyboard, nth);
+        if (key >= 0) {
+          rig.board.setLink(key, 0, parts[2] == "down");
+          found = true;
         }
       }
+      if (!found) {
+        return fail_("no such key: " + parts[1]);
+      }
       bench_->runFor(1);
-      return found ? Verdict::PASS : fail_("no such key");
+      return Verdict::PASS;
     }
     if (verb == "idle" && parts.size() == 1) {
       bench_->waitForDisplay();
       return Verdict::PASS;
     }
-    if (verb == "run" && parts.size() == 2) {
-      bench_->runFor((uint32_t)atol(parts[1].c_str()));
+    if (verb == "run" && parts.size() == 2 && numberOf(parts[1], 1, 3600000, number)) {
+      bench_->runFor((uint32_t)number);
       return Verdict::PASS;
     }
-    if (verb == "rules" && parts.size() >= 2 && parts[1] == "clean") {
+    if (verb == "rules" && parts.size() >= 2 && parts[1] == "clean" && butList_(parts)) {
+      for (size_t i = 3; i < parts.size(); i++) {
+        bool known = false;
+        for (uint8_t r = 0; r < (uint8_t)Rule::COUNT; r++) {
+          known = known || parts[i] == SimBench::ruleName((Rule)r);
+        }
+        if (!known) {
+          return fail_("rules: no rule " + parts[i]);
+        }
+      }
       for (uint8_t i = 0; i < (uint8_t)Rule::COUNT; i++) {
         if (bench_->rule((Rule)i).count != 0 && !allowed_(parts, SimBench::ruleName((Rule)i))) {
           return fail_(std::string("rule broken: ") + SimBench::ruleName((Rule)i));
@@ -346,26 +447,30 @@ class Run {
       }
       return Verdict::PASS;
     }
-    if (verb == "fights" && parts.size() >= 2 && parts[1] == "none") {
-      static const char* const lines[] = {
-          "RAS*",  "CAS*",     "MUX",      "RD*", "WR*", "IN*", "OUT*", "INT*", "TEST*",
-          "WAIT*", "SYS_RES*", "INT_ACK*", "A0",  "A1",  "A2",  "A3",   "A4",   "A5",
-          "A6",    "A7",       "A8",       "A9",  "A10", "A11", "A12",  "A13",  "A14",
-          "A15",   "D0",       "D1",       "D2",  "D3",  "D4",  "D5",   "D6",   "D7"};
-      for (size_t i = 0; i < sizeof(lines) / sizeof(lines[0]); i++) {
-        const SimBench::LineRecord* line = bench_->line(lines[i]);
-        if (line != nullptr && line->fights != 0 && !allowed_(parts, lines[i])) {
-          return fail_(std::string("the Mega fought the board on ") + lines[i]);
+    if (verb == "fights" && parts.size() >= 2 && parts[1] == "none" && butList_(parts)) {
+      for (size_t i = 3; i < parts.size(); i++) {
+        bool known = false;
+        for (size_t l = 0; l < FIGHT_LINE_COUNT; l++) {
+          known = known || parts[i] == FIGHT_LINES[l];
+        }
+        if (!known) {
+          return fail_("fights: no line " + parts[i]);
+        }
+      }
+      for (size_t i = 0; i < FIGHT_LINE_COUNT; i++) {
+        const SimBench::LineRecord* line = bench_->line(FIGHT_LINES[i]);
+        if (line != nullptr && line->fights != 0 && !allowed_(parts, FIGHT_LINES[i])) {
+          return fail_(std::string("the Mega fought the board on ") + FIGHT_LINES[i]);
         }
       }
       return Verdict::PASS;
     }
-    if (verb == "refresh" && parts.size() == 3 && parts[1] == "below") {
-      const uint32_t limit = (uint32_t)atol(parts[2].c_str());
+    if (verb == "refresh" && parts.size() == 3 && parts[1] == "below" &&
+        numberOf(parts[2], 1, 1000000, number)) {
       if (bench_->refreshCycles() == 0) {
         return fail_("no refresh cycle was seen");
       }
-      if (bench_->longestRefreshGapUs() >= limit) {
+      if (bench_->longestRefreshGapUs() >= (uint32_t)number) {
         char text[96];
         snprintf(text, sizeof(text), "a DRAM row went %u us without a cycle",
                  (unsigned)bench_->longestRefreshGapUs());
@@ -373,7 +478,7 @@ class Run {
       }
       return Verdict::PASS;
     }
-    if (verb == "trace" && parts.size() == 3 && parts[1] == "start") {
+    if (verb == "trace" && parts.size() == 3 && parts[1] == "start" && traceName_(parts[2])) {
       return bench_->startTrace(parts[2])
                  ? Verdict::PASS
                  : fail_("cannot write sim/build/traces/" + parts[2] + ".vcd");
@@ -381,7 +486,27 @@ class Run {
     if (verb == "trace" && parts.size() == 2 && parts[1] == "stop") {
       return bench_->stopTrace() != 0 ? Verdict::PASS : fail_("no line moved while it was traced");
     }
-    return fail_("not a step this bench knows");
+    return usage_(verb);
+  }
+
+  // "clean" or "none", alone or followed by "but" and at least one name.
+  static bool butList_(const std::vector<std::string>& parts) {
+    return parts.size() == 2 || (parts.size() >= 4 && parts[2] == "but");
+  }
+
+  // A trace's name becomes a file name: letters, digits, '-' and '_'.
+  static bool traceName_(const std::string& name) {
+    if (name.empty()) {
+      return false;
+    }
+    for (size_t i = 0; i < name.size(); i++) {
+      const char c = name[i];
+      if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
+            c == '-' || c == '_')) {
+        return false;
+      }
+    }
+    return true;
   }
 
   static bool allowed_(const std::vector<std::string>& parts, const char* name) {
@@ -415,27 +540,46 @@ class Run {
     }
     bench_ = new MonitoredBench(hexPath_, target, revision);
     if (!bench_->loaded()) {
-      return fail_(std::string("cannot load the firmware image ") + hexPath_);
+      return fail_(std::string("cannot load the firmware image ") + hexPath_ + ": " +
+                   bench_->loadError());
     }
     return Verdict::PASS;
   }
 
   Verdict fault_(const std::vector<std::string>& parts) {
     BoardSim::Board& board = bench_->rig.board;
+    uint8_t on = 0;
     if (parts.size() == 3 && parts[1] == "remove") {
       std::string ref = parts[2];
-      const int part = board.part(ref.c_str(), boardOf_(ref));
+      if (!boardOf_(ref, on)) {
+        return Verdict::FAIL;
+      }
+      const int part = board.part(ref.c_str(), on);
       if (part < 0) {
-        return fail_("no such part");
+        return fail_("no such part: " + parts[2]);
       }
       board.removePart(part);
       return Verdict::PASS;
     }
     if (parts.size() == 5 && parts[1] == "pin") {
       std::string ref = parts[2];
-      const int part = board.part(ref.c_str(), boardOf_(ref));
+      if (!boardOf_(ref, on)) {
+        return Verdict::FAIL;
+      }
+      const int part = board.part(ref.c_str(), on);
       if (part < 0) {
-        return fail_("no such part");
+        return fail_("no such part: " + parts[2]);
+      }
+      long pin = 0;
+      bool hasPin = false;
+      if (numberOf(parts[3], 1, 255, pin)) {
+        const std::vector<BoardSim::Board::PartPin> pins = board.pinsOf(part);
+        for (size_t i = 0; i < pins.size(); i++) {
+          hasPin = hasPin || pins[i].number == pin;
+        }
+      }
+      if (!hasPin) {
+        return fail_("no pin " + parts[3] + " on " + parts[2] + " that the model connects");
       }
       BoardSim::PinFault fault;
       if (parts[4] == "low") {
@@ -447,16 +591,22 @@ class Run {
       } else if (parts[4] == "none") {
         fault = BoardSim::PinFault::NONE;
       } else {
-        return fail_("fault pin: low | high | open | none");
+        return fail_("fault pin: <part> <pin> low | high | open | none");
       }
-      board.faultPin(part, (uint8_t)atoi(parts[3].c_str()), fault);
+      board.faultPin(part, (uint8_t)pin, fault);
       return Verdict::PASS;
     }
     if (parts.size() == 4 && parts[1] == "net") {
       std::string name = parts[2];
-      const uint16_t net = board.net(name.c_str(), boardOf_(name));
+      if (!boardOf_(name, on)) {
+        return Verdict::FAIL;
+      }
+      const uint16_t net = board.net(name.c_str(), on);
       if (net == 0) {
-        return fail_("no such net");
+        return fail_("no such net: " + parts[2]);
+      }
+      if (parts[3] != "low" && parts[3] != "high") {
+        return fail_("fault net: <name> low | high");
       }
       board.stickNet(net, parts[3] == "low" ? BoardSim::L0 : BoardSim::L1);
       return Verdict::PASS;
@@ -464,15 +614,19 @@ class Run {
     if (parts.size() == 4 && parts[1] == "bridge") {
       std::string a = parts[2];
       std::string b = parts[3];
-      const uint16_t netA = board.net(a.c_str(), boardOf_(a));
-      const uint16_t netB = board.net(b.c_str(), boardOf_(b));
+      uint8_t onB = 0;
+      if (!boardOf_(a, on) || !boardOf_(b, onB)) {
+        return Verdict::FAIL;
+      }
+      const uint16_t netA = board.net(a.c_str(), on);
+      const uint16_t netB = board.net(b.c_str(), onB);
       if (netA == 0 || netB == 0) {
-        return fail_("no such net");
+        return fail_("no such net: " + (netA == 0 ? parts[2] : parts[3]));
       }
       board.bridge(netA, netB);
       return Verdict::PASS;
     }
-    return fail_("fault: remove | pin | net | bridge");
+    return usage_("fault");
   }
 
   // The end of the serial log, for whoever reads a failure.
@@ -531,6 +685,14 @@ int main(int argc, char** argv) {
     fprintf(stderr, "usage: bench <firmware.hex> <scenario>... [-v] [-l]\n");
     return 2;
   }
+  std::vector<uint8_t> image;
+  uint32_t start = 0;
+  std::string why;
+  if (!SimBench::readIntelHex(paths[0], image, start, why)) {
+    fprintf(stderr, "bench: cannot load the firmware image %s: %s\n", paths[0], why.c_str());
+    return 2;
+  }
+  printf("Firmware image %s: %u bytes\n", paths[0], (unsigned)image.size());
   int failed = 0;
   int skipped = 0;
   const std::chrono::steady_clock::time_point began = std::chrono::steady_clock::now();
@@ -564,5 +726,5 @@ int main(int argc, char** argv) {
       std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count();
   printf("%d scenario(s): %d failed, %d skipped, %.1f s\n", (int)paths.size() - 1, failed, skipped,
          total);
-  return failed;
+  return failed == 0 ? 0 : 1;
 }
