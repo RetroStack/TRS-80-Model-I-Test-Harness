@@ -1,0 +1,21 @@
+name    TEST* held low: the bus check stops, and the harness does not drive it high afterwards
+
+# Something holds TEST* low - another device on the bus, a short to ground.
+# The bus check finds it before it drives the line, and stops. Before 1.3.0
+# leaving the screen restarted the library, which drives TEST* high: a pin
+# against whatever holds the line, for as long as the harness was on. Now
+# the pin stays an input once the line has been found held.
+#
+# The fight on TEST* that remains is the start's: from setup(), where the
+# library drives the line high, to the bus check, which reads it first.
+
+target  model-i revg
+fault   net ~{TEST} low
+expect  "Diag: TEST* LOW before the harness drives it" 60000
+expect  "Diag: RESULT ABORTED" 5000
+press   MENU
+wait    "Opening screen 'Main Menu'" 5000
+run     30000
+
+rules   clean
+fights  none but TEST* 30000ms

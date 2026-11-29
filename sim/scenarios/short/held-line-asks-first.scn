@@ -1,0 +1,24 @@
+name    Rev G, A12 shorted to ground: no screen drives it on one press
+
+# Bus Check drives each line for a moment. Hardware Detection holds the
+# address lines for as long as it runs, a short included. Before 1.3.0 one
+# press after the bus check's FAIL started it. Now the start goes to the main
+# menu, and the menu names the line and opens detection at a second press.
+
+target  model-i revg
+fault   net A12 low
+
+expect  "Diag: address stuck LOW: A12" 60000
+expect  "Diag: RESULT FAIL" 20000
+press   SELECT
+wait    "Opening screen 'Main Menu'" 5000
+refuse  "Opening screen 'HW Detection'"
+press   DOWN 3
+press   SELECT
+expect  "Bus: A12 was found held, press again to drive it" 5000
+press   SELECT
+wait    "Opening screen 'HW Detection'" 5000
+expect  "Detect: START" 5000
+
+rules   clean
+fights  none but A12 10ms

@@ -60,6 +60,9 @@ Screen* VideoMenu::_getSelectedMenuItemScreen(int index) {
       return makeScreen<MemoryViewerConsole>(MemoryViewer::Region::VIDEO_RAM);
 
     case ITEM_VRAM_TEST_SUITE:
+      if (!_heldLineGate.allows(*this, index, true)) {
+        return nullptr;  // a line found held: asked first
+      }
       return makeScreen<VRAMTestSuiteConsole>();
 
     case ITEM_VRAM_SINGLE_TEST:  // one algorithm of the suite
@@ -89,6 +92,10 @@ Screen* VideoMenu::_getSelectedMenuItemScreen(int index) {
 }
 
 const __FlashStringHelper* VideoMenu::_getMenuItemConfigValueF(uint8_t index) {
+  const __FlashStringHelper* asking = _heldLineGate.value(index);
+  if (asking != nullptr) {
+    return asking;
+  }
   switch (index) {
     case ITEM_VRAM_TEST_SUITE:  // the result of the last run
       return Globals.getLastOutcomeMark(TestArea::VRAM);

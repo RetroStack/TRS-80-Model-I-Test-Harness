@@ -621,7 +621,11 @@ and asserts them only by driving LOW.** The library re-drives them HIGH in `Mode
 and nowhere else, so the release has to follow every `begin()`: `releaseSharedLines()` in
 `BusScope.h`, called from `setup()` and from `exitLowLevelMode()`. `TEST*` has no second driver
 on the main board or in the Expansion Interface, so its push-pull idle level contends only
-with a faulty line.
+with a faulty line. Once the bus check has found that line - `TEST*` low before the harness
+drove it, or still low after it let go - the pin stays an input when the bus check closes,
+where `begin()` would drive it HIGH against whatever holds it, and every takeover is refused
+until a bus check finds the line free (1.3.0). From power-on to that check the library
+drives it HIGH; only the library could avoid that.
 
 The control strobes `RD*`, `WR*`, `IN*` and `OUT*` are the opposite case: with `TEST*`
 asserted they are not driven and have no pull-up, so the harness must hold them HIGH itself

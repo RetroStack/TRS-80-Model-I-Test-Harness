@@ -3,6 +3,8 @@
 
 #include <MenuScreen.h>
 
+#include "../../HeldLineGate.h"
+
 // The Video menu: the screen mirror, the video RAM viewer and tests, the
 // test screens, and three settings.
 //
@@ -43,6 +45,8 @@ class VideoMenu : public MenuScreen {
     ITEM_TEST_SCREENS,
     ITEM_COUNT
   };
+
+  HeldLineGate _heldLineGate;  // see HeldLineGate.h
 };
 
 #endif  // VIDEO_MENU_H

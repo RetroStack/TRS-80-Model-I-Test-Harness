@@ -3,6 +3,8 @@
 
 #include <MenuScreen.h>
 
+#include "../../HeldLineGate.h"
+
 // The DRAM menu: the memory size the tests and the viewer use, the viewer,
 // the RAM test suite, and one algorithm of it on its own.
 //
@@ -33,6 +35,8 @@ class DRAMMenu : public MenuScreen {
     ITEM_SINGLE_TEST,
     ITEM_COUNT
   };
+
+  HeldLineGate _heldLineGate;  // see HeldLineGate.h
 };
 
 #endif  // DRAM_MENU_H

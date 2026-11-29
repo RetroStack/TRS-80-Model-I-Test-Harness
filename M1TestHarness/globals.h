@@ -12,6 +12,7 @@
 
 #include "./BoardRevision.h"
 #include "./Diagnosis.h"
+#include "./HeldLines.h"
 #include "./SwapCheck.h"
 #include "./Target.h"
 #include "./config.h"
@@ -137,6 +138,16 @@ class GlobalsClass {
   const SwapCheck::Swap& getSwap() const;
   void beginSwap(uint8_t from, uint8_t with, bool stayed);
 
+  // The lines the last Bus Check found held (HeldLines.h). A screen that
+  // would drive one of them opens only at a second press (HeldLineGate.h).
+  // Each Bus Check that gets as far as its checks sets it; none before.
+  const HeldLines::Record& getHeldLines() const {
+    return _heldLines;
+  }
+  void setHeldLines(const HeldLines::Record& lines) {
+    _heldLines = lines;
+  }
+
  private:
   BoardRevision _boardRevision;
   Target::Kind _target;
@@ -151,6 +162,7 @@ class GlobalsClass {
   uint8_t _areasRecorded;  // the tests that have recorded evidence, a bit each
   uint8_t _areasFailed;    // and the ones that have recorded a failure
   SwapCheck::Swap _swap;
+  HeldLines::Record _heldLines;
 
   void _forgetEvidence();
 };

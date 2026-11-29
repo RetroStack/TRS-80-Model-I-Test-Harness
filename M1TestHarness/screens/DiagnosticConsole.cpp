@@ -649,6 +649,7 @@ struct DiagnosticConsole::Results {
 DiagnosticConsole::DiagnosticConsole(bool launchedFromMenu) : ConsoleScreen() {
   _launchedFromMenu = launchedFromMenu;
   _aborted = false;
+  _testHeldLow = false;
   _modelRunning = false;
   _plan = Target::busCheckPlan(Target::Kind::UNKNOWN);
   _failed = false;
@@ -679,6 +680,13 @@ void DiagnosticConsole::close() {
   // Restart Model1 when leaving diagnostic screen (never begin(2): see
   // exitLowLevelMode()).
   exitLowLevelMode();
+  // The library has just made TEST* an output driving HIGH. Against a line
+  // that something holds LOW that is a short: let it go again. The bus stays
+  // refused (BusScope.h) until a Bus Check finds the line free.
+  if (_testHeldLow) {
+    Model1LowLevel::configWriteTEST(INPUT);
+    Model1LowLevel::writeTEST(LOW);
+  }
 
   // Call parent implementation
   ConsoleScreen::close();
@@ -711,6 +719,7 @@ void DiagnosticConsole::_abortBusTests(bool testWasDriven, uint16_t lowSamples) 
 
   _autoForward.cancel();
   _aborted = true;
+  _testHeldLow = !testWasDriven;
   if (testWasDriven) {
     Model1LowLevel::writeTEST(HIGH);
   }
@@ -917,6 +926,7 @@ void DiagnosticConsole::_executeOnce() {
   _runBusChecks(results);
   _releaseTest(results);
   _logBusResults(results);
+  _recordHeldLines(results);
   _runResetButtonCheck(results);
 
   // The results are read, not watched. Run from the menu, a full page waits
@@ -926,6 +936,25 @@ void DiagnosticConsole::_executeOnce() {
   _recordEvidence(results);
   _printResults(results);
   _finish(_printOverall(results));
+}
+
+// The lines found held, for the screens that would drive them (HeldLines.h).
+// What a Rev A holds is left out, set or not: `control` no longer has it when
+// the board is set to Rev A, and looksLikeRevA says it is exactly those three.
+void DiagnosticConsole::_recordHeldLines(const Results& results) {
+  Globals.setHeldLines(HeldLines::of(
+      results.address.stuckHigh, results.address.stuckLow, (uint8_t)results.data.stuckHigh,
+      (uint8_t)results.data.stuckLow, results.control.lines.stuckHigh,
+      results.control.lines.stuckLow, results.looksLikeRevA));
+}
+
+// Whether the start goes on to hardware detection from here: not after an
+// abort, not where Target says so, and not when Bus Check found a line held
+// that detection would drive for as long as it runs.
+bool DiagnosticConsole::_detectionFollows() const {
+  return !_launchedFromMenu && !_aborted &&
+         Target::hardwareDetectionFollows(Globals.getTarget(), _failed) &&
+         HeldLines::drivenHeld(Globals.getHeldLines(), false).bus == HeldLines::Bus::NONE;
 }
 
 // What the run found, line by line, for the diagnosis.
@@ -1166,6 +1195,7 @@ void DiagnosticConsole::_releaseTest(Results& results) {
     // against that would be a short. The next screen is the main menu, as
     // after an abort, because nothing that takes the bus can work.
     _aborted = true;
+    _testHeldLow = true;
     setInk(*this, Ink::FAIL);
     println(F(" FAILED"));
     setInk(*this, Ink::STEP);
@@ -1483,8 +1513,7 @@ void DiagnosticConsole::_finish(TestOutcome overall) {
   setProgressValue(100);  // All tests complete
 
   // Where a button leads from here: see actionTaken.
-  const bool toMainMenu = _launchedFromMenu || _aborted ||
-                          !Target::hardwareDetectionFollows(Globals.getTarget(), _failed);
+  const bool toMainMenu = !_detectionFollows();
   setInk(*this, Ink::GREEN);
   if (toMainMenu) {
     printWrapped(*this, Text::pressForMainMenu());
@@ -1512,9 +1541,9 @@ Screen* DiagnosticConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_
     // take it straight away and store what it read. Go to the menu instead;
     // nothing is locked, and the diagnostic can be run again from there.
     // Nor is hardware detection the next step where there is no Model I to
-    // ask, or where lines are held on a cable with nothing found on it.
-    if (_aborted || _launchedFromMenu ||
-        !Target::hardwareDetectionFollows(Globals.getTarget(), _failed)) {
+    // ask, where lines are held on a cable with nothing found on it, or
+    // where it would drive a line found held: from the menu it asks first.
+    if (!_detectionFollows()) {
       return makeScreen<MainMenu>();
     }
     return makeScreen<HardwareDetectionConsole>();

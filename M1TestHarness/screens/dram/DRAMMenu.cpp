@@ -49,6 +49,9 @@ Screen* DRAMMenu::_getSelectedMenuItemScreen(int index) {
       return makeScreen<MemoryViewerConsole>(MemoryViewer::Region::DRAM);
 
     case ITEM_TEST_SUITE:
+      if (!_heldLineGate.allows(*this, index, true)) {
+        return nullptr;  // a line found held: asked first
+      }
       return makeScreen<DRAMTestSuiteConsole>();
 
     case ITEM_SINGLE_TEST:  // one algorithm of the suite
@@ -65,6 +68,10 @@ Screen* DRAMMenu::_getSelectedMenuItemScreen(int index) {
 // The result of the last run beside the tests' row. Null for the other
 // rows, which sends the menu on to _getMenuItemConfigValue().
 const __FlashStringHelper* DRAMMenu::_getMenuItemConfigValueF(uint8_t index) {
+  const __FlashStringHelper* asking = _heldLineGate.value(index);
+  if (asking != nullptr) {
+    return asking;
+  }
   return index == ITEM_TEST_SUITE ? Globals.getLastOutcomeMark(TestArea::DRAM) : nullptr;
 }
 

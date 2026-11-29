@@ -28,6 +28,9 @@ Screen* ExpansionMenu::_getSelectedMenuItemScreen(int index) {
       return makeScreen<EiCheckConsole>();
 
     case ITEM_RAM_TESTS:
+      if (!_heldLineGate.allows(*this, index, true)) {
+        return nullptr;  // a line found held: asked first
+      }
       return makeScreen<EiRamTestSuiteConsole>();
 
     case ITEM_BACK:
@@ -40,6 +43,10 @@ Screen* ExpansionMenu::_getSelectedMenuItemScreen(int index) {
 
 // The result of the last run beside its row.
 const __FlashStringHelper* ExpansionMenu::_getMenuItemConfigValueF(uint8_t index) {
+  const __FlashStringHelper* asking = _heldLineGate.value(index);
+  if (asking != nullptr) {
+    return asking;
+  }
   switch (index) {
     case ITEM_CHECK:
       return Globals.getLastOutcomeMark(TestArea::EI_CHECK);

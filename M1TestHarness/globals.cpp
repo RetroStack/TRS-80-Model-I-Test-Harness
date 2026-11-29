@@ -114,7 +114,8 @@ GlobalsClass::GlobalsClass()
       _menuItem(),
       _lastOutcome(),
       _areasRecorded(0),
-      _areasFailed(0) {
+      _areasFailed(0),
+      _heldLines(HeldLines::none()) {
   _evidence.clear();
   _swap.clear();
 }

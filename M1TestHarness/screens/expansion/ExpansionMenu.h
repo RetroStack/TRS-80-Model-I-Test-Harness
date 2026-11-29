@@ -3,6 +3,8 @@
 
 #include <MenuScreen.h>
 
+#include "../../HeldLineGate.h"
+
 // Exp Interface: what the harness can ask an Expansion Interface, with a
 // Model I on its cable or without one.
 class ExpansionMenu : public MenuScreen {
@@ -20,6 +22,8 @@ class ExpansionMenu : public MenuScreen {
     ITEM_RAM_TESTS,
     ITEM_COUNT
   };
+
+  HeldLineGate _heldLineGate;  // see HeldLineGate.h
 };
 
 #endif  // EXPANSION_MENU_H

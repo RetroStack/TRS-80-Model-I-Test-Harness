@@ -57,6 +57,8 @@ class DiagnosticConsole : public ConsoleScreen {
   void _abortBusTests(bool testWasDriven, uint16_t lowSamples);
   void _logBusResults(const Results& results);
   void _recordEvidence(const Results& results);
+  void _recordHeldLines(const Results& results);
+  bool _detectionFollows() const;
   void _beginStep(const __FlashStringHelper* label, uint8_t progress);
   void _endStep(uint8_t progress);
   void _printSectionTitle(const __FlashStringHelper* title);
@@ -73,6 +75,10 @@ class DiagnosticConsole : public ConsoleScreen {
   // The bus is not usable: a TEST* check failed and the bus tests did not
   // run, or TEST* was not released after them. The way on is the main menu.
   bool _aborted;
+  // Something holds TEST* LOW: before the harness drove it, or after it let
+  // go. The pin stays an input when the screen closes, where the library
+  // would drive it HIGH against whatever holds it.
+  bool _testHeldLow;
   // RAS* or RD* moved while the check listened, before it took the bus
   // (Presence.h). Without that, a row of stuck lines is first of all a
   // machine that is off or not connected.

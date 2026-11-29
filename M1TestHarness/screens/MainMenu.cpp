@@ -49,6 +49,9 @@ Screen* MainMenu::_getSelectedMenuItemScreen(int index) {
       return makeScreen<DiagnosticConsole>(true);
 
     case ITEM_HARDWARE_DETECTION:
+      if (!_heldLineGate.allows(*this, index, false)) {
+        return nullptr;  // a line found held: asked first
+      }
       return makeScreen<HardwareDetectionConsole>();
 
     case ITEM_DIAGNOSIS:  // the parts ledger
@@ -67,6 +70,9 @@ Screen* MainMenu::_getSelectedMenuItemScreen(int index) {
       return makeScreen<VideoMenu>();
 
     case ITEM_KEYBOARD:  // Keyboard
+      if (!_heldLineGate.allows(*this, index, false)) {
+        return nullptr;
+      }
       return makeScreen<KeyboardTester>();
 
     case ITEM_ADVANCED:  // Advanced
@@ -91,6 +97,10 @@ Screen* MainMenu::_getSelectedMenuItemScreen(int index) {
 }
 
 const __FlashStringHelper* MainMenu::_getMenuItemConfigValueF(uint8_t index) {
+  const __FlashStringHelper* asking = _heldLineGate.value(index);
+  if (asking != nullptr) {
+    return asking;
+  }
   switch (index) {
     case ITEM_BOARD_REVISION:
       return Globals.getBoardRevisionString();

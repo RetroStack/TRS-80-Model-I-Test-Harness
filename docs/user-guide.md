@@ -216,6 +216,19 @@ the main menu: HW Detection asks a Model I's questions.
 With **nothing** as the target the check runs as for a Model I. If it finds lines held, the
 start does not go on to HW Detection, which would drive them.
 
+**A held address line or strobe** - `RAS*`, `MUX`, `CAS*`, `RD*`, `WR*`, `IN*` or `OUT*` -
+stops the start at the main menu too, whatever the target: the bus check drives each line for
+a moment, HW Detection would hold it for as long as it runs. HW Detection, Keyboard and the
+three RAM suites then ask first. The first press names the line in the log, shows "Again?" on
+the row and, on a larger panel, "Line held: again?"; a second press within three seconds opens
+the screen. The RAM suites ask about a held data line as well, since they drive the data lines
+at every write. What a Rev A holds (below) does not count. The next Bus Check that finds the
+lines free ends it.
+
+**`TEST*` held LOW** - before the harness drove it, or still low after it let go - stops the
+bus check. The harness then leaves the pin as an input instead of driving it HIGH against
+whatever holds it, and no screen takes the bus until a Bus Check finds the line free.
+
 **A `TEST*` that does not go LOW when driven** stops the bus check too. Every later attempt to
 take the bus is refused with "TEST* does not go LOW when driven" in the log, and nothing is
 driven: the harness drives `TEST*` LOW for a few microseconds and reads it back before it

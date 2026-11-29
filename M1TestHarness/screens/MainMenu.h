@@ -3,6 +3,8 @@
 
 #include <MenuScreen.h>
 
+#include "../HeldLineGate.h"
+
 // The main menu: one row per area of the harness. A row opens a screen or a
 // menu. Beside the rows of the tests it shows what each said when it last ran
 // (Globals), and beside Board Rev the revision that is set.
@@ -36,6 +38,8 @@ class MainMenu : public MenuScreen {
     ITEM_HELP,
     ITEM_COUNT
   };
+
+  HeldLineGate _heldLineGate;  // see HeldLineGate.h
 };
 
 #endif  // MAIN_MENU_H
