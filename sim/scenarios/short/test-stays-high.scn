@@ -35,3 +35,4 @@ refuse  "SigGen: TEST* = LOW"
 
 rules   clean
 fights  none but TEST* 1000ms
+# No refresh line: with TEST* stuck high the bus is never taken.

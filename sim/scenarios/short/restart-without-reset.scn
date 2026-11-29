@@ -20,3 +20,4 @@ expect  "Target: RESULT proposed=Model I" 10000
 refuse  "[ERR"
 rules   clean
 fights  none
+refresh below 2000

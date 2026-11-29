@@ -78,7 +78,7 @@ press   RIGHT
 expect  "Swap: entered" 10000
 expect  "Ledger: swapped Z68 and Z" 20000
 wait    "Ledger: END" 5000
-refuse  "Ledger: swapped Z68 and Z19"
 
 rules   clean
 fights  none
+refresh below 2000

@@ -13,3 +13,5 @@ expect  "Diag: RESULT FAIL" 20000
 
 rules   clean
 fights  none but D3 2ms
+# No refresh line: the bus check stops at the shorted line, and nothing holds
+# the bus with the refresh running afterwards.

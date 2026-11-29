@@ -75,3 +75,4 @@ wait    "Ledger: END" 5000
 
 rules   clean
 fights  none
+refresh below 2000

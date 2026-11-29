@@ -32,3 +32,4 @@ trace   stop
 
 rules   clean
 fights  none
+refresh below 2000

@@ -13,3 +13,5 @@ expect  "Diag: RESULT PASS inconclusive=0" 5000
 refuse  "[ERR"
 rules   clean
 fights  none
+# No refresh line: the scenario ends in the bus check, which does not hold the
+# bus with the refresh running.

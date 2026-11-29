@@ -10,3 +10,5 @@ expect  "Diag: RESULT ABORTED" 5000
 
 rules   clean
 fights  none
+# No refresh line: with nothing on the cable the bus check stops at TEST*, and
+# the bus is never held with the refresh running.

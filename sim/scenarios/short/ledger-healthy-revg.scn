@@ -5,9 +5,9 @@ name    A healthy Rev G: the parts ledger after the boot checks
 
 target  model-i revg
 
+expect  "Ledger: bus check, 68 probes, 0 failed" 60000
+expect  "Ledger: hardware detection, 28 probes, 0 failed" 60000
 wait    "Opening screen 'Main Menu'" 60000
-refuse  "Ledger: bus check, 68 probes, 1 failed"
-refuse  "Ledger: hardware detection, 28 probes, 1 failed"
 
 # Board Rev > Rev G: the table of parts is that board's. What the checks of
 # the start recorded is kept.
@@ -38,3 +38,4 @@ refuse  "Ledger: not explained"
 
 rules   clean
 fights  none
+refresh below 2000

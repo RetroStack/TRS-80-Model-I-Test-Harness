@@ -25,3 +25,4 @@ refuse  "Config: board revision Rev D ->"
 
 rules   clean
 fights  none
+refresh below 2000

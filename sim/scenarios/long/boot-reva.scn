@@ -41,3 +41,4 @@ expect  "Diag: RESULT INCONCLUSIVE inconclusive=1" 20000
 
 rules   clean
 fights  none but RAS* 300ms CAS* 80ms MUX 200ms
+refresh below 2000

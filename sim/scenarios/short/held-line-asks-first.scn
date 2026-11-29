@@ -21,4 +21,6 @@ wait    "Opening screen 'HW Detection'" 5000
 expect  "Detect: START" 5000
 
 rules   clean
-fights  none but A12 10ms
+fights  none but A12 3ms
+# No refresh line: nothing holds the bus with the refresh running - that is
+# what the scenario checks.

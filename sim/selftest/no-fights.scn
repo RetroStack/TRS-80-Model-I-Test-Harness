@@ -1,0 +1,5 @@
+# must fail: a scenario closes with "rules" and "fights"; this one has no "fights" step
+name    A scenario that never asks about the lines
+target  nothing
+run     10
+rules   clean

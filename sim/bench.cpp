@@ -294,6 +294,15 @@ class Run {
       detail_ = "    " + why_ + "\n" + tail_();
       return Verdict::FAIL;
     }
+    // Every scenario says what it expects of the binding rules and of the
+    // lines the Mega drives: a scenario without them would pass whatever
+    // the firmware did to the bus.
+    if (!sawRules_ || !sawFights_) {
+      why_ = std::string("a scenario closes with \"rules\" and \"fights\"; this one has no ") +
+             (!sawRules_ ? "\"rules\"" : "\"fights\"") + " step";
+      detail_ = "    " + why_ + "\n";
+      return Verdict::FAIL;
+    }
     return Verdict::PASS;
   }
 
@@ -487,6 +496,7 @@ class Run {
       return Verdict::PASS;
     }
     if (verb == "rules" && parts.size() >= 2 && parts[1] == "clean" && butList_(parts)) {
+      sawRules_ = true;
       for (size_t i = 3; i < parts.size(); i++) {
         bool known = false;
         for (uint8_t r = 0; r < (uint8_t)Rule::COUNT; r++) {
@@ -508,6 +518,7 @@ class Run {
       return Verdict::PASS;
     }
     if (verb == "fights" && parts.size() >= 2 && parts[1] == "none" && butList_(parts)) {
+      sawFights_ = true;
       // "but" is followed by pairs: a line, and how long it may be fought
       // over in all.
       std::vector<std::pair<std::string, double> > bounds;
@@ -853,6 +864,8 @@ class Run {
   std::string why_;
   std::string detail_;
   int failedLine_;
+  bool sawRules_ = false;
+  bool sawFights_ = false;
 };
 
 }  // namespace

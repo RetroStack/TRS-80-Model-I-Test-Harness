@@ -36,3 +36,4 @@ refuse  "Opening screen 'HW Detection'"
 
 rules   clean
 fights  none but INT* 100us
+refresh below 2000

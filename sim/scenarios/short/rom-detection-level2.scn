@@ -14,3 +14,4 @@ expect  "ROM: RESULT PASS" 60000
 refuse  "[ERR"
 rules   clean
 fights  none
+refresh below 2000

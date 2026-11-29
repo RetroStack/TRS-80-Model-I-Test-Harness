@@ -110,7 +110,18 @@ fights  none
 
 A part or net of the Expansion Interface is written `ei:Z13`; on a target without an interface
 that fails the scenario. Menu rows are reached by counting presses of `DOWN`: a freshly started
-harness stands on the first row of every menu.
+harness stands on the first row of every menu, and a menu opened again stands on the row it was
+left from with SELECT - which is why a scenario that comes back to the main menu from Exp
+Interface reaches Diagnosis with `press UP 7`. Rows that are greyed out are skipped.
+
+**How a scenario closes.** Every scenario has a `rules` and a `fights` step - the bench fails
+one without - so that none passes whatever the firmware did to the bus. Every scenario that
+holds the bus with the refresh running says `refresh below 2000`, the margin of
+[constraints.md](constraints.md), section 2; one that does not hold the bus that way says why in
+a comment, since `refresh` fails where no refresh cycle ran. A line exempted from `fights` takes
+the bound its scenario's `-v` run shows, with room. A text the scenario must not see is a
+`refuse` only where the text could come; a count that has to be right is an `expect` of the
+right one, not a `refuse` of one wrong one.
 
 Every word is checked. A level or a direction that is neither of its two words, a number that is
 not one (`5s`, `x`), a pin the model does not connect, a key that is not on the keyboard, a rule

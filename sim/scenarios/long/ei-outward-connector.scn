@@ -41,3 +41,4 @@ expect  "Detect: RESULT SKIPPED bus not available" 5000
 
 rules   clean
 fights  none but INT* 100us
+# No refresh line: on the outward connector the bus is never taken.

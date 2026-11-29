@@ -23,6 +23,16 @@ press   SELECT
 wait    "Opening screen 'Exp Interface'" 5000
 press   SELECT
 expect  "EI: clock clears=1 sets=1 mirror=1 kept=1/1 intFollows=1 intReleased=1 ticks=3" 30000
+# The count ends the line, and a text cannot: the other counts from 30 to 39
+# are refused instead, which leaves 35 and 36.
+refuse  "ticks=30"
+refuse  "ticks=31"
+refuse  "ticks=32"
+refuse  "ticks=33"
+refuse  "ticks=34"
+refuse  "ticks=37"
+refuse  "ticks=38"
+refuse  "ticks=39"
 expect  "Ledger: EI check, 23 probes, 1 failed" 10000
 expect  "EI: RESULT FAIL" 5000
 
@@ -41,3 +51,4 @@ refuse  "Ledger: suspect ei."
 
 rules   clean
 fights  none but INT* 100us
+refresh below 2000

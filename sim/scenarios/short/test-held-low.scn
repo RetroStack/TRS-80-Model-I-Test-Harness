@@ -19,3 +19,4 @@ run     30000
 
 rules   clean
 fights  none but TEST* 30000ms
+# No refresh line: with TEST* held low the bus is never taken.

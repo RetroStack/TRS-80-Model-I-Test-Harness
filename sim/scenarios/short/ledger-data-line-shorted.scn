@@ -39,3 +39,4 @@ refuse  "Ledger: not explained"
 
 rules   clean
 fights  none but D7 5ms
+refresh below 2000

@@ -39,3 +39,4 @@ refuse  "Main board bit"
 
 rules   clean
 fights  none but INT* 100us
+refresh below 2000

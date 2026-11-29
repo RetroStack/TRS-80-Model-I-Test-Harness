@@ -13,3 +13,4 @@ expect  "ROM: RESULT INCONCLUSIVE type=- A=E076 B=F152 C=F88B" 60000
 
 rules   clean
 fights  none
+refresh below 2000

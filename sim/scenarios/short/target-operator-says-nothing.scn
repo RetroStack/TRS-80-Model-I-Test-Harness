@@ -23,3 +23,5 @@ refuse  "Opening screen 'HW Detection'"
 
 rules   clean
 fights  none
+# No refresh line: with nothing on the cable the bus is never held with the
+# refresh running.
