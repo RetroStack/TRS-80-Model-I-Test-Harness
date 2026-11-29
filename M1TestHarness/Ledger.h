@@ -18,50 +18,13 @@
 
 #include "./BoardRevision.h"
 #include "./Diagnosis.h"
+#include "./LedgerRead.h"
 #include "./SwapCheck.h"
 
 namespace Ledger {
 
-// The suspects that are named one by one. With more, the rest are counted.
-const uint8_t SUSPECTS_LISTED = 12;
-
-enum class Failure : uint8_t {
-  NOT_EXPLAINED,   // no fault of any part in the table fails this
-  COMES_AND_GOES,  // it has passed as well
-  WITHOUT_TABLE    // there is no table of parts for this board
-};
-
-class Reader {
- public:
-  virtual ~Reader() {}
-  // The board that is set has no table of parts. Only failures follow.
-  virtual void noTable() = 0;
-  // How many parts are in each state: PartState::COUNT numbers.
-  virtual void counts(const uint8_t* byState) = 0;
-  // Everything that could fail has: the machine is probably off.
-  virtual void nothingAnswers() = 0;
-  virtual void interfaceSilent() = 0;
-  // Two parts have changed places, "Z19" and "Z18": what the tests since
-  // say, and while that is WAITING the test to run again, a TestArea.
-  virtual void swapPending(const char* from, const char* with, SwapCheck::Outcome outcome,
-                           uint8_t runAgain) = 0;
-  // A suspect that could change places with a part of its value that is
-  // tested good: both by name and by their numbers in the table.
-  virtual void swapOffer(const char* part, const char* with, const char* value, uint8_t partIndex,
-                         uint8_t withIndex) = 0;
-  // A suspect: "Z19", "4116", "DRAM 4000 bit 3". alone: one fault of this
-  // part explains everything that failed.
-  virtual void suspect(const char* part, const char* value, const char* explains, bool alone) = 0;
-  virtual void moreSuspects(uint8_t count) = 0;
-  virtual void failure(const char* what, Failure kind) = 0;
-  // NONE when no probe is left that would decide anything.
-  virtual void next(Diagnosis::Test test, uint16_t decides) = 0;
-  // The parts of one state, as words: "Z13-21", "kb.SW1-65".
-  virtual void stateBegin(Diagnosis::PartState state, uint8_t count) = 0;
-  virtual void word(const char* text) = 0;
-  virtual void stateEnd() = 0;
-};
-
+// read() goes through the ledger of the table of what is on the cable once
+// (LedgerRead.h): the Diagnosis screen is one reader, the serial log another.
 void read(Reader& reader);
 
 // The reader that writes the ledger into the serial log, a line per call:
