@@ -206,6 +206,11 @@ relied on:
 - [ ] BUSAK\* is not wired to the shield (docs/constraints.md, section 8). Observing it needs
       a clip lead; see the bus-takeover spike.
 
+## Before the first push
+
+- [ ] Enable private vulnerability reporting (repository Settings > Code security): SECURITY.md
+      and the issue form's contact link send damage reports there.
+
 ## For the library
 
 These belong to the TRS-80 Model I Arduino library, not to this repository. Listed so they

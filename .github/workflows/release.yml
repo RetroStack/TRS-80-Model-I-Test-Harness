@@ -86,6 +86,11 @@ jobs:
           done
 
       # The top entry of the changelog, and how to put a file on the board.
+      - name: The licence texts that go with the images
+        run: >
+          cp "$(arduino-cli config get directories.user)/libraries/SD/LICENSE.txt"
+          release/GPL-3.0.txt
+
       - name: Write the release notes
         run: |
           awk '/^## /{entry++} entry==1' CHANGELOG.md > release/notes.md
@@ -102,6 +107,13 @@ jobs:
           Disconnect the harness from the Model I, or switch the Model I off, while you do.
           A file for another colour display shows no error: the screen stays white or
           garbled, and the serial log's `Boot: display` line names the display it is for.
+
+          ## Licence
+
+          The images link the SD library, which is under the GPL-3.0, and are distributed
+          under its terms (GPL-3.0.txt). THIRD_PARTY_NOTICES.md lists every component and
+          its notice; the source is this repository at this tag with the libraries named
+          there.
           NOTES
 
       - name: Publish the release
@@ -109,6 +121,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: >
           gh release create "$GITHUB_REF_NAME" release/*.hex
+          THIRD_PARTY_NOTICES.md release/GPL-3.0.txt
           --title "$GITHUB_REF_NAME"
           --notes-file release/notes.md
           --verify-tag

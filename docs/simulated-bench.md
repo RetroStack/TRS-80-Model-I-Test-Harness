@@ -19,7 +19,9 @@ matters as much as the rest.
 
 simavr is fetched at a pinned commit into `sim/build/`, which git ignores, and built with the
 host's compiler by `sim/build_simavr.sh`. It is GPL v3; nothing of it is copied into this
-repository or linked into the firmware.
+repository or linked into the firmware. A built bench links it, so the bench binary is GPL v3
+too and must not be published under this repository's MIT License
+([THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)).
 
 ## Running it
 

@@ -1,1 +1,5 @@
 blank_issues_enabled: true
+contact_links:
+  - name: A defect that can damage hardware
+    url: https://github.com/RetroStack/TRS-80-Model-I-Test-Harness/security/advisories/new
+    about: Report it privately, as SECURITY.md describes, not as a public issue.

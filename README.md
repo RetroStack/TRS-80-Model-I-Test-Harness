@@ -195,6 +195,8 @@ asks for either, and for the log of the run. A defect that can damage hardware g
 
 ## Licence and support
 
-Released under the [MIT License](LICENSE). The harness, the shield and the library are
-RetroStack projects; you can support the work on
+The source is released under the [MIT License](LICENSE). The firmware images of a release
+link the SD library, which is under the GPL-3.0, and are distributed under its terms;
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) lists everything they contain. The harness,
+the shield and the library are RetroStack projects; you can support the work on
 [Patreon](https://www.patreon.com/RetroStack).

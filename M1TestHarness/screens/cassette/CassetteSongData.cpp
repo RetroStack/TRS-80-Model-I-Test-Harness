@@ -5,6 +5,11 @@
 
 #include "../../SongDurations.h"
 
+// Where the melodies come from: THIRD_PARTY_NOTICES.md, "Melodies of the song
+// player". Tetris Theme is Korobeiniki, a Russian folk song in the public
+// domain; the seven others are themes still under copyright, with no licence
+// recorded, and are replaced with public-domain melodies.
+//
 // Song data format.
 //
 // A song is two parallel flash tables: a melody of note frequencies in Hz

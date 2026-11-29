@@ -1,0 +1,167 @@
+# Third-party notices
+
+The firmware images of a release - one `.hex` file per display - are built from this
+repository's source, which is under the [MIT License](LICENSE), and link the code listed
+below. One part of it, the SD library, is under the GNU General Public License version 3.
+**The combined images are therefore distributed under the terms of the GPL-3.0.** Their
+Corresponding Source is this repository at the release's tag - GitHub attaches an archive
+of it to each release - together with the libraries at the versions and sources below.
+The source files of this repository stay under the MIT License.
+
+| Component | Version | Licence | Source |
+| --- | --- | --- | --- |
+| TRS-80 Model I Arduino Library | commit `a2b61edfebcc51f77d77981c02e2c17ce7738c3f` | MIT | https://github.com/RetroStack/TRS-80-Model-I-Arduino-Library |
+| SD | 1.3.0 | GPL-3.0 | https://github.com/arduino-libraries/SD |
+| Adafruit GFX Library | 1.12.6 | BSD | https://github.com/adafruit/Adafruit-GFX-Library |
+| Adafruit BusIO | 1.17.4 | MIT | https://github.com/adafruit/Adafruit_BusIO |
+| Adafruit ST7735 and ST7789 Library | 1.11.0 | MIT | https://github.com/adafruit/Adafruit-ST7735-Library |
+| Adafruit ILI9341 | 1.6.3 | MIT | https://github.com/adafruit/Adafruit_ILI9341 |
+| Adafruit HX8357 Library | 1.1.20 | MIT | https://github.com/adafruit/Adafruit_HX8357_Library |
+| Adafruit SSD1306 | 2.5.16 | BSD | https://github.com/adafruit/Adafruit_SSD1306 |
+| Adafruit SH110X | 2.1.14 | BSD | https://github.com/adafruit/Adafruit_SH110x |
+| Arduino AVR core | `arduino:avr` 1.8.7 | LGPL-2.1 | https://github.com/arduino/ArduinoCore-avr |
+| avr-libc, in the AVR toolchain | as the core installs it | modified BSD | https://github.com/avrdudes/avr-libc |
+
+Each image links the TRS-80 Model I library, SD, Adafruit GFX, Adafruit BusIO, the AVR core
+and avr-libc, and the driver of its own display: ST7735 and ST7789 for the ST77xx panels,
+ILI9341, HX8357, SSD1306 or SH110X. The SD library is linked through the TRS-80 Model I
+library, although the harness has no SD card (TODO.md, "For the library").
+
+The texts of the GPL-3.0 (`GPL-3.0.txt`, from the SD library) and the LGPL-2.1
+(https://www.gnu.org/licenses/old-licenses/lgpl-2.1.txt) go with each release.
+
+**Not in any image:** the simulated bench (`sim/`) is built with simavr
+(https://github.com/buserror/simavr), which is GPL-3.0. A built bench is GPL-3.0 and is not
+to be published under the MIT License; this repository holds none of simavr's code.
+
+## Melodies of the song player
+
+The song player (Cassette > Song Player) plays eight melodies, written out as notes in
+`M1TestHarness/screens/cassette/CassetteSongData.cpp`.
+
+| Song | Source |
+| --- | --- |
+| Tetris Theme | Korobeiniki, a Russian folk song: public domain |
+| Imperial March, Super Mario, Pac-Man, Underworld, Simpsons Theme, Game of Thrones, Doom Theme | Themes of films, games and television series that are still under copyright; no licence is recorded for them. They are replaced with public-domain melodies |
+
+## Notices
+
+### TRS-80 Model I Arduino Library
+
+```text
+MIT License
+
+Copyright (c) 2024-2025 Ven Reddy, Marcel Erz
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+### Adafruit GFX Library
+
+```text
+Software License Agreement (BSD License)
+
+Copyright (c) 2012 Adafruit Industries.  All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+- Redistributions of source code must retain the above copyright notice,
+  this list of conditions and the following disclaimer.
+- Redistributions in binary form must reproduce the above copyright notice,
+  this list of conditions and the following disclaimer in the documentation
+  and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE
+LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+POSSIBILITY OF SUCH DAMAGE.
+```
+
+### Adafruit SSD1306 and Adafruit SH110X
+
+The two carry the same licence text.
+
+```text
+Software License Agreement (BSD License)
+
+Copyright (c) 2012, Adafruit Industries
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+1. Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+2. Redistributions in binary form must reproduce the above copyright
+notice, this list of conditions and the following disclaimer in the
+documentation and/or other materials provided with the distribution.
+3. Neither the name of the copyright holders nor the
+names of its contributors may be used to endorse or promote products
+derived from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS ''AS IS'' AND ANY
+EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY
+DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
+
+### Adafruit BusIO
+
+```text
+The MIT License (MIT)
+
+Copyright (c) 2017 Adafruit Industries
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+### Adafruit ST7735 and ST7789, ILI9341 and HX8357 libraries
+
+Each says in its README: "Written by Limor Fried/Ladyada for Adafruit Industries. MIT
+license, all text above must be included in any redistribution." The MIT License's text is
+the one of Adafruit BusIO above, with "Copyright (c) Adafruit Industries".

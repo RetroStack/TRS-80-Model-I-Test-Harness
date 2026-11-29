@@ -7,7 +7,8 @@ computer and can drive that computer's bus.
 ## What to report privately
 
 Use GitHub's private reporting for this repository (**Security** tab, **Report a
-vulnerability**) for:
+vulnerability**, or https://github.com/RetroStack/TRS-80-Model-I-Test-Harness/security/advisories/new)
+for:
 
 - a way the firmware can damage a Model I, an Expansion Interface, the shield or the
   Arduino - two outputs driving against each other, a write to the floppy controller's
@@ -15,7 +16,9 @@ vulnerability**) for:
   driven on an Expansion Interface's outward connector, edge connector pin 39 (Mega pin 17)
   driven;
 - a problem in the build or release process that could put other code into a released
-  firmware image.
+  firmware image;
+- a problem in the tools of `sim/` and `scripts/`, which fetch and build code from outside
+  this repository (simavr, the TRS-80 Model I library, the reference netlists).
 
 Please include the firmware version and build (About screen, or the first lines of the
 serial log), the board revision, whether an Expansion Interface is attached, and how to
@@ -28,5 +31,6 @@ bug, and the bug report form asks for what is needed to find it.
 
 ## Supported versions
 
-Only the latest release is maintained. The rules the firmware has to follow to be safe
+Until the first release, `main` is the maintained version; after it, the latest release
+is. The rules the firmware has to follow to be safe
 on the bench are in [docs/constraints.md](docs/constraints.md).
