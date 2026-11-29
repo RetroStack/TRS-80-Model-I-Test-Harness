@@ -1,0 +1,62 @@
+name    Rev G, one DRAM output stuck low: About sends the system report, a swap being judged in it
+
+# The report is the text a support request asks for, and its formats mix
+# %S, %s, %u and %lu where nothing checks them against their arguments. Its
+# lines are expected here, without the version, which changes with every
+# release. Then a swap is entered: the evidence is forgotten and nothing is
+# recorded until a test runs again. Before 1.3.0 a report sent then had no
+# ledger at all, and nothing in it said that two chips had changed places.
+
+target  model-i revg
+fault   pin Z19 14 low
+
+wait    "Opening screen 'Main Menu'" 90000
+select  "About"
+wait    "Opening screen 'About'" 5000
+press   RIGHT
+expect  "Report: BEGIN" 10000
+expect  "Report: firmware=" 5000
+expect  "Report: display=ST7796S 320x480 480x320 refresh=OCR2A:200" 5000
+expect  "Report: target=Model I board=Unknown" 5000
+expect  "Report: busCheck=" 5000
+expect  "Report: freeRam=" 5000
+expect  "Ledger: BEGIN board=Unknown" 5000
+expect  "Report: END" 10000
+press   MENU
+wait    "Opening screen 'Main Menu'" 5000
+
+# Board Rev > Rev G, ROM Detection, and the ledger offers the swap.
+select  "Board Rev"
+wait    "Opening screen 'Board Rev'" 5000
+select  "Rev G"
+wait    "Opening screen 'Main Menu'" 5000
+select  "ROM"
+wait    "Opening screen 'ROM'" 5000
+select  "ROM Detection"
+wait    "ROM: RESULT INCONCLUSIVE" 60000
+press   MENU
+wait    "Opening screen 'ROM'" 5000
+press   MENU
+wait    "Opening screen 'Main Menu'" 5000
+select  "Diagnosis"
+expect  "Ledger: swap Z19 with Z18 (4116)" 20000
+wait    "Ledger: END" 5000
+press   DOWN
+press   SELECT
+expect  "Swap: offered Z19 and Z18 (4116)" 10000
+press   RIGHT
+expect  "Swap: entered" 10000
+wait    "Ledger: END" 20000
+press   MENU
+wait    "Opening screen 'Main Menu'" 5000
+
+select  "About"
+wait    "Opening screen 'About'" 5000
+press   RIGHT
+expect  "Report: BEGIN" 10000
+expect  "Ledger: swapped Z19 and Z18: waiting, run again Bus Check" 10000
+expect  "Report: END" 10000
+
+rules   clean
+fights  none
+refresh below 2000

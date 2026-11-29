@@ -45,6 +45,14 @@ bool hasResult(TestArea area) {
 
 }  // namespace
 
+bool hasAnything() {
+  return !Globals.getEvidence().empty() || Globals.getSwap().pending;
+}
+
+void logEmpty() {
+  Globals.logger.infoF(F("Ledger: empty"));
+}
+
 void read(Reader& reader) {
   FaultDictionary::Dictionary dictionary;
   const bool table = tableFor(Globals.getTarget(), Globals.getBoardRevision(), dictionary);

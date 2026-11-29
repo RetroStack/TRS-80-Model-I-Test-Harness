@@ -358,12 +358,12 @@ void DiagnosisConsole::_executeOnce() {
 
   // After a swap nothing is recorded either, and the ledger says what to
   // run again.
-  if (Globals.getEvidence().empty() && !Globals.getSwap().pending) {
+  if (!Ledger::hasAnything()) {
     setInk(*this, Ink::TEXT);
     printWrapped(*this, F("Nothing is recorded yet. Bus Check and HW Detection are the two "
                           "that say most; RIGHT opens the first."));
     _next = (uint8_t)TestArea::BUS_CHECK;
-    Globals.logger.infoF(F("Ledger: empty"));
+    Ledger::logEmpty();
     printWrapped(*this, Text::pressMenuForBack());
     return;
   }

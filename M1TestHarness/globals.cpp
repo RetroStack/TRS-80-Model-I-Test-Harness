@@ -415,11 +415,16 @@ void logSystemReport() {
   Globals.logger.infoF(F("Report: freeRam=%u uptime=%lus"), freeRamBytes(), millis() / 1000UL);
 
   // The parts ledger, as the Diagnosis screen has it.
-  if (!Globals.getEvidence().empty()) {
+  // The ledger, also while a swap is being judged and nothing is recorded
+  // yet; "Ledger: empty" otherwise, so that a report without one can be told
+  // from that of an older firmware.
+  if (Ledger::hasAnything()) {
     Ledger::logBegin();
     Ledger::LogReader ledger;
     Ledger::read(ledger);
     Ledger::logEnd();
+  } else {
+    Ledger::logEmpty();
   }
   Globals.logger.infoF(F("Report: END"));
 }

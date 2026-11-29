@@ -60,6 +60,13 @@ class LogReader : public Reader {
 void logBegin();  // "Ledger: BEGIN board=Rev G passed=96 failed=1 ..."
 void logEnd();    // "Ledger: END"
 
+// Whether there is a ledger to read: something is recorded, or a swap is
+// being judged - after a swap nothing is recorded, and the ledger says what
+// to run again. The Diagnosis screen and the report ask this.
+bool hasAnything();
+// "Ledger: empty", for the log of a reader that found nothing to read.
+void logEmpty();
+
 const __FlashStringHelper* stateName(Diagnosis::PartState state);
 const __FlashStringHelper* testName(Diagnosis::Test test);
 // A test by the area its result is kept under: "DRAM Tests".
