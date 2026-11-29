@@ -73,10 +73,13 @@ to build may depend on an unresolved Spike.** Read it before trusting a document
 Verified against the tree at the time of writing.
 
 **Platform.** Arduino Mega 2560 plus the M1Shield, into the Model I 40-pin expansion
-edge connector. **SRAM is the binding constraint.** Flash has room, but no longer for
-anything: the three fault dictionaries of 1.2.0 are 21 KB of it, and the budget CI holds
-leaves some 6 KB. A new screen class costs static RAM as well - its table of virtual
-functions is kept there, 54 bytes of it - and so does a `switch` that only maps values.
+edge connector. **SRAM is the binding constraint.** Flash has room, but no longer for anything:
+the three fault dictionaries of 1.2.0 are 21 KB of it, and the budget CI holds leaves some 15
+KB. **The first 64 KB of flash is tighter.** Every string and table the firmware reads with
+`F()`, `pgm_read_*`, `memcpy_P` or `strcpy_P` has to lie there, since those reads take a 16-bit
+address; `scripts/size_check.sh` fails an image whose flash data ends less than 256 bytes below
+it, and reports how much is left. A new screen class costs static RAM as well - its table of
+virtual functions is kept there, 54 bytes of it - and so does a `switch` that only maps values.
 
 ### Build footprint
 
@@ -132,7 +135,8 @@ use, any CAS or CMD parsing.
 
 **Experimental code.** Written and tested on the host, but judged against limits that come
 from circuit diagrams. Each is a feature to confirm on a known-good machine, not dead code;
-both are compiled in every build and offered only with `HARNESS_EXPERIMENTAL=1`.
+both are compiled in every build, and offered, and linked into the image, only with
+`HARNESS_EXPERIMENTAL=1`.
 
 | Feature | Where | State | What is missing |
 | --- | --- | --- | --- |

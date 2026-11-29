@@ -50,7 +50,10 @@ Screen* CassetteMenu::_getSelectedMenuItemScreen(int index) {
   }
   switch (index) {
     case ITEM_TEST_SUITE:
-      return makeScreen<CassetteTestSuiteConsole>();
+      // The row can be opened only in an experimental build (below). Asking
+      // the same constant here keeps the suite out of every other build's
+      // flash: it is compiled everywhere and linked only where it is offered.
+      return HARNESS_EXPERIMENTAL != 0 ? makeScreen<CassetteTestSuiteConsole>() : nullptr;
 
     case ITEM_SONG_PLAYER:  // Song Player
       return makeScreen<CassetteSongPlayerMenu>();

@@ -13,11 +13,20 @@
 # screen being left still exists while the new one is built, and a single
 # formatted log call needs roughly 600 bytes of stack.
 #
-# Override with FLASH_BUDGET / RAM_BUDGET in the environment.
+# Third, where the flash data ends. Every table and string the firmware reads
+# with pgm_read_*, memcpy_P, strcpy_P or F() is read with a 16-bit address,
+# so it has to lie below 64 KB of flash; what lies beyond is read as other
+# bytes, silently. The linker puts that data between the vectors and the
+# constructors, so __ctors_start is where it ends. It has to stay NEAR_MARGIN
+# bytes below 0x10000. Data meant for 32-bit reads goes after the code and
+# does not count.
+#
+# Override with FLASH_BUDGET / RAM_BUDGET / NEAR_MARGIN in the environment.
 set -eu
 
 FLASH_BUDGET="${FLASH_BUDGET:-200000}"
 RAM_BUDGET="${RAM_BUDGET:-4096}"
+NEAR_MARGIN="${NEAR_MARGIN:-256}"
 
 if [ "$#" -ne 2 ]; then
   echo "usage: $0 <path-to-avr-size> <firmware.elf>" >&2
@@ -38,7 +47,22 @@ noinit="$(section .noinit)"
 flash=$((text + data))
 ram=$((data + bss + noinit))
 
-line="flash ${flash} / ${FLASH_BUDGET} B, static RAM ${ram} / ${RAM_BUDGET} B ($((8192 - ram)) B left for heap and stack)"
+# avr-nm stands next to avr-size.
+nm="$(dirname "$1")/$(basename "$1" | sed 's/size$/nm/')"
+near_end_hex="$("$nm" "$2" | awk '$3 == "__ctors_start" { print $1 }')"
+if [ -z "$near_end_hex" ]; then
+  echo "ERROR: no __ctors_start in $2: cannot tell where its flash data ends." >&2
+  exit 1
+fi
+near_end=$((0x$near_end_hex))
+near_left=$((65536 - near_end))
+if [ "$near_left" -ge 0 ]; then
+  near_text="$(printf 'flash data ends at 0x%X, %d B below 64 KB' "$near_end" "$near_left")"
+else
+  near_text="$(printf 'flash data ends at 0x%X, %d B BEYOND 64 KB' "$near_end" $((-near_left)))"
+fi
+
+line="flash ${flash} / ${FLASH_BUDGET} B, static RAM ${ram} / ${RAM_BUDGET} B ($((8192 - ram)) B left for heap and stack), ${near_text}"
 echo "$line"
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
   echo "- \`$2\`: ${line}" >> "$GITHUB_STEP_SUMMARY"
@@ -51,6 +75,10 @@ if [ "$flash" -gt "$FLASH_BUDGET" ]; then
 fi
 if [ "$ram" -gt "$RAM_BUDGET" ]; then
   echo "ERROR: static RAM exceeds the budget by $((ram - RAM_BUDGET)) bytes. Move tables and strings to flash (PROGMEM) before raising the budget." >&2
+  status=1
+fi
+if [ "$near_left" -lt "$NEAR_MARGIN" ]; then
+  echo "ERROR: ${near_text}; it has to end at least ${NEAR_MARGIN} B below. Strings and tables beyond 0xFFFF are read as other bytes. Move a large table out of the first 64 KB, or make it smaller." >&2
   status=1
 fi
 exit "$status"

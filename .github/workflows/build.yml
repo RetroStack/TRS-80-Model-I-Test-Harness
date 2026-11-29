@@ -83,7 +83,9 @@ jobs:
         run: pio run -e mega2560_ci
 
       # The toolchain only warns when static data fills the 8 KB of SRAM.
-      # This fails the job when flash or static RAM pass their budget.
+      # This fails the job when flash or static RAM pass their budget, or when
+      # the flash data that 16-bit reads reach ends less than 256 bytes below
+      # 64 KB.
       - name: Flash and SRAM budget
         run: >
           sh scripts/size_check.sh
@@ -108,6 +110,16 @@ jobs:
       # stops compiling unnoticed. Not a configuration to flash.
       - name: Build with every option on
         run: pio run -e mega2560_ci_options
+
+      # Not a configuration to flash, so not held to the budgets; but its flash
+      # data has to end below 64 KB like every image's, or the options' log
+      # lines and tables read as other bytes (scripts/size_check.sh).
+      - name: Flash data of the every-option build below 64 KB
+        run: >
+          FLASH_BUDGET=253952 RAM_BUDGET=8192
+          sh scripts/size_check.sh
+          "$HOME/.platformio/packages/toolchain-atmelavr/bin/avr-size"
+          .pio/build/mega2560_ci_options/firmware.elf
 
   host-tests:
     name: Host tests (native)

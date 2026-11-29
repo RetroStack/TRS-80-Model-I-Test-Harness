@@ -11,11 +11,11 @@
 // defined: a duration table shorter than its melody would be read past its
 // end, with the bus held.
 struct Song {
-  char name[16];           // as the menu and the log show it
-  const int* melody;       // NOTE_* frequencies and REST, in flash
-  const float* durations;  // one per note, in flash
-  uint16_t length;         // notes
-  uint8_t tempo;           // beats per minute
+  char name[16];             // as the menu and the log show it
+  const int* melody;         // NOTE_* frequencies and REST, in flash
+  const uint8_t* durations;  // one per note, in flash: see songNoteFraction()
+  uint16_t length;           // notes
+  uint8_t tempo;             // beats per minute
 };
 
 const uint8_t SONG_COUNT = 8;
@@ -25,6 +25,9 @@ extern const Song SONGS[SONG_COUNT];
 
 // A copy of one song's entry.
 Song songAt(uint8_t index);
+
+// How long note `note` of a song is held, as a fraction of a whole note.
+float songNoteFraction(const Song& song, uint16_t note);
 
 // A song's name as a flash string.
 const __FlashStringHelper* songName(uint8_t index);
