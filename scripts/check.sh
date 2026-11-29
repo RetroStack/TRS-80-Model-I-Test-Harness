@@ -199,6 +199,47 @@ else
   echo "$trace_tests" | tail -n 20 | sed 's/^/        /'
 fi
 
+# 14. What changes the DRAM refresh, holds the bus without it, or shorts the
+#     cassette relay's contacts appears only where docs/constraints.md allows
+#     it. Model1.begin(2) resets the refresh period (section 4); Timer 2's
+#     registers are the refresh (sections 2 and 3); analogWrite and a
+#     setLEDColor with three values write a timer's compare register (section
+#     3); a raw writeTEST(LOW), or the refresh switched off, holds the bus
+#     with no refresh and has to be listed in section 5; CR1 and CR2 both
+#     outputs short the relay's contacts (section 12). A new place for one of
+#     them is a change to its section first, and to this list with it.
+guarded() { # an extended regular expression, then the files allowed to have it
+  pattern="$1"
+  shift
+  found="$(git grep -nE "$pattern" -- 'M1TestHarness/*.h' 'M1TestHarness/*.cpp' \
+    'M1TestHarness/*.ino' | grep -vE '^[^:]+:[0-9]+:[[:space:]]*//' || true)"
+  for allowed in "$@"; do
+    found="$(printf '%s\n' "$found" | grep -v "^$allowed:" || true)"
+  done
+  if [ -n "$found" ]; then
+    printf '%s\n' "$found"
+  fi
+}
+guarded_calls="$(
+  guarded 'begin\(2\)' M1TestHarness/M1TestHarness.ino
+  guarded '(^|[^A-Za-z0-9_])(OCR2A|OCR2B|TCCR2A|TCCR2B|TIMSK2)[[:space:]]*[|&^]?=([^=]|$)' \
+    M1TestHarness/M1TestHarness.ino
+  guarded 'analogWrite[[:space:]]*\('
+  guarded 'setLEDColor[[:space:]]*\([^,()]*,[^,()]*,'
+  guarded 'writeTEST[[:space:]]*\([[:space:]]*LOW' M1TestHarness/screens/DiagnosticConsole.cpp \
+    M1TestHarness/screens/advanced/AdvancedSignalController.cpp
+  guarded 'deactivateMemoryRefresh[[:space:]]*\(' \
+    M1TestHarness/screens/cassette/CassetteSongPlayerMenu.cpp
+  guarded 'setCR[12]Mode[[:space:]]*\([[:space:]]*true' \
+    M1TestHarness/screens/cassette/CassetteTestSuiteConsole.cpp
+)"
+if [ -n "$guarded_calls" ]; then
+  fail "a call that touches the refresh, holds the bus raw or drives CR1/CR2 outside its allowed place:"
+  printf '%s\n' "$guarded_calls" | sed 's/^/        /'
+else
+  pass "refresh, raw bus holds and the relay pins only where docs/constraints.md allows them"
+fi
+
 if [ "$failures" -gt 0 ]; then
   echo "$failures check(s) failed."
   exit 1

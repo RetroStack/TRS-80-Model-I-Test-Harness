@@ -45,7 +45,10 @@
 //   key      <legend> down | up         a key of the Model I's keyboard
 //   run      <ms>
 //   rules    clean [but <rule>...]      no binding rule broken (Monitors.h)
-//   fights   none [but <line>...]       no line driven against the board
+//   fights   none [but <line> <time>...]
+//                                       no line driven against the board, but
+//                                       each line named for less than its
+//                                       time in all, e.g. 40us or 300ms
 //   refresh  below <microseconds>       no DRAM row left longer than that,
 //                                       and no hold of memory cycles without
 //                                       refresh (RefreshWatch.h)
@@ -222,7 +225,7 @@ const char* usageOf(const std::string& verb) {
       {"key", "key: <legend> down | up"},
       {"run", "run: <ms>"},
       {"rules", "rules: clean [but <rule>...]"},
-      {"fights", "fights: none [but <line>...]"},
+      {"fights", "fights: none [but <line> <time like 40us or 300ms>...]"},
       {"refresh", "refresh: below <microseconds>"},
       {"trace", "trace: start <name of letters, digits, - and _> | stop"},
       {"mega", "mega: reset | jump 0"},
@@ -464,23 +467,51 @@ class Run {
           return fail_("rules: no rule " + parts[i]);
         }
       }
+      bench_->judgeNow();
       for (uint8_t i = 0; i < (uint8_t)Rule::COUNT; i++) {
         if (bench_->rule((Rule)i).count != 0 && !allowed_(parts, SimBench::ruleName((Rule)i))) {
-          return fail_(std::string("rule broken: ") + SimBench::ruleName((Rule)i));
+          return fail_(std::string("rule broken: ") + SimBench::ruleName((Rule)i) +
+                       " (docs/constraints.md, section " + SimBench::ruleSection((Rule)i) + ")");
         }
       }
       return Verdict::PASS;
     }
     if (verb == "fights" && parts.size() >= 2 && parts[1] == "none" && butList_(parts)) {
-      for (size_t i = 3; i < parts.size(); i++) {
+      // "but" is followed by pairs: a line, and how long it may be fought
+      // over in all.
+      std::vector<std::pair<std::string, double> > bounds;
+      for (size_t i = 3; i < parts.size(); i += 2) {
         if (SimBench::busLine(parts[i].c_str()) == nullptr) {
           return fail_("fights: no line " + parts[i]);
         }
+        double us = 0;
+        if (i + 1 >= parts.size() || !durationOf_(parts[i + 1], us)) {
+          return fail_("fights: " + parts[i] + " needs a time, such as 40us or 300ms");
+        }
+        bounds.push_back(std::make_pair(parts[i], us));
       }
       for (uint8_t i = 0; i < SimBench::BUS_LINE_COUNT; i++) {
         const char* name = SimBench::BUS_LINES[i].name;
         const SimBench::LineRecord* line = bench_->line(name);
-        if (line != nullptr && line->fights != 0 && !allowed_(parts, name)) {
+        if (line == nullptr || line->fights == 0) {
+          continue;
+        }
+        const double fought = bench_->fightUs(*line);
+        bool exempt = false;
+        for (size_t b = 0; b < bounds.size(); b++) {
+          if (bounds[b].first != name) {
+            continue;
+          }
+          exempt = true;
+          if (fought >= bounds[b].second) {
+            char text[160];
+            snprintf(text, sizeof(text),
+                     "the Mega fought the board on %s for %.1f us, %u time(s): %.0f us allowed",
+                     name, fought, (unsigned)line->fights, bounds[b].second);
+            return fail_(text);
+          }
+        }
+        if (!exempt) {
           return fail_(std::string("the Mega fought the board on ") + name);
         }
       }
@@ -549,6 +580,24 @@ class Run {
   // "clean" or "none", alone or followed by "but" and at least one name.
   static bool butList_(const std::vector<std::string>& parts) {
     return parts.size() == 2 || (parts.size() >= 4 && parts[2] == "but");
+  }
+
+  // A time such as 40us or 300ms, in microseconds; more than nothing.
+  static bool durationOf_(const std::string& word, double& us) {
+    const size_t digits = word.find_first_not_of("0123456789");
+    if (digits == 0 || digits == std::string::npos || digits > 9) {
+      return false;
+    }
+    const std::string unit = word.substr(digits);
+    const double value = atof(word.substr(0, digits).c_str());
+    if (unit == "us") {
+      us = value;
+    } else if (unit == "ms") {
+      us = value * 1000.0;
+    } else {
+      return false;
+    }
+    return us > 0;
   }
 
   // A trace's name becomes a file name: letters, digits, '-' and '_'.

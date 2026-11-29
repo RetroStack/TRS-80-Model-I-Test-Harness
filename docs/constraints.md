@@ -118,6 +118,10 @@ an intermediate value there reprograms Timer 1.
 the LED for progress or intensity feedback would break refresh with no visible symptom
 other than corrupted memory readings it would then report as DRAM faults.
 
+**Held by:** `scripts/check.sh` rule 14 (no `analogWrite`, no `setLEDColor` with three values,
+Timer 2's registers written only in `setup()`); on the simulated bench the rule
+`refresh-timer`.
+
 ## 4. Model1.begin(2) resets the refresh period
 
 `Model1.begin(2)` re-runs the timer setup and overwrites `OCR2A` with the library
@@ -131,6 +135,10 @@ back: the bus diagnostic (`DiagnosticConsole::close()`) and the signal generator
 **Rule: call `Model1.begin(2)` only in `setup()`.** Everywhere else use `Model1.begin()`,
 which leaves `_timer` and the Timer 2 registers alone so refresh re-arms correctly on the
 next `activateTestSignal()`.
+
+**Held by:** `scripts/check.sh` rule 14 (`Model1.begin(2)` only in `M1TestHarness.ino`); on the
+simulated bench the rule `refresh-timer`, which breaks when the refresh period is not 200 while
+the bus is held.
 
 ## 5. Who refreshes DRAM, and when
 
@@ -166,6 +174,10 @@ took.
 The useful corollary still stands: any feature that runs with `TEST*` released - cassette
 replay, the Z80 exerciser - has no refresh ISR running, therefore no ISR jitter to fight and
 no decay risk, because the live Z80 is refreshing through its normal instruction fetch.
+
+**Held by:** `scripts/check.sh` rule 14, which allows a raw `writeTEST(LOW)` and
+`deactivateMemoryRefresh()` only in the files of the table above; on the simulated bench
+`refresh below`, which fails a hold that made memory cycles without refreshing.
 
 ## 6. There is no spare hardware UART
 
@@ -217,6 +229,8 @@ The shield's J1 maps odd n to Model I edge pin n+1 and even n to n-1, so pads 30
 land on Model I edge pins 29 and 37 - both grounds, and that routing is correct.
 **Configuring pin 5 or 6 as an output and driving it high shorts to ground.** Do not use
 them, and do not treat a label containing "UNUSED" as evidence that a pin is available.
+
+**Held by:** the simulated bench's rule `ground-pin-driven` (Mega pin 5 or 6 an output).
 
 ## 7. SPI is shared between the display and the SD card
 
@@ -348,6 +362,9 @@ relay is one pin driven LOW and the other an input with its pull-up on, read aft
 They are already used by `CassetteTestSuiteConsole` and are needed by injection. **They
 are not available to be repurposed** as, for example, an inter-unit sync strobe.
 
+**Held by:** `scripts/check.sh` rule 14 (`setCR1Mode(true)` and `setCR2Mode(true)` only in
+`CassetteTestSuiteConsole.cpp`); on the simulated bench the rule `both-relays`.
+
 ## 13. Things that simply are not reachable
 
 Recorded so they are not re-proposed:
@@ -413,6 +430,8 @@ Rules, not suggestions:
   which stops activity rather than starting it.
 - Anything that steps the head is gated on an operator-declared "no disk in drive", and
   the default when that is unknown is **blocked**, not permitted.
+
+**Held by:** the simulated bench's rule `latch-write` (a write cycle at `37E0-37FF`).
 
 ## 15. Reading 0x37E0 has a side effect
 
@@ -580,6 +599,9 @@ on. What it then reads, from the netlists and not yet from a bench:
 So LOW says "a main board is there" and HIGH says nothing by itself. It tells Rev G and the
 Japanese boards from Rev A, D and E only while a Model I is known to be powered and answering.
 
+**Held by:** `scripts/check.sh` rule 12 (only `EdgePin39.h` names the pin, and only reads it);
+on the simulated bench the rule `pin-17-driven`.
+
 ## 22. INT\*, WAIT\* and TEST\* are shared lines with pull-ups
 
 On every main-board revision `INT*`, `WAIT*` and `TEST*` each have a 4.7k pull-up to +5 V
@@ -616,6 +638,9 @@ whatever `TEST*` says. It is `IORQ*` OR `M1*`, from a gate without an enable (`Z
 on the US boards, `Z64` pin 8 on the Japanese ones, straight to pin 14 of the connector).
 With the Z80 off its bus `M1*` is HIGH, and so is the line. The harness only reads it, and
 the bus check reports an `INT_ACK*` that reads LOW on every sample while the bus is held.
+
+**Held by:** the simulated bench's rule `shared-line-high`: `INT*` or `WAIT*` an output driven
+high for longer than the library's own moment of it at `begin()`.
 
 ## 23. The Expansion Interface is not a transparent extension of the bus
 
@@ -675,6 +700,8 @@ for. In every other case it is a second driver:
 ROM, DRAM and video RAM are different: their data buffers are enabled only together with
 `RD*`, so a write cycle to their addresses turns no driver on.
 
+**Held by:** the simulated bench's rule `keyboard-data`.
+
 ## 25. SYS_RES\* is an output of the main board
 
 On Rev A, D, E and G, pin 2 of the connector is driven by a gate with a totem-pole output
@@ -689,6 +716,8 @@ runs.
 - On an Expansion Interface alone the line has only a pull-up and the floppy controller's
   reset input on it (section 23). Driving it there is electrically possible and is not done
   by the firmware.
+
+**Held by:** the simulated bench's rule `sys-res-driven`.
 
 ## 26. What TEST\* switches off, and what it switches on
 
@@ -714,6 +743,8 @@ Two consequences for any test:
   what a running machine does.
 - **That the lines are released is the one thing a harness-run test does show about them.** A
   line that is still driven under `TEST*` reads as stuck in the bus check.
+
+**Held by:** the simulated bench's rule `bus-without-test`, with a Model I on the cable.
 
 ## 27. RAS\* on the connector is the Z80's MREQ\*
 

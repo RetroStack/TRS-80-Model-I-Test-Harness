@@ -40,4 +40,4 @@ wait    "Ledger: END" 10000
 refuse  "Ledger: suspect ei."
 
 rules   clean
-fights  none but INT*
+fights  none but INT* 100us

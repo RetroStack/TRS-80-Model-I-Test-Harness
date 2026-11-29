@@ -60,4 +60,4 @@ expect  "Ledger: next EI Check" 5000
 wait    "Ledger: END" 10000
 
 rules   clean
-fights  none but INT*
+fights  none but INT* 100us

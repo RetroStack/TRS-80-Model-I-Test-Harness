@@ -12,4 +12,4 @@ expect  "Diag: address stuckHigh=0000 stuckLow=0000" 5000
 expect  "Diag: RESULT FAIL" 20000
 
 rules   clean
-fights  none but D3
+fights  none but D3 2ms

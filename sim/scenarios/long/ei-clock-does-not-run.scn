@@ -51,4 +51,4 @@ refuse  "Ledger: the Expansion Interface gives no sign of itself"
 refuse  "Ledger: not explained"
 
 rules   clean
-fights  none but INT*
+fights  none but INT* 100us

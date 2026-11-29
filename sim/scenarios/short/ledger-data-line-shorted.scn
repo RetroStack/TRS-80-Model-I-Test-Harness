@@ -38,4 +38,4 @@ refuse  "Ledger: suspect Z63"
 refuse  "Ledger: not explained"
 
 rules   clean
-fights  none but D7
+fights  none but D7 5ms

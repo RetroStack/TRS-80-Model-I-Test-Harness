@@ -40,4 +40,4 @@ expect  "Bus: not taken (hardware detection), the target is an interface's outwa
 expect  "Detect: RESULT SKIPPED bus not available" 5000
 
 rules   clean
-fights  none but INT*
+fights  none but INT* 100us

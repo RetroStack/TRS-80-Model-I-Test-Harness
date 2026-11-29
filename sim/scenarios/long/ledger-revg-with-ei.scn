@@ -47,4 +47,4 @@ refuse  "Ledger: no table"
 refuse  "Ledger: not explained"
 
 rules   clean
-fights  none but INT*
+fights  none but INT* 100us

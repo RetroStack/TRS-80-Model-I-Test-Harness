@@ -27,5 +27,5 @@ wait    "Opening screen 'Exp Interface'" 5000
 refuse  "[ERR"
 refuse  "not kept for the ledger"
 rules   clean
-fights  none but INT*
+fights  none but INT* 100us
 refresh below 2000

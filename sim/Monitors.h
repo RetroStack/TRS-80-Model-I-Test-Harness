@@ -8,8 +8,9 @@
 // occurrence kept: when, at which address, and what the pins were. Nothing
 // here stops the firmware - a scenario decides what to make of the counts.
 //
-// The rules are in Rules.h, as a function of the ports that a host test
-// breaks and keeps one by one.
+// The rules are in Rules.h, as functions of the ports, of time and of Timer
+// 2 that a host test breaks and keeps one by one; each names the section of
+// docs/constraints.md that states it.
 //
 // And two measurements, and one record:
 //
@@ -75,6 +76,19 @@ class MonitoredBench : public Bench {
     return nullptr;
   }
 
+  // How long the Mega fought the board on a line, in microseconds, the
+  // fight going on now included.
+  double fightUs(const LineRecord& record) const {
+    const uint64_t running = record.since != 0 ? avr_->cycle - record.since : 0;
+    return (double)(record.fightCycles + running) / 16.0;
+  }
+
+  // The rules judged once more, now: a step that asks about them sees a
+  // stretch of a line driven high that is still going on.
+  void judgeNow() {
+    judgeAll_();
+  }
+
   // The longest a DRAM row went without a cycle while TEST* was held, in
   // microseconds, the hold going on now included. Only holds in which the
   // refresh ran are counted: the screens that take the bus with the raw
@@ -122,19 +136,23 @@ class MonitoredBench : public Bench {
       if (rules_[i].count == 0) {
         continue;
       }
-      snprintf(line, sizeof(line), "  rule %s broken %u time(s), first at %.3f ms, address %04X\n",
-               ruleName((Rule)i), (unsigned)rules_[i].count,
-               (double)rules_[i].firstCycle / CYCLES_PER_MS, rules_[i].firstAddress);
+      snprintf(line, sizeof(line), "  rule %s (section %s) broken %u time(s), first at %.3f ms",
+               ruleName((Rule)i), ruleSection((Rule)i), (unsigned)rules_[i].count,
+               (double)rules_[i].firstCycle / CYCLES_PER_MS);
       text += line;
+      if (ruleHasAddress((Rule)i)) {
+        snprintf(line, sizeof(line), ", address %04X", rules_[i].firstAddress);
+        text += line;
+      }
+      text += "\n";
     }
     for (uint8_t i = 0; i < lineCount_; i++) {
       if (lines_[i].fights == 0) {
         continue;
       }
-      const uint64_t running = lines_[i].since != 0 ? avr_->cycle - lines_[i].since : 0;
       snprintf(line, sizeof(line), "  %s: %u fight(s), %.1f us together%s\n", lines_[i].name,
-               (unsigned)lines_[i].fights, (double)(lines_[i].fightCycles + running) / 16.0,
-               running != 0 ? ", one still going on" : "");
+               (unsigned)lines_[i].fights, fightUs(lines_[i]),
+               lines_[i].since != 0 ? ", one still going on" : "");
       text += line;
     }
     snprintf(line, sizeof(line),
@@ -149,20 +167,7 @@ class MonitoredBench : public Bench {
 
  protected:
   void portChanged_(char /*port*/) override {
-    PortState ports;
-    static const char portLetters[] = {'A', 'C', 'D', 'E', 'F', 'G', 'H', 'J', 'K', 'L'};
-    for (size_t i = 0; i < sizeof(portLetters); i++) {
-      ports.ddr[portLetters[i] - 'A'] = ddr(portLetters[i]);
-      ports.latch[portLetters[i] - 'A'] = latch(portLetters[i]);
-    }
-    const BusView bus = busViewOf(ports);
-    const bool modelI = rig.target == Target::MODEL_I || rig.target == Target::MODEL_I_WITH_EI;
-    bool broken[(uint8_t)Rule::COUNT];
-    judgeRules(ports, modelI, broken);
-    for (uint8_t i = 0; i < (uint8_t)Rule::COUNT; i++) {
-      judge_((Rule)i, broken[i], bus.address);
-    }
-
+    const BusView bus = judgeAll_();
     watchFights_();
     refresh_.note(bus, avr_->cycle);
     if (trace_.running()) {
@@ -173,6 +178,33 @@ class MonitoredBench : public Bench {
   }
 
  private:
+  // Timer 2's registers, in the Mega's data space.
+  static const uint16_t TCCR2A_ADDRESS = 0xB0;
+  static const uint16_t TCCR2B_ADDRESS = 0xB1;
+  static const uint16_t OCR2A_ADDRESS = 0xB3;
+
+  // Every rule, with the ports as they are now.
+  BusView judgeAll_() {
+    PortState ports;
+    static const char portLetters[] = {'A', 'C', 'D', 'E', 'F', 'G', 'H', 'J', 'K', 'L'};
+    for (size_t i = 0; i < sizeof(portLetters); i++) {
+      ports.ddr[portLetters[i] - 'A'] = ddr(portLetters[i]);
+      ports.latch[portLetters[i] - 'A'] = latch(portLetters[i]);
+    }
+    const BusView bus = busViewOf(ports);
+    const bool modelI = rig.target == Target::MODEL_I || rig.target == Target::MODEL_I_WITH_EI;
+    bool broken[(uint8_t)Rule::COUNT];
+    judgeRules(ports, modelI, broken);
+    broken[(uint8_t)Rule::SHARED_LINE_HIGH] = sharedLines_.note(ports, avr_->cycle);
+    const TimerState timer = {avr_->data[TCCR2A_ADDRESS], avr_->data[TCCR2B_ADDRESS],
+                              avr_->data[OCR2A_ADDRESS]};
+    broken[(uint8_t)Rule::REFRESH_TIMER] = refreshTimerChanged(bus.testLow, timer);
+    for (uint8_t i = 0; i < (uint8_t)Rule::COUNT; i++) {
+      judge_((Rule)i, broken[i], bus.address);
+    }
+    return bus;
+  }
+
   void addLine_(const BusLinePin& pin) {
     LineRecord& record = lines_[lineCount_++];
     record.name = pin.name;
@@ -244,6 +276,7 @@ class MonitoredBench : public Bench {
   uint8_t lineCount_;
   Trace trace_;
   RefreshWatch refresh_;
+  SharedLineWatch sharedLines_;
 };
 
 }  // namespace SimBench

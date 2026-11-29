@@ -40,4 +40,4 @@ refuse  "Ledger: suspect ei.Z19"
 refuse  "Ledger: not explained"
 
 rules   clean
-fights  none but INT*
+fights  none but INT* 100us

@@ -48,4 +48,4 @@ refuse  "Ledger: no table"
 refuse  "[ERR"
 
 rules   clean
-fights  none but INT*
+fights  none but INT* 100us

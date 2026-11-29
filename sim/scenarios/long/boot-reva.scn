@@ -40,4 +40,4 @@ expect  "Diag: RAS*, CAS*, MUX held by the board, as a Rev A does - not counted"
 expect  "Diag: RESULT INCONCLUSIVE inconclusive=1" 20000
 
 rules   clean
-fights  none but RAS* CAS* MUX
+fights  none but RAS* 300ms CAS* 80ms MUX 200ms

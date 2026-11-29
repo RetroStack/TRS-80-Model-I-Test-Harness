@@ -38,4 +38,4 @@ expect  "DRAM: RESULT FAIL" 5000
 refuse  "Main board bit"
 
 rules   clean
-fights  none but INT*
+fights  none but INT* 100us

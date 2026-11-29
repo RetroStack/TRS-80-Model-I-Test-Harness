@@ -49,9 +49,17 @@ inline const BusLinePin& dataLine(uint8_t bit) {
 const BusLinePin EDGE_PIN_39 = {"pin 39", 'H', 0, 39};
 
 // The cassette's two remote relays, which must never both be outputs
-// (docs/constraints.md, section 6).
+// (docs/constraints.md, section 12).
 const char RELAY_PORT = 'L';
 const uint8_t RELAY_BITS = 0xC0;
+
+// Mega pins 5 and 6, tied to the Model I's ground on the shield
+// (docs/constraints.md, section 6).
+struct GroundPin {
+  char port;
+  uint8_t bit;
+};
+const GroundPin GROUND_PINS[] = {{'E', 3}, {'H', 3}};
 
 // The shield's buttons, in the order of Button (Bench.h): MENU, SELECT,
 // LEFT, RIGHT, DOWN, UP. Each pulls its pin to ground.

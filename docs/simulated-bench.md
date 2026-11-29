@@ -84,7 +84,7 @@ fights  none
 | `key <legend> down` / `up` | a key of the Model I, by what is printed on it |
 | `run <ms>` | let time pass |
 | `rules clean [but <rule>...]` | no binding rule was broken |
-| `fights none [but <line>...]` | the Mega never drove a line against the board |
+| `fights none [but <line> <time>...]` | the Mega never drove a line against the board - but each line named, for less than its time in all, a fight still going on included: `fights none but INT* 40us`, `fights none but RAS* 300ms` |
 | `refresh below <us>` | no DRAM row went longer without a cycle while the bus was held, the hold going on now included; and no hold made 128 memory cycles without 128 refresh cycles, which means its refresh stopped |
 | `trace start <name>`, `trace stop` | from here to there the six strobes, `MUX` and `TEST*` are written to `sim/build/traces/<name>.vcd`, as a logic analyser on the cable would record them: for [the comparison below](#the-bench-against-a-logic-analyser). `stop` fails when no line moved |
 | `joystick <position>` / `press` / `release` | the shield's joystick: `centre`, `up`, `down`, `left`, `right`, `up-left`, `up-right`, `down-left`, `down-right`; its button pressed or released. Centred and released unless said, for the builds with `HARNESS_ENABLE_JOYSTICK` |
@@ -112,16 +112,21 @@ expected: `expect "Ledger: suspect Z19 4116 explains \"DRAM 4000 bit 3\" alone=1
 ## The monitors
 
 `sim/Monitors.h` turns binding rules of [constraints.md](constraints.md) into assertions on the
-Mega's pins, checked every time the firmware writes a port:
+Mega's pins, checked every time the firmware writes a port and once more at each `rules` step:
 
 | Rule | Broken when | Section |
 | --- | --- | --- |
-| `latch-write` | a write cycle at `37E0-37FF` | 1 |
+| `latch-write` | a write cycle at `37E0-37FF` | 14 |
 | `keyboard-data` | the data bus is driven while `RAS*` is low and the address is in `3800-3BFF` | 24 |
 | `bus-without-test` | an address, data or strobe pin is driven without `TEST*` held low, with a Model I on the cable | 26 |
-| `both-relays` | both cassette remote pins are outputs | 6 |
+| `both-relays` | both cassette remote pins are outputs | 12 |
 | `pin-17-driven` | Mega pin 17 is an output | 21 |
 | `sys-res-driven` | `SYS_RES*` is an output | 25 |
+| `shared-line-high` | `INT*` or `WAIT*` is an output driven high for more than 100 us at a stretch; the library's own moment of it in `begin()`, 8 us before the firmware lets go, keeps the rule | 22 |
+| `ground-pin-driven` | Mega pin 5 or 6 is an output | 6 |
+| `refresh-timer` | while the bus is held, Timer 2 is not as `setup()` left it: `OCR2A` not 200, or its mode, prescaler or output pin changed | 3 and 4 |
+
+A broken rule names its section, in the step's failure and in the report.
 
 and two measurements: for every line, how often and for how long the Mega drove it against the
 board; and the longest any of the 128 DRAM rows went without a cycle while `TEST*` was held
@@ -129,8 +134,13 @@ board; and the longest any of the 128 DRAM rows went without a cycle while `TEST
 cycle only when `RAS*` rises with `RD*`, `WR*` and `CAS*` left high, since the library lowers
 `RAS*` first. A hold is judged once it has refreshed every row; the raw holds of
 [constraints.md](constraints.md), section 5, which run with no refresh on purpose, make no memory
-cycles and are not judged. The six rules are a function of the ports alone (`sim/Rules.h`), and
-`test/test_sim_rules` breaks and keeps each of them once.
+cycles and are not judged. The rules are functions of the ports, and for two of them of time
+and of Timer 2 (`sim/Rules.h`); `test/test_sim_rules` breaks and keeps each of them once.
+
+A line exempted from `fights` takes a bound: what the firmware is meant to do there - the
+start-up's moment on `INT*`, the bus check's pulse on a shorted line, a Rev A's three lines -
+has a length, and a firmware that drives the line for longer fails. Bounds are read from a run
+with `-v`, which prints each line's fights, and given room for a few instructions more.
 
 ## The bench against a logic analyser
 

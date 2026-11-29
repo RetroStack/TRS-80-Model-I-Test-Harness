@@ -1,0 +1,4 @@
+# must fail: fights: INT* needs a time, such as 40us or 300ms
+name    An exemption with a bound that is not a time
+target  nothing
+fights  none but INT* 40

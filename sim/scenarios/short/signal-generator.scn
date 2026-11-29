@@ -1,0 +1,44 @@
+name    The Signal Generator on a Rev G with its interface: the rows that keep every rule
+
+# The generator drives whatever line the operator points it at. Taking the
+# bus, an address that counts, the strobes and asserting INT* and WAIT* by
+# driving them low keep every binding rule: nothing is driven without TEST*,
+# no write cycle reaches 37E0-37FF, and the two shared lines are only pulled
+# low, as the interface's open collectors pull them.
+
+target  model-i+ei revg
+wait    "Opening screen 'Main Menu'" 90000
+press   DOWN 10
+press   SELECT
+wait    "Opening screen 'Advanced'" 5000
+press   DOWN
+press   SELECT
+wait    "Opening screen 'Signal Gen'" 5000
+press   SELECT
+expect  "SigGen: TEST* = LOW, bus taken" 5000
+press   DOWN
+press   SELECT
+expect  "SigGen: Address = " 5000
+# The two step rows are skipped while their bus does not count.
+press   DOWN 2
+press   SELECT
+expect  "SigGen: RAS* = " 5000
+press   DOWN 3
+press   SELECT
+expect  "SigGen: RD* = " 5000
+press   DOWN 4
+press   SELECT
+expect  "SigGen: WAIT* = " 5000
+press   DOWN
+press   SELECT
+expect  "SigGen: INT* = " 5000
+run     500
+press   MENU
+wait    "Opening screen 'Advanced'" 5000
+press   MENU
+expect  "SigGen: stopped, all lines released to the library" 5000
+wait    "Opening screen 'Main Menu'" 5000
+
+refuse  "[ERR"
+rules   clean
+fights  none but INT* 1000us

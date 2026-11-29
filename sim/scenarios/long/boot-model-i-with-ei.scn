@@ -14,5 +14,5 @@ wait    "Opening screen 'Main Menu'" 15000
 
 refuse  "[ERR"
 rules   clean
-fights  none but INT*
+fights  none but INT* 100us
 refresh below 2000

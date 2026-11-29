@@ -35,4 +35,4 @@ wait    "Opening screen 'Main Menu'" 20000
 refuse  "Opening screen 'HW Detection'"
 
 rules   clean
-fights  none but INT*
+fights  none but INT* 100us

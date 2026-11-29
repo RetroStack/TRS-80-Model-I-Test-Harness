@@ -154,6 +154,90 @@ void test_sys_res_as_an_output_breaks_sys_res_driven(void) {
   TEST_ASSERT_TRUE(breaks(ports, Rule::SYS_RES_DRIVEN));
 }
 
+void test_mega_pin_5_or_6_as_an_output_breaks_ground_pin_driven(void) {
+  for (uint8_t i = 0; i < 2; i++) {
+    PortState ports = holding();
+    TEST_ASSERT_FALSE(breaks(ports, Rule::GROUND_PIN_DRIVEN));
+    const SimBench::GroundPin& pin = SimBench::GROUND_PINS[i];
+    ports.ddr[pin.port - 'A'] |= (uint8_t)(1 << pin.bit);
+    TEST_ASSERT_TRUE(breaks(ports, Rule::GROUND_PIN_DRIVEN));
+  }
+  // Mega pin 5 is PE3, pin 6 is PH3.
+  TEST_ASSERT_EQUAL_CHAR('E', SimBench::GROUND_PINS[0].port);
+  TEST_ASSERT_EQUAL_UINT8(3, SimBench::GROUND_PINS[0].bit);
+  TEST_ASSERT_EQUAL_CHAR('H', SimBench::GROUND_PINS[1].port);
+  TEST_ASSERT_EQUAL_UINT8(3, SimBench::GROUND_PINS[1].bit);
+}
+
+// The library's begin() drives INT* and WAIT* high, and the firmware lets
+// them go 8 us later. That moment keeps the rule; a line left high breaks
+// it, also when it is let go before anything else is written.
+void test_shared_lines_high_beyond_the_window_break_shared_line_high(void) {
+  const uint64_t window = SimBench::SharedLineWatch::WINDOW_CYCLES;
+  PortState idle = holding();
+  PortState high = holding();
+  drive(high, "INT*", true);
+
+  SimBench::SharedLineWatch moment;
+  TEST_ASSERT_FALSE(moment.note(high, 1000));
+  TEST_ASSERT_FALSE(moment.note(high, 1000 + 128));  // 8 us
+  TEST_ASSERT_FALSE(moment.note(idle, 1000 + 128));
+  TEST_ASSERT_FALSE(moment.note(idle, 1000 + 10 * window));
+
+  SimBench::SharedLineWatch left;
+  TEST_ASSERT_FALSE(left.note(high, 1000));
+  TEST_ASSERT_TRUE(left.note(high, 1000 + window + 1));
+
+  SimBench::SharedLineWatch letGoLate;
+  TEST_ASSERT_FALSE(letGoLate.note(high, 1000));
+  TEST_ASSERT_TRUE(letGoLate.note(idle, 1000 + 2 * window));  // judged as it ends
+  TEST_ASSERT_FALSE(letGoLate.note(idle, 1000 + 3 * window));
+
+  // WAIT* the same; a line driven low, which is how both are asserted, not.
+  PortState waitHigh = holding();
+  drive(waitHigh, "WAIT*", true);
+  SimBench::SharedLineWatch wait;
+  wait.note(waitHigh, 1000);
+  TEST_ASSERT_TRUE(wait.note(waitHigh, 1000 + window + 1));
+  PortState low = holding();
+  drive(low, "INT*", false);
+  drive(low, "WAIT*", false);
+  SimBench::SharedLineWatch asserted;
+  asserted.note(low, 1000);
+  TEST_ASSERT_FALSE(asserted.note(low, 1000 + 100 * window));
+}
+
+void test_timer_2_changed_while_the_bus_is_held_breaks_refresh_timer(void) {
+  const SimBench::TimerState asSet = SimBench::REFRESH_TIMER_AS_SET;
+  TEST_ASSERT_EQUAL_UINT8(200, asSet.ocr2a);
+
+  // Outside a hold the library and setup() set the timer: begin(2) leaves 89,
+  // setup() then writes 200, after a restart as well.
+  const SimBench::TimerState libraryDefault = {0x02, 0x01, 89};
+  TEST_ASSERT_FALSE(SimBench::refreshTimerChanged(false, libraryDefault));
+  TEST_ASSERT_FALSE(SimBench::refreshTimerChanged(true, asSet));
+
+  // A begin(2) after setup(): the next hold refreshes too fast.
+  TEST_ASSERT_TRUE(SimBench::refreshTimerChanged(true, libraryDefault));
+
+  // analogWrite on pin 10 sets COM2A1 in TCCR2A; a prescaler changes TCCR2B.
+  const SimBench::TimerState com2a = {0x82, 0x01, 200};
+  TEST_ASSERT_TRUE(SimBench::refreshTimerChanged(true, com2a));
+  const SimBench::TimerState slower = {0x02, 0x02, 200};
+  TEST_ASSERT_TRUE(SimBench::refreshTimerChanged(true, slower));
+}
+
+void test_every_rule_has_a_name_and_a_section(void) {
+  for (uint8_t rule = 0; rule < (uint8_t)Rule::COUNT; rule++) {
+    TEST_ASSERT_NOT_NULL(SimBench::ruleName((Rule)rule));
+    TEST_ASSERT_NOT_NULL(SimBench::ruleSection((Rule)rule));
+  }
+  TEST_ASSERT_EQUAL_STRING("14", SimBench::ruleSection(Rule::LATCH_WRITE));
+  TEST_ASSERT_EQUAL_STRING("12", SimBench::ruleSection(Rule::BOTH_RELAYS));
+  TEST_ASSERT_EQUAL_STRING("22", SimBench::ruleSection(Rule::SHARED_LINE_HIGH));
+  TEST_ASSERT_EQUAL_STRING("refresh-timer", SimBench::ruleName(Rule::REFRESH_TIMER));
+}
+
 void test_the_pin_table_has_each_port_bit_and_connector_pin_once(void) {
   for (uint8_t i = 0; i < SimBench::BUS_LINE_COUNT; i++) {
     for (uint8_t j = (uint8_t)(i + 1); j < SimBench::BUS_LINE_COUNT; j++) {
@@ -321,6 +405,10 @@ int main(void) {
   RUN_TEST(test_both_relay_pins_outputs_break_both_relays_and_one_keeps_it);
   RUN_TEST(test_mega_pin_17_as_an_output_breaks_pin_17_driven);
   RUN_TEST(test_sys_res_as_an_output_breaks_sys_res_driven);
+  RUN_TEST(test_mega_pin_5_or_6_as_an_output_breaks_ground_pin_driven);
+  RUN_TEST(test_shared_lines_high_beyond_the_window_break_shared_line_high);
+  RUN_TEST(test_timer_2_changed_while_the_bus_is_held_breaks_refresh_timer);
+  RUN_TEST(test_every_rule_has_a_name_and_a_section);
   RUN_TEST(test_the_pin_table_has_each_port_bit_and_connector_pin_once);
   RUN_TEST(test_the_address_and_data_lines_stand_in_bit_order);
   RUN_TEST(test_the_pin_table_agrees_with_the_board_models);

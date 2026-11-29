@@ -35,4 +35,4 @@ wait    "Ledger: END" 10000
 refuse  "Ledger: not explained"
 
 rules   clean
-fights  none but INT*
+fights  none but INT* 100us
