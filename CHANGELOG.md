@@ -3,6 +3,10 @@
 Newest entry first. Versions follow `major.minor.revision`: revision for additions and
 non-breaking changes, minor for breaking changes, major for rewrites.
 
+## 1.3.0 - 28 November 2026 - Codebase sweep: safety, correct results, usability, support and cleanup
+
+In progress.
+
 ## 1.2.1 - 25 November 2026 - Swap and confirm, a second sign of an interface, the bench against a logic analyser
 
 The four things 1.2.0 ended with as suggestions, built: the parts ledger offers a swap and
