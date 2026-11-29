@@ -113,6 +113,18 @@ suspect, one fault of it has to explain everything that failed, and nobody may b
 beside it but the parts no probe can tell from it. `test_diagnosis` holds the rules of the
 elimination one by one, and does the same for every 89th fault.
 
+A ledger in a serial log can be computed again: the harness writes what it is computed from
+after `Ledger: BEGIN` (`M1TestHarness/LedgerLog.h`), and `scripts/diagnosis/replay.cpp` reads
+the last ledger of a log back and writes it from the tables and rules of this tree. The same
+lines as the log's mean that the rules say so for that evidence; others, that the tables or
+the rules have changed since. `test_ledger_replay` replays ledgers the simulated bench logged,
+line for line.
+
+```sh
+c++ -std=gnu++11 -I M1TestHarness scripts/diagnosis/replay.cpp -o replay
+./replay serial.log
+```
+
 ## What these tests cannot see
 
 - **Anything electrical.** Pin sequencing, bus contention, timing against the DRAM refresh

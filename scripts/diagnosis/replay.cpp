@@ -1,0 +1,51 @@
+// Computes the last parts ledger of a serial log again and prints it as the
+// harness writes it, from the evidence lines the harness writes after
+// "Ledger: BEGIN" (1.3.0 and later) and the tables and rules of this tree.
+//
+// For a report that the ledger blames the wrong chip: the same lines as in
+// the log mean that the rules say so for that evidence, and the case is one
+// for the fault model; other lines mean that the tables or the rules have
+// changed since that firmware. The exit status is 0 for the same lines, 1
+// for others, 2 when the log has no ledger with evidence lines.
+//
+//   c++ -std=gnu++11 -I M1TestHarness scripts/diagnosis/replay.cpp -o replay
+//   ./replay serial.log          (or - for the standard input)
+
+#include <fstream>
+#include <iostream>
+
+#include "LedgerReplay.h"
+
+int main(int argc, char** argv) {
+  if (argc != 2) {
+    std::cerr << "usage: replay <serial log | ->\n";
+    return 2;
+  }
+  std::ifstream file;
+  if (std::string(argv[1]) != "-") {
+    file.open(argv[1]);
+    if (!file) {
+      std::cerr << "replay: cannot read " << argv[1] << "\n";
+      return 2;
+    }
+  }
+  std::istream& in = std::string(argv[1]) == "-" ? std::cin : file;
+  const LedgerReplay::Recorded recorded = LedgerReplay::readLog(in);
+  if (!recorded.found) {
+    std::cerr << "replay: no ledger with evidence lines (Ledger: evidence, 1.3.0 and later)\n";
+    return 2;
+  }
+  const std::vector<std::string> lines = LedgerReplay::replay(recorded);
+  for (const std::string& line : lines) {
+    std::cout << line << "\n";
+  }
+  if (lines == recorded.lines) {
+    std::cerr << "replay: the same as the log\n";
+    return 0;
+  }
+  std::cerr << "replay: differs from the log, which says:\n";
+  for (const std::string& line : recorded.lines) {
+    std::cerr << "  " << line << "\n";
+  }
+  return 1;
+}

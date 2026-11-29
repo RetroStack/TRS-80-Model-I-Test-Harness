@@ -1,0 +1,228 @@
+// The replay of a ledger from a serial log (scripts/diagnosis/LedgerReplay.h):
+// the evidence lines read back as the firmware writes them (LedgerLog.h),
+// and ledgers the simulated bench logged computed again, line for line.
+#include <stdint.h>
+#include <unity.h>
+
+#include <sstream>
+#include <string>
+#include <vector>
+
+#include "../../scripts/diagnosis/LedgerReplay.h"
+
+void setUp() {}
+void tearDown() {}
+
+namespace {
+
+// As the bench logged them with 1.3.0: a board without a table, a swap
+// offered (sim/scenarios/short/about-report and swap-follows-the-chip), and
+// the swap judged, after an earlier ledger and lines that are none.
+const char* const NO_TABLE = R"([INFO] Ledger: hardware detection, 28 probes, 1 failed
+[INFO] Ledger: BEGIN board=Unknown passed=95 failed=1 ran=no target=Model I
+[INFO] Ledger: evidence target=2 board=0 ran=0 picture=0 results=03 areas=03 passed=FFFFFFFFFFFFFFFF8FFFF70000FF0700 failed=00000000000000000000080000000000
+[WARN] Ledger: no table of parts for target Model I, board Unknown
+[WARN] Ledger: failed "DRAM 4000 bit 3"
+[INFO] Ledger: END
+)";
+
+const char* const OFFERED =
+    R"([INFO] Ledger: BEGIN board=Rev G passed=95 failed=1 ran=no target=Model I
+[INFO] Ledger: evidence target=2 board=4 ran=0 picture=0 results=13 areas=13 passed=FFFFFFFFFFFFFFFF8FFFF70000FF0700 failed=00000000000000000000080000000000
+[INFO] Ledger: suspect=4 undecided=0 untested=0 partly=5 good=106 seen=0 eye=0 unreached=38
+[INFO] Ledger: swap Z19 with Z18 (4116)
+[ERR ] Ledger: suspect Z19 4116 explains "DRAM 4000 bit 3" alone=1
+[ERR ] Ledger: suspect Z33 2364_20L explains "DRAM 4000 bit 3" alone=1
+[ERR ] Ledger: suspect Z34 2332_20L_21L explains "DRAM 4000 bit 3" alone=1
+[ERR ] Ledger: suspect Z68 74LS367 explains "DRAM 4000 bit 3" alone=1
+[INFO] Ledger: next ROM Detection decides=5
+[INFO] Ledger: PARTLY TESTED: Z3 Z21 Z67 Z73-74
+[INFO] Ledger: TESTED GOOD: J4 Z13-18 Z20 Z22 Z24-25 Z30-31 Z35-39 Z44-49 Z51-55 Z59-64
+[INFO] Ledger: TESTED GOOD: Z71-72 Z75-76 kb.SW1-65 kb.Z3-4
+[INFO] Ledger: OUT OF REACH: Q1-6 Y1 Z1-2 Z4-12 Z23 Z26-29 Z32 Z40-43 Z50 Z56-58 Z65-66
+[INFO] Ledger: OUT OF REACH: Z69-70 kb.Z1-2
+[INFO] Ledger: END
+)";
+
+const char* const JUDGED =
+    R"([INFO] Ledger: BEGIN board=Rev G passed=95 failed=1 ran=no target=Model I
+[INFO] Ledger: evidence target=2 board=4 ran=0 picture=0 results=13 areas=13 passed=FFFFFFFFFFFFFFFF8FFFF70000FF0700 failed=00000000000000000000080000000000
+[INFO] Ledger: suspect=4 undecided=0 untested=0 partly=5 good=106 seen=0 eye=0 unreached=38
+[INFO] Ledger: swap Z19 with Z18 (4116)
+[ERR ] Ledger: suspect Z19 4116 explains "DRAM 4000 bit 3" alone=1
+[ERR ] Ledger: suspect Z33 2364_20L explains "DRAM 4000 bit 3" alone=1
+[ERR ] Ledger: suspect Z34 2332_20L_21L explains "DRAM 4000 bit 3" alone=1
+[ERR ] Ledger: suspect Z68 74LS367 explains "DRAM 4000 bit 3" alone=1
+[INFO] Ledger: next ROM Detection decides=5
+[INFO] Ledger: PARTLY TESTED: Z3 Z21 Z67 Z73-74
+[INFO] Ledger: TESTED GOOD: J4 Z13-18 Z20 Z22 Z24-25 Z30-31 Z35-39 Z44-49 Z51-55 Z59-64
+[INFO] Ledger: TESTED GOOD: Z71-72 Z75-76 kb.SW1-65 kb.Z3-4
+[INFO] Ledger: OUT OF REACH: Q1-6 Y1 Z1-2 Z4-12 Z23 Z26-29 Z32 Z40-43 Z50 Z56-58 Z65-66
+[INFO] Ledger: OUT OF REACH: Z69-70 kb.Z1-2
+[INFO] Ledger: END
+[INFO] Ledger: cleared
+[INFO] M1Shield: Opening screen 'Main Menu'
+[INFO] Ledger: bus check, 68 probes, 0 failed
+[INFO] Ledger: BEGIN board=Rev G passed=95 failed=1 ran=no target=Model I
+[INFO] Ledger: evidence target=2 board=4 ran=0 picture=0 results=13 areas=03 passed=FFFFFFFFFFFFFFFF8FFFFB0000FF0700 failed=00000000000000000000040000000000
+[INFO] Ledger: evidence swap pending=1 from=26 with=25 areas=02 ran=FFFFFFFFFFFFFFFF8FFFFF0000FF0700 failed=00000000000000000000080000000000 cleared=-
+[INFO] Ledger: suspect=4 undecided=0 untested=0 partly=5 good=106 seen=0 eye=0 unreached=38
+[ERR ] Ledger: swapped Z19 and Z18: went with the chip
+[ERR ] Ledger: suspect Z18 4116 explains "DRAM 4000 bit 2" alone=1
+[ERR ] Ledger: suspect Z33 2364_20L explains "DRAM 4000 bit 2" alone=1
+[ERR ] Ledger: suspect Z34 2332_20L_21L explains "DRAM 4000 bit 2" alone=1
+[ERR ] Ledger: suspect Z68 74LS367 explains "DRAM 4000 bit 2" alone=1
+[INFO] Ledger: next ROM Detection decides=5
+[INFO] Ledger: PARTLY TESTED: Z3 Z21 Z67 Z73-74
+[INFO] Ledger: TESTED GOOD: J4 Z13-17 Z19-20 Z22 Z24-25 Z30-31 Z35-39 Z44-49 Z51-55 Z59-64
+[INFO] Ledger: TESTED GOOD: Z71-72 Z75-76 kb.SW1-65 kb.Z3-4
+[INFO] Ledger: OUT OF REACH: Q1-6 Y1 Z1-2 Z4-12 Z23 Z26-29 Z32 Z40-43 Z50 Z56-58 Z65-66
+[INFO] Ledger: OUT OF REACH: Z69-70 kb.Z1-2
+[INFO] Ledger: END
+)";
+
+LedgerReplay::Recorded readOf(const char* log) {
+  std::istringstream in(log);
+  return LedgerReplay::readLog(in);
+}
+
+// Computed again from its evidence, the ledger is the one the log has.
+void replaysAsLogged(const char* log) {
+  const LedgerReplay::Recorded recorded = readOf(log);
+  TEST_ASSERT_TRUE_MESSAGE(recorded.found, "the log has a ledger with its evidence");
+  TEST_ASSERT_TRUE(recorded.lines.size() > 1);
+  const std::vector<std::string> lines = LedgerReplay::replay(recorded);
+  TEST_ASSERT_EQUAL_UINT32(recorded.lines.size(), lines.size());
+  for (size_t i = 0; i < lines.size(); i++) {
+    TEST_ASSERT_EQUAL_STRING(recorded.lines[i].c_str(), lines[i].c_str());
+  }
+}
+
+bool anyHas(const std::vector<std::string>& lines, const char* text) {
+  for (const std::string& line : lines) {
+    if (line.find(text) != std::string::npos) {
+      return true;
+    }
+  }
+  return false;
+}
+
+}  // namespace
+
+// Probe n is bit (n % 8) of byte n / 8, and the first byte comes first.
+void test_a_set_is_written_byte_by_byte_the_first_first() {
+  Probes::Set set;
+  set.clear();
+  set.add(7);
+  set.add(8);
+  set.add(Probes::COUNT - 1);
+  char text[Ledger::SET_TEXT_SIZE];
+  Ledger::setText(set, text);
+  TEST_ASSERT_EQUAL_STRING("80010000000000000000000000000002", text);
+}
+
+// What a ledger is computed from comes back from the lines as it went in:
+// the target and board, both sets, whether the machine ran and the picture
+// was found right, the results and the areas, and a swap with the sockets
+// earlier swaps have cleared.
+void test_the_evidence_lines_read_back_as_they_are_written() {
+  Diagnosis::Evidence evidence;
+  evidence.clear();
+  evidence.note(0, true);
+  evidence.note(64, true);
+  evidence.note(64, false);
+  evidence.note(Probes::COUNT - 1, false);
+  evidence.machineRan = true;
+  SwapCheck::Swap swap;
+  swap.clear();
+  swap.pending = true;
+  swap.from = 26;
+  swap.with = 25;
+  swap.ranBefore = evidence.passed;
+  swap.failedBefore = evidence.failed;
+  swap.areasFailedBefore = 0x06;
+  swap.cleared[0] = 12;
+  swap.cleared[1] = 200;
+  swap.clearedCount = 2;
+
+  char line[Ledger::LINE_SIZE];
+  Ledger::evidenceLine(line, sizeof(line), (uint8_t)Target::Kind::MODEL_I_WITH_EI,
+                       (uint8_t)BoardRevision::REV_G, evidence, 0x15, 0x05);
+  LedgerReplay::Recorded read;
+  TEST_ASSERT_TRUE(LedgerReplay::parseEvidence(std::string("[INFO] ") + line, read));
+  TEST_ASSERT_EQUAL_UINT8((uint8_t)Target::Kind::MODEL_I_WITH_EI, read.target);
+  TEST_ASSERT_EQUAL_UINT8((uint8_t)BoardRevision::REV_G, read.board);
+  TEST_ASSERT_TRUE(read.evidence.machineRan);
+  TEST_ASSERT_FALSE(read.evidence.pictureGood);
+  TEST_ASSERT_EQUAL_HEX8(0x15, read.results);
+  TEST_ASSERT_EQUAL_HEX8(0x05, read.areas);
+  TEST_ASSERT_EQUAL_HEX8_ARRAY(evidence.passed.bits, read.evidence.passed.bits, Probes::Set::BYTES);
+  TEST_ASSERT_EQUAL_HEX8_ARRAY(evidence.failed.bits, read.evidence.failed.bits, Probes::Set::BYTES);
+
+  TEST_ASSERT_TRUE(Ledger::swapLine(line, sizeof(line), swap));
+  TEST_ASSERT_TRUE(LedgerReplay::parseSwap(line, read));
+  TEST_ASSERT_TRUE(read.swap.pending);
+  TEST_ASSERT_EQUAL_UINT8(26, read.swap.from);
+  TEST_ASSERT_EQUAL_UINT8(25, read.swap.with);
+  TEST_ASSERT_EQUAL_HEX8(0x06, read.swap.areasFailedBefore);
+  TEST_ASSERT_EQUAL_HEX8_ARRAY(swap.ranBefore.bits, read.swap.ranBefore.bits, Probes::Set::BYTES);
+  TEST_ASSERT_EQUAL_HEX8_ARRAY(swap.failedBefore.bits, read.swap.failedBefore.bits,
+                               Probes::Set::BYTES);
+  TEST_ASSERT_EQUAL_UINT8(2, read.swap.clearedCount);
+  TEST_ASSERT_EQUAL_UINT8(12, read.swap.cleared[0]);
+  TEST_ASSERT_EQUAL_UINT8(200, read.swap.cleared[1]);
+
+  // No swap being judged and none that has cleared a socket: no line.
+  swap.clear();
+  TEST_ASSERT_FALSE(Ledger::swapLine(line, sizeof(line), swap));
+}
+
+void test_a_board_without_a_table_replays_as_logged() {
+  replaysAsLogged(NO_TABLE);
+}
+
+void test_a_swap_offered_replays_as_logged() {
+  replaysAsLogged(OFFERED);
+}
+
+// Of two ledgers the last is read: the swap judged, not the one before.
+void test_the_last_ledger_of_a_log_replays_as_logged() {
+  const LedgerReplay::Recorded recorded = readOf(JUDGED);
+  TEST_ASSERT_TRUE(recorded.swap.pending);
+  TEST_ASSERT_TRUE(anyHas(recorded.lines, "Ledger: swapped Z19 and Z18: went with the chip"));
+  replaysAsLogged(JUDGED);
+}
+
+// A log of a firmware before 1.3.0 has no evidence lines: nothing to replay.
+void test_a_ledger_without_evidence_lines_is_not_replayed() {
+  TEST_ASSERT_FALSE(readOf("[INFO] Ledger: BEGIN board=Rev G passed=1 failed=0 ran=no "
+                           "target=Model I\n[INFO] Ledger: END\n")
+                        .found);
+}
+
+// An Expansion Interface alone is computed on its own table, whatever board
+// revision is set: a clock that never sets its bit has suspects there.
+void test_an_interface_alone_is_computed_on_its_own_table() {
+  LedgerReplay::Recorded recorded;
+  recorded.found = true;
+  recorded.target = (uint8_t)Target::Kind::EI_ALONE;
+  recorded.board = (uint8_t)BoardRevision::UNKNOWN;
+  recorded.targetName = "EI alone";
+  recorded.boardName = "Unknown";
+  recorded.evidence.note(Probes::id(Probes::EI_CHECK, Probes::EI_TIMER_SETS), false);
+  const std::vector<std::string> lines = LedgerReplay::replay(recorded);
+  TEST_ASSERT_FALSE(anyHas(lines, "no table"));
+  TEST_ASSERT_TRUE(anyHas(lines, "Ledger: suspect ei."));
+}
+
+int main() {
+  UNITY_BEGIN();
+  RUN_TEST(test_a_set_is_written_byte_by_byte_the_first_first);
+  RUN_TEST(test_the_evidence_lines_read_back_as_they_are_written);
+  RUN_TEST(test_a_board_without_a_table_replays_as_logged);
+  RUN_TEST(test_a_swap_offered_replays_as_logged);
+  RUN_TEST(test_the_last_ledger_of_a_log_replays_as_logged);
+  RUN_TEST(test_a_ledger_without_evidence_lines_is_not_replayed);
+  RUN_TEST(test_an_interface_alone_is_computed_on_its_own_table);
+  return UNITY_END();
+}
