@@ -513,8 +513,9 @@ Needs the Model I's cassette cable connected to the shield.
   The last row, **Looks right?**, is a question for you: with a pattern on the monitor,
   SELECT answers Yes, and again No. Yes is the one piece of evidence there is for the
   video chain - counters, sync, character generator, mixer - and puts its parts into the
-  parts ledger as *by eye* ([Diagnosis](#diagnosis)). Look at All Characters and Frame
-  before you say so.
+  parts ledger as *by eye* ([Diagnosis](#diagnosis)). Yes is taken only once All Characters
+  and Frame have been on the monitor since you opened this menu: a blank screen shows
+  nothing of the character generator.
 
 ## Keyboard
 

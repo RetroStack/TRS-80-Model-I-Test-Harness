@@ -2,7 +2,9 @@ name    A healthy Rev G: the operator finds the picture right, the video chain i
 #
 # Counters, sync, character generator, shift registers, mixer: the harness
 # cannot read any of it. Somebody has to look at the monitor. The last row
-# of Video > Test Screens asks, once a pattern is on the screen.
+# of Video > Test Screens asks. Yes is taken once All Characters and Frame
+# have been on the monitor: a blank screen shows nothing of the character
+# generator, and before 1.3.0 a Yes on it cleared the whole video chain.
 
 target  model-i revg
 
@@ -17,9 +19,19 @@ select  "Looks right?"
 expect  "Video: no test screen is shown, nothing to judge" 5000
 refuse  "Ledger: picture judged"
 
+# A blank screen, and Yes: not taken.
+select  "Black"
+expect  "Video: test screen Black written" 10000
+select  "Looks right?"
+expect  "Video: show All Characters and Frame first" 5000
+refuse  "Ledger: picture judged"
+
 select  "All Characters"
 expect  "Video: test screen All Characters written" 10000
+select  "Frame"
+expect  "Video: test screen Frame written" 10000
 select  "Looks right?"
+expect  "Video: judged with All Characters, Frame, Black shown" 5000
 expect  "Ledger: picture judged right by the operator" 5000
 # The answer can be taken back, and given again.
 select  "Looks right?"

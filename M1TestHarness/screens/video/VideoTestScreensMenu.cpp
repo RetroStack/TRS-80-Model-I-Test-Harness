@@ -43,6 +43,7 @@ VideoTestScreensMenu::VideoTestScreensMenu() : MenuScreen() {
 
   _currentTestScreen = NO_TEST_SCREEN;
   _answer = Globals.getEvidence().pictureGood ? Answer::YES : Answer::NONE;
+  _seen = 0;
 
   static_assert(countOf(TEST_SCREEN_LABELS) == ITEM_COUNT, "menu items and Item enum differ");
   const __FlashStringHelper* menuItems[ITEM_COUNT];
@@ -69,6 +70,26 @@ Screen* VideoTestScreensMenu::_getSelectedMenuItemScreen(int index) {
       }
       return nullptr;
     }
+    const uint8_t needed = (uint8_t)((1 << ITEM_ALL_CHARACTERS) | (1 << ITEM_FRAME));
+    if (_answer != Answer::YES && (_seen & needed) != needed) {
+      Globals.logger.infoF(F("Video: show All Characters and Frame first"));
+      if (!isSmallDisplay()) {
+        notifyF(F("Show Chars+Frame"));
+      }
+      return nullptr;
+    }
+    // Which patterns the answer is about, for whoever reads it later.
+    char seen[ITEM_COUNT * TEST_SCREEN_LABEL_SIZE];
+    seen[0] = '\0';
+    for (uint8_t pattern = 0; pattern < PATTERN_COUNT; pattern++) {
+      if (_seen & (1 << pattern)) {
+        if (seen[0] != '\0') {
+          strcat(seen, ", ");
+        }
+        strcat_P(seen, TEST_SCREEN_LABELS[pattern]);
+      }
+    }
+    Globals.logger.infoF(F("Video: judged with %s shown"), seen);
     _answer = _answer == Answer::YES ? Answer::NO : Answer::YES;
     Globals.setPictureJudged(_answer == Answer::YES);
     refreshMenu();
@@ -128,6 +149,7 @@ Screen* VideoTestScreensMenu::_getSelectedMenuItemScreen(int index) {
 
   // Remember the test screen selected to highlight it
   _currentTestScreen = index;
+  _seen = (uint8_t)(_seen | (1 << index));
 
   // Redraw the menu to show updated config value
   refreshMenu();

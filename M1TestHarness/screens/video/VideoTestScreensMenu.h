@@ -19,7 +19,8 @@
 // the one piece of evidence there is for the video chain - counters, sync,
 // character generator, shift register, mixer - which the harness cannot
 // read. Yes puts those parts into the parts ledger as judged by eye; No
-// takes that back. It can be answered once a pattern is on the screen.
+// takes that back. Yes can be answered once All Characters and Frame have
+// been shown in this visit; No at any time a pattern is on the screen.
 class VideoTestScreensMenu : public MenuScreen {
  public:
   VideoTestScreensMenu();
@@ -49,6 +50,10 @@ class VideoTestScreensMenu : public MenuScreen {
   // What the operator said of the picture, in this visit or an earlier one.
   enum class Answer : uint8_t { NONE, YES, NO };
   Answer _answer;
+  // The patterns shown in this visit, a bit each. Yes counts only once All
+  // Characters and Frame are among them: a blank screen shows nothing of
+  // the character generator.
+  uint8_t _seen;
 };
 
 #endif  // VIDEO_TEST_SCREENS_MENU_H
