@@ -14,8 +14,12 @@
 // It only reads what the tests recorded (Ledger.h) and writes the same to
 // the serial log. It does not touch the Model I.
 //
-// RIGHT opens the test it names. LEFT forgets everything that was recorded,
-// for another machine or after a repair. MENU leads back to the main menu.
+// RIGHT opens the test it names. LEFT opens a third page that asks before
+// the ledger is cleared - everything that was recorded, and a swap being
+// judged, for another machine or after a repair: RIGHT there clears it,
+// MENU keeps it. LEFT also turns a page of the ledger, so one press of it
+// must not forget what exists nowhere else. MENU leads back to the main
+// menu.
 //
 // When the ledger has its suspects and no test is left that would tell them
 // apart, it offers a swap: the first suspect with a part of its type that
@@ -30,7 +34,11 @@ class DiagnosisConsole : public ConsoleScreen {
  public:
   PAGE_WAIT_CUE
 
+  enum class Mode : uint8_t { LEDGER, SWAP, CLEAR };
+
   DiagnosisConsole();
+  // The page that asks before the ledger is cleared (Mode::CLEAR).
+  explicit DiagnosisConsole(Mode mode);
   // The page where a swap is entered: the two parts by their numbers in the
   // table of parts in use. `stayed`: the swap before this one ended with the
   // same failures.
@@ -44,6 +52,7 @@ class DiagnosisConsole : public ConsoleScreen {
   class Page;  // the reader of the ledger that prints this screen
 
   void _printSwap();
+  void _printClear();
 
   // What RIGHT opens, a TestArea: the test to run again after a swap, the
   // test the ledger asks for, or one of the suites when the probes have
@@ -55,7 +64,7 @@ class DiagnosisConsole : public ConsoleScreen {
   uint8_t _offerFrom;
   uint8_t _offerWith;
   bool _stayed;
-  bool _entering;  // this is the second page
+  Mode _mode;
 };
 
 #endif  // DIAGNOSIS_CONSOLE_H

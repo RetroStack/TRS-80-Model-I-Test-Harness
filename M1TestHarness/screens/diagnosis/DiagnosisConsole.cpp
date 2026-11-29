@@ -289,9 +289,21 @@ DiagnosisConsole::DiagnosisConsole()
       _offerFrom(SwapCheck::NO_PART),
       _offerWith(SwapCheck::NO_PART),
       _stayed(false),
-      _entering(false) {
+      _mode(Mode::LEDGER) {
   setTitleF(F("Diagnosis"));
   const __FlashStringHelper* buttons[] = {Hint::back(), F("LT:Clear"), F("RT:Next")};
+  setButtonItemsF(buttons, countOf(buttons));
+}
+
+DiagnosisConsole::DiagnosisConsole(Mode mode)
+    : ConsoleScreen(),
+      _next(SwapCheck::NO_AREA),
+      _offerFrom(SwapCheck::NO_PART),
+      _offerWith(SwapCheck::NO_PART),
+      _stayed(false),
+      _mode(mode) {
+  setTitleF(F("Clear"));
+  const __FlashStringHelper* buttons[] = {F("M:Keep"), F("RT:Clear")};
   setButtonItemsF(buttons, countOf(buttons));
 }
 
@@ -301,7 +313,7 @@ DiagnosisConsole::DiagnosisConsole(uint8_t from, uint8_t with, bool stayed)
       _offerFrom(from),
       _offerWith(with),
       _stayed(stayed),
-      _entering(true) {
+      _mode(Mode::SWAP) {
   setTitleF(F("Swap"));
   const __FlashStringHelper* buttons[] = {Hint::back(), F("RT:Swapped")};
   setButtonItemsF(buttons, countOf(buttons));
@@ -346,11 +358,29 @@ void DiagnosisConsole::_printSwap() {
   Globals.logger.infoF(F("Swap: offered %s and %s (%s)"), from, with, value);
 }
 
+// The third page: whether to clear the ledger.
+void DiagnosisConsole::_printClear() {
+  setPagingMode(PAGING_WAIT_BUTTON);
+  setInk(*this, Ink::WARN);
+  printWrapped(*this, Ledger::hasAnything()
+                          ? F("Clear the ledger? Everything the tests recorded is forgotten, "
+                              "with the results beside the menu rows and a swap being judged.")
+                          : F("Clear the ledger? Nothing is recorded."));
+  println();
+  setInk(*this, Ink::PROMPT);
+  printWrapped(*this, F("RIGHT: clear it. MENU: keep it."));
+  Globals.logger.infoF(F("Ledger: clear asked"));
+}
+
 void DiagnosisConsole::_executeOnce() {
   // Not cls(): after a page filled exactly it would wait for a button first.
   Paging::newPage(*this);
-  if (_entering) {
+  if (_mode == Mode::SWAP) {
     _printSwap();
+    return;
+  }
+  if (_mode == Mode::CLEAR) {
+    _printClear();
     return;
   }
   // The ledger is read, not watched: a full page waits for a button.
@@ -438,7 +468,7 @@ void DiagnosisConsole::_executeOnce() {
   printWrapped(*this, F("Tested good means: not stuck, open or missing, at the harness's "
                         "speed. A slow or a warm-only fault passes."));
   // The smallest panels have no footer to say so.
-  printWrapped(*this, F("RIGHT: the next test. LEFT: forget all of this. MENU: back."));
+  printWrapped(*this, F("RIGHT: the next test. LEFT: clear the ledger. MENU: back."));
   if (_offerFrom != SwapCheck::NO_PART) {
     setInk(*this, Ink::PROMPT);
     print(F("SELECT: swap "));
@@ -449,7 +479,21 @@ void DiagnosisConsole::_executeOnce() {
 Screen* DiagnosisConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
   // The screen first, and what changes only once it is there
   // (ScreenFactory.h). Its constructor reads nothing and logs nothing.
-  if (_entering) {
+  if (_mode == Mode::CLEAR) {
+    if (action & BUTTON_MENU) {
+      Globals.logger.infoF(F("Ledger: kept"));
+      return makeScreen<DiagnosisConsole>();
+    }
+    if (action & RIGHT_ANY) {
+      Screen* next = makeScreen<DiagnosisConsole>();  // the empty ledger
+      if (next != nullptr) {
+        Globals.clearEvidence();
+      }
+      return next;
+    }
+    return nullptr;
+  }
+  if (_mode == Mode::SWAP) {
     if (action & BUTTON_MENU) {
       return makeScreen<DiagnosisConsole>();
     }
@@ -467,11 +511,7 @@ Screen* DiagnosisConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t
     return makeScreen<MainMenu>();
   }
   if (action & LEFT_ANY) {
-    Screen* next = makeScreen<DiagnosisConsole>();  // the empty ledger
-    if (next != nullptr) {
-      Globals.clearEvidence();
-    }
-    return next;
+    return makeScreen<DiagnosisConsole>(Mode::CLEAR);
   }
   if ((action & BUTTON_SELECT) && _offerFrom != SwapCheck::NO_PART) {
     return makeScreen<DiagnosisConsole>(_offerFrom, _offerWith, _stayed);

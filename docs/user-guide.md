@@ -391,9 +391,11 @@ What "tested good" does not say:
   weak output, a noisy line and two lines shorted to each other on the board are not.
 - **Nothing measured.** No Model I has been compared with the model yet.
 
-LEFT forgets everything that was recorded, and the results beside the main menu's rows with
-it: for another machine, or after a repair, when the old findings are no longer true. Run Bus
-Check and HW Detection again then. The ledger is
+LEFT clears the ledger: everything that was recorded, and the results beside the main menu's
+rows with it, for another machine or after a repair, when the old findings are no longer true.
+It asks first, on a page of its own - RIGHT clears, MENU keeps - since LEFT also turns the
+ledger's pages and one press too many would forget what exists nowhere else. Run Bus Check and
+HW Detection again then. The ledger is
 also part of the report that About sends to the serial port.
 
 ## DRAM

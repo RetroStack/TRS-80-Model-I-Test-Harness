@@ -1,0 +1,27 @@
+name    A healthy Rev G: LEFT on Diagnosis asks before it clears the ledger, and MENU keeps it
+
+# LEFT also turns the ledger's pages, and one press of it used to forget at
+# once everything the tests had recorded and a swap being judged. It opens
+# a page that asks now: MENU there keeps it all.
+
+target  model-i revg
+
+wait    "Opening screen 'Main Menu'" 90000
+select  "Diagnosis"
+wait    "Ledger: END" 20000
+press   LEFT
+expect  "Ledger: clear asked" 5000
+press   MENU
+expect  "Ledger: kept" 5000
+wait    "Ledger: END" 20000
+refuse  "Ledger: cleared"
+press   MENU
+wait    "Opening screen 'Main Menu'" 5000
+select  "About"
+wait    "Opening screen 'About'" 5000
+press   RIGHT
+expect  "Report: busCheck=INCONCLUSIVE detection=PASS" 10000
+
+rules   clean
+fights  none
+refresh below 2000

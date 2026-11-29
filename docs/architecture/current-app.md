@@ -97,7 +97,8 @@ the cable, lower-case modification, DRAM size set and detected, the video settin
 written), the row each menu was left on, one `TestOutcome` per test area for the menus and
 the report, and the evidence for the parts ledger: which probes have passed and which have
 failed, a bit each (`Diagnosis::Evidence`). Every test that judges something records it
-there; changing the target forgets it, and so does LEFT on the Diagnosis screen. With it
+there; changing the target forgets it, and so does clearing the ledger on the Diagnosis screen
+(LEFT, then RIGHT on the page that asks). With it
 are kept which tests have recorded and which have recorded a failure, a bit each, and a
 swap that is being judged (`SwapCheck::Swap`): its two parts and what had run and failed
 before it. Entering a swap forgets the evidence and keeps that; a change of target or of
