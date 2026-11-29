@@ -13,9 +13,11 @@
 //   keyboard-data      the data bus driven while RAS* is low and the address
 //                      is in 3800-3BFF: the keyboard's buffers drive there too
 //                      (section 24)
-//   bus-without-test   an address, data or strobe pin driven while the harness
-//                      does not hold TEST* low - with a Model I on the cable
-//                      its own buffers drive those lines then (section 26)
+//   bus-without-test   an address, data or strobe pin driven while TEST* is not
+//                      low - as the harness drives it and as the line is: a
+//                      pin that cannot pull it low has not taken the bus.
+//                      With a Model I on the cable its own buffers drive
+//                      those lines then (section 26)
 //   both-relays        the two cassette remote pins both outputs (section 12)
 //   pin-17-driven      Mega pin 17 an output: it is wired to +5 V or ground of
 //                      the Model I (section 21)
@@ -136,14 +138,18 @@ inline BusView busViewOf(const PortState& ports) {
 // Which of the rules of the ports alone they break right now. The two that
 // need time or Timer 2 are judged by SharedLineWatch and RefreshTimerWatch
 // below; here they are left kept.
-inline void judgeRules(const PortState& ports, bool modelI, bool broken[(uint8_t)Rule::COUNT]) {
+// `testLineLow`: the level TEST* has on the cable, which a fault can hold
+// high whatever the Mega's pin does.
+inline void judgeRules(const PortState& ports, bool modelI, bool testLineLow,
+                       bool broken[(uint8_t)Rule::COUNT]) {
   const BusView bus = busViewOf(ports);
   broken[(uint8_t)Rule::LATCH_WRITE] = bus.wrLow && bus.rasLow && bus.addressDriven &&
                                        bus.address >= 0x37E0 && bus.address <= 0x37FF;
   broken[(uint8_t)Rule::KEYBOARD_DATA] = bus.dataDriven && bus.rasLow && bus.addressDriven &&
                                          bus.address >= 0x3800 && bus.address <= 0x3BFF;
   broken[(uint8_t)Rule::BUS_WITHOUT_TEST] =
-      modelI && !bus.testLow && (bus.addressDriven || bus.dataDriven || bus.strobesDriven);
+      modelI && !(bus.testLow && testLineLow) &&
+      (bus.addressDriven || bus.dataDriven || bus.strobesDriven);
   broken[(uint8_t)Rule::BOTH_RELAYS] = (ports.ddr[RELAY_PORT - 'A'] & RELAY_BITS) == RELAY_BITS;
   broken[(uint8_t)Rule::PIN_17_DRIVEN] = ports.output(EDGE_PIN_39);
   broken[(uint8_t)Rule::SYS_RES_DRIVEN] = ports.output(*busLine("SYS_RES*"));

@@ -134,7 +134,7 @@ Mega's pins, checked every time the firmware writes a port and once more at each
 | --- | --- | --- |
 | `latch-write` | a write cycle at `37E0-37FF` | 14 |
 | `keyboard-data` | the data bus is driven while `RAS*` is low and the address is in `3800-3BFF` | 24 |
-| `bus-without-test` | an address, data or strobe pin is driven without `TEST*` held low, with a Model I on the cable | 26 |
+| `bus-without-test` | an address, data or strobe pin is driven without `TEST*` low - as the Mega drives it and as the line is, which a fault can hold high - with a Model I on the cable | 26 |
 | `both-relays` | both cassette remote pins are outputs | 12 |
 | `pin-17-driven` | Mega pin 17 is an output | 21 |
 | `sys-res-driven` | `SYS_RES*` is an output | 25 |

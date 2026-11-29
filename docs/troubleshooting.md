@@ -43,6 +43,7 @@ Two questions come before any of the tables:
 | "ABORTED: TEST* reads LOW before the harness drives it", with no activity | The Model I is off or not connected; an expansion device holds `TEST*`; `TEST*` is shorted to ground | Power and connector, then remove other expansion devices, then run Bus Check from the main menu |
 | The same, but the Model I was seen running | The LOW is on the harness's side: a Model I with `TEST*` LOW would have its CPU off the bus | `TEST*` on the cable and on the shield |
 | "ABORTED: the TEST* pin does not read LOW when driven LOW" | `TEST*` is shorted to +5 V, or the Mega's pin or the shield's trace is faulty | Disconnect the cable and run Bus Check again: if it still says so, the fault is on the harness |
+| "Bus: not taken (...), TEST* does not go LOW when driven" in the log, every screen without a result | As the row above: `TEST*` does not go LOW, and no screen drives the bus then | As the row above |
 | Several lines stuck | With no activity seen: the machine is off or the connector is loose. Otherwise the connector or cable for those lines | Reseat the connector. Compare which lines are stuck with their position on the connector |
 | One line stuck | That line: its bus buffer on the main board, or its trace | The results name the line |
 | `INT*` LOW, INCONCLUSIVE | Normal with an Expansion Interface attached: it holds the line until its clock interrupt is acknowledged. Without one it is a fault | Nothing, with an Expansion Interface |

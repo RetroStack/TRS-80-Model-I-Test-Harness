@@ -216,6 +216,11 @@ the main menu: HW Detection asks a Model I's questions.
 With **nothing** as the target the check runs as for a Model I. If it finds lines held, the
 start does not go on to HW Detection, which would drive them.
 
+**A `TEST*` that does not go LOW when driven** stops the bus check too. Every later attempt to
+take the bus is refused with "TEST* does not go LOW when driven" in the log, and nothing is
+driven: the harness drives `TEST*` LOW for a few microseconds and reads it back before it
+takes the bus.
+
 **On a Rev A board** `RAS*` and `CAS*` read as held HIGH and `MUX` as held LOW: that board
 keeps driving them while `TEST*` is low. With Board Rev set to Rev A the three are shown as
 held by the board and are not counted. With anything else set they are three stuck lines and

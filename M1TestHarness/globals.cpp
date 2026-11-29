@@ -37,6 +37,9 @@ void reportScreenAllocationFailure() {
 void reportBusRefused(const __FlashStringHelper* who) {
   Globals.logger.errF(F("Bus: not taken (%S), TEST* is already LOW"), who);
 }
+void reportTestStaysHigh(const __FlashStringHelper* who) {
+  Globals.logger.errF(F("Bus: not taken (%S), TEST* does not go LOW when driven"), who);
+}
 
 bool busMustNotBeTaken(const __FlashStringHelper* who) {
   if (Globals.getTarget() != Target::Kind::PASS_THROUGH) {

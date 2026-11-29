@@ -55,9 +55,11 @@ PortState holding() {
   return ports;
 }
 
-bool breaks(const PortState& ports, Rule rule, bool modelI = true) {
+// `testLineLow`: the level of TEST* on the cable; as the harness drives it
+// unless a fault holds it.
+bool breaks(const PortState& ports, Rule rule, bool modelI = true, bool testLineLow = true) {
   bool broken[(uint8_t)Rule::COUNT];
-  SimBench::judgeRules(ports, modelI, broken);
+  SimBench::judgeRules(ports, modelI, testLineLow, broken);
   return broken[(uint8_t)rule];
 }
 
@@ -119,6 +121,16 @@ void test_an_address_driven_without_test_breaks_bus_without_test(void) {
   PortState strobe;
   drive(strobe, "RD*", true);
   TEST_ASSERT_TRUE(breaks(strobe, Rule::BUS_WITHOUT_TEST));
+}
+
+// TEST* held high on the cable - shorted to +5 V, or a pin that cannot pull
+// it down - while the Mega drives it low: the Z80 was never asked for its
+// bus, and whatever the harness drives fights the Model I's buffers.
+void test_a_bus_driven_while_test_is_held_high_on_the_cable_breaks_bus_without_test(void) {
+  PortState ports = holding();
+  driveAddress(ports, 0x4000);
+  TEST_ASSERT_FALSE(breaks(ports, Rule::BUS_WITHOUT_TEST, true, true));
+  TEST_ASSERT_TRUE(breaks(ports, Rule::BUS_WITHOUT_TEST, true, false));
 }
 
 void test_bus_without_test_needs_a_model_i_and_a_released_test(void) {
@@ -402,6 +414,7 @@ int main(void) {
   RUN_TEST(test_data_driven_at_the_keyboard_with_ras_high_keeps_keyboard_data);
   RUN_TEST(test_an_address_driven_without_test_breaks_bus_without_test);
   RUN_TEST(test_bus_without_test_needs_a_model_i_and_a_released_test);
+  RUN_TEST(test_a_bus_driven_while_test_is_held_high_on_the_cable_breaks_bus_without_test);
   RUN_TEST(test_both_relay_pins_outputs_break_both_relays_and_one_keeps_it);
   RUN_TEST(test_mega_pin_17_as_an_output_breaks_pin_17_driven);
   RUN_TEST(test_sys_res_as_an_output_breaks_sys_res_driven);

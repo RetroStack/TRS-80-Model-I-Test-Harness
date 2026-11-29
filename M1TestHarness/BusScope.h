@@ -43,6 +43,8 @@
 // Defined in globals.cpp, so that each flash string exists once.
 // One log line: "<who>: TEST* already asserted - bus not acquired".
 void reportBusRefused(const __FlashStringHelper* who);
+// One log line: the bus is not taken, because TEST* does not go LOW.
+void reportTestStaysHigh(const __FlashStringHelper* who);
 
 // True, and a line in the log, when the bus must not be taken at all: the
 // target is the outward connector of an Expansion Interface, whose buffers
@@ -62,6 +64,25 @@ bool busCanaryAgrees(const __FlashStringHelper* who);
 // What a screen shows with its result when the canary did not agree.
 const __FlashStringHelper* busUnreliableText();
 
+// Whether the TEST* pin goes LOW when the harness drives it LOW: a short to
+// +5 V, or a dead pin or trace, keeps it HIGH, and then the Z80 has not been
+// asked for its bus and nothing may be driven onto it. The pin is driven LOW
+// for a few microseconds, read back, and driven HIGH again before this
+// returns; nothing else is driven meanwhile. Every way of taking the bus asks
+// this first: BusScope below and the signal generator. (The bus check samples
+// the pin for 200 ms instead, as one of its findings.)
+inline bool testPinGoesLow() {
+  Model1LowLevel::configWriteTEST(OUTPUT);
+  Model1LowLevel::writeTEST(LOW);
+  bool low = true;
+  for (uint8_t sample = 0; sample < 4; sample++) {
+    delayMicroseconds(1);
+    low = low && Model1LowLevel::readTEST() == LOW;
+  }
+  Model1LowLevel::writeTEST(HIGH);
+  return low;
+}
+
 class BusScope {
  public:
   BusScope() : _held(false) {}
@@ -70,8 +91,9 @@ class BusScope {
   }
 
   // Takes the bus. `who` names the caller in the log. Returns false, with one
-  // log line and no bus access, when TEST* already reads LOW: something else
-  // holds the bus, or the line is stuck.
+  // log line and no bus access, when TEST* already reads LOW - something else
+  // holds the bus, or the line is stuck - or when it does not go LOW when
+  // driven.
   bool acquire(const __FlashStringHelper* who) {
     if (_held) {
       return true;
@@ -81,6 +103,10 @@ class BusScope {
     }
     if (Model1.hasActiveTestSignal()) {
       reportBusRefused(who);
+      return false;
+    }
+    if (!testPinGoesLow()) {
+      reportTestStaysHigh(who);
       return false;
     }
     Model1.activateTestSignal();

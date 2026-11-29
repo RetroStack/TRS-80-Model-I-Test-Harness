@@ -235,6 +235,14 @@ void AdvancedSignalController::setTestSignalActive(bool active) {
     return;
   }
 
+  // TEST* has to go LOW before anything is driven: a pin that stays HIGH has
+  // not asked the Z80 for its bus (BusScope.h). The menu then still offers
+  // TEST* and nothing else.
+  if (!testPinGoesLow()) {
+    reportTestStaysHigh(F("signal generator"));
+    return;
+  }
+
   // Start from a known state: every line floating.
   _resetModes();
 

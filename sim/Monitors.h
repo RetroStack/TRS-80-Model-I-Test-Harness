@@ -194,8 +194,10 @@ class MonitoredBench : public Bench {
     }
     const BusView bus = busViewOf(ports);
     const bool modelI = rig.target == Target::MODEL_I || rig.target == Target::MODEL_I_WITH_EI;
+    const LineRecord& test = *line("TEST*");
+    const bool testLineLow = rig.board.level(test.net) == BoardSim::L0;
     bool broken[(uint8_t)Rule::COUNT];
-    judgeRules(ports, modelI, broken);
+    judgeRules(ports, modelI, testLineLow, broken);
     broken[(uint8_t)Rule::SHARED_LINE_HIGH] = sharedLines_.note(ports, avr_->cycle);
     const TimerState timer = {avr_->data[TCCR2A_ADDRESS], avr_->data[TCCR2B_ADDRESS],
                               avr_->data[OCR2A_ADDRESS]};

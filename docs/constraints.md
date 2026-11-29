@@ -161,6 +161,7 @@ refresh, and three paths do exactly that or switch refresh off on purpose:
 | `DiagnosticConsole` | `open()` calls `Model1.end()`; `_executeOnce()` asserts `TEST*` raw | The data, address and control-line checks, a few seconds. The bus is released before the reset-button wait and the results. **Runs at every boot.** |
 | `AdvancedSignalController` | `begin()` calls `Model1.end()`; `setTestSignalActive()` asserts `TEST*` raw | As long as the operator leaves the test signal on |
 | `CassetteSongPlayerMenu` | Library call, then refresh disarmed deliberately so the ISR does not disturb note timing | One whole song, up to about three minutes |
+| `testPinGoesLow()` in `BusScope.h` | Drives `TEST*` LOW and reads it back before every takeover, nothing else driven (1.3.0) | A few microseconds |
 
 In all three the target's DRAM decays. That is acceptable only because section 18 already
 holds: nothing the harness does preserves the target's memory. It does mean a program in the
@@ -168,8 +169,9 @@ Model I never survives harness power-up, because the boot diagnostic alone is lo
 
 **Rule: a new raw `TEST*` hold must be listed here with its reason.** Everything else takes
 the bus through a `BusScope` (`BusScope.h`), which makes the library call only after
-checking that `TEST*` is free, reports whether it got the bus, and releases only what it
-took.
+checking that `TEST*` is free and that it goes LOW when driven, reports whether it got the
+bus, and releases only what it took. The signal generator asks the same before it drives
+anything.
 
 The useful corollary still stands: any feature that runs with `TEST*` released - cassette
 replay, the Z80 exerciser - has no refresh ISR running, therefore no ISR jitter to fight and

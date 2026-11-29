@@ -236,8 +236,18 @@ bool SignalGenerator::_isMenuItemEnabled(uint8_t index) const {
 
 // Taking and giving back the bus comes with a notice, each once per power-up.
 void SignalGenerator::_toggleTestSignal() {
+  const bool taking = !AdvancedSignals.isTestSignalActive();
   AdvancedSignals.toggleTestSignal();
   refreshMenu();
+
+  // TEST* did not go LOW: the bus is not taken, the row still says HIGH, and
+  // the log says why.
+  if (taking && !AdvancedSignals.isTestSignalActive()) {
+    if (!isSmallDisplay()) {
+      notifyF(F("TEST* stays HIGH"));
+    }
+    return;
+  }
 
   // The harness holds the bus here without refreshing DRAM (docs/constraints.md,
   // section 5). Say so the first time.

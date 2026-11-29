@@ -1,0 +1,37 @@
+name    TEST* held high: the bus check stops, and nothing takes the bus after it
+
+# A TEST* line that cannot go low - shorted to +5 V, or a dead pin or trace -
+# means the Z80 was never asked for its bus. The bus check finds that at boot
+# and stops. Before 1.3.0 Hardware Detection and the Signal Generator, opened
+# after it, drove the address lines and strobes all the same, against the
+# Model I's own buffers. Now every takeover drives TEST* low first, reads it
+# back, and takes nothing when it stays high.
+#
+# The one fight is on TEST* itself: the harness driving it low against the
+# fault, for 200 ms in the bus check and a few microseconds at each attempt
+# after it.
+
+target  model-i revg
+fault   net ~{TEST} high
+expect  "Diag: TEST* pin does not read LOW when driven (0 of 200 LOW)" 60000
+expect  "Diag: RESULT ABORTED" 5000
+press   MENU
+wait    "Opening screen 'Main Menu'" 5000
+press   DOWN 3
+press   SELECT
+wait    "Opening screen 'HW Detection'" 5000
+expect  "Bus: not taken (hardware detection), TEST* does not go LOW when driven" 10000
+press   MENU
+wait    "Opening screen 'Main Menu'" 15000
+press   DOWN 7
+press   SELECT
+wait    "Opening screen 'Advanced'" 5000
+press   DOWN
+press   SELECT
+wait    "Opening screen 'Signal Gen'" 5000
+press   SELECT
+expect  "Bus: not taken (signal generator), TEST* does not go LOW when driven" 5000
+refuse  "SigGen: TEST* = LOW"
+
+rules   clean
+fights  none but TEST* 1000ms
