@@ -141,3 +141,8 @@ const __FlashStringHelper* MainMenu::_getMenuItemConfigValueF(uint8_t index) {
       return nullptr;
   }
 }
+
+void MainMenu::loop() {
+  MenuScreen::loop();
+  showMenuPage(*this, F("Main Menu"), ITEM_COUNT, _titlePage);
+}

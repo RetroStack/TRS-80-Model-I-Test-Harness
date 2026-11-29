@@ -37,6 +37,7 @@ class SignalGenerator : public MenuScreen {
   bool _isMenuItemEnabled(uint8_t index) const override;
 
  private:
+  uint8_t _titlePage = 0xFF;  // the page the title says (showMenuPage)
   // Hazardous presses take two; see _confirmPress().
   bool _confirmPress(int index);
   int8_t _pendingIndex;         // row waiting for its second press, -1 if none

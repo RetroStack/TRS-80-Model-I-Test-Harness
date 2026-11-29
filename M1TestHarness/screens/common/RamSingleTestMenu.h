@@ -19,11 +19,15 @@ class RamSingleTestMenu : public MenuScreen {
   // `area` is TestArea::DRAM or TestArea::VRAM.
   explicit RamSingleTestMenu(TestArea area);
 
+  // The page in the title on the small panels (showMenuPage).
+  void loop() override;
+
  protected:
   // A row: that algorithm on the area's RAM. MENU: the menu of the area.
   Screen* _getSelectedMenuItemScreen(int index) override;
 
  private:
+  uint8_t _titlePage = 0xFF;  // the page the title says (showMenuPage)
   TestArea _area;
 };
 

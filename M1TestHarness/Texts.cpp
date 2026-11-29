@@ -3,9 +3,11 @@
 #include <ConsoleScreen.h>
 #include <ContentScreen.h>
 #include <M1Shield.h>
+#include <MenuScreen.h>
 
 #include "./ConsoleFit.h"
 #include "./ConsoleStyle.h"
+#include "./MenuPages.h"
 #include "./TextWrap.h"
 
 namespace Text {
@@ -148,6 +150,44 @@ const __FlashStringHelper* back() {
 }
 
 }  // namespace Hint
+
+namespace {
+
+// What a menu's page depends on the library keeps protected (MenuScreen.h). A
+// class of the sketch's own reaches it through member pointers, the way C++
+// allows from outside: it is never made, so no table of virtual functions
+// comes of it to take static RAM.
+struct MenuAccess : MenuScreen {
+  static uint8_t selected(const MenuScreen& menu) {
+    return (uint8_t)(menu.*&MenuAccess::_getSelectedMenuItemIndex)();
+  }
+  static uint16_t contentHeight(const MenuScreen& menu) {
+    return (menu.*&MenuAccess::_getContentHeight)();
+  }
+  static void drawHeader(MenuScreen& menu) {
+    (menu.*&MenuAccess::_drawHeader)();
+  }
+};
+
+}  // namespace
+
+void showMenuPage(MenuScreen& menu, const __FlashStringHelper* name, uint8_t rows, uint8_t& shown) {
+  if (!menu.isSmallDisplay()) {
+    return;
+  }
+  const uint8_t perPage = MenuPages::rowsPerPage(MenuAccess::contentHeight(menu));
+  const uint8_t pages = MenuPages::pageCount(rows, perPage);
+  const uint8_t page = (uint8_t)(MenuAccess::selected(menu) / perPage);
+  if (pages < 2 || page == shown) {
+    return;
+  }
+  shown = page;
+  char title[MenuPages::TITLE_SIZE];
+  MenuPages::titleOf(title, (const char*)name, page, pages);
+  menu.setTitle(title);
+  MenuAccess::drawHeader(menu);
+  M1Shield.display();
+}
 
 void setMenuFooter(ContentScreen& menu, bool withBack) {
   const __FlashStringHelper* hints[] = {Hint::back(), F("LT/RT:Select")};

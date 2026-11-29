@@ -47,3 +47,9 @@ Screen* RamSingleTestMenu::_getSelectedMenuItemScreen(int index) {
   }
   return makeScreen<DRAMTestSuiteConsole>(passes);
 }
+
+void RamSingleTestMenu::loop() {
+  MenuScreen::loop();
+  showMenuPage(*this, _area == TestArea::VRAM ? F("VRAM Single") : F("DRAM Single"),
+               RamTests::ALGORITHM_COUNT, _titlePage);
+}

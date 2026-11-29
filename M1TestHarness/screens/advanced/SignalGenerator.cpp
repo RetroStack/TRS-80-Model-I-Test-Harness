@@ -68,6 +68,7 @@ bool SignalGenerator::open() {
 void SignalGenerator::loop() {
   // Call parent loop first
   MenuScreen::loop();
+  showMenuPage(*this, F("Signal Gen"), ITEM_COUNT, _titlePage);
 
   // Let the global signal controller handle timing and signal updates
   AdvancedSignals.loop();

@@ -15,6 +15,8 @@
 class ConsoleScreen;
 class ContentScreen;
 
+class MenuScreen;
+
 namespace Text {
 
 // "TRS-80 Model I Test Harness"
@@ -88,5 +90,12 @@ const __FlashStringHelper* back();
 // The library's own footer offers LEFT as a way out, which it is not.
 // withBack: false for the main menu, which has nothing above it.
 void setMenuFooter(ContentScreen& menu, bool withBack = true);
+
+// A menu that runs over a page on the panels 128 pixels high or lower says in
+// its title which page is shown: "Main Menu 2/3" (MenuPages.h). From the
+// menu's loop(), with its name and its rows; `shown` is the page the title
+// says, 0xFF at first. Not before the first loop(): the log names a screen
+// by its title when it opens.
+void showMenuPage(MenuScreen& menu, const __FlashStringHelper* name, uint8_t rows, uint8_t& shown);
 
 #endif  // TEXTS_H

@@ -1,0 +1,52 @@
+#ifndef MENU_PAGES_H
+#define MENU_PAGES_H
+
+// A menu's pages on the panels 128 pixels high or lower, as the library's
+// MenuScreen lays them out: rows of 10 pixels in its content area (its
+// ROW_SMALL_HEIGHT). A menu longer than a page says in its title which page
+// is shown, as the oscilloscope does: "Main Menu 2/3" (showMenuPage(),
+// Texts.h).
+//
+// No Arduino dependency (FlashData.h stands in for flash access on the
+// host): test/test_menu_pages runs it.
+
+#include <stdint.h>
+#include <string.h>
+
+#include "./FlashData.h"
+
+namespace MenuPages {
+
+const uint8_t SMALL_ROW_HEIGHT = 10;
+const uint8_t TITLE_SIZE = 22;  // 21 characters, a line of a 128-pixel panel
+
+inline uint8_t rowsPerPage(uint16_t contentHeight) {
+  const uint16_t rows = contentHeight / SMALL_ROW_HEIGHT;
+  return rows == 0 ? 1 : (rows > 255 ? 255 : (uint8_t)rows);
+}
+
+inline uint8_t pageCount(uint8_t rows, uint8_t perPage) {
+  return (uint8_t)((rows + perPage - 1) / perPage);
+}
+
+// `name` (in flash), and the page of the pages after it - "Main Menu 2/3" -
+// when there is more than one. The name is cut so that the title fits. One
+// digit each: with five rows a page the longest menu, fifteen rows, has
+// three.
+inline void titleOf(char* out, const char* name, uint8_t page, uint8_t pages) {
+  strncpy_P(out, name, TITLE_SIZE - 5);  // room for " 9/9"
+  out[TITLE_SIZE - 5] = '\0';
+  if (pages < 2) {
+    return;
+  }
+  char* at = out + strlen(out);
+  at[0] = ' ';
+  at[1] = (char)('0' + (page + 1) % 10);
+  at[2] = '/';
+  at[3] = (char)('0' + pages % 10);
+  at[4] = '\0';
+}
+
+}  // namespace MenuPages
+
+#endif  // MENU_PAGES_H

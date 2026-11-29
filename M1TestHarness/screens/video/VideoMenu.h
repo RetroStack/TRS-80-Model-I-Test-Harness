@@ -19,11 +19,15 @@ class VideoMenu : public MenuScreen {
   VideoMenu();
   bool open() override;
 
+  // The page in the title on the small panels (showMenuPage).
+  void loop() override;
+
  protected:
   Screen* _getSelectedMenuItemScreen(int index) override;
   const __FlashStringHelper* _getMenuItemConfigValueF(uint8_t index) override;
 
  private:
+  uint8_t _titlePage = 0xFF;  // the page the title says (showMenuPage)
   RefusedRow _refused;
   // The character mode as port 0xFF last read. It is read when the menu
   // opens and after a toggle, and shown from here in between: reading it

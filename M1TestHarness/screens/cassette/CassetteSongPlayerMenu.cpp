@@ -155,3 +155,8 @@ Screen* CassetteSongPlayerMenu::_getSelectedMenuItemScreen(int index) {
 const __FlashStringHelper* CassetteSongPlayerMenu::_getMenuItemConfigValueF(uint8_t index) {
   return _refused.is(index) ? busRefusedRowValue() : nullptr;
 }
+
+void CassetteSongPlayerMenu::loop() {
+  MenuScreen::loop();
+  showMenuPage(*this, F("Song Player"), SONG_COUNT, _titlePage);
+}

@@ -38,6 +38,7 @@ BoardRevisionMenu::BoardRevisionMenu() : MenuScreen() {
 
 void BoardRevisionMenu::loop() {
   MenuScreen::loop();
+  showMenuPage(*this, F("Board Rev"), BOARD_REVISION_COUNT, _titlePage);
 
   // An unanswered caution lapses, and the row shows its value again.
   if (_revACaution.due(millis())) {

@@ -206,3 +206,8 @@ void VideoMenu::_toggleLowerCaseMod() {
   // Redraw the menu to show updated config value
   refreshMenu();
 }
+
+void VideoMenu::loop() {
+  MenuScreen::loop();
+  showMenuPage(*this, F("Video"), ITEM_COUNT, _titlePage);
+}

@@ -14,11 +14,15 @@ class MainMenu : public MenuScreen {
  public:
   MainMenu();
 
+  // The page in the title on the small panels (showMenuPage).
+  void loop() override;
+
  protected:
   Screen* _getSelectedMenuItemScreen(int index) override;
   const __FlashStringHelper* _getMenuItemConfigValueF(uint8_t index) override;
 
  private:
+  uint8_t _titlePage = 0xFF;  // the page the title says (showMenuPage)
   // The menu's items, in the order they are shown.
   enum Item : int8_t {
     ITEM_BOARD_REVISION,

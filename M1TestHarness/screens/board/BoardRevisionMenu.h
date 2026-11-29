@@ -27,6 +27,7 @@ class BoardRevisionMenu : public MenuScreen {
   const __FlashStringHelper* _getMenuItemConfigValueF(uint8_t index) override;
 
  private:
+  uint8_t _titlePage = 0xFF;  // the page the title says (showMenuPage)
   // Selecting Revision A takes two presses: the first shows the caution and
   // starts this window, a second one inside it selects. See the definition.
   OneShotTimer _revACaution;

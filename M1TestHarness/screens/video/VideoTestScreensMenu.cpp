@@ -179,3 +179,8 @@ const __FlashStringHelper* VideoTestScreensMenu::_getMenuItemConfigValueF(uint8_
   }
   return nullptr;  // No config value for other indices
 }
+
+void VideoTestScreensMenu::loop() {
+  MenuScreen::loop();
+  showMenuPage(*this, F("Test Screens"), ITEM_COUNT, _titlePage);
+}

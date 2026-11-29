@@ -63,7 +63,8 @@ row. A row that shows a value on its right is a setting: LEFT or RIGHT changes i
 the current choice in a list.
 
 On a panel 128 pixels high or lower a full page that waits shows three dots at its bottom
-right; on larger panels the line at the bottom says so.
+right; on larger panels the line at the bottom says so. There a menu longer than the panel
+says in its title which of its pages is shown: `Main Menu 2/3`.
 
 On every other screen the line at the bottom says what the buttons do there, as
 `button:what` - `M:Back`, `RT:Start`, `UP/DN:Page`. `M` is MENU, `LT` `RT` `UP` `DN` the
