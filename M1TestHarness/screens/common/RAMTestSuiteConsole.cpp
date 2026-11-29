@@ -10,10 +10,12 @@
 #include "../../CountOf.h"
 #include "../../ProbeEvidence.h"
 #include "../../RamTests.h"
+#include "../../ScreenFactory.h"
 #include "../../StatusLed.h"
 #include "../../Texts.h"
 #include "../../globals.h"
 #include "../../memory_map.h"
+#include "./RamSingleTestMenu.h"
 
 // What the algorithms in RamTests.h run on here: the Model I through the
 // library, one progress dot on the console for every phase, and each wrong
@@ -115,6 +117,11 @@ void RAMTestSuiteConsole::loop() {
 
 Screen* RAMTestSuiteConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
   if (action & BUTTON_MENU) {
+    // A run of chosen algorithms leads back to their list, to pick the next
+    // one; the whole suite to its menu.
+    if (!_runsWholeSuite()) {
+      return makeScreen<RamSingleTestMenu>(_area);
+    }
     return _makeParentScreen();
   }
 
@@ -309,6 +316,23 @@ RamTests::Result RAMTestSuiteConsole::_runPass(uint8_t index, uint16_t start, ui
 
   Io io(*this);
   const RamTests::Result result = RamTests::runPass(io, index, start, length);
+
+  if (_stopRequested) {
+    // Ended early by the operator: what it read until then, and no verdict -
+    // the rest of its range was not read.
+    setInk(*this, Ink::WARN);
+    print(F(" stopped"));
+    if (result.totalErrors != 0) {
+      print(F(" ("));
+      print(result.totalErrors);
+      print(')');
+    }
+    println();
+    setInk(*this, Ink::TEXT);
+    Globals.logger.warnF(F("%S: %s stopped errors=%lu"), _tag, label,
+                         (unsigned long)result.totalErrors);
+    return result;
+  }
 
   // What the pass found, on its own line: the dots are where it is read.
   const TestOutcome outcome = outcomeOf(result.totalErrors != 0);

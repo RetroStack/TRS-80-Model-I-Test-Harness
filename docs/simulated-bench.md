@@ -95,6 +95,7 @@ fights  none
 | `wait "<text>" <ms>`, `expect "<text>" <ms>` | run until the serial log says so, looking only after the last match |
 | `refuse "<text>"` | the log so far must not say so |
 | `press <button> [<times>]` | `MENU SELECT LEFT RIGHT UP DOWN`; waits until the screen is drawn, as an operator does |
+| `hold <button> <ms>` | a button held that long, once the screen is drawn: for what looks at a button only now and then, as a RAM run looks at MENU between its phases |
 | `select "<row>"` | a row of the menu that is open, by its label: `UP` or `DOWN` the shorter way to it, `SELECT`, and the log has to say that row was selected. The menus and their rows are in `sim/scenarios/menus.txt` |
 | `idle` | run until the screen is drawn |
 | `reset <ms>` | the Model I's RESET held |

@@ -40,6 +40,9 @@
 //   refuse   "<text>"                   the log so far must not say so
 //   press    <button> [<times>]         MENU SELECT LEFT RIGHT UP DOWN; each
 //                                       press waits until the screen is drawn
+//   hold     <button> <ms>              a button held that long once the
+//                                       screen is drawn: what looks at it
+//                                       only now and then sees it
 //   select   "<row>"                    the row of the menu that is open, by
 //                                       its label: UP or DOWN to it, SELECT,
 //                                       and the log has to say that row was
@@ -231,6 +234,7 @@ const char* usageOf(const std::string& verb) {
       {"expect", "expect: \"<text>\" <ms>"},
       {"refuse", "refuse: \"<text>\""},
       {"press", "press: MENU|SELECT|LEFT|RIGHT|UP|DOWN [<times 1-100>]"},
+      {"hold", "hold: MENU|SELECT|LEFT|RIGHT|UP|DOWN <ms 1-60000>"},
       {"select",
        "select: \"<row of the menu that is open, as sim/scenarios/menus.txt writes it>\""},
       {"idle", "idle"},
@@ -507,6 +511,14 @@ class Run {
       for (long i = 0; i < times; i++) {
         press_(button);
       }
+      return Verdict::PASS;
+    }
+    if (verb == "hold" && parts.size() == 3) {
+      Button button;
+      if (!buttonOf(parts[1], button) || !numberOf(parts[2], 1, 60000, number)) {
+        return usage_(verb);
+      }
+      press_(button, (uint32_t)number);
       return Verdict::PASS;
     }
     if (verb == "select" && parts.size() == 2 && text_(parts[1])) {
@@ -939,14 +951,14 @@ class Run {
   }
 
   // A press of a button, the row of an open menu followed.
-  void press_(Button button) {
+  void press_(Button button, uint32_t downMs = 200) {
     followMenus_();
     const MenuTable* menu = openMenu_();
     if (menu != nullptr && row_ >= 0 && (button == Button::UP || button == Button::DOWN)) {
       const int rows = (int)menu->rows.size();
       row_ = (row_ + (button == Button::DOWN ? 1 : rows - 1)) % rows;
     }
-    bench_->press(button);
+    bench_->press(button, downMs);
   }
 
   Verdict select_(const std::string& label) {

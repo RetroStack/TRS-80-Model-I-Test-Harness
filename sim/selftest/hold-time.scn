@@ -1,0 +1,4 @@
+# must fail: hold: MENU|SELECT|LEFT|RIGHT|UP|DOWN <ms 1-60000>
+name    A held button without the time it is held
+target  nothing
+hold    MENU

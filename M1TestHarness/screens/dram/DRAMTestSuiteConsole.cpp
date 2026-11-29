@@ -7,7 +7,6 @@
 #include "../../Texts.h"
 #include "../../globals.h"
 #include "../../memory_map.h"
-#include "../common/RamSingleTestMenu.h"
 #include "./DRAMMenu.h"
 
 namespace {
@@ -155,8 +154,5 @@ void DRAMTestSuiteConsole::_runSuite() {
 }
 
 Screen* DRAMTestSuiteConsole::_makeParentScreen() {
-  if (!_runsWholeSuite()) {
-    return makeScreen<RamSingleTestMenu>(TestArea::DRAM);  // to pick the next one
-  }
   return makeScreen<DRAMMenu>();
 }

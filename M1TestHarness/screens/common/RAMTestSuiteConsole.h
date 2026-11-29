@@ -106,7 +106,8 @@ class RAMTestSuiteConsole : public ConsoleScreen {
   // Called from loop() once the operator has pressed RIGHT.
   virtual void _runSuite() = 0;
 
-  // The menu the suite was opened from, where MENU leads.
+  // The menu the whole suite was opened from, where MENU leads after it. A
+  // run of chosen algorithms leads back to their list instead (actionTaken).
   virtual Screen* _makeParentScreen() = 0;
 
  private:

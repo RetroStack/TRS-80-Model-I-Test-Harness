@@ -1,0 +1,25 @@
+name    A healthy Rev G: MENU held during the DRAM suite stops it, and the pass it stops in says so
+
+# MENU is sampled between the phases of a pass, about 4 s apart over 16K on
+# the bench: it is held across one. The pass it stops in ended early, and
+# before 1.3.0 it was shown as PASS and logged with errors=0 like one that
+# had read its whole range. It says "stopped" now.
+
+target  model-i revg
+
+wait    "Opening screen 'Main Menu'" 90000
+select  "DRAM"
+wait    "Opening screen 'DRAM'" 5000
+select  "DRAM Tests"
+wait    "Opening screen 'DRAM Tests'" 5000
+press   RIGHT
+expect  "DRAM: START range=4000-7FFF" 10000
+hold    MENU 6000
+expect  " stopped errors=0" 30000
+expect  "DRAM: RESULT ABORTED pass=" 10000
+press   MENU
+wait    "Opening screen 'DRAM'" 5000
+
+rules   clean
+fights  none
+refresh below 2000
