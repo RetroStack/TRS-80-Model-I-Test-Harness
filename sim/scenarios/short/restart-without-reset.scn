@@ -1,0 +1,22 @@
+name    The firmware starts again without a reset while it holds the bus: it lets the bus go first
+
+# A jump to address 0 - a null call, or the stack running into the heap -
+# starts the firmware over with every register as it was. Before it took
+# care, the address and data pins stayed outputs while begin(2) released
+# TEST*, and the refresh interrupt ran before setup(); the restarted firmware
+# was never heard again. Now it lets go of the bus before anything else and
+# starts as after a reset.
+
+target  model-i revg
+wait    "Detect: START" 60000
+run     20
+restart allowed
+mega    jump 0
+expect  "Boot: TRS-80 Model I Test Harness" 5000
+expect  "Boot: free RAM" 20000
+wait    "Opening screen 'Target'" 15000
+expect  "Target: RESULT proposed=Model I" 10000
+
+refuse  "[ERR"
+rules   clean
+fights  none

@@ -56,6 +56,43 @@ Display_SH1106 displayProvider;
 #error "HARNESS_DISPLAY has no known value. See the list in config.h."
 #endif
 
+// A start that is not a reset - a call through a null pointer, or a stack
+// that ran into the heap, ends at address 0 - leaves every register as it
+// was. The bus pins can then still be outputs while TEST* is let go, driving
+// the Model I's bus against its own drivers, and Timer 2 can still have the
+// refresh interrupt on, which init() lets run before setup(). begin(2) does
+// not undo either: the library's buses believe they are inputs already. This
+// runs before the constructors and init(), the first moment there is, and
+// puts every pin of the bus where a reset puts it - an input without its
+// pull-up - and the refresh interrupt off; after a real reset it changes
+// nothing. The masks are the library's own, which ControlLines.cpp asserts.
+// (avr-libc runs .init3 after the stack and the zero register are set up; a
+// function there is naked and must not return.)
+void releaseBusAtStart() __attribute__((naked, used, section(".init3")));
+void releaseBusAtStart() {
+  TIMSK2 &= (uint8_t)~(1 << OCIE2A);
+  const uint8_t strobesD = PIN_RD_ON | PIN_IN_ON;
+  const uint8_t strobesE = PIN_RAS_ON | PIN_CAS_ON;
+  const uint8_t strobesJ = PIN_WR_ON | PIN_OUT_ON;
+  const uint8_t shared = PIN_INT_ON | PIN_TEST_ON | PIN_WAIT_ON | PIN_SYS_RES_ON | PIN_INT_ACK_ON;
+  DDRA = 0;
+  PORTA = 0;
+  DDRC = 0;
+  PORTC = 0;
+  DDRF = 0;
+  PORTF = 0;
+  DDRD &= (uint8_t)~strobesD;
+  PORTD &= (uint8_t)~strobesD;
+  DDRE &= (uint8_t)~strobesE;
+  PORTE &= (uint8_t)~strobesE;
+  DDRH &= (uint8_t)~PIN_MUX_ON;
+  PORTH &= (uint8_t)~PIN_MUX_ON;
+  DDRJ &= (uint8_t)~strobesJ;
+  PORTJ &= (uint8_t)~strobesJ;
+  DDRL &= (uint8_t)~shared;
+  PORTL &= (uint8_t)~shared;
+}
+
 // Compact logo (64x64, 16-color palette + RLE) in PROGMEM
 #include "./logo.h"
 
