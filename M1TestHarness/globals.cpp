@@ -421,6 +421,14 @@ const __FlashStringHelper* GlobalsClass::getLastOutcomeMark(TestArea area) const
   return (const __FlashStringHelper*)OUTCOME_MARKS[stored - 1];
 }
 
+const __FlashStringHelper* GlobalsClass::getLastOutcomeMark(TestArea area, TestArea other) const {
+  const uint8_t stored = combineKept(_lastOutcome[(uint8_t)area], _lastOutcome[(uint8_t)other]);
+  if (stored == 0) {
+    return nullptr;
+  }
+  return (const __FlashStringHelper*)OUTCOME_MARKS[stored - 1];
+}
+
 const __FlashStringHelper* GlobalsClass::getLastOutcomeWord(TestArea area) const {
   const uint8_t stored = _lastOutcome[(uint8_t)area];
   if (stored == 0) {

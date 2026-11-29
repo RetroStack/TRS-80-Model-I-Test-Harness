@@ -94,6 +94,22 @@ void test_no_samples_show_nothing() {
   TEST_ASSERT_TRUE(INCONCLUSIVE == outcomeOfReleasedLine(0, 0));
 }
 
+// Two tests behind one menu row (Exp Interface: EI Check and EI RAM): the
+// row shows a FAIL of either, the one that has run when only one has, and
+// nothing when neither has.
+void test_two_kept_results_are_shown_together() {
+  const uint8_t none = 0;
+  const uint8_t pass = (uint8_t)(1 + (uint8_t)TestOutcome::PASS);
+  const uint8_t fail = (uint8_t)(1 + (uint8_t)TestOutcome::FAIL);
+  const uint8_t inconclusive = (uint8_t)(1 + (uint8_t)TestOutcome::INCONCLUSIVE);
+  TEST_ASSERT_EQUAL_UINT8(none, combineKept(none, none));
+  TEST_ASSERT_EQUAL_UINT8(pass, combineKept(pass, none));
+  TEST_ASSERT_EQUAL_UINT8(fail, combineKept(none, fail));
+  TEST_ASSERT_EQUAL_UINT8(fail, combineKept(pass, fail));
+  TEST_ASSERT_EQUAL_UINT8(inconclusive, combineKept(inconclusive, pass));
+  TEST_ASSERT_EQUAL_UINT8(pass, combineKept(pass, pass));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_a_two_state_check_passes_or_fails);
@@ -105,5 +121,6 @@ int main(int, char**) {
   RUN_TEST(test_a_released_line_that_reads_low_every_time_is_still_held);
   RUN_TEST(test_a_released_line_that_reads_both_levels_floats);
   RUN_TEST(test_no_samples_show_nothing);
+  RUN_TEST(test_two_kept_results_are_shown_together);
   return UNITY_END();
 }

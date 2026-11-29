@@ -37,6 +37,19 @@ inline TestOutcome combine(TestOutcome a, TestOutcome b) {
   return TestOutcome::PASS;
 }
 
+// The last results of two tests behind one menu row, kept as Globals keeps
+// them - 0: none, otherwise 1 + TestOutcome. Both taken together where both
+// have run, otherwise the one that has, and 0 where neither has.
+inline uint8_t combineKept(uint8_t a, uint8_t b) {
+  if (a == 0) {
+    return b;
+  }
+  if (b == 0) {
+    return a;
+  }
+  return (uint8_t)(1 + (uint8_t)combine((TestOutcome)(a - 1), (TestOutcome)(b - 1)));
+}
+
 // The verdict on a line that has been let go of and should now read HIGH,
 // from `samples` readings of which `lowSamples` were LOW.
 //
