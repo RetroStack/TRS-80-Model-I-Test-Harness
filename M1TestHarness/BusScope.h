@@ -40,6 +40,8 @@
 #include <Model1.h>
 #include <Model1LowLevel.h>
 
+class ConsoleScreen;
+
 // Defined in globals.cpp, so that each flash string exists once.
 // One log line: "<who>: TEST* already asserted - bus not acquired".
 void reportBusRefused(const __FlashStringHelper* who);
@@ -54,6 +56,11 @@ void reportTestStaysHigh(const __FlashStringHelper* who);
 bool busMustNotBeTaken(const __FlashStringHelper* who);
 // What a screen shows instead of a result when acquire() was refused.
 const __FlashStringHelper* busRefusedText();
+// A run that could not take the bus ends with this: the refusal on the
+// screen, "<tag>: RESULT SKIPPED bus not available" in the log, the LED off
+// and the prompt to go back. A run without a verdict leaves none: the
+// caller clears the last result it keeps, where it keeps one.
+void showBusRefused(ConsoleScreen& screen, const __FlashStringHelper* tag);
 
 // The takeover canary (BusCanary.h), for a test that holds the bus and is
 // about to blame chips for what it reads: whether the start of the ROM reads

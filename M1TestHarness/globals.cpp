@@ -5,8 +5,10 @@
 #include "./AutoForward.h"
 #include "./BusCanary.h"
 #include "./BusScope.h"
+#include "./ConsoleStyle.h"
 #include "./Ledger.h"
 #include "./ScreenFactory.h"
+#include "./StatusLed.h"
 #include "./Texts.h"
 
 // Store version string in PROGMEM to save RAM
@@ -101,6 +103,15 @@ const __FlashStringHelper* powerCycleNotice() {
 
 const __FlashStringHelper* busRefusedText() {
   return F("Bus not available - skipped");
+}
+
+void showBusRefused(ConsoleScreen& screen, const __FlashStringHelper* tag) {
+  setInk(screen, Ink::FAIL);
+  screen.println(busRefusedText());
+  Globals.logger.errF(F("%S: RESULT SKIPPED bus not available"), tag);
+  StatusLed::off();
+  setInk(screen, Ink::TEXT);
+  printWrapped(screen, Text::pressMenuForBack());
 }
 
 GlobalsClass::GlobalsClass()

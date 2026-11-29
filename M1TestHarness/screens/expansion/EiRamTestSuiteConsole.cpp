@@ -34,9 +34,7 @@ void EiRamTestSuiteConsole::_executeOnce() {
   {
     BusScope bus;
     if (!bus.acquire(F("EI RAM"))) {
-      setInk(*this, Ink::FAIL);
-      println(busRefusedText());
-      Globals.logger.errF(F("EI RAM: RESULT SKIPPED bus not available"));
+      showBusRefused(*this, F("EI RAM"));
       _cannotStart();
       return;
     }

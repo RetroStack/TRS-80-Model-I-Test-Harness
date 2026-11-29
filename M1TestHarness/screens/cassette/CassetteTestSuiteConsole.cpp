@@ -140,12 +140,7 @@ void CassetteTestSuiteConsole::_runAllTests() {
 
   BusScope bus;
   if (!bus.acquire(F("cassette tests"))) {
-    setInk(*this, Ink::FAIL);
-    println(busRefusedText());
-    setInk(*this, Ink::TEXT);
-    println();
-    printWrapped(*this, Text::pressMenuForBack());
-    Globals.logger.errF(F("Cassette: RESULT SKIPPED bus not available"));
+    showBusRefused(*this, F("Cassette"));
     return;
   }
   StatusLed::working();

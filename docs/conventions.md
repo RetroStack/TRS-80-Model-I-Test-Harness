@@ -163,7 +163,10 @@ without a result shows nothing there.
 
 Three more words say that there is no result. SKIPPED: the check did not run (the bus was
 not available). ABORTED: the run was stopped, by the operator or by the harness. DONE: the
-step only drives outputs and checks nothing. `test_types.h` holds the outcome type and its
+step only drives outputs and checks nothing. A run that ends SKIPPED or ABORTED clears the
+result its menu row shows, turns the LED off and ends with "Press MENU to go back.";
+`showBusRefused()` does all of it for a refused bus. One exception: Bus Check aborted because
+`TEST*` is held LOW has measured a fault, and keeps FAIL. `test_types.h` holds the outcome type and its
 LED colour (`StatusLed.h`); a screen does not invent a fourth verdict.
 
 ### 2.2 Numbers

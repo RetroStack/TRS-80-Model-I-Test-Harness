@@ -32,6 +32,7 @@ class TargetConsole : public ConsoleScreen {
   explicit TargetConsole(bool launchedFromMenu = false);
   void loop() override;
   Screen* actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) override;
+  void close() override;
 
  protected:
   void _executeOnce() override;

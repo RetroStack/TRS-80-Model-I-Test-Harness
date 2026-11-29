@@ -64,6 +64,8 @@ void DRAMTestSuiteConsole::_executeOnce() {
     printWrapped(*this,
                  F("ERROR: DRAM size is not set. Set DRAM > DRAM Size, or run HW Detection."));
     Globals.logger.errF(F("DRAM: RESULT SKIPPED DRAM size is not set"));
+    setInk(*this, Ink::TEXT);
+    printWrapped(*this, Text::pressMenuForBack());
     _cannotStart();
     return;
   }

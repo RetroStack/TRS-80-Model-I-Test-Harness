@@ -84,12 +84,8 @@ void EiCheckConsole::_executeOnce() {
 
   BusScope bus;
   if (!bus.acquire(F("EI check"))) {
-    setInk(*this, Ink::FAIL);
-    println(busRefusedText());
-    Globals.logger.errF(F("EI: RESULT SKIPPED bus not available"));
-    StatusLed::show(TestOutcome::INCONCLUSIVE);
-    setInk(*this, Ink::TEXT);
-    printWrapped(*this, Text::pressMenuForBack());
+    showBusRefused(*this, F("EI"));
+    Globals.clearLastOutcome(TestArea::EI_CHECK);
     return;
   }
   const bool trusted = busCanaryAgrees(F("EI check"));
@@ -235,8 +231,12 @@ void EiCheckConsole::_executeOnce() {
 
 Screen* EiCheckConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
   if (action & BUTTON_MENU) {
-    StatusLed::off();
     return makeScreen<ExpansionMenu>();
   }
   return nullptr;
+}
+
+void EiCheckConsole::close() {
+  StatusLed::off();
+  ConsoleScreen::close();
 }

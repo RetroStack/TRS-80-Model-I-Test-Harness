@@ -26,6 +26,7 @@ class EiCheckConsole : public ConsoleScreen {
  public:
   EiCheckConsole();
   Screen* actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) override;
+  void close() override;
 
  protected:
   void _executeOnce() override;

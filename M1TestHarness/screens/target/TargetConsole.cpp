@@ -176,7 +176,6 @@ Screen* TargetConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t of
     return nullptr;
   }
   if (action & BUTTON_ANY) {
-    StatusLed::off();
     Globals.setTarget(_choice);
     // Where the bus must not be taken, the bus check is not the next step.
     if (_launchedFromMenu || _choice == Target::Kind::PASS_THROUGH) {
@@ -185,4 +184,9 @@ Screen* TargetConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t of
     return makeScreen<DiagnosticConsole>();
   }
   return nullptr;
+}
+
+void TargetConsole::close() {
+  StatusLed::off();
+  ConsoleScreen::close();
 }

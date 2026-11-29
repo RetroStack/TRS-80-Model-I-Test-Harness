@@ -94,7 +94,8 @@ class RAMTestSuiteConsole : public ConsoleScreen {
   // The last lines of the introduction: what the test overwrites, that the
   // Model I has to be power-cycled afterwards, and which button starts the
   // run. A subclass ends its _executeOnce() with this - or with
-  // _cannotStart(), when it has shown why there is nothing to run.
+  // _cannotStart(), when it has shown why there is nothing to run and the
+  // prompt to go back.
   void _printStartPrompt(const __FlashStringHelper* overwrites);
   void _cannotStart();
 

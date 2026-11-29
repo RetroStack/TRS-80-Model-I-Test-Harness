@@ -159,6 +159,8 @@ void MemoryViewerConsole::_showPage() {
     setInk(*this, Ink::WARN);
     println(F("DRAM size is not set."));
     println(F("Set it in DRAM menu."));
+    setInk(*this, Ink::TEXT);
+    printWrapped(*this, Text::pressMenuForBack());
     return;
   }
 
@@ -201,6 +203,8 @@ void MemoryViewerConsole::_showPage() {
   if (!bus.acquire(who)) {
     setInk(*this, Ink::FAIL);
     println(busRefusedText());
+    setInk(*this, Ink::TEXT);
+    printWrapped(*this, Text::pressMenuForBack());
     return;
   }
 

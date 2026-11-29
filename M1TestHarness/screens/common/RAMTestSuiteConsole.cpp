@@ -126,9 +126,15 @@ Screen* RAMTestSuiteConsole::actionTaken(ActionTaken action, int8_t offsetX, int
   return nullptr;
 }
 
-// The introduction ended without anything to start: the reason is on the
-// screen, and only MENU does something.
+// The introduction ended without anything to start: the reason and the
+// prompt to go back are on the screen, and only MENU does something. The
+// suite has not run, so the result of its last run is cleared; one algorithm
+// alone keeps none.
 void RAMTestSuiteConsole::_cannotStart() {
+  if (_runsWholeSuite()) {
+    Globals.clearLastOutcome(_area);
+  }
+  StatusLed::off();
   _phase = Phase::DONE;
   _showFooter(Hint::back());
 }
@@ -349,6 +355,9 @@ void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLeng
     println(reason);
     Globals.logger.errF(F("%S: RESULT SKIPPED start=%04X length=%lu: %S"), _tag, start,
                         (unsigned long)requestedLength, reason);
+    StatusLed::off();
+    setInk(*this, Ink::TEXT);
+    printWrapped(*this, Text::pressMenuForBack());
     return;
   }
   const uint16_t length = (uint16_t)requestedLength;  // fits once the check has passed
@@ -362,9 +371,7 @@ void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLeng
 
   BusScope bus;
   if (!bus.acquire(_tag)) {
-    setInk(*this, Ink::FAIL);
-    println(busRefusedText());
-    Globals.logger.errF(F("%S: RESULT SKIPPED bus not available"), _tag);
+    showBusRefused(*this, _tag);  // the whole suite's result was cleared at its start
     return;
   }
   StatusLed::working();
@@ -423,7 +430,7 @@ void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLeng
     printWrapped(*this, powerCycleNotice());
     setInk(*this, Ink::TEXT);
     printWrapped(*this, Text::pressMenuForBack());
-    StatusLed::show(TestOutcome::INCONCLUSIVE);
+    StatusLed::off();  // no verdict: nothing to report
     Globals.logger.warnF(F("%S: RESULT ABORTED pass=%u errors=%lu ms=%lu"), _tag, started,
                          (unsigned long)totalErrorsOverall, elapsedMs);
 

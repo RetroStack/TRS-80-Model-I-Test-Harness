@@ -81,13 +81,19 @@ void HardwareDetectionConsole::_executeOnce() {
   _displayResults();
 
   // Green only when every probe gave an answer; yellow when something could
-  // not be determined and the screen says so.
+  // not be determined and the screen says so. Without the bus there is no
+  // verdict: nothing to report, and no result kept.
   const bool complete = _probed && _busTrusted &&
                         _lowerCase.verdict != Detection::LowerCase::Inconclusive &&
                         _dram.sizeKB != 0;
-  StatusLed::show(complete ? TestOutcome::PASS : TestOutcome::INCONCLUSIVE);
-  Globals.setLastOutcome(TestArea::DETECTION,
-                         complete ? TestOutcome::PASS : TestOutcome::INCONCLUSIVE);
+  if (_probed) {
+    StatusLed::show(complete ? TestOutcome::PASS : TestOutcome::INCONCLUSIVE);
+    Globals.setLastOutcome(TestArea::DETECTION,
+                           complete ? TestOutcome::PASS : TestOutcome::INCONCLUSIVE);
+  } else {
+    StatusLed::off();
+    Globals.clearLastOutcome(TestArea::DETECTION);
+  }
 
   // What is set after this run, whether detection set it or left it. The
   // lines above this one in the log say what each probe read.

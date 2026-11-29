@@ -1,0 +1,42 @@
+name    Rev G alone, then TEST* stuck high: a test that cannot take the bus clears the result it showed
+
+# A run without a verdict leaves none. EI Check fails on a Model I without
+# its interface; then TEST* stays high when the harness drives it low (a
+# short to +5 V), and HW Detection and EI Check cannot take the bus. Before 1.3.0 HW Detection stored INC. for a
+# run that probed nothing, and EI Check kept its old FAIL beside the menu
+# row and in the report.
+
+target  model-i revg
+wait    "Detect: RESULT" 90000
+wait    "Opening screen 'Main Menu'" 30000
+select  "Exp Interface"
+wait    "Opening screen 'Exp Interface'" 5000
+select  "EI Check"
+expect  "EI: RESULT FAIL" 30000
+press   MENU
+wait    "Opening screen 'Exp Interface'" 5000
+press   MENU
+wait    "Opening screen 'Main Menu'" 5000
+
+fault   net ~{TEST} high
+select  "HW Detection"
+expect  "Detect: RESULT SKIPPED bus not available" 30000
+press   SELECT
+wait    "Opening screen 'Main Menu'" 5000
+select  "Exp Interface"
+wait    "Opening screen 'Exp Interface'" 5000
+select  "EI Check"
+expect  "EI: RESULT SKIPPED bus not available" 30000
+press   MENU
+wait    "Opening screen 'Exp Interface'" 5000
+press   MENU
+wait    "Opening screen 'Main Menu'" 5000
+select  "About"
+wait    "Opening screen 'About'" 5000
+press   RIGHT
+expect  "detection=none dram=none vram=none rom=none eiCheck=none eiRam=none" 10000
+
+rules   clean
+# Each takeover drives TEST* low for a few microseconds to see it go low.
+fights  none but TEST* 100us
+refresh below 2000

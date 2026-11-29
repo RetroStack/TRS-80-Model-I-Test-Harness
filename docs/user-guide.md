@@ -71,7 +71,8 @@ A test ends with one of three results:
 | INCONCLUSIVE | The test could not tell. It is not a pass. The screen says why: a button was not pressed in time, a line reads a level that is normal in one setup and a fault in another, the bus could not be trusted |
 
 A run that was stopped with MENU, or that could not take the bus, has no result at all:
-`ABORTED` or `SKIPPED`.
+`ABORTED` or `SKIPPED`. The LED goes off, and the main menu shows nothing beside the test
+until it runs again.
 
 The LED: **blue** while a test works or the harness holds the bus, **yellow** when you are
 asked to do something or a result is inconclusive, **green** for pass, **red** for fail. It
@@ -265,7 +266,8 @@ writes a few bytes, and puts back what it wrote over.
 | DRAM Configured | The size the DRAM tests and viewer will use. "(assumed)" when no DRAM answered and the standard 16 KB was taken |
 
 If the result is not complete - something was inconclusive, or the bus could not be
-trusted - the LED is yellow and the main menu shows `INC.`. You can set the DRAM size and
+trusted - the LED is yellow and the main menu shows `INC.`. Without the bus nothing is probed:
+the LED is off and the main menu shows nothing beside HW Detection. You can set the DRAM size and
 the lower-case modification by hand in the DRAM and Video menus.
 
 ## Diagnosis
