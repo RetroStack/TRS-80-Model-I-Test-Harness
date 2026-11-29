@@ -43,6 +43,7 @@ extern "C" {
 #include <string>
 #include <vector>
 
+#include "ElfSymbols.h"
 #include "PinMap.h"
 #include "boardsim/ModelIMachine.h"
 #include "boardsim/OpenCable.h"
@@ -61,6 +62,9 @@ enum class Button : uint8_t { MENU, SELECT, LEFT, RIGHT, DOWN, UP, COUNT };
 const uint32_t CPU_HZ = 16000000;
 const uint32_t CYCLES_PER_MS = CPU_HZ / 1000;
 const uint32_t SUPPLY_MV = 5000;
+
+// No figure: the image came without its ELF (heapAndStackMost()).
+const uint32_t RAM_UNKNOWN = 0xFFFFFFFF;
 
 // A board number for a board that is not on the bench.
 const uint8_t NO_BOARD = 0xFF;
@@ -302,7 +306,8 @@ struct Rig {
 
 class Bench {
  public:
-  // hexPath: the firmware image as PlatformIO writes it.
+  // hexPath: the firmware image as PlatformIO writes it. The ELF next to it,
+  // the same name ending in .elf, gives the heap's variables if it is there.
   Bench(const char* hexPath, Target target, BoardSim::Revision revision = BoardSim::Revision::G)
       : rig(target, revision),
         avr_(nullptr),
@@ -337,6 +342,9 @@ class Bench {
     memcpy(avr_->flash + start, image.data(), image.size());
     avr_->codeend = avr_->flashend;
     loaded_ = true;
+    // Both figures stand for the whole scenario, restarts included.
+    lowestSp_ = avr_->ramend;
+    findHeap_(hexPath);
 
     connectBus_();
     connectSerial_();
@@ -377,10 +385,46 @@ class Bench {
     return (uint32_t)(avr_->cycle / CYCLES_PER_MS);
   }
 
+  // The lowest the stack pointer has been since the image was loaded.
+  uint16_t lowestStack() const {
+    return lowestSp_;
+  }
+
+  // The fewest bytes there have been between the top of the heap and the
+  // stack pointer at any one instruction, or RAM_UNKNOWN without the ELF.
+  // 0: they have met.
+  uint32_t closestHeapAndStack() const {
+    return heapKnown_ ? closest_ : RAM_UNKNOWN;
+  }
+
+  // The most the heap and the stack have held together at any one
+  // instruction: what static data leaves them, less the closest they came.
+  // Static data growing does not change it. RAM_UNKNOWN without the ELF.
+  uint32_t heapAndStackMost() const {
+    return heapKnown_ ? (uint32_t)(avr_->ramend + 1 - heapStart_) - closest_ : RAM_UNKNOWN;
+  }
+
   // One instruction of the firmware, and what follows from it.
   void step() {
     const avr_cycle_count_t before = avr_->cycle;
     avr_run(avr_);
+    const uint16_t sp = (uint16_t)(avr_->data[R_SPL] | (avr_->data[R_SPH] << 8));
+    if (sp < lowestSp_) {
+      lowestSp_ = sp;
+    }
+    if (heapKnown_) {
+      // avr-libc: __brkval is 0 until the first malloc().
+      const uint16_t brk = (uint16_t)(avr_->data[brkvalAt_] | (avr_->data[brkvalAt_ + 1] << 8));
+      const uint16_t top = brk != 0 ? brk : heapStart_;
+      // Before the start-up code has cleared .bss, __brkval holds what RAM
+      // held: no heap then.
+      if (top >= heapStart_ && top <= avr_->ramend) {
+        const uint16_t gap = sp > top ? (uint16_t)(sp - top) : (uint16_t)0;
+        if (gap < closest_) {
+          closest_ = gap;
+        }
+      }
+    }
     if (rig.eiClock >= 0) {
       // The oscillator turns over twice in a period of its crystal: with
       // 4 MHz, once in two cycles of the Mega.
@@ -555,6 +599,26 @@ class Bench {
   virtual void portChanged_(char /*port*/) {}
 
  private:
+  // The addresses of avr-libc's __brkval and __heap_start, from the ELF
+  // next to the image. Without them closestHeapAndStack() has no figure.
+  void findHeap_(const char* hexPath) {
+    std::string elf = hexPath;
+    const size_t dot = elf.rfind(".hex");
+    if (dot == std::string::npos || dot + 4 != elf.size()) {
+      return;
+    }
+    elf.replace(dot, 4, ".elf");
+    std::vector<uint32_t> found;
+    if (!ElfSymbols::find(elf, {"__brkval", "__heap_start"}, found) || found[0] == 0 ||
+        found[1] == 0) {
+      return;
+    }
+    // AVR data addresses are 0x800000 and up in an ELF file.
+    brkvalAt_ = (uint16_t)(found[0] & 0xFFFF);
+    heapStart_ = (uint16_t)(found[1] & 0xFFFF);
+    heapKnown_ = brkvalAt_ + 1u <= avr_->ramend;
+  }
+
   struct Pin {
     char port;
     uint8_t bit;
@@ -794,6 +858,11 @@ class Bench {
   std::string loadError_;
   std::string log_;
   bool joystickDown_ = false;
+  uint16_t lowestSp_ = 0xFFFF;  // see lowestStack()
+  bool heapKnown_ = false;      // see closestHeapAndStack()
+  uint16_t brkvalAt_ = 0;
+  uint16_t heapStart_ = 0;
+  uint16_t closest_ = 0xFFFF;
   size_t lineStart_ = 0;   // where the line being received begins in log_
   std::string firstLine_;  // the first line the firmware wrote
   uint32_t restarts_ = 0;  // how often that line came again

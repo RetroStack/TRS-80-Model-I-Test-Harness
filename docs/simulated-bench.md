@@ -102,6 +102,7 @@ fights  none
 | `run <ms>` | let time pass |
 | `rules clean [but <rule>...]` | no binding rule was broken |
 | `fights none [but <line> <time>...]` | the Mega never drove a line against the board - but each line named, for less than its time in all, a fight still going on included: `fights none but INT* 40us`, `fights none but RAS* 300ms` |
+| `ram used below <bytes>` | the heap and the stack have held less than that together at every instruction: what static data leaves them less the closest they came. The bench follows the stack pointer at every instruction and reads the heap's top (`__brkval`, `__heap_start`) from the ELF beside the image, which it needs. Static data growing does not change the figure; `scripts/size_check.sh` budgets static data by it. `-v` prints it |
 | `refresh below <us>` | no DRAM row went longer without a cycle while the bus was held, the hold going on now included; and no hold made 128 memory cycles without 128 refresh cycles, which means its refresh stopped |
 | `trace start <name>`, `trace stop` | from here to there the six strobes, `MUX` and `TEST*` are written to `sim/build/traces/<name>.vcd`, as a logic analyser on the cable would record them: for [the comparison below](#the-bench-against-a-logic-analyser). `stop` fails when no line moved |
 | `joystick <position>` / `press` / `release` | the shield's joystick: `centre`, `up`, `down`, `left`, `right`, `up-left`, `up-right`, `down-left`, `down-right`; its button pressed or released. Centred and released unless said, for the builds with `HARNESS_ENABLE_JOYSTICK` |

@@ -2,16 +2,27 @@
 # Report the flash and static RAM use of a built firmware image and fail when
 # either exceeds its budget.
 #
-# Usage: scripts/size_check.sh <path-to-avr-size> <firmware.elf>
+# Usage: [HARNESS_DISPLAY=<display>] scripts/size_check.sh <path-to-avr-size> <firmware.elf>
+#   <display>: the image's display, as config.h and the CI matrix name it
+#   (SSD1306, SH1106, ST7796, ...); without it, a display without a frame
+#   buffer.
 #
 # Why a budget and not the toolchain's own limit: the ATmega2560 has 8192
 # bytes of SRAM, and the toolchain only warns when static data fills it. What
 # static data (.data + .bss) leaves is shared by the heap and the stack, and
-# the firmware allocates every screen on the heap. The static-RAM budget of
-# 4096 bytes keeps at least 4096 bytes free for that. The worst case it has to
-# cover is opening the video mirror: its screen object is about 2.1 KB, the
-# screen being left still exists while the new one is built, and a single
-# formatted log call needs roughly 600 bytes of stack.
+# the firmware allocates every screen on the heap. How much the two hold
+# together at most is measured on the simulated bench:
+# sim/scenarios/short/ram-mirror-report.scn, where opening Screen Mirror is
+# the most (its screen object is about 2.1 KB, and the screen being left
+# still exists while it is built). That scenario holds the figure below
+# HEAP_STACK_MOST; the two change together. What static data leaves has to
+# hold that, a display's frame buffer (SSD1306 and SH1106 allocate 1024
+# bytes at begin()), and an interrupt's frame at the deepest point, and
+# never less than 4096 bytes for the displays without one.
+#
+# The SH1106 does not run on the bench (its panel is on I2C, and nothing
+# answers there); it is taken to need what the SSD1306 does. Its I2C
+# interrupt saves as many registers as the others.
 #
 # Third, where the flash data ends. Every table and string the firmware reads
 # with pgm_read_*, memcpy_P, strcpy_P or F() is read with a 16-bit address,
@@ -25,8 +36,19 @@
 set -eu
 
 FLASH_BUDGET="${FLASH_BUDGET:-200000}"
-RAM_BUDGET="${RAM_BUDGET:-4096}"
 NEAR_MARGIN="${NEAR_MARGIN:-256}"
+
+HEAP_STACK_MOST=3552 # as sim/scenarios/short/ram-mirror-report.scn: measured 3,500
+INTERRUPT_FRAME=64   # the largest saves 16 registers and its return address, and calls
+case "${HARNESS_DISPLAY:-}" in
+  SSD1306 | SH1106) frame_buffer=1026 ;; # 1024 B and malloc's 2
+  *) frame_buffer=0 ;;
+esac
+heap_reserved=$((HEAP_STACK_MOST + frame_buffer + INTERRUPT_FRAME))
+if [ "$heap_reserved" -lt 4096 ]; then
+  heap_reserved=4096
+fi
+RAM_BUDGET="${RAM_BUDGET:-$((8192 - heap_reserved))}"
 
 if [ "$#" -ne 2 ]; then
   echo "usage: $0 <path-to-avr-size> <firmware.elf>" >&2
@@ -74,7 +96,7 @@ if [ "$flash" -gt "$FLASH_BUDGET" ]; then
   status=1
 fi
 if [ "$ram" -gt "$RAM_BUDGET" ]; then
-  echo "ERROR: static RAM exceeds the budget by $((ram - RAM_BUDGET)) B. Move tables and strings to flash (PROGMEM) before raising the budget." >&2
+  echo "ERROR: static RAM exceeds the budget by $((ram - RAM_BUDGET)) B: the heap and the stack need the rest${HARNESS_DISPLAY:+ with the $HARNESS_DISPLAY}. Move tables and strings to flash (PROGMEM) before raising the budget." >&2
   status=1
 fi
 if [ "$near_left" -lt "$NEAR_MARGIN" ]; then

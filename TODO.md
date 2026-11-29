@@ -67,6 +67,14 @@ Started in the code and not complete. These are to be finished, not removed.
       connector. Open: a parts table for the boards other than Rev G (Diagnosis names
       parts on Rev G only), and the Japanese boards, of which there is no model.
 - [ ] **Joystick input.** Screens handle joystick actions; `setup()` never enables it.
+- [ ] **Room in RAM for the OLED images.** Screen Mirror is where the heap and the stack hold
+      the most: 3,500 B, and 4,525 B with an OLED's frame buffer (measured on the bench,
+      1.3.0). `scripts/size_check.sh` budgets static RAM by it: the SSD1306 image has 179 B
+      to spare, the SH1106 image 8 B. A new screen class costs 54 B of static RAM (its table
+      of virtual functions), so the next one does not fit the SH1106 without RAM won back
+      elsewhere. The SH1106 does not run on the bench - nothing answers on its I2C bus - and
+      is taken to need what the SSD1306 does; a device that acknowledges on the bench's I2C
+      bus would let it be measured.
 - [x] **Help.** Main menu > Help: eight pages on the buttons, start-up, the tests, the parts
       ledger, the Expansion Interface, the LED, reports and what to do when nothing passes.
 
@@ -183,6 +191,10 @@ are not lost.
 - [ ] `Model1.activateWaitSignal()` and `Model1.activateInterruptRequestSignal()` were noted
       as not working. No symptom was recorded: reproduce first.
 - [ ] `Model1.getState()` returns a `malloc`ed string the caller must `free()`; easy to leak.
+- [ ] `Model1.cpp` and `Video.cpp` include `SD.h` for `dumpMemoryToSD()` and `captureToSD()`.
+      That links the SD library's global object into every sketch, and its constructor keeps
+      the library's write path with a 512 B block cache: some 600 B of static RAM and 4 KB of
+      flash in a sketch that has no SD card. The OLED images do not have that RAM to spare.
 - [ ] `fillMemory` with a pattern was noted as buggy. No symptom was recorded: reproduce first.
 - [ ] `video.print()` / `println()` in 32-column mode.
 - [ ] `readIO()` has no settle delay.

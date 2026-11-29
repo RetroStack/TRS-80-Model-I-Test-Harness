@@ -222,7 +222,11 @@ jobs:
           -DHARNESS_BUILD_ID=\"$(git describe --always --dirty)\""
           --libraries .ci-libraries --build-path build/arduino M1TestHarness
 
+      # HARNESS_DISPLAY: an OLED keeps a frame buffer on the heap, and its
+      # static RAM budget is smaller by that.
       - name: Flash and static RAM budget
+        env:
+          HARNESS_DISPLAY: ${{ matrix.display }}
         run: >
           sh scripts/size_check.sh
           "$(ls "$HOME"/.arduino15/packages/arduino/tools/avr-gcc/*/bin/avr-size | head -n 1)"

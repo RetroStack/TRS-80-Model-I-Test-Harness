@@ -92,7 +92,10 @@ Measured at commit `63b9cd4` (25 November 2026), default options, ST7796 display
 
 The largest of the nine display builds are the two OLED ones: 193,780 B of flash with the
 SSD1306 and 3,670 B of static RAM with the SH1106. The budgets CI holds every build to are
-200,000 B and 4,096 B. 1.2.0 was 185,950 B and 3,306 B, 1.1.0 134,034 B and 2,858 B.
+200,000 B of flash and 4,096 B of static RAM, and for the two OLED ones 3,550 B: what heap and
+stack need at most is measured on the simulated bench (Screen Mirror, 3,500 B in 1.3.0), and an
+OLED's 1 KB frame buffer comes on top (`scripts/size_check.sh`). 1.2.0 was 185,950 B and
+3,306 B, 1.1.0 134,034 B and 2,858 B.
 
 The percentages are of what the toolchain reports as the maximum: 253,952 bytes of flash
 (the part's 256 KB less the bootloader) and 8,192 bytes of SRAM. Static RAM is `.data` plus

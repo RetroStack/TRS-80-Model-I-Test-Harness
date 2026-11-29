@@ -78,7 +78,7 @@ jobs:
             arduino-cli compile --fqbn arduino:avr:mega \
               --build-property "compiler.cpp.extra_flags=-DHARNESS_DISPLAY=HARNESS_DISPLAY_${display} -DHARNESS_BUILD_ID=\"${GITHUB_REF_NAME}\"" \
               --libraries .ci-libraries --build-path "build/${display}" M1TestHarness
-            sh scripts/size_check.sh \
+            HARNESS_DISPLAY="${display}" sh scripts/size_check.sh \
               "$(ls "$HOME"/.arduino15/packages/arduino/tools/avr-gcc/*/bin/avr-size | head -n 1)" \
               "build/${display}/M1TestHarness.ino.elf"
             cp "build/${display}/M1TestHarness.ino.hex" \

@@ -163,6 +163,17 @@ class MonitoredBench : public Bench {
              (unsigned)longestRefreshGapUs(), (unsigned)longestHoldMs(),
              refresh_.unrefreshedHolds() != 0 ? ", holds without refresh" : "");
     text += line;
+    if (heapAndStackMost() != RAM_UNKNOWN) {
+      snprintf(line, sizeof(line),
+               "  ram: heap and stack held %u bytes at most, %u bytes apart at the closest, "
+               "stack down to %04X\n",
+               (unsigned)heapAndStackMost(), (unsigned)closestHeapAndStack(),
+               (unsigned)lowestStack());
+    } else {
+      snprintf(line, sizeof(line), "  ram: no ELF beside the image, stack down to %04X\n",
+               (unsigned)lowestStack());
+    }
+    text += line;
     return text;
   }
 

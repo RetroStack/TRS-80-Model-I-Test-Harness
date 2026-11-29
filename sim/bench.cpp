@@ -240,6 +240,7 @@ const char* usageOf(const std::string& verb) {
       {"rules", "rules: clean [but <rule>...]"},
       {"fights", "fights: none [but <line> <time like 40us or 300ms>...]"},
       {"refresh", "refresh: below <microseconds>"},
+      {"ram", "ram: used below <bytes>"},
       {"trace", "trace: start <name of letters, digits, - and _> | stop"},
       {"mega", "mega: reset | jump 0"},
       {"joystick",
@@ -620,6 +621,20 @@ class Run {
         char text[96];
         snprintf(text, sizeof(text), "a DRAM row went %u us without a cycle",
                  (unsigned)bench_->longestRefreshGapUs());
+        return fail_(text);
+      }
+      return Verdict::PASS;
+    }
+    if (verb == "ram" && parts.size() == 4 && parts[1] == "used" && parts[2] == "below" &&
+        numberOf(parts[3], 1, 8192, number)) {
+      const uint32_t most = bench_->heapAndStackMost();
+      if (most == SimBench::RAM_UNKNOWN) {
+        return fail_("no ELF beside the image: where the heap ends is not known");
+      }
+      if (most >= (uint32_t)number) {
+        char text[96];
+        snprintf(text, sizeof(text), "the heap and the stack held %u bytes together",
+                 (unsigned)most);
         return fail_(text);
       }
       return Verdict::PASS;
