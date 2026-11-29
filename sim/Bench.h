@@ -433,6 +433,37 @@ class Bench {
     return avr_->state == cpu_Running || avr_->state == cpu_Sleeping;
   }
 
+  // How often the firmware started again after its first start: its first
+  // log line came again. A program that runs away wraps around to the reset
+  // vector and starts over; without this the bench would not notice.
+  uint32_t restarts() const {
+    return restarts_;
+  }
+
+  // The board's nets changed outside a port write of the firmware (a fault,
+  // a key, RESET): the Mega's input pins read the new levels from the next
+  // instruction on, not from the firmware's next port write.
+  void boardChanged() {
+    dirty_ = true;
+  }
+
+  // The Mega's program counter set to the reset vector, nothing else reset:
+  // what a jump into unprogrammed flash comes to once it wraps around.
+  void jumpToStart() {
+    avr_->pc = 0;
+  }
+
+  // The Mega reset, as by its reset button or by a terminal opening the
+  // serial port. simavr clears the port registers without a write the bench
+  // would hear, so every port is put on the board again: all pins inputs.
+  void resetMega() {
+    avr_reset(avr_);
+    static const char ports[] = {'A', 'C', 'D', 'E', 'F', 'G', 'H', 'J', 'K', 'L'};
+    for (size_t i = 0; i < sizeof(ports); i++) {
+      applyPort_(ports[i], true, 0);
+    }
+  }
+
   // ---------------------------------------------------------------------
   // The operator
   // ---------------------------------------------------------------------
@@ -717,7 +748,27 @@ class Bench {
   }
 
   static void onSerial_(struct avr_irq_t*, uint32_t value, void* param) {
-    static_cast<Bench*>(param)->log_.push_back((char)value);
+    Bench* bench = static_cast<Bench*>(param);
+    bench->log_.push_back((char)value);
+    if (value != '\n') {
+      return;
+    }
+    // A finished line. The first one the firmware writes comes again only
+    // when it has started again: a crash that wrapped to the reset vector,
+    // or a reset. It then ends a line, since a start can cut the line that
+    // was being written.
+    std::string line = bench->log_.substr(bench->lineStart_);
+    while (!line.empty() && (line.back() == '\n' || line.back() == '\r')) {
+      line.pop_back();
+    }
+    bench->lineStart_ = bench->log_.size();
+    if (bench->firstLine_.empty()) {
+      bench->firstLine_ = line;
+    } else if (line.size() >= bench->firstLine_.size() &&
+               line.compare(line.size() - bench->firstLine_.size(), std::string::npos,
+                            bench->firstLine_) == 0) {
+      bench->restarts_++;
+    }
   }
 
  protected:
@@ -742,6 +793,9 @@ class Bench {
   bool loaded_;
   std::string loadError_;
   std::string log_;
+  size_t lineStart_ = 0;   // where the line being received begins in log_
+  std::string firstLine_;  // the first line the firmware wrote
+  uint32_t restarts_ = 0;  // how often that line came again
 };
 
 }  // namespace SimBench

@@ -87,6 +87,9 @@ fights  none
 | `fights none [but <line>...]` | the Mega never drove a line against the board |
 | `refresh below <us>` | no DRAM row went longer without a cycle while the bus was held |
 | `trace start <name>`, `trace stop` | from here to there the six strobes, `MUX` and `TEST*` are written to `sim/build/traces/<name>.vcd`, as a logic analyser on the cable would record them: for [the comparison below](#the-bench-against-a-logic-analyser). `stop` fails when no line moved |
+| `mega reset` | the Mega reset, as by its reset button or by a terminal opening the serial port |
+| `mega jump 0` | the Mega jumps to address 0 without a reset, as a program that runs away wraps around to it |
+| `restart allowed` | the firmware may start again once more without failing the scenario |
 
 A part or net of the Expansion Interface is written `ei:Z13`; on a target without an interface
 that fails the scenario. Menu rows are reached by counting presses of `DOWN`: a freshly started
@@ -96,8 +99,12 @@ Every word is checked. A level or a direction that is neither of its two words, 
 not one (`5s`, `x`), a pin the model does not connect, a key that is not on the keyboard, a rule
 or a line after `but` that does not exist, an empty text, a trace name that is not letters,
 digits, `-` and `_`: each fails with the step's grammar. A scenario without a `target` step
-fails. Inside a quoted text `\"` is a double quote and `\\` a backslash, so a whole ledger line
-can be expected: `expect "Ledger: suspect Z19 4116 explains \"DRAM 4000 bit 3\" alone=1" 5000`.
+fails. The firmware starting again fails it too: its first log line coming a second time means
+it was reset or ran away and wrapped around, unless a `restart allowed` came first. A fault, a
+key or RESET reaches the Mega's input pins from the next instruction on.
+
+Inside a quoted text `\"` is a double quote and `\\` a backslash, so a whole ledger line can be
+expected: `expect "Ledger: suspect Z19 4116 explains \"DRAM 4000 bit 3\" alone=1" 5000`.
 
 ## The monitors
 

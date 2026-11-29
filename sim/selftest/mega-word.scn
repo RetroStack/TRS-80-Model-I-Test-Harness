@@ -1,0 +1,4 @@
+# must fail: mega: reset | jump 0
+name    A Mega step with the wrong word
+target  nothing
+mega    jump 1

@@ -1,0 +1,6 @@
+# must fail: the firmware started again
+name    The Mega is reset, and nothing says it may be
+target  model-i revg
+wait    "Opening screen" 30000
+mega    reset
+wait    "Boot: build" 10000

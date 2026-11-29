@@ -51,6 +51,14 @@
 //                                       on to sim/build/traces/<name>.vcd,
 //                                       for scripts/trace/compare.py
 //   trace    stop                       ends it; fails when no line moved
+//   mega     reset                      the Mega reset: its button, or a
+//                                       terminal opening the serial port
+//   mega     jump 0                     the Mega jumps to address 0 without a
+//                                       reset, as a program that runs away
+//                                       wraps around to it
+//   restart  allowed                    the firmware may start again once
+//                                       more; otherwise its first log line
+//                                       coming again fails the scenario
 //
 // "wait" and "expect" look only at what was logged after the last match, so a
 // line that comes twice can be waited for twice. Inside a quoted text \" is a
@@ -213,6 +221,8 @@ const char* usageOf(const std::string& verb) {
       {"fights", "fights: none [but <line>...]"},
       {"refresh", "refresh: below <microseconds>"},
       {"trace", "trace: start <name of letters, digits, - and _> | stop"},
+      {"mega", "mega: reset | jump 0"},
+      {"restart", "restart: allowed"},
   };
   for (size_t i = 0; i < sizeof(usages) / sizeof(usages[0]); i++) {
     if (verb == usages[i][0]) {
@@ -243,7 +253,12 @@ class Run {
   Verdict go() {
     for (size_t i = 0; i < scenario_.steps.size(); i++) {
       const std::vector<std::string> parts = words(scenario_.steps[i]);
-      const Verdict verdict = step_(parts);
+      Verdict verdict = step_(parts);
+      if (bench_ != nullptr && bench_->restarts() > restartsAllowed_) {
+        const std::string restarted =
+            "the firmware started again: its first log line came a second time";
+        verdict = fail_(verdict == Verdict::FAIL ? why_ + "; " + restarted : restarted);
+      }
       if (verdict != Verdict::PASS) {
         if (verdict == Verdict::FAIL) {
           printf("    at: %s\n    %s\n", scenario_.steps[i].c_str(), why_.c_str());
@@ -340,11 +355,18 @@ class Run {
         why_ = "skipped: TRS80_M1_ROM does not name a Level II ROM image";
         return Verdict::SKIPPED;
       }
-      return rig.loadRom(path) ? Verdict::PASS : fail_("cannot load the ROM image (12K, Rev G)");
+      if (!rig.loadRom(path)) {
+        return fail_("cannot load the ROM image (12K, Rev G)");
+      }
+      bench_->boardChanged();
+      return Verdict::PASS;
     }
     if (verb == "z80" && parts.size() == 2 && parts[1] == "running") {
-      return rig.startZ80Behind() ? Verdict::PASS
-                                  : fail_("a Z80 can run only behind an interface: ei, ei-outward");
+      if (!rig.startZ80Behind()) {
+        return fail_("a Z80 can run only behind an interface: ei, ei-outward");
+      }
+      bench_->boardChanged();
+      return Verdict::PASS;
     }
     if (verb == "crystal" && parts.size() == 2 && numberOf(parts[1], 100000, 8000000, number) &&
         rig.eiClock >= 0) {
@@ -399,8 +421,10 @@ class Run {
         return fail_("nothing on the cable has a RESET");
       }
       rig.board.stickNet(net, BoardSim::L0);
+      bench_->boardChanged();
       bench_->runFor((uint32_t)number);
       rig.board.stickNet(net, BoardSim::LZ);
+      bench_->boardChanged();
       bench_->runFor(1);
       return Verdict::PASS;
     }
@@ -413,6 +437,7 @@ class Run {
         const int key = rig.board.partByValue(parts[1].c_str(), rig.keyboard, nth);
         if (key >= 0) {
           rig.board.setLink(key, 0, parts[2] == "down");
+          bench_->boardChanged();
           found = true;
         }
       }
@@ -485,6 +510,18 @@ class Run {
     }
     if (verb == "trace" && parts.size() == 2 && parts[1] == "stop") {
       return bench_->stopTrace() != 0 ? Verdict::PASS : fail_("no line moved while it was traced");
+    }
+    if (verb == "mega" && parts.size() == 2 && parts[1] == "reset") {
+      bench_->resetMega();
+      return Verdict::PASS;
+    }
+    if (verb == "mega" && parts.size() == 3 && parts[1] == "jump" && parts[2] == "0") {
+      bench_->jumpToStart();
+      return Verdict::PASS;
+    }
+    if (verb == "restart" && parts.size() == 2 && parts[1] == "allowed") {
+      restartsAllowed_++;
+      return Verdict::PASS;
     }
     return usage_(verb);
   }
@@ -559,6 +596,7 @@ class Run {
         return fail_("no such part: " + parts[2]);
       }
       board.removePart(part);
+      bench_->boardChanged();
       return Verdict::PASS;
     }
     if (parts.size() == 5 && parts[1] == "pin") {
@@ -594,6 +632,7 @@ class Run {
         return fail_("fault pin: <part> <pin> low | high | open | none");
       }
       board.faultPin(part, (uint8_t)pin, fault);
+      bench_->boardChanged();
       return Verdict::PASS;
     }
     if (parts.size() == 4 && parts[1] == "net") {
@@ -609,6 +648,7 @@ class Run {
         return fail_("fault net: <name> low | high");
       }
       board.stickNet(net, parts[3] == "low" ? BoardSim::L0 : BoardSim::L1);
+      bench_->boardChanged();
       return Verdict::PASS;
     }
     if (parts.size() == 4 && parts[1] == "bridge") {
@@ -624,6 +664,7 @@ class Run {
         return fail_("no such net: " + (netA == 0 ? parts[2] : parts[3]));
       }
       board.bridge(netA, netB);
+      bench_->boardChanged();
       return Verdict::PASS;
     }
     return usage_("fault");
@@ -663,6 +704,7 @@ class Run {
   bool verbose_;
   MonitoredBench* bench_;
   size_t mark_;
+  uint32_t restartsAllowed_ = 0;
   std::string why_;
 };
 

@@ -1,0 +1,4 @@
+# must fail: restart: allowed
+name    A restart step with the wrong word
+target  nothing
+restart maybe
