@@ -99,7 +99,6 @@ using SimBench::Target;
 enum class Verdict { PASS, FAIL, SKIPPED };
 
 struct Scenario {
-  std::string path;
   std::string name;
   std::vector<std::string> steps;
 };
@@ -142,7 +141,6 @@ bool readScenario(const char* path, Scenario& scenario) {
   if (!file) {
     return false;
   }
-  scenario.path = path;
   scenario.name = path;
   std::string line;
   while (std::getline(file, line)) {
@@ -238,14 +236,6 @@ const char* usageOf(const std::string& verb) {
   }
   return nullptr;
 }
-
-// The lines "fights" can name.
-const char* const FIGHT_LINES[] = {
-    "RAS*",  "CAS*",     "MUX",      "RD*", "WR*", "IN*", "OUT*", "INT*", "TEST*",
-    "WAIT*", "SYS_RES*", "INT_ACK*", "A0",  "A1",  "A2",  "A3",   "A4",   "A5",
-    "A6",    "A7",       "A8",       "A9",  "A10", "A11", "A12",  "A13",  "A14",
-    "A15",   "D0",       "D1",       "D2",  "D3",  "D4",  "D5",   "D6",   "D7"};
-const size_t FIGHT_LINE_COUNT = sizeof(FIGHT_LINES) / sizeof(FIGHT_LINES[0]);
 
 // One scenario from its first step to its verdict.
 class Run {
@@ -481,18 +471,15 @@ class Run {
     }
     if (verb == "fights" && parts.size() >= 2 && parts[1] == "none" && butList_(parts)) {
       for (size_t i = 3; i < parts.size(); i++) {
-        bool known = false;
-        for (size_t l = 0; l < FIGHT_LINE_COUNT; l++) {
-          known = known || parts[i] == FIGHT_LINES[l];
-        }
-        if (!known) {
+        if (SimBench::busLine(parts[i].c_str()) == nullptr) {
           return fail_("fights: no line " + parts[i]);
         }
       }
-      for (size_t i = 0; i < FIGHT_LINE_COUNT; i++) {
-        const SimBench::LineRecord* line = bench_->line(FIGHT_LINES[i]);
-        if (line != nullptr && line->fights != 0 && !allowed_(parts, FIGHT_LINES[i])) {
-          return fail_(std::string("the Mega fought the board on ") + FIGHT_LINES[i]);
+      for (uint8_t i = 0; i < SimBench::BUS_LINE_COUNT; i++) {
+        const char* name = SimBench::BUS_LINES[i].name;
+        const SimBench::LineRecord* line = bench_->line(name);
+        if (line != nullptr && line->fights != 0 && !allowed_(parts, name)) {
+          return fail_(std::string("the Mega fought the board on ") + name);
         }
       }
       return Verdict::PASS;

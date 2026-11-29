@@ -8,21 +8,8 @@
 // occurrence kept: when, at which address, and what the pins were. Nothing
 // here stops the firmware - a scenario decides what to make of the counts.
 //
-// The rules:
-//
-//   LATCH_WRITE      a write cycle at 37E0-37FF, the Expansion Interface's
-//                    latches (section 1)
-//   KEYBOARD_DATA    the data bus driven while RAS* is low and the address
-//                    is in 3800-3BFF: the keyboard's buffers drive there too
-//                    (section 24)
-//   BUS_WITHOUT_TEST an address, data or strobe pin driven while the harness
-//                    does not hold TEST* low - with a Model I on the cable
-//                    its own buffers drive those lines then (section 26)
-//   BOTH_RELAYS      the two cassette remote pins both outputs (section 6)
-//   PIN_17_DRIVEN    Mega pin 17 an output: it is wired to +5 V or ground
-//                    of the Model I (section 21)
-//   SYS_RES_DRIVEN   SYS_RES* an output: it is a gate output of the main
-//                    board (section 25)
+// The rules are in Rules.h, as a function of the ports that a host test
+// breaks and keeps one by one.
 //
 // And two measurements, and one record:
 //
@@ -40,25 +27,11 @@
 #include <string>
 
 #include "Bench.h"
+#include "PinMap.h"
+#include "Rules.h"
 #include "Trace.h"
 
 namespace SimBench {
-
-enum class Rule : uint8_t {
-  LATCH_WRITE,
-  KEYBOARD_DATA,
-  BUS_WITHOUT_TEST,
-  BOTH_RELAYS,
-  PIN_17_DRIVEN,
-  SYS_RES_DRIVEN,
-  COUNT
-};
-
-inline const char* ruleName(Rule rule) {
-  static const char* const names[] = {"latch-write", "keyboard-data", "bus-without-test",
-                                      "both-relays", "pin-17-driven", "sys-res-driven"};
-  return names[(uint8_t)rule];
-}
 
 struct RuleRecord {
   uint32_t count;  // how often the rule went from kept to broken
@@ -91,54 +64,13 @@ class MonitoredBench : public Bench {
         refreshCycles_(0) {
     memset(rules_, 0, sizeof(rules_));
     memset(rowSeen_, 0, sizeof(rowSeen_));
-    using BoardSim::BusLine;
-    using BoardSim::SimBus;
-    addLine_("RAS*", 'E', 4, SimBus::pinOfLine(BusLine::RAS));
-    addLine_("CAS*", 'E', 5, SimBus::pinOfLine(BusLine::CAS));
-    addLine_("MUX", 'H', 1, SimBus::pinOfLine(BusLine::MUX));
-    addLine_("RD*", 'D', 2, SimBus::pinOfLine(BusLine::RD));
-    addLine_("WR*", 'J', 0, SimBus::pinOfLine(BusLine::WR));
-    addLine_("IN*", 'D', 3, SimBus::pinOfLine(BusLine::IN));
-    addLine_("OUT*", 'J', 1, SimBus::pinOfLine(BusLine::OUT));
-    addLine_("INT*", 'L', 1, SimBus::pinOfLine(BusLine::INT));
-    addLine_("TEST*", 'L', 2, SimBus::pinOfLine(BusLine::TEST));
-    addLine_("WAIT*", 'L', 3, SimBus::pinOfLine(BusLine::WAIT));
-    addLine_("SYS_RES*", 'L', 4, SimBus::pinOfLine(BusLine::SYS_RES));
-    addLine_("INT_ACK*", 'L', 5, SimBus::pinOfLine(BusLine::INT_ACK));
-    static const char* const address[16] = {"A0", "A1", "A2",  "A3",  "A4",  "A5",  "A6",  "A7",
-                                            "A8", "A9", "A10", "A11", "A12", "A13", "A14", "A15"};
-    static const char* const data[8] = {"D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7"};
-    for (uint8_t bit = 0; bit < 16; bit++) {
-      addLine_(address[bit], bit < 8 ? 'A' : 'C', (uint8_t)(bit & 7), SimBus::pinOfAddress(bit));
-    }
-    for (uint8_t bit = 0; bit < 8; bit++) {
-      addLine_(data[bit], 'F', bit, SimBus::pinOfData(bit));
+    for (uint8_t i = 0; i < BUS_LINE_COUNT; i++) {
+      addLine_(BUS_LINES[i]);
     }
   }
 
   const RuleRecord& rule(Rule which) const {
     return rules_[(uint8_t)which];
-  }
-
-  // Rules broken at least once.
-  uint32_t brokenRules() const {
-    uint32_t broken = 0;
-    for (uint8_t i = 0; i < (uint8_t)Rule::COUNT; i++) {
-      broken += rules_[i].count != 0 ? 1 : 0;
-    }
-    return broken;
-  }
-
-  // All fights on all lines, in cycles of the Mega (16 to a microsecond).
-  uint64_t fightCycles() const {
-    uint64_t total = 0;
-    for (uint8_t i = 0; i < lineCount_; i++) {
-      total += lines_[i].fightCycles;
-      if (lines_[i].since != 0) {
-        total += avr_->cycle - lines_[i].since;
-      }
-    }
-    return total;
   }
 
   const LineRecord* line(const char* name) const {
@@ -210,29 +142,22 @@ class MonitoredBench : public Bench {
 
  protected:
   void portChanged_(char /*port*/) override {
-    const uint16_t address = (uint16_t)(latch('A') | (latch('C') << 8));
-    const bool addressDriven = ddr('A') != 0 || ddr('C') != 0;
-    const bool dataDriven = ddr('F') != 0;
-    const bool rasLow = drivenLow_('E', 4);
-    const bool wrLow = drivenLow_('J', 0);
-    const bool testLow = drivenLow_('L', 2);
+    PortState ports;
+    static const char portLetters[] = {'A', 'C', 'D', 'E', 'F', 'G', 'H', 'J', 'K', 'L'};
+    for (size_t i = 0; i < sizeof(portLetters); i++) {
+      ports.ddr[portLetters[i] - 'A'] = ddr(portLetters[i]);
+      ports.latch[portLetters[i] - 'A'] = latch(portLetters[i]);
+    }
+    const BusView bus = busViewOf(ports);
     const bool modelI = rig.target == Target::MODEL_I || rig.target == Target::MODEL_I_WITH_EI;
-    const bool strobesDriven = (ddr('E') & 0x30) != 0 || (ddr('H') & 0x02) != 0 ||
-                               (ddr('D') & 0x0C) != 0 || (ddr('J') & 0x03) != 0;
-
-    judge_(Rule::LATCH_WRITE,
-           wrLow && rasLow && addressDriven && address >= 0x37E0 && address <= 0x37FF, address);
-    judge_(Rule::KEYBOARD_DATA,
-           dataDriven && rasLow && addressDriven && address >= 0x3800 && address <= 0x3BFF,
-           address);
-    judge_(Rule::BUS_WITHOUT_TEST,
-           modelI && !testLow && (addressDriven || dataDriven || strobesDriven), address);
-    judge_(Rule::BOTH_RELAYS, (ddr('L') & 0xC0) == 0xC0, address);
-    judge_(Rule::PIN_17_DRIVEN, (ddr('H') & 0x01) != 0, address);
-    judge_(Rule::SYS_RES_DRIVEN, (ddr('L') & 0x10) != 0, address);
+    bool broken[(uint8_t)Rule::COUNT];
+    judgeRules(ports, modelI, broken);
+    for (uint8_t i = 0; i < (uint8_t)Rule::COUNT; i++) {
+      judge_((Rule)i, broken[i], bus.address);
+    }
 
     watchFights_();
-    watchRefresh_(testLow, rasLow, addressDriven, address);
+    watchRefresh_(bus);
     if (trace_.running()) {
       char levels[TRACE_LINES];
       traceLevels_(levels);
@@ -241,12 +166,12 @@ class MonitoredBench : public Bench {
   }
 
  private:
-  void addLine_(const char* name, char port, uint8_t bit, uint8_t connectorPin) {
+  void addLine_(const BusLinePin& pin) {
     LineRecord& record = lines_[lineCount_++];
-    record.name = name;
-    record.port = port;
-    record.bit = bit;
-    record.net = rig.board.connectorNet(rig.cable, rig.connector, connectorPin);
+    record.name = pin.name;
+    record.port = pin.port;
+    record.bit = pin.bit;
+    record.net = rig.board.connectorNet(rig.cable, rig.connector, pin.connectorPin);
     record.fights = 0;
     record.fightCycles = 0;
     record.since = 0;
@@ -280,11 +205,6 @@ class MonitoredBench : public Bench {
     return (avr_->cycle + cycles) * TRACE_UNITS_PER_CYCLE;
   }
 
-  bool drivenLow_(char port, uint8_t bit) const {
-    const uint8_t mask = (uint8_t)(1 << bit);
-    return (ddr(port) & mask) != 0 && (latch(port) & mask) == 0;
-  }
-
   void judge_(Rule which, bool broken, uint16_t address) {
     RuleRecord& record = rules_[(uint8_t)which];
     if (broken && !record.broken) {
@@ -312,7 +232,9 @@ class MonitoredBench : public Bench {
     }
   }
 
-  void watchRefresh_(bool testLow, bool rasLow, bool addressDriven, uint16_t address) {
+  void watchRefresh_(const BusView& bus) {
+    const bool testLow = bus.testLow;
+    const bool rasLow = bus.rasLow;
     const uint64_t now = avr_->cycle;
     if (testLow && !holding_) {
       holding_ = true;
@@ -336,12 +258,12 @@ class MonitoredBench : public Bench {
         }
       }
     }
-    if (holding_ && rasLow && !rasWasLow_ && addressDriven) {
-      const uint8_t row = (uint8_t)(address & 0x7F);
+    if (holding_ && rasLow && !rasWasLow_ && bus.addressDriven) {
+      const uint8_t row = (uint8_t)(bus.address & 0x7F);
       noteGap_(now - rowSeen_[row]);
       rowSeen_[row] = now;
       // A refresh cycle is RAS* with nothing else: no read, no write.
-      if (!drivenLow_('D', 2) && !drivenLow_('J', 0)) {
+      if (!bus.rdLow && !bus.wrLow) {
         holdRefreshes_++;
         refreshCycles_++;
       }
@@ -356,7 +278,7 @@ class MonitoredBench : public Bench {
   }
 
   RuleRecord rules_[(uint8_t)Rule::COUNT];
-  LineRecord lines_[36];
+  LineRecord lines_[BUS_LINE_COUNT];
   uint8_t lineCount_;
   Trace trace_;
 

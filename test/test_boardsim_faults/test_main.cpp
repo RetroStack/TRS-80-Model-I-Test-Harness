@@ -13,7 +13,6 @@
 #include "RamTests.h"
 #include "boardsim/ModelIMachine.h"
 
-using BoardSim::BusLine;
 using BoardSim::L0;
 using BoardSim::PinFault;
 using BoardSim::SimBus;

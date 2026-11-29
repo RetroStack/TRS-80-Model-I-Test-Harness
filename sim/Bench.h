@@ -43,6 +43,7 @@ extern "C" {
 #include <string>
 #include <vector>
 
+#include "PinMap.h"
 #include "boardsim/ModelIMachine.h"
 #include "boardsim/OpenCable.h"
 
@@ -218,8 +219,8 @@ struct Rig {
     if (target != Target::EI_ALONE && target != Target::EI_OUTWARD) {
       return false;
     }
-    z80Ras = board.addDriver(board.connectorNet(ei, "J2", 1));
-    z80Rd = board.addDriver(board.connectorNet(ei, "J2", 15));
+    z80Ras = board.addDriver(board.connectorNet(ei, "J2", busLine("RAS*")->connectorPin));
+    z80Rd = board.addDriver(board.connectorNet(ei, "J2", busLine("RD*")->connectorPin));
     board.drive(z80Ras, BoardSim::L1);
     board.drive(z80Rd, BoardSim::L1);
     return true;
@@ -309,7 +310,6 @@ class Bench {
         floatingReadsHigh_(false),
         pressed_(0),
         tickDebt_(0),
-        displayBytes_(0),
         lastDisplayByte_(0),
         loaded_(false) {
     memset(pinsOfPort_, 0, sizeof(pinsOfPort_));
@@ -514,10 +514,6 @@ class Bench {
     }
   }
 
-  uint64_t displayBytes() const {
-    return displayBytes_;
-  }
-
   // A press as an operator makes it: when the screen has been drawn, down
   // for a moment, up again. The firmware looks at its buttons between two
   // things it draws, and a screen takes from half a second to several to
@@ -616,26 +612,10 @@ class Bench {
   // The pins of the library's port_config.h, and pin 17 on the edge
   // connector's pin 39.
   void connectBus_() {
-    using BoardSim::BusLine;
-    using BoardSim::SimBus;
-    for (uint8_t bit = 0; bit < 8; bit++) {
-      addPin_('A', bit, SimBus::pinOfAddress(bit));
-      addPin_('C', bit, SimBus::pinOfAddress((uint8_t)(8 + bit)));
-      addPin_('F', bit, SimBus::pinOfData(bit));
+    for (uint8_t i = 0; i < BUS_LINE_COUNT; i++) {
+      addPin_(BUS_LINES[i].port, BUS_LINES[i].bit, BUS_LINES[i].connectorPin);
     }
-    addPin_('E', 4, SimBus::pinOfLine(BusLine::RAS));
-    addPin_('E', 5, SimBus::pinOfLine(BusLine::CAS));
-    addPin_('H', 1, SimBus::pinOfLine(BusLine::MUX));
-    addPin_('D', 2, SimBus::pinOfLine(BusLine::RD));
-    addPin_('J', 0, SimBus::pinOfLine(BusLine::WR));
-    addPin_('D', 3, SimBus::pinOfLine(BusLine::IN));
-    addPin_('J', 1, SimBus::pinOfLine(BusLine::OUT));
-    addPin_('L', 1, SimBus::pinOfLine(BusLine::INT));
-    addPin_('L', 2, SimBus::pinOfLine(BusLine::TEST));
-    addPin_('L', 3, SimBus::pinOfLine(BusLine::WAIT));
-    addPin_('L', 4, SimBus::pinOfLine(BusLine::SYS_RES));
-    addPin_('L', 5, SimBus::pinOfLine(BusLine::INT_ACK));
-    addPin_('H', 0, 39);
+    addPin_(EDGE_PIN_39.port, EDGE_PIN_39.bit, EDGE_PIN_39.connectorPin);
 
     // Every port that has a pin on the board or a button: told when the
     // firmware writes its direction or its latch.
@@ -732,13 +712,10 @@ class Bench {
                 level == BoardSim::LZ ? floatingReadsHigh_ : level == BoardSim::L1);
     }
     // A button pulls its pin to ground; let go, the pin's pull-up holds it high.
-    setInput_('G', 0, !isDown_(Button::MENU));
-    setInput_('G', 1, !isDown_(Button::SELECT));
-    setInput_('K', 0, !isDown_(Button::LEFT));
-    setInput_('K', 1, !isDown_(Button::RIGHT));
-    setInput_('K', 2, !isDown_(Button::DOWN));
-    setInput_('K', 3, !isDown_(Button::UP));
-    setInput_('G', 2, !joystickDown_);  // Mega pin 39
+    for (uint8_t i = 0; i < (uint8_t)Button::COUNT; i++) {
+      setInput_(BUTTON_PINS[i].port, BUTTON_PINS[i].bit, !isDown_((Button)i));
+    }
+    setInput_(JOYSTICK_BUTTON_PIN.port, JOYSTICK_BUTTON_PIN.bit, !joystickDown_);
   }
 
   bool isDown_(Button button) const {
@@ -768,7 +745,6 @@ class Bench {
 
   static void onDisplay_(struct avr_irq_t*, uint32_t, void* param) {
     Bench* bench = static_cast<Bench*>(param);
-    bench->displayBytes_++;
     bench->lastDisplayByte_ = bench->avr_->cycle;
   }
 
@@ -813,7 +789,6 @@ class Bench {
   bool floatingReadsHigh_;
   uint8_t pressed_;
   uint64_t tickDebt_;  // turns of the interface's oscillator still owed, times CPU_HZ
-  uint64_t displayBytes_;
   uint64_t lastDisplayByte_;
   bool loaded_;
   std::string loadError_;
