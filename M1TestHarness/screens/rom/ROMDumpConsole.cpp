@@ -57,7 +57,6 @@ void ROMDumpConsole::_executeOnce() {
   }
 
   // Nothing waits for a button while the bus is held.
-  const ConsolePagingMode pagingAtEntry = getPagingMode();
   setAutoClearPaging(*this);
 
   uint32_t sent = 0;
@@ -101,7 +100,8 @@ void ROMDumpConsole::_executeOnce() {
   }
 
   bus.release();
-  setPagingMode(pagingAtEntry);
+  // What was sent is read, not watched: a full page waits for a button.
+  setPagingMode(PAGING_WAIT_BUTTON);
   setProgressValue(100);
 
   println();

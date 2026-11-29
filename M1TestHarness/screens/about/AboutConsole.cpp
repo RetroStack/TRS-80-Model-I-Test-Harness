@@ -28,6 +28,8 @@ AboutConsole::AboutConsole() : ConsoleScreen() {
 }
 
 void AboutConsole::_executeOnce() {
+  // Read, not watched: a full page waits for a button.
+  setPagingMode(PAGING_WAIT_BUTTON);
   // Display information about the test harness
   println(Text::productName());
   print(F("Version: "));

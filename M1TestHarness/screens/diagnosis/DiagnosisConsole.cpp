@@ -309,6 +309,9 @@ DiagnosisConsole::DiagnosisConsole(uint8_t from, uint8_t with, bool stayed)
 
 // The second page: which two parts to swap, and how.
 void DiagnosisConsole::_printSwap() {
+  // Read, not watched: a full page waits for a button, and the RIGHT that
+  // turns it is not taken for "they are swapped".
+  setPagingMode(PAGING_WAIT_BUTTON);
   char from[LedgerText::WORD_SIZE];
   char with[LedgerText::WORD_SIZE];
   char value[SwapCheck::VALUE_SIZE];

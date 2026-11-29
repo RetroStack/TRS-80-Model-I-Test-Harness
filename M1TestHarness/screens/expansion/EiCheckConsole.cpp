@@ -117,6 +117,8 @@ void EiCheckConsole::_executeOnce() {
 
   ControlLines::release(ControlLine::INT);
   bus.release();
+  // The checks are read, not watched: a full page waits for a button.
+  setPagingMode(PAGING_WAIT_BUTTON);
 
   // The clock.
   const EiChecks::Rate rate = EiChecks::rateOf(clock.ticks);

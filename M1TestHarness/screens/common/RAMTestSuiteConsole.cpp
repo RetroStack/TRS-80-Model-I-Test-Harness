@@ -436,7 +436,9 @@ void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLeng
     // Stopped by the operator in pass `started` (counted from 1). There is no
     // verdict: passes that did not run have not found anything, which is not
     // the same as there being nothing to find. The lines of the passes that
-    // ran stay on the screen, with what each of them found.
+    // ran stay on the screen, with what each of them found; from here a full
+    // page waits for a button, as a result does.
+    setPagingMode(PAGING_WAIT_BUTTON);
     printNoVerdict(*this, F("RESULT"), F("ABORTED"));
     print(F("Stopped in pass "));
     print(started);

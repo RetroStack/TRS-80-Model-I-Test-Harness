@@ -708,6 +708,20 @@ void DiagnosticConsole::close() {
 // bus until it is driven HIGH and released.
 // lowSamples: how many of the CONFIRM_LOOPS samples of the pin read LOW, for
 // the log.
+// The start of an abort, before its text: TEST* is let go - driven HIGH
+// first if the harness drives it, so the Z80 is not held off its bus while
+// the text prints - and the text begins a clean page, which waits for a
+// button: printed in the run's auto-clear, its first lines were cleared on
+// a panel of twelve lines or fewer.
+void DiagnosticConsole::_beginAbort(bool testWasDriven) {
+  if (testWasDriven) {
+    Model1LowLevel::writeTEST(HIGH);
+  }
+  Model1LowLevel::configWriteTEST(INPUT);
+  Paging::newPage(*this);
+  setPagingMode(PAGING_WAIT_BUTTON);
+}
+
 void DiagnosticConsole::_abortBusTests(bool testWasDriven, uint16_t lowSamples) {
   println();
   setInk(*this, Ink::FAIL);
@@ -720,11 +734,7 @@ void DiagnosticConsole::_abortBusTests(bool testWasDriven, uint16_t lowSamples) 
 
   _autoForward.cancel();
   _aborted = true;
-  _testHeldLow = !testWasDriven;
-  if (testWasDriven) {
-    Model1LowLevel::writeTEST(HIGH);
-  }
-  Model1LowLevel::configWriteTEST(INPUT);
+  _testHeldLow = !testWasDriven;  // TEST* was let go in _beginAbort()
 
   Globals.logger.errF(testWasDriven
                           ? F("Diag: TEST* pin does not read LOW when driven (%u of %u LOW)")
@@ -903,6 +913,9 @@ void DiagnosticConsole::_run() {
     printWrapped(*this, F("Not run: the target is the outward connector of an Expansion "
                           "Interface, where the harness must not drive the bus. Target in the "
                           "main menu says what is on the cable."));
+    println();
+    setInk(*this, Ink::YELLOW);
+    printWrapped(*this, Text::pressForMainMenu());
     Globals.logger.errF(F("Diag: RESULT SKIPPED bus must not be taken"));
     Globals.clearLastOutcome(TestArea::BUS_CHECK);
     _aborted = true;  // the next screen is the main menu
@@ -942,8 +955,10 @@ void DiagnosticConsole::_run() {
 
   // The results are read, not watched. Run from the menu, a full page waits
   // for a button. At boot it waits as long as the boot chain allows, and
-  // moves on by itself.
-  setPagingMode(_launchedFromMenu ? PAGING_WAIT_BUTTON : pagingAtEntry);
+  // moves on by itself - unless something failed: then it waits for a
+  // button there too.
+  setPagingMode(_launchedFromMenu || _overallOf(results) == TestOutcome::FAIL ? PAGING_WAIT_BUTTON
+                                                                              : pagingAtEntry);
   _recordEvidence(results);
   _printResults(results);
   _finish(_printOverall(results));
@@ -1088,6 +1103,8 @@ bool DiagnosticConsole::_checkTestInactive() {
     StatusLed::show(TestOutcome::FAIL);
     setInk(*this, Ink::FAIL);
     println(F(" FAILED"));
+    _beginAbort(false);
+    setInk(*this, Ink::FAIL);
     printWrapped(
         *this,
         F("ABORTED: TEST* reads LOW before the harness drives it. The bus cannot be taken."));
@@ -1130,6 +1147,8 @@ bool DiagnosticConsole::_activateTest() {
     StatusLed::show(TestOutcome::FAIL);
     setInk(*this, Ink::FAIL);
     println(F(" FAILED"));
+    _beginAbort(true);
+    setInk(*this, Ink::FAIL);
     printWrapped(*this, F("ABORTED: the TEST* pin does not read LOW when driven LOW."));
     println();
     setInk(*this, Ink::TEXT);
@@ -1444,6 +1463,14 @@ void DiagnosticConsole::_printResults(const Results& results) {
 }
 
 // The verdict of the run: printed, shown on the LED and returned.
+// The bus check's verdict: one FAIL fails it, otherwise one INCONCLUSIVE
+// makes it inconclusive.
+TestOutcome DiagnosticConsole::_overallOf(const Results& results) const {
+  return combine(combine(combine(outcomeOf(results.data.any()), outcomeOf(results.address.any())),
+                         combine(results.control.outcome(), results.crosstalkOutcome())),
+                 combine(results.testRelease, results.reset.outcome));
+}
+
 TestOutcome DiagnosticConsole::_printOverall(const Results& results) {
   println();
   setProgressValue(95);  // Final results processing
@@ -1460,16 +1487,13 @@ TestOutcome DiagnosticConsole::_printOverall(const Results& results) {
   // finds a pair; and the release of TEST* when the line floats.
   const TestOutcome controlOutcome = results.control.outcome();
   const TestOutcome crosstalkOutcome = results.crosstalkOutcome();
+  const TestOutcome overall = _overallOf(results);
   const uint8_t inconclusiveCount =
       (uint8_t)((results.reset.outcome == TestOutcome::INCONCLUSIVE ? 1 : 0) +
                 (controlOutcome == TestOutcome::INCONCLUSIVE ? 1 : 0) +
                 (crosstalkOutcome == TestOutcome::INCONCLUSIVE ? 1 : 0) +
                 (results.testRelease == TestOutcome::INCONCLUSIVE ? 1 : 0));
 
-  const TestOutcome overall =
-      combine(combine(combine(outcomeOf(results.data.any()), outcomeOf(results.address.any())),
-                      combine(controlOutcome, crosstalkOutcome)),
-              combine(results.testRelease, results.reset.outcome));
   StatusLed::show(overall);
 
   printVerdict(*this, F("OVERALL"), overall);

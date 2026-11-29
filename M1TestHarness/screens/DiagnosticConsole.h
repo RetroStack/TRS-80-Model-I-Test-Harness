@@ -55,6 +55,8 @@ class DiagnosticConsole : public ConsoleScreen {
   void _runResetButtonCheck(Results& results);
   void _printResults(const Results& results);
   TestOutcome _printOverall(const Results& results);
+  TestOutcome _overallOf(const Results& results) const;
+  void _beginAbort(bool testWasDriven);
   void _finish(TestOutcome overall);
 
   void _abortBusTests(bool testWasDriven, uint16_t lowSamples);

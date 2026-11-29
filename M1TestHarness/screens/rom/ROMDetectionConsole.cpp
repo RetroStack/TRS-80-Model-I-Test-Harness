@@ -37,7 +37,6 @@ void ROMDetectionConsole::_executeOnce() {
 
   // Nothing waits for a button while the bus is held: a page that fills up
   // on a small panel is cleared and the run goes on.
-  const ConsolePagingMode pagingAtEntry = getPagingMode();
   setAutoClearPaging(*this);
 
   // Whether this takeover reads the start of the ROM as earlier ones did:
@@ -74,7 +73,8 @@ void ROMDetectionConsole::_executeOnce() {
   println(F(" done"));
 
   bus.release();
-  setPagingMode(pagingAtEntry);
+  // The checksums are read, not watched: a full page waits for a button.
+  setPagingMode(PAGING_WAIT_BUTTON);
   setProgressValue(100);
 
   // Three results. The ROMs are a set the library knows. Or nothing drives
