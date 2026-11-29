@@ -72,7 +72,8 @@ const char HELP_EXPANSION[] PROGMEM =
     "What they find goes to Diagnosis, whose parts of the interface begin with ei.";
 
 const char HELP_REPORTS[] PROGMEM =
-    "The serial port, at 115200 baud, has a line for every test and its RESULT.\n"
+    "The serial port, at 115200 baud, has a line for every test and its RESULT. Connect "
+    "first: opening the port restarts the harness.\n"
     "About, RIGHT: a report on this unit and what its tests said.\n"
     "RIGHT in a memory viewer: that memory as text.\n"
     "SELECT in the oscilloscope: the bus as one line.";

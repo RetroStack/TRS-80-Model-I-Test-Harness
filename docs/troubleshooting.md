@@ -22,6 +22,7 @@ Two questions come before any of the tables:
 | The selection in a menu moves by itself | The firmware was built with the joystick enabled and none is fitted; its inputs float | Build with `HARNESS_ENABLE_JOYSTICK=0`, the default |
 | A screen does not open; the log has `UI: out of memory, screen not opened` | The harness ran out of RAM | The current screen stays usable. Report it with the About report |
 | Nothing arrives on the serial port | Wrong speed, wrong port, or another program has the port open | 115200 baud. The first lines after a reset of the Mega start with `Boot:` |
+| The harness starts again from the logo when a terminal is opened; the report has every test `none` | Opening the USB port normally resets the Mega (DTR); results, the ledger and a swap are kept in RAM only | Open the terminal before the harness starts and keep it open, or use a terminal that can leave DTR off. Run the tests again |
 
 ## Target
 
@@ -138,8 +139,10 @@ Two questions come before any of the tables:
 
 ## When you ask for help
 
-Open About and press RIGHT with a serial terminal connected at 115200 baud, and include the
-lines from `Report: BEGIN` to `Report: END` together with the log of the run that went
-wrong. Say which board revision the machine has, whether an Expansion Interface is
+Connect a serial terminal at 115200 baud before the harness starts - opening it later
+normally restarts the Mega, and the results are lost - then open About and press RIGHT, and
+include the lines from `Report: BEGIN` to `Report: END` together with the log of the run that
+went wrong. Without a computer: photographs of the result screen before you leave it, of the
+main menu with its marks and Target, of About, and of Diagnosis page by page. Say which board revision the machine has, whether an Expansion Interface is
 attached, and whether it happens every time. What the firmware cannot do at all is listed
 under [Known limitations](user-guide.md#known-limitations).

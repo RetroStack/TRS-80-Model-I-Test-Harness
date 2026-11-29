@@ -138,6 +138,9 @@ Designed in `docs/`, with little or no code yet.
 What 1.2.0 and 1.2.1 added has run against models of the boards only. Before any of it is
 relied on:
 
+- [ ] Whether opening the serial port resets the Mega (DTR, the board's design), on the
+      owner's Mega and on a clone with a CH340: the documents and the bug form say it
+      "normally" does (1.3.0).
 - [ ] Pin 39 on an Expansion Interface's outward connector (`J3`): +5 V by the netlist. Once
       measured, `RD*` moving without `RAS*` while pin 39 is at ground is a Model I whose
       `RAS*` contact is open, not the outward connector (Target::isPassThrough, a hashed

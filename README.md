@@ -55,7 +55,7 @@ The rules behind these, and the rest of what the hardware does not forgive, are 
 | Display | Size | Build option |
 | --- | --- | --- |
 | ST7796 (default) | 480 x 320 | `HARNESS_DISPLAY_ST7796` |
-| HX8357 | 480 x 320 | `HARNESS_DISPLAY_HX8357` |
+| HX8357 | 320 x 480, upright | `HARNESS_DISPLAY_HX8357` |
 | ILI9341 | 320 x 240 | `HARNESS_DISPLAY_ILI9341` |
 | ST7789 | 320 x 240, 240 x 240, 320 x 170 | `HARNESS_DISPLAY_ST7789_320x240`, `..._240x240`, `..._320x170` |
 | ST7735 | 160 x 128 | `HARNESS_DISPLAY_ST7735` |
@@ -70,7 +70,9 @@ sketch reports the size it is turned to.
 
 ### A release file
 
-Each release has one `.hex` file per display. Write the one for your display to the Mega:
+Each release has one `.hex` file per display, named `M1TestHarness-<version>-<display>.hex`;
+none has been published yet. Write the one for your display to the Mega, with the Model I
+switched off or the cable unplugged:
 
 ```sh
 avrdude -p atmega2560 -c wiring -P <port> -b 115200 -D -U flash:w:<file>.hex:i
@@ -164,10 +166,13 @@ is inconclusive, green for pass, red for fail.
 
 ## Reporting a problem
 
-Open About and press RIGHT with a serial terminal connected: the lines between
-`Report: BEGIN` and `Report: END` say what the unit is and what its tests said. The
+Connect a serial terminal (115200 baud) before the harness starts and keep it open: opening
+the port normally restarts the Mega, and the restart loses every result. Then open About and
+press RIGHT: the lines between `Report: BEGIN` and `Report: END` say what the unit is and
+what its tests said. Without a computer, photograph the result screen before you leave it,
+the main menu with its marks and Target, About, and Diagnosis page by page. The
 [bug report form](https://github.com/RetroStack/TRS-80-Model-I-Test-Harness/issues/new/choose)
-asks for them and for the log of the run. A defect that can damage hardware goes through
+asks for either, and for the log of the run. A defect that can damage hardware goes through
 [SECURITY.md](SECURITY.md) instead.
 
 ## Documentation

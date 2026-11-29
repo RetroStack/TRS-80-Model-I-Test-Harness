@@ -40,6 +40,10 @@ This describes firmware 1.1.0.
   interface drives the bus itself. See [Exp Interface](#exp-interface).
 - Have the Model I switched on when the harness starts: its first step is a check of the
   bus.
+- **Connect the serial terminal before you start, if you want a report.** Opening the Mega's
+  USB port normally restarts it (the port's DTR line resets the board), and a restart loses
+  every result, the parts ledger and a swap being judged - and runs the start-up checks
+  again. Some terminals can open the port with DTR off; then it does not restart.
 - Connect a serial terminal at 115200 baud if you can. Everything a test finds is written
   there, in more detail than the display has room for.
 
@@ -347,7 +351,8 @@ straps.
    first: SELECT does nothing while a page waits for a button.)
 2. Switch the Model I off - and the Expansion Interface, for a part of it - and swap the two
    chips, if both sit in sockets. Mind the notch. Switch on again. **Leave the harness on**:
-   it holds what failed before in its memory, and nowhere else.
+   it holds what failed before in its memory, and nowhere else. Do not open a serial
+   terminal now if none is open: that normally restarts the harness.
 3. RIGHT says "they are swapped". What was recorded is then forgotten - it was found about
    another arrangement of chips - and the ledger leads you through the tests that had run:
    `Run again: Bus Check (RIGHT)`, then the next. A RAM test that had found something has

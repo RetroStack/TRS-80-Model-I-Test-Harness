@@ -17,11 +17,14 @@ body:
   - type: textarea
     id: report
     attributes:
-      label: System report
+      label: System report, or photos
       description: >
-        Connect a serial terminal at 115200 baud, open About and press RIGHT. Paste the
-        lines from "Report: BEGIN" to "Report: END". If the firmware does not get that far,
-        paste the first lines of the serial log (they start with "Boot:").
+        With a serial terminal (115200 baud, connected before the harness starts: opening
+        the port normally restarts it and the results are lost): open About and press RIGHT,
+        and paste the lines from "Report: BEGIN" to "Report: END". If the firmware does not
+        get that far, paste the first lines of the serial log (they start with "Boot:").
+        Without a computer: attach photos of the result screen before you leave it, of the
+        main menu with its marks and Target, of About, and of Diagnosis page by page.
       render: text
     validations:
       required: true
@@ -36,8 +39,8 @@ body:
   - type: input
     id: machine
     attributes:
-      label: The Model I
-      description: Board revision (or "unknown"), memory size, lower-case modification
+      label: The machine
+      description: Board revision (or "unknown"), memory size, lower-case modification; "none" for an interface alone
       placeholder: Rev G, 16 KB, no lower-case mod
     validations:
       required: true
@@ -47,15 +50,28 @@ body:
       label: Expansion Interface attached?
       options:
         - "No"
-        - "Yes"
+        - "Yes, with a Model I"
+        - "Yes, alone (no Model I)"
     validations:
       required: true
+  - type: input
+    id: target
+    attributes:
+      label: Target
+      description: What the main menu's Target row shows
+      placeholder: Model I
   - type: input
     id: display
     attributes:
       label: Display and how the firmware was built
       description: The display on the shield; Arduino IDE or PlatformIO; a release file or your own build
       placeholder: ST7796 480x320, release .hex
+  - type: input
+    id: led
+    attributes:
+      label: LED colour
+      description: The shield's LED on the result screen
+      placeholder: yellow
   - type: dropdown
     id: repeats
     attributes:
