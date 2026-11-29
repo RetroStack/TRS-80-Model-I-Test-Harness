@@ -118,17 +118,20 @@ void HardwareDetectionConsole::_executeOnce() {
   if (!_probed) {
     Globals.logger.errF(F("Detect: RESULT SKIPPED bus not available"));
   } else {
+    // One key a value: what answered, and what is set - "assumed" where
+    // nothing answered and the size is the fallback, not a measurement.
     const __FlashStringHelper* format =
-        F("Detect: RESULT %S board=%S lcmod=%S dram=%uKB configured=%uKB");
+        F("Detect: RESULT %S board=%S lowerCase=%S dramDetected=%uKB dramSize=%uKB%S");
     const __FlashStringHelper* lowerCase = Globals.getHasLowerCaseMod() ? F("Yes") : F("No");
     if (complete) {
-      Globals.logger.infoF(format, Text::outcomeWord(TestOutcome::PASS),
-                           Globals.getBoardRevisionString(), lowerCase,
-                           Globals.getDetectedDRAMSizeKB(), Globals.getDRAMSizeKB());
+      Globals.logger.infoF(
+          format, Text::outcomeWord(TestOutcome::PASS), Globals.getBoardRevisionString(), lowerCase,
+          Globals.getDetectedDRAMSizeKB(), Globals.getDRAMSizeKB(), dramSizeAssumedText());
     } else {
       Globals.logger.warnF(format, Text::outcomeWord(TestOutcome::INCONCLUSIVE),
                            Globals.getBoardRevisionString(), lowerCase,
-                           Globals.getDetectedDRAMSizeKB(), Globals.getDRAMSizeKB());
+                           Globals.getDetectedDRAMSizeKB(), Globals.getDRAMSizeKB(),
+                           dramSizeAssumedText());
     }
   }
 

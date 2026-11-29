@@ -486,11 +486,13 @@ void logSystemReport() {
   if (Globals.getCharModeWritten() != CharMode::UNKNOWN) {
     charMode = Globals.getCharModeWritten() == CharMode::CHARS_64 ? F("64") : F("32");
   }
+  // One key a value: dram= is the DRAM test's verdict, on the line below.
   Globals.logger.infoF(
-      F("Report: target=%S board=%S lowerCase=%S dram=%uKB detected=%uKB charGen=%S charMode=%S"),
+      F("Report: target=%S board=%S lowerCase=%S dramSize=%uKB%S dramDetected=%uKB"),
       Globals.getTargetString(), Globals.getBoardRevisionString(),
       Globals.getHasLowerCaseMod() ? F("Yes") : F("No"), Globals.getDRAMSizeKB(),
-      Globals.getDetectedDRAMSizeKB(), charGen, charMode);
+      dramSizeAssumedText(), Globals.getDetectedDRAMSizeKB());
+  Globals.logger.infoF(F("Report: charGen=%S charMode=%S"), charGen, charMode);
 
   // What each test said when it last ran; "none" where it has not, or where
   // its last run was stopped.
@@ -515,6 +517,12 @@ void logSystemReport() {
     Ledger::logEmpty();
   }
   Globals.logger.infoF(F("Report: END"));
+}
+
+const __FlashStringHelper* dramSizeAssumedText() {
+  const bool assumed = Globals.getDetectedDRAMSizeKB() == 0 && !Globals.isDRAMSizeChosen() &&
+                       Globals.getDRAMSizeKB() != 0;
+  return assumed ? F(" assumed") : F("");
 }
 
 uint16_t freeRamBytes() {

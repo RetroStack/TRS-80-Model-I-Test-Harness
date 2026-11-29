@@ -215,6 +215,9 @@ extern GlobalsClass Globals;
 // stack. Memory that was freed below the top of the heap is not in it, so
 // this is the least that is free, and the figure that matters: it is what a
 // deeper call or a larger screen has left.
+// " assumed" after a DRAM size in the log where nothing answered and the size
+// is the fallback, not what detection measured or the operator set; "".
+const __FlashStringHelper* dramSizeAssumedText();
 uint16_t freeRamBytes();
 
 // Writes what a support request needs to the serial log, between a

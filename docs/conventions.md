@@ -321,6 +321,7 @@ Three things are written on request, as text to attach to a support request:
 ```text
 Report: BEGIN
 Report: firmware=1.1.0 build=7b64f20 library=1.4.0
+Report: target=Model I board=Rev G lowerCase=No dramSize=16KB dramDetected=16KB
 Report: busCheck=PASS detection=PASS dram=none vram=none rom=PASS
 Report: END
 
@@ -343,7 +344,10 @@ Scope: snapshot addr=3C00 data=41 low=RD*,RAS*
 
 A value in a field is decimal, except an address, a byte or a mask, which are bare hex as in
 section 2.2 (`range=`, `first=`, `exp=`, `bits=`, `tested=`, `stuckHigh=`, a checksum). The
-unit is part of the key or of the value: `ms=184220`, `dram=16KB`. In the example, `first` is
+unit is part of the key or of the value: `ms=184220`, `dramSize=16KB`. A key holds one value
+everywhere: `dramSize=` is the size that is set (`assumed` after it where nothing answered and
+it is the fallback), `dramDetected=` what answered, and `dram=` the DRAM test's verdict. In the
+example, `first` is
 where the first wrong byte was read, `exp` what it should have been and `bits` a 1 for every
 bit that was wrong.
 
