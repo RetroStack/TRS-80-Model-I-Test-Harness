@@ -82,10 +82,10 @@ inline uint8_t kindOf(const EiMachine&, uint8_t) {
 // The signals of the expansion connector, by pin.
 inline const char* connectorSignal(uint8_t pin) {
   static const char* const names[41] = {
-      "",      "RAS*",  "SYSRES*", "CAS*",   "A10", "A12", "A13", "A15", "",    "A11", "A14",
-      "A8",    "OUT*",  "WR*",     "INTAK*", "RD*", "MUX", "A9",  "D4",  "IN*", "D7",  "INT*",
-      "D1",    "TEST*", "D6",      "A0",     "D3",  "A1",  "D5",  "",    "D0",  "A4",  "D2",
-      "WAIT*", "A3",    "A5",      "A7",     "",    "A6",  "",    "A2"};
+      "",      "RAS*",  "SYS_RES*", "CAS*",     "A10", "A12", "A13", "A15", "",    "A11", "A14",
+      "A8",    "OUT*",  "WR*",      "INT_ACK*", "RD*", "MUX", "A9",  "D4",  "IN*", "D7",  "INT*",
+      "D1",    "TEST*", "D6",       "A0",       "D3",  "A1",  "D5",  "",    "D0",  "A4",  "D2",
+      "WAIT*", "A3",    "A5",       "A7",       "",    "A6",  "",    "A2"};
   return names[pin];
 }
 

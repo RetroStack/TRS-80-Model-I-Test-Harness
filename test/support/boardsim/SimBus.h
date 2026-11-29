@@ -11,9 +11,12 @@
 // bits that were 1 (docs/constraints.md, section 20). That is modelled here
 // because several rules of the firmware exist only because of it.
 //
-// The cycles are the library's (Model1.cpp at the pinned commit), one pin
-// change at a time and in its order, so that what a board model makes of
-// them is what it would make of the library.
+// The cycles are the library's (Model1.cpp at commit
+// a2b61edfebcc51f77d77981c02e2c17ce7738c3f, which platformio.ini pins;
+// scripts/check.sh rule 5 holds the two together), one pin change at a time
+// and in its order, so that what a board model makes of them is what it
+// would make of the library. A new library commit is checked against these
+// cycles, and the dictionaries computed again, before this line changes.
 
 #include <stdint.h>
 
@@ -147,6 +150,16 @@ class SimBus {
       apply_(data_[i]);
     }
     board_.release();
+  }
+  // The pull(value) of Probes.h, as the firmware does it: the value driven
+  // for a moment, then let go with the pull-ups of its 1 bits. The model
+  // keeps no charge; what the moment of driving shows here is whether
+  // anything else drives the bus between two cycles, which counts as a
+  // contention.
+  void pull(uint8_t value) {
+    writeDataBus(value);
+    configDataBus(true);
+    configDataBus(false);
   }
   uint8_t readDataBus() const {
     uint8_t value = 0;

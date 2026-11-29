@@ -130,6 +130,8 @@ inline uint16_t linesOnPage(uint16_t current, uint32_t end, uint8_t bytesPerLine
 // The text of one line. Each function writes a terminated string to `out`.
 // ---------------------------------------------------------------------------
 
+// The four sizes: host tests only. The viewer formats each into one buffer
+// of HEX_TEXT_SIZE (MemoryViewerConsole.cpp asserts that the others fit).
 const uint8_t ADDRESS_TEXT_SIZE = 7;                       // "XXXX: " and the terminator
 const uint8_t HEX_TEXT_SIZE = MAX_BYTES_PER_LINE * 3 + 1;  // "XX " per byte
 const uint8_t ASCII_TEXT_SIZE = MAX_BYTES_PER_LINE + 2;    // a space, one character per byte

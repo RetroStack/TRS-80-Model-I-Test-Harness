@@ -49,6 +49,7 @@ SOURCES = [
     "M1TestHarness/FlashData.h",
     "M1TestHarness/Probes.h",
     "M1TestHarness/Target.h",
+    "M1TestHarness/memory_map.h",
     "scripts/diagnosis/faults.cpp",
     "scripts/diagnosis/gen_dictionary.py",
     "scripts/diagnosis/verify.cpp",
@@ -81,6 +82,11 @@ REV_G_EVIDENCE = {
     "Video Mixer": BY_EYE, "Video Sync": BY_EYE,
 }
 
+# The interface's model is its Rev D board, whose netlist the reference has.
+# Other revisions place parts differently (docs/reference/expansion-interface.md).
+REV_D_NOTE = ["The interface's parts are those of its Rev D board. On another revision go by",
+              "the part type, not the number."]
+
 MACHINES = [
     {
         "name": "revg",
@@ -95,25 +101,27 @@ MACHINES = [
     },
     {
         "name": "ei",
-        "title": "Expansion Interface, alone on the cable",
+        "title": "Expansion Interface (Rev D), alone on the cable",
         "namespace": "DictionaryEi",
         "header": "M1TestHarness/dictionaries/DictionaryEi.h",
         "note": [
             "Computed with the interface alone on the harness's cable, asked as the Bus Check",
             "and the EI Check ask it there: `TEST*`, `INT*` and `WAIT*` read with the harness's",
-            "own pull-ups, no RESET, `INTAK*` not judged.",
+            "own pull-ups, no RESET, `INT_ACK*` not judged.",
             "",
             "Both banks of RAM are fitted in the model. The EI Check leaves a bank alone where",
             "no memory answers - an interface may have 32K, 16K or none - so what is listed",
             "here for a bank holds where that bank is fitted and was asked.",
             "",
             "With a Model I on the cable as well this table is not used: see the next one.",
+            "",
+            *REV_D_NOTE,
         ],
         "evidence": {},
     },
     {
         "name": "revg+ei",
-        "title": "Rev G main board with its keyboard and an Expansion Interface",
+        "title": "Rev G main board with its keyboard and an Expansion Interface (Rev D)",
         "namespace": "DictionaryRevGEi",
         "header": "M1TestHarness/dictionaries/DictionaryRevGEi.h",
         "note": [
@@ -129,6 +137,8 @@ MACHINES = [
             "",
             "The interface's bus connector is the main board's expansion connector, wire for",
             "wire: its signals are listed once, under the main board's.",
+            "",
+            *REV_D_NOTE,
         ],
         "evidence": REV_G_EVIDENCE,
     },
@@ -141,7 +151,7 @@ BOARD_TITLES = {"main": "Main board", "keyboard": "Keyboard", "ei": "Expansion I
 # test that asks it. The sizes are checked against what the tool reports.
 CONTROL = ["RAS*", "MUX", "CAS*", "RD*", "WR*", "IN*", "OUT*"]
 OTHER = ["TEST* high at rest", "TEST* low when driven", "WAIT* not held low",
-         "INT* not held low", "INTAK* not held low", "SYSRES* not held low"]
+         "INT* not held low", "INT_ACK* not held low", "SYS_RES* not held low"]
 EI_CLOCK = ["clock bit clear after a read", "clock bit set again within 30 ms",
             "clock bit the same at 37F0", "clock bit kept by reads of 37E4, 37E8, 37EC",
             "INT* low when the clock asks", "INT* let go by the read", "clock asks 40 times a second"]
@@ -218,23 +228,35 @@ def in_parallel(tool, machine):
     for process in running:
         output = process.communicate()[0]
         if process.returncode != 0:
-            fail("%s failed" % os.path.basename(tool))
+            fail("%s failed for the machine %s (exit status %d)" %
+                 (os.path.basename(tool), machine, process.returncode))
         lines += output.splitlines()
     return lines
 
 
-def run_verify(tool, machine):
-    """How many faults are seen with how many parts suspected: {parts: faults}."""
-    narrow, wrong = collections.Counter(), []
+def run_verify(tool, machine, faults, detected):
+    """How many faults are seen with how many parts suspected: {parts: faults}.
+    Every fault of the machine has to be checked, and the ones seen have to
+    be the ones the tables count as detected: a verify that checked fewer
+    would pass for the ones it left out."""
+    narrow, wrong, lines, seen_count = collections.Counter(), [], 0, 0
     for line in in_parallel(tool, machine):
         right, seen, suspects, board, part, what = line.split("\t")
+        if what == "none":
+            continue  # the healthy machine: no fault to lead back
+        lines += 1
+        if seen == "1":
+            seen_count += 1
         if right != "1":
             wrong.append("%s %s %s" % (board, part, what))
         elif seen == "1":
             narrow[int(suspects)] += 1
     if wrong:
-        fail("the elimination does not lead back to the part for %d fault(s): %s" %
-             (len(wrong), "; ".join(wrong[:10])))
+        fail("%s: the elimination does not lead back to the part for %d fault(s): %s" %
+             (machine, len(wrong), "; ".join(wrong[:10])))
+    if lines != faults or seen_count != detected:
+        fail("%s: verify checked %d faults and saw %d; the machine has %d, %d of them detected" %
+             (machine, lines, seen_count, faults, detected))
     return narrow
 
 
@@ -257,8 +279,11 @@ def run_machine(tool, machine):
                                "faults": []}
 
     healthy = None
+    unstable = []
     for line in in_parallel(tool, machine):
-        board, ref, value, what, failed, _ = line.split("\t")
+        board, ref, value, what, failed, _, wobbles = line.split("\t")
+        if wobbles != "-":
+            unstable.append("%s %s %s (at %s)" % (board, ref, what, wobbles))
         if what == "none":
             healthy = probes_of(failed)
             continue
@@ -266,8 +291,14 @@ def run_machine(tool, machine):
         if " shorted " in what:
             part["value"] = value  # the connector, called what it is
         part["faults"].append((what, probes_of(failed)))
-    if healthy is None or healthy:
-        fail("the healthy machine fails a probe: nothing can be told from that")
+    if healthy is None:
+        fail("%s: no line for the healthy machine (fault \"none\")" % machine)
+    if healthy:
+        fail("%s: the healthy machine fails %s: nothing can be told from that" %
+             (machine, probe_names(healthy)))
+    # Reported, not left out: leaving a fault out would change the tables.
+    for fault in unstable:
+        print("%s: the model does not settle with %s" % (machine, fault))
     for part in parts.values():
         part["faults"].sort(key=lambda fault: fault_order(fault[0]))
     return parts
@@ -338,7 +369,7 @@ def header_text(machine, listed, classes, digest):
                  ", ".join("VALUE_%d" % index for index in range(len(values))))
     lines.append("")
     lines.append("const uint8_t PART_COUNT = %d;" % len(listed))
-    lines.append("const FaultDictionary::Part PARTS[PART_COUNT] PROGMEM = {")
+    lines.append("const FaultDictionary::Part PARTS[PART_COUNT] FAR_FLASH = {")
     for part in listed:
         lines.append("    {%s, %d, FaultDictionary::%s, FaultDictionary::%s, %d, %d}," % (
             c_string(part["ref"]), values.index(flash_value(part)),
@@ -348,7 +379,7 @@ def header_text(machine, listed, classes, digest):
     lines.append("};")
     lines.append("")
     lines.append("const uint16_t CLASS_COUNT = %d;" % len(classes))
-    lines.append("const uint8_t CLASS_PROBES[CLASS_COUNT * Probes::Set::BYTES] PROGMEM = {")
+    lines.append("const uint8_t CLASS_PROBES[CLASS_COUNT * Probes::Set::BYTES] FAR_FLASH = {")
     width = (PROBE_COUNT + 7) // 8
     for probes, _ in classes:
         data = bytearray(width)
@@ -363,16 +394,18 @@ def header_text(machine, listed, classes, digest):
         for index in sorted(counts):
             members.append("{%d, %d}" % (index, counts[index]))
     firsts.append(len(members))
-    lines.append("const uint16_t CLASS_MEMBERS[CLASS_COUNT + 1] PROGMEM = {%s};" %
+    lines.append("const uint16_t CLASS_MEMBERS[CLASS_COUNT + 1] FAR_FLASH = {%s};" %
                  ", ".join(str(first) for first in firsts))
     lines.append("")
-    lines.append("const FaultDictionary::Member MEMBERS[%d] PROGMEM = {%s};" %
+    lines.append("const FaultDictionary::Member MEMBERS[%d] FAR_FLASH = {%s};" %
                  (len(members), ", ".join(members)))
     lines.append("")
-    lines.append("// The tables as one thing. Nothing of it is kept in RAM.")
+    lines.append("// The tables as one thing. Nothing of it is kept in RAM; four of them are")
+    lines.append("// in far flash (FlashData.h).")
     lines.append("inline FaultDictionary::Dictionary dictionary() {")
-    lines.append("  const FaultDictionary::Dictionary all = {PARTS, VALUES, CLASS_PROBES, "
-                 "CLASS_MEMBERS, MEMBERS, PART_COUNT, CLASS_COUNT};")
+    lines.append("  const FaultDictionary::Dictionary all = {pgm_get_far_address(PARTS), VALUES, "
+                 "pgm_get_far_address(CLASS_PROBES), pgm_get_far_address(CLASS_MEMBERS), "
+                 "pgm_get_far_address(MEMBERS), PART_COUNT, CLASS_COUNT};")
     lines.append("  return all;")
     lines.append("}")
     lines.append("")
@@ -382,10 +415,25 @@ def header_text(machine, listed, classes, digest):
     return clang_format("\n".join(lines) + "\n", machine["header"])
 
 
-def clang_format(text, path):
+CLANG_FORMAT_VERSION = "19.1.7"  # as .github/workflows/build.yml installs
+
+
+def formatter():
+    """clang-format of the version the repository is formatted with. Asked first
+    thing: the faults take an hour, and their tables are written formatted."""
     tool = os.environ.get("CLANG_FORMAT") or shutil.which("clang-format")
     if not tool:
-        fail("clang-format not found (set CLANG_FORMAT); the generated file must be formatted")
+        fail("clang-format %s wanted (pip install clang-format==%s, or set CLANG_FORMAT); "
+             "none found" % (CLANG_FORMAT_VERSION, CLANG_FORMAT_VERSION))
+    version = subprocess.run([tool, "--version"], capture_output=True, text=True).stdout.strip()
+    if CLANG_FORMAT_VERSION not in version.split():
+        fail("clang-format %s wanted (pip install clang-format==%s), found %s" %
+             (CLANG_FORMAT_VERSION, CLANG_FORMAT_VERSION, version or tool))
+    return tool
+
+
+def clang_format(text, path):
+    tool = formatter()
     result = subprocess.run([tool, "--assume-filename=" + os.path.join(ROOT, path)], input=text,
                             capture_output=True, text=True, cwd=ROOT)
     if result.returncode != 0:
@@ -613,6 +661,8 @@ def main():
     parser.add_argument("--full-check", action="store_true")
     arguments = parser.parse_args()
     digest = sources_hash()
+    if not arguments.check:
+        formatter()
 
     if arguments.check:
         marker = "sha256 " + digest
@@ -642,23 +692,37 @@ def main():
         if arguments.full_check:
             differing = [path for path, text in headers.items() if stale(path, text)]
             if differing:
-                fail("not what the model gives: " + ", ".join(differing))
-        else:
+                fail("not what the model gives: %s (run scripts/diagnosis/gen_dictionary.py)" %
+                     ", ".join(differing))
+        # verify.cpp reads the tables from the tree: they are written for it,
+        # and put back as they were if it fails.
+        before = {path: read(path) if os.path.exists(os.path.join(ROOT, path)) else None
+                  for path in headers}
+        if not arguments.full_check:
             for path, text in headers.items():
                 write(path, text)
-
-        # Every fault once more, now through the tables as the firmware
-        # reads them and through its elimination: the part has to come out.
-        checker = build_tool(directory, "verify")
-        for result in results:
-            result[3] = run_verify(checker, result[0]["name"])
+        try:
+            # Every fault once more, now through the tables as the firmware
+            # reads them and through its elimination: the part has to come out.
+            checker = build_tool(directory, "verify")
+            for result in results:
+                machine, listed = result[0], result[1]
+                result[3] = run_verify(checker, machine["name"],
+                                       sum(len(part["faults"]) for part in listed),
+                                       sum(part["detected"] for part in listed))
+        except SystemExit:
+            if not arguments.full_check:
+                for path, text in before.items():
+                    if text is not None:
+                        write(path, text)
+            raise
     finally:
         shutil.rmtree(directory, ignore_errors=True)
 
     document = document_text(results, digest)
     if arguments.full_check:
         if stale(COVERAGE, document):
-            fail("not what the model gives: " + COVERAGE)
+            fail("not what the model gives: %s (run scripts/diagnosis/gen_dictionary.py)" % COVERAGE)
         # One result broken in memory: the first class loses a probe. The
         # comparison above has to notice, or it compares nothing.
         machine, listed, classes, _ = results[0]

@@ -9,11 +9,12 @@
 // Runs the faults whose number modulo <of> is <which>, so that several of
 // these can share the work, and prints a line for each:
 //
-//   <board> <part> <value> <fault> <failed probes, hex> <probes run, hex>
+//   <board> <part> <value> <fault> <failed probes, hex> <probes run, hex> <unsettled>
 //
-// with tabs between the fields. The first line is the healthy machine, as
-// fault "none". scripts/diagnosis/gen_dictionary.py builds and runs this
-// and makes the tables of it.
+// with tabs between the fields. <unsettled> is "-", or the part at which
+// the model did not settle with this fault (Board::unstable()). The first line is the healthy
+// machine, as fault "none". scripts/diagnosis/gen_dictionary.py builds and runs this and makes the
+// tables of it.
 //
 //   faults <machine> parts     every part of the machine's boards:
 //                              <board> <part> <value> <sheet> <in the model: 1 or 0>
@@ -72,7 +73,7 @@ void runFaults(unsigned of, unsigned which) {
     const Fault fault = allFaults(machine)[index];
     BoardSim::apply(machine, fault);
     const Probes::Findings findings = BoardSim::allProbes(machine);
-    char board[16];
+    char board[48];  // describe() takes one size for all four
     char part[48];
     char value[48];
     char what[48];
@@ -81,7 +82,10 @@ void runFaults(unsigned of, unsigned which) {
     printSet(findings.failed);
     printf("\t");
     printSet(findings.ran);
-    printf("\n");
+    printf("\t%s\n",
+           machine.board.unstable()
+               ? (machine.board.unstableAt()[0] != '\0' ? machine.board.unstableAt() : "?")
+               : "-");
   }
 }
 

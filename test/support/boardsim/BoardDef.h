@@ -103,13 +103,11 @@ struct ConnectorDef {
 };
 
 struct BoardDef {
-  const char* title;
   const NetDef* nets;
   size_t netCount;
   const PartDef* parts;
   size_t partCount;
-  const PinDef* pins;
-  size_t pinCount;
+  const PinDef* pins;  // as many as the parts' pin counts add up to
   const ElementDef* elements;
   size_t elementCount;
   const LinkDef* links;

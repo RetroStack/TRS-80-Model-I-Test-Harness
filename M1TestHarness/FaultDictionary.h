@@ -27,6 +27,7 @@ namespace FaultDictionary {
 
 const uint8_t REF_SIZE = 6;  // "SW65" and its end
 
+// BOARD_COUNT: host tests only.
 enum Board : uint8_t { MAIN_BOARD, KEYBOARD, EXPANSION_INTERFACE, BOARD_COUNT };
 
 // What can still be said about the faults of a part that no probe sees, by
@@ -54,19 +55,21 @@ struct Member {
   uint8_t faults;  // how many of the part's faults are in the class
 };
 
-// The tables of one board, all of them in flash.
+// The tables of one board, all of them in flash. Four are too big for the
+// first 64 KB and are read from far flash (FlashData.h): their addresses
+// are 32-bit. The values and their texts stay near.
 struct Dictionary {
-  const Part* parts;
+  uint_farptr_t parts;  // partCount Parts
   const char* const* values;
-  const uint8_t* classProbes;    // classCount sets of Probes::Set::BYTES bytes
-  const uint16_t* classMembers;  // classCount + 1: where each class's members begin
-  const Member* members;
+  uint_farptr_t classProbes;   // classCount sets of Probes::Set::BYTES bytes
+  uint_farptr_t classMembers;  // classCount + 1 uint16_t: where each class's members begin
+  uint_farptr_t members;       // Members
   uint8_t partCount;
   uint16_t classCount;
 };
 
 inline void partAt(const Dictionary& dictionary, uint8_t index, Part& out) {
-  memcpy_P(&out, &dictionary.parts[index], sizeof(Part));
+  memcpy_PF(&out, dictionary.parts + (uint32_t)index * sizeof(Part), sizeof(Part));
 }
 
 // The value of a part ("4116"; empty for a part that has none), into `out`.
@@ -79,27 +82,27 @@ inline void valueOf(const Dictionary& dictionary, const Part& part, char* out, u
 
 // The probes a class fails.
 inline void probesOf(const Dictionary& dictionary, uint16_t fault, Probes::Set& out) {
-  memcpy_P(out.bits, dictionary.classProbes + (uint32_t)fault * Probes::Set::BYTES,
-           Probes::Set::BYTES);
+  memcpy_PF(out.bits, dictionary.classProbes + (uint32_t)fault * Probes::Set::BYTES,
+            Probes::Set::BYTES);
 }
 
 // Whether a class fails a probe.
 inline bool fails(const Dictionary& dictionary, uint16_t fault, uint8_t probe) {
-  const uint8_t bits =
-      pgm_read_byte(dictionary.classProbes + (uint32_t)fault * Probes::Set::BYTES + (probe >> 3));
+  const uint8_t bits = pgm_read_byte_far(dictionary.classProbes +
+                                         (uint32_t)fault * Probes::Set::BYTES + (probe >> 3));
   return (bits & (1 << (probe & 7))) != 0;
 }
 
 // The members of a class are members[first] to members[end - 1].
 inline uint16_t firstMemberOf(const Dictionary& dictionary, uint16_t fault) {
   uint16_t first;
-  memcpy_P(&first, &dictionary.classMembers[fault], sizeof(first));
+  memcpy_PF(&first, dictionary.classMembers + (uint32_t)fault * sizeof(first), sizeof(first));
   return first;
 }
 
 inline Member memberAt(const Dictionary& dictionary, uint16_t index) {
   Member member;
-  memcpy_P(&member, &dictionary.members[index], sizeof(member));
+  memcpy_PF(&member, dictionary.members + (uint32_t)index * sizeof(member), sizeof(member));
   return member;
 }
 

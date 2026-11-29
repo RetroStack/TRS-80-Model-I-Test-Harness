@@ -110,13 +110,18 @@ fi
 rule=5
 # 5. Both build paths pin the same commit of the TRS-80 Model I library.
 #    The library's pin map has changed between commits with the same version
-#    number, so the two paths must not drift apart.
+#    number, so the two paths must not drift apart. The board models' bus
+#    cycles (test/support/boardsim/SimBus.h) are retyped from that commit and
+#    name it: a new pin fails here until they have been checked against it.
 pio_ref="$(sed -n 's|.*TRS-80-Model-I-Arduino-Library\.git#\([0-9a-f]\{40\}\).*|\1|p' platformio.ini | head -n 1)"
 ci_ref="$(sed -n 's|^ *M1_LIBRARY_REF: *\([0-9a-f]\{40\}\).*|\1|p' .github/workflows/build.yml | head -n 1)"
+sim_ref="$(grep -o '[0-9a-f]\{40\}' test/support/boardsim/SimBus.h | head -n 1)"
 if [ -z "$pio_ref" ] || [ -z "$ci_ref" ]; then
   fail "could not find the pinned library commit in platformio.ini and .github/workflows/build.yml"
 elif [ "$pio_ref" != "$ci_ref" ]; then
   fail "library pin differs: platformio.ini has $pio_ref, build.yml has $ci_ref"
+elif [ "$sim_ref" != "$pio_ref" ]; then
+  fail "the board models' bus cycles (SimBus.h) are from library commit ${sim_ref:-none}, platformio.ini pins $pio_ref: check them against it and compute the dictionaries again"
 else
   pass "both build paths pin library commit $(printf '%s' "$pio_ref" | cut -c1-7)"
 fi

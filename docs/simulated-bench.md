@@ -136,7 +136,9 @@ not one (`5s`, `x`), a pin the model does not connect, a key that is not on the 
 or a line after `but` that does not exist, an empty text, a trace name that is not letters,
 digits, `-` and `_`: each fails with the step's grammar. A scenario without a `target` step
 fails. The firmware starting again fails it too: its first log line coming a second time means
-it was reset or ran away and wrapped around, unless a `restart allowed` came first. A fault, a
+it was reset or ran away and wrapped around, unless a `restart allowed` came first. So does a
+board model that gave up settling - gates in a loop that never come to rest - since what the
+firmware read from it means nothing. A fault, a
 key or RESET reaches the Mega's input pins from the next instruction on. A pin the Mega drives
 reads its line, as on the chip, so a line a fault holds wins over the Mega's own output: `fault
 net ~{TEST} high` keeps `TEST*` high however the firmware drives it.

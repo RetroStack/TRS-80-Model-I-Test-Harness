@@ -134,7 +134,7 @@ struct BankTotals {
     }
   }
 
-  // Errors in one bit over all banks.
+  // Errors in one bit over all banks. Host tests only.
   uint32_t bitTotal(uint8_t bit) const {
     uint32_t total = 0;
     for (uint8_t bank = 0; bank < MAX_BANKS; bank++) {

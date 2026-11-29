@@ -37,7 +37,8 @@
 
 namespace EiChecks {
 
-const uint16_t STATUS = 0x37E0;         // bit 7: the clock asks. Bit 6: the floppy controller
+const uint16_t STATUS =
+    MemoryMap::EI_IO_FIRST;             // bit 7: the clock asks. Bit 6: the floppy controller
 const uint16_t STATUS_MIRROR = 0x37F0;  // the same register, A4 set
 const uint16_t NO_REGISTER = 0x37E4;    // nothing is read here
 const uint16_t PRINTER = 0x37E8;        // the printer's status, bits 7 to 4
@@ -70,16 +71,16 @@ bool clearsAt(Io& io, uint16_t address) {
 
 // The bit within 30 ms of having been cleared: 1. Asked with the lines
 // discharged and the pull-ups off: a line nothing drives reads 0.
+//
+// Read once, after the 30 ms: a tick latches until it is read, and a read
+// in the meantime would lose one. Its strobe holds the first flip-flop set,
+// so a 40 Hz edge that falls during it never sets the bit, and the next one
+// can come after the 30 ms (docs/reference/expansion-interface.md).
 template <typename Io>
 bool setsAt(Io& io, uint16_t address) {
   io.pull(0x00);
-  for (uint8_t ms = 0; ms < TICK_WAIT_MS; ms++) {
-    io.pause(1);
-    if ((io.read(address) & CLOCK_BIT) != 0) {
-      return true;
-    }
-  }
-  return false;
+  io.pause(TICK_WAIT_MS);
+  return (io.read(address) & CLOCK_BIT) != 0;
 }
 
 // The clock, its bit and its interrupt: about 1.2 seconds.

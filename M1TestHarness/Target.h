@@ -22,7 +22,9 @@
 
 #include <stdint.h>
 
+#include "./EiChecks.h"
 #include "./Probes.h"
+#include "./memory_map.h"
 
 namespace Target {
 
@@ -81,6 +83,7 @@ inline bool needsConfirmation(Kind kind) {
   return kind == Kind::EI_ALONE || kind == Kind::PASS_THROUGH;
 }
 
+// Host tests only.
 inline bool hasModelI(Kind kind) {
   return kind == Kind::MODEL_I || kind == Kind::MODEL_I_WITH_EI;
 }
@@ -103,7 +106,7 @@ struct BusCheckPlan {
                        // pull-ups on: their resistors are on the main board
                        // (docs/constraints.md, section 22), and without them
                        // a line that nobody holds reads whatever it likes
-  bool judgeIntAck;    // INTAK* is driven by the main board at all times
+  bool judgeIntAck;    // INT_ACK* is driven by the main board at all times
   bool resetButton;    // the RESET button is the Model I's
 };
 
@@ -132,11 +135,8 @@ inline bool hardwareDetectionFollows(Kind kind, bool linesHeld) {
 // Nothing is written.
 // ---------------------------------------------------------------------------
 
-const uint16_t ROM_START = 0x0000;
-const uint16_t KEYBOARD_NO_ROW = 0x3800;
-const uint16_t EI_INTERRUPT_STATUS = 0x37E0;
-const uint8_t TIMER_BIT = 0x80;
-const uint8_t TIMER_WAIT_MS = 30;  // the clock ticks every 25 ms
+const uint16_t ROM_START = MemoryMap::ROM_START;
+const uint16_t KEYBOARD_NO_ROW = MemoryMap::KEYBOARD_FIRST;  // no row selected
 
 // The Expansion Interface's clock. It sets bit 7 of 37E0 every 25 ms and a
 // read of 37E0 clears it (docs/constraints.md, section 15): the bit is 0
@@ -146,23 +146,12 @@ const uint8_t TIMER_WAIT_MS = 30;  // the clock ticks every 25 ms
 //
 // The reads cost a tick of the interface's clock, which nobody is counting
 // while the harness holds the bus.
+//
+// The EI Check's own first two questions (EiChecks::clearsAt, setsAt):
+// the same reads, and the second not asked when the first says no.
 template <typename Bus>
 bool timerAnswers(Bus& bus) {
-  bus.pull(0xFF);
-  bus.read(EI_INTERRUPT_STATUS);  // answers whatever was pending
-  // Clear now, unless a tick fell between the two reads: then once more.
-  if ((bus.read(EI_INTERRUPT_STATUS) & TIMER_BIT) != 0 &&
-      (bus.read(EI_INTERRUPT_STATUS) & TIMER_BIT) != 0) {
-    return false;
-  }
-  bus.pull(0x00);
-  for (uint8_t ms = 0; ms < TIMER_WAIT_MS; ms++) {
-    bus.pause(1);
-    if ((bus.read(EI_INTERRUPT_STATUS) & TIMER_BIT) != 0) {
-      return true;
-    }
-  }
-  return false;
+  return EiChecks::clearsAt(bus, EiChecks::STATUS) && EiChecks::setsAt(bus, EiChecks::STATUS);
 }
 
 // The three questions. What was heard stays as it is.

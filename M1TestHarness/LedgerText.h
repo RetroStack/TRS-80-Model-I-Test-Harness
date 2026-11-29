@@ -68,8 +68,8 @@ const char HELD_HIGH[] PROGMEM = " held high";
 const char HELD_LOW[] PROGMEM = " held low";
 const char CONTROL_NAMES[] PROGMEM = "RAS*\0MUX\0CAS*\0RD*\0WR*\0IN*\0OUT*\0";
 const char OTHER_NAMES[] PROGMEM =
-    "TEST* low at rest\0TEST* does not go low\0WAIT* held low\0INT* held low\0INTAK* held "
-    "low\0SYSRES* held low\0";
+    "TEST* low at rest\0TEST* does not go low\0WAIT* held low\0INT* held low\0INT_ACK* held "
+    "low\0SYS_RES* held low\0";
 const char ROM_AREA_TEXT[] PROGMEM = "ROM ";
 const char ROM_WRONG[] PROGMEM = " wrong";
 const char ROM_SILENT[] PROGMEM = "ROM does not drive";

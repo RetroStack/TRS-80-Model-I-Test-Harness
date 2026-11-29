@@ -283,7 +283,8 @@ setting it lists what failed and names no part of it. What the tests recorded be
 it is kept.
 
 **With an Expansion Interface** the ledger follows [Target](#target). Its parts have `ei.`
-in front: `ei.Z13`.
+in front: `ei.Z13`. They are the parts of its Rev D board: on another revision go by the part
+type shown, not the number.
 
 - "EI alone": the parts are the interface's, whatever Board Rev is set to.
 - "Model I + EI" on a Rev G: the parts of both boards, in one ledger.
@@ -658,8 +659,9 @@ The format is described in [conventions.md](conventions.md), section 3.
 - **A bus takeover can fail** (see "Taking the bus"). The RAM tests, ROM detection and HW
   detection notice when the ROM reads differently than before; the other screens do not.
 - **The board revision is yours to set.** The chip names for Japanese boards come from the
-  schematics of the TEC 20 and 50; nothing is known here about TEC 10, 30 and 40. The names
-  for memory in the Expansion Interface are those of its Rev D board.
+  schematics of the TEC 20 and 50; nothing is known here about TEC 10, 30 and 40. The
+  Expansion Interface's parts, in the ledger and in the RAM tests, are named as on its Rev D
+  board; on another revision go by the part type, not the number.
 - **Rev A main boards** keep driving three bus-control lines against the harness. This is
   read from the schematic and has not been measured.
 - **The "Retention" pass** waits five seconds with DRAM refresh running. It finds cells that

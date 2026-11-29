@@ -223,7 +223,7 @@ const BoardSim::ConnectorDef CONNECTORS[] = {
 };
 
 const BoardSim::BoardDef DEF = {
-    "ALPS keyboard", NETS, 56, PARTS, 75, PINS, 60, ELEMENTS, 24, LINKS, 65, CONNECTORS, 1,
+    NETS, 56, PARTS, 75, PINS, ELEMENTS, 24, LINKS, 65, CONNECTORS, 1,
 };
 
 }  // namespace BoardAlps

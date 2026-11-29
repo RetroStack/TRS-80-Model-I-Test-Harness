@@ -49,7 +49,7 @@ void test_a_clean_bus_check_passes_every_line_it_judges() {
   const ProbeEvidence::BusCheck clean = {0, 0, 0, 0, 0, 0, false, false, false, true};
   Findings findings = none();
   ProbeEvidence::ofBusCheck(clean, false, findings);
-  // 8 + 8 data, 16 + 16 address, 7 + 7 control, and TEST*, WAIT*, INTAK*, INT*.
+  // 8 + 8 data, 16 + 16 address, 7 + 7 control, and TEST*, WAIT*, INT_ACK*, INT*.
   TEST_ASSERT_EQUAL_UINT8(66, countOf(findings.ran));
   TEST_ASSERT_TRUE(findings.failed.empty());
   // The two it asks at other moments are not in it.

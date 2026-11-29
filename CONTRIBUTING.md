@@ -38,6 +38,9 @@ sh scripts/check.sh             # project rules: ASCII, line endings, registrati
 - The 8 KB of SRAM are shared by static data, heap and stack. A commit that adds static
   RAM says how much in its message.
 - An entry in [CHANGELOG.md](CHANGELOG.md) for anything a user of the firmware can notice.
+- A change to a source of the fault dictionary - the `SOURCES` listed in
+  `scripts/diagnosis/gen_dictionary.py`, a comment included - means computing the tables again:
+  about an hour, with the hardware reference and clang-format 19.1.7 (`test/README.md`).
 - A new or changed test of the Model I says in its pull request what it was tried on: the
   board revision, with or without an Expansion Interface, or "not tried on hardware".
 

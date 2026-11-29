@@ -6,6 +6,7 @@
 #include <string>
 
 #include "LedgerText.h"
+#include "PinMap.h"
 
 using FaultDictionary::Part;
 
@@ -90,8 +91,11 @@ void test_failures_are_said_as_what_is_wrong() {
   TEST_ASSERT_EQUAL_STRING("TEST* low at rest",
                            failureOf(Probes::id(Probes::OTHER_LINE, Probes::TEST_NOT_LOW)).c_str());
   TEST_ASSERT_EQUAL_STRING(
-      "SYSRES* held low",
+      "SYS_RES* held low",
       failureOf(Probes::id(Probes::OTHER_LINE, Probes::SYS_RES_NOT_LOW)).c_str());
+  TEST_ASSERT_EQUAL_STRING(
+      "INT_ACK* held low",
+      failureOf(Probes::id(Probes::OTHER_LINE, Probes::INT_ACK_NOT_LOW)).c_str());
   TEST_ASSERT_EQUAL_STRING("ROM B wrong", failureOf(Probes::id(Probes::ROM_AREA, 1)).c_str());
   TEST_ASSERT_EQUAL_STRING("VRAM bit 6", failureOf(Probes::id(Probes::VIDEO_BIT, 6)).c_str());
   TEST_ASSERT_EQUAL_STRING("DRAM 4000 bit 3", failureOf(Probes::id(Probes::DRAM_BIT, 3)).c_str());
@@ -99,6 +103,22 @@ void test_failures_are_said_as_what_is_wrong() {
   TEST_ASSERT_EQUAL_STRING("key down, bit 1",
                            failureOf(Probes::id(Probes::KEYBOARD_REST, 1)).c_str());
   TEST_ASSERT_EQUAL_STRING("3000-37DF answers", failureOf(Probes::id(Probes::GAP_3000)).c_str());
+}
+
+// The ledger names a line as the bus check and the simulated bench do
+// (sim/PinMap.h, which test_sim_rules holds to the board models): the first
+// word of each control line's text is a line the bench knows.
+void test_lines_are_named_as_everywhere_else() {
+  for (uint8_t line = 0; line < 7; line++) {
+    const std::string text = failureOf(Probes::id(Probes::CONTROL_NOT_HIGH, line));
+    const std::string name = text.substr(0, text.find(' '));
+    TEST_ASSERT_NOT_NULL_MESSAGE(SimBench::busLine(name.c_str()), name.c_str());
+  }
+  for (uint8_t line = 0; line < Probes::OTHER_LINE_COUNT; line++) {
+    const std::string text = failureOf(Probes::id(Probes::OTHER_LINE, line));
+    const std::string name = text.substr(0, text.find(' '));
+    TEST_ASSERT_NOT_NULL_MESSAGE(SimBench::busLine(name.c_str()), name.c_str());
+  }
 }
 
 void test_a_name_is_cut_to_its_buffer_and_ended() {
@@ -167,6 +187,7 @@ int main(int, char**) {
   RUN_TEST(test_every_probe_has_a_name_that_fits);
   RUN_TEST(test_the_expansion_interface_probes_say_what_the_clock_did);
   RUN_TEST(test_failures_are_said_as_what_is_wrong);
+  RUN_TEST(test_lines_are_named_as_everywhere_else);
   RUN_TEST(test_a_name_is_cut_to_its_buffer_and_ended);
   RUN_TEST(test_several_failures_are_the_first_and_a_count);
   RUN_TEST(test_parts_in_a_row_are_one_word);

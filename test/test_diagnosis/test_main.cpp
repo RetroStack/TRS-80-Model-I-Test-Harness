@@ -66,8 +66,13 @@ Dictionary small() {
           (uint8_t)(1 << (fails[fault][i] & 7));
     }
   }
-  const Dictionary dictionary = {
-      SMALL_PART_TABLE, SMALL_VALUES, smallProbes, SMALL_FIRST, SMALL_MEMBERS, SMALL_PARTS, 3};
+  const Dictionary dictionary = {pgm_get_far_address(SMALL_PART_TABLE),
+                                 SMALL_VALUES,
+                                 pgm_get_far_address(smallProbes),
+                                 pgm_get_far_address(SMALL_FIRST),
+                                 pgm_get_far_address(SMALL_MEMBERS),
+                                 SMALL_PARTS,
+                                 3};
   return dictionary;
 }
 
@@ -437,7 +442,13 @@ void test_faults_only_the_interface_check_sees_make_it_the_next_test() {
   }
   const uint16_t first[3] = {0, 1, 2};
   const FaultDictionary::Member members[2] = {{0, 3}, {0, 2}};
-  const Dictionary dictionary = {parts, SMALL_VALUES, probes, first, members, 1, 2};
+  const Dictionary dictionary = {pgm_get_far_address(parts),
+                                 SMALL_VALUES,
+                                 pgm_get_far_address(probes),
+                                 pgm_get_far_address(first),
+                                 pgm_get_far_address(members),
+                                 1,
+                                 2};
 
   Evidence evidence = nothingKnown();
   evidence.note(A, true);

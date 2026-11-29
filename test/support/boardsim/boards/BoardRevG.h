@@ -983,19 +983,7 @@ const BoardSim::ConnectorDef CONNECTORS[] = {
 };
 
 const BoardSim::BoardDef DEF = {
-    "Model I main board, Rev G",
-    NETS,
-    376,
-    PARTS,
-    230,
-    PINS,
-    908,
-    ELEMENTS,
-    207,
-    LINKS,
-    16,
-    CONNECTORS,
-    5,
+    NETS, 376, PARTS, 230, PINS, ELEMENTS, 207, LINKS, 16, CONNECTORS, 5,
 };
 
 }  // namespace BoardRevG

@@ -35,7 +35,7 @@ void verify(const FaultDictionary::Dictionary& dictionary, unsigned of, unsigned
   for (size_t index = which; index < count; index += of) {
     const BoardSim::FaultOutcome outcome = BoardSim::checkFault<Machine>(dictionary, index);
     Machine machine(false);
-    char board[16];
+    char board[48];  // describe() takes one size for all four
     char part[48];
     char value[48];
     char what[48];

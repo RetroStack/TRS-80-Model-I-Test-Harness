@@ -844,19 +844,7 @@ const BoardSim::ConnectorDef CONNECTORS[] = {
 };
 
 const BoardSim::BoardDef DEF = {
-    "Expansion Interface",
-    NETS,
-    338,
-    PARTS,
-    185,
-    PINS,
-    735,
-    ELEMENTS,
-    162,
-    LINKS,
-    11,
-    CONNECTORS,
-    10,
+    NETS, 338, PARTS, 185, PINS, ELEMENTS, 162, LINKS, 11, CONNECTORS, 10,
 };
 
 }  // namespace BoardEi

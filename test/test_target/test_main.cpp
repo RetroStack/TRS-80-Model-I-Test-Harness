@@ -33,10 +33,8 @@ struct AskingBus {
   uint8_t read(uint16_t address) {
     return bus.readMemory(address);
   }
-  void pull(uint8_t value) {  // as the firmware does it, see ProbeRun.h
-    bus.writeDataBus(value);
-    bus.configDataBus(true);
-    bus.configDataBus(false);
+  void pull(uint8_t value) {
+    bus.pull(value);
   }
   void pause(uint32_t ms) {
     if (clock >= 0) {

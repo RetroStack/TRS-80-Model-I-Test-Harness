@@ -130,13 +130,11 @@ const BoardSim::ConnectorDef CONNECTORS[] = {
 
 BoardSim::BoardDef definition(bool withRing) {
   const BoardSim::BoardDef def = {
-      "Test board",
       NETS,
       NET_COUNT,
       PARTS,
       PART_COUNT,
       PINS,
-      sizeof(PINS) / sizeof(PINS[0]),
       ELEMENTS,
       sizeof(ELEMENTS) / sizeof(ELEMENTS[0]) - (withRing ? 0 : 1),
       LINKS,
@@ -600,13 +598,11 @@ const BoardSim::ElementDef MEMORY_ELEMENTS[] = {
 };
 
 const BoardSim::BoardDef MEMORY_DEF = {
-    "Memory test board",
     MEMORY_NETS,
     MEMORY_NET_COUNT,
     MEMORY_PARTS,
     sizeof(MEMORY_PARTS) / sizeof(MEMORY_PARTS[0]),
     MEMORY_PINS,
-    sizeof(MEMORY_PINS) / sizeof(MEMORY_PINS[0]),
     MEMORY_ELEMENTS,
     sizeof(MEMORY_ELEMENTS) / sizeof(MEMORY_ELEMENTS[0]),
     nullptr,
@@ -883,13 +879,11 @@ const BoardSim::ElementDef TIME_ELEMENTS[] = {
 };
 
 const BoardSim::BoardDef TIME_DEF = {
-    "Time test board",
     TIME_NETS,
     TIME_NET_COUNT,
     TIME_PARTS,
     sizeof(TIME_PARTS) / sizeof(TIME_PARTS[0]),
     TIME_PINS,
-    sizeof(TIME_PINS) / sizeof(TIME_PINS[0]),
     TIME_ELEMENTS,
     sizeof(TIME_ELEMENTS) / sizeof(TIME_ELEMENTS[0]),
     nullptr,

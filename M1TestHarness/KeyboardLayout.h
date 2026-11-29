@@ -88,7 +88,7 @@ const uint8_t DRAWN_KEYS[] PROGMEM = {
     keyAt(1, 5), keyAt(5, 4), keyAt(5, 6), keyAt(5, 7), keyAt(7, 0),
     // the space bar
     keyAt(6, 7)};
-const uint8_t DRAWN_KEY_COUNT = 53;
+const uint8_t DRAWN_KEY_COUNT = 53;  // host tests only
 
 // One row of the drawing, top to bottom: which of DRAWN_KEYS it holds, and
 // how far it is set in from the left edge of the keyboard, in eighths of the

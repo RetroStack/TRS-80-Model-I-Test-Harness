@@ -62,6 +62,8 @@ struct Evidence {
   bool ran(uint8_t probe) const {
     return passed.has(probe) || failed.has(probe);
   }
+  // comesAndGoes() and clears(): host tests only. The firmware asks the
+  // same with masks of whole sets (judge() below, Ledger.cpp).
   bool comesAndGoes(uint8_t probe) const {
     return passed.has(probe) && failed.has(probe);
   }
@@ -106,6 +108,9 @@ enum class Verdict : uint8_t {
             // while that suspect stands
 };
 
+// The most classes a dictionary may have: Verdicts holds two bits for
+// each. The static_assert in Ledger.cpp guards the firmware's dictionaries;
+// judge() does not cut a larger one short, it would only judge it wrong.
 const uint16_t MAX_CLASSES = 512;
 
 // A verdict for every class of a dictionary.
@@ -152,8 +157,7 @@ inline uint8_t explainsOf(const FaultDictionary::Dictionary& dictionary, uint16_
 // low - it gives that one, and not every chip on the line.
 inline void judge(const FaultDictionary::Dictionary& dictionary, const Evidence& evidence,
                   Verdicts& out) {
-  const uint16_t classes =
-      dictionary.classCount < MAX_CLASSES ? dictionary.classCount : MAX_CLASSES;
+  const uint16_t classes = dictionary.classCount;
   for (uint16_t fault = 0; fault < classes; fault++) {
     Probes::Set fails;
     FaultDictionary::probesOf(dictionary, fault, fails);

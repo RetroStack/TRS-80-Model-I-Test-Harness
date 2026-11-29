@@ -22,6 +22,7 @@ import hashlib
 import os
 import re
 import shutil
+import importlib.util
 import subprocess
 import sys
 from pathlib import Path
@@ -54,8 +55,18 @@ def load_netlist(file_name):
     info = os.environ.get("TRS80_M1_INFO")
     if not info:
         fail("set TRS80_M1_INFO to the checkout of the TRS80_M1_Info reference")
-    sys.path.insert(0, str(Path(info) / "verify"))
-    from netlist import Netlist  # the reference's own parser
+    parser_path = Path(info) / "verify" / "netlist.py"
+    if not parser_path.is_file():
+        fail("no netlist parser at %s: is TRS80_M1_INFO the TRS80_M1_Info checkout?" % parser_path)
+    # The reference's own parser, loaded from that file: put first on
+    # sys.path, any module of its folder would shadow one of ours.
+    spec = importlib.util.spec_from_file_location("trs80_m1_info_netlist", str(parser_path))
+    module = importlib.util.module_from_spec(spec)
+    try:
+        spec.loader.exec_module(module)
+    except Exception as error:  # noqa: BLE001 - whatever it raises, say where
+        fail("the netlist parser at %s does not load: %s" % (parser_path, error))
+    Netlist = module.Netlist
 
     path = Path(info) / "netlists" / "exports" / file_name
     if not path.is_file():
@@ -353,12 +364,11 @@ class Model:
         w("};")
         w("")
         w("const BoardSim::BoardDef DEF = {")
-        w('    "%s",' % title)
-        counts = (len(self.net_names), len(self.refs), len(self.pins), len(self.elements),
-                  len(self.links), len(self.connectors))
-        for table, count in zip(("NETS", "PARTS", "PINS", "ELEMENTS", "LINKS", "CONNECTORS"),
-                                counts):
-            w("    %s, %d," % (table, count))
+        tables = (("NETS", len(self.net_names)), ("PARTS", len(self.refs)), ("PINS", None),
+                  ("ELEMENTS", len(self.elements)), ("LINKS", len(self.links)),
+                  ("CONNECTORS", len(self.connectors)))
+        for table, count in tables:
+            w("    %s," % table if count is None else "    %s, %d," % (table, count))
         w("};")
         w("")
         w("}  // namespace %s" % namespace)
@@ -367,12 +377,27 @@ class Model:
         return "\n".join(out) + "\n"
 
 
-def formatted(text):
-    """The text as clang-format lays it out, so the repository's format check
-    accepts the generated file. Needs the version scripts/check.sh names."""
+CLANG_FORMAT_VERSION = "19.1.7"  # as .github/workflows/build.yml installs
+
+
+def formatter():
+    """clang-format of the version the repository is formatted with, asked
+    before a netlist is read."""
     tool = os.environ.get("CLANG_FORMAT") or shutil.which("clang-format")
     if not tool:
-        fail("clang-format not found (set CLANG_FORMAT); the generated file must be formatted")
+        fail("clang-format %s wanted (pip install clang-format==%s, or set CLANG_FORMAT); "
+             "none found" % (CLANG_FORMAT_VERSION, CLANG_FORMAT_VERSION))
+    version = subprocess.run([tool, "--version"], capture_output=True, text=True).stdout.strip()
+    if CLANG_FORMAT_VERSION not in version.split():
+        fail("clang-format %s wanted (pip install clang-format==%s), found %s" %
+             (CLANG_FORMAT_VERSION, CLANG_FORMAT_VERSION, version or tool))
+    return tool
+
+
+def formatted(text):
+    """The text as clang-format lays it out, so the repository's format check
+    accepts the generated file."""
+    tool = formatter()
     result = subprocess.run([tool, "--assume-filename=%s" % (OUT_DIR / "Board.h")],
                             input=text, capture_output=True, text=True, cwd=str(REPO))
     if result.returncode != 0:
@@ -388,6 +413,7 @@ def main():
                         help="fail if a committed file differs from what would be written")
     args = parser.parse_args()
 
+    formatter()
     stale = []
     for key in args.boards:
         if key not in BOARDS:

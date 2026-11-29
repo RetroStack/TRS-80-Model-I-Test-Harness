@@ -150,6 +150,7 @@ class State {
     return (_dirty[row] & (1 << column)) != 0;
   }
 
+  // Host tests only.
   bool anyDirty() const {
     for (uint8_t row = 0; row < KeyboardLayout::ROWS; row++) {
       if (_dirty[row] != 0) {

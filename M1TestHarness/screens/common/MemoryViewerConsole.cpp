@@ -168,6 +168,10 @@ void MemoryViewerConsole::_showPage() {
   // console redraws a buffered display on every write, so printing character
   // by character would redraw it for every character.
   char text[MemoryViewer::HEX_TEXT_SIZE];
+  static_assert(MemoryViewer::HEX_TEXT_SIZE >= MemoryViewer::POSITION_TEXT_SIZE &&
+                    MemoryViewer::HEX_TEXT_SIZE >= MemoryViewer::ADDRESS_TEXT_SIZE &&
+                    MemoryViewer::HEX_TEXT_SIZE >= MemoryViewer::ASCII_TEXT_SIZE,
+                "every part of a line fits the one buffer");
 
   // Where this page is, and how far the region goes.
   setInk(*this, Ink::TEXT);

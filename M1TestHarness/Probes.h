@@ -22,6 +22,7 @@
 #include <stdint.h>
 
 #include "./FlashData.h"
+#include "./memory_map.h"
 
 namespace Probes {
 
@@ -56,8 +57,8 @@ enum OtherLine : uint8_t {
   TEST_NOT_HIGH,    // driven low by the harness, TEST* reads low
   WAIT_NOT_LOW,     // WAIT*, let go, is high
   INT_NOT_LOW,      // INT*, let go, is high (not so while an Expansion Interface asks)
-  INT_ACK_NOT_LOW,  // INTAK*, which the Model I drives at all times, is high
-  SYS_RES_NOT_LOW,  // SYSRES* is high with nobody at the RESET button
+  INT_ACK_NOT_LOW,  // INT_ACK*, which the Model I drives at all times, is high
+  SYS_RES_NOT_LOW,  // SYS_RES* is high with nobody at the RESET button
   OTHER_LINE_COUNT
 };
 
@@ -177,13 +178,13 @@ struct Findings {
 //       charge, and would go on reading 1.
 // ---------------------------------------------------------------------------
 
-const uint16_t VIDEO_RAM = 0x3C00;
+const uint16_t VIDEO_RAM = MemoryMap::VIDEO_RAM_START;
 const uint8_t VIDEO_ADDRESS_LINES = 10;
-const uint16_t DRAM = 0x4000;
+const uint16_t DRAM = MemoryMap::DRAM_START;
 const uint16_t DRAM_BANK_BYTES = 0x4000;
 const uint8_t DRAM_ADDRESS_LINES = 14;
 const uint8_t MODE_PORT = 0xFF;
-const uint16_t KEYBOARD_ALL_ROWS = 0x38FF;
+const uint16_t KEYBOARD_ALL_ROWS = MemoryMap::KEYBOARD_FIRST | 0xFF;
 
 // The data lines something drives at an address.
 template <typename Bus>

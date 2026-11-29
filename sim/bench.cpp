@@ -348,6 +348,15 @@ class Run {
       detail_ = "    " + why_ + "\n";
       return Verdict::FAIL;
     }
+    // A board model that gave up settling - gates in a loop that never come
+    // to rest - showed the firmware levels that mean nothing.
+    if (bench_->rig.board.unstable()) {
+      const std::string at = bench_->rig.board.unstableAt();
+      why_ = "the board model did not settle" + (at.empty() ? std::string() : " at " + at) +
+             ": what the firmware read from it means nothing";
+      detail_ = "    " + why_ + "\n";
+      return Verdict::FAIL;
+    }
     return Verdict::PASS;
   }
 

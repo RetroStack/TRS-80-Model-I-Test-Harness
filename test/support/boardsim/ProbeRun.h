@@ -48,14 +48,8 @@ struct ProbeBus {
   void out(uint8_t port, uint8_t value) {
     bus.writeIO(port, value);
   }
-  // As the firmware does it: the value driven for a moment, then let go
-  // with the pull-ups of its 1 bits. The model keeps no charge; what the
-  // moment of driving shows here is whether anything else drives the bus
-  // between two cycles, which counts as a contention.
   void pull(uint8_t value) {
-    bus.writeDataBus(value);
-    bus.configDataBus(true);
-    bus.configDataBus(false);
+    bus.pull(value);
   }
   SimBus& bus;
 };
@@ -72,9 +66,7 @@ struct EiIo {
     machine.bus.writeMemory(address, value);
   }
   void pull(uint8_t value) {
-    machine.bus.writeDataBus(value);
-    machine.bus.configDataBus(true);
-    machine.bus.configDataBus(false);
+    machine.bus.pull(value);
   }
   void pause(uint32_t ms) {
     machine.run(ms * 1000);
@@ -134,7 +126,7 @@ inline bool probeBusLines(
     return false;
   }
 
-  // INT* and WAIT* let go, as ControlLines::release() does; INTAK* is only
+  // INT* and WAIT* let go, as ControlLines::release() does; INT_ACK* is only
   // ever read.
   bus.configLine(BusLine::INT, false);
   bus.writeLine(BusLine::INT, plan.sharedPullUps);

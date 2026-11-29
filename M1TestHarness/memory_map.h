@@ -39,7 +39,7 @@ const uint32_t ADDRESS_SPACE = 0x10000UL;
 // Interface's I/O block, where a read has side effects.
 const uint8_t ROM_SOCKETS = 4;  // A, B, C and D
 const uint16_t ROM_START = 0x0000;
-const uint16_t ROM_ABC_END = 0x3000;
+const uint16_t ROM_ABC_END = 0x3000;  // host tests only
 const uint16_t ROM_END = 0x3400;
 
 // Video RAM: one byte for each of the 64 x 16 characters.

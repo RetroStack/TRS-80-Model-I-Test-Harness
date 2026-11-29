@@ -96,8 +96,13 @@ Three machines are computed: a Rev G with its keyboard, an Expansion Interface a
 cable, and the two together. With the check of every fault at the end, described below, that
 took about an hour on a busy 16-core machine, most of it for the machine of both boards.
 
-The tables carry a hash of what they are computed from; `scripts/check.sh` fails when a source
-has changed since. `test_fault_dictionary` checks that the tables hang together and hold a few
+Both generators need clang-format 19.1.7 - the version `scripts/check.sh` names - and refuse
+another, before anything has run. The tables carry a hash of what they are computed from (the
+`SOURCES` of the script: the probes, the board models, the tools); `scripts/check.sh` fails when
+a source has changed since, so a change to one of them - even to a comment - costs this run.
+The script names the machine and the probes when something does not add up, reports the faults
+with which the model does not settle (it does not leave them out), and writes the tables only to
+keep them when the check of every fault below has passed. `test_fault_dictionary` checks that the tables hang together and hold a few
 things the board model's own tests have established. `test_probes` runs the probes themselves.
 `test_two_boards` is about the table of both boards, and shows why it is a table of its own
 and not the other two side by side.

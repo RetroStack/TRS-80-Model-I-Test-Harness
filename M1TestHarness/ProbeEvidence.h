@@ -37,9 +37,9 @@ struct BusCheck {
   uint16_t controlHigh;  // by ControlLine
   uint16_t controlLow;
   bool intLow;        // INT* read low when let go
-  bool intAckLow;     // INTAK* read low
-  bool sysResLow;     // SYSRES* was low with nobody at the button
-  bool intAckJudged;  // false where nothing drives INTAK*: no main board
+  bool intAckLow;     // INT_ACK* read low
+  bool sysResLow;     // SYS_RES* was low with nobody at the button
+  bool intAckJudged;  // false where nothing drives INT_ACK*: no main board
 };
 
 // TEST* before the harness drives it: the first thing the bus check asks,
@@ -48,7 +48,7 @@ inline void ofTestAtRest(bool low, Probes::Findings& findings) {
   findings.note(Probes::id(Probes::OTHER_LINE, Probes::TEST_NOT_LOW), !low);
 }
 
-// The reset-button step: SYSRES* low from the start is a line held low,
+// The reset-button step: SYS_RES* low from the start is a line held low,
 // whatever else the step says about the button.
 inline void ofSysRes(bool low, Probes::Findings& findings) {
   findings.note(Probes::id(Probes::OTHER_LINE, Probes::SYS_RES_NOT_LOW), !low);

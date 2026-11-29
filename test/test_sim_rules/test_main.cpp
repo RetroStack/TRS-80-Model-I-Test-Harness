@@ -275,8 +275,7 @@ void test_the_address_and_data_lines_stand_in_bit_order(void) {
 }
 
 // The board models' map of the connector (SimBus.h, FaultList.h) says the
-// same. The models' fault list spells two lines as the netlists do, INTAK*
-// and SYSRES*, until the regeneration that renames them.
+// same, by the same names.
 void test_the_pin_table_agrees_with_the_board_models(void) {
   using BoardSim::BusLine;
   using BoardSim::SimBus;
@@ -300,11 +299,8 @@ void test_the_pin_table_agrees_with_the_board_models(void) {
   }
   for (uint8_t i = 0; i < SimBench::BUS_LINE_COUNT; i++) {
     const SimBench::BusLinePin& line = SimBench::BUS_LINES[i];
-    const char* model = BoardSim::connectorSignal(line.connectorPin);
-    const char* expected = strcmp(line.name, "INT_ACK*") == 0   ? "INTAK*"
-                           : strcmp(line.name, "SYS_RES*") == 0 ? "SYSRES*"
-                                                                : line.name;
-    TEST_ASSERT_EQUAL_STRING_MESSAGE(expected, model, line.name);
+    TEST_ASSERT_EQUAL_STRING_MESSAGE(line.name, BoardSim::connectorSignal(line.connectorPin),
+                                     line.name);
   }
 }
 

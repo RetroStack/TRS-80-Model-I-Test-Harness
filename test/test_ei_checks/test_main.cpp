@@ -128,6 +128,62 @@ struct SlowRiseIo {
 // INT* read at once after the read that lets it go has not risen yet, and
 // the check would say the interface never lets go. Read once it has had
 // time to rise, it has; the count of a second is the same.
+// The interface's clock latch as its netlist has it (docs/reference/
+// expansion-interface.md, "Latch semantics"): the strobe of a read of 37E0
+// holds the first flip-flop set, so a 40 Hz edge that falls during a read is
+// lost, and the end of the read clears what was pending. Time in
+// microseconds; a read takes two.
+struct LatchIo {
+  static const uint32_t READ_US = 2;
+  static const uint32_t PERIOD_US = 25000;
+  uint32_t now;
+  uint32_t nextEdge;
+  bool pending;
+
+  void advance(uint32_t until) {
+    while (nextEdge <= until) {
+      pending = true;
+      nextEdge += PERIOD_US;
+    }
+    now = until;
+  }
+  uint8_t read(uint16_t) {
+    advance(now);
+    const uint8_t value = pending ? EiChecks::CLOCK_BIT : 0;
+    while (nextEdge < now + READ_US) {
+      nextEdge += PERIOD_US;  // fell during the strobe: lost
+    }
+    now += READ_US;
+    pending = false;
+    return value;
+  }
+  void pull(uint8_t) {}
+  void pause(uint32_t ms) {
+    advance(now + ms * 1000);
+  }
+};
+
+// A clock that runs is seen to set its bit, wherever its edges fall. Asked by
+// reading 37E0 once a millisecond, an edge ten milliseconds in fell during
+// the tenth read and was lost, and the next came after the 30 ms: a healthy
+// clock failed, as the bench saw it fail once the firmware's timing moved.
+void test_a_clock_edge_during_a_read_does_not_fail_a_running_clock() {
+  for (uint32_t edge = 1; edge < LatchIo::PERIOD_US; edge += 7) {
+    LatchIo io = {0, edge, false};
+    TEST_ASSERT_TRUE_MESSAGE(EiChecks::setsAt(io, EiChecks::STATUS),
+                             "a running clock must be seen to set its bit");
+  }
+  // The edge that the polling read lost: during the tenth read.
+  LatchIo io = {0, 10 * 1000 + 9 * LatchIo::READ_US + 1, false};
+  TEST_ASSERT_TRUE(EiChecks::setsAt(io, EiChecks::STATUS));
+}
+
+// A clock that has stopped is not seen to set it.
+void test_a_stopped_clock_does_not_set_its_bit() {
+  LatchIo io = {0, 0xFFFFFFF0u, false};
+  TEST_ASSERT_FALSE(EiChecks::setsAt(io, EiChecks::STATUS));
+}
+
 void test_int_is_read_once_it_has_had_time_to_rise() {
   EiMachine soon;
   SlowRiseIo raw(soon);
@@ -402,6 +458,8 @@ void test_the_findings_are_the_probes_of_the_ledger() {
 
 int main(int, char**) {
   UNITY_BEGIN();
+  RUN_TEST(test_a_clock_edge_during_a_read_does_not_fail_a_running_clock);
+  RUN_TEST(test_a_stopped_clock_does_not_set_its_bit);
   RUN_TEST(test_int_is_read_once_it_has_had_time_to_rise);
   RUN_TEST(test_a_healthy_interface_passes_every_check_of_the_clock);
   RUN_TEST(test_the_checks_write_nothing_below_the_ram_and_fight_nobody);
