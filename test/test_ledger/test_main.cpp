@@ -161,6 +161,49 @@ void read(Told& told, const Diagnosis::Evidence& evidence, bool (*hasResult)(Tes
 
 }  // namespace
 
+// The log and the screen are told one judgement (Ledger::logThenRead): told
+// twice from it, two readers hear what one reader hears from readLedger -
+// the counts, the suspects in their order, the swap offered and what is
+// worth running next.
+void test_one_judgement_tells_the_log_and_the_screen_the_same_ledger() {
+  // A dead DRAM: one suspect and its swap. D7 held low beside it: the six
+  // on D7 and the DRAM, in the order of what they explain.
+  for (uint8_t held = 0; held < 2; held++) {
+    BoardSim::RevGMachine machine;
+    machine.board.faultPin(machine.part("Z19"), 14, BoardSim::PinFault::OPEN);
+    if (held != 0) {
+      machine.board.stickNet(machine.bus.netOfData(7), BoardSim::L0);
+    }
+    const Diagnosis::Evidence evidence = evidenceOf(machine);
+    Told alone;
+    read(alone, evidence, everyResult);
+    TEST_ASSERT_TRUE_MESSAGE(held != 0 ? alone.suspectCount >= 7 : alone.offered,
+                             "the case has the suspects, or the swap, it is chosen for");
+
+    Ledger::Judged judged;
+    Ledger::judgeLedger(REV_G, evidence, judged);
+    Told log;
+    Told page;
+    Ledger::tellLedger(log, REV_G, judged, evidence, noSwap(), 0, everyResult);
+    Ledger::tellLedger(page, REV_G, judged, evidence, noSwap(), 0, everyResult);
+    const Told* told[] = {&log, &page};
+    for (const Told* reader : told) {
+      TEST_ASSERT_EQUAL_STRING(alone.kinds, reader->kinds);
+      TEST_ASSERT_EQUAL_UINT8_ARRAY(alone.byState, reader->byState, sizeof(alone.byState));
+      TEST_ASSERT_EQUAL_UINT8(alone.suspectCount, reader->suspectCount);
+      for (uint8_t i = 0; i < alone.suspectCount; i++) {
+        TEST_ASSERT_EQUAL_STRING(alone.suspects[i], reader->suspects[i]);
+      }
+      TEST_ASSERT_EQUAL(alone.offered, reader->offered);
+      if (alone.offered) {
+        TEST_ASSERT_EQUAL_STRING(alone.offerPart, reader->offerPart);
+        TEST_ASSERT_EQUAL_STRING(alone.offerWith, reader->offerWith);
+      }
+      TEST_ASSERT_EQUAL(alone.nextTest, reader->nextTest);
+    }
+  }
+}
+
 // D7 held low leaves six suspects, each of which explains all five of its
 // failures; a dead DRAM beside it adds suspects that explain fewer. The six
 // come before the DRAM.
@@ -376,6 +419,7 @@ int main(int, char**) {
   RUN_TEST(test_a_swap_is_offered_only_when_no_test_is_left_or_it_has_run);
   RUN_TEST(test_a_failure_that_has_passed_as_well_comes_and_goes);
   RUN_TEST(test_the_reader_is_told_in_one_order);
+  RUN_TEST(test_one_judgement_tells_the_log_and_the_screen_the_same_ledger);
   RUN_TEST(test_without_a_table_only_the_failures_are_told);
   RUN_TEST(test_a_machine_off_then_on_is_not_one_where_nothing_answers);
   RUN_TEST(test_one_bad_cell_the_quick_probe_missed_is_a_failure);

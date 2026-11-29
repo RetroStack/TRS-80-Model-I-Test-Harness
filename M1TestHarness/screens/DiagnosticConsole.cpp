@@ -960,8 +960,13 @@ void DiagnosticConsole::_run() {
   setPagingMode(_launchedFromMenu || _overallOf(results) == TestOutcome::FAIL ? PAGING_WAIT_BUTTON
                                                                               : pagingAtEntry);
   _recordEvidence(results);
+  // The verdict before the pages - LED, menu mark and the RESULT line: a
+  // full page waits for a button, and they would wait with it. Nothing is
+  // logged while the results print, so the log's order is as it was.
+  const TestOutcome overall = _announceOverall(results);
   _printResults(results);
-  _finish(_printOverall(results));
+  _printOverall(results, overall);
+  _finish(overall);
 }
 
 // The lines found held, for the screens that would drive them (HeldLines.h).
@@ -1471,7 +1476,34 @@ TestOutcome DiagnosticConsole::_overallOf(const Results& results) const {
                  combine(results.testRelease, results.reset.outcome));
 }
 
-TestOutcome DiagnosticConsole::_printOverall(const Results& results) {
+// How many of the checks are inconclusive.
+uint8_t DiagnosticConsole::_inconclusiveCount(const Results& results) const {
+  return (uint8_t)((results.reset.outcome == TestOutcome::INCONCLUSIVE ? 1 : 0) +
+                   (results.control.outcome() == TestOutcome::INCONCLUSIVE ? 1 : 0) +
+                   (results.crosstalkOutcome() == TestOutcome::INCONCLUSIVE ? 1 : 0) +
+                   (results.testRelease == TestOutcome::INCONCLUSIVE ? 1 : 0));
+}
+
+// The verdict where it is kept and looked for: the LED, the menu's mark and
+// the one line a captured log is searched for.
+TestOutcome DiagnosticConsole::_announceOverall(const Results& results) {
+  const TestOutcome overall = _overallOf(results);
+  StatusLed::show(overall);
+  Globals.setLastOutcome(TestArea::BUS_CHECK, overall);
+  _failed = overall == TestOutcome::FAIL;
+  const uint8_t inconclusiveCount = _inconclusiveCount(results);
+  const __FlashStringHelper* format = F("Diag: RESULT %S inconclusive=%u");
+  if (overall == TestOutcome::PASS) {
+    Globals.logger.infoF(format, Text::outcomeWord(overall), inconclusiveCount);
+  } else if (overall == TestOutcome::INCONCLUSIVE) {
+    Globals.logger.warnF(format, Text::outcomeWord(overall), inconclusiveCount);
+  } else {
+    Globals.logger.errF(format, Text::outcomeWord(overall), inconclusiveCount);
+  }
+  return overall;
+}
+
+void DiagnosticConsole::_printOverall(const Results& results, TestOutcome overall) {
   println();
   setProgressValue(95);  // Final results processing
 
@@ -1485,16 +1517,7 @@ TestOutcome DiagnosticConsole::_printOverall(const Results& results) {
   // reads LOW, which is normal with an Expansion Interface and a fault without
   // one, or when INT_ACK* does; the experimental crosstalk check when it
   // finds a pair; and the release of TEST* when the line floats.
-  const TestOutcome controlOutcome = results.control.outcome();
-  const TestOutcome crosstalkOutcome = results.crosstalkOutcome();
-  const TestOutcome overall = _overallOf(results);
-  const uint8_t inconclusiveCount =
-      (uint8_t)((results.reset.outcome == TestOutcome::INCONCLUSIVE ? 1 : 0) +
-                (controlOutcome == TestOutcome::INCONCLUSIVE ? 1 : 0) +
-                (crosstalkOutcome == TestOutcome::INCONCLUSIVE ? 1 : 0) +
-                (results.testRelease == TestOutcome::INCONCLUSIVE ? 1 : 0));
-
-  StatusLed::show(overall);
+  const uint8_t inconclusiveCount = _inconclusiveCount(results);
 
   printVerdict(*this, F("OVERALL"), overall);
   if (overall == TestOutcome::PASS) {
@@ -1537,20 +1560,6 @@ TestOutcome DiagnosticConsole::_printOverall(const Results& results) {
     }
   }
   println();
-
-  Globals.setLastOutcome(TestArea::BUS_CHECK, overall);
-  _failed = overall == TestOutcome::FAIL;
-
-  // The one line a captured log is searched for.
-  const __FlashStringHelper* format = F("Diag: RESULT %S inconclusive=%u");
-  if (overall == TestOutcome::PASS) {
-    Globals.logger.infoF(format, Text::outcomeWord(overall), inconclusiveCount);
-  } else if (overall == TestOutcome::INCONCLUSIVE) {
-    Globals.logger.warnF(format, Text::outcomeWord(overall), inconclusiveCount);
-  } else {
-    Globals.logger.errF(format, Text::outcomeWord(overall), inconclusiveCount);
-  }
-  return overall;
 }
 
 // Where the run leads: back to the menu it was started from, or on to

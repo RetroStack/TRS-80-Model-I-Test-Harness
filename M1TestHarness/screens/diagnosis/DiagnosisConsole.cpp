@@ -22,8 +22,8 @@
 #include "../rom/ROMDetectionConsole.h"
 #include "../video/VRAMTestSuiteConsole.h"
 
-// Prints the ledger as it is read, and hands every call on to the reader
-// that writes the log: one pass over the evidence for both.
+// Prints the ledger as it is read. The log has had it before, from a reader
+// of its own (_executeOnce()).
 class DiagnosisConsole::Page : public Ledger::Reader {
  public:
   explicit Page(ConsoleScreen& console)
@@ -51,7 +51,6 @@ class DiagnosisConsole::Page : public Ledger::Reader {
   bool stayed;  // the swap that was made ended with the same failures
 
   void noTable() override {
-    _log.noTable();
     hasTable = false;
     setInk(_console, Ink::WARN);
     _console.print(F("No table of parts for "));
@@ -72,7 +71,6 @@ class DiagnosisConsole::Page : public Ledger::Reader {
   }
 
   void counts(const uint8_t* byState) override {
-    _log.counts(byState);
     // The bad news first, then how far the testing has got.
     _count(F("Suspect "), byState[(uint8_t)Diagnosis::PartState::SUSPECT], Ink::FAIL);
     _count(F("  Undecided "), byState[(uint8_t)Diagnosis::PartState::UNDECIDED], Ink::WARN);
@@ -89,21 +87,18 @@ class DiagnosisConsole::Page : public Ledger::Reader {
   }
 
   void nothingAnswers() override {
-    _log.nothingAnswers();
     setInk(_console, Ink::WARN);
     printWrapped(_console, F("Nothing answers. Is the Model I on, and the cable seated? If it "
                              "is, read on."));
   }
 
   void answeredSince() override {
-    _log.answeredSince();
     setInk(_console, Ink::WARN);
     printWrapped(_console, F("Everything failed once and has answered since: was the Model I "
                              "off, or the cable loose? LEFT, and run the tests again."));
   }
 
   void interfaceSilent() override {
-    _log.interfaceSilent();
     setInk(_console, Ink::WARN);
     printWrapped(_console, F("The Expansion Interface gives no sign of itself. Is it on the "
                              "cable, and has it power? It has a supply of its own. If it has, "
@@ -112,7 +107,6 @@ class DiagnosisConsole::Page : public Ledger::Reader {
 
   void swapPending(const char* from, const char* with, SwapCheck::Outcome outcome,
                    uint8_t area) override {
-    _log.swapPending(from, with, outcome, area);
     stayed = outcome == SwapCheck::Outcome::STAYED;
     setInk(_console, Ink::STEP);
     _console.print(F("SWAPPED "));
@@ -169,14 +163,12 @@ class DiagnosisConsole::Page : public Ledger::Reader {
   // the pages have been read.
   void swapOffer(const char* part, const char* with, const char* value, uint8_t partIndex,
                  uint8_t withIndex) override {
-    _log.swapOffer(part, with, value, partIndex, withIndex);
     offerFrom = partIndex;
     offerWith = withIndex;
     snprintf_P(offer, sizeof(offer), PSTR("%s with %s (%s)"), part, with, value);
   }
 
   void suspect(const char* part, const char* value, const char* explains, bool alone) override {
-    _log.suspect(part, value, explains, alone);
     if (_suspects++ == 0) {
       _console.println();
       setInk(_console, Ink::FAIL);
@@ -199,7 +191,6 @@ class DiagnosisConsole::Page : public Ledger::Reader {
   }
 
   void moreSuspects(uint8_t count) override {
-    _log.moreSuspects(count);
     setInk(_console, Ink::TEXT);
     _console.print(F("...and "));
     _console.print(count);
@@ -207,7 +198,6 @@ class DiagnosisConsole::Page : public Ledger::Reader {
   }
 
   void failure(const char* what, Ledger::Failure kind) override {
-    _log.failure(what, kind);
     if (_headed != (uint8_t)kind) {
       _headed = (uint8_t)kind;
       _console.println();
@@ -222,7 +212,6 @@ class DiagnosisConsole::Page : public Ledger::Reader {
   }
 
   void next(Diagnosis::Test test, uint16_t decides) override {
-    _log.next(test, decides);
     asked = test;
     if (_partial) {
       setInk(_console, Ink::TEXT);
@@ -245,7 +234,6 @@ class DiagnosisConsole::Page : public Ledger::Reader {
   }
 
   void stateBegin(Diagnosis::PartState state, uint8_t count) override {
-    _log.stateBegin(state, count);
     _console.println();
     setInk(_console, state == Diagnosis::PartState::TESTED_GOOD   ? Ink::PASS
                      : state == Diagnosis::PartState::NOT_REACHED ? Ink::TEXT
@@ -259,7 +247,6 @@ class DiagnosisConsole::Page : public Ledger::Reader {
   }
 
   void word(const char* text) override {
-    _log.word(text);
     // The console is the display's width less a pixel at each side, and its
     // text is 6 pixels to the character (Texts.cpp).
     const uint16_t columns = (uint16_t)((M1Shield.getScreenWidth() - 2) / 6);
@@ -277,7 +264,6 @@ class DiagnosisConsole::Page : public Ledger::Reader {
   }
 
   void stateEnd() override {
-    _log.stateEnd();
     if (_used != 0) {
       _console.println();
     }
@@ -292,7 +278,6 @@ class DiagnosisConsole::Page : public Ledger::Reader {
   }
 
   ConsoleScreen& _console;
-  Ledger::LogReader _log;
   uint8_t _suspects;
   bool _partial;    // a suspect was marked as explaining only part
   bool _more;       // a suspect's failures were the first and a count
@@ -434,10 +419,10 @@ void DiagnosisConsole::_executeOnce() {
     return;
   }
 
-  Ledger::logBegin();
+  // The log first, in one go, and then the screen: a full page waits for a
+  // button, and the ledger's lines would wait with it. Judged once for both.
   Page page(*this);
-  Ledger::read(page);
-  Ledger::logEnd();
+  Ledger::logThenRead(page);
 
   _offerFrom = page.offerFrom;
   _offerWith = page.offerWith;

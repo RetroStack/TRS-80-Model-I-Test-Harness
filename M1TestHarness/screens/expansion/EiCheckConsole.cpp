@@ -120,6 +120,18 @@ void EiCheckConsole::_executeOnce() {
   // The checks are read, not watched: a full page waits for a button.
   setPagingMode(PAGING_WAIT_BUTTON);
 
+  // The verdict first, on the LED and in the menu's mark: a full page of
+  // results waits for a button, and they would wait with it.
+  const bool clockPassed = EiChecks::passed(clock);
+  bool ramFailed = false;
+  for (uint8_t bank = 0; bank < EiChecks::BANKS; bank++) {
+    ramFailed = ramFailed || banks[bank].wrong != 0;
+  }
+  const bool failed = !clockPassed || ramFailed;
+  const TestOutcome outcome = !trusted ? TestOutcome::INCONCLUSIVE : outcomeOf(failed);
+  Globals.setLastOutcome(TestArea::EI_CHECK, outcome);
+  StatusLed::show(outcome);
+
   // The clock.
   const EiChecks::Rate rate = EiChecks::rateOf(clock.ticks);
   printVerdict(*this, F("Clock bit clears on a read  "), clock.clears);
@@ -142,7 +154,6 @@ void EiCheckConsole::_executeOnce() {
           : rate == EiChecks::Rate::ALWAYS ? F("INT* is held")
                                            : F("not 40"));
   // At the level of what the screen shows: a clock that fails is an error.
-  const bool clockPassed = EiChecks::passed(clock);
   const __FlashStringHelper* clockFormat =
       F("EI: clock clears=%u sets=%u mirror=%u kept=%u/%u intFollows=%u intReleased=%u ticks=%u");
   if (clockPassed) {
@@ -154,7 +165,6 @@ void EiCheckConsole::_executeOnce() {
   }
 
   // The RAM, bank by bank, with the chips of the bits that are wrong.
-  bool ramFailed = false;
   const RamBankInfo* names = DRAMTestSuiteConsole::banks() + EiChecks::FIRST_BANK;
   for (uint8_t bank = 0; bank < EiChecks::BANKS; bank++) {
     setInk(*this, Ink::TEXT);
@@ -189,7 +199,6 @@ void EiCheckConsole::_executeOnce() {
       Globals.logger.errF(F("EI: RAM %04X answers=%u wrongBits=%02X%s"), EiChecks::bankStart(bank),
                           banks[bank].answers, banks[bank].wrong, ics);
     }
-    ramFailed = ramFailed || banks[bank].wrong != 0;
     if (banks[bank].wrong == 0) {
       Globals.logger.infoF(F("EI: RAM %04X answers=%u wrongBits=%02X"), EiChecks::bankStart(bank),
                            banks[bank].answers, banks[bank].wrong);
@@ -212,11 +221,6 @@ void EiCheckConsole::_executeOnce() {
   } else {
     Globals.logger.warnF(F("EI: not kept for the ledger (ROM canary)"));
   }
-
-  const bool failed = !clockPassed || ramFailed;
-  const TestOutcome outcome = !trusted ? TestOutcome::INCONCLUSIVE : outcomeOf(failed);
-  Globals.setLastOutcome(TestArea::EI_CHECK, outcome);
-  StatusLed::show(outcome);
 
   println();
   setInk(*this, inkOf(outcome));

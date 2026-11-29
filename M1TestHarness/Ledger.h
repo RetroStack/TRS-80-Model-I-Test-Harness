@@ -23,14 +23,17 @@
 
 namespace Ledger {
 
-// read() goes through the ledger of the table of what is on the cable once
-// (LedgerRead.h): the Diagnosis screen is one reader, the serial log another.
+// read() judges the evidence on the table of what is on the cable and tells
+// one reader (LedgerRead.h).
 void read(Reader& reader);
 
+// The ledger into the serial log, from "Ledger: BEGIN" to "Ledger: END", and
+// then to `page`: judged once, so that the page is drawn as soon as the log
+// has it, and a page that waits for a button does not hold the log up.
+void logThenRead(Reader& page);
+
 // The reader that writes the ledger into the serial log, a line per call:
-// "Ledger: suspect Z19 4116 explains "DRAM 4000 bit 3" alone=1". Whoever
-// reads the ledger anyway hands each call on to one of these, between
-// logBegin() and logEnd(), and has the log written in the same pass.
+// "Ledger: suspect Z19 4116 explains "DRAM 4000 bit 3" alone=1".
 class LogReader : public Reader {
  public:
   void noTable() override;

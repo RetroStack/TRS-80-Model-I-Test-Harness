@@ -60,6 +60,26 @@ void read(Reader& reader) {
              Globals.getAreasRecorded(), hasResult);
 }
 
+void logThenRead(Reader& page) {
+  const Diagnosis::Evidence& evidence = Globals.getEvidence();
+  logBegin();
+  LogReader log;
+  FaultDictionary::Dictionary dictionary;
+  if (!tableFor(Globals.getTarget(), Globals.getBoardRevision(), dictionary)) {
+    tellWithoutTable(log, evidence);
+    logEnd();
+    tellWithoutTable(page, evidence);
+    return;
+  }
+  Judged judged;
+  judgeLedger(dictionary, evidence, judged);
+  tellLedger(log, dictionary, judged, evidence, Globals.getSwap(), Globals.getAreasRecorded(),
+             hasResult);
+  logEnd();
+  tellLedger(page, dictionary, judged, evidence, Globals.getSwap(), Globals.getAreasRecorded(),
+             hasResult);
+}
+
 // Tables, not switches: a switch that only returns addresses becomes a
 // table of its own, in RAM (Texts.cpp). By PartState; NOT_REACHED, and
 // anything beyond, is "OUT OF REACH".

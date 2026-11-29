@@ -3,8 +3,9 @@
 
 // The parts ledger, read: what the evidence the tests have recorded says
 // about each part of a table of parts, by the rules of Diagnosis.h, told to a
-// Reader in one pass. Ledger.cpp hands it what Globals holds; the host tests
-// in test/test_ledger hand it board models and a reader that keeps the calls.
+// Reader in one pass. judgeLedger() judges, tellLedger() tells a reader what
+// it found, and readLedger() does both for one reader. Ledger.cpp hands it what Globals holds; the
+// host tests in test/test_ledger hand it board models and a reader that keeps the calls.
 //
 // readLedger() tells the reader, in this order: how many parts are in which
 // state; whether the machine answers at all; a swap that is being judged, and one that is offered
@@ -111,35 +112,51 @@ inline void tellFailures(Reader& reader, const Probes::Set& set, Failure kind) {
 
 }  // namespace LedgerReading
 
-// The ledger of `table` - nullptr when the board has none, and then only the
-// failures follow - over `evidence`, told to `reader`. `swap` and
-// `areasRecorded` are those of Globals; `hasResult` says whether a test area
-// has a result from its last run: a swap is offered only once the test that
-// would decide has run.
-inline void readLedger(Reader& reader, const FaultDictionary::Dictionary* table,
-                       const Diagnosis::Evidence& evidence, const SwapCheck::Swap& swap,
-                       uint8_t areasRecorded, bool (*hasResult)(TestArea)) {
-  using namespace LedgerReading;
-  if (table == nullptr) {
-    reader.noTable();
-    tellFailures(reader, evidence.failed, Failure::WITHOUT_TABLE);
-    return;
-  }
-  const FaultDictionary::Dictionary& dictionary = *table;
-
+// What the evidence says of a table: the verdict on each fault and the state
+// of each part. Judging takes most of a second on the Mega, telling a reader
+// what it found a few milliseconds. Whoever has two readers judges once: the
+// log is told first, then the screen, whose page would otherwise stay blank
+// while the same evidence is judged again - and a button pressed then would
+// go unread. About 400 bytes, on the stack.
+struct Judged {
   Diagnosis::Verdicts verdicts;
-  Diagnosis::judge(dictionary, evidence, verdicts);
-
-  // The state of every part, once.
   uint8_t states[255];
-  uint8_t counts[(uint8_t)Diagnosis::PartState::COUNT] = {0};
+  uint8_t counts[(uint8_t)Diagnosis::PartState::COUNT];
+};
+
+inline void judgeLedger(const FaultDictionary::Dictionary& dictionary,
+                        const Diagnosis::Evidence& evidence, Judged& judged) {
+  Diagnosis::judge(dictionary, evidence, judged.verdicts);
+  for (uint8_t state = 0; state < (uint8_t)Diagnosis::PartState::COUNT; state++) {
+    judged.counts[state] = 0;
+  }
   for (uint8_t i = 0; i < dictionary.partCount; i++) {
     FaultDictionary::Part part;
     FaultDictionary::partAt(dictionary, i, part);
-    states[i] =
-        (uint8_t)Diagnosis::stateOf(part, Diagnosis::tallyOf(dictionary, verdicts, i), evidence);
-    counts[states[i]]++;
+    judged.states[i] = (uint8_t)Diagnosis::stateOf(
+        part, Diagnosis::tallyOf(dictionary, judged.verdicts, i), evidence);
+    judged.counts[judged.states[i]]++;
   }
+}
+
+// A board without a table of parts: only what failed.
+inline void tellWithoutTable(Reader& reader, const Diagnosis::Evidence& evidence) {
+  reader.noTable();
+  LedgerReading::tellFailures(reader, evidence.failed, Failure::WITHOUT_TABLE);
+}
+
+// The ledger of `dictionary`, as `judged` has it from `evidence`, told to
+// `reader`. `swap` and `areasRecorded` are those of Globals; `hasResult` says
+// whether a test area has a result from its last run: a swap is offered only
+// once the test that would decide has run.
+inline void tellLedger(Reader& reader, const FaultDictionary::Dictionary& dictionary,
+                       const Judged& judged, const Diagnosis::Evidence& evidence,
+                       const SwapCheck::Swap& swap, uint8_t areasRecorded,
+                       bool (*hasResult)(TestArea)) {
+  using namespace LedgerReading;
+  const Diagnosis::Verdicts& verdicts = judged.verdicts;
+  const uint8_t* states = judged.states;
+  const uint8_t* counts = judged.counts;
   reader.counts(counts);
   if (ProbeEvidence::nothingAnswers(evidence.passed, evidence.failed)) {
     reader.nothingAnswers();
@@ -264,6 +281,20 @@ inline void readLedger(Reader& reader, const FaultDictionary::Dictionary* table,
     }
     reader.stateEnd();
   }
+}
+
+// The ledger of `table` - nullptr when the board has none, and then only the
+// failures follow - over `evidence`, judged and told to `reader`.
+inline void readLedger(Reader& reader, const FaultDictionary::Dictionary* table,
+                       const Diagnosis::Evidence& evidence, const SwapCheck::Swap& swap,
+                       uint8_t areasRecorded, bool (*hasResult)(TestArea)) {
+  if (table == nullptr) {
+    tellWithoutTable(reader, evidence);
+    return;
+  }
+  Judged judged;
+  judgeLedger(*table, evidence, judged);
+  tellLedger(reader, *table, judged, evidence, swap, areasRecorded, hasResult);
 }
 
 }  // namespace Ledger
