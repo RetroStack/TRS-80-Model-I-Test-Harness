@@ -12,6 +12,11 @@ namespace {
 // How long the Revision A caution waits for the confirming second press.
 const unsigned long REV_A_CAUTION_MS = 3000;
 
+// A notification is 12 pixels to the character: 19 of them fit a 240-pixel
+// panel. The log line says it in full.
+const char REV_A_NOTICE[] PROGMEM = "Rev A: press again";
+static_assert(sizeof(REV_A_NOTICE) <= 20, "a notification fits a 240-pixel panel");
+
 }  // namespace
 
 BoardRevisionMenu::BoardRevisionMenu() : MenuScreen() {
@@ -61,7 +66,7 @@ Screen* BoardRevisionMenu::_getSelectedMenuItemScreen(int index) {
           F("Config: Rev A keeps driving RAS*, CAS* and MUX under TEST* - press again"));
       refreshMenu();
       if (!isSmallDisplay()) {
-        notifyF(F("Rev A drives RAS/CAS/MUX"), REV_A_CAUTION_MS);
+        notifyF((const __FlashStringHelper*)REV_A_NOTICE, REV_A_CAUTION_MS);
       }
       return nullptr;  // not leaving yet
     }

@@ -156,8 +156,9 @@ void TargetConsole::_ask() {
         printSign(*this, F("Memory at 4000 "), memory.low, F("answers"), F("is silent"));
       }
     } else {
-      setInk(*this, Ink::WARN);
-      println(busRefusedText());
+      printBusRefused(*this);
+      setInk(*this, Ink::PROMPT);
+      printWrapped(*this, F("Nothing asked: say what is there."));
     }
   }
 

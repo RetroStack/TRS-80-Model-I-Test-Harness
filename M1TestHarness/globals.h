@@ -227,5 +227,7 @@ void logSystemReport();
 // preserve the Model I's memory or its running program (docs/constraints.md,
 // section 18). Kept in one place so the wording cannot drift.
 const __FlashStringHelper* powerCycleNotice();
+// The same as a notification, 19 characters.
+const __FlashStringHelper* powerCycleShort();
 
 #endif  // GLOBALS_H

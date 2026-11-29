@@ -33,7 +33,7 @@ Two questions come before any of the tables:
 | "LOOKS LIKE: Model I" with nothing on the cable | On this harness a wire with nothing on it reads high, which is also how a main board with empty ROM sockets reads | Say "nothing" with UP and DOWN. Nothing is wrong |
 | "LOOKS LIKE: EI alone?" and it waits | Nothing of a Model I answers, and the interface's clock does, or its memory. With no Model I the bus check leaves out what a Model I has, so it asks first | Any button, if that is what is there. If a Model I is there too, it is off, or on and giving no sign of itself: say "Model I + EI" |
 | "LOOKS LIKE: EI outward?" | The cable is on the outward connector of an Expansion Interface, whose own buffers drive the bus there. Or it is on a Model I whose `RAS*` does not reach the cable: pin 1 of the edge connector | Switch off and move the cable to the Model I, or to the interface's own bus connector; on a Model I, clean its edge connector. Nothing takes the bus while this is the target |
-| "Bus not taken ... outward connector" on every test | Target is set to "EI outward" | Move the cable, then run Target again: once it hears `RAS*` it asks and proposes what is there |
+| "No bus: EI outward" on every test (in the log: "Bus: not taken ... outward connector") | Target is set to "EI outward" | Move the cable, then run Target again: once it hears `RAS*` it asks and proposes what is there |
 | Target: "Not asked: Target is EI outward and RAS* is still" | The cable has not moved, or the Model I behind it is off | Choose the target with UP and DOWN |
 
 ## Bus Check
@@ -107,7 +107,8 @@ Two questions come before any of the tables:
 | Video RAM: errors in bit 6 only, on a machine without the lower-case modification | Lowercase Mod is set to Yes; such a machine has no chip for bit 6 | Video, Lowercase Mod: No. Bit 6 then reads "n/a (not tested)" |
 | RESULT INCONCLUSIVE, "The ROM read differently than before" | The bus was not reliable in this run. The counts say nothing about the chips | Run it again. If it repeats, Bus Check |
 | A different result every run | Bus takeovers that go wrong | Run it several times. A fault that is real shows every time, in the same bit |
-| "Bus not available - skipped" | `TEST*` already reads LOW: the line is stuck, or something else holds it | Bus Check |
+| "Bus not available" | `TEST*` already reads LOW - the line is stuck, or something else holds it - or does not go LOW when driven | Bus Check says which |
+| "No bus: EI outward" | Target is set to "EI outward": the harness does not drive the bus there | Main menu > Target, once the cable is on the Model I's own connector |
 | "ERROR: DRAM size is not set" | Detection was skipped or found nothing, and no size was chosen | DRAM, DRAM Size, or run HW Detection |
 | RESULT ABORTED | MENU was held during the run | A stopped run has no verdict |
 

@@ -263,7 +263,7 @@ void SignalGenerator::_toggleTestSignal() {
     siggenPowerCycleNoticeShown = true;
     Globals.logger.warnF(F("SigGen: %S"), powerCycleNotice());
     if (!isSmallDisplay()) {
-      notifyF(powerCycleNotice());
+      notifyF(powerCycleShort());
     }
   }
 }

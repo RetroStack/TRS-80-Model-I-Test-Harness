@@ -97,17 +97,42 @@ const __FlashStringHelper* busUnreliableText() {
       "again; if it repeats, run Bus Check.");
 }
 
+const __FlashStringHelper* powerCycleShort() {
+  return F("Power-cycle Model I");
+}
+
 const __FlashStringHelper* powerCycleNotice() {
   return F("Power-cycle Model I after tests");
 }
 
+namespace {
+
+// A notification is 12 pixels to the character: 19 of them fit a 240-pixel
+// panel.
+const char BUS_REFUSED[] PROGMEM = "Bus not available";
+const char BUS_REFUSED_OUTWARD[] PROGMEM = "No bus: EI outward";
+static_assert(sizeof(BUS_REFUSED) <= 20 && sizeof(BUS_REFUSED_OUTWARD) <= 20,
+              "a refusal fits a notification");
+
+}  // namespace
+
 const __FlashStringHelper* busRefusedText() {
-  return F("Bus not available - skipped");
+  return (const __FlashStringHelper*)(Globals.getTarget() == Target::Kind::PASS_THROUGH
+                                          ? BUS_REFUSED_OUTWARD
+                                          : BUS_REFUSED);
+}
+
+void printBusRefused(ConsoleScreen& screen) {
+  setInk(screen, Ink::FAIL);
+  screen.println(busRefusedText());
+  setInk(screen, Ink::TEXT);
+  printWrapped(screen, Globals.getTarget() == Target::Kind::PASS_THROUGH
+                           ? F("Target is EI outward: move the cable, then run Target.")
+                           : F("TEST* reads LOW, or does not go LOW: Bus Check says which."));
 }
 
 void showBusRefused(ConsoleScreen& screen, const __FlashStringHelper* tag) {
-  setInk(screen, Ink::FAIL);
-  screen.println(busRefusedText());
+  printBusRefused(screen);
   Globals.logger.errF(F("%S: RESULT SKIPPED bus not available"), tag);
   StatusLed::off();
   setInk(screen, Ink::TEXT);

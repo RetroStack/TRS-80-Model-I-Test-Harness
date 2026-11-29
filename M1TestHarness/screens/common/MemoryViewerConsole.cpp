@@ -196,9 +196,7 @@ void MemoryViewerConsole::_showPage() {
       break;
   }
   if (!bus.acquire(who)) {
-    setInk(*this, Ink::FAIL);
-    println(busRefusedText());
-    setInk(*this, Ink::TEXT);
+    printBusRefused(*this);
     printWrapped(*this, Text::pressMenuForBack());
     return;
   }

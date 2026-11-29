@@ -14,7 +14,7 @@
 //
 //   BusScope bus;
 //   if (!bus.acquire(F("ROM detection"))) {
-//     println(busRefusedText());  // and do not touch the bus
+//     printBusRefused(*this);     // and do not touch the bus
 //     return;
 //   }
 //   ... use Model1 ...
@@ -54,8 +54,13 @@ void reportTestStaysHigh(const __FlashStringHelper* who);
 // the bus asks this first: BusScope below, and the two screens that drive
 // the pins themselves.
 bool busMustNotBeTaken(const __FlashStringHelper* who);
-// What a screen shows instead of a result when acquire() was refused.
+// What a screen shows instead of a result when acquire() was refused, by
+// the cause: the target is an interface's outward connector, or TEST* -
+// read LOW already, or not going LOW when driven. At most 19 characters: a
+// notification fits a 240-pixel panel.
 const __FlashStringHelper* busRefusedText();
+// The same on a console, with a line on what to do about it.
+void printBusRefused(ConsoleScreen& screen);
 // A run that could not take the bus ends with this: the refusal on the
 // screen, "<tag>: RESULT SKIPPED bus not available" in the log, the LED off
 // and the prompt to go back. A run without a verdict leaves none: the

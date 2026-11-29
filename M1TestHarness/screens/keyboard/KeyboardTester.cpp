@@ -22,6 +22,13 @@ constexpr uint16_t KEY_POLL_MS = 100;  // how often the key matrix is read
 // A reset of the progress has to be asked for twice within this time.
 constexpr uint16_t KEY_RESET_CONFIRM_MS = 3000;
 
+// Notifications: 12 pixels to the character, 19 of them fit a 240-pixel
+// panel. The log lines say them in full.
+const char KEYS_CLOSED_NOTICE[] PROGMEM = "Keys read closed";
+const char RESET_AGAIN_NOTICE[] PROGMEM = "RT again: reset";
+static_assert(sizeof(KEYS_CLOSED_NOTICE) <= 20 && sizeof(RESET_AGAIN_NOTICE) <= 20,
+              "a notification fits a 240-pixel panel");
+
 // What a key's cell looks like (RGB565): dark red until the key has been
 // pressed, dark green after, white for as long as it is held. Yellow: it was
 // already closed when the test began and has not opened since.
@@ -115,7 +122,7 @@ void KeyboardTester::_readKeysAtEntry() {
         F("Keyboard: every position reads closed - Model I off, or a bus or decode fault"));
   }
   if (!isSmallDisplay()) {
-    notifyF(F("Keys closed at entry"));
+    notifyF((const __FlashStringHelper*)KEYS_CLOSED_NOTICE);
   }
 }
 
@@ -583,7 +590,7 @@ void KeyboardTester::_askOrReset() {
     _resetAskedAt = now;
     Globals.logger.infoF(F("Keyboard: reset asked for, press again to reset"));
     if (!isSmallDisplay()) {
-      notifyF(F("RT again: reset progress"), KEY_RESET_CONFIRM_MS);
+      notifyF((const __FlashStringHelper*)RESET_AGAIN_NOTICE, KEY_RESET_CONFIRM_MS);
     }
     return;
   }

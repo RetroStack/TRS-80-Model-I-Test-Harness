@@ -46,10 +46,8 @@ void ROMDumpConsole::_executeOnce() {
 
   BusScope bus;
   if (!bus.acquire(F("ROM dump"))) {
-    setInk(*this, Ink::FAIL);
-    println(busRefusedText());
+    printBusRefused(*this);
     Globals.logger.errF(F("ROM: DUMP SKIPPED bus not available"));
-    setInk(*this, Ink::TEXT);
     println();
     printWrapped(*this, Text::pressMenuForBack());
     _showFooter(Hint::back());

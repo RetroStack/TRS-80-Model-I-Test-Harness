@@ -373,9 +373,7 @@ void HardwareDetectionConsole::_displayResults() {
   }
 
   if (!_probed) {
-    setInk(*this, Ink::FAIL);
-    println(busRefusedText());
-    setInk(*this, Ink::TEXT);
+    printBusRefused(*this);
     println(F("Nothing was probed. Settings kept."));
   } else {
     setInk(*this, Ink::TEXT);
