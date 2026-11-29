@@ -92,8 +92,14 @@ bool KeyboardTester::open() {
     Globals.keyboard.update();
     Globals.logger.infoF(F("Keyboard: START keys=%u"), KeyTest::State::keyCount());
     _readKeysAtEntry();
-  } else if (!isSmallDisplay()) {
-    notifyF(busRefusedText());
+  } else {
+    // No key is read: there is no progress to reset.
+    const __FlashStringHelper* buttons[] = {Hint::back(), F("UP/DN:View")};
+    setButtonItemsF(buttons, countOf(buttons));
+    _drawFooter();
+    if (!isSmallDisplay()) {
+      notifyF(busRefusedText());
+    }
   }
 
   // Force a full redraw when opening
@@ -346,6 +352,23 @@ void KeyboardTester::_drawStatusLines(int x, int y) {
   _statusX = (int16_t)x;
   _statusY = y + 8 <= bottom ? (int16_t)y : NO_STATUS_LINE;
   _shownTested = NOTHING_SHOWN;
+  if (!_bus.held()) {
+    // Without the bus no key is read, and "0 of 52 keys" would look like a
+    // keyboard on which no key works.
+    if (_statusY == NO_STATUS_LINE) {
+      return;
+    }
+    Adafruit_GFX& gfx = M1Shield.getGFX();
+    gfx.setTextSize(1);
+    gfx.setTextColor(Ink::device(Ink::FAIL));
+    gfx.setCursor(x, y);
+    gfx.print(busRefusedText());
+    if (y + KEY_STATUS_LINE + 8 <= bottom) {
+      gfx.setCursor(x, y + KEY_STATUS_LINE);
+      gfx.print(F("Keys are not read."));
+    }
+    return;
+  }
   _drawTestedCount();
 
   _shownClosedAtEntry = _keys.closedAtEntryCount();
@@ -558,8 +581,10 @@ Screen* KeyboardTester::actionTaken(ActionTaken action, int8_t offsetX, int8_t o
     return nullptr;  // a joystick held to one side switches the view once at a time
   }
 
-  if (action & RIGHT_ANY) {  // Reset the progress
-    _askOrReset();
+  if (action & RIGHT_ANY) {  // Reset the progress: there is none without the bus
+    if (_bus.held()) {
+      _askOrReset();
+    }
     return nullptr;
   }
 

@@ -36,6 +36,19 @@ wait    "Opening screen 'Main Menu'" 5000
 select  "HW Detection"
 expect  "Bus: not taken (hardware detection), the target is an interface's outward connector" 10000
 expect  "Detect: RESULT SKIPPED bus not available" 5000
+press   SELECT
+wait    "Opening screen 'Main Menu'" 5000
+
+# Without the bus the keyboard test reads no key, says so where the count
+# goes, and offers no reset of a progress it cannot make.
+select  "Keyboard"
+expect  "Bus: not taken (keyboard test), the target is an interface's outward connector" 10000
+refuse  "Keyboard: START"
+press   RIGHT
+refuse  "Keyboard: reset asked for"
+press   MENU
+wait    "Opening screen 'Main Menu'" 5000
+refuse  "Keyboard: no key pressed"
 
 rules   clean
 fights  none but INT* 100us
