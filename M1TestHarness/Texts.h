@@ -57,6 +57,10 @@ const __FlashStringHelper* outcomeWord(TestOutcome outcome);
 void printWrapped(ConsoleScreen& console, const __FlashStringHelper* text, uint8_t indent = 0);
 // The same for a text in RAM: a sentence with a number in it.
 void printWrappedRam(ConsoleScreen& console, const char* text, uint8_t indent = 0);
+// Lines `first` to `first + count - 1` of a text as printWrapped() breaks it,
+// for a panel that shows a few at a time; how many lines the whole text takes.
+uint8_t printWrappedLines(ConsoleScreen& console, const __FlashStringHelper* text, uint8_t first,
+                          uint8_t count);
 // The console's columns on this display (ConsoleFit.h).
 uint8_t consoleColumns();
 

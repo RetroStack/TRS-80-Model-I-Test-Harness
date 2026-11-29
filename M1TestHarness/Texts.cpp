@@ -66,15 +66,17 @@ uint8_t consoleColumns() {
 
 namespace {
 
+// At most `limit` lines.
 template <typename Read>
-void printWrappedOf(ConsoleScreen& console, const char* at, uint8_t indent, Read read) {
+void printWrappedOf(ConsoleScreen& console, const char* at, uint8_t indent, Read read,
+                    uint8_t limit = 0xFF) {
   uint8_t columns = consoleColumns();
   if (indent >= columns) {
     indent = 0;  // no room to indent on this display
   }
   columns = (uint8_t)(columns - indent);
 
-  while (read(at) != 0) {
+  for (; read(at) != 0 && limit != 0; limit--) {
     const TextWrap::Line line = TextWrap::firstLineOf(at, columns, read);
 
     // A line goes to the console in one piece: it draws a piece faster than
@@ -99,6 +101,15 @@ void printWrapped(ConsoleScreen& console, const __FlashStringHelper* text, uint8
 
 void printWrappedRam(ConsoleScreen& console, const char* text, uint8_t indent) {
   printWrappedOf(console, text, indent, TextWrap::ramChar);
+}
+
+uint8_t printWrappedLines(ConsoleScreen& console, const __FlashStringHelper* text, uint8_t first,
+                          uint8_t count) {
+  const char* at = (const char*)text;
+  const uint8_t columns = consoleColumns();
+  printWrappedOf(console, at + TextWrap::offsetOfLineOf(at, columns, first, TextWrap::flashChar), 0,
+                 TextWrap::flashChar, count);
+  return TextWrap::lineCountOf(at, columns, TextWrap::flashChar);
 }
 
 namespace {

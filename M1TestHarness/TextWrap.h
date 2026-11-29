@@ -87,6 +87,27 @@ inline Line firstLineOf(const char* text, uint8_t columns, Read read) {
   return line;
 }
 
+// How many lines `text` takes on a display `columns` characters wide.
+template <typename Read>
+inline uint8_t lineCountOf(const char* text, uint8_t columns, Read read) {
+  uint8_t lines = 0;
+  for (uint16_t at = 0; read(text + at) != '\0'; lines++) {
+    at = (uint16_t)(at + firstLineOf(text + at, columns, read).next);
+  }
+  return lines;
+}
+
+// Where line `line` of `text` begins, counted from 0: the end of the text
+// when it has fewer lines.
+template <typename Read>
+inline uint16_t offsetOfLineOf(const char* text, uint8_t columns, uint8_t line, Read read) {
+  uint16_t at = 0;
+  for (uint8_t i = 0; i < line && read(text + at) != '\0'; i++) {
+    at = (uint16_t)(at + firstLineOf(text + at, columns, read).next);
+  }
+  return at;
+}
+
 inline char flashChar(const char* at) {
   return (char)pgm_read_byte(at);
 }

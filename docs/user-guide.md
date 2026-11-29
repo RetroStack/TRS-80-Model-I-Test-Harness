@@ -655,7 +655,10 @@ The chips are named as in the DRAM tests: bit 0 to 7 are `Z16` down to `Z9` at `
   and is counted once seen; the LED goes through red, green, blue, yellow, magenta, cyan and
   white. MENU is one of the buttons under test: press it twice to leave. Use it when you
   doubt the harness rather than the Model I.
-- **Help** - eight pages of this guide's essentials on the device.
+- **Help** - eight pages of this guide's essentials on the device. UP and DOWN turn them. On a
+  panel 128 pixels high or lower a page comes a screenful at a time, with the page in the
+  title: UP and DOWN move a screenful, and on to the next page or back to the top of the one
+  before.
 
 ## The serial log
 

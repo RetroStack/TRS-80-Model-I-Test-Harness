@@ -96,6 +96,8 @@ constexpr uint8_t HELP_PAGE_COUNT = sizeof(HELP_PAGES) / sizeof(HELP_PAGES[0]);
 HelpConsole::HelpConsole() : ConsoleScreen() {
   setTitleF(F("Help"));
   _page = 0;
+  _part = 0;
+  _lines = 0;
 
   const __FlashStringHelper* buttons[] = {Hint::back(), F("UP:Prev"), F("DN:Next")};
   setButtonItemsF(buttons, countOf(buttons));
@@ -111,6 +113,30 @@ void HelpConsole::_executeOnce() {
 void HelpConsole::_showPage() {
   // Not cls(): after a page filled exactly it would wait for a button first.
   Paging::newPage(*this);
+  const __FlashStringHelper* text =
+      (const __FlashStringHelper*)pgm_read_ptr(&HELP_PAGES[_page].text);
+
+  if (isSmallDisplay()) {
+    // The page in the title, set when it is drawn: a title is copied to the
+    // heap. Then the page's name, a screenful of it, and the buttons, which
+    // have no footer here - on the last row, without a line break after it
+    // that would make the console page.
+    char title[9];  // from flash: an initialised array would be kept in RAM
+    strcpy_P(title, PSTR("Help 1/8"));
+    title[5] = (char)('1' + _page);
+    title[7] = (char)('0' + HELP_PAGE_COUNT);
+    setTitle(title);
+    _drawHeader();
+    setInk(*this, Ink::STEP);
+    println((const __FlashStringHelper*)HELP_PAGES[_page].title);
+    setInk(*this, Ink::TEXT);
+    const uint8_t lines = _linesPerPart();
+    _lines = printWrappedLines(*this, text, (uint8_t)(_part * lines), lines);
+    setInk(*this, Ink::PROMPT);
+    print(F("UP/DN:page M:back"));
+    M1Shield.display();
+    return;
+  }
 
   // "2/8 Start-up"
   setInk(*this, Ink::STEP);
@@ -121,7 +147,13 @@ void HelpConsole::_showPage() {
   println((const __FlashStringHelper*)HELP_PAGES[_page].title);
 
   setInk(*this, Ink::TEXT);
-  printWrapped(*this, (const __FlashStringHelper*)pgm_read_ptr(&HELP_PAGES[_page].text));
+  printWrapped(*this, text);
+}
+
+// The rows of text size 1 less the page's name and the buttons' line.
+uint8_t HelpConsole::_linesPerPart() {
+  const uint8_t rows = (uint8_t)(_getContentHeight() / 8);
+  return rows > 3 ? (uint8_t)(rows - 2) : 1;
 }
 
 Screen* HelpConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
@@ -132,11 +164,28 @@ Screen* HelpConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offs
     return nullptr;  // a joystick held to one side steps once per interval
   }
 
-  if ((action & UP_ANY) && _page > 0) {
-    _page--;
+  // On the small panels a screenful first, then the page: the page before
+  // from its top.
+  const bool small = isSmallDisplay();
+  if (action & UP_ANY) {
+    if (small && _part > 0) {
+      _part--;
+    } else if (_page > 0) {
+      _page--;
+      _part = 0;
+    } else {
+      return nullptr;
+    }
     _showPage();
-  } else if ((action & DOWN_ANY) && _page + 1 < HELP_PAGE_COUNT) {
-    _page++;
+  } else if (action & DOWN_ANY) {
+    if (small && (uint16_t)(_part + 1) * _linesPerPart() < _lines) {
+      _part++;
+    } else if (_page + 1 < HELP_PAGE_COUNT) {
+      _page++;
+      _part = 0;
+    } else {
+      return nullptr;
+    }
     _showPage();
   }
   return nullptr;

@@ -126,6 +126,22 @@ void test_several_spaces_do_not_make_empty_lines() {
   TEST_ASSERT_EQUAL_STRING("ab|cd", wrapped("ab   cd", 3));
 }
 
+// A text a screenful at a time (Help on the small panels): how many lines it
+// takes, and where each begins. Past its end, its end.
+void test_a_text_is_counted_and_entered_by_its_lines() {
+  const char* text = "aaa bbb ccc\nddd";
+  TEST_ASSERT_EQUAL_STRING("aaa bbb|ccc|ddd", wrapped(text, 7));
+  TEST_ASSERT_EQUAL_UINT8(3, TextWrap::lineCountOf(text, 7, TextWrap::ramChar));
+  TEST_ASSERT_EQUAL_UINT16(0, TextWrap::offsetOfLineOf(text, 7, 0, TextWrap::ramChar));
+  TEST_ASSERT_EQUAL_UINT16(8, TextWrap::offsetOfLineOf(text, 7, 1, TextWrap::ramChar));
+  TEST_ASSERT_EQUAL_UINT16(12, TextWrap::offsetOfLineOf(text, 7, 2, TextWrap::ramChar));
+  TEST_ASSERT_EQUAL_UINT16(15, TextWrap::offsetOfLineOf(text, 7, 3, TextWrap::ramChar));
+  TEST_ASSERT_EQUAL_UINT16(15, TextWrap::offsetOfLineOf(text, 7, 9, TextWrap::ramChar));
+  // On a wider display the same text takes fewer lines.
+  TEST_ASSERT_EQUAL_UINT8(2, TextWrap::lineCountOf(text, 21, TextWrap::ramChar));
+  TEST_ASSERT_EQUAL_UINT8(0, TextWrap::lineCountOf("", 21, TextWrap::ramChar));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_a_text_that_fits_is_one_line);
@@ -136,5 +152,6 @@ int main(int, char**) {
   RUN_TEST(test_a_text_in_ram_breaks_as_in_flash);
   RUN_TEST(test_a_line_break_in_the_text_is_kept);
   RUN_TEST(test_several_spaces_do_not_make_empty_lines);
+  RUN_TEST(test_a_text_is_counted_and_entered_by_its_lines);
   return UNITY_END();
 }
