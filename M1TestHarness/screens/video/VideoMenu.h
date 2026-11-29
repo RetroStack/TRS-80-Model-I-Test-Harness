@@ -4,6 +4,7 @@
 #include <MenuScreen.h>
 
 #include "../../HeldLineGate.h"
+#include "../../RefusedRow.h"
 
 // The Video menu: the screen mirror, the video RAM viewer and tests, the
 // test screens, and three settings.
@@ -23,6 +24,7 @@ class VideoMenu : public MenuScreen {
   const __FlashStringHelper* _getMenuItemConfigValueF(uint8_t index) override;
 
  private:
+  RefusedRow _refused;
   // The character mode as port 0xFF last read. It is read when the menu
   // opens and after a toggle, and shown from here in between: reading it
   // takes the bus. The other two settings are kept in Globals.

@@ -3,6 +3,8 @@
 
 #include <MenuScreen.h>
 
+#include "../../RefusedRow.h"
+
 // The Cassette menu: the cassette tests, the song player, and a row that
 // switches the motor relay.
 //
@@ -25,6 +27,7 @@ class CassetteMenu : public MenuScreen {
 
  private:
   bool _remoteActive;
+  RefusedRow _refused;
 
   void _toggleRemote();
 

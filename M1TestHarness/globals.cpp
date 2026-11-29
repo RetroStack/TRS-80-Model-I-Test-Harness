@@ -122,6 +122,10 @@ const __FlashStringHelper* busRefusedText() {
                                           : BUS_REFUSED);
 }
 
+const __FlashStringHelper* busRefusedRowValue() {
+  return F("No bus");
+}
+
 void printBusRefused(ConsoleScreen& screen) {
   setInk(screen, Ink::FAIL);
   screen.println(busRefusedText());

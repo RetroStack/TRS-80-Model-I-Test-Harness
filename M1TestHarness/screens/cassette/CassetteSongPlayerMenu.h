@@ -3,6 +3,8 @@
 
 #include <MenuScreen.h>
 
+#include "../../RefusedRow.h"
+
 // Plays one of the songs of CassetteSongData.h on the cassette output: one
 // menu item per song. A song shows its progress and stops when MENU is held.
 // The harness holds the Model I's bus for as long as a song plays, without
@@ -13,8 +15,11 @@ class CassetteSongPlayerMenu : public MenuScreen {
 
  protected:
   Screen* _getSelectedMenuItemScreen(int index) override;
+  const __FlashStringHelper* _getMenuItemConfigValueF(uint8_t index) override;
 
  private:
+  RefusedRow _refused;
+
   void _playSong(int songIndex);
   void _showFooter(bool playing);
 };

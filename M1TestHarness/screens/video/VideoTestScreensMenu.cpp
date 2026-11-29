@@ -57,6 +57,10 @@ VideoTestScreensMenu::VideoTestScreensMenu() : MenuScreen() {
 }
 
 Screen* VideoTestScreensMenu::_getSelectedMenuItemScreen(int index) {
+  if (_refused.any()) {
+    _refused.clear();  // any press: the rows show their marks again
+    refreshMenu();
+  }
   if (index == ITEM_BACK) {
     return makeScreen<VideoMenu>();
   }
@@ -99,6 +103,8 @@ Screen* VideoTestScreensMenu::_getSelectedMenuItemScreen(int index) {
   // Briefly activate test signal for video operations
   BusScope bus;
   if (!bus.acquire(F("video test screen"))) {
+    _refused.mark((uint8_t)index);
+    refreshMenu();
     if (!isSmallDisplay()) {
       notifyF(busRefusedText());
     }
@@ -162,6 +168,9 @@ Screen* VideoTestScreensMenu::_getSelectedMenuItemScreen(int index) {
 }
 
 const __FlashStringHelper* VideoTestScreensMenu::_getMenuItemConfigValueF(uint8_t index) {
+  if (_refused.is(index)) {
+    return busRefusedRowValue();
+  }
   if (index == _currentTestScreen) {
     return F("<");  // the pattern on the Model I's screen now
   }

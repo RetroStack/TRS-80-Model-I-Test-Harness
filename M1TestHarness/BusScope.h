@@ -61,6 +61,8 @@ bool busMustNotBeTaken(const __FlashStringHelper* who);
 const __FlashStringHelper* busRefusedText();
 // The same on a console, with a line on what to do about it.
 void printBusRefused(ConsoleScreen& screen);
+// The same as a menu row's value (RefusedRow.h): "No bus".
+const __FlashStringHelper* busRefusedRowValue();
 // A run that could not take the bus ends with this: the refusal on the
 // screen, "<tag>: RESULT SKIPPED bus not available" in the log, the LED off
 // and the prompt to go back. A run without a verdict leaves none: the

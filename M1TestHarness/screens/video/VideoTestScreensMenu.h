@@ -3,6 +3,8 @@
 
 #include <MenuScreen.h>
 
+#include "../../RefusedRow.h"
+
 // Test screens for the Model I's monitor: each row fills the video RAM with
 // a pattern and says what the monitor should show. The operator compares.
 // This is the one way to check the character generator and the video output,
@@ -30,6 +32,7 @@ class VideoTestScreensMenu : public MenuScreen {
   const __FlashStringHelper* _getMenuItemConfigValueF(uint8_t index) override;
 
  private:
+  RefusedRow _refused;
   static const int NO_TEST_SCREEN = -1;
   int _currentTestScreen;  // the pattern on the Model I's screen, or NO_TEST_SCREEN
 

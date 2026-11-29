@@ -57,6 +57,8 @@ void CassetteSongPlayerMenu::_playSong(int songIndex) {
 
   BusScope bus;
   if (!bus.acquire(F("song player"))) {
+    _refused.mark((uint8_t)songIndex);
+    refreshMenu();
     if (!isSmallDisplay()) {
       notifyF(busRefusedText());
     }
@@ -140,8 +142,16 @@ Screen* CassetteSongPlayerMenu::_getSelectedMenuItemScreen(int index) {
   if (index == -1) {  // MENU
     return makeScreen<CassetteMenu>();
   }
+  if (_refused.any()) {
+    _refused.clear();  // any press: the row shows its name alone again
+    refreshMenu();
+  }
 
   // Item n is song n; anything else is not a song and is ignored.
   _playSong(index);
   return nullptr;
+}
+
+const __FlashStringHelper* CassetteSongPlayerMenu::_getMenuItemConfigValueF(uint8_t index) {
+  return _refused.is(index) ? busRefusedRowValue() : nullptr;
 }

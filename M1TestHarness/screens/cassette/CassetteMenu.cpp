@@ -45,6 +45,10 @@ void CassetteMenu::close() {
 }
 
 Screen* CassetteMenu::_getSelectedMenuItemScreen(int index) {
+  if (_refused.any()) {
+    _refused.clear();  // any press: the row shows its setting again
+    refreshMenu();
+  }
   if (index >= 0) {
     Globals.setMenuItem(MenuId::CASSETTE, (uint8_t)index);  // to come back to this row
   }
@@ -71,6 +75,9 @@ Screen* CassetteMenu::_getSelectedMenuItemScreen(int index) {
 }
 
 const __FlashStringHelper* CassetteMenu::_getMenuItemConfigValueF(uint8_t index) {
+  if (_refused.is(index)) {
+    return busRefusedRowValue();
+  }
   switch (index) {
     case ITEM_TEST_SUITE:
       // Why the row cannot be selected: experimental, see
@@ -87,6 +94,8 @@ void CassetteMenu::_toggleRemote() {
   // Briefly activate test signal for cassette operations
   BusScope bus;
   if (!bus.acquire(F("motor relay"))) {
+    _refused.mark(ITEM_REMOTE_CONTROL);
+    refreshMenu();
     if (!isSmallDisplay()) {
       notifyF(busRefusedText());
     }

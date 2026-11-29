@@ -49,6 +49,10 @@ bool VideoMenu::open() {
 }
 
 Screen* VideoMenu::_getSelectedMenuItemScreen(int index) {
+  if (_refused.any()) {
+    _refused.clear();  // any press: the row shows its setting again
+    refreshMenu();
+  }
   if (index >= 0) {
     Globals.setMenuItem(MenuId::VIDEO, (uint8_t)index);  // to come back to this row
   }
@@ -96,6 +100,9 @@ const __FlashStringHelper* VideoMenu::_getMenuItemConfigValueF(uint8_t index) {
   if (asking != nullptr) {
     return asking;
   }
+  if (_refused.is(index)) {
+    return busRefusedRowValue();
+  }
   switch (index) {
     case ITEM_VRAM_TEST_SUITE:  // the result of the last run
       return Globals.getLastOutcomeMark(TestArea::VRAM);
@@ -121,6 +128,8 @@ void VideoMenu::_toggleCharacterMode() {
   // Briefly activate test signal for video operations
   BusScope bus;
   if (!bus.acquire(F("character mode"))) {
+    _refused.mark(ITEM_CHARACTER_MODE);
+    refreshMenu();
     if (!isSmallDisplay()) {
       notifyF(busRefusedText());
     }
@@ -166,6 +175,8 @@ void VideoMenu::_toggleCharacterGen() {
   // Briefly activate test signal for video operations
   BusScope bus;
   if (!bus.acquire(F("character generator"))) {
+    _refused.mark(ITEM_CHARACTER_GEN);
+    refreshMenu();
     if (!isSmallDisplay()) {
       notifyF(busRefusedText());
     }
