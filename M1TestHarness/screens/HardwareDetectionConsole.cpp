@@ -86,9 +86,14 @@ void HardwareDetectionConsole::_executeOnce() {
       // The results are read, not watched: a full page waits for a button.
       setPagingMode(PAGING_WAIT_BUTTON);
     }
-    Globals.logger.infoF(F("Detect: ROM %S, character mode %u"),
-                         _romType != nullptr ? _romType : F("not recognised"),
-                         (unsigned int)(_is64Characters ? 64 : 32));
+    // A set that is not recognised is shown as a warning, and logged as one.
+    if (_romType != nullptr) {
+      Globals.logger.infoF(F("Detect: ROM %S, character mode %u"), _romType,
+                           (unsigned int)(_is64Characters ? 64 : 32));
+    } else {
+      Globals.logger.warnF(F("Detect: ROM %S, character mode %u"), F("not recognised"),
+                           (unsigned int)(_is64Characters ? 64 : 32));
+    }
   }
 
   _displayResults();

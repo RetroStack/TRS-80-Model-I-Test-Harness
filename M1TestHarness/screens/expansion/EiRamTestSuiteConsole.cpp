@@ -50,7 +50,12 @@ void EiRamTestSuiteConsole::_executeOnce() {
     println(answers[bank] ? F(": memory answers") : F(": nothing answers"));
     setInk(*this, Ink::TEXT);
   }
-  Globals.logger.infoF(F("EI RAM: memory answers at 8000=%u C000=%u"), answers[0], answers[1]);
+  // A bank that does not answer is shown as a warning, and logged as one.
+  if (answers[0] && answers[1]) {
+    Globals.logger.infoF(F("EI RAM: memory answers at 8000=%u C000=%u"), answers[0], answers[1]);
+  } else {
+    Globals.logger.warnF(F("EI RAM: memory answers at 8000=%u C000=%u"), answers[0], answers[1]);
+  }
 
   // The banks that answer; where neither does, both.
   const bool both = answers[0] == answers[1];

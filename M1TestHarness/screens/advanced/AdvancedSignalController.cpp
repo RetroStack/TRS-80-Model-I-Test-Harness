@@ -269,7 +269,7 @@ void AdvancedSignalController::setTestSignalActive(bool active) {
   Model1LowLevel::writeTEST(LOW);
   _configureSignalDirections();
   StatusLed::working();  // the harness holds the bus, without DRAM refresh
-  Globals.logger.infoF(F("SigGen: TEST* = LOW, bus taken"));
+  Globals.logger.infoF(F("SigGen: TEST* = LOW, bus taken, all lines float"));
 }
 
 SignalRules::SignalHazard AdvancedSignalController::hazardOfNextDataPress() const {

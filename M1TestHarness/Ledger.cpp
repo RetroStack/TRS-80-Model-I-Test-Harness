@@ -178,8 +178,11 @@ void LogReader::swapPending(const char* from, const char* with, SwapCheck::Outco
   if (outcome == SwapCheck::Outcome::WAITING) {
     Globals.logger.infoF(F("Ledger: swapped %s and %s: waiting, run again %S"), from, with,
                          areaName((TestArea)runAgain));
+  } else if (outcome == SwapCheck::Outcome::FOLLOWED) {
+    // The line that convicts a chip.
+    Globals.logger.errF(F("Ledger: swapped %s and %s: %S"), from, with, outcomeName(outcome));
   } else {
-    Globals.logger.infoF(F("Ledger: swapped %s and %s: %S"), from, with, outcomeName(outcome));
+    Globals.logger.warnF(F("Ledger: swapped %s and %s: %S"), from, with, outcomeName(outcome));
   }
 }
 

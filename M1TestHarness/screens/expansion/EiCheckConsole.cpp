@@ -141,10 +141,17 @@ void EiCheckConsole::_executeOnce() {
           : rate == EiChecks::Rate::NONE   ? F("never")
           : rate == EiChecks::Rate::ALWAYS ? F("INT* is held")
                                            : F("not 40"));
-  Globals.logger.infoF(
-      F("EI: clock clears=%u sets=%u mirror=%u kept=%u/%u intFollows=%u intReleased=%u ticks=%u"),
-      clock.clears, clock.sets, clock.mirror, clock.kept, clock.keptAsked, clock.intFollows,
-      clock.intReleased, clock.ticks);
+  // At the level of what the screen shows: a clock that fails is an error.
+  const bool clockPassed = EiChecks::passed(clock);
+  const __FlashStringHelper* clockFormat =
+      F("EI: clock clears=%u sets=%u mirror=%u kept=%u/%u intFollows=%u intReleased=%u ticks=%u");
+  if (clockPassed) {
+    Globals.logger.infoF(clockFormat, clock.clears, clock.sets, clock.mirror, clock.kept,
+                         clock.keptAsked, clock.intFollows, clock.intReleased, clock.ticks);
+  } else {
+    Globals.logger.errF(clockFormat, clock.clears, clock.sets, clock.mirror, clock.kept,
+                        clock.keptAsked, clock.intFollows, clock.intReleased, clock.ticks);
+  }
 
   // The RAM, bank by bank, with the chips of the bits that are wrong.
   bool ramFailed = false;
@@ -162,19 +169,31 @@ void EiCheckConsole::_executeOnce() {
     } else {
       setInk(*this, Ink::FAIL);
       print(F("FAIL"));
+      // The chips of the wrong bits, for the screen and the log alike.
+      char ics[8 * sizeof(names[bank].ics[0]) + 1];
+      uint8_t used = 0;
       for (uint8_t bit = 0; bit < 8; bit++) {
         if ((banks[bank].wrong & (1 << bit)) != 0) {
           char ic[sizeof(names[bank].ics[bit])];
           memcpy_P(ic, names[bank].ics[bit], sizeof(ic));
           print(' ');
           print(ic);
+          ics[used++] = ' ';
+          for (uint8_t c = 0; c < sizeof(ic) - 1 && ic[c] != '\0'; c++) {
+            ics[used++] = ic[c];
+          }
         }
       }
+      ics[used] = '\0';
       println();
+      Globals.logger.errF(F("EI: RAM %04X answers=%u wrongBits=%02X%s"), EiChecks::bankStart(bank),
+                          banks[bank].answers, banks[bank].wrong, ics);
     }
     ramFailed = ramFailed || banks[bank].wrong != 0;
-    Globals.logger.infoF(F("EI: RAM %04X answers=%u wrongBits=%02X"), EiChecks::bankStart(bank),
-                         banks[bank].answers, banks[bank].wrong);
+    if (banks[bank].wrong == 0) {
+      Globals.logger.infoF(F("EI: RAM %04X answers=%u wrongBits=%02X"), EiChecks::bankStart(bank),
+                           banks[bank].answers, banks[bank].wrong);
+    }
   }
 
   // Shown, not judged.
@@ -194,7 +213,7 @@ void EiCheckConsole::_executeOnce() {
     Globals.logger.warnF(F("EI: not kept for the ledger (ROM canary)"));
   }
 
-  const bool failed = !EiChecks::passed(clock) || ramFailed;
+  const bool failed = !clockPassed || ramFailed;
   const TestOutcome outcome = !trusted ? TestOutcome::INCONCLUSIVE : outcomeOf(failed);
   Globals.setLastOutcome(TestArea::EI_CHECK, outcome);
   StatusLed::show(outcome);
@@ -231,7 +250,9 @@ void EiCheckConsole::_executeOnce() {
   } else if (outcome == TestOutcome::INCONCLUSIVE) {
     Globals.logger.warnF(F("EI: RESULT INCONCLUSIVE, ROM canary"));
   } else {
-    Globals.logger.errF(F("EI: RESULT FAIL%S"), silent ? F(" nothing answers") : F(""));
+    Globals.logger.errF(
+        F("EI: RESULT FAIL clock=%S ram=%S%S"), Text::outcomeWord(outcomeOf(!clockPassed)),
+        Text::outcomeWord(outcomeOf(ramFailed)), silent ? F(" nothing answers") : F(""));
   }
 }
 
