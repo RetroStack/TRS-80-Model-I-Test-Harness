@@ -441,7 +441,9 @@ How to read it:
   seven with zero points at that chip.
 - With more than 16 KB there is a block per bank: "Main board" and two for the Expansion
   Interface, each with its own chips. Bit 3 of the first bank and bit 3 of the second are
-  different chips on different boards.
+  different chips on different boards. With Target set to "Model I", which has no
+  interface, the banks above 16K are "Above 16K" and name no chip: some main boards carry
+  48K themselves, and their chips are not known here.
 - **Every bit with errors** is not eight bad chips. It is what they share: the Model I off
   or the connector loose, an address line, `RAS*`, `CAS*`, `MUX`. The summary says so.
 - "Wrong reads" counts every read that came back wrong. A bad cell is read by most of the

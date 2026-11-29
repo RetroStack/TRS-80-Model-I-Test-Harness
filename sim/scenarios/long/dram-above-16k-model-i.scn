@@ -1,0 +1,33 @@
+name    A Rev G with its interface, Target set to Model I: memory above 16K by bit, no chip named
+
+# Target says Model I, without an interface, and 48K answer: memory above
+# 16K is then not named as the interface's - there are main boards with 48K
+# on them. Before 1.3.0 the suite named the interface's chips whatever
+# Target said. Z13 of the interface holds bit 3 of 8000-BFFF.
+
+target  model-i+ei revg
+fault   remove ei:Z13
+
+expect  "Target: RESULT proposed=Model I + EI" 30000
+press   UP
+press   SELECT
+expect  "Config: target not set -> Model I" 5000
+wait    "Opening screen 'Main Menu'" 120000
+
+select  "DRAM"
+wait    "Opening screen 'DRAM'" 5000
+select  "DRAM Size"
+wait    "Config: DRAM size 32KB -> 48KB" 5000
+select  "DRAM Single"
+wait    "Opening screen 'DRAM Single'" 5000
+select  "Checkerboard"
+wait    "Opening screen 'DRAM Single'" 5000
+expect  "DRAM: above 16K by bit, no chips named: the target is Model I" 10000
+press   RIGHT
+expect  "DRAM: START range=4000-FFFF" 10000
+expect  "DRAM: Above 16K bit 3 (-)" 120000
+refuse  "Exp. Interface bit"
+
+rules   clean
+fights  none but INT* 100us
+refresh below 2000
