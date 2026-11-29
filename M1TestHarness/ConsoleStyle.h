@@ -12,6 +12,7 @@
 #include <ConsoleScreen.h>
 #include <M1Shield.h>
 
+#include "./Paging.h"
 #include "./test_types.h"
 
 namespace Ink {
@@ -69,6 +70,13 @@ inline uint16_t device(uint16_t ink) {
 // Sets the colour of the text a console prints next.
 inline void setInk(ConsoleScreen& console, uint16_t ink) {
   console.setTextColor(Ink::legible(ink));
+}
+
+// Switches the console to PAGING_AUTO_CLEAR. The only way to do it: set
+// bare, after a page filled exactly, the next print never returns
+// (Paging.h; check.sh rule 18).
+inline void setAutoClearPaging(ConsoleScreen& console) {
+  Paging::autoClear(console, PAGING_AUTO_CLEAR);
 }
 
 // The ink a result is printed in.

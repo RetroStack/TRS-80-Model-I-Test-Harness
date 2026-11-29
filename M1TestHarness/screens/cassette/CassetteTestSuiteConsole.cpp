@@ -152,7 +152,7 @@ void CassetteTestSuiteConsole::_runAllTests() {
 
   // The lines of the steps are progress: nothing waits for a button while
   // the bus is held.
-  setPagingMode(PAGING_AUTO_CLEAR);
+  setAutoClearPaging(*this);
 
   Step steps[STEP_COUNT];
   uint8_t done = 0;

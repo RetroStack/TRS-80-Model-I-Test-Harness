@@ -104,7 +104,7 @@ void RAMTestSuiteConsole::loop() {
   // The lines of the passes are progress: when the page is full it is cleared
   // and the run goes on. With the default it would wait there, with the bus
   // held, for a button or five seconds.
-  setPagingMode(PAGING_AUTO_CLEAR);
+  setAutoClearPaging(*this);
   if (_runsWholeSuite()) {
     Globals.clearLastOutcome(_area);  // until this run has a verdict
   }

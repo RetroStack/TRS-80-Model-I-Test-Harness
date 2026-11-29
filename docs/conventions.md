@@ -46,6 +46,11 @@ A console pages when it is full, and how it does so is set for what is being pri
 | a test runs, and whenever the bus is held | `PAGING_AUTO_CLEAR` | The lines are progress. Nothing may wait for a button with the Model I's bus held |
 | a result is shown | `PAGING_WAIT_BUTTON` | It is read, not watched. In the boot chain the library's default stays, which also moves on by itself |
 
+Auto-clear is set with `setAutoClearPaging()` (`ConsoleStyle.h`), and a page that starts over
+is cleared with `Paging::newPage()`, not `cls()`. After a page filled exactly the library's
+console has noted a wait: set bare, auto-clear then never returns from the next print, and
+after `cls()` the new page waits for a button first (`Paging.h`; check.sh rule 18).
+
 ### 1.2 Input
 
 `actionTaken()` has one shape:

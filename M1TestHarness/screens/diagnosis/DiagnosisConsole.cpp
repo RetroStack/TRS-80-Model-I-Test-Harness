@@ -344,7 +344,8 @@ void DiagnosisConsole::_printSwap() {
 }
 
 void DiagnosisConsole::_executeOnce() {
-  cls();
+  // Not cls(): after a page filled exactly it would wait for a button first.
+  Paging::newPage(*this);
   if (_entering) {
     _printSwap();
     return;

@@ -915,7 +915,7 @@ void DiagnosticConsole::_run() {
   // screen holds the Model I's bus without DRAM refresh and must not stop
   // there for a button.
   const ConsolePagingMode pagingAtEntry = getPagingMode();
-  setPagingMode(PAGING_AUTO_CLEAR);
+  setAutoClearPaging(*this);
 
   _plan = Target::busCheckPlan(Globals.getTarget());
   if (_plan.listenForZ80) {

@@ -43,7 +43,7 @@ void ROMDetectionConsole::_executeOnce() {
   // Nothing waits for a button while the bus is held: a page that fills up
   // on a small panel is cleared and the run goes on.
   const ConsolePagingMode pagingAtEntry = getPagingMode();
-  setPagingMode(PAGING_AUTO_CLEAR);
+  setAutoClearPaging(*this);
 
   // Whether this takeover reads the start of the ROM as earlier ones did:
   // for the text of a set that is not recognised, below.

@@ -186,6 +186,11 @@ are not lost.
 - [ ] `fillMemory` with a pattern was noted as buggy. No symptom was recorded: reproduce first.
 - [ ] `video.print()` / `println()` in 32-column mode.
 - [ ] `readIO()` has no settle delay.
+- [ ] `ConsoleScreen`: the newline that fills a page notes the wait, and the next character
+      waits. In `PAGING_AUTO_CLEAR` that wait has no way out, so a page filled exactly and
+      then auto-clear hangs the screen; `cls()` leaves the note set, so a new page waits for
+      a button first. The sketch goes through `continuePaging()` (Paging.h, 1.3.0). The wait
+      could end at once in auto-clear, and `cls()` could clear the note.
 - [ ] The buttons' `wasXPressed()` reports every sample that goes from released to pressed,
       also one a screen sees before it has drawn anything: the sketch's screens now ignore
       buttons until they have spoken (1.3.0). A press could instead belong to the screen it

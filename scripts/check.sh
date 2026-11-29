@@ -347,6 +347,19 @@ else
   echo "$menus" | sed 's/^/        /'
 fi
 
+# 18. The console is switched to auto-clear only through setAutoClearPaging()
+#     (ConsoleStyle.h): set bare after a page filled exactly, the library's
+#     console never returns from the next print (M1TestHarness/Paging.h).
+rule=18
+bare_auto_clear="$(git grep -nE 'setPagingMode *\( *PAGING_AUTO_CLEAR' \
+  -- 'M1TestHarness/*.h' 'M1TestHarness/*.cpp' 'M1TestHarness/*.ino' || true)"
+if [ -n "$bare_auto_clear" ]; then
+  fail "auto-clear set without setAutoClearPaging():"
+  echo "$bare_auto_clear" | sed 's/^/        /'
+else
+  pass "auto-clear is set only through setAutoClearPaging()"
+fi
+
 summary="$passes ok, $skips skipped${skipped:+ ($skipped)}, $failures failed"
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
   echo "scripts/check.sh: $summary" >>"$GITHUB_STEP_SUMMARY"

@@ -106,7 +106,8 @@ void HelpConsole::_executeOnce() {
 }
 
 void HelpConsole::_showPage() {
-  cls();
+  // Not cls(): after a page filled exactly it would wait for a button first.
+  Paging::newPage(*this);
 
   // "2/6 Start-up"
   setInk(*this, Ink::STEP);
