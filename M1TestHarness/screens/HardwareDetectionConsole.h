@@ -53,7 +53,7 @@ class HardwareDetectionConsole : public ConsoleScreen {
   void _detectDRAMSize();
   void _runQuickProbes();
   void _hintAtRevision();
-  void _displayResults();
+  void _displayResults(bool complete);
 
   // What this run found, for _displayResults().
   bool _probed;       // the bus was available and the probes ran

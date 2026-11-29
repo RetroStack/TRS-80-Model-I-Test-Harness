@@ -20,7 +20,9 @@
 
 namespace {
 
-void printVerdict(ConsoleScreen& console, const __FlashStringHelper* what, bool passed) {
+// One check's line: what it is, PASS or FAIL. Not a verdict (printVerdict(),
+// Texts.h).
+void eiPrintCheck(ConsoleScreen& console, const __FlashStringHelper* what, bool passed) {
   setInk(console, Ink::TEXT);
   console.print(what);
   setInk(console, passed ? Ink::PASS : Ink::FAIL);
@@ -134,14 +136,14 @@ void EiCheckConsole::_executeOnce() {
 
   // The clock.
   const EiChecks::Rate rate = EiChecks::rateOf(clock.ticks);
-  printVerdict(*this, F("Clock bit clears on a read  "), clock.clears);
-  printVerdict(*this, F("and is set within 30 ms     "), clock.sets);
-  printVerdict(*this, F("The same at 37F0            "), clock.mirror);
+  eiPrintCheck(*this, F("Clock bit clears on a read  "), clock.clears);
+  eiPrintCheck(*this, F("and is set within 30 ms     "), clock.sets);
+  eiPrintCheck(*this, F("The same at 37F0            "), clock.mirror);
   if (clock.keptAsked) {
-    printVerdict(*this, F("Kept by 37E4, 37E8, 37EC    "), clock.kept);
+    eiPrintCheck(*this, F("Kept by 37E4, 37E8, 37EC    "), clock.kept);
   }
-  printVerdict(*this, F("INT* low when it asks       "), clock.intFollows);
-  printVerdict(*this, F("INT* let go by the read     "), clock.intReleased);
+  eiPrintCheck(*this, F("INT* low when it asks       "), clock.intFollows);
+  eiPrintCheck(*this, F("INT* let go by the read     "), clock.intReleased);
   setInk(*this, Ink::TEXT);
   print(F("Asks "));
   setInk(*this, Ink::VALUE);
@@ -223,9 +225,7 @@ void EiCheckConsole::_executeOnce() {
   }
 
   println();
-  setInk(*this, inkOf(outcome));
-  print(F("RESULT: "));
-  println(Text::outcomeWord(outcome));
+  printVerdict(*this, F("RESULT"), outcome);
   setInk(*this, Ink::TEXT);
   Probes::Set passedProbes = findings.ran;
   for (uint8_t i = 0; i < Probes::Set::BYTES; i++) {
@@ -236,9 +236,9 @@ void EiCheckConsole::_executeOnce() {
     printWrapped(*this, F("Nothing answers. Is the interface on the cable, and does it have "
                           "power? It has a supply of its own."));
   } else if (!trusted) {
-    println(busUnreliableText());
+    printWrapped(*this, busUnreliableText());
   } else if (failed && kept) {
-    printWrapped(*this, F("Diagnosis in the main menu names the parts."));
+    printWrapped(*this, Text::diagnosisNamesParts());
   }
   if (!kept && trusted) {
     setInk(*this, Ink::WARN);

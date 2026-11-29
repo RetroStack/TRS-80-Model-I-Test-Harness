@@ -114,6 +114,7 @@ void ROMDetectionConsole::_executeOnce() {
   }
   StatusLed::show(outcome);
   Globals.setLastOutcome(TestArea::ROM, outcome);
+  printVerdict(*this, F("RESULT"), outcome);
 
   // For the diagnosis: each area against the sets that are known. Sums of a
   // takeover that is not to be trusted are not held against a ROM.

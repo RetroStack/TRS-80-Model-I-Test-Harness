@@ -112,7 +112,7 @@ void HardwareDetectionConsole::_executeOnce() {
     Globals.clearLastOutcome(TestArea::DETECTION);
   }
 
-  _displayResults();
+  _displayResults(complete);
 
   // What is set after this run, whether detection set it or left it. The
   // lines above this one in the log say what each probe read.
@@ -366,10 +366,10 @@ void HardwareDetectionConsole::_detectDRAMSize() {
   }
 }
 
-void HardwareDetectionConsole::_displayResults() {
+void HardwareDetectionConsole::_displayResults(bool complete) {
   println();
-  setInk(*this, Ink::TEXT);
-  println(F("=== DETECTION RESULTS ==="));
+  setInk(*this, Ink::STEP);
+  println(F("DETECTED"));
 
   // The board revision cannot be detected from the expansion connector. It is
   // the operator's setting, shown as such and never changed here.
@@ -401,7 +401,7 @@ void HardwareDetectionConsole::_displayResults() {
     setInk(*this, Ink::TEXT);
     print(F("Lowercase Mod: "));
     if (_lowerCase.verdict == Detection::LowerCase::Inconclusive) {
-      setInk(*this, Ink::FAIL);
+      setInk(*this, Ink::WARN);
       println(F("inconclusive"));
       setInk(*this, Ink::VALUE);
       print(F("  keeping: "));
@@ -446,6 +446,10 @@ void HardwareDetectionConsole::_displayResults() {
       print(F(" of "));
       print(_quickProbes);
       println(F(" failed"));
+      if (_kept) {
+        setInk(*this, Ink::TEXT);
+        printWrapped(*this, Text::diagnosisNamesParts());
+      }
     }
     if (!_kept) {
       setInk(*this, Ink::WARN);
@@ -482,4 +486,10 @@ void HardwareDetectionConsole::_displayResults() {
   setInk(*this, Ink::VALUE);
   print(Globals.getDRAMSizeKB());
   println(_dramAssumed ? F("KB (assumed)") : F("KB"));
+
+  // The result is about the settings; failed quick probes are the ledger's.
+  // Without the bus there is none.
+  if (_probed) {
+    printVerdict(*this, F("RESULT"), complete ? TestOutcome::PASS : TestOutcome::INCONCLUSIVE);
+  }
 }

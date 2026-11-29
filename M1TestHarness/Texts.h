@@ -33,6 +33,9 @@ const __FlashStringHelper* pressForMainMenu();
 const __FlashStringHelper* pressMenuForBack();
 // What a test shows when GlobalsClass::keepsEvidenceOf() keeps nothing.
 const __FlashStringHelper* notKeptForDiagnosis();
+// "Diagnosis in the main menu names the parts." Under a failure that the
+// ledger has kept.
+const __FlashStringHelper* diagnosisNamesParts();
 
 // PASS, FAIL or INCONCLUSIVE.
 const __FlashStringHelper* outcomeWord(TestOutcome outcome);

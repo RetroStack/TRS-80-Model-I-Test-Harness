@@ -1519,7 +1519,7 @@ void DiagnosticConsole::_printOverall(const Results& results, TestOutcome overal
   // finds a pair; and the release of TEST* when the line floats.
   const uint8_t inconclusiveCount = _inconclusiveCount(results);
 
-  printVerdict(*this, F("OVERALL"), overall);
+  printVerdict(*this, F("RESULT"), overall);
   if (overall == TestOutcome::PASS) {
     printWrapped(*this, results.resetRun
                             ? F("No faults in the data, address, control and reset checks, and "

@@ -274,8 +274,11 @@ Diagnosis it stays on the screen until you press a button.
 | Char Mode | 64 or 32 characters to the line, as the machine reports it |
 | DRAM Configured | The size the DRAM tests and viewer will use. Every detection sets it until you set it in the DRAM menu; from then on it is yours. "(assumed)" when it is not what answered: no DRAM answered and the standard 16 KB was taken, or a chip with a wrong bit ended the count and its 16K bank is counted in, so that the tests reach it |
 
-If the result is not complete - something was inconclusive, or the bus could not be
-trusted - the LED is yellow and the main menu shows `INC.`. Without the bus nothing is probed:
+The last line is the result, `=== RESULT: PASS ===` when every probe of a setting answered.
+It is about the settings: quick probes that failed are the parts ledger's, and the line under
+them points to Diagnosis. If the result is not complete - something was inconclusive, or the
+bus could not be trusted - it says INCONCLUSIVE, the LED is yellow and the main menu shows
+`INC.`. Without the bus nothing is probed:
 the LED is off and the main menu shows nothing beside HW Detection. You can set the DRAM size and
 the lower-case modification by hand in the DRAM and Video menus.
 
