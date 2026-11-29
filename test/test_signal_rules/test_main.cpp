@@ -213,6 +213,20 @@ void test_a_line_cycles_floating_low_high() {
   TEST_ASSERT_EQUAL_UINT8(2, (uint8_t)LineDrive::DRIVEN_HIGH);
 }
 
+// INT* and WAIT* are shared lines with pull-ups (docs/constraints.md,
+// section 22): asserted by driving LOW, never driven HIGH. Their HIGH is the
+// pin let go with its pull-up on. Every other line is driven as set.
+void test_shared_lines_are_never_driven_high() {
+  using SignalRules::PinSetting;
+  TEST_ASSERT_TRUE(PinSetting::INPUT_PULLED_UP == SignalRules::pinSettingOf(HIGH_LEVEL, true));
+  TEST_ASSERT_TRUE(PinSetting::OUTPUT_LOW == SignalRules::pinSettingOf(LOW_LEVEL, true));
+  TEST_ASSERT_TRUE(PinSetting::INPUT_PLAIN == SignalRules::pinSettingOf(FLOATING, true));
+
+  TEST_ASSERT_TRUE(PinSetting::OUTPUT_HIGH == SignalRules::pinSettingOf(HIGH_LEVEL, false));
+  TEST_ASSERT_TRUE(PinSetting::OUTPUT_LOW == SignalRules::pinSettingOf(LOW_LEVEL, false));
+  TEST_ASSERT_TRUE(PinSetting::INPUT_PLAIN == SignalRules::pinSettingOf(FLOATING, false));
+}
+
 void test_a_bus_cycles_through_six_patterns_and_back_to_floating() {
   const BusPattern order[] = {BusPattern::FLOATING, BusPattern::X00, BusPattern::X55,
                               BusPattern::XAA,      BusPattern::XFF, BusPattern::COUNT_UP};
@@ -265,6 +279,7 @@ int main(int, char**) {
   RUN_TEST(test_read_strobe_hazard_needs_a_driven_data_bus);
   RUN_TEST(test_data_hazard_only_when_leaving_floating_under_a_read_strobe);
   RUN_TEST(test_a_line_cycles_floating_low_high);
+  RUN_TEST(test_shared_lines_are_never_driven_high);
   RUN_TEST(test_a_bus_cycles_through_six_patterns_and_back_to_floating);
   RUN_TEST(test_the_four_fixed_patterns);
   RUN_TEST(test_count_periods);

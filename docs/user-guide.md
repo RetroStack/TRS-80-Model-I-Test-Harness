@@ -535,7 +535,11 @@ Opening this menu hands the bus pins to these two tools; leaving it gives them b
   controller's registers while `WR*` is asserted, and the keyboard's addresses
   (`3800`-`3BFF`) while `RAS*` is asserted and the data bus is driven, because the keyboard
   answers there to `RAS*` alone. The address counter steps over them and the serial log
-  says so. It is a tool for someone who knows what each line does.
+  says so. `INT*` and `WAIT*` are the exception to HIGH: they are shared lines with pull-ups,
+  pulled low by the Expansion Interface's open collectors, so the harness asserts them by
+  driving LOW and never drives them HIGH. Their HIGH lets the pin go with its own pull-up on -
+  the level a released line has - and an interface that pulls the line still wins. It is a
+  tool for someone who knows what each line does.
 
 ## Exp Interface
 

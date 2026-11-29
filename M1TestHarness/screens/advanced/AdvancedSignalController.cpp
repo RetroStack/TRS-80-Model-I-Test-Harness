@@ -32,17 +32,30 @@ ControlLine siggenControlLine(GeneratorLine line) {
 // The order of the two register writes is the point. A pin that becomes an
 // output gets its level first and its direction second, so it never drives
 // the level left in the latch by whoever used it last. A pin that becomes an
-// input gets its direction first and its latch cleared second, so it stops
-// driving before anything changes and its pull-up ends up off. Most of these
-// lines are active-low strobes: a LOW that nobody asked for is a memory or
-// port access on the Model I.
+// input gets its direction first and its latch second, so it stops driving
+// before anything changes, and its pull-up ends up as asked: off for a line
+// that floats, on for INT* or WAIT* set HIGH, which are never driven HIGH
+// (SignalRules::pinSettingOf). Most of these lines are active-low strobes: a
+// LOW that nobody asked for is a memory or port access on the Model I.
 void siggenApplyLine(ControlLine line, LineDrive drive) {
-  if (drive == LineDrive::FLOATING) {
-    ControlLines::config(line, INPUT);
-    ControlLines::write(line, LOW);
-  } else {
-    ControlLines::write(line, drive == LineDrive::DRIVEN_HIGH ? HIGH : LOW);
-    ControlLines::config(line, OUTPUT);
+  const bool shared = line == ControlLine::INT || line == ControlLine::WAIT;
+  switch (SignalRules::pinSettingOf(drive, shared)) {
+    case SignalRules::PinSetting::INPUT_PLAIN:
+      ControlLines::config(line, INPUT);
+      ControlLines::write(line, LOW);
+      break;
+    case SignalRules::PinSetting::INPUT_PULLED_UP:
+      ControlLines::config(line, INPUT);
+      ControlLines::write(line, HIGH);
+      break;
+    case SignalRules::PinSetting::OUTPUT_LOW:
+      ControlLines::write(line, LOW);
+      ControlLines::config(line, OUTPUT);
+      break;
+    case SignalRules::PinSetting::OUTPUT_HIGH:
+      ControlLines::write(line, HIGH);
+      ControlLines::config(line, OUTPUT);
+      break;
   }
 }
 

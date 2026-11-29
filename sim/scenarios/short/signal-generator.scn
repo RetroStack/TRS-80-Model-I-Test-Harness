@@ -1,10 +1,13 @@
-name    The Signal Generator on a Rev G with its interface: the rows that keep every rule
+name    The Signal Generator on a Rev G with its interface: every line LOW and HIGH, and every rule kept
 
 # The generator drives whatever line the operator points it at. Taking the
-# bus, an address that counts, the strobes and asserting INT* and WAIT* by
-# driving them low keep every binding rule: nothing is driven without TEST*,
-# no write cycle reaches 37E0-37FF, and the two shared lines are only pulled
-# low, as the interface's open collectors pull them.
+# bus, an address on it, each strobe LOW and HIGH - the two write strobes
+# after the second press they ask for - keep every binding rule: nothing is
+# driven without TEST*, and no write cycle reaches 37E0-37FF. INT* and WAIT*
+# are shared lines that the interface's open collectors pull low: HIGH on
+# them is the pin let go with its pull-up on, never driven, so the generator
+# does not fight the interface's clock on INT*. Before 1.3.0 it did, and
+# shared-line-high broke.
 
 target  model-i+ei revg
 wait    "Opening screen 'Main Menu'" 90000
@@ -21,17 +24,43 @@ press   SELECT
 expect  "SigGen: Address = " 5000
 # The two step rows are skipped while their bus does not count.
 press   DOWN 2
-press   SELECT
-expect  "SigGen: RAS* = " 5000
-press   DOWN 3
-press   SELECT
-expect  "SigGen: RD* = " 5000
-press   DOWN 4
-press   SELECT
-expect  "SigGen: WAIT* = " 5000
+press   SELECT 2
+expect  "SigGen: RAS* = LOW" 5000
+expect  "SigGen: RAS* = HIGH" 5000
 press   DOWN
-press   SELECT
-expect  "SigGen: INT* = " 5000
+press   SELECT 2
+expect  "SigGen: CAS* = LOW" 5000
+expect  "SigGen: CAS* = HIGH" 5000
+press   DOWN
+press   SELECT 2
+expect  "SigGen: MUX = LOW" 5000
+expect  "SigGen: MUX = HIGH" 5000
+press   DOWN
+press   SELECT 2
+expect  "SigGen: RD* = LOW" 5000
+expect  "SigGen: RD* = HIGH" 5000
+press   DOWN
+press   SELECT 3
+expect  "SigGen: write strobe, press again to assert" 5000
+expect  "SigGen: WR* = LOW" 5000
+expect  "SigGen: WR* = HIGH" 5000
+press   DOWN
+press   SELECT 2
+expect  "SigGen: IN* = LOW" 5000
+expect  "SigGen: IN* = HIGH" 5000
+press   DOWN
+press   SELECT 3
+expect  "SigGen: write strobe, press again to assert" 5000
+expect  "SigGen: OUT* = LOW" 5000
+expect  "SigGen: OUT* = HIGH" 5000
+press   DOWN
+press   SELECT 2
+expect  "SigGen: WAIT* = LOW" 5000
+expect  "SigGen: WAIT* = HIGH" 5000
+press   DOWN
+press   SELECT 2
+expect  "SigGen: INT* = LOW" 5000
+expect  "SigGen: INT* = HIGH" 5000
 run     500
 press   MENU
 wait    "Opening screen 'Advanced'" 5000
@@ -41,4 +70,4 @@ wait    "Opening screen 'Main Menu'" 5000
 
 refuse  "[ERR"
 rules   clean
-fights  none but INT* 1000us
+fights  none but INT* 100us

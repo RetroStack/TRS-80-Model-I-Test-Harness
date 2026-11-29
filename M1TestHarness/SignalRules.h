@@ -32,6 +32,30 @@ inline LineDrive nextLineDrive(LineDrive drive) {
   return (LineDrive)(((uint8_t)drive + 1) % LINE_DRIVE_COUNT);
 }
 
+// How the pin of a line is set for its setting. INT* and WAIT* are shared
+// lines with pull-ups on the Model I and open-collector drivers in the
+// Expansion Interface (docs/constraints.md, section 22): the harness asserts
+// them by driving them LOW and never drives them HIGH, which would fight the
+// interface whenever it pulls the line. Their HIGH is the pin let go with its
+// own pull-up on: the level a released line has, without a driver behind it.
+enum class PinSetting : uint8_t {
+  INPUT_PLAIN,      // floating
+  INPUT_PULLED_UP,  // let go, pull-up on
+  OUTPUT_LOW,
+  OUTPUT_HIGH,
+};
+
+inline PinSetting pinSettingOf(LineDrive drive, bool sharedLine) {
+  switch (drive) {
+    case LineDrive::DRIVEN_LOW:
+      return PinSetting::OUTPUT_LOW;
+    case LineDrive::DRIVEN_HIGH:
+      return sharedLine ? PinSetting::INPUT_PULLED_UP : PinSetting::OUTPUT_HIGH;
+    default:
+      return PinSetting::INPUT_PLAIN;
+  }
+}
+
 // What is put on the address bus or the data bus.
 enum class BusPattern : uint8_t {
   FLOATING = 0,  // not driven: every line an input
