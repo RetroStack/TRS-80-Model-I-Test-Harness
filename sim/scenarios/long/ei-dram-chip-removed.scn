@@ -14,18 +14,15 @@ expect  "Detect: DRAM 16 KB" 5000
 wait    "Opening screen 'Main Menu'" 30000
 
 # DRAM > DRAM Size, twice: 16K, 32K, 48K. Then DRAM Single > Checkerboard.
-press   DOWN 5
-press   SELECT
+select  "DRAM"
 wait    "Opening screen 'DRAM'" 5000
-press   SELECT
+select  "DRAM Size"
 wait    "Config: DRAM size 16KB -> 32KB" 5000
-press   SELECT
+select  "DRAM Size"
 wait    "Config: DRAM size 32KB -> 48KB" 5000
-press   DOWN 3
-press   SELECT
+select  "DRAM Single"
 wait    "Opening screen 'DRAM Single'" 5000
-press   DOWN 2
-press   SELECT
+select  "Checkerboard"
 wait    "Opening screen 'DRAM Single'" 5000
 press   RIGHT
 

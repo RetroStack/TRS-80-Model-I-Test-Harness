@@ -17,17 +17,14 @@ expect  "Diag: TEST* pin does not read LOW when driven (0 of 200 LOW)" 60000
 expect  "Diag: RESULT ABORTED" 5000
 press   MENU
 wait    "Opening screen 'Main Menu'" 5000
-press   DOWN 3
-press   SELECT
+select  "HW Detection"
 wait    "Opening screen 'HW Detection'" 5000
 expect  "Bus: not taken (hardware detection), TEST* does not go LOW when driven" 10000
 press   MENU
 wait    "Opening screen 'Main Menu'" 15000
-press   DOWN 7
-press   SELECT
+select  "Advanced"
 wait    "Opening screen 'Advanced'" 5000
-press   DOWN
-press   SELECT
+select  "Signal Gen"
 wait    "Opening screen 'Signal Gen'" 5000
 press   SELECT
 expect  "Bus: not taken (signal generator), TEST* does not go LOW when driven" 5000

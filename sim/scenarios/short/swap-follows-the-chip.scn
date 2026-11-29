@@ -15,13 +15,11 @@ fault   pin Z19 14 low
 
 wait    "Ledger: hardware detection, 28 probes, 1 failed" 60000
 wait    "Opening screen 'Main Menu'" 30000
-press   SELECT
+select  "Board Rev"
 wait    "Opening screen 'Board Rev'" 5000
-press   DOWN 4
-press   SELECT
+select  "Rev G"
 wait    "Opening screen 'Main Menu'" 5000
-press   DOWN 4
-press   SELECT
+select  "Diagnosis"
 expect  "Ledger: suspect=4 undecided=0" 20000
 expect  "Ledger: next ROM Detection" 5000
 wait    "Ledger: END" 5000
@@ -34,7 +32,7 @@ press   MENU
 wait    "Opening screen 'ROM'" 5000
 press   MENU
 wait    "Opening screen 'Main Menu'" 5000
-press   SELECT
+select  "Diagnosis"
 expect  "Ledger: swap Z19 with Z18 (4116)" 20000
 wait    "Ledger: END" 5000
 
@@ -60,7 +58,7 @@ press   RIGHT
 wait    "Diag: RESULT" 120000
 press   SELECT
 wait    "Opening screen 'Main Menu'" 10000
-press   SELECT
+select  "Diagnosis"
 expect  "Ledger: swapped Z19 and Z18: waiting, run again HW Detection" 20000
 wait    "Ledger: END" 5000
 press   RIGHT
@@ -68,7 +66,7 @@ wait    "Ledger: hardware detection, 28 probes, 1 failed" 60000
 wait    "Detect: RESULT" 30000
 press   SELECT
 wait    "Opening screen 'Main Menu'" 10000
-press   SELECT
+select  "Diagnosis"
 expect  "Ledger: swapped Z19 and Z18: went with the chip" 20000
 expect  "Ledger: suspect Z18 4116 explains \"DRAM 4000 bit 2\" alone=1" 5000
 wait    "Ledger: END" 5000

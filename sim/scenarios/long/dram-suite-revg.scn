@@ -5,11 +5,9 @@ name    A healthy Rev G: the whole DRAM suite, 19 passes over 16K
 
 target  model-i revg
 wait    "Opening screen 'Main Menu'" 60000
-press   DOWN 5
-press   SELECT
+select  "DRAM"
 wait    "Opening screen 'DRAM'" 5000
-press   DOWN 2
-press   SELECT
+select  "DRAM Tests"
 wait    "Opening screen 'DRAM Tests'" 5000
 press   RIGHT
 

@@ -40,6 +40,10 @@
 //   refuse   "<text>"                   the log so far must not say so
 //   press    <button> [<times>]         MENU SELECT LEFT RIGHT UP DOWN; each
 //                                       press waits until the screen is drawn
+//   select   "<row>"                    the row of the menu that is open, by
+//                                       its label: UP or DOWN to it, SELECT,
+//                                       and the log has to say that row was
+//                                       selected (sim/scenarios/menus.txt)
 //   idle                                run until the screen is drawn
 //   reset    <ms>                       the Model I's RESET, held that long
 //   key      <legend> down | up         a key of the Model I's keyboard
@@ -88,6 +92,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
+#include <map>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -226,6 +231,8 @@ const char* usageOf(const std::string& verb) {
       {"expect", "expect: \"<text>\" <ms>"},
       {"refuse", "refuse: \"<text>\""},
       {"press", "press: MENU|SELECT|LEFT|RIGHT|UP|DOWN [<times 1-100>]"},
+      {"select",
+       "select: \"<row of the menu that is open, as sim/scenarios/menus.txt writes it>\""},
       {"idle", "idle"},
       {"reset", "reset: <ms>"},
       {"key", "key: <legend> down | up"},
@@ -246,6 +253,43 @@ const char* usageOf(const std::string& verb) {
     }
   }
   return nullptr;
+}
+
+// A menu a scenario can select a row of by its label (sim/scenarios/menus.txt).
+struct MenuTable {
+  std::string title;  // as "Opening screen '<title>'" names it
+  std::string opens;  // "first", "revision", or the name its row is kept under
+  std::vector<std::string> rows;
+};
+
+// The menu table, or an empty list when the file cannot be read.
+std::vector<MenuTable> readMenus(const char* path) {
+  std::vector<MenuTable> menus;
+  std::ifstream file(path);
+  std::string line;
+  while (std::getline(file, line)) {
+    const size_t start = line.find_first_not_of(" \t");
+    if (start == std::string::npos || line[start] == '#') {
+      continue;
+    }
+    const size_t blank = line.find_first_of(" \t", start);
+    const std::string word = line.substr(start, blank == std::string::npos ? blank : blank - start);
+    std::string rest = blank == std::string::npos ? "" : line.substr(blank);
+    rest.erase(0, rest.find_first_not_of(" \t"));
+    rest.erase(rest.find_last_not_of(" \t\r") + 1);
+    if (word == "menu") {
+      menus.push_back(MenuTable());
+      menus.back().title = rest;
+    } else if (menus.empty() || word == "from") {
+      continue;
+    } else if (word == "opens") {
+      menus.back().opens = rest.compare(0, 5, "kept ") == 0 ? rest.substr(5) : rest;
+    } else {
+      line.erase(line.find_last_not_of(" \t\r") + 1);
+      menus.back().rows.push_back(line.substr(start));
+    }
+  }
+  return menus;
 }
 
 // One scenario from its first step to its verdict. What a failure has to
@@ -451,9 +495,12 @@ class Run {
         return usage_(verb);
       }
       for (long i = 0; i < times; i++) {
-        bench_->press(button);
+        press_(button);
       }
       return Verdict::PASS;
+    }
+    if (verb == "select" && parts.size() == 2 && text_(parts[1])) {
+      return select_(parts[1]);
     }
     if (verb == "reset" && parts.size() == 2 && numberOf(parts[1], 1, 60000, number)) {
       const uint16_t net = rig.board.net("~{SYSRES}", rig.cable);
@@ -781,6 +828,147 @@ class Run {
     return usage_("fault");
   }
 
+  // ---------------------------------------------------------------------
+  // Menus: which is open and which row it stands on, from the log
+  // ---------------------------------------------------------------------
+
+  // The open menu's table, or nullptr.
+  const MenuTable* openMenu_() const {
+    for (size_t i = 0; i < menus_.size(); i++) {
+      if (menus_[i].title == openTitle_) {
+        return &menus_[i];
+      }
+    }
+    return nullptr;
+  }
+
+  // The row a menu stands on when it opens.
+  int openingRow_(const MenuTable& menu) const {
+    if (menu.opens == "first") {
+      return 0;
+    }
+    if (menu.opens == "revision") {
+      for (size_t i = 0; i < menu.rows.size(); i++) {
+        if (menu.rows[i] == revision_) {
+          return (int)i;
+        }
+      }
+      return 0;
+    }
+    std::map<std::string, int>::const_iterator kept = kept_.find(menu.opens);
+    return kept == kept_.end() ? 0 : kept->second;
+  }
+
+  // Reads the log written since the last call: a screen opening, a row
+  // selected - which the library logs with its number and label - and the
+  // board revision set.
+  void followMenus_() {
+    // A wait that matched "Opening screen '...'" can come back before that
+    // line has ended; it ends a fraction of a millisecond later.
+    {
+      const std::string& text = bench_->log();
+      const size_t last = text.rfind('\n');
+      const size_t start = last == std::string::npos ? 0 : last + 1;
+      if (text.find("Opening screen '", start) != std::string::npos) {
+        bench_->runUntilLog("\n", 100, start);
+      }
+    }
+    const std::string& log = bench_->log();
+    while (menuScan_ < log.size()) {
+      const size_t end = log.find('\n', menuScan_);
+      if (end == std::string::npos) {
+        break;
+      }
+      const std::string line = log.substr(menuScan_, end - menuScan_);
+      menuScan_ = end + 1;
+      static const std::string opening = "Opening screen '";
+      static const std::string selecting = "MenuScreen: Selecting menu item ";
+      static const std::string revision = "Config: board revision ";
+      size_t at;
+      if ((at = line.find(opening)) != std::string::npos) {
+        const size_t from = at + opening.size();
+        openTitle_ = line.substr(from, line.find('\'', from) - from);
+        const MenuTable* menu = openMenu_();
+        row_ = menu != nullptr ? openingRow_(*menu) : -1;
+      } else if ((at = line.find(selecting)) != std::string::npos) {
+        const int row = atoi(line.c_str() + at + selecting.size());
+        const size_t quote = line.find('\'', at);
+        selected_ = quote == std::string::npos
+                        ? ""
+                        : line.substr(quote + 1, line.find('\'', quote + 1) - quote - 1);
+        selections_++;
+        const MenuTable* menu = openMenu_();
+        if (menu != nullptr) {
+          row_ = row;
+          if (menu->opens != "first" && menu->opens != "revision") {
+            kept_[menu->opens] = row;
+          }
+        }
+      } else if ((at = line.find(revision)) != std::string::npos) {
+        const size_t arrow = line.find(" -> ", at);
+        if (arrow != std::string::npos) {
+          revision_ = line.substr(arrow + 4);
+          revision_.erase(revision_.find_last_not_of(" \r") + 1);
+        }
+      }
+    }
+  }
+
+  // A press of a button, the row of an open menu followed.
+  void press_(Button button) {
+    followMenus_();
+    const MenuTable* menu = openMenu_();
+    if (menu != nullptr && row_ >= 0 && (button == Button::UP || button == Button::DOWN)) {
+      const int rows = (int)menu->rows.size();
+      row_ = (row_ + (button == Button::DOWN ? 1 : rows - 1)) % rows;
+    }
+    bench_->press(button);
+  }
+
+  Verdict select_(const std::string& label) {
+    if (menus_.empty()) {
+      menus_ = readMenus("sim/scenarios/menus.txt");
+      if (menus_.empty()) {
+        return fail_("select: cannot read sim/scenarios/menus.txt");
+      }
+    }
+    followMenus_();
+    const MenuTable* menu = openMenu_();
+    if (menu == nullptr) {
+      return fail_(openTitle_.empty() ? std::string("select: no screen is open yet")
+                                      : "select: the screen open is '" + openTitle_ +
+                                            "', which sim/scenarios/menus.txt does not list");
+    }
+    int wanted = -1;
+    for (size_t i = 0; i < menu->rows.size(); i++) {
+      if (menu->rows[i] == label) {
+        wanted = (int)i;
+      }
+    }
+    if (wanted < 0) {
+      return fail_("select: menu '" + menu->title + "' has no row \"" + label + "\"");
+    }
+    // The shorter way round: the menus wrap at both ends.
+    const int rows = (int)menu->rows.size();
+    const int down = (wanted - row_ + rows) % rows;
+    const Button way = down <= rows - down ? Button::DOWN : Button::UP;
+    for (int i = 0; i < (way == Button::DOWN ? down : rows - down); i++) {
+      press_(way);
+    }
+    const uint32_t before = selections_;
+    const size_t logged = bench_->log().size();
+    press_(Button::SELECT);
+    bench_->runUntilLog("MenuScreen: Selecting menu item", 2000, logged);
+    followMenus_();
+    if (selections_ == before) {
+      return fail_("select: the menu did not log a selection");
+    }
+    if (selected_ != label) {
+      return fail_("select: the menu selected \"" + selected_ + "\", not \"" + label + "\"");
+    }
+    return Verdict::PASS;
+  }
+
   // The last whole line the log had when it was `size` long: where the
   // firmware was when a rule broke, as near as the buffered serial line
   // tells it.
@@ -866,6 +1054,15 @@ class Run {
   int failedLine_;
   bool sawRules_ = false;
   bool sawFights_ = false;
+  // Menus (followMenus_)
+  std::vector<MenuTable> menus_;
+  size_t menuScan_ = 0;
+  std::string openTitle_;
+  int row_ = -1;
+  std::map<std::string, int> kept_;
+  std::string revision_ = "Unknown";
+  std::string selected_;
+  uint32_t selections_ = 0;
 };
 
 }  // namespace

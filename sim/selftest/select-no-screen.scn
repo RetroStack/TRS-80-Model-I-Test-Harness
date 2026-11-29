@@ -1,0 +1,6 @@
+# must fail: select: no screen is open yet
+name    A row selected before any screen is open
+target  nothing
+select  "DRAM"
+rules   clean
+fights  none

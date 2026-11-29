@@ -17,14 +17,11 @@ expect  "Detect: DRAM at 4000 answers with bits 08 wrong" 5000
 expect  "Detect: RESULT INCONCLUSIVE" 5000
 refuse  "no DRAM answered"
 wait    "Opening screen 'Main Menu'" 60000
-press   DOWN 5
-press   SELECT
+select  "DRAM"
 wait    "Opening screen 'DRAM'" 5000
-press   DOWN 3
-press   SELECT
+select  "DRAM Single"
 wait    "Opening screen 'DRAM Single'" 5000
-press   DOWN 2
-press   SELECT
+select  "Checkerboard"
 press   RIGHT
 
 expect  "DRAM: Checkerboard normal errors=8192 first=4001 exp=AA bits=08" 60000

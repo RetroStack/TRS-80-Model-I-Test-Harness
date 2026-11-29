@@ -16,11 +16,10 @@ expect  "Target: RESULT proposed=EI alone" 30000
 press   SELECT
 wait    "Opening screen 'Main Menu'" 60000
 
-# Exp Interface is the twelfth row; EI Check its first.
-press   DOWN 11
-press   SELECT
+# Exp Interface > EI Check.
+select  "Exp Interface"
 wait    "Opening screen 'Exp Interface'" 5000
-press   SELECT
+select  "EI Check"
 expect  "EI: START target=EI alone" 5000
 expect  "EI: clock clears=1 sets=1 mirror=1 kept=1/1 intFollows=1 intReleased=1 ticks=" 30000
 expect  "EI: RAM 8000 answers=1 wrongBits=00" 5000
@@ -37,8 +36,7 @@ press   MENU
 wait    "Opening screen 'Exp Interface'" 5000
 press   MENU
 wait    "Opening screen 'Main Menu'" 5000
-press   UP 7
-press   SELECT
+select  "Diagnosis"
 expect  "Ledger: BEGIN board=Unknown passed=88 failed=0 ran=no target=EI alone" 30000
 expect  "Ledger: suspect=0 undecided=0 untested=0 partly=0 good=45 seen=0 eye=0 unreached=14" 5000
 expect  "Ledger: next none" 5000

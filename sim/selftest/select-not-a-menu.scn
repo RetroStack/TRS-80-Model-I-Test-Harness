@@ -1,0 +1,7 @@
+# must fail: select: the screen open is 'Test Harness', which sim/scenarios/menus.txt does not list
+name    A row selected on a screen that is no menu
+target  nothing
+wait    "Opening screen 'Test Harness'" 30000
+select  "DRAM"
+rules   clean
+fights  none

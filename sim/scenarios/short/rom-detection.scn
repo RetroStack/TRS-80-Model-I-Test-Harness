@@ -5,10 +5,9 @@ name    A healthy Rev G: ROM detection with contents it cannot know
 
 target  model-i revg
 wait    "Opening screen 'Main Menu'" 60000
-press   DOWN 6
-press   SELECT
+select  "ROM"
 wait    "Opening screen 'ROM'" 5000
-press   SELECT
+select  "ROM Detection"
 expect  "ROM: RESULT INCONCLUSIVE type=- A=E076 B=F152 C=F88B" 60000
 
 rules   clean

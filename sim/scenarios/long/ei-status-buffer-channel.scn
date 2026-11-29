@@ -16,10 +16,9 @@ press   SELECT
 expect  "Config: target not set -> EI alone" 5000
 wait    "Opening screen 'Main Menu'" 60000
 
-press   DOWN 11
-press   SELECT
+select  "Exp Interface"
 wait    "Opening screen 'Exp Interface'" 5000
-press   SELECT
+select  "EI Check"
 expect  "EI: clock clears=0 sets=0 mirror=0 kept=0/0 intFollows=1 intReleased=1 ticks=" 30000
 expect  "Ledger: EI check, 22 probes, 3 failed" 10000
 expect  "EI: RESULT FAIL" 5000
@@ -30,8 +29,7 @@ press   MENU
 wait    "Opening screen 'Exp Interface'" 5000
 press   MENU
 wait    "Opening screen 'Main Menu'" 5000
-press   UP 7
-press   SELECT
+select  "Diagnosis"
 expect  "Ledger: suspect=1 undecided=1 untested=0 partly=0 good=43 seen=0 eye=0 unreached=14" 30000
 expect  "Ledger: suspect ei.Z49 74LS367 explains \"EI clock bit stays 1 +2\" alone=1" 5000
 expect  "Ledger: UNDECIDED: ei.Z40" 5000

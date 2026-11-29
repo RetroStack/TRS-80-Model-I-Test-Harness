@@ -8,16 +8,13 @@ target  model-i revg
 wait    "Opening screen 'Main Menu'" 60000
 refuse  "which does not fit"
 
-press   SELECT
+select  "Board Rev"
 wait    "Opening screen 'Board Rev'" 5000
-press   DOWN 2
-press   SELECT
+select  "Rev D"
 expect  "Config: board revision Unknown -> Rev D" 5000
 wait    "Opening screen 'Main Menu'" 5000
 
-# HW Detection is the fourth row.
-press   DOWN 3
-press   SELECT
+select  "HW Detection"
 expect  "Detect: revision hint: Rev G (answers=1 pin39low=1 rasCasHeld=0/1 bit6=0/1)" 30000
 expect  "Detect: board revision is set to Rev D, which does not fit" 5000
 # Nothing is changed for the operator.

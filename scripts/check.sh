@@ -336,6 +336,17 @@ else
   pass "every host test is listed in its program's main()"
 fi
 
+# 17. The simulated bench's table of menus has the firmware's rows. Scenarios
+#     select a row by its label (sim/scenarios/menus.txt); a row added, moved
+#     or renamed in the firmware and not in the table selects the wrong one.
+rule=17
+if menus="$(python3 -B scripts/check_menus.py 2>&1)"; then
+  pass "the bench's menu table has the firmware's rows"
+else
+  fail "the bench's menu table and the firmware's menus differ:"
+  echo "$menus" | sed 's/^/        /'
+fi
+
 summary="$passes ok, $skips skipped${skipped:+ ($skipped)}, $failures failed"
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
   echo "scripts/check.sh: $summary" >>"$GITHUB_STEP_SUMMARY"

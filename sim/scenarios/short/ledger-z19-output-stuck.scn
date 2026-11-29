@@ -11,13 +11,11 @@ fault   pin Z19 14 low
 
 wait    "Ledger: hardware detection, 28 probes, 1 failed" 60000
 wait    "Opening screen 'Main Menu'" 30000
-press   SELECT
+select  "Board Rev"
 wait    "Opening screen 'Board Rev'" 5000
-press   DOWN 4
-press   SELECT
+select  "Rev G"
 wait    "Opening screen 'Main Menu'" 5000
-press   DOWN 4
-press   SELECT
+select  "Diagnosis"
 
 expect  "Ledger: BEGIN board=Rev G passed=95 failed=1" 20000
 expect  "Ledger: suspect=4 undecided=0" 5000

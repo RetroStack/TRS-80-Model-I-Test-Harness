@@ -5,10 +5,9 @@ name    A healthy Rev G with a Level II ROM: detection knows the set
 target  model-i revg
 rom     level2
 wait    "Opening screen 'Main Menu'" 60000
-press   DOWN 6
-press   SELECT
+select  "ROM"
 wait    "Opening screen 'ROM'" 5000
-press   SELECT
+select  "ROM Detection"
 expect  "ROM: RESULT PASS" 60000
 
 refuse  "[ERR"

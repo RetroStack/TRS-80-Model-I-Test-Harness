@@ -5,14 +5,11 @@ name    Rev G, a video RAM chip out of its socket: the firmware names it
 target  model-i revg
 fault   remove Z45
 wait    "Opening screen 'Main Menu'" 60000
-press   DOWN 8
-press   SELECT
+select  "Video"
 wait    "Opening screen 'Video'" 5000
-press   DOWN 3
-press   SELECT
+select  "VRAM Single"
 wait    "Opening screen 'VRAM Single'" 5000
-press   DOWN 2
-press   SELECT
+select  "Checkerboard"
 wait    "Opening screen 'VRAM Single'" 5000
 press   RIGHT
 

@@ -95,6 +95,7 @@ fights  none
 | `wait "<text>" <ms>`, `expect "<text>" <ms>` | run until the serial log says so, looking only after the last match |
 | `refuse "<text>"` | the log so far must not say so |
 | `press <button> [<times>]` | `MENU SELECT LEFT RIGHT UP DOWN`; waits until the screen is drawn, as an operator does |
+| `select "<row>"` | a row of the menu that is open, by its label: `UP` or `DOWN` the shorter way to it, `SELECT`, and the log has to say that row was selected. The menus and their rows are in `sim/scenarios/menus.txt` |
 | `idle` | run until the screen is drawn |
 | `reset <ms>` | the Model I's RESET held |
 | `key <legend> down` / `up` | a key of the Model I, by what is printed on it |
@@ -109,10 +110,16 @@ fights  none
 | `restart allowed` | the firmware may start again once more without failing the scenario |
 
 A part or net of the Expansion Interface is written `ei:Z13`; on a target without an interface
-that fails the scenario. Menu rows are reached by counting presses of `DOWN`: a freshly started
-harness stands on the first row of every menu, and a menu opened again stands on the row it was
-left from with SELECT - which is why a scenario that comes back to the main menu from Exp
-Interface reaches Diagnosis with `press UP 7`. Rows that are greyed out are skipped.
+that fails the scenario.
+
+**Menu rows** are selected by their label: `select "Diagnosis"`. The bench follows which menu is
+open and which row it stands on from the log - a freshly started harness stands on the first row
+of every menu, a menu opened again on the row it was left from with SELECT, Board Rev on the
+revision that is set - and the library logs every row it selects with its label, which the step
+checks. A row added to a menu then changes `sim/scenarios/menus.txt`, which `scripts/check.sh`
+compares with the firmware's sources, and no scenario. The menus that grey out rows (Cassette,
+Signal Gen) are not in the table: their rows are counted with `press DOWN`, and greyed-out rows
+are skipped.
 
 **How a scenario closes.** Every scenario has a `rules` and a `fights` step - the bench fails
 one without - so that none passes whatever the firmware did to the bus. Every scenario that

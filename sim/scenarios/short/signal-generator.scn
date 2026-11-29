@@ -11,11 +11,9 @@ name    The Signal Generator on a Rev G with its interface: every line LOW and H
 
 target  model-i+ei revg
 wait    "Opening screen 'Main Menu'" 90000
-press   DOWN 10
-press   SELECT
+select  "Advanced"
 wait    "Opening screen 'Advanced'" 5000
-press   DOWN
-press   SELECT
+select  "Signal Gen"
 wait    "Opening screen 'Signal Gen'" 5000
 press   SELECT
 expect  "SigGen: TEST* = LOW, bus taken" 5000

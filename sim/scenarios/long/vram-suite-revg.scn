@@ -5,11 +5,9 @@ name    A healthy Rev G: the whole video RAM suite
 
 target  model-i revg
 wait    "Opening screen 'Main Menu'" 60000
-press   DOWN 8
-press   SELECT
+select  "Video"
 wait    "Opening screen 'Video'" 5000
-press   DOWN 2
-press   SELECT
+select  "VRAM Tests"
 wait    "Opening screen 'VRAM Tests'" 5000
 press   RIGHT
 

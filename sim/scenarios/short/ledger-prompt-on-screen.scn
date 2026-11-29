@@ -20,13 +20,11 @@ expect  "Ledger: machine seen running its ROM (prompt on the screen)" 60000
 wait    "Opening screen 'Main Menu'" 30000
 refuse  "keyboard scan heard"
 
-press   SELECT
+select  "Board Rev"
 wait    "Opening screen 'Board Rev'" 5000
-press   DOWN 4
-press   SELECT
+select  "Rev G"
 wait    "Opening screen 'Main Menu'" 5000
-press   DOWN 4
-press   SELECT
+select  "Diagnosis"
 
 # The crystal, the Z80, its clock divider and three packages of its own
 # logic: six parts no probe sees any fault of.

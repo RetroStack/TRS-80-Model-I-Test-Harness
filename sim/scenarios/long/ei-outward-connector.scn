@@ -25,17 +25,15 @@ expect  "Config: target not set -> EI outward" 5000
 wait    "Opening screen 'Main Menu'" 5000
 refuse  "Diag: START"
 
-# Bus Check from the menu, the third row.
-press   DOWN 2
-press   SELECT
+# Bus Check from the menu.
+select  "Bus Check"
 expect  "Bus: not taken (bus check), the target is an interface's outward connector" 10000
 expect  "Diag: RESULT SKIPPED bus must not be taken" 5000
 press   SELECT
 wait    "Opening screen 'Main Menu'" 5000
 
-# HW Detection, the row below.
-press   DOWN 1
-press   SELECT
+# HW Detection.
+select  "HW Detection"
 expect  "Bus: not taken (hardware detection), the target is an interface's outward connector" 10000
 expect  "Detect: RESULT SKIPPED bus not available" 5000
 

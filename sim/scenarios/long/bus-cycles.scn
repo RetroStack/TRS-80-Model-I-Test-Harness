@@ -22,11 +22,10 @@ expect  "Diag: RESULT FAIL" 60000
 press   SELECT
 wait    "Opening screen 'Main Menu'" 10000
 
-press   DOWN 6
-press   SELECT
+select  "ROM"
 wait    "Opening screen 'ROM'" 5000
 trace   start bus-cycles
-press   SELECT
+select  "ROM Detection"
 expect  "ROM: RESULT" 60000
 trace   stop
 

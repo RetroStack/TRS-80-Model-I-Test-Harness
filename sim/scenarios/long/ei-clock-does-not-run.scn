@@ -20,10 +20,9 @@ press   SELECT
 expect  "Config: target not set -> EI alone" 5000
 wait    "Opening screen 'Main Menu'" 60000
 
-press   DOWN 11
-press   SELECT
+select  "Exp Interface"
 wait    "Opening screen 'Exp Interface'" 5000
-press   SELECT
+select  "EI Check"
 expect  "EI: clock clears=1 sets=0 mirror=0 kept=0/0 intFollows=0 intReleased=1 ticks=0" 30000
 # Its memory answers: this is an interface with a fault, not an empty cable.
 expect  "EI: RAM 8000 answers=1 wrongBits=00" 5000
@@ -36,8 +35,7 @@ press   MENU
 wait    "Opening screen 'Exp Interface'" 5000
 press   MENU
 wait    "Opening screen 'Main Menu'" 5000
-press   UP 7
-press   SELECT
+select  "Diagnosis"
 expect  "Ledger: suspect=5 undecided=4 untested=0 partly=0 good=36 seen=0 eye=0 unreached=14" 30000
 expect  "Ledger: suspect ei.Z19 4049B explains \"EI clock bit stays 0 +3\" alone=1" 5000
 expect  "Ledger: suspect ei.Z22 74LS90 explains \"EI clock bit stays 0 +3\" alone=1" 5000

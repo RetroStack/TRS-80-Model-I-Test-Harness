@@ -21,12 +21,10 @@ expect  "Target: RESULT proposed=EI alone" 30000
 press   SELECT
 wait    "Opening screen 'Main Menu'" 60000
 
-# Exp Interface, then its second row.
-press   DOWN 11
-press   SELECT
+# Exp Interface > EI RAM.
+select  "Exp Interface"
 wait    "Opening screen 'Exp Interface'" 5000
-press   DOWN 1
-press   SELECT
+select  "EI RAM"
 wait    "Opening screen 'EI RAM'" 5000
 expect  "EI RAM: memory answers at 8000=1 C000=0" 10000
 # Nothing is written before RIGHT - but for the two cells of each bank that
@@ -50,8 +48,7 @@ press   MENU
 wait    "Opening screen 'Exp Interface'" 10000
 press   MENU
 wait    "Opening screen 'Main Menu'" 5000
-press   UP 7
-press   SELECT
+select  "Diagnosis"
 expect  "Ledger: suspect ei.Z13 MK4116 explains \"DRAM 8000 bit 3\" alone=1" 30000
 # The suite alone leaves three parts that could explain the bit - the chip,
 # the chip of the same bit in the other bank, a data buffer - and the ledger

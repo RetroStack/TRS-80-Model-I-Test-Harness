@@ -1,0 +1,130 @@
+# The menus a scenario selects a row of by its label, with the step
+#   select  "<label>"
+# (docs/simulated-bench.md). One block a menu:
+#
+#   menu   <its title, as the log names it: "Opening screen '<title>'">
+#   from   <the source that writes its rows> <the array that holds them>
+#   opens  first | kept <name> | revision
+#          where the menu stands when it opens: on its first row; on the row
+#          it was last left from with SELECT, kept under <name> (menus with
+#          the same name share the row); or on the board revision set
+#   then one row a line, in order, as the firmware writes it.
+#
+# scripts/check_menus.py, run by scripts/check.sh, compares every list with
+# its source. A menu that greys out rows (Cassette, Signal Gen) is not here:
+# its rows are counted with UP and DOWN.
+
+menu   Main Menu
+from   M1TestHarness/screens/MainMenu.cpp menuItems
+opens  kept main
+Board Rev
+Target
+Bus Check
+HW Detection
+Diagnosis
+DRAM
+ROM
+Cassette
+Video
+Keyboard
+Advanced
+Exp Interface
+About
+Shield Test
+Help
+
+menu   Board Rev
+from   M1TestHarness/globals.cpp getBoardRevisionString
+opens  revision
+Unknown
+Rev A
+Rev D
+Rev E
+Rev G
+TEC 10
+TEC 20
+TEC 30
+TEC 40
+TEC 50
+
+menu   DRAM
+from   M1TestHarness/screens/dram/DRAMMenu.cpp menuItems
+opens  kept dram
+DRAM Size
+DRAM Viewer
+DRAM Tests
+DRAM Single
+
+menu   ROM
+from   M1TestHarness/screens/rom/ROMMenu.cpp menuItems
+opens  kept rom
+ROM Detection
+ROM Viewer
+ROM Dump
+
+menu   Video
+from   M1TestHarness/screens/video/VideoMenu.cpp menuItems
+opens  kept video
+Screen Mirror
+VRAM Viewer
+VRAM Tests
+VRAM Single
+Char Mode
+Char Gen
+Lowercase Mod
+Test Screens
+
+menu   Test Screens
+from   M1TestHarness/screens/video/VideoTestScreensMenu.cpp TEST_SCREEN_LABELS
+opens  first
+All Characters
+Frame
+White
+Black
+All @
+All 1st Char
+Looks right?
+
+menu   Exp Interface
+from   M1TestHarness/screens/expansion/ExpansionMenu.cpp menuItems
+opens  kept expansion
+EI Check
+EI RAM
+
+menu   Advanced
+from   M1TestHarness/screens/advanced/AdvancedMenu.cpp menuItems
+opens  kept advanced
+Oscilloscope
+Signal Gen
+
+menu   DRAM Single
+from   M1TestHarness/screens/common/RAMTestSuiteConsole.cpp RAM_ALGORITHM_NAMES
+opens  kept ram-single
+Repeated Write
+Repeated Read
+Checkerboard
+Walking Ones
+Walking Zeros
+March C-
+Moving Inversion
+March SS
+March LA
+Read Destructive
+Address Uniqueness
+Retention
+
+menu   VRAM Single
+from   M1TestHarness/screens/common/RAMTestSuiteConsole.cpp RAM_ALGORITHM_NAMES
+opens  kept ram-single
+Repeated Write
+Repeated Read
+Checkerboard
+Walking Ones
+Walking Zeros
+March C-
+Moving Inversion
+March SS
+March LA
+Read Destructive
+Address Uniqueness
+Retention

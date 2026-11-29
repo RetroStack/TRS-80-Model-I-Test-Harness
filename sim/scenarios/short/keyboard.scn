@@ -5,8 +5,7 @@ name    A healthy Rev G: the keyboard tester sees the keys of the netlist
 
 target  model-i revg
 wait    "Opening screen 'Main Menu'" 60000
-press   DOWN 9
-press   SELECT
+select  "Keyboard"
 expect  "Keyboard: START keys=52" 10000
 idle
 key     A down

@@ -15,13 +15,11 @@ wait    "Diag: RESULT FAIL" 20000
 press   SELECT
 wait    "Ledger: hardware detection, 28 probes, 4 failed" 30000
 wait    "Opening screen 'Main Menu'" 30000
-press   SELECT
+select  "Board Rev"
 wait    "Opening screen 'Board Rev'" 5000
-press   DOWN 4
-press   SELECT
+select  "Rev G"
 wait    "Opening screen 'Main Menu'" 5000
-press   DOWN 4
-press   SELECT
+select  "Diagnosis"
 
 expect  "Ledger: BEGIN board=Rev G passed=91 failed=5" 20000
 expect  "Ledger: suspect=6 undecided=11" 5000

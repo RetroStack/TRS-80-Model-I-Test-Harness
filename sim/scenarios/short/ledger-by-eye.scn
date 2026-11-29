@@ -7,43 +7,35 @@ name    A healthy Rev G: the operator finds the picture right, the video chain i
 target  model-i revg
 
 wait    "Opening screen 'Main Menu'" 60000
-press   DOWN 8
-press   SELECT
+select  "Video"
 wait    "Opening screen 'Video'" 5000
-press   DOWN 7
-press   SELECT
+select  "Test Screens"
 wait    "Opening screen 'Test Screens'" 5000
 
 # No pattern yet: there is nothing to judge, and nothing is recorded.
-press   DOWN 6
-press   SELECT
+select  "Looks right?"
 expect  "Video: no test screen is shown, nothing to judge" 5000
 refuse  "Ledger: picture judged"
 
-press   UP 6
-press   SELECT
+select  "All Characters"
 expect  "Video: test screen All Characters written" 10000
-press   DOWN 6
-press   SELECT
+select  "Looks right?"
 expect  "Ledger: picture judged right by the operator" 5000
 # The answer can be taken back, and given again.
-press   SELECT
+select  "Looks right?"
 expect  "Ledger: picture judged wrong by the operator" 5000
-press   SELECT
+select  "Looks right?"
 expect  "Ledger: picture judged right by the operator" 5000
 
 press   MENU
 wait    "Opening screen 'Video'" 5000
 press   MENU
 wait    "Opening screen 'Main Menu'" 5000
-press   UP 8
-press   SELECT
+select  "Board Rev"
 wait    "Opening screen 'Board Rev'" 5000
-press   DOWN 4
-press   SELECT
+select  "Rev G"
 wait    "Opening screen 'Main Menu'" 5000
-press   DOWN 4
-press   SELECT
+select  "Diagnosis"
 
 # 21 parts on the video sheets that no probe sees any fault of.
 expect  "Ledger: BEGIN board=Rev G passed=96 failed=0 ran=no picture=yes" 20000
