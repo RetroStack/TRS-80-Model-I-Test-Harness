@@ -76,7 +76,7 @@ jobs:
           for display in ST7796 ST7789_320x240 ST7789_240x240 ST7789_320x170 ST7735 \
                          ILI9341 HX8357 SSD1306 SH1106; do
             arduino-cli compile --fqbn arduino:avr:mega \
-              --build-property "compiler.cpp.extra_flags=-DHARNESS_DISPLAY=HARNESS_DISPLAY_${display} -DHARNESS_BUILD_ID=\"${GITHUB_REF_NAME}\"" \
+              --build-property "compiler.cpp.extra_flags=-DHARNESS_DISPLAY=HARNESS_DISPLAY_${display} -DHARNESS_BUILD_ID=\"${GITHUB_REF_NAME}\" -DHARNESS_LIBRARY_ID=\"${M1_LIBRARY_REF:0:12}\"" \
               --libraries .ci-libraries --build-path "build/${display}" M1TestHarness
             HARNESS_DISPLAY="${display}" sh scripts/size_check.sh \
               "$(ls "$HOME"/.arduino15/packages/arduino/tools/avr-gcc/*/bin/avr-size | head -n 1)" \

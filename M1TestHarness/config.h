@@ -118,6 +118,10 @@
 //                into a generated header that globals.cpp includes.
 //   arduino-cli  pass -DHARNESS_BUILD_ID=\"...\" as above; the CI job does.
 //   Arduino IDE  nothing sets it, and it reads "dev".
+//
+// HARNESS_LIBRARY_ID, the commit of the TRS-80 Model I library, comes from
+// the same places - build_id.py, or -DHARNESS_LIBRARY_ID=\"...\" in CI - and
+// reads "unknown" where nothing sets it. The report shows it.
 
 // ---------------------------------------------------------------------------
 // Experimental features: HARNESS_EXPERIMENTAL

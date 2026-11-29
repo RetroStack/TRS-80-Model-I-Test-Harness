@@ -660,9 +660,11 @@ The chips are named as in the DRAM tests: bit 0 to 7 are `Z16` down to `Z9` at `
 
 ## About, Shield Test, Help
 
-- **About** - version, build, library version, display, settings, free memory. **`RT` sends
-  a report to the serial port**: the same and what each test said when it last ran, between
-  `Report: BEGIN` and `Report: END`. Paste it into a bug report.
+- **About** - version, build, library version, the display's driver (and its size where the
+  line has room), settings, free memory. **`RT` sends a report to the serial port**: the
+  same, how the firmware was built (`path=`, and the library's commit, `libraryId=`) and what
+  each test said when it last ran, between `Report: BEGIN` and `Report: END`. Paste it into
+  a bug report.
 - **Shield Test** - the harness's own buttons and LED. Each button shows while it is down
   and is counted once seen; the LED goes through red, green, blue, yellow, magenta, cyan and
   white. MENU is one of the buttons under test: press it twice to leave. Use it when you

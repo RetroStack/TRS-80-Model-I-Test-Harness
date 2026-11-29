@@ -67,6 +67,20 @@ void test_an_ei_row_splits_below_32_columns() {
   TEST_ASSERT_TRUE(ConsoleFit::eiRowOnOneLine(NARROW));
 }
 
+// The display's name is what tells the images apart: it is always there,
+// and the size joins it where the line has room.
+void test_about_names_the_display_and_its_size_where_they_fit() {
+  TEST_ASSERT_TRUE(ConsoleFit::displaySizeFits(WIDE, length("ST7796S 320x480"), length("480x320")));
+  TEST_ASSERT_TRUE(
+      ConsoleFit::displaySizeFits(NARROW, length("ST7789 320x240"), length("320x240")));
+  TEST_ASSERT_FALSE(
+      ConsoleFit::displaySizeFits(ST7735, length("ST7735 128x160"), length("160x128")));
+  TEST_ASSERT_FALSE(ConsoleFit::displaySizeFits(OLED, length("SSD1306"), length("128x64")));
+  // The longest name alone on the narrowest panel: "Display: SH1106 (I2C)".
+  TEST_ASSERT_TRUE(length("Display: SH1106 (I2C)") <= OLED);
+  TEST_ASSERT_TRUE(length("Display: ST7735 128x160") <= ST7735);
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_columns_of_each_panel);
@@ -74,5 +88,6 @@ int main(int, char**) {
   RUN_TEST(test_a_rom_sum_keeps_its_four_digits_on_one_line);
   RUN_TEST(test_a_chip_name_goes_whole_onto_the_next_line);
   RUN_TEST(test_an_ei_row_splits_below_32_columns);
+  RUN_TEST(test_about_names_the_display_and_its_size_where_they_fit);
   return UNITY_END();
 }

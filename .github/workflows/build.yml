@@ -210,8 +210,9 @@ jobs:
       # Same warning set as the PlatformIO build (-Wall -Wextra -Wshadow, minus
       # unused parameters). They are shown, not fatal: arduino-cli cannot limit
       # -Werror to the sketch, and the libraries and core are not warning-free.
-      # HARNESS_BUILD_ID: the commit, for the boot log and the About screen.
-      # The PlatformIO job gets it from scripts/build_id.py.
+      # HARNESS_BUILD_ID: the commit, for the boot log and the About screen;
+      # HARNESS_LIBRARY_ID: the library's, for the report. The PlatformIO job
+      # gets both from scripts/build_id.py.
       # HARNESS_DISPLAY: the display of this leg; the value is one of the
       # fixed names in the matrix above.
       - name: Compile sketch
@@ -219,7 +220,8 @@ jobs:
           arduino-cli compile --fqbn arduino:avr:mega --warnings all
           --build-property "compiler.cpp.extra_flags=-Wshadow -Wno-unused-parameter
           -DHARNESS_DISPLAY=HARNESS_DISPLAY_${{ matrix.display }}
-          -DHARNESS_BUILD_ID=\"$(git describe --always --dirty)\""
+          -DHARNESS_BUILD_ID=\"$(git describe --always --dirty)\"
+          -DHARNESS_LIBRARY_ID=\"${M1_LIBRARY_REF:0:12}\""
           --libraries .ci-libraries --build-path build/arduino M1TestHarness
 
       # HARNESS_DISPLAY: an OLED keeps a frame buffer on the heap, and its

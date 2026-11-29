@@ -5,6 +5,7 @@
 #include <Model1.h>
 
 #include "../../Buttons.h"
+#include "../../ConsoleFit.h"
 #include "../../CountOf.h"
 #include "../../ScreenFactory.h"
 #include "../../Texts.h"
@@ -56,11 +57,21 @@ void AboutConsole::_executeOnce() {
   println(Text::repositoryName());
   println();
 
-  // What a support request needs to say about this unit.
+  // What a support request needs to say about this unit. The display's
+  // driver tells the images apart; its size joins it where there is room.
+  const char* displayName = M1Shield.getDisplayProvider().name();
+  char size[12];
+  snprintf_P(size, sizeof(size), PSTR("%ux%u"), M1Shield.getScreenWidth(),
+             M1Shield.getScreenHeight());
   print(F("Display: "));
-  print(M1Shield.getScreenWidth());
-  print('x');
-  println(M1Shield.getScreenHeight());
+  print(displayName);
+  if (ConsoleFit::displaySizeFits(ConsoleFit::columns(M1Shield.getScreenWidth()),
+                                  (uint8_t)strlen(displayName), (uint8_t)strlen(size))) {
+    print(F(" ("));
+    print(size);
+    print(')');
+  }
+  println();
   print(F("Board: "));
   print(Globals.getBoardRevisionString());
   print(F("   DRAM: "));

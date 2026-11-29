@@ -26,6 +26,14 @@ const char GlobalsClass::VERSION[] PROGMEM = "1.3.0";
 #endif
 const char GlobalsClass::BUILD_ID[] PROGMEM = HARNESS_BUILD_ID;
 
+// HARNESS_LIBRARY_ID (config.h): the library's commit, from the same places.
+#ifndef HARNESS_LIBRARY_ID
+#define HARNESS_LIBRARY_ID "unknown"
+#endif
+namespace {
+const char LIBRARY_ID[] PROGMEM = HARNESS_LIBRARY_ID;
+}  // namespace
+
 GlobalsClass Globals;
 
 // See ScreenFactory.h. Written straight to the serial port, in the logger's
@@ -481,6 +489,18 @@ void logSystemReport() {
   Globals.logger.infoF(F("Report: firmware=%S build=%S library=%u.%u.%u"), GlobalsClass::VERSION,
                        GlobalsClass::BUILD_ID, Model1.getVersionMajor(), Model1.getVersionMinor(),
                        Model1.getVersionRevision());
+  // How it was built: the line above names a version that two commits of
+  // the library carry, and the boot line, which names the path, is gone by
+  // the time a report is asked for.
+  // PLATFORMIO is PlatformIO's, on every file; PLATFORMIO_COMPILATION is
+  // src/main.cpp's, on the sketch alone.
+  Globals.logger.infoF(F("Report: path=%S libraryId=%S"),
+#ifdef PLATFORMIO
+                       F("PlatformIO"),
+#else
+                       F("Arduino"),
+#endif
+                       (const __FlashStringHelper*)LIBRARY_ID);
   Globals.logger.infoF(
       F("Report: display=%s %ux%u refresh=OCR2A:%u joystick=%u experimental=%u debug=%u"),
       M1Shield.getDisplayProvider().name(), M1Shield.getScreenWidth(), M1Shield.getScreenHeight(),

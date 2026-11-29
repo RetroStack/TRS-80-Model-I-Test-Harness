@@ -326,6 +326,7 @@ Three things are written on request, as text to attach to a support request:
 ```text
 Report: BEGIN
 Report: firmware=1.1.0 build=7b64f20 library=1.4.0
+Report: path=PlatformIO libraryId=a2b61edfebcc
 Report: target=Model I board=Rev G lowerCase=No dramSize=16KB dramDetected=16KB
 Report: busCheck=PASS detection=PASS dram=none vram=none rom=PASS
 Report: END
