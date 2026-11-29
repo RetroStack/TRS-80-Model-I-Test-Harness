@@ -648,6 +648,14 @@ fails.
 The chips are named as in the DRAM tests: bit 0 to 7 are `Z16` down to `Z9` at `8000` and
 `Z8` down to `Z1` at `C000`. The result goes to Diagnosis bit by bit.
 
+### EI Single, EI Viewer
+
+- **EI Single** - one algorithm of the suite on the same banks, as DRAM Single is for the main
+  board's memory. Like it, it leaves no result beside the menu row.
+- **EI Viewer** - the interface's memory from `8000` as hex and characters, as the DRAM
+  Viewer shows the main board's; RIGHT dumps it to the serial port (`EI RAM: DUMP BEGIN`). A
+  bank where nothing answers reads `FF`.
+
 ## About, Shield Test, Help
 
 - **About** - version, build, library version, display, settings, free memory. **`RT` sends

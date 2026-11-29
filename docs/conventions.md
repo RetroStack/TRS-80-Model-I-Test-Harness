@@ -208,6 +208,7 @@ Two rows are longer and are cut on a 240-pixel panel: Exp Interface with a resul
 | Cassette | Cass. Tests, Song Player, Motor Relay (setting) |
 | Video | Screen Mirror, VRAM Viewer, VRAM Tests, VRAM Single, Char Mode, Char Gen, Lowercase Mod (settings), Test Screens |
 | Advanced | Oscilloscope, Signal Gen |
+| Exp Interface | EI Check, EI RAM, EI Single, EI Viewer |
 
 The keyboard test has two views and its title names the one that is shown: Keyboard, Key
 Matrix. The oscilloscope has pages, and a plot that can be held; its title says which

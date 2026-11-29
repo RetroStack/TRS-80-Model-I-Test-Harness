@@ -20,7 +20,8 @@
 // finds goes to the parts ledger bit by bit.
 class EiRamTestSuiteConsole : public RAMTestSuiteConsole {
  public:
-  EiRamTestSuiteConsole();
+  // All the passes (EI RAM), or those of one algorithm (EI Single).
+  explicit EiRamTestSuiteConsole(RamTests::PassSet passes = RamTests::ALL_PASSES);
 
  protected:
   void _executeOnce() override;  // the introduction; RIGHT starts the run

@@ -90,6 +90,8 @@ from   M1TestHarness/screens/expansion/ExpansionMenu.cpp menuItems
 opens  kept expansion
 EI Check
 EI RAM
+EI Single
+EI Viewer
 
 menu   Advanced
 from   M1TestHarness/screens/advanced/AdvancedMenu.cpp menuItems
@@ -114,6 +116,22 @@ Address Uniqueness
 Retention
 
 menu   VRAM Single
+from   M1TestHarness/screens/common/RAMTestSuiteConsole.cpp RAM_ALGORITHM_NAMES
+opens  kept ram-single
+Repeated Write
+Repeated Read
+Checkerboard
+Walking Ones
+Walking Zeros
+March C-
+Moving Inversion
+March SS
+March LA
+Read Destructive
+Address Uniqueness
+Retention
+
+menu   EI Single
 from   M1TestHarness/screens/common/RAMTestSuiteConsole.cpp RAM_ALGORITHM_NAMES
 opens  kept ram-single
 Repeated Write

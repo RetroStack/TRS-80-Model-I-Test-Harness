@@ -1,0 +1,47 @@
+name    An Expansion Interface alone with one RAM chip out: EI Single names it, EI Viewer dumps the banks
+
+# Z13 holds bit 3 of the bank at 8000. One algorithm of the suite finds it
+# on the interface's memory, as DRAM Single would on the main board's, and
+# MENU leads back to the list of algorithms. The viewer starts at 8000,
+# where an interface alone has its memory - the DRAM viewer starts at 4000,
+# where nothing is.
+
+target  ei
+fault   remove ei:Z13
+
+expect  "Target: RESULT proposed=EI alone" 30000
+press   SELECT
+wait    "Opening screen 'Main Menu'" 60000
+
+select  "Exp Interface"
+wait    "Opening screen 'Exp Interface'" 5000
+select  "EI Single"
+wait    "Opening screen 'EI Single'" 5000
+select  "Checkerboard"
+wait    "Opening screen 'EI Single'" 5000
+expect  "EI RAM: memory answers at 8000=1 C000=1" 10000
+press   RIGHT
+expect  "EI RAM: START range=8000-FFFF" 30000
+expect  "EI RAM: Exp. Interface bit 3 (Z13) errors=" 600000
+expect  "EI RAM: RESULT FAIL" 5000
+refuse  "(Z12) errors="
+refuse  "(Z14) errors="
+
+press   RIGHT
+press   RIGHT
+press   MENU
+wait    "Opening screen 'EI Single'" 10000
+press   MENU
+wait    "Opening screen 'Exp Interface'" 5000
+
+select  "EI Viewer"
+wait    "Opening screen 'EI Viewer'" 5000
+# The viewers lose the first press after a page (TODO): DOWN takes it.
+press   DOWN
+press   RIGHT
+expect  "EI RAM: DUMP BEGIN range=8000-FFFF" 10000
+expect  "EI RAM: DUMP END bytes=32768" 300000
+
+rules   clean
+fights  none but INT* 100us
+refresh below 2000

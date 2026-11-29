@@ -32,6 +32,15 @@ void test_no_region_reaches_the_expansion_interface_io_block() {
   // Reading 0x37E0-0x37FF has side effects there (it clears interrupt latches).
   TEST_ASSERT_TRUE(MemoryViewer::regionEnd(Region::ROM, 48) <= MemoryMap::EI_IO_FIRST);
   TEST_ASSERT_TRUE(MemoryViewer::regionStart(Region::VIDEO_RAM) > MemoryMap::EI_IO_LAST);
+  TEST_ASSERT_TRUE(MemoryViewer::regionStart(Region::EI_RAM) > MemoryMap::EI_IO_LAST);
+}
+
+// The interface's memory: both banks, 8000 to the top, whatever DRAM size is
+// set - an interface alone has nothing at 4000, where the DRAM viewer starts.
+void test_the_interface_region_is_its_two_banks() {
+  TEST_ASSERT_EQUAL_HEX16(0x8000, MemoryViewer::regionStart(Region::EI_RAM));
+  TEST_ASSERT_EQUAL_UINT32(0x10000UL, MemoryViewer::regionEnd(Region::EI_RAM, 0));
+  TEST_ASSERT_EQUAL_UINT32(0x10000UL, MemoryViewer::regionEnd(Region::EI_RAM, 16));
 }
 
 void test_dram_ends_where_the_configured_size_says() {
@@ -315,6 +324,7 @@ int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_the_three_regions);
   RUN_TEST(test_no_region_reaches_the_expansion_interface_io_block);
+  RUN_TEST(test_the_interface_region_is_its_two_banks);
   RUN_TEST(test_dram_ends_where_the_configured_size_says);
   RUN_TEST(test_an_address_is_in_a_region_from_its_start_to_one_before_its_end);
   RUN_TEST(test_layout_for_each_panel_width);

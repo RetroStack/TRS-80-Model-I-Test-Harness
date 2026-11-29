@@ -16,7 +16,7 @@
 // has been changed, without the whole suite.
 class RamSingleTestMenu : public MenuScreen {
  public:
-  // `area` is TestArea::DRAM or TestArea::VRAM.
+  // `area` is TestArea::DRAM, TestArea::VRAM or TestArea::EI_RAM.
   explicit RamSingleTestMenu(TestArea area);
 
   // The page in the title on the small panels (showMenuPage).

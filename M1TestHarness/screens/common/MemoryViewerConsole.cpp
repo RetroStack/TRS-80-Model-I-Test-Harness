@@ -13,27 +13,42 @@
 #include "../../Texts.h"
 #include "../../globals.h"
 #include "../dram/DRAMMenu.h"
+#include "../expansion/ExpansionMenu.h"
 #include "../rom/ROMMenu.h"
 #include "../video/VideoMenu.h"
 
 using MemoryViewer::Region;
+
+namespace {
+
+// A region's names, by MemoryViewer::Region: the title, who takes the bus,
+// and what the screen and the log call it. A table, not switches: a switch
+// that only returns addresses becomes a table of its own, in RAM (Texts.cpp).
+struct ViewerNames {
+  char title[12];
+  char who[12];
+  char name[7];
+};
+const ViewerNames VIEWER_NAMES[] PROGMEM = {
+    {"ROM Viewer", "ROM viewer", "ROM"},
+    {"VRAM Viewer", "VRAM viewer", "VRAM"},
+    {"DRAM Viewer", "DRAM viewer", "DRAM"},
+    {"EI Viewer", "EI viewer", "EI RAM"},
+};
+static_assert(countOf(VIEWER_NAMES) == (uint8_t)Region::EI_RAM + 1, "a name for every region");
+
+const ViewerNames& namesOf(Region region) {
+  return VIEWER_NAMES[(uint8_t)region];
+}
+
+}  // namespace
 
 MemoryViewerConsole::MemoryViewerConsole(Region region) : ConsoleScreen() {
   _region = region;
   _currentAddress = MemoryViewer::regionStart(region);
   _dumpRequested = false;
 
-  switch (region) {
-    case Region::ROM:
-      setTitleF(F("ROM Viewer"));
-      break;
-    case Region::VIDEO_RAM:
-      setTitleF(F("VRAM Viewer"));
-      break;
-    default:
-      setTitleF(F("DRAM Viewer"));
-      break;
-  }
+  setTitleF((const __FlashStringHelper*)namesOf(region).title);
 
   _setFooter(false);
 }
@@ -51,14 +66,7 @@ void MemoryViewerConsole::_setFooter(bool dumping) {
 
 // The region as the log names it.
 const __FlashStringHelper* MemoryViewerConsole::_regionName() const {
-  switch (_region) {
-    case Region::ROM:
-      return F("ROM");
-    case Region::VIDEO_RAM:
-      return F("VRAM");
-    default:
-      return F("DRAM");
-  }
+  return (const __FlashStringHelper*)namesOf(_region).name;
 }
 
 // The dump runs here and not in the button handler: 48 KB take a quarter of
@@ -182,18 +190,7 @@ void MemoryViewerConsole::_showPage() {
   println(text);
 
   BusScope bus;
-  const __FlashStringHelper* who;
-  switch (_region) {
-    case Region::ROM:
-      who = F("ROM viewer");
-      break;
-    case Region::VIDEO_RAM:
-      who = F("VRAM viewer");
-      break;
-    default:
-      who = F("DRAM viewer");
-      break;
-  }
+  const __FlashStringHelper* who = (const __FlashStringHelper*)namesOf(_region).who;
   if (!bus.acquire(who)) {
     printBusRefused(*this);
     printWrapped(*this, Text::pressMenuForBack());
@@ -249,6 +246,8 @@ Screen* MemoryViewerConsole::actionTaken(ActionTaken action, int8_t offsetX, int
         return makeScreen<ROMMenu>();
       case Region::VIDEO_RAM:
         return makeScreen<VideoMenu>();
+      case Region::EI_RAM:
+        return makeScreen<ExpansionMenu>();
       default:
         return makeScreen<DRAMMenu>();
     }

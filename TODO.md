@@ -85,6 +85,13 @@ Started in the code and not complete. These are to be finished, not removed.
       elsewhere. The SH1106 does not run on the bench - nothing answers on its I2C bus - and
       is taken to need what the SSD1306 does; a device that acknowledges on the bench's I2C
       bus would let it be measured.
+- [ ] **The memory viewers lose the first press after a page.** Found on the bench (1.3.0),
+      in 1.2.1 already: in the ROM, VRAM, DRAM and EI viewers the first button after a page
+      is drawn does nothing - RIGHT starts no dump - and the next one works. The page is one
+      line too long where the content height is a multiple of 8 (`MemoryViewer::layoutFor`):
+      its last line reaches the line at which the library's console asks for a button, and
+      that pending wait takes the press. A host test of the layout against the console's
+      rule, then one line fewer.
 
 ## Not ported from the serial tool
 

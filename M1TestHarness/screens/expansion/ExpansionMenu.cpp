@@ -7,13 +7,16 @@
 #include "../../Texts.h"
 #include "../../globals.h"
 #include "../MainMenu.h"
+#include "../common/MemoryViewerConsole.h"
+#include "../common/RamSingleTestMenu.h"
 #include "./EiCheckConsole.h"
 #include "./EiRamTestSuiteConsole.h"
 
 ExpansionMenu::ExpansionMenu() : MenuScreen() {
   setMenuFooter(*this);
   setTitleF(F("Exp Interface"));
-  const __FlashStringHelper* menuItems[] = {F("EI Check"), F("EI RAM")};
+  const __FlashStringHelper* menuItems[] = {F("EI Check"), F("EI RAM"), F("EI Single"),
+                                            F("EI Viewer")};
   static_assert(countOf(menuItems) == ITEM_COUNT, "menu items and Item enum differ");
   setMenuItemsF(menuItems, countOf(menuItems));
   _setSelectedMenuItemIndex(Globals.getMenuItem(MenuId::EXPANSION));  // where it was left
@@ -32,6 +35,12 @@ Screen* ExpansionMenu::_getSelectedMenuItemScreen(int index) {
         return nullptr;  // a line found held: asked first
       }
       return makeScreen<EiRamTestSuiteConsole>();
+
+    case ITEM_SINGLE_TEST:  // one algorithm of the suite
+      return makeScreen<RamSingleTestMenu>(TestArea::EI_RAM);
+
+    case ITEM_VIEWER:
+      return makeScreen<MemoryViewerConsole>(MemoryViewer::Region::EI_RAM);
 
     case ITEM_BACK:
       return makeScreen<MainMenu>();

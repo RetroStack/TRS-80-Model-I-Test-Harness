@@ -15,18 +15,26 @@
 namespace MemoryViewer {
 
 // What the viewer shows.
-enum class Region : uint8_t { ROM, VIDEO_RAM, DRAM };
+// EI_RAM: the Expansion Interface's memory, 8000-FFFF, with a Model I on the
+// cable or without one; DRAM starts at 4000, where an interface alone has
+// nothing.
+enum class Region : uint8_t { ROM, VIDEO_RAM, DRAM, EI_RAM };
 
-// The first address of a region.
+const uint16_t EI_RAM_START = 0x8000;  // EiChecks::bankStart(0)
+
+// The first address of a region. (Comparisons, no switch: a switch that maps
+// four values becomes a table in RAM on the Mega.)
 inline uint16_t regionStart(Region region) {
-  switch (region) {
-    case Region::ROM:
-      return MemoryMap::ROM_START;
-    case Region::VIDEO_RAM:
-      return MemoryMap::VIDEO_RAM_START;
-    default:
-      return MemoryMap::DRAM_START;
+  if (region == Region::ROM) {
+    return MemoryMap::ROM_START;
   }
+  if (region == Region::VIDEO_RAM) {
+    return MemoryMap::VIDEO_RAM_START;
+  }
+  if (region == Region::EI_RAM) {
+    return EI_RAM_START;
+  }
+  return MemoryMap::DRAM_START;
 }
 
 // One past the last address of a region. 32 bits: 48 KB of DRAM end at
@@ -39,6 +47,8 @@ inline uint32_t regionEnd(Region region, uint16_t dramSizeKB) {
       return MemoryMap::ROM_END;
     case Region::VIDEO_RAM:
       return MemoryMap::VIDEO_RAM_END;
+    case Region::EI_RAM:
+      return 0x10000UL;  // both banks, whether memory answers there or not
     default:
       return MemoryMap::dramEnd(dramSizeKB);
   }

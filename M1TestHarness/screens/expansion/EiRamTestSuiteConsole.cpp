@@ -22,8 +22,9 @@ struct EiRamTestSuiteConsole::Io {
   }
 };
 
-EiRamTestSuiteConsole::EiRamTestSuiteConsole()
-    : RAMTestSuiteConsole(F("EI RAM"), F("EI RAM"), TestArea::EI_RAM, RamTests::ALL_PASSES),
+EiRamTestSuiteConsole::EiRamTestSuiteConsole(RamTests::PassSet passes)
+    : RAMTestSuiteConsole(passes == RamTests::ALL_PASSES ? F("EI RAM") : F("EI Single"),
+                          F("EI RAM"), TestArea::EI_RAM, passes),
       _firstBank(0),
       _bankCount(EiChecks::BANKS) {}
 
