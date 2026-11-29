@@ -93,6 +93,9 @@ void AboutConsole::_executeOnce() {
 }
 
 Screen* AboutConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
+  if (isJoystickRepeat(action, _joystickRepeat)) {
+    return nullptr;  // a joystick held to one side sends the report once per interval
+  }
   if (action & RIGHT_ANY) {
     // Everything on this page and what the tests said, as text that can be
     // pasted into a support request.

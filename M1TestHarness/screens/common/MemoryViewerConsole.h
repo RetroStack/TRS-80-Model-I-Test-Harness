@@ -3,6 +3,7 @@
 
 #include <ConsoleScreen.h>
 
+#include "../../Buttons.h"
 #include "../../MemoryViewer.h"
 #include "../../PageWaitCue.h"
 
@@ -34,6 +35,7 @@ class MemoryViewerConsole : public ConsoleScreen {
   void _executeOnce() override;
 
  private:
+  JoystickRepeat _joystickRepeat;  // a stick held to one side steps once per interval
   void _showPage();
   void _dump();
   void _setFooter(bool dumping);

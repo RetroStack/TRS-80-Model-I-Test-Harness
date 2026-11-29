@@ -255,6 +255,10 @@ Screen* MemoryViewerConsole::actionTaken(ActionTaken action, int8_t offsetX, int
     }
   }
 
+  if (isJoystickRepeat(action, _joystickRepeat)) {
+    return nullptr;  // a joystick held to one side steps once per interval
+  }
+
   if (action & UP_ANY) {
     const uint16_t pageSize = _pageSize();
     if (MemoryViewer::canPageUp(_currentAddress, MemoryViewer::regionStart(_region), pageSize)) {

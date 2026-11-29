@@ -610,7 +610,11 @@ void KeyboardTester::_askOrReset() {
   }
 
   const unsigned long now = millis();
-  if (!_resetAsked || now - _resetAskedAt >= KEY_RESET_CONFIRM_MS) {
+  const bool asked = _resetAsked && now - _resetAskedAt < KEY_RESET_CONFIRM_MS;
+  if (asked && !pressIsDeliberate()) {
+    return;  // the stick that asked, still held: it does not answer
+  }
+  if (!asked) {
     _resetAsked = true;
     _resetAskedAt = now;
     Globals.logger.infoF(F("Keyboard: reset asked for, press again to reset"));

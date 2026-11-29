@@ -3,6 +3,7 @@
 
 #include <ContentScreen.h>
 
+#include "../../Buttons.h"
 #include "../../ScopeLayout.h"
 #include "../../Timing.h"
 
@@ -61,7 +62,7 @@ class SignalOscilloscope : public ContentScreen {
   bool _isRunning;
   bool _footerStale;  // _isRunning changed and the footer still shows the old hint
   bool _titleStale;   // the page or _isRunning changed and the title still shows the old one
-  RepeatGuard _joystickRepeat;
+  JoystickRepeat _joystickRepeat;
 
   // Private methods
   void _drawSignalLabels();

@@ -3,6 +3,7 @@
 
 #include <ConsoleScreen.h>
 
+#include "../../Buttons.h"
 #include "../../PageWaitCue.h"
 
 // Help on the device: a few pages of text, kept in flash, on what the
@@ -24,6 +25,7 @@ class HelpConsole : public ConsoleScreen {
   void _executeOnce() override;
 
  private:
+  JoystickRepeat _joystickRepeat;  // a stick held to one side steps once per interval
   void _showPage();
 
   uint8_t _page;

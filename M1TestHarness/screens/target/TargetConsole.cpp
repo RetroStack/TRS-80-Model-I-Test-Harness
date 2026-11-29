@@ -217,6 +217,9 @@ Screen* TargetConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t of
   if (!_ready) {
     return nullptr;
   }
+  if (isJoystickRepeat(action, _joystickRepeat)) {
+    return nullptr;  // a joystick held to one side steps once per interval
+  }
   if (action & (UP_ANY | DOWN_ANY)) {
     // The kinds one after the other; UNKNOWN is not one to choose.
     const uint8_t first = (uint8_t)Target::Kind::NOTHING;

@@ -3,6 +3,7 @@
 
 #include <ConsoleScreen.h>
 
+#include "../../Buttons.h"
 #include "../../PageWaitCue.h"
 
 // About: what this unit is - version, build, library, display, the settings
@@ -20,6 +21,9 @@ class AboutConsole : public ConsoleScreen {
 
  protected:
   void _executeOnce() override;
+
+ private:
+  JoystickRepeat _joystickRepeat;  // a stick held right sends the report once
 };
 
 #endif  // ABOUT_CONSOLE_H

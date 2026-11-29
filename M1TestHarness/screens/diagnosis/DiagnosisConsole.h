@@ -3,6 +3,7 @@
 
 #include <ConsoleScreen.h>
 
+#include "../../Buttons.h"
 #include "../../PageWaitCue.h"
 
 // Diagnosis: the parts ledger. What the tests that have run so far say about
@@ -49,7 +50,8 @@ class DiagnosisConsole : public ConsoleScreen {
   void _executeOnce() override;
 
  private:
-  class Page;  // the reader of the ledger that prints this screen
+  JoystickRepeat _joystickRepeat;  // a stick held to one side steps once per interval
+  class Page;                      // the reader of the ledger that prints this screen
 
   void _printSwap();
   void _printClear();

@@ -126,6 +126,9 @@ Screen* HelpConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offs
   if (action & BUTTON_MENU) {
     return makeScreen<MainMenu>();
   }
+  if (isJoystickRepeat(action, _joystickRepeat)) {
+    return nullptr;  // a joystick held to one side steps once per interval
+  }
 
   if ((action & UP_ANY) && _page > 0) {
     _page--;

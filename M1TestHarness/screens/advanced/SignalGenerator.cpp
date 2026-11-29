@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 
+#include "../../Buttons.h"
 #include "../../ControlLines.h"
 #include "../../CountOf.h"
 #include "../../ScreenFactory.h"
@@ -105,6 +106,9 @@ bool SignalGenerator::_confirmPress(int index) {
     hazard = AdvancedSignals.hazardOfNextPress(_lineOfItem(index));
   }
 
+  if (hazard != SignalHazard::None && _pendingIndex == index && !pressIsDeliberate()) {
+    return false;  // the stick that asked, still held: it does not answer
+  }
   const bool armed = _pendingIndex == index && millis() - _pendingSince < SIGGEN_CONFIRM_WINDOW_MS;
   _pendingIndex = -1;  // any press ends a pending confirmation
   if (hazard == SignalHazard::None || armed) {

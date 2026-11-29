@@ -11,6 +11,7 @@
 #include <Arduino.h>
 #include <ContentScreen.h>
 
+#include "../../Buttons.h"
 #include "../../Timing.h"
 #include "../../memory_map.h"
 
@@ -120,7 +121,7 @@ class M1Terminal : public ContentScreen {
   // left of the content area.
   uint8_t _horizontalScrollOffset;
   uint8_t _verticalScrollOffset;
-  RepeatGuard _joystickRepeat;  // a joystick held to one side scrolls step by step
+  JoystickRepeat _joystickRepeat;  // a joystick held to one side scrolls step by step
 
   bool _held;            // the picture is held: nothing is read
   bool _wide;            // drawn with 32 characters to the line

@@ -519,12 +519,15 @@ void DiagnosisConsole::_showFooter() {
 Screen* DiagnosisConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
   // The screen first, and what changes only once it is there
   // (ScreenFactory.h). Its constructor reads nothing and logs nothing.
+  if (isJoystickRepeat(action, _joystickRepeat)) {
+    return nullptr;  // a joystick held to one side steps once per interval
+  }
   if (_mode == Mode::CLEAR) {
     if (action & BUTTON_MENU) {
       Globals.logger.infoF(F("Ledger: kept"));
       return makeScreen<DiagnosisConsole>();
     }
-    if (action & RIGHT_ANY) {
+    if ((action & RIGHT_ANY) && pressIsDeliberate()) {
       Screen* next = makeScreen<DiagnosisConsole>();  // the empty ledger
       if (next != nullptr) {
         Globals.clearEvidence();
@@ -537,7 +540,7 @@ Screen* DiagnosisConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t
     if (action & BUTTON_MENU) {
       return makeScreen<DiagnosisConsole>();
     }
-    if (action & RIGHT_ANY) {
+    if ((action & RIGHT_ANY) && pressIsDeliberate()) {
       Screen* next = makeScreen<DiagnosisConsole>();
       if (next != nullptr) {
         Globals.logger.infoF(F("Swap: entered"));

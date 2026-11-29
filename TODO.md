@@ -66,7 +66,10 @@ Started in the code and not complete. These are to be finished, not removed.
       nothing. A stock Rev G and a Rev A are singled out; Rev D and E look the same from the
       connector. Open: a parts table for the boards other than Rev G (Diagnosis names
       parts on Rev G only), and the Japanese boards, of which there is no model.
-- [ ] **Joystick input.** Screens handle joystick actions; `setup()` never enables it.
+- [ ] **Joystick input.** Built behind `HARNESS_ENABLE_JOYSTICK` (config.h), and `setup()`
+      enables it there. A screen that steps on a direction steps once per 250 ms while the
+      stick is held; a run, a second press and a swap take a button (1.3.0). Never tried with
+      a joystick fitted, and the bench's joystick does not reach the firmware yet.
 - [ ] **Room in RAM for the OLED images.** Screen Mirror is where the heap and the stack hold
       the most: 3,500 B, and 4,525 B with an OLED's frame buffer (measured on the bench,
       1.3.0). `scripts/size_check.sh` budgets static RAM by it: the SSD1306 image has 218 B
@@ -217,3 +220,7 @@ are not lost.
       was made on.
 - [ ] `Display_ST7735` turns the panel to landscape (`setRotation(3)`) and reports 128 x 160:
       every layout then runs below its last row. The sketch reports 160 x 128 (1.3.0).
+- [ ] `MenuScreen` selects the marked row on every pass of the loop while the joystick is held
+      right (`MenuScreen.cpp`): a held stick opens a screen, then reaches it as a press, and
+      toggles a setting row once per pass. The sketch makes runs and second presses take a
+      button (`pressIsDeliberate()`, 1.3.0).

@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 
+#include "../../Buttons.h"
 #include "../../ScreenFactory.h"
 #include "../../Texts.h"
 #include "../../globals.h"
@@ -60,7 +61,11 @@ Screen* BoardRevisionMenu::_getSelectedMenuItemScreen(int index) {
   // operator is told before the choice takes effect: the first press
   // shows the caution, a second one within REV_A_CAUTION_MS selects.
   if (revision == BoardRevision::REV_A) {
-    if (!(_revACaution.isArmed() && !_revACaution.due(millis()))) {
+    const bool asked = _revACaution.isArmed() && !_revACaution.due(millis());
+    if (asked && !pressIsDeliberate()) {
+      return nullptr;  // the stick that asked, still held: it does not answer
+    }
+    if (!asked) {
       _revACaution.arm(millis(), REV_A_CAUTION_MS);
       Globals.logger.warnF(
           F("Config: Rev A keeps driving RAS*, CAS* and MUX under TEST* - press again"));

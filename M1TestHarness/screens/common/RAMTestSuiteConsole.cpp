@@ -125,7 +125,7 @@ Screen* RAMTestSuiteConsole::actionTaken(ActionTaken action, int8_t offsetX, int
     return _makeParentScreen();
   }
 
-  if ((action & RIGHT_ANY) && _phase == Phase::GATE) {
+  if ((action & RIGHT_ANY) && _phase == Phase::GATE && pressIsDeliberate()) {
     _phase = Phase::START_REQUESTED;  // loop() starts the run
     return nullptr;
   }

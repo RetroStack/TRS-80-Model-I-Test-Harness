@@ -14,6 +14,7 @@
 #include <Screen.h>
 
 #include "./Timing.h"
+#include "./config.h"
 
 // Whether any button has been pressed since this was last asked. It takes
 // the press: the library does not report it again, so the press that ended a
@@ -53,13 +54,36 @@ constexpr uint16_t JOYSTICK_REPEAT_MS = 250;
 // A button is reported once per press. A joystick held off-centre is reported
 // on every pass of the main loop, hundreds of times a second: a screen that
 // turns a page or scrolls on a direction would run to the end at once. Such a
-// screen asks this first, with a guard of its own, and ignores the action
-// when it says so. An action that includes a button is never held back.
-inline bool isJoystickRepeat(ActionTaken action, RepeatGuard& guard) {
+// screen asks this first, after its MENU branch, with a guard of its own
+// (JoystickRepeat), and ignores the action when it says so. An action that
+// includes a button is never held back. Without HARNESS_ENABLE_JOYSTICK no
+// direction is reported twice: the guard is empty and the check is nothing.
+#if HARNESS_ENABLE_JOYSTICK
+typedef RepeatGuard JoystickRepeat;
+inline bool isJoystickRepeat(ActionTaken action, JoystickRepeat& guard) {
   if ((action & BUTTON_ANY) != 0 || (action & JOYSTICK_ANY) == 0) {
     return false;
   }
   return !guard.accept(millis(), JOYSTICK_REPEAT_MS);
+}
+#else
+struct JoystickRepeat {};
+inline bool isJoystickRepeat(ActionTaken, JoystickRepeat&) {
+  return false;
+}
+#endif
+
+// Whether a press may start or confirm something: the stick is at rest, so
+// the press was a button's. A stick held to one side is reported on every
+// pass - also on the one after the pass that opened the screen, or that
+// asked "again?" - and would start or confirm at once. The stick still
+// moves, opens and asks; a run, a second press and a swap take a button.
+inline bool pressIsDeliberate() {
+#if HARNESS_ENABLE_JOYSTICK
+  return M1Shield.isJoystickCentered();
+#else
+  return true;
+#endif
 }
 
 #endif  // BUTTONS_H

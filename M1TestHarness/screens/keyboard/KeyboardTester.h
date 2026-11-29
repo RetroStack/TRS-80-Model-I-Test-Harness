@@ -4,6 +4,7 @@
 #include <ContentScreen.h>
 
 #include "../../BusScope.h"
+#include "../../Buttons.h"
 #include "../../KeyTestState.h"
 #include "../../Timing.h"
 
@@ -67,7 +68,7 @@ class KeyboardTester : public ContentScreen {
   int16_t _statusY;
   uint8_t _shownTested;
 
-  RepeatGuard _joystickRepeat;
+  JoystickRepeat _joystickRepeat;
 
   // The keyboard is read through the bus for as long as the screen is open:
   // taken in open(), given back in close(). When the bus could not be taken
