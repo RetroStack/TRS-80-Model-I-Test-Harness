@@ -31,7 +31,26 @@ Display_ST7789_240x240 displayProvider;
 Display_ST7789_320x170 displayProvider;
 #elif HARNESS_DISPLAY == HARNESS_DISPLAY_ST7735
 #include <Display_ST7735.h>
-Display_ST7735 displayProvider;
+// The library turns this panel to landscape (setRotation(3)) and reports it
+// as 128 wide and 160 high, which put the footer, the progress bar and the
+// bottom rows below its last row. Here it reports the size it is turned to:
+// 160 x 128, a small display - no footer, no notifications.
+class HarnessST7735 : public Display_ST7735 {
+ public:
+  static const uint16_t WIDTH = 160;
+  static const uint16_t HEIGHT = 128;
+  static_assert(HEIGHT <= 128, "a small display, as the library counts them");
+  const char* name() const override {
+    return "ST7735 160x128";
+  }
+  uint16_t width() const override {
+    return WIDTH;
+  }
+  uint16_t height() const override {
+    return HEIGHT;
+  }
+};
+HarnessST7735 displayProvider;
 #elif HARNESS_DISPLAY == HARNESS_DISPLAY_ST7796
 #include <Display_ST7796.h>
 Display_ST7796 displayProvider;

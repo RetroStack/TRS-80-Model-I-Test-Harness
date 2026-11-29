@@ -685,7 +685,8 @@ The format is described in [conventions.md](conventions.md), section 3.
   revision is unknown again and detection runs again.
 - **Displays.** Every display option is compiled, but the layouts for the smaller ones are
   computed from the display's size, not checked on the panel. Displays 128 pixels high or
-  lower show no footer and no notifications. The ST7735 option loses its bottom rows.
+  lower show no footer and no notifications: the ST7735 (160 x 128) and the two 128 x 64
+  panels.
 - **Cassette tests and the crosstalk check are experimental** and only in builds that ask
   for them.
 - **The parts ledger knows three machines:** a Rev G main board, a Rev G with an Expansion

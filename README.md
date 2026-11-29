@@ -58,13 +58,13 @@ The rules behind these, and the rest of what the hardware does not forgive, are 
 | HX8357 | 480 x 320 | `HARNESS_DISPLAY_HX8357` |
 | ILI9341 | 320 x 240 | `HARNESS_DISPLAY_ILI9341` |
 | ST7789 | 320 x 240, 240 x 240, 320 x 170 | `HARNESS_DISPLAY_ST7789_320x240`, `..._240x240`, `..._320x170` |
-| ST7735 | 128 x 160 | `HARNESS_DISPLAY_ST7735` |
+| ST7735 | 160 x 128 | `HARNESS_DISPLAY_ST7735` |
 | SSD1306, SH1106 (monochrome) | 128 x 64 | `HARNESS_DISPLAY_SSD1306`, `HARNESS_DISPLAY_SH1106` |
 
 Every one of these is compiled on each change. That shows that an option builds, not what
 it looks like on glass: the screens take their sizes from the width and height the display
-reports. For the ST7735 the library reports a size that puts the bottom rows off the panel;
-that is the library's to correct.
+reports. For the ST7735 the library reports 128 x 160 for a panel it turns to 160 x 128; the
+sketch reports the size it is turned to.
 
 ## Installing
 

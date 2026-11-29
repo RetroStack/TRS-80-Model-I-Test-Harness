@@ -215,3 +215,5 @@ are not lost.
       also one a screen sees before it has drawn anything: the sketch's screens now ignore
       buttons until they have spoken (1.3.0). A press could instead belong to the screen it
       was made on.
+- [ ] `Display_ST7735` turns the panel to landscape (`setRotation(3)`) and reports 128 x 160:
+      every layout then runs below its last row. The sketch reports 160 x 128 (1.3.0).
