@@ -127,7 +127,8 @@ class GlobalsClass {
   // The operator looked at a test screen on the Model I's monitor and found
   // it right, or not: the evidence there is for the video chain.
   void setPictureJudged(bool right);
-  // Forgets all of it, a swap that is being judged included.
+  // Forgets all of it, a swap that is being judged included, and the last
+  // results with it: LEFT on Diagnosis, and another target.
   void clearEvidence();
 
   // Two parts have changed places (SwapCheck.h): by their numbers in the

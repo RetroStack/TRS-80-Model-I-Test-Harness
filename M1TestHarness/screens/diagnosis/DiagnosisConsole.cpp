@@ -379,6 +379,12 @@ void DiagnosisConsole::_executeOnce() {
   _next = page.runAgain != SwapCheck::NO_AREA   ? page.runAgain
           : page.asked != Diagnosis::Test::NONE ? (uint8_t)SwapCheck::areaOfTest(page.asked)
                                                 : SwapCheck::NO_AREA;
+  // A test the ledger asks for that has run and decided nothing - ROM
+  // Detection on ROMs it does not know - is passed over for the suites.
+  if (page.runAgain == SwapCheck::NO_AREA && _next != SwapCheck::NO_AREA &&
+      Globals.getLastOutcomeMark((TestArea)_next) != nullptr) {
+    _next = SwapCheck::NO_AREA;
+  }
   if (_next == SwapCheck::NO_AREA && page.hasTable) {
     // The probes have asked what they can. The two suites go further than
     // the quick probes of hardware detection: every cell, every pattern.

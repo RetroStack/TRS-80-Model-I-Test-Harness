@@ -1,0 +1,49 @@
+name    A healthy Rev G: a test that has run is passed over, and LEFT forgets the results with the evidence
+
+# ROM Detection on ROMs it does not know decides nothing, and the ledger
+# keeps naming it. Once it has run, Diagnosis passes over it to the DRAM
+# suite. LEFT forgets everything recorded - and the results of the last
+# runs with it: Diagnosis offers a swap and the suites by those, and before
+# 1.3.0 they outlived the evidence, in the menu, in the report and in what
+# Diagnosis offered next.
+
+target  model-i revg
+wait    "Opening screen 'Main Menu'" 90000
+select  "Board Rev"
+wait    "Opening screen 'Board Rev'" 5000
+select  "Rev G"
+wait    "Opening screen 'Main Menu'" 5000
+select  "ROM"
+wait    "Opening screen 'ROM'" 5000
+select  "ROM Detection"
+wait    "ROM: RESULT INCONCLUSIVE" 60000
+press   MENU
+wait    "Opening screen 'ROM'" 5000
+press   MENU
+wait    "Opening screen 'Main Menu'" 5000
+
+select  "Diagnosis"
+expect  "Ledger: next ROM Detection" 20000
+wait    "Ledger: END" 5000
+press   RIGHT
+wait    "Opening screen 'DRAM Tests'" 5000
+press   MENU
+wait    "Opening screen 'DRAM'" 5000
+press   MENU
+wait    "Opening screen 'Main Menu'" 5000
+
+select  "Diagnosis"
+wait    "Ledger: END" 20000
+press   LEFT
+expect  "Ledger: cleared" 5000
+expect  "Ledger: empty" 5000
+press   MENU
+wait    "Opening screen 'Main Menu'" 5000
+select  "About"
+wait    "Opening screen 'About'" 5000
+press   RIGHT
+expect  "Report: busCheck=none detection=none dram=none vram=none rom=none eiCheck=none eiRam=none" 10000
+
+rules   clean
+fights  none
+refresh below 2000

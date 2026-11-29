@@ -206,6 +206,11 @@ void GlobalsClass::_forgetEvidence() {
 void GlobalsClass::clearEvidence() {
   _forgetEvidence();
   _swap.clear();
+  // The marks of the last results say "this test has run on this machine":
+  // the ledger offers a swap, and Diagnosis the suites, by them. Forgetting
+  // everything forgets them too. A swap keeps them (beginSwap()): it is the
+  // same machine, and the tests that ran are what it is judged by.
+  memset(_lastOutcome, 0, sizeof(_lastOutcome));
 }
 
 const SwapCheck::Swap& GlobalsClass::getSwap() const {

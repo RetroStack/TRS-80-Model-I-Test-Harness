@@ -78,7 +78,9 @@ asked to do something or a result is inconclusive, **green** for pass, **red** f
 goes off when you leave the screen.
 
 The main menu shows beside Bus Check, HW Detection, DRAM, ROM and Video what that test said
-when it last ran: `PASS`, `FAIL` or `INC.`. Nothing is kept when the harness loses power.
+when it last ran: `PASS`, `FAIL` or `INC.`. Nothing is kept when the harness loses power, and
+LEFT on Diagnosis and another Target forget these results with what the parts ledger
+recorded.
 
 ## Start-up
 
@@ -155,7 +157,8 @@ line is held, it asks one thing more, which writes: whether memory answers at `8
 
 UP and DOWN change the proposal; any other button takes it. Nothing is closed to you because
 of what is set here, with the one exception above. Setting another target forgets what the
-tests recorded for the parts ledger: it is another machine.
+tests recorded for the parts ledger, and the results beside the menu rows: it is another
+machine.
 
 What it cannot see:
 
@@ -312,7 +315,8 @@ chip of that bit, the two ROMs and a data buffer, which all sit on the same line
 **NEXT** names the test that would tell the suspects apart, or that asks about the most
 parts nothing has asked about; RIGHT opens it. In the example it is ROM Detection: with the
 ROMs reading as they should, the chip is the one suspect left. When the ledger has nothing
-left to ask it offers the DRAM and VRAM tests, which go through every cell where hardware
+left to ask - or asks for a test you have run already, as ROM Detection is on ROMs it does
+not know - it offers the DRAM and VRAM tests, which go through every cell where hardware
 detection tries a few, and EI RAM where there is an Expansion Interface.
 
 **SWAP.** When the suspects are several and no test is left that would tell them apart -
@@ -375,8 +379,9 @@ What "tested good" does not say:
   weak output, a noisy line and two lines shorted to each other on the board are not.
 - **Nothing measured.** No Model I has been compared with the model yet.
 
-LEFT forgets everything that was recorded: for another machine, or after a repair, when the
-old findings are no longer true. Run Bus Check and HW Detection again then. The ledger is
+LEFT forgets everything that was recorded, and the results beside the main menu's rows with
+it: for another machine, or after a repair, when the old findings are no longer true. Run Bus
+Check and HW Detection again then. The ledger is
 also part of the report that About sends to the serial port.
 
 ## DRAM
