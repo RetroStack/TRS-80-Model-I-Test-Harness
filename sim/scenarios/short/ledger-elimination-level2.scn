@@ -24,11 +24,9 @@ wait    "Ledger: END" 5000
 press   RIGHT
 expect  "Ledger: ROM detection, 3 probes, 0 failed" 60000
 wait    "ROM: RESULT PASS" 10000
+# Opened from Diagnosis, its MENU leads back there.
 press   MENU
-wait    "Opening screen 'ROM'" 5000
-press   MENU
-wait    "Opening screen 'Main Menu'" 5000
-select  "Diagnosis"
+expect  "Opening screen 'Diagnosis'" 5000
 expect  "Ledger: suspect=1 undecided=0 untested=0 partly=0 good=114" 20000
 expect  "Ledger: suspect Z19 4116 explains \"DRAM 4000 bit 3\" alone=1" 5000
 expect  "Ledger: next none" 5000

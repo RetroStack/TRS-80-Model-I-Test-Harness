@@ -16,6 +16,7 @@
 #include "../../StatusLed.h"
 #include "../../Texts.h"
 #include "../../globals.h"
+#include "../diagnosis/DiagnosisConsole.h"
 #include "../dram/DRAMTestSuiteConsole.h"
 #include "./ExpansionMenu.h"
 
@@ -268,6 +269,9 @@ void EiCheckConsole::_executeOnce() {
 
 Screen* EiCheckConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
   if (action & BUTTON_MENU) {
+    if (Screen* back = backToDiagnosis()) {
+      return back;
+    }
     return makeScreen<ExpansionMenu>();
   }
   return nullptr;

@@ -37,7 +37,8 @@ static_assert((uint8_t)Target::Kind::UNKNOWN == 0 && (uint8_t)Target::Kind::PASS
 }  // namespace
 
 MainMenu::MainMenu() {
-  setMenuFooter(*this, false);  // nothing is above the main menu
+  Globals.setOpenedFromDiagnosis(false);  // the way back is through here now
+  setMenuFooter(*this, false);            // nothing is above the main menu
   setTitleF(F("Main Menu"));
   const __FlashStringHelper* menuItems[] = {
       F("Board Rev"), F("Target"),        F("Bus Check"), F("HW Detection"), F("Diagnosis"),

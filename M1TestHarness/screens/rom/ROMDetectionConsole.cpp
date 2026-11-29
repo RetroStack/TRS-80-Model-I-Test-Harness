@@ -14,6 +14,7 @@
 #include "../../Texts.h"
 #include "../../globals.h"
 #include "../../memory_map.h"
+#include "../diagnosis/DiagnosisConsole.h"
 #include "./ROMMenu.h"
 
 ROMDetectionConsole::ROMDetectionConsole() : ConsoleScreen() {
@@ -161,6 +162,9 @@ void ROMDetectionConsole::close() {
 
 Screen* ROMDetectionConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
   if (action & BUTTON_MENU) {
+    if (Screen* back = backToDiagnosis()) {
+      return back;
+    }
     return makeScreen<ROMMenu>();
   }
 

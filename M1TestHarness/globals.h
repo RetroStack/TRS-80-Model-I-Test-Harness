@@ -118,6 +118,11 @@ class GlobalsClass {
   // machine on the cable.
   uint8_t getFittingBoards() const;
   void setFittingBoards(uint8_t boards);
+  // The test that is open was opened from Diagnosis: its MENU leads back
+  // there (backToDiagnosis(), DiagnosisConsole.h). take...() asks once and
+  // forgets; the main menu forgets it as well.
+  void setOpenedFromDiagnosis(bool opened);
+  bool takeOpenedFromDiagnosis();
   // The same for two tests behind one menu row (combineKept()).
   const __FlashStringHelper* getLastOutcomeMark(TestArea area, TestArea other) const;
   // The same in full, for the log: "PASS", "FAIL", "INCONCLUSIVE", or "none".
@@ -182,6 +187,7 @@ class GlobalsClass {
   uint16_t _detectedDRAMSizeKB;  // what hardware detection found; 0: none, or not run
   bool _dramSizeChosen;          // set by the operator, not by detection
   uint8_t _fittingBoards;        // see getFittingBoards()
+  bool _openedFromDiagnosis;     // see setOpenedFromDiagnosis()
   uint8_t _menuItem[MENU_ID_COUNT];
   uint8_t _lastOutcome[TEST_AREA_COUNT];  // 0: none, otherwise 1 + TestOutcome
   Diagnosis::Evidence _evidence;

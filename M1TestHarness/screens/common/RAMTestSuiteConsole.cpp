@@ -16,6 +16,7 @@
 #include "../../Texts.h"
 #include "../../globals.h"
 #include "../../memory_map.h"
+#include "../diagnosis/DiagnosisConsole.h"
 #include "./RamSingleTestMenu.h"
 
 // What the algorithms in RamTests.h run on here: the Model I through the
@@ -118,6 +119,9 @@ void RAMTestSuiteConsole::loop() {
 
 Screen* RAMTestSuiteConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
   if (action & BUTTON_MENU) {
+    if (Screen* back = backToDiagnosis()) {
+      return back;
+    }
     // A run of chosen algorithms leads back to their list, to pick the next
     // one; the whole suite to its menu.
     if (!_runsWholeSuite()) {

@@ -20,7 +20,8 @@
 // DOWN shows every part, state by state, read again but not logged again;
 // any button there leads back.
 //
-// RIGHT opens the test it names. LEFT opens a third page that asks before
+// RIGHT opens the test it names, and that test's MENU leads back here
+// (backToDiagnosis()). LEFT opens a third page that asks before
 // the ledger is cleared - everything that was recorded, and a swap being
 // judged, for another machine or after a repair: RIGHT there clears it,
 // MENU keeps it. LEFT also turns a page of the ledger, so one press of it
@@ -63,6 +64,7 @@ class DiagnosisConsole : public ConsoleScreen {
   void _printSwap();
   void _printClear();
   void _printParts();
+  Screen* _openNext();  // the test RIGHT opens
   void _showFooter();
 
   // What RIGHT opens, a TestArea: the test to run again after a swap, the
@@ -78,5 +80,10 @@ class DiagnosisConsole : public ConsoleScreen {
   bool _parts;  // DOWN shows the parts: the board has a table
   Mode _mode;
 };
+
+// For the tests Diagnosis opens, in their way out: Diagnosis again when this
+// one was opened from it, nullptr otherwise - the screen's own way out then.
+// Asked once.
+Screen* backToDiagnosis();
 
 #endif  // DIAGNOSIS_CONSOLE_H

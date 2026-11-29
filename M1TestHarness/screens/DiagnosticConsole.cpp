@@ -21,6 +21,7 @@
 #include "../test_types.h"
 #include "./HardwareDetectionConsole.h"
 #include "./MainMenu.h"
+#include "./diagnosis/DiagnosisConsole.h"
 
 // The checks themselves, and what they measure with. They are in a namespace
 // of their own because the Arduino IDE compiles every screen as one
@@ -1601,6 +1602,9 @@ Screen* DiagnosticConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_
     // ask, where lines are held on a cable with nothing found on it, or
     // where it would drive a line found held: from the menu it asks first.
     if (!_detectionFollows()) {
+      if (Screen* back = backToDiagnosis()) {
+        return back;
+      }
       return makeScreen<MainMenu>();
     }
     return makeScreen<HardwareDetectionConsole>();

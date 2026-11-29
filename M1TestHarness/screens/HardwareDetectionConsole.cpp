@@ -19,6 +19,7 @@
 #include "../Texts.h"
 #include "../globals.h"
 #include "./MainMenu.h"
+#include "./diagnosis/DiagnosisConsole.h"
 
 namespace {
 
@@ -149,6 +150,9 @@ void HardwareDetectionConsole::_executeOnce() {
 
 Screen* HardwareDetectionConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
   if (action & BUTTON_ANY) {
+    if (Screen* back = backToDiagnosis()) {
+      return back;
+    }
     return makeScreen<MainMenu>();
   }
 

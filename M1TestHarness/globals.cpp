@@ -153,6 +153,7 @@ GlobalsClass::GlobalsClass()
       _detectedDRAMSizeKB(0),
       _dramSizeChosen(false),
       _fittingBoards(0),
+      _openedFromDiagnosis(false),
       _menuItem(),
       _lastOutcome(),
       _areasRecorded(0),
@@ -435,6 +436,16 @@ uint8_t GlobalsClass::getFittingBoards() const {
 
 void GlobalsClass::setFittingBoards(uint8_t boards) {
   _fittingBoards = boards;
+}
+
+void GlobalsClass::setOpenedFromDiagnosis(bool opened) {
+  _openedFromDiagnosis = opened;
+}
+
+bool GlobalsClass::takeOpenedFromDiagnosis() {
+  const bool opened = _openedFromDiagnosis;
+  _openedFromDiagnosis = false;
+  return opened;
 }
 
 bool GlobalsClass::hasLastOutcome(TestArea area) const {

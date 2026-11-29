@@ -670,22 +670,34 @@ Screen* DiagnosisConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t
     return makeScreen<DiagnosisConsole>(_offerFrom, _offerWith, _stayed);
   }
   if ((action & RIGHT_ANY) && _next != SwapCheck::NO_AREA) {
-    switch ((TestArea)_next) {
-      case TestArea::BUS_CHECK:
-        return makeScreen<DiagnosticConsole>(true);
-      case TestArea::DETECTION:
-        return makeScreen<HardwareDetectionConsole>(true);
-      case TestArea::ROM:
-        return makeScreen<ROMDetectionConsole>();
-      case TestArea::EI_CHECK:
-        return makeScreen<EiCheckConsole>();
-      case TestArea::DRAM:
-        return makeScreen<DRAMTestSuiteConsole>();
-      case TestArea::VRAM:
-        return makeScreen<VRAMTestSuiteConsole>();
-      default:
-        return makeScreen<EiRamTestSuiteConsole>();
+    Screen* test = _openNext();
+    if (test != nullptr) {
+      Globals.setOpenedFromDiagnosis(true);  // its MENU leads back here
     }
+    return test;
   }
   return nullptr;
+}
+
+Screen* DiagnosisConsole::_openNext() {
+  switch ((TestArea)_next) {
+    case TestArea::BUS_CHECK:
+      return makeScreen<DiagnosticConsole>(true);
+    case TestArea::DETECTION:
+      return makeScreen<HardwareDetectionConsole>(true);
+    case TestArea::ROM:
+      return makeScreen<ROMDetectionConsole>();
+    case TestArea::EI_CHECK:
+      return makeScreen<EiCheckConsole>();
+    case TestArea::DRAM:
+      return makeScreen<DRAMTestSuiteConsole>();
+    case TestArea::VRAM:
+      return makeScreen<VRAMTestSuiteConsole>();
+    default:
+      return makeScreen<EiRamTestSuiteConsole>();
+  }
+}
+
+Screen* backToDiagnosis() {
+  return Globals.takeOpenedFromDiagnosis() ? makeScreen<DiagnosisConsole>() : nullptr;
 }

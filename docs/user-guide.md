@@ -338,11 +338,12 @@ are the ones no test can tell apart - for one bit of the DRAM wrong after the st
 chip of that bit, the two ROMs and a data buffer, which all sit on the same line.
 
 **NEXT** names the test that would tell the suspects apart, or that asks about the most
-parts nothing has asked about; RIGHT opens it. In the example it is ROM Detection: with the
-ROMs reading as they should, the chip is the one suspect left. When the ledger has nothing
-left to ask - or asks for a test you have run already, as ROM Detection is on ROMs it does
-not know - it offers the DRAM and VRAM tests, which go through every cell where hardware
-detection tries a few, and EI RAM where there is an Expansion Interface.
+parts nothing has asked about; RIGHT opens it, and leaving that test leads back here. In the
+example it is ROM Detection: with the ROMs reading as they should, the chip is the one suspect
+left. When the ledger has nothing left to ask - or asks for a test you have run already, as
+ROM Detection is on ROMs it does not know - it offers the DRAM and VRAM tests, which go
+through every cell where hardware detection tries a few, and EI RAM where there is an
+Expansion Interface.
 
 **SWAP.** When the suspects are several and no test is left that would tell them apart -
 NEXT names nothing, or a test you have run already - the ledger offers the repairer's next
@@ -360,7 +361,8 @@ straps.
    terminal now if none is open: that normally restarts the harness.
 3. RIGHT says "they are swapped". What was recorded is then forgotten - it was found about
    another arrangement of chips - and the ledger leads you through the tests that had run:
-   `Run again: Bus Check (RIGHT)`, then the next. A RAM test that had found something has
+   `Run again: Bus Check (RIGHT)`, then the next. Each test leads back to the ledger when you
+   leave it. A RAM test that had found something has
    to be run again as the whole suite.
 4. When all have run, the top of the ledger says what the swap has shown:
 

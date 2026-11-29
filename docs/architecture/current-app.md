@@ -52,7 +52,9 @@ Folders under `M1TestHarness/screens/` follow the main menu. Titles are the menu
 `common/RAMTestSuiteConsole` is the base of the three RAM suites: it owns the start prompt,
 the run, the stop and the summary; the subclasses say which range and which ICs.
 `RamSingleTestMenu` opens the same suite screens with the passes of one algorithm.
-MENU leads from every screen to the menu it was opened from.
+MENU leads from every screen to the menu it was opened from; from a test that Diagnosis
+opened (RIGHT), back to Diagnosis (`backToDiagnosis()`, a mark in `Globals` that the main
+menu clears).
 
 ## Who takes the bus
 
