@@ -18,6 +18,7 @@
 
 #include "./BoardRevision.h"
 #include "./Diagnosis.h"
+#include "./LedgerLog.h"
 #include "./LedgerRead.h"
 #include "./SwapCheck.h"
 
@@ -33,36 +34,13 @@ void read(Reader& reader);
 void logThenRead(Reader& page);
 
 // The reader that writes the ledger into the serial log, a line per call:
-// "Ledger: suspect Z19 4116 explains "DRAM 4000 bit 3" alone=1".
-class LogReader : public Reader {
- public:
-  void noTable() override;
-  void counts(const uint8_t* byState) override;
-  void nothingAnswers() override;
-  void answeredSince() override;
-  void interfaceSilent() override;
-  void swapPending(const char* from, const char* with, SwapCheck::Outcome outcome,
-                   uint8_t runAgain) override;
-  void swapOffer(const char* part, const char* with, const char* value, uint8_t partIndex,
-                 uint8_t withIndex) override;
-  void suspect(const char* part, const char* value, const char* explains, bool alone) override;
-  void moreSuspects(uint8_t count) override;
-  void failure(const char* what, Failure kind) override;
-  void next(Diagnosis::Test test, uint16_t decides) override;
-  void stateBegin(Diagnosis::PartState state, uint8_t count) override;
-  void word(const char* text) override;
-  void stateEnd() override;
+// "Ledger: suspect Z19 4116 explains "DRAM 4000 bit 3" alone=1" (LedgerLog.h).
+LineWriter logWriter();
 
- private:
-  void _flush();
-
-  Diagnosis::PartState _state = Diagnosis::PartState::SUSPECT;
-  char _line[64];
-  uint8_t _used = 0;
-};
-
-void logBegin();  // "Ledger: BEGIN board=Rev G passed=96 failed=1 ..."
-void logEnd();    // "Ledger: END"
+// "Ledger: BEGIN board=Rev G passed=96 failed=1 ...", and the evidence lines
+// a replay computes the ledger again from (LedgerLog.h).
+void logBegin();
+void logEnd();  // "Ledger: END"
 
 // Whether there is a ledger to read: something is recorded, or a swap is
 // being judged - after a swap nothing is recorded, and the ledger says what

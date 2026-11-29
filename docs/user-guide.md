@@ -671,6 +671,10 @@ from:
   to miss - an inconclusive result, an assumed value - and `[INFO]` the run of things.
 - A dump is the lines between `DUMP BEGIN` and `DUMP END`: an address and sixteen bytes
   each, without a level in front, so that a program can read them back.
+- The parts ledger is the lines between `Ledger: BEGIN` and `Ledger: END`: the Diagnosis
+  screen in words. The `Ledger: evidence` lines after `BEGIN` are what it is computed from.
+  With them a ledger that blames the wrong chip can be computed again on a PC
+  (`scripts/diagnosis/replay.cpp`): keep them in a report.
 
 The format is described in [conventions.md](conventions.md), section 3.
 

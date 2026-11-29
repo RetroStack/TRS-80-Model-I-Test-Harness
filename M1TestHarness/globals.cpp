@@ -510,7 +510,7 @@ void logSystemReport() {
   // from that of an older firmware.
   if (Ledger::hasAnything()) {
     Ledger::logBegin();
-    Ledger::LogReader ledger;
+    Ledger::LineWriter ledger = Ledger::logWriter();
     Ledger::read(ledger);
     Ledger::logEnd();
   } else {

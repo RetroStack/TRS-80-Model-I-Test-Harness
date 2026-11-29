@@ -1,0 +1,304 @@
+#ifndef LEDGER_LOG_H
+#define LEDGER_LOG_H
+
+// The parts ledger as lines of the serial log, a line per call of the
+// reader: "Ledger: suspect Z19 4116 explains "DRAM 4000 bit 3" alone=1". The
+// firmware's log (Ledger.cpp) and the replay of a log on a PC
+// (scripts/diagnosis/replay.cpp) both write them with LineWriter, so that a
+// ledger replayed reads as the harness wrote it.
+//
+// And the evidence behind a ledger, in a line or two after "Ledger: BEGIN":
+//
+//   Ledger: evidence target=2 board=4 ran=0 picture=0 results=05 areas=05
+//           passed=<32 hex digits> failed=<32 hex digits>
+//   Ledger: evidence swap pending=1 from=40 with=39 areas=04
+//           ran=<32 hex digits> failed=<32 hex digits> cleared=12,41
+//
+// (each one line in the log). target is a Target::Kind and board a
+// BoardRevision, by number. A set of probes is its 16 bytes, the first first:
+// probe n is bit (n % 8) of byte n / 8. results has bit a set when test area
+// a (TestArea) has a result from its last run, areas when it has recorded
+// something since the evidence was last forgotten. The swap line comes while
+// a swap is being judged, or once one has cleared a socket. With these and
+// the tables of the same firmware a ledger can be computed again; which
+// probes the target lets a test record follows from target.
+//
+// No Arduino dependency.
+
+#include <stdarg.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "./Diagnosis.h"
+#include "./FlashData.h"
+#include "./LedgerRead.h"
+#include "./Probes.h"
+#include "./SwapCheck.h"
+#include "./test_types.h"
+
+// A format, or a text, in flash on the Mega and an ordinary string on a PC;
+// LEDGER_FS the conversion for a text in flash, which avr-libc writes %S.
+#ifdef ARDUINO
+#include <avr/pgmspace.h>
+#define LEDGER_P(text) PSTR(text)
+#define LEDGER_FS "%S"
+#define LEDGER_FORMAT(out, size, format, ...) snprintf_P(out, size, PSTR(format), ##__VA_ARGS__)
+#define LEDGER_VFORMAT vsnprintf_P
+#define LEDGER_PRINTF_LIKE(formatAt, argsAt)
+#else
+#define LEDGER_P(text) (text)
+#define LEDGER_FS "%s"
+#define LEDGER_FORMAT(out, size, format, ...) snprintf(out, size, format, ##__VA_ARGS__)
+#define LEDGER_VFORMAT vsnprintf
+#define LEDGER_PRINTF_LIKE(formatAt, argsAt) __attribute__((format(printf, formatAt, argsAt)))
+#endif
+
+namespace Ledger {
+
+enum class Level : uint8_t { INFO, WARN, ERR };
+
+// The longest line: the swap's evidence, with two sets and twelve sockets.
+const uint8_t LINE_SIZE = 200;
+
+// ---------------------------------------------------------------------------
+// Names, in flash. Tables, not switches: a switch that only returns addresses
+// becomes a table of its own, in RAM (Texts.cpp).
+// ---------------------------------------------------------------------------
+
+// By PartState; NOT_REACHED, and anything beyond, is "OUT OF REACH".
+inline const char* stateNameOf(Diagnosis::PartState state) {
+  static const char NAMES[(uint8_t)Diagnosis::PartState::COUNT][14] PROGMEM = {
+      "SUSPECT",     "UNDECIDED",    "NOT TESTED", "PARTLY TESTED",
+      "TESTED GOOD", "SEEN WORKING", "BY EYE",     "OUT OF REACH",
+  };
+  static_assert((uint8_t)Diagnosis::PartState::NOT_REACHED == 7,
+                "the names are in the order of Diagnosis::PartState");
+  const uint8_t row = (uint8_t)state < (uint8_t)Diagnosis::PartState::COUNT
+                          ? (uint8_t)state
+                          : (uint8_t)Diagnosis::PartState::NOT_REACHED;
+  return NAMES[row];
+}
+
+// By Diagnosis::Test; NONE, and anything beyond, is "none".
+inline const char* testNameOf(Diagnosis::Test test) {
+  static const uint8_t COUNT = (uint8_t)Diagnosis::Test::NONE + 1;
+  static const char NAMES[COUNT][14] PROGMEM = {
+      "Bus Check", "HW Detection", "ROM Detection", "EI Check", "none",
+  };
+  static_assert((uint8_t)Diagnosis::Test::EI_CHECK == 3,
+                "the names are in the order of Diagnosis::Test");
+  return NAMES[(uint8_t)test < COUNT ? (uint8_t)test : COUNT - 1];
+}
+
+// A test by the area its result is kept under (TestArea): "DRAM Tests".
+// Anything beyond is "EI RAM".
+inline const char* areaNameOf(uint8_t area) {
+  static const char NAMES[TEST_AREA_COUNT][14] PROGMEM = {
+      "Bus Check",     "HW Detection", "DRAM Tests", "VRAM Tests",
+      "ROM Detection", "EI Check",     "EI RAM",
+  };
+  static_assert((uint8_t)TestArea::EI_RAM == 6 && TEST_AREA_COUNT == 7,
+                "the names are in the order of TestArea");
+  return NAMES[area < TEST_AREA_COUNT ? area : TEST_AREA_COUNT - 1];
+}
+
+// ---------------------------------------------------------------------------
+// The ledger, a line per call
+// ---------------------------------------------------------------------------
+
+class LineWriter : public Reader {
+ public:
+  // Where each line goes, with its level.
+  typedef void (*Sink)(Level level, const char* text);
+
+  // `target` and `board`: the names of what is set, in flash, for the line
+  // that says there is no table.
+  LineWriter(Sink sink, const char* target, const char* board)
+      : _sink(sink),
+        _target(target),
+        _board(board),
+        _state(Diagnosis::PartState::SUSPECT),
+        _used(0) {}
+
+  void noTable() override {
+    _put(Level::WARN,
+         LEDGER_P("Ledger: no table of parts for target " LEDGER_FS ", board " LEDGER_FS), _target,
+         _board);
+  }
+
+  void counts(const uint8_t* byState) override {
+    _put(Level::INFO,
+         LEDGER_P("Ledger: suspect=%u undecided=%u untested=%u partly=%u good=%u seen=%u eye=%u "
+                  "unreached=%u"),
+         (unsigned)byState[0], (unsigned)byState[1], (unsigned)byState[2], (unsigned)byState[3],
+         (unsigned)byState[4], (unsigned)byState[5], (unsigned)byState[6], (unsigned)byState[7]);
+  }
+
+  void nothingAnswers() override {
+    _put(Level::WARN,
+         LEDGER_P("Ledger: nothing answers - is the Model I on, the connector seated?"));
+  }
+
+  void answeredSince() override {
+    _put(Level::WARN, LEDGER_P("Ledger: everything failed once and has answered since"));
+  }
+
+  void interfaceSilent() override {
+    _put(Level::WARN, LEDGER_P("Ledger: the Expansion Interface gives no sign of itself - is it "
+                               "there, has it power?"));
+  }
+
+  void swapPending(const char* from, const char* with, SwapCheck::Outcome outcome,
+                   uint8_t runAgain) override {
+    if (outcome == SwapCheck::Outcome::WAITING) {
+      _put(Level::INFO, LEDGER_P("Ledger: swapped %s and %s: waiting, run again " LEDGER_FS), from,
+           with, areaNameOf(runAgain));
+      return;
+    }
+    // The line that convicts a chip is an error.
+    _put(outcome == SwapCheck::Outcome::FOLLOWED ? Level::ERR : Level::WARN,
+         LEDGER_P("Ledger: swapped %s and %s: " LEDGER_FS), from, with,
+         outcome == SwapCheck::Outcome::FOLLOWED ? LEDGER_P("went with the chip")
+         : outcome == SwapCheck::Outcome::STAYED ? LEDGER_P("stayed")
+         : outcome == SwapCheck::Outcome::GONE   ? LEDGER_P("gone")
+                                                 : LEDGER_P("unclear"));
+  }
+
+  void swapOffer(const char* part, const char* with, const char* value, uint8_t, uint8_t) override {
+    _put(Level::INFO, LEDGER_P("Ledger: swap %s with %s (%s)"), part, with, value);
+  }
+
+  void suspect(const char* part, const char* value, const char* explains, bool alone) override {
+    _put(Level::ERR, LEDGER_P("Ledger: suspect %s %s explains \"%s\" alone=%u"), part, value,
+         explains, alone ? 1u : 0u);
+  }
+
+  void moreSuspects(uint8_t count) override {
+    _put(Level::ERR, LEDGER_P("Ledger: and %u more suspects"), (unsigned)count);
+  }
+
+  void failure(const char* what, Failure kind) override {
+    _put(Level::WARN, LEDGER_P("Ledger: " LEDGER_FS " \"%s\""),
+         kind == Failure::COMES_AND_GOES  ? LEDGER_P("comes and goes")
+         : kind == Failure::NOT_EXPLAINED ? LEDGER_P("not explained")
+                                          : LEDGER_P("failed"),
+         what);
+  }
+
+  void next(Diagnosis::Test test, uint16_t decides) override {
+    _put(Level::INFO, LEDGER_P("Ledger: next " LEDGER_FS " decides=%u"), testNameOf(test),
+         (unsigned)decides);
+  }
+
+  void stateBegin(Diagnosis::PartState state, uint8_t) override {
+    _state = state;
+    _used = 0;
+  }
+
+  // A state's parts go out a line at a time: a log line is kept short.
+  void word(const char* text) override {
+    const uint8_t length = (uint8_t)strlen(text);
+    if ((size_t)(_used + length + 2) > sizeof(_line)) {
+      _flush();
+    }
+    if (_used != 0) {
+      _line[_used++] = ' ';
+    }
+    memcpy(&_line[_used], text, length);
+    _used = (uint8_t)(_used + length);
+  }
+
+  void stateEnd() override {
+    _flush();
+  }
+
+ private:
+  // A line from a format in flash.
+  LEDGER_PRINTF_LIKE(3, 4) void _put(Level level, const char* format, ...) {
+    char text[LINE_SIZE];
+    va_list args;
+    va_start(args, format);
+    LEDGER_VFORMAT(text, sizeof(text), format, args);
+    va_end(args);
+    _sink(level, text);
+  }
+
+  void _flush() {
+    if (_used == 0) {
+      return;
+    }
+    _line[_used] = '\0';
+    _put(Level::INFO, LEDGER_P("Ledger: " LEDGER_FS ": %s"), stateNameOf(_state), _line);
+    _used = 0;
+  }
+
+  Sink _sink;
+  const char* _target;
+  const char* _board;
+  Diagnosis::PartState _state;
+  char _line[64];
+  uint8_t _used;
+};
+
+// ---------------------------------------------------------------------------
+// The evidence behind a ledger
+// ---------------------------------------------------------------------------
+
+// A set of probes as 32 hexadecimal digits, the first byte first.
+const uint8_t SET_TEXT_SIZE = 2 * Probes::Set::BYTES + 1;
+
+inline void setText(const Probes::Set& set, char* out) {
+  for (uint8_t i = 0; i < Probes::Set::BYTES; i++) {
+    for (uint8_t half = 0; half < 2; half++) {
+      const uint8_t digit = (uint8_t)((half == 0 ? set.bits[i] >> 4 : set.bits[i]) & 0x0F);
+      out[2 * i + half] = (char)(digit < 10 ? '0' + digit : 'A' + digit - 10);
+    }
+  }
+  out[2 * Probes::Set::BYTES] = '\0';
+}
+
+// "Ledger: evidence target=2 board=4 ran=0 ...", the first line.
+inline void evidenceLine(char* out, size_t size, uint8_t target, uint8_t board,
+                         const Diagnosis::Evidence& evidence, uint8_t results, uint8_t areas) {
+  char passed[SET_TEXT_SIZE];
+  char failed[SET_TEXT_SIZE];
+  setText(evidence.passed, passed);
+  setText(evidence.failed, failed);
+  LEDGER_FORMAT(out, size,
+                "Ledger: evidence target=%u board=%u ran=%u picture=%u results=%02X areas=%02X "
+                "passed=%s failed=%s",
+                (unsigned)target, (unsigned)board, evidence.machineRan ? 1u : 0u,
+                evidence.pictureGood ? 1u : 0u, (unsigned)results, (unsigned)areas, passed, failed);
+}
+
+// "Ledger: evidence swap pending=1 ...": false when there is no swap to tell
+// of - none is being judged and none has cleared a socket.
+inline bool swapLine(char* out, size_t size, const SwapCheck::Swap& swap) {
+  if (!swap.pending && swap.clearedCount == 0) {
+    return false;
+  }
+  char ran[SET_TEXT_SIZE];
+  char failed[SET_TEXT_SIZE];
+  setText(swap.ranBefore, ran);
+  setText(swap.failedBefore, failed);
+  char cleared[4 * SwapCheck::CLEARED_MAX + 2] = "-";
+  size_t used = 0;
+  for (uint8_t i = 0; i < swap.clearedCount && i < SwapCheck::CLEARED_MAX; i++) {
+    if (i != 0) {
+      cleared[used++] = ',';
+    }
+    used += (size_t)LEDGER_FORMAT(&cleared[used], sizeof(cleared) - used, "%u",
+                                  (unsigned)swap.cleared[i]);
+  }
+  LEDGER_FORMAT(out, size,
+                "Ledger: evidence swap pending=%u from=%u with=%u areas=%02X ran=%s failed=%s "
+                "cleared=%s",
+                swap.pending ? 1u : 0u, (unsigned)swap.from, (unsigned)swap.with,
+                (unsigned)swap.areasFailedBefore, ran, failed, cleared);
+  return true;
+}
+
+}  // namespace Ledger
+
+#endif  // LEDGER_LOG_H
