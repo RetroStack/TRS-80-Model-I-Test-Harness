@@ -64,8 +64,12 @@ void AboutConsole::_executeOnce() {
   print(F("Board: "));
   print(Globals.getBoardRevisionString());
   print(F("   DRAM: "));
-  print(Globals.getDRAMSizeKB());
-  println(F("KB"));
+  if (Globals.getDRAMSizeKB() == 0) {
+    println(F("not set"));
+  } else {
+    print(Globals.getDRAMSizeKB());
+    println(F("KB"));
+  }
   println();
 
   // The gap between the top of the heap and the stack, now. Blocks that were

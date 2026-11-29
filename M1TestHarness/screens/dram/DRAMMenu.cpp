@@ -3,6 +3,7 @@
 #include <Arduino.h>
 
 #include "../../CountOf.h"
+#include "../../DramSizes.h"
 #include "../../ScreenFactory.h"
 #include "../../Texts.h"
 #include "../../globals.h"
@@ -82,6 +83,10 @@ const char* DRAMMenu::_getMenuItemConfigValue(uint8_t index) {
   // A size that is not one of the standard ones can only be the size that
   // was detected. It is marked, so that it is not taken for a typo.
   const uint16_t sizeKB = Globals.getDRAMSizeKB();
+  if (sizeKB == 0) {
+    strcpy_P(_configBuffer, PSTR("not set"));
+    return _configBuffer;
+  }
   const bool detectedOddSize =
       MemoryMap::standardDramSizeIndex(sizeKB) < 0 && sizeKB == Globals.getDetectedDRAMSizeKB();
   snprintf_P(_configBuffer, sizeof(_configBuffer), detectedOddSize ? PSTR("%uKB*") : PSTR("%uKB"),
@@ -89,10 +94,18 @@ const char* DRAMMenu::_getMenuItemConfigValue(uint8_t index) {
   return _configBuffer;
 }
 
-// DRAM Size: the next size (MemoryMap::nextDramSizeKB).
+Screen* DRAMMenu::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
+  _stepBack = (action & LEFT_ANY) != 0;
+  return MenuScreen::actionTaken(action, offsetX, offsetY);
+}
+
+// DRAM Size: the next size (MemoryMap::nextDramSizeKB), or with LEFT the one
+// before (previousDramSizeKB).
 void DRAMMenu::_toggleDRAMSize() {
-  const uint16_t sizeKB =
-      MemoryMap::nextDramSizeKB(Globals.getDRAMSizeKB(), Globals.getDetectedDRAMSizeKB());
+  const uint16_t current = Globals.getDRAMSizeKB();
+  const uint16_t detected = Globals.getDetectedDRAMSizeKB();
+  const uint16_t sizeKB = _stepBack ? MemoryMap::previousDramSizeKB(current, detected)
+                                    : MemoryMap::nextDramSizeKB(current, detected);
   Globals.chooseDRAMSizeKB(sizeKB);  // logs the change; detection no longer sets it
 
   // Redraw the menu to show updated config value

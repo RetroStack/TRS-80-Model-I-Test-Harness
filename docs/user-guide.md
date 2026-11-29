@@ -419,9 +419,10 @@ also part of the report that About sends to the serial port.
 
 ## DRAM
 
-- **DRAM Size** - the size the tests and the viewer use: 4, 8, 16, 32 or 48 KB. LEFT or
-  RIGHT steps through them. A size marked `*` is one that was detected and is not a
-  standard size. Above 16 KB the memory is in the Expansion Interface. Until you set it here,
+- **DRAM Size** - the size the tests and the viewer use: 4, 8, 16, 32 or 48 KB. RIGHT steps
+  up through them and LEFT down. A size marked `*` is one that was detected and is not a
+  standard size; `not set` is none yet - the start's checks were skipped, or could not take
+  the bus. Above 16 KB the memory is in the Expansion Interface. Until you set it here,
   each run of HW Detection sets it; once you have, detection leaves it, and DRAM Tests warns
   when it is more or less than what was detected.
 - **DRAM Viewer** - the memory from `0x4000` as hex and characters. `UP` and `DN` turn the

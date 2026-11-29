@@ -1,0 +1,19 @@
+name    A healthy Rev G: LEFT on DRAM Size steps the size back, RIGHT forward
+
+# Detection sets 16K. LEFT takes the size before it, where before 1.3.0 every
+# button took the next one, and from 16K to 8K took four presses.
+
+target  model-i revg
+
+expect  "Config: DRAM size 0KB -> 16KB" 60000
+wait    "Opening screen 'Main Menu'" 60000
+select  "DRAM"
+wait    "Opening screen 'DRAM'" 5000
+press   LEFT
+expect  "Config: DRAM size 16KB -> 8KB" 5000
+press   RIGHT
+expect  "Config: DRAM size 8KB -> 16KB" 5000
+
+rules   clean
+fights  none
+refresh below 2000

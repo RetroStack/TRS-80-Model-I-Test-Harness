@@ -8,6 +8,7 @@
 #include <stdint.h>
 #include <unity.h>
 
+#include "DramSizes.h"
 #include "memory_map.h"
 
 using MemoryMap::RangeCheck;
@@ -172,6 +173,29 @@ void test_the_dram_menu_cycles_through_the_standard_sizes() {
   TEST_ASSERT_EQUAL_UINT16(4, MemoryMap::nextDramSizeKB(0, 0));
 }
 
+// LEFT goes the cycle of RIGHT the other way: each step back undoes a step
+// forward, and the other way round, with an odd size detected or none.
+void test_left_steps_back_through_the_same_sizes() {
+  const uint16_t detected[] = {0, 16, 12};
+  for (uint8_t d = 0; d < 3; d++) {
+    const uint16_t sizes[] = {4, 8, 16, 32, 48, 12};
+    const uint8_t count = detected[d] == 12 ? 6 : 5;
+    for (uint8_t i = 0; i < count; i++) {
+      const uint16_t size = sizes[i];
+      TEST_ASSERT_EQUAL_UINT16(
+          size,
+          MemoryMap::previousDramSizeKB(MemoryMap::nextDramSizeKB(size, detected[d]), detected[d]));
+      TEST_ASSERT_EQUAL_UINT16(
+          size,
+          MemoryMap::nextDramSizeKB(MemoryMap::previousDramSizeKB(size, detected[d]), detected[d]));
+    }
+  }
+  // From 16 KB one press of LEFT gives 8 KB, where RIGHT took four.
+  TEST_ASSERT_EQUAL_UINT16(8, MemoryMap::previousDramSizeKB(16, 0));
+  // Not set yet: LEFT gives the largest size, RIGHT the smallest.
+  TEST_ASSERT_EQUAL_UINT16(48, MemoryMap::previousDramSizeKB(0, 0));
+}
+
 void test_a_detected_odd_size_has_its_place_in_the_cycle() {
   // 12 KB detected: ... -> 48 -> 12 -> 4 -> ...
   TEST_ASSERT_EQUAL_UINT16(12, MemoryMap::nextDramSizeKB(48, 12));
@@ -202,5 +226,6 @@ int main(int, char**) {
   RUN_TEST(test_position_of_a_size_in_the_standard_list);
   RUN_TEST(test_the_dram_menu_cycles_through_the_standard_sizes);
   RUN_TEST(test_a_detected_odd_size_has_its_place_in_the_cycle);
+  RUN_TEST(test_left_steps_back_through_the_same_sizes);
   return UNITY_END();
 }

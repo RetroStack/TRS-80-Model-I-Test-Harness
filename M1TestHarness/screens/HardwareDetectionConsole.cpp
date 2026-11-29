@@ -493,8 +493,12 @@ void HardwareDetectionConsole::_displayResults(bool complete) {
   setInk(*this, Ink::TEXT);
   print(F("DRAM Configured: "));
   setInk(*this, Ink::VALUE);
-  print(Globals.getDRAMSizeKB());
-  println(_dramAssumed ? F("KB (assumed)") : F("KB"));
+  if (Globals.getDRAMSizeKB() == 0) {
+    println(F("not set"));
+  } else {
+    print(Globals.getDRAMSizeKB());
+    println(_dramAssumed ? F("KB (assumed)") : F("KB"));
+  }
 
   // The result is about the settings; failed quick probes are the ledger's.
   // Without the bus there is none.
