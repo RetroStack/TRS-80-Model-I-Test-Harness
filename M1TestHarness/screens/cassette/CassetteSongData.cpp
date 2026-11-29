@@ -6,9 +6,9 @@
 #include "../../SongDurations.h"
 
 // Where the melodies come from: THIRD_PARTY_NOTICES.md, "Melodies of the song
-// player". Tetris Theme is Korobeiniki, a Russian folk song in the public
-// domain; the seven others are themes still under copyright, with no licence
-// recorded, and are replaced with public-domain melodies.
+// player". All eight are in the public domain: folk tunes, and works of
+// composers who died long ago, written out here as notes - no arrangement of
+// anyone's was copied.
 //
 // Song data format.
 //
@@ -24,40 +24,8 @@
   static_assert(sizeof(melody) / sizeof(melody[0]) == sizeof(durations) / sizeof(durations[0]), \
                 #melody " and " #durations " must have the same number of entries")
 
-// Imperial March melody stored in PROGMEM
-static const int imperialMelody[] PROGMEM = {
-    NOTE_A4, NOTE_A4,  NOTE_A4,  NOTE_F4, NOTE_C5,  NOTE_A4,  NOTE_F4,  NOTE_C5, NOTE_A4,
-    NOTE_E5, NOTE_E5,  NOTE_E5,  NOTE_F5, NOTE_C5,  NOTE_GS4, NOTE_F4,  NOTE_C5, NOTE_A4,
-
-    NOTE_A5, NOTE_A4,  NOTE_A4,  NOTE_A5, NOTE_GS5, NOTE_G5,  NOTE_DS5, NOTE_D5, NOTE_DS5,
-    REST,    NOTE_A4,  NOTE_DS5, NOTE_D5, NOTE_CS5, NOTE_C5,  NOTE_B4,  NOTE_C5, REST,
-    NOTE_F4, NOTE_GS4, NOTE_F4,  NOTE_A4, NOTE_C5,  NOTE_A4,  NOTE_C5,  NOTE_E5,
-
-    NOTE_A5, NOTE_A4,  NOTE_A4,  NOTE_A5, NOTE_GS5, NOTE_G5,  NOTE_DS5, NOTE_D5, NOTE_DS5,
-    REST,    NOTE_A4,  NOTE_DS5, NOTE_D5, NOTE_CS5, NOTE_C5,  NOTE_B4,  NOTE_C5, REST,
-    NOTE_F4, NOTE_GS4, NOTE_F4,  NOTE_A4, NOTE_A4,  NOTE_F4,  NOTE_C5,  NOTE_A4};
-
-SONG_TABLES_MATCH(imperialMelody, imperialDurations);
-
-static const int marioMelody[] PROGMEM = {
-    NOTE_E5, NOTE_E5, REST,    NOTE_E5, REST,    NOTE_C5,  NOTE_E5, REST,
-    NOTE_G5, REST,    REST,    REST,    NOTE_G4, REST,     REST,    REST,
-
-    NOTE_C5, REST,    REST,    NOTE_G4, REST,    REST,     NOTE_E4, REST,
-    REST,    NOTE_A4, REST,    NOTE_B4, REST,    NOTE_AS4, NOTE_A4, REST,
-
-    NOTE_G4, NOTE_E5, NOTE_G5, NOTE_A5, REST,    NOTE_F5,  NOTE_G5, REST,
-    NOTE_E5, REST,    NOTE_C5, NOTE_D5, NOTE_B4, REST,     REST,
-
-    NOTE_C5, REST,    REST,    NOTE_G4, REST,    REST,     NOTE_E4, REST,
-    REST,    NOTE_A4, REST,    NOTE_B4, REST,    NOTE_AS4, NOTE_A4, REST,
-
-    NOTE_G4, NOTE_E5, NOTE_G5, NOTE_A5, REST,    NOTE_F5,  NOTE_G5, REST,
-    NOTE_E5, REST,    NOTE_C5, NOTE_D5, NOTE_B4, REST,     REST};
-
-SONG_TABLES_MATCH(marioMelody, marioDurations);
-
-static const int tetrisMelody[] PROGMEM = {
+// Korobeiniki, a Russian folk song: the two phrases of its tune.
+static const int korobeinikiMelody[] PROGMEM = {
     NOTE_E5, NOTE_B4, NOTE_C5, NOTE_D5, NOTE_C5, NOTE_B4, NOTE_A4, NOTE_A4, NOTE_C5, NOTE_E5,
     NOTE_D5, NOTE_C5, NOTE_B4, NOTE_B4, NOTE_C5, NOTE_D5, NOTE_E5, NOTE_C5, NOTE_A4, NOTE_A4,
     REST,
@@ -65,174 +33,75 @@ static const int tetrisMelody[] PROGMEM = {
     NOTE_D5, NOTE_F5, NOTE_A5, NOTE_G5, NOTE_F5, NOTE_E5, NOTE_C5, NOTE_E5, NOTE_D5, NOTE_C5,
     NOTE_B4, NOTE_B4, NOTE_C5, NOTE_D5, NOTE_E5, NOTE_C5, NOTE_A4, NOTE_A4, REST};
 
-SONG_TABLES_MATCH(tetrisMelody, tetrisDurations);
+SONG_TABLES_MATCH(korobeinikiMelody, korobeinikiDurations);
 
-static const int pacmanMelody[] PROGMEM = {
-    NOTE_B4, NOTE_B5, NOTE_FS5, NOTE_DS5, NOTE_B5, NOTE_FS5, NOTE_DS5, NOTE_C5,  NOTE_C6,
-    NOTE_G6, NOTE_E6, NOTE_C6,  NOTE_G6,  NOTE_E6,
+// Beethoven, Symphony No. 9 in D minor, Op. 125, last movement (1824).
+static const int odeMelody[] PROGMEM = {
+    NOTE_E5, NOTE_E5, NOTE_F5, NOTE_G5, NOTE_G5, NOTE_F5, NOTE_E5, NOTE_D5, NOTE_C5,
+    NOTE_C5, NOTE_D5, NOTE_E5, NOTE_E5, NOTE_D5, NOTE_D5, NOTE_E5, NOTE_E5, NOTE_F5,
+    NOTE_G5, NOTE_G5, NOTE_F5, NOTE_E5, NOTE_D5, NOTE_C5, NOTE_C5, NOTE_D5, NOTE_E5,
+    NOTE_D5, NOTE_C5, NOTE_C5, NOTE_D5, NOTE_D5, NOTE_E5, NOTE_C5, NOTE_D5, NOTE_E5,
+    NOTE_F5, NOTE_E5, NOTE_C5, NOTE_D5, NOTE_E5, NOTE_F5, NOTE_E5, NOTE_D5, NOTE_C5,
+    NOTE_D5, NOTE_G4, NOTE_E5, NOTE_E5, NOTE_F5, NOTE_G5, NOTE_G5, NOTE_F5, NOTE_E5,
+    NOTE_D5, NOTE_C5, NOTE_C5, NOTE_D5, NOTE_E5, NOTE_D5, NOTE_C5, NOTE_C5};
 
-    NOTE_B4, NOTE_B5, NOTE_FS5, NOTE_DS5, NOTE_B5, NOTE_FS5, NOTE_DS5, NOTE_DS5, NOTE_E5,
-    NOTE_F5, NOTE_F5, NOTE_FS5, NOTE_G5,  NOTE_G5, NOTE_GS5, NOTE_A5,  NOTE_B5};
+SONG_TABLES_MATCH(odeMelody, odeDurations);
 
-SONG_TABLES_MATCH(pacmanMelody, pacmanDurations);
+// Beethoven, Bagatelle in A minor, WoO 59, "Fur Elise" (1810), its first theme.
+static const int furEliseMelody[] PROGMEM = {
+    NOTE_E5, NOTE_DS5, NOTE_E5,  NOTE_DS5, NOTE_E5,  NOTE_B4, NOTE_D5,  NOTE_C5, NOTE_A4, REST,
+    NOTE_C4, NOTE_E4,  NOTE_A4,  NOTE_B4,  REST,     NOTE_E4, NOTE_GS4, NOTE_B4, NOTE_C5, REST,
+    NOTE_E4, NOTE_E5,  NOTE_DS5, NOTE_E5,  NOTE_DS5, NOTE_E5, NOTE_B4,  NOTE_D5, NOTE_C5, NOTE_A4,
+    REST,    NOTE_C4,  NOTE_E4,  NOTE_A4,  NOTE_B4,  REST,    NOTE_E4,  NOTE_C5, NOTE_B4, NOTE_A4};
 
-static const int underworldMelody[] PROGMEM = {
-    NOTE_C4,  NOTE_C5,  NOTE_A3,  NOTE_A4,  NOTE_AS3, NOTE_AS4, REST,     REST,
-    NOTE_C4,  NOTE_C5,  NOTE_A3,  NOTE_A4,  NOTE_AS3, NOTE_AS4, REST,     REST,
-    NOTE_F3,  NOTE_F4,  NOTE_D3,  NOTE_D4,  NOTE_DS3, NOTE_DS4, REST,     REST,
-    NOTE_F3,  NOTE_F4,  NOTE_D3,  NOTE_D4,  NOTE_DS3, NOTE_DS4, REST,     REST,
-    NOTE_DS4, NOTE_CS4, NOTE_D4,  NOTE_CS4, NOTE_DS4, NOTE_DS4, NOTE_GS3, NOTE_G3,
-    NOTE_CS4, NOTE_C4,  NOTE_FS4, NOTE_F4,  NOTE_E3,  NOTE_AS4, NOTE_A4,  NOTE_GS4,
-    NOTE_DS4, NOTE_B3,  NOTE_AS3, NOTE_A3,  NOTE_GS3, REST,     REST,     REST};
+SONG_TABLES_MATCH(furEliseMelody, furEliseDurations);
 
-SONG_TABLES_MATCH(underworldMelody, underworldDurations);
+// Frere Jacques, a French folk round (18th century).
+static const int frereJacquesMelody[] PROGMEM = {
+    NOTE_C5, NOTE_D5, NOTE_E5, NOTE_C5, NOTE_C5, NOTE_D5, NOTE_E5, NOTE_C5,
+    NOTE_E5, NOTE_F5, NOTE_G5, NOTE_E5, NOTE_F5, NOTE_G5, NOTE_G5, NOTE_A5,
+    NOTE_G5, NOTE_F5, NOTE_E5, NOTE_C5, NOTE_G5, NOTE_A5, NOTE_G5, NOTE_F5,
+    NOTE_E5, NOTE_C5, NOTE_C5, NOTE_G4, NOTE_C5, NOTE_C5, NOTE_G4, NOTE_C5};
 
-static const int simpsonsMelody[] PROGMEM = {
-    NOTE_C4, NOTE_E4, NOTE_FS4, NOTE_A4,  NOTE_G4,  NOTE_E4,
-    NOTE_C4, NOTE_G3, NOTE_FS3, NOTE_FS3, NOTE_FS3, NOTE_G3,
-};
+SONG_TABLES_MATCH(frereJacquesMelody, frereJacquesDurations);
 
-SONG_TABLES_MATCH(simpsonsMelody, simpsonsDurations);
+// Grieg, Peer Gynt, Op. 23 (1875), "In the Hall of the Mountain King", its theme.
+static const int mountainKingMelody[] PROGMEM = {
+    NOTE_B4,  NOTE_CS5, NOTE_D5, NOTE_E5,  NOTE_FS5, NOTE_D5,  NOTE_FS5, NOTE_F5,  NOTE_CS5,
+    NOTE_F5,  NOTE_E5,  NOTE_C5, NOTE_E5,  NOTE_B4,  NOTE_CS5, NOTE_D5,  NOTE_E5,  NOTE_FS5,
+    NOTE_D5,  NOTE_FS5, NOTE_B5, NOTE_A5,  NOTE_FS5, NOTE_D5,  NOTE_FS5, NOTE_A5,  NOTE_B4,
+    NOTE_CS5, NOTE_D5,  NOTE_E5, NOTE_FS5, NOTE_D5,  NOTE_FS5, NOTE_F5,  NOTE_CS5, NOTE_F5,
+    NOTE_E5,  NOTE_C5,  NOTE_E5, NOTE_B4,  NOTE_CS5, NOTE_D5,  NOTE_E5,  NOTE_FS5, NOTE_D5,
+    NOTE_FS5, NOTE_B5,  NOTE_A5, NOTE_FS5, NOTE_D5,  NOTE_FS5, NOTE_A5};
 
-static const int gameOfThronesMelody[] PROGMEM = {
-    NOTE_G4,  NOTE_C4,  NOTE_DS4, NOTE_F4,  NOTE_G4,  NOTE_C4,  NOTE_DS4, NOTE_F4, NOTE_G4,
-    NOTE_C4,  NOTE_DS4, NOTE_F4,  NOTE_G4,  NOTE_C4,  NOTE_DS4, NOTE_F4,  NOTE_G4, NOTE_C4,
-    NOTE_E4,  NOTE_F4,  NOTE_G4,  NOTE_C4,  NOTE_E4,  NOTE_F4,  NOTE_G4,  NOTE_C4, NOTE_E4,
-    NOTE_F4,  NOTE_G4,  NOTE_C4,  NOTE_E4,  NOTE_F4,  NOTE_G4,  NOTE_C4,
+SONG_TABLES_MATCH(mountainKingMelody, mountainKingDurations);
 
-    NOTE_DS4, NOTE_F4,  NOTE_G4,  NOTE_C4,  NOTE_DS4, NOTE_F4,  NOTE_D4,  NOTE_F4, NOTE_AS3,
-    NOTE_DS4, NOTE_D4,  NOTE_F4,  NOTE_AS3, NOTE_DS4, NOTE_D4,  NOTE_C4,
+// "Ah! vous dirai-je, maman", a French folk melody (1761), sung as "Twinkle, Twinkle, Little Star".
+static const int twinkleMelody[] PROGMEM = {
+    NOTE_C5, NOTE_C5, NOTE_G5, NOTE_G5, NOTE_A5, NOTE_A5, NOTE_G5, NOTE_F5, NOTE_F5,
+    NOTE_E5, NOTE_E5, NOTE_D5, NOTE_D5, NOTE_C5, NOTE_G5, NOTE_G5, NOTE_F5, NOTE_F5,
+    NOTE_E5, NOTE_E5, NOTE_D5, NOTE_G5, NOTE_G5, NOTE_F5, NOTE_F5, NOTE_E5, NOTE_E5,
+    NOTE_D5, NOTE_C5, NOTE_C5, NOTE_G5, NOTE_G5, NOTE_A5, NOTE_A5, NOTE_G5, NOTE_F5,
+    NOTE_F5, NOTE_E5, NOTE_E5, NOTE_D5, NOTE_D5, NOTE_C5};
 
-    NOTE_G4,  NOTE_C4,
+SONG_TABLES_MATCH(twinkleMelody, twinkleDurations);
 
-    NOTE_DS4, NOTE_F4,  NOTE_G4,  NOTE_C4,  NOTE_DS4, NOTE_F4,  NOTE_D4,  NOTE_F4, NOTE_AS3,
-    NOTE_DS4, NOTE_D4,  NOTE_F4,  NOTE_AS3, NOTE_DS4, NOTE_D4,  NOTE_C4,  NOTE_G4, NOTE_C4,
-    NOTE_DS4, NOTE_F4,  NOTE_G4,  NOTE_C4,  NOTE_DS4, NOTE_F4,
+// Greensleeves, an English folk song (16th century).
+static const int greensleevesMelody[] PROGMEM = {
+    NOTE_A4, NOTE_C5, NOTE_D5, NOTE_E5,  NOTE_F5,  NOTE_E5,  NOTE_D5, NOTE_B4,  NOTE_G4, NOTE_A4,
+    NOTE_B4, NOTE_C5, NOTE_A4, NOTE_A4,  NOTE_GS4, NOTE_A4,  NOTE_B4, NOTE_GS4, NOTE_E4, NOTE_A4,
+    NOTE_C5, NOTE_D5, NOTE_E5, NOTE_F5,  NOTE_E5,  NOTE_D5,  NOTE_B4, NOTE_G4,  NOTE_A4, NOTE_B4,
+    NOTE_C5, NOTE_B4, NOTE_A4, NOTE_GS4, NOTE_FS4, NOTE_GS4, NOTE_A4};
 
-    NOTE_D4,  NOTE_F4,  NOTE_AS3, NOTE_D4,  NOTE_DS4, NOTE_D4,  NOTE_AS3, NOTE_C4, NOTE_C5,
-    NOTE_AS4, NOTE_C4,  NOTE_G4,  NOTE_DS4, NOTE_DS4, NOTE_F4,  NOTE_G4,
+SONG_TABLES_MATCH(greensleevesMelody, greensleevesDurations);
 
-    NOTE_C5,  NOTE_AS4, NOTE_C4,  NOTE_G4,  NOTE_DS4, NOTE_DS4, NOTE_D4,  NOTE_C5, NOTE_G4,
-    NOTE_GS4, NOTE_AS4, NOTE_C5,  NOTE_G4,  NOTE_GS4, NOTE_AS4, NOTE_C5,  NOTE_G4, NOTE_GS4,
-    NOTE_AS4, NOTE_C5,  NOTE_G4,  NOTE_GS4, NOTE_AS4,
+// Stephen Foster, "Oh! Susanna" (1848).
+static const int susannaMelody[] PROGMEM = {
+    NOTE_C5, NOTE_D5, NOTE_E5, NOTE_G5, NOTE_G5, NOTE_A5, NOTE_G5, NOTE_E5, NOTE_C5, NOTE_D5,
+    NOTE_E5, NOTE_E5, NOTE_D5, NOTE_C5, NOTE_D5, NOTE_C5, NOTE_D5, NOTE_E5, NOTE_G5, NOTE_G5,
+    NOTE_A5, NOTE_G5, NOTE_E5, NOTE_C5, NOTE_D5, NOTE_E5, NOTE_E5, NOTE_D5, NOTE_D5, NOTE_C5};
 
-    REST,     NOTE_GS5, NOTE_AS5, NOTE_C6,  NOTE_G5,  NOTE_GS5, NOTE_AS5, NOTE_C6, NOTE_G5,
-    NOTE_GS5, NOTE_AS5, NOTE_C6,  NOTE_G5,  NOTE_GS5, NOTE_AS5};
-
-SONG_TABLES_MATCH(gameOfThronesMelody, gameOfThronesDurations);
-
-static const int doomMelody[] PROGMEM = {
-    NOTE_E2,  NOTE_E2,  NOTE_E3,  NOTE_E2,  NOTE_E2,  NOTE_D3,  NOTE_E2,  NOTE_E2,  NOTE_C3,
-    NOTE_E2,  NOTE_E2,  NOTE_AS2, NOTE_E2,  NOTE_E2,  NOTE_B2,  NOTE_C3,  NOTE_E2,  NOTE_E2,
-    NOTE_E3,  NOTE_E2,  NOTE_E2,  NOTE_D3,  NOTE_E2,  NOTE_E2,  NOTE_C3,  NOTE_E2,  NOTE_E2,
-    NOTE_AS2,
-
-    NOTE_E2,  NOTE_E2,  NOTE_E3,  NOTE_E2,  NOTE_E2,  NOTE_D3,  NOTE_E2,  NOTE_E2,  NOTE_C3,
-    NOTE_E2,  NOTE_E2,  NOTE_AS2, NOTE_E2,  NOTE_E2,  NOTE_B2,  NOTE_C3,  NOTE_E2,  NOTE_E2,
-    NOTE_E3,  NOTE_E2,  NOTE_E2,  NOTE_D3,  NOTE_E2,  NOTE_E2,  NOTE_C3,  NOTE_E2,  NOTE_E2,
-    NOTE_AS2,
-
-    NOTE_E2,  NOTE_E2,  NOTE_E3,  NOTE_E2,  NOTE_E2,  NOTE_D3,  NOTE_E2,  NOTE_E2,  NOTE_C3,
-    NOTE_E2,  NOTE_E2,  NOTE_AS2, NOTE_E2,  NOTE_E2,  NOTE_B2,  NOTE_C3,  NOTE_E2,  NOTE_E2,
-    NOTE_E3,  NOTE_E2,  NOTE_E2,  NOTE_D3,  NOTE_E2,  NOTE_E2,  NOTE_C3,  NOTE_E2,  NOTE_E2,
-    NOTE_AS2,
-
-    NOTE_E2,  NOTE_E2,  NOTE_E3,  NOTE_E2,  NOTE_E2,  NOTE_D3,  NOTE_E2,  NOTE_E2,  NOTE_C3,
-    NOTE_E2,  NOTE_E2,  NOTE_AS2, NOTE_E2,  NOTE_E2,  NOTE_B2,  NOTE_C3,  NOTE_E2,  NOTE_E2,
-    NOTE_E3,  NOTE_E2,  NOTE_E2,  NOTE_D3,  NOTE_E2,  NOTE_E2,  NOTE_FS3, NOTE_D3,  NOTE_B2,
-    NOTE_A3,  NOTE_FS3, NOTE_B2,  NOTE_D3,  NOTE_FS3, NOTE_A3,  NOTE_FS3, NOTE_D3,  NOTE_B2,
-
-    NOTE_E2,  NOTE_E2,  NOTE_E3,  NOTE_E2,  NOTE_E2,  NOTE_D3,  NOTE_E2,  NOTE_E2,  NOTE_C3,
-    NOTE_E2,  NOTE_E2,  NOTE_AS2, NOTE_E2,  NOTE_E2,  NOTE_B2,  NOTE_C3,  NOTE_E2,  NOTE_E2,
-    NOTE_E3,  NOTE_E2,  NOTE_E2,  NOTE_D3,  NOTE_E2,  NOTE_E2,  NOTE_C3,  NOTE_E2,  NOTE_E2,
-    NOTE_AS2,
-
-    NOTE_E2,  NOTE_E2,  NOTE_E3,  NOTE_E2,  NOTE_E2,  NOTE_D3,  NOTE_E2,  NOTE_E2,  NOTE_C3,
-    NOTE_E2,  NOTE_E2,  NOTE_AS2, NOTE_E2,  NOTE_E2,  NOTE_B2,  NOTE_C3,  NOTE_E2,  NOTE_E2,
-    NOTE_E3,  NOTE_E2,  NOTE_E2,  NOTE_D3,  NOTE_E2,  NOTE_E2,  NOTE_B3,  NOTE_G3,  NOTE_E3,
-    NOTE_G3,  NOTE_B3,  NOTE_E4,  NOTE_G3,  NOTE_B3,  NOTE_E4,  NOTE_B3,  NOTE_G4,  NOTE_B4,
-
-    NOTE_A2,  NOTE_A2,  NOTE_A3,  NOTE_A2,  NOTE_A2,  NOTE_G3,  NOTE_A2,  NOTE_A2,  NOTE_F3,
-    NOTE_A2,  NOTE_A2,  NOTE_DS3, NOTE_A2,  NOTE_A2,  NOTE_E3,  NOTE_F3,  NOTE_A2,  NOTE_A2,
-    NOTE_A3,  NOTE_A2,  NOTE_A2,  NOTE_G3,  NOTE_A2,  NOTE_A2,  NOTE_F3,  NOTE_A2,  NOTE_A2,
-    NOTE_DS3,
-
-    NOTE_A2,  NOTE_A2,  NOTE_A3,  NOTE_A2,  NOTE_A2,  NOTE_G3,  NOTE_A2,  NOTE_A2,  NOTE_F3,
-    NOTE_A2,  NOTE_A2,  NOTE_DS3, NOTE_A2,  NOTE_A2,  NOTE_E3,  NOTE_F3,  NOTE_A2,  NOTE_A2,
-    NOTE_A3,  NOTE_A2,  NOTE_A2,  NOTE_G3,  NOTE_A2,  NOTE_A2,  NOTE_A3,  NOTE_F3,  NOTE_D3,
-    NOTE_A3,  NOTE_F3,  NOTE_D3,  NOTE_C4,  NOTE_A3,  NOTE_F3,  NOTE_A3,  NOTE_F3,  NOTE_D3,
-
-    NOTE_E2,  NOTE_E2,  NOTE_E3,  NOTE_E2,  NOTE_E2,  NOTE_D3,  NOTE_E2,  NOTE_E2,  NOTE_C3,
-    NOTE_E2,  NOTE_E2,  NOTE_AS2, NOTE_E2,  NOTE_E2,  NOTE_B2,  NOTE_C3,  NOTE_E2,  NOTE_E2,
-    NOTE_E3,  NOTE_E2,  NOTE_E2,  NOTE_D3,  NOTE_E2,  NOTE_E2,  NOTE_C3,  NOTE_E2,  NOTE_E2,
-    NOTE_AS2,
-
-    NOTE_E2,  NOTE_E2,  NOTE_E3,  NOTE_E2,  NOTE_E2,  NOTE_D3,  NOTE_E2,  NOTE_E2,  NOTE_C3,
-    NOTE_E2,  NOTE_E2,  NOTE_AS2, NOTE_E2,  NOTE_E2,  NOTE_B2,  NOTE_C3,  NOTE_E2,  NOTE_E2,
-    NOTE_E3,  NOTE_E2,  NOTE_E2,  NOTE_D3,  NOTE_E2,  NOTE_E2,  NOTE_C3,  NOTE_E2,  NOTE_E2,
-    NOTE_AS2,
-
-    NOTE_CS3, NOTE_CS3, NOTE_CS4, NOTE_CS3, NOTE_CS3, NOTE_B3,  NOTE_CS3, NOTE_CS3, NOTE_A3,
-    NOTE_CS3, NOTE_CS3, NOTE_G3,  NOTE_CS3, NOTE_CS3, NOTE_GS3, NOTE_A3,  NOTE_B2,  NOTE_B2,
-    NOTE_B3,  NOTE_B2,  NOTE_B2,  NOTE_A3,  NOTE_B2,  NOTE_B2,  NOTE_G3,  NOTE_B2,  NOTE_B2,
-    NOTE_F3,
-
-    NOTE_E2,  NOTE_E2,  NOTE_E3,  NOTE_E2,  NOTE_E2,  NOTE_D3,  NOTE_E2,  NOTE_E2,  NOTE_C3,
-    NOTE_E2,  NOTE_E2,  NOTE_AS2, NOTE_E2,  NOTE_E2,  NOTE_B2,  NOTE_C3,  NOTE_E2,  NOTE_E2,
-    NOTE_E3,  NOTE_E2,  NOTE_E2,  NOTE_D3,  NOTE_E2,  NOTE_E2,  NOTE_B3,  NOTE_G3,  NOTE_E3,
-    NOTE_G3,  NOTE_B3,  NOTE_E4,  NOTE_G3,  NOTE_B3,  NOTE_E4,  NOTE_B3,  NOTE_G4,  NOTE_B4,
-
-    NOTE_E2,  NOTE_E2,  NOTE_E3,  NOTE_E2,  NOTE_E2,  NOTE_D3,  NOTE_E2,  NOTE_E2,  NOTE_C3,
-    NOTE_E2,  NOTE_E2,  NOTE_AS2, NOTE_E2,  NOTE_E2,  NOTE_B2,  NOTE_C3,  NOTE_E2,  NOTE_E2,
-    NOTE_E3,  NOTE_E2,  NOTE_E2,  NOTE_D3,  NOTE_E2,  NOTE_E2,  NOTE_C3,  NOTE_E2,  NOTE_E2,
-    NOTE_AS2,
-
-    NOTE_E2,  NOTE_E2,  NOTE_E3,  NOTE_E2,  NOTE_E2,  NOTE_D3,  NOTE_E2,  NOTE_E2,  NOTE_C3,
-    NOTE_E2,  NOTE_E2,  NOTE_AS2, NOTE_E2,  NOTE_E2,  NOTE_B2,  NOTE_C3,  NOTE_E2,  NOTE_E2,
-    NOTE_E3,  NOTE_E2,  NOTE_E2,  NOTE_D3,  NOTE_E2,  NOTE_E2,  NOTE_FS3, NOTE_DS3, NOTE_B2,
-    NOTE_FS3, NOTE_DS3, NOTE_B2,  NOTE_G3,  NOTE_D3,  NOTE_B2,  NOTE_DS4, NOTE_DS3, NOTE_B2,
-
-    NOTE_E2,  NOTE_E2,  NOTE_E3,  NOTE_E2,  NOTE_E2,  NOTE_D3,  NOTE_E2,  NOTE_E2,  NOTE_C3,
-    NOTE_E2,  NOTE_E2,  NOTE_AS2, NOTE_E2,  NOTE_E2,  NOTE_B2,  NOTE_C3,  NOTE_E2,  NOTE_E2,
-    NOTE_E3,  NOTE_E2,  NOTE_E2,  NOTE_D3,  NOTE_E2,  NOTE_E2,  NOTE_C3,  NOTE_E2,  NOTE_E2,
-    NOTE_AS2,
-
-    NOTE_E2,  NOTE_E2,  NOTE_E3,  NOTE_E2,  NOTE_E2,  NOTE_D3,  NOTE_E2,  NOTE_E2,  NOTE_C3,
-    NOTE_E2,  NOTE_E2,  NOTE_AS2, NOTE_E2,  NOTE_E2,  NOTE_B2,  NOTE_C3,  NOTE_E2,  NOTE_E2,
-    NOTE_E3,  NOTE_E2,  NOTE_E2,  NOTE_D3,  NOTE_E2,  NOTE_E2,  NOTE_E4,  NOTE_B3,  NOTE_G3,
-    NOTE_G4,  NOTE_E4,  NOTE_G3,  NOTE_B3,  NOTE_D4,  NOTE_E4,  NOTE_G4,  NOTE_E4,  NOTE_G3,
-
-    NOTE_E2,  NOTE_E2,  NOTE_E3,  NOTE_E2,  NOTE_E2,  NOTE_D3,  NOTE_E2,  NOTE_E2,  NOTE_C3,
-    NOTE_E2,  NOTE_E2,  NOTE_AS2, NOTE_E2,  NOTE_E2,  NOTE_B2,  NOTE_C3,  NOTE_E2,  NOTE_E2,
-    NOTE_E3,  NOTE_E2,  NOTE_E2,  NOTE_D3,  NOTE_E2,  NOTE_E2,  NOTE_C3,  NOTE_E2,  NOTE_E2,
-    NOTE_AS2,
-
-    NOTE_A2,  NOTE_A2,  NOTE_A3,  NOTE_A2,  NOTE_A2,  NOTE_G3,  NOTE_A2,  NOTE_A2,  NOTE_F3,
-    NOTE_A2,  NOTE_A2,  NOTE_DS3, NOTE_A2,  NOTE_A2,  NOTE_E3,  NOTE_F3,  NOTE_A2,  NOTE_A2,
-    NOTE_A3,  NOTE_A2,  NOTE_A2,  NOTE_G3,  NOTE_A2,  NOTE_A2,  NOTE_A3,  NOTE_F3,  NOTE_D3,
-    NOTE_A3,  NOTE_F3,  NOTE_D3,  NOTE_C4,  NOTE_A3,  NOTE_F3,  NOTE_A3,  NOTE_F3,  NOTE_D3,
-
-    NOTE_E2,  NOTE_E2,  NOTE_E3,  NOTE_E2,  NOTE_E2,  NOTE_D3,  NOTE_E2,  NOTE_E2,  NOTE_C3,
-    NOTE_E2,  NOTE_E2,  NOTE_AS2, NOTE_E2,  NOTE_E2,  NOTE_B2,  NOTE_C3,  NOTE_E2,  NOTE_E2,
-    NOTE_E3,  NOTE_E2,  NOTE_E2,  NOTE_D3,  NOTE_E2,  NOTE_E2,  NOTE_C3,  NOTE_E2,  NOTE_E2,
-    NOTE_AS2,
-
-    NOTE_E2,  NOTE_E2,  NOTE_E3,  NOTE_E2,  NOTE_E2,  NOTE_D3,  NOTE_E2,  NOTE_E2,  NOTE_C3,
-    NOTE_E2,  NOTE_E2,  NOTE_AS2, NOTE_E2,  NOTE_E2,  NOTE_B2,  NOTE_C3,  NOTE_E2,  NOTE_E2,
-    NOTE_E3,  NOTE_E2,  NOTE_E2,  NOTE_D3,  NOTE_E2,  NOTE_E2,  NOTE_C3,  NOTE_E2,  NOTE_E2,
-    NOTE_AS2,
-
-    NOTE_E2,  NOTE_E2,  NOTE_E3,  NOTE_E2,  NOTE_E2,  NOTE_D3,  NOTE_E2,  NOTE_E2,  NOTE_C3,
-    NOTE_E2,  NOTE_E2,  NOTE_AS2, NOTE_E2,  NOTE_E2,  NOTE_B2,  NOTE_C3,  NOTE_E2,  NOTE_E2,
-    NOTE_E3,  NOTE_E2,  NOTE_E2,  NOTE_D3,  NOTE_E2,  NOTE_E2,  NOTE_C3,  NOTE_E2,  NOTE_E2,
-    NOTE_AS2,
-
-    NOTE_E2,  NOTE_E2,  NOTE_E3,  NOTE_E2,  NOTE_E2,  NOTE_D3,  NOTE_E2,  NOTE_E2,  NOTE_C3,
-    NOTE_E2,  NOTE_E2,  NOTE_AS2, NOTE_E2,  NOTE_E2,  NOTE_B2,  NOTE_C3,  NOTE_E2,  NOTE_E2,
-    NOTE_E3,  NOTE_E2,  NOTE_E2,  NOTE_D3,  NOTE_E2,  NOTE_E2,  NOTE_B3,  NOTE_G3,  NOTE_E3,
-    NOTE_B2,  NOTE_E3,  NOTE_G3,  NOTE_C4,  NOTE_B3,  NOTE_G3,  NOTE_B3,  NOTE_G3,  NOTE_E3};
-
-SONG_TABLES_MATCH(doomMelody, doomDurations);
+SONG_TABLES_MATCH(susannaMelody, susannaDurations);
 
 // The macro ends here, so that no file compiled after this one sees it.
 #undef SONG_TABLES_MATCH
@@ -242,14 +111,14 @@ SONG_TABLES_MATCH(doomMelody, doomDurations);
   {name, melody, durations, (uint16_t)(sizeof(melody) / sizeof(melody[0])), tempo}
 
 const Song SONGS[SONG_COUNT] PROGMEM = {
-    SONG_ENTRY("Imperial March", imperialMelody, imperialDurations, 120),
-    SONG_ENTRY("Tetris Theme", tetrisMelody, tetrisDurations, 140),
-    SONG_ENTRY("Super Mario", marioMelody, marioDurations, 180),
-    SONG_ENTRY("Pac-Man", pacmanMelody, pacmanDurations, 120),
-    SONG_ENTRY("Underworld", underworldMelody, underworldDurations, 150),
-    SONG_ENTRY("Simpsons Theme", simpsonsMelody, simpsonsDurations, 160),
-    SONG_ENTRY("Game of Thrones", gameOfThronesMelody, gameOfThronesDurations, 100),
-    SONG_ENTRY("Doom Theme", doomMelody, doomDurations, 120),
+    SONG_ENTRY("Ode to Joy", odeMelody, odeDurations, 120),
+    SONG_ENTRY("Korobeiniki", korobeinikiMelody, korobeinikiDurations, 140),
+    SONG_ENTRY("Fur Elise", furEliseMelody, furEliseDurations, 110),
+    SONG_ENTRY("Frere Jacques", frereJacquesMelody, frereJacquesDurations, 120),
+    SONG_ENTRY("Mountain King", mountainKingMelody, mountainKingDurations, 150),
+    SONG_ENTRY("Twinkle Twinkle", twinkleMelody, twinkleDurations, 120),
+    SONG_ENTRY("Greensleeves", greensleevesMelody, greensleevesDurations, 120),
+    SONG_ENTRY("Oh! Susanna", susannaMelody, susannaDurations, 130),
 };
 
 #undef SONG_ENTRY

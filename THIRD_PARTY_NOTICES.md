@@ -41,8 +41,20 @@ The song player (Cassette > Song Player) plays eight melodies, written out as no
 
 | Song | Source |
 | --- | --- |
-| Tetris Theme | Korobeiniki, a Russian folk song: public domain |
-| Imperial March, Super Mario, Pac-Man, Underworld, Simpsons Theme, Game of Thrones, Doom Theme | Themes of films, games and television series that are still under copyright; no licence is recorded for them. They are replaced with public-domain melodies |
+| Ode to Joy | Beethoven, Symphony No. 9 in D minor, Op. 125, last movement (1824) |
+| Korobeiniki | A Russian folk song (19th century). The stored notes are the two phrases of the folk tune; the slow middle section of the 1989 Game Boy arrangement, its own addition, is not among them. Named "Tetris Theme" before 1.3.0 |
+| Fur Elise | Beethoven, Bagatelle in A minor, WoO 59, "Fur Elise" (1810), its first theme |
+| Frere Jacques | Frere Jacques, a French folk round (18th century) |
+| Mountain King | Grieg, Peer Gynt, Op. 23 (1875), "In the Hall of the Mountain King", its theme |
+| Twinkle Twinkle | "Ah! vous dirai-je, maman", a French folk melody (1761), sung as "Twinkle, Twinkle, Little Star" |
+| Greensleeves | Greensleeves, an English folk song (16th century) |
+| Oh! Susanna | Stephen Foster, "Oh! Susanna" (1848) |
+
+All are in the public domain: folk tunes, and works whose composers died more than 70 years
+ago, published long before 1931. They are written out as notes from the tunes themselves for
+this firmware; no edition's or arrangement's notation was copied. Before 1.3.0 the player also
+had seven themes of films, games and television series still under copyright, with no licence
+recorded; these are gone.
 
 ## Notices
 

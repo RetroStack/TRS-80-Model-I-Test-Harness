@@ -69,41 +69,24 @@ uint32_t checksumOf(const uint8_t* durations, uint16_t notes) {
 }  // namespace
 
 // The note lengths were float tables, 4.4 KB of the flash that 16-bit reads
-// reach; they are a byte a note now (SongDurations.h). Every note decodes to
-// the float the old table held: the checksums were taken from the old tables
-// when they were converted, and each song keeps its number of notes.
-void test_every_note_keeps_the_length_it_had_as_a_float() {
-  static const struct {
-    const uint8_t* durations;
-    uint16_t notes;
-    uint16_t expectedNotes;
-    uint32_t expectedChecksum;
-    const char* name;
-  } songs[] = {
-      {imperialDurations, sizeof(imperialDurations), 70, 0x052A9D95, "Imperial March"},
-      {marioDurations, sizeof(marioDurations), 78, 0xA917AA8D, "Super Mario"},
-      {tetrisDurations, sizeof(tetrisDurations), 40, 0x86776545, "Tetris Theme"},
-      {pacmanDurations, sizeof(pacmanDurations), 31, 0x014489FE, "Pac-Man"},
-      {underworldDurations, sizeof(underworldDurations), 56, 0x3F60A3A1, "Underworld"},
-      {simpsonsDurations, sizeof(simpsonsDurations), 12, 0x4C6FCB85, "Simpsons Theme"},
-      {gameOfThronesDurations, sizeof(gameOfThronesDurations), 130, 0xEBE4C28F, "Game of Thrones"},
-      {doomDurations, sizeof(doomDurations), 680, 0x0D8EEA45, "Doom Theme"},
-  };
-  for (size_t i = 0; i < sizeof(songs) / sizeof(songs[0]); i++) {
-    TEST_ASSERT_EQUAL_UINT16_MESSAGE(songs[i].expectedNotes, songs[i].notes, songs[i].name);
-    TEST_ASSERT_EQUAL_HEX32_MESSAGE(songs[i].expectedChecksum,
-                                    checksumOf(songs[i].durations, songs[i].notes), songs[i].name);
-  }
+// reach; they are a byte a note now (SongDurations.h). Korobeiniki, the one
+// song kept from then, decodes to the floats its old table held: the
+// checksum was taken from it when it was converted.
+void test_korobeiniki_keeps_the_lengths_it_had_as_floats() {
+  TEST_ASSERT_EQUAL_UINT16(40, sizeof(korobeinikiDurations));
+  TEST_ASSERT_EQUAL_HEX32(0x86776545,
+                          checksumOf(korobeinikiDurations, sizeof(korobeinikiDurations)));
 }
 
+// Every note of every song is one of the lengths there are.
 void test_every_index_names_a_fraction_of_a_whole_note() {
-  const uint8_t* const tables[] = {imperialDurations,      marioDurations,      tetrisDurations,
-                                   pacmanDurations,        underworldDurations, simpsonsDurations,
-                                   gameOfThronesDurations, doomDurations};
-  const uint16_t sizes[] = {sizeof(imperialDurations),      sizeof(marioDurations),
-                            sizeof(tetrisDurations),        sizeof(pacmanDurations),
-                            sizeof(underworldDurations),    sizeof(simpsonsDurations),
-                            sizeof(gameOfThronesDurations), sizeof(doomDurations)};
+  const uint8_t* const tables[] = {korobeinikiDurations,  odeDurations,          furEliseDurations,
+                                   frereJacquesDurations, mountainKingDurations, twinkleDurations,
+                                   greensleevesDurations, susannaDurations};
+  const uint16_t sizes[] = {sizeof(korobeinikiDurations),  sizeof(odeDurations),
+                            sizeof(furEliseDurations),     sizeof(frereJacquesDurations),
+                            sizeof(mountainKingDurations), sizeof(twinkleDurations),
+                            sizeof(greensleevesDurations), sizeof(susannaDurations)};
   for (size_t t = 0; t < sizeof(tables) / sizeof(tables[0]); t++) {
     for (uint16_t i = 0; i < sizes[t]; i++) {
       TEST_ASSERT_LESS_THAN_UINT8(SONG_FRACTION_COUNT, tables[t][i]);
@@ -118,7 +101,7 @@ int main(int, char**) {
   RUN_TEST(test_a_note_lasts_its_fraction_of_four_beats);
   RUN_TEST(test_a_note_sounds_for_nine_tenths_of_its_time);
   RUN_TEST(test_progress_reaches_100_only_with_the_last_note);
-  RUN_TEST(test_every_note_keeps_the_length_it_had_as_a_float);
+  RUN_TEST(test_korobeiniki_keeps_the_lengths_it_had_as_floats);
   RUN_TEST(test_every_index_names_a_fraction_of_a_whole_note);
   return UNITY_END();
 }
