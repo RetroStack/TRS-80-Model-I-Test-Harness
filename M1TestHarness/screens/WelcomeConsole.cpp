@@ -14,14 +14,14 @@
 WelcomeConsole::WelcomeConsole() : ConsoleScreen() {
   setTitleF(F("Test Harness"));
 
-  const __FlashStringHelper* buttons[] = {F("M:Main menu"), F("Other:Check")};
+  const __FlashStringHelper* buttons[] = {F("M:Main menu"), F("Any:Start")};
   setButtonItemsF(buttons, countOf(buttons));
 }
 
 void WelcomeConsole::loop() {
   ConsoleScreen::loop();
-  // By itself the screen continues the way every button but MENU does: to the
-  // bus check.
+  // By itself the screen continues the way every button but MENU does: to
+  // Target, and from there to the bus check.
   autoForwardIfDue(_autoForward, *this, BUTTON_SELECT);  // may delete this screen: keep it last
 }
 
@@ -39,7 +39,7 @@ void WelcomeConsole::_executeOnce() {
     setInk(*this, Ink::WARN);
     printWrapped(*this, F("Tests overwrite the Model I's memory."));
     setInk(*this, Ink::PROMPT);
-    printWrapped(*this, F("Bus check in 5 s, or on a button. MENU: main menu."));
+    printWrapped(*this, F("Target, then bus check, in 5 s. MENU: main menu."));
     _autoForward.arm(millis(), BOOT_AUTO_FORWARD_MS);
     return;
   }
@@ -64,13 +64,13 @@ void WelcomeConsole::_executeOnce() {
   // What happens next, and that it needs the operator: the RESET step of
   // the bus check is easy to miss when it comes as a surprise.
   setInk(*this, Ink::TEXT);
-  printWrapped(*this, F("Next is the bus check. It takes the Model I's bus and asks you to press "
-                        "RESET on the Model I."));
+  printWrapped(*this, F("Next: Target says what is on the cable, then the bus check asks you to "
+                        "press RESET on the Model I."));
   println();
 
   setInk(*this, Ink::PROMPT);
-  printWrapped(*this, F("It starts in 5 seconds, or on a button."));
-  printWrapped(*this, F("MENU: main menu, without the check."));
+  printWrapped(*this, F("They start in 5 seconds, or on a button."));
+  printWrapped(*this, F("MENU: main menu, without them."));
   println();
 
   setInk(*this, Ink::TEXT);
@@ -80,13 +80,15 @@ void WelcomeConsole::_executeOnce() {
   _autoForward.arm(millis(), BOOT_AUTO_FORWARD_MS);
 }
 
-// MENU leads past the boot checks, straight to the main menu: for a harness
-// that is not plugged in, or a Model I whose bus is not to be taken yet.
-// Nothing is detected then; the screens that need a setting say so. Every
-// other button starts the bus check, as the timer does.
+// MENU leads past the start-up checks - Target, the bus check, hardware
+// detection - straight to the main menu: for a harness that is not plugged
+// in, or a Model I whose bus is not to be taken yet. Nothing is detected
+// then, and the target stays not set; the screens that need a setting say
+// so. Every other button opens Target, as the timer does.
 Screen* WelcomeConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
   if (action & BUTTON_MENU) {
-    Globals.logger.infoF(F("Boot: bus check and hardware detection skipped by the operator"));
+    Globals.logger.infoF(F("Boot: start-up checks skipped by the operator, target %S"),
+                         Globals.getTargetString());
     return makeScreen<MainMenu>();
   }
 

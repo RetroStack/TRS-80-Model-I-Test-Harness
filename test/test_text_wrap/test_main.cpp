@@ -52,8 +52,8 @@ void test_a_line_ends_at_the_last_space_that_fits() {
 
 void test_the_same_text_fits_every_width() {
   const char* text =
-      "Next is the bus check. It takes the Model I's bus and asks you to press "
-      "RESET on the Model I.";
+      "Next: Target says what is on the cable, then the bus check asks you to press RESET on "
+      "the Model I.";
   const uint8_t widths[] = {21, 26, 39, 53, 79};
   for (uint8_t i = 0; i < sizeof(widths); i++) {
     const char* lines = wrapped(text, widths[i]);
@@ -76,9 +76,19 @@ void test_the_same_text_fits_every_width() {
     }
   }
   TEST_ASSERT_EQUAL_STRING(
-      "Next is the bus check. It takes the|Model I's bus and asks you to press|"
+      "Next: Target says what is on the cable,|then the bus check asks you to press|"
       "RESET on the Model I.",
       wrapped(text, 39));
+}
+
+// The welcome on a panel of six lines of 21 characters: the version, the
+// warning and the prompt fill it, and a seventh line would scroll the
+// version away before it is read.
+void test_the_small_welcome_fits_six_lines() {
+  TEST_ASSERT_EQUAL_STRING("Tests overwrite the|Model I's memory.",
+                           wrapped("Tests overwrite the Model I's memory.", 21));
+  TEST_ASSERT_EQUAL_STRING("Target, then bus|check, in 5 s. MENU:|main menu.",
+                           wrapped("Target, then bus check, in 5 s. MENU: main menu.", 21));
 }
 
 void test_a_word_longer_than_the_line_is_cut_at_the_edge() {
@@ -102,6 +112,7 @@ int main(int, char**) {
   RUN_TEST(test_a_text_that_fits_is_one_line);
   RUN_TEST(test_a_line_ends_at_the_last_space_that_fits);
   RUN_TEST(test_the_same_text_fits_every_width);
+  RUN_TEST(test_the_small_welcome_fits_six_lines);
   RUN_TEST(test_a_word_longer_than_the_line_is_cut_at_the_edge);
   RUN_TEST(test_a_line_break_in_the_text_is_kept);
   RUN_TEST(test_several_spaces_do_not_make_empty_lines);

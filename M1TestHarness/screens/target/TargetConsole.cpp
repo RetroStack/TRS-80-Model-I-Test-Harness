@@ -257,6 +257,11 @@ Screen* TargetConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t of
       next = makeScreen<DiagnosticConsole>();
     }
     if (next != nullptr) {
+      // A target that changes says so in a Config line; one that does not,
+      // here, so that the log shows what the operator took.
+      if (_choice == Globals.getTarget()) {
+        Globals.logger.infoF(F("Target: kept %S"), Globals.getTargetString());
+      }
       Globals.setTarget(_choice);
     }
     return next;
