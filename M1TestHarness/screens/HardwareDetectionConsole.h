@@ -30,12 +30,14 @@
 // to eleven cells of video RAM and fifteen of each 16K of DRAM and put those
 // back too, and write the display width to port FF and set it back.
 //
-// It moves on to the main menu after five seconds or on any button.
+// In the boot chain it moves on to the main menu after five seconds or on
+// any button. Opened on request - from the main menu or from Diagnosis - it
+// stays until a button is pressed, and a full page of results waits for one.
 class HardwareDetectionConsole : public ConsoleScreen {
  public:
   PAGE_WAIT_CUE
 
-  HardwareDetectionConsole();
+  explicit HardwareDetectionConsole(bool onRequest = false);
   void loop() override;
   void close() override;
   Screen* actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) override;
@@ -66,6 +68,7 @@ class HardwareDetectionConsole : public ConsoleScreen {
   uint8_t _quickProbes;                 // how many quick probes ran
   uint8_t _quickProbesFailed;           // and how many of them failed
   bool _kept;                           // and whether the ledger kept them
+  bool _onRequest;                      // opened from a menu, not by the boot chain
 
   OneShotTimer _autoForward;  // see AutoForward.h
 };

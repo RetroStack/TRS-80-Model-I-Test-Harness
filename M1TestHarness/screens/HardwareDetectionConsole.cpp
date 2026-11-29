@@ -8,6 +8,7 @@
 #include "../AutoForward.h"
 #include "../BusScope.h"
 #include "../ConsoleStyle.h"
+#include "../CountOf.h"
 #include "../Detection.h"
 #include "../EdgePin39.h"
 #include "../ProbeEvidence.h"
@@ -26,7 +27,7 @@ namespace {
 
 }  // namespace
 
-HardwareDetectionConsole::HardwareDetectionConsole() : ConsoleScreen() {
+HardwareDetectionConsole::HardwareDetectionConsole(bool onRequest) : ConsoleScreen() {
   _probed = false;
   _busTrusted = true;
   _dramAssumed = false;
@@ -40,10 +41,16 @@ HardwareDetectionConsole::HardwareDetectionConsole() : ConsoleScreen() {
   _quickProbes = 0;
   _quickProbesFailed = 0;
   _kept = true;
+  _onRequest = onRequest;
 
   setTitleF(F("HW Detection"));
 
-  clearButtonItems();
+  if (_onRequest) {
+    const __FlashStringHelper* buttons[] = {Hint::back()};
+    setButtonItemsF(buttons, countOf(buttons));
+  } else {
+    clearButtonItems();
+  }
 }
 
 void HardwareDetectionConsole::loop() {
@@ -75,6 +82,10 @@ void HardwareDetectionConsole::_executeOnce() {
     _romType = Globals.rom.identifyROM();
     _is64Characters = Globals.cassette.is64CharacterMode();
     bus.release();
+    if (_onRequest) {
+      // The results are read, not watched: a full page waits for a button.
+      setPagingMode(PAGING_WAIT_BUTTON);
+    }
     Globals.logger.infoF(F("Detect: ROM %S, character mode %u"),
                          _romType != nullptr ? _romType : F("not recognised"),
                          (unsigned int)(_is64Characters ? 64 : 32));
@@ -121,8 +132,10 @@ void HardwareDetectionConsole::_executeOnce() {
   printWrapped(*this, Text::pressForMainMenu());
   println();
 
-  announceAutoForward(*this);
-  _autoForward.arm(millis(), BOOT_AUTO_FORWARD_MS);
+  if (!_onRequest) {
+    announceAutoForward(*this);
+    _autoForward.arm(millis(), BOOT_AUTO_FORWARD_MS);
+  }
 }
 
 Screen* HardwareDetectionConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {

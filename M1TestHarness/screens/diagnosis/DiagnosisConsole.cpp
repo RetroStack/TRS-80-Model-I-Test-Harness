@@ -561,7 +561,7 @@ Screen* DiagnosisConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t
       case TestArea::BUS_CHECK:
         return makeScreen<DiagnosticConsole>(true);
       case TestArea::DETECTION:
-        return makeScreen<HardwareDetectionConsole>();
+        return makeScreen<HardwareDetectionConsole>(true);
       case TestArea::ROM:
         return makeScreen<ROMDetectionConsole>();
       case TestArea::EI_CHECK:

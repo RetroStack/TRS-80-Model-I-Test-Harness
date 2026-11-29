@@ -52,7 +52,7 @@ Screen* MainMenu::_getSelectedMenuItemScreen(int index) {
       if (!_heldLineGate.allows(*this, index, false)) {
         return nullptr;  // a line found held: asked first
       }
-      return makeScreen<HardwareDetectionConsole>();
+      return makeScreen<HardwareDetectionConsole>(true);
 
     case ITEM_DIAGNOSIS:  // the parts ledger
       return makeScreen<DiagnosisConsole>();

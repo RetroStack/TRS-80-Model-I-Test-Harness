@@ -99,7 +99,8 @@ with what the parts ledger recorded.
    a button, and waits for you where its answer changes what the harness does to the bus.
 4. **Bus Check**, described below. It needs you: it asks you to press RESET on the Model I.
    A FAIL stays on the screen. Anything else moves on after five seconds.
-5. **HW Detection**, described below. Then the main menu.
+5. **HW Detection**, described below. It moves on to the main menu after five seconds or on
+   a button.
 
 If the bus check could not take the bus, the next screen is the main menu, and nothing has
 been detected. Fix the cause and run Bus Check and HW Detection from the menu.
@@ -260,7 +261,8 @@ one. One of the three held the other way round is a fault on any board.
 ## HW Detection
 
 Finds out what it can about the machine and sets the harness up for it. It only reads and
-writes a few bytes, and puts back what it wrote over.
+writes a few bytes, and puts back what it wrote over. Opened from the main menu or from
+Diagnosis it stays on the screen until you press a button.
 
 | Line | What it is |
 | --- | --- |

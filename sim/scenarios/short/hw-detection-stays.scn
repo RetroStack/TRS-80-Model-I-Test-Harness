@@ -1,0 +1,22 @@
+name    A healthy Rev G: HW Detection opened from the main menu stays until a button
+
+# In the boot chain HW Detection moves on after five seconds. Opened from
+# the main menu it used to leave by itself too, before its results could be
+# read; it waits for a button now. What this scenario shows: the screen
+# opened from the menu runs, holds on for twelve seconds, and MENU leads
+# back. That the timer did not fire meanwhile it cannot show: refuse reads
+# the whole log, where the boot's own main menu stands.
+
+target  model-i revg
+
+wait    "Opening screen 'Main Menu'" 90000
+select  "HW Detection"
+wait    "Opening screen 'HW Detection'" 5000
+expect  "Detect: RESULT PASS" 30000
+run     12000
+press   MENU
+wait    "Opening screen 'Main Menu'" 5000
+
+rules   clean
+fights  none
+refresh below 2000
