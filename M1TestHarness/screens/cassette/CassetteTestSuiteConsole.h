@@ -43,7 +43,9 @@ class CassetteTestSuiteConsole : public ConsoleScreen {
 
  private:
   // GATE: the introduction is shown and a button starts the tests.
-  enum class Phase : uint8_t { GATE, START_REQUESTED, DONE };
+  // INTRO until the introduction is on the screen: a press before it
+  // starts nothing.
+  enum class Phase : uint8_t { INTRO, GATE, START_REQUESTED, DONE };
   Phase _phase;
 
   static const uint8_t STEP_COUNT = 11;

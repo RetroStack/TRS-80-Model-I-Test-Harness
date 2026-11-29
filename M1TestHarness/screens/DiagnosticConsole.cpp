@@ -648,6 +648,7 @@ struct DiagnosticConsole::Results {
 
 DiagnosticConsole::DiagnosticConsole(bool launchedFromMenu) : ConsoleScreen() {
   _launchedFromMenu = launchedFromMenu;
+  _ready = false;
   _aborted = false;
   _testHeldLow = false;
   _modelRunning = false;
@@ -880,7 +881,14 @@ void DiagnosticConsole::_printLineList(const __FlashStringHelper* label, uint16_
   }
 }
 
+// Buttons count once the run has said what it found: a press before it,
+// in the moment before the screen has said what it is, would skip it.
 void DiagnosticConsole::_executeOnce() {
+  _run();
+  _ready = true;
+}
+
+void DiagnosticConsole::_run() {
   cls();
   setTextSize(1);
   setInk(*this, Ink::TEXT);
@@ -1550,6 +1558,9 @@ void DiagnosticConsole::_finish(TestOutcome overall) {
 }
 
 Screen* DiagnosticConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
+  if (!_ready) {
+    return nullptr;
+  }
   if (action & BUTTON_ANY) {
     // After an abort the bus is not usable, and hardware detection would
     // take it straight away and store what it read. Go to the menu instead;

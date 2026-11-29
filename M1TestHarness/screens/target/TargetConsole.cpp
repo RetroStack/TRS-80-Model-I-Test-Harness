@@ -66,7 +66,10 @@ struct TargetConsole::Io {
 };
 
 TargetConsole::TargetConsole(bool launchedFromMenu)
-    : ConsoleScreen(), _launchedFromMenu(launchedFromMenu), _choice(Target::Kind::NOTHING) {
+    : ConsoleScreen(),
+      _launchedFromMenu(launchedFromMenu),
+      _ready(false),
+      _choice(Target::Kind::NOTHING) {
   setTitleF(F("Target"));
   const __FlashStringHelper* buttons[] = {F("UP/DN:Change"), F("SEL:OK")};
   setButtonItemsF(buttons, countOf(buttons));
@@ -77,7 +80,14 @@ void TargetConsole::loop() {
   autoForwardIfDue(_autoForward, *this, BUTTON_SELECT);  // may delete this screen: keep it last
 }
 
+// Buttons count once the screen has asked and proposed: before that the
+// choice is not one yet, and a press would store it.
 void TargetConsole::_executeOnce() {
+  _ask();
+  _ready = true;
+}
+
+void TargetConsole::_ask() {
   cls();
   setInk(*this, Ink::STEP);
   println(F("What is on the cable?"));
@@ -163,6 +173,9 @@ void TargetConsole::_printChoice(bool proposed) {
 }
 
 Screen* TargetConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
+  if (!_ready) {
+    return nullptr;
+  }
   if (action & (UP_ANY | DOWN_ANY)) {
     // The kinds one after the other; UNKNOWN is not one to choose.
     const uint8_t first = (uint8_t)Target::Kind::NOTHING;

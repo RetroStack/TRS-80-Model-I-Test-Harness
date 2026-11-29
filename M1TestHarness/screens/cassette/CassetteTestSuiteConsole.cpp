@@ -52,7 +52,7 @@ CassetteTestSuiteConsole::CassetteTestSuiteConsole() : ConsoleScreen() {
   static_assert(countOf(CASSETTE_STEP_NAMES) == STEP_COUNT, "a name for every step");
 
   setTitleF(F("Cass. Tests"));
-  _phase = Phase::GATE;
+  _phase = Phase::INTRO;
   _relayStep = Step::NO_ANSWER;
   _outputStep = Step::NO_ANSWER;
   _inputStep = Step::NO_ANSWER;
@@ -79,6 +79,7 @@ Screen* CassetteTestSuiteConsole::actionTaken(ActionTaken action, int8_t offsetX
 // running. A loop of its own here would have neither.
 void CassetteTestSuiteConsole::_executeOnce() {
   _showConnectionInstructions();
+  _phase = Phase::GATE;
 }
 
 void CassetteTestSuiteConsole::loop() {

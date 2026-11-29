@@ -66,7 +66,7 @@ RAMTestSuiteConsole::RAMTestSuiteConsole(const __FlashStringHelper* title,
   _tag = tag;
   _area = area;
   _passes = passes;
-  _phase = Phase::GATE;
+  _phase = Phase::INTRO;
   _stopRequested = false;
   _testedBits = 0xFF;
   _rangeStart = 0;
@@ -176,6 +176,7 @@ void RAMTestSuiteConsole::_printStartPrompt(const __FlashStringHelper* overwrite
   printWrapped(*this,
                F("Press RIGHT to start, MENU to go back. While it runs: hold MENU to stop."));
   setInk(*this, Ink::TEXT);
+  _phase = Phase::GATE;  // asked for: RIGHT starts it from here on
 }
 
 void RAMTestSuiteConsole::close() {

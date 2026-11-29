@@ -43,6 +43,8 @@ class TargetConsole : public ConsoleScreen {
   void _printChoice(bool proposed);
 
   bool _launchedFromMenu;
+  bool _ready;  // it has asked and proposed: buttons count
+  void _ask();
   Target::Kind _choice;
   OneShotTimer _autoForward;
 };

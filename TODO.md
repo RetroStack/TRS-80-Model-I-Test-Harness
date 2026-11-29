@@ -182,3 +182,7 @@ are not lost.
 - [ ] `fillMemory` with a pattern was noted as buggy. No symptom was recorded: reproduce first.
 - [ ] `video.print()` / `println()` in 32-column mode.
 - [ ] `readIO()` has no settle delay.
+- [ ] The buttons' `wasXPressed()` reports every sample that goes from released to pressed,
+      also one a screen sees before it has drawn anything: the sketch's screens now ignore
+      buttons until they have spoken (1.3.0). A press could instead belong to the screen it
+      was made on.

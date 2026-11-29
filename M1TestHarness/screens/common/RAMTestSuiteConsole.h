@@ -123,7 +123,9 @@ class RAMTestSuiteConsole : public ConsoleScreen {
   // Where the screen is. The introduction waits at GATE; RIGHT asks for the
   // run and loop() starts it; after it, and when there is nothing to run,
   // only MENU is left.
-  enum class Phase : uint8_t { GATE, START_REQUESTED, RUNNING, DONE };
+  // INTRO until the introduction has asked for RIGHT: a press before it,
+  // in the moment before the screen has said what it does, starts nothing.
+  enum class Phase : uint8_t { INTRO, GATE, START_REQUESTED, RUNNING, DONE };
   Phase _phase;
   bool _stopRequested;  // MENU was held during the run, see Io::step()
 
