@@ -31,7 +31,7 @@ void AboutConsole::_executeOnce() {
   // Read, not watched: a full page waits for a button.
   setPagingMode(PAGING_WAIT_BUTTON);
   // Display information about the test harness
-  println(Text::productName());
+  printWrapped(*this, Text::productName());
   print(F("Version: "));
   // VERSION lives in PROGMEM. Passing it to Print::println(const char*)
   // dereferences the flash offset as a RAM address and prints garbage.

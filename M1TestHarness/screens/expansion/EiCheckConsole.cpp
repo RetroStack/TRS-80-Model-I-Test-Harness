@@ -5,6 +5,7 @@
 #include <Model1LowLevel.h>
 
 #include "../../BusScope.h"
+#include "../../ConsoleFit.h"
 #include "../../ConsoleStyle.h"
 #include "../../ControlLines.h"
 #include "../../CountOf.h"
@@ -24,7 +25,12 @@ namespace {
 // Texts.h).
 void eiPrintCheck(ConsoleScreen& console, const __FlashStringHelper* what, bool passed) {
   setInk(console, Ink::TEXT);
-  console.print(what);
+  if (ConsoleFit::eiRowOnOneLine(consoleColumns())) {
+    console.print(what);
+  } else {
+    printWrapped(console, what);  // the label alone, the word under it
+    console.print(F("  "));
+  }
   setInk(console, passed ? Ink::PASS : Ink::FAIL);
   console.println(passed ? F("PASS") : F("FAIL"));
 }

@@ -35,7 +35,8 @@ struct Line {
 // - The spaces a line is broken at are not printed.
 //
 // For a text that is not empty, `next` is at least 1.
-inline Line firstLine(const char* text, uint8_t columns) {
+template <typename Read>
+inline Line firstLineOf(const char* text, uint8_t columns, Read read) {
   Line line;
   if (columns == 0) {
     columns = 1;
@@ -44,7 +45,7 @@ inline Line firstLine(const char* text, uint8_t columns) {
   uint8_t lastSpace = 0;  // where the last space in the line is; 0: none yet
   uint8_t i = 0;
   for (;; i++) {
-    const char c = (char)pgm_read_byte(text + i);
+    const char c = read(text + i);
     if (c == '\0') {
       line.length = i;
       line.next = i;
@@ -64,7 +65,7 @@ inline Line firstLine(const char* text, uint8_t columns) {
   }
 
   // The line is full, and text[i] is the first character that does not fit.
-  if ((char)pgm_read_byte(text + i) == ' ') {
+  if (read(text + i) == ' ') {
     line.length = i;  // the line ends with a whole word
   } else if (lastSpace > 0) {
     line.length = lastSpace;  // go back to the end of the last whole word
@@ -75,15 +76,33 @@ inline Line firstLine(const char* text, uint8_t columns) {
   }
 
   // Not printed: the spaces before the break, and those after it.
-  while (line.length > 0 && (char)pgm_read_byte(text + line.length - 1) == ' ') {
+  while (line.length > 0 && read(text + line.length - 1) == ' ') {
     line.length--;
   }
   uint8_t next = line.length;
-  while ((char)pgm_read_byte(text + next) == ' ') {
+  while (read(text + next) == ' ') {
     next++;
   }
   line.next = next;
   return line;
+}
+
+inline char flashChar(const char* at) {
+  return (char)pgm_read_byte(at);
+}
+
+inline char ramChar(const char* at) {
+  return *at;
+}
+
+inline Line firstLine(const char* text, uint8_t columns) {
+  return firstLineOf(text, columns, flashChar);
+}
+
+// The same for a text in RAM: one with numbers in it, put together at run
+// time.
+inline Line firstLineInRam(const char* text, uint8_t columns) {
+  return firstLineOf(text, columns, ramChar);
 }
 
 }  // namespace TextWrap

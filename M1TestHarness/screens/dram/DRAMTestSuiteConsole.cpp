@@ -125,19 +125,17 @@ void DRAMTestSuiteConsole::_executeOnce() {
   const uint16_t detectedKB = Globals.getDetectedDRAMSizeKB();
   if (detectedKB != 0 && dramSizeKB != detectedKB) {
     setInk(*this, Ink::WARN);
+    // Put together here, and wrapped between its words on every panel.
+    char warning[64];
     if (dramSizeKB > detectedKB) {
-      print(F("Only "));
-      print(detectedKB);
-      println(F("KB was detected: errors"));
-      print(F("from "));
-      printHex(*this, MemoryMap::dramEnd(detectedKB), 4);
-      println(F(" up are to be expected."));
+      snprintf_P(warning, sizeof(warning),
+                 PSTR("Only %uKB was detected: errors from %04X up are to be expected."),
+                 detectedKB, MemoryMap::dramEnd(detectedKB));
     } else {
-      print(detectedKB);
-      println(F("KB was detected: from"));
-      printHex(*this, MemoryMap::dramEnd(dramSizeKB), 4);
-      println(F(" up is not tested."));
+      snprintf_P(warning, sizeof(warning), PSTR("%uKB was detected: from %04X up is not tested."),
+                 detectedKB, MemoryMap::dramEnd(dramSizeKB));
     }
+    printWrappedRam(*this, warning);
     println();
     setInk(*this, Ink::TEXT);
     Globals.logger.warnF(F("DRAM: testing %uKB, detected %uKB"), dramSizeKB, detectedKB);

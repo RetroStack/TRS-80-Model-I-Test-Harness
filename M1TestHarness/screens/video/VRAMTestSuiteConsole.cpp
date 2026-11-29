@@ -63,7 +63,7 @@ void VRAMTestSuiteConsole::_executeOnce() {
   printWrapped(*this, F("The Model I's screen flickers while the test runs."));
   println();
 
-  _printStartPrompt(F("This test overwrites the screen RAM."));
+  _printStartPrompt(F("This test overwrites the video RAM."));
 }
 
 // The bits of a video RAM byte that are memory on this machine.

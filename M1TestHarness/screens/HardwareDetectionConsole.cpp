@@ -60,7 +60,7 @@ void HardwareDetectionConsole::loop() {
 
 void HardwareDetectionConsole::_executeOnce() {
   setInk(*this, Ink::STEP);
-  println(F("Detecting hardware configuration..."));
+  printWrapped(*this, F("Detecting hardware configuration..."));
 
   StatusLed::working();
   Globals.logger.infoF(F("Detect: START"));
@@ -401,7 +401,7 @@ void HardwareDetectionConsole::_displayResults(bool complete) {
 
   if (!_probed) {
     printBusRefused(*this);
-    println(F("Nothing was probed. Settings kept."));
+    printWrapped(*this, F("Nothing was probed. Settings kept."));
   } else {
     setInk(*this, Ink::TEXT);
     print(F("Lowercase Mod: "));

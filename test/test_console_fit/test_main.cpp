@@ -1,0 +1,78 @@
+// ConsoleFit.h: the lines that take another form on the narrowest panels,
+// at the console widths of the panels the harness is built for.
+#include <stdint.h>
+#include <string.h>
+#include <unity.h>
+
+#include "ConsoleFit.h"
+
+void setUp() {}
+void tearDown() {}
+
+namespace {
+
+const uint8_t OLED = 21;    // 128 pixels: SSD1306, SH1106
+const uint8_t ST7735 = 26;  // 160 pixels
+const uint8_t NARROW = 39;  // 240 pixels
+const uint8_t WIDE = 79;    // 480 pixels
+
+uint8_t length(const char* text) {
+  return (uint8_t)strlen(text);
+}
+
+}  // namespace
+
+void test_columns_of_each_panel() {
+  TEST_ASSERT_EQUAL_UINT8(OLED, ConsoleFit::columns(128));
+  TEST_ASSERT_EQUAL_UINT8(ST7735, ConsoleFit::columns(160));
+  TEST_ASSERT_EQUAL_UINT8(NARROW, ConsoleFit::columns(240));
+  TEST_ASSERT_EQUAL_UINT8(53, ConsoleFit::columns(320));
+  TEST_ASSERT_EQUAL_UINT8(WIDE, ConsoleFit::columns(480));
+}
+
+void test_the_longest_verdict_loses_its_frame_only_where_it_would_break() {
+  // "=== RESULT: INCONCLUSIVE ===" is 28: broken inside the word at 21 and 26.
+  TEST_ASSERT_FALSE(ConsoleFit::verdictFramed(OLED, length("RESULT"), length("INCONCLUSIVE")));
+  TEST_ASSERT_FALSE(ConsoleFit::verdictFramed(ST7735, length("RESULT"), length("INCONCLUSIVE")));
+  TEST_ASSERT_TRUE(ConsoleFit::verdictFramed(NARROW, length("RESULT"), length("INCONCLUSIVE")));
+  // Bare, it fits the narrowest panel.
+  TEST_ASSERT_LESS_OR_EQUAL_UINT8(OLED, length("RESULT: INCONCLUSIVE"));
+  // "=== RESULT: PASS ===" is 20: framed everywhere.
+  TEST_ASSERT_TRUE(ConsoleFit::verdictFramed(OLED, length("RESULT"), length("PASS")));
+  // "=== RESULT: ABORTED ===" is 23.
+  TEST_ASSERT_FALSE(ConsoleFit::verdictFramed(OLED, length("RESULT"), length("ABORTED")));
+  TEST_ASSERT_TRUE(ConsoleFit::verdictFramed(ST7735, length("RESULT"), length("ABORTED")));
+}
+
+void test_a_rom_sum_keeps_its_four_digits_on_one_line() {
+  TEST_ASSERT_EQUAL_UINT8(23, length("ROM A 0000-0FFF: 0xAE5D"));
+  TEST_ASSERT_FALSE(ConsoleFit::romSumPrefixed(OLED));
+  TEST_ASSERT_LESS_OR_EQUAL_UINT8(OLED, length("ROM A 0000-0FFF: AE5D"));
+  TEST_ASSERT_TRUE(ConsoleFit::romSumPrefixed(ST7735));
+}
+
+void test_a_chip_name_goes_whole_onto_the_next_line() {
+  // "IC References: Z48,Z47" is 22: Z47 would be cut after its Z4.
+  const uint8_t lead = length("IC References: Z48");
+  TEST_ASSERT_FALSE(ConsoleFit::nameFits(lead, length("Z47"), OLED));
+  TEST_ASSERT_TRUE(ConsoleFit::nameFits(lead, length("Z47"), ST7735));
+  // "Main board: Z13,Z14" fits 21.
+  TEST_ASSERT_TRUE(ConsoleFit::nameFits(length("Main board: Z13"), length("Z14"), OLED));
+}
+
+void test_an_ei_row_splits_below_32_columns() {
+  TEST_ASSERT_EQUAL_UINT8(32, length("Clock bit clears on a read  PASS"));
+  TEST_ASSERT_FALSE(ConsoleFit::eiRowOnOneLine(OLED));
+  TEST_ASSERT_FALSE(ConsoleFit::eiRowOnOneLine(ST7735));
+  TEST_ASSERT_TRUE(ConsoleFit::eiRowOnOneLine(NARROW));
+}
+
+int main(int, char**) {
+  UNITY_BEGIN();
+  RUN_TEST(test_columns_of_each_panel);
+  RUN_TEST(test_the_longest_verdict_loses_its_frame_only_where_it_would_break);
+  RUN_TEST(test_a_rom_sum_keeps_its_four_digits_on_one_line);
+  RUN_TEST(test_a_chip_name_goes_whole_onto_the_next_line);
+  RUN_TEST(test_an_ei_row_splits_below_32_columns);
+  return UNITY_END();
+}

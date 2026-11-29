@@ -98,6 +98,25 @@ void test_a_word_longer_than_the_line_is_cut_at_the_edge() {
                            wrapped("see TRS-80-Model-I-Test-Harness now", 21));
 }
 
+// A text put together at run time, with a number in it, breaks as the same
+// text in flash does.
+void test_a_text_in_ram_breaks_as_in_flash() {
+  const char text[] = "Only 16KB was detected: errors from 8000 up are to be expected.";
+  for (uint8_t columns = 21; columns <= 79; columns++) {
+    for (uint8_t at = 0; at < sizeof(text) - 1;) {
+      const TextWrap::Line flash = TextWrap::firstLine(text + at, columns);
+      const TextWrap::Line ram = TextWrap::firstLineInRam(text + at, columns);
+      TEST_ASSERT_EQUAL_UINT8(flash.length, ram.length);
+      TEST_ASSERT_EQUAL_UINT8(flash.next, ram.next);
+      at = (uint8_t)(at + flash.next);
+    }
+  }
+  // Whole words at every width: "Only 16KB was" on 21 columns, "Only 16KB was
+  // detected:" from 26 on.
+  TEST_ASSERT_EQUAL_UINT8(13, TextWrap::firstLineInRam(text, 21).length);
+  TEST_ASSERT_EQUAL_UINT8(23, TextWrap::firstLineInRam(text, 26).length);
+}
+
 void test_a_line_break_in_the_text_is_kept() {
   TEST_ASSERT_EQUAL_STRING("one|two three", wrapped("one\ntwo three", 39));
   TEST_ASSERT_EQUAL_STRING("one|two|three", wrapped("one\ntwo three", 5));
@@ -114,6 +133,7 @@ int main(int, char**) {
   RUN_TEST(test_the_same_text_fits_every_width);
   RUN_TEST(test_the_small_welcome_fits_six_lines);
   RUN_TEST(test_a_word_longer_than_the_line_is_cut_at_the_edge);
+  RUN_TEST(test_a_text_in_ram_breaks_as_in_flash);
   RUN_TEST(test_a_line_break_in_the_text_is_kept);
   RUN_TEST(test_several_spaces_do_not_make_empty_lines);
   return UNITY_END();

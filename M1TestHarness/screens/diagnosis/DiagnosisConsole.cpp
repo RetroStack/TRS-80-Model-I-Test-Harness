@@ -203,9 +203,10 @@ class DiagnosisConsole::Page : public Ledger::Reader {
       _headed = (uint8_t)kind;
       _console.println();
       setInk(_console, Ink::WARN);
-      _console.println(kind == Ledger::Failure::NOT_EXPLAINED ? F("FAILED, AND NO PART EXPLAINS IT")
-                       : kind == Ledger::Failure::COMES_AND_GOES ? F("COMES AND GOES")
-                                                                 : F("FAILED"));
+      printWrapped(_console, kind == Ledger::Failure::NOT_EXPLAINED
+                                 ? F("FAILED, AND NO PART EXPLAINS IT")
+                             : kind == Ledger::Failure::COMES_AND_GOES ? F("COMES AND GOES")
+                                                                       : F("FAILED"));
     }
     setInk(_console, Ink::TEXT);
     _console.print(' ');

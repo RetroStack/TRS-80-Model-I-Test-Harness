@@ -3,6 +3,7 @@
 #include <Arduino.h>
 
 #include "../../BusScope.h"
+#include "../../ConsoleFit.h"
 #include "../../ConsoleStyle.h"
 #include "../../CountOf.h"
 #include "../../Detection.h"
@@ -61,7 +62,9 @@ void ROMDetectionConsole::_executeOnce() {
     print(F(": "));
     checksums[socket] = Globals.rom.getChecksum(socket);
     setInk(*this, Ink::DATA);
-    print(F("0x"));
+    if (ConsoleFit::romSumPrefixed(consoleColumns())) {
+      print(F("0x"));
+    }
     printHex(*this, checksums[socket], 4);
     println();
   }

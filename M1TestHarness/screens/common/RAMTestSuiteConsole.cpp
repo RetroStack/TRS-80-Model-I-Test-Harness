@@ -6,6 +6,7 @@
 
 #include "../../BusScope.h"
 #include "../../Buttons.h"
+#include "../../ConsoleFit.h"
 #include "../../ConsoleStyle.h"
 #include "../../CountOf.h"
 #include "../../ProbeEvidence.h"
@@ -175,7 +176,7 @@ void RAMTestSuiteConsole::_printPasses() {
 
 void RAMTestSuiteConsole::_printStartPrompt(const __FlashStringHelper* overwrites) {
   setInk(*this, Ink::WARN);
-  println(overwrites);
+  printWrapped(*this, overwrites);
   printWrapped(*this, powerCycleNotice());
   println();
 
@@ -208,11 +209,22 @@ void RAMTestSuiteConsole::printIcReferences(const RamBankInfo* banks, uint8_t ba
     } else {
       print(F("IC References: "));
     }
+    // A chip's name whole, on the next line where it does not fit this one:
+    // it is the chip to pull.
+    uint8_t used = (uint8_t)(bankCount > 1 ? strlen_P(banks[bank].board) + 2 : 15);
+    const uint8_t columns = consoleColumns();
     for (uint8_t b = 0; b < 8; b++) {
-      if (b > 0) {
+      const uint8_t length = (uint8_t)strlen_P(banks[bank].ics[b]);
+      if (b > 0 && !ConsoleFit::nameFits(used, length, columns)) {
+        println(',');
+        print(F("  "));
+        used = 2;
+      } else if (b > 0) {
         print(',');
+        used++;
       }
       print((const __FlashStringHelper*)banks[bank].ics[b]);
+      used = (uint8_t)(used + length);
     }
     println();
   }

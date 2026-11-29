@@ -55,9 +55,15 @@ const __FlashStringHelper* outcomeWord(TestOutcome outcome);
 // For every sentence that is longer than the narrowest panel is wide: 21
 // characters. A sentence split by hand into println() calls fits one width.
 void printWrapped(ConsoleScreen& console, const __FlashStringHelper* text, uint8_t indent = 0);
+// The same for a text in RAM: a sentence with a number in it.
+void printWrappedRam(ConsoleScreen& console, const char* text, uint8_t indent = 0);
+// The console's columns on this display (ConsoleFit.h).
+uint8_t consoleColumns();
 
 // The line a result is announced with, in the ink of the outcome:
 //   === RESULT: FAIL ===
+// without its frame where that would not fit the line ("RESULT:
+// INCONCLUSIVE" on 21 columns).
 // The console is left with the ink for body text.
 void printVerdict(ConsoleScreen& console, const __FlashStringHelper* what, TestOutcome outcome);
 

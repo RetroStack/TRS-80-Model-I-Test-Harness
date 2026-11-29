@@ -4,6 +4,7 @@
 #include <ContentScreen.h>
 #include <M1Shield.h>
 
+#include "./ConsoleFit.h"
 #include "./ConsoleStyle.h"
 #include "./TextWrap.h"
 
@@ -59,26 +60,30 @@ const __FlashStringHelper* outcomeWord(TestOutcome outcome) {
 
 }  // namespace Text
 
-void printWrapped(ConsoleScreen& console, const __FlashStringHelper* text, uint8_t indent) {
-  // The console is the display's width less a pixel at each side, and its
-  // text is 6 pixels to the character.
-  const uint8_t maxColumns = 80;  // the widest panel shows 79
-  const uint16_t displayColumns = (uint16_t)((M1Shield.getScreenWidth() - 2) / 6);
-  uint8_t columns = displayColumns > maxColumns ? maxColumns : (uint8_t)displayColumns;
+uint8_t consoleColumns() {
+  return ConsoleFit::columns(M1Shield.getScreenWidth());
+}
+
+namespace {
+
+template <typename Read>
+void printWrappedOf(ConsoleScreen& console, const char* at, uint8_t indent, Read read) {
+  uint8_t columns = consoleColumns();
   if (indent >= columns) {
     indent = 0;  // no room to indent on this display
   }
   columns = (uint8_t)(columns - indent);
 
-  const char* at = (const char*)text;
-  while (pgm_read_byte(at) != 0) {
-    const TextWrap::Line line = TextWrap::firstLine(at, columns);
+  while (read(at) != 0) {
+    const TextWrap::Line line = TextWrap::firstLineOf(at, columns, read);
 
     // A line goes to the console in one piece: it draws a piece faster than
     // the characters one by one.
-    char piece[maxColumns + 1];
+    char piece[ConsoleFit::MAX_COLUMNS + 1];
     memset(piece, ' ', indent);
-    memcpy_P(piece + indent, at, line.length);
+    for (uint8_t i = 0; i < line.length; i++) {
+      piece[indent + i] = read(at + i);
+    }
     console.write((const uint8_t*)piece, (size_t)(indent + line.length));
     console.println();
 
@@ -86,16 +91,31 @@ void printWrapped(ConsoleScreen& console, const __FlashStringHelper* text, uint8
   }
 }
 
+}  // namespace
+
+void printWrapped(ConsoleScreen& console, const __FlashStringHelper* text, uint8_t indent) {
+  printWrappedOf(console, (const char*)text, indent, TextWrap::flashChar);
+}
+
+void printWrappedRam(ConsoleScreen& console, const char* text, uint8_t indent) {
+  printWrappedOf(console, text, indent, TextWrap::ramChar);
+}
+
 namespace {
 
 void printResultLine(ConsoleScreen& console, const __FlashStringHelper* what,
                      const __FlashStringHelper* outcome, uint16_t ink) {
+  const bool framed =
+      ConsoleFit::verdictFramed(consoleColumns(), (uint8_t)strlen_P((const char*)what),
+                                (uint8_t)strlen_P((const char*)outcome));
   setInk(console, ink);
-  console.print(F("=== "));
+  if (framed) {
+    console.print(F("=== "));
+  }
   console.print(what);
   console.print(F(": "));
   console.print(outcome);
-  console.println(F(" ==="));
+  console.println(framed ? F(" ===") : F(""));
   setInk(console, Ink::TEXT);
 }
 
