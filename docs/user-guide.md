@@ -58,7 +58,7 @@ second time is a reason to run the test a third time.
 
 MENU goes back; where it does something else the screen says so (Target at the start, the
 start's Bus Check and HW Detection, Shield Test). A full page waits: any button but SELECT
-shows the rest. In a menu UP and DOWN move and LEFT or RIGHT opens the
+shows the rest. In a menu UP and DOWN move and LEFT, RIGHT or SELECT opens the
 row. A row that shows a value on its right is a setting: LEFT or RIGHT changes it. `<` marks
 the current choice in a list.
 
@@ -206,7 +206,8 @@ In order:
    on either way, and what it says later starts from this.
 2. **TEST\*.** It must read HIGH before the harness pulls it, and LOW once it does. If not,
    the bus cannot be taken: the check stops there with the likely causes, and the next
-   screen is the main menu.
+   screen is the main menu. Its result line says ABORTED, and it counts as FAIL - in the
+   main menu, on the LED and in the report: it has measured a fault.
 3. **Data, address and control lines.** Each is checked for being stuck HIGH or stuck LOW.
 4. **TEST\* release.** The harness lets go of `TEST*` and checks that it returns HIGH.
 5. **Reset button.** You have five seconds to press and release RESET on the Model I. The
@@ -530,7 +531,7 @@ Needs the Model I's cassette cable connected to the shield.
   sets it; this is for when it could not. The parts ledger has no place for the chip it adds:
   its bit (video bit 6) is tested by VRAM Tests and left out of the ledger.
 - **Test Screens** - fills the Model I's screen with a pattern: all characters, a frame,
-  white, black, all `@`. The harness says what the monitor should show; you compare. This
+  white, black, all `@`, all the first character (code 0). The harness says what the monitor should show; you compare. This
   is the only way to check the character generator and the video output, which the harness
   cannot read.
   The last row, **Looks right?**, is a question for you: with a pattern on the monitor,
@@ -677,8 +678,9 @@ The format is described in [conventions.md](conventions.md), section 3.
 
 - **The harness cannot test the CPU, the clock or the power supply.** It works by taking
   the CPU off the bus. It cannot read the character generator ROM or press keys.
-- **A bus takeover can fail** (see "Taking the bus"). The RAM tests, ROM detection and HW
-  detection notice when the ROM reads differently than before; the other screens do not.
+- **A bus takeover can fail** (see "Taking the bus"). The RAM tests, ROM detection, HW
+  detection and EI Check notice when the ROM reads differently than before; the other
+  screens do not.
 - **The board revision is yours to set.** The chip names for Japanese boards come from the
   schematics of the TEC 20 and 50; nothing is known here about TEC 10, 30 and 40. The
   Expansion Interface's parts, in the ledger and in the RAM tests, are named as on its Rev D
@@ -703,9 +705,10 @@ The format is described in [conventions.md](conventions.md), section 3.
 - **A swap is judged for one fault at a time.** Two faults that change together, or a
   partner whose chip is bad in a gate its old place did not use, can lead it astray. It
   is remembered only while the harness stays on.
-- **What 1.2.0 and 1.2.1 added has not met a machine.** The parts ledger and its swap,
-  Target, the revision hints and the Expansion Interface checks were run against models of
-  the boards made from their schematics. Where a model is wrong about a board, they are
-  wrong with it.
+- **Nothing since 1.1.0 has met a machine.** Versions up to 1.0.x ran on the author's
+  Model I. From the 1.1.0 sweep on - the parts ledger and its swap, Target, the revision
+  hints and the Expansion Interface checks among it - the firmware was run against models of
+  the boards made from their schematics. Where a model is wrong about a board, it is wrong
+  with it.
 - **One harness, one connector.** It tests through the main unit's expansion connector, or,
   for an Expansion Interface alone, through the interface's bus connector (`J2`).

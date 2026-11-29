@@ -13,7 +13,9 @@
 // apart, and asked only where the reading has come to "nothing":
 //
 //  - the bus was taken, and nothing of a Model I was heard or answered: no
-//    Model I, running or switched off, is ever written to by this;
+//    Model I that gives a sign of itself is written to by this - one that
+//    gives none, a stopped Z80 behind a dead decoder, can be (the user
+//    guide's "What it cannot see");
 //  - no clock answered: an interface that shows its clock needs no second
 //    sign;
 //  - no data line is held or driven at 0000, where an interface alone

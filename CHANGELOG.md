@@ -20,8 +20,9 @@ run in a third of the time.
   [TODO.md](TODO.md); the first item there needs no Model I at all.
 - **Target can now write.** Only where its reading has found nothing - no sign of a
   Model I, no interface's clock - and no data line is held: two cells at `8000`, at `C000`
-  and, if one of those answered, at `4000`, each put back. A Model I, running or off, is
-  never written to by it.
+  and, if one of those answered, at `4000`, each put back. A Model I that gives a sign of
+  itself is never written to by it (the user guide's "What it cannot see" has the one that
+  gives none).
 - **Diagnosis has a use for SELECT**, when its last line offers a swap. During a swap the
   harness has to stay on: what failed before is kept in its memory and nowhere else.
 

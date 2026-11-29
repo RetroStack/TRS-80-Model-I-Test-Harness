@@ -7,12 +7,14 @@ the shield's display and on the serial port. From what the tests find it works o
 parts are cleared and which are suspect. It can also test an Expansion Interface, with a
 Model I or on its own.
 
-**Status: 1.2.1, in development.** The firmware works on the bench it was written on. It has
-not been tried on every board revision or every display it can be built for, and two of its
-tests are experimental and switched off by default. What is new since 1.1.0 - the parts
-ledger and its swap of a suspect, what is on the cable, the Expansion Interface checks -
-has been run against models of the boards made from their schematics
-([docs/simulated-bench.md](docs/simulated-bench.md)) and on no machine yet. What changed and when is in [CHANGELOG.md](CHANGELOG.md); what is
+**Status: 1.2.1, in development.** Versions up to 1.0.x ran on the author's Model I. Nothing
+since the 1.1.0 sweep has run on a machine: it has been checked by builds for every display,
+by tests on the development computer and, since 1.2.0, on the simulated bench, against
+models of the boards made from their schematics
+([docs/simulated-bench.md](docs/simulated-bench.md)). That covers what is new since 1.1.0 -
+the parts ledger and its swap of a suspect, what is on the cable, the Expansion Interface
+checks. It has not been tried on every board revision or every display it can be built
+for, and two of its tests are experimental and switched off by default. What changed and when is in [CHANGELOG.md](CHANGELOG.md); what is
 unfinished is in [TODO.md](TODO.md).
 
 ## Read this before you connect it
@@ -131,7 +133,7 @@ screen goes straight to the menu. If the Model I was off, the bus check says so,
 "Bus Check" in the main menu runs it again.
 
 MENU goes back; where it does something else the screen says so. A full page waits: any
-button but SELECT shows the rest. In a menu UP and DOWN move and LEFT or RIGHT opens the
+button but SELECT shows the rest. In a menu UP and DOWN move and LEFT, RIGHT or SELECT opens the
 row or changes its setting. On the other screens the bottom line says what the buttons do
 there.
 

@@ -337,7 +337,9 @@ Scope: snapshot addr=3C00 data=41 low=RD*,RAS*
 ```
 
 - **The report** (About, RIGHT): the firmware, the display, what is set, and what each test
-  said when it last ran - `none` where it has not, or where its last run was stopped.
+  said when it last ran - `none` where it has not, or where its last run was stopped. Bus
+  Check aborted at `TEST*` says `FAIL` there, beside its `Diag: RESULT ABORTED` line: it has
+  measured a fault (section 2.1).
 - **A dump** (RIGHT in a viewer, and ROM > ROM Dump): the lines between `DUMP BEGIN` and
   `DUMP END` are the bytes, sixteen to the line behind their address, without a tag, so
   that a program can turn them back into the bytes. `checksum` is their sum. A dump that was
