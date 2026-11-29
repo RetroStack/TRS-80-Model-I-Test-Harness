@@ -34,6 +34,23 @@ inline void autoClear(Console& console, Mode autoClearMode) {
   console.setPagingMode(autoClearMode);
 }
 
+// The rows a full page leaves free under its last line: `top` from the top
+// of the console's area, and `count` of them. The console's page is full
+// once the next line would reach its height (ConsoleScreen.cpp), so it
+// holds ceil(height / lineHeight) - 1 lines. False for an area of no height.
+// On a panel 128 pixels high or lower the library draws its "press a
+// button" prompt in a footer of no height: the harness puts three dots in
+// these rows instead (PageWaitCue.h).
+inline bool spareRows(uint16_t contentHeight, uint8_t lineHeight, uint16_t& top, uint16_t& count) {
+  if (contentHeight == 0 || lineHeight == 0) {
+    return false;
+  }
+  const uint16_t lines = (uint16_t)((contentHeight + lineHeight - 1) / lineHeight - 1);
+  top = (uint16_t)(lines * lineHeight);
+  count = (uint16_t)(contentHeight - top);
+  return true;
+}
+
 // Starts a new page: cleared, and nothing left waiting from the page
 // before. Console needs isWaitingForPaging(), continuePaging() and cls().
 template <typename Console>

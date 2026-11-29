@@ -4,6 +4,7 @@
 #include <ConsoleScreen.h>
 
 #include "../LineList.h"
+#include "../PageWaitCue.h"
 #include "../Target.h"
 #include "../Timing.h"
 #include "../test_types.h"
@@ -27,6 +28,8 @@
 // moves on by itself.
 class DiagnosticConsole : public ConsoleScreen {
  public:
+  PAGE_WAIT_CUE
+
   // launchedFromMenu: run on request from the main menu instead of as part of
   // the boot chain. Such a run does not auto-forward and returns to the menu.
   explicit DiagnosticConsole(bool launchedFromMenu = false);

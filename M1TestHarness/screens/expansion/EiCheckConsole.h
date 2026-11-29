@@ -3,6 +3,8 @@
 
 #include <ConsoleScreen.h>
 
+#include "../../PageWaitCue.h"
+
 // EI Check: the Expansion Interface's clock, its interrupt line and its
 // RAM, with or without a Model I on the cable. Exp Interface > EI Check.
 //
@@ -24,6 +26,8 @@
 // has no Expansion Interface: then it is shown and not kept.
 class EiCheckConsole : public ConsoleScreen {
  public:
+  PAGE_WAIT_CUE
+
   EiCheckConsole();
   Screen* actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) override;
   void close() override;

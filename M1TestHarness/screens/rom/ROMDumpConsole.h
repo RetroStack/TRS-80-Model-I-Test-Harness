@@ -3,6 +3,8 @@
 
 #include <ConsoleScreen.h>
 
+#include "../../PageWaitCue.h"
+
 // Sends the four ROM areas of the Model I to the serial port as text
 // (MemoryDump.h), for comparison with a known image or for a report about a
 // ROM set that ROM Detection does not recognise.
@@ -15,6 +17,8 @@
 // two readings of the ROMs that can be compared.
 class ROMDumpConsole : public ConsoleScreen {
  public:
+  PAGE_WAIT_CUE
+
   ROMDumpConsole();
 
   // MENU: back to the ROM menu.

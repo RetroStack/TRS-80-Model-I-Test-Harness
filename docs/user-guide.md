@@ -56,6 +56,9 @@ MENU goes back, on every screen. In a menu UP and DOWN move and LEFT or RIGHT op
 row. A row that shows a value on its right is a setting: LEFT or RIGHT changes it. `<` marks
 the current choice in a list.
 
+On a panel 128 pixels high or lower a full page that waits shows three dots at its bottom
+right; on larger panels the line at the bottom says so.
+
 On every other screen the line at the bottom says what the buttons do there, as
 `button:what` - `M:Back`, `RT:Start`, `UP/DN:Page`. `M` is MENU, `LT` `RT` `UP` `DN` the
 direction buttons, `SEL` SELECT. A hint that begins with "Hold" needs the button held down,

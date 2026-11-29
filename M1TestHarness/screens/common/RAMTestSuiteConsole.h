@@ -3,6 +3,7 @@
 
 #include <ConsoleScreen.h>
 
+#include "../../PageWaitCue.h"
 #include "../../RamTests.h"
 #include "../../test_types.h"
 
@@ -38,6 +39,8 @@ struct RamBankInfo {
 // passes are done. A run on a takeover that does not hold is INCONCLUSIVE.
 class RAMTestSuiteConsole : public ConsoleScreen {
  public:
+  PAGE_WAIT_CUE
+
   void close() override;
   void loop() override;
   Screen* actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) override;

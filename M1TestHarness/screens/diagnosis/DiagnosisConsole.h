@@ -3,6 +3,8 @@
 
 #include <ConsoleScreen.h>
 
+#include "../../PageWaitCue.h"
+
 // Diagnosis: the parts ledger. What the tests that have run so far say about
 // each part of the board - which are tested good, which are suspected of a
 // failure, which cannot be decided while a suspect stands, which nothing
@@ -26,6 +28,8 @@
 // of one button must not forget the record.
 class DiagnosisConsole : public ConsoleScreen {
  public:
+  PAGE_WAIT_CUE
+
   DiagnosisConsole();
   // The page where a swap is entered: the two parts by their numbers in the
   // table of parts in use. `stayed`: the swap before this one ended with the

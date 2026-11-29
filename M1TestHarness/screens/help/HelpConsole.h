@@ -3,6 +3,8 @@
 
 #include <ConsoleScreen.h>
 
+#include "../../PageWaitCue.h"
+
 // Help on the device: a few pages of text, kept in flash, on what the
 // buttons do, what happens at start-up, what the tests do to the Model I,
 // what the LED says, and how to get a report out of the harness.
@@ -11,6 +13,8 @@
 // touch the Model I.
 class HelpConsole : public ConsoleScreen {
  public:
+  PAGE_WAIT_CUE
+
   HelpConsole();
 
   // MENU: back. UP: the page before. DOWN: the next page.

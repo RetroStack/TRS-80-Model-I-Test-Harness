@@ -3,6 +3,8 @@
 
 #include <ConsoleScreen.h>
 
+#include "../../PageWaitCue.h"
+
 // About: what this unit is - version, build, library, display, the settings
 // that matter for a report, and how much RAM is free right now.
 //
@@ -11,6 +13,8 @@
 // menu. It does not touch the Model I.
 class AboutConsole : public ConsoleScreen {
  public:
+  PAGE_WAIT_CUE
+
   AboutConsole();
   Screen* actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) override;
 

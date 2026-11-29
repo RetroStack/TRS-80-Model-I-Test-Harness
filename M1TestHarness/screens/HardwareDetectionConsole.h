@@ -4,6 +4,7 @@
 #include <ConsoleScreen.h>
 
 #include "../Detection.h"
+#include "../PageWaitCue.h"
 #include "../RevisionHints.h"
 #include "../Timing.h"
 
@@ -32,6 +33,8 @@
 // It moves on to the main menu after five seconds or on any button.
 class HardwareDetectionConsole : public ConsoleScreen {
  public:
+  PAGE_WAIT_CUE
+
   HardwareDetectionConsole();
   void loop() override;
   void close() override;

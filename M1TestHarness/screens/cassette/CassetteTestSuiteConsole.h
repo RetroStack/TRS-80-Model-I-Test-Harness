@@ -4,6 +4,7 @@
 #include <ConsoleScreen.h>
 
 #include "../../CassetteChecks.h"
+#include "../../PageWaitCue.h"
 
 // The cassette tests: eleven steps over the three paths of the Model I's
 // cassette port, through the cassette cable. CassetteChecks.h says what the
@@ -26,6 +27,8 @@
 // outputs: see _relayClosed() and docs/constraints.md, section 12.
 class CassetteTestSuiteConsole : public ConsoleScreen {
  public:
+  PAGE_WAIT_CUE
+
   CassetteTestSuiteConsole();
 
   // Runs the tests once a button has asked for them.

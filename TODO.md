@@ -202,6 +202,10 @@ are not lost.
       4K machine area B sums to what an empty area reads (F000 on the bench), so Level I 1.0
       and the diagnostic ROM are not recognised. 0000 could mean "do not care", as it does
       for C and D.
+- [ ] `ConsoleScreen` on a panel 128 pixels high or lower: the footer is 0 pixels high, so
+      the paging prompt's `top + (height - textHeight) / 2` wraps in 16 bits and lands off the
+      screen. A full page waits with nothing said. The sketch draws three dots in the rows
+      under the last line (PageWaitCue.h, 1.3.0).
 - [ ] `ConsoleScreen`: the newline that fills a page notes the wait, and the next character
       waits. In `PAGING_AUTO_CLEAR` that wait has no way out, so a page filled exactly and
       then auto-clear hangs the screen; `cls()` leaves the note set, so a new page waits for

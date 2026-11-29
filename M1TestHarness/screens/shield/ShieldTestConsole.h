@@ -3,6 +3,7 @@
 
 #include <ConsoleScreen.h>
 
+#include "../../PageWaitCue.h"
 #include "../../ShieldButtons.h"
 
 // A test of the shield itself: its six buttons, its LED and - in a build
@@ -18,6 +19,8 @@
 // first press is shown, its second one leaves.
 class ShieldTestConsole : public ConsoleScreen {
  public:
+  PAGE_WAIT_CUE
+
   ShieldTestConsole();
 
   // Reads the buttons and moves the LED on.
