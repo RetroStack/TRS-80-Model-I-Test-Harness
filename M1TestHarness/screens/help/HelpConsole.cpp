@@ -19,7 +19,8 @@ struct HelpPage {
 };
 
 const char HELP_BUTTONS[] PROGMEM =
-    "MENU goes back, on every screen.\n"
+    "MENU goes back; where it does something else the screen says so. A full page waits: any "
+    "button but SELECT shows the rest.\n"
     "In a menu UP and DOWN move; LEFT or RIGHT opens the row, or changes its setting.\n"
     "On the other screens the line at the bottom says what the buttons do there. A small "
     "display has no such line: the screen says it in its text.";
@@ -38,14 +39,14 @@ const char HELP_TESTS[] PROGMEM =
     "testing.\n"
     "The RAM tests say what they will overwrite and wait for RIGHT. Holding MENU stops a "
     "run.\n"
-    "A result is PASS, FAIL or INCONCLUSIVE: not shown either way. Run an inconclusive test "
-    "again.";
+    "A result is PASS, FAIL or INCONCLUSIVE: the check could not decide. Run an inconclusive "
+    "test again.";
 
 const char HELP_LED[] PROGMEM =
     "Blue: a test is working, or the harness holds the bus.\n"
     "Yellow: you are asked to do something, or a result is inconclusive.\n"
-    "Green: pass.\n"
-    "Red: fail.\n"
+    "Green: PASS.\n"
+    "Red: FAIL.\n"
     "Off: nothing to report.";
 
 const char HELP_DIAGNOSIS[] PROGMEM =
@@ -109,7 +110,7 @@ void HelpConsole::_showPage() {
   // Not cls(): after a page filled exactly it would wait for a button first.
   Paging::newPage(*this);
 
-  // "2/6 Start-up"
+  // "2/8 Start-up"
   setInk(*this, Ink::STEP);
   print(_page + 1);
   print('/');

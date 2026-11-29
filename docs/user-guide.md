@@ -52,7 +52,9 @@ second time is a reason to run the test a third time.
 
 ## Buttons, results and the LED
 
-MENU goes back, on every screen. In a menu UP and DOWN move and LEFT or RIGHT opens the
+MENU goes back; where it does something else the screen says so (Target at the start, the
+start's Bus Check and HW Detection, Shield Test). A full page waits: any button but SELECT
+shows the rest. In a menu UP and DOWN move and LEFT or RIGHT opens the
 row. A row that shows a value on its right is a setting: LEFT or RIGHT changes it. `<` marks
 the current choice in a list.
 

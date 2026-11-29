@@ -126,7 +126,8 @@ menu. Each step moves on by itself or on a button; MENU on the welcome
 screen goes straight to the menu. If the Model I was off, the bus check says so, and
 "Bus Check" in the main menu runs it again.
 
-MENU goes back on every screen. In a menu UP and DOWN move and LEFT or RIGHT opens the
+MENU goes back; where it does something else the screen says so. A full page waits: any
+button but SELECT shows the rest. In a menu UP and DOWN move and LEFT or RIGHT opens the
 row or changes its setting. On the other screens the bottom line says what the buttons do
 there.
 
