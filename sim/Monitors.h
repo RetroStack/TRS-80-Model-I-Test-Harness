@@ -39,7 +39,8 @@ struct RuleRecord {
   uint32_t count;  // how often the rule went from kept to broken
   uint64_t firstCycle;
   uint16_t firstAddress;
-  bool broken;  // right now
+  size_t firstLog;  // how long the serial log was then
+  bool broken;      // right now
 };
 
 struct LineRecord {
@@ -250,6 +251,7 @@ class MonitoredBench : public Bench {
       if (record.count++ == 0) {
         record.firstCycle = avr_->cycle;
         record.firstAddress = address;
+        record.firstLog = log().size();
       }
     }
     record.broken = broken;

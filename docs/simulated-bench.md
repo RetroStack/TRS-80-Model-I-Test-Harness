@@ -39,6 +39,22 @@ read in full: a bad line, a gap, no end-of-file record. Its exit status is 0 whe
 scenario passed or was skipped, 1 when one failed and 2 when it could not start. CI runs the
 short set and the self-test on the image it has just built.
 
+A failure is the verdict line first, with the file and line of the step that failed, then the
+step, why, and the log since the last match - its last 12 lines, 400 with `-v`:
+
+```
+FAIL  sim/scenarios/short/boot-revg.scn:43  A healthy Rev G: boot, bus check, hardware detection  (40.9 s)
+    at: expect  "Boot: TRS-80 Model I Test Harness" 5000
+    "Boot: TRS-80 Model I Test Harness" was logged earlier, before the last match
+    the log since the last match:
+      [INFO] M1Shield: Screen transition completed successfully
+```
+
+A text that never came says so with its time; one that came before the last match says that; a
+Mega that crashed or stopped is "the simulated Mega stopped after <ms> ms". A broken rule names
+its section and the last log line before it broke - a few milliseconds behind the firmware,
+whose serial line is buffered.
+
 `sim/selftest.sh` runs the scenarios in `sim/selftest/`, each malformed on purpose and each
 naming on a line `# must fail: <text>` what the bench has to say about it, and then an image
 cut short. A new check of a step's words gets a scenario there.

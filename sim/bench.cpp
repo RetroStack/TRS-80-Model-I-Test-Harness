@@ -104,8 +104,10 @@ using SimBench::Target;
 enum class Verdict { PASS, FAIL, SKIPPED };
 
 struct Scenario {
+  std::string path;
   std::string name;
   std::vector<std::string> steps;
+  std::vector<int> lines;  // the line of the file each step is on
 };
 
 std::vector<std::string> words(const std::string& line) {
@@ -146,9 +148,12 @@ bool readScenario(const char* path, Scenario& scenario) {
   if (!file) {
     return false;
   }
+  scenario.path = path;
   scenario.name = path;
   std::string line;
+  int number = 0;
   while (std::getline(file, line)) {
+    number++;
     const std::vector<std::string> parts = words(line);
     if (parts.empty()) {
       continue;
@@ -158,6 +163,7 @@ bool readScenario(const char* path, Scenario& scenario) {
       scenario.name.erase(0, scenario.name.find_first_not_of(" \t"));
     } else {
       scenario.steps.push_back(line);
+      scenario.lines.push_back(number);
     }
   }
   return true;
@@ -242,11 +248,18 @@ const char* usageOf(const std::string& verb) {
   return nullptr;
 }
 
-// One scenario from its first step to its verdict.
+// One scenario from its first step to its verdict. What a failure has to
+// say - the step, why, and the log since the last match - is kept for
+// main(), which prints it under the verdict line.
 class Run {
  public:
   Run(const char* hexPath, const Scenario& scenario, bool verbose)
-      : hexPath_(hexPath), scenario_(scenario), verbose_(verbose), bench_(nullptr), mark_(0) {}
+      : hexPath_(hexPath),
+        scenario_(scenario),
+        verbose_(verbose),
+        bench_(nullptr),
+        mark_(0),
+        failedLine_(0) {}
 
   ~Run() {
     delete bench_;
@@ -263,26 +276,34 @@ class Run {
       }
       if (verdict != Verdict::PASS) {
         if (verdict == Verdict::FAIL) {
-          printf("    at: %s\n    %s\n", scenario_.steps[i].c_str(), why_.c_str());
-          tail_();
+          failedLine_ = scenario_.lines[i];
+          detail_ = "    at: " + scenario_.steps[i] + "\n    " + why_ + "\n" + tail_();
         } else {
-          printf("    %s\n", why_.c_str());
+          detail_ = "    " + why_ + "\n";
         }
         return verdict;
       }
     }
     if (bench_ == nullptr) {
       why_ = "the scenario has no target step";
-      printf("    %s\n", why_.c_str());
+      detail_ = "    " + why_ + "\n";
       return Verdict::FAIL;
     }
     if (!bench_->running()) {
-      why_ = "the simulated Mega stopped";
-      printf("    %s\n", why_.c_str());
-      tail_();
+      why_ = stoppedText_();
+      detail_ = "    " + why_ + "\n" + tail_();
       return Verdict::FAIL;
     }
     return Verdict::PASS;
+  }
+
+  // What to print under the verdict line, and the scenario's line where it
+  // failed (0: not at a step).
+  const std::string& detail() const {
+    return detail_;
+  }
+  int failedLine() const {
+    return failedLine_;
   }
 
   void report() const {
@@ -394,8 +415,16 @@ class Run {
         numberOf(parts[2], 1, 3600000, number)) {
       const size_t at = bench_->runUntilLog(parts[1].c_str(), (uint32_t)number, mark_);
       if (at == std::string::npos) {
-        return fail_(verb == "wait" ? "never got there: the log did not say \"" + parts[1] + "\""
-                                    : "expected \"" + parts[1] + "\" in the log");
+        const std::string quoted = "\"" + parts[1] + "\"";
+        if (!bench_->running()) {
+          return fail_(stoppedText_() + ", before the log said " + quoted);
+        }
+        if (bench_->log().find(parts[1]) != std::string::npos) {
+          return fail_(quoted + " was logged earlier, before the last match");
+        }
+        return fail_((verb == "wait" ? "never got there: the log did not say " + quoted
+                                     : "expected " + quoted + " in the log") +
+                     " within " + parts[2] + " ms");
       }
       mark_ = at + parts[1].size();
       return Verdict::PASS;
@@ -471,7 +500,9 @@ class Run {
       for (uint8_t i = 0; i < (uint8_t)Rule::COUNT; i++) {
         if (bench_->rule((Rule)i).count != 0 && !allowed_(parts, SimBench::ruleName((Rule)i))) {
           return fail_(std::string("rule broken: ") + SimBench::ruleName((Rule)i) +
-                       " (docs/constraints.md, section " + SimBench::ruleSection((Rule)i) + ")");
+                       " (docs/constraints.md, section " + SimBench::ruleSection((Rule)i) +
+                       ")\n    the last log line before it: " +
+                       lastLineBefore_(bench_->rule((Rule)i).firstLog));
         }
       }
       return Verdict::PASS;
@@ -739,33 +770,78 @@ class Run {
     return usage_("fault");
   }
 
-  // The end of the serial log, for whoever reads a failure.
-  void tail_() const {
-    if (bench_ == nullptr) {
-      return;
-    }
+  // The last whole line the log had when it was `size` long: where the
+  // firmware was when a rule broke, as near as the buffered serial line
+  // tells it.
+  std::string lastLineBefore_(size_t size) const {
     const std::string& log = bench_->log();
-    size_t from = log.size();
-    for (int lines = 0; lines < (verbose_ ? 400 : 12) && from > 0; lines++) {
-      const size_t at = log.rfind('\n', from - 2);
-      from = at == std::string::npos ? 0 : at + 1;
-      if (at == std::string::npos) {
-        break;
-      }
+    if (size > log.size()) {
+      size = log.size();
     }
-    printf("    the log ends:\n");
-    printLines_(log.substr(from));
+    const size_t end = size == 0 ? std::string::npos : log.rfind('\n', size - 1);
+    if (end == std::string::npos) {
+      return "(nothing logged yet)";
+    }
+    const size_t start = end == 0 ? std::string::npos : log.rfind('\n', end - 1);
+    std::string line = log.substr(start == std::string::npos ? 0 : start + 1,
+                                  end - (start == std::string::npos ? 0 : start + 1));
+    if (!line.empty() && line[line.size() - 1] == '\r') {
+      line.erase(line.size() - 1);
+    }
+    return line;
   }
 
-  static void printLines_(const std::string& log) {
+  // "the simulated Mega stopped after <ms> ms"
+  std::string stoppedText_() const {
+    char text[64];
+    snprintf(text, sizeof(text), "the simulated Mega stopped after %u ms",
+             (unsigned)bench_->milliseconds());
+    return text;
+  }
+
+  // The serial log since the last match, at most its last 12 lines (400 with
+  // -v), for whoever reads a failure.
+  std::string tail_() const {
+    if (bench_ == nullptr) {
+      return "";
+    }
+    const std::string& log = bench_->log();
+    // A match ends inside its line: what follows begins with the next one.
+    // Before any match, the whole log.
+    size_t begin = 0;
+    if (mark_ != 0) {
+      const size_t end = mark_ < log.size() ? log.find('\n', mark_) : std::string::npos;
+      begin = end == std::string::npos ? log.size() : end + 1;
+    }
+    size_t from = log.size();
+    int lines = 0;
+    for (; lines < (verbose_ ? 400 : 12) && from > begin; lines++) {
+      const size_t at = log.rfind('\n', from - 2);
+      from = at == std::string::npos || at + 1 < begin ? begin : at + 1;
+    }
+    if (from >= log.size()) {
+      return "    nothing was logged since the last match\n";
+    }
+    std::string text = from > begin ? "    the log since the last match, its last lines:\n"
+                                    : "    the log since the last match:\n";
+    return text + indented_(log.substr(from));
+  }
+
+  static std::string indented_(const std::string& log) {
     std::istringstream text(log);
     std::string line;
+    std::string out;
     while (std::getline(text, line)) {
       if (!line.empty() && line[line.size() - 1] == '\r') {
         line.erase(line.size() - 1);
       }
-      printf("      %s\n", line.c_str());
+      out += "      " + line + "\n";
     }
+    return out;
+  }
+
+  static void printLines_(const std::string& log) {
+    printf("%s", indented_(log).c_str());
   }
 
   const char* hexPath_;
@@ -775,6 +851,8 @@ class Run {
   size_t mark_;
   uint32_t restartsAllowed_ = 0;
   std::string why_;
+  std::string detail_;
+  int failedLine_;
 };
 
 }  // namespace
@@ -819,11 +897,19 @@ int main(int argc, char** argv) {
     const Verdict verdict = run.go();
     const double seconds =
         std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
-    printf("%s  %s  (%.1f s)\n",
-           verdict == Verdict::PASS   ? "PASS"
-           : verdict == Verdict::FAIL ? "FAIL"
-                                      : "SKIP",
-           scenario.name.c_str(), seconds);
+    // The verdict first, then what it rests on. A failure names the file and
+    // the line of the step that failed.
+    if (verdict == Verdict::FAIL) {
+      printf("FAIL  %s", scenario.path.c_str());
+      if (run.failedLine() != 0) {
+        printf(":%d", run.failedLine());
+      }
+      printf("  %s  (%.1f s)\n", scenario.name.c_str(), seconds);
+    } else {
+      printf("%s  %s  (%.1f s)\n", verdict == Verdict::PASS ? "PASS" : "SKIP",
+             scenario.name.c_str(), seconds);
+    }
+    printf("%s", run.detail().c_str());
     if (wholeLog) {
       run.printLog();
     }
