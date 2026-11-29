@@ -212,6 +212,11 @@ void RAMTestSuiteConsole::printIcReferences(const RamBankInfo* banks, uint8_t ba
 }
 
 void RAMTestSuiteConsole::printIcNameNote() {
+  // The interface's chips have the same names next to every main board, and
+  // an interface alone has no board revision: the note is the main board's.
+  if (_area == TestArea::EI_RAM) {
+    return;
+  }
   const BoardRevision revision = Globals.getBoardRevision();
   if (familyOf(revision) == BoardFamily::JAPANESE) {
     printWrapped(*this, F("IC names: Japanese board, from the TEC 20 and 50 schematics."));

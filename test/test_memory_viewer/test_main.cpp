@@ -221,7 +221,9 @@ void test_ascii_column_shows_printable_characters_and_dots() {
   const uint8_t bytes[8] = {0x00, 0x1F, 0x20, 'A', 'z', 0x7F, 0x80, 0xFF};
   char text[MemoryViewer::ASCII_TEXT_SIZE];
   MemoryViewer::formatAscii(0x4000, 8, 0x4000, 0x8000, bytes, text);
-  TEST_ASSERT_EQUAL_STRING(" .. Az\x7F..", text);
+  // 0x7F is a dot: the console draws nothing for it, which would shorten the
+  // column.
+  TEST_ASSERT_EQUAL_STRING(" .. Az...", text);
 }
 
 void test_addresses_outside_the_region_are_dashes_and_spaces() {

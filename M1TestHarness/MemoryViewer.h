@@ -196,15 +196,16 @@ inline void formatHex(uint16_t lineAddress, uint8_t count, uint16_t start, uint3
 }
 
 // " HELLO..." - a space, then one character per byte: the character itself
-// for 0x20-0x7F, a dot for everything else, a space for an address outside
-// the region.
+// for 0x20-0x7E, a dot for everything else, a space for an address outside
+// the region. The console draws 0x20-0x7E only: 0x7F would be drawn as
+// nothing, and the column would come out short.
 inline void formatAscii(uint16_t lineAddress, uint8_t count, uint16_t start, uint32_t end,
                         const uint8_t* bytes, char* out) {
   *out++ = ' ';
   for (uint8_t i = 0; i < count; i++) {
     if (!inRegion((uint16_t)(lineAddress + i), start, end)) {
       *out++ = ' ';
-    } else if (bytes[i] >= 0x20 && bytes[i] <= 0x7F) {
+    } else if (bytes[i] >= 0x20 && bytes[i] <= 0x7E) {
       *out++ = (char)bytes[i];
     } else {
       *out++ = '.';

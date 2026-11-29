@@ -223,8 +223,11 @@ void test_roms_nobody_knows_are_not_judged() {
   TEST_ASSERT_TRUE(findings.ran.empty());
 }
 
+// Level I 1.0, 4K: area A is a known set's, B and C are not asked. ROM
+// Detection on the screen says "not recognised" for these sums all the
+// same: the library compares area B too (TODO, for the library).
 void test_a_4k_rom_is_not_asked_for_areas_it_does_not_have() {
-  const uint16_t level1[3] = {0xF6CE, 0xF000, 0xF000};  // Level I 1.0, 4K
+  const uint16_t level1[3] = {0xF6CE, 0xF000, 0xF000};
   Findings findings = none();
   ProbeEvidence::ofRom(level1, findings);
   TEST_ASSERT_TRUE(passed(findings, Probes::ROM_AREA, 0));

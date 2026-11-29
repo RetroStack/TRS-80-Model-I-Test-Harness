@@ -122,10 +122,12 @@ class State {
     return _closedAtEntry[row];
   }
 
+  // How many keys were closed at entry: positions without a key are not
+  // counted, though a data line held high closes them too.
   uint8_t closedAtEntryCount() const {
     uint8_t count = 0;
     for (uint8_t row = 0; row < KeyboardLayout::ROWS; row++) {
-      count = (uint8_t)(count + bits(_closedAtEntry[row]));
+      count = (uint8_t)(count + bits((uint8_t)(_closedAtEntry[row] & keysOf(row))));
     }
     return count;
   }

@@ -76,6 +76,20 @@ void test_a_key_closed_at_entry_is_shown_without_any_event() {
   TEST_ASSERT_EQUAL_UINT8(0, state.testedCount());
 }
 
+// A data line held high closes its position in every row, the positions
+// without a key among them: only keys are counted.
+void test_positions_without_a_key_are_not_counted_as_keys_closed() {
+  KeyTest::State state;
+  const uint8_t rows[8] = {0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80};
+  state.begin(rows);
+  uint8_t keys = 0;
+  for (uint8_t row = 0; row < KeyboardLayout::ROWS; row++) {
+    keys = (uint8_t)(keys + (KeyboardLayout::hasKeyAt(row, 7) ? 1 : 0));
+  }
+  TEST_ASSERT_TRUE(keys < 8);
+  TEST_ASSERT_EQUAL_UINT8(keys, state.closedAtEntryCount());
+}
+
 void test_a_key_closed_at_entry_clears_when_it_is_released() {
   KeyTest::State state;
   const uint8_t rows[8] = {0x02, 0, 0, 0, 0, 0, 0, 0};
@@ -225,6 +239,7 @@ int main(int, char**) {
   RUN_TEST(test_a_key_is_down_for_as_long_as_it_is_held);
   RUN_TEST(test_press_says_whether_the_key_is_new);
   RUN_TEST(test_a_key_closed_at_entry_is_shown_without_any_event);
+  RUN_TEST(test_positions_without_a_key_are_not_counted_as_keys_closed);
   RUN_TEST(test_a_key_closed_at_entry_clears_when_it_is_released);
   RUN_TEST(test_a_stuck_key_stays_marked_whatever_else_is_pressed);
   RUN_TEST(test_every_position_closed_is_not_a_keyboard_fault);

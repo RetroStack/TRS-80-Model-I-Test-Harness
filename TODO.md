@@ -198,6 +198,10 @@ are not lost.
 - [ ] `fillMemory` with a pattern was noted as buggy. No symptom was recorded: reproduce first.
 - [ ] `video.print()` / `println()` in 32-column mode.
 - [ ] `readIO()` has no settle delay.
+- [ ] `ROM::identifyROM()` requires area B to sum to `romB`, which is 0000 for a 4K set. On a
+      4K machine area B sums to what an empty area reads (F000 on the bench), so Level I 1.0
+      and the diagnostic ROM are not recognised. 0000 could mean "do not care", as it does
+      for C and D.
 - [ ] `ConsoleScreen`: the newline that fills a page notes the wait, and the next character
       waits. In `PAGING_AUTO_CLEAR` that wait has no way out, so a page filled exactly and
       then auto-clear hangs the screen; `cls()` leaves the note set, so a new page waits for
