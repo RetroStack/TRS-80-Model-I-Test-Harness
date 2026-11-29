@@ -69,8 +69,8 @@ Started in the code and not complete. These are to be finished, not removed.
 - [ ] **Joystick input.** Screens handle joystick actions; `setup()` never enables it.
 - [ ] **Room in RAM for the OLED images.** Screen Mirror is where the heap and the stack hold
       the most: 3,500 B, and 4,525 B with an OLED's frame buffer (measured on the bench,
-      1.3.0). `scripts/size_check.sh` budgets static RAM by it: the SSD1306 image has 219 B
-      to spare, the SH1106 image 46 B. A new screen class costs 54 B of static RAM (its table
+      1.3.0). `scripts/size_check.sh` budgets static RAM by it: the SSD1306 image has 218 B
+      to spare, the SH1106 image 45 B. A new screen class costs 54 B of static RAM (its table
       of virtual functions), so the next one does not fit the SH1106 without RAM won back
       elsewhere. The SH1106 does not run on the bench - nothing answers on its I2C bus - and
       is taken to need what the SSD1306 does; a device that acknowledges on the bench's I2C

@@ -86,8 +86,8 @@ goes off when you leave the screen.
 The main menu shows beside Bus Check, HW Detection, DRAM, ROM, Video and Exp Interface what
 that test said when it last ran: `PASS`, `FAIL` or `INC.`. Exp Interface has two tests behind
 it, EI Check and EI RAM: it shows them together, `FAIL` when either failed. Nothing is kept when the harness loses power, and
-LEFT on Diagnosis and another Target forget these results with what the parts ledger
-recorded.
+Clearing the ledger on Diagnosis (LEFT, then RIGHT) and another Target forget these results
+with what the parts ledger recorded.
 
 ## Start-up
 
@@ -318,7 +318,8 @@ the faults that would have made it fail, and of no other;
 
 The suspects come first, the most telling at the top, each with what it explains: `Z19
 4116: DRAM 4000 bit 3`. A `~` after a line means that this part explains only some of what
-failed: there is more than one fault. Often several parts are named for one failure. They
+failed: there is more than one fault. `+N` after a failure means N more that the part
+explains: `D3 held low +7`. Often several parts are named for one failure. They
 are the ones no test can tell apart - for one bit of the DRAM wrong after the start, the
 chip of that bit, the two ROMs and a data buffer, which all sit on the same line.
 
@@ -350,10 +351,10 @@ straps.
 
 | It says | What it means | What to do |
 | --- | --- | --- |
-| Now at Z18: it went with the chip | Something else fails than before, and the socket the suspect's chip went into explains it | That chip is the faulty one. Replace it, then LEFT |
+| Now at Z18: it went with the chip | Something else fails than before, and the socket the suspect's chip went into explains it | That chip is the faulty one. Replace it, then clear the ledger (LEFT) |
 | Still at Z19, with another chip | Exactly what failed before fails again | The chip that left the socket is good. Left are the socket, its solder and traces - and the other suspects. The next one is offered |
-| Nothing fails now | What failed before has passed | A bad contact that pulling the chip has cured, or a fault of the chip that its new place does not use. LEFT, swap back, run the tests: if it fails again, it is the chip |
-| Something else fails now | Other things fail, and the partner's socket does not explain them | Something else changed with the swap. Are both chips seated, no pin bent? LEFT starts afresh |
+| Nothing fails now | What failed before has passed | A bad contact that pulling the chip has cured, or a fault of the chip that its new place does not use. Clear the ledger (LEFT), swap back, run the tests: if it fails again, it is the chip |
+| Something else fails now | Other things fail, and the partner's socket does not explain them | Something else changed with the swap. Are both chips seated, no pin bent? Then clear the ledger (LEFT) |
 
 What a swap cannot do:
 
@@ -362,8 +363,8 @@ What a swap cannot do:
   gates than the new one.
 - **It knows no sockets.** On an original board most chips are soldered. Then the suspects
   are as far as the harness goes.
-- **It does not survive the harness being switched off**, and LEFT, another Target or
-  another Board Rev forget it.
+- **It does not survive the harness being switched off**, and clearing the ledger, another
+  Target or another Board Rev forget it.
 
 Two headings appear only when there is something under them. *Failed, and no part explains
 it*: no single fault of the model fits. *Comes and goes*: the same question has passed once

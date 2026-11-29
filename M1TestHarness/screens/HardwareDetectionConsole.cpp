@@ -216,6 +216,7 @@ void HardwareDetectionConsole::_hintAtRevision() {
       _lowerCase.verdict == Detection::LowerCase::Fitted,
   };
   _fittingBoards = RevisionHints::fitting(signs);
+  Globals.setFittingBoards(_fittingBoards);  // for Diagnosis on a board it has no table of
   char boards[RevisionHints::TEXT_SIZE];
   RevisionHints::describe(_fittingBoards, boards, sizeof(boards));
   if (_fittingBoards == 0) {

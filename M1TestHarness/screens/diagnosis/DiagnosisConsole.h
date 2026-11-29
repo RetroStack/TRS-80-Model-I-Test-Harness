@@ -53,6 +53,7 @@ class DiagnosisConsole : public ConsoleScreen {
 
   void _printSwap();
   void _printClear();
+  void _showFooter();
 
   // What RIGHT opens, a TestArea: the test to run again after a swap, the
   // test the ledger asks for, or one of the suites when the probes have

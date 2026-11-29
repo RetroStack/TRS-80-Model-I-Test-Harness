@@ -9,6 +9,7 @@
 #include "../../CountOf.h"
 #include "../../Ledger.h"
 #include "../../LedgerText.h"
+#include "../../RevisionHints.h"
 #include "../../ScreenFactory.h"
 #include "../../Texts.h"
 #include "../../globals.h"
@@ -35,6 +36,7 @@ class DiagnosisConsole::Page : public Ledger::Reader {
         _console(console),
         _suspects(0),
         _partial(false),
+        _more(false),
         _headed(0xFF),
         _used(0) {
     offer[0] = '\0';
@@ -59,6 +61,14 @@ class DiagnosisConsole::Page : public Ledger::Reader {
                              "Interface or without, and an interface alone. If this is a "
                              "Rev G, set Board Rev in the main menu: what was recorded is "
                              "kept."));
+    const uint8_t boards = Globals.getFittingBoards();
+    if (boards != 0 && RevisionHints::narrows(boards)) {
+      char text[RevisionHints::TEXT_SIZE];
+      RevisionHints::describe(boards, text, sizeof(text));
+      setInk(_console, Ink::VALUE);
+      _console.print(F("HW Detection: looks like "));
+      _console.println(text);
+    }
   }
 
   void counts(const uint8_t* byState) override {
@@ -124,7 +134,7 @@ class DiagnosisConsole::Page : public Ledger::Reader {
         _console.println(F(": it went with the chip."));
         setInk(_console, Ink::TEXT);
         printWrapped(_console, F("The chip in that socket now is the faulty one. Replace it, "
-                                 "then LEFT to start afresh."));
+                                 "then clear the ledger (LEFT)."));
         break;
       case SwapCheck::Outcome::STAYED:
         setInk(_console, Ink::WARN);
@@ -140,15 +150,15 @@ class DiagnosisConsole::Page : public Ledger::Reader {
         _console.println(F("Nothing fails now."));
         setInk(_console, Ink::TEXT);
         printWrapped(_console, F("A bad contact, or a fault the chip's new place does not use. "
-                                 "LEFT, swap back and run the tests: if it fails again, it is "
-                                 "the chip."));
+                                 "Clear the ledger (LEFT), swap back and run the tests: if it "
+                                 "fails again, it is the chip."));
         break;
       default:
         setInk(_console, Ink::WARN);
         _console.println(F("Something else fails now."));
         setInk(_console, Ink::TEXT);
         printWrapped(_console, F("The swap does not explain it. Are both chips seated, no pin "
-                                 "bent? LEFT starts afresh."));
+                                 "bent? Then clear the ledger (LEFT)."));
         break;
     }
     _console.println();
@@ -184,6 +194,8 @@ class DiagnosisConsole::Page : public Ledger::Reader {
     // One fault of it does not explain everything that failed.
     _console.println(alone ? F("") : F(" ~"));
     _partial = _partial || !alone;
+    // "D3 held low +7": the first failure and how many more (LedgerText).
+    _more = _more || strstr_P(explains, PSTR(" +")) != nullptr;
   }
 
   void moreSuspects(uint8_t count) override {
@@ -216,6 +228,10 @@ class DiagnosisConsole::Page : public Ledger::Reader {
       setInk(_console, Ink::TEXT);
       printWrapped(_console, F("~ explains part of what failed: more than one fault."));
     }
+    if (_more) {
+      setInk(_console, Ink::TEXT);
+      printWrapped(_console, F("+N: and N more failures it explains."));
+    }
     if (test == Diagnosis::Test::NONE || runAgain != SwapCheck::NO_AREA) {
       return;  // the screen says what else there is to run, or the swap has
     }
@@ -223,7 +239,7 @@ class DiagnosisConsole::Page : public Ledger::Reader {
     setInk(_console, Ink::PROMPT);
     _console.print(F("NEXT: "));
     _console.print(Ledger::testName(test));
-    _console.print(F(" (RIGHT), about "));
+    _console.print(F(" (RIGHT): decides "));
     _console.print(decides);
     _console.println(F(" faults"));
   }
@@ -279,6 +295,7 @@ class DiagnosisConsole::Page : public Ledger::Reader {
   Ledger::LogReader _log;
   uint8_t _suspects;
   bool _partial;    // a suspect was marked as explaining only part
+  bool _more;       // a suspect's failures were the first and a count
   uint8_t _headed;  // the kind of failure whose heading is printed
   uint8_t _used;    // columns used on the line of words
 };
@@ -291,7 +308,8 @@ DiagnosisConsole::DiagnosisConsole()
       _stayed(false),
       _mode(Mode::LEDGER) {
   setTitleF(F("Diagnosis"));
-  const __FlashStringHelper* buttons[] = {Hint::back(), F("LT:Clear"), F("RT:Next")};
+  // RT and SEL join once the ledger has been read (_showFooter).
+  const __FlashStringHelper* buttons[] = {Hint::back(), F("LT:Clear")};
   setButtonItemsF(buttons, countOf(buttons));
 }
 
@@ -412,6 +430,7 @@ void DiagnosisConsole::_executeOnce() {
     _next = (uint8_t)TestArea::BUS_CHECK;
     Ledger::logEmpty();
     printWrapped(*this, Text::pressMenuForBack());
+    _showFooter();
     return;
   }
 
@@ -465,15 +484,36 @@ void DiagnosisConsole::_executeOnce() {
     printWrapped(*this, F("The lower-case chip (video bit 6) is not in the table: test it "
                           "with VRAM Tests."));
   }
-  printWrapped(*this, F("Tested good means: not stuck, open or missing, at the harness's "
-                        "speed. A slow or a warm-only fault passes."));
+  if (page.hasTable) {
+    printWrapped(*this, F("Tested good means: not stuck, open or missing, at the harness's "
+                          "speed. A slow or a warm-only fault passes."));
+  }
   // The smallest panels have no footer to say so.
-  printWrapped(*this, F("RIGHT: the next test. LEFT: clear the ledger. MENU: back."));
+  printWrapped(*this, _next != SwapCheck::NO_AREA
+                          ? F("RIGHT: the next test. LEFT: clear the ledger. MENU: back.")
+                          : F("LEFT: clear the ledger. MENU: back."));
   if (_offerFrom != SwapCheck::NO_PART) {
     setInk(*this, Ink::PROMPT);
     print(F("SELECT: swap "));
     println(page.offer);
   }
+  _showFooter();
+}
+
+// The footer once the ledger has been read: RIGHT only where it opens a
+// test, SELECT only where a swap is offered (conventions 2.4).
+void DiagnosisConsole::_showFooter() {
+  const __FlashStringHelper* buttons[4] = {Hint::back(), F("LT:Clear")};
+  uint8_t count = 2;
+  if (_next != SwapCheck::NO_AREA) {
+    buttons[count++] = F("RT:Next");
+  }
+  if (_offerFrom != SwapCheck::NO_PART) {
+    buttons[count++] = F("SEL:Swap");
+  }
+  setButtonItemsF(buttons, count);
+  _drawFooter();
+  M1Shield.display();
 }
 
 Screen* DiagnosisConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {

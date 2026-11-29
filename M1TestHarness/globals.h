@@ -112,6 +112,12 @@ class GlobalsClass {
   const __FlashStringHelper* getLastOutcomeMark(TestArea area) const;
   // Whether the area has a result from its last run.
   bool hasLastOutcome(TestArea area) const;
+
+  // The boards HW Detection last found to fit what it saw (RevisionHints.h);
+  // 0 until it has run. Forgotten with the evidence: it is about the
+  // machine on the cable.
+  uint8_t getFittingBoards() const;
+  void setFittingBoards(uint8_t boards);
   // The same for two tests behind one menu row (combineKept()).
   const __FlashStringHelper* getLastOutcomeMark(TestArea area, TestArea other) const;
   // The same in full, for the log: "PASS", "FAIL", "INCONCLUSIVE", or "none".
@@ -175,6 +181,7 @@ class GlobalsClass {
   uint16_t _dramSizeKB;          // what the tests and the viewer use; 0: not set
   uint16_t _detectedDRAMSizeKB;  // what hardware detection found; 0: none, or not run
   bool _dramSizeChosen;          // set by the operator, not by detection
+  uint8_t _fittingBoards;        // see getFittingBoards()
   uint8_t _menuItem[MENU_ID_COUNT];
   uint8_t _lastOutcome[TEST_AREA_COUNT];  // 0: none, otherwise 1 + TestOutcome
   Diagnosis::Evidence _evidence;

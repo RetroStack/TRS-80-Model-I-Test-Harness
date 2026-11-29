@@ -123,6 +123,7 @@ GlobalsClass::GlobalsClass()
       _dramSizeKB(0),
       _detectedDRAMSizeKB(0),
       _dramSizeChosen(false),
+      _fittingBoards(0),
       _menuItem(),
       _lastOutcome(),
       _areasRecorded(0),
@@ -250,8 +251,10 @@ void GlobalsClass::clearEvidence() {
   // same machine, and the tests that ran are what it is judged by.
   memset(_lastOutcome, 0, sizeof(_lastOutcome));
   // Nor is the start of the ROM, by which a takeover is judged, known any
-  // more: another machine, or one that has been repaired.
+  // more: another machine, or one that has been repaired. Nor what HW
+  // Detection saw of its board.
   busCanaryKnown.valid = false;
+  _fittingBoards = 0;
 }
 
 const SwapCheck::Swap& GlobalsClass::getSwap() const {
@@ -396,6 +399,14 @@ namespace {
 const char OUTCOME_MARKS[3][5] PROGMEM = {"PASS", "FAIL", "INC."};
 
 }  // namespace
+
+uint8_t GlobalsClass::getFittingBoards() const {
+  return _fittingBoards;
+}
+
+void GlobalsClass::setFittingBoards(uint8_t boards) {
+  _fittingBoards = boards;
+}
 
 bool GlobalsClass::hasLastOutcome(TestArea area) const {
   return _lastOutcome[(uint8_t)area] != 0;
