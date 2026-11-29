@@ -32,10 +32,15 @@
 # bytes below 0x10000. Data meant for 32-bit reads goes after the code and
 # does not count.
 #
+# The flash budget is the project's, not the part's: the part holds 253,952
+# bytes, and the budget is there so that growth is seen, not drifted into.
+# 200,000 until 1.3.0, whose build-outs brought the SSD1306 image to it;
+# 210,000 since, with room for the fault model's larger tables.
+#
 # Override with FLASH_BUDGET / RAM_BUDGET / NEAR_MARGIN in the environment.
 set -eu
 
-FLASH_BUDGET="${FLASH_BUDGET:-200000}"
+FLASH_BUDGET="${FLASH_BUDGET:-210000}"
 NEAR_MARGIN="${NEAR_MARGIN:-256}"
 
 HEAP_STACK_MOST=3552 # as sim/scenarios/short/ram-mirror-report.scn: measured 3,500
