@@ -154,7 +154,7 @@ line is held, it asks one thing more, which writes: whether memory answers at `8
 | Model I + EI | The same, and the clock ticks |
 | EI alone? | No sign of a Model I, and the clock ticks - or memory answers at `8000` or `C000` and none at `4000`. It waits for a button: with no Model I the harness leaves out what only a Model I has |
 | nothing | No sign at all |
-| EI outward? | `RD*` moves and `RAS*` never does: the cable is on the outward connector of an Expansion Interface, whose own buffers drive the bus there. It waits for a button, and **nothing takes the bus while this is the target** |
+| EI outward? | `RD*` moves and `RAS*` never does: the cable is on the outward connector of an Expansion Interface, whose own buffers drive the bus there - or on a Model I whose `RAS*` does not reach the cable. It waits for a button, and **nothing takes the bus while this is the target** - but for Target itself once `RAS*` moves: then the cable has been moved, and it asks again |
 
 UP and DOWN change the proposal; any other button takes it. Nothing is closed to you because
 of what is set here, with the one exception above. Setting another target forgets what the

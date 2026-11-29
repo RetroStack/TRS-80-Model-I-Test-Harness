@@ -1,0 +1,31 @@
+name    An interface with a running Model I behind it, Target set to EI outward: Target, opened again, hears RAS* and asks
+
+# Target is set to the outward connector of an Expansion Interface, where
+# nothing may take the bus - and the cable is on the interface's bus
+# connector, with a Model I running behind it: it has been moved since.
+# Before 1.3.0 the screen meant to correct the setting was refused the bus
+# too, could only listen, and logged an error. RAS* moving is no outward
+# connector: it asks.
+
+target  ei
+z80     running
+
+expect  "Target: RESULT proposed=" 30000
+press   DOWN 2
+press   SELECT
+expect  "-> EI outward" 5000
+wait    "Opening screen 'Main Menu'" 10000
+
+select  "Target"
+expect  "Target: START from=menu" 5000
+expect  "Target: ras=1" 30000
+expect  "asked=1" 5000
+refuse  "Bus: not taken (target)"
+
+rules   clean
+# The bench's running Z80 goes on moving RAS* and RD* while the harness
+# holds the bus - on a Model I, TEST* disables its buffers; the model does
+# not have that. Every takeover here, the one at the start included, is
+# fought on both lines for that reason.
+fights  none but RAS* 30ms RD* 30ms INT* 100us
+refresh below 2000

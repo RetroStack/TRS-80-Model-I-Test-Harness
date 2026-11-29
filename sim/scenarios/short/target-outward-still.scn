@@ -1,0 +1,20 @@
+name    Nothing on the cable, Target set to EI outward: Target, opened again, asks nothing and says why
+
+# Target is set to the outward connector of an Expansion Interface, and
+# nothing on the cable moves: nothing says that the cable has moved, so
+# nothing takes the bus. The screen says so, without an error.
+
+target  nothing
+
+expect  "Target: RESULT proposed=nothing" 30000
+press   DOWN 4
+press   SELECT
+wait    "Opening screen 'Main Menu'" 10000
+
+select  "Target"
+expect  "Target: not asked, the target is EI outward and RAS* is still" 30000
+refuse  "[ERR"
+
+rules   clean
+fights  none
+# No refresh line: nothing takes the bus.

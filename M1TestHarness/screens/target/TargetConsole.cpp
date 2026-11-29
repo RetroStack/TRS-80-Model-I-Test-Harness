@@ -111,15 +111,26 @@ void TargetConsole::_ask() {
   printSign(*this, F("Pin 39 "), signs.pin39Low, F("at ground: a main board"), F("not at ground"));
 
   if (Target::isPassThrough(signs)) {
-    // Nothing is asked: asking is taking the bus.
+    // Nothing is asked: asking is taking the bus. A Model I whose RAS*
+    // does not reach the cable looks the same.
     setInk(*this, Ink::FAIL);
-    printWrapped(*this, F("RD* moves and RAS* never does: this is the outward connector of an "
-                          "Expansion Interface. Its buffers drive these lines, and the harness "
-                          "must not. Move the cable to the Model I, or to the interface's own "
-                          "bus connector."));
+    printWrapped(*this, F("RD* moves and RAS* never does: the outward connector of an Expansion "
+                          "Interface, whose buffers drive these lines and the harness must not; "
+                          "or a Model I whose RAS* does not reach the cable (pin 1 of its edge "
+                          "connector). Move the cable to the Model I or to the interface's own "
+                          "bus connector, or clean the edge connector."));
+  } else if (Globals.getTarget() == Target::Kind::PASS_THROUGH && !signs.rasMoves) {
+    // Set to the outward connector, and nothing says that the cable has
+    // moved: nothing is asked, as nothing takes the bus there.
+    setInk(*this, Ink::WARN);
+    printWrapped(*this, F("Not asked: Target is EI outward and RAS* is still. If the cable has "
+                          "moved, choose with UP and DOWN."));
+    Globals.logger.infoF(F("Target: not asked, the target is EI outward and RAS* is still"));
   } else {
     BusScope bus;
-    if (bus.acquire(F("target"))) {
+    // RAS* moving is no outward connector: a target of EI outward set
+    // before does not stop Target from asking where the cable is now.
+    if (signs.rasMoves ? bus.acquireMovedCable(F("target")) : bus.acquire(F("target"))) {
       Io io;
       Target::ask(io, signs);
       if (Target::worthAskingMemory(signs)) {

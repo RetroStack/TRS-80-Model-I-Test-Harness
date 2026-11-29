@@ -108,17 +108,15 @@ class BusScope {
     if (busMustNotBeTaken(who)) {
       return false;
     }
-    if (Model1.hasActiveTestSignal()) {
-      reportBusRefused(who);
-      return false;
-    }
-    if (!testPinGoesLow()) {
-      reportTestStaysHigh(who);
-      return false;
-    }
-    Model1.activateTestSignal();
-    _held = true;
-    return true;
+    return _take(who);
+  }
+
+  // For Target only: the same, also where the target that is set is an
+  // interface's outward connector, once RAS* has been heard moving. RAS* is
+  // not on that connector at all: the cable has been moved since, and Target
+  // is the screen that finds out where to. Every other check stays.
+  bool acquireMovedCable(const __FlashStringHelper* who) {
+    return _held || _take(who);
   }
 
   // Gives the bus back if this scope took it. Safe to call more than once.
@@ -134,6 +132,20 @@ class BusScope {
   }
 
  private:
+  bool _take(const __FlashStringHelper* who) {
+    if (Model1.hasActiveTestSignal()) {
+      reportBusRefused(who);
+      return false;
+    }
+    if (!testPinGoesLow()) {
+      reportTestStaysHigh(who);
+      return false;
+    }
+    Model1.activateTestSignal();
+    _held = true;
+    return true;
+  }
+
   BusScope(const BusScope&) = delete;
   BusScope& operator=(const BusScope&) = delete;
 

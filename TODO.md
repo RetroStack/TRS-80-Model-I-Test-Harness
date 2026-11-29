@@ -127,6 +127,10 @@ Designed in `docs/`, with little or no code yet.
 What 1.2.0 and 1.2.1 added has run against models of the boards only. Before any of it is
 relied on:
 
+- [ ] Pin 39 on an Expansion Interface's outward connector (`J3`): +5 V by the netlist. Once
+      measured, `RD*` moving without `RAS*` while pin 39 is at ground is a Model I whose
+      `RAS*` contact is open, not the outward connector (Target::isPassThrough, a hashed
+      source: with a regeneration).
 - [ ] Port `0xFF` read with and without the settle time (constraints section 16): the quick
       probe now waits 772 ns before it samples, the `Cassette` class not at all. Both on a
       healthy board, at 32 and 64 characters.
