@@ -37,6 +37,7 @@ const uint32_t ADDRESS_SPACE = 0x10000UL;
 // further 1 KB that only some machines populate (the Japanese ones); on the
 // others nothing answers there. ROM_END is still well below the Expansion
 // Interface's I/O block, where a read has side effects.
+const uint8_t ROM_SOCKETS = 4;  // A, B, C and D
 const uint16_t ROM_START = 0x0000;
 const uint16_t ROM_ABC_END = 0x3000;
 const uint16_t ROM_END = 0x3400;

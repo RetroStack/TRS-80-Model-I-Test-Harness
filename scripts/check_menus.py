@@ -6,9 +6,7 @@ by its label, where the firmware writes its rows and the rows in order. This
 reads each source and compares: a row added, moved or renamed in the firmware
 has to be made in the table too, or scenarios select the wrong row.
 
-A source is an array of labels - its initializer is read in order - or a
-function that returns a label for each value of an enum with `case`
-(getBoardRevisionString): the rows then follow the order of the enum.
+A source is an array of labels: its initializer is read in order.
 
 Run: python3 scripts/check_menus.py   (scripts/check.sh does)
 Exit status 0 when every menu agrees, 1 with the differences.
@@ -59,43 +57,6 @@ def strings_of_array(text, name):
     return re.findall(r'"((?:[^"\\]|\\.)*)"', text[match.end():end])
 
 
-def strings_of_switch(text, name):
-    """The labels a function returns for each value of an enum, in enum order."""
-    match = re.search(r"\b%s\s*\([^)]*\)\s*(?:const\s*)?\{" % re.escape(name), text)
-    if not match:
-        return None
-    depth = 1
-    position = match.end()
-    while depth and position < len(text):
-        depth += {"{": 1, "}": -1}.get(text[position], 0)
-        position += 1
-    body = text[match.end():position]
-    labels = {}
-    pending = []
-    enum_name = None
-    for token in re.finditer(r'case\s+(\w+)::(\w+)\s*:|return\s+F\("([^"]*)"\)', body):
-        if token.group(1):
-            enum_name = token.group(1)
-            pending.append(token.group(2))
-        else:
-            for value in pending:
-                labels[value] = token.group(3)
-            pending = []
-    if enum_name is None:
-        return None
-    for folder, _, files in os.walk(os.path.join(ROOT, "M1TestHarness")):
-        for file_name in files:
-            if not file_name.endswith(".h"):
-                continue
-            with open(os.path.join(folder, file_name), encoding="ascii") as header:
-                source = header.read()
-            enum = re.search(r"enum class %s\b[^{]*\{([^}]*)\}" % enum_name, source)
-            if enum:
-                values = re.findall(r"^\s*(\w+)", enum.group(1), re.M)
-                return [labels.get(value, "?" + value) for value in values]
-    return None
-
-
 def main():
     problems = []
     for menu in read_table(TABLE):
@@ -107,9 +68,7 @@ def main():
             text = file.read()
         rows = strings_of_array(text, name)
         if rows is None:
-            rows = strings_of_switch(text, name)
-        if rows is None:
-            problems.append("menu %s: no array or function %s in %s" % (menu["title"], name, source))
+            problems.append("menu %s: no array %s in %s" % (menu["title"], name, source))
         elif rows != menu["rows"]:
             problems.append(
                 "menu %s: sim/scenarios/menus.txt has %s, %s has %s"

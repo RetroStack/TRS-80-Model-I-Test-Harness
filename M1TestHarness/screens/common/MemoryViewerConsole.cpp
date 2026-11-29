@@ -172,17 +172,8 @@ void MemoryViewerConsole::_showPage() {
   // Where this page is, and how far the region goes.
   setInk(*this, Ink::TEXT);
   if (!layout.compactPosition) {
-    switch (_region) {
-      case Region::ROM:
-        print(F("ROM "));
-        break;
-      case Region::VIDEO_RAM:
-        print(F("VRAM "));
-        break;
-      default:
-        print(F("DRAM "));
-        break;
-    }
+    print(_regionName());
+    print(' ');
   }
   MemoryViewer::formatPosition(_currentAddress, end, _pageSize(), layout.compactPosition, text);
   println(text);

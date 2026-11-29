@@ -41,18 +41,12 @@ const uint8_t BOARD_REVISION_COUNT = 10;
 // known here about TEC 10, 30 and 40: they get the Japanese tables.
 enum class BoardFamily : uint8_t { US, JAPANESE };
 
-// A revision that is not set is taken for a US board.
+// A revision that is not set is taken for a US board. (A comparison, no
+// switch: a switch that maps values becomes a table in RAM on the Mega.)
 inline BoardFamily familyOf(BoardRevision revision) {
-  switch (revision) {
-    case BoardRevision::REV_TEC_10:
-    case BoardRevision::REV_TEC_20:
-    case BoardRevision::REV_TEC_30:
-    case BoardRevision::REV_TEC_40:
-    case BoardRevision::REV_TEC_50:
-      return BoardFamily::JAPANESE;
-    default:
-      return BoardFamily::US;
-  }
+  return revision >= BoardRevision::REV_TEC_10 && revision <= BoardRevision::REV_TEC_50
+             ? BoardFamily::JAPANESE
+             : BoardFamily::US;
 }
 
 // Whether bit 6 of a video RAM byte is memory on this machine.

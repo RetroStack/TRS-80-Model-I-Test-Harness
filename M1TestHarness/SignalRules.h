@@ -79,18 +79,15 @@ inline bool isStaticPattern(BusPattern pattern) {
 }
 
 // The value of a fixed pattern on the 16-bit address bus; the data bus takes
-// its low byte. 0 for a bus that floats or counts.
+// its low byte. 0 for a bus that floats or counts. 0x0000, 0x5555, 0xAAAA
+// and 0xFFFF are 0 to 3 times 0x5555. (Arithmetic and comparisons in this
+// header, no switch: a switch that maps values becomes a table in RAM on
+// the Mega.)
 inline uint16_t staticPatternValue(BusPattern pattern) {
-  switch (pattern) {
-    case BusPattern::X55:
-      return 0x5555;
-    case BusPattern::XAA:
-      return 0xAAAA;
-    case BusPattern::XFF:
-      return 0xFFFF;
-    default:
-      return 0x0000;
+  if (!isStaticPattern(pattern)) {
+    return 0x0000;
   }
+  return (uint16_t)(0x5555u * (uint16_t)((uint8_t)pattern - (uint8_t)BusPattern::X00));
 }
 
 // How long a counting bus stays on one value. The setting is an index into
@@ -98,18 +95,19 @@ inline uint16_t staticPatternValue(BusPattern pattern) {
 const uint8_t COUNT_PERIOD_COUNT = 5;
 
 inline uint16_t countPeriodMs(uint8_t index) {
-  switch (index) {
-    case 1:
-      return 5000;
-    case 2:
-      return 10000;
-    case 3:
-      return 30000;
-    case 4:
-      return 60000;
-    default:
-      return 1000;
+  if (index == 1) {
+    return 5000;
   }
+  if (index == 2) {
+    return 10000;
+  }
+  if (index == 3) {
+    return 30000;
+  }
+  if (index == 4) {
+    return 60000;
+  }
+  return 1000;
 }
 
 // A press on a Count row: the next period, and from the longest back to the

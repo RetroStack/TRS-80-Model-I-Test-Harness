@@ -34,7 +34,7 @@ Shield Test
 Help
 
 menu   Board Rev
-from   M1TestHarness/globals.cpp getBoardRevisionString
+from   M1TestHarness/globals.cpp BOARD_REVISION_NAMES
 opens  revision
 Unknown
 Rev A

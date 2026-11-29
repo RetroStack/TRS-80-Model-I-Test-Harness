@@ -87,22 +87,21 @@ inline bool forgiveRevA(uint16_t& stuckHigh, uint16_t& stuckLow) {
   return any;
 }
 
-// The set a revision is in. Unknown is in none: nothing is set.
+// The set a revision is in. Unknown is in none: nothing is set. Rev A to G
+// are 1 to 4, and their sets 1 << (revision - 1). (Comparisons and a shift,
+// no switch: a switch that maps values becomes a table in RAM on the Mega.)
+static_assert((uint8_t)BoardRevision::REV_A == 1 && (uint8_t)BoardRevision::REV_D == 2 &&
+                  (uint8_t)BoardRevision::REV_E == 3 && (uint8_t)BoardRevision::REV_G == 4 &&
+                  REV_A == 1 && REV_D == 2 && REV_E == 4 && REV_G == 8,
+              "setOf() shifts by the revision");
 inline uint8_t setOf(BoardRevision revision) {
-  switch (revision) {
-    case BoardRevision::UNKNOWN:
-      return 0;
-    case BoardRevision::REV_A:
-      return REV_A;
-    case BoardRevision::REV_D:
-      return REV_D;
-    case BoardRevision::REV_E:
-      return REV_E;
-    case BoardRevision::REV_G:
-      return REV_G;
-    default:
-      return JAPANESE;
+  if (revision == BoardRevision::UNKNOWN) {
+    return 0;
   }
+  if (revision <= BoardRevision::REV_G) {
+    return (uint8_t)(1u << ((uint8_t)revision - 1));
+  }
+  return JAPANESE;
 }
 
 // Whether what is set does not fit what was seen. Never for "not set", and

@@ -11,13 +11,8 @@
 #include "../../ScreenFactory.h"
 #include "../../Texts.h"
 #include "../../globals.h"
+#include "../../memory_map.h"
 #include "./ROMMenu.h"
-
-namespace {
-
-const uint8_t ROM_DUMP_SOCKETS = 4;  // A, B, C and D
-
-}  // namespace
 
 ROMDumpConsole::ROMDumpConsole() : ConsoleScreen() {
   setTitleF(F("ROM Dump"));
@@ -67,8 +62,8 @@ void ROMDumpConsole::_executeOnce() {
 
   uint32_t sent = 0;
   bool stopped = false;
-  for (uint8_t socket = 0; socket < ROM_DUMP_SOCKETS && !stopped; socket++) {
-    setProgressValue((uint8_t)(socket * (100 / ROM_DUMP_SOCKETS)));
+  for (uint8_t socket = 0; socket < MemoryMap::ROM_SOCKETS && !stopped; socket++) {
+    setProgressValue((uint8_t)(socket * (100 / MemoryMap::ROM_SOCKETS)));
     const char letter = (char)('A' + socket);
     const uint16_t start = Globals.rom.getROMStartAddress(socket);
     const uint32_t end = (uint32_t)start + Globals.rom.getROMLength(socket);

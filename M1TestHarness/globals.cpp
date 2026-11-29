@@ -266,30 +266,26 @@ void GlobalsClass::beginSwap(uint8_t from, uint8_t with, bool stayed) {
   busCanaryKnown.valid = false;
 }
 
+namespace {
+
+// Tables, not switches: a switch that only returns addresses becomes a table
+// of its own, in RAM (Texts.cpp). By BoardRevision, "Unknown" first.
+const char BOARD_REVISION_NAMES[BOARD_REVISION_COUNT][8] PROGMEM = {
+    "Unknown", "Rev A", "Rev D", "Rev E", "Rev G", "TEC 10", "TEC 20", "TEC 30", "TEC 40", "TEC 50",
+};
+
+// By Target::Kind, "not set" first.
+const char TARGET_NAMES[(uint8_t)Target::Kind::COUNT][13] PROGMEM = {
+    "not set", "nothing", "Model I", "Model I + EI", "EI alone", "EI outward",
+};
+static_assert((uint8_t)Target::Kind::UNKNOWN == 0 && (uint8_t)Target::Kind::PASS_THROUGH == 5,
+              "TARGET_NAMES is in the order of Target::Kind");
+
+}  // namespace
+
 const __FlashStringHelper* GlobalsClass::getBoardRevisionString(BoardRevision rev) const {
-  switch (rev) {
-    case BoardRevision::REV_A:
-      return F("Rev A");
-    case BoardRevision::REV_D:
-      return F("Rev D");
-    case BoardRevision::REV_E:
-      return F("Rev E");
-    case BoardRevision::REV_G:
-      return F("Rev G");
-    case BoardRevision::REV_TEC_10:
-      return F("TEC 10");
-    case BoardRevision::REV_TEC_20:
-      return F("TEC 20");
-    case BoardRevision::REV_TEC_30:
-      return F("TEC 30");
-    case BoardRevision::REV_TEC_40:
-      return F("TEC 40");
-    case BoardRevision::REV_TEC_50:
-      return F("TEC 50");
-    case BoardRevision::UNKNOWN:
-    default:
-      return F("Unknown");
-  }
+  const uint8_t row = (uint8_t)rev < BOARD_REVISION_COUNT ? (uint8_t)rev : 0;
+  return (const __FlashStringHelper*)BOARD_REVISION_NAMES[row];
 }
 
 const __FlashStringHelper* GlobalsClass::getBoardRevisionString() const {
@@ -310,20 +306,8 @@ void GlobalsClass::setTarget(Target::Kind target) {
 }
 
 const __FlashStringHelper* GlobalsClass::getTargetString(Target::Kind target) const {
-  switch (target) {
-    case Target::Kind::NOTHING:
-      return F("nothing");
-    case Target::Kind::MODEL_I:
-      return F("Model I");
-    case Target::Kind::MODEL_I_WITH_EI:
-      return F("Model I + EI");
-    case Target::Kind::EI_ALONE:
-      return F("EI alone");
-    case Target::Kind::PASS_THROUGH:
-      return F("EI outward");
-    default:
-      return F("not set");
-  }
+  const uint8_t row = (uint8_t)target < (uint8_t)Target::Kind::COUNT ? (uint8_t)target : 0;
+  return (const __FlashStringHelper*)TARGET_NAMES[row];
 }
 
 const __FlashStringHelper* GlobalsClass::getTargetString() const {

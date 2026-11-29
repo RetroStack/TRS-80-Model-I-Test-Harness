@@ -12,13 +12,8 @@
 #include "../../SwapCheck.h"
 #include "../../Texts.h"
 #include "../../globals.h"
+#include "../../memory_map.h"
 #include "./ROMMenu.h"
-
-namespace {
-
-const uint8_t ROM_SOCKETS = 4;  // A, B, C and D
-
-}  // namespace
 
 ROMDetectionConsole::ROMDetectionConsole() : ConsoleScreen() {
   setTitleF(F("ROM Detection"));
@@ -52,8 +47,8 @@ void ROMDetectionConsole::_executeOnce() {
   // The checksum of each of the four ROM sockets, A to D, with the addresses
   // it covers: "ROM A 0000-0FFF: 0xAE5D". A line appears when its checksum is
   // there.
-  uint16_t checksums[ROM_SOCKETS];
-  for (uint8_t socket = 0; socket < ROM_SOCKETS; socket++) {
+  uint16_t checksums[MemoryMap::ROM_SOCKETS];
+  for (uint8_t socket = 0; socket < MemoryMap::ROM_SOCKETS; socket++) {
     setProgressValue((uint8_t)(10 + 20 * socket));
     const uint16_t start = Globals.rom.getROMStartAddress(socket);
     setInk(*this, Ink::TEXT);

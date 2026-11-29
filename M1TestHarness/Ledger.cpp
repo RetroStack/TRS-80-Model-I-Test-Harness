@@ -60,40 +60,34 @@ void read(Reader& reader) {
              Globals.getAreasRecorded(), hasResult);
 }
 
+// Tables, not switches: a switch that only returns addresses becomes a
+// table of its own, in RAM (Texts.cpp). By PartState; NOT_REACHED, and
+// anything beyond, is "OUT OF REACH".
+const char STATE_NAMES[(uint8_t)Diagnosis::PartState::COUNT][14] PROGMEM = {
+    "SUSPECT",     "UNDECIDED",    "NOT TESTED", "PARTLY TESTED",
+    "TESTED GOOD", "SEEN WORKING", "BY EYE",     "OUT OF REACH",
+};
+static_assert((uint8_t)Diagnosis::PartState::NOT_REACHED == 7,
+              "STATE_NAMES is in the order of Diagnosis::PartState");
+
+// By Diagnosis::Test; NONE, and anything beyond, is "none".
+const uint8_t TEST_NAME_COUNT = (uint8_t)Diagnosis::Test::NONE + 1;
+const char TEST_NAMES[TEST_NAME_COUNT][14] PROGMEM = {
+    "Bus Check", "HW Detection", "ROM Detection", "EI Check", "none",
+};
+static_assert((uint8_t)Diagnosis::Test::EI_CHECK == 3,
+              "TEST_NAMES is in the order of Diagnosis::Test");
+
 const __FlashStringHelper* stateName(Diagnosis::PartState state) {
-  switch (state) {
-    case Diagnosis::PartState::SUSPECT:
-      return F("SUSPECT");
-    case Diagnosis::PartState::UNDECIDED:
-      return F("UNDECIDED");
-    case Diagnosis::PartState::NOT_TESTED:
-      return F("NOT TESTED");
-    case Diagnosis::PartState::PARTLY_TESTED:
-      return F("PARTLY TESTED");
-    case Diagnosis::PartState::TESTED_GOOD:
-      return F("TESTED GOOD");
-    case Diagnosis::PartState::SEEN_WORKING:
-      return F("SEEN WORKING");
-    case Diagnosis::PartState::BY_EYE:
-      return F("BY EYE");
-    default:
-      return F("OUT OF REACH");
-  }
+  const uint8_t row = (uint8_t)state < (uint8_t)Diagnosis::PartState::COUNT
+                          ? (uint8_t)state
+                          : (uint8_t)Diagnosis::PartState::NOT_REACHED;
+  return (const __FlashStringHelper*)STATE_NAMES[row];
 }
 
 const __FlashStringHelper* testName(Diagnosis::Test test) {
-  switch (test) {
-    case Diagnosis::Test::BUS_CHECK:
-      return F("Bus Check");
-    case Diagnosis::Test::HW_DETECTION:
-      return F("HW Detection");
-    case Diagnosis::Test::ROM_DETECTION:
-      return F("ROM Detection");
-    case Diagnosis::Test::EI_CHECK:
-      return F("EI Check");
-    default:
-      return F("none");
-  }
+  const uint8_t row = (uint8_t)test < TEST_NAME_COUNT ? (uint8_t)test : TEST_NAME_COUNT - 1;
+  return (const __FlashStringHelper*)TEST_NAMES[row];
 }
 
 // (Comparisons, here and below, and no switch: see SwapCheck::areaOfTest.)

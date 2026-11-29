@@ -244,6 +244,10 @@ void test_the_four_fixed_patterns() {
   // The data bus takes the low byte.
   TEST_ASSERT_EQUAL_HEX8(0x55, (uint8_t)SignalRules::staticPatternValue(BusPattern::X55));
   TEST_ASSERT_EQUAL_HEX8(0xAA, (uint8_t)SignalRules::staticPatternValue(BusPattern::XAA));
+  // A bus that floats or counts has no fixed value.
+  TEST_ASSERT_EQUAL_HEX16(0x0000, SignalRules::staticPatternValue(BusPattern::FLOATING));
+  TEST_ASSERT_EQUAL_HEX16(0x0000, SignalRules::staticPatternValue(BusPattern::COUNT_UP));
+  TEST_ASSERT_EQUAL_HEX16(0x0000, SignalRules::staticPatternValue((BusPattern)200));
   // Only those four are fixed.
   TEST_ASSERT_FALSE(SignalRules::isStaticPattern(BusPattern::FLOATING));
   TEST_ASSERT_TRUE(SignalRules::isStaticPattern(BusPattern::X00));

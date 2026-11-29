@@ -91,23 +91,20 @@ const __FlashStringHelper* siggenDriveString(LineDrive drive) {
   }
 }
 
+// By count period (SignalRules::countPeriodMs). A table, not a switch: a
+// switch that only returns addresses becomes a table of its own, in RAM
+// (Texts.cpp).
+const char COUNT_PERIOD_NAMES[SignalRules::COUNT_PERIOD_COUNT][4] PROGMEM = {
+    "1s", "5s", "10s", "30s", "60s",
+};
+
 // The count period of a bus, "Off" unless the bus counts.
 const __FlashStringHelper* siggenDurationString(BusPattern pattern, uint8_t index) {
   if (pattern != BusPattern::COUNT_UP) {
     return F("Off");
   }
-  switch (index) {
-    case 1:
-      return F("5s");
-    case 2:
-      return F("10s");
-    case 3:
-      return F("30s");
-    case 4:
-      return F("60s");
-    default:
-      return F("1s");
-  }
+  const uint8_t row = index < SignalRules::COUNT_PERIOD_COUNT ? index : 0;
+  return (const __FlashStringHelper*)COUNT_PERIOD_NAMES[row];
 }
 
 }  // namespace
