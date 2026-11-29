@@ -84,8 +84,8 @@ Refresh "On" means the Timer 2 interrupt in the sketch runs while the bus is hel
 pins directly and the song player are the documented exceptions to `BusScope`
 (constraints, section 5).
 
-A takeover is not known to have worked. The RAM suites, ROM detection and hardware
-detection check it against the ROM (`BusCanary.h`, described in
+A takeover is not known to have worked. The RAM suites (DRAM, VRAM, EI RAM), ROM
+detection, hardware detection and EI Check check it against the ROM (`BusCanary.h`, described in
 [bus-acquisition.md](bus-acquisition.md#what-is-built)); the bus check listens for a
 running machine before it starts (`Presence.h`).
 

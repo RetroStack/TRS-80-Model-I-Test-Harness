@@ -10,7 +10,7 @@ Prerequisite reading: [../constraints.md](../constraints.md), sections 1, 2 and 
 ## The idea
 
 Since 1.1.0 every takeover goes through one guard, `BusScope` (`BusScope.h`), which is the
-only caller of `Model1.activateTestSignal()`: twelve screens use it. Two places assert
+only caller of `Model1.activateTestSignal()`: every screen that takes the bus uses it. Two places assert
 `TEST*` raw with `Model1LowLevel::writeTEST(LOW)` instead, without the library's refresh
 arming, because they work on the pins themselves: the bus check and the signal generator.
 One screen, the video mirror, re-acquires about twice a second for as long as it is open
@@ -19,7 +19,7 @@ the acquisitions, and on leaving it logs how many there were.
 
 Each acquisition is an independent roll of the dice described in
 [constraints.md section 1](../constraints.md#1-the-test-bus-takeover-flaw). The guard knows
-that `TEST*` was free and that the request was made. Four tests go further and check the
+that `TEST*` was free and that the request was made. Six tests go further and check the
 takeover against the ROM (see "What is built" below). Nothing yet tracks how many
 acquisitions a run performs or records how far its result can be trusted.
 
@@ -46,6 +46,9 @@ guaranteed to be interrupted. Collapsing that to one acquisition per contiguous 
 a run from "cannot complete" to "usually completes".
 
 ## Scoped acquisition
+
+**To build.** `BusScope.h` is the guard as it is: acquire, release, no nesting, no purpose,
+no `valid()`. What follows is what it would grow into.
 
 Wrap the library call rather than replacing it. `Model1::activateTestSignal()` already warns
 and no-ops when `TEST*` is asserted, so a reference-counting wrapper composes cleanly:
@@ -135,8 +138,8 @@ healthy". Route that to `INCONCLUSIVE` rather than silently retrying into a `PAS
 A first slice of the canary, without retries and without the liveness check
 (`BusCanary.h`, `busCanaryAgrees()`):
 
-- The DRAM and VRAM tests ask it after taking the bus and again when their passes are done;
-  ROM detection and hardware detection ask it once. The other takeovers - viewers, mirror,
+- The DRAM, VRAM and EI RAM tests ask it after taking the bus and again when their passes
+  are done; ROM detection, hardware detection and EI Check ask it once. The other takeovers - viewers, mirror,
   menus - do not.
 - It reads `0x0000`-`0x00FF` twice and compares a CRC-16 of the bytes, not their sum: a sum
   is the same when two bytes change places or when a data line reads inverted in every byte.

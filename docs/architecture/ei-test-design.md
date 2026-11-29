@@ -4,7 +4,7 @@
 [../reference/expansion-interface.md](../reference/expansion-interface.md), which describes
 boards that have never been powered on. Nothing here has been observed working.
 
-Prerequisites: [../constraints.md](../constraints.md) sections 14-18, and
+Prerequisites: [../constraints.md](../constraints.md) sections 14-18, 20, 22 and 23, and
 [bus-acquisition.md](bus-acquisition.md).
 
 ## Read this first: the order matters more than the tests
@@ -101,6 +101,10 @@ Run before any subsystem test.
 
 ## 3. Expansion RAM
 
+**As built (1.2.0):** EI RAM (`EiRamTestSuiteConsole`) runs the suite over the interface's
+banks that answer, with the chips of `DRAMTestSuiteConsole::banks()`; EI Check reads fifteen
+cells of each bank. **Not built in this form:** the two runs below.
+
 Two runs, with the two IC-reference arrays from the hardware reference:
 
 ```cpp
@@ -179,6 +183,13 @@ proves a multi-IC closed loop with nothing plugged in.
 
 ## 5. Real-time clock
 
+**As built (1.2.0):** `EiChecks::checkClock()`. The bit at `37E0` is cleared by a read and set
+again within 30 ms, the same at `37F0`, and the reads of `37E4`, `37E8` and `37EC` keep it;
+`INT*` is counted for one second with only the harness's own pull-up on it - it is never
+driven HIGH (constraints, section 22) - and a count of 38 to 42 passes: the window is cut by
+the harness's own clock. **Not built:** the floppy controller's Force Interrupt of step 1,
+and the fallback.
+
 **The rate cannot be measured by polling 0x37E0** - every read clears the latch being
 measured ([constraints.md section 15](../constraints.md#15-reading-0x37e0-has-a-side-effect)).
 Observe `INT*` directly.
@@ -192,11 +203,11 @@ Observe `INT*` directly.
 4. t0 = micros(); count = 0
    while (micros() - t0 < 1000000):
        if (readINT() == LOW): read 0x37E0; count++      // clear, re-arm
-5. Model1LowLevel::configWriteINT(OUTPUT);
+5. leave INT* an input: it is never driven HIGH (constraints, section 22)
 ```
 
-**Expect 40 plus or minus 1.** A 4 MHz crystal divided by 100,000 is accurate to about
-0.01%, so a tight window is justified.
+**Expect 40.** A 4 MHz crystal divided by 100,000 is accurate to about 0.01%; the window
+of 38 to 42 is the harness's own second, not the crystal's.
 
 The dividers are one chain: the oscillator (`Z19`), the 74LS90 (`Z22`), then the four halves
 of the two 4518s (`Z23`, `Z24`), each clocked by the one before, and at the end the two
@@ -266,4 +277,5 @@ Because the boards are unverified, the report must distinguish three things that
    an assembly error, a missing rail, or a capture defect as a component fault.
 
 Until one of these boards has been powered on and passed, every EI result should carry the
-third caveat.
+third caveat. **As built:** the user guide's Known limitations carries it, once, for every
+result; the screens do not repeat it.

@@ -36,6 +36,15 @@ what the serial tool this firmware replaced could do that it cannot yet.
       [docs/constraints.md](docs/constraints.md) as assertions
       ([docs/simulated-bench.md](docs/simulated-bench.md)), and a tool that compares its
       bus cycles with a logic analyser's capture of the real harness
+- [x] TEST\* release check after the bus check. Once the harness has let go of the
+      line it is read 200 times: LOW every time is a FAIL, both levels - a line nothing
+      pulls up - INCONCLUSIVE.
+- [x] SYS_RES\* and INT_ACK\* idle checks in the control-bus test. INT_ACK\* held LOW
+      while the bus is taken is reported, as inconclusive until it has been seen on a real
+      fault. SYS_RES\* stuck LOW is the reset-button test's finding, which can tell it from
+      a button that is held.
+- [x] Help. Main menu > Help: eight pages on the buttons, start-up, the tests, the parts
+      ledger, the Expansion Interface, the LED, reports and what to do when nothing passes.
 
 ## Unfinished features
 
@@ -52,13 +61,6 @@ Started in the code and not complete. These are to be finished, not removed.
       `HARNESS_EXPERIMENTAL=1` and reports what it finds as inconclusive. Open: confirm on
       a known-good Model I that it finds nothing there, then switch it on for every build
       and let a pair be a FAIL.
-- [x] **TEST\* release check** after the bus check. Once the harness has let go of the
-      line it is read 200 times: LOW every time is a FAIL, both levels - a line nothing
-      pulls up - INCONCLUSIVE.
-- [x] **SYS_RES\* and INT_ACK\* idle checks** in the control-bus test. INT_ACK\* held LOW
-      while the bus is taken is reported, as inconclusive until it has been seen on a real
-      fault. SYS_RES\* stuck LOW is the reset-button test's finding, which can tell it from
-      a button that is held.
 - [ ] **Board revision.** The revision is selected by hand. The RAM suites use it: a Japanese
       board (TEC) gets its own IC names and has all eight bits of video RAM tested. HW
       Detection says which revisions fit what it sees - pin 39, what the board holds under
@@ -66,6 +68,11 @@ Started in the code and not complete. These are to be finished, not removed.
       nothing. A stock Rev G and a Rev A are singled out; Rev D and E look the same from the
       connector. Open: a parts table for the boards other than Rev G (Diagnosis names
       parts on Rev G only), and the Japanese boards, of which there is no model.
+- [ ] **Target and an interface's outward connector with the Model I off.** Target tells the
+      outward connector (`J3`) only while the Model I behind it runs: `RD*` moves and `RAS*`
+      does not (`Target.h`). With that Model I off it hears nothing, asks, and the bus check
+      drives against the interface's buffers (user guide, Target). Open: a sign that needs
+      no takeover - waits for the measurement under "To check on real hardware".
 - [ ] **Joystick input.** Built behind `HARNESS_ENABLE_JOYSTICK` (config.h), and `setup()`
       enables it there. A screen that steps on a direction steps once per 250 ms while the
       stick is held; a run, a second press and a swap take a button (1.3.0). Never tried with
@@ -78,8 +85,6 @@ Started in the code and not complete. These are to be finished, not removed.
       elsewhere. The SH1106 does not run on the bench - nothing answers on its I2C bus - and
       is taken to need what the SSD1306 does; a device that acknowledges on the bench's I2C
       bus would let it be measured.
-- [x] **Help.** Main menu > Help: eight pages on the buttons, start-up, the tests, the parts
-      ledger, the Expansion Interface, the LED, reports and what to do when nothing passes.
 
 ## Not ported from the serial tool
 
@@ -121,13 +126,20 @@ Designed in `docs/`, with little or no code yet.
 - [ ] Test framework: a registry of tests, one result type, single-test and run-all
       ([docs/architecture/test-framework.md](docs/architecture/test-framework.md))
 - [ ] Bus ownership as a scoped, verified, counted resource
-      ([docs/architecture/bus-acquisition.md](docs/architecture/bus-acquisition.md))
+      ([docs/architecture/bus-acquisition.md](docs/architecture/bus-acquisition.md)). Built:
+      one guard for every takeover (`BusScope`) and a first slice of the takeover check
+      (`BusCanary.h`). Open: nesting, retries, the `SYS_RES*` liveness check, counting
 - [ ] Harness roles, settings kept in EEPROM, multi-unit coordination
-      ([docs/architecture/roles-and-modes.md](docs/architecture/roles-and-modes.md))
+      ([docs/architecture/roles-and-modes.md](docs/architecture/roles-and-modes.md)). Built:
+      the Model I and the Expansion Interface alone as targets, and the outward connector,
+      where nothing takes the bus (`busMustNotBeTaken()`). Open: EEPROM, the TESTMod flag,
+      several units
 - [ ] Expansion Interface tests: floppy controller, printer, RS-232, and the registers
       behind a write to `37E0`-`37FF`
       ([docs/architecture/ei-test-design.md](docs/architecture/ei-test-design.md)). The
-      clock and the RAM banks are built (Exp Interface in the main menu)
+      clock and the RAM banks are built (Exp Interface in the main menu). Open before
+      anything else: the design's step 5, one cell written in both orders of `WR*` and
+      `RAS*` - a write path that does not reach the chips reads "nothing answers" today
 - [ ] SD card: dumps, result files, logging without a PC
 - [ ] Program injection from SD ([docs/spikes/program-injection.md](docs/spikes/program-injection.md))
 - [ ] Whether the TEST\* takeover flaw can be worked around in software
@@ -179,6 +191,11 @@ relied on:
       looks for it, after the bus check has driven every line.
 - [ ] EI Check on a powered interface: the count of 40, `INT*` with the Mega's pull-up, and
       the two banks of RAM.
+- [ ] An interface known to have 32K: that EI Check shows 8000 and C000 answering. "Nothing
+      answers" there would be the write path of the design's step 5, not missing memory.
+- [ ] On an interface's outward connector (`J3`), the interface on and the Model I behind it
+      off: what the address lines and `RD*` read, against a Model I that is switched off.
+      If they differ, Target can ask instead of taking the bus (the item under "Unfinished").
 - [ ] A Rev A board: that it holds `RAS*` and `CAS*` high and `MUX` low under `TEST*`, as
       its netlist says, and what its memory does while the harness drives against that.
 - [ ] One part with a known fault, to see the ledger name it.
@@ -227,3 +244,17 @@ are not lost.
       right (`MenuScreen.cpp`): a held stick opens a screen, then reaches it as a press, and
       toggles a setting row once per pass. The sketch makes runs and second presses take a
       button (`pressIsDeliberate()`, 1.3.0).
+- [ ] `Model1::begin()` drives `INT*`, `WAIT*` and `TEST*` push-pull HIGH when idle; they are
+      open-drain lines with pull-ups (docs/constraints.md, section 22). On `INT*` that fights
+      an Expansion Interface that asks. The sketch lets them go after `begin()`. A `TEST*`
+      held LOW after the bus check is fought until a reset.
+- [ ] `Model1::deactivateTestSignal()` returns without letting go when `TEST*` reads HIGH.
+      The sketch releases the pin itself (`BusScope.h`).
+- [ ] `ContentScreen::setAutoForward()` forwards from a screen that may already be deleted:
+      the sketch does not use it (`AutoForward.h`).
+- [ ] `Display_ST7796.h` deletes an `Adafruit_ST7796S` through a pointer to a class without a
+      virtual destructor (a warning in every build).
+- [ ] `asmWait()` loads its argument into an 8-bit register: above 255 it waits `wait & 0xFF`
+      (docs/constraints.md, section 17).
+- [ ] `docs/PinMapping.md` describes a Z80 mapping the code does not have
+      (docs/constraints.md, section 8).
