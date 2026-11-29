@@ -43,6 +43,7 @@ class TargetConsole : public ConsoleScreen {
  private:
   struct Io;  // the bus through the library; defined in the .cpp
 
+  void _printPrompt();
   void _printChoice(bool proposed);
 
   bool _launchedFromMenu;

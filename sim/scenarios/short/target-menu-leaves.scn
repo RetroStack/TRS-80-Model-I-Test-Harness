@@ -1,0 +1,33 @@
+name    A Rev G with Target set by hand to Model I + EI: Target opened from the menu, MENU leaves it
+
+# Target opened from the main menu proposes afresh. Before 1.3.0 MENU, like
+# every button but UP and DOWN, took the fresh proposal: a target set by
+# hand - here Model I + EI, as the guide advises for an interface whose
+# clock does not run - was set back, and with it what the tests had
+# recorded for the parts ledger was forgotten. MENU now goes back with the
+# target as it was.
+
+target  model-i revg
+
+expect  "Target: RESULT proposed=Model I" 30000
+press   DOWN
+press   SELECT
+expect  "Config: target not set -> Model I + EI" 5000
+wait    "Opening screen 'Main Menu'" 120000
+
+select  "Target"
+expect  "Target: START from=menu" 5000
+expect  "Target: RESULT proposed=Model I" 30000
+press   MENU
+expect  "Target: MENU, the target stays Model I + EI" 5000
+refuse  "Config: target Model I + EI -> "
+wait    "Opening screen 'Main Menu'" 5000
+select  "About"
+wait    "Opening screen 'About'" 5000
+press   RIGHT
+expect  "Report: target=Model I + EI" 20000
+refuse  "Ledger: empty"
+
+rules   clean
+fights  none
+refresh below 2000

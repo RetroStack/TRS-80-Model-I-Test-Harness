@@ -10,6 +10,8 @@
 #include "../../ControlLines.h"
 #include "../../CountOf.h"
 #include "../../EdgePin39.h"
+#include "../../Ledger.h"
+#include "../../Paging.h"
 #include "../../Presence.h"
 #include "../../ScreenFactory.h"
 #include "../../StatusLed.h"
@@ -71,8 +73,15 @@ TargetConsole::TargetConsole(bool launchedFromMenu)
       _ready(false),
       _choice(Target::Kind::NOTHING) {
   setTitleF(F("Target"));
-  const __FlashStringHelper* buttons[] = {F("UP/DN:Change"), F("SEL:OK")};
-  setButtonItemsF(buttons, countOf(buttons));
+  // From the main menu MENU goes back, the setting as it was; at boot every
+  // button but UP and DOWN takes the proposal.
+  if (_launchedFromMenu) {
+    const __FlashStringHelper* buttons[] = {Hint::back(), F("UP/DN:Change"), F("SEL:OK")};
+    setButtonItemsF(buttons, countOf(buttons));
+  } else {
+    const __FlashStringHelper* buttons[] = {F("UP/DN:Change"), F("SEL:OK")};
+    setButtonItemsF(buttons, countOf(buttons));
+  }
 }
 
 void TargetConsole::loop() {
@@ -161,9 +170,13 @@ void TargetConsole::_ask() {
   _choice = Target::propose(signs, memory);
   Globals.logger.infoF(F("Target: RESULT proposed=%S"), Globals.getTargetString(_choice));
   println();
+  if (_launchedFromMenu) {
+    setInk(*this, Ink::TEXT);
+    print(F("SET: "));
+    println(Globals.getTargetString());
+  }
   _printChoice(true);
-  setInk(*this, Ink::TEXT);
-  printWrapped(*this, F("UP, DOWN: something else. Any other button: this is it."));
+  _printPrompt();
 
   if (Target::needsConfirmation(_choice)) {
     StatusLed::attention();  // it waits for the operator
@@ -173,6 +186,22 @@ void TargetConsole::_ask() {
   if (!_launchedFromMenu) {
     announceAutoForward(*this);
     _autoForward.arm(millis(), BOOT_AUTO_FORWARD_MS);
+  }
+}
+
+// What the buttons do. Opened from the main menu MENU leaves the setting as
+// it is; another target than the one set forgets what the tests recorded.
+void TargetConsole::_printPrompt() {
+  setInk(*this, Ink::TEXT);
+  if (!_launchedFromMenu) {
+    printWrapped(*this, F("UP, DOWN: something else. Any other button: this is it."));
+    return;
+  }
+  printWrapped(*this, F("UP, DOWN: something else. MENU: leave it as it is. Any other button: "
+                        "this is it."));
+  if (Ledger::hasAnything()) {
+    setInk(*this, Ink::WARN);
+    printWrapped(*this, F("Another target than the one set forgets the parts ledger."));
   }
 }
 
@@ -196,8 +225,22 @@ Screen* TargetConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t of
         (action & DOWN_ANY) ? (uint8_t)((at + 1) % count) : (uint8_t)((at + count - 1) % count);
     _choice = (Target::Kind)(first + next);
     _autoForward.cancel();  // the operator is choosing
-    _printChoice(false);
+    if (isSmallDisplay()) {
+      // A page of its own: appended, the choices would push the prompt off
+      // a panel of six lines.
+      Paging::newPage(*this);
+      _printChoice(false);
+      _printPrompt();
+    } else {
+      _printChoice(false);
+    }
     return nullptr;
+  }
+  if (_launchedFromMenu && (action & BUTTON_MENU)) {
+    // Back, the target as it was: a look at what is on the cable does not
+    // forget what the tests recorded.
+    Globals.logger.infoF(F("Target: MENU, the target stays %S"), Globals.getTargetString());
+    return makeScreen<MainMenu>();
   }
   if (action & BUTTON_ANY) {
     // Where the bus must not be taken, the bus check is not the next step.

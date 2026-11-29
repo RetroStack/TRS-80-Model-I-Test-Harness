@@ -160,7 +160,8 @@ line is held, it asks one thing more, which writes: whether memory answers at `8
 | nothing | No sign at all |
 | EI outward? | `RD*` moves and `RAS*` never does: the cable is on the outward connector of an Expansion Interface, whose own buffers drive the bus there - or on a Model I whose `RAS*` does not reach the cable. It waits for a button, and **nothing takes the bus while this is the target** - but for Target itself once `RAS*` moves: then the cable has been moved, and it asks again |
 
-UP and DOWN change the proposal; any other button takes it. Nothing is closed to you because
+UP and DOWN change the proposal; any other button takes it. Opened from the main menu, it
+shows what is set as well, and MENU goes back with that left as it is. Nothing is closed to you because
 of what is set here, with the one exception above. Setting another target forgets what the
 tests recorded for the parts ledger, and the results beside the menu rows: it is another
 machine.
