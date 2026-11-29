@@ -2,6 +2,42 @@
 
 #include <Model1LowLevel.h>
 
+// The library's pin map (port_config.h) as docs/constraints.md, section 8, and
+// sim/PinMap.h have it. A library that moves a pin, or whose OFF mask is not
+// the complement of its ON mask, fails to build here instead of driving the
+// wrong line: commit 3249842, also called 1.4.0, has PIN_WR_OFF = 0b00000001,
+// so WR* is never asserted and OUT* is pulled low instead. A library update
+// that moves a pin on purpose changes these lines, section 8 and the pin
+// table of the simulated bench together.
+#define CONTROL_LINES_TEXT_(x) #x
+#define CONTROL_LINES_PORT_(x) CONTROL_LINES_TEXT_(x)[0]
+#define CONTROL_LINES_ASSERT_PIN_(name, port, bit)                                     \
+  static_assert(CONTROL_LINES_PORT_(PIN_##name##_PORT) == port &&                      \
+                    PIN_##name##_ON == (uint8_t)(1u << bit) &&                         \
+                    PIN_##name##_OFF == (uint8_t)~(1u << bit),                         \
+                "the library's pin map: " #name " is not on port " #port ", bit " #bit \
+                ", with OFF the complement of ON")
+CONTROL_LINES_ASSERT_PIN_(RAS, 'E', 4);
+CONTROL_LINES_ASSERT_PIN_(CAS, 'E', 5);
+CONTROL_LINES_ASSERT_PIN_(MUX, 'H', 1);
+CONTROL_LINES_ASSERT_PIN_(RD, 'D', 2);
+CONTROL_LINES_ASSERT_PIN_(WR, 'J', 0);
+CONTROL_LINES_ASSERT_PIN_(IN, 'D', 3);
+CONTROL_LINES_ASSERT_PIN_(OUT, 'J', 1);
+CONTROL_LINES_ASSERT_PIN_(INT, 'L', 1);
+CONTROL_LINES_ASSERT_PIN_(TEST, 'L', 2);
+CONTROL_LINES_ASSERT_PIN_(WAIT, 'L', 3);
+CONTROL_LINES_ASSERT_PIN_(SYS_RES, 'L', 4);
+CONTROL_LINES_ASSERT_PIN_(INT_ACK, 'L', 5);
+static_assert(CONTROL_LINES_PORT_(BUS_ADDR_LOW_PORT) == 'A' &&
+                  CONTROL_LINES_PORT_(BUS_ADDR_HIGH_PORT) == 'C' &&
+                  CONTROL_LINES_PORT_(BUS_DATA_PORT) == 'F',
+              "the library's pin map: the address bus is not on ports A and C, or the data bus "
+              "not on port F");
+#undef CONTROL_LINES_ASSERT_PIN_
+#undef CONTROL_LINES_PORT_
+#undef CONTROL_LINES_TEXT_
+
 namespace {
 
 // One row for each ControlLine, in its order. The longest names, "SYS_RES*"
