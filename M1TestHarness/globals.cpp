@@ -397,6 +397,10 @@ const char OUTCOME_MARKS[3][5] PROGMEM = {"PASS", "FAIL", "INC."};
 
 }  // namespace
 
+bool GlobalsClass::hasLastOutcome(TestArea area) const {
+  return _lastOutcome[(uint8_t)area] != 0;
+}
+
 const __FlashStringHelper* GlobalsClass::getLastOutcomeMark(TestArea area) const {
   const uint8_t stored = _lastOutcome[(uint8_t)area];
   if (stored == 0) {

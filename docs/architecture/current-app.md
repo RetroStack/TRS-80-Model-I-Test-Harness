@@ -11,7 +11,8 @@ One screen is open at a time. A screen is an object of a class derived from the 
 `ConsoleScreen` (scrolling text), `MenuScreen` (a list) or `ContentScreen` (draws for
 itself). It is created with `makeScreen<T>()`, handed to the library, and deleted by the
 library when the next one replaces it. Nothing of a screen survives it: what has to outlive
-a screen is in `Globals`.
+a screen is in `Globals`, with three exceptions kept next to the code that uses them (see
+"Where state lives").
 
 ```text
 setup()  ->  logo  ->  WelcomeConsole  ->  DiagnosticConsole  ->  HardwareDetectionConsole  ->  MainMenu
@@ -102,6 +103,11 @@ swap that is being judged (`SwapCheck::Swap`): its two parts and what had run an
 before it. Entering a swap forgets the evidence and keeps that; a change of target or of
 board revision, and LEFT, forget the swap as well.
 Nothing is written to EEPROM: a power cycle of the harness starts from the defaults.
+
+Three things outlive screens outside `Globals`, each private to the file that uses it: what
+the start of the ROM read at the last takeover (`busCanaryKnown`, `globals.cpp`; forgotten
+with the evidence and on a swap), and whether the Signal Generator has shown its refresh
+notice and its power-cycle notice (`SignalGenerator.cpp`; once per power-up).
 
 One setting stops the bus being taken at all: with the target "EI outward", `BusScope`
 refuses, and so do the two paths that work on the pins directly.

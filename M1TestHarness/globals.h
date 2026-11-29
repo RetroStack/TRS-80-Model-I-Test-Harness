@@ -110,6 +110,8 @@ class GlobalsClass {
   // INCONCLUSIVE - four characters are what a row has left - or null when
   // there is no result.
   const __FlashStringHelper* getLastOutcomeMark(TestArea area) const;
+  // Whether the area has a result from its last run.
+  bool hasLastOutcome(TestArea area) const;
   // The same for two tests behind one menu row (combineKept()).
   const __FlashStringHelper* getLastOutcomeMark(TestArea area, TestArea other) const;
   // The same in full, for the log: "PASS", "FAIL", "INCONCLUSIVE", or "none".

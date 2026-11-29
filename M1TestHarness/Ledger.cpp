@@ -40,7 +40,7 @@ static_assert(DictionaryRevG::CLASS_COUNT <= Diagnosis::MAX_CLASSES &&
 
 // Whether a test area has a result from its last run.
 bool hasResult(TestArea area) {
-  return Globals.getLastOutcomeMark(area) != nullptr;
+  return Globals.hasLastOutcome(area);
 }
 
 }  // namespace

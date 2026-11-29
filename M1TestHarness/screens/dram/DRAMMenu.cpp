@@ -13,7 +13,6 @@
 #include "./DRAMTestSuiteConsole.h"
 
 // Static buffer for dynamic string formatting
-char DRAMMenu::_configBuffer[16];
 
 DRAMMenu::DRAMMenu() : MenuScreen() {
   setMenuFooter(*this);

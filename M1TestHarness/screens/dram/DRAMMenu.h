@@ -24,7 +24,10 @@ class DRAMMenu : public MenuScreen {
 
  private:
   void _toggleDRAMSize();
-  static char _configBuffer[16];  // Static buffer for dynamic string formatting
+  // The size row's value, "48KB" or, for a detected size that is not a
+  // standard one, "47KB*": room for "65535KB*". A member, not static: it
+  // lives while the menu does, on the heap, and not for good in static RAM.
+  char _configBuffer[9];
 
   // The menu's items, in the order they are shown.
   enum Item : int8_t {

@@ -396,7 +396,7 @@ void DiagnosisConsole::_executeOnce() {
   // A test the ledger asks for that has run and decided nothing - ROM
   // Detection on ROMs it does not know - is passed over for the suites.
   if (page.runAgain == SwapCheck::NO_AREA && _next != SwapCheck::NO_AREA &&
-      Globals.getLastOutcomeMark((TestArea)_next) != nullptr) {
+      Globals.hasLastOutcome((TestArea)_next)) {
     _next = SwapCheck::NO_AREA;
   }
   if (_next == SwapCheck::NO_AREA && page.hasTable) {
@@ -405,12 +405,11 @@ void DiagnosisConsole::_executeOnce() {
     // Both are a Model I's: with an interface alone there is nothing at
     // their addresses. The interface's memory has a suite of its own.
     const bool mainBoard = target != Target::Kind::EI_ALONE;
-    if (mainBoard && Globals.getLastOutcomeMark(TestArea::DRAM) == nullptr) {
+    if (mainBoard && !Globals.hasLastOutcome(TestArea::DRAM)) {
       _next = (uint8_t)TestArea::DRAM;
-    } else if (mainBoard && Globals.getLastOutcomeMark(TestArea::VRAM) == nullptr) {
+    } else if (mainBoard && !Globals.hasLastOutcome(TestArea::VRAM)) {
       _next = (uint8_t)TestArea::VRAM;
-    } else if (Target::hasExpansionInterface(target) &&
-               Globals.getLastOutcomeMark(TestArea::EI_RAM) == nullptr) {
+    } else if (Target::hasExpansionInterface(target) && !Globals.hasLastOutcome(TestArea::EI_RAM)) {
       _next = (uint8_t)TestArea::EI_RAM;
     }
     println();
