@@ -71,3 +71,12 @@ Screen* AdvancedMenu::_getSelectedMenuItemScreen(int index) {
       return nullptr;
   }
 }
+
+// "LOW" beside Signal Gen while it holds TEST* LOW: the Model I's CPU is off
+// its bus and DRAM is not refreshed, here and in the oscilloscope too.
+const __FlashStringHelper* AdvancedMenu::_getMenuItemConfigValueF(uint8_t index) {
+  if (index == ITEM_SIGNAL_GENERATOR && AdvancedSignals.isTestSignalActive()) {
+    return F("LOW");
+  }
+  return nullptr;
+}

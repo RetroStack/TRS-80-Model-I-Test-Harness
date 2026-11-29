@@ -6,6 +6,7 @@
 #include "../../BusScope.h"
 #include "../../ControlLines.h"
 #include "../../CountOf.h"
+#include "../../StatusLed.h"
 #include "../../globals.h"
 
 using SignalRules::BusPattern;
@@ -156,6 +157,7 @@ void AdvancedSignalController::end() {
     // Restart Model1 to allow it to control signals again (never begin(2):
     // see exitLowLevelMode()).
     exitLowLevelMode();
+    StatusLed::off();  // the bus is the Z80's again
 
     Globals.logger.infoF(F("SigGen: stopped, all lines released to the library"));
   }
@@ -241,6 +243,7 @@ LineDrive AdvancedSignalController::lineDrive(GeneratorLine line) const {
 void AdvancedSignalController::setTestSignalActive(bool active) {
   if (!active) {
     _releaseBus();
+    StatusLed::off();
     Globals.logger.infoF(F("SigGen: TEST* = HIGH, bus released, all lines float"));
     return;
   }
@@ -265,6 +268,7 @@ void AdvancedSignalController::setTestSignalActive(bool active) {
   _testSignalActive = true;
   Model1LowLevel::writeTEST(LOW);
   _configureSignalDirections();
+  StatusLed::working();  // the harness holds the bus, without DRAM refresh
   Globals.logger.infoF(F("SigGen: TEST* = LOW, bus taken"));
 }
 

@@ -15,7 +15,11 @@
 //
 // Two screens use the LED differently while they are open: the keyboard
 // tester shows key activity with it (KeyboardTester.cpp), and the shield
-// test shows the LED itself, every colour in turn (showTestColor()).
+// test shows the LED itself, every colour in turn (showTestColor()). And
+// under Advanced it follows TEST* rather than a screen: blue for as long as
+// the Signal Generator holds the bus - through the Advanced menu and the
+// oscilloscope too, with DRAM not refreshed - and off when it lets go
+// (AdvancedSignalController.cpp).
 //
 // Only the LEDColor overload of setLEDColor() is used: the overload that
 // takes channel values can reprogram the DRAM refresh timer

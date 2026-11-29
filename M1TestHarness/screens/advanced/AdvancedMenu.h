@@ -20,6 +20,7 @@ class AdvancedMenu : public MenuScreen {
 
  protected:
   Screen* _getSelectedMenuItemScreen(int index) override;
+  const __FlashStringHelper* _getMenuItemConfigValueF(uint8_t index) override;
 
  private:
   // The menu's items, in the order they are shown.

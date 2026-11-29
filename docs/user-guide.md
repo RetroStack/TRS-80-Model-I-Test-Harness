@@ -561,6 +561,8 @@ Opening this menu hands the bus pins to these two tools; leaving it gives them b
 - **Signal Gen** - sets bus lines by hand: each control line floating, LOW or HIGH, and a
   fixed or counting pattern on the address and data bus. **This drives the Model I's bus
   directly.** With the test signal on, the CPU is off the bus and DRAM is not refreshed.
+  It stays on when you go back to the Advanced menu or the oscilloscope: the LED is blue
+  and the Signal Gen row says `LOW` for as long as it is, and leaving Advanced lets it go.
   It asks you to press again before a combination that makes two outputs drive against each
   other or that asserts a write strobe. Two address ranges are kept off the bus: the floppy
   controller's registers while `WR*` is asserted, and the keyboard's addresses
