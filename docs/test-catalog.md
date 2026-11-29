@@ -204,7 +204,8 @@ slice of the Expansion Interface tests. These came up on the way and were not bu
 ranked by what they would give someone repairing a machine. Three of the list as it first
 stood were built in 1.2.1 and are no longer on it: swap and confirm, the capture of the
 harness's own bus cycles compared with the bench's, and a second sign of an Expansion
-Interface for Target.
+Interface for Target. 1.3.0 built one of the smaller ones: `INT*` held low is a failure in the
+ledger where Target says "Model I", without an interface.
 
 | # | Idea | What it gives | Needs | Effort |
 | --- | --- | --- | --- | --- |
@@ -234,9 +235,6 @@ Smaller ones, each an extension of something that is there:
   each table is about 7 KB of flash and would better be a build option.
 - **The interface's crystal** is listed as out of reach while its clock demonstrably runs
   at 40 Hz: it is not a part of the model. A fourth kind of evidence would say so.
-- **`INT*` held low on a Model I without an interface** is never recorded as a failure,
-  because the bus check cannot tell it from an interface asking. With Target saying "no
-  interface" it could.
 - **After a swap that went with the chip** the ledger still lists the other parts on the
   chip's line as suspects - in the DRAM example the ROMs and the data buffer. The swap
   has cleared them, and the tables cannot say so.

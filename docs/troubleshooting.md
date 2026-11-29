@@ -47,7 +47,7 @@ Two questions come before any of the tables:
 | "Again?" on a row of the menu, "Bus: A12 was found held, press again to drive it" in the log | Bus Check found that line held; the screen behind the row would drive it for as long as it runs | Find the short first. A second press within three seconds opens the screen anyway |
 | Several lines stuck | With no activity seen: the machine is off or the connector is loose. Otherwise the connector or cable for those lines | Reseat the connector. Compare which lines are stuck with their position on the connector |
 | One line stuck | That line: its bus buffer on the main board, or its trace | The results name the line |
-| `INT*` LOW, INCONCLUSIVE | Normal with an Expansion Interface attached: it holds the line until its clock interrupt is acknowledged. Without one it is a fault | Nothing, with an Expansion Interface |
+| `INT*` LOW, INCONCLUSIVE | Normal with an Expansion Interface attached: it holds the line until its clock interrupt is acknowledged. Without one it is a fault, and with Target "Model I" Diagnosis counts it | Nothing, with an Expansion Interface. Without one, Diagnosis names what can hold the line |
 | Reset Button Test INCONCLUSIVE | RESET was not pressed within five seconds | Run Bus Check from the main menu and press RESET when asked |
 | "SYS_RES* stayed LOW" | RESET is held down, or its switch or line is stuck | Release the button; if it is not pressed, look at the switch |
 | TEST* Release FAIL | `TEST*` did not return HIGH after the harness let go of it. The Model I's CPU stays off the bus | The check ends at the main menu. Power-cycle the Model I and look for what holds the line |

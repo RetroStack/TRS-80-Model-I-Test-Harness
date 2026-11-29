@@ -785,7 +785,10 @@ void DiagnosticConsole::_logBusResults(const Results& results) {
         "Diag: RAS*, CAS* HIGH and MUX LOW is what a Rev A holds - set Board Rev if this is one"));
   }
   if (results.control.intLow) {
-    Globals.logger.warnF(F("Diag: INT* reads LOW - normal with an Expansion Interface"));
+    Globals.logger.warnF(F("Diag: INT* reads LOW - %S"),
+                         Globals.getTarget() == Target::Kind::MODEL_I
+                             ? F("held, and Target has no Expansion Interface")
+                             : F("normal with an Expansion Interface"));
   }
   if (results.control.intAckLow) {
     Globals.logger.warnF(F("Diag: INT_ACK* reads LOW while the bus is held - expected HIGH"));
@@ -957,6 +960,17 @@ bool DiagnosticConsole::_detectionFollows() const {
          HeldLines::drivenHeld(Globals.getHeldLines(), false).bus == HeldLines::Bus::NONE;
 }
 
+// What INT* low means here. With an Expansion Interface it asks for its
+// clock's interrupt; Target saying there is none makes it a line held low,
+// which Diagnosis counts (_recordEvidence).
+const __FlashStringHelper* DiagnosticConsole::_intLowText() const {
+  return Globals.getTarget() == Target::Kind::MODEL_I
+             ? F("INT* is LOW and Target says there is no Expansion Interface: held low, and "
+                 "Diagnosis counts it.")
+             : F("INT* is LOW: normal with an Expansion Interface attached. Without one, it is "
+                 "held low.");
+}
+
 // What the run found, line by line, for the diagnosis.
 void DiagnosticConsole::_recordEvidence(const Results& results) {
   Probes::Findings findings;
@@ -972,9 +986,11 @@ void DiagnosticConsole::_recordEvidence(const Results& results) {
                                          results.control.intAckLow,
                                          false,
                                          _plan.judgeIntAck};
-  // INT* low is not held against the machine: an Expansion Interface that
-  // asks reads the same, and this screen cannot tell which it is.
-  ProbeEvidence::ofBusCheck(found, false, findings);
+  // INT* low is held against the machine only where Target says there is
+  // no Expansion Interface: an interface that asks reads the same. The
+  // Rev G table, the one for a Model I alone, has a class for it (J4). A
+  // target not set stays as before: it may be either.
+  ProbeEvidence::ofBusCheck(found, Globals.getTarget() == Target::Kind::MODEL_I, findings);
   // SYS_RES* low from the start, with no press seen, is a line held low.
   if (results.resetRun) {
     ProbeEvidence::ofSysRes(results.reset.outcome == TestOutcome::FAIL && !results.reset.pressSeen,
@@ -1279,7 +1295,7 @@ void DiagnosticConsole::_printResults(const Results& results) {
     // Not part of the failure, but worth knowing next to it.
     setInk(*this, Ink::WARN);
     if (results.control.intLow) {
-      printWrapped(*this, F("INT* is LOW (normal with an Expansion Interface)"), 2);
+      printWrapped(*this, _intLowText(), 2);
     }
     if (results.control.intAckLow) {
       printWrapped(*this, F("INT_ACK* is LOW (expected HIGH)"), 2);
@@ -1289,9 +1305,7 @@ void DiagnosticConsole::_printResults(const Results& results) {
       setInk(*this, Ink::WARN);
       println(F("  INCONCLUSIVE (INT* is LOW)"));
       setInk(*this, Ink::TEXT);
-      printWrapped(*this,
-                   F("Normal with an Expansion Interface attached. Without one, INT* is held low."),
-                   2);
+      printWrapped(*this, _intLowText(), 2);
     }
     if (results.control.intAckLow) {
       setInk(*this, Ink::WARN);

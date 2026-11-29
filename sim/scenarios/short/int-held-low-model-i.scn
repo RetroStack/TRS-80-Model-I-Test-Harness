@@ -1,0 +1,26 @@
+name    Rev G alone, INT* shorted to ground: the bus check counts it, and the ledger suspects J4
+
+# INT* low is what an Expansion Interface does when it asks, and the bus
+# check alone cannot tell the two apart. Target can: it says Model I here,
+# without an interface. Before 1.3.0 the line was never held against the
+# machine, the table's class for it (J4) stayed open, and Diagnosis named
+# Bus Check as the next test after every run.
+
+target  model-i revg
+fault   net ~{INT} low
+
+expect  "Diag: INT* reads LOW - held, and Target has no Expansion Interface" 60000
+expect  "Ledger: bus check, 68 probes, 1 failed" 10000
+wait    "Opening screen 'Main Menu'" 60000
+select  "Board Rev"
+wait    "Opening screen 'Board Rev'" 5000
+select  "Rev G"
+wait    "Opening screen 'Main Menu'" 5000
+select  "Diagnosis"
+expect  "Ledger: suspect J4" 20000
+wait    "Ledger: END" 5000
+refuse  "Ledger: next Bus Check"
+
+rules   clean
+fights  none but INT* 100us
+refresh below 2000
