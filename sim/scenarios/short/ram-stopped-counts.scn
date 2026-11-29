@@ -1,0 +1,34 @@
+name    Rev G, the output of one DRAM stuck low: the DRAM suite stopped keeps what it counted
+
+# A stopped run has no verdict and leaves no mark. What its passes counted
+# is kept all the same: the chip of every bit with errors in the log, and the
+# bank's bits on the screen, before the line a log is searched for. RIGHT
+# then shows the summary again, without writing the log a second time.
+
+target  model-i revg
+fault   pin Z19 14 low
+
+wait    "Opening screen 'Main Menu'" 90000
+select  "Board Rev"
+wait    "Opening screen 'Board Rev'" 5000
+select  "Rev G"
+wait    "Opening screen 'Main Menu'" 5000
+select  "DRAM"
+wait    "Opening screen 'DRAM'" 5000
+select  "DRAM Tests"
+wait    "Opening screen 'DRAM Tests'" 5000
+press   RIGHT
+expect  "DRAM: START range=4000-7FFF" 10000
+expect  "DRAM: Repeated Write normal errors=" 30000
+hold    MENU 6000
+expect  " stopped errors=" 30000
+expect  "DRAM: Main board bit 3 (Z19) errors=" 10000
+expect  "DRAM: RESULT ABORTED pass=" 5000
+refuse  "DRAM: RESULT FAIL"
+press   RIGHT
+press   MENU
+expect  "Opening screen 'DRAM'" 5000
+
+rules   clean
+fights  none
+refresh below 2000

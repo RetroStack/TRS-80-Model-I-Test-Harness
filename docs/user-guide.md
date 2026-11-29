@@ -445,8 +445,9 @@ has been stopped mid-program and will not go on sensibly.
 1. The first page says what will be tested and which ICs hold which bit. **Nothing is
    written until you press RIGHT.** MENU goes back with the memory untouched.
 2. While it runs, each pass is one line: its name, a dot for each stage, and PASS or FAIL
-   with the number of wrong reads. **Hold MENU to stop**; a stopped run has no verdict.
-3. The summary:
+   with the number of wrong reads. **Hold MENU to stop**; a stopped run has no verdict, and
+   shows and logs what its passes counted until then, chip by chip.
+3. The summary, which RIGHT shows again from the top:
 
 ```text
 === RESULT: FAIL ===

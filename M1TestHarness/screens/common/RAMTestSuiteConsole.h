@@ -121,6 +121,15 @@ class RAMTestSuiteConsole : public ConsoleScreen {
   static void _passLabel(const RamTests::Pass& pass, bool compact, char* out);
   RamTests::Result _runPass(uint8_t index, uint16_t start, uint16_t length);
 
+  // The summary of the last run, from _summary: after it, and again on RIGHT.
+  // `clear`: from the top of a cleared screen.
+  void _printSummary(bool clear);
+  // Each bank's bits and their counts. `everyBitWrong`: in some bank every
+  // tested bit has errors.
+  void _printBanks(bool& everyBitWrong);
+  // "DRAM: Main board bit 3 (Z19) errors=412", for every bit with errors.
+  void _logChips();
+
   // The run in progress, set by _runAndEvaluate().
   void _showFooter(const __FlashStringHelper* hint);
 
@@ -129,7 +138,8 @@ class RAMTestSuiteConsole : public ConsoleScreen {
   // only MENU is left.
   // INTRO until the introduction has asked for RIGHT: a press before it,
   // in the moment before the screen has said what it does, starts nothing.
-  enum class Phase : uint8_t { INTRO, GATE, START_REQUESTED, RUNNING, DONE };
+  // AGAIN_REQUESTED: RIGHT after a run asks for its summary again (loop()).
+  enum class Phase : uint8_t { INTRO, GATE, START_REQUESTED, RUNNING, DONE, AGAIN_REQUESTED };
   Phase _phase;
   bool _stopRequested;  // MENU was held during the run, see Io::step()
 
@@ -139,6 +149,25 @@ class RAMTestSuiteConsole : public ConsoleScreen {
   uint8_t _testedBits;
   uint16_t _rangeStart;
   RamTests::BankTotals _bankTotals;  // wrong bits per bank, over all passes
+
+  // What the summary is printed from; the per-bit counts are _bankTotals.
+  struct Summary {
+    bool valid;    // a run has ended, or been stopped
+    bool stopped;  // by the operator: no verdict
+    bool busTrusted;
+    bool kept;  // by the ledger
+    TestOutcome outcome;
+    const RamBankInfo* banks;  // in flash
+    uint8_t banksTested;
+    uint8_t passesToRun;
+    uint8_t started;  // the passes that had begun
+    uint16_t length;
+    uint32_t totalErrors;
+    RamTests::PassSet failed;  // the passes that found something
+    uint16_t firstAddress;     // the first wrong read of the first of them
+    uint8_t firstExpected;
+    uint8_t firstDiff;
+  } _summary;
 };
 
 #endif  // RAM_TEST_SUITE_CONSOLE_H

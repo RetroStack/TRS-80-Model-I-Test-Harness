@@ -75,6 +75,7 @@ RAMTestSuiteConsole::RAMTestSuiteConsole(const __FlashStringHelper* title,
   _testedBits = 0xFF;
   _rangeStart = 0;
   _bankTotals.clear();
+  _summary.valid = false;
 
   setTitleF(title);
 
@@ -98,6 +99,11 @@ void RAMTestSuiteConsole::_showFooter(const __FlashStringHelper* hint) {
 void RAMTestSuiteConsole::loop() {
   ConsoleScreen::loop();
 
+  if (_phase == Phase::AGAIN_REQUESTED) {
+    _printSummary(true);
+    _phase = Phase::DONE;
+    return;
+  }
   if (_phase != Phase::START_REQUESTED) {
     return;
   }
@@ -114,7 +120,14 @@ void RAMTestSuiteConsole::loop() {
   }
   _runSuite();
   _phase = Phase::DONE;
-  _showFooter(Hint::back());
+  if (_summary.valid) {
+    const __FlashStringHelper* buttons[] = {Hint::back(), F("RT:Again")};
+    setButtonItemsF(buttons, countOf(buttons));
+    _drawFooter();
+    M1Shield.display();
+  } else {
+    _showFooter(Hint::back());
+  }
 }
 
 Screen* RAMTestSuiteConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
@@ -132,6 +145,10 @@ Screen* RAMTestSuiteConsole::actionTaken(ActionTaken action, int8_t offsetX, int
 
   if ((action & RIGHT_ANY) && _phase == Phase::GATE && pressIsDeliberate()) {
     _phase = Phase::START_REQUESTED;  // loop() starts the run
+    return nullptr;
+  }
+  if ((action & RIGHT_ANY) && _phase == Phase::DONE && _summary.valid) {
+    _phase = Phase::AGAIN_REQUESTED;  // loop() prints it, as the run did
     return nullptr;
   }
 
@@ -472,29 +489,40 @@ void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLeng
   bus.release();
   const unsigned long elapsedMs = millis() - startedAt;
 
+  // What the summary is printed from, now and again on RIGHT.
+  uint8_t banksTested = RamTests::bankCount(length);
+  if (banksTested > bankCount) {
+    banksTested = bankCount;
+  }
+  _summary.valid = true;
+  _summary.stopped = _stopRequested;
+  _summary.busTrusted = busTrusted;
+  _summary.kept = true;
+  _summary.outcome = TestOutcome::INCONCLUSIVE;
+  _summary.banks = banks;
+  _summary.banksTested = banksTested;
+  _summary.passesToRun = passesToRun;
+  _summary.started = started;
+  _summary.length = length;
+  _summary.totalErrors = totalErrorsOverall;
+  _summary.failed = failed;
+  _summary.firstAddress = firstFailed.firstAddress;
+  _summary.firstExpected = firstFailed.firstExpected;
+  _summary.firstDiff = firstFailed.firstDiff;
+
   if (_stopRequested) {
     // Stopped by the operator in pass `started` (counted from 1). There is no
     // verdict: passes that did not run have not found anything, which is not
-    // the same as there being nothing to find. The lines of the passes that
-    // ran stay on the screen, with what each of them found; from here a full
-    // page waits for a button, as a result does.
-    setPagingMode(PAGING_WAIT_BUTTON);
-    printNoVerdict(*this, F("RESULT"), F("ABORTED"));
-    print(F("Stopped in pass "));
-    print(started);
-    print(F(" of "));
-    print(passesToRun);
-    println(F("; no verdict."));
-    print(F("Wrong reads until then: "));
-    println(totalErrorsOverall);
-    setInk(*this, Ink::WARN);
-    printWrapped(*this, powerCycleNotice());
-    setInk(*this, Ink::TEXT);
-    printWrapped(*this, Text::pressMenuForBack());
+    // the same as there being nothing to find. What the passes that ran
+    // counted is kept, chip by chip, in the log and on the screen - with no
+    // mark and nothing for the ledger. The line a log is searched for last.
     StatusLed::off();  // no verdict: nothing to report
+    _logChips();
     Globals.logger.warnF(F("%S: RESULT ABORTED pass=%u errors=%lu ms=%lu"), _tag, started,
                          (unsigned long)totalErrorsOverall, elapsedMs);
-
+    // The lines of the passes that ran stay on the screen, with what each
+    // of them found.
+    _printSummary(false);
     waitForMenuRelease();  // the press that stopped the run does not also leave the screen
     return;
   }
@@ -504,16 +532,9 @@ void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLeng
   // whether it found errors or none.
   const TestOutcome outcome =
       busTrusted ? outcomeOf(totalErrorsOverall != 0) : TestOutcome::INCONCLUSIVE;
+  _summary.outcome = outcome;
   if (_runsWholeSuite()) {
     Globals.setLastOutcome(_area, outcome);
-  }
-
-  // One block per bank that was tested, each with its own IC names: bit 3 of
-  // the first bank and bit 3 of the second are different chips on different
-  // boards.
-  uint8_t banksTested = RamTests::bankCount(length);
-  if (banksTested > bankCount) {
-    banksTested = bankCount;
   }
 
   // The LED and the log have the verdict before the screen has all of it:
@@ -522,19 +543,10 @@ void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLeng
   // captured log may wait with it. The chips first, the line a log is
   // searched for last.
   StatusLed::show(outcome);
-  for (uint8_t bank = 0; bank < banksTested; bank++) {
-    for (uint8_t b = 0; b < 8; b++) {
-      const uint32_t errors = _bankTotals.bitErrors[bank][b];
-      if ((_testedBits & (1 << b)) != 0 && errors != 0) {
-        Globals.logger.errF(F("%S: %S bit %u (%S) errors=%lu"), _tag, banks[bank].board, b,
-                            banks[bank].ics[b], (unsigned long)errors);
-      }
-    }
-  }
+  _logChips();
   // For the diagnosis, bit by bit and bank by bank - unless the takeover is
   // not to be trusted. A bit without errors counts as passed only when the
   // whole suite ran over the whole bank.
-  bool kept = true;  // by the ledger, where the takeover is trusted
   if (busTrusted) {
     Probes::Findings findings;
     findings.clear();
@@ -558,11 +570,11 @@ void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLeng
       }
     }
     ProbeEvidence::keepForBoard(Globals.getBoardRevision(), Globals.getHasLowerCaseMod(), findings);
-    kept = Globals.recordEvidence(findings,
-                                  _area == TestArea::EI_RAM ? F("EI RAM test")
-                                  : isDram                  ? F("DRAM test")
-                                                            : F("VRAM test"),
-                                  _area);
+    _summary.kept = Globals.recordEvidence(findings,
+                                           _area == TestArea::EI_RAM ? F("EI RAM test")
+                                           : isDram                  ? F("DRAM test")
+                                                                     : F("VRAM test"),
+                                           _area);
   }
 
   if (outcome == TestOutcome::INCONCLUSIVE) {
@@ -582,21 +594,31 @@ void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLeng
   }
 
   // The result first, and what it is the result of: the introduction with
-  // the range was cleared when the run began. The summary is read, not
-  // watched: a full page of it waits for a button.
-  setPagingMode(PAGING_WAIT_BUTTON);
-  cls();
-  printVerdict(*this, F("RESULT"), outcome);
-  printHex(*this, start, 4);
-  print('-');
-  printHex(*this, (uint16_t)(start + (length - 1)), 4);
-  print(F(", "));
-  _printPasses();
+  // the range was cleared when the run began.
+  _printSummary(true);
+}
 
-  bool everyBitWrong = false;  // in some bank, every tested bit has errors
-  for (uint8_t bank = 0; bank < banksTested; bank++) {
-    if (banksTested > 1) {
-      const uint16_t first = (uint16_t)(start + bank * RamTests::BANK_BYTES);
+void RAMTestSuiteConsole::_logChips() {
+  for (uint8_t bank = 0; bank < _summary.banksTested; bank++) {
+    for (uint8_t b = 0; b < 8; b++) {
+      const uint32_t errors = _bankTotals.bitErrors[bank][b];
+      if ((_testedBits & (1 << b)) != 0 && errors != 0) {
+        Globals.logger.errF(F("%S: %S bit %u (%S) errors=%lu"), _tag, _summary.banks[bank].board, b,
+                            _summary.banks[bank].ics[b], (unsigned long)errors);
+      }
+    }
+  }
+}
+
+// One block per bank that was tested, each with its own IC names: bit 3 of
+// the first bank and bit 3 of the second are different chips on different
+// boards.
+void RAMTestSuiteConsole::_printBanks(bool& everyBitWrong) {
+  everyBitWrong = false;
+  const RamBankInfo* banks = _summary.banks;
+  for (uint8_t bank = 0; bank < _summary.banksTested; bank++) {
+    if (_summary.banksTested > 1) {
+      const uint16_t first = (uint16_t)(_rangeStart + bank * RamTests::BANK_BYTES);
       setInk(*this, Ink::STEP);
       print((const __FlashStringHelper*)banks[bank].board);
       print(' ');
@@ -629,74 +651,106 @@ void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLeng
     everyBitWrong = everyBitWrong || allWrong;
   }
   setInk(*this, Ink::TEXT);
+}
 
-  // One wrong read is counted once here and once for each of its wrong bits
-  // above. A cell that is bad is read wrong by most of the passes, so this
-  // is not a number of bad cells.
-  print(F("Wrong reads: "));
-  setInk(*this, inkOf(outcome));
-  println(totalErrorsOverall);
-  setInk(*this, Ink::TEXT);
-
-  if (!busTrusted) {
-    // In place of the advice on chips: the counts above are what was read,
-    // not what the chips are.
-    setInk(*this, Ink::WARN);
-    printWrapped(*this, busUnreliableText());
-    setInk(*this, Ink::TEXT);
+void RAMTestSuiteConsole::_printSummary(bool clear) {
+  const Summary& run = _summary;
+  // Read, not watched: a full page of it waits for a button.
+  setPagingMode(PAGING_WAIT_BUTTON);
+  if (clear) {
+    cls();
   }
-  if (outcome == TestOutcome::FAIL && failed == 0) {
-    // The algorithm found nothing; the bits counted above keep no two values.
-    printWrapped(*this, F("Those bits keep no two values: no chip answers there."));
-    printIcNameNote();
-  } else if (outcome == TestOutcome::FAIL) {
-    // Where the first wrong read was: a count alone cannot tell one stuck
-    // cell from a row of them.
-    print(F("First: "));
-    printHex(*this, firstFailed.firstAddress, 4);
-    print(F(" exp 0x"));
-    printHex(*this, firstFailed.firstExpected, 2);
-    print(F(" wrong bits 0x"));
-    printHex(*this, firstFailed.firstDiff, 2);
-    println();
+  bool everyBitWrong = false;
+  if (run.stopped) {
+    printNoVerdict(*this, F("RESULT"), F("ABORTED"));
+    print(F("Stopped in pass "));
+    print(run.started);
+    print(F(" of "));
+    print(run.passesToRun);
+    println(F("; no verdict."));
+    if (run.totalErrors != 0) {
+      _printBanks(everyBitWrong);  // what the passes that ran counted
+    }
+    print(F("Wrong reads until then: "));
+    println(run.totalErrors);
+  } else {
+    printVerdict(*this, F("RESULT"), run.outcome);
+    printHex(*this, _rangeStart, 4);
+    print('-');
+    printHex(*this, (uint16_t)(_rangeStart + (run.length - 1)), 4);
+    print(F(", "));
+    _printPasses();
+    _printBanks(everyBitWrong);
 
-    // Which passes found something: an algorithm looks for one kind of
-    // fault, and a chip that is dead fails them all.
-    if (passesToRun > 1) {
-      print(F("Failed passes: "));
-      if (failed == _passes) {
-        print(F("all "));
-        println(passesToRun);
-      } else {
-        print(RamTests::passCount(failed));
-        print(F(" of "));
-        println(passesToRun);
-        for (uint8_t pass = 0; pass < RamTests::PASS_COUNT; pass++) {
-          if (RamTests::hasPass(failed, pass)) {
-            char label[RAM_PASS_LABEL_SIZE];
-            _passLabel(RamTests::passAt(pass), isSmallDisplay(), label);
-            print(F("  "));
-            println(label);
+    // One wrong read is counted once here and once for each of its wrong
+    // bits above. A cell that is bad is read wrong by most of the passes, so
+    // this is not a number of bad cells.
+    print(F("Wrong reads: "));
+    setInk(*this, inkOf(run.outcome));
+    println(run.totalErrors);
+    setInk(*this, Ink::TEXT);
+
+    if (!run.busTrusted) {
+      // In place of the advice on chips: the counts above are what was read,
+      // not what the chips are.
+      setInk(*this, Ink::WARN);
+      printWrapped(*this, busUnreliableText());
+      setInk(*this, Ink::TEXT);
+    }
+    if (run.outcome == TestOutcome::FAIL && run.failed == 0) {
+      // The algorithm found nothing; the bits counted above keep no two values.
+      printWrapped(*this, F("Those bits keep no two values: no chip answers there."));
+      printIcNameNote();
+    } else if (run.outcome == TestOutcome::FAIL) {
+      // Where the first wrong read was: a count alone cannot tell one stuck
+      // cell from a row of them.
+      print(F("First: "));
+      printHex(*this, run.firstAddress, 4);
+      print(F(" exp 0x"));
+      printHex(*this, run.firstExpected, 2);
+      print(F(" wrong bits 0x"));
+      printHex(*this, run.firstDiff, 2);
+      println();
+
+      // Which passes found something: an algorithm looks for one kind of
+      // fault, and a chip that is dead fails them all.
+      if (run.passesToRun > 1) {
+        print(F("Failed passes: "));
+        if (run.failed == _passes) {
+          print(F("all "));
+          println(run.passesToRun);
+        } else {
+          print(RamTests::passCount(run.failed));
+          print(F(" of "));
+          println(run.passesToRun);
+          for (uint8_t pass = 0; pass < RamTests::PASS_COUNT; pass++) {
+            if (RamTests::hasPass(run.failed, pass)) {
+              char label[RAM_PASS_LABEL_SIZE];
+              _passLabel(RamTests::passAt(pass), isSmallDisplay(), label);
+              print(F("  "));
+              println(label);
+            }
           }
         }
       }
+      if (everyBitWrong) {
+        // Eight chips do not fail together. What they share does.
+        printWrapped(*this, F("Every bit has errors."));
+        printWrapped(*this, Text::isModelIOn());
+        printWrapped(*this, F("Then the address lines, RAS*, CAS* and MUX."));
+      } else {
+        printWrapped(*this, F("Check the ICs with a count above."));
+      }
+      printIcNameNote();
     }
-    if (everyBitWrong) {
-      // Eight chips do not fail together. What they share does.
-      printWrapped(*this, F("Every bit has errors."));
-      printWrapped(*this, Text::isModelIOn());
-      printWrapped(*this, F("Then the address lines, RAS*, CAS* and MUX."));
-    } else {
-      printWrapped(*this, F("Check the ICs with a count above."));
+    if (!run.kept) {
+      setInk(*this, Ink::WARN);
+      printWrapped(*this, Text::notKeptForDiagnosis());
     }
-    printIcNameNote();
   }
-
   setInk(*this, Ink::WARN);
-  if (!kept) {
-    printWrapped(*this, Text::notKeptForDiagnosis());
-  }
   printWrapped(*this, powerCycleNotice());
   setInk(*this, Ink::TEXT);
-  printWrapped(*this, Text::pressMenuForBack());
+  // The smallest panels have no footer to say so.
+  printWrapped(*this, F("RIGHT: this summary again. MENU: back."));
 }
