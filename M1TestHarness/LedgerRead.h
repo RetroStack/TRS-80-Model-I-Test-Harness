@@ -7,10 +7,9 @@
 // in test/test_ledger hand it board models and a reader that keeps the calls.
 //
 // readLedger() tells the reader, in this order: how many parts are in which
-// state; a swap that is being judged, and one that is offered (SwapCheck.h);
-// the suspects, the most telling first; what failed and no part explains;
-// what comes and goes; the test worth running next; and the parts, state by
-// state.
+// state; whether the machine answers at all; a swap that is being judged, and one that is offered
+// (SwapCheck.h); the suspects, the most telling first; what failed and no part explains; what comes
+// and goes; the test worth running next; and the parts, state by state.
 //
 // No Arduino dependency.
 
@@ -43,6 +42,8 @@ class Reader {
   virtual void counts(const uint8_t* byState) = 0;
   // Everything that could fail has: the machine is probably off.
   virtual void nothingAnswers() = 0;
+  // Everything failed once and has answered since: it was off then.
+  virtual void answeredSince() = 0;
   virtual void interfaceSilent() = 0;
   // Two parts have changed places, "Z19" and "Z18": what the tests since
   // say, and while that is WAITING the test to run again, a TestArea.
@@ -140,8 +141,10 @@ inline void readLedger(Reader& reader, const FaultDictionary::Dictionary* table,
     counts[states[i]]++;
   }
   reader.counts(counts);
-  if (Diagnosis::nothingAnswers(evidence)) {
+  if (ProbeEvidence::nothingAnswers(evidence.passed, evidence.failed)) {
     reader.nothingAnswers();
+  } else if (ProbeEvidence::answeredSince(evidence.passed, evidence.failed)) {
+    reader.answeredSince();
   }
   if (ProbeEvidence::interfaceSilent(evidence.passed, evidence.failed)) {
     reader.interfaceSilent();

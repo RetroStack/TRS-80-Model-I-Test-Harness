@@ -70,6 +70,9 @@ struct Told : Ledger::Reader {
   void nothingAnswers() override {
     kind('N');
   }
+  void answeredSince() override {
+    kind('A');
+  }
   void interfaceSilent() override {
     kind('I');
   }
@@ -298,6 +301,74 @@ void test_without_a_table_only_the_failures_are_told() {
   TEST_ASSERT_TRUE(told.withoutTable > 0);
 }
 
+// Everything a machine answers failed once - it was off, or the cable was
+// loose - and has passed since: no "Nothing answers", but a word that it
+// answered after all.
+void test_a_machine_off_then_on_is_not_one_where_nothing_answers() {
+  Probes::Findings off;
+  off.clear();
+  off.note(Probes::id(Probes::ROM_DRIVEN), false);
+  off.note(Probes::id(Probes::MODE_LATCH), false);
+  for (uint8_t bit = 0; bit < 8; bit++) {
+    off.note(Probes::id(Probes::VIDEO_BIT, bit), false);
+    off.note(Probes::id(Probes::DRAM_BIT, bit), false);
+  }
+  Diagnosis::Evidence evidence;
+  evidence.clear();
+  evidence.record(off);
+  Told first;
+  read(first, evidence, noResult);
+  TEST_ASSERT_NOT_NULL(strchr(first.kinds, 'N'));
+  TEST_ASSERT_NULL(strchr(first.kinds, 'A'));
+
+  BoardSim::RevGMachine machine;
+  evidence.record(BoardSim::runProbes(machine));
+  Told then;
+  read(then, evidence, noResult);
+  TEST_ASSERT_NULL(strchr(then.kinds, 'N'));
+  TEST_ASSERT_NOT_NULL(strchr(then.kinds, 'A'));
+}
+
+// HW Detection's quick probe passes a bit; the DRAM suite fails it for one
+// bad cell among all of them. That is one finding, a failure - not a fault
+// that comes and goes - and a later quick probe of the bit does not undo it.
+// A pass and a failure that are both the suite's do come and go.
+void test_one_bad_cell_the_quick_probe_missed_is_a_failure() {
+  const uint8_t bit3 = Probes::id(Probes::DRAM_BIT, 3);
+  BoardSim::RevGMachine machine;
+  Diagnosis::Evidence evidence;
+  evidence.clear();
+  ProbeEvidence::RamSuites suites;
+  suites.clear();
+  Probes::Findings quick = BoardSim::runProbes(machine);  // all passed
+  ProbeEvidence::supersedeQuickPasses(false, quick, evidence.passed, suites);
+  evidence.record(quick);
+
+  Probes::Findings suite;
+  suite.clear();
+  suite.note(bit3, false);
+  ProbeEvidence::supersedeQuickPasses(true, suite, evidence.passed, suites);
+  evidence.record(suite);
+  TEST_ASSERT_FALSE(evidence.comesAndGoes(bit3));
+  Told told;
+  read(told, evidence, noResult);
+  TEST_ASSERT_EQUAL_UINT8(0, told.comesAndGoes);
+  TEST_ASSERT_TRUE(told.indexOf("Z19") >= 0);
+
+  Probes::Findings again = BoardSim::runProbes(machine);
+  ProbeEvidence::supersedeQuickPasses(false, again, evidence.passed, suites);
+  evidence.record(again);
+  TEST_ASSERT_FALSE(evidence.comesAndGoes(bit3));
+
+  // The suite passes the bit on a later run: that comes and goes.
+  Probes::Findings passes;
+  passes.clear();
+  passes.note(bit3, true);
+  ProbeEvidence::supersedeQuickPasses(true, passes, evidence.passed, suites);
+  evidence.record(passes);
+  TEST_ASSERT_TRUE(evidence.comesAndGoes(bit3));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_the_suspects_come_the_most_telling_first);
@@ -306,5 +377,7 @@ int main(int, char**) {
   RUN_TEST(test_a_failure_that_has_passed_as_well_comes_and_goes);
   RUN_TEST(test_the_reader_is_told_in_one_order);
   RUN_TEST(test_without_a_table_only_the_failures_are_told);
+  RUN_TEST(test_a_machine_off_then_on_is_not_one_where_nothing_answers);
+  RUN_TEST(test_one_bad_cell_the_quick_probe_missed_is_a_failure);
   return UNITY_END();
 }

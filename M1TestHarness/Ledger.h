@@ -36,6 +36,7 @@ class LogReader : public Reader {
   void noTable() override;
   void counts(const uint8_t* byState) override;
   void nothingAnswers() override;
+  void answeredSince() override;
   void interfaceSilent() override;
   void swapPending(const char* from, const char* with, SwapCheck::Outcome outcome,
                    uint8_t runAgain) override;

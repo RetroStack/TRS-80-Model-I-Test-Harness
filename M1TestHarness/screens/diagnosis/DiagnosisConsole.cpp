@@ -85,6 +85,13 @@ class DiagnosisConsole::Page : public Ledger::Reader {
                              "is, read on."));
   }
 
+  void answeredSince() override {
+    _log.answeredSince();
+    setInk(_console, Ink::WARN);
+    printWrapped(_console, F("Everything failed once and has answered since: was the Model I "
+                             "off, or the cable loose? LEFT, and run the tests again."));
+  }
+
   void interfaceSilent() override {
     _log.interfaceSilent();
     setInk(_console, Ink::WARN);

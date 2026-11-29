@@ -170,6 +170,10 @@ void LogReader::nothingAnswers() {
   Globals.logger.warnF(F("Ledger: nothing answers - is the Model I on, the cable seated?"));
 }
 
+void LogReader::answeredSince() {
+  Globals.logger.warnF(F("Ledger: everything failed once and has answered since"));
+}
+
 void LogReader::interfaceSilent() {
   Globals.logger.warnF(
       F("Ledger: the Expansion Interface gives no sign of itself - is it there, has it power?"));

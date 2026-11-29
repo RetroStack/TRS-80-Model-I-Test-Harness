@@ -208,6 +208,115 @@ inline void keepForBoard(BoardRevision revision, bool hasLowerCaseMod, Probes::F
 }
 
 // ---------------------------------------------------------------------------
+// A machine that does not answer
+// ---------------------------------------------------------------------------
+
+// Whether everything every machine answers has failed: the ROM's place is
+// not driven, no bit of video RAM or of the first bank of DRAM keeps
+// anything, port FF does not answer. `orSince`: failed at least once,
+// whatever passed after; otherwise each of them failed and never passed.
+inline bool everySignFailed(const Probes::Set& passed, const Probes::Set& failed, bool orSince) {
+  uint8_t signs[18];
+  signs[0] = Probes::id(Probes::ROM_DRIVEN);
+  signs[1] = Probes::id(Probes::MODE_LATCH);
+  for (uint8_t bit = 0; bit < 8; bit++) {
+    signs[2 + bit] = Probes::id(Probes::VIDEO_BIT, bit);
+    signs[10 + bit] = Probes::id(Probes::DRAM_BIT, bit);
+  }
+  for (uint8_t i = 0; i < sizeof(signs); i++) {
+    if (!failed.has(signs[i]) || (!orSince && passed.has(signs[i]))) {
+      return false;
+    }
+  }
+  return true;
+}
+
+// Nothing answers, and nothing ever has: a machine that is off, or a cable
+// that is not on it, far more often than a board on which all of that is
+// broken - and whoever reads the list of suspects has to be told so first.
+inline bool nothingAnswers(const Probes::Set& passed, const Probes::Set& failed) {
+  return everySignFailed(passed, failed, false);
+}
+
+// Everything failed once and has answered since: the machine was off then,
+// or the cable loose. What failed then is still evidence, and says little.
+inline bool answeredSince(const Probes::Set& passed, const Probes::Set& failed) {
+  return everySignFailed(passed, failed, true) && !nothingAnswers(passed, failed);
+}
+
+// ---------------------------------------------------------------------------
+// One bad cell
+// ---------------------------------------------------------------------------
+
+// The bits of memory a probe asks, as one number: video RAM bit n is n,
+// DRAM bit n of bank b is 8 + 8b + n. False for any other probe.
+inline bool ramBitOf(uint8_t probe, uint8_t& bit) {
+  uint8_t index = 0;
+  const Probes::Group group = Probes::groupOf(probe, index);
+  if (group == Probes::VIDEO_BIT) {
+    bit = index;
+    return true;
+  }
+  bit = (uint8_t)(8 + index);
+  return group == Probes::DRAM_BIT && index < 24;
+}
+
+// A set of those 32 bits.
+struct RamBits {
+  uint8_t bits[4];
+
+  void clear() {
+    bits[0] = bits[1] = bits[2] = bits[3] = 0;
+  }
+  void add(uint8_t bit) {
+    bits[bit >> 3] = (uint8_t)(bits[bit >> 3] | (1 << (bit & 7)));
+  }
+  bool has(uint8_t bit) const {
+    return (bits[bit >> 3] & (1 << (bit & 7))) != 0;
+  }
+};
+
+// What the RAM suites have found of each bit of memory, beside the evidence.
+struct RamSuites {
+  RamBits passed;
+  RamBits failed;
+
+  void clear() {
+    passed.clear();
+    failed.clear();
+  }
+};
+
+// Before a test's findings are recorded (`bySuite`: a RAM suite's). HW
+// Detection's quick probe asks fifteen cells of a bank, a suite every cell:
+// a bit the quick probe passes and a suite fails has one bad cell, which is
+// one finding - a failure, not a fault that comes and goes. So a suite's
+// failure of a bit takes back a pass that only quick probes gave, and later
+// quick probes of that bit are not noted. A pass and a failure that are
+// both a suite's are kept: that bit does come and go. `passed`: the
+// evidence's.
+inline void supersedeQuickPasses(bool bySuite, Probes::Findings& findings, Probes::Set& passed,
+                                 RamSuites& suites) {
+  for (uint8_t probe = 0; probe < Probes::COUNT; probe++) {
+    uint8_t bit = 0;
+    if (!findings.ran.has(probe) || !ramBitOf(probe, bit)) {
+      continue;
+    }
+    const bool fails = findings.failed.has(probe);
+    if (bySuite && fails) {
+      if (!suites.passed.has(bit)) {
+        passed.bits[probe >> 3] = (uint8_t)(passed.bits[probe >> 3] & ~(1 << (probe & 7)));
+      }
+      suites.failed.add(bit);
+    } else if (bySuite) {
+      suites.passed.add(bit);
+    } else if (!fails && suites.failed.has(bit)) {
+      forget(findings, probe);
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
 // The Expansion Interface
 // ---------------------------------------------------------------------------
 

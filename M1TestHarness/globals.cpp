@@ -129,6 +129,7 @@ GlobalsClass::GlobalsClass()
       _areasFailed(0),
       _heldLines(HeldLines::none()) {
   _evidence.clear();
+  _ramSuites.clear();
   _swap.clear();
 }
 
@@ -200,7 +201,13 @@ bool GlobalsClass::recordEvidence(const Probes::Findings& findings, const __Flas
   if (ran == 0) {
     return true;
   }
-  _evidence.record(findings);
+  // One bad cell a quick probe missed is a failure, not a fault that comes
+  // and goes (ProbeEvidence::supersedeQuickPasses).
+  Probes::Findings kept = findings;
+  ProbeEvidence::supersedeQuickPasses(
+      area == TestArea::DRAM || area == TestArea::VRAM || area == TestArea::EI_RAM, kept,
+      _evidence.passed, _ramSuites);
+  _evidence.record(kept);
   if (failed != 0) {
     _areasFailed = (uint8_t)(_areasFailed | SwapCheck::bitOf(area));
   }
@@ -231,6 +238,7 @@ void GlobalsClass::_forgetEvidence() {
   _evidence.clear();
   _areasRecorded = 0;
   _areasFailed = 0;
+  _ramSuites.clear();
 }
 
 void GlobalsClass::clearEvidence() {

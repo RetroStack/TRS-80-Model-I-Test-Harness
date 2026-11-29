@@ -68,6 +68,7 @@ Two questions come before any of the tables:
 | --- | --- | --- |
 | "No table of parts for ..." | The ledger has the parts of a Rev G main board, with an Expansion Interface or without, and of an interface alone | If the machine is a Rev G, set Board Rev. What was recorded is kept. On another board the failures are listed and no part is named |
 | "Nothing answers", then a long list of suspects | The Model I is off or the cable is not seated. Everything fails then, and the list is what could explain everything | Power and connector first. The list means something only if the machine is on |
+| "Everything failed once and has answered since" | A test ran while the Model I was off or the cable loose, and later ones found it answering. The failures of then are still in the ledger | LEFT, and run the tests again with the machine on |
 | "The Expansion Interface gives no sign of itself" | The interface is not on the cable or has no power | Its own supply, then the cable |
 | Several suspects for one failure | No test can tell them apart: they sit on the same line. [reference/parts-coverage.md](reference/parts-coverage.md) lists which parts go together | Run the test NEXT names; it is chosen to split them. What is left is a choice by socket: the cheapest, or the one that is socketed, first |
 | Undecided parts | They failed together with a suspect - every chip on a data line that something holds low | Mend the suspect first, then run the tests again |
@@ -76,7 +77,7 @@ Two questions come before any of the tables:
 | SELECT does nothing on Diagnosis | The ledger is longer than a page and waits for a button to show the rest, which SELECT is not; or no swap is offered | Page on with DOWN until the last line is there |
 | "Run again: ..." at the top of Diagnosis | A swap was entered, and not every test that had run has run again | RIGHT opens the test it names. A RAM test that had failed has to run as the whole suite |
 | "Something else fails now" after a swap | The failures are other ones, and the socket the suspect's chip went into does not explain them | Check that both chips are seated and no pin is bent under. LEFT, and start again |
-| "Comes and goes" | The same question has passed once and failed once: a takeover that went wrong, or a fault that is not always there | Run the test again. If it keeps changing, think of heat and of contacts |
+| "Comes and goes" | The same question has passed once and failed once: a takeover that went wrong, or a fault that is not always there. One bad cell that HW Detection's few cells missed and a RAM suite found is not listed here: it is a failure | Run the test again. If it keeps changing, think of heat and of contacts |
 | Parts stay "seen working" or "by eye" at 0 | The machine was not at its prompt when the harness started; nobody answered "Looks right?" on the test screens | Let the Model I reach its prompt, then restart the harness. Video > Test Screens > Looks right? |
 | The ledger describes another machine | It keeps what the tests recorded until it is told otherwise | LEFT on the Diagnosis screen forgets it. Changing Target does too |
 

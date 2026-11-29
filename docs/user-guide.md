@@ -359,7 +359,9 @@ What a swap cannot do:
 
 Two headings appear only when there is something under them. *Failed, and no part explains
 it*: no single fault of the model fits. *Comes and goes*: the same question has passed once
-and failed once, and a pass like that clears nothing.
+and failed once, and a pass like that clears nothing. A bit of memory that HW Detection's few
+cells passed and a RAM suite then failed is not one of them: the suite found one bad cell,
+and the bit counts as failed.
 
 **Seen working** needs the machine to have been running when the harness met it. Two signs
 count, and only these, because lines that move prove nothing - a crashed CPU moves them

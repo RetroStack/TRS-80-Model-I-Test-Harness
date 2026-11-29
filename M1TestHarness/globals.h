@@ -13,6 +13,7 @@
 #include "./BoardRevision.h"
 #include "./Diagnosis.h"
 #include "./HeldLines.h"
+#include "./ProbeEvidence.h"
 #include "./SwapCheck.h"
 #include "./Target.h"
 #include "./config.h"
@@ -173,8 +174,9 @@ class GlobalsClass {
   uint8_t _menuItem[MENU_ID_COUNT];
   uint8_t _lastOutcome[TEST_AREA_COUNT];  // 0: none, otherwise 1 + TestOutcome
   Diagnosis::Evidence _evidence;
-  uint8_t _areasRecorded;  // the tests that have recorded evidence, a bit each
-  uint8_t _areasFailed;    // and the ones that have recorded a failure
+  uint8_t _areasRecorded;               // the tests that have recorded evidence, a bit each
+  uint8_t _areasFailed;                 // and the ones that have recorded a failure
+  ProbeEvidence::RamSuites _ramSuites;  // what the RAM suites found of each bit
   SwapCheck::Swap _swap;
   HeldLines::Record _heldLines;
 
