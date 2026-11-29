@@ -397,7 +397,10 @@ also part of the report that About sends to the serial port.
   pages; **`RT` sends the whole range to the serial port** as text.
 - **DRAM Tests** - the test suite, below.
 - **DRAM Single** - one algorithm of the suite on its own. Pick it from the list; the rest
-  is as for the suite. Its result does not replace the one shown beside "DRAM Tests".
+  is as for the suite. Its result does not replace the one shown beside "DRAM Tests". Some
+  algorithms write one value and read it back, which memory that is not there passes; when
+  the algorithm found nothing, each bank is then asked whether every bit keeps two values,
+  and a bit that does not fails the run ("memory that keeps no two values").
 
 ### The RAM test suite
 

@@ -38,6 +38,7 @@
 #include <stdint.h>
 
 #include "./FlashData.h"
+#include "./Probes.h"
 
 namespace RamTests {
 
@@ -74,6 +75,42 @@ inline uint8_t bankOf(uint16_t start, uint16_t address) {
 inline uint8_t bankCount(uint16_t length) {
   const uint8_t banks = (uint8_t)(((uint32_t)length + BANK_BYTES - 1) / BANK_BYTES);
   return banks < MAX_BANKS ? banks : MAX_BANKS;
+}
+
+// The address lines of a bank of `bytes`: the largest power of two in it.
+inline uint8_t addressLinesOf(uint32_t bytes) {
+  uint8_t lines = 0;
+  while ((2UL << lines) <= bytes) {
+    lines++;
+  }
+  return lines;
+}
+
+// After one algorithm alone that found nothing: whether every tested bit of
+// each bank of the range keeps two values. Six of the algorithms fill with
+// one value and read it back, and a bit that no chip drives echoes the last
+// write (docs/constraints.md, section 20): they pass where a chip is
+// missing. Probes::cellFaults writes two values to a cell on every address
+// line and puts the cells back. A bit that keeps no two values is reported
+// to io.fault() once, in its bank. Returns how many banks had one.
+template <typename Io>
+uint8_t checkTwoValues(Io& io, uint16_t start, uint16_t length) {
+  uint8_t found = 0;
+  const uint8_t banks = bankCount(length);
+  for (uint8_t bank = 0; bank < banks; bank++) {
+    const uint32_t offset = (uint32_t)bank * BANK_BYTES;
+    const uint32_t left = (uint32_t)length - offset;
+    const uint16_t base = (uint16_t)(start + offset);
+    const uint8_t wrong =
+        (uint8_t)(Probes::cellFaults(io, base,
+                                     addressLinesOf(left < BANK_BYTES ? left : BANK_BYTES)) &
+                  io.testedBits());
+    if (wrong != 0) {
+      io.fault(base, wrong);
+      found++;
+    }
+  }
+  return found;
 }
 
 // Wrong bits per bank, over a whole run: bitErrors[bank][bit].

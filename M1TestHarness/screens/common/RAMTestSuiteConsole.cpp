@@ -404,6 +404,19 @@ void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLeng
     totalErrorsOverall += result.totalErrors;
   }
 
+  // One algorithm alone that found nothing may have found nothing because
+  // nothing is there: six of them pass where a chip is missing. Each bank is
+  // asked whether every tested bit keeps two values; a bit that does not is
+  // a fault, counted as one wrong byte in its bank (RamTests::checkTwoValues).
+  if (!_stopRequested && !_runsWholeSuite() && totalErrorsOverall == 0) {
+    Io io(*this);
+    const uint8_t banksFound = RamTests::checkTwoValues(io, start, length);
+    if (banksFound != 0) {
+      Globals.logger.errF(F("%S: memory that keeps no two values in %u bank(s)"), _tag, banksFound);
+      totalErrorsOverall += banksFound;
+    }
+  }
+
   if (!_stopRequested) {
     busTrusted = busCanaryAgrees(_tag) && busTrusted;
   }
@@ -508,6 +521,10 @@ void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLeng
                          (unsigned long)totalErrorsOverall, elapsedMs);
   } else if (outcome == TestOutcome::PASS) {
     Globals.logger.infoF(F("%S: RESULT PASS errors=0 ms=%lu"), _tag, elapsedMs);
+  } else if (failed == 0) {
+    // No pass found anything; the check of two values after them did.
+    Globals.logger.errF(F("%S: RESULT FAIL errors=%lu no two values kept ms=%lu"), _tag,
+                        (unsigned long)totalErrorsOverall, elapsedMs);
   } else {
     Globals.logger.errF(
         F("%S: RESULT FAIL errors=%lu first=%04X exp=%02X bits=%02X failedPasses=%u ms=%lu"), _tag,
@@ -579,7 +596,11 @@ void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLeng
     printWrapped(*this, busUnreliableText());
     setInk(*this, Ink::TEXT);
   }
-  if (outcome == TestOutcome::FAIL) {
+  if (outcome == TestOutcome::FAIL && failed == 0) {
+    // The algorithm found nothing; the bits counted above keep no two values.
+    printWrapped(*this, F("Those bits keep no two values: no chip answers there."));
+    printIcNameNote();
+  } else if (outcome == TestOutcome::FAIL) {
     // Where the first wrong read was: a count alone cannot tell one stuck
     // cell from a row of them.
     print(F("First: "));

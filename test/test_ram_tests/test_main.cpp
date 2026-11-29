@@ -553,6 +553,32 @@ void test_memory_that_is_not_there_passes_fills_and_fails_everything_else() {
   TEST_ASSERT_TRUE(RamTests::marchC(marchIo, 0x8000, 0x0100).totalErrors > 0);
 }
 
+// One algorithm alone that fills with one value passes where no chip
+// answers. The check of two values after it finds every bit that no chip
+// drives, once in its bank; on memory that is there it finds nothing.
+void test_the_check_of_two_values_finds_memory_that_is_not_there() {
+  Model1Memory memory(16);
+  memory.removeVideoRam();
+  ModelIo video(memory, 0xBF, 0x3C00);  // a stock board: bit 6 is made, not stored
+  TEST_ASSERT_EQUAL_UINT32(0, RamTests::repeatedWrite(video, 0x3C00, 0x0400, true).totalErrors);
+  TEST_ASSERT_EQUAL_UINT8(1, RamTests::checkTwoValues(video, 0x3C00, 0x0400));
+  TEST_ASSERT_EQUAL_UINT32(1, video.banks.bitErrors[0][3]);
+  TEST_ASSERT_EQUAL_UINT32(0, video.banks.bitErrors[0][6]);
+
+  // 16 KB fitted, 32 KB tested: the second bank is not there.
+  ModelIo dram(memory);
+  TEST_ASSERT_EQUAL_UINT8(1, RamTests::checkTwoValues(dram, DRAM, 0x8000));
+  for (uint8_t bit = 0; bit < 8; bit++) {
+    TEST_ASSERT_EQUAL_UINT32(0, dram.banks.bitErrors[0][bit]);
+    TEST_ASSERT_EQUAL_UINT32(1, dram.banks.bitErrors[1][bit]);
+  }
+
+  // A bank of 4 KB is asked with the address lines it has.
+  Model1Memory small(4);
+  ModelIo four(small);
+  TEST_ASSERT_EQUAL_UINT8(0, RamTests::checkTwoValues(four, DRAM, 0x1000));
+}
+
 // ---------------------------------------------------------------------------
 // The first fault of a pass
 // ---------------------------------------------------------------------------
@@ -767,6 +793,7 @@ int main(int, char**) {
   RUN_TEST(test_a_coupling_fault_with_the_victim_below_is_found_by_march_c);
   RUN_TEST(test_a_read_disturb_fault_is_found_by_the_repeated_read_tests_only);
   RUN_TEST(test_memory_that_is_not_there_passes_fills_and_fails_everything_else);
+  RUN_TEST(test_the_check_of_two_values_finds_memory_that_is_not_there);
   RUN_TEST(test_a_pass_without_errors_has_no_first_fault);
   RUN_TEST(test_the_first_fault_is_where_and_what_the_first_wrong_read_was);
   RUN_TEST(test_later_faults_do_not_replace_the_first);

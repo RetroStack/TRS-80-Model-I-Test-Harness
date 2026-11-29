@@ -1,0 +1,27 @@
+name    Rev G with 16K, set to 32K: one algorithm alone does not pass where no memory answers
+
+# Repeated Write fills the range with one value and reads it back. Where no
+# memory answers every bit echoes the last byte written, and before 1.3.0
+# the algorithm alone ended PASS over 8000-BFFF, where nothing is fitted.
+# After the passes each bank is asked whether every bit keeps two values:
+# none of the second bank's does.
+
+target  model-i revg
+
+wait    "Opening screen 'Main Menu'" 90000
+select  "DRAM"
+wait    "Opening screen 'DRAM'" 5000
+select  "DRAM Size"
+wait    "Config: DRAM size 16KB -> 32KB" 5000
+select  "DRAM Single"
+wait    "Opening screen 'DRAM Single'" 5000
+select  "Repeated Write"
+wait    "Opening screen 'DRAM Single'" 5000
+press   RIGHT
+expect  "DRAM: START range=4000-BFFF" 10000
+expect  "DRAM: memory that keeps no two values in 1 bank(s)" 120000
+expect  "DRAM: RESULT FAIL errors=1 no two values kept" 5000
+
+rules   clean
+fights  none
+refresh below 2000
