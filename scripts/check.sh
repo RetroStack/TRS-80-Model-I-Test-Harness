@@ -320,6 +320,22 @@ else
   fi
 fi
 
+# 16. Every host test is run. A test function that is written and not
+#     listed in its program's main() compiles and is never run: the two lists
+#     of each test/test_*/test_main.cpp have to be the same.
+rule=16
+unregistered="$(for program in test/test_*/test_main.cpp; do
+  defined="$(sed -n 's/^\(static \)\{0,1\}void \(test_[A-Za-z0-9_]*\)(.*/\2/p' "$program" | sort -u)"
+  registered="$(sed -n 's/.*RUN_TEST(\(test_[A-Za-z0-9_]*\)).*/\1/p' "$program" | sort -u)"
+  printf '%s\n' "$defined" | grep -vxF -e "${registered:-#}" | grep . | sed "s|^|$program: |"
+done)"
+if [ -n "$unregistered" ]; then
+  fail "host tests that are written and never run (not in RUN_TEST):"
+  echo "$unregistered" | sed 's/^/        /'
+else
+  pass "every host test is listed in its program's main()"
+fi
+
 summary="$passes ok, $skips skipped${skipped:+ ($skipped)}, $failures failed"
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
   echo "scripts/check.sh: $summary" >>"$GITHUB_STEP_SUMMARY"

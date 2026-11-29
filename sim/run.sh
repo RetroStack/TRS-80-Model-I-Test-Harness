@@ -28,7 +28,11 @@ fi
 bench=sim/build/bench
 if [ ! -x "$bench" ] || [ -n "$(find sim/bench.cpp sim/*.h test/support/boardsim \
   sim/build/simavr/libsimavr.a -newer "$bench" -print 2>/dev/null | head -n 1)" ]; then
-  c++ -std=gnu++11 -O2 -Wall -Wextra -Werror \
+  # CXXFLAGS adds to the flags, e.g. for a check with the sanitizers:
+  #   CXXFLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer" sh sim/run.sh --build
+  # (a bench built so stays until a source changes: remove sim/build/bench to
+  # go back).
+  c++ -std=gnu++11 -O2 -Wall -Wextra -Werror ${CXXFLAGS:-} \
     -I sim -isystem sim/build/simavr/include -I test/support \
     sim/bench.cpp sim/build/simavr/libsimavr.a -o "$bench"
 fi

@@ -16,6 +16,10 @@ took ten. CI builds them with GCC; a Mac builds them with clang, which accepts a
 GCC does not - a missing `#include <stdio.h>`, for one. If a GCC is installed, put it first
 on the path as `gcc` and `g++` for a run before pushing.
 
+`pio test -e native_asan` builds and runs the same tests with AddressSanitizer and
+UndefinedBehaviorSanitizer: a read past the end of a table or an overflow stops the test with
+a report instead of passing by luck. CI runs both.
+
 ## The memory model
 
 `support/Model1Memory.h` models the Model I's memory as the harness sees it while it holds
@@ -120,3 +124,7 @@ elimination one by one, and does the same for every 89th fault.
 A bug fix starts with a test that fails for the reason the bug exists, then the fix. Code
 that is to be tested lives in a header that includes neither `Arduino.h` nor a library
 header, so the same file compiles for the AVR and for the host.
+
+Each test is a `void test_...()` function and a `RUN_TEST(test_...)` line in its program's
+`main()`. A function without its line compiles and never runs; `scripts/check.sh` (rule 16)
+fails on one.

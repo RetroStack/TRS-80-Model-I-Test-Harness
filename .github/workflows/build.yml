@@ -142,6 +142,10 @@ jobs:
       - name: Run host tests
         run: pio test -e native
 
+      # The same tests with the address and undefined-behaviour sanitizers.
+      - name: Run host tests with sanitizers
+        run: pio test -e native_asan
+
   # One leg per display option of M1TestHarness/config.h, so that none of them
   # stops compiling unnoticed: a screen that draws its own content, or a
   # library header that changes, can break a panel nobody has on the bench.
