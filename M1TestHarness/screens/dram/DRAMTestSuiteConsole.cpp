@@ -87,18 +87,25 @@ void DRAMTestSuiteConsole::_executeOnce() {
   printIcNameNote();
   println();
 
-  // More is about to be tested than detection found. Where no memory
+  // More is about to be tested than detection found: where no memory
   // answers every pass fails, and the summary would read like eight dead
-  // chips.
+  // chips. Or less: a pass then says nothing about the memory above.
   const uint16_t detectedKB = Globals.getDetectedDRAMSizeKB();
-  if (detectedKB != 0 && dramSizeKB > detectedKB) {
+  if (detectedKB != 0 && dramSizeKB != detectedKB) {
     setInk(*this, Ink::WARN);
-    print(F("Only "));
-    print(detectedKB);
-    println(F("KB was detected: errors"));
-    print(F("from "));
-    printHex(*this, MemoryMap::dramEnd(detectedKB), 4);
-    println(F(" up are to be expected."));
+    if (dramSizeKB > detectedKB) {
+      print(F("Only "));
+      print(detectedKB);
+      println(F("KB was detected: errors"));
+      print(F("from "));
+      printHex(*this, MemoryMap::dramEnd(detectedKB), 4);
+      println(F(" up are to be expected."));
+    } else {
+      print(detectedKB);
+      println(F("KB was detected: from"));
+      printHex(*this, MemoryMap::dramEnd(dramSizeKB), 4);
+      println(F(" up is not tested."));
+    }
     println();
     setInk(*this, Ink::TEXT);
     Globals.logger.warnF(F("DRAM: testing %uKB, detected %uKB"), dramSizeKB, detectedKB);

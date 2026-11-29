@@ -7,17 +7,18 @@ target  model-i+ei revg
 fault   remove ei:Z13
 
 # Detection stops counting at the bad bank and says that memory is there:
-# with the chip gone its bit reads 1, so A4 comes back as AC.
+# with the chip gone its bit reads 1, so A4 comes back as AC. The size the
+# tests use counts that bank in, as an assumption: they are there to find
+# the chip. Before 1.3.0 it stayed at 16K, below the fault.
 expect  "Detect: DRAM scan ended at 8000 (wrote A4/5B, read AC/5B)" 90000
+expect  "Config: DRAM size 0KB -> 32KB" 5000
 expect  "Detect: DRAM at 8000 answers with bits 08 wrong" 5000
 expect  "Detect: DRAM 16 KB" 5000
 wait    "Opening screen 'Main Menu'" 30000
 
-# DRAM > DRAM Size, twice: 16K, 32K, 48K. Then DRAM Single > Checkerboard.
+# DRAM > DRAM Size, once: 32K to 48K. Then DRAM Single > Checkerboard.
 select  "DRAM"
 wait    "Opening screen 'DRAM'" 5000
-select  "DRAM Size"
-wait    "Config: DRAM size 16KB -> 32KB" 5000
 select  "DRAM Size"
 wait    "Config: DRAM size 32KB -> 48KB" 5000
 select  "DRAM Single"

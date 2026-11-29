@@ -122,6 +122,7 @@ GlobalsClass::GlobalsClass()
       _charModeWritten(CharMode::UNKNOWN),
       _dramSizeKB(0),
       _detectedDRAMSizeKB(0),
+      _dramSizeChosen(false),
       _menuItem(),
       _lastOutcome(),
       _areasRecorded(0),
@@ -341,6 +342,15 @@ void GlobalsClass::setDRAMSizeKB(uint16_t sizeKB) {
   }
   logger.infoF(F("Config: DRAM size %uKB -> %uKB"), _dramSizeKB, sizeKB);  // 0KB: not set
   _dramSizeKB = sizeKB;
+}
+
+bool GlobalsClass::isDRAMSizeChosen() const {
+  return _dramSizeChosen;
+}
+
+void GlobalsClass::chooseDRAMSizeKB(uint16_t sizeKB) {
+  setDRAMSizeKB(sizeKB);
+  _dramSizeChosen = true;
 }
 
 uint16_t GlobalsClass::getDetectedDRAMSizeKB() const {

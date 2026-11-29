@@ -21,7 +21,6 @@ namespace {
 
 // The size the DRAM tests are set up for when no DRAM answered and the
 // operator has not chosen one: the standard machine.
-const uint16_t ASSUMED_DRAM_KB = 16;
 
 }  // namespace
 
@@ -224,7 +223,8 @@ void HardwareDetectionConsole::_runQuickProbes() {
   // A bank is 16K. A machine with less - 4K, of other chips, with fewer
   // address lines - is not what the probe was made for and is left out;
   // with none found, the first bank is asked all the same, and says why.
-  const uint16_t sizeKB = _dram.sizeKB;
+  // A bank a faulty chip ended the size scan in is asked too.
+  const uint16_t sizeKB = Detection::dramPresentKB(_dram);
   if (sizeKB == 0 || sizeKB >= 16) {
     uint8_t banks = (uint8_t)(sizeKB / 16);
     banks = banks == 0 ? 1 : (banks > Probes::DRAM_BANKS ? Probes::DRAM_BANKS : banks);
@@ -286,18 +286,17 @@ void HardwareDetectionConsole::_detectDRAMSize() {
                          _dram.readSecond);
   }
 
-  // The configured size is the operator's once it is set (DRAMMenu). While it
-  // is not, it follows detection - and when nothing answered it is set to
-  // 16 KB, the standard machine, so that the DRAM tests can still be run and
-  // show what is wrong. That is an assumption and is shown as one.
+  // The configured size is the operator's once they have chosen it
+  // (DRAMMenu). Until then every detection sets it: to what is there, the
+  // bank a faulty chip ended the scan in included - and when nothing
+  // answered to 16 KB, the standard machine, so that the DRAM tests can
+  // still be run and show what is wrong. What the scan did not measure is
+  // an assumption and is shown as one.
   _dramAssumed = false;
-  if (Globals.getDRAMSizeKB() == 0) {
-    if (_dram.sizeKB == 0) {
-      Globals.setDRAMSizeKB(ASSUMED_DRAM_KB);
-      _dramAssumed = true;
-    } else {
-      Globals.setDRAMSizeKB(_dram.sizeKB);
-    }
+  if (!Globals.isDRAMSizeChosen()) {
+    const Detection::ConfiguredDram configured = Detection::configuredDram(_dram);
+    Globals.setDRAMSizeKB(configured.sizeKB);
+    _dramAssumed = configured.assumed;
   }
 
   // Memory that answers with a bit or two wrong ends the scan like no memory

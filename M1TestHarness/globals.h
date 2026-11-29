@@ -88,6 +88,10 @@ class GlobalsClass {
 
   uint16_t getDRAMSizeKB() const;
   void setDRAMSizeKB(uint16_t sizeKB);
+  // The operator has chosen the size in the DRAM menu: from then on it is
+  // theirs. Until then every hardware detection sets it.
+  bool isDRAMSizeChosen() const;
+  void chooseDRAMSizeKB(uint16_t sizeKB);
 
   uint16_t getDetectedDRAMSizeKB() const;
   void setDetectedDRAMSizeKB(uint16_t sizeKB);
@@ -157,6 +161,7 @@ class GlobalsClass {
   CharMode _charModeWritten;
   uint16_t _dramSizeKB;          // what the tests and the viewer use; 0: not set
   uint16_t _detectedDRAMSizeKB;  // what hardware detection found; 0: none, or not run
+  bool _dramSizeChosen;          // set by the operator, not by detection
   uint8_t _menuItem[MENU_ID_COUNT];
   uint8_t _lastOutcome[TEST_AREA_COUNT];  // 0: none, otherwise 1 + TestOutcome
   Diagnosis::Evidence _evidence;

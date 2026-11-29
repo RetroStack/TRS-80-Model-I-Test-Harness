@@ -56,8 +56,8 @@ Two questions come before any of the tables:
 
 | You see | Most likely | Do this |
 | --- | --- | --- |
-| "DRAM Detected: none", "16KB (assumed)" | The machine is off, the takeover went wrong, or no DRAM works | Run HW Detection again from the main menu. If it repeats with the machine on, run Bus Check, then DRAM Tests |
-| "DRAM Detected: none" with a line "4000 answers, wrong bits 08" under it | Memory is there and one or two of its bits come back wrong: a DRAM chip, or a data line | The machine is on and the cable is good. Run DRAM > DRAM Tests: it names the chip behind each wrong bit. The same bits wrong in Video > VRAM Tests point to the data line instead |
+| "DRAM Detected: none", "16KB (assumed)" | The machine is off, the takeover went wrong, or no DRAM works | Run HW Detection again from the main menu, with the machine on: it sets the size again, as long as you have not set it in the DRAM menu. If it repeats, run Bus Check, then DRAM Tests |
+| "DRAM Detected: none" with a line "4000 answers, wrong bits 08" under it | Memory is there and one or two of its bits come back wrong: a DRAM chip, or a data line. The configured size counts that 16K bank in, "(assumed)" | The machine is on and the cable is good. Run DRAM > DRAM Tests: it names the chip behind each wrong bit. The same bits wrong in Video > VRAM Tests point to the data line instead |
 | "Lowercase Mod: inconclusive" | Video RAM did not read back as either kind of machine does | Run it again. Set Video, Lowercase Mod by hand if you know the machine |
 | "ROM: not recognised" | The ROMs are a version the table does not have, or a ROM or an address line is at fault | ROM, ROM Detection, twice. The same checksums both times are what your ROMs are; the form "ROM set not recognised" takes them |
 | "The ROM read differently than before" | This takeover of the bus, or the one before it, went wrong | Run it again. If it repeats, run Bus Check |

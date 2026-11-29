@@ -231,6 +231,41 @@ void test_a_scan_that_ran_to_the_end_has_no_fault_to_name() {
   TEST_ASSERT_EQUAL_HEX8(0x00, Detection::dramFaultyBits(whole));
 }
 
+// The size the DRAM tests use while the operator has not chosen one.
+
+void test_the_size_that_answered_is_taken_as_measured() {
+  const Detection::DramSize whole = {48, 0, 0, 0, 0, 0};
+  const Detection::ConfiguredDram configured = Detection::configuredDram(whole);
+  TEST_ASSERT_EQUAL_UINT16(48, configured.sizeKB);
+  TEST_ASSERT_FALSE(configured.assumed);
+}
+
+void test_with_nothing_answering_the_standard_16k_is_assumed() {
+  const Detection::ConfiguredDram configured =
+      Detection::configuredDram(endedAt(0x4000, 0, 0x5F, 0x5F));
+  TEST_ASSERT_EQUAL_UINT16(16, configured.sizeKB);
+  TEST_ASSERT_TRUE(configured.assumed);
+}
+
+// A scan that ended at memory with a bit wrong stopped below a faulty chip.
+// The bank it ended in is memory all the same, and the tests are there to
+// find that chip: they test it too, and the size says it was not measured.
+void test_the_bank_a_faulty_chip_ended_the_scan_in_is_tested_too() {
+  // Bank 1 of an Expansion Interface, bit 3: 16K answered.
+  const Detection::DramSize second = endedAt(0x8000, 16, 0xA4, 0x53);
+  TEST_ASSERT_EQUAL_UINT16(32, Detection::dramPresentKB(second));
+  const Detection::ConfiguredDram configured = Detection::configuredDram(second);
+  TEST_ASSERT_EQUAL_UINT16(32, configured.sizeKB);
+  TEST_ASSERT_TRUE(configured.assumed);
+  // Bank 0, a chip stuck: nothing counted, the first bank tested.
+  const Detection::DramSize first = endedAt(0x4000, 0, 0xA0, 0x57);
+  TEST_ASSERT_EQUAL_UINT16(16, Detection::dramPresentKB(first));
+  TEST_ASSERT_EQUAL_UINT16(16, Detection::configuredDram(first).sizeKB);
+  // Past the end of a healthy bank, nothing answers: nothing is added.
+  TEST_ASSERT_EQUAL_UINT16(16, Detection::dramPresentKB(endedAt(0x8000, 16, 0x5F, 0x5F)));
+  TEST_ASSERT_EQUAL_UINT16(48, Detection::dramPresentKB({48, 0, 0, 0, 0, 0}));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_dram_size_of_the_standard_configurations);
@@ -243,6 +278,9 @@ int main(int, char**) {
   RUN_TEST(test_memory_with_a_bad_bit_is_a_fault_not_silence);
   RUN_TEST(test_too_many_wrong_bits_are_not_called_a_fault);
   RUN_TEST(test_a_scan_that_ran_to_the_end_has_no_fault_to_name);
+  RUN_TEST(test_the_size_that_answered_is_taken_as_measured);
+  RUN_TEST(test_with_nothing_answering_the_standard_16k_is_assumed);
+  RUN_TEST(test_the_bank_a_faulty_chip_ended_the_scan_in_is_tested_too);
   RUN_TEST(test_a_stock_board_is_recognised);
   RUN_TEST(test_a_board_with_the_modification_is_recognised);
   RUN_TEST(test_no_video_ram_answering_is_inconclusive_not_fitted);

@@ -94,7 +94,7 @@ const char* DRAMMenu::_getMenuItemConfigValue(uint8_t index) {
 void DRAMMenu::_toggleDRAMSize() {
   const uint16_t sizeKB =
       MemoryMap::nextDramSizeKB(Globals.getDRAMSizeKB(), Globals.getDetectedDRAMSizeKB());
-  Globals.setDRAMSizeKB(sizeKB);  // logs the change
+  Globals.chooseDRAMSizeKB(sizeKB);  // logs the change; detection no longer sets it
 
   // Redraw the menu to show updated config value
   refreshMenu();

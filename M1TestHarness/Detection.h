@@ -136,6 +136,36 @@ inline uint8_t dramFaultyBits(const DramSize& size) {
   return count <= DRAM_FAULT_BITS_MAX ? wrong : (uint8_t)0;
 }
 
+// The DRAM a scan says is there: what answered - and where the scan ended at
+// memory with a bit or two wrong, the whole 16K bank it ended in. A faulty
+// chip is memory all the same, and the tests are there to find it.
+inline uint16_t dramPresentKB(const DramSize& size) {
+  if (dramFaultyBits(size) == 0) {
+    return size.sizeKB;
+  }
+  const uint16_t bank = (uint16_t)((size.endAddress - MemoryMap::DRAM_START) / 0x4000);
+  const uint16_t bankEndKB = (uint16_t)((bank + 1) * 16);
+  return bankEndKB > size.sizeKB ? bankEndKB : size.sizeKB;
+}
+
+// The size the DRAM tests and the viewer use after a scan, while the
+// operator has not chosen one in the DRAM menu: what is there, and the
+// standard 16 KB when nothing answered. `assumed`: it is not what the scan
+// measured, and the screen says so.
+struct ConfiguredDram {
+  uint16_t sizeKB;
+  bool assumed;
+};
+const uint16_t ASSUMED_DRAM_KB = 16;
+
+inline ConfiguredDram configuredDram(const DramSize& size) {
+  const uint16_t presentKB = dramPresentKB(size);
+  if (presentKB == 0) {
+    return {ASSUMED_DRAM_KB, true};
+  }
+  return {presentKB, presentKB != size.sizeKB};
+}
+
 // ---------------------------------------------------------------------------
 // Lower-case modification
 // ---------------------------------------------------------------------------

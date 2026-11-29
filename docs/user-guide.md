@@ -263,7 +263,7 @@ writes a few bytes, and puts back what it wrote over.
 | Quick probes | A short look at everything the bus reaches, while the bus is held anyway: is the ROM's place driven and the gap behind it silent, does each bit of video RAM and of each 16K of DRAM keep what is written, does port FF answer, is the keyboard at rest. "28 passed", or "1 of 28 failed". They decide nothing on this screen; what they found goes to the parts ledger, which says which parts it clears and which it puts under suspicion |
 | ROM | The ROM set, if its checksums are in the library's table |
 | Char Mode | 64 or 32 characters to the line, as the machine reports it |
-| DRAM Configured | The size the DRAM tests and viewer will use. "(assumed)" when no DRAM answered and the standard 16 KB was taken |
+| DRAM Configured | The size the DRAM tests and viewer will use. Every detection sets it until you set it in the DRAM menu; from then on it is yours. "(assumed)" when it is not what answered: no DRAM answered and the standard 16 KB was taken, or a chip with a wrong bit ended the count and its 16K bank is counted in, so that the tests reach it |
 
 If the result is not complete - something was inconclusive, or the bus could not be
 trusted - the LED is yellow and the main menu shows `INC.`. Without the bus nothing is probed:
@@ -390,7 +390,9 @@ also part of the report that About sends to the serial port.
 
 - **DRAM Size** - the size the tests and the viewer use: 4, 8, 16, 32 or 48 KB. LEFT or
   RIGHT steps through them. A size marked `*` is one that was detected and is not a
-  standard size. Above 16 KB the memory is in the Expansion Interface.
+  standard size. Above 16 KB the memory is in the Expansion Interface. Until you set it here,
+  each run of HW Detection sets it; once you have, detection leaves it, and DRAM Tests warns
+  when it is more or less than what was detected.
 - **DRAM Viewer** - the memory from `0x4000` as hex and characters. `UP` and `DN` turn the
   pages; **`RT` sends the whole range to the serial port** as text.
 - **DRAM Tests** - the test suite, below.
