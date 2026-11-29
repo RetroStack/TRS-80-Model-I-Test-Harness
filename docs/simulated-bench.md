@@ -87,6 +87,7 @@ fights  none
 | `fights none [but <line>...]` | the Mega never drove a line against the board |
 | `refresh below <us>` | no DRAM row went longer without a cycle while the bus was held |
 | `trace start <name>`, `trace stop` | from here to there the six strobes, `MUX` and `TEST*` are written to `sim/build/traces/<name>.vcd`, as a logic analyser on the cable would record them: for [the comparison below](#the-bench-against-a-logic-analyser). `stop` fails when no line moved |
+| `joystick <position>` / `press` / `release` | the shield's joystick: `centre`, `up`, `down`, `left`, `right`, `up-left`, `up-right`, `down-left`, `down-right`; its button pressed or released. Centred and released unless said, for the builds with `HARNESS_ENABLE_JOYSTICK` |
 | `mega reset` | the Mega reset, as by its reset button or by a terminal opening the serial port |
 | `mega jump 0` | the Mega jumps to address 0 without a reset, as a program that runs away wraps around to it |
 | `restart allowed` | the firmware may start again once more without failing the scenario |
@@ -101,7 +102,9 @@ or a line after `but` that does not exist, an empty text, a trace name that is n
 digits, `-` and `_`: each fails with the step's grammar. A scenario without a `target` step
 fails. The firmware starting again fails it too: its first log line coming a second time means
 it was reset or ran away and wrapped around, unless a `restart allowed` came first. A fault, a
-key or RESET reaches the Mega's input pins from the next instruction on.
+key or RESET reaches the Mega's input pins from the next instruction on. A pin the Mega drives
+reads its line, as on the chip, so a line a fault holds wins over the Mega's own output: `fault
+net ~{TEST} high` keeps `TEST*` high however the firmware drives it.
 
 Inside a quoted text `\"` is a double quote and `\\` a backslash, so a whole ledger line can be
 expected: `expect "Ledger: suspect Z19 4116 explains \"DRAM 4000 bit 3\" alone=1" 5000`.

@@ -27,6 +27,7 @@
 // What this cannot show: anything electrical. See docs/simulated-bench.md.
 
 extern "C" {
+#include "avr_adc.h"
 #include "avr_ioport.h"
 #include "avr_spi.h"
 #include "avr_uart.h"
@@ -58,6 +59,7 @@ enum class Button : uint8_t { MENU, SELECT, LEFT, RIGHT, DOWN, UP, COUNT };
 
 const uint32_t CPU_HZ = 16000000;
 const uint32_t CYCLES_PER_MS = CPU_HZ / 1000;
+const uint32_t SUPPLY_MV = 5000;
 
 // A board number for a board that is not on the bench.
 const uint8_t NO_BOARD = 0xFF;
@@ -319,6 +321,10 @@ class Bench {
     avr_init(avr_);
     avr_->frequency = CPU_HZ;
     avr_->log = LOG_ERROR;
+    // The shield's supply, against which the ADC measures the joystick.
+    avr_->vcc = SUPPLY_MV;
+    avr_->avcc = SUPPLY_MV;
+    avr_->aref = SUPPLY_MV;
     std::vector<uint8_t> image;
     uint32_t start = 0;
     if (!readIntelHex(hexPath, image, start, loadError_)) {
@@ -334,6 +340,7 @@ class Bench {
 
     connectBus_();
     connectSerial_();
+    setJoystick(0, 0);
   }
 
   virtual ~Bench() {
@@ -467,6 +474,23 @@ class Bench {
   // ---------------------------------------------------------------------
   // The operator
   // ---------------------------------------------------------------------
+
+  // The shield's joystick: x and y each -1, 0 or 1 (left, centre, right;
+  // up, centre, down), as the library reads them: an axis below a quarter of
+  // the supply or above three quarters is moved. Centred unless a step moves
+  // it; an ADC that read 0 would be a stick held up and to the left.
+  void setJoystick(int x, int y) {
+    const uint32_t mv[] = {0, SUPPLY_MV / 2, SUPPLY_MV};
+    avr_raise_irq(avr_io_getirq(avr_, AVR_IOCTL_ADC_GETIRQ, ADC_IRQ_ADC12), mv[x + 1]);
+    avr_raise_irq(avr_io_getirq(avr_, AVR_IOCTL_ADC_GETIRQ, ADC_IRQ_ADC13), mv[y + 1]);
+  }
+
+  // The joystick's button, on Mega pin 39 with its pull-up: released unless
+  // a step presses it.
+  void setJoystickButton(bool down) {
+    joystickDown_ = down;
+    dirty_ = true;
+  }
 
   void hold(Button button, bool down) {
     const uint8_t mask = (uint8_t)(1 << (uint8_t)button);
@@ -714,6 +738,7 @@ class Bench {
     setInput_('K', 1, !isDown_(Button::RIGHT));
     setInput_('K', 2, !isDown_(Button::DOWN));
     setInput_('K', 3, !isDown_(Button::UP));
+    setInput_('G', 2, !joystickDown_);  // Mega pin 39
   }
 
   bool isDown_(Button button) const {
@@ -793,6 +818,7 @@ class Bench {
   bool loaded_;
   std::string loadError_;
   std::string log_;
+  bool joystickDown_ = false;
   size_t lineStart_ = 0;   // where the line being received begins in log_
   std::string firstLine_;  // the first line the firmware wrote
   uint32_t restarts_ = 0;  // how often that line came again

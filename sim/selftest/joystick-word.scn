@@ -1,0 +1,4 @@
+# must fail: joystick: centre | up | down
+name    A joystick position the stick does not have
+target  nothing
+joystick upward
