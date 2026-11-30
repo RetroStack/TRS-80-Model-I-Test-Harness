@@ -31,15 +31,19 @@ ALL = ("RAS", "CAS", "RD", "WR", "IN", "OUT", "MUX", "TEST")
 
 
 def recording(reads=400, read=READ, period=12562.5, width=1312.5, latency=5500.0,
-              step=36312.5, phase=0.0, strays=0):
+              step=36312.5, phase=0.0, strays=0, release=1000.0, early_hold=None):
     """The changes of the eight lines while the harness holds the bus: [(ns, line, level)].
 
     Before and after the hold the strobes and MUX are not driven (None).
     A refresh that falls into a read waits until `latency` after it.
     strays: so many cycles of a kind of their own (WR* alone) at the end.
+    release: how long after the lines are let go TEST* rises.
+    early_hold: a hold of so many ns before, in which nothing is done.
     """
     start = 1e6
     events = [(0.0, line, None) for line in ALL if line != "TEST"] + [(0.0, "TEST", 1)]
+    if early_hold is not None:
+        events += [(100000.0, "TEST", 0), (100000.0 + early_hold, "TEST", 1)]
     events.append((start - 3000.0, "TEST", 0))
     events += [(start - 2000.0, line, 1) for line in compare.STROBES]
     events.append((start - 2000.0, "MUX", 0))
@@ -69,7 +73,7 @@ def recording(reads=400, read=READ, period=12562.5, width=1312.5, latency=5500.0
         events += [(at, "WR", 0), (at + 2000.0, "WR", 1)]
     quiet = end + 20000.0 + strays * 20000.0 + 20000.0
     events += [(quiet, line, None) for line in ALL if line != "TEST"]
-    events.append((quiet + 1000.0, "TEST", 1))
+    events.append((quiet + release, "TEST", 1))
     return sorted(events, key=lambda event: event[0])
 
 
@@ -236,6 +240,17 @@ class Cycles(unittest.TestCase):
         self.assertEqual(kinds["read"]["offsets"], [offset for _, _, offset in READ])
         self.assertEqual(kinds["refresh"]["offsets"], [0.0, 1312.5])
 
+    def test_how_long_the_bus_is_held(self):
+        figures = summary(recording(early_hold=200000.0))["figures"]
+        long_hold = 1e6 + 400 * 36312.5 + 40000.0 + 1000.0 - (1e6 - 3000.0)
+        self.assertAlmostEqual(figures["TEST* held, the longest"], long_hold, places=1)
+        self.assertAlmostEqual(figures["TEST* held, the median"],
+                               (long_hold + 200000.0) / 2, places=1)
+        self.assertEqual(compare.holds_of([(0.0, 0), (10.0, 1)]), [10.0])
+        # A hold the recording begins in, or one that is cut by an undriven
+        # TEST*, has no length.
+        self.assertEqual(compare.holds_of([(0.0, 1), (5.0, 0), (6.0, None), (9.0, 1)]), [])
+
     def test_the_figures_between_the_cycles(self):
         figures = summary(recording(reads=400))["figures"]
         self.assertAlmostEqual(figures["refresh period"], 12562.5)
@@ -311,7 +326,10 @@ class Agreement(unittest.TestCase):
         few = captured(recording(strays=3))
         self.assertEqual(verdict(events, few)[0], [])
         many = captured(recording(strays=60))
-        differences = verdict(events, many)[0]
+        # The 60 cycles also make the hold 1.2 ms longer, which the figures
+        # of TEST* see: not what this is about.
+        differences = [line for line in verdict(events, many)[0]
+                       if not line.startswith("TEST* held")]
         self.assertEqual(len(differences), 1)
         self.assertIn("kinds the bench does not make", differences[0])
         self.assertIn("WR:\\/", differences[0])
@@ -360,6 +378,23 @@ class Differences(unittest.TestCase):
         found = self.differences(reads=0)
         self.assertTrue(any(line.startswith("read") and "0 in the capture" in line
                             for line in found), found)
+
+    def test_the_bus_held_two_per_cent_longer(self):
+        # The hold is 14.6 ms long: 300 us more.
+        found = self.differences(release=301000.0)
+        self.assertTrue(any(line.startswith("TEST* held, the longest") for line in found), found)
+        self.assertTrue(all(line.startswith("TEST* held") for line in found), found)
+
+    def test_a_short_hold_that_lasts_twice_as_long(self):
+        # The median of a short hold and the long one moves; the longest does not.
+        found = verdict(recording(early_hold=200000.0),
+                        captured(recording(early_hold=400000.0)))[0]
+        self.assertTrue(any(line.startswith("TEST* held, the median") for line in found), found)
+        self.assertFalse(any(line.startswith("TEST* held, the longest") for line in found), found)
+
+    def test_a_difference_says_by_how_much_the_two_may_differ(self):
+        found = self.differences(read=self.moved(CAS1=5250.0))
+        self.assertRegex(found[0], r"\(may differ by [0-9.]+ ns\)$")
 
     def test_an_edge_that_is_missing(self):
         # MUX never moves: every read is of another kind.
@@ -445,6 +480,36 @@ class CommandLine(unittest.TestCase):
         self.assertEqual(status, 0, text)
         self.assertIn("Lines compared: RAS, CAS, RD", text)
         self.assertIn("left out", text)
+
+    def test_a_tolerance_given_replaces_the_two_sample_periods(self):
+        # CAS* rises 250 ns late: off by more than two samples at 24 MHz, not
+        # by more than 400 ns and a hundredth.
+        events = recording()
+        read = [(line, level, 5250.0 if (line, level) == ("CAS", 1) else offset)
+                for line, level, offset in READ]
+        late = vcd(captured(recording(read=read)))
+        self.assertEqual(self.run_main(vcd(events), late)[0], 1)
+        status, text = self.run_main(vcd(events), late, options=("--tolerance-ns", "400"))
+        self.assertEqual(status, 0, text)
+        status, text = self.run_main(vcd(events), vcd(captured(events)),
+                                     options=("--tolerance-ns", "0"))
+        self.assertEqual(status, 1, text)
+
+    def test_a_capture_without_test_leaves_the_holds_unjudged(self):
+        events = recording()
+        names = {line: (BENCH_NAMES[line] if line != "TEST" else "X_TEST") for line in ALL}
+        status, text = self.run_main(vcd(events), vcd(captured(events), names=names))
+        self.assertEqual(status, 0, text)
+        self.assertIn("NOT JUDGED  how long TEST* holds the bus: the capture has no TEST*", text)
+        self.assertNotIn("DIFFERENT", text)
+
+    def test_two_recordings_with_nothing_to_compare_end_with_status_two(self):
+        # A hold with no cycle in it: no kind of cycle, no figure of them.
+        # Agreeing would say nothing.
+        empty = vcd(recording(reads=0))
+        status, text = self.run_main(empty, empty)
+        self.assertEqual(status, 2, text)
+        self.assertEqual(text, "")
 
     def test_what_cannot_be_compared_ends_with_status_two(self):
         events = recording(reads=30)

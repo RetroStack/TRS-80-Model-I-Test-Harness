@@ -282,12 +282,17 @@ interrupts off:
 | cycle to refresh | 5.5 us | how soon after a read the refresh that waited gets in: the interrupt's way in |
 | read to the next | 36.3 us | the loop around a read, and what the refresh costs it |
 | 128 refreshes, the longest | 1.630 ms | every row of the DRAM once. This is the figure the 2 ms of [constraints.md](constraints.md), section 2, is about |
+| TEST* held, the longest | 2.25 s | how long the harness holds the bus at one stretch, from `TEST*`'s own edges; not judged when the capture has no `TEST*` |
+| TEST* held, the median | 1.12 s | the same for the median hold |
 
 An edge may be off by two sample periods and a hundredth - the two clocks are not the same
 crystal. The tool takes the sample rate from the file where sigrok has written it, else
 from the times in it; `--rate-hz 24000000` says it outright. It prints both tables and ends
 with "The capture agrees with the bench" (exit status 0) or with one `DIFFERENT` line for
-each figure that is off (1). What it cannot read it says, with status 2.
+each figure that is off (1), saying by how much the two may differ. What it cannot read it
+says, with status 2 - and so it does when nothing could be compared: no kind of cycle the
+bench made twenty of, and no figure of the cycles. `--tolerance-ns` replaces the two sample
+periods.
 
 **What a difference means.** Inside a cycle: the bench stamps a pin at the wrong moment,
 or the two are not the same build. Between cycles: the simulator's timer or its interrupts

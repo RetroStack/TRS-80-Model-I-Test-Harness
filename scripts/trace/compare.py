@@ -27,14 +27,17 @@ other:
     pulse's period, how soon after a cycle the refresh that waited gets in,
     how long 128 refreshes in a row take (every row of the DRAM once), and
     the time from one cycle to the next of its kind.
+  - Where both files have TEST*: how long the harness holds the bus, the
+    longest hold and the median one - from TEST*'s own edges, which no
+    noise on the open strobes can move.
 
 Channels are known by name - RAS, CAS, MUX, RD, WR, IN, OUT, TEST, with or
 without an asterisk, "_N" or "~" - or by --map D0=RAS,D1=CAS,... for an
 analyser that calls them D0 to D7. What both files have is compared; RAS*
 has to be among it.
 
-Exit status: 0 the two agree, 1 they differ, 2 a file cannot be read or
-compared. Standard library only.
+Exit status: 0 the two agree, 1 they differ, 2 a file cannot be read, or
+nothing in it can be compared. Standard library only.
 """
 
 import argparse
@@ -351,7 +354,36 @@ def summary_of(changes, lines):
         if len(steps) >= MIN_IN_CAPTURE:
             figures["%s to the next (%s)" % (name_of(kind), signature(kind))] = \
                 statistics.median(steps)
+    # How long the bus is held: what the firmware does with it, at the
+    # simulator's speed or the Mega's.
+    if "TEST" in lines:
+        holds = holds_of(changes["TEST"])
+        if holds:
+            figures["TEST* held, the longest"] = max(holds)
+            figures["TEST* held, the median"] = statistics.median(holds)
     return {"cycles": len(cycles), "shapes": shapes, "figures": figures}
+
+
+def holds_of(changes):
+    """How long each hold of the bus lasted: from a fall of TEST* to its rise, in ns.
+
+    A hold the recording begins or ends in is not one: its length is unknown.
+    """
+    holds = []
+    fall = None
+    level = None
+    for time, new in changes:
+        if new == level:
+            continue
+        if new == 0:
+            fall = time
+        elif new == 1 and fall is not None:
+            holds.append(time - fall)
+            fall = None
+        else:
+            fall = None  # not driven: the hold, if one ran, is not measured
+        level = new
+    return holds
 
 
 def describe(summary, out):
@@ -379,8 +411,8 @@ def compare(bench, capture, sample, tolerance=None):
     def off(name, expected, found, relative=RELATIVE):
         allowed = absolute + relative * abs(expected)
         if abs(found - expected) > allowed:
-            differences.append("%s: %.1f ns in the bench, %.1f ns in the capture (%.1f allowed)"
-                               % (name, expected, found, allowed))
+            differences.append("%s: %.1f ns in the bench, %.1f ns in the capture "
+                               "(may differ by %.1f ns)" % (name, expected, found, allowed))
 
     for kind, shape in sorted(bench["shapes"].items(), key=lambda item: -item[1]["count"]):
         if shape["count"] < MIN_IN_BENCH:
@@ -419,6 +451,17 @@ def compare(bench, capture, sample, tolerance=None):
             off(name, value, capture["figures"][name],
                 RELATIVE_SPAN if name.startswith("128") else RELATIVE)
     return differences, skipped
+
+
+def judged_by(bench, sample):
+    """How many kinds of cycle and figures of the cycles compare() judges. None: the two
+    recordings would "agree" without anything having been compared. The figures of TEST*
+    alone are no comparison of the bus."""
+    kinds = sum(1 for shape in bench["shapes"].values()
+                if shape["count"] >= MIN_IN_BENCH
+                and not (shape["pulse"] is not None and shape["pulse"] < 2 * sample))
+    figures = sum(1 for name in bench["figures"] if not name.startswith("TEST*"))
+    return kinds + figures
 
 
 # ---------------------------------------------------------------------------
@@ -482,6 +525,9 @@ def main(arguments, out=sys.stdout):
             sample, how = sample_period(capture, lines), "from the times in it"
         ours = summary_of(bench.changes, lines)
         theirs = summary_of(capture.changes, lines)
+        if judged_by(ours, sample) == 0:
+            raise Unreadable("nothing to compare: no kind of cycle with %d in the bench trace"
+                             % MIN_IN_BENCH)
     except Unreadable as error:
         sys.stderr.write("compare.py: %s\n" % error)
         return 2
@@ -495,6 +541,8 @@ def main(arguments, out=sys.stdout):
     out.write("\nThe capture\n")
     describe(theirs, out)
     differences, skipped = compare(ours, theirs, sample, options.tolerance_ns)
+    if "TEST" in left_out:
+        skipped.append("how long TEST* holds the bus: the capture has no TEST*")
     out.write("\n")
     for line in skipped:
         out.write("NOT JUDGED  %s\n" % line)
