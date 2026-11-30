@@ -1,12 +1,11 @@
 // The bus check's line checks (M1TestHarness/BusLineCheck.h): the rule that
-// calls a line stuck, and the checks run on the board model beside the copy
-// the fault tables are computed from (probeBusLines(), boardsim/ProbeRun.h).
+// calls a line stuck, and the checks on the board model as the screen
+// records them, beside probeBusLines() (boardsim/ProbeRun.h), which runs the
+// same checks for the fault tables and notes their results itself.
 //
-// The screen runs these templates on the Mega's pins. Here they run on the
-// harness's pins of the model; for every fault of the Rev G and of an
-// Expansion Interface alone they have to find what probeBusLines() finds.
-// A difference means one of the two copies has drifted from the other, and
-// the tables say something the bus check does not.
+// For every fault of the Rev G and of an Expansion Interface alone the two
+// have to note the same probes: the screen's record (ProbeEvidence.h, not a
+// source of the tables) and the tables' own may not drift apart.
 #include <stdint.h>
 #include <stdio.h>
 #include <unity.h>
@@ -62,86 +61,9 @@ typedef BusLineCheck::Check<ScriptedPins> ScriptedCheck;
 // The board model's pins
 // ---------------------------------------------------------------------------
 
-// ControlLine's order, as the model names the lines.
-const BoardSim::BusLine LINE_OF[ControlLines::COUNT] = {
-    BoardSim::BusLine::RAS, BoardSim::BusLine::MUX,     BoardSim::BusLine::CAS,
-    BoardSim::BusLine::RD,  BoardSim::BusLine::WR,      BoardSim::BusLine::IN,
-    BoardSim::BusLine::OUT, BoardSim::BusLine::SYS_RES, BoardSim::BusLine::INT_ACK,
-    BoardSim::BusLine::INT, BoardSim::BusLine::TEST,    BoardSim::BusLine::WAIT,
-};
-
-// The harness's pins on the model, as MegaPins drives the Mega's: level
-// before direction, direction before level, one line at a time.
-struct ModelPins {
-  explicit ModelPins(BoardSim::SimBus& simBus) : bus(simBus) {}
-
-  bool dataReadsHigh(uint8_t line) {
-    return ((bus.readDataBus() >> line) & 1) != 0;
-  }
-  bool addressReadsHigh(uint8_t line) {
-    return ((bus.readAddressBus() >> line) & 1) != 0;
-  }
-  bool controlReadsHigh(uint8_t line) {
-    return bus.readLine(LINE_OF[line]);
-  }
-  bool controlReadsLow(uint8_t line) {
-    return !bus.readLine(LINE_OF[line]);
-  }
-  bool dataLowWhenDriven(uint8_t line) {
-    const uint8_t mask = (uint8_t)(1 << line);
-    bus.writeDataBus(mask);
-    bus.configDataPins(mask);
-    const bool low = (bus.readDataBus() & mask) == 0;
-    floatDataBus();
-    return low;
-  }
-  bool addressLowWhenDriven(uint8_t line) {
-    const uint16_t mask = (uint16_t)(1U << line);
-    bus.writeAddressBus(mask);
-    bus.configAddressPins(mask);
-    const bool low = (bus.readAddressBus() & mask) == 0;
-    floatAddressBus();
-    return low;
-  }
-  bool controlLowWhenDriven(uint8_t line) {
-    bus.writeLine(LINE_OF[line], true);
-    bus.configLine(LINE_OF[line], true);
-    const bool low = !bus.readLine(LINE_OF[line]);
-    release((ControlLine)line);
-    return low;
-  }
-  void floatDataBus() {
-    bus.configDataPins(0x00);
-    bus.writeDataBus(0x00);
-  }
-  void floatAddressBus() {
-    bus.configAddressPins(0x0000);
-    bus.writeAddressBus(0x0000);
-  }
-  void release(ControlLine line) {
-    bus.configLine(LINE_OF[(uint8_t)line], false);
-    bus.writeLine(LINE_OF[(uint8_t)line], false);
-  }
-  void releaseBusControl() {
-    for (uint8_t i = 0; i < ControlLines::BUS_CONTROL_COUNT; i++) {
-      release((ControlLine)i);
-    }
-  }
-  void releaseWithPullUp(ControlLine line, bool on) {
-    release(line);
-    if (on) {
-      bus.writeLine(LINE_OF[(uint8_t)line], true);
-    }
-  }
-  void releaseDrivenControlLines() {
-    releaseBusControl();
-    release(ControlLine::INT);
-    release(ControlLine::WAIT);
-  }
-  void pause(uint16_t) {}
-
-  BoardSim::SimBus& bus;
-};
+// The harness's pins on the model (boardsim/ProbeRun.h), which the tables'
+// bus check runs the line checks on as well.
+typedef BoardSim::LinePins ModelPins;
 
 // What both copies note: the stuck-line probes and the lines the harness
 // shares or only reads. TEST* at rest and SYS_RES* are asked by the screen
@@ -249,13 +171,13 @@ void assertAgreeOnEveryFault(Target::Kind kind, bool intLowIsAFault, bool interf
     failing = (uint16_t)(failing + (header.failed.empty() ? 0 : 1));
     const int probe = firstDifference(header, tables);
     if (probe >= 0) {
-      char board[24], part[24], value[24], what[24];
-      BoardSim::describe(first, faults[index], board, part, value, what, sizeof(board));
+      BoardSim::FaultText text;
+      BoardSim::describe(first, faults[index], text);
       char message[128];
       snprintf(message, sizeof(message), "fault %u (%s %s %s): probe %d ran %d/%d failed %d/%d",
-               (unsigned)index, board, part, what, probe, header.ran.has((uint8_t)probe),
-               tables.ran.has((uint8_t)probe), header.failed.has((uint8_t)probe),
-               tables.failed.has((uint8_t)probe));
+               (unsigned)index, text.board, text.part, text.what, probe,
+               header.ran.has((uint8_t)probe), tables.ran.has((uint8_t)probe),
+               header.failed.has((uint8_t)probe), tables.failed.has((uint8_t)probe));
       TEST_FAIL_MESSAGE(message);
     }
   }

@@ -161,9 +161,8 @@ struct Swap {
     from = newFrom;
     with = newWith;
     failedBefore = evidence.failed;
-    for (uint8_t i = 0; i < Probes::Set::BYTES; i++) {
-      ranBefore.bits[i] = (uint8_t)(evidence.passed.bits[i] | evidence.failed.bits[i]);
-    }
+    ranBefore = evidence.passed;
+    ranBefore.addAll(evidence.failed);
     areasFailedBefore = areasFailed;
   }
 };

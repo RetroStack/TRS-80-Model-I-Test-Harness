@@ -110,9 +110,8 @@ LineWriter logWriter() {
 void logBegin() {
   const Diagnosis::Evidence& evidence = Globals.getEvidence();
   Globals.logger.infoF(F("Ledger: BEGIN board=%S passed=%u failed=%u ran=%S%S target=%S"),
-                       Globals.getBoardRevisionString(), LedgerReading::countOf(evidence.passed),
-                       LedgerReading::countOf(evidence.failed),
-                       evidence.machineRan ? F("yes") : F("no"),
+                       Globals.getBoardRevisionString(), evidence.passed.count(),
+                       evidence.failed.count(), evidence.machineRan ? F("yes") : F("no"),
                        evidence.pictureGood ? F(" picture=yes") : F(""), Globals.getTargetString());
 
   // What the ledger is computed from, for a replay (LedgerLog.h).

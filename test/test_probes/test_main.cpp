@@ -20,14 +20,6 @@ namespace {
 
 typedef BoardSim::RevGMachine Machine;
 
-uint8_t countOf(const Probes::Set& set) {
-  uint8_t count = 0;
-  for (uint8_t probe = 0; probe < Probes::COUNT; probe++) {
-    count = (uint8_t)(count + (set.has(probe) ? 1 : 0));
-  }
-  return count;
-}
-
 // Whether `findings` failed exactly the probes listed (ended by 0xFF).
 void assertFailedOnly(const Findings& findings, const uint8_t* expected, const char* what) {
   Probes::Set wanted;
@@ -105,7 +97,7 @@ void test_a_healthy_rev_g_fails_no_probe() {
   assertFailedOnly(findings, none, "healthy");
   // Everything ran but the two banks it does not have, and the checks of
   // the Expansion Interface it does not have either.
-  TEST_ASSERT_EQUAL_UINT8(Probes::COUNT - 16 - Probes::EI_CHECK_COUNT, countOf(findings.ran));
+  TEST_ASSERT_EQUAL_UINT8(Probes::COUNT - 16 - Probes::EI_CHECK_COUNT, findings.ran.count());
   TEST_ASSERT_EQUAL_UINT32(0, machine.board.contentions());
 }
 
@@ -116,7 +108,7 @@ void test_a_healthy_rev_g_with_expansion_interface_fails_no_probe() {
   const Findings findings = BoardSim::runProbes(machine, 3, true);
   const uint8_t none[] = {0xFF};
   assertFailedOnly(findings, none, "with Expansion Interface");
-  TEST_ASSERT_EQUAL_UINT8(Probes::COUNT, countOf(findings.ran));
+  TEST_ASSERT_EQUAL_UINT8(Probes::COUNT, findings.ran.count());
   // The probes put a value on the data bus between cycles (pull): nothing
   // on either board drives it then.
   TEST_ASSERT_EQUAL_UINT32(0, machine.board.contentions());
@@ -150,7 +142,7 @@ void test_with_test_held_low_by_something_else_only_that_is_found() {
   const Findings findings = BoardSim::runProbes(machine);
   const uint8_t expected[] = {Probes::id(Probes::OTHER_LINE, Probes::TEST_NOT_LOW), 0xFF};
   assertFailedOnly(findings, expected, "TEST* low");
-  TEST_ASSERT_EQUAL_UINT8(1, countOf(findings.ran));
+  TEST_ASSERT_EQUAL_UINT8(1, findings.ran.count());
 }
 
 void test_the_lines_the_bus_is_not_run_with_are_each_found_held() {

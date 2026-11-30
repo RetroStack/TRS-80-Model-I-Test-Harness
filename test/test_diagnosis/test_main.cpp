@@ -80,23 +80,13 @@ Dictionary small() {
 PartState stateOfPart(const Dictionary& dictionary, const Evidence& evidence, uint8_t index) {
   Verdicts verdicts;
   Diagnosis::judge(dictionary, evidence, verdicts);
-  Part part;
-  FaultDictionary::partAt(dictionary, index, part);
-  return Diagnosis::stateOf(part, Diagnosis::tallyOf(dictionary, verdicts, index), evidence);
+  return Diagnosis::stateOf(dictionary, verdicts, evidence, index);
 }
 
 Evidence nothingKnown() {
   Evidence evidence;
   evidence.clear();
   return evidence;
-}
-
-uint8_t countOf(const Probes::Set& set) {
-  uint8_t count = 0;
-  for (uint8_t probe = 0; probe < Probes::COUNT; probe++) {
-    count = (uint8_t)(count + (set.has(probe) ? 1 : 0));
-  }
-  return count;
 }
 
 int partNamed(const Dictionary& dictionary, const char* ref, uint8_t board) {
@@ -183,7 +173,7 @@ void test_a_failure_suspects_every_fault_that_fails_it() {
   Probes::Set explained;
   Diagnosis::explainedBy(dictionary, evidence, verdicts, U1, explained);
   TEST_ASSERT_TRUE(explained.has(A));
-  TEST_ASSERT_EQUAL_UINT8(1, countOf(explained));
+  TEST_ASSERT_EQUAL_UINT8(1, explained.count());
   bool everything = false;
   TEST_ASSERT_EQUAL_UINT8(
       1, Diagnosis::explainsAtOnce(dictionary, evidence, verdicts, U1, everything));
@@ -228,12 +218,12 @@ void test_each_failure_keeps_its_own_suspects() {
   // U2 has a fault for each of the two failures, U1 and U5 for one.
   Probes::Set explained;
   Diagnosis::explainedBy(dictionary, evidence, verdicts, U2, explained);
-  TEST_ASSERT_EQUAL_UINT8(2, countOf(explained));
+  TEST_ASSERT_EQUAL_UINT8(2, explained.count());
   Diagnosis::explainedBy(dictionary, evidence, verdicts, U1, explained);
-  TEST_ASSERT_EQUAL_UINT8(1, countOf(explained));
+  TEST_ASSERT_EQUAL_UINT8(1, explained.count());
   Diagnosis::explainedBy(dictionary, evidence, verdicts, U5, explained);
   TEST_ASSERT_TRUE(explained.has(C));
-  TEST_ASSERT_EQUAL_UINT8(1, countOf(explained));
+  TEST_ASSERT_EQUAL_UINT8(1, explained.count());
 
   Probes::Set left = evidence.failed;
   Diagnosis::removeExplained(dictionary, verdicts, left);
@@ -327,7 +317,7 @@ void test_a_failure_nothing_explains_is_kept_not_dropped() {
   Probes::Set left = evidence.failed;
   Diagnosis::removeExplained(dictionary, verdicts, left);
   TEST_ASSERT_TRUE(left.has(B));
-  TEST_ASSERT_EQUAL_UINT8(1, countOf(left));
+  TEST_ASSERT_EQUAL_UINT8(1, left.count());
 
   // D failed, and no fault of the model fails D at all.
   evidence = nothingKnown();
@@ -494,10 +484,7 @@ Diagnosed diagnose(BoardSim::ModelIMachine& machine) {
 PartState stateIn(const Diagnosed& diagnosed, const char* ref, uint8_t board = 0) {
   const int index = partNamed(REV_G, ref, board);
   TEST_ASSERT_TRUE_MESSAGE(index >= 0, ref);
-  Part part;
-  FaultDictionary::partAt(REV_G, (uint8_t)index, part);
-  return Diagnosis::stateOf(part, Diagnosis::tallyOf(REV_G, diagnosed.verdicts, (uint8_t)index),
-                            diagnosed.evidence);
+  return Diagnosis::stateOf(REV_G, diagnosed.verdicts, diagnosed.evidence, (uint8_t)index);
 }
 
 }  // namespace
@@ -514,10 +501,7 @@ void test_a_healthy_rev_g_clears_every_fault_a_probe_sees() {
   }
   uint8_t counts[(uint8_t)PartState::COUNT] = {0};
   for (uint8_t i = 0; i < REV_G.partCount; i++) {
-    Part part;
-    FaultDictionary::partAt(REV_G, i, part);
-    counts[(uint8_t)Diagnosis::stateOf(part, Diagnosis::tallyOf(REV_G, diagnosed.verdicts, i),
-                                       diagnosed.evidence)]++;
+    counts[(uint8_t)Diagnosis::stateOf(REV_G, diagnosed.verdicts, diagnosed.evidence, i)]++;
   }
   TEST_ASSERT_EQUAL_UINT8(0, counts[(uint8_t)PartState::SUSPECT]);
   TEST_ASSERT_EQUAL_UINT8(0, counts[(uint8_t)PartState::NOT_TESTED]);
@@ -628,10 +612,11 @@ void test_a_sample_of_all_faults_leads_back_to_the_part() {
     const BoardSim::FaultOutcome outcome =
         BoardSim::checkFault<BoardSim::RevGMachine>(REV_G, index);
     // The fault by its number and in words: "fault 1247: Main board Z19 pin 14 low".
-    char board[24], part[24], value[24], what[24];
-    BoardSim::describe(first, faults[index], board, part, value, what, sizeof(board));
+    BoardSim::FaultText text;
+    BoardSim::describe(first, faults[index], text);
     char message[112];
-    snprintf(message, sizeof(message), "fault %u: %s %s %s", (unsigned)index, board, part, what);
+    snprintf(message, sizeof(message), "fault %u: %s %s %s", (unsigned)index, text.board, text.part,
+             text.what);
     TEST_ASSERT_TRUE_MESSAGE(outcome.right(), message);
     if (outcome.seen) {
       seen++;
@@ -654,10 +639,11 @@ void test_a_sample_of_the_interface_faults_leads_back_to_the_part() {
   for (size_t index = 1; index < count; index += 173) {
     const BoardSim::FaultOutcome outcome = BoardSim::checkFault<BoardSim::EiMachine>(EI, index);
     // The fault by its number and in words: "fault 1247: Main board Z19 pin 14 low".
-    char board[24], part[24], value[24], what[24];
-    BoardSim::describe(first, faults[index], board, part, value, what, sizeof(board));
+    BoardSim::FaultText text;
+    BoardSim::describe(first, faults[index], text);
     char message[112];
-    snprintf(message, sizeof(message), "fault %u: %s %s %s", (unsigned)index, board, part, what);
+    snprintf(message, sizeof(message), "fault %u: %s %s %s", (unsigned)index, text.board, text.part,
+             text.what);
     TEST_ASSERT_TRUE_MESSAGE(outcome.right(), message);
     if (outcome.seen) {
       seen++;

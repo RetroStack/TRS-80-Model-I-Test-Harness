@@ -131,13 +131,8 @@ struct Verdicts {
 inline uint8_t explainsOf(const FaultDictionary::Dictionary& dictionary, uint16_t fault,
                           const Probes::Set& rest, Probes::Set& which) {
   FaultDictionary::probesOf(dictionary, fault, which);
-  uint8_t count = 0;
-  for (uint8_t i = 0; i < Probes::Set::BYTES; i++) {
-    which.bits[i] = (uint8_t)(which.bits[i] & rest.bits[i]);
-    for (uint8_t bits = which.bits[i]; bits != 0; bits = (uint8_t)(bits & (bits - 1))) {
-      count++;
-    }
-  }
+  which.keep(rest);
+  const uint8_t count = which.count();
   return count;
 }
 
@@ -161,17 +156,13 @@ inline void judge(const FaultDictionary::Dictionary& dictionary, const Evidence&
   for (uint16_t fault = 0; fault < classes; fault++) {
     Probes::Set fails;
     FaultDictionary::probesOf(dictionary, fault, fails);
-    Verdict verdict = Verdict::OPEN;
-    for (uint8_t i = 0; i < Probes::Set::BYTES; i++) {
-      if (fails.bits[i] & evidence.passed.bits[i] & ~evidence.failed.bits[i]) {
-        verdict = Verdict::CLEARED;
-        break;
-      }
-      if (fails.bits[i] & evidence.failed.bits[i]) {
-        verdict = Verdict::SHADOWED;
-      }
-    }
-    out.set(fault, verdict);
+    // A probe of it passed and never failed: cleared. One failed: shadowed.
+    Probes::Set clearing = fails;
+    clearing.keep(evidence.passed);
+    clearing.remove(evidence.failed);
+    out.set(fault, !clearing.empty()              ? Verdict::CLEARED
+                   : fails.meets(evidence.failed) ? Verdict::SHADOWED
+                                                  : Verdict::OPEN);
   }
 
   Probes::Set rest = evidence.failed;
@@ -196,14 +187,12 @@ inline void judge(const FaultDictionary::Dictionary& dictionary, const Evidence&
       if (out.of(fault) == Verdict::SHADOWED) {
         Probes::Set which;
         explainsOf(dictionary, fault, rest, which);
-        if (memcmp(which.bits, explained.bits, Probes::Set::BYTES) == 0) {
+        if (which == explained) {
           out.set(fault, Verdict::SUSPECT);
         }
       }
     }
-    for (uint8_t i = 0; i < Probes::Set::BYTES; i++) {
-      rest.bits[i] = (uint8_t)(rest.bits[i] & ~explained.bits[i]);
-    }
+    rest.remove(explained);
   }
 }
 
@@ -279,30 +268,41 @@ inline PartState stateOf(const FaultDictionary::Part& part, const Tally& tally,
   return PartState::NOT_REACHED;
 }
 
+// The state of the dictionary's part with this index.
+inline PartState stateOf(const FaultDictionary::Dictionary& dictionary, const Verdicts& verdicts,
+                         const Evidence& evidence, uint8_t index) {
+  FaultDictionary::Part part;
+  FaultDictionary::partAt(dictionary, index, part);
+  return stateOf(part, tallyOf(dictionary, verdicts, index), evidence);
+}
+
 // ---------------------------------------------------------------------------
 // The suspects
 // ---------------------------------------------------------------------------
+
+// Whether a fault of this part is a member of the class.
+inline bool classHasPart(const FaultDictionary::Dictionary& dictionary, uint16_t fault,
+                         uint8_t part) {
+  const uint16_t end = FaultDictionary::firstMemberOf(dictionary, (uint16_t)(fault + 1));
+  for (uint16_t m = FaultDictionary::firstMemberOf(dictionary, fault); m < end; m++) {
+    if (FaultDictionary::memberAt(dictionary, m).part == part) {
+      return true;
+    }
+  }
+  return false;
+}
 
 // The failed probes that a fault of this part would explain.
 inline void explainedBy(const FaultDictionary::Dictionary& dictionary, const Evidence& evidence,
                         const Verdicts& verdicts, uint8_t part, Probes::Set& out) {
   out.clear();
-  uint16_t first = FaultDictionary::firstMemberOf(dictionary, 0);
   for (uint16_t fault = 0; fault < dictionary.classCount; fault++) {
-    const uint16_t end = FaultDictionary::firstMemberOf(dictionary, (uint16_t)(fault + 1));
-    if (verdicts.of(fault) == Verdict::SUSPECT) {
-      for (uint16_t m = first; m < end; m++) {
-        if (FaultDictionary::memberAt(dictionary, m).part == part) {
-          Probes::Set fails;
-          FaultDictionary::probesOf(dictionary, fault, fails);
-          for (uint8_t i = 0; i < Probes::Set::BYTES; i++) {
-            out.bits[i] = (uint8_t)(out.bits[i] | (fails.bits[i] & evidence.failed.bits[i]));
-          }
-          break;
-        }
-      }
+    if (verdicts.of(fault) == Verdict::SUSPECT && classHasPart(dictionary, fault, part)) {
+      Probes::Set fails;
+      FaultDictionary::probesOf(dictionary, fault, fails);
+      fails.keep(evidence.failed);
+      out.addAll(fails);
     }
-    first = end;
   }
 }
 
@@ -313,29 +313,14 @@ inline void explainedBy(const FaultDictionary::Dictionary& dictionary, const Evi
 inline uint8_t explainsAtOnce(const FaultDictionary::Dictionary& dictionary,
                               const Evidence& evidence, const Verdicts& verdicts, uint8_t part,
                               bool& everything) {
-  uint8_t failedCount = 0;
-  for (uint8_t probe = 0; probe < Probes::COUNT; probe++) {
-    failedCount = (uint8_t)(failedCount + (evidence.failed.has(probe) ? 1 : 0));
-  }
+  const uint8_t failedCount = evidence.failed.count();
   uint8_t best = 0;
-  uint16_t first = FaultDictionary::firstMemberOf(dictionary, 0);
   for (uint16_t fault = 0; fault < dictionary.classCount; fault++) {
-    const uint16_t end = FaultDictionary::firstMemberOf(dictionary, (uint16_t)(fault + 1));
-    if (verdicts.of(fault) == Verdict::SUSPECT) {
-      for (uint16_t m = first; m < end; m++) {
-        if (FaultDictionary::memberAt(dictionary, m).part == part) {
-          uint8_t count = 0;
-          for (uint8_t probe = 0; probe < Probes::COUNT; probe++) {
-            if (evidence.failed.has(probe) && FaultDictionary::fails(dictionary, fault, probe)) {
-              count++;
-            }
-          }
-          best = count > best ? count : best;
-          break;
-        }
-      }
+    if (verdicts.of(fault) == Verdict::SUSPECT && classHasPart(dictionary, fault, part)) {
+      Probes::Set which;
+      const uint8_t count = explainsOf(dictionary, fault, evidence.failed, which);
+      best = count > best ? count : best;
     }
-    first = end;
   }
   everything = best != 0 && best == failedCount;
   return best;
@@ -353,9 +338,7 @@ inline void removeExplained(const FaultDictionary::Dictionary& dictionary, const
     if (verdicts.of(fault) == Verdict::SUSPECT) {
       Probes::Set fails;
       FaultDictionary::probesOf(dictionary, fault, fails);
-      for (uint8_t i = 0; i < Probes::Set::BYTES; i++) {
-        failures.bits[i] = (uint8_t)(failures.bits[i] & ~fails.bits[i]);
-      }
+      failures.remove(fails);
     }
   }
 }

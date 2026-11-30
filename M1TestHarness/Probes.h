@@ -138,6 +138,42 @@ struct Set {
     }
     return false;
   }
+  // How many probes are in the set.
+  uint8_t count() const {
+    uint8_t n = 0;
+    for (uint8_t i = 0; i < BYTES; i++) {
+      for (uint8_t b = bits[i]; b != 0; b = (uint8_t)(b & (b - 1))) {
+        n++;
+      }
+    }
+    return n;
+  }
+  // Only the probes that `other` has as well.
+  void keep(const Set& other) {
+    for (uint8_t i = 0; i < BYTES; i++) {
+      bits[i] = (uint8_t)(bits[i] & other.bits[i]);
+    }
+  }
+  // Without the probes of `other`.
+  void remove(const Set& other) {
+    for (uint8_t i = 0; i < BYTES; i++) {
+      bits[i] = (uint8_t)(bits[i] & ~other.bits[i]);
+    }
+  }
+  // With the probes of `other` as well.
+  void addAll(const Set& other) {
+    for (uint8_t i = 0; i < BYTES; i++) {
+      bits[i] = (uint8_t)(bits[i] | other.bits[i]);
+    }
+  }
+  bool operator==(const Set& other) const {
+    for (uint8_t i = 0; i < BYTES; i++) {
+      if (bits[i] != other.bits[i]) {
+        return false;
+      }
+    }
+    return true;
+  }
 };
 
 // What a run of probes found: which of them ran, and which of those failed.

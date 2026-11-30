@@ -179,17 +179,11 @@ class Board {
                : (uint16_t)0;
   }
 
-  const char* netName(uint16_t net) const {
-    return netName_[net];
-  }
   const PartDef& partDef(int part) const {
     return *partDef_[(size_t)part];
   }
   size_t partCount() const {
     return partDef_.size();
-  }
-  size_t netCount() const {
-    return netName_.size();
   }
 
   // ---------------------------------------------------------------------
@@ -836,7 +830,6 @@ class Board {
     uint8_t y = 0;
     switch (element.kind) {
       case Kind::AND:
-      case Kind::BUF:
         y = all;
         break;
       case Kind::NAND:

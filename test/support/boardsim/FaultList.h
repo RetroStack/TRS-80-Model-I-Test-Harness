@@ -169,46 +169,56 @@ void apply(Machine& machine, const Fault& fault) {
   }
 }
 
+// A fault in words: the board, the part, its value, and what is wrong with
+// it. Each field is written with its own size.
+struct FaultText {
+  char board[16];
+  char part[16];
+  char value[48];
+  char what[48];
+};
+
 template <typename Machine>
-void describe(const Machine& machine, const Fault& fault, char* board, char* part, char* value,
-              char* what, size_t size) {
+void describe(const Machine& machine, const Fault& fault, FaultText& text) {
   if (fault.kind == FaultKind::NONE) {
-    snprintf(board, size, "-");
-    snprintf(part, size, "-");
-    snprintf(value, size, "-");
-    snprintf(what, size, "none");
+    snprintf(text.board, sizeof(text.board), "-");
+    snprintf(text.part, sizeof(text.part), "-");
+    snprintf(text.value, sizeof(text.value), "-");
+    snprintf(text.what, sizeof(text.what), "none");
     return;
   }
   if (fault.kind == FaultKind::CONNECTOR_LOW || fault.kind == FaultKind::CONNECTOR_HIGH) {
-    snprintf(board, size, "%s", BOARD_NAMES[cableOf(machine).kind]);
-    snprintf(part, size, "%s", cableOf(machine).connector);
-    snprintf(value, size, "%s", cableOf(machine).value);
-    snprintf(what, size, "%s shorted %s", connectorSignal((uint8_t)fault.part),
+    snprintf(text.board, sizeof(text.board), "%s", BOARD_NAMES[cableOf(machine).kind]);
+    snprintf(text.part, sizeof(text.part), "%s", cableOf(machine).connector);
+    snprintf(text.value, sizeof(text.value), "%s", cableOf(machine).value);
+    snprintf(text.what, sizeof(text.what), "%s shorted %s", connectorSignal((uint8_t)fault.part),
              fault.kind == FaultKind::CONNECTOR_LOW ? "low" : "high");
     return;
   }
   const BoardSim::PartDef& def = machine.board.partDef(fault.part);
-  snprintf(board, size, "%s", BOARD_NAMES[kindOf(machine, machine.board.boardOf(fault.part))]);
-  snprintf(part, size, "%s", def.ref);
-  snprintf(value, size, "%s", def.value[0] != '\0' ? def.value : "-");
+  snprintf(text.board, sizeof(text.board), "%s",
+           BOARD_NAMES[kindOf(machine, machine.board.boardOf(fault.part))]);
+  snprintf(text.part, sizeof(text.part), "%s", def.ref);
+  snprintf(text.value, sizeof(text.value), "%s", def.value[0] != '\0' ? def.value : "-");
   switch (fault.kind) {
     case FaultKind::PIN_LOW:
-      snprintf(what, size, "pin %u low", fault.which);
+      snprintf(text.what, sizeof(text.what), "pin %u low", fault.which);
       break;
     case FaultKind::PIN_HIGH:
-      snprintf(what, size, "pin %u high", fault.which);
+      snprintf(text.what, sizeof(text.what), "pin %u high", fault.which);
       break;
     case FaultKind::PIN_OPEN:
-      snprintf(what, size, "pin %u open", fault.which);
+      snprintf(text.what, sizeof(text.what), "pin %u open", fault.which);
       break;
     case FaultKind::REMOVED:
-      snprintf(what, size, "removed");
+      snprintf(text.what, sizeof(text.what), "removed");
       break;
     default:
       if (fault.which == 0) {
-        snprintf(what, size, fault.closed ? "closed" : "open");
+        snprintf(text.what, sizeof(text.what), fault.closed ? "closed" : "open");
       } else {
-        snprintf(what, size, "pair %u %s", fault.which, fault.closed ? "closed" : "open");
+        snprintf(text.what, sizeof(text.what), "pair %u %s", fault.which,
+                 fault.closed ? "closed" : "open");
       }
       break;
   }

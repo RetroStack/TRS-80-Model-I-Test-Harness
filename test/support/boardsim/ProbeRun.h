@@ -4,16 +4,14 @@
 // Every probe of Probes.h on a machine of the board model: what the firmware
 // would find out about it, as a set of probes that ran and a set that failed.
 //
-// The quick probes are the firmware's own code (Probes.h). Two things are
-// not, because the firmware has them in screens and in the library, and they
-// are written here a second time, step for step:
+// The quick probes and the bus check's verdict on each line are the
+// firmware's own code (Probes.h, BusLineCheck.h). Two things are written
+// here, because the firmware has them in a screen and in the library:
 //
-//   the bus check   as DiagnosticConsole.cpp does it: TEST* read before it
-//                   is driven, then held with the raw call; the lines the
-//                   harness shares or only reads; each bus let go with its
-//                   pull-ups off and read (a line that reads high is held
-//                   high), then one line at a time driven high for a moment
-//                   and read back (a line that reads low is held low)
+//   TEST*           as BusCheckConsole.cpp asks it: read before it is
+//                   driven, then held with the raw call; and the probes the
+//                   line checks' results are noted as (ProbeEvidence.h, which
+//                   the screen uses, is not a source of the tables)
 //   the ROM areas   the library's sum of an area's bytes, compared here with
 //                   the sum the model's ROMs give when nothing is wrong
 //
@@ -26,6 +24,7 @@
 
 #include <stdint.h>
 
+#include "BusLineCheck.h"
 #include "EiChecks.h"
 #include "ModelIMachine.h"
 #include "Probes.h"
@@ -85,10 +84,93 @@ struct EiIo {
   uint32_t now;
 };
 
-// The bus check's stuck-line tests. The bus must not be held: this takes
-// TEST* itself, as the bus check does, and gives it back. Returns false
-// when TEST* is held low by something else, or does not go low when the
-// harness drives it: the bus check stops there.
+// The harness's pins on the model, as BusCheckConsole's MegaPins drives the
+// Mega's: level before direction, direction before level, one line at a
+// time. The line checks of BusLineCheck.h run on them.
+struct LinePins {
+  explicit LinePins(SimBus& simBus) : bus(simBus) {}
+
+  // ControlLine's order, as the model names the lines.
+  static BusLine lineOf(uint8_t line) {
+    static const BusLine LINES[ControlLines::COUNT] = {
+        BusLine::RAS,     BusLine::MUX, BusLine::CAS,  BusLine::RD,
+        BusLine::WR,      BusLine::IN,  BusLine::OUT,  BusLine::SYS_RES,
+        BusLine::INT_ACK, BusLine::INT, BusLine::TEST, BusLine::WAIT};
+    return LINES[line];
+  }
+
+  bool dataReadsHigh(uint8_t line) {
+    return ((bus.readDataBus() >> line) & 1) != 0;
+  }
+  bool addressReadsHigh(uint8_t line) {
+    return ((bus.readAddressBus() >> line) & 1) != 0;
+  }
+  bool controlReadsHigh(uint8_t line) {
+    return bus.readLine(lineOf(line));
+  }
+  bool controlReadsLow(uint8_t line) {
+    return !bus.readLine(lineOf(line));
+  }
+  bool dataLowWhenDriven(uint8_t line) {
+    const uint8_t mask = (uint8_t)(1 << line);
+    bus.writeDataBus(mask);
+    bus.configDataPins(mask);
+    const bool low = (bus.readDataBus() & mask) == 0;
+    floatDataBus();
+    return low;
+  }
+  bool addressLowWhenDriven(uint8_t line) {
+    const uint16_t mask = (uint16_t)(1U << line);
+    bus.writeAddressBus(mask);
+    bus.configAddressPins(mask);
+    const bool low = (bus.readAddressBus() & mask) == 0;
+    floatAddressBus();
+    return low;
+  }
+  bool controlLowWhenDriven(uint8_t line) {
+    bus.writeLine(lineOf(line), true);
+    bus.configLine(lineOf(line), true);
+    const bool low = !bus.readLine(lineOf(line));
+    release((ControlLine)line);
+    return low;
+  }
+  void floatDataBus() {
+    bus.configDataPins(0x00);
+    bus.writeDataBus(0x00);
+  }
+  void floatAddressBus() {
+    bus.configAddressPins(0x0000);
+    bus.writeAddressBus(0x0000);
+  }
+  void release(ControlLine line) {
+    bus.configLine(lineOf((uint8_t)line), false);
+    bus.writeLine(lineOf((uint8_t)line), false);
+  }
+  void releaseBusControl() {
+    for (uint8_t i = 0; i < ControlLines::BUS_CONTROL_COUNT; i++) {
+      release((ControlLine)i);
+    }
+  }
+  void releaseWithPullUp(ControlLine line, bool on) {
+    release(line);
+    if (on) {
+      bus.writeLine(lineOf((uint8_t)line), true);
+    }
+  }
+  void releaseDrivenControlLines() {
+    releaseBusControl();
+    release(ControlLine::INT);
+    release(ControlLine::WAIT);
+  }
+  void pause(uint16_t) {}
+
+  SimBus& bus;
+};
+
+// The bus check. The bus must not be held: this takes TEST* itself, as the
+// bus check does, and gives it back. Returns false when TEST* is held low by
+// something else, or does not go low when the harness drives it: the bus
+// check stops there.
 //
 // plan: what the bus check leaves out, and reads with the harness's own
 // pull-ups, where there is no main board.
@@ -96,12 +178,8 @@ struct EiIo {
 // low whenever nobody has answered it, which while the bus is checked is
 // most of the time: low is not a finding then, and the firmware does not
 // keep it as one (ProbeEvidence::ofBusCheck).
-inline bool probeBusLines(
-    SimBus& bus, Probes::Findings& findings,
-    const Target::BusCheckPlan& plan = Target::busCheckPlan(Target::Kind::MODEL_I),
-    bool interfaceAsks = false) {
-  static const BusLine control[7] = {BusLine::RAS, BusLine::MUX, BusLine::CAS, BusLine::RD,
-                                     BusLine::WR,  BusLine::IN,  BusLine::OUT};
+inline bool probeBusLines(SimBus& bus, Probes::Findings& findings, const Target::BusCheckPlan& plan,
+                          bool interfaceAsks) {
   bus.configLine(BusLine::TEST, false);
   // With a main board no pull-up: the line, not the Mega.
   bus.writeLine(BusLine::TEST, plan.sharedPullUps);
@@ -117,72 +195,37 @@ inline bool probeBusLines(
 
   bus.writeLine(BusLine::TEST, false);
   bus.configLine(BusLine::TEST, true);
-  const bool testFollows = !bus.readLine(BusLine::TEST);
-  findings.note(Probes::id(Probes::OTHER_LINE, Probes::TEST_NOT_HIGH), testFollows);
-  if (!testFollows) {
+  if (bus.readLine(BusLine::TEST)) {
     // The pin does not go low: the Z80 was not asked for its bus, and the
     // bus check stops here as well.
+    findings.note(Probes::id(Probes::OTHER_LINE, Probes::TEST_NOT_HIGH), false);
     bus.writeLine(BusLine::TEST, true);
     return false;
   }
 
-  // INT* and WAIT* let go, as ControlLines::release() does; INT_ACK* is only
-  // ever read.
-  bus.configLine(BusLine::INT, false);
-  bus.writeLine(BusLine::INT, plan.sharedPullUps);
-  if (!interfaceAsks || bus.readLine(BusLine::INT)) {
-    findings.note(Probes::id(Probes::OTHER_LINE, Probes::INT_NOT_LOW), bus.readLine(BusLine::INT));
-  }
-  bus.configLine(BusLine::WAIT, false);
-  bus.writeLine(BusLine::WAIT, plan.sharedPullUps);
-  findings.note(Probes::id(Probes::OTHER_LINE, Probes::WAIT_NOT_LOW), bus.readLine(BusLine::WAIT));
+  // The firmware's line checks, and the probes their results are.
+  LinePins pins(bus);
+  const BusLineCheck::StuckLines data = BusLineCheck::dataBus(pins);
+  const BusLineCheck::StuckLines address = BusLineCheck::addressBus(pins);
+  const BusLineCheck::ControlResult control = BusLineCheck::controlBus(pins, plan);
+  findings.noteBits(Probes::DATA_NOT_HIGH, 0, 0xFF, (uint8_t)data.stuckHigh);
+  findings.noteBits(Probes::DATA_NOT_LOW, 0, 0xFF, (uint8_t)data.stuckLow);
+  findings.noteBits(Probes::ADDRESS_NOT_HIGH, 0, 0xFF, (uint8_t)address.stuckHigh);
+  findings.noteBits(Probes::ADDRESS_NOT_HIGH, 8, 0xFF, (uint8_t)(address.stuckHigh >> 8));
+  findings.noteBits(Probes::ADDRESS_NOT_LOW, 0, 0xFF, (uint8_t)address.stuckLow);
+  findings.noteBits(Probes::ADDRESS_NOT_LOW, 8, 0xFF, (uint8_t)(address.stuckLow >> 8));
+  const uint8_t busControl = (uint8_t)((1 << ControlLines::BUS_CONTROL_COUNT) - 1);
+  findings.noteBits(Probes::CONTROL_NOT_HIGH, 0, busControl, (uint8_t)control.lines.stuckHigh);
+  findings.noteBits(Probes::CONTROL_NOT_LOW, 0, busControl, (uint8_t)control.lines.stuckLow);
+  findings.note(Probes::id(Probes::OTHER_LINE, Probes::TEST_NOT_HIGH),
+                (control.lines.stuckHigh & ControlLines::maskOf(ControlLine::TEST)) == 0);
+  findings.note(Probes::id(Probes::OTHER_LINE, Probes::WAIT_NOT_LOW),
+                (control.lines.stuckLow & ControlLines::maskOf(ControlLine::WAIT)) == 0);
   if (plan.judgeIntAck) {
-    findings.note(Probes::id(Probes::OTHER_LINE, Probes::INT_ACK_NOT_LOW),
-                  bus.readLine(BusLine::INT_ACK));
+    findings.note(Probes::id(Probes::OTHER_LINE, Probes::INT_ACK_NOT_LOW), !control.intAckLow);
   }
-
-  // Held high: every line let go, pull-ups off.
-  bus.configDataPins(0x00);
-  bus.writeDataBus(0x00);
-  bus.configAddressPins(0x0000);
-  bus.writeAddressBus(0x0000);
-  for (uint8_t i = 0; i < 7; i++) {
-    bus.configLine(control[i], false);
-    bus.writeLine(control[i], false);
-  }
-  const uint8_t dataHigh = bus.readDataBus();
-  const uint16_t addressHigh = bus.readAddressBus();
-  for (uint8_t i = 0; i < 8; i++) {
-    findings.note(Probes::id(Probes::DATA_NOT_HIGH, i), ((dataHigh >> i) & 1) == 0);
-  }
-  for (uint8_t i = 0; i < 16; i++) {
-    findings.note(Probes::id(Probes::ADDRESS_NOT_HIGH, i), ((addressHigh >> i) & 1) == 0);
-  }
-  for (uint8_t i = 0; i < 7; i++) {
-    findings.note(Probes::id(Probes::CONTROL_NOT_HIGH, i), !bus.readLine(control[i]));
-  }
-
-  // Held low: one line at a time driven high and read back.
-  for (uint8_t i = 0; i < 8; i++) {
-    bus.writeDataBus((uint8_t)(1 << i));
-    bus.configDataPins((uint8_t)(1 << i));
-    findings.note(Probes::id(Probes::DATA_NOT_LOW, i), ((bus.readDataBus() >> i) & 1) != 0);
-    bus.configDataPins(0x00);
-    bus.writeDataBus(0x00);
-  }
-  for (uint8_t i = 0; i < 16; i++) {
-    bus.writeAddressBus((uint16_t)(1U << i));
-    bus.configAddressPins((uint16_t)(1U << i));
-    findings.note(Probes::id(Probes::ADDRESS_NOT_LOW, i), ((bus.readAddressBus() >> i) & 1) != 0);
-    bus.configAddressPins(0x0000);
-    bus.writeAddressBus(0x0000);
-  }
-  for (uint8_t i = 0; i < 7; i++) {
-    bus.writeLine(control[i], true);
-    bus.configLine(control[i], true);
-    findings.note(Probes::id(Probes::CONTROL_NOT_LOW, i), bus.readLine(control[i]));
-    bus.configLine(control[i], false);
-    bus.writeLine(control[i], false);
+  if (!control.intLow || !interfaceAsks) {
+    findings.note(Probes::id(Probes::OTHER_LINE, Probes::INT_NOT_LOW), !control.intLow);
   }
 
   // Back to where the firmware is between two takeovers.

@@ -337,10 +337,6 @@ class SimBus {
     return (uint8_t)~(low ^ high);
   }
 
-  Board& board() {
-    return board_;
-  }
-
   // The pins of the Model I's expansion connector, from its documentation.
   // A board model's own net names are checked against these in the tests.
   static uint8_t pinOfAddress(uint8_t bit) {

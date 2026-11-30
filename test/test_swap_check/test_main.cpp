@@ -59,10 +59,7 @@ void statesOf(const Dictionary& dictionary, const Evidence& evidence, uint8_t* s
   Diagnosis::Verdicts verdicts;
   Diagnosis::judge(dictionary, evidence, verdicts);
   for (uint8_t i = 0; i < dictionary.partCount; i++) {
-    FaultDictionary::Part part;
-    FaultDictionary::partAt(dictionary, i, part);
-    states[i] =
-        (uint8_t)Diagnosis::stateOf(part, Diagnosis::tallyOf(dictionary, verdicts, i), evidence);
+    states[i] = (uint8_t)Diagnosis::stateOf(dictionary, verdicts, evidence, i);
   }
 }
 

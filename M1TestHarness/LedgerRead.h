@@ -100,14 +100,6 @@ inline uint8_t suiteOffered(uint8_t target, bool (*hasResult)(TestArea)) {
 // What readLedger() uses on the way; not for anyone else.
 namespace LedgerReading {
 
-inline uint8_t countOf(const Probes::Set& set) {
-  uint8_t count = 0;
-  for (uint8_t probe = 0; probe < Probes::COUNT; probe++) {
-    count = (uint8_t)(count + (set.has(probe) ? 1 : 0));
-  }
-  return count;
-}
-
 // A suspect and what ranks it: whether one fault of it explains everything,
 // then how many failures it has a fault for.
 struct Ranked {
@@ -158,10 +150,7 @@ inline void judgeLedger(const FaultDictionary::Dictionary& dictionary,
     judged.counts[state] = 0;
   }
   for (uint8_t i = 0; i < dictionary.partCount; i++) {
-    FaultDictionary::Part part;
-    FaultDictionary::partAt(dictionary, i, part);
-    judged.states[i] = (uint8_t)Diagnosis::stateOf(
-        part, Diagnosis::tallyOf(dictionary, judged.verdicts, i), evidence);
+    judged.states[i] = (uint8_t)Diagnosis::stateOf(dictionary, judged.verdicts, evidence, i);
     judged.counts[judged.states[i]]++;
   }
 }
@@ -224,7 +213,7 @@ inline void tellLedger(Reader& reader, const FaultDictionary::Dictionary& dictio
     }
     Probes::Set explained;
     Diagnosis::explainedBy(dictionary, evidence, verdicts, i, explained);
-    Ranked suspect = {i, countOf(explained), false};
+    Ranked suspect = {i, explained.count(), false};
     Diagnosis::explainsAtOnce(dictionary, evidence, verdicts, i, suspect.alone);
     uint8_t at = listed;
     while (at > 0 && suspect.before(ranked[at - 1])) {
@@ -263,7 +252,7 @@ inline void tellLedger(Reader& reader, const FaultDictionary::Dictionary& dictio
     FaultDictionary::Part part;
     FaultDictionary::partAt(dictionary, ranked[i].part, part);
     char name[LedgerText::WORD_SIZE];
-    char value[20];
+    char value[SwapCheck::VALUE_SIZE];
     char explains[LedgerText::FAILURE_SIZE + 5];
     LedgerText::partName(part, name, sizeof(name));
     FaultDictionary::valueOf(dictionary, part, value, sizeof(value));

@@ -18,14 +18,6 @@ Findings none() {
   return findings;
 }
 
-uint8_t countOf(const Probes::Set& set) {
-  uint8_t count = 0;
-  for (uint8_t probe = 0; probe < Probes::COUNT; probe++) {
-    count = (uint8_t)(count + (set.has(probe) ? 1 : 0));
-  }
-  return count;
-}
-
 bool passed(const Findings& findings, Probes::Group group, uint8_t index = 0) {
   const uint8_t probe = Probes::id(group, index);
   return findings.ran.has(probe) && !findings.failed.has(probe);
@@ -50,7 +42,7 @@ void test_a_clean_bus_check_passes_every_line_it_judges() {
   Findings findings = none();
   ProbeEvidence::ofBusCheck(clean, false, findings);
   // 8 + 8 data, 16 + 16 address, 7 + 7 control, and TEST*, WAIT*, INT_ACK*, INT*.
-  TEST_ASSERT_EQUAL_UINT8(66, countOf(findings.ran));
+  TEST_ASSERT_EQUAL_UINT8(66, findings.ran.count());
   TEST_ASSERT_TRUE(findings.failed.empty());
   // The two it asks at other moments are not in it.
   TEST_ASSERT_FALSE(ran(findings, Probes::OTHER_LINE, Probes::TEST_NOT_LOW));
@@ -74,7 +66,7 @@ void test_each_stuck_line_fails_its_own_probe() {
   TEST_ASSERT_TRUE(failed(findings, Probes::ADDRESS_NOT_LOW, 8));
   TEST_ASSERT_TRUE(failed(findings, Probes::CONTROL_NOT_HIGH, 0));
   TEST_ASSERT_TRUE(failed(findings, Probes::CONTROL_NOT_LOW, 6));
-  TEST_ASSERT_EQUAL_UINT8(7, countOf(findings.failed));
+  TEST_ASSERT_EQUAL_UINT8(7, findings.failed.count());
   TEST_ASSERT_TRUE(passed(findings, Probes::DATA_NOT_HIGH, 3));  // low is not high
 }
 
@@ -123,7 +115,7 @@ void test_test_and_reset_are_noted_where_they_are_asked() {
   Findings findings = none();
   ProbeEvidence::ofTestAtRest(true, findings);
   TEST_ASSERT_TRUE(failed(findings, Probes::OTHER_LINE, Probes::TEST_NOT_LOW));
-  TEST_ASSERT_EQUAL_UINT8(1, countOf(findings.ran));
+  TEST_ASSERT_EQUAL_UINT8(1, findings.ran.count());
   findings = none();
   ProbeEvidence::ofTestAtRest(false, findings);
   ProbeEvidence::ofSysRes(false, findings);
@@ -143,7 +135,7 @@ void test_a_whole_suite_passes_the_bits_without_errors() {
   ProbeEvidence::ofRamBank(Probes::DRAM_BIT, 0, 0xFF, 0x08, true, findings);
   TEST_ASSERT_TRUE(failed(findings, Probes::DRAM_BIT, 3));
   TEST_ASSERT_TRUE(passed(findings, Probes::DRAM_BIT, 2));
-  TEST_ASSERT_EQUAL_UINT8(8, countOf(findings.ran));
+  TEST_ASSERT_EQUAL_UINT8(8, findings.ran.count());
 }
 
 void test_the_second_bank_is_the_second_banks_probes() {
@@ -157,7 +149,7 @@ void test_one_algorithm_alone_fails_bits_and_passes_none() {
   Findings findings = none();
   ProbeEvidence::ofRamBank(Probes::DRAM_BIT, 0, 0xFF, 0x08, false, findings);
   TEST_ASSERT_TRUE(failed(findings, Probes::DRAM_BIT, 3));
-  TEST_ASSERT_EQUAL_UINT8(1, countOf(findings.ran));
+  TEST_ASSERT_EQUAL_UINT8(1, findings.ran.count());
   findings = none();
   ProbeEvidence::ofRamBank(Probes::DRAM_BIT, 0, 0xFF, 0x00, false, findings);
   TEST_ASSERT_TRUE(findings.ran.empty());
@@ -169,7 +161,7 @@ void test_a_bit_that_was_not_tested_says_nothing() {
   ProbeEvidence::ofRamBank(Probes::VIDEO_BIT, 0, 0xBF, 0x00, true, findings);
   TEST_ASSERT_FALSE(ran(findings, Probes::VIDEO_BIT, 6));
   TEST_ASSERT_TRUE(passed(findings, Probes::VIDEO_BIT, 5));
-  TEST_ASSERT_EQUAL_UINT8(7, countOf(findings.ran));
+  TEST_ASSERT_EQUAL_UINT8(7, findings.ran.count());
 }
 
 // ---------------------------------------------------------------------------
@@ -209,7 +201,7 @@ void test_an_area_that_fits_one_of_several_sets_passes() {
   Findings findings = none();
   ProbeEvidence::ofRom(level2v12, findings);
   TEST_ASSERT_TRUE(findings.failed.empty());
-  TEST_ASSERT_EQUAL_UINT8(3, countOf(findings.ran));
+  TEST_ASSERT_EQUAL_UINT8(3, findings.ran.count());
 }
 
 void test_roms_nobody_knows_are_not_judged() {

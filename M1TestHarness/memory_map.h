@@ -105,11 +105,11 @@ inline uint8_t videoRamStoredBits(bool hasLowerCaseMod) {
 }
 
 enum class RangeCheck : uint8_t {
-  Ok,
-  Empty,            // length 0
-  PastEnd,          // runs past 0xFFFF
-  TouchesEiIo,      // overlaps EI_IO_FIRST..EI_IO_LAST
-  TouchesKeyboard,  // overlaps KEYBOARD_FIRST..KEYBOARD_LAST
+  OK,
+  EMPTY,             // length 0
+  PAST_END,          // runs past 0xFFFF
+  TOUCHES_EI_IO,     // overlaps EI_IO_FIRST..EI_IO_LAST
+  TOUCHES_KEYBOARD,  // overlaps KEYBOARD_FIRST..KEYBOARD_LAST
 };
 
 // Whether a memory test may write the `length` bytes starting at `start`.
@@ -120,19 +120,19 @@ enum class RangeCheck : uint8_t {
 // fits 16 bits.
 inline RangeCheck checkTestRange(uint16_t start, uint32_t length) {
   if (length == 0) {
-    return RangeCheck::Empty;
+    return RangeCheck::EMPTY;
   }
   if (length > ADDRESS_SPACE - start) {
-    return RangeCheck::PastEnd;
+    return RangeCheck::PAST_END;
   }
   const uint32_t last = (uint32_t)start + length - 1;
   if (start <= EI_IO_LAST && last >= EI_IO_FIRST) {
-    return RangeCheck::TouchesEiIo;
+    return RangeCheck::TOUCHES_EI_IO;
   }
   if (start <= KEYBOARD_LAST && last >= KEYBOARD_FIRST) {
-    return RangeCheck::TouchesKeyboard;
+    return RangeCheck::TOUCHES_KEYBOARD;
   }
-  return RangeCheck::Ok;
+  return RangeCheck::OK;
 }
 
 }  // namespace MemoryMap

@@ -48,10 +48,7 @@ Judged judge(RevGWithEiMachine& machine) {
 PartState stateOf(const Judged& judged, const char* ref, uint8_t board) {
   const int index = BoardSim::dictionaryPart(PAIR, ref, board);
   TEST_ASSERT_TRUE_MESSAGE(index >= 0, ref);
-  FaultDictionary::Part part;
-  FaultDictionary::partAt(PAIR, (uint8_t)index, part);
-  return Diagnosis::stateOf(part, Diagnosis::tallyOf(PAIR, judged.verdicts, (uint8_t)index),
-                            judged.evidence);
+  return Diagnosis::stateOf(PAIR, judged.verdicts, judged.evidence, (uint8_t)index);
 }
 
 PartState ofInterface(const Judged& judged, const char* ref) {

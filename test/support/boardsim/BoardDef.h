@@ -38,7 +38,6 @@ enum class Kind : uint8_t {
   NAND,
   OR,
   NOR,
-  BUF,
   INV,
   TRI,      // a, enable (low, or high with ENABLE1_HIGH), y
   TRI_INV,  // the same, inverting

@@ -250,10 +250,8 @@ void HardwareDetectionConsole::_runQuickProbes() {
   ProbeEvidence::keepForBoard(Globals.getBoardRevision(), Globals.getHasLowerCaseMod(), findings);
 
   _romDrives = !findings.failed.has(Probes::id(Probes::ROM_DRIVEN));
-  for (uint8_t probe = 0; probe < Probes::COUNT; probe++) {
-    _quickProbes = (uint8_t)(_quickProbes + (findings.ran.has(probe) ? 1 : 0));
-    _quickProbesFailed = (uint8_t)(_quickProbesFailed + (findings.failed.has(probe) ? 1 : 0));
-  }
+  _quickProbes = (uint8_t)(_quickProbes + findings.ran.count());
+  _quickProbesFailed = (uint8_t)(_quickProbesFailed + findings.failed.count());
   if (_busTrusted) {
     _kept = Globals.recordEvidence(findings, detectionWho(), TestArea::DETECTION);
   } else {

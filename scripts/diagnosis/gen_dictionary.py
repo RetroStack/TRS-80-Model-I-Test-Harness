@@ -43,6 +43,8 @@ COVERAGE = "docs/reference/parts-coverage.md"
 # them: the document says how narrow its answers are. A change to any of
 # them makes both stale.
 SOURCES = [
+    "M1TestHarness/BusLineCheck.h",
+    "M1TestHarness/ControlLine.h",
     "M1TestHarness/Diagnosis.h",
     "M1TestHarness/EiChecks.h",
     "M1TestHarness/FaultDictionary.h",
@@ -155,24 +157,45 @@ OTHER = ["TEST* high at rest", "TEST* low when driven", "WAIT* not held low",
 EI_CLOCK = ["clock bit clear after a read", "clock bit set again within 30 ms",
             "clock bit the same at 37F0", "clock bit kept by reads of 37E4, 37E8, 37EC",
             "INT* low when the clock asks", "INT* let go by the read", "clock asks 40 times a second"]
-GROUPS = [
-    ("Bus Check", 8, lambda i: "D%d not held high" % i),
-    ("Bus Check", 8, lambda i: "D%d not held low" % i),
-    ("Bus Check", 16, lambda i: "A%d not held high" % i),
-    ("Bus Check", 16, lambda i: "A%d not held low" % i),
-    ("Bus Check", 7, lambda i: "%s not held high" % CONTROL[i]),
-    ("Bus Check", 7, lambda i: "%s not held low" % CONTROL[i]),
-    ("Bus Check", 6, lambda i: OTHER[i]),
-    ("ROM", 3, lambda i: "ROM %s contents" % "ABC"[i]),
-    ("Decoding", 1, lambda i: "ROM drives the data bus"),
-    ("Video RAM", 8, lambda i: "video RAM bit %d" % i),
-    ("DRAM", 24, lambda i: "DRAM %04X bit %d" % (0x4000 + 0x4000 * (i // 8), i % 8)),
-    ("Port FF", 1, lambda i: "mode latch"),
-    ("Port FF", 1, lambda i: "cassette flip-flop"),
-    ("Keyboard at rest", 8, lambda i: "keyboard at rest bit %d" % i),
-    ("Decoding", 1, lambda i: "3000-37DF silent"),
-    ("EI Check", 7, lambda i: EI_CLOCK[i]),
+# By the name of the group's enumerator in Probes.h, which the tool prints with
+# its size: a group moved, added or renamed there is not taken for another here.
+GROUP_TEXTS = {
+    "DATA_NOT_HIGH": ("Bus Check", 8, lambda i: "D%d not held high" % i),
+    "DATA_NOT_LOW": ("Bus Check", 8, lambda i: "D%d not held low" % i),
+    "ADDRESS_NOT_HIGH": ("Bus Check", 16, lambda i: "A%d not held high" % i),
+    "ADDRESS_NOT_LOW": ("Bus Check", 16, lambda i: "A%d not held low" % i),
+    "CONTROL_NOT_HIGH": ("Bus Check", 7, lambda i: "%s not held high" % CONTROL[i]),
+    "CONTROL_NOT_LOW": ("Bus Check", 7, lambda i: "%s not held low" % CONTROL[i]),
+    "OTHER_LINE": ("Bus Check", 6, lambda i: OTHER[i]),
+    "ROM_AREA": ("ROM", 3, lambda i: "ROM %s contents" % "ABC"[i]),
+    "ROM_DRIVEN": ("Decoding", 1, lambda i: "ROM drives the data bus"),
+    "VIDEO_BIT": ("Video RAM", 8, lambda i: "video RAM bit %d" % i),
+    "DRAM_BIT": ("DRAM", 24, lambda i: "DRAM %04X bit %d" % (0x4000 + 0x4000 * (i // 8), i % 8)),
+    "MODE_LATCH": ("Port FF", 1, lambda i: "mode latch"),
+    "CASSETTE_LATCH": ("Port FF", 1, lambda i: "cassette flip-flop"),
+    "KEYBOARD_REST": ("Keyboard at rest", 8, lambda i: "keyboard at rest bit %d" % i),
+    "GAP_3000": ("Decoding", 1, lambda i: "3000-37DF silent"),
+    "EI_CHECK": ("EI Check", 7, lambda i: EI_CLOCK[i]),
+}
+GROUP_ORDER = [
+    "DATA_NOT_HIGH",
+    "DATA_NOT_LOW",
+    "ADDRESS_NOT_HIGH",
+    "ADDRESS_NOT_LOW",
+    "CONTROL_NOT_HIGH",
+    "CONTROL_NOT_LOW",
+    "OTHER_LINE",
+    "ROM_AREA",
+    "ROM_DRIVEN",
+    "VIDEO_BIT",
+    "DRAM_BIT",
+    "MODE_LATCH",
+    "CASSETTE_LATCH",
+    "KEYBOARD_REST",
+    "GAP_3000",
+    "EI_CHECK",
 ]
+GROUPS = [GROUP_TEXTS[name] for name in GROUP_ORDER]
 PROBE_COUNT = sum(size for _, size, _ in GROUPS)
 
 EVIDENCE_TEXT = {NOT_REACHED: "-", SEEN_WORKING: "seen working", BY_EYE: "by eye"}
@@ -267,21 +290,23 @@ def probes_of(text):
 
 def run_machine(tool, machine):
     """Every part of the machine, and every fault with the probes it fails."""
-    sizes = subprocess.run([tool, machine, "probes"], capture_output=True, text=True, check=True)
-    if [int(line) for line in sizes.stdout.split()] != [size for _, size, _ in GROUPS]:
-        fail("the probe groups of Probes.h are not the ones named in this script")
+    groups = subprocess.run([tool, machine, "probes"], capture_output=True, text=True, check=True)
+    told = [tuple(line.split("\t")) for line in groups.stdout.splitlines()]
+    named = [(name, str(GROUP_TEXTS[name][1])) for name in GROUP_ORDER]
+    if told != named:
+        fail("the probe groups of Probes.h are not the ones named in this script: %s" % told)
 
     listing = subprocess.run([tool, machine, "parts"], capture_output=True, text=True, check=True)
     parts = collections.OrderedDict()
     for line in listing.stdout.splitlines():
-        board, ref, value, sheet, _ = line.split("\t")
+        board, ref, value, sheet = line.split("\t")
         parts[(board, ref)] = {"board": board, "ref": ref, "value": value, "sheet": sheet,
                                "faults": []}
 
     healthy = None
     unstable = []
     for line in in_parallel(tool, machine):
-        board, ref, value, what, failed, _, wobbles = line.split("\t")
+        board, ref, value, what, failed, wobbles = line.split("\t")
         if wobbles != "-":
             unstable.append("%s %s %s (at %s)" % (board, ref, what, wobbles))
         if what == "none":

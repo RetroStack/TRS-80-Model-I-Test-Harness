@@ -35,14 +35,10 @@ void verify(const FaultDictionary::Dictionary& dictionary, unsigned of, unsigned
   for (size_t index = which; index < count; index += of) {
     const BoardSim::FaultOutcome outcome = BoardSim::checkFault<Machine>(dictionary, index);
     Machine machine(false);
-    char board[48];  // describe() takes one size for all four
-    char part[48];
-    char value[48];
-    char what[48];
-    BoardSim::describe(machine, BoardSim::allFaults(machine)[index], board, part, value, what,
-                       sizeof(part));
+    BoardSim::FaultText text;
+    BoardSim::describe(machine, BoardSim::allFaults(machine)[index], text);
     printf("%d\t%d\t%u\t%s\t%s\t%s\n", outcome.right() ? 1 : 0, outcome.seen ? 1 : 0,
-           outcome.suspects, board, part, what);
+           outcome.suspects, text.board, text.part, text.what);
   }
 }
 

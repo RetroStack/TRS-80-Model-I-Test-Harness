@@ -110,12 +110,8 @@ bool GlobalsClass::recordEvidence(const Probes::Findings& findings, const __Flas
     logger.warnF(F("Ledger: %S not kept, the target is %S"), from, getTargetString());
     return false;
   }
-  uint8_t ran = 0;
-  uint8_t failed = 0;
-  for (uint8_t probe = 0; probe < Probes::COUNT; probe++) {
-    ran = (uint8_t)(ran + (findings.ran.has(probe) ? 1 : 0));
-    failed = (uint8_t)(failed + (findings.failed.has(probe) ? 1 : 0));
-  }
+  const uint8_t ran = findings.ran.count();
+  const uint8_t failed = findings.failed.count();
   // The test has run, whether or not it noted a probe - ROM Detection on
   // ROMs it does not know, a DRAM suite on less than 16 KB: a swap waits for
   // it no longer.

@@ -25,70 +25,70 @@ void assertCheck(RangeCheck expected, uint16_t start, uint32_t length) {
 }  // namespace
 
 void test_the_ranges_the_suites_use_are_accepted() {
-  assertCheck(RangeCheck::Ok, 0x3C00, 0x0400);  // video RAM
-  assertCheck(RangeCheck::Ok, 0x4000, 0x1000);  // 4 KB
-  assertCheck(RangeCheck::Ok, 0x4000, 0x4000);  // 16 KB
-  assertCheck(RangeCheck::Ok, 0x4000, 0x8000);  // 32 KB
-  assertCheck(RangeCheck::Ok, 0x4000, 0xC000);  // 48 KB: ends exactly at the top
+  assertCheck(RangeCheck::OK, 0x3C00, 0x0400);  // video RAM
+  assertCheck(RangeCheck::OK, 0x4000, 0x1000);  // 4 KB
+  assertCheck(RangeCheck::OK, 0x4000, 0x4000);  // 16 KB
+  assertCheck(RangeCheck::OK, 0x4000, 0x8000);  // 32 KB
+  assertCheck(RangeCheck::OK, 0x4000, 0xC000);  // 48 KB: ends exactly at the top
 }
 
 void test_an_empty_range_is_refused() {
   // The algorithms count down from length - 1, which for 0 is 65535.
-  assertCheck(RangeCheck::Empty, 0x4000, 0);
-  assertCheck(RangeCheck::Empty, 0x0000, 0);
+  assertCheck(RangeCheck::EMPTY, 0x4000, 0);
+  assertCheck(RangeCheck::EMPTY, 0x0000, 0);
 }
 
 void test_a_range_past_the_top_of_memory_is_refused() {
   // In 16-bit arithmetic 0x4000 + 0xC001 wraps to 0x0001 and looks tiny.
-  assertCheck(RangeCheck::PastEnd, 0x4000, 0xC001);
-  assertCheck(RangeCheck::PastEnd, 0xFFFF, 2);
-  assertCheck(RangeCheck::PastEnd, 0x8000, 0x10000UL);
-  assertCheck(RangeCheck::Ok, 0xFFFF, 1);
+  assertCheck(RangeCheck::PAST_END, 0x4000, 0xC001);
+  assertCheck(RangeCheck::PAST_END, 0xFFFF, 2);
+  assertCheck(RangeCheck::PAST_END, 0x8000, 0x10000UL);
+  assertCheck(RangeCheck::OK, 0xFFFF, 1);
   // 64 KB of DRAM is not a thing, but 1024 * 64 does not fit 16 bits either.
-  assertCheck(RangeCheck::PastEnd, 0x4000, 0x10000UL);
+  assertCheck(RangeCheck::PAST_END, 0x4000, 0x10000UL);
 }
 
 void test_a_range_touching_the_expansion_io_block_is_refused() {
-  assertCheck(RangeCheck::TouchesEiIo, 0x37E0, 1);          // first byte of the block
-  assertCheck(RangeCheck::TouchesEiIo, 0x37FF, 1);          // last byte of the block
-  assertCheck(RangeCheck::TouchesEiIo, 0x37EC, 1);          // the command register
-  assertCheck(RangeCheck::TouchesEiIo, 0x37DF, 2);          // runs into it
-  assertCheck(RangeCheck::TouchesEiIo, 0x37FF, 2);          // starts on its last byte
-  assertCheck(RangeCheck::TouchesEiIo, 0x3000, 0x1000);     // spans it
-  assertCheck(RangeCheck::TouchesEiIo, 0x0000, 0x10000UL);  // all of memory
+  assertCheck(RangeCheck::TOUCHES_EI_IO, 0x37E0, 1);          // first byte of the block
+  assertCheck(RangeCheck::TOUCHES_EI_IO, 0x37FF, 1);          // last byte of the block
+  assertCheck(RangeCheck::TOUCHES_EI_IO, 0x37EC, 1);          // the command register
+  assertCheck(RangeCheck::TOUCHES_EI_IO, 0x37DF, 2);          // runs into it
+  assertCheck(RangeCheck::TOUCHES_EI_IO, 0x37FF, 2);          // starts on its last byte
+  assertCheck(RangeCheck::TOUCHES_EI_IO, 0x3000, 0x1000);     // spans it
+  assertCheck(RangeCheck::TOUCHES_EI_IO, 0x0000, 0x10000UL);  // all of memory
 }
 
 void test_ranges_next_to_the_block_are_accepted() {
-  assertCheck(RangeCheck::Ok, 0x37DF, 1);       // the byte before it
-  assertCheck(RangeCheck::Ok, 0x3000, 0x07E0);  // ends at 0x37DF
+  assertCheck(RangeCheck::OK, 0x37DF, 1);       // the byte before it
+  assertCheck(RangeCheck::OK, 0x3000, 0x07E0);  // ends at 0x37DF
 }
 
 // docs/constraints.md, section 24: with RAS* low and an address in
 // 0x3800-0x3BFF the keyboard drives the data bus, whatever WR* does. A write
 // there puts the harness's data against it.
 void test_a_range_that_touches_the_keyboard_is_refused() {
-  assertCheck(RangeCheck::TouchesKeyboard, 0x3800, 1);       // its first address
-  assertCheck(RangeCheck::TouchesKeyboard, 0x3BFF, 1);       // its last one
-  assertCheck(RangeCheck::TouchesKeyboard, 0x3801, 1);       // row 0
-  assertCheck(RangeCheck::TouchesKeyboard, 0x3900, 0x0100);  // one of its repeats
-  assertCheck(RangeCheck::TouchesKeyboard, 0x3BFF, 2);       // starts on its last byte
-  assertCheck(RangeCheck::TouchesKeyboard, 0x3800, 0x0800);  // keyboard and video RAM
+  assertCheck(RangeCheck::TOUCHES_KEYBOARD, 0x3800, 1);       // its first address
+  assertCheck(RangeCheck::TOUCHES_KEYBOARD, 0x3BFF, 1);       // its last one
+  assertCheck(RangeCheck::TOUCHES_KEYBOARD, 0x3801, 1);       // row 0
+  assertCheck(RangeCheck::TOUCHES_KEYBOARD, 0x3900, 0x0100);  // one of its repeats
+  assertCheck(RangeCheck::TOUCHES_KEYBOARD, 0x3BFF, 2);       // starts on its last byte
+  assertCheck(RangeCheck::TOUCHES_KEYBOARD, 0x3800, 0x0800);  // keyboard and video RAM
   // The block of the Expansion Interface comes first in memory and in the answer.
-  assertCheck(RangeCheck::TouchesEiIo, 0x37FF, 2);
+  assertCheck(RangeCheck::TOUCHES_EI_IO, 0x37FF, 2);
 }
 
 void test_video_ram_right_after_the_keyboard_is_accepted() {
-  assertCheck(RangeCheck::Ok, 0x3C00, 1);
-  assertCheck(RangeCheck::Ok, 0x3C00, 0x0400);
+  assertCheck(RangeCheck::OK, 0x3C00, 1);
+  assertCheck(RangeCheck::OK, 0x3C00, 0x0400);
 }
 
 void test_every_start_address_for_a_one_byte_range() {
   for (uint32_t start = 0; start <= 0xFFFF; start++) {
-    RangeCheck expected = RangeCheck::Ok;
+    RangeCheck expected = RangeCheck::OK;
     if (start >= 0x37E0 && start <= 0x37FF) {
-      expected = RangeCheck::TouchesEiIo;
+      expected = RangeCheck::TOUCHES_EI_IO;
     } else if (start >= 0x3800 && start <= 0x3BFF) {
-      expected = RangeCheck::TouchesKeyboard;
+      expected = RangeCheck::TOUCHES_KEYBOARD;
     }
     assertCheck(expected, (uint16_t)start, 1);
   }
@@ -133,7 +133,7 @@ void test_dram_extent_for_each_size() {
   // A size that does not fit the address space is still computed without
   // wrapping; refusing it is checkTestRange's job.
   TEST_ASSERT_EQUAL_UINT32(0x10000UL, MemoryMap::dramBytes(64));
-  TEST_ASSERT_TRUE(RangeCheck::PastEnd ==
+  TEST_ASSERT_TRUE(RangeCheck::PAST_END ==
                    MemoryMap::checkTestRange(MemoryMap::DRAM_START, MemoryMap::dramBytes(64)));
 }
 
@@ -141,7 +141,7 @@ void test_every_standard_dram_size_is_a_range_the_tests_accept() {
   for (uint8_t i = 0; i < MemoryMap::STANDARD_DRAM_SIZE_COUNT; i++) {
     const uint16_t sizeKB = MemoryMap::STANDARD_DRAM_SIZES_KB[i];
     const uint32_t length = MemoryMap::dramBytes(sizeKB);
-    TEST_ASSERT_TRUE(RangeCheck::Ok == MemoryMap::checkTestRange(MemoryMap::DRAM_START, length));
+    TEST_ASSERT_TRUE(RangeCheck::OK == MemoryMap::checkTestRange(MemoryMap::DRAM_START, length));
   }
 }
 

@@ -395,13 +395,13 @@ void RAMTestSuiteConsole::runSpecializedTest(uint16_t start, uint32_t requestedL
   // Every algorithm writes the whole range, so a range that must not be
   // written is refused before the bus is taken.
   const MemoryMap::RangeCheck check = MemoryMap::checkTestRange(start, requestedLength);
-  if (check != MemoryMap::RangeCheck::Ok) {
+  if (check != MemoryMap::RangeCheck::OK) {
     const __FlashStringHelper* reason = F("Range touches 37E0-37FF");
-    if (check == MemoryMap::RangeCheck::Empty) {
+    if (check == MemoryMap::RangeCheck::EMPTY) {
       reason = F("Length is 0");
-    } else if (check == MemoryMap::RangeCheck::PastEnd) {
+    } else if (check == MemoryMap::RangeCheck::PAST_END) {
       reason = F("Range runs past FFFF");
-    } else if (check == MemoryMap::RangeCheck::TouchesKeyboard) {
+    } else if (check == MemoryMap::RangeCheck::TOUCHES_KEYBOARD) {
       reason = F("Range touches 3800-3BFF");
     }
     setInk(*this, Ink::FAIL);

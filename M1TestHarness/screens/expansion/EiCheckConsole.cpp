@@ -238,9 +238,7 @@ void EiCheckConsole::_executeOnce() {
   printVerdict(*this, F("RESULT"), outcome);
   setInk(*this, Ink::TEXT);
   Probes::Set passedProbes = findings.ran;
-  for (uint8_t i = 0; i < Probes::Set::BYTES; i++) {
-    passedProbes.bits[i] = (uint8_t)(passedProbes.bits[i] & ~findings.failed.bits[i]);
-  }
+  passedProbes.remove(findings.failed);
   const bool silent = ProbeEvidence::interfaceSilent(passedProbes, findings.failed);
   if (silent) {
     printWrapped(*this, F("Nothing answers. Is the interface on the cable, and does it have "

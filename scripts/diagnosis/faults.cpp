@@ -9,7 +9,7 @@
 // Runs the faults whose number modulo <of> is <which>, so that several of
 // these can share the work, and prints a line for each:
 //
-//   <board> <part> <value> <fault> <failed probes, hex> <probes run, hex> <unsettled>
+//   <board> <part> <value> <fault> <failed probes, hex> <unsettled>
 //
 // with tabs between the fields. <unsettled> is "-", or the part at which
 // the model did not settle with this fault (Board::unstable()). The first line is the healthy
@@ -17,8 +17,9 @@
 // tables of it.
 //
 //   faults <machine> parts     every part of the machine's boards:
-//                              <board> <part> <value> <sheet> <in the model: 1 or 0>
-//   faults <machine> probes    the sizes of the probe groups, in their order
+//                              <board> <part> <value> <sheet>
+//   faults <machine> probes    the probe groups in their order, by the name of
+//                              their enumerator: <name> <size>
 //
 // The faults:
 //   every pin of every simulated part: held low, held high, and - for a pin
@@ -47,15 +48,55 @@ void printSet(const Probes::Set& set) {
   }
 }
 
+// A probe group by the name of its enumerator, as gen_dictionary.py keys its
+// texts. A switch: a group added to Probes.h and not named here is a warning.
+const char* groupName(Probes::Group group) {
+  switch (group) {
+    case Probes::DATA_NOT_HIGH:
+      return "DATA_NOT_HIGH";
+    case Probes::DATA_NOT_LOW:
+      return "DATA_NOT_LOW";
+    case Probes::ADDRESS_NOT_HIGH:
+      return "ADDRESS_NOT_HIGH";
+    case Probes::ADDRESS_NOT_LOW:
+      return "ADDRESS_NOT_LOW";
+    case Probes::CONTROL_NOT_HIGH:
+      return "CONTROL_NOT_HIGH";
+    case Probes::CONTROL_NOT_LOW:
+      return "CONTROL_NOT_LOW";
+    case Probes::OTHER_LINE:
+      return "OTHER_LINE";
+    case Probes::ROM_AREA:
+      return "ROM_AREA";
+    case Probes::ROM_DRIVEN:
+      return "ROM_DRIVEN";
+    case Probes::VIDEO_BIT:
+      return "VIDEO_BIT";
+    case Probes::DRAM_BIT:
+      return "DRAM_BIT";
+    case Probes::MODE_LATCH:
+      return "MODE_LATCH";
+    case Probes::CASSETTE_LATCH:
+      return "CASSETTE_LATCH";
+    case Probes::KEYBOARD_REST:
+      return "KEYBOARD_REST";
+    case Probes::GAP_3000:
+      return "GAP_3000";
+    case Probes::EI_CHECK:
+      return "EI_CHECK";
+    case Probes::GROUP_COUNT:
+      break;
+  }
+  return "?";
+}
+
 template <typename Machine>
 void listParts() {
   Machine machine(false);
   for (int part = 0; part < (int)machine.board.partCount(); part++) {
     const BoardSim::PartDef& def = machine.board.partDef(part);
-    printf("%s\t%s\t%s\t%s\t%d\n",
-           BOARD_NAMES[BoardSim::kindOf(machine, machine.board.boardOf(part))], def.ref,
-           def.value[0] != '\0' ? def.value : "-", def.sheet[0] != '\0' ? def.sheet : "-",
-           def.simulated && !machine.board.pinsOf(part).empty() ? 1 : 0);
+    printf("%s\t%s\t%s\t%s\n", BOARD_NAMES[BoardSim::kindOf(machine, machine.board.boardOf(part))],
+           def.ref, def.value[0] != '\0' ? def.value : "-", def.sheet[0] != '\0' ? def.sheet : "-");
   }
 }
 
@@ -73,15 +114,10 @@ void runFaults(unsigned of, unsigned which) {
     const Fault fault = allFaults(machine)[index];
     BoardSim::apply(machine, fault);
     const Probes::Findings findings = BoardSim::allProbes(machine);
-    char board[48];  // describe() takes one size for all four
-    char part[48];
-    char value[48];
-    char what[48];
-    BoardSim::describe(machine, fault, board, part, value, what, sizeof(part));
-    printf("%s\t%s\t%s\t%s\t", board, part, value, what);
+    BoardSim::FaultText text;
+    BoardSim::describe(machine, fault, text);
+    printf("%s\t%s\t%s\t%s\t", text.board, text.part, text.value, text.what);
     printSet(findings.failed);
-    printf("\t");
-    printSet(findings.ran);
     printf("\t%s\n",
            machine.board.unstable()
                ? (machine.board.unstableAt()[0] != '\0' ? machine.board.unstableAt() : "?")
@@ -103,7 +139,7 @@ int main(int argc, char** argv) {
   }
   if (argc == 3 && strcmp(argv[2], "probes") == 0) {
     for (uint8_t group = 0; group < Probes::GROUP_COUNT; group++) {
-      printf("%u\n", Probes::GROUP_SIZE[group]);
+      printf("%s\t%u\n", groupName((Probes::Group)group), Probes::GROUP_SIZE[group]);
     }
     return 0;
   }
