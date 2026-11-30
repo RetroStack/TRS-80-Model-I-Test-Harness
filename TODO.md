@@ -195,7 +195,10 @@ relied on:
       Interface's case, so that the guide can say how to tell them apart.
 - [ ] Whether the Mega samples a Z80 read cycle fast enough to hear the ROM's keyboard scan
       (Bus Check), and whether the ROM's prompt is still in video RAM when HW Detection
-      looks for it, after the bus check has driven every line.
+      looks for it, after the bus check has driven every line. On the bench, whose Z80 holds
+      `RD*` low for the data sheet's two T-states (18 cycles of the Mega), the inline reads of
+      1.3.0 (`BusListener.h`) hear some 540 of 20000 samples and none elsewhere; the library's
+      out-of-line reads before them heard none.
 - [ ] EI Check on a powered interface: the count of 40, `INT*` with the Mega's pull-up, and
       the two banks of RAM.
 - [ ] An interface known to have 32K: that EI Check shows 8000 and C000 answering. "Nothing

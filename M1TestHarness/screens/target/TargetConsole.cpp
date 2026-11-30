@@ -5,6 +5,7 @@
 #include <Model1LowLevel.h>
 
 #include "../../AutoForward.h"
+#include "../../BusListener.h"
 #include "../../BusScope.h"
 #include "../../ConsoleStyle.h"
 #include "../../ControlLines.h"
@@ -23,19 +24,6 @@
 #include "../MainMenu.h"
 
 namespace {
-
-// RAS* and RD*, read and nothing else.
-struct Listener {
-  bool ras() {
-    return Model1LowLevel::readRAS() != 0;
-  }
-  bool rd() {
-    return Model1LowLevel::readRD() != 0;
-  }
-  uint16_t address() {
-    return Model1LowLevel::readAddressBus();
-  }
-};
 
 void printSign(ConsoleScreen& console, const __FlashStringHelper* what, bool seen,
                const __FlashStringHelper* yes, const __FlashStringHelper* no) {
@@ -114,7 +102,7 @@ void TargetConsole::_ask() {
   // Heard, with every pin an input.
   ControlLines::release(ControlLine::RAS);
   ControlLines::release(ControlLine::RD);
-  Listener listener;
+  BusListener listener;
   const Presence::Activity activity = Presence::listen(listener, Presence::SAMPLES);
   signs.rasMoves = activity.rasEdges >= Presence::MIN_EDGES;
   signs.rdMoves = activity.rdEdges >= Presence::MIN_EDGES;

@@ -4,6 +4,7 @@
 #include <Model1LowLevel.h>
 
 #include "../AutoForward.h"
+#include "../BusListener.h"
 #include "../BusScope.h"
 #include "../ConsoleStyle.h"
 #include "../ControlLines.h"
@@ -1034,23 +1035,6 @@ void DiagnosticConsole::_recordEvidence(const Results& results) {
 
 // TEST* must not be asserted before the harness asserts it. False when it
 // is: the run has been aborted.
-namespace {
-
-// RAS*, RD* and the address lines, read and nothing else.
-struct BusListener {
-  bool ras() {
-    return Model1LowLevel::readRAS() != 0;
-  }
-  bool rd() {
-    return Model1LowLevel::readRD() != 0;
-  }
-  uint16_t address() {
-    return Model1LowLevel::readAddressBus();
-  }
-};
-
-}  // namespace
-
 // Before anything is driven: is a Model I running at the other end? The two
 // lines are inputs here - open() has stopped the library - and stay inputs.
 // The answer does not decide what is tested. It is what the texts further
