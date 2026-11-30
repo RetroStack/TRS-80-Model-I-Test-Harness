@@ -58,9 +58,14 @@ Started in the code and not complete. These are to be finished, not removed.
 - [ ] **Crosstalk test** (`Crosstalk.h`, run by the bus check). Rewritten: it pulls one
       line LOW at a time against pull-ups on all the others, never a write strobe, and
       reports the pairs of lines that follow each other. It runs with
-      `HARNESS_EXPERIMENTAL=1` and reports what it finds as inconclusive. Open: confirm on
-      a known-good Model I that it finds nothing there, then switch it on for every build
-      and let a pair be a FAIL.
+      `HARNESS_EXPERIMENTAL=1` and reports what it finds as inconclusive. On the board models
+      it finds nothing on a healthy Rev A, D, E or G, with an interface or on one alone, and
+      finds D3-D4 and A5-WR* bridged (`test/test_crosstalk`). Open: confirm on a known-good
+      Model I that it finds nothing there, then switch it on for every build and let a pair
+      be a FAIL. A FAIL needs a place in the ledger: no part of the fault model is a bridge
+      on the connector, so either the bus check marks its run "failed, no part explains it",
+      which the ledger shows as such, or Diagnosis notes the pairs while the last bus check
+      found any, and suspects nothing for them.
 - [ ] **Board revision.** The revision is selected by hand. The RAM suites use it: a Japanese
       board (TEC) gets its own IC names and has all eight bits of video RAM tested. HW
       Detection says which revisions fit what it sees - pin 39, what the board holds under

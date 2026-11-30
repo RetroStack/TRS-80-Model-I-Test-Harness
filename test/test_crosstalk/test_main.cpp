@@ -4,8 +4,11 @@
 // The check pulls one line LOW at a time, with every other line an input
 // that is pulled up, and looks for lines that go LOW with it. The bus here
 // is a model: lines that are pulled up, bridges between them, lines that
-// something holds LOW, and a Model I that answers a read.
+// something holds LOW, and a Model I that answers a read. The last tests
+// run it on the board models (test/support/boardsim), whose healthy boards
+// it has to leave without a pair.
 #include <stdint.h>
+#include <stdio.h>
 #include <unity.h>
 
 #include <set>
@@ -13,6 +16,10 @@
 #include <vector>
 
 #include "Crosstalk.h"
+#include "boardsim/BoardSim.h"
+#include "boardsim/ModelIMachine.h"
+#include "boardsim/SimBus.h"
+#include "boardsim/boards/BoardEi.h"
 
 void setUp() {}
 void tearDown() {}
@@ -315,6 +322,152 @@ void test_on_a_rev_a_board_the_lines_it_keeps_driving_are_not_pulled() {
   TEST_ASSERT_EQUAL_UINT(28, bus.everPulled.size());
 }
 
+// ---------------------------------------------------------------------------
+// On the board models
+// ---------------------------------------------------------------------------
+
+// The check's bus on a SimBus, the harness's pins on a connector of the
+// models: an input whose latch is high has its pull-up on, as on the Mega.
+// SYS_RES* and INT_ACK* are left as they are, as the bus check leaves them.
+// The models keep no charge, so nothing is waited for.
+struct BoardBus {
+  explicit BoardBus(BoardSim::SimBus& bus) : bus_(bus) {}
+
+  void prepare() {
+    bus_.configDataBus(false);
+    bus_.writeDataBus(0xFF);
+    bus_.configAddressBus(false);
+    bus_.writeAddressBus(0xFFFF);
+    for (uint8_t i = 0; i < CONTROL_COUNT; i++) {
+      if (CONTROL[i] != BoardSim::BusLine::TEST && CONTROL[i] != BoardSim::BusLine::SYS_RES &&
+          CONTROL[i] != BoardSim::BusLine::INT_ACK) {
+        bus_.configLine(CONTROL[i], false);
+        bus_.writeLine(CONTROL[i], true);
+      }
+    }
+  }
+
+  Levels read() const {
+    Levels levels;
+    levels.data = bus_.readDataBus();
+    levels.address = bus_.readAddressBus();
+    levels.control = 0;
+    for (uint8_t i = 0; i < CONTROL_COUNT; i++) {
+      if (bus_.readLine(CONTROL[i])) {
+        levels.control = (uint16_t)(levels.control | (1U << i));
+      }
+    }
+    return levels;
+  }
+
+  // Level before direction, as the firmware does it.
+  void pull(uint8_t line) {
+    if (line < ADDRESS_FIRST) {
+      bus_.writeDataBus((uint8_t)~(1U << line));
+      bus_.configDataPins((uint8_t)(1U << line));
+    } else if (line < CONTROL_FIRST) {
+      bus_.writeAddressBus((uint16_t)~(1U << (line - ADDRESS_FIRST)));
+      bus_.configAddressPins((uint16_t)(1U << (line - ADDRESS_FIRST)));
+    } else {
+      bus_.writeLine(CONTROL[line - CONTROL_FIRST], false);
+      bus_.configLine(CONTROL[line - CONTROL_FIRST], true);
+    }
+  }
+
+  void release(uint8_t line) {
+    if (line < ADDRESS_FIRST) {
+      bus_.configDataPins(0);
+      bus_.writeDataBus(0xFF);
+    } else if (line < CONTROL_FIRST) {
+      bus_.configAddressPins(0);
+      bus_.writeAddressBus(0xFFFF);
+    } else {
+      bus_.configLine(CONTROL[line - CONTROL_FIRST], false);
+      bus_.writeLine(CONTROL[line - CONTROL_FIRST], true);
+    }
+  }
+
+  void finish() {}
+
+  // The control lines in the check's order, which is ControlLine's.
+  static const uint8_t CONTROL_COUNT = 12;
+  static const BoardSim::BusLine CONTROL[CONTROL_COUNT];
+
+ private:
+  BoardSim::SimBus& bus_;
+};
+
+const BoardSim::BusLine BoardBus::CONTROL[BoardBus::CONTROL_COUNT] = {
+    BoardSim::BusLine::RAS, BoardSim::BusLine::MUX,     BoardSim::BusLine::CAS,
+    BoardSim::BusLine::RD,  BoardSim::BusLine::WR,      BoardSim::BusLine::IN,
+    BoardSim::BusLine::OUT, BoardSim::BusLine::SYS_RES, BoardSim::BusLine::INT_ACK,
+    BoardSim::BusLine::INT, BoardSim::BusLine::TEST,    BoardSim::BusLine::WAIT};
+
+Result checkOnBoard(BoardSim::SimBus& bus, bool revA = false) {
+  BoardBus io(bus);
+  Result result;
+  run(io, revA, result);
+  return result;
+}
+
+// A line as the check numbers it, for a failure's message.
+void assertNoPair(const Result& result, const char* board) {
+  char message[96];
+  snprintf(message, sizeof(message), "%s: first pair %u-%u", board,
+           result.count != 0 ? (unsigned)result.pairs[0].a : 0U,
+           result.count != 0 ? (unsigned)result.pairs[0].b : 0U);
+  TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, result.count, message);
+  TEST_ASSERT_FALSE_MESSAGE(result.more, board);
+}
+
+void test_healthy_model_i_boards_have_no_lines_that_follow_each_other() {
+  // Rev A keeps driving RAS*, CAS* and MUX: not pulled there, as the bus
+  // check does it on a board set to Rev A.
+  const struct {
+    BoardSim::Revision revision;
+    const char* name;
+  } boards[] = {{BoardSim::Revision::A, "Rev A"},
+                {BoardSim::Revision::D, "Rev D"},
+                {BoardSim::Revision::E, "Rev E"},
+                {BoardSim::Revision::G, "Rev G"}};
+  for (size_t i = 0; i < sizeof(boards) / sizeof(boards[0]); i++) {
+    BoardSim::ModelIMachine machine(boards[i].revision);
+    assertNoPair(checkOnBoard(machine.bus, boards[i].revision == BoardSim::Revision::A),
+                 boards[i].name);
+  }
+}
+
+void test_a_healthy_interface_has_no_lines_that_follow_each_other() {
+  BoardSim::ModelIMachine withModelI(BoardSim::Revision::G, true, true);
+  assertNoPair(checkOnBoard(withModelI.bus), "Rev G with its interface");
+
+  BoardSim::Board board;
+  const uint8_t ei = board.add(BoardEi::DEF);
+  BoardSim::SimBus bus(board, ei, "J2");
+  board.powerUp();
+  bus.begin();
+  bus.releaseSharedLines();
+  TEST_ASSERT_TRUE(bus.takeBus());
+  assertNoPair(checkOnBoard(bus), "interface alone");
+}
+
+void test_two_bridged_data_lines_on_a_rev_g_are_found() {
+  BoardSim::ModelIMachine machine(BoardSim::Revision::G);
+  machine.board.bridge(machine.bus.netOfData(3), machine.bus.netOfData(4));
+  const Result result = checkOnBoard(machine.bus);
+  TEST_ASSERT_EQUAL_UINT8(1, result.count);
+  TEST_ASSERT_TRUE(hasPair(result, DATA_FIRST + 3, DATA_FIRST + 4));
+}
+
+void test_an_address_line_bridged_to_wr_on_a_rev_g_is_found() {
+  // WR* is never pulled; the bridge is found from A5's side.
+  BoardSim::ModelIMachine machine(BoardSim::Revision::G);
+  machine.board.bridge(machine.bus.netOfAddress(5), machine.bus.netOfLine(BoardSim::BusLine::WR));
+  const Result result = checkOnBoard(machine.bus);
+  TEST_ASSERT_EQUAL_UINT8(1, result.count);
+  TEST_ASSERT_TRUE(hasPair(result, ADDRESS_FIRST + 5, WR));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_a_good_bus_has_no_lines_that_follow_each_other);
@@ -332,5 +485,9 @@ int main(int, char**) {
   RUN_TEST(test_three_lines_bridged_together_are_three_pairs);
   RUN_TEST(test_when_there_are_more_pairs_than_are_kept_the_result_says_so);
   RUN_TEST(test_on_a_rev_a_board_the_lines_it_keeps_driving_are_not_pulled);
+  RUN_TEST(test_healthy_model_i_boards_have_no_lines_that_follow_each_other);
+  RUN_TEST(test_a_healthy_interface_has_no_lines_that_follow_each_other);
+  RUN_TEST(test_two_bridged_data_lines_on_a_rev_g_are_found);
+  RUN_TEST(test_an_address_line_bridged_to_wr_on_a_rev_g_is_found);
   return UNITY_END();
 }
