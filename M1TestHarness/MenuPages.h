@@ -34,8 +34,17 @@ inline uint8_t pageCount(uint8_t rows, uint8_t perPage) {
 // digit each: with five rows a page the longest menu, fifteen rows, has
 // three.
 inline void titleOf(char* out, const char* name, uint8_t page, uint8_t pages) {
-  strncpy_P(out, name, TITLE_SIZE - 5);  // room for " 9/9"
-  out[TITLE_SIZE - 5] = '\0';
+  // A byte at a time and not strncpy_P: GCC takes a cut made on purpose for
+  // a mistake (-Wstringop-truncation). Room is left for " 9/9".
+  uint8_t used = 0;
+  while (used < TITLE_SIZE - 5) {
+    const char c = (char)pgm_read_byte(name + used);
+    if (c == '\0') {
+      break;
+    }
+    out[used++] = c;
+  }
+  out[used] = '\0';
   if (pages < 2) {
     return;
   }
