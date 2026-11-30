@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <Model1.h>
 
+#include "../../BusIo.h"
 #include "../../BusScope.h"
 #include "../../ConsoleStyle.h"
 #include "../../EiChecks.h"
@@ -13,14 +14,7 @@
 #include "./ExpansionMenu.h"
 
 // What EiChecks::memoryAnswers runs on.
-struct EiRamTestSuiteConsole::Io {
-  uint8_t read(uint16_t address) {
-    return Model1.readMemory(address);
-  }
-  void write(uint16_t address, uint8_t value) {
-    Model1.writeMemory(address, value);
-  }
-};
+struct EiRamTestSuiteConsole::Io : Model1Io {};
 
 EiRamTestSuiteConsole::EiRamTestSuiteConsole(RamTests::PassSet passes)
     : RAMTestSuiteConsole(passes == RamTests::ALL_PASSES ? F("EI RAM") : F("EI Single"),

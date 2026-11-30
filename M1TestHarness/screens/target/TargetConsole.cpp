@@ -5,7 +5,7 @@
 #include <Model1LowLevel.h>
 
 #include "../../AutoForward.h"
-#include "../../BusListener.h"
+#include "../../BusIo.h"
 #include "../../BusScope.h"
 #include "../../ConsoleStyle.h"
 #include "../../ControlLines.h"
@@ -37,27 +37,7 @@ void printSign(ConsoleScreen& console, const __FlashStringHelper* what, bool see
 
 // The questions of Target.h on the machine, which write nothing, and the
 // one of TargetMemory.h, which writes and is asked only where it says.
-struct TargetConsole::Io {
-  uint8_t read(uint16_t address) {
-    return Model1.readMemory(address);
-  }
-  void write(uint16_t address, uint8_t value) {
-    Model1.writeMemory(address, value);
-  }
-  void pause(uint32_t ms) {
-    delay(ms);
-  }
-  // What an undriven data line reads next: see the same call in
-  // HardwareDetectionConsole.cpp.
-  void pull(uint8_t value) {
-    const uint8_t oldSREG = SREG;
-    noInterrupts();
-    Model1LowLevel::writeDataBus(value);
-    Model1LowLevel::configWriteDataBus(0xFF);
-    Model1LowLevel::configWriteDataBus(0x00);
-    SREG = oldSREG;
-  }
-};
+struct TargetConsole::Io : Model1Io {};
 
 TargetConsole::TargetConsole(bool launchedFromMenu)
     : ConsoleScreen(),

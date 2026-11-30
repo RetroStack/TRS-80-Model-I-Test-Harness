@@ -4,6 +4,7 @@
 #include <M1Shield.h>
 #include <Model1.h>
 
+#include "../../BusIo.h"
 #include "../../BusScope.h"
 #include "../../Buttons.h"
 #include "../../ConsoleFit.h"
@@ -22,19 +23,14 @@
 // What the algorithms in RamTests.h run on here: the Model I through the
 // library, one progress dot on the console for every phase, and each wrong
 // byte counted in the bank it was found in.
-struct RAMTestSuiteConsole::Io {
+// The suite's Io: the bus (BusIo.h), and what the suite adds to it.
+struct RAMTestSuiteConsole::Io : Model1Io {
   explicit Io(RAMTestSuiteConsole& console)
       : _console(console),
         _tested(console._testedBits),
         _start(console._rangeStart),
         _totals(console._bankTotals) {}
 
-  uint8_t read(uint16_t address) {
-    return Model1.readMemory(address);
-  }
-  void write(uint16_t address, uint8_t value) {
-    Model1.writeMemory(address, value);
-  }
   uint8_t testedBits() const {
     return _tested;
   }
@@ -51,9 +47,6 @@ struct RAMTestSuiteConsole::Io {
       _console._stopRequested = true;
     }
     return !_console._stopRequested;
-  }
-  void pause(uint32_t ms) {
-    delay(ms);
   }
 
  private:

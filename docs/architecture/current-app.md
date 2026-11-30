@@ -165,7 +165,8 @@ alone, the Expansion Interface alone, and the two together. They are not combine
 time. A fault on an address or select line of one board makes it answer where the other
 board's memory is, so a table computed for one board judges findings from two wrongly.
 
-Shared code that does depend on the Arduino core: `BusScope.h`, `ControlLines.{h,cpp}`,
+Shared code that does depend on the Arduino core: `BusScope.h`, `BusIo.h` (the Model I as the
+host-tested checks see it: `Model1Io` with the bus held, `BusListener` without), `ControlLines.{h,cpp}`,
 `StatusLed.h`, `ConsoleStyle.h`, `Texts.{h,cpp}`, `Buttons.h`, `ScreenFactory.h`,
 `MemoryDump.{h,cpp}`, `AutoForward.h`, `Ledger.{h,cpp}` (the ledger read from `Globals` for
 the screen and for the log), `EdgePin39.h` (the one place that names connector pin 39).

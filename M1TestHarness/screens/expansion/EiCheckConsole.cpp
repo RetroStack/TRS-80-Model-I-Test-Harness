@@ -4,6 +4,7 @@
 #include <Model1.h>
 #include <Model1LowLevel.h>
 
+#include "../../BusIo.h"
 #include "../../BusScope.h"
 #include "../../ConsoleFit.h"
 #include "../../ConsoleStyle.h"
@@ -51,36 +52,7 @@ void printStatus(ConsoleScreen& console, const __FlashStringHelper* what,
 }  // namespace
 
 // The interface through the library.
-struct EiCheckConsole::Io {
-  uint8_t read(uint16_t address) {
-    return Model1.readMemory(address);
-  }
-  void write(uint16_t address, uint8_t value) {
-    Model1.writeMemory(address, value);
-  }
-  void pause(uint32_t ms) {
-    delay(ms);
-  }
-  uint32_t millis() const {
-    return ::millis();
-  }
-  // What an undriven data line reads next: see the same call in
-  // HardwareDetectionConsole.cpp.
-  void pull(uint8_t value) {
-    const uint8_t oldSREG = SREG;
-    noInterrupts();
-    Model1LowLevel::writeDataBus(value);
-    Model1LowLevel::configWriteDataBus(0xFF);
-    Model1LowLevel::configWriteDataBus(0x00);
-    SREG = oldSREG;
-  }
-  bool intLow() {
-    return ControlLines::read(ControlLine::INT) == LOW;
-  }
-  void pauseMicros(uint16_t us) {
-    delayMicroseconds(us);
-  }
-};
+struct EiCheckConsole::Io : Model1Io {};
 
 EiCheckConsole::EiCheckConsole() : ConsoleScreen() {
   setTitleF(F("EI Check"));

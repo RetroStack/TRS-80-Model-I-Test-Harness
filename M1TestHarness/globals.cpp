@@ -4,6 +4,7 @@
 
 #include "./AutoForward.h"
 #include "./BusCanary.h"
+#include "./BusIo.h"
 #include "./BusScope.h"
 #include "./ConsoleStyle.h"
 #include "./Ledger.h"
@@ -85,19 +86,13 @@ namespace {
 // machine that is compared with itself.
 BusCanary::Known busCanaryKnown = {false, 0};
 
-struct CanaryIo {
-  uint8_t read(uint16_t address) {
-    return Model1.readMemory(address);
-  }
-};
-
 }  // namespace
 
 // The same two readings as BusCanary::check(), kept for the log: both sides
 // of what was compared. `again`: the same test asks a second time, and what
 // cannot be judged has been said once already.
 bool busCanaryAgrees(const __FlashStringHelper* who, bool again) {
-  CanaryIo io;
+  Model1Io io;
   const BusCanary::Known before = busCanaryKnown;
   const BusCanary::Reading first = BusCanary::read(io);
   const BusCanary::Reading second = BusCanary::read(io);

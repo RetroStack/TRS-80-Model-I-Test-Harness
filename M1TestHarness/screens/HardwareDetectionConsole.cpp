@@ -6,6 +6,7 @@
 #include <utils.h>
 
 #include "../AutoForward.h"
+#include "../BusIo.h"
 #include "../BusScope.h"
 #include "../ConsoleStyle.h"
 #include "../CountOf.h"
@@ -165,57 +166,9 @@ void HardwareDetectionConsole::close() {
 }
 
 // The probes themselves are in Detection.h, where the host tests run them
-// against a model of the Model I's memory. Here they run on the machine.
-struct HardwareDetectionConsole::Io {
-  uint8_t read(uint16_t address) {
-    return Model1.readMemory(address);
-  }
-  void write(uint16_t address, uint8_t value) {
-    Model1.writeMemory(address, value);
-  }
-  void pause(uint32_t ms) {
-    delay(ms);
-  }
-  // For the quick probes (Probes.h). The library's readIO() samples the
-  // data bus right after IN* falls (docs/constraints.md, section 16), and
-  // the ledger judges port FF by this read. It is the same cycle with the
-  // wait readMemory() has before it samples, 772 ns; whether a board needs
-  // that long or longer has not been measured (TODO). Interrupts are off
-  // for about a microsecond, as in every library cycle.
-  uint8_t in(uint8_t port) {
-    const uint8_t oldSREG = SREG;
-    noInterrupts();
-    Model1LowLevel::writeAddressBus(port);
-    Model1LowLevel::writeIN(LOW);
-    Model1LowLevel::writeMUX(HIGH);
-    Model1LowLevel::writeCAS(LOW);
-    asmWait(3);
-    const uint8_t data = Model1LowLevel::readDataBus();
-    Model1LowLevel::writeCAS(HIGH);
-    Model1LowLevel::writeIN(HIGH);
-    Model1LowLevel::writeMUX(LOW);
-    SREG = oldSREG;
-    return data;
-  }
-  void out(uint8_t port, uint8_t value) {
-    Model1.writeIO(port, value);
-  }
-  // What an undriven data line reads next. Between two cycles the pins are
-  // inputs: they drive the value for two instructions - a line with nothing
-  // on it keeps that as its charge - and are inputs again, with their
-  // pull-ups on for the 1 bits. Nothing on the Model I drives the data bus
-  // between cycles while RAS* is high, and no refresh cycle, which pulls
-  // RAS* low with the address as the last cycle left it (section 24), can
-  // fall into those two instructions.
-  void pull(uint8_t value) {
-    const uint8_t oldSREG = SREG;
-    noInterrupts();
-    Model1LowLevel::writeDataBus(value);
-    Model1LowLevel::configWriteDataBus(0xFF);
-    Model1LowLevel::configWriteDataBus(0x00);
-    SREG = oldSREG;
-  }
-};
+// against a model of the Model I's memory. Here they run on the machine
+// (BusIo.h).
+struct HardwareDetectionConsole::Io : Model1Io {};
 
 // The ROM's prompt in video RAM, as the machine left it: for the diagnosis,
 // the sign that the Z80 ran the ROM. Only read.
