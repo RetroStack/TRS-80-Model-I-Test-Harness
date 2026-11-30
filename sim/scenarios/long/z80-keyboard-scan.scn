@@ -1,0 +1,23 @@
+name    A Rev G whose Z80 waits at the ROM's prompt: Target and the bus check listen, no takeover is fought
+#
+# The bench's Z80 runs a loop shaped like the ROM's keyboard routine at the
+# Model I's 1.774 MHz, each machine cycle as the Z80's data sheet draws it
+# (sim/Bench.h): a read of a row holds RD* low for two T-states, 18 cycles
+# of the Mega. Target and the bus check listen for those reads before they
+# take the bus; at this timing they hear none - a sample of theirs takes
+# longer than the read. Every takeover is clean all the same: the board's
+# buffers let go of the Z80's lines while TEST* is held.
+
+target  model-i revg
+z80     running
+expect  "Target: keyboard scan not heard" 30000
+expect  "Target: RESULT proposed=Model I" 10000
+expect  "Diag: Model I running" 30000
+expect  "Diag: keyboard scan not heard" 30000
+expect  "[INFO] Detect: RESULT PASS" 60000
+wait    "Opening screen 'Main Menu'" 30000
+
+refuse  "[ERR"
+rules   clean
+fights  none
+refresh below 2000

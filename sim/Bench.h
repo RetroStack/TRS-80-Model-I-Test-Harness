@@ -39,6 +39,7 @@ extern "C" {
 #include <stdlib.h>
 #include <string.h>
 
+#include <algorithm>
 #include <fstream>
 #include <string>
 #include <vector>
@@ -218,24 +219,158 @@ struct Rig {
   // A Z80 behind an Expansion Interface that stands alone on the bench:
   // the two lines the harness listens to, RAS* and RD*, driven on the
   // interface's own bus connector as a running Model I drives them. The
-  // models have no Z80; this is all of one that is needed to be heard.
+  // models have no Z80; this is all of one that is needed to be heard. The
+  // Model I's buffers let go of both while TEST* is held, and so do these.
   bool startZ80Behind() {
     if (target != Target::EI_ALONE && target != Target::EI_OUTWARD) {
       return false;
     }
     z80Ras = board.addDriver(board.connectorNet(ei, "J2", busLine("RAS*")->connectorPin));
     z80Rd = board.addDriver(board.connectorNet(ei, "J2", busLine("RD*")->connectorPin));
+    z80Test = board.connectorNet(ei, "J2", busLine("TEST*")->connectorPin);
     board.drive(z80Ras, BoardSim::L1);
     board.drive(z80Rd, BoardSim::L1);
     return true;
   }
 
-  // One step of that Z80: a read cycle of two microseconds, then two of rest.
+  // Whether TEST* is held on the connector that Z80 is behind.
+  bool z80Gated() const {
+    return z80Test != 0 && board.level(z80Test) == BoardSim::L0;
+  }
+
+  // One step of that Z80: a read cycle of two microseconds, then two of
+  // rest; nothing while TEST* is held.
   void turnZ80(bool reading) {
+    const bool gated = z80Gated();
     board.hold();
-    board.drive(z80Ras, reading ? BoardSim::L0 : BoardSim::L1);
-    board.drive(z80Rd, reading ? BoardSim::L0 : BoardSim::L1);
+    board.drive(z80Ras, gated ? BoardSim::LZ : reading ? BoardSim::L0 : BoardSim::L1);
+    board.drive(z80Rd, gated ? BoardSim::LZ : reading ? BoardSim::L0 : BoardSim::L1);
     board.release();
+  }
+
+  // The Z80 of a Model I on the bench, on its own side of the buffers:
+  // its address lines, MREQ* (the board's ZRAS*) and RD*, with WR* and
+  // IORQ* high. The board model carries them to the connector through its
+  // buffers, as the board does, and lets go of them while TEST* is held -
+  // all but a Rev A's RAS*, which goes on (docs/constraints.md, section
+  // 19). What it runs is the shape of the ROM's keyboard scan: see
+  // turnZ80OnBoard().
+  bool startZ80OnBoard() {
+    if (target != Target::MODEL_I && target != Target::MODEL_I_WITH_EI) {
+      return false;
+    }
+    char name[24];
+    for (uint8_t i = 0; i < 16; i++) {
+      snprintf(name, sizeof(name), "/CPU Gating/ZA%u", (unsigned)i);
+      const uint16_t net = board.net(name, cable);
+      if (net == 0) {
+        return false;
+      }
+      z80Address[i] = board.addDriver(net);
+    }
+    const uint16_t mreq = board.net("/CPU Gating/~{ZRAS}", cable);
+    const uint16_t rd = board.net("Net-(Z40-~{RD})", cable);
+    const uint16_t wr = board.net("Net-(Z40-~{WR})", cable);
+    const uint16_t iorq = board.net("Net-(Z40-~{IORQ})", cable);
+    z80BoardTest = board.net("/CPU Gating/~{TEST}", cable);
+    if (mreq == 0 || rd == 0 || wr == 0 || iorq == 0 || z80BoardTest == 0) {
+      return false;
+    }
+    z80Mreq = board.addDriver(mreq);
+    z80CpuRd = board.addDriver(rd);
+    board.drive(z80Mreq, BoardSim::L1);
+    board.drive(z80CpuRd, BoardSim::L1);
+    board.drive(board.addDriver(wr), BoardSim::L1);
+    board.drive(board.addDriver(iorq), BoardSim::L1);
+    z80OnBoard = true;
+    return true;
+  }
+
+  // Whether the Z80 on the board stands still: while TEST* is held its
+  // buffers are off and nothing of it reaches the connector - but on a
+  // Rev A, whose RAS* goes on.
+  bool z80OnBoardStill() const {
+    return revision != BoardSim::Revision::A && board.level(z80BoardTest) == BoardSim::L0;
+  }
+
+  // The Model I's clock: 10.6445 MHz divided by six.
+  static constexpr double Z80_HZ = 1774080.0;
+
+  // The next event of the Z80 on the board; returns how many half
+  // T-states later the one after it comes. What it runs is a loop shaped
+  // like the ROM's keyboard routine, once for each row: the instructions
+  // LD A,(BC) - whose second machine cycle reads the row - LD E,A,
+  // XOR (HL), AND E, JR NZ, INC D, INC L, RLC C and JP P, 55 T-states,
+  // fetched from 0400 on. Where in the ROM does not matter to the harness,
+  // which counts only reads between 3800 and 3BFF; (HL) is the RAM where
+  // the ROM keeps the rows it read last (4036 on). Each machine cycle is
+  // timed as the Z80's data sheet draws it, in half T-states: the address
+  // at the start of T1, MREQ* and RD* low half a T-state later; a fetch
+  // lets go of both at the start of T3 and makes a refresh cycle (MREQ*
+  // alone, from half into T3 to half into T4, the refresh address on the
+  // low lines); a read lets go half into T3. A read of the keyboard holds
+  // RD* low for two T-states: 1.13 us.
+  uint8_t turnZ80OnBoard() {
+    static const struct {
+      bool fetch;
+      uint16_t address;  // 0x3800: the row; 0x4036: its copy in RAM
+    } LOOP[] = {
+        {true, 0x0400}, {false, 0x3800},                   // LD A,(BC)
+        {true, 0x0401},                                    // LD E,A
+        {true, 0x0402}, {false, 0x4036},                   // XOR (HL)
+        {true, 0x0403},                                    // AND E
+        {true, 0x0404}, {false, 0x0405},                   // JR NZ,e
+        {true, 0x0406},                                    // INC D
+        {true, 0x0407},                                    // INC L
+        {true, 0x0408}, {true, 0x0409},                    // RLC C
+        {true, 0x040A}, {false, 0x040B}, {false, 0x040C},  // JP P,nn
+    };
+    const uint8_t cycles = (uint8_t)(sizeof(LOOP) / sizeof(LOOP[0]));
+    const bool fetch = LOOP[z80Cycle_].fetch;
+    uint16_t address = LOOP[z80Cycle_].address;
+    if (address == 0x3800) {
+      address = (uint16_t)(0x3800 | (1u << z80Row_));
+    } else if (address == 0x4036) {
+      address = (uint16_t)(0x4036 + z80Row_);
+    }
+    uint8_t wait = 1;
+    board.hold();
+    if (z80Event_ == 0) {
+      setZ80Address_(address);
+    } else if (z80Event_ == 1) {
+      board.drive(z80Mreq, BoardSim::L0);
+      board.drive(z80CpuRd, BoardSim::L0);
+      wait = fetch ? 3 : 4;
+    } else if (z80Event_ == 2) {
+      board.drive(z80Mreq, BoardSim::L1);
+      board.drive(z80CpuRd, BoardSim::L1);
+      if (fetch) {
+        setZ80Address_(z80Refresh_);
+        z80Refresh_ = (uint16_t)((z80Refresh_ + 1) & 0x7F);
+      }
+    } else if (z80Event_ == 3) {
+      board.drive(z80Mreq, BoardSim::L0);
+      wait = 2;
+    } else {
+      board.drive(z80Mreq, BoardSim::L1);
+    }
+    board.release();
+    z80Event_++;
+    if (z80Event_ == (fetch ? 5 : 3)) {
+      z80Event_ = 0;
+      z80Cycle_++;
+      if (z80Cycle_ == cycles) {
+        z80Cycle_ = 0;
+        z80Row_ = (uint8_t)((z80Row_ + 1) % 8);
+      }
+    }
+    return wait;
+  }
+
+  void setZ80Address_(uint16_t address) {
+    for (uint8_t i = 0; i < 16; i++) {
+      board.drive(z80Address[i], (address >> i) & 1 ? BoardSim::L1 : BoardSim::L0);
+    }
   }
 
   // A line of text in the Model I's video RAM, as its ROM would have left
@@ -330,6 +465,16 @@ struct Rig {
   uint32_t eiCrystalHz = 4000000;  // what is fitted as the interface's Y1
   int z80Ras = -1;                 // the drivers of startZ80Behind(), or -1
   int z80Rd = -1;
+  uint16_t z80Test = 0;     // and the TEST* they let go for, or 0
+  bool z80OnBoard = false;  // startZ80OnBoard() has run
+  uint16_t z80Address[16];  // its drivers
+  uint16_t z80Mreq = 0;
+  uint16_t z80CpuRd = 0;
+  uint16_t z80BoardTest = 0;  // the board's TEST*
+  uint8_t z80Row_ = 0;        // the row of the keyboard it reads next
+  uint8_t z80Cycle_ = 0;      // its machine cycle in the loop
+  uint8_t z80Event_ = 0;      // and the event in that cycle
+  uint16_t z80Refresh_ = 0;   // its refresh address
   uint8_t romA[0x2000];
   uint8_t romB[0x1000];
 };
@@ -472,6 +617,22 @@ class Bench {
       rig.turnZ80(z80Reading_);
       z80Next_ = avr_->cycle + 2 * (CPU_HZ / 1000000);  // every two microseconds
       dirty_ = true;
+    } else if (rig.z80Ras >= 0 && rig.z80Gated() != z80Gated_) {
+      // TEST* has just been taken or let go: the buffers follow at once.
+      rig.turnZ80(z80Reading_);
+      dirty_ = true;
+    }
+    if (rig.z80Ras >= 0) {
+      z80Gated_ = rig.z80Gated();
+    }
+    if (rig.z80OnBoard && (double)avr_->cycle >= z80At_) {
+      if (rig.z80OnBoardStill()) {
+        z80At_ = (double)avr_->cycle + 1;
+      } else {
+        z80At_ = std::max(z80At_, (double)avr_->cycle) +
+                 rig.turnZ80OnBoard() * (CPU_HZ / Rig::Z80_HZ / 2);
+        dirty_ = true;
+      }
     }
     if (dirty_) {
       syncInputs_();
@@ -912,6 +1073,8 @@ class Bench {
   bool dirty_;
   uint64_t z80Next_ = 0;     // when the Z80 behind the interface turns next
   bool z80Reading_ = false;  // and whether it is in a read cycle
+  bool z80Gated_ = false;    // and whether TEST* held it, when last looked
+  double z80At_ = 0;         // when the Z80 on a Model I's board turns next
   char writing_ = 0;         // the port whose register is being written, see ddr()
   bool writingDirection_ = false;
   uint8_t writingValue_ = 0;

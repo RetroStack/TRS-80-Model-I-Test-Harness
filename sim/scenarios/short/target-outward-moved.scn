@@ -23,9 +23,9 @@ expect  "asked=1" 5000
 refuse  "Bus: not taken (target)"
 
 rules   clean
-# The bench's running Z80 goes on moving RAS* and RD* while the harness
-# holds the bus - on a Model I, TEST* disables its buffers; the model does
-# not have that. Every takeover here, the one at the start included, is
-# fought on both lines for that reason.
-fights  none but RAS* 30ms RD* 30ms INT* 100us
+# The Model I behind the interface lets go of RAS* and RD* while TEST* is
+# held, as its buffers do: no takeover is fought on them. The one fight is
+# the start-up's: the library drives INT* high between its begin() and the
+# firmware's release.
+fights  none but INT* 100us
 refresh below 2000

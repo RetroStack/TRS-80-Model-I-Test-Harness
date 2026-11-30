@@ -21,7 +21,9 @@
 //                                       connector of an Expansion Interface
 //   z80      running                    with ei or ei-outward: a Model I runs
 //                                       behind the interface - RAS* and RD*
-//                                       move on its bus connector
+//                                       move on its bus connector; with
+//                                       model-i: its Z80 scans the keyboard.
+//                                       Both let go while TEST* is held
 //   crystal  <Hz>                       the crystal fitted in the Expansion
 //                                       Interface; 4000000 unless said
 //   rom      level2                     the ROM image named by TRS80_M1_ROM
@@ -247,7 +249,7 @@ bool numberOf(const std::string& word, long min, long max, long& out) {
 const char* usageOf(const std::string& verb) {
   static const char* const usages[][2] = {
       {"target", "target: nothing | model-i <rev> | model-i+ei <rev> | ei | ei-outward"},
-      {"z80", "z80: running"},
+      {"z80", "z80: running, on a target with a Model I or an interface"},
       {"crystal", "crystal: <Hz>, 100000 to 8000000, on a target with an interface"},
       {"rom", "rom: level2 | sums <A> <B> <C>, four hex digits each"},
       {"screen", "screen: <line 0-15> \"<text>\""},
@@ -502,8 +504,8 @@ class Run {
       return Verdict::PASS;
     }
     if (verb == "z80" && parts.size() == 2 && parts[1] == "running") {
-      if (!rig.startZ80Behind()) {
-        return fail_("a Z80 can run only behind an interface: ei, ei-outward");
+      if (!rig.startZ80Behind() && !rig.startZ80OnBoard()) {
+        return fail_("a Z80 runs on a Model I or behind an interface, not on this target");
       }
       bench_->boardChanged();
       return Verdict::PASS;

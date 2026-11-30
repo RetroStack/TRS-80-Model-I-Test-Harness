@@ -1,0 +1,4 @@
+# must fail: a Z80 runs on a Model I or behind an interface, not on this target
+name    A running Z80 with nothing on the cable
+target  nothing
+z80     running

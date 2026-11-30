@@ -94,7 +94,7 @@ fights  none
 | --- | --- |
 | `target` | `nothing`, `model-i <rev>`, `model-i+ei <rev>`, `ei`, `ei-outward`; `<rev>` is `reva`, `revd`, `reve`, `revg`. `ei-outward` puts the cable on the outward connector of an Expansion Interface |
 | `crystal <Hz>` | the crystal fitted in the Expansion Interface, 4000000 unless said: for a clock at the wrong rate |
-| `z80 running` | with `ei` or `ei-outward`: a Model I runs behind the interface. `RAS*` and `RD*` move on its bus connector, which is all of a Z80 that the harness listens for |
+| `z80 running` | with `ei` or `ei-outward`: a Model I runs behind the interface. `RAS*` and `RD*` move on its bus connector, which is all of a Z80 that the harness listens for. With `model-i` or `model-i+ei`: the Model I's Z80 waits at the ROM's prompt and scans the keyboard, one row after the other, driving its own side of the board's buffers - the address lines, `MREQ*` and `RD*`. Both let go while `TEST*` is held, as the Model I's buffers do; a Rev A's `RAS*` goes on (`docs/constraints.md`, section 19) |
 | `rom level2` | the image named by `TRS80_M1_ROM` in the ROM sockets (Rev G) |
 | `rom sums <A> <B> <C>` | the made-up contents changed in a few bytes at the end of each 4K, so that the three areas sum to these: `rom sums B078 DA45 4006` is Level II 1.3 (Rev G) |
 | `screen <line> "<text>"` | a line of the Model I's screen, 0 to 15, as its ROM left it: the models have no Z80 to print one. Before the firmware runs |
@@ -338,11 +338,12 @@ And what the bench found out about the models' and the harness's own assumptions
   is true on a real Model I under `TEST*` is for the bench to say, not for this one.
 - **Timing below one instruction of the Mega**, and anything a part needs time for. The
   models answer at once. A chip that is too slow passes here.
-- **The Z80.** The models have none: the Model I of the model never runs a program, the bus
-  check does not see it move, and the moment of taking the bus from a running CPU - the
-  riskiest moment there is - does not exist here. Listening for the ROM's keyboard scan is
-  therefore never reached on the bench; its rule is tested on the host, and whether the Mega
-  samples a Z80's read cycle fast enough is for a real machine to say.
+- **The Z80.** The models have none. `z80 running` stands in for one that waits at the ROM's
+  prompt: fetches, refresh cycles and the reads of the keyboard's rows, at a microsecond each,
+  which is the pattern the harness listens for, not a program. Its cycles are not a Z80's
+  T-states, and it never stops in the middle of one when the harness takes the bus - the
+  riskiest moment there is does not exist here. Whether the Mega samples a real Z80's read
+  cycle fast enough is for a real machine to say.
 - **A board that is switched off.** The models are logic with their power on. A Model I
   that is off while its Expansion Interface is on would load the bus through the protection
   diodes of every chip on it and pull `TEST*`, `INT*` and `WAIT*` down through their
