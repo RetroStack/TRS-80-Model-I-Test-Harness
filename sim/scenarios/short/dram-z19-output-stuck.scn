@@ -27,6 +27,7 @@ press   RIGHT
 expect  "DRAM: Checkerboard normal errors=8192 first=4001 exp=AA bits=08" 60000
 expect  "DRAM: Checkerboard inverted errors=8192 first=4000 exp=AA bits=08" 60000
 expect  "DRAM: Main board bit 3 (Z19) errors=16384" 10000
+expect  "[WARN] Ledger: DRAM test, 1 probes, 1 failed: DRAM 4000 bit 3" 10000
 expect  "[ERR ] DRAM: RESULT FAIL errors=16384" 10000
 
 rules   clean

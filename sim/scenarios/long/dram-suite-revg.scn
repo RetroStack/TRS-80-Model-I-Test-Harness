@@ -12,7 +12,8 @@ wait    "Opening screen 'DRAM Tests'" 5000
 press   RIGHT
 
 expect  "DRAM: START range=4000-7FFF tested=FF passes=19" 10000
-expect  "[INFO] DRAM: RESULT PASS errors=0" 600000
+expect  "Ledger: DRAM test, 8 probes, 0 failed" 600000
+expect  "[INFO] DRAM: RESULT PASS errors=0" 10000
 
 refuse  "[ERR"
 rules   clean

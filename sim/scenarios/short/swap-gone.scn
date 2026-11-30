@@ -1,0 +1,70 @@
+name    Rev G, the output of one DRAM stuck low: a swap after which the fault is gone
+#
+# The twin of swap-follows-the-chip, up to the swap entered. Then only the
+# fault is mended - the chip was not seated, say - and neither socket shows
+# it any more when the tests that had run run again: the ledger calls the
+# swap "gone". LEFT then asks, and RIGHT forgets the evidence and the swap.
+
+target  model-i revg
+fault   pin Z19 14 low
+
+wait    "Ledger: hardware detection, 28 probes, 1 failed" 60000
+wait    "Opening screen 'Main Menu'" 30000
+select  "Board Rev"
+wait    "Opening screen 'Board Rev'" 5000
+select  "Rev G"
+wait    "Opening screen 'Main Menu'" 5000
+select  "Diagnosis"
+expect  "Ledger: suspect=4 undecided=0" 20000
+expect  "Ledger: next ROM Detection" 5000
+wait    "Ledger: END" 5000
+# A test is left that might decide: no swap yet.
+refuse  "Ledger: swap "
+
+# MENU on a test that Diagnosis opened leads back to Diagnosis.
+press   RIGHT
+wait    "[WARN] ROM: RESULT INCONCLUSIVE" 60000
+press   MENU
+expect  "Opening screen 'Diagnosis'" 5000
+expect  "Ledger: swap Z19 with Z18 (4116)" 20000
+wait    "Ledger: END" 5000
+
+# SELECT opens the page where the swap is entered: the ledger's first page
+# has the conclusions and the prompts, and the parts are on DOWN. SELECT on
+# the swap's page does nothing: two presses of one button do not forget what
+# was recorded.
+press   SELECT
+expect  "Swap: offered Z19 and Z18 (4116)" 10000
+press   SELECT
+refuse  "Swap: entered"
+press   RIGHT
+expect  "Swap: entered Z19 and Z18" 10000
+expect  "Ledger: swapped Z19 and Z18: waiting, run again Bus Check" 20000
+wait    "Ledger: END" 5000
+
+# The fault is mended: neither chip has it.
+fault   pin Z19 14 none
+
+press   RIGHT
+wait    "Diag: RESULT" 120000
+press   SELECT
+expect  "Opening screen 'Diagnosis'" 10000
+expect  "Ledger: swapped Z19 and Z18: waiting, run again HW Detection" 20000
+wait    "Ledger: END" 5000
+press   RIGHT
+wait    "Ledger: hardware detection, 28 probes, 0 failed" 60000
+wait    "Detect: RESULT" 30000
+press   SELECT
+expect  "Opening screen 'Diagnosis'" 10000
+expect  "[WARN] Ledger: swapped Z19 and Z18: gone" 20000
+wait    "Ledger: END" 5000
+
+press   LEFT
+expect  "Ledger: clear asked" 5000
+press   RIGHT
+expect  "Ledger: cleared" 5000
+expect  "Swap: dropped" 5000
+
+rules   clean
+fights  none
+refresh below 2000
