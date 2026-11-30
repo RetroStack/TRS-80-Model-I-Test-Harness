@@ -1,0 +1,38 @@
+name    A healthy Rev G: Screen Mirror takes the bus again and again, Char Mode and Char Gen write
+#
+# The mirror reads video RAM over and over, a takeover each time, which no
+# other scenario does; SELECT holds it and lets the bus alone, MENU says how
+# often the bus was taken. Char Mode switches between 64 and 32 characters
+# and reads the port back; Char Gen writes the character generator bit.
+# The rule monitors watch every one of those takeovers.
+
+target  model-i revg
+wait    "Opening screen 'Main Menu'" 60000
+select  "Video"
+wait    "Opening screen 'Video'" 5000
+
+select  "Screen Mirror"
+wait    "Opening screen 'Screen Mirror'" 10000
+run     3000
+press   SELECT
+expect  "Video: mirror held, the bus is left alone" 5000
+press   SELECT
+expect  "Video: mirror live" 5000
+run     2000
+press   MENU
+expect  "Video: mirror left, bus taken" 5000
+wait    "Opening screen 'Video'" 10000
+
+select  "Char Mode"
+expect  "Video: character mode 32 set, port reads 32" 5000
+select  "Char Mode"
+expect  "Video: character mode 64 set, port reads 64" 5000
+select  "Char Gen"
+expect  "Video: character generator A written" 5000
+select  "Char Gen"
+expect  "Video: character generator B written" 5000
+
+refuse  "[ERR"
+rules   clean
+fights  none
+refresh below 2000
