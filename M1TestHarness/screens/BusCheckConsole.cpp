@@ -6,6 +6,7 @@
 #include "../AutoForward.h"
 #include "../Bits.h"
 #include "../BusIo.h"
+#include "../BusLineCheck.h"
 #include "../BusScope.h"
 #include "../ConsoleStyle.h"
 #include "../ControlLines.h"
@@ -45,15 +46,11 @@ const __FlashStringHelper* busCheckResetReleased() {
 // it (docs/constraints.md, section 11).
 namespace BusChecks {
 
-// After a pin changes direction or level, before it is read (ms). Far longer
-// than a TTL line needs; it covers the shield's and the cable's capacitance.
-constexpr uint16_t SETTLE_DELAY = 10;
-
-// A stuck verdict is confirmed with CONFIRM_LOOPS samples, CONFIRM_DELAY ms
-// apart: 200 ms in all, long enough for a line that merely floats to show
-// both levels.
-constexpr uint16_t CONFIRM_DELAY = 1;
-constexpr uint16_t CONFIRM_LOOPS = 200;
+// The constants of the line checks (BusLineCheck.h), by the names the rest
+// of this file uses.
+constexpr uint16_t SETTLE_DELAY = BusLineCheck::SETTLE_MS;
+constexpr uint16_t CONFIRM_DELAY = BusLineCheck::CONFIRM_MS;
+constexpr uint16_t CONFIRM_LOOPS = BusLineCheck::CONFIRM_LOOPS;
 
 // How many of the CONFIRM_LOOPS samples must read LOW for the TEST* pin to
 // count as driven LOW: nine in ten. The pin is the harness's own output, so a
@@ -68,96 +65,83 @@ static_assert(TEST_ACTIVE_SAMPLES == 180, "nine in ten of the confirmation sampl
 constexpr unsigned long RESET_WAIT_MS = 5000;
 static_assert(RESET_WAIT_MS == 5000, "the reset-button texts say 5 s");
 
-// How long a line is driven for one sample of the stuck-low test. A healthy
-// line follows the pin within nanoseconds; this is generous.
-constexpr uint16_t DRIVE_PULSE_US = 5;
-
-// One sample of a suspected fault on one line; true when the sample shows it.
-typedef bool (*FaultSample)(uint8_t line);
-
-// A stuck verdict needs every one of CONFIRM_LOOPS samples, taken
-// CONFIRM_DELAY ms apart, to show the fault. One clean sample clears the line.
-static bool confirmedByEverySample(FaultSample sample, uint8_t line) {
-  for (uint16_t j = 0; j < CONFIRM_LOOPS; j++) {
-    delay(CONFIRM_DELAY);
-    if (!sample(line)) {
-      return false;
-    }
+// The Mega's pins, as the line checks of BusLineCheck.h ask them.
+struct MegaPins {
+  // Held high: the bus floats, and the line reads HIGH anyway.
+  bool dataReadsHigh(uint8_t line) {
+    return (Model1LowLevel::readDataBus() & (uint8_t)(1 << line)) != 0;
   }
-  return true;
-}
+  bool addressReadsHigh(uint8_t line) {
+    return (Model1LowLevel::readAddressBus() & (uint16_t)(1UL << line)) != 0;
+  }
+  // Control lines by their position in ControlLine (ControlLine.h).
+  bool controlReadsHigh(uint8_t line) {
+    return ControlLines::read((ControlLine)line) == HIGH;
+  }
+  bool controlReadsLow(uint8_t line) {
+    return ControlLines::read((ControlLine)line) == LOW;
+  }
 
-// Stuck-low samples. The line is driven HIGH only for the few microseconds
-// it takes to read it back, then released. A line that cannot be pulled HIGH
-// is shorted to ground or held low by another driver, and holding the pin
-// HIGH against that for the whole confirmation (about 210 ms per line, at
-// every boot) would keep it at its short-circuit current. Pulsed, the pin is
-// driven for about half a percent of the time and the verdict is the same.
-// Level before direction, so the pin never drives its old latch value.
-static bool dataLineLowWhenDriven(uint8_t line) {
-  const uint8_t mask = (uint8_t)(1 << line);
-  Model1LowLevel::writeDataBus(mask);
-  Model1LowLevel::configWriteDataBus(mask);
-  delayMicroseconds(DRIVE_PULSE_US);
-  const bool low = (Model1LowLevel::readDataBus() & mask) == 0;
-  ControlLines::floatDataBus();
-  return low;
-}
+  // Held low. The line is driven HIGH only for the few microseconds it takes
+  // to read it back, then released. A line that cannot be pulled HIGH is
+  // shorted to ground or held low by another driver, and holding the pin
+  // HIGH against that for the whole confirmation (about 210 ms per line, at
+  // every boot) would keep it at its short-circuit current. Pulsed, the pin
+  // is driven for about half a percent of the time and the verdict is the
+  // same. Level before direction, so the pin never drives its old latch
+  // value.
+  bool dataLowWhenDriven(uint8_t line) {
+    const uint8_t mask = (uint8_t)(1 << line);
+    Model1LowLevel::writeDataBus(mask);
+    Model1LowLevel::configWriteDataBus(mask);
+    delayMicroseconds(BusLineCheck::DRIVE_PULSE_US);
+    const bool low = (Model1LowLevel::readDataBus() & mask) == 0;
+    ControlLines::floatDataBus();
+    return low;
+  }
+  bool addressLowWhenDriven(uint8_t line) {
+    const uint16_t mask = (uint16_t)(1UL << line);
+    Model1LowLevel::writeAddressBus(mask);
+    Model1LowLevel::configWriteAddressBus(mask);
+    delayMicroseconds(BusLineCheck::DRIVE_PULSE_US);
+    const bool low = (Model1LowLevel::readAddressBus() & mask) == 0;
+    ControlLines::floatAddressBus();
+    return low;
+  }
+  // HIGH is the level at which the six strobes are inactive, so the pulse
+  // starts no bus cycle. MUX is active HIGH, but it only selects which half
+  // of an address the DRAM is given, and moves nothing while RAS* and CAS*
+  // are inactive.
+  bool controlLowWhenDriven(uint8_t line) {
+    const ControlLine controlLine = (ControlLine)line;
+    ControlLines::drive(controlLine, HIGH);
+    delayMicroseconds(BusLineCheck::DRIVE_PULSE_US);
+    const bool low = ControlLines::read(controlLine) == LOW;
+    ControlLines::release(controlLine);
+    return low;
+  }
 
-static bool addressLineLowWhenDriven(uint8_t line) {
-  const uint16_t mask = (uint16_t)(1UL << line);
-  Model1LowLevel::writeAddressBus(mask);
-  Model1LowLevel::configWriteAddressBus(mask);
-  delayMicroseconds(DRIVE_PULSE_US);
-  const bool low = (Model1LowLevel::readAddressBus() & mask) == 0;
-  ControlLines::floatAddressBus();
-  return low;
-}
-
-// Stuck-high samples: the bus is floating, and the line reads HIGH anyway.
-static bool dataLineReadsHigh(uint8_t line) {
-  return (Model1LowLevel::readDataBus() & (uint8_t)(1 << line)) != 0;
-}
-
-static bool addressLineReadsHigh(uint8_t line) {
-  return (Model1LowLevel::readAddressBus() & (uint16_t)(1UL << line)) != 0;
-}
-
-// Control lines are sampled by their position in ControlLine (ControlLines.h).
-static bool controlLineReadsHigh(uint8_t line) {
-  return ControlLines::read((ControlLine)line) == HIGH;
-}
-
-static bool controlLineReadsLow(uint8_t line) {
-  return ControlLines::read((ControlLine)line) == LOW;
-}
-
-// The stuck-low sample of a control line the harness drives, as for the data
-// and the address bus: driven HIGH for a moment, the line reads LOW. HIGH is
-// the level at which the six strobes are inactive, so the pulse starts no bus
-// cycle. MUX is active HIGH, but it only selects which half of an address the
-// DRAM is given, and moves nothing while RAS* and CAS* are inactive.
-static bool controlLineLowWhenDriven(uint8_t line) {
-  const ControlLine controlLine = (ControlLine)line;
-  ControlLines::drive(controlLine, HIGH);
-  delayMicroseconds(DRIVE_PULSE_US);
-  const bool low = ControlLines::read(controlLine) == LOW;
-  ControlLines::release(controlLine);
-  return low;
-}
+  void floatDataBus() {
+    ControlLines::floatDataBus();
+  }
+  void floatAddressBus() {
+    ControlLines::floatAddressBus();
+  }
+  void releaseBusControl() {
+    ControlLines::releaseBusControl();
+  }
+  void releaseWithPullUp(ControlLine line, bool on) {
+    ControlLines::releaseWithPullUp(line, on);
+  }
+  void releaseDrivenControlLines();
+  void pause(uint16_t ms) {
+    delay(ms);
+  }
+};
 
 static uint8_t controlLineName(uint8_t line, char* out) {
   strcpy_P(out, (PGM_P)ControlLines::name((ControlLine)line));
   return (uint8_t)strlen(out);
-}
-
-// THE rule for calling a line stuck, used for every such verdict in this
-// file: the first sample shows the fault and so does every confirmation
-// sample after it. A line that is merely floating shows the fault on some
-// samples and not on others, and is not reported. Before this rule was
-// applied everywhere, some lines were condemned on a single read.
-static bool isStuck(FaultSample sample, uint8_t line) {
-  return sample(line) && confirmedByEverySample(sample, line);
 }
 
 // How many of CONFIRM_LOOPS samples of the TEST* pin, CONFIRM_DELAY ms apart,
@@ -173,38 +157,8 @@ static uint16_t testLowSamples() {
   return low;
 }
 
-// The lines of one bus found stuck: bit n is set for line n.
-struct StuckLines {
-  uint16_t stuckHigh;
-  uint16_t stuckLow;
-
-  bool any() const {
-    return (stuckHigh | stuckLow) != 0;
-  }
-};
-
-struct ControlBusVerificationResult {
-  StuckLines lines;  // by ControlLine
-  // INT* reads LOW. Not a fault by itself: with an Expansion Interface on the
-  // bus it is the normal state while the harness holds the bus, because the
-  // interface's clock requests an interrupt every 25 ms and nobody answers it
-  // (docs/constraints.md, section 15). Reported as inconclusive.
-  bool intLow;
-  // INT_ACK* reads LOW. The Model I always drives this line: it is IORQ* or
-  // M1*, from a gate that TEST* does not switch off (Z73 on the US boards).
-  // With the Z80 off its bus M1* is HIGH, and so is the line; LOW on every
-  // sample is a fault of that gate or of the line. Reported as inconclusive
-  // until the check has been seen on more than the netlists.
-  bool intAckLow;
-
-  // What the control bus adds to the verdict of the run.
-  TestOutcome outcome() const {
-    if (lines.any()) {
-      return TestOutcome::FAIL;
-    }
-    return intLow || intAckLow ? TestOutcome::INCONCLUSIVE : TestOutcome::PASS;
-  }
-};
+typedef BusLineCheck::StuckLines StuckLines;
+typedef BusLineCheck::ControlResult ControlBusVerificationResult;
 
 struct ResetButtonTestResult {
   // PASS: SYS_RES* went LOW on the press and HIGH on release.
@@ -214,57 +168,14 @@ struct ResetButtonTestResult {
   bool pressSeen;  // a press was seen and SYS_RES* was still LOW 100 ms later
 };
 
-// The data and the address bus are checked the same way. This is what
-// differs between them.
-struct BusUnderTest {
-  uint8_t width;
-  void (*floatBus)();         // every line an input, pull-ups off
-  FaultSample readsHigh;      // with the bus floating, the line reads HIGH anyway
-  FaultSample lowWhenDriven;  // driven HIGH for a moment, the line reads LOW
-};
-
-// Finds the stuck lines of one bus. TEST* is asserted by the caller.
-static StuckLines verifyBus(const BusUnderTest& bus) {
-  StuckLines result = {0, 0};
-
-  // Stuck-high test: float the bus and look for lines that read high anyway.
-  bus.floatBus();
-  delay(SETTLE_DELAY);
-
-  for (uint8_t i = 0; i < bus.width; i++) {
-    if (isStuck(bus.readsHigh, i)) {
-      result.stuckHigh |= (uint16_t)(1U << i);
-    }
-  }
-
-  // Stuck-low test: drive ONE line at a time. If something holds several
-  // lines LOW, driving a whole bus HIGH would source about 40 mA per pin -
-  // 320 mA for the data bus, 640 mA for the address bus - far beyond what the
-  // ATmega2560 may carry in total. One line that is shorted still takes the
-  // limit of its own pin, so each sample is a short pulse that releases the
-  // line again; see dataLineLowWhenDriven().
-  for (uint8_t i = 0; i < bus.width; i++) {
-    if (isStuck(bus.lowWhenDriven, i)) {
-      result.stuckLow |= (uint16_t)(1U << i);
-    }
-  }
-
-  // Clean up
-  bus.floatBus();
-  delay(SETTLE_DELAY);
-  return result;
-}
-
 static StuckLines verifyDataBus() {
-  const BusUnderTest bus = {8, ControlLines::floatDataBus, dataLineReadsHigh,
-                            dataLineLowWhenDriven};
-  return verifyBus(bus);
+  MegaPins pins;
+  return BusLineCheck::dataBus(pins);
 }
 
 static StuckLines verifyAddressBus() {
-  const BusUnderTest bus = {16, ControlLines::floatAddressBus, addressLineReadsHigh,
-                            addressLineLowWhenDriven};
-  return verifyBus(bus);
+  MegaPins pins;
+  return BusLineCheck::addressBus(pins);
 }
 
 // Lets go of every control line this file drives: RAS to OUT, INT and WAIT.
@@ -272,6 +183,10 @@ static void releaseDrivenControlLines() {
   ControlLines::releaseBusControl();
   ControlLines::release(ControlLine::INT);
   ControlLines::release(ControlLine::WAIT);
+}
+
+void MegaPins::releaseDrivenControlLines() {
+  BusChecks::releaseDrivenControlLines();
 }
 
 // ---------------------------------------------------------------------------
@@ -381,75 +296,8 @@ static uint8_t crosstalkLineName(uint8_t line, char* out) {
 }
 
 static ControlBusVerificationResult verifyControlBus(const Target::BusCheckPlan& plan) {
-  ControlBusVerificationResult result = {{0, 0}, false, false};
-
-  // Note: TEST signal (BUSREQ) should already be activated at top level
-
-  // Verify TEST signal is active as expected
-  if (isStuck(controlLineReadsHigh, (uint8_t)ControlLine::TEST)) {
-    // TEST is not active as expected - this is a problem
-    result.lines.stuckHigh |= ControlLines::maskOf(ControlLine::TEST);
-  }
-
-  // ========== Verify write-only output signals (INT, WAIT) ==========
-  // Test by briefly setting them as inputs to check behavior
-
-  // Test INT signal. Released direction first: written the other way round,
-  // a pin still driving HIGH would pull the line LOW for a moment, which is
-  // an interrupt request to the Z80.
-  // Without a main board its pull-up is missing, and the Mega's own is
-  // switched on in its place.
-  ControlLines::releaseWithPullUp(ControlLine::INT, plan.sharedPullUps);
-  delay(SETTLE_DELAY);
-  // INT* held LOW is recorded, not failed: see ControlBusVerificationResult.
-  result.intLow = isStuck(controlLineReadsLow, (uint8_t)ControlLine::INT);
-
-  // Test WAIT signal
-  ControlLines::releaseWithPullUp(ControlLine::WAIT, plan.sharedPullUps);
-  delay(SETTLE_DELAY);
-  if (isStuck(controlLineReadsLow, (uint8_t)ControlLine::WAIT)) {
-    result.lines.stuckLow |= ControlLines::maskOf(ControlLine::WAIT);
-  }
-
-  // The two lines the harness only reads. SYS_RES* is not judged here: the
-  // reset-button test finds it stuck LOW, and tells that from a button that
-  // is held. INT_ACK* is: see ControlBusVerificationResult.
-  // Without a main board nothing drives it, and LOW says nothing.
-  result.intAckLow =
-      plan.judgeIntAck && isStuck(controlLineReadsLow, (uint8_t)ControlLine::INT_ACK);
-
-  // ========== Verify read/write control signals for stuck-high conditions ==========
-  // Set all read/write control signals to input mode with no pull-ups
-  ControlLines::releaseBusControl();
-  delay(SETTLE_DELAY);
-
-  // Test for stuck-high conditions. The lines float here (TEST* is asserted
-  // and there are no pull-ups), so only a line that reads HIGH on every
-  // sample is being held there by something.
-  for (uint8_t line = 0; line < ControlLines::BUS_CONTROL_COUNT; line++) {
-    if (isStuck(controlLineReadsHigh, line)) {
-      result.lines.stuckHigh |= (uint16_t)(1U << line);
-    }
-  }
-
-  // ========== Test for stuck-low conditions ==========
-  // One line at a time is driven HIGH for a moment and read back, as on the
-  // data and the address bus. A line that cannot be raised is held LOW by
-  // something. This used the pull-ups of the pins instead, all seven at once:
-  // a pull-up of some 35k cannot raise a line against a weak load that any
-  // driver on the Model I overcomes, and such a line was called stuck.
-  for (uint8_t line = 0; line < ControlLines::BUS_CONTROL_COUNT; line++) {
-    if (isStuck(controlLineLowWhenDriven, line)) {
-      result.lines.stuckLow |= (uint16_t)(1U << line);
-    }
-  }
-
-  // ========== Clean up ==========
-  // Reset all control signals to safe state
-  releaseDrivenControlLines();
-  delay(SETTLE_DELAY);
-
-  return result;
+  MegaPins pins;
+  return BusLineCheck::controlBus(pins, plan);
 }
 
 // Polls SYS_RES* every pollMs until it reads `level`; gives up after
