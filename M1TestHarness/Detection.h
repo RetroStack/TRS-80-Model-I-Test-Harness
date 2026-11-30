@@ -168,9 +168,9 @@ inline ConfiguredDram configuredDram(const DramSize& size) {
 // ---------------------------------------------------------------------------
 
 enum class LowerCase : uint8_t {
-  Stock,         // seven video RAM chips: bit 6 is generated, not stored
-  Fitted,        // eight chips: bit 6 is stored
-  Inconclusive,  // neither pattern: no video RAM answering, or a fault
+  STOCK,         // seven video RAM chips: bit 6 is generated, not stored
+  FITTED,        // eight chips: bit 6 is stored
+  INCONCLUSIVE,  // neither pattern: no video RAM answering, or a fault
 };
 
 struct LowerCaseProbe {
@@ -220,11 +220,11 @@ LowerCaseProbe lowerCaseMod(Io& io) {
   const uint8_t after00 = (uint8_t)(result.readAfter00 & 0xE0);
   const uint8_t after60 = (uint8_t)(result.readAfter60 & 0xE0);
   if (after00 == 0x40 && after60 == 0x20) {
-    result.verdict = LowerCase::Stock;
+    result.verdict = LowerCase::STOCK;
   } else if (after00 == 0x00 && after60 == 0x60) {
-    result.verdict = LowerCase::Fitted;
+    result.verdict = LowerCase::FITTED;
   } else {
-    result.verdict = LowerCase::Inconclusive;
+    result.verdict = LowerCase::INCONCLUSIVE;
   }
   return result;
 }

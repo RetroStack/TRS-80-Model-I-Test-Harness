@@ -135,9 +135,9 @@ const uint16_t KEYBOARD_RESUME = MemoryMap::KEYBOARD_LAST + 1;
 
 // What a press would start, for the screen to ask about first.
 enum class SignalHazard : uint8_t {
-  None,
-  WriteStrobe,     // WR* or OUT* asserted: a write to the Model I
-  ReadContention,  // data bus driven while the Model I is told to drive it
+  NONE,
+  WRITE_STROBE,     // WR* or OUT* asserted: a write to the Model I
+  READ_CONTENTION,  // data bus driven while the Model I is told to drive it
 };
 
 // The address to drive while WR* is asserted: unchanged, except that an
@@ -177,23 +177,23 @@ inline uint16_t nextCountAddress(uint16_t current, bool writeAsserted,
 // A press on the WR* or OUT* row. Only the press that takes the line from
 // floating to LOW asserts it.
 inline SignalHazard writeStrobePressHazard(LineDrive strobe) {
-  return strobe == LineDrive::FLOATING ? SignalHazard::WriteStrobe : SignalHazard::None;
+  return strobe == LineDrive::FLOATING ? SignalHazard::WRITE_STROBE : SignalHazard::NONE;
 }
 
 // A press on the RD* or IN* row. Asserting it makes the Model I drive the
 // data bus, which is a conflict only if the harness drives it as well.
 inline SignalHazard readStrobePressHazard(LineDrive strobe, BusPattern data) {
   return (strobe == LineDrive::FLOATING && data != BusPattern::FLOATING)
-             ? SignalHazard::ReadContention
-             : SignalHazard::None;
+             ? SignalHazard::READ_CONTENTION
+             : SignalHazard::NONE;
 }
 
 // A press on the Data row. Leaving floating while RD* or IN* is asserted
 // starts the same conflict from the other side.
 inline SignalHazard dataPressHazard(BusPattern data, LineDrive read, LineDrive in) {
   const bool readAsserted = read == LineDrive::DRIVEN_LOW || in == LineDrive::DRIVEN_LOW;
-  return (data == BusPattern::FLOATING && readAsserted) ? SignalHazard::ReadContention
-                                                        : SignalHazard::None;
+  return (data == BusPattern::FLOATING && readAsserted) ? SignalHazard::READ_CONTENTION
+                                                        : SignalHazard::NONE;
 }
 
 }  // namespace SignalRules

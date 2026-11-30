@@ -49,7 +49,7 @@ HardwareDetectionConsole::HardwareDetectionConsole(bool onRequest) : ConsoleScre
   _dramAssumed = false;
   _dram = Detection::DramSize();
   _lowerCase = Detection::LowerCaseProbe();
-  _lowerCase.verdict = Detection::LowerCase::Inconclusive;
+  _lowerCase.verdict = Detection::LowerCase::INCONCLUSIVE;
   _romType = nullptr;
   _is64Characters = true;
   _romDrives = false;
@@ -115,7 +115,7 @@ void HardwareDetectionConsole::_executeOnce() {
   // verdict: nothing to report, and no result kept. Before the results: a
   // full page of them waits for a button, and the LED would wait with it.
   const bool complete = _probed && _busTrusted &&
-                        _lowerCase.verdict != Detection::LowerCase::Inconclusive &&
+                        _lowerCase.verdict != Detection::LowerCase::INCONCLUSIVE &&
                         _dram.sizeKB != 0;
   if (_probed) {
     StatusLed::show(complete ? TestOutcome::PASS : TestOutcome::INCONCLUSIVE);
@@ -197,8 +197,8 @@ void HardwareDetectionConsole::_hintAtRevision() {
       edgePin39IsLow(),
       evidence.ran(ras) && evidence.ran(cas),
       evidence.failed.has(ras) && evidence.failed.has(cas),
-      _lowerCase.verdict != Detection::LowerCase::Inconclusive,
-      _lowerCase.verdict == Detection::LowerCase::Fitted,
+      _lowerCase.verdict != Detection::LowerCase::INCONCLUSIVE,
+      _lowerCase.verdict == Detection::LowerCase::FITTED,
   };
   _fittingBoards = RevisionHints::fitting(signs);
   Globals.setFittingBoards(_fittingBoards);  // for Diagnosis on a board it has no table of
@@ -268,13 +268,13 @@ void HardwareDetectionConsole::_detectLowerCaseMod() {
   _lowerCase = Detection::lowerCaseMod(io);
 
   // A reading replaces the stored setting; no reading leaves it alone.
-  if (_lowerCase.verdict == Detection::LowerCase::Fitted) {
+  if (_lowerCase.verdict == Detection::LowerCase::FITTED) {
     Globals.setHasLowerCaseMod(true);
-  } else if (_lowerCase.verdict == Detection::LowerCase::Stock) {
+  } else if (_lowerCase.verdict == Detection::LowerCase::STOCK) {
     Globals.setHasLowerCaseMod(false);
   }
 
-  if (_lowerCase.verdict == Detection::LowerCase::Inconclusive) {
+  if (_lowerCase.verdict == Detection::LowerCase::INCONCLUSIVE) {
     Globals.logger.warnF(
         F("Detect: lower-case mod inconclusive (3C00: 00 read %02X, 60 read %02X)"),
         _lowerCase.readAfter00, _lowerCase.readAfter60);
@@ -368,7 +368,7 @@ void HardwareDetectionConsole::_displayResults(bool complete) {
   } else {
     setInk(*this, Ink::TEXT);
     print(F("Lowercase Mod: "));
-    if (_lowerCase.verdict == Detection::LowerCase::Inconclusive) {
+    if (_lowerCase.verdict == Detection::LowerCase::INCONCLUSIVE) {
       setInk(*this, Ink::WARN);
       println(F("inconclusive"));
       setInk(*this, Ink::VALUE);

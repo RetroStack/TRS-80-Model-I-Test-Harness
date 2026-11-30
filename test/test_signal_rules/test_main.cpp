@@ -161,9 +161,9 @@ void test_static_patterns_are_outside_the_keyboard_window() {
 void test_write_strobe_hazard_only_on_the_press_that_asserts_it() {
   // A press moves a line floating -> LOW -> HIGH -> floating. Only the first
   // of those asserts an active-low strobe.
-  TEST_ASSERT_TRUE(SignalHazard::WriteStrobe == SignalRules::writeStrobePressHazard(FLOATING));
-  TEST_ASSERT_TRUE(SignalHazard::None == SignalRules::writeStrobePressHazard(LOW_LEVEL));
-  TEST_ASSERT_TRUE(SignalHazard::None == SignalRules::writeStrobePressHazard(HIGH_LEVEL));
+  TEST_ASSERT_TRUE(SignalHazard::WRITE_STROBE == SignalRules::writeStrobePressHazard(FLOATING));
+  TEST_ASSERT_TRUE(SignalHazard::NONE == SignalRules::writeStrobePressHazard(LOW_LEVEL));
+  TEST_ASSERT_TRUE(SignalHazard::NONE == SignalRules::writeStrobePressHazard(HIGH_LEVEL));
 }
 
 void test_read_strobe_hazard_needs_a_driven_data_bus() {
@@ -172,29 +172,29 @@ void test_read_strobe_hazard_needs_a_driven_data_bus() {
   for (uint8_t i = 0; i < SignalRules::BUS_PATTERN_COUNT; i++) {
     const BusPattern dataMode = (BusPattern)i;
     const bool driven = dataMode != BusPattern::FLOATING;
-    TEST_ASSERT_TRUE((driven ? SignalHazard::ReadContention : SignalHazard::None) ==
+    TEST_ASSERT_TRUE((driven ? SignalHazard::READ_CONTENTION : SignalHazard::NONE) ==
                      SignalRules::readStrobePressHazard(FLOATING, dataMode));
-    TEST_ASSERT_TRUE(SignalHazard::None == SignalRules::readStrobePressHazard(LOW_LEVEL, dataMode));
-    TEST_ASSERT_TRUE(SignalHazard::None ==
+    TEST_ASSERT_TRUE(SignalHazard::NONE == SignalRules::readStrobePressHazard(LOW_LEVEL, dataMode));
+    TEST_ASSERT_TRUE(SignalHazard::NONE ==
                      SignalRules::readStrobePressHazard(HIGH_LEVEL, dataMode));
   }
 }
 
 void test_data_hazard_only_when_leaving_floating_under_a_read_strobe() {
   // Floating -> driven while RD* or IN* is asserted starts the conflict.
-  TEST_ASSERT_TRUE(SignalHazard::ReadContention ==
+  TEST_ASSERT_TRUE(SignalHazard::READ_CONTENTION ==
                    SignalRules::dataPressHazard(BusPattern::FLOATING, LOW_LEVEL, FLOATING));
-  TEST_ASSERT_TRUE(SignalHazard::ReadContention ==
+  TEST_ASSERT_TRUE(SignalHazard::READ_CONTENTION ==
                    SignalRules::dataPressHazard(BusPattern::FLOATING, HIGH_LEVEL, LOW_LEVEL));
   // No read strobe asserted: nothing answers, nothing to fight.
-  TEST_ASSERT_TRUE(SignalHazard::None ==
+  TEST_ASSERT_TRUE(SignalHazard::NONE ==
                    SignalRules::dataPressHazard(BusPattern::FLOATING, FLOATING, FLOATING));
-  TEST_ASSERT_TRUE(SignalHazard::None ==
+  TEST_ASSERT_TRUE(SignalHazard::NONE ==
                    SignalRules::dataPressHazard(BusPattern::FLOATING, HIGH_LEVEL, HIGH_LEVEL));
   // Already driven: the conflict, if any, was confirmed when it began. The
   // last pattern leads back to floating, which ends it.
   for (uint8_t i = 1; i < SignalRules::BUS_PATTERN_COUNT; i++) {
-    TEST_ASSERT_TRUE(SignalHazard::None ==
+    TEST_ASSERT_TRUE(SignalHazard::NONE ==
                      SignalRules::dataPressHazard((BusPattern)i, LOW_LEVEL, LOW_LEVEL));
   }
 }

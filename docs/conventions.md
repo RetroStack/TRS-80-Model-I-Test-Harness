@@ -95,6 +95,12 @@ function that changes nothing is `const`.
   `ConsoleScreen`. A `ContentScreen` subclass is named for what it is (`KeyboardTester`,
   `SignalOscilloscope`).
 - Names at file scope: see `constraints.md`, section 11.
+- A header that is not a screen has a `PascalCase` file name and puts what it defines in a
+  namespace of that name (`Crosstalk.h`, `LedgerText.h`). `memory_map.h`, `test_types.h` and
+  `globals.h` are older than this rule and keep their names.
+- The exception: the probe groups of `Probes.h` and the element kinds of `FaultDictionary.h`
+  are plain `enum`s, because they index the generated fault tables. Both headers are sources
+  of those tables (`CONTRIBUTING.md`), and a rename waits for a regeneration.
 
 ### 1.5 Headers
 

@@ -63,14 +63,15 @@ class ScreenMirror : public ContentScreen {
   Screen* actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) override;
 
  protected:
-  // The next character of the sweep: drawn if it has changed, or if a full
-  // redraw is in progress. Returns whether it was drawn.
-  bool _updateNext();
-
   // Clears the content area and starts a full redraw. Until video RAM has
   // been read there is nothing to draw, and the area says why. The
   // characters themselves are drawn by loop().
   void _drawContent() override;
+
+ private:
+  // The next character of the sweep: drawn if it has changed, or if a full
+  // redraw is in progress. Returns whether it was drawn.
+  bool _updateNext();
 
   // Starts a full redraw.
   void _redraw();
@@ -103,7 +104,6 @@ class ScreenMirror : public ContentScreen {
   // Draws the two bars that show where the view is.
   void _drawBars();
 
- private:
   // Video RAM as last read: one byte per character, row by row.
   uint8_t _bufferedVidMem[MemoryMap::VIDEO_RAM_BYTES];
   // What is drawn on the display: compared with the above to find changes.

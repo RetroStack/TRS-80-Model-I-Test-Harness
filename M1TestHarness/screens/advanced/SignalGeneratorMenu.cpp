@@ -98,20 +98,20 @@ void SignalGeneratorMenu::loop() {
 bool SignalGeneratorMenu::_confirmPress(int index) {
   using SignalRules::SignalHazard;
 
-  SignalHazard hazard = SignalHazard::None;
+  SignalHazard hazard = SignalHazard::NONE;
   if (index == ITEM_DATA) {
     hazard = AdvancedSignals.hazardOfNextDataPress();
   } else if (index >= ITEM_RAS && index < ITEM_COUNT) {
     hazard = AdvancedSignals.hazardOfNextPress(_lineOfItem(index));
   }
 
-  if (hazard != SignalHazard::None && _pendingIndex == index && !pressIsDeliberate()) {
+  if (hazard != SignalHazard::NONE && _pendingIndex == index && !pressIsDeliberate()) {
     return false;  // the stick that asked, still held: it does not answer
   }
   const bool armed = _pendingIndex == index && _pending.isOpen(millis());
   _pendingIndex = -1;  // any press ends a pending confirmation
   _pending.close();
-  if (hazard == SignalHazard::None || armed) {
+  if (hazard == SignalHazard::NONE || armed) {
     return true;
   }
 
@@ -119,7 +119,7 @@ bool SignalGeneratorMenu::_confirmPress(int index) {
   _pending.arm(millis());
   refreshMenu();
 
-  const bool isWrite = hazard == SignalHazard::WriteStrobe;
+  const bool isWrite = hazard == SignalHazard::WRITE_STROBE;
   Globals.logger.warnF(isWrite ? F("SigGen: write strobe, press again to assert")
                                : F("SigGen: data bus conflict, press again to drive"));
   notifyIfShown(*this, isWrite ? F("Again: write strobe") : F("Again: bus conflict"),

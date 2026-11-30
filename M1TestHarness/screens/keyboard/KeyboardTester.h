@@ -28,12 +28,6 @@
 // and asks for a second press first.
 class KeyboardTester : public ContentScreen {
  public:
-  enum DisplayMode {
-    MODE_GRAPHICAL = 0,  // Visual TRS-80 keyboard layout
-    MODE_MATRIX = 1,     // 8x8 matrix grid view
-  };
-  static const uint8_t MODE_COUNT = 2;  // the number of DisplayMode values
-
   KeyboardTester();
   bool open() override;
   void close() override;
@@ -44,12 +38,16 @@ class KeyboardTester : public ContentScreen {
   void _drawContent() override;
 
  private:
+  // The view: the keyboard as it looks, or the 8x8 matrix.
+  enum class Mode : uint8_t { GRAPHICAL, MATRIX };
+  static const uint8_t MODE_COUNT = 2;  // the number of Mode values
+
   // What is known about each key: down, pressed before, closed since the
   // test began.
   KeyTest::State _keys;
 
   unsigned long _lastUpdate;
-  DisplayMode _currentMode;
+  Mode _currentMode;
   bool _needsFullRedraw;  // Flag to indicate full redraw is needed
   bool _headerStale;      // the title changed and has not been drawn
 

@@ -282,7 +282,7 @@ SignalRules::SignalHazard AdvancedSignalController::hazardOfNextPress(GeneratorL
     case GeneratorLine::OUT:
       return SignalRules::writeStrobePressHazard(lineDrive(line));
     default:
-      return SignalRules::SignalHazard::None;
+      return SignalRules::SignalHazard::NONE;
   }
 }
 

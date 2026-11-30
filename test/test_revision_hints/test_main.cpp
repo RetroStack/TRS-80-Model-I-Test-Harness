@@ -61,8 +61,8 @@ Signs signsOf(BoardSim::Revision revision) {
 
   ModelIo io(machine.bus);
   const Detection::LowerCaseProbe video = Detection::lowerCaseMod(io);
-  signs.videoKnown = video.verdict != Detection::LowerCase::Inconclusive;
-  signs.storesBit6 = video.verdict == Detection::LowerCase::Fitted;
+  signs.videoKnown = video.verdict != Detection::LowerCase::INCONCLUSIVE;
+  signs.storesBit6 = video.verdict == Detection::LowerCase::FITTED;
   return signs;
 }
 

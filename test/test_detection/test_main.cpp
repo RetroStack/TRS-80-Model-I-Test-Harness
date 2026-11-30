@@ -92,7 +92,7 @@ void test_a_stock_board_is_recognised() {
   Model1Memory memory(16, false);
   ModelIo io(memory);
   const Detection::LowerCaseProbe probe = Detection::lowerCaseMod(io);
-  TEST_ASSERT_TRUE(LowerCase::Stock == probe.verdict);
+  TEST_ASSERT_TRUE(LowerCase::STOCK == probe.verdict);
   // The readings behind the verdict, for the log: 00 reads 40, 60 reads 20.
   TEST_ASSERT_EQUAL_HEX8(0x40, probe.readAfter00);
   TEST_ASSERT_EQUAL_HEX8(0x20, probe.readAfter60);
@@ -102,7 +102,7 @@ void test_a_board_with_the_modification_is_recognised() {
   Model1Memory memory(16, true);
   ModelIo io(memory);
   const Detection::LowerCaseProbe probe = Detection::lowerCaseMod(io);
-  TEST_ASSERT_TRUE(LowerCase::Fitted == probe.verdict);
+  TEST_ASSERT_TRUE(LowerCase::FITTED == probe.verdict);
   TEST_ASSERT_EQUAL_HEX8(0x00, probe.readAfter00);
   TEST_ASSERT_EQUAL_HEX8(0x60, probe.readAfter60);
 }
@@ -114,7 +114,7 @@ void test_no_video_ram_answering_is_inconclusive_not_fitted() {
   Model1Memory memory(16, false);
   memory.removeVideoRam();
   ModelIo io(memory);
-  TEST_ASSERT_TRUE(LowerCase::Inconclusive == Detection::lowerCaseMod(io).verdict);
+  TEST_ASSERT_TRUE(LowerCase::INCONCLUSIVE == Detection::lowerCaseMod(io).verdict);
 }
 
 void test_a_dead_bit_6_chip_is_inconclusive() {
@@ -123,7 +123,7 @@ void test_a_dead_bit_6_chip_is_inconclusive() {
     Model1Memory memory(16, true);
     memory.stickBit(0x3C00, 0x3FFF, 6, level != 0);
     ModelIo io(memory);
-    TEST_ASSERT_TRUE(LowerCase::Inconclusive == Detection::lowerCaseMod(io).verdict);
+    TEST_ASSERT_TRUE(LowerCase::INCONCLUSIVE == Detection::lowerCaseMod(io).verdict);
   }
 }
 
@@ -131,12 +131,12 @@ void test_a_fault_in_an_unrelated_bit_does_not_change_the_verdict() {
   Model1Memory stock(16, false);
   stock.stickBit(0x3C00, 0x3FFF, 0, true);
   ModelIo stockIo(stock);
-  TEST_ASSERT_TRUE(LowerCase::Stock == Detection::lowerCaseMod(stockIo).verdict);
+  TEST_ASSERT_TRUE(LowerCase::STOCK == Detection::lowerCaseMod(stockIo).verdict);
 
   Model1Memory fitted(16, true);
   fitted.stickBit(0x3C00, 0x3FFF, 3, true);
   ModelIo fittedIo(fitted);
-  TEST_ASSERT_TRUE(LowerCase::Fitted == Detection::lowerCaseMod(fittedIo).verdict);
+  TEST_ASSERT_TRUE(LowerCase::FITTED == Detection::lowerCaseMod(fittedIo).verdict);
 }
 
 void test_the_lower_case_probe_leaves_the_screen_as_it_found_it() {

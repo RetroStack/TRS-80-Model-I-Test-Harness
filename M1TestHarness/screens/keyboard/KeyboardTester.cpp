@@ -49,7 +49,7 @@ constexpr int KEY_STATUS_LINE = 10;
 
 KeyboardTester::KeyboardTester() : ContentScreen() {
   _lastUpdate = 0;
-  _currentMode = MODE_GRAPHICAL;
+  _currentMode = Mode::GRAPHICAL;
   _needsFullRedraw = true;
   _headerStale = false;
   _allPressedLogged = false;
@@ -66,9 +66,9 @@ KeyboardTester::KeyboardTester() : ContentScreen() {
 
 const __FlashStringHelper* KeyboardTester::_modeTitle() const {
   switch (_currentMode) {
-    case MODE_MATRIX:
+    case Mode::MATRIX:
       return F("Key Matrix");
-    case MODE_GRAPHICAL:
+    case Mode::GRAPHICAL:
       break;
   }
   return ScreenName::keyboard();
@@ -313,10 +313,10 @@ void KeyboardTester::_drawContent() {
 bool KeyboardTester::_drawKeys(bool fullDraw) {
   bool drawn = false;
   switch (_currentMode) {
-    case MODE_GRAPHICAL:
+    case Mode::GRAPHICAL:
       drawn = _drawKeyboard(fullDraw);
       break;
-    case MODE_MATRIX:
+    case Mode::MATRIX:
       drawn = _drawMatrix(fullDraw);
       break;
   }
@@ -631,7 +631,7 @@ void KeyboardTester::_switchMode(uint8_t step) {
   if (!KeyGeometry::gridFor(_getContentWidth(), _getContentHeight()).fits) {
     return;
   }
-  _currentMode = (DisplayMode)((_currentMode + step) % MODE_COUNT);
+  _currentMode = (Mode)(((uint8_t)_currentMode + step) % MODE_COUNT);
   _updateModeTitle();
   _needsFullRedraw = true;
   _headerStale = true;

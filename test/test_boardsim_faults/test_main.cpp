@@ -110,7 +110,7 @@ void test_detection_finds_16k_and_a_stock_video_ram() {
   const Detection::DramSize size = Detection::dramSize(io);
   TEST_ASSERT_EQUAL_UINT16(16, size.sizeKB);
   TEST_ASSERT_EQUAL_HEX16(0x8000, size.endAddress);
-  TEST_ASSERT_TRUE(Detection::lowerCaseMod(io).verdict == Detection::LowerCase::Stock);
+  TEST_ASSERT_TRUE(Detection::lowerCaseMod(io).verdict == Detection::LowerCase::STOCK);
 }
 
 void test_the_takeover_check_reads_the_same_rom_every_time() {
@@ -206,7 +206,7 @@ void test_with_the_address_decoder_dead_nothing_answers() {
   machine.board.removePart(machine.part("Z21"));
   BoardIo io(machine.bus);
   TEST_ASSERT_EQUAL_UINT16(0, Detection::dramSize(io).sizeKB);
-  TEST_ASSERT_TRUE(Detection::lowerCaseMod(io).verdict == Detection::LowerCase::Inconclusive);
+  TEST_ASSERT_TRUE(Detection::lowerCaseMod(io).verdict == Detection::LowerCase::INCONCLUSIVE);
   BusCanary::Known known = {false, 0};
   TEST_ASSERT_TRUE(BusCanary::check(io, known) == BusCanary::Verdict::NO_ROM);
   TEST_ASSERT_FALSE(known.valid);

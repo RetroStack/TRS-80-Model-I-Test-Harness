@@ -25,8 +25,8 @@
 
 namespace {
 
-void printSign(ConsoleScreen& console, const __FlashStringHelper* what, bool seen,
-               const __FlashStringHelper* yes, const __FlashStringHelper* no) {
+void targetPrintSign(ConsoleScreen& console, const __FlashStringHelper* what, bool seen,
+                     const __FlashStringHelper* yes, const __FlashStringHelper* no) {
   setInk(console, Ink::TEXT);
   console.print(what);
   setInk(console, seen ? Ink::VALUE : Ink::TEXT);
@@ -102,9 +102,10 @@ void TargetConsole::_ask() {
   }
 
   const __FlashStringHelper* still = F("is still");
-  printSign(*this, F("RAS* "), signs.rasMoves, F("moves"), still);
-  printSign(*this, F("RD* "), signs.rdMoves, F("moves"), still);
-  printSign(*this, F("Pin 39 "), signs.pin39Low, F("at ground: a main board"), F("not at ground"));
+  targetPrintSign(*this, F("RAS* "), signs.rasMoves, F("moves"), still);
+  targetPrintSign(*this, F("RD* "), signs.rdMoves, F("moves"), still);
+  targetPrintSign(*this, F("Pin 39 "), signs.pin39Low, F("at ground: a main board"),
+                  F("not at ground"));
 
   if (Target::isPassThrough(signs)) {
     // Nothing is asked: asking is taking the bus. A Model I whose RAS*
@@ -134,14 +135,14 @@ void TargetConsole::_ask() {
       }
       bus.release();
       const __FlashStringHelper* silent = F("is silent");
-      printSign(*this, F("ROM's place "), signs.romDrives, F("answers"), silent);
-      printSign(*this, F("Keyboard port "), signs.keyboardDrives, F("answers"), silent);
-      printSign(*this, F("Interface clock "), signs.timerAnswers, F("ticks"), silent);
+      targetPrintSign(*this, F("ROM's place "), signs.romDrives, F("answers"), silent);
+      targetPrintSign(*this, F("Keyboard port "), signs.keyboardDrives, F("answers"), silent);
+      targetPrintSign(*this, F("Interface clock "), signs.timerAnswers, F("ticks"), silent);
       if (memory.asked) {
-        printSign(*this, F("Memory 8000-FFFF "), memory.high, F("answers"), silent);
+        targetPrintSign(*this, F("Memory 8000-FFFF "), memory.high, F("answers"), silent);
       }
       if (memory.high) {
-        printSign(*this, F("Memory at 4000 "), memory.low, F("answers"), silent);
+        targetPrintSign(*this, F("Memory at 4000 "), memory.low, F("answers"), silent);
       }
     } else {
       printBusRefused(*this);

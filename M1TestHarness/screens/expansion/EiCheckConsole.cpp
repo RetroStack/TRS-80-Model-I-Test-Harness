@@ -57,8 +57,8 @@ void eiPrintCheck(ConsoleScreen& console, const __FlashStringHelper* what, bool 
                          : Text::outcomeWord(TestOutcome::FAIL));
 }
 
-void printStatus(ConsoleScreen& console, const __FlashStringHelper* what,
-                 const EiChecks::Status& status) {
+void eiPrintStatus(ConsoleScreen& console, const __FlashStringHelper* what,
+                   const EiChecks::Status& status) {
   setInk(console, Ink::TEXT);
   console.print(what);
   setInk(console, Ink::DATA);
@@ -216,9 +216,9 @@ void EiCheckConsole::_executeOnce() {
   }
 
   // Shown, not judged.
-  printStatus(*this, F("Printer 37E8: "), printer);
-  printStatus(*this, F("Floppy 37EC: "), floppy);
-  printStatus(*this, F("Requests 37E0: "), requests);
+  eiPrintStatus(*this, F("Printer 37E8: "), printer);
+  eiPrintStatus(*this, F("Floppy 37EC: "), floppy);
+  eiPrintStatus(*this, F("Requests 37E0: "), requests);
   Globals.logger.infoF(F("EI: printer 37E8=%02X driven=%02X, floppy 37EC=%02X driven=%02X, "
                          "requests 37E0=%02X driven=%02X (shown, not judged)"),
                        printer.value, printer.driven, floppy.value, floppy.driven, requests.value,
