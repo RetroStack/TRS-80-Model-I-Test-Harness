@@ -1,9 +1,15 @@
-# Workflow actions are pinned by commit SHA. Dependabot keeps those pins
-# current by proposing updates, so a pin does not turn into a stale action.
+# Workflow actions are pinned by commit SHA, CI's Python packages by version
+# and hash. Dependabot keeps those pins current by proposing updates, so a pin
+# does not turn into a stale action or package.
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
+    schedule:
+      interval: monthly
+  # .github/requirements-ci.txt, compiled from requirements-ci.in.
+  - package-ecosystem: pip
+    directory: /.github
     schedule:
       interval: monthly
   # The actions the composite set-up action uses.

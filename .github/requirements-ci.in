@@ -1,0 +1,6 @@
+# What CI installs with pip, at exact versions: .github/requirements-ci.txt is
+# compiled from this file, with the hash of every file, and installed with
+# pip install --require-hashes. To change a version, edit it here and compile
+# again (CONTRIBUTING.md, Updating a pin).
+platformio==6.2.0
+clang-format==19.1.7

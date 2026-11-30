@@ -38,7 +38,7 @@ jobs:
           path: |
             ~/.platformio
             .pio
-          key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini') }}
+          key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini', '.github/requirements-ci.txt') }}
 
       - name: Cache simavr
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -47,7 +47,7 @@ jobs:
           key: simavr-${{ runner.os }}-${{ hashFiles('sim/build_simavr.sh') }}
 
       - name: Install PlatformIO
-        run: pip install platformio==6.2.0
+        run: pip install --require-hashes -r .github/requirements-ci.txt
 
       - name: Build
         run: pio run -e mega2560_ci
@@ -82,7 +82,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install PlatformIO
-        run: pip install platformio==6.2.0
+        run: pip install --require-hashes -r .github/requirements-ci.txt
 
       # Reported, not judged: what cppcheck says has not been gone through
       # finding by finding yet (platformio.ini, check_flags).
@@ -124,7 +124,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install PlatformIO
-        run: pip install platformio==6.2.0
+        run: pip install --require-hashes -r .github/requirements-ci.txt
 
       - name: Run host tests
         run: pio test -e native

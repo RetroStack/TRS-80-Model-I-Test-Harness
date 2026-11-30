@@ -164,7 +164,8 @@ fi
 #    the reference: the one CI installs. With another version, or none, the
 #    check is skipped here and CI is the judge.
 #      pip install clang-format==19.1.7
-#    CI installs the version written here (.github/workflows/build.yml reads it).
+#    CI installs it from .github/requirements-ci.txt; rule 21 holds that file to
+#    the version written here.
 rule=7
 clang_format_version="19.1.7"
 clang_format="${CLANG_FORMAT:-clang-format}"

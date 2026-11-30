@@ -6,8 +6,12 @@ name: Build
 # One path can break while the other keeps working.
 #
 # Everything here is pinned: actions by commit SHA (the tag is in the trailing
-# comment), tools and libraries by exact version, and the co-developed TRS-80
-# Model I library by commit. Dependabot proposes action updates.
+# comment), tools and libraries by exact version, the Python packages
+# PlatformIO and clang-format come with by version and hash
+# (.github/requirements-ci.txt), and the co-developed TRS-80 Model I library by
+# commit. One library is left to the registry: Adafruit seesaw, which another
+# names for its examples and nothing built uses (platformio.ini says why).
+# Dependabot proposes updates of the actions and the Python packages.
 on:
   push:
     branches: [main]
@@ -46,12 +50,11 @@ jobs:
         with:
           python-version: "3.12"
 
-      # The formatter the check compares against: the version scripts/check.sh
-      # names, read from there so that the two cannot drift apart.
+      # The formatter the check compares against, at the version
+      # scripts/check.sh names (rule 21 holds the two together), with every
+      # other Python package CI uses, each at its version and hash.
       - name: Install clang-format
-        run: >
-          pip install
-          "clang-format==$(sed -n 's/^clang_format_version="\(.*\)"$/\1/p' scripts/check.sh)"
+        run: pip install --require-hashes -r .github/requirements-ci.txt
 
       # The rules are listed and explained in scripts/check.sh. Here the
       # formatting rule must run: a skipped one fails the job.
@@ -73,15 +76,16 @@ jobs:
         with:
           python-version: "3.12"
 
-      # The key covers platformio.ini, where every version is pinned, so a
-      # cached library can never be older or newer than the one asked for.
+      # The key covers platformio.ini, where every version is pinned, and the
+      # requirements that pin PlatformIO itself, so a cached library or tool
+      # can never be older or newer than the one asked for.
       - name: Cache PlatformIO
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.platformio
             .pio
-          key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini') }}
+          key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini', '.github/requirements-ci.txt') }}
 
       # simavr is built from its pinned commit; the key covers the script that
       # pins it.
@@ -92,7 +96,7 @@ jobs:
           key: simavr-${{ runner.os }}-${{ hashFiles('sim/build_simavr.sh') }}
 
       - name: Install PlatformIO
-        run: pip install platformio==6.2.0
+        run: pip install --require-hashes -r .github/requirements-ci.txt
 
       # mega2560_ci resolves the TRS-80 Model I library from git at the pinned
       # commit. The default mega2560 env expects it in the local Arduino
@@ -193,7 +197,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install PlatformIO
-        run: pip install platformio==6.2.0
+        run: pip install --require-hashes -r .github/requirements-ci.txt
 
       - name: Run host tests
         run: pio test -e native
