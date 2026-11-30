@@ -99,8 +99,7 @@ static bool dataLineLowWhenDriven(uint8_t line) {
   Model1LowLevel::configWriteDataBus(mask);
   delayMicroseconds(DRIVE_PULSE_US);
   const bool low = (Model1LowLevel::readDataBus() & mask) == 0;
-  Model1LowLevel::configWriteDataBus(0x00);
-  Model1LowLevel::writeDataBus(0x00);
+  ControlLines::floatDataBus();
   return low;
 }
 
@@ -110,8 +109,7 @@ static bool addressLineLowWhenDriven(uint8_t line) {
   Model1LowLevel::configWriteAddressBus(mask);
   delayMicroseconds(DRIVE_PULSE_US);
   const bool low = (Model1LowLevel::readAddressBus() & mask) == 0;
-  Model1LowLevel::configWriteAddressBus(0x0000);
-  Model1LowLevel::writeAddressBus(0x0000);
+  ControlLines::floatAddressBus();
   return low;
 }
 
@@ -140,8 +138,7 @@ static bool controlLineReadsLow(uint8_t line) {
 // DRAM is given, and moves nothing while RAS* and CAS* are inactive.
 static bool controlLineLowWhenDriven(uint8_t line) {
   const ControlLine controlLine = (ControlLine)line;
-  ControlLines::write(controlLine, HIGH);  // level before direction
-  ControlLines::config(controlLine, OUTPUT);
+  ControlLines::drive(controlLine, HIGH);
   delayMicroseconds(DRIVE_PULSE_US);
   const bool low = ControlLines::read(controlLine) == LOW;
   ControlLines::release(controlLine);
@@ -234,16 +231,6 @@ struct BusUnderTest {
   FaultSample lowWhenDriven;  // driven HIGH for a moment, the line reads LOW
 };
 
-static void floatDataBus() {
-  Model1LowLevel::configWriteDataBus(0x00);
-  Model1LowLevel::writeDataBus(0x00);
-}
-
-static void floatAddressBus() {
-  Model1LowLevel::configWriteAddressBus(0x0000);
-  Model1LowLevel::writeAddressBus(0x0000);
-}
-
 // Finds the stuck lines of one bus. TEST* is asserted by the caller.
 static StuckLines verifyBus(const BusUnderTest& bus) {
   StuckLines result = {0, 0};
@@ -277,12 +264,14 @@ static StuckLines verifyBus(const BusUnderTest& bus) {
 }
 
 static StuckLines verifyDataBus() {
-  const BusUnderTest bus = {8, floatDataBus, dataLineReadsHigh, dataLineLowWhenDriven};
+  const BusUnderTest bus = {8, ControlLines::floatDataBus, dataLineReadsHigh,
+                            dataLineLowWhenDriven};
   return verifyBus(bus);
 }
 
 static StuckLines verifyAddressBus() {
-  const BusUnderTest bus = {16, floatAddressBus, addressLineReadsHigh, addressLineLowWhenDriven};
+  const BusUnderTest bus = {16, ControlLines::floatAddressBus, addressLineReadsHigh,
+                            addressLineLowWhenDriven};
   return verifyBus(bus);
 }
 
@@ -323,8 +312,7 @@ struct CrosstalkBus {
     for (uint8_t i = 0; i < ControlLines::COUNT; i++) {
       const ControlLine line = (ControlLine)i;
       if (line != ControlLine::TEST) {
-        ControlLines::config(line, INPUT);
-        ControlLines::write(line, HIGH);
+        ControlLines::pullUp(line);
       }
     }
     delay(SETTLE_DELAY);
@@ -355,9 +343,7 @@ struct CrosstalkBus {
       Model1LowLevel::writeAddressBus((uint16_t)~mask);
       Model1LowLevel::configWriteAddressBus(mask);
     } else {
-      const ControlLine controlLine = (ControlLine)(line - Crosstalk::CONTROL_FIRST);
-      ControlLines::write(controlLine, LOW);
-      ControlLines::config(controlLine, OUTPUT);
+      ControlLines::drive((ControlLine)(line - Crosstalk::CONTROL_FIRST), LOW);
     }
     delayMicroseconds(CROSSTALK_PULL_US);
   }
@@ -372,16 +358,14 @@ struct CrosstalkBus {
       Model1LowLevel::configWriteAddressBus(0x0000);
       Model1LowLevel::writeAddressBus(0xFFFF);
     } else {
-      const ControlLine controlLine = (ControlLine)(line - Crosstalk::CONTROL_FIRST);
-      ControlLines::config(controlLine, INPUT);
-      ControlLines::write(controlLine, HIGH);
+      ControlLines::pullUp((ControlLine)(line - Crosstalk::CONTROL_FIRST));
     }
     delayMicroseconds(CROSSTALK_RELEASE_US);
   }
 
   void finish() {
-    floatDataBus();
-    floatAddressBus();
+    ControlLines::floatDataBus();
+    ControlLines::floatAddressBus();
     releaseDrivenControlLines();
     delay(SETTLE_DELAY);
   }
@@ -404,15 +388,6 @@ static uint8_t crosstalkLineName(uint8_t line, char* out) {
   return controlLineName((uint8_t)(line - Crosstalk::CONTROL_FIRST), out);
 }
 
-// Lets a shared line go: direction first. Without a main board its pull-up
-// is missing, and the Mega's own is switched on in its place.
-static void releaseSharedLine(ControlLine line, bool ownPullUp) {
-  ControlLines::release(line);
-  if (ownPullUp) {
-    ControlLines::write(line, HIGH);  // the pin is an input: this is its pull-up
-  }
-}
-
 static ControlBusVerificationResult verifyControlBus(const Target::BusCheckPlan& plan) {
   ControlBusVerificationResult result = {{0, 0}, false, false};
 
@@ -430,13 +405,15 @@ static ControlBusVerificationResult verifyControlBus(const Target::BusCheckPlan&
   // Test INT signal. Released direction first: written the other way round,
   // a pin still driving HIGH would pull the line LOW for a moment, which is
   // an interrupt request to the Z80.
-  releaseSharedLine(ControlLine::INT, plan.sharedPullUps);
+  // Without a main board its pull-up is missing, and the Mega's own is
+  // switched on in its place.
+  ControlLines::releaseWithPullUp(ControlLine::INT, plan.sharedPullUps);
   delay(SETTLE_DELAY);
   // INT* held LOW is recorded, not failed: see ControlBusVerificationResult.
   result.intLow = isStuck(controlLineReadsLow, (uint8_t)ControlLine::INT);
 
   // Test WAIT signal
-  releaseSharedLine(ControlLine::WAIT, plan.sharedPullUps);
+  ControlLines::releaseWithPullUp(ControlLine::WAIT, plan.sharedPullUps);
   delay(SETTLE_DELAY);
   if (isStuck(controlLineReadsLow, (uint8_t)ControlLine::WAIT)) {
     result.lines.stuckLow |= ControlLines::maskOf(ControlLine::WAIT);

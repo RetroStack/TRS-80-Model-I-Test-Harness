@@ -88,8 +88,7 @@ void EiCheckConsole::_executeOnce() {
   // INT* is read with the Mega's own pull-up on: with no Model I nothing
   // else pulls the line up, and next to the Model I's resistor it does no
   // harm.
-  ControlLines::release(ControlLine::INT);
-  ControlLines::write(ControlLine::INT, HIGH);
+  ControlLines::releaseWithPullUp(ControlLine::INT, true);
 
   Io io;
   Probes::Findings findings;

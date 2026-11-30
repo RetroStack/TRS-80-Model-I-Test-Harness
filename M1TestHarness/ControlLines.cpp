@@ -162,6 +162,33 @@ void release(ControlLine line) {
   write(line, LOW);
 }
 
+void releaseWithPullUp(ControlLine line, bool on) {
+  release(line);
+  if (on) {
+    write(line, HIGH);  // the pin is an input: this is its pull-up
+  }
+}
+
+void pullUp(ControlLine line) {
+  config(line, INPUT);
+  write(line, HIGH);
+}
+
+void drive(ControlLine line, uint8_t level) {
+  write(line, level);
+  config(line, OUTPUT);
+}
+
+void floatDataBus() {
+  Model1LowLevel::configWriteDataBus(0x00);
+  Model1LowLevel::writeDataBus(0x00);
+}
+
+void floatAddressBus() {
+  Model1LowLevel::configWriteAddressBus(0x0000);
+  Model1LowLevel::writeAddressBus(0x0000);
+}
+
 void releaseBusControl() {
   for (uint8_t i = 0; i < BUS_CONTROL_COUNT; i++) {
     release((ControlLine)i);

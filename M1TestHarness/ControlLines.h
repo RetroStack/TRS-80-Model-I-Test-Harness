@@ -27,6 +27,23 @@ void write(ControlLine line, uint8_t level);
 // was driving HIGH never drives LOW on the way.
 void release(ControlLine line);
 
+// Lets go of a line as release() does; then, when `on`, the pin's pull-up
+// comes on. For INT* and WAIT*, where nothing else may pull them up.
+void releaseWithPullUp(ControlLine line, bool on);
+
+// An input with its pull-up on. Direction first: the pin never drives HIGH
+// on the way.
+void pullUp(ControlLine line);
+
+// Drives a line. Level before direction: the pin never drives the level
+// its latch held from before.
+void drive(ControlLine line, uint8_t level);
+
+// The data or the address bus floating: every pin an input, pull-ups off.
+// Direction first, then the latch cleared.
+void floatDataBus();
+void floatAddressBus();
+
 // Lets go of RAS to OUT, in that order.
 void releaseBusControl();
 

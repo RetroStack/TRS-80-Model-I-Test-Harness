@@ -42,20 +42,16 @@ void siggenApplyLine(ControlLine line, LineDrive drive) {
   const bool shared = line == ControlLine::INT || line == ControlLine::WAIT;
   switch (SignalRules::pinSettingOf(drive, shared)) {
     case SignalRules::PinSetting::INPUT_PLAIN:
-      ControlLines::config(line, INPUT);
-      ControlLines::write(line, LOW);
+      ControlLines::release(line);
       break;
     case SignalRules::PinSetting::INPUT_PULLED_UP:
-      ControlLines::config(line, INPUT);
-      ControlLines::write(line, HIGH);
+      ControlLines::pullUp(line);
       break;
     case SignalRules::PinSetting::OUTPUT_LOW:
-      ControlLines::write(line, LOW);
-      ControlLines::config(line, OUTPUT);
+      ControlLines::drive(line, LOW);
       break;
     case SignalRules::PinSetting::OUTPUT_HIGH:
-      ControlLines::write(line, HIGH);
-      ControlLines::config(line, OUTPUT);
+      ControlLines::drive(line, HIGH);
       break;
   }
 }
@@ -457,16 +453,14 @@ void AdvancedSignalController::_configureSignalDirections() {
   // Address and data bus. Floating: direction first, then clear the latch so
   // no pull-up stays on. Driven: value first, then direction.
   if (!ownsBus || _addressPattern == BusPattern::FLOATING) {
-    Model1LowLevel::configWriteAddressBus(0x0000);
-    Model1LowLevel::writeAddressBus(0x0000);
+    ControlLines::floatAddressBus();
   } else {
     Model1LowLevel::writeAddressBus(_currentAddressValue);
     Model1LowLevel::configWriteAddressBus(0xFFFF);
   }
 
   if (!ownsBus || _dataPattern == BusPattern::FLOATING) {
-    Model1LowLevel::configWriteDataBus(0x00);
-    Model1LowLevel::writeDataBus(0x00);
+    ControlLines::floatDataBus();
   } else {
     Model1LowLevel::writeDataBus(_currentDataValue);
     Model1LowLevel::configWriteDataBus(0xFF);

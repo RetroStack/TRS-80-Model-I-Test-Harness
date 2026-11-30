@@ -40,6 +40,8 @@
 #include <Model1.h>
 #include <Model1LowLevel.h>
 
+#include "./ControlLines.h"
+
 class ConsoleScreen;
 
 // Defined in globals.cpp, so that each flash string exists once.
@@ -176,11 +178,8 @@ class BusScope {
 // left as the library drives it; it has no second driver. See
 // docs/constraints.md, section 22.
 inline void releaseSharedLines() {
-  // Direction first, so the pin stops driving before its latch changes.
-  Model1LowLevel::configWriteINT(INPUT);
-  Model1LowLevel::writeINT(LOW);
-  Model1LowLevel::configWriteWAIT(INPUT);
-  Model1LowLevel::writeWAIT(LOW);
+  ControlLines::release(ControlLine::INT);
+  ControlLines::release(ControlLine::WAIT);
 }
 
 // Handing the bus pins to code that drives them directly, and back.
