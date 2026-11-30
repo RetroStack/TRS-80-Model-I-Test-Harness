@@ -30,6 +30,8 @@ enum class BoardRevision : uint8_t {
   REV_TEC_50 = 9,
 };
 const uint8_t BOARD_REVISION_COUNT = 10;
+static_assert((uint8_t)BoardRevision::REV_TEC_50 + 1 == BOARD_REVISION_COUNT,
+              "a count of every revision");
 
 // The two families of main board. Their IC designators are unrelated - Z48
 // is a video RAM chip on a US board and the Z80 on a Japanese one - so a

@@ -283,31 +283,6 @@ static void releaseDrivenControlLines() {
 // Lines that follow each other (Crosstalk.h), on the pins
 // ---------------------------------------------------------------------------
 
-// ProbeEvidence.h has the bits of the control lines without ControlLines.h.
-static_assert(ProbeEvidence::BUS_CONTROL_LINES == ControlLines::BUS_CONTROL_COUNT &&
-                  ProbeEvidence::TEST_BIT == (uint8_t)ControlLine::TEST &&
-                  ProbeEvidence::WAIT_BIT == (uint8_t)ControlLine::WAIT &&
-                  (uint8_t)ControlLine::RAS == 0 && (uint8_t)ControlLine::MUX == 1 &&
-                  (uint8_t)ControlLine::CAS == 2 && (uint8_t)ControlLine::RD == 3 &&
-                  (uint8_t)ControlLine::WR == 4 && (uint8_t)ControlLine::IN == 5 &&
-                  (uint8_t)ControlLine::OUT == 6,
-              "ProbeEvidence.h and Probes.h number the control lines as ControlLine does");
-
-static_assert(Crosstalk::RAS == Crosstalk::CONTROL_FIRST + (uint8_t)ControlLine::RAS &&
-                  Crosstalk::MUX == Crosstalk::CONTROL_FIRST + (uint8_t)ControlLine::MUX &&
-                  Crosstalk::CAS == Crosstalk::CONTROL_FIRST + (uint8_t)ControlLine::CAS &&
-                  Crosstalk::RD == Crosstalk::CONTROL_FIRST + (uint8_t)ControlLine::RD &&
-                  Crosstalk::WR == Crosstalk::CONTROL_FIRST + (uint8_t)ControlLine::WR &&
-                  Crosstalk::IN == Crosstalk::CONTROL_FIRST + (uint8_t)ControlLine::IN &&
-                  Crosstalk::OUT == Crosstalk::CONTROL_FIRST + (uint8_t)ControlLine::OUT &&
-                  Crosstalk::SYS_RES == Crosstalk::CONTROL_FIRST + (uint8_t)ControlLine::SYS_RES &&
-                  Crosstalk::INT_ACK == Crosstalk::CONTROL_FIRST + (uint8_t)ControlLine::INT_ACK &&
-                  Crosstalk::INT == Crosstalk::CONTROL_FIRST + (uint8_t)ControlLine::INT &&
-                  Crosstalk::TEST == Crosstalk::CONTROL_FIRST + (uint8_t)ControlLine::TEST &&
-                  Crosstalk::WAIT == Crosstalk::CONTROL_FIRST + (uint8_t)ControlLine::WAIT &&
-                  Crosstalk::LINE_COUNT == Crosstalk::CONTROL_FIRST + ControlLines::COUNT,
-              "Crosstalk.h numbers the control lines as ControlLine does");
-
 // How long a line is held LOW before the bus is read, and how long the
 // pull-ups are given to bring everything back up once it is let go. A pull-up
 // of 20 to 50 kOhm against the capacitance of the bus and the cable has a

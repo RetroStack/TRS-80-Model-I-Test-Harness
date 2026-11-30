@@ -560,6 +560,7 @@ enum class Algorithm : uint8_t {
   RETENTION,
 };
 const uint8_t ALGORITHM_COUNT = 12;
+static_assert((uint8_t)Algorithm::RETENTION + 1 == ALGORITHM_COUNT, "a count of every algorithm");
 
 // One pass of the suite: an algorithm and what it is run with. `argument` is
 // the pattern, for the algorithms that take one. For the first three it says

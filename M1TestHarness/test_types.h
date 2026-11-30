@@ -18,6 +18,7 @@ enum class TestOutcome : uint8_t { PASS, FAIL, INCONCLUSIVE };
 // reset (GlobalsClass::setLastOutcome).
 enum class TestArea : uint8_t { BUS_CHECK, DETECTION, DRAM, VRAM, ROM, EI_CHECK, EI_RAM, CASSETTE };
 const uint8_t TEST_AREA_COUNT = 8;
+static_assert((uint8_t)TestArea::CASSETTE + 1 == TEST_AREA_COUNT, "a count of every area");
 // The ones that record evidence for the ledger: all but the cassette suite,
 // which notes no probe. Only these are in a swap's tests, the ledger's names
 // and its evidence line, a bit each of one byte.

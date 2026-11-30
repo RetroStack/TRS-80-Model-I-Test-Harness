@@ -27,6 +27,7 @@
 #include <stdint.h>
 
 #include "./BoardRevision.h"
+#include "./ControlLine.h"
 #include "./FlashData.h"
 
 namespace RevisionHints {
@@ -65,11 +66,12 @@ inline uint8_t fitting(const Signs& signs) {
   return boards;
 }
 
-// What a Rev A holds with TEST* low, as masks of control lines the way
-// ControlLine counts them (RAS* 0, MUX 1, CAS* 2): RAS* and CAS* high, MUX
-// low. On that board it is no fault. On any other it is three stuck lines.
-const uint16_t REV_A_HOLDS_HIGH = 0x0005;
-const uint16_t REV_A_HOLDS_LOW = 0x0002;
+// What a Rev A holds with TEST* low, as masks of control lines
+// (ControlLine.h): RAS* and CAS* high, MUX low. On that board it is no
+// fault. On any other it is three stuck lines.
+const uint16_t REV_A_HOLDS_HIGH =
+    ControlLines::maskOf(ControlLine::RAS) | ControlLines::maskOf(ControlLine::CAS);
+const uint16_t REV_A_HOLDS_LOW = ControlLines::maskOf(ControlLine::MUX);
 
 // Whether the stuck control lines include a Rev A's three, all of them.
 inline bool showsRevAPattern(uint16_t stuckHigh, uint16_t stuckLow) {

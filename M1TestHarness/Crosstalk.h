@@ -30,27 +30,29 @@
 
 #include <stdint.h>
 
+#include "./ControlLine.h"
+
 namespace Crosstalk {
 
 // The lines by number: D0-D7, A0-A15, then the twelve control lines in the
-// order of ControlLine (ControlLines.h).
+// order of ControlLine (ControlLine.h).
 const uint8_t DATA_FIRST = 0;
 const uint8_t ADDRESS_FIRST = 8;
 const uint8_t CONTROL_FIRST = 24;
-const uint8_t LINE_COUNT = 36;
+const uint8_t LINE_COUNT = CONTROL_FIRST + ControlLines::COUNT;
 
-const uint8_t RAS = CONTROL_FIRST + 0;
-const uint8_t MUX = CONTROL_FIRST + 1;
-const uint8_t CAS = CONTROL_FIRST + 2;
-const uint8_t RD = CONTROL_FIRST + 3;
-const uint8_t WR = CONTROL_FIRST + 4;
-const uint8_t IN = CONTROL_FIRST + 5;
-const uint8_t OUT = CONTROL_FIRST + 6;
-const uint8_t SYS_RES = CONTROL_FIRST + 7;
-const uint8_t INT_ACK = CONTROL_FIRST + 8;
-const uint8_t INT = CONTROL_FIRST + 9;
-const uint8_t TEST = CONTROL_FIRST + 10;
-const uint8_t WAIT = CONTROL_FIRST + 11;
+const uint8_t RAS = CONTROL_FIRST + (uint8_t)ControlLine::RAS;
+const uint8_t MUX = CONTROL_FIRST + (uint8_t)ControlLine::MUX;
+const uint8_t CAS = CONTROL_FIRST + (uint8_t)ControlLine::CAS;
+const uint8_t RD = CONTROL_FIRST + (uint8_t)ControlLine::RD;
+const uint8_t WR = CONTROL_FIRST + (uint8_t)ControlLine::WR;
+const uint8_t IN = CONTROL_FIRST + (uint8_t)ControlLine::IN;
+const uint8_t OUT = CONTROL_FIRST + (uint8_t)ControlLine::OUT;
+const uint8_t SYS_RES = CONTROL_FIRST + (uint8_t)ControlLine::SYS_RES;
+const uint8_t INT_ACK = CONTROL_FIRST + (uint8_t)ControlLine::INT_ACK;
+const uint8_t INT = CONTROL_FIRST + (uint8_t)ControlLine::INT;
+const uint8_t TEST = CONTROL_FIRST + (uint8_t)ControlLine::TEST;
+const uint8_t WAIT = CONTROL_FIRST + (uint8_t)ControlLine::WAIT;
 
 // A set of lines, one bit per line. As the levels of the bus at one moment,
 // a set bit is a line that reads HIGH.

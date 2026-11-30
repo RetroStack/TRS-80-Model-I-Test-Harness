@@ -31,6 +31,7 @@ enum class CharMode : uint8_t { UNKNOWN, CHARS_32, CHARS_64 };
 // from, so that coming back does not start at the top again.
 enum class MenuId : uint8_t { MAIN, DRAM, ROM, CASSETTE, VIDEO, ADVANCED, RAM_SINGLE, EXPANSION };
 const uint8_t MENU_ID_COUNT = 8;
+static_assert((uint8_t)MenuId::EXPANSION + 1 == MENU_ID_COUNT, "a row kept for every menu");
 
 // What outlives a screen: the library's objects, the settings, and what the
 // tests said when they last ran. One object, `Globals`.

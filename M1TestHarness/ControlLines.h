@@ -1,46 +1,17 @@
 #ifndef CONTROL_LINES_H
 #define CONTROL_LINES_H
 
-// The twelve control lines of the expansion connector, in one order.
-//
-// The order is the bit position each line has in a mask of control lines:
-// bit 0 is RAS, bit 11 is WAIT. Code that needs a line by number - a loop
-// over them, a mask of stuck ones, a table of names - uses this enum and
-// these functions instead of a switch of its own.
+// The pins of the twelve control lines, by ControlLine (ControlLine.h, which
+// has their order and their masks).
 //
 // SYS_RES and INT_ACK are inputs of the harness only: config() and write()
 // leave them alone.
 
 #include <Arduino.h>
 
-enum class ControlLine : uint8_t {
-  RAS,
-  MUX,
-  CAS,
-  RD,
-  WR,
-  IN,
-  OUT,
-  SYS_RES,
-  INT_ACK,
-  INT,
-  TEST,
-  WAIT,
-  COUNT
-};
+#include "./ControlLine.h"
 
 namespace ControlLines {
-
-const uint8_t COUNT = (uint8_t)ControlLine::COUNT;
-
-// The first seven lines, RAS to OUT, are the ones the harness drives to run
-// the bus while it owns it.
-const uint8_t BUS_CONTROL_COUNT = 7;
-
-// The bit a line has in a mask of control lines.
-inline uint16_t maskOf(ControlLine line) {
-  return (uint16_t)(1U << (uint8_t)line);
-}
 
 // The level on the line: HIGH or LOW.
 uint8_t read(ControlLine line);

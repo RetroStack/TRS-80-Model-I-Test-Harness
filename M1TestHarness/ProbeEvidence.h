@@ -13,6 +13,7 @@
 #include <stdint.h>
 
 #include "./BoardRevision.h"
+#include "./ControlLine.h"
 #include "./FlashData.h"
 #include "./Probes.h"
 
@@ -22,11 +23,10 @@ namespace ProbeEvidence {
 // The bus check
 // ---------------------------------------------------------------------------
 
-// The bits of the lines in a mask of control lines, as ControlLine counts
-// them (ControlLines.h; DiagnosticConsole.cpp holds the two together).
-const uint8_t BUS_CONTROL_LINES = 7;  // RAS* to OUT*: bits 0 to 6
-const uint8_t TEST_BIT = 10;
-const uint8_t WAIT_BIT = 11;
+// The bits of the lines in a mask of control lines (ControlLine.h).
+const uint8_t BUS_CONTROL_LINES = ControlLines::BUS_CONTROL_COUNT;  // RAS* to OUT*
+const uint8_t TEST_BIT = (uint8_t)ControlLine::TEST;
+const uint8_t WAIT_BIT = (uint8_t)ControlLine::WAIT;
 
 // What the bus check found, as it has it. A set bit is a line held there.
 struct BusCheck {

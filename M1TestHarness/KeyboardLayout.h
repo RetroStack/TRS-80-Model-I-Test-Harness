@@ -89,6 +89,7 @@ const uint8_t DRAWN_KEYS[] PROGMEM = {
     // the space bar
     keyAt(6, 7)};
 const uint8_t DRAWN_KEY_COUNT = 53;  // host tests only
+static_assert(sizeof(DRAWN_KEYS) / sizeof(DRAWN_KEYS[0]) == DRAWN_KEY_COUNT, "every key drawn");
 
 // One row of the drawing, top to bottom: which of DRAWN_KEYS it holds, and
 // how far it is set in from the left edge of the keyboard, in eighths of the
