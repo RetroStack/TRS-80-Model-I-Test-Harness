@@ -69,7 +69,8 @@ naming on a line `# must fail: <text>` what the bench has to say about it, and t
 cut short. A new check of a step's words gets a scenario there.
 
 Two scenarios need a Level II ROM image, which is not in this repository; they are skipped unless
-`TRS80_M1_ROM` names one (12K, the three 4K parts in order).
+`TRS80_M1_ROM` names one (12K, the three 4K parts in order). Their twins, which CI runs, set the
+sums of Level II 1.3 instead (`rom sums`): what ROM Detection reads of a set is its sums.
 
 ## A scenario
 
@@ -95,12 +96,14 @@ fights  none
 | `crystal <Hz>` | the crystal fitted in the Expansion Interface, 4000000 unless said: for a clock at the wrong rate |
 | `z80 running` | with `ei` or `ei-outward`: a Model I runs behind the interface. `RAS*` and `RD*` move on its bus connector, which is all of a Z80 that the harness listens for |
 | `rom level2` | the image named by `TRS80_M1_ROM` in the ROM sockets (Rev G) |
+| `rom sums <A> <B> <C>` | the made-up contents changed in a few bytes at the end of each 4K, so that the three areas sum to these: `rom sums B078 DA45 4006` is Level II 1.3 (Rev G) |
 | `screen <line> "<text>"` | a line of the Model I's screen, 0 to 15, as its ROM left it: the models have no Z80 to print one. Before the firmware runs |
 | `float high` / `low` | what the Mega reads on a line that nothing drives; `low` unless said |
 | `fault remove <part>` | a part out of its socket |
 | `fault pin <part> <pin> low` / `high` / `open` / `none` | one pin of a part; `none` takes the fault back, for a chip that has been pulled or swapped |
 | `fault net <name> low` / `high` | a line shorted to a rail |
 | `fault bridge <name> <name>` | two lines shorted to each other |
+| `fault link <part> <pair> open` / `closed` | a pair of a strapping block, named by its lower pin, or a switch (pair 0): `fault link Z3 5 open` |
 | `wait "<text>" <ms>`, `expect "<text>" <ms>` | run until the serial log says so, looking only after the last match. A verdict is expected with its level: `"[ERR ] DRAM: RESULT FAIL"` (`scripts/check.sh`, rule 20) |
 | `refuse "<text>"` | the log so far must not say so. The text has to be one that a format of the firmware can print, or the refusal would pass for ever once the line is reworded (rule 20) |
 | `atleast "<text>" <number>` | the number right after the text, where the log last says it, is at least that: `atleast "minFree=" 400` |

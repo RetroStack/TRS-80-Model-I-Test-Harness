@@ -1,0 +1,4 @@
+# must fail: no link 9 on Z3 that the model knows
+name    A strap pair the block does not have
+target  model-i revg
+fault   link Z3 9 open

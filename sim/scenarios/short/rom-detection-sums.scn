@@ -1,0 +1,19 @@
+name    A healthy Rev G with the sums of Level II 1.3: detection knows the set
+#
+# The twin of rom-detection-level2, which needs a ROM image that is not in
+# the repository. What ROM Detection reads of a set is its three sums, and
+# these are set here in the made-up contents. Runs in CI.
+
+target  model-i revg
+rom     sums B078 DA45 4006
+wait    "Opening screen 'Main Menu'" 60000
+select  "ROM"
+wait    "Opening screen 'ROM'" 5000
+select  "ROM Detection"
+expect  "ROM: START" 10000
+expect  "[INFO] ROM: RESULT PASS type=LII v1.3 A=B078 B=DA45 C=4006" 60000
+
+refuse  "[ERR"
+rules   clean
+fights  none
+refresh below 2000

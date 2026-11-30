@@ -1,0 +1,43 @@
+name    Rev G with the sums of Level II 1.3, one DRAM output dead: a second test leaves one suspect
+#
+# The twin of ledger-elimination-level2, which needs a ROM image that is not
+# in the repository: the ROMs here hold the made-up contents with the sums of
+# Level II 1.3, which is what ROM Detection reads. Runs in CI.
+#
+# After the start four parts are suspected of bit 3 of the DRAM: its chip,
+# and the ROMs and the buffer that share its line. The ledger asks for ROM
+# Detection. The ROMs read as Level II should, which a fault of the other
+# three would have prevented - and the chip is the one suspect left.
+
+target  model-i revg
+rom     sums B078 DA45 4006
+fault   pin Z19 14 open
+
+wait    "Ledger: hardware detection, 28 probes, 1 failed" 60000
+wait    "Opening screen 'Main Menu'" 30000
+select  "Board Rev"
+wait    "Opening screen 'Board Rev'" 5000
+select  "Rev G"
+wait    "Opening screen 'Main Menu'" 5000
+select  "Diagnosis"
+expect  "Ledger: suspect=4 undecided=0" 20000
+expect  "Ledger: next ROM Detection" 5000
+wait    "Ledger: END" 5000
+
+# RIGHT opens the test the ledger asks for.
+press   RIGHT
+expect  "Ledger: ROM detection, 3 probes, 0 failed" 60000
+wait    "[INFO] ROM: RESULT PASS" 10000
+# Opened from Diagnosis, its MENU leads back there.
+press   MENU
+expect  "Opening screen 'Diagnosis'" 5000
+expect  "Ledger: suspect=1 undecided=0 untested=0 partly=0 good=114" 20000
+expect  "Ledger: suspect Z19 4116 explains \"DRAM 4000 bit 3\" alone=1" 5000
+expect  "Ledger: next none" 5000
+# Nothing left to ask: the screen offers DRAM Tests, and the log says so.
+expect  "Ledger: then DRAM Tests" 5000
+wait    "Ledger: END" 5000
+
+rules   clean
+fights  none
+refresh below 2000

@@ -268,6 +268,36 @@ struct Rig {
     return true;
   }
 
+  // The made-up contents changed in a few bytes at the end of each 4K, so
+  // that the three areas sum - as ROM Detection sums them, the bytes added
+  // in 16 bits - to a, b and c: a known set without its image, which is not
+  // in the repository. Rev G only, as for loadRom().
+  bool setRomSums(uint16_t a, uint16_t b, uint16_t c) {
+    if (revision != BoardSim::Revision::G) {
+      return false;
+    }
+    return sumTo(romA, a) && sumTo(romA + 0x1000, b) && sumTo(romB, c);
+  }
+
+  // Changes the bytes of one 4K area from its end, each toward 00 or FF,
+  // until the area sums to `wanted`; the shorter way round. False when the
+  // area cannot get there.
+  static bool sumTo(uint8_t* area, uint16_t wanted) {
+    uint16_t sum = 0;
+    for (uint16_t i = 0; i < 0x1000; i++) {
+      sum = (uint16_t)(sum + area[i]);
+    }
+    int32_t delta = (int16_t)(uint16_t)(wanted - sum);
+    for (int i = 0x0FFF; i >= 0 && delta != 0; i--) {
+      const int32_t room = delta > 0 ? 0xFF - area[i] : -(int32_t)area[i];
+      const int32_t step =
+          delta > 0 ? (delta < room ? delta : room) : (delta > room ? delta : room);
+      area[i] = (uint8_t)(area[i] + step);
+      delta -= step;
+    }
+    return delta == 0;
+  }
+
   // A ROM image of 12K (Level II) over the made-up contents. Rev G only:
   // the older boards hold 8K in their two sockets.
   bool loadRom(const char* path) {

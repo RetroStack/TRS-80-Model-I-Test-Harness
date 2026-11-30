@@ -26,6 +26,9 @@
 //                                       Interface; 4000000 unless said
 //   rom      level2                     the ROM image named by TRS80_M1_ROM
 //                                       (12K); without it the scenario is skipped
+//   rom      sums <A> <B> <C>            the made-up contents changed so that
+//                                       the three 4K areas sum to these, four
+//                                       hex digits each: a known set (Rev G)
 //   screen   <line> "<text>"            a line of the Model I's screen, 0 to
 //                                       15, as its ROM left it; before the
 //                                       firmware runs
@@ -36,6 +39,9 @@
 //                                       that has been pulled, or mended
 //   fault    net <name> low | high      a line shorted to a rail
 //   fault    bridge <name> <name>       two lines shorted to each other
+//   fault    link <part> <pair> open | closed
+//                                       a pair of a strapping block, by its
+//                                       lower pin, or a switch (0)
 //                                       a part of the Expansion Interface is
 //                                       written ei:<part>, a net ei:<name>
 //   wait     "<text>" <ms>              run until the serial log says so
@@ -213,6 +219,15 @@ bool buttonOf(const std::string& word, Button& button) {
   return false;
 }
 
+// Four hex digits and nothing after them.
+bool hexWordOf(const std::string& word, uint16_t& out) {
+  if (word.size() != 4 || word.find_first_not_of("0123456789ABCDEFabcdef") != std::string::npos) {
+    return false;
+  }
+  out = (uint16_t)strtoul(word.c_str(), nullptr, 16);
+  return true;
+}
+
 // A whole number from min to max, written in decimal and nothing after it.
 bool numberOf(const std::string& word, long min, long max, long& out) {
   if (word.empty()) {
@@ -234,12 +249,12 @@ const char* usageOf(const std::string& verb) {
       {"target", "target: nothing | model-i <rev> | model-i+ei <rev> | ei | ei-outward"},
       {"z80", "z80: running"},
       {"crystal", "crystal: <Hz>, 100000 to 8000000, on a target with an interface"},
-      {"rom", "rom: level2"},
+      {"rom", "rom: level2 | sums <A> <B> <C>, four hex digits each"},
       {"screen", "screen: <line 0-15> \"<text>\""},
       {"float", "float: high | low"},
       {"fault",
        "fault: remove <part> | pin <part> <pin> low|high|open|none | net <name> low|high | "
-       "bridge <name> <name>"},
+       "bridge <name> <name> | link <part> <pair> open|closed"},
       {"wait", "wait: \"<text>\" <ms>"},
       {"expect", "expect: \"<text>\" <ms>"},
       {"refuse", "refuse: \"<text>\""},
@@ -473,6 +488,15 @@ class Run {
       }
       if (!rig.loadRom(path)) {
         return fail_("cannot load the ROM image (12K, Rev G)");
+      }
+      bench_->boardChanged();
+      return Verdict::PASS;
+    }
+    uint16_t sums[3];
+    if (verb == "rom" && parts.size() == 5 && parts[1] == "sums" && hexWordOf(parts[2], sums[0]) &&
+        hexWordOf(parts[3], sums[1]) && hexWordOf(parts[4], sums[2])) {
+      if (!rig.setRomSums(sums[0], sums[1], sums[2])) {
+        return fail_("rom sums: on a Rev G only");
       }
       bench_->boardChanged();
       return Verdict::PASS;
@@ -890,6 +914,33 @@ class Run {
         return fail_("fault net: <name> low | high");
       }
       board.stickNet(net, parts[3] == "low" ? BoardSim::L0 : BoardSim::L1);
+      bench_->boardChanged();
+      return Verdict::PASS;
+    }
+    if (parts.size() == 5 && parts[1] == "link") {
+      std::string ref = parts[2];
+      if (!boardOf_(ref, on)) {
+        return Verdict::FAIL;
+      }
+      const int part = board.part(ref.c_str(), on);
+      if (part < 0) {
+        return fail_("no such part: " + parts[2]);
+      }
+      long pair = 0;
+      bool hasPair = false;
+      if (numberOf(parts[3], 0, 255, pair)) {
+        const std::vector<BoardSim::Board::PartLink> links = board.linksOf(part);
+        for (size_t i = 0; i < links.size(); i++) {
+          hasPair = hasPair || links[i].pair == pair;
+        }
+      }
+      if (!hasPair) {
+        return fail_("no link " + parts[3] + " on " + parts[2] + " that the model knows");
+      }
+      if (parts[4] != "open" && parts[4] != "closed") {
+        return fail_("fault link: <part> <pair> open | closed");
+      }
+      board.setLink(part, (uint8_t)pair, parts[4] == "closed");
       bench_->boardChanged();
       return Verdict::PASS;
     }

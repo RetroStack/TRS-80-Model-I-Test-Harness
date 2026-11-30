@@ -1,0 +1,4 @@
+# must fail: rom: level2 | sums <A> <B> <C>, four hex digits each
+name    ROM sums that are not four hex digits each
+target  model-i revg
+rom     sums B078 DA45 400

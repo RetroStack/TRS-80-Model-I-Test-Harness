@@ -1,0 +1,18 @@
+name    Rev G, one pair of the RAM strap Z3 open: detection finds 12 KB
+#
+# Z3's pairs 2 to 5 give RAM* to the four 4K blocks of a 16K machine (from
+# the decoder Z21); a machine strapped for 4K has only the first. With pair 5
+# open nothing answers from 7000 on, and HW Detection takes the machine for
+# one of 12 KB - with no probe failed, for nothing is broken but a strap.
+
+target  model-i revg
+fault   link Z3 5 open
+wait    "Detect: START" 60000
+expect  "Detect: DRAM scan ended at 7000" 30000
+expect  "Detect: DRAM 12 KB" 5000
+expect  "Ledger: hardware detection, 20 probes, 0 failed" 30000
+wait    "Opening screen 'Main Menu'" 30000
+
+rules   clean
+fights  none
+refresh below 2000

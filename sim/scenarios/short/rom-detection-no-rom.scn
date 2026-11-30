@@ -1,0 +1,19 @@
+name    Rev G with both ROMs out of their sockets: ROM Detection fails, no ROM answers
+#
+# Every area reads what an empty socket reads, one value for all of them:
+# nothing to recognise and nothing to suspect a part of a set for. FAIL, and
+# the log says why.
+
+target  model-i revg
+fault   remove Z33
+fault   remove Z34
+wait    "Opening screen 'Main Menu'" 90000
+select  "ROM"
+wait    "Opening screen 'ROM'" 5000
+select  "ROM Detection"
+expect  "ROM: START" 10000
+expect  "[ERR ] ROM: RESULT FAIL type=- A=F000 B=F000 C=F000 D=FC00 no ROM answers" 60000
+
+rules   clean
+fights  none
+refresh below 2000
