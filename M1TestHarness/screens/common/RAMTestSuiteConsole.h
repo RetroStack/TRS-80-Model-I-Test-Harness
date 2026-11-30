@@ -4,17 +4,10 @@
 #include <ConsoleScreen.h>
 
 #include "../../PageWaitCue.h"
+#include "../../Probes.h"
+#include "../../RamIcNames.h"
 #include "../../RamTests.h"
 #include "../../test_types.h"
-
-// The chips of one bank of memory: the board they are on and the IC that holds
-// each data bit, bit 0 first. Tables of these are stored in flash (PROGMEM) and
-// read from there; the array sizes make the compiler reject a ninth name or a
-// name longer than three characters.
-struct RamBankInfo {
-  char board[16];
-  char ics[8][4];
-};
 
 // The RAM test suite: 19 passes of 12 algorithms (RamTests.h) over a range of
 // the Model I's memory, with every wrong bit counted against the IC that
@@ -80,8 +73,11 @@ class RAMTestSuiteConsole : public ConsoleScreen {
   // `passes` is what runs: the whole suite, or the passes of one algorithm
   // (RamTests::passesOf). A run of one algorithm proves less than the suite
   // and leaves the result that is kept for the menus alone.
+  // `probes` and `evidence`: the probe group a wrong bit is evidence in,
+  // and the name the ledger's line gives the run ("DRAM test").
   RAMTestSuiteConsole(const __FlashStringHelper* title, const __FlashStringHelper* tag,
-                      TestArea area, RamTests::PassSet passes);
+                      TestArea area, Probes::Group probes, const __FlashStringHelper* evidence,
+                      RamTests::PassSet passes);
 
   // Whether this screen runs the whole suite.
   bool _runsWholeSuite() const;
@@ -145,6 +141,8 @@ class RAMTestSuiteConsole : public ConsoleScreen {
 
   const __FlashStringHelper* _tag;
   TestArea _area;
+  Probes::Group _probes;
+  const __FlashStringHelper* _evidence;
   RamTests::PassSet _passes;  // what runs
   uint8_t _testedBits;
   uint16_t _rangeStart;

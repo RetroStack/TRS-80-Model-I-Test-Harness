@@ -58,10 +58,13 @@ struct RAMTestSuiteConsole::Io : Model1Io {
 
 RAMTestSuiteConsole::RAMTestSuiteConsole(const __FlashStringHelper* title,
                                          const __FlashStringHelper* tag, TestArea area,
+                                         Probes::Group probes, const __FlashStringHelper* evidence,
                                          RamTests::PassSet passes)
     : ConsoleScreen() {
   _tag = tag;
   _area = area;
+  _probes = probes;
+  _evidence = evidence;
   _passes = passes;
   _phase = Phase::INTRO;
   _stopRequested = false;
@@ -545,7 +548,7 @@ void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLeng
     findings.clear();
     // The Expansion Interface's memory is DRAM as well: its banks follow the
     // main board's.
-    const bool isDram = _area != TestArea::VRAM;
+    const bool isDram = _probes == Probes::DRAM_BIT;
     const uint8_t firstBank =
         isDram ? (uint8_t)((start - MemoryMap::DRAM_START) / RamTests::BANK_BYTES) : 0;
     for (uint8_t bank = 0; bank < banksTested; bank++) {
@@ -558,16 +561,12 @@ void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLeng
           (isDram ? length >= (uint32_t)(bank + 1) * RamTests::BANK_BYTES
                   : length == (uint32_t)(MemoryMap::VIDEO_RAM_END - MemoryMap::VIDEO_RAM_START));
       if (firstBank + bank < Probes::DRAM_BANKS) {
-        ProbeEvidence::ofRamBank(isDram ? Probes::DRAM_BIT : Probes::VIDEO_BIT,
-                                 (uint8_t)(firstBank + bank), _testedBits, wrong, whole, findings);
+        ProbeEvidence::ofRamBank(_probes, (uint8_t)(firstBank + bank), _testedBits, wrong, whole,
+                                 findings);
       }
     }
     ProbeEvidence::keepForBoard(Globals.getBoardRevision(), Globals.getHasLowerCaseMod(), findings);
-    _summary.kept = Globals.recordEvidence(findings,
-                                           _area == TestArea::EI_RAM ? F("EI RAM test")
-                                           : isDram                  ? F("DRAM test")
-                                                                     : F("VRAM test"),
-                                           _area);
+    _summary.kept = Globals.recordEvidence(findings, _evidence, _area);
   }
 
   if (outcome == TestOutcome::INCONCLUSIVE) {

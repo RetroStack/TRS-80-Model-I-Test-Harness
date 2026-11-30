@@ -3,6 +3,7 @@
 #include <Arduino.h>
 
 #include "../../ConsoleStyle.h"
+#include "../../RamIcNames.h"
 #include "../../ScreenFactory.h"
 #include "../../Texts.h"
 #include "../../globals.h"
@@ -10,46 +11,6 @@
 #include "./DRAMMenu.h"
 
 namespace {
-
-// The IC that holds each data bit, bit 0 first, for each 16 KB bank from
-// 0x4000. The first bank is on the main board. The second and third are in
-// the Expansion Interface (designators of the Rev D board), so the same bit
-// is a different chip there.
-//
-// A table per family of main board (BoardRevision.h). The US boards - Rev A,
-// D, E and G - agree. A Japanese board has its eight 4116s at Z22 down to
-// Z15, bit 0 first (netlists of the TEC 20 and 50 boards). Nothing is known
-// here about an Expansion Interface of its own for the Japanese machine: its
-// banks carry the names of the US one.
-const RamBankInfo DRAM_BANKS_US[] PROGMEM = {
-    {"Main board", {"Z17", "Z16", "Z18", "Z19", "Z15", "Z20", "Z14", "Z13"}},
-    {"Exp. Interface", {"Z16", "Z15", "Z14", "Z13", "Z12", "Z11", "Z10", "Z9"}},
-    {"Exp. Interface", {"Z8", "Z7", "Z6", "Z5", "Z4", "Z3", "Z2", "Z1"}},
-};
-const RamBankInfo DRAM_BANKS_JAPANESE[] PROGMEM = {
-    {"Main board", {"Z22", "Z21", "Z20", "Z19", "Z18", "Z17", "Z16", "Z15"}},
-    {"Exp. Interface", {"Z16", "Z15", "Z14", "Z13", "Z12", "Z11", "Z10", "Z9"}},
-    {"Exp. Interface", {"Z8", "Z7", "Z6", "Z5", "Z4", "Z3", "Z2", "Z1"}},
-};
-// With Target "Model I", without an interface, memory above 16K is not the
-// interface's: there are main boards with 48K on them (TargetMemory.h), and
-// their chips are not in these tables. Bits, then, and no names.
-const RamBankInfo DRAM_BANKS_US_ALONE[] PROGMEM = {
-    {"Main board", {"Z17", "Z16", "Z18", "Z19", "Z15", "Z20", "Z14", "Z13"}},
-    {"Above 16K", {"-", "-", "-", "-", "-", "-", "-", "-"}},
-    {"Above 16K", {"-", "-", "-", "-", "-", "-", "-", "-"}},
-};
-const RamBankInfo DRAM_BANKS_JAPANESE_ALONE[] PROGMEM = {
-    {"Main board", {"Z22", "Z21", "Z20", "Z19", "Z18", "Z17", "Z16", "Z15"}},
-    {"Above 16K", {"-", "-", "-", "-", "-", "-", "-", "-"}},
-    {"Above 16K", {"-", "-", "-", "-", "-", "-", "-", "-"}},
-};
-const uint8_t DRAM_BANK_COUNT = sizeof(DRAM_BANKS_US) / sizeof(DRAM_BANKS_US[0]);
-static_assert(DRAM_BANK_COUNT == RamTests::MAX_BANKS, "one entry per 16 KB bank of DRAM");
-static_assert(sizeof(DRAM_BANKS_JAPANESE) == sizeof(DRAM_BANKS_US) &&
-                  sizeof(DRAM_BANKS_US_ALONE) == sizeof(DRAM_BANKS_US) &&
-                  sizeof(DRAM_BANKS_JAPANESE_ALONE) == sizeof(DRAM_BANKS_US),
-              "the same banks in every table");
 
 // Whether memory above 16K is named as the interface's: not where Target
 // says there is none.
@@ -59,11 +20,7 @@ bool upperBanksNamed() {
 
 // The table of the board and the target the operator has set.
 const RamBankInfo* dramBanks() {
-  const bool japanese = familyOf(Globals.getBoardRevision()) == BoardFamily::JAPANESE;
-  if (!upperBanksNamed()) {
-    return japanese ? DRAM_BANKS_JAPANESE_ALONE : DRAM_BANKS_US_ALONE;
-  }
-  return japanese ? DRAM_BANKS_JAPANESE : DRAM_BANKS_US;
+  return RamIcNames::dram(familyOf(Globals.getBoardRevision()), upperBanksNamed());
 }
 
 }  // namespace
@@ -71,13 +28,12 @@ const RamBankInfo* dramBanks() {
 // For EI RAM, the interface's own test: its chips are named whatever the
 // target.
 const RamBankInfo* DRAMTestSuiteConsole::banks() {
-  return familyOf(Globals.getBoardRevision()) == BoardFamily::JAPANESE ? DRAM_BANKS_JAPANESE
-                                                                       : DRAM_BANKS_US;
+  return RamIcNames::dram(familyOf(Globals.getBoardRevision()), true);
 }
 
 DRAMTestSuiteConsole::DRAMTestSuiteConsole(RamTests::PassSet passes)
     : RAMTestSuiteConsole(passes == RamTests::ALL_PASSES ? F("DRAM Tests") : F("DRAM Single"),
-                          F("DRAM"), TestArea::DRAM, passes) {}
+                          F("DRAM"), TestArea::DRAM, Probes::DRAM_BIT, F("DRAM test"), passes) {}
 
 void DRAMTestSuiteConsole::_executeOnce() {
   _beginIntro();
@@ -147,7 +103,7 @@ void DRAMTestSuiteConsole::_executeOnce() {
 void DRAMTestSuiteConsole::_runSuite() {
   // In 32 bits, as above: a length of 0 is what the range check has to see.
   runSpecializedTest(MemoryMap::DRAM_START, MemoryMap::dramBytes(Globals.getDRAMSizeKB()),
-                     dramBanks(), DRAM_BANK_COUNT);
+                     dramBanks(), RamIcNames::DRAM_BANK_COUNT);
 }
 
 Screen* DRAMTestSuiteConsole::_makeParentScreen() {

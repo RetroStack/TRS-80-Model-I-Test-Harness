@@ -10,6 +10,7 @@
 #include "BusCanary.h"
 #include "Detection.h"
 #include "ModelIo.h"
+#include "RamIcNames.h"
 #include "RamTests.h"
 #include "boardsim/ModelIMachine.h"
 
@@ -25,11 +26,20 @@ namespace {
 typedef BoardSim::RevGMachine Machine;
 typedef BasicModelIo<SimBus> BoardIo;
 
-// The chip behind each data bit, as the firmware prints them for a Model I
-// that is not Japanese (DRAMTestSuiteConsole.cpp, VRAMTestSuiteConsole.cpp).
-// Bit 6 of the video RAM has no chip on a stock board.
-const char* const DRAM_CHIPS[8] = {"Z17", "Z16", "Z18", "Z19", "Z15", "Z20", "Z14", "Z13"};
-const char* const VIDEO_CHIPS[8] = {"Z48", "Z47", "Z46", "Z45", "Z61", "Z62", nullptr, "Z63"};
+// The chip behind each data bit, from the firmware's own tables for a Model I
+// that is not Japanese (RamIcNames.h), read as the firmware reads them. Bit 6
+// of the video RAM has no chip on a stock board: "LC" is the lower-case
+// modification, which has no designator.
+struct ChipName {
+  char text[4];
+};
+ChipName chipOf(const RamBankInfo* bank, uint8_t bit) {
+  RamBankInfo info;
+  memcpy_P(&info, bank, sizeof(info));
+  ChipName name;
+  memcpy(name.text, info.ics[bit], sizeof(name.text));
+  return name;
+}
 
 const uint8_t VIDEO_BITS = 0xBF;  // what the firmware tests of video RAM on a stock board
 
@@ -119,25 +129,29 @@ void test_the_takeover_check_reads_the_same_rom_every_time() {
 // ---------------------------------------------------------------------------
 
 void test_each_dram_chip_the_firmware_names_is_the_chip_on_that_bit() {
+  const RamBankInfo* mainBoard = RamIcNames::dram(BoardFamily::US, true);
   for (uint8_t bit = 0; bit < 8; bit++) {
+    const ChipName chip = chipOf(mainBoard, bit);
     Machine machine;
-    TEST_ASSERT_TRUE_MESSAGE(machine.part(DRAM_CHIPS[bit]) >= 0, DRAM_CHIPS[bit]);
-    machine.board.removePart(machine.part(DRAM_CHIPS[bit]));
+    TEST_ASSERT_TRUE_MESSAGE(machine.part(chip.text) >= 0, chip.text);
+    machine.board.removePart(machine.part(chip.text));
     const Errors errors = quickPasses(machine, 0x4000);
-    TEST_ASSERT_EQUAL_HEX8_MESSAGE(1 << bit, errors.bits, DRAM_CHIPS[bit]);
+    TEST_ASSERT_EQUAL_HEX8_MESSAGE(1 << bit, errors.bits, chip.text);
   }
 }
 
 void test_each_video_ram_chip_the_firmware_names_is_the_chip_on_that_bit() {
   for (uint8_t bit = 0; bit < 8; bit++) {
-    if (VIDEO_CHIPS[bit] == nullptr) {
+    const ChipName chip = chipOf(RamIcNames::vram(BoardFamily::US), bit);
+    if (strcmp(chip.text, "LC") == 0) {
+      TEST_ASSERT_EQUAL_UINT8(6, bit);
       continue;
     }
     Machine machine;
-    TEST_ASSERT_TRUE_MESSAGE(machine.part(VIDEO_CHIPS[bit]) >= 0, VIDEO_CHIPS[bit]);
-    machine.board.removePart(machine.part(VIDEO_CHIPS[bit]));
+    TEST_ASSERT_TRUE_MESSAGE(machine.part(chip.text) >= 0, chip.text);
+    machine.board.removePart(machine.part(chip.text));
     const Errors errors = quickPasses(machine, 0x3C00, VIDEO_BITS);
-    TEST_ASSERT_EQUAL_HEX8_MESSAGE(1 << bit, errors.bits, VIDEO_CHIPS[bit]);
+    TEST_ASSERT_EQUAL_HEX8_MESSAGE(1 << bit, errors.bits, chip.text);
   }
 }
 

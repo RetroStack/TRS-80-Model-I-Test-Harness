@@ -61,8 +61,11 @@ for a given fault is found out, not assumed.
 reference documents for the real machine (port FF, the video RAM's rebuilt bit, the keyboard
 matrix and its repeats, what answers where, what `TEST*` switches off, the Expansion
 Interface's 40 Hz timer and how it is acknowledged), each of which the model has to show
-without having been told. The firmware's keyboard table and its tables of RAM chips are
-checked there against the netlists, key by key and chip by chip.
+without having been told. The firmware's keyboard table is checked there against the
+netlists, key by key. Its tables of RAM chips (`RamIcNames.h`) are checked chip by chip in
+`test_boardsim_faults` (the main board) and `test_boardsim_ei` (the interface's banks): each
+chip is taken out of the model, and the bit it is named for has to be the one that goes
+wrong.
 
 Time exists only in the Expansion Interface: its 4 MHz oscillator turns over when a test says
 so (`run()`), and its timer counts that. A simulated second costs several real ones in this

@@ -9,6 +9,7 @@
 
 #include "Detection.h"
 #include "ModelIo.h"
+#include "RamIcNames.h"
 #include "RamTests.h"
 #include "boardsim/ModelIMachine.h"
 
@@ -25,11 +26,6 @@ void tearDown() {}
 namespace {
 
 const uint32_t TIMER_PERIOD_US = 25000;  // 40 Hz
-
-// The chip behind each data bit of the two banks, as the firmware prints
-// them (DRAMTestSuiteConsole.cpp).
-const char* const LOWER_BANK[8] = {"Z16", "Z15", "Z14", "Z13", "Z12", "Z11", "Z10", "Z9"};
-const char* const UPPER_BANK[8] = {"Z8", "Z7", "Z6", "Z5", "Z4", "Z3", "Z2", "Z1"};
 
 // With nothing asking: the floppy controller's request read away, then the
 // timer's.
@@ -310,16 +306,20 @@ void test_the_memory_makes_its_own_strobes_from_ras() {
 }
 
 void test_each_chip_the_firmware_names_is_the_chip_on_that_bit_of_that_bank() {
+  // The interface's two banks from the firmware's own table (RamIcNames.h),
+  // read as the firmware reads it: the second and third banks of DRAM.
   for (uint8_t bank = 0; bank < 2; bank++) {
-    const char* const* chips = bank == 0 ? LOWER_BANK : UPPER_BANK;
+    RamBankInfo info;
+    memcpy_P(&info, RamIcNames::dram(BoardFamily::US, true) + 1 + bank, sizeof(info));
     for (uint8_t bit = 0; bit < 8; bit++) {
+      const char* chip = info.ics[bit];
       EiMachine machine;
-      TEST_ASSERT_TRUE_MESSAGE(machine.part(chips[bit]) >= 0, chips[bit]);
-      machine.board.removePart(machine.part(chips[bit]));
+      TEST_ASSERT_TRUE_MESSAGE(machine.part(chip) >= 0, chip);
+      machine.board.removePart(machine.part(chip));
       const uint8_t lower = wrongBits(machine.bus, 0x8000);
       const uint8_t upper = wrongBits(machine.bus, 0xC000);
-      TEST_ASSERT_EQUAL_HEX8_MESSAGE(bank == 0 ? 1 << bit : 0, lower, chips[bit]);
-      TEST_ASSERT_EQUAL_HEX8_MESSAGE(bank == 1 ? 1 << bit : 0, upper, chips[bit]);
+      TEST_ASSERT_EQUAL_HEX8_MESSAGE(bank == 0 ? 1 << bit : 0, lower, chip);
+      TEST_ASSERT_EQUAL_HEX8_MESSAGE(bank == 1 ? 1 << bit : 0, upper, chip);
     }
   }
 }

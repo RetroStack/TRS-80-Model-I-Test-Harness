@@ -3,6 +3,7 @@
 #include <Arduino.h>
 
 #include "../../ConsoleStyle.h"
+#include "../../RamIcNames.h"
 #include "../../ScreenFactory.h"
 #include "../../Texts.h"
 #include "../../globals.h"
@@ -11,33 +12,16 @@
 
 namespace {
 
-// The IC that holds each video RAM bit, bit 0 first, per family of main
-// board (BoardRevision.h).
-//
-// A US board has a 1K x 1 chip for each bit it stores. Bit 6 has one only
-// with the lower-case modification (LC), which has no designator.
-const RamBankInfo VRAM_BANK_US[] PROGMEM = {
-    {"Main board", {"Z48", "Z47", "Z46", "Z45", "Z61", "Z62", "LC", "Z63"}},
-};
-
-// A Japanese board has two 1K x 4 chips: Z10 holds bits 0 to 3 and Z9 bits 4
-// to 7 (netlists of the TEC 20 and 50 boards). Z45 to Z48 and Z61 to Z63
-// are logic and the CPU there.
-const RamBankInfo VRAM_BANK_JAPANESE[] PROGMEM = {
-    {"Main board", {"Z10", "Z10", "Z10", "Z10", "Z9", "Z9", "Z9", "Z9"}},
-};
-
 // The table of the board the operator has set.
 const RamBankInfo* vramBank() {
-  return familyOf(Globals.getBoardRevision()) == BoardFamily::JAPANESE ? VRAM_BANK_JAPANESE
-                                                                       : VRAM_BANK_US;
+  return RamIcNames::vram(familyOf(Globals.getBoardRevision()));
 }
 
 }  // namespace
 
 VRAMTestSuiteConsole::VRAMTestSuiteConsole(RamTests::PassSet passes)
     : RAMTestSuiteConsole(passes == RamTests::ALL_PASSES ? F("VRAM Tests") : F("VRAM Single"),
-                          F("VRAM"), TestArea::VRAM, passes) {}
+                          F("VRAM"), TestArea::VRAM, Probes::VIDEO_BIT, F("VRAM test"), passes) {}
 
 void VRAMTestSuiteConsole::_executeOnce() {
   _beginIntro();
