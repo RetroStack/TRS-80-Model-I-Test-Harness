@@ -1,0 +1,19 @@
+name    A healthy Rev E: Target proposes a Model I, the hint says Rev D or E
+#
+# Pin 39 of the expansion connector is +5 V on a Rev A, D and E and ground on
+# a Rev G (RevisionHints.h): with the RAS* and CAS* of a Rev A not held, the
+# hint narrows the board down to Rev D or E. Nothing on the connector tells
+# the two apart, so the scenarios of Rev D and Rev E expect the same lines.
+
+target  model-i reve
+expect  "Target: RESULT proposed=Model I" 30000
+expect  "Detect: DRAM 16 KB" 60000
+expect  "Ledger: hardware detection, 28 probes, 0 failed" 30000
+expect  "Detect: revision hint: Rev D or E (answers=1 pin39low=0 rasCasHeld=0/1" 5000
+expect  "[INFO] Detect: RESULT PASS board=Unknown" 5000
+wait    "Opening screen 'Main Menu'" 30000
+
+refuse  "[ERR"
+rules   clean
+fights  none
+refresh below 2000

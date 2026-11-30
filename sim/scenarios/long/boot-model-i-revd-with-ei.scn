@@ -1,0 +1,22 @@
+name    A healthy Rev D with its Expansion Interface: 48K, INT* low, the hint says Rev D or E
+#
+# As boot-model-i-with-ei, on the older board: the interface asks for an
+# interrupt forty times a second and nobody answers while the bus is held,
+# so INT* reads low, which the bus check calls normal. The only fight is the
+# start-up's: the library drives INT* high for the moment between its
+# begin() and the firmware's release.
+
+target  model-i+ei revd
+expect  "Target: RESULT proposed=Model I + EI" 60000
+expect  "Diag: INT* reads LOW - normal with an Expansion Interface" 60000
+expect  "[WARN] Diag: RESULT INCONCLUSIVE" 20000
+expect  "Detect: DRAM 48 KB" 60000
+expect  "Ledger: hardware detection, 44 probes, 0 failed" 30000
+expect  "Detect: revision hint: Rev D or E (answers=1 pin39low=0" 5000
+expect  "[INFO] Detect: RESULT PASS" 5000
+wait    "Opening screen 'Main Menu'" 15000
+
+refuse  "[ERR"
+rules   clean
+fights  none but INT* 100us
+refresh below 2000
