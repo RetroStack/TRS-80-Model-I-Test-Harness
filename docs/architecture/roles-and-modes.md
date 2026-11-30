@@ -137,7 +137,7 @@ Conflating these two is the mistake to avoid:
 **Space is not the reason to reach for a compile flag.** Against the current build
 ([../README.md](../README.md#build-footprint)) the EI work is on the order of 15-20 KB of
 flash against about 120 KB free, and tens of bytes of static RAM. Calibration from
-`avr-nm`: `RAMTestSuiteConsole::_runAndEvaluate` is 7,756 B, `DiagnosticConsole::_executeOnce`
+`avr-nm`: `RAMTestSuiteConsole::_runAndEvaluate` is 7,756 B, `BusCheckConsole::_executeOnce`
 4,614 B, a typical screen 800-1,300 B. Say this plainly, because "we might run out of space"
 otherwise invites a premature and awkward decision.
 
@@ -148,13 +148,13 @@ working pattern is a file-scope `const` table of fixed-width `char` arrays marke
 
 ### Where it goes in the boot flow
 
-Today: logo -> `WelcomeConsole` (auto-forward 5 s) -> `DiagnosticConsole` ->
+Today: logo -> `WelcomeConsole` (auto-forward 5 s) -> `BusCheckConsole` ->
 `HardwareDetectionConsole` -> `MainMenu`.
 
-**The role must be known before `DiagnosticConsole`**, because that screen asserts `TEST*`
+**The role must be known before `BusCheckConsole`**, because that screen asserts `TEST*`
 and drives the bus - precisely what must not happen in a blocked role.
 
-Insert a `RoleConsole` between `WelcomeConsole` and `DiagnosticConsole`, reusing the
+Insert a `RoleConsole` between `WelcomeConsole` and `BusCheckConsole`, reusing the
 `setAutoForward(true, 5000)` pattern the codebase already uses:
 
 ```

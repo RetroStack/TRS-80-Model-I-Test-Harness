@@ -10,7 +10,7 @@
 #include "../MainMenu.h"
 #include "../common/MemoryViewerConsole.h"
 #include "../common/RamSingleTestMenu.h"
-#include "./M1Terminal.h"
+#include "./ScreenMirror.h"
 #include "./VRAMTestSuiteConsole.h"
 #include "./VideoTestScreensMenu.h"
 
@@ -58,8 +58,8 @@ Screen* VideoMenu::_getSelectedMenuItemScreen(int index) {
     Globals.setMenuItem(MenuId::VIDEO, (uint8_t)index);  // to come back to this row
   }
   switch (index) {
-    case ITEM_MIRROR:  // the Model I's screen, shown on the harness (M1Terminal)
-      return makeScreen<M1Terminal>();
+    case ITEM_MIRROR:  // the Model I's screen, shown on the harness (ScreenMirror)
+      return makeScreen<ScreenMirror>();
 
     case ITEM_VRAM_VIEWER:  // VRAM Viewer
       return makeScreen<MemoryViewerConsole>(MemoryViewer::Region::VIDEO_RAM);

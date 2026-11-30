@@ -1,4 +1,4 @@
-#include "./DiagnosticConsole.h"
+#include "./BusCheckConsole.h"
 
 #include <Arduino.h>
 #include <Model1LowLevel.h>
@@ -579,7 +579,7 @@ static ResetButtonTestResult verifyResetButton(ConsoleScreen& console) {
 }  // namespace BusChecks
 
 // What one run found.
-struct DiagnosticConsole::Results {
+struct BusCheckConsole::Results {
   BusChecks::StuckLines data;
   BusChecks::StuckLines address;
   BusChecks::ControlBusVerificationResult control;
@@ -622,7 +622,7 @@ struct DiagnosticConsole::Results {
   }
 };
 
-DiagnosticConsole::DiagnosticConsole(bool launchedFromMenu) : ConsoleScreen() {
+BusCheckConsole::BusCheckConsole(bool launchedFromMenu) : ConsoleScreen() {
   _launchedFromMenu = launchedFromMenu;
   _ready = false;
   _aborted = false;
@@ -636,12 +636,12 @@ DiagnosticConsole::DiagnosticConsole(bool launchedFromMenu) : ConsoleScreen() {
   clearButtonItems();
 }
 
-void DiagnosticConsole::loop() {
+void BusCheckConsole::loop() {
   ConsoleScreen::loop();
   autoForwardIfDue(_autoForward, *this);  // may delete this screen: keep it last
 }
 
-bool DiagnosticConsole::open() {
+bool BusCheckConsole::open() {
   // Call parent implementation
   bool result = ConsoleScreen::open();
 
@@ -651,7 +651,7 @@ bool DiagnosticConsole::open() {
   return result;
 }
 
-void DiagnosticConsole::close() {
+void BusCheckConsole::close() {
   StatusLed::off();
 
   // Restart Model1 when leaving diagnostic screen (never begin(2): see
@@ -689,7 +689,7 @@ void DiagnosticConsole::close() {
 // the text prints - and the text begins a clean page, which waits for a
 // button: printed in the run's auto-clear, its first lines were cleared on
 // a panel of twelve lines or fewer.
-void DiagnosticConsole::_beginAbort(bool testWasDriven) {
+void BusCheckConsole::_beginAbort(bool testWasDriven) {
   if (testWasDriven) {
     Model1LowLevel::writeTEST(HIGH);
   }
@@ -698,7 +698,7 @@ void DiagnosticConsole::_beginAbort(bool testWasDriven) {
   setPagingMode(PAGING_WAIT_BUTTON);
 }
 
-void DiagnosticConsole::_abortBusTests(bool testWasDriven, uint16_t lowSamples) {
+void BusCheckConsole::_abortBusTests(bool testWasDriven, uint16_t lowSamples) {
   println();
   setInk(*this, Ink::FAIL);
   println(F("*** BUS TESTS ABORTED ***"));
@@ -758,7 +758,7 @@ static void logStuckLines(const __FlashStringHelper* bus, const StuckLines& line
 // What the three bus checks found, for the log. Called with the bus given
 // back. A bus is one line when nothing is stuck, and names its lines when
 // something is - the names the screen shows.
-void DiagnosticConsole::_logBusResults(const Results& results) {
+void BusCheckConsole::_logBusResults(const Results& results) {
   BusChecks::logStuckLines(F("data"), results.data, 8, LineList::dataLineName);
   BusChecks::logStuckLines(F("address"), results.address, 16, LineList::addressLineName);
   BusChecks::logStuckLines(F("control"), results.control.lines, ControlLines::COUNT,
@@ -821,22 +821,22 @@ void DiagnosticConsole::_logBusResults(const Results& results) {
 }
 
 // One step of the run on screen: its label, then " done" when it returns.
-void DiagnosticConsole::_beginStep(const __FlashStringHelper* label, uint8_t progress) {
+void BusCheckConsole::_beginStep(const __FlashStringHelper* label, uint8_t progress) {
   print(label);
   setProgressValue(progress);
 }
 
-void DiagnosticConsole::_endStep(uint8_t progress) {
+void BusCheckConsole::_endStep(uint8_t progress) {
   println(F(" done"));
   setProgressValue(progress);
 }
 
-void DiagnosticConsole::_printSectionTitle(const __FlashStringHelper* title) {
+void BusCheckConsole::_printSectionTitle(const __FlashStringHelper* title) {
   setInk(*this, Ink::TEXT);
   println(title);
 }
 
-void DiagnosticConsole::_printPass() {
+void BusCheckConsole::_printPass() {
   setInk(*this, Ink::PASS);
   println(F("  PASS"));
 }
@@ -844,8 +844,8 @@ void DiagnosticConsole::_printPass() {
 // Prints `label` and the names of the lines in `mask`, each with its own
 // name ("A1, A2, A12"). A list too long for the display continues on indented
 // lines and is cut between names. Prints nothing for an empty mask.
-void DiagnosticConsole::_printLineList(const __FlashStringHelper* label, uint16_t mask,
-                                       uint8_t width, LineList::Namer namer) {
+void BusCheckConsole::_printLineList(const __FlashStringHelper* label, uint16_t mask, uint8_t width,
+                                     LineList::Namer namer) {
   if (mask == 0) {
     return;
   }
@@ -872,12 +872,12 @@ void DiagnosticConsole::_printLineList(const __FlashStringHelper* label, uint16_
 
 // Buttons count once the run has said what it found: a press before it,
 // in the moment before the screen has said what it is, would skip it.
-void DiagnosticConsole::_executeOnce() {
+void BusCheckConsole::_executeOnce() {
   _run();
   _ready = true;
 }
 
-void DiagnosticConsole::_run() {
+void BusCheckConsole::_run() {
   cls();
   setTextSize(1);
   setInk(*this, Ink::TEXT);
@@ -953,7 +953,7 @@ void DiagnosticConsole::_run() {
 // The lines found held, for the screens that would drive them (HeldLines.h).
 // What a Rev A holds is left out, set or not: `control` no longer has it when
 // the board is set to Rev A, and looksLikeRevA says it is exactly those three.
-void DiagnosticConsole::_recordHeldLines(const Results& results) {
+void BusCheckConsole::_recordHeldLines(const Results& results) {
   Globals.setHeldLines(HeldLines::of(
       results.address.stuckHigh, results.address.stuckLow, (uint8_t)results.data.stuckHigh,
       (uint8_t)results.data.stuckLow, results.control.lines.stuckHigh,
@@ -963,7 +963,7 @@ void DiagnosticConsole::_recordHeldLines(const Results& results) {
 // Whether the start goes on to hardware detection from here: not after an
 // abort, not where Target says so, and not when Bus Check found a line held
 // that detection would drive for as long as it runs.
-bool DiagnosticConsole::_detectionFollows() const {
+bool BusCheckConsole::_detectionFollows() const {
   return !_launchedFromMenu && !_aborted &&
          Target::hardwareDetectionFollows(Globals.getTarget(), _failed) &&
          HeldLines::drivenHeld(Globals.getHeldLines(), false).bus == HeldLines::Bus::NONE;
@@ -972,7 +972,7 @@ bool DiagnosticConsole::_detectionFollows() const {
 // What INT* low means here. With an Expansion Interface it asks for its
 // clock's interrupt; Target saying there is none makes it a line held low,
 // which Diagnosis counts (_recordEvidence).
-const __FlashStringHelper* DiagnosticConsole::_intLowText() const {
+const __FlashStringHelper* BusCheckConsole::_intLowText() const {
   return Globals.getTarget() == Target::Kind::MODEL_I
              ? F("INT* is LOW and Target says there is no Expansion Interface: held low, and "
                  "Diagnosis counts it.")
@@ -981,7 +981,7 @@ const __FlashStringHelper* DiagnosticConsole::_intLowText() const {
 }
 
 // What the run found, line by line, for the diagnosis.
-void DiagnosticConsole::_recordEvidence(const Results& results) {
+void BusCheckConsole::_recordEvidence(const Results& results) {
   Probes::Findings findings;
   findings.clear();
   ProbeEvidence::ofTestAtRest(false, findings);  // or the run would have been aborted
@@ -1015,7 +1015,7 @@ void DiagnosticConsole::_recordEvidence(const Results& results) {
 // The answer does not decide what is tested. It is what the texts further
 // down start from when lines are stuck: a machine that is off reads like a
 // board full of faults.
-void DiagnosticConsole::_listenForModel1() {
+void BusCheckConsole::_listenForModel1() {
   setInk(*this, Ink::STEP);
   print(F("Listening for the Model I..."));
 
@@ -1053,7 +1053,7 @@ void DiagnosticConsole::_listenForModel1() {
                        activity.samples);
 }
 
-bool DiagnosticConsole::_checkTestInactive() {
+bool BusCheckConsole::_checkTestInactive() {
   setInk(*this, Ink::STEP);
   print(F("Checking TEST*..."));
 
@@ -1100,7 +1100,7 @@ bool DiagnosticConsole::_checkTestInactive() {
 
 // Asserts TEST* and reads the pin back. False when it does not read LOW: the
 // run has been aborted. On true the harness holds the bus.
-bool DiagnosticConsole::_activateTest() {
+bool BusCheckConsole::_activateTest() {
   setInk(*this, Ink::STEP);
   print(F("Taking the bus (TEST* LOW)..."));
   Model1LowLevel::configWriteTEST(OUTPUT);
@@ -1133,7 +1133,7 @@ bool DiagnosticConsole::_activateTest() {
 }
 
 // The checks that need the bus. TEST* is asserted.
-void DiagnosticConsole::_runBusChecks(Results& results) {
+void BusCheckConsole::_runBusChecks(Results& results) {
   setInk(*this, Ink::STEP);
   _beginStep(F("Testing data bus..."), 10);
   results.data = BusChecks::verifyDataBus();
@@ -1188,7 +1188,7 @@ void DiagnosticConsole::_runBusChecks(Results& results) {
 // before the run (outcomeOfReleasedLine): LOW every time is a FAIL - the Z80
 // is still held off its bus - and a line that reads both levels floats, which
 // is what the pin does with no Model I attached: INCONCLUSIVE.
-void DiagnosticConsole::_releaseTest(Results& results) {
+void BusCheckConsole::_releaseTest(Results& results) {
   print(F("Releasing TEST*..."));
   Model1LowLevel::configWriteTEST(OUTPUT);
   Model1LowLevel::writeTEST(HIGH);  // Deactivate TEST signal (release BUSREQ)
@@ -1222,7 +1222,7 @@ void DiagnosticConsole::_releaseTest(Results& results) {
 }
 
 // The one check that needs the operator, and no bus.
-void DiagnosticConsole::_runResetButtonCheck(Results& results) {
+void BusCheckConsole::_runResetButtonCheck(Results& results) {
   results.resetRun = _plan.resetButton;
   if (!results.resetRun) {
     // No button to press. Neither a pass nor a fault: it does not count.
@@ -1257,7 +1257,7 @@ void DiagnosticConsole::_runResetButtonCheck(Results& results) {
 }
 
 // A section per check, and what the run did not check.
-void DiagnosticConsole::_printResults(const Results& results) {
+void BusCheckConsole::_printResults(const Results& results) {
   setProgressValue(90);  // All tests complete, starting results
   cls();
 
@@ -1434,14 +1434,14 @@ void DiagnosticConsole::_printResults(const Results& results) {
 // The verdict of the run: printed, shown on the LED and returned.
 // The bus check's verdict: one FAIL fails it, otherwise one INCONCLUSIVE
 // makes it inconclusive.
-TestOutcome DiagnosticConsole::_overallOf(const Results& results) const {
+TestOutcome BusCheckConsole::_overallOf(const Results& results) const {
   return combine(combine(combine(outcomeOf(results.data.any()), outcomeOf(results.address.any())),
                          combine(results.control.outcome(), results.crosstalkOutcome())),
                  combine(results.testRelease, results.reset.outcome));
 }
 
 // How many of the checks are inconclusive.
-uint8_t DiagnosticConsole::_inconclusiveCount(const Results& results) const {
+uint8_t BusCheckConsole::_inconclusiveCount(const Results& results) const {
   return (uint8_t)((results.reset.outcome == TestOutcome::INCONCLUSIVE ? 1 : 0) +
                    (results.control.outcome() == TestOutcome::INCONCLUSIVE ? 1 : 0) +
                    (results.crosstalkOutcome() == TestOutcome::INCONCLUSIVE ? 1 : 0) +
@@ -1450,7 +1450,7 @@ uint8_t DiagnosticConsole::_inconclusiveCount(const Results& results) const {
 
 // The verdict where it is kept and looked for: the LED, the menu's mark and
 // the one line a captured log is searched for.
-TestOutcome DiagnosticConsole::_announceOverall(const Results& results) {
+TestOutcome BusCheckConsole::_announceOverall(const Results& results) {
   const TestOutcome overall = _overallOf(results);
   StatusLed::show(overall);
   Globals.setLastOutcome(TestArea::BUS_CHECK, overall);
@@ -1467,7 +1467,7 @@ TestOutcome DiagnosticConsole::_announceOverall(const Results& results) {
   return overall;
 }
 
-void DiagnosticConsole::_printOverall(const Results& results, TestOutcome overall) {
+void BusCheckConsole::_printOverall(const Results& results, TestOutcome overall) {
   println();
   setProgressValue(95);  // Final results processing
 
@@ -1528,7 +1528,7 @@ void DiagnosticConsole::_printOverall(const Results& results, TestOutcome overal
 
 // Where the run leads: back to the menu it was started from, or on to
 // hardware detection during boot.
-void DiagnosticConsole::_finish(TestOutcome overall) {
+void BusCheckConsole::_finish(TestOutcome overall) {
   setProgressValue(100);  // All tests complete
 
   // Where a button leads from here: see actionTaken.
@@ -1554,7 +1554,7 @@ void DiagnosticConsole::_finish(TestOutcome overall) {
   _autoForward.arm(millis(), BOOT_AUTO_FORWARD_MS);
 }
 
-Screen* DiagnosticConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
+Screen* BusCheckConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
   if (!_ready) {
     return nullptr;
   }

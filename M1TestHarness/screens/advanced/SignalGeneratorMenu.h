@@ -1,5 +1,5 @@
-#ifndef SIGNAL_GENERATOR_H
-#define SIGNAL_GENERATOR_H
+#ifndef SIGNAL_GENERATOR_MENU_H
+#define SIGNAL_GENERATOR_MENU_H
 
 #include <MenuScreen.h>
 
@@ -23,9 +23,9 @@
 // the floppy controller. While RAS* is asserted and the data bus is driven it
 // does not enter 0x3800-0x3BFF, where the keyboard would drive the data bus
 // as well. Everything else is the operator's to know.
-class SignalGenerator : public MenuScreen {
+class SignalGeneratorMenu : public MenuScreen {
  public:
-  SignalGenerator();
+  SignalGeneratorMenu();
 
   bool open() override;
   void loop() override;
@@ -73,4 +73,4 @@ class SignalGenerator : public MenuScreen {
   };
 };
 
-#endif  // SIGNAL_GENERATOR_H
+#endif  // SIGNAL_GENERATOR_MENU_H

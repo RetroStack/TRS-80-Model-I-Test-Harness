@@ -9,7 +9,7 @@
 #include "../../globals.h"
 #include "../MainMenu.h"
 #include "./AdvancedSignalController.h"
-#include "./SignalGenerator.h"
+#include "./SignalGeneratorMenu.h"
 #include "./SignalOscilloscope.h"
 
 AdvancedMenu::AdvancedMenu() : MenuScreen() {
@@ -55,7 +55,7 @@ Screen* AdvancedMenu::_getSelectedMenuItemScreen(int index) {
         }
         return nullptr;
       }
-      return makeScreen<SignalGenerator>();
+      return makeScreen<SignalGeneratorMenu>();
 
     case ITEM_BACK: {  // Back to Main
       // Stop the signal controller when leaving Advanced - but only when

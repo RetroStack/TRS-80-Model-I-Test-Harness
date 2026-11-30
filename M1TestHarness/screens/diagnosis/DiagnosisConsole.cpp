@@ -13,7 +13,7 @@
 #include "../../ScreenFactory.h"
 #include "../../Texts.h"
 #include "../../globals.h"
-#include "../DiagnosticConsole.h"
+#include "../BusCheckConsole.h"
 #include "../HardwareDetectionConsole.h"
 #include "../MainMenu.h"
 #include "../dram/DRAMTestSuiteConsole.h"
@@ -671,7 +671,7 @@ Screen* DiagnosisConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t
 Screen* DiagnosisConsole::_openNext() {
   switch ((TestArea)_next) {
     case TestArea::BUS_CHECK:
-      return makeScreen<DiagnosticConsole>(true);
+      return makeScreen<BusCheckConsole>(true);
     case TestArea::DETECTION:
       return makeScreen<HardwareDetectionConsole>(true);
     case TestArea::ROM:

@@ -15,7 +15,7 @@ a screen is in `Globals`, with three exceptions kept next to the code that uses 
 "Where state lives").
 
 ```text
-setup()  ->  logo  ->  WelcomeConsole  ->  DiagnosticConsole  ->  HardwareDetectionConsole  ->  MainMenu
+setup()  ->  logo  ->  WelcomeConsole  ->  BusCheckConsole  ->  HardwareDetectionConsole  ->  MainMenu
                             |  MENU                 |  could not take the bus                      ^
                             +-----------------------+----------------------------------------------+
 ```
@@ -32,18 +32,18 @@ Folders under `M1TestHarness/screens/` follow the main menu. Titles are the menu
 
 | Main menu row | Screen class | Leads to |
 | --- | --- | --- |
-| (boot) | `WelcomeConsole`, `target/TargetConsole`, `DiagnosticConsole`, `HardwareDetectionConsole` | each other, then `MainMenu` |
+| (boot) | `WelcomeConsole`, `target/TargetConsole`, `BusCheckConsole`, `HardwareDetectionConsole` | each other, then `MainMenu` |
 | Board Rev | `board/BoardRevisionMenu` | - |
 | Target | `target/TargetConsole(true)` | - |
-| Bus Check | `DiagnosticConsole(true)` | - |
+| Bus Check | `BusCheckConsole(true)` | - |
 | HW Detection | `HardwareDetectionConsole` | - |
-| Diagnosis | `diagnosis/DiagnosisConsole` | the test the ledger asks for: `DiagnosticConsole(true)`, `HardwareDetectionConsole`, `rom/ROMDetectionConsole`, `expansion/EiCheckConsole`, `dram/DRAMTestSuiteConsole`, `video/VRAMTestSuiteConsole`, `expansion/EiRamTestSuiteConsole`; and itself a second time, as the page where a swap is entered (`DiagnosisConsole(from, with, stayed)`, title "Swap") |
+| Diagnosis | `diagnosis/DiagnosisConsole` | the test the ledger asks for: `BusCheckConsole(true)`, `HardwareDetectionConsole`, `rom/ROMDetectionConsole`, `expansion/EiCheckConsole`, `dram/DRAMTestSuiteConsole`, `video/VRAMTestSuiteConsole`, `expansion/EiRamTestSuiteConsole`; and itself a second time, as the page where a swap is entered (`DiagnosisConsole(from, with, stayed)`, title "Swap") |
 | DRAM | `dram/DRAMMenu` | `common/MemoryViewerConsole(DRAM)`, `dram/DRAMTestSuiteConsole`, `common/RamSingleTestMenu(DRAM)` |
 | ROM | `rom/ROMMenu` | `rom/ROMDetectionConsole`, `common/MemoryViewerConsole(ROM)`, `rom/ROMDumpConsole` |
 | Cassette | `cassette/CassetteMenu` | `cassette/CassetteTestSuiteConsole`, `cassette/CassetteSongPlayerMenu` |
-| Video | `video/VideoMenu` | `video/M1Terminal`, `common/MemoryViewerConsole(VIDEO_RAM)`, `video/VRAMTestSuiteConsole`, `common/RamSingleTestMenu(VRAM)`, `video/VideoTestScreensMenu` |
+| Video | `video/VideoMenu` | `video/ScreenMirror`, `common/MemoryViewerConsole(VIDEO_RAM)`, `video/VRAMTestSuiteConsole`, `common/RamSingleTestMenu(VRAM)`, `video/VideoTestScreensMenu` |
 | Keyboard | `keyboard/KeyboardTester` | - |
-| Advanced | `advanced/AdvancedMenu` | `advanced/SignalOscilloscope`, `advanced/SignalGenerator` |
+| Advanced | `advanced/AdvancedMenu` | `advanced/SignalOscilloscope`, `advanced/SignalGeneratorMenu` |
 | Exp Interface | `expansion/ExpansionMenu` | `expansion/EiCheckConsole`, `expansion/EiRamTestSuiteConsole` |
 | About | `about/AboutConsole` | - |
 | Shield Test | `shield/ShieldTestConsole` | - |
@@ -64,7 +64,7 @@ with the takeover, and releases exactly once.
 
 | Screen | Holds the bus | DRAM refresh | What it does to the Model I |
 | --- | --- | --- | --- |
-| `DiagnosticConsole` | For its bus checks, a few seconds; drives `TEST*` itself, the library is stopped (`enterLowLevelMode()`) | **Off** | Drives each line briefly; writes no memory. Memory is lost for lack of refresh |
+| `BusCheckConsole` | For its bus checks, a few seconds; drives `TEST*` itself, the library is stopped (`enterLowLevelMode()`) | **Off** | Drives each line briefly; writes no memory. Memory is lost for lack of refresh |
 | `HardwareDetectionConsole` | Once, for all probes | On | Writes probe bytes to two cells of video RAM and into each DRAM block it tests, and puts back what was there; reads the ROM |
 | `target/TargetConsole` | Once, for three reads; not at all when it hears the outward connector of an Expansion Interface | On | Reads the ROM's place, the keyboard port, `37E0` (which answers the interface's clock). Where those found nothing and no data line is held, writes two cells at `8000`, at `C000` and at `4000` and puts them back (`TargetMemory.h`) |
 | `expansion/EiCheckConsole` | Once, about two seconds | On | Reads `37E0`-`37FF`; writes fifteen cells of each bank of the interface's RAM that answers and puts them back. No write to `37E0`-`37FF` |
@@ -75,10 +75,10 @@ with the takeover, and releases exactly once.
 | `CassetteMenu`, `VideoMenu` | For each port access, briefly | On | Reads and writes port `0xFF` (relay, character mode, character generator) |
 | `CassetteSongPlayerMenu` | For a whole tune | **Off**, switched off explicitly so that the refresh interrupt does not disturb the timing of the notes | Writes port `0xFF`. Memory is lost |
 | `CassetteTestSuiteConsole` | For the run, seconds | On | Writes port `0xFF`; drives the shield's cassette pins |
-| `M1Terminal` | Every 500 ms while live; not while held | On | Reads video RAM and port `0xFF` |
+| `ScreenMirror` | Every 500 ms while live; not while held | On | Reads video RAM and port `0xFF` |
 | `VideoTestScreensMenu` | Per test screen | On | Fills the video RAM |
 | `KeyboardTester` | From `open()` to `close()`, as a member scope | On | Reads the keyboard's addresses |
-| `SignalGenerator`, `SignalOscilloscope` | Only when the operator switches `TEST*` on in the generator. The pins belong to `AdvancedSignalController` from the moment the Advanced menu opens until it is left | **Off** | The generator drives what the operator sets; the oscilloscope only reads |
+| `SignalGeneratorMenu`, `SignalOscilloscope` | Only when the operator switches `TEST*` on in the generator. The pins belong to `AdvancedSignalController` from the moment the Advanced menu opens until it is left | **Off** | The generator drives what the operator sets; the oscilloscope only reads |
 | All others | Never | - | Nothing |
 
 Refresh "On" means the Timer 2 interrupt in the sketch runs while the bus is held
@@ -110,7 +110,7 @@ Nothing is written to EEPROM: a power cycle of the harness starts from the defau
 Three things outlive screens outside `Globals`, each private to the file that uses it: what
 the start of the ROM read at the last takeover (`busCanaryKnown`, `globals.cpp`; forgotten
 with the evidence and on a swap), and whether the Signal Generator has shown its refresh
-notice and its power-cycle notice (`SignalGenerator.cpp`; once per power-up).
+notice and its power-cycle notice (`SignalGeneratorMenu.cpp`; once per power-up).
 
 One setting stops the bus being taken at all: with the target "EI outward", `BusScope`
 refuses, and so do the two paths that work on the pins directly.

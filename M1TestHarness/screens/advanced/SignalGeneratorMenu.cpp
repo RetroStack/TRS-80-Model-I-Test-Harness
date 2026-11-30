@@ -1,4 +1,4 @@
-#include "./SignalGenerator.h"
+#include "./SignalGeneratorMenu.h"
 
 #include <Arduino.h>
 
@@ -23,7 +23,7 @@ bool siggenPowerCycleNoticeShown = false;
 
 }  // namespace
 
-SignalGenerator::SignalGenerator() : MenuScreen() {
+SignalGeneratorMenu::SignalGeneratorMenu() : MenuScreen() {
   _pendingIndex = -1;
   _pendingSince = 0;
   _shownAddress = 0;
@@ -51,11 +51,11 @@ SignalGenerator::SignalGenerator() : MenuScreen() {
 }
 
 // The line a menu row sets. For the rows from ITEM_RAS on only.
-GeneratorLine SignalGenerator::_lineOfItem(int index) {
+GeneratorLine SignalGeneratorMenu::_lineOfItem(int index) {
   return (GeneratorLine)(index - ITEM_RAS);
 }
 
-bool SignalGenerator::open() {
+bool SignalGeneratorMenu::open() {
   // Start the Advanced Signal Controller. It is deliberately not stopped when
   // this screen closes: the signal configuration persists across the screens
   // of the Advanced menu, and leaving that menu ends it (AdvancedMenu).
@@ -65,7 +65,7 @@ bool SignalGenerator::open() {
   return MenuScreen::open();
 }
 
-void SignalGenerator::loop() {
+void SignalGeneratorMenu::loop() {
   // Call parent loop first
   MenuScreen::loop();
   showMenuPage(*this, ScreenName::signalGen(), ITEM_COUNT, _titlePage);
@@ -97,7 +97,7 @@ void SignalGenerator::loop() {
 // one within SIGGEN_CONFIRM_WINDOW_MS goes ahead. Nothing is blocked. A row
 // value is used because the library draws neither its confirm dialog nor its
 // notifications on small displays. Returns true when the press may proceed.
-bool SignalGenerator::_confirmPress(int index) {
+bool SignalGeneratorMenu::_confirmPress(int index) {
   using SignalRules::SignalHazard;
 
   SignalHazard hazard = SignalHazard::None;
@@ -130,7 +130,7 @@ bool SignalGenerator::_confirmPress(int index) {
   return false;
 }
 
-Screen* SignalGenerator::_getSelectedMenuItemScreen(int index) {
+Screen* SignalGeneratorMenu::_getSelectedMenuItemScreen(int index) {
   if (index >= 0 && !_confirmPress(index)) {
     return nullptr;
   }
@@ -164,7 +164,7 @@ Screen* SignalGenerator::_getSelectedMenuItemScreen(int index) {
   return nullptr;
 }
 
-const __FlashStringHelper* SignalGenerator::_getMenuItemConfigValueF(uint8_t index) {
+const __FlashStringHelper* SignalGeneratorMenu::_getMenuItemConfigValueF(uint8_t index) {
   if (_pendingIndex == (int8_t)index) {
     return F("Again?");  // waiting for the second press, see _confirmPress()
   }
@@ -206,7 +206,7 @@ const __FlashStringHelper* SignalGenerator::_getMenuItemConfigValueF(uint8_t ind
 // The rows whose value is not a fixed text: a counting bus shows its counter,
 // "Count 0x1234". The menu asks here when _getMenuItemConfigValueF() has
 // nothing for a row, and draws the text before it asks for the next row.
-const char* SignalGenerator::_getMenuItemConfigValue(uint8_t index) {
+const char* SignalGeneratorMenu::_getMenuItemConfigValue(uint8_t index) {
   if (index == ITEM_ADDRESS &&
       AdvancedSignals.addressPattern() == SignalRules::BusPattern::COUNT_UP) {
     snprintf_P(_valueText, sizeof(_valueText), PSTR("Count 0x%04X"),
@@ -221,7 +221,7 @@ const char* SignalGenerator::_getMenuItemConfigValue(uint8_t index) {
   return nullptr;
 }
 
-bool SignalGenerator::_isMenuItemEnabled(uint8_t index) const {
+bool SignalGeneratorMenu::_isMenuItemEnabled(uint8_t index) const {
   switch (index) {
     case ITEM_TEST_SIGNAL:  // always
     case ITEM_WAIT:         // requests to the Z80: they do not need the bus
@@ -240,7 +240,7 @@ bool SignalGenerator::_isMenuItemEnabled(uint8_t index) const {
 }
 
 // Taking and giving back the bus comes with a notice, each once per power-up.
-void SignalGenerator::_toggleTestSignal() {
+void SignalGeneratorMenu::_toggleTestSignal() {
   const bool taking = !AdvancedSignals.isTestSignalActive();
   AdvancedSignals.toggleTestSignal();
   refreshMenu();

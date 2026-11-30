@@ -6,7 +6,7 @@ expected (see the top-level `README.md`).
 
 ## Why these documents exist
 
-The harness today is a linear pipeline - `WelcomeConsole` -> `DiagnosticConsole` ->
+The harness today is a linear pipeline - `WelcomeConsole` -> `BusCheckConsole` ->
 `HardwareDetectionConsole` -> `MainMenu` - after which every test is reached by hand.
 That structure cannot express three things we want:
 
@@ -111,7 +111,7 @@ this matters far more than it first appears.
 
 **What exists.** Described screen by screen in
 [architecture/current-app.md](architecture/current-app.md) and, for its user, in
-[user-guide.md](user-guide.md). In short: bus verification (`DiagnosticConsole`), hardware
+[user-guide.md](user-guide.md). In short: bus verification (`BusCheckConsole`), hardware
 detection, 12 memory-test algorithms in 19 passes with failing-bit-to-IC mapping
 (`RAMTestSuiteConsole`, reused by DRAM and VRAM, on the algorithms of `RamTests.h`), ROM
 checksums, identification and dump, a full 64x16 video mirror, video test screens, a
@@ -145,7 +145,7 @@ both are compiled in every build, and offered, and linked into the image, only w
 | Feature | Where | State | What is missing |
 | --- | --- | --- | --- |
 | Cassette tests | `CassetteChecks.h`, `screens/cassette/CassetteTestSuiteConsole` | Eleven steps over the relay, the output levels and the input flip-flop; nine are judged | A run on a known-good machine: the voltage limits and the input stimulus are unconfirmed ([`../TODO.md`](../TODO.md)) |
-| Crosstalk check | `Crosstalk.h`, run by `DiagnosticConsole` | Pulls one line LOW at a time and reports lines that follow, as inconclusive | A run on a known-good machine and on one with a known bridge, before a pair may count as a fault |
+| Crosstalk check | `Crosstalk.h`, run by `BusCheckConsole` | Pulls one line LOW at a time and reports lines that follow, as inconclusive | A run on a known-good machine and on one with a known bridge, before a pair may count as a fault |
 
 ### Sources outside this repository
 

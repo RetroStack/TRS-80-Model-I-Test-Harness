@@ -137,7 +137,7 @@ Timer 2's registers written only in `setup()`); on the simulated bench the rule
 default, undoing the value set in `setup()`.
 
 Two screens take the pins away from the library with `Model1.end()` and have to hand them
-back: the bus diagnostic (`DiagnosticConsole::close()`) and the signal generator
+back: the bus diagnostic (`BusCheckConsole::close()`) and the signal generator
 (`AdvancedSignalController::end()`). Both do it through `exitLowLevelMode()` in
 `BusScope.h`, which deliberately calls `Model1.begin()` rather than `begin(2)`.
 
@@ -167,7 +167,7 @@ refresh, and three paths do exactly that or switch refresh off on purpose:
 
 | Path | How it holds the bus | For how long |
 | --- | --- | --- |
-| `DiagnosticConsole` | `open()` calls `Model1.end()`; `_executeOnce()` asserts `TEST*` raw | The data, address and control-line checks, a few seconds. The bus is released before the reset-button wait and the results. **Runs at every boot.** |
+| `BusCheckConsole` | `open()` calls `Model1.end()`; `_executeOnce()` asserts `TEST*` raw | The data, address and control-line checks, a few seconds. The bus is released before the reset-button wait and the results. **Runs at every boot.** |
 | `AdvancedSignalController` | `begin()` calls `Model1.end()`; `setTestSignalActive()` asserts `TEST*` raw | As long as the operator leaves the test signal on |
 | `CassetteSongPlayerMenu` | Library call, then refresh disarmed deliberately so the ISR does not disturb note timing | One whole song, up to about three minutes |
 | `testPinGoesLow()` in `BusScope.h` | Drives `TEST*` LOW and reads it back before every takeover, nothing else driven (1.3.0) | A few microseconds |
@@ -378,7 +378,7 @@ source compiled after it. Two consequences:
 
 - **File-scope names must be unique across all screens.** An anonymous namespace does not
   help: in one translation unit all anonymous namespaces are the same namespace. Give a
-  file-local name a prefix that says whose it is (`TERM_COLS`, `KEY_POLL_MS`,
+  file-local name a prefix that says whose it is (`MIRROR_COLS`, `KEY_POLL_MS`,
   `SIGGEN_CONFIRM_WINDOW_MS`).
 - **No constant is a macro.** A `#define` in one screen stays defined for every screen after
   it and rewrites their text without a word; use `constexpr`. A macro that cannot be a

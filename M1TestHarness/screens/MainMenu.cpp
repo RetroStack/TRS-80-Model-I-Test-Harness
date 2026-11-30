@@ -6,7 +6,7 @@
 #include "../ScreenFactory.h"
 #include "../Texts.h"
 #include "../globals.h"
-#include "./DiagnosticConsole.h"
+#include "./BusCheckConsole.h"
 #include "./HardwareDetectionConsole.h"
 #include "./about/AboutConsole.h"
 #include "./advanced/AdvancedMenu.h"
@@ -62,8 +62,8 @@ Screen* MainMenu::_getSelectedMenuItemScreen(int index) {
     case ITEM_TARGET:  // what is on the cable, asked again
       return makeScreen<TargetConsole>(true);
 
-    case ITEM_BUS_DIAGNOSTIC:  // the boot check, run again on request
-      return makeScreen<DiagnosticConsole>(true);
+    case ITEM_BUS_CHECK:  // the boot check, run again on request
+      return makeScreen<BusCheckConsole>(true);
 
     case ITEM_HARDWARE_DETECTION:
       if (!_heldLineGate.allows(*this, index, false)) {
@@ -127,7 +127,7 @@ const __FlashStringHelper* MainMenu::_getMenuItemConfigValueF(uint8_t index) {
           TARGET_ROW_NAMES[kind < (uint8_t)Target::Kind::COUNT ? kind : 0];
     }
     // What the test behind a row said when it last ran.
-    case ITEM_BUS_DIAGNOSTIC:
+    case ITEM_BUS_CHECK:
       return Globals.getLastOutcomeMark(TestArea::BUS_CHECK);
     case ITEM_HARDWARE_DETECTION:
       return Globals.getLastOutcomeMark(TestArea::DETECTION);

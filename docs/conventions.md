@@ -107,7 +107,7 @@ it overwrites) and how it is left.
 
 | Where | What |
 | --- | --- |
-| `M1TestHarness/screens/` | The boot chain - `WelcomeConsole`, `DiagnosticConsole`, `HardwareDetectionConsole` - and `MainMenu`. Two of the boot screens are main-menu entries as well. |
+| `M1TestHarness/screens/` | The boot chain - `WelcomeConsole`, `BusCheckConsole`, `HardwareDetectionConsole` - and `MainMenu`. Two of the boot screens are main-menu entries as well. |
 | `screens/<entry>/` | One folder for each other entry of the main menu: `about`, `advanced`, `board`, `cassette`, `diagnosis`, `dram`, `expansion` (Exp Interface), `help`, `keyboard`, `rom`, `shield`, `target`, `video`. It holds the entry's menu, the screens reached from it, and a module that only they use (the signal controller, the song data). |
 | `screens/common/` | A class that the screens of several folders use or derive from: `RAMTestSuiteConsole`, `RamSingleTestMenu`, `MemoryViewerConsole`. |
 | `M1TestHarness/` | Everything that is not a screen. Most of it is headers without an Arduino dependency, which the host tests compile. |

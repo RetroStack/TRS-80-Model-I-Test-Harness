@@ -27,7 +27,7 @@ class MainMenu : public MenuScreen {
   enum Item : int8_t {
     ITEM_BOARD_REVISION,
     ITEM_TARGET,
-    ITEM_BUS_DIAGNOSTIC,
+    ITEM_BUS_CHECK,
     ITEM_HARDWARE_DETECTION,
     ITEM_DIAGNOSIS,
     ITEM_DRAM,

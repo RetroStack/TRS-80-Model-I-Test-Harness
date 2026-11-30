@@ -137,7 +137,7 @@ execute it.
 
 ## D. Signal and timing integrity
 
-Distinct from the existing `SignalOscilloscope` and `SignalGenerator`, which are manual
+Distinct from the existing `SignalOscilloscope` and `SignalGeneratorMenu`, which are manual
 inspection tools. These are automated and produce a verdict.
 
 | Test | Fault caught | Prereq | Roles | Effort |

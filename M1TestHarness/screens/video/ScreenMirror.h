@@ -1,11 +1,11 @@
 /*
- * M1Terminal.h - a mirror of the TRS-80 Model I's screen
+ * ScreenMirror.h - a mirror of the TRS-80 Model I's screen
  * Authors: Marcel Erz (RetroStack)
  * Released under the MIT License.
  */
 
-#ifndef M1_TERMINAL_H
-#define M1_TERMINAL_H
+#ifndef SCREEN_MIRROR_H
+#define SCREEN_MIRROR_H
 
 #include <Adafruit_GFX.h>
 #include <Arduino.h>
@@ -46,9 +46,9 @@
 //
 // The two copies are 2 KB of the screen object, which exists only while the
 // screen is open.
-class M1Terminal : public ContentScreen {
+class ScreenMirror : public ContentScreen {
  public:
-  M1Terminal();
+  ScreenMirror();
 
   // Loads video RAM when a load is due, then draws one character. A buffered
   // display is updated once per sweep.
@@ -170,4 +170,4 @@ class M1Terminal : public ContentScreen {
                         int16_t terminalX, int16_t terminalY, uint16_t y);
 };
 
-#endif  // M1_TERMINAL_H
+#endif  // SCREEN_MIRROR_H

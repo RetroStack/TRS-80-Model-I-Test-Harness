@@ -46,7 +46,7 @@ void test_an_inconclusive_result_is_never_reported_as_a_pass() {
 
 void test_the_bus_diagnostic_cases() {
   // data, address, control, the release of TEST*, reset button - as
-  // DiagnosticConsole combines them.
+  // BusCheckConsole combines them.
   struct Case {
     TestOutcome data, address, control, release, reset, overall;
   };

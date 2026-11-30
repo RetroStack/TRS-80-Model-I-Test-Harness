@@ -20,7 +20,7 @@
 #include "../../TargetMemory.h"
 #include "../../Texts.h"
 #include "../../globals.h"
-#include "../DiagnosticConsole.h"
+#include "../BusCheckConsole.h"
 #include "../MainMenu.h"
 
 namespace {
@@ -240,7 +240,7 @@ Screen* TargetConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t of
     if (_launchedFromMenu || _choice == Target::Kind::PASS_THROUGH) {
       next = makeScreen<MainMenu>();
     } else {
-      next = makeScreen<DiagnosticConsole>();
+      next = makeScreen<BusCheckConsole>();
     }
     if (next != nullptr) {
       // A target that changes says so in a Config line; one that does not,

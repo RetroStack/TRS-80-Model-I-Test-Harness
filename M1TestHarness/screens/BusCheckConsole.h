@@ -1,5 +1,5 @@
-#ifndef DIAGNOSTIC_CONSOLE_H
-#define DIAGNOSTIC_CONSOLE_H
+#ifndef BUS_CHECK_CONSOLE_H
+#define BUS_CHECK_CONSOLE_H
 
 #include <ConsoleScreen.h>
 
@@ -26,13 +26,13 @@
 // button leads back to it. When TEST* could not be asserted, or was not
 // released, the bus is not usable: the way on is the main menu, and nothing
 // moves on by itself.
-class DiagnosticConsole : public ConsoleScreen {
+class BusCheckConsole : public ConsoleScreen {
  public:
   PAGE_WAIT_CUE
 
   // launchedFromMenu: run on request from the main menu instead of as part of
   // the boot chain. Such a run does not auto-forward and returns to the menu.
-  explicit DiagnosticConsole(bool launchedFromMenu = false);
+  explicit BusCheckConsole(bool launchedFromMenu = false);
   bool open() override;
   void close() override;
   void loop() override;
@@ -95,4 +95,4 @@ class DiagnosticConsole : public ConsoleScreen {
   bool _modelRunning;
 };
 
-#endif  // DIAGNOSTIC_CONSOLE_H
+#endif  // BUS_CHECK_CONSOLE_H

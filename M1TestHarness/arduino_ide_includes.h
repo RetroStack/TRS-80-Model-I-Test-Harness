@@ -13,7 +13,7 @@
 #ifdef ARDUINO_IDE_COMPILATION
 
 // The boot chain and the main menu
-#include "./screens/DiagnosticConsole.cpp"
+#include "./screens/BusCheckConsole.cpp"
 #include "./screens/HardwareDetectionConsole.cpp"
 #include "./screens/MainMenu.cpp"
 #include "./screens/WelcomeConsole.cpp"
@@ -24,7 +24,7 @@
 // Advanced
 #include "./screens/advanced/AdvancedMenu.cpp"
 #include "./screens/advanced/AdvancedSignalController.cpp"
-#include "./screens/advanced/SignalGenerator.cpp"
+#include "./screens/advanced/SignalGeneratorMenu.cpp"
 #include "./screens/advanced/SignalOscilloscope.cpp"
 
 // Board Rev
@@ -71,7 +71,7 @@
 #include "./screens/target/TargetConsole.cpp"
 
 // Video
-#include "./screens/video/M1Terminal.cpp"
+#include "./screens/video/ScreenMirror.cpp"
 #include "./screens/video/VRAMTestSuiteConsole.cpp"
 #include "./screens/video/VideoMenu.cpp"
 #include "./screens/video/VideoTestScreensMenu.cpp"

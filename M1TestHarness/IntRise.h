@@ -7,7 +7,7 @@
 // (EiChecks::checkClock). Alone on the cable only the Mega's pull-up, 20 to
 // 50 kOhm, raises the line: against the bus and the cable a time constant of
 // some 15 microseconds, the figure the bus check works with
-// (DiagnosticConsole.cpp). Read sooner, a line that has been let go still
+// (BusCheckConsole.cpp). Read sooner, a line that has been let go still
 // reads LOW. An estimate from the project's own figures, not a measurement
 // (TODO.md, "To check on real hardware").
 //

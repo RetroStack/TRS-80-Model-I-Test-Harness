@@ -292,7 +292,7 @@ guarded_calls="$(
     M1TestHarness/M1TestHarness.ino
   guarded 'analogWrite[[:space:]]*\('
   guarded 'setLEDColor[[:space:]]*\([^,()]*,[^,()]*,'
-  guarded 'writeTEST[[:space:]]*\([[:space:]]*LOW' M1TestHarness/screens/DiagnosticConsole.cpp \
+  guarded 'writeTEST[[:space:]]*\([[:space:]]*LOW' M1TestHarness/screens/BusCheckConsole.cpp \
     M1TestHarness/screens/advanced/AdvancedSignalController.cpp M1TestHarness/BusScope.h
   guarded 'deactivateMemoryRefresh[[:space:]]*\(' \
     M1TestHarness/screens/cassette/CassetteSongPlayerMenu.cpp

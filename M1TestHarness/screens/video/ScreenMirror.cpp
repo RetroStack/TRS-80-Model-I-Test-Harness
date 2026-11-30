@@ -1,10 +1,10 @@
 /*
- * M1Terminal.cpp - a mirror of the TRS-80 Model I's screen
+ * ScreenMirror.cpp - a mirror of the TRS-80 Model I's screen
  * Authors: Marcel Erz (RetroStack)
  * Released under the MIT License.
  */
 
-#include "./M1Terminal.h"
+#include "./ScreenMirror.h"
 
 #include <M1Shield.h>
 #include <Model1.h>
@@ -26,10 +26,10 @@
 
 constexpr uint16_t NO_DATA_COLOR_BG = 0x001F;
 constexpr uint16_t NO_DATA_COLOR_FG = 0xFFE0;
-constexpr uint16_t TERMINAL_COLOR_BG = 0x0000;
-constexpr uint16_t TERMINAL_COLOR_FG = 0xFFFF;
+constexpr uint16_t MIRROR_COLOR_BG = 0x0000;
+constexpr uint16_t MIRROR_COLOR_FG = 0xFFFF;
 
-constexpr uint16_t TERMINAL_PADDING = 3;
+constexpr uint16_t MIRROR_PADDING = 3;
 
 // The track of the bars that show where the view is; the bar itself has the
 // colour of the characters. Dark gray: on a monochrome panel only the bar
@@ -40,12 +40,12 @@ constexpr uint16_t MIRROR_BAR_TRACK = 0x4208;
 // Character Display Constants
 // ============================================================================
 
-constexpr uint8_t TERM_CHAR_FULL_HEIGHT = MirrorView::CELL_HEIGHT_PX;  // a cell, with spacing
-constexpr uint8_t TERM_CHAR_HEIGHT = 8;                                // the shape in it (px)
-constexpr uint8_t TERM_CHAR_WIDTH = MirrorView::CELL_WIDTH_PX;
-constexpr uint8_t TERM_CHAR_START_BIT = 2;  // bit shift applied when rendering character pixels
-constexpr uint8_t TERM_CHAR_COUNT = 128;    // characters in each font set
-constexpr uint8_t TERM_CHAR_FONTS = 2;      // font sets
+constexpr uint8_t MIRROR_CHAR_FULL_HEIGHT = MirrorView::CELL_HEIGHT_PX;  // a cell, with spacing
+constexpr uint8_t MIRROR_CHAR_HEIGHT = 8;                                // the shape in it (px)
+constexpr uint8_t MIRROR_CHAR_WIDTH = MirrorView::CELL_WIDTH_PX;
+constexpr uint8_t MIRROR_CHAR_START_BIT = 2;  // bit shift applied when rendering character pixels
+constexpr uint8_t MIRROR_CHAR_COUNT = 128;    // characters in each font set
+constexpr uint8_t MIRROR_CHAR_FONTS = 2;      // font sets
 
 // ============================================================================
 // TRS-80 Character Font Data
@@ -61,7 +61,7 @@ constexpr uint8_t TERM_CHAR_FONTS = 2;      // font sets
 //
 // Which character generator ROM each font was taken from is not recorded.
 static const unsigned char PROGMEM
-    TERM_CHARACTERS[TERM_CHAR_FONTS][TERM_CHAR_COUNT][TERM_CHAR_HEIGHT] = {
+    MIRROR_CHARACTERS[MIRROR_CHAR_FONTS][MIRROR_CHAR_COUNT][MIRROR_CHAR_HEIGHT] = {
         {{14, 17, 1, 13, 21, 21, 14, 0},  {4, 10, 17, 17, 31, 17, 17, 0},
          {30, 9, 9, 14, 9, 9, 30, 0},     {14, 17, 16, 16, 16, 17, 14, 0},
          {30, 9, 9, 9, 9, 9, 30, 0},      {31, 16, 16, 28, 16, 16, 31, 0},
@@ -197,15 +197,16 @@ static const unsigned char PROGMEM
 // TRS-80 Graphics Character Constants
 // ============================================================================
 
-constexpr uint8_t TERM_GRAPHICS_HEIGHT = 3;         // scanlines in a graphics character pattern
-constexpr uint8_t TERM_GRAPHICS_HEIGHT_REPEAT = 4;  // each scanline is repeated to fill the height
-constexpr uint8_t TERM_GRAPHICS_START_BIT = 2;      // bit shift applied when rendering graphics
-constexpr uint8_t TERM_COLS = MirrorView::COLUMNS;  // the Model I's screen, in characters
-constexpr uint8_t TERM_ROWS = MirrorView::ROWS;
+constexpr uint8_t MIRROR_GRAPHICS_HEIGHT = 3;  // scanlines in a graphics character pattern
+constexpr uint8_t MIRROR_GRAPHICS_HEIGHT_REPEAT =
+    4;                                            // each scanline is repeated to fill the height
+constexpr uint8_t MIRROR_GRAPHICS_START_BIT = 2;  // bit shift applied when rendering graphics
+constexpr uint8_t MIRROR_COLS = MirrorView::COLUMNS;  // the Model I's screen, in characters
+constexpr uint8_t MIRROR_ROWS = MirrorView::ROWS;
 
 // Minimum time between two loads of the Model I's video memory. Each load is
 // a bus takeover.
-constexpr uint16_t TERM_RELOAD_INTERVAL_MS = 500;
+constexpr uint16_t MIRROR_RELOAD_INTERVAL_MS = 500;
 
 // ============================================================================
 // TRS-80 Graphics Character Data
@@ -218,7 +219,7 @@ constexpr uint16_t TERM_RELOAD_INTERVAL_MS = 500;
 //
 // One byte per row of blocks: bits 5-3 are the three pixels of the left
 // block, bits 2-0 those of the right. Each row is drawn four pixels high.
-static const unsigned char PROGMEM TERM_GRAPHICS[][TERM_GRAPHICS_HEIGHT] = {
+static const unsigned char PROGMEM MIRROR_GRAPHICS[][MIRROR_GRAPHICS_HEIGHT] = {
     {0, 0, 0},   {56, 0, 0},   {7, 0, 0},   {63, 0, 0},
 
     {0, 56, 0},  {56, 56, 0},  {7, 56, 0},  {63, 56, 0},
@@ -253,10 +254,10 @@ static const unsigned char PROGMEM TERM_GRAPHICS[][TERM_GRAPHICS_HEIGHT] = {
 };
 
 // ============================================================================
-// M1TerminalScreen Implementation
+// ScreenMirror Implementation
 // ============================================================================
 
-M1Terminal::M1Terminal() : ContentScreen() {
+ScreenMirror::ScreenMirror() : ContentScreen() {
   // Initialize rendering state
   _currentUpdateIndex = 0;      // Start at first character position
   _xCoordinate = 0;             // Cursor at column 0
@@ -274,7 +275,7 @@ M1Terminal::M1Terminal() : ContentScreen() {
   _model1Loaded = false;  // Model1 content not yet loaded
   _busRefused = false;
   // One interval in the past, so that the first load is not delayed.
-  _model1VideoLoadTime = millis() - TERM_RELOAD_INTERVAL_MS;
+  _model1VideoLoadTime = millis() - MIRROR_RELOAD_INTERVAL_MS;
   _redrawIndex = NO_REDRAW;
   _unflushed = false;
 
@@ -295,9 +296,9 @@ M1Terminal::M1Terminal() : ContentScreen() {
   _setFooter();
 }
 
-bool M1Terminal::_showsAll() const {
-  return MirrorView::showsAll((uint16_t)(_getContentWidth() - 2 * TERMINAL_PADDING),
-                              (uint16_t)(_getContentHeight() - 2 * TERMINAL_PADDING));
+bool ScreenMirror::_showsAll() const {
+  return MirrorView::showsAll((uint16_t)(_getContentWidth() - 2 * MIRROR_PADDING),
+                              (uint16_t)(_getContentHeight() - 2 * MIRROR_PADDING));
 }
 
 // The footer says what the buttons do in this layout, at this place.
@@ -309,7 +310,7 @@ bool M1Terminal::_showsAll() const {
 // hint names the one that does so now, and goes when neither does.
 //
 // SELECT holds the picture, or follows the Model I again.
-void M1Terminal::_setFooter() {
+void ScreenMirror::_setFooter() {
   const __FlashStringHelper* hints[4];
   uint8_t count = 0;
   hints[count++] = Hint::back();
@@ -328,7 +329,7 @@ void M1Terminal::_setFooter() {
   _shownFooter = _footerNow();
 }
 
-uint8_t M1Terminal::_footerNow() const {
+uint8_t ScreenMirror::_footerNow() const {
   return (uint8_t)((_held ? 1 : 0) | (_horizontalScrollOffset == 0 ? 2 : 0) |
                    (_verticalScrollOffset == 0 ? 4 : 0));
 }
@@ -336,27 +337,27 @@ uint8_t M1Terminal::_footerNow() const {
 // Below the characters and right of them, in the padding: a track that
 // stands for the 64 columns or the 16 rows, and on it a bar for the ones
 // that are shown. Where all are shown there is no bar.
-void M1Terminal::_drawBars() {
+void ScreenMirror::_drawBars() {
   if (!isActive() || _contentWidth == 0) {
     return;
   }
   Adafruit_GFX& gfx = M1Shield.getGFX();
   const uint16_t trackColor = M1Shield.convertColor(MIRROR_BAR_TRACK);
-  const uint16_t barColor = M1Shield.convertColor(TERMINAL_COLOR_FG);
+  const uint16_t barColor = M1Shield.convertColor(MIRROR_COLOR_FG);
 
   const uint8_t columns = MirrorView::visibleColumns(_contentWidth);
-  if (columns < TERM_COLS) {
+  if (columns < MIRROR_COLS) {
     const MirrorView::Bar bar =
-        MirrorView::bar(_contentWidth, TERM_COLS, columns, _horizontalScrollOffset);
+        MirrorView::bar(_contentWidth, MIRROR_COLS, columns, _horizontalScrollOffset);
     const int16_t y = (int16_t)(_contentTop + _contentHeight + 1);
     gfx.fillRect(_contentLeft, y, _contentWidth, 2, trackColor);
     gfx.fillRect(_contentLeft + bar.start, y, bar.length, 2, barColor);
   }
 
   const uint8_t rows = MirrorView::visibleRows(_contentHeight);
-  if (rows < TERM_ROWS) {
+  if (rows < MIRROR_ROWS) {
     const MirrorView::Bar bar =
-        MirrorView::bar(_contentHeight, TERM_ROWS, rows, _verticalScrollOffset);
+        MirrorView::bar(_contentHeight, MIRROR_ROWS, rows, _verticalScrollOffset);
     const int16_t x = (int16_t)(_contentLeft + _contentWidth + 1);
     gfx.fillRect(x, _contentTop, 2, _contentHeight, trackColor);
     gfx.fillRect(x, _contentTop + bar.start, 2, bar.length, barColor);
@@ -364,36 +365,37 @@ void M1Terminal::_drawBars() {
   _unflushed = true;
 }
 
-void M1Terminal::_toggleHold() {
+void ScreenMirror::_toggleHold() {
   _held = !_held;
   _titleStale = true;
   if (!_held) {
     // Live again: read at the top of the next sweep, not an interval later.
-    _model1VideoLoadTime = millis() - TERM_RELOAD_INTERVAL_MS;
+    _model1VideoLoadTime = millis() - MIRROR_RELOAD_INTERVAL_MS;
   }
   Globals.logger.infoF(_held ? F("Video: mirror held, the bus is left alone")
                              : F("Video: mirror live"));
 }
 
-uint8_t M1Terminal::_getPixelLine(uint8_t charIndex, uint8_t graphicIndex, uint8_t charY,
-                                  uint8_t graphicY) {
+uint8_t ScreenMirror::_getPixelLine(uint8_t charIndex, uint8_t graphicIndex, uint8_t charY,
+                                    uint8_t graphicY) {
   if (charIndex < 128) {
     // ASCII character: use font bitmap data
-    if (charY < TERM_CHAR_HEIGHT) {
+    if (charY < MIRROR_CHAR_HEIGHT) {
       // Read character scanline from PROGMEM and apply bit shift
-      return pgm_read_byte(&(TERM_CHARACTERS[_fontIndex][charIndex][charY])) << TERM_CHAR_START_BIT;
+      return pgm_read_byte(&(MIRROR_CHARACTERS[_fontIndex][charIndex][charY]))
+             << MIRROR_CHAR_START_BIT;
     } else {
       // Beyond character height: return blank scanline
       return 0;
     }
   } else {
     // Graphics character: use graphics pattern data
-    return pgm_read_byte(&(TERM_GRAPHICS[graphicIndex][graphicY])) << TERM_GRAPHICS_START_BIT;
+    return pgm_read_byte(&(MIRROR_GRAPHICS[graphicIndex][graphicY])) << MIRROR_GRAPHICS_START_BIT;
   }
 }
 
-void M1Terminal::_updateXY(int16_t terminalX, int16_t terminalY, uint8_t currentCharIndex,
-                           uint8_t previousCharIndex) {
+void ScreenMirror::_updateXY(int16_t terminalX, int16_t terminalY, uint8_t currentCharIndex,
+                             uint8_t previousCharIndex) {
   // Get display reference and begin batch update
   Adafruit_GFX& gfx = M1Shield.getGFX();
   gfx.startWrite();
@@ -404,8 +406,8 @@ void M1Terminal::_updateXY(int16_t terminalX, int16_t terminalY, uint8_t current
 
   // Render all scanlines for this character position
   // Graphics: 3 base lines x 4 repetitions = 12 total lines
-  for (int16_t graphicY = 0, charY = 0; graphicY < TERM_GRAPHICS_HEIGHT; graphicY++) {
-    for (int16_t i = 0; i < TERM_GRAPHICS_HEIGHT_REPEAT; i++, charY++) {
+  for (int16_t graphicY = 0, charY = 0; graphicY < MIRROR_GRAPHICS_HEIGHT; graphicY++) {
+    for (int16_t i = 0; i < MIRROR_GRAPHICS_HEIGHT_REPEAT; i++, charY++) {
       // Extract pixel patterns for current and previous characters
       uint8_t currentPixelLine =
           _getPixelLine(currentCharIndex, currentGraphicIndex, charY, graphicY);
@@ -425,15 +427,15 @@ void M1Terminal::_updateXY(int16_t terminalX, int16_t terminalY, uint8_t current
   gfx.endWrite();
 }
 
-void M1Terminal::_updatePixelLine(Adafruit_GFX& gfx, uint8_t currentPixelLine,
-                                  uint8_t previousPixelLine, int16_t terminalX, int16_t terminalY,
-                                  uint16_t y) {
+void ScreenMirror::_updatePixelLine(Adafruit_GFX& gfx, uint8_t currentPixelLine,
+                                    uint8_t previousPixelLine, int16_t terminalX, int16_t terminalY,
+                                    uint16_t y) {
   // Calculate absolute screen coordinates
   int16_t xCoord = _contentLeft + terminalX;
   int16_t yCoord = _contentTop + terminalY + y;
 
-  uint16_t fgColor = M1Shield.convertColor(TERMINAL_COLOR_FG);
-  uint16_t bgColor = M1Shield.convertColor(TERMINAL_COLOR_BG);
+  uint16_t fgColor = M1Shield.convertColor(MIRROR_COLOR_FG);
+  uint16_t bgColor = M1Shield.convertColor(MIRROR_COLOR_BG);
 
   // Vertical bounds are the same for every pixel in this scanline, so test
   // once rather than six times. Note `<`, not `<=`: for a content area of
@@ -447,7 +449,7 @@ void M1Terminal::_updatePixelLine(Adafruit_GFX& gfx, uint8_t currentPixelLine,
   const int16_t scale = _wide ? 2 : 1;
 
   // Process all 6 pixels in this scanline
-  for (int16_t x = 0; x < TERM_CHAR_WIDTH; x++) {
+  for (int16_t x = 0; x < MIRROR_CHAR_WIDTH; x++) {
     // Extract current and previous pixel states (MSB = leftmost)
     bool hasPixel = (currentPixelLine & 0x80);
     bool wasPixel = (previousPixelLine & 0x80);
@@ -473,7 +475,7 @@ void M1Terminal::_updatePixelLine(Adafruit_GFX& gfx, uint8_t currentPixelLine,
   }
 }
 
-bool M1Terminal::_updateNext() {
+bool ScreenMirror::_updateNext() {
   if (!isActive())
     return false;
 
@@ -484,9 +486,9 @@ bool M1Terminal::_updateNext() {
       _bufferedVidMem[_currentUpdateIndex] != _writtenVidMem[_currentUpdateIndex]) {
     // Convert character grid coordinates to pixel coordinates
     int16_t terminalX =
-        (_xCoordinate - _horizontalScrollOffset) * TERM_CHAR_WIDTH;  // Apply horizontal scroll
+        (_xCoordinate - _horizontalScrollOffset) * MIRROR_CHAR_WIDTH;  // Apply horizontal scroll
     int16_t terminalY =
-        (_yCoordinate - _verticalScrollOffset) * TERM_CHAR_FULL_HEIGHT;  // Apply vertical scroll
+        (_yCoordinate - _verticalScrollOffset) * MIRROR_CHAR_FULL_HEIGHT;  // Apply vertical scroll
 
     // Only render if character is within the visible viewport, and one of
     // those the Model I shows: with 32 to the line, the even columns. Such a
@@ -494,7 +496,7 @@ bool M1Terminal::_updateNext() {
     // is the same in both modes.
     if (MirrorView::isShown(_xCoordinate, _wide) &&
         terminalX >= -(int16_t)MirrorView::cellWidth(_wide) && terminalX < (int16_t)_contentWidth &&
-        terminalY >= -TERM_CHAR_FULL_HEIGHT && terminalY < (int16_t)_contentHeight) {
+        terminalY >= -MIRROR_CHAR_FULL_HEIGHT && terminalY < (int16_t)_contentHeight) {
       _updateXY(terminalX, terminalY, _bufferedVidMem[_currentUpdateIndex],
                 _writtenVidMem[_currentUpdateIndex]);
       drawn = true;
@@ -509,13 +511,13 @@ bool M1Terminal::_updateNext() {
 
   // Handle end-of-row wraparound
   _xCoordinate++;
-  if (_xCoordinate >= TERM_COLS) {
+  if (_xCoordinate >= MIRROR_COLS) {
     _xCoordinate = 0;  // Reset to left column
     _yCoordinate++;    // Move to next row
   }
 
   // Handle end-of-screen wraparound
-  if (_yCoordinate >= TERM_ROWS) {
+  if (_yCoordinate >= MIRROR_ROWS) {
     _yCoordinate = 0;         // Reset to top row
     _currentUpdateIndex = 0;  // Reset to first character
   }
@@ -528,11 +530,11 @@ bool M1Terminal::_updateNext() {
 }
 
 // Every pixel is written from here until the sweep is back at this position.
-void M1Terminal::_redraw() {
+void ScreenMirror::_redraw() {
   _redrawIndex = _currentUpdateIndex;
 }
 
-void M1Terminal::_scrollHorizontal(bool right) {
+void ScreenMirror::_scrollHorizontal(bool right) {
   const uint8_t visible = MirrorView::visibleColumns(_contentWidth);
   const uint8_t step = MirrorView::columnStep(visible);
   _horizontalScrollOffset = right ? MirrorView::stepForward(_horizontalScrollOffset, step,
@@ -542,7 +544,7 @@ void M1Terminal::_scrollHorizontal(bool right) {
   _drawBars();
 }
 
-void M1Terminal::_scrollVertical(bool down) {
+void ScreenMirror::_scrollVertical(bool down) {
   const uint8_t visible = MirrorView::visibleRows(_contentHeight);
   const uint8_t step = MirrorView::rowStep(visible);
   _verticalScrollOffset =
@@ -552,8 +554,8 @@ void M1Terminal::_scrollVertical(bool down) {
   _drawBars();
 }
 
-void M1Terminal::_nextFont() {
-  _fontIndex = (_fontIndex + 1) % TERM_CHAR_FONTS;
+void ScreenMirror::_nextFont() {
+  _fontIndex = (_fontIndex + 1) % MIRROR_CHAR_FONTS;
   _redraw();  // Schedule full redraw with new font
 }
 
@@ -561,7 +563,7 @@ void M1Terminal::_nextFont() {
 // purpose: the library's block read runs the same per-byte loop, but into a
 // buffer it allocates, which would be a 1 KB malloc, a copy and a free on
 // every load.
-void M1Terminal::_loadFromModel1() {
+void ScreenMirror::_loadFromModel1() {
   // Stamped on every attempt, so that a refused takeover is retried at the
   // reload interval and not on every pass of the loop.
   _model1VideoLoadTime = millis();
@@ -605,7 +607,7 @@ void M1Terminal::_loadFromModel1() {
   _model1Loaded = true;
 }
 
-void M1Terminal::loop() {
+void ScreenMirror::loop() {
   ContentScreen::loop();  // a notification times out there
 
   // Process incremental character rendering when terminal is active
@@ -627,20 +629,20 @@ void M1Terminal::loop() {
   }
 
   // Load at once when the screen opens, then at the top of a display sweep.
-  // Either way the last attempt has to be TERM_RELOAD_INTERVAL_MS old:
+  // Either way the last attempt has to be MIRROR_RELOAD_INTERVAL_MS old:
   // every load is a bus takeover, and the interval is what limits their rate.
   // While the picture is held, nothing is loaded.
   if (!_held && (!_model1Loaded || _currentUpdateIndex == 0) &&
-      Timing::elapsed(millis(), _model1VideoLoadTime, TERM_RELOAD_INTERVAL_MS)) {
+      Timing::elapsed(millis(), _model1VideoLoadTime, MIRROR_RELOAD_INTERVAL_MS)) {
     _loadFromModel1();
 
     // The first load is also when the content area is measured. The full
     // draw that follows clears it; the characters come with the next passes.
     if (_contentHeight == 0 || _contentWidth == 0) {
-      _contentLeft = _getContentLeft() + TERMINAL_PADDING;
-      _contentTop = _getContentTop() + TERMINAL_PADDING;
-      _contentWidth = _getContentWidth() - TERMINAL_PADDING - TERMINAL_PADDING;
-      _contentHeight = _getContentHeight() - TERMINAL_PADDING - TERMINAL_PADDING;
+      _contentLeft = _getContentLeft() + MIRROR_PADDING;
+      _contentTop = _getContentTop() + MIRROR_PADDING;
+      _contentWidth = _getContentWidth() - MIRROR_PADDING - MIRROR_PADDING;
+      _contentHeight = _getContentHeight() - MIRROR_PADDING - MIRROR_PADDING;
 
       refresh();
       return;
@@ -662,7 +664,7 @@ void M1Terminal::loop() {
   }
 }
 
-void M1Terminal::_drawContent() {
+void ScreenMirror::_drawContent() {
   if (!isActive())
     return;
 
@@ -674,7 +676,7 @@ void M1Terminal::_drawContent() {
   Adafruit_GFX& gfx = M1Shield.getGFX();
 
   gfx.fillRect(left, top, width, height,
-               M1Shield.convertColor(_model1Loaded ? TERMINAL_COLOR_BG : NO_DATA_COLOR_BG));
+               M1Shield.convertColor(_model1Loaded ? MIRROR_COLOR_BG : NO_DATA_COLOR_BG));
 
   if (_model1Loaded) {
     _redraw();  // loop() draws the characters
@@ -695,7 +697,7 @@ void M1Terminal::_drawContent() {
   gfx.setTextSize(1);
 }
 
-Screen* M1Terminal::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
+Screen* ScreenMirror::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
   // Only process input when terminal is active
   if (!isActive()) {
     return nullptr;
