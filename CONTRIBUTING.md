@@ -47,8 +47,15 @@ sh scripts/check.sh             # project rules: ASCII, line endings, registrati
 ## Releases
 
 The version is in `M1TestHarness/globals.cpp` and heads the top entry of `CHANGELOG.md`;
-`scripts/check.sh` fails when the two differ. Pushing the tag `v<version>` builds the
-firmware for every display option and attaches the `.hex` files to a GitHub release.
+`scripts/check.sh` fails when the two differ. Pushing the tag `v<version>` - on `main` - runs
+the build workflow, builds the firmware for every display option, runs the bench on the ST7796
+image and publishes a GitHub release: the `.hex` files, `SHA256SUMS`, the notices, a source
+archive and the provenance of each file (`gh attestation verify <file> --repo <owner>/<repo>`).
+Publishing waits for the `release` environment, whose protection rules are set in the
+repository's settings.
+
+Before the first tag, run the release workflow by hand (Actions, Release, Run workflow): a dry
+run does everything but publish and keeps the files as the artefact `release-files`.
 
 ## Licence
 

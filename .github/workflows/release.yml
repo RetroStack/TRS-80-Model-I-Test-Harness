@@ -1,16 +1,23 @@
 name: Release
 
 # Pushing a tag "v<version>" builds the firmware for every display option and
-# publishes a GitHub release with one .hex file per display.
+# publishes a GitHub release with one .hex file per display, SHA256SUMS, the
+# provenance of the files, the notices and a source archive.
 #
 # The tag has to be the version the firmware states (M1TestHarness/globals.cpp)
 # and the top entry of CHANGELOG.md; scripts/version.sh checks that first, and
-# nothing is built or published when they differ. The release notes are that
-# changelog entry.
+# nothing is built or published when they differ. The tag has to be on main.
+# The release notes are that changelog entry, with its links made absolute.
 #
 # Nothing is published unless the whole build workflow passes on the tag first
 # (the project rules, both build paths, the host tests, the bench), and the
 # ST7796 image this workflow builds has run the bench's short set itself.
+#
+# Run by hand (workflow_dispatch), it is a dry run: everything but publishing,
+# and the files are kept as the artefact "release-files".
+#
+# Two jobs. The one that builds may only read; the one that publishes gets
+# write access, and nothing else of the build runs where that token is.
 #
 # Pinned like the build workflow: actions by commit SHA, tools and libraries by
 # exact version, the TRS-80 Model I library by commit (scripts/check.sh keeps
@@ -19,9 +26,10 @@ on:
   push:
     tags:
       - "v[0-9]+.[0-9]+.[0-9]+"
+  workflow_dispatch:
 
-# Nothing here may write by default. The one job below that publishes asks for
-# what it needs.
+# Nothing here may write by default. The one job that publishes asks for what
+# it needs.
 permissions:
   contents: read
 
@@ -35,21 +43,35 @@ jobs:
     permissions:
       contents: read
 
-  release:
-    name: Build and publish
+  build:
+    name: Build the release files
     needs: checks
     runs-on: ubuntu-24.04
     permissions:
-      contents: write # to create the release and attach the files; nothing else
+      contents: read
     steps:
+      # The whole history, so that the tag can be checked against main.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       # GITHUB_REF_NAME is the tag. It reaches the scripts as a variable of
-      # the shell, never pasted into them.
-      - name: Check the tag against the firmware version
-        run: sh scripts/version.sh "$GITHUB_REF_NAME"
+      # the shell, never pasted into them. A dry run is named after the
+      # version, and its links point at the commit.
+      - name: Check the tag, and name the release
+        run: |
+          version="$(sh scripts/version.sh)"
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            sh scripts/version.sh "$GITHUB_REF_NAME"
+            git merge-base --is-ancestor "$GITHUB_SHA" origin/main ||
+              { echo "The tag $GITHUB_REF_NAME is not on main." >&2; exit 1; }
+            echo "TAG=$GITHUB_REF_NAME" >> "$GITHUB_ENV"
+            echo "LINK_REF=$GITHUB_REF_NAME" >> "$GITHUB_ENV"
+          else
+            echo "TAG=v${version}-dry-run" >> "$GITHUB_ENV"
+            echo "LINK_REF=$GITHUB_SHA" >> "$GITHUB_ENV"
+          fi
 
       - name: Check out the TRS-80 Model I library
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -87,13 +109,13 @@ jobs:
           for display in ST7796 ST7789_320x240 ST7789_240x240 ST7789_320x170 ST7735 \
                          ILI9341 HX8357 SSD1306 SH1106; do
             arduino-cli compile --fqbn arduino:avr:mega \
-              --build-property "compiler.cpp.extra_flags=-DHARNESS_DISPLAY=HARNESS_DISPLAY_${display} -DHARNESS_BUILD_ID=\"${GITHUB_REF_NAME}\" -DHARNESS_LIBRARY_ID=\"${M1_LIBRARY_REF:0:12}\"" \
+              --build-property "compiler.cpp.extra_flags=-DHARNESS_DISPLAY=HARNESS_DISPLAY_${display} -DHARNESS_BUILD_ID=\"${TAG}\" -DHARNESS_LIBRARY_ID=\"${M1_LIBRARY_REF:0:12}\"" \
               --libraries .ci-libraries --build-path "build/${display}" M1TestHarness
             HARNESS_DISPLAY="${display}" sh scripts/size_check.sh \
               "$(ls "$HOME"/.arduino15/packages/arduino/tools/avr-gcc/*/bin/avr-size | head -n 1)" \
               "build/${display}/M1TestHarness.ino.elf"
             cp "build/${display}/M1TestHarness.ino.hex" \
-              "release/M1TestHarness-${GITHUB_REF_NAME}-${display}.hex"
+              "release/M1TestHarness-${TAG}-${display}.hex"
           done
 
       # The image that is published for the default display, on the bench,
@@ -104,15 +126,41 @@ jobs:
           export AVR_INCLUDE
           FIRMWARE_HEX=build/ST7796/M1TestHarness.ino.hex sh sim/run.sh short
 
-      # The top entry of the changelog, and how to put a file on the board.
       - name: The licence texts that go with the images
-        run: >
-          cp "$(arduino-cli config get directories.user)/libraries/SD/LICENSE.txt"
-          release/GPL-3.0.txt
+        run: |
+          cp "$(arduino-cli config get directories.user)/libraries/SD/LICENSE.txt" release/GPL-3.0.txt
+          cp THIRD_PARTY_NOTICES.md release/
 
+      # GPL-3.0, section 6: the images go with their Corresponding Source - this
+      # repository at the tag, the TRS-80 Model I library at its commit, the
+      # libraries at the versions installed above, and the Arduino AVR core.
+      - name: The source archive
+        run: |
+          name="M1TestHarness-${TAG}-source"
+          mkdir -p "source/${name}"
+          git archive --format=tar --prefix="M1TestHarness/" HEAD | tar -x -C "source/${name}"
+          cp -R "$(arduino-cli config get directories.user)/libraries" "source/${name}/libraries"
+          cp -R .ci-libraries/TRS-80-Model-I-Arduino-Library "source/${name}/libraries/"
+          rm -rf "source/${name}/libraries/TRS-80-Model-I-Arduino-Library/.git"
+          cp -R "$HOME/.arduino15/packages/arduino/hardware/avr/1.8.7" \
+            "source/${name}/arduino-avr-core-1.8.7"
+          cat > "source/${name}/SOURCE.txt" <<SOURCE
+          The source of the images of ${TAG}: M1TestHarness/ is the firmware (MIT), libraries/
+          the libraries it was built with (SD under the GPL-3.0; the others as each says), and
+          arduino-avr-core-1.8.7/ the Arduino AVR core. Built with arduino-cli 1.4.1:
+          arduino-cli compile --fqbn arduino:avr:mega --libraries libraries M1TestHarness
+          (with -DHARNESS_DISPLAY=HARNESS_DISPLAY_<display>; see M1TestHarness/config.h).
+          SOURCE
+          tar -czf "release/${name}.tar.gz" -C source "${name}"
+
+      # The top entry of the changelog, its links made absolute - the notes
+      # are read on the release page, not in the repository - and how to put a
+      # file on the board.
       - name: Write the release notes
         run: |
-          awk '/^## /{entry++} entry==1' CHANGELOG.md > release/notes.md
+          base="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/blob/${LINK_REF}"
+          awk '/^## /{entry++} entry==1' CHANGELOG.md |
+            sed -E "s|\]\(([^):#]+)(#[^)]*)?\)|](${base}/\1\2)|g" > release/notes.md
           cat >> release/notes.md <<'NOTES'
 
           ## Installing
@@ -127,20 +175,64 @@ jobs:
           A file for another colour display shows no error: the screen stays white or
           garbled, and the serial log's `Boot: display` line names the display it is for.
 
+          `SHA256SUMS` has the checksum of every file: `sha256sum -c SHA256SUMS`. Each file's
+          provenance - built by this repository's release workflow, from this tag - can be
+          checked with `gh attestation verify <file> --repo <owner>/<repository>`.
+
           ## Licence
 
           The images link the SD library, which is under the GPL-3.0, and are distributed
           under its terms (GPL-3.0.txt). THIRD_PARTY_NOTICES.md lists every component and
-          its notice; the source is this repository at this tag with the libraries named
-          there.
+          its notice. The source archive has the source of the images: this repository at
+          this tag, the libraries at the versions they were built with, and the Arduino AVR
+          core.
           NOTES
+
+      - name: Checksums
+        working-directory: release
+        run: sha256sum -- *.hex *.tar.gz GPL-3.0.txt THIRD_PARTY_NOTICES.md > SHA256SUMS
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-files
+          path: release/
+          if-no-files-found: error
+
+  publish:
+    name: Publish
+    needs: build
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    # Protection rules on this environment (reviewers, which tags) are set in
+    # the repository's settings.
+    environment: release
+    permissions:
+      contents: write # to create the release and attach the files
+      id-token: write # with attestations: the provenance of the files
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-files
+          path: release
+
+      - name: Check the files against their checksums
+        working-directory: release
+        run: sha256sum -c SHA256SUMS
+
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            release/*.hex
+            release/*.tar.gz
 
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: >
-          gh release create "$GITHUB_REF_NAME" release/*.hex
-          THIRD_PARTY_NOTICES.md release/GPL-3.0.txt
+          gh release create "$GITHUB_REF_NAME" release/*.hex release/*.tar.gz
+          release/SHA256SUMS release/THIRD_PARTY_NOTICES.md release/GPL-3.0.txt
+          --repo "$GITHUB_REPOSITORY"
           --title "$GITHUB_REF_NAME"
           --notes-file release/notes.md
           --verify-tag
