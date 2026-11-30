@@ -41,16 +41,22 @@
 #include "./screens/common/RAMTestSuiteConsole.cpp"
 #include "./screens/common/RamSingleTestMenu.cpp"
 
-// DRAM
+// Diagnosis
 #include "./screens/diagnosis/DiagnosisConsole.cpp"
+
+// DRAM
 #include "./screens/dram/DRAMMenu.cpp"
 #include "./screens/dram/DRAMTestSuiteConsole.cpp"
+
+// Exp Interface
 #include "./screens/expansion/EiCheckConsole.cpp"
 #include "./screens/expansion/EiRamTestSuiteConsole.cpp"
 #include "./screens/expansion/ExpansionMenu.cpp"
 
-// Keyboard
+// Help
 #include "./screens/help/HelpConsole.cpp"
+
+// Keyboard
 #include "./screens/keyboard/KeyboardTester.cpp"
 
 // ROM
@@ -58,9 +64,13 @@
 #include "./screens/rom/ROMDumpConsole.cpp"
 #include "./screens/rom/ROMMenu.cpp"
 
-// Video
+// Shield Test
 #include "./screens/shield/ShieldTestConsole.cpp"
+
+// Target
 #include "./screens/target/TargetConsole.cpp"
+
+// Video
 #include "./screens/video/M1Terminal.cpp"
 #include "./screens/video/VRAMTestSuiteConsole.cpp"
 #include "./screens/video/VideoMenu.cpp"

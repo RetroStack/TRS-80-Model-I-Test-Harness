@@ -677,15 +677,23 @@ The chips are named as in the DRAM tests: bit 0 to 7 are `Z16` down to `Z9` at `
 ## The serial log
 
 115200 baud, 8 data bits, no parity. Each line starts with a level and the area it comes
-from:
+from. From the simulated bench, a Rev G with one DRAM output stuck low and DRAM Single's
+Checkerboard run on it:
 
 ```text
-[INFO] Boot: TRS-80 Model I Test Harness 1.1.0
-[INFO] Diag: Model I running (RAS* edges=1987 RD* edges=1204 in 4000 samples)
-[INFO] DRAM: START range=4000-7FFF tested=FF passes=19 board=Rev G
-[ERR ] DRAM: March C- errors=12 first=4A31 exp=FF bits=08
-[ERR ] DRAM: Main board bit 3 (Z19) errors=412
-[ERR ] DRAM: RESULT FAIL errors=412 first=4A31 exp=FF bits=08 failedPasses=17 ms=184220
+[INFO] Boot: TRS-80 Model I Test Harness 1.3.0
+[INFO] Target: RESULT proposed=Model I
+[INFO] Diag: START from=boot target=Model I board=Unknown
+[INFO] Ledger: bus check, 68 probes, 0 failed
+[WARN] Diag: RESULT INCONCLUSIVE inconclusive=1
+[INFO] Bus: ROM canary learnt (hardware detection), C5C5
+[WARN] Ledger: hardware detection, 28 probes, 1 failed: DRAM 4000 bit 3
+[WARN] Detect: RESULT INCONCLUSIVE board=Unknown lowerCase=No dramDetected=0KB dramSize=16KB assumed
+[INFO] DRAM: START range=4000-7FFF tested=FF passes=2 board=Unknown
+[ERR ] DRAM: Checkerboard normal errors=8192 first=4001 exp=AA bits=08
+[ERR ] DRAM: Checkerboard inverted errors=8192 first=4000 exp=AA bits=08
+[ERR ] DRAM: Main board bit 3 (Z19) errors=16384
+[ERR ] DRAM: RESULT FAIL errors=16384 first=4001 exp=AA bits=08 failedPasses=2 ms=6063
 ```
 
 - The first lines after power-on say what the firmware is. Include them in a report.
@@ -696,7 +704,9 @@ from:
 - A dump is the lines between `DUMP BEGIN` and `DUMP END`: an address and sixteen bytes
   each, without a level in front, so that a program can read them back.
 - The parts ledger is the lines between `Ledger: BEGIN` and `Ledger: END`: the Diagnosis
-  screen in words. The `Ledger: evidence` lines after `BEGIN` are what it is computed from.
+  screen in words - its suspects, `next` (the test that would decide most) and, where none
+  does, `then` (the suite the screen offers). The `Ledger: evidence` lines after `BEGIN` are
+  what it is computed from.
   With them a ledger that blames the wrong chip can be computed again on a PC
   (`scripts/diagnosis/replay.cpp`): keep them in a report.
 

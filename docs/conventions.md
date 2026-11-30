@@ -108,8 +108,8 @@ it overwrites) and how it is left.
 | Where | What |
 | --- | --- |
 | `M1TestHarness/screens/` | The boot chain - `WelcomeConsole`, `DiagnosticConsole`, `HardwareDetectionConsole` - and `MainMenu`. Two of the boot screens are main-menu entries as well. |
-| `screens/<entry>/` | One folder for each other entry of the main menu: `about`, `advanced`, `board`, `cassette`, `dram`, `keyboard`, `rom`, `video`. It holds the entry's menu, the screens reached from it, and a module that only they use (the signal controller, the song data). |
-| `screens/common/` | A class that the screens of several folders use or derive from: `RAMTestSuiteConsole`, `MemoryViewerConsole`. |
+| `screens/<entry>/` | One folder for each other entry of the main menu: `about`, `advanced`, `board`, `cassette`, `diagnosis`, `dram`, `expansion` (Exp Interface), `help`, `keyboard`, `rom`, `shield`, `target`, `video`. It holds the entry's menu, the screens reached from it, and a module that only they use (the signal controller, the song data). |
+| `screens/common/` | A class that the screens of several folders use or derive from: `RAMTestSuiteConsole`, `RamSingleTestMenu`, `MemoryViewerConsole`. |
 | `M1TestHarness/` | Everything that is not a screen. Most of it is headers without an Arduino dependency, which the host tests compile. |
 
 Every `.cpp` under `screens/` is listed in `arduino_ide_includes.h`, and a `.cpp` next to the
@@ -287,10 +287,14 @@ Every line starts with the area it comes from:
 | --- | --- |
 | `Boot` | Start-up: version, build, display, free RAM |
 | `Config` | A setting that changed |
-| `Bus` | Taking and releasing the Model I's bus |
+| `Target` | What is on the cable: the signs heard, the questions asked, what is proposed |
+| `Bus` | Taking and releasing the Model I's bus; the takeover canary |
 | `Diag` | The bus check |
 | `Detect` | Hardware detection |
+| `Ledger` | The parts ledger: what each test recorded, and the block that Diagnosis and the report write |
+| `Swap` | A swap of two chips: offered, entered, dropped |
 | `DRAM`, `VRAM` | The RAM tests and viewers |
+| `EI`, `EI RAM` | EI Check; the RAM tests and the viewer on the interface's memory. `EI RAM` is the one tag with a space |
 | `ROM` | ROM detection, viewer and dump |
 | `Video` | The video menu, the mirror, the test screens |
 | `Keyboard` | The keyboard test |
@@ -315,21 +319,48 @@ DRAM: RESULT FAIL errors=12 first=4A31 exp=FF bits=08 failedPasses=1 ms=184220
 so that `grep RESULT` over a captured log lists every verdict. A FAIL of a test that takes
 the bus says what the screen says, in the same words and from the same variable.
 
+Two runs are not tests in that sense, and are written otherwise:
+
+- Target ends with `Target: RESULT proposed=Model I`: what it proposes, which the operator
+  then takes or changes. It is the one `RESULT` without a verdict.
+- The keyboard test writes `Keyboard: START` and what it saw, and no `RESULT`: it shows
+  keys; it judges none.
+
 A setting is logged where it is stored, once, and only when it changes:
 
 ```text
 Config: DRAM size 16KB -> 48KB
 ```
 
-Three things are written on request, as text to attach to a support request:
+Four things are written on request, as text to attach to a support request. These are
+from the simulated bench (a Rev G with one DRAM output stuck, 1.3.0):
 
 ```text
 Report: BEGIN
-Report: firmware=1.1.0 build=7b64f20 library=1.4.0
+Report: firmware=1.3.0 build=8a3039a library=1.4.0
 Report: path=PlatformIO libraryId=a2b61edfebcc
-Report: target=Model I board=Rev G lowerCase=No dramSize=16KB dramDetected=16KB
-Report: busCheck=PASS detection=PASS dram=none vram=none rom=PASS
+Report: display=ST7796S 320x480 480x320 refresh=OCR2A:200 joystick=0 experimental=0 debug=0
+Report: target=Model I board=Unknown lowerCase=No dramSize=16KB assumed dramDetected=0KB
+Report: charGen=not written charMode=not written
+Report: busCheck=INCONCLUSIVE detection=INCONCLUSIVE dram=none vram=none rom=none eiCheck=none eiRam=none
+Report: freeRam=4412 minFree=3432 uptime=50s
+Ledger: BEGIN board=Unknown passed=95 failed=1 ran=no target=Model I
+...
+Ledger: END
 Report: END
+
+Ledger: BEGIN board=Rev G passed=98 failed=1 ran=no target=Model I
+Ledger: evidence target=2 board=4 ran=0 picture=0 results=13 areas=13 passed=FFFFFFFFFFFFFFFFFFFFF70000FF0700 failed=00000000000000000000080000000000
+Ledger: suspect=1 undecided=0 untested=0 partly=0 good=114 seen=0 eye=0 unreached=38
+Ledger: swap Z19 with Z18 (4116)
+Ledger: suspect Z19 4116 explains "DRAM 4000 bit 3" alone=1
+Ledger: next none decides=0
+Ledger: then DRAM Tests
+Ledger: TESTED GOOD: J4 Z3 Z13-18 Z20-22 Z24-25 Z30-31 Z33-39 Z44-49 Z51-55 Z59-64
+Ledger: TESTED GOOD: Z67-68 Z71-76 kb.SW1-65 kb.Z3-4
+Ledger: OUT OF REACH: Q1-6 Y1 Z1-2 Z4-12 Z23 Z26-29 Z32 Z40-43 Z50 Z56-58 Z65-66
+Ledger: OUT OF REACH: Z69-70 kb.Z1-2
+Ledger: END
 
 VRAM: DUMP BEGIN range=3C00-3FFF
 3C00: 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20
@@ -338,10 +369,19 @@ VRAM: DUMP END bytes=1024 checksum=8000
 Scope: snapshot addr=3C00 data=41 low=RD*,RAS*
 ```
 
-- **The report** (About, RIGHT): the firmware, the display, what is set, and what each test
-  said when it last ran - `none` where it has not, or where its last run was stopped. Bus
-  Check aborted at `TEST*` says `FAIL` there, beside its `Diag: RESULT ABORTED` line: it has
-  measured a fault (section 2.1).
+- **The report** (About, RIGHT): the firmware, how it was built, the display, what is set,
+  and what each test said when it last ran - `none` where it has not, or where its last run
+  was stopped - and the ledger. Bus Check aborted at `TEST*` says `FAIL` there, beside its
+  `Diag: RESULT ABORTED` line: it has measured a fault (section 2.1). In the builds with the
+  cassette suite a `Report: cassette=` line follows the results.
+- **The ledger** (Diagnosis, and in the report): the Diagnosis screen in words, between
+  `Ledger: BEGIN` and `Ledger: END`. The `Ledger: evidence` lines after `BEGIN` are what it
+  is computed from - the probes passed and failed as 128 bits each, which tests have run,
+  and a swap - so that `scripts/diagnosis/replay.cpp` can compute it again; they are the one
+  kind of line longer than 100 characters. Then the counts of each state, a swap offered,
+  the suspects with what each explains, the failures no part explains or that come and go,
+  `next` - the test that would decide most - and, where that test does not stand, `then`:
+  the suite the screen offers, or `nothing`. The parts follow, state by state.
 - **A dump** (RIGHT in a viewer, and ROM > ROM Dump): the lines between `DUMP BEGIN` and
   `DUMP END` are the bytes, sixteen to the line behind their address, without a tag, so
   that a program can turn them back into the bytes. `checksum` is their sum. A dump that was
@@ -380,9 +420,11 @@ stack share the few kilobytes that the static data leaves of the 8 KB. So:
   and never once per byte, cell or sample. A test keeps what it found in a variable and logs
   it when the pass is over.
 - A line takes up to 9 ms to send. Where the harness holds the bus without refreshing DRAM -
-  the bus check, the signal generator, the song player - nothing is logged until the bus has
-  been given back. The RAM tests hold it with refresh running and log one line as each pass
-  ends, so that a run of many minutes can be followed.
+  the bus check, the song player - nothing is logged until the bus has been given back. The
+  RAM tests hold it with refresh running and log one line as each pass ends, so that a run
+  of many minutes can be followed. The signal generator is the exception: the operator holds
+  `TEST*` for as long as they like, the memory is lost from the first moment, and its lines
+  record what was driven while it is driven.
 - A line describes what has happened, after the hardware was touched. It does not announce
   what is about to be tried.
 
