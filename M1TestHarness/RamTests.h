@@ -39,7 +39,6 @@
 
 #include "./FlashData.h"
 #include "./Probes.h"
-#include "./memory_map.h"
 
 namespace RamTests {
 
@@ -62,9 +61,7 @@ struct Result {
 // Memory is fitted in banks of 16 KB, each with its own eight chips: the main
 // board holds the first, the Expansion Interface the second and third. An
 // error only names a chip together with the bank it was found in.
-const uint16_t BANK_BYTES = MemoryMap::DRAM_BANK_BYTES;
-// Probes.h, a source of the fault tables, keeps a copy of its own.
-static_assert(Probes::DRAM_BANK_BYTES == MemoryMap::DRAM_BANK_BYTES, "one size of a DRAM bank");
+const uint16_t BANK_BYTES = Probes::DRAM_BANK_BYTES;
 const uint8_t MAX_BANKS = 3;
 
 // The bank an address belongs to, counted from the start of the test range.
