@@ -28,6 +28,7 @@
 #include <stdint.h>
 
 #include "./FlashData.h"
+#include "./memory_map.h"
 
 namespace SeenWorking {
 
@@ -35,7 +36,7 @@ namespace SeenWorking {
 // The prompt
 // ---------------------------------------------------------------------------
 
-const uint16_t SCREEN = 0x3C00;
+const uint16_t SCREEN = MemoryMap::VIDEO_RAM_START;
 const uint8_t SCREEN_LINES = 16;
 const uint8_t LINE_BYTES = 64;
 
@@ -90,8 +91,8 @@ bool promptOnScreen(Bus& bus) {
 // The keyboard scan
 // ---------------------------------------------------------------------------
 
-const uint16_t KEYBOARD_FIRST = 0x3800;
-const uint16_t KEYBOARD_LAST = 0x3BFF;
+const uint16_t KEYBOARD_FIRST = MemoryMap::KEYBOARD_FIRST;
+const uint16_t KEYBOARD_LAST = MemoryMap::KEYBOARD_LAST;
 
 // How long to listen, and how many of the ROM's reads have to be caught.
 // The reads are a small share of what the bus does - a percent or so of the

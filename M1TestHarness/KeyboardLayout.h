@@ -10,6 +10,7 @@
 #include <stdint.h>
 
 #include "./FlashData.h"
+#include "./memory_map.h"
 
 namespace KeyboardLayout {
 
@@ -24,7 +25,7 @@ const uint8_t LABEL_SIZE = 4;  // the longest labels, "ENT", "CLR", "BRK", "SHF"
 // The address at which a row of the matrix is read: address line r selects
 // row r.
 inline uint16_t rowAddress(uint8_t row) {
-  return (uint16_t)(0x3800 | (1 << row));
+  return (uint16_t)(MemoryMap::KEYBOARD_FIRST | (1 << row));
 }
 
 // The key at each position. Row r is read at rowAddress(r), and a pressed key

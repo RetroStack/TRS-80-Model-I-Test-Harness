@@ -17,9 +17,19 @@
 #include "../../StatusLed.h"
 #include "../../Texts.h"
 #include "../../globals.h"
+#include "../../memory_map.h"
 #include "../diagnosis/DiagnosisConsole.h"
 #include "../dram/DRAMTestSuiteConsole.h"
 #include "./ExpansionMenu.h"
+
+// EiChecks.h, a source of the fault tables, keeps the addresses of the
+// interface's registers; they are in its I/O block (memory_map.h).
+static_assert(EiChecks::STATUS == MemoryMap::EI_IO_FIRST &&
+                  EiChecks::STATUS_MIRROR <= MemoryMap::EI_IO_LAST &&
+                  EiChecks::NO_REGISTER <= MemoryMap::EI_IO_LAST &&
+                  EiChecks::PRINTER <= MemoryMap::EI_IO_LAST &&
+                  EiChecks::FLOPPY <= MemoryMap::EI_IO_LAST,
+              "the interface's registers are in its I/O block");
 
 namespace {
 

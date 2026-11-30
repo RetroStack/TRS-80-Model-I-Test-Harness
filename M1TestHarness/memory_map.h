@@ -50,6 +50,10 @@ const uint16_t VIDEO_RAM_END = 0x4000;
 // DRAM starts here. How far it goes depends on what is fitted.
 const uint16_t DRAM_START = 0x4000;
 
+// DRAM is fitted in banks of 16 KB, each with its own eight 4116s: the main
+// board holds the first, the Expansion Interface the second and third.
+const uint16_t DRAM_BANK_BYTES = 0x4000;
+
 // Bytes of DRAM for a size in KB. 32 bits wide: 64 KB is 0x10000.
 inline uint32_t dramBytes(uint16_t sizeKB) {
   return (uint32_t)sizeKB * 1024UL;
