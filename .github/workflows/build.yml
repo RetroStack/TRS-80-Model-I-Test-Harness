@@ -120,6 +120,20 @@ jobs:
       # boot, find what the models hold and name the part a scenario breaks,
       # without breaking a binding rule. simavr is fetched at a pinned commit
       # by sim/build_simavr.sh and is not part of this repository.
+      # Where flash and static RAM go, symbol by symbol, the tables of virtual
+      # functions and the end of near flash, on the job's page.
+      - name: Size report
+        run: |
+          {
+            echo "### Size report, mega2560_ci"
+            echo
+            echo '```text'
+            sh scripts/size_report.sh \
+              "$HOME/.platformio/packages/toolchain-atmelavr/bin/avr-size" \
+              .pio/build/mega2560_ci/firmware.elf
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
       # -v: what the run judged, with the worst refresh gap and the fights,
       # on the job's page; -L: each scenario's whole log, kept below.
       - name: Simulated bench, short set
