@@ -165,6 +165,14 @@ jobs:
           "$HOME/.platformio/packages/toolchain-atmelavr/bin/avr-size"
           .pio/build/mega2560_ci_options/firmware.elf | tee .pio/build/mega2560_ci_options/sizes.txt
 
+      # The every-option image on the bench as well: its debug lines, the
+      # cassette suite it offers and its joystick - centred, as the bench
+      # leaves it - must not change how it boots or what the bus check finds.
+      - name: Simulated bench, two scenarios on the every-option image
+        run: >
+          FIRMWARE_HEX=.pio/build/mega2560_ci_options/firmware.hex sh sim/run.sh
+          sim/scenarios/short/boot-revg.scn sim/scenarios/short/bus-check-data-line-shorted.scn
+
       # What this run built and saw, for whoever looks into it later: the
       # images and ELFs (a size report or a crash address needs the ELF), their
       # sizes, and every scenario's whole log - also when a step failed.

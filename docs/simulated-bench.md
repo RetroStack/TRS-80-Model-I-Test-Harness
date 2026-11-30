@@ -179,6 +179,23 @@ Mega's pins, checked every time the firmware writes a port and once more at each
 
 A broken rule names its section, in the step's failure and in the report.
 
+A rule can only break where a scenario runs the code that could break it:
+
+| Rule | The code that could break it | Scenarios that run it |
+| --- | --- | --- |
+| `latch-write` | every write to memory: the RAM suites and single algorithms, HW Detection's DRAM scan, EI Check, the Signal Generator's write strobe | every boot (HW Detection); `dram-suite-revg`, `vram-suite-revg`, `ei-ram-*`, `dram-single-*`, `ei-check-*`, `signal-generator` |
+| `keyboard-data` | the data bus driven while a read of `3800-3BFF` is on: the Keyboard tester, HW Detection, the RAM suites' address tests | every boot; `keyboard`, the suites |
+| `bus-without-test` | every takeover and release of the bus | every scenario that takes it; `restart-without-reset`, `test-held-low`, `test-stays-high` at its edges |
+| `both-relays` | the motor relay, and the cassette suite of an experimental build | `cassette-relay-and-song`; the suite on no scenario |
+| `pin-17-driven` | the reading of edge pin 39 by Target and HW Detection | every boot; `boot-nothing` |
+| `sys-res-driven` | the bus check's reset test | `bus-check-reset` |
+| `shared-line-high` | the library's `begin()`, the Signal Generator, EI Check | every boot; `signal-generator`, `ei-check-*` |
+| `ground-pin-driven` | nothing drives pins 5 and 6; a change to how pins are set up | every boot |
+| `refresh-timer` | every hold with refresh, and the two that stop it: the song player and the Signal Generator | every scenario that takes the bus; `cassette-relay-and-song`, `signal-generator` |
+
+CI runs `boot-revg` and `bus-check-data-line-shorted` on the image with every option on as
+well (debug lines, the experimental features, the joystick, which the bench leaves centred).
+
 and two measurements: for every line, how often and for how long the Mega drove it against the
 board; and the longest any of the 128 DRAM rows went without a cycle while `TEST*` was held
 (`sim/RefreshWatch.h`). Every cycle with `RAS*` refreshes its row; a cycle counts as a refresh

@@ -1,0 +1,37 @@
+name    A healthy Rev G: the motor relay on and off, and a few notes of a song
+#
+# The relay is the one place the firmware drives the cassette remote pins,
+# which may never both be outputs (rule both-relays); leaving the menu with
+# the relay on switches it off. The song player holds the bus without DRAM
+# refresh while it plays - on purpose, for the pitch (docs/constraints.md,
+# section 5) - and says so when it stops.
+
+target  model-i revg
+wait    "Opening screen 'Main Menu'" 60000
+select  "Cassette"
+wait    "Opening screen 'Cassette'" 5000
+
+# Cass. Tests is offered in an experimental build only: the cursor opens on
+# Song Player, and Motor Relay is the row below it.
+press   DOWN
+press   SELECT
+expect  "Cassette: motor relay On" 5000
+press   SELECT
+expect  "Cassette: motor relay Off" 5000
+press   SELECT
+expect  "Cassette: motor relay On" 5000
+press   UP
+press   SELECT
+expect  "Cassette: motor relay Off, on leaving the menu" 5000
+wait    "Opening screen 'Song Player'" 5000
+
+# The first song. The player looks for MENU between notes: held, it is seen.
+press   SELECT
+run     2500
+hold    MENU 1500
+expect  "[WARN] Cassette: Ode to Joy stopped at note" 10000
+expect  "bus held" 5000
+
+rules   clean
+fights  none
+refresh below 2000
