@@ -3,6 +3,7 @@
 
 #include <MenuScreen.h>
 
+#include "../../Timing.h"
 #include "./AdvancedSignalController.h"
 
 // The signal generator: a menu in which each row sets what the harness puts
@@ -40,8 +41,8 @@ class SignalGeneratorMenu : public MenuScreen {
   uint8_t _titlePage = 0xFF;  // the page the title says (showMenuPage)
   // Hazardous presses take two; see _confirmPress().
   bool _confirmPress(int index);
-  int8_t _pendingIndex;         // row waiting for its second press, -1 if none
-  unsigned long _pendingSince;  // millis() of the first press
+  int8_t _pendingIndex;    // row waiting for its second press, -1 if none
+  ConfirmWindow _pending;  // from the first press
 
   static GeneratorLine _lineOfItem(int index);
 

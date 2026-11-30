@@ -576,8 +576,8 @@ void ScreenMirror::_loadFromModel1() {
 
   BusScope bus;
   if (!bus.acquire(F("screen mirror"))) {
-    if (!_busRefused && !isSmallDisplay()) {
-      notifyF(busRefusedText());
+    if (!_busRefused) {
+      notifyIfShown(*this, busRefusedText());
     }
     _busRefused = true;
     return;

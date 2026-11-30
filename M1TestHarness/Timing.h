@@ -77,4 +77,50 @@ class RepeatGuard {
   bool _seen;
 };
 
+// A question that a second press answers: "press again within 3 s". The
+// first press arms it; a press while it is open is the answer; a press once
+// it has lapsed asks again. A screen that shows the question - a row's value
+// - draws it again when lapsed() says so.
+class ConfirmWindow {
+ public:
+  // Every question the harness asks this way, and the notification that asks.
+  static const uint16_t WINDOW_MS = 3000;
+
+  ConfirmWindow() : _since(0), _armed(false) {}
+
+  void arm(uint32_t now) {
+    _since = now;
+    _armed = true;
+  }
+
+  // Answered, or let go: nothing is pending any more.
+  void close() {
+    _armed = false;
+  }
+
+  // Asked and not lapsed: a press now is the answer.
+  bool isOpen(uint32_t now) const {
+    return _armed && !Timing::elapsed(now, _since, WINDOW_MS);
+  }
+
+  // Asked and neither answered nor seen to lapse by lapsed().
+  bool isArmed() const {
+    return _armed;
+  }
+
+  // True exactly once, on the first call after the window has lapsed
+  // unanswered.
+  bool lapsed(uint32_t now) {
+    if (!_armed || !Timing::elapsed(now, _since, WINDOW_MS)) {
+      return false;
+    }
+    _armed = false;
+    return true;
+  }
+
+ private:
+  uint32_t _since;
+  bool _armed;
+};
+
 #endif  // TIMING_H

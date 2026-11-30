@@ -54,8 +54,7 @@ class KeyboardTester : public ContentScreen {
   bool _headerStale;      // the title changed and has not been drawn
 
   // The reset button asks first: see _askOrReset().
-  bool _resetAsked;
-  unsigned long _resetAskedAt;
+  ConfirmWindow _resetAsk;  // "press again to reset"
 
   bool _allPressedLogged;       // "all keys pressed" is logged once
   uint8_t _shownClosedAtEntry;  // the count the note under the keys was drawn with

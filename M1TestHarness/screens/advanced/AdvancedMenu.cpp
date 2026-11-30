@@ -50,9 +50,7 @@ Screen* AdvancedMenu::_getSelectedMenuItemScreen(int index) {
     case ITEM_SIGNAL_GENERATOR:
       // It drives whatever line the operator points it at.
       if (busMustNotBeTaken(F("signal generator"))) {
-        if (!isSmallDisplay()) {
-          notifyF(F("Not on this target"));
-        }
+        notifyIfShown(*this, F("Not on this target"));
         return nullptr;
       }
       return makeScreen<SignalGeneratorMenu>();

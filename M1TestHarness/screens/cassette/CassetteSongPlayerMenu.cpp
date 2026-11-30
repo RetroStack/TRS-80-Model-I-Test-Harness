@@ -59,9 +59,7 @@ void CassetteSongPlayerMenu::_playSong(int songIndex) {
   if (!bus.acquire(F("song player"))) {
     _refused.mark((uint8_t)songIndex);
     refreshMenu();
-    if (!isSmallDisplay()) {
-      notifyF(busRefusedText());
-    }
+    notifyIfShown(*this, busRefusedText());
     return;
   }
 

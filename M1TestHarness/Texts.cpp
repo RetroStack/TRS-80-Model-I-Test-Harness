@@ -314,6 +314,13 @@ void showMenuPage(MenuScreen& menu, const __FlashStringHelper* name, uint8_t row
   M1Shield.display();
 }
 
+void notifyIfShown(ContentScreen& screen, const __FlashStringHelper* text,
+                   unsigned long durationMs) {
+  if (!screen.isSmallDisplay()) {
+    screen.notifyF(text, durationMs);
+  }
+}
+
 void setMenuFooter(ContentScreen& menu, bool withBack) {
   const __FlashStringHelper* hints[] = {Hint::back(), F("LT/RT:Select")};
   if (withBack) {

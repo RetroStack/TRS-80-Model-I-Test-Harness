@@ -7,7 +7,7 @@
 //
 // The first press names the line in the log and, on a panel that shows
 // notifications, on screen, and the row shows "Again?". A second press on the
-// same row within CONFIRM_MS opens the screen. Nothing is blocked: the line
+// same row within ConfirmWindow::WINDOW_MS opens the screen. Nothing is blocked: the line
 // may be held by what the operator is about to find. A row value is used
 // because the library draws no notifications on small displays.
 
@@ -18,8 +18,6 @@
 
 class HeldLineGate {
  public:
-  static const unsigned long CONFIRM_MS = 3000;
-
   HeldLineGate() : _row(-1) {}
 
   // Whether a press on `row` of `menu` may open its screen. `writesData`: the
@@ -31,7 +29,7 @@ class HeldLineGate {
 
  private:
   int8_t _row;  // the row that asked, or -1
-  OneShotTimer _window;
+  ConfirmWindow _window;
 };
 
 #endif  // HELD_LINE_GATE_H

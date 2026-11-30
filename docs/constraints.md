@@ -379,7 +379,7 @@ source compiled after it. Two consequences:
 - **File-scope names must be unique across all screens.** An anonymous namespace does not
   help: in one translation unit all anonymous namespaces are the same namespace. Give a
   file-local name a prefix that says whose it is (`MIRROR_COLS`, `KEY_POLL_MS`,
-  `SIGGEN_CONFIRM_WINDOW_MS`).
+  `REV_A_NOTICE`).
 - **No constant is a macro.** A `#define` in one screen stays defined for every screen after
   it and rewrites their text without a word; use `constexpr`. A macro that cannot be a
   constant, because it builds an initialiser list, is `#undef`ed at the end of its file

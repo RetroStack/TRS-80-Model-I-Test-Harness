@@ -20,7 +20,6 @@
 constexpr uint16_t KEY_POLL_MS = 100;  // how often the key matrix is read
 
 // A reset of the progress has to be asked for twice within this time.
-constexpr uint16_t KEY_RESET_CONFIRM_MS = 3000;
 
 // Notifications: 12 pixels to the character, 19 of them fit a 240-pixel
 // panel. The log lines say them in full.
@@ -53,8 +52,6 @@ KeyboardTester::KeyboardTester() : ContentScreen() {
   _currentMode = MODE_GRAPHICAL;
   _needsFullRedraw = true;
   _headerStale = false;
-  _resetAsked = false;
-  _resetAskedAt = 0;
   _allPressedLogged = false;
   _shownClosedAtEntry = 0;
   _statusX = 0;
@@ -97,9 +94,7 @@ bool KeyboardTester::open() {
     const __FlashStringHelper* buttons[] = {Hint::back(), F("UP/DN:View")};
     setButtonItemsF(buttons, countOf(buttons));
     _drawFooter();
-    if (!isSmallDisplay()) {
-      notifyF(busRefusedText());
-    }
+    notifyIfShown(*this, busRefusedText());
   }
 
   // Force a full redraw when opening
@@ -127,9 +122,7 @@ void KeyboardTester::_readKeysAtEntry() {
     Globals.logger.warnF(
         F("Keyboard: every position reads closed - Model I off, or a bus or decode fault"));
   }
-  if (!isSmallDisplay()) {
-    notifyF((const __FlashStringHelper*)KEYS_CLOSED_NOTICE);
-  }
+  notifyIfShown(*this, (const __FlashStringHelper*)KEYS_CLOSED_NOTICE);
 }
 
 // One warning for the keys in `mask` of a row; nothing for an empty mask.
@@ -602,7 +595,7 @@ Screen* KeyboardTester::actionTaken(ActionTaken action, int8_t offsetX, int8_t o
 }
 
 // A press of the reset button. One press must not wipe out a session of key
-// presses: the first one asks, a second one within KEY_RESET_CONFIRM_MS
+// presses: the first one asks, a second one within ConfirmWindow::WINDOW_MS
 // resets. With nothing pressed yet there is nothing to ask about.
 void KeyboardTester::_askOrReset() {
   if (_keys.testedCount() == 0) {
@@ -610,17 +603,14 @@ void KeyboardTester::_askOrReset() {
   }
 
   const unsigned long now = millis();
-  const bool asked = _resetAsked && now - _resetAskedAt < KEY_RESET_CONFIRM_MS;
+  const bool asked = _resetAsk.isOpen(now);
   if (asked && !pressIsDeliberate()) {
     return;  // the stick that asked, still held: it does not answer
   }
   if (!asked) {
-    _resetAsked = true;
-    _resetAskedAt = now;
+    _resetAsk.arm(now);
     Globals.logger.infoF(F("Keyboard: reset asked for, press again to reset"));
-    if (!isSmallDisplay()) {
-      notifyF((const __FlashStringHelper*)RESET_AGAIN_NOTICE, KEY_RESET_CONFIRM_MS);
-    }
+    notifyIfShown(*this, (const __FlashStringHelper*)RESET_AGAIN_NOTICE, ConfirmWindow::WINDOW_MS);
     return;
   }
 
@@ -628,7 +618,7 @@ void KeyboardTester::_askOrReset() {
   _logSummary();
   Globals.logger.infoF(F("Keyboard: progress reset"));
   _keys.resetProgress();
-  _resetAsked = false;
+  _resetAsk.close();
   _allPressedLogged = false;
   _needsFullRedraw = true;  // loop() draws
 }

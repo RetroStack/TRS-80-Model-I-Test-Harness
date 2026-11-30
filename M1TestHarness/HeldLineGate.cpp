@@ -4,6 +4,7 @@
 #include "./ControlLines.h"
 #include "./HeldLines.h"
 #include "./LineList.h"
+#include "./Texts.h"
 #include "./globals.h"
 
 namespace {
@@ -29,25 +30,23 @@ void nameHeldLine(HeldLines::Line line, char out[LineList::MAX_NAME_LENGTH + 1])
 
 bool HeldLineGate::allows(MenuScreen& menu, int row, bool writesData) {
   const HeldLines::Line line = HeldLines::drivenHeld(Globals.getHeldLines(), writesData);
-  const bool asked = _row == row && _window.isArmed() && !_window.due(millis());
+  const bool asked = _row == row && _window.isOpen(millis());
   if (asked && !pressIsDeliberate()) {
     return false;  // the stick that asked, still held: it does not answer
   }
   _row = -1;  // any press ends a pending question
-  _window.cancel();
+  _window.close();
   if (line.bus == HeldLines::Bus::NONE || asked) {
     return true;
   }
 
   _row = (int8_t)row;
-  _window.arm(millis(), CONFIRM_MS);
+  _window.arm(millis());
   char name[LineList::MAX_NAME_LENGTH + 1];
   nameHeldLine(line, name);
   Globals.logger.warnF(F("Bus: %s was found held, press again to drive it"), name);
   menu.refreshMenu();
-  if (!menu.isSmallDisplay()) {
-    menu.notifyF(F("Line held: again?"), CONFIRM_MS);
-  }
+  notifyIfShown(menu, F("Line held: again?"), ConfirmWindow::WINDOW_MS);
   return false;
 }
 

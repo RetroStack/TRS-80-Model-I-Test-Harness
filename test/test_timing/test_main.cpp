@@ -109,6 +109,53 @@ void test_the_repeat_interval_is_kept_across_the_rollover() {
   TEST_ASSERT_TRUE(guard.accept(150, 250));            // 250 ms later
 }
 
+// ConfirmWindow: the second press of "press again within 3 s".
+
+void test_a_window_is_open_from_its_press_until_it_lapses() {
+  ConfirmWindow window;
+  TEST_ASSERT_FALSE(window.isOpen(0));
+  window.arm(1000);
+  TEST_ASSERT_TRUE(window.isOpen(1000));
+  TEST_ASSERT_TRUE(window.isOpen(1000 + ConfirmWindow::WINDOW_MS - 1));
+  TEST_ASSERT_FALSE(window.isOpen(1000 + ConfirmWindow::WINDOW_MS));
+}
+
+void test_a_lapsed_window_says_so_once_and_is_then_not_armed() {
+  ConfirmWindow window;
+  window.arm(1000);
+  TEST_ASSERT_FALSE(window.lapsed(1000 + ConfirmWindow::WINDOW_MS - 1));
+  TEST_ASSERT_TRUE(window.isArmed());
+  TEST_ASSERT_TRUE(window.lapsed(1000 + ConfirmWindow::WINDOW_MS));
+  TEST_ASSERT_FALSE(window.isArmed());
+  TEST_ASSERT_FALSE(window.lapsed(1000 + ConfirmWindow::WINDOW_MS + 1));
+}
+
+void test_an_answered_window_neither_stays_open_nor_lapses() {
+  ConfirmWindow window;
+  window.arm(1000);
+  window.close();
+  TEST_ASSERT_FALSE(window.isOpen(1001));
+  TEST_ASSERT_FALSE(window.lapsed(1000 + ConfirmWindow::WINDOW_MS));
+}
+
+void test_a_press_after_the_lapse_asks_again() {
+  ConfirmWindow window;
+  window.arm(1000);
+  const uint32_t later = 1000 + ConfirmWindow::WINDOW_MS + 500;
+  TEST_ASSERT_FALSE(window.isOpen(later));
+  window.arm(later);
+  TEST_ASSERT_TRUE(window.isOpen(later + 1));
+}
+
+void test_the_window_is_kept_across_the_rollover() {
+  ConfirmWindow window;
+  const uint32_t start = 0xFFFFFF00UL;
+  window.arm(start);
+  TEST_ASSERT_TRUE(window.isOpen(0x00000100UL));  // 512 ms later
+  TEST_ASSERT_FALSE(window.lapsed(0x00000100UL));
+  TEST_ASSERT_TRUE(window.lapsed(start + ConfirmWindow::WINDOW_MS));  // wraps past 0
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_unarmed_timer_is_never_due);
@@ -122,5 +169,10 @@ int main(int, char**) {
   RUN_TEST(test_a_repeating_input_is_let_through_once_per_interval);
   RUN_TEST(test_the_first_input_is_let_through_whenever_it_comes);
   RUN_TEST(test_the_repeat_interval_is_kept_across_the_rollover);
+  RUN_TEST(test_a_window_is_open_from_its_press_until_it_lapses);
+  RUN_TEST(test_a_lapsed_window_says_so_once_and_is_then_not_armed);
+  RUN_TEST(test_an_answered_window_neither_stays_open_nor_lapses);
+  RUN_TEST(test_a_press_after_the_lapse_asks_again);
+  RUN_TEST(test_the_window_is_kept_across_the_rollover);
   return UNITY_END();
 }

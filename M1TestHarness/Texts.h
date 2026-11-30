@@ -161,6 +161,12 @@ const __FlashStringHelper* holdToStop();
 // withBack: false for the main menu, which has nothing above it.
 void setMenuFooter(ContentScreen& menu, bool withBack = true);
 
+// A notification, on a panel that shows one: on 128 pixels or lower the
+// library draws none, and only logs it. The screen says the same in its
+// own content there.
+void notifyIfShown(ContentScreen& screen, const __FlashStringHelper* text,
+                   unsigned long durationMs = 3000);
+
 // A menu that runs over a page on the panels 128 pixels high or lower says in
 // its title which page is shown: "Main Menu 2/3" (MenuPages.h). From the
 // menu's loop(), with its name and its rows; `shown` is the page the title

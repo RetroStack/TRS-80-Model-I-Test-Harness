@@ -106,9 +106,7 @@ void CassetteMenu::_toggleRemote() {
   if (!bus.acquire(motorRelayWho())) {
     _refused.mark(ITEM_REMOTE_CONTROL);
     refreshMenu();
-    if (!isSmallDisplay()) {
-      notifyF(busRefusedText());
-    }
+    notifyIfShown(*this, busRefusedText());
     return;
   }
 

@@ -14,7 +14,6 @@
 namespace {
 
 // A hazardous press has to be repeated within this time to take effect.
-const unsigned long SIGGEN_CONFIRM_WINDOW_MS = 3000;
 
 // The refresh notice (on taking the bus) and the power-cycle notice (on
 // giving it back) are each shown once per power-up.
@@ -25,7 +24,6 @@ bool siggenPowerCycleNoticeShown = false;
 
 SignalGeneratorMenu::SignalGeneratorMenu() : MenuScreen() {
   _pendingIndex = -1;
-  _pendingSince = 0;
   _shownAddress = 0;
   _shownData = 0;
   _valueText[0] = '\0';
@@ -74,7 +72,7 @@ void SignalGeneratorMenu::loop() {
   AdvancedSignals.loop();
 
   // An unanswered confirmation lapses, and the row shows its value again.
-  if (_pendingIndex >= 0 && millis() - _pendingSince >= SIGGEN_CONFIRM_WINDOW_MS) {
+  if (_pending.lapsed(millis())) {
     _pendingIndex = -1;
     refreshMenu();
   }
@@ -94,7 +92,7 @@ void SignalGeneratorMenu::loop() {
 
 // Asserting a write strobe, or driving the data bus against the Model I, takes
 // two presses: the first arms the row, which then reads "Again?", and a second
-// one within SIGGEN_CONFIRM_WINDOW_MS goes ahead. Nothing is blocked. A row
+// one within ConfirmWindow::WINDOW_MS goes ahead. Nothing is blocked. A row
 // value is used because the library draws neither its confirm dialog nor its
 // notifications on small displays. Returns true when the press may proceed.
 bool SignalGeneratorMenu::_confirmPress(int index) {
@@ -110,23 +108,22 @@ bool SignalGeneratorMenu::_confirmPress(int index) {
   if (hazard != SignalHazard::None && _pendingIndex == index && !pressIsDeliberate()) {
     return false;  // the stick that asked, still held: it does not answer
   }
-  const bool armed = _pendingIndex == index && millis() - _pendingSince < SIGGEN_CONFIRM_WINDOW_MS;
+  const bool armed = _pendingIndex == index && _pending.isOpen(millis());
   _pendingIndex = -1;  // any press ends a pending confirmation
+  _pending.close();
   if (hazard == SignalHazard::None || armed) {
     return true;
   }
 
   _pendingIndex = (int8_t)index;
-  _pendingSince = millis();
+  _pending.arm(millis());
   refreshMenu();
 
   const bool isWrite = hazard == SignalHazard::WriteStrobe;
   Globals.logger.warnF(isWrite ? F("SigGen: write strobe, press again to assert")
                                : F("SigGen: data bus conflict, press again to drive"));
-  if (!isSmallDisplay()) {
-    notifyF(isWrite ? F("Again: write strobe") : F("Again: bus conflict"),
-            SIGGEN_CONFIRM_WINDOW_MS);
-  }
+  notifyIfShown(*this, isWrite ? F("Again: write strobe") : F("Again: bus conflict"),
+                ConfirmWindow::WINDOW_MS);
   return false;
 }
 
@@ -248,9 +245,7 @@ void SignalGeneratorMenu::_toggleTestSignal() {
   // TEST* did not go LOW: the bus is not taken, the row still says HIGH, and
   // the log says why.
   if (taking && !AdvancedSignals.isTestSignalActive()) {
-    if (!isSmallDisplay()) {
-      notifyF(F("TEST* stays HIGH"));
-    }
+    notifyIfShown(*this, F("TEST* stays HIGH"));
     return;
   }
 
@@ -259,16 +254,12 @@ void SignalGeneratorMenu::_toggleTestSignal() {
   if (AdvancedSignals.isTestSignalActive() && !siggenRefreshNoticeShown) {
     siggenRefreshNoticeShown = true;
     Globals.logger.warnF(F("SigGen: DRAM is not refreshed while TEST* is LOW"));
-    if (!isSmallDisplay()) {
-      notifyF(F("DRAM not refreshed"));
-    }
+    notifyIfShown(*this, F("DRAM not refreshed"));
   } else if (!AdvancedSignals.isTestSignalActive() && !siggenPowerCycleNoticeShown) {
     // The bus is back with the Z80, and the Model I's memory is not what it
     // was. Say what to do about it the first time.
     siggenPowerCycleNoticeShown = true;
     Globals.logger.warnF(F("SigGen: %S"), powerCycleNotice());
-    if (!isSmallDisplay()) {
-      notifyF(powerCycleShort());
-    }
+    notifyIfShown(*this, powerCycleShort());
   }
 }

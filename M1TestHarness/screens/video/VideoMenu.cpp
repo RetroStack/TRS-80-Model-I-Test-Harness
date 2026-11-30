@@ -43,8 +43,8 @@ bool VideoMenu::open() {
 
   // Call parent implementation
   const bool result = MenuScreen::open();
-  if (!busTaken && !isSmallDisplay()) {
-    notifyF(busRefusedText());
+  if (!busTaken) {
+    notifyIfShown(*this, busRefusedText());
   }
   return result;
 }
@@ -131,9 +131,7 @@ void VideoMenu::_toggleCharacterMode() {
   if (!bus.acquire(F("character mode"))) {
     _refused.mark(ITEM_CHARACTER_MODE);
     refreshMenu();
-    if (!isSmallDisplay()) {
-      notifyF(busRefusedText());
-    }
+    notifyIfShown(*this, busRefusedText());
     return;
   }
 
@@ -178,9 +176,7 @@ void VideoMenu::_toggleCharacterGen() {
   if (!bus.acquire(F("character generator"))) {
     _refused.mark(ITEM_CHARACTER_GEN);
     refreshMenu();
-    if (!isSmallDisplay()) {
-      notifyF(busRefusedText());
-    }
+    notifyIfShown(*this, busRefusedText());
     return;
   }
 

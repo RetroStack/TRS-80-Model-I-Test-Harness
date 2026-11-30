@@ -69,17 +69,13 @@ Screen* VideoTestScreensMenu::_getSelectedMenuItemScreen(int index) {
     // An answer is about a pattern: without one there is nothing to judge.
     if (_currentTestScreen == NO_TEST_SCREEN) {
       Globals.logger.infoF(F("Video: no test screen is shown, nothing to judge"));
-      if (!isSmallDisplay()) {
-        notifyF(F("Show a screen first"));
-      }
+      notifyIfShown(*this, F("Show a screen first"));
       return nullptr;
     }
     const uint8_t needed = (uint8_t)((1 << ITEM_ALL_CHARACTERS) | (1 << ITEM_FRAME));
     if (_answer != Answer::YES && (_seen & needed) != needed) {
       Globals.logger.infoF(F("Video: show All Characters and Frame first"));
-      if (!isSmallDisplay()) {
-        notifyF(F("Show Chars+Frame"));
-      }
+      notifyIfShown(*this, F("Show Chars+Frame"));
       return nullptr;
     }
     // Which patterns the answer is about, for whoever reads it later.
@@ -105,9 +101,7 @@ Screen* VideoTestScreensMenu::_getSelectedMenuItemScreen(int index) {
   if (!bus.acquire(F("video test screen"))) {
     _refused.mark((uint8_t)index);
     refreshMenu();
-    if (!isSmallDisplay()) {
-      notifyF(busRefusedText());
-    }
+    notifyIfShown(*this, busRefusedText());
     return nullptr;
   }
 
@@ -160,9 +154,7 @@ Screen* VideoTestScreensMenu::_getSelectedMenuItemScreen(int index) {
   // Redraw the menu to show updated config value
   refreshMenu();
 
-  if (!isSmallDisplay()) {
-    notifyF((const __FlashStringHelper*)TEST_SCREEN_EXPECT[index]);
-  }
+  notifyIfShown(*this, (const __FlashStringHelper*)TEST_SCREEN_EXPECT[index]);
 
   return nullptr;
 }
