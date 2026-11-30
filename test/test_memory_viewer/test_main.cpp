@@ -5,6 +5,7 @@
 // paging stops and what a line looks like is decided here, where it can be
 // checked for every panel and every region without a Model I.
 #include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 #include <unity.h>
 
@@ -87,7 +88,9 @@ void test_a_line_never_exceeds_the_width_of_the_panel() {
     const uint16_t maxChars = width / 6;
     const uint16_t lineChars =
         (uint16_t)(layout.showText ? 7 + 4 * layout.bytesPerLine : 5 + 3 * layout.bytesPerLine);
-    TEST_ASSERT_TRUE_MESSAGE(lineChars <= maxChars, "a dump line wraps");
+    char message[48];
+    snprintf(message, sizeof(message), "a dump line wraps at %u pixels", (unsigned)width);
+    TEST_ASSERT_TRUE_MESSAGE(lineChars <= maxChars, message);
     TEST_ASSERT_TRUE(layout.bytesPerLine == 4 || layout.bytesPerLine == 8 ||
                      layout.bytesPerLine == 16 || layout.bytesPerLine == 32);
   }

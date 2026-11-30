@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <unity.h>
 
+#include "LedgerText.h"
 #include "Probes.h"
 #include "boardsim/ProbeRun.h"
 
@@ -35,8 +36,11 @@ void assertFailedOnly(const Findings& findings, const uint8_t* expected, const c
     wanted.add(*expected);
   }
   for (uint8_t probe = 0; probe < Probes::COUNT; probe++) {
-    char message[64];
-    snprintf(message, sizeof(message), "%s: probe %u", what, probe);
+    // The probe by its number and by what its failure means (LedgerText.h).
+    char meaning[48];
+    LedgerText::failure(probe, meaning, sizeof(meaning));
+    char message[112];
+    snprintf(message, sizeof(message), "%s: probe %u, %s", what, probe, meaning);
     TEST_ASSERT_EQUAL_MESSAGE(wanted.has(probe), findings.failed.has(probe), message);
   }
 }

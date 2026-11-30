@@ -6,6 +6,7 @@
 // That every fault leads back to its part is the generator's business and
 // is checked there, over all of them: scripts/diagnosis/gen_dictionary.py.
 #include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 #include <unity.h>
 
@@ -82,8 +83,8 @@ void every_class_fails_something_and_no_two_fail_the_same(const Dictionary& tabl
   }
 }
 
-void fails_agrees_with_the_set_of_a_class(const Dictionary& table) {
-  for (uint16_t c = 0; c < table.classCount; c += 7) {
+void fails_agrees_with_the_set_of_every_class(const Dictionary& table) {
+  for (uint16_t c = 0; c < table.classCount; c++) {
     Probes::Set set;
     FaultDictionary::probesOf(table, c, set);
     for (uint8_t probe = 0; probe < Probes::COUNT; probe++) {
@@ -132,10 +133,10 @@ void test_every_class_fails_something_and_no_two_fail_the_same() {
   every_class_fails_something_and_no_two_fail_the_same(PAIR);
 }
 
-void test_fails_agrees_with_the_set_of_a_class() {
-  fails_agrees_with_the_set_of_a_class(REV_G);
-  fails_agrees_with_the_set_of_a_class(EI);
-  fails_agrees_with_the_set_of_a_class(PAIR);
+void test_fails_agrees_with_the_set_of_every_class() {
+  fails_agrees_with_the_set_of_every_class(REV_G);
+  fails_agrees_with_the_set_of_every_class(EI);
+  fails_agrees_with_the_set_of_every_class(PAIR);
 }
 
 void test_every_class_has_members_and_they_are_parts() {
@@ -305,13 +306,21 @@ void test_one_bit_of_an_interface_bank_wrong_is_that_bits_chip_in_that_bank() {
 
 void test_no_fault_of_the_interface_is_known_by_a_main_boards_probe() {
   // Computed alone: the ROM, the video RAM, the keyboard and the first
-  // bank of DRAM were never asked.
-  for (uint16_t c = 0; c < EI.classCount; c++) {
-    TEST_ASSERT_FALSE(FaultDictionary::fails(EI, c, Probes::id(Probes::ROM_DRIVEN)));
-    TEST_ASSERT_FALSE(FaultDictionary::fails(EI, c, Probes::id(Probes::ROM_AREA, 0)));
-    TEST_ASSERT_FALSE(FaultDictionary::fails(EI, c, Probes::id(Probes::VIDEO_BIT, 0)));
-    TEST_ASSERT_FALSE(FaultDictionary::fails(EI, c, Probes::id(Probes::DRAM_BIT, 0)));
-    TEST_ASSERT_FALSE(FaultDictionary::fails(EI, c, Probes::id(Probes::KEYBOARD_REST, 0)));
+  // bank of DRAM were never asked. Every probe of those, in every class.
+  const Probes::Group groups[] = {Probes::ROM_DRIVEN, Probes::ROM_AREA, Probes::VIDEO_BIT,
+                                  Probes::KEYBOARD_REST, Probes::DRAM_BIT};
+  for (uint8_t g = 0; g < sizeof(groups) / sizeof(groups[0]); g++) {
+    const uint8_t size = groups[g] == Probes::DRAM_BIT
+                             ? 8  // the first bank: the main board's
+                             : pgm_read_byte(&Probes::GROUP_SIZE[groups[g]]);
+    for (uint8_t index = 0; index < size; index++) {
+      const uint8_t probe = Probes::id(groups[g], index);
+      for (uint16_t c = 0; c < EI.classCount; c++) {
+        char message[48];
+        snprintf(message, sizeof(message), "class %u, probe %u", (unsigned)c, (unsigned)probe);
+        TEST_ASSERT_FALSE_MESSAGE(FaultDictionary::fails(EI, c, probe), message);
+      }
+    }
   }
 }
 
@@ -359,7 +368,7 @@ void test_a_dram_bit_of_the_main_board_is_still_that_bits_chip_with_an_interface
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_every_class_fails_something_and_no_two_fail_the_same);
-  RUN_TEST(test_fails_agrees_with_the_set_of_a_class);
+  RUN_TEST(test_fails_agrees_with_the_set_of_every_class);
   RUN_TEST(test_every_class_has_members_and_they_are_parts);
   RUN_TEST(test_a_parts_detected_faults_are_the_ones_in_the_classes);
   RUN_TEST(test_a_part_and_its_value_are_found);

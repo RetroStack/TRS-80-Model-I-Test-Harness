@@ -4,6 +4,7 @@
 // not a pass. The bus diagnostic used to print "OVERALL: PASS" above its own
 // "INCONCLUSIVE (timeout)" line because the two were folded together.
 #include <stdint.h>
+#include <stdio.h>
 #include <unity.h>
 
 #include "test_types.h"
@@ -45,27 +46,31 @@ void test_an_inconclusive_result_is_never_reported_as_a_pass() {
 }
 
 void test_the_bus_diagnostic_cases() {
-  // data, address, control, the release of TEST*, reset button - as
-  // BusCheckConsole combines them.
+  // data, address, control, crosstalk, the release of TEST*, reset button -
+  // the six parts BusCheckConsole gives its verdict from (busCheckOverall).
   struct Case {
-    TestOutcome data, address, control, release, reset, overall;
+    TestOutcome data, address, control, crosstalk, release, reset, overall;
   };
   const Case cases[] = {
-      {PASS, PASS, PASS, PASS, PASS, PASS},
-      {PASS, PASS, PASS, PASS, INCONCLUSIVE, INCONCLUSIVE},  // unattended boot: no RESET press
-      {PASS, PASS, INCONCLUSIVE, PASS, PASS, INCONCLUSIVE},  // INT* low: Expansion Interface
-      {PASS, PASS, INCONCLUSIVE, PASS, INCONCLUSIVE, INCONCLUSIVE},
-      {FAIL, PASS, PASS, PASS, INCONCLUSIVE, FAIL},  // a stuck data line, and no RESET press
-      {PASS, PASS, INCONCLUSIVE, PASS, FAIL, FAIL},
-      {PASS, PASS, PASS, INCONCLUSIVE, PASS, INCONCLUSIVE},  // TEST* floats once it is let go
-      {PASS, PASS, PASS, FAIL, PASS, FAIL},                  // TEST* is still LOW
-      {PASS, PASS, PASS, FAIL, INCONCLUSIVE, FAIL},
+      {PASS, PASS, PASS, PASS, PASS, PASS, PASS},
+      {PASS, PASS, PASS, PASS, PASS, INCONCLUSIVE, INCONCLUSIVE},  // unattended: no RESET press
+      {PASS, PASS, INCONCLUSIVE, PASS, PASS, PASS, INCONCLUSIVE},  // INT* low: an interface
+      {PASS, PASS, INCONCLUSIVE, PASS, PASS, INCONCLUSIVE, INCONCLUSIVE},
+      {FAIL, PASS, PASS, PASS, PASS, INCONCLUSIVE, FAIL},  // a stuck data line, no RESET press
+      {PASS, PASS, INCONCLUSIVE, PASS, PASS, FAIL, FAIL},
+      {PASS, PASS, PASS, PASS, INCONCLUSIVE, PASS, INCONCLUSIVE},  // TEST* floats once let go
+      {PASS, PASS, PASS, PASS, FAIL, PASS, FAIL},                  // TEST* is still LOW
+      {PASS, PASS, PASS, PASS, FAIL, INCONCLUSIVE, FAIL},
+      {PASS, PASS, PASS, INCONCLUSIVE, PASS, PASS, INCONCLUSIVE},  // two lines follow each other
+      {PASS, PASS, PASS, INCONCLUSIVE, FAIL, PASS, FAIL},
   };
   for (uint8_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
     const Case& c = cases[i];
     const TestOutcome overall =
-        combine(combine(combine(c.data, c.address), c.control), combine(c.release, c.reset));
-    TEST_ASSERT_TRUE_MESSAGE(c.overall == overall, "bus diagnostic case");
+        busCheckOverall(c.data, c.address, c.control, c.crosstalk, c.release, c.reset);
+    char message[32];
+    snprintf(message, sizeof(message), "bus diagnostic case %u", (unsigned)i);
+    TEST_ASSERT_TRUE_MESSAGE(c.overall == overall, message);
   }
 }
 

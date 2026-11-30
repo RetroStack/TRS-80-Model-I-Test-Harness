@@ -173,7 +173,7 @@ void test_a_rom_area_that_reads_one_value_is_recognised() {
 }
 
 void test_the_checksums_of_real_roms_are_not_taken_for_one_value() {
-  // Level II 1.3, and the same with nothing in the fourth socket's range
+  // Level II 1.0, and the same with nothing in the fourth socket's range
   // answering.
   TEST_ASSERT_FALSE(Detection::romChecksumsOfOneValue(0xAE5D, 0xDA84, 0x4002, 0xFC00));
   TEST_ASSERT_FALSE(Detection::romChecksumsOfOneValue(0xAE5D, 0xDA84, 0x4002, 0x0000));

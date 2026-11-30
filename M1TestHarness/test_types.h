@@ -47,6 +47,15 @@ inline TestOutcome combine(TestOutcome a, TestOutcome b) {
 // The last results of two tests behind one menu row, kept as Globals keeps
 // them - 0: none, otherwise 1 + TestOutcome. Both taken together where both
 // have run, otherwise the one that has, and 0 where neither has.
+// The bus check's verdict from its six parts - the data, address and control
+// lines, crosstalk, the release of TEST* and the reset button - as
+// BusCheckConsole gives it: the worst of them.
+inline TestOutcome busCheckOverall(TestOutcome data, TestOutcome address, TestOutcome control,
+                                   TestOutcome crosstalk, TestOutcome release, TestOutcome reset) {
+  return combine(combine(combine(data, address), combine(control, crosstalk)),
+                 combine(release, reset));
+}
+
 inline uint8_t combineKept(uint8_t a, uint8_t b) {
   if (a == 0) {
     return b;

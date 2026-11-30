@@ -1403,9 +1403,9 @@ void BusCheckConsole::_printResults(const Results& results) {
 // The bus check's verdict: one FAIL fails it, otherwise one INCONCLUSIVE
 // makes it inconclusive.
 TestOutcome BusCheckConsole::_overallOf(const Results& results) const {
-  return combine(combine(combine(outcomeOf(results.data.any()), outcomeOf(results.address.any())),
-                         combine(results.control.outcome(), results.crosstalkOutcome())),
-                 combine(results.testRelease, results.reset.outcome));
+  return busCheckOverall(outcomeOf(results.data.any()), outcomeOf(results.address.any()),
+                         results.control.outcome(), results.crosstalkOutcome(), results.testRelease,
+                         results.reset.outcome);
 }
 
 // How many of the checks are inconclusive.

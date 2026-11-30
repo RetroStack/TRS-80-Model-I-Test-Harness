@@ -263,7 +263,7 @@ void test_a_healthy_interface_alone_fails_no_probe() {
   TEST_ASSERT_FALSE(findings.ran.has(Probes::id(Probes::DRAM_BIT, 0)));
 }
 
-void test_the_printer_status_is_four_driven_bits_and_no_printer_reads_f0() {
+void test_the_printer_status_is_four_driven_bits_and_no_printer_reads_the_four_high() {
   EiMachine machine;
   EiIo<EiMachine> io(machine);
   const EiChecks::Status printer = EiChecks::statusAt(io, EiChecks::PRINTER);
@@ -327,7 +327,7 @@ void test_a_dead_oscillator_stops_the_bit_and_the_interrupt() {
   TEST_ASSERT_EQUAL(EiChecks::Rate::NONE, EiChecks::rateOf(clock.ticks));
 }
 
-void test_a_dead_channel_of_the_status_buffer_shows_in_the_bit_and_not_on_int() {
+void test_the_status_buffer_taken_out_shows_in_the_clocks_bit_and_not_on_int() {
   // Z49 puts the latch on D7. Without it the clock still asks on INT*, 40
   // times a second: that is what tells the buffer from the clock.
   EiMachine machine;
@@ -464,11 +464,11 @@ int main(int, char**) {
   RUN_TEST(test_a_healthy_interface_passes_every_check_of_the_clock);
   RUN_TEST(test_the_checks_write_nothing_below_the_ram_and_fight_nobody);
   RUN_TEST(test_a_healthy_interface_alone_fails_no_probe);
-  RUN_TEST(test_the_printer_status_is_four_driven_bits_and_no_printer_reads_f0);
+  RUN_TEST(test_the_printer_status_is_four_driven_bits_and_no_printer_reads_the_four_high);
   RUN_TEST(test_a_bus_with_nothing_on_it_passes_nothing);
   RUN_TEST(test_what_the_count_says);
   RUN_TEST(test_a_dead_oscillator_stops_the_bit_and_the_interrupt);
-  RUN_TEST(test_a_dead_channel_of_the_status_buffer_shows_in_the_bit_and_not_on_int);
+  RUN_TEST(test_the_status_buffer_taken_out_shows_in_the_clocks_bit_and_not_on_int);
   RUN_TEST(test_a_dead_interrupt_driver_shows_on_int_and_not_in_the_bit);
   RUN_TEST(test_int_held_low_is_a_fault_of_the_line_and_not_of_the_bit);
   RUN_TEST(test_a_register_next_door_that_answers_the_clock_is_found);

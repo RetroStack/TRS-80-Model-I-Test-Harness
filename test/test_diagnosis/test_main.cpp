@@ -620,14 +620,18 @@ void test_a_sample_of_all_faults_leads_back_to_the_part() {
   // when the dictionary is written (some minutes of processor time in this
   // build). Here, every 89th.
   BoardSim::ModelIMachine first(BoardSim::Revision::G, false);
-  const size_t count = BoardSim::allFaults(first).size();
+  const std::vector<BoardSim::Fault> faults = BoardSim::allFaults(first);
+  const size_t count = faults.size();
   TEST_ASSERT_TRUE(count > 2000);
   uint8_t seen = 0;
   for (size_t index = 1; index < count; index += 89) {
     const BoardSim::FaultOutcome outcome =
         BoardSim::checkFault<BoardSim::RevGMachine>(REV_G, index);
-    char message[40];
-    snprintf(message, sizeof(message), "fault %u", (unsigned)index);
+    // The fault by its number and in words: "fault 1247: Main board Z19 pin 14 low".
+    char board[24], part[24], value[24], what[24];
+    BoardSim::describe(first, faults[index], board, part, value, what, sizeof(board));
+    char message[112];
+    snprintf(message, sizeof(message), "fault %u: %s %s %s", (unsigned)index, board, part, what);
     TEST_ASSERT_TRUE_MESSAGE(outcome.right(), message);
     if (outcome.seen) {
       seen++;
@@ -643,13 +647,17 @@ void test_a_sample_of_the_interface_faults_leads_back_to_the_part() {
   // The same for an Expansion Interface alone and its own table: every
   // 173rd of its faults here, all of them when the table is written.
   BoardSim::EiMachine first(false);
-  const size_t count = BoardSim::allFaults(first).size();
+  const std::vector<BoardSim::Fault> faults = BoardSim::allFaults(first);
+  const size_t count = faults.size();
   TEST_ASSERT_TRUE(count > 1500);
   uint8_t seen = 0;
   for (size_t index = 1; index < count; index += 173) {
     const BoardSim::FaultOutcome outcome = BoardSim::checkFault<BoardSim::EiMachine>(EI, index);
-    char message[40];
-    snprintf(message, sizeof(message), "fault %u", (unsigned)index);
+    // The fault by its number and in words: "fault 1247: Main board Z19 pin 14 low".
+    char board[24], part[24], value[24], what[24];
+    BoardSim::describe(first, faults[index], board, part, value, what, sizeof(board));
+    char message[112];
+    snprintf(message, sizeof(message), "fault %u: %s %s %s", (unsigned)index, board, part, what);
     TEST_ASSERT_TRUE_MESSAGE(outcome.right(), message);
     if (outcome.seen) {
       seen++;
