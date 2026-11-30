@@ -4,6 +4,7 @@
 #include <Model1LowLevel.h>
 
 #include "../AutoForward.h"
+#include "../Bits.h"
 #include "../BusIo.h"
 #include "../BusScope.h"
 #include "../ConsoleStyle.h"
@@ -212,15 +213,6 @@ struct ResetButtonTestResult {
   TestOutcome outcome;
   bool pressSeen;  // a press was seen and SYS_RES* was still LOW 100 ms later
 };
-
-// How many lines a stuck mask names.
-static uint8_t lineCount(uint16_t mask) {
-  uint8_t count = 0;
-  for (; mask != 0; mask >>= 1) {
-    count += (uint8_t)(mask & 1);
-  }
-  return count;
-}
 
 // The data and the address bus are checked the same way. This is what
 // differs between them.
@@ -1495,9 +1487,9 @@ void BusCheckConsole::_printOverall(const Results& results, TestOutcome overall)
     // line, several at something they share.
     const BusChecks::StuckLines& control = results.control.lines;
     const uint8_t stuckLines =
-        (uint8_t)(BusChecks::lineCount(results.data.stuckHigh | results.data.stuckLow) +
-                  BusChecks::lineCount(results.address.stuckHigh | results.address.stuckLow) +
-                  BusChecks::lineCount(control.stuckHigh | control.stuckLow));
+        (uint8_t)(bitCount(results.data.stuckHigh | results.data.stuckLow) +
+                  bitCount(results.address.stuckHigh | results.address.stuckLow) +
+                  bitCount(control.stuckHigh | control.stuckLow));
     if (stuckLines > 1 && !_plan.listenForZ80) {
       printWrapped(*this, F("Several lines are stuck: first make sure the Expansion Interface "
                             "has its power and the connector is seated."));

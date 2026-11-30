@@ -96,9 +96,7 @@ void MemoryViewerConsole::_dump() {
   setInk(*this, Ink::TEXT);
   print(_regionName());
   print(' ');
-  printHex(*this, start, 4);
-  print('-');
-  printHex(*this, (uint16_t)(end - 1), 4);
+  printRange(*this, start, (uint16_t)(end - 1));
   println();
   printWrapped(*this, F("Sending to the serial port, 115200 baud. Hold MENU to stop."));
   _setFooter(true);

@@ -10,6 +10,7 @@
 
 #include <stdint.h>
 
+#include "./Bits.h"
 #include "./FlashData.h"
 
 namespace ShieldButtons {
@@ -37,11 +38,7 @@ inline bool update(State& state, uint8_t downNow) {
 }
 
 inline uint8_t count(uint8_t mask) {
-  uint8_t buttons = 0;
-  for (uint8_t button = 0; button < COUNT; button++) {
-    buttons = (uint8_t)(buttons + ((mask >> button) & 1));
-  }
-  return buttons;
+  return bitCount((uint8_t)(mask & ALL));
 }
 
 // The buttons that have not been seen down yet.

@@ -14,6 +14,8 @@
 
 #include <stdint.h>
 
+#include "./LineList.h"
+
 namespace BusSnapshot {
 
 const uint8_t TRACE_COUNT = 37;
@@ -34,10 +36,11 @@ inline uint8_t data(uint64_t state) {
 }
 
 // Writes the name of the control line behind a trace to `out`, terminated,
-// and returns its length: at most MAX_NAME_LENGTH characters.
-typedef uint8_t (*Namer)(uint8_t trace, char* out);
+// and returns its length: at most MAX_NAME_LENGTH characters. LineList's
+// namer, given a trace's number.
+typedef LineList::Namer Namer;
 
-const uint8_t MAX_NAME_LENGTH = 8;  // "INT_ACK*"
+const uint8_t MAX_NAME_LENGTH = LineList::MAX_NAME_LENGTH;  // "INT_ACK*"
 
 // Room for all twelve control lines with the longest name, the commas
 // between them and the end.

@@ -13,6 +13,7 @@
 #include <M1Shield.h>
 
 #include "./Paging.h"
+#include "./TextBuilder.h"
 #include "./test_types.h"
 
 namespace Ink {
@@ -93,9 +94,15 @@ inline uint16_t inkOf(TestOutcome outcome) {
 inline void printHex(Print& out, uint16_t value, uint8_t digits) {
   for (uint8_t shift = (uint8_t)(4 * digits); shift != 0;) {
     shift = (uint8_t)(shift - 4);
-    const uint8_t nibble = (uint8_t)((value >> shift) & 0x0F);
-    out.print((char)(nibble < 10 ? '0' + nibble : 'A' + nibble - 10));
+    out.print(hexDigit((uint8_t)((value >> shift) & 0x0F)));
   }
+}
+
+// An address range, both ends in four digits: "4000-7FFF".
+inline void printRange(Print& out, uint16_t first, uint16_t last) {
+  printHex(out, first, 4);
+  out.print('-');
+  printHex(out, last, 4);
 }
 
 #endif  // CONSOLE_STYLE_H

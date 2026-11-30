@@ -68,9 +68,7 @@ void EiRamTestSuiteConsole::_executeOnce() {
   // What is about to be tested.
   const uint16_t start = EiChecks::bankStart(_firstBank);
   print(F("EI RAM "));
-  printHex(*this, start, 4);
-  print('-');
-  printHex(*this, (uint16_t)(start + (uint16_t)(_bankCount * RamTests::BANK_BYTES - 1)), 4);
+  printRange(*this, start, (uint16_t)(start + (uint16_t)(_bankCount * RamTests::BANK_BYTES - 1)));
   print(F(", "));
   _printPasses();
   printIcReferences(DRAMTestSuiteConsole::banks() + EiChecks::FIRST_BANK + _firstBank, _bankCount);

@@ -55,9 +55,7 @@ void DRAMTestSuiteConsole::_executeOnce() {
 
   // What is about to be tested.
   print(F("DRAM "));
-  printHex(*this, MemoryMap::DRAM_START, 4);
-  print('-');
-  printHex(*this, (uint16_t)(MemoryMap::dramEnd(dramSizeKB) - 1), 4);
+  printRange(*this, MemoryMap::DRAM_START, (uint16_t)(MemoryMap::dramEnd(dramSizeKB) - 1));
   print(F(" ("));
   print(dramSizeKB);
   print(F("KB), "));

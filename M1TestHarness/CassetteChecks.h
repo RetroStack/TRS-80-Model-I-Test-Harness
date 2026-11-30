@@ -26,6 +26,7 @@
 
 #include <stdint.h>
 
+#include "./Bits.h"
 #include "./test_types.h"
 
 namespace CassetteChecks {
@@ -63,11 +64,7 @@ const uint8_t RELAY_PATTERN = 0xB2;
 
 // How many bits of a pattern came back wrong.
 inline uint8_t wrongBits(uint8_t sent, uint8_t received) {
-  uint8_t count = 0;
-  for (uint8_t difference = (uint8_t)(sent ^ received); difference != 0; difference >>= 1) {
-    count = (uint8_t)(count + (difference & 1));
-  }
-  return count;
+  return bitCount((uint8_t)(sent ^ received));
 }
 
 // ---------------------------------------------------------------------------

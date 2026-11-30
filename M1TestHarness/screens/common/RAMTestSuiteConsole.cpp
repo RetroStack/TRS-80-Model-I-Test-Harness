@@ -615,9 +615,7 @@ void RAMTestSuiteConsole::_printBanks(bool& everyBitWrong) {
       setInk(*this, Ink::STEP);
       print((const __FlashStringHelper*)banks[bank].board);
       print(' ');
-      printHex(*this, first, 4);
-      print('-');
-      printHex(*this, (uint16_t)(first + RamTests::BANK_BYTES - 1), 4);
+      printRange(*this, first, (uint16_t)(first + RamTests::BANK_BYTES - 1));
       println();
     }
     bool allWrong = true;
@@ -668,9 +666,7 @@ void RAMTestSuiteConsole::_printSummary(bool clear) {
     println(run.totalErrors);
   } else {
     printVerdict(*this, F("RESULT"), run.outcome);
-    printHex(*this, _rangeStart, 4);
-    print('-');
-    printHex(*this, (uint16_t)(_rangeStart + (run.length - 1)), 4);
+    printRange(*this, _rangeStart, (uint16_t)(_rangeStart + (run.length - 1)));
     print(F(", "));
     _printPasses();
     _printBanks(everyBitWrong);

@@ -1,0 +1,101 @@
+// Text put together in a bounded buffer, the hex digit and the bit count
+// (M1TestHarness/TextBuilder.h, Bits.h).
+//
+// The ledger's lines and the board hints are built in buffers the size of a
+// display line: a text that does not fit is cut, never written past the
+// end, and always ended.
+#include <stdint.h>
+#include <string.h>
+#include <unity.h>
+
+#include "Bits.h"
+#include "TextBuilder.h"
+
+void setUp() {}
+void tearDown() {}
+
+void test_pieces_are_joined_in_order_and_the_text_is_ended() {
+  char out[16];
+  memset(out, 'x', sizeof(out));
+  TextBuilder text(out, sizeof(out));
+  TEST_ASSERT_EQUAL_STRING("", out);
+  text.add("Z");
+  text.number(19);
+  text.add(',');
+  text.add(' ');
+  text.hex4(0x3C0F);
+  TEST_ASSERT_EQUAL_STRING("Z19, 3C0F", out);
+  TEST_ASSERT_EQUAL_UINT8(9, text.used);
+}
+
+void test_a_text_that_does_not_fit_is_cut_and_still_ended() {
+  char out[8];
+  memset(out, 'x', sizeof(out));
+  char guard = 'g';
+  TextBuilder text(out, sizeof(out));
+  text.add("0123456789");
+  TEST_ASSERT_EQUAL_STRING("0123456", out);  // seven characters and the end
+  text.number(42);
+  text.add('!');
+  TEST_ASSERT_EQUAL_STRING("0123456", out);
+  TEST_ASSERT_EQUAL_CHAR('g', guard);
+}
+
+void test_numbers_have_no_leading_zeros_and_zero_is_a_digit() {
+  char out[24];
+  TextBuilder text(out, sizeof(out));
+  text.number(0);
+  text.add(' ');
+  text.number(7);
+  text.add(' ');
+  text.number(65535);
+  TEST_ASSERT_EQUAL_STRING("0 7 65535", out);
+}
+
+void test_hex_is_four_upper_case_digits_with_leading_zeros() {
+  char out[24];
+  TextBuilder text(out, sizeof(out));
+  text.hex4(0x0000);
+  text.add(' ');
+  text.hex4(0x00AB);
+  text.add(' ');
+  text.hex4(0xFFFF);
+  TEST_ASSERT_EQUAL_STRING("0000 00AB FFFF", out);
+}
+
+void test_a_flash_text_is_added_as_it_is() {
+  static const char NAME[] PROGMEM = "Japanese";
+  char out[16];
+  TextBuilder text(out, sizeof(out));
+  text.add("Rev G or ");
+  text.addFlash(NAME);
+  TEST_ASSERT_EQUAL_STRING("Rev G or Japane", out);  // cut at fifteen
+}
+
+void test_every_nibble_has_its_digit() {
+  const char* digits = "0123456789ABCDEF";
+  for (uint8_t nibble = 0; nibble < 16; nibble++) {
+    TEST_ASSERT_EQUAL_CHAR(digits[nibble], hexDigit(nibble));
+  }
+}
+
+void test_bits_are_counted_in_both_bytes() {
+  TEST_ASSERT_EQUAL_UINT8(0, bitCount(0));
+  TEST_ASSERT_EQUAL_UINT8(1, bitCount(0x0001));
+  TEST_ASSERT_EQUAL_UINT8(1, bitCount(0x8000));
+  TEST_ASSERT_EQUAL_UINT8(8, bitCount(0x00FF));
+  TEST_ASSERT_EQUAL_UINT8(4, bitCount(0xA0A0));
+  TEST_ASSERT_EQUAL_UINT8(16, bitCount(0xFFFF));
+}
+
+int main(int, char**) {
+  UNITY_BEGIN();
+  RUN_TEST(test_pieces_are_joined_in_order_and_the_text_is_ended);
+  RUN_TEST(test_a_text_that_does_not_fit_is_cut_and_still_ended);
+  RUN_TEST(test_numbers_have_no_leading_zeros_and_zero_is_a_digit);
+  RUN_TEST(test_hex_is_four_upper_case_digits_with_leading_zeros);
+  RUN_TEST(test_a_flash_text_is_added_as_it_is);
+  RUN_TEST(test_every_nibble_has_its_digit);
+  RUN_TEST(test_bits_are_counted_in_both_bytes);
+  return UNITY_END();
+}

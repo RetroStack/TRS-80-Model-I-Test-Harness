@@ -318,10 +318,9 @@ class DiagnosisConsole::Page : public Ledger::Reader {
   }
 
  private:
-  // The console is the display's width less a pixel at each side, and its
-  // text is 6 pixels to the character (Texts.cpp).
+  // The console's columns (consoleColumns(), Texts.h).
   static uint16_t _columns() {
-    return (uint16_t)((M1Shield.getScreenWidth() - 2) / 6);
+    return consoleColumns();
   }
 
   // A count on the line so far where label and number fit; otherwise on a

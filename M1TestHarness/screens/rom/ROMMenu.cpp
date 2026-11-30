@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 
+#include "../../ConsoleStyle.h"
 #include "../../CountOf.h"
 #include "../../ScreenFactory.h"
 #include "../../Texts.h"
@@ -44,4 +45,11 @@ Screen* ROMMenu::_getSelectedMenuItemScreen(int index) {
     default:
       return nullptr;
   }
+}
+
+void printRomSocket(Print& out, uint8_t socket, uint16_t first, uint16_t last) {
+  out.print(F("ROM "));
+  out.print((char)('A' + socket));
+  out.print(' ');
+  printRange(out, first, last);
 }

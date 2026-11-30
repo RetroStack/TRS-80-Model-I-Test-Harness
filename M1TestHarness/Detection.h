@@ -21,6 +21,7 @@
 
 #include <stdint.h>
 
+#include "./Bits.h"
 #include "./memory_map.h"
 
 namespace Detection {
@@ -129,11 +130,7 @@ inline uint8_t dramFaultyBits(const DramSize& size) {
   }
   const uint8_t wrong =
       (uint8_t)((size.wroteFirst ^ size.readFirst) | (size.wroteSecond ^ size.readSecond));
-  uint8_t count = 0;
-  for (uint8_t bits = wrong; bits != 0; bits = (uint8_t)(bits & (bits - 1))) {
-    count++;
-  }
-  return count <= DRAM_FAULT_BITS_MAX ? wrong : (uint8_t)0;
+  return bitCount(wrong) <= DRAM_FAULT_BITS_MAX ? wrong : (uint8_t)0;
 }
 
 // The DRAM a scan says is there: what answered - and where the scan ended at

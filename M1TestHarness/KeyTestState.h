@@ -9,6 +9,7 @@
 
 #include <stdint.h>
 
+#include "./Bits.h"
 #include "./KeyboardLayout.h"
 
 namespace KeyTest {
@@ -239,11 +240,7 @@ class State {
   }
 
   static uint8_t bits(uint8_t mask) {
-    uint8_t count = 0;
-    for (; mask != 0; mask >>= 1) {
-      count = (uint8_t)(count + (mask & 1));
-    }
-    return count;
+    return bitCount(mask);
   }
 
   // The positions of a row that have a key.

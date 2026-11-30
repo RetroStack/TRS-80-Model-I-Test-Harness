@@ -10,6 +10,7 @@
 
 #include <stdint.h>
 
+#include "./TextBuilder.h"
 #include "./memory_map.h"
 
 namespace MemoryViewer {
@@ -146,10 +147,6 @@ const uint8_t ADDRESS_TEXT_SIZE = 7;                       // "XXXX: " and the t
 const uint8_t HEX_TEXT_SIZE = MAX_BYTES_PER_LINE * 3 + 1;  // "XX " per byte
 const uint8_t ASCII_TEXT_SIZE = MAX_BYTES_PER_LINE + 2;    // a space, one character per byte
 const uint8_t POSITION_TEXT_SIZE = 18;                     // "XXXX-XXXX of XXXX"
-
-inline char hexDigit(uint8_t nibble) {
-  return (char)(nibble < 10 ? '0' + nibble : 'A' + (nibble - 10));
-}
 
 // "4000: " - four hex digits, then a colon and a space.
 inline char* putHex16(uint16_t value, char* out) {

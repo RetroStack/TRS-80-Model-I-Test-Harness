@@ -26,9 +26,11 @@
 
 #include <stdint.h>
 
+#include "./Bits.h"
 #include "./BoardRevision.h"
 #include "./ControlLine.h"
 #include "./FlashData.h"
+#include "./TextBuilder.h"
 
 namespace RevisionHints {
 
@@ -124,24 +126,13 @@ const uint8_t TEXT_SIZE = 28;
 
 const char BOARD_LETTERS[] PROGMEM = "ADEG";
 const char JAPANESE_TEXT[] PROGMEM = "Japanese";
+const char REV_TEXT[] PROGMEM = "Rev ";
+const char OR_TEXT[] PROGMEM = " or ";
+const char COMMA_TEXT[] PROGMEM = ", ";
 
 inline void describe(uint8_t boards, char* out, uint8_t size) {
-  uint8_t used = 0;
-  uint8_t left = 0;
-  for (uint8_t bit = 0; bit < 5; bit++) {
-    left = (uint8_t)(left + ((boards >> bit) & 1));
-  }
-  // One character, as long as it fits.
-  struct {
-    char* out;
-    uint8_t size;
-    uint8_t* used;
-    void operator()(char c) {
-      if (*used + 1 < size) {
-        out[(*used)++] = c;
-      }
-    }
-  } add = {out, size, &used};
+  TextBuilder text(out, size);
+  uint8_t left = bitCount((uint8_t)(boards & 0x1F));
 
   bool first = true;
   bool revSaid = false;
@@ -151,31 +142,21 @@ inline void describe(uint8_t boards, char* out, uint8_t size) {
     }
     left--;
     if (!first && left == 0) {
-      add(' ');
-      add('o');
-      add('r');
-      add(' ');
+      text.addFlash(OR_TEXT);
     } else if (!first) {
-      add(',');
-      add(' ');
+      text.addFlash(COMMA_TEXT);
     }
     if (bit < 4) {
       if (!revSaid) {
-        add('R');
-        add('e');
-        add('v');
-        add(' ');
+        text.addFlash(REV_TEXT);
         revSaid = true;
       }
-      add((char)pgm_read_byte(&BOARD_LETTERS[bit]));
+      text.add((char)pgm_read_byte(&BOARD_LETTERS[bit]));
     } else {
-      for (const char* text = JAPANESE_TEXT; pgm_read_byte(text) != '\0'; text++) {
-        add((char)pgm_read_byte(text));
-      }
+      text.addFlash(JAPANESE_TEXT);
     }
     first = false;
   }
-  out[used] = '\0';
 }
 
 }  // namespace RevisionHints

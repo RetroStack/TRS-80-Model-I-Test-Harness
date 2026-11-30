@@ -24,4 +24,7 @@ class ROMMenu : public MenuScreen {
   };
 };
 
+// The start of a ROM screen's line for a socket: "ROM A 0000-0FFF".
+void printRomSocket(Print& out, uint8_t socket, uint16_t first, uint16_t last);
+
 #endif  // ROM_MENU_H

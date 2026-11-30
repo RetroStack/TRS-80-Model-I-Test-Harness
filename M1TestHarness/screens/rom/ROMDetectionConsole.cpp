@@ -63,12 +63,7 @@ void ROMDetectionConsole::_executeOnce() {
     setProgressValue((uint8_t)(10 + 20 * socket));
     const uint16_t start = Globals.rom.getROMStartAddress(socket);
     setInk(*this, Ink::TEXT);
-    print(F("ROM "));
-    print((char)('A' + socket));
-    print(' ');
-    printHex(*this, start, 4);
-    print('-');
-    printHex(*this, (uint16_t)(start + Globals.rom.getROMLength(socket) - 1), 4);
+    printRomSocket(*this, socket, start, (uint16_t)(start + Globals.rom.getROMLength(socket) - 1));
     print(F(": "));
     checksums[socket] = Globals.rom.getChecksum(socket);
     setInk(*this, Ink::DATA);

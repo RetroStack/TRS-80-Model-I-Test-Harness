@@ -66,12 +66,7 @@ void ROMDumpConsole::_executeOnce() {
     const uint32_t end = (uint32_t)start + Globals.rom.getROMLength(socket);
 
     setInk(*this, Ink::TEXT);
-    print(F("ROM "));
-    print(letter);
-    print(' ');
-    printHex(*this, start, 4);
-    print('-');
-    printHex(*this, (uint16_t)(end - 1), 4);
+    printRomSocket(*this, socket, start, (uint16_t)(end - 1));
     print(F("..."));
 
     // What the lines that follow are, and where they end: a captured log is

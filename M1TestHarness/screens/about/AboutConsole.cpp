@@ -65,8 +65,8 @@ void AboutConsole::_executeOnce() {
              M1Shield.getScreenHeight());
   print(F("Display: "));
   print(displayName);
-  if (ConsoleFit::displaySizeFits(ConsoleFit::columns(M1Shield.getScreenWidth()),
-                                  (uint8_t)strlen(displayName), (uint8_t)strlen(size))) {
+  if (ConsoleFit::displaySizeFits(consoleColumns(), (uint8_t)strlen(displayName),
+                                  (uint8_t)strlen(size))) {
     print(F(" ("));
     print(size);
     print(')');

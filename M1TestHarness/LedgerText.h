@@ -12,53 +12,9 @@
 #include "./FaultDictionary.h"
 #include "./FlashData.h"
 #include "./Probes.h"
+#include "./TextBuilder.h"
 
 namespace LedgerText {
-
-// Text put together piece by piece in a buffer that is never overrun and
-// always ended.
-struct Builder {
-  char* out;
-  uint8_t size;
-  uint8_t used;
-
-  Builder(char* buffer, uint8_t bufferSize) : out(buffer), size(bufferSize), used(0) {
-    out[0] = '\0';
-  }
-  void add(char c) {
-    if (used + 1 < size) {
-      out[used++] = c;
-      out[used] = '\0';
-    }
-  }
-  void add(const char* text) {
-    for (; *text != '\0'; text++) {
-      add(*text);
-    }
-  }
-  void addFlash(const char* text) {
-    for (char c = (char)pgm_read_byte(text); c != '\0'; c = (char)pgm_read_byte(++text)) {
-      add(c);
-    }
-  }
-  void number(uint16_t value) {
-    char digits[5];
-    uint8_t count = 0;
-    do {
-      digits[count++] = (char)('0' + value % 10);
-      value = (uint16_t)(value / 10);
-    } while (value != 0);
-    while (count != 0) {
-      add(digits[--count]);
-    }
-  }
-  void hex4(uint16_t value) {
-    for (int8_t shift = 12; shift >= 0; shift = (int8_t)(shift - 4)) {
-      const uint8_t digit = (uint8_t)((value >> shift) & 0xF);
-      add((char)(digit < 10 ? '0' + digit : 'A' + digit - 10));
-    }
-  }
-};
 
 // ---------------------------------------------------------------------------
 // What a failed probe means
@@ -98,7 +54,7 @@ inline const char* nth(const char* texts, uint8_t n) {
 const uint8_t FAILURE_SIZE = 22;
 
 inline void failure(uint8_t probe, char* out, uint8_t size) {
-  Builder text(out, size);
+  TextBuilder text(out, size);
   uint8_t index = 0;
   switch (Probes::groupOf(probe, index)) {
     case Probes::DATA_NOT_HIGH:
@@ -178,7 +134,7 @@ inline void failures(const Probes::Set& set, char* out, uint8_t size) {
   failure((uint8_t)first, out, size);
   if (count > 1) {
     const uint8_t length = (uint8_t)strlen(out);
-    Builder text(out + length, (uint8_t)(size - length));
+    TextBuilder text(out + length, (uint8_t)(size - length));
     text.add(' ');
     text.add('+');
     text.number((uint16_t)(count - 1));
@@ -257,7 +213,7 @@ struct Runs {
     if (!open) {
       return false;
     }
-    Builder text(out, size);
+    TextBuilder text(out, size);
     text.addFlash(nth(BOARD_PREFIXES, board));
     text.add(prefix);
     if (!numberless) {
@@ -274,7 +230,7 @@ struct Runs {
 
 // One part by name, with its board: "Z19", "kb.Z4".
 inline void partName(const FaultDictionary::Part& part, char* out, uint8_t size) {
-  Builder text(out, size);
+  TextBuilder text(out, size);
   text.addFlash(nth(BOARD_PREFIXES, part.board));
   text.add(part.ref);
 }
