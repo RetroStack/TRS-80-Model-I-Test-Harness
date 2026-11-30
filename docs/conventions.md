@@ -305,7 +305,10 @@ Every line starts with the area it comes from:
 | `UI` | The harness itself: a screen that could not be created |
 
 The tag is written out in the format string. The library's own lines carry its tags
-(`Model1:`, `M1Shield:`, `MenuScreen:`).
+(`Model1:`, `M1Shield:`, `MenuScreen:`). `scripts/check_log.py` (check.sh, rule 20) holds the
+firmware's lines to this table and to the verdict words below, and the scenarios to the
+lines: a verdict is expected with its level (`"[ERR ] DRAM: RESULT FAIL"`), and a refused
+text has to be one a format of the firmware can print.
 
 A test writes three kinds of line, and the third exactly once per run:
 

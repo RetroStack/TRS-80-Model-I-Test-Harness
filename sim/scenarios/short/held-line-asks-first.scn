@@ -9,7 +9,7 @@ target  model-i revg
 fault   net A12 low
 
 expect  "Diag: address stuck LOW: A12" 60000
-expect  "Diag: RESULT FAIL" 20000
+expect  "[ERR ] Diag: RESULT FAIL" 20000
 press   SELECT
 wait    "Opening screen 'Main Menu'" 5000
 refuse  "Opening screen 'HW Detection'"

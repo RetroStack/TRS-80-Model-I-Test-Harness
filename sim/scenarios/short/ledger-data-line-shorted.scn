@@ -11,7 +11,7 @@ target  model-i revg
 fault   net D7 low
 
 wait    "Ledger: bus check, 68 probes, 1 failed" 60000
-wait    "Diag: RESULT FAIL" 20000
+wait    "[ERR ] Diag: RESULT FAIL" 20000
 press   SELECT
 wait    "Ledger: hardware detection, 28 probes, 4 failed" 30000
 wait    "Opening screen 'Main Menu'" 30000

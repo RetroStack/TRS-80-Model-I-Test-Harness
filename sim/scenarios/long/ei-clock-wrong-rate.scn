@@ -33,7 +33,7 @@ refuse  "ticks=37"
 refuse  "ticks=38"
 refuse  "ticks=39"
 expect  "Ledger: EI check, 23 probes, 1 failed" 10000
-expect  "EI: RESULT FAIL" 5000
+expect  "[ERR ] EI: RESULT FAIL" 5000
 
 press   MENU
 wait    "Opening screen 'Exp Interface'" 5000

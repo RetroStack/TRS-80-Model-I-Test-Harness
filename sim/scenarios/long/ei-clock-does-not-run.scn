@@ -28,7 +28,7 @@ expect  "EI: clock clears=1 sets=0 mirror=0 kept=0/0 intFollows=0 intReleased=1 
 expect  "EI: RAM 8000 answers=1 wrongBits=00" 5000
 expect  "EI: RAM C000 answers=1 wrongBits=00" 5000
 expect  "Ledger: EI check, 22 probes, 4 failed" 5000
-expect  "EI: RESULT FAIL" 5000
+expect  "[ERR ] EI: RESULT FAIL" 5000
 refuse  "nothing answers"
 
 press   MENU

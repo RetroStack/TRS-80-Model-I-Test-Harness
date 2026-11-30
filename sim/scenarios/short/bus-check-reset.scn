@@ -8,7 +8,7 @@ wait    "Diag: TEST* release PASS" 60000
 run     1000
 reset   300
 expect  "Diag: reset PASS" 10000
-expect  "Diag: RESULT PASS inconclusive=0" 5000
+expect  "[INFO] Diag: RESULT PASS inconclusive=0" 5000
 
 refuse  "[ERR"
 rules   clean

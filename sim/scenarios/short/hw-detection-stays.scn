@@ -12,7 +12,7 @@ target  model-i revg
 wait    "Opening screen 'Main Menu'" 90000
 select  "HW Detection"
 wait    "Opening screen 'HW Detection'" 5000
-expect  "Detect: RESULT PASS" 30000
+expect  "[INFO] Detect: RESULT PASS" 30000
 run     12000
 press   MENU
 wait    "Opening screen 'Main Menu'" 5000

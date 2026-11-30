@@ -8,7 +8,7 @@ wait    "Opening screen 'Main Menu'" 60000
 select  "ROM"
 wait    "Opening screen 'ROM'" 5000
 select  "ROM Detection"
-expect  "ROM: RESULT PASS" 60000
+expect  "[INFO] ROM: RESULT PASS" 60000
 
 refuse  "[ERR"
 rules   clean

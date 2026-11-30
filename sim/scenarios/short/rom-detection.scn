@@ -9,7 +9,7 @@ select  "ROM"
 wait    "Opening screen 'ROM'" 5000
 select  "ROM Detection"
 expect  "ROM: START" 10000
-expect  "ROM: RESULT INCONCLUSIVE type=- A=E076 B=F152 C=F88B" 60000
+expect  "[WARN] ROM: RESULT INCONCLUSIVE type=- A=E076 B=F152 C=F88B" 60000
 
 rules   clean
 fights  none

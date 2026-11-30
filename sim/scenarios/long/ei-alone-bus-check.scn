@@ -26,7 +26,7 @@ expect  "Diag: control stuckHigh=0000 stuckLow=0000" 5000
 expect  "Diag: INT* reads LOW - normal with an Expansion Interface" 5000
 expect  "Diag: TEST* release PASS" 5000
 expect  "Diag: reset not run, no Model I" 5000
-expect  "Diag: RESULT INCONCLUSIVE inconclusive=1" 5000
+expect  "[WARN] Diag: RESULT INCONCLUSIVE inconclusive=1" 5000
 refuse  "Diag: TEST* LOW before the harness drives it"
 refuse  "Diag: Model I"
 

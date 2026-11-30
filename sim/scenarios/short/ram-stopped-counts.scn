@@ -23,7 +23,7 @@ expect  "DRAM: Repeated Write normal errors=" 30000
 hold    MENU 6000
 expect  " stopped errors=" 30000
 expect  "DRAM: Main board bit 3 (Z19) errors=" 10000
-expect  "DRAM: RESULT ABORTED pass=" 5000
+expect  "[WARN] DRAM: RESULT ABORTED pass=" 5000
 refuse  "DRAM: RESULT FAIL"
 press   RIGHT
 press   MENU

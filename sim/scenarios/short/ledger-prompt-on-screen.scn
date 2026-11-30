@@ -33,6 +33,9 @@ expect  "good=108 seen=6 eye=0 unreached=32" 5000
 expect  "Ledger: SEEN WORKING: Y1 Z23 Z40 Z56 Z69-70" 5000
 expect  "Ledger: END" 5000
 
+# A healthy machine: nothing at error level, start to end.
+refuse  "[ERR"
+
 rules   clean
 fights  none
 refresh below 2000

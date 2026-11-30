@@ -14,7 +14,7 @@ fault   pin Z19 14 low
 expect  "Detect: DRAM scan ended at 4000 (wrote A0/5F, read A0/57)" 60000
 expect  "Config: DRAM size 0KB -> 16KB" 5000
 expect  "Detect: DRAM at 4000 answers with bits 08 wrong" 5000
-expect  "Detect: RESULT INCONCLUSIVE" 5000
+expect  "[WARN] Detect: RESULT INCONCLUSIVE" 5000
 refuse  "no DRAM answered"
 wait    "Opening screen 'Main Menu'" 60000
 select  "DRAM"
@@ -27,7 +27,7 @@ press   RIGHT
 expect  "DRAM: Checkerboard normal errors=8192 first=4001 exp=AA bits=08" 60000
 expect  "DRAM: Checkerboard inverted errors=8192 first=4000 exp=AA bits=08" 60000
 expect  "DRAM: Main board bit 3 (Z19) errors=16384" 10000
-expect  "DRAM: RESULT FAIL errors=16384" 10000
+expect  "[ERR ] DRAM: RESULT FAIL errors=16384" 10000
 
 rules   clean
 fights  none

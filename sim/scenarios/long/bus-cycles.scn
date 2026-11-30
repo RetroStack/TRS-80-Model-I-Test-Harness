@@ -18,7 +18,7 @@ press   UP
 press   SELECT
 expect  "Config: target not set -> nothing" 5000
 wait    "Opening screen 'Bus Check'" 5000
-expect  "Diag: RESULT FAIL" 60000
+expect  "[ERR ] Diag: RESULT FAIL" 60000
 press   SELECT
 wait    "Opening screen 'Main Menu'" 10000
 

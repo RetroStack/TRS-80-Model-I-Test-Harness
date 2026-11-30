@@ -20,7 +20,7 @@ wait    "Opening screen 'DRAM Single'" 5000
 press   RIGHT
 expect  "DRAM: START range=4000-BFFF" 10000
 expect  "DRAM: memory that keeps no two values in 1 bank(s)" 120000
-expect  "DRAM: RESULT FAIL errors=1 no two values kept" 5000
+expect  "[ERR ] DRAM: RESULT FAIL errors=1 no two values kept" 5000
 
 rules   clean
 fights  none

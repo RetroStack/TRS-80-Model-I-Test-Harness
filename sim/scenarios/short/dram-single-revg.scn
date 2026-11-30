@@ -16,7 +16,7 @@ press   RIGHT
 expect  "DRAM: START range=4000-7FFF tested=FF passes=2" 10000
 expect  "DRAM: Checkerboard normal errors=0" 60000
 expect  "DRAM: Checkerboard inverted errors=0" 60000
-expect  "DRAM: RESULT PASS errors=0" 10000
+expect  "[INFO] DRAM: RESULT PASS errors=0" 10000
 
 refuse  "[ERR"
 rules   clean

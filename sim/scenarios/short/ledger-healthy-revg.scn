@@ -40,6 +40,9 @@ refuse  "Ledger: suspect Z"
 refuse  "Ledger: machine seen"
 refuse  "Ledger: not explained"
 
+# A healthy machine: nothing at error level, start to end.
+refuse  "[ERR"
+
 rules   clean
 fights  none
 refresh below 2000

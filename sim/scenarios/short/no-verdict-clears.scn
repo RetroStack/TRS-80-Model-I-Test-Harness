@@ -12,7 +12,7 @@ wait    "Opening screen 'Main Menu'" 30000
 select  "Exp Interface"
 wait    "Opening screen 'Exp Interface'" 5000
 select  "EI Check"
-expect  "EI: RESULT FAIL" 30000
+expect  "[ERR ] EI: RESULT FAIL" 30000
 press   MENU
 wait    "Opening screen 'Exp Interface'" 5000
 press   MENU
@@ -20,13 +20,13 @@ wait    "Opening screen 'Main Menu'" 5000
 
 fault   net ~{TEST} high
 select  "HW Detection"
-expect  "Detect: RESULT SKIPPED bus not available" 30000
+expect  "[ERR ] Detect: RESULT SKIPPED bus not available" 30000
 press   SELECT
 wait    "Opening screen 'Main Menu'" 5000
 select  "Exp Interface"
 wait    "Opening screen 'Exp Interface'" 5000
 select  "EI Check"
-expect  "EI: RESULT SKIPPED bus not available" 30000
+expect  "[ERR ] EI: RESULT SKIPPED bus not available" 30000
 press   MENU
 wait    "Opening screen 'Exp Interface'" 5000
 press   MENU

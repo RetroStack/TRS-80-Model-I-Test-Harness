@@ -14,7 +14,7 @@ wait    "Opening screen 'VRAM Single'" 5000
 press   RIGHT
 
 expect  "VRAM: Main board bit 3 (Z45)" 60000
-expect  "VRAM: RESULT FAIL" 10000
+expect  "[ERR ] VRAM: RESULT FAIL" 10000
 press   MENU
 wait    "Opening screen 'VRAM Single'" 5000
 

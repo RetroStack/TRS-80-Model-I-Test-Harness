@@ -387,6 +387,20 @@ else
   echo "$generated" | sed 's/^/        /'
 fi
 
+# 20. The serial log against conventions 3.1, and the scenarios against the
+#     log: every line the firmware writes starts with a tag of the table,
+#     RESULT is followed by a verdict, a scenario expects a verdict with its
+#     level, and it refuses only what a format of the firmware can print - a
+#     line reworded no longer leaves the refusal of its old words passing for
+#     ever (scripts/check_log.py).
+rule=20
+if logcheck="$(python3 -B scripts/check_log.py 2>&1)"; then
+  pass "log lines follow conventions 3.1; scenarios pin verdict levels and refuse real lines"
+else
+  fail "log lines or scenarios against conventions 3.1:"
+  echo "$logcheck" | sed 's/^/        /'
+fi
+
 summary="$passes ok, $skips skipped${skipped:+ ($skipped)}, $failures failed"
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
   echo "scripts/check.sh: $summary" >>"$GITHUB_STEP_SUMMARY"

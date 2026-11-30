@@ -23,7 +23,7 @@ wait    "Ledger: END" 5000
 # RIGHT opens the test the ledger asks for.
 press   RIGHT
 expect  "Ledger: ROM detection, 3 probes, 0 failed" 60000
-wait    "ROM: RESULT PASS" 10000
+wait    "[INFO] ROM: RESULT PASS" 10000
 # Opened from Diagnosis, its MENU leads back there.
 press   MENU
 expect  "Opening screen 'Diagnosis'" 5000

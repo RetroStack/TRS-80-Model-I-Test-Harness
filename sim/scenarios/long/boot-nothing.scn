@@ -6,7 +6,7 @@ name    Nothing on the cable: the bus check stops at TEST*
 
 target  nothing
 expect  "Diag: TEST* LOW before the harness drives it" 60000
-expect  "Diag: RESULT ABORTED" 5000
+expect  "[ERR ] Diag: RESULT ABORTED" 5000
 
 rules   clean
 fights  none

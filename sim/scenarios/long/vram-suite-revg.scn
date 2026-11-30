@@ -12,7 +12,7 @@ wait    "Opening screen 'VRAM Tests'" 5000
 press   RIGHT
 
 expect  "VRAM: START range=3C00-3FFF tested=BF passes=19" 10000
-expect  "VRAM: RESULT PASS errors=0" 120000
+expect  "[INFO] VRAM: RESULT PASS errors=0" 120000
 
 refuse  "[ERR"
 rules   clean

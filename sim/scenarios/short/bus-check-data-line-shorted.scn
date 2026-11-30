@@ -9,7 +9,7 @@ fault   net D3 low
 expect  "Diag: data stuckHigh=0000 stuckLow=0008" 60000
 expect  "Diag: data stuck LOW: D3" 5000
 expect  "Diag: address stuckHigh=0000 stuckLow=0000" 5000
-expect  "Diag: RESULT FAIL" 20000
+expect  "[ERR ] Diag: RESULT FAIL" 20000
 
 rules   clean
 fights  none but D3 2ms

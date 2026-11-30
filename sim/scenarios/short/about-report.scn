@@ -34,7 +34,7 @@ wait    "Opening screen 'Main Menu'" 5000
 select  "ROM"
 wait    "Opening screen 'ROM'" 5000
 select  "ROM Detection"
-wait    "ROM: RESULT INCONCLUSIVE" 60000
+wait    "[WARN] ROM: RESULT INCONCLUSIVE" 60000
 press   MENU
 wait    "Opening screen 'ROM'" 5000
 press   MENU

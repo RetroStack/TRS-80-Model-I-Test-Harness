@@ -25,7 +25,7 @@ expect  "Diag: address stuckHigh=0000 stuckLow=0000" 5000
 expect  "Diag: control stuckHigh=0000 stuckLow=0000" 5000
 expect  "Diag: TEST* release PASS" 5000
 expect  "Diag: reset INCONCLUSIVE" 10000
-expect  "Diag: RESULT INCONCLUSIVE inconclusive=1" 5000
+expect  "[WARN] Diag: RESULT INCONCLUSIVE inconclusive=1" 5000
 
 wait    "Opening screen 'HW Detection'" 15000
 # Bit 6 of video RAM is made from bits 5 and 7, not stored.
@@ -37,7 +37,7 @@ expect  "Detect: DRAM 16 KB" 5000
 # Ground on pin 39, RAS* and CAS* let go, seven bits of video RAM: of the
 # boards there are, only a Rev G is all three. A hint; nothing is set.
 expect  "Detect: revision hint: Rev G (answers=1 pin39low=1 rasCasHeld=0/1 bit6=0/1)" 20000
-expect  "Detect: RESULT PASS" 5000
+expect  "[INFO] Detect: RESULT PASS" 5000
 wait    "Opening screen 'Main Menu'" 15000
 
 refuse  "[ERR"

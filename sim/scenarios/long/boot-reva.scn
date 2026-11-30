@@ -14,7 +14,7 @@ target  model-i reva
 expect  "Diag: control stuck HIGH: RAS*, CAS*" 60000
 expect  "Diag: control stuck LOW: MUX" 5000
 expect  "Diag: RAS*, CAS* HIGH and MUX LOW is what a Rev A holds" 5000
-expect  "Diag: RESULT FAIL" 20000
+expect  "[ERR ] Diag: RESULT FAIL" 20000
 
 # A FAIL stays until somebody has seen it.
 press   SELECT
@@ -35,7 +35,7 @@ wait    "Opening screen 'Main Menu'" 5000
 select  "Bus Check"
 expect  "Diag: control stuckHigh=0000 stuckLow=0000" 60000
 expect  "Diag: RAS*, CAS*, MUX held by the board, as a Rev A does - not counted" 5000
-expect  "Diag: RESULT INCONCLUSIVE inconclusive=1" 20000
+expect  "[WARN] Diag: RESULT INCONCLUSIVE inconclusive=1" 20000
 
 rules   clean
 fights  none but RAS* 300ms CAS* 80ms MUX 200ms

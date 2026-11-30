@@ -7,9 +7,9 @@ name    A healthy Rev G with its Expansion Interface: 48K, and INT* low
 
 target  model-i+ei revg
 expect  "Diag: INT* reads LOW - normal with an Expansion Interface" 60000
-expect  "Diag: RESULT INCONCLUSIVE" 20000
+expect  "[WARN] Diag: RESULT INCONCLUSIVE" 20000
 expect  "Detect: DRAM 48 KB" 30000
-expect  "Detect: RESULT PASS" 5000
+expect  "[INFO] Detect: RESULT PASS" 5000
 wait    "Opening screen 'Main Menu'" 15000
 
 refuse  "[ERR"

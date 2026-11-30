@@ -19,7 +19,7 @@ expect  "EI: clock clears=1 sets=1 mirror=1 kept=1/1 intFollows=1 intReleased=1 
 expect  "EI: RAM 8000 answers=1 wrongBits=08" 5000
 expect  "EI: RAM C000 answers=1 wrongBits=00" 5000
 expect  "Ledger: EI check, 23 probes, 1 failed" 5000
-expect  "EI: RESULT FAIL" 5000
+expect  "[ERR ] EI: RESULT FAIL" 5000
 
 press   MENU
 wait    "Opening screen 'Exp Interface'" 5000

@@ -28,7 +28,7 @@ refuse  "Ledger: swap "
 
 # MENU on a test that Diagnosis opened leads back to Diagnosis.
 press   RIGHT
-wait    "ROM: RESULT INCONCLUSIVE" 60000
+wait    "[WARN] ROM: RESULT INCONCLUSIVE" 60000
 press   MENU
 expect  "Opening screen 'Diagnosis'" 5000
 expect  "Ledger: swap Z19 with Z18 (4116)" 20000

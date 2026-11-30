@@ -34,7 +34,7 @@ press   RIGHT
 expect  "EI RAM: START range=8000-BFFF" 30000
 expect  "EI RAM: Exp. Interface bit 3 (Z13) errors=" 900000
 expect  "Ledger: EI RAM test, 8 probes, 1 failed" 5000
-expect  "EI RAM: RESULT FAIL" 5000
+expect  "[ERR ] EI RAM: RESULT FAIL" 5000
 refuse  "(Z12) errors="
 refuse  "(Z14) errors="
 

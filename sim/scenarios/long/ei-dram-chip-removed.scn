@@ -32,7 +32,7 @@ expect  "DRAM: Exp. Interface bit 3 (Z13)" 120000
 # The summary of three banks is longer than a page and waits for a button
 # at the page break. The verdict is in the log, and on the LED, before that:
 # nobody presses anything here.
-expect  "DRAM: RESULT FAIL" 5000
+expect  "[ERR ] DRAM: RESULT FAIL" 5000
 refuse  "Main board bit"
 
 rules   clean

@@ -28,7 +28,7 @@ expect  "EI: RAM C000 answers=1 wrongBits=00" 5000
 # harness's pull-ups.
 expect  "EI: printer 37E8=FF driven=F0" 5000
 expect  "Ledger: EI check, 23 probes, 0 failed" 5000
-expect  "EI: RESULT PASS ticks=" 5000
+expect  "[INFO] EI: RESULT PASS ticks=" 5000
 refuse  "ticks=0"
 
 # The ledger: the interface's parts, and no table of a main board missed.

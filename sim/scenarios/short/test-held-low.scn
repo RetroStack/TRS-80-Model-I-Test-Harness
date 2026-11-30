@@ -12,7 +12,7 @@ name    TEST* held low: the bus check stops, and the harness does not drive it h
 target  model-i revg
 fault   net ~{TEST} low
 expect  "Diag: TEST* LOW before the harness drives it" 60000
-expect  "Diag: RESULT ABORTED" 5000
+expect  "[ERR ] Diag: RESULT ABORTED" 5000
 press   MENU
 wait    "Opening screen 'Main Menu'" 5000
 run     30000

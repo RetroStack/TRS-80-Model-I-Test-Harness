@@ -20,6 +20,9 @@ expect  "Detect: board revision is set to Rev D, which does not fit" 5000
 # Nothing is changed for the operator.
 refuse  "Config: board revision Rev D ->"
 
+# A healthy machine: nothing at error level, start to end.
+refuse  "[ERR"
+
 rules   clean
 fights  none
 refresh below 2000

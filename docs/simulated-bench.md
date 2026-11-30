@@ -94,8 +94,8 @@ fights  none
 | `fault pin <part> <pin> low` / `high` / `open` / `none` | one pin of a part; `none` takes the fault back, for a chip that has been pulled or swapped |
 | `fault net <name> low` / `high` | a line shorted to a rail |
 | `fault bridge <name> <name>` | two lines shorted to each other |
-| `wait "<text>" <ms>`, `expect "<text>" <ms>` | run until the serial log says so, looking only after the last match |
-| `refuse "<text>"` | the log so far must not say so |
+| `wait "<text>" <ms>`, `expect "<text>" <ms>` | run until the serial log says so, looking only after the last match. A verdict is expected with its level: `"[ERR ] DRAM: RESULT FAIL"` (`scripts/check.sh`, rule 20) |
+| `refuse "<text>"` | the log so far must not say so. The text has to be one that a format of the firmware can print, or the refusal would pass for ever once the line is reworded (rule 20) |
 | `atleast "<text>" <number>` | the number right after the text, where the log last says it, is at least that: `atleast "minFree=" 400` |
 | `press <button> [<times>]` | `MENU SELECT LEFT RIGHT UP DOWN`; waits until the screen is drawn and the firmware reads its buttons, as an operator waits for a screen to be finished |
 | `hold <button> <ms>` | a button held that long, once the screen is drawn: for what looks at a button only now and then, as a RAM run looks at MENU between its phases |

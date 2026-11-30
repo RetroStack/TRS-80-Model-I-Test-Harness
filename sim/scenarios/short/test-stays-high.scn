@@ -14,7 +14,7 @@ name    TEST* held high: the bus check stops, and nothing takes the bus after it
 target  model-i revg
 fault   net ~{TEST} high
 expect  "Diag: TEST* pin does not read LOW when driven (0 of 200 LOW)" 60000
-expect  "Diag: RESULT ABORTED" 5000
+expect  "[ERR ] Diag: RESULT ABORTED" 5000
 press   MENU
 wait    "Opening screen 'Main Menu'" 5000
 select  "HW Detection"
