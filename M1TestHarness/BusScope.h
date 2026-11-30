@@ -72,9 +72,12 @@ void showBusRefused(ConsoleScreen& screen, const __FlashStringHelper* tag);
 // The takeover canary (BusCanary.h), for a test that holds the bus and is
 // about to blame chips for what it reads: whether the start of the ROM reads
 // as it did at earlier takeovers. False means that what this takeover reads
-// cannot be trusted; one warning in the log says why. `who` names the caller
-// there. It takes a few milliseconds - an estimate, not a measurement.
-bool busCanaryAgrees(const __FlashStringHelper* who);
+// cannot be trusted; one warning in the log says why, with both readings.
+// What is learnt, at the first takeover, and what cannot be judged, where no
+// ROM answers, are one information line each; `again` - the same test asking
+// a second time - leaves the second out. `who` names the caller there. It
+// takes a few milliseconds - an estimate, not a measurement.
+bool busCanaryAgrees(const __FlashStringHelper* who, bool again = false);
 // What a screen shows with its result when the canary did not agree.
 const __FlashStringHelper* busUnreliableText();
 

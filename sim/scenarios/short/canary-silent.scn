@@ -1,0 +1,21 @@
+name    A healthy Rev G whose ROM goes silent: the canary says what it read before, and that nothing answers now
+
+# The first takeover learns the canary: the signature of the first 256 bytes
+# of ROM. With the ROM out of its socket the next takeover reads one value
+# throughout. Before 1.3.0 the warning gave the old signature alone, and
+# read the same for a ROM that answers otherwise and one that is silent.
+
+target  model-i revg
+
+expect  "Bus: ROM canary learnt (hardware detection), " 60000
+wait    "Opening screen 'Main Menu'" 60000
+fault   remove Z33
+select  "ROM"
+wait    "Opening screen 'ROM'" 5000
+select  "ROM Detection"
+expect  "Bus: ROM canary changed (ROM detection), was " 30000
+expect  "now silent" 5000
+
+rules   clean
+fights  none
+refresh below 2000

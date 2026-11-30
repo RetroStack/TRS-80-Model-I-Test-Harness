@@ -481,7 +481,7 @@ void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLeng
   }
 
   if (!_stopRequested) {
-    busTrusted = busCanaryAgrees(_tag) && busTrusted;
+    busTrusted = busCanaryAgrees(_tag, true) && busTrusted;
   }
 
   // All reads and writes are done: give the bus back before the summary,

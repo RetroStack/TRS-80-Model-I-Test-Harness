@@ -93,14 +93,41 @@ struct CanaryIo {
 
 }  // namespace
 
-bool busCanaryAgrees(const __FlashStringHelper* who) {
+// The same two readings as BusCanary::check(), kept for the log: both sides
+// of what was compared. `again`: the same test asks a second time, and what
+// cannot be judged has been said once already.
+bool busCanaryAgrees(const __FlashStringHelper* who, bool again) {
   CanaryIo io;
-  const uint16_t before = busCanaryKnown.signature;
-  const BusCanary::Verdict verdict = BusCanary::check(io, busCanaryKnown);
-  if (verdict == BusCanary::Verdict::UNSTABLE) {
-    Globals.logger.warnF(F("Bus: ROM canary unstable (%S), two readings differ"), who);
-  } else if (verdict == BusCanary::Verdict::CHANGED) {
-    Globals.logger.warnF(F("Bus: ROM canary changed (%S), was %04X"), who, before);
+  const BusCanary::Known before = busCanaryKnown;
+  const BusCanary::Reading first = BusCanary::read(io);
+  const BusCanary::Reading second = BusCanary::read(io);
+  const BusCanary::Verdict verdict = BusCanary::judge(busCanaryKnown, first, second);
+  switch (verdict) {
+    case BusCanary::Verdict::UNSTABLE:
+      Globals.logger.warnF(F("Bus: ROM canary unstable (%S), read %04X then %04X"), who,
+                           first.signature, second.signature);
+      break;
+    case BusCanary::Verdict::CHANGED:
+      // A ROM that reads otherwise, or one that no longer answers: the
+      // machine switched off, the cable come loose.
+      if (first.oneValue) {
+        Globals.logger.warnF(F("Bus: ROM canary changed (%S), was %04X now silent"), who,
+                             before.signature);
+      } else {
+        Globals.logger.warnF(F("Bus: ROM canary changed (%S), was %04X now %04X"), who,
+                             before.signature, first.signature);
+      }
+      break;
+    case BusCanary::Verdict::NO_ROM:
+      if (!again) {
+        Globals.logger.infoF(F("Bus: ROM canary cannot judge (%S), no ROM answers"), who);
+      }
+      break;
+    default:  // SAME
+      if (!before.valid) {
+        Globals.logger.infoF(F("Bus: ROM canary learnt (%S), %04X"), who, first.signature);
+      }
+      break;
   }
   return BusCanary::trustworthy(verdict);
 }
