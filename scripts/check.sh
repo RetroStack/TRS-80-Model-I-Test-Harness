@@ -308,13 +308,14 @@ fi
 # 15. The other libraries in the local Arduino folder are the versions CI
 #     installs. [env:mega2560] compiles them from there, so an older display
 #     driver there makes a local image that is not the one CI tested. The
-#     versions are those of the Arduino job in .github/workflows/build.yml.
+#     versions are those of .github/actions/arduino-setup/action.yml, which
+#     both workflows use.
 #     Skipped where there is no such folder.
 rule=15
 if [ ! -d "$arduino_libraries" ]; then
   skip versions "no local Arduino libraries folder to compare with the pinned versions"
 else
-  off_pin="$(sed -n 's/^ *"\([^"@]*\)@\([0-9][0-9.]*\)" *\\*$/\1|\2/p' .github/workflows/build.yml |
+  off_pin="$(sed -n 's/^ *"\([^"@]*\)@\([0-9][0-9.]*\)" *\\*$/\1|\2/p' .github/actions/arduino-setup/action.yml |
     while IFS='|' read -r name version; do
       for properties in "$arduino_libraries"/*/library.properties; do
         [ -f "$properties" ] || continue
@@ -399,6 +400,18 @@ if logcheck="$(python3 -B scripts/check_log.py 2>&1)"; then
 else
   fail "log lines or scenarios against conventions 3.1:"
   echo "$logcheck" | sed 's/^/        /'
+fi
+
+# 21. The versions of the core and the libraries are written once for CI, in
+#     .github/actions/arduino-setup/action.yml; platformio.ini, config.h and
+#     README.md state them as well, for the other build path and for whoever
+#     builds by hand, and have to agree (scripts/check_pins.py).
+rule=21
+if pins="$(python3 -B scripts/check_pins.py 2>&1)"; then
+  pass "platformio.ini, config.h and README.md state the versions CI installs"
+else
+  fail "a version stated otherwise than CI installs it:"
+  echo "$pins" | sed 's/^/        /'
 fi
 
 summary="$passes ok, $skips skipped${skipped:+ ($skipped)}, $failures failed"

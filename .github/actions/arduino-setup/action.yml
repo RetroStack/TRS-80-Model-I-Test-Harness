@@ -1,0 +1,51 @@
+name: Arduino set-up
+description: >
+  arduino-cli, the Arduino AVR core and the libraries at the versions the
+  firmware is built with, and the TRS-80 Model I library at its commit, in
+  .ci-libraries. The one place in CI these versions are written:
+  scripts/check.sh holds the local Arduino libraries (rule 15) and
+  platformio.ini, config.h and README.md (rule 21) to them.
+
+inputs:
+  library-ref:
+    description: The commit of RetroStack/TRS-80-Model-I-Arduino-Library (M1_LIBRARY_REF)
+    required: true
+
+runs:
+  using: composite
+  steps:
+    # Checked out at the pinned commit instead of `arduino-cli lib install
+    # --git-url`, which needs the "unsafe install" switch and follows the
+    # default branch.
+    - name: Check out the TRS-80 Model I library
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        repository: RetroStack/TRS-80-Model-I-Arduino-Library
+        ref: ${{ inputs.library-ref }}
+        path: .ci-libraries/TRS-80-Model-I-Arduino-Library
+        persist-credentials: false
+
+    - name: Install arduino-cli
+      uses: arduino/setup-arduino-cli@b3cda96fddef6af6c56b4c5efb5c47e2357935db # v2.1.0
+      with:
+        version: 1.4.1
+
+    # --no-deps: every library is listed with its version, so nothing is
+    # pulled in at "latest" behind our back. The last four are the drivers of
+    # the displays that the ST7735/ST7789 library does not cover; each of them
+    # needs GFX and BusIO and nothing else. config.h lists the same versions
+    # for whoever builds for such a panel.
+    - name: Install core and libraries
+      shell: bash
+      run: |
+        arduino-cli core update-index
+        arduino-cli core install arduino:avr@1.8.7
+        arduino-cli lib install --no-deps \
+          "Adafruit BusIO@1.17.4" \
+          "Adafruit GFX Library@1.12.6" \
+          "Adafruit ST7735 and ST7789 Library@1.11.0" \
+          "SD@1.3.0" \
+          "Adafruit ILI9341@1.6.3" \
+          "Adafruit HX8357 Library@1.1.20" \
+          "Adafruit SSD1306@2.5.16" \
+          "Adafruit SH110X@2.1.14"

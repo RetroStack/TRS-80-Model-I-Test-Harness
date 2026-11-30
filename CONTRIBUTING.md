@@ -44,6 +44,20 @@ sh scripts/check.sh             # project rules: ASCII, line endings, registrati
 - A new or changed test of the Model I says in its pull request what it was tried on: the
   board revision, with or without an Expansion Interface, or "not tried on hardware".
 
+## Updating a pin
+
+Every tool and library is pinned to an exact version, and each pin is written in more than
+one place. Change them together; `scripts/check.sh` fails where they differ.
+
+| Pin | Where | Then |
+| --- | --- | --- |
+| The TRS-80 Model I library's commit | `M1_LIBRARY_REF` in `.github/workflows/build.yml` and `release.yml`, `[env:mega2560_ci]` in `platformio.ini`, `test/support/boardsim/SimBus.h` (rules 5, 9) | Keep your local checkout on it. The pin map may have moved: the build refuses wrong masks (`static_assert`s against `sim/PinMap.h`); run the whole bench, the refresh check with it |
+| Arduino AVR core, the libraries, arduino-cli | `.github/actions/arduino-setup/action.yml`; the libraries also in `platformio.ini`, the display drivers in `M1TestHarness/config.h`, both in `README.md` (rules 15, 21) | Both build paths, the nine displays, the short bench set on both images |
+| PlatformIO | `pip install` in `.github/workflows/build.yml` | Both PlatformIO jobs |
+| simavr | `SIMAVR_COMMIT` in `sim/build_simavr.sh` | The whole bench and its self-test |
+| clang-format | `.github/workflows/build.yml` and the check in `scripts/check.sh` (rule 7) | `scripts/check.sh`; a new version can format differently |
+| The actions | by commit SHA in the workflows and in `.github/actions/arduino-setup/` | Dependabot proposes updates monthly; read what changed before merging |
+
 ## Releases
 
 The version is in `M1TestHarness/globals.cpp` and heads the top entry of `CHANGELOG.md`;

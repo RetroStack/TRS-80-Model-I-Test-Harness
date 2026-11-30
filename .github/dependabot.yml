@@ -6,3 +6,8 @@ updates:
     directory: /
     schedule:
       interval: monthly
+  # The actions the composite set-up action uses.
+  - package-ecosystem: github-actions
+    directory: /.github/actions/arduino-setup
+    schedule:
+      interval: monthly
