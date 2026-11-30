@@ -17,6 +17,15 @@
 #include "../diagnosis/DiagnosisConsole.h"
 #include "./ROMMenu.h"
 
+namespace {
+
+// What the bus, the canary and the ledger call this test.
+const __FlashStringHelper* romDetectionWho() {
+  return F("ROM detection");
+}
+
+}  // namespace
+
 ROMDetectionConsole::ROMDetectionConsole() : ConsoleScreen() {
   setTitleF(ScreenName::romDetection());
 
@@ -31,7 +40,7 @@ void ROMDetectionConsole::_executeOnce() {
   Globals.logger.infoF(F("ROM: START"));
 
   BusScope bus;
-  if (!bus.acquire(F("ROM detection"))) {
+  if (!bus.acquire(romDetectionWho())) {
     showBusRefused(*this, F("ROM"));
     Globals.clearLastOutcome(TestArea::ROM);
     return;
@@ -44,7 +53,7 @@ void ROMDetectionConsole::_executeOnce() {
 
   // Whether this takeover reads the start of the ROM as earlier ones did:
   // for the text of a set that is not recognised, below.
-  const bool busTrusted = busCanaryAgrees(F("ROM detection"));
+  const bool busTrusted = busCanaryAgrees(romDetectionWho());
 
   // The checksum of each of the four ROM sockets, A to D, with the addresses
   // it covers: "ROM A 0000-0FFF: 0xAE5D". A line appears when its checksum is
@@ -128,7 +137,7 @@ void ROMDetectionConsole::_executeOnce() {
     findings.clear();
     ProbeEvidence::ofRom(checksums, findings);
     SwapCheck::noteRomAreasLost(Globals.getSwap(), findings);
-    if (!Globals.recordEvidence(findings, F("ROM detection"), TestArea::ROM)) {
+    if (!Globals.recordEvidence(findings, romDetectionWho(), TestArea::ROM)) {
       println();
       setInk(*this, Ink::WARN);
       printWrapped(*this, Text::notKeptForDiagnosis());

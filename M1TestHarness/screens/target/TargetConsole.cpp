@@ -101,8 +101,9 @@ void TargetConsole::_ask() {
                          SeenWorking::SCAN_SAMPLES);
   }
 
-  printSign(*this, F("RAS* "), signs.rasMoves, F("moves"), F("is still"));
-  printSign(*this, F("RD* "), signs.rdMoves, F("moves"), F("is still"));
+  const __FlashStringHelper* still = F("is still");
+  printSign(*this, F("RAS* "), signs.rasMoves, F("moves"), still);
+  printSign(*this, F("RD* "), signs.rdMoves, F("moves"), still);
   printSign(*this, F("Pin 39 "), signs.pin39Low, F("at ground: a main board"), F("not at ground"));
 
   if (Target::isPassThrough(signs)) {
@@ -132,14 +133,15 @@ void TargetConsole::_ask() {
         Target::askMemory(io, memory);
       }
       bus.release();
-      printSign(*this, F("ROM's place "), signs.romDrives, F("answers"), F("is silent"));
-      printSign(*this, F("Keyboard port "), signs.keyboardDrives, F("answers"), F("is silent"));
-      printSign(*this, F("Interface clock "), signs.timerAnswers, F("ticks"), F("is silent"));
+      const __FlashStringHelper* silent = F("is silent");
+      printSign(*this, F("ROM's place "), signs.romDrives, F("answers"), silent);
+      printSign(*this, F("Keyboard port "), signs.keyboardDrives, F("answers"), silent);
+      printSign(*this, F("Interface clock "), signs.timerAnswers, F("ticks"), silent);
       if (memory.asked) {
-        printSign(*this, F("Memory 8000-FFFF "), memory.high, F("answers"), F("is silent"));
+        printSign(*this, F("Memory 8000-FFFF "), memory.high, F("answers"), silent);
       }
       if (memory.high) {
-        printSign(*this, F("Memory at 4000 "), memory.low, F("answers"), F("is silent"));
+        printSign(*this, F("Memory at 4000 "), memory.low, F("answers"), silent);
       }
     } else {
       printBusRefused(*this);

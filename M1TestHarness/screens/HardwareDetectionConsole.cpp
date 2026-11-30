@@ -24,6 +24,20 @@
 
 namespace {
 
+// What the bus, the canary and the ledger call this test.
+const __FlashStringHelper* detectionWho() {
+  return F("hardware detection");
+}
+
+// A ROM whose sums are in no table, on the screen and in the log.
+const __FlashStringHelper* detectionRomNotRecognised() {
+  return F("not recognised");
+}
+
+}  // namespace
+
+namespace {
+
 // The size the DRAM tests are set up for when no DRAM answered and the
 // operator has not chosen one: the standard machine.
 
@@ -70,9 +84,9 @@ void HardwareDetectionConsole::_executeOnce() {
   // One bus takeover for both probes. Without the bus nothing is probed and
   // nothing that is stored changes.
   BusScope bus;
-  _probed = bus.acquire(F("hardware detection"));
+  _probed = bus.acquire(detectionWho());
   if (_probed) {
-    _busTrusted = busCanaryAgrees(F("hardware detection"));
+    _busTrusted = busCanaryAgrees(detectionWho());
     _lookForPrompt();  // before anything is written to video RAM
     _detectLowerCaseMod();
     _detectDRAMSize();
@@ -89,11 +103,11 @@ void HardwareDetectionConsole::_executeOnce() {
       setPagingMode(PAGING_WAIT_BUTTON);
     }
     // A set that is not recognised is shown as a warning, and logged as one.
+    const __FlashStringHelper* format = F("Detect: ROM %S, character mode %u");
     if (_romType != nullptr) {
-      Globals.logger.infoF(F("Detect: ROM %S, character mode %u"), _romType,
-                           (unsigned int)(_is64Characters ? 64 : 32));
+      Globals.logger.infoF(format, _romType, (unsigned int)(_is64Characters ? 64 : 32));
     } else {
-      Globals.logger.warnF(F("Detect: ROM %S, character mode %u"), F("not recognised"),
+      Globals.logger.warnF(format, detectionRomNotRecognised(),
                            (unsigned int)(_is64Characters ? 64 : 32));
     }
   }
@@ -119,7 +133,7 @@ void HardwareDetectionConsole::_executeOnce() {
   // What is set after this run, whether detection set it or left it. The
   // lines above this one in the log say what each probe read.
   if (!_probed) {
-    Globals.logger.errF(F("Detect: RESULT SKIPPED bus not available"));
+    logBusSkipped(F("Detect"));
   } else {
     // One key a value: what answered, and what is set - "assumed" where
     // nothing answered and the size is the fallback, not a measurement.
@@ -249,7 +263,7 @@ void HardwareDetectionConsole::_runQuickProbes() {
     _quickProbesFailed = (uint8_t)(_quickProbesFailed + (findings.failed.has(probe) ? 1 : 0));
   }
   if (_busTrusted) {
-    _kept = Globals.recordEvidence(findings, F("hardware detection"), TestArea::DETECTION);
+    _kept = Globals.recordEvidence(findings, detectionWho(), TestArea::DETECTION);
   } else {
     // A takeover that reads the ROM differently says nothing about a part.
     Globals.logger.warnF(F("Detect: quick probes not kept, ROM canary (%u of %u failed)"),
@@ -426,7 +440,7 @@ void HardwareDetectionConsole::_displayResults(bool complete) {
       println(_romType);
     } else {
       setInk(*this, Ink::WARN);
-      println(F("not recognised"));
+      println(detectionRomNotRecognised());
     }
     setInk(*this, Ink::TEXT);
     print(F("Char Mode: "));

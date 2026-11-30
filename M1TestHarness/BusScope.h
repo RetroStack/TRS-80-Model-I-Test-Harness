@@ -68,6 +68,8 @@ const __FlashStringHelper* busRefusedRowValue();
 // and the prompt to go back. A run without a verdict leaves none: the
 // caller clears the last result it keeps, where it keeps one.
 void showBusRefused(ConsoleScreen& screen, const __FlashStringHelper* tag);
+// Its line in the log alone, for a run that says so on screen its own way.
+void logBusSkipped(const __FlashStringHelper* tag);
 
 // The takeover canary (BusCanary.h), for a test that holds the bus and is
 // about to blame chips for what it reads: whether the start of the ROM reads

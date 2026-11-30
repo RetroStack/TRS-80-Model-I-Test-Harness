@@ -23,6 +23,15 @@
 
 namespace {
 
+// What the bus, the canary and the ledger call this check.
+const __FlashStringHelper* eiCheckWho() {
+  return F("EI check");
+}
+
+}  // namespace
+
+namespace {
+
 // One check's line: what it is, PASS or FAIL. Not a verdict (printVerdict(),
 // Texts.h).
 void eiPrintCheck(ConsoleScreen& console, const __FlashStringHelper* what, bool passed) {
@@ -34,7 +43,8 @@ void eiPrintCheck(ConsoleScreen& console, const __FlashStringHelper* what, bool 
     console.print(F("  "));
   }
   setInk(console, passed ? Ink::PASS : Ink::FAIL);
-  console.println(passed ? F("PASS") : F("FAIL"));
+  console.println(passed ? Text::outcomeWord(TestOutcome::PASS)
+                         : Text::outcomeWord(TestOutcome::FAIL));
 }
 
 void printStatus(ConsoleScreen& console, const __FlashStringHelper* what,
@@ -68,12 +78,12 @@ void EiCheckConsole::_executeOnce() {
   Globals.logger.infoF(F("EI: START target=%S"), Globals.getTargetString());
 
   BusScope bus;
-  if (!bus.acquire(F("EI check"))) {
+  if (!bus.acquire(eiCheckWho())) {
     showBusRefused(*this, F("EI"));
     Globals.clearLastOutcome(TestArea::EI_CHECK);
     return;
   }
-  const bool trusted = busCanaryAgrees(F("EI check"));
+  const bool trusted = busCanaryAgrees(eiCheckWho());
 
   // INT* is read with the Mega's own pull-up on: with no Model I nothing
   // else pulls the line up, and next to the Model I's resistor it does no
@@ -134,7 +144,7 @@ void EiCheckConsole::_executeOnce() {
   setInk(*this, Ink::TEXT);
   print(F(" times a second: "));
   setInk(*this, rate == EiChecks::Rate::RIGHT ? Ink::PASS : Ink::FAIL);
-  println(rate == EiChecks::Rate::RIGHT    ? F("PASS")
+  println(rate == EiChecks::Rate::RIGHT    ? Text::outcomeWord(TestOutcome::PASS)
           : rate == EiChecks::Rate::NONE   ? F("never")
           : rate == EiChecks::Rate::ALWAYS ? F("INT* is held")
                                            : F("not 40"));
@@ -166,10 +176,10 @@ void EiCheckConsole::_executeOnce() {
       println(F("nothing answers"));
     } else if (banks[bank].wrong == 0) {
       setInk(*this, Ink::PASS);
-      println(F("PASS"));
+      println(Text::outcomeWord(TestOutcome::PASS));
     } else {
       setInk(*this, Ink::FAIL);
-      print(F("FAIL"));
+      print(Text::outcomeWord(TestOutcome::FAIL));
       // The chips of the wrong bits, for the screen and the log alike.
       char ics[8 * sizeof(names[bank].ics[0]) + 1];
       uint8_t used = 0;
@@ -210,7 +220,7 @@ void EiCheckConsole::_executeOnce() {
   // about a part (GlobalsClass::keepsEvidenceOf).
   bool kept = false;
   if (trusted) {
-    kept = Globals.recordEvidence(findings, F("EI check"), TestArea::EI_CHECK);
+    kept = Globals.recordEvidence(findings, eiCheckWho(), TestArea::EI_CHECK);
   } else {
     Globals.logger.warnF(F("EI: not kept for the ledger (ROM canary)"));
   }

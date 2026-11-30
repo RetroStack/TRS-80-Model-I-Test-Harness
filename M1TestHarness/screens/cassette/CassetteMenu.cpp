@@ -12,6 +12,15 @@
 #include "./CassetteSongPlayerMenu.h"
 #include "./CassetteTestSuiteConsole.h"
 
+namespace {
+
+// What the bus calls the relay row.
+const __FlashStringHelper* motorRelayWho() {
+  return F("motor relay");
+}
+
+}  // namespace
+
 CassetteMenu::CassetteMenu() : MenuScreen() {
   setMenuFooter(*this);
   setTitleF(ScreenName::cassette());
@@ -33,7 +42,7 @@ void CassetteMenu::close() {
     // Briefly activate test signal for the deactivation operation. If the
     // bus cannot be taken the relay stays as it is; that has been logged.
     BusScope bus;
-    if (bus.acquire(F("motor relay"))) {
+    if (bus.acquire(motorRelayWho())) {
       Globals.cassette.deactivateRemote();
       _remoteActive = false;
       bus.release();
@@ -94,7 +103,7 @@ const __FlashStringHelper* CassetteMenu::_getMenuItemConfigValueF(uint8_t index)
 void CassetteMenu::_toggleRemote() {
   // Briefly activate test signal for cassette operations
   BusScope bus;
-  if (!bus.acquire(F("motor relay"))) {
+  if (!bus.acquire(motorRelayWho())) {
     _refused.mark(ITEM_REMOTE_CONTROL);
     refreshMenu();
     if (!isSmallDisplay()) {

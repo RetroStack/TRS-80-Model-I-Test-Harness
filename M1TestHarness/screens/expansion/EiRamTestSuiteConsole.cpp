@@ -47,10 +47,11 @@ void EiRamTestSuiteConsole::_executeOnce() {
     setInk(*this, Ink::TEXT);
   }
   // A bank that does not answer is shown as a warning, and logged as one.
+  const __FlashStringHelper* format = F("EI RAM: memory answers at 8000=%u C000=%u");
   if (answers[0] && answers[1]) {
-    Globals.logger.infoF(F("EI RAM: memory answers at 8000=%u C000=%u"), answers[0], answers[1]);
+    Globals.logger.infoF(format, answers[0], answers[1]);
   } else {
-    Globals.logger.warnF(F("EI RAM: memory answers at 8000=%u C000=%u"), answers[0], answers[1]);
+    Globals.logger.warnF(format, answers[0], answers[1]);
   }
 
   // The banks that answer; where neither does, both.
@@ -75,7 +76,7 @@ void EiRamTestSuiteConsole::_executeOnce() {
   printIcReferences(DRAMTestSuiteConsole::banks() + EiChecks::FIRST_BANK + _firstBank, _bankCount);
   println();
 
-  _printStartPrompt(F("This test overwrites the tested RAM."));
+  _printStartPrompt();
 }
 
 void EiRamTestSuiteConsole::_runSuite() {

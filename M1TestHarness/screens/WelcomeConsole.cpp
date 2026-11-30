@@ -32,12 +32,15 @@ void WelcomeConsole::_executeOnce() {
   static_assert(BOOT_AUTO_FORWARD_MS == 5000, "the texts below say 5 seconds");
 
   cls();
+  // What both layouts show.
+  const __FlashStringHelper* harness = F("Test Harness ");
+  const __FlashStringHelper* overwrites = F("Tests overwrite the Model I's memory.");
   if (isSmallDisplay()) {
     setInk(*this, Ink::TEXT);
-    print(F("Test Harness "));
+    print(harness);
     println(reinterpret_cast<const __FlashStringHelper*>(GlobalsClass::VERSION));
     setInk(*this, Ink::WARN);
-    printWrapped(*this, F("Tests overwrite the Model I's memory."));
+    printWrapped(*this, overwrites);
     setInk(*this, Ink::PROMPT);
     printWrapped(*this, F("Target, then bus check, in 5 s. MENU: main menu."));
     _autoForward.arm(millis(), BOOT_AUTO_FORWARD_MS);
@@ -50,14 +53,14 @@ void WelcomeConsole::_executeOnce() {
 
   setTextSize(1);
   setInk(*this, Ink::TEXT);
-  print(F("Test Harness "));
+  print(harness);
   println(reinterpret_cast<const __FlashStringHelper*>(GlobalsClass::VERSION));
   println();
   printWrapped(*this, F("Tests the Model I through its edge connector, one feature at a time."));
   println();
 
   setInk(*this, Ink::WARN);
-  printWrapped(*this, F("Tests overwrite the Model I's memory."));
+  printWrapped(*this, overwrites);
   printWrapped(*this, powerCycleNotice());
   println();
 

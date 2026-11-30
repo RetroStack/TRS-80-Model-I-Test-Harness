@@ -95,7 +95,7 @@ class RAMTestSuiteConsole : public ConsoleScreen {
   // run. A subclass ends its _executeOnce() with this - or with
   // _cannotStart(), when it has shown why there is nothing to run and the
   // prompt to go back.
-  void _printStartPrompt(const __FlashStringHelper* overwrites);
+  void _printStartPrompt();
   void _cannotStart();
 
   // The run itself: the subclass calls runSpecializedTest() with its range.

@@ -15,6 +15,13 @@
 #include "../../test_types.h"
 #include "./CassetteMenu.h"
 
+namespace {
+
+// The detail of a step that waits on the output levels, which did not pass.
+const char CASSETTE_NEEDS_LEVELS[] PROGMEM = "not run: needs the output levels";
+
+}  // namespace
+
 using CassetteChecks::Step;
 
 namespace {
@@ -91,7 +98,7 @@ void CassetteTestSuiteConsole::loop() {
   _phase = Phase::DONE;
 
   cls();
-  _showFooter(F("Hold M:Stop"));  // MENU is looked at between the steps
+  _showFooter(Hint::holdToStop());  // MENU is looked at between the steps
   _runAllTests();
   _showFooter(Hint::back());
 }
@@ -300,11 +307,11 @@ const __FlashStringHelper* CassetteTestSuiteConsole::_printStepResult(Step resul
   uint16_t ink = Ink::TEXT;
   switch (result) {
     case Step::PASS:
-      text = F("PASS");
+      text = Text::outcomeWord(TestOutcome::PASS);
       ink = Ink::PASS;
       break;
     case Step::FAIL:
-      text = F("FAIL");
+      text = Text::outcomeWord(TestOutcome::FAIL);
       ink = Ink::FAIL;
       break;
     case Step::NO_ANSWER:
@@ -404,7 +411,7 @@ void CassetteTestSuiteConsole::_pulseInput(uint8_t pulses, uint16_t halfPeriodUs
 Step CassetteTestSuiteConsole::_steadyOutput(bool high, uint8_t readings, uint8_t gapMs,
                                              char* detail) {
   if (!CassetteChecks::canBuildOn(_outputStep)) {
-    strcpy_P(detail, PSTR("not run: needs the output levels"));
+    strcpy_P(detail, CASSETTE_NEEDS_LEVELS);
     return CassetteChecks::withoutLoop(_outputStep);
   }
 
@@ -524,7 +531,7 @@ Step CassetteTestSuiteConsole::_testOutputHeld(char* detail) {
 // HIGH while the input is pulsed.
 Step CassetteTestSuiteConsole::_testCrosstalk(char* detail) {
   if (!CassetteChecks::canBuildOn(_outputStep)) {
-    strcpy_P(detail, PSTR("not run: needs the output levels"));
+    strcpy_P(detail, CASSETTE_NEEDS_LEVELS);
     return CassetteChecks::withoutLoop(_outputStep);
   }
   const uint16_t rest = _outputAt(false, false);
@@ -634,7 +641,7 @@ Step CassetteTestSuiteConsole::_testInputLevels(char* detail) {
 // a step.
 Step CassetteTestSuiteConsole::_testEndurance(char* detail) {
   if (!CassetteChecks::canBuildOn(_outputStep)) {
-    strcpy_P(detail, PSTR("not run: needs the output levels"));
+    strcpy_P(detail, CASSETTE_NEEDS_LEVELS);
     return CassetteChecks::withoutLoop(_outputStep);
   }
   uint8_t wrong = 0;

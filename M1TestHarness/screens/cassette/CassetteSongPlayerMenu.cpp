@@ -32,7 +32,7 @@ CassetteSongPlayerMenu::CassetteSongPlayerMenu() : MenuScreen() {
 // The footer while a song plays, and the menu's own again after it.
 void CassetteSongPlayerMenu::_showFooter(bool playing) {
   if (playing) {
-    const __FlashStringHelper* buttons[] = {F("Hold M:Stop")};
+    const __FlashStringHelper* buttons[] = {Hint::holdToStop()};
     setButtonItemsF(buttons, countOf(buttons));
   } else {
     setMenuFooter(*this);

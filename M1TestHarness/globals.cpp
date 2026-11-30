@@ -171,9 +171,13 @@ void printBusRefused(ConsoleScreen& screen) {
                            : F("TEST* reads LOW, or does not go LOW: Bus Check says which."));
 }
 
+void logBusSkipped(const __FlashStringHelper* tag) {
+  Globals.logger.errF(F("%S: RESULT SKIPPED bus not available"), tag);
+}
+
 void showBusRefused(ConsoleScreen& screen, const __FlashStringHelper* tag) {
   printBusRefused(screen);
-  Globals.logger.errF(F("%S: RESULT SKIPPED bus not available"), tag);
+  logBusSkipped(tag);
   StatusLed::off();
   setInk(screen, Ink::TEXT);
   printWrapped(screen, Text::pressMenuForBack());

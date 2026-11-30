@@ -24,6 +24,20 @@
 #include "./MainMenu.h"
 #include "./diagnosis/DiagnosisConsole.h"
 
+namespace {
+
+// What the takeover gate and the ledger call this test.
+const __FlashStringHelper* busCheckWho() {
+  return F("bus check");
+}
+
+// The RESET button let go, after a press and in the check that waits for one.
+const __FlashStringHelper* busCheckResetReleased() {
+  return F("RESET released.");
+}
+
+}  // namespace
+
 // The checks themselves, and what they measure with. They are in a namespace
 // of their own because the Arduino IDE compiles every screen as one
 // translation unit, where a file-scope name is visible to every screen after
@@ -520,7 +534,7 @@ static ResetButtonTestResult verifyResetButton(ConsoleScreen& console) {
       return result;
     }
     setInk(console, Ink::PASS);
-    printWrapped(console, F("RESET released."));
+    printWrapped(console, busCheckResetReleased());
 
     console.println();  // Add some spacing before continuing
   }
@@ -562,7 +576,7 @@ static ResetButtonTestResult verifyResetButton(ConsoleScreen& console) {
   // Wait for button release (signal goes back HIGH)
   if (waitForSysRes(HIGH, RESET_WAIT_MS, 50)) {
     setInk(console, Ink::PASS);
-    printWrapped(console, F("RESET released."));
+    printWrapped(console, busCheckResetReleased());
     result.outcome = TestOutcome::PASS;
   } else if (result.pressSeen) {
     // The press was seen and SYS_RES stayed asserted, but the button was
@@ -726,7 +740,7 @@ void BusCheckConsole::_abortBusTests(bool testWasDriven, uint16_t lowSamples) {
   if (testWasDriven) {
     findings.note(Probes::id(Probes::OTHER_LINE, Probes::TEST_NOT_HIGH), false);
   }
-  Globals.recordEvidence(findings, F("bus check"), TestArea::BUS_CHECK);
+  Globals.recordEvidence(findings, busCheckWho(), TestArea::BUS_CHECK);
 }
 
 namespace BusChecks {
@@ -886,7 +900,7 @@ void BusCheckConsole::_run() {
   println();
 
   setProgressValue(0);
-  if (busMustNotBeTaken(F("bus check"))) {
+  if (busMustNotBeTaken(busCheckWho())) {
     // Every step of this check drives a line.
     setInk(*this, Ink::FAIL);
     printWrapped(*this, F("Not run: the target is the outward connector of an Expansion "
@@ -1005,7 +1019,7 @@ void BusCheckConsole::_recordEvidence(const Results& results) {
     ProbeEvidence::ofSysRes(results.reset.outcome == TestOutcome::FAIL && !results.reset.pressSeen,
                             findings);
   }
-  Globals.recordEvidence(findings, F("bus check"), TestArea::BUS_CHECK);
+  Globals.recordEvidence(findings, busCheckWho(), TestArea::BUS_CHECK);
 }
 
 // TEST* must not be asserted before the harness asserts it. False when it
@@ -1261,11 +1275,14 @@ void BusCheckConsole::_printResults(const Results& results) {
   setProgressValue(90);  // All tests complete, starting results
   cls();
 
+  // The labels of the three buses' lists.
+  const __FlashStringHelper* stuckHigh = F("  Stuck HIGH: ");
+  const __FlashStringHelper* stuckLow = F("  Stuck LOW: ");
   _printSectionTitle(F("Data Bus Results:"));
   if (results.data.any()) {
     setInk(*this, Ink::FAIL);
-    _printLineList(F("  Stuck HIGH: "), results.data.stuckHigh, 8, LineList::dataLineName);
-    _printLineList(F("  Stuck LOW: "), results.data.stuckLow, 8, LineList::dataLineName);
+    _printLineList(stuckHigh, results.data.stuckHigh, 8, LineList::dataLineName);
+    _printLineList(stuckLow, results.data.stuckLow, 8, LineList::dataLineName);
   } else {
     _printPass();
   }
@@ -1273,8 +1290,8 @@ void BusCheckConsole::_printResults(const Results& results) {
   _printSectionTitle(F("Address Bus Results:"));
   if (results.address.any()) {
     setInk(*this, Ink::FAIL);
-    _printLineList(F("  Stuck HIGH: "), results.address.stuckHigh, 16, LineList::addressLineName);
-    _printLineList(F("  Stuck LOW: "), results.address.stuckLow, 16, LineList::addressLineName);
+    _printLineList(stuckHigh, results.address.stuckHigh, 16, LineList::addressLineName);
+    _printLineList(stuckLow, results.address.stuckLow, 16, LineList::addressLineName);
   } else {
     _printPass();
   }
@@ -1282,9 +1299,9 @@ void BusCheckConsole::_printResults(const Results& results) {
   _printSectionTitle(F("Control Bus Results:"));
   if (results.control.lines.any()) {
     setInk(*this, Ink::FAIL);
-    _printLineList(F("  Stuck HIGH: "), results.control.lines.stuckHigh, ControlLines::COUNT,
+    _printLineList(stuckHigh, results.control.lines.stuckHigh, ControlLines::COUNT,
                    BusChecks::controlLineName);
-    _printLineList(F("  Stuck LOW: "), results.control.lines.stuckLow, ControlLines::COUNT,
+    _printLineList(stuckLow, results.control.lines.stuckLow, ControlLines::COUNT,
                    BusChecks::controlLineName);
     // Not part of the failure, but worth knowing next to it.
     setInk(*this, Ink::WARN);
@@ -1356,10 +1373,10 @@ void BusCheckConsole::_printResults(const Results& results) {
     // Lines that were LOW before anything was pulled cannot show that they
     // follow another, and were left out.
     setInk(*this, Ink::TEXT);
-    _printLineList(F("  Not judged, LOW: "), crosstalk.idleLow.data, 8, LineList::dataLineName);
-    _printLineList(F("  Not judged, LOW: "), crosstalk.idleLow.address, 16,
-                   LineList::addressLineName);
-    _printLineList(F("  Not judged, LOW: "), crosstalk.idleLow.control, ControlLines::COUNT,
+    const __FlashStringHelper* notJudged = F("  Not judged, LOW: ");
+    _printLineList(notJudged, crosstalk.idleLow.data, 8, LineList::dataLineName);
+    _printLineList(notJudged, crosstalk.idleLow.address, 16, LineList::addressLineName);
+    _printLineList(notJudged, crosstalk.idleLow.control, ControlLines::COUNT,
                    BusChecks::controlLineName);
   }
 

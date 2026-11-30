@@ -151,6 +151,8 @@ namespace Hint {
 
 // "M:Back" - MENU leaves the screen for the one above it.
 const __FlashStringHelper* back();
+// "Hold M:Stop" - MENU, held until a step ends, stops a run.
+const __FlashStringHelper* holdToStop();
 
 }  // namespace Hint
 

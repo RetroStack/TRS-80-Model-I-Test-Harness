@@ -270,6 +270,10 @@ const __FlashStringHelper* back() {
   return F("M:Back");
 }
 
+const __FlashStringHelper* holdToStop() {
+  return F("Hold M:Stop");
+}
+
 }  // namespace Hint
 
 namespace {

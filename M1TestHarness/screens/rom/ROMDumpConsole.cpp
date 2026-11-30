@@ -18,7 +18,7 @@ ROMDumpConsole::ROMDumpConsole() : ConsoleScreen() {
   setTitleF(ScreenName::romDump());
 
   // The dump starts with the screen, and MENU is looked at between its lines.
-  const __FlashStringHelper* buttons[] = {F("Hold M:Stop")};
+  const __FlashStringHelper* buttons[] = {Hint::holdToStop()};
   setButtonItemsF(buttons, countOf(buttons));
 }
 

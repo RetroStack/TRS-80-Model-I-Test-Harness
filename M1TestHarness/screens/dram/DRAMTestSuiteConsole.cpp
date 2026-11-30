@@ -98,7 +98,7 @@ void DRAMTestSuiteConsole::_executeOnce() {
     Globals.logger.warnF(F("DRAM: testing %uKB, detected %uKB"), dramSizeKB, detectedKB);
   }
 
-  _printStartPrompt(F("This test overwrites the tested RAM."));
+  _printStartPrompt();
 }
 
 void DRAMTestSuiteConsole::_runSuite() {

@@ -105,7 +105,7 @@ void RAMTestSuiteConsole::loop() {
   }
   _phase = Phase::RUNNING;
   _stopRequested = false;
-  _showFooter(F("Hold M:Stop"));
+  _showFooter(Hint::holdToStop());
   cls();
   // The lines of the passes are progress: when the page is full it is cleared
   // and the run goes on. With the default it would wait there, with the bus
@@ -191,9 +191,10 @@ void RAMTestSuiteConsole::_printPasses() {
   }
 }
 
-void RAMTestSuiteConsole::_printStartPrompt(const __FlashStringHelper* overwrites) {
+void RAMTestSuiteConsole::_printStartPrompt() {
   setInk(*this, Ink::WARN);
-  printWrapped(*this, overwrites);
+  printWrapped(*this, _area == TestArea::VRAM ? F("This test overwrites the video RAM.")
+                                              : F("This test overwrites the tested RAM."));
   printWrapped(*this, powerCycleNotice());
   println();
 

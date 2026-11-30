@@ -56,7 +56,7 @@ MemoryViewerConsole::MemoryViewerConsole(Region region) : ConsoleScreen() {
 // What the buttons do: on a page, and while the region is being sent.
 void MemoryViewerConsole::_setFooter(bool dumping) {
   if (dumping) {
-    const __FlashStringHelper* buttons[] = {F("Hold M:Stop")};
+    const __FlashStringHelper* buttons[] = {Hint::holdToStop()};
     setButtonItemsF(buttons, countOf(buttons));
   } else {
     const __FlashStringHelper* buttons[] = {Hint::back(), F("UP:Prev"), F("DN:Next"), F("RT:Dump")};
