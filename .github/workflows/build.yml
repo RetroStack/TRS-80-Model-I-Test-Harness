@@ -13,6 +13,8 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  # release.yml runs all of this before it publishes anything.
+  workflow_call:
 
 # Least privilege: these jobs only read the repository.
 permissions:
@@ -233,3 +235,15 @@ jobs:
           sh scripts/size_check.sh
           "$(ls "$HOME"/.arduino15/packages/arduino/tools/avr-gcc/*/bin/avr-size | head -n 1)"
           build/arduino/M1TestHarness.ino.elf
+
+      # The images a release publishes are built the way this job builds
+      # them, not the way the PlatformIO job does: one translation unit,
+      # arduino-cli's toolchain. The default one, ST7796, runs the short set
+      # on the bench as well. simavr takes that toolchain's AVR headers; the
+      # bench reads the heap's end from the ELF beside the image.
+      - name: Simulated bench, short set, on the image a release publishes
+        if: matrix.display == 'ST7796'
+        run: |
+          AVR_INCLUDE="$(ls -d "$HOME"/.arduino15/packages/arduino/tools/avr-gcc/*/avr/include | head -n 1)"
+          export AVR_INCLUDE
+          FIRMWARE_HEX=build/arduino/M1TestHarness.ino.hex sh sim/run.sh short

@@ -8,6 +8,10 @@ name: Release
 # nothing is built or published when they differ. The release notes are that
 # changelog entry.
 #
+# Nothing is published unless the whole build workflow passes on the tag first
+# (the project rules, both build paths, the host tests, the bench), and the
+# ST7796 image this workflow builds has run the bench's short set itself.
+#
 # Pinned like the build workflow: actions by commit SHA, tools and libraries by
 # exact version, the TRS-80 Model I library by commit (scripts/check.sh keeps
 # that commit the same here, in build.yml and in platformio.ini).
@@ -25,8 +29,15 @@ env:
   M1_LIBRARY_REF: a2b61edfebcc51f77d77981c02e2c17ce7738c3f
 
 jobs:
+  checks:
+    name: Everything the build workflow checks
+    uses: ./.github/workflows/build.yml
+    permissions:
+      contents: read
+
   release:
     name: Build and publish
+    needs: checks
     runs-on: ubuntu-24.04
     permissions:
       contents: write # to create the release and attach the files; nothing else
@@ -84,6 +95,14 @@ jobs:
             cp "build/${display}/M1TestHarness.ino.hex" \
               "release/M1TestHarness-${GITHUB_REF_NAME}-${display}.hex"
           done
+
+      # The image that is published for the default display, on the bench,
+      # with the ELF the bench reads the heap's end from beside it.
+      - name: Simulated bench, short set, on the ST7796 image
+        run: |
+          AVR_INCLUDE="$(ls -d "$HOME"/.arduino15/packages/arduino/tools/avr-gcc/*/avr/include | head -n 1)"
+          export AVR_INCLUDE
+          FIRMWARE_HEX=build/ST7796/M1TestHarness.ino.hex sh sim/run.sh short
 
       # The top entry of the changelog, and how to put a file on the board.
       - name: The licence texts that go with the images

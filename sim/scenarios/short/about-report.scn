@@ -16,7 +16,10 @@ wait    "Opening screen 'About'" 5000
 press   RIGHT
 expect  "Report: BEGIN" 10000
 expect  "Report: firmware=" 5000
-expect  "Report: path=PlatformIO libraryId=" 5000
+# The build path is PlatformIO on one image CI runs this on and Arduino on
+# the other, the arduino-cli image a release publishes.
+expect  "Report: path=" 5000
+expect  " libraryId=" 5000
 expect  "Report: display=ST7796S 320x480 480x320 refresh=OCR2A:200" 5000
 expect  "Report: target=Model I board=Unknown" 5000
 expect  "Report: busCheck=" 5000
