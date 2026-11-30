@@ -169,7 +169,8 @@ void AdvancedSignalController::loop() {
   bool updateNeeded = false;
 
   // Address bus. A floating bus keeps its value and is not driven; the pins
-  // are placed by _configureSignalDirections().
+  // are placed by _configureSignalDirections(). A fixed pattern has its value
+  // from setAddressPattern(), and only a count moves here.
   if (_addressPattern == BusPattern::COUNT_UP) {
     if (currentTime - _lastAddressUpdate >= SignalRules::countPeriodMs(_addressCountDuration)) {
       // The counter steps over 0x37E0-0x37FF while WR* is asserted, and over
@@ -187,13 +188,6 @@ void AdvancedSignalController::loop() {
       _lastAddressUpdate = currentTime;
       updateNeeded = true;
     }
-  } else if (_addressPattern != BusPattern::FLOATING) {
-    // Static address pattern
-    const uint16_t newAddressValue = SignalRules::staticPatternValue(_addressPattern);
-    if (_currentAddressValue != newAddressValue) {
-      _currentAddressValue = newAddressValue;
-      updateNeeded = true;
-    }
   }
 
   // Data bus, the same way. Its counter wraps from 0xFF to 0x00.
@@ -201,13 +195,6 @@ void AdvancedSignalController::loop() {
     if (currentTime - _lastDataUpdate >= SignalRules::countPeriodMs(_dataCountDuration)) {
       _currentDataValue = (uint8_t)(_currentDataValue + 1);
       _lastDataUpdate = currentTime;
-      updateNeeded = true;
-    }
-  } else if (_dataPattern != BusPattern::FLOATING) {
-    // Static data pattern
-    const uint8_t newDataValue = (uint8_t)SignalRules::staticPatternValue(_dataPattern);
-    if (_currentDataValue != newDataValue) {
-      _currentDataValue = newDataValue;
       updateNeeded = true;
     }
   }

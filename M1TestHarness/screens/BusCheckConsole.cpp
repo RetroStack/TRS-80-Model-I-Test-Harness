@@ -979,7 +979,6 @@ void BusCheckConsole::_recordEvidence(const Results& results) {
                                          results.controlAsRead.stuckLow,
                                          results.control.intLow,
                                          results.control.intAckLow,
-                                         false,
                                          _plan.judgeIntAck};
   // INT* low is held against the machine only where Target says there is
   // no Expansion Interface: an interface that asks reads the same. The

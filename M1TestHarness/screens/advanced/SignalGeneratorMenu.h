@@ -10,7 +10,9 @@
 // on a part of the Model I's bus - TEST*, a pattern on the address bus and
 // one on the data bus with their step rates, and a level on each of nine
 // control lines (floating, LOW or HIGH). The settings live in
-// AdvancedSignalController and stay in force in the oscilloscope.
+// AdvancedSignalController and stay in force in the oscilloscope. AdvancedMenu
+// starts the controller and ends it when the operator leaves the menu; a
+// second way into this screen would have to start it as well.
 //
 // What it does to the Model I. Whatever the operator sets. With TEST* on, the
 // CPU is off the bus and DRAM is not refreshed: the machine's memory is lost.
@@ -28,7 +30,6 @@ class SignalGeneratorMenu : public MenuScreen {
  public:
   SignalGeneratorMenu();
 
-  bool open() override;
   void loop() override;
 
  protected:

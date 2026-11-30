@@ -107,9 +107,6 @@ class RAMTestSuiteConsole : public ConsoleScreen {
   virtual Screen* _makeParentScreen() = 0;
 
  private:
-  void _runAndEvaluate(uint16_t start, uint32_t requestedLength, const RamBankInfo* banks,
-                       uint8_t bankCount, uint8_t testedBits);
-
   // What the algorithms in RamTests.h run on: the Model I through the library.
   // Defined in the .cpp.
   struct Io;
@@ -126,7 +123,7 @@ class RAMTestSuiteConsole : public ConsoleScreen {
   // "DRAM: Main board bit 3 (Z19) errors=412", for every bit with errors.
   void _logChips();
 
-  // The run in progress, set by _runAndEvaluate().
+  // The run in progress, set by runSpecializedTest().
   void _showFooter(const __FlashStringHelper* hint);
 
   // Where the screen is. The introduction waits at GATE; RIGHT asks for the

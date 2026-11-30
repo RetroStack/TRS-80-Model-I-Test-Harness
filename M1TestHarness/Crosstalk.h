@@ -36,7 +36,7 @@ namespace Crosstalk {
 
 // The lines by number: D0-D7, A0-A15, then the twelve control lines in the
 // order of ControlLine (ControlLine.h).
-const uint8_t DATA_FIRST = 0;
+const uint8_t DATA_FIRST = 0;  // read by nothing: the first of the three ranges, for the reader
 const uint8_t ADDRESS_FIRST = 8;
 const uint8_t CONTROL_FIRST = 24;
 const uint8_t LINE_COUNT = CONTROL_FIRST + ControlLines::COUNT;

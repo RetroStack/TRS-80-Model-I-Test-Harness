@@ -53,16 +53,6 @@ GeneratorLine SignalGeneratorMenu::_lineOfItem(int index) {
   return (GeneratorLine)(index - ITEM_RAS);
 }
 
-bool SignalGeneratorMenu::open() {
-  // Start the Advanced Signal Controller. It is deliberately not stopped when
-  // this screen closes: the signal configuration persists across the screens
-  // of the Advanced menu, and leaving that menu ends it (AdvancedMenu).
-  AdvancedSignals.begin();
-
-  // Call parent implementation
-  return MenuScreen::open();
-}
-
 void SignalGeneratorMenu::loop() {
   // Call parent loop first
   MenuScreen::loop();

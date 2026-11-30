@@ -213,12 +213,6 @@ void RAMTestSuiteConsole::close() {
   ConsoleScreen::close();
 }
 
-void RAMTestSuiteConsole::runSpecializedTest(uint16_t start, uint32_t length,
-                                             const RamBankInfo* banks, uint8_t bankCount,
-                                             uint8_t testedBits) {
-  _runAndEvaluate(start, length, banks, bankCount, testedBits);
-}
-
 void RAMTestSuiteConsole::printIcReferences(const RamBankInfo* banks, uint8_t bankCount) {
   for (uint8_t bank = 0; bank < bankCount; bank++) {
     if (bankCount > 1) {
@@ -391,9 +385,9 @@ RamTests::Result RAMTestSuiteConsole::_runPass(uint8_t index, uint16_t start, ui
   return result;
 }
 
-void RAMTestSuiteConsole::_runAndEvaluate(uint16_t start, uint32_t requestedLength,
-                                          const RamBankInfo* banks, uint8_t bankCount,
-                                          uint8_t testedBits) {
+void RAMTestSuiteConsole::runSpecializedTest(uint16_t start, uint32_t requestedLength,
+                                             const RamBankInfo* banks, uint8_t bankCount,
+                                             uint8_t testedBits) {
   _testedBits = testedBits;
   _rangeStart = start;
   _bankTotals.clear();

@@ -110,6 +110,7 @@ SONG_TABLES_MATCH(susannaMelody, susannaDurations);
 #define SONG_ENTRY(name, melody, durations, tempo) \
   {name, melody, durations, (uint16_t)(sizeof(melody) / sizeof(melody[0])), tempo}
 
+// The table itself, in flash and read only here: an entry with songAt().
 const Song SONGS[SONG_COUNT] PROGMEM = {
     SONG_ENTRY("Ode to Joy", odeMelody, odeDurations, 120),
     SONG_ENTRY("Korobeiniki", korobeinikiMelody, korobeinikiDurations, 140),

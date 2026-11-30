@@ -20,9 +20,6 @@ struct Song {
 
 const uint8_t SONG_COUNT = 8;
 
-// The table itself is in flash. Read an entry with songAt(), never directly.
-extern const Song SONGS[SONG_COUNT];
-
 // A copy of one song's entry.
 Song songAt(uint8_t index);
 

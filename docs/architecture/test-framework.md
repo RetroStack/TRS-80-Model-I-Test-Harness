@@ -28,7 +28,7 @@ exists**, so this is mostly a re-shaping rather than a rewrite.
 
 | Layer | What it is | Status |
 | --- | --- | --- |
-| 1. Test body | A plain callable. No `Screen` dependency beyond `Print&` for output. | The algorithms are there (`RamTests.h`, no screen in them). The run around them, `RAMTestSuiteConsole::_runAndEvaluate()`, is not: see "Reuse, not replacement" |
+| 1. Test body | A plain callable. No `Screen` dependency beyond `Print&` for output. | The algorithms are there (`RamTests.h`, no screen in them). The run around them, `RAMTestSuiteConsole::runSpecializedTest()`, is not: see "Reuse, not replacement" |
 | 2. Test shell | The existing `ConsoleScreen` subclasses, for standalone human use | Unchanged |
 | 3. Orchestrator | A new screen that calls layer-1 bodies and accumulates results | New |
 
@@ -98,7 +98,7 @@ synchronous functions.** Verified examples:
   run anything: they show what is about to be tested and wait for a start press. The run
   is a separate synchronous call, `_runSuite()`, made from `RAMTestSuiteConsole::loop()`.
   (Until 1.1.0 they ran the suite themselves, after a `delay(5000)`.)
-- `RAMTestSuiteConsole::_runAndEvaluate()` holds `TEST*` across all 19 passes.
+- `RAMTestSuiteConsole::runSpecializedTest()` holds `TEST*` across all 19 passes.
 
 Demanding that all ~20 screens be refactored before any of this ships would stall the
 work. The `run` / `fallbackScreen` pair avoids that:
@@ -134,7 +134,7 @@ It already:
 That last property is the harness's best diagnostic feature and the reason this framework
 adapts to it rather than the reverse.
 
-**What layer 1 still needs.** `_runAndEvaluate()` returns nothing and reports as it goes:
+**What layer 1 still needs.** `runSpecializedTest()` returns nothing and reports as it goes:
 the line of each pass, the progress bar, the LED, the summary and the log are all written
 from inside it, through the console it is a member of. To be a test body it has to return
 a `TestResultRecord` and send that output through a small sink - or take a
@@ -167,7 +167,7 @@ Two rules that follow from the budget rather than from taste:
 - The orchestrator must call test bodies as **flat function calls**. The existing chain
   is already `M1Shield::loop()` -> the screen's `loop()` -> `ConsoleScreen::loop()` ->
   `_executeOnce()`, and for a RAM run the screen's `loop()` -> `_runSuite()` ->
-  `_runAndEvaluate()` -> `_runPass()` -> the algorithm. That is deep for a part with no
+  `runSpecializedTest()` -> `_runPass()` -> the algorithm. That is deep for a part with no
   stack-overflow detection. Do not add another dispatch layer.
 - The registry-driven menu allocates through `MenuScreen`'s malloc path
   (see [constraints.md](../constraints.md#10-no-malloc-is-already-false)). Measure free
@@ -208,7 +208,7 @@ invasive change this design is trying to avoid.
 
 What exists since 1.1.0 is **abort at phase boundaries.** A RAM algorithm announces each of
 its phases with `Io::step()`, and a `false` from it ends the pass there (`RamTests.h`). The
-suite's console samples MENU in that call, and `_runAndEvaluate()` leaves its loop over the
+suite's console samples MENU in that call, and `runSpecializedTest()` leaves its loop over the
 19 passes (`RamTests::PASSES`) when a stop was asked for. The latency is one phase: seconds
 on 48 KB, which is why the screen says "hold MENU". The run then reports `ABORTED`, never a
 verdict. The bus-verification loops have no such checkpoint yet.

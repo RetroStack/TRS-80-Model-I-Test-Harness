@@ -432,12 +432,8 @@ uint16_t SignalOscilloscope::_getSignalColor(int signalIndex) const {
     return Ink::device(Ink::GREEN);
   } else if (signalIndex < SCOPE_SYSTEM_FIRST) {
     return Ink::device(Ink::CYAN);
-  } else if (signalIndex < SIGNAL_COUNT) {
-    return Ink::device(Ink::MAGENTA);
   }
-
-  // Default fallback
-  return Ink::device(Ink::WHITE);
+  return Ink::device(Ink::MAGENTA);  // the system lines, up to SIGNAL_COUNT
 }
 
 int SignalOscilloscope::_getSignalsOnCurrentPage() const {

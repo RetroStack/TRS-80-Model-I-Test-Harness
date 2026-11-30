@@ -44,14 +44,6 @@ class AdvancedSignalController {
   SignalRules::SignalHazard hazardOfNextDataPress() const;
   SignalRules::SignalHazard hazardOfNextPress(GeneratorLine line) const;
 
-  // Each setter brings the pins in line with the new setting.
-  void setTestSignalActive(bool active);
-  void setAddressPattern(SignalRules::BusPattern pattern);
-  void setAddressCountDuration(uint8_t index);  // see SignalRules::countPeriodMs()
-  void setDataPattern(SignalRules::BusPattern pattern);
-  void setDataCountDuration(uint8_t index);
-  void setLineDrive(GeneratorLine line, SignalRules::LineDrive drive);
-
   // A press on a menu row: the setting's next value.
   void toggleTestSignal();
   void toggleAddressPattern();
@@ -74,6 +66,15 @@ class AdvancedSignalController {
   const __FlashStringHelper* getLineDriveString(GeneratorLine line) const;
 
  private:
+  // Each setter brings the pins in line with the new setting; the menu's
+  // presses reach them through the toggles above.
+  void setTestSignalActive(bool active);
+  void setAddressPattern(SignalRules::BusPattern pattern);
+  void setAddressCountDuration(uint8_t index);  // see SignalRules::countPeriodMs()
+  void setDataPattern(SignalRules::BusPattern pattern);
+  void setDataCountDuration(uint8_t index);
+  void setLineDrive(GeneratorLine line, SignalRules::LineDrive drive);
+
   bool _isActive;  // between begin() and end(): the controller has the pins
   bool _testSignalActive;
 

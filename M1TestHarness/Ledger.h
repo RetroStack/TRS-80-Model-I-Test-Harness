@@ -16,7 +16,6 @@
 
 #include <Arduino.h>
 
-#include "./BoardRevision.h"
 #include "./Diagnosis.h"
 #include "./LedgerLog.h"
 #include "./LedgerRead.h"

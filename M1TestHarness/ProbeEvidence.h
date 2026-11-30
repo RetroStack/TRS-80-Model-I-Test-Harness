@@ -38,7 +38,6 @@ struct BusCheck {
   uint16_t controlLow;
   bool intLow;        // INT* read low when let go
   bool intAckLow;     // INT_ACK* read low
-  bool sysResLow;     // SYS_RES* was low with nobody at the button
   bool intAckJudged;  // false where nothing drives INT_ACK*: no main board
 };
 
