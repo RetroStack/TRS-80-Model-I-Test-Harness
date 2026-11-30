@@ -231,6 +231,9 @@ are not lost.
       the library's write path with a 512 B block cache: some 600 B of static RAM and 4 KB of
       flash in a sketch that has no SD card. The OLED images do not have that RAM to spare.
 - [ ] `fillMemory` with a pattern was noted as buggy. No symptom was recorded: reproduce first.
+- [ ] `ILogger`'s `String` overloads - `info(const String& fmt, ...)` and the others - pass a
+      reference parameter to `va_start`, which is undefined behaviour in C++ (cppcheck,
+      `va_start_referencePassed`). The sketch calls only the `F()` overloads.
 - [ ] `video.print()` / `println()` in 32-column mode.
 - [ ] `readIO()` has no settle delay.
 - [ ] `ROM::identifyROM()` requires area B to sum to `romB`, which is 0000 for a 4K set. On a

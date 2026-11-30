@@ -20,6 +20,12 @@ on:
 permissions:
   contents: read
 
+# A newer push to the same branch or pull request makes a run still going on
+# for the older one pointless.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   # Commit of RetroStack/TRS-80-Model-I-Arduino-Library the firmware is tested
   # against. platformio.ini ([env:mega2560_ci]) pins the same commit - change
@@ -30,6 +36,7 @@ jobs:
   checks:
     name: Project rules
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -56,6 +63,7 @@ jobs:
   platformio:
     name: PlatformIO (mega2560)
     runs-on: ubuntu-24.04
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -74,6 +82,14 @@ jobs:
             ~/.platformio
             .pio
           key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini') }}
+
+      # simavr is built from its pinned commit; the key covers the script that
+      # pins it.
+      - name: Cache simavr
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: sim/build/simavr
+          key: simavr-${{ runner.os }}-${{ hashFiles('sim/build_simavr.sh') }}
 
       - name: Install PlatformIO
         run: pip install platformio==6.2.0
@@ -152,6 +168,7 @@ jobs:
   host-tests:
     name: Host tests (native)
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -179,6 +196,7 @@ jobs:
   arduino-ide:
     name: Arduino IDE (arduino:avr:mega, ${{ matrix.display }})
     runs-on: ubuntu-24.04
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
@@ -197,6 +215,13 @@ jobs:
         with:
           persist-credentials: false
 
+      # The core and its tools; the key covers the action that pins them.
+      - name: Cache the Arduino core
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.arduino15
+          key: arduino15-${{ runner.os }}-${{ hashFiles('.github/actions/arduino-setup/action.yml') }}
+
       # arduino-cli, the core and the libraries at their versions, the same
       # set-up as the release workflow's (.github/actions/arduino-setup).
       - name: Arduino set-up
@@ -205,14 +230,16 @@ jobs:
           library-ref: ${{ env.M1_LIBRARY_REF }}
 
       # Same warning set as the PlatformIO build (-Wall -Wextra -Wshadow, minus
-      # unused parameters). They are shown, not fatal: arduino-cli cannot limit
-      # -Werror to the sketch, and the libraries and core are not warning-free.
+      # unused parameters). arduino-cli cannot limit -Werror to the sketch, and
+      # the libraries and the core are not warning-free: the next step fails
+      # the default display's leg on a warning in the sketch's own files.
       # HARNESS_BUILD_ID: the commit, for the boot log and the About screen;
       # HARNESS_LIBRARY_ID: the library's, for the report. The PlatformIO job
       # gets both from scripts/build_id.py.
       # HARNESS_DISPLAY: the display of this leg; the value is one of the
       # fixed names in the matrix above.
       - name: Compile sketch
+        shell: bash
         run: >
           arduino-cli compile --fqbn arduino:avr:mega --warnings all
           --build-property "compiler.cpp.extra_flags=-Wshadow -Wno-unused-parameter
@@ -220,6 +247,19 @@ jobs:
           -DHARNESS_BUILD_ID=\"$(git describe --always --dirty)\"
           -DHARNESS_LIBRARY_ID=\"${M1_LIBRARY_REF:0:12}\""
           --libraries .ci-libraries --build-path build/arduino M1TestHarness
+          2>&1 | tee compile.log
+
+      # The one exception is not this project's: delete-non-virtual-dtor comes
+      # from a library header the sketch includes (platformio.ini says the
+      # same for the PlatformIO build).
+      - name: No warning in the sketch's own files
+        if: matrix.display == 'ST7796'
+        run: |
+          if grep -E "M1TestHarness/[^:]+:[0-9]+:[0-9]+: warning:" compile.log |
+            grep -v "delete-non-virtual-dtor"; then
+            echo "Warnings in the sketch's own files, above." >&2
+            exit 1
+          fi
 
       # HARNESS_DISPLAY: an OLED keeps a frame buffer on the heap, and its
       # static RAM budget is smaller by that.
@@ -237,6 +277,13 @@ jobs:
       # arduino-cli's toolchain. The default one, ST7796, runs the short set
       # on the bench as well. simavr takes that toolchain's AVR headers; the
       # bench reads the heap's end from the ELF beside the image.
+      - name: Cache simavr
+        if: matrix.display == 'ST7796'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: sim/build/simavr
+          key: simavr-arduino-${{ runner.os }}-${{ hashFiles('sim/build_simavr.sh') }}
+
       - name: Simulated bench, short set, on the image a release publishes
         if: matrix.display == 'ST7796'
         run: |

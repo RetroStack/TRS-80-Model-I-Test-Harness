@@ -47,6 +47,7 @@ jobs:
     name: Build the release files
     needs: checks
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     permissions:
       contents: read
     steps:
@@ -181,6 +182,7 @@ jobs:
     needs: build
     if: github.event_name == 'push'
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     # Protection rules on this environment (reviewers, which tags) are set in
     # the repository's settings.
     environment: release

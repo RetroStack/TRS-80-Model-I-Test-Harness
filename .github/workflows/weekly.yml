@@ -1,0 +1,130 @@
+name: Weekly
+
+# What takes too long for every push, once a week and on demand: the long set
+# of the simulated bench, cppcheck's report and the host tests on macOS, where
+# they are built with clang instead of GCC.
+#
+# Pinned like the build workflow: actions by commit SHA, tools by exact version;
+# the TRS-80 Model I library comes at its commit through mega2560_ci.
+on:
+  schedule:
+    - cron: "17 3 * * 1" # Mondays, 03:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: weekly-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  long-bench:
+    name: Simulated bench, long set
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Cache PlatformIO
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.platformio
+            .pio
+          key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini') }}
+
+      - name: Cache simavr
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: sim/build/simavr
+          key: simavr-${{ runner.os }}-${{ hashFiles('sim/build_simavr.sh') }}
+
+      - name: Install PlatformIO
+        run: pip install platformio==6.2.0
+
+      - name: Build
+        run: pio run -e mega2560_ci
+
+      # The Level II ROM some scenarios need is not in this repository; those
+      # are skipped here and say so.
+      - name: Simulated bench, long set
+        run: FIRMWARE_HEX=.pio/build/mega2560_ci/firmware.hex sh sim/run.sh long -v -L
+
+      - name: Keep the image and the bench's logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: long-bench
+          path: |
+            .pio/build/mega2560_ci/firmware.hex
+            .pio/build/mega2560_ci/firmware.elf
+            sim/build/logs/
+          if-no-files-found: warn
+
+  cppcheck:
+    name: Static analysis (cppcheck), reported
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install PlatformIO
+        run: pip install platformio==6.2.0
+
+      # Reported, not judged: what cppcheck says has not been gone through
+      # finding by finding yet (platformio.ini, check_flags).
+      - name: pio check
+        continue-on-error: true
+        shell: bash
+        run: pio check -e mega2560_ci --skip-packages 2>&1 | tee cppcheck.txt
+
+      - name: Its findings on the job's page
+        if: always()
+        run: |
+          {
+            echo "### cppcheck"
+            echo
+            echo '```text'
+            tail -n 60 cppcheck.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cppcheck
+          path: cppcheck.txt
+          if-no-files-found: warn
+
+  host-tests-macos:
+    name: Host tests (macOS, clang)
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install PlatformIO
+        run: pip install platformio==6.2.0
+
+      - name: Run host tests
+        run: pio test -e native
