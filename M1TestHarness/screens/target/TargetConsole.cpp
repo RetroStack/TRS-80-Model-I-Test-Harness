@@ -45,7 +45,7 @@ TargetConsole::TargetConsole(bool launchedFromMenu)
       _ready(false),
       _choice(Target::Kind::NOTHING) {
   _scanHeard = false;
-  setTitleF(F("Target"));
+  setTitleF(ScreenName::target());
   // From the main menu MENU goes back, the setting as it was; at boot every
   // button but UP and DOWN takes the proposal.
   if (_launchedFromMenu) {

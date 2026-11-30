@@ -20,7 +20,7 @@ constexpr uint16_t MEGA_SRAM_BYTES = RAMEND - RAMSTART + 1;
 }  // namespace
 
 AboutConsole::AboutConsole() : ConsoleScreen() {
-  setTitleF(F("About"));
+  setTitleF(ScreenName::about());
 
   // RIGHT sends the report; every other button leaves this screen, not only
   // MENU.

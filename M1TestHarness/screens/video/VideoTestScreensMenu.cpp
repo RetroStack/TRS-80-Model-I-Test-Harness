@@ -39,7 +39,7 @@ const char TEST_SCREEN_EXPECT[][TEST_SCREEN_EXPECT_SIZE] PROGMEM = {
 VideoTestScreensMenu::VideoTestScreensMenu() : MenuScreen() {
   static_assert(countOf(TEST_SCREEN_EXPECT) == PATTERN_COUNT, "one expectation per pattern");
   setMenuFooter(*this);
-  setTitleF(F("Test Screens"));
+  setTitleF(ScreenName::testScreens());
 
   _currentTestScreen = NO_TEST_SCREEN;
   _answer = Globals.getEvidence().pictureGood ? Answer::YES : Answer::NONE;
@@ -182,5 +182,5 @@ const __FlashStringHelper* VideoTestScreensMenu::_getMenuItemConfigValueF(uint8_
 
 void VideoTestScreensMenu::loop() {
   MenuScreen::loop();
-  showMenuPage(*this, F("Test Screens"), ITEM_COUNT, _titlePage);
+  showMenuPage(*this, ScreenName::testScreens(), ITEM_COUNT, _titlePage);
 }

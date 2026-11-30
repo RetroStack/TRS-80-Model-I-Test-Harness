@@ -14,11 +14,12 @@
 
 CassetteMenu::CassetteMenu() : MenuScreen() {
   setMenuFooter(*this);
-  setTitleF(F("Cassette"));
+  setTitleF(ScreenName::cassette());
 
   // The labels stay in flash. setMenuItemsF() copies them to the heap, so
   // this array may go out of scope.
-  const __FlashStringHelper* menuItems[] = {F("Cass. Tests"), F("Song Player"), F("Motor Relay")};
+  const __FlashStringHelper* menuItems[] = {ScreenName::cassTests(), ScreenName::songPlayer(),
+                                            F("Motor Relay")};
   static_assert(countOf(menuItems) == ITEM_COUNT, "menu items and Item enum differ");
   setMenuItemsF(menuItems, countOf(menuItems));
   _setSelectedMenuItemIndex(Globals.getMenuItem(MenuId::CASSETTE));  // where it was left

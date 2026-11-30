@@ -55,7 +55,7 @@ void printStatus(ConsoleScreen& console, const __FlashStringHelper* what,
 struct EiCheckConsole::Io : Model1Io {};
 
 EiCheckConsole::EiCheckConsole() : ConsoleScreen() {
-  setTitleF(F("EI Check"));
+  setTitleF(ScreenName::eiCheck());
   const __FlashStringHelper* buttons[] = {Hint::back()};
   setButtonItemsF(buttons, countOf(buttons));
 }

@@ -368,7 +368,7 @@ DiagnosisConsole::DiagnosisConsole()
       _stayed(false),
       _parts(false),
       _mode(Mode::LEDGER) {
-  setTitleF(F("Diagnosis"));
+  setTitleF(ScreenName::diagnosis());
   // RT and SEL join once the ledger has been read (_showFooter).
   const __FlashStringHelper* buttons[] = {Hint::back(), F("LT:Clear")};
   setButtonItemsF(buttons, countOf(buttons));
@@ -391,7 +391,7 @@ DiagnosisConsole::DiagnosisConsole(Mode mode)
     const __FlashStringHelper* buttons[] = {Hint::back()};
     setButtonItemsF(buttons, countOf(buttons));
   } else {
-    setTitleF(F("Diagnosis"));
+    setTitleF(ScreenName::diagnosis());
     // RT and SEL join once the ledger has been read (_showFooter).
     const __FlashStringHelper* buttons[] = {Hint::back(), F("LT:Clear")};
     setButtonItemsF(buttons, countOf(buttons));

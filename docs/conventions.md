@@ -210,6 +210,11 @@ Two rows are longer and are cut on a 240-pixel panel: Exp Interface with a resul
 | Advanced | Oscilloscope, Signal Gen |
 | Exp Interface | EI Check, EI RAM, EI Single, EI Viewer |
 
+A name used in more than one place - a row and a title - is stored once, as a function of
+`ScreenName` in `Texts.h`. The seven tests whose results are kept take theirs from the
+ledger's table (`LedgerLog.h`), so that a ledger line (`Ledger: next ROM Detection`) names a
+test as its menu row does. `scripts/check_menus.py` reads both.
+
 The keyboard test has two views and its title names the one that is shown: Keyboard, Key
 Matrix. The oscilloscope has pages, and a plot that can be held; its title says which
 page is shown and whether the plot runs: `Scope 2/6`, `Hold 2/6`. The screen mirror is

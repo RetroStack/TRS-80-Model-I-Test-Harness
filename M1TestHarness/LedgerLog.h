@@ -80,17 +80,6 @@ inline const char* stateNameOf(Diagnosis::PartState state) {
   return NAMES[row];
 }
 
-// By Diagnosis::Test; NONE, and anything beyond, is "none".
-inline const char* testNameOf(Diagnosis::Test test) {
-  static const uint8_t COUNT = (uint8_t)Diagnosis::Test::NONE + 1;
-  static const char NAMES[COUNT][14] PROGMEM = {
-      "Bus Check", "HW Detection", "ROM Detection", "EI Check", "none",
-  };
-  static_assert((uint8_t)Diagnosis::Test::EI_CHECK == 3,
-                "the names are in the order of Diagnosis::Test");
-  return NAMES[(uint8_t)test < COUNT ? (uint8_t)test : COUNT - 1];
-}
-
 // A test by the area its result is kept under (TestArea): "DRAM Tests".
 // Anything beyond is "EI RAM".
 inline const char* areaNameOf(uint8_t area) {
@@ -101,6 +90,23 @@ inline const char* areaNameOf(uint8_t area) {
   static_assert((uint8_t)TestArea::EI_RAM == 6 && LEDGER_AREA_COUNT == 7,
                 "the names are in the order of TestArea");
   return NAMES[area < LEDGER_AREA_COUNT ? area : LEDGER_AREA_COUNT - 1];
+}
+
+// By Diagnosis::Test: the name of the area its result is kept under, so that
+// a test is named alike wherever the ledger names it. NONE, and anything
+// beyond, is "none".
+inline const char* testNameOf(Diagnosis::Test test) {
+  static const uint8_t COUNT = (uint8_t)Diagnosis::Test::NONE;
+  static const uint8_t AREAS[COUNT] PROGMEM = {
+      (uint8_t)TestArea::BUS_CHECK,
+      (uint8_t)TestArea::DETECTION,
+      (uint8_t)TestArea::ROM,
+      (uint8_t)TestArea::EI_CHECK,
+  };
+  static const char NONE[] PROGMEM = "none";
+  static_assert((uint8_t)Diagnosis::Test::EI_CHECK == 3 && COUNT == 4,
+                "the areas are in the order of Diagnosis::Test");
+  return (uint8_t)test < COUNT ? areaNameOf(pgm_read_byte(&AREAS[(uint8_t)test])) : NONE;
 }
 
 // ---------------------------------------------------------------------------

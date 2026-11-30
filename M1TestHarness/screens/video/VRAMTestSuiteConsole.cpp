@@ -20,8 +20,9 @@ const RamBankInfo* vramBank() {
 }  // namespace
 
 VRAMTestSuiteConsole::VRAMTestSuiteConsole(RamTests::PassSet passes)
-    : RAMTestSuiteConsole(passes == RamTests::ALL_PASSES ? F("VRAM Tests") : F("VRAM Single"),
-                          F("VRAM"), TestArea::VRAM, Probes::VIDEO_BIT, F("VRAM test"), passes) {}
+    : RAMTestSuiteConsole(
+          passes == RamTests::ALL_PASSES ? ScreenName::vramTests() : ScreenName::vramSingle(),
+          F("VRAM"), TestArea::VRAM, Probes::VIDEO_BIT, F("VRAM test"), passes) {}
 
 void VRAMTestSuiteConsole::_executeOnce() {
   _beginIntro();

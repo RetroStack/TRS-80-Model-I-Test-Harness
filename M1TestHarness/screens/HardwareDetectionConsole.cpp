@@ -45,7 +45,7 @@ HardwareDetectionConsole::HardwareDetectionConsole(bool onRequest) : ConsoleScre
   _kept = true;
   _onRequest = onRequest;
 
-  setTitleF(F("HW Detection"));
+  setTitleF(ScreenName::hwDetection());
 
   if (_onRequest) {
     const __FlashStringHelper* buttons[] = {Hint::back()};

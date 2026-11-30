@@ -14,9 +14,9 @@
 
 AdvancedMenu::AdvancedMenu() : MenuScreen() {
   setMenuFooter(*this);
-  setTitleF(F("Advanced"));
+  setTitleF(ScreenName::advanced());
 
-  const __FlashStringHelper* menuItems[] = {F("Oscilloscope"), F("Signal Gen")};
+  const __FlashStringHelper* menuItems[] = {F("Oscilloscope"), ScreenName::signalGen()};
   static_assert(countOf(menuItems) == ITEM_COUNT, "menu items and Item enum differ");
   setMenuItemsF(menuItems, countOf(menuItems));
   _setSelectedMenuItemIndex(Globals.getMenuItem(MenuId::ADVANCED));  // where it was left

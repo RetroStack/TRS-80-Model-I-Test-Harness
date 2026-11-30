@@ -22,7 +22,7 @@ static_assert(sizeof(REV_A_NOTICE) <= 20, "a notification fits a 240-pixel panel
 
 BoardRevisionMenu::BoardRevisionMenu() : MenuScreen() {
   setMenuFooter(*this);
-  setTitleF(F("Board Rev"));
+  setTitleF(ScreenName::boardRev());
 
   // Item n is the revision with the value n (globals.h). The menu copies the
   // list.
@@ -38,7 +38,7 @@ BoardRevisionMenu::BoardRevisionMenu() : MenuScreen() {
 
 void BoardRevisionMenu::loop() {
   MenuScreen::loop();
-  showMenuPage(*this, F("Board Rev"), BOARD_REVISION_COUNT, _titlePage);
+  showMenuPage(*this, ScreenName::boardRev(), BOARD_REVISION_COUNT, _titlePage);
 
   // An unanswered caution lapses, and the row shows its value again.
   if (_revACaution.due(millis())) {

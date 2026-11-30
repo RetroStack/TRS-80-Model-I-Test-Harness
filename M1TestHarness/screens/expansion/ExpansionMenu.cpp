@@ -14,9 +14,9 @@
 
 ExpansionMenu::ExpansionMenu() : MenuScreen() {
   setMenuFooter(*this);
-  setTitleF(F("Exp Interface"));
-  const __FlashStringHelper* menuItems[] = {F("EI Check"), F("EI RAM"), F("EI Single"),
-                                            F("EI Viewer")};
+  setTitleF(ScreenName::expInterface());
+  const __FlashStringHelper* menuItems[] = {ScreenName::eiCheck(), ScreenName::eiRam(),
+                                            ScreenName::eiSingle(), F("EI Viewer")};
   static_assert(countOf(menuItems) == ITEM_COUNT, "menu items and Item enum differ");
   setMenuItemsF(menuItems, countOf(menuItems));
   _setSelectedMenuItemIndex(Globals.getMenuItem(MenuId::EXPANSION));  // where it was left

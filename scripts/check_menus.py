@@ -6,7 +6,9 @@ by its label, where the firmware writes its rows and the rows in order. This
 reads each source and compares: a row added, moved or renamed in the firmware
 has to be made in the table too, or scenarios select the wrong row.
 
-A source is an array of labels: its initializer is read in order.
+A source is an array of labels: its initializer is read in order. A label is a string
+literal, F("...") or ScreenName::<name>(), whose text is read from Texts.cpp - an F() string,
+or the ledger's name of a test area (LedgerLog.h, in the order of TestArea).
 
 It also adds each row of the main menu that shows a value to the longest value it can
 show: label and value together fit the 16 characters a 240-pixel panel shows beside the
@@ -58,21 +60,61 @@ def read_table(path):
     return menus
 
 
-def strings_of_array(text, name):
-    """The string literals of the initializer of array `name`, in order."""
+def source(path):
+    with open(os.path.join(ROOT, path), encoding="ascii") as file:
+        return file.read()
+
+
+def initializer(text, name):
+    """The text of the initializer of array `name`, or None."""
     match = re.search(r"\b%s\s*\[[^\]]*\](?:\s*\[[^\]]*\])*[^=;{]*=\s*\{" % re.escape(name), text)
     if not match:
         return None
-    end = text.index("};", match.end())
-    return re.findall(r'"((?:[^"\\]|\\.)*)"', text[match.end():end])
+    return text[match.end():text.index("};", match.end())]
+
+
+def screen_names():
+    """{function: text} for ScreenName in Texts.cpp."""
+    texts = source("M1TestHarness/Texts.cpp")
+    block = texts[texts.index("namespace ScreenName {"):texts.index("}  // namespace ScreenName")]
+    areas_enum = re.search(r"enum class TestArea : uint8_t \{([^}]*)\}",
+                           source("M1TestHarness/test_types.h")).group(1)
+    areas = [area.strip() for area in areas_enum.split(",") if area.strip()]
+    log = source("M1TestHarness/LedgerLog.h")
+    ledger = re.findall(r'"([^"]*)"', initializer(log[log.index("areaNameOf"):], "NAMES"))
+    names = {}
+    for function, body in re.findall(r"\* (\w+)\(\) \{\s*return ([^;]*);", block):
+        literal = re.fullmatch(r'F\("([^"]*)"\)', body)
+        area = re.fullmatch(r"Ledger::areaName\(TestArea::(\w+)\)", body)
+        if literal:
+            names[function] = literal.group(1)
+        elif area:
+            names[function] = ledger[areas.index(area.group(1))]
+    return names
+
+
+SCREEN_NAMES = None
+
+
+def strings_of_array(text, name):
+    """The labels of the initializer of array `name`, in order."""
+    global SCREEN_NAMES
+    body = initializer(text, name)
+    if body is None:
+        return None
+    labels = []
+    for literal, function in re.findall(r'"((?:[^"\\]|\\.)*)"|ScreenName::(\w+)\(\)', body):
+        if function:
+            if SCREEN_NAMES is None:
+                SCREEN_NAMES = screen_names()
+            labels.append(SCREEN_NAMES.get(function, "ScreenName::%s()?" % function))
+        else:
+            labels.append(literal)
+    return labels
 
 
 def row_widths():
     """The main menu's rows whose label and longest value exceed ROW_COLUMNS."""
-    def source(path):
-        with open(os.path.join(ROOT, path), encoding="ascii") as file:
-            return file.read()
-
     menu = source("M1TestHarness/screens/MainMenu.cpp")
     values = {
         "Board Rev": strings_of_array(source("M1TestHarness/globals.cpp"), "BOARD_REVISION_NAMES"),

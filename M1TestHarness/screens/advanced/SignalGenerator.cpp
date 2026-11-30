@@ -31,7 +31,7 @@ SignalGenerator::SignalGenerator() : MenuScreen() {
   _valueText[0] = '\0';
 
   setMenuFooter(*this);
-  setTitleF(F("Signal Gen"));
+  setTitleF(ScreenName::signalGen());
 
   // A row that sets a line carries the line's name, the one the log and the
   // other screens use. The rows from ITEM_RAS on are the controller's lines,
@@ -68,7 +68,7 @@ bool SignalGenerator::open() {
 void SignalGenerator::loop() {
   // Call parent loop first
   MenuScreen::loop();
-  showMenuPage(*this, F("Signal Gen"), ITEM_COUNT, _titlePage);
+  showMenuPage(*this, ScreenName::signalGen(), ITEM_COUNT, _titlePage);
 
   // Let the global signal controller handle timing and signal updates
   AdvancedSignals.loop();

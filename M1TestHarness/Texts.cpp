@@ -7,6 +7,7 @@
 
 #include "./ConsoleFit.h"
 #include "./ConsoleStyle.h"
+#include "./Ledger.h"
 #include "./MenuPages.h"
 #include "./TextWrap.h"
 
@@ -142,6 +143,126 @@ void printNoVerdict(ConsoleScreen& console, const __FlashStringHelper* what,
                     const __FlashStringHelper* reason) {
   printResultLine(console, what, reason, Ink::WARN);
 }
+
+namespace ScreenName {
+
+const __FlashStringHelper* boardRev() {
+  return F("Board Rev");
+}
+
+const __FlashStringHelper* target() {
+  return F("Target");
+}
+
+const __FlashStringHelper* busCheck() {
+  return Ledger::areaName(TestArea::BUS_CHECK);
+}
+
+const __FlashStringHelper* hwDetection() {
+  return Ledger::areaName(TestArea::DETECTION);
+}
+
+const __FlashStringHelper* diagnosis() {
+  return F("Diagnosis");
+}
+
+const __FlashStringHelper* dram() {
+  return F("DRAM");
+}
+
+const __FlashStringHelper* dramTests() {
+  return Ledger::areaName(TestArea::DRAM);
+}
+
+const __FlashStringHelper* dramSingle() {
+  return F("DRAM Single");
+}
+
+const __FlashStringHelper* rom() {
+  return F("ROM");
+}
+
+const __FlashStringHelper* romDetection() {
+  return Ledger::areaName(TestArea::ROM);
+}
+
+const __FlashStringHelper* romDump() {
+  return F("ROM Dump");
+}
+
+const __FlashStringHelper* cassette() {
+  return F("Cassette");
+}
+
+const __FlashStringHelper* cassTests() {
+  return F("Cass. Tests");
+}
+
+const __FlashStringHelper* songPlayer() {
+  return F("Song Player");
+}
+
+const __FlashStringHelper* video() {
+  return F("Video");
+}
+
+const __FlashStringHelper* screenMirror() {
+  return F("Screen Mirror");
+}
+
+const __FlashStringHelper* vramTests() {
+  return Ledger::areaName(TestArea::VRAM);
+}
+
+const __FlashStringHelper* vramSingle() {
+  return F("VRAM Single");
+}
+
+const __FlashStringHelper* testScreens() {
+  return F("Test Screens");
+}
+
+const __FlashStringHelper* keyboard() {
+  return F("Keyboard");
+}
+
+const __FlashStringHelper* advanced() {
+  return F("Advanced");
+}
+
+const __FlashStringHelper* signalGen() {
+  return F("Signal Gen");
+}
+
+const __FlashStringHelper* expInterface() {
+  return F("Exp Interface");
+}
+
+const __FlashStringHelper* eiCheck() {
+  return Ledger::areaName(TestArea::EI_CHECK);
+}
+
+const __FlashStringHelper* eiRam() {
+  return Ledger::areaName(TestArea::EI_RAM);
+}
+
+const __FlashStringHelper* eiSingle() {
+  return F("EI Single");
+}
+
+const __FlashStringHelper* about() {
+  return F("About");
+}
+
+const __FlashStringHelper* shieldTest() {
+  return F("Shield Test");
+}
+
+const __FlashStringHelper* help() {
+  return F("Help");
+}
+
+}  // namespace ScreenName
 
 namespace Hint {
 

@@ -631,7 +631,7 @@ DiagnosticConsole::DiagnosticConsole(bool launchedFromMenu) : ConsoleScreen() {
   _plan = Target::busCheckPlan(Target::Kind::UNKNOWN);
   _failed = false;
 
-  setTitleF(F("Bus Check"));
+  setTitleF(ScreenName::busCheck());
 
   clearButtonItems();
 }

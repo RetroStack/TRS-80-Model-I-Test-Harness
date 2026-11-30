@@ -94,7 +94,7 @@ constexpr uint8_t HELP_PAGE_COUNT = sizeof(HELP_PAGES) / sizeof(HELP_PAGES[0]);
 }  // namespace
 
 HelpConsole::HelpConsole() : ConsoleScreen() {
-  setTitleF(F("Help"));
+  setTitleF(ScreenName::help());
   _page = 0;
   _part = 0;
   _lines = 0;

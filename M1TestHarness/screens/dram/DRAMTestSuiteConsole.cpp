@@ -32,8 +32,9 @@ const RamBankInfo* DRAMTestSuiteConsole::banks() {
 }
 
 DRAMTestSuiteConsole::DRAMTestSuiteConsole(RamTests::PassSet passes)
-    : RAMTestSuiteConsole(passes == RamTests::ALL_PASSES ? F("DRAM Tests") : F("DRAM Single"),
-                          F("DRAM"), TestArea::DRAM, Probes::DRAM_BIT, F("DRAM test"), passes) {}
+    : RAMTestSuiteConsole(
+          passes == RamTests::ALL_PASSES ? ScreenName::dramTests() : ScreenName::dramSingle(),
+          F("DRAM"), TestArea::DRAM, Probes::DRAM_BIT, F("DRAM test"), passes) {}
 
 void DRAMTestSuiteConsole::_executeOnce() {
   _beginIntro();

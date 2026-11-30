@@ -285,7 +285,7 @@ M1Terminal::M1Terminal() : ContentScreen() {
   _contentHeight = 0;
 
   // Configure ContentScreen interface
-  setTitleF(F("Screen Mirror"));
+  setTitleF(ScreenName::screenMirror());
 
   _held = false;
   _wide = false;
@@ -620,7 +620,7 @@ void M1Terminal::loop() {
     _unflushed = true;
   }
   if (_titleStale) {
-    setTitleF(_held ? F("Mirror: Hold") : F("Screen Mirror"));
+    setTitleF(_held ? F("Mirror: Hold") : ScreenName::screenMirror());
     _drawHeader();
     _titleStale = false;
     _unflushed = true;

@@ -17,9 +17,9 @@
 struct EiRamTestSuiteConsole::Io : Model1Io {};
 
 EiRamTestSuiteConsole::EiRamTestSuiteConsole(RamTests::PassSet passes)
-    : RAMTestSuiteConsole(passes == RamTests::ALL_PASSES ? F("EI RAM") : F("EI Single"),
-                          F("EI RAM"), TestArea::EI_RAM, Probes::DRAM_BIT, F("EI RAM test"),
-                          passes),
+    : RAMTestSuiteConsole(
+          passes == RamTests::ALL_PASSES ? ScreenName::eiRam() : ScreenName::eiSingle(),
+          F("EI RAM"), TestArea::EI_RAM, Probes::DRAM_BIT, F("EI RAM test"), passes),
       _firstBank(0),
       _bankCount(EiChecks::BANKS) {}
 

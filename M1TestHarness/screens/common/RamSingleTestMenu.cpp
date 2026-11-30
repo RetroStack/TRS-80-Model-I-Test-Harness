@@ -18,9 +18,9 @@ namespace {
 
 // The menu's title and name, by the memory it is for.
 const __FlashStringHelper* singleTitle(TestArea area) {
-  return area == TestArea::VRAM     ? F("VRAM Single")
-         : area == TestArea::EI_RAM ? F("EI Single")
-                                    : F("DRAM Single");
+  return area == TestArea::VRAM     ? ScreenName::vramSingle()
+         : area == TestArea::EI_RAM ? ScreenName::eiSingle()
+                                    : ScreenName::dramSingle();
 }
 
 }  // namespace

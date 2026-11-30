@@ -41,9 +41,11 @@ MainMenu::MainMenu() {
   setMenuFooter(*this, false);            // nothing is above the main menu
   setTitleF(F("Main Menu"));
   const __FlashStringHelper* menuItems[] = {
-      F("Board Rev"), F("Target"),        F("Bus Check"), F("HW Detection"), F("Diagnosis"),
-      F("DRAM"),      F("ROM"),           F("Cassette"),  F("Video"),        F("Keyboard"),
-      F("Advanced"),  F("Exp Interface"), F("About"),     F("Shield Test"),  F("Help")};
+      ScreenName::boardRev(),    ScreenName::target(),     ScreenName::busCheck(),
+      ScreenName::hwDetection(), ScreenName::diagnosis(),  ScreenName::dram(),
+      ScreenName::rom(),         ScreenName::cassette(),   ScreenName::video(),
+      ScreenName::keyboard(),    ScreenName::advanced(),   ScreenName::expInterface(),
+      ScreenName::about(),       ScreenName::shieldTest(), ScreenName::help()};
   static_assert(countOf(menuItems) == ITEM_COUNT, "menu items and Item enum differ");
   setMenuItemsF(menuItems, countOf(menuItems));
   _setSelectedMenuItemIndex(Globals.getMenuItem(MenuId::MAIN));  // where it was left

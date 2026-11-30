@@ -74,7 +74,7 @@ const __FlashStringHelper* KeyboardTester::_modeTitle() const {
     case MODE_GRAPHICAL:
       break;
   }
-  return F("Keyboard");
+  return ScreenName::keyboard();
 }
 
 void KeyboardTester::_updateModeTitle() {

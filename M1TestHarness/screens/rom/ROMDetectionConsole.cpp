@@ -18,7 +18,7 @@
 #include "./ROMMenu.h"
 
 ROMDetectionConsole::ROMDetectionConsole() : ConsoleScreen() {
-  setTitleF(F("ROM Detection"));
+  setTitleF(ScreenName::romDetection());
 
   // Set button labels
   const __FlashStringHelper* buttons[] = {Hint::back()};

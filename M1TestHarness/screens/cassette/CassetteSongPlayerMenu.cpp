@@ -18,7 +18,7 @@
 
 CassetteSongPlayerMenu::CassetteSongPlayerMenu() : MenuScreen() {
   setMenuFooter(*this);
-  setTitleF(F("Song Player"));
+  setTitleF(ScreenName::songPlayer());
 
   // One item per song, by its name in the song table. (The menu copies the
   // list.)
@@ -158,5 +158,5 @@ const __FlashStringHelper* CassetteSongPlayerMenu::_getMenuItemConfigValueF(uint
 
 void CassetteSongPlayerMenu::loop() {
   MenuScreen::loop();
-  showMenuPage(*this, F("Song Player"), SONG_COUNT, _titlePage);
+  showMenuPage(*this, ScreenName::songPlayer(), SONG_COUNT, _titlePage);
 }

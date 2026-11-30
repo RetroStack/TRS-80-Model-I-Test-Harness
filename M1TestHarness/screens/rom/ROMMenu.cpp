@@ -13,11 +13,12 @@
 
 ROMMenu::ROMMenu() : MenuScreen() {
   setMenuFooter(*this);
-  setTitleF(F("ROM"));
+  setTitleF(ScreenName::rom());
 
   // The labels stay in flash. setMenuItemsF() copies them to the heap, so
   // this array may go out of scope.
-  const __FlashStringHelper* menuItems[] = {F("ROM Detection"), F("ROM Viewer"), F("ROM Dump")};
+  const __FlashStringHelper* menuItems[] = {ScreenName::romDetection(), F("ROM Viewer"),
+                                            ScreenName::romDump()};
   static_assert(countOf(menuItems) == ITEM_COUNT, "menu items and Item enum differ");
   setMenuItemsF(menuItems, countOf(menuItems));
   _setSelectedMenuItemIndex(Globals.getMenuItem(MenuId::ROM));  // where it was left

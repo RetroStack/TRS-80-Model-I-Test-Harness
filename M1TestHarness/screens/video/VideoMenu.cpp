@@ -16,13 +16,14 @@
 
 VideoMenu::VideoMenu() : MenuScreen() {
   setMenuFooter(*this);
-  setTitleF(F("Video"));
+  setTitleF(ScreenName::video());
 
   // The labels stay in flash. setMenuItemsF() copies them to the heap, so
   // this array may go out of scope.
-  const __FlashStringHelper* menuItems[] = {F("Screen Mirror"), F("VRAM Viewer"), F("VRAM Tests"),
-                                            F("VRAM Single"),   F("Char Mode"),   F("Char Gen"),
-                                            F("Lowercase Mod"), F("Test Screens")};
+  const __FlashStringHelper* menuItems[] = {
+      ScreenName::screenMirror(), F("VRAM Viewer"),         ScreenName::vramTests(),
+      ScreenName::vramSingle(),   F("Char Mode"),           F("Char Gen"),
+      F("Lowercase Mod"),         ScreenName::testScreens()};
   static_assert(countOf(menuItems) == ITEM_COUNT, "menu items and Item enum differ");
   setMenuItemsF(menuItems, countOf(menuItems));
   _setSelectedMenuItemIndex(Globals.getMenuItem(MenuId::VIDEO));  // where it was left
@@ -209,5 +210,5 @@ void VideoMenu::_toggleLowerCaseMod() {
 
 void VideoMenu::loop() {
   MenuScreen::loop();
-  showMenuPage(*this, F("Video"), ITEM_COUNT, _titlePage);
+  showMenuPage(*this, ScreenName::video(), ITEM_COUNT, _titlePage);
 }

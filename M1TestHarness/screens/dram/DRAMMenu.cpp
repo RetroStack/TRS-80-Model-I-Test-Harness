@@ -17,12 +17,12 @@
 
 DRAMMenu::DRAMMenu() : MenuScreen() {
   setMenuFooter(*this);
-  setTitleF(F("DRAM"));
+  setTitleF(ScreenName::dram());
 
   // The labels stay in flash. setMenuItemsF() copies them to the heap, so
   // this array may go out of scope.
-  const __FlashStringHelper* menuItems[] = {F("DRAM Size"), F("DRAM Viewer"), F("DRAM Tests"),
-                                            F("DRAM Single")};
+  const __FlashStringHelper* menuItems[] = {F("DRAM Size"), F("DRAM Viewer"),
+                                            ScreenName::dramTests(), ScreenName::dramSingle()};
   static_assert(countOf(menuItems) == ITEM_COUNT, "menu items and Item enum differ");
   setMenuItemsF(menuItems, countOf(menuItems));
   _setSelectedMenuItemIndex(Globals.getMenuItem(MenuId::DRAM));  // where it was left

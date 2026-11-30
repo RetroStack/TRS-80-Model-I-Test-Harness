@@ -78,6 +78,74 @@ void printVerdict(ConsoleScreen& console, const __FlashStringHelper* what, TestO
 void printNoVerdict(ConsoleScreen& console, const __FlashStringHelper* what,
                     const __FlashStringHelper* reason);
 
+// The name of each screen that is named in more than one place: the label of
+// the menu row that opens it and the screen's title (docs/conventions.md,
+// 2.3), stored once. The seven tests whose results are kept read theirs from
+// the ledger's table (LedgerLog.h), so that a ledger line names a test as its
+// menu row does. scripts/check_menus.py reads both.
+namespace ScreenName {
+
+// "Board Rev"
+const __FlashStringHelper* boardRev();
+// "Target"
+const __FlashStringHelper* target();
+// "Bus Check"
+const __FlashStringHelper* busCheck();
+// "HW Detection"
+const __FlashStringHelper* hwDetection();
+// "Diagnosis"
+const __FlashStringHelper* diagnosis();
+// "DRAM"
+const __FlashStringHelper* dram();
+// "DRAM Tests"
+const __FlashStringHelper* dramTests();
+// "DRAM Single"
+const __FlashStringHelper* dramSingle();
+// "ROM"
+const __FlashStringHelper* rom();
+// "ROM Detection"
+const __FlashStringHelper* romDetection();
+// "ROM Dump"
+const __FlashStringHelper* romDump();
+// "Cassette"
+const __FlashStringHelper* cassette();
+// "Cass. Tests"
+const __FlashStringHelper* cassTests();
+// "Song Player"
+const __FlashStringHelper* songPlayer();
+// "Video"
+const __FlashStringHelper* video();
+// "Screen Mirror"
+const __FlashStringHelper* screenMirror();
+// "VRAM Tests"
+const __FlashStringHelper* vramTests();
+// "VRAM Single"
+const __FlashStringHelper* vramSingle();
+// "Test Screens"
+const __FlashStringHelper* testScreens();
+// "Keyboard"
+const __FlashStringHelper* keyboard();
+// "Advanced"
+const __FlashStringHelper* advanced();
+// "Signal Gen"
+const __FlashStringHelper* signalGen();
+// "Exp Interface"
+const __FlashStringHelper* expInterface();
+// "EI Check"
+const __FlashStringHelper* eiCheck();
+// "EI RAM"
+const __FlashStringHelper* eiRam();
+// "EI Single"
+const __FlashStringHelper* eiSingle();
+// "About"
+const __FlashStringHelper* about();
+// "Shield Test"
+const __FlashStringHelper* shieldTest();
+// "Help"
+const __FlashStringHelper* help();
+
+}  // namespace ScreenName
+
 // Footer hints: what a button does on this screen, as "<button>:<verb>".
 namespace Hint {
 

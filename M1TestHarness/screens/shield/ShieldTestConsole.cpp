@@ -29,7 +29,7 @@ const char SHIELD_JOYSTICK_DIRECTIONS[][11] PROGMEM = {
 }  // namespace
 
 ShieldTestConsole::ShieldTestConsole() : ConsoleScreen() {
-  setTitleF(F("Shield Test"));
+  setTitleF(ScreenName::shieldTest());
   _joystick = 0;
   _color = 0;
   _colorAt = 0;

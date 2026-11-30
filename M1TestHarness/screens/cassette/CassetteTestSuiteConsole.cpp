@@ -51,7 +51,7 @@ constexpr uint8_t CASSETTE_ENDURANCE_CYCLES = 100;
 CassetteTestSuiteConsole::CassetteTestSuiteConsole() : ConsoleScreen() {
   static_assert(countOf(CASSETTE_STEP_NAMES) == STEP_COUNT, "a name for every step");
 
-  setTitleF(F("Cass. Tests"));
+  setTitleF(ScreenName::cassTests());
   _phase = Phase::INTRO;
   _relayStep = Step::NO_ANSWER;
   _outputStep = Step::NO_ANSWER;
