@@ -184,14 +184,11 @@ void CassetteTestSuiteConsole::_runAllTests() {
 
     // One line per step, as it ends, with what the screen shows. The bus is
     // held with DRAM refresh running, so the line costs nothing but its 9 ms.
-    const __FlashStringHelper* format = F("Cassette: %S %S: %s");
-    if (steps[done] == Step::FAIL) {
-      Globals.logger.errF(format, name, verdict, detail);
-    } else if (steps[done] == Step::NO_ANSWER) {
-      Globals.logger.warnF(format, name, verdict, detail);
-    } else {
-      Globals.logger.infoF(format, name, verdict, detail);
-    }
+    // At the level of the step: a step without an answer is a warning.
+    const TestOutcome level = steps[done] == Step::FAIL        ? TestOutcome::FAIL
+                              : steps[done] == Step::NO_ANSWER ? TestOutcome::INCONCLUSIVE
+                                                               : TestOutcome::PASS;
+    logByOutcome(level, F("Cassette: %S %S: %s"), name, verdict, detail);
   }
 
   _restoreIdle();
@@ -264,13 +261,7 @@ void CassetteTestSuiteConsole::_runAllTests() {
   // The one line a captured log is searched for.
   const __FlashStringHelper* result =
       F("Cassette: RESULT %S passed=%u failed=%u noAnswer=%u ms=%lu");
-  if (outcome == TestOutcome::PASS) {
-    Globals.logger.infoF(result, Text::outcomeWord(outcome), passed, failed, noAnswer, elapsedMs);
-  } else if (outcome == TestOutcome::INCONCLUSIVE) {
-    Globals.logger.warnF(result, Text::outcomeWord(outcome), passed, failed, noAnswer, elapsedMs);
-  } else {
-    Globals.logger.errF(result, Text::outcomeWord(outcome), passed, failed, noAnswer, elapsedMs);
-  }
+  logByOutcome(outcome, result, Text::outcomeWord(outcome), passed, failed, noAnswer, elapsedMs);
 }
 
 Step CassetteTestSuiteConsole::_runStep(uint8_t index, char* detail) {

@@ -243,4 +243,18 @@ const __FlashStringHelper* powerCycleNotice();
 // The same as a notification, 19 characters.
 const __FlashStringHelper* powerCycleShort();
 
+// One line at the level of an outcome: PASS as info, INCONCLUSIVE as a
+// warning, FAIL as an error (docs/conventions.md, the log). The arguments
+// are passed on as they are, once for all three levels.
+template <typename... Args>
+void logByOutcome(TestOutcome outcome, const __FlashStringHelper* format, Args... args) {
+  if (outcome == TestOutcome::PASS) {
+    Globals.logger.infoF(format, args...);
+  } else if (outcome == TestOutcome::INCONCLUSIVE) {
+    Globals.logger.warnF(format, args...);
+  } else {
+    Globals.logger.errF(format, args...);
+  }
+}
+
 #endif  // GLOBALS_H

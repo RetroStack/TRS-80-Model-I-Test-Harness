@@ -104,12 +104,10 @@ void HardwareDetectionConsole::_executeOnce() {
     }
     // A set that is not recognised is shown as a warning, and logged as one.
     const __FlashStringHelper* format = F("Detect: ROM %S, character mode %u");
-    if (_romType != nullptr) {
-      Globals.logger.infoF(format, _romType, (unsigned int)(_is64Characters ? 64 : 32));
-    } else {
-      Globals.logger.warnF(format, detectionRomNotRecognised(),
-                           (unsigned int)(_is64Characters ? 64 : 32));
-    }
+    const bool recognised = _romType != nullptr;
+    logByOutcome(recognised ? TestOutcome::PASS : TestOutcome::INCONCLUSIVE, format,
+                 recognised ? _romType : detectionRomNotRecognised(),
+                 (unsigned int)(_is64Characters ? 64 : 32));
   }
 
   // Green only when every probe gave an answer; yellow when something could
@@ -140,16 +138,10 @@ void HardwareDetectionConsole::_executeOnce() {
     const __FlashStringHelper* format =
         F("Detect: RESULT %S board=%S lowerCase=%S dramDetected=%uKB dramSize=%uKB%S");
     const __FlashStringHelper* lowerCase = Globals.getHasLowerCaseMod() ? F("Yes") : F("No");
-    if (complete) {
-      Globals.logger.infoF(
-          format, Text::outcomeWord(TestOutcome::PASS), Globals.getBoardRevisionString(), lowerCase,
-          Globals.getDetectedDRAMSizeKB(), Globals.getDRAMSizeKB(), dramSizeAssumedText());
-    } else {
-      Globals.logger.warnF(format, Text::outcomeWord(TestOutcome::INCONCLUSIVE),
-                           Globals.getBoardRevisionString(), lowerCase,
-                           Globals.getDetectedDRAMSizeKB(), Globals.getDRAMSizeKB(),
-                           dramSizeAssumedText());
-    }
+    const TestOutcome logged = complete ? TestOutcome::PASS : TestOutcome::INCONCLUSIVE;
+    logByOutcome(logged, format, Text::outcomeWord(logged), Globals.getBoardRevisionString(),
+                 lowerCase, Globals.getDetectedDRAMSizeKB(), Globals.getDRAMSizeKB(),
+                 dramSizeAssumedText());
   }
 
   setInk(*this, Ink::TEXT);

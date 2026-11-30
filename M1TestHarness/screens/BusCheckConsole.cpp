@@ -794,13 +794,8 @@ void BusCheckConsole::_logBusResults(const Results& results) {
   // Whether the bus went back to the Z80, with what was read.
   const __FlashStringHelper* format = F("Diag: TEST* release %S (%u of %u LOW)");
   const __FlashStringHelper* verdict = Text::outcomeWord(results.testRelease);
-  if (results.testRelease == TestOutcome::PASS) {
-    Globals.logger.infoF(format, verdict, results.releaseLowSamples, BusChecks::CONFIRM_LOOPS);
-  } else if (results.testRelease == TestOutcome::INCONCLUSIVE) {
-    Globals.logger.warnF(format, verdict, results.releaseLowSamples, BusChecks::CONFIRM_LOOPS);
-  } else {
-    Globals.logger.errF(format, verdict, results.releaseLowSamples, BusChecks::CONFIRM_LOOPS);
-  }
+  logByOutcome(results.testRelease, format, verdict, results.releaseLowSamples,
+               BusChecks::CONFIRM_LOOPS);
 }
 
 // One step of the run on screen: its label, then " done" when it returns.
@@ -822,6 +817,14 @@ void BusCheckConsole::_printSectionTitle(const __FlashStringHelper* title) {
 void BusCheckConsole::_printPass() {
   setInk(*this, Ink::PASS);
   println(F("  PASS"));
+}
+
+void BusCheckConsole::_printFinding(uint16_t ink, const __FlashStringHelper* verdict,
+                                    const __FlashStringHelper* explanation) {
+  setInk(*this, ink);
+  println(verdict);
+  setInk(*this, Ink::TEXT);
+  printWrapped(*this, explanation, 2);
 }
 
 // Prints `label` and the names of the lines in `mask`, each with its own
@@ -1288,13 +1291,9 @@ void BusCheckConsole::_printResults(const Results& results) {
       printWrapped(*this, _intLowText(), 2);
     }
     if (results.control.intAckLow) {
-      setInk(*this, Ink::WARN);
-      println(F("  INCONCLUSIVE (INT_ACK* is LOW)"));
-      setInk(*this, Ink::TEXT);
-      printWrapped(*this,
-                   F("INT_ACK* should read HIGH while the Z80 is off its bus. Check the line "
-                     "for a short to GND, then the gate that drives it (Z73 on US boards)."),
-                   2);
+      _printFinding(Ink::WARN, F("  INCONCLUSIVE (INT_ACK* is LOW)"),
+                    F("INT_ACK* should read HIGH while the Z80 is off its bus. Check the line "
+                      "for a short to GND, then the gate that drives it (Z73 on US boards)."));
     }
   } else {
     _printPass();
@@ -1351,20 +1350,13 @@ void BusCheckConsole::_printResults(const Results& results) {
 
   _printSectionTitle(F("TEST* Release:"));
   if (results.testRelease == TestOutcome::FAIL) {
-    setInk(*this, Ink::FAIL);
-    println(F("  FAIL (still LOW)"));
-    setInk(*this, Ink::TEXT);
-    printWrapped(*this,
-                 F("TEST* reads LOW after the harness let go of it: the Z80 is still held off "
-                   "its bus. Check TEST* for a short to GND and for an expansion device that "
-                   "holds it."),
-                 2);
+    _printFinding(Ink::FAIL, F("  FAIL (still LOW)"),
+                  F("TEST* reads LOW after the harness let go of it: the Z80 is still held off "
+                    "its bus. Check TEST* for a short to GND and for an expansion device that "
+                    "holds it."));
   } else if (results.testRelease == TestOutcome::INCONCLUSIVE) {
-    setInk(*this, Ink::WARN);
-    println(F("  INCONCLUSIVE (floating)"));
-    setInk(*this, Ink::TEXT);
-    printWrapped(*this, F("TEST* read both HIGH and LOW once it was let go: nothing pulls it up."),
-                 2);
+    _printFinding(Ink::WARN, F("  INCONCLUSIVE (floating)"),
+                  F("TEST* read both HIGH and LOW once it was let go: nothing pulls it up."));
     printWrapped(*this, Text::isModelIOn(), 2);
   } else {
     _printPass();
@@ -1376,26 +1368,16 @@ void BusCheckConsole::_printResults(const Results& results) {
     println(F("  not run (no Model I)"));
   } else if (results.reset.outcome == TestOutcome::FAIL && results.reset.pressSeen) {
     // The press was seen, the release was not.
-    setInk(*this, Ink::FAIL);
-    println(F("  FAIL (not released)"));
-    setInk(*this, Ink::TEXT);
-    printWrapped(*this,
-                 F("RESET held over 5 s, or SYS_RES* is stuck. Re-run and release promptly."), 2);
+    _printFinding(Ink::FAIL, F("  FAIL (not released)"),
+                  F("RESET held over 5 s, or SYS_RES* is stuck. Re-run and release promptly."));
   } else if (results.reset.outcome == TestOutcome::FAIL) {
     // SYS_RES* was LOW before the prompt and stayed LOW.
-    setInk(*this, Ink::FAIL);
-    println(F("  FAIL (SYS_RES* LOW)"));
-    setInk(*this, Ink::TEXT);
-    printWrapped(*this,
-                 F("SYS_RES* stayed LOW for 5 s from before the prompt: RESET is held, or its "
-                   "switch or line is stuck."),
-                 2);
+    _printFinding(Ink::FAIL, F("  FAIL (SYS_RES* LOW)"),
+                  F("SYS_RES* stayed LOW for 5 s from before the prompt: RESET is held, or its "
+                    "switch or line is stuck."));
   } else if (results.reset.outcome == TestOutcome::INCONCLUSIVE) {
     // Inconclusive: timeout, but not a hardware issue
-    setInk(*this, Ink::WARN);
-    println(F("  INCONCLUSIVE (timeout)"));
-    setInk(*this, Ink::TEXT);
-    printWrapped(*this, F("RESET was not pressed within 5 s."), 2);
+    _printFinding(Ink::WARN, F("  INCONCLUSIVE (timeout)"), F("RESET was not pressed within 5 s."));
   } else {
     // Test completed successfully
     _printPass();
@@ -1443,13 +1425,7 @@ TestOutcome BusCheckConsole::_announceOverall(const Results& results) {
   _failed = overall == TestOutcome::FAIL;
   const uint8_t inconclusiveCount = _inconclusiveCount(results);
   const __FlashStringHelper* format = F("Diag: RESULT %S inconclusive=%u");
-  if (overall == TestOutcome::PASS) {
-    Globals.logger.infoF(format, Text::outcomeWord(overall), inconclusiveCount);
-  } else if (overall == TestOutcome::INCONCLUSIVE) {
-    Globals.logger.warnF(format, Text::outcomeWord(overall), inconclusiveCount);
-  } else {
-    Globals.logger.errF(format, Text::outcomeWord(overall), inconclusiveCount);
-  }
+  logByOutcome(overall, format, Text::outcomeWord(overall), inconclusiveCount);
   return overall;
 }
 

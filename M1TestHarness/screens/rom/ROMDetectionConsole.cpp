@@ -147,16 +147,9 @@ void ROMDetectionConsole::_executeOnce() {
   // A FAIL says what the screen says.
   const __FlashStringHelper* format = F("ROM: RESULT %S type=%S A=%04X B=%04X C=%04X D=%04X%S");
   const __FlashStringHelper* type = romType != nullptr ? romType : F("-");
-  if (outcome == TestOutcome::PASS) {
-    Globals.logger.infoF(format, Text::outcomeWord(outcome), type, checksums[0], checksums[1],
-                         checksums[2], checksums[3], F(""));
-  } else if (outcome == TestOutcome::INCONCLUSIVE) {
-    Globals.logger.warnF(format, Text::outcomeWord(outcome), type, checksums[0], checksums[1],
-                         checksums[2], checksums[3], F(""));
-  } else {
-    Globals.logger.errF(format, Text::outcomeWord(outcome), type, checksums[0], checksums[1],
-                        checksums[2], checksums[3], F(" no ROM answers"));
-  }
+  logByOutcome(outcome, format, Text::outcomeWord(outcome), type, checksums[0], checksums[1],
+               checksums[2], checksums[3],
+               outcome == TestOutcome::FAIL ? F(" no ROM answers") : F(""));
 }
 
 void ROMDetectionConsole::close() {

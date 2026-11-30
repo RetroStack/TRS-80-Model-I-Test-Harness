@@ -71,6 +71,10 @@ class BusCheckConsole : public ConsoleScreen {
   void _endStep(uint8_t progress);
   void _printSectionTitle(const __FlashStringHelper* title);
   void _printPass();
+  // A section's verdict in `ink` ("  FAIL (not released)"), and under it,
+  // indented, what it means.
+  void _printFinding(uint16_t ink, const __FlashStringHelper* verdict,
+                     const __FlashStringHelper* explanation);
   void _printLineList(const __FlashStringHelper* label, uint16_t mask, uint8_t width,
                       LineList::Namer namer);
 
