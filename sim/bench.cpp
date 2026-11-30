@@ -1,10 +1,14 @@
 // The simulated bench's command line: runs scenarios against a firmware image.
 //
-//   bench <firmware.hex> <scenario>... [-v] [-l]
+//   bench <firmware.hex> <scenario>... [-v] [-l] [-L]
 //
 //   -v  the monitors' report after every scenario, and more of the log when
-//       one fails
+//       one fails; at the end what the run judged and the worst it saw: the
+//       image, its Boot lines, the longest refresh gap, the fights over all
+//       scenarios - also added to $GITHUB_STEP_SUMMARY where that is set
 //   -l  the whole serial log of every scenario
+//   -L  the whole serial log of every scenario written to
+//       sim/build/logs/<scenario>.log
 //
 // A scenario is a text file: what is on the cable, what is broken on it, what
 // the operator does, and what the firmware has to say on its serial port.
@@ -93,6 +97,8 @@
 // Exit status: 0 when every scenario passed or was skipped, 1 when one
 // failed, 2 when the bench could not start (usage, or an image it cannot
 // read in full).
+#include <sys/stat.h>
+
 #include <cerrno>
 #include <chrono>
 #include <cstdio>
@@ -388,6 +394,21 @@ class Run {
   void printLog() const {
     if (bench_ != nullptr) {
       printLines_(bench_->log());
+    }
+  }
+
+  // The serial log, empty when the scenario never got a target.
+  std::string log() const {
+    return bench_ != nullptr ? bench_->log() : std::string();
+  }
+  // The longest refresh gap of the run, in microseconds, or 0.
+  uint32_t refreshGapUs() const {
+    return bench_ != nullptr ? bench_->longestRefreshGapUs() : 0;
+  }
+  template <typename Each>
+  void eachFight(Each each) const {
+    if (bench_ != nullptr) {
+      bench_->eachFight(each);
     }
   }
 
@@ -1130,23 +1151,93 @@ class Run {
 
 }  // namespace
 
+// What a run of many scenarios judged, and the worst it saw: for the end of
+// the output with -v, and for CI's summary of the job.
+struct Summary {
+  std::string boot;         // the Boot lines of the first scenario that has them
+  uint32_t worstGapUs = 0;  // the longest refresh gap of any scenario
+  std::string worstGapIn;   // and which
+  struct Fight {
+    uint32_t count;
+    double us;
+  };
+  std::map<std::string, Fight> fights;  // by line, over all scenarios
+
+  void add(const std::string& name, const Run& run) {
+    if (boot.empty()) {
+      std::istringstream lines(run.log());
+      std::string line;
+      while (std::getline(lines, line)) {
+        if (line.find("] Boot: ") != std::string::npos) {
+          boot += "  " + line + "\n";
+        }
+      }
+    }
+    if (run.refreshGapUs() > worstGapUs) {
+      worstGapUs = run.refreshGapUs();
+      worstGapIn = name;
+    }
+    run.eachFight([this](const char* line, uint32_t count, double us) {
+      Fight& fight = fights[line];
+      fight.count += count;
+      fight.us += us;
+    });
+  }
+
+  std::string text(const char* image) const {
+    std::string out = std::string("Image ") + image + "\n" + boot;
+    char line[200];
+    snprintf(line, sizeof(line), "Longest refresh gap: %u us (%s)\n", (unsigned)worstGapUs,
+             worstGapIn.empty() ? "no scenario held the bus with refresh" : worstGapIn.c_str());
+    out += line;
+    if (fights.empty()) {
+      out += "Fights: none\n";
+    }
+    for (std::map<std::string, Fight>::const_iterator i = fights.begin(); i != fights.end(); ++i) {
+      snprintf(line, sizeof(line), "Fights on %s: %u, %.1f us together\n", i->first.c_str(),
+               (unsigned)i->second.count, i->second.us);
+      out += line;
+    }
+    return out;
+  }
+};
+
+// A scenario's file name without its folder and ".scn": what its log is
+// called in sim/build/logs.
+std::string stemOf(const std::string& path) {
+  const size_t slash = path.find_last_of('/');
+  std::string stem = slash == std::string::npos ? path : path.substr(slash + 1);
+  if (stem.size() > 4 && stem.compare(stem.size() - 4, 4, ".scn") == 0) {
+    stem.erase(stem.size() - 4);
+  }
+  return stem;
+}
+
 int main(int argc, char** argv) {
   bool verbose = false;
   bool wholeLog = false;
+  bool logFiles = false;
   std::vector<const char*> paths;
   for (int i = 1; i < argc; i++) {
     if (strcmp(argv[i], "-v") == 0) {
       verbose = true;
     } else if (strcmp(argv[i], "-l") == 0) {
       wholeLog = true;
+    } else if (strcmp(argv[i], "-L") == 0) {
+      logFiles = true;
     } else {
       paths.push_back(argv[i]);
     }
   }
   if (paths.size() < 2) {
-    fprintf(stderr, "usage: bench <firmware.hex> <scenario>... [-v] [-l]\n");
+    fprintf(stderr, "usage: bench <firmware.hex> <scenario>... [-v] [-l] [-L]\n");
     return 2;
   }
+  if (logFiles) {
+    mkdir("sim/build", 0777);
+    mkdir("sim/build/logs", 0777);
+  }
+  Summary summary;
   std::vector<uint8_t> image;
   uint32_t start = 0;
   std::string why;
@@ -1189,6 +1280,15 @@ int main(int argc, char** argv) {
     if (verbose || verdict == Verdict::FAIL) {
       run.report();
     }
+    if (logFiles) {
+      const std::string logPath = "sim/build/logs/" + stemOf(scenario.path) + ".log";
+      std::ofstream out(logPath.c_str());
+      out << run.log();
+      if (!out) {
+        fprintf(stderr, "bench: cannot write %s\n", logPath.c_str());
+      }
+    }
+    summary.add(scenario.name, run);
     failed += verdict == Verdict::FAIL ? 1 : 0;
     skipped += verdict == Verdict::SKIPPED ? 1 : 0;
   }
@@ -1196,5 +1296,17 @@ int main(int argc, char** argv) {
       std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count();
   printf("%d scenario(s): %d failed, %d skipped, %.1f s\n", (int)paths.size() - 1, failed, skipped,
          total);
+  if (verbose) {
+    printf("%s", summary.text(paths[0]).c_str());
+  }
+  // In CI, the job's page has what this run judged, whether it passed or not.
+  const char* stepSummary = getenv("GITHUB_STEP_SUMMARY");
+  if (verbose && stepSummary != nullptr && stepSummary[0] != '\0') {
+    std::ofstream out(stepSummary, std::ios::app);
+    out << "### Simulated bench\n\n```text\n"
+        << (int)paths.size() - 1 << " scenario(s): " << failed << " failed, " << skipped
+        << " skipped\n"
+        << summary.text(paths[0]) << "```\n";
+  }
   return failed == 0 ? 0 : 1;
 }

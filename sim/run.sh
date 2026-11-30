@@ -7,6 +7,7 @@
 #   sh sim/run.sh path/to/a.scn ...     these scenarios
 #   sh sim/run.sh -v ...                with the monitors' report
 #   sh sim/run.sh -l ...                with the whole serial log
+#   sh sim/run.sh -L ...                each scenario's whole log in sim/build/logs
 #   sh sim/run.sh --build               only build the bench
 #
 # -v and -l may stand anywhere. The firmware image is
@@ -52,16 +53,16 @@ if [ -n "$newer" ]; then
   echo "warning: $newer is newer than the image; rebuild it (pio run -e mega2560)" >&2
 fi
 
-# -v and -l go on to the bench (see sim/bench.cpp); short and long name the sets.
+# -v, -l and -L go on to the bench (see sim/bench.cpp); short and long name the sets.
 options=""
 scenarios=""
 for argument in "$@"; do
   case "$argument" in
-    -v | -l) options="$options $argument" ;;
+    -v | -l | -L) options="$options $argument" ;;
     short) scenarios="$scenarios $(echo sim/scenarios/short/*.scn)" ;;
     long) scenarios="$scenarios $(echo sim/scenarios/long/*.scn)" ;;
     -*)
-      echo "run.sh: unknown option $argument (-v, -l, --build)" >&2
+      echo "run.sh: unknown option $argument (-v, -l, -L, --build)" >&2
       exit 2
       ;;
     *) scenarios="$scenarios $argument" ;;

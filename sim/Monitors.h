@@ -129,6 +129,17 @@ class MonitoredBench : public Bench {
     return trace_.changes();
   }
 
+  // Each line the Mega fought the board on: its name, how often and for
+  // how long in all, in microseconds.
+  template <typename Each>
+  void eachFight(Each each) const {
+    for (uint8_t i = 0; i < lineCount_; i++) {
+      if (lines_[i].fights != 0) {
+        each(lines_[i].name, (uint32_t)lines_[i].fights, fightUs(lines_[i]));
+      }
+    }
+  }
+
   // What the monitors saw, as text for a report.
   std::string report() const {
     std::string text;

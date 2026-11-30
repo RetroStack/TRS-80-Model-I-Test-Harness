@@ -91,19 +91,23 @@ jobs:
       # This fails the job when flash or static RAM pass their budget, or when
       # the flash data that 16-bit reads reach ends less than 256 bytes below
       # 64 KB.
+      # shell: bash runs with pipefail: the budget's failure is not tee's.
       - name: Flash and static RAM budget
+        shell: bash
         run: >
           sh scripts/size_check.sh
           "$HOME/.platformio/packages/toolchain-atmelavr/bin/avr-size"
-          .pio/build/mega2560_ci/firmware.elf
+          .pio/build/mega2560_ci/firmware.elf | tee .pio/build/mega2560_ci/sizes.txt
 
       # The image that was just built, run in an AVR simulator with its pins on
       # models of the Model I's boards (docs/simulated-bench.md): it has to
       # boot, find what the models hold and name the part a scenario breaks,
       # without breaking a binding rule. simavr is fetched at a pinned commit
       # by sim/build_simavr.sh and is not part of this repository.
+      # -v: what the run judged, with the worst refresh gap and the fights,
+      # on the job's page; -L: each scenario's whole log, kept below.
       - name: Simulated bench, short set
-        run: FIRMWARE_HEX=.pio/build/mega2560_ci/firmware.hex sh sim/run.sh short
+        run: FIRMWARE_HEX=.pio/build/mega2560_ci/firmware.hex sh sim/run.sh short -v -L
 
       # The bench's own test: malformed scenarios and an image cut short,
       # each of which it has to refuse with its reason.
@@ -120,11 +124,30 @@ jobs:
       # data has to end below 64 KB like every image's, or the options' log
       # lines and tables read as other bytes (scripts/size_check.sh).
       - name: Flash data of the every-option build below 64 KB
+        shell: bash
         run: >
           FLASH_BUDGET=253952 RAM_BUDGET=8192
           sh scripts/size_check.sh
           "$HOME/.platformio/packages/toolchain-atmelavr/bin/avr-size"
-          .pio/build/mega2560_ci_options/firmware.elf
+          .pio/build/mega2560_ci_options/firmware.elf | tee .pio/build/mega2560_ci_options/sizes.txt
+
+      # What this run built and saw, for whoever looks into it later: the
+      # images and ELFs (a size report or a crash address needs the ELF), their
+      # sizes, and every scenario's whole log - also when a step failed.
+      - name: Keep the images and the bench's logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: platformio-images-and-logs
+          path: |
+            .pio/build/mega2560_ci/firmware.hex
+            .pio/build/mega2560_ci/firmware.elf
+            .pio/build/mega2560_ci/sizes.txt
+            .pio/build/mega2560_ci_options/firmware.hex
+            .pio/build/mega2560_ci_options/firmware.elf
+            .pio/build/mega2560_ci_options/sizes.txt
+            sim/build/logs/
+          if-no-files-found: warn
 
   host-tests:
     name: Host tests (native)
@@ -203,10 +226,11 @@ jobs:
       - name: Flash and static RAM budget
         env:
           HARNESS_DISPLAY: ${{ matrix.display }}
+        shell: bash
         run: >
           sh scripts/size_check.sh
           "$(ls "$HOME"/.arduino15/packages/arduino/tools/avr-gcc/*/bin/avr-size | head -n 1)"
-          build/arduino/M1TestHarness.ino.elf
+          build/arduino/M1TestHarness.ino.elf | tee build/arduino/sizes.txt
 
       # The images a release publishes are built the way this job builds
       # them, not the way the PlatformIO job does: one translation unit,
@@ -218,4 +242,16 @@ jobs:
         run: |
           AVR_INCLUDE="$(ls -d "$HOME"/.arduino15/packages/arduino/tools/avr-gcc/*/avr/include | head -n 1)"
           export AVR_INCLUDE
-          FIRMWARE_HEX=build/arduino/M1TestHarness.ino.hex sh sim/run.sh short
+          FIRMWARE_HEX=build/arduino/M1TestHarness.ino.hex sh sim/run.sh short -v -L
+
+      - name: Keep the image and, for ST7796, the bench's logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: arduino-${{ matrix.display }}
+          path: |
+            build/arduino/M1TestHarness.ino.hex
+            build/arduino/M1TestHarness.ino.elf
+            build/arduino/sizes.txt
+            sim/build/logs/
+          if-no-files-found: warn

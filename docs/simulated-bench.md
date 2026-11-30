@@ -34,14 +34,19 @@ sh sim/run.sh -v -l sim/scenarios/short/keyboard.scn
 sh sim/selftest.sh           # the bench's own test
 ```
 
-`-v` prints what the monitors saw, `-l` the whole serial log; both may stand anywhere on the
-line. `run.sh` says which image it runs and when it was built, and warns when a source under
+`-v` prints what the monitors saw, and at the end what the run judged and the worst it saw: the
+image, its `Boot:` lines, the longest refresh gap and the fights over all scenarios. `-l` prints
+the whole serial log, `-L` writes each scenario's to `sim/build/logs/<scenario>.log`. They may
+stand anywhere on the line. `run.sh` says which image it runs and when it was built, and warns when a source under
 `M1TestHarness/` or `src/` is newer. The bench reads the image itself and refuses one it cannot
 read in full: a bad line, a gap, no end-of-file record. Its exit status is 0 when every
 scenario passed or was skipped, 1 when one failed and 2 when it could not start. CI runs the
 short set and the self-test on the image PlatformIO has just built, and the short set again on
 the ST7796 image of the Arduino path, which is the one a release publishes; the release
-workflow runs it on the very image it publishes.
+workflow runs it on the very image it publishes. CI runs the bench with `-v -L`: the summary
+goes to the job's page, and the images, their ELFs, their sizes and the scenarios' logs are
+kept as artefacts of the run - the logs also when it failed. They are the nearest there is to
+a reference log of a healthy machine.
 
 A failure is the verdict line first, with the file and line of the step that failed, then the
 step, why, and the log since the last match - its last 12 lines, 400 with `-v`:
