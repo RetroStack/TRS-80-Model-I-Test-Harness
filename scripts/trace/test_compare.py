@@ -15,6 +15,7 @@ import io
 import math
 import os
 import random
+import re
 import sys
 import tempfile
 import unittest
@@ -27,7 +28,7 @@ import compare  # noqa: E402
 READ = [("RAS", 0, 0.0), ("RD", 0, 437.5), ("MUX", 1, 1250.0), ("CAS", 0, 2250.0),
         ("CAS", 1, 5000.0), ("RD", 1, 5437.5), ("RAS", 1, 6062.5), ("MUX", 0, 7375.0)]
 RAS_RISES = 6062.5
-ALL = ("RAS", "CAS", "RD", "WR", "IN", "OUT", "MUX", "TEST")
+ALL = compare.CHANNELS
 
 
 def recording(reads=400, read=READ, period=12562.5, width=1312.5, latency=5500.0,
@@ -120,8 +121,22 @@ def captured(events, rate_hz=24e6, phase=7.0, skew=0.003, seed=1):
     return result
 
 
-BENCH_NAMES = {"RAS": "RAS_N", "CAS": "CAS_N", "RD": "RD_N", "WR": "WR_N", "IN": "IN_N",
-               "OUT": "OUT_N", "MUX": "MUX", "TEST": "TEST_N"}
+def bench_names():
+    """{line: the name the bench's trace gives it}, from sim/Trace.h."""
+    path = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(
+        __file__)))), "sim", "Trace.h")
+    with open(path, encoding="utf-8") as file:
+        text = file.read()
+
+    def names(array):
+        body = re.search(r"%s\[TRACE_LINES\] = \{([^}]*)\}" % array, text).group(1)
+        return re.findall(r'"([^"]*)"', body)
+
+    return {line.rstrip("*"): name
+            for line, name in zip(names("TRACE_LINE_NAMES"), names("TRACE_FILE_NAMES"))}
+
+
+BENCH_NAMES = bench_names()
 ANALYSER_NAMES = {"RAS": "D0", "CAS": "D1", "MUX": "D2", "RD": "D3", "WR": "D4", "IN": "D5",
                   "OUT": "D6", "TEST": "D7"}
 ANALYSER_MAP = ",".join("%s=%s*" % (ANALYSER_NAMES[line], line) if line != "MUX"

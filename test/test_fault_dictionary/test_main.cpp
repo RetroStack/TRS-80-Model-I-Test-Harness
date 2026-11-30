@@ -9,10 +9,8 @@
 #include <string.h>
 #include <unity.h>
 
+#include "DiagnosisKit.h"
 #include "FaultDictionary.h"
-#include "dictionaries/DictionaryEi.h"
-#include "dictionaries/DictionaryRevG.h"
-#include "dictionaries/DictionaryRevGEi.h"
 
 using FaultDictionary::Dictionary;
 using FaultDictionary::Member;
@@ -23,19 +21,13 @@ void tearDown() {}
 
 namespace {
 
-const Dictionary REV_G = DictionaryRevG::dictionary();
-const Dictionary EI = DictionaryEi::dictionary();
-const Dictionary PAIR = DictionaryRevGEi::dictionary();
+using DiagnosisKit::EI;
+using DiagnosisKit::PAIR;
+using DiagnosisKit::REV_G;
 
+// The number of a part, or -1 where it is not there.
 int partNamed(const Dictionary& dictionary, const char* ref, uint8_t board) {
-  for (uint8_t i = 0; i < dictionary.partCount; i++) {
-    Part part;
-    FaultDictionary::partAt(dictionary, i, part);
-    if (part.board == board && strcmp(part.ref, ref) == 0) {
-      return i;
-    }
-  }
-  return -1;
+  return BoardSim::dictionaryPart(dictionary, ref, board);
 }
 
 // The class that fails exactly these probes (ended by 0xFF), or -1.

@@ -14,6 +14,7 @@
 #include <unity.h>
 
 #include "Diagnosis.h"
+#include "DiagnosisKit.h"
 #include "boardsim/FaultCheck.h"
 #include "boardsim/ProbeRun.h"
 #include "dictionaries/DictionaryEi.h"
@@ -28,8 +29,8 @@ void tearDown() {}
 
 namespace {
 
-const Dictionary PAIR = DictionaryRevGEi::dictionary();
-const Dictionary EI_ALONE = DictionaryEi::dictionary();
+using DiagnosisKit::PAIR;
+const Dictionary& EI_ALONE = DiagnosisKit::EI;
 
 struct Judged {
   Diagnosis::Evidence evidence;

@@ -263,6 +263,14 @@ else
   fail "scripts/trace/test_compare.py:"
   echo "$trace_tests" | tail -n 20 | sed 's/^/        /'
 fi
+#     And parts.py, which writes the generated boards, agrees with the headers
+#     that read them (scripts/boardsim/test_parts.py).
+if parts_tests="$(python3 -B scripts/boardsim/test_parts.py 2>&1)"; then
+  pass "parts.py agrees with the board model's headers"
+else
+  fail "scripts/boardsim/test_parts.py:"
+  echo "$parts_tests" | tail -n 20 | sed 's/^/        /'
+fi
 
 # 14. What changes the DRAM refresh, holds the bus without it, or shorts the
 #     cassette relay's contacts appears only where docs/constraints.md allows

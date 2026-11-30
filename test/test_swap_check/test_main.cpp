@@ -10,6 +10,7 @@
 
 #include <vector>
 
+#include "DiagnosisKit.h"
 #include "LedgerRead.h"
 #include "SwapCheck.h"
 #include "boardsim/FaultCheck.h"
@@ -29,9 +30,9 @@ void tearDown() {}
 
 namespace {
 
-const Dictionary REV_G = DictionaryRevG::dictionary();
-const Dictionary EI = DictionaryEi::dictionary();
-const Dictionary PAIR = DictionaryRevGEi::dictionary();
+using DiagnosisKit::EI;
+using DiagnosisKit::PAIR;
+using DiagnosisKit::REV_G;
 const Dictionary* const TABLES[] = {&REV_G, &EI, &PAIR};
 
 const uint8_t BUS = SwapCheck::bitOf(TestArea::BUS_CHECK);
@@ -40,12 +41,7 @@ const uint8_t ROM = SwapCheck::bitOf(TestArea::ROM);
 const uint8_t DRAM_SUITE = SwapCheck::bitOf(TestArea::DRAM);
 const uint8_t QUICK = (uint8_t)(BUS | DETECTION | ROM);
 
-uint8_t indexOf(const Dictionary& dictionary, const char* ref,
-                uint8_t board = FaultDictionary::MAIN_BOARD) {
-  const int index = BoardSim::dictionaryPart(dictionary, ref, board);
-  TEST_ASSERT_TRUE_MESSAGE(index >= 0, ref);
-  return (uint8_t)index;
-}
+using DiagnosisKit::partIndex;
 
 void valueOf(const Dictionary& dictionary, uint8_t index, char* value) {
   FaultDictionary::Part part;
@@ -145,10 +141,11 @@ void test_the_straps_the_roms_and_the_character_generator_never_change_places() 
   static const char* const never[] = {"Z3", "Z71", "Z33", "Z34", "Z29"};
   for (uint8_t i = 0; i < 5; i++) {
     TEST_ASSERT_EQUAL_MESSAGE(SwapCheck::NO_PART,
-                              SwapCheck::partnerOf(REV_G, states, indexOf(REV_G, never[i])),
+                              SwapCheck::partnerOf(REV_G, states, partIndex(REV_G, never[i])),
                               never[i]);
-    TEST_ASSERT_EQUAL_MESSAGE(
-        SwapCheck::NO_PART, SwapCheck::partnerOf(PAIR, states, indexOf(PAIR, never[i])), never[i]);
+    TEST_ASSERT_EQUAL_MESSAGE(SwapCheck::NO_PART,
+                              SwapCheck::partnerOf(PAIR, states, partIndex(PAIR, never[i])),
+                              never[i]);
   }
 }
 
@@ -185,7 +182,7 @@ void test_the_types_that_change_places_are_the_ones_looked_at() {
 
 void test_the_partner_is_tested_good_and_the_nearest_in_number() {
   uint8_t states[255];
-  const uint8_t z19 = indexOf(REV_G, "Z19");
+  const uint8_t z19 = partIndex(REV_G, "Z19");
 
   // Nothing of its type is tested good: nobody to swap with.
   fill(states, PartState::NOT_TESTED);
@@ -196,15 +193,15 @@ void test_the_partner_is_tested_good_and_the_nearest_in_number() {
 
   // Z13 and Z20 are: Z20 is next to it.
   fill(states, PartState::NOT_TESTED);
-  states[indexOf(REV_G, "Z13")] = (uint8_t)PartState::TESTED_GOOD;
-  states[indexOf(REV_G, "Z20")] = (uint8_t)PartState::TESTED_GOOD;
-  TEST_ASSERT_EQUAL(indexOf(REV_G, "Z20"), SwapCheck::partnerOf(REV_G, states, z19));
+  states[partIndex(REV_G, "Z13")] = (uint8_t)PartState::TESTED_GOOD;
+  states[partIndex(REV_G, "Z20")] = (uint8_t)PartState::TESTED_GOOD;
+  TEST_ASSERT_EQUAL(partIndex(REV_G, "Z20"), SwapCheck::partnerOf(REV_G, states, z19));
   // Z18 as well: as near as Z20, and the lower number.
-  states[indexOf(REV_G, "Z18")] = (uint8_t)PartState::TESTED_GOOD;
-  TEST_ASSERT_EQUAL(indexOf(REV_G, "Z18"), SwapCheck::partnerOf(REV_G, states, z19));
+  states[partIndex(REV_G, "Z18")] = (uint8_t)PartState::TESTED_GOOD;
+  TEST_ASSERT_EQUAL(partIndex(REV_G, "Z18"), SwapCheck::partnerOf(REV_G, states, z19));
   // Another type that is tested good is no partner, however near.
   fill(states, PartState::NOT_TESTED);
-  states[indexOf(REV_G, "Z21")] = (uint8_t)PartState::TESTED_GOOD;
+  states[partIndex(REV_G, "Z21")] = (uint8_t)PartState::TESTED_GOOD;
   TEST_ASSERT_EQUAL(SwapCheck::NO_PART, SwapCheck::partnerOf(REV_G, states, z19));
 }
 
@@ -221,10 +218,10 @@ void test_the_partner_is_on_the_same_board() {
       states[i] = (uint8_t)PartState::TESTED_GOOD;
     }
   }
-  TEST_ASSERT_EQUAL(SwapCheck::NO_PART, SwapCheck::partnerOf(PAIR, states, indexOf(PAIR, "Z68")));
+  TEST_ASSERT_EQUAL(SwapCheck::NO_PART, SwapCheck::partnerOf(PAIR, states, partIndex(PAIR, "Z68")));
   // A RAM chip of the interface has its neighbours there.
-  const uint8_t ei13 = indexOf(PAIR, "Z13", FaultDictionary::EXPANSION_INTERFACE);
-  TEST_ASSERT_EQUAL(indexOf(PAIR, "Z12", FaultDictionary::EXPANSION_INTERFACE),
+  const uint8_t ei13 = partIndex(PAIR, "Z13", FaultDictionary::EXPANSION_INTERFACE);
+  TEST_ASSERT_EQUAL(partIndex(PAIR, "Z12", FaultDictionary::EXPANSION_INTERFACE),
                     SwapCheck::partnerOf(PAIR, states, ei13));
 }
 
@@ -405,9 +402,9 @@ void test_no_second_swap_while_the_first_is_judged() {
 void test_a_socket_whose_chip_a_swap_has_shown_good_is_not_offered_again() {
   uint8_t states[255];
   fill(states, PartState::TESTED_GOOD);
-  const uint8_t z19 = indexOf(REV_G, "Z19");
-  const uint8_t z18 = indexOf(REV_G, "Z18");
-  const uint8_t z68 = indexOf(REV_G, "Z68");
+  const uint8_t z19 = partIndex(REV_G, "Z19");
+  const uint8_t z18 = partIndex(REV_G, "Z18");
+  const uint8_t z68 = partIndex(REV_G, "Z68");
   Evidence empty;
   empty.clear();
   Swap swap;
@@ -530,7 +527,7 @@ Evidence probed(const char* ref, uint8_t pin, BoardSim::PinFault fault) {
 bool beginSwapOf(const Evidence& before, const char* ref, Swap& swap) {
   uint8_t states[255];
   statesOf(REV_G, before, states);
-  const uint8_t suspect = indexOf(REV_G, ref);
+  const uint8_t suspect = partIndex(REV_G, ref);
   swap.clear();
   if (states[suspect] != (uint8_t)PartState::SUSPECT) {
     return false;
@@ -635,12 +632,12 @@ void test_while_every_bit_fails_no_ram_chip_has_anybody_to_swap_with() {
   }
   uint8_t states[255];
   statesOf(REV_G, before, states);
-  TEST_ASSERT_EQUAL((uint8_t)PartState::SUSPECT, states[indexOf(REV_G, "Z35")]);
+  TEST_ASSERT_EQUAL((uint8_t)PartState::SUSPECT, states[partIndex(REV_G, "Z35")]);
   static const char* const chips[] = {"Z13", "Z14", "Z15", "Z16", "Z17", "Z18", "Z19", "Z20"};
   for (uint8_t i = 0; i < 8; i++) {
-    TEST_ASSERT_TRUE(states[indexOf(REV_G, chips[i])] != (uint8_t)PartState::TESTED_GOOD);
+    TEST_ASSERT_TRUE(states[partIndex(REV_G, chips[i])] != (uint8_t)PartState::TESTED_GOOD);
     TEST_ASSERT_EQUAL_MESSAGE(SwapCheck::NO_PART,
-                              SwapCheck::partnerOf(REV_G, states, indexOf(REV_G, chips[i])),
+                              SwapCheck::partnerOf(REV_G, states, partIndex(REV_G, chips[i])),
                               chips[i]);
   }
 }

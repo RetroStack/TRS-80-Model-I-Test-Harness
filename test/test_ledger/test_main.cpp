@@ -9,6 +9,7 @@
 #include <string.h>
 #include <unity.h>
 
+#include "DiagnosisKit.h"
 #include "LedgerRead.h"
 #include "boardsim/FaultCheck.h"
 #include "boardsim/ProbeRun.h"
@@ -24,7 +25,7 @@ void tearDown() {}
 
 namespace {
 
-const Dictionary REV_G = DictionaryRevG::dictionary();
+using DiagnosisKit::REV_G;
 
 // A reader that keeps what it is told.
 struct Told : Ledger::Reader {

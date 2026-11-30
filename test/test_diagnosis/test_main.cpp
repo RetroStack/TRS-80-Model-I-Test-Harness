@@ -7,6 +7,7 @@
 #include <unity.h>
 
 #include "Diagnosis.h"
+#include "DiagnosisKit.h"
 #include "boardsim/FaultCheck.h"
 #include "boardsim/ProbeRun.h"
 #include "dictionaries/DictionaryEi.h"
@@ -474,8 +475,8 @@ void test_faults_only_the_interface_check_sees_make_it_the_next_test() {
 
 namespace {
 
-const Dictionary REV_G = DictionaryRevG::dictionary();
-const Dictionary EI = DictionaryEi::dictionary();
+using DiagnosisKit::EI;
+using DiagnosisKit::REV_G;
 
 struct Diagnosed {
   Evidence evidence;

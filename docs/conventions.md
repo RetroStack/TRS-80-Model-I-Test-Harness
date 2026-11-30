@@ -132,6 +132,27 @@ formatted. With another version installed, or none, the rule is skipped locally 
 last line counts it among the skipped rules - and CI, which sets `CHECK_REQUIRE=format`, fails
 instead of skipping it.
 
+### 1.8 Host code
+
+What runs on the host - the host tests, the board model and the simulated bench - follows the
+firmware's conventions, with these differences:
+
+- A test program is `test/test_<subject>/test_main.cpp`; every test in it is registered with
+  `RUN_TEST` (`scripts/check.sh`, rule 16).
+- A helper that two test programs need lives in `test/support/`: `ModelIo.h`
+  (`BasicModelIo`), `Model1Memory.h`, `DiagnosisKit.h` (the dictionaries and a part's number),
+  `boardsim/BareCable.h`. A source of the fault tables is not one of them; a helper that would
+  have to change one waits for a regeneration.
+- Includes name the header alone (`#include "Probes.h"`, `#include "boardsim/SimBus.h"`): the
+  test build has `M1TestHarness/`, `test/support/` and `sim/` on its include path.
+- A header's guard is its file name with the folder as a prefix where it is not
+  `test/support/` itself: `BOARDSIM_SIM_BUS_H`, `SIM_TRACE_H`, `MODEL_IO_H`.
+- In the board model and the bench, what is private ends in an underscore (`outputCount_()`,
+  `file_`), the form those classes were written in; the test programs use the firmware's
+  leading underscore.
+- A Python tool that needs a value a header defines reads it from the header, or a test of the
+  tool compares the two (`scripts/boardsim/test_parts.py`, `scripts/trace/test_compare.py`).
+
 ## 2. Text on the display
 
 Everything the operator reads follows one vocabulary, so that the same thing has the same

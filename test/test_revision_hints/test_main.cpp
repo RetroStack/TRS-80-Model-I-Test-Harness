@@ -7,6 +7,7 @@
 #include <string>
 
 #include "Detection.h"
+#include "ModelIo.h"
 #include "RevisionHints.h"
 #include "boardsim/ProbeRun.h"
 
@@ -32,17 +33,6 @@ Signs answering(bool pin39Low) {
 // The three signs as a machine of the board model shows them: pin 39 with
 // the Mega's pull-up, RAS* and CAS* in the bus check, bit 6 of video RAM by
 // hardware detection's own probe.
-struct ModelIo {
-  explicit ModelIo(BoardSim::SimBus& simBus) : bus(simBus) {}
-  uint8_t read(uint16_t address) {
-    return bus.readMemory(address);
-  }
-  void write(uint16_t address, uint8_t value) {
-    bus.writeMemory(address, value);
-  }
-  void pause(uint32_t) {}
-  BoardSim::SimBus& bus;
-};
 
 Signs signsOf(BoardSim::Revision revision) {
   BoardSim::ModelIMachine machine(revision);
@@ -59,7 +49,7 @@ Signs signsOf(BoardSim::Revision revision) {
   signs.modelIAnswers = findings.ran.has(Probes::id(Probes::ROM_DRIVEN)) &&
                         !findings.failed.has(Probes::id(Probes::ROM_DRIVEN));
 
-  ModelIo io(machine.bus);
+  BasicModelIo<BoardSim::SimBus> io(machine.bus);
   const Detection::LowerCaseProbe video = Detection::lowerCaseMod(io);
   signs.videoKnown = video.verdict != Detection::LowerCase::INCONCLUSIVE;
   signs.storesBit6 = video.verdict == Detection::LowerCase::FITTED;

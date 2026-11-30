@@ -8,6 +8,7 @@
 
 #include "Target.h"
 #include "TargetMemory.h"
+#include "boardsim/BareCable.h"
 #include "boardsim/ModelIMachine.h"
 #include "boardsim/OpenCable.h"
 
@@ -249,16 +250,11 @@ void test_an_expansion_interface_alone() {
 }
 
 void test_the_bare_cable_is_nothing_where_an_open_wire_reads_low() {
-  BoardSim::Board board;
-  const uint8_t cable = board.add(BoardSim::OpenCable::DEF);
-  board.powerUp();
-  BoardSim::SimBus simBus(board, cable, "J1");
-  simBus.begin();
-  simBus.releaseSharedLines();
-  TEST_ASSERT_TRUE(simBus.takeBus());
+  BoardSim::BareCableMachine cable;
+  TEST_ASSERT_TRUE(cable.taken);
   Signs signs = nothingHeard();
-  signs.pin39Low = pin39Low(board, cable, "J1");
-  AskingBus bus(board, simBus, -1);
+  signs.pin39Low = pin39Low(cable.board, cable.cable, "J1");
+  AskingBus bus(cable.board, cable.bus, -1);
   Target::ask(bus, signs);
   TEST_ASSERT_FALSE(signs.pin39Low);  // the pull-up of pin 17
   TEST_ASSERT_FALSE(signs.romDrives);
@@ -273,16 +269,10 @@ void test_where_an_open_wire_reads_high_the_bare_cable_looks_like_an_empty_rom_s
   // the buffers of a main board without ROMs do. It is then called a
   // Model I: the side the rule errs on. Nothing ever looks like a keyboard
   // or like the Expansion Interface's clock, which both have to read 0.
-  BoardSim::Board board;
-  const uint8_t cable = board.add(BoardSim::OpenCable::DEF);
-  board.powerUp();
-  BoardSim::SimBus simBus(board, cable, "J1");
-  simBus.setFloatingReadsHigh(true);
-  simBus.begin();
-  simBus.releaseSharedLines();
-  TEST_ASSERT_TRUE(simBus.takeBus());
+  BoardSim::BareCableMachine cable(true);
+  TEST_ASSERT_TRUE(cable.taken);
   Signs signs = nothingHeard();
-  AskingBus bus(board, simBus, -1);
+  AskingBus bus(cable.board, cable.bus, -1);
   Target::ask(bus, signs);
   TEST_ASSERT_TRUE(signs.romDrives);
   TEST_ASSERT_FALSE(signs.keyboardDrives);
@@ -590,20 +580,8 @@ void test_what_the_memory_cannot_tell() {
   TEST_ASSERT_TRUE(Target::needsConfirmation(proposed));
 }
 
-// The bare cable, with the harness holding its bus.
-struct BareCable {
-  explicit BareCable(bool floatingHigh)
-      : cable(board.add(BoardSim::OpenCable::DEF)), bus(board, cable, "J1") {
-    board.powerUp();
-    bus.setFloatingReadsHigh(floatingHigh);
-    bus.begin();
-    bus.releaseSharedLines();
-    bus.takeBus();
-  }
-  BoardSim::Board board;
-  uint8_t cable;
-  BoardSim::SimBus bus;
-};
+// The bare cable, with the harness holding its bus (BareCable.h).
+typedef BoardSim::BareCableMachine BareCable;
 
 void test_the_bare_cable_is_asked_and_stays_nothing() {
   // What is written there goes into nothing: a bus that nobody drives gives
