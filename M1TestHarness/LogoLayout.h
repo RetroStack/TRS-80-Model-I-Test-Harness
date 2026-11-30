@@ -14,7 +14,7 @@
 
 namespace LogoLayout {
 
-// The logo is this many pixels wide and high (logo.h).
+// The logo is this many pixels wide and high (Logo.cpp).
 const uint8_t SOURCE_SIZE = 64;
 
 // Display pixels per logo pixel. At least 1: a display smaller than the logo

@@ -236,13 +236,6 @@ uint16_t minFreeRamBytes();  // the least free there has been since
 // Nothing is read from the Model I for it. About sends it on RIGHT.
 void logSystemReport();
 
-// The one sentence every destructive feature shows: the harness does not
-// preserve the Model I's memory or its running program (docs/constraints.md,
-// section 18). Kept in one place so the wording cannot drift.
-const __FlashStringHelper* powerCycleNotice();
-// The same as a notification, 19 characters.
-const __FlashStringHelper* powerCycleShort();
-
 // One line at the level of an outcome: PASS as info, INCONCLUSIVE as a
 // warning, FAIL as an error (docs/conventions.md, the log). The arguments
 // are passed on as they are, once for all three levels.

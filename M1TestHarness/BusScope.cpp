@@ -1,0 +1,125 @@
+#include "./BusScope.h"
+
+#include <ConsoleScreen.h>
+
+#include "./BusCanary.h"
+#include "./BusIo.h"
+#include "./ConsoleStyle.h"
+#include "./StatusLed.h"
+#include "./Texts.h"
+#include "./globals.h"
+
+void reportBusRefused(const __FlashStringHelper* who) {
+  Globals.logger.errF(F("Bus: not taken (%S), TEST* is already LOW"), who);
+}
+void reportTestStaysHigh(const __FlashStringHelper* who) {
+  Globals.logger.errF(F("Bus: not taken (%S), TEST* does not go LOW when driven"), who);
+}
+
+bool busMustNotBeTaken(const __FlashStringHelper* who) {
+  if (Globals.getTarget() != Target::Kind::PASS_THROUGH) {
+    return false;
+  }
+  Globals.logger.errF(F("Bus: not taken (%S), the target is an interface's outward connector"),
+                      who);
+  return true;
+}
+
+namespace {
+
+// What the canary read at earlier takeovers. One for the session: it is the
+// machine that is compared with itself.
+BusCanary::Known busCanaryKnown = {false, 0};
+
+}  // namespace
+
+void forgetBusCanary() {
+  busCanaryKnown.valid = false;
+}
+
+// The same two readings as BusCanary::check(), kept for the log: both sides
+// of what was compared. `again`: the same test asks a second time, and what
+// cannot be judged has been said once already.
+bool busCanaryAgrees(const __FlashStringHelper* who, bool again) {
+  Model1Io io;
+  const BusCanary::Known before = busCanaryKnown;
+  const BusCanary::Reading first = BusCanary::read(io);
+  const BusCanary::Reading second = BusCanary::read(io);
+  const BusCanary::Verdict verdict = BusCanary::judge(busCanaryKnown, first, second);
+  switch (verdict) {
+    case BusCanary::Verdict::UNSTABLE:
+      Globals.logger.warnF(F("Bus: ROM canary unstable (%S), read %04X then %04X"), who,
+                           first.signature, second.signature);
+      break;
+    case BusCanary::Verdict::CHANGED:
+      // A ROM that reads otherwise, or one that no longer answers: the
+      // machine switched off, the cable come loose.
+      if (first.oneValue) {
+        Globals.logger.warnF(F("Bus: ROM canary changed (%S), was %04X now silent"), who,
+                             before.signature);
+      } else {
+        Globals.logger.warnF(F("Bus: ROM canary changed (%S), was %04X now %04X"), who,
+                             before.signature, first.signature);
+      }
+      break;
+    case BusCanary::Verdict::NO_ROM:
+      if (!again) {
+        Globals.logger.infoF(F("Bus: ROM canary cannot judge (%S), no ROM answers"), who);
+      }
+      break;
+    default:  // SAME
+      if (!before.valid) {
+        Globals.logger.infoF(F("Bus: ROM canary learnt (%S), %04X"), who, first.signature);
+      }
+      break;
+  }
+  return BusCanary::trustworthy(verdict);
+}
+
+const __FlashStringHelper* busUnreliableText() {
+  return F(
+      "The ROM read differently than before: the bus is not reliable right now. Run this "
+      "again; if it repeats, run Bus Check.");
+}
+
+namespace {
+
+// A notification is 12 pixels to the character: 19 of them fit a 240-pixel
+// panel.
+const char BUS_REFUSED[] PROGMEM = "Bus not available";
+const char BUS_REFUSED_OUTWARD[] PROGMEM = "No bus: EI outward";
+static_assert(sizeof(BUS_REFUSED) <= 20 && sizeof(BUS_REFUSED_OUTWARD) <= 20,
+              "a refusal fits a notification");
+
+}  // namespace
+
+const __FlashStringHelper* busRefusedText() {
+  return (const __FlashStringHelper*)(Globals.getTarget() == Target::Kind::PASS_THROUGH
+                                          ? BUS_REFUSED_OUTWARD
+                                          : BUS_REFUSED);
+}
+
+const __FlashStringHelper* busRefusedRowValue() {
+  return F("No bus");
+}
+
+void printBusRefused(ConsoleScreen& screen) {
+  setInk(screen, Ink::FAIL);
+  screen.println(busRefusedText());
+  setInk(screen, Ink::TEXT);
+  printWrapped(screen, Globals.getTarget() == Target::Kind::PASS_THROUGH
+                           ? F("Target is EI outward: move the cable, then run Target.")
+                           : F("TEST* reads LOW, or does not go LOW: Bus Check says which."));
+}
+
+void logBusSkipped(const __FlashStringHelper* tag) {
+  Globals.logger.errF(F("%S: RESULT SKIPPED bus not available"), tag);
+}
+
+void showBusRefused(ConsoleScreen& screen, const __FlashStringHelper* tag) {
+  printBusRefused(screen);
+  logBusSkipped(tag);
+  StatusLed::off();
+  setInk(screen, Ink::TEXT);
+  printWrapped(screen, Text::pressMenuForBack());
+}

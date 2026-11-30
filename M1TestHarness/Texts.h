@@ -46,8 +46,17 @@ const __FlashStringHelper* dramSizeNotSet();
 
 // PASS, FAIL or INCONCLUSIVE.
 const __FlashStringHelper* outcomeWord(TestOutcome outcome);
+// The same as a menu row's value, four characters: PASS, FAIL, INC.
+const __FlashStringHelper* outcomeMark(TestOutcome outcome);
 
 }  // namespace Text
+
+// The one sentence every destructive feature shows: the harness does not
+// preserve the Model I's memory or its running program (docs/constraints.md,
+// section 18). Kept in one place so the wording cannot drift.
+const __FlashStringHelper* powerCycleNotice();
+// The same as a notification, 19 characters.
+const __FlashStringHelper* powerCycleShort();
 
 // Prints a text of any length on a console, broken into lines between its
 // words for the width of this display (TextWrap.h). The text ends with a

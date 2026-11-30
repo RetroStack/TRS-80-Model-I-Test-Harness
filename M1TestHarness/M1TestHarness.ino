@@ -113,7 +113,7 @@ void releaseBusAtStart() {
 }
 
 // Compact logo (64x64, 16-color palette + RLE) in PROGMEM
-#include "./logo.h"
+#include "./Logo.h"
 
 void setup() {
   paintFreeRam();  // first: the report's low-water mark counts from here

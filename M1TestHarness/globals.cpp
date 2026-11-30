@@ -2,14 +2,10 @@
 
 #include <ConsoleScreen.h>
 
-#include "./AutoForward.h"
-#include "./BusCanary.h"
-#include "./BusIo.h"
 #include "./BusScope.h"
 #include "./ConsoleStyle.h"
 #include "./Ledger.h"
 #include "./LedgerText.h"
-#include "./ScreenFactory.h"
 #include "./StatusLed.h"
 #include "./Texts.h"
 
@@ -37,151 +33,6 @@ const char LIBRARY_ID[] PROGMEM = HARNESS_LIBRARY_ID;
 }  // namespace
 
 GlobalsClass Globals;
-
-// See ScreenFactory.h. Written straight to the serial port, in the logger's
-// format, because the logger's own formatting needs stack that may not be
-// there when an allocation has just failed. size=: what the screen's object
-// needs; free=: the gap between the heap and the stack now, which a screen
-// cannot take whole (the heap's blocks and the stack's next calls).
-void reportScreenAllocationFailure(size_t size) {
-  Serial.print(F("[ERR ] UI: out of memory, screen not opened size="));
-  Serial.print((unsigned int)size);
-  Serial.print(F(" free="));
-  Serial.println(freeRamBytes());
-}
-
-// See BusScope.h.
-void reportBusRefused(const __FlashStringHelper* who) {
-  Globals.logger.errF(F("Bus: not taken (%S), TEST* is already LOW"), who);
-}
-void reportTestStaysHigh(const __FlashStringHelper* who) {
-  Globals.logger.errF(F("Bus: not taken (%S), TEST* does not go LOW when driven"), who);
-}
-
-bool busMustNotBeTaken(const __FlashStringHelper* who) {
-  if (Globals.getTarget() != Target::Kind::PASS_THROUGH) {
-    return false;
-  }
-  Globals.logger.errF(F("Bus: not taken (%S), the target is an interface's outward connector"),
-                      who);
-  return true;
-}
-
-// See AutoForward.h. The text names the duration, so the two are tied here.
-static_assert(BOOT_AUTO_FORWARD_MS == 5000, "the auto-forward notice says 5 seconds");
-void announceAutoForward(ConsoleScreen& console) {
-  // 18 characters: a notification is 12 pixels to the character, and a
-  // 240-pixel panel shows 19 of them.
-  const __FlashStringHelper* notice = F("Next screen in 5 s");
-  if (console.isSmallDisplay()) {
-    console.println(notice);
-  } else {
-    console.notifyF(notice, BOOT_AUTO_FORWARD_MS);
-  }
-}
-
-namespace {
-
-// What the canary read at earlier takeovers. One for the session: it is the
-// machine that is compared with itself.
-BusCanary::Known busCanaryKnown = {false, 0};
-
-}  // namespace
-
-// The same two readings as BusCanary::check(), kept for the log: both sides
-// of what was compared. `again`: the same test asks a second time, and what
-// cannot be judged has been said once already.
-bool busCanaryAgrees(const __FlashStringHelper* who, bool again) {
-  Model1Io io;
-  const BusCanary::Known before = busCanaryKnown;
-  const BusCanary::Reading first = BusCanary::read(io);
-  const BusCanary::Reading second = BusCanary::read(io);
-  const BusCanary::Verdict verdict = BusCanary::judge(busCanaryKnown, first, second);
-  switch (verdict) {
-    case BusCanary::Verdict::UNSTABLE:
-      Globals.logger.warnF(F("Bus: ROM canary unstable (%S), read %04X then %04X"), who,
-                           first.signature, second.signature);
-      break;
-    case BusCanary::Verdict::CHANGED:
-      // A ROM that reads otherwise, or one that no longer answers: the
-      // machine switched off, the cable come loose.
-      if (first.oneValue) {
-        Globals.logger.warnF(F("Bus: ROM canary changed (%S), was %04X now silent"), who,
-                             before.signature);
-      } else {
-        Globals.logger.warnF(F("Bus: ROM canary changed (%S), was %04X now %04X"), who,
-                             before.signature, first.signature);
-      }
-      break;
-    case BusCanary::Verdict::NO_ROM:
-      if (!again) {
-        Globals.logger.infoF(F("Bus: ROM canary cannot judge (%S), no ROM answers"), who);
-      }
-      break;
-    default:  // SAME
-      if (!before.valid) {
-        Globals.logger.infoF(F("Bus: ROM canary learnt (%S), %04X"), who, first.signature);
-      }
-      break;
-  }
-  return BusCanary::trustworthy(verdict);
-}
-
-const __FlashStringHelper* busUnreliableText() {
-  return F(
-      "The ROM read differently than before: the bus is not reliable right now. Run this "
-      "again; if it repeats, run Bus Check.");
-}
-
-const __FlashStringHelper* powerCycleShort() {
-  return F("Power-cycle Model I");
-}
-
-const __FlashStringHelper* powerCycleNotice() {
-  return F("Power-cycle Model I after tests");
-}
-
-namespace {
-
-// A notification is 12 pixels to the character: 19 of them fit a 240-pixel
-// panel.
-const char BUS_REFUSED[] PROGMEM = "Bus not available";
-const char BUS_REFUSED_OUTWARD[] PROGMEM = "No bus: EI outward";
-static_assert(sizeof(BUS_REFUSED) <= 20 && sizeof(BUS_REFUSED_OUTWARD) <= 20,
-              "a refusal fits a notification");
-
-}  // namespace
-
-const __FlashStringHelper* busRefusedText() {
-  return (const __FlashStringHelper*)(Globals.getTarget() == Target::Kind::PASS_THROUGH
-                                          ? BUS_REFUSED_OUTWARD
-                                          : BUS_REFUSED);
-}
-
-const __FlashStringHelper* busRefusedRowValue() {
-  return F("No bus");
-}
-
-void printBusRefused(ConsoleScreen& screen) {
-  setInk(screen, Ink::FAIL);
-  screen.println(busRefusedText());
-  setInk(screen, Ink::TEXT);
-  printWrapped(screen, Globals.getTarget() == Target::Kind::PASS_THROUGH
-                           ? F("Target is EI outward: move the cable, then run Target.")
-                           : F("TEST* reads LOW, or does not go LOW: Bus Check says which."));
-}
-
-void logBusSkipped(const __FlashStringHelper* tag) {
-  Globals.logger.errF(F("%S: RESULT SKIPPED bus not available"), tag);
-}
-
-void showBusRefused(ConsoleScreen& screen, const __FlashStringHelper* tag) {
-  printBusRefused(screen);
-  logBusSkipped(tag);
-  StatusLed::off();
-  setInk(screen, Ink::TEXT);
-  printWrapped(screen, Text::pressMenuForBack());
-}
 
 GlobalsClass::GlobalsClass()
     : _boardRevision(BoardRevision::UNKNOWN),
@@ -340,7 +191,7 @@ void GlobalsClass::clearEvidence() {
   // Nor is the start of the ROM, by which a takeover is judged, known any
   // more: another machine, or one that has been repaired. Nor what HW
   // Detection saw of its board.
-  busCanaryKnown.valid = false;
+  forgetBusCanary();
   _fittingBoards = 0;
 }
 
@@ -353,7 +204,7 @@ void GlobalsClass::beginSwap(uint8_t from, uint8_t with, bool stayed) {
   _forgetEvidence();
   // A swap can change what the start of the ROM reads, by which a takeover
   // is judged: it is learnt again.
-  busCanaryKnown.valid = false;
+  forgetBusCanary();
 }
 
 namespace {
@@ -480,13 +331,6 @@ void GlobalsClass::clearLastOutcome(TestArea area) {
   _lastOutcome[(uint8_t)area] = 0;
 }
 
-namespace {
-
-// By TestOutcome.
-const char OUTCOME_MARKS[3][5] PROGMEM = {"PASS", "FAIL", "INC."};
-
-}  // namespace
-
 uint8_t GlobalsClass::getFittingBoards() const {
   return _fittingBoards;
 }
@@ -514,7 +358,7 @@ const __FlashStringHelper* GlobalsClass::getLastOutcomeMark(TestArea area) const
   if (stored == 0) {
     return nullptr;
   }
-  return (const __FlashStringHelper*)OUTCOME_MARKS[stored - 1];
+  return Text::outcomeMark((TestOutcome)(stored - 1));
 }
 
 const __FlashStringHelper* GlobalsClass::getLastOutcomeMark(TestArea area, TestArea other) const {
@@ -522,7 +366,7 @@ const __FlashStringHelper* GlobalsClass::getLastOutcomeMark(TestArea area, TestA
   if (stored == 0) {
     return nullptr;
   }
-  return (const __FlashStringHelper*)OUTCOME_MARKS[stored - 1];
+  return Text::outcomeMark((TestOutcome)(stored - 1));
 }
 
 const __FlashStringHelper* GlobalsClass::getLastOutcomeWord(TestArea area) const {

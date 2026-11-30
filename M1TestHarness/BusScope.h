@@ -82,6 +82,10 @@ void logBusSkipped(const __FlashStringHelper* tag);
 // a second time - leaves the second out. `who` names the caller there. It
 // takes a few milliseconds - an estimate, not a measurement.
 bool busCanaryAgrees(const __FlashStringHelper* who, bool again = false);
+// Forgets what the canary has learnt of the start of the ROM: another
+// machine, one that has been repaired, or a swap. The next takeover learns
+// it again.
+void forgetBusCanary();
 // What a screen shows with its result when the canary did not agree.
 const __FlashStringHelper* busUnreliableText();
 

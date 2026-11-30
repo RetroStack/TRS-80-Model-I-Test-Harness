@@ -1,11 +1,5 @@
-#ifndef LOGO_H
-#define LOGO_H
+#include "./Logo.h"
 
-// The boot logo and the function that draws it. Included by the sketch only:
-// the logo's data is defined here, so a second include in another source
-// file would store it twice.
-
-#include <M1Shield.h>
 #include <avr/pgmspace.h>
 
 #include "./LogoLayout.h"
@@ -137,9 +131,7 @@ static void drawLogoImage(Adafruit_GFX& gfx, int16_t x0, int16_t y0, uint8_t sca
   }
 }
 
-// The boot logo on a display of the given size: on a navy background, in the
-// middle, as large as a whole-number scale allows (LogoLayout.h).
-inline void drawLogo(Adafruit_GFX& gfx, uint16_t width, uint16_t height) {
+void drawLogo(Adafruit_GFX& gfx, uint16_t width, uint16_t height) {
   gfx.fillScreen(M1Shield.convertColor(0x000F));  // deep navy background
 
   const uint8_t scale = LogoLayout::scale(width, height);
@@ -150,5 +142,3 @@ inline void drawLogo(Adafruit_GFX& gfx, uint16_t width, uint16_t height) {
   // displayProvider.getGFX() rather than M1Shield, so nothing else flushes.
   M1Shield.display();
 }
-
-#endif  // LOGO_H

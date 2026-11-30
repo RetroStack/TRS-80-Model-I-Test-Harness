@@ -54,6 +54,8 @@ namespace {
 // By TestOutcome. A table, not a switch: the compiler would turn a switch
 // that only returns addresses into a table of its own, in RAM.
 const char OUTCOME_WORDS[3][13] PROGMEM = {"PASS", "FAIL", "INCONCLUSIVE"};
+// By TestOutcome: a row's value.
+const char OUTCOME_MARKS[3][5] PROGMEM = {"PASS", "FAIL", "INC."};
 
 }  // namespace
 
@@ -61,7 +63,19 @@ const __FlashStringHelper* outcomeWord(TestOutcome outcome) {
   return (const __FlashStringHelper*)OUTCOME_WORDS[(uint8_t)outcome];
 }
 
+const __FlashStringHelper* outcomeMark(TestOutcome outcome) {
+  return (const __FlashStringHelper*)OUTCOME_MARKS[(uint8_t)outcome];
+}
+
 }  // namespace Text
+
+const __FlashStringHelper* powerCycleShort() {
+  return F("Power-cycle Model I");
+}
+
+const __FlashStringHelper* powerCycleNotice() {
+  return F("Power-cycle Model I after tests");
+}
 
 uint8_t consoleColumns() {
   return ConsoleFit::columns(M1Shield.getScreenWidth());
