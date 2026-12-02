@@ -266,8 +266,10 @@ one. One of the three held the other way round is a fault on any board.
 
 ## HW Detection
 
-Finds out what it can about the machine and sets the harness up for it. It only reads and
-writes a few bytes, and puts back what it wrote over. Opened from the main menu or from
+Finds out what it can about the machine and sets the harness up for it. It writes eleven
+cells of video RAM and fifteen of each 16K of DRAM it probes, and puts back what was in them;
+it writes port FF - the display width, set back as it was, and the cassette output and the
+motor, off. Opened from the main menu or from
 Diagnosis it stays on the screen until you press a button.
 
 | Line | What it is |

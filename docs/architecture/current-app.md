@@ -1,6 +1,6 @@
 # The application as built
 
-**Maturity: As built.** Describes firmware 1.1.0 as it is, for whoever changes it. The
+**Maturity: As built.** Describes the firmware as it is, for whoever changes it. The
 other documents in this folder are designs for where it is going. What a screen does for
 its user is in [../user-guide.md](../user-guide.md); the rules are in
 [../constraints.md](../constraints.md) and [../conventions.md](../conventions.md).
@@ -15,13 +15,17 @@ a screen is in `Globals`, with three exceptions kept next to the code that uses 
 "Where state lives").
 
 ```text
-setup()  ->  logo  ->  WelcomeConsole  ->  BusCheckConsole  ->  HardwareDetectionConsole  ->  MainMenu
-                            |  MENU                 |  could not take the bus                      ^
-                            +-----------------------+----------------------------------------------+
+setup() -> logo -> WelcomeConsole -> TargetConsole -> BusCheckConsole -> HardwareDetectionConsole -> MainMenu
+                        |                |                 |                                           ^
+                        | MENU           | "EI outward"    | no bus; an interface alone; a held line   |
+                        +----------------+-----------------+-------------------------------------------+
 ```
 
-The three boot screens move on by a timer (`AutoForward.h`) or a button. The bus check
-does not move on from a FAIL. `loop()` in the sketch only calls `M1Shield.loop()`, which
+The four boot screens move on by a timer (`AutoForward.h`) or a button. Target leads to the
+main menu when its choice is "EI outward", where the bus must not be taken; the bus check
+leads there when it could not take the bus, when only an Expansion Interface is on the cable,
+and when it found a line held that HW Detection would drive (`HeldLines.h`). The bus check
+does not move on from a FAIL by itself. `loop()` in the sketch only calls `M1Shield.loop()`, which
 reads the buttons, calls the open screen's `loop()`, and passes button presses to its
 `actionTaken()`. A screen leaves by returning the next screen from there.
 
@@ -65,7 +69,7 @@ with the takeover, and releases exactly once.
 | Screen | Holds the bus | DRAM refresh | What it does to the Model I |
 | --- | --- | --- | --- |
 | `BusCheckConsole` | For its bus checks, a few seconds; drives `TEST*` itself, the library is stopped (`enterLowLevelMode()`) | **Off** | Drives each line briefly; writes no memory. Memory is lost for lack of refresh |
-| `HardwareDetectionConsole` | Once, for all probes | On | Writes probe bytes to two cells of video RAM and into each DRAM block it tests, and puts back what was there; reads the ROM |
+| `HardwareDetectionConsole` | Once, for all probes | On | Writes eleven cells of video RAM and fifteen of each 16K of DRAM it probes, eight rounds each (`Probes::cellFaults`), and puts back what was there; writes port `0xFF` - the display width toggled and set back, the cassette output and the motor off; reads the ROM and the keyboard |
 | `target/TargetConsole` | Once, for three reads; not at all when it hears the outward connector of an Expansion Interface | On | Reads the ROM's place, the keyboard port, `37E0` (which answers the interface's clock). Where those found nothing and no data line is held, writes two cells at `8000`, at `C000` and at `4000` and puts them back (`TargetMemory.h`) |
 | `expansion/EiCheckConsole` | Once, about two seconds | On | Reads `37E0`-`37FF`; writes fifteen cells of each bank of the interface's RAM that answers and puts them back. No write to `37E0`-`37FF` |
 | `expansion/EiRamTestSuiteConsole` | Briefly for its introduction (two cells per bank, put back), then for the whole run | On | Overwrites `8000`-`FFFF`, or the bank of it that answers |
@@ -138,16 +142,22 @@ without an Arduino dependency, which the host tests compile as it is:
 | `SignalRules.h` | Which signal combinations need confirming, which addresses the counter skips | Signal generator |
 | `ShieldButtons.h` | Buttons down and seen | Shield test |
 | `Probes.h`, `ProbeEvidence.h` | A probe is one yes or no about the machine. The quick probes, as templates over a bus; what each test's own result is in probes | HW Detection; Bus Check, the RAM suites, ROM detection |
+| `BusLineCheck.h`, `ControlLine.h`, `HeldLines.h` | The bus check's verdict on each line, as templates over the pins (the fault tables run the same code on the board models); the control lines in one order; the lines the last run found held, and which screens may still drive them | Bus Check; HW Detection, the RAM suites, Keyboard |
 | `Diagnosis.h`, `FaultDictionary.h`, `LedgerText.h` | Elimination over a fault dictionary: what a pass clears, what a failure suspects, which test to run next. Reading the generated tables. The ledger's words | `Ledger.cpp`, Diagnosis |
+| `LedgerRead.h`, `LedgerTables.h`, `LedgerLog.h` | The ledger read from the evidence, page by page; which table is for what is on the cable; the ledger as log lines | `Ledger.cpp`; `scripts/diagnosis/replay.cpp` replays a log on a PC with the same code |
 | `SwapCheck.h` | Swap and confirm: which part a suspect changes places with, which tests are owed again after the swap, and what they then say - went with the chip, stayed, gone, unclear | `Ledger.cpp`, Diagnosis |
 | `SeenWorking.h` | The ROM's prompt in video RAM; its keyboard scan heard on the bus | HW Detection, Bus Check |
 | `Target.h`, `TargetMemory.h`, `RevisionHints.h` | What is on the cable, from what is heard and read - and, where that is nothing, from where memory answers; what the bus check leaves out for it; which board revisions fit what was seen | Target, Bus Check, HW Detection |
 | `EiChecks.h` | The Expansion Interface's clock, its interrupt line and its RAM: what a bus with nothing on it cannot pass | EI Check, EI RAM |
-| `TextWrap.h`, `Timing.h`, `SongTiming.h`, `LogoLayout.h`, `test_types.h` | Word wrap, timers, note lengths, logo scale, `TestOutcome` | Several |
+| `RamIcNames.h`, `DramSizes.h` | The chip behind each data bit of each bank, per board family; the sizes the DRAM menu steps through | The RAM suites, EI Check; the DRAM menu |
+| `MenuPages.h`, `Paging.h`, `PageWaitCue.h`, `ConsoleFit.h`, `RefusedRow.h` | Pages of a menu and of the console on the small panels, the cue of a page that waits, what fits a line, the row that showed "No bus" | The menus, the consoles |
+| `TextWrap.h`, `TextBuilder.h`, `Bits.h`, `CountOf.h`, `Timing.h`, `SongTiming.h`, `SongDurations.h`, `LogoLayout.h`, `Logo.h`, `IntRise.h`, `FlashData.h`, `test_types.h` | Word wrap, text in a buffer, bit counts, array sizes, timers, note lengths, logo scale and image, `INT*` read once it has risen, flash tables on the host, `TestOutcome` | Several |
 
 The tests are in `test/test_*`, one folder per header, and run with `pio test -e native`.
 `test/support/` holds a model of the Model I's memory that the RAM and detection tests run
-against; `scripts/emu_facts.py` checks that model's rules against an emulator.
+against, and the board models (`boardsim/`) that the probes, the elimination and the
+interface checks are tested on; `scripts/emu_facts.py` checks the memory model's rules
+against an emulator.
 
 Three things are computed, not written. `scripts/check.sh` checks the first two: their files
 against `scripts/generated.sha256` everywhere, CI included; the dictionaries' sources against
