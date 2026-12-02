@@ -25,9 +25,14 @@ M1TestHarness/              the application; open M1TestHarness.ino in the Ardui
   *.h                       shared headers; many have no Arduino dependency (see below)
   screens/                  one class per screen, one folder per main-menu entry
     common/                 what several entries share: memory viewer, RAM test suite
+  dictionaries/             the fault tables, generated: never edit them
 src/main.cpp                PlatformIO entry: includes the .ino
 test/test_*/                host tests (pio test -e native); test/support/ is their model
+test/support/boardsim/      models of the boards; boards/ is generated from the netlists
+sim/                        the simulated bench: the image in an AVR simulator on the models
 scripts/                    check.sh (project rules), version.sh, size_check.sh
+  boardsim/, diagnosis/     the generators of the board models and of the fault tables
+  trace/                    the bench's bus cycles compared with a logic analyser's
 docs/                       constraints, conventions, design documents
 ```
 
@@ -82,7 +87,8 @@ Each is in docs/constraints.md; the section is in parentheses.
 
 ## Memory: 8 KB for everything
 
-Static data, heap and stack share 8192 bytes; about 2.9 KB are static today.
+Static data, heap and stack share 8192 bytes. What is static, and the budget each build is
+held to, is in docs/README.md (Build footprint); on the OLED builds almost nothing is left.
 
 - Strings in flash: `F("...")`, `PROGMEM` tables read with `pgm_read_*`. No `String`.
 - No allocation in code that runs per byte, per line or per frame. Screens are allocated

@@ -7,6 +7,27 @@ later.
 
 Prerequisite reading: [../constraints.md](../constraints.md).
 
+## As built
+
+Part of this exists, under other names:
+
+- **The role** is `Target::Kind` (`Target.h`): not set, nothing on the cable, a Model I, a
+  Model I with an Expansion Interface, an interface alone, or the interface's outward
+  connector ("EI outward").
+- **The role screen** is `TargetConsole`, between Welcome and the bus check: where this
+  document puts a `RoleConsole`. It proposes a target from what it hears and reads - a
+  running machine's keyboard scan, the ROM's place, the interface's clock at `37E0` and,
+  where those found nothing, where memory answers (`TargetMemory.h`) - and the operator
+  takes it or changes it. It is not stored: every power-up starts with "not set".
+- **The gate** is `busMustNotBeTaken()` (`BusScope.h`): with the target "EI outward" no
+  screen takes the bus, through `BusScope` or on the pins directly.
+- **The Rev D hazard** is as [constraints section 23](../constraints.md#23-the-expansion-interface-is-not-a-transparent-extension-of-the-bus)
+  states it: from the interface's outward connector the harness can address nothing in the
+  interface.
+
+What stays design: persisting a role in EEPROM, the CPU-socket and loop-through roles with
+their own drivers, and multi-unit coordination.
+
 ## The organising axis
 
 The natural framing is "six connectors the harness can plug into". That framing is
@@ -90,7 +111,8 @@ It is tempting to detect the role automatically. Be honest about the limits:
 
 - **Edge connector and the EI's own connector are electrically identical** from the
   harness's point of view - the same 40 pins, with different things wired on the far
-  side. Nothing readable locally distinguishes them.
+  side. Nothing on the connector names them; what answers behind it tells them apart, and
+  Target does that (As built, above).
 - **Loop-through is identical by construction.** It exists to present the same signals as
   what is downstream of it.
 - **CPU socket is genuinely different** (a different physical connector and a different
@@ -134,12 +156,12 @@ Conflating these two is the mistake to avoid:
 #define ROLE_CPU_SOCKET_ENABLED       0   // needs the master-mode HAL
 ```
 
-**Space is not the reason to reach for a compile flag.** Against the current build
-([../README.md](../README.md#build-footprint)) the EI work is on the order of 15-20 KB of
-flash against about 120 KB free, and tens of bytes of static RAM. Calibration from
-`avr-nm`: `RAMTestSuiteConsole::runSpecializedTest` is 7,756 B, `BusCheckConsole::_executeOnce`
-4,614 B, a typical screen 800-1,300 B. Say this plainly, because "we might run out of space"
-otherwise invites a premature and awkward decision.
+**Space has become a reason.** Against the budget CI holds every build to
+([../README.md](../README.md#build-footprint)) a few kilobytes of flash are left for any new
+feature, and on the OLED builds hardly any static RAM: a role, or more of the Expansion
+Interface, has to be weighed against that, and a compile flag that leaves a role out of a
+build is a fair answer. `scripts/size_report.sh` lists what each symbol costs, to see where
+room can be made.
 
 Keep IC name tables in PROGMEM rather than `.data`. `PROGMEM` on a local array of string
 pointers does nothing - the DRAM and video RAM tables used to cost SRAM that way. The
@@ -148,14 +170,14 @@ working pattern is a file-scope `const` table of fixed-width `char` arrays marke
 
 ### Where it goes in the boot flow
 
-Today: logo -> `WelcomeConsole` (auto-forward 5 s) -> `BusCheckConsole` ->
-`HardwareDetectionConsole` -> `MainMenu`.
+Today: logo -> `WelcomeConsole` -> `TargetConsole` -> `BusCheckConsole` ->
+`HardwareDetectionConsole` -> `MainMenu`. Each moves on by itself after five seconds, with
+`autoForwardIfDue()` and a `OneShotTimer` (`AutoForward.h`), or on a button. The library's
+own `setAutoForward()` must not be used: it deletes the screen it is called from.
 
 **The role must be known before `BusCheckConsole`**, because that screen asserts `TEST*`
-and drives the bus - precisely what must not happen in a blocked role.
-
-Insert a `RoleConsole` between `WelcomeConsole` and `BusCheckConsole`, reusing the
-`setAutoForward(true, 5000)` pattern the codebase already uses:
+and drives the bus - precisely what must not happen in a blocked role. It is: `TargetConsole`
+stands where a `RoleConsole` was to go. What a stored role would add to it:
 
 ```
   Harness Role:  EDGE CONNECTOR
@@ -278,9 +300,9 @@ Instead, both units trigger independently off the *same physical bus signal* the
 already observe - a `RAS*` edge, or a specific address decode. Synchronisation is achieved
 by observing a shared reality rather than by one unit telling the other what to do.
 
-`CR1`/`CR2` are **not** available as a sync strobe. They are the cassette remote
-motor-control lines, already used by `CassetteTestSuiteConsole` and needed by program
-injection (see [constraints.md](../constraints.md#12-the-two-cassette-apis-are-electrically-disjoint)).
+`CR1`/`CR2` are **not** available as a sync strobe. They are the two contacts of the
+cassette motor relay, which the harness can only sense, already used by
+`CassetteTestSuiteConsole` and needed by program injection (see [constraints.md](../constraints.md#12-the-two-cassette-apis-are-electrically-disjoint)).
 If a dedicated hardware strobe is later required, use pin 7, or pin 53 as an output only -
 pin 53 is the SPI `SS` pin and pin 17 is not free at all (see
 [constraints.md](../constraints.md#6-there-is-no-spare-hardware-uart)).

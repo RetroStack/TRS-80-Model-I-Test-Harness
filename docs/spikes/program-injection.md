@@ -110,8 +110,9 @@ of whether that behaviour holds on real hardware.
   ([constraints.md](../constraints.md#7-spi-is-shared-between-the-display-and-the-sd-card)),
   so a screen redraw serialises against a read. **Measure worst-case latency and size the
   streaming buffer from that measurement** - likely 1-4 KB, not a single 512-byte block.
-  That is a real claim on the roughly 5 KB that heap and stack share
-  ([../README.md](../README.md#build-footprint)) and must be budgeted before committing.
+  That is a real claim on what heap and stack share - at least the 4,096 B that
+  `scripts/size_check.sh` keeps free of static data
+  ([../README.md](../README.md#build-footprint)) - and must be budgeted before committing.
 
 ## Path 2: direct bus write (secondary)
 

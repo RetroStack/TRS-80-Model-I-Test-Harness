@@ -149,8 +149,8 @@ against a model of the Model I's memory (`test/test_ram_tests`).
 
 ## SRAM budget
 
-Static data takes about 2.9 KB of the 8,192 bytes
-([../README.md](../README.md#build-footprint)). What is left is not free: it is shared by
+How much static data each build takes, and the budget CI holds it to, is kept in one place:
+[../README.md](../README.md#build-footprint). What is left is not free: it is shared by
 the heap and the stack. The open screen, the strings a menu copies and the two buffers of
 a formatted log line all come out of it.
 
@@ -160,9 +160,12 @@ a formatted log line all come out of it.
 | Orchestrator run state | ~16 B | index, count, filter mask, aggregate tallies |
 | Role/mode singleton | ~16 B | current role, unit id, capability cache |
 | Descriptor table | **0 B** | PROGMEM; 80 entries x 12 B = 960 B of flash |
-| **Total new steady-state** | **~350 B** | about 12% more static data |
+| **Total new steady-state** | **~350 B** | more than the OLED builds have left of their 3,550 B budget |
 
-Two rules that follow from the budget rather than from taste:
+So the framework as drawn here does not fit every build: on the two OLED builds, whose
+budget leaves room for their 1 KB frame buffer, the static RAM it needs has to be found
+first - a smaller history, or something that moves to flash. Two more rules follow from the
+budget rather than from taste:
 
 - The orchestrator must call test bodies as **flat function calls**. The existing chain
   is already `M1Shield::loop()` -> the screen's `loop()` -> `ConsoleScreen::loop()` ->
