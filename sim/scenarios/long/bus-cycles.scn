@@ -4,7 +4,7 @@ name    The harness alone: its bus cycles as a trace, for a logic analyser to co
 # harness three resistors do that for TEST*, RAS* and RD*
 # (docs/simulated-bench.md). The operator says "nothing" and opens ROM
 # Detection, which reads the ROM's 12K and has no ROM to read: the same
-# read cycle twelve thousand times, with the DRAM refresh between them.
+# read cycle some 27,000 times, with the DRAM refresh between them.
 #
 # The strobes, MUX and TEST* of that are written to
 # sim/build/traces/bus-cycles.vcd. scripts/trace/compare.py puts a capture

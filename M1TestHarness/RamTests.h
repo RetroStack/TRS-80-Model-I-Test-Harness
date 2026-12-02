@@ -3,8 +3,8 @@
 
 // The RAM test algorithms.
 //
-// Each algorithm is a function template over an "Io" type that gives it the
-// four things it needs:
+// Each algorithm is a function template over an "Io" type that gives it
+// what it needs:
 //
 //   uint8_t read(uint16_t address);
 //   void write(uint16_t address, uint8_t value);

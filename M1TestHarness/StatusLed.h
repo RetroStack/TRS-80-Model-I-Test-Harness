@@ -9,9 +9,10 @@
 //   red     fail
 //   off     nothing to report
 //
-// A screen that uses the LED switches it off in close(), and only there, so a
-// result stays lit for as long as the screen that produced it is open and
-// never carries over into the next screen.
+// A screen that uses the LED switches it off in close(), so that a result
+// stays lit for as long as the screen that produced it is open and never
+// carries over into the next screen. It also switches it off when a run
+// begins, or ends without a verdict.
 //
 // Two screens use the LED differently while they are open: the keyboard
 // tester shows key activity with it (KeyboardTester.cpp), and the shield

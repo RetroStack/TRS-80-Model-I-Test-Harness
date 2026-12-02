@@ -43,8 +43,8 @@ void CassetteSongPlayerMenu::_showFooter(bool playing) {
 // Plays a song on the cassette output, note by note.
 //
 // The notes are played from here and not by the library's playSongPGM(),
-// which returns when the song is over and not before - up to two and a half
-// minutes in which nothing showed that anything was happening and nothing
+// which returns when the song is over and not before - up to about half a
+// minute in which nothing showed that anything was happening and nothing
 // could stop it. The rhythm is the library's (SongTiming.h).
 //
 // The harness holds the bus for the whole song, and DRAM is not refreshed

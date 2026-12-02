@@ -169,7 +169,7 @@ refresh, and three paths do exactly that or switch refresh off on purpose:
 | --- | --- | --- |
 | `BusCheckConsole` | `open()` calls `Model1.end()`; `_executeOnce()` asserts `TEST*` raw | The data, address and control-line checks, a few seconds. The bus is released before the reset-button wait and the results. **Runs at every boot.** |
 | `AdvancedSignalController` | `begin()` calls `Model1.end()`; `setTestSignalActive()` asserts `TEST*` raw | As long as the operator leaves the test signal on |
-| `CassetteSongPlayerMenu` | Library call, then refresh disarmed deliberately so the ISR does not disturb note timing | One whole song, up to about three minutes |
+| `CassetteSongPlayerMenu` | Library call, then refresh disarmed deliberately so the ISR does not disturb note timing | One whole song, up to about half a minute (Ode to Joy, 32 s) |
 | `testPinGoesLow()` in `BusScope.h` | Drives `TEST*` LOW and reads it back before every takeover, nothing else driven (1.3.0) | A few microseconds |
 
 In all three the target's DRAM decays. That is acceptable only because section 18 already

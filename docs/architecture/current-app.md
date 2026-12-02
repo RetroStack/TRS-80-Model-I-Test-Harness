@@ -87,8 +87,8 @@ with the takeover, and releases exactly once.
 
 Refresh "On" means the Timer 2 interrupt in the sketch runs while the bus is held
 ([../constraints.md](../constraints.md), sections 2 to 5). The two screens that work on the
-pins directly and the song player are the documented exceptions to `BusScope`
-(constraints, section 5).
+pins directly are the exceptions to `BusScope`; the song player takes the bus through one
+and then switches the refresh off (constraints, section 5).
 
 A takeover is not known to have worked. The RAM suites (DRAM, VRAM, EI RAM), ROM
 detection, hardware detection and EI Check check it against the ROM (`BusCanary.h`, described in

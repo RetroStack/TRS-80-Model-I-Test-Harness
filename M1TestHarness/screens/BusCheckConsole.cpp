@@ -841,8 +841,6 @@ void BusCheckConsole::_recordEvidence(const Results& results) {
   Globals.recordEvidence(findings, busCheckWho(), TestArea::BUS_CHECK);
 }
 
-// TEST* must not be asserted before the harness asserts it. False when it
-// is: the run has been aborted.
 // Before anything is driven: is a Model I running at the other end? The two
 // lines are inputs here - open() has stopped the library - and stay inputs.
 // The answer does not decide what is tested. It is what the texts further
@@ -886,6 +884,8 @@ void BusCheckConsole::_listenForModel1() {
                        activity.samples);
 }
 
+// TEST* must not be asserted before the harness asserts it. False when it
+// is: the run has been aborted.
 bool BusCheckConsole::_checkTestInactive() {
   setInk(*this, Ink::STEP);
   print(F("Checking TEST*..."));

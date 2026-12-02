@@ -70,7 +70,7 @@ Display_SH1106 displayProvider;
 // The library's Display_ILI9325.h needs <Adafruit_ILI9325.h>, which no library
 // provides. The ILI9325 drivers that do exist use an 8-bit parallel interface
 // on the port pins that carry the Model I's bus, so they cannot be used here.
-#error "HARNESS_DISPLAY_ILI9325 cannot be built: no usable driver exists. See config.h."
+#error "HARNESS_DISPLAY_ILI9325 cannot be built: no usable driver. See the comment above."
 #else
 #error "HARNESS_DISPLAY has no known value. See the list in config.h."
 #endif
@@ -198,9 +198,9 @@ void setup() {
 // DRAM refresh. Armed and disarmed by Model1.activateTestSignal() /
 // deactivateTestSignal(), so it runs only while the bus is held through
 // those calls. Code that asserts TEST* with the raw Model1LowLevel call gets
-// no refresh at all: the bus diagnostic, the signal generator, and the song
-// player (which switches refresh off on purpose). See docs/constraints.md,
-// section 5.
+// no refresh at all: the bus check and the signal generator. The song player
+// takes the bus through the library and switches the refresh off itself, on
+// purpose. See docs/constraints.md, section 5.
 //
 // WARNING: Timer 2 output-compare A is also Mega pin 10, the blue channel of
 // the shield's RGB LED. M1Shield::setLEDColor(r, g, b) calls analogWrite() on

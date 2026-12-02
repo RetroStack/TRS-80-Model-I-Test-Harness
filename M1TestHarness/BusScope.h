@@ -31,10 +31,10 @@
 // was made; it cannot know that the Z80 let go of the bus, because the
 // Model I does not report that (docs/constraints.md, section 1).
 //
-// Three places assert TEST* without a BusScope, on purpose. They are listed
-// with their reasons in docs/constraints.md, section 5: the bus diagnostic
-// and the signal generator drive the pin themselves, and the song player
-// needs refresh off.
+// Two places assert TEST* without a BusScope, on purpose: the bus check and
+// the signal generator drive the pin themselves. The song player takes the
+// bus through a BusScope and then switches the refresh off. All three are
+// in docs/constraints.md, section 5, with their reasons.
 
 #include <Arduino.h>
 #include <Model1.h>

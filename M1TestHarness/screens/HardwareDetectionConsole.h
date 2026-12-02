@@ -25,10 +25,11 @@
 // decide nothing here: the result of this screen is about the settings.
 //
 // What it does to the Model I. One takeover of the bus, with DRAM refresh
-// running. It writes to two cells of video RAM and to one address in each
-// 4 KB block of DRAM, and puts back what was there. The quick probes write
-// to eleven cells of video RAM and fifteen of each 16K of DRAM and put those
-// back too, and write the display width to port FF and set it back.
+// running. It writes to two cells of video RAM and to the first two
+// addresses of each 4 KB block of DRAM, and puts back what was there. The
+// quick probes write to eleven cells of video RAM and fifteen of each 16K of
+// DRAM and put those back too, and write the display width to port FF and
+// set it back.
 //
 // In the boot chain it moves on to the main menu after five seconds or on
 // any button. Opened on request - from the main menu or from Diagnosis - it

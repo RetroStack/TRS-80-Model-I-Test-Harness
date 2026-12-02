@@ -123,7 +123,7 @@ class RAMTestSuiteConsole : public ConsoleScreen {
   // "DRAM: Main board bit 3 (Z19) errors=412", for every bit with errors.
   void _logChips();
 
-  // The run in progress, set by runSpecializedTest().
+  // The footer with one hint, drawn at once.
   void _showFooter(const __FlashStringHelper* hint);
 
   // Where the screen is. The introduction waits at GATE; RIGHT asks for the
@@ -136,11 +136,13 @@ class RAMTestSuiteConsole : public ConsoleScreen {
   Phase _phase;
   bool _stopRequested;  // MENU was held during the run, see Io::step()
 
+  // What the suite is, from the constructor.
   const __FlashStringHelper* _tag;
   TestArea _area;
   Probes::Group _probes;
   const __FlashStringHelper* _evidence;
   RamTests::PassSet _passes;  // what runs
+  // The run in progress, set by runSpecializedTest().
   uint8_t _testedBits;
   uint16_t _rangeStart;
   RamTests::BankTotals _bankTotals;  // wrong bits per bank, over all passes
