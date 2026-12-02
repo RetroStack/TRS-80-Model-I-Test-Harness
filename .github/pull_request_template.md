@@ -10,7 +10,11 @@
 
 - [ ] `pio run -e mega2560_ci` and the Arduino IDE build both pass
 - [ ] `pio test -e native` passes; new logic that can run on the host has a test
-- [ ] `sh scripts/check.sh` passes
+- [ ] `sh scripts/check.sh` passes, and no rule was skipped that this change touches
+- [ ] The short set of the simulated bench passes (`sh sim/run.sh short`); a change to the
+      bus, the log or a screen's flow runs the long set too, and adds or changes a scenario
+- [ ] No generated file is edited by hand; a generator that was run is named in the commit
+      (CONTRIBUTING, "Generated files")
 - [ ] A new `.cpp` under `M1TestHarness/screens/` is in `arduino_ide_includes.h`
 - [ ] Strings are in flash (`F()`, `PROGMEM`); sources are ASCII
 - [ ] Nothing in [docs/constraints.md](../docs/constraints.md) is broken: no `Model1.begin(2)`

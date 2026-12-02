@@ -61,8 +61,10 @@ to build may depend on an unresolved Spike.** Read it before trusting a document
 
 ## Reading order
 
-- **Adding a test?** `constraints.md`, then `architecture/test-framework.md`, then find
-  or add your entry in `test-catalog.md`.
+- **Adding a test?** `constraints.md`, then the checklists at the end of
+  `architecture/current-app.md` - a screen, a test area, a probe, a scenario - for what is
+  built today. Run-all is designed in `architecture/test-framework.md`; ideas are in
+  `test-catalog.md`.
 - **Working on hardware or a new plug position?** `architecture/roles-and-modes.md`.
 - **Touching anything timing-sensitive, the LED, or `Model1.begin()`?**
   `constraints.md` - several of its entries describe traps already present in the tree.

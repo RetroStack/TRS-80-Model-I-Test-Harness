@@ -189,6 +189,54 @@ through `src/main.cpp`. Both are built on every change, for every display option
 Arduino path. The consequences for code are in
 [../constraints.md](../constraints.md#11-new-screen-cpp-files-must-be-added-to-arduino_ide_includesh).
 
+## Adding things
+
+Each list names the files a change touches and the documents that follow it.
+
+**A screen.**
+
+- The class in `screens/<folder>/`, the folder of its main-menu entry; its `.cpp` in
+  `arduino_ide_includes.h` (constraints section 11; `check.sh` rule 3). File-scope names
+  carry the screen's prefix: the Arduino path compiles every screen as one file.
+- Created with `makeScreen<T>()`, which returns null when there is no room. A new class
+  costs about 54 B of static RAM for its table of virtual functions: say so in the commit.
+- Its title is its menu label; its name, its footer hints and its log lines follow
+  conventions 2.3, 2.4 and 3.1. The bench's table of menus has every row
+  (`sim/scenarios/menus.txt`, `check.sh` rule 17).
+- What it does to the Model I goes into "Who takes the bus" above, and every bus access
+  through `BusScope`, or into constraints section 5 if it cannot.
+- A section in the user guide, its page in Help (`help/HelpConsole`), and a scenario.
+
+**A test area** - something that judges and keeps a result:
+
+- `TestArea` in `test_types.h`; eight fit, a bit each in one byte of a swap
+  (`SwapCheck.h`), and the ledger's areas come first.
+- `Globals.setLastOutcome()` when it has a verdict, `clearLastOutcome()` when it has none
+  (a refused, stopped or skipped run); the mark beside its menu row; its field in the
+  report (About, the `Report:` lines).
+- If it notes probes: `Globals.recordEvidence()`, its name in the ledger's areas
+  (`LedgerLog.h`), and `Diagnosis::Test` if Diagnosis is to ask for it.
+- Its `RESULT` line and its log tag (conventions 3.1), and a scenario that ends in each
+  verdict it can give.
+
+**A probe** - one yes or no that the ledger counts:
+
+- Its group or its place in one in `Probes.h` (`GROUP_SIZE`, `COUNT`), what its failure is
+  called (`LedgerText.h`), and which test asks it (`Diagnosis::testOf()`).
+- The board models must ask it as the firmware does (`boardsim/ProbeRun.h`), the generator
+  must name it (`GROUP_TEXTS` in `gen_dictionary.py`, `groupName()` in `faults.cpp`), and
+  the tables are computed again: about an hour (CONTRIBUTING, "Generated files").
+- `test/test_probes`, and the scenarios that count probes in their `Ledger:` lines.
+
+**A scenario:**
+
+- A `.scn` file in `sim/scenarios/short/` (a few minutes in all) or `long/`, written as
+  [../simulated-bench.md](../simulated-bench.md#a-scenario) describes; rows chosen by
+  their label, and the run closed with the monitors' rules, fights and refresh, or a line
+  that says why not.
+- Run it with `sh sim/run.sh -v <file>`; a step whose words the bench should refuse gets a
+  scenario in `sim/selftest/`.
+
 ## What is not here
 
 No test registry and no run-all ([test-framework.md](test-framework.md)), no persistence,

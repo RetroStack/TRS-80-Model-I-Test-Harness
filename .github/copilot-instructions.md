@@ -150,7 +150,11 @@ pio test -e native              # host tests
 sh scripts/check.sh             # ASCII, line endings, registration, version, formatting
 ```
 
-and the Arduino build: `arduino-cli compile --fqbn arduino:avr:mega M1TestHarness`.
+and the Arduino build: `arduino-cli compile --fqbn arduino:avr:mega M1TestHarness`. What CI
+runs besides - the sanitizer build, the simulated bench, the nine displays - and what each
+needs is in CONTRIBUTING.md ("What CI runs"); the files that are generated, and by what, under
+"Generated files" there. Never edit a generated file. Adding a screen, a test area, a probe
+or a scenario: the checklists at the end of docs/architecture/current-app.md.
 
 ## Style
 
