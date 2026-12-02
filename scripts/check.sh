@@ -186,10 +186,11 @@ else
 fi
 
 rule=8
-# 8. The firmware's version and the top entry of the changelog are the same.
-#    A release is cut from that version (.github/workflows/release.yml).
+# 8. The firmware's version, the top entry of the changelog, the status line of
+#    README.md and the version the user guide describes are the same. A release
+#    is cut from that version (.github/workflows/release.yml).
 if version="$(sh scripts/version.sh 2>&1)"; then
-  pass "firmware and changelog agree on version $version"
+  pass "firmware, changelog, README and user guide agree on version $version"
 else
   fail "$version"
 fi

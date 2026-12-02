@@ -4,7 +4,7 @@ What each screen of the Test Harness does, what it does to the Model I, and how 
 what it says. For installing the firmware see the [README](../README.md); when something
 does not work, [troubleshooting.md](troubleshooting.md).
 
-This describes firmware 1.1.0.
+This describes firmware 1.3.0.
 
 ## Contents
 
@@ -90,9 +90,9 @@ goes off when you leave the screen.
 
 The main menu shows beside Bus Check, HW Detection, DRAM, ROM, Video and Exp Interface what
 that test said when it last ran: `PASS`, `FAIL` or `INC.`. Exp Interface has two tests behind
-it, EI Check and EI RAM: it shows them together, `FAIL` when either failed. Nothing is kept when the harness loses power, and
-Clearing the ledger on Diagnosis (LEFT, then RIGHT) and another Target forget these results
-with what the parts ledger recorded.
+it, EI Check and EI RAM: it shows them together, `FAIL` when either failed. Nothing is kept
+when the harness loses power, and clearing the ledger on Diagnosis (LEFT, then RIGHT) or
+choosing another Target forgets these results along with what the parts ledger recorded.
 
 ## Start-up
 
