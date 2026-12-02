@@ -418,6 +418,60 @@ void test_an_open_cmos_input_changes_nothing_the_model_can_say() {
   TEST_ASSERT_TRUE(before.failed == after.failed);
 }
 
+// TEST* has its pull-up on the main board, and the harness reads the line
+// at rest without one of its own there. With the resistor open the line
+// floats, which the model reads as low: the bus check stops there.
+void test_an_open_pull_up_is_seen_where_the_harness_reads_its_line() {
+  Machine machine(false);
+  const uint16_t test = machine.board.connectorNet(machine.main, "J4", 23);  // TEST*
+  int resistor = -1;
+  uint8_t pin = 0;
+  for (int part = 0; part < (int)machine.board.partCount(); part++) {
+    const std::vector<BoardSim::Board::PartPull> pulls = machine.board.pullsOf(part);
+    for (size_t i = 0; i < pulls.size(); i++) {
+      if (pulls[i].net == test && pulls[i].up) {
+        resistor = part;
+        pin = pulls[i].pin;
+      }
+    }
+  }
+  TEST_ASSERT_TRUE(resistor >= 0);
+  const uint8_t atRest = Probes::id(Probes::OTHER_LINE, Probes::TEST_NOT_LOW);
+  const BoardSim::Fault none = {BoardSim::FaultKind::NONE, -1, 0, false};
+  TEST_ASSERT_FALSE(busCheckWith(none).failed.has(atRest));
+  const BoardSim::Fault open = {BoardSim::FaultKind::PULL_OPEN, resistor, pin, false};
+  TEST_ASSERT_TRUE(busCheckWith(open).failed.has(atRest));
+}
+
+// Every pulled line a part of the model is on has the resistor that pulls
+// it in the model, so that it can be opened.
+void test_every_pull_on_a_line_of_the_logic_is_a_resistor_of_the_board() {
+  Machine machine(false);
+  const BoardSim::Board& board = machine.board;
+  std::vector<uint16_t> owned;
+  for (int part = 0; part < (int)board.partCount(); part++) {
+    const std::vector<BoardSim::Board::PartPull> pulls = board.pullsOf(part);
+    for (size_t i = 0; i < pulls.size(); i++) {
+      owned.push_back(pulls[i].net);
+    }
+  }
+  size_t pulled = 0;
+  for (int part = 0; part < (int)board.partCount(); part++) {
+    const std::vector<BoardSim::Board::PartPin> pins = board.pinsOf(part);
+    for (size_t i = 0; i < pins.size(); i++) {
+      if (board.netFlags(pins[i].net) & (BoardSim::NET_PULL_UP | BoardSim::NET_PULL_DOWN)) {
+        pulled++;
+        bool found = false;
+        for (size_t k = 0; k < owned.size(); k++) {
+          found = found || owned[k] == pins[i].net;
+        }
+        TEST_ASSERT_TRUE_MESSAGE(found, board.partDef(part).ref);
+      }
+    }
+  }
+  TEST_ASSERT_TRUE(pulled > 20);
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_the_whole_ram_suite_passes_on_a_healthy_board);
@@ -441,5 +495,7 @@ int main(int, char**) {
   RUN_TEST(test_each_input_is_listed_shorted_both_ways_and_a_cmos_one_open);
   RUN_TEST(test_cmos_parts_are_told_by_their_type);
   RUN_TEST(test_an_open_cmos_input_changes_nothing_the_model_can_say);
+  RUN_TEST(test_an_open_pull_up_is_seen_where_the_harness_reads_its_line);
+  RUN_TEST(test_every_pull_on_a_line_of_the_logic_is_a_resistor_of_the_board);
   return UNITY_END();
 }

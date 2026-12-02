@@ -323,7 +323,9 @@ a table for one set of boards judges another set wrongly.
 
 How it decides is not a judgement. A model of the board, made from its schematic, was given
 every fault it can hold - each pin of each chip held low, held high or open, each input
-shorted inside its chip, each chip missing - and every test was run against each. A test that passes clears a part of exactly
+shorted inside its chip, each chip missing, each pull-up resistor open - and every test was
+run against each. A pull-up whose open no test sees is not in the ledger: most of them hold
+an input that reads high anyway. A test that passes clears a part of exactly
 the faults that would have made it fail, and of no other;
 [reference/parts-coverage.md](reference/parts-coverage.md) lists them part by part.
 

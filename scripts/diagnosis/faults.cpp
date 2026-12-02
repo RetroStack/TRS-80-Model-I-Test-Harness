@@ -26,7 +26,7 @@
 //     the part drives - open. (An input of TTL that is open reads high, like
 //     one that is held high: that is one fault, not two.)
 //   every input shorted inside its chip, which holds its whole line; every
-//     input of a CMOS part open, which floats
+//     input of a CMOS part open, which floats; every pull resistor open
 //   every simulated part out of its socket
 //   every pair of a strapping block and every key, the other way round from
 //     how the board is built: a strap missing or wrong, a key that sticks

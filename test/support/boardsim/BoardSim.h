@@ -94,6 +94,17 @@ class Board {
       }
       elements_.push_back(element);
     }
+    ownedPull_.resize(netName_.size(), 0);
+    for (size_t i = 0; i < def.pullCount; i++) {
+      Pull pull;
+      pull.net = globalNet_(board, def.pulls[i].net);
+      pull.part = (uint16_t)(partBase_[board] + def.pulls[i].part);
+      pull.pin = def.pulls[i].pin;
+      pull.up = def.pulls[i].up;
+      pull.open = false;
+      pulls_.push_back(pull);
+      ownedPull_[pull.net] = 1;
+    }
     for (size_t i = 0; i < def.linkCount; i++) {
       Link link;
       link.a = globalNet_(board, def.links[i].a);
@@ -244,6 +255,23 @@ class Board {
       }
     }
     return pins;
+  }
+
+  // The resistors of a part that pull a net up or down: their pins on it.
+  struct PartPull {
+    uint8_t pin;
+    bool up;
+    uint16_t net;
+  };
+  std::vector<PartPull> pullsOf(int part) const {
+    std::vector<PartPull> pulls;
+    for (size_t i = 0; i < pulls_.size(); i++) {
+      if (pulls_[i].part == part) {
+        const PartPull pull = {pulls_[i].pin, pulls_[i].up, pulls_[i].net};
+        pulls.push_back(pull);
+      }
+    }
+    return pulls;
   }
 
   // The links of a part: the pairs of a strapping block, or a switch.
@@ -451,6 +479,16 @@ class Board {
     rebuildIfPowered_();
   }
 
+  // A pull resistor of a part open, by its pin on the net: it pulls no more.
+  void openPull(int part, uint8_t pin) {
+    for (size_t i = 0; i < pulls_.size(); i++) {
+      if (pulls_[i].part == part && pulls_[i].pin == pin) {
+        pulls_[i].open = true;
+      }
+    }
+    rebuildIfPowered_();
+  }
+
   // A part that is not there, or dead: none of its outputs drives.
   void removePart(int part) {
     partRemoved_[(size_t)part] = 1;
@@ -464,6 +502,9 @@ class Board {
     }
     netStuck_.assign(netName_.size(), (uint8_t)LZ);
     partRemoved_.assign(partRemoved_.size(), 0);
+    for (size_t i = 0; i < pulls_.size(); i++) {
+      pulls_[i].open = false;
+    }
     for (size_t i = links_.size(); i > 0; i--) {
       if (links_[i - 1].pair == BRIDGE && links_[i - 1].part == NO_PART) {
         links_.erase(links_.begin() + (long)(i - 1));
@@ -701,15 +742,23 @@ class Board {
       if (flags & NET_HIGH) {
         strong1_[group]++;
       }
-      if (flags & NET_PULL_UP) {
+      // A pull a resistor of the model makes is counted with that resistor.
+      if ((flags & NET_PULL_UP) && !ownedPull_[n]) {
         weakUp_[group]++;
       }
-      if (flags & NET_PULL_DOWN) {
+      if ((flags & NET_PULL_DOWN) && !ownedPull_[n]) {
         weakDown_[group]++;
       }
       count_(group, netStuck_[n], +1);
       if (netStuck_[n] == L1) {
         railHigh_[group]++;
+      }
+    }
+    for (size_t p = 0; p < pulls_.size(); p++) {
+      if (!pulls_[p].open) {
+        uint16_t& weak =
+            pulls_[p].up ? weakUp_[group_[pulls_[p].net]] : weakDown_[group_[pulls_[p].net]];
+        weak++;
       }
     }
     for (size_t d = 0; d < drivers_.size(); d++) {
@@ -1100,6 +1149,15 @@ class Board {
   std::vector<uint16_t> netBase_;
   std::vector<uint16_t> partBase_;
   std::vector<const char*> netName_;
+  struct Pull {
+    uint16_t net;
+    uint16_t part;
+    uint8_t pin;
+    bool up;
+    bool open;  // a fault: it pulls no more
+  };
+  std::vector<Pull> pulls_;
+  std::vector<uint8_t> ownedPull_;  // by net: 1 where pulls_ has its pulls
   std::vector<uint8_t> netFlags_;
   std::vector<const PartDef*> partDef_;
   std::vector<uint8_t> partRemoved_;

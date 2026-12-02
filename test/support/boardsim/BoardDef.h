@@ -95,6 +95,15 @@ struct LinkDef {
   bool closed;
 };
 
+// A resistor from a net to a rail, and which part it is: its pin on the net.
+// The net carries NET_PULL_UP or NET_PULL_DOWN as well.
+struct PullDef {
+  uint16_t net;
+  uint16_t part;
+  uint8_t pin;
+  bool up;  // to +5 V; otherwise to ground
+};
+
 struct ConnectorDef {
   const char* ref;
   const uint16_t* nets;  // indexed by pin number; [0] is unused
@@ -113,6 +122,8 @@ struct BoardDef {
   size_t linkCount;
   const ConnectorDef* connectors;
   size_t connectorCount;
+  const PullDef* pulls;  // none in a board written by hand: its flags pull
+  size_t pullCount;
 };
 
 // A fault on one pin of a part.

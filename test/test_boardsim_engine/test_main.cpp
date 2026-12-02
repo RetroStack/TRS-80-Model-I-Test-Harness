@@ -141,6 +141,8 @@ BoardSim::BoardDef definition(bool withRing) {
       sizeof(LINKS) / sizeof(LINKS[0]),
       CONNECTORS,
       sizeof(CONNECTORS) / sizeof(CONNECTORS[0]),
+      nullptr,
+      0,
   };
   return def;
 }
@@ -609,6 +611,8 @@ const BoardSim::BoardDef MEMORY_DEF = {
     0,
     nullptr,
     0,
+    nullptr,
+    0,
 };
 
 const uint8_t ROM_IMAGE[16] = {0x00, 0xFF, 0x55, 0xAA, 0x01, 0x02, 0x04, 0x08,
@@ -886,6 +890,8 @@ const BoardSim::BoardDef TIME_DEF = {
     TIME_PINS,
     TIME_ELEMENTS,
     sizeof(TIME_ELEMENTS) / sizeof(TIME_ELEMENTS[0]),
+    nullptr,
+    0,
     nullptr,
     0,
     nullptr,

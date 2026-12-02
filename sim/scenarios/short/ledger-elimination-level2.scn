@@ -27,7 +27,7 @@ wait    "[INFO] ROM: RESULT PASS" 10000
 # Opened from Diagnosis, its MENU leads back there.
 press   MENU
 expect  "Opening screen 'Diagnosis'" 5000
-expect  "Ledger: suspect=1 undecided=0 untested=0 partly=0 good=121" 20000
+expect  "Ledger: suspect=1 undecided=0 untested=0 partly=0 good=124" 20000
 expect  "Ledger: suspect Z19 4116 explains \"DRAM 4000 bit 3\" alone=1" 5000
 expect  "Ledger: next none" 5000
 # Nothing left to ask: the screen offers DRAM Tests, and the log says so.

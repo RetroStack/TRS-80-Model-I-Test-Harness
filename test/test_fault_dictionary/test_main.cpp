@@ -360,12 +360,15 @@ void test_the_pairs_table_is_not_the_two_others_put_together() {
   TEST_ASSERT_TRUE(PAIR.classCount < REV_G.classCount + EI.classCount);
   TEST_ASSERT_TRUE(PAIR.classCount > REV_G.classCount);
   // Every part of the main board's table and of the interface's is in it,
-  // but for the interface's connector: with both boards that is the main
-  // board's, wire for wire.
+  // but for two. The interface's connector: with both boards that is the
+  // main board's, wire for wire. And R50, INT*'s pull-up on the main board:
+  // open, it lets INT* fall LOW, and with an interface INT* LOW is its clock
+  // asking for an interrupt, which nothing judges.
   for (uint8_t i = 0; i < REV_G.partCount; i++) {
     Part part;
     FaultDictionary::partAt(REV_G, i, part);
-    TEST_ASSERT_TRUE_MESSAGE(partNamed(PAIR, part.ref, part.board) >= 0, part.ref);
+    TEST_ASSERT_EQUAL_MESSAGE(strcmp(part.ref, "R50") != 0,
+                              partNamed(PAIR, part.ref, part.board) >= 0, part.ref);
   }
   for (uint8_t i = 0; i < EI.partCount; i++) {
     Part part;
@@ -373,7 +376,7 @@ void test_the_pairs_table_is_not_the_two_others_put_together() {
     TEST_ASSERT_EQUAL_MESSAGE(strcmp(part.ref, "J2") != 0,
                               partNamed(PAIR, part.ref, part.board) >= 0, part.ref);
   }
-  TEST_ASSERT_EQUAL_UINT8(REV_G.partCount + EI.partCount - 1, PAIR.partCount);
+  TEST_ASSERT_EQUAL_UINT8(REV_G.partCount + EI.partCount - 2, PAIR.partCount);
 }
 
 void test_a_dram_bit_of_the_main_board_is_still_that_bits_chip_with_an_interface() {

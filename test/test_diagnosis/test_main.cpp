@@ -506,12 +506,13 @@ void test_a_healthy_rev_g_clears_every_fault_a_probe_sees() {
   TEST_ASSERT_EQUAL_UINT8(0, counts[(uint8_t)PartState::SUSPECT]);
   TEST_ASSERT_EQUAL_UINT8(0, counts[(uint8_t)PartState::NOT_TESTED]);
   TEST_ASSERT_EQUAL_UINT8(0, counts[(uint8_t)PartState::PARTLY_TESTED]);
-  // 122: seven parts more than before inputs could hold their line (Z1, Z2,
+  // 125: seven parts more than before inputs could hold their line (Z1, Z2,
   // Z7, Z27, Z28, Z42, Z43): an input of each, shorted inside, holds a line a
-  // probe reads.
-  TEST_ASSERT_EQUAL_UINT8(122, counts[(uint8_t)PartState::TESTED_GOOD]);
+  // probe reads. Three more since pull-ups are parts: R50, R51 and R58, the
+  // pull-ups of INT*, WAIT* and TEST*, each of which the bus check reads.
+  TEST_ASSERT_EQUAL_UINT8(125, counts[(uint8_t)PartState::TESTED_GOOD]);
   // The Z80, the video chain, the power supply: nothing was asked of them.
-  TEST_ASSERT_EQUAL_UINT8(REV_G.partCount - 122, counts[(uint8_t)PartState::NOT_REACHED]);
+  TEST_ASSERT_EQUAL_UINT8(REV_G.partCount - 125, counts[(uint8_t)PartState::NOT_REACHED]);
 
   uint16_t decides = 0;
   TEST_ASSERT_EQUAL((int)Test::NONE, (int)Diagnosis::nextTest(REV_G, diagnosed.evidence,

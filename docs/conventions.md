@@ -386,15 +386,15 @@ Report: END
 
 Ledger: BEGIN board=Rev G passed=98 failed=1 ran=no target=Model I
 Ledger: evidence target=2 board=4 ran=0 picture=0 results=13 areas=13 passed=FFFFFFFFFFFFFFFFFFFFF70000FF0700 failed=00000000000000000000080000000000
-Ledger: suspect=1 undecided=0 untested=0 partly=0 good=114 seen=0 eye=0 unreached=38
+Ledger: suspect=1 undecided=0 untested=0 partly=0 good=124 seen=0 eye=0 unreached=31
 Ledger: swap Z19 with Z18 (4116)
 Ledger: suspect Z19 4116 explains "DRAM 4000 bit 3" alone=1
 Ledger: next none decides=0
 Ledger: then DRAM Tests
-Ledger: TESTED GOOD: J4 Z3 Z13-18 Z20-22 Z24-25 Z30-31 Z33-39 Z44-49 Z51-55 Z59-64
-Ledger: TESTED GOOD: Z67-68 Z71-76 kb.SW1-65 kb.Z3-4
-Ledger: OUT OF REACH: Q1-6 Y1 Z1-2 Z4-12 Z23 Z26-29 Z32 Z40-43 Z50 Z56-58 Z65-66
-Ledger: OUT OF REACH: Z69-70 kb.Z1-2
+Ledger: TESTED GOOD: J4 R50-51 R58 Z3 Z7 Z13-18 Z20-22 Z24-25 Z27-28 Z30-31 Z33-39
+Ledger: TESTED GOOD: Z42-49 Z51-55 Z59-64 Z67-68 Z71-76 kb.SW1-65 kb.Z1-4
+Ledger: OUT OF REACH: Q1-6 Y1 Z1-2 Z4-6 Z8-12 Z23 Z26 Z29 Z32 Z40-41 Z50 Z56-58
+Ledger: OUT OF REACH: Z65-66 Z69-70
 Ledger: END
 
 VRAM: DUMP BEGIN range=3C00-3FFF

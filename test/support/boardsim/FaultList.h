@@ -15,6 +15,7 @@
 //     so that no probe clears the part of it (scripts/diagnosis/
 //     gen_dictionary.py).
 //   every simulated part out of its socket
+//   every resistor that pulls a net up or down, open
 //   every pair of a strapping block and every key, the other way round from
 //     how the board is built: a strap missing or wrong, a key that sticks
 //   every signal of the connector the harness's cable is on, shorted to
@@ -48,6 +49,7 @@ enum class FaultKind {
   INPUT_HOLDS_HIGH,
   INPUT_FLOATS,
   REMOVED,
+  PULL_OPEN,
   LINK,
   CONNECTOR_LOW,
   CONNECTOR_HIGH
@@ -146,6 +148,11 @@ std::vector<Fault> allFaults(Machine& machine) {
       const Fault removed = {FaultKind::REMOVED, part, 0, false};
       faults.push_back(removed);
     }
+    const std::vector<BoardSim::Board::PartPull> pulls = board.pullsOf(part);
+    for (size_t i = 0; i < pulls.size(); i++) {
+      const Fault open = {FaultKind::PULL_OPEN, part, pulls[i].pin, false};
+      faults.push_back(open);
+    }
     const std::vector<BoardSim::Board::PartLink> links = board.linksOf(part);
     for (size_t i = 0; i < links.size(); i++) {
       // A series resistor (pair 0 of a part that is no switch) stays a wire.
@@ -193,6 +200,9 @@ void apply(Machine& machine, const Fault& fault) {
       break;  // what it reads, the model cannot say
     case FaultKind::REMOVED:
       board.removePart(fault.part);
+      break;
+    case FaultKind::PULL_OPEN:
+      board.openPull(fault.part, fault.which);
       break;
     case FaultKind::LINK:
       board.setLink(fault.part, fault.which, fault.closed);
@@ -261,6 +271,21 @@ void describe(const Machine& machine, const Fault& fault, FaultText& text) {
     case FaultKind::REMOVED:
       snprintf(text.what, sizeof(text.what), "removed");
       break;
+    case FaultKind::PULL_OPEN: {
+      // "pull-up open" for a resistor of its own, by its pin in a pack.
+      const std::vector<BoardSim::Board::PartPull> pulls = machine.board.pullsOf(fault.part);
+      bool up = true;
+      for (size_t i = 0; i < pulls.size(); i++) {
+        up = pulls[i].pin == fault.which ? pulls[i].up : up;
+      }
+      if (pulls.size() == 1) {
+        snprintf(text.what, sizeof(text.what), "pull-%s open", up ? "up" : "down");
+      } else {
+        snprintf(text.what, sizeof(text.what), "pin %u pull-%s open", fault.which,
+                 up ? "up" : "down");
+      }
+      break;
+    }
     default:
       if (fault.which == 0) {
         snprintf(text.what, sizeof(text.what), fault.closed ? "closed" : "open");

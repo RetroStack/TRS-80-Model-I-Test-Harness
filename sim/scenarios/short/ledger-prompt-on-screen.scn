@@ -29,7 +29,7 @@ select  "Diagnosis"
 # The crystal, the Z80, its clock divider and three packages of its own
 # logic: six parts no probe sees any fault of.
 expect  "Ledger: BEGIN board=Rev G passed=96 failed=0 ran=yes" 20000
-expect  "good=115 seen=6 eye=0 unreached=25" 5000
+expect  "good=118 seen=6 eye=0 unreached=25" 5000
 expect  "Ledger: SEEN WORKING: Y1 Z23 Z40 Z56 Z69-70" 5000
 expect  "Ledger: END" 5000
 

@@ -215,6 +215,18 @@ const BoardSim::LinkDef LINKS[] = {
     {34, 22, 70, 0, false},  // SW65
 };
 
+const BoardSim::PullDef PULLS[] = {
+    {21, 4, 2, true},   // R1
+    {22, 4, 3, true},   // R1
+    {23, 4, 4, true},   // R1
+    {24, 4, 5, true},   // R1
+    {25, 4, 6, true},   // R1
+    {26, 4, 7, true},   // R1
+    {27, 4, 8, true},   // R1
+    {28, 4, 9, true},   // R1
+    {20, 5, 1, false},  // R2
+};
+
 const uint16_t CONNECTOR_J1[] = {0,  1,  6,  7,  3,  2,  4,  8,  9,  5, 12,
                                  10, 15, 13, 18, 16, 11, 17, 14, 19, 37};
 
@@ -223,7 +235,7 @@ const BoardSim::ConnectorDef CONNECTORS[] = {
 };
 
 const BoardSim::BoardDef DEF = {
-    NETS, 56, PARTS, 75, PINS, ELEMENTS, 24, LINKS, 65, CONNECTORS, 1,
+    NETS, 56, PARTS, 75, PINS, ELEMENTS, 24, LINKS, 65, CONNECTORS, 1, PULLS, 9,
 };
 
 }  // namespace BoardAlps

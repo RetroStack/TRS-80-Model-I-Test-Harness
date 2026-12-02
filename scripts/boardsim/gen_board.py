@@ -108,6 +108,7 @@ class Model:
         self.net_index = {name: i for i, name in enumerate(self.net_names)}
         self.net_flags = ["NET_PLAIN"] * len(self.net_names)
         self.pulls = {}  # net index -> set of "UP"/"DOWN"
+        self.pull_owners = []  # (net index, part index, pin on the net, "UP"/"DOWN")
         for name, level in RAIL_LEVEL.items():
             if name in self.net_index:
                 self.net_flags[self.net_index[name]] = level
@@ -240,7 +241,9 @@ class Model:
         if rail_a and rail_b:
             return
         if rail_a or rail_b:
-            self.pulls.setdefault(b if rail_a else a, set()).add(rail_a or rail_b)
+            net, pin = (b, pin_b) if rail_a else (a, pin_a)
+            self.pulls.setdefault(net, set()).add(rail_a or rail_b)
+            self.pull_owners.append((net, self.part_index[ref], pin, rail_a or rail_b))
             self.simulated.add(ref)
             return
         resistance = ohms(value)
@@ -256,6 +259,7 @@ class Model:
             net = self.net(ref, number)
             if net and not self.rail_of(net):
                 self.pulls.setdefault(net, set()).add(rail)
+                self.pull_owners.append((net, self.part_index[ref], number, rail))
                 self.simulated.add(ref)
 
     def add_switch(self, ref):
@@ -359,6 +363,14 @@ class Model:
             w("    {0, 0, 0, 0, false},  // none: an array cannot be empty")
         w("};")
         w("")
+        w("const BoardSim::PullDef PULLS[] = {")
+        for net, part, pin, rail in self.pull_owners:
+            w("    {%d, %d, %d, %s},  // %s" % (net, part, pin, "true" if rail == "UP" else "false",
+                                                self.refs[part]))
+        if not self.pull_owners:
+            w("    {0, 0, 0, false},  // none: an array cannot be empty")
+        w("};")
+        w("")
         for ref in sorted(self.connectors, key=natural):
             table = self.connectors[ref]
             w("const uint16_t CONNECTOR_%s[] = {%s};" % (ref, ", ".join(str(n) for n in table)))
@@ -371,7 +383,7 @@ class Model:
         w("const BoardSim::BoardDef DEF = {")
         tables = (("NETS", len(self.net_names)), ("PARTS", len(self.refs)), ("PINS", None),
                   ("ELEMENTS", len(self.elements)), ("LINKS", len(self.links)),
-                  ("CONNECTORS", len(self.connectors)))
+                  ("CONNECTORS", len(self.connectors)), ("PULLS", len(self.pull_owners)))
         for table, count in tables:
             w("    %s," % table if count is None else "    %s, %d," % (table, count))
         w("};")

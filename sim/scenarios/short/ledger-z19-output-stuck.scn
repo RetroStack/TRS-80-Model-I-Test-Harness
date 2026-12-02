@@ -24,7 +24,7 @@ expect  "Ledger: suspect Z33" 5000
 expect  "Ledger: suspect Z34" 5000
 expect  "Ledger: suspect Z68 74LS367 explains \"DRAM 4000 bit 3\" alone=1" 5000
 expect  "Ledger: next ROM Detection" 5000
-expect  "Ledger: TESTED GOOD: J4 Z7 Z13-18 Z20" 5000
+expect  "Ledger: TESTED GOOD: J4 R50-51 R58 Z7 Z13-18 Z20" 5000
 expect  "Ledger: END" 5000
 refuse  "Ledger: and"
 refuse  "Ledger: not explained"

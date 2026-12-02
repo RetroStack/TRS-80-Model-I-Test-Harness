@@ -208,6 +208,11 @@ EVIDENCE_NAMES = {NOT_REACHED: "NOT_REACHED", SEEN_WORKING: "SEEN_WORKING", BY_E
 # ledger names every IC, transistor and crystal, reached or not.
 LISTED = re.compile(r"^(Z|Q|Y)\d+$")
 
+# The fault of a resistor that pulls a net: in the tables only where a probe
+# sees it. Most pulls hold an input that reads high when it floats: then
+# nothing changes, and the part would only take one of the 255 numbers.
+PULL_OPEN = re.compile(r"^(pin \d+ )?pull-(up|down) open$")
+
 
 def fail(message):
     sys.exit("gen_dictionary.py: " + message)
@@ -361,10 +366,20 @@ def floating_seen(part):
 # The dictionary
 # ---------------------------------------------------------------------------
 
+def unseen_pulls(parts):
+    """The resistors whose only faults are opens of their pulls, and none of
+    them seen: left out of the tables."""
+    return [part for part in parts.values()
+            if part["faults"] and all(PULL_OPEN.match(what) for what, _ in part["faults"])
+            and not any(probes for _, probes in part["faults"])]
+
+
 def dictionary_of(parts, evidence_of_sheet):
     """Parts in the order of the tables, and the classes of faults."""
+    quiet = unseen_pulls(parts)
     listed = [part for part in parts.values()
-              if part["faults"] or part["unsettled"] or LISTED.match(part["ref"])]
+              if (part["faults"] or part["unsettled"] or LISTED.match(part["ref"]))
+              and part not in quiet]
     listed.sort(key=lambda part: (BOARDS.index(part["board"]), natural(part["ref"])))
     if len(listed) > 255:
         fail("more than 255 parts: FaultDictionary::Member counts them in a byte")
@@ -612,6 +627,8 @@ def document_text(results, digest):
         "  either level: where the pin held low or high is seen, a probe may see it, and none",
         "  can clear it. A CMOS part is at best partly tested;",
         "- each part out of its socket;",
+        "- each resistor that pulls a line up or down, open. It is in the tables only where a",
+        "  probe sees it: most pulls hold an input that reads high anyway when it floats;",
         "- each pair of a strapping block and each key the other way round from how the board",
         "  is built;",
         "- each signal of the connector the harness's cable is on, shorted to ground and to",
@@ -630,6 +647,11 @@ def document_text(results, digest):
         "  weak output and a fault that comes and goes are not in the list of faults.",
         "- **Not a statement about the Z80 side.** While the harness holds the bus, the buffers",
         "  between the Z80 and the bus are off. Nothing the harness does passes through them.",
+        "- **Not a statement about resistors in series.** One of 1 kOhm or less between two",
+        "  logic lines is a wire to the model; the others, and every capacitor, are not in it.",
+        "- **Not certain where a line floats.** A line nothing drives or pulls - an open pull-up",
+        "  is one - is read by the model as low where the harness reads it without its own",
+        "  pull-up. A real pin may read it either way.",
         "- **Not measured.** No Model I and no Expansion Interface has been asked. Where the",
         "  model is wrong about a board, this table is wrong with it.",
         "",
@@ -646,7 +668,7 @@ def document_text(results, digest):
         lines.append("| %s | %s |" % (test, cell("; ".join(names))))
     lines.append("")
 
-    for machine, listed, classes, narrow in results:
+    for machine, listed, classes, narrow, quiet in results:
         faults = sum(len(part["faults"]) for part in listed)
         seen = sum(part["detected"] for part in listed)
         verified = sum(narrow.values())
@@ -703,6 +725,12 @@ def document_text(results, digest):
                 ", ".join(tests_of(probes)) or "-",
                 unseen_text(part) if part["faults"] else "not in the model",
                 EVIDENCE_TEXT[part["evidence"]]))
+        if quiet:
+            lines += [
+                "",
+                "Resistors that pull a line, whose open no probe sees, and which are left out of",
+                "the tables: %s." % ", ".join(sorted((part["ref"] for part in quiet), key=natural)),
+            ]
         lines += [
             "",
             "### Faults that look the same",
@@ -763,11 +791,11 @@ def main():
         tool = build_tool(directory, "faults")
         results = []
         for machine in MACHINES:
-            listed, classes = dictionary_of(run_machine(tool, machine["name"]),
-                                            machine["evidence"])
-            results.append([machine, listed, classes, None])
+            parts = run_machine(tool, machine["name"])
+            listed, classes = dictionary_of(parts, machine["evidence"])
+            results.append([machine, listed, classes, None, unseen_pulls(parts)])
         headers = {machine["header"]: header_text(machine, listed, classes, digest)
-                   for machine, listed, classes, _ in results}
+                   for machine, listed, classes, _, _ in results}
         if arguments.full_check:
             differing = [path for path, text in headers.items() if stale(path, text)]
             if differing:
@@ -785,12 +813,14 @@ def main():
             # reads them and through its elimination: the part has to come out.
             checker = build_tool(directory, "verify")
             for result in results:
-                machine, listed = result[0], result[1]
+                machine, listed, quiet = result[0], result[1], result[4]
+                left_out = set((part["board"], part["ref"], what)
+                               for part in listed for what in part["unsettled"])
+                left_out |= set((part["board"], part["ref"], what)
+                                for part in quiet for what, _ in part["faults"])
                 result[3] = run_verify(checker, machine["name"],
                                        sum(len(part["faults"]) for part in listed),
-                                       sum(part["seen"] for part in listed),
-                                       set((part["board"], part["ref"], what)
-                                           for part in listed for what in part["unsettled"]))
+                                       sum(part["seen"] for part in listed), left_out)
         except SystemExit:
             if not arguments.full_check:
                 for path, text in before.items():
@@ -806,7 +836,7 @@ def main():
             fail("not what the model gives: %s (run scripts/diagnosis/gen_dictionary.py)" % COVERAGE)
         # One result broken in memory: the first class loses a probe. The
         # comparison above has to notice, or it compares nothing.
-        machine, listed, classes, _ = results[0]
+        machine, listed, classes, _, _ = results[0]
         probes, counts = classes[0]
         broken = [(frozenset(sorted(probes)[1:]) or frozenset([PROBE_COUNT - 1]), counts)]
         if not stale(machine["header"], header_text(machine, listed, broken + classes[1:], digest)):

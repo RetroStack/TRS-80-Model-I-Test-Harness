@@ -965,6 +965,41 @@ const BoardSim::LinkDef LINKS[] = {
     {268, 147, 219, 8, false},  // Z71
 };
 
+const BoardSim::PullDef PULLS[] = {
+    {184, 83, 1, true},    // R4
+    {201, 86, 2, true},    // R7
+    {186, 87, 1, true},    // R8
+    {195, 90, 1, false},   // R11
+    {193, 91, 1, false},   // R12
+    {208, 93, 1, false},   // R14
+    {179, 101, 1, false},  // R22
+    {177, 106, 1, false},  // R27
+    {178, 109, 2, true},   // R30
+    {218, 110, 1, true},   // R31
+    {149, 111, 1, true},   // R32
+    {227, 118, 1, true},   // R39
+    {230, 119, 1, true},   // R40
+    {152, 122, 1, false},  // R43
+    {157, 123, 2, false},  // R44
+    {158, 126, 2, true},   // R47
+    {258, 127, 1, true},   // R48
+    {289, 128, 2, true},   // R49
+    {71, 129, 2, true},    // R50
+    {73, 130, 2, true},    // R51
+    {75, 132, 2, false},   // R53
+    {300, 135, 1, true},   // R56
+    {249, 136, 2, true},   // R57
+    {58, 137, 2, true},    // R58
+    {299, 138, 2, true},   // R59
+    {250, 139, 2, true},   // R60
+    {25, 140, 1, true},    // R61
+    {22, 141, 1, true},    // R62
+    {67, 142, 2, true},    // R63
+    {69, 143, 2, true},    // R64
+    {161, 144, 2, true},   // R65
+    {200, 145, 2, true},   // R66
+};
+
 const uint16_t CONNECTOR_J1[] = {0, 171, 176, 172, 147, 305};
 const uint16_t CONNECTOR_J2[] = {0, 1, 306, 307, 179, 147};
 const uint16_t CONNECTOR_J3[] = {0, 173, 147, 174, 74, 75};
@@ -980,7 +1015,7 @@ const BoardSim::ConnectorDef CONNECTORS[] = {
 };
 
 const BoardSim::BoardDef DEF = {
-    NETS, 378, PARTS, 225, PINS, ELEMENTS, 207, LINKS, 16, CONNECTORS, 5,
+    NETS, 378, PARTS, 225, PINS, ELEMENTS, 207, LINKS, 16, CONNECTORS, 5, PULLS, 32,
 };
 
 }  // namespace BoardRevD
