@@ -15,9 +15,10 @@ void tearDown() {}
 
 namespace {
 
-// As the bench logged them with 1.3.0: a board without a table, a swap
-// offered (sim/scenarios/short/about-report and swap-follows-the-chip), and
-// the swap judged, after an earlier ledger and lines that are none.
+// As the bench logged them with 1.3.0 (the tables of the fault model with
+// inputs that hold their line): a board without a table, a swap offered
+// (sim/scenarios/short/about-report and swap-follows-the-chip), and the swap
+// judged, after an earlier ledger and lines that are none.
 const char* const NO_TABLE = R"([INFO] Ledger: hardware detection, 28 probes, 1 failed
 [INFO] Ledger: BEGIN board=Unknown passed=95 failed=1 ran=no target=Model I
 [INFO] Ledger: evidence target=2 board=0 ran=0 picture=0 results=03 areas=03 passed=FFFFFFFFFFFFFFFF8FFFF70000FF0700 failed=00000000000000000000080000000000
@@ -29,58 +30,58 @@ const char* const NO_TABLE = R"([INFO] Ledger: hardware detection, 28 probes, 1 
 const char* const OFFERED =
     R"([INFO] Ledger: BEGIN board=Rev G passed=95 failed=1 ran=no target=Model I
 [INFO] Ledger: evidence target=2 board=4 ran=0 picture=0 results=13 areas=13 passed=FFFFFFFFFFFFFFFF8FFFF70000FF0700 failed=00000000000000000000080000000000
-[INFO] Ledger: suspect=4 undecided=0 untested=0 partly=5 good=106 seen=0 eye=0 unreached=38
+[INFO] Ledger: suspect=4 undecided=0 untested=0 partly=5 good=113 seen=0 eye=0 unreached=31
 [INFO] Ledger: swap Z19 with Z18 (4116)
 [ERR ] Ledger: suspect Z19 4116 explains "DRAM 4000 bit 3" alone=1
 [ERR ] Ledger: suspect Z33 2364_20L explains "DRAM 4000 bit 3" alone=1
 [ERR ] Ledger: suspect Z34 2332_20L_21L explains "DRAM 4000 bit 3" alone=1
 [ERR ] Ledger: suspect Z68 74LS367 explains "DRAM 4000 bit 3" alone=1
-[INFO] Ledger: next ROM Detection decides=5
+[INFO] Ledger: next ROM Detection decides=7
 [INFO] Ledger: then DRAM Tests
 [INFO] Ledger: PARTLY TESTED: Z3 Z21 Z67 Z73-74
-[INFO] Ledger: TESTED GOOD: J4 Z13-18 Z20 Z22 Z24-25 Z30-31 Z35-39 Z44-49 Z51-55 Z59-64
-[INFO] Ledger: TESTED GOOD: Z71-72 Z75-76 kb.SW1-65 kb.Z3-4
-[INFO] Ledger: OUT OF REACH: Q1-6 Y1 Z1-2 Z4-12 Z23 Z26-29 Z32 Z40-43 Z50 Z56-58 Z65-66
-[INFO] Ledger: OUT OF REACH: Z69-70 kb.Z1-2
+[INFO] Ledger: TESTED GOOD: J4 Z7 Z13-18 Z20 Z22 Z24-25 Z27-28 Z30-31 Z35-39 Z42-49 Z51-55
+[INFO] Ledger: TESTED GOOD: Z59-64 Z71-72 Z75-76 kb.SW1-65 kb.Z1-4
+[INFO] Ledger: OUT OF REACH: Q1-6 Y1 Z1-2 Z4-6 Z8-12 Z23 Z26 Z29 Z32 Z40-41 Z50 Z56-58
+[INFO] Ledger: OUT OF REACH: Z65-66 Z69-70
 [INFO] Ledger: END
 )";
 
 const char* const JUDGED =
     R"([INFO] Ledger: BEGIN board=Rev G passed=95 failed=1 ran=no target=Model I
 [INFO] Ledger: evidence target=2 board=4 ran=0 picture=0 results=13 areas=13 passed=FFFFFFFFFFFFFFFF8FFFF70000FF0700 failed=00000000000000000000080000000000
-[INFO] Ledger: suspect=4 undecided=0 untested=0 partly=5 good=106 seen=0 eye=0 unreached=38
+[INFO] Ledger: suspect=4 undecided=0 untested=0 partly=5 good=113 seen=0 eye=0 unreached=31
 [INFO] Ledger: swap Z19 with Z18 (4116)
 [ERR ] Ledger: suspect Z19 4116 explains "DRAM 4000 bit 3" alone=1
 [ERR ] Ledger: suspect Z33 2364_20L explains "DRAM 4000 bit 3" alone=1
 [ERR ] Ledger: suspect Z34 2332_20L_21L explains "DRAM 4000 bit 3" alone=1
 [ERR ] Ledger: suspect Z68 74LS367 explains "DRAM 4000 bit 3" alone=1
-[INFO] Ledger: next ROM Detection decides=5
+[INFO] Ledger: next ROM Detection decides=7
 [INFO] Ledger: then DRAM Tests
 [INFO] Ledger: PARTLY TESTED: Z3 Z21 Z67 Z73-74
-[INFO] Ledger: TESTED GOOD: J4 Z13-18 Z20 Z22 Z24-25 Z30-31 Z35-39 Z44-49 Z51-55 Z59-64
-[INFO] Ledger: TESTED GOOD: Z71-72 Z75-76 kb.SW1-65 kb.Z3-4
-[INFO] Ledger: OUT OF REACH: Q1-6 Y1 Z1-2 Z4-12 Z23 Z26-29 Z32 Z40-43 Z50 Z56-58 Z65-66
-[INFO] Ledger: OUT OF REACH: Z69-70 kb.Z1-2
+[INFO] Ledger: TESTED GOOD: J4 Z7 Z13-18 Z20 Z22 Z24-25 Z27-28 Z30-31 Z35-39 Z42-49 Z51-55
+[INFO] Ledger: TESTED GOOD: Z59-64 Z71-72 Z75-76 kb.SW1-65 kb.Z1-4
+[INFO] Ledger: OUT OF REACH: Q1-6 Y1 Z1-2 Z4-6 Z8-12 Z23 Z26 Z29 Z32 Z40-41 Z50 Z56-58
+[INFO] Ledger: OUT OF REACH: Z65-66 Z69-70
 [INFO] Ledger: END
 [INFO] Ledger: cleared
-[INFO] M1Shield: Opening screen 'Main Menu'
+[INFO] M1Shield: Opening screen 'Diagnosis'
 [INFO] Ledger: bus check, 68 probes, 0 failed
 [INFO] Ledger: BEGIN board=Rev G passed=95 failed=1 ran=no target=Model I
 [INFO] Ledger: evidence target=2 board=4 ran=0 picture=0 results=13 areas=03 passed=FFFFFFFFFFFFFFFF8FFFFB0000FF0700 failed=00000000000000000000040000000000
 [INFO] Ledger: evidence swap pending=1 from=26 with=25 areas=02 ran=FFFFFFFFFFFFFFFF8FFFFF0000FF0700 failed=00000000000000000000080000000000 cleared=-
-[INFO] Ledger: suspect=4 undecided=0 untested=0 partly=5 good=106 seen=0 eye=0 unreached=38
+[INFO] Ledger: suspect=4 undecided=0 untested=0 partly=5 good=113 seen=0 eye=0 unreached=31
 [ERR ] Ledger: swapped Z19 and Z18: went with the chip
 [ERR ] Ledger: suspect Z18 4116 explains "DRAM 4000 bit 2" alone=1
 [ERR ] Ledger: suspect Z33 2364_20L explains "DRAM 4000 bit 2" alone=1
 [ERR ] Ledger: suspect Z34 2332_20L_21L explains "DRAM 4000 bit 2" alone=1
 [ERR ] Ledger: suspect Z68 74LS367 explains "DRAM 4000 bit 2" alone=1
-[INFO] Ledger: next ROM Detection decides=5
+[INFO] Ledger: next ROM Detection decides=7
 [INFO] Ledger: then DRAM Tests
 [INFO] Ledger: PARTLY TESTED: Z3 Z21 Z67 Z73-74
-[INFO] Ledger: TESTED GOOD: J4 Z13-17 Z19-20 Z22 Z24-25 Z30-31 Z35-39 Z44-49 Z51-55 Z59-64
-[INFO] Ledger: TESTED GOOD: Z71-72 Z75-76 kb.SW1-65 kb.Z3-4
-[INFO] Ledger: OUT OF REACH: Q1-6 Y1 Z1-2 Z4-12 Z23 Z26-29 Z32 Z40-43 Z50 Z56-58 Z65-66
-[INFO] Ledger: OUT OF REACH: Z69-70 kb.Z1-2
+[INFO] Ledger: TESTED GOOD: J4 Z7 Z13-17 Z19-20 Z22 Z24-25 Z27-28 Z30-31 Z35-39 Z42-49
+[INFO] Ledger: TESTED GOOD: Z51-55 Z59-64 Z71-72 Z75-76 kb.SW1-65 kb.Z1-4
+[INFO] Ledger: OUT OF REACH: Q1-6 Y1 Z1-2 Z4-6 Z8-12 Z23 Z26 Z29 Z32 Z40-41 Z50 Z56-58
+[INFO] Ledger: OUT OF REACH: Z65-66 Z69-70
 [INFO] Ledger: END
 )";
 
@@ -121,7 +122,7 @@ void test_a_set_is_written_byte_by_byte_the_first_first() {
   set.add(Probes::COUNT - 1);
   char text[Ledger::SET_TEXT_SIZE];
   Ledger::setText(set, text);
-  TEST_ASSERT_EQUAL_STRING("80010000000000000000000000000002", text);
+  TEST_ASSERT_EQUAL_STRING("80010000000000000000000000000008", text);  // probe 123
 }
 
 // What a ledger is computed from comes back from the lines as it went in:

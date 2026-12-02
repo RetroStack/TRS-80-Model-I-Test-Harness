@@ -55,6 +55,7 @@ struct Clock {
   bool mirror;       // both, at 37F0
   bool keptAsked;    // false when the bit never came: nothing to keep
   bool kept;         // reads of 37E4, 37E8 and 37EC leave the bit set
+  bool decoded;      // so do reads that differ from 37E0 in one decoded line
   bool intFollows;   // INT* goes low when the clock asks
   bool intReleased;  // and is let go by the read that answers it
   uint16_t ticks;    // times INT* asked in one second
@@ -111,6 +112,25 @@ void checkClock(Io& io, Clock& clock) {
     clock.kept = (io.read(STATUS) & CLOCK_BIT) != 0;
   }
 
+  // The same with each line that is high in 37E0 - A5 to A10, A12 and A13,
+  // which its select decodes - low once: 37C0, 37A0, 3760, 36E0, 35E0,
+  // 33E0, 27E0, 17E0. Where one of them is not decoded, that read is a read
+  // of 37E0 and answers the clock. None of them is in 37E0-37FF: they are
+  // between the ROM and the keyboard, or in the ROM.
+  clock.decoded = false;
+  if (clock.keptAsked) {
+    io.read(STATUS);
+    io.pause(TICK_WAIT_MS);
+    for (uint8_t line = 0; line < 16; line++) {
+      const uint16_t bit = (uint16_t)(1U << line);
+      if ((STATUS & bit) != 0) {
+        io.read((uint16_t)(STATUS & ~bit));
+      }
+    }
+    io.pull(0x00);
+    clock.decoded = (io.read(STATUS) & CLOCK_BIT) != 0;
+  }
+
   // INT*: let go by a read of 37E0 - unless a tick fell just then, so once
   // more - and low again within 30 ms.
   io.read(STATUS);
@@ -158,7 +178,8 @@ inline Rate rateOf(uint16_t ticks) {
 
 inline bool passed(const Clock& clock) {
   return clock.clears && clock.sets && clock.mirror && clock.keptAsked && clock.kept &&
-         clock.intFollows && clock.intReleased && rateOf(clock.ticks) == Rate::RIGHT;
+         clock.decoded && clock.intFollows && clock.intReleased &&
+         rateOf(clock.ticks) == Rate::RIGHT;
 }
 
 inline void note(const Clock& clock, Probes::Findings& findings) {
@@ -167,6 +188,7 @@ inline void note(const Clock& clock, Probes::Findings& findings) {
   findings.note(Probes::id(Probes::EI_CHECK, Probes::EI_TIMER_MIRROR), clock.mirror);
   if (clock.keptAsked) {
     findings.note(Probes::id(Probes::EI_CHECK, Probes::EI_TIMER_KEPT), clock.kept);
+    findings.note(Probes::id(Probes::EI_CHECK, Probes::EI_TIMER_DECODED), clock.decoded);
   }
   findings.note(Probes::id(Probes::EI_CHECK, Probes::EI_INT_FOLLOWS), clock.intFollows);
   findings.note(Probes::id(Probes::EI_CHECK, Probes::EI_INT_RELEASED), clock.intReleased);

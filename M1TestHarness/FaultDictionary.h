@@ -6,15 +6,19 @@
 //
 // Nobody wrote it. scripts/diagnosis/gen_dictionary.py puts every fault the
 // board model can hold - each pin of each part held low, held high or open,
-// each part out of its socket, each strap and key the other way round, each
-// line of the connector shorted - onto a model generated from the board's
-// netlist, runs every probe, and keeps what failed. The tables are in
-// dictionaries/; docs/reference/parts-coverage.md is the same data to read.
+// each input shorted inside its chip, each part out of its socket, each
+// strap and key the other way round, each line of the connector shorted -
+// onto a model generated from the board's netlist, runs every probe, and
+// keeps what failed. The tables are in dictionaries/; docs/reference/
+// parts-coverage.md is the same data to read.
 //
 // Faults that fail the same probes cannot be told apart by any of them. They
 // are one class: a set of probes, and the parts that have a fault in it.
-// A fault that fails no probe is in no class: it is counted in its part's
-// `faults` and not in its `detected`.
+// A fault that fails no probe is in no class, and not in its part's
+// `detected`. With one exception, a class that fails nothing: the open
+// inputs of CMOS parts that a probe can see - the pin held low or held high
+// fails one. Floating, such an input may fail those probes or none. No probe
+// clears it, and it keeps its part from being tested good.
 //
 // No Arduino dependency: test/test_fault_dictionary reads the tables.
 
@@ -44,9 +48,9 @@ struct Part {
   uint8_t value;       // which of the dictionary's values: "4116"
   uint8_t board;       // Board
   uint8_t evidence;    // Evidence
-  uint8_t faults;      // the faults of this part the model can hold; 0 for
-                       // a part that is not in the model
-  uint8_t detected;    // of those, the ones some probe fails for
+  uint8_t detected;    // the faults of this part a probe can see: the ones in
+                       // the classes (how many it has in all, the host tests
+                       // read in the table's PART_FAULTS)
 };
 
 // A part's share of a class.

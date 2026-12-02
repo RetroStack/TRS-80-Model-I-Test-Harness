@@ -224,7 +224,8 @@ void HardwareDetectionConsole::_runQuickProbes() {
   Io io;
   Probes::Findings findings;
   findings.clear();
-  Probes::probeDecoding(io, findings);
+  Probes::probeDecoding(io, findings,
+                        familyOf(Globals.getBoardRevision()) == BoardFamily::JAPANESE);
   Probes::probeVideoRam(
       io, storesVideoBit6(Globals.getBoardRevision(), Globals.getHasLowerCaseMod()), findings);
   // A bank is 16K. A machine with less - 4K, of other chips, with fewer

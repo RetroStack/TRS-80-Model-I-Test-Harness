@@ -22,7 +22,7 @@ std::string failureOf(uint8_t probe) {
 }
 
 Part part(const char* ref, uint8_t board = FaultDictionary::MAIN_BOARD) {
-  Part made = {{0}, 0, board, 0, 1, 1};
+  Part made = {{0}, 0, board, 0, 1};
   strcpy(made.ref, ref);
   return made;
 }
@@ -69,14 +69,18 @@ void test_the_expansion_interface_probes_say_what_the_clock_did() {
       failureOf(Probes::id(Probes::EI_CHECK, Probes::EI_TIMER_MIRROR)).c_str());
   TEST_ASSERT_EQUAL_STRING("EI clock bit not kept",
                            failureOf(Probes::id(Probes::EI_CHECK, Probes::EI_TIMER_KEPT)).c_str());
+  TEST_ASSERT_EQUAL_STRING(
+      "EI decode incomplete",
+      failureOf(Probes::id(Probes::EI_CHECK, Probes::EI_TIMER_DECODED)).c_str());
   TEST_ASSERT_EQUAL_STRING("INT* not pulled low",
                            failureOf(Probes::id(Probes::EI_CHECK, Probes::EI_INT_FOLLOWS)).c_str());
   TEST_ASSERT_EQUAL_STRING(
       "INT* not let go", failureOf(Probes::id(Probes::EI_CHECK, Probes::EI_INT_RELEASED)).c_str());
   TEST_ASSERT_EQUAL_STRING("EI clock not 40 Hz",
                            failureOf(Probes::id(Probes::EI_CHECK, Probes::EI_TIMER_RATE)).c_str());
-  // The group before it keeps its own.
+  // The groups around it keep their own.
   TEST_ASSERT_EQUAL_STRING("3000-37DF answers", failureOf(Probes::id(Probes::GAP_3000)).c_str());
+  TEST_ASSERT_EQUAL_STRING("3400-37DF answers", failureOf(Probes::id(Probes::GAP_3400)).c_str());
 }
 
 void test_failures_are_said_as_what_is_wrong() {

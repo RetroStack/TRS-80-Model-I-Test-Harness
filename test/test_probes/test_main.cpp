@@ -95,9 +95,10 @@ void test_a_healthy_rev_g_fails_no_probe() {
   const Findings findings = BoardSim::runProbes(machine);
   const uint8_t none[] = {0xFF};
   assertFailedOnly(findings, none, "healthy");
-  // Everything ran but the two banks it does not have, and the checks of
-  // the Expansion Interface it does not have either.
-  TEST_ASSERT_EQUAL_UINT8(Probes::COUNT - 16 - Probes::EI_CHECK_COUNT, findings.ran.count());
+  // Everything ran but the two banks it does not have, the checks of the
+  // Expansion Interface it does not have either, and the gap of the
+  // Japanese boards.
+  TEST_ASSERT_EQUAL_UINT8(Probes::COUNT - 16 - Probes::EI_CHECK_COUNT - 1, findings.ran.count());
   TEST_ASSERT_EQUAL_UINT32(0, machine.board.contentions());
 }
 
@@ -108,7 +109,7 @@ void test_a_healthy_rev_g_with_expansion_interface_fails_no_probe() {
   const Findings findings = BoardSim::runProbes(machine, 3, true);
   const uint8_t none[] = {0xFF};
   assertFailedOnly(findings, none, "with Expansion Interface");
-  TEST_ASSERT_EQUAL_UINT8(Probes::COUNT, findings.ran.count());
+  TEST_ASSERT_EQUAL_UINT8(Probes::COUNT - 1, findings.ran.count());  // all but GAP_3400
   // The probes put a value on the data bus between cycles (pull): nothing
   // on either board drives it then.
   TEST_ASSERT_EQUAL_UINT32(0, machine.board.contentions());
@@ -280,6 +281,51 @@ void test_with_the_decoder_dead_the_gap_is_not_asked_about() {
   TEST_ASSERT_TRUE(findings.failed.has(Probes::id(Probes::KEYBOARD_REST, 0)));
 }
 
+namespace {
+
+// A bus on which the ROM drives 0000-2FFF, something drives [first, end),
+// and nothing else answers.
+struct GapBus {
+  GapBus(uint16_t from, uint16_t to) : first(from), end(to), pulled(0) {}
+  uint8_t read(uint16_t address) {
+    return address < 0x3000 || (address >= first && address < end) ? 0x5A : pulled;
+  }
+  void pull(uint8_t value) {
+    pulled = value;
+  }
+  uint16_t first;
+  uint16_t end;
+  uint8_t pulled;
+};
+
+Findings decodingOf(GapBus bus, bool socketDAt3000) {
+  Findings findings;
+  findings.clear();
+  Probes::probeDecoding(bus, findings, socketDAt3000);
+  return findings;
+}
+
+}  // namespace
+
+// A Japanese board has ROM socket D at 3000-33FF: the gap asked there is
+// 3400-37DF, as a probe of its own. A ROM in socket D is no fault of it;
+// something answering above it is.
+void test_on_a_japanese_board_the_gap_asked_is_3400_to_37df() {
+  const uint8_t gap3000 = Probes::id(Probes::GAP_3000);
+  const uint8_t gap3400 = Probes::id(Probes::GAP_3400);
+  const Findings socketD = decodingOf(GapBus(0x3000, 0x3400), true);
+  TEST_ASSERT_TRUE(socketD.ran.has(gap3400));
+  TEST_ASSERT_FALSE(socketD.failed.has(gap3400));
+  TEST_ASSERT_FALSE(socketD.ran.has(gap3000));
+  TEST_ASSERT_TRUE(decodingOf(GapBus(0x3400, 0x3800), true).failed.has(gap3400));
+  // A US board asks 3000 to 37DF, as before: socket D there is a fault.
+  const Findings us = decodingOf(GapBus(0x3000, 0x3400), false);
+  TEST_ASSERT_TRUE(us.failed.has(gap3000));
+  TEST_ASSERT_FALSE(us.ran.has(gap3400));
+  TEST_ASSERT_TRUE(decodingOf(GapBus(0, 0), false).ran.has(gap3000));
+  TEST_ASSERT_FALSE(decodingOf(GapBus(0, 0), false).failed.has(gap3000));
+}
+
 void test_a_chip_of_the_expansion_interface_fails_its_bank_and_bit() {
   BoardSim::ModelIMachine machine(BoardSim::Revision::G, true, true);
   answerInterrupts(machine);
@@ -309,6 +355,7 @@ int main(int, char**) {
   RUN_TEST(test_the_gate_that_makes_video_bit_6_fails_that_probe_alone);
   RUN_TEST(test_a_rom_out_of_its_socket_fails_its_areas_and_is_still_driven);
   RUN_TEST(test_with_the_decoder_dead_the_gap_is_not_asked_about);
+  RUN_TEST(test_on_a_japanese_board_the_gap_asked_is_3400_to_37df);
   RUN_TEST(test_a_chip_of_the_expansion_interface_fails_its_bank_and_bit);
   return UNITY_END();
 }

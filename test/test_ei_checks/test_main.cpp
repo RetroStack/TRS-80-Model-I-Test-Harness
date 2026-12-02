@@ -213,6 +213,7 @@ void test_a_healthy_interface_passes_every_check_of_the_clock() {
   TEST_ASSERT_TRUE(clock.mirror);
   TEST_ASSERT_TRUE(clock.keptAsked);
   TEST_ASSERT_TRUE(clock.kept);
+  TEST_ASSERT_TRUE(clock.decoded);
   TEST_ASSERT_TRUE(clock.intFollows);
   TEST_ASSERT_TRUE(clock.intReleased);
   // 4 MHz through /2, /5, /100, /100: 40 Hz, from the netlist's own chips.
@@ -381,6 +382,22 @@ void test_a_register_next_door_that_answers_the_clock_is_found() {
   TEST_ASSERT_FALSE(clock.kept);
 }
 
+// Z43, a 74LS30, is the NAND of A5-A10, A12 and A13 that selects 37E0-37FF.
+// With one of its inputs held high, that line is not decoded: the read that
+// has it low is a read of 37E0, and answers the clock. The reads next door
+// differ in A2 and A3 only, and keep it.
+void test_a_select_input_that_does_not_decode_its_line_is_found() {
+  static const uint8_t INPUTS[] = {1, 2, 3, 4, 5, 6, 11, 12};
+  for (uint8_t i = 0; i < sizeof(INPUTS); i++) {
+    EiMachine machine;
+    machine.board.faultPin(machine.part("Z43"), INPUTS[i], BoardSim::PinFault::STUCK_HIGH);
+    const Clock clock = clockOf(machine);
+    TEST_ASSERT_TRUE_MESSAGE(clock.clears && clock.sets && clock.kept, "the clock itself");
+    TEST_ASSERT_FALSE_MESSAGE(clock.decoded, "a line not decoded");
+    TEST_ASSERT_FALSE(EiChecks::passed(clock));
+  }
+}
+
 void test_a_divider_out_of_its_socket_is_no_clock_at_all() {
   EiMachine machine;
   machine.board.removePart(machine.part("Z24"));  // the last /100
@@ -434,7 +451,7 @@ void test_a_bank_with_no_chips_is_not_judged() {
 }
 
 void test_the_findings_are_the_probes_of_the_ledger() {
-  Clock clock = {true, true, true, true, true, true, true, 40};
+  Clock clock = {true, true, true, true, true, true, true, true, 40};
   Probes::Findings findings;
   findings.clear();
   EiChecks::note(clock, findings);
@@ -447,12 +464,14 @@ void test_the_findings_are_the_probes_of_the_ledger() {
   clock.sets = false;
   clock.keptAsked = false;
   clock.kept = false;
+  clock.decoded = false;
   clock.ticks = 400;
   findings.clear();
   EiChecks::note(clock, findings);
   TEST_ASSERT_TRUE(findings.failed.has(ei(Probes::EI_TIMER_SETS)));
   TEST_ASSERT_TRUE(findings.failed.has(ei(Probes::EI_TIMER_RATE)));
   TEST_ASSERT_FALSE(findings.ran.has(ei(Probes::EI_TIMER_KEPT)));
+  TEST_ASSERT_FALSE(findings.ran.has(ei(Probes::EI_TIMER_DECODED)));
   TEST_ASSERT_FALSE(findings.failed.has(ei(Probes::EI_TIMER_CLEARS)));
 }
 
@@ -472,6 +491,7 @@ int main(int, char**) {
   RUN_TEST(test_a_dead_interrupt_driver_shows_on_int_and_not_in_the_bit);
   RUN_TEST(test_int_held_low_is_a_fault_of_the_line_and_not_of_the_bit);
   RUN_TEST(test_a_register_next_door_that_answers_the_clock_is_found);
+  RUN_TEST(test_a_select_input_that_does_not_decode_its_line_is_found);
   RUN_TEST(test_a_divider_out_of_its_socket_is_no_clock_at_all);
   RUN_TEST(test_a_ram_chip_out_of_its_socket_fails_its_bit_of_its_bank);
   RUN_TEST(test_a_bank_with_no_chips_is_not_judged);

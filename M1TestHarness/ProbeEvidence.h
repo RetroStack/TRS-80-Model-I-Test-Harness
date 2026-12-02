@@ -194,7 +194,8 @@ inline void forget(Probes::Findings& findings, uint8_t probe) {
 // facts of every board. What a test found is handed to the ledger without
 // them where they do not hold:
 //  - Nothing answers at 3000-37DF (GAP_3000). On a Japanese board ROM
-//    socket D is at 3000.
+//    socket D is at 3000; the quick probes ask GAP_3400 there instead
+//    (Probes::probeDecoding), and GAP_3000 is never kept.
 //  - Bit 6 of video RAM is made by a gate from bits 5 and 7, and the tables
 //    are computed so. With the lower-case modification it is a chip that no
 //    table has, and a bad one would put the gate under suspicion. (A

@@ -314,16 +314,16 @@ a table for one set of boards judges another set wrongly.
 | State | What it means |
 | --- | --- |
 | Suspect | A fault of this part explains something that failed, and nothing that passed rules it out |
-| Undecided | It failed together with a suspect and cannot be judged until that is mended. A data line held low makes every chip on that line fail; the ledger suspects what can hold the line, not the chips |
-| Not tested, partly tested | Faults of it that a test would see have not been asked about yet |
+| Undecided | It failed together with a suspect and cannot be judged until that is mended. A data line held low makes every chip on that line fail: the ledger suspects what can hold the line - a driver, the connector, a chip whose input on the line is shorted inside it - and leaves the chips that only failed with it undecided |
+| Not tested, partly tested | Faults of it that a test would see have not been asked about yet. A CMOS chip - 74C00, 74C04, 4049, 4518 - is never more than partly tested where a test reaches its inputs: an open input of it floats and may read right, so no test rules that out |
 | Tested good | Every fault of it that a test would see is ruled out |
 | Seen working | Out of the tests' reach, and the machine ran its ROM, which it cannot do without them: the Z80, its crystal and clock divider, the gates around it. Not tested - seen |
 | By eye | Out of the tests' reach, and you found the picture right on Video > Test Screens: the video counters and sync, the character generator, the shift registers, the mixer. Your judgement, not a test |
 | Out of reach | Nothing the harness does passes through it, and nothing else has been seen of it: the power supply, the cassette input, and the two groups above until there is something to go by |
 
 How it decides is not a judgement. A model of the board, made from its schematic, was given
-every fault it can hold - each pin of each chip held low, held high or open, each chip
-missing - and every test was run against each. A test that passes clears a part of exactly
+every fault it can hold - each pin of each chip held low, held high or open, each input
+shorted inside its chip, each chip missing - and every test was run against each. A test that passes clears a part of exactly
 the faults that would have made it fail, and of no other;
 [reference/parts-coverage.md](reference/parts-coverage.md) lists them part by part.
 
@@ -620,6 +620,7 @@ proves nothing on a bus where the harness's own pull-ups decide what an undriven
 | Clock bit clears on a read, and is set within 30 ms | The interface's clock sets bit 7 of `37E0` every 25 ms; reading `37E0` clears it |
 | The same at 37F0 | The register repeats there |
 | Kept by 37E4, 37E8, 37EC | Reading the registers next to it must not clear it |
+| Kept by 37C0 to 17E0 | Nor must reading eight addresses that differ from `37E0` in one line its select decodes (A5-A10, A12, A13): where one is not decoded, that read is a read of `37E0` |
 | INT* low when it asks, let go by the read | The clock's request on the interrupt line |
 | Asks *n* times a second | Counted for one second on `INT*`. 40 is right; 38 to 42 pass. "never": the clock does not run, or nothing drives the line. "INT* is held": something holds it low. Any other figure is a clock at another rate - a crystal that is not 4 MHz, a counter of another type. No stuck or open pin does that, and Diagnosis will name no part for it |
 | RAM 8000, RAM C000 | PASS; FAIL with the chips of the bits that are wrong; or "nothing answers". No memory in a bank is not a fault: an interface has 32K, 16K or none. On an interface known to have the memory, "nothing answers" can also mean writes that do not reach the chips, which nothing here checks yet |

@@ -21,10 +21,12 @@
 //   faults <machine> probes    the probe groups in their order, by the name of
 //                              their enumerator: <name> <size>
 //
-// The faults:
+// The faults: those of boardsim/FaultList.h -
 //   every pin of every simulated part: held low, held high, and - for a pin
-//     the part drives - open. (An input that is open reads high, like one
-//     that is held high: that is one fault, not two.)
+//     the part drives - open. (An input of TTL that is open reads high, like
+//     one that is held high: that is one fault, not two.)
+//   every input shorted inside its chip, which holds its whole line; every
+//     input of a CMOS part open, which floats
 //   every simulated part out of its socket
 //   every pair of a strapping block and every key, the other way round from
 //     how the board is built: a strap missing or wrong, a key that sticks
@@ -84,6 +86,8 @@ const char* groupName(Probes::Group group) {
       return "GAP_3000";
     case Probes::EI_CHECK:
       return "EI_CHECK";
+    case Probes::GAP_3400:
+      return "GAP_3400";
     case Probes::GROUP_COUNT:
       break;
   }

@@ -4,8 +4,16 @@
 // Every fault a machine of the board model can hold, in a fixed order:
 //
 //   every pin of every simulated part: held low, held high and - for a pin
-//     the part drives - open. (An input that is open reads high, like one
-//     that is held high: that is one fault, not two.)
+//     the part drives - open. (An input of TTL that is open reads high, like
+//     one that is held high: that is one fault, not two.) For a pin the part
+//     only reads, "held" is what its own gate sees.
+//   every input of every simulated part shorted inside its chip, to ground
+//     and to +5 V: the whole line is held then, for every part on it. Not
+//     for an input on a rail, where that is a short of the supply.
+//   every input of a CMOS part open: it floats, and may read either level.
+//     The model cannot say which, and changes nothing for it; it is listed
+//     so that no probe clears the part of it (scripts/diagnosis/
+//     gen_dictionary.py).
 //   every simulated part out of its socket
 //   every pair of a strapping block and every key, the other way round from
 //     how the board is built: a strap missing or wrong, a key that sticks
@@ -23,6 +31,7 @@
 
 #include <stdint.h>
 #include <stdio.h>
+#include <string.h>
 
 #include <vector>
 
@@ -35,6 +44,9 @@ enum class FaultKind {
   PIN_LOW,
   PIN_HIGH,
   PIN_OPEN,
+  INPUT_HOLDS_LOW,
+  INPUT_HOLDS_HIGH,
+  INPUT_FLOATS,
   REMOVED,
   LINK,
   CONNECTOR_LOW,
@@ -89,6 +101,14 @@ inline const char* connectorSignal(uint8_t pin) {
   return names[pin];
 }
 
+// Whether a part is CMOS, by its type: 74C00, 4049B, 4518. An open input of
+// TTL reads high; one of CMOS floats.
+inline bool isCmos(const char* value) {
+  const bool series4000 = value[0] == '4' && (value[1] == '0' || value[1] == '5') &&
+                          value[2] >= '0' && value[2] <= '9' && value[3] >= '0' && value[3] <= '9';
+  return strncmp(value, "74C", 3) == 0 || series4000;
+}
+
 template <typename Machine>
 std::vector<Fault> allFaults(Machine& machine) {
   std::vector<Fault> faults;
@@ -99,6 +119,7 @@ std::vector<Fault> allFaults(Machine& machine) {
     if (!board.partDef(part).simulated) {
       continue;
     }
+    const bool cmos = isCmos(board.partDef(part).value);
     const std::vector<BoardSim::Board::PartPin> pins = board.pinsOf(part);
     for (size_t i = 0; i < pins.size(); i++) {
       const Fault low = {FaultKind::PIN_LOW, part, pins[i].number, false};
@@ -108,6 +129,17 @@ std::vector<Fault> allFaults(Machine& machine) {
       if (pins[i].output) {
         const Fault open = {FaultKind::PIN_OPEN, part, pins[i].number, false};
         faults.push_back(open);
+        continue;
+      }
+      if ((board.netFlags(pins[i].net) & (NET_LOW | NET_HIGH)) == 0) {
+        const Fault holdsLow = {FaultKind::INPUT_HOLDS_LOW, part, pins[i].number, false};
+        const Fault holdsHigh = {FaultKind::INPUT_HOLDS_HIGH, part, pins[i].number, false};
+        faults.push_back(holdsLow);
+        faults.push_back(holdsHigh);
+      }
+      if (cmos) {
+        const Fault floats = {FaultKind::INPUT_FLOATS, part, pins[i].number, false};
+        faults.push_back(floats);
       }
     }
     if (!pins.empty()) {
@@ -152,6 +184,13 @@ void apply(Machine& machine, const Fault& fault) {
     case FaultKind::PIN_OPEN:
       board.faultPin(fault.part, fault.which, PinFault::OPEN);
       break;
+    case FaultKind::INPUT_HOLDS_LOW:
+    case FaultKind::INPUT_HOLDS_HIGH:
+      board.stickNet(board.pinNet(fault.part, fault.which),
+                     fault.kind == FaultKind::INPUT_HOLDS_LOW ? BoardSim::L0 : BoardSim::L1);
+      break;
+    case FaultKind::INPUT_FLOATS:
+      break;  // what it reads, the model cannot say
     case FaultKind::REMOVED:
       board.removePart(fault.part);
       break;
@@ -209,6 +248,15 @@ void describe(const Machine& machine, const Fault& fault, FaultText& text) {
       break;
     case FaultKind::PIN_OPEN:
       snprintf(text.what, sizeof(text.what), "pin %u open", fault.which);
+      break;
+    case FaultKind::INPUT_HOLDS_LOW:
+      snprintf(text.what, sizeof(text.what), "pin %u holds its line low", fault.which);
+      break;
+    case FaultKind::INPUT_HOLDS_HIGH:
+      snprintf(text.what, sizeof(text.what), "pin %u holds its line high", fault.which);
+      break;
+    case FaultKind::INPUT_FLOATS:
+      snprintf(text.what, sizeof(text.what), "pin %u floats", fault.which);
       break;
     case FaultKind::REMOVED:
       snprintf(text.what, sizeof(text.what), "removed");

@@ -48,11 +48,11 @@ enum { U1, U2, U3, U4, U5, SMALL_PARTS };
 const char NO_VALUE[] = "";
 const char* const SMALL_VALUES[] = {NO_VALUE};
 const Part SMALL_PART_TABLE[SMALL_PARTS] = {
-    {"U1", 0, FaultDictionary::MAIN_BOARD, FaultDictionary::NOT_REACHED, 4, 3},
-    {"U2", 0, FaultDictionary::MAIN_BOARD, FaultDictionary::NOT_REACHED, 4, 4},
-    {"U3", 0, FaultDictionary::MAIN_BOARD, FaultDictionary::SEEN_WORKING, 0, 0},
-    {"U4", 0, FaultDictionary::MAIN_BOARD, FaultDictionary::BY_EYE, 2, 0},
-    {"U5", 0, FaultDictionary::MAIN_BOARD, FaultDictionary::SEEN_WORKING, 3, 1},
+    {"U1", 0, FaultDictionary::MAIN_BOARD, FaultDictionary::NOT_REACHED, 3},
+    {"U2", 0, FaultDictionary::MAIN_BOARD, FaultDictionary::NOT_REACHED, 4},
+    {"U3", 0, FaultDictionary::MAIN_BOARD, FaultDictionary::SEEN_WORKING, 0},
+    {"U4", 0, FaultDictionary::MAIN_BOARD, FaultDictionary::BY_EYE, 0},
+    {"U5", 0, FaultDictionary::MAIN_BOARD, FaultDictionary::SEEN_WORKING, 1},
 };
 uint8_t smallProbes[3 * Probes::Set::BYTES];
 const uint16_t SMALL_FIRST[4] = {0, 1, 3, 5};
@@ -423,7 +423,7 @@ void test_faults_only_the_interface_check_sees_make_it_the_next_test() {
   // 3 of the interface's first bank. The bus check has run and found
   // nothing; it could not have.
   const Part parts[1] = {
-      {"Z24", 0, FaultDictionary::EXPANSION_INTERFACE, FaultDictionary::NOT_REACHED, 5, 5}};
+      {"Z24", 0, FaultDictionary::EXPANSION_INTERFACE, FaultDictionary::NOT_REACHED, 5}};
   const uint8_t fails[2] = {Probes::id(Probes::EI_CHECK, Probes::EI_TIMER_SETS),
                             Probes::id(Probes::DRAM_BIT, 8 + 3)};
   uint8_t probes[2 * Probes::Set::BYTES];
@@ -506,9 +506,12 @@ void test_a_healthy_rev_g_clears_every_fault_a_probe_sees() {
   TEST_ASSERT_EQUAL_UINT8(0, counts[(uint8_t)PartState::SUSPECT]);
   TEST_ASSERT_EQUAL_UINT8(0, counts[(uint8_t)PartState::NOT_TESTED]);
   TEST_ASSERT_EQUAL_UINT8(0, counts[(uint8_t)PartState::PARTLY_TESTED]);
-  TEST_ASSERT_EQUAL_UINT8(115, counts[(uint8_t)PartState::TESTED_GOOD]);
+  // 122: seven parts more than before inputs could hold their line (Z1, Z2,
+  // Z7, Z27, Z28, Z42, Z43): an input of each, shorted inside, holds a line a
+  // probe reads.
+  TEST_ASSERT_EQUAL_UINT8(122, counts[(uint8_t)PartState::TESTED_GOOD]);
   // The Z80, the video chain, the power supply: nothing was asked of them.
-  TEST_ASSERT_EQUAL_UINT8(REV_G.partCount - 115, counts[(uint8_t)PartState::NOT_REACHED]);
+  TEST_ASSERT_EQUAL_UINT8(REV_G.partCount - 122, counts[(uint8_t)PartState::NOT_REACHED]);
 
   uint16_t decides = 0;
   TEST_ASSERT_EQUAL((int)Test::NONE, (int)Diagnosis::nextTest(REV_G, diagnosed.evidence,
@@ -543,11 +546,13 @@ void test_a_data_line_held_low_leaves_the_parts_on_it_and_clears_the_memories() 
   TEST_ASSERT_EQUAL((int)PartState::SUSPECT, (int)stateIn(diagnosed, "J4"));
   TEST_ASSERT_EQUAL((int)PartState::SUSPECT, (int)stateIn(diagnosed, "Z75"));
   TEST_ASSERT_EQUAL((int)PartState::SUSPECT, (int)stateIn(diagnosed, "Z67"));
-  // The chips behind the line - bit 7 of the DRAM, of the video RAM, the
-  // ROMs - failed with it. Nothing says they are bad and nothing can say
-  // they are good: undecided, and not on the list of suspects.
-  TEST_ASSERT_EQUAL((int)PartState::UNDECIDED, (int)stateIn(diagnosed, "Z13"));
-  TEST_ASSERT_EQUAL((int)PartState::UNDECIDED, (int)stateIn(diagnosed, "Z63"));
+  // So are the chips with an input on the line: bit 7 of the DRAM and of the
+  // video RAM. One of them, shorted inside, holds the line as the connector
+  // does, and no probe tells which.
+  TEST_ASSERT_EQUAL((int)PartState::SUSPECT, (int)stateIn(diagnosed, "Z13"));
+  TEST_ASSERT_EQUAL((int)PartState::SUSPECT, (int)stateIn(diagnosed, "Z63"));
+  // The ROM only drives the line, and failed with it. Nothing says it is bad
+  // and nothing can say it is good: undecided, and not on the list.
   TEST_ASSERT_EQUAL((int)PartState::UNDECIDED, (int)stateIn(diagnosed, "Z33"));
   // Bit 3 was not touched by any of it.
   TEST_ASSERT_EQUAL((int)PartState::TESTED_GOOD, (int)stateIn(diagnosed, "Z19"));
@@ -556,7 +561,8 @@ void test_a_data_line_held_low_leaves_the_parts_on_it_and_clears_the_memories() 
     suspects = (uint8_t)(suspects +
                          (Diagnosis::tallyOf(REV_G, diagnosed.verdicts, i).suspect != 0 ? 1 : 0));
   }
-  TEST_ASSERT_EQUAL_UINT8(6, suspects);  // J4, Z44, Z60, Z67, Z75 and the keyboard's Z4
+  // J4, Z13, Z44, Z60, Z63, Z67, Z75, Z76 and the keyboard's Z4
+  TEST_ASSERT_EQUAL_UINT8(9, suspects);
 
   Probes::Set left = diagnosed.evidence.failed;
   Diagnosis::removeExplained(REV_G, diagnosed.verdicts, left);
@@ -620,7 +626,9 @@ void test_a_sample_of_all_faults_leads_back_to_the_part() {
     TEST_ASSERT_TRUE_MESSAGE(outcome.right(), message);
     if (outcome.seen) {
       seen++;
-      TEST_ASSERT_TRUE_MESSAGE(outcome.suspects >= 1 && outcome.suspects <= 13, message);
+      // At most the widest class of parts-coverage.md: a line held, and every
+      // chip with an input on it.
+      TEST_ASSERT_TRUE_MESSAGE(outcome.suspects >= 1 && outcome.suspects <= 16, message);
     } else {
       TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, outcome.suspects, message);
     }
@@ -647,7 +655,10 @@ void test_a_sample_of_the_interface_faults_leads_back_to_the_part() {
     TEST_ASSERT_TRUE_MESSAGE(outcome.right(), message);
     if (outcome.seen) {
       seen++;
-      TEST_ASSERT_TRUE_MESSAGE(outcome.suspects >= 1 && outcome.suspects <= 14, message);
+      // At most the widest class of parts-coverage.md: every bit of both
+      // banks wrong - a line all sixteen RAM chips share, held, and each
+      // chip's input on it with the drivers of the line.
+      TEST_ASSERT_TRUE_MESSAGE(outcome.suspects >= 1 && outcome.suspects <= 34, message);
     } else {
       TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, outcome.suspects, message);
     }

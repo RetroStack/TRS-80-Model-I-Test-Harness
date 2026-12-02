@@ -12,6 +12,7 @@
 
 #include "DiagnosisKit.h"
 #include "FaultDictionary.h"
+#include "boardsim/FaultList.h"
 
 using FaultDictionary::Dictionary;
 using FaultDictionary::Member;
@@ -67,11 +68,22 @@ uint8_t shareOf(const Dictionary& dictionary, int fault, int part) {
 // ---------------------------------------------------------------------------
 
 void every_class_fails_something_and_no_two_fail_the_same(const Dictionary& table) {
-  TEST_ASSERT_GREATER_THAN_UINT16(100, table.classCount);  // 236, 131 and 311
+  TEST_ASSERT_GREATER_THAN_UINT16(100, table.classCount);  // 237, 135 and 318
   for (uint16_t a = 0; a < table.classCount; a++) {
     Probes::Set first;
     FaultDictionary::probesOf(table, a, first);
-    TEST_ASSERT_FALSE(first.empty());
+    if (first.empty()) {
+      // Only the first, and only open inputs of CMOS parts (FaultDictionary.h).
+      TEST_ASSERT_EQUAL_UINT16(0, a);
+      for (uint16_t m = FaultDictionary::firstMemberOf(table, a);
+           m < FaultDictionary::firstMemberOf(table, (uint16_t)(a + 1)); m++) {
+        Part part;
+        FaultDictionary::partAt(table, FaultDictionary::memberAt(table, m).part, part);
+        char value[16];
+        FaultDictionary::valueOf(table, part, value, sizeof(value));
+        TEST_ASSERT_TRUE_MESSAGE(BoardSim::isCmos(value), part.ref);
+      }
+    }
     for (uint8_t probe = Probes::COUNT; probe < Probes::Set::BYTES * 8; probe++) {
       TEST_ASSERT_FALSE(first.has(probe));  // no probe that does not exist
     }
@@ -110,7 +122,8 @@ void every_class_has_members_and_they_are_parts(const Dictionary& table) {
   }
 }
 
-void a_parts_detected_faults_are_the_ones_in_the_classes(const Dictionary& table) {
+void a_parts_detected_faults_are_the_ones_in_the_classes(const Dictionary& table,
+                                                         const uint8_t* faults) {
   uint16_t inClasses[256] = {0};
   const uint16_t members = FaultDictionary::firstMemberOf(table, table.classCount);
   for (uint16_t m = 0; m < members; m++) {
@@ -120,7 +133,7 @@ void a_parts_detected_faults_are_the_ones_in_the_classes(const Dictionary& table
   for (uint8_t i = 0; i < table.partCount; i++) {
     Part part;
     FaultDictionary::partAt(table, i, part);
-    TEST_ASSERT_TRUE_MESSAGE(part.detected <= part.faults, part.ref);
+    TEST_ASSERT_TRUE_MESSAGE(part.detected <= faults[i], part.ref);
     TEST_ASSERT_EQUAL_UINT16_MESSAGE(part.detected, inClasses[i], part.ref);
     TEST_ASSERT_TRUE(part.board < FaultDictionary::BOARD_COUNT);
     TEST_ASSERT_TRUE(part.ref[0] != '\0' && strlen(part.ref) < FaultDictionary::REF_SIZE);
@@ -146,9 +159,9 @@ void test_every_class_has_members_and_they_are_parts() {
 }
 
 void test_a_parts_detected_faults_are_the_ones_in_the_classes() {
-  a_parts_detected_faults_are_the_ones_in_the_classes(REV_G);
-  a_parts_detected_faults_are_the_ones_in_the_classes(EI);
-  a_parts_detected_faults_are_the_ones_in_the_classes(PAIR);
+  a_parts_detected_faults_are_the_ones_in_the_classes(REV_G, DictionaryRevG::PART_FAULTS);
+  a_parts_detected_faults_are_the_ones_in_the_classes(EI, DictionaryEi::PART_FAULTS);
+  a_parts_detected_faults_are_the_ones_in_the_classes(PAIR, DictionaryRevGEi::PART_FAULTS);
 }
 
 // ---------------------------------------------------------------------------
@@ -163,7 +176,7 @@ void test_a_part_and_its_value_are_found() {
   char value[16];
   FaultDictionary::valueOf(REV_G, part, value, sizeof(value));
   TEST_ASSERT_EQUAL_STRING("4116", value);
-  TEST_ASSERT_EQUAL_UINT8(part.faults, part.detected);  // a DRAM hides nothing
+  TEST_ASSERT_EQUAL_UINT8(DictionaryRevG::PART_FAULTS[z19], part.detected);  // a DRAM hides nothing
 
   // The keyboard has a Z3 of its own, a buffer; the main board's is straps.
   const int keyboardZ3 = partNamed(REV_G, "Z3", FaultDictionary::KEYBOARD);
@@ -186,7 +199,7 @@ void test_one_dram_bit_wrong_and_nothing_else_is_that_bits_chip() {
   }
 }
 
-void test_every_bit_of_the_dram_wrong_is_what_the_chips_share_not_a_chip() {
+void test_every_bit_of_the_dram_wrong_is_what_the_chips_share_and_every_chip_alike() {
   uint8_t probes[9];
   for (uint8_t bit = 0; bit < 8; bit++) {
     probes[bit] = Probes::id(Probes::DRAM_BIT, bit);
@@ -196,7 +209,16 @@ void test_every_bit_of_the_dram_wrong_is_what_the_chips_share_not_a_chip() {
   TEST_ASSERT_TRUE(fault >= 0);
   TEST_ASSERT_TRUE(shareOf(REV_G, fault, partNamed(REV_G, "Z35", 0)) > 0);  // address multiplexer
   TEST_ASSERT_TRUE(shareOf(REV_G, fault, partNamed(REV_G, "Z51", 0)) > 0);
-  TEST_ASSERT_EQUAL_UINT8(0, shareOf(REV_G, fault, partNamed(REV_G, "Z19", 0)));
+  // And each of the eight chips alike: an address or strobe input of any of
+  // them, shorted inside, holds the line all eight share. No probe can say
+  // which chip, so no chip is more suspect than another.
+  static const char* const chips[] = {"Z13", "Z14", "Z15", "Z16", "Z17", "Z18", "Z19", "Z20"};
+  const uint8_t share = shareOf(REV_G, fault, partNamed(REV_G, "Z19", 0));
+  TEST_ASSERT_TRUE(share > 0);
+  for (uint8_t i = 0; i < 8; i++) {
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE(share, shareOf(REV_G, fault, partNamed(REV_G, chips[i], 0)),
+                                    chips[i]);
+  }
 }
 
 void test_a_key_that_sticks_is_in_its_columns_class_with_the_buffer() {
@@ -211,15 +233,18 @@ void test_a_key_that_sticks_is_in_its_columns_class_with_the_buffer() {
 
 void test_what_no_probe_reaches_is_listed_with_what_else_can_show_it() {
   Part part;
-  FaultDictionary::partAt(REV_G, (uint8_t)partNamed(REV_G, "Z40", 0), part);  // the Z80
-  TEST_ASSERT_EQUAL_UINT8(0, part.faults);
+  const uint8_t z80 = (uint8_t)partNamed(REV_G, "Z40", 0);
+  FaultDictionary::partAt(REV_G, z80, part);
+  TEST_ASSERT_EQUAL_UINT8(0, DictionaryRevG::PART_FAULTS[z80]);
   TEST_ASSERT_EQUAL_UINT8(FaultDictionary::SEEN_WORKING, part.evidence);
-  FaultDictionary::partAt(REV_G, (uint8_t)partNamed(REV_G, "Z29", 0), part);  // character generator
-  TEST_ASSERT_EQUAL_UINT8(0, part.faults);
+  const uint8_t characters = (uint8_t)partNamed(REV_G, "Z29", 0);  // character generator
+  FaultDictionary::partAt(REV_G, characters, part);
+  TEST_ASSERT_EQUAL_UINT8(0, DictionaryRevG::PART_FAULTS[characters]);
   TEST_ASSERT_EQUAL_UINT8(FaultDictionary::BY_EYE, part.evidence);
   // In the model, and still out of reach: the video timing.
-  FaultDictionary::partAt(REV_G, (uint8_t)partNamed(REV_G, "Z66", 0), part);
-  TEST_ASSERT_TRUE(part.faults > 0);
+  const uint8_t timing = (uint8_t)partNamed(REV_G, "Z66", 0);
+  FaultDictionary::partAt(REV_G, timing, part);
+  TEST_ASSERT_TRUE(DictionaryRevG::PART_FAULTS[timing] > 0);
   TEST_ASSERT_EQUAL_UINT8(0, part.detected);
   TEST_ASSERT_EQUAL_UINT8(FaultDictionary::BY_EYE, part.evidence);
   // A DRAM is reached entirely: nothing else is needed for it.
@@ -270,14 +295,15 @@ void test_every_part_of_the_interface_table_is_on_the_interface() {
 
 void test_a_clock_that_does_not_run_is_the_oscillator_the_dividers_or_the_latch() {
   // The bit never comes, here or at 37F0, INT* never asks, the count is 0.
-  // No probe can say where in the chain it stops.
+  // No probe can say where in the chain it stops - nor whether a chip with
+  // an input on one of its lines holds that line (Z25, Z34, Z49).
   const uint8_t dead[] = {eiProbe(Probes::EI_TIMER_SETS), eiProbe(Probes::EI_TIMER_MIRROR),
                           eiProbe(Probes::EI_INT_FOLLOWS), eiProbe(Probes::EI_TIMER_RATE), 0xFF};
   const int fault = classFailing(EI, dead);
   TEST_ASSERT_TRUE(fault >= 0);
   char members[64];
   membersOf(EI, fault, members, sizeof(members));
-  TEST_ASSERT_EQUAL_STRING("Z19 Z22 Z23 Z24 Z26", members);
+  TEST_ASSERT_EQUAL_STRING("Z19 Z22 Z23 Z24 Z25 Z26 Z34 Z49", members);
 }
 
 void test_a_clock_bit_that_never_reads_is_the_status_buffer_alone() {
@@ -373,7 +399,7 @@ int main(int, char**) {
   RUN_TEST(test_a_parts_detected_faults_are_the_ones_in_the_classes);
   RUN_TEST(test_a_part_and_its_value_are_found);
   RUN_TEST(test_one_dram_bit_wrong_and_nothing_else_is_that_bits_chip);
-  RUN_TEST(test_every_bit_of_the_dram_wrong_is_what_the_chips_share_not_a_chip);
+  RUN_TEST(test_every_bit_of_the_dram_wrong_is_what_the_chips_share_and_every_chip_alike);
   RUN_TEST(test_a_key_that_sticks_is_in_its_columns_class_with_the_buffer);
   RUN_TEST(test_what_no_probe_reaches_is_listed_with_what_else_can_show_it);
   RUN_TEST(test_every_part_of_the_interface_table_is_on_the_interface);

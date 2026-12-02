@@ -179,6 +179,11 @@ class Board {
                : (uint16_t)0;
   }
 
+  // What a net is besides a wire: a rail or a pull (BoardDef.h's NET_ flags).
+  uint8_t netFlags(uint16_t net) const {
+    return netFlags_[net];
+  }
+
   const PartDef& partDef(int part) const {
     return *partDef_[(size_t)part];
   }
@@ -194,6 +199,7 @@ class Board {
   struct PartPin {
     uint8_t number;  // the package's pin
     bool output;     // some element drives it
+    uint16_t net;    // the net it is on
   };
   struct PartLink {
     uint8_t pair;
@@ -213,6 +219,7 @@ class Board {
   std::vector<PartPin> pinsOf(int part) const {
     bool seen[256] = {false};
     bool drives[256] = {false};
+    uint16_t nets[256] = {0};
     for (size_t e = 0; e < elements_.size(); e++) {
       const Element& element = elements_[e];
       if (element.part != part) {
@@ -226,12 +233,13 @@ class Board {
         }
         seen[slot.pin] = true;
         drives[slot.pin] = drives[slot.pin] || p >= inputs;
+        nets[slot.pin] = slot.net;
       }
     }
     std::vector<PartPin> pins;
     for (uint16_t number = 1; number < 256; number++) {
       if (seen[number]) {
-        const PartPin pin = {(uint8_t)number, drives[number]};
+        const PartPin pin = {(uint8_t)number, drives[number], nets[number]};
         pins.push_back(pin);
       }
     }
@@ -404,6 +412,22 @@ class Board {
       }
     }
     rebuildIfPowered_();
+  }
+
+  // The net a pin of a part is on; 0 for a pin the model does not have.
+  uint16_t pinNet(int part, uint8_t pin) const {
+    for (size_t e = 0; e < elements_.size(); e++) {
+      if (elements_[e].part != part) {
+        continue;
+      }
+      for (uint8_t p = 0; p < elements_[e].pinCount; p++) {
+        const Slot& slot = slots_[elements_[e].firstSlot + p];
+        if (slot.pin == pin && slot.net != 0) {
+          return slot.net;
+        }
+      }
+    }
+    return 0;
   }
 
   // A net shorted to ground (L0) or to +5 V (L1); LZ takes the short away.

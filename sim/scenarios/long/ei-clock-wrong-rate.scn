@@ -21,7 +21,7 @@ wait    "Opening screen 'Main Menu'" 60000
 select  "Exp Interface"
 wait    "Opening screen 'Exp Interface'" 5000
 select  "EI Check"
-expect  "EI: clock clears=1 sets=1 mirror=1 kept=1/1 intFollows=1 intReleased=1 ticks=3" 30000
+expect  "EI: clock clears=1 sets=1 mirror=1 kept=1/1 decoded=1 intFollows=1 intReleased=1 ticks=3" 30000
 # The count ends the line, and a text cannot: the other counts from 30 to 39
 # are refused instead, which leaves 35 and 36.
 refuse  "ticks=30"
@@ -32,7 +32,7 @@ refuse  "ticks=34"
 refuse  "ticks=37"
 refuse  "ticks=38"
 refuse  "ticks=39"
-expect  "Ledger: EI check, 23 probes, 1 failed" 10000
+expect  "Ledger: EI check, 24 probes, 1 failed" 10000
 expect  "[ERR ] EI: RESULT FAIL" 5000
 
 press   MENU
@@ -40,8 +40,8 @@ wait    "Opening screen 'Exp Interface'" 5000
 press   MENU
 wait    "Opening screen 'Main Menu'" 5000
 select  "Diagnosis"
-expect  "Ledger: BEGIN board=Unknown passed=87 failed=1 ran=no target=EI alone" 30000
-expect  "Ledger: suspect=0 undecided=0 untested=0 partly=0 good=45 seen=0 eye=0 unreached=14" 5000
+expect  "Ledger: BEGIN board=Unknown passed=88 failed=1 ran=no target=EI alone" 30000
+expect  "Ledger: suspect=0 undecided=0 untested=0 partly=3 good=47 seen=0 eye=0 unreached=9" 5000
 expect  "Ledger: not explained" 5000
 expect  "EI clock not 40 Hz" 5000
 wait    "Ledger: END" 10000

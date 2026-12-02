@@ -25,7 +25,7 @@ select  "Exp Interface"
 wait    "Opening screen 'Exp Interface'" 5000
 select  "EI Check"
 expect  "EI: START target=Model I + EI" 5000
-expect  "EI: clock clears=1 sets=1 mirror=1 kept=1/1 intFollows=1 intReleased=1 ticks=" 30000
+expect  "EI: clock clears=1 sets=1 mirror=1 kept=1/1 decoded=1 intFollows=1 intReleased=1 ticks=" 30000
 expect  "EI: RAM 8000 answers=1 wrongBits=08" 5000
 expect  "EI: RAM C000 answers=1 wrongBits=00" 5000
 expect  "[ERR ] EI: RESULT FAIL" 5000

@@ -15,10 +15,10 @@ wait    "Opening screen 'Main Menu'" 60000
 select  "Exp Interface"
 wait    "Opening screen 'Exp Interface'" 5000
 select  "EI Check"
-expect  "EI: clock clears=1 sets=1 mirror=1 kept=1/1 intFollows=1 intReleased=1 ticks=" 30000
+expect  "EI: clock clears=1 sets=1 mirror=1 kept=1/1 decoded=1 intFollows=1 intReleased=1 ticks=" 30000
 expect  "EI: RAM 8000 answers=1 wrongBits=08" 5000
 expect  "EI: RAM C000 answers=1 wrongBits=00" 5000
-expect  "Ledger: EI check, 23 probes, 1 failed" 5000
+expect  "Ledger: EI check, 24 probes, 1 failed" 5000
 expect  "[ERR ] EI: RESULT FAIL" 5000
 
 press   MENU
@@ -26,9 +26,9 @@ wait    "Opening screen 'Exp Interface'" 5000
 press   MENU
 wait    "Opening screen 'Main Menu'" 5000
 select  "Diagnosis"
-expect  "Ledger: suspect=1 undecided=0 untested=0 partly=0 good=44 seen=0 eye=0 unreached=14" 30000
+expect  "Ledger: suspect=1 undecided=0 untested=0 partly=3 good=46 seen=0 eye=0 unreached=9" 30000
 expect  "Ledger: suspect ei.Z13 MK4116 explains \"DRAM 8000 bit 3\" alone=1" 5000
-expect  "Ledger: TESTED GOOD: ei.J2 ei.R19 ei.R26-27 ei.Z1-12 ei.Z14-16" 5000
+expect  "Ledger: TESTED GOOD: ei.J2 ei.R19 ei.R26-27 ei.Z1-12 ei.Z14-17" 5000
 wait    "Ledger: END" 10000
 refuse  "Ledger: not explained"
 

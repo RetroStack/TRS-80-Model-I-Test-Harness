@@ -143,6 +143,7 @@ void EiCheckConsole::_executeOnce() {
   eiPrintCheck(*this, F("The same at 37F0            "), clock.mirror);
   if (clock.keptAsked) {
     eiPrintCheck(*this, F("Kept by 37E4, 37E8, 37EC    "), clock.kept);
+    eiPrintCheck(*this, F("Kept by 37C0 to 17E0        "), clock.decoded);
   }
   eiPrintCheck(*this, F("INT* low when it asks       "), clock.intFollows);
   eiPrintCheck(*this, F("INT* let go by the read     "), clock.intReleased);
@@ -165,13 +166,16 @@ void EiCheckConsole::_executeOnce() {
   }
   // At the level of what the screen shows: a clock that fails is an error.
   const __FlashStringHelper* clockFormat =
-      F("EI: clock clears=%u sets=%u mirror=%u kept=%u/%u intFollows=%u intReleased=%u ticks=%u");
+      F("EI: clock clears=%u sets=%u mirror=%u kept=%u/%u decoded=%u intFollows=%u "
+        "intReleased=%u ticks=%u");
   if (clockPassed) {
     Globals.logger.infoF(clockFormat, clock.clears, clock.sets, clock.mirror, clock.kept,
-                         clock.keptAsked, clock.intFollows, clock.intReleased, clock.ticks);
+                         clock.keptAsked, clock.decoded, clock.intFollows, clock.intReleased,
+                         clock.ticks);
   } else {
     Globals.logger.errF(clockFormat, clock.clears, clock.sets, clock.mirror, clock.kept,
-                        clock.keptAsked, clock.intFollows, clock.intReleased, clock.ticks);
+                        clock.keptAsked, clock.decoded, clock.intFollows, clock.intReleased,
+                        clock.ticks);
   }
 
   // The RAM, bank by bank, with the chips of the bits that are wrong.

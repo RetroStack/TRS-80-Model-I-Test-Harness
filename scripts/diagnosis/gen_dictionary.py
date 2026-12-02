@@ -156,7 +156,8 @@ OTHER = ["TEST* high at rest", "TEST* low when driven", "WAIT* not held low",
          "INT* not held low", "INT_ACK* not held low", "SYS_RES* not held low"]
 EI_CLOCK = ["clock bit clear after a read", "clock bit set again within 30 ms",
             "clock bit the same at 37F0", "clock bit kept by reads of 37E4, 37E8, 37EC",
-            "INT* low when the clock asks", "INT* let go by the read", "clock asks 40 times a second"]
+            "clock bit kept by reads of 37C0 to 17E0", "INT* low when the clock asks",
+            "INT* let go by the read", "clock asks 40 times a second"]
 # By the name of the group's enumerator in Probes.h, which the tool prints with
 # its size: a group moved, added or renamed there is not taken for another here.
 GROUP_TEXTS = {
@@ -175,7 +176,8 @@ GROUP_TEXTS = {
     "CASSETTE_LATCH": ("Port FF", 1, lambda i: "cassette flip-flop"),
     "KEYBOARD_REST": ("Keyboard at rest", 8, lambda i: "keyboard at rest bit %d" % i),
     "GAP_3000": ("Decoding", 1, lambda i: "3000-37DF silent"),
-    "EI_CHECK": ("EI Check", 7, lambda i: EI_CLOCK[i]),
+    "EI_CHECK": ("EI Check", 8, lambda i: EI_CLOCK[i]),
+    "GAP_3400": ("Decoding", 1, lambda i: "3400-37DF silent (Japanese boards, which have no table)"),
 }
 GROUP_ORDER = [
     "DATA_NOT_HIGH",
@@ -194,6 +196,7 @@ GROUP_ORDER = [
     "KEYBOARD_REST",
     "GAP_3000",
     "EI_CHECK",
+    "GAP_3400",
 ]
 GROUPS = [GROUP_TEXTS[name] for name in GROUP_ORDER]
 PROBE_COUNT = sum(size for _, size, _ in GROUPS)
@@ -257,15 +260,16 @@ def in_parallel(tool, machine):
     return lines
 
 
-def run_verify(tool, machine, faults, detected):
+def run_verify(tool, machine, faults, detected, unsettled):
     """How many faults are seen with how many parts suspected: {parts: faults}.
     Every fault of the machine has to be checked, and the ones seen have to
-    be the ones the tables count as detected: a verify that checked fewer
-    would pass for the ones it left out."""
+    be the ones the tables count as seen: a verify that checked fewer would
+    pass for the ones it left out. Faults the model does not settle with are
+    not in the tables, and not checked."""
     narrow, wrong, lines, seen_count = collections.Counter(), [], 0, 0
     for line in in_parallel(tool, machine):
         right, seen, suspects, board, part, what = line.split("\t")
-        if what == "none":
+        if what == "none" or (board, part, what) in unsettled:
             continue  # the healthy machine: no fault to lead back
         lines += 1
         if seen == "1":
@@ -301,39 +305,56 @@ def run_machine(tool, machine):
     for line in listing.stdout.splitlines():
         board, ref, value, sheet = line.split("\t")
         parts[(board, ref)] = {"board": board, "ref": ref, "value": value, "sheet": sheet,
-                               "faults": []}
+                               "faults": [], "unsettled": []}
 
     healthy = None
-    unstable = []
     for line in in_parallel(tool, machine):
         board, ref, value, what, failed, wobbles = line.split("\t")
-        if wobbles != "-":
-            unstable.append("%s %s %s (at %s)" % (board, ref, what, wobbles))
         if what == "none":
             healthy = probes_of(failed)
             continue
         part = parts[(board, ref)]
         if " shorted " in what:
             part["value"] = value  # the connector, called what it is
+        if wobbles != "-":
+            # The model gave up on this fault (Board::unstable()): what the
+            # probes found is what the cut-off left. Not judged.
+            part["unsettled"].append(what)
+            continue
         part["faults"].append((what, probes_of(failed)))
     if healthy is None:
         fail("%s: no line for the healthy machine (fault \"none\")" % machine)
     if healthy:
         fail("%s: the healthy machine fails %s: nothing can be told from that" %
              (machine, probe_names(healthy)))
-    # Reported, not left out: leaving a fault out would change the tables.
-    for fault in unstable:
-        print("%s: the model does not settle with %s" % (machine, fault))
     for part in parts.values():
         part["faults"].sort(key=lambda fault: fault_order(fault[0]))
+        part["unsettled"].sort(key=fault_order)
+        for what in part["unsettled"]:
+            print("%s: the model does not settle with %s %s %s: not judged" %
+                  (machine, part["board"], part["ref"], what))
     return parts
 
 
 def fault_order(what):
-    match = re.match(r"(pin|pair) (\d+) (\w+)", what)
+    match = re.match(r"(pin|pair) (\d+) (.+)$", what)
     if match:
         return (0, int(match.group(2)), match.group(3))
     return (1, 0, what)
+
+
+def floating_seen(part):
+    """The open inputs of a CMOS part a probe can see: the ones whose pin, held
+    low or held high, fails a probe. Floating, the input may fail those or
+    none: it goes into the class that fails nothing, which no probe clears."""
+    failing = set(what for what, probes in part["faults"] if probes)
+    seen = set()
+    for what, _ in part["faults"]:
+        match = re.match(r"pin (\d+) floats$", what)
+        if match and ("pin %s low" % match.group(1) in failing or
+                      "pin %s high" % match.group(1) in failing):
+            seen.add(what)
+    return seen
 
 
 # ---------------------------------------------------------------------------
@@ -342,20 +363,23 @@ def fault_order(what):
 
 def dictionary_of(parts, evidence_of_sheet):
     """Parts in the order of the tables, and the classes of faults."""
-    listed = [part for part in parts.values() if part["faults"] or LISTED.match(part["ref"])]
+    listed = [part for part in parts.values()
+              if part["faults"] or part["unsettled"] or LISTED.match(part["ref"])]
     listed.sort(key=lambda part: (BOARDS.index(part["board"]), natural(part["ref"])))
     if len(listed) > 255:
         fail("more than 255 parts: FaultDictionary::Member counts them in a byte")
     classes = collections.defaultdict(lambda: collections.Counter())
     for index, part in enumerate(listed):
         part["index"] = index
-        part["detected"] = sum(1 for _, probes in part["faults"] if probes)
+        part["floating"] = floating_seen(part)
+        part["seen"] = sum(1 for _, probes in part["faults"] if probes)
+        part["detected"] = part["seen"] + len(part["floating"])
         part["evidence"] = NOT_REACHED if part["board"] == "ei" else \
             evidence_of_sheet.get(part["sheet"], NOT_REACHED)
         if len(part["faults"]) > 255:
             fail("more than 255 faults of " + part["ref"])
-        for _, probes in part["faults"]:
-            if probes:
+        for what, probes in part["faults"]:
+            if probes or what in part["floating"]:
                 classes[probes][index] += 1
     ordered = sorted(classes.items(), key=lambda item: sorted(item[0]))
     return listed, ordered
@@ -396,12 +420,19 @@ def header_text(machine, listed, classes, digest):
     lines.append("const uint8_t PART_COUNT = %d;" % len(listed))
     lines.append("const FaultDictionary::Part PARTS[PART_COUNT] FAR_FLASH = {")
     for part in listed:
-        lines.append("    {%s, %d, FaultDictionary::%s, FaultDictionary::%s, %d, %d}," % (
+        lines.append("    {%s, %d, FaultDictionary::%s, FaultDictionary::%s, %d}," % (
             c_string(part["ref"]), values.index(flash_value(part)),
             {"main": "MAIN_BOARD", "keyboard": "KEYBOARD",
              "ei": "EXPANSION_INTERFACE"}[part["board"]],
-            EVIDENCE_NAMES[part["evidence"]], len(part["faults"]), part["detected"]))
+            EVIDENCE_NAMES[part["evidence"]], part["detected"]))
     lines.append("};")
+    lines.append("")
+    lines.append("#ifndef __AVR__")
+    lines.append("// How many faults of each part the model can hold, 0 for a part that is not")
+    lines.append("// in it: for the host tests. The firmware does not read it.")
+    lines.append("const uint8_t PART_FAULTS[PART_COUNT] = {%s};" %
+                 ", ".join(str(len(part["faults"])) for part in listed))
+    lines.append("#endif")
     lines.append("")
     lines.append("const uint16_t CLASS_COUNT = %d;" % len(classes))
     lines.append("const uint8_t CLASS_PROBES[CLASS_COUNT * Probes::Set::BYTES] FAR_FLASH = {")
@@ -530,15 +561,11 @@ def tests_of(probes):
     return out
 
 
-def unseen_text(part):
-    unseen = [what for what, probes in part["faults"] if not probes]
-    if not unseen:
-        return "-"
-    if len(unseen) == len(part["faults"]):
-        return "all"
+def by_pin(whats):
+    """["pin 1 low", "pin 2 low", "removed"] as "pins 1-2 low; removed"."""
     by_kind, other = collections.OrderedDict(), []
-    for what in unseen:
-        match = re.match(r"pin (\d+) (low|high|open)$", what)
+    for what in whats:
+        match = re.match(r"pin (\d+) (.+)$", what)
         if match:
             by_kind.setdefault(match.group(2), []).append(int(match.group(1)))
         else:
@@ -546,6 +573,19 @@ def unseen_text(part):
     out = ["%s %s %s" % ("pin" if len(pins) == 1 else "pins", ranges(pins), kind)
            for kind, pins in by_kind.items()]
     return "; ".join(out + other)
+
+
+def unseen_text(part):
+    unseen = [what for what, probes in part["faults"]
+              if not probes and what not in part["floating"]]
+    out = []
+    if unseen:
+        out.append("all" if len(unseen) == len(part["faults"]) else by_pin(unseen))
+    if part["floating"]:
+        out.append(by_pin(sorted(part["floating"], key=fault_order)) + ": never cleared")
+    if part["unsettled"]:
+        out.append(by_pin(part["unsettled"]) + ": not judged, the model does not settle")
+    return "; ".join(out) or "-"
 
 
 def cell(text):
@@ -565,6 +605,12 @@ def document_text(results, digest):
         "(`scripts/boardsim/gen_board.py`). Onto that model goes one fault at a time:",
         "",
         "- each pin of each part held low, held high and - for a pin the part drives - open;",
+        "  for a pin the part only reads, held is what its own gate sees;",
+        "- each input of each part shorted inside its chip, to ground and to +5 V, which holds",
+        "  the whole line for every part on it;",
+        "- each input of a CMOS part (74C00, 74C04, 4049B, 4518) open. It floats and may read",
+        "  either level: where the pin held low or high is seen, a probe may see it, and none",
+        "  can clear it. A CMOS part is at best partly tested;",
         "- each part out of its socket;",
         "- each pair of a strapping block and each key the other way round from how the board",
         "  is built;",
@@ -603,6 +649,8 @@ def document_text(results, digest):
     for machine, listed, classes, narrow in results:
         faults = sum(len(part["faults"]) for part in listed)
         seen = sum(part["detected"] for part in listed)
+        verified = sum(narrow.values())
+        unsettled = sum(len(part["unsettled"]) for part in listed)
         modelled = [part for part in listed if part["faults"]]
         lines += ["## " + machine["title"], ""] + machine["note"] + [
             "",
@@ -616,6 +664,9 @@ def document_text(results, digest):
             "| Parts with no fault seen | %d |" %
             sum(1 for part in modelled if part["detected"] == 0),
             "| Sets of faults no probe tells apart | %d |" % len(classes),
+        ] + ([
+            "| Faults the model does not settle with, not judged | %d |" % unsettled,
+        ] if unsettled else []) + [
             "",
             "### How narrow the answer is",
             "",
@@ -631,7 +682,7 @@ def document_text(results, digest):
         for parts_suspected in sorted(narrow):
             running += narrow[parts_suspected]
             lines.append("| %d | %d | %d %% |" % (parts_suspected, narrow[parts_suspected],
-                                                 round(100.0 * running / seen)))
+                                                 round(100.0 * running / verified)))
         lines += [
             "",
             "### Part by part",
@@ -664,11 +715,14 @@ def document_text(results, digest):
             "| --- | --- |",
         ]
         for probes, counts in classes:
+            fails = probe_names(probes) if probes else \
+                "nothing for sure: open CMOS inputs, which may fail what their pin held low " \
+                "or high fails, and which no probe clears"
             members = ", ".join("%s%s (%d)" % (
                 "" if listed[index]["board"] == "main" else
                 BOARD_TITLES[listed[index]["board"]].lower() + " ",
                 listed[index]["ref"], counts[index]) for index in sorted(counts))
-            lines.append("| %s | %s |" % (cell(probe_names(probes)), members))
+            lines.append("| %s | %s |" % (cell(fails), members))
         lines.append("")
     return "\n".join(lines)
 
@@ -734,7 +788,9 @@ def main():
                 machine, listed = result[0], result[1]
                 result[3] = run_verify(checker, machine["name"],
                                        sum(len(part["faults"]) for part in listed),
-                                       sum(part["detected"] for part in listed))
+                                       sum(part["seen"] for part in listed),
+                                       set((part["board"], part["ref"], what)
+                                           for part in listed for what in part["unsettled"]))
         except SystemExit:
             if not arguments.full_check:
                 for path, text in before.items():

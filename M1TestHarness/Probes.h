@@ -46,6 +46,8 @@ enum Group : uint8_t {
   KEYBOARD_REST,   // with no key down, bit n of every keyboard row reads 0, driven
   GAP_3000,        // nothing answers at 3000-37DF
   EI_CHECK,        // the Expansion Interface's clock and interrupt: see EiProbe
+  GAP_3400,        // nothing answers at 3400-37DF: asked in place of GAP_3000 on
+                   // the Japanese boards, whose ROM socket D is at 3000-33FF
   GROUP_COUNT
 };
 
@@ -66,22 +68,24 @@ enum OtherLine : uint8_t {
 // by a bus that nothing drives: each needs a bit, or a line, that changes
 // with time.
 enum EiProbe : uint8_t {
-  EI_TIMER_CLEARS,  // bit 7 of 37E0 is 0 right after a read of 37E0
-  EI_TIMER_SETS,    // and 1 again within 30 ms
-  EI_TIMER_MIRROR,  // both, at 37F0: A4 is not decoded
-  EI_TIMER_KEPT,    // reads of 37E4, 37E8 and 37EC leave the bit set
-  EI_INT_FOLLOWS,   // INT* goes low when the clock asks
-  EI_INT_RELEASED,  // and is let go by the read that answers it
-  EI_TIMER_RATE,    // the clock asks 40 times in a second
+  EI_TIMER_CLEARS,   // bit 7 of 37E0 is 0 right after a read of 37E0
+  EI_TIMER_SETS,     // and 1 again within 30 ms
+  EI_TIMER_MIRROR,   // both, at 37F0: A4 is not decoded
+  EI_TIMER_KEPT,     // reads of 37E4, 37E8 and 37EC leave the bit set
+  EI_TIMER_DECODED,  // so do reads of 37C0, 37A0, 3760, 36E0, 35E0, 33E0, 27E0
+                     // and 17E0: each line that is high in 37E0 is decoded
+  EI_INT_FOLLOWS,    // INT* goes low when the clock asks
+  EI_INT_RELEASED,   // and is let go by the read that answers it
+  EI_TIMER_RATE,     // the clock asks 40 times in a second
   EI_CHECK_COUNT
 };
 
 const uint8_t DRAM_BANKS = 3;
 
 const uint8_t GROUP_SIZE[GROUP_COUNT] PROGMEM = {8, 8,  16, 16, 7, 7, OTHER_LINE_COUNT, 3, 1,
-                                                 8, 24, 1,  1,  8, 1, EI_CHECK_COUNT};
+                                                 8, 24, 1,  1,  8, 1, EI_CHECK_COUNT,   1};
 
-const uint8_t COUNT = 122;
+const uint8_t COUNT = 124;
 
 // The number of a probe.
 inline uint8_t id(Group group, uint8_t index = 0) {
@@ -340,11 +344,18 @@ void probeKeyboardAtRest(Bus& bus, Findings& findings) {
 // Where the ROM is, something drives all eight data lines; between the ROM
 // and the keyboard nothing drives any. The second says something only on a
 // machine that answers at all, so it is noted only when the first holds.
+// `socketDAt3000`: a Japanese board, whose ROM socket D answers at
+// 3000-33FF. The gap is 3400-37DF there, and a probe of its own.
 template <typename Bus>
-void probeDecoding(Bus& bus, Findings& findings) {
+void probeDecoding(Bus& bus, Findings& findings, bool socketDAt3000 = false) {
   const bool romDrives = drivenBits(bus, 0x0000) == 0xFF;
   findings.note(id(ROM_DRIVEN), romDrives);
-  if (romDrives) {
+  if (!romDrives) {
+    return;
+  }
+  if (socketDAt3000) {
+    findings.note(id(GAP_3400), drivenBits(bus, 0x3400) == 0x00);
+  } else {
     findings.note(id(GAP_3000), drivenBits(bus, 0x3000) == 0x00 && drivenBits(bus, 0x3400) == 0x00);
   }
 }

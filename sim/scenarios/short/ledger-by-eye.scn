@@ -49,10 +49,10 @@ select  "Rev G"
 wait    "Opening screen 'Main Menu'" 5000
 select  "Diagnosis"
 
-# 21 parts on the video sheets that no probe sees any fault of.
+# 17 parts on the video sheets that no probe sees any fault of.
 expect  "Ledger: BEGIN board=Rev G passed=96 failed=0 ran=no picture=yes" 20000
-expect  "good=108 seen=0 eye=21 unreached=17" 5000
-expect  "Ledger: BY EYE: Q1-2 Z5-12 Z26-29 Z32 Z43 Z50 Z57-58 Z65-66" 5000
+expect  "good=115 seen=0 eye=17 unreached=14" 5000
+expect  "Ledger: BY EYE: Q1-2 Z5-6 Z8-12 Z26 Z29 Z32 Z50 Z57-58 Z65-66" 5000
 expect  "Ledger: END" 5000
 
 # A healthy machine: nothing at error level, start to end.

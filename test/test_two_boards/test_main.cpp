@@ -102,7 +102,9 @@ void test_a_healthy_pair_has_no_suspect_on_either_board() {
   TEST_ASSERT_EQUAL_UINT8(0, suspectsOn(judged, FaultDictionary::MAIN_BOARD));
   TEST_ASSERT_EQUAL_UINT8(0, suspectsOn(judged, FaultDictionary::EXPANSION_INTERFACE));
   TEST_ASSERT_EQUAL((int)PartState::TESTED_GOOD, (int)ofInterface(judged, "Z13"));
-  TEST_ASSERT_EQUAL((int)PartState::TESTED_GOOD, (int)ofInterface(judged, "Z24"));
+  // Z24 is a 4518, CMOS: an open input of it floats and may read right, and
+  // no probe clears that. Partly tested is as far as it goes.
+  TEST_ASSERT_EQUAL((int)PartState::PARTLY_TESTED, (int)ofInterface(judged, "Z24"));
   TEST_ASSERT_EQUAL((int)PartState::TESTED_GOOD, (int)ofMainBoard(judged, "Z19"));
 }
 

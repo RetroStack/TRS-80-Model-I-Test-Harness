@@ -12,7 +12,10 @@
 #include "ModelIo.h"
 #include "RamIcNames.h"
 #include "RamTests.h"
+#include "boardsim/FaultCheck.h"
+#include "boardsim/FaultList.h"
 #include "boardsim/ModelIMachine.h"
+#include "boardsim/ProbeRun.h"
 
 using BoardSim::L0;
 using BoardSim::PinFault;
@@ -312,6 +315,109 @@ void test_faults_come_off_again() {
   TEST_ASSERT_EQUAL_UINT32(0, quickPasses(machine, 0x4000).total);
 }
 
+// ---------------------------------------------------------------------------
+// Faults of inputs
+// ---------------------------------------------------------------------------
+
+namespace {
+
+// The bus check on a machine with one fault.
+Probes::Findings busCheckWith(const BoardSim::Fault& fault) {
+  Machine machine(false);
+  BoardSim::apply(machine, fault);
+  Probes::Findings findings;
+  findings.clear();
+  BoardSim::probeBusLines(machine.bus, findings, Target::busCheckPlan(Target::Kind::MODEL_I),
+                          false);
+  return findings;
+}
+
+}  // namespace
+
+// Z13's data input is on D7. Shorted inside the chip, it holds the line for
+// every part on it, and the bus check sees D7 held low. Held the old way -
+// what its own gate sees - the line is free.
+void test_an_input_shorted_inside_its_chip_holds_its_whole_line() {
+  Machine machine(false);
+  const int chip = machine.part("Z13");
+  TEST_ASSERT_EQUAL_UINT16(machine.bus.netOfData(7), machine.board.pinNet(chip, 2));
+  const uint8_t d7Low = Probes::id(Probes::DATA_NOT_LOW, 7);
+  const BoardSim::Fault holds = {BoardSim::FaultKind::INPUT_HOLDS_LOW, chip, 2, false};
+  TEST_ASSERT_TRUE(busCheckWith(holds).failed.has(d7Low));
+  const BoardSim::Fault seen = {BoardSim::FaultKind::PIN_LOW, chip, 2, false};
+  const Probes::Findings ownGate = busCheckWith(seen);
+  TEST_ASSERT_TRUE(ownGate.ran.has(d7Low));
+  TEST_ASSERT_FALSE(ownGate.failed.has(d7Low));
+}
+
+// Every input that is not on a rail is listed shorted both ways, and no
+// pin the part drives; every input of a CMOS part is listed open as well,
+// and no input of any other part.
+void test_each_input_is_listed_shorted_both_ways_and_a_cmos_one_open() {
+  Machine machine(false);
+  const BoardSim::Board& board = machine.board;
+  size_t inputsOffRails = 0;
+  size_t cmosInputs = 0;
+  for (int part = 0; part < (int)board.partCount(); part++) {
+    if (!board.partDef(part).simulated) {
+      continue;
+    }
+    const std::vector<BoardSim::Board::PartPin> pins = board.pinsOf(part);
+    for (size_t i = 0; i < pins.size(); i++) {
+      const bool onRail =
+          (board.netFlags(pins[i].net) & (BoardSim::NET_LOW | BoardSim::NET_HIGH)) != 0;
+      inputsOffRails += !pins[i].output && !onRail ? 1 : 0;
+      cmosInputs += !pins[i].output && BoardSim::isCmos(board.partDef(part).value) ? 1 : 0;
+    }
+  }
+  size_t holds = 0;
+  size_t floats = 0;
+  const std::vector<BoardSim::Fault> faults = BoardSim::allFaults(machine);
+  for (size_t i = 0; i < faults.size(); i++) {
+    const BoardSim::Fault& fault = faults[i];
+    if (fault.kind == BoardSim::FaultKind::INPUT_HOLDS_LOW ||
+        fault.kind == BoardSim::FaultKind::INPUT_HOLDS_HIGH) {
+      holds++;
+      const uint16_t net = board.pinNet(fault.part, fault.which);
+      TEST_ASSERT_EQUAL_UINT8(0, board.netFlags(net) & (BoardSim::NET_LOW | BoardSim::NET_HIGH));
+    } else if (fault.kind == BoardSim::FaultKind::INPUT_FLOATS) {
+      floats++;
+      TEST_ASSERT_TRUE(BoardSim::isCmos(board.partDef(fault.part).value));
+    }
+  }
+  TEST_ASSERT_EQUAL_UINT32(2 * inputsOffRails, holds);
+  TEST_ASSERT_EQUAL_UINT32(cmosInputs, floats);
+  TEST_ASSERT_TRUE(floats > 0);  // the 74C00 and 74C04s of the video
+}
+
+void test_cmos_parts_are_told_by_their_type() {
+  TEST_ASSERT_TRUE(BoardSim::isCmos("74C04"));
+  TEST_ASSERT_TRUE(BoardSim::isCmos("4049B"));
+  TEST_ASSERT_TRUE(BoardSim::isCmos("4518"));
+  TEST_ASSERT_FALSE(BoardSim::isCmos("74LS04"));
+  TEST_ASSERT_FALSE(BoardSim::isCmos("4116"));
+  TEST_ASSERT_FALSE(BoardSim::isCmos("MK4116"));
+  TEST_ASSERT_FALSE(BoardSim::isCmos("40"));
+}
+
+// What a floating CMOS input reads, the model cannot say: with it, every
+// probe finds what it finds on a healthy machine.
+void test_an_open_cmos_input_changes_nothing_the_model_can_say() {
+  Machine healthy(false);
+  Machine open(false);
+  const std::vector<BoardSim::Fault> faults = BoardSim::allFaults(open);
+  size_t i = 0;
+  while (i < faults.size() && faults[i].kind != BoardSim::FaultKind::INPUT_FLOATS) {
+    i++;
+  }
+  TEST_ASSERT_TRUE(i < faults.size());
+  BoardSim::apply(open, faults[i]);
+  const Probes::Findings before = BoardSim::allProbes(healthy);
+  const Probes::Findings after = BoardSim::allProbes(open);
+  TEST_ASSERT_TRUE(before.ran == after.ran);
+  TEST_ASSERT_TRUE(before.failed == after.failed);
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_the_whole_ram_suite_passes_on_a_healthy_board);
@@ -331,5 +437,9 @@ int main(int, char**) {
   RUN_TEST(test_a_stuck_data_line_is_one_bit_in_dram_and_in_video_ram_alike);
   RUN_TEST(test_a_board_that_does_not_let_go_fights_the_harness);
   RUN_TEST(test_faults_come_off_again);
+  RUN_TEST(test_an_input_shorted_inside_its_chip_holds_its_whole_line);
+  RUN_TEST(test_each_input_is_listed_shorted_both_ways_and_a_cmos_one_open);
+  RUN_TEST(test_cmos_parts_are_told_by_their_type);
+  RUN_TEST(test_an_open_cmos_input_changes_nothing_the_model_can_say);
   return UNITY_END();
 }
