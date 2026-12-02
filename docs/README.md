@@ -6,19 +6,23 @@ expected (see the top-level `README.md`).
 
 ## Why these documents exist
 
-The harness today is a linear pipeline - `WelcomeConsole` -> `BusCheckConsole` ->
-`HardwareDetectionConsole` -> `MainMenu` - after which every test is reached by hand.
-That structure cannot express three things we want:
+The harness today starts with a chain of four screens - Welcome, Target, Bus Check and
+HW Detection - and then reaches every test from a menu by hand. Results outlive their
+screens: `Globals` keeps one `TestOutcome` per test area for the menus and the report, and
+the probes each test noted, from which the parts ledger works out which parts are cleared,
+which are suspect and which test to run next; Diagnosis opens that test and comes back to
+it. What the structure still cannot express:
 
-1. Run a chosen individual test, on demand.
-2. Run everything in one pass and produce a single report.
-3. Know where the harness is physically plugged in, and cooperate with other units.
+1. Run a chosen set of tests, or all of them, unattended, in one pass with one report.
+2. Know where the harness is plugged in beyond what Target can see from the connector, and
+   cooperate with other units.
 
-All three are blocked by the same missing abstraction: there is no first-class notion
-of "a test" that exists independently of the screen that draws it. An earlier attempt
-left a `struct TestSuiteResult` (one result per RAM test pass) that was declared and
-never instantiated, because there is nowhere for a result to go once a screen closes.
-It was removed in 1.1.0; `git log -S TestSuiteResult` finds it.
+Both need a test that exists apart from the screen that draws it, which the orchestrator
+can call ([architecture/test-framework.md](architecture/test-framework.md)). An earlier
+attempt left a `struct TestSuiteResult` (one result per RAM test pass) that was declared
+and never instantiated; it was removed in 1.1.0, and `git log -S TestSuiteResult` finds it.
+The result model that exists since is what such a test reports into, not something to
+build a second time.
 
 ## Maturity legend
 

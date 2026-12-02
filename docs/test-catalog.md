@@ -20,20 +20,22 @@ logic or careful timing, **High** is blocked on hardware or a driver that does n
 Priority is by **diagnostic value to someone repairing a machine** - a test that names
 the chip to replace beats a test that reports a number.
 
+Status says whether a row is built, and in which version, or open.
+
 ## A. Address decode and chip select
 
 The gap this fills: the memory suites test *cells*, not *decoders*. A machine whose
 address decoding is broken can pass a DRAM test on the region that does respond while
 silently mirroring or dropping others.
 
-| Test | Fault caught | Prereq | Roles | Effort |
-| --- | --- | --- | --- | --- |
-| Keyboard shadow-mirror check | Partial A8/A9 decode fault, invisible to "does the keyboard work" testing | `TEST*` | Edge, CPU socket | **Low** |
-| Region boundary walk | Off-by-one decode faults at 0x2FFF/0x3000, 0x37DF/0x37E0, 0x3FFF/0x4000 | `TEST*` | Edge, CPU socket | Low |
-| MMIO chip-select isolation (0x37E0-0x37FF) | Decode logic bleeding writes across drive-select, cassette-select, printer, and FDC ranges - a classic intermittent-glitch cause | `TEST*` | Edge, CPU socket | Low-medium |
-| Unused-region determinism (0x3000-0x37DF) | Bus driver contention. A floating bus should read *stable*, repeatable garbage; per-read randomness means something is fighting for the bus | `TEST*` | Edge, CPU socket | **Low** |
-| ROM write-protect check | ROM socket or decode fault allowing writes into what should be read-only | `TEST*` | Edge, CPU socket | Low |
-| EI decode overlap | An EI decoder claiming ranges the mainboard already claims - miswiring or a bad decode PROM | `TEST*`, EI attached | EI standalone (cleanest), edge with EI inline | Medium |
+| Test | Fault caught | Prereq | Roles | Effort | Status |
+| --- | --- | --- | --- | --- | --- |
+| Keyboard shadow-mirror check | Partial A8/A9 decode fault, invisible to "does the keyboard work" testing | `TEST*` | Edge, CPU socket | **Low** | Open |
+| Region boundary walk | Off-by-one decode faults at 0x2FFF/0x3000, 0x37DF/0x37E0, 0x3FFF/0x4000 | `TEST*` | Edge, CPU socket | Low | Open |
+| MMIO chip-select isolation (0x37E0-0x37FF) | Decode logic bleeding writes across drive-select, cassette-select, printer, and FDC ranges - a classic intermittent-glitch cause | `TEST*` | Edge, CPU socket | Low-medium | Reads built: EI Check's reads next to `37E0` (1.2.0) and with one decoded line low (1.3.0). Writes open |
+| Unused-region determinism (0x3000-0x37DF) | Bus driver contention. A floating bus should read *stable*, repeatable garbage; per-read randomness means something is fighting for the bus | `TEST*` | Edge, CPU socket | **Low** | Open (HW Detection asks only that nothing drives it) |
+| ROM write-protect check | ROM socket or decode fault allowing writes into what should be read-only | `TEST*` | Edge, CPU socket | Low | Open |
+| EI decode overlap | An EI decoder claiming ranges the mainboard already claims - miswiring or a bad decode PROM | `TEST*`, EI attached | EI standalone (cleanest), edge with EI inline | Medium | Open |
 
 **The correctness trap.** The keyboard is *intentionally* shadowed three times at
 0x3900-0x3BFF (`Model1.cpp:132`), and decodes A0-A7 as one-hot row selects with 0x38FF
@@ -79,32 +81,27 @@ Three things learned while designing these that change how the table should be r
   false positives.
 - **Writing 0x37EC issues a floppy command**, so the FDC entry below walks 0x37ED/EE/EF only.
 
-| Test | Fault caught | Prereq | Roles | Effort |
-| --- | --- | --- | --- | --- |
-| EI presence probe | Gates everything else. Distinguishes "an EI is attached and answering" from a floating bus | `TEST*` | Edge, loop-through, EI standalone | Low |
-| EI RAM, two banks | Failed expansion RAM, **named down to the IC**. Bit N is a different chip per bank. The DRAM suite already counts and names per bank at 32/48 KB; what remains is running it only once an EI is known to answer | `TEST*`, EI attached, write-path probe passed | Edge with EI, EI standalone | **Low** |
-| RS-232 register decode (0xE8-0xEB) | Dead or misconfigured TR-1602; wrong baud or framing settings. **The card is not on the EI** - it plugs into J10 | `TEST*`, RS-232 card, `readIO` settle fixed | Edge with EI | Low-medium |
-| RS-232 loopback | Faulty line drivers or receivers, end to end | DB25 loopback plug | Wire side | Medium |
-| FDC polarity calibration | Dead or partly stuck FDC data path; settles the buffer-inversion question at runtime | `TEST*`, EI attached | Edge with EI, EI standalone | Low |
-| FDC register walk (0x37ED/EE/EF only) | Any of the 16 buffer channels; A0/A1 decode | `TEST*`, EI attached | Edge with EI, EI standalone | Medium |
-| **FDC drive-select loopback** | Proves a closed loop through five ICs **with no drive attached** - the flagship EI test | `TEST*`, EI attached | Edge with EI, EI standalone | Medium |
-| Printer port handshake (0x37E8) | Bad strobe/busy handshake timing | `TEST*`, EI attached | Edge with EI | Medium |
-| 40 Hz RTC rate | Dead oscillator or divider. **Measured by observing `INT*` directly** - polling 0x37E0 clears the latch being measured. The measured ratio names the failing stage | EI attached, FDC interrupt cleared first | Edge with EI | Low-medium |
-| Loop-through versus edge signal diff | EI buffer faults, by running the same tests at both positions and comparing | `TEST*` | Both, sequentially | Low |
+| Test | Fault caught | Prereq | Roles | Effort | Status |
+| --- | --- | --- | --- | --- | --- |
+| EI presence probe | Gates everything else. Distinguishes "an EI is attached and answering" from a floating bus | `TEST*` | Edge, loop-through, EI standalone | Low | Built in 1.2.0 (Target: the clock's bit), and by memory in 1.2.1 |
+| EI RAM, two banks | Failed expansion RAM, **named down to the IC**. Bit N is a different chip per bank: one run over the banks that answer, each failing bit named by its bank's chip | `TEST*`, EI attached, write-path probe passed | Edge with EI, EI standalone | **Low** | Built in 1.2.0 (EI RAM, and fifteen cells of each bank in EI Check) |
+| RS-232 register decode (0xE8-0xEB) | Dead or misconfigured TR-1602; wrong baud or framing settings. **The card is not on the EI** - it plugs into J10 | `TEST*`, RS-232 card, `readIO` settle fixed | Edge with EI | Low-medium | Open |
+| RS-232 loopback | Faulty line drivers or receivers, end to end | DB25 loopback plug | Wire side | Medium | Open |
+| FDC polarity calibration | Dead or partly stuck FDC data path; settles the buffer-inversion question at runtime | `TEST*`, EI attached | Edge with EI, EI standalone | Low | Open |
+| FDC register walk (0x37ED/EE/EF only) | Any of the 16 buffer channels; A0/A1 decode | `TEST*`, EI attached | Edge with EI, EI standalone | Medium | Open; it writes there, and wants a consent step and the bench first |
+| **FDC drive-select loopback** | Proves a closed loop through five ICs **with no drive attached** - the flagship EI test | `TEST*`, EI attached | Edge with EI, EI standalone | Medium | Open, as the row above |
+| Printer port handshake (0x37E8) | Bad strobe/busy handshake timing | `TEST*`, EI attached | Edge with EI | Medium | Open, as the row above |
+| 40 Hz RTC rate | Dead oscillator or divider. **Measured by observing `INT*` directly** - polling 0x37E0 clears the latch being measured. A wrong rate names no stage: on the model a divider runs or stops (see above) | EI attached, FDC interrupt cleared first | Edge with EI | Low-medium | Built in 1.2.0 (EI Check) |
+| Loop-through versus edge signal diff | EI buffer faults, by running the same tests at both positions and comparing | `TEST*` | Both, sequentially | Low | Open |
 
 **EI RAM is the best evidence the framework design is right** - it reuses all 19 passes
-and the failing-bit-to-IC mapping with no new algorithm code. But it is **two runs, not
-one**, because bit N maps to a different chip in each bank:
-
-```cpp
-runSpecializedTest(0x8000, 16384, {"Z16","Z15","Z14","Z13","Z12","Z11","Z10","Z9"});
-runSpecializedTest(0xC000, 16384, {"Z8", "Z7", "Z6", "Z5", "Z4", "Z3", "Z2", "Z1"});
-```
-
-The designators are extracted and verified in
-[reference/expansion-interface.md](reference/expansion-interface.md#expansion-ram). A single
-32 KB run would still find faults but could not name the failing IC, which is the entire
-value of this suite.
+and the failing-bit-to-IC mapping with no new algorithm code. It is one run over
+`8000`-`FFFF`, or the bank of it that answers, and names a failing bit by the chip of the
+bank it failed in, because bit N maps to a different chip in each bank (the table of
+`RamIcNames.h`). The designators are extracted and verified in
+[reference/expansion-interface.md](reference/expansion-interface.md#expansion-ram). A run
+that named one chip per bit for all 32 KB would still find faults but could not name the
+failing IC, which is the entire value of this suite.
 
 **RS-232 register decode: start from the recorded tables, and verify them first.** The
 project's former serial tool decoded 0xE8 status, 0xE9 sense switches, 0xEA UART status and
@@ -119,11 +116,11 @@ Blocked on the master-mode driver core described in
 [architecture/roles-and-modes.md](architecture/roles-and-modes.md). Recorded now because
 the payoff is large and it should shape that driver's requirements.
 
-| Test | Fault caught | Prereq | Roles | Effort |
-| --- | --- | --- | --- | --- |
-| **CPU substitution smoke test** | Answers "is my Z80 bad?" definitively | Z80 hat built, master-mode core | CPU socket only | High (the core is the cost) |
-| Instruction-set exerciser | Faults that only appear under realistic instruction-fetch patterns rather than flat read/write loops | Same core | CPU socket only | High (shared cost) |
-| Refresh-cycle generation self-check | Validates the driver's own refresh generation before anything else in this role is trusted | Same core | CPU socket only | Medium |
+| Test | Fault caught | Prereq | Roles | Effort | Status |
+| --- | --- | --- | --- | --- | --- |
+| **CPU substitution smoke test** | Answers "is my Z80 bad?" definitively | Z80 hat built, master-mode core | CPU socket only | High (the core is the cost) | Open |
+| Instruction-set exerciser | Faults that only appear under realistic instruction-fetch patterns rather than flat read/write loops | Same core | CPU socket only | High (shared cost) | Open |
+| Refresh-cycle generation self-check | Validates the driver's own refresh generation before anything else in this role is trusted | Same core | CPU socket only | Medium | Open |
 
 **The substitution test is the flagship and deserves its framing.** Pull the Z80, install
 the hat, and re-run the existing DRAM, VRAM, and ROM tests *unchanged*. If they now pass,
@@ -140,14 +137,14 @@ execute it.
 Distinct from the existing `SignalOscilloscope` and `SignalGeneratorMenu`, which are manual
 inspection tools. These are automated and produce a verdict.
 
-| Test | Fault caught | Prereq | Roles | Effort |
-| --- | --- | --- | --- | --- |
-| **TEST\* takeover corruption rate** | Quantifies this machine's actual takeover reliability | `TEST*` | Edge | **Low-medium** |
-| RAS/CAS/MUX ordering sanity | Grossly wrong ordering, stuck lines, badly out-of-spec mux delay | Passive read | Edge | Medium-high |
-| WAIT-state round trip | Broken wait-state generation or handling | `TEST*` | Edge, CPU socket | Medium |
-| Crosstalk matrix | Adjacent-line coupling | `TEST*` | Edge | Medium (repair, not new) |
-| Clock presence and frequency | Dead or off-frequency clock | **CPU socket only** | CPU socket | Medium |
-| Reset propagation | Reset button or reset circuit faults | Operator interaction | Edge | Already exists |
+| Test | Fault caught | Prereq | Roles | Effort | Status |
+| --- | --- | --- | --- | --- | --- |
+| **TEST\* takeover corruption rate** | Quantifies this machine's actual takeover reliability | `TEST*` | Edge | **Low-medium** | Open; wants the bench to tell a corrupt takeover from a fault (was F3) |
+| RAS/CAS/MUX ordering sanity | Grossly wrong ordering, stuck lines, badly out-of-spec mux delay | Passive read | Edge | Medium-high | Open |
+| WAIT-state round trip | Broken wait-state generation or handling | `TEST*` | Edge, CPU socket | Medium | Open; a library bug first (was F14) |
+| Crosstalk matrix | Adjacent-line coupling | `TEST*` | Edge | Medium (repair, not new) | Built, experimental: bridged lines (1.1.0, `HARNESS_EXPERIMENTAL=1`) |
+| Clock presence and frequency | Dead or off-frequency clock | **CPU socket only** | CPU socket | Medium | Open |
+| Reset propagation | Reset button or reset circuit faults | Operator interaction | Edge | Already exists | Built (Bus Check's reset step) |
 
 **The takeover corruption-rate test is unusually high-leverage for its cost.** It repeats
 TEST\* acquisition against a known pattern and counts corruption, turning the generic
@@ -179,13 +176,13 @@ a test for bridged lines, not for coupling at speed: see the limits below.
 
 Not in the four requested areas, but cheap and genuinely useful.
 
-| Test | Why it earns a place | Prereq | Effort |
-| --- | --- | --- | --- |
-| **AVR self-Vcc check** | Stops the harness blaming the Model I for its own brownout. Uses the AVR's internal bandgap reference - no new hardware | None | **Low** |
-| Boot-time-to-ready benchmark | A slow boot is a classic *early* symptom of marginal RAM, ROM, or decode, before it becomes a hard failure | Reuses existing VRAM reads | Low |
-| **Cold-versus-warm differential** | Catches thermally intermittent faults, which are the hardest class to diagnose by hand | Result persistence | Medium |
-| Keyboard ghosting and rollover | Matrix diode or trace faults that single-key testing misses | `TEST*` | Low-medium |
-| Model I power rail measurement | Age-related supply sag under load | **New hardware** - a divider tap | Medium |
+| Test | Why it earns a place | Prereq | Effort | Status |
+| --- | --- | --- | --- | --- |
+| **AVR self-Vcc check** | Stops the harness blaming the Model I for its own brownout. Uses the AVR's internal bandgap reference - no new hardware. With a loop-back plug, the shield and the cable as well (was F11) | None; a plug for the second part | **Low** | Open |
+| Boot-time-to-ready benchmark | A slow boot is a classic *early* symptom of marginal RAM, ROM, or decode, before it becomes a hard failure | Reuses existing VRAM reads | Low | Open |
+| **Cold-versus-warm differential** | Catches thermally intermittent faults, which are the hardest class to diagnose by hand | Result persistence | Medium | Open |
+| Keyboard ghosting and rollover | Matrix diode or trace faults that single-key testing misses | `TEST*` | Low-medium | Open |
+| Model I power rail measurement | Age-related supply sag under load | **New hardware** - a divider tap | Medium | Open |
 
 **The cold-versus-warm differential ties the whole design together.** Run the suite at
 power-on, run it again after a 10-15 minute soak, and diff. It cannot exist without the
@@ -211,19 +208,19 @@ ledger where Target says "Model I", without an interface.
 | --- | --- | --- | --- | --- |
 | 1 | The Z80 tests itself | A routine written into RAM and hooked into a vector the ROM calls; the CPU runs an instruction and at-speed memory test and leaves the verdict in RAM. The only test of the Z80 and of real bus timing; checkable on the emulator | The program-injection gates | High |
 | 2 | Soak and repeat | A test looped for hours, failures by time: warm-only and intermittent faults | Counters | Low |
-| 3 | Takeover reliability figure | How often a takeover corrupts on this machine | Bench | Medium |
 | 4 | Guided physical steps | "Unplug the keyboard cable and run Bus Check again" to split the parts on one stuck line | The ledger | Medium |
 | 5 | Repair map on the PC | The board drawn from its KiCad layout, parts coloured by ledger state | The ledger's log lines | Medium |
-| 6 | Settings, evidence and a before/after report in EEPROM | Results survive power-off; proof that a repair worked | - | Medium |
-| 7 | EI drive-select loop, register walk, printer loop-back, RS-232 | More of the Expansion Interface by part; they write `37E0`-`37EF` | A consent step, the bench | Medium |
+| 6 | Settings, evidence and a before/after report in EEPROM | Results survive power-off; proof that a repair worked. The layout is designed in [architecture/roles-and-modes.md](architecture/roles-and-modes.md#eeprom-layout), the records in [architecture/test-framework.md](architecture/test-framework.md#result-persistence) | - | Medium |
 | 8 | Virtual tape recorder | Programs played into the cassette input and CSAVE recorded | The cassette tests' limits | High |
 | 9 | True retention test | Refresh paused for growing intervals finds weak DRAM cells | Bench | Medium |
 | 10 | Breadboard target | An EPROM and a static RAM on the connector as a known-good "machine" | Parts | Medium |
-| 11 | Loop-back plug and supply self-check | Shield, cable and the Mega's own voltage ruled out | A plug | Low-medium |
 | 12 | Results to SD; the report as a QR code | A report without a PC | SD, flash | Medium |
 | 13 | Known-good baseline | A healthy machine's signatures stored and compared | EEPROM or SD | Medium |
-| 14 | `WAIT*` round trip | The wait path to the Z80 | A library bug first | Medium |
-| 15 | Run-all with stop on a failed gate | Unattended diagnosis | The test framework | High |
+| 15 | Run-all with stop on a failed gate | Unattended diagnosis. Designed in [architecture/test-framework.md](architecture/test-framework.md) | The test framework | High |
+
+Ideas 3, 7, 11 and 14 were the same as rows of the sections above and are kept there: the
+takeover rate and the `WAIT*` round trip in D, the Expansion Interface's writes in B, the
+supply self-check in E.
 
 Smaller ones, each an extension of something that is there:
 
@@ -274,5 +271,6 @@ value-to-effort ratio and between them exercise every part of the new machinery:
    other result.
 4. **TEST\* takeover corruption rate** - tells the operator whether run-all can be trusted
    on this machine, which is a prerequisite for trusting run-all at all.
-5. **EI RAM** - proves the `runSpecializedTest` reuse claim with a third IC-reference
-   array.
+
+EI RAM was on this list; it was built in 1.2.0, and proves the reuse of the suite with a
+third table of chips.

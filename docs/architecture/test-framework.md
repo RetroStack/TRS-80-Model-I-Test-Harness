@@ -14,12 +14,17 @@ missing abstraction:
 2. Individual selection - browse and run any single test.
 3. Run-all - execute everything in sequence and produce one report.
 
-Today none are possible in general, because a test is not a thing. It is fused into the
-screen that draws it. `DRAMTestSuiteConsole` is simultaneously the UI (a `ConsoleScreen`),
-the navigation (`actionTaken` returns `new DRAMMenu()`), and the algorithm
-(`_executeOnce()` runs it inline). That fusion is exactly why `TestSuiteResult`, a struct
-with one result per RAM test pass, was declared and never instantiated (removed in 1.1.0,
-see git history): there is no seam through which a result could escape a screen.
+Part of this exists. The boot chain runs Target, Bus Check and HW Detection; every test is
+in a menu, the DRAM and VRAM Single menus run one algorithm, and Diagnosis opens the test
+the ledger asks for and comes back to it. Results leave their screens: `Globals` keeps one
+`TestOutcome` per `TestArea` (`setLastOutcome()`: the menus' marks and the report) and the
+probes each test noted (`recordEvidence()`, `ProbeEvidence.h`), from which the ledger works
+out which parts are cleared and which test decides most (`Diagnosis::nextTest()`).
+
+What is missing is run-all, because a test is still not a thing apart from its screen.
+`DRAMTestSuiteConsole` is the UI (a `ConsoleScreen`), the navigation (`actionTaken` returns
+the next screen) and the run (`_executeOnce()` runs it inline): an orchestrator has nothing
+to call.
 
 ## The mechanism
 
@@ -72,6 +77,20 @@ struct TestResultRecord {        // 5 bytes
   uint16_t    errorCount;
 };
 ```
+
+### On what exists
+
+Run-all reports into the model that is there, so that nothing has two places:
+
+- `TestDescriptor::area` is a `TestArea` (`test_types.h`) where one exists; an area
+  without one (Z80, signal) is added to it, not kept beside it. Eight fit today: a swap
+  keeps a bit per area in one byte (`SwapCheck.h`), and a ninth has to widen that first.
+- An orchestrated run records what a run from its menu records: `setLastOutcome()` for its
+  area, and its probes through `Globals.recordEvidence()`, so that the menus' marks, the
+  report and the ledger see it. `TestResultRecord` adds only what an outcome cannot say:
+  skipped, aborted, the error count.
+- The order of a run can be the ledger's: `Diagnosis::nextTest()` already names the test
+  that decides most of what is still open.
 
 `TestOutcome { PASS, FAIL, INCONCLUSIVE }` exists (`test_types.h`) and every test rolls
 its findings up into it. `TestVerdict` adds the three states that are not the outcome of a
