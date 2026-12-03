@@ -7,8 +7,10 @@ name    A Rev G with Z19 stuck: Screen Mirror, Diagnosis and the report, and wha
 # the deepest stack, with the ledger's tables on it, and the report reads
 # the ledger again from inside the log. scripts/size_check.sh budgets
 # static RAM by this figure, its HEAP_STACK_MOST: the two change together.
-# Measured 3,500 bytes (1.3.0); an OLED holds its 1 KB frame buffer on top
-# (4,525 bytes measured with the SSD1306 image).
+# Measured 3,240 bytes (1.4.0, with library 2.2.1; 3,500 in 1.3.0), held 32
+# bytes below the figure (52 in 1.3.0); an OLED holds its 1 KB frame buffer
+# on top (4,261 bytes measured with the SSD1306 image through Screen Mirror
+# and Diagnosis, 4,525 in 1.3.0).
 
 target  model-i revg
 fault   pin Z19 14 low
@@ -31,12 +33,12 @@ wait    "opening screen 'About'" 5000
 press   RIGHT
 expect  "Report: END" 20000
 # The firmware's own low-water mark: the room neither heap nor stack has
-# used, 536 B in 1.3.0. Lower than the 1,480 B the bench finds between them
-# at the closest (ram, below): the heap's peak, Screen Mirror, and the
-# stack's deepest point come at different moments.
+# used, 602 B in 1.4.0 (536 B in 1.3.0). Lower than the 1,424 B the bench
+# finds between them at the closest (ram, below): the heap's peak, Screen
+# Mirror, and the stack's deepest point come at different moments.
 atleast "minFree=" 400
 
 rules   clean
 fights  none
 refresh below 2000
-ram     used below 3552
+ram     used below 3272

@@ -83,11 +83,12 @@ Started in the code and not complete. These are to be finished, not removed.
       stick is held; a run, a second press and a swap take a button (1.3.0). Never tried with
       a joystick fitted, and the bench's joystick does not reach the firmware yet.
 - [ ] **Room in RAM for the OLED images.** Screen Mirror is where the heap and the stack hold
-      the most: 3,500 B, and 4,525 B with an OLED's frame buffer (measured on the bench,
-      1.3.0). `scripts/size_check.sh` budgets static RAM by it: the SSD1306 image has 218 B
-      to spare, the SH1106 image 45 B. A new screen class costs 54 B of static RAM (its table
-      of virtual functions), so the next one does not fit the SH1106 without RAM won back
-      elsewhere. The SH1106 does not run on the bench - nothing answers on its I2C bus - and
+      the most: 3,240 B, and 4,261 B with an OLED's frame buffer (measured on the bench,
+      1.4.0; 3,500 B and 4,525 B in 1.3.0). `scripts/size_check.sh` budgets static RAM by it,
+      32 B above the measurement (52 B in 1.3.0): the SSD1306 image has 133 B to spare, the
+      SH1106 image 8 B. A new screen class costs about 62 B of static RAM (its table of
+      virtual functions; 54 B with library 1.4.0), so the next one does not fit the SH1106
+      without RAM won back elsewhere. The SH1106 does not run on the bench - nothing answers on its I2C bus - and
       is taken to need what the SSD1306 does; a device that acknowledges on the bench's I2C
       bus would let it be measured.
 - [ ] **The memory viewers lose the first press after a page.** Found on the bench (1.3.0),

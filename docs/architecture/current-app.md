@@ -199,7 +199,7 @@ Each list names the files a change touches and the documents that follow it.
   `arduino_ide_includes.h` (constraints section 11; `check.sh` rule 3). File-scope names
   carry the screen's prefix: the Arduino path compiles every screen as one file.
 - Created with `makeScreen<T>()`, which returns null when there is no room. A new class
-  costs about 54 B of static RAM for its table of virtual functions: say so in the commit.
+  costs about 62 B of static RAM for its table of virtual functions: say so in the commit.
 - Its title is its menu label; its name, its footer hints and its log lines follow
   conventions 2.3, 2.4 and 3.1. The bench's table of menus has every row
   (`sim/scenarios/menus.txt`, `check.sh` rule 17).

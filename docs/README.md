@@ -85,24 +85,30 @@ KB. **The first 64 KB of flash is tighter.** Every string and table the firmware
 `F()`, `pgm_read_*`, `memcpy_P` or `strcpy_P` has to lie there, since those reads take a 16-bit
 address; `scripts/size_check.sh` fails an image whose flash data ends less than 256 bytes below
 it, and reports how much is left. A new screen class costs static RAM as well - its table of
-virtual functions is kept there, 54 bytes of it - and so does a `switch` that only maps values.
+virtual functions is kept there, 62 bytes of it for a console screen (54 with library 1.4.0) -
+and so does a `switch` that only maps values.
 
 ### Build footprint
 
-Measured at commit `4a1add3` (2 December 2026, 1.3.0), default options, ST7796 display:
+Measured for 1.4.0 (3 December 2026), built with library 2.2.1, default options, ST7796
+display:
 
 | Build | Flash | Static RAM |
 | --- | --- | --- |
-| PlatformIO, `mega2560` | 198,792 B (78.3%) | 3,190 B (38.9%) |
-| Arduino IDE / arduino-cli | 199,758 B (78.7%) | 3,305 B (40.3%) |
+| PlatformIO, `mega2560_ci` | 211,024 B (83.1%) | 3,528 B (43.1%) |
+| Arduino IDE / arduino-cli | 211,960 B (83.5%) | 3,641 B (44.4%) |
 
-The largest of the nine display builds are the two OLED ones: 201,300 B of flash with the
-SSD1306 and 3,493 B of static RAM with the SH1106. The budgets CI holds every build to are
-210,000 B of flash (200,000 B before 1.3.0, whose build-outs brought the SSD1306 image to
-it) and 4,096 B of static RAM, and for the two OLED ones 3,550 B: what heap and
-stack need at most is measured on the simulated bench (Screen Mirror, 3,500 B in 1.3.0), and an
-OLED's 1 KB frame buffer comes on top (`scripts/size_check.sh`). 1.2.1 was 191,312 B and
-3,367 B, 1.2.0 185,950 B and 3,306 B, 1.1.0 134,034 B and 2,858 B.
+The largest of the nine display builds are the two OLED ones: 213,634 B of flash with the
+SSD1306 and 3,822 B of static RAM with the SH1106. The budgets CI holds every build to are
+220,000 B of flash (200,000 B before 1.3.0, 210,000 B in 1.3.0; library 2.2.1 is about 12 KB
+larger than 1.4.0) and 4,096 B of static RAM, and for the two OLED ones 3,830 B (3,550 B in
+1.3.0): what heap and stack need at most is measured on the simulated bench (Screen Mirror,
+3,240 B in 1.4.0, 3,500 B in 1.3.0) and held 32 B below the figure the budget is computed
+from (52 B in 1.3.0), and an OLED's 1 KB frame buffer comes on top (`scripts/size_check.sh`).
+The SH1106 image has 8 B of that budget to spare, the SSD1306 image 133 B; with 52 B of
+headroom the SH1106 would be 12 B over. 1.3.0 was 198,792 B and 3,190 B (`mega2560`, library
+1.4.0), 1.2.1 191,312 B and 3,367 B, 1.2.0 185,950 B and 3,306 B, 1.1.0 134,034 B and
+2,858 B.
 
 The percentages are of what the toolchain reports as the maximum: 253,952 bytes of flash
 (the part's 256 KB less the bootloader) and 8,192 bytes of SRAM. Static RAM is `.data` plus

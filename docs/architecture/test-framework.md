@@ -179,7 +179,7 @@ a formatted log line all come out of it.
 | Orchestrator run state | ~16 B | index, count, filter mask, aggregate tallies |
 | Role/mode singleton | ~16 B | current role, unit id, capability cache |
 | Descriptor table | **0 B** | PROGMEM; 80 entries x 12 B = 960 B of flash |
-| **Total new steady-state** | **~350 B** | more than the OLED builds have left of their 3,550 B budget |
+| **Total new steady-state** | **~350 B** | more than the OLED builds have left of their 3,830 B budget |
 
 So the framework as drawn here does not fit every build: on the two OLED builds, whose
 budget leaves room for their 1 KB frame buffer, the static RAM it needs has to be found

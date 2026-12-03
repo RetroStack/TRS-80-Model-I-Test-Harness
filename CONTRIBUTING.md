@@ -70,7 +70,7 @@ and the dictionaries with a hash of their sources (rule 11).
 - The 8 KB of SRAM are shared by static data, heap and stack. A commit that adds static
   RAM says how much in its message. `scripts/size_report.sh <avr-size> <new.elf> <old.elf>`
   says which symbols grew; a new polymorphic class costs its table of virtual functions,
-  about 54 B, and a `switch` that only maps values becomes a table in RAM.
+  about 62 B for a screen, and a `switch` that only maps values becomes a table in RAM.
 - An entry in [CHANGELOG.md](CHANGELOG.md) for anything a user of the firmware can notice.
 - A change to a source of the fault dictionary - the `SOURCES` listed in
   `scripts/diagnosis/gen_dictionary.py`, a comment included - means computing the tables again:
