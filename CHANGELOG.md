@@ -3,6 +3,132 @@
 Newest entry first. Versions follow `major.minor.revision`: revision for additions and
 non-breaking changes, minor for breaking changes, major for rewrites.
 
+## 1.4.0 - 3 December 2026 - Built with library 2.2.1; a Workbench bench
+
+The firmware is built against the TRS-80 Model I Arduino library 2.2.1 (commit `7551221`)
+instead of commit `a2b61ed` (library 1.4.0), and the harness opens in Arduino Workbench. The
+library changed a great deal between the two; this entry says what that changes for the
+harness.
+
+**Read before installing:**
+
+- **Still none of it has run on a machine.** Everything has run on builds, host tests, the
+  simulated bench and Arduino Workbench. On a real Model I check first how `TEST*`, `INT*`
+  and `WAIT*` are taken and let go, and that the refresh runs at `OCR2A = 200` after a take
+  ([TODO.md](TODO.md)).
+- **Your library copy has to move.** The Arduino IDE build and `pio run -e mega2560` take the
+  library from your Arduino `libraries` folder: put it at commit `7551221` (README, "Building
+  with the Arduino IDE"); at `a2b61ed` the sketch no longer compiles. `mega2560_ci` and the
+  release workflow fetch the commit themselves, once it is on GitHub.
+- **The serial log has `[DBUG]` lines,** in every build: the library logs at its debug level
+  each take and release of the bus and each menu row activated. Keep them in a report. Its
+  other lines are worded anew - `M1Shield: loop(): opening screen 'Main Menu'` - and it adds
+  `[WARN]` lines of its own: `timer 2 runs memory refresh` at each start of the library, and,
+  on a Rev G, whose edge pin 39 is ground, `DETECT_5V (pin 17) reads low` at the first take
+  after it.
+- **The budgets are larger.** Flash: 220,000 B (210,000 before), as the library is about
+  12 KB larger. Static RAM for the two OLED images: 3,830 B (3,550 before), from what heap
+  and stack hold at most on the simulated bench, 3,240 B (3,500 B in 1.3.0), held 32 B below
+  the figure the budget is computed from, where 1.3.0 held 52 B. The headroom is smaller on
+  purpose: the SH1106 image is the tightest, with 8 B of its budget to spare, and with 52 B
+  of headroom it would be 12 B over. On the bench the SSD1306 image's heap and stack, with
+  its frame buffer, came no closer than 234 B. Every other display keeps 4,096 B.
+- **About on a 128x64 panel takes seven presses** before RIGHT sends the report (1.3.0 took
+  up to six): each full page waits for a button, and the page has grown - the library names
+  the panel `SSD1306 128x64 SPI` now, which takes two lines of its 21 columns.
+
+### What could harm a machine
+
+- `TEST*` is never driven HIGH. It is asserted as the library asserts it - the latch LOW, then
+  the pin an output - and let go as it lets go - an input, then its pull-up - in the check
+  before every take, in the bus check and in the Signal Generator. The Signal Generator
+  asserted it by its latch alone, which held only because the check before left the pin an
+  output.
+- A take of the bus goes by what the library answers: when `TEST*` does not read LOW 5 us
+  after it is asserted, nothing is held and nothing is driven.
+- The library no longer drives `INT*`, `WAIT*` or `TEST*` HIGH at start: nothing fights an
+  Expansion Interface that asks.
+- The DRAM refresh runs at `OCR2A = 200` again after everything that sets Timer 2 up. With
+  library 2.2.1 as it is, `begin()` after the Bus Check would have left no refresh at all, and
+  every take would have run it at the library's 89.
+- The refresh interrupt writes its period first, at every interrupt: 3 cycles, about 1.5%
+  more of the processor while the bus is held. The library arms the refresh with its own
+  period at the end of each take; when another interrupt delays the harness's own setting
+  past the first compare match, the first refresh ran at 89 - earlier, not later, so not a
+  hazard, but against the rule that the timer is as the harness set it while the bus is
+  held (constraints, sections 3 and 4). Now no bus pin moves before the period is 200.
+
+### What looks different
+
+- About and the report name the ST7796 `ST7796S 480x320`.
+- The ST7735 is the library's own provider, reported as 160 x 128 as before.
+- About on 128x64: seven presses to its last page, the display's name on two lines (above).
+
+### A Workbench bench
+
+`workbench/M1TestHarness.wbench`: the harness on a Mega with the M1 Shield, the ST7789
+320x240, the joystick, an SD card and a 16K Model I, revision E, built from the library
+checkout beside this repository ([workbench/README.md](workbench/README.md)). On the
+Workbench's Model I the Bus Check ends FAIL - data, address and strobes read as stuck high
+under `TEST*` - as it does for 1.3.0: a gap in how the Workbench models the bus under `TEST*`,
+not a fault of the harness or the library. The Workbench also reports the Model I's DRAM rows
+going 2 ms without refresh during the Bus Check: its raw hold of `TEST*` runs without refresh
+on purpose (constraints, section 5), on a Model I as well. An agent's `wb_build` passes only
+the properties of its own call, not the bench's; the window passes the bench's.
+
+### The bench, the models and the documents
+
+- The board models' bus cycles are 2.2.1's, and the fault dictionaries are computed again
+  from them: on the Rev G the probes see three faults of the address decoder more - one of
+  the strapping block Z3, two of the 74LS156 Z21 - since a bank its decoder never selects
+  now reads `00` instead of echoing the byte written; the interface alone is as before.
+- The simulated bench reads the library's new lines. Where nothing answers it reads `00`
+  now, not the last byte written: the library clears its data latch after a write
+  (constraints, section 20). So hardware detection reads `00/00` above 16K on the bench,
+  where it read `5F/5F`, and DRAM Single's Repeated Write finds a missing bank by itself; the
+  check of two values after it is held by the host tests.
+- A start without a reset, while a log line is being sent, can leave the firmware silent -
+  with library 1.4.0 as well. The bench's scenario jumps between two lines; the gap is in
+  [TODO.md](TODO.md).
+- The constraints read against 2.2.1: the refresh and `begin(2)` (sections 2-5), the pin map
+  (8), `readIO()`'s 1.25 us (16), `asmWait()` (17), what an undriven line reads (20), pin 39
+  (21), the shared lines (22); line citations point at 2.2.1. The library's issues in
+  TODO.md that 2.2.1 settles are ticked, with the version that settled each.
+
+### Footprint
+
+| Build | Flash | Static RAM |
+| --- | --- | --- |
+| PlatformIO, `mega2560_ci` | 211,022 | 3,528 |
+| Arduino IDE / arduino-cli | 211,950 | 3,641 |
+
+Bytes, with the ST7796 display. 1.3.0 was 198,792 and 3,190 (`mega2560`, library 1.4.0) and
+199,758 and 3,305 on the Arduino path. The largest builds are 213,626 (SSD1306) and 3,822
+(SH1106); every image's near flash data ends at least 20 KB below 64 KB, the SSD1306's at
+`0xAF6A`. The every-option image is 221,556 and 3,590, held to the part's limits as before.
+
+### How it was verified
+
+- Both build paths: the nine displays on the Arduino path against the library checkout at
+  `7551221`, every one within its budget and without a warning in the harness's own files;
+  `mega2560_ci` and the every-option image with `-Werror`.
+- 758 host tests, plain and with the sanitizers. The library-behaviour tests of the board
+  models that described 1.4.0 - an unanswered read echoing the last write, `begin()` against
+  `INT*`, `TEST*` asserted by its latch alone - describe 2.2.1; no expectation of the
+  diagnosis, the probes or the fault tables changed.
+- The fault tables computed again from 2.2.1's bus cycles, every fault a probe sees led back
+  to its part by the generator's own check.
+- The simulated bench, on the PlatformIO image and on the Arduino image of the ST7796: the 48
+  short scenarios (46 passed, the 2 that need a Level II ROM image skipped, as before), the
+  23 long ones and the bench's 32 self-tests; the two scenarios CI runs on the every-option
+  image. No binding rule broken.
+- Arduino Workbench: the bench built and walked as 1.3.0 was - boot, Bus Check, the main
+  menu, the joystick, About and its report, the oscilloscope - with the boot log naming
+  library 2.2.1 and the ST7789 320x240.
+- `scripts/check.sh`: 19 checks pass; 6 and 15 compare local copies and were run where there
+  are none, 10 needs the netlists.
+- **No machine has run it.**
+
 ## 1.3.0 - 2 December 2026 - Codebase sweep: safety, correct results, usability, support and cleanup
 
 A sweep of the whole codebase - 34 finders, a verifier per subject, an independent pass and

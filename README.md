@@ -7,7 +7,7 @@ the shield's display and on the serial port. From what the tests find it works o
 parts are cleared and which are suspect. It can also test an Expansion Interface, with a
 Model I or on its own.
 
-**Status: 1.3.0, in development.** Versions up to 1.0.x ran on the author's Model I. Nothing
+**Status: 1.4.0, in development.** Versions up to 1.0.x ran on the author's Model I. Nothing
 since the 1.1.0 sweep has run on a machine: it has been checked by builds for every display,
 by tests on the development computer and, since 1.2.0, on the simulated bench, against
 models of the boards made from their schematics

@@ -10,7 +10,7 @@
 #include "./Texts.h"
 
 // Store version string in PROGMEM to save RAM
-const char GlobalsClass::VERSION[] PROGMEM = "1.3.0";
+const char GlobalsClass::VERSION[] PROGMEM = "1.4.0";
 
 // HARNESS_BUILD_ID (config.h): from the command line, or from the header
 // that scripts/build_id.py generates for a PlatformIO build, or "dev".

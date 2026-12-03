@@ -96,10 +96,10 @@ display:
 
 | Build | Flash | Static RAM |
 | --- | --- | --- |
-| PlatformIO, `mega2560_ci` | 211,024 B (83.1%) | 3,528 B (43.1%) |
-| Arduino IDE / arduino-cli | 211,960 B (83.5%) | 3,641 B (44.4%) |
+| PlatformIO, `mega2560_ci` | 211,022 B (83.1%) | 3,528 B (43.1%) |
+| Arduino IDE / arduino-cli | 211,950 B (83.5%) | 3,641 B (44.4%) |
 
-The largest of the nine display builds are the two OLED ones: 213,634 B of flash with the
+The largest of the nine display builds are the two OLED ones: 213,626 B of flash with the
 SSD1306 and 3,822 B of static RAM with the SH1106. The budgets CI holds every build to are
 220,000 B of flash (200,000 B before 1.3.0, 210,000 B in 1.3.0; library 2.2.1 is about 12 KB
 larger than 1.4.0) and 4,096 B of static RAM, and for the two OLED ones 3,830 B (3,550 B in

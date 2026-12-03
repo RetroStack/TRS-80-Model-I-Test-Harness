@@ -4,7 +4,7 @@ What each screen of the Test Harness does, what it does to the Model I, and how 
 what it says. For installing the firmware see the [README](../README.md); when something
 does not work, [troubleshooting.md](troubleshooting.md).
 
-This describes firmware 1.3.0.
+This describes firmware 1.4.0.
 
 ## Contents
 
@@ -686,7 +686,7 @@ from. From the simulated bench, a Rev G with one DRAM output stuck low and DRAM 
 Checkerboard run on it:
 
 ```text
-[INFO] Boot: TRS-80 Model I Test Harness 1.3.0
+[INFO] Boot: TRS-80 Model I Test Harness 1.4.0
 [INFO] Target: RESULT proposed=Model I
 [INFO] Diag: START from=boot target=Model I board=Unknown
 [INFO] Ledger: bus check, 68 probes, 0 failed
