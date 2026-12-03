@@ -4,13 +4,16 @@
 // BusScope: guarded ownership of the Model I bus.
 //
 // Taking the bus means asserting TEST*. The library call that does it,
-// Model1.activateTestSignal(), returns nothing, and when TEST* already reads
-// LOW it logs a warning and does nothing at all. A caller that carried on
-// regardless then read zeros from a bus it did not own, with one library
-// error per byte, and reported them as chip faults.
+// Model1.activateTestSignal(), says whether it took the bus, but it does not
+// ask whether TEST* already reads LOW: it asserts the line and refuses only
+// when the line still reads HIGH 5 us later. Against a line that something
+// else holds LOW it takes a bus that is not free. A caller that carried on
+// regardless of a refusal read zeros from a bus it did not own, with one
+// library error per byte, and reported them as chip faults.
 //
 // A BusScope takes the bus through that same call, but first checks that it
-// is free, tells the caller whether it got it, and gives it back exactly once:
+// is free, goes by what the call says, tells the caller whether it got it,
+// and gives it back exactly once:
 //
 //   BusScope bus;
 //   if (!bus.acquire(F("ROM detection"))) {
@@ -92,21 +95,35 @@ const __FlashStringHelper* busUnreliableText();
 // Whether the TEST* pin goes LOW when the harness drives it LOW: a short to
 // +5 V, or a dead pin or trace, keeps it HIGH, and then the Z80 has not been
 // asked for its bus and nothing may be driven onto it. The pin is driven LOW
-// for a few microseconds, read back, and driven HIGH again before this
-// returns; nothing else is driven meanwhile. Every way of taking the bus asks
-// this first: BusScope below and the signal generator. (The bus check samples
-// the pin for 200 ms instead, as one of its findings.)
+// for a few microseconds, read back, and let go again before this returns -
+// an input with its pull-up on, as the library leaves the line released;
+// nothing else is driven meanwhile. TEST* is asserted as the library asserts
+// it: the latch LOW first, then the pin an output, so that it never drives
+// HIGH on the way. Every way of taking the bus asks this first: BusScope below
+// and the signal generator. (The bus check samples the pin for 200 ms
+// instead, as one of its findings.)
 inline bool testPinGoesLow() {
-  Model1LowLevel::configWriteTEST(OUTPUT);
   Model1LowLevel::writeTEST(LOW);
+  Model1LowLevel::configWriteTEST(OUTPUT);
   bool low = true;
   for (uint8_t sample = 0; sample < 4; sample++) {
     delayMicroseconds(1);
     low = low && Model1LowLevel::readTEST() == LOW;
   }
+  Model1LowLevel::configWriteTEST(INPUT);
   Model1LowLevel::writeTEST(HIGH);
   return low;
 }
+
+// Defined in M1TestHarness.ino, the one file that may touch Timer 2 and call
+// begin(2) (docs/constraints.md, sections 3 and 4).
+// Timer 2 back to the refresh period the harness runs at, which the library
+// overwrites: CTC mode, no prescaler, OCR2A = 200. The refresh interrupt is
+// left on or off as it is.
+void refreshTimerAsSet();
+// Model1.begin(2), then INT* and WAIT* let go and the refresh period set:
+// the library as the harness keeps it while it does not hold the bus.
+void startLibrary();
 
 class BusScope {
  public:
@@ -118,7 +135,7 @@ class BusScope {
   // Takes the bus. `who` names the caller in the log. Returns false, with one
   // log line and no bus access, when TEST* already reads LOW - something else
   // holds the bus, or the line is stuck - or when it does not go LOW when
-  // driven.
+  // driven, here or in the library.
   bool acquire(const __FlashStringHelper* who) {
     if (_held) {
       return true;
@@ -159,7 +176,14 @@ class BusScope {
       reportTestStaysHigh(who);
       return false;
     }
-    Model1.activateTestSignal();
+    // The library reads TEST* back once more, 5 us after it asserts it, and
+    // refuses with a line of its own; the bus pins stay inputs then.
+    if (!Model1.activateTestSignal()) {
+      reportTestStaysHigh(who);
+      return false;
+    }
+    // The library has just set Timer 2 up again with its own period.
+    refreshTimerAsSet();
     _held = true;
     return true;
   }
@@ -173,13 +197,15 @@ class BusScope {
 // INT* and WAIT* are shared lines: each has a pull-up on the Model I, and the
 // Expansion Interface pulls INT* low through open-collector outputs. A device
 // on such a line asserts by pulling low and releases by letting go. The
-// library instead leaves both pins driving HIGH whenever they are idle, which
-// fights the Expansion Interface every time it has an interrupt pending.
+// library releases both that way too, and leaves the Mega's pull-ups on. The
+// harness keeps them off while it does not read the lines: what reads them
+// chooses the pull-up for itself (the bus check by Target::busCheckPlan, EI
+// Check its own), as the firmware did when the library still drove both
+// HIGH.
 //
 // This puts both pins back to input with their pull-ups off. Model1.begin()
-// is the only library call that drives them, so it has to follow every
-// begin(): the one in setup() and the one in exitLowLevelMode(). TEST* is
-// left as the library drives it; it has no second driver. See
+// sets them, so it has to follow every begin(): startLibrary() does it. TEST*
+// is left as the library releases it, with its pull-up on. See
 // docs/constraints.md, section 22.
 inline void releaseSharedLines() {
   ControlLines::release(ControlLine::INT);
@@ -189,19 +215,23 @@ inline void releaseSharedLines() {
 // Handing the bus pins to code that drives them directly, and back.
 //
 // The bus diagnostic and the signal generator work on the pins with
-// Model1LowLevel and need the library out of the way while they do.
+// Model1LowLevel and need the library out of the way while they do. end()
+// gives Timer 2 back to the Arduino core's PWM; the timer is set again at
+// once, so that a raw hold of the bus runs with the timer as every hold
+// finds it (its interrupt stays off: no refresh, docs/constraints.md,
+// section 5).
 inline void enterLowLevelMode() {
   Model1.end();
+  refreshTimerAsSet();
 }
 
-// Deliberately begin() and not begin(2). begin(2) re-runs the Timer 2 setup
-// and overwrites OCR2A with the library default, undoing the refresh period
-// set in setup(). begin() leaves the timer registers alone, so refresh re-arms
-// correctly on the next activateTestSignal(). See docs/constraints.md,
-// section 4: begin(2) is called in setup() and nowhere else.
+// begin(2) and not begin(): in the library, begin() begins with end() and
+// keeps the refresh timer it is given, which for begin() is none - no
+// refresh at the next activateTestSignal(). begin(2) sets Timer 2 up with the
+// library's period, which startLibrary() sets back to the harness's. See
+// docs/constraints.md, section 4.
 inline void exitLowLevelMode() {
-  Model1.begin();
-  releaseSharedLines();
+  startLibrary();
 }
 
 #endif  // BUS_SCOPE_H

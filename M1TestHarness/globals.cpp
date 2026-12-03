@@ -392,8 +392,8 @@ void logSystemReport() {
                        (const __FlashStringHelper*)LIBRARY_ID);
   Globals.logger.infoF(
       F("Report: display=%s %ux%u refresh=OCR2A:%u joystick=%u experimental=%u debug=%u"),
-      M1Shield.getDisplayProvider().name(), M1Shield.getScreenWidth(), M1Shield.getScreenHeight(),
-      (unsigned int)OCR2A, (unsigned int)HARNESS_ENABLE_JOYSTICK,
+      M1Shield.getDisplayProvider().getName(), M1Shield.getScreenWidth(),
+      M1Shield.getScreenHeight(), (unsigned int)OCR2A, (unsigned int)HARNESS_ENABLE_JOYSTICK,
       (unsigned int)HARNESS_EXPERIMENTAL, (unsigned int)HARNESS_DEBUG);
 
   // What the harness wrote last to the two video settings; they cannot be

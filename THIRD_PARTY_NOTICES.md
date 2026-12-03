@@ -10,7 +10,7 @@ The source files of this repository stay under the MIT License.
 
 | Component | Version | Licence | Source |
 | --- | --- | --- | --- |
-| TRS-80 Model I Arduino Library | commit `a2b61edfebcc51f77d77981c02e2c17ce7738c3f` | MIT | https://github.com/RetroStack/TRS-80-Model-I-Arduino-Library |
+| TRS-80 Model I Arduino Library | 2.2.1, commit `75512219b9c167e1e0170a01bd9b33a315f189f4` | MIT | https://github.com/RetroStack/TRS-80-Model-I-Arduino-Library |
 | SD | 1.3.0 | GPL-3.0 | https://github.com/arduino-libraries/SD |
 | Adafruit GFX Library | 1.12.6 | BSD | https://github.com/adafruit/Adafruit-GFX-Library |
 | Adafruit BusIO | 1.17.4 | MIT | https://github.com/adafruit/Adafruit_BusIO |

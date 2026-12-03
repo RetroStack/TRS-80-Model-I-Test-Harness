@@ -485,12 +485,12 @@ bool BusCheckConsole::open() {
 void BusCheckConsole::close() {
   StatusLed::off();
 
-  // Restart Model1 when leaving diagnostic screen (never begin(2): see
-  // exitLowLevelMode()).
+  // Restart Model1 when leaving diagnostic screen (see exitLowLevelMode()).
   exitLowLevelMode();
-  // The library has just made TEST* an output driving HIGH. Against a line
-  // that something holds LOW that is a short: let it go again. The bus stays
-  // refused (BusScope.h) until a Bus Check finds the line free.
+  // The library has just made TEST* an input with its pull-up on. A line that
+  // something holds LOW is not the harness's to pull up: the pull-up goes off
+  // again. The bus stays refused (BusScope.h) until a Bus Check finds the line
+  // free.
   if (_testHeldLow) {
     Model1LowLevel::configWriteTEST(INPUT);
     Model1LowLevel::writeTEST(LOW);
@@ -512,19 +512,20 @@ void BusCheckConsole::close() {
 // (see actionTaken), where the diagnostic can be run again.
 //
 // testWasDriven: the pin is an output driving LOW, so the Z80 is held off its
-// bus until it is driven HIGH and released.
+// bus until the pin is released.
 // lowSamples: how many of the CONFIRM_LOOPS samples of the pin read LOW, for
 // the log.
-// The start of an abort, before its text: TEST* is let go - driven HIGH
-// first if the harness drives it, so the Z80 is not held off its bus while
-// the text prints - and the text begins a clean page, which waits for a
-// button: printed in the run's auto-clear, its first lines were cleared on
-// a panel of twelve lines or fewer.
+// The start of an abort, before its text: TEST* is let go - released as the
+// library releases it, an input and then its pull-up, if the harness drives
+// it, so the Z80 is not held off its bus while the text prints - and the text
+// begins a clean page, which waits for a button: printed in the run's
+// auto-clear, its first lines were cleared on a panel of twelve lines or
+// fewer.
 void BusCheckConsole::_beginAbort(bool testWasDriven) {
+  Model1LowLevel::configWriteTEST(INPUT);
   if (testWasDriven) {
     Model1LowLevel::writeTEST(HIGH);
   }
-  Model1LowLevel::configWriteTEST(INPUT);
   Paging::newPage(*this);
   setPagingMode(PAGING_WAIT_BUTTON);
 }
@@ -936,8 +937,10 @@ bool BusCheckConsole::_checkTestInactive() {
 bool BusCheckConsole::_activateTest() {
   setInk(*this, Ink::STEP);
   print(F("Taking the bus (TEST* LOW)..."));
+  // Activate TEST signal (active low - BUSREQ) as the library does: the
+  // latch LOW, then the pin an output, so that it never drives HIGH.
+  Model1LowLevel::writeTEST(LOW);
   Model1LowLevel::configWriteTEST(OUTPUT);
-  Model1LowLevel::writeTEST(LOW);  // Activate TEST signal (active low - BUSREQ)
   delay(BusChecks::SETTLE_DELAY);
 
   // Read the pin back. This is the harness reading its own output: it shows
@@ -1023,11 +1026,12 @@ void BusCheckConsole::_runBusChecks(Results& results) {
 // is what the pin does with no Model I attached: INCONCLUSIVE.
 void BusCheckConsole::_releaseTest(Results& results) {
   print(F("Releasing TEST*..."));
-  Model1LowLevel::configWriteTEST(OUTPUT);
-  Model1LowLevel::writeTEST(HIGH);  // Deactivate TEST signal (release BUSREQ)
+  // Deactivate TEST signal (release BUSREQ) as the library does: the pin an
+  // input, then its pull-up on. It never drives HIGH.
+  Model1LowLevel::configWriteTEST(INPUT);
+  Model1LowLevel::writeTEST(HIGH);
   delay(BusChecks::SETTLE_DELAY);
 
-  Model1LowLevel::configWriteTEST(INPUT);
   // No pull-up: what is read is the line, not the Mega - unless there is no
   // main board to pull it up, where the Mega's own has to.
   Model1LowLevel::writeTEST(_plan.sharedPullUps ? HIGH : LOW);
@@ -1047,10 +1051,9 @@ void BusCheckConsole::_releaseTest(Results& results) {
     return;
   }
 
-  // Back to how the library leaves the line while it is idle: driven HIGH.
-  // The level first, so that the pin never drives LOW on the way.
+  // Back to how the library leaves the line while it is idle: an input with
+  // its pull-up on.
   Model1LowLevel::writeTEST(HIGH);
-  Model1LowLevel::configWriteTEST(OUTPUT);
   println(results.testRelease == TestOutcome::PASS ? F(" OK (released)") : F(" ? (floating)"));
 }
 

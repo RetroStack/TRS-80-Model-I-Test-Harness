@@ -96,9 +96,8 @@ struct ModelIMachine {
     }
     bus.begin();
     bus.releaseSharedLines();
-    // Between those two the library drives INT* high against an Expansion
-    // Interface that is asking (test_boardsim_ei shows it). That moment is
-    // the start-up's, not the business of a test that uses this machine.
+    // Contentions are counted from here on: the start-up is not the business
+    // of a test that uses this machine.
     board.resetContentions();
     if (takeBus) {
       bus.takeBus();
@@ -199,7 +198,7 @@ struct EiMachine {
     clock = board.clockOf(board.part("Z19", ei));
     bus.begin();
     bus.releaseSharedLines();
-    board.resetContentions();  // see ModelIMachine: the start-up's own fight on INT*
+    board.resetContentions();  // counted from here on, as in ModelIMachine
     // Nothing here pulls INT* up - that resistor is on the main board. The
     // harness reads the line with its own pull-up on.
     bus.writeLine(BusLine::INT, true);

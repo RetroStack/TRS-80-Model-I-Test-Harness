@@ -337,7 +337,11 @@ void test_under_test_the_board_lets_go_of_what_the_harness_drives() {
   for (uint8_t bit = 0; bit < 16; bit++) {
     TEST_ASSERT_TRUE(machine.board.level(machine.bus.netOfAddress(bit)) != LZ);
   }
-  machine.bus.writeLine(BusLine::TEST, false);  // TEST* alone, nothing else driven
+  // As the bus check holds it: the pins taken from the library, which leaves
+  // no pull-up on, then TEST* alone asserted, nothing else driven.
+  machine.bus.end();
+  machine.bus.writeLine(BusLine::TEST, false);
+  machine.bus.configLine(BusLine::TEST, true);
   for (uint8_t bit = 0; bit < 16; bit++) {
     TEST_ASSERT_EQUAL(LZ, machine.board.level(machine.bus.netOfAddress(bit)));
   }
@@ -502,7 +506,9 @@ void test_rev_a_keeps_driving_ras_cas_and_mux_under_test() {
   const BusLine lines[] = {BusLine::RAS, BusLine::CAS, BusLine::MUX};
   for (size_t i = 0; i < OLDER_COUNT; i++) {
     BoardSim::ModelIMachine machine(OLDER[i], false);
-    machine.bus.writeLine(BusLine::TEST, false);  // TEST* alone
+    machine.bus.end();  // TEST* alone, as in the test above
+    machine.bus.writeLine(BusLine::TEST, false);
+    machine.bus.configLine(BusLine::TEST, true);
     for (size_t line = 0; line < 3; line++) {
       const bool driven = machine.board.level(machine.bus.netOfLine(lines[line])) != LZ;
       TEST_ASSERT_EQUAL_MESSAGE(fightsByDesign(OLDER[i]), driven, OLDER_NAMES[i]);

@@ -31,26 +31,9 @@ Display_ST7789_240x240 displayProvider;
 Display_ST7789_320x170 displayProvider;
 #elif HARNESS_DISPLAY == HARNESS_DISPLAY_ST7735
 #include <Display_ST7735.h>
-// The library turns this panel to landscape (setRotation(3)) and reports it
-// as 128 wide and 160 high, which put the footer, the progress bar and the
-// bottom rows below its last row. Here it reports the size it is turned to:
-// 160 x 128, a small display - no footer, no notifications.
-class HarnessST7735 : public Display_ST7735 {
- public:
-  static const uint16_t WIDTH = 160;
-  static const uint16_t HEIGHT = 128;
-  static_assert(HEIGHT <= 128, "a small display, as the library counts them");
-  const char* name() const override {
-    return "ST7735 160x128";
-  }
-  uint16_t width() const override {
-    return WIDTH;
-  }
-  uint16_t height() const override {
-    return HEIGHT;
-  }
-};
-HarnessST7735 displayProvider;
+// Turned to landscape and reported as 160 x 128: a small display - no footer,
+// no notifications.
+Display_ST7735 displayProvider;
 #elif HARNESS_DISPLAY == HARNESS_DISPLAY_ST7796
 #include <Display_ST7796.h>
 Display_ST7796 displayProvider;
@@ -112,6 +95,45 @@ void releaseBusAtStart() {
   PORTL &= (uint8_t)~shared;
 }
 
+// The DRAM refresh period: Timer 2 counts this many cycles plus one between
+// two refresh interrupts.
+//
+// Slower than the library's. Its default (CTC_TRIGGER = 89, prescaler 1)
+// gives a 90-cycle period against a ~71-cycle ISR - 79% of the CPU, so
+// everything interruptible runs 4.7x slower whenever TEST* is asserted.
+//
+// DRAM needs 128 rows refreshed every 2ms. At OCR2A = 200 a full sweep
+// takes 128 * 201 * 62.5ns = 1.61ms, still inside spec, for 35% CPU.
+//
+// This is deliberately slower than the library's own target: its sizing
+// comment calls OCR2A = 124 (a 1.0ms sweep) the minimum needed. The margin
+// here is about 0.39ms (20%) against the 2ms DRAM figure, calculated, not
+// measured. Do not raise the value: about 249 is the 2.0ms limit.
+static const uint8_t REFRESH_PERIOD = 200;
+
+// Timer 2 as the refresh runs on it: CTC mode, no prescaler, the period
+// above. The library sets the timer up with its own period in begin(2) and
+// again at every activateTestSignal(), and gives it back to the Arduino
+// core's PWM in end(): this follows each of them (BusScope.h). The interrupt
+// is left as it is - on while the bus is held, off otherwise. The period
+// first: once the refresh runs, its next interrupt is then the slower one.
+void refreshTimerAsSet() {
+  OCR2A = REFRESH_PERIOD;
+  TCCR2A = (uint8_t)(1 << WGM21);
+  TCCR2B = (uint8_t)(1 << CS20);
+}
+
+// The library started with Timer 2 for the refresh, as the harness keeps it
+// between two holds of the bus: INT* and WAIT* inputs, the period above. The
+// refresh interrupt is ISR(TIMER2_COMPA_vect) below; without begin(2) it never
+// runs, and every operation under TEST* is on DRAM that is not refreshed.
+// begin() first lets go of everything, as end() does.
+void startLibrary() {
+  Model1.begin(2);
+  releaseSharedLines();  // INT* and WAIT* idle as inputs, see BusScope.h
+  refreshTimerAsSet();
+}
+
 // Compact logo (64x64, 16-color palette + RLE) in PROGMEM
 #include "./Logo.h"
 
@@ -132,27 +154,7 @@ void setup() {
                        Model1.getVersionMajor(), Model1.getVersionMinor(),
                        Model1.getVersionRevision());
 
-  // Timer 2 drives DRAM refresh through ISR(TIMER2_COMPA_vect) below, and
-  // begin(2) is what sets it up. Without it the interrupt never runs: every
-  // operation under TEST* is then on DRAM that is not refreshed, and the
-  // retention pass fails on healthy hardware.
-  Model1.begin(2);
-  releaseSharedLines();  // INT* and WAIT* idle as inputs, see BusScope.h
-
-  // Slow the refresh down. The library's default (CTC_TRIGGER = 89, prescaler
-  // 1) gives a 90-cycle period against a ~71-cycle ISR - 79% of the CPU, so
-  // everything interruptible runs 4.7x slower whenever TEST is asserted.
-  //
-  // DRAM needs 128 rows refreshed every 2ms. At OCR2A = 200 a full sweep
-  // takes 128 * 201 * 62.5ns = 1.61ms, still inside spec, for 35% CPU.
-  //
-  // This is deliberately slower than the library's own target: its sizing
-  // comment calls OCR2A = 124 (a 1.0ms sweep) the minimum needed. The margin
-  // here is about 0.39ms (20%) against the 2ms DRAM figure, calculated, not
-  // measured. Do not raise the value: about 249 is the 2.0ms limit.
-  //
-  // Must be set AFTER begin(2), which writes OCR2A = CTC_TRIGGER itself.
-  OCR2A = 200;
+  startLibrary();
   Globals.logger.infoF(F("Boot: DRAM refresh OCR2A=%u"), (unsigned int)OCR2A);
 
   if (!M1Shield.begin(displayProvider)) {
@@ -162,11 +164,11 @@ void setup() {
     // The log says so, the LED shows it, and no screen is opened; loop() runs
     // without one.
     Globals.logger.errF(F("Boot: display %s did not start. Check HARNESS_DISPLAY in config.h"),
-                        displayProvider.name());
+                        displayProvider.getName());
     StatusLed::show(TestOutcome::FAIL);
     return;
   }
-  Globals.logger.infoF(F("Boot: display %s, %ux%u"), displayProvider.name(),
+  Globals.logger.infoF(F("Boot: display %s, %ux%u"), displayProvider.getName(),
                        M1Shield.getScreenWidth(), M1Shield.getScreenHeight());
 
 #if HARNESS_ENABLE_JOYSTICK
@@ -174,7 +176,8 @@ void setup() {
 #endif
 
   // The logo, for HARNESS_BOOT_LOGO_MS or until a button is pressed.
-  drawLogo(displayProvider.getGFX(), displayProvider.width(), displayProvider.height());
+  drawLogo(displayProvider.getGFX(), displayProvider.getScreenWidth(),
+           displayProvider.getScreenHeight());
   for (const unsigned long shownAt = millis(); millis() - shownAt < HARNESS_BOOT_LOGO_MS;) {
     if (anyButtonWasPressed()) {
       break;
@@ -203,12 +206,13 @@ void setup() {
 // purpose. See docs/constraints.md, section 5.
 //
 // WARNING: Timer 2 output-compare A is also Mega pin 10, the blue channel of
-// the shield's RGB LED. M1Shield::setLEDColor(r, g, b) calls analogWrite() on
-// that pin, and any value other than 0 or 255 writes OCR2A - silently
-// reprogramming the refresh period set in setup(). Every call site currently
-// uses the LEDColor enum overload, whose cases only ever pass 0 or 255, and
-// analogWrite short-circuits those to digitalWrite without touching the
-// timer. Do not introduce an intermediate-value call.
+// the shield's RGB LED. While begin(2) holds, M1Shield::setLEDColor(r, g, b)
+// only switches that pin on and off. Between Model1.end() and the next
+// begin(2) - the bus check and the signal generator - it calls analogWrite()
+// on it, and any value other than 0 or 255 writes OCR2A and the timer's mode.
+// Every call site uses the LEDColor enum overload, whose cases only ever pass
+// 0 or 255, and analogWrite short-circuits those to digitalWrite without
+// touching the timer. Do not introduce an intermediate-value call.
 ISR(TIMER2_COMPA_vect) {
   Model1.nextUpdate();
 }

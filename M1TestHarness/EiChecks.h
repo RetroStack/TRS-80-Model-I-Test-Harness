@@ -215,8 +215,9 @@ struct Bank {
 
 // Whether memory answers at an address at all. Two bytes that differ in
 // every bit go to two cells next to each other. Memory returns them, but
-// for a bit that is at fault. A bus that nothing drives returns the last
-// byte written for both (docs/constraints.md, section 20). With five bits
+// for a bit that is at fault. A bus that nothing drives returns the same for
+// both: what its lines hold, the last byte written as their charge or
+// nothing (docs/constraints.md, section 20). With five bits
 // or more of the eight coming back different, it is memory. What the cells
 // held is put back.
 template <typename Io>

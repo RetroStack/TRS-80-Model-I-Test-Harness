@@ -65,8 +65,7 @@ The rules behind these, and the rest of what the hardware does not forgive, are 
 
 Every one of these is compiled on each change. That shows that an option builds, not what
 it looks like on glass: the screens take their sizes from the width and height the display
-reports. For the ST7735 the library reports 128 x 160 for a panel it turns to 160 x 128; the
-sketch reports the size it is turned to.
+reports. The ST7735 is turned to landscape and reported as 160 x 128.
 
 ## Installing
 
@@ -90,8 +89,8 @@ avrdude -p atmega2560 -c wiring -P <port> -b 115200 -D -U flash:w:<file>.hex:i
    Adafruit ST7735 and ST7789 Library 1.11.0 and SD 1.3.0. Another display needs its own
    library as well; `M1TestHarness/config.h` lists them with their versions.
 3. Put the [TRS-80 Model I Arduino Library](https://github.com/RetroStack/TRS-80-Model-I-Arduino-Library)
-   into your Arduino `libraries` folder, at commit `a2b61ed`. The firmware is built and
-   tested against that commit; the library's pin assignments have changed between commits.
+   into your Arduino `libraries` folder, at commit `7551221` (2.2.1). The firmware is built
+   and tested against that commit; the library's pin assignments have changed between commits.
 4. Open `M1TestHarness/M1TestHarness.ino` and upload.
 
 ### Building with PlatformIO

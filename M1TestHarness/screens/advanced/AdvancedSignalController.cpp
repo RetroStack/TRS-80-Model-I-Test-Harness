@@ -126,7 +126,7 @@ void AdvancedSignalController::begin() {
     _isActive = true;
 
     // Bring the pins in line with the model, which says: nothing driven.
-    // Model1.end() leaves WAIT* and INT* as outputs driving HIGH; they are
+    // Model1.end() leaves every pin an input, TEST* too; WAIT* and INT* are
     // shared lines and float here until the operator sets them.
     _configureSignalDirections();
 
@@ -247,9 +247,11 @@ void AdvancedSignalController::setTestSignalActive(bool active) {
   _lastDataUpdate = 0;
 
   // Take the bus first, then start driving: the Model I's buffers switch off
-  // with TEST*, so nothing is driven against them.
+  // with TEST*, so nothing is driven against them. TEST* as testPinGoesLow()
+  // asserts it, the latch LOW before the pin is an output.
   _testSignalActive = true;
   Model1LowLevel::writeTEST(LOW);
+  Model1LowLevel::configWriteTEST(OUTPUT);
   _configureSignalDirections();
   StatusLed::working();  // the harness holds the bus, without DRAM refresh
   Globals.logger.infoF(F("SigGen: TEST* = LOW, bus taken, all lines float"));
@@ -302,7 +304,9 @@ void AdvancedSignalController::_resetModes() {
 }
 
 // Stop driving everything, then hand the bus back to the Z80. In that order:
-// once TEST* is released the Model I's buffers drive the bus again.
+// once TEST* is released the Model I's buffers drive the bus again. TEST* is
+// released as the library releases it: an input, then its pull-up on - never
+// driven HIGH.
 void AdvancedSignalController::_releaseBus() {
   _resetModes();
   _lastAddressUpdate = 0;
@@ -310,6 +314,7 @@ void AdvancedSignalController::_releaseBus() {
 
   _testSignalActive = false;
   _configureSignalDirections();
+  Model1LowLevel::configWriteTEST(INPUT);
   Model1LowLevel::writeTEST(HIGH);
 }
 

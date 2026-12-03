@@ -314,9 +314,10 @@ void probeDram(Bus& bus, uint8_t bank, Findings& findings) {
 // it was found; cassette output and motor are written off, as they are at
 // rest.
 //
-// A port that does not answer reads the echo of what was written to it,
-// with bit 7 clear: the flip-flop would pass by silence. It is asked about
-// only when the width has shown that the port answers.
+// A port that does not answer reads what its undriven lines hold: on the
+// Mega's pins that can be the byte just written, kept as their charge, with
+// bit 7 clear - the flip-flop would pass by silence. It is asked about only
+// when the width has shown that the port answers.
 template <typename Bus>
 void probeModePort(Bus& bus, Findings& findings) {
   const uint8_t before = bus.in(MODE_PORT);

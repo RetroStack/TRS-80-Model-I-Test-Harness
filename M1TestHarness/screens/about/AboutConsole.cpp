@@ -59,7 +59,7 @@ void AboutConsole::_executeOnce() {
 
   // What a support request needs to say about this unit. The display's
   // driver tells the images apart; its size joins it where there is room.
-  const char* displayName = M1Shield.getDisplayProvider().name();
+  const char* displayName = M1Shield.getDisplayProvider().getName();
   char size[12];
   snprintf_P(size, sizeof(size), PSTR("%ux%u"), M1Shield.getScreenWidth(),
              M1Shield.getScreenHeight());

@@ -66,10 +66,11 @@ void test_the_board_powers_up_and_comes_to_rest() {
   TEST_ASSERT_EQUAL_UINT32_MESSAGE(0, machine.board.contentions(), machine.board.contentionAt());
 }
 
-void test_the_library_alone_would_fight_the_interrupt_line() {
-  // docs/constraints.md, section 22: the library leaves INT* driving HIGH and
-  // the Expansion Interface pulls it low through an open collector. What the
-  // firmware does after every begin() ends the fight.
+void test_the_library_does_not_fight_the_interrupt_line() {
+  // docs/constraints.md, section 22: the Expansion Interface pulls INT* low
+  // through an open collector, and the library leaves the line released, an
+  // input: begin() fights nothing, neither does what the firmware does after
+  // it.
   BoardSim::Board board;
   const uint8_t ei = board.add(BoardEi::DEF);
   SimBus bus(board, ei, "J2");
@@ -77,7 +78,7 @@ void test_the_library_alone_would_fight_the_interrupt_line() {
   board.setInterruptRequest(board.part("Z42", ei), true);
   board.resetContentions();
   bus.begin();
-  TEST_ASSERT_TRUE(board.contentions() > 0);
+  TEST_ASSERT_EQUAL_UINT32(0, board.contentions());
   bus.releaseSharedLines();
   board.resetContentions();
   board.run(board.clockOf(board.part("Z19", ei)), 2 * TIMER_PERIOD_US * 8);
@@ -385,7 +386,7 @@ void test_a_dead_chip_in_one_unit_shows_in_its_bank_alone() {
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_the_board_powers_up_and_comes_to_rest);
-  RUN_TEST(test_the_library_alone_would_fight_the_interrupt_line);
+  RUN_TEST(test_the_library_does_not_fight_the_interrupt_line);
   RUN_TEST(test_the_latch_block_is_37e0_to_37ff);
   RUN_TEST(test_a_read_of_37e4_is_not_connected);
   RUN_TEST(test_the_block_does_not_repeat_elsewhere);

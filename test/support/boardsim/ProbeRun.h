@@ -180,6 +180,8 @@ struct LinePins {
 // keep it as one (ProbeEvidence::ofBusCheck).
 inline bool probeBusLines(SimBus& bus, Probes::Findings& findings, const Target::BusCheckPlan& plan,
                           bool interfaceAsks) {
+  // The bus check takes the pins from the library first (enterLowLevelMode()).
+  bus.end();
   bus.configLine(BusLine::TEST, false);
   // With a main board no pull-up: the line, not the Mega.
   bus.writeLine(BusLine::TEST, plan.sharedPullUps);
@@ -197,8 +199,10 @@ inline bool probeBusLines(SimBus& bus, Probes::Findings& findings, const Target:
   bus.configLine(BusLine::TEST, true);
   if (bus.readLine(BusLine::TEST)) {
     // The pin does not go low: the Z80 was not asked for its bus, and the
-    // bus check stops here as well.
+    // bus check stops here as well, and lets the pin go: an input, then its
+    // pull-up.
     findings.note(Probes::id(Probes::OTHER_LINE, Probes::TEST_NOT_HIGH), false);
+    bus.configLine(BusLine::TEST, false);
     bus.writeLine(BusLine::TEST, true);
     return false;
   }

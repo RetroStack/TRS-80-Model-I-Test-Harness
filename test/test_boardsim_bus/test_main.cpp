@@ -37,12 +37,18 @@ uint8_t romByte(uint16_t address) {
 // Taking and releasing the bus
 // ---------------------------------------------------------------------------
 
-void test_after_begin_the_shared_lines_are_driven_high_and_nothing_else() {
+void test_after_begin_nothing_is_driven_and_the_shared_lines_rest_high() {
+  // The board's pull-ups hold TEST*, INT* and WAIT* high; the harness drives
+  // none of them, so another device that pulls one low fights nobody.
   Machine machine;
   TEST_ASSERT_FALSE(machine.bus.holdsBus());
   TEST_ASSERT_TRUE(machine.bus.readLine(BusLine::TEST));
   TEST_ASSERT_TRUE(machine.bus.readLine(BusLine::INT));
   TEST_ASSERT_TRUE(machine.bus.readLine(BusLine::WAIT));
+  TEST_ASSERT_EQUAL_UINT32(0, machine.board.contentions());
+  machine.board.stickNet(machine.bus.netOfLine(BusLine::TEST), L0);
+  machine.board.stickNet(machine.bus.netOfLine(BusLine::INT), L0);
+  machine.board.stickNet(machine.bus.netOfLine(BusLine::WAIT), L0);
   TEST_ASSERT_EQUAL_UINT32(0, machine.board.contentions());
 }
 
@@ -82,6 +88,18 @@ void test_the_bus_is_refused_while_test_already_reads_low() {
   TEST_ASSERT_FALSE(machine.bus.holdsBus());
 }
 
+void test_the_bus_is_refused_when_test_does_not_go_low() {
+  // Something drives TEST* high: the Z80 has not been asked for its bus. The
+  // pin is let go again, and no cycle runs.
+  Machine machine;
+  machine.board.stickNet(machine.bus.netOfLine(BusLine::TEST), L1);
+  TEST_ASSERT_FALSE(machine.bus.takeBus());
+  TEST_ASSERT_FALSE(machine.bus.holdsBus());
+  TEST_ASSERT_EQUAL_HEX8(0x00, machine.bus.readMemory(0x0000));
+  machine.board.stickNet(machine.bus.netOfLine(BusLine::TEST), BoardSim::LZ);
+  TEST_ASSERT_TRUE(machine.bus.readLine(BusLine::TEST));
+}
+
 void test_releasing_the_bus_lets_go_of_everything() {
   Machine machine;
   TEST_ASSERT_TRUE(machine.bus.takeBus());
@@ -91,27 +109,34 @@ void test_releasing_the_bus_lets_go_of_everything() {
   TEST_ASSERT_EQUAL(L1, machine.board.level(machine.bus.netOfLine(BusLine::TEST)));
   // With TEST* high the board drives its own bus again; the harness must not.
   TEST_ASSERT_EQUAL_UINT32(0, machine.board.contentions());
+  // TEST* itself is let go, not driven HIGH: held low, it fights nobody.
+  machine.board.stickNet(machine.bus.netOfLine(BusLine::TEST), L0);
+  TEST_ASSERT_EQUAL_UINT32(0, machine.board.contentions());
 }
 
 // ---------------------------------------------------------------------------
 // The Mega's pins
 // ---------------------------------------------------------------------------
 
-void test_an_unanswered_read_echoes_the_last_byte_written() {
-  // docs/constraints.md, section 20: the data port goes back to input with
-  // its latch as the write left it, so its pull-ups are on for the 1 bits.
+void test_a_write_leaves_no_pull_up_on() {
+  // docs/constraints.md, section 20: the data port goes back to input after
+  // a write and its latch is cleared, so an unanswered read does not echo
+  // the byte written through the pull-ups. What it reads is what the
+  // firmware asks for with pull(), or what a floating line reads.
   Machine machine;
   TEST_ASSERT_TRUE(machine.bus.takeBus());
   machine.bus.writeMemory(0x8000, 0xA5);  // nothing is at 0x8000 on a main board
-  TEST_ASSERT_EQUAL_HEX8(0xA5, machine.bus.readMemory(0x8000));
-  machine.bus.writeMemory(0x8000, 0x3C);
+  TEST_ASSERT_EQUAL_HEX8(0x00, machine.bus.readMemory(0x8000));
+  machine.bus.pull(0x3C);
   TEST_ASSERT_EQUAL_HEX8(0x3C, machine.bus.readMemory(0x8000));
+  machine.bus.writeIO(0xFE, 0xFF);  // nothing answers at port FE either
+  TEST_ASSERT_EQUAL_HEX8(0x00, machine.bus.readIO(0xFE));
 }
 
 void test_what_a_floating_line_reads_is_a_setting() {
   Machine machine;
   TEST_ASSERT_TRUE(machine.bus.takeBus());
-  machine.bus.writeMemory(0x8000, 0x00);  // no pull-up left on
+  machine.bus.writeMemory(0x8000, 0x00);  // a write leaves no pull-up on
   TEST_ASSERT_EQUAL_HEX8(0x00, machine.bus.readMemory(0x8000));
   machine.bus.setFloatingReadsHigh(true);
   TEST_ASSERT_EQUAL_HEX8(0xFF, machine.bus.readMemory(0x8000));
@@ -221,12 +246,13 @@ void test_a_ram_test_pass_finds_a_dead_chip_in_its_bit() {
 
 int main(int, char**) {
   UNITY_BEGIN();
-  RUN_TEST(test_after_begin_the_shared_lines_are_driven_high_and_nothing_else);
+  RUN_TEST(test_after_begin_nothing_is_driven_and_the_shared_lines_rest_high);
   RUN_TEST(test_without_the_bus_a_cycle_does_nothing);
   RUN_TEST(test_taking_the_bus_pulls_test_low_and_drives_the_address_and_strobes);
   RUN_TEST(test_the_bus_is_refused_while_test_already_reads_low);
+  RUN_TEST(test_the_bus_is_refused_when_test_does_not_go_low);
   RUN_TEST(test_releasing_the_bus_lets_go_of_everything);
-  RUN_TEST(test_an_unanswered_read_echoes_the_last_byte_written);
+  RUN_TEST(test_a_write_leaves_no_pull_up_on);
   RUN_TEST(test_what_a_floating_line_reads_is_a_setting);
   RUN_TEST(test_memory_cycles_reach_rom_video_ram_and_dram);
   RUN_TEST(test_a_write_to_rom_changes_nothing_and_fights_nobody);

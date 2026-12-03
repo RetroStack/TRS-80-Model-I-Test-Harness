@@ -133,28 +133,40 @@ Timer 2's registers written only in `setup()`); on the simulated bench the rule
 
 ## 4. Model1.begin(2) resets the refresh period
 
-`Model1.begin(2)` re-runs the timer setup and overwrites `OCR2A` with the library
-default, undoing the value set in `setup()`.
+`Model1.begin(2)` sets Timer 2 up with the library's period (`CTC_TRIGGER = 89`), undoing
+the period of 200 the harness runs at (section 2). So does every `activateTestSignal()`,
+which sets the timer up again before it arms the refresh (`activateMemoryRefresh()` in
+`src/Model1.cpp`), and `Model1.end()` gives the timer back to the Arduino core's PWM.
 
-Two screens take the pins away from the library with `Model1.end()` and have to hand them
-back: the bus diagnostic (`BusCheckConsole::close()`) and the signal generator
-(`AdvancedSignalController::end()`). Both do it through `exitLowLevelMode()` in
-`BusScope.h`, which deliberately calls `Model1.begin()` rather than `begin(2)`.
+`Model1.begin()` without a timer is no way round it: it begins with `end()` and keeps the
+timer it is given, which is none, so the next `activateTestSignal()` holds the bus with no
+refresh at all.
 
-**Rule: call `Model1.begin(2)` only in `setup()`.** Everywhere else use `Model1.begin()`,
-which leaves `_timer` and the Timer 2 registers alone so refresh re-arms correctly on the
-next `activateTestSignal()`.
+The harness therefore sets the timer back after each of them, from `M1TestHarness.ino`:
 
-**Held by:** `scripts/check.sh` rule 14 (`Model1.begin(2)` only in `M1TestHarness.ino`); on the
-simulated bench the rule `refresh-timer`, which breaks when the refresh period is not 200 while
-the bus is held.
+- `startLibrary()` - `begin(2)`, `releaseSharedLines()`, then `refreshTimerAsSet()` - in
+  `setup()`, and in `exitLowLevelMode()` (`BusScope.h`), where the bus diagnostic
+  (`BusCheckConsole::close()`) and the signal generator (`AdvancedSignalController::end()`)
+  hand the pins back to the library;
+- `refreshTimerAsSet()` - CTC mode, no prescaler, `OCR2A = 200`, the interrupt left as it is -
+  after `Model1.end()` in `enterLowLevelMode()`, and in `BusScope` after every
+  `activateTestSignal()` that took the bus.
+
+**Rule: call `Model1.begin(2)` only through `startLibrary()`, and write Timer 2's registers
+only in `M1TestHarness.ino`.** A library call that sets the timer up again is followed by
+`refreshTimerAsSet()`.
+
+**Held by:** `scripts/check.sh` rule 14 (`Model1.begin(2)` and Timer 2's registers only in
+`M1TestHarness.ino`); on the simulated bench the rule `refresh-timer`, which breaks when the
+refresh period is not 200 while the bus is held.
 
 ## 5. Who refreshes DRAM, and when
 
 Refresh is armed by one thing only, the library call:
 
-- `Model1::begin()` ends with `deactivateMemoryRefresh()` - refresh starts **off**.
-- `activateTestSignal()` arms the refresh ISR (library `Model1.cpp`).
+- `Model1::begin(2)` sets Timer 2 up with its interrupt off - refresh starts **off**.
+- `activateTestSignal()` arms the refresh ISR (library `Model1.cpp`), with the timer set up
+  again (section 4).
 - `deactivateTestSignal()` disarms it.
 - `Model1::end()` disarms it.
 
@@ -178,8 +190,8 @@ Model I never survives harness power-up, because the boot diagnostic alone is lo
 
 **Rule: a new raw `TEST*` hold must be listed here with its reason.** Everything else takes
 the bus through a `BusScope` (`BusScope.h`), which makes the library call only after
-checking that `TEST*` is free and that it goes LOW when driven, reports whether it got the
-bus, and releases only what it took. The signal generator asks the same before it drives
+checking that `TEST*` is free and that it goes LOW when driven, goes by what the call
+answers, reports whether it got the bus, and releases only what it took. The signal generator asks the same before it drives
 anything.
 
 The useful corollary still stands: any feature that runs with `TEST*` released - cassette

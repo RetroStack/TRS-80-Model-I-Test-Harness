@@ -34,7 +34,7 @@ env:
   # Commit of RetroStack/TRS-80-Model-I-Arduino-Library the firmware is tested
   # against. platformio.ini ([env:mega2560_ci]) pins the same commit - change
   # both together.
-  M1_LIBRARY_REF: a2b61edfebcc51f77d77981c02e2c17ce7738c3f
+  M1_LIBRARY_REF: 75512219b9c167e1e0170a01bd9b33a315f189f4
 
 jobs:
   checks:

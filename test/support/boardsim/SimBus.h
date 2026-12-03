@@ -6,17 +6,19 @@
 //
 // The pins are the AVR's. Each has a direction and an output latch: as an
 // output it drives the latch's level; as an input it lets go, and pulls up
-// weakly while its latch is 1. The library switches the data port to input
-// without clearing the latch, so after a write the pull-ups are on for the
-// bits that were 1 (docs/constraints.md, section 20). That is modelled here
-// because several rules of the firmware exist only because of it.
+// weakly while its latch is 1. The library clears the data port's latch each
+// time it switches the port back to input after a write, so no pull-up is
+// left on by a write: what a data line that nothing drives reads is what the
+// firmware asks for with pull(), or what the test sets for a floating line
+// (docs/constraints.md, section 20). The model keeps no charge.
 //
 // The cycles are the library's (Model1.cpp at commit
-// a2b61edfebcc51f77d77981c02e2c17ce7738c3f, which platformio.ini pins;
+// 75512219b9c167e1e0170a01bd9b33a315f189f4, 2.2.1, which platformio.ini pins;
 // scripts/check.sh rule 5 holds the two together), one pin change at a time
 // and in its order, so that what a board model makes of them is what it
-// would make of the library. A new library commit is checked against these
-// cycles, and the dictionaries computed again, before this line changes.
+// would make of the library. A write that leaves a pin as it was is left
+// out. A new library commit is checked against these cycles, and the
+// dictionaries computed again, before this line changes.
 
 #include <stdint.h>
 
@@ -173,9 +175,38 @@ class SimBus {
   // The library's sequences.
   // ---------------------------------------------------------------------
 
-  // Model1.begin(): the three shared lines driven HIGH, everything else an
-  // input with its latch as the library leaves it.
+  // Model1.end(), the short way the firmware takes it: while the library
+  // does not hold the bus - in enterLowLevelMode() (BusScope.h), and at the
+  // start of begin(). The strobes become inputs, then every latch is
+  // cleared: the strobes', the buses' and those of INT*, TEST* and WAIT*,
+  // which become inputs first. No pull-up is left on, and nothing is driven.
+  void end() {
+    releaseControl_();
+    writeLine(BusLine::RAS, false);
+    writeLine(BusLine::MUX, false);
+    writeLine(BusLine::CAS, false);
+    writeLine(BusLine::RD, false);
+    writeLine(BusLine::WR, false);
+    writeLine(BusLine::IN, false);
+    writeLine(BusLine::OUT, false);
+    configAddressBus(false);
+    writeAddressBus(0x0000);
+    configDataBus(false);
+    writeDataBus(0x00);
+    configLine(BusLine::INT, false);
+    configLine(BusLine::TEST, false);
+    configLine(BusLine::WAIT, false);
+    writeLine(BusLine::INT, false);
+    writeLine(BusLine::TEST, false);
+    writeLine(BusLine::WAIT, false);
+    held_ = false;
+  }
+
+  // Model1.begin(): end() first, then SYS_RES* and INT_ACK* inputs, the
+  // pull-ups of INT*, TEST* and WAIT* on (begin() reads the three there), and
+  // those of the strobes but MUX, so that they rest high. Nothing is driven.
   void begin() {
+    end();
     writeLine(BusLine::SYS_RES, false);
     writeLine(BusLine::INT_ACK, false);
     configLine(BusLine::SYS_RES, false);
@@ -183,18 +214,16 @@ class SimBus {
     writeLine(BusLine::INT, true);
     writeLine(BusLine::TEST, true);
     writeLine(BusLine::WAIT, true);
-    configLine(BusLine::INT, true);
-    configLine(BusLine::TEST, true);
-    configLine(BusLine::WAIT, true);
-    releaseControl_();
-    configAddressBus(false);
-    configDataBus(false);
-    held_ = false;
+    writeLine(BusLine::RAS, true);
+    writeLine(BusLine::CAS, true);
+    writeLine(BusLine::RD, true);
+    writeLine(BusLine::WR, true);
+    writeLine(BusLine::IN, true);
+    writeLine(BusLine::OUT, true);
   }
 
   // What the firmware does after every begin() (BusScope.h): INT* and WAIT*
-  // back to inputs with their pull-ups off, because the library leaves them
-  // driving HIGH and an Expansion Interface pulls INT* low.
+  // back to inputs with their pull-ups off; what reads them chooses its own.
   void releaseSharedLines() {
     configLine(BusLine::INT, false);
     writeLine(BusLine::INT, false);
@@ -202,13 +231,25 @@ class SimBus {
     writeLine(BusLine::WAIT, false);
   }
 
-  // activateTestSignal(): refused when TEST* already reads LOW. Returns
-  // whether the bus is held afterwards (the library returns nothing).
+  // activateTestSignal(), behind the check the firmware makes first
+  // (BusScope.h): refused, with no pin changed, when TEST* already reads LOW.
+  // Then TEST* asserted - the latch LOW, then an output - and read
+  // back: a line that something drives HIGH is let go again, an input with
+  // its pull-up, and the bus refused, as the library does 5 us later. Then
+  // the address an output, the data an input, and the strobes at their idle
+  // levels before they become outputs. Returns whether the bus is held
+  // afterwards.
   bool takeBus() {
     if (!readLine(BusLine::TEST)) {
       return false;
     }
     writeLine(BusLine::TEST, false);
+    configLine(BusLine::TEST, true);
+    if (readLine(BusLine::TEST)) {
+      configLine(BusLine::TEST, false);
+      writeLine(BusLine::TEST, true);
+      return false;
+    }
     configAddressBus(true);
     configDataBus(false);
     writeLine(BusLine::RAS, true);
@@ -229,7 +270,8 @@ class SimBus {
     return true;
   }
 
-  // deactivateTestSignal().
+  // deactivateTestSignal(): the strobes and the buses inputs, then TEST*
+  // released - an input, then its pull-up on.
   void releaseBus() {
     if (!held_) {
       return;
@@ -237,6 +279,7 @@ class SimBus {
     releaseControl_();
     configDataBus(false);
     configAddressBus(false);
+    configLine(BusLine::TEST, false);
     writeLine(BusLine::TEST, true);
     held_ = false;
   }
@@ -263,7 +306,8 @@ class SimBus {
     return data;
   }
 
-  // writeMemory().
+  // writeMemory(). The data pins become inputs again at its end, and then
+  // their latch is cleared.
   void writeMemory(uint16_t address, uint8_t data) {
     if (!held_) {
       return;
@@ -280,6 +324,7 @@ class SimBus {
     writeLine(BusLine::RAS, true);
     writeLine(BusLine::MUX, false);
     configDataBus(false);
+    writeDataBus(0x00);
   }
 
   // readIO(): the port number on the low address byte, zero above it.
@@ -298,7 +343,7 @@ class SimBus {
     return data;
   }
 
-  // writeIO().
+  // writeIO(), which leaves the data pins as writeMemory() does.
   void writeIO(uint8_t port, uint8_t data) {
     if (!held_) {
       return;
@@ -313,6 +358,7 @@ class SimBus {
     writeLine(BusLine::OUT, true);
     writeLine(BusLine::MUX, false);
     configDataBus(false);
+    writeDataBus(0x00);
   }
 
   // One step of the refresh interrupt: the next of 128 rows, RAS* alone.
