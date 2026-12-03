@@ -48,6 +48,7 @@ to build may depend on an unresolved Spike.** Read it before trusting a document
 | [architecture/current-app.md](architecture/current-app.md) | As built | For whoever changes the firmware: the screens and how they lead to each other, who takes the bus and how, where state and logic live. |
 | [constraints.md](constraints.md) | Binding | Hardware and toolchain invariants every change must respect. **Read this first.** |
 | [conventions.md](conventions.md) | Binding | How the firmware is written: screens, the words on the display, the format of the serial log. Binding for new code. |
+| [../workbench/README.md](../workbench/README.md) | As built | The harness in Arduino Workbench: the bench, where the library checkout has to be, and what the Workbench shows that a Model I would not - Bus Check ends FAIL there. |
 | [simulated-bench.md](simulated-bench.md) | As built | The firmware image in an AVR simulator against board models generated from the netlists: how to run it, how to write a scenario, what it has measured, and what it cannot show. |
 | [architecture/test-framework.md](architecture/test-framework.md) | Ready to build | The test registry, result model, and orchestrator that unify boot diagnostics, single-test selection, and run-all. |
 | [architecture/bus-acquisition.md](architecture/bus-acquisition.md) | Ready to build | Bus ownership as a scoped, verified, accounted resource - and why the acquisition count dominates run reliability. |

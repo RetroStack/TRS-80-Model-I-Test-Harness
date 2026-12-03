@@ -20,3 +20,8 @@ build/
 
 # Local audit register (working notes, not versioned)
 /docs/audit/
+
+# Arduino Workbench: its builds, and what lands on the bench's SD card
+.build/
+/workbench/card/*
+!/workbench/card/README.TXT
