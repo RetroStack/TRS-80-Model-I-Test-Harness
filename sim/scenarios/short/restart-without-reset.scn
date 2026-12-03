@@ -7,16 +7,25 @@ name    The firmware starts again without a reset while it holds the bus: it let
 # was never heard again. Now it lets go of the bus before anything else and
 # starts as after a reset.
 #
-# The jump comes as the library's line that it takes the bus has been sent:
-# hardware detection holds the bus, and no line is being sent. At some
-# moments while a line is being sent the restarted firmware is not heard
-# again, with library 1.4.0 as with 2.2.1 (TODO.md); 20 ms after "Detect:
-# START", where this jumped up to 1.3.0, is one of them since the library
-# logs there.
+# The jump comes half a second into the first pass of DRAM Single's
+# Checkerboard: the bus is held, the refresh runs, and nothing is being sent -
+# the START line has gone out, and the pass writes its line when it ends,
+# after more than a second (the refuse step below fails the scenario if it
+# has). A jump while the serial port sends can leave the restarted firmware
+# silent, with library 1.4.0 as with 2.2.1 (TODO.md); up to 1.3.0 this jumped
+# 20 ms after "Detect: START", where the library writes lines now.
 
 target  model-i revg
-wait    "Detect: START" 60000
-wait    "activateTestSignal(): taking the bus" 5000
+wait    "opening screen 'Main Menu'" 60000
+select  "DRAM"
+wait    "opening screen 'DRAM'" 5000
+select  "DRAM Single"
+wait    "opening screen 'DRAM Single'" 5000
+select  "Checkerboard"
+press   RIGHT
+wait    "DRAM: START range=4000-7FFF tested=FF passes=2" 10000
+run     500
+refuse  "DRAM: Checkerboard normal errors="
 restart allowed
 mega    jump 0
 expect  "Boot: TRS-80 Model I Test Harness" 5000

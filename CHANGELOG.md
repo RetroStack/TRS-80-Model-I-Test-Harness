@@ -87,9 +87,10 @@ the properties of its own call, not the bench's; the window passes the bench's.
   (constraints, section 20). So hardware detection reads `00/00` above 16K on the bench,
   where it read `5F/5F`, and DRAM Single's Repeated Write finds a missing bank by itself; the
   check of two values after it is held by the host tests.
-- A start without a reset, while a log line is being sent, can leave the firmware silent -
-  with library 1.4.0 as well. The bench's scenario jumps between two lines; the gap is in
-  [TODO.md](TODO.md).
+- A start without a reset, while the serial port is sending, can leave the firmware silent -
+  with library 1.4.0 as well, at other moments. The bench's scenario now jumps half a second
+  into a DRAM test, where nothing is being sent; the gap, its likely cause and a candidate
+  fix are in [TODO.md](TODO.md).
 - The constraints read against 2.2.1: the refresh and `begin(2)` (sections 2-5), the pin map
   (8), `readIO()`'s 1.25 us (16), `asmWait()` (17), what an undriven line reads (20), pin 39
   (21), the shared lines (22); line citations point at 2.2.1. The library's issues in

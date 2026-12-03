@@ -99,12 +99,15 @@ Started in the code and not complete. These are to be finished, not removed.
       that pending wait takes the press. A host test of the layout against the console's
       rule, then one line fewer.
 - [ ] **A start without a reset is not always survived.** Found on the bench (1.4.0), with
-      library 1.4.0 already: a jump to address 0 at some moments while a log line is being
-      sent - 1 ms after hardware detection's `lower-case mod` line on 1.3.0, 20 ms after
-      `Detect: START` on 1.4.0 - and the firmware is not heard again. At other moments it
-      starts as after a reset (`restart-without-reset.scn`). Not known yet: what the
-      restarted firmware waits for; the serial port's interrupts, which the start does not
-      switch off, are the first suspect.
+      library 1.4.0 already: a jump to address 0 while the serial port is sending, and the
+      firmware is not heard again; whether it is depends on the moment, so on the image's
+      timing. Where nothing is being sent it starts as after a reset
+      (`restart-without-reset.scn`). The likely cause, read from the Arduino core's
+      `HardwareSerial` (AVR core 1.8.7) and not proven: the transmit interrupt stays on across
+      the jump while `Serial`'s constructor sets both ends of its buffer to 0; after `sei()`
+      one interrupt sends a byte, `Serial.begin()` switches the interrupt off, and the first
+      write finds the buffer full and waits for an interrupt that does not come. The candidate
+      fix: `releaseBusAtStart()` switches the port off as a reset does (`UCSR0B = 0`).
 
 ## Not ported from the serial tool
 
