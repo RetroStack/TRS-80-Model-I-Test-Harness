@@ -213,7 +213,14 @@ void setup() {
 // Every call site uses the LEDColor enum overload, whose cases only ever pass
 // 0 or 255, and analogWrite short-circuits those to digitalWrite without
 // touching the timer. Do not introduce an intermediate-value call.
+//
+// The period is written first, at every interrupt (3 cycles): the library
+// arms the refresh with its own period at the end of activateTestSignal(),
+// and when another interrupt delays BusScope's refreshTimerAsSet() past the
+// first compare match, this is the first code that runs at that period. No
+// bus pin moves before it is 200 again.
 ISR(TIMER2_COMPA_vect) {
+  OCR2A = REFRESH_PERIOD;
   Model1.nextUpdate();
 }
 
