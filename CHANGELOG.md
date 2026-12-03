@@ -3,9 +3,155 @@
 Newest entry first. Versions follow `major.minor.revision`: revision for additions and
 non-breaking changes, minor for breaking changes, major for rewrites.
 
-## 1.3.0 - 28 November 2026 - Codebase sweep: safety, correct results, usability, support and cleanup
+## 1.3.0 - 2 December 2026 - Codebase sweep: safety, correct results, usability, support and cleanup
 
-In progress.
+A sweep of the whole codebase - 34 finders, a verifier per subject, an independent pass and
+a critic - found 377 things to do. This release does them in eleven phases: the instruments
+that test the firmware first, then what could harm a machine, results that described the
+wrong machine, what misled the operator, the documents, the features that were half built,
+the bench and CI, a cleanup that changes nothing visible, and the fault model. Five are not
+done: four cost more than they give (log names unified, two log tags renamed, Target on
+About, the lower-case modification on the board models), and one waits for a measurement on
+hardware (TODO.md).
+
+**Read before installing:**
+
+- **Still none of it has run on a machine.** Versions up to 1.0.x ran on the author's Model
+  I; everything since has run on builds, host tests and the simulated bench. What to check
+  first on real hardware is in [TODO.md](TODO.md).
+- **The Signal Generator no longer drives `INT*` and `WAIT*` HIGH push-pull.** HIGH on those
+  two lines is the pin let go with its pull-up on: the interface's `INT*` is open
+  collector, and a push-pull HIGH fought it (constraints, section 22).
+- **The bus is taken only when `TEST*` reads LOW,** and a line the last Bus Check found held
+  is not driven at one press: HW Detection, the RAM suites and the Keyboard tester ask
+  first. A Rev A's own pattern on an unset board does not count as held.
+- **Some buttons mean something new.** Target opened from the main menu: MENU leaves the
+  setting as it was. LEFT on Diagnosis opens a page that asks before the ledger and a swap
+  are forgotten. A test opened from Diagnosis leads back to it.
+- **Seven songs are new.** The themes still under copyright are replaced with public-domain
+  melodies; Tetris is the folk song Korobeiniki and keeps that name.
+- **Releases carry notices and a source archive.** The source stays MIT; the `.hex` images,
+  which contain GPL code, are distributed under GPL-3.0 terms.
+- **The ledger suspects more.** The fault model now holds inputs that hold their whole line,
+  open CMOS inputs and open pull-up resistors: with `D7` held low the DRAM and the video RAM
+  of bit 7 are suspects, where they were undecided; with `INT*` held low on a Model I alone
+  its pull-up R50 is a suspect beside the connector; and a CMOS chip is at best partly
+  tested. Where a line is held the list is longer: up to 16 parts on the Rev G (13 before)
+  and 34 with an interface (14).
+
+### What could harm a machine
+
+- Near flash data is kept below 64 KB on every image, measured by `size_check.sh` with a
+  256-byte guard; before, the SH1106 and all-options images read texts past it as garbage.
+  The fault tables moved to far flash.
+- The build refuses a library commit whose pin map differs from constraints section 8.
+- A restart without reset releases the buses and refresh first.
+- Nothing is driven unless `TEST*` reads back LOW; a held `TEST*` is left undriven.
+- The Signal Generator's HIGH on `INT*` and `WAIT*` (above).
+- Power order, the interface's two connectors and what contributors must not do are in the
+  documents (constraints, CONTRIBUTING, the pull request checklist).
+
+### Results that describe this machine and this run
+
+- Forgetting the evidence forgets the menu marks; a run without a verdict clears its mark,
+  turns the LED off and ends with the MENU prompt, on every screen.
+- The DRAM size follows detection until the operator sets it; "not set" instead of 0KB.
+- A single RAM algorithm does not pass where no memory answers; a stopped pass says
+  stopped and keeps its counts.
+- Evidence is kept only for a board the target has; "nothing answers" only when nothing
+  ever answered; one bad cell is a failure, not something that comes and goes.
+- `INT*` held low on a Model I alone is a ledger failure; the quick probes follow the board
+  family, ask the gap at 3400-37DF on a Japanese board, and keep the lower-case bit out of
+  the stock table.
+- "Looks right?" counts only after All Characters and Frame; port reads are settled; `INT*`
+  is sampled once it has had time to rise; buttons pressed before a screen has spoken do
+  nothing.
+- A swap is judged when the owed test notes nothing, and a pending swap is in the report.
+
+### The operator
+
+- A page filled exactly no longer hangs the 128x64 boot; a full page shows that it waits;
+  results wait for a button; Help and the menus page on 128x64 panels, with the page in the
+  title; 21-column panels keep checksums, chip names and verdicts whole.
+- A refused action says why, on the row ("No bus") and in a notification that fits.
+- HW Detection stays on screen when opened on request; Diagnosis shows its conclusions
+  first and the parts on DOWN; the RAM summary comes back on RIGHT.
+- Every judging screen announces its verdict, LED and log first; Welcome names Target as
+  the next step; the joystick has a repeat guard and its gates want a centred stick.
+- EI Check shows bit 6 of `37E0` beside `INT*`, and asks whether `37E0` is decoded on each
+  line its select decodes ("Kept by 37C0 to 17E0"); EI Single and EI Viewer are new.
+- The cassette suite keeps a result; Target listens for a running machine's keyboard scan
+  before it takes the bus.
+
+### Diagnosis and the fault model
+
+- The bus check's verdict on each line is one piece of code (`BusLineCheck.h`) that the
+  screen runs on the Mega's pins and the fault tables on the board models.
+- New faults: every input shorted inside its chip, holding its whole line; every input of a
+  CMOS part open, which no probe clears; every pull resistor open, in the tables where a
+  probe sees it (three on the Rev G). Faults on which the model does not settle are left
+  out and named.
+- The ledger's evidence is in the log as sets, and `scripts/diagnosis/replay.cpp` replays a
+  log on a PC with the firmware's own code.
+
+### Log and support
+
+- EI Check's failures are errors with what failed; ROM Detection has its START line; Detect
+  and Report have one key per value; the Report has the build path, the library commit,
+  the display and the lowest free memory; an out-of-memory line has its figures; the
+  failed probe, the bus check's START fields, a dropped swap and the canary's readings are
+  logged.
+- `check.sh` checks every log line against conventions 3.1.
+- Troubleshooting has a row for every failure text; a bug form for operators without a PC;
+  third-party notices, the songs' provenance and a security policy.
+
+### The bench, CI and releases
+
+- The bench refuses malformed scenarios, sees a restarted firmware, counts only true
+  refresh cycles, bounds the fights it exempts, checks the shared lines, the ground pins and
+  the refresh timer, finds menu rows by label, and every scenario closes with its rules.
+- New on the bench: ROM sums and strap faults, Rev D and Rev E, a running Z80 that scans
+  the keyboard, the mirror, viewers and Cassette, the all-options image.
+- CI runs the bench on the images a release publishes, keeps images, ELFs and logs, runs the
+  long set and cppcheck weekly, the host tests with sanitizers and on macOS; releases have a
+  dry run, SHA256SUMS and provenance; Python requirements are hashed.
+
+### Cleanup that changes nothing visible
+
+Value-to-text lookups as flash tables, one bus adapter, one table of screen names, shared
+strings, helpers for notifications, confirm windows, line drives, text and bit counts,
+addresses defined once, logging at the outcome's level, each header's functions in its own
+file, names per the conventions, shared test helpers, and dead code removed. Proven by
+byte-identical images, symbol diffs and bench traces line by line.
+
+### Footprint
+
+| Build | Flash | Static RAM |
+| --- | --- | --- |
+| PlatformIO, `mega2560` | 198,792 | 3,190 |
+| Arduino IDE / arduino-cli | 199,758 | 3,305 |
+
+Bytes, with the ST7796 display. 1.2.1 was 191,312 and 3,367. The fault tables are in far
+flash; every image's near flash data ends at least 21 KB below 64 KB, the default's at
+`0xA38A`. The budgets CI holds every display's build to are 210,000 B of flash - 200,000
+before this release, whose build-outs passed it - and 4,096 B of static RAM, 3,550 B for the
+two OLED builds; the largest builds are 201,300 (SSD1306) and 3,493 (SH1106).
+
+### How it was verified
+
+- Both build paths for every commit that changes the firmware; at the end of each phase the
+  nine displays on the Arduino path and the all-options image, with where their flash data
+  ends.
+- 757 host tests, built with clang and with GCC 15. A fix began with a reproducer - a host
+  test or a scenario - that failed before it and passes after; where nothing here can see
+  the defect (a hang inside the library on a panel the bench does not draw, a panel's
+  orientation) the arithmetic is tested on the host.
+- The four regenerations of the fault tables each passed `gen_dictionary.py --full-check`.
+  The first two left the tables as they were; the other two change them on purpose, and
+  every scenario that names a suspect was gone through.
+- The 71 scenarios of the simulated bench on the final image: none failed or was skipped,
+  and no binding rule was broken in any of them.
+- **No machine has run it.**
 
 ## 1.2.1 - 25 November 2026 - Swap and confirm, a second sign of an interface, the bench against a logic analyser
 

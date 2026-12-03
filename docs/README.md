@@ -89,20 +89,20 @@ virtual functions is kept there, 54 bytes of it - and so does a `switch` that on
 
 ### Build footprint
 
-Measured at commit `63b9cd4` (25 November 2026), default options, ST7796 display:
+Measured at commit `4a1add3` (2 December 2026, 1.3.0), default options, ST7796 display:
 
 | Build | Flash | Static RAM |
 | --- | --- | --- |
-| PlatformIO, `mega2560` | 191,312 B (75.3%) | 3,367 B (41.1%) |
-| Arduino IDE / arduino-cli | 192,252 B (75.7%) | 3,480 B (42.5%) |
+| PlatformIO, `mega2560` | 198,792 B (78.3%) | 3,190 B (38.9%) |
+| Arduino IDE / arduino-cli | 199,758 B (78.7%) | 3,305 B (40.3%) |
 
-The largest of the nine display builds are the two OLED ones: 193,780 B of flash with the
-SSD1306 and 3,670 B of static RAM with the SH1106. The budgets CI holds every build to are
+The largest of the nine display builds are the two OLED ones: 201,300 B of flash with the
+SSD1306 and 3,493 B of static RAM with the SH1106. The budgets CI holds every build to are
 210,000 B of flash (200,000 B before 1.3.0, whose build-outs brought the SSD1306 image to
 it) and 4,096 B of static RAM, and for the two OLED ones 3,550 B: what heap and
 stack need at most is measured on the simulated bench (Screen Mirror, 3,500 B in 1.3.0), and an
-OLED's 1 KB frame buffer comes on top (`scripts/size_check.sh`). 1.2.0 was 185,950 B and
-3,306 B, 1.1.0 134,034 B and 2,858 B.
+OLED's 1 KB frame buffer comes on top (`scripts/size_check.sh`). 1.2.1 was 191,312 B and
+3,367 B, 1.2.0 185,950 B and 3,306 B, 1.1.0 134,034 B and 2,858 B.
 
 The percentages are of what the toolchain reports as the maximum: 253,952 bytes of flash
 (the part's 256 KB less the bootloader) and 8,192 bytes of SRAM. Static RAM is `.data` plus
