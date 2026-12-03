@@ -8,31 +8,31 @@ name    Rev G alone, then TEST* stuck high: a test that cannot take the bus clea
 
 target  model-i revg
 wait    "Detect: RESULT" 90000
-wait    "Opening screen 'Main Menu'" 30000
+wait    "opening screen 'Main Menu'" 30000
 select  "Exp Interface"
-wait    "Opening screen 'Exp Interface'" 5000
+wait    "opening screen 'Exp Interface'" 5000
 select  "EI Check"
 expect  "[ERR ] EI: RESULT FAIL" 30000
 press   MENU
-wait    "Opening screen 'Exp Interface'" 5000
+wait    "opening screen 'Exp Interface'" 5000
 press   MENU
-wait    "Opening screen 'Main Menu'" 5000
+wait    "opening screen 'Main Menu'" 5000
 
 fault   net ~{TEST} high
 select  "HW Detection"
 expect  "[ERR ] Detect: RESULT SKIPPED bus not available" 30000
 press   SELECT
-wait    "Opening screen 'Main Menu'" 5000
+wait    "opening screen 'Main Menu'" 5000
 select  "Exp Interface"
-wait    "Opening screen 'Exp Interface'" 5000
+wait    "opening screen 'Exp Interface'" 5000
 select  "EI Check"
 expect  "[ERR ] EI: RESULT SKIPPED bus not available" 30000
 press   MENU
-wait    "Opening screen 'Exp Interface'" 5000
+wait    "opening screen 'Exp Interface'" 5000
 press   MENU
-wait    "Opening screen 'Main Menu'" 5000
+wait    "opening screen 'Main Menu'" 5000
 select  "About"
-wait    "Opening screen 'About'" 5000
+wait    "opening screen 'About'" 5000
 press   RIGHT
 expect  "detection=none dram=none vram=none rom=none eiCheck=none eiRam=none" 10000
 

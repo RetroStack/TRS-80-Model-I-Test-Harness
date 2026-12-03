@@ -19,7 +19,7 @@ expect  "Diag: Model I running" 30000
 expect  "Diag: keyboard scan heard (reads=" 30000
 expect  " elsewhere=0 " 5000
 expect  "[INFO] Detect: RESULT PASS" 60000
-wait    "Opening screen 'Main Menu'" 30000
+wait    "opening screen 'Main Menu'" 30000
 
 refuse  "[ERR"
 rules   clean

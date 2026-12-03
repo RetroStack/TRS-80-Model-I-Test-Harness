@@ -8,28 +8,28 @@ name    A healthy Rev G: a test that has run is passed over, and LEFT forgets th
 # Diagnosis offered next.
 
 target  model-i revg
-wait    "Opening screen 'Main Menu'" 90000
+wait    "opening screen 'Main Menu'" 90000
 select  "Board Rev"
-wait    "Opening screen 'Board Rev'" 5000
+wait    "opening screen 'Board Rev'" 5000
 select  "Rev G"
-wait    "Opening screen 'Main Menu'" 5000
+wait    "opening screen 'Main Menu'" 5000
 select  "ROM"
-wait    "Opening screen 'ROM'" 5000
+wait    "opening screen 'ROM'" 5000
 select  "ROM Detection"
 wait    "[WARN] ROM: RESULT INCONCLUSIVE" 60000
 press   MENU
-wait    "Opening screen 'ROM'" 5000
+wait    "opening screen 'ROM'" 5000
 press   MENU
-wait    "Opening screen 'Main Menu'" 5000
+wait    "opening screen 'Main Menu'" 5000
 
 select  "Diagnosis"
 expect  "Ledger: next ROM Detection" 20000
 wait    "Ledger: END" 5000
 press   RIGHT
-wait    "Opening screen 'DRAM Tests'" 5000
+wait    "opening screen 'DRAM Tests'" 5000
 # Opened from Diagnosis, its MENU leads back there.
 press   MENU
-expect  "Opening screen 'Diagnosis'" 5000
+expect  "opening screen 'Diagnosis'" 5000
 wait    "Ledger: END" 20000
 press   LEFT
 expect  "Ledger: clear asked" 5000
@@ -38,9 +38,9 @@ press   RIGHT
 expect  "Ledger: cleared" 5000
 expect  "Ledger: empty" 5000
 press   MENU
-wait    "Opening screen 'Main Menu'" 5000
+wait    "opening screen 'Main Menu'" 5000
 select  "About"
-wait    "Opening screen 'About'" 5000
+wait    "opening screen 'About'" 5000
 press   RIGHT
 expect  "Report: busCheck=none detection=none dram=none vram=none rom=none eiCheck=none eiRam=none" 10000
 

@@ -14,7 +14,7 @@ expect  "Target: RESULT proposed=" 30000
 press   DOWN 2
 press   SELECT
 expect  "-> EI outward" 5000
-wait    "Opening screen 'Main Menu'" 10000
+wait    "opening screen 'Main Menu'" 10000
 
 select  "Target"
 expect  "Target: START from=menu" 5000

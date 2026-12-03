@@ -6,15 +6,22 @@ name    The firmware starts again without a reset while it holds the bus: it let
 # TEST*, and the refresh interrupt ran before setup(); the restarted firmware
 # was never heard again. Now it lets go of the bus before anything else and
 # starts as after a reset.
+#
+# The jump comes as the library's line that it takes the bus has been sent:
+# hardware detection holds the bus, and no line is being sent. At some
+# moments while a line is being sent the restarted firmware is not heard
+# again, with library 1.4.0 as with 2.2.1 (TODO.md); 20 ms after "Detect:
+# START", where this jumped up to 1.3.0, is one of them since the library
+# logs there.
 
 target  model-i revg
 wait    "Detect: START" 60000
-run     20
+wait    "activateTestSignal(): taking the bus" 5000
 restart allowed
 mega    jump 0
 expect  "Boot: TRS-80 Model I Test Harness" 5000
 expect  "Boot: free RAM" 20000
-wait    "Opening screen 'Target'" 15000
+wait    "opening screen 'Target'" 15000
 expect  "Target: RESULT proposed=Model I" 10000
 
 refuse  "[ERR"

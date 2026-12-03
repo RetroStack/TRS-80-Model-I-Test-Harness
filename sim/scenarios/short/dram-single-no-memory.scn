@@ -1,26 +1,33 @@
 name    Rev G with 16K, set to 32K: one algorithm alone does not pass where no memory answers
 
 # Repeated Write fills the range with one value and reads it back. Where no
-# memory answers every bit echoes the last byte written, and before 1.3.0
-# the algorithm alone ended PASS over 8000-BFFF, where nothing is fitted.
-# After the passes each bank is asked whether every bit keeps two values:
-# none of the second bank's does.
+# memory answers, a line no chip drives reads its charge - on a board often
+# the byte just written - and before 1.3.0 the algorithm alone ended PASS
+# over 8000-BFFF, where nothing is fitted. Since then each bank is asked
+# after passes that found nothing whether every bit keeps two values
+# (RamTests::checkTwoValues; test_ram_tests).
+#
+# The bench keeps no charge, and since library 2.2.0 clears its data latch
+# after a write nothing echoes the byte either (constraints, section 20):
+# the reads above 16K give 00, and the algorithm finds the second bank wrong
+# by itself, so the check of two values is not reached. With library 1.4.0
+# the latch echoed the last byte here and this scenario ended at that check.
 
 target  model-i revg
 
-wait    "Opening screen 'Main Menu'" 90000
+wait    "opening screen 'Main Menu'" 90000
 select  "DRAM"
-wait    "Opening screen 'DRAM'" 5000
+wait    "opening screen 'DRAM'" 5000
 select  "DRAM Size"
 wait    "Config: DRAM size 16KB -> 32KB" 5000
 select  "DRAM Single"
-wait    "Opening screen 'DRAM Single'" 5000
+wait    "opening screen 'DRAM Single'" 5000
 select  "Repeated Write"
-wait    "Opening screen 'DRAM Single'" 5000
+wait    "opening screen 'DRAM Single'" 5000
 press   RIGHT
 expect  "DRAM: START range=4000-BFFF" 10000
-expect  "DRAM: memory that keeps no two values in 1 bank(s)" 120000
-expect  "[ERR ] DRAM: RESULT FAIL errors=1 no two values kept" 5000
+expect  "[ERR ] DRAM: RESULT FAIL errors=32768 first=8000" 120000
+refuse  "DRAM: RESULT PASS"
 
 rules   clean
 fights  none

@@ -6,7 +6,7 @@ name    A healthy Rev G: LEFT on Diagnosis asks before it clears the ledger, and
 
 target  model-i revg
 
-wait    "Opening screen 'Main Menu'" 90000
+wait    "opening screen 'Main Menu'" 90000
 select  "Diagnosis"
 wait    "Ledger: END" 20000
 press   LEFT
@@ -16,9 +16,9 @@ expect  "Ledger: kept" 5000
 wait    "Ledger: END" 20000
 refuse  "Ledger: cleared"
 press   MENU
-wait    "Opening screen 'Main Menu'" 5000
+wait    "opening screen 'Main Menu'" 5000
 select  "About"
-wait    "Opening screen 'About'" 5000
+wait    "opening screen 'About'" 5000
 press   RIGHT
 expect  "Report: busCheck=INCONCLUSIVE detection=PASS" 10000
 

@@ -17,12 +17,12 @@ expect  "Target: ras=0 rd=1 pin39low=0 asked=0 rom=0 keyboard=0 clock=0" 30000
 expect  "Target: RESULT proposed=EI outward" 5000
 run     7000
 refuse  "Config: target"
-refuse  "Opening screen 'Bus Check'"
+refuse  "opening screen 'Bus Check'"
 
 press   SELECT
 expect  "Config: target not set -> EI outward" 5000
 # Not on to the bus check: the main menu.
-wait    "Opening screen 'Main Menu'" 5000
+wait    "opening screen 'Main Menu'" 5000
 refuse  "Diag: START"
 
 # Bus Check from the menu.
@@ -30,14 +30,14 @@ select  "Bus Check"
 expect  "Bus: not taken (bus check), the target is an interface's outward connector" 10000
 expect  "[ERR ] Diag: RESULT SKIPPED bus must not be taken" 5000
 press   SELECT
-wait    "Opening screen 'Main Menu'" 5000
+wait    "opening screen 'Main Menu'" 5000
 
 # HW Detection.
 select  "HW Detection"
 expect  "Bus: not taken (hardware detection), the target is an interface's outward connector" 10000
 expect  "[ERR ] Detect: RESULT SKIPPED bus not available" 5000
 press   SELECT
-wait    "Opening screen 'Main Menu'" 5000
+wait    "opening screen 'Main Menu'" 5000
 
 # Without the bus the keyboard test reads no key, says so where the count
 # goes, and offers no reset of a progress it cannot make.
@@ -47,7 +47,7 @@ refuse  "Keyboard: START"
 press   RIGHT
 refuse  "Keyboard: reset asked for"
 press   MENU
-wait    "Opening screen 'Main Menu'" 5000
+wait    "opening screen 'Main Menu'" 5000
 refuse  "Keyboard: no key pressed"
 
 rules   clean

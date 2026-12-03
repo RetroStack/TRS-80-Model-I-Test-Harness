@@ -336,8 +336,11 @@ Every line starts with the area it comes from:
 | `Shield` | The shield test: which buttons were seen |
 | `UI` | The harness itself: a screen that could not be created |
 
-The tag is written out in the format string. The library's own lines carry its tags
-(`Model1:`, `M1Shield:`, `MenuScreen:`). `scripts/check_log.py` (check.sh, rule 20) holds the
+The tag is written out in the format string. The library's own lines carry its tags, with
+the screen's title in brackets where a screen writes it, and then the function that writes
+the line: `M1Shield: loop(): opening screen 'Main Menu'`, `MenuScreen[Main Menu]:
+actionTaken(): item 12 'About' activated`, `Model1: begin(): ...`. Some of them are at the
+library's debug level (section 3.2). `scripts/check_log.py` (check.sh, rule 20) holds the
 firmware's lines to this table and to the verdict words below, and the scenarios to the
 lines: a verdict is expected with its level (`"[ERR ] DRAM: RESULT FAIL"`), and a refused
 text has to be one a format of the firmware can print.
@@ -442,6 +445,13 @@ bit that was wrong.
 | `warnF` | Something the reader should not miss, short of a fault: an inconclusive result, a timeout, an assumed value, a caution shown to the operator |
 | `infoF` | The run of things: start-up, a test's START and its PASS, a changed setting |
 | `LOG_DEBUG` | Detail per event, wanted only while something is being investigated. Compiled in with `HARNESS_DEBUG` (`config.h`), otherwise it costs nothing |
+
+In the log each line starts with its level: `[ERR ]`, `[WARN]`, `[INFO]` and `[DBUG]`. The
+harness writes `[DBUG]` lines only with `HARNESS_DEBUG`; the library writes its own in every
+build, and the logger lets them through: where it takes and releases the bus (`Model1:
+activateTestSignal(): taking the bus`, `deactivateTestSignal(): bus released`, logged outside
+the bus's timing), where a menu row is activated, which the simulated bench follows the menus
+by, and a few more.
 
 ### 3.3 What a line costs
 

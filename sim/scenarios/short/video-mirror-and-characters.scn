@@ -7,12 +7,12 @@ name    A healthy Rev G: Screen Mirror takes the bus again and again, Char Mode 
 # The rule monitors watch every one of those takeovers.
 
 target  model-i revg
-wait    "Opening screen 'Main Menu'" 60000
+wait    "opening screen 'Main Menu'" 60000
 select  "Video"
-wait    "Opening screen 'Video'" 5000
+wait    "opening screen 'Video'" 5000
 
 select  "Screen Mirror"
-wait    "Opening screen 'Screen Mirror'" 10000
+wait    "opening screen 'Screen Mirror'" 10000
 run     3000
 press   SELECT
 expect  "Video: mirror held, the bus is left alone" 5000
@@ -21,7 +21,7 @@ expect  "Video: mirror live" 5000
 run     2000
 press   MENU
 expect  "Video: mirror left, bus taken" 5000
-wait    "Opening screen 'Video'" 10000
+wait    "opening screen 'Video'" 10000
 
 select  "Char Mode"
 expect  "Video: character mode 32 set, port reads 32" 5000

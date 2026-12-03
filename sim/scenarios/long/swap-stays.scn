@@ -13,17 +13,17 @@ target  model-i revg
 fault   pin Z19 14 low
 
 wait    "Ledger: hardware detection, 28 probes, 1 failed" 60000
-wait    "Opening screen 'Main Menu'" 30000
+wait    "opening screen 'Main Menu'" 30000
 select  "Board Rev"
-wait    "Opening screen 'Board Rev'" 5000
+wait    "opening screen 'Board Rev'" 5000
 select  "Rev G"
-wait    "Opening screen 'Main Menu'" 5000
+wait    "opening screen 'Main Menu'" 5000
 select  "Diagnosis"
 wait    "Ledger: END" 20000
 press   RIGHT
 wait    "[WARN] ROM: RESULT INCONCLUSIVE" 60000
 press   MENU
-expect  "Opening screen 'Diagnosis'" 5000
+expect  "opening screen 'Diagnosis'" 5000
 expect  "Ledger: swap Z19 with Z18 (4116)" 20000
 wait    "Ledger: END" 5000
 press   SELECT
@@ -48,14 +48,14 @@ wait    "Ledger: END" 5000
 press   RIGHT
 wait    "Diag: RESULT" 120000
 press   SELECT
-expect  "Opening screen 'Diagnosis'" 10000
+expect  "opening screen 'Diagnosis'" 10000
 expect  "Ledger: swapped Z19 and Z18: waiting, run again HW Detection" 20000
 wait    "Ledger: END" 5000
 press   RIGHT
 wait    "Ledger: hardware detection, 28 probes, 1 failed" 60000
 wait    "Detect: RESULT" 30000
 press   SELECT
-expect  "Opening screen 'Diagnosis'" 10000
+expect  "opening screen 'Diagnosis'" 10000
 expect  "Ledger: swapped Z19 and Z18: stayed" 20000
 expect  "Ledger: swap Z68 with Z" 5000
 expect  "Ledger: suspect Z19 4116 explains \"DRAM 4000 bit 3\" alone=1" 5000

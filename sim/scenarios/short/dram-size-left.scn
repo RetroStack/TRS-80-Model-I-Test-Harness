@@ -6,9 +6,9 @@ name    A healthy Rev G: LEFT on DRAM Size steps the size back, RIGHT forward
 target  model-i revg
 
 expect  "Config: DRAM size 0KB -> 16KB" 60000
-wait    "Opening screen 'Main Menu'" 60000
+wait    "opening screen 'Main Menu'" 60000
 select  "DRAM"
-wait    "Opening screen 'DRAM'" 5000
+wait    "opening screen 'DRAM'" 5000
 press   LEFT
 expect  "Config: DRAM size 16KB -> 8KB" 5000
 press   RIGHT

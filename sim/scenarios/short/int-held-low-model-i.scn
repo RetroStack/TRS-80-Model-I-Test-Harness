@@ -13,11 +13,11 @@ fault   net ~{INT} low
 
 expect  "Diag: INT* reads LOW - held, and Target has no Expansion Interface" 60000
 expect  "Ledger: bus check, 68 probes, 1 failed" 10000
-wait    "Opening screen 'Main Menu'" 60000
+wait    "opening screen 'Main Menu'" 60000
 select  "Board Rev"
-wait    "Opening screen 'Board Rev'" 5000
+wait    "opening screen 'Board Rev'" 5000
 select  "Rev G"
-wait    "Opening screen 'Main Menu'" 5000
+wait    "opening screen 'Main Menu'" 5000
 select  "Diagnosis"
 expect  "Ledger: suspect=2 undecided=0" 20000
 expect  "Ledger: suspect J4" 5000

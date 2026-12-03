@@ -13,12 +13,12 @@ expect  "Target: ras=0 rd=0 pin39low=0 asked=1 rom=0 keyboard=0 clock=1" 30000
 expect  "Target: RESULT proposed=EI alone" 5000
 # Seven seconds, and it is still waiting.
 run     7000
-refuse  "Opening screen 'Bus Check'"
+refuse  "opening screen 'Bus Check'"
 refuse  "Config: target"
 
 press   SELECT
 expect  "Config: target not set -> EI alone" 5000
-wait    "Opening screen 'Bus Check'" 5000
+wait    "opening screen 'Bus Check'" 5000
 expect  "Diag: target EI alone, without the Model I's steps" 10000
 expect  "Diag: data stuckHigh=0000 stuckLow=0000" 30000
 expect  "Diag: address stuckHigh=0000 stuckLow=0000" 5000
@@ -31,8 +31,8 @@ refuse  "Diag: TEST* LOW before the harness drives it"
 refuse  "Diag: Model I"
 
 # Hardware detection asks a Model I's questions: the start ends here.
-wait    "Opening screen 'Main Menu'" 20000
-refuse  "Opening screen 'HW Detection'"
+wait    "opening screen 'Main Menu'" 20000
+refuse  "opening screen 'HW Detection'"
 
 rules   clean
 fights  none but INT* 100us

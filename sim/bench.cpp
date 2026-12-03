@@ -288,9 +288,16 @@ const char* usageOf(const std::string& verb) {
   return nullptr;
 }
 
+// What the library logs when a screen opens - "M1Shield: loop(): opening
+// screen 'Main Menu'", or setScreen() in place of loop() - and the start of
+// what a menu logs, at the debug level, when a row is selected: "MenuScreen[Main
+// Menu]: actionTaken(): item 12 'About' activated".
+const char* const OPENING_SCREEN = "opening screen '";
+const char* const MENU_SELECTION = "MenuScreen[";
+
 // A menu a scenario can select a row of by its label (sim/scenarios/menus.txt).
 struct MenuTable {
-  std::string title;  // as "Opening screen '<title>'" names it
+  std::string title;  // as "opening screen '<title>'" names it
   std::string opens;  // "first", "revision", or the name its row is kept under
   std::vector<std::string> rows;
 };
@@ -997,16 +1004,16 @@ class Run {
   }
 
   // Reads the log written since the last call: a screen opening, a row
-  // selected - which the library logs with its number and label - and the
-  // board revision set.
+  // selected - which the library logs, at its debug level, with its number
+  // and label - and the board revision set.
   void followMenus_() {
-    // A wait that matched "Opening screen '...'" can come back before that
+    // A wait that matched "opening screen '...'" can come back before that
     // line has ended; it ends a fraction of a millisecond later.
     {
       const std::string& text = bench_->log();
       const size_t last = text.rfind('\n');
       const size_t start = last == std::string::npos ? 0 : last + 1;
-      if (text.find("Opening screen '", start) != std::string::npos) {
+      if (text.find(OPENING_SCREEN, start) != std::string::npos) {
         bench_->runUntilLog("\n", 100, start);
       }
     }
@@ -1018,8 +1025,8 @@ class Run {
       }
       const std::string line = log.substr(menuScan_, end - menuScan_);
       menuScan_ = end + 1;
-      static const std::string opening = "Opening screen '";
-      static const std::string selecting = "MenuScreen: Selecting menu item ";
+      static const std::string opening = OPENING_SCREEN;
+      static const std::string selecting = "]: actionTaken(): item ";
       static const std::string revision = "Config: board revision ";
       size_t at;
       if ((at = line.find(opening)) != std::string::npos) {
@@ -1027,7 +1034,8 @@ class Run {
         openTitle_ = line.substr(from, line.find('\'', from) - from);
         const MenuTable* menu = openMenu_();
         row_ = menu != nullptr ? openingRow_(*menu) : -1;
-      } else if ((at = line.find(selecting)) != std::string::npos) {
+      } else if (line.find(MENU_SELECTION) != std::string::npos &&
+                 (at = line.find(selecting)) != std::string::npos) {
         const int row = atoi(line.c_str() + at + selecting.size());
         const size_t quote = line.find('\'', at);
         selected_ = quote == std::string::npos
@@ -1095,7 +1103,7 @@ class Run {
     const uint32_t before = selections_;
     const size_t logged = bench_->log().size();
     press_(Button::SELECT);
-    bench_->runUntilLog("MenuScreen: Selecting menu item", 2000, logged);
+    bench_->runUntilLog(MENU_SELECTION, 2000, logged);
     followMenus_();
     if (selections_ == before) {
       return fail_("select: the menu did not log a selection");

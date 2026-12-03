@@ -4,9 +4,9 @@ name    A healthy Rev G: ROM detection with contents it cannot know
 # answers. No known set matches: inconclusive, never a guess.
 
 target  model-i revg
-wait    "Opening screen 'Main Menu'" 60000
+wait    "opening screen 'Main Menu'" 60000
 select  "ROM"
-wait    "Opening screen 'ROM'" 5000
+wait    "opening screen 'ROM'" 5000
 select  "ROM Detection"
 expect  "ROM: START" 10000
 expect  "[WARN] ROM: RESULT INCONCLUSIVE type=- A=E076 B=F152 C=F88B" 60000

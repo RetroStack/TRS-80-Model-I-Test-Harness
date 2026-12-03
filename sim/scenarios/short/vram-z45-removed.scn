@@ -4,20 +4,20 @@ name    Rev G, a video RAM chip out of its socket: the firmware names it
 
 target  model-i revg
 fault   remove Z45
-wait    "Opening screen 'Main Menu'" 60000
+wait    "opening screen 'Main Menu'" 60000
 select  "Video"
-wait    "Opening screen 'Video'" 5000
+wait    "opening screen 'Video'" 5000
 select  "VRAM Single"
-wait    "Opening screen 'VRAM Single'" 5000
+wait    "opening screen 'VRAM Single'" 5000
 select  "Checkerboard"
-wait    "Opening screen 'VRAM Single'" 5000
+wait    "opening screen 'VRAM Single'" 5000
 press   RIGHT
 
 expect  "VRAM: Main board bit 3 (Z45)" 60000
 expect  "[WARN] Ledger: VRAM test, 1 probes, 1 failed: VRAM bit 3" 10000
 expect  "[ERR ] VRAM: RESULT FAIL" 10000
 press   MENU
-wait    "Opening screen 'VRAM Single'" 5000
+wait    "opening screen 'VRAM Single'" 5000
 
 rules   clean
 fights  none

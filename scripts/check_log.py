@@ -33,8 +33,10 @@ LEVELS = ("[INFO] ", "[WARN] ", "[ERR ] ")
 REFUSED_COMPOSED = {
     "Ledger: hardware detection,": 'globals.cpp "Ledger: %S, %u probes", with F("hardware detection")',
 }
-# Lines the TRS-80 Model I library writes, which scenarios use to follow the screens.
-LIBRARY_LINES = ("Opening screen '", "Closing screen '", "MenuScreen: Selecting menu item")
+# Lines the TRS-80 Model I library writes, which scenarios use to follow the screens: a
+# screen opening ("M1Shield: loop(): opening screen 'Main Menu'") and a menu row activated
+# ("MenuScreen[Main Menu]: actionTaken(): item 12 'About' activated", a debug line).
+LIBRARY_LINES = ("opening screen '", "MenuScreen[")
 CONVERSION = re.compile(r"%[-0-9.]*l?[sSuUdxXc]")
 LOG_CALL = re.compile(r'(?:logger\.(?:info|warn|err)F|LOG_DEBUG)\(\s*F\(\s*"((?:[^"\\]|\\.)*)"')
 LEDGER_PUT = re.compile(r'_put\(\s*Level::\w+,\s*LEDGER_P\(\s*"((?:[^"\\]|\\.)*)"')

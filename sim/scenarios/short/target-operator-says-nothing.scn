@@ -15,11 +15,11 @@ press   UP
 press   SELECT
 expect  "Config: target not set -> nothing" 5000
 
-wait    "Opening screen 'Bus Check'" 5000
+wait    "opening screen 'Bus Check'" 5000
 expect  "[ERR ] Diag: RESULT FAIL" 60000
 press   SELECT
-wait    "Opening screen 'Main Menu'" 10000
-refuse  "Opening screen 'HW Detection'"
+wait    "opening screen 'Main Menu'" 10000
+refuse  "opening screen 'HW Detection'"
 
 rules   clean
 fights  none

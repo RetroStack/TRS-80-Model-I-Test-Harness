@@ -8,11 +8,11 @@ name    A healthy Rev G: the operator finds the picture right, the video chain i
 
 target  model-i revg
 
-wait    "Opening screen 'Main Menu'" 60000
+wait    "opening screen 'Main Menu'" 60000
 select  "Video"
-wait    "Opening screen 'Video'" 5000
+wait    "opening screen 'Video'" 5000
 select  "Test Screens"
-wait    "Opening screen 'Test Screens'" 5000
+wait    "opening screen 'Test Screens'" 5000
 
 # No pattern yet: there is nothing to judge, and nothing is recorded.
 select  "Looks right?"
@@ -40,13 +40,13 @@ select  "Looks right?"
 expect  "Ledger: picture judged right by the operator" 5000
 
 press   MENU
-wait    "Opening screen 'Video'" 5000
+wait    "opening screen 'Video'" 5000
 press   MENU
-wait    "Opening screen 'Main Menu'" 5000
+wait    "opening screen 'Main Menu'" 5000
 select  "Board Rev"
-wait    "Opening screen 'Board Rev'" 5000
+wait    "opening screen 'Board Rev'" 5000
 select  "Rev G"
-wait    "Opening screen 'Main Menu'" 5000
+wait    "opening screen 'Main Menu'" 5000
 select  "Diagnosis"
 
 # 17 parts on the video sheets that no probe sees any fault of.

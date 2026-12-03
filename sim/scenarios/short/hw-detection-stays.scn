@@ -9,13 +9,13 @@ name    A healthy Rev G: HW Detection opened from the main menu stays until a bu
 
 target  model-i revg
 
-wait    "Opening screen 'Main Menu'" 90000
+wait    "opening screen 'Main Menu'" 90000
 select  "HW Detection"
-wait    "Opening screen 'HW Detection'" 5000
+wait    "opening screen 'HW Detection'" 5000
 expect  "[INFO] Detect: RESULT PASS" 30000
 run     12000
 press   MENU
-wait    "Opening screen 'Main Menu'" 5000
+wait    "opening screen 'Main Menu'" 5000
 
 rules   clean
 fights  none

@@ -4,11 +4,11 @@ name    A healthy Rev G: the whole video RAM suite
 # left out: tested=BF.
 
 target  model-i revg
-wait    "Opening screen 'Main Menu'" 60000
+wait    "opening screen 'Main Menu'" 60000
 select  "Video"
-wait    "Opening screen 'Video'" 5000
+wait    "opening screen 'Video'" 5000
 select  "VRAM Tests"
-wait    "Opening screen 'VRAM Tests'" 5000
+wait    "opening screen 'VRAM Tests'" 5000
 press   RIGHT
 
 expect  "VRAM: START range=3C00-3FFF tested=BF passes=19" 10000

@@ -14,17 +14,17 @@ expect  "Detect: DRAM scan ended at 8000 (wrote A4/5B, read AC/5B)" 90000
 expect  "Config: DRAM size 0KB -> 32KB" 5000
 expect  "Detect: DRAM at 8000 answers with bits 08 wrong" 5000
 expect  "Detect: DRAM 16 KB" 5000
-wait    "Opening screen 'Main Menu'" 30000
+wait    "opening screen 'Main Menu'" 30000
 
 # DRAM > DRAM Size, once: 32K to 48K. Then DRAM Single > Checkerboard.
 select  "DRAM"
-wait    "Opening screen 'DRAM'" 5000
+wait    "opening screen 'DRAM'" 5000
 select  "DRAM Size"
 wait    "Config: DRAM size 32KB -> 48KB" 5000
 select  "DRAM Single"
-wait    "Opening screen 'DRAM Single'" 5000
+wait    "opening screen 'DRAM Single'" 5000
 select  "Checkerboard"
-wait    "Opening screen 'DRAM Single'" 5000
+wait    "opening screen 'DRAM Single'" 5000
 press   RIGHT
 
 expect  "DRAM: START range=4000-FFFF" 10000

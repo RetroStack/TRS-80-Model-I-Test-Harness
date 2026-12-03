@@ -8,10 +8,10 @@ name    A healthy Rev G whose ROM goes silent: the canary says what it read befo
 target  model-i revg
 
 expect  "Bus: ROM canary learnt (hardware detection), " 60000
-wait    "Opening screen 'Main Menu'" 60000
+wait    "opening screen 'Main Menu'" 60000
 fault   remove Z33
 select  "ROM"
-wait    "Opening screen 'ROM'" 5000
+wait    "opening screen 'ROM'" 5000
 select  "ROM Detection"
 expect  "Bus: ROM canary changed (ROM detection), was " 30000
 expect  "now silent" 5000

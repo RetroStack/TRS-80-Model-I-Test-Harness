@@ -6,9 +6,9 @@ name    A healthy Rev G with the sums of Level II 1.3: detection knows the set
 
 target  model-i revg
 rom     sums B078 DA45 4006
-wait    "Opening screen 'Main Menu'" 60000
+wait    "opening screen 'Main Menu'" 60000
 select  "ROM"
-wait    "Opening screen 'ROM'" 5000
+wait    "opening screen 'ROM'" 5000
 select  "ROM Detection"
 expect  "ROM: START" 10000
 expect  "[INFO] ROM: RESULT PASS type=LII v1.3 A=B078 B=DA45 C=4006" 60000

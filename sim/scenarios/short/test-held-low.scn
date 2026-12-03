@@ -14,7 +14,7 @@ fault   net ~{TEST} low
 expect  "Diag: TEST* LOW before the harness drives it" 60000
 expect  "[ERR ] Diag: RESULT ABORTED" 5000
 press   MENU
-wait    "Opening screen 'Main Menu'" 5000
+wait    "opening screen 'Main Menu'" 5000
 run     30000
 
 rules   clean

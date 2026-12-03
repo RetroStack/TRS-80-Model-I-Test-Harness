@@ -13,7 +13,7 @@ expect  "Target: RESULT proposed=Model I" 30000
 press   DOWN
 press   SELECT
 expect  "Config: target not set -> Model I + EI" 5000
-wait    "Opening screen 'Main Menu'" 120000
+wait    "opening screen 'Main Menu'" 120000
 
 select  "Target"
 expect  "Target: START from=menu" 5000
@@ -21,9 +21,9 @@ expect  "Target: RESULT proposed=Model I" 30000
 press   MENU
 expect  "Target: MENU, the target stays Model I + EI" 5000
 refuse  "Config: target Model I + EI -> "
-wait    "Opening screen 'Main Menu'" 5000
+wait    "opening screen 'Main Menu'" 5000
 select  "About"
-wait    "Opening screen 'About'" 5000
+wait    "opening screen 'About'" 5000
 press   RIGHT
 expect  "Report: target=Model I + EI" 20000
 refuse  "Ledger: empty"

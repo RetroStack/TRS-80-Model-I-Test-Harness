@@ -11,7 +11,7 @@ wait    "Detect: START" 60000
 expect  "Detect: DRAM scan ended at 7000" 30000
 expect  "Detect: DRAM 12 KB" 5000
 expect  "Ledger: hardware detection, 20 probes, 0 failed" 30000
-wait    "Opening screen 'Main Menu'" 30000
+wait    "opening screen 'Main Menu'" 30000
 
 rules   clean
 fights  none

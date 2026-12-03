@@ -16,11 +16,11 @@ expect  "Config: DRAM size 0KB -> 16KB" 5000
 expect  "Detect: DRAM at 4000 answers with bits 08 wrong" 5000
 expect  "[WARN] Detect: RESULT INCONCLUSIVE" 5000
 refuse  "no DRAM answered"
-wait    "Opening screen 'Main Menu'" 60000
+wait    "opening screen 'Main Menu'" 60000
 select  "DRAM"
-wait    "Opening screen 'DRAM'" 5000
+wait    "opening screen 'DRAM'" 5000
 select  "DRAM Single"
-wait    "Opening screen 'DRAM Single'" 5000
+wait    "opening screen 'DRAM Single'" 5000
 select  "Checkerboard"
 press   RIGHT
 

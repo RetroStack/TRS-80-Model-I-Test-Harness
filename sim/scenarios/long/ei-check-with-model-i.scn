@@ -9,10 +9,10 @@ target  model-i+ei revg
 
 expect  "Target: RESULT proposed=Model I + EI" 30000
 expect  "Detect: DRAM 48 KB" 120000
-wait    "Opening screen 'Main Menu'" 60000
+wait    "opening screen 'Main Menu'" 60000
 
 select  "Exp Interface"
-wait    "Opening screen 'Exp Interface'" 5000
+wait    "opening screen 'Exp Interface'" 5000
 select  "EI Check"
 expect  "EI: START target=Model I + EI" 5000
 expect  "EI: clock clears=1 sets=1 mirror=1 kept=1/1 decoded=1 intFollows=1 intReleased=1 ticks=" 30000
@@ -21,7 +21,7 @@ expect  "EI: RAM C000 answers=1 wrongBits=00" 5000
 expect  "Ledger: EI check, 24 probes, 0 failed" 5000
 expect  "[INFO] EI: RESULT PASS" 5000
 press   MENU
-wait    "Opening screen 'Exp Interface'" 5000
+wait    "opening screen 'Exp Interface'" 5000
 
 refuse  "[ERR"
 refuse  "not kept for the ledger"

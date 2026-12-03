@@ -11,14 +11,14 @@ fault   remove ei:Z13
 
 expect  "Target: RESULT proposed=EI alone" 30000
 press   SELECT
-wait    "Opening screen 'Main Menu'" 60000
+wait    "opening screen 'Main Menu'" 60000
 
 select  "Exp Interface"
-wait    "Opening screen 'Exp Interface'" 5000
+wait    "opening screen 'Exp Interface'" 5000
 select  "EI Single"
-wait    "Opening screen 'EI Single'" 5000
+wait    "opening screen 'EI Single'" 5000
 select  "Checkerboard"
-wait    "Opening screen 'EI Single'" 5000
+wait    "opening screen 'EI Single'" 5000
 expect  "EI RAM: memory answers at 8000=1 C000=1" 10000
 press   RIGHT
 expect  "EI RAM: START range=8000-FFFF" 30000
@@ -30,12 +30,12 @@ refuse  "(Z14) errors="
 press   RIGHT
 press   RIGHT
 press   MENU
-wait    "Opening screen 'EI Single'" 10000
+wait    "opening screen 'EI Single'" 10000
 press   MENU
-wait    "Opening screen 'Exp Interface'" 5000
+wait    "opening screen 'Exp Interface'" 5000
 
 select  "EI Viewer"
-wait    "Opening screen 'EI Viewer'" 5000
+wait    "opening screen 'EI Viewer'" 5000
 # The viewers lose the first press after a page (TODO): DOWN takes it.
 press   DOWN
 press   RIGHT

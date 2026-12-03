@@ -9,7 +9,7 @@ target  nothing
 expect  "Target: RESULT proposed=nothing" 30000
 press   DOWN 4
 press   SELECT
-wait    "Opening screen 'Main Menu'" 10000
+wait    "opening screen 'Main Menu'" 10000
 
 select  "Target"
 expect  "Target: not asked, the target is EI outward and RAS* is still" 30000

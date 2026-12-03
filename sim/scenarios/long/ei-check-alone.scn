@@ -14,11 +14,11 @@ target  ei
 
 expect  "Target: RESULT proposed=EI alone" 30000
 press   SELECT
-wait    "Opening screen 'Main Menu'" 60000
+wait    "opening screen 'Main Menu'" 60000
 
 # Exp Interface > EI Check.
 select  "Exp Interface"
-wait    "Opening screen 'Exp Interface'" 5000
+wait    "opening screen 'Exp Interface'" 5000
 select  "EI Check"
 expect  "EI: START target=EI alone" 5000
 expect  "EI: clock clears=1 sets=1 mirror=1 kept=1/1 decoded=1 intFollows=1 intReleased=1 ticks=" 30000
@@ -33,9 +33,9 @@ refuse  "ticks=0"
 
 # The ledger: the interface's parts, and no table of a main board missed.
 press   MENU
-wait    "Opening screen 'Exp Interface'" 5000
+wait    "opening screen 'Exp Interface'" 5000
 press   MENU
-wait    "Opening screen 'Main Menu'" 5000
+wait    "opening screen 'Main Menu'" 5000
 select  "Diagnosis"
 expect  "Ledger: BEGIN board=Unknown passed=89 failed=0 ran=no target=EI alone" 30000
 expect  "Ledger: suspect=0 undecided=0 untested=0 partly=3 good=47 seen=0 eye=0 unreached=9" 5000

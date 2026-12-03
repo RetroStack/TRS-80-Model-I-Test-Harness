@@ -10,7 +10,7 @@ expect  "Diag: INT* reads LOW - normal with an Expansion Interface" 60000
 expect  "[WARN] Diag: RESULT INCONCLUSIVE" 20000
 expect  "Detect: DRAM 48 KB" 30000
 expect  "[INFO] Detect: RESULT PASS" 5000
-wait    "Opening screen 'Main Menu'" 15000
+wait    "opening screen 'Main Menu'" 15000
 
 refuse  "[ERR"
 rules   clean

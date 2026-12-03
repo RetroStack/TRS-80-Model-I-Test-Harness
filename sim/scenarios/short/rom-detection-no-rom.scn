@@ -7,9 +7,9 @@ name    Rev G with both ROMs out of their sockets: ROM Detection fails, no ROM a
 target  model-i revg
 fault   remove Z33
 fault   remove Z34
-wait    "Opening screen 'Main Menu'" 90000
+wait    "opening screen 'Main Menu'" 90000
 select  "ROM"
-wait    "Opening screen 'ROM'" 5000
+wait    "opening screen 'ROM'" 5000
 select  "ROM Detection"
 expect  "ROM: START" 10000
 expect  "[ERR ] ROM: RESULT FAIL type=- A=F000 B=F000 C=F000 D=FC00 no ROM answers" 60000

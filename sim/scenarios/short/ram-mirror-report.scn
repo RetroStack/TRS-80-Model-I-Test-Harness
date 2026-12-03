@@ -13,21 +13,21 @@ name    A Rev G with Z19 stuck: Screen Mirror, Diagnosis and the report, and wha
 target  model-i revg
 fault   pin Z19 14 low
 
-wait    "Opening screen 'Main Menu'" 90000
+wait    "opening screen 'Main Menu'" 90000
 select  "Video"
-wait    "Opening screen 'Video'" 5000
+wait    "opening screen 'Video'" 5000
 select  "Screen Mirror"
 run     3000
 press   MENU
-wait    "Opening screen 'Video'" 10000
+wait    "opening screen 'Video'" 10000
 press   MENU
-wait    "Opening screen 'Main Menu'" 5000
+wait    "opening screen 'Main Menu'" 5000
 select  "Diagnosis"
 wait    "Ledger: END" 20000
 press   MENU
-wait    "Opening screen 'Main Menu'" 5000
+wait    "opening screen 'Main Menu'" 5000
 select  "About"
-wait    "Opening screen 'About'" 5000
+wait    "opening screen 'About'" 5000
 press   RIGHT
 expect  "Report: END" 20000
 # The firmware's own low-water mark: the room neither heap nor stack has

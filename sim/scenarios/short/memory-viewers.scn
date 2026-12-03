@@ -5,38 +5,38 @@ name    A healthy Rev G: the VRAM, DRAM and ROM viewers each turn a page
 # page (TODO.md): one press more before MENU is taken by that.
 
 target  model-i revg
-wait    "Opening screen 'Main Menu'" 60000
+wait    "opening screen 'Main Menu'" 60000
 
 select  "Video"
-wait    "Opening screen 'Video'" 5000
+wait    "opening screen 'Video'" 5000
 select  "VRAM Viewer"
-wait    "Opening screen 'VRAM Viewer'" 5000
+wait    "opening screen 'VRAM Viewer'" 5000
 press   DOWN 2
 press   UP
 press   MENU
-wait    "Opening screen 'Video'" 5000
+wait    "opening screen 'Video'" 5000
 press   MENU
-wait    "Opening screen 'Main Menu'" 5000
+wait    "opening screen 'Main Menu'" 5000
 
 select  "DRAM"
-wait    "Opening screen 'DRAM'" 5000
+wait    "opening screen 'DRAM'" 5000
 select  "DRAM Viewer"
-wait    "Opening screen 'DRAM Viewer'" 5000
+wait    "opening screen 'DRAM Viewer'" 5000
 press   DOWN 2
 press   UP
 press   MENU
-wait    "Opening screen 'DRAM'" 5000
+wait    "opening screen 'DRAM'" 5000
 press   MENU
-wait    "Opening screen 'Main Menu'" 5000
+wait    "opening screen 'Main Menu'" 5000
 
 select  "ROM"
-wait    "Opening screen 'ROM'" 5000
+wait    "opening screen 'ROM'" 5000
 select  "ROM Viewer"
-wait    "Opening screen 'ROM Viewer'" 5000
+wait    "opening screen 'ROM Viewer'" 5000
 press   DOWN 2
 press   UP
 press   MENU
-wait    "Opening screen 'ROM'" 5000
+wait    "opening screen 'ROM'" 5000
 
 refuse  "[ERR"
 rules   clean

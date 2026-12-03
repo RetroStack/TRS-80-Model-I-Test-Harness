@@ -2,7 +2,7 @@
 #   select  "<label>"
 # (docs/simulated-bench.md). One block a menu:
 #
-#   menu   <its title, as the log names it: "Opening screen '<title>'">
+#   menu   <its title, as the log names it: "opening screen '<title>'">
 #   from   <the source that writes its rows> <the array that holds them>
 #   opens  first | kept <name> | revision
 #          where the menu stands when it opens: on its first row; on the row

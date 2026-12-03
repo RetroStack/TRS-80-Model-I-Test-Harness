@@ -10,11 +10,11 @@ name    The Signal Generator on a Rev G with its interface: every line LOW and H
 # shared-line-high broke.
 
 target  model-i+ei revg
-wait    "Opening screen 'Main Menu'" 90000
+wait    "opening screen 'Main Menu'" 90000
 select  "Advanced"
-wait    "Opening screen 'Advanced'" 5000
+wait    "opening screen 'Advanced'" 5000
 select  "Signal Gen"
-wait    "Opening screen 'Signal Gen'" 5000
+wait    "opening screen 'Signal Gen'" 5000
 press   SELECT
 expect  "SigGen: TEST* = LOW, bus taken" 5000
 press   DOWN
@@ -61,10 +61,10 @@ expect  "SigGen: INT* = LOW" 5000
 expect  "SigGen: INT* = HIGH" 5000
 run     500
 press   MENU
-wait    "Opening screen 'Advanced'" 5000
+wait    "opening screen 'Advanced'" 5000
 press   MENU
 expect  "SigGen: stopped, all lines released to the library" 5000
-wait    "Opening screen 'Main Menu'" 5000
+wait    "opening screen 'Main Menu'" 5000
 
 refuse  "[ERR"
 rules   clean

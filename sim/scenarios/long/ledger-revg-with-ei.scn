@@ -11,18 +11,18 @@ fault   remove ei:Z13
 
 expect  "Target: RESULT proposed=Model I + EI" 30000
 expect  "Detect: DRAM at 8000 answers with bits 08 wrong" 120000
-wait    "Opening screen 'Main Menu'" 60000
+wait    "opening screen 'Main Menu'" 60000
 
 # Board Rev > Rev G.
 select  "Board Rev"
-wait    "Opening screen 'Board Rev'" 5000
+wait    "opening screen 'Board Rev'" 5000
 select  "Rev G"
 expect  "Config: board revision Unknown -> Rev G" 5000
-wait    "Opening screen 'Main Menu'" 5000
+wait    "opening screen 'Main Menu'" 5000
 
 # Exp Interface > EI Check.
 select  "Exp Interface"
-wait    "Opening screen 'Exp Interface'" 5000
+wait    "opening screen 'Exp Interface'" 5000
 select  "EI Check"
 expect  "EI: START target=Model I + EI" 5000
 expect  "EI: clock clears=1 sets=1 mirror=1 kept=1/1 decoded=1 intFollows=1 intReleased=1 ticks=" 30000
@@ -32,9 +32,9 @@ expect  "[ERR ] EI: RESULT FAIL" 5000
 
 # Diagnosis.
 press   MENU
-wait    "Opening screen 'Exp Interface'" 5000
+wait    "opening screen 'Exp Interface'" 5000
 press   MENU
-wait    "Opening screen 'Main Menu'" 5000
+wait    "opening screen 'Main Menu'" 5000
 select  "Diagnosis"
 expect  "Ledger: BEGIN board=Rev G" 30000
 expect  "target=Model I + EI" 5000

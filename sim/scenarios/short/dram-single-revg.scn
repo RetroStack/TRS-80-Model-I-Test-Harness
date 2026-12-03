@@ -5,11 +5,11 @@ name    A healthy Rev G: one DRAM test, started with the buttons
 # press waits until the screen before it has been drawn.
 
 target  model-i revg
-wait    "Opening screen 'Main Menu'" 60000
+wait    "opening screen 'Main Menu'" 60000
 select  "DRAM"
-wait    "Opening screen 'DRAM'" 5000
+wait    "opening screen 'DRAM'" 5000
 select  "DRAM Single"
-wait    "Opening screen 'DRAM Single'" 5000
+wait    "opening screen 'DRAM Single'" 5000
 select  "Checkerboard"
 press   RIGHT
 

@@ -8,7 +8,7 @@ name    A healthy Rev G: the keyboard tester sees the keys of the netlist
 # the summary: the keys pressed, and those nobody pressed, row by row.
 
 target  model-i revg
-wait    "Opening screen 'Main Menu'" 60000
+wait    "opening screen 'Main Menu'" 60000
 key     Z down
 select  "Keyboard"
 expect  "Keyboard: START keys=52" 10000
@@ -29,7 +29,7 @@ press   MENU
 expect  "Keyboard: 4 of 52 keys pressed" 5000
 expect  "Keyboard: not pressed, row 0 (3801): @ B C D E F G" 5000
 expect  "Keyboard: not pressed, row 3 (3808): X Y" 5000
-wait    "Opening screen 'Main Menu'" 5000
+wait    "opening screen 'Main Menu'" 5000
 
 refuse  "[ERR"
 rules   clean

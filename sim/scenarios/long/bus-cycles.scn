@@ -17,13 +17,13 @@ expect  "Target: RESULT proposed=Model I" 30000
 press   UP
 press   SELECT
 expect  "Config: target not set -> nothing" 5000
-wait    "Opening screen 'Bus Check'" 5000
+wait    "opening screen 'Bus Check'" 5000
 expect  "[ERR ] Diag: RESULT FAIL" 60000
 press   SELECT
-wait    "Opening screen 'Main Menu'" 10000
+wait    "opening screen 'Main Menu'" 10000
 
 select  "ROM"
-wait    "Opening screen 'ROM'" 5000
+wait    "opening screen 'ROM'" 5000
 trace   start bus-cycles
 select  "ROM Detection"
 expect  "ROM: RESULT" 60000

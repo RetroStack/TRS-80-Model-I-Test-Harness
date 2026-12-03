@@ -19,13 +19,13 @@ fault   remove ei:Z13
 
 expect  "Target: RESULT proposed=EI alone" 30000
 press   SELECT
-wait    "Opening screen 'Main Menu'" 60000
+wait    "opening screen 'Main Menu'" 60000
 
 # Exp Interface > EI RAM.
 select  "Exp Interface"
-wait    "Opening screen 'Exp Interface'" 5000
+wait    "opening screen 'Exp Interface'" 5000
 select  "EI RAM"
-wait    "Opening screen 'EI RAM'" 5000
+wait    "opening screen 'EI RAM'" 5000
 expect  "EI RAM: memory answers at 8000=1 C000=0" 10000
 # Nothing is written before RIGHT - but for the two cells of each bank that
 # were asked, and put back.
@@ -45,9 +45,9 @@ press   RIGHT
 
 # What the suite found is in the ledger, with no EI Check run.
 press   MENU
-wait    "Opening screen 'Exp Interface'" 10000
+wait    "opening screen 'Exp Interface'" 10000
 press   MENU
-wait    "Opening screen 'Main Menu'" 5000
+wait    "opening screen 'Main Menu'" 5000
 select  "Diagnosis"
 expect  "Ledger: suspect ei.Z13 MK4116 explains \"DRAM 8000 bit 3\" alone=1" 30000
 # The suite alone leaves three parts that could explain the bit - the chip,

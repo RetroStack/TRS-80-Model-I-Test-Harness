@@ -10,11 +10,11 @@ target  model-i revg
 fault   pin Z19 14 low
 
 wait    "Ledger: hardware detection, 28 probes, 1 failed: DRAM 4000 bit 3" 60000
-wait    "Opening screen 'Main Menu'" 30000
+wait    "opening screen 'Main Menu'" 30000
 select  "Board Rev"
-wait    "Opening screen 'Board Rev'" 5000
+wait    "opening screen 'Board Rev'" 5000
 select  "Rev G"
-wait    "Opening screen 'Main Menu'" 5000
+wait    "opening screen 'Main Menu'" 5000
 select  "Diagnosis"
 
 expect  "Ledger: BEGIN board=Rev G passed=95 failed=1" 20000

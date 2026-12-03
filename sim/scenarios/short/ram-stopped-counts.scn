@@ -8,15 +8,15 @@ name    Rev G, the output of one DRAM stuck low: the DRAM suite stopped keeps wh
 target  model-i revg
 fault   pin Z19 14 low
 
-wait    "Opening screen 'Main Menu'" 90000
+wait    "opening screen 'Main Menu'" 90000
 select  "Board Rev"
-wait    "Opening screen 'Board Rev'" 5000
+wait    "opening screen 'Board Rev'" 5000
 select  "Rev G"
-wait    "Opening screen 'Main Menu'" 5000
+wait    "opening screen 'Main Menu'" 5000
 select  "DRAM"
-wait    "Opening screen 'DRAM'" 5000
+wait    "opening screen 'DRAM'" 5000
 select  "DRAM Tests"
-wait    "Opening screen 'DRAM Tests'" 5000
+wait    "opening screen 'DRAM Tests'" 5000
 press   RIGHT
 expect  "DRAM: START range=4000-7FFF" 10000
 expect  "DRAM: Repeated Write normal errors=" 30000
@@ -27,7 +27,7 @@ expect  "[WARN] DRAM: RESULT ABORTED pass=" 5000
 refuse  "DRAM: RESULT FAIL"
 press   RIGHT
 press   MENU
-expect  "Opening screen 'DRAM'" 5000
+expect  "opening screen 'DRAM'" 5000
 
 rules   clean
 fights  none

@@ -56,7 +56,7 @@ FAIL  sim/scenarios/short/boot-revg.scn:43  A healthy Rev G: boot, bus check, ha
     at: expect  "Boot: TRS-80 Model I Test Harness" 5000
     "Boot: TRS-80 Model I Test Harness" was logged earlier, before the last match
     the log since the last match:
-      [INFO] M1Shield: Screen transition completed successfully
+      [INFO] M1Shield: loop(): opening screen 'Test Harness'
 ```
 
 A text that never came says so with its time; one that came before the last match says that; a
@@ -81,7 +81,7 @@ name    Rev G, the output of one DRAM stuck low: the firmware names the chip
 target  model-i revg
 fault   pin Z19 14 low
 
-wait    "Opening screen 'Main Menu'" 60000
+wait    "opening screen 'Main Menu'" 60000
 press   DOWN 3
 press   SELECT
 ...
@@ -130,8 +130,9 @@ that fails the scenario.
 **Menu rows** are selected by their label: `select "Diagnosis"`. The bench follows which menu is
 open and which row it stands on from the log - a freshly started harness stands on the first row
 of every menu, a menu opened again on the row it was left from with SELECT, Board Rev on the
-revision that is set - and the library logs every row it selects with its label, which the step
-checks. A row added to a menu then changes `sim/scenarios/menus.txt`, which `scripts/check.sh`
+revision that is set - and the library logs every row that is activated, with its number and
+label, at its debug level (`MenuScreen[Main Menu]: actionTaken(): item 12 'About' activated`),
+which the step checks. A row added to a menu then changes `sim/scenarios/menus.txt`, which `scripts/check.sh`
 compares with the firmware's sources, and no scenario. The menus that grey out rows (Cassette,
 Signal Gen) are not in the table: their rows are counted with `press DOWN`, and greyed-out rows
 are skipped.

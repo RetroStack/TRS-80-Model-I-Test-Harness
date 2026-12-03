@@ -11,12 +11,12 @@ fault   net A12 low
 expect  "Diag: address stuck LOW: A12" 60000
 expect  "[ERR ] Diag: RESULT FAIL" 20000
 press   SELECT
-wait    "Opening screen 'Main Menu'" 5000
-refuse  "Opening screen 'HW Detection'"
+wait    "opening screen 'Main Menu'" 5000
+refuse  "opening screen 'HW Detection'"
 select  "HW Detection"
 expect  "Bus: A12 was found held, press again to drive it" 5000
 press   SELECT
-wait    "Opening screen 'HW Detection'" 5000
+wait    "opening screen 'HW Detection'" 5000
 expect  "Detect: START" 5000
 
 rules   clean
