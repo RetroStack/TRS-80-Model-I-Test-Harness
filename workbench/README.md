@@ -65,6 +65,11 @@ so give it the same line there:
 - The menus, the screens, the joystick, About and its report, and the oscilloscope can be
   walked.
 
+And one thing a Model I does as well: the Workbench reports all 128 DRAM rows of the Model I
+going 2 ms without a refresh during the Bus Check. The bus check holds `TEST*` without
+refresh on purpose, and the Model I's memory decays then on a real machine too
+([constraints.md](../docs/constraints.md), section 5).
+
 ## The card
 
 `card/` is the SD card's folder. The harness does not use the card. Only `README.TXT` is
