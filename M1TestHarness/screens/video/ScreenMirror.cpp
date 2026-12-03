@@ -594,8 +594,8 @@ void ScreenMirror::_loadFromModel1() {
 
   // The first reading is taken as it is. After that the mirror follows a
   // change of mode when two reads in a row have said so: the library reads
-  // the port without settle time (docs/constraints.md, section 16), and one
-  // odd reading would draw the whole screen twice.
+  // the port with a settle time no board has confirmed (docs/constraints.md,
+  // section 16), and one odd reading would draw the whole screen twice.
   if (wide != _wide && (!_model1Loaded || wide == _lastReadWide)) {
     _wide = wide;
     _redraw();

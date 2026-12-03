@@ -18,7 +18,7 @@ pins; the others are this repository's.
 - [5. Who refreshes DRAM, and when](#5-who-refreshes-dram-and-when)
 - [6. There is no spare hardware UART](#6-there-is-no-spare-hardware-uart)
 - [7. SPI is shared between the display and the SD card](#7-spi-is-shared-between-the-display-and-the-sd-card)
-- [8. The library PinMapping.md is stale and wrong](#8-the-library-pinmappingmd-is-stale-and-wrong)
+- [8. src/port_config.h is the pin map](#8-srcport_configh-is-the-pin-map)
 - [9. -flto is load-bearing](#9--flto-is-load-bearing)
 - [10. "No malloc" is already false](#10-no-malloc-is-already-false)
 - [11. New screen .cpp files must be added to arduino_ide_includes.h](#11-new-screen-cpp-files-must-be-added-to-arduino_ide_includesh)
@@ -27,11 +27,11 @@ pins; the others are this repository's.
 - [13a. Expected aliasing, which is not a fault](#13a-expected-aliasing-which-is-not-a-fault)
 - [14. Writing 0x37EC issues a floppy command](#14-writing-0x37ec-issues-a-floppy-command---it-is-not-a-register-write)
 - [15. Reading 0x37E0 has a side effect](#15-reading-0x37e0-has-a-side-effect)
-- [16. readIO() has no settle delay](#16-readio-has-no-settle-delay)
-- [17. asmWait() truncates above 255](#17-asmwait-truncates-above-255)
+- [16. readIO() waits 1.25 us before it samples](#16-readio-waits-125-us-before-it-samples)
+- [17. asmWait() took 8 bits until 2.1.0](#17-asmwait-took-8-bits-until-210)
 - [18. The harness destroys the target's software state](#18-the-harness-destroys-the-targets-software-state)
 - [19. Rev A main boards keep driving RAS\*, CAS\* and MUX under TEST\*](#19-rev-a-main-boards-keep-driving-ras-cas-and-mux-under-test)
-- [20. A read where nothing responds echoes the last byte written](#20-a-read-where-nothing-responds-echoes-the-last-byte-written)
+- [20. A read where nothing responds reads what the lines hold](#20-a-read-where-nothing-responds-reads-what-the-lines-hold)
 - [21. Edge connector pin 39 is not the same on every board](#21-edge-connector-pin-39-is-not-the-same-on-every-board)
 - [22. INT\*, WAIT\* and TEST\* are shared lines with pull-ups](#22-int-wait-and-test-are-shared-lines-with-pull-ups)
 - [23. The Expansion Interface is not a transparent extension of the bus](#23-the-expansion-interface-is-not-a-transparent-extension-of-the-bus)
@@ -48,9 +48,10 @@ the bus and hands address, data, and control to the Arduino.
 
 The Model I has a documented hardware design flaw here, described in the library's
 `docs/TESTMod.md`: `TEST*` gates the bus buffers directly and **does not wait for
-`BUSAK*`**. The CPU may be mid-instruction when the buffers switch. The library's own
-measurement: takeover works in roughly 70-80% of attempts; in the remainder the machine
-can corrupt memory or crash.
+`BUSAK*`**. The CPU may be mid-instruction when the buffers switch, and the machine can then
+corrupt memory or crash. How often is not known: up to 1.4.0 that document said takeover
+worked in roughly 70-80% of attempts; since 2.2.0 it says the rate has not been measured and
+nothing records it. The figures for p below are assumptions, not measurements.
 
 The netlists confirm the mechanism on every main-board revision: `TEST*` goes straight to
 the Z80's `BUSRQ*` pin and, through an inverter, disables the address, control and data
@@ -83,8 +84,8 @@ While the harness holds the bus through `Model1.activateTestSignal()`, the CPU i
 refreshing DRAM - the harness is, from `ISR(TIMER2_COMPA_vect)`. (Not every bus hold goes
 through that call; section 5 lists the ones that run with no refresh at all.)
 
-`setup()` in `M1TestHarness.ino` sets `OCR2A = 200` deliberately. Per the sizing comment
-there: 128 rows at 201 ticks of 62.5 ns is a **1.61 ms** full sweep, against a DRAM
+`M1TestHarness.ino` runs the refresh at `OCR2A = 200` deliberately (`REFRESH_PERIOD`, set by
+`refreshTimerAsSet()`, section 4). Per the sizing comment there: 128 rows at 201 ticks of 62.5 ns is a **1.61 ms** full sweep, against a DRAM
 retention spec of **2 ms**. That is roughly **400 us (20%) of slack**, traded down from the
 library default (`CTC_TRIGGER = 89`) which would cost 79% of the CPU instead of 35%.
 
@@ -113,8 +114,11 @@ Timer 2 output-compare A is Mega pin 10, which is also the blue channel of the s
 RGB LED. This is documented in full in the comment above `ISR(TIMER2_COMPA_vect)` in
 `M1TestHarness.ino`.
 
-`M1Shield::setLEDColor(r, g, b)` calls `analogWrite()` on that pin. **Any value other
-than 0 or 255 writes `OCR2A` and silently changes the DRAM refresh period.**
+While `Model1.begin(2)` holds, `M1Shield::setLEDColor(r, g, b)` only switches that pin on
+and off (from half intensity up): the library knows Timer 2 runs the refresh. Between
+`Model1.end()` and the next `begin(2)` - the bus check and the signal generator - it does not,
+and calls `analogWrite()` on the pin. **Any value other than 0 or 255 then writes `OCR2A` and
+the timer's mode, and silently changes the DRAM refresh period.**
 
 Current call sites are safe only by accident: they all use the `LEDColor` enum overload,
 whose cases only ever pass 0 or 255, and `analogWrite` short-circuits those to
@@ -128,7 +132,7 @@ the LED for progress or intensity feedback would break refresh with no visible s
 other than corrupted memory readings it would then report as DRAM faults.
 
 **Held by:** `scripts/check.sh` rule 14 (no `analogWrite`, no `setLEDColor` with three values,
-Timer 2's registers written only in `setup()`); on the simulated bench the rule
+Timer 2's registers written only in `M1TestHarness.ino`); on the simulated bench the rule
 `refresh-timer`.
 
 ## 4. Model1.begin(2) resets the refresh period
@@ -266,12 +270,12 @@ updating the display - progress bars during a file load, most obviously - must a
 for this. It is the main reason cassette replay needs a generous buffer rather than
 reading a block at a time.
 
-## 8. The library PinMapping.md is stale and wrong
+## 8. src/port_config.h is the pin map
 
-`docs/PinMapping.md` in the TRS-80 Model I Arduino Library describes a Z80-style mapping
-with `/MREQ`, `/IORQ`, `/RFSH`, `/BUSAK`, `/BUSRQ`, and `CLK` on pins 2-7 and 47-53.
-**None of that matches the code.** A grep for `BUSAK`, `BUSRQ`, or `HALT` outside that
-one markdown file returns nothing in the library sources.
+Up to 1.4.0 the library's `docs/PinMapping.md` described a Z80-style mapping with `/MREQ`,
+`/IORQ`, `/RFSH`, `/BUSAK`, `/BUSRQ` and `CLK` on pins 2-7 and 47-53, which the code never
+had. Since 2.1.0 it gives the edge connector's mapping and says that no other Z80 signal is
+connected - no `/MREQ`, `/IORQ`, `/RFSH`, `/HALT`, `/BUSRQ`, `/BUSAK` or clock.
 
 The real signal set, from `src/port_config.h`, is the Model I expansion edge connector:
 
@@ -286,8 +290,9 @@ The real signal set, from `src/port_config.h`, is the Model I expansion edge con
 | `OUT*` | 14 | Address A8-A15 | 37-30 (PORTC) |
 | | | Data D0-D7 | 54-61 (PORTF) |
 
-**`src/port_config.h` is the only source of truth for pin assignments.** Do not build
-against `PinMapping.md`, and do not "discover" BUSAK on pin 6 - it is not wired.
+**`src/port_config.h` is the only source of truth for pin assignments**, and the firmware
+holds itself to it (`ControlLines.cpp` asserts every pin at compile time). Do not "discover"
+BUSAK on pin 6 - it is not wired.
 
 The 40-pin edge connector pin by pin, from the bench's pin map (`sim/PinMap.h`, which
 `test/test_sim_rules` ties to the board models' list of the connector's signals):
@@ -407,7 +412,7 @@ program injection.
 
 | | `Cassette::writeRaw()`, `play()`, `playSong()` | `M1Shield::writeCassetteIn()` / `readCassetteOut()` |
 | --- | --- | --- |
-| Path | `Cassette::_write()` -> `Model1.writeIO(0xFF, ...)` (`Cassette.cpp:57-60`) | `analogWrite(A14)` / `analogRead(A15)` (`M1Shield.cpp:599-601`) |
+| Path | `Cassette::_write()` -> `Model1.writeIO(0xFF, ...)` (`Cassette.cpp:76-79`) | `analogWrite(A14)` / `analogRead(A15)` (`M1Shield.cpp:1071-1080`) |
 | Requires `TEST*` held | **Yes** - gated by `_checkMutability()` | **No** - never touches the bus |
 | What it is | The harness impersonating the Z80 writing port 0xFF | The harness driving the machine's actual cassette audio jack |
 | Use for | Toggling motor remote, char-gen select, 32/64 mode | **Program injection**, cassette-in signalling |
@@ -439,7 +444,7 @@ are not available to be repurposed** as, for example, an inter-unit sync strobe.
 Recorded so they are not re-proposed:
 
 - **The character generator ROM cannot be read.** Port 0xFF bit 7 only *selects* between
-  chargen A and B (`Cassette.cpp:234-245`). The ROM is addressed by the video circuitry,
+  chargen A and B (`Cassette.cpp:355-370`). The ROM is addressed by the video circuitry,
   not the CPU bus. Any character-set verification is necessarily visual, or needs a probe
   on the video side.
 - **`CLK` is not in the harness pin set at all.** Clock presence and frequency cannot be
@@ -456,10 +461,10 @@ Recorded so they are not re-proposed:
 ## 13a. Expected aliasing, which is not a fault
 
 For anyone writing address-decode tests: the keyboard region is **intentionally shadowed
-three times**. `Model1.cpp:132` documents it - "memory space is shadowed from 0x3900 to
+three times**. `Model1.cpp:322` documents it - "memory space is shadowed from 0x3900 to
 0x3BFF (3x)". The keyboard decodes A0-A7 as one-hot row selects, with
-`KEYBOARD_ALL_ADDRESS 0x38FF` reading all rows OR'd together
-(`Keyboard.cpp:11-12`).
+`M1_KEYBOARD_ALL_ROWS = 0x38FF` reading all rows OR'd together
+(`M1MemoryMap.h:35`).
 
 A naive aliasing detector will report every legitimate mirror as a decoder fault. The
 expected shadow map has to be encoded in the test.
@@ -508,8 +513,8 @@ On the Expansion Interface, reading `0x37E0` **clears the real-time-clock interr
 latch**. The read's rising edge clocks the second flip-flop with D tied low.
 
 The read returns the timer latch on D7 and the floppy controller's interrupt request on
-D6; D5-D0 are not driven, and read what section 20 says an undriven line reads: the bits of
-the last byte the harness wrote. Judge D7 and D6 alone.
+D6; D5-D0 are not driven, and read what section 20 says an undriven line reads: what the
+lines hold. Judge D7 and D6 alone.
 
 Consequences for test design:
 
@@ -524,11 +529,13 @@ Consequences for test design:
 - The floppy controller's interrupt is wired-OR onto the same `INT*` line, so a stuck FDC
   interrupt makes any RTC measurement meaningless. Clear the FDC first.
 
-## 16. `readIO()` has no settle delay
+## 16. `readIO()` waits 1.25 us before it samples
 
-`Model1::readIO()` asserts `IN*`, `MUX` and `CAS` and then reads the data bus
-**immediately**, while `readMemory()` waits `asmWait(3)` (772 ns) at the same point
-(`Model1.cpp:323`). At 16 MHz the read happens within roughly 125 ns of `IN*` going low.
+`Model1::readIO()` asserts `IN*`, `MUX` and `CAS*`, waits `asmWait(1)` - 20 cycles, 1.25 us
+(`Model1.cpp:843`) - and reads the data bus; `readMemory()` waits `asmWait(3)`, 28 cycles,
+1.75 us, at the same point (`Model1.cpp:615`). Until 2.2.0 `readIO()` read **immediately**,
+within roughly 125 ns of `IN*` going low, and with 1.4.0 `readMemory()` waited some 772 ns. Whether
+1.25 us is enough on a real board is not measured.
 
 **Correction.** An earlier revision said no screen has ever called `readIO`/`writeIO`. One
 screen calls `writeIO` directly: hardware detection's quick probe, on port `0xFF` (its read
@@ -538,10 +545,10 @@ port `0xFF` each time it opens (the 32/64 column state), `VideoMenu` and `Casset
 write it on every toggle, and the song player writes it thousands of times per song. No
 other port has ever been read or written; `0xE8-0xEB` are untouched.
 
-The unsettled read is therefore already in use: it is what `VideoMenu` shows as "64/32
-chars". That makes the menu the cheapest place to settle the timing question before any
-RS-232 work depends on it. For reference, the bit the menu depends on is D6 of port
-`0xFF`, which reads 1 in 64-column mode - the inverse of the bit 3 that was written.
+The library's read is what `VideoMenu` shows as "64/32 chars". That makes the menu the
+cheapest place to settle the timing question before any RS-232 work depends on it. For
+reference, the bit the menu depends on is D6 of port `0xFF`, which reads 1 in 64-column mode
+- the inverse of the bit 3 that was written.
 
 The menu does not depend on that read. It switches from the mode it wrote last, shows what
 the port reads afterwards, and logs both: `Video: character mode 32 set, port reads 32`. A
@@ -554,24 +561,22 @@ hardware fault.
 
 Since 1.2.0 the parts ledger depends on port `0xFF` too: hardware detection's quick probe
 judges the display width bit and the cassette flip-flop by it. That probe reads the port
-with a cycle of its own (`HardwareDetectionConsole`'s `Io::in()`): the library's cycle with
-the `asmWait(3)` that `readMemory()` has before it samples. On the bench `IN*` then stays
-low 5.0 us instead of 3.25 us. Whether 772 ns is enough on a real board is not measured.
-The `Cassette` class's reads - the menu, `is64CharacterMode()` - are still the library's.
+with a cycle of its own (`BusIo.h`, `in()`): the library's cycle with the `asmWait(3)` that
+`readMemory()` has before it samples, 1.75 us since 2.1.0 (section 17). With 1.4.0, on the bench, `IN*` then
+stayed low 5.0 us instead of 3.25 us. The `Cassette` class's reads - the menu,
+`is64CharacterMode()` - are the library's.
 
-Related and harmless, but worth recording so nobody debugs it later:
-`Model1::writeIO()` calls `_addressBus.writeMemoryAddress()` rather than `writeIOAddress()`.
-Both write the full 16-bit value, so behaviour is identical today.
+## 17. `asmWait()` took 8 bits until 2.1.0
 
-## 17. `asmWait()` truncates above 255
+Until 2.1.0, `asmWait(uint16_t wait)` loaded its argument with `mov r16,%0` - an **8-bit**
+register move: values above 255 silently became `wait & 0xFF`, so "wait longer to be safe"
+stopped working above `asmWait(255)` (~64 us), without any warning.
 
-`asmWait(uint16_t wait)` (`utils.cpp:78-91`) loads its argument with `mov r16,%0` - an
-**8-bit** register move. Values above 255 silently become `wait & 0xFF`.
-
-The practical consequence: **"wait longer to be safe" stops working above `asmWait(255)`**
-(~64 us), and does so without any warning. Any settling delay beyond that must use the
-nested-counter variant or `delayMicroseconds()`. This matters directly to any
-quiescence-gating or WAIT-stall experiment - see
+Since 2.1.0 it counts all 16 bits and waits 4 x `wait` + 16 cycles, the call with a constant
+included (`utils.h:22`, `utils.cpp:117-134`): 1.25 us for `asmWait(1)`, 1.75 us for
+`asmWait(3)`, 16.4 ms for the largest. Code written against the old figures waits longer now:
+the harness's own cycle in `BusIo.h` is the one place, and it waits 1.75 us where it waited
+772 ns. This matters directly to any quiescence-gating or WAIT-stall experiment - see
 [spikes/reliable-bus-takeover.md](spikes/reliable-bus-takeover.md).
 
 ## 18. The harness destroys the target's software state
@@ -625,24 +630,30 @@ What the model of the Rev A board, generated from that netlist, adds (1.2.0):
   repeats - hardware detection finds 4 KB on its 16 KB board. A DRAM result from a Rev A is
   not to be trusted until this has been seen on a board.
 
-## 20. A read where nothing responds echoes the last byte written
+## 20. A read where nothing responds reads what the lines hold
 
 US main boards have **no pull-ups on the data bus** (the Japanese boards have a 4.7k pack).
 With `TEST*` asserted, a read from an address where no device responds leaves D0-D7 undriven.
 
-What the harness then reads is not random and not `0xFF`: the library switches the Mega's
-data port to input without clearing its output latch, so the AVR's internal pull-ups stay on
-for exactly the bits that were 1 in **the last byte the harness wrote**. An unmapped read
-tends to return that byte.
+What the harness then reads is not random and not `0xFF`. Since 2.2.0 the library clears the
+Mega's data latch each time it switches the data port back to input after a write
+(`DataBus.cpp`, `_configurePort()`), so no pull-up is left on: an undriven line reads its
+charge - the last level driven onto it, usually the byte just written - for as long as the
+charge holds, which has not been measured. The simulated bench and the board model keep no
+charge: there such a line reads as the scenario floats it, low unless it says `float high`,
+and hardware detection reads `00` above a 16K board's memory. With 1.4.0 the latch kept the
+last byte written, and its pull-ups made an unmapped read return that byte (`5F` on the bench
+at the same place).
 
 **Rule: never test for the presence of memory by writing a value and reading the same value
-back from the same address.** An empty socket passes. Write to two addresses with different
-values and read the *first* one back (as `Detection::dramSize()` does with a signature and its complement), or
-write a second, different value elsewhere before reading. For the same reason the checksum of
-an unpopulated ROM range is not a fixed value.
+back from the same address.** An empty socket can pass. Write to two addresses with
+different values and read the *first* one back (as `Detection::dramSize()` does with a
+signature and its complement), or write a second, different value elsewhere before reading.
+For the same reason the checksum of an unpopulated ROM range is not a fixed value.
 
-**The same property is how the harness asks whether a line is driven at all** (`pull()` in
-`Probes.h`, 1.2.0): read once with the pull-ups on and once with them off. A bit that reads
+**The pull-ups are how the harness asks whether a line is driven at all** (`pull()` in
+`Probes.h`, 1.2.0): read once with the pull-ups on and once with them off. The harness sets
+them itself, through `Model1LowLevel`, which does not clear the latch. A bit that reads
 the same both times is driven; one that follows the pull-ups is not. Two things have to
 hold for that:
 
@@ -672,8 +683,9 @@ Expansion edge connector pin 39 is **+5 V on Rev A, D and E** and **ground on Re
 Japanese boards**. Never use it as a supply or as a reference without knowing the revision.
 
 The shield wires it to Mega pin 17 (`DETECT_5V`, `J1` pad 40), with nothing in between. The
-library does not use that pin. It must stay an input (section 6); the Mega's pull-up may be
-on. What it then reads, from the netlists and not yet from a bench:
+library only reads it: `Model1.isPowered()`, a warning at the first `activateTestSignal()`
+after each `begin()` when it reads LOW - on a Rev G it always does - and bit 32 of
+`getStateData()`. It must stay an input (section 6); the Mega's pull-up may be on. What it then reads, from the netlists and not yet from a bench:
 
 | Pin 17 reads | What is on the cable |
 | --- | --- |
@@ -706,20 +718,24 @@ Interface drives `INT*` low through open-collector outputs, for its clock and fo
 controller, and passes `WAIT*` and `TEST*` straight through.
 
 They are therefore open-drain lines: a device asserts by pulling low and releases by letting
-go. **The library does not treat them that way** - it drives all three push-pull HIGH when
-idle. On `INT*` that fights the Expansion Interface whenever it has an interrupt pending,
-which with `TEST*` held is almost always (section 15).
+go. Until 2.2.0 the library did not treat them that way: it drove all three push-pull HIGH
+when idle, which on `INT*` fought the Expansion Interface whenever it had an interrupt
+pending - with `TEST*` held almost always (section 15). Since 2.2.0 it asserts each one with its
+latch LOW and then the pin an output, and releases it to an input with the Mega's pull-up on:
+none is ever driven HIGH.
 
 **Rule: the harness releases `INT*` and `WAIT*` to input whenever it is not asserting them,
-and asserts them only by driving LOW.** The library re-drives them HIGH in `Model1::begin()`
-and nowhere else, so the release has to follow every `begin()`: `releaseSharedLines()` in
-`BusScope.h`, called from `setup()` and from `exitLowLevelMode()`. `TEST*` has no second driver
-on the main board or in the Expansion Interface, so its push-pull idle level contends only
-with a faulty line. Once the bus check has found that line - `TEST*` low before the harness
-drove it, or still low after it let go - the pin stays an input when the bus check closes,
-where `begin()` would drive it HIGH against whatever holds it, and every takeover is refused
-until a bus check finds the line free (1.3.0). From power-on to that check the library
-drives it HIGH; only the library could avoid that.
+and asserts them only by driving LOW.** `Model1::begin()` leaves both inputs with the Mega's
+pull-ups on; `releaseSharedLines()` in `BusScope.h` takes the pull-ups off after every
+`begin()` (`startLibrary()`), and what reads the lines chooses its own (the bus check by
+`Target::busCheckPlan`, EI Check). `TEST*` is asserted and released the same way by the
+library and by the harness's own holds - `testPinGoesLow()`, the bus check, the signal
+generator: the latch LOW then the pin an output, the pin an input then its pull-up - so the
+harness never drives it HIGH either. Once the bus check has found that line held - `TEST*`
+low before the harness drove it, or still low after it let go - the pin stays an input with
+its pull-up off when the bus check closes, and every takeover is refused until a bus check
+finds the line free (1.3.0). From power-on to that check the library leaves it an input with
+its pull-up on, which loads a line held LOW with 100 to 250 uA.
 
 The control strobes `RD*`, `WR*`, `IN*` and `OUT*` are the opposite case: with `TEST*`
 asserted they are not driven and have no pull-up, so the harness must hold them HIGH itself
@@ -740,7 +756,7 @@ With the Z80 off its bus `M1*` is HIGH, and so is the line. The harness only rea
 the bus check reports an `INT_ACK*` that reads LOW on every sample while the bus is held.
 
 **Held by:** the simulated bench's rule `shared-line-high`: `INT*` or `WAIT*` an output driven
-high for longer than the library's own moment of it at `begin()`.
+high for longer than 100 us at a stretch.
 
 ## 23. The Expansion Interface is not a transparent extension of the bus
 

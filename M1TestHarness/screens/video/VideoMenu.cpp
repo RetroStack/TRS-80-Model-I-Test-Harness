@@ -136,9 +136,9 @@ void VideoMenu::_toggleCharacterMode() {
   }
 
   // Toggle from the mode this menu wrote last. The port is only asked when
-  // nothing has been written yet: its read-back has no settle time in the
-  // library (docs/constraints.md, section 16), and a port that always read
-  // "64" would make every press switch to 32.
+  // nothing has been written yet: its read-back has a settle time in the
+  // library that no board has confirmed (docs/constraints.md, section 16),
+  // and a port that always read "64" would make every press switch to 32.
   bool is64 = Globals.cassette.is64CharacterMode();
   if (Globals.getCharModeWritten() != CharMode::UNKNOWN) {
     is64 = Globals.getCharModeWritten() == CharMode::CHARS_64;

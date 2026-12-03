@@ -70,15 +70,16 @@ void test_an_ei_row_splits_below_32_columns() {
 // The display's name is what tells the images apart: it is always there,
 // and the size joins it where the line has room.
 void test_about_names_the_display_and_its_size_where_they_fit() {
-  TEST_ASSERT_TRUE(ConsoleFit::displaySizeFits(WIDE, length("ST7796S 320x480"), length("480x320")));
+  TEST_ASSERT_TRUE(ConsoleFit::displaySizeFits(WIDE, length("ST7796S 480x320"), length("480x320")));
   TEST_ASSERT_TRUE(
       ConsoleFit::displaySizeFits(NARROW, length("ST7789 320x240"), length("320x240")));
   TEST_ASSERT_FALSE(
-      ConsoleFit::displaySizeFits(ST7735, length("ST7735 128x160"), length("160x128")));
-  TEST_ASSERT_FALSE(ConsoleFit::displaySizeFits(OLED, length("SSD1306"), length("128x64")));
-  // The longest name alone on the narrowest panel: "Display: SH1106 (I2C)".
-  TEST_ASSERT_TRUE(length("Display: SH1106 (I2C)") <= OLED);
-  TEST_ASSERT_TRUE(length("Display: ST7735 128x160") <= ST7735);
+      ConsoleFit::displaySizeFits(ST7735, length("ST7735 160x128"), length("160x128")));
+  TEST_ASSERT_FALSE(
+      ConsoleFit::displaySizeFits(OLED, length("SSD1306 128x64 SPI"), length("128x64")));
+  // The name alone fits the ST7735's line. On the OLEDs' 21 columns the
+  // library's names (2.x, "SSD1306 128x64 SPI") take a second line.
+  TEST_ASSERT_TRUE(length("Display: ST7735 160x128") <= ST7735);
 }
 
 int main(int, char**) {

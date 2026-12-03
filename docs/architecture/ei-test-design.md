@@ -262,8 +262,9 @@ The card is not on the EI - see the hardware reference.
 - **Loopback**: an off-the-shelf DB25 plug (TX-RX, RTS-CTS, DTR-DSR/CD) avoids needing a
   level shifter. Write 0xEB, poll data-ready in 0xEA, read 0xEB.
 
-**Blocker to clear first:** `Model1::readIO()` has no settle delay
-([constraints.md section 16](../constraints.md#16-readio-has-no-settle-delay)), and it has
+**Blocker to clear first:** `Model1::readIO()` waits 1.25 us before it samples, a time no
+board has confirmed
+([constraints.md section 16](../constraints.md#16-readio-waits-125-us-before-it-samples)), and it has
 only ever been used on port `0xFF`. A working card can look dead. Verify the port path before concluding
 anything from an RS-232 result.
 

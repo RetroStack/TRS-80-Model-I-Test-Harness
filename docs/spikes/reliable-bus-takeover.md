@@ -157,10 +157,10 @@ Three non-obvious points that must survive into any implementation:
   finish and grant. The sequence must therefore work on both modified and unmodified
   machines.
 - **Keep the stall under about 8 us.** If the CPU freezes inside a memory cycle, `RAS` is
-  held low for the whole stall, against the 4116's 10 us maximum. Note that `asmWait()`
-  cannot express a delay beyond ~64 us anyway
-  ([constraints.md section 17](../constraints.md#17-asmwait-truncates-above-255)), but
-  `delayMicroseconds()` can - so this budget must be respected deliberately.
+  held low for the whole stall, against the 4116's 10 us maximum. Until 2.1.0 `asmWait()`
+  could not express a delay beyond ~64 us; since then it reaches 16.4 ms
+  ([constraints.md section 17](../constraints.md#17-asmwait-took-8-bits-until-210)), and
+  `delayMicroseconds()` further - so this budget must be respected deliberately.
 - **It does not fix the read case.** If the frozen cycle is an opcode fetch, cutting the
   buffers leaves the CPU latching a floating bus. A plausible explanation for why the stock
   sequence works 70-80% of the time is that bus capacitance holds the correct value long

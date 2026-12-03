@@ -174,7 +174,7 @@ Mega's pins, checked every time the firmware writes a port and once more at each
 | `both-relays` | both cassette remote pins are outputs | 12 |
 | `pin-17-driven` | Mega pin 17 is an output | 21 |
 | `sys-res-driven` | `SYS_RES*` is an output | 25 |
-| `shared-line-high` | `INT*` or `WAIT*` is an output driven high for more than 100 us at a stretch; the library's own moment of it in `begin()`, 8 us before the firmware lets go, keeps the rule | 22 |
+| `shared-line-high` | `INT*` or `WAIT*` is an output driven high for more than 100 us at a stretch. Library 2.2.1 drives neither high; up to 1.4.0 its `begin()` did, for 8 us before the firmware let go, within the rule | 22 |
 | `ground-pin-driven` | Mega pin 5 or 6 is an output | 6 |
 | `refresh-timer` | while the bus is held, Timer 2 is not as `setup()` left it: `OCR2A` not 200, or its mode, prescaler or output pin changed | 3 and 4 |
 
@@ -190,7 +190,7 @@ A rule can only break where a scenario runs the code that could break it:
 | `both-relays` | the motor relay, and the cassette suite of an experimental build | `cassette-relay-and-song`; the suite on no scenario |
 | `pin-17-driven` | the reading of edge pin 39 by Target and HW Detection | every boot; `boot-nothing` |
 | `sys-res-driven` | the bus check's reset test | `bus-check-reset` |
-| `shared-line-high` | the library's `begin()`, the Signal Generator, EI Check | every boot; `signal-generator`, `ei-check-*` |
+| `shared-line-high` | the Signal Generator, EI Check, and the library's `begin()` (which drove both lines up to 1.4.0) | every boot; `signal-generator`, `ei-check-*` |
 | `ground-pin-driven` | nothing drives pins 5 and 6; a change to how pins are set up | every boot |
 | `refresh-timer` | every hold with refresh, and the two that stop it: the song player and the Signal Generator | every scenario that takes the bus; `cassette-relay-and-song`, `signal-generator` |
 
@@ -320,7 +320,7 @@ Measured in simulation, each for the first time:
 | --- | --- |
 | Longest gap between two cycles of a DRAM row, bus held, over every scenario (1.2.1, which counted every cycle with `RAS*` as a refresh) | **1.65 ms** (the limit is 2 ms; the firmware's calculated figure for `OCR2A = 200` is 1.61 ms) |
 | The whole DRAM suite on 16K | 102 s with the bus held throughout, no error |
-| `INT*` driven high against an Expansion Interface that is asking, between the library's `begin()` and the firmware's release | 8.0 us, twice per start |
+| `INT*` driven high against an Expansion Interface that is asking, between the library's `begin()` and the firmware's release | 8.0 us, twice per start, with library 1.4.0; 2.2.1 does not drive it high |
 | A Rev A main board and the harness driving `RAS*`, `CAS*` and `MUX` against each other, over `long/boot-reva`: a start, hardware detection and a second bus check | 0.28 s in all; on `RAS*` alone 59,828 times ([constraints.md](constraints.md), section 19) |
 | The Expansion Interface's clock, counted on `INT*` by EI Check for one second of the Mega's | 39 or 40, by where in a period the second begins |
 | Main menu drawn (480x320 ST7796) | 1.1 s |

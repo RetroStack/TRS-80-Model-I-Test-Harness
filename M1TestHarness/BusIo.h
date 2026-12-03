@@ -42,9 +42,9 @@ struct Model1Io {
   }
 
   // A port read for the quick probes (Probes.h). The library's readIO()
-  // samples the data bus right after IN* falls (docs/constraints.md,
+  // samples the data bus 1.25 us after IN* falls (docs/constraints.md,
   // section 16), and the ledger judges port FF by this read. It is the same
-  // cycle with the wait readMemory() has before it samples, 772 ns; whether
+  // cycle with the wait readMemory() has before it samples, 1.75 us; whether
   // a board needs that long or longer has not been measured (TODO).
   // Interrupts are off for about a microsecond, as in every library cycle.
   uint8_t in(uint8_t port) {

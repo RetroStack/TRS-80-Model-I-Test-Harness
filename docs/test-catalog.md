@@ -38,8 +38,8 @@ silently mirroring or dropping others.
 | EI decode overlap | An EI decoder claiming ranges the mainboard already claims - miswiring or a bad decode PROM | `TEST*`, EI attached | EI standalone (cleanest), edge with EI inline | Medium | Open |
 
 **The correctness trap.** The keyboard is *intentionally* shadowed three times at
-0x3900-0x3BFF (`Model1.cpp:132`), and decodes A0-A7 as one-hot row selects with 0x38FF
-reading all rows OR'd together (`Keyboard.cpp:11-12`). A naive aliasing detector reports
+0x3900-0x3BFF (`Model1.cpp:322`), and decodes A0-A7 as one-hot row selects with 0x38FF
+reading all rows OR'd together (`M1MemoryMap.h:35`). A naive aliasing detector reports
 every legitimate mirror as a decoder fault. **The expected shadow map must be encoded in
 the test**, and this is the single most likely way to ship a test that produces confident
 nonsense.
@@ -252,7 +252,7 @@ Recorded so they are not re-proposed. See
 
 | Proposal | Why not |
 | --- | --- |
-| Character generator ROM checksum | The chargen ROM is **not on the CPU bus.** Port 0xFF bit 7 only *selects* between A and B (`Cassette.cpp:234-245`); the ROM is addressed by the video circuitry. Verification is necessarily visual - which the existing `VideoTestScreensMenu` "All Characters" pattern already supports - or needs a probe on the video side |
+| Character generator ROM checksum | The chargen ROM is **not on the CPU bus.** Port 0xFF bit 7 only *selects* between A and B (`Cassette.cpp:355-370`); the ROM is addressed by the video circuitry. Verification is necessarily visual - which the existing `VideoTestScreensMenu` "All Characters" pattern already supports - or needs a probe on the video side |
 | Clock frequency at the edge connector | `CLK` is not in the harness pin set at all. Possible only from the CPU socket |
 | Harness-driven reset | `SYS_RES*` is read-only to the harness; it can observe the reset button but cannot pulse reset |
 | Automated keyboard entry | `Keyboard` is read-only and the matrix is not reachable from the edge connector. The harness cannot type for the operator |

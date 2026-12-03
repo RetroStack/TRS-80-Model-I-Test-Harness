@@ -6,9 +6,11 @@
 //
 // Model1.getStateData() packs the lines from bit 63 down: A15-A0, D7-D0,
 // seven bus-control lines (RD*, WR*, IN*, OUT*, RAS*, CAS*, MUX), one bit
-// that is not used, and five system lines (SYS_RES*, INT_ACK*, INT*, TEST*,
-// WAIT*). The oscilloscope draws them in this order, one trace per bit:
-// trace n is bit 63 - n.
+// that is not a line of the bus - the library puts the level of pin 17 there,
+// edge pin 39 (docs/constraints.md, section 21), which this does not show -
+// and five system lines (SYS_RES*, INT_ACK*, INT*, TEST*, WAIT*). The
+// oscilloscope draws them in this order, one trace per bit: trace n is bit
+// 63 - n.
 //
 // No Arduino dependency: the host tests in test/test_bus_snapshot run this.
 
@@ -20,7 +22,7 @@ namespace BusSnapshot {
 
 const uint8_t TRACE_COUNT = 37;
 const uint8_t FIRST_CONTROL_TRACE = 24;  // after sixteen address and eight data lines
-const uint8_t UNUSED_TRACE = 31;         // a bit without a line
+const uint8_t UNUSED_TRACE = 31;         // a bit without a line of the bus
 
 // The level of a trace: true for HIGH.
 inline bool level(uint64_t state, uint8_t trace) {

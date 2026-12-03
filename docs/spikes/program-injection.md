@@ -6,6 +6,10 @@ treated as designed until the gates below are passed on real hardware.
 Prerequisite reading: [../constraints.md](../constraints.md), particularly
 [the two cassette APIs](../constraints.md#12-the-two-cassette-apis-are-electrically-disjoint).
 
+The library's file and line numbers on this page (`M1Shield.cpp`, `Model1.cpp`) are those of
+commit `a2b61ed` (1.4.0), when the spike was written, not of the commit the firmware is built
+with now.
+
 ## Goal
 
 Put a program from the SD card into the machine and run it. Useful for loading a

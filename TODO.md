@@ -126,7 +126,8 @@ API a port would build on. Building any of them is a separate decision.
 - [ ] **Port tools** - read a port, write a port, scan all ports, show the RS-232 card's
       registers (`ports_th.cpp`; `Model1::readIO`, `writeIO`). The RS-232 register tables are
       preserved in [docs/reference/expansion-interface.md](docs/reference/expansion-interface.md#rs-232-registers).
-      `readIO` has no settle delay (docs/constraints.md, section 16); verify it first.
+      `readIO` waits 1.25 us before it samples (docs/constraints.md, section 16), a time no
+      board has confirmed; verify it first.
 - [x] **ROM tools** - each ROM's range beside its checksum in ROM Detection, and ROM > ROM
       Dump, which sends the four ROM areas to the serial port as text. Still open: a dump
       to SD (`ROM::dumpROMToSD`), which waits for SD card support.
@@ -177,9 +178,9 @@ relied on:
       measured, `RD*` moving without `RAS*` while pin 39 is at ground is a Model I whose
       `RAS*` contact is open, not the outward connector (Target::isPassThrough, a hashed
       source: with a regeneration).
-- [ ] Port `0xFF` read with and without the settle time (constraints section 16): the quick
-      probe now waits 772 ns before it samples, the `Cassette` class not at all. Both on a
-      healthy board, at 32 and 64 characters.
+- [ ] Port `0xFF` read with the two settle times (constraints section 16): the quick probe
+      waits 1.75 us before it samples, the `Cassette` class 1.25 us. Both on a healthy board,
+      at 32 and 64 characters.
 - [ ] On a Japanese board: what the quick probes read at `3000`-`37DF`, and whether "driven"
       can be told from a line its 4.7k data pull-up pack holds (constraints section 20). The
       gap is not noted there today; whether the gap at `3400` alone can be asked waits for this.
@@ -247,15 +248,17 @@ are not lost.
       the library's write path with a 512 B block cache: some 600 B of static RAM and 4 KB of
       flash in a sketch that has no SD card. The OLED images do not have that RAM to spare.
 - [ ] `fillMemory` with a pattern was noted as buggy. No symptom was recorded: reproduce first.
-- [ ] `ILogger`'s `String` overloads - `info(const String& fmt, ...)` and the others - pass a
+- [x] `ILogger`'s `String` overloads - `info(const String& fmt, ...)` and the others - pass a
       reference parameter to `va_start`, which is undefined behaviour in C++ (cppcheck,
-      `va_start_referencePassed`). The sketch calls only the `F()` overloads.
+      `va_start_referencePassed`). The sketch calls only the `F()` overloads. In 2.2.1 they
+      take one `String` and no arguments.
 - [ ] `video.print()` / `println()` in 32-column mode.
-- [ ] `readIO()` has no settle delay.
-- [ ] `ROM::identifyROM()` requires area B to sum to `romB`, which is 0000 for a 4K set. On a
+- [x] `readIO()` has no settle delay. Since 2.2.0 it waits 1.25 us (docs/constraints.md,
+      section 16); whether that is enough is to be checked on hardware (above).
+- [x] `ROM::identifyROM()` requires area B to sum to `romB`, which is 0000 for a 4K set. On a
       4K machine area B sums to what an empty area reads (F000 on the bench), so Level I 1.0
       and the diagnostic ROM are not recognised. 0000 could mean "do not care", as it does
-      for C and D.
+      for C and D. Since 2.2.0 a 0 for ROM B stands for any checksum.
 - [ ] `ConsoleScreen` on a panel 128 pixels high or lower: the footer is 0 pixels high, so
       the paging prompt's `top + (height - textHeight) / 2` wraps in 16 bits and lands off the
       screen. A full page waits with nothing said. The sketch draws three dots in the rows
@@ -269,23 +272,25 @@ are not lost.
       also one a screen sees before it has drawn anything: the sketch's screens now ignore
       buttons until they have spoken (1.3.0). A press could instead belong to the screen it
       was made on.
-- [ ] `Display_ST7735` turns the panel to landscape (`setRotation(3)`) and reports 128 x 160:
-      every layout then runs below its last row. The sketch reports 160 x 128 (1.3.0).
+- [x] `Display_ST7735` turns the panel to landscape (`setRotation(3)`) and reports 128 x 160:
+      every layout then runs below its last row. The sketch reported 160 x 128 (1.3.0); in
+      2.2.1 the library does, and the sketch uses it as it is (1.4.0).
 - [ ] `MenuScreen` selects the marked row on every pass of the loop while the joystick is held
       right (`MenuScreen.cpp`): a held stick opens a screen, then reaches it as a press, and
       toggles a setting row once per pass. The sketch makes runs and second presses take a
       button (`pressIsDeliberate()`, 1.3.0).
-- [ ] `Model1::begin()` drives `INT*`, `WAIT*` and `TEST*` push-pull HIGH when idle; they are
+- [x] `Model1::begin()` drives `INT*`, `WAIT*` and `TEST*` push-pull HIGH when idle; they are
       open-drain lines with pull-ups (docs/constraints.md, section 22). On `INT*` that fights
       an Expansion Interface that asks. The sketch lets them go after `begin()`. A `TEST*`
-      held LOW after the bus check is fought until a reset.
-- [ ] `Model1::deactivateTestSignal()` returns without letting go when `TEST*` reads HIGH.
-      The sketch releases the pin itself (`BusScope.h`).
+      held LOW after the bus check is fought until a reset. Since 2.2.0 none of the three is
+      driven HIGH.
+- [x] `Model1::deactivateTestSignal()` returns without letting go when `TEST*` reads HIGH.
+      Since 2.2.0 it releases the bus pins on every call.
 - [ ] `ContentScreen::setAutoForward()` forwards from a screen that may already be deleted:
       the sketch does not use it (`AutoForward.h`).
-- [ ] `Display_ST7796.h` deletes an `Adafruit_ST7796S` through a pointer to a class without a
-      virtual destructor (a warning in every build).
-- [ ] `asmWait()` loads its argument into an 8-bit register: above 255 it waits `wait & 0xFF`
-      (docs/constraints.md, section 17).
-- [ ] `docs/PinMapping.md` describes a Z80 mapping the code does not have
-      (docs/constraints.md, section 8).
+- [ ] `DisplayProviderBase.h` deletes an `Adafruit_ST7796S` through a pointer to a class without
+      a virtual destructor (a warning in every build; `Display_ST7796.h` until 1.4.0).
+- [x] `asmWait()` loads its argument into an 8-bit register: above 255 it waits `wait & 0xFF`
+      (docs/constraints.md, section 17). Since 2.1.0 it counts 16 bits.
+- [x] `docs/PinMapping.md` describes a Z80 mapping the code does not have
+      (docs/constraints.md, section 8). Since 2.1.0 it describes the edge connector.

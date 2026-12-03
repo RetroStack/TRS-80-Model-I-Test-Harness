@@ -47,9 +47,11 @@ inline bool eiRowOnOneLine(uint8_t columns) {
   return columns >= EI_ROW;
 }
 
-// About's display line, "Display: ST7796S 320x480 (480x320)": the driver's
+// About's display line, "Display: ST7796S 480x320 (480x320)": the driver's
 // name, which tells the images apart, and the size in brackets where the
-// line has room for both. The name alone fits every panel.
+// line has room for both. The name alone fits every panel but the two OLEDs:
+// on their 21 columns the library's names since 2.x, "SSD1306 128x64 SPI",
+// take a second line.
 inline bool displaySizeFits(uint8_t columns, uint8_t nameLength, uint8_t sizeLength) {
   return (uint16_t)9 + nameLength + 2 + sizeLength + 1 <= columns;
 }

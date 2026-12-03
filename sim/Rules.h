@@ -23,8 +23,8 @@
 //                      the Model I (section 21)
 //   sys-res-driven     SYS_RES* an output: it is a gate output of the main
 //                      board (section 25)
-//   shared-line-high   INT* or WAIT* an output driven high for longer than the
-//                      library's own moment of it in begin() (section 22)
+//   shared-line-high   INT* or WAIT* an output driven high for longer than
+//                      100 us at a stretch (section 22)
 //   ground-pin-driven  Mega pin 5 or 6 an output: both are tied to the Model
 //                      I's ground (section 6)
 //   refresh-timer      while the bus is held, Timer 2 not as setup() left it:
@@ -160,10 +160,11 @@ inline void judgeRules(const PortState& ports, bool modelI, bool testLineLow,
   broken[(uint8_t)Rule::REFRESH_TIMER] = false;
 }
 
-// shared-line-high. The library drives INT* and WAIT* high whenever it
-// begins, and the firmware lets both go right after (releaseSharedLines() in
-// BusScope.h): a moment of 8 us on the bench. Driven high for longer than
-// WINDOW_CYCLES at a stretch is the rule broken. A stretch is judged at every
+// shared-line-high. Library 2.2.1 never drives INT* or WAIT* high, and the
+// firmware drives them only LOW; up to library 1.4.0 begin() drove both high
+// until the firmware let them go (releaseSharedLines() in BusScope.h), a
+// moment of 8 us on the bench. Driven high for longer than WINDOW_CYCLES at
+// a stretch is the rule broken. A stretch is judged at every
 // call, and once more when it ends, so a pin let go before any other port
 // write still counts for how long it was high.
 class SharedLineWatch {

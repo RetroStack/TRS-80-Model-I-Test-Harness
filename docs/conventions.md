@@ -371,13 +371,14 @@ Config: DRAM size 16KB -> 48KB
 ```
 
 Four things are written on request, as text to attach to a support request. These are
-from the simulated bench (a Rev G with one DRAM output stuck, 1.3.0):
+from the simulated bench (a Rev G with one DRAM output stuck, 1.3.0; the first three lines as
+1.4.0 writes them):
 
 ```text
 Report: BEGIN
-Report: firmware=1.3.0 build=8a3039a library=1.4.0
-Report: path=PlatformIO libraryId=a2b61edfebcc
-Report: display=ST7796S 320x480 480x320 refresh=OCR2A:200 joystick=0 experimental=0 debug=0
+Report: firmware=1.4.0 build=8a3039a library=2.2.1
+Report: path=PlatformIO libraryId=75512219b9c1
+Report: display=ST7796S 480x320 480x320 refresh=OCR2A:200 joystick=0 experimental=0 debug=0
 Report: target=Model I board=Unknown lowerCase=No dramSize=16KB assumed dramDetected=0KB
 Report: charGen=not written charMode=not written
 Report: busCheck=INCONCLUSIVE detection=INCONCLUSIVE dram=none vram=none rom=none eiCheck=none eiRam=none
