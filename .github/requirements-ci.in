@@ -3,4 +3,4 @@
 # pip install --require-hashes. To change a version, edit it here and compile
 # again (CONTRIBUTING.md, Updating a pin).
 platformio==6.2.0
-clang-format==19.1.7
+clang-format==23.1.5
