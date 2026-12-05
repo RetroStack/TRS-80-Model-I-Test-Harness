@@ -15,6 +15,7 @@ using SignalRules::GeneratorSetting;
 using SignalRules::SignalHazard;
 
 SignalGeneratorMenu::SignalGeneratorMenu() : MenuScreen() {
+  _shownAt = 0;
   _shownAddress = 0;
   _shownData = 0;
   _valueText[0] = '\0';
@@ -44,14 +45,23 @@ void SignalGeneratorMenu::loop() {
     refreshMenu();
   }
 
-  // A counting bus shows where it is. Its value changes once per step - a
-  // second at the fastest - and the menu is redrawn only then.
+  // A counting bus shows where it is: the menu is redrawn when its value has
+  // changed, at most every LIVE_VALUE_MS. A step can be as short as 100 ms,
+  // and a redraw on a large panel takes about as long; the oscilloscope
+  // shows every step.
+  const uint32_t now = millis();
   const bool addressCounts = AdvancedSignals.addressPattern() == BusPattern::COUNT_UP;
   const bool dataCounts = AdvancedSignals.dataPattern() == BusPattern::COUNT_UP;
   const uint16_t address = AdvancedSignals.currentAddressValue();
   const uint8_t data = AdvancedSignals.currentDataValue();
-  if ((addressCounts && address != _shownAddress) || (dataCounts && data != _shownData)) {
+  const bool changed =
+      (addressCounts && address != _shownAddress) || (dataCounts && data != _shownData);
+  if (changed && !Timing::elapsed(now, _shownAt, LIVE_VALUE_MS)) {
+    return;  // shown at the next redraw
+  }
+  if (changed) {
     refreshMenu();
+    _shownAt = now;
   }
   _shownAddress = address;
   _shownData = data;
@@ -118,10 +128,8 @@ const __FlashStringHelper* SignalGeneratorMenu::_getMenuItemConfigValueF(uint8_t
 
   // A row that needs the bus cannot be set without it. It is greyed out, and
   // its value says why. (Its line floats: without TEST* nothing is driven.)
-  // The two step rows keep their value: they are also greyed out while their
-  // bus does not count.
   const GeneratorSetting setting = (GeneratorSetting)index;
-  if (!SignalRules::isStepSetting(setting) && !AdvancedSignals.available(setting)) {
+  if (!AdvancedSignals.available(setting)) {
     return F("needs TEST*");
   }
 

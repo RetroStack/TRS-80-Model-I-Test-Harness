@@ -49,8 +49,10 @@ class SignalGeneratorMenu : public MenuScreen {
   PendingChoice _pending;  // the row and the option waiting for a second press
 
   // A counting bus shows its value: the text of that row, and the values the
-  // menu was last drawn with.
+  // menu was last drawn with, and when.
+  static const uint16_t LIVE_VALUE_MS = 500;
   char _valueText[13];  // "Count 0x1234"
+  uint32_t _shownAt;
   uint16_t _shownAddress;
   uint8_t _shownData;
 };

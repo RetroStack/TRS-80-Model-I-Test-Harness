@@ -255,12 +255,17 @@ void test_the_four_fixed_patterns() {
   TEST_ASSERT_FALSE(SignalRules::isStaticPattern(BusPattern::COUNT_UP));
 }
 
+// The steps a moving bus can take: three short ones for the oscilloscope,
+// then the seconds there were before. A setting starts at 1 s, and an index
+// out of the list means 1 s too.
 void test_count_periods() {
-  const uint16_t expected[] = {1000, 5000, 10000, 30000, 60000};
+  const uint16_t expected[] = {100, 250, 500, 1000, 5000, 10000, 30000, 60000};
+  TEST_ASSERT_EQUAL_UINT8(8, SignalRules::COUNT_PERIOD_COUNT);
   for (uint8_t i = 0; i < SignalRules::COUNT_PERIOD_COUNT; i++) {
     TEST_ASSERT_EQUAL_UINT16(expected[i], SignalRules::countPeriodMs(i));
-    TEST_ASSERT_EQUAL_UINT8((i + 1) % 5, SignalRules::nextCountPeriod(i));
+    TEST_ASSERT_EQUAL_UINT8((i + 1) % 8, SignalRules::nextCountPeriod(i));
   }
+  TEST_ASSERT_EQUAL_UINT16(1000, SignalRules::countPeriodMs(SignalRules::DEFAULT_COUNT_PERIOD));
   TEST_ASSERT_EQUAL_UINT16(1000, SignalRules::countPeriodMs(200));  // out of range: 1 s
 }
 
@@ -338,21 +343,11 @@ void test_what_can_be_set_with_and_without_the_bus() {
     const GeneratorSetting s = ALL_SETTINGS[i];
     const bool always =
         s == GeneratorSetting::TEST || s == GeneratorSetting::WAIT || s == GeneratorSetting::INT;
-    // Without the bus only TEST* and the two requests to the Z80.
-    TEST_ASSERT_EQUAL(always, SignalRules::settingAvailable(s, false, BusPattern::COUNT_UP,
-                                                            BusPattern::COUNT_UP));
+    // Without the bus only TEST* and the two requests to the Z80; with it
+    // everything, the steps too, before their bus moves.
+    TEST_ASSERT_EQUAL(always, SignalRules::settingAvailable(s, false));
+    TEST_ASSERT_TRUE(SignalRules::settingAvailable(s, true));
   }
-  // With the bus everything but a step whose bus does not count.
-  TEST_ASSERT_TRUE(SignalRules::settingAvailable(GeneratorSetting::ADDRESS, true,
-                                                 BusPattern::FLOATING, BusPattern::FLOATING));
-  TEST_ASSERT_FALSE(SignalRules::settingAvailable(GeneratorSetting::ADDRESS_STEP, true,
-                                                  BusPattern::X55, BusPattern::COUNT_UP));
-  TEST_ASSERT_TRUE(SignalRules::settingAvailable(GeneratorSetting::ADDRESS_STEP, true,
-                                                 BusPattern::COUNT_UP, BusPattern::X55));
-  TEST_ASSERT_FALSE(SignalRules::settingAvailable(GeneratorSetting::DATA_STEP, true,
-                                                  BusPattern::COUNT_UP, BusPattern::XFF));
-  TEST_ASSERT_TRUE(SignalRules::settingAvailable(GeneratorSetting::DATA_STEP, true,
-                                                 BusPattern::FLOATING, BusPattern::COUNT_UP));
 }
 
 // The press hazards are the choice hazards of the next option: a menu row

@@ -100,16 +100,15 @@ bool siggenPowerCycleNoticeShown = false;
 // By count period (SignalRules::countPeriodMs). A table, not a switch: a
 // switch that only returns addresses becomes a table of its own, in RAM
 // (Texts.cpp).
-const char COUNT_PERIOD_NAMES[SignalRules::COUNT_PERIOD_COUNT][4] PROGMEM = {
-    "1s", "5s", "10s", "30s", "60s",
+const char COUNT_PERIOD_NAMES[SignalRules::COUNT_PERIOD_COUNT][6] PROGMEM = {
+    "100ms", "250ms", "500ms", "1s", "5s", "10s", "30s", "60s",
 };
 
-// The count period of a bus, "Off" unless the bus counts.
-const __FlashStringHelper* siggenDurationString(BusPattern pattern, uint8_t index) {
-  if (pattern != BusPattern::COUNT_UP) {
-    return F("Off");
-  }
-  const uint8_t row = index < SignalRules::COUNT_PERIOD_COUNT ? index : 0;
+// The name of a count period; an index out of the list is the period it
+// means, 1 s.
+const __FlashStringHelper* siggenDurationString(uint8_t index) {
+  const uint8_t row =
+      index < SignalRules::COUNT_PERIOD_COUNT ? index : SignalRules::DEFAULT_COUNT_PERIOD;
   return (const __FlashStringHelper*)COUNT_PERIOD_NAMES[row];
 }
 
@@ -118,8 +117,8 @@ const __FlashStringHelper* siggenDurationString(BusPattern pattern, uint8_t inde
 AdvancedSignalController::AdvancedSignalController() {
   _isActive = false;
   _testSignalActive = false;
-  _addressCountDuration = 0;  // 1 s
-  _dataCountDuration = 0;
+  _addressCountDuration = SignalRules::DEFAULT_COUNT_PERIOD;  // 1 s
+  _dataCountDuration = SignalRules::DEFAULT_COUNT_PERIOD;
   _resetModes();  // both buses and every line floating
 
   _lastAddressUpdate = 0;
@@ -252,7 +251,7 @@ uint8_t AdvancedSignalController::option(GeneratorSetting setting) const {
 }
 
 bool AdvancedSignalController::available(GeneratorSetting setting) const {
-  return SignalRules::settingAvailable(setting, _testSignalActive, _addressPattern, _dataPattern);
+  return SignalRules::settingAvailable(setting, _testSignalActive);
 }
 
 SignalRules::SignalHazard AdvancedSignalController::hazardOf(GeneratorSetting setting,
@@ -398,6 +397,9 @@ void AdvancedSignalController::_releaseBus() {
 
 void AdvancedSignalController::setAddressPattern(BusPattern pattern) {
   _addressPattern = pattern;
+  // A new pattern stays on its first value for a whole step. (Not 0: loop()
+  // takes that for a step that is due.)
+  _lastAddressUpdate = millis();
   if (SignalRules::isStaticPattern(pattern)) {
     // A static pattern: have its value in place before the pins drive it.
     _currentAddressValue = SignalRules::staticPatternValue(pattern);
@@ -411,12 +413,13 @@ void AdvancedSignalController::setAddressPattern(BusPattern pattern) {
 
 void AdvancedSignalController::setAddressCountDuration(uint8_t index) {
   _addressCountDuration = index;
-  Globals.logger.infoF(F("SigGen: Addr Step = %S"),
-                       siggenDurationString(BusPattern::COUNT_UP, _addressCountDuration));
+  _lastAddressUpdate = millis();  // the new step is counted from now
+  Globals.logger.infoF(F("SigGen: Addr Step = %S"), siggenDurationString(_addressCountDuration));
 }
 
 void AdvancedSignalController::setDataPattern(BusPattern pattern) {
   _dataPattern = pattern;
+  _lastDataUpdate = millis();
   if (SignalRules::isStaticPattern(pattern)) {
     _currentDataValue = (uint8_t)SignalRules::staticPatternValue(pattern);
   }
@@ -427,8 +430,8 @@ void AdvancedSignalController::setDataPattern(BusPattern pattern) {
 
 void AdvancedSignalController::setDataCountDuration(uint8_t index) {
   _dataCountDuration = index;
-  Globals.logger.infoF(F("SigGen: Data Step = %S"),
-                       siggenDurationString(BusPattern::COUNT_UP, _dataCountDuration));
+  _lastDataUpdate = millis();
+  Globals.logger.infoF(F("SigGen: Data Step = %S"), siggenDurationString(_dataCountDuration));
 }
 
 void AdvancedSignalController::setLineDrive(GeneratorLine line, LineDrive drive) {
@@ -475,18 +478,12 @@ const __FlashStringHelper* AdvancedSignalController::optionName(GeneratorSetting
     return siggenPatternString((BusPattern)index, setting == GeneratorSetting::ADDRESS);
   }
   if (SignalRules::isStepSetting(setting)) {
-    return siggenDurationString(BusPattern::COUNT_UP, index);
+    return siggenDurationString(index);
   }
   return siggenDriveString((LineDrive)index);
 }
 
 const __FlashStringHelper* AdvancedSignalController::valueName(GeneratorSetting setting) const {
-  if (setting == GeneratorSetting::ADDRESS_STEP) {
-    return siggenDurationString(_addressPattern, _addressCountDuration);
-  }
-  if (setting == GeneratorSetting::DATA_STEP) {
-    return siggenDurationString(_dataPattern, _dataCountDuration);
-  }
   return optionName(setting, option(setting));
 }
 

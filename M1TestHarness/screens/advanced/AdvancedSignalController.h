@@ -55,13 +55,12 @@ class AdvancedSignalController {
   static const __FlashStringHelper* settingName(SignalRules::GeneratorSetting setting);
 
   // An option's name. A bus is "Float", a fixed pattern ("0x5555", "0x55")
-  // or "Count"; a step "1s" to "60s"; a line "Float", "LOW" or "HIGH" - the
-  // electrical state of the pin; TEST* "HIGH" or "LOW".
+  // or "Count"; a step "100ms" to "60s"; a line "Float", "LOW" or "HIGH" -
+  // the electrical state of the pin; TEST* "HIGH" or "LOW".
   static const __FlashStringHelper* optionName(SignalRules::GeneratorSetting setting,
                                                uint8_t option);
 
-  // What a setting's row shows: the name of its option, except that a step
-  // is "Off" while its bus does not count.
+  // What a setting's row shows: the name of the option it is at.
   const __FlashStringHelper* valueName(SignalRules::GeneratorSetting setting) const;
 
   // A line's name, as its row and the log show it: "RAS*", "MUX", ...

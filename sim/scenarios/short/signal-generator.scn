@@ -20,8 +20,9 @@ expect  "SigGen: TEST* = LOW, bus taken" 5000
 press   DOWN
 press   SELECT
 expect  "SigGen: Address = " 5000
-# The two step rows are skipped while their bus does not count.
-press   DOWN 2
+# Addr Step, Data and Data Step lie between Addr and RAS*: with TEST* LOW the
+# step rows can be set before their bus moves.
+press   DOWN 4
 press   SELECT 2
 expect  "SigGen: RAS* = LOW" 5000
 expect  "SigGen: RAS* = HIGH" 5000

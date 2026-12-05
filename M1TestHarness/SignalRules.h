@@ -90,21 +90,34 @@ inline uint16_t staticPatternValue(BusPattern pattern) {
   return (uint16_t)(0x5555u * (uint16_t)((uint8_t)pattern - (uint8_t)BusPattern::X00));
 }
 
-// How long a counting bus stays on one value. The setting is an index into
-// this list: 1, 5, 10, 30 and 60 seconds.
-const uint8_t COUNT_PERIOD_COUNT = 5;
+// How long a moving bus stays on one value. The setting is an index into
+// this list: 100, 250 and 500 ms, then 1, 5, 10, 30 and 60 seconds. The
+// short ones are for the oscilloscope, on which a whole walk then fits one
+// screen; 1 s is where a setting starts, and what an index out of the list
+// means.
+const uint8_t COUNT_PERIOD_COUNT = 8;
+const uint8_t DEFAULT_COUNT_PERIOD = 3;
 
 inline uint16_t countPeriodMs(uint8_t index) {
+  if (index == 0) {
+    return 100;
+  }
   if (index == 1) {
-    return 5000;
+    return 250;
   }
   if (index == 2) {
-    return 10000;
-  }
-  if (index == 3) {
-    return 30000;
+    return 500;
   }
   if (index == 4) {
+    return 5000;
+  }
+  if (index == 5) {
+    return 10000;
+  }
+  if (index == 6) {
+    return 30000;
+  }
+  if (index == 7) {
     return 60000;
   }
   return 1000;
@@ -288,19 +301,13 @@ inline uint8_t nextOption(GeneratorSetting setting, uint8_t option) {
 }
 
 // Whether a setting can be changed now. TEST* always; WAIT* and INT*, which
-// are requests to the Z80, always; a step only while its bus counts;
-// everything else drives the bus and needs TEST* asserted.
-inline bool settingAvailable(GeneratorSetting setting, bool busTaken, BusPattern address,
-                             BusPattern data) {
+// are requests to the Z80, always; everything else needs TEST* asserted -
+// the steps too, which can be set before their bus moves, so that a pattern
+// starts at the rate it is to run at.
+inline bool settingAvailable(GeneratorSetting setting, bool busTaken) {
   if (setting == GeneratorSetting::TEST || setting == GeneratorSetting::WAIT ||
       setting == GeneratorSetting::INT) {
     return true;
-  }
-  if (setting == GeneratorSetting::ADDRESS_STEP) {
-    return busTaken && address == BusPattern::COUNT_UP;
-  }
-  if (setting == GeneratorSetting::DATA_STEP) {
-    return busTaken && data == BusPattern::COUNT_UP;
   }
   return busTaken;
 }
