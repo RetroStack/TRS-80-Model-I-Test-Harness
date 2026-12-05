@@ -1,0 +1,55 @@
+name    Walk all, started from a read of the ROM: every line in turn every 100 ms, and nothing fights
+
+# Walk all asserts the lines one at a time, the others idle: A0-A15 and
+# D0-D7 HIGH, then RAS*, CAS*, MUX, RD*, IN*, WAIT* and INT*. WR* and OUT*
+# are never asserted, and the data bus floats while the control lines take
+# their turn, so that nothing drives against the Model I when RD* or IN*
+# makes it drive the data bus.
+#
+# It starts from RAS* and RD* LOW on address 0000 with the data bus floating:
+# the ROM drives the data bus. Taking the lines' levels before the bus is
+# what keeps the walk's first step, the data bus driven 00, from driving
+# against the ROM.
+
+target  model-i+ei revg
+wait    "opening screen 'Main Menu'" 90000
+select  "Advanced"
+wait    "opening screen 'Advanced'" 5000
+select  "Signal Gen"
+wait    "opening screen 'Signal Gen'" 5000
+press   SELECT
+expect  "SigGen: TEST* = LOW, bus taken" 5000
+# Addr 0x0000, Addr Step 100 ms (from 1 s: 5 s, 10 s, 30 s, 60 s, 100 ms).
+press   DOWN 2
+press   SELECT
+expect  "SigGen: Address = 0x0000" 5000
+press   DOWN
+press   SELECT 5
+expect  "SigGen: Addr Step = 100ms" 5000
+# RAS* and RD* LOW: a read of the ROM.
+press   DOWN 3
+press   SELECT
+expect  "SigGen: RAS* = LOW" 5000
+press   DOWN 3
+press   SELECT
+expect  "SigGen: RD* = LOW" 5000
+# Walk all, two laps of 31 steps.
+press   UP 8
+trace   start walk-all
+press   SELECT
+expect  "SigGen: walk all started, 31 lines" 5000
+expect  "SigGen: walk all, lap done" 10000
+expect  "SigGen: walk all, lap done" 10000
+trace   stop
+press   SELECT
+expect  "SigGen: walk all stopped, all lines float" 5000
+press   MENU
+wait    "opening screen 'Advanced'" 5000
+press   MENU
+expect  "SigGen: stopped, all lines released to the library" 5000
+wait    "opening screen 'Main Menu'" 5000
+
+refuse  "[ERR"
+rules   clean
+fights  none but INT* 100us
+refresh below 2000

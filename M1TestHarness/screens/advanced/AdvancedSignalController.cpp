@@ -7,6 +7,7 @@
 #include "../../BusWalk.h"
 #include "../../ControlLines.h"
 #include "../../CountOf.h"
+#include "../../LineList.h"
 #include "../../StatusLed.h"
 #include "../../Texts.h"
 #include "../../globals.h"
@@ -183,6 +184,19 @@ void AdvancedSignalController::loop() {
   unsigned long currentTime = millis();
   bool updateNeeded = false;
 
+  // Walk all sets the buses and the lines itself, a step per address step.
+  if (isWalkingAll()) {
+    if (currentTime - _lastAddressUpdate >= SignalRules::countPeriodMs(_addressCountDuration)) {
+      _walkAllStep = (uint8_t)((_walkAllStep + 1) % BusWalk::walkAllLength(_revA()));
+      _applyWalkAllStep();
+      _lastAddressUpdate = currentTime;
+      if (_walkAllStep == 0) {
+        Globals.logger.infoF(F("SigGen: walk all, lap done"));
+      }
+    }
+    return;
+  }
+
   // Address bus. A floating bus keeps its value and is not driven; the pins
   // are placed by _configureSignalDirections(). A fixed pattern has its value
   // from setAddressPattern(), and only a count or a walk moves here.
@@ -248,9 +262,33 @@ LineDrive AdvancedSignalController::lineDrive(GeneratorLine line) const {
 }
 
 // The settings as a list.
+bool AdvancedSignalController::isWalkingAll() const {
+  return _walkAllStep != WALK_ALL_OFF_STEP;
+}
+
+uint8_t AdvancedSignalController::walkAllStep() const {
+  return _walkAllStep;
+}
+
+// The name of the line Walk all asserts now: "A3", "D5", "RD*". `out` holds
+// LineList::MAX_NAME_LENGTH characters and the end.
+void AdvancedSignalController::walkAllLineName(char* out) const {
+  const BusWalk::WalkAllStep step = BusWalk::walkAll(_walkAllStep, _revA());
+  if (step.line != BusWalk::NO_LINE) {
+    strcpy_P(out, (PGM_P)lineName((GeneratorLine)step.line));
+  } else if (_walkAllStep < BusWalk::ADDRESS_BITS) {
+    LineList::addressLineName(_walkAllStep, out);
+  } else {
+    LineList::dataLineName((uint8_t)(_walkAllStep - BusWalk::ADDRESS_BITS), out);
+  }
+}
+
 uint8_t AdvancedSignalController::option(GeneratorSetting setting) const {
   if (setting == GeneratorSetting::TEST) {
     return _testSignalActive ? SignalRules::TEST_ASSERTED : SignalRules::TEST_RELEASED;
+  }
+  if (setting == GeneratorSetting::WALK_ALL) {
+    return isWalkingAll() ? SignalRules::WALK_ALL_ON : SignalRules::WALK_ALL_OFF;
   }
   if (setting == GeneratorSetting::ADDRESS) {
     return (uint8_t)_addressPattern;
@@ -268,7 +306,7 @@ uint8_t AdvancedSignalController::option(GeneratorSetting setting) const {
 }
 
 bool AdvancedSignalController::available(GeneratorSetting setting) const {
-  return SignalRules::settingAvailable(setting, _testSignalActive);
+  return SignalRules::settingAvailable(setting, _testSignalActive, isWalkingAll());
 }
 
 SignalRules::SignalHazard AdvancedSignalController::hazardOf(GeneratorSetting setting,
@@ -278,11 +316,15 @@ SignalRules::SignalHazard AdvancedSignalController::hazardOf(GeneratorSetting se
 }
 
 const __FlashStringHelper* AdvancedSignalController::choose(GeneratorSetting setting, uint8_t to) {
-  if (to >= SignalRules::optionCount(setting)) {
-    return nullptr;  // not an option of this setting
+  if (to >= SignalRules::optionCount(setting) || !available(setting)) {
+    return nullptr;  // not an option of this setting, or not one to change now
   }
   if (setting == GeneratorSetting::TEST) {
     return _chooseTest(to == SignalRules::TEST_ASSERTED);
+  }
+  if (setting == GeneratorSetting::WALK_ALL) {
+    _chooseWalkAll(to == SignalRules::WALK_ALL_ON);
+    return nullptr;
   }
   if (setting == GeneratorSetting::ADDRESS) {
     setAddressPattern((BusPattern)to);
@@ -332,6 +374,63 @@ const __FlashStringHelper* AdvancedSignalController::_chooseTest(bool asserted) 
     return powerCycleShort();
   }
   return nullptr;
+}
+
+// Walk all on, from whatever the settings were, or off.
+void AdvancedSignalController::_chooseWalkAll(bool on) {
+  if (on == isWalkingAll() || !_testSignalActive) {
+    return;
+  }
+  // Every setting goes to Float: the walk sets everything, and stopping it
+  // must not bring back a write strobe that was confirmed for something
+  // else.
+  _resetModes();
+  if (on) {
+    // The pins follow from the walk's first step, the lines' levels before
+    // the bus (_applyWalkAllStep()).
+    _walkAllStep = 0;
+    _lastAddressUpdate = millis();
+    _applyWalkAllStep();
+    Globals.logger.infoF(F("SigGen: walk all started, %u lines"),
+                         (unsigned int)BusWalk::walkAllLength(_revA()));
+  } else {
+    _configureSignalDirections();  // the buses float first, then the lines
+    Globals.logger.infoF(F("SigGen: walk all stopped, all lines float"));
+  }
+}
+
+// A step of Walk all on the pins, in three stages (BusWalk.h): every line but
+// the one this step asserts - a line that was asserted is let go before the
+// bus changes -, then the bus, then the line this step asserts. Started from
+// a read of the ROM, RD* goes HIGH before the data bus is driven.
+void AdvancedSignalController::_applyWalkAllStep() {
+  const bool revA = _revA();
+  const BusWalk::WalkAllStep step = BusWalk::walkAll(_walkAllStep, revA);
+  for (uint8_t i = 0; i < SignalRules::GENERATOR_LINE_COUNT; i++) {
+    if (i != step.line) {
+      siggenApplyLine(siggenControlLine((GeneratorLine)i),
+                      BusWalk::walkAllDrive((GeneratorLine)i, _walkAllStep, revA));
+    }
+  }
+  if (step.dataDriven) {
+    Model1LowLevel::writeDataBus(step.data);
+    Model1LowLevel::configWriteDataBus(0xFF);
+  } else {
+    ControlLines::floatDataBus();
+  }
+  _writeAddress(step.address);
+  Model1LowLevel::configWriteAddressBus(0xFFFF);
+  if (step.line != BusWalk::NO_LINE) {
+    siggenApplyLine(siggenControlLine((GeneratorLine)step.line),
+                    BusWalk::walkAllDrive((GeneratorLine)step.line, _walkAllStep, revA));
+  }
+}
+
+// A Rev A, by Board Rev or by what the last Bus Check saw: Walk all leaves
+// RAS*, CAS* and MUX to such a board, which drives them under TEST*.
+bool AdvancedSignalController::_revA() const {
+  return Globals.getBoardRevision() == BoardRevision::REV_A ||
+         HeldLines::revASeen(Globals.getHeldLines());
 }
 
 // Configuration setters
@@ -416,8 +515,9 @@ void AdvancedSignalController::_writeAddress(uint16_t address) {
   }
 }
 
-// Every line back to floating in the model.
+// Every line back to floating in the model, and Walk all off.
 void AdvancedSignalController::_resetModes() {
+  _walkAllStep = WALK_ALL_OFF_STEP;
   for (uint8_t i = 0; i < SignalRules::GENERATOR_LINE_COUNT; i++) {
     _lineDrive[i] = LineDrive::FLOATING;
   }
@@ -508,6 +608,9 @@ const __FlashStringHelper* AdvancedSignalController::settingName(GeneratorSettin
   if (setting == GeneratorSetting::TEST) {
     return ControlLines::name(ControlLine::TEST);
   }
+  if (setting == GeneratorSetting::WALK_ALL) {
+    return F("Walk all");
+  }
   if (setting == GeneratorSetting::ADDRESS) {
     return F("Addr");
   }
@@ -528,6 +631,9 @@ const __FlashStringHelper* AdvancedSignalController::optionName(GeneratorSetting
   if (setting == GeneratorSetting::TEST) {
     // LOW: the harness holds the Model I's bus.
     return index == SignalRules::TEST_ASSERTED ? F("LOW") : F("HIGH");
+  }
+  if (setting == GeneratorSetting::WALK_ALL) {
+    return index == SignalRules::WALK_ALL_ON ? F("On") : F("Off");
   }
   if (setting == GeneratorSetting::ADDRESS || setting == GeneratorSetting::DATA) {
     return siggenPatternString((BusPattern)index, setting == GeneratorSetting::ADDRESS);
@@ -578,6 +684,12 @@ void AdvancedSignalController::_configureSignalDirections() {
   // The bus lines may only be driven while TEST* is asserted; without it the
   // Z80 owns them. WAIT* and INT* are requests to the Z80 and work either way.
   const bool ownsBus = _testSignalActive;
+
+  // Walk all decides every pin itself. (Releasing TEST* ends it first.)
+  if (ownsBus && isWalkingAll()) {
+    _applyWalkAllStep();
+    return;
+  }
 
   // Address and data bus. Floating: direction first, then clear the latch so
   // no pull-up stays on. Driven: value first, then direction.

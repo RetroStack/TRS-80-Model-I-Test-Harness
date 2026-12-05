@@ -16,6 +16,7 @@ using SignalRules::SignalHazard;
 SignalGeneratorMenu::SignalGeneratorMenu() : MenuScreen() {
   _shownAt = 0;
   _shownAddress = 0;
+  _shownWalk = 0;
   _shownData = 0;
   _valueText[0] = '\0';
 
@@ -49,8 +50,10 @@ void SignalGeneratorMenu::loop() {
   const uint32_t now = millis();
   const uint16_t address = AdvancedSignals.currentAddressValue();
   const uint8_t data = AdvancedSignals.currentDataValue();
+  const uint8_t walk = AdvancedSignals.walkAllStep();
   const bool changed = (_showsLive(GeneratorSetting::ADDRESS) && address != _shownAddress) ||
-                       (_showsLive(GeneratorSetting::DATA) && data != _shownData);
+                       (_showsLive(GeneratorSetting::DATA) && data != _shownData) ||
+                       (_showsLive(GeneratorSetting::WALK_ALL) && walk != _shownWalk);
   if (changed && !Timing::elapsed(now, _shownAt, LIVE_VALUE_MS)) {
     return;  // shown at the next redraw
   }
@@ -60,6 +63,7 @@ void SignalGeneratorMenu::loop() {
   }
   _shownAddress = address;
   _shownData = data;
+  _shownWalk = walk;
 }
 
 // A moving bus shows its value on its row while it steps once a second or
@@ -67,6 +71,11 @@ void SignalGeneratorMenu::loop() {
 // a redraw of the menu takes about as long as such a step on a large panel,
 // and the bus would step only between redraws. The row says the pattern.
 bool SignalGeneratorMenu::_showsLive(GeneratorSetting setting) {
+  if (setting == GeneratorSetting::WALK_ALL) {
+    return AdvancedSignals.isWalkingAll() &&
+           SignalRules::countPeriodMs(AdvancedSignals.option(GeneratorSetting::ADDRESS_STEP)) >=
+               1000;
+  }
   if (setting == GeneratorSetting::ADDRESS) {
     return SignalRules::isMovingPattern(AdvancedSignals.addressPattern()) &&
            SignalRules::countPeriodMs(AdvancedSignals.option(GeneratorSetting::ADDRESS_STEP)) >=
@@ -138,11 +147,12 @@ const __FlashStringHelper* SignalGeneratorMenu::_getMenuItemConfigValueF(uint8_t
     return F("Again?");  // waiting for the second press, see _confirmPress()
   }
 
-  // A row that needs the bus cannot be set without it. It is greyed out, and
-  // its value says why. (Its line floats: without TEST* nothing is driven.)
+  // A row that cannot be set now is greyed out, and its value says why: it
+  // needs the bus (its line floats: without TEST* nothing is driven), or
+  // Walk all sets it.
   const GeneratorSetting setting = (GeneratorSetting)index;
   if (!AdvancedSignals.available(setting)) {
-    return F("needs TEST*");
+    return AdvancedSignals.isWalkingAll() ? F("Walk") : F("needs TEST*");
   }
 
   // A moving bus shows its live value: see _getMenuItemConfigValue().
@@ -153,13 +163,18 @@ const __FlashStringHelper* SignalGeneratorMenu::_getMenuItemConfigValueF(uint8_t
 }
 
 // The rows whose value is not a fixed text: a moving bus shows its pattern
-// and where it is, "Count 0x1234", "Sweep1 0x0100", "Walk0 0xFE". The menu
+// and where it is, "Count 0x1234", "Sweep1 0x0100", "Walk0 0xFE", and Walk
+// all the line it asserts, "A3", "RD*". The menu
 // asks here when _getMenuItemConfigValueF() has nothing for a row, and draws
 // the text before it asks for the next row.
 const char* SignalGeneratorMenu::_getMenuItemConfigValue(uint8_t index) {
   const GeneratorSetting setting = (GeneratorSetting)index;
   if (!_showsLive(setting)) {
     return nullptr;
+  }
+  if (setting == GeneratorSetting::WALK_ALL) {
+    AdvancedSignals.walkAllLineName(_valueText);  // "A3", "RD*"
+    return _valueText;
   }
   if (setting == GeneratorSetting::ADDRESS) {
     snprintf_P(_valueText, sizeof(_valueText), PSTR("%S 0x%04X"),

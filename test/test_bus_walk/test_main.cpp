@@ -1,4 +1,4 @@
-// The Signal Generator's walking patterns (BusWalk.h), and the rules they
+// The Signal Generator's walking patterns and Walk all (BusWalk.h), and the rules they
 // keep on the address bus: no write cycle at 37E0-37FF, where the address
 // alone issues a command to the Expansion Interface, and no address in the
 // keyboard's 3800-3BFF while RAS* is asserted and the data bus is driven
@@ -266,6 +266,187 @@ void test_any_move_goes_by_allowed_addresses_only() {
   TEST_ASSERT_EQUAL_HEX16(0xFFFE, path[0]);
 }
 
+// ---------------------------------------------------------------------------
+// Walk all
+// ---------------------------------------------------------------------------
+
+using SignalRules::GeneratorLine;
+using SignalRules::LineDrive;
+
+namespace {
+
+bool isControlLine(uint8_t line, GeneratorLine which) {
+  return line == (uint8_t)which;
+}
+
+// The pins as the controller sets them, a level for each line and the two
+// buses.
+struct Pins {
+  LineDrive line[SignalRules::GENERATOR_LINE_COUNT];
+  bool dataDriven;
+  uint16_t address;
+};
+
+LineDrive levelOf(const Pins& pins, GeneratorLine line) {
+  return pins.line[(uint8_t)line];
+}
+
+// What must never be on the pins: the data bus driven while RD* or IN* is
+// LOW, a write strobe LOW, the data bus driven while RAS* is LOW on the
+// keyboard's addresses, and INT* or WAIT* driven HIGH.
+void expectSafe(const Pins& pins) {
+  const bool readLow = levelOf(pins, GeneratorLine::RD) == LineDrive::DRIVEN_LOW ||
+                       levelOf(pins, GeneratorLine::IN) == LineDrive::DRIVEN_LOW;
+  TEST_ASSERT_FALSE(pins.dataDriven && readLow);
+  TEST_ASSERT_TRUE(levelOf(pins, GeneratorLine::WR) != LineDrive::DRIVEN_LOW);
+  TEST_ASSERT_TRUE(levelOf(pins, GeneratorLine::OUT) != LineDrive::DRIVEN_LOW);
+  TEST_ASSERT_FALSE(pins.dataDriven && levelOf(pins, GeneratorLine::RAS) == LineDrive::DRIVEN_LOW &&
+                    inKeyboardWindow(pins.address));
+  TEST_ASSERT_TRUE(SignalRules::pinSettingOf(levelOf(pins, GeneratorLine::INT), true) !=
+                   SignalRules::PinSetting::OUTPUT_HIGH);
+  TEST_ASSERT_TRUE(SignalRules::pinSettingOf(levelOf(pins, GeneratorLine::WAIT), true) !=
+                   SignalRules::PinSetting::OUTPUT_HIGH);
+}
+
+// A step applied as the controller applies it, in three stages, the pins
+// checked after each: every line but the one the step asserts, then the
+// bus, then that line.
+void applyStep(Pins& pins, uint8_t step, bool revA) {
+  const BusWalk::WalkAllStep next = BusWalk::walkAll(step, revA);
+  for (uint8_t i = 0; i < SignalRules::GENERATOR_LINE_COUNT; i++) {
+    if (i != next.line) {
+      pins.line[i] = BusWalk::walkAllDrive((GeneratorLine)i, step, revA);
+    }
+  }
+  expectSafe(pins);
+  pins.dataDriven = next.dataDriven;
+  pins.address = next.address;
+  expectSafe(pins);
+  if (next.line != BusWalk::NO_LINE) {
+    pins.line[next.line] = BusWalk::walkAllDrive((GeneratorLine)next.line, step, revA);
+  }
+  expectSafe(pins);
+}
+
+Pins floatingPins() {
+  Pins pins;
+  for (uint8_t i = 0; i < SignalRules::GENERATOR_LINE_COUNT; i++) {
+    pins.line[i] = LineDrive::FLOATING;
+  }
+  pins.dataDriven = false;
+  pins.address = 0x0000;
+  return pins;
+}
+
+}  // namespace
+
+// One lap: each step drives one thing - an address line, a data line or a
+// control line - and the bus as the table in BusWalk.h says.
+void test_walk_all_drives_one_line_at_a_time() {
+  for (uint8_t a = 0; a < 2; a++) {
+    const bool revA = a == 1;
+    const uint8_t lap = BusWalk::walkAllLength(revA);
+    TEST_ASSERT_EQUAL_UINT8(revA ? 28 : 31, lap);
+    for (uint8_t step = 0; step < lap; step++) {
+      const BusWalk::WalkAllStep s = BusWalk::walkAll(step, revA);
+      if (step < 16) {
+        TEST_ASSERT_EQUAL_HEX16((uint16_t)(1u << step), s.address);
+        TEST_ASSERT_TRUE(s.dataDriven);
+        TEST_ASSERT_EQUAL_HEX8(0x00, s.data);
+        TEST_ASSERT_EQUAL_UINT8(BusWalk::NO_LINE, s.line);
+      } else if (step < 24) {
+        TEST_ASSERT_EQUAL_HEX16(0x0000, s.address);
+        TEST_ASSERT_TRUE(s.dataDriven);
+        TEST_ASSERT_EQUAL_HEX8((uint8_t)(1u << (step - 16)), s.data);
+        TEST_ASSERT_EQUAL_UINT8(BusWalk::NO_LINE, s.line);
+      } else {
+        TEST_ASSERT_EQUAL_HEX16(0x0000, s.address);
+        TEST_ASSERT_FALSE(s.dataDriven);  // the Model I may drive it now
+        TEST_ASSERT_TRUE(s.line != BusWalk::NO_LINE);
+      }
+      // Past the lap it starts again.
+      TEST_ASSERT_EQUAL_HEX16(s.address, BusWalk::walkAll((uint8_t)(step + lap), revA).address);
+    }
+  }
+}
+
+// Every control line of the list is asserted once a lap, and no other: never
+// WR* or OUT*, and on a Rev A never RAS*, CAS* or MUX, which float there.
+void test_walk_all_asserts_each_control_line_once_and_never_a_write() {
+  const GeneratorLine walked[] = {GeneratorLine::RAS, GeneratorLine::CAS, GeneratorLine::MUX,
+                                  GeneratorLine::RD,  GeneratorLine::IN,  GeneratorLine::WAIT,
+                                  GeneratorLine::INT};
+  for (uint8_t a = 0; a < 2; a++) {
+    const bool revA = a == 1;
+    uint8_t times[SignalRules::GENERATOR_LINE_COUNT] = {0};
+    for (uint8_t step = 0; step < BusWalk::walkAllLength(revA); step++) {
+      const BusWalk::WalkAllStep s = BusWalk::walkAll(step, revA);
+      if (s.line != BusWalk::NO_LINE) {
+        times[s.line]++;
+      }
+      for (uint8_t i = 0; i < SignalRules::GENERATOR_LINE_COUNT; i++) {
+        const LineDrive drive = BusWalk::walkAllDrive((GeneratorLine)i, step, revA);
+        const bool asserted = s.line == i;
+        if (BusWalk::walkAllLeavesAlone((GeneratorLine)i, revA)) {
+          TEST_ASSERT_TRUE(LineDrive::FLOATING == drive);
+        } else if (isControlLine(i, GeneratorLine::MUX)) {
+          TEST_ASSERT_TRUE((asserted ? LineDrive::DRIVEN_HIGH : LineDrive::DRIVEN_LOW) == drive);
+        } else {
+          TEST_ASSERT_TRUE((asserted ? LineDrive::DRIVEN_LOW : LineDrive::DRIVEN_HIGH) == drive);
+        }
+      }
+    }
+    TEST_ASSERT_EQUAL_UINT8(0, times[(uint8_t)GeneratorLine::WR]);
+    TEST_ASSERT_EQUAL_UINT8(0, times[(uint8_t)GeneratorLine::OUT]);
+    for (uint8_t w = 0; w < sizeof(walked) / sizeof(walked[0]); w++) {
+      const bool leftAlone = BusWalk::walkAllLeavesAlone(walked[w], revA);
+      TEST_ASSERT_EQUAL_UINT8(leftAlone ? 0 : 1, times[(uint8_t)walked[w]]);
+    }
+  }
+}
+
+// No step puts a forbidden address on the bus: there is no write strobe, and
+// the data bus floats while RAS* is asserted - and no address is in either
+// block anyway.
+void test_walk_all_keeps_off_both_blocks() {
+  for (uint8_t a = 0; a < 2; a++) {
+    for (uint8_t step = 0; step < BusWalk::walkAllLength(a == 1); step++) {
+      const BusWalk::WalkAllStep s = BusWalk::walkAll(step, a == 1);
+      TEST_ASSERT_FALSE(inLatchBlock(s.address));
+      TEST_ASSERT_FALSE(inKeyboardWindow(s.address));
+    }
+  }
+}
+
+// Applied in its three stages, from wherever the operator left the lines -
+// a read of the ROM (RAS* and RD* LOW, the data bus floating), a confirmed
+// conflict (RD* LOW with the data bus driven), a write strobe LOW, or all
+// floating - the walk puts nothing unsafe on the pins once its first stage
+// has run, through two laps.
+void test_walk_all_in_three_stages_is_safe_from_any_start() {
+  Pins starts[4];
+  starts[0] = floatingPins();
+  starts[1] = floatingPins();  // a read of the ROM
+  starts[1].line[(uint8_t)GeneratorLine::RAS] = LineDrive::DRIVEN_LOW;
+  starts[1].line[(uint8_t)GeneratorLine::RD] = LineDrive::DRIVEN_LOW;
+  starts[2] = starts[1];  // the same with the data bus driven, confirmed
+  starts[2].dataDriven = true;
+  starts[3] = floatingPins();  // a write strobe asserted
+  starts[3].line[(uint8_t)GeneratorLine::WR] = LineDrive::DRIVEN_LOW;
+  starts[3].line[(uint8_t)GeneratorLine::OUT] = LineDrive::DRIVEN_LOW;
+  starts[3].dataDriven = true;
+  for (uint8_t a = 0; a < 2; a++) {
+    const bool revA = a == 1;
+    for (uint8_t start = 0; start < 4; start++) {
+      Pins pins = starts[start];
+      const uint8_t lap = BusWalk::walkAllLength(revA);
+      for (uint16_t step = 0; step <= 2u * lap; step++) {
+        applyStep(pins, (uint8_t)(step % lap), revA);
+      }
+    }
+  }
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_the_walks_follow_the_counter_and_move);
@@ -278,5 +459,9 @@ int main(int, char**) {
   RUN_TEST(test_only_3800_is_ever_left_out);
   RUN_TEST(test_no_mix_of_two_steps_is_blocked);
   RUN_TEST(test_any_move_goes_by_allowed_addresses_only);
+  RUN_TEST(test_walk_all_drives_one_line_at_a_time);
+  RUN_TEST(test_walk_all_asserts_each_control_line_once_and_never_a_write);
+  RUN_TEST(test_walk_all_keeps_off_both_blocks);
+  RUN_TEST(test_walk_all_in_three_stages_is_safe_from_any_start);
   return UNITY_END();
 }

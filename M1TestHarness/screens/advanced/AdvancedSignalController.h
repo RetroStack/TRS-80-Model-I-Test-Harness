@@ -34,6 +34,13 @@ class AdvancedSignalController {
   SignalRules::BusPattern dataPattern() const;
   SignalRules::LineDrive lineDrive(SignalRules::GeneratorLine line) const;
 
+  // Walk all (BusWalk::walkAll): whether it runs, its step, and the name of
+  // the line it asserts now ("A3", "D5", "RD*"; out holds
+  // LineList::MAX_NAME_LENGTH characters and the end).
+  bool isWalkingAll() const;
+  uint8_t walkAllStep() const;
+  void walkAllLineName(char* out) const;
+
   // What a bus shows: the value of its pattern, its counter or its walk.
   uint16_t currentAddressValue() const;
   uint8_t currentDataValue() const;
@@ -70,6 +77,9 @@ class AdvancedSignalController {
   // Each setter brings the pins in line with the new setting; choose()
   // reaches them.
   const __FlashStringHelper* _chooseTest(bool asserted);
+  void _chooseWalkAll(bool on);
+  void _applyWalkAllStep();
+  bool _revA() const;
   void setTestSignalActive(bool active);
   void setAddressPattern(SignalRules::BusPattern pattern);
   void setAddressCountDuration(uint8_t index);  // see SignalRules::countPeriodMs()
@@ -86,6 +96,10 @@ class AdvancedSignalController {
   uint8_t _dataCountDuration;
 
   SignalRules::LineDrive _lineDrive[SignalRules::GENERATOR_LINE_COUNT];  // by GeneratorLine
+
+  // Walk all's step, WALK_ALL_OFF_STEP while it does not run.
+  static const uint8_t WALK_ALL_OFF_STEP = 0xFF;
+  uint8_t _walkAllStep;
 
   // A moving bus: when it last stepped and where it is - a counter's value,
   // a walk's position (currentAddressValue() gives the value).

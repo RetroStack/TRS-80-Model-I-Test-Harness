@@ -89,6 +89,21 @@ void test_what_a_rev_a_holds_is_not_counted() {
   assertLine(Bus::CONTROL, 3, HeldLines::drivenHeld(revAAndRd, false));
 }
 
+// The record says whether the Bus Check saw what a Rev A holds, also where
+// Board Rev is not set to Rev A: the Signal Generator's Walk all then leaves
+// RAS*, CAS* and MUX alone. The mark is not a line, and drives nothing.
+void test_the_record_says_whether_it_saw_a_rev_a() {
+  TEST_ASSERT_FALSE(HeldLines::revASeen(HeldLines::none()));
+  TEST_ASSERT_FALSE(HeldLines::revASeen(HeldLines::of(0, 0, 0, 0, RAS | CAS, MUX, false)));
+  const Record revA = HeldLines::of(0, 0, 0, 0, RAS | CAS, MUX, true);
+  TEST_ASSERT_TRUE(HeldLines::revASeen(revA));
+  assertLine(Bus::NONE, 0, HeldLines::drivenHeld(revA, true));
+  // Every control line held as well: the mark is beside them, not one of them.
+  const Record everything = HeldLines::of(0, 0, 0, 0, 0x0FFF, 0, true);
+  TEST_ASSERT_TRUE(HeldLines::revASeen(everything));
+  TEST_ASSERT_FALSE(HeldLines::revASeen(HeldLines::of(0, 0, 0, 0, 0x0FFF, 0, false)));
+}
+
 void test_the_address_lines_are_named_before_the_strobes_and_the_data() {
   const Record record = HeldLines::of(0, 1u << 9, 0, 1u << 1, 0, RD, false);
   assertLine(Bus::ADDRESS, 9, HeldLines::drivenHeld(record, true));
@@ -103,6 +118,7 @@ int main(int, char**) {
   RUN_TEST(test_a_data_line_counts_only_for_a_screen_that_writes_memory);
   RUN_TEST(test_only_the_strobes_count_among_the_control_lines);
   RUN_TEST(test_what_a_rev_a_holds_is_not_counted);
+  RUN_TEST(test_the_record_says_whether_it_saw_a_rev_a);
   RUN_TEST(test_the_address_lines_are_named_before_the_strobes_and_the_data);
   return UNITY_END();
 }

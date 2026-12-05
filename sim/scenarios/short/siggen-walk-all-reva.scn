@@ -1,0 +1,44 @@
+name    Walk all on a Rev A that the Bus Check recognised: RAS*, CAS* and MUX are left to the board
+
+# A Rev A keeps driving RAS* and CAS* high and MUX low while TEST* is held
+# (docs/constraints.md, section 19). Walk all asserts the lines one after the
+# other without anybody pressing a button; on such a board it would drive
+# those three against the board's own outputs on every lap. The Bus Check at
+# boot saw the Rev A's pattern - Board Rev is not set - and Walk all leaves
+# the three out: 28 lines, not 31, and those three float.
+#
+# The fights allowed below are the boot's: the Bus Check and HW Detection
+# drive the three lines against the board, as boot-reva shows. At 500 ms a
+# step, one step of Walk all on any of them would be more than its
+# allowance.
+
+target  model-i reva
+expect  "Diag: RAS*, CAS* HIGH and MUX LOW is what a Rev A holds" 60000
+expect  "[ERR ] Diag: RESULT FAIL" 20000
+press   SELECT
+wait    "opening screen 'HW Detection'" 5000
+wait    "opening screen 'Main Menu'" 90000
+select  "Advanced"
+wait    "opening screen 'Advanced'" 5000
+select  "Signal Gen"
+wait    "opening screen 'Signal Gen'" 5000
+press   SELECT
+expect  "SigGen: TEST* = LOW, bus taken" 5000
+# Addr Step 500 ms: from 1 s, 5 s, 10 s, 30 s, 60 s, 100 ms, 250 ms, 500 ms.
+press   DOWN 3
+press   SELECT 7
+expect  "SigGen: Addr Step = 500ms" 5000
+press   UP 2
+press   SELECT
+expect  "SigGen: walk all started, 28 lines" 5000
+expect  "SigGen: walk all, lap done" 20000
+press   SELECT
+expect  "SigGen: walk all stopped, all lines float" 5000
+press   MENU
+wait    "opening screen 'Advanced'" 5000
+press   MENU
+expect  "SigGen: stopped, all lines released to the library" 5000
+
+rules   clean
+fights  none but RAS* 300ms CAS* 80ms MUX 200ms
+refresh below 2000

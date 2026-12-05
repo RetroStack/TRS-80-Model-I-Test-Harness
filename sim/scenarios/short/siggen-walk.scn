@@ -15,8 +15,9 @@ select  "Signal Gen"
 wait    "opening screen 'Signal Gen'" 5000
 press   SELECT
 expect  "SigGen: TEST* = LOW, bus taken" 5000
-# Addr Step from 1 s to 100 ms: 5 s, 10 s, 30 s, 60 s, 100 ms.
-press   DOWN 2
+# Addr Step from 1 s to 100 ms: 5 s, 10 s, 30 s, 60 s, 100 ms. (Walk all
+# and Addr lie between TEST* and Addr Step.)
+press   DOWN 3
 press   SELECT 5
 expect  "SigGen: Addr Step = 100ms" 5000
 # A driven data bus, and RAS* LOW: the keyboard rule is in force.

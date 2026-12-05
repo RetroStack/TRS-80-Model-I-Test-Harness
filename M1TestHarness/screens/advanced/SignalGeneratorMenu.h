@@ -7,9 +7,9 @@
 #include "./AdvancedSignalController.h"
 
 // The signal generator: a menu in which each row sets what the harness puts
-// on a part of the Model I's bus - TEST*, a pattern on the address bus and
-// one on the data bus with their step rates, and a level on each of nine
-// control lines (floating, LOW or HIGH). The rows are the controller's
+// on a part of the Model I's bus - TEST*, Walk all, a pattern on the
+// address bus and one on the data bus with their step rates, and a level on
+// each of nine control lines (floating, LOW or HIGH). The rows are the controller's
 // settings, in its order (SignalRules::GeneratorSetting); a press on one
 // chooses its next option. The settings live in AdvancedSignalController
 // and stay in force in the oscilloscope. AdvancedMenu starts the controller
@@ -56,6 +56,7 @@ class SignalGeneratorMenu : public MenuScreen {
   uint32_t _shownAt;
   uint16_t _shownAddress;
   uint8_t _shownData;
+  uint8_t _shownWalk;
 };
 
 #endif  // SIGNAL_GENERATOR_MENU_H

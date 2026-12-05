@@ -38,6 +38,11 @@ const uint16_t DRIVEN_CONTROL = 0x007F;
 // What a Rev A holds, as RevisionHints.h counts it: RAS*, MUX and CAS*.
 const uint16_t REV_A_LINES = 0x0007;
 
+// Not a line: the bit above them says that the Bus Check saw what a Rev A
+// holds, whether Board Rev is set to Rev A or not. The Signal Generator's
+// Walk all leaves those three lines to such a board.
+const uint16_t REV_A_SEEN = 0x8000;
+
 inline Record none() {
   const Record record = {0, 0, 0};
   return record;
@@ -49,11 +54,16 @@ inline Record of(uint16_t addressHigh, uint16_t addressLow, uint8_t dataHigh, ui
                  uint16_t controlHigh, uint16_t controlLow, bool revAPattern) {
   uint16_t control = (uint16_t)(controlHigh | controlLow);
   if (revAPattern) {
-    control = (uint16_t)(control & ~REV_A_LINES);
+    control = (uint16_t)((control & ~REV_A_LINES) | REV_A_SEEN);
   }
   const Record record = {(uint16_t)(addressHigh | addressLow), (uint8_t)(dataHigh | dataLow),
                          control};
   return record;
+}
+
+// Whether the Bus Check that made the record saw what a Rev A holds.
+inline bool revASeen(const Record& record) {
+  return (record.control & REV_A_SEEN) != 0;
 }
 
 enum class Bus : uint8_t { NONE, ADDRESS, DATA, CONTROL };

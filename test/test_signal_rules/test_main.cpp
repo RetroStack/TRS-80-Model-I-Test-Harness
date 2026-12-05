@@ -283,18 +283,18 @@ using SignalRules::GeneratorSetting;
 namespace {
 
 const GeneratorSetting ALL_SETTINGS[] = {
-    GeneratorSetting::TEST, GeneratorSetting::ADDRESS,   GeneratorSetting::ADDRESS_STEP,
-    GeneratorSetting::DATA, GeneratorSetting::DATA_STEP, GeneratorSetting::RAS,
-    GeneratorSetting::CAS,  GeneratorSetting::MUX,       GeneratorSetting::RD,
-    GeneratorSetting::WR,   GeneratorSetting::IN,        GeneratorSetting::OUT,
-    GeneratorSetting::WAIT, GeneratorSetting::INT};
+    GeneratorSetting::TEST,         GeneratorSetting::WALK_ALL, GeneratorSetting::ADDRESS,
+    GeneratorSetting::ADDRESS_STEP, GeneratorSetting::DATA,     GeneratorSetting::DATA_STEP,
+    GeneratorSetting::RAS,          GeneratorSetting::CAS,      GeneratorSetting::MUX,
+    GeneratorSetting::RD,           GeneratorSetting::WR,       GeneratorSetting::IN,
+    GeneratorSetting::OUT,          GeneratorSetting::WAIT,     GeneratorSetting::INT};
 
 const LineDrive ALL_DRIVES[] = {FLOATING, LOW_LEVEL, HIGH_LEVEL};
 
 }  // namespace
 
 void test_the_settings_are_listed_in_menu_order() {
-  TEST_ASSERT_EQUAL_UINT8(14, SignalRules::GENERATOR_SETTING_COUNT);
+  TEST_ASSERT_EQUAL_UINT8(15, SignalRules::GENERATOR_SETTING_COUNT);
   for (uint8_t i = 0; i < SignalRules::GENERATOR_SETTING_COUNT; i++) {
     TEST_ASSERT_EQUAL_UINT8(i, (uint8_t)ALL_SETTINGS[i]);
   }
@@ -312,6 +312,10 @@ void test_the_settings_are_listed_in_menu_order() {
 
 void test_a_press_steps_through_each_settings_options() {
   TEST_ASSERT_EQUAL_UINT8(2, SignalRules::optionCount(GeneratorSetting::TEST));
+  TEST_ASSERT_EQUAL_UINT8(2, SignalRules::optionCount(GeneratorSetting::WALK_ALL));
+  TEST_ASSERT_EQUAL_UINT8(
+      SignalRules::WALK_ALL_ON,
+      SignalRules::nextOption(GeneratorSetting::WALK_ALL, SignalRules::WALK_ALL_OFF));
   TEST_ASSERT_EQUAL_UINT8(SignalRules::BUS_PATTERN_COUNT,
                           SignalRules::optionCount(GeneratorSetting::ADDRESS));
   TEST_ASSERT_EQUAL_UINT8(SignalRules::BUS_PATTERN_COUNT,
@@ -348,8 +352,13 @@ void test_what_can_be_set_with_and_without_the_bus() {
         s == GeneratorSetting::TEST || s == GeneratorSetting::WAIT || s == GeneratorSetting::INT;
     // Without the bus only TEST* and the two requests to the Z80; with it
     // everything, the steps too, before their bus moves.
-    TEST_ASSERT_EQUAL(always, SignalRules::settingAvailable(s, false));
-    TEST_ASSERT_TRUE(SignalRules::settingAvailable(s, true));
+    TEST_ASSERT_EQUAL(always, SignalRules::settingAvailable(s, false, false));
+    TEST_ASSERT_TRUE(SignalRules::settingAvailable(s, true, false));
+    // While Walk all runs it sets everything: only TEST*, Walk all itself
+    // and its rate, the address step, can be changed.
+    const bool duringWalk = s == GeneratorSetting::TEST || s == GeneratorSetting::WALK_ALL ||
+                            s == GeneratorSetting::ADDRESS_STEP;
+    TEST_ASSERT_EQUAL(duringWalk, SignalRules::settingAvailable(s, true, true));
   }
 }
 
@@ -432,10 +441,11 @@ void test_the_data_bus_asks_when_it_leaves_floating_for_any_pattern() {
 }
 
 void test_settings_that_cannot_start_a_conflict_never_ask() {
-  const GeneratorSetting quiet[] = {
-      GeneratorSetting::TEST,      GeneratorSetting::ADDRESS, GeneratorSetting::ADDRESS_STEP,
-      GeneratorSetting::DATA_STEP, GeneratorSetting::RAS,     GeneratorSetting::CAS,
-      GeneratorSetting::MUX,       GeneratorSetting::WAIT,    GeneratorSetting::INT};
+  const GeneratorSetting quiet[] = {GeneratorSetting::TEST,      GeneratorSetting::WALK_ALL,
+                                    GeneratorSetting::ADDRESS,   GeneratorSetting::ADDRESS_STEP,
+                                    GeneratorSetting::DATA_STEP, GeneratorSetting::RAS,
+                                    GeneratorSetting::CAS,       GeneratorSetting::MUX,
+                                    GeneratorSetting::WAIT,      GeneratorSetting::INT};
   for (uint8_t i = 0; i < sizeof(quiet) / sizeof(quiet[0]); i++) {
     for (uint8_t from = 0; from < SignalRules::optionCount(quiet[i]); from++) {
       for (uint8_t to = 0; to < SignalRules::optionCount(quiet[i]); to++) {

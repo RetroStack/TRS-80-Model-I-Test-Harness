@@ -17,7 +17,8 @@ select  "Signal Gen"
 wait    "opening screen 'Signal Gen'" 5000
 press   SELECT
 expect  "SigGen: TEST* = LOW, bus taken" 5000
-press   DOWN
+# Walk all lies between TEST* and Addr.
+press   DOWN 2
 press   SELECT
 expect  "SigGen: Address = " 5000
 # Addr Step, Data and Data Step lie between Addr and RAS*: with TEST* LOW the

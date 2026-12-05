@@ -273,6 +273,7 @@ const uint8_t GENERATOR_LINE_COUNT = 9;
 // GeneratorLine order.
 enum class GeneratorSetting : uint8_t {
   TEST,
+  WALK_ALL,
   ADDRESS,
   ADDRESS_STEP,
   DATA,
@@ -287,7 +288,7 @@ enum class GeneratorSetting : uint8_t {
   WAIT,
   INT,
 };
-const uint8_t GENERATOR_SETTING_COUNT = 14;
+const uint8_t GENERATOR_SETTING_COUNT = 15;
 static_assert((uint8_t)GeneratorSetting::INT + 1 == GENERATOR_SETTING_COUNT &&
                   (uint8_t)GeneratorSetting::RAS + GENERATOR_LINE_COUNT == GENERATOR_SETTING_COUNT,
               "the settings end with the lines, one for each");
@@ -295,6 +296,10 @@ static_assert((uint8_t)GeneratorSetting::INT + 1 == GENERATOR_SETTING_COUNT &&
 // TEST*'s two options. Asserted: the harness has taken the Model I's bus.
 const uint8_t TEST_RELEASED = 0;
 const uint8_t TEST_ASSERTED = 1;
+
+// Walk all's two (BusWalk::walkAll): it runs, or it does not.
+const uint8_t WALK_ALL_OFF = 0;
+const uint8_t WALK_ALL_ON = 1;
 
 inline bool isLineSetting(GeneratorSetting setting) {
   return (uint8_t)setting >= (uint8_t)GeneratorSetting::RAS;
@@ -316,7 +321,7 @@ inline bool isStepSetting(GeneratorSetting setting) {
 // How many options a setting has: a bus's patterns, a step's periods, a
 // line's levels, TEST*'s two.
 inline uint8_t optionCount(GeneratorSetting setting) {
-  if (setting == GeneratorSetting::TEST) {
+  if (setting == GeneratorSetting::TEST || setting == GeneratorSetting::WALK_ALL) {
     return 2;
   }
   if (setting == GeneratorSetting::ADDRESS || setting == GeneratorSetting::DATA) {
@@ -333,13 +338,20 @@ inline uint8_t nextOption(GeneratorSetting setting, uint8_t option) {
   return (uint8_t)((option + 1) % optionCount(setting));
 }
 
-// Whether a setting can be changed now. TEST* always; WAIT* and INT*, which
-// are requests to the Z80, always; everything else needs TEST* asserted -
-// the steps too, which can be set before their bus moves, so that a pattern
-// starts at the rate it is to run at.
-inline bool settingAvailable(GeneratorSetting setting, bool busTaken) {
-  if (setting == GeneratorSetting::TEST || setting == GeneratorSetting::WAIT ||
-      setting == GeneratorSetting::INT) {
+// Whether a setting can be changed now. TEST* always. While Walk all runs it
+// sets every line and both buses itself: only Walk all and its rate, the
+// address step, can be changed. Otherwise WAIT* and INT*, which are requests
+// to the Z80, always; everything else needs TEST* asserted - the steps too,
+// which can be set before their bus moves, so that a pattern starts at the
+// rate it is to run at.
+inline bool settingAvailable(GeneratorSetting setting, bool busTaken, bool walking) {
+  if (setting == GeneratorSetting::TEST) {
+    return true;
+  }
+  if (walking) {
+    return setting == GeneratorSetting::WALK_ALL || setting == GeneratorSetting::ADDRESS_STEP;
+  }
+  if (setting == GeneratorSetting::WAIT || setting == GeneratorSetting::INT) {
     return true;
   }
   return busTaken;

@@ -142,6 +142,92 @@ inline uint8_t nextAddressPosition(BusPattern pattern, uint8_t position, bool wr
                                 keyboardFights);
 }
 
+// ---------------------------------------------------------------------------
+// Walk all: every line the generator drives, one at a time, the others
+// idle, to see each of them on the oscilloscope.
+//
+//   steps  0-15  A0-A15 HIGH, one at a time; the data bus driven 00
+//   steps 16-23  D0-D7 HIGH, one at a time; the address 0000
+//   steps 24-30  RAS*, CAS*, MUX, RD*, IN*, WAIT*, INT* asserted one at a
+//                time - LOW, MUX HIGH; the address 0000 and the data bus
+//                floating, so that nothing drives against the Model I when
+//                RD* or IN* makes it drive the data bus
+//
+// Idle, the strobes are HIGH, MUX LOW, and WAIT* and INT* let go with the
+// pull-up on - their HIGH (SignalRules::pinSettingOf). WR* and OUT* are
+// never asserted: each would be a write to the Model I. A Rev A drives RAS*,
+// CAS* and MUX itself under TEST* (docs/constraints.md, section 19): on one
+// those three float and are left out, and a lap has 28 steps.
+// ---------------------------------------------------------------------------
+
+using SignalRules::GeneratorLine;
+using SignalRules::LineDrive;
+
+// The line a step asserts, where it asserts a control line.
+const uint8_t NO_LINE = 0xFF;
+
+struct WalkAllStep {
+  uint16_t address;
+  uint8_t data;
+  bool dataDriven;
+  uint8_t line;  // the GeneratorLine asserted, or NO_LINE
+};
+
+inline uint8_t walkAllLength(bool revA) {
+  return revA ? 28 : 31;
+}
+
+// The control line of the walk's control phase at an index.
+inline GeneratorLine walkAllLine(uint8_t index, bool revA) {
+  if (revA) {
+    index = (uint8_t)(index + 3);  // past RAS*, CAS* and MUX
+  }
+  if (index <= (uint8_t)GeneratorLine::RD) {
+    return (GeneratorLine)index;  // RAS*, CAS*, MUX, RD*: GeneratorLine's own order
+  }
+  if (index == 4) {
+    return GeneratorLine::IN;
+  }
+  if (index == 5) {
+    return GeneratorLine::WAIT;
+  }
+  return GeneratorLine::INT;
+}
+
+// A step of the walk; a step past the lap counts on from its start.
+inline WalkAllStep walkAll(uint8_t step, bool revA) {
+  step = (uint8_t)(step % walkAllLength(revA));
+  WalkAllStep result = {0x0000, 0x00, true, NO_LINE};
+  if (step < ADDRESS_BITS) {
+    result.address = linesAt(1, step);
+  } else if (step < ADDRESS_BITS + DATA_BITS) {
+    result.data = (uint8_t)linesAt(1, (uint8_t)(step - ADDRESS_BITS));
+  } else {
+    result.dataDriven = false;
+    result.line = (uint8_t)walkAllLine((uint8_t)(step - ADDRESS_BITS - DATA_BITS), revA);
+  }
+  return result;
+}
+
+// Whether the walk leaves a line to the board: RAS*, CAS* and MUX on a Rev A.
+inline bool walkAllLeavesAlone(GeneratorLine line, bool revA) {
+  return revA &&
+         (line == GeneratorLine::RAS || line == GeneratorLine::CAS || line == GeneratorLine::MUX);
+}
+
+// The level of a line at a step: asserted where the step asserts it, idle
+// otherwise, floating where the walk leaves it to the board.
+inline LineDrive walkAllDrive(GeneratorLine line, uint8_t step, bool revA) {
+  if (walkAllLeavesAlone(line, revA)) {
+    return LineDrive::FLOATING;
+  }
+  const bool asserted = walkAll(step, revA).line == (uint8_t)line;
+  if (line == GeneratorLine::MUX) {
+    return asserted ? LineDrive::DRIVEN_HIGH : LineDrive::DRIVEN_LOW;
+  }
+  return asserted ? LineDrive::DRIVEN_LOW : LineDrive::DRIVEN_HIGH;
+}
+
 }  // namespace BusWalk
 
 #endif  // BUS_WALK_H
