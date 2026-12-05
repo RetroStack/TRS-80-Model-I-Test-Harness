@@ -497,7 +497,11 @@ printer latch (`0x37E8`) and selects drives and starts their motors (`0x37E0`).
 Rules, not suggestions:
 
 - **Never present `0x37E0-0x37FF` on the address bus while `WR*` is asserted** unless the
-  write is one specific, intended register access.
+  write is one specific, intended register access. Not for a moment either: the address
+  goes from one value to the next in two writes, the low byte first, and between them the
+  old high byte with the new low byte is on the bus - `0x37FE` on the way from `0x3712` to
+  `0xFFFE`. The Signal Generator goes by the old high byte with `00`, and by `0000`, where
+  that mix would lie in a forbidden range (`SignalRules::addressPath()`).
 - **Never include a write to 0x37EC in a register walk.** Walk `0x37ED` (track),
   `0x37EE` (sector) and `0x37EF` (data) instead - those are plain registers.
 - The only command the suite may issue unconditionally is **Force Interrupt (0xD0)**,
@@ -810,8 +814,9 @@ for. In every other case it is a second driver:
   touches it.
 - **In the Signal Generator, `RAS*` low with the data bus driven and an address in that range
   is the same contention, whatever `WR*` and `RD*` are.** `SignalRules.h` keeps the address
-  out of the range while the two hold: the counter steps over it, and an address that is
-  inside it when they begin to hold moves to `0x3C00`.
+  out of the range while the two hold: the counter steps over it, a walk leaves out the
+  one value of its that lies there (Multi1's `0x3800`), and an address that is inside it
+  when they begin to hold moves to `0x3C00`.
 
 ROM, DRAM and video RAM are different: their data buffers are enabled only together with
 `RD*`, so a write cycle to their addresses turns no driver on.

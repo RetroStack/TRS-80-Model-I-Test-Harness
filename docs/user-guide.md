@@ -576,27 +576,60 @@ while it is open.
 
 Opening this menu hands the bus pins to these two tools; leaving it gives them back.
 
-- **Oscilloscope** - the level of 36 bus lines over time, a page of them at a time. It only
-  reads. `LT` holds the plot and runs it again, `RT` clears it, `UP/DN` turns the page,
-  **`SEL` writes the bus to the serial log as one line**: address, data, and the control
-  lines that are LOW. The title shows the page and whether the plot is held. It samples
-  about fifty times a second, so it shows levels and slow changes, not the timing of bus
-  cycles.
+- **Oscilloscope** - the level of 36 bus lines over time, a page of them at a time. `UP/DN`
+  turns the page; the title shows the page and whether the plot is held. It samples about
+  fifty times a second, so it shows levels and slow changes, not the timing of bus cycles.
+  Along the bottom is a **bar of soft keys**, as on an oscilloscope: `LT` and `RT` walk
+  along it, `SEL` acts on the highlighted cell. Its cells:
+  - **Hold** (Run while the plot is held), **Clear**, and **Log**, which **writes the bus to
+    the serial log as one line**: address, data, and the control lines that are LOW.
+  - Then the **Signal Generator's settings**, each with its value: `TEST*`, Walk all, Addr,
+    AStep, Data, DStep and the nine lines. `TEST*` and Walk all change at a press. The others
+    open a **pop-up** of their options, the one the setting is at marked `>`: `UP/DN` walks
+    it, `SEL` chooses, `M`, `LT` or `RT` leave it unchanged. The plot stands still while a
+    pop-up is open. A cell greyed out cannot be set now (it needs `TEST*`, or Walk all runs).
+    So you can set the generator and watch the lines on the same screen.
+
+  The bar holds 6 cells on a 480-pixel panel down to 1 on a 128-pixel one, with `<` or `>`
+  where there are more. On the 128x64 panels and the 160x128 one, which have no footer, it is
+  shown on demand: the first `LT`, `RT` or `SEL` only shows it over the bottom of the plot,
+  and it goes 5 seconds after the last key. On an interface's outward connector the bar
+  offers Hold, Clear and Log only.
 - **Signal Gen** - sets bus lines by hand: each control line floating, LOW or HIGH, and a
-  fixed or counting pattern on the address and data bus. **This drives the Model I's bus
-  directly.** With the test signal on, the CPU is off the bus and DRAM is not refreshed.
-  It stays on when you go back to the Advanced menu or the oscilloscope: the LED is blue
-  and the Signal Gen row says `LOW` for as long as it is, and leaving Advanced lets it go.
+  pattern on the address and data bus. **This drives the Model I's bus directly.** With the
+  test signal on, the CPU is off the bus and DRAM is not refreshed. It stays on when you go
+  back to the Advanced menu or the oscilloscope: the LED is blue and the Signal Gen row says
+  `LOW` for as long as it is, and leaving Advanced lets it go. Its settings are the ones the
+  oscilloscope's bar shows; here a press on a row takes the next value.
+  - **Patterns:** Float, `0x0000`, `0x5555`, `0xAAAA`, `0xFFFF`, Count, and six walks:
+    **Walk1** (one HIGH line from the lowest to the highest, then again), **Sweep1** (one HIGH
+    line up to the highest and back down), **Multi1** (one line, then every second line,
+    then 2, 3, ... lines together, each group slid along the bus), and **Walk0**, **Sweep0**,
+    **Multi0** (the same with one LOW line among HIGH ones, which shows a line held HIGH).
+  - **Addr Step** and **Data Step:** how long a moving bus stays on a value, 100 ms to
+    60 s. They can be set before the pattern starts. A row shows the moving value -
+    `Sweep1 0x0100` - while its bus steps once a second or slower; faster steps are for the
+    oscilloscope, and the row names the pattern.
+  - **Walk all** asserts every line in turn, one at a time, the others idle, at the Addr Step
+    rate: A0-A15, D0-D7, then `RAS*`, `CAS*`, `MUX`, `RD*`, `IN*`, `WAIT*` and `INT*`. At
+    100 ms a lap of 31 lines takes about 3 seconds - on the oscilloscope a staircase across
+    the traces. `WR*` and `OUT*` are never asserted, and the data bus floats while the
+    control lines take their turn, so that nothing drives against the Model I. Starting it
+    sets every other setting to Float, and stopping it floats everything. On a Rev A (set
+    in Board Rev, or recognised by the Bus Check) it leaves `RAS*`, `CAS*` and `MUX` to the
+    board.
+
   It asks you to press again before a combination that makes two outputs drive against each
   other or that asserts a write strobe. Two address ranges are kept off the bus: the floppy
   controller's registers while `WR*` is asserted, and the keyboard's addresses
   (`3800`-`3BFF`) while `RAS*` is asserted and the data bus is driven, because the keyboard
-  answers there to `RAS*` alone. The address counter steps over them and the serial log
-  says so. `INT*` and `WAIT*` are the exception to HIGH: they are shared lines with pull-ups,
-  pulled low by the Expansion Interface's open collectors, so the harness asserts them by
-  driving LOW and never drives them HIGH. Their HIGH lets the pin go with its own pull-up on -
-  the level a released line has - and an interface that pulls the line still wins. It is a
-  tool for someone who knows what each line does.
+  answers there to `RAS*` alone. The address counter steps over them, a walk leaves out the
+  value that would land there, and the serial log says so. `INT*` and `WAIT*` are the
+  exception to HIGH: they are shared lines with pull-ups, pulled low by the Expansion
+  Interface's open collectors, so the harness asserts them by driving LOW and never drives
+  them HIGH. Their HIGH lets the pin go with its own pull-up on - the level a released line
+  has - and an interface that pulls the line still wins. It is a tool for someone who knows
+  what each line does.
 
 ## Exp Interface
 

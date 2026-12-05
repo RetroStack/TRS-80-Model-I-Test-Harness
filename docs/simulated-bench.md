@@ -184,15 +184,15 @@ A rule can only break where a scenario runs the code that could break it:
 
 | Rule | The code that could break it | Scenarios that run it |
 | --- | --- | --- |
-| `latch-write` | every write to memory: the RAM suites and single algorithms, HW Detection's DRAM scan, EI Check, the Signal Generator's write strobe | every boot (HW Detection); `dram-suite-revg`, `vram-suite-revg`, `ei-ram-*`, `dram-single-*`, `ei-check-*`, `signal-generator` |
-| `keyboard-data` | the data bus driven while a read of `3800-3BFF` is on: the Keyboard tester, HW Detection, the RAM suites' address tests | every boot; `keyboard`, the suites |
+| `latch-write` | every write to memory: the RAM suites and single algorithms, HW Detection's DRAM scan, EI Check, the Signal Generator's write strobe, from its menu or the oscilloscope's bar | every boot (HW Detection); `dram-suite-revg`, `vram-suite-revg`, `ei-ram-*`, `dram-single-*`, `ei-check-*`, `signal-generator`, `scope-generator` |
+| `keyboard-data` | the data bus driven while a read of `3800-3BFF` is on: the Keyboard tester, HW Detection, the RAM suites' address tests, the Signal Generator's address with `RAS*` low, Walk all's `RAS*` step | every boot; `keyboard`, the suites, `siggen-walk`, `siggen-walk-all` |
 | `bus-without-test` | every takeover and release of the bus | every scenario that takes it; `restart-without-reset`, `test-held-low`, `test-stays-high` at its edges |
 | `both-relays` | the motor relay, and the cassette suite of an experimental build | `cassette-relay-and-song`; the suite on no scenario |
 | `pin-17-driven` | the reading of edge pin 39 by Target and HW Detection | every boot; `boot-nothing` |
 | `sys-res-driven` | the bus check's reset test | `bus-check-reset` |
-| `shared-line-high` | the Signal Generator, EI Check, and the library's `begin()` (which drove both lines up to 1.4.0) | every boot; `signal-generator`, `ei-check-*` |
+| `shared-line-high` | the Signal Generator and its Walk all, EI Check, and the library's `begin()` (which drove both lines up to 1.4.0) | every boot; `signal-generator`, `siggen-walk-all`, `ei-check-*` |
 | `ground-pin-driven` | nothing drives pins 5 and 6; a change to how pins are set up | every boot |
-| `refresh-timer` | every hold with refresh, and the two that stop it: the song player and the Signal Generator | every scenario that takes the bus; `cassette-relay-and-song`, `signal-generator` |
+| `refresh-timer` | every hold with refresh, and the two that stop it: the song player and the Signal Generator | every scenario that takes the bus; `cassette-relay-and-song`, `signal-generator`, `siggen-walk-all` |
 
 CI runs `boot-revg` and `bus-check-data-line-shorted` on the image with every option on as
 well (debug lines, the experimental features, the joystick, which the bench leaves centred).
@@ -338,6 +338,7 @@ Three defects of the firmware, each found by a scenario and fixed with it:
 | `short/dram-z19-output-stuck` | With one bit of the first DRAM block wrong, hardware detection said "no DRAM answered - check Model I power and connector". It now says that memory answers and which bits are wrong |
 | `long/ei-dram-chip-removed` | A RAM test over more than one bank logged its verdict, and set the LED, only after the operator had paged through the summary. Both now come first |
 | `long/boot-reva` | On a Rev A board the bus check reported the three lines that board holds by design as stuck, also with Board Rev set to Rev A. They are now shown as held by the board and not counted |
+| `short/siggen-walk` | A walk every 100 ms in the Signal Gen menu took two steps a second: the menu redrew its row at every step, a redraw on the 480x320 panel takes about as long as the step, and the bus moved only between redraws. A row now shows the moving value only at a step of a second or longer |
 
 And what the bench found out about the models' and the harness's own assumptions:
 

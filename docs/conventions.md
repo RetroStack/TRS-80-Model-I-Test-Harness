@@ -55,7 +55,8 @@ after `cls()` the new page waits for a button first (`Paging.h`; check.sh rule 1
 
 `actionTaken()` has one shape:
 
-1. `BUTTON_MENU` first. It returns the screen above.
+1. `BUTTON_MENU` first. It returns the screen above - or, while a pop-up is open on the
+   screen (the oscilloscope's bar), closes the pop-up.
 2. Directions use the `*_ANY` masks (`UP_ANY`, `LEFT_ANY`, ...). They include the joystick,
    so a screen works the same with and without one. An exact `BUTTON_*` mask is for a
    combination of buttons only.
@@ -270,10 +271,18 @@ character and divides the width evenly between its hints.
   While it is held, its title says so: `Hold 2/6`, `Mirror: Hold`.
 - `M:Back` comes first on every screen that MENU leaves, and "Back" is the only word for it.
 - At most four hints. With four, a hint is at most 8 characters long; with three, 10; with
-  two, 13. A fifth is shown only where the panel is at least 320 pixels wide (the
-  oscilloscope's `SEL:Log`); the button does the same on a narrower one.
+  two, 13. A fifth is shown only where the panel is at least 320 pixels wide; the button
+  does the same on a narrower one.
 - A hint is never stale. When a button stops doing what the footer says - a run has ended,
   a view was switched - the footer changes with it.
+
+The oscilloscope's footer is the one that is not hints: it is a bar of soft keys, as on an
+oscilloscope (`ScopeBar.h`). Each cell is a label and a value in at most 11 characters
+(`Addr Multi1`, `AStep 100ms`), the highlighted one inverted, a greyed one dim; `<` and `>`
+mark that there are more. `LT` and `RT` walk along it and `SEL` acts on the highlighted
+cell or opens its pop-up, a framed list of the cell's options above the bar, with the
+current one marked `>`. On a panel without a footer the bar is shown on demand, in the band
+the library's notifications use, and goes 5 seconds after the last key.
 
 `Hint::back()` and the footer of a menu, `setMenuFooter()`, are in `Texts.h`. On a panel 128
 pixels high or lower the library draws no footer, no notification and no dialog; a screen
@@ -425,7 +434,7 @@ Scope: snapshot addr=3C00 data=41 low=RD*,RAS*
   `DUMP END` are the bytes, sixteen to the line behind their address, without a tag, so
   that a program can turn them back into the bytes. `checksum` is their sum. A dump that was
   stopped ends with `DUMP ABORTED`.
-- **A snapshot** (SELECT in the oscilloscope): the address, the data byte, and the control
+- **A snapshot** (Log in the oscilloscope's bar): the address, the data byte, and the control
   lines that read LOW, by name. Every control line that is not named reads HIGH; `low=-`
   when none is LOW.
 

@@ -155,7 +155,7 @@ there.
 | Cassette | Song player, motor relay; with `HARNESS_EXPERIMENTAL` the cassette tests |
 | Video | A mirror of the Model I's screen, video RAM viewer and tests, character mode and generator, test screens |
 | Keyboard | Every key, in the layout of the keyboard or of its matrix |
-| Advanced | An oscilloscope view of 36 bus lines; the Signal Generator |
+| Advanced | An oscilloscope view of 36 bus lines, with the Signal Generator in its soft-key bar; the Signal Generator: fixed, counting and walking patterns, and a walk over every line |
 | Exp Interface | The Expansion Interface's clock, its interrupt line and its RAM, with a Model I or without |
 | About | Version and build; RIGHT sends a report to the serial port |
 | Shield Test | The harness's own buttons and LED |

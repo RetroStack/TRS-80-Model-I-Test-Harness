@@ -82,7 +82,7 @@ with the takeover, and releases exactly once.
 | `ScreenMirror` | Every 500 ms while live; not while held | On | Reads video RAM and port `0xFF` |
 | `VideoTestScreensMenu` | Per test screen | On | Fills the video RAM |
 | `KeyboardTester` | From `open()` to `close()`, as a member scope | On | Reads the keyboard's addresses |
-| `SignalGeneratorMenu`, `SignalOscilloscope` | Only when the operator switches `TEST*` on in the generator. The pins belong to `AdvancedSignalController` from the moment the Advanced menu opens until it is left | **Off** | The generator drives what the operator sets; the oscilloscope only reads |
+| `SignalGeneratorMenu`, `SignalOscilloscope` | Only when the operator switches `TEST*` on in the generator - in its menu or in the oscilloscope's bar. The pins belong to `AdvancedSignalController` from the moment the Advanced menu opens until it is left | **Off** | The generator drives what the operator sets, or Walk all; the oscilloscope's plot only reads |
 | All others | Never | - | Nothing |
 
 Refresh "On" means the Timer 2 interrupt in the sketch runs while the bus is held
@@ -137,9 +137,9 @@ without an Arduino dependency, which the host tests compile as it is:
 | `Crosstalk.h`, `LineList.h` | Lines that follow each other; lists of line names | Bus check |
 | `CassetteChecks.h` | What each cassette measurement has to be | Cassette tests |
 | `KeyboardLayout.h`, `KeyGeometry.h`, `KeyTestState.h` | Keys, their sizes on a display, what was pressed | Keyboard test |
-| `ScopeLayout.h`, `BusSnapshot.h` | Pages and rows of the plot; the bus as a log line | Oscilloscope |
+| `ScopeLayout.h`, `BusSnapshot.h`, `ScopeBar.h` | Pages and rows of the plot; the bus as a log line; the soft-key bar's cells, the highlight's moves and the pop-up's box | Oscilloscope |
 | `MirrorView.h` | Scrolling, bars and 32-character columns of the mirror | Screen mirror |
-| `SignalRules.h` | Which signal combinations need confirming, which addresses the counter skips | Signal generator |
+| `SignalRules.h`, `BusWalk.h` | The generator's settings as a list; which choices need confirming; which addresses the counter skips and how a new address reaches the bus; the walks' values, and Walk all's steps | Signal generator, the oscilloscope's bar |
 | `ShieldButtons.h` | Buttons down and seen | Shield test |
 | `Probes.h`, `ProbeEvidence.h` | A probe is one yes or no about the machine. The quick probes, as templates over a bus; what each test's own result is in probes | HW Detection; Bus Check, the RAM suites, ROM detection |
 | `BusLineCheck.h`, `ControlLine.h`, `HeldLines.h` | The bus check's verdict on each line, as templates over the pins (the fault tables run the same code on the board models); the control lines in one order; the lines the last run found held, and which screens may still drive them | Bus Check; HW Detection, the RAM suites, Keyboard |
