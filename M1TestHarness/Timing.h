@@ -123,4 +123,55 @@ class ConfirmWindow {
   bool _armed;
 };
 
+// The question of a ConfirmWindow about one choice: which item of a list
+// (a menu row, a cell of a bar) and which of its options. Only a press that
+// chooses the same option of the same item, while the window is open,
+// answers it.
+class PendingChoice {
+ public:
+  static const uint8_t NONE = 0xFF;
+
+  PendingChoice() : _item(NONE), _option(0) {}
+
+  void arm(uint8_t item, uint8_t option, uint32_t now) {
+    _item = item;
+    _option = option;
+    _window.arm(now);
+  }
+
+  void close() {
+    _item = NONE;
+    _window.close();
+  }
+
+  // This choice answers the question that is open.
+  bool answers(uint8_t item, uint8_t option, uint32_t now) const {
+    return _item == item && _option == option && _window.isOpen(now);
+  }
+
+  // The question is about this item, asked and not seen to lapse: its row
+  // or cell says "Again?".
+  bool waitsOn(uint8_t item) const {
+    return _item == item;
+  }
+
+  bool waitsOn(uint8_t item, uint8_t option) const {
+    return _item == item && _option == option;
+  }
+
+  // True exactly once, when the question has lapsed unanswered.
+  bool lapsed(uint32_t now) {
+    if (!_window.lapsed(now)) {
+      return false;
+    }
+    _item = NONE;
+    return true;
+  }
+
+ private:
+  uint8_t _item;
+  uint8_t _option;
+  ConfirmWindow _window;
+};
+
 #endif  // TIMING_H

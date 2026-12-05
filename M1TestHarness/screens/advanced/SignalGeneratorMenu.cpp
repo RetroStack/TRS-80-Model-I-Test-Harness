@@ -3,7 +3,6 @@
 #include <Arduino.h>
 
 #include "../../Buttons.h"
-#include "../../ControlLines.h"
 #include "../../CountOf.h"
 #include "../../ScreenFactory.h"
 #include "../../Texts.h"
@@ -11,19 +10,11 @@
 #include "./AdvancedMenu.h"
 #include "./AdvancedSignalController.h"
 
-namespace {
-
-// A hazardous press has to be repeated within this time to take effect.
-
-// The refresh notice (on taking the bus) and the power-cycle notice (on
-// giving it back) are each shown once per power-up.
-bool siggenRefreshNoticeShown = false;
-bool siggenPowerCycleNoticeShown = false;
-
-}  // namespace
+using SignalRules::BusPattern;
+using SignalRules::GeneratorSetting;
+using SignalRules::SignalHazard;
 
 SignalGeneratorMenu::SignalGeneratorMenu() : MenuScreen() {
-  _pendingIndex = -1;
   _shownAddress = 0;
   _shownData = 0;
   _valueText[0] = '\0';
@@ -31,46 +22,32 @@ SignalGeneratorMenu::SignalGeneratorMenu() : MenuScreen() {
   setMenuFooter(*this);
   setTitleF(ScreenName::signalGen());
 
-  // A row that sets a line carries the line's name, the one the log and the
-  // other screens use. The rows from ITEM_RAS on are the controller's lines,
-  // in its order. (The menu copies the list.)
-  static_assert(ITEM_COUNT - ITEM_RAS == GENERATOR_LINE_COUNT,
-                "one menu row for each line of the generator");
-  const __FlashStringHelper* menuItems[ITEM_COUNT];
-  menuItems[ITEM_TEST_SIGNAL] = ControlLines::name(ControlLine::TEST);
-  menuItems[ITEM_ADDRESS] = F("Addr");
-  menuItems[ITEM_ADDRESS_COUNT] = F("Addr Step");
-  menuItems[ITEM_DATA] = F("Data");
-  menuItems[ITEM_DATA_COUNT] = F("Data Step");
-  for (uint8_t i = ITEM_RAS; i < ITEM_COUNT; i++) {
-    menuItems[i] = AdvancedSignalController::lineName(_lineOfItem(i));
+  // A row for each setting, in the controller's order, under the name the
+  // log and the other screens use. (The menu copies the list.)
+  const __FlashStringHelper* menuItems[SignalRules::GENERATOR_SETTING_COUNT];
+  for (uint8_t i = 0; i < SignalRules::GENERATOR_SETTING_COUNT; i++) {
+    menuItems[i] = AdvancedSignalController::settingName((GeneratorSetting)i);
   }
   setMenuItemsF(menuItems, countOf(menuItems));
-}
-
-// The line a menu row sets. For the rows from ITEM_RAS on only.
-GeneratorLine SignalGeneratorMenu::_lineOfItem(int index) {
-  return (GeneratorLine)(index - ITEM_RAS);
 }
 
 void SignalGeneratorMenu::loop() {
   // Call parent loop first
   MenuScreen::loop();
-  showMenuPage(*this, ScreenName::signalGen(), ITEM_COUNT, _titlePage);
+  showMenuPage(*this, ScreenName::signalGen(), SignalRules::GENERATOR_SETTING_COUNT, _titlePage);
 
   // Let the global signal controller handle timing and signal updates
   AdvancedSignals.loop();
 
   // An unanswered confirmation lapses, and the row shows its value again.
   if (_pending.lapsed(millis())) {
-    _pendingIndex = -1;
     refreshMenu();
   }
 
   // A counting bus shows where it is. Its value changes once per step - a
   // second at the fastest - and the menu is redrawn only then.
-  const bool addressCounts = AdvancedSignals.addressPattern() == SignalRules::BusPattern::COUNT_UP;
-  const bool dataCounts = AdvancedSignals.dataPattern() == SignalRules::BusPattern::COUNT_UP;
+  const bool addressCounts = AdvancedSignals.addressPattern() == BusPattern::COUNT_UP;
+  const bool dataCounts = AdvancedSignals.dataPattern() == BusPattern::COUNT_UP;
   const uint16_t address = AdvancedSignals.currentAddressValue();
   const uint8_t data = AdvancedSignals.currentDataValue();
   if ((addressCounts && address != _shownAddress) || (dataCounts && data != _shownData)) {
@@ -85,28 +62,20 @@ void SignalGeneratorMenu::loop() {
 // one within ConfirmWindow::WINDOW_MS goes ahead. Nothing is blocked. A row
 // value is used because the library draws neither its confirm dialog nor its
 // notifications on small displays. Returns true when the press may proceed.
-bool SignalGeneratorMenu::_confirmPress(int index) {
-  using SignalRules::SignalHazard;
+bool SignalGeneratorMenu::_confirmPress(GeneratorSetting setting, uint8_t option) {
+  const SignalHazard hazard = AdvancedSignals.hazardOf(setting, option);
+  const uint8_t row = (uint8_t)setting;
 
-  SignalHazard hazard = SignalHazard::NONE;
-  if (index == ITEM_DATA) {
-    hazard = AdvancedSignals.hazardOfNextDataPress();
-  } else if (index >= ITEM_RAS && index < ITEM_COUNT) {
-    hazard = AdvancedSignals.hazardOfNextPress(_lineOfItem(index));
-  }
-
-  if (hazard != SignalHazard::NONE && _pendingIndex == index && !pressIsDeliberate()) {
+  if (hazard != SignalHazard::NONE && _pending.waitsOn(row) && !pressIsDeliberate()) {
     return false;  // the stick that asked, still held: it does not answer
   }
-  const bool armed = _pendingIndex == index && _pending.isOpen(millis());
-  _pendingIndex = -1;  // any press ends a pending confirmation
-  _pending.close();
-  if (hazard == SignalHazard::NONE || armed) {
+  const bool answered = _pending.answers(row, option, millis());
+  _pending.close();  // any press ends a pending confirmation
+  if (hazard == SignalHazard::NONE || answered) {
     return true;
   }
 
-  _pendingIndex = (int8_t)index;
-  _pending.arm(millis());
+  _pending.arm(row, option, millis());
   refreshMenu();
 
   const bool isWrite = hazard == SignalHazard::WRITE_STROBE;
@@ -118,41 +87,32 @@ bool SignalGeneratorMenu::_confirmPress(int index) {
 }
 
 Screen* SignalGeneratorMenu::_getSelectedMenuItemScreen(int index) {
-  if (index >= 0 && !_confirmPress(index)) {
-    return nullptr;
+  if (index == ITEM_BACK) {
+    return makeScreen<AdvancedMenu>();
+  }
+  if (index < 0 || index >= SignalRules::GENERATOR_SETTING_COUNT) {
+    return nullptr;  // not a row of this menu
   }
 
-  switch (index) {
-    case ITEM_BACK:
-      return makeScreen<AdvancedMenu>();
-    case ITEM_TEST_SIGNAL:
-      _toggleTestSignal();
-      return nullptr;
-    case ITEM_ADDRESS:
-      AdvancedSignals.toggleAddressPattern();
-      break;
-    case ITEM_ADDRESS_COUNT:
-      AdvancedSignals.toggleAddressCountDuration();
-      break;
-    case ITEM_DATA:
-      AdvancedSignals.toggleDataPattern();
-      break;
-    case ITEM_DATA_COUNT:
-      AdvancedSignals.toggleDataCountDuration();
-      break;
-    default:
-      if (index < ITEM_RAS || index >= ITEM_COUNT) {
-        return nullptr;  // not a row of this menu
-      }
-      AdvancedSignals.toggleLineDrive(_lineOfItem(index));
-      break;
+  // A press chooses the next option of the row's setting.
+  const GeneratorSetting setting = (GeneratorSetting)index;
+  const uint8_t next = SignalRules::nextOption(setting, AdvancedSignals.option(setting));
+  if (!_confirmPress(setting, next)) {
+    return nullptr;
   }
+  const __FlashStringHelper* notice = AdvancedSignals.choose(setting, next);
   refreshMenu();
+  if (notice != nullptr) {
+    notifyIfShown(*this, notice);
+  }
   return nullptr;
 }
 
 const __FlashStringHelper* SignalGeneratorMenu::_getMenuItemConfigValueF(uint8_t index) {
-  if (_pendingIndex == (int8_t)index) {
+  if (index >= SignalRules::GENERATOR_SETTING_COUNT) {
+    return nullptr;
+  }
+  if (_pending.waitsOn(index)) {
     return F("Again?");  // waiting for the second press, see _confirmPress()
   }
 
@@ -160,47 +120,33 @@ const __FlashStringHelper* SignalGeneratorMenu::_getMenuItemConfigValueF(uint8_t
   // its value says why. (Its line floats: without TEST* nothing is driven.)
   // The two step rows keep their value: they are also greyed out while their
   // bus does not count.
-  if (index != ITEM_ADDRESS_COUNT && index != ITEM_DATA_COUNT && !_isMenuItemEnabled(index)) {
+  const GeneratorSetting setting = (GeneratorSetting)index;
+  if (!SignalRules::isStepSetting(setting) && !AdvancedSignals.available(setting)) {
     return F("needs TEST*");
   }
 
-  switch (index) {
-    case ITEM_TEST_SIGNAL:
-      // LOW: the harness holds the Model I's bus.
-      return AdvancedSignals.isTestSignalActive() ? F("LOW") : F("HIGH");
-    case ITEM_ADDRESS:
-      if (AdvancedSignals.addressPattern() == SignalRules::BusPattern::COUNT_UP) {
-        return nullptr;  // the live value: see _getMenuItemConfigValue()
-      }
-      return AdvancedSignals.getAddressPatternString();
-    case ITEM_ADDRESS_COUNT:
-      return AdvancedSignals.getAddressCountDurationString();
-    case ITEM_DATA:
-      if (AdvancedSignals.dataPattern() == SignalRules::BusPattern::COUNT_UP) {
-        return nullptr;
-      }
-      return AdvancedSignals.getDataPatternString();
-    case ITEM_DATA_COUNT:
-      return AdvancedSignals.getDataCountDurationString();
-    default:
-      if (index < ITEM_RAS || index >= ITEM_COUNT) {
-        return nullptr;
-      }
-      return AdvancedSignals.getLineDriveString(_lineOfItem(index));
+  // A counting bus shows its live value: see _getMenuItemConfigValue().
+  if ((setting == GeneratorSetting::ADDRESS &&
+       AdvancedSignals.addressPattern() == BusPattern::COUNT_UP) ||
+      (setting == GeneratorSetting::DATA &&
+       AdvancedSignals.dataPattern() == BusPattern::COUNT_UP)) {
+    return nullptr;
   }
+  return AdvancedSignals.valueName(setting);
 }
 
 // The rows whose value is not a fixed text: a counting bus shows its counter,
 // "Count 0x1234". The menu asks here when _getMenuItemConfigValueF() has
 // nothing for a row, and draws the text before it asks for the next row.
 const char* SignalGeneratorMenu::_getMenuItemConfigValue(uint8_t index) {
-  if (index == ITEM_ADDRESS &&
-      AdvancedSignals.addressPattern() == SignalRules::BusPattern::COUNT_UP) {
+  if (index == (uint8_t)GeneratorSetting::ADDRESS &&
+      AdvancedSignals.addressPattern() == BusPattern::COUNT_UP) {
     snprintf_P(_valueText, sizeof(_valueText), PSTR("Count 0x%04X"),
                AdvancedSignals.currentAddressValue());
     return _valueText;
   }
-  if (index == ITEM_DATA && AdvancedSignals.dataPattern() == SignalRules::BusPattern::COUNT_UP) {
+  if (index == (uint8_t)GeneratorSetting::DATA &&
+      AdvancedSignals.dataPattern() == BusPattern::COUNT_UP) {
     snprintf_P(_valueText, sizeof(_valueText), PSTR("Count 0x%02X"),
                AdvancedSignals.currentDataValue());
     return _valueText;
@@ -209,47 +155,6 @@ const char* SignalGeneratorMenu::_getMenuItemConfigValue(uint8_t index) {
 }
 
 bool SignalGeneratorMenu::_isMenuItemEnabled(uint8_t index) const {
-  switch (index) {
-    case ITEM_TEST_SIGNAL:  // always
-    case ITEM_WAIT:         // requests to the Z80: they do not need the bus
-    case ITEM_INTERRUPT:
-      return true;
-    case ITEM_ADDRESS_COUNT:  // a count period only while that bus counts
-      return AdvancedSignals.isTestSignalActive() &&
-             AdvancedSignals.addressPattern() == SignalRules::BusPattern::COUNT_UP;
-    case ITEM_DATA_COUNT:
-      return AdvancedSignals.isTestSignalActive() &&
-             AdvancedSignals.dataPattern() == SignalRules::BusPattern::COUNT_UP;
-    default:
-      // Everything else drives the bus, which needs the test signal.
-      return AdvancedSignals.isTestSignalActive();
-  }
-}
-
-// Taking and giving back the bus comes with a notice, each once per power-up.
-void SignalGeneratorMenu::_toggleTestSignal() {
-  const bool taking = !AdvancedSignals.isTestSignalActive();
-  AdvancedSignals.toggleTestSignal();
-  refreshMenu();
-
-  // TEST* did not go LOW: the bus is not taken, the row still says HIGH, and
-  // the log says why.
-  if (taking && !AdvancedSignals.isTestSignalActive()) {
-    notifyIfShown(*this, F("TEST* stays HIGH"));
-    return;
-  }
-
-  // The harness holds the bus here without refreshing DRAM (docs/constraints.md,
-  // section 5). Say so the first time.
-  if (AdvancedSignals.isTestSignalActive() && !siggenRefreshNoticeShown) {
-    siggenRefreshNoticeShown = true;
-    Globals.logger.warnF(F("SigGen: DRAM is not refreshed while TEST* is LOW"));
-    notifyIfShown(*this, F("DRAM not refreshed"));
-  } else if (!AdvancedSignals.isTestSignalActive() && !siggenPowerCycleNoticeShown) {
-    // The bus is back with the Z80, and the Model I's memory is not what it
-    // was. Say what to do about it the first time.
-    siggenPowerCycleNoticeShown = true;
-    Globals.logger.warnF(F("SigGen: %S"), powerCycleNotice());
-    notifyIfShown(*this, powerCycleShort());
-  }
+  return index < SignalRules::GENERATOR_SETTING_COUNT &&
+         AdvancedSignals.available((GeneratorSetting)index);
 }

@@ -264,6 +264,191 @@ void test_count_periods() {
   TEST_ASSERT_EQUAL_UINT16(1000, SignalRules::countPeriodMs(200));  // out of range: 1 s
 }
 
+// ---------------------------------------------------------------------------
+// The settings as a list, and the hazard of choosing any option of one: a
+// pop-up can go straight to a level a press reaches only through others.
+// ---------------------------------------------------------------------------
+
+using SignalRules::GeneratorLine;
+using SignalRules::GeneratorSetting;
+
+namespace {
+
+const GeneratorSetting ALL_SETTINGS[] = {
+    GeneratorSetting::TEST, GeneratorSetting::ADDRESS,   GeneratorSetting::ADDRESS_STEP,
+    GeneratorSetting::DATA, GeneratorSetting::DATA_STEP, GeneratorSetting::RAS,
+    GeneratorSetting::CAS,  GeneratorSetting::MUX,       GeneratorSetting::RD,
+    GeneratorSetting::WR,   GeneratorSetting::IN,        GeneratorSetting::OUT,
+    GeneratorSetting::WAIT, GeneratorSetting::INT};
+
+const LineDrive ALL_DRIVES[] = {FLOATING, LOW_LEVEL, HIGH_LEVEL};
+
+}  // namespace
+
+void test_the_settings_are_listed_in_menu_order() {
+  TEST_ASSERT_EQUAL_UINT8(14, SignalRules::GENERATOR_SETTING_COUNT);
+  for (uint8_t i = 0; i < SignalRules::GENERATOR_SETTING_COUNT; i++) {
+    TEST_ASSERT_EQUAL_UINT8(i, (uint8_t)ALL_SETTINGS[i]);
+  }
+  // The lines come last, in GeneratorLine order, and map both ways.
+  for (uint8_t i = 0; i < SignalRules::GENERATOR_LINE_COUNT; i++) {
+    const GeneratorSetting setting = SignalRules::settingOf((GeneratorLine)i);
+    TEST_ASSERT_TRUE(SignalRules::isLineSetting(setting));
+    TEST_ASSERT_EQUAL_UINT8(i, (uint8_t)SignalRules::lineOf(setting));
+  }
+  TEST_ASSERT_EQUAL_UINT8(SignalRules::GENERATOR_SETTING_COUNT,
+                          (uint8_t)GeneratorSetting::RAS + SignalRules::GENERATOR_LINE_COUNT);
+  TEST_ASSERT_FALSE(SignalRules::isLineSetting(GeneratorSetting::DATA_STEP));
+  TEST_ASSERT_TRUE(GeneratorSetting::INT == SignalRules::settingOf(GeneratorLine::INT));
+}
+
+void test_a_press_steps_through_each_settings_options() {
+  TEST_ASSERT_EQUAL_UINT8(2, SignalRules::optionCount(GeneratorSetting::TEST));
+  TEST_ASSERT_EQUAL_UINT8(SignalRules::BUS_PATTERN_COUNT,
+                          SignalRules::optionCount(GeneratorSetting::ADDRESS));
+  TEST_ASSERT_EQUAL_UINT8(SignalRules::BUS_PATTERN_COUNT,
+                          SignalRules::optionCount(GeneratorSetting::DATA));
+  TEST_ASSERT_EQUAL_UINT8(SignalRules::COUNT_PERIOD_COUNT,
+                          SignalRules::optionCount(GeneratorSetting::DATA_STEP));
+  TEST_ASSERT_EQUAL_UINT8(SignalRules::LINE_DRIVE_COUNT,
+                          SignalRules::optionCount(GeneratorSetting::WAIT));
+  // The next option is what the rows stepped to before there was a list.
+  for (uint8_t o = 0; o < SignalRules::BUS_PATTERN_COUNT; o++) {
+    TEST_ASSERT_EQUAL_UINT8((uint8_t)SignalRules::nextBusPattern((BusPattern)o),
+                            SignalRules::nextOption(GeneratorSetting::DATA, o));
+  }
+  for (uint8_t o = 0; o < SignalRules::LINE_DRIVE_COUNT; o++) {
+    TEST_ASSERT_EQUAL_UINT8((uint8_t)SignalRules::nextLineDrive((LineDrive)o),
+                            SignalRules::nextOption(GeneratorSetting::RAS, o));
+  }
+  for (uint8_t o = 0; o < SignalRules::COUNT_PERIOD_COUNT; o++) {
+    TEST_ASSERT_EQUAL_UINT8(SignalRules::nextCountPeriod(o),
+                            SignalRules::nextOption(GeneratorSetting::ADDRESS_STEP, o));
+  }
+  TEST_ASSERT_EQUAL_UINT8(
+      SignalRules::TEST_ASSERTED,
+      SignalRules::nextOption(GeneratorSetting::TEST, SignalRules::TEST_RELEASED));
+  TEST_ASSERT_EQUAL_UINT8(
+      SignalRules::TEST_RELEASED,
+      SignalRules::nextOption(GeneratorSetting::TEST, SignalRules::TEST_ASSERTED));
+}
+
+void test_what_can_be_set_with_and_without_the_bus() {
+  for (uint8_t i = 0; i < SignalRules::GENERATOR_SETTING_COUNT; i++) {
+    const GeneratorSetting s = ALL_SETTINGS[i];
+    const bool always =
+        s == GeneratorSetting::TEST || s == GeneratorSetting::WAIT || s == GeneratorSetting::INT;
+    // Without the bus only TEST* and the two requests to the Z80.
+    TEST_ASSERT_EQUAL(always, SignalRules::settingAvailable(s, false, BusPattern::COUNT_UP,
+                                                            BusPattern::COUNT_UP));
+  }
+  // With the bus everything but a step whose bus does not count.
+  TEST_ASSERT_TRUE(SignalRules::settingAvailable(GeneratorSetting::ADDRESS, true,
+                                                 BusPattern::FLOATING, BusPattern::FLOATING));
+  TEST_ASSERT_FALSE(SignalRules::settingAvailable(GeneratorSetting::ADDRESS_STEP, true,
+                                                  BusPattern::X55, BusPattern::COUNT_UP));
+  TEST_ASSERT_TRUE(SignalRules::settingAvailable(GeneratorSetting::ADDRESS_STEP, true,
+                                                 BusPattern::COUNT_UP, BusPattern::X55));
+  TEST_ASSERT_FALSE(SignalRules::settingAvailable(GeneratorSetting::DATA_STEP, true,
+                                                  BusPattern::COUNT_UP, BusPattern::XFF));
+  TEST_ASSERT_TRUE(SignalRules::settingAvailable(GeneratorSetting::DATA_STEP, true,
+                                                 BusPattern::FLOATING, BusPattern::COUNT_UP));
+}
+
+// The press hazards are the choice hazards of the next option: a menu row
+// asks exactly when it asked before there was a pop-up.
+void test_a_press_asks_exactly_what_its_choice_asks() {
+  for (uint8_t d = 0; d < SignalRules::BUS_PATTERN_COUNT; d++) {
+    const BusPattern data = (BusPattern)d;
+    for (uint8_t r = 0; r < 3; r++) {
+      for (uint8_t n = 0; n < 3; n++) {
+        const LineDrive rd = ALL_DRIVES[r];
+        const LineDrive in = ALL_DRIVES[n];
+        TEST_ASSERT_TRUE(SignalRules::dataPressHazard(data, rd, in) ==
+                         SignalRules::choiceHazard(
+                             GeneratorSetting::DATA, d,
+                             SignalRules::nextOption(GeneratorSetting::DATA, d), data, rd, in));
+        for (uint8_t f = 0; f < 3; f++) {
+          const uint8_t from = (uint8_t)ALL_DRIVES[f];
+          const uint8_t to = SignalRules::nextOption(GeneratorSetting::WR, from);
+          TEST_ASSERT_TRUE(SignalRules::writeStrobePressHazard(ALL_DRIVES[f]) ==
+                           SignalRules::choiceHazard(GeneratorSetting::WR, from, to, data, rd, in));
+          TEST_ASSERT_TRUE(
+              SignalRules::writeStrobePressHazard(ALL_DRIVES[f]) ==
+              SignalRules::choiceHazard(GeneratorSetting::OUT, from, to, data, rd, in));
+          TEST_ASSERT_TRUE(SignalRules::readStrobePressHazard(ALL_DRIVES[f], data) ==
+                           SignalRules::choiceHazard(GeneratorSetting::RD, from, to, data, rd, in));
+          TEST_ASSERT_TRUE(SignalRules::readStrobePressHazard(ALL_DRIVES[f], data) ==
+                           SignalRules::choiceHazard(GeneratorSetting::IN, from, to, data, rd, in));
+        }
+      }
+    }
+  }
+}
+
+// A pop-up goes from HIGH to LOW in one choice. That asserts the strobe as
+// much as floating to LOW does.
+void test_a_write_strobe_asks_whenever_it_becomes_low() {
+  TEST_ASSERT_TRUE(SignalHazard::WRITE_STROBE ==
+                   SignalRules::writeStrobeChoiceHazard(HIGH_LEVEL, LOW_LEVEL));
+  TEST_ASSERT_TRUE(SignalHazard::WRITE_STROBE ==
+                   SignalRules::writeStrobeChoiceHazard(FLOATING, LOW_LEVEL));
+  TEST_ASSERT_TRUE(SignalHazard::NONE ==
+                   SignalRules::writeStrobeChoiceHazard(LOW_LEVEL, LOW_LEVEL));
+  for (uint8_t f = 0; f < 3; f++) {
+    TEST_ASSERT_TRUE(SignalHazard::NONE ==
+                     SignalRules::writeStrobeChoiceHazard(ALL_DRIVES[f], HIGH_LEVEL));
+    TEST_ASSERT_TRUE(SignalHazard::NONE ==
+                     SignalRules::writeStrobeChoiceHazard(ALL_DRIVES[f], FLOATING));
+  }
+}
+
+void test_a_read_strobe_asks_whenever_it_becomes_low_on_a_driven_bus() {
+  TEST_ASSERT_TRUE(SignalHazard::READ_CONTENTION ==
+                   SignalRules::readStrobeChoiceHazard(HIGH_LEVEL, LOW_LEVEL, BusPattern::XAA));
+  TEST_ASSERT_TRUE(SignalHazard::NONE == SignalRules::readStrobeChoiceHazard(HIGH_LEVEL, LOW_LEVEL,
+                                                                             BusPattern::FLOATING));
+  TEST_ASSERT_TRUE(SignalHazard::NONE ==
+                   SignalRules::readStrobeChoiceHazard(LOW_LEVEL, LOW_LEVEL, BusPattern::XAA));
+  TEST_ASSERT_TRUE(SignalHazard::NONE ==
+                   SignalRules::readStrobeChoiceHazard(LOW_LEVEL, HIGH_LEVEL, BusPattern::XAA));
+}
+
+// The data bus leaving floating for any pattern, under an asserted read
+// strobe; never between two driven patterns, nor back to floating.
+void test_the_data_bus_asks_when_it_leaves_floating_for_any_pattern() {
+  for (uint8_t t = 1; t < SignalRules::BUS_PATTERN_COUNT; t++) {
+    const BusPattern to = (BusPattern)t;
+    TEST_ASSERT_TRUE(
+        SignalHazard::READ_CONTENTION ==
+        SignalRules::dataChoiceHazard(BusPattern::FLOATING, to, LOW_LEVEL, HIGH_LEVEL));
+    TEST_ASSERT_TRUE(SignalHazard::READ_CONTENTION ==
+                     SignalRules::dataChoiceHazard(BusPattern::FLOATING, to, FLOATING, LOW_LEVEL));
+    TEST_ASSERT_TRUE(SignalHazard::NONE ==
+                     SignalRules::dataChoiceHazard(BusPattern::FLOATING, to, HIGH_LEVEL, FLOATING));
+    TEST_ASSERT_TRUE(SignalHazard::NONE ==
+                     SignalRules::dataChoiceHazard(BusPattern::X00, to, LOW_LEVEL, LOW_LEVEL));
+    TEST_ASSERT_TRUE(SignalHazard::NONE ==
+                     SignalRules::dataChoiceHazard(to, BusPattern::FLOATING, LOW_LEVEL, LOW_LEVEL));
+  }
+}
+
+void test_settings_that_cannot_start_a_conflict_never_ask() {
+  const GeneratorSetting quiet[] = {
+      GeneratorSetting::TEST,      GeneratorSetting::ADDRESS, GeneratorSetting::ADDRESS_STEP,
+      GeneratorSetting::DATA_STEP, GeneratorSetting::RAS,     GeneratorSetting::CAS,
+      GeneratorSetting::MUX,       GeneratorSetting::WAIT,    GeneratorSetting::INT};
+  for (uint8_t i = 0; i < sizeof(quiet) / sizeof(quiet[0]); i++) {
+    for (uint8_t from = 0; from < SignalRules::optionCount(quiet[i]); from++) {
+      for (uint8_t to = 0; to < SignalRules::optionCount(quiet[i]); to++) {
+        TEST_ASSERT_TRUE(SignalHazard::NONE == SignalRules::choiceHazard(quiet[i], from, to,
+                                                                         BusPattern::XFF, LOW_LEVEL,
+                                                                         LOW_LEVEL));
+      }
+    }
+  }
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_count_is_plain_increment_without_write_strobe);
@@ -287,5 +472,13 @@ int main(int, char**) {
   RUN_TEST(test_a_bus_cycles_through_six_patterns_and_back_to_floating);
   RUN_TEST(test_the_four_fixed_patterns);
   RUN_TEST(test_count_periods);
+  RUN_TEST(test_the_settings_are_listed_in_menu_order);
+  RUN_TEST(test_a_press_steps_through_each_settings_options);
+  RUN_TEST(test_what_can_be_set_with_and_without_the_bus);
+  RUN_TEST(test_a_press_asks_exactly_what_its_choice_asks);
+  RUN_TEST(test_a_write_strobe_asks_whenever_it_becomes_low);
+  RUN_TEST(test_a_read_strobe_asks_whenever_it_becomes_low_on_a_driven_bus);
+  RUN_TEST(test_the_data_bus_asks_when_it_leaves_floating_for_any_pattern);
+  RUN_TEST(test_settings_that_cannot_start_a_conflict_never_ask);
   return UNITY_END();
 }

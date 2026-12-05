@@ -5,18 +5,16 @@
 
 #include "../../SignalRules.h"
 
-// The control lines the Signal Generator can set, in the order of its menu.
-enum class GeneratorLine : uint8_t { RAS, CAS, MUX, RD, WR, IN, OUT, WAIT, INT };
-const uint8_t GENERATOR_LINE_COUNT = 9;
-
 // What the Signal Generator drives onto the Model I's bus: a pattern on the
 // address bus, one on the data bus, and a level on each of nine control
-// lines. The settings are kept here, not in the screen, so that they stay in
+// lines. The settings are kept here, not in a screen, so that they stay in
 // force while the operator looks at the bus with the oscilloscope screen;
 // leaving the Advanced menu ends them.
 //
-// SignalRules.h has the settings' types (BusPattern, LineDrive, the count
-// periods) and what each value means.
+// The settings are a list (SignalRules::GeneratorSetting): the Signal Gen
+// menu has a row for each. A setting is at one of its options; choose()
+// moves it to another, through the rules SignalRules.h states, and logs it.
+// SignalRules.h also has the settings' types and what each value means.
 class AdvancedSignalController {
  public:
   AdvancedSignalController();
@@ -30,50 +28,55 @@ class AdvancedSignalController {
   // Steps a counting bus. Called continuously by every Advanced screen.
   void loop();
 
-  // The settings.
+  // TEST* asserted: the harness holds the Model I's bus.
   bool isTestSignalActive() const;
   SignalRules::BusPattern addressPattern() const;
   SignalRules::BusPattern dataPattern() const;
-  SignalRules::LineDrive lineDrive(GeneratorLine line) const;
+  SignalRules::LineDrive lineDrive(SignalRules::GeneratorLine line) const;
 
   // Where a bus is: the value of its pattern, or of its counter.
   uint16_t currentAddressValue() const;
   uint8_t currentDataValue() const;
 
-  // What the next press on a row would start, so the screen can ask first.
-  SignalRules::SignalHazard hazardOfNextDataPress() const;
-  SignalRules::SignalHazard hazardOfNextPress(GeneratorLine line) const;
+  // The option a setting is at, and whether it can be changed now.
+  uint8_t option(SignalRules::GeneratorSetting setting) const;
+  bool available(SignalRules::GeneratorSetting setting) const;
 
-  // A press on a menu row: the setting's next value.
-  void toggleTestSignal();
-  void toggleAddressPattern();
-  void toggleAddressCountDuration();
-  void toggleDataPattern();
-  void toggleDataCountDuration();
-  void toggleLineDrive(GeneratorLine line);
+  // What choosing that option would start, so the screen can ask first.
+  SignalRules::SignalHazard hazardOf(SignalRules::GeneratorSetting setting, uint8_t option) const;
 
-  // A line's name, as its menu row and the log show it: "RAS*", "MUX", ...
-  static const __FlashStringHelper* lineName(GeneratorLine line);
+  // Moves a setting to an option and brings the pins in line with it. Returns
+  // what the screen should say about it - the bus refused, the DRAM not
+  // refreshed - or nullptr.
+  const __FlashStringHelper* choose(SignalRules::GeneratorSetting setting, uint8_t option);
 
-  // The value shown beside a menu row, and logged when it changes. A bus is
-  // "Float", a fixed pattern ("0x5555", "0x55") or "Count"; a count period
-  // is "1s" to "60s", or "Off" while its bus does not count; a line is
-  // "Float", "LOW" or "HIGH" - the electrical state of the pin.
-  const __FlashStringHelper* getAddressPatternString() const;
-  const __FlashStringHelper* getAddressCountDurationString() const;
-  const __FlashStringHelper* getDataPatternString() const;
-  const __FlashStringHelper* getDataCountDurationString() const;
-  const __FlashStringHelper* getLineDriveString(GeneratorLine line) const;
+  // A setting's name, as its row and the log show it: "TEST*", "Addr",
+  // "Addr Step", "RAS*", ...
+  static const __FlashStringHelper* settingName(SignalRules::GeneratorSetting setting);
+
+  // An option's name. A bus is "Float", a fixed pattern ("0x5555", "0x55")
+  // or "Count"; a step "1s" to "60s"; a line "Float", "LOW" or "HIGH" - the
+  // electrical state of the pin; TEST* "HIGH" or "LOW".
+  static const __FlashStringHelper* optionName(SignalRules::GeneratorSetting setting,
+                                               uint8_t option);
+
+  // What a setting's row shows: the name of its option, except that a step
+  // is "Off" while its bus does not count.
+  const __FlashStringHelper* valueName(SignalRules::GeneratorSetting setting) const;
+
+  // A line's name, as its row and the log show it: "RAS*", "MUX", ...
+  static const __FlashStringHelper* lineName(SignalRules::GeneratorLine line);
 
  private:
-  // Each setter brings the pins in line with the new setting; the menu's
-  // presses reach them through the toggles above.
+  // Each setter brings the pins in line with the new setting; choose()
+  // reaches them.
+  const __FlashStringHelper* _chooseTest(bool asserted);
   void setTestSignalActive(bool active);
   void setAddressPattern(SignalRules::BusPattern pattern);
   void setAddressCountDuration(uint8_t index);  // see SignalRules::countPeriodMs()
   void setDataPattern(SignalRules::BusPattern pattern);
   void setDataCountDuration(uint8_t index);
-  void setLineDrive(GeneratorLine line, SignalRules::LineDrive drive);
+  void setLineDrive(SignalRules::GeneratorLine line, SignalRules::LineDrive drive);
 
   bool _isActive;  // between begin() and end(): the controller has the pins
   bool _testSignalActive;
@@ -83,7 +86,7 @@ class AdvancedSignalController {
   SignalRules::BusPattern _dataPattern;
   uint8_t _dataCountDuration;
 
-  SignalRules::LineDrive _lineDrive[GENERATOR_LINE_COUNT];  // by GeneratorLine
+  SignalRules::LineDrive _lineDrive[SignalRules::GENERATOR_LINE_COUNT];  // by GeneratorLine
 
   // A counting bus: when it last stepped and where it is.
   unsigned long _lastAddressUpdate;

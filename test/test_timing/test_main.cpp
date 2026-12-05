@@ -156,6 +156,42 @@ void test_the_window_is_kept_across_the_rollover() {
   TEST_ASSERT_TRUE(window.lapsed(start + ConfirmWindow::WINDOW_MS));  // wraps past 0
 }
 
+// PendingChoice: the same question about one option of one item.
+
+void test_only_the_same_option_of_the_same_item_answers() {
+  PendingChoice pending;
+  TEST_ASSERT_FALSE(pending.answers(3, 1, 0));
+  TEST_ASSERT_FALSE(pending.waitsOn(3));
+  pending.arm(3, 1, 1000);
+  TEST_ASSERT_TRUE(pending.waitsOn(3));
+  TEST_ASSERT_TRUE(pending.waitsOn(3, 1));
+  TEST_ASSERT_FALSE(pending.waitsOn(3, 2));
+  TEST_ASSERT_FALSE(pending.waitsOn(4));
+  TEST_ASSERT_TRUE(pending.answers(3, 1, 1000 + ConfirmWindow::WINDOW_MS - 1));
+  TEST_ASSERT_FALSE(pending.answers(3, 2, 1001));  // another option of the same row
+  TEST_ASSERT_FALSE(pending.answers(4, 1, 1001));  // the same option of another row
+  TEST_ASSERT_FALSE(pending.answers(3, 1, 1000 + ConfirmWindow::WINDOW_MS));  // too late
+}
+
+void test_a_closed_choice_is_about_nothing() {
+  PendingChoice pending;
+  pending.arm(2, 0, 1000);
+  pending.close();
+  TEST_ASSERT_FALSE(pending.waitsOn(2));
+  TEST_ASSERT_FALSE(pending.answers(2, 0, 1001));
+  TEST_ASSERT_FALSE(pending.lapsed(1000 + ConfirmWindow::WINDOW_MS));
+}
+
+void test_a_lapsed_choice_says_so_once_and_waits_on_nothing() {
+  PendingChoice pending;
+  pending.arm(5, 2, 1000);
+  TEST_ASSERT_FALSE(pending.lapsed(1000 + ConfirmWindow::WINDOW_MS - 1));
+  TEST_ASSERT_TRUE(pending.waitsOn(5));
+  TEST_ASSERT_TRUE(pending.lapsed(1000 + ConfirmWindow::WINDOW_MS));
+  TEST_ASSERT_FALSE(pending.waitsOn(5));
+  TEST_ASSERT_FALSE(pending.lapsed(1000 + ConfirmWindow::WINDOW_MS + 1));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_unarmed_timer_is_never_due);
@@ -174,5 +210,8 @@ int main(int, char**) {
   RUN_TEST(test_an_answered_window_neither_stays_open_nor_lapses);
   RUN_TEST(test_a_press_after_the_lapse_asks_again);
   RUN_TEST(test_the_window_is_kept_across_the_rollover);
+  RUN_TEST(test_only_the_same_option_of_the_same_item_answers);
+  RUN_TEST(test_a_closed_choice_is_about_nothing);
+  RUN_TEST(test_a_lapsed_choice_says_so_once_and_waits_on_nothing);
   return UNITY_END();
 }

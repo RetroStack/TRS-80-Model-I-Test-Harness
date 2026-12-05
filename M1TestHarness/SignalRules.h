@@ -174,26 +174,152 @@ inline uint16_t nextCountAddress(uint16_t current, bool writeAsserted,
   return addressForDrive((uint16_t)(current + 1), writeAsserted, keyboardFights);
 }
 
-// A press on the WR* or OUT* row. Only the press that takes the line from
-// floating to LOW asserts it.
-inline SignalHazard writeStrobePressHazard(LineDrive strobe) {
-  return strobe == LineDrive::FLOATING ? SignalHazard::WRITE_STROBE : SignalHazard::NONE;
+// Choosing a level for WR* or OUT*: LOW asserts the strobe, a write to the
+// Model I, unless it is LOW already.
+inline SignalHazard writeStrobeChoiceHazard(LineDrive from, LineDrive to) {
+  return (to == LineDrive::DRIVEN_LOW && from != LineDrive::DRIVEN_LOW) ? SignalHazard::WRITE_STROBE
+                                                                        : SignalHazard::NONE;
 }
 
-// A press on the RD* or IN* row. Asserting it makes the Model I drive the
+// Choosing a level for RD* or IN*. Asserting it makes the Model I drive the
 // data bus, which is a conflict only if the harness drives it as well.
-inline SignalHazard readStrobePressHazard(LineDrive strobe, BusPattern data) {
-  return (strobe == LineDrive::FLOATING && data != BusPattern::FLOATING)
+inline SignalHazard readStrobeChoiceHazard(LineDrive from, LineDrive to, BusPattern data) {
+  return (to == LineDrive::DRIVEN_LOW && from != LineDrive::DRIVEN_LOW &&
+          data != BusPattern::FLOATING)
              ? SignalHazard::READ_CONTENTION
              : SignalHazard::NONE;
 }
 
-// A press on the Data row. Leaving floating while RD* or IN* is asserted
-// starts the same conflict from the other side.
-inline SignalHazard dataPressHazard(BusPattern data, LineDrive read, LineDrive in) {
+// Choosing a pattern for the data bus. Leaving floating while RD* or IN* is
+// asserted starts the same conflict from the other side.
+inline SignalHazard dataChoiceHazard(BusPattern from, BusPattern to, LineDrive read, LineDrive in) {
   const bool readAsserted = read == LineDrive::DRIVEN_LOW || in == LineDrive::DRIVEN_LOW;
-  return (data == BusPattern::FLOATING && readAsserted) ? SignalHazard::READ_CONTENTION
-                                                        : SignalHazard::NONE;
+  return (from == BusPattern::FLOATING && to != BusPattern::FLOATING && readAsserted)
+             ? SignalHazard::READ_CONTENTION
+             : SignalHazard::NONE;
+}
+
+// A press on a row steps to the next value; these are the choices it makes.
+// Only the press that takes WR* or OUT* from floating to LOW asserts it.
+inline SignalHazard writeStrobePressHazard(LineDrive strobe) {
+  return writeStrobeChoiceHazard(strobe, nextLineDrive(strobe));
+}
+
+inline SignalHazard readStrobePressHazard(LineDrive strobe, BusPattern data) {
+  return readStrobeChoiceHazard(strobe, nextLineDrive(strobe), data);
+}
+
+inline SignalHazard dataPressHazard(BusPattern data, LineDrive read, LineDrive in) {
+  return dataChoiceHazard(data, nextBusPattern(data), read, in);
+}
+
+// ---------------------------------------------------------------------------
+// The settings as a list: the rows of the Signal Generator menu, and the
+// cells of the oscilloscope's bar. Each setting has a number of options and
+// is at one of them; a press on a row chooses the next one, a pop-up any.
+// ---------------------------------------------------------------------------
+
+// The control lines the generator can set, in the order of its menu.
+enum class GeneratorLine : uint8_t { RAS, CAS, MUX, RD, WR, IN, OUT, WAIT, INT };
+const uint8_t GENERATOR_LINE_COUNT = 9;
+
+// The settings, in the order they are listed. The lines come last, in
+// GeneratorLine order.
+enum class GeneratorSetting : uint8_t {
+  TEST,
+  ADDRESS,
+  ADDRESS_STEP,
+  DATA,
+  DATA_STEP,
+  RAS,
+  CAS,
+  MUX,
+  RD,
+  WR,
+  IN,
+  OUT,
+  WAIT,
+  INT,
+};
+const uint8_t GENERATOR_SETTING_COUNT = 14;
+static_assert((uint8_t)GeneratorSetting::INT + 1 == GENERATOR_SETTING_COUNT &&
+                  (uint8_t)GeneratorSetting::RAS + GENERATOR_LINE_COUNT == GENERATOR_SETTING_COUNT,
+              "the settings end with the lines, one for each");
+
+// TEST*'s two options. Asserted: the harness has taken the Model I's bus.
+const uint8_t TEST_RELEASED = 0;
+const uint8_t TEST_ASSERTED = 1;
+
+inline bool isLineSetting(GeneratorSetting setting) {
+  return (uint8_t)setting >= (uint8_t)GeneratorSetting::RAS;
+}
+
+// For a line's setting only.
+inline GeneratorLine lineOf(GeneratorSetting setting) {
+  return (GeneratorLine)((uint8_t)setting - (uint8_t)GeneratorSetting::RAS);
+}
+
+inline GeneratorSetting settingOf(GeneratorLine line) {
+  return (GeneratorSetting)((uint8_t)line + (uint8_t)GeneratorSetting::RAS);
+}
+
+inline bool isStepSetting(GeneratorSetting setting) {
+  return setting == GeneratorSetting::ADDRESS_STEP || setting == GeneratorSetting::DATA_STEP;
+}
+
+// How many options a setting has: a bus's patterns, a step's periods, a
+// line's levels, TEST*'s two.
+inline uint8_t optionCount(GeneratorSetting setting) {
+  if (setting == GeneratorSetting::TEST) {
+    return 2;
+  }
+  if (setting == GeneratorSetting::ADDRESS || setting == GeneratorSetting::DATA) {
+    return BUS_PATTERN_COUNT;
+  }
+  if (isStepSetting(setting)) {
+    return COUNT_PERIOD_COUNT;
+  }
+  return LINE_DRIVE_COUNT;
+}
+
+// A press on a row: the next option, and from the last back to the first.
+inline uint8_t nextOption(GeneratorSetting setting, uint8_t option) {
+  return (uint8_t)((option + 1) % optionCount(setting));
+}
+
+// Whether a setting can be changed now. TEST* always; WAIT* and INT*, which
+// are requests to the Z80, always; a step only while its bus counts;
+// everything else drives the bus and needs TEST* asserted.
+inline bool settingAvailable(GeneratorSetting setting, bool busTaken, BusPattern address,
+                             BusPattern data) {
+  if (setting == GeneratorSetting::TEST || setting == GeneratorSetting::WAIT ||
+      setting == GeneratorSetting::INT) {
+    return true;
+  }
+  if (setting == GeneratorSetting::ADDRESS_STEP) {
+    return busTaken && address == BusPattern::COUNT_UP;
+  }
+  if (setting == GeneratorSetting::DATA_STEP) {
+    return busTaken && data == BusPattern::COUNT_UP;
+  }
+  return busTaken;
+}
+
+// What choosing an option would start, given where the setting is now and
+// what the data bus and the two read strobes are. The screens ask for a
+// second press first.
+inline SignalHazard choiceHazard(GeneratorSetting setting, uint8_t from, uint8_t to,
+                                 BusPattern data, LineDrive read, LineDrive in) {
+  if (setting == GeneratorSetting::WR || setting == GeneratorSetting::OUT) {
+    return writeStrobeChoiceHazard((LineDrive)from, (LineDrive)to);
+  }
+  if (setting == GeneratorSetting::RD || setting == GeneratorSetting::IN) {
+    return readStrobeChoiceHazard((LineDrive)from, (LineDrive)to, data);
+  }
+  if (setting == GeneratorSetting::DATA) {
+    return dataChoiceHazard((BusPattern)from, (BusPattern)to, read, in);
+  }
+  return SignalHazard::NONE;
 }
 
 }  // namespace SignalRules
