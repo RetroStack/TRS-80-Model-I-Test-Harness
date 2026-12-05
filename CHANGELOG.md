@@ -3,9 +3,137 @@
 Newest entry first. Versions follow `major.minor.revision`: revision for additions and
 non-breaking changes, minor for breaking changes, major for rewrites.
 
-## 1.5.0 - 4 December 2026 - Walking bits, Walk all, and the Signal Generator in the oscilloscope
+## 1.5.0 - 5 December 2026 - Walking bits, Walk all, and the Signal Generator in the oscilloscope
 
-In progress.
+The Signal Generator walks bits over the address and data bus, and can walk every line it
+drives, one at a time, to watch each of them on the oscilloscope. The oscilloscope gets a
+bar of soft keys along its bottom, as on an oscilloscope, with the generator's settings in
+it, so that the generator can be set while the lines are watched.
+
+**Read before installing:**
+
+- **Still none of it has run on a machine.** Everything has run on builds, host tests and
+  the simulated bench. The bar and its pop-ups have been drawn on no panel: the bench draws
+  nothing.
+- **The oscilloscope's keys have changed.** `LT`, `RT` and `SEL` no longer hold, clear and
+  log at one press: `LT` and `RT` walk along the bar, `SEL` acts on the highlighted cell -
+  Hold (Run), Clear, Log, or a setting of the generator. `UP/DN` still turn the pages and
+  `M` still leads back. On the 128x64 panels and the 160x128 one the first `LT`, `RT` or
+  `SEL` only shows the bar.
+- **Your library copy has to be on `7551221`**, as for 1.4.0.
+
+### What could harm a machine
+
+- **Walk all never asserts `WR*` or `OUT*`**, and the data bus floats while it asserts the
+  control lines, so nothing drives against the Model I when `RD*` or `IN*` makes it drive.
+  Each step goes on the pins in three stages - the lines that go inactive, the bus, the line
+  that becomes active - so that starting it from a read of the ROM does not drive the data
+  bus against the ROM. On a Rev A (Board Rev, or what the Bus Check saw) it leaves `RAS*`,
+  `CAS*` and `MUX` to the board, which drives them under `TEST*`. Stopping it, letting `TEST*`
+  go or leaving Advanced floats everything; `WAIT*` cannot stay LOW once `TEST*` is let go.
+- **No forbidden address on the bus even for a moment.** The address goes from one value to
+  the next in two writes, the low byte first; with `WR*` held LOW the mix between them could
+  select the floppy controller's registers - `37FE` on the way from `3712` to `FFFE`, a
+  jump the oscilloscope's pop-ups make possible. Where the mix would lie in a forbidden
+  range, the generator goes by the old high byte with `00`, and by `0000`, first.
+- **A pop-up asks as the menu does.** A choice that asserts a write strobe or drives the data
+  bus against the Model I takes a second press, also where a pop-up goes from HIGH to LOW at
+  once, which a press on a menu row never did.
+- **On an interface's outward connector** the oscilloscope's bar offers Hold, Clear and Log
+  only: `WAIT*` and `INT*` need no `TEST*`, and would otherwise be driven from there, where
+  the Advanced menu refuses the Signal Gen.
+
+### The Signal Generator
+
+- **Six walks** on the Addr and Data rows, after Count: Walk1 (one HIGH line from the lowest
+  to the highest, then again), Sweep1 (up and back down, without a jump), Multi1 (one line,
+  then every second line, then 2, 3, ... lines together, each group slid along the bus: 37
+  steps on the data bus, 137 on the address bus), and Walk0, Sweep0, Multi0 with one LOW line
+  among HIGH ones. The address rules hold for every walk: a walk leaves out a value the
+  rules forbid - only Multi1's `3800`, the keyboard's first address, while `RAS*` is LOW and
+  the data bus driven - instead of jumping on as the counter does.
+- **Steps of 100, 250 and 500 ms** besides 1 to 60 s, so that a whole walk fits one
+  oscilloscope screen. A setting still starts at 1 s. The step rows can be set as soon as
+  `TEST*` is LOW, before their bus moves, and a new pattern or step counts from that moment.
+- **Walk all** asserts every line in turn at the Addr Step rate: A0-A15, D0-D7, then `RAS*`,
+  `CAS*`, `MUX`, `RD*`, `IN*`, `WAIT*` and `INT*` - 31 lines, about three seconds a lap at
+  100 ms. It is a row under `TEST*`. Starting it sets every other setting to Float, and while
+  it runs the rows it sets read "Walk".
+- A row shows the moving value (`Sweep1 0x0100`, Walk all's line) while its bus steps once a
+  second or slower, and the pattern's name at the shorter steps: a redraw of the menu on a
+  large panel takes as long as such a step, and the bus moved only between redraws.
+- Without `TEST*` the step rows read "needs TEST*" like every other row that drives the bus.
+
+### The oscilloscope
+
+- **A bar of soft keys** in place of the button hints: Hold (Run), Clear, Log, then a cell for
+  each of the generator's settings with its value - `TEST* HIGH`, `Walk all Off`,
+  `Addr Multi1`, `AStep 100ms`. It shows 6 cells on 480 pixels down to 1 on 128, the
+  highlighted one inverted, `<` and `>` where there are more; a greyed cell cannot be set now.
+- **Pop-ups**: every setting but `TEST*` and Walk all opens a framed list of its options above
+  the bar, the current one marked `>`. `UP/DN` walk it, `SEL` chooses, `M`, `LT` or `RT` leave
+  it unchanged. The plot stands still while it is open.
+- **Panels without a footer** - the OLEDs and the ST7735 - show the bar on demand, in the band
+  the library's notifications use, and hide it 5 s after the last key. The plot keeps its
+  layout: the ST7735 its overview page.
+
+### Log
+
+- `SigGen: address skipped to 7000` - a skip of the counter or a walk. The counter's line was
+  `SigGen: address count skipped to`.
+- `SigGen: walk all started, 31 lines` (28 on a Rev A), `SigGen: walk all, lap done` once a
+  lap, `SigGen: walk all stopped, all lines float`.
+- `SigGen: Addr Step = 100ms` and so on; a step's value is never "Off" any more.
+- `SigGen: Address = Walk1`, and the five other walks by their names.
+
+### The bench, the tests and the documents
+
+- **Six scenarios**: `siggen-walk` (Multi1 every 100 ms under the keyboard rule),
+  `siggen-walk-all` (from a read of the ROM, two laps, traced), `siggen-walk-all-reva` (an
+  unset Rev A), `scope-bar`, `scope-generator` (the generator from the bar, a walk read back
+  through Log, a write strobe confirmed) and `scope-outward`. `siggen-walk` found the menu
+  holding a 100 ms walk back to two steps a second.
+- **Host tests**: `test_bus_walk` (every walk and lap, the rules over whole laps, the mix of
+  two addresses, any move from one allowed address to another, Walk all's invariants and its
+  three stages from four starting states), `test_scope_bar` (the bar's layout on every panel),
+  and in `test_signal_rules`, `test_timing` and `test_held_lines` the settings as a list, the
+  hazards of any choice, the "Again?" of one option, and the Rev A mark.
+- The settings are one list (`SignalRules::GeneratorSetting`) that the menu and the bar
+  both show; the controller answers for it.
+- The user guide, the conventions (MENU closes a pop-up; the bar is the one footer that is
+  not hints), constraints sections 14 and 24, current-app, the bench document and
+  troubleshooting describe the result.
+
+### Footprint
+
+| Build | Flash | Static RAM |
+| --- | --- | --- |
+| PlatformIO | 216,716 | 3,533 |
+| Arduino IDE / arduino-cli | 217,696 | 3,642 |
+
+Bytes, with the ST7796 display. 1.4.0 was 211,022 and 3,528, and 211,950 and 3,641 on the
+Arduino path. The walk's step takes one byte of static RAM; on the PlatformIO image link-time
+optimisation keeps four more, two variables of the SD library it dropped before. The largest
+builds are 219,300 (SSD1306) of the 220,000 budget and 3,823 (SH1106) of its 3,830; every
+image's near flash data ends at least 19 KB below 64 KB. The every-option image is 227,300
+and 3,593.
+
+### How it was verified
+
+- Every commit in a worktree of its own: both PlatformIO images with `-Werror`, the nine
+  displays on the Arduino path without a warning in the harness's own files, every image
+  within its budget and with no switch table in RAM; the host tests; `scripts/check.sh`
+  (rules 6 and 15 compare local copies and fail where they are old). Library 2.2.1
+  (`7551221`) was exported from its development checkout for the builds.
+- 791 host tests, under clang, under GCC 15, and with the address and undefined-behaviour
+  sanitizers.
+- The simulated bench on the finished firmware: all 77 scenarios, the 54 short and the 23
+  long, with a Level II ROM image; no binding rule broken. The short set on each commit
+  that changed the generator, and the new scenarios on the commit that added them.
+- On the SSD1306 image, with the bar kept 15 s instead of 5 (the bench waits 6 s before
+  each press while a plot runs): the bar shown on demand, a pop-up on 128x64, and the bar
+  shown again after it hid. Not a scenario: the boot's pages wait on that panel.
+- **No machine has run it.**
 
 ## 1.4.0 - 3 December 2026 - Built with library 2.2.1; a Workbench bench
 
