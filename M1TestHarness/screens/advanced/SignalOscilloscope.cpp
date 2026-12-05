@@ -11,6 +11,7 @@
 #include "../../ControlLines.h"
 #include "../../CountOf.h"
 #include "../../LineList.h"
+#include "../../ScopeBar.h"
 #include "../../ScopeLayout.h"
 #include "../../ScreenFactory.h"
 #include "../../Texts.h"
@@ -39,6 +40,9 @@ const ControlLine SCOPE_CONTROL_LINES[] PROGMEM = {
     ControlLine::RAS,     ControlLine::CAS,     ControlLine::MUX, ControlLine::COUNT,  // unused bit
     ControlLine::SYS_RES, ControlLine::INT_ACK, ControlLine::INT, ControlLine::TEST,
     ControlLine::WAIT};
+
+// Room for the text of a cell, as long as the widest cell holds, and its end.
+constexpr uint8_t SCOPE_CELL_TEXT_SIZE = 20;
 
 // Room for the longest label, "RAS*", and its end.
 constexpr uint8_t SCOPE_LABEL_SIZE = 5;
@@ -87,10 +91,15 @@ SignalOscilloscope::SignalOscilloscope() : ContentScreen() {
   _lastUpdate = 0;
   _needsFullRedraw = true;
   _isRunning = true;
-  _footerStale = false;
   _titleStale = false;
   _currentPage = 0;
-  _setFooter();
+  _barSelected = CELL_RUN;
+  _barFirst = 0;
+  _barStale = false;
+  _barShown = false;
+  _barShownAt = 0;
+  // The bar is the footer: no button labels of the library's.
+  clearButtonItems();
   _setTitle();
 }
 
@@ -127,15 +136,170 @@ SignalOscilloscope::PlotArea SignalOscilloscope::_plotArea() const {
   return plot;
 }
 
-// The footer says what LEFT does now: stop a running plot, or run a stopped
-// one.
-void SignalOscilloscope::_setFooter() {
-  const __FlashStringHelper* buttons[] = {Hint::back(), _isRunning ? F("LT:Hold") : F("LT:Run"),
-                                          F("RT:Clear"), F("UP/DN:Pg"), F("SEL:Log")};
-  // Five hints of eight characters need 320 pixels. A narrower panel shows
-  // the first four; SELECT writes its snapshot there all the same.
-  const uint8_t shown = M1Shield.getScreenWidth() >= 320 ? countOf(buttons) : countOf(buttons) - 1;
-  setButtonItemsF(buttons, shown);
+// ---------------------------------------------------------------------------
+// The bar (ScopeBar.h)
+// ---------------------------------------------------------------------------
+
+bool SignalOscilloscope::_hasFooter() const {
+  return _getFooterHeight() > 0;
+}
+
+// The cells that can be highlighted, a bit each: all of them.
+uint32_t SignalOscilloscope::_barEnabled() const {
+  return ((uint32_t)1 << CELL_COUNT) - 1;
+}
+
+// Always where the panel has a footer; on demand where it has none.
+bool SignalOscilloscope::_barVisible() const {
+  return _hasFooter() || _barShown;
+}
+
+// The footer, or the band the library's notifications use at the bottom of
+// the content area on a panel without one.
+uint16_t SignalOscilloscope::_barTop() const {
+  return _hasFooter() ? _getFooterTop() : _getOverlayTop();
+}
+
+uint16_t SignalOscilloscope::_barHeight() const {
+  return _hasFooter() ? _getFooterHeight() : _getOverlayHeight();
+}
+
+// The plot draws down to here: to the end of its area, or to the bar's band
+// where that lies over it.
+uint16_t SignalOscilloscope::_plotBottom() const {
+  const PlotArea plot = _plotArea();
+  const uint16_t end = (uint16_t)(plot.y + plot.height);
+  if (!_hasFooter() && _barShown && _barTop() < end) {
+    return _barTop();
+  }
+  return end;
+}
+
+// The text of a cell: what SELECT does there. "Hold" stops a running plot,
+// "Run" starts a held one.
+void SignalOscilloscope::_cellText(uint8_t cell, char* out, uint8_t size) const {
+  const __FlashStringHelper* text = F("Log");
+  if (cell == CELL_RUN) {
+    text = _isRunning ? F("Hold") : F("Run");
+  } else if (cell == CELL_CLEAR) {
+    text = F("Clear");
+  }
+  strncpy_P(out, (PGM_P)text, size - 1);
+  out[size - 1] = '\0';
+}
+
+void SignalOscilloscope::_drawFooter() {
+  _drawBar();
+}
+
+// The bar drawn whole: the cells that fit, the highlighted one inverted, a
+// mark at an end beyond which there are more.
+void SignalOscilloscope::_drawBar() {
+  if (!isActive() || !_barVisible()) {
+    return;
+  }
+  Adafruit_GFX& gfx = M1Shield.getGFX();
+  const uint16_t top = _barTop();
+  const uint16_t height = _barHeight();
+  const uint16_t left = _getContentLeft();
+  const uint16_t width = _getContentWidth();
+  const uint8_t count = CELL_COUNT;
+  const uint8_t shown = ScopeBar::cellsShown(width, count);
+  _barFirst = ScopeBar::firstShown(_barFirst, _barSelected, shown, count);
+  const uint16_t cell = ScopeBar::cellWidth(width, shown);
+  const uint8_t chars = ScopeBar::cellChars(cell);
+  const uint16_t background = M1Shield.convertColor(Ink::BACKGROUND);
+  const uint16_t ink = Ink::device(Ink::TEXT);
+  const int16_t textY = (int16_t)(top + (height - ScopeBar::CHAR_HEIGHT) / 2);
+
+  gfx.startWrite();
+  gfx.fillRect(0, top, M1Shield.getScreenWidth(), height, background);
+  gfx.setTextSize(1);
+  gfx.setTextColor(ink);
+  if (ScopeBar::moreBefore(_barFirst)) {
+    gfx.setCursor(left, textY);
+    gfx.print('<');
+  }
+  if (ScopeBar::moreAfter(_barFirst, shown, count)) {
+    gfx.setCursor(left + width - ScopeBar::MARK_WIDTH, textY);
+    gfx.print('>');
+  }
+  char text[SCOPE_CELL_TEXT_SIZE];
+  for (uint8_t i = 0; i < shown; i++) {
+    const uint8_t index = (uint8_t)(_barFirst + i);
+    const uint16_t x = ScopeBar::cellX(left, width, shown, _barFirst, index);
+    _cellText(index, text, sizeof(text));
+    if (strlen(text) > chars) {
+      text[chars] = '\0';
+    }
+    if (index == _barSelected) {
+      gfx.fillRect(x, top + 1, cell - 2, height - 2, ink);
+      gfx.setTextColor(background);
+    } else {
+      gfx.setTextColor(ink);
+    }
+    gfx.setCursor(x + 2, textY);
+    gfx.print(text);
+  }
+  gfx.endWrite();
+  _barStale = false;
+}
+
+// LEFT or RIGHT: the next cell that way, if there is one. A notification
+// over the bar goes, so that the highlight can be seen.
+void SignalOscilloscope::_moveHighlight(bool forward) {
+  const uint8_t next = ScopeBar::step(_barEnabled(), CELL_COUNT, _barSelected, forward);
+  if (isNotificationActive()) {
+    dismissNotification();
+  }
+  if (next == _barSelected) {
+    return;
+  }
+  _barSelected = next;
+  _barStale = true;
+}
+
+// SELECT on a cell.
+void SignalOscilloscope::_activateCell(uint8_t cell) {
+  if (cell == CELL_RUN) {
+    _toggleRunning();
+  } else if (cell == CELL_CLEAR) {
+    _clearPlot();
+  } else {
+    _logSnapshot();
+  }
+}
+
+// Hold a running plot, run a held one.
+void SignalOscilloscope::_toggleRunning() {
+  _isRunning = !_isRunning;
+  _barStale = true;    // the cell says the opposite now
+  _titleStale = true;  // and the title says which it is
+  Globals.logger.infoF(_isRunning ? F("Scope: running") : F("Scope: held"));
+}
+
+// Reset: loop() clears the plot.
+void SignalOscilloscope::_clearPlot() {
+  _plotPosition = 0;
+  _needsFullRedraw = true;
+  Globals.logger.infoF(F("Scope: plot cleared"));
+}
+
+// The bar on a panel without a footer goes: the plot is drawn again whole,
+// over the band it took.
+void SignalOscilloscope::_hideBar() {
+  _barShown = false;
+  _needsFullRedraw = true;
+}
+
+// After a notification on a panel without a footer: the bar where it was, or
+// the plot drawn again.
+void SignalOscilloscope::_restoreOverlayContent(uint16_t top, uint16_t height) {
+  if (_barVisible()) {
+    _drawBar();
+    return;
+  }
+  ContentScreen::_restoreOverlayContent(top, height);
 }
 
 // The title says which page is shown and whether the plot runs: "Scope 2/6",
@@ -159,16 +323,21 @@ void SignalOscilloscope::loop() {
 
   bool drawn = false;
 
-  // A page change or a reset asked for a clean plot.
+  // The bar on a panel without a footer goes a while after the last key.
+  if (!_hasFooter() && _barShown && Timing::elapsed(millis(), _barShownAt, BAR_SHOWN_MS)) {
+    _hideBar();
+  }
+
+  // A page change or a reset asked for a clean plot; over the bar's band on a
+  // panel without a footer, which is then drawn again on top.
   if (_needsFullRedraw) {
     _drawContent();
+    _barStale = _barStale || _barShown;
     drawn = true;
   }
 
-  if (_footerStale) {
-    _setFooter();
-    _drawFooter();
-    _footerStale = false;
+  if (_barStale) {
+    _drawBar();
     drawn = true;
   }
 
@@ -215,39 +384,40 @@ Screen* SignalOscilloscope::actionTaken(ActionTaken action, int8_t offsetX, int8
     return makeScreen<AdvancedMenu>();
   }
   if (isJoystickRepeat(action, _joystickRepeat)) {
-    return nullptr;  // a joystick held to one side turns a page at a time
-  }
-
-  if (action & LEFT_ANY) {  // Start/Stop
-    _isRunning = !_isRunning;
-    _footerStale = true;  // LEFT does the opposite now
-    _titleStale = true;   // and the title says which it is
-    Globals.logger.infoF(_isRunning ? F("Scope: running") : F("Scope: held"));
-    return nullptr;
+    return nullptr;  // a joystick held to one side moves a page or a cell at a time
   }
 
   if (action & UP_ANY) {
     _changePage(-1);
     return nullptr;
   }
-
   if (action & DOWN_ANY) {
     _changePage(1);
     return nullptr;
   }
 
-  if (action & RIGHT_ANY) {  // Reset: loop() clears the plot
-    _plotPosition = 0;
-    _needsFullRedraw = true;
-    Globals.logger.infoF(F("Scope: plot cleared"));
+  const bool left = (action & LEFT_ANY) != 0;
+  const bool right = (action & RIGHT_ANY) != 0;
+  if (!left && !right && (action & BUTTON_SELECT) == 0) {
     return nullptr;
   }
 
-  if (action & BUTTON_SELECT) {
-    _logSnapshot();
-    return nullptr;
+  // Without a footer the first press only shows the bar, and every press
+  // keeps it a while longer.
+  if (!_hasFooter()) {
+    _barShownAt = millis();
+    if (!_barShown) {
+      _barShown = true;
+      _barStale = true;
+      return nullptr;
+    }
   }
 
+  if (left || right) {
+    _moveHighlight(right);
+    return nullptr;
+  }
+  _activateCell(_barSelected);
   return nullptr;
 }
 
@@ -294,12 +464,13 @@ void SignalOscilloscope::_drawContent() {
 void SignalOscilloscope::_clearPlotColumn(int x, bool clearGap) {
   Adafruit_GFX& gfx = M1Shield.getGFX();
   const PlotArea plot = _plotArea();
+  const int height = (int)_plotBottom() - plot.y;  // not into the bar's band
 
   // Clear only this single vertical column (creates the gap)
   if (clearGap) {
-    gfx.drawFastVLine(plot.x + x, plot.y, plot.height, M1Shield.convertColor(Ink::BACKGROUND));
+    gfx.drawFastVLine(plot.x + x, plot.y, height, M1Shield.convertColor(Ink::BACKGROUND));
   } else {
-    gfx.drawFastVLine(plot.x + x, plot.y, plot.height, Ink::device(Ink::RED));
+    gfx.drawFastVLine(plot.x + x, plot.y, height, Ink::device(Ink::RED));
   }
 }
 
@@ -314,11 +485,15 @@ void SignalOscilloscope::_drawSignalColumn(int x, uint64_t stateData) {
 
   const bool overview = _onOverview();
   const ScopeLayout::Rows rows = _rows();
+  const int bottom = (int)_plotBottom();  // not into the bar's band
 
   for (int i = 0; i < signalsOnPage; i++) {
     int actualSignalIndex = firstSignal + i;
     if (!overview && actualSignalIndex == SCOPE_PADDING) {
       continue;  // the bit that is not used: a gap in the overview, nothing here
+    }
+    if (plot.y + i * rows.pitch + rows.height > bottom) {
+      break;  // this trace and those below it lie under the bar
     }
     bool signalValue = _extractSignalFromState(stateData, actualSignalIndex);
 
