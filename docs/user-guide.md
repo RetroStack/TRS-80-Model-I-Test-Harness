@@ -4,7 +4,7 @@ What each screen of the Test Harness does, what it does to the Model I, and how 
 what it says. For installing the firmware see the [README](../README.md); when something
 does not work, [troubleshooting.md](troubleshooting.md).
 
-This describes firmware 1.4.0.
+This describes firmware 1.5.0.
 
 ## Contents
 

@@ -3,6 +3,10 @@
 Newest entry first. Versions follow `major.minor.revision`: revision for additions and
 non-breaking changes, minor for breaking changes, major for rewrites.
 
+## 1.5.0 - 4 December 2026 - Walking bits, Walk all, and the Signal Generator in the oscilloscope
+
+In progress.
+
 ## 1.4.0 - 3 December 2026 - Built with library 2.2.1; a Workbench bench
 
 The firmware is built against the TRS-80 Model I Arduino library 2.2.1 (commit `7551221`)
