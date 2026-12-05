@@ -5,6 +5,7 @@
 
 #include "../../Buttons.h"
 #include "../../ScopeLayout.h"
+#include "../../SignalRules.h"
 #include "../../Timing.h"
 
 // A rolling plot of every line the harness can read: the address and data
@@ -15,10 +16,15 @@
 // Signal Generator, puts there. Along the bottom is a bar of soft keys, as on
 // an oscilloscope (ScopeBar.h): LEFT and RIGHT walk along it, SELECT acts on
 // the highlighted cell - Hold or Run the plot, Clear it, Log the bus as it
-// reads now. UP and DOWN turn the pages, MENU leads back. On a panel without
-// a footer (128 pixels or less) the bar is shown on demand: the first press
-// of LEFT, RIGHT or SELECT shows it over the bottom of the plot, and it goes
-// BAR_SHOWN_MS after the last.
+// reads now - and then the Signal Generator's settings, each as its name and
+// value: TEST* and Walk all change at a press, the others open a pop-up list
+// of their options, walked with UP and DOWN, chosen with SELECT and left
+// with MENU, LEFT or RIGHT. A hazardous choice takes a second press, as in
+// the Signal Gen menu. UP and DOWN turn the pages, MENU leads back. On a
+// panel without a footer (128 pixels or less) the bar is shown on demand:
+// the first press of LEFT, RIGHT or SELECT shows it over the bottom of the
+// plot, and it goes BAR_SHOWN_MS after the last. On an interface's outward
+// connector the generator is not offered.
 //
 // Drawing happens in loop() and nowhere else: a button sets a flag. Each pass
 // that drew something ends with one M1Shield.display(), without which a
@@ -40,8 +46,15 @@ class SignalOscilloscope : public ContentScreen {
   static const int UPDATE_INTERVAL = 20;  // ms between updates - faster for responsiveness
   static const uint16_t BAR_SHOWN_MS = 5000;
 
-  // The cells of the bar, in its order.
-  enum Cell : uint8_t { CELL_RUN, CELL_CLEAR, CELL_LOG, CELL_COUNT };
+  // The cells of the bar, in its order: the plot's three, then a cell for
+  // each of the generator's settings, in SignalRules::GeneratorSetting order.
+  enum Cell : uint8_t {
+    CELL_RUN,
+    CELL_CLEAR,
+    CELL_LOG,
+    FIRST_SETTING_CELL,
+    CELL_COUNT = FIRST_SETTING_CELL + SignalRules::GENERATOR_SETTING_COUNT
+  };
 
   // Where the traces are drawn, in display pixels.
   struct PlotArea {
@@ -83,6 +96,24 @@ class SignalOscilloscope : public ContentScreen {
   bool _barStale;
   bool _barShown;
   unsigned long _barShownAt;
+
+  // The pop-up of the highlighted cell: open, its highlighted option, the
+  // first one shown, and whether it has to be drawn again. A hazardous
+  // choice, from a pop-up or a cell, waits for its second press.
+  bool _popUpOpen;
+  uint8_t _popUpSelected;
+  uint8_t _popUpFirst;
+  bool _popUpStale;
+  PendingChoice _pending;
+
+  bool _generatorOffered() const;
+  uint8_t _barCount() const;
+  static SignalRules::GeneratorSetting _settingOf(uint8_t cell);
+  bool _choose(uint8_t cell, uint8_t option);
+  void _openPopUp();
+  void _closePopUp();
+  void _movePopUp(bool forward);
+  void _drawPopUp();
 
   bool _hasFooter() const;
   bool _barVisible() const;

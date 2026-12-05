@@ -108,12 +108,7 @@ bool SignalGeneratorMenu::_confirmPress(GeneratorSetting setting, uint8_t option
 
   _pending.arm(row, option, millis());
   refreshMenu();
-
-  const bool isWrite = hazard == SignalHazard::WRITE_STROBE;
-  Globals.logger.warnF(isWrite ? F("SigGen: write strobe, press again to assert")
-                               : F("SigGen: data bus conflict, press again to drive"));
-  notifyIfShown(*this, isWrite ? F("Again: write strobe") : F("Again: bus conflict"),
-                ConfirmWindow::WINDOW_MS);
+  notifyIfShown(*this, AdvancedSignalController::askAgain(hazard), ConfirmWindow::WINDOW_MS);
   return false;
 }
 

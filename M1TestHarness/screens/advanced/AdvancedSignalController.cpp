@@ -315,6 +315,13 @@ SignalRules::SignalHazard AdvancedSignalController::hazardOf(GeneratorSetting se
                                    lineDrive(GeneratorLine::RD), lineDrive(GeneratorLine::IN));
 }
 
+const __FlashStringHelper* AdvancedSignalController::askAgain(SignalRules::SignalHazard hazard) {
+  const bool isWrite = hazard == SignalRules::SignalHazard::WRITE_STROBE;
+  Globals.logger.warnF(isWrite ? F("SigGen: write strobe, press again to assert")
+                               : F("SigGen: data bus conflict, press again to drive"));
+  return isWrite ? F("Again: write strobe") : F("Again: bus conflict");
+}
+
 const __FlashStringHelper* AdvancedSignalController::choose(GeneratorSetting setting, uint8_t to) {
   if (to >= SignalRules::optionCount(setting) || !available(setting)) {
     return nullptr;  // not an option of this setting, or not one to change now

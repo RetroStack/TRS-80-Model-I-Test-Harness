@@ -1,0 +1,35 @@
+name    The oscilloscope on an interface's outward connector: its bar offers Hold, Clear and Log, and not the generator
+
+# On the outward connector of an Expansion Interface the bus must not be
+# taken (Target.h): the Advanced menu refuses the Signal Gen. The
+# oscilloscope only reads and opens there - but WAIT* and INT* need no TEST*,
+# so a bar with the generator's cells would drive them from here. It ends at
+# Log: RIGHT from Log stays on Log, and SELECT logs the bus.
+
+target  ei-outward
+z80     running
+expect  "Target: RESULT proposed=EI outward" 30000
+run     7000
+press   SELECT
+expect  "Config: target not set -> EI outward" 5000
+wait    "opening screen 'Main Menu'" 5000
+select  "Advanced"
+wait    "opening screen 'Advanced'" 5000
+select  "Oscilloscope"
+wait    "opening screen 'Scope 1/" 5000
+press   LEFT
+press   SELECT
+expect  "Scope: held" 5000
+press   RIGHT 4
+press   SELECT
+expect  "Scope: snapshot addr=" 5000
+press   MENU
+wait    "opening screen 'Advanced'" 10000
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+
+refuse  "SigGen: TEST*"
+refuse  "SigGen: WAIT*"
+refuse  "Bus: not taken (signal generator)"
+rules   clean
+fights  none

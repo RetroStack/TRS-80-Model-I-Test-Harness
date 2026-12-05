@@ -98,6 +98,10 @@ SignalOscilloscope::SignalOscilloscope() : ContentScreen() {
   _barStale = false;
   _barShown = false;
   _barShownAt = 0;
+  _popUpOpen = false;
+  _popUpSelected = 0;
+  _popUpFirst = 0;
+  _popUpStale = false;
   // The bar is the footer: no button labels of the library's.
   clearButtonItems();
   _setTitle();
@@ -144,9 +148,32 @@ bool SignalOscilloscope::_hasFooter() const {
   return _getFooterHeight() > 0;
 }
 
-// The cells that can be highlighted, a bit each: all of them.
+// The generator's cells, except on an interface's outward connector, where
+// the bus must not be taken (BusScope.h): WAIT* and INT* need no TEST*, and
+// would otherwise be driven from here where the Signal Gen menu is refused.
+bool SignalOscilloscope::_generatorOffered() const {
+  return Globals.getTarget() != Target::Kind::PASS_THROUGH;
+}
+
+uint8_t SignalOscilloscope::_barCount() const {
+  return _generatorOffered() ? (uint8_t)CELL_COUNT : (uint8_t)FIRST_SETTING_CELL;
+}
+
+// For a cell from FIRST_SETTING_CELL on.
+SignalRules::GeneratorSetting SignalOscilloscope::_settingOf(uint8_t cell) {
+  return (SignalRules::GeneratorSetting)(cell - FIRST_SETTING_CELL);
+}
+
+// The cells that can be highlighted, a bit each: the plot's own always, a
+// setting's where it can be changed now.
 uint32_t SignalOscilloscope::_barEnabled() const {
-  return ((uint32_t)1 << CELL_COUNT) - 1;
+  uint32_t enabled = ((uint32_t)1 << FIRST_SETTING_CELL) - 1;
+  for (uint8_t cell = FIRST_SETTING_CELL; cell < _barCount(); cell++) {
+    if (AdvancedSignals.available(_settingOf(cell))) {
+      enabled |= (uint32_t)1 << cell;
+    }
+  }
+  return enabled;
 }
 
 // Always where the panel has a footer; on demand where it has none.
@@ -175,9 +202,23 @@ uint16_t SignalOscilloscope::_plotBottom() const {
   return end;
 }
 
-// The text of a cell: what SELECT does there. "Hold" stops a running plot,
-// "Run" starts a held one.
+// The text of a cell: what SELECT does there - "Hold" stops a running plot,
+// "Run" starts a held one - or a setting's name and value, "Addr Multi1".
+// The two steps go by short names, so that "AStep 100ms" fits a cell.
 void SignalOscilloscope::_cellText(uint8_t cell, char* out, uint8_t size) const {
+  if (cell >= FIRST_SETTING_CELL) {
+    const SignalRules::GeneratorSetting setting = _settingOf(cell);
+    const __FlashStringHelper* name = AdvancedSignalController::settingName(setting);
+    if (setting == SignalRules::GeneratorSetting::ADDRESS_STEP) {
+      name = F("AStep");
+    } else if (setting == SignalRules::GeneratorSetting::DATA_STEP) {
+      name = F("DStep");
+    }
+    const bool asks = !_popUpOpen && _pending.waitsOn(cell);
+    snprintf_P(out, size, PSTR("%S %S"), name,
+               asks ? F("Again?") : AdvancedSignals.valueName(setting));
+    return;
+  }
   const __FlashStringHelper* text = F("Log");
   if (cell == CELL_RUN) {
     text = _isRunning ? F("Hold") : F("Run");
@@ -203,8 +244,10 @@ void SignalOscilloscope::_drawBar() {
   const uint16_t height = _barHeight();
   const uint16_t left = _getContentLeft();
   const uint16_t width = _getContentWidth();
-  const uint8_t count = CELL_COUNT;
+  const uint8_t count = _barCount();
   const uint8_t shown = ScopeBar::cellsShown(width, count);
+  const uint32_t enabled = _barEnabled();
+  const uint16_t dim = Ink::device(0x8410);  // a greyed cell, as a greyed menu row
   _barFirst = ScopeBar::firstShown(_barFirst, _barSelected, shown, count);
   const uint16_t cell = ScopeBar::cellWidth(width, shown);
   const uint8_t chars = ScopeBar::cellChars(cell);
@@ -236,7 +279,7 @@ void SignalOscilloscope::_drawBar() {
       gfx.fillRect(x, top + 1, cell - 2, height - 2, ink);
       gfx.setTextColor(background);
     } else {
-      gfx.setTextColor(ink);
+      gfx.setTextColor(ScopeBar::isEnabled(enabled, index) ? ink : dim);
     }
     gfx.setCursor(x + 2, textY);
     gfx.print(text);
@@ -248,7 +291,7 @@ void SignalOscilloscope::_drawBar() {
 // LEFT or RIGHT: the next cell that way, if there is one. A notification
 // over the bar goes, so that the highlight can be seen.
 void SignalOscilloscope::_moveHighlight(bool forward) {
-  const uint8_t next = ScopeBar::step(_barEnabled(), CELL_COUNT, _barSelected, forward);
+  const uint8_t next = ScopeBar::step(_barEnabled(), _barCount(), _barSelected, forward);
   if (isNotificationActive()) {
     dismissNotification();
   }
@@ -259,15 +302,139 @@ void SignalOscilloscope::_moveHighlight(bool forward) {
   _barStale = true;
 }
 
-// SELECT on a cell.
+// SELECT on a cell: the plot's own act; TEST* and Walk all take their other
+// option; every other setting opens its pop-up.
 void SignalOscilloscope::_activateCell(uint8_t cell) {
   if (cell == CELL_RUN) {
     _toggleRunning();
   } else if (cell == CELL_CLEAR) {
     _clearPlot();
-  } else {
+  } else if (cell == CELL_LOG) {
     _logSnapshot();
+  } else {
+    const SignalRules::GeneratorSetting setting = _settingOf(cell);
+    if (SignalRules::optionCount(setting) == 2) {
+      _choose(cell, SignalRules::nextOption(setting, AdvancedSignals.option(setting)));
+    } else {
+      _openPopUp();
+    }
   }
+}
+
+// A choice of the generator's, from a cell or a pop-up. One that would drive
+// against the Model I, or assert a write strobe, takes a second press of the
+// same option within ConfirmWindow::WINDOW_MS, as in the Signal Gen menu;
+// the option then reads "Again?". Returns true when the choice was made.
+bool SignalOscilloscope::_choose(uint8_t cell, uint8_t option) {
+  using SignalRules::SignalHazard;
+  const SignalRules::GeneratorSetting setting = _settingOf(cell);
+  const SignalHazard hazard = AdvancedSignals.hazardOf(setting, option);
+  if (hazard != SignalHazard::NONE && _pending.waitsOn(cell, option) && !pressIsDeliberate()) {
+    return false;  // the stick that asked, still held: it does not answer
+  }
+  const bool answered = _pending.answers(cell, option, millis());
+  _pending.close();
+  if (hazard != SignalHazard::NONE && !answered) {
+    _pending.arm(cell, option, millis());
+    _barStale = true;
+    _popUpStale = _popUpOpen;
+    notifyIfShown(*this, AdvancedSignalController::askAgain(hazard), ConfirmWindow::WINDOW_MS);
+    return false;
+  }
+  const __FlashStringHelper* notice = AdvancedSignals.choose(setting, option);
+  // TEST* let go greys most cells out: the highlight goes to one that is not.
+  _barSelected = ScopeBar::settle(_barEnabled(), _barCount(), _barSelected);
+  _barStale = true;
+  if (notice != nullptr) {
+    notifyIfShown(*this, notice);
+  }
+  return true;
+}
+
+// The pop-up of the highlighted cell, on the option its setting is at. The
+// plot stands still while it is open.
+void SignalOscilloscope::_openPopUp() {
+  _popUpOpen = true;
+  _popUpSelected = AdvancedSignals.option(_settingOf(_barSelected));
+  _popUpFirst = 0;
+  _popUpStale = true;
+  if (isNotificationActive()) {
+    dismissNotification();
+  }
+}
+
+// The pop-up closed: the plot is drawn again whole, over where it was.
+void SignalOscilloscope::_closePopUp() {
+  _popUpOpen = false;
+  _pending.close();
+  _barStale = true;
+  _needsFullRedraw = true;
+}
+
+// UP (backward) or DOWN (forward) in the pop-up, stopping at its ends.
+void SignalOscilloscope::_movePopUp(bool forward) {
+  const uint8_t count = SignalRules::optionCount(_settingOf(_barSelected));
+  if (forward ? _popUpSelected + 1 < count : _popUpSelected > 0) {
+    _popUpSelected = forward ? (uint8_t)(_popUpSelected + 1) : (uint8_t)(_popUpSelected - 1);
+    _popUpStale = true;
+  }
+}
+
+// The pop-up drawn whole: a framed list above the bar, under the highlighted
+// cell (ScopeBar::popUp), the option the setting is at marked ">", the
+// highlighted one inverted, "^" and "v" at the frame where the list goes on.
+void SignalOscilloscope::_drawPopUp() {
+  _popUpStale = false;
+  if (!isActive() || !_popUpOpen) {
+    return;
+  }
+  const SignalRules::GeneratorSetting setting = _settingOf(_barSelected);
+  const uint8_t count = SignalRules::optionCount(setting);
+  const uint8_t current = AdvancedSignals.option(setting);
+  const uint16_t left = _getContentLeft();
+  const uint16_t width = _getContentWidth();
+  const uint8_t shown = ScopeBar::cellsShown(width, _barCount());
+  const uint16_t anchor = ScopeBar::cellX(left, width, shown, _barFirst, _barSelected);
+  // Six characters: the longest option, "0x5555" or "Sweep1", and "Again?".
+  const ScopeBar::Box box =
+      ScopeBar::popUp(left, _getContentTop(), width, _barTop(), anchor, count, 6);
+  _popUpFirst = ScopeBar::firstShown(_popUpFirst, _popUpSelected, box.rows, count);
+
+  Adafruit_GFX& gfx = M1Shield.getGFX();
+  const uint16_t background = M1Shield.convertColor(Ink::BACKGROUND);
+  const uint16_t ink = Ink::device(Ink::TEXT);
+  gfx.startWrite();
+  gfx.fillRect(box.x, box.y, box.width, box.height, background);
+  gfx.drawRect(box.x, box.y, box.width, box.height, ink);
+  gfx.setTextSize(1);
+  for (uint8_t row = 0; row < box.rows; row++) {
+    const uint8_t option = (uint8_t)(_popUpFirst + row);
+    const uint16_t y = ScopeBar::rowY(box, row);
+    if (option == _popUpSelected) {
+      gfx.fillRect(box.x + ScopeBar::FRAME, y, box.width - 2 * ScopeBar::FRAME,
+                   ScopeBar::ROW_HEIGHT, ink);
+      gfx.setTextColor(background);
+    } else {
+      gfx.setTextColor(ink);
+    }
+    gfx.setCursor(box.x + ScopeBar::FRAME + ScopeBar::PADDING, y + 1);
+    gfx.print(option == current ? '>' : ' ');
+    gfx.print(' ');
+    gfx.print(_pending.waitsOn(_barSelected, option)
+                  ? F("Again?")
+                  : AdvancedSignalController::optionName(setting, option));
+  }
+  gfx.setTextColor(ink);
+  const uint16_t markX = (uint16_t)(box.x + box.width - ScopeBar::FRAME - ScopeBar::CHAR_WIDTH);
+  if (_popUpFirst > 0) {
+    gfx.setCursor(markX, ScopeBar::rowY(box, 0) + 1);
+    gfx.print('^');
+  }
+  if (_popUpFirst + box.rows < count) {
+    gfx.setCursor(markX, ScopeBar::rowY(box, (uint8_t)(box.rows - 1)) + 1);
+    gfx.print('v');
+  }
+  gfx.endWrite();
 }
 
 // Hold a running plot, run a held one.
@@ -323,8 +490,16 @@ void SignalOscilloscope::loop() {
 
   bool drawn = false;
 
-  // The bar on a panel without a footer goes a while after the last key.
-  if (!_hasFooter() && _barShown && Timing::elapsed(millis(), _barShownAt, BAR_SHOWN_MS)) {
+  // An unanswered "Again?" lapses, and its cell or option shows its name.
+  if (_pending.lapsed(millis())) {
+    _barStale = true;
+    _popUpStale = _popUpOpen;
+  }
+
+  // The bar on a panel without a footer goes a while after the last key -
+  // not while a pop-up is open.
+  if (!_hasFooter() && _barShown && !_popUpOpen &&
+      Timing::elapsed(millis(), _barShownAt, BAR_SHOWN_MS)) {
     _hideBar();
   }
 
@@ -333,11 +508,17 @@ void SignalOscilloscope::loop() {
   if (_needsFullRedraw) {
     _drawContent();
     _barStale = _barStale || _barShown;
+    _popUpStale = _popUpOpen;
     drawn = true;
   }
 
   if (_barStale) {
     _drawBar();
+    drawn = true;
+  }
+
+  if (_popUpStale) {
+    _drawPopUp();
     drawn = true;
   }
 
@@ -351,7 +532,7 @@ void SignalOscilloscope::loop() {
 
   // Update signal states at regular intervals
   const unsigned long currentTime = millis();
-  if (_isRunning && currentTime - _lastUpdate > UPDATE_INTERVAL) {
+  if (_isRunning && !_popUpOpen && currentTime - _lastUpdate > UPDATE_INTERVAL) {
     _lastUpdate = currentTime;
 
     const int plotWidth = _plotArea().width;
@@ -380,6 +561,37 @@ void SignalOscilloscope::loop() {
 }
 
 Screen* SignalOscilloscope::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
+  if (!_hasFooter()) {
+    _barShownAt = millis();  // every press keeps the bar a while longer
+  }
+
+  // In a pop-up: UP and DOWN walk it, SELECT chooses, MENU leaves it, LEFT
+  // and RIGHT leave it and move on along the bar.
+  if (_popUpOpen) {
+    if (action & BUTTON_MENU) {
+      _closePopUp();
+      return nullptr;
+    }
+    if (isJoystickRepeat(action, _joystickRepeat)) {
+      return nullptr;
+    }
+    if (action & (UP_ANY | DOWN_ANY)) {
+      _movePopUp((action & DOWN_ANY) != 0);
+      return nullptr;
+    }
+    if (action & BUTTON_SELECT) {
+      if (_choose(_barSelected, _popUpSelected)) {
+        _closePopUp();
+      }
+      return nullptr;
+    }
+    if (action & (LEFT_ANY | RIGHT_ANY)) {
+      _closePopUp();
+      _moveHighlight((action & RIGHT_ANY) != 0);
+    }
+    return nullptr;
+  }
+
   if (action & BUTTON_MENU) {
     return makeScreen<AdvancedMenu>();
   }
@@ -402,15 +614,11 @@ Screen* SignalOscilloscope::actionTaken(ActionTaken action, int8_t offsetX, int8
     return nullptr;
   }
 
-  // Without a footer the first press only shows the bar, and every press
-  // keeps it a while longer.
-  if (!_hasFooter()) {
-    _barShownAt = millis();
-    if (!_barShown) {
-      _barShown = true;
-      _barStale = true;
-      return nullptr;
-    }
+  // Without a footer the first press only shows the bar.
+  if (!_hasFooter() && !_barShown) {
+    _barShown = true;
+    _barStale = true;
+    return nullptr;
   }
 
   if (left || right) {

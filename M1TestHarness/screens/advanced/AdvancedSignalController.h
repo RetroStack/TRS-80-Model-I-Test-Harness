@@ -52,6 +52,10 @@ class AdvancedSignalController {
   // What choosing that option would start, so the screen can ask first.
   SignalRules::SignalHazard hazardOf(SignalRules::GeneratorSetting setting, uint8_t option) const;
 
+  // A screen asks for a second press before a hazardous choice: this logs
+  // that it asks, and returns what the screen shows, "Again: write strobe".
+  static const __FlashStringHelper* askAgain(SignalRules::SignalHazard hazard);
+
   // Moves a setting to an option and brings the pins in line with it. Returns
   // what the screen should say about it - the bus refused, the DRAM not
   // refreshed - or nullptr.

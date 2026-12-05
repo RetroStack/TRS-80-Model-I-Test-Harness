@@ -1,0 +1,68 @@
+name    The Signal Generator from the oscilloscope's bar: TEST*, a walk read back, a write strobe confirmed, Walk all
+
+# The oscilloscope's bar has a cell for each of the generator's settings
+# after Hold, Clear and Log: TEST* and Walk all change at a press, the others
+# open a pop-up of their options, walked with UP and DOWN. The bus is read
+# back through the plot's Log cell: Walk1 every 5 s shows 0001, then 0002.
+# A write strobe takes a second press here as in the Signal Gen menu.
+#
+# Cells: 0 Hold, 1 Clear, 2 Log, 3 TEST*, 4 Walk all, 5 Addr, 6 AStep,
+# 7 Data, 8 DStep, 9 RAS*, 10 CAS*, 11 MUX, 12 RD*, 13 WR*, 14 IN*, 15 OUT*,
+# 16 WAIT*, 17 INT*. A running plot never lets the display rest, which the
+# bench's press waits for: the plot is held first.
+
+target  model-i+ei revg
+wait    "opening screen 'Main Menu'" 90000
+select  "Advanced"
+wait    "opening screen 'Advanced'" 5000
+select  "Oscilloscope"
+wait    "opening screen 'Scope 1/" 5000
+press   LEFT
+press   SELECT
+expect  "Scope: held" 5000
+press   RIGHT 3
+press   SELECT
+expect  "SigGen: TEST* = LOW, bus taken" 5000
+# AStep 5 s, from 1 s: one down in its pop-up.
+press   RIGHT 3
+press   SELECT
+press   DOWN
+press   SELECT
+expect  "SigGen: Addr Step = 5s" 5000
+# Addr Walk1, from Float: six down.
+press   LEFT
+press   SELECT
+press   DOWN 6
+press   SELECT
+expect  "SigGen: Address = Walk1" 5000
+# Read back on Log: A0, and A1 a step later.
+press   LEFT 3
+press   SELECT
+expect  "Scope: snapshot addr=0001" 5000
+run     5000
+press   SELECT
+expect  "Scope: snapshot addr=0002" 5000
+# WR* LOW: the first SELECT asks, the second asserts.
+press   RIGHT 11
+press   SELECT
+press   DOWN
+press   SELECT
+expect  "SigGen: write strobe, press again to assert" 5000
+press   SELECT
+expect  "SigGen: WR* = LOW" 5000
+# Walk all on and off from its cell.
+press   LEFT 9
+press   SELECT
+expect  "SigGen: walk all started, 31 lines" 5000
+press   SELECT
+expect  "SigGen: walk all stopped, all lines float" 5000
+press   MENU
+wait    "opening screen 'Advanced'" 10000
+press   MENU
+expect  "SigGen: stopped, all lines released to the library" 5000
+wait    "opening screen 'Main Menu'" 5000
+
+refuse  "[ERR"
+rules   clean
+fights  none but INT* 100us
+refresh below 2000
