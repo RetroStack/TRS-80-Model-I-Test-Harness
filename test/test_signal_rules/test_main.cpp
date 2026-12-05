@@ -227,12 +227,15 @@ void test_shared_lines_are_never_driven_high() {
   TEST_ASSERT_TRUE(PinSetting::INPUT_PLAIN == SignalRules::pinSettingOf(FLOATING, false));
 }
 
-void test_a_bus_cycles_through_six_patterns_and_back_to_floating() {
-  const BusPattern order[] = {BusPattern::FLOATING, BusPattern::X00, BusPattern::X55,
-                              BusPattern::XAA,      BusPattern::XFF, BusPattern::COUNT_UP};
-  for (uint8_t i = 0; i < 6; i++) {
+void test_a_bus_cycles_through_its_patterns_and_back_to_floating() {
+  const BusPattern order[] = {
+      BusPattern::FLOATING,  BusPattern::X00,       BusPattern::X55,        BusPattern::XAA,
+      BusPattern::XFF,       BusPattern::COUNT_UP,  BusPattern::WALK_ONE,   BusPattern::SWEEP_ONE,
+      BusPattern::MULTI_ONE, BusPattern::WALK_ZERO, BusPattern::SWEEP_ZERO, BusPattern::MULTI_ZERO};
+  TEST_ASSERT_EQUAL_UINT8(12, SignalRules::BUS_PATTERN_COUNT);
+  for (uint8_t i = 0; i < 12; i++) {
     TEST_ASSERT_EQUAL_UINT8(i, (uint8_t)order[i]);
-    TEST_ASSERT_TRUE(order[(i + 1) % 6] == SignalRules::nextBusPattern(order[i]));
+    TEST_ASSERT_TRUE(order[(i + 1) % 12] == SignalRules::nextBusPattern(order[i]));
   }
 }
 
@@ -464,7 +467,7 @@ int main(int, char**) {
   RUN_TEST(test_data_hazard_only_when_leaving_floating_under_a_read_strobe);
   RUN_TEST(test_a_line_cycles_floating_low_high);
   RUN_TEST(test_shared_lines_are_never_driven_high);
-  RUN_TEST(test_a_bus_cycles_through_six_patterns_and_back_to_floating);
+  RUN_TEST(test_a_bus_cycles_through_its_patterns_and_back_to_floating);
   RUN_TEST(test_the_four_fixed_patterns);
   RUN_TEST(test_count_periods);
   RUN_TEST(test_the_settings_are_listed_in_menu_order);

@@ -10,7 +10,6 @@
 #include "./AdvancedMenu.h"
 #include "./AdvancedSignalController.h"
 
-using SignalRules::BusPattern;
 using SignalRules::GeneratorSetting;
 using SignalRules::SignalHazard;
 
@@ -45,17 +44,13 @@ void SignalGeneratorMenu::loop() {
     refreshMenu();
   }
 
-  // A counting bus shows where it is: the menu is redrawn when its value has
-  // changed, at most every LIVE_VALUE_MS. A step can be as short as 100 ms,
-  // and a redraw on a large panel takes about as long; the oscilloscope
-  // shows every step.
+  // A moving bus shows where it is (_showsLive()): the menu is redrawn when
+  // its value has changed, at most every LIVE_VALUE_MS.
   const uint32_t now = millis();
-  const bool addressCounts = AdvancedSignals.addressPattern() == BusPattern::COUNT_UP;
-  const bool dataCounts = AdvancedSignals.dataPattern() == BusPattern::COUNT_UP;
   const uint16_t address = AdvancedSignals.currentAddressValue();
   const uint8_t data = AdvancedSignals.currentDataValue();
-  const bool changed =
-      (addressCounts && address != _shownAddress) || (dataCounts && data != _shownData);
+  const bool changed = (_showsLive(GeneratorSetting::ADDRESS) && address != _shownAddress) ||
+                       (_showsLive(GeneratorSetting::DATA) && data != _shownData);
   if (changed && !Timing::elapsed(now, _shownAt, LIVE_VALUE_MS)) {
     return;  // shown at the next redraw
   }
@@ -65,6 +60,23 @@ void SignalGeneratorMenu::loop() {
   }
   _shownAddress = address;
   _shownData = data;
+}
+
+// A moving bus shows its value on its row while it steps once a second or
+// slower. The shorter steps are for the oscilloscope, which shows every one:
+// a redraw of the menu takes about as long as such a step on a large panel,
+// and the bus would step only between redraws. The row says the pattern.
+bool SignalGeneratorMenu::_showsLive(GeneratorSetting setting) {
+  if (setting == GeneratorSetting::ADDRESS) {
+    return SignalRules::isMovingPattern(AdvancedSignals.addressPattern()) &&
+           SignalRules::countPeriodMs(AdvancedSignals.option(GeneratorSetting::ADDRESS_STEP)) >=
+               1000;
+  }
+  if (setting == GeneratorSetting::DATA) {
+    return SignalRules::isMovingPattern(AdvancedSignals.dataPattern()) &&
+           SignalRules::countPeriodMs(AdvancedSignals.option(GeneratorSetting::DATA_STEP)) >= 1000;
+  }
+  return false;
 }
 
 // Asserting a write strobe, or driving the data bus against the Model I, takes
@@ -133,33 +145,30 @@ const __FlashStringHelper* SignalGeneratorMenu::_getMenuItemConfigValueF(uint8_t
     return F("needs TEST*");
   }
 
-  // A counting bus shows its live value: see _getMenuItemConfigValue().
-  if ((setting == GeneratorSetting::ADDRESS &&
-       AdvancedSignals.addressPattern() == BusPattern::COUNT_UP) ||
-      (setting == GeneratorSetting::DATA &&
-       AdvancedSignals.dataPattern() == BusPattern::COUNT_UP)) {
+  // A moving bus shows its live value: see _getMenuItemConfigValue().
+  if (_showsLive(setting)) {
     return nullptr;
   }
   return AdvancedSignals.valueName(setting);
 }
 
-// The rows whose value is not a fixed text: a counting bus shows its counter,
-// "Count 0x1234". The menu asks here when _getMenuItemConfigValueF() has
-// nothing for a row, and draws the text before it asks for the next row.
+// The rows whose value is not a fixed text: a moving bus shows its pattern
+// and where it is, "Count 0x1234", "Sweep1 0x0100", "Walk0 0xFE". The menu
+// asks here when _getMenuItemConfigValueF() has nothing for a row, and draws
+// the text before it asks for the next row.
 const char* SignalGeneratorMenu::_getMenuItemConfigValue(uint8_t index) {
-  if (index == (uint8_t)GeneratorSetting::ADDRESS &&
-      AdvancedSignals.addressPattern() == BusPattern::COUNT_UP) {
-    snprintf_P(_valueText, sizeof(_valueText), PSTR("Count 0x%04X"),
-               AdvancedSignals.currentAddressValue());
+  const GeneratorSetting setting = (GeneratorSetting)index;
+  if (!_showsLive(setting)) {
+    return nullptr;
+  }
+  if (setting == GeneratorSetting::ADDRESS) {
+    snprintf_P(_valueText, sizeof(_valueText), PSTR("%S 0x%04X"),
+               AdvancedSignals.valueName(setting), AdvancedSignals.currentAddressValue());
     return _valueText;
   }
-  if (index == (uint8_t)GeneratorSetting::DATA &&
-      AdvancedSignals.dataPattern() == BusPattern::COUNT_UP) {
-    snprintf_P(_valueText, sizeof(_valueText), PSTR("Count 0x%02X"),
-               AdvancedSignals.currentDataValue());
-    return _valueText;
-  }
-  return nullptr;
+  snprintf_P(_valueText, sizeof(_valueText), PSTR("%S 0x%02X"), AdvancedSignals.valueName(setting),
+             AdvancedSignals.currentDataValue());
+  return _valueText;
 }
 
 bool SignalGeneratorMenu::_isMenuItemEnabled(uint8_t index) const {

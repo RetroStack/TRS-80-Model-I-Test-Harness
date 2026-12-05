@@ -4,6 +4,7 @@
 #include <Model1LowLevel.h>
 
 #include "../../BusScope.h"
+#include "../../BusWalk.h"
 #include "../../ControlLines.h"
 #include "../../CountOf.h"
 #include "../../StatusLed.h"
@@ -59,9 +60,15 @@ void siggenApplyLine(ControlLine line, LineDrive drive) {
   }
 }
 
+// The walks by BusPattern, from WALK_ONE on (BusWalk.h).
+const char WALK_NAMES[6][7] PROGMEM = {"Walk1", "Sweep1", "Multi1", "Walk0", "Sweep0", "Multi0"};
+
 // A bus setting as the menu and the log show it. The address bus is 16 bits
 // wide and the data bus 8, and the fixed patterns are shown at that width.
 const __FlashStringHelper* siggenPatternString(BusPattern pattern, bool sixteenBit) {
+  if (BusWalk::isWalk(pattern)) {
+    return (const __FlashStringHelper*)WALK_NAMES[(uint8_t)pattern - (uint8_t)BusPattern::WALK_ONE];
+  }
   switch (pattern) {
     case BusPattern::X00:
       return sixteenBit ? F("0x0000") : F("0x00");
@@ -178,33 +185,43 @@ void AdvancedSignalController::loop() {
 
   // Address bus. A floating bus keeps its value and is not driven; the pins
   // are placed by _configureSignalDirections(). A fixed pattern has its value
-  // from setAddressPattern(), and only a count moves here.
-  if (_addressPattern == BusPattern::COUNT_UP) {
-    if (currentTime - _lastAddressUpdate >= SignalRules::countPeriodMs(_addressCountDuration)) {
-      // The counter steps over 0x37E0-0x37FF while WR* is asserted, and over
-      // the keyboard's 0x3800-0x3BFF while the keyboard would drive against
-      // the data bus.
-      const bool writeAsserted = lineDrive(GeneratorLine::WR) == LineDrive::DRIVEN_LOW;
-      const bool keyboardFights =
-          SignalRules::keyboardWouldFight(lineDrive(GeneratorLine::RAS), _dataPattern);
+  // from setAddressPattern(), and only a count or a walk moves here.
+  if (SignalRules::isMovingPattern(_addressPattern) &&
+      currentTime - _lastAddressUpdate >= SignalRules::countPeriodMs(_addressCountDuration)) {
+    // The counter steps over 0x37E0-0x37FF while WR* is asserted, and over
+    // the keyboard's 0x3800-0x3BFF while the keyboard would drive against
+    // the data bus; a walk leaves out the positions there.
+    const bool writeAsserted = _writeAsserted();
+    const bool keyboardFights = _keyboardFights();
+    bool skipped;
+    if (BusWalk::isWalk(_addressPattern)) {
+      const uint8_t position = (uint8_t)_currentAddressValue;
+      const uint8_t next =
+          BusWalk::nextAddressPosition(_addressPattern, position, writeAsserted, keyboardFights);
+      skipped = next != BusWalk::next(_addressPattern, BusWalk::ADDRESS_BITS, position);
+      _currentAddressValue = next;
+    } else {
       const uint16_t next =
           SignalRules::nextCountAddress(_currentAddressValue, writeAsserted, keyboardFights);
-      if (next != (uint16_t)(_currentAddressValue + 1)) {
-        Globals.logger.warnF(F("SigGen: address count skipped to %04X"), next);
-      }
+      skipped = next != (uint16_t)(_currentAddressValue + 1);
       _currentAddressValue = next;
-      _lastAddressUpdate = currentTime;
-      updateNeeded = true;
     }
+    if (skipped) {
+      Globals.logger.warnF(F("SigGen: address skipped to %04X"), currentAddressValue());
+    }
+    _lastAddressUpdate = currentTime;
+    updateNeeded = true;
   }
 
-  // Data bus, the same way. Its counter wraps from 0xFF to 0x00.
-  if (_dataPattern == BusPattern::COUNT_UP) {
-    if (currentTime - _lastDataUpdate >= SignalRules::countPeriodMs(_dataCountDuration)) {
-      _currentDataValue = (uint8_t)(_currentDataValue + 1);
-      _lastDataUpdate = currentTime;
-      updateNeeded = true;
-    }
+  // Data bus, the same way, without rules. Its counter wraps from 0xFF to
+  // 0x00.
+  if (SignalRules::isMovingPattern(_dataPattern) &&
+      currentTime - _lastDataUpdate >= SignalRules::countPeriodMs(_dataCountDuration)) {
+    _currentDataValue = BusWalk::isWalk(_dataPattern)
+                            ? BusWalk::next(_dataPattern, BusWalk::DATA_BITS, _currentDataValue)
+                            : (uint8_t)(_currentDataValue + 1);
+    _lastDataUpdate = currentTime;
+    updateNeeded = true;
   }
 
   // Apply all signal states to Model1 if any changes occurred
@@ -360,14 +377,42 @@ void AdvancedSignalController::setTestSignalActive(bool active) {
 // the data pattern or the address pattern changes; the counter applies the
 // same rules per step.
 void AdvancedSignalController::_guardAddress() {
-  const bool writeAsserted = lineDrive(GeneratorLine::WR) == LineDrive::DRIVEN_LOW;
-  const bool keyboardFights =
-      SignalRules::keyboardWouldFight(lineDrive(GeneratorLine::RAS), _dataPattern);
-  const uint16_t safe =
-      SignalRules::addressForDrive(_currentAddressValue, writeAsserted, keyboardFights);
-  if (safe != _currentAddressValue) {
-    Globals.logger.warnF(F("SigGen: address moved from %04X to %04X"), _currentAddressValue, safe);
-    _currentAddressValue = safe;
+  const bool writeAsserted = _writeAsserted();
+  const bool keyboardFights = _keyboardFights();
+  const uint16_t before = currentAddressValue();
+  if (BusWalk::isWalk(_addressPattern)) {
+    // A walk goes on from the next position the rules allow.
+    _currentAddressValue = BusWalk::allowedAddressPosition(
+        _addressPattern, (uint8_t)_currentAddressValue, writeAsserted, keyboardFights);
+  } else {
+    _currentAddressValue =
+        SignalRules::addressForDrive(_currentAddressValue, writeAsserted, keyboardFights);
+  }
+  if (currentAddressValue() != before) {
+    Globals.logger.warnF(F("SigGen: address moved from %04X to %04X"), before,
+                         currentAddressValue());
+  }
+}
+
+// The two conditions of the address rules: WR* asserted, and the keyboard
+// selected and driving against a driven data bus.
+bool AdvancedSignalController::_writeAsserted() const {
+  return lineDrive(GeneratorLine::WR) == LineDrive::DRIVEN_LOW;
+}
+
+bool AdvancedSignalController::_keyboardFights() const {
+  return SignalRules::keyboardWouldFight(lineDrive(GeneratorLine::RAS), _dataPattern);
+}
+
+// Puts an address on the bus by a way on which no address that is on the
+// pins for a moment - the library writes the low byte first - is one the
+// rules keep off it (SignalRules::addressPath).
+void AdvancedSignalController::_writeAddress(uint16_t address) {
+  uint16_t path[3];
+  const uint8_t steps = SignalRules::addressPath(Model1LowLevel::readAddressBus(), address,
+                                                 _writeAsserted(), _keyboardFights(), path);
+  for (uint8_t i = 0; i < steps; i++) {
+    Model1LowLevel::writeAddressBus(path[i]);
   }
 }
 
@@ -396,6 +441,7 @@ void AdvancedSignalController::_releaseBus() {
 }
 
 void AdvancedSignalController::setAddressPattern(BusPattern pattern) {
+  const uint16_t shown = currentAddressValue();  // under the pattern before
   _addressPattern = pattern;
   // A new pattern stays on its first value for a whole step. (Not 0: loop()
   // takes that for a step that is due.)
@@ -403,6 +449,10 @@ void AdvancedSignalController::setAddressPattern(BusPattern pattern) {
   if (SignalRules::isStaticPattern(pattern)) {
     // A static pattern: have its value in place before the pins drive it.
     _currentAddressValue = SignalRules::staticPatternValue(pattern);
+  } else if (BusWalk::isWalk(pattern)) {
+    _currentAddressValue = 0;  // the walk's first position
+  } else {
+    _currentAddressValue = shown;  // a count goes on from where the bus is
   }
   _guardAddress();
   // The pattern decides the bus direction (floating or driven), so the pins
@@ -418,10 +468,15 @@ void AdvancedSignalController::setAddressCountDuration(uint8_t index) {
 }
 
 void AdvancedSignalController::setDataPattern(BusPattern pattern) {
+  const uint8_t shown = currentDataValue();
   _dataPattern = pattern;
   _lastDataUpdate = millis();
   if (SignalRules::isStaticPattern(pattern)) {
     _currentDataValue = (uint8_t)SignalRules::staticPatternValue(pattern);
+  } else if (BusWalk::isWalk(pattern)) {
+    _currentDataValue = 0;
+  } else {
+    _currentDataValue = shown;
   }
   _guardAddress();
   _configureSignalDirections();
@@ -491,24 +546,31 @@ const __FlashStringHelper* AdvancedSignalController::lineName(GeneratorLine line
   return ControlLines::name(siggenControlLine(line));
 }
 
+// A walk keeps its position, and the value is computed from it (BusWalk.h).
 uint16_t AdvancedSignalController::currentAddressValue() const {
+  if (BusWalk::isWalk(_addressPattern)) {
+    return BusWalk::value(_addressPattern, BusWalk::ADDRESS_BITS, (uint8_t)_currentAddressValue);
+  }
   return _currentAddressValue;
 }
 
 uint8_t AdvancedSignalController::currentDataValue() const {
+  if (BusWalk::isWalk(_dataPattern)) {
+    return (uint8_t)BusWalk::value(_dataPattern, BusWalk::DATA_BITS, _currentDataValue);
+  }
   return _currentDataValue;
 }
 
 void AdvancedSignalController::_applySignalsToModel1() {
-  // Between mode changes only the bus values move (Count mode); the control
+  // Between mode changes only the bus values move (a count or a walk); the control
   // lines are placed by _configureSignalDirections(). A bus that is not
   // driven is not written either: on an input pin a write would switch
   // pull-ups on.
   if (_testSignalActive && _addressPattern != BusPattern::FLOATING) {
-    Model1LowLevel::writeAddressBus(_currentAddressValue);
+    _writeAddress(currentAddressValue());
   }
   if (_testSignalActive && _dataPattern != BusPattern::FLOATING) {
-    Model1LowLevel::writeDataBus(_currentDataValue);
+    Model1LowLevel::writeDataBus(currentDataValue());
   }
 }
 
@@ -522,14 +584,14 @@ void AdvancedSignalController::_configureSignalDirections() {
   if (!ownsBus || _addressPattern == BusPattern::FLOATING) {
     ControlLines::floatAddressBus();
   } else {
-    Model1LowLevel::writeAddressBus(_currentAddressValue);
+    _writeAddress(currentAddressValue());
     Model1LowLevel::configWriteAddressBus(0xFFFF);
   }
 
   if (!ownsBus || _dataPattern == BusPattern::FLOATING) {
     ControlLines::floatDataBus();
   } else {
-    Model1LowLevel::writeDataBus(_currentDataValue);
+    Model1LowLevel::writeDataBus(currentDataValue());
     Model1LowLevel::configWriteDataBus(0xFF);
   }
 

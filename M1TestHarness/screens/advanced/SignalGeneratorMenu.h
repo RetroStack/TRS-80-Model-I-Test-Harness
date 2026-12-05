@@ -48,10 +48,11 @@ class SignalGeneratorMenu : public MenuScreen {
   bool _confirmPress(SignalRules::GeneratorSetting setting, uint8_t option);
   PendingChoice _pending;  // the row and the option waiting for a second press
 
-  // A counting bus shows its value: the text of that row, and the values the
+  // A moving bus shows its value: the text of that row, and the values the
   // menu was last drawn with, and when.
-  static const uint16_t LIVE_VALUE_MS = 500;
-  char _valueText[13];  // "Count 0x1234"
+  static const uint16_t LIVE_VALUE_MS = 1000;
+  static bool _showsLive(SignalRules::GeneratorSetting setting);
+  char _valueText[14];  // "Sweep1 0x0100"
   uint32_t _shownAt;
   uint16_t _shownAddress;
   uint8_t _shownData;

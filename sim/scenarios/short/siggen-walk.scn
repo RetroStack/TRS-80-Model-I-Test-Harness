@@ -1,0 +1,45 @@
+name    The Signal Generator walks Multi1 over the address bus every 100 ms with RAS* LOW and the data bus driven, and leaves out 3800
+
+# Multi lights one address line after the other, then every second line,
+# then two, three, ... lines together. Three lines at A11-A13 are 3800, the
+# keyboard's first address: with RAS* asserted and the data bus driven the
+# keyboard would drive the data bus there as well (docs/constraints.md,
+# section 24). The walk leaves that position out, says so, and goes on at
+# the next, 7000. A whole lap is 137 steps; at 100 ms it takes 13.7 s.
+
+target  model-i+ei revg
+wait    "opening screen 'Main Menu'" 90000
+select  "Advanced"
+wait    "opening screen 'Advanced'" 5000
+select  "Signal Gen"
+wait    "opening screen 'Signal Gen'" 5000
+press   SELECT
+expect  "SigGen: TEST* = LOW, bus taken" 5000
+# Addr Step from 1 s to 100 ms: 5 s, 10 s, 30 s, 60 s, 100 ms.
+press   DOWN 2
+press   SELECT 5
+expect  "SigGen: Addr Step = 100ms" 5000
+# A driven data bus, and RAS* LOW: the keyboard rule is in force.
+press   DOWN
+press   SELECT
+expect  "SigGen: Data = 0x00" 5000
+press   DOWN 2
+press   SELECT
+expect  "SigGen: RAS* = LOW" 5000
+# Addr from Float to Multi1: 0x0000, 0x5555, 0xAAAA, 0xFFFF, Count, Walk1,
+# Sweep1, Multi1.
+press   UP 4
+press   SELECT 8
+expect  "SigGen: Address = Multi1" 5000
+expect  "SigGen: address skipped to 7000" 20000
+run     12000
+press   MENU
+wait    "opening screen 'Advanced'" 5000
+press   MENU
+expect  "SigGen: stopped, all lines released to the library" 5000
+wait    "opening screen 'Main Menu'" 5000
+
+refuse  "[ERR"
+rules   clean
+fights  none but INT* 100us
+refresh below 2000

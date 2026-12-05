@@ -34,7 +34,7 @@ class AdvancedSignalController {
   SignalRules::BusPattern dataPattern() const;
   SignalRules::LineDrive lineDrive(SignalRules::GeneratorLine line) const;
 
-  // Where a bus is: the value of its pattern, or of its counter.
+  // What a bus shows: the value of its pattern, its counter or its walk.
   uint16_t currentAddressValue() const;
   uint8_t currentDataValue() const;
 
@@ -54,9 +54,9 @@ class AdvancedSignalController {
   // "Addr Step", "RAS*", ...
   static const __FlashStringHelper* settingName(SignalRules::GeneratorSetting setting);
 
-  // An option's name. A bus is "Float", a fixed pattern ("0x5555", "0x55")
-  // or "Count"; a step "100ms" to "60s"; a line "Float", "LOW" or "HIGH" -
-  // the electrical state of the pin; TEST* "HIGH" or "LOW".
+  // An option's name. A bus is "Float", a fixed pattern ("0x5555", "0x55"),
+  // "Count" or a walk ("Walk1", "Sweep0", "Multi1"); a step "100ms" to "60s"; a line "Float", "LOW"
+  // or "HIGH" - the electrical state of the pin; TEST* "HIGH" or "LOW".
   static const __FlashStringHelper* optionName(SignalRules::GeneratorSetting setting,
                                                uint8_t option);
 
@@ -87,12 +87,16 @@ class AdvancedSignalController {
 
   SignalRules::LineDrive _lineDrive[SignalRules::GENERATOR_LINE_COUNT];  // by GeneratorLine
 
-  // A counting bus: when it last stepped and where it is.
+  // A moving bus: when it last stepped and where it is - a counter's value,
+  // a walk's position (currentAddressValue() gives the value).
   unsigned long _lastAddressUpdate;
   unsigned long _lastDataUpdate;
   uint16_t _currentAddressValue;
   uint8_t _currentDataValue;
 
+  bool _writeAsserted() const;
+  bool _keyboardFights() const;
+  void _writeAddress(uint16_t address);
   void _applySignalsToModel1();
   void _configureSignalDirections();
   void _resetModes();

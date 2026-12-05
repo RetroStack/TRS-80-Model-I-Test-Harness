@@ -56,16 +56,28 @@ inline PinSetting pinSettingOf(LineDrive drive, bool sharedLine) {
   }
 }
 
-// What is put on the address bus or the data bus.
+// What is put on the address bus or the data bus. From COUNT_UP on the bus
+// moves, one step per count period; the walks are in BusWalk.h.
 enum class BusPattern : uint8_t {
   FLOATING = 0,  // not driven: every line an input
   X00 = 1,       // all lines LOW
   X55 = 2,       // 0x55 on the data bus, 0x5555 on the address bus
   XAA = 3,
-  XFF = 4,       // all lines HIGH
-  COUNT_UP = 5,  // a counter, one step per count period
+  XFF = 4,        // all lines HIGH
+  COUNT_UP = 5,   // a counter
+  WALK_ONE = 6,   // one HIGH line, from the lowest to the highest, and again
+  SWEEP_ONE = 7,  // one HIGH line, up to the highest and back down
+  MULTI_ONE = 8,  // one line, every second line, then 2, 3, ... lines together
+  WALK_ZERO = 9,  // the three again with one LOW line among HIGH ones
+  SWEEP_ZERO = 10,
+  MULTI_ZERO = 11,
 };
-const uint8_t BUS_PATTERN_COUNT = 6;
+const uint8_t BUS_PATTERN_COUNT = 12;
+
+// Whether the bus moves: a counter or a walk.
+inline bool isMovingPattern(BusPattern pattern) {
+  return pattern >= BusPattern::COUNT_UP && (uint8_t)pattern < BUS_PATTERN_COUNT;
+}
 
 // A press on the Address or Data row: the next pattern, and from the last
 // one back to floating.
@@ -178,6 +190,27 @@ inline uint16_t addressForDrive(uint16_t address, bool writeAsserted, bool keybo
     address = KEYBOARD_RESUME;
   }
   return address;
+}
+
+// The values to write, one after the other, to move the driven address bus
+// from one allowed address to another. The library writes the low byte
+// first, so for a moment the bus shows the old high byte with the new low
+// byte, and a write strobe asserted then would reach whatever that mix
+// selects: 37FE on the way from 3712 to FFFE. Where the mix is outside both
+// blocks the new address is written at once; where not, the bus goes by the
+// old high byte with 00, and by 0000, first, and no mix on that way is in
+// either block. Fills `path` with 1 or 3 addresses and returns how many.
+inline uint8_t addressPath(uint16_t from, uint16_t to, bool writeAsserted, bool keyboardFights,
+                           uint16_t path[3]) {
+  const uint16_t mixed = (uint16_t)((from & 0xFF00u) | (to & 0x00FFu));
+  if (addressForDrive(mixed, writeAsserted, keyboardFights) == mixed) {
+    path[0] = to;
+    return 1;
+  }
+  path[0] = (uint16_t)(from & 0xFF00u);
+  path[1] = 0x0000;
+  path[2] = to;
+  return 3;
 }
 
 // The next address of the address counter: a 16-bit increment that steps
