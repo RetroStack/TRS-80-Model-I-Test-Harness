@@ -58,8 +58,12 @@ namespace Ledger {
 
 enum class Level : uint8_t { INFO, WARN, ERR };
 
-// The longest line: the swap's evidence, with two sets and twelve sockets.
-const uint8_t LINE_SIZE = 200;
+// The longest line: the swap's evidence - 82 characters of its own, two
+// sets of probes in hexadecimal, up to CLEARED_MAX sockets of three digits
+// and a comma, and the end. It grows with the probes; the library formats a
+// line into 255 bytes (ILogger.h).
+const uint8_t LINE_SIZE = 83 + 4 * Probes::Set::BYTES + 4 * SwapCheck::CLEARED_MAX;
+static_assert(LINE_SIZE <= 255, "the library cuts a longer line off");
 
 // ---------------------------------------------------------------------------
 // Names, in flash. Tables, not switches: a switch that only returns addresses
@@ -92,21 +96,12 @@ inline const char* areaNameOf(uint8_t area) {
   return NAMES[area < LEDGER_AREA_COUNT ? area : LEDGER_AREA_COUNT - 1];
 }
 
-// By Diagnosis::Test: the name of the area its result is kept under, so that
-// a test is named alike wherever the ledger names it. NONE, and anything
-// beyond, is "none".
+// By Diagnosis::Test: the name of the area its result is kept under
+// (SwapCheck::areaOfTest), so that a test is named alike wherever the
+// ledger names it. NONE, and anything beyond, is "none".
 inline const char* testNameOf(Diagnosis::Test test) {
-  static const uint8_t COUNT = (uint8_t)Diagnosis::Test::NONE;
-  static const uint8_t AREAS[COUNT] PROGMEM = {
-      (uint8_t)TestArea::BUS_CHECK,
-      (uint8_t)TestArea::DETECTION,
-      (uint8_t)TestArea::ROM,
-      (uint8_t)TestArea::EI_CHECK,
-  };
   static const char NONE[] PROGMEM = "none";
-  static_assert((uint8_t)Diagnosis::Test::EI_CHECK == 3 && COUNT == 4,
-                "the areas are in the order of Diagnosis::Test");
-  return (uint8_t)test < COUNT ? areaNameOf(pgm_read_byte(&AREAS[(uint8_t)test])) : NONE;
+  return test < Diagnosis::Test::NONE ? areaNameOf((uint8_t)SwapCheck::areaOfTest(test)) : NONE;
 }
 
 // ---------------------------------------------------------------------------
