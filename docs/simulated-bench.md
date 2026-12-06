@@ -105,6 +105,7 @@ fights  none
 | `fault bridge <name> <name>` | two lines shorted to each other |
 | `fault link <part> <pair> open` / `closed` | a pair of a strapping block, named by its lower pin, or a switch (pair 0): `fault link Z3 5 open` |
 | `allow ei-writes` | from here on `latch-write` keeps the writes of EI Writes, exactly those `M1TestHarness/EiWriteList.h` lists, with the data driven and each over within 20 us; any other write at `37E0-37FF` still breaks it. For the EI Writes scenarios only |
+| `plug printer` | the loopback plug on the Expansion Interface's printer port, as EI Writes asks for it: `J4` 3-21, 5-23, 7-25 and 9-28, each data line to a status line. It stays through `fault ... none` |
 | `wait "<text>" <ms>`, `expect "<text>" <ms>` | run until the serial log says so, looking only after the last match. A verdict is expected with its level: `"[ERR ] DRAM: RESULT FAIL"` (`scripts/check.sh`, rule 20) |
 | `refuse "<text>"` | the log so far must not say so. The text has to be one that a format of the firmware can print, or the refusal would pass for ever once the line is reworded (rule 20) |
 | `atleast "<text>" <number>` | the number right after the text, where the log last says it, is at least that: `atleast "minFree=" 400` |

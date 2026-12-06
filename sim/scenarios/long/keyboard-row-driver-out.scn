@@ -1,0 +1,66 @@
+name    A row driver out (kb:Z1): four rows dead, ticked on the Done page, and the ledger names the chip
+#
+# kb.Z1 drives the rows of A0, A1, A4 and A5 (TRS80_M1_Info, keyboard.md).
+# Row 2's eight keys go down - one in each column. The Done page lists the
+# rows with no key seen, 0, 1, 3, 4, 5, 6 and 7; the four of kb.Z1 are
+# ticked as pressed throughout. The ledger takes the four failures and the
+# rows and columns that passed, and names kb.Z1.
+
+target  model-i revg
+fault   remove kb:Z1
+wait    "opening screen 'Main Menu'" 60000
+select  "Board Rev"
+wait    "opening screen 'Board Rev'" 5000
+select  "Rev G"
+wait    "Config: board revision Unknown -> Rev G" 5000
+wait    "opening screen 'Main Menu'" 5000
+select  "Keyboard"
+expect  "Keyboard: START keys=52" 10000
+idle
+key     P down
+expect  "Keyboard: key P down (row 2, col 0)" 5000
+key     P up
+key     Q down
+expect  "Keyboard: key Q down (row 2, col 1)" 5000
+key     Q up
+key     R down
+expect  "Keyboard: key R down (row 2, col 2)" 5000
+key     R up
+key     S down
+expect  "Keyboard: key S down (row 2, col 3)" 5000
+key     S up
+key     T down
+expect  "Keyboard: key T down (row 2, col 4)" 5000
+key     T up
+key     U down
+expect  "Keyboard: key U down (row 2, col 5)" 5000
+key     U up
+key     V down
+expect  "Keyboard: key V down (row 2, col 6)" 5000
+key     V up
+key     W down
+expect  "Keyboard: key W down (row 2, col 7)" 5000
+key     W up
+press   SELECT
+expect  "Keyboard: done asked, rows=FB columns=00 with no key seen" 5000
+# The lines: rows 0, 1, 3, 4, 5, 6, 7. Tick 0, 1, 4 and 5.
+press   SELECT
+press   DOWN
+press   SELECT
+press   DOWN
+press   DOWN
+press   SELECT
+press   DOWN
+press   SELECT
+press   RIGHT
+expect  "[ERR ] Keyboard: RESULT FAIL rows=04 columns=FF dead rows=33 columns=00" 5000
+expect  "[WARN] Ledger: Keyboard, 13 probes, 4 failed: key row 0 dead" 5000
+press   MENU
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+select  "Diagnosis"
+expect  "Ledger: suspect kb.Z1 74LS05" 30000
+
+rules   clean
+fights  none
+refresh below 2000

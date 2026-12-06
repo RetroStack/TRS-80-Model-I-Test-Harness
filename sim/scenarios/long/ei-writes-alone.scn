@@ -1,0 +1,36 @@
+name    EI Writes on a healthy interface alone, the loopback plug fitted: every check passes
+
+# Exp Interface > EI Writes, SELECT for the plug, RIGHT twice. The writes
+# are allowed to exactly EI Writes' list (allow ei-writes); any other write
+# at 37E0-37FF still breaks latch-write. The motor timer takes about five
+# seconds of the run.
+
+target  ei
+plug    printer
+allow   ei-writes
+
+expect  "Target: RESULT proposed=EI alone" 30000
+press   SELECT
+wait    "opening screen 'Main Menu'" 60000
+select  "Exp Interface"
+wait    "opening screen 'Exp Interface'" 5000
+select  "EI Writes"
+wait    "opening screen 'EI Writes'" 5000
+press   SELECT
+expect  "EI Writes: plug fitted=1" 5000
+wait    "opening screen 'EI Writes'" 5000
+press   RIGHT
+expect  "EI Writes: asked, press RIGHT again to start" 5000
+press   RIGHT
+expect  "EI Writes: START plug=1" 10000
+expect  "EI Writes: controller statusDriven=1 refused=0" 30000
+expect  "EI Writes: registers badBits=00 apart=1 idle=1 writesApart=1" 10000
+expect  "EI Writes: drives=F cassetteApart=1" 10000
+expect  "EI Writes: printer asked=1 seen=1 bits=F" 10000
+expect  "EI Writes: motor holds=1 releases=1 ms=" 30000
+expect  "[INFO] EI Writes: RESULT PASS motor=" 10000
+expect  "Ledger: EI Writes, 15 probes, 0 failed" 10000
+
+refuse  "[ERR"
+rules   clean
+fights  none

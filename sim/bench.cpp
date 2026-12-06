@@ -72,6 +72,8 @@
 //                                       writes of EI Writes, as
 //                                       M1TestHarness/EiWriteList.h lists
 //                                       them (sim/Rules.h)
+//   plug     printer                    the loopback plug on the interface's
+//                                       printer port (3-21, 5-23, 7-25, 9-28)
 //   rules    clean [but <rule>...]      no binding rule broken (Monitors.h)
 //   fights   none [but <line> <time>...]
 //                                       no line driven against the board, but
@@ -275,6 +277,7 @@ const char* usageOf(const std::string& verb) {
       {"key", "key: <legend> down | up"},
       {"run", "run: <ms>"},
       {"allow", "allow: ei-writes"},
+      {"plug", "plug: printer"},
       {"rules", "rules: clean [but <rule>...]"},
       {"fights", "fights: none [but <line> <time like 40us or 300ms>...]"},
       {"refresh", "refresh: below <microseconds>"},
@@ -796,6 +799,17 @@ class Run {
         return Verdict::FAIL;
       }
       bench_->allowEiWrites();
+      return Verdict::PASS;
+    }
+    if (verb == "plug" && parts.size() == 2 && parts[1] == "printer") {
+      if (!need_()) {
+        return Verdict::FAIL;
+      }
+      if (bench_->rig.ei == SimBench::NO_BOARD) {
+        why_ = "plug printer: no Expansion Interface on this target";
+        return Verdict::FAIL;
+      }
+      BoardSim::fitPrinterPlug(bench_->rig.board, bench_->rig.ei);
       return Verdict::PASS;
     }
     if (verb == "restart" && parts.size() == 2 && parts[1] == "allowed") {

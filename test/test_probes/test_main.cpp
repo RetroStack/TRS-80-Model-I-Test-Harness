@@ -335,6 +335,127 @@ void test_a_chip_of_the_expansion_interface_fails_its_bank_and_bit() {
   assertFailedOnly(BoardSim::runProbes(machine, 3), expected, "EI Z13");
 }
 
+// ---------------------------------------------------------------------------
+// The tests the operator takes part in: the keyboard, EI Writes
+// ---------------------------------------------------------------------------
+
+namespace {
+
+// EI Writes alone, agreed to, with the loopback plug fitted.
+template <typename Machine>
+Findings eiWritesOn(Machine& machine) {
+  Findings findings;
+  findings.clear();
+  BoardSim::probeEiWrites(machine, findings);
+  return findings;
+}
+
+uint8_t floppy(Probes::EiFloppy probe) {
+  return Probes::id(Probes::EI_FLOPPY, probe);
+}
+
+}  // namespace
+
+// A row driver out (kb.Z1, rows A0, A1, A4, A5; TRS80_M1_Info, keyboard.md):
+// its rows' keys never register, every column still has a key elsewhere.
+void test_a_row_driver_out_fails_its_four_rows_and_nothing_else() {
+  Machine machine;
+  machine.board.removePart(machine.board.part("Z1", machine.keyboard));
+  const uint8_t expected[] = {Probes::id(Probes::KEY_ROW, 0), Probes::id(Probes::KEY_ROW, 1),
+                              Probes::id(Probes::KEY_ROW, 4), Probes::id(Probes::KEY_ROW, 5), 0xFF};
+  assertFailedOnly(BoardSim::runProbes(machine), expected, "kb.Z1 out");
+}
+
+// A column buffer out (kb.Z3: D0, D2, D3, D5): its columns read nothing that
+// is driven, at rest too, and row 7 - SHIFT alone, in column 0 - with them.
+void test_a_column_buffer_out_fails_its_columns_and_the_row_only_they_have() {
+  Machine machine;
+  machine.board.removePart(machine.board.part("Z3", machine.keyboard));
+  const uint8_t expected[] = {
+      Probes::id(Probes::KEYBOARD_REST, 0), Probes::id(Probes::KEYBOARD_REST, 2),
+      Probes::id(Probes::KEYBOARD_REST, 3), Probes::id(Probes::KEYBOARD_REST, 5),
+      Probes::id(Probes::KEY_ROW, 7),       Probes::id(Probes::KEY_COLUMN, 0),
+      Probes::id(Probes::KEY_COLUMN, 2),    Probes::id(Probes::KEY_COLUMN, 3),
+      Probes::id(Probes::KEY_COLUMN, 5),    0xFF};
+  assertFailedOnly(BoardSim::runProbes(machine), expected, "kb.Z3 out");
+}
+
+void test_a_healthy_interface_alone_passes_every_write_check() {
+  BoardSim::EiMachine machine;
+  const Findings findings = eiWritesOn(machine);
+  const uint8_t none[] = {0xFF};
+  assertFailedOnly(findings, none, "EI Writes, healthy");
+  TEST_ASSERT_EQUAL_UINT8(Probes::EI_FLOPPY_COUNT, findings.ran.count());
+  TEST_ASSERT_EQUAL_UINT32(0, machine.board.contentions());
+}
+
+// The drive-select latch out (Z47): no drive makes READY. Its outputs
+// float high, Z46A sees no drive and says NOT READY: the controller is
+// asked all the same, and the motor timer is not, with no drive to time.
+void test_the_drive_latch_out_fails_the_four_drives_and_nothing_else() {
+  BoardSim::EiMachine machine;
+  machine.board.removePart(machine.part("Z47"));
+  const Findings findings = eiWritesOn(machine);
+  const uint8_t expected[] = {floppy(Probes::FDC_DRIVE_0), floppy(Probes::FDC_DRIVE_1),
+                              floppy(Probes::FDC_DRIVE_2), floppy(Probes::FDC_DRIVE_3), 0xFF};
+  assertFailedOnly(findings, expected, "EI Z47 out");
+  TEST_ASSERT_FALSE(findings.ran.has(floppy(Probes::FDC_MOTOR_HOLDS)));
+  TEST_ASSERT_TRUE(findings.ran.has(floppy(Probes::FDC_LOW_BITS)));
+}
+
+// The motor one-shot out (Z33): its Q floats high, the latch is never
+// cleared, and READY stays after the 5 s.
+void test_the_motor_one_shot_out_fails_the_release_alone() {
+  BoardSim::EiMachine machine;
+  machine.board.removePart(machine.part("Z33"));
+  const uint8_t expected[] = {floppy(Probes::FDC_MOTOR_RELEASES), 0xFF};
+  assertFailedOnly(eiWritesOn(machine), expected, "EI Z33 out");
+}
+
+// READY held high (Z46 pin 6): the controller says READY with no drive
+// selected, and its registers are left alone - not one of them is written.
+void test_ready_held_high_leaves_the_registers_alone() {
+  BoardSim::EiMachine machine;
+  machine.board.faultPin(machine.part("Z46"), 6, PinFault::STUCK_HIGH);
+  const Findings findings = eiWritesOn(machine);
+  const uint8_t expected[] = {floppy(Probes::FDC_STATUS_DRIVEN), floppy(Probes::FDC_DRIVE_0),
+                              floppy(Probes::FDC_DRIVE_1),       floppy(Probes::FDC_DRIVE_2),
+                              floppy(Probes::FDC_DRIVE_3),       0xFF};
+  assertFailedOnly(findings, expected, "EI Z46 pin 6 high");
+  TEST_ASSERT_FALSE(findings.ran.has(floppy(Probes::FDC_LOW_BITS)));
+  TEST_ASSERT_FALSE(findings.ran.has(floppy(Probes::FDC_WRITES_APART)));
+}
+
+// Z50's write direction never enabled (pin 1 high): bits 0-3 never reach
+// the controller. Force Interrupt, D0, has none of them set and still
+// arrives; the registers lose those bits, and with them the three apart.
+void test_the_low_bits_buffer_not_writing_fails_the_low_bits() {
+  BoardSim::EiMachine machine;
+  machine.board.faultPin(machine.part("Z50"), 1, PinFault::STUCK_HIGH);
+  const uint8_t expected[] = {floppy(Probes::FDC_LOW_BITS), floppy(Probes::FDC_APART), 0xFF};
+  assertFailedOnly(eiWritesOn(machine), expected, "EI Z50 pin 1 high");
+}
+
+// The printer's BUSY input held low (Z49 pin 10): what comes back on D7 -
+// DATA1, written as D0 - is always 0.
+void test_a_printer_status_line_held_fails_its_loopback_bit() {
+  BoardSim::EiMachine machine;
+  machine.board.faultPin(machine.part("Z49"), 10, PinFault::STUCK_LOW);
+  const uint8_t expected[] = {floppy(Probes::PRINTER_LOOP_0), 0xFF};
+  assertFailedOnly(eiWritesOn(machine), expected, "EI Z49 pin 10 low");
+}
+
+// A11 not decoded for 37E0 (Z40 pin 13 low): a read of 3FE0 answers the
+// clock. The lines that are high in 37E0 are still decoded.
+void test_a11_not_decoded_fails_the_high_lines_probe() {
+  BoardSim::EiMachine machine;
+  machine.board.faultPin(machine.part("Z40"), 13, PinFault::STUCK_LOW);
+  const Findings findings = BoardSim::runEiProbes(machine);
+  TEST_ASSERT_TRUE(findings.failed.has(Probes::id(Probes::EI_CHECK, Probes::EI_TIMER_HIGH_LINES)));
+  TEST_ASSERT_FALSE(findings.failed.has(Probes::id(Probes::EI_CHECK, Probes::EI_TIMER_DECODED)));
+  TEST_ASSERT_FALSE(findings.failed.has(Probes::id(Probes::EI_CHECK, Probes::EI_TIMER_KEPT)));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_the_groups_add_up_to_the_count);
@@ -358,5 +479,14 @@ int main(int, char**) {
   RUN_TEST(test_with_the_decoder_dead_the_gap_is_not_asked_about);
   RUN_TEST(test_on_a_japanese_board_the_gap_asked_is_3400_to_37df);
   RUN_TEST(test_a_chip_of_the_expansion_interface_fails_its_bank_and_bit);
+  RUN_TEST(test_a_row_driver_out_fails_its_four_rows_and_nothing_else);
+  RUN_TEST(test_a_column_buffer_out_fails_its_columns_and_the_row_only_they_have);
+  RUN_TEST(test_a_healthy_interface_alone_passes_every_write_check);
+  RUN_TEST(test_the_drive_latch_out_fails_the_four_drives_and_nothing_else);
+  RUN_TEST(test_the_motor_one_shot_out_fails_the_release_alone);
+  RUN_TEST(test_ready_held_high_leaves_the_registers_alone);
+  RUN_TEST(test_the_low_bits_buffer_not_writing_fails_the_low_bits);
+  RUN_TEST(test_a_printer_status_line_held_fails_its_loopback_bit);
+  RUN_TEST(test_a11_not_decoded_fails_the_high_lines_probe);
   return UNITY_END();
 }
