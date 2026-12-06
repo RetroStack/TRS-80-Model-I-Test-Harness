@@ -1,8 +1,11 @@
 #include "./ROMDetectionConsole.h"
 
 #include <Arduino.h>
+#include <M1Shield.h>
+#include <Model1.h>
 
 #include "../../BusScope.h"
+#include "../../Buttons.h"
 #include "../../ConsoleFit.h"
 #include "../../ConsoleStyle.h"
 #include "../../CountOf.h"
@@ -30,7 +33,7 @@ ROMDetectionConsole::ROMDetectionConsole() : ConsoleScreen() {
   setTitleF(ScreenName::romDetection());
 
   // Set button labels
-  const __FlashStringHelper* buttons[] = {Hint::back()};
+  const __FlashStringHelper* buttons[] = {Hint::back(), F("SEL:Writes")};
   setButtonItemsF(buttons, countOf(buttons));
 }
 
@@ -141,6 +144,7 @@ void ROMDetectionConsole::_executeOnce() {
 
   println();
   setInk(*this, Ink::TEXT);
+  printWrapped(*this, F("SELECT: does the ROM ignore writes? (3 bytes, put back)"));
   printWrapped(*this, Text::pressMenuForBack());
 
   // The checksums are what a report of an unrecognised set needs.
@@ -164,6 +168,39 @@ Screen* ROMDetectionConsole::actionTaken(ActionTaken action, int8_t offsetX, int
     }
     return makeScreen<ROMMenu>();
   }
+  if ((action & BUTTON_SELECT) && pressIsDeliberate()) {
+    _checkWrites();
+  }
 
   return nullptr;
+}
+
+// Three writes, one in each ROM area, and what they changed: nothing, on a
+// ROM. Six bus cycles, so it runs here rather than from loop().
+void ROMDetectionConsole::_checkWrites() {
+  BusScope bus;
+  if (!bus.acquire(romDetectionWho())) {
+    showBusRefused(*this, F("ROM"));
+    return;
+  }
+  uint8_t changed = 0;  // bit n: area n kept what was written
+  for (uint8_t area = 0; area < 3; area++) {
+    const uint16_t address = (uint16_t)(area * 0x1000);
+    const uint8_t before = Model1.readMemory(address);
+    Model1.writeMemory(address, (uint8_t)~before);
+    if (Model1.readMemory(address) != before) {
+      changed = (uint8_t)(changed | (1 << area));
+      Model1.writeMemory(address, before);
+    }
+  }
+  bus.release();
+  println();
+  setInk(*this, Ink::TEXT);
+  print(F("Writes to the ROM: "));
+  setInk(*this, changed == 0 ? Ink::VALUE : Ink::WARN);
+  println(changed == 0 ? F("ignored") : F("kept, memory answers"));
+  M1Shield.display();
+  Globals.logger.infoF(F("ROM: writes ignored A=%u B=%u C=%u (shown, not judged)"),
+                       (changed & 1) == 0 ? 1u : 0u, (changed & 2) == 0 ? 1u : 0u,
+                       (changed & 4) == 0 ? 1u : 0u);
 }

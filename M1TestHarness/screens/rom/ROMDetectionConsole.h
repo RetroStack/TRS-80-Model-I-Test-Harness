@@ -16,6 +16,13 @@
 //
 // What it does to the Model I. One takeover of the bus with DRAM refresh
 // running; it reads 13 KB and writes nothing. It starts when it is opened.
+//
+// SELECT afterwards, and only then, asks whether the ROM ignores writes:
+// one byte written at 0000, 1000 and 2000, each the inverse of what is
+// read there, and read back - where memory answers instead, what it held
+// is put back. Shown, not judged, and nothing for the ledger. The board
+// models show no fight on the bus for such a write on any revision: the
+// ROMs' selects are qualified by a read.
 class ROMDetectionConsole : public ConsoleScreen {
  public:
   PAGE_WAIT_CUE
@@ -26,6 +33,9 @@ class ROMDetectionConsole : public ConsoleScreen {
 
  protected:
   void _executeOnce() override;
+
+ private:
+  void _checkWrites();
 };
 
 #endif  // ROM_DETECTION_CONSOLE_H

@@ -248,6 +248,81 @@ inline bool romChecksumsOfOneValue(uint16_t a, uint16_t b, uint16_t c, uint16_t 
          ((d >> 10) & 0x0F) == (a >> 12);
 }
 
+// ---------------------------------------------------------------------------
+// The unused region and its edges - shown, not judged
+// ---------------------------------------------------------------------------
+//
+// Between the ROM and the keyboard nothing answers: 3000-37DF on the US
+// boards, 3400-37DF on the Japanese ones, whose ROM socket D is at 3000.
+// 37E0-37FF is the Expansion Interface's and is never read here. Sixteen
+// addresses across the gap, each read eight times with the pull-ups on: a
+// line that changes between reads of one address is something that drives
+// now and then - a select that half answers. And the edges: the last byte
+// of the ROM and the first and last of video RAM drive all eight lines,
+// the first and last byte of the gap none.
+//
+// Nothing here is judged or kept for the ledger: the quick probes ask the
+// gap already (Probes.h, GAP_3000), and no fault the board models hold
+// makes a read change over time. The io: read(address), pull(value).
+
+const uint8_t REGION_SAMPLES = 16;
+const uint8_t REGION_READS = 8;
+const uint16_t REGION_LAST = 0x37DF;
+
+struct Region {
+  uint16_t first;      // where the gap begins: 3000, or 3400
+  uint8_t changing;    // of the sixteen addresses, how many read differently
+  uint16_t changedAt;  // the first of them; 0 when none did
+  uint8_t romEnd;      // the lines driven at the byte before the gap
+  uint8_t gapFirst;    // at its first byte
+  uint8_t gapLast;     // at 37DF
+  uint8_t videoFirst;  // at 3C00
+  uint8_t videoLast;   // at 3FFF
+};
+
+// The data lines something drives at an address.
+template <typename Io>
+uint8_t drivenAt(Io& io, uint16_t address) {
+  io.pull(0x00);
+  const uint8_t low = io.read(address);
+  io.pull(0xFF);
+  const uint8_t high = io.read(address);
+  return (uint8_t)~(low ^ high);
+}
+
+template <typename Io>
+void readRegion(Io& io, bool japanese, Region& region) {
+  region.first = japanese ? (uint16_t)0x3400 : (uint16_t)0x3000;
+  region.changing = 0;
+  region.changedAt = 0;
+  const uint16_t step = (uint16_t)((REGION_LAST - region.first) / (REGION_SAMPLES - 1));
+  for (uint8_t i = 0; i < REGION_SAMPLES; i++) {
+    const uint16_t address = (uint16_t)(region.first + i * step);
+    io.pull(0xFF);
+    const uint8_t first = io.read(address);
+    bool changed = false;
+    for (uint8_t n = 1; n < REGION_READS; n++) {
+      io.pull(0xFF);
+      changed = changed || io.read(address) != first;
+    }
+    if (changed) {
+      region.changedAt = region.changing == 0 ? address : region.changedAt;
+      region.changing++;
+    }
+  }
+  region.romEnd = drivenAt(io, (uint16_t)(region.first - 1));
+  region.gapFirst = drivenAt(io, region.first);
+  region.gapLast = drivenAt(io, REGION_LAST);
+  region.videoFirst = drivenAt(io, MemoryMap::VIDEO_RAM_START);
+  region.videoLast = drivenAt(io, 0x3FFF);
+}
+
+// Whether the edges are as a stock board has them.
+inline bool edgesAsExpected(const Region& region) {
+  return region.romEnd == 0xFF && region.gapFirst == 0x00 && region.gapLast == 0x00 &&
+         region.videoFirst == 0xFF && region.videoLast == 0xFF;
+}
+
 }  // namespace Detection
 
 #endif  // DETECTION_H

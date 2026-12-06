@@ -91,6 +91,7 @@ void HardwareDetectionConsole::_executeOnce() {
     _detectLowerCaseMod();
     _detectDRAMSize();
     _runQuickProbes();
+    _readRegion();
     _hintAtRevision();
     // While the bus is held anyway: which ROMs these are, and the video mode.
     // Both are only reported. Nothing is stored, and neither decides whether
@@ -262,6 +263,19 @@ void HardwareDetectionConsole::_runQuickProbes() {
   }
 }
 
+// Between the ROM and the keyboard, and the edges around it: in the log
+// and on the screen, not judged (Detection.h).
+void HardwareDetectionConsole::_readRegion() {
+  Io io;
+  Detection::readRegion(io, familyOf(Globals.getBoardRevision()) == BoardFamily::JAPANESE,
+                        _region);
+  Globals.logger.infoF(F("Detect: gap %04X-37DF changing=%u at=%04X edges %04X=%02X %04X=%02X "
+                         "37DF=%02X 3C00=%02X 3FFF=%02X"),
+                       _region.first, _region.changing, _region.changedAt,
+                       (uint16_t)(_region.first - 1), _region.romEnd, _region.first,
+                       _region.gapFirst, _region.gapLast, _region.videoFirst, _region.videoLast);
+}
+
 void HardwareDetectionConsole::_detectLowerCaseMod() {
   Io io;
   _lowerCase = Detection::lowerCaseMod(io);
@@ -422,6 +436,22 @@ void HardwareDetectionConsole::_displayResults(bool complete) {
       setInk(*this, Ink::WARN);
       printWrapped(*this, Text::notKeptForDiagnosis());
     }
+
+    // Shown, not judged: between the ROM and the keyboard, and its edges.
+    setInk(*this, Ink::TEXT);
+    printHex(*this, _region.first, 4);
+    print(F("-37DF: "));
+    setInk(*this, _region.changing == 0 ? Ink::VALUE : Ink::WARN);
+    if (_region.changing == 0) {
+      println(F("quiet"));
+    } else {
+      print(_region.changing);
+      println(F(" of 16 change"));
+    }
+    setInk(*this, Ink::TEXT);
+    print(F("Edges: "));
+    setInk(*this, Detection::edgesAsExpected(_region) ? Ink::VALUE : Ink::WARN);
+    println(Detection::edgesAsExpected(_region) ? F("as on a stock board") : F("odd, see log"));
 
     // Not settings, and not part of the result: what else the machine is.
     setInk(*this, Ink::TEXT);

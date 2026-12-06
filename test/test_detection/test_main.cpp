@@ -10,6 +10,7 @@
 
 #include "Detection.h"
 #include "ModelIo.h"
+#include "boardsim/ModelIMachine.h"
 
 using Detection::LowerCase;
 
@@ -266,6 +267,90 @@ void test_the_bank_a_faulty_chip_ended_the_scan_in_is_tested_too() {
   TEST_ASSERT_EQUAL_UINT16(48, Detection::dramPresentKB({48, 0, 0, 0, 0, 0}));
 }
 
+// ---------------------------------------------------------------------------
+// The unused region and its edges
+// ---------------------------------------------------------------------------
+
+namespace {
+
+// The board model's bus, as the region reads it.
+struct BoardIo {
+  explicit BoardIo(BoardSim::SimBus& simBus) : bus(simBus) {}
+  uint8_t read(uint16_t address) {
+    return bus.readMemory(address);
+  }
+  void pull(uint8_t value) {
+    bus.pull(value);
+  }
+  BoardSim::SimBus& bus;
+};
+
+// A bus where nothing answers but one address that changes from read to
+// read; it counts the reads of the interface's latches.
+struct FlickerIo {
+  uint16_t flickers;
+  uint8_t pulled;
+  uint8_t toggle;
+  uint16_t latchReads;
+  uint16_t lowest;
+  void pull(uint8_t value) {
+    pulled = value;
+  }
+  uint8_t read(uint16_t address) {
+    if (address >= 0x37E0 && address <= 0x37FF) {
+      latchReads++;
+    }
+    if (address >= 0x3000 && address < lowest) {
+      lowest = address;
+    }
+    if (address == flickers) {
+      toggle ^= 0x10;
+      return (uint8_t)(pulled ^ toggle);
+    }
+    return pulled;
+  }
+};
+
+}  // namespace
+
+void test_a_healthy_board_has_a_quiet_gap_and_its_edges() {
+  BoardSim::RevGMachine machine;
+  BoardIo io(machine.bus);
+  Detection::Region region;
+  Detection::readRegion(io, false, region);
+  TEST_ASSERT_EQUAL_HEX16(0x3000, region.first);
+  TEST_ASSERT_EQUAL_UINT8(0, region.changing);
+  TEST_ASSERT_EQUAL_HEX8(0xFF, region.romEnd);
+  TEST_ASSERT_EQUAL_HEX8(0x00, region.gapFirst);
+  TEST_ASSERT_EQUAL_HEX8(0x00, region.gapLast);
+  TEST_ASSERT_EQUAL_HEX8(0xFF, region.videoFirst);
+  TEST_ASSERT_EQUAL_HEX8(0xFF, region.videoLast);
+  TEST_ASSERT_TRUE(Detection::edgesAsExpected(region));
+  TEST_ASSERT_EQUAL_UINT32(0, machine.board.contentions());
+}
+
+void test_an_address_that_changes_between_reads_is_counted() {
+  FlickerIo io = {0x3086, 0, 0, 0, 0xFFFF};  // the second of the sixteen
+  Detection::Region region;
+  Detection::readRegion(io, false, region);
+  TEST_ASSERT_EQUAL_UINT8(1, region.changing);
+  TEST_ASSERT_EQUAL_HEX16(0x3086, region.changedAt);
+  TEST_ASSERT_FALSE(Detection::edgesAsExpected(region));  // no ROM, no video RAM
+}
+
+// 37E0-37FF is never read; on a Japanese board the gap begins at 3400.
+void test_the_region_never_reads_the_interface_and_moves_on_japanese_boards() {
+  FlickerIo io = {0, 0, 0, 0, 0xFFFF};
+  Detection::Region region;
+  Detection::readRegion(io, false, region);
+  TEST_ASSERT_EQUAL_UINT16(0, io.latchReads);
+  FlickerIo japanese = {0, 0, 0, 0, 0xFFFF};
+  Detection::readRegion(japanese, true, region);
+  TEST_ASSERT_EQUAL_HEX16(0x3400, region.first);
+  TEST_ASSERT_EQUAL_UINT16(0, japanese.latchReads);
+  TEST_ASSERT_EQUAL_HEX16(0x33FF, japanese.lowest);  // the ROM's last byte, socket D's
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_dram_size_of_the_standard_configurations);
@@ -289,5 +374,8 @@ int main(int, char**) {
   RUN_TEST(test_the_lower_case_probe_leaves_the_screen_as_it_found_it);
   RUN_TEST(test_a_rom_area_that_reads_one_value_is_recognised);
   RUN_TEST(test_the_checksums_of_real_roms_are_not_taken_for_one_value);
+  RUN_TEST(test_a_healthy_board_has_a_quiet_gap_and_its_edges);
+  RUN_TEST(test_an_address_that_changes_between_reads_is_counted);
+  RUN_TEST(test_the_region_never_reads_the_interface_and_moves_on_japanese_boards);
   return UNITY_END();
 }

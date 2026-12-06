@@ -280,6 +280,7 @@ Diagnosis it stays on the screen until you press a button.
 | Quick probes | A short look at everything the bus reaches, while the bus is held anyway: is the ROM's place driven and the gap behind it silent, does each bit of video RAM and of each 16K of DRAM keep what is written, does port FF answer, is the keyboard at rest. "28 passed", or "1 of 28 failed". They decide nothing on this screen; what they found goes to the parts ledger, which says which parts it clears and which it puts under suspicion |
 | ROM | The ROM set, if its checksums are in the library's table |
 | Char Mode | 64 or 32 characters to the line, as the machine reports it |
+| 3000-37DF, Edges | Between the ROM and the keyboard nothing answers (`3400-37DF` on a Japanese board, whose ROM socket D is at `3000`). Sixteen addresses there are read eight times each: "quiet", or how many of them read differently from one read to the next - something that drives now and then. The edges: the ROM's last byte and the first and last of video RAM drive all eight lines, the gap's first and last byte none. Shown, not judged: the quick probes ask the gap already. `37E0-37FF` is never read here |
 | DRAM Configured | The size the DRAM tests and viewer will use. Every detection sets it until you set it in the DRAM menu; from then on it is yours. "(assumed)" when it is not what answered: no DRAM answered and the standard 16 KB was taken, or a chip with a wrong bit ended the count and its 16K bank is counted in, so that the tests reach it |
 
 The last line is the result, `=== RESULT: PASS ===` when every probe of a setting answered.
@@ -507,6 +508,12 @@ How to read it:
   - "not recognised": the ROMs answer, but their checksums are not in the table. That is a
     version the table lacks as easily as a bad chip (INCONCLUSIVE). Run it again: if the
     checksums are the same both times, they are what your ROMs are.
+
+  Afterwards **`SEL`** asks whether the ROM ignores writes: one byte written at `0000`,
+  `1000` and `2000`, each the inverse of what is there, and read back. "ignored" is what a
+  ROM does; "kept, memory answers" means something that keeps bytes answers in the ROM's
+  place, and what it held is put back. Shown, not judged. It writes, so it waits for you;
+  the board models show no fight on the bus for such a write on any revision.
 - **ROM Viewer** - `0x0000` to `0x33FF` as hex and characters; `RT` sends it to the serial
   port.
 - **ROM Dump** - sends the four areas to the serial port one after the other, each with its
