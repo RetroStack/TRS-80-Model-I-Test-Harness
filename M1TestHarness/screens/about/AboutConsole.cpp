@@ -7,19 +7,107 @@
 #include "../../Buttons.h"
 #include "../../ConsoleFit.h"
 #include "../../CountOf.h"
+#include "../../QrPicture.h"
 #include "../../ScreenFactory.h"
 #include "../../Texts.h"
 #include "../../globals.h"
 #include "../MainMenu.h"
+#include "../common/QrDraw.h"
 
 namespace {
 
 // The processor's SRAM, from its own header: 8192 bytes on the ATmega2560.
 constexpr uint16_t MEGA_SRAM_BYTES = RAMEND - RAMSTART + 1;
 
+// The Help page's lines. The first character says the ink of the line's
+// first word, up to and with its colon - the LED's colour, in that colour -
+// and is not drawn: B blue, Y yellow, G green, R red, S a heading, P a
+// prompt, T plain text. The short form fits 11 columns, beside the code on
+// the narrow panels.
+const char ABOUT_HELP_S1[] PROGMEM = "SGuide:";
+const char ABOUT_HELP_S2[] PROGMEM = "Tretrostack.";
+const char ABOUT_HELP_S3[] PROGMEM = "Tgithub.io/h";
+const char ABOUT_HELP_S4[] PROGMEM = "BBlu: busy";
+const char ABOUT_HELP_S5[] PROGMEM = "YYel: you";
+const char ABOUT_HELP_S6[] PROGMEM = "GGrn: PASS";
+const char ABOUT_HELP_S7[] PROGMEM = "RRed: FAIL";
+const char* const ABOUT_HELP_SHORT[] PROGMEM = {ABOUT_HELP_S1, ABOUT_HELP_S2, ABOUT_HELP_S3,
+                                                ABOUT_HELP_S4, ABOUT_HELP_S5, ABOUT_HELP_S6,
+                                                ABOUT_HELP_S7};
+const char ABOUT_HELP_L1[] PROGMEM = "SThe guide:";
+const char ABOUT_HELP_L2[] PROGMEM = "Tretrostack.github.io/h";
+const char ABOUT_HELP_L3[] PROGMEM = "T";
+const char ABOUT_HELP_L4[] PROGMEM = "SThe LED:";
+const char ABOUT_HELP_L5[] PROGMEM = "BBlue:   busy, bus held";
+const char ABOUT_HELP_L6[] PROGMEM = "YYellow: your turn, or";
+const char ABOUT_HELP_L7[] PROGMEM = "T        inconclusive";
+const char ABOUT_HELP_L8[] PROGMEM = "GGreen:  PASS";
+const char ABOUT_HELP_L9[] PROGMEM = "RRed:    FAIL";
+const char ABOUT_HELP_L10[] PROGMEM = "TOff:    nothing to report";
+const char* const ABOUT_HELP_LONG[] PROGMEM = {
+    ABOUT_HELP_L1, ABOUT_HELP_L2, ABOUT_HELP_L3, ABOUT_HELP_L4, ABOUT_HELP_L5,
+    ABOUT_HELP_L6, ABOUT_HELP_L7, ABOUT_HELP_L8, ABOUT_HELP_L9, ABOUT_HELP_L10};
+const char ABOUT_HELP_BACK[] PROGMEM = "PM: back";  // where no footer says it
+
+// The longest line of each form fits its columns (the code and the closing
+// nul are not drawn).
+static_assert(sizeof(ABOUT_HELP_S2) - 2 <= QrPicture::SHORT_COLUMNS, "short form too wide");
+static_assert(sizeof(ABOUT_HELP_L10) - 2 <= QrPicture::LONG_COLUMNS, "long form too wide");
+static_assert(sizeof(ABOUT_HELP_LONG) / sizeof(ABOUT_HELP_LONG[0]) <= QrPicture::LONG_LINES,
+              "long form too high");
+
+// The LED's blue, light enough to read on black.
+constexpr uint16_t ABOUT_HELP_BLUE = 0x051F;
+
+uint16_t aboutHelpInk(char code) {
+  if (code == 'B') {
+    return ABOUT_HELP_BLUE;
+  }
+  if (code == 'Y') {
+    return Ink::YELLOW;
+  }
+  if (code == 'G') {
+    return Ink::GREEN;
+  }
+  if (code == 'R') {
+    return Ink::RED;
+  }
+  if (code == 'S') {
+    return Ink::STEP;
+  }
+  if (code == 'P') {
+    return Ink::PROMPT;
+  }
+  return Ink::TEXT;
+}
+
+// One line at x, y: its first word in the ink its code says, the rest as text.
+void aboutHelpLine(Adafruit_GFX& gfx, const char* line, int16_t x, int16_t y) {
+  const char code = (char)pgm_read_byte(line);
+  uint16_t ink = Ink::device(aboutHelpInk(code));
+  gfx.setCursor(x, y);
+  for (const char* c = line + 1;; c++) {
+    const char ch = (char)pgm_read_byte(c);
+    if (ch == '\0') {
+      break;
+    }
+    gfx.setTextColor(ink);
+    gfx.print(ch);
+    if (ch == ':') {
+      ink = Ink::device(Ink::TEXT);
+    }
+  }
+}
+
 }  // namespace
 
-AboutConsole::AboutConsole() : ConsoleScreen() {
+AboutConsole::AboutConsole(Mode mode) : ConsoleScreen(), _mode(mode) {
+  if (mode == Mode::HELP) {
+    setTitleF(ScreenName::help());
+    const __FlashStringHelper* buttons[] = {Hint::back()};
+    setButtonItemsF(buttons, countOf(buttons));
+    return;
+  }
   setTitleF(ScreenName::about());
 
   // RIGHT sends the report; every other button leaves this screen, not only
@@ -28,7 +116,53 @@ AboutConsole::AboutConsole() : ConsoleScreen() {
   setButtonItemsF(buttons, countOf(buttons));
 }
 
+// The Help page: the code at the left, the text beside it. A content area
+// too low for the code at two pixels a module - the 128x64 panels' - gives
+// way to the whole panel, the title band with it.
+void AboutConsole::_showHelp() {
+  int16_t left = (int16_t)_getContentLeft();
+  int16_t top = (int16_t)_getContentTop();
+  uint16_t width = _getContentWidth();
+  uint16_t height = _getContentHeight();
+  Adafruit_GFX& gfx = M1Shield.getGFX();
+  const uint8_t side = QrPicture::HELP_MODULES + 2 * QrPicture::QUIET;
+  if (height < (uint16_t)side * 2) {
+    left = 0;
+    top = 0;
+    width = M1Shield.getScreenWidth();
+    height = M1Shield.getScreenHeight();
+    gfx.fillRect(0, 0, (int16_t)width, (int16_t)height, M1Shield.convertColor(Ink::BACKGROUND));
+  }
+  const QrPicture::HelpLayout layout =
+      QrPicture::helpLayout(left, top, width, height, QrPicture::HELP_MODULES);
+  if (layout.module > 0) {
+    drawQrCode(QrPicture::HELP_BITS, true, QrPicture::HELP_MODULES, layout.codeX, layout.codeY,
+               layout.module);
+  }
+  const char* const* lines = layout.longText ? ABOUT_HELP_LONG : ABOUT_HELP_SHORT;
+  const uint8_t count =
+      layout.longText ? (uint8_t)countOf(ABOUT_HELP_LONG) : (uint8_t)countOf(ABOUT_HELP_SHORT);
+  const bool back = isSmallDisplay();
+  const uint8_t shown = (uint8_t)(count + (back ? 1 : 0));
+  const uint16_t block = (uint16_t)shown * QrPicture::CHAR_HEIGHT;
+  int16_t y = (int16_t)(top + (height > block ? (height - block) / 2 : 0));
+  gfx.setTextSize(1);
+  gfx.setTextWrap(false);
+  for (uint8_t i = 0; i < count; i++) {
+    aboutHelpLine(gfx, (const char*)pgm_read_ptr(&lines[i]), layout.textX, y);
+    y = (int16_t)(y + QrPicture::CHAR_HEIGHT);
+  }
+  if (back) {
+    aboutHelpLine(gfx, ABOUT_HELP_BACK, layout.textX, y);
+  }
+  M1Shield.display();
+}
+
 void AboutConsole::_executeOnce() {
+  if (_mode == Mode::HELP) {
+    _showHelp();
+    return;
+  }
   // Read, not watched: a full page waits for a button.
   setPagingMode(PAGING_WAIT_BUTTON);
   // Display information about the test harness
@@ -108,6 +242,9 @@ void AboutConsole::_executeOnce() {
 }
 
 Screen* AboutConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
+  if (_mode == Mode::HELP) {
+    return (action & BUTTON_MENU) ? makeScreen<MainMenu>() : nullptr;
+  }
   if (isJoystickRepeat(action, _joystickRepeat)) {
     return nullptr;  // a joystick held to one side sends the report once per interval
   }

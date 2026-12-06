@@ -38,6 +38,7 @@
 
 // Shared by the screens of several menus
 #include "./screens/common/MemoryViewerConsole.cpp"
+#include "./screens/common/QrDraw.cpp"
 #include "./screens/common/RAMTestSuiteConsole.cpp"
 #include "./screens/common/RamSingleTestMenu.cpp"
 
@@ -52,9 +53,6 @@
 #include "./screens/expansion/EiCheckConsole.cpp"
 #include "./screens/expansion/EiRamTestSuiteConsole.cpp"
 #include "./screens/expansion/ExpansionMenu.cpp"
-
-// Help
-#include "./screens/help/HelpConsole.cpp"
 
 // Keyboard
 #include "./screens/keyboard/KeyboardTester.cpp"

@@ -51,7 +51,7 @@ Folders under `M1TestHarness/screens/` follow the main menu. Titles are the menu
 | Exp Interface | `expansion/ExpansionMenu` | `expansion/EiCheckConsole`, `expansion/EiRamTestSuiteConsole` |
 | About | `about/AboutConsole` | - |
 | Shield Test | `shield/ShieldTestConsole` | - |
-| Help | `help/HelpConsole` | - |
+| Help | `about/AboutConsole`, its `HELP` mode | - |
 
 `common/RAMTestSuiteConsole` is the base of the three RAM suites: it owns the start prompt,
 the run, the stop and the summary; the subclasses say which range and which ICs.
@@ -205,7 +205,8 @@ Each list names the files a change touches and the documents that follow it.
   (`sim/scenarios/menus.txt`, `check.sh` rule 17).
 - What it does to the Model I goes into "Who takes the bus" above, and every bus access
   through `BusScope`, or into constraints section 5 if it cannot.
-- A section in the user guide, its page in Help (`help/HelpConsole`), and a scenario.
+- A section in the user guide, and a scenario. Help on the device is a QR code to the guide
+  (`AboutConsole::Mode::HELP`): it has no page per screen.
 
 **A test area** - something that judges and keeps a result:
 

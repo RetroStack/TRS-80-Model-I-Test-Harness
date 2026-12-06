@@ -1,0 +1,22 @@
+name    Help: one page, the guide's QR code and the LED's colours; only MENU leaves it
+
+# Help is a page of About (AboutConsole::Mode::HELP) since 1.6.0: the bench
+# draws nothing, so what is checked here is that it opens, that RIGHT does
+# not send About's report, and that MENU leads back, within the heap and
+# stack the budgets allow.
+
+target  model-i revg
+
+wait    "opening screen 'Main Menu'" 90000
+select  "Help"
+wait    "opening screen 'Help'" 5000
+press   RIGHT
+press   SELECT
+press   UP
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+refuse  "Report: BEGIN"
+
+ram used below 3272
+rules   clean
+fights  none

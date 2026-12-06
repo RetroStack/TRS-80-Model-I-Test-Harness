@@ -15,7 +15,6 @@
 #include "./diagnosis/DiagnosisConsole.h"
 #include "./dram/DRAMMenu.h"
 #include "./expansion/ExpansionMenu.h"
-#include "./help/HelpConsole.h"
 #include "./keyboard/KeyboardTester.h"
 #include "./rom/ROMMenu.h"
 #include "./shield/ShieldTestConsole.h"
@@ -104,8 +103,8 @@ Screen* MainMenu::_getSelectedMenuItemScreen(int index) {
     case ITEM_SHIELD_TEST:  // the harness's own buttons and LED
       return makeScreen<ShieldTestConsole>();
 
-    case ITEM_HELP:
-      return makeScreen<HelpConsole>();
+    case ITEM_HELP:  // a page of About: the guide's QR code and the LED's colours
+      return makeScreen<AboutConsole>(AboutConsole::Mode::HELP);
 
     default:
       // No action for invalid index
