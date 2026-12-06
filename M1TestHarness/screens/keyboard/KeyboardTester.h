@@ -6,6 +6,7 @@
 #include "../../BusScope.h"
 #include "../../Buttons.h"
 #include "../../KeyTestState.h"
+#include "../../KeyboardEvidence.h"
 #include "../../Timing.h"
 
 // The keyboard test: every key of the Model I's keyboard, marked while it is
@@ -26,6 +27,13 @@
 //
 // The LED shows key activity here, not a result. RIGHT clears the progress,
 // and asks for a second press first.
+//
+// SELECT opens the Done page: the rows and columns of the matrix none of
+// whose keys went down. UP and DOWN move over them, SELECT ticks one whose
+// every key was pressed; RIGHT records - each row or column a key of which
+// went down passes, each one ticked fails, so that a whole dead row or
+// column names its driver or buffer (KeyboardEvidence.h). MENU there goes
+// back to the keys. Once a session.
 class KeyboardTester : public ContentScreen {
  public:
   KeyboardTester();
@@ -67,6 +75,11 @@ class KeyboardTester : public ContentScreen {
 
   JoystickRepeat _joystickRepeat;
 
+  // The Done page: shown instead of the view while `_done`.
+  KeyboardEvidence::DonePage _page;
+  bool _done;
+  bool _recorded;  // once a session
+
   // The keyboard is read through the bus for as long as the screen is open:
   // taken in open(), given back in close(). When the bus could not be taken
   // the screen stays up but does not poll the keyboard.
@@ -80,6 +93,9 @@ class KeyboardTester : public ContentScreen {
   void _pollKeys();
   void _logRow(const __FlashStringHelper* text, uint8_t row, uint8_t mask);
   void _logSummary();
+  void _openDone();
+  void _record();
+  bool _drawDone();
 
   // Drawing. Both views are made of the same cells.
   bool _drawKeys(bool fullDraw);

@@ -1,0 +1,40 @@
+name    The keyboard's Done page: the rows and columns with no key seen, a tick, and the result
+#
+# Main Menu > Keyboard, three keys pressed: A (row 0, column 1), ENTER (row
+# 6, column 0) and SHIFT (row 7, column 0). SELECT opens the Done page with
+# the rows and columns none of whose keys went down: rows 1 to 5 and
+# columns 2 to 7. A line that is not ticked says nothing - its keys may not
+# have been pressed; one ticked fails. Here the cursor goes down to the
+# second line, row 2, which is ticked: RIGHT records, and the result names
+# it. MENU from the keys leads back to the main menu.
+
+target  model-i revg
+wait    "opening screen 'Main Menu'" 60000
+select  "Keyboard"
+expect  "Keyboard: START keys=52" 10000
+idle
+key     A down
+expect  "Keyboard: key A down (row 0, col 1)" 5000
+key     A up
+key     ENTER down
+expect  "Keyboard: key ENT down (row 6, col 0)" 5000
+key     ENTER up
+key     LSHIFT down
+expect  "Keyboard: key SHF down (row 7, col 0)" 5000
+key     LSHIFT up
+press   SELECT
+expect  "Keyboard: done asked, rows=3E columns=FC with no key seen" 5000
+press   DOWN
+press   SELECT
+press   RIGHT
+expect  "[ERR ] Keyboard: RESULT FAIL rows=C1 columns=03 dead rows=04 columns=00" 5000
+# Once a session: a second record is refused.
+press   SELECT
+press   RIGHT
+press   MENU
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+
+rules   clean
+fights  none
+refresh below 2000

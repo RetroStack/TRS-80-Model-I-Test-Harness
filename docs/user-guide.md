@@ -569,6 +569,14 @@ while it is open.
   In the matrix, a whole row or column that does not respond points at its address or data
   line.
 - `RT` clears the progress; it asks you to press it twice.
+- **`SEL` opens the Done page**: the rows and columns of the matrix none of whose keys went
+  down. A row is an address line through a row driver (`kb.Z1`, `kb.Z2`), a column a data
+  bit through a column buffer (`kb.Z3`, `kb.Z4`). A line that registered nothing is not a
+  fault by that alone - its keys may not have been pressed - so `UP` and `DN` move over the
+  lines and `SEL` ticks the ones **whose every key you pressed**. `RT` records: each row and
+  column a key of which went down passes, each one ticked fails (`Keyboard: RESULT`, and
+  the mark beside the row). Once a session; with no key pressed and nothing ticked nothing is
+  recorded. `M` goes back to the keys.
 - When you leave, the serial log lists the keys that were not pressed, and the row or
   column they share if they share one.
 

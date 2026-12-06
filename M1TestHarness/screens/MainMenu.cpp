@@ -136,6 +136,8 @@ const __FlashStringHelper* MainMenu::_getMenuItemConfigValueF(uint8_t index) {
       return Globals.getLastOutcomeMark(TestArea::ROM);
     case ITEM_VIDEO:
       return Globals.getLastOutcomeMark(TestArea::VRAM);
+    case ITEM_KEYBOARD:  // what its Done page recorded
+      return Globals.getLastOutcomeMark(TestArea::KEYBOARD);
     case ITEM_EXPANSION:  // two judged tests: a FAIL of either is the row's
       return Globals.getLastOutcomeMark(TestArea::EI_CHECK, TestArea::EI_RAM);
     default:

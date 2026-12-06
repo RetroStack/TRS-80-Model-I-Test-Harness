@@ -16,6 +16,7 @@
 #include "../../Texts.h"
 #include "../../globals.h"
 #include "../MainMenu.h"
+#include "../diagnosis/DiagnosisConsole.h"
 
 constexpr uint16_t KEY_POLL_MS = 100;  // how often the key matrix is read
 
@@ -57,14 +58,19 @@ KeyboardTester::KeyboardTester() : ContentScreen() {
   _statusX = 0;
   _statusY = NO_STATUS_LINE;
   _shownTested = NOTHING_SHOWN;
+  _done = false;
+  _recorded = false;
 
   _updateModeTitle();
 
-  const __FlashStringHelper* buttons[] = {Hint::back(), F("RT:Reset"), F("UP/DN:View")};
+  const __FlashStringHelper* buttons[] = {Hint::back(), F("RT:Reset"), F("DN:View"), F("SEL:Done")};
   setButtonItemsF(buttons, countOf(buttons));
 }
 
 const __FlashStringHelper* KeyboardTester::_modeTitle() const {
+  if (_done) {
+    return F("Keys: Done");
+  }
   switch (_currentMode) {
     case Mode::MATRIX:
       return F("Key Matrix");
@@ -311,6 +317,10 @@ void KeyboardTester::_drawContent() {
 // Draws the current view: all of it, or only the keys whose look has changed.
 // Returns whether anything was drawn.
 bool KeyboardTester::_drawKeys(bool fullDraw) {
+  if (_done) {
+    _keys.clearDirty();
+    return fullDraw && _drawDone();
+  }
   bool drawn = false;
   switch (_currentMode) {
     case Mode::GRAPHICAL:
@@ -567,11 +577,40 @@ void KeyboardTester::_drawKeyCell(int x, int y, int width, int height, const cha
 }
 
 Screen* KeyboardTester::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
+  if (_done) {  // the Done page: MENU back to the keys
+    if (action & BUTTON_MENU) {
+      _done = false;
+    } else if (isJoystickRepeat(action, _joystickRepeat)) {
+      return nullptr;
+    } else if (action & UP_ANY) {
+      _page.move(-1);
+    } else if (action & DOWN_ANY) {
+      _page.move(1);
+    } else if (action & BUTTON_SELECT) {
+      _page.tick();
+    } else if ((action & RIGHT_ANY) && pressIsDeliberate()) {
+      _record();
+    } else {
+      return nullptr;
+    }
+    _updateModeTitle();
+    _headerStale = true;
+    _needsFullRedraw = true;
+    return nullptr;
+  }
   if (action & BUTTON_MENU) {  // MENU
+    if (Screen* back = backToDiagnosis()) {
+      return back;
+    }
     return makeScreen<MainMenu>();
   }
   if (isJoystickRepeat(action, _joystickRepeat)) {
     return nullptr;  // a joystick held to one side switches the view once at a time
+  }
+
+  if ((action & BUTTON_SELECT) && _bus.held()) {  // the Done page
+    _openDone();
+    return nullptr;
   }
 
   if (action & RIGHT_ANY) {  // Reset the progress: there is none without the bus
@@ -636,4 +675,95 @@ void KeyboardTester::_switchMode(uint8_t step) {
   _needsFullRedraw = true;
   _headerStale = true;
   Globals.logger.infoF(F("Keyboard: view %S"), _modeTitle());
+}
+
+// The Done page, from what the keys have shown so far.
+void KeyboardTester::_openDone() {
+  _page.begin(KeyboardEvidence::seenIn(_keys));
+  _done = true;
+  _updateModeTitle();
+  _headerStale = true;
+  _needsFullRedraw = true;
+  Globals.logger.infoF(F("Keyboard: done asked, rows=%02X columns=%02X with no key seen"),
+                       _page.deadRows, _page.deadColumns);
+}
+
+// What the Done page says, once a session: each row and column a key of
+// which went down passes, each one ticked fails. Nothing pressed and
+// nothing ticked records nothing.
+void KeyboardTester::_record() {
+  if (_recorded) {
+    notifyIfShown(*this, F("Recorded already"));
+    return;
+  }
+  const KeyboardEvidence::Seen seen = KeyboardEvidence::seenIn(_keys);
+  const KeyboardEvidence::Lines lines = KeyboardEvidence::linesOf(seen, _page);
+  if (lines.empty()) {
+    Globals.logger.infoF(F("Keyboard: nothing to record, no key pressed"));
+    notifyIfShown(*this, F("No key pressed"));
+    return;
+  }
+  _recorded = true;
+  const bool failed = (lines.rowsFailed | lines.columnsFailed) != 0;
+  const TestOutcome outcome = outcomeOf(failed);
+  Globals.setLastOutcome(TestArea::KEYBOARD, outcome);
+  if (failed) {
+    Globals.logger.errF(F("Keyboard: RESULT FAIL rows=%02X columns=%02X dead rows=%02X "
+                          "columns=%02X"),
+                        lines.rowsPassed, lines.columnsPassed, lines.rowsFailed,
+                        lines.columnsFailed);
+  } else {
+    Globals.logger.infoF(F("Keyboard: RESULT PASS rows=%02X columns=%02X"), lines.rowsPassed,
+                         lines.columnsPassed);
+  }
+  _done = false;
+  notifyIfShown(*this, F("Recorded"));
+}
+
+// The rows and columns none of whose keys went down, a line each with its
+// tick, as many as fit around the cursor; the buttons under them.
+bool KeyboardTester::_drawDone() {
+  Adafruit_GFX& gfx = M1Shield.getGFX();
+  const int16_t left = (int16_t)(_getContentLeft() + 2);
+  const int16_t top = (int16_t)(_getContentTop() + 1);
+  const uint16_t rows = (uint16_t)(_getContentHeight() / 9);
+  gfx.setTextSize(1);
+  gfx.setTextWrap(false);
+  int16_t y = top;
+  gfx.setTextColor(Ink::device(Ink::STEP));
+  gfx.setCursor(left, y);
+  const uint8_t count = _page.count();
+  gfx.print(count == 0 ? F("A key seen in every") : F("No key seen in:"));
+  y = (int16_t)(y + 9);
+  const uint16_t listRows = rows > 3 ? (uint16_t)(rows - 3) : 1;
+  if (count == 0) {
+    gfx.setTextColor(Ink::device(Ink::PASS));
+    gfx.setCursor(left, y);
+    gfx.print(F("row and column."));
+    y = (int16_t)(y + 9);
+  }
+  const uint8_t first =
+      _page.cursor >= listRows ? (uint8_t)(_page.cursor - listRows + 1) : (uint8_t)0;
+  for (uint8_t i = first; i < count && i < first + listRows; i++) {
+    bool isRow = false;
+    uint8_t index = 0;
+    _page.lineAt(i, isRow, index);
+    gfx.setTextColor(Ink::device(i == _page.cursor ? Ink::VALUE : Ink::TEXT));
+    gfx.setCursor(left, y);
+    gfx.print(i == _page.cursor ? F("> ") : F("  "));
+    gfx.print(_page.ticked(i) ? F("[x] ") : F("[ ] "));
+    gfx.print(isRow ? F("Row ") : F("Col "));
+    gfx.print(index);
+    gfx.print(isRow ? F(" (A") : F(" (D"));
+    gfx.print(index);
+    gfx.print(')');
+    y = (int16_t)(y + 9);
+  }
+  y = (int16_t)(_getContentTop() + _getContentHeight() - 18);
+  gfx.setTextColor(Ink::device(Ink::PROMPT));
+  gfx.setCursor(left, y);
+  gfx.print(count == 0 ? F("") : F("SEL: all pressed"));
+  gfx.setCursor(left, (int16_t)(y + 9));
+  gfx.print(F("RT:record M:keys"));
+  return true;
 }
