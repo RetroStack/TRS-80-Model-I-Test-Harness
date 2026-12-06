@@ -56,6 +56,15 @@ this firmware; no edition's or arrangement's notation was copied. Before 1.3.0 t
 had seven themes of films, games and television series still under copyright, with no licence
 recorded; these are gone.
 
+## The QR encoder
+
+`M1TestHarness/QrCode.h`, which makes the QR codes of the Help page and the board map, is
+written for this firmware from the standard, ISO/IEC 18004. How it counts the third penalty
+rule - finder-like patterns, over the lengths of a row's last seven runs - follows Project
+Nayuki's QR Code generator library (MIT, notice below). The symbols its host test compares
+against are made at development time by qrcodegen 1.8.0 and qrcode 8.2
+(`scripts/qr/make_vectors.py`); neither is in any image.
+
 ## Notices
 
 ### TRS-80 Model I Arduino Library
@@ -177,3 +186,26 @@ SOFTWARE.
 Each says in its README: "Written by Limor Fried/Ladyada for Adafruit Industries. MIT
 license, all text above must be included in any redistribution." The MIT License's text is
 the one of Adafruit BusIO above, with "Copyright (c) Adafruit Industries".
+
+### QR Code generator library (Project Nayuki)
+
+```text
+Copyright (c) Project Nayuki. (MIT License)
+https://www.nayuki.io/page/qr-code-generator-library
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+- The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+- The Software is provided "as is", without warranty of any kind, express or
+  implied, including but not limited to the warranties of merchantability,
+  fitness for a particular purpose and noninfringement. In no event shall the
+  authors or copyright holders be liable for any claim, damages or other
+  liability, whether in an action of contract, tort or otherwise, arising from,
+  out of or in connection with the Software or the use or other dealings in the
+  Software.
+```
