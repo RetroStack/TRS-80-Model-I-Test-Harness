@@ -4,6 +4,7 @@
 #include <ConsoleScreen.h>
 
 #include "../../PageWaitCue.h"
+#include "../../Timing.h"
 
 // EI Check: the Expansion Interface's clock, its interrupt line and its
 // RAM, with or without a Model I on the cable. Exp Interface > EI Check.
@@ -24,11 +25,22 @@
 //
 // What it finds goes to the parts ledger - unless the target that is set
 // has no Expansion Interface: then it is shown and not kept.
+//
+// EI Writes is this screen too, in two modes (Exp Interface > EI Writes):
+// ASK says what will be written - the floppy controller's registers, each
+// drive's select, with the loopback plug the printer port - and what to do
+// first, and writes nothing; SELECT says whether the plug is fitted, RIGHT
+// twice starts. WRITES runs the read checks as a gate and then EiWrites.h,
+// which writes only what EiWriteList.h lists (docs/constraints.md, section
+// 14). A class of its own would take some 62 bytes of static RAM for its
+// table of virtual functions.
 class EiCheckConsole : public ConsoleScreen {
  public:
   PAGE_WAIT_CUE
 
-  EiCheckConsole();
+  enum class Mode : uint8_t { CHECK, ASK, WRITES };
+
+  explicit EiCheckConsole(Mode mode = Mode::CHECK, bool plug = false);
   Screen* actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) override;
   void close() override;
 
@@ -37,6 +49,14 @@ class EiCheckConsole : public ConsoleScreen {
 
  private:
   struct Io;  // the bus through the library; defined in the .cpp
+
+  Mode _mode;
+  bool _plug;            // EI Writes: the operator says the loopback plug is fitted
+  ConfirmWindow _start;  // EI Writes: RIGHT asks, RIGHT again within it starts
+
+  void _runCheck();
+  void _showAsk();
+  void _runWrites();
 };
 
 #endif  // EI_CHECK_CONSOLE_H

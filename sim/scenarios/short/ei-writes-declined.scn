@@ -1,0 +1,33 @@
+name    EI Writes asks first: SELECT says the plug, one RIGHT asks, and MENU leaves with nothing written
+
+# EI Writes writes to the interface's latches only after the operator has
+# pressed RIGHT twice within three seconds. One press only asks; SELECT
+# turns the plug yes and no; MENU leaves. Nothing reaches 37E0-37FF: the
+# scenario does not allow EI Writes' writes, so a single write there would
+# break latch-write.
+
+target  ei
+
+expect  "Target: RESULT proposed=EI alone" 30000
+press   SELECT
+wait    "opening screen 'Main Menu'" 60000
+
+select  "Exp Interface"
+wait    "opening screen 'Exp Interface'" 5000
+select  "EI Writes"
+wait    "opening screen 'EI Writes'" 5000
+press   SELECT
+expect  "EI Writes: plug fitted=1" 5000
+wait    "opening screen 'EI Writes'" 5000
+press   RIGHT
+expect  "EI Writes: asked, press RIGHT again to start" 5000
+# The question lapses: a RIGHT after it only asks again.
+run     4000
+press   RIGHT
+expect  "EI Writes: asked, press RIGHT again to start" 5000
+press   MENU
+wait    "opening screen 'Exp Interface'" 5000
+refuse  "EI Writes: START"
+
+rules   clean
+fights  none

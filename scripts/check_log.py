@@ -150,7 +150,7 @@ def refusable(text, formats):
     """A text the firmware can write (see the module's description). After a tag the words
     have to come from a format, not from the value of a conversion - or be the words of a
     string of their own, handed to one: "Ledger: not explained"."""
-    tag = re.match(r"[A-Z][A-Za-z0-9]*(?: RAM)?: ", text)
+    tag = re.match(r"[A-Z][A-Za-z0-9]*(?: RAM| Writes)?: ", text)
     skip = tag.end() if tag else 0
     if any(printable_by(tokens, text, skip) for tokens in formats):
         return True
@@ -176,7 +176,7 @@ def main():
                 if fmt.startswith("%S: "):
                     tag = None  # from a variable
                 else:
-                    head = re.match(r"([A-Z][A-Za-z0-9]*(?: RAM)?): ", fmt)
+                    head = re.match(r"([A-Z][A-Za-z0-9]*(?: RAM| Writes)?): ", fmt)
                     if not head:
                         findings.append('%s: "%s" starts with no tag' % (where, fmt))
                         continue

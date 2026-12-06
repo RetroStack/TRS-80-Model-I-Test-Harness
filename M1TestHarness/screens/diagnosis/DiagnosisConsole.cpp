@@ -677,6 +677,8 @@ Screen* DiagnosisConsole::_openNext() {
       return makeScreen<ROMDetectionConsole>();
     case TestArea::EI_CHECK:
       return makeScreen<EiCheckConsole>();
+    case TestArea::EI_WRITES:  // asks first: nothing is written before RIGHT twice
+      return makeScreen<EiCheckConsole>(EiCheckConsole::Mode::ASK, false);
     case TestArea::DRAM:
       return makeScreen<DRAMTestSuiteConsole>();
     case TestArea::VRAM:

@@ -645,7 +645,7 @@ should: pin 1 `RAS*`, pin 23 `TEST*`, ground on pins 8, 29 and 37.
 ### EI Check
 
 About two seconds. It reads the interface's registers at `37E0`-`37FF` and **writes nothing
-there**: no drive is selected, nothing goes to a printer, the floppy controller gets no
+there** ([EI Writes](#ei-writes) does, once you agree): no drive is selected, nothing goes to a printer, the floppy controller gets no
 command. Reading answers the clock's interrupt, which nobody else counts while the harness
 holds the bus. In each bank of RAM that answers, fifteen cells are written and put back.
 
@@ -671,6 +671,41 @@ Interface: then it is shown and not kept, and the screen says so. The same holds
 test: what HW Detection, ROM Detection and the DRAM and VRAM tests find is kept only when
 Target has a Model I (or is not set), what EI Check and EI RAM find only when it has an
 interface. The bus check is always kept.
+
+### EI Writes
+
+The checks that EI Check cannot make without writing to the interface's latches: the floppy
+controller's registers, the drive select and its motor timer, and with a loopback plug the
+printer port. About seven seconds, most of it the motor timer. **It writes to `37E0`-`37EF`**,
+and only what `M1TestHarness/EiWriteList.h` lists: one drive at a time at `37E0`, `00` at
+`37E4`, Force Interrupt and no other command at `37EC`, the track and data registers, sector
+numbers up to `1F` (a Radio Shack doubler takes the top bits for density, side and
+precompensation), and the printer latch only with the plug. Never a mirror (`37E1`-`37E3`,
+`37F0`-`37FF` and so on).
+
+It asks first. The page says what will be written and what to do: **take any disks out of
+the drives** - each drive is selected in turn, and its motor runs for about three seconds -
+and **unplug a printer**: every write to `37E8` strobes it. SELECT says whether the loopback
+plug is fitted (on the printer connector `J4`, pins 3-21, 5-23, 7-25 and 9-28: the four data
+lines back onto the four status lines). RIGHT once asks, **RIGHT again within three seconds
+starts**; MENU leaves with nothing written.
+
+Then EI Check's clock check runs as the gate - an interface that does not answer is not
+written to - and:
+
+| On the screen | What is asked |
+| --- | --- |
+| Controller idle, not ready | With no drive selected and Force Interrupt sent, the controller's status drives all eight lines, says NOT READY and is not busy. Otherwise **its registers are not written at all**: what keeps a write that goes astray harmless is that no drive is selected, and the screen says so |
+| Registers, bits 0-3 (Z50) and bits 4-7 (Z51) | The track, sector and data registers keep walking ones and zeros, each read checked as driven: a bit that fails names its half of the data path |
+| Three registers apart | They hold three different values at once: `A0` and `A1` reach the controller |
+| Idle after Force Interrupt | After the walk the controller is not busy |
+| Writes there select no drive | Writes to the registers (and to `37E8`) with the low four bits set do not reach the drive select |
+| Drive *n* selected: READY | Selecting each drive alone makes the controller ready, and clearing it undoes that: `Z47`, `Z46`, the motor timer `Z33` |
+| 37E4 leaves the drive | A write to the cassette select does not reach the drive select |
+| Printer port, through plug | With the plug, each bit written to `37E8` comes back on its status line (`D0` on `D7` ... `D3` on `D4`). "No loopback plug seen" when every read is `F0` |
+| Motor timer holds 1.5 s, lets go within 5 s | The drive select stays for the motor timer's 2.97 s and no longer; the time is shown |
+
+The result goes beside the row and to the log (`EI Writes: RESULT`).
 
 ### EI RAM
 

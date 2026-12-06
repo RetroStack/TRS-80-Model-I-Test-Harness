@@ -6,7 +6,8 @@
 #include "../../HeldLineGate.h"
 
 // Exp Interface: what the harness can ask an Expansion Interface, with a
-// Model I on its cable or without one: EI Check, the RAM suite on its memory
+// Model I on its cable or without one: EI Check, the checks that write to its
+// latches once the operator agrees (EI Writes), the RAM suite on its memory
 // (EI RAM), one algorithm of it (EI Single), and that memory in the viewer
 // (EI Viewer).
 class ExpansionMenu : public MenuScreen {
@@ -21,6 +22,7 @@ class ExpansionMenu : public MenuScreen {
   enum Item : int8_t {
     ITEM_BACK = -1,  // what the menu reports for MENU
     ITEM_CHECK,
+    ITEM_WRITES,
     ITEM_RAM_TESTS,
     ITEM_SINGLE_TEST,
     ITEM_VIEWER,

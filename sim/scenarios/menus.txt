@@ -89,6 +89,7 @@ menu   Exp Interface
 from   M1TestHarness/screens/expansion/ExpansionMenu.cpp menuItems
 opens  kept expansion
 EI Check
+EI Writes
 EI RAM
 EI Single
 EI Viewer

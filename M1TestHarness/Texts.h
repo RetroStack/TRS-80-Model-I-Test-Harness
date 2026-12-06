@@ -142,6 +142,7 @@ const __FlashStringHelper* signalGen();
 const __FlashStringHelper* expInterface();
 // "EI Check"
 const __FlashStringHelper* eiCheck();
+const __FlashStringHelper* eiWrites();
 // "EI RAM"
 const __FlashStringHelper* eiRam();
 // "EI Single"

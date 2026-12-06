@@ -256,6 +256,10 @@ const __FlashStringHelper* eiCheck() {
   return Ledger::areaName(TestArea::EI_CHECK);
 }
 
+const __FlashStringHelper* eiWrites() {
+  return Ledger::areaName(TestArea::EI_WRITES);
+}
+
 const __FlashStringHelper* eiRam() {
   return Ledger::areaName(TestArea::EI_RAM);
 }

@@ -335,7 +335,7 @@ Every line starts with the area it comes from:
 | `Ledger` | The parts ledger: what each test recorded, and the block that Diagnosis and the report write |
 | `Swap` | A swap of two chips: offered, entered, dropped |
 | `DRAM`, `VRAM` | The RAM tests and viewers |
-| `EI`, `EI RAM` | EI Check; the RAM tests and the viewer on the interface's memory. `EI RAM` is the one tag with a space |
+| `EI`, `EI Writes`, `EI RAM` | EI Check; the checks that write to the interface's latches; the RAM tests and the viewer on the interface's memory. `EI Writes` and `EI RAM` are the two tags with a space |
 | `ROM` | ROM detection, viewer and dump |
 | `Video` | The video menu, the mirror, the test screens |
 | `Keyboard` | The keyboard test |

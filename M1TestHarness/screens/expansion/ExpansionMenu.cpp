@@ -15,8 +15,9 @@
 ExpansionMenu::ExpansionMenu() : MenuScreen() {
   setMenuFooter(*this);
   setTitleF(ScreenName::expInterface());
-  const __FlashStringHelper* menuItems[] = {ScreenName::eiCheck(), ScreenName::eiRam(),
-                                            ScreenName::eiSingle(), F("EI Viewer")};
+  const __FlashStringHelper* menuItems[] = {ScreenName::eiCheck(), ScreenName::eiWrites(),
+                                            ScreenName::eiRam(), ScreenName::eiSingle(),
+                                            F("EI Viewer")};
   static_assert(countOf(menuItems) == ITEM_COUNT, "menu items and Item enum differ");
   setMenuItemsF(menuItems, countOf(menuItems));
   _setSelectedMenuItemIndex(Globals.getMenuItem(MenuId::EXPANSION));  // where it was left
@@ -29,6 +30,9 @@ Screen* ExpansionMenu::_getSelectedMenuItemScreen(int index) {
   switch (index) {
     case ITEM_CHECK:
       return makeScreen<EiCheckConsole>();
+
+    case ITEM_WRITES:  // asks first: nothing is written before RIGHT twice
+      return makeScreen<EiCheckConsole>(EiCheckConsole::Mode::ASK, false);
 
     case ITEM_RAM_TESTS:
       if (!_heldLineGate.allows(*this, index, true)) {
@@ -59,6 +63,8 @@ const __FlashStringHelper* ExpansionMenu::_getMenuItemConfigValueF(uint8_t index
   switch (index) {
     case ITEM_CHECK:
       return Globals.getLastOutcomeMark(TestArea::EI_CHECK);
+    case ITEM_WRITES:
+      return Globals.getLastOutcomeMark(TestArea::EI_WRITES);
     case ITEM_RAM_TESTS:
       return Globals.getLastOutcomeMark(TestArea::EI_RAM);
     default:
