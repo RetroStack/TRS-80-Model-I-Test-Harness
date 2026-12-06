@@ -41,7 +41,12 @@ DICTIONARIES = [
     "M1TestHarness/dictionaries/DictionaryRevGEi.h",
     "docs/reference/parts-coverage.md",
 ]
-FILES = BOARDS + DICTIONARIES
+# What scripts/qr/make_vectors.py writes, and the script: the QR encoder's test symbols.
+QR_VECTORS = [
+    "scripts/qr/make_vectors.py",
+    "test/test_qr_code/vectors.h",
+]
+FILES = BOARDS + DICTIONARIES + QR_VECTORS
 
 
 def digest(path):
@@ -77,8 +82,12 @@ def main():
     differing = [path for path in FILES if recorded.get(path) != digest(path)]
     extra = sorted(set(recorded) - set(FILES))
     for path in differing:
-        how = ("run scripts/boardsim/gen_board.py, then scripts/diagnosis/gen_dictionary.py"
-               if path in BOARDS else "run scripts/diagnosis/gen_dictionary.py")
+        if path in BOARDS:
+            how = "run scripts/boardsim/gen_board.py, then scripts/diagnosis/gen_dictionary.py"
+        elif path in QR_VECTORS:
+            how = "run scripts/qr/make_vectors.py"
+        else:
+            how = "run scripts/diagnosis/gen_dictionary.py"
         print("%s is not what its generator wrote: %s, then this script with --write" %
               (path, how))
     for path in extra:
