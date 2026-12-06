@@ -3,6 +3,10 @@
 Newest entry first. Versions follow `major.minor.revision`: revision for additions and
 non-breaking changes, minor for breaking changes, major for rewrites.
 
+## 1.6.0 - 5 December 2026 - Help as a QR code, the board map, and wider testing
+
+Work in progress: this entry is completed by the last commit of the release.
+
 ## 1.5.0 - 5 December 2026 - Walking bits, Walk all, and the Signal Generator in the oscilloscope
 
 The Signal Generator walks bits over the address and data bus, and can walk every line it

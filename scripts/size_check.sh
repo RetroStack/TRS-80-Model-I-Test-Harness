@@ -36,12 +36,14 @@
 # bytes, and the budget is there so that growth is seen, not drifted into.
 # 200,000 until 1.3.0, whose build-outs brought the SSD1306 image to it;
 # 210,000 in 1.3.0, with room for the fault model's larger tables; 220,000
-# since 1.4.0, whose library (2.2.1) is about 12 KB larger than 1.4.0's.
+# from 1.4.0, whose library (2.2.1) is about 12 KB larger than 1.4.0's;
+# 244,000 since 1.6.0, whose probes, wider fault tables, board map and QR
+# codes need about 20 KB more.
 #
 # Override with FLASH_BUDGET / RAM_BUDGET / NEAR_MARGIN in the environment.
 set -eu
 
-FLASH_BUDGET="${FLASH_BUDGET:-220000}"
+FLASH_BUDGET="${FLASH_BUDGET:-244000}"
 NEAR_MARGIN="${NEAR_MARGIN:-256}"
 
 # As sim/scenarios/short/ram-mirror-report.scn: measured 3,240 (1.4.0), 32 bytes

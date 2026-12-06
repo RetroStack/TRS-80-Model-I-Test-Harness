@@ -101,8 +101,8 @@ display:
 
 The largest of the nine display builds are the two OLED ones: 213,626 B of flash with the
 SSD1306 and 3,822 B of static RAM with the SH1106. The budgets CI holds every build to are
-220,000 B of flash (200,000 B before 1.3.0, 210,000 B in 1.3.0; library 2.2.1 is about 12 KB
-larger than 1.4.0) and 4,096 B of static RAM, and for the two OLED ones 3,830 B (3,550 B in
+244,000 B of flash (200,000 B before 1.3.0, 210,000 B in 1.3.0, 220,000 B in 1.4.0 and 1.5.0;
+1.6.0's probes, wider fault tables, board map and QR codes need about 20 KB more) and 4,096 B of static RAM, and for the two OLED ones 3,830 B (3,550 B in
 1.3.0): what heap and stack need at most is measured on the simulated bench (Screen Mirror,
 3,240 B in 1.4.0, 3,500 B in 1.3.0) and held 32 B below the figure the budget is computed
 from (52 B in 1.3.0), and an OLED's 1 KB frame buffer comes on top (`scripts/size_check.sh`).
