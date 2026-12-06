@@ -10,10 +10,12 @@
 #include "../../ConsoleStyle.h"
 #include "../../ControlLines.h"
 #include "../../CountOf.h"
+#include "../../EiAliases.h"
 #include "../../EiChecks.h"
 #include "../../EiWrites.h"
 #include "../../IntRise.h"
 #include "../../ProbeEvidence.h"
+#include "../../Rs232Check.h"
 #include "../../ScreenFactory.h"
 #include "../../StatusLed.h"
 #include "../../Texts.h"
@@ -297,6 +299,11 @@ void EiCheckConsole::_runCheck() {
   // bit that comes with it does not matter.
   const EiChecks::Status requests = EiChecks::statusAt(io, EiChecks::STATUS);
   const EiChecks::Status floppy = EiChecks::statusAt(io, EiChecks::FLOPPY);
+  // The RS-232 card, in IN cycles only: shown, not judged (Rs232Check.h).
+  Rs232Check::Result rs232;
+  Rs232Check::read(io, rs232);
+  // 37E1-37E3 answer as 37E0: shown, not judged (EiAliases.h).
+  const uint8_t aliases = EiAliases::check(io);
 
   ControlLines::release(ControlLine::INT);
   bus.release();
@@ -407,6 +414,28 @@ void EiCheckConsole::_runCheck() {
                          "requests 37E0=%02X driven=%02X (shown, not judged)"),
                        printer.value, printer.driven, floppy.value, floppy.driven, requests.value,
                        requests.driven);
+  const Rs232Check::Verdict card = Rs232Check::verdictOf(rs232);
+  setInk(*this, Ink::TEXT);
+  print(F("37E1-37E3 as 37E0: "));
+  setInk(*this, aliases == EiAliases::ALL ? Ink::VALUE : Ink::WARN);
+  println(aliases == EiAliases::ALL ? F("yes") : F("no"));
+  Globals.logger.infoF(F("EI: aliases 37E1-37E3 answered=%X of 7"), aliases);
+  setInk(*this, Ink::TEXT);
+  print(F("RS-232 E8-EB: "));
+  setInk(*this, card == Rs232Check::Verdict::ODDLY ? Ink::WARN : Ink::VALUE);
+  println(card == Rs232Check::Verdict::NO_CARD   ? F("no card")
+          : card == Rs232Check::Verdict::ANSWERS ? F("a card answers")
+                                                 : F("answers oddly"));
+  const Rs232Check::Port* ports = rs232.ports;
+  Globals.logger.infoF(
+      F("EI: RS-232 %S E8=%02X/%02X E9=%02X/%02X EA=%02X/%02X EB=%02X/%02X "
+        "EC-EF driven=%02X"),
+      card == Rs232Check::Verdict::NO_CARD   ? F("none")
+      : card == Rs232Check::Verdict::ANSWERS ? F("card")
+                                             : F("odd"),
+      ports[0].value, ports[0].driven, ports[1].value, ports[1].driven, ports[2].value,
+      ports[2].driven, ports[3].value, ports[3].driven,
+      (uint8_t)(ports[4].driven | ports[5].driven | ports[6].driven | ports[7].driven));
 
   // For the ledger - where the takeover holds, and where there is an
   // interface to speak of: on a target without one this is no finding

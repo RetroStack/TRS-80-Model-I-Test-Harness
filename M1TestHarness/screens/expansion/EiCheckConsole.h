@@ -20,8 +20,9 @@
 // bit comes and goes with time, INT* moves with it, forty times a second,
 // and memory keeps two different bytes. A bank where nothing answers is
 // not judged: an interface may have 32K, 16K or none. The printer's and
-// the floppy controller's status are shown, not judged. The rules are in
-// EiChecks.h.
+// the floppy controller's status are shown, not judged, and so are the
+// clock's aliases at 37E1-37E3 (EiAliases.h) and the RS-232 card, asked
+// with IN cycles at E8-EF (Rs232Check.h). The rules are in EiChecks.h.
 //
 // What it finds goes to the parts ledger - unless the target that is set
 // has no Expansion Interface: then it is shown and not kept.

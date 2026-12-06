@@ -27,6 +27,10 @@ expect  "EI: RAM C000 answers=1 wrongBits=00" 5000
 # No printer: the four status bits are driven and read 1; the rest is the
 # harness's pull-ups.
 expect  "EI: printer 37E8=FF driven=F0" 5000
+# 37E1-37E3 answer as 37E0: A0 and A1 are not decoded there.
+expect  "EI: aliases 37E1-37E3 answered=7 of 7" 5000
+# No RS-232 card in the model: nothing answers at E8-EF.
+expect  "EI: RS-232 none E8=FF/00 E9=FF/00 EA=FF/00 EB=FF/00 EC-EF driven=00" 5000
 expect  "Ledger: EI check, 25 probes, 0 failed" 5000
 expect  "[INFO] EI: RESULT PASS ticks=" 5000
 refuse  "ticks=0"
