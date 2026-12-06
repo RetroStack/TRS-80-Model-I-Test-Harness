@@ -81,13 +81,13 @@ inline const char* stateNameOf(Diagnosis::PartState state) {
 }
 
 // A test by the area its result is kept under (TestArea): "DRAM Tests".
-// Anything beyond is "EI RAM".
+// Anything beyond is "EI Writes".
 inline const char* areaNameOf(uint8_t area) {
   static const char NAMES[LEDGER_AREA_COUNT][14] PROGMEM = {
-      "Bus Check",     "HW Detection", "DRAM Tests", "VRAM Tests",
-      "ROM Detection", "EI Check",     "EI RAM",
+      "Bus Check", "HW Detection", "DRAM Tests", "VRAM Tests", "ROM Detection",
+      "EI Check",  "EI RAM",       "Keyboard",   "EI Writes",
   };
-  static_assert((uint8_t)TestArea::EI_RAM == 6 && LEDGER_AREA_COUNT == 7,
+  static_assert((uint8_t)TestArea::EI_WRITES == 8 && LEDGER_AREA_COUNT == 9,
                 "the names are in the order of TestArea");
   return NAMES[area < LEDGER_AREA_COUNT ? area : LEDGER_AREA_COUNT - 1];
 }
@@ -273,7 +273,7 @@ inline void setText(const Probes::Set& set, char* out) {
 
 // "Ledger: evidence target=2 board=4 ran=0 ...", the first line.
 inline void evidenceLine(char* out, size_t size, uint8_t target, uint8_t board,
-                         const Diagnosis::Evidence& evidence, uint8_t results, uint8_t areas) {
+                         const Diagnosis::Evidence& evidence, uint16_t results, uint16_t areas) {
   char passed[SET_TEXT_SIZE];
   char failed[SET_TEXT_SIZE];
   setText(evidence.passed, passed);

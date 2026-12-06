@@ -15,16 +15,28 @@
 enum class TestOutcome : uint8_t { PASS, FAIL, INCONCLUSIVE };
 
 // The tests whose last result is kept for the menus, until the next run or a
-// reset (GlobalsClass::setLastOutcome).
-enum class TestArea : uint8_t { BUS_CHECK, DETECTION, DRAM, VRAM, ROM, EI_CHECK, EI_RAM, CASSETTE };
-const uint8_t TEST_AREA_COUNT = 8;
+// reset (GlobalsClass::setLastOutcome). Keyboard and EI Writes are the two
+// the operator takes part in: the keys pressed, the writes agreed to.
+enum class TestArea : uint8_t {
+  BUS_CHECK,
+  DETECTION,
+  DRAM,
+  VRAM,
+  ROM,
+  EI_CHECK,
+  EI_RAM,
+  KEYBOARD,
+  EI_WRITES,
+  CASSETTE
+};
+const uint8_t TEST_AREA_COUNT = 10;
 static_assert((uint8_t)TestArea::CASSETTE + 1 == TEST_AREA_COUNT, "a count of every area");
 // The ones that record evidence for the ledger: all but the cassette suite,
 // which notes no probe. Only these are in a swap's tests, the ledger's names
-// and its evidence line, a bit each of one byte.
-const uint8_t LEDGER_AREA_COUNT = 7;
+// and its evidence line, a bit each of 16 (SwapCheck::bitOf).
+const uint8_t LEDGER_AREA_COUNT = 9;
 static_assert((uint8_t)TestArea::CASSETTE == LEDGER_AREA_COUNT, "the ledger's areas come first");
-static_assert(TEST_AREA_COUNT <= 8, "a byte has a bit for each area (SwapCheck::bitOf)");
+static_assert(LEDGER_AREA_COUNT <= 16, "16 bits have a bit for each of the ledger's areas");
 
 // The outcome of a check that can only pass or fail.
 inline TestOutcome outcomeOf(bool failed) {

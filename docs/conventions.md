@@ -391,6 +391,7 @@ Report: display=ST7796S 480x320 480x320 refresh=OCR2A:200 joystick=0 experimenta
 Report: target=Model I board=Unknown lowerCase=No dramSize=16KB assumed dramDetected=0KB
 Report: charGen=not written charMode=not written
 Report: busCheck=INCONCLUSIVE detection=INCONCLUSIVE dram=none vram=none rom=none eiCheck=none eiRam=none
+Report: keyboard=none eiWrites=none
 Report: freeRam=4412 minFree=3432 uptime=50s
 Ledger: BEGIN board=Unknown passed=95 failed=1 ran=no target=Model I
 ...
@@ -420,12 +421,14 @@ Scope: snapshot addr=3C00 data=41 low=RD*,RAS*
 - **The report** (About, RIGHT): the firmware, how it was built, the display, what is set,
   and what each test said when it last ran - `none` where it has not, or where its last run
   was stopped - and the ledger. Bus Check aborted at `TEST*` says `FAIL` there, beside its
-  `Diag: RESULT ABORTED` line: it has measured a fault (section 2.1). In the builds with the
-  cassette suite a `Report: cassette=` line follows the results.
+  `Diag: RESULT ABORTED` line: it has measured a fault (section 2.1). The two tests the
+  operator takes part in, Keyboard and EI Writes, have a line of their own (1.6.0). In the
+  builds with the cassette suite a `Report: cassette=` line follows the results.
 - **The ledger** (Diagnosis, and in the report): the Diagnosis screen in words, between
   `Ledger: BEGIN` and `Ledger: END`. The `Ledger: evidence` lines after `BEGIN` are what it
-  is computed from - the probes passed and failed as 128 bits each, which tests have run,
-  and a swap - so that `scripts/diagnosis/replay.cpp` can compute it again; they are the one
+  is computed from - the probes passed and failed as 128 bits each, which tests have run
+  (`results=` and `areas=`, a bit each of the nine areas: two hexadecimal digits, three once
+  Keyboard or EI Writes has a bit), and a swap - so that `scripts/diagnosis/replay.cpp` can compute it again; they are the one
   kind of line longer than 100 characters. Then the counts of each state, a swap offered,
   the suspects with what each explains, the failures no part explains or that come and go,
   `next` - the test that would decide most - and, where that test does not stand, `then`:

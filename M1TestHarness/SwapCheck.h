@@ -116,8 +116,10 @@ inline uint8_t partnerOf(const FaultDictionary::Dictionary& dictionary, const ui
 // A swap that has been made
 // ---------------------------------------------------------------------------
 
-inline uint8_t bitOf(TestArea area) {
-  return (uint8_t)(1 << (uint8_t)area);
+// An area's bit in the masks of the tests that have recorded: the ledger's
+// areas only (test_types.h).
+inline uint16_t bitOf(TestArea area) {
+  return (uint16_t)(1u << (uint8_t)area);
 }
 
 struct Swap {
@@ -126,7 +128,7 @@ struct Swap {
   uint8_t with;                  // the socket of the part it changed places with
   Probes::Set ranBefore;         // the probes that had run
   Probes::Set failedBefore;      // and the ones that had failed
-  uint8_t areasFailedBefore;     // the tests that had recorded a failure, a bit each
+  uint16_t areasFailedBefore;    // the tests that had recorded a failure, a bit each
   uint8_t cleared[CLEARED_MAX];  // sockets whose chip an earlier swap has shown good
   uint8_t clearedCount;
 
@@ -153,7 +155,7 @@ struct Swap {
   // the same failures - its chip is good, and its socket is not offered
   // again.
   void begin(uint8_t newFrom, uint8_t newWith, const Diagnosis::Evidence& evidence,
-             uint8_t areasFailed, bool stayed) {
+             uint16_t areasFailed, bool stayed) {
     if (pending && stayed && !isCleared(from) && clearedCount < CLEARED_MAX) {
       cleared[clearedCount++] = from;
     }
@@ -197,21 +199,23 @@ inline TestArea areaOf(uint8_t probe) {
 // INT* while an interface is asking - is not waited for once its test has
 // run.) `since`: the evidence since the swap. `areasSince`: the tests that
 // have recorded since, a bit each.
-inline uint8_t runAgain(const Swap& swap, const Diagnosis::Evidence& since, uint8_t areasSince) {
-  uint8_t owed = (uint8_t)(swap.areasFailedBefore & ~areasSince);
+inline uint8_t runAgain(const Swap& swap, const Diagnosis::Evidence& since, uint16_t areasSince) {
+  uint16_t owed = (uint16_t)(swap.areasFailedBefore & ~areasSince);
   for (uint8_t probe = 0; probe < Probes::COUNT; probe++) {
     if (swap.ranBefore.has(probe) && !since.ran(probe)) {
-      owed = (uint8_t)(owed | (bitOf(areaOf(probe)) & ~areasSince));
+      owed = (uint16_t)(owed | (bitOf(areaOf(probe)) & ~areasSince));
     }
   }
-  // The ledger's tests: the cassette suite records nothing to wait for.
+  // The ledger's tests, the quick ones first and the two the operator takes
+  // part in last: the cassette suite records nothing to wait for.
   static const uint8_t order[LEDGER_AREA_COUNT] PROGMEM = {
       (uint8_t)TestArea::BUS_CHECK, (uint8_t)TestArea::DETECTION, (uint8_t)TestArea::ROM,
       (uint8_t)TestArea::EI_CHECK,  (uint8_t)TestArea::DRAM,      (uint8_t)TestArea::VRAM,
-      (uint8_t)TestArea::EI_RAM};
+      (uint8_t)TestArea::EI_RAM,    (uint8_t)TestArea::KEYBOARD,  (uint8_t)TestArea::EI_WRITES};
+  static_assert(sizeof(order) == LEDGER_AREA_COUNT, "every one of the ledger's areas");
   for (uint8_t i = 0; i < LEDGER_AREA_COUNT; i++) {
     const uint8_t area = pgm_read_byte(&order[i]);
-    if (owed & (1 << area)) {
+    if (owed & (1u << area)) {
       return area;
     }
   }
@@ -251,7 +255,7 @@ inline void noteRomAreasLost(const Swap& swap, Probes::Findings& findings) {
 
 // What the swap has shown. `partnerSuspect`: the socket the suspect's chip
 // went into is a suspect by the evidence since.
-inline Outcome outcomeOf(const Swap& swap, const Diagnosis::Evidence& since, uint8_t areasSince,
+inline Outcome outcomeOf(const Swap& swap, const Diagnosis::Evidence& since, uint16_t areasSince,
                          bool partnerSuspect) {
   if (runAgain(swap, since, areasSince) != NO_AREA) {
     return Outcome::WAITING;

@@ -167,7 +167,7 @@ inline void tellWithoutTable(Reader& reader, const Diagnosis::Evidence& evidence
 // once the test that would decide has run.
 inline void tellLedger(Reader& reader, const FaultDictionary::Dictionary& dictionary,
                        const Judged& judged, const Diagnosis::Evidence& evidence,
-                       const SwapCheck::Swap& swap, uint8_t areasRecorded,
+                       const SwapCheck::Swap& swap, uint16_t areasRecorded,
                        bool (*hasResult)(TestArea), uint8_t target) {
   using namespace LedgerReading;
   const Diagnosis::Verdicts& verdicts = judged.verdicts;
@@ -192,7 +192,7 @@ inline void tellLedger(Reader& reader, const FaultDictionary::Dictionary& dictio
   SwapCheck::Outcome outcome = SwapCheck::Outcome::WAITING;
   uint8_t owed = SwapCheck::NO_AREA;  // the test to run again, while waiting
   if (swap.pending) {
-    const uint8_t areas = areasRecorded;
+    const uint16_t areas = areasRecorded;
     outcome = SwapCheck::outcomeOf(swap, evidence, areas,
                                    states[swap.with] == (uint8_t)Diagnosis::PartState::SUSPECT);
     char from[LedgerText::WORD_SIZE];
@@ -313,7 +313,7 @@ inline void tellLedger(Reader& reader, const FaultDictionary::Dictionary& dictio
 // failures follow - over `evidence`, judged and told to `reader`.
 inline void readLedger(Reader& reader, const FaultDictionary::Dictionary* table,
                        const Diagnosis::Evidence& evidence, const SwapCheck::Swap& swap,
-                       uint8_t areasRecorded, bool (*hasResult)(TestArea), uint8_t target) {
+                       uint16_t areasRecorded, bool (*hasResult)(TestArea), uint8_t target) {
   if (table == nullptr) {
     tellWithoutTable(reader, evidence);
     return;

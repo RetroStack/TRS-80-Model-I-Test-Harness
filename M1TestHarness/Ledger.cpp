@@ -115,10 +115,10 @@ void logBegin() {
                        evidence.pictureGood ? F(" picture=yes") : F(""), Globals.getTargetString());
 
   // What the ledger is computed from, for a replay (LedgerLog.h).
-  uint8_t results = 0;
+  uint16_t results = 0;
   for (uint8_t area = 0; area < LEDGER_AREA_COUNT; area++) {
     if (Globals.hasLastOutcome((TestArea)area)) {
-      results = (uint8_t)(results | (1 << area));
+      results = (uint16_t)(results | (1u << area));
     }
   }
   char text[LINE_SIZE];

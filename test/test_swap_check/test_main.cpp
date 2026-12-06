@@ -35,11 +35,11 @@ using DiagnosisKit::PAIR;
 using DiagnosisKit::REV_G;
 const Dictionary* const TABLES[] = {&REV_G, &EI, &PAIR};
 
-const uint8_t BUS = SwapCheck::bitOf(TestArea::BUS_CHECK);
-const uint8_t DETECTION = SwapCheck::bitOf(TestArea::DETECTION);
-const uint8_t ROM = SwapCheck::bitOf(TestArea::ROM);
-const uint8_t DRAM_SUITE = SwapCheck::bitOf(TestArea::DRAM);
-const uint8_t QUICK = (uint8_t)(BUS | DETECTION | ROM);
+const uint16_t BUS = SwapCheck::bitOf(TestArea::BUS_CHECK);
+const uint16_t DETECTION = SwapCheck::bitOf(TestArea::DETECTION);
+const uint16_t ROM = SwapCheck::bitOf(TestArea::ROM);
+const uint16_t DRAM_SUITE = SwapCheck::bitOf(TestArea::DRAM);
+const uint16_t QUICK = (uint16_t)(BUS | DETECTION | ROM);
 
 using DiagnosisKit::partIndex;
 
@@ -84,7 +84,7 @@ Evidence evidenceOf(const uint8_t* ran, uint8_t ranCount, const uint8_t* failed,
 
 // A swap begun on some evidence. The parts do not matter to the rules that
 // work on sets.
-Swap begun(const Evidence& before, uint8_t areasFailed) {
+Swap begun(const Evidence& before, uint16_t areasFailed) {
   Swap swap;
   swap.clear();
   swap.begin(1, 2, before, areasFailed, false);
@@ -240,7 +240,7 @@ void test_every_test_that_had_run_is_owed_again_the_quick_ones_first() {
   TEST_ASSERT_EQUAL((uint8_t)TestArea::DETECTION, SwapCheck::runAgain(swap, since, BUS));
   since.note(dramBit(3), false);
   TEST_ASSERT_EQUAL((uint8_t)TestArea::ROM,
-                    SwapCheck::runAgain(swap, since, (uint8_t)(BUS | DETECTION)));
+                    SwapCheck::runAgain(swap, since, (uint16_t)(BUS | DETECTION)));
   since.note(Probes::id(Probes::ROM_AREA, 0), true);
   TEST_ASSERT_EQUAL(SwapCheck::NO_AREA, SwapCheck::runAgain(swap, since, QUICK));
 }
@@ -295,9 +295,9 @@ void test_a_probe_that_is_not_noted_every_time_is_not_waited_for_for_ever() {
   since.note(dramBit(3), false);
   TEST_ASSERT_EQUAL((uint8_t)TestArea::BUS_CHECK, SwapCheck::runAgain(swap, since, DETECTION));
   TEST_ASSERT_EQUAL(SwapCheck::NO_AREA,
-                    SwapCheck::runAgain(swap, since, (uint8_t)(BUS | DETECTION)));
+                    SwapCheck::runAgain(swap, since, (uint16_t)(BUS | DETECTION)));
   TEST_ASSERT_EQUAL((int)Outcome::STAYED,
-                    (int)SwapCheck::outcomeOf(swap, since, (uint8_t)(BUS | DETECTION), false));
+                    (int)SwapCheck::outcomeOf(swap, since, (uint16_t)(BUS | DETECTION), false));
 }
 
 void test_the_four_ends_of_a_swap() {
@@ -333,8 +333,8 @@ void test_a_second_fault_does_not_hide_that_the_first_went_with_the_chip() {
   const uint8_t ran[] = {dramBit(2), dramBit(3), rom};
   const uint8_t before[] = {dramBit(3), rom};
   const uint8_t after[] = {dramBit(2), rom};
-  const Swap swap = begun(evidenceOf(ran, 3, before, 2), (uint8_t)(DETECTION | ROM));
-  const uint8_t areas = (uint8_t)(DETECTION | ROM);
+  const Swap swap = begun(evidenceOf(ran, 3, before, 2), (uint16_t)(DETECTION | ROM));
+  const uint16_t areas = (uint16_t)(DETECTION | ROM);
   TEST_ASSERT_EQUAL((int)Outcome::FOLLOWED,
                     (int)SwapCheck::outcomeOf(swap, evidenceOf(ran, 3, after, 2), areas, true));
   TEST_ASSERT_EQUAL((int)Outcome::STAYED,
@@ -362,7 +362,7 @@ void test_a_failure_that_was_not_asked_again_has_not_gone() {
   const uint8_t again[] = {dramBit(3)};
   TEST_ASSERT_EQUAL((int)Outcome::UNCLEAR,
                     (int)SwapCheck::outcomeOf(swap, evidenceOf(again, 1, nullptr, 0),
-                                              (uint8_t)(DETECTION | ROM), false));
+                                              (uint16_t)(DETECTION | ROM), false));
 }
 
 // ---------------------------------------------------------------------------

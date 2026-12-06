@@ -26,8 +26,8 @@ struct Recorded {
   uint8_t target = 0;  // Target::Kind
   uint8_t board = 0;   // BoardRevision
   Diagnosis::Evidence evidence;
-  uint8_t results = 0;  // a bit per TestArea with a result from its last run
-  uint8_t areas = 0;    // a bit per TestArea that has recorded something
+  uint16_t results = 0;  // a bit per TestArea with a result from its last run
+  uint16_t areas = 0;    // a bit per TestArea that has recorded something
   SwapCheck::Swap swap;
   std::string targetName;  // as the BEGIN line names them
   std::string boardName;
@@ -77,8 +77,8 @@ inline bool parseEvidence(const std::string& line, Recorded& out) {
   out.board = (uint8_t)board;
   out.evidence.machineRan = ran != 0;
   out.evidence.pictureGood = picture != 0;
-  out.results = (uint8_t)results;
-  out.areas = (uint8_t)areas;
+  out.results = (uint16_t)results;
+  out.areas = (uint16_t)areas;
   return parseSet(field(line, " passed=").c_str(), out.evidence.passed) &&
          parseSet(field(line, " failed=").c_str(), out.evidence.failed);
 }
@@ -94,7 +94,7 @@ inline bool parseSwap(const std::string& line, Recorded& out) {
   out.swap.pending = pending != 0;
   out.swap.from = (uint8_t)from;
   out.swap.with = (uint8_t)with;
-  out.swap.areasFailedBefore = (uint8_t)areas;
+  out.swap.areasFailedBefore = (uint16_t)areas;
   if (!parseSet(field(line, " ran=").c_str(), out.swap.ranBefore) ||
       !parseSet(field(line, " failed=").c_str(), out.swap.failedBefore)) {
     return false;
@@ -173,8 +173,8 @@ inline std::vector<std::string>*& written() {
   return lines;
 }
 
-inline uint8_t& results() {
-  static uint8_t value = 0;
+inline uint16_t& results() {
+  static uint16_t value = 0;
   return value;
 }
 
@@ -186,7 +186,7 @@ inline void keep(Ledger::Level level, const char* text) {
 }
 
 inline bool hasResult(TestArea area) {
-  return (results() & (1 << (uint8_t)area)) != 0;
+  return (results() & (1u << (uint8_t)area)) != 0;
 }
 
 }  // namespace detail

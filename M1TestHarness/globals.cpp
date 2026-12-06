@@ -90,7 +90,7 @@ const Diagnosis::Evidence& GlobalsClass::getEvidence() const {
   return _evidence;
 }
 
-uint8_t GlobalsClass::getAreasRecorded() const {
+uint16_t GlobalsClass::getAreasRecorded() const {
   return _areasRecorded;
 }
 
@@ -115,7 +115,7 @@ bool GlobalsClass::recordEvidence(const Probes::Findings& findings, const __Flas
   // The test has run, whether or not it noted a probe - ROM Detection on
   // ROMs it does not know, a DRAM suite on less than 16 KB: a swap waits for
   // it no longer.
-  _areasRecorded = (uint8_t)(_areasRecorded | SwapCheck::bitOf(area));
+  _areasRecorded = (uint16_t)(_areasRecorded | SwapCheck::bitOf(area));
   if (ran == 0) {
     return true;
   }
@@ -127,7 +127,7 @@ bool GlobalsClass::recordEvidence(const Probes::Findings& findings, const __Flas
       _evidence.passed, _ramSuites);
   _evidence.record(kept);
   if (failed != 0) {
-    _areasFailed = (uint8_t)(_areasFailed | SwapCheck::bitOf(area));
+    _areasFailed = (uint16_t)(_areasFailed | SwapCheck::bitOf(area));
   }
   if (failed == 0) {
     logger.infoF(F("Ledger: %S, %u probes, %u failed"), from, ran, failed);
@@ -422,6 +422,9 @@ void logSystemReport() {
       Globals.getLastOutcomeWord(TestArea::DETECTION), Globals.getLastOutcomeWord(TestArea::DRAM),
       Globals.getLastOutcomeWord(TestArea::VRAM), Globals.getLastOutcomeWord(TestArea::ROM),
       Globals.getLastOutcomeWord(TestArea::EI_CHECK), Globals.getLastOutcomeWord(TestArea::EI_RAM));
+  Globals.logger.infoF(F("Report: keyboard=%S eiWrites=%S"),
+                       Globals.getLastOutcomeWord(TestArea::KEYBOARD),
+                       Globals.getLastOutcomeWord(TestArea::EI_WRITES));
   if (HARNESS_EXPERIMENTAL != 0) {  // the only builds with the cassette suite
     Globals.logger.infoF(F("Report: cassette=%S"), Globals.getLastOutcomeWord(TestArea::CASSETTE));
   }
