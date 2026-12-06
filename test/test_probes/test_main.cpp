@@ -96,9 +96,10 @@ void test_a_healthy_rev_g_fails_no_probe() {
   const uint8_t none[] = {0xFF};
   assertFailedOnly(findings, none, "healthy");
   // Everything ran but the two banks it does not have, the checks of the
-  // Expansion Interface it does not have either, and the gap of the
-  // Japanese boards.
-  TEST_ASSERT_EQUAL_UINT8(Probes::COUNT - 16 - Probes::EI_CHECK_COUNT - 1, findings.ran.count());
+  // Expansion Interface it does not have either - EI Writes too - and the
+  // gap of the Japanese boards.
+  TEST_ASSERT_EQUAL_UINT8(Probes::COUNT - 16 - Probes::EI_CHECK_COUNT - Probes::EI_FLOPPY_COUNT - 1,
+                          findings.ran.count());
   TEST_ASSERT_EQUAL_UINT32(0, machine.board.contentions());
 }
 

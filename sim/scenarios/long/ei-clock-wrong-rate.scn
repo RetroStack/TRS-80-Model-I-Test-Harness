@@ -32,7 +32,7 @@ refuse  "ticks=34"
 refuse  "ticks=37"
 refuse  "ticks=38"
 refuse  "ticks=39"
-expect  "Ledger: EI check, 24 probes, 1 failed" 10000
+expect  "Ledger: EI check, 25 probes, 1 failed" 10000
 expect  "[ERR ] EI: RESULT FAIL" 5000
 
 press   MENU
@@ -40,8 +40,8 @@ wait    "opening screen 'Exp Interface'" 5000
 press   MENU
 wait    "opening screen 'Main Menu'" 5000
 select  "Diagnosis"
-expect  "Ledger: BEGIN board=Unknown passed=88 failed=1 ran=no target=EI alone" 30000
-expect  "Ledger: suspect=0 undecided=0 untested=0 partly=3 good=47 seen=0 eye=0 unreached=9" 5000
+expect  "Ledger: BEGIN board=Unknown passed=89 failed=1 ran=no target=EI alone" 30000
+expect  "Ledger: suspect=0 undecided=0 untested=2 partly=16 good=34 seen=0 eye=0 unreached=7" 5000
 expect  "Ledger: not explained" 5000
 expect  "EI clock not 40 Hz" 5000
 wait    "Ledger: END" 10000

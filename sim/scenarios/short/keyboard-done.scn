@@ -5,8 +5,9 @@ name    The keyboard's Done page: the rows and columns with no key seen, a tick,
 # the rows and columns none of whose keys went down: rows 1 to 5 and
 # columns 2 to 7. A line that is not ticked says nothing - its keys may not
 # have been pressed; one ticked fails. Here the cursor goes down to the
-# second line, row 2, which is ticked: RIGHT records, and the result names
-# it. MENU from the keys leads back to the main menu.
+# second line, row 2, which is ticked: RIGHT records, the result names it,
+# and the parts ledger takes it in. MENU from the keys leads back to the
+# main menu.
 
 target  model-i revg
 wait    "opening screen 'Main Menu'" 60000
@@ -28,6 +29,8 @@ press   DOWN
 press   SELECT
 press   RIGHT
 expect  "[ERR ] Keyboard: RESULT FAIL rows=C1 columns=03 dead rows=04 columns=00" 5000
+# The ledger takes it in: three rows and two columns passed, row 2 failed.
+expect  "[WARN] Ledger: Keyboard, 6 probes, 1 failed: key row 2 dead" 5000
 # Once a session: a second record is refused.
 press   SELECT
 press   RIGHT

@@ -20,6 +20,7 @@
 
 #include "./KeyTestState.h"
 #include "./KeyboardLayout.h"
+#include "./Probes.h"
 
 namespace KeyboardEvidence {
 
@@ -164,6 +165,14 @@ inline Lines linesOf(const Seen& seen, const DonePage& page) {
   lines.rowsFailed = (uint8_t)(page.tickedRows & page.deadRows);
   lines.columnsFailed = (uint8_t)(page.tickedColumns & page.deadColumns);
   return lines;
+}
+
+// The probes of the lines: KEY_ROW and KEY_COLUMN, by line.
+inline void note(const Lines& lines, Probes::Findings& findings) {
+  findings.noteBits(Probes::KEY_ROW, 0, (uint8_t)(lines.rowsPassed | lines.rowsFailed),
+                    lines.rowsFailed);
+  findings.noteBits(Probes::KEY_COLUMN, 0, (uint8_t)(lines.columnsPassed | lines.columnsFailed),
+                    lines.columnsFailed);
 }
 
 }  // namespace KeyboardEvidence

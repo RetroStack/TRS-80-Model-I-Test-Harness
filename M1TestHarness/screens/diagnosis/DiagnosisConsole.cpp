@@ -267,6 +267,9 @@ class DiagnosisConsole::Page : public Ledger::Reader {
     if (test == Diagnosis::Test::NONE || runAgain != SwapCheck::NO_AREA) {
       return;  // the screen says what else there is to run, or the swap has
     }
+    if ((uint8_t)test >= Diagnosis::FIRST_OPERATOR_TEST && then != Ledger::NO_SUITE_OFFERED) {
+      return;  // a suite goes first, and the screen offers it
+    }
     _console.println();
     setInk(_console, Ink::PROMPT);
     _console.print(F("NEXT: "));

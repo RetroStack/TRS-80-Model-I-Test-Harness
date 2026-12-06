@@ -290,6 +290,37 @@ void run(Io& io, bool plug, Result& result) {
   result.motorMs = at;
 }
 
+// What a run says to the parts ledger. The registers' probes only where
+// they were written; the motor's only where drive 0 made READY, without
+// which there is no timer to watch; the printer's only where the plug was
+// fitted and seen. 37E4 counts with the other writes where drive 0 was
+// there to show it.
+inline void note(const Result& result, Probes::Findings& findings) {
+  findings.note(Probes::id(Probes::EI_FLOPPY, Probes::FDC_STATUS_DRIVEN), result.statusDriven);
+  if (result.walked) {
+    findings.note(Probes::id(Probes::EI_FLOPPY, Probes::FDC_LOW_BITS),
+                  (result.badBits & 0x0F) == 0);
+    findings.note(Probes::id(Probes::EI_FLOPPY, Probes::FDC_HIGH_BITS),
+                  (result.badBits & 0xF0) == 0);
+    findings.note(Probes::id(Probes::EI_FLOPPY, Probes::FDC_APART),
+                  result.apart && result.busyClears);
+    findings.note(Probes::id(Probes::EI_FLOPPY, Probes::FDC_WRITES_APART),
+                  result.writesApart && ((result.drives & 1) == 0 || result.cassetteApart));
+  }
+  for (uint8_t drive = 0; drive < DRIVES; drive++) {
+    findings.note(Probes::id(Probes::EI_FLOPPY, (uint8_t)(Probes::FDC_DRIVE_0 + drive)),
+                  (result.drives & (1 << drive)) != 0);
+  }
+  if ((result.drives & 1) != 0) {
+    findings.note(Probes::id(Probes::EI_FLOPPY, Probes::FDC_MOTOR_HOLDS), result.motorHolds);
+    findings.note(Probes::id(Probes::EI_FLOPPY, Probes::FDC_MOTOR_RELEASES), result.motorReleases);
+  }
+  if (result.printerAsked && result.printerSeen) {
+    findings.noteBits(Probes::EI_FLOPPY, Probes::PRINTER_LOOP_0, 0x0F,
+                      (uint8_t)(~result.printerBits & 0x0F));
+  }
+}
+
 }  // namespace EiWrites
 
 #endif  // EI_WRITES_H

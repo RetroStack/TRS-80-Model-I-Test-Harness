@@ -39,7 +39,19 @@ const char GAP_TEXT[] PROGMEM = "3000-37DF answers";
 const char GAP_3400_TEXT[] PROGMEM = "3400-37DF answers";
 const char EI_TEXTS[] PROGMEM =
     "EI clock bit stays 1\0EI clock bit stays 0\0EI clock not at 37F0\0EI clock bit not "
-    "kept\0EI decode incomplete\0INT* not pulled low\0INT* not let go\0EI clock not 40 Hz\0";
+    "kept\0EI decode incomplete\0INT* not pulled low\0INT* not let go\0EI clock not 40 Hz\0EI "
+    "A11 A14 A15 decode\0";
+// EI_FLOPPY's, less the drives and the printer's bits, which are numbered.
+const char FDC_TEXTS[] PROGMEM =
+    "FDC status wrong\0FDC bits 0-3 lost\0FDC bits 4-7 lost\0FDC registers mixed\0motor timer too "
+    "short\0motor timer stays on\0write reaches 37E0\0";
+const char DRIVE_TEXT[] PROGMEM = "drive ";
+const char NO_READY[] PROGMEM = " no READY";
+const char PRINTER_TEXT[] PROGMEM = "printer D";
+const char NOT_BACK[] PROGMEM = " not back";
+const char KEY_ROW_TEXT[] PROGMEM = "key row ";
+const char KEY_COLUMN_TEXT[] PROGMEM = "key column ";
+const char DEAD[] PROGMEM = " dead";
 
 // The n-th of several texts that follow each other in flash, each ended.
 inline const char* nth(const char* texts, uint8_t n) {
@@ -113,6 +125,26 @@ inline void failure(uint8_t probe, char* out, uint8_t size) {
       break;
     case Probes::GAP_3400:
       text.addFlash(GAP_3400_TEXT);
+      break;
+    case Probes::EI_FLOPPY:
+      if (index >= Probes::FDC_DRIVE_0 && index <= Probes::FDC_DRIVE_3) {
+        text.addFlash(DRIVE_TEXT);
+        text.number((uint8_t)(index - Probes::FDC_DRIVE_0));
+        text.addFlash(NO_READY);
+      } else if (index >= Probes::PRINTER_LOOP_0) {
+        text.addFlash(PRINTER_TEXT);
+        text.number((uint8_t)(index - Probes::PRINTER_LOOP_0));
+        text.addFlash(NOT_BACK);
+      } else {
+        text.addFlash(nth(FDC_TEXTS, index < Probes::FDC_DRIVE_0 ? index : (uint8_t)(index - 4)));
+      }
+      break;
+    case Probes::KEY_ROW:
+    case Probes::KEY_COLUMN:
+      text.addFlash(Probes::groupOf(probe, index) == Probes::KEY_ROW ? KEY_ROW_TEXT
+                                                                     : KEY_COLUMN_TEXT);
+      text.number(index);
+      text.addFlash(DEAD);
       break;
     default:
       text.addFlash(nth(EI_TEXTS, index));

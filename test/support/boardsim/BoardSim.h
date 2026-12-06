@@ -9,9 +9,11 @@
 // flip-flop, one memory chip. Setting a level from outside (a connector pin)
 // lets the change run through the elements until nothing changes any more.
 // There is no time in it: an element answers at once, and what is seen after
-// a change is the state the real board would reach. Two things stand in for
-// time where a circuit needs it: an oscillator turns over when it is told to
-// (tick()), and the taps of a delay line follow each other in order.
+// a change is the state the real board would reach. Three things stand in
+// for time where a circuit needs it: an oscillator turns over when it is
+// told to (tick()), the taps of a delay line follow each other in order, and
+// a one-shot's pulse ends when the board's clock, which moves only when it
+// is told to (elapse()), passes its end.
 //
 // What it is for. The firmware's logic is run against it on the PC, with and
 // without faults, and the simulated bench connects the firmware image's pins
@@ -33,6 +35,7 @@
 
 #include "BoardDef.h"
 #include "CounterChips.h"
+#include "FloppyChips.h"
 #include "MemoryChips.h"
 
 namespace BoardSim {
@@ -46,7 +49,8 @@ class Board {
         unstable_(false),
         unstableAt_(NO_PART),
         contentions_(0),
-        evaluations_(0) {
+        evaluations_(0),
+        now_(0) {
     netName_.push_back("");
     netFlags_.push_back(NET_PLAIN);
   }
@@ -78,9 +82,12 @@ class Board {
       element.part = (uint16_t)(partBase_[board] + source.part);
       element.firstSlot = (uint32_t)slots_.size();
       element.pinCount = source.pinCount;
-      element.state = newState_(source.kind);
+      element.state = newState_(source.kind, source.flags, source.param);
       if (source.kind == Kind::CLOCK) {
         clocks_.push_back((uint32_t)elements_.size());
+      }
+      if (source.kind == Kind::MONOSTABLE) {
+        oneShots_.push_back((uint32_t)elements_.size());
       }
       for (uint8_t p = 0; p < source.pinCount; p++) {
         const PinDef& pin = def.pins[source.firstPin + p];
@@ -354,6 +361,27 @@ class Board {
     }
   }
 
+  // The board's clock, in nanoseconds since it was built. It moves only
+  // here: an oscillator's ticks do not move it, whoever turns one says how
+  // long that took. A one-shot whose pulse ends on the way ends then.
+  uint64_t now() const {
+    return now_;
+  }
+  void elapse(uint64_t nanoseconds) {
+    now_ += nanoseconds;
+    bool due = false;
+    for (size_t i = 0; i < oneShots_.size(); i++) {
+      const Monostable123& chip = oneShotOf_(oneShots_[i]);
+      if (chip.until != 0 && chip.until <= now_) {
+        enqueue_(oneShots_[i]);
+        due = true;
+      }
+    }
+    if (due && powered_) {
+      settle_();
+    }
+  }
+
   // The interrupt request of a floppy controller, as it stands: a test's way
   // to start from a known state.
   void setInterruptRequest(int part, bool asking) {
@@ -422,6 +450,16 @@ class Board {
     }
   }
 
+  // Whether that link is closed now - a fault may have changed it.
+  bool linkClosed(int part, uint8_t pair) const {
+    for (size_t i = 0; i < links_.size(); i++) {
+      if (links_[i].part == part && links_[i].pair == pair) {
+        return links_[i].closed;
+      }
+    }
+    return false;
+  }
+
   // ---------------------------------------------------------------------
   // Faults.
   // ---------------------------------------------------------------------
@@ -464,6 +502,20 @@ class Board {
       netStuck_.resize(netName_.size(), (uint8_t)LZ);
     }
     netStuck_[net] = level;
+    rebuildIfPowered_();
+  }
+
+  // A wire from outside between two nets - a plug's, from one pin of a
+  // connector to another. It is part of how the board is set up, not a
+  // fault: clearFaults() leaves it.
+  void wire(uint16_t netA, uint16_t netB) {
+    Link link;
+    link.a = netA;
+    link.b = netB;
+    link.part = NO_PART;
+    link.pair = 0;
+    link.closed = true;
+    links_.push_back(link);
     rebuildIfPowered_();
   }
 
@@ -595,7 +647,7 @@ class Board {
     return nullptr;
   }
 
-  uint32_t newState_(Kind kind) {
+  uint32_t newState_(Kind kind, uint8_t flags, uint8_t param) {
     switch (kind) {
       case Kind::DFF: {
         DffState state = {0, 1};
@@ -628,9 +680,18 @@ class Board {
         return (uint32_t)(counters_.size() - 1);
       }
       case Kind::FD1771: {
-        fdcs_.push_back(Fd1771());
+        fdcs_.push_back(FloppyController());
         fdcs_.back().powerUp();
         return (uint32_t)(fdcs_.size() - 1);
+      }
+      case Kind::MONOSTABLE: {
+        uint64_t period = param;
+        for (uint8_t i = 0; i < flags; i++) {
+          period *= 10;
+        }
+        monostables_.push_back(Monostable123());
+        monostables_.back().powerUp(period);
+        return (uint32_t)(monostables_.size() - 1);
       }
       default:
         return 0;
@@ -644,6 +705,7 @@ class Board {
       case Kind::BCD_COUNTER:
         return 4;
       case Kind::DFF:
+      case Kind::MONOSTABLE:
         return 2;
       case Kind::ROM:
         return 8;
@@ -660,7 +722,7 @@ class Board {
   // so that a glitch on the way there is not taken for a clock edge.
   static bool isSequential_(Kind kind) {
     return kind == Kind::DFF || kind == Kind::RAM1 || kind == Kind::DRAM || kind == Kind::DIV_2_5 ||
-           kind == Kind::BCD_COUNTER || kind == Kind::FD1771;
+           kind == Kind::BCD_COUNTER || kind == Kind::FD1771 || kind == Kind::MONOSTABLE;
   }
 
   // -- nets ---------------------------------------------------------------
@@ -1023,19 +1085,30 @@ class Board {
   // here although they are its outputs, which is right while it does not
   // drive them.
   void evaluateFloppyController_(const Element& element) {
-    Fd1771& chip = fdcs_[element.state];
+    FloppyController& chip = fdcs_[element.state];
     uint8_t dataIn = 0;
     for (uint8_t i = 0; i < 8; i++) {
-      dataIn = (uint8_t)(dataIn | ((in_(element, (uint8_t)(6 + i)) ^ 1) << i));
+      dataIn = (uint8_t)(dataIn | ((in_(element, (uint8_t)(7 + i)) ^ 1) << i));
     }
     bool driving = false;
     const uint8_t value = chip.step(in_(element, 1) == 0, in_(element, 2), in_(element, 0),
                                     (uint8_t)(in_(element, 3) | (in_(element, 4) << 1)), dataIn,
-                                    in_(element, 5) == 0, driving);
+                                    in_(element, 5) == 0, in_(element, 6) == 1, driving);
     for (uint8_t i = 0; i < 8; i++) {
-      out_(element, (uint8_t)(6 + i), driving ? (Level)(((value >> i) & 1) ^ 1) : LZ);
+      out_(element, (uint8_t)(7 + i), driving ? (Level)(((value >> i) & 1) ^ 1) : LZ);
     }
-    out_(element, 14, chip.interruptRequest ? LZ : L0);
+    out_(element, 15, chip.interruptRequest ? LZ : L0);
+  }
+
+  const Monostable123& oneShotOf_(uint32_t element) const {
+    return monostables_[elements_[element].state];
+  }
+
+  void evaluateMonostable_(const Element& element) {
+    const bool q =
+        monostables_[element.state].step(in_(element, 0), in_(element, 1), in_(element, 2), now_);
+    out_(element, 3, q ? L1 : L0);
+    out_(element, 4, q ? L0 : L1);
   }
 
   void evaluate_(uint32_t index) {
@@ -1065,6 +1138,9 @@ class Board {
         break;
       case Kind::FD1771:
         evaluateFloppyController_(element);
+        break;
+      case Kind::MONOSTABLE:
+        evaluateMonostable_(element);
         break;
       case Kind::MUX2: {
         const uint8_t value = in_(element, 0) ? in_(element, 3) : in_(element, 2);
@@ -1174,8 +1250,11 @@ class Board {
   std::vector<RomState> roms_;
   std::vector<Divider7490> dividers_;
   std::vector<Counter4518> counters_;
-  std::vector<Fd1771> fdcs_;
-  std::vector<uint32_t> clocks_;  // the elements that are oscillators
+  std::vector<FloppyController> fdcs_;
+  std::vector<Monostable123> monostables_;
+  std::vector<uint32_t> clocks_;    // the elements that are oscillators
+  std::vector<uint32_t> oneShots_;  // and the ones that are one-shots
+  uint64_t now_;                    // nanoseconds, as elapse() has moved it
 
   // Per net; only a group's own entry is used.
   std::vector<uint16_t> group_;

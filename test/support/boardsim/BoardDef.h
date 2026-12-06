@@ -54,9 +54,12 @@ enum class Kind : uint8_t {
   DELAY_LINE,   // in, tap 1.. ; param: the number of taps
   DIV_2_5,      // 7490: cp0, cp1, r0a, r0b, r9a, r9b, q0, q1, q2, q3
   BCD_COUNTER,  // half a 4518: clock, enable, reset, q1, q2, q3, q4
-  // we, cs, re (all low), a0, a1, master reset (low), d0..d7 (inverted, both
-  // ways), interrupt request (open drain, high when asking)
+  // we, cs, re (all low), a0, a1, master reset (low), ready, d0..d7
+  // (inverted, both ways), interrupt request (open drain, high when asking)
   FD1771,
+  // Half a 74LS123: a, b, clear (low), q, qn. Its period, from the timing
+  // resistor and capacitor, is param * 10^flags nanoseconds.
+  MONOSTABLE,
 };
 
 struct NetDef {

@@ -56,6 +56,7 @@ struct Clock {
   bool keptAsked;    // false when the bit never came: nothing to keep
   bool kept;         // reads of 37E4, 37E8 and 37EC leave the bit set
   bool decoded;      // so do reads that differ from 37E0 in one decoded line
+  bool highLines;    // and reads of 3FE0, 77E0 and B7E0
   bool intFollows;   // INT* goes low when the clock asks
   bool intReleased;  // and is let go by the read that answers it
   uint16_t ticks;    // times INT* asked in one second
@@ -131,6 +132,21 @@ void checkClock(Io& io, Clock& clock) {
     clock.decoded = (io.read(STATUS) & CLOCK_BIT) != 0;
   }
 
+  // And each line that is low in 37E0 and decoded all the same - A11, A14
+  // and A15 - high once: 3FE0, 77E0, B7E0. Video RAM, the main board's
+  // memory and the interface's own answer there, or nothing does.
+  clock.highLines = false;
+  if (clock.keptAsked) {
+    static const uint16_t HIGH_LINES[] PROGMEM = {0x0800, 0x4000, 0x8000};
+    io.read(STATUS);
+    io.pause(TICK_WAIT_MS);
+    for (uint8_t i = 0; i < 3; i++) {
+      io.read((uint16_t)(STATUS | pgm_read_word(&HIGH_LINES[i])));
+    }
+    io.pull(0x00);
+    clock.highLines = (io.read(STATUS) & CLOCK_BIT) != 0;
+  }
+
   // INT*: let go by a read of 37E0 - unless a tick fell just then, so once
   // more - and low again within 30 ms.
   io.read(STATUS);
@@ -178,7 +194,7 @@ inline Rate rateOf(uint16_t ticks) {
 
 inline bool passed(const Clock& clock) {
   return clock.clears && clock.sets && clock.mirror && clock.keptAsked && clock.kept &&
-         clock.decoded && clock.intFollows && clock.intReleased &&
+         clock.decoded && clock.highLines && clock.intFollows && clock.intReleased &&
          rateOf(clock.ticks) == Rate::RIGHT;
 }
 
@@ -189,6 +205,7 @@ inline void note(const Clock& clock, Probes::Findings& findings) {
   if (clock.keptAsked) {
     findings.note(Probes::id(Probes::EI_CHECK, Probes::EI_TIMER_KEPT), clock.kept);
     findings.note(Probes::id(Probes::EI_CHECK, Probes::EI_TIMER_DECODED), clock.decoded);
+    findings.note(Probes::id(Probes::EI_CHECK, Probes::EI_TIMER_HIGH_LINES), clock.highLines);
   }
   findings.note(Probes::id(Probes::EI_CHECK, Probes::EI_INT_FOLLOWS), clock.intFollows);
   findings.note(Probes::id(Probes::EI_CHECK, Probes::EI_INT_RELEASED), clock.intReleased);

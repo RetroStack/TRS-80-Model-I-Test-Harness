@@ -380,6 +380,29 @@ void test_a_swap_is_offered_only_when_no_test_is_left_that_would_decide() {
   TEST_ASSERT_TRUE(
       SwapCheck::mayOffer(none, Outcome::WAITING, Diagnosis::Test::ROM_DETECTION, true));
   TEST_ASSERT_TRUE(SwapCheck::mayOffer(none, Outcome::WAITING, Diagnosis::Test::NONE, false));
+  // A test of the operator's - every key, or writes agreed to - is offered
+  // beside the swap, not before it.
+  TEST_ASSERT_TRUE(SwapCheck::mayOffer(none, Outcome::WAITING, Diagnosis::Test::KEYBOARD, false));
+  TEST_ASSERT_TRUE(SwapCheck::mayOffer(none, Outcome::WAITING, Diagnosis::Test::EI_WRITES, false));
+}
+
+void test_each_test_is_kept_under_its_own_area() {
+  TEST_ASSERT_EQUAL((int)TestArea::BUS_CHECK,
+                    (int)SwapCheck::areaOfTest(Diagnosis::Test::BUS_CHECK));
+  TEST_ASSERT_EQUAL((int)TestArea::DETECTION,
+                    (int)SwapCheck::areaOfTest(Diagnosis::Test::HW_DETECTION));
+  TEST_ASSERT_EQUAL((int)TestArea::ROM, (int)SwapCheck::areaOfTest(Diagnosis::Test::ROM_DETECTION));
+  TEST_ASSERT_EQUAL((int)TestArea::EI_CHECK, (int)SwapCheck::areaOfTest(Diagnosis::Test::EI_CHECK));
+  TEST_ASSERT_EQUAL((int)TestArea::KEYBOARD, (int)SwapCheck::areaOfTest(Diagnosis::Test::KEYBOARD));
+  TEST_ASSERT_EQUAL((int)TestArea::EI_WRITES,
+                    (int)SwapCheck::areaOfTest(Diagnosis::Test::EI_WRITES));
+  // And a probe by the test that asks it.
+  TEST_ASSERT_EQUAL((int)TestArea::KEYBOARD,
+                    (int)SwapCheck::areaOf(Probes::id(Probes::KEY_COLUMN, 3)));
+  TEST_ASSERT_EQUAL((int)TestArea::EI_WRITES,
+                    (int)SwapCheck::areaOf(Probes::id(Probes::EI_FLOPPY, Probes::FDC_DRIVE_2)));
+  TEST_ASSERT_EQUAL((int)TestArea::EI_CHECK, (int)SwapCheck::areaOf(Probes::id(
+                                                 Probes::EI_CHECK, Probes::EI_TIMER_HIGH_LINES)));
 }
 
 void test_no_second_swap_while_the_first_is_judged() {
@@ -654,6 +677,7 @@ int main(int, char**) {
   RUN_TEST(test_a_failure_that_also_passed_once_is_still_a_failure);
   RUN_TEST(test_a_failure_that_was_not_asked_again_has_not_gone);
   RUN_TEST(test_a_swap_is_offered_only_when_no_test_is_left_that_would_decide);
+  RUN_TEST(test_each_test_is_kept_under_its_own_area);
   RUN_TEST(test_no_second_swap_while_the_first_is_judged);
   RUN_TEST(test_a_socket_whose_chip_a_swap_has_shown_good_is_not_offered_again);
   RUN_TEST(test_a_swap_keeps_what_had_run_and_what_had_failed);

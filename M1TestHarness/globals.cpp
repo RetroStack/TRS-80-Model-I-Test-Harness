@@ -98,7 +98,7 @@ bool GlobalsClass::keepsEvidenceOf(TestArea area) const {
   if (area == TestArea::BUS_CHECK) {
     return true;
   }
-  if (area == TestArea::EI_CHECK || area == TestArea::EI_RAM) {
+  if (area == TestArea::EI_CHECK || area == TestArea::EI_RAM || area == TestArea::EI_WRITES) {
     return Target::hasExpansionInterface(_target);
   }
   return Target::hasModelI(_target) || _target == Target::Kind::UNKNOWN;

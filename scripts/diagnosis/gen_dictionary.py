@@ -43,12 +43,18 @@ COVERAGE = "docs/reference/parts-coverage.md"
 # them: the document says how narrow its answers are. A change to any of
 # them makes both stale.
 SOURCES = [
+    "M1TestHarness/Bits.h",
     "M1TestHarness/BusLineCheck.h",
     "M1TestHarness/ControlLine.h",
     "M1TestHarness/Diagnosis.h",
     "M1TestHarness/EiChecks.h",
+    "M1TestHarness/EiWriteList.h",
+    "M1TestHarness/EiWrites.h",
     "M1TestHarness/FaultDictionary.h",
     "M1TestHarness/FlashData.h",
+    "M1TestHarness/KeyTestState.h",
+    "M1TestHarness/KeyboardEvidence.h",
+    "M1TestHarness/KeyboardLayout.h",
     "M1TestHarness/Probes.h",
     "M1TestHarness/Target.h",
     "M1TestHarness/memory_map.h",
@@ -60,6 +66,7 @@ SOURCES = [
     "test/support/boardsim/CounterChips.h",
     "test/support/boardsim/FaultCheck.h",
     "test/support/boardsim/FaultList.h",
+    "test/support/boardsim/FloppyChips.h",
     "test/support/boardsim/MemoryChips.h",
     "test/support/boardsim/ModelIMachine.h",
     "test/support/boardsim/ProbeRun.h",
@@ -157,7 +164,15 @@ OTHER = ["TEST* high at rest", "TEST* low when driven", "WAIT* not held low",
 EI_CLOCK = ["clock bit clear after a read", "clock bit set again within 30 ms",
             "clock bit the same at 37F0", "clock bit kept by reads of 37E4, 37E8, 37EC",
             "clock bit kept by reads of 37C0 to 17E0", "INT* low when the clock asks",
-            "INT* let go by the read", "clock asks 40 times a second"]
+            "INT* let go by the read", "clock asks 40 times a second",
+            "clock bit kept by reads of 3FE0, 77E0, B7E0"]
+EI_FLOPPY = ["controller status driven, NOT READY, idle", "controller registers keep bits 0-3",
+             "controller registers keep bits 4-7", "controller registers told apart",
+             "drive 0 select makes READY", "drive 1 select makes READY",
+             "drive 2 select makes READY", "drive 3 select makes READY",
+             "motor timer holds 1.5 s", "motor timer lets go within 5 s",
+             "writes elsewhere leave READY alone", "printer loopback D0 to D7",
+             "printer loopback D1 to D6", "printer loopback D2 to D5", "printer loopback D3 to D4"]
 # By the name of the group's enumerator in Probes.h, which the tool prints with
 # its size: a group moved, added or renamed there is not taken for another here.
 GROUP_TEXTS = {
@@ -176,8 +191,11 @@ GROUP_TEXTS = {
     "CASSETTE_LATCH": ("Port FF", 1, lambda i: "cassette flip-flop"),
     "KEYBOARD_REST": ("Keyboard at rest", 8, lambda i: "keyboard at rest bit %d" % i),
     "GAP_3000": ("Decoding", 1, lambda i: "3000-37DF silent"),
-    "EI_CHECK": ("EI Check", 8, lambda i: EI_CLOCK[i]),
+    "EI_CHECK": ("EI Check", 9, lambda i: EI_CLOCK[i]),
     "GAP_3400": ("Decoding", 1, lambda i: "3400-37DF silent (Japanese boards, which have no table)"),
+    "EI_FLOPPY": ("EI Writes", 15, lambda i: EI_FLOPPY[i]),
+    "KEY_ROW": ("Keyboard", 8, lambda i: "a key of row %d went down" % i),
+    "KEY_COLUMN": ("Keyboard", 8, lambda i: "a key of column %d went down" % i),
 }
 GROUP_ORDER = [
     "DATA_NOT_HIGH",
@@ -197,6 +215,9 @@ GROUP_ORDER = [
     "GAP_3000",
     "EI_CHECK",
     "GAP_3400",
+    "EI_FLOPPY",
+    "KEY_ROW",
+    "KEY_COLUMN",
 ]
 GROUPS = [GROUP_TEXTS[name] for name in GROUP_ORDER]
 PROBE_COUNT = sum(size for _, size, _ in GROUPS)

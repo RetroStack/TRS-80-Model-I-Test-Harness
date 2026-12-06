@@ -221,14 +221,23 @@ void test_every_bit_of_the_dram_wrong_is_what_the_chips_share_and_every_chip_ali
   }
 }
 
-void test_a_key_that_sticks_is_in_its_columns_class_with_the_buffer() {
-  // "A" is column bit 1 (KeyboardLayout); the column's buffer cannot be
-  // told from a key held down by the keyboard at rest alone.
-  const uint8_t probes[] = {Probes::id(Probes::KEYBOARD_REST, 1), 0xFF};
-  const int fault = classFailing(REV_G, probes);
-  TEST_ASSERT_TRUE(fault >= 0);
-  TEST_ASSERT_EQUAL_UINT8(1, shareOf(REV_G, fault, partNamed(REV_G, "SW10", 1)));
-  TEST_ASSERT_TRUE(shareOf(REV_G, fault, partNamed(REV_G, "Z4", FaultDictionary::KEYBOARD)) > 0);
+void test_a_key_that_sticks_is_told_from_its_columns_buffer_by_the_keys() {
+  // "A" is column bit 1 (KeyboardLayout). At rest a key held down and the
+  // column's buffer stuck read alike. With every key pressed they do not:
+  // a key held down leaves its column to the others, which register, while
+  // the buffer stuck leaves the whole column dead.
+  const uint8_t rest[] = {Probes::id(Probes::KEYBOARD_REST, 1), 0xFF};
+  const int key = classFailing(REV_G, rest);
+  TEST_ASSERT_TRUE(key >= 0);
+  TEST_ASSERT_EQUAL_UINT8(1, shareOf(REV_G, key, partNamed(REV_G, "SW10", 1)));
+  TEST_ASSERT_EQUAL_UINT8(0,
+                          shareOf(REV_G, key, partNamed(REV_G, "Z4", FaultDictionary::KEYBOARD)));
+  const uint8_t column[] = {Probes::id(Probes::KEYBOARD_REST, 1), Probes::id(Probes::KEY_COLUMN, 1),
+                            0xFF};
+  const int buffer = classFailing(REV_G, column);
+  TEST_ASSERT_TRUE(buffer >= 0);
+  TEST_ASSERT_TRUE(shareOf(REV_G, buffer, partNamed(REV_G, "Z4", FaultDictionary::KEYBOARD)) > 0);
+  TEST_ASSERT_EQUAL_UINT8(0, shareOf(REV_G, buffer, partNamed(REV_G, "SW10", 1)));
 }
 
 void test_what_no_probe_reaches_is_listed_with_what_else_can_show_it() {
@@ -403,7 +412,7 @@ int main(int, char**) {
   RUN_TEST(test_a_part_and_its_value_are_found);
   RUN_TEST(test_one_dram_bit_wrong_and_nothing_else_is_that_bits_chip);
   RUN_TEST(test_every_bit_of_the_dram_wrong_is_what_the_chips_share_and_every_chip_alike);
-  RUN_TEST(test_a_key_that_sticks_is_in_its_columns_class_with_the_buffer);
+  RUN_TEST(test_a_key_that_sticks_is_told_from_its_columns_buffer_by_the_keys);
   RUN_TEST(test_what_no_probe_reaches_is_listed_with_what_else_can_show_it);
   RUN_TEST(test_every_part_of_the_interface_table_is_on_the_interface);
   RUN_TEST(test_a_clock_that_does_not_run_is_the_oscillator_the_dividers_or_the_latch);

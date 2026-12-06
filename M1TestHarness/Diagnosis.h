@@ -347,8 +347,18 @@ inline void removeExplained(const FaultDictionary::Dictionary& dictionary, const
 // What to run next
 // ---------------------------------------------------------------------------
 
-// The tests that ask the probes.
-enum class Test : uint8_t { BUS_CHECK, HW_DETECTION, ROM_DETECTION, EI_CHECK, NONE };
+// The tests that ask the probes. The ones from KEYBOARD on need the
+// operator: keys pressed, or writes agreed to.
+enum class Test : uint8_t {
+  BUS_CHECK,
+  HW_DETECTION,
+  ROM_DETECTION,
+  EI_CHECK,
+  KEYBOARD,
+  EI_WRITES,
+  NONE
+};
+const uint8_t FIRST_OPERATOR_TEST = (uint8_t)Test::KEYBOARD;
 
 // The test that asks a probe: its group, and its place in the group.
 inline Test testOf(Probes::Group group, uint8_t index = 0) {
@@ -370,9 +380,22 @@ inline Test testOf(Probes::Group group, uint8_t index = 0) {
       // Expansion Interface, whose check asks them with or without a
       // Model I.
       return index < 8 ? Test::HW_DETECTION : Test::EI_CHECK;
-    default:
-      return Test::HW_DETECTION;
+    case Probes::EI_FLOPPY:
+      return Test::EI_WRITES;
+    case Probes::KEY_ROW:
+    case Probes::KEY_COLUMN:
+      return Test::KEYBOARD;
+    case Probes::ROM_DRIVEN:
+    case Probes::VIDEO_BIT:
+    case Probes::MODE_LATCH:
+    case Probes::CASSETTE_LATCH:
+    case Probes::KEYBOARD_REST:
+    case Probes::GAP_3000:
+    case Probes::GAP_3400:
+    case Probes::GROUP_COUNT:
+      break;
   }
+  return Test::HW_DETECTION;
 }
 
 // The test worth running next, and in `decides` the number of faults it
@@ -384,6 +407,11 @@ inline Test testOf(Probes::Group group, uint8_t index = 0) {
 // or when no test splits them, it is the test that asks about the most
 // faults nothing has asked about yet. Only probes that have not run count:
 // asking again decides nothing. NONE when nothing is left to ask.
+//
+// The tests that need the operator are asked for only where no other test
+// would decide anything: the tests that run by themselves are weighed
+// first, for a split and then for what they ask about, and the operator's
+// only after them.
 inline Test nextTest(const FaultDictionary::Dictionary& dictionary, const Evidence& evidence,
                      const Verdicts& verdicts, uint16_t& decides) {
   // For each test, the probes it would ask for the first time.
@@ -427,30 +455,39 @@ inline Test nextTest(const FaultDictionary::Dictionary& dictionary, const Eviden
     first = end;
   }
 
-  Test best = Test::NONE;
-  uint16_t bestSplit = 0;
-  for (uint8_t t = 0; t < (uint8_t)Test::NONE; t++) {
-    const uint16_t others = (uint16_t)(suspects - suspectsIn[t]);
-    const uint16_t split = suspectsIn[t] < others ? suspectsIn[t] : others;
-    if (split > bestSplit) {
-      bestSplit = split;
-      best = (Test)t;
-      decides = suspectsIn[t];
+  // Pass 0 weighs the tests that run by themselves, pass 1 the operator's.
+  for (uint8_t pass = 0; pass < 2; pass++) {
+    const uint8_t from = pass == 0 ? 0 : FIRST_OPERATOR_TEST;
+    const uint8_t to = pass == 0 ? FIRST_OPERATOR_TEST : (uint8_t)Test::NONE;
+    Test best = Test::NONE;
+    uint16_t bestSplit = 0;
+    for (uint8_t t = from; t < to; t++) {
+      const uint16_t others = (uint16_t)(suspects - suspectsIn[t]);
+      const uint16_t split = suspectsIn[t] < others ? suspectsIn[t] : others;
+      if (split > bestSplit) {
+        bestSplit = split;
+        best = (Test)t;
+        decides = suspectsIn[t];
+      }
+    }
+    if (best != Test::NONE) {
+      return best;
+    }
+    uint16_t bestOpen = 0;
+    for (uint8_t t = from; t < to; t++) {
+      const uint16_t asksAbout = (uint16_t)(openIn[t] + suspectsIn[t]);
+      if (asksAbout > bestOpen) {
+        bestOpen = asksAbout;
+        best = (Test)t;
+      }
+    }
+    if (best != Test::NONE) {
+      decides = bestOpen;
+      return best;
     }
   }
-  if (best != Test::NONE) {
-    return best;
-  }
-  uint16_t bestOpen = 0;
-  for (uint8_t t = 0; t < (uint8_t)Test::NONE; t++) {
-    const uint16_t asksAbout = (uint16_t)(openIn[t] + suspectsIn[t]);
-    if (asksAbout > bestOpen) {
-      bestOpen = asksAbout;
-      best = (Test)t;
-    }
-  }
-  decides = bestOpen;
-  return best;
+  decides = 0;
+  return Test::NONE;
 }
 
 }  // namespace Diagnosis

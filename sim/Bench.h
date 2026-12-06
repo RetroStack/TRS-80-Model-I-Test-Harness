@@ -490,6 +490,7 @@ class Bench {
         floatingReadsHigh_(false),
         pressed_(0),
         tickDebt_(0),
+        nanosecondDebt_(0),
         lastDisplayByte_(0),
         lastButtonRead_(0),
         loaded_(false) {
@@ -602,13 +603,22 @@ class Bench {
       }
     }
     if (rig.eiClock >= 0) {
+      const uint64_t cycles = (uint64_t)(avr_->cycle - before);
       // The oscillator turns over twice in a period of its crystal: with
       // 4 MHz, once in two cycles of the Mega.
-      tickDebt_ += (uint64_t)(avr_->cycle - before) * 2 * rig.eiCrystalHz;
+      tickDebt_ += cycles * 2 * rig.eiCrystalHz;
       const uint32_t ticks = (uint32_t)(tickDebt_ / CPU_HZ);
       if (ticks != 0) {
         tickDebt_ -= (uint64_t)ticks * CPU_HZ;
         rig.board.run(rig.eiClock, ticks);
+        dirty_ = true;
+      }
+      // The board's clock moves as far: the drive motors' one-shot ends by it.
+      nanosecondDebt_ += cycles * 1000000000ULL;
+      const uint64_t nanoseconds = nanosecondDebt_ / CPU_HZ;
+      if (nanoseconds != 0) {
+        nanosecondDebt_ -= nanoseconds * CPU_HZ;
+        rig.board.elapse(nanoseconds);
         dirty_ = true;
       }
     }
@@ -1080,7 +1090,8 @@ class Bench {
   uint8_t writingValue_ = 0;
   bool floatingReadsHigh_;
   uint8_t pressed_;
-  uint64_t tickDebt_;  // turns of the interface's oscillator still owed, times CPU_HZ
+  uint64_t tickDebt_;        // turns of the interface's oscillator still owed, times CPU_HZ
+  uint64_t nanosecondDebt_;  // the board's time still owed, times CPU_HZ
   uint64_t lastDisplayByte_;
   uint64_t lastButtonRead_;  // the cycle the firmware last read a button
   bool loaded_;

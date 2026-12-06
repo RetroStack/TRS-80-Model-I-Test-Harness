@@ -21,11 +21,23 @@
 // An Expansion Interface alone is asked differently (runEiProbes): the bus
 // check as Target::busCheckPlan has it for that target, then the checks of
 // EiChecks.h, which are the firmware's own code as well.
+//
+// The tests the operator takes part in are asked as an operator who does
+// all of it would: the keyboard with every key pressed once, alone, and
+// every line that registered nothing ticked on the Done page; EI Writes
+// agreed to, with the loopback plug on the printer port. Their evidence is
+// the firmware's own code (KeyTestState.h, KeyboardEvidence.h, EiWrites.h);
+// the keyboard's scan is written here, as the library makes it: each row
+// read at its address, and what changed since the last look.
 
 #include <stdint.h>
 
 #include "BusLineCheck.h"
 #include "EiChecks.h"
+#include "EiWrites.h"
+#include "KeyTestState.h"
+#include "KeyboardEvidence.h"
+#include "KeyboardLayout.h"
 #include "ModelIMachine.h"
 #include "Probes.h"
 #include "Target.h"
@@ -53,11 +65,15 @@ struct ProbeBus {
   SimBus& bus;
 };
 
-// The io of EiChecks.h on a machine with an Expansion Interface. Time
-// passes when it pauses, and only then: a bus cycle takes none.
+// The io of EiChecks.h and EiWrites.h on a machine with an Expansion
+// Interface. Time passes when it pauses, and only then: a bus cycle takes
+// none. clockRuns: the oscillator turns while it pauses - the clock checks
+// need it; the writes need only the motor timer, which the board's clock
+// moves without it (ModelIMachine::idle()).
 template <typename Machine>
 struct EiIo {
-  explicit EiIo(Machine& theMachine) : machine(theMachine), now(0) {}
+  explicit EiIo(Machine& theMachine, bool oscillator = true)
+      : machine(theMachine), now(0), clockRuns(oscillator) {}
   uint8_t read(uint16_t address) {
     return machine.bus.readMemory(address);
   }
@@ -68,7 +84,11 @@ struct EiIo {
     machine.bus.pull(value);
   }
   void pause(uint32_t ms) {
-    machine.run(ms * 1000);
+    if (clockRuns) {
+      machine.run(ms * 1000);
+    } else {
+      machine.idle(ms * 1000);
+    }
     now += ms;
   }
   uint32_t millis() const {
@@ -82,6 +102,7 @@ struct EiIo {
   }
   Machine& machine;
   uint32_t now;
+  bool clockRuns;
 };
 
 // The harness's pins on the model, as BusCheckConsole's MegaPins drives the
@@ -250,10 +271,69 @@ inline uint16_t romAreaSum(SimBus& bus, uint8_t area) {
   return sum;
 }
 
+// Every row of the keyboard, as the library reads it.
+inline void scanKeys(ProbeBus& bus, uint8_t rows[KeyboardLayout::ROWS]) {
+  for (uint8_t row = 0; row < KeyboardLayout::ROWS; row++) {
+    rows[row] = bus.read(KeyboardLayout::rowAddress(row));
+  }
+}
+
+// The keyboard test, done in full: every key pressed and let go, alone,
+// and each row and column that registered nothing ticked as pressed
+// throughout. A key that a fault holds closed is not pressed: it is down
+// already, as it would be under the operator's finger.
+inline void probeKeys(ModelIMachine& machine, Probes::Findings& findings) {
+  ProbeBus bus(machine.bus);
+  uint8_t before[KeyboardLayout::ROWS];
+  scanKeys(bus, before);
+  KeyTest::State keys;
+  keys.begin(before);
+  for (int part = 0; part < (int)machine.board.partCount(); part++) {
+    if (machine.board.boardOf(part) != machine.keyboard || machine.board.linksOf(part).empty() ||
+        machine.board.linkClosed(part, 0)) {
+      continue;
+    }
+    uint8_t now[KeyboardLayout::ROWS];
+    for (uint8_t step = 0; step < 2; step++) {
+      machine.board.setLink(part, 0, step == 0);
+      scanKeys(bus, now);
+      for (uint8_t row = 0; row < KeyboardLayout::ROWS; row++) {
+        for (uint8_t column = 0; column < KeyboardLayout::COLUMNS; column++) {
+          const uint8_t bit = (uint8_t)(1 << column);
+          if ((now[row] & bit) != 0 && (before[row] & bit) == 0) {
+            keys.press(row, column);
+          } else if ((now[row] & bit) == 0 && (before[row] & bit) != 0) {
+            keys.release(row, column);
+          }
+        }
+        before[row] = now[row];
+      }
+    }
+  }
+  const KeyboardEvidence::Seen seen = KeyboardEvidence::seenIn(keys);
+  KeyboardEvidence::DonePage page;
+  page.begin(seen);
+  page.tickedRows = page.deadRows;
+  page.tickedColumns = page.deadColumns;
+  KeyboardEvidence::note(KeyboardEvidence::linesOf(seen, page), findings);
+}
+
+// EI Writes, agreed to, with the loopback plug fitted.
+template <typename Machine>
+void probeEiWrites(Machine& machine, Probes::Findings& findings) {
+  machine.fitPrinterPlug();
+  EiIo<Machine> io(machine, false);
+  EiWrites::Result result;
+  EiWrites::run(io, true, result);
+  EiWrites::note(result, findings);
+}
+
 // Every probe there is, in the order the firmware meets them: the bus check
-// first, without the bus; then, holding it, the ROM and the quick probes.
+// first, without the bus; then, holding it, the ROM and the quick probes,
+// and the keyboard.
 // banks: how many 16K banks of DRAM the machine has.
-// eiCheck: the clock of the Expansion Interface on its cable is asked too.
+// eiCheck: the Expansion Interface on its cable is asked too: its clock,
+// and EI Writes.
 inline Probes::Findings runProbes(ModelIMachine& machine, uint8_t banks = 1, bool eiCheck = false) {
   Probes::Findings findings;
   findings.clear();
@@ -277,18 +357,20 @@ inline Probes::Findings runProbes(ModelIMachine& machine, uint8_t banks = 1, boo
   }
   Probes::probeModePort(bus, findings);
   Probes::probeKeyboardAtRest(bus, findings);
+  probeKeys(machine, findings);
   if (eiCheck) {
     EiIo<ModelIMachine> io(machine);
     EiChecks::Clock clock;
     EiChecks::checkClock(io, clock);
     EiChecks::note(clock, findings);
+    probeEiWrites(machine, findings);
   }
   return findings;
 }
 
 // Every probe an Expansion Interface alone can be asked: the bus check as
-// it runs for that target, the clock and its interrupt, and both banks of
-// RAM.
+// it runs for that target, the clock and its interrupt, both banks of RAM,
+// and EI Writes.
 //
 // The banks are asked here whether they answer or not. The firmware's EI
 // Check leaves a bank alone where no memory answers (EiChecks::checkBank):
@@ -311,6 +393,7 @@ inline Probes::Findings runEiProbes(EiMachine& machine) {
   for (uint8_t bank = 0; bank < EiChecks::BANKS; bank++) {
     Probes::probeDram(io, (uint8_t)(EiChecks::FIRST_BANK + bank), findings);
   }
+  probeEiWrites(machine, findings);
   return findings;
 }
 

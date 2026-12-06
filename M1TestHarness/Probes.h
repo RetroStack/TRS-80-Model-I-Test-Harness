@@ -48,6 +48,10 @@ enum Group : uint8_t {
   EI_CHECK,        // the Expansion Interface's clock and interrupt: see EiProbe
   GAP_3400,        // nothing answers at 3400-37DF: asked in place of GAP_3000 on
                    // the Japanese boards, whose ROM socket D is at 3000-33FF
+  EI_FLOPPY,       // the Expansion Interface's floppy controller, drive select and
+                   // printer port, written to: see EiFloppy (EI Writes)
+  KEY_ROW,         // a key of row n went down (the keyboard test)
+  KEY_COLUMN,      // a key of column n went down
   GROUP_COUNT
 };
 
@@ -68,24 +72,51 @@ enum OtherLine : uint8_t {
 // by a bus that nothing drives: each needs a bit, or a line, that changes
 // with time.
 enum EiProbe : uint8_t {
-  EI_TIMER_CLEARS,   // bit 7 of 37E0 is 0 right after a read of 37E0
-  EI_TIMER_SETS,     // and 1 again within 30 ms
-  EI_TIMER_MIRROR,   // both, at 37F0: A4 is not decoded
-  EI_TIMER_KEPT,     // reads of 37E4, 37E8 and 37EC leave the bit set
-  EI_TIMER_DECODED,  // so do reads of 37C0, 37A0, 3760, 36E0, 35E0, 33E0, 27E0
-                     // and 17E0: each line that is high in 37E0 is decoded
-  EI_INT_FOLLOWS,    // INT* goes low when the clock asks
-  EI_INT_RELEASED,   // and is let go by the read that answers it
-  EI_TIMER_RATE,     // the clock asks 40 times in a second
+  EI_TIMER_CLEARS,      // bit 7 of 37E0 is 0 right after a read of 37E0
+  EI_TIMER_SETS,        // and 1 again within 30 ms
+  EI_TIMER_MIRROR,      // both, at 37F0: A4 is not decoded
+  EI_TIMER_KEPT,        // reads of 37E4, 37E8 and 37EC leave the bit set
+  EI_TIMER_DECODED,     // so do reads of 37C0, 37A0, 3760, 36E0, 35E0, 33E0, 27E0
+                        // and 17E0: each line that is high in 37E0 is decoded
+  EI_INT_FOLLOWS,       // INT* goes low when the clock asks
+  EI_INT_RELEASED,      // and is let go by the read that answers it
+  EI_TIMER_RATE,        // the clock asks 40 times in a second
+  EI_TIMER_HIGH_LINES,  // reads of 3FE0, 77E0 and B7E0 leave the bit set: A11, A14
+                        // and A15, low in 37E0, are decoded as well
   EI_CHECK_COUNT
+};
+
+// The probes of EI_FLOPPY, which EiWrites.h asks after the operator has
+// agreed to its writes. The printer's four need the loopback plug.
+enum EiFloppy : uint8_t {
+  FDC_STATUS_DRIVEN,  // no drive selected, Force Interrupt sent: the controller's
+                      // status drives all eight lines, NOT READY and not busy
+  FDC_LOW_BITS,       // the track, sector and data registers keep bits 0-3 (Z50)
+  FDC_HIGH_BITS,      // and bits 4-7 (Z51)
+  FDC_APART,          // the three hold three values at once, and the controller is
+                      // idle after Force Interrupt
+  FDC_DRIVE_0,        // selecting drive n alone makes READY, and none undoes it
+  FDC_DRIVE_1,
+  FDC_DRIVE_2,
+  FDC_DRIVE_3,
+  FDC_MOTOR_HOLDS,     // READY still there 1.5 s after drive 0 was selected
+  FDC_MOTOR_RELEASES,  // and gone within 5 s: the motor timer
+  FDC_WRITES_APART,    // writes to 37E4 and 37ED-37EF (and 37E8) leave READY alone
+  PRINTER_LOOP_0,      // through the loopback plug: D(n) written to 37E8 comes back
+  PRINTER_LOOP_1,      // on D(7-n) of a read of it
+  PRINTER_LOOP_2,
+  PRINTER_LOOP_3,
+  EI_FLOPPY_COUNT
 };
 
 const uint8_t DRAM_BANKS = 3;
 
-const uint8_t GROUP_SIZE[GROUP_COUNT] PROGMEM = {8, 8,  16, 16, 7, 7, OTHER_LINE_COUNT, 3, 1,
-                                                 8, 24, 1,  1,  8, 1, EI_CHECK_COUNT,   1};
+const uint8_t GROUP_SIZE[GROUP_COUNT] PROGMEM = {
+    8, 8,  16, 16, 7, 7, OTHER_LINE_COUNT, 3, 1,
+    8, 24, 1,  1,  8, 1, EI_CHECK_COUNT,   1, EI_FLOPPY_COUNT,
+    8, 8};
 
-const uint8_t COUNT = 124;
+const uint8_t COUNT = 156;
 
 // The number of a probe.
 inline uint8_t id(Group group, uint8_t index = 0) {
@@ -335,11 +366,17 @@ void probeModePort(Bus& bus, Findings& findings) {
 
 // The keyboard with nobody at it: all rows at once read 00, and driven so.
 // A bit that reads 1 is a key held down, a column that is stuck - or no
-// keyboard at all, where every bit follows the pull-ups.
+// keyboard at all, where every bit follows the pull-ups. Read four times,
+// at 38FF, 39FF, 3AFF and 3BFF: the keyboard answers in all of 3800-3BFF,
+// whatever A8 and A9 are.
 template <typename Bus>
 void probeKeyboardAtRest(Bus& bus, Findings& findings) {
-  bus.pull(0xFF);
-  findings.noteBits(KEYBOARD_REST, 0, 0xFF, bus.read(KEYBOARD_ALL_ROWS));
+  uint8_t wrong = 0;
+  for (uint8_t page = 0; page < 4; page++) {
+    bus.pull(0xFF);
+    wrong = (uint8_t)(wrong | bus.read((uint16_t)(KEYBOARD_ALL_ROWS | (page << 8))));
+  }
+  findings.noteBits(KEYBOARD_REST, 0, 0xFF, wrong);
 }
 
 // Where the ROM is, something drives all eight data lines; between the ROM

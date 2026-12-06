@@ -88,6 +88,12 @@ const char* groupName(Probes::Group group) {
       return "EI_CHECK";
     case Probes::GAP_3400:
       return "GAP_3400";
+    case Probes::EI_FLOPPY:
+      return "EI_FLOPPY";
+    case Probes::KEY_ROW:
+      return "KEY_ROW";
+    case Probes::KEY_COLUMN:
+      return "KEY_COLUMN";
     case Probes::GROUP_COUNT:
       break;
   }

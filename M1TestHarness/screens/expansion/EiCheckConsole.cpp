@@ -251,6 +251,12 @@ void EiCheckConsole::_runWrites() {
         Text::outcomeWord(outcomeOf(registersFailed)), Text::outcomeWord(outcomeOf(drivesFailed)),
         Text::outcomeWord(outcomeOf(printerFailed)), Text::outcomeWord(outcomeOf(motorFailed)));
   }
+
+  // For the ledger: the run went ahead only where the takeover holds.
+  Probes::Findings findings;
+  findings.clear();
+  EiWrites::note(result, findings);
+  Globals.recordEvidence(findings, eiWritesWho(), TestArea::EI_WRITES);
 }
 
 void EiCheckConsole::_runCheck() {
@@ -317,6 +323,7 @@ void EiCheckConsole::_runCheck() {
   if (clock.keptAsked) {
     eiPrintCheck(*this, F("Kept by 37E4, 37E8, 37EC    "), clock.kept);
     eiPrintCheck(*this, F("Kept by 37C0 to 17E0        "), clock.decoded);
+    eiPrintCheck(*this, F("Kept by 3FE0, 77E0, B7E0    "), clock.highLines);
   }
   eiPrintCheck(*this, F("INT* low when it asks       "), clock.intFollows);
   eiPrintCheck(*this, F("INT* let go by the read     "), clock.intReleased);
@@ -340,15 +347,15 @@ void EiCheckConsole::_runCheck() {
   // At the level of what the screen shows: a clock that fails is an error.
   const __FlashStringHelper* clockFormat =
       F("EI: clock clears=%u sets=%u mirror=%u kept=%u/%u decoded=%u intFollows=%u "
-        "intReleased=%u ticks=%u");
+        "intReleased=%u ticks=%u highLines=%u");
   if (clockPassed) {
     Globals.logger.infoF(clockFormat, clock.clears, clock.sets, clock.mirror, clock.kept,
                          clock.keptAsked, clock.decoded, clock.intFollows, clock.intReleased,
-                         clock.ticks);
+                         clock.ticks, clock.highLines);
   } else {
     Globals.logger.errF(clockFormat, clock.clears, clock.sets, clock.mirror, clock.kept,
                         clock.keptAsked, clock.decoded, clock.intFollows, clock.intReleased,
-                        clock.ticks);
+                        clock.ticks, clock.highLines);
   }
 
   // The RAM, bank by bank, with the chips of the bits that are wrong.

@@ -426,7 +426,7 @@ Scope: snapshot addr=3C00 data=41 low=RD*,RAS*
   builds with the cassette suite a `Report: cassette=` line follows the results.
 - **The ledger** (Diagnosis, and in the report): the Diagnosis screen in words, between
   `Ledger: BEGIN` and `Ledger: END`. The `Ledger: evidence` lines after `BEGIN` are what it
-  is computed from - the probes passed and failed as 128 bits each, which tests have run
+  is computed from - the probes passed and failed as 156 bits each (128 before 1.6.0), which tests have run
   (`results=` and `areas=`, a bit each of the nine areas: two hexadecimal digits, three once
   Keyboard or EI Writes has a bit), and a swap - so that `scripts/diagnosis/replay.cpp` can compute it again; they are the one
   kind of line longer than 100 characters. Then the counts of each state, a swap offered,

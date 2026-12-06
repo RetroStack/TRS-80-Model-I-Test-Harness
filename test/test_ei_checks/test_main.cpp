@@ -451,7 +451,7 @@ void test_a_bank_with_no_chips_is_not_judged() {
 }
 
 void test_the_findings_are_the_probes_of_the_ledger() {
-  Clock clock = {true, true, true, true, true, true, true, true, 40};
+  Clock clock = {true, true, true, true, true, true, true, true, true, 40};
   Probes::Findings findings;
   findings.clear();
   EiChecks::note(clock, findings);
@@ -465,6 +465,7 @@ void test_the_findings_are_the_probes_of_the_ledger() {
   clock.keptAsked = false;
   clock.kept = false;
   clock.decoded = false;
+  clock.highLines = false;
   clock.ticks = 400;
   findings.clear();
   EiChecks::note(clock, findings);
@@ -472,6 +473,7 @@ void test_the_findings_are_the_probes_of_the_ledger() {
   TEST_ASSERT_TRUE(findings.failed.has(ei(Probes::EI_TIMER_RATE)));
   TEST_ASSERT_FALSE(findings.ran.has(ei(Probes::EI_TIMER_KEPT)));
   TEST_ASSERT_FALSE(findings.ran.has(ei(Probes::EI_TIMER_DECODED)));
+  TEST_ASSERT_FALSE(findings.ran.has(ei(Probes::EI_TIMER_HIGH_LINES)));
   TEST_ASSERT_FALSE(findings.failed.has(ei(Probes::EI_TIMER_CLEARS)));
 }
 

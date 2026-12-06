@@ -27,7 +27,7 @@ expect  "EI: RAM C000 answers=1 wrongBits=00" 5000
 # No printer: the four status bits are driven and read 1; the rest is the
 # harness's pull-ups.
 expect  "EI: printer 37E8=FF driven=F0" 5000
-expect  "Ledger: EI check, 24 probes, 0 failed" 5000
+expect  "Ledger: EI check, 25 probes, 0 failed" 5000
 expect  "[INFO] EI: RESULT PASS ticks=" 5000
 refuse  "ticks=0"
 
@@ -37,11 +37,12 @@ wait    "opening screen 'Exp Interface'" 5000
 press   MENU
 wait    "opening screen 'Main Menu'" 5000
 select  "Diagnosis"
-expect  "Ledger: BEGIN board=Unknown passed=89 failed=0 ran=no target=EI alone" 30000
-expect  "Ledger: suspect=0 undecided=0 untested=0 partly=3 good=47 seen=0 eye=0 unreached=9" 5000
-expect  "Ledger: next none" 5000
+expect  "Ledger: BEGIN board=Unknown passed=90 failed=0 ran=no target=EI alone" 30000
+expect  "Ledger: suspect=0 undecided=0 untested=2 partly=16 good=34 seen=0 eye=0 unreached=7" 5000
+# Only EI Writes, which needs the operator, would ask more; EI RAM goes first.
+expect  "Ledger: next EI Writes" 5000
 expect  "Ledger: then EI RAM" 5000
-expect  "Ledger: TESTED GOOD: ei.J2 ei.R19 ei.R26-27 ei.Z1-17 ei.Z22 ei.Z25-32 ei.Z34-40" 5000
+expect  "Ledger: TESTED GOOD: ei.R19 ei.R26-27 ei.Z1-17 ei.Z22 ei.Z25-26 ei.Z29-31 ei.Z34-38" 5000
 wait    "Ledger: END" 10000
 refuse  "Ledger: no table"
 refuse  "[ERR"

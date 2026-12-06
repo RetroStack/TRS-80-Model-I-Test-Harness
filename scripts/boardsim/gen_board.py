@@ -91,6 +91,24 @@ def c_string(text):
     return '"%s"' % text.replace("\\", "\\\\").replace('"', '\\"')
 
 
+def farads(value):
+    """A capacitor's value in farads, or None when it is not a plain number."""
+    match = re.fullmatch(r"\s*([0-9.]+)\s*([pnu\u00b5m]?)F?\s*", value)
+    if not match:
+        return None
+    scale = {"": 1, "p": 1e-12, "n": 1e-9, "u": 1e-6, "\u00b5": 1e-6, "m": 1e-3}[match.group(2)]
+    return float(match.group(1)) * scale
+
+
+def period_code(nanoseconds):
+    """A one-shot's period as (flags, param): param * 10^flags nanoseconds."""
+    exponent, mantissa = 0, float(nanoseconds)
+    while round(mantissa) > 255:
+        mantissa /= 10
+        exponent += 1
+    return exponent, int(round(mantissa))
+
+
 def ohms(value):
     """A resistor's value in ohms, or None when it is not a plain number."""
     match = re.fullmatch(r"\s*([0-9.]+)\s*([kKmMrR]?)\s*", value)
@@ -168,6 +186,8 @@ class Model:
                     self.add_element(ref, "CLOCK", 0, 0, pin_numbers[1:])  # the oscillator
                 else:
                     self.add_element(ref, kind, flags, param, pin_numbers)
+        elif value in parts.MONOSTABLES:
+            self.add_monostables(ref, value)
         elif lib_part in parts.DELAY_LINES:
             self.add_delay_line(ref, *parts.DELAY_LINES[lib_part])
         elif value in parts.MEMORIES:
@@ -189,6 +209,26 @@ class Model:
             self.add_switch(ref)
         elif re.match(r"(J|CN)\d", ref):
             self.add_connector(ref)
+
+    def add_monostables(self, ref, value):
+        """Each half of a one-shot, with the period its R and C give it."""
+        for pins, cext, rcext in parts.MONOSTABLES[value]:
+            rc_net, c_net = self.net(ref, rcext), self.net(ref, cext)
+            resistance = capacitance = None
+            for other in self.refs:
+                lib = self.nl.comps[other]["lib"]
+                kind = lib[1] if lib else ""
+                if kind not in ("R", "C"):
+                    continue
+                nets = {self.net(other, 1), self.net(other, 2)}
+                if kind == "R" and nets == {rc_net, self.net_index.get("+5V")}:
+                    resistance = ohms(self.nl.value(other))
+                elif kind == "C" and nets == {rc_net, c_net}:
+                    capacitance = farads(self.nl.value(other))
+            if resistance is None or capacitance is None:
+                fail("%s: no timing resistor and capacitor on pins %d and %d" % (ref, rcext, cext))
+            flags, param = period_code(parts.MONOSTABLE_K * resistance * capacitance * 1e9)
+            self.add_element(ref, "MONOSTABLE", flags, param, list(pins))
 
     def add_rom(self, ref):
         pins = self.lib_pins(ref)

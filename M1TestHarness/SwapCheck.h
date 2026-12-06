@@ -179,6 +179,12 @@ inline TestArea areaOfTest(Diagnosis::Test test) {
   if (test == Diagnosis::Test::ROM_DETECTION) {
     return TestArea::ROM;
   }
+  if (test == Diagnosis::Test::KEYBOARD) {
+    return TestArea::KEYBOARD;
+  }
+  if (test == Diagnosis::Test::EI_WRITES) {
+    return TestArea::EI_WRITES;
+  }
   return test == Diagnosis::Test::EI_CHECK ? TestArea::EI_CHECK : TestArea::DETECTION;
 }
 
@@ -288,14 +294,18 @@ inline Outcome outcomeOf(const Swap& swap, const Diagnosis::Evidence& since, uin
 // ---------------------------------------------------------------------------
 
 // Whether a swap is offered at all. Pulling chips comes after everything
-// that needs no screwdriver: the ledger asks for no test, or for one that
-// has been run and did not decide. And not while a swap is being judged, or
-// has ended in anything but "the same fails" - then the next suspect is due.
+// that needs no screwdriver: the ledger asks for no test, for one that has
+// been run and did not decide, or for one of the operator's - pressing
+// every key, or agreeing to writes, asks as much of the operator as a swap
+// does, and the two are offered side by side. And not while a swap is
+// being judged, or has ended in anything but "the same fails" - then the
+// next suspect is due.
 inline bool mayOffer(const Swap& swap, Outcome outcome, Diagnosis::Test next, bool nextHasRun) {
   if (swap.pending && outcome != Outcome::STAYED) {
     return false;
   }
-  return next == Diagnosis::Test::NONE || nextHasRun;
+  return next == Diagnosis::Test::NONE || (uint8_t)next >= Diagnosis::FIRST_OPERATOR_TEST ||
+         nextHasRun;
 }
 
 // The part a suspect is offered to change places with, or NO_PART: none for

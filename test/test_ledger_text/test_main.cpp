@@ -78,6 +78,9 @@ void test_the_expansion_interface_probes_say_what_the_clock_did() {
       "INT* not let go", failureOf(Probes::id(Probes::EI_CHECK, Probes::EI_INT_RELEASED)).c_str());
   TEST_ASSERT_EQUAL_STRING("EI clock not 40 Hz",
                            failureOf(Probes::id(Probes::EI_CHECK, Probes::EI_TIMER_RATE)).c_str());
+  TEST_ASSERT_EQUAL_STRING(
+      "EI A11 A14 A15 decode",
+      failureOf(Probes::id(Probes::EI_CHECK, Probes::EI_TIMER_HIGH_LINES)).c_str());
   // The groups around it keep their own.
   TEST_ASSERT_EQUAL_STRING("3000-37DF answers", failureOf(Probes::id(Probes::GAP_3000)).c_str());
   TEST_ASSERT_EQUAL_STRING("3400-37DF answers", failureOf(Probes::id(Probes::GAP_3400)).c_str());
@@ -107,6 +110,26 @@ void test_failures_are_said_as_what_is_wrong() {
   TEST_ASSERT_EQUAL_STRING("key down, bit 1",
                            failureOf(Probes::id(Probes::KEYBOARD_REST, 1)).c_str());
   TEST_ASSERT_EQUAL_STRING("3000-37DF answers", failureOf(Probes::id(Probes::GAP_3000)).c_str());
+}
+
+// EI Writes' probes: the controller's by what failed, the drives and the
+// printer's loopback bits by number.
+void test_the_write_checks_say_what_did_not_answer() {
+  const char* const expected[Probes::EI_FLOPPY_COUNT] = {
+      "FDC status wrong",      "FDC bits 0-3 lost",    "FDC bits 4-7 lost",  "FDC registers mixed",
+      "drive 0 no READY",      "drive 1 no READY",     "drive 2 no READY",   "drive 3 no READY",
+      "motor timer too short", "motor timer stays on", "write reaches 37E0", "printer D0 not back",
+      "printer D1 not back",   "printer D2 not back",  "printer D3 not back"};
+  for (uint8_t probe = 0; probe < Probes::EI_FLOPPY_COUNT; probe++) {
+    TEST_ASSERT_EQUAL_STRING(expected[probe],
+                             failureOf(Probes::id(Probes::EI_FLOPPY, probe)).c_str());
+  }
+}
+
+void test_a_dead_keyboard_line_is_named_by_its_number() {
+  TEST_ASSERT_EQUAL_STRING("key row 0 dead", failureOf(Probes::id(Probes::KEY_ROW, 0)).c_str());
+  TEST_ASSERT_EQUAL_STRING("key column 7 dead",
+                           failureOf(Probes::id(Probes::KEY_COLUMN, 7)).c_str());
 }
 
 // The ledger names a line as the bus check and the simulated bench do
@@ -191,6 +214,8 @@ int main(int, char**) {
   RUN_TEST(test_every_probe_has_a_name_that_fits);
   RUN_TEST(test_the_expansion_interface_probes_say_what_the_clock_did);
   RUN_TEST(test_failures_are_said_as_what_is_wrong);
+  RUN_TEST(test_the_write_checks_say_what_did_not_answer);
+  RUN_TEST(test_a_dead_keyboard_line_is_named_by_its_number);
   RUN_TEST(test_lines_are_named_as_everywhere_else);
   RUN_TEST(test_a_name_is_cut_to_its_buffer_and_ended);
   RUN_TEST(test_several_failures_are_the_first_and_a_count);

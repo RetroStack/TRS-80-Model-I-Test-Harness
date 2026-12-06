@@ -276,11 +276,17 @@ inline void tellLedger(Reader& reader, const FaultDictionary::Dictionary& dictio
   tellFailures(reader, both, Failure::COMES_AND_GOES);
 
   // Nothing owed after a swap, and no test asked for that has not run: a
-  // suite in its place, or nothing.
+  // suite in its place, or nothing. The operator's tests wait for the
+  // suites: one that has not run is offered first, and the keys or the
+  // writes after it.
   uint8_t then = NO_SUITE_OFFERED;
-  if (owed == SwapCheck::NO_AREA &&
-      (test == Diagnosis::Test::NONE || hasResult(SwapCheck::areaOfTest(test)))) {
-    then = suiteOffered(target, hasResult);
+  if (owed == SwapCheck::NO_AREA) {
+    if (test == Diagnosis::Test::NONE || hasResult(SwapCheck::areaOfTest(test))) {
+      then = suiteOffered(target, hasResult);
+    } else if ((uint8_t)test >= Diagnosis::FIRST_OPERATOR_TEST) {
+      const uint8_t suite = suiteOffered(target, hasResult);
+      then = suite != SwapCheck::NO_AREA ? suite : NO_SUITE_OFFERED;
+    }
   }
   reader.next(test, decides, then);
 

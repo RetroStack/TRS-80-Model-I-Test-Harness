@@ -14,8 +14,11 @@
 // The ROMs' contents are not Radio Shack's. Every byte says where it is, so
 // that a read from a wrong address shows, and the two chips differ.
 //
-// Time passes only when run() is called: it turns the Expansion Interface's
-// 4 MHz oscillator, which is all its timer knows of time.
+// Time passes only when run() or idle() is called. run() turns the
+// Expansion Interface's 4 MHz oscillator, which is all its timer knows of
+// time, and moves the board's clock as far, for the one-shot that times the
+// drive motors; idle() moves the clock alone - seconds of it cost nothing,
+// and nothing that needs the oscillator is watched meanwhile.
 
 #include <stdint.h>
 
@@ -49,6 +52,18 @@ inline const BoardDef& mainBoardOf(Revision revision) {
 // microsecond: 4 MHz, two half periods each.
 const uint32_t EI_TICKS_PER_MICROSECOND = 8;
 
+// The loopback plug on the interface's printer port (J4): each of the four
+// low data lines to a status line - DATA1 to BUSY, DATA2 to OUT OF PAPER,
+// DATA3 to UNIT SELECT, DATA4 to FAULT.
+const uint8_t PRINTER_PLUG[4][2] = {{3, 21}, {5, 23}, {7, 25}, {9, 28}};
+
+inline void fitPrinterPlug(Board& board, uint8_t ei) {
+  for (uint8_t i = 0; i < 4; i++) {
+    board.wire(board.connectorNet(ei, "J4", PRINTER_PLUG[i][0]),
+               board.connectorNet(ei, "J4", PRINTER_PLUG[i][1]));
+  }
+}
+
 // What the machine's ROMs hold at an address, 0000 to 2FFF: bytes without
 // any order in them, as a program has. With contents that follow a rule, a
 // sum over them can come out the same when an address line is stuck, which
@@ -73,7 +88,8 @@ struct ModelIMachine {
         keyboard(board.add(BoardAlps::DEF)),
         ei(withExpansionInterface ? board.add(BoardEi::DEF) : main),
         bus(board, main, "J4"),
-        eiClock(-1) {
+        eiClock(-1),
+        printerPlug(false) {
     // Rev G: an 8K ROM at 0000 and a 4K ROM at 2000. Before it: two 4K ROMs
     // on one select, the first where A12 is low and the second where it is
     // high - so the first answers at 0000 and again at 2000.
@@ -108,6 +124,20 @@ struct ModelIMachine {
   void run(uint32_t microseconds) {
     if (eiClock >= 0) {
       board.run(eiClock, microseconds * EI_TICKS_PER_MICROSECOND);
+      board.elapse((uint64_t)microseconds * 1000);
+    }
+  }
+
+  // Time passes with the oscillator standing still.
+  void idle(uint32_t microseconds) {
+    board.elapse((uint64_t)microseconds * 1000);
+  }
+
+  // The loopback plug on the interface's printer port, once.
+  void fitPrinterPlug() {
+    if (ei != main && !printerPlug) {
+      BoardSim::fitPrinterPlug(board, ei);
+      printerPlug = true;
     }
   }
 
@@ -176,6 +206,7 @@ struct ModelIMachine {
   uint8_t ei;  // the Expansion Interface's board, or `main` when there is none
   SimBus bus;
   int eiClock;
+  bool printerPlug;
   uint8_t romA[0x2000];
   uint8_t romB[0x1000];
 };
@@ -193,7 +224,8 @@ struct RevGWithEiMachine : ModelIMachine {
 // An Expansion Interface with no Model I on its cable: the harness is the
 // only thing on its bus connector.
 struct EiMachine {
-  explicit EiMachine(bool takeBus = true) : ei(board.add(BoardEi::DEF)), bus(board, ei, "J2") {
+  explicit EiMachine(bool takeBus = true)
+      : ei(board.add(BoardEi::DEF)), bus(board, ei, "J2"), printerPlug(false) {
     board.powerUp();
     clock = board.clockOf(board.part("Z19", ei));
     bus.begin();
@@ -213,6 +245,18 @@ struct EiMachine {
 
   void run(uint32_t microseconds) {
     board.run(clock, microseconds * EI_TICKS_PER_MICROSECOND);
+    board.elapse((uint64_t)microseconds * 1000);
+  }
+
+  void idle(uint32_t microseconds) {
+    board.elapse((uint64_t)microseconds * 1000);
+  }
+
+  void fitPrinterPlug() {
+    if (!printerPlug) {
+      BoardSim::fitPrinterPlug(board, ei);
+      printerPlug = true;
+    }
   }
 
   // Whether INT* is pulled low right now.
@@ -224,6 +268,7 @@ struct EiMachine {
   uint8_t ei;
   SimBus bus;
   int clock;
+  bool printerPlug;
 };
 
 }  // namespace BoardSim

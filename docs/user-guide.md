@@ -350,8 +350,14 @@ ROM Detection is on ROMs it does not know - it offers the DRAM and VRAM tests, w
 through every cell where hardware detection tries a few, and EI RAM where there is an
 Expansion Interface.
 
+The two tests that need you - the [keyboard](#keyboard), every key pressed, and
+[EI Writes](#ei-writes), which writes to the interface once you agree - are named only where
+no other test would decide anything, and after those RAM tests. A swap is offered beside
+them, not after them.
+
 **SWAP.** When the suspects are several and no test is left that would tell them apart -
-NEXT names nothing, or a test you have run already - the ledger offers the repairer's next
+NEXT names nothing, a test you have run already, or one of the two that need you - the
+ledger offers the repairer's next
 step, as its last line: `SELECT: swap Z19 with Z18 (4116)`. It is the first suspect that has
 a part of its own type on the same board that is tested good, the nearest in number. ROMs
 and the character generator are never offered: the same type, other contents. Nor are the
@@ -575,8 +581,9 @@ while it is open.
   fault by that alone - its keys may not have been pressed - so `UP` and `DN` move over the
   lines and `SEL` ticks the ones **whose every key you pressed**. `RT` records: each row and
   column a key of which went down passes, each one ticked fails (`Keyboard: RESULT`, and
-  the mark beside the row). Once a session; with no key pressed and nothing ticked nothing is
-  recorded. `M` goes back to the keys.
+  the mark beside the row), and the parts ledger takes it in: a dead row or column names its
+  driver or buffer, and the main-board parts on its way. Once a session; with no key pressed
+  and nothing ticked nothing is recorded. `M` goes back to the keys.
 - When you leave, the serial log lists the keys that were not pressed, and the row or
   column they share if they share one.
 
@@ -666,6 +673,7 @@ proves nothing on a bus where the harness's own pull-ups decide what an undriven
 | The same at 37F0 | The register repeats there |
 | Kept by 37E4, 37E8, 37EC | Reading the registers next to it must not clear it |
 | Kept by 37C0 to 17E0 | Nor must reading eight addresses that differ from `37E0` in one line its select decodes (A5-A10, A12, A13): where one is not decoded, that read is a read of `37E0` |
+| Kept by 3FE0, 77E0, B7E0 | Nor must reading three addresses that differ from `37E0` in one of the lines that are low there and decoded all the same (A11, A14, A15) |
 | INT* low when it asks, let go by the read | The clock's request on the interrupt line |
 | Asks *n* times a second | Counted for one second on `INT*`. 40 is right; 38 to 42 pass. "never": the clock does not run, or nothing drives the line. "INT* is held": something holds it low. Any other figure is a clock at another rate - a crystal that is not 4 MHz, a counter of another type. No stuck or open pin does that, and Diagnosis will name no part for it |
 | RAM 8000, RAM C000 | PASS; FAIL with the chips of the bits that are wrong; or "nothing answers". No memory in a bank is not a fault: an interface has 32K, 16K or none. On an interface known to have the memory, "nothing answers" can also mean writes that do not reach the chips, which nothing here checks yet |
@@ -713,7 +721,9 @@ written to - and:
 | Printer port, through plug | With the plug, each bit written to `37E8` comes back on its status line (`D0` on `D7` ... `D3` on `D4`). "No loopback plug seen" when every read is `F0` |
 | Motor timer holds 1.5 s, lets go within 5 s | The drive select stays for the motor timer's 2.97 s and no longer; the time is shown |
 
-The result goes beside the row and to the log (`EI Writes: RESULT`).
+The result goes beside the row and to the log (`EI Writes: RESULT`), and to the parts
+ledger where the target has an interface: what failed names its parts there. The printer's
+four checks count only where the plug was fitted and seen.
 
 ### EI RAM
 

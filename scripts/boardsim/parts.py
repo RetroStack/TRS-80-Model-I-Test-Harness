@@ -22,7 +22,8 @@ ENABLE1_HIGH = 2    # DEC4, TRI: the (first) enable is active high
 
 # How many of an element's pins are outputs; they are the last ones. One,
 # unless the kind is listed here. (BoardSim.h has the same numbers.)
-OUTPUT_PINS = {"DEC4": 4, "DFF": 2, "ROM": 8, "DIV_2_5": 4, "BCD_COUNTER": 4, "FD1771": 9}
+OUTPUT_PINS = {"DEC4": 4, "DFF": 2, "ROM": 8, "DIV_2_5": 4, "BCD_COUNTER": 4, "FD1771": 9,
+               "MONOSTABLE": 2}
 
 
 def output_pins(kind, param):
@@ -128,9 +129,19 @@ MEMORIES = {
     "2102": ("RAM1", ["A%d" % i for i in range(10)], ["IN", "~{CE}", "R/~{W}", "OUT"]),
     "4116": DRAM_PINS,
     "MK4116": DRAM_PINS,
-    "FD1771": ("FD1771", [], ["~{WE}", "~{CS}", "~{RE}", "A0", "A1", "~{MR}"] +
+    "FD1771": ("FD1771", [], ["~{WE}", "~{CS}", "~{RE}", "A0", "A1", "~{MR}", "READY"] +
                ["DI%d" % i for i in range(8)] + ["~{INTRQ}"]),
 }
+
+# Retriggerable one-shots, by the schematic's value: for each half, the pins
+# of its element (a, b, clear, q, qn), then its Cext and RCext pins. Its
+# period comes from the netlist: the resistor from RCext to +5 V and the
+# capacitor from RCext to Cext, 0.45 R C (the data sheet's, for large
+# capacitors). The element carries it as param * 10^flags nanoseconds.
+MONOSTABLES = {
+    "74LS123": [((1, 2, 3, 13, 4), 14, 15), ((9, 10, 11, 5, 12), 6, 7)],
+}
+MONOSTABLE_K = 0.45
 
 # Delay lines, by their library part: the name of the input pin and what the
 # names of the taps begin with. The taps follow each other by their number.

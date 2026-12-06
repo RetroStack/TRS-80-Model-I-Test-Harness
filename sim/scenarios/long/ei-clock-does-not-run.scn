@@ -38,7 +38,7 @@ wait    "opening screen 'Exp Interface'" 5000
 press   MENU
 wait    "opening screen 'Main Menu'" 5000
 select  "Diagnosis"
-expect  "Ledger: suspect=8 undecided=4 untested=0 partly=1 good=37 seen=0 eye=0 unreached=9" 30000
+expect  "Ledger: suspect=8 undecided=4 untested=2 partly=10 good=28 seen=0 eye=0 unreached=7" 30000
 expect  "Ledger: suspect ei.Z19 4049B explains \"EI clock bit stays 0 +3\" alone=1" 5000
 expect  "Ledger: suspect ei.Z22 74LS90 explains \"EI clock bit stays 0 +3\" alone=1" 5000
 expect  "Ledger: suspect ei.Z23 4518 explains \"EI clock bit stays 0 +3\" alone=1" 5000

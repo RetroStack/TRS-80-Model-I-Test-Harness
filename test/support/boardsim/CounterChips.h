@@ -1,9 +1,9 @@
 #ifndef BOARDSIM_COUNTER_CHIPS_H
 #define BOARDSIM_COUNTER_CHIPS_H
 
-// The two counters of the Expansion Interface's timer chain, and its floppy
-// disk controller as far as a bus tester meets it - each seen from its pins.
-// BoardSim.h reads the pins and puts the outputs on their nets.
+// The two counters of the Expansion Interface's timer chain, each seen from
+// its pins. BoardSim.h reads the pins and puts the outputs on their nets.
+// Its floppy controller is in FloppyChips.h.
 //
 // No Arduino dependency. C++11.
 
@@ -77,65 +77,6 @@ struct Counter4518 {
     lastClock = clock;
     lastEnable = enable;
     return count;
-  }
-};
-
-// An FD1771 with no drive behind it, as far as reading its registers goes.
-//
-// What is modelled: four registers at A1 A0 (status, track, sector, data),
-// read while chip select and read enable are low; a write taken when write
-// enable rises; and the interrupt request, which a read of the status
-// register or a write of a command takes away. Master reset clears the
-// registers.
-//
-// What is not: commands. Nothing seeks, reads or writes; a command written
-// is "done" at once and leaves the interrupt request standing. The chip
-// comes up with the request standing too, as after the restore it runs by
-// itself and cannot finish without a drive - on a real board when and
-// whether that happens is not known, so nothing may rely on it.
-struct Fd1771 {
-  static const uint8_t STATUS_NOT_READY = 0x80;
-
-  uint8_t registers[4];  // status, track, sector, data
-  bool interruptRequest;
-  uint8_t lastWrite;
-
-  void powerUp() {
-    registers[0] = STATUS_NOT_READY;
-    registers[1] = 0xFF;
-    registers[2] = 0x01;
-    registers[3] = 0x00;
-    interruptRequest = true;
-    lastWrite = LEVEL_UNKNOWN;
-  }
-
-  // The levels are the pins': 0 is low, so `read` and `write` are 0 while
-  // their strobe is on. dataIn: what the bus holds, true (the chip's data
-  // pins are inverted; whoever calls this turns them round). Returns the
-  // register on the bus while it is read; `driving` says whether.
-  uint8_t step(bool selected, uint8_t read, uint8_t write, uint8_t address, uint8_t dataIn,
-               bool reset, bool& driving) {
-    address = (uint8_t)(address & 3);
-    if (reset) {
-      registers[0] = STATUS_NOT_READY;
-      registers[1] = 0;
-      registers[2] = 0;
-      registers[3] = 0;
-      interruptRequest = false;
-    } else if (selected && lastWrite == 0 && write == 1) {
-      if (address == 0) {
-        interruptRequest = true;  // the command is over as soon as it is given
-      } else {
-        registers[address] = dataIn;
-      }
-    }
-    lastWrite = selected ? write : (uint8_t)1;
-    driving = selected && read == 0 && !reset;
-    const uint8_t value = registers[address];
-    if (driving && address == 0) {
-      interruptRequest = false;
-    }
-    return value;
   }
 };
 

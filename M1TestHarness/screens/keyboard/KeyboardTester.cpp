@@ -716,6 +716,10 @@ void KeyboardTester::_record() {
     Globals.logger.infoF(F("Keyboard: RESULT PASS rows=%02X columns=%02X"), lines.rowsPassed,
                          lines.columnsPassed);
   }
+  Probes::Findings findings;
+  findings.clear();
+  KeyboardEvidence::note(lines, findings);
+  Globals.recordEvidence(findings, F("Keyboard"), TestArea::KEYBOARD);
   _done = false;
   notifyIfShown(*this, F("Recorded"));
 }

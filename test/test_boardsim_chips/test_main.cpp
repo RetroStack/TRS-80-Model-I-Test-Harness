@@ -1,6 +1,7 @@
 // The chips of the board simulator that have a behaviour of their own, from
-// their pins: a 2102 (video RAM), a 4116 (main memory), the two counters of
-// the Expansion Interface's timer and its floppy controller. What is checked
+// their pins: a 2102 (video RAM), a 4116 (main memory) and the two counters
+// of the Expansion Interface's timer (its floppy controller and one-shot are
+// in test_boardsim_floppy). What is checked
 // here is what the data sheets say the chips do with what they are given.
 #include <stdint.h>
 #include <unity.h>
@@ -11,7 +12,6 @@
 using BoardSim::Counter4518;
 using BoardSim::Divider7490;
 using BoardSim::DynamicRam4116;
-using BoardSim::Fd1771;
 using BoardSim::L0;
 using BoardSim::L1;
 using BoardSim::Level;
@@ -353,59 +353,6 @@ void test_a_4518_q4_falls_once_in_ten_counts() {
   TEST_ASSERT_EQUAL_UINT8(3, falls);
 }
 
-// ---------------------------------------------------------------------------
-// FD1771, as far as it is modelled
-// ---------------------------------------------------------------------------
-
-void test_an_fd1771_reads_its_four_registers_while_selected_and_read() {
-  Fd1771 chip;
-  chip.powerUp();
-  bool driving = true;
-  chip.step(true, 1, 1, 0, 0, false, driving);
-  TEST_ASSERT_FALSE(driving);  // no strobe
-  chip.step(false, 0, 1, 0, 0, false, driving);
-  TEST_ASSERT_FALSE(driving);  // not selected
-  TEST_ASSERT_EQUAL_HEX8(Fd1771::STATUS_NOT_READY, chip.step(true, 0, 1, 0, 0, false, driving));
-  TEST_ASSERT_TRUE(driving);
-  TEST_ASSERT_EQUAL_HEX8(0xFF, chip.step(true, 0, 1, 1, 0, false, driving));  // track
-  TEST_ASSERT_EQUAL_HEX8(0x01, chip.step(true, 0, 1, 2, 0, false, driving));  // sector
-}
-
-void test_an_fd1771_takes_a_write_when_the_strobe_ends() {
-  Fd1771 chip;
-  chip.powerUp();
-  bool driving = false;
-  chip.step(true, 1, 0, 2, 0x12, false, driving);  // write strobe on, sector register
-  TEST_ASSERT_EQUAL_HEX8(0x01, chip.registers[2]);
-  chip.step(true, 1, 1, 2, 0x34, false, driving);  // strobe ends: what is there now
-  TEST_ASSERT_EQUAL_HEX8(0x34, chip.registers[2]);
-}
-
-void test_an_fd1771_interrupt_request_goes_with_a_status_read_only() {
-  Fd1771 chip;
-  chip.powerUp();
-  bool driving = false;
-  TEST_ASSERT_TRUE(chip.interruptRequest);      // it comes up asking
-  chip.step(true, 0, 1, 1, 0, false, driving);  // the track register: no
-  TEST_ASSERT_TRUE(chip.interruptRequest);
-  chip.step(true, 0, 1, 0, 0, false, driving);  // the status register: yes
-  TEST_ASSERT_FALSE(chip.interruptRequest);
-  // A command: over at once, and it asks again.
-  chip.step(true, 1, 0, 0, 0xD0, false, driving);
-  chip.step(true, 1, 1, 0, 0xD0, false, driving);
-  TEST_ASSERT_TRUE(chip.interruptRequest);
-}
-
-void test_an_fd1771_master_reset_clears_it() {
-  Fd1771 chip;
-  chip.powerUp();
-  bool driving = true;
-  chip.step(true, 0, 1, 1, 0, true, driving);
-  TEST_ASSERT_FALSE(driving);
-  TEST_ASSERT_FALSE(chip.interruptRequest);
-  TEST_ASSERT_EQUAL_HEX8(0x00, chip.registers[1]);
-}
-
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_a_2102_keeps_every_cell_apart);
@@ -426,9 +373,5 @@ int main(int, char**) {
   RUN_TEST(test_a_4518_counts_ten_on_its_clock_while_enabled);
   RUN_TEST(test_a_4518_counts_on_its_enable_falling_while_the_clock_is_low);
   RUN_TEST(test_a_4518_q4_falls_once_in_ten_counts);
-  RUN_TEST(test_an_fd1771_reads_its_four_registers_while_selected_and_read);
-  RUN_TEST(test_an_fd1771_takes_a_write_when_the_strobe_ends);
-  RUN_TEST(test_an_fd1771_interrupt_request_goes_with_a_status_read_only);
-  RUN_TEST(test_an_fd1771_master_reset_clears_it);
   return UNITY_END();
 }
