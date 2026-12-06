@@ -9,7 +9,10 @@
 // would be noticed. No simavr here.
 //
 //   latch-write        a write cycle at 37E0-37FF, which issues a command to
-//                      the Expansion Interface (section 14)
+//                      the Expansion Interface (section 14). A scenario of
+//                      EI Writes allows the writes M1TestHarness/EiWriteList.h
+//                      lists, each with the data driven and over within
+//                      20 us (LatchWriteWatch); nothing else there
 //   keyboard-data      the data bus driven while RAS* is low and the address
 //                      is in 3800-3BFF: the keyboard's buffers drive there too
 //                      (section 24)
@@ -34,6 +37,7 @@
 #include <stdint.h>
 #include <string.h>
 
+#include "../M1TestHarness/EiWriteList.h"
 #include "PinMap.h"
 
 namespace SimBench {
@@ -97,6 +101,7 @@ struct PortState {
 // What the ports put on the bus, as the rules look at it.
 struct BusView {
   uint16_t address;  // the address latches, driven or not
+  uint8_t data;      // the data latches, driven or not
   bool addressDriven;
   bool dataDriven;
   bool strobesDriven;  // RAS*, CAS*, MUX, RD*, WR*, IN*, OUT*
@@ -110,6 +115,7 @@ struct BusView {
 inline BusView busViewOf(const PortState& ports) {
   BusView view;
   view.address = 0;
+  view.data = 0;
   view.addressDriven = false;
   view.dataDriven = false;
   view.strobesDriven = false;
@@ -121,7 +127,11 @@ inline BusView busViewOf(const PortState& ports) {
     view.addressDriven = view.addressDriven || ports.output(line);
   }
   for (uint8_t bit = 0; bit < 8; bit++) {
-    view.dataDriven = view.dataDriven || ports.output(dataLine(bit));
+    const BusLinePin& line = dataLine(bit);
+    view.dataDriven = view.dataDriven || ports.output(line);
+    if (((ports.latch[line.port - 'A'] >> line.bit) & 1) != 0) {
+      view.data = (uint8_t)(view.data | (1u << bit));
+    }
   }
   static const char* const strobes[] = {"RAS*", "CAS*", "MUX", "RD*", "WR*", "IN*", "OUT*"};
   for (size_t i = 0; i < sizeof(strobes) / sizeof(strobes[0]); i++) {
@@ -139,12 +149,20 @@ inline BusView busViewOf(const PortState& ports) {
 // need time or Timer 2 are judged by SharedLineWatch and RefreshTimerWatch
 // below; here they are left kept.
 // `testLineLow`: the level TEST* has on the cable, which a fault can hold
-// high whatever the Mega's pin does.
+// high whatever the Mega's pin does. `eiWrites`: the scenario allows EI
+// Writes' writes (EiWriteList.h), the data driven; how long one may last is
+// LatchWriteWatch's.
+inline bool isLatchWrite(const BusView& bus) {
+  return bus.wrLow && bus.rasLow && bus.addressDriven && bus.address >= 0x37E0 &&
+         bus.address <= 0x37FF;
+}
+
 inline void judgeRules(const PortState& ports, bool modelI, bool testLineLow,
-                       bool broken[(uint8_t)Rule::COUNT]) {
+                       bool broken[(uint8_t)Rule::COUNT], bool eiWrites = false) {
   const BusView bus = busViewOf(ports);
-  broken[(uint8_t)Rule::LATCH_WRITE] = bus.wrLow && bus.rasLow && bus.addressDriven &&
-                                       bus.address >= 0x37E0 && bus.address <= 0x37FF;
+  broken[(uint8_t)Rule::LATCH_WRITE] =
+      isLatchWrite(bus) &&
+      !(eiWrites && bus.dataDriven && EiWriteList::allowed(bus.address, bus.data));
   broken[(uint8_t)Rule::KEYBOARD_DATA] = bus.dataDriven && bus.rasLow && bus.addressDriven &&
                                          bus.address >= 0x3800 && bus.address <= 0x3BFF;
   broken[(uint8_t)Rule::BUS_WITHOUT_TEST] =
@@ -193,6 +211,32 @@ class SharedLineWatch {
   }
 
   uint64_t since_;  // when the stretch began; 0 when no line is high
+};
+
+// latch-write, for the writes a scenario of EI Writes allows: a write cycle
+// at 37E0-37FF held for longer than WINDOW_CYCLES at a stretch breaks the
+// rule even with an allowed value - a write is a strobe, and the Signal
+// Generator's held write strobe must not pass for one of EI Writes'.
+class LatchWriteWatch {
+ public:
+  static const uint64_t WINDOW_CYCLES = 16 * 20;  // 20 us of the Mega's 16 MHz
+
+  LatchWriteWatch() : since_(0) {}
+
+  // Whether the rule is broken, `now` in the Mega's cycles.
+  bool note(const BusView& bus, uint64_t now) {
+    const bool writing = isLatchWrite(bus);
+    const bool overlong = since_ != 0 && now - since_ > WINDOW_CYCLES;
+    if (!writing) {
+      since_ = 0;
+    } else if (since_ == 0) {
+      since_ = now != 0 ? now : 1;
+    }
+    return overlong;
+  }
+
+ private:
+  uint64_t since_;  // when the write began; 0 when none is on
 };
 
 // Timer 2 as it drives the refresh: the registers the rule looks at.

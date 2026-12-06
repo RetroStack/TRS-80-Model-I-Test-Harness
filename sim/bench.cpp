@@ -45,7 +45,8 @@
 //                                       a pair of a strapping block, by its
 //                                       lower pin, or a switch (0)
 //                                       a part of the Expansion Interface is
-//                                       written ei:<part>, a net ei:<name>
+//                                       written ei:<part>, a net ei:<name>;
+//                                       of the keyboard kb:<part>, kb:<name>
 //   wait     "<text>" <ms>              run until the serial log says so
 //   expect   "<text>" <ms>              the same; the two differ in what a
 //                                       failure is called
@@ -67,6 +68,10 @@
 //   reset    <ms>                       the Model I's RESET, held that long
 //   key      <legend> down | up         a key of the Model I's keyboard
 //   run      <ms>
+//   allow    ei-writes                  from here on latch-write keeps the
+//                                       writes of EI Writes, as
+//                                       M1TestHarness/EiWriteList.h lists
+//                                       them (sim/Rules.h)
 //   rules    clean [but <rule>...]      no binding rule broken (Monitors.h)
 //   fights   none [but <line> <time>...]
 //                                       no line driven against the board, but
@@ -99,8 +104,8 @@
 // Every word is checked: a level or a direction that is neither of its two
 // words, a number that is not one, a pin the part does not have, a rule or a
 // line after "but" that does not exist, "ei:" on a target without an
-// Expansion Interface - each fails the scenario with the step's grammar. A
-// scenario without a target fails.
+// Expansion Interface, "kb:" on one without a keyboard - each fails the scenario with the step's
+// grammar. A scenario without a target fails.
 //
 // Exit status: 0 when every scenario passed or was skipped, 1 when one
 // failed, 2 when the bench could not start (usage, or an image it cannot
@@ -269,6 +274,7 @@ const char* usageOf(const std::string& verb) {
       {"reset", "reset: <ms>"},
       {"key", "key: <legend> down | up"},
       {"run", "run: <ms>"},
+      {"allow", "allow: ei-writes"},
       {"rules", "rules: clean [but <rule>...]"},
       {"fights", "fights: none [but <line> <time like 40us or 300ms>...]"},
       {"refresh", "refresh: below <microseconds>"},
@@ -450,9 +456,18 @@ class Run {
     return true;
   }
 
-  // A part or a net, on the board the cable is on unless it says "ei:".
-  // False, with the reason, for "ei:" on a target without an interface.
+  // A part or a net, on the board the cable is on unless it says "ei:" or
+  // "kb:". False, with the reason, for either on a target without that board.
   bool boardOf_(std::string& name, uint8_t& board) {
+    if (name.compare(0, 3, "kb:") == 0) {
+      name.erase(0, 3);
+      if (bench_->rig.keyboard == SimBench::NO_BOARD) {
+        why_ = "no keyboard on this target: kb:" + name;
+        return false;
+      }
+      board = bench_->rig.keyboard;
+      return true;
+    }
     if (name.compare(0, 3, "ei:") == 0) {
       name.erase(0, 3);
       if (bench_->rig.ei == SimBench::NO_BOARD) {
@@ -774,6 +789,13 @@ class Run {
     }
     if (verb == "mega" && parts.size() == 3 && parts[1] == "jump" && parts[2] == "0") {
       bench_->jumpToStart();
+      return Verdict::PASS;
+    }
+    if (verb == "allow" && parts.size() == 2 && parts[1] == "ei-writes") {
+      if (!need_()) {
+        return Verdict::FAIL;
+      }
+      bench_->allowEiWrites();
       return Verdict::PASS;
     }
     if (verb == "restart" && parts.size() == 2 && parts[1] == "allowed") {

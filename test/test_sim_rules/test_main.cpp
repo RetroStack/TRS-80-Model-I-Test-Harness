@@ -96,6 +96,85 @@ void test_a_write_below_the_latches_or_a_read_at_them_keeps_latch_write(void) {
   TEST_ASSERT_FALSE(breaks(ports, Rule::LATCH_WRITE));
 }
 
+namespace {
+
+// A write cycle of EI Writes: the address and the data driven, RAS* and WR*
+// low; whether latch-write is broken, the scenario allowing EI Writes.
+bool eiWriteBreaks(uint16_t address, uint8_t value, bool dataDriven = true) {
+  PortState ports = holding();
+  driveAddress(ports, address);
+  if (dataDriven) {
+    driveData(ports, value);
+  }
+  drive(ports, "RAS*", false);
+  drive(ports, "WR*", false);
+  bool broken[(uint8_t)Rule::COUNT];
+  SimBench::judgeRules(ports, true, true, broken, true);
+  return broken[(uint8_t)Rule::LATCH_WRITE];
+}
+
+}  // namespace
+
+// What EI Writes writes keeps the rule once the scenario allows it, and
+// nothing else: not a command but Force Interrupt, not a sector number past
+// 1F (a doubler's density, side or precompensation), not a mirror, not two
+// drives at once, not a write without its data.
+void test_the_writes_of_ei_writes_keep_latch_write_and_nothing_else_does(void) {
+  TEST_ASSERT_FALSE(eiWriteBreaks(0x37EC, 0xD0));
+  TEST_ASSERT_TRUE(eiWriteBreaks(0x37EC, 0xF4));  // Write Track
+  TEST_ASSERT_TRUE(eiWriteBreaks(0x37EC, 0x00));  // Restore
+  TEST_ASSERT_FALSE(eiWriteBreaks(0x37EE, 0x1F));
+  TEST_ASSERT_TRUE(eiWriteBreaks(0x37EE, 0x20));
+  TEST_ASSERT_TRUE(eiWriteBreaks(0x37EE, 0x80));
+  TEST_ASSERT_FALSE(eiWriteBreaks(0x37ED, 0xA5));
+  TEST_ASSERT_FALSE(eiWriteBreaks(0x37EF, 0x5A));
+  TEST_ASSERT_FALSE(eiWriteBreaks(0x37E0, 0x04));
+  TEST_ASSERT_TRUE(eiWriteBreaks(0x37E0, 0x03));  // two drives
+  TEST_ASSERT_TRUE(eiWriteBreaks(0x37E0, 0x10));
+  TEST_ASSERT_FALSE(eiWriteBreaks(0x37E4, 0x00));
+  TEST_ASSERT_TRUE(eiWriteBreaks(0x37E4, 0x01));  // the cassette relay
+  TEST_ASSERT_FALSE(eiWriteBreaks(0x37E8, 0x0F));
+  TEST_ASSERT_TRUE(eiWriteBreaks(0x37E8, 0x10));
+  TEST_ASSERT_TRUE(eiWriteBreaks(0x37E1, 0x00));  // mirrors
+  TEST_ASSERT_TRUE(eiWriteBreaks(0x37F0, 0x00));
+  TEST_ASSERT_TRUE(eiWriteBreaks(0x37FC, 0xD0));
+  TEST_ASSERT_TRUE(eiWriteBreaks(0x37ED, 0x00, false));  // the data not driven
+}
+
+// Without "allow ei-writes" every write there breaks the rule, the values of
+// the list among them.
+void test_without_the_scenario_allowing_them_the_listed_writes_break_latch_write(void) {
+  PortState ports = holding();
+  driveAddress(ports, 0x37EC);
+  driveData(ports, 0xD0);
+  drive(ports, "RAS*", false);
+  drive(ports, "WR*", false);
+  TEST_ASSERT_TRUE(breaks(ports, Rule::LATCH_WRITE));
+}
+
+// A write held at the latches longer than 20 us breaks the rule even with
+// a value of the list: the Signal Generator's held write strobe is no write
+// of EI Writes. One that ends within it keeps the rule.
+void test_a_latch_write_held_beyond_20_us_breaks_latch_write(void) {
+  PortState ports = holding();
+  driveAddress(ports, 0x37ED);
+  driveData(ports, 0x55);
+  drive(ports, "RAS*", false);
+  drive(ports, "WR*", false);
+  const SimBench::BusView writing = SimBench::busViewOf(ports);
+  drive(ports, "WR*", true);
+  const SimBench::BusView done = SimBench::busViewOf(ports);
+
+  SimBench::LatchWriteWatch watch;
+  TEST_ASSERT_FALSE(watch.note(writing, 1000));
+  TEST_ASSERT_FALSE(watch.note(writing, 1000 + 16 * 10));  // 10 us
+  TEST_ASSERT_FALSE(watch.note(done, 1000 + 16 * 12));
+  TEST_ASSERT_FALSE(watch.note(writing, 5000));
+  TEST_ASSERT_TRUE(watch.note(writing, 5000 + 16 * 25));  // 25 us
+  TEST_ASSERT_TRUE(watch.note(done, 5000 + 16 * 26));     // told once more as it ends
+  TEST_ASSERT_FALSE(watch.note(done, 5000 + 16 * 27));
+}
+
 void test_data_driven_into_the_keyboard_with_ras_low_breaks_keyboard_data(void) {
   PortState ports = holding();
   driveAddress(ports, 0x3801);
@@ -406,6 +485,9 @@ int main(void) {
   RUN_TEST(test_a_held_bus_breaks_no_rule);
   RUN_TEST(test_a_write_cycle_at_the_interface_latches_breaks_latch_write);
   RUN_TEST(test_a_write_below_the_latches_or_a_read_at_them_keeps_latch_write);
+  RUN_TEST(test_the_writes_of_ei_writes_keep_latch_write_and_nothing_else_does);
+  RUN_TEST(test_without_the_scenario_allowing_them_the_listed_writes_break_latch_write);
+  RUN_TEST(test_a_latch_write_held_beyond_20_us_breaks_latch_write);
   RUN_TEST(test_data_driven_into_the_keyboard_with_ras_low_breaks_keyboard_data);
   RUN_TEST(test_data_driven_at_the_keyboard_with_ras_high_keeps_keyboard_data);
   RUN_TEST(test_an_address_driven_without_test_breaks_bus_without_test);

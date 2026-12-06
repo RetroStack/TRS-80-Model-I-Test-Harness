@@ -1,0 +1,4 @@
+name    Self-test: a keyboard part on a target without a keyboard
+# must fail: no keyboard on this target: kb:Z1
+target  ei
+fault   pin kb:Z1 8 high

@@ -104,6 +104,7 @@ fights  none
 | `fault net <name> low` / `high` | a line shorted to a rail |
 | `fault bridge <name> <name>` | two lines shorted to each other |
 | `fault link <part> <pair> open` / `closed` | a pair of a strapping block, named by its lower pin, or a switch (pair 0): `fault link Z3 5 open` |
+| `allow ei-writes` | from here on `latch-write` keeps the writes of EI Writes, exactly those `M1TestHarness/EiWriteList.h` lists, with the data driven and each over within 20 us; any other write at `37E0-37FF` still breaks it. For the EI Writes scenarios only |
 | `wait "<text>" <ms>`, `expect "<text>" <ms>` | run until the serial log says so, looking only after the last match. A verdict is expected with its level: `"[ERR ] DRAM: RESULT FAIL"` (`scripts/check.sh`, rule 20) |
 | `refuse "<text>"` | the log so far must not say so. The text has to be one that a format of the firmware can print, or the refusal would pass for ever once the line is reworded (rule 20) |
 | `atleast "<text>" <number>` | the number right after the text, where the log last says it, is at least that: `atleast "minFree=" 400` |
@@ -124,8 +125,8 @@ fights  none
 | `mega jump 0` | the Mega jumps to address 0 without a reset, as a program that runs away wraps around to it |
 | `restart allowed` | the firmware may start again once more without failing the scenario |
 
-A part or net of the Expansion Interface is written `ei:Z13`; on a target without an interface
-that fails the scenario.
+A part or net of the Expansion Interface is written `ei:Z13`, one of the keyboard `kb:Z1`; on a
+target without that board it fails the scenario.
 
 **Menu rows** are selected by their label: `select "Diagnosis"`. The bench follows which menu is
 open and which row it stands on from the log - a freshly started harness stands on the first row
@@ -168,7 +169,7 @@ Mega's pins, checked every time the firmware writes a port and once more at each
 
 | Rule | Broken when | Section |
 | --- | --- | --- |
-| `latch-write` | a write cycle at `37E0-37FF` | 14 |
+| `latch-write` | a write cycle at `37E0-37FF`. After `allow ei-writes`: one that `EiWriteList.h` does not list, without its data driven, or held longer than 20 us | 14 |
 | `keyboard-data` | the data bus is driven while `RAS*` is low and the address is in `3800-3BFF` | 24 |
 | `bus-without-test` | an address, data or strobe pin is driven without `TEST*` low - as the Mega drives it and as the line is, which a fault can hold high - with a Model I on the cable | 26 |
 | `both-relays` | both cassette remote pins are outputs | 12 |

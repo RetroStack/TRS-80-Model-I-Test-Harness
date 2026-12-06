@@ -57,7 +57,7 @@ class MonitoredBench : public Bench {
  public:
   MonitoredBench(const char* hexPath, Target target,
                  BoardSim::Revision revision = BoardSim::Revision::G)
-      : Bench(hexPath, target, revision), lineCount_(0) {
+      : Bench(hexPath, target, revision), lineCount_(0), eiWrites_(false) {
     memset(rules_, 0, sizeof(rules_));
     for (uint8_t i = 0; i < BUS_LINE_COUNT; i++) {
       addLine_(BUS_LINES[i]);
@@ -66,6 +66,13 @@ class MonitoredBench : public Bench {
 
   const RuleRecord& rule(Rule which) const {
     return rules_[(uint8_t)which];
+  }
+
+  // From here on, the writes of EI Writes at 37E0-37FF keep latch-write:
+  // those M1TestHarness/EiWriteList.h lists, the data driven, each over
+  // within 20 us. A scenario step, "allow ei-writes".
+  void allowEiWrites() {
+    eiWrites_ = true;
   }
 
   const LineRecord* line(const char* name) const {
@@ -219,7 +226,10 @@ class MonitoredBench : public Bench {
     const LineRecord& test = *line("TEST*");
     const bool testLineLow = rig.board.level(test.net) == BoardSim::L0;
     bool broken[(uint8_t)Rule::COUNT];
-    judgeRules(ports, modelI, testLineLow, broken);
+    judgeRules(ports, modelI, testLineLow, broken, eiWrites_);
+    if (latchWrites_.note(bus, avr_->cycle)) {
+      broken[(uint8_t)Rule::LATCH_WRITE] = true;  // a write held too long, allowed or not
+    }
     broken[(uint8_t)Rule::SHARED_LINE_HIGH] = sharedLines_.note(ports, avr_->cycle);
     const TimerState timer = {avr_->data[TCCR2A_ADDRESS], avr_->data[TCCR2B_ADDRESS],
                               avr_->data[OCR2A_ADDRESS]};
@@ -303,6 +313,8 @@ class MonitoredBench : public Bench {
   Trace trace_;
   RefreshWatch refresh_;
   SharedLineWatch sharedLines_;
+  LatchWriteWatch latchWrites_;
+  bool eiWrites_;  // "allow ei-writes"
 };
 
 }  // namespace SimBench
