@@ -16,9 +16,10 @@ void tearDown() {}
 namespace {
 
 // As the bench logged them with 1.6.0's tables (156 probes, the keyboard's
-// lines and EI Writes among them): a board without a table, a swap offered
-// (sim/scenarios/short/about-report and swap-follows-the-chip), and the swap
-// judged, after an earlier ledger and lines that are none.
+// lines and EI Writes among them) and each board's map link at the end: a
+// board without a table, a swap offered (sim/scenarios/short/about-report
+// and swap-follows-the-chip), and the swap judged, after an earlier ledger
+// and lines that are none.
 const char* const NO_TABLE =
     R"([WARN] Ledger: hardware detection, 28 probes, 1 failed: DRAM 4000 bit 3
 [INFO] Ledger: BEGIN board=Unknown passed=95 failed=1 ran=no target=Model I
@@ -44,6 +45,8 @@ const char* const OFFERED =
 [INFO] Ledger: TESTED GOOD: Z42-49 Z51 Z53-55 Z59-64 Z71-72 Z75-76 kb.SW1-65
 [INFO] Ledger: OUT OF REACH: Q1-6 Y1 Z1-2 Z4-6 Z8-12 Z23 Z26 Z29 Z32 Z40-41 Z50 Z56-58
 [INFO] Ledger: OUT OF REACH: Z65-66 Z69-70
+[INFO] Ledger: map https://retrostack.github.io/h/?v=1&b=g&p=J4.Q1-6.R50-51.R58.Y1.Z1-76&s=n__8k_7_8__8kkgjnk8nk4Eck_kkkk8ck_8kkn7H8jcn
+[INFO] Ledger: map https://retrostack.github.io/h/?v=1&b=k&p=SW1-65.Z1-4&s=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkjbf
 [INFO] Ledger: END
 )";
 
@@ -63,6 +66,8 @@ const char* const JUDGED =
 [INFO] Ledger: TESTED GOOD: Z42-49 Z51 Z53-55 Z59-64 Z71-72 Z75-76 kb.SW1-65
 [INFO] Ledger: OUT OF REACH: Q1-6 Y1 Z1-2 Z4-6 Z8-12 Z23 Z26 Z29 Z32 Z40-41 Z50 Z56-58
 [INFO] Ledger: OUT OF REACH: Z65-66 Z69-70
+[INFO] Ledger: map https://retrostack.github.io/h/?v=1&b=g&p=J4.Q1-6.R50-51.R58.Y1.Z1-76&s=n__8k_7_8__8kkgjnk8nk4Eck_kkkk8ck_8kkn7H8jcn
+[INFO] Ledger: map https://retrostack.github.io/h/?v=1&b=k&p=SW1-65.Z1-4&s=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkjbf
 [INFO] Ledger: END
 [INFO] Ledger: cleared
 [INFO] M1Shield: loop(): opening screen 'Diagnosis'
@@ -83,6 +88,8 @@ const char* const JUDGED =
 [INFO] Ledger: TESTED GOOD: Z37-39 Z42-49 Z51 Z53-55 Z59-64 Z71-72 Z75-76 kb.SW1-65
 [INFO] Ledger: OUT OF REACH: Q1-6 Y1 Z1-2 Z4-6 Z8-12 Z23 Z26 Z29 Z32 Z40-41 Z50 Z56-58
 [INFO] Ledger: OUT OF REACH: Z65-66 Z69-70
+[INFO] Ledger: map https://retrostack.github.io/h/?v=1&b=g&p=J4.Q1-6.R50-51.R58.Y1.Z1-76&s=n__8k_7_8__8kkEjnk8nk4Eck_kkkk8ck_8kkn7H8jcn
+[INFO] Ledger: map https://retrostack.github.io/h/?v=1&b=k&p=SW1-65.Z1-4&s=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkjbf
 [INFO] Ledger: END
 )";
 

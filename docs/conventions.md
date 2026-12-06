@@ -425,14 +425,17 @@ Scope: snapshot addr=3C00 data=41 low=RD*,RAS*
   operator takes part in, Keyboard and EI Writes, have a line of their own (1.6.0). In the
   builds with the cassette suite a `Report: cassette=` line follows the results.
 - **The ledger** (Diagnosis, and in the report): the Diagnosis screen in words, between
-  `Ledger: BEGIN` and `Ledger: END`. The `Ledger: evidence` lines after `BEGIN` are what it
-  is computed from - the probes passed and failed as 156 bits each (128 before 1.6.0), which tests have run
-  (`results=` and `areas=`, a bit each of the nine areas: two hexadecimal digits, three once
-  Keyboard or EI Writes has a bit), and a swap - so that `scripts/diagnosis/replay.cpp` can compute it again; they are the one
-  kind of line longer than 100 characters. Then the counts of each state, a swap offered,
-  the suspects with what each explains, the failures no part explains or that come and go,
-  `next` - the test that would decide most - and, where that test does not stand, `then`:
-  the suite the screen offers, or `nothing`. The parts follow, state by state.
+  `Ledger: BEGIN` and `Ledger: END`. The `Ledger: evidence` lines after `BEGIN` are what it is
+  computed from - the probes passed and failed as 156 bits each (128 before 1.6.0), which
+  tests have run (`results=` and `areas=`, a bit each of the nine areas: two hexadecimal
+  digits, three once Keyboard or EI Writes has a bit), and a swap - so that
+  `scripts/diagnosis/replay.cpp` can compute it again; they and the `map` lines at the end are
+  the two kinds of line longer than 100 characters. Then the counts of each state, a swap
+  offered, the suspects with what each explains, the failures no part explains or that come
+  and go, `next` - the test that would decide most - and, where that test does not stand,
+  `then`: the suite the screen offers, or `nothing`. The parts follow, state by state, and
+  last a `Ledger: map <link>` line for each board of the table: the board on RetroStack's site
+  with every part coloured by its state (`MapLink.h` has the format; about 120 characters).
 - **A dump** (RIGHT in a viewer, and ROM > ROM Dump): the lines between `DUMP BEGIN` and
   `DUMP END` are the bytes, sixteen to the line behind their address, without a tag, so
   that a program can turn them back into the bytes. `checksum` is their sum. A dump that was

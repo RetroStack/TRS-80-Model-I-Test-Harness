@@ -1,6 +1,7 @@
 #include "./Ledger.h"
 
 #include "./BoardRevision.h"
+#include "./LedgerMap.h"
 #include "./LedgerTables.h"
 #include "./LedgerText.h"
 #include "./ProbeEvidence.h"
@@ -9,6 +10,8 @@
 namespace Ledger {
 
 namespace {
+
+void logLine(Level level, const char* text);
 
 // Whether a test area has a result from its last run.
 bool hasResult(TestArea area) {
@@ -48,6 +51,7 @@ void logThenRead(Reader& page) {
   const uint8_t target = (uint8_t)Globals.getTarget();
   tellLedger(log, dictionary, judged, evidence, Globals.getSwap(), Globals.getAreasRecorded(),
              hasResult, target);
+  mapLines(dictionary, judged, logLine);
   logEnd();
   tellLedger(page, dictionary, judged, evidence, Globals.getSwap(), Globals.getAreasRecorded(),
              hasResult, target);

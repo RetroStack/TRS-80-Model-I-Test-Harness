@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "LedgerLog.h"
+#include "LedgerMap.h"
 #include "LedgerRead.h"
 #include "LedgerTables.h"
 
@@ -203,6 +204,11 @@ inline std::vector<std::string> replay(const Recorded& recorded) {
       Ledger::tableFor((Target::Kind)recorded.target, (BoardRevision)recorded.board, dictionary);
   Ledger::readLedger(writer, table ? &dictionary : nullptr, recorded.evidence, recorded.swap,
                      recorded.areas, detail::hasResult, recorded.target);
+  if (table) {  // and each board's link, as the harness ends its ledger (1.6.0)
+    Ledger::Judged judged;
+    Ledger::judgeLedger(dictionary, recorded.evidence, judged);
+    Ledger::mapLines(dictionary, judged, detail::keep);
+  }
   detail::written() = nullptr;
   return lines;
 }
