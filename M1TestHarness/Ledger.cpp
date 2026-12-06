@@ -88,6 +88,50 @@ bool describePart(uint8_t index, char* name, uint8_t nameSize, char* value, uint
   return true;
 }
 
+uint8_t mapBoards() {
+  FaultDictionary::Dictionary dictionary;
+  if (!tableFor(Globals.getTarget(), Globals.getBoardRevision(), dictionary)) {
+    return 0;
+  }
+  uint8_t boards = 0;
+  for (uint8_t board = 0; board < FaultDictionary::BOARD_COUNT; board++) {
+    if (hasBoard(dictionary, board)) {
+      boards = (uint8_t)(boards | (1 << board));
+    }
+  }
+  return boards;
+}
+
+bool visitBoard(uint8_t board, void (*visit)(const char* ref, uint8_t state, void* context),
+                void* context) {
+  FaultDictionary::Dictionary dictionary;
+  if (!tableFor(Globals.getTarget(), Globals.getBoardRevision(), dictionary) ||
+      !hasBoard(dictionary, board)) {
+    return false;
+  }
+  Judged judged;
+  judgeLedger(dictionary, Globals.getEvidence(), judged);
+  for (uint8_t i = 0; i < dictionary.partCount; i++) {
+    FaultDictionary::Part part;
+    FaultDictionary::partAt(dictionary, i, part);
+    if (part.board == board) {
+      visit(part.ref, judged.states[i], context);
+    }
+  }
+  return true;
+}
+
+bool mapLinkOf(uint8_t board, char* out, uint16_t size) {
+  FaultDictionary::Dictionary dictionary;
+  if (!tableFor(Globals.getTarget(), Globals.getBoardRevision(), dictionary) ||
+      !hasBoard(dictionary, board)) {
+    return false;
+  }
+  Judged judged;
+  judgeLedger(dictionary, Globals.getEvidence(), judged);
+  return mapLink(dictionary, judged, board, out, size);
+}
+
 // ---------------------------------------------------------------------------
 // The ledger in the serial log
 // ---------------------------------------------------------------------------

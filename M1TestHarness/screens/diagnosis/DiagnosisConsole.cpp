@@ -1,5 +1,7 @@
 #include "./DiagnosisConsole.h"
 
+#include "./BoardMapView.h"
+
 #include <Arduino.h>
 #include <M1Shield.h>
 
@@ -370,22 +372,26 @@ DiagnosisConsole::DiagnosisConsole()
       _offerWith(SwapCheck::NO_PART),
       _stayed(false),
       _parts(false),
-      _mode(Mode::LEDGER) {
+      _mode(Mode::LEDGER),
+      _board(0) {
   setTitleF(ScreenName::diagnosis());
   // RT and SEL join once the ledger has been read (_showFooter).
   const __FlashStringHelper* buttons[] = {Hint::back(), F("LT:Clear")};
   setButtonItemsF(buttons, countOf(buttons));
 }
 
-DiagnosisConsole::DiagnosisConsole(Mode mode)
+DiagnosisConsole::DiagnosisConsole(Mode mode, uint8_t board)
     : ConsoleScreen(),
       _next(SwapCheck::NO_AREA),
       _offerFrom(SwapCheck::NO_PART),
       _offerWith(SwapCheck::NO_PART),
       _stayed(false),
       _parts(false),
-      _mode(mode) {
-  if (mode == Mode::CLEAR) {
+      _mode(mode),
+      _board(board) {
+  if (mode == Mode::MAP || mode == Mode::LINK) {
+    setTitleF(F("Map"));  // drawn over: the map takes the whole panel
+  } else if (mode == Mode::CLEAR) {
     setTitleF(F("Clear"));
     const __FlashStringHelper* buttons[] = {F("M:Keep"), F("RT:Clear")};
     setButtonItemsF(buttons, countOf(buttons));
@@ -408,7 +414,8 @@ DiagnosisConsole::DiagnosisConsole(uint8_t from, uint8_t with, bool stayed)
       _offerWith(with),
       _stayed(stayed),
       _parts(false),
-      _mode(Mode::SWAP) {
+      _mode(Mode::SWAP),
+      _board(0) {
   setTitleF(F("Swap"));
   const __FlashStringHelper* buttons[] = {Hint::back(), F("RT:Swapped")};
   setButtonItemsF(buttons, countOf(buttons));
@@ -492,6 +499,19 @@ void DiagnosisConsole::_executeOnce() {
     _printParts();
     return;
   }
+#if HARNESS_BOARD_MAP
+  if (_mode == Mode::MAP) {
+    BoardMapView::drawMap(_board);
+    return;
+  }
+  if (_mode == Mode::LINK) {
+    if (!BoardMapView::drawLink(_board)) {
+      setInk(*this, Ink::WARN);
+      printWrapped(*this, F("No link for this board."));
+    }
+    return;
+  }
+#endif
   // The ledger is read, not watched: a full page waits for a button.
   setPagingMode(PAGING_WAIT_BUTTON);
 
@@ -577,6 +597,9 @@ void DiagnosisConsole::_executeOnce() {
                           : F("LEFT: clear the ledger. MENU: back."));
   if (_parts) {
     printWrapped(*this, F("DOWN: every part, by state."));
+#if HARNESS_BOARD_MAP
+    printWrapped(*this, F("UP: the board map."));
+#endif
   }
   if (_offerFrom != SwapCheck::NO_PART) {
     setInk(*this, Ink::PROMPT);
@@ -601,6 +624,11 @@ void DiagnosisConsole::_showFooter() {
   if (_parts && count < 4) {
     buttons[count++] = F("DN:Parts");
   }
+#if HARNESS_BOARD_MAP
+  if (_parts && count < 4) {
+    buttons[count++] = F("UP:Map");
+  }
+#endif
   setButtonItemsF(buttons, count);
   _drawFooter();
   M1Shield.display();
@@ -629,6 +657,25 @@ Screen* DiagnosisConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t
   if (_mode == Mode::PARTS) {
     return makeScreen<DiagnosisConsole>(Mode::LEDGER_SEEN);  // any button
   }
+#if HARNESS_BOARD_MAP
+  if (_mode == Mode::LINK) {
+    return makeScreen<DiagnosisConsole>(Mode::MAP, _board);  // any button
+  }
+  if (_mode == Mode::MAP) {
+    const uint8_t boards = BoardMapView::boardCount();
+    if (action & BUTTON_MENU) {
+      return makeScreen<DiagnosisConsole>(Mode::LEDGER_SEEN);
+    }
+    if (action & BUTTON_SELECT) {
+      return makeScreen<DiagnosisConsole>(Mode::LINK, _board);
+    }
+    if ((action & (LEFT_ANY | RIGHT_ANY)) && boards > 1) {
+      const uint8_t step = (action & RIGHT_ANY) ? 1 : (uint8_t)(boards - 1);
+      return makeScreen<DiagnosisConsole>(Mode::MAP, (uint8_t)((_board + step) % boards));
+    }
+    return nullptr;
+  }
+#endif
   if (_mode == Mode::SWAP) {
     if (action & BUTTON_MENU) {
       return makeScreen<DiagnosisConsole>();
@@ -658,6 +705,11 @@ Screen* DiagnosisConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t
   if ((action & DOWN_ANY) && _parts) {
     return makeScreen<DiagnosisConsole>(Mode::PARTS);
   }
+#if HARNESS_BOARD_MAP
+  if ((action & UP_ANY) && _parts) {
+    return makeScreen<DiagnosisConsole>(Mode::MAP);
+  }
+#endif
   if ((action & BUTTON_SELECT) && _offerFrom != SwapCheck::NO_PART) {
     return makeScreen<DiagnosisConsole>(_offerFrom, _offerWith, _stayed);
   }

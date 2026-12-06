@@ -59,6 +59,17 @@ const __FlashStringHelper* areaName(TestArea area);
 bool describePart(uint8_t index, char* name, uint8_t nameSize, char* value, uint8_t valueSize,
                   bool& onInterface);
 
+// The boards of the table in use, a bit each (1 << FaultDictionary::Board);
+// 0 without a table.
+uint8_t mapBoards();
+// One board of the table in use, judged now: `visit` once a part of it, in
+// the table's order, with its state. False without a table or the board.
+bool visitBoard(uint8_t board, void (*visit)(const char* ref, uint8_t state, void* context),
+                void* context);
+// The board's link to the site's map (LedgerMap.h), judged now. False
+// without a table or the board, or where it does not fit `size`.
+bool mapLinkOf(uint8_t board, char* out, uint16_t size);
+
 }  // namespace Ledger
 
 #endif  // LEDGER_H

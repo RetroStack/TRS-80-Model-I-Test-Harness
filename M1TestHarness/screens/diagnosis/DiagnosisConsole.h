@@ -37,17 +37,26 @@
 // the tests again and says whether the fault went with the chip. MENU there
 // leaves everything as it is. SELECT does nothing on that page: two presses
 // of one button must not forget the record.
+//
+// On the colour panels (HARNESS_BOARD_MAP) UP shows the board map: each
+// board of the table drawn with its parts in the colour of their state
+// (BoardMapView). LEFT and RIGHT change board, SELECT shows the board's
+// link to RetroStack's site as a QR code, which any button leaves, and
+// MENU leads back to the ledger. They are modes of this screen, not
+// screens of their own: a class takes some 62 bytes of static RAM.
 class DiagnosisConsole : public ConsoleScreen {
  public:
   PAGE_WAIT_CUE
 
   // LEDGER_SEEN: the ledger again, from its parts: the log has it already.
-  enum class Mode : uint8_t { LEDGER, SWAP, CLEAR, PARTS, LEDGER_SEEN };
+  // MAP and LINK: the board map and its link (HARNESS_BOARD_MAP).
+  enum class Mode : uint8_t { LEDGER, SWAP, CLEAR, PARTS, LEDGER_SEEN, MAP, LINK };
 
   DiagnosisConsole();
   // The page that asks before the ledger is cleared (Mode::CLEAR), every part
-  // by state (PARTS), or the ledger again (LEDGER_SEEN).
-  explicit DiagnosisConsole(Mode mode);
+  // by state (PARTS), the ledger again (LEDGER_SEEN), or the board map and
+  // its link (MAP, LINK) of the table's `board`-th board.
+  explicit DiagnosisConsole(Mode mode, uint8_t board = 0);
   // The page where a swap is entered: the two parts by their numbers in the
   // table of parts in use. `stayed`: the swap before this one ended with the
   // same failures.
@@ -79,6 +88,7 @@ class DiagnosisConsole : public ConsoleScreen {
   bool _stayed;
   bool _parts;  // DOWN shows the parts: the board has a table
   Mode _mode;
+  uint8_t _board;  // MAP and LINK: which of the table's boards
 };
 
 // For the tests Diagnosis opens, in their way out: Diagnosis again when this

@@ -70,24 +70,6 @@
 #endif
 
 // ---------------------------------------------------------------------------
-// Board map: HARNESS_BOARD_MAP
-// ---------------------------------------------------------------------------
-//
-// 1 = Diagnosis can draw each board with its parts coloured by state, and
-// show the board's link to RetroStack's site as a QR code (UP on the
-// ledger page). It follows the display: on the colour panels, not on the
-// 128x64 ones, which have neither the room nor the flash to spare. Their
-// ledger still writes each board's link into the serial log.
-
-#ifndef HARNESS_BOARD_MAP
-#if HARNESS_DISPLAY == HARNESS_DISPLAY_SSD1306 || HARNESS_DISPLAY == HARNESS_DISPLAY_SH1106
-#define HARNESS_BOARD_MAP 0
-#else
-#define HARNESS_BOARD_MAP 1
-#endif
-#endif
-
-// ---------------------------------------------------------------------------
 // Joystick: HARNESS_ENABLE_JOYSTICK
 // ---------------------------------------------------------------------------
 //
@@ -155,6 +137,29 @@
 
 #ifndef HARNESS_EXPERIMENTAL
 #define HARNESS_EXPERIMENTAL 0
+#endif
+
+// ---------------------------------------------------------------------------
+// Board map: HARNESS_BOARD_MAP
+// ---------------------------------------------------------------------------
+//
+// 1 = Diagnosis can draw each board with its parts coloured by state, and
+// show the board's link to RetroStack's site as a QR code (UP on the
+// ledger page). It follows the display: on the colour panels, not on the
+// 128x64 ones, which have neither the room nor the flash to spare. Their
+// ledger still writes each board's link into the serial log.
+//
+// It is left out with HARNESS_EXPERIMENTAL too, which is why it comes after
+// it: the map's 10 KB of flash and the experimental features' 9 KB do not
+// both fit in the 253,952 bytes the Mega has for a sketch.
+
+#ifndef HARNESS_BOARD_MAP
+#if HARNESS_DISPLAY == HARNESS_DISPLAY_SSD1306 || HARNESS_DISPLAY == HARNESS_DISPLAY_SH1106 || \
+    HARNESS_EXPERIMENTAL
+#define HARNESS_BOARD_MAP 0
+#else
+#define HARNESS_BOARD_MAP 1
+#endif
 #endif
 
 #endif  // HARNESS_CONFIG_H

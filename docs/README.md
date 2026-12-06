@@ -155,7 +155,8 @@ use, any CAS or CMD parsing.
 **Experimental code.** Written and tested on the host, but judged against limits that come
 from circuit diagrams. Each is a feature to confirm on a known-good machine, not dead code;
 both are compiled in every build, and offered, and linked into the image, only with
-`HARNESS_EXPERIMENTAL=1`.
+`HARNESS_EXPERIMENTAL=1`. Such a build has no board map (`config.h`): the two features' 9 KB
+of flash and the map's 10 KB do not both fit.
 
 | Feature | Where | State | What is missing |
 | --- | --- | --- | --- |

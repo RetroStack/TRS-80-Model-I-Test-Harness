@@ -336,6 +336,30 @@ The first page is what the ledger concludes: how many parts are in each state, t
 what failed, the test worth running next and the buttons. **DOWN** shows every part, state by
 state; any button leads back.
 
+**UP** shows the board map, on the colour panels: the board as it is laid out, green on
+black, each part where it sits on the board and coloured by its state. The main board and
+the keyboard on a Rev G, the interface's board with an Expansion Interface. LEFT and RIGHT
+change board, MENU leads back to the ledger. The parts are drawn from RetroStack's KiCad
+projects of the Rev G, the ALPS keyboard and the interface's Rev D board: on another
+revision a part may sit elsewhere.
+
+| On the map | State |
+| --- | --- |
+| Red, framed white | Suspect |
+| Orange | Undecided |
+| Yellow | Partly tested |
+| Yellow outline | Not tested |
+| Green | Tested good |
+| Green outline | Seen working, by eye |
+| Grey | Out of reach |
+
+On the map **SELECT** shows the board's link as a QR code: scanned with a phone, it opens
+the board on RetroStack's site with every part coloured the same way, beside its schematic.
+Any button leads back to the map. The link holds the parts and their states and nothing
+else. The 128x64 panels have no map, and nor has a build with `HARNESS_EXPERIMENTAL=1`,
+which leaves no room for it; the serial log has each board's link, as the ledger's last
+`Ledger: map` lines, on every panel.
+
 The suspects come first, the most telling at the top, each with what it explains: `Z19
 4116: DRAM 4000 bit 3`. A `~` after a line means that this part explains only some of what
 failed: there is more than one fault. `+N` after a failure means N more that the part

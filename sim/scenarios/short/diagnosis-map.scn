@@ -1,0 +1,38 @@
+name    A healthy Rev G: the board map from the ledger, each board in turn, and a board's link as a QR code
+#
+# The ledger ends with each board's link to RetroStack's map. UP on the
+# ledger page shows the map (colour panels; the bench runs the ST7796
+# image): the main board, RIGHT the keyboard, RIGHT the main board again.
+# SELECT shows the board's link as a QR code - made after the ledger is let
+# go, so the two are never on the stack together - and any button leads
+# back to the map; MENU to the ledger.
+
+target  model-i revg
+wait    "opening screen 'Main Menu'" 60000
+# The map needs the table of the board: Board Rev > Rev G.
+select  "Board Rev"
+wait    "opening screen 'Board Rev'" 5000
+select  "Rev G"
+wait    "Config: board revision Unknown -> Rev G" 5000
+wait    "opening screen 'Main Menu'" 5000
+select  "Diagnosis"
+expect  "Ledger: map https://retrostack.github.io/h/?v=1&b=g&p=J4.Q1-6.R50-51.R58.Y1.Z1-76&s=" 30000
+expect  "Ledger: map https://retrostack.github.io/h/?v=1&b=k&p=SW1-65.Z1-4&s=" 5000
+wait    "Ledger: END" 5000
+press   UP
+expect  "opening screen 'Map'" 5000
+press   RIGHT
+expect  "opening screen 'Map'" 10000
+press   RIGHT
+expect  "opening screen 'Map'" 10000
+press   SELECT
+expect  "opening screen 'Map'" 10000
+press   LEFT
+expect  "opening screen 'Map'" 10000
+press   MENU
+expect  "opening screen 'Diagnosis'" 10000
+
+rules   clean
+fights  none
+refresh below 2000
+ram     used below 4032
