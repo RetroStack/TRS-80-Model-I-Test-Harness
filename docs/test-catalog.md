@@ -30,11 +30,11 @@ silently mirroring or dropping others.
 
 | Test | Fault caught | Prereq | Roles | Effort | Status |
 | --- | --- | --- | --- | --- | --- |
-| Keyboard shadow-mirror check | Partial A8/A9 decode fault, invisible to "does the keyboard work" testing | `TEST*` | Edge, CPU socket | **Low** | Open |
-| Region boundary walk | Off-by-one decode faults at 0x2FFF/0x3000, 0x37DF/0x37E0, 0x3FFF/0x4000 | `TEST*` | Edge, CPU socket | Low | Open |
-| MMIO chip-select isolation (0x37E0-0x37FF) | Decode logic bleeding writes across drive-select, cassette-select, printer, and FDC ranges - a classic intermittent-glitch cause | `TEST*` | Edge, CPU socket | Low-medium | Reads built: EI Check's reads next to `37E0` (1.2.0) and with one decoded line low (1.3.0). Writes open |
-| Unused-region determinism (0x3000-0x37DF) | Bus driver contention. A floating bus should read *stable*, repeatable garbage; per-read randomness means something is fighting for the bus | `TEST*` | Edge, CPU socket | **Low** | Open (HW Detection asks only that nothing drives it) |
-| ROM write-protect check | ROM socket or decode fault allowing writes into what should be read-only | `TEST*` | Edge, CPU socket | Low | Open |
+| Keyboard shadow-mirror check | None as first written: the keyboard does not decode `A8` or `A9` at all, so its window repeats four times by design and there is no partial decode of them to fail (TRS80_M1_Info, keyboard.md). What is left is the select itself at each mirror | `TEST*` | Edge, CPU socket | **Low** | Built in 1.6.0 as far as it goes: the keyboard at rest is read at `38FF`, `39FF`, `3AFF` and `3BFF`, all into one probe |
+| Region boundary walk | Off-by-one decode faults at 0x2FFF/0x3000, 0x37DF/0x37E0, 0x3FFF/0x4000 | `TEST*` | Edge, CPU socket | Low | Shown in 1.6.0, not judged: HW Detection reads `2FFF` (the ROM drives it), `3000` and `37DF` (nothing does), `3C00` and `3FFF` (video RAM does) and says whether they are as on a stock board. `37E0` is never read there |
+| MMIO chip-select isolation (0x37E0-0x37FF) | Decode logic bleeding writes across drive-select, cassette-select, printer, and FDC ranges - a classic intermittent-glitch cause | `TEST*` | Edge, CPU socket | Low-medium | Reads built: EI Check's reads next to `37E0` (1.2.0), with one decoded line low (1.3.0), and at `3FE0`, `77E0` and `B7E0` for `A11`, `A14` and `A15` (1.6.0). Writes in part in 1.6.0: EI Writes writes `37ED-37EF` (and `37E8` with the plug) with `D0-D3` set and asks that no drive becomes ready - a write that reached `37E0` would select one |
+| Unused-region determinism (0x3000-0x37DF) | Bus driver contention. A floating bus should read *stable*, repeatable garbage; per-read randomness means something is fighting for the bus | `TEST*` | Edge, CPU socket | **Low** | Shown in 1.6.0, not judged: HW Detection reads sixteen addresses across it eight times each and says "quiet" or where it changes. No fault of the board models makes it change, so it is not a probe |
+| ROM write-protect check | ROM socket or decode fault allowing writes into what should be read-only | `TEST*` | Edge, CPU socket | Low | Shown in 1.6.0, not judged, on request: SELECT after ROM Detection's result writes the inverse of one byte at `0000`, `1000` and `2000` and reads it back. On a Rev G the ROM select has no `RD*`, so a write cycle there meets a ROM that drives the bus; the board models show no fight for it on any revision, and it waits for the operator all the same |
 | EI decode overlap | An EI decoder claiming ranges the mainboard already claims - miswiring or a bad decode PROM | `TEST*`, EI attached | EI standalone (cleanest), edge with EI inline | Medium | Open |
 
 **The correctness trap.** The keyboard is *intentionally* shadowed three times at
@@ -65,11 +65,19 @@ main menu, [user-guide.md](user-guide.md#exp-interface). Nothing in it writes to
 netlist's model no stuck or open pin gives a ratio. A divider runs or stops, and the
 stages of a clock that has stopped cannot be told apart from the connector.
 
-Still open: everything behind a write, and everything behind a port. Note that
-`Model1::readIO`/`writeIO` have only ever been exercised on port `0xFF`, through
-the library's `Cassette` class and hardware detection's quick probe, so the port-access path needs bring-up verification before
-the RS-232 work depends on it. The video menu's 32/64 read-back is the existing path to
-verify it on first.
+**Built in 1.6.0, behind a write:** EI Writes, a row of its own in Exp Interface, run only
+after the operator agrees to what it writes (`EiWrites.h`,
+[user-guide.md](user-guide.md#ei-writes), [constraints.md](constraints.md#14-writing-0x37ec-issues-a-floppy-command---it-is-not-a-register-write)):
+the controller's status driven, a walk of its track, sector and data registers read back by
+half-byte (the two buffers), writes to them that must not reach the drive select, READY
+following each of the four drives, the motor timer holding and letting go, and with a
+loopback plug on the printer port its four latch bits read back. It has its own area in the
+ledger. **Behind a port:** EI Check reads the RS-232 card's ports with IN cycles and shows
+what it finds, without judging it.
+
+Port reads other than `0xFF` have still not been checked against a real card: the library's
+`readIO` timing (constraints, section 16) is unmeasured there. The video menu's 32/64
+read-back is the existing path to verify it on first.
 
 Three things learned while designing these that change how the table should be read:
 
@@ -87,10 +95,10 @@ Three things learned while designing these that change how the table should be r
 | EI RAM, two banks | Failed expansion RAM, **named down to the IC**. Bit N is a different chip per bank: one run over the banks that answer, each failing bit named by its bank's chip | `TEST*`, EI attached, write-path probe passed | Edge with EI, EI standalone | **Low** | Built in 1.2.0 (EI RAM, and fifteen cells of each bank in EI Check) |
 | RS-232 register decode (0xE8-0xEB) | Dead or misconfigured TR-1602; wrong baud or framing settings. **The card is not on the EI** - it plugs into J10 | `TEST*`, RS-232 card, `readIO` settle fixed | Edge with EI | Low-medium | Open |
 | RS-232 loopback | Faulty line drivers or receivers, end to end | DB25 loopback plug | Wire side | Medium | Open |
-| FDC polarity calibration | Dead or partly stuck FDC data path; settles the buffer-inversion question at runtime | `TEST*`, EI attached | Edge with EI, EI standalone | Low | Open |
-| FDC register walk (0x37ED/EE/EF only) | Any of the 16 buffer channels; A0/A1 decode | `TEST*`, EI attached | Edge with EI, EI standalone | Medium | Open; it writes there, and wants a consent step and the bench first |
-| **FDC drive-select loopback** | Proves a closed loop through five ICs **with no drive attached** - the flagship EI test | `TEST*`, EI attached | Edge with EI, EI standalone | Medium | Open, as the row above |
-| Printer port handshake (0x37E8) | Bad strobe/busy handshake timing | `TEST*`, EI attached | Edge with EI | Medium | Open, as the row above |
+| FDC polarity calibration | Dead or partly stuck FDC data path; settles the buffer-inversion question at runtime | `TEST*`, EI attached | Edge with EI, EI standalone | Low | Folded into the register walk (1.6.0): the two inversions around the FD1771 cancel, so a value read back as written settles them, and a buffer that fails shows as its half-byte |
+| FDC register walk (0x37ED/EE/EF only) | Any of the 16 buffer channels; A0/A1 decode | `TEST*`, EI attached | Edge with EI, EI standalone | Medium | Built in 1.6.0 (EI Writes, with consent; `37EE` no higher than `0x1F`), with no drive selected |
+| **FDC drive-select loopback** | Proves a closed loop through five ICs **with no drive attached** - the flagship EI test | `TEST*`, EI attached | Edge with EI, EI standalone | Medium | Built in 1.6.0 (EI Writes): READY follows each drive, and the motor timer (Z33B) holds it 1.5 s and lets it go within 5 s |
+| Printer port handshake (0x37E8) | Bad strobe/busy handshake timing | `TEST*`, EI attached | Edge with EI | Medium | In part in 1.6.0 (EI Writes, with a loopback plug on J4: 3-21, 5-23, 7-25, 9-28): the latch's four bits come back on the status lines. The strobe's timing is open |
 | 40 Hz RTC rate | Dead oscillator or divider. **Measured by observing `INT*` directly** - polling 0x37E0 clears the latch being measured. A wrong rate names no stage: on the model a divider runs or stops (see above) | EI attached, FDC interrupt cleared first | Edge with EI | Low-medium | Built in 1.2.0 (EI Check) |
 | Loop-through versus edge signal diff | EI buffer faults, by running the same tests at both positions and comparing | `TEST*` | Both, sequentially | Low | Open |
 
@@ -181,7 +189,7 @@ Not in the four requested areas, but cheap and genuinely useful.
 | **AVR self-Vcc check** | Stops the harness blaming the Model I for its own brownout. Uses the AVR's internal bandgap reference - no new hardware. With a loop-back plug, the shield and the cable as well (was F11) | None; a plug for the second part | **Low** | Open |
 | Boot-time-to-ready benchmark | A slow boot is a classic *early* symptom of marginal RAM, ROM, or decode, before it becomes a hard failure | Reuses existing VRAM reads | Low | Open |
 | **Cold-versus-warm differential** | Catches thermally intermittent faults, which are the hardest class to diagnose by hand | Result persistence | Medium | Open |
-| Keyboard ghosting and rollover | Matrix diode or trace faults that single-key testing misses | `TEST*` | Low-medium | Open |
+| Keyboard ghosting and rollover | None as first written: the matrix has no diodes (TRS80_M1_Info, keyboard.md), so ghosting is how a healthy keyboard behaves, not a fault. A dead row or column is a fault, and 1.6.0 names its chip: the keyboard tester's Done page, where a line you pressed every key of and that registered nothing fails | `TEST*` | Low-medium | Rows and columns built in 1.6.0; ghosting is not a fault |
 | Model I power rail measurement | Age-related supply sag under load | **New hardware** - a divider tap | Medium | Open |
 
 **The cold-versus-warm differential ties the whole design together.** Run the suite at
@@ -207,14 +215,14 @@ ledger where Target says "Model I", without an interface.
 | # | Idea | What it gives | Needs | Effort |
 | --- | --- | --- | --- | --- |
 | 1 | The Z80 tests itself | A routine written into RAM and hooked into a vector the ROM calls; the CPU runs an instruction and at-speed memory test and leaves the verdict in RAM. The only test of the Z80 and of real bus timing; checkable on the emulator | The program-injection gates | High |
-| 2 | Soak and repeat | A test looped for hours, failures by time: warm-only and intermittent faults | Counters | Low |
+| 2 | Soak and repeat | A test looped for hours, failures by time: warm-only and intermittent faults. **Built in 1.6.0 for the RAM suites** (SELECT at the start: laps until MENU, each failing lap with its minute); the quick probes are not repeated yet | Counters | Low |
 | 4 | Guided physical steps | "Unplug the keyboard cable and run Bus Check again" to split the parts on one stuck line | The ledger | Medium |
-| 5 | Repair map on the PC | The board drawn from its KiCad layout, parts coloured by ledger state | The ledger's log lines | Medium |
+| 5 | Repair map on the PC | The board drawn from its KiCad layout, parts coloured by ledger state. **Built in 1.6.0**: on the colour panels (UP on the ledger), and on RetroStack's site through each board's link - a QR code on the map, a `Ledger: map` line in the log | The ledger's log lines | Medium |
 | 6 | Settings, evidence and a before/after report in EEPROM | Results survive power-off; proof that a repair worked. The layout is designed in [architecture/roles-and-modes.md](architecture/roles-and-modes.md#eeprom-layout), the records in [architecture/test-framework.md](architecture/test-framework.md#result-persistence) | - | Medium |
 | 8 | Virtual tape recorder | Programs played into the cassette input and CSAVE recorded | The cassette tests' limits | High |
 | 9 | True retention test | Refresh paused for growing intervals finds weak DRAM cells | Bench | Medium |
 | 10 | Breadboard target | An EPROM and a static RAM on the connector as a known-good "machine" | Parts | Medium |
-| 12 | Results to SD; the report as a QR code | A report without a PC | SD, flash | Medium |
+| 12 | Results to SD; the report as a QR code | A report without a PC. 1.6.0 has a QR encoder (`QrCode.h`) and shows each board's link as one, which carries the ledger's states; the whole report does not fit a code a phone reads off these panels | SD, flash | Medium |
 | 13 | Known-good baseline | A healthy machine's signatures stored and compared | EEPROM or SD | Medium |
 | 15 | Run-all with stop on a failed gate | Unattended diagnosis. Designed in [architecture/test-framework.md](architecture/test-framework.md) | The test framework | High |
 
@@ -226,8 +234,8 @@ Smaller ones, each an extension of something that is there:
 
 - **"No" on Video > Test Screens > Looks right?** could name the video chain's parts as
   suspects. Today a "no" only withholds "by eye".
-- **The keyboard tester and the cassette loop** could feed the ledger. They do not: a key
-  is the operator's finger, and the cassette tests are experimental.
+- **The cassette loop** could feed the ledger. It does not: the cassette tests are
+  experimental. The keyboard tester does since 1.6.0, through its Done page.
 - **Parts tables for Rev A, D and E.** Their models exist and pass the reference checks;
   each table is about 7 KB of flash and would better be a build option.
 - **The interface's crystal** is listed as out of reach while its clock demonstrably runs

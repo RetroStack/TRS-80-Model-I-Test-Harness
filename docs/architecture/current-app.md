@@ -41,21 +41,22 @@ Folders under `M1TestHarness/screens/` follow the main menu. Titles are the menu
 | Target | `target/TargetConsole(true)` | - |
 | Bus Check | `BusCheckConsole(true)` | - |
 | HW Detection | `HardwareDetectionConsole` | - |
-| Diagnosis | `diagnosis/DiagnosisConsole` | the test the ledger asks for: `BusCheckConsole(true)`, `HardwareDetectionConsole`, `rom/ROMDetectionConsole`, `expansion/EiCheckConsole`, `dram/DRAMTestSuiteConsole`, `video/VRAMTestSuiteConsole`, `expansion/EiRamTestSuiteConsole`; and itself a second time, as the page where a swap is entered (`DiagnosisConsole(from, with, stayed)`, title "Swap") |
+| Diagnosis | `diagnosis/DiagnosisConsole` | the test the ledger asks for: `BusCheckConsole(true)`, `HardwareDetectionConsole`, `rom/ROMDetectionConsole`, `expansion/EiCheckConsole`, `keyboard/KeyboardTester`, `expansion/EiCheckConsole(Mode::ASK)` (EI Writes), `dram/DRAMTestSuiteConsole`, `video/VRAMTestSuiteConsole`, `expansion/EiRamTestSuiteConsole`; and itself again: the page where a swap is entered (`DiagnosisConsole(from, with, stayed)`, title "Swap"), and on the colour panels the board map and a board's link (`Mode::MAP`, `Mode::LINK`, title "Map"; drawn by `diagnosis/BoardMapView`) |
 | DRAM | `dram/DRAMMenu` | `common/MemoryViewerConsole(DRAM)`, `dram/DRAMTestSuiteConsole`, `common/RamSingleTestMenu(DRAM)` |
 | ROM | `rom/ROMMenu` | `rom/ROMDetectionConsole`, `common/MemoryViewerConsole(ROM)`, `rom/ROMDumpConsole` |
 | Cassette | `cassette/CassetteMenu` | `cassette/CassetteTestSuiteConsole`, `cassette/CassetteSongPlayerMenu` |
 | Video | `video/VideoMenu` | `video/ScreenMirror`, `common/MemoryViewerConsole(VIDEO_RAM)`, `video/VRAMTestSuiteConsole`, `common/RamSingleTestMenu(VRAM)`, `video/VideoTestScreensMenu` |
-| Keyboard | `keyboard/KeyboardTester` | - |
+| Keyboard | `keyboard/KeyboardTester` | - (its Done page is drawn in place of the view) |
 | Advanced | `advanced/AdvancedMenu` | `advanced/SignalOscilloscope`, `advanced/SignalGeneratorMenu` |
-| Exp Interface | `expansion/ExpansionMenu` | `expansion/EiCheckConsole`, `expansion/EiRamTestSuiteConsole` |
+| Exp Interface | `expansion/ExpansionMenu` | `expansion/EiCheckConsole`, `expansion/EiCheckConsole(Mode::ASK)` and from there `Mode::WRITES` (EI Writes), `expansion/EiRamTestSuiteConsole` |
 | About | `about/AboutConsole` | - |
 | Shield Test | `shield/ShieldTestConsole` | - |
 | Help | `about/AboutConsole`, its `HELP` mode | - |
 
 `common/RAMTestSuiteConsole` is the base of the three RAM suites: it owns the start prompt,
 the run, the stop and the summary; the subclasses say which range and which ICs.
-`RamSingleTestMenu` opens the same suite screens with the passes of one algorithm.
+`RamSingleTestMenu` opens the same suite screens with the passes of one algorithm. The
+soak (SELECT at the start) runs the whole suite lap after lap in the same screen.
 MENU leads from every screen to the menu it was opened from; from a test that Diagnosis
 opened (RIGHT), back to Diagnosis (`backToDiagnosis()`, a mark in `Globals` that the main
 menu clears).
@@ -69,13 +70,14 @@ with the takeover, and releases exactly once.
 | Screen | Holds the bus | DRAM refresh | What it does to the Model I |
 | --- | --- | --- | --- |
 | `BusCheckConsole` | For its bus checks, a few seconds; drives `TEST*` itself, the library is stopped (`enterLowLevelMode()`) | **Off** | Drives each line briefly; writes no memory. Memory is lost for lack of refresh |
-| `HardwareDetectionConsole` | Once, for all probes | On | Writes eleven cells of video RAM and fifteen of each 16K of DRAM it probes, eight rounds each (`Probes::cellFaults`), and puts back what was there; writes port `0xFF` - the display width toggled and set back, the cassette output and the motor off; reads the ROM and the keyboard |
+| `HardwareDetectionConsole` | Once, for all probes | On | Writes eleven cells of video RAM and fifteen of each 16K of DRAM it probes, eight rounds each (`Probes::cellFaults`), and puts back what was there; writes port `0xFF` - the display width toggled and set back, the cassette output and the motor off; reads the ROM, the keyboard and its mirrors, and sixteen addresses of `3000-37DF` and the region edges (never `37E0-37FF`) |
 | `target/TargetConsole` | Once, for three reads; not at all when it hears the outward connector of an Expansion Interface | On | Reads the ROM's place, the keyboard port, `37E0` (which answers the interface's clock). Where those found nothing and no data line is held, writes two cells at `8000`, at `C000` and at `4000` and puts them back (`TargetMemory.h`) |
-| `expansion/EiCheckConsole` | Once, about two seconds | On | Reads `37E0`-`37FF`; writes fifteen cells of each bank of the interface's RAM that answers and puts them back. No write to `37E0`-`37FF` |
+| `expansion/EiCheckConsole` | Once, about two seconds | On | Reads `37E0`-`37FF` (and `37E1-37E3` twice each, for the aliases), and ports `E8-EF` with IN cycles (the RS-232 card); writes fifteen cells of each bank of the interface's RAM that answers and puts them back. No write to `37E0`-`37FF` |
+| `expansion/EiCheckConsole`, EI Writes (`Mode::WRITES`) | Once, about ten seconds, after the operator agreed (`Mode::ASK`) | On | Writes the floppy controller's registers, the drive select (each drive in turn, which starts the motor timer), `37E4`, and with the loopback plug the printer latch - only what `EiWriteList.h` lists (constraints, section 14); leaves them cleared |
 | `expansion/EiRamTestSuiteConsole` | Briefly for its introduction (two cells per bank, put back), then for the whole run | On | Overwrites `8000`-`FFFF`, or the bank of it that answers |
 | `MemoryViewerConsole` | Per page shown, and once for a dump | On | Reads only |
-| `DRAMTestSuiteConsole`, `VRAMTestSuiteConsole` | For the whole run, minutes | On | Overwrites its range many times |
-| `ROMDetectionConsole`, `ROMDumpConsole` | Once | On | Reads only |
+| `DRAMTestSuiteConsole`, `VRAMTestSuiteConsole` | For the whole run, minutes; a soak for every lap until MENU, hours if left | On | Overwrites its range many times |
+| `ROMDetectionConsole`, `ROMDumpConsole` | Once | On | Reads only; ROM Detection writes one byte at `0000`, `1000` and `2000` on SELECT after its result, and puts it back where memory kept it |
 | `CassetteMenu`, `VideoMenu` | For each port access, briefly | On | Reads and writes port `0xFF` (relay, character mode, character generator) |
 | `CassetteSongPlayerMenu` | For a whole tune | **Off**, switched off explicitly so that the refresh interrupt does not disturb the timing of the notes | Writes port `0xFF`. Memory is lost |
 | `CassetteTestSuiteConsole` | For the run, seconds | On | Writes port `0xFF`; drives the shield's cassette pins |
@@ -149,6 +151,13 @@ without an Arduino dependency, which the host tests compile as it is:
 | `SeenWorking.h` | The ROM's prompt in video RAM; its keyboard scan heard on the bus | HW Detection, Bus Check |
 | `Target.h`, `TargetMemory.h`, `RevisionHints.h` | What is on the cable, from what is heard and read - and, where that is nothing, from where memory answers; what the bus check leaves out for it; which board revisions fit what was seen | Target, Bus Check, HW Detection |
 | `EiChecks.h` | The Expansion Interface's clock, its interrupt line and its RAM: what a bus with nothing on it cannot pass | EI Check, EI RAM |
+| `EiWrites.h`, `EiWriteList.h` | EI Writes: the sequence, as a template over the bus, and the one list of what it may write | EI Writes; the bench's rule `latch-write` |
+| `Rs232Check.h`, `EiAliases.h` | What the RS-232 card's ports read, and whether that is no card, a card, or a card that answers oddly; whether `37E1-37E3` answer as `37E0` | EI Check |
+| `KeyboardEvidence.h` | The keyboard's rows and columns from the keys seen, the Done page's lines and ticks, and what that gives the ledger | Keyboard test |
+| `Soak.h` | A soak's laps, failing laps, and the minutes of the first and last failing one | The RAM suites |
+| `MapLink.h`, `LedgerMap.h` | A board's link to RetroStack's map (format v1), and one board of the judged ledger as the map and the link need it | `Ledger.cpp`, the board map, `replay.cpp` |
+| `BoardMap.h`, `BoardMaps.h` | The boards' layouts (generated from the KiCad projects), fitting one to a panel, and how each state looks | The board map |
+| `QrCode.h`, `QrPicture.h` | A QR encoder for byte segments, versions 1 to 6; where a code goes on a panel, and Help's own symbol, made once | The board map's link; Help |
 | `RamIcNames.h`, `DramSizes.h` | The chip behind each data bit of each bank, per board family; the sizes the DRAM menu steps through | The RAM suites, EI Check; the DRAM menu |
 | `MenuPages.h`, `Paging.h`, `PageWaitCue.h`, `ConsoleFit.h`, `RefusedRow.h` | Pages of a menu and of the console on the small panels, the cue of a page that waits, what fits a line, the row that showed "No bus" | The menus, the consoles |
 | `TextWrap.h`, `TextBuilder.h`, `Bits.h`, `CountOf.h`, `Timing.h`, `SongTiming.h`, `SongDurations.h`, `LogoLayout.h`, `Logo.h`, `IntRise.h`, `FlashData.h`, `test_types.h` | Word wrap, text in a buffer, bit counts, array sizes, timers, note lengths, logo scale and image, `INT*` read once it has risen, flash tables on the host, `TestOutcome` | Several |
@@ -159,15 +168,17 @@ against, and the board models (`boardsim/`) that the probes, the elimination and
 interface checks are tested on; `scripts/emu_facts.py` checks the memory model's rules
 against an emulator.
 
-Three things are computed, not written. `scripts/check.sh` checks the first two: their files
+Four things are computed, not written. `scripts/check.sh` checks the first three: their files
 against `scripts/generated.sha256` everywhere, CI included; the dictionaries' sources against
-the hash they carry; and, only with a checkout of the reference (`TRS80_M1_INFO`), the board
-models against what the generator writes now. The third is run by CI:
+the hash they carry; and, only with a checkout of the reference (`TRS80_M1_INFO`) or of the
+KiCad projects (`TRS80_KICAD`), the board models and the board map against what their
+generators write now. The fourth is run by CI:
 
 | What | From | By | Used by |
 | --- | --- | --- | --- |
 | `test/support/boardsim/boards/Board*.h`: a model of each board, part by part and net by net | The KiCad netlists of the reference (`TRS80_M1_INFO`) | `scripts/boardsim/gen_board.py` | The host tests of the probes, of the elimination and of the interface checks; the dictionaries; the simulated bench |
 | `M1TestHarness/dictionaries/Dictionary*.h` and [../reference/parts-coverage.md](../reference/parts-coverage.md): which probe fails for which fault of which part | The board models, with every fault put onto them and the firmware's own probe code run against each | `scripts/diagnosis/gen_dictionary.py` | `Ledger.cpp` |
+| `M1TestHarness/BoardMaps.h`: where each part of the ledger sits on its board | RetroStack's KiCad projects of the Rev G, the ALPS keyboard and the interface's Rev D (`TRS80_KICAD`) | `scripts/boardmap/gen_board_map.py` | The board map |
 | What the firmware image does on those models, pin by pin | `sim/`: the image in an AVR simulator, the board models on its pins | `sim/run.sh` ([../simulated-bench.md](../simulated-bench.md)) | CI, and whoever changes something that touches the bus |
 
 A dictionary is computed for exactly the boards that are on the cable together: the Rev G
@@ -210,8 +221,9 @@ Each list names the files a change touches and the documents that follow it.
 
 **A test area** - something that judges and keeps a result:
 
-- `TestArea` in `test_types.h`; eight fit, a bit each in one byte of a swap
-  (`SwapCheck.h`), and the ledger's areas come first.
+- `TestArea` in `test_types.h`; the ledger's areas come first, nine of them since 1.6.0,
+  and sixteen fit - a bit each in the 16-bit masks of the ledger and of a swap
+  (`SwapCheck.h`).
 - `Globals.setLastOutcome()` when it has a verdict, `clearLastOutcome()` when it has none
   (a refused, stopped or skipped run); the mark beside its menu row; its field in the
   report (About, the `Report:` lines).
@@ -241,6 +253,6 @@ Each list names the files a change touches and the documents that follow it.
 ## What is not here
 
 No test registry and no run-all ([test-framework.md](test-framework.md)), no persistence,
-no SD card use, no Expansion Interface tests beyond its clock, its interrupt line and its
-RAM ([ei-test-design.md](ei-test-design.md)), no roles
+no SD card use, no Expansion Interface tests beyond its clock, its interrupt line, its RAM,
+EI Writes and a read of the RS-232 card ([ei-test-design.md](ei-test-design.md)), no roles
 ([roles-and-modes.md](roles-and-modes.md)). The backlog is [`../../TODO.md`](../../TODO.md).

@@ -13,7 +13,7 @@ by tests on the development computer and, since 1.2.0, on the simulated bench, a
 models of the boards made from their schematics
 ([docs/simulated-bench.md](docs/simulated-bench.md)). That covers what is new since 1.1.0 -
 the parts ledger and its swap of a suspect, what is on the cable, the Expansion Interface
-checks. It has not been tried on every board revision or every display it can be built
+checks, the board map. It has not been tried on every board revision or every display it can be built
 for, and two of its tests are experimental and switched off by default. What changed and when is in [CHANGELOG.md](CHANGELOG.md); what is
 unfinished is in [TODO.md](TODO.md).
 
@@ -149,17 +149,17 @@ there.
 | Target | What is on the cable: a Model I, one with an Expansion Interface, an interface alone, nothing. Proposed, and yours to change |
 | Bus Check | Stuck data, address and control lines, the RESET button, the release of `TEST*` |
 | HW Detection | DRAM size, lower-case modification, ROM set, character mode |
-| Diagnosis | The parts ledger: which parts the tests so far have cleared, which are suspect, and the test to run next |
-| DRAM | Memory size, viewer, the RAM test suite (19 passes of 12 algorithms), one algorithm on its own |
+| Diagnosis | The parts ledger: which parts the tests so far have cleared, which are suspect, and the test to run next. On the colour panels the board map, every part coloured by its state, and its link to RetroStack's site as a QR code |
+| DRAM | Memory size, viewer, the RAM test suite (19 passes of 12 algorithms) once or lap after lap, one algorithm on its own |
 | ROM | Checksums and identification, viewer, a dump to the serial port |
 | Cassette | Song player, motor relay; with `HARNESS_EXPERIMENTAL` the cassette tests |
 | Video | A mirror of the Model I's screen, video RAM viewer and tests, character mode and generator, test screens |
-| Keyboard | Every key, in the layout of the keyboard or of its matrix |
+| Keyboard | Every key, in the layout of the keyboard or of its matrix; the rows and columns no key was seen on, for the parts ledger |
 | Advanced | An oscilloscope view of 36 bus lines, with the Signal Generator in its soft-key bar; the Signal Generator: fixed, counting and walking patterns, and a walk over every line |
-| Exp Interface | The Expansion Interface's clock, its interrupt line and its RAM, with a Model I or without |
+| Exp Interface | The Expansion Interface's clock, its interrupt line, its RAM and an RS-232 card, with a Model I or without; with your consent its floppy controller, drive select, motor timer and printer port (EI Writes) |
 | About | Version and build; RIGHT sends a report to the serial port |
 | Shield Test | The harness's own buttons and LED |
-| Help | Eight pages of help on the device |
+| Help | A QR code to the user guide, and what the LED's colours mean |
 
 A result is PASS, FAIL or INCONCLUSIVE - not shown either way. The LED says the same: blue
 while a test works or the bus is held, yellow when you are asked to do something or a result

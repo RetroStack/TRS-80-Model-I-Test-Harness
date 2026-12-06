@@ -509,7 +509,30 @@ Rules, not suggestions:
 - Anything that steps the head is gated on an operator-declared "no disk in drive", and
   the default when that is unknown is **blocked**, not permitted.
 
-**Held by:** the simulated bench's rule `latch-write` (a write cycle at `37E0-37FF`).
+**Where it is written, since 1.6.0: EI Writes, and nowhere else.** It runs only after the
+operator has read what it writes and agreed (two presses of RIGHT on its consent page), and
+it writes only what `EiWriteList.h` lists - every write passes `EiWriteList::allowed()`:
+
+- `37E0`: `00`, and one drive at a time (`01`, `02`, `04`, `08`) - never two;
+- `37E4`: `00` only;
+- `37EC`: Force Interrupt `0xD0` only - no other command, ever;
+- `37ED` and `37EF`: any value; `37EE` (the sector register, which the doubler's sector
+  numbers share) no higher than `0x1F`;
+- `37E8`: `00`, `0F` and one bit at a time, and only with the loopback plug declared
+  fitted, since each write strobes a printer;
+- never a mirror (`37F0-37FF`).
+
+What keeps a write that goes astray harmless is that **no drive is selected while the
+controller's registers are written**: the FD1771 runs Restore, Seek and Step whether a drive
+is ready or not, and with no drive selected a step pulse reaches none. The registers are
+written only after `37E0` is cleared and a status that is driven says NOT READY; with
+READY standing anyway, they are left alone. The consent page asks for the disks to be out
+and any printer unplugged regardless.
+
+**Held by:** the simulated bench's rule `latch-write` (a write cycle at `37E0-37FF`), which
+is strict in every scenario but those that say `allow ei-writes`; there it allows exactly
+the list above, and still breaks on any other write in the range or on `WR*` held low there
+for more than 20 us.
 
 ## 15. Reading 0x37E0 has a side effect
 
@@ -546,8 +569,10 @@ screen calls `writeIO` directly: hardware detection's quick probe, on port `0xFF
 is a cycle of its own, below). And the library's `Cassette` class calls both, on port `0xFF`:
 every `Cassette` getter reads the port and every setter writes it. So `VideoMenu` reads
 port `0xFF` each time it opens (the 32/64 column state), `VideoMenu` and `CassetteMenu`
-write it on every toggle, and the song player writes it thousands of times per song. No
-other port has ever been read or written; `0xE8-0xEB` are untouched.
+write it on every toggle, and the song player writes it thousands of times per song. Until
+1.6.0 no other port was read or written. Since then EI Check reads `0xE8-0xEF`, the RS-232
+card's ports, with IN cycles only (`Rs232Check.h`), and shows what it reads without judging
+it: nothing is written to the card.
 
 The library's read is what `VideoMenu` shows as "64/32 chars". That makes the menu the
 cheapest place to settle the timing question before any RS-232 work depends on it. For
@@ -591,9 +616,12 @@ put it back:
 - Memory tests overwrite RAM by design.
 - The boot diagnostic holds the bus for seconds with no DRAM refresh (section 5), so DRAM
   contents decay at every harness power-up even if no test is ever started.
-- EI Check clears the clock's interrupt (it reads `37E0`, section 15). The tests designed
-  behind a write - the drive-select latch, the printer strobes - would do more; none is
-  built.
+- EI Check clears the clock's interrupt (it reads `37E0`, section 15). EI Writes (1.6.0)
+  does more, with the operator's consent: it writes the floppy controller's registers,
+  selects each drive in turn - which starts the interface's motor timer - and with the
+  loopback plug strobes the printer port (section 14).
+- ROM Detection's write check (1.6.0, SELECT after the result) writes one byte at `0000`,
+  `1000` and `2000`; where memory answers in the ROM's place it puts back what was there.
 - `SYS_RES*` is read-only (section 13), so **the harness cannot even reset the machine** to a
   known state afterwards.
 

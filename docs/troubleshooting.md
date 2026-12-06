@@ -93,6 +93,9 @@ Two questions come before any of the tables:
 | "Comes and goes" | The same question has passed once and failed once: a takeover that went wrong, or a fault that is not always there. One bad cell that HW Detection's few cells missed and a RAM suite found is not listed here: it is a failure | Run the test again. If it keeps changing, think of heat and of contacts |
 | Parts stay "seen working" or "by eye" at 0 | The machine was not at its prompt when the harness started; nobody answered "Looks right?" on the test screens | Let the Model I reach its prompt, then restart the harness. Video > Test Screens > Looks right? |
 | The ledger describes another machine | It keeps what the tests recorded until it is told otherwise | LEFT on the Diagnosis screen, then RIGHT, clears it. Changing Target does too |
+| UP does nothing on Diagnosis | A 128x64 panel: it has no board map. Or no table of parts for this board | The log's `Ledger: map` lines are the same boards as links: open one in a browser |
+| A part sits elsewhere on the map than on the board | The map is drawn from RetroStack's KiCad projects of the Rev G, the ALPS keyboard and the interface's Rev D; another revision may place it elsewhere | Go by the reference printed on the board |
+| The map's QR code does not scan | The code is large: on the small panels each module is two or three pixels | Hold the phone closer and steady; or take the `Ledger: map` line from the log |
 
 ## Expansion Interface
 
@@ -107,6 +110,13 @@ Two questions come before any of the tables:
 | "RAM C000: nothing answers" | No memory in the upper bank: an interface with 16K | Not a fault by itself. If chips are fitted there, this is the finding: the bank is not selected, or something all its chips share is at fault. EI RAM tests the bank that answers |
 | EI RAM fails every pass | No memory answered in either bank and the run was started all the same | The interface's power and its RAM chips |
 | Printer 37E8 reads F in its top four bits | No printer is attached | Nothing. It is shown, not judged |
+| "RS-232 E8-EB: no card" | No RS-232 card in J10, or it does not answer | Nothing, unless one is fitted: then its seating and its power. Shown, not judged |
+| "RS-232 E8-EB: answers oddly" | Some of its ports answer as a card does, not all; or a card unlike the rebuild the tables follow | The log's `EI: RS-232` line has what each port read. Port reads have not been timed against a card yet ([constraints](constraints.md#16-readio-waits-125-us-before-it-samples)) |
+| EI Writes: "Its registers were not written: it says READY with no drive selected, or it does not answer." | With no drive selected the controller still says READY - `Z46`, the READY gate, or a drive select line held - or its status is not driven | Nothing was written to its registers. Diagnosis names what can hold READY |
+| EI Writes: "Drive n selected: READY" fails for one drive | That drive's select: its output of the latch `Z47`, its input of `Z46` | Diagnosis |
+| EI Writes: "Drive n selected: READY" fails for all four | The latch `Z47` as a whole, its clock, or the motor timer `Z33` that holds it out of reset | Diagnosis; the motor line says whether the timer ran |
+| EI Writes: "Motor timer holds 1.5 s" or "lets go within 5 s" fails | `Z33` (74LS123) or its resistor or capacitor. About 3 s is right | The page and the log give the time; a far-off one is the R or C |
+| EI Writes: "Printer port: no loopback plug seen." | The plug was said to be fitted and every read of `37E8` is `F0` | Fit the plug (J4 3-21, 5-23, 7-25, 9-28), or say it is not fitted. Nothing is noted for the printer |
 
 ## ROM
 
@@ -131,6 +141,7 @@ Two questions come before any of the tables:
 | "DRAM size is not set" | Detection was skipped or found nothing, and no size was chosen | DRAM, DRAM Size, or run HW Detection |
 | "ERROR: test range refused" | The range to test is empty, runs past `FFFF`, or touches the keyboard's `3800-3BFF`: the line under it says which | DRAM > DRAM Size |
 | RESULT ABORTED | MENU was held during the run | A stopped run has no verdict |
+| A soak fails in a few laps only | A fault that comes with warmth or now and then | The log has each failing lap with its minute: a chip that fails once warm fails from some minute on |
 
 ## Video and keyboard
 
@@ -140,7 +151,7 @@ Two questions come before any of the tables:
 | The mirror shows other characters than the monitor | The mirror draws with its own fonts; it cannot read the machine's character generator | Switch the font. The monitor is what counts |
 | The monitor shows a test screen wrongly, the mirror shows it right | The fault is after the video RAM: character generator or video output | This is what the test screens are for |
 | Keys marked as stuck when the keyboard test opens | A key reads as pressed without being held | That key's switch, or a short on its row and column |
-| A whole row or column of keys does not respond | The address line of that row or the data line of that column | The log names the line when you leave the screen |
+| A whole row or column of keys does not respond | The keyboard's row driver (`kb.Z1`, `kb.Z2`) or column buffer (`kb.Z3`, `kb.Z4`), or the address line of that row or the data line of that column | SELECT for the Done page: tick the lines you pressed every key of, then RIGHT. Diagnosis names the chip |
 
 ## Cassette
 

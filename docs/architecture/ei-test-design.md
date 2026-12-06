@@ -87,6 +87,13 @@ correct "no EI" answer rather than an error.
 
 Run before any subsystem test.
 
+**As built (1.2.0, 1.3.0, 1.6.0):** EI Check's clock checks read `37F0` (A4 not decoded),
+keep the bit through reads of `37E4`, `37E8` and `37EC` (the quadrants), and through reads
+with one decoded line low (`37C0` ... `17E0`, 1.3.0) and high (`3FE0`, `77E0`, `B7E0` for
+A11, A14 and A15, 1.6.0). The `37E1-37E3` aliases are shown, not judged: no fault of the
+board model makes them differ. **Not built:** the marker test against the main board's
+range.
+
 - **Expected-alias verification.** 0x37F0 must behave as 0x37E0 (A4 undecoded). This is
   *correct behaviour* - the same trap class as the keyboard's 3x shadow. Confirm also that
   0x37C0 and 0x37D0 do **not** alias, since A5 *is* decoded; if they do, `Z43` has a stuck
@@ -148,6 +155,31 @@ other, then verify both. A `Z40`/`Z27` fault that CAS-es both banks together wil
 cleanly in per-cell algorithms.
 
 ## 4. Floppy controller
+
+**As built (1.6.0): EI Writes** (`EiWrites.h`, `EiCheckConsole`'s ASK and WRITES modes,
+[user-guide.md](../user-guide.md#ei-writes)). It differs from the design below where the
+review of 1.6.0 found a safer or a closer way:
+
+- **It runs only with the operator's consent**, and writes only what `EiWriteList.h` lists
+  ([constraints.md section 14](../constraints.md#14-writing-0x37ec-issues-a-floppy-command---it-is-not-a-register-write)).
+- **No drive is selected while the registers are written.** `37E0` is cleared and Force
+  Interrupt sent first; the status must then drive all eight lines, say NOT READY and not
+  be busy (`FDC_STATUS_DRIVEN`). With READY standing anyway the registers are left alone.
+  The FD1771 runs Restore, Seek and Step without READY: what protects is that a step pulse
+  reaches no drive.
+- **No polarity calibration step:** the walk reads back what it wrote, and the two
+  inversions around the FD1771 cancel. A failure is reported by half-byte, `FDC_LOW_BITS`
+  (Z50) and `FDC_HIGH_BITS` (Z51). The sector register is walked within five bits
+  (`37EE` no higher than `0x1F`, which the doubler's sector numbers share) and put back.
+- **Writes apart** (`FDC_WRITES_APART`): values with D0-D3 set written to `37E4`,
+  `37ED-37EF` and, with the plug, `37E8` must not make READY - a write that reached `37E0`
+  would select a drive.
+- **The drive-select loopback** as designed (`FDC_DRIVE_0` ... `_3`), and **the motor
+  timer last**: drive 0 selected, READY must still be there after 1.5 s and gone within 5 s,
+  with no write to `37E0` in that window or after it - each one would start Z33B again. The
+  time is logged.
+- **No interrupt path test:** the only command is Force Interrupt `0xD0`, which raises no
+  interrupt. `0xD8` would, and needs section 14 changed first.
 
 **Safety first.** Writing 0x37EC issues a command
 ([constraints.md section 14](../constraints.md#14-writing-0x37ec-issues-a-floppy-command---it-is-not-a-register-write)).
@@ -250,9 +282,21 @@ here.** The latch outputs go only to the connector and nothing reads them back.
 The 1-2 us data strobe is not reliably measurable by AVR polling; do not propose a timing
 test that would report noise.
 
+**As built (1.6.0):** the optional loopback, in EI Writes, only with the plug declared fitted
+(`PRINTER_LOOP_0` ... `_3`): `00`, `0F` and each bit alone, D(n) read back on D(7-n). Where
+every read is `F0` the page says that no plug was seen, and nothing is noted for the printer.
+The latch is left at `00`. Status presence, stability and quadrant isolation are EI Check's
+reads.
+
 ## 7. RS-232
 
 The card is not on the EI - see the hardware reference.
+
+**As built (1.6.0):** presence and a register decode as far as reads show it (`Rs232Check.h`,
+on EI Check): ports `E8-EF` read with IN cycles, "no card" where nothing drives them, "a card
+answers" where `E8`, `EA` and `EB` drive what the rebuilt card's tables say and `EC-EF` stay
+undriven, "answers oddly" otherwise. Shown, not judged: the card is not in the board models.
+**Not built:** the loopback.
 
 - **Presence**: `readDriven(0xE8).drivenMask == 0x00` means absent, with no false positive.
 - **Register decode**: start from the tables in
