@@ -46,7 +46,13 @@ QR_VECTORS = [
     "scripts/qr/make_vectors.py",
     "test/test_qr_code/vectors.h",
 ]
-FILES = BOARDS + DICTIONARIES + QR_VECTORS
+# What scripts/boardmap/gen_board_map.py writes from RetroStack's KiCad boards, and the
+# script: the board map's places (rule 22 compares it with the boards when TRS80_KICAD is set).
+BOARD_MAP = [
+    "scripts/boardmap/gen_board_map.py",
+    "M1TestHarness/BoardMaps.h",
+]
+FILES = BOARDS + DICTIONARIES + QR_VECTORS + BOARD_MAP
 
 
 def digest(path):

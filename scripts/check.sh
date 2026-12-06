@@ -424,6 +424,23 @@ else
   echo "$pins" | sed 's/^/        /'
 fi
 
+# 22. The board map's places are what the generator writes from the KiCad
+#     boards. RetroStack's KiCad projects of the Model I are not part of this
+#     repository either: with TRS80_KICAD pointing at the folder that holds
+#     them the committed BoardMaps.h is compared with what the generator
+#     writes now; without it, or without the reference clang-format, skipped.
+#     Rule 19 holds the file to its sha256 either way.
+rule=22
+if [ -z "${TRS80_KICAD:-}" ]; then
+  skip boardmap "board map not compared with the KiCad boards (set TRS80_KICAD)"
+elif ! "$clang_format" --version 2>/dev/null | grep -q "version $clang_format_version"; then
+  skip boardmap "board map not compared with the KiCad boards (needs clang-format $clang_format_version)"
+elif stale="$(CLANG_FORMAT="$clang_format" python3 -B scripts/boardmap/gen_board_map.py --check 2>&1)"; then
+  pass "the board map matches the KiCad boards"
+else
+  fail "$stale"
+fi
+
 summary="$passes ok, $skips skipped${skipped:+ ($skipped)}, $failures failed"
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
   echo "scripts/check.sh: $summary" >>"$GITHUB_STEP_SUMMARY"

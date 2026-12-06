@@ -42,7 +42,7 @@ CI requires the formatting rule (`CHECK_REQUIRE=format`), so there a skip of it 
 
 | Check | Here | Needs | Variable |
 | --- | --- | --- | --- |
-| Project rules | `sh scripts/check.sh` | clang-format 19.1.7 for rule 7; a checkout of the hardware reference for rule 10; your library checkout for rules 6 and 15 | `CLANG_FORMAT`, `TRS80_M1_INFO`, `CHECK_REQUIRE` |
+| Project rules | `sh scripts/check.sh` | clang-format 19.1.7 for rule 7; a checkout of the hardware reference for rule 10; the KiCad projects for rule 22; your library checkout for rules 6 and 15 | `CLANG_FORMAT`, `TRS80_M1_INFO`, `TRS80_KICAD`, `CHECK_REQUIRE` |
 | PlatformIO build, budgets and size report | `pio run -e mega2560_ci`, then `sh scripts/size_check.sh <avr-size> <elf>` and `sh scripts/size_report.sh <avr-size> <elf>` | - | - |
 | Every build option, its flash data below 64 KB | `pio run -e mega2560_ci_options` | - | - |
 | Host tests, plain and with sanitizers | `pio test -e native`, `pio test -e native_asan` | - | - |
@@ -60,7 +60,9 @@ and the dictionaries with a hash of their sources (rule 11).
 | --- | --- | --- |
 | `test/support/boardsim/boards/Board*.h` | `python3 -B scripts/boardsim/gen_board.py` | `TRS80_M1_INFO`, clang-format |
 | `M1TestHarness/dictionaries/Dictionary*.h`, `docs/reference/parts-coverage.md` | `python3 -B scripts/diagnosis/gen_dictionary.py` | clang-format; about an hour on all cores |
-| `scripts/generated.sha256` | `python3 -B scripts/generated_manifest.py --write` | after either of the above |
+| `M1TestHarness/BoardMaps.h` | `python3 -B scripts/boardmap/gen_board_map.py` | `TRS80_KICAD` (the folder of RetroStack's KiCad projects of the Model I), clang-format; rule 22 |
+| `test/test_qr_code/vectors.h` | `scripts/qr/make_vectors.py`, run with a Python that has qrcodegen 1.8.0 and qrcode 8.2 (its docstring) | clang-format |
+| `scripts/generated.sha256` | `python3 -B scripts/generated_manifest.py --write` | after any of the above |
 
 ## What a change needs
 
