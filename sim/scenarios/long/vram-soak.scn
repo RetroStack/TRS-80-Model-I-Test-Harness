@@ -1,0 +1,30 @@
+name    A healthy Rev G: the video RAM suite soaked, two laps, MENU held in the third
+#
+# Main Menu > Video > VRAM Tests, SELECT at the start: the suite runs again
+# and again. MENU held during the third lap stops it; that lap is dropped,
+# and the two that ran to their end give the verdict and the evidence.
+
+target  model-i revg
+wait    "opening screen 'Main Menu'" 60000
+select  "Video"
+wait    "opening screen 'Video'" 5000
+select  "VRAM Tests"
+wait    "opening screen 'VRAM Tests'" 5000
+press   SELECT
+
+expect  "VRAM: START range=3C00-3FFF tested=BF passes=19" 10000
+# Two laps to their last pass, then into the third, which MENU stops.
+wait    "VRAM: Retention 0xFF errors=0" 120000
+wait    "VRAM: Retention 0xFF errors=0" 120000
+wait    "VRAM: Repeated Read normal errors=0" 60000
+hold    MENU 3000
+expect  "stopped errors=" 30000
+expect  "VRAM: SOAK laps=2 failing=0 first=0 last=0 (minutes)" 30000
+expect  "Ledger: VRAM test, 7 probes, 0 failed" 10000
+expect  "[INFO] VRAM: RESULT PASS errors=0" 10000
+
+refuse  "RESULT ABORTED"
+refuse  "[ERR"
+rules   clean
+fights  none
+refresh below 2000

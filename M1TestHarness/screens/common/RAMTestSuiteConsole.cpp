@@ -13,6 +13,7 @@
 #include "../../ProbeEvidence.h"
 #include "../../RamTests.h"
 #include "../../ScreenFactory.h"
+#include "../../Soak.h"
 #include "../../StatusLed.h"
 #include "../../Texts.h"
 #include "../../globals.h"
@@ -68,6 +69,7 @@ RAMTestSuiteConsole::RAMTestSuiteConsole(const __FlashStringHelper* title,
   _passes = passes;
   _phase = Phase::INTRO;
   _stopRequested = false;
+  _soak = false;
   _testedBits = 0xFF;
   _rangeStart = 0;
   _bankTotals.clear();
@@ -143,6 +145,12 @@ Screen* RAMTestSuiteConsole::actionTaken(ActionTaken action, int8_t offsetX, int
     _phase = Phase::START_REQUESTED;  // loop() starts the run
     return nullptr;
   }
+  if ((action & BUTTON_SELECT) && _phase == Phase::GATE && _runsWholeSuite() &&
+      pressIsDeliberate()) {
+    _soak = true;
+    _phase = Phase::START_REQUESTED;
+    return nullptr;
+  }
   if ((action & RIGHT_ANY) && _phase == Phase::DONE && _summary.valid) {
     _phase = Phase::AGAIN_REQUESTED;  // loop() prints it, as the run did
     return nullptr;
@@ -201,6 +209,9 @@ void RAMTestSuiteConsole::_printStartPrompt() {
   setInk(*this, Ink::PROMPT);
   printWrapped(*this,
                F("Press RIGHT to start, MENU to go back. While it runs: hold MENU to stop."));
+  if (_runsWholeSuite()) {
+    printWrapped(*this, F("SELECT: run it again and again until MENU is held (soak)."));
+  }
   setInk(*this, Ink::TEXT);
   _phase = Phase::GATE;  // asked for: RIGHT starts it from here on
 }
@@ -441,21 +452,62 @@ void RAMTestSuiteConsole::runSpecializedTest(uint16_t start, uint32_t requestedL
   RamTests::Result firstFailed = {};  // the first pass that found something
   RamTests::PassSet failed = 0;       // the passes that found something
   uint8_t started = 0;                // how many passes have begun
-  for (uint8_t pass = 0; pass < RamTests::PASS_COUNT && !_stopRequested; pass++) {
-    if (!RamTests::hasPass(_passes, pass)) {
-      continue;
-    }
-    // 5% before the first pass, and short of 100% before the last.
-    setProgressValue((uint8_t)(5 + (90U * started) / passesToRun));
-    started++;
-    const RamTests::Result result = _runPass(pass, start, length);
-    if (result.totalErrors != 0) {
-      if (failed == 0) {
-        firstFailed = result;
+  // A soak runs the passes lap after lap; a lap MENU stops is taken back,
+  // and only the laps that ran to their end count (Soak.h).
+  Soak::Laps laps;
+  laps.clear();
+  for (;;) {
+    const RamTests::BankTotals lapStart = _bankTotals;
+    const uint32_t errorsBefore = totalErrorsOverall;
+    const RamTests::Result firstBefore = firstFailed;
+    const RamTests::PassSet failedBefore = failed;
+    started = 0;
+    for (uint8_t pass = 0; pass < RamTests::PASS_COUNT && !_stopRequested; pass++) {
+      if (!RamTests::hasPass(_passes, pass)) {
+        continue;
       }
-      failed |= (RamTests::PassSet)1 << pass;
+      // 5% before the first pass, and short of 100% before the last.
+      setProgressValue((uint8_t)(5 + (90U * started) / passesToRun));
+      started++;
+      const RamTests::Result result = _runPass(pass, start, length);
+      if (result.totalErrors != 0) {
+        if (failed == 0) {
+          firstFailed = result;
+        }
+        failed |= (RamTests::PassSet)1 << pass;
+      }
+      totalErrorsOverall += result.totalErrors;
     }
-    totalErrorsOverall += result.totalErrors;
+    if (!_soak) {
+      break;
+    }
+    const uint32_t soakMs = millis() - startedAt;
+    if (_stopRequested) {
+      _bankTotals = lapStart;
+      totalErrorsOverall = errorsBefore;
+      firstFailed = firstBefore;
+      failed = failedBefore;
+      break;
+    }
+    const uint32_t lapErrors = totalErrorsOverall - errorsBefore;
+    laps.lapEnded(lapErrors != 0, soakMs);
+    if (lapErrors != 0) {
+      Globals.logger.errF(F("%S: SOAK lap %u failed, minute %u errors=%lu"), _tag, laps.done,
+                          Soak::minuteOf(soakMs), (unsigned long)lapErrors);
+    }
+    if (laps.reportDue(soakMs)) {
+      Globals.logger.infoF(F("%S: SOAK minute %u laps=%u failing=%u"), _tag,
+                           Soak::minuteOf(soakMs), laps.done, laps.failing);
+    }
+  }
+  // A soak with laps behind it has a verdict, whatever MENU stopped.
+  const bool soaked = _soak && laps.done != 0;
+  if (soaked) {
+    _stopRequested = false;
+    started = passesToRun;
+    Globals.logger.infoF(F("%S: SOAK laps=%u failing=%u first=%u last=%u (minutes)"), _tag,
+                         laps.done, laps.failing, laps.firstMinute, laps.lastMinute);
+    waitForMenuRelease();  // the press that ended the soak does not also leave the screen
   }
 
   // One algorithm alone that found nothing may have found nothing because

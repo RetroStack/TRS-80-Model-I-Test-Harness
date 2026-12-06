@@ -30,6 +30,11 @@
 // Before a wrong byte counts against a chip, the takeover is checked against
 // the ROM (BusCanary.h), when the bus has been taken and again when the
 // passes are done. A run on a takeover that does not hold is INCONCLUSIVE.
+//
+// SELECT in place of RIGHT, for the whole suite, soaks: the suite runs again
+// and again, each run a lap, until MENU is held. The laps that ran to their
+// end give the verdict and the evidence; the one MENU stopped is dropped
+// (Soak.h). The log has each failing lap and a line every ten minutes.
 class RAMTestSuiteConsole : public ConsoleScreen {
  public:
   PAGE_WAIT_CUE
@@ -135,6 +140,7 @@ class RAMTestSuiteConsole : public ConsoleScreen {
   enum class Phase : uint8_t { INTRO, GATE, START_REQUESTED, RUNNING, DONE, AGAIN_REQUESTED };
   Phase _phase;
   bool _stopRequested;  // MENU was held during the run, see Io::step()
+  bool _soak;           // SELECT at the gate: lap after lap until MENU
 
   // What the suite is, from the constructor.
   const __FlashStringHelper* _tag;

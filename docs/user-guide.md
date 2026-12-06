@@ -460,6 +460,13 @@ has been stopped mid-program and will not go on sensibly.
 2. While it runs, each pass is one line: its name, a dot for each stage, and PASS or FAIL
    with the number of wrong reads. **Hold MENU to stop**; a stopped run has no verdict, and
    shows and logs what its passes counted until then, chip by chip.
+
+   **`SEL` in place of RIGHT soaks**: the whole suite runs again and again, each run a lap,
+   until you hold MENU - for a chip that fails only once it is warm, or now and then. The
+   laps that ran to their end give the verdict and go to Diagnosis; the one MENU stops is
+   dropped. A failure in any lap fails the soak. The log has each failing lap with its
+   minute, a line every ten minutes, and at the end the laps, the failing laps and the
+   first and last failing minute (`SOAK laps=`).
 3. The summary, which RIGHT shows again from the top:
 
 ```text
