@@ -80,9 +80,11 @@ to build may depend on an unresolved Spike.** Read it before trusting a document
 Verified against the tree at the time of writing.
 
 **Platform.** Arduino Mega 2560 plus the M1Shield, into the Model I 40-pin expansion
-edge connector. **SRAM is the binding constraint.** Flash has room, but no longer for anything:
-the three fault dictionaries of 1.2.0 are 21 KB of it, and the budget CI holds leaves some 15
-KB. **The first 64 KB of flash is tighter.** Every string and table the firmware reads with
+edge connector. **SRAM is the binding constraint, and since 1.6.0 flash nearly is too.** The
+largest image is 1,868 B below the budget CI holds, and the budget 5,952 B below what the part
+holds; the three fault dictionaries of 1.2.0 were 21 KB of it, and 1.6.0's wider tables and
+board map took 28 KB more. **The first 64 KB of flash is a limit of its own.** Every string
+and table the firmware reads with
 `F()`, `pgm_read_*`, `memcpy_P` or `strcpy_P` has to lie there, since those reads take a 16-bit
 address; `scripts/size_check.sh` fails an image whose flash data ends less than 256 bytes below
 it, and reports how much is left. A new screen class costs static RAM as well - its table of
@@ -91,27 +93,32 @@ and so does a `switch` that only maps values.
 
 ### Build footprint
 
-Measured for 1.4.0 (3 December 2026), built with library 2.2.1, default options, ST7796
+Measured for 1.6.0 (6 December 2026), built with library 2.2.1, default options, ST7796
 display:
 
 | Build | Flash | Static RAM |
 | --- | --- | --- |
-| PlatformIO, `mega2560_ci` | 211,022 B (83.1%) | 3,528 B (43.1%) |
-| Arduino IDE / arduino-cli | 211,950 B (83.5%) | 3,641 B (44.4%) |
+| PlatformIO, `mega2560_ci` | 245,032 B (96.5%) | 3,490 B (42.6%) |
+| Arduino IDE / arduino-cli | 245,990 B (96.9%) | 3,601 B (44.0%) |
 
-The largest of the nine display builds are the two OLED ones: 213,626 B of flash with the
-SSD1306 and 3,822 B of static RAM with the SH1106. The budgets CI holds every build to are
-248,000 B of flash (200,000 B before 1.3.0, 210,000 B in 1.3.0, 220,000 B in 1.4.0 and 1.5.0;
-1.6.0's probes, wider fault tables, board map and QR codes need about 25 KB more on the
-colour panels; the part holds 253,952 B) and 4,096 B of static RAM, and for the two OLED
-ones 3,830 B (3,550 B in
-1.3.0): what heap and stack need at most is measured on the simulated bench (Screen Mirror,
-3,240 B in 1.4.0, 3,500 B in 1.3.0) and held 32 B below the figure the budget is computed
-from (52 B in 1.3.0), and an OLED's 1 KB frame buffer comes on top (`scripts/size_check.sh`).
-The SH1106 image has 8 B of that budget to spare, the SSD1306 image 133 B; with 52 B of
-headroom the SH1106 would be 12 B over. 1.3.0 was 198,792 B and 3,190 B (`mega2560`, library
+The largest of the nine display builds are the ST7735 one for flash, 246,132 B, and the
+SH1106 one for static RAM, 3,782 B; the two OLED images have no board map and are some
+8 KB smaller in flash. The budgets CI holds every build to are 248,000 B of flash (200,000 B
+before 1.3.0, 210,000 B in 1.3.0, 220,000 B in 1.4.0 and 1.5.0; 1.6.0's probes, wider fault
+tables, board map and QR codes took 28 KB more on the colour panels; the part holds
+253,952 B) and 4,096 B of static RAM, and for the two OLED ones 3,830 B (3,550 B in 1.3.0):
+what heap and stack need at most is measured on the simulated bench (Screen Mirror, 3,240 B
+in 1.4.0, 3,500 B in 1.3.0) and held 32 B below the figure the budget is computed from (52 B
+in 1.3.0), and an OLED's 1 KB frame buffer comes on top (`scripts/size_check.sh`). The
+SH1106 image has 48 B of that budget to spare, the SSD1306 image 173 B. 1.5.0 was 216,716 B
+and 3,533 B, 1.4.0 211,022 B and 3,528 B, 1.3.0 198,792 B and 3,190 B (`mega2560`, library
 1.4.0), 1.2.1 191,312 B and 3,367 B, 1.2.0 185,950 B and 3,306 B, 1.1.0 134,034 B and
 2,858 B.
+
+The build options take what is left. `HARNESS_DEBUG` adds some 0.4 KB and the joystick
+1 KB; `HARNESS_EXPERIMENTAL` adds 9 KB, and so leaves the board map out (`config.h`). The
+image with every option on, which CI builds and does not hold to a budget, is 246,172 B of
+flash and 3,552 B of static RAM.
 
 The percentages are of what the toolchain reports as the maximum: 253,952 bytes of flash
 (the part's 256 KB less the bootloader) and 8,192 bytes of SRAM. Static RAM is `.data` plus
@@ -131,7 +138,8 @@ detection, 12 memory-test algorithms in 19 passes with failing-bit-to-IC mapping
 (`RAMTestSuiteConsole`, reused by DRAM and VRAM, on the algorithms of `RamTests.h`), ROM
 checksums, identification and dump, a full 64x16 video mirror, video test screens, a
 keyboard matrix tester, memory viewers with serial dumps, a manual signal generator and an
-oscilloscope, a serial log with a report, a shield test and on-device help.
+oscilloscope, a serial log with a report, a shield test, and a Help page whose QR code leads
+to the user guide.
 
 Since 1.2.0 also: a step that says what is on the cable (`Target.h`); a parts ledger that
 puts the results of all tests together and says which parts they clear and which they
@@ -142,15 +150,21 @@ interrupt line and its RAM (`EiChecks.h`). Since 1.2.1: the ledger offers a swap
 suspect with a part that is tested good and judges the tests that follow (`SwapCheck.h`);
 Target knows an interface that shows no clock by its memory (`TargetMemory.h`); and the
 bench writes its bus cycles as a trace that `scripts/trace/compare.py` compares with a
-logic analyser's capture. All of it has run on the simulated bench
+logic analyser's capture. Since 1.6.0: on the colour panels, each board drawn with its
+parts coloured by state and its link to RetroStack's site as a QR code (`BoardMap.h`,
+`MapLink.h`); the interface's floppy controller, drive selects, motor timer and printer
+latch, written to with consent (`EiWrites.h`); the keyboard's rows and columns, which name
+their chips (`KeyboardEvidence.h`); the RS-232 card's ports read (`Rs232Check.h`); and soak
+in the RAM suites (`Soak.h`). All of it has run on the simulated bench
 ([simulated-bench.md](simulated-bench.md)) and on no machine.
 
-**What does not exist.** Any run-all, any port I/O beyond port `0xFF` (the library's
+**What does not exist.** Any run-all; any port I/O beyond port `0xFF` (the library's
 `Cassette` class reads and writes it through `Model1::readIO`/`writeIO` for the video and
 cassette menus and the song player, and hardware detection's quick probe writes it with
-`writeIO` and reads it with a settled cycle of its own; no other port has ever been touched), anything of the Expansion Interface that is behind a write to
-`37E0`-`37FF` - floppy controller, printer, drive selects - or behind a port, any SD card
-use, any CAS or CMD parsing.
+`writeIO` and reads it with a settled cycle of its own) and the reads of ports `E8`-`EF`
+with which EI Check looks for an RS-232 card - no other port has been written or read; any
+write at `37E0`-`37FF` but the ones `EiWriteList.h` lists, which EI Writes makes once you
+have agreed to them; any SD card use, any CAS or CMD parsing.
 
 **Experimental code.** Written and tested on the host, but judged against limits that come
 from circuit diagrams. Each is a feature to confirm on a known-good machine, not dead code;

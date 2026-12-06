@@ -3,9 +3,176 @@
 Newest entry first. Versions follow `major.minor.revision`: revision for additions and
 non-breaking changes, minor for breaking changes, major for rewrites.
 
-## 1.6.0 - 5 December 2026 - Help as a QR code, the board map, and wider testing
+## 1.6.0 - 6 December 2026 - Help as a QR code, the board map, and wider testing
 
-Work in progress: this entry is completed by the last commit of the release.
+Help is one page with a QR code to the user guide. On the colour panels Diagnosis draws each
+board with its parts coloured by what the tests found, and shows the board's link to
+RetroStack's site as a QR code: scanned, it opens the board beside its schematic with the same
+colours. The testing reaches further: EI Writes checks the interface's floppy controller, drive
+select, motor timer and printer port once you agree to the writes; a whole keyboard row or
+column that does not work names its chip; and EI Check, HW Detection, ROM Detection and the
+RAM suites each look at a little more.
+
+**Read before installing:**
+
+- **Still none of it has run on a machine.** Everything has run on builds, host tests and the
+  simulated bench. The map and the QR codes have been drawn on no panel, and no phone has
+  scanned them: the bench draws nothing.
+- **Help has changed.** Its eight pages are gone; the page is a QR code to the user guide and
+  what the LED's colours mean. Only MENU leaves it.
+- **A build with `HARNESS_EXPERIMENTAL=1` has no board map.** The experimental features'
+  9 KB and the map's 10 KB do not both fit in the Mega's flash (`config.h`); its log still has
+  the links.
+- **The site's pages behind the QR codes go live when RetroStack's site is next deployed.**
+  Until then the codes lead to a page that does not exist yet.
+- **The ledger's log lines have changed**: 156 probes, so the evidence lines are 40
+  hexadecimal digits (32 before), and `areas=` has three digits once Keyboard or EI Writes
+  has a bit. A 1.5.0 log needs the 1.5.0 replay tool.
+- **Your library copy has to be on `7551221`**, as for 1.4.0.
+
+### What could harm a machine
+
+- **EI Writes writes to the interface's latches at `37E0-37FF`**, the one test that does. It
+  runs only after you have read what it writes and pressed RIGHT twice, and writes only what
+  `EiWriteList.h` lists: one drive at a time at `37E0`, `00` at `37E4`, Force Interrupt `0xD0`
+  and nothing else at `37EC`, the track, sector (no higher than `0x1F`) and data registers,
+  and the printer latch only with the loopback plug declared. No drive is selected while the
+  controller's registers are written, and with READY standing anyway they are left alone. Take
+  the disks out and unplug any printer first (constraints, section 14).
+- **ROM Detection's write check** writes one byte at `0000`, `1000` and `2000`, only on
+  SELECT after the result. On a Rev G a write there meets a ROM that drives the bus; the board
+  models show no fight for it on any revision.
+
+### Help
+
+- One page: a QR code (version 2, 25 modules) to `retrostack.github.io/h`, which leads to this
+  guide, the short address, and the LED's colours, each in its colour on the colour panels.
+  On 128x64 the code takes the title band. It is a mode of About, which saves the RAM a screen
+  of its own costs.
+- `QrCode.h`: a QR encoder for byte segments, versions 1 to 6, error correction L, the mask
+  chosen by penalty; checked against symbols two other encoders agree on.
+
+### Diagnosis: the board map and its link (colour panels)
+
+- **UP on the ledger** draws the board as it is laid out - from RetroStack's KiCad projects of
+  the Rev G, the ALPS keyboard and the interface's Rev D - green on black, each part where it
+  sits: suspect red framed white, undecided orange, partly tested yellow, not tested a yellow
+  outline, tested good green, seen working or by eye a green outline, out of reach grey. A
+  legend and a line naming the suspects run along the bottom. LEFT and RIGHT change board,
+  MENU leads back. The HX8357 turns the board to portrait.
+- **SELECT on the map** shows the board's link as a QR code at the largest whole pixel size:
+  `https://retrostack.github.io/h/?v=1&b=<g|k|i>&p=<parts>&s=<states>`, about 120 characters,
+  the parts as runs and two states to a character. The site opens it on the board with every
+  part coloured (RetroStack's site, 0.3.0).
+- **Every panel's log** ends each ledger with a `Ledger: map <link>` line per board: the 128x64
+  panels' way to the map. `scripts/diagnosis/replay.cpp` computes those lines again too.
+
+### EI Writes (Exp Interface)
+
+The controller's status driven with no drive selected; its track, sector and data registers
+walked and read back by half byte (`Z50`, `Z51`), three values held apart, idle after Force
+Interrupt; writes there that must not select a drive; READY following each of the four drives
+(`Z47`, `Z46`); `37E4` leaving the drive alone; with the plug on J4 (3-21, 5-23, 7-25, 9-28)
+the printer latch read back through the status lines (`Z48`, `Z49`); and last the motor timer
+(`Z33`): READY still there 1.5 s after the select and gone within 5 s, the time logged. 15
+probes, a ledger area of their own, a row result, and Diagnosis offers it when nothing
+automatic is left to decide.
+
+### The keyboard
+
+**SELECT is Done**: a page with the rows and columns no key was seen on. Tick a line you
+pressed every key of, then RIGHT: a ticked line fails, a line a key went down on passes, and
+the ledger names the row driver (`kb.Z1`, `kb.Z2`) or column buffer (`kb.Z3`, `kb.Z4`) and
+what reaches it. 16 probes, a ledger area of their own. Leaving with nothing pressed records
+nothing.
+
+### Smaller ones
+
+- **EI Check** reads the RS-232 card's ports `E8-EF` with IN cycles: "no card", "a card
+  answers", or "answers oddly". Shown, not judged. A new probe: reads of `3FE0`, `77E0` and
+  `B7E0` keep the clock's bit, so `A11`, `A14` and `A15` are decoded. The `37E1-37E3`
+  aliases are shown.
+- **HW Detection** reads sixteen addresses of `3000-37DF` eight times each and the region's
+  edges, and says whether they are quiet and as on a stock board. Shown, not judged. The
+  keyboard at rest is also read at its mirrors `39FF`, `3AFF` and `3BFF`.
+- **Soak**: SELECT at a RAM suite's start runs it lap after lap until MENU; the laps that ran
+  to their end give the verdict, and the log has each failing lap with its minute.
+
+### Log
+
+- `Ledger: map <link>`, the ledger's last lines, one per board of the table.
+- `Ledger: evidence ... passed=<40 hex digits> failed=<40>`, `areas=` 2 or 3 digits.
+- `EI Writes: START`, `controller statusDriven= refused=`, `registers badBits= apart= idle=
+  writesApart=`, `drives= cassetteApart=`, `printer asked= seen= bits=`, `motor holds=
+  releases= ms=`, `RESULT ...`; `Ledger: EI Writes, N probes, M failed`.
+- `Keyboard: done asked, rows= columns= with no key seen`, `Keyboard: RESULT ...`,
+  `Ledger: Keyboard, ...`.
+- `EI: RS-232 <none|card|odd> E8=<value>/<driven> ... EC-EF driven=`.
+- `Detect: gap 3000-37DF changing= at= edges ...`; `ROM: writes ignored A= B= C= (shown, not
+  judged)`.
+- `<suite>: SOAK lap N failed, minute M errors=`, `SOAK minute M laps= failing=`,
+  `SOAK laps= failing= first= last= (minutes)`.
+
+### The ledger, the tables and the model
+
+- 156 probes (124): 15 of EI Writes, 16 of the keyboard's lines, 1 of the interface's high
+  address lines. The tables are computed again; the area masks are 16 bits, with Keyboard and
+  EI Writes areas of their own; the evidence lines' sizes follow the set.
+- The board models gained an FD1771 with READY and BUSY, a 74LS123 one-shot timed from the
+  netlist's resistor and capacitor, board time on the bench, and the printer loopback plug.
+- The bench's `latch-write` rule allows exactly EI Writes' list in scenarios that say
+  `allow ei-writes`, and breaks on `WR*` held low there for more than 20 us.
+
+### The bench, the tests and the documents
+
+- Scenarios: `help-page`, `ei-writes-declined`, `keyboard-done`, `diagnosis-map`,
+  `vram-soak`, and the six EI Writes and keyboard scenarios with faults; the ledger scenarios
+  count the new probes.
+- Host tests: the QR encoder and Help's code, the map link (with the vectors the site shares),
+  the board map's layouts on every panel, EI Writes on a fake interface, the keyboard's
+  evidence, the floppy chips, the RS-232 reads, the region and edges, the soak.
+- `scripts/boardmap/gen_board_map.py` writes `BoardMaps.h` from the KiCad boards; check.sh
+  rule 22 compares it where `TRS80_KICAD` is set, and the manifest holds it everywhere.
+- The flash budget is 248,000 B (220,000 in 1.5.0).
+- The user guide, the conventions, constraints sections 14, 16 and 18, the test catalog,
+  current-app, the EI test design, the bench document, troubleshooting, CONTRIBUTING and the
+  README describe the result.
+
+### Footprint
+
+| Build | Flash | Static RAM |
+| --- | --- | --- |
+| PlatformIO | 245,032 | 3,490 |
+| Arduino IDE / arduino-cli | 245,990 | 3,601 |
+
+Bytes, with the ST7796 display. 1.5.0 was 216,716 and 3,533, and 217,696 and 3,642 on the
+Arduino path. The map and its QR code take 9,660 of the 28,316 bytes more; the 128x64 images,
+which have neither, grew by 18,674 (SSD1306). Static RAM fell by some 40 bytes: Help, a mode of
+About now, keeps no table of virtual functions of its own (62 bytes), and the wider probe sets
+and area masks take about 20 of them back. The largest builds are 246,132 (ST7735) of the
+248,000 budget and 3,782 (SH1106) of its 3,830; every image's near flash data ends at least
+19 KB below 64 KB. The every-option image, without the map, is 246,172 and 3,552.
+
+### How it was verified
+
+- Every commit in a worktree of its own: both PlatformIO images with `-Werror`, the nine
+  displays on the Arduino path without a warning in the harness's own files, every image
+  within its budget and with no switch table in RAM; the host tests; `scripts/check.sh`
+  (rules 6 and 15 compare local copies and fail where they are old). Library 2.2.1
+  (`7551221`) was exported from its development checkout for the builds.
+- 870 host tests, under clang, under GCC 15, and with the address and undefined-behaviour
+  sanitizers. Among them the QR encoder against symbols two other encoders agree on, and the
+  map links against the vectors RetroStack's site decodes in its own tests.
+- The fault tables computed again from the board models, once, for the new probes.
+- The simulated bench on the finished firmware: all 88 scenarios, the 58 short and the 30
+  long, with a Level II ROM image; no binding rule broken. On the commits before it, the new
+  scenarios on the commit that added them, and the short set on Help, on the new probes and
+  tables, on the map links and on the map.
+- The build options each on their own and all together on PlatformIO, and the experimental
+  features and every option on the Arduino path with the ST7735: each fits, the experimental
+  features only without the map.
+- **No machine has run it.** No panel has drawn the map or the QR codes, and no phone has
+  scanned them.
 
 ## 1.5.0 - 5 December 2026 - Walking bits, Walk all, and the Signal Generator in the oscilloscope
 
