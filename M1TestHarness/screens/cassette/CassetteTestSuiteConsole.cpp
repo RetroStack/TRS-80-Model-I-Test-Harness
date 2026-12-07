@@ -114,24 +114,23 @@ void CassetteTestSuiteConsole::_showFooter(const __FlashStringHelper* hint) {
 }
 
 void CassetteTestSuiteConsole::_showConnectionInstructions() {
-  setInk(*this, Ink::TEXT);
-  printWrapped(*this, F("Tests the Model I's cassette port through its cable: the motor relay, "
-                        "the three levels of the output, and the input."));
+  printWrappedIn(*this, Ink::TEXT,
+                 F("Tests the Model I's cassette port through its cable: the motor relay, "
+                   "the three levels of the output, and the input."));
   println();
   println(F("Needs:"));
   printWrapped(*this, F("- The cassette cable from the Model I to the shield"));
   printWrapped(*this, F("- No recorder on that cable"));
   println();
 
-  setInk(*this, Ink::WARN);
-  printWrapped(*this, F("Takes the Model I's bus for about five seconds. The motor relay "
-                        "clicks."));
+  printWrappedIn(*this, Ink::WARN,
+                 F("Takes the Model I's bus for about five seconds. The motor relay "
+                   "clicks."));
   printWrapped(*this, powerCycleNotice());
   println();
 
-  setInk(*this, Ink::PROMPT);
-  printWrapped(*this, F("Press any button to start, MENU to go back."));
-  setInk(*this, Ink::TEXT);
+  printWrappedIn(*this, Ink::PROMPT, F("Press any button to start, MENU to go back."));
+  setTextInk(*this);
 }
 
 // ---------------------------------------------------------------------------
@@ -173,7 +172,7 @@ void CassetteTestSuiteConsole::_runAllTests() {
 
     const __FlashStringHelper* verdict = _printStepResult(steps[done]);
     if (detail[0] != '\0') {
-      setInk(*this, Ink::TEXT);
+      setTextInk(*this);
       print(F("  "));
       println(detail);
     }
@@ -196,7 +195,7 @@ void CassetteTestSuiteConsole::_runAllTests() {
   if (done < STEP_COUNT) {
     println();
     printNoVerdict(*this, F("RESULT"), F("ABORTED"));
-    setInk(*this, Ink::TEXT);
+    setTextInk(*this);
     print(F("Stopped before step "));
     print(done + 1);
     print(F(" of "));
@@ -228,7 +227,7 @@ void CassetteTestSuiteConsole::_runAllTests() {
 
   println();
   printVerdict(*this, F("RESULT"), outcome);
-  setInk(*this, Ink::TEXT);
+  setTextInk(*this);
   print(F("Passed "));
   print(passed);
   print(F(", failed "));
@@ -243,13 +242,12 @@ void CassetteTestSuiteConsole::_runAllTests() {
     printWrapped(*this, F("See the steps above. Where a step has no answer, check that line "
                           "of the cable first."));
   }
-  setInk(*this, Ink::WARN);
-  printWrapped(*this, F("Experimental: the limits come from the circuit and are not yet "
-                        "confirmed on machines."));
+  printWrappedIn(*this, Ink::WARN,
+                 F("Experimental: the limits come from the circuit and are not yet "
+                   "confirmed on machines."));
   printWrapped(*this, powerCycleNotice());
   println();
-  setInk(*this, Ink::TEXT);
-  printWrapped(*this, Text::pressMenuForBack());
+  printWrappedIn(*this, Ink::TEXT, Text::pressMenuForBack());
 
   StatusLed::show(outcome);
   Globals.setLastOutcome(TestArea::CASSETTE, outcome);

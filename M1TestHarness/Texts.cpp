@@ -122,6 +122,22 @@ __attribute__((noinline)) void printWrapped(ConsoleScreen& console,
   printWrapped(console, text, 0);
 }
 
+void printWrappedIn(ConsoleScreen& console, uint16_t ink, const __FlashStringHelper* text) {
+  setInk(console, ink);
+  printWrapped(console, text, 0);
+}
+
+void printWrappedIn(ConsoleScreen& console, uint16_t ink, const __FlashStringHelper* text,
+                    uint8_t indent) {
+  setInk(console, ink);
+  printWrapped(console, text, indent);
+}
+
+void printLineIn(ConsoleScreen& console, uint16_t ink, const __FlashStringHelper* text) {
+  setInk(console, ink);
+  console.println(text);
+}
+
 void printWrappedRam(ConsoleScreen& console, const char* text, uint8_t indent) {
   printWrappedOf(console, text, indent, TextWrap::ramChar);
 }

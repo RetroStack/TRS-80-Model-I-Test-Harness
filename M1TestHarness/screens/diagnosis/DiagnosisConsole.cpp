@@ -1,7 +1,5 @@
 #include "./DiagnosisConsole.h"
 
-#include "./BoardMapView.h"
-
 #include <Arduino.h>
 #include <M1Shield.h>
 
@@ -24,6 +22,7 @@
 #include "../keyboard/KeyboardTester.h"
 #include "../rom/ROMDetectionConsole.h"
 #include "../video/VRAMTestSuiteConsole.h"
+#include "./BoardMapView.h"
 
 // Prints the ledger as it is read. The log has had it before, from a reader
 // of its own (_executeOnce()).
@@ -67,11 +66,11 @@ class DiagnosisConsole::Page : public Ledger::Reader {
     setInk(_console, Ink::WARN);
     _console.print(F("No table of parts for "));
     _console.println(Globals.getBoardRevisionString());
-    setInk(_console, Ink::TEXT);
-    printWrapped(_console, F("The ledger knows the Rev G main board, with an Expansion "
-                             "Interface or without, and an interface alone. If this is a "
-                             "Rev G, set Board Rev in the main menu: what was recorded is "
-                             "kept."));
+    printWrappedIn(_console, Ink::TEXT,
+                   F("The ledger knows the Rev G main board, with an Expansion "
+                     "Interface or without, and an interface alone. If this is a "
+                     "Rev G, set Board Rev in the main menu: what was recorded is "
+                     "kept."));
     const uint8_t boards = Globals.getFittingBoards();
     if (boards != 0 && RevisionHints::narrows(boards)) {
       char text[RevisionHints::TEXT_SIZE];
@@ -105,8 +104,7 @@ class DiagnosisConsole::Page : public Ledger::Reader {
     if (_parts) {
       return;
     }
-    setInk(_console, Ink::WARN);
-    printWrapped(_console, F("Nothing answers."));
+    printWrappedIn(_console, Ink::WARN, F("Nothing answers."));
     printWrapped(_console, Text::isModelIOn());
     printWrapped(_console, F("If it is, read on."));
   }
@@ -115,19 +113,19 @@ class DiagnosisConsole::Page : public Ledger::Reader {
     if (_parts) {
       return;
     }
-    setInk(_console, Ink::WARN);
-    printWrapped(_console, F("Everything failed once and has answered since: was the Model I "
-                             "off, or the cable loose? LEFT, and run the tests again."));
+    printWrappedIn(_console, Ink::WARN,
+                   F("Everything failed once and has answered since: was the Model I "
+                     "off, or the cable loose? LEFT, and run the tests again."));
   }
 
   void interfaceSilent() override {
     if (_parts) {
       return;
     }
-    setInk(_console, Ink::WARN);
-    printWrapped(_console, F("The Expansion Interface gives no sign of itself. Is it on the "
-                             "cable, and has it power? It has a supply of its own. If it has, "
-                             "read on."));
+    printWrappedIn(_console, Ink::WARN,
+                   F("The Expansion Interface gives no sign of itself. Is it on the "
+                     "cable, and has it power? It has a supply of its own. If it has, "
+                     "read on."));
   }
 
   void swapPending(const char* from, const char* with, SwapCheck::Outcome outcome,
@@ -154,33 +152,31 @@ class DiagnosisConsole::Page : public Ledger::Reader {
         _console.print(F("Now at "));
         _console.print(with);
         _console.println(F(": it went with the chip."));
-        setInk(_console, Ink::TEXT);
-        printWrapped(_console, F("The chip in that socket now is the faulty one. Replace it, "
-                                 "then clear the ledger (LEFT)."));
+        printWrappedIn(_console, Ink::TEXT,
+                       F("The chip in that socket now is the faulty one. Replace it, "
+                         "then clear the ledger (LEFT)."));
         break;
       case SwapCheck::Outcome::STAYED:
         setInk(_console, Ink::WARN);
         _console.print(F("Still at "));
         _console.print(from);
         _console.println(F(", with another chip."));
-        setInk(_console, Ink::TEXT);
-        printWrapped(_console, F("The chip that was there is good. Left are its socket, the "
-                                 "solder and traces there, and the other suspects."));
+        printWrappedIn(_console, Ink::TEXT,
+                       F("The chip that was there is good. Left are its socket, the "
+                         "solder and traces there, and the other suspects."));
         break;
       case SwapCheck::Outcome::GONE:
-        setInk(_console, Ink::WARN);
-        _console.println(F("Nothing fails now."));
-        setInk(_console, Ink::TEXT);
-        printWrapped(_console, F("A bad contact, or a fault the chip's new place does not use. "
-                                 "Clear the ledger (LEFT), swap back and run the tests: if it "
-                                 "fails again, it is the chip."));
+        printLineIn(_console, Ink::WARN, F("Nothing fails now."));
+        printWrappedIn(_console, Ink::TEXT,
+                       F("A bad contact, or a fault the chip's new place does not use. "
+                         "Clear the ledger (LEFT), swap back and run the tests: if it "
+                         "fails again, it is the chip."));
         break;
       default:
-        setInk(_console, Ink::WARN);
-        _console.println(F("Something else fails now."));
-        setInk(_console, Ink::TEXT);
-        printWrapped(_console, F("The swap does not explain it. Are both chips seated, no pin "
-                                 "bent? Then clear the ledger (LEFT)."));
+        printLineIn(_console, Ink::WARN, F("Something else fails now."));
+        printWrappedIn(_console, Ink::TEXT,
+                       F("The swap does not explain it. Are both chips seated, no pin "
+                         "bent? Then clear the ledger (LEFT)."));
         break;
     }
     _console.println();
@@ -205,12 +201,11 @@ class DiagnosisConsole::Page : public Ledger::Reader {
     }
     if (_suspects++ == 0) {
       _console.println();
-      setInk(_console, Ink::FAIL);
-      _console.println(F("SUSPECTS"));
+      printLineIn(_console, Ink::FAIL, F("SUSPECTS"));
     }
     setInk(_console, Ink::VALUE);
     _console.print(part);
-    setInk(_console, Ink::TEXT);
+    setTextInk(_console);
     if (value[0] != '\0') {
       _console.print(' ');
       _console.print(value);
@@ -228,7 +223,7 @@ class DiagnosisConsole::Page : public Ledger::Reader {
     if (_parts) {
       return;
     }
-    setInk(_console, Ink::TEXT);
+    setTextInk(_console);
     _console.print(F("...and "));
     _console.print(count);
     _console.println(F(" more"));
@@ -241,13 +236,12 @@ class DiagnosisConsole::Page : public Ledger::Reader {
     if (_headed != (uint8_t)kind) {
       _headed = (uint8_t)kind;
       _console.println();
-      setInk(_console, Ink::WARN);
-      printWrapped(_console, kind == Ledger::Failure::NOT_EXPLAINED
-                                 ? F("FAILED, AND NO PART EXPLAINS IT")
-                             : kind == Ledger::Failure::COMES_AND_GOES ? F("COMES AND GOES")
-                                                                       : F("FAILED"));
+      printWrappedIn(_console, Ink::WARN,
+                     kind == Ledger::Failure::NOT_EXPLAINED ? F("FAILED, AND NO PART EXPLAINS IT")
+                     : kind == Ledger::Failure::COMES_AND_GOES ? F("COMES AND GOES")
+                                                               : F("FAILED"));
     }
-    setInk(_console, Ink::TEXT);
+    setTextInk(_console);
     _console.print(' ');
     _console.println(what);
   }
@@ -259,12 +253,11 @@ class DiagnosisConsole::Page : public Ledger::Reader {
     asked = test;
     offered = then;
     if (_partial) {
-      setInk(_console, Ink::TEXT);
-      printWrapped(_console, F("~ explains part of what failed: more than one fault."));
+      printWrappedIn(_console, Ink::TEXT,
+                     F("~ explains part of what failed: more than one fault."));
     }
     if (_more) {
-      setInk(_console, Ink::TEXT);
-      printWrapped(_console, F("+N: and N more failures it explains."));
+      printWrappedIn(_console, Ink::TEXT, F("+N: and N more failures it explains."));
     }
     if (test == Diagnosis::Test::NONE || runAgain != SwapCheck::NO_AREA) {
       return;  // the screen says what else there is to run, or the swap has
@@ -293,7 +286,7 @@ class DiagnosisConsole::Page : public Ledger::Reader {
     _console.print(F(" ("));
     _console.print(count);
     _console.println(')');
-    setInk(_console, Ink::TEXT);
+    setTextInk(_console);
     _used = 0;
   }
 
@@ -344,7 +337,7 @@ class DiagnosisConsole::Page : public Ledger::Reader {
         length--;
       }
     }
-    setInk(_console, Ink::TEXT);
+    setTextInk(_console);
     _console.print((const __FlashStringHelper*)text);
     setInk(_console, count != 0 ? inkWhenAny : Ink::TEXT);
     _console.print(count);
@@ -440,7 +433,7 @@ void DiagnosisConsole::_printSwap() {
   print(from);
   print(F(" AND "));
   println(with);
-  setInk(*this, Ink::TEXT);
+  setTextInk(*this);
   print(F("Both are "));
   print(value);
   print(F("; "));
@@ -455,8 +448,7 @@ void DiagnosisConsole::_printSwap() {
   printWrapped(*this, F("Then the tests run again, and Diagnosis says whether the fault went "
                         "with the chip. One fault at a time is assumed."));
   println();
-  setInk(*this, Ink::PROMPT);
-  printWrapped(*this, F("RIGHT: they are swapped. MENU: not now."));
+  printWrappedIn(*this, Ink::PROMPT, F("RIGHT: they are swapped. MENU: not now."));
   Globals.logger.infoF(F("Swap: offered %s and %s (%s)"), from, with, value);
 }
 
@@ -466,21 +458,19 @@ void DiagnosisConsole::_printParts() {
   Page page(*this, true);
   Ledger::read(page);
   println();
-  setInk(*this, Ink::PROMPT);
-  printWrapped(*this, F("Any button: back to the ledger."));
+  printWrappedIn(*this, Ink::PROMPT, F("Any button: back to the ledger."));
 }
 
 // The third page: whether to clear the ledger.
 void DiagnosisConsole::_printClear() {
   setPagingMode(PAGING_WAIT_BUTTON);
-  setInk(*this, Ink::WARN);
-  printWrapped(*this, Ledger::hasAnything()
-                          ? F("Clear the ledger? Everything the tests recorded is forgotten, "
-                              "with the results beside the menu rows and a swap being judged.")
-                          : F("Clear the ledger? Nothing is recorded."));
+  printWrappedIn(*this, Ink::WARN,
+                 Ledger::hasAnything()
+                     ? F("Clear the ledger? Everything the tests recorded is forgotten, "
+                         "with the results beside the menu rows and a swap being judged.")
+                     : F("Clear the ledger? Nothing is recorded."));
   println();
-  setInk(*this, Ink::PROMPT);
-  printWrapped(*this, F("RIGHT: clear it. MENU: keep it."));
+  printWrappedIn(*this, Ink::PROMPT, F("RIGHT: clear it. MENU: keep it."));
   Globals.logger.infoF(F("Ledger: clear asked"));
 }
 
@@ -506,8 +496,7 @@ void DiagnosisConsole::_executeOnce() {
   }
   if (_mode == Mode::LINK) {
     if (!BoardMapView::drawLink(_board)) {
-      setInk(*this, Ink::WARN);
-      printWrapped(*this, F("No link for this board."));
+      printWrappedIn(*this, Ink::WARN, F("No link for this board."));
     }
     return;
   }
@@ -530,7 +519,7 @@ void DiagnosisConsole::_executeOnce() {
   // After a swap nothing is recorded either, and the ledger says what to
   // run again.
   if (!Ledger::hasAnything()) {
-    setInk(*this, Ink::TEXT);
+    setTextInk(*this);
     // An interface alone has no main board for HW Detection to probe: its
     // own check is the second test that says most there.
     printWrapped(*this, Globals.getTarget() == Target::Kind::EI_ALONE
@@ -579,7 +568,7 @@ void DiagnosisConsole::_executeOnce() {
   }
 
   println();
-  setInk(*this, Ink::TEXT);
+  setTextInk(*this);
   // The lower-case chip is not in the tables, which are made for a stock
   // board: its bit is not handed to them (ProbeEvidence::keepForBoard).
   if (page.hasTable && Globals.getHasLowerCaseMod() &&

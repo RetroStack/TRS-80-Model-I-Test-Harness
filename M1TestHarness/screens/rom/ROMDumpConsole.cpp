@@ -36,9 +36,9 @@ void ROMDumpConsole::_showFooter(const __FlashStringHelper* hint) {
 void ROMDumpConsole::_executeOnce() {
   cls();
   setProgressValue(0);
-  setInk(*this, Ink::TEXT);
-  printWrapped(*this, F("Sends the four ROM areas to the serial port as text, at 115200 baud: "
-                        "13 KB, about five seconds."));
+  printWrappedIn(*this, Ink::TEXT,
+                 F("Sends the four ROM areas to the serial port as text, at 115200 baud: "
+                   "13 KB, about five seconds."));
   println();
 
   BusScope bus;
@@ -62,7 +62,7 @@ void ROMDumpConsole::_executeOnce() {
     const uint16_t start = Globals.rom.getROMStartAddress(socket);
     const uint32_t end = (uint32_t)start + Globals.rom.getROMLength(socket);
 
-    setInk(*this, Ink::TEXT);
+    setTextInk(*this);
     printRomSocket(*this, socket, start, (uint16_t)(end - 1));
     print(F("..."));
 
@@ -75,8 +75,7 @@ void ROMDumpConsole::_executeOnce() {
 
     if (dump.stopped) {
       stopped = true;
-      setInk(*this, Ink::WARN);
-      println(F(" stopped"));
+      printLineIn(*this, Ink::WARN, F(" stopped"));
       Globals.logger.warnF(F("ROM: DUMP ABORTED rom=%c bytes=%lu"), letter,
                            (unsigned long)dump.bytes);
     } else {
@@ -95,7 +94,7 @@ void ROMDumpConsole::_executeOnce() {
   setProgressValue(100);
 
   println();
-  setInk(*this, Ink::TEXT);
+  setTextInk(*this);
   print(F("Sent "));
   print(sent);
   println(F(" bytes."));

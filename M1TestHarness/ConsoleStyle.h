@@ -73,6 +73,11 @@ inline void setInk(ConsoleScreen& console, uint16_t ink) {
   console.setTextColor(Ink::legible(ink));
 }
 
+// setInk(console, Ink::TEXT): the call made most, in one place.
+__attribute__((noinline)) inline void setTextInk(ConsoleScreen& console) {
+  setInk(console, Ink::TEXT);
+}
+
 // Switches the console to PAGING_AUTO_CLEAR. The only way to do it: set
 // bare, after a page filled exactly, the next print never returns
 // (Paging.h; check.sh rule 18).

@@ -85,7 +85,7 @@ void ShieldTestConsole::_show() {
   char names[ShieldButtons::NAMES_SIZE];
 
   // A panel with six lines has room for the readings only.
-  setInk(*this, Ink::TEXT);
+  setTextInk(*this);
   if (!isSmallDisplay()) {
     printWrapped(*this, F("Press every button. Each is shown while it is down."));
     println();
@@ -96,15 +96,14 @@ void ShieldTestConsole::_show() {
   setInk(*this, Ink::VALUE);
   println(names);
 
-  setInk(*this, Ink::TEXT);
+  setTextInk(*this);
   print(F("Seen: "));
   print(ShieldButtons::count(_buttons.seen));
   print(F(" of "));
   println(ShieldButtons::COUNT);
 
   if (ShieldButtons::allSeen(_buttons)) {
-    setInk(*this, Ink::PASS);
-    println(F("All six buttons seen."));
+    printLineIn(*this, Ink::PASS, F("All six buttons seen."));
   } else {
     setInk(*this, Ink::WARN);
     print(F("Not yet: "));
@@ -112,7 +111,7 @@ void ShieldTestConsole::_show() {
     println(names);
   }
 
-  setInk(*this, Ink::TEXT);
+  setTextInk(*this);
   if (HARNESS_ENABLE_JOYSTICK != 0) {
     print(F("Joystick: "));
     print((const __FlashStringHelper*)
@@ -124,9 +123,8 @@ void ShieldTestConsole::_show() {
     printWrapped(*this, F("LED: red, green, blue, yellow, magenta, cyan, white - a second each."));
   }
 
-  setInk(*this, Ink::PROMPT);
-  println(F("MENU twice: back."));
-  setInk(*this, Ink::TEXT);
+  printLineIn(*this, Ink::PROMPT, F("MENU twice: back."));
+  setTextInk(*this);
 }
 
 Screen* ShieldTestConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {

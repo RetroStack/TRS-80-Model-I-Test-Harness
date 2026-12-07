@@ -44,7 +44,7 @@ void EiRamTestSuiteConsole::_executeOnce() {
     printHex(*this, EiChecks::bankStart(bank), 4);
     setInk(*this, answers[bank] ? Ink::VALUE : Ink::WARN);
     println(answers[bank] ? F(": memory answers") : F(": nothing answers"));
-    setInk(*this, Ink::TEXT);
+    setTextInk(*this);
   }
   // A bank that does not answer is shown as a warning, and logged as one.
   const __FlashStringHelper* format = F("EI RAM: memory answers at 8000=%u C000=%u");
@@ -56,10 +56,10 @@ void EiRamTestSuiteConsole::_executeOnce() {
   _firstBank = (uint8_t)(both || answers[0] ? 0 : 1);
   _bankCount = (uint8_t)(both ? EiChecks::BANKS : 1);
   if (!answers[0] && !answers[1]) {
-    setInk(*this, Ink::WARN);
-    printWrapped(*this, F("No memory answers. RIGHT tests both banks all the same: without "
-                          "memory every pass fails."));
-    setInk(*this, Ink::TEXT);
+    printWrappedIn(*this, Ink::WARN,
+                   F("No memory answers. RIGHT tests both banks all the same: without "
+                     "memory every pass fails."));
+    setTextInk(*this);
   }
 
   // What is about to be tested.

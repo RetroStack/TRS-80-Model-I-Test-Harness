@@ -65,7 +65,7 @@ void ROMDetectionConsole::_executeOnce() {
   for (uint8_t socket = 0; socket < MemoryMap::ROM_SOCKETS; socket++) {
     setProgressValue((uint8_t)(10 + 20 * socket));
     const uint16_t start = Globals.rom.getROMStartAddress(socket);
-    setInk(*this, Ink::TEXT);
+    setTextInk(*this);
     printRomSocket(*this, socket, start, (uint16_t)(start + Globals.rom.getROMLength(socket) - 1));
     print(F(": "));
     checksums[socket] = Globals.rom.getChecksum(socket);
@@ -94,7 +94,7 @@ void ROMDetectionConsole::_executeOnce() {
   // ROMs. Or the ROMs are there and not in the table, which says nothing
   // about them being faulty: a version the table lacks reads the same way as
   // a set with one bad chip.
-  setInk(*this, Ink::TEXT);
+  setTextInk(*this);
   print(F("ROM Type: "));
   TestOutcome outcome;
   if (romType != nullptr) {
@@ -104,17 +104,14 @@ void ROMDetectionConsole::_executeOnce() {
   } else if (Detection::romChecksumsOfOneValue(checksums[0], checksums[1], checksums[2],
                                                checksums[3])) {
     outcome = TestOutcome::FAIL;
-    setInk(*this, Ink::FAIL);
-    println(F("no ROM answers"));
-    setInk(*this, Ink::TEXT);
-    printWrapped(*this, F("Every address reads the same value."));
+    printLineIn(*this, Ink::FAIL, F("no ROM answers"));
+    printWrappedIn(*this, Ink::TEXT, F("Every address reads the same value."));
     printWrapped(*this, Text::isModelIOn());
     printWrapped(*this, F("Then run this again."));
   } else {
     outcome = TestOutcome::INCONCLUSIVE;
-    setInk(*this, Ink::WARN);
-    println(F("not recognised"));
-    setInk(*this, Ink::TEXT);
+    printLineIn(*this, Ink::WARN, F("not recognised"));
+    setTextInk(*this);
     if (!busTrusted) {
       // It is known that this takeover went wrong, or the one before it.
       printWrapped(*this, busUnreliableText());
@@ -137,14 +134,12 @@ void ROMDetectionConsole::_executeOnce() {
     SwapCheck::noteRomAreasLost(Globals.getSwap(), findings);
     if (!Globals.recordEvidence(findings, romDetectionWho(), TestArea::ROM)) {
       println();
-      setInk(*this, Ink::WARN);
-      printWrapped(*this, Text::notKeptForDiagnosis());
+      printWrappedIn(*this, Ink::WARN, Text::notKeptForDiagnosis());
     }
   }
 
   println();
-  setInk(*this, Ink::TEXT);
-  printWrapped(*this, F("SELECT: does the ROM ignore writes? (3 bytes, put back)"));
+  printWrappedIn(*this, Ink::TEXT, F("SELECT: does the ROM ignore writes? (3 bytes, put back)"));
   printWrapped(*this, Text::pressMenuForBack());
 
   // The checksums are what a report of an unrecognised set needs.
@@ -194,7 +189,7 @@ void ROMDetectionConsole::_checkWrites() {
   }
   bus.release();
   println();
-  setInk(*this, Ink::TEXT);
+  setTextInk(*this);
   print(F("Writes to the ROM: "));
   setInk(*this, changed == 0 ? Ink::VALUE : Ink::WARN);
   println(changed == 0 ? F("ignored") : F("kept, memory answers"));

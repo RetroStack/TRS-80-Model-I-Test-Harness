@@ -36,13 +36,11 @@ void WelcomeConsole::_executeOnce() {
   const __FlashStringHelper* harness = F("Test Harness ");
   const __FlashStringHelper* overwrites = F("Tests overwrite the Model I's memory.");
   if (isSmallDisplay()) {
-    setInk(*this, Ink::TEXT);
+    setTextInk(*this);
     print(harness);
     println(reinterpret_cast<const __FlashStringHelper*>(GlobalsClass::VERSION));
-    setInk(*this, Ink::WARN);
-    printWrapped(*this, overwrites);
-    setInk(*this, Ink::PROMPT);
-    printWrapped(*this, F("Target, then bus check, in 5 s. MENU: main menu."));
+    printWrappedIn(*this, Ink::WARN, overwrites);
+    printWrappedIn(*this, Ink::PROMPT, F("Target, then bus check, in 5 s. MENU: main menu."));
     _autoForward.arm(millis(), BOOT_AUTO_FORWARD_MS);
     return;
   }
@@ -52,31 +50,29 @@ void WelcomeConsole::_executeOnce() {
   println(F("TRS-80 Model I"));
 
   setTextSize(1);
-  setInk(*this, Ink::TEXT);
+  setTextInk(*this);
   print(harness);
   println(reinterpret_cast<const __FlashStringHelper*>(GlobalsClass::VERSION));
   println();
   printWrapped(*this, F("Tests the Model I through its edge connector, one feature at a time."));
   println();
 
-  setInk(*this, Ink::WARN);
-  printWrapped(*this, overwrites);
+  printWrappedIn(*this, Ink::WARN, overwrites);
   printWrapped(*this, powerCycleNotice());
   println();
 
   // What happens next, and that it needs the operator: the RESET step of
   // the bus check is easy to miss when it comes as a surprise.
-  setInk(*this, Ink::TEXT);
-  printWrapped(*this, F("Next: Target says what is on the cable, then the bus check asks you to "
-                        "press RESET on the Model I."));
+  printWrappedIn(*this, Ink::TEXT,
+                 F("Next: Target says what is on the cable, then the bus check asks you to "
+                   "press RESET on the Model I."));
   println();
 
-  setInk(*this, Ink::PROMPT);
-  printWrapped(*this, F("They start in 5 seconds, or on a button."));
+  printWrappedIn(*this, Ink::PROMPT, F("They start in 5 seconds, or on a button."));
   printWrapped(*this, F("MENU: main menu, without them."));
   println();
 
-  setInk(*this, Ink::TEXT);
+  setTextInk(*this);
   println(Text::repositoryHost());
   println(Text::repositoryName());
 

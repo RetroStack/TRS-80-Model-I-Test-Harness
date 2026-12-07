@@ -27,7 +27,7 @@ namespace {
 
 void targetPrintSign(ConsoleScreen& console, const __FlashStringHelper* what, bool seen,
                      const __FlashStringHelper* yes, const __FlashStringHelper* no) {
-  setInk(console, Ink::TEXT);
+  setTextInk(console);
   console.print(what);
   setInk(console, seen ? Ink::VALUE : Ink::TEXT);
   console.println(seen ? yes : no);
@@ -71,8 +71,7 @@ void TargetConsole::_executeOnce() {
 
 void TargetConsole::_ask() {
   cls();
-  setInk(*this, Ink::STEP);
-  println(F("What is on the cable?"));
+  printLineIn(*this, Ink::STEP, F("What is on the cable?"));
   StatusLed::working();
   Globals.logger.infoF(F("Target: START from=%S"), _launchedFromMenu ? F("menu") : F("boot"));
 
@@ -110,18 +109,18 @@ void TargetConsole::_ask() {
   if (Target::isPassThrough(signs)) {
     // Nothing is asked: asking is taking the bus. A Model I whose RAS*
     // does not reach the cable looks the same.
-    setInk(*this, Ink::FAIL);
-    printWrapped(*this, F("RD* moves and RAS* never does: the outward connector of an Expansion "
-                          "Interface, whose buffers drive these lines and the harness must not; "
-                          "or a Model I whose RAS* does not reach the cable (pin 1 of its edge "
-                          "connector). Move the cable to the Model I or to the interface's own "
-                          "bus connector, or clean the edge connector."));
+    printWrappedIn(*this, Ink::FAIL,
+                   F("RD* moves and RAS* never does: the outward connector of an Expansion "
+                     "Interface, whose buffers drive these lines and the harness must not; "
+                     "or a Model I whose RAS* does not reach the cable (pin 1 of its edge "
+                     "connector). Move the cable to the Model I or to the interface's own "
+                     "bus connector, or clean the edge connector."));
   } else if (Globals.getTarget() == Target::Kind::PASS_THROUGH && !signs.rasMoves) {
     // Set to the outward connector, and nothing says that the cable has
     // moved: nothing is asked, as nothing takes the bus there.
-    setInk(*this, Ink::WARN);
-    printWrapped(*this, F("Not asked: Target is EI outward and RAS* is still. If the cable has "
-                          "moved, choose with UP and DOWN."));
+    printWrappedIn(*this, Ink::WARN,
+                   F("Not asked: Target is EI outward and RAS* is still. If the cable has "
+                     "moved, choose with UP and DOWN."));
     Globals.logger.infoF(F("Target: not asked, the target is EI outward and RAS* is still"));
   } else {
     BusScope bus;
@@ -146,8 +145,7 @@ void TargetConsole::_ask() {
       }
     } else {
       printBusRefused(*this);
-      setInk(*this, Ink::PROMPT);
-      printWrapped(*this, F("Nothing asked: say what is there."));
+      printWrappedIn(*this, Ink::PROMPT, F("Nothing asked: say what is there."));
     }
   }
 
@@ -161,7 +159,7 @@ void TargetConsole::_ask() {
   Globals.logger.infoF(F("Target: RESULT proposed=%S"), Globals.getTargetString(_choice));
   println();
   if (_launchedFromMenu) {
-    setInk(*this, Ink::TEXT);
+    setTextInk(*this);
     print(F("SET: "));
     println(Globals.getTargetString());
   }
@@ -182,7 +180,7 @@ void TargetConsole::_ask() {
 // What the buttons do. Opened from the main menu MENU leaves the setting as
 // it is; another target than the one set forgets what the tests recorded.
 void TargetConsole::_printPrompt() {
-  setInk(*this, Ink::TEXT);
+  setTextInk(*this);
   if (!_launchedFromMenu) {
     printWrapped(*this, F("UP, DOWN: something else. Any other button: this is it."));
     return;
@@ -190,8 +188,8 @@ void TargetConsole::_printPrompt() {
   printWrapped(*this, F("UP, DOWN: something else. MENU: leave it as it is. Any other button: "
                         "this is it."));
   if (Ledger::hasAnything()) {
-    setInk(*this, Ink::WARN);
-    printWrapped(*this, F("Another target than the one set forgets the parts ledger."));
+    printWrappedIn(*this, Ink::WARN,
+                   F("Another target than the one set forgets the parts ledger."));
   }
 }
 

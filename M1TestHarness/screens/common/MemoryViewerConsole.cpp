@@ -93,7 +93,7 @@ void MemoryViewerConsole::_dump() {
 
   // In place of the page, while it runs.
   cls();
-  setInk(*this, Ink::TEXT);
+  setTextInk(*this);
   print(_regionName());
   print(' ');
   printRange(*this, start, (uint16_t)(end - 1));
@@ -162,10 +162,8 @@ void MemoryViewerConsole::_showPage() {
 
   if (end <= start) {
     // Only DRAM can be empty: its size has not been set or detected yet.
-    setInk(*this, Ink::WARN);
-    printWrapped(*this, Text::dramSizeNotSet());
-    setInk(*this, Ink::TEXT);
-    printWrapped(*this, Text::pressMenuForBack());
+    printWrappedIn(*this, Ink::WARN, Text::dramSizeNotSet());
+    printWrappedIn(*this, Ink::TEXT, Text::pressMenuForBack());
     return;
   }
 
@@ -179,7 +177,7 @@ void MemoryViewerConsole::_showPage() {
                 "every part of a line fits the one buffer");
 
   // Where this page is, and how far the region goes.
-  setInk(*this, Ink::TEXT);
+  setTextInk(*this);
   if (!layout.compactPosition) {
     print(_regionName());
     print(' ');
@@ -223,7 +221,7 @@ void MemoryViewerConsole::_showPage() {
     print(text);
 
     if (layout.showText) {
-      setInk(*this, Ink::TEXT);
+      setTextInk(*this);
       MemoryViewer::formatAscii(lineAddress, bytesPerLine, start, end, bytes, text);
       print(text);
     }

@@ -42,8 +42,7 @@ void VRAMTestSuiteConsole::_executeOnce() {
   }
   println();
 
-  setInk(*this, Ink::WARN);
-  printWrapped(*this, F("The Model I's screen flickers while the test runs."));
+  printWrappedIn(*this, Ink::WARN, F("The Model I's screen flickers while the test runs."));
   println();
 
   _printStartPrompt();

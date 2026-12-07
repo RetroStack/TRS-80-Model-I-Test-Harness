@@ -44,11 +44,9 @@ void DRAMTestSuiteConsole::_executeOnce() {
 
   // Validate DRAM size
   if (dramSizeKB == 0) {
-    setInk(*this, Ink::FAIL);
-    printWrapped(*this, Text::dramSizeNotSet());
+    printWrappedIn(*this, Ink::FAIL, Text::dramSizeNotSet());
     Globals.logger.errF(F("DRAM: RESULT SKIPPED DRAM size is not set"));
-    setInk(*this, Ink::TEXT);
-    printWrapped(*this, Text::pressMenuForBack());
+    printWrappedIn(*this, Ink::TEXT, Text::pressMenuForBack());
     _cannotStart();
     return;
   }
@@ -92,7 +90,7 @@ void DRAMTestSuiteConsole::_executeOnce() {
     }
     printWrappedRam(*this, warning);
     println();
-    setInk(*this, Ink::TEXT);
+    setTextInk(*this);
     Globals.logger.warnF(F("DRAM: testing %uKB, detected %uKB"), dramSizeKB, detectedKB);
   }
 

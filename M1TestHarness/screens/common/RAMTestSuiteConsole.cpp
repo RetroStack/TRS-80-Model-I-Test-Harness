@@ -171,7 +171,7 @@ void RAMTestSuiteConsole::_cannotStart() {
 
 void RAMTestSuiteConsole::_beginIntro() {
   cls();
-  setInk(*this, Ink::TEXT);
+  setTextInk(*this);
 }
 
 bool RAMTestSuiteConsole::_runsWholeSuite() const {
@@ -197,9 +197,9 @@ void RAMTestSuiteConsole::_printPasses() {
 }
 
 void RAMTestSuiteConsole::_printStartPrompt() {
-  setInk(*this, Ink::WARN);
-  printWrapped(*this, _area == TestArea::VRAM ? F("This test overwrites the video RAM.")
-                                              : F("This test overwrites the tested RAM."));
+  printWrappedIn(*this, Ink::WARN,
+                 _area == TestArea::VRAM ? F("This test overwrites the video RAM.")
+                                         : F("This test overwrites the tested RAM."));
   printWrapped(*this, powerCycleNotice());
   println();
 
@@ -209,7 +209,7 @@ void RAMTestSuiteConsole::_printStartPrompt() {
   if (_runsWholeSuite()) {
     printWrapped(*this, F("SELECT: run it again and again until MENU is held (soak)."));
   }
-  setInk(*this, Ink::TEXT);
+  setTextInk(*this);
   _phase = Phase::GATE;  // asked for: RIGHT starts it from here on
 }
 
@@ -341,7 +341,7 @@ __attribute__((noinline)) RamTests::Result RAMTestSuiteConsole::_runPass(uint8_t
   setInk(*this, Ink::STEP);
   print(label);
   print(' ');
-  setInk(*this, Ink::TEXT);
+  setTextInk(*this);
   _passLabel(RamTests::passAt(index), false, label);
 
   Io io(*this);
@@ -358,7 +358,7 @@ __attribute__((noinline)) RamTests::Result RAMTestSuiteConsole::_runPass(uint8_t
       print(')');
     }
     println();
-    setInk(*this, Ink::TEXT);
+    setTextInk(*this);
     Globals.logger.warnF(F("%S: %s stopped errors=%lu"), _tag, label,
                          (unsigned long)result.totalErrors);
     return result;
@@ -375,7 +375,7 @@ __attribute__((noinline)) RamTests::Result RAMTestSuiteConsole::_runPass(uint8_t
     print(')');
   }
   println();
-  setInk(*this, Ink::TEXT);
+  setTextInk(*this);
 
   // One line per pass, as it ends: a run takes minutes, and whoever watches
   // the log sees where it is. The suites hold the bus with DRAM refresh
@@ -410,14 +410,12 @@ void RAMTestSuiteConsole::runSpecializedTest(uint16_t start, uint32_t requestedL
     } else if (check == MemoryMap::RangeCheck::TOUCHES_KEYBOARD) {
       reason = F("Range touches 3800-3BFF");
     }
-    setInk(*this, Ink::FAIL);
-    println(F("ERROR: test range refused"));
+    printLineIn(*this, Ink::FAIL, F("ERROR: test range refused"));
     println(reason);
     Globals.logger.errF(F("%S: RESULT SKIPPED start=%04X length=%lu: %S"), _tag, start,
                         (unsigned long)requestedLength, reason);
     StatusLed::off();
-    setInk(*this, Ink::TEXT);
-    printWrapped(*this, Text::pressMenuForBack());
+    printWrappedIn(*this, Ink::TEXT, Text::pressMenuForBack());
     return;
   }
   const uint16_t length = (uint16_t)requestedLength;  // fits once the check has passed
@@ -435,7 +433,7 @@ void RAMTestSuiteConsole::runSpecializedTest(uint16_t start, uint32_t requestedL
     return;
   }
   StatusLed::working();
-  setInk(*this, Ink::TEXT);
+  setTextInk(*this);
 
   // Before a wrong byte is counted against a chip: does this takeover read
   // the ROM as the earlier ones did? Asked again when the passes are done.
@@ -669,7 +667,7 @@ void RAMTestSuiteConsole::_printBanks(bool& everyBitWrong) {
     }
     bool allWrong = true;
     for (uint8_t b = 0; b < 8; b++) {
-      setInk(*this, Ink::TEXT);
+      setTextInk(*this);
       print(F("Bit "));
       print(b);
       print(F(" ("));
@@ -677,8 +675,7 @@ void RAMTestSuiteConsole::_printBanks(bool& everyBitWrong) {
       print(F("): "));
       if ((_testedBits & (1 << b)) == 0) {
         // Not memory in this range, so not compared and not counted.
-        setInk(*this, Ink::WARN);
-        println(F("n/a (not tested)"));
+        printLineIn(*this, Ink::WARN, F("n/a (not tested)"));
         continue;
       }
       const uint32_t errors = _bankTotals.bitErrors[bank][b];
@@ -690,7 +687,7 @@ void RAMTestSuiteConsole::_printBanks(bool& everyBitWrong) {
     }
     everyBitWrong = everyBitWrong || allWrong;
   }
-  setInk(*this, Ink::TEXT);
+  setTextInk(*this);
 }
 
 void RAMTestSuiteConsole::_printSummary(bool clear) {
@@ -726,14 +723,13 @@ void RAMTestSuiteConsole::_printSummary(bool clear) {
     print(F("Wrong reads: "));
     setInk(*this, inkOf(run.outcome));
     println(run.totalErrors);
-    setInk(*this, Ink::TEXT);
+    setTextInk(*this);
 
     if (!run.busTrusted) {
       // In place of the advice on chips: the counts above are what was read,
       // not what the chips are.
-      setInk(*this, Ink::WARN);
-      printWrapped(*this, busUnreliableText());
-      setInk(*this, Ink::TEXT);
+      printWrappedIn(*this, Ink::WARN, busUnreliableText());
+      setTextInk(*this);
     }
     if (run.outcome == TestOutcome::FAIL && run.failed == 0) {
       // The algorithm found nothing; the bits counted above keep no two values.
@@ -782,13 +778,11 @@ void RAMTestSuiteConsole::_printSummary(bool clear) {
       printIcNameNote();
     }
     if (!run.kept) {
-      setInk(*this, Ink::WARN);
-      printWrapped(*this, Text::notKeptForDiagnosis());
+      printWrappedIn(*this, Ink::WARN, Text::notKeptForDiagnosis());
     }
   }
-  setInk(*this, Ink::WARN);
-  printWrapped(*this, powerCycleNotice());
-  setInk(*this, Ink::TEXT);
+  printWrappedIn(*this, Ink::WARN, powerCycleNotice());
+  setTextInk(*this);
   // The smallest panels have no footer to say so.
   printWrapped(*this, F("RIGHT: this summary again. MENU: back."));
 }
