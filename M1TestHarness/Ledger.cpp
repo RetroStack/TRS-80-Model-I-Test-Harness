@@ -35,7 +35,7 @@ void read(Reader& reader) {
              Globals.getAreasRecorded(), hasResult, (uint8_t)Globals.getTarget());
 }
 
-void logThenRead(Reader& page) {
+__attribute__((noinline)) void logThenRead(Reader& page) {
   const Diagnosis::Evidence& evidence = Globals.getEvidence();
   logBegin();
   LineWriter log = logWriter();
@@ -102,8 +102,8 @@ uint8_t mapBoards() {
   return boards;
 }
 
-bool visitBoard(uint8_t board, void (*visit)(const char* ref, uint8_t state, void* context),
-                void* context) {
+__attribute__((noinline)) bool visitBoard(
+    uint8_t board, void (*visit)(const char* ref, uint8_t state, void* context), void* context) {
   FaultDictionary::Dictionary dictionary;
   if (!tableFor(Globals.getTarget(), Globals.getBoardRevision(), dictionary) ||
       !hasBoard(dictionary, board)) {
@@ -121,7 +121,7 @@ bool visitBoard(uint8_t board, void (*visit)(const char* ref, uint8_t state, voi
   return true;
 }
 
-bool mapLinkOf(uint8_t board, char* out, uint16_t size) {
+__attribute__((noinline)) bool mapLinkOf(uint8_t board, char* out, uint16_t size) {
   FaultDictionary::Dictionary dictionary;
   if (!tableFor(Globals.getTarget(), Globals.getBoardRevision(), dictionary) ||
       !hasBoard(dictionary, board)) {

@@ -141,7 +141,7 @@ uint8_t boardAt(uint8_t n) {
   return FaultDictionary::MAIN_BOARD;
 }
 
-void drawMap(uint8_t n) {
+__attribute__((noinline)) void drawMap(uint8_t n) {
   Adafruit_GFX& gfx = M1Shield.getGFX();
   const uint8_t board = boardAt(n);
   gfx.fillScreen(colour(BoardMap::BACKGROUND));

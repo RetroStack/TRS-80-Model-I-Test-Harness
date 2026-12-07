@@ -108,7 +108,7 @@ inline uint8_t multiply(uint8_t a, uint8_t b) {
 
 // The generator polynomial of degree n, its leading 1 left out: the product
 // of (x - 2^i) for i below n, highest power first.
-inline void divisor(uint8_t n, uint8_t* out) {
+__attribute__((noinline)) inline void divisor(uint8_t n, uint8_t* out) {
   memset(out, 0, n);
   out[n - 1] = 1;
   uint8_t root = 1;
@@ -125,8 +125,8 @@ inline void divisor(uint8_t n, uint8_t* out) {
 
 // The error correction codewords of one block: the remainder of the data
 // times x^n, divided by the generator.
-inline void remainder(const uint8_t* data, uint8_t length, const uint8_t* generator, uint8_t n,
-                      uint8_t* out) {
+__attribute__((noinline)) inline void remainder(const uint8_t* data, uint8_t length,
+                                                const uint8_t* generator, uint8_t n, uint8_t* out) {
   memset(out, 0, n);
   for (uint8_t i = 0; i < length; i++) {
     const uint8_t factor = (uint8_t)(data[i] ^ out[0]);
@@ -288,7 +288,7 @@ inline uint8_t interleaved(const uint8_t* codewords, uint8_t version, uint16_t k
 
 // The codewords into the modules that are not patterns: two columns at a
 // time from the right, up and down in turn, skipping the timing column.
-inline void placeData(Matrix& m, const uint8_t* codewords) {
+__attribute__((noinline)) inline void placeData(Matrix& m, const uint8_t* codewords) {
   const uint8_t size = m.size;
   const uint16_t bitCount = (uint16_t)pgm_read_byte(&TOTAL_CODEWORDS[m.version - 1]) * 8;
   uint16_t i = 0;

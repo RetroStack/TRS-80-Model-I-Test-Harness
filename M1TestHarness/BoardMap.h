@@ -115,8 +115,8 @@ inline uint16_t scaleFor(uint16_t areaWidth, uint16_t areaHeight, uint16_t board
   return (uint16_t)(across < down ? across : down);
 }
 
-inline Fit fit(int16_t areaLeft, int16_t areaTop, uint16_t areaWidth, uint16_t areaHeight,
-               const Layout& layout) {
+__attribute__((noinline)) inline Fit fit(int16_t areaLeft, int16_t areaTop, uint16_t areaWidth,
+                                         uint16_t areaHeight, const Layout& layout) {
   Fit result;
   const uint16_t flat = scaleFor(areaWidth, areaHeight, layout.width, layout.height);
   const uint16_t turned = scaleFor(areaWidth, areaHeight, layout.height, layout.width);
