@@ -76,8 +76,8 @@ bool busCanaryAgrees(const __FlashStringHelper* who, bool again) {
   return BusCanary::trustworthy(verdict);
 }
 
-const __FlashStringHelper* busUnreliableText() {
-  return F(
+PackedText busUnreliableText() {
+  return TX(
       "The ROM read differently than before: the bus is not reliable right now. Run this "
       "again; if it repeats, run Bus Check.");
 }

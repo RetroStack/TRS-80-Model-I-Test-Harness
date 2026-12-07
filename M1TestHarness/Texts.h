@@ -25,25 +25,25 @@ const __FlashStringHelper* productName();
 
 // Where the project lives, in the two parts a console prints on two lines:
 // "github.com/RetroStack/" and "TRS-80-Model-I-Test-Harness".
-const __FlashStringHelper* repositoryHost();
-const __FlashStringHelper* repositoryName();
+PackedText repositoryHost();
+PackedText repositoryName();
 
 // "Press any button for the main menu."
-const __FlashStringHelper* pressForMainMenu();
+PackedText pressForMainMenu();
 
 // "Press MENU to go back." For a screen whose footer says M:Back: a panel
 // 128 pixels high or lower shows no footer.
-const __FlashStringHelper* pressMenuForBack();
+PackedText pressMenuForBack();
 // What a test shows when GlobalsClass::keepsEvidenceOf() keeps nothing.
-const __FlashStringHelper* notKeptForDiagnosis();
+PackedText notKeptForDiagnosis();
 // "Diagnosis in the main menu names the parts." Under a failure that the
 // ledger has kept.
-const __FlashStringHelper* diagnosisNamesParts();
+PackedText diagnosisNamesParts();
 // "Is the Model I on, and the connector seated?" The cheapest cause, named
 // first (conventions 2.5), as a sentence of its own after what was measured.
-const __FlashStringHelper* isModelIOn();
+PackedText isModelIOn();
 // "DRAM size is not set. Set DRAM > DRAM Size, or run HW Detection."
-const __FlashStringHelper* dramSizeNotSet();
+PackedText dramSizeNotSet();
 
 // PASS, FAIL or INCONCLUSIVE.
 const __FlashStringHelper* outcomeWord(TestOutcome outcome);

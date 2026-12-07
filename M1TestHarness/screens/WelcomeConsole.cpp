@@ -73,8 +73,8 @@ void WelcomeConsole::_executeOnce() {
   println();
 
   setTextInk(*this);
-  println(Text::repositoryHost());
-  println(Text::repositoryName());
+  printLine(*this, Text::repositoryHost());
+  printLine(*this, Text::repositoryName());
 
   _autoForward.arm(millis(), BOOT_AUTO_FORWARD_MS);
 }

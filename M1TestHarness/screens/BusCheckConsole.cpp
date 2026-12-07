@@ -34,8 +34,8 @@ const __FlashStringHelper* busCheckWho() {
 }
 
 // The RESET button let go, after a press and in the check that waits for one.
-const __FlashStringHelper* busCheckResetReleased() {
-  return F("RESET released.");
+PackedText busCheckResetReleased() {
+  return TX("RESET released.");
 }
 
 }  // namespace
@@ -640,8 +640,8 @@ void BusCheckConsole::_logBusResults(const Results& results) {
 }
 
 // One step of the run on screen: its label, then " done" when it returns.
-void BusCheckConsole::_beginStep(const __FlashStringHelper* label, uint8_t progress) {
-  print(label);
+void BusCheckConsole::_beginStep(PackedText label, uint8_t progress) {
+  printText(*this, label);
   setProgressValue(progress);
 }
 
@@ -650,19 +650,18 @@ void BusCheckConsole::_endStep(uint8_t progress) {
   setProgressValue(progress);
 }
 
-void BusCheckConsole::_printSectionTitle(const __FlashStringHelper* title) {
+void BusCheckConsole::_printSectionTitle(PackedText title) {
   setTextInk(*this);
-  println(title);
+  printLine(*this, title);
 }
 
 void BusCheckConsole::_printPass() {
   printLineIn(*this, Ink::PASS, TX("  PASS"));
 }
 
-void BusCheckConsole::_printFinding(uint16_t ink, const __FlashStringHelper* verdict,
-                                    const __FlashStringHelper* explanation) {
+void BusCheckConsole::_printFinding(uint16_t ink, PackedText verdict, PackedText explanation) {
   setInk(*this, ink);
-  println(verdict);
+  printLine(*this, verdict);
   printWrappedIn(*this, Ink::TEXT, explanation, 2);
 }
 
@@ -795,12 +794,12 @@ bool BusCheckConsole::_detectionFollows() const {
 // What INT* low means here. With an Expansion Interface it asks for its
 // clock's interrupt; Target saying there is none makes it a line held low,
 // which Diagnosis counts (_recordEvidence).
-const __FlashStringHelper* BusCheckConsole::_intLowText() const {
+PackedText BusCheckConsole::_intLowText() const {
   return Globals.getTarget() == Target::Kind::MODEL_I
-             ? F("INT* is LOW and Target says there is no Expansion Interface: held low, and "
-                 "Diagnosis counts it.")
-             : F("INT* is LOW: normal with an Expansion Interface attached. Without one, it is "
-                 "held low.");
+             ? TX("INT* is LOW and Target says there is no Expansion Interface: held low, and "
+                  "Diagnosis counts it.")
+             : TX("INT* is LOW: normal with an Expansion Interface attached. Without one, it is "
+                  "held low.");
 }
 
 // What the run found, line by line, for the diagnosis.
@@ -955,15 +954,15 @@ bool BusCheckConsole::_activateTest() {
 // The checks that need the bus. TEST* is asserted.
 void BusCheckConsole::_runBusChecks(Results& results) {
   setInk(*this, Ink::STEP);
-  _beginStep(F("Testing data bus..."), 10);
+  _beginStep(TX("Testing data bus..."), 10);
   results.data = BusChecks::verifyDataBus();
   _endStep(25);
 
-  _beginStep(F("Testing address bus..."), 30);
+  _beginStep(TX("Testing address bus..."), 30);
   results.address = BusChecks::verifyAddressBus();
   _endStep(45);
 
-  _beginStep(F("Testing control signals..."), 50);
+  _beginStep(TX("Testing control signals..."), 50);
   results.control = BusChecks::verifyControlBus(_plan);
   // A Rev A keeps driving RAS* and CAS* high and MUX low with TEST* held
   // (docs/constraints.md, section 19). On a board set to Rev A that is how
@@ -987,7 +986,7 @@ void BusCheckConsole::_runBusChecks(Results& results) {
     if (results.data.any() || results.address.any() || results.control.lines.any()) {
       results.crosstalkRun = Results::CrosstalkRun::SKIPPED;
     } else {
-      _beginStep(F("Testing crosstalk..."), 70);
+      _beginStep(TX("Testing crosstalk..."), 70);
       BusChecks::verifyCrosstalk(results.crosstalk);
       results.crosstalkRun = Results::CrosstalkRun::DONE;
       _endStep(85);
@@ -1084,7 +1083,7 @@ void BusCheckConsole::_printResults(const Results& results) {
   // The labels of the three buses' lists.
   const __FlashStringHelper* stuckHigh = F("  Stuck HIGH: ");
   const __FlashStringHelper* stuckLow = F("  Stuck LOW: ");
-  _printSectionTitle(F("Data Bus Results:"));
+  _printSectionTitle(TX("Data Bus Results:"));
   if (results.data.any()) {
     setInk(*this, Ink::FAIL);
     _printLineList(stuckHigh, results.data.stuckHigh, 8, LineList::dataLineName);
@@ -1093,7 +1092,7 @@ void BusCheckConsole::_printResults(const Results& results) {
     _printPass();
   }
 
-  _printSectionTitle(F("Address Bus Results:"));
+  _printSectionTitle(TX("Address Bus Results:"));
   if (results.address.any()) {
     setInk(*this, Ink::FAIL);
     _printLineList(stuckHigh, results.address.stuckHigh, 16, LineList::addressLineName);
@@ -1102,7 +1101,7 @@ void BusCheckConsole::_printResults(const Results& results) {
     _printPass();
   }
 
-  _printSectionTitle(F("Control Bus Results:"));
+  _printSectionTitle(TX("Control Bus Results:"));
   if (results.control.lines.any()) {
     setInk(*this, Ink::FAIL);
     _printLineList(stuckHigh, results.control.lines.stuckHigh, ControlLines::COUNT,
@@ -1123,9 +1122,9 @@ void BusCheckConsole::_printResults(const Results& results) {
       printWrappedIn(*this, Ink::TEXT, _intLowText(), 2);
     }
     if (results.control.intAckLow) {
-      _printFinding(Ink::WARN, F("  INCONCLUSIVE (INT_ACK* is LOW)"),
-                    F("INT_ACK* should read HIGH while the Z80 is off its bus. Check the line "
-                      "for a short to GND, then the gate that drives it (Z73 on US boards)."));
+      _printFinding(Ink::WARN, TX("  INCONCLUSIVE (INT_ACK* is LOW)"),
+                    TX("INT_ACK* should read HIGH while the Z80 is off its bus. Check the line "
+                       "for a short to GND, then the gate that drives it (Z73 on US boards)."));
     }
   } else {
     _printPass();
@@ -1144,7 +1143,7 @@ void BusCheckConsole::_printResults(const Results& results) {
   }
 
   if (results.crosstalkDone()) {
-    _printSectionTitle(F("Crosstalk Results:"));
+    _printSectionTitle(TX("Crosstalk Results:"));
     const Crosstalk::Result& crosstalk = results.crosstalk;
     if (crosstalk.count == 0) {
       _printPass();
@@ -1179,35 +1178,36 @@ void BusCheckConsole::_printResults(const Results& results) {
                    BusChecks::controlLineName);
   }
 
-  _printSectionTitle(F("TEST* Release:"));
+  _printSectionTitle(TX("TEST* Release:"));
   if (results.testRelease == TestOutcome::FAIL) {
-    _printFinding(Ink::FAIL, F("  FAIL (still LOW)"),
-                  F("TEST* reads LOW after the harness let go of it: the Z80 is still held off "
-                    "its bus. Check TEST* for a short to GND and for an expansion device that "
-                    "holds it."));
+    _printFinding(Ink::FAIL, TX("  FAIL (still LOW)"),
+                  TX("TEST* reads LOW after the harness let go of it: the Z80 is still held off "
+                     "its bus. Check TEST* for a short to GND and for an expansion device that "
+                     "holds it."));
   } else if (results.testRelease == TestOutcome::INCONCLUSIVE) {
-    _printFinding(Ink::WARN, F("  INCONCLUSIVE (floating)"),
-                  F("TEST* read both HIGH and LOW once it was let go: nothing pulls it up."));
+    _printFinding(Ink::WARN, TX("  INCONCLUSIVE (floating)"),
+                  TX("TEST* read both HIGH and LOW once it was let go: nothing pulls it up."));
     printWrapped(*this, Text::isModelIOn(), 2);
   } else {
     _printPass();
   }
 
-  _printSectionTitle(F("Reset Button Test:"));
+  _printSectionTitle(TX("Reset Button Test:"));
   if (!results.resetRun) {
     printLineIn(*this, Ink::TEXT, TX("  not run (no Model I)"));
   } else if (results.reset.outcome == TestOutcome::FAIL && results.reset.pressSeen) {
     // The press was seen, the release was not.
-    _printFinding(Ink::FAIL, F("  FAIL (not released)"),
-                  F("RESET held over 5 s, or SYS_RES* is stuck. Re-run and release promptly."));
+    _printFinding(Ink::FAIL, TX("  FAIL (not released)"),
+                  TX("RESET held over 5 s, or SYS_RES* is stuck. Re-run and release promptly."));
   } else if (results.reset.outcome == TestOutcome::FAIL) {
     // SYS_RES* was LOW before the prompt and stayed LOW.
-    _printFinding(Ink::FAIL, F("  FAIL (SYS_RES* LOW)"),
-                  F("SYS_RES* stayed LOW for 5 s from before the prompt: RESET is held, or its "
-                    "switch or line is stuck."));
+    _printFinding(Ink::FAIL, TX("  FAIL (SYS_RES* LOW)"),
+                  TX("SYS_RES* stayed LOW for 5 s from before the prompt: RESET is held, or its "
+                     "switch or line is stuck."));
   } else if (results.reset.outcome == TestOutcome::INCONCLUSIVE) {
     // Inconclusive: timeout, but not a hardware issue
-    _printFinding(Ink::WARN, F("  INCONCLUSIVE (timeout)"), F("RESET was not pressed within 5 s."));
+    _printFinding(Ink::WARN, TX("  INCONCLUSIVE (timeout)"),
+                  TX("RESET was not pressed within 5 s."));
   } else {
     // Test completed successfully
     _printPass();

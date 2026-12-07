@@ -54,10 +54,10 @@ namespace {
 
 // One check's line: what it is, PASS or FAIL. Not a verdict (printVerdict(),
 // Texts.h).
-void eiPrintCheck(ConsoleScreen& console, const __FlashStringHelper* what, bool passed) {
+void eiPrintCheck(ConsoleScreen& console, PackedText what, bool passed) {
   setTextInk(console);
   if (ConsoleFit::eiRowOnOneLine(consoleColumns())) {
-    console.print(what);
+    printText(console, what);
   } else {
     printWrapped(console, what);  // the label alone, the word under it
     console.print(F("  "));
@@ -184,7 +184,7 @@ void EiCheckConsole::_runWrites() {
   Globals.setLastOutcome(TestArea::EI_WRITES, outcome);
   StatusLed::show(outcome);
 
-  eiPrintCheck(*this, F("Controller idle, not ready  "), result.statusDriven);
+  eiPrintCheck(*this, TX("Controller idle, not ready  "), result.statusDriven);
   Globals.logger.infoF(F("EI Writes: controller statusDriven=%u refused=%u"),
                        result.statusDriven ? 1u : 0u, result.refused ? 1u : 0u);
   if (result.refused) {
@@ -192,11 +192,11 @@ void EiCheckConsole::_runWrites() {
                    TX("Its registers were not written: it says READY with no drive "
                       "selected, or it does not answer."));
   } else {
-    eiPrintCheck(*this, F("Registers, bits 0-3 (Z50)   "), (result.badBits & 0x0F) == 0);
-    eiPrintCheck(*this, F("Registers, bits 4-7 (Z51)   "), (result.badBits & 0xF0) == 0);
-    eiPrintCheck(*this, F("Three registers apart       "), result.apart);
-    eiPrintCheck(*this, F("Idle after Force Interrupt  "), result.busyClears);
-    eiPrintCheck(*this, F("Writes there select no drive"), result.writesApart);
+    eiPrintCheck(*this, TX("Registers, bits 0-3 (Z50)   "), (result.badBits & 0x0F) == 0);
+    eiPrintCheck(*this, TX("Registers, bits 4-7 (Z51)   "), (result.badBits & 0xF0) == 0);
+    eiPrintCheck(*this, TX("Three registers apart       "), result.apart);
+    eiPrintCheck(*this, TX("Idle after Force Interrupt  "), result.busyClears);
+    eiPrintCheck(*this, TX("Writes there select no drive"), result.writesApart);
     Globals.logger.infoF(F("EI Writes: registers badBits=%02X apart=%u idle=%u writesApart=%u"),
                          result.badBits, result.apart ? 1u : 0u, result.busyClears ? 1u : 0u,
                          result.writesApart ? 1u : 0u);
@@ -211,19 +211,19 @@ void EiCheckConsole::_runWrites() {
     setInk(*this, passed ? Ink::PASS : Ink::FAIL);
     println(Text::outcomeWord(outcomeOf(!passed)));
   }
-  eiPrintCheck(*this, F("37E4 leaves the drive       "), result.cassetteApart);
+  eiPrintCheck(*this, TX("37E4 leaves the drive       "), result.cassetteApart);
   Globals.logger.infoF(F("EI Writes: drives=%X cassetteApart=%u"), result.drives,
                        result.cassetteApart ? 1u : 0u);
   if (result.printerAsked && result.printerSeen) {
-    eiPrintCheck(*this, F("Printer port, through plug  "), result.printerBits == 0x0F);
+    eiPrintCheck(*this, TX("Printer port, through plug  "), result.printerBits == 0x0F);
   } else if (result.printerAsked) {
     printWrappedIn(*this, Ink::WARN, TX("Printer port: no loopback plug seen."));
   }
   Globals.logger.infoF(F("EI Writes: printer asked=%u seen=%u bits=%X"),
                        result.printerAsked ? 1u : 0u, result.printerSeen ? 1u : 0u,
                        result.printerBits);
-  eiPrintCheck(*this, F("Motor timer holds 1.5 s     "), result.motorHolds);
-  eiPrintCheck(*this, F("and lets go within 5 s      "), result.motorReleases);
+  eiPrintCheck(*this, TX("Motor timer holds 1.5 s     "), result.motorHolds);
+  eiPrintCheck(*this, TX("and lets go within 5 s      "), result.motorReleases);
   setTextInk(*this);
   printText(*this, TX("Motor timer: "));
   setInk(*this, Ink::VALUE);
@@ -315,16 +315,16 @@ void EiCheckConsole::_runCheck() {
 
   // The clock.
   const EiChecks::Rate rate = EiChecks::rateOf(clock.ticks);
-  eiPrintCheck(*this, F("Clock bit clears on a read  "), clock.clears);
-  eiPrintCheck(*this, F("and is set within 30 ms     "), clock.sets);
-  eiPrintCheck(*this, F("The same at 37F0            "), clock.mirror);
+  eiPrintCheck(*this, TX("Clock bit clears on a read  "), clock.clears);
+  eiPrintCheck(*this, TX("and is set within 30 ms     "), clock.sets);
+  eiPrintCheck(*this, TX("The same at 37F0            "), clock.mirror);
   if (clock.keptAsked) {
-    eiPrintCheck(*this, F("Kept by 37E4, 37E8, 37EC    "), clock.kept);
-    eiPrintCheck(*this, F("Kept by 37C0 to 17E0        "), clock.decoded);
-    eiPrintCheck(*this, F("Kept by 3FE0, 77E0, B7E0    "), clock.highLines);
+    eiPrintCheck(*this, TX("Kept by 37E4, 37E8, 37EC    "), clock.kept);
+    eiPrintCheck(*this, TX("Kept by 37C0 to 17E0        "), clock.decoded);
+    eiPrintCheck(*this, TX("Kept by 3FE0, 77E0, B7E0    "), clock.highLines);
   }
-  eiPrintCheck(*this, F("INT* low when it asks       "), clock.intFollows);
-  eiPrintCheck(*this, F("INT* let go by the read     "), clock.intReleased);
+  eiPrintCheck(*this, TX("INT* low when it asks       "), clock.intFollows);
+  eiPrintCheck(*this, TX("INT* let go by the read     "), clock.intReleased);
   setTextInk(*this);
   printText(*this, TX("Asks "));
   setInk(*this, Ink::VALUE);

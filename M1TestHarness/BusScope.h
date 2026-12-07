@@ -44,6 +44,7 @@
 #include <Model1LowLevel.h>
 
 #include "./ControlLines.h"
+#include "./PackedText.h"
 
 class ConsoleScreen;
 
@@ -90,7 +91,7 @@ bool busCanaryAgrees(const __FlashStringHelper* who, bool again = false);
 // it again.
 void forgetBusCanary();
 // What a screen shows with its result when the canary did not agree.
-const __FlashStringHelper* busUnreliableText();
+PackedText busUnreliableText();
 
 // Whether the TEST* pin goes LOW when the harness drives it LOW: a short to
 // +5 V, or a dead pin or trace, keeps it HIGH, and then the Z80 has not been

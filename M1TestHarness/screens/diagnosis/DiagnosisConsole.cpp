@@ -440,8 +440,8 @@ void DiagnosisConsole::_printSwap() {
   print(with);
   printLine(*this, TX(" is tested good."));
   println();
-  printWrapped(*this, onInterface ? F("1. Switch the Expansion Interface off, and the Model I.")
-                                  : F("1. Switch the Model I off."));
+  printWrapped(*this, onInterface ? TX("1. Switch the Expansion Interface off, and the Model I.")
+                                  : TX("1. Switch the Model I off."));
   printWrapped(*this, TX("2. Swap the two chips, if both sit in sockets. Mind the notch."));
   printWrapped(*this, TX("3. Switch on again. Leave the harness on: it remembers what failed."));
   println();

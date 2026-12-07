@@ -17,36 +17,36 @@ const __FlashStringHelper* productName() {
   return F("TRS-80 Model I Test Harness");
 }
 
-const __FlashStringHelper* repositoryHost() {
-  return F("github.com/RetroStack/");
+PackedText repositoryHost() {
+  return TX("github.com/RetroStack/");
 }
 
-const __FlashStringHelper* repositoryName() {
-  return F("TRS-80-Model-I-Test-Harness");
+PackedText repositoryName() {
+  return TX("TRS-80-Model-I-Test-Harness");
 }
 
-const __FlashStringHelper* pressForMainMenu() {
-  return F("Press any button for the main menu.");
+PackedText pressForMainMenu() {
+  return TX("Press any button for the main menu.");
 }
 
-const __FlashStringHelper* pressMenuForBack() {
-  return F("Press MENU to go back.");
+PackedText pressMenuForBack() {
+  return TX("Press MENU to go back.");
 }
 
-const __FlashStringHelper* isModelIOn() {
-  return F("Is the Model I on, and the connector seated?");
+PackedText isModelIOn() {
+  return TX("Is the Model I on, and the connector seated?");
 }
 
-const __FlashStringHelper* dramSizeNotSet() {
-  return F("DRAM size is not set. Set DRAM > DRAM Size, or run HW Detection.");
+PackedText dramSizeNotSet() {
+  return TX("DRAM size is not set. Set DRAM > DRAM Size, or run HW Detection.");
 }
 
-const __FlashStringHelper* diagnosisNamesParts() {
-  return F("Diagnosis in the main menu names the parts.");
+PackedText diagnosisNamesParts() {
+  return TX("Diagnosis in the main menu names the parts.");
 }
 
-const __FlashStringHelper* notKeptForDiagnosis() {
-  return F("Not kept for Diagnosis: Target is not one with this board.");
+PackedText notKeptForDiagnosis() {
+  return TX("Not kept for Diagnosis: Target is not one with this board.");
 }
 
 namespace {

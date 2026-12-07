@@ -186,9 +186,9 @@ void AboutConsole::_executeOnce() {
   println();
   printLine(*this, TX("Repository:"));
   print(' ');
-  println(Text::repositoryHost());
+  printLine(*this, Text::repositoryHost());
   print(' ');
-  println(Text::repositoryName());
+  printLine(*this, Text::repositoryName());
   println();
 
   // What a support request needs to say about this unit. The display's

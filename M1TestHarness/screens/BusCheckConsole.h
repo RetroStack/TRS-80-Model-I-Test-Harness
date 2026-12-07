@@ -4,6 +4,7 @@
 #include <ConsoleScreen.h>
 
 #include "../LineList.h"
+#include "../PackedText.h"
 #include "../PageWaitCue.h"
 #include "../Target.h"
 #include "../Timing.h"
@@ -64,17 +65,16 @@ class BusCheckConsole : public ConsoleScreen {
   void _abortBusTests(bool testWasDriven, uint16_t lowSamples);
   void _logBusResults(const Results& results);
   void _recordEvidence(const Results& results);
-  const __FlashStringHelper* _intLowText() const;
+  PackedText _intLowText() const;
   void _recordHeldLines(const Results& results);
   bool _detectionFollows() const;
-  void _beginStep(const __FlashStringHelper* label, uint8_t progress);
+  void _beginStep(PackedText label, uint8_t progress);
   void _endStep(uint8_t progress);
-  void _printSectionTitle(const __FlashStringHelper* title);
+  void _printSectionTitle(PackedText title);
   void _printPass();
   // A section's verdict in `ink` ("  FAIL (not released)"), and under it,
   // indented, what it means.
-  void _printFinding(uint16_t ink, const __FlashStringHelper* verdict,
-                     const __FlashStringHelper* explanation);
+  void _printFinding(uint16_t ink, PackedText verdict, PackedText explanation);
   void _printLineList(const __FlashStringHelper* label, uint16_t mask, uint8_t width,
                       LineList::Namer namer);
 
