@@ -132,7 +132,7 @@ void test_the_takeover_check_reads_the_same_rom_every_time() {
 // ---------------------------------------------------------------------------
 
 void test_each_dram_chip_the_firmware_names_is_the_chip_on_that_bit() {
-  const RamBankInfo* mainBoard = RamIcNames::dram(BoardFamily::US, true);
+  const RamBankInfo* mainBoard = RamIcNames::bankAt(RamIcNames::dram(BoardFamily::US, true), 0);
   for (uint8_t bit = 0; bit < 8; bit++) {
     const ChipName chip = chipOf(mainBoard, bit);
     Machine machine;
@@ -145,7 +145,7 @@ void test_each_dram_chip_the_firmware_names_is_the_chip_on_that_bit() {
 
 void test_each_video_ram_chip_the_firmware_names_is_the_chip_on_that_bit() {
   for (uint8_t bit = 0; bit < 8; bit++) {
-    const ChipName chip = chipOf(RamIcNames::vram(BoardFamily::US), bit);
+    const ChipName chip = chipOf(RamIcNames::bankAt(RamIcNames::vram(BoardFamily::US), 0), bit);
     if (strcmp(chip.text, "LC") == 0) {
       TEST_ASSERT_EQUAL_UINT8(6, bit);
       continue;

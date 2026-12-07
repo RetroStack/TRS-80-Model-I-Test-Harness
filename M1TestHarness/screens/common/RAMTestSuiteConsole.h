@@ -54,12 +54,12 @@ class RAMTestSuiteConsole : public ConsoleScreen {
   // `testedBits` has a 1 for every bit of a byte that is memory in this range.
   // A bit that is not is left out of every comparison and shown as "n/a" in
   // the summary (see RamTests::difference).
-  void runSpecializedTest(uint16_t start, uint32_t length, const RamBankInfo* banks,
-                          uint8_t bankCount, uint8_t testedBits = 0xFF);
+  void runSpecializedTest(uint16_t start, uint32_t length, RamBanks banks, uint8_t bankCount,
+                          uint8_t testedBits = 0xFF);
 
   // Prints the IC names of the first `bankCount` banks, from the same table
   // the summary uses.
-  void printIcReferences(const RamBankInfo* banks, uint8_t bankCount);
+  void printIcReferences(RamBanks banks, uint8_t bankCount);
 
   // Says which board the IC names are of, where that is not the plain case:
   // a Japanese board, or no board revision set. The designators of the two
@@ -161,7 +161,7 @@ class RAMTestSuiteConsole : public ConsoleScreen {
     bool busTrusted;
     bool kept;  // by the ledger
     TestOutcome outcome;
-    const RamBankInfo* banks;  // in flash
+    RamBanks banks;  // in flash
     uint8_t banksTested;
     uint8_t passesToRun;
     uint8_t started;  // the passes that had begun

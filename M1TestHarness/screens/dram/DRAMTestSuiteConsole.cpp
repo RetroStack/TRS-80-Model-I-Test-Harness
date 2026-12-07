@@ -19,7 +19,7 @@ bool upperBanksNamed() {
 }
 
 // The table of the board and the target the operator has set.
-const RamBankInfo* dramBanks() {
+RamBanks dramBanks() {
   return RamIcNames::dram(familyOf(Globals.getBoardRevision()), upperBanksNamed());
 }
 
@@ -27,7 +27,7 @@ const RamBankInfo* dramBanks() {
 
 // For EI RAM, the interface's own test: its chips are named whatever the
 // target.
-const RamBankInfo* DRAMTestSuiteConsole::banks() {
+RamBanks DRAMTestSuiteConsole::banks() {
   return RamIcNames::dram(familyOf(Globals.getBoardRevision()), true);
 }
 

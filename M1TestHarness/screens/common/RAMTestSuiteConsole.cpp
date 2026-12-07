@@ -217,20 +217,21 @@ void RAMTestSuiteConsole::close() {
   closeLedOff(*this);
 }
 
-void RAMTestSuiteConsole::printIcReferences(const RamBankInfo* banks, uint8_t bankCount) {
+void RAMTestSuiteConsole::printIcReferences(RamBanks banks, uint8_t bankCount) {
   for (uint8_t bank = 0; bank < bankCount; bank++) {
     if (bankCount > 1) {
-      print((const __FlashStringHelper*)banks[bank].board);
+      print((const __FlashStringHelper*)RamIcNames::bankAt(banks, bank)->board);
       print(F(": "));
     } else {
       print(F("IC References: "));
     }
     // A chip's name whole, on the next line where it does not fit this one:
     // it is the chip to pull.
-    uint8_t used = (uint8_t)(bankCount > 1 ? strlen_P(banks[bank].board) + 2 : 15);
+    uint8_t used =
+        (uint8_t)(bankCount > 1 ? strlen_P(RamIcNames::bankAt(banks, bank)->board) + 2 : 15);
     const uint8_t columns = consoleColumns();
     for (uint8_t b = 0; b < 8; b++) {
-      const uint8_t length = (uint8_t)strlen_P(banks[bank].ics[b]);
+      const uint8_t length = (uint8_t)strlen_P(RamIcNames::bankAt(banks, bank)->ics[b]);
       if (b > 0 && !ConsoleFit::nameFits(used, length, columns)) {
         println(',');
         print(F("  "));
@@ -239,7 +240,7 @@ void RAMTestSuiteConsole::printIcReferences(const RamBankInfo* banks, uint8_t ba
         print(',');
         used++;
       }
-      print((const __FlashStringHelper*)banks[bank].ics[b]);
+      print((const __FlashStringHelper*)RamIcNames::bankAt(banks, bank)->ics[b]);
       used = (uint8_t)(used + length);
     }
     println();
@@ -392,7 +393,7 @@ __attribute__((noinline)) RamTests::Result RAMTestSuiteConsole::_runPass(uint8_t
 }
 
 void RAMTestSuiteConsole::runSpecializedTest(uint16_t start, uint32_t requestedLength,
-                                             const RamBankInfo* banks, uint8_t bankCount,
+                                             RamBanks banks, uint8_t bankCount,
                                              uint8_t testedBits) {
   _testedBits = testedBits;
   _rangeStart = start;
@@ -643,8 +644,10 @@ void RAMTestSuiteConsole::_logChips() {
     for (uint8_t b = 0; b < 8; b++) {
       const uint32_t errors = _bankTotals.bitErrors[bank][b];
       if ((_testedBits & (1 << b)) != 0 && errors != 0) {
-        Globals.logger.errF(F("%S: %S bit %u (%S) errors=%lu"), _tag, _summary.banks[bank].board, b,
-                            _summary.banks[bank].ics[b], (unsigned long)errors);
+        Globals.logger.errF(F("%S: %S bit %u (%S) errors=%lu"), _tag,
+                            RamIcNames::bankAt(_summary.banks, bank)->board, b,
+                            RamIcNames::bankAt(_summary.banks, bank)->ics[b],
+                            (unsigned long)errors);
       }
     }
   }
@@ -655,12 +658,12 @@ void RAMTestSuiteConsole::_logChips() {
 // boards.
 void RAMTestSuiteConsole::_printBanks(bool& everyBitWrong) {
   everyBitWrong = false;
-  const RamBankInfo* banks = _summary.banks;
+  RamBanks banks = _summary.banks;
   for (uint8_t bank = 0; bank < _summary.banksTested; bank++) {
     if (_summary.banksTested > 1) {
       const uint16_t first = (uint16_t)(_rangeStart + bank * RamTests::BANK_BYTES);
       setInk(*this, Ink::STEP);
-      print((const __FlashStringHelper*)banks[bank].board);
+      print((const __FlashStringHelper*)RamIcNames::bankAt(banks, bank)->board);
       print(' ');
       printRange(*this, first, (uint16_t)(first + RamTests::BANK_BYTES - 1));
       println();
@@ -671,7 +674,7 @@ void RAMTestSuiteConsole::_printBanks(bool& everyBitWrong) {
       print(F("Bit "));
       print(b);
       print(F(" ("));
-      print((const __FlashStringHelper*)banks[bank].ics[b]);
+      print((const __FlashStringHelper*)RamIcNames::bankAt(banks, bank)->ics[b]);
       print(F("): "));
       if ((_testedBits & (1 << b)) == 0) {
         // Not memory in this range, so not compared and not counted.

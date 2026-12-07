@@ -13,7 +13,7 @@
 namespace {
 
 // The table of the board the operator has set.
-const RamBankInfo* vramBank() {
+RamBanks vramBank() {
   return RamIcNames::vram(familyOf(Globals.getBoardRevision()));
 }
 

@@ -311,7 +311,9 @@ void test_each_chip_the_firmware_names_is_the_chip_on_that_bit_of_that_bank() {
   // read as the firmware reads it: the second and third banks of DRAM.
   for (uint8_t bank = 0; bank < 2; bank++) {
     RamBankInfo info;
-    memcpy_P(&info, RamIcNames::dram(BoardFamily::US, true) + 1 + bank, sizeof(info));
+    memcpy_P(&info,
+             RamIcNames::bankAt(RamIcNames::dram(BoardFamily::US, true), (uint8_t)(1 + bank)),
+             sizeof(info));
     for (uint8_t bit = 0; bit < 8; bit++) {
       const char* chip = info.ics[bit];
       EiMachine machine;

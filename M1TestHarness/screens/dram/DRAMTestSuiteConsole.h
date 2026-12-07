@@ -16,7 +16,7 @@ class DRAMTestSuiteConsole : public RAMTestSuiteConsole {
 
   // The chips of each 16 KB bank from 0x4000, for the board that is set:
   // the main board's first, then the Expansion Interface's two.
-  static const RamBankInfo* banks();
+  static RamBanks banks();
 
  protected:
   void _executeOnce() override;  // the introduction; RIGHT starts the run

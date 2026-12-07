@@ -356,7 +356,7 @@ void EiCheckConsole::_runCheck() {
   }
 
   // The RAM, bank by bank, with the chips of the bits that are wrong.
-  const RamBankInfo* names = DRAMTestSuiteConsole::banks() + EiChecks::FIRST_BANK;
+  RamBanks names = DRAMTestSuiteConsole::banks() + EiChecks::FIRST_BANK;
   for (uint8_t bank = 0; bank < EiChecks::BANKS; bank++) {
     setTextInk(*this);
     print(F("RAM "));
@@ -371,12 +371,12 @@ void EiCheckConsole::_runCheck() {
       setInk(*this, Ink::FAIL);
       print(Text::outcomeWord(TestOutcome::FAIL));
       // The chips of the wrong bits, for the screen and the log alike.
-      char ics[8 * sizeof(names[bank].ics[0]) + 1];
+      char ics[8 * sizeof(RamBankInfo::ics[0]) + 1];
       uint8_t used = 0;
       for (uint8_t bit = 0; bit < 8; bit++) {
         if ((banks[bank].wrong & (1 << bit)) != 0) {
-          char ic[sizeof(names[bank].ics[bit])];
-          memcpy_P(ic, names[bank].ics[bit], sizeof(ic));
+          char ic[sizeof(RamBankInfo::ics[0])];
+          memcpy_P(ic, RamIcNames::bankAt(names, bank)->ics[bit], sizeof(ic));
           print(' ');
           print(ic);
           ics[used++] = ' ';
