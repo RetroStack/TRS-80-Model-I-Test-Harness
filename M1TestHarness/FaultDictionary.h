@@ -45,13 +45,63 @@ enum Evidence : uint8_t {
 
 struct Part {
   char ref[REF_SIZE];  // "Z19"
-  uint8_t value;       // which of the dictionary's values: "4116"
+  uint8_t value;       // which of the values: "4116" (DictionaryValues.h)
   uint8_t board;       // Board
   uint8_t evidence;    // Evidence
   uint8_t detected;    // the faults of this part a probe can see: the ones in
                        // the classes (how many it has in all, the host tests
                        // read in the table's PART_FAULTS)
 };
+
+// The letters a reference begins with, by their number in a PackedPart.
+const uint8_t PREFIX_J = 0;
+const uint8_t PREFIX_Q = 1;
+const uint8_t PREFIX_R = 2;
+const uint8_t PREFIX_SW = 3;
+const uint8_t PREFIX_Y = 4;
+const uint8_t PREFIX_Z = 5;
+
+// A non-constant expression: a reference in a constexpr table that does not
+// begin with a prefix above, or has no number of 1 to 255 after it, makes the
+// table fail to compile.
+inline uint8_t unknownReference() {
+  return 0;
+}
+
+constexpr uint8_t prefixOf(const char* ref) {
+  return ref[0] == 'S' && ref[1] == 'W' ? PREFIX_SW
+         : ref[0] == 'J'                ? PREFIX_J
+         : ref[0] == 'Q'                ? PREFIX_Q
+         : ref[0] == 'R'                ? PREFIX_R
+         : ref[0] == 'Y'                ? PREFIX_Y
+         : ref[0] == 'Z'                ? PREFIX_Z
+                                        : unknownReference();
+}
+
+constexpr uint8_t numberFrom(const char* digits, unsigned sum) {
+  return *digits == '\0' ? (sum >= 1 && sum <= 255 ? (uint8_t)sum : unknownReference())
+         : *digits >= '0' && *digits <= '9' ? numberFrom(digits + 1, sum * 10 + (*digits - '0'))
+                                            : unknownReference();
+}
+
+// A part as the tables store it, in 4 bytes: the letters of its reference,
+// its board and its evidence in one, then its number ("Z19": PREFIX_Z, 19),
+// its value and its detected faults. Written as the Part it stands for:
+// {"Z19", 17, MAIN_BOARD, NOT_REACHED, 68}.
+struct PackedPart {
+  uint8_t kind;  // prefix | board << 3 | evidence << 5
+  uint8_t number;
+  uint8_t value;
+  uint8_t detected;
+
+  constexpr PackedPart(const char* ref, uint8_t valueIndex, Board onBoard, Evidence otherwise,
+                       uint8_t detectedFaults)
+      : kind((uint8_t)(prefixOf(ref) | onBoard << 3 | otherwise << 5)),
+        number(numberFrom(ref + (prefixOf(ref) == PREFIX_SW ? 2 : 1), 0)),
+        value(valueIndex),
+        detected(detectedFaults) {}
+};
+static_assert(sizeof(PackedPart) == 4, "a part is 4 bytes in flash");
 
 // A part's share of a class.
 struct Member {
@@ -75,15 +125,15 @@ struct Cursor {
 
 // The tables of one board, all of them in flash. Four are too big for the
 // first 64 KB and are read from far flash (FlashData.h): their addresses
-// are 32-bit. The values and their texts stay near.
+// are 32-bit. The values, one list the three boards share, stay near.
 //
 // The firmware goes through the classes from the first to the last, so a
 // class is found by walking on from the last one asked for; the two cursors
 // keep where. Asked for an earlier class, the walk starts again at the first
 // (one class back, for the members, is a step back).
 struct Dictionary {
-  uint_farptr_t parts;  // partCount Parts
-  const char* const* values;
+  uint_farptr_t parts;        // partCount PackedParts
+  const char* values;         // every value, each ended by its 0 (DictionaryValues.h)
   uint_farptr_t classProbes;  // classCount records, see PROBE_HEADER
   uint_farptr_t classSizes;   // classCount bytes: how many members each class has
   uint_farptr_t members;      // Members, the classes' one after another
@@ -93,14 +143,39 @@ struct Dictionary {
   mutable Cursor memberCursor;  // into members
 };
 
-inline void partAt(const Dictionary& dictionary, uint8_t index, Part& out) {
-  memcpy_PF(&out, dictionary.parts + (uint32_t)index * sizeof(Part), sizeof(Part));
+__attribute__((noinline)) inline void partAt(const Dictionary& dictionary, uint8_t index,
+                                             Part& out) {
+  static const char LETTERS[] PROGMEM = "JQRSYZ";  // by PREFIX_; S stands for SW
+  uint8_t packed[sizeof(PackedPart)];
+  memcpy_PF(packed, dictionary.parts + (uint32_t)index * sizeof(PackedPart), sizeof(packed));
+  const uint8_t prefix = (uint8_t)(packed[0] & 7);
+  char* ref = out.ref;
+  *ref++ = (char)pgm_read_byte(&LETTERS[prefix]);
+  if (prefix == PREFIX_SW) {
+    *ref++ = 'W';
+  }
+  uint8_t number = packed[1];
+  if (number >= 100) {
+    *ref++ = (char)('0' + number / 100);
+    number = (uint8_t)(number % 100);
+    *ref++ = (char)('0' + number / 10);
+  } else if (number >= 10) {
+    *ref++ = (char)('0' + number / 10);
+  }
+  *ref++ = (char)('0' + number % 10);
+  *ref = '\0';
+  out.board = (uint8_t)((packed[0] >> 3) & 3);
+  out.evidence = (uint8_t)((packed[0] >> 5) & 3);
+  out.value = packed[2];
+  out.detected = packed[3];
 }
 
 // The value of a part ("4116"; empty for a part that has none), into `out`.
 inline void valueOf(const Dictionary& dictionary, const Part& part, char* out, uint8_t size) {
-  const char* text;
-  memcpy_P(&text, &dictionary.values[part.value], sizeof(text));
+  const char* text = dictionary.values;
+  for (uint8_t skip = part.value; skip != 0; skip--) {
+    while (pgm_read_byte(text++) != '\0') {}
+  }
   strncpy_P(out, text, size);
   out[size - 1] = '\0';
 }

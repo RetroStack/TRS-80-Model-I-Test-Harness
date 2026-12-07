@@ -29,12 +29,12 @@ namespace {
 // ---------------------------------------------------------------------------
 // A dictionary of five parts and three classes
 //
-//   class 0 fails A:        U1 with two faults
-//   class 1 fails A and B:  U1 with one, U2 with one
-//   class 2 fails C:        U2 with three, U5 with one
+//   class 0 fails A:        Z1 with two faults
+//   class 1 fails A and B:  Z1 with one, Z2 with one
+//   class 2 fails C:        Z2 with three, Z5 with one
 //
-//   U1 has a fourth fault no probe sees. U3 is not in the model (the Z80),
-//   U4 is and no probe reaches it (video), U5 is reached in one fault of
+//   Z1 has a fourth fault no probe sees. Z3 is not in the model (the Z80),
+//   Z4 is and no probe reaches it (video), Z5 is reached in one fault of
 //   three.
 // ---------------------------------------------------------------------------
 
@@ -43,20 +43,19 @@ const uint8_t B = Probes::id(Probes::ROM_AREA, 0);      // by ROM detection
 const uint8_t C = Probes::id(Probes::DRAM_BIT, 3);      // by hardware detection
 const uint8_t D = Probes::id(Probes::MODE_LATCH);       // by hardware detection; in no class
 
-enum { U1, U2, U3, U4, U5, SMALL_PARTS };
+enum { Z1, Z2, Z3, Z4, Z5, SMALL_PARTS };
 
-const char NO_VALUE[] = "";
-const char* const SMALL_VALUES[] = {NO_VALUE};
-const Part SMALL_PART_TABLE[SMALL_PARTS] = {
-    {"U1", 0, FaultDictionary::MAIN_BOARD, FaultDictionary::NOT_REACHED, 3},
-    {"U2", 0, FaultDictionary::MAIN_BOARD, FaultDictionary::NOT_REACHED, 4},
-    {"U3", 0, FaultDictionary::MAIN_BOARD, FaultDictionary::SEEN_WORKING, 0},
-    {"U4", 0, FaultDictionary::MAIN_BOARD, FaultDictionary::BY_EYE, 0},
-    {"U5", 0, FaultDictionary::MAIN_BOARD, FaultDictionary::SEEN_WORKING, 1},
+const char SMALL_VALUES[] = "";  // one value, empty
+const FaultDictionary::PackedPart SMALL_PART_TABLE[SMALL_PARTS] = {
+    {"Z1", 0, FaultDictionary::MAIN_BOARD, FaultDictionary::NOT_REACHED, 3},
+    {"Z2", 0, FaultDictionary::MAIN_BOARD, FaultDictionary::NOT_REACHED, 4},
+    {"Z3", 0, FaultDictionary::MAIN_BOARD, FaultDictionary::SEEN_WORKING, 0},
+    {"Z4", 0, FaultDictionary::MAIN_BOARD, FaultDictionary::BY_EYE, 0},
+    {"Z5", 0, FaultDictionary::MAIN_BOARD, FaultDictionary::SEEN_WORKING, 1},
 };
 uint8_t smallProbes[3 * (FaultDictionary::PROBE_HEADER + Probes::Set::BYTES)];
 const uint8_t SMALL_SIZES[3] = {1, 2, 2};
-const FaultDictionary::Member SMALL_MEMBERS[5] = {{U1, 2}, {U1, 1}, {U2, 1}, {U2, 3}, {U5, 1}};
+const FaultDictionary::Member SMALL_MEMBERS[5] = {{Z1, 2}, {Z1, 1}, {Z2, 1}, {Z2, 3}, {Z5, 1}};
 
 Dictionary small() {
   const uint8_t fails[3][2] = {{A, A}, {A, B}, {C, C}};
@@ -111,9 +110,9 @@ void test_with_nothing_known_nothing_is_cleared_and_nothing_suspected() {
   for (uint16_t fault = 0; fault < 3; fault++) {
     TEST_ASSERT_EQUAL((int)Verdict::OPEN, (int)verdicts.of(fault));
   }
-  TEST_ASSERT_EQUAL((int)PartState::NOT_TESTED, (int)stateOfPart(dictionary, evidence, U1));
-  TEST_ASSERT_EQUAL((int)PartState::NOT_REACHED, (int)stateOfPart(dictionary, evidence, U3));
-  TEST_ASSERT_EQUAL((int)PartState::NOT_REACHED, (int)stateOfPart(dictionary, evidence, U4));
+  TEST_ASSERT_EQUAL((int)PartState::NOT_TESTED, (int)stateOfPart(dictionary, evidence, Z1));
+  TEST_ASSERT_EQUAL((int)PartState::NOT_REACHED, (int)stateOfPart(dictionary, evidence, Z3));
+  TEST_ASSERT_EQUAL((int)PartState::NOT_REACHED, (int)stateOfPart(dictionary, evidence, Z4));
 }
 
 void test_a_pass_clears_the_faults_that_fail_it_and_no_other() {
@@ -126,16 +125,16 @@ void test_a_pass_clears_the_faults_that_fail_it_and_no_other() {
   TEST_ASSERT_EQUAL((int)Verdict::CLEARED, (int)verdicts.of(1));
   TEST_ASSERT_EQUAL((int)Verdict::OPEN, (int)verdicts.of(2));
 
-  // U1: all three faults a probe sees are cleared. Its fourth is not, and
+  // Z1: all three faults a probe sees are cleared. Its fourth is not, and
   // never will be: it is tested good as far as testing goes.
-  const Diagnosis::Tally u1 = Diagnosis::tallyOf(dictionary, verdicts, U1);
-  TEST_ASSERT_EQUAL_UINT8(3, u1.cleared);
-  TEST_ASSERT_EQUAL((int)PartState::TESTED_GOOD, (int)stateOfPart(dictionary, evidence, U1));
-  // U2: one of four.
-  TEST_ASSERT_EQUAL_UINT8(1, Diagnosis::tallyOf(dictionary, verdicts, U2).cleared);
-  TEST_ASSERT_EQUAL((int)PartState::PARTLY_TESTED, (int)stateOfPart(dictionary, evidence, U2));
-  // U5 is only in the class nothing has asked about.
-  TEST_ASSERT_EQUAL((int)PartState::NOT_TESTED, (int)stateOfPart(dictionary, evidence, U5));
+  const Diagnosis::Tally z1 = Diagnosis::tallyOf(dictionary, verdicts, Z1);
+  TEST_ASSERT_EQUAL_UINT8(3, z1.cleared);
+  TEST_ASSERT_EQUAL((int)PartState::TESTED_GOOD, (int)stateOfPart(dictionary, evidence, Z1));
+  // Z2: one of four.
+  TEST_ASSERT_EQUAL_UINT8(1, Diagnosis::tallyOf(dictionary, verdicts, Z2).cleared);
+  TEST_ASSERT_EQUAL((int)PartState::PARTLY_TESTED, (int)stateOfPart(dictionary, evidence, Z2));
+  // Z5 is only in the class nothing has asked about.
+  TEST_ASSERT_EQUAL((int)PartState::NOT_TESTED, (int)stateOfPart(dictionary, evidence, Z5));
 }
 
 void test_other_evidence_is_kept_apart_from_tested() {
@@ -143,16 +142,16 @@ void test_other_evidence_is_kept_apart_from_tested() {
   Evidence evidence = nothingKnown();
   evidence.machineRan = true;
   TEST_ASSERT_FALSE(evidence.empty());
-  TEST_ASSERT_EQUAL((int)PartState::SEEN_WORKING, (int)stateOfPart(dictionary, evidence, U3));
-  TEST_ASSERT_EQUAL((int)PartState::NOT_REACHED, (int)stateOfPart(dictionary, evidence, U4));
+  TEST_ASSERT_EQUAL((int)PartState::SEEN_WORKING, (int)stateOfPart(dictionary, evidence, Z3));
+  TEST_ASSERT_EQUAL((int)PartState::NOT_REACHED, (int)stateOfPart(dictionary, evidence, Z4));
   evidence.pictureGood = true;
-  TEST_ASSERT_EQUAL((int)PartState::BY_EYE, (int)stateOfPart(dictionary, evidence, U4));
+  TEST_ASSERT_EQUAL((int)PartState::BY_EYE, (int)stateOfPart(dictionary, evidence, Z4));
 
   // A part the probes do reach is not made good by the machine running:
   // it is what the probes say.
-  TEST_ASSERT_EQUAL((int)PartState::NOT_TESTED, (int)stateOfPart(dictionary, evidence, U5));
+  TEST_ASSERT_EQUAL((int)PartState::NOT_TESTED, (int)stateOfPart(dictionary, evidence, Z5));
   evidence.note(C, true);
-  TEST_ASSERT_EQUAL((int)PartState::TESTED_GOOD, (int)stateOfPart(dictionary, evidence, U5));
+  TEST_ASSERT_EQUAL((int)PartState::TESTED_GOOD, (int)stateOfPart(dictionary, evidence, Z5));
 }
 
 // ---------------------------------------------------------------------------
@@ -168,24 +167,24 @@ void test_a_failure_suspects_every_fault_that_fails_it() {
   TEST_ASSERT_EQUAL((int)Verdict::SUSPECT, (int)verdicts.of(0));
   TEST_ASSERT_EQUAL((int)Verdict::SUSPECT, (int)verdicts.of(1));
   TEST_ASSERT_EQUAL((int)Verdict::OPEN, (int)verdicts.of(2));
-  TEST_ASSERT_EQUAL_UINT8(3, Diagnosis::tallyOf(dictionary, verdicts, U1).suspect);
-  TEST_ASSERT_EQUAL_UINT8(1, Diagnosis::tallyOf(dictionary, verdicts, U2).suspect);
-  TEST_ASSERT_EQUAL((int)PartState::SUSPECT, (int)stateOfPart(dictionary, evidence, U1));
-  TEST_ASSERT_EQUAL((int)PartState::SUSPECT, (int)stateOfPart(dictionary, evidence, U2));
+  TEST_ASSERT_EQUAL_UINT8(3, Diagnosis::tallyOf(dictionary, verdicts, Z1).suspect);
+  TEST_ASSERT_EQUAL_UINT8(1, Diagnosis::tallyOf(dictionary, verdicts, Z2).suspect);
+  TEST_ASSERT_EQUAL((int)PartState::SUSPECT, (int)stateOfPart(dictionary, evidence, Z1));
+  TEST_ASSERT_EQUAL((int)PartState::SUSPECT, (int)stateOfPart(dictionary, evidence, Z2));
 
   Probes::Set explained;
-  Diagnosis::explainedBy(dictionary, evidence, verdicts, U1, explained);
+  Diagnosis::explainedBy(dictionary, evidence, verdicts, Z1, explained);
   TEST_ASSERT_TRUE(explained.has(A));
   TEST_ASSERT_EQUAL_UINT8(1, explained.count());
   bool everything = false;
   TEST_ASSERT_EQUAL_UINT8(
-      1, Diagnosis::explainsAtOnce(dictionary, evidence, verdicts, U1, everything));
+      1, Diagnosis::explainsAtOnce(dictionary, evidence, verdicts, Z1, everything));
   TEST_ASSERT_TRUE(everything);
 }
 
 void test_a_pass_takes_a_suspect_away() {
-  // A failed: U1 or U2. But U2's fault would also have failed B, and B
-  // passed. It is U1.
+  // A failed: Z1 or Z2. But Z2's fault would also have failed B, and B
+  // passed. It is Z1.
   const Dictionary dictionary = small();
   Evidence evidence = nothingKnown();
   evidence.note(A, false);
@@ -194,11 +193,11 @@ void test_a_pass_takes_a_suspect_away() {
   Diagnosis::judge(dictionary, evidence, verdicts);
   TEST_ASSERT_EQUAL((int)Verdict::SUSPECT, (int)verdicts.of(0));
   TEST_ASSERT_EQUAL((int)Verdict::CLEARED, (int)verdicts.of(1));
-  TEST_ASSERT_EQUAL((int)PartState::SUSPECT, (int)stateOfPart(dictionary, evidence, U1));
-  TEST_ASSERT_EQUAL((int)PartState::PARTLY_TESTED, (int)stateOfPart(dictionary, evidence, U2));
-  const Diagnosis::Tally u1 = Diagnosis::tallyOf(dictionary, verdicts, U1);
-  TEST_ASSERT_EQUAL_UINT8(2, u1.suspect);
-  TEST_ASSERT_EQUAL_UINT8(1, u1.cleared);
+  TEST_ASSERT_EQUAL((int)PartState::SUSPECT, (int)stateOfPart(dictionary, evidence, Z1));
+  TEST_ASSERT_EQUAL((int)PartState::PARTLY_TESTED, (int)stateOfPart(dictionary, evidence, Z2));
+  const Diagnosis::Tally z1 = Diagnosis::tallyOf(dictionary, verdicts, Z1);
+  TEST_ASSERT_EQUAL_UINT8(2, z1.suspect);
+  TEST_ASSERT_EQUAL_UINT8(1, z1.cleared);
 }
 
 void test_each_failure_keeps_its_own_suspects() {
@@ -212,19 +211,19 @@ void test_each_failure_keeps_its_own_suspects() {
 
   bool everything = true;
   TEST_ASSERT_EQUAL_UINT8(
-      1, Diagnosis::explainsAtOnce(dictionary, evidence, verdicts, U1, everything));
+      1, Diagnosis::explainsAtOnce(dictionary, evidence, verdicts, Z1, everything));
   TEST_ASSERT_FALSE(everything);
   TEST_ASSERT_EQUAL_UINT8(
-      1, Diagnosis::explainsAtOnce(dictionary, evidence, verdicts, U2, everything));
+      1, Diagnosis::explainsAtOnce(dictionary, evidence, verdicts, Z2, everything));
   TEST_ASSERT_FALSE(everything);
 
-  // U2 has a fault for each of the two failures, U1 and U5 for one.
+  // Z2 has a fault for each of the two failures, Z1 and Z5 for one.
   Probes::Set explained;
-  Diagnosis::explainedBy(dictionary, evidence, verdicts, U2, explained);
+  Diagnosis::explainedBy(dictionary, evidence, verdicts, Z2, explained);
   TEST_ASSERT_EQUAL_UINT8(2, explained.count());
-  Diagnosis::explainedBy(dictionary, evidence, verdicts, U1, explained);
+  Diagnosis::explainedBy(dictionary, evidence, verdicts, Z1, explained);
   TEST_ASSERT_EQUAL_UINT8(1, explained.count());
-  Diagnosis::explainedBy(dictionary, evidence, verdicts, U5, explained);
+  Diagnosis::explainedBy(dictionary, evidence, verdicts, Z5, explained);
   TEST_ASSERT_TRUE(explained.has(C));
   TEST_ASSERT_EQUAL_UINT8(1, explained.count());
 
@@ -242,17 +241,17 @@ void test_one_fault_that_explains_everything_is_said_to() {
   Diagnosis::judge(dictionary, evidence, verdicts);
   bool everything = false;
   TEST_ASSERT_EQUAL_UINT8(
-      2, Diagnosis::explainsAtOnce(dictionary, evidence, verdicts, U2, everything));
+      2, Diagnosis::explainsAtOnce(dictionary, evidence, verdicts, Z2, everything));
   TEST_ASSERT_TRUE(everything);
-  // U5 is no suspect at all.
+  // Z5 is no suspect at all.
   TEST_ASSERT_EQUAL_UINT8(
-      0, Diagnosis::explainsAtOnce(dictionary, evidence, verdicts, U5, everything));
+      0, Diagnosis::explainsAtOnce(dictionary, evidence, verdicts, Z5, everything));
   TEST_ASSERT_FALSE(everything);
 }
 
 void test_a_fault_that_adds_nothing_stands_in_the_shadow() {
   // A and B failed. Class 1 explains both. Class 0 explains A, which is
-  // explained already: U1's two faults there cannot be cleared - A did not
+  // explained already: Z1's two faults there cannot be cleared - A did not
   // pass - and are not needed either.
   const Dictionary dictionary = small();
   Evidence evidence = nothingKnown();
@@ -262,10 +261,10 @@ void test_a_fault_that_adds_nothing_stands_in_the_shadow() {
   Diagnosis::judge(dictionary, evidence, verdicts);
   TEST_ASSERT_EQUAL((int)Verdict::SHADOWED, (int)verdicts.of(0));
   TEST_ASSERT_EQUAL((int)Verdict::SUSPECT, (int)verdicts.of(1));
-  const Diagnosis::Tally u1 = Diagnosis::tallyOf(dictionary, verdicts, U1);
-  TEST_ASSERT_EQUAL_UINT8(1, u1.suspect);
-  TEST_ASSERT_EQUAL_UINT8(2, u1.shadowed);
-  TEST_ASSERT_EQUAL((int)PartState::SUSPECT, (int)stateOfPart(dictionary, evidence, U1));
+  const Diagnosis::Tally z1 = Diagnosis::tallyOf(dictionary, verdicts, Z1);
+  TEST_ASSERT_EQUAL_UINT8(1, z1.suspect);
+  TEST_ASSERT_EQUAL_UINT8(2, z1.shadowed);
+  TEST_ASSERT_EQUAL((int)PartState::SUSPECT, (int)stateOfPart(dictionary, evidence, Z1));
 
   // With B's fault cleared instead, class 0 is what explains A: a suspect.
   evidence = nothingKnown();
@@ -377,7 +376,7 @@ void test_with_suspects_the_next_test_is_the_one_that_splits_them() {
 }
 
 void test_when_nothing_splits_the_suspects_the_next_test_asks_about_the_rest() {
-  // C failed: U2 or U5, and no probe tells them apart. What is left to ask
+  // C failed: Z2 or Z5, and no probe tells them apart. What is left to ask
   // is A, about faults nothing has asked about.
   const Dictionary dictionary = small();
   Evidence evidence = nothingKnown();
@@ -425,7 +424,7 @@ void test_faults_only_the_interface_check_sees_make_it_the_next_test() {
   // One part, two classes: three faults stop the clock's bit, two fail bit
   // 3 of the interface's first bank. The bus check has run and found
   // nothing; it could not have.
-  const Part parts[1] = {
+  const FaultDictionary::PackedPart parts[1] = {
       {"Z24", 0, FaultDictionary::EXPANSION_INTERFACE, FaultDictionary::NOT_REACHED, 5}};
   const uint8_t fails[2] = {Probes::id(Probes::EI_CHECK, Probes::EI_TIMER_SETS),
                             Probes::id(Probes::DRAM_BIT, 8 + 3)};

@@ -39,6 +39,7 @@ DICTIONARIES = [
     "M1TestHarness/dictionaries/DictionaryEi.h",
     "M1TestHarness/dictionaries/DictionaryRevG.h",
     "M1TestHarness/dictionaries/DictionaryRevGEi.h",
+    "M1TestHarness/dictionaries/DictionaryValues.h",
     "docs/reference/parts-coverage.md",
 ]
 # What scripts/qr/make_vectors.py writes, and the script: the QR encoder's test symbols.
