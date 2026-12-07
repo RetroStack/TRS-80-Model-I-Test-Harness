@@ -192,7 +192,7 @@ void check(Io& io, Result& result, uint16_t address, uint8_t expected) {
 
 // Write `value` to every byte.
 template <typename Io>
-void fill(Io& io, uint16_t start, uint16_t length, uint8_t value) {
+__attribute__((noinline)) void fill(Io& io, uint16_t start, uint16_t length, uint8_t value) {
   for (uint16_t i = 0; i < length; i++) {
     io.write((uint16_t)(start + i), value);
   }
@@ -200,7 +200,8 @@ void fill(Io& io, uint16_t start, uint16_t length, uint8_t value) {
 
 // Read every byte and compare it with `expected`.
 template <typename Io>
-void verify(Io& io, uint16_t start, uint16_t length, uint8_t expected, Result& result) {
+__attribute__((noinline)) void verify(Io& io, uint16_t start, uint16_t length, uint8_t expected,
+                                      Result& result) {
   for (uint16_t i = 0; i < length; i++) {
     check(io, result, (uint16_t)(start + i), expected);
   }
@@ -208,8 +209,8 @@ void verify(Io& io, uint16_t start, uint16_t length, uint8_t expected, Result& r
 
 // March element (r expected, w next), ascending.
 template <typename Io>
-void marchUp(Io& io, uint16_t start, uint16_t length, uint8_t expected, uint8_t next,
-             Result& result) {
+__attribute__((noinline)) void marchUp(Io& io, uint16_t start, uint16_t length, uint8_t expected,
+                                       uint8_t next, Result& result) {
   for (uint16_t i = 0; i < length; i++) {
     const uint16_t address = (uint16_t)(start + i);
     check(io, result, address, expected);
@@ -221,8 +222,8 @@ void marchUp(Io& io, uint16_t start, uint16_t length, uint8_t expected, uint8_t 
 // first. The counter runs from length down to 1 so that it never has to go
 // below zero.
 template <typename Io>
-void marchDown(Io& io, uint16_t start, uint16_t length, uint8_t expected, uint8_t next,
-               Result& result) {
+__attribute__((noinline)) void marchDown(Io& io, uint16_t start, uint16_t length, uint8_t expected,
+                                         uint8_t next, Result& result) {
   for (uint16_t n = length; n > 0; n--) {
     const uint16_t address = (uint16_t)(start + (uint16_t)(n - 1));
     check(io, result, address, expected);
@@ -339,96 +340,91 @@ Result walkingBit(Io& io, uint16_t start, uint16_t length, bool ones) {
   return result;
 }
 
+// The marches that are made of whole-range elements only, as data: one byte
+// an element, what it does and, for the value it reads and the one it
+// writes, whether each is the pattern or its inverse. march() runs them, a
+// phase an element; the loops that read and write are the building blocks
+// above, the same for every march.
+const uint8_t MARCH_FILL = 0;    // w
+const uint8_t MARCH_UP = 1;      // UP(r, w)
+const uint8_t MARCH_DOWN = 2;    // DOWN(r, w)
+const uint8_t MARCH_VERIFY = 3;  // r
+const uint8_t MARCH_READ_INVERSE = 4;
+const uint8_t MARCH_WRITE_INVERSE = 8;
+
+template <typename Io>
+Result march(Io& io, uint16_t start, uint16_t length, const uint8_t* elements, uint8_t count,
+             uint8_t pattern) {
+  Result result = {};
+  for (uint8_t i = 0; i < count; i++) {
+    if (!io.step()) {
+      return result;
+    }
+    const uint8_t element = pgm_read_byte(&elements[i]);
+    const uint8_t read = (element & MARCH_READ_INVERSE) != 0 ? (uint8_t)~pattern : pattern;
+    const uint8_t write = (element & MARCH_WRITE_INVERSE) != 0 ? (uint8_t)~pattern : pattern;
+    const uint8_t what = (uint8_t)(element & 3);
+    if (what == MARCH_FILL) {
+      fill(io, start, length, write);
+    } else if (what == MARCH_UP) {
+      marchUp(io, start, length, read, write, result);
+    } else if (what == MARCH_DOWN) {
+      marchDown(io, start, length, read, write, result);
+    } else {
+      verify(io, start, length, read, result);
+    }
+  }
+  return result;
+}
+
 // March C-: {w0; UP(r0,w1); UP(r1,w0); DOWN(r0,w1); DOWN(r1,w0); r0}.
 // The first descending element finds an idempotent coupling fault whose
 // victim sits at a lower address than its aggressor, which no other element
 // covers.
+const uint8_t MARCH_C_ELEMENTS[] PROGMEM = {
+    MARCH_FILL,
+    MARCH_UP | MARCH_WRITE_INVERSE,
+    MARCH_UP | MARCH_READ_INVERSE,
+    MARCH_DOWN | MARCH_WRITE_INVERSE,
+    MARCH_DOWN | MARCH_READ_INVERSE,
+    MARCH_VERIFY,
+};
+
 template <typename Io>
 Result marchC(Io& io, uint16_t start, uint16_t length) {
-  Result result = {};
-  if (!io.step()) {
-    return result;
-  }
-  fill(io, start, length, 0x00);
-  if (!io.step()) {
-    return result;
-  }
-  marchUp(io, start, length, 0x00, 0xFF, result);
-  if (!io.step()) {
-    return result;
-  }
-  marchUp(io, start, length, 0xFF, 0x00, result);
-  if (!io.step()) {
-    return result;
-  }
-  marchDown(io, start, length, 0x00, 0xFF, result);
-  if (!io.step()) {
-    return result;
-  }
-  marchDown(io, start, length, 0xFF, 0x00, result);
-  if (!io.step()) {
-    return result;
-  }
-  verify(io, start, length, 0x00, result);
-  return result;
+  return march(io, start, length, MARCH_C_ELEMENTS, sizeof(MARCH_C_ELEMENTS), 0x00);
 }
 
 // Moving inversion: {w p; UP(r p, w ~p); UP(r ~p, w p); r p}.
+const uint8_t MOVING_INVERSION_ELEMENTS[] PROGMEM = {
+    MARCH_FILL,
+    MARCH_UP | MARCH_WRITE_INVERSE,
+    MARCH_UP | MARCH_READ_INVERSE,
+    MARCH_VERIFY,
+};
+
 template <typename Io>
 Result movingInversion(Io& io, uint16_t start, uint16_t length, uint8_t pattern) {
-  Result result = {};
-  const uint8_t antipattern = (uint8_t)~pattern;
-  if (!io.step()) {
-    return result;
-  }
-  fill(io, start, length, pattern);
-  if (!io.step()) {
-    return result;
-  }
-  marchUp(io, start, length, pattern, antipattern, result);
-  if (!io.step()) {
-    return result;
-  }
-  marchUp(io, start, length, antipattern, pattern, result);
-  if (!io.step()) {
-    return result;
-  }
-  verify(io, start, length, pattern, result);
-  return result;
+  return march(io, start, length, MOVING_INVERSION_ELEMENTS, sizeof(MOVING_INVERSION_ELEMENTS),
+               pattern);
 }
 
 // The march the suite labels "March SS":
 // {w0; UP(r0,w1); DOWN(r1,w0); DOWN(r0,w1); UP(r1,w0); r0}.
 // Ten operations per cell. It is not the March SS of the literature, which
 // has 22: the name is the one the suite has always shown for this pass.
+const uint8_t MARCH_SS_ELEMENTS[] PROGMEM = {
+    MARCH_FILL,
+    MARCH_UP | MARCH_WRITE_INVERSE,
+    MARCH_DOWN | MARCH_READ_INVERSE,
+    MARCH_DOWN | MARCH_WRITE_INVERSE,
+    MARCH_UP | MARCH_READ_INVERSE,
+    MARCH_VERIFY,
+};
+
 template <typename Io>
 Result marchSS(Io& io, uint16_t start, uint16_t length) {
-  Result result = {};
-  if (!io.step()) {
-    return result;
-  }
-  fill(io, start, length, 0x00);
-  if (!io.step()) {
-    return result;
-  }
-  marchUp(io, start, length, 0x00, 0xFF, result);
-  if (!io.step()) {
-    return result;
-  }
-  marchDown(io, start, length, 0xFF, 0x00, result);
-  if (!io.step()) {
-    return result;
-  }
-  marchDown(io, start, length, 0x00, 0xFF, result);
-  if (!io.step()) {
-    return result;
-  }
-  marchUp(io, start, length, 0xFF, 0x00, result);
-  if (!io.step()) {
-    return result;
-  }
-  verify(io, start, length, 0x00, result);
-  return result;
+  return march(io, start, length, MARCH_SS_ELEMENTS, sizeof(MARCH_SS_ELEMENTS), 0x00);
 }
 
 // March LA:

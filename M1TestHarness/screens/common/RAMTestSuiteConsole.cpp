@@ -332,7 +332,9 @@ void RAMTestSuiteConsole::_passLabel(const RamTests::Pass& pass, bool compact, c
 }
 
 // One pass of the suite (RamTests::PASSES) on the range.
-RamTests::Result RAMTestSuiteConsole::_runPass(uint8_t index, uint16_t start, uint16_t length) {
+__attribute__((noinline)) RamTests::Result RAMTestSuiteConsole::_runPass(uint8_t index,
+                                                                         uint16_t start,
+                                                                         uint16_t length) {
   // The console shows the label that fits it; the log always the full one.
   char label[RAM_PASS_LABEL_SIZE];
   _passLabel(RamTests::passAt(index), isSmallDisplay(), label);
@@ -545,7 +547,15 @@ void RAMTestSuiteConsole::runSpecializedTest(uint16_t start, uint32_t requestedL
   _summary.firstAddress = firstFailed.firstAddress;
   _summary.firstExpected = firstFailed.firstExpected;
   _summary.firstDiff = firstFailed.firstDiff;
+  _finishRun(start, elapsedMs);
+}
 
+// What follows the passes, from _summary: the verdict, the evidence for the
+// ledger, the log's RESULT line and the summary on the screen. Not inlined:
+// in runSpecializedTest's frame, behind its arrays, every local of it would
+// be out of the reach of the AVR's short loads and stores.
+__attribute__((noinline)) void RAMTestSuiteConsole::_finishRun(uint16_t start,
+                                                               unsigned long elapsedMs) {
   if (_stopRequested) {
     // Stopped by the operator in pass `started` (counted from 1). There is no
     // verdict: passes that did not run have not found anything, which is not
@@ -554,8 +564,8 @@ void RAMTestSuiteConsole::runSpecializedTest(uint16_t start, uint32_t requestedL
     // mark and nothing for the ledger. The line a log is searched for last.
     StatusLed::off();  // no verdict: nothing to report
     _logChips();
-    Globals.logger.warnF(F("%S: RESULT ABORTED pass=%u errors=%lu ms=%lu"), _tag, started,
-                         (unsigned long)totalErrorsOverall, elapsedMs);
+    Globals.logger.warnF(F("%S: RESULT ABORTED pass=%u errors=%lu ms=%lu"), _tag, _summary.started,
+                         (unsigned long)_summary.totalErrors, elapsedMs);
     // The lines of the passes that ran stay on the screen, with what each
     // of them found.
     _printSummary(false);
@@ -567,7 +577,7 @@ void RAMTestSuiteConsole::runSpecializedTest(uint16_t start, uint32_t requestedL
   // A takeover that reads the ROM differently says nothing about the RAM,
   // whether it found errors or none.
   const TestOutcome outcome =
-      busTrusted ? outcomeOf(totalErrorsOverall != 0) : TestOutcome::INCONCLUSIVE;
+      _summary.busTrusted ? outcomeOf(_summary.totalErrors != 0) : TestOutcome::INCONCLUSIVE;
   _summary.outcome = outcome;
   if (_runsWholeSuite()) {
     Globals.setLastOutcome(_area, outcome);
@@ -583,7 +593,7 @@ void RAMTestSuiteConsole::runSpecializedTest(uint16_t start, uint32_t requestedL
   // For the diagnosis, bit by bit and bank by bank - unless the takeover is
   // not to be trusted. A bit without errors counts as passed only when the
   // whole suite ran over the whole bank.
-  if (busTrusted) {
+  if (_summary.busTrusted) {
     Probes::Findings findings;
     findings.clear();
     // The Expansion Interface's memory is DRAM as well: its banks follow the
@@ -591,15 +601,15 @@ void RAMTestSuiteConsole::runSpecializedTest(uint16_t start, uint32_t requestedL
     const bool isDram = _probes == Probes::DRAM_BIT;
     const uint8_t firstBank =
         isDram ? (uint8_t)((start - MemoryMap::DRAM_START) / RamTests::BANK_BYTES) : 0;
-    for (uint8_t bank = 0; bank < banksTested; bank++) {
+    for (uint8_t bank = 0; bank < _summary.banksTested; bank++) {
       uint8_t wrong = 0;
       for (uint8_t b = 0; b < 8; b++) {
         wrong = (uint8_t)(wrong | (_bankTotals.bitErrors[bank][b] != 0 ? (1 << b) : 0));
       }
-      const bool whole =
-          _runsWholeSuite() &&
-          (isDram ? length >= (uint32_t)(bank + 1) * RamTests::BANK_BYTES
-                  : length == (uint32_t)(MemoryMap::VIDEO_RAM_END - MemoryMap::VIDEO_RAM_START));
+      const bool whole = _runsWholeSuite() &&
+                         (isDram ? _summary.length >= (uint32_t)(bank + 1) * RamTests::BANK_BYTES
+                                 : _summary.length == (uint32_t)(MemoryMap::VIDEO_RAM_END -
+                                                                 MemoryMap::VIDEO_RAM_START));
       if (firstBank + bank < Probes::DRAM_BANKS) {
         ProbeEvidence::ofRamBank(_probes, (uint8_t)(firstBank + bank), _testedBits, wrong, whole,
                                  findings);
@@ -611,18 +621,18 @@ void RAMTestSuiteConsole::runSpecializedTest(uint16_t start, uint32_t requestedL
 
   if (outcome == TestOutcome::INCONCLUSIVE) {
     Globals.logger.warnF(F("%S: RESULT INCONCLUSIVE errors=%lu ms=%lu, ROM canary"), _tag,
-                         (unsigned long)totalErrorsOverall, elapsedMs);
+                         (unsigned long)_summary.totalErrors, elapsedMs);
   } else if (outcome == TestOutcome::PASS) {
     Globals.logger.infoF(F("%S: RESULT PASS errors=0 ms=%lu"), _tag, elapsedMs);
-  } else if (failed == 0) {
+  } else if (_summary.failed == 0) {
     // No pass found anything; the check of two values after them did.
     Globals.logger.errF(F("%S: RESULT FAIL errors=%lu no two values kept ms=%lu"), _tag,
-                        (unsigned long)totalErrorsOverall, elapsedMs);
+                        (unsigned long)_summary.totalErrors, elapsedMs);
   } else {
     Globals.logger.errF(
         F("%S: RESULT FAIL errors=%lu first=%04X exp=%02X bits=%02X failedPasses=%u ms=%lu"), _tag,
-        (unsigned long)totalErrorsOverall, firstFailed.firstAddress, firstFailed.firstExpected,
-        firstFailed.firstDiff, RamTests::passCount(failed), elapsedMs);
+        (unsigned long)_summary.totalErrors, _summary.firstAddress, _summary.firstExpected,
+        _summary.firstDiff, RamTests::passCount(_summary.failed), elapsedMs);
   }
 
   // The result first, and what it is the result of: the introduction with

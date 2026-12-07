@@ -127,6 +127,7 @@ class RAMTestSuiteConsole : public ConsoleScreen {
   void _printBanks(bool& everyBitWrong);
   // "DRAM: Main board bit 3 (Z19) errors=412", for every bit with errors.
   void _logChips();
+  void _finishRun(uint16_t start, unsigned long elapsedMs);
 
   // The footer with one hint, drawn at once.
   void _showFooter(const __FlashStringHelper* hint);
