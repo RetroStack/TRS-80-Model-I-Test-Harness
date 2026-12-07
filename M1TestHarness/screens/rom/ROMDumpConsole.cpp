@@ -95,9 +95,9 @@ void ROMDumpConsole::_executeOnce() {
 
   println();
   setTextInk(*this);
-  print(F("Sent "));
+  printText(*this, TX("Sent "));
   print(sent);
-  println(F(" bytes."));
+  printLine(*this, TX(" bytes."));
   if (!stopped) {
     printWrapped(*this, TX("The value after each range is the sum of its bytes, as ROM Detection "
                            "shows it."));

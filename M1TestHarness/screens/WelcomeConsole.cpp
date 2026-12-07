@@ -47,7 +47,7 @@ void WelcomeConsole::_executeOnce() {
 
   setInk(*this, Ink::GREEN);
   setTextSize(2);
-  println(F("TRS-80 Model I"));
+  printLine(*this, TX("TRS-80 Model I"));
 
   setTextSize(1);
   setTextInk(*this);

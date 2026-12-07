@@ -247,7 +247,7 @@ void printResultLine(ConsoleScreen& console, const __FlashStringHelper* what,
                                 (uint8_t)strlen_P((const char*)outcome));
   setInk(console, ink);
   if (framed) {
-    console.print(F("=== "));
+    printText(console, TX("=== "));
   }
   console.print(what);
   console.print(F(": "));

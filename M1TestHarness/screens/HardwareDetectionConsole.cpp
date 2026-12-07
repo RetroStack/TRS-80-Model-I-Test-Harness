@@ -346,14 +346,14 @@ void HardwareDetectionConsole::_displayResults(bool complete) {
   // The board revision cannot be detected from the expansion connector. It is
   // the operator's setting, shown as such and never changed here.
   setTextInk(*this);
-  print(F("Board Rev: "));
+  printText(*this, TX("Board Rev: "));
   setInk(*this, Ink::VALUE);
   print(Globals.getBoardRevisionString());
   if (Globals.getBoardRevision() == BoardRevision::UNKNOWN) {
     println();
     printWrappedIn(*this, Ink::TEXT, TX("Set Board Rev in the main menu."), 2);
   } else {
-    println(F(" (manual)"));
+    printLine(*this, TX(" (manual)"));
   }
   // What it looks like from here: a hint, with its other explanations in
   // the guide. No line when nothing is ruled out.
@@ -365,7 +365,7 @@ void HardwareDetectionConsole::_displayResults(bool complete) {
     if (_fittingBoards == 0) {
       printWrapped(*this, TX("Pin 39 and RAS*, CAS* fit no board together: see Bus Check."), 2);
     } else {
-      print(wrong ? F("  does not fit: looks like ") : F("  looks like "));
+      printText(*this, wrong ? TX("  does not fit: looks like ") : TX("  looks like "));
       println(boards);
     }
   }
@@ -375,11 +375,11 @@ void HardwareDetectionConsole::_displayResults(bool complete) {
     printWrapped(*this, TX("Nothing was probed. Settings kept."));
   } else {
     setTextInk(*this);
-    print(F("Lowercase Mod: "));
+    printText(*this, TX("Lowercase Mod: "));
     if (_lowerCase.verdict == Detection::LowerCase::INCONCLUSIVE) {
       printLineIn(*this, Ink::WARN, TX("inconclusive"));
       setInk(*this, Ink::VALUE);
-      print(F("  keeping: "));
+      printText(*this, TX("  keeping: "));
       println(Globals.getHasLowerCaseMod() ? F("Yes") : F("No"));
     } else {
       setInk(*this, Ink::VALUE);
@@ -387,7 +387,7 @@ void HardwareDetectionConsole::_displayResults(bool complete) {
     }
 
     setTextInk(*this);
-    print(F("DRAM Detected: "));
+    printText(*this, TX("DRAM Detected: "));
     if (_dram.sizeKB == 0) {
       printLineIn(*this, Ink::FAIL, TX("none"));
     } else {
@@ -402,24 +402,24 @@ void HardwareDetectionConsole::_displayResults(bool complete) {
       setInk(*this, Ink::WARN);
       print(F("  "));
       printHex(*this, _dram.endAddress, 4);
-      print(F(" answers, wrong bits "));
+      printText(*this, TX(" answers, wrong bits "));
       printHex(*this, faulty, 2);
       println();
     }
 
     // What the quick probes found is the diagnosis's to explain.
     setTextInk(*this);
-    print(F("Quick probes: "));
+    printText(*this, TX("Quick probes: "));
     if (_quickProbesFailed == 0) {
       setInk(*this, Ink::PASS);
       print(_quickProbes);
-      println(F(" passed"));
+      printLine(*this, TX(" passed"));
     } else {
       setInk(*this, Ink::FAIL);
       print(_quickProbesFailed);
-      print(F(" of "));
+      printText(*this, TX(" of "));
       print(_quickProbes);
-      println(F(" failed"));
+      printLine(*this, TX(" failed"));
       if (_kept) {
         printWrappedIn(*this, Ink::TEXT, Text::diagnosisNamesParts());
       }
@@ -431,22 +431,23 @@ void HardwareDetectionConsole::_displayResults(bool complete) {
     // Shown, not judged: between the ROM and the keyboard, and its edges.
     setTextInk(*this);
     printHex(*this, _region.first, 4);
-    print(F("-37DF: "));
+    printText(*this, TX("-37DF: "));
     setInk(*this, _region.changing == 0 ? Ink::VALUE : Ink::WARN);
     if (_region.changing == 0) {
-      println(F("quiet"));
+      printLine(*this, TX("quiet"));
     } else {
       print(_region.changing);
-      println(F(" of 16 change"));
+      printLine(*this, TX(" of 16 change"));
     }
     setTextInk(*this);
-    print(F("Edges: "));
+    printText(*this, TX("Edges: "));
     setInk(*this, Detection::edgesAsExpected(_region) ? Ink::VALUE : Ink::WARN);
-    println(Detection::edgesAsExpected(_region) ? F("as on a stock board") : F("odd, see log"));
+    printLine(*this,
+              Detection::edgesAsExpected(_region) ? TX("as on a stock board") : TX("odd, see log"));
 
     // Not settings, and not part of the result: what else the machine is.
     setTextInk(*this);
-    print(F("ROM: "));
+    printText(*this, TX("ROM: "));
     if (_romType != nullptr) {
       setInk(*this, Ink::VALUE);
       println(_romType);
@@ -455,7 +456,7 @@ void HardwareDetectionConsole::_displayResults(bool complete) {
       println(detectionRomNotRecognised());
     }
     setTextInk(*this);
-    print(F("Char Mode: "));
+    printText(*this, TX("Char Mode: "));
     setInk(*this, Ink::VALUE);
     println(_is64Characters ? F("64") : F("32"));
 
@@ -469,10 +470,10 @@ void HardwareDetectionConsole::_displayResults(bool complete) {
   // Configured size can differ from detected once the operator overrides it
   // in DRAMMenu.
   setTextInk(*this);
-  print(F("DRAM Configured: "));
+  printText(*this, TX("DRAM Configured: "));
   setInk(*this, Ink::VALUE);
   if (Globals.getDRAMSizeKB() == 0) {
-    println(F("not set"));
+    printLine(*this, TX("not set"));
   } else {
     print(Globals.getDRAMSizeKB());
     println(_dramAssumed ? F("KB (assumed)") : F("KB"));

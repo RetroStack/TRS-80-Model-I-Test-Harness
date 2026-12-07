@@ -167,24 +167,24 @@ void AboutConsole::_executeOnce() {
   setPagingMode(PAGING_WAIT_BUTTON);
   // Display information about the test harness
   printWrapped(*this, Text::productName());
-  print(F("Version: "));
+  printText(*this, TX("Version: "));
   // VERSION lives in PROGMEM. Passing it to Print::println(const char*)
   // dereferences the flash offset as a RAM address and prints garbage.
   print(reinterpret_cast<const __FlashStringHelper*>(GlobalsClass::VERSION));
-  print(F(" (build "));
+  printText(*this, TX(" (build "));
   print(reinterpret_cast<const __FlashStringHelper*>(GlobalsClass::BUILD_ID));
   println(')');
-  print(F("Library: "));
+  printText(*this, TX("Library: "));
   print(Model1.getVersionMajor());
   print('.');
   print(Model1.getVersionMinor());
   print('.');
   println(Model1.getVersionRevision());
   println();
-  println(F("Developed by:"));
-  println(F(" Ven Reddy, Marcel Erz (RetroStack)"));
+  printLine(*this, TX("Developed by:"));
+  printLine(*this, TX(" Ven Reddy, Marcel Erz (RetroStack)"));
   println();
-  println(F("Repository:"));
+  printLine(*this, TX("Repository:"));
   print(' ');
   println(Text::repositoryHost());
   print(' ');
@@ -197,7 +197,7 @@ void AboutConsole::_executeOnce() {
   char size[12];
   snprintf_P(size, sizeof(size), PSTR("%ux%u"), M1Shield.getScreenWidth(),
              M1Shield.getScreenHeight());
-  print(F("Display: "));
+  printText(*this, TX("Display: "));
   print(displayName);
   if (ConsoleFit::displaySizeFits(consoleColumns(), (uint8_t)strlen(displayName),
                                   (uint8_t)strlen(size))) {
@@ -206,11 +206,11 @@ void AboutConsole::_executeOnce() {
     print(')');
   }
   println();
-  print(F("Board: "));
+  printText(*this, TX("Board: "));
   print(Globals.getBoardRevisionString());
-  print(F("   DRAM: "));
+  printText(*this, TX("   DRAM: "));
   if (Globals.getDRAMSizeKB() == 0) {
-    println(F("not set"));
+    printLine(*this, TX("not set"));
   } else {
     print(Globals.getDRAMSizeKB());
     println(F("KB"));
@@ -222,20 +222,20 @@ void AboutConsole::_executeOnce() {
   // bound.
   println(F("Memory:"));
   const uint16_t freeMem = freeRamBytes();
-  print(F(" Free, heap to stack: "));
+  printText(*this, TX(" Free, heap to stack: "));
   print(freeMem);
-  println(F(" bytes"));
+  printLine(*this, TX(" bytes"));
 
   const uint16_t usedMem = MEGA_SRAM_BYTES - freeMem;
-  print(F(" Used, at most: "));
+  printText(*this, TX(" Used, at most: "));
   print(usedMem);
-  println(F(" bytes"));
+  printLine(*this, TX(" bytes"));
 
   // In tenths of a percent, rounded, in whole numbers: the firmware has no
   // floating point.
   const uint16_t tenths =
       (uint16_t)(((uint32_t)usedMem * 1000 + MEGA_SRAM_BYTES / 2) / MEGA_SRAM_BYTES);
-  print(F(" Usage, at most: "));
+  printText(*this, TX(" Usage, at most: "));
   print(tenths / 10);
   print('.');
   print(tenths % 10);
@@ -258,7 +258,7 @@ Screen* AboutConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t off
     // pasted into a support request.
     logSystemReport();
     if (isSmallDisplay()) {
-      println(F("Report sent."));  // a notification is not drawn there
+      printLine(*this, TX("Report sent."));  // a notification is not drawn there
     } else {
       notifyF(F("Report sent"));
     }

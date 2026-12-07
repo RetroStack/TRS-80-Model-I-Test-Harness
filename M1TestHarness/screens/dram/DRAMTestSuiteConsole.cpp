@@ -56,7 +56,7 @@ void DRAMTestSuiteConsole::_executeOnce() {
   printRange(*this, MemoryMap::DRAM_START, (uint16_t)(MemoryMap::dramEnd(dramSizeKB) - 1));
   print(F(" ("));
   print(dramSizeKB);
-  print(F("KB), "));
+  printText(*this, TX("KB), "));
   _printPasses();
 
   // In 32 bits: 1024 * 64 would wrap to 0 in 16, and a length of 0 is exactly

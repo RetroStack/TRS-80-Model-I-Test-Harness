@@ -43,7 +43,7 @@ void EiRamTestSuiteConsole::_executeOnce() {
   for (uint8_t bank = 0; bank < EiChecks::BANKS; bank++) {
     printHex(*this, EiChecks::bankStart(bank), 4);
     setInk(*this, answers[bank] ? Ink::VALUE : Ink::WARN);
-    println(answers[bank] ? F(": memory answers") : F(": nothing answers"));
+    printLine(*this, answers[bank] ? TX(": memory answers") : TX(": nothing answers"));
     setTextInk(*this);
   }
   // A bank that does not answer is shown as a warning, and logged as one.
@@ -64,7 +64,7 @@ void EiRamTestSuiteConsole::_executeOnce() {
 
   // What is about to be tested.
   const uint16_t start = EiChecks::bankStart(_firstBank);
-  print(F("EI RAM "));
+  printText(*this, TX("EI RAM "));
   printRange(*this, start, (uint16_t)(start + (uint16_t)(_bankCount * RamTests::BANK_BYTES - 1)));
   print(F(", "));
   _printPasses();

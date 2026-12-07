@@ -182,7 +182,7 @@ bool RAMTestSuiteConsole::_runsWholeSuite() const {
 void RAMTestSuiteConsole::_printPasses() {
   const uint8_t count = RamTests::passCount(_passes);
   print(count);
-  println(count == 1 ? F(" pass") : F(" passes"));
+  printLine(*this, count == 1 ? TX(" pass") : TX(" passes"));
   if (_runsWholeSuite()) {
     return;
   }
@@ -190,7 +190,7 @@ void RAMTestSuiteConsole::_printPasses() {
   // the first of them names it.
   for (uint8_t pass = 0; pass < RamTests::PASS_COUNT; pass++) {
     if (RamTests::hasPass(_passes, pass)) {
-      print(F("Only: "));
+      printText(*this, TX("Only: "));
       println(algorithmName(RamTests::passAt(pass).algorithm, isSmallDisplay()));
       return;
     }
@@ -224,7 +224,7 @@ void RAMTestSuiteConsole::printIcReferences(RamBanks banks, uint8_t bankCount) {
       print((const __FlashStringHelper*)RamIcNames::bankAt(banks, bank)->board);
       print(F(": "));
     } else {
-      print(F("IC References: "));
+      printText(*this, TX("IC References: "));
     }
     // A chip's name whole, on the next line where it does not fit this one:
     // it is the chip to pull.
@@ -374,7 +374,7 @@ __attribute__((noinline)) RamTests::Result RAMTestSuiteConsole::_runPass(uint8_t
     // Ended early by the operator: what it read until then, and no verdict -
     // the rest of its range was not read.
     setInk(*this, Ink::WARN);
-    print(F(" stopped"));
+    printText(*this, TX(" stopped"));
     if (result.totalErrors != 0) {
       print(F(" ("));
       print(result.totalErrors);
@@ -693,7 +693,7 @@ void RAMTestSuiteConsole::_printBanks(bool& everyBitWrong) {
     bool allWrong = true;
     for (uint8_t b = 0; b < 8; b++) {
       setTextInk(*this);
-      print(F("Bit "));
+      printText(*this, TX("Bit "));
       print(b);
       print(F(" ("));
       print((const __FlashStringHelper*)RamIcNames::bankAt(banks, bank)->ics[b]);
@@ -725,15 +725,15 @@ void RAMTestSuiteConsole::_printSummary(bool clear) {
   bool everyBitWrong = false;
   if (run.stopped) {
     printNoVerdict(*this, F("RESULT"), F("ABORTED"));
-    print(F("Stopped in pass "));
+    printText(*this, TX("Stopped in pass "));
     print(run.started);
-    print(F(" of "));
+    printText(*this, TX(" of "));
     print(run.passesToRun);
-    println(F("; no verdict."));
+    printLine(*this, TX("; no verdict."));
     if (run.totalErrors != 0) {
       _printBanks(everyBitWrong);  // what the passes that ran counted
     }
-    print(F("Wrong reads until then: "));
+    printText(*this, TX("Wrong reads until then: "));
     println(run.totalErrors);
   } else {
     printVerdict(*this, F("RESULT"), run.outcome);
@@ -765,22 +765,22 @@ void RAMTestSuiteConsole::_printSummary(bool clear) {
       // cell from a row of them.
       print(F("First: "));
       printHex(*this, run.firstAddress, 4);
-      print(F(" exp 0x"));
+      printText(*this, TX(" exp 0x"));
       printHex(*this, run.firstExpected, 2);
-      print(F(" wrong bits 0x"));
+      printText(*this, TX(" wrong bits 0x"));
       printHex(*this, run.firstDiff, 2);
       println();
 
       // Which passes found something: an algorithm looks for one kind of
       // fault, and a chip that is dead fails them all.
       if (run.passesToRun > 1) {
-        print(F("Failed passes: "));
+        printText(*this, TX("Failed passes: "));
         if (run.failed == _passes) {
-          print(F("all "));
+          printText(*this, TX("all "));
           println(run.passesToRun);
         } else {
           print(RamTests::passCount(run.failed));
-          print(F(" of "));
+          printText(*this, TX(" of "));
           println(run.passesToRun);
           for (uint8_t pass = 0; pass < RamTests::PASS_COUNT; pass++) {
             if (RamTests::hasPass(run.failed, pass)) {

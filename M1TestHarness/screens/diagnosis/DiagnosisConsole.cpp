@@ -64,7 +64,7 @@ class DiagnosisConsole::Page : public Ledger::Reader {
       return;
     }
     setInk(_console, Ink::WARN);
-    _console.print(F("No table of parts for "));
+    printText(_console, TX("No table of parts for "));
     _console.println(Globals.getBoardRevisionString());
     printWrappedIn(_console, Ink::TEXT,
                    TX("The ledger knows the Rev G main board, with an Expansion "
@@ -76,7 +76,7 @@ class DiagnosisConsole::Page : public Ledger::Reader {
       char text[RevisionHints::TEXT_SIZE];
       RevisionHints::describe(boards, text, sizeof(text));
       setInk(_console, Ink::VALUE);
-      _console.print(F("HW Detection: looks like "));
+      printText(_console, TX("HW Detection: looks like "));
       _console.println(text);
     }
   }
@@ -135,32 +135,32 @@ class DiagnosisConsole::Page : public Ledger::Reader {
     }
     stayed = outcome == SwapCheck::Outcome::STAYED;
     setInk(_console, Ink::STEP);
-    _console.print(F("SWAPPED "));
+    printText(_console, TX("SWAPPED "));
     _console.print(from);
-    _console.print(F(" AND "));
+    printText(_console, TX(" AND "));
     _console.println(with);
     switch (outcome) {
       case SwapCheck::Outcome::WAITING:
         runAgain = area;
         setInk(_console, Ink::PROMPT);
-        _console.print(F("Run again: "));
+        printText(_console, TX("Run again: "));
         _console.print(Ledger::areaName((TestArea)area));
-        _console.println(F(" (RIGHT)"));
+        printLine(_console, TX(" (RIGHT)"));
         break;
       case SwapCheck::Outcome::FOLLOWED:
         setInk(_console, Ink::FAIL);
-        _console.print(F("Now at "));
+        printText(_console, TX("Now at "));
         _console.print(with);
-        _console.println(F(": it went with the chip."));
+        printLine(_console, TX(": it went with the chip."));
         printWrappedIn(_console, Ink::TEXT,
                        TX("The chip in that socket now is the faulty one. Replace it, "
                           "then clear the ledger (LEFT)."));
         break;
       case SwapCheck::Outcome::STAYED:
         setInk(_console, Ink::WARN);
-        _console.print(F("Still at "));
+        printText(_console, TX("Still at "));
         _console.print(from);
-        _console.println(F(", with another chip."));
+        printLine(_console, TX(", with another chip."));
         printWrappedIn(_console, Ink::TEXT,
                        TX("The chip that was there is good. Left are its socket, the "
                           "solder and traces there, and the other suspects."));
@@ -224,9 +224,9 @@ class DiagnosisConsole::Page : public Ledger::Reader {
       return;
     }
     setTextInk(_console);
-    _console.print(F("...and "));
+    printText(_console, TX("...and "));
     _console.print(count);
-    _console.println(F(" more"));
+    printLine(_console, TX(" more"));
   }
 
   void failure(const char* what, Ledger::Failure kind) override {
@@ -267,11 +267,11 @@ class DiagnosisConsole::Page : public Ledger::Reader {
     }
     _console.println();
     setInk(_console, Ink::PROMPT);
-    _console.print(F("NEXT: "));
+    printText(_console, TX("NEXT: "));
     _console.print(Ledger::testName(test));
-    _console.print(F(" (RIGHT): decides "));
+    printText(_console, TX(" (RIGHT): decides "));
     _console.print(decides);
-    _console.println(F(" faults"));
+    printLine(_console, TX(" faults"));
   }
 
   void stateBegin(Diagnosis::PartState state, uint8_t count) override {
@@ -429,16 +429,16 @@ void DiagnosisConsole::_printSwap() {
   Ledger::describePart(_offerWith, with, sizeof(with), same, sizeof(same), unused);
 
   setInk(*this, Ink::STEP);
-  print(F("SWAP "));
+  printText(*this, TX("SWAP "));
   print(from);
-  print(F(" AND "));
+  printText(*this, TX(" AND "));
   println(with);
   setTextInk(*this);
-  print(F("Both are "));
+  printText(*this, TX("Both are "));
   print(value);
   print(F("; "));
   print(with);
-  println(F(" is tested good."));
+  printLine(*this, TX(" is tested good."));
   println();
   printWrapped(*this, onInterface ? F("1. Switch the Expansion Interface off, and the Model I.")
                                   : F("1. Switch the Model I off."));
@@ -508,7 +508,7 @@ void DiagnosisConsole::_executeOnce() {
   // those of both.
   const Target::Kind target = Globals.getTarget();
   setInk(*this, Ink::STEP);
-  print(F("PARTS LEDGER  "));
+  printText(*this, TX("PARTS LEDGER  "));
   if (target == Target::Kind::EI_ALONE) {
     println(Globals.getTargetString());
   } else {
@@ -559,11 +559,11 @@ void DiagnosisConsole::_executeOnce() {
     println();
     setInk(*this, Ink::PROMPT);
     if (_next == SwapCheck::NO_AREA) {
-      println(F("NEXT: nothing is left to ask."));
+      printLine(*this, TX("NEXT: nothing is left to ask."));
     } else {
-      print(F("NEXT: "));
+      printText(*this, TX("NEXT: "));
       print(Ledger::areaName((TestArea)_next));
-      println(F(" (RIGHT): every cell"));
+      printLine(*this, TX(" (RIGHT): every cell"));
     }
   }
 
@@ -592,7 +592,7 @@ void DiagnosisConsole::_executeOnce() {
   }
   if (_offerFrom != SwapCheck::NO_PART) {
     setInk(*this, Ink::PROMPT);
-    print(F("SELECT: swap "));
+    printText(*this, TX("SELECT: swap "));
     println(page.offer);
   }
   _showFooter();

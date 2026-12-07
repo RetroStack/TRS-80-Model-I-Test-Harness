@@ -99,29 +99,29 @@ void ShieldTestConsole::_show() {
     println();
   }
 
-  print(F("Down: "));
+  printText(*this, TX("Down: "));
   ShieldButtons::formatNames(_buttons.down, names);
   setInk(*this, Ink::VALUE);
   println(names);
 
   setTextInk(*this);
-  print(F("Seen: "));
+  printText(*this, TX("Seen: "));
   print(ShieldButtons::count(_buttons.seen));
-  print(F(" of "));
+  printText(*this, TX(" of "));
   println(ShieldButtons::COUNT);
 
   if (ShieldButtons::allSeen(_buttons)) {
     printLineIn(*this, Ink::PASS, TX("All six buttons seen."));
   } else {
     setInk(*this, Ink::WARN);
-    print(F("Not yet: "));
+    printText(*this, TX("Not yet: "));
     ShieldButtons::formatNames(ShieldButtons::missing(_buttons), names);
     println(names);
   }
 
   setTextInk(*this);
   if (HARNESS_ENABLE_JOYSTICK != 0) {
-    print(F("Joystick: "));
+    printText(*this, TX("Joystick: "));
     print((const __FlashStringHelper*)FlashList::nth(
         SHIELD_JOYSTICK_DIRECTIONS, (uint8_t)(_joystick & (uint8_t)~SHIELD_JOYSTICK_PRESSED)));
     println((_joystick & SHIELD_JOYSTICK_PRESSED) != 0 ? F(", pressed") : F(""));

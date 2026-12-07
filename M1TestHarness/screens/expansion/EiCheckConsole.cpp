@@ -74,7 +74,7 @@ void eiPrintStatus(ConsoleScreen& console, const __FlashStringHelper* what,
   setInk(console, Ink::DATA);
   printHex(console, status.value, 2);
   setTextInk(console);
-  console.print(F(" driven "));
+  printText(console, TX(" driven "));
   printHex(console, status.driven, 2);
   console.println();
 }
@@ -117,7 +117,7 @@ void EiCheckConsole::_showAsk() {
                     "port too."));
   printWrappedIn(*this, Ink::WARN, TX("Take any disks out of the drives. Unplug a printer."));
   printWrappedIn(*this, Ink::TEXT, TX("Plug on J4: pins 3-21, 5-23, 7-25, 9-28."));
-  print(F("Plug fitted: "));
+  printText(*this, TX("Plug fitted: "));
   setInk(*this, Ink::VALUE);
   println(_plug ? F("yes") : F("no"));
   printWrappedIn(*this, Ink::PROMPT, TX("SELECT: plug yes/no. RIGHT twice: start. MENU: back."));
@@ -225,7 +225,7 @@ void EiCheckConsole::_runWrites() {
   eiPrintCheck(*this, F("Motor timer holds 1.5 s     "), result.motorHolds);
   eiPrintCheck(*this, F("and lets go within 5 s      "), result.motorReleases);
   setTextInk(*this);
-  print(F("Motor timer: "));
+  printText(*this, TX("Motor timer: "));
   setInk(*this, Ink::VALUE);
   print(result.motorMs);
   printLineIn(*this, Ink::TEXT, F(" ms"));
@@ -326,11 +326,11 @@ void EiCheckConsole::_runCheck() {
   eiPrintCheck(*this, F("INT* low when it asks       "), clock.intFollows);
   eiPrintCheck(*this, F("INT* let go by the read     "), clock.intReleased);
   setTextInk(*this);
-  print(F("Asks "));
+  printText(*this, TX("Asks "));
   setInk(*this, Ink::VALUE);
   print(clock.ticks);
   setTextInk(*this);
-  print(F(" times a second: "));
+  printText(*this, TX(" times a second: "));
   setInk(*this, rate == EiChecks::Rate::RIGHT ? Ink::PASS : Ink::FAIL);
   println(rate == EiChecks::Rate::RIGHT    ? Text::outcomeWord(TestOutcome::PASS)
           : rate == EiChecks::Rate::NONE   ? F("never")
@@ -359,11 +359,11 @@ void EiCheckConsole::_runCheck() {
   RamBanks names = DRAMTestSuiteConsole::banks() + EiChecks::FIRST_BANK;
   for (uint8_t bank = 0; bank < EiChecks::BANKS; bank++) {
     setTextInk(*this);
-    print(F("RAM "));
+    printText(*this, TX("RAM "));
     printHex(*this, EiChecks::bankStart(bank), 4);
     print(F(": "));
     if (!banks[bank].answers) {
-      println(F("nothing answers"));
+      printLine(*this, TX("nothing answers"));
     } else if (banks[bank].wrong == 0) {
       setInk(*this, Ink::PASS);
       println(Text::outcomeWord(TestOutcome::PASS));
@@ -406,12 +406,12 @@ void EiCheckConsole::_runCheck() {
                        requests.driven);
   const Rs232Check::Verdict card = Rs232Check::verdictOf(rs232);
   setTextInk(*this);
-  print(F("37E1-37E3 as 37E0: "));
+  printText(*this, TX("37E1-37E3 as 37E0: "));
   setInk(*this, aliases == EiAliases::ALL ? Ink::VALUE : Ink::WARN);
   println(aliases == EiAliases::ALL ? F("yes") : F("no"));
   Globals.logger.infoF(F("EI: aliases 37E1-37E3 answered=%X of 7"), aliases);
   setTextInk(*this);
-  print(F("RS-232 E8-EB: "));
+  printText(*this, TX("RS-232 E8-EB: "));
   setInk(*this, card == Rs232Check::Verdict::ODDLY ? Ink::WARN : Ink::VALUE);
   println(card == Rs232Check::Verdict::NO_CARD   ? F("no card")
           : card == Rs232Check::Verdict::ANSWERS ? F("a card answers")

@@ -125,7 +125,7 @@ void CassetteTestSuiteConsole::_showConnectionInstructions() {
                  TX("Tests the Model I's cassette port through its cable: the motor relay, "
                     "the three levels of the output, and the input."));
   println();
-  println(F("Needs:"));
+  printLine(*this, TX("Needs:"));
   printWrapped(*this, TX("- The cassette cable from the Model I to the shield"));
   printWrapped(*this, TX("- No recorder on that cable"));
   println();
@@ -172,7 +172,7 @@ void CassetteTestSuiteConsole::_runAllTests() {
         (const __FlashStringHelper*)FlashList::nth(CASSETTE_STEP_NAMES, done);
     setInk(*this, Ink::STEP);
     print(name);
-    print(F("... "));
+    printText(*this, TX("... "));
 
     char detail[DETAIL_SIZE];
     detail[0] = '\0';
@@ -204,9 +204,9 @@ void CassetteTestSuiteConsole::_runAllTests() {
     println();
     printNoVerdict(*this, F("RESULT"), F("ABORTED"));
     setTextInk(*this);
-    print(F("Stopped before step "));
+    printText(*this, TX("Stopped before step "));
     print(done + 1);
-    print(F(" of "));
+    printText(*this, TX(" of "));
     print(STEP_COUNT);
     println('.');
     printWrapped(*this, Text::pressMenuForBack());
@@ -236,11 +236,11 @@ void CassetteTestSuiteConsole::_runAllTests() {
   println();
   printVerdict(*this, F("RESULT"), outcome);
   setTextInk(*this);
-  print(F("Passed "));
+  printText(*this, TX("Passed "));
   print(passed);
-  print(F(", failed "));
+  printText(*this, TX(", failed "));
   print(failed);
-  print(F(", no answer "));
+  printText(*this, TX(", no answer "));
   println(noAnswer);
 
   if (outcome == TestOutcome::INCONCLUSIVE) {

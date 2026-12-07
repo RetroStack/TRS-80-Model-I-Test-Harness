@@ -160,7 +160,7 @@ void TargetConsole::_ask() {
   println();
   if (_launchedFromMenu) {
     setTextInk(*this);
-    print(F("SET: "));
+    printText(*this, TX("SET: "));
     println(Globals.getTargetString());
   }
   _printChoice(true);
@@ -195,7 +195,7 @@ void TargetConsole::_printPrompt() {
 
 void TargetConsole::_printChoice(bool proposed) {
   setInk(*this, Target::needsConfirmation(_choice) ? Ink::WARN : Ink::VALUE);
-  print(proposed ? F("LOOKS LIKE: ") : F("YOU SAY: "));
+  printText(*this, proposed ? TX("LOOKS LIKE: ") : TX("YOU SAY: "));
   print(Globals.getTargetString(_choice));
   println(proposed && Target::needsConfirmation(_choice) ? F("?") : F(""));
 }

@@ -80,9 +80,9 @@ void ROMDetectionConsole::_executeOnce() {
 
   setProgressValue(85);
   setInk(*this, Ink::STEP);
-  print(F("Identifying ROM type..."));
+  printText(*this, TX("Identifying ROM type..."));
   const __FlashStringHelper* romType = Globals.rom.identifyROM();
-  println(F(" done"));
+  printLine(*this, TX(" done"));
 
   bus.release();
   // The checksums are read, not watched: a full page waits for a button.
@@ -95,7 +95,7 @@ void ROMDetectionConsole::_executeOnce() {
   // about them being faulty: a version the table lacks reads the same way as
   // a set with one bad chip.
   setTextInk(*this);
-  print(F("ROM Type: "));
+  printText(*this, TX("ROM Type: "));
   TestOutcome outcome;
   if (romType != nullptr) {
     outcome = TestOutcome::PASS;
@@ -190,9 +190,9 @@ void ROMDetectionConsole::_checkWrites() {
   bus.release();
   println();
   setTextInk(*this);
-  print(F("Writes to the ROM: "));
+  printText(*this, TX("Writes to the ROM: "));
   setInk(*this, changed == 0 ? Ink::VALUE : Ink::WARN);
-  println(changed == 0 ? F("ignored") : F("kept, memory answers"));
+  printLine(*this, changed == 0 ? TX("ignored") : TX("kept, memory answers"));
   M1Shield.display();
   Globals.logger.infoF(F("ROM: writes ignored A=%u B=%u C=%u (shown, not judged)"),
                        (changed & 1) == 0 ? 1u : 0u, (changed & 2) == 0 ? 1u : 0u,

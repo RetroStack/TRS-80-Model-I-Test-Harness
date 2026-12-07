@@ -360,7 +360,7 @@ static ResetButtonTestResult verifyResetButton(ConsoleScreen& console) {
   printWrapped(console, TX("Press and release RESET on the Model I."));
   console.println();
   setInk(console, Ink::YELLOW);
-  console.print(F("Waiting for RESET: "));
+  printText(console, TX("Waiting for RESET: "));
 
   // SYS_RES was HIGH when this wait begins (or the function returned above),
   // so LOW now means it went from HIGH to LOW - the button was pressed.
@@ -375,7 +375,7 @@ static ResetButtonTestResult verifyResetButton(ConsoleScreen& console) {
   }
 
   setInk(console, Ink::PASS);
-  console.print(F("RESET pressed."));
+  printText(console, TX("RESET pressed."));
   console.println();
 
   // Wait a moment to confirm the signal stays low
@@ -646,7 +646,7 @@ void BusCheckConsole::_beginStep(const __FlashStringHelper* label, uint8_t progr
 }
 
 void BusCheckConsole::_endStep(uint8_t progress) {
-  println(F(" done"));
+  printLine(*this, TX(" done"));
   setProgressValue(progress);
 }
 
@@ -689,7 +689,7 @@ void BusCheckConsole::_printLineList(const __FlashStringHelper* label, uint16_t 
     from = LineList::format(namer, mask, width, from, room, text);
     println(text);
     if (from < width) {
-      print(F("    "));
+      printText(*this, TX("    "));
       room = columns > indent ? (uint8_t)(columns - indent) : 0;
     }
   }
@@ -837,7 +837,7 @@ void BusCheckConsole::_recordEvidence(const Results& results) {
 // board full of faults.
 void BusCheckConsole::_listenForModel1() {
   setInk(*this, Ink::STEP);
-  print(F("Listening for the Model I..."));
+  printText(*this, TX("Listening for the Model I..."));
 
   ControlLines::release(ControlLine::RAS);
   ControlLines::release(ControlLine::RD);
@@ -848,7 +848,7 @@ void BusCheckConsole::_listenForModel1() {
   const __FlashStringHelper* format =
       F("Diag: Model I %S (RAS* edges=%u RD* edges=%u in %u samples)");
   if (_modelRunning) {
-    println(F(" running"));
+    printLine(*this, TX(" running"));
     Globals.logger.infoF(format, F("running"), activity.rasEdges, activity.rdEdges,
                          activity.samples);
     // Lines that move are not a CPU that works. The ROM's keyboard scan is:
@@ -876,7 +876,7 @@ void BusCheckConsole::_listenForModel1() {
 // is: the run has been aborted.
 bool BusCheckConsole::_checkTestInactive() {
   setInk(*this, Ink::STEP);
-  print(F("Checking TEST*..."));
+  printText(*this, TX("Checking TEST*..."));
 
   // First, check if TEST signal is already active (it shouldn't be). The
   // line's pull-up is on the main board; without one the Mega's own stands
@@ -906,14 +906,14 @@ bool BusCheckConsole::_checkTestInactive() {
                              "does not reach it. Check TEST* on the cable and the shield."));
     } else {
       printWrapped(*this, Text::isModelIOn());
-      println(F("Other causes:"));
+      printLine(*this, TX("Other causes:"));
       printWrapped(*this, TX("- Expansion device holds TEST*"));
       printWrapped(*this, TX("- TEST* shorted to GND"));
     }
     _abortBusTests(false, lowSamples);  // the pin was never driven
     return false;
   }
-  println(F(" OK (HIGH)"));
+  printLine(*this, TX(" OK (HIGH)"));
   setProgressValue(2);
   return true;
 }
@@ -922,7 +922,7 @@ bool BusCheckConsole::_checkTestInactive() {
 // run has been aborted. On true the harness holds the bus.
 bool BusCheckConsole::_activateTest() {
   setInk(*this, Ink::STEP);
-  print(F("Taking the bus (TEST* LOW)..."));
+  printText(*this, TX("Taking the bus (TEST* LOW)..."));
   // Activate TEST signal (active low - BUSREQ) as the library does: the
   // latch LOW, then the pin an output, so that it never drives HIGH.
   Model1LowLevel::writeTEST(LOW);
@@ -947,7 +947,7 @@ bool BusCheckConsole::_activateTest() {
     _abortBusTests(true, lowSamples);  // the pin drives LOW: release the Z80
     return false;
   }
-  println(F(" OK (pin LOW)"));
+  printLine(*this, TX(" OK (pin LOW)"));
   setProgressValue(5);
   return true;
 }
@@ -1009,7 +1009,7 @@ void BusCheckConsole::_runBusChecks(Results& results) {
 // is still held off its bus - and a line that reads both levels floats, which
 // is what the pin does with no Model I attached: INCONCLUSIVE.
 void BusCheckConsole::_releaseTest(Results& results) {
-  print(F("Releasing TEST*..."));
+  printText(*this, TX("Releasing TEST*..."));
   // Deactivate TEST signal (release BUSREQ) as the library does: the pin an
   // input, then its pull-up on. It never drives HIGH.
   Model1LowLevel::configWriteTEST(INPUT);
@@ -1037,7 +1037,8 @@ void BusCheckConsole::_releaseTest(Results& results) {
   // Back to how the library leaves the line while it is idle: an input with
   // its pull-up on.
   Model1LowLevel::writeTEST(HIGH);
-  println(results.testRelease == TestOutcome::PASS ? F(" OK (released)") : F(" ? (floating)"));
+  printLine(*this,
+            results.testRelease == TestOutcome::PASS ? TX(" OK (released)") : TX(" ? (floating)"));
 }
 
 // The one check that needs the operator, and no bus.
@@ -1050,7 +1051,7 @@ void BusCheckConsole::_runResetButtonCheck(Results& results) {
     Globals.logger.infoF(F("Diag: reset not run, no Model I"));
     return;
   }
-  print(F("Testing reset button..."));
+  printText(*this, TX("Testing reset button..."));
   setProgressValue(87);    // Starting reset button test
   StatusLed::attention();  // the operator is asked to press RESET
   results.reset = BusChecks::verifyResetButton(*this);
@@ -1151,7 +1152,7 @@ void BusCheckConsole::_printResults(const Results& results) {
       printLineIn(*this, Ink::WARN, TX("  INCONCLUSIVE (lines follow)"));
       for (uint8_t i = 0; i < crosstalk.count; i++) {
         char name[LineList::MAX_NAME_LENGTH + 1];
-        print(F("    "));
+        printText(*this, TX("    "));
         BusChecks::crosstalkLineName(crosstalk.pairs[i].a, name);
         print(name);
         print(F(" - "));
@@ -1159,7 +1160,7 @@ void BusCheckConsole::_printResults(const Results& results) {
         println(name);
       }
       if (crosstalk.more) {
-        println(F("    and more"));
+        printLine(*this, TX("    and more"));
       }
       setTextInk(*this);
       printWrapped(*this,
@@ -1280,9 +1281,10 @@ void BusCheckConsole::_printOverall(const Results& results, TestOutcome overall)
                             : F("No faults in the data, address and control checks, and TEST* "
                                 "was released."));
   } else if (overall == TestOutcome::INCONCLUSIVE) {
-    println(F("No faults found;"));
+    printLine(*this, TX("No faults found;"));
     print(inconclusiveCount);
-    println(inconclusiveCount == 1 ? F(" check inconclusive.") : F(" checks inconclusive."));
+    printLine(*this,
+              inconclusiveCount == 1 ? TX(" check inconclusive.") : TX(" checks inconclusive."));
     printWrapped(*this,
                  TX("See the INCONCLUSIVE entries above. To re-run: Bus Check in the main menu."));
   } else {
@@ -1308,9 +1310,9 @@ void BusCheckConsole::_printOverall(const Results& results, TestOutcome overall)
     } else if (stuckLines == 1) {
       printWrapped(*this, TX("One line is stuck. Check its buffer and trace (see above)."));
     } else if (results.testRelease == TestOutcome::FAIL) {
-      println(F("See TEST* Release above."));
+      printLine(*this, TX("See TEST* Release above."));
     } else {
-      println(F("See Reset Button Test above."));
+      printLine(*this, TX("See Reset Button Test above."));
     }
   }
   println();

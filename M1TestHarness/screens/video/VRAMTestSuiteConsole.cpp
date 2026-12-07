@@ -30,7 +30,7 @@ void VRAMTestSuiteConsole::_executeOnce() {
   // What is about to be tested.
   print(F("Video RAM "));
   printRange(*this, MemoryMap::VIDEO_RAM_START, (uint16_t)(MemoryMap::VIDEO_RAM_END - 1));
-  print(F(" (1KB), "));
+  printText(*this, TX(" (1KB), "));
   _printPasses();
   printIcReferences(vramBank(), 1);
   printIcNameNote();
