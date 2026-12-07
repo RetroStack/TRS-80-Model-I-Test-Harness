@@ -128,6 +128,14 @@ c++ -std=gnu++11 -I M1TestHarness scripts/diagnosis/replay.cpp -o replay
 ./replay serial.log
 ```
 
+## The packed texts
+
+`test_packed_text` takes every text the firmware writes as `TX("...")` from
+`test/test_packed_text/texts.h`, which `scripts/texts/gen_texts.py` writes with the packed
+texts themselves, and holds each one to what it was written as: unpacked, broken into the
+lines of a panel of every width there is, and formatted as a log line as `vsnprintf()`
+formats the text. A text added or reworded is in it once the generator has run.
+
 ## What these tests cannot see
 
 - **Anything electrical.** Pin sequencing, bus contention, timing against the DRAM refresh

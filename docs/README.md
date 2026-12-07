@@ -80,29 +80,28 @@ to build may depend on an unresolved Spike.** Read it before trusting a document
 Verified against the tree at the time of writing.
 
 **Platform.** Arduino Mega 2560 plus the M1Shield, into the Model I 40-pin expansion
-edge connector. **SRAM is the binding constraint, and since 1.6.0 flash nearly is too.** The
-largest image is 1,868 B below the budget CI holds, and the budget 5,952 B below what the part
-holds; the three fault dictionaries of 1.2.0 were 21 KB of it, and 1.6.0's wider tables and
-board map took 28 KB more. **The first 64 KB of flash is a limit of its own.** Every string
-and table the firmware reads with
-`F()`, `pgm_read_*`, `memcpy_P` or `strcpy_P` has to lie there, since those reads take a 16-bit
-address; `scripts/size_check.sh` fails an image whose flash data ends less than 256 bytes below
+edge connector. **SRAM is the binding constraint.** Flash nearly was too in 1.6.0, whose
+wider tables and board map took 28 KB more; 1.6.1 made the image 30 KB smaller without
+taking anything out, and the largest image is now 32,559 B below the budget CI holds, the
+budget 5,952 B below what the part holds. **The first 64 KB of flash is a limit of its own.**
+Every string and table the firmware reads with `F()`, `TX()`, `pgm_read_*`, `memcpy_P` or
+`strcpy_P` has to lie there, since those reads take a 16-bit address; `scripts/size_check.sh` fails an image whose flash data ends less than 256 bytes below
 it, and reports how much is left. A new screen class costs static RAM as well - its table of
 virtual functions is kept there, 62 bytes of it for a console screen (54 with library 1.4.0) -
 and so does a `switch` that only maps values.
 
 ### Build footprint
 
-Measured for 1.6.0 (6 December 2026), built with library 2.2.1, default options, ST7796
+Measured for 1.6.1 (7 December 2026), built with library 2.2.1, default options, ST7796
 display:
 
 | Build | Flash | Static RAM |
 | --- | --- | --- |
-| PlatformIO, `mega2560_ci` | 245,032 B (96.5%) | 3,490 B (42.6%) |
-| Arduino IDE / arduino-cli | 245,990 B (96.9%) | 3,601 B (44.0%) |
+| PlatformIO, `mega2560_ci` | 214,339 B (84.4%) | 3,478 B (42.5%) |
+| Arduino IDE / arduino-cli | 215,299 B (84.8%) | 3,589 B (43.8%) |
 
-The largest of the nine display builds are the ST7735 one for flash, 246,132 B, and the
-SH1106 one for static RAM, 3,782 B; the two OLED images have no board map and are some
+The largest of the nine display builds are the ST7735 one for flash, 215,441 B, and the
+SH1106 one for static RAM, 3,770 B; the two OLED images have no board map and are some
 8 KB smaller in flash. The budgets CI holds every build to are 248,000 B of flash (200,000 B
 before 1.3.0, 210,000 B in 1.3.0, 220,000 B in 1.4.0 and 1.5.0; 1.6.0's probes, wider fault
 tables, board map and QR codes took 28 KB more on the colour panels; the part holds
@@ -110,15 +109,15 @@ tables, board map and QR codes took 28 KB more on the colour panels; the part ho
 what heap and stack need at most is measured on the simulated bench (Screen Mirror, 3,240 B
 in 1.4.0, 3,500 B in 1.3.0) and held 32 B below the figure the budget is computed from (52 B
 in 1.3.0), and an OLED's 1 KB frame buffer comes on top (`scripts/size_check.sh`). The
-SH1106 image has 48 B of that budget to spare, the SSD1306 image 173 B. 1.5.0 was 216,716 B
-and 3,533 B, 1.4.0 211,022 B and 3,528 B, 1.3.0 198,792 B and 3,190 B (`mega2560`, library
+SH1106 image has 60 B of that budget to spare, the SSD1306 image 185 B. 1.6.0 was 245,032 B
+and 3,490 B, 1.5.0 216,716 B and 3,533 B, 1.4.0 211,022 B and 3,528 B, 1.3.0 198,792 B and 3,190 B (`mega2560`, library
 1.4.0), 1.2.1 191,312 B and 3,367 B, 1.2.0 185,950 B and 3,306 B, 1.1.0 134,034 B and
 2,858 B.
 
 The build options take what is left. `HARNESS_DEBUG` adds some 0.4 KB and the joystick
-1 KB; `HARNESS_EXPERIMENTAL` adds 9 KB, and so leaves the board map out (`config.h`). The
-image with every option on, which CI builds and does not hold to a budget, is 246,172 B of
-flash and 3,552 B of static RAM.
+1 KB; `HARNESS_EXPERIMENTAL` adds 9 KB (1.6.0 left the board map out of such a build to make
+room; since 1.6.1 it has it). The image with every option on and the map, which CI builds
+and does not hold to a budget, is 223,947 B of flash and 3,538 B of static RAM.
 
 The percentages are of what the toolchain reports as the maximum: 253,952 bytes of flash
 (the part's 256 KB less the bootloader) and 8,192 bytes of SRAM. Static RAM is `.data` plus
@@ -169,8 +168,7 @@ have agreed to them; any SD card use, any CAS or CMD parsing.
 **Experimental code.** Written and tested on the host, but judged against limits that come
 from circuit diagrams. Each is a feature to confirm on a known-good machine, not dead code;
 both are compiled in every build, and offered, and linked into the image, only with
-`HARNESS_EXPERIMENTAL=1`. Such a build has no board map (`config.h`): the two features' 9 KB
-of flash and the map's 10 KB do not both fit.
+`HARNESS_EXPERIMENTAL=1`.
 
 | Feature | Where | State | What is missing |
 | --- | --- | --- | --- |

@@ -39,7 +39,8 @@
 # from 1.4.0, whose library (2.2.1) is about 12 KB larger than 1.4.0's;
 # 248,000 since 1.6.0, whose probes, wider fault tables, board map and QR
 # codes need about 25 KB more on the colour panels (244,000 was planned,
-# and passed by 788 B with all of it in).
+# and passed by 788 B with all of it in). 1.6.1 made the image some 31 KB
+# smaller without taking anything out and left the budget where it was.
 #
 # Override with FLASH_BUDGET / RAM_BUDGET / NEAR_MARGIN in the environment.
 set -eu

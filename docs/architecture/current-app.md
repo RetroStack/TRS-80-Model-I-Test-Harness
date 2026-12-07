@@ -140,7 +140,7 @@ without an Arduino dependency, which the host tests compile as it is:
 | `CassetteChecks.h` | What each cassette measurement has to be | Cassette tests |
 | `KeyboardLayout.h`, `KeyGeometry.h`, `KeyTestState.h` | Keys, their sizes on a display, what was pressed | Keyboard test |
 | `ScopeLayout.h`, `BusSnapshot.h`, `ScopeBar.h` | Pages and rows of the plot; the bus as a log line; the soft-key bar's cells, the highlight's moves and the pop-up's box | Oscilloscope |
-| `MirrorView.h` | Scrolling, bars and 32-character columns of the mirror | Screen mirror |
+| `MirrorView.h`, `MirrorFont.h` | Scrolling, bars and 32-character columns of the mirror; the Model I's character shapes, five bytes each, and its block graphics, computed | Screen mirror |
 | `SignalRules.h`, `BusWalk.h` | The generator's settings as a list; which choices need confirming; which addresses the counter skips and how a new address reaches the bus; the walks' values, and Walk all's steps | Signal generator, the oscilloscope's bar |
 | `ShieldButtons.h` | Buttons down and seen | Shield test |
 | `Probes.h`, `ProbeEvidence.h` | A probe is one yes or no about the machine. The quick probes, as templates over a bus; what each test's own result is in probes | HW Detection; Bus Check, the RAM suites, ROM detection |
@@ -160,6 +160,7 @@ without an Arduino dependency, which the host tests compile as it is:
 | `QrCode.h`, `QrPicture.h` | A QR encoder for byte segments, versions 1 to 6; where a code goes on a panel, and Help's own symbol, made once | The board map's link; Help |
 | `RamIcNames.h`, `DramSizes.h` | The chip behind each data bit of each bank, per board family; the sizes the DRAM menu steps through | The RAM suites, EI Check; the DRAM menu |
 | `MenuPages.h`, `Paging.h`, `PageWaitCue.h`, `ConsoleFit.h`, `RefusedRow.h` | Pages of a menu and of the console on the small panels, the cue of a page that waits, what fits a line, the row that showed "No bus" | The menus, the consoles |
+| `PackedText.h`, `FlashList.h` | Texts stored as byte pairs, `TX()`: read a character at a time, broken into lines, formatted as a log line; names one after the other in flash, without padding | Every console, the log |
 | `TextWrap.h`, `TextBuilder.h`, `Bits.h`, `CountOf.h`, `Timing.h`, `SongTiming.h`, `SongNotes.h`, `LogoLayout.h`, `Logo.h`, `IntRise.h`, `FlashData.h`, `test_types.h` | Word wrap, text in a buffer, bit counts, array sizes, timers, the songs' notes, logo scale and image, `INT*` read once it has risen, flash tables on the host, `TestOutcome` | Several |
 
 The tests are in `test/test_*`, one folder per header, and run with `pio test -e native`.
@@ -168,16 +169,18 @@ against, and the board models (`boardsim/`) that the probes, the elimination and
 interface checks are tested on; `scripts/emu_facts.py` checks the memory model's rules
 against an emulator.
 
-Four things are computed, not written. `scripts/check.sh` checks the first three: their files
+Five things are computed, not written. `scripts/check.sh` checks the first four: their files
 against `scripts/generated.sha256` everywhere, CI included; the dictionaries' sources against
-the hash they carry; and, only with a checkout of the reference (`TRS80_M1_INFO`) or of the
-KiCad projects (`TRS80_KICAD`), the board models and the board map against what their
-generators write now. The fourth is run by CI:
+the hash they carry; the packed texts against what their generator writes from the sources
+now; and, only with a checkout of the reference (`TRS80_M1_INFO`) or of the KiCad projects
+(`TRS80_KICAD`), the board models and the board map against what their generators write
+now. The fifth is run by CI:
 
 | What | From | By | Used by |
 | --- | --- | --- | --- |
 | `test/support/boardsim/boards/Board*.h`: a model of each board, part by part and net by net | The KiCad netlists of the reference (`TRS80_M1_INFO`) | `scripts/boardsim/gen_board.py` | The host tests of the probes, of the elimination and of the interface checks; the dictionaries; the simulated bench |
 | `M1TestHarness/dictionaries/Dictionary*.h` and [../reference/parts-coverage.md](../reference/parts-coverage.md): which probe fails for which fault of which part | The board models, with every fault put onto them and the firmware's own probe code run against each | `scripts/diagnosis/gen_dictionary.py` | `Ledger.cpp` |
+| `M1TestHarness/PackedTexts.{h,cpp}`: every `TX()` text, packed | The `TX("...")` texts of `M1TestHarness`, and the pairs in `scripts/texts/pairs.txt` | `scripts/texts/gen_texts.py` | The consoles and the log, through `PackedText.h` |
 | `M1TestHarness/BoardMaps.h`: where each part of the ledger sits on its board | RetroStack's KiCad projects of the Rev G, the ALPS keyboard and the interface's Rev D (`TRS80_KICAD`) | `scripts/boardmap/gen_board_map.py` | The board map |
 | What the firmware image does on those models, pin by pin | `sim/`: the image in an AVR simulator, the board models on its pins | `sim/run.sh` ([../simulated-bench.md](../simulated-bench.md)) | CI, and whoever changes something that touches the bus |
 
@@ -188,7 +191,8 @@ board's memory is, so a table computed for one board judges findings from two wr
 
 Shared code that does depend on the Arduino core: `BusScope.h`, `BusIo.h` (the Model I as the
 host-tested checks see it: `Model1Io` with the bus held, `BusListener` without), `ControlLines.{h,cpp}`,
-`StatusLed.h`, `ConsoleStyle.h`, `Texts.{h,cpp}`, `Buttons.h`, `ScreenFactory.h`,
+`StatusLed.h`, `ConsoleStyle.h`, `ConsoleAccess.h` (what several consoles do alike, as free
+functions), `Texts.{h,cpp}`, `Buttons.h`, `ScreenFactory.h`,
 `MemoryDump.{h,cpp}`, `AutoForward.h`, `Ledger.{h,cpp}` (the ledger read from `Globals` for
 the screen and for the log), `EdgePin39.h` (the one place that names connector pin 39).
 

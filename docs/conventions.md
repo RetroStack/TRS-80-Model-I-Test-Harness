@@ -307,9 +307,11 @@ must be usable without them.
 - Where even the wrapped text is too much for a panel 128 pixels high - six lines - the
   screen has a short one for it (`isSmallDisplay()`), as the welcome screen does.
 - A heading inside the content does not repeat the title above it.
-- Every text is ASCII and is stored in flash (`F()`, `PROGMEM`). A phrase that several
-  screens show exists once: `powerCycleNotice()`, `busRefusedText()` and the texts in
-  `Texts.h`.
+- Every text is ASCII and is stored in flash (`F()`, `PROGMEM`). A text that only the
+  harness prints is packed, `TX("...")`, and printed with `printText()`, `printLine()`,
+  `printWrapped()` and the others of `Texts.h` (`PackedText.h`, CONTRIBUTING). A phrase
+  that several screens show exists once: `powerCycleNotice()`, `busRefusedText()` and the
+  texts in `Texts.h`.
 
 ## 3. The serial log
 
@@ -475,7 +477,11 @@ The library formats a line twice into buffers on the stack: a call needs between
 bytes of stack while it runs, and what is longer than 254 characters is cut off. Heap and
 stack share the few kilobytes that the static data leaves of the 8 KB. So:
 
-- Only the `...F` calls with an `F()` format. Never `info(String)`.
+- Only `logInfo()`, `logWarn()`, `logErr()` and `logByOutcome()` with a `TX()` format
+  (`globals.h`), or the `...F` calls with an `F()` format - where the format is chosen at
+  run time, or a debug line. Never `info(String)`. A packed format is formatted into one
+  line of the library's size, a conversion at a time: it takes no more stack than an
+  `F()` one. An argument for `%S` stays `F()`; the packed calls refuse a `TX()` there.
 - A line is at most 100 characters long.
 - A line is written from a method of the screen, not from a helper deep inside a test loop,
   and never once per byte, cell or sample. A test keeps what it found in a variable and logs
