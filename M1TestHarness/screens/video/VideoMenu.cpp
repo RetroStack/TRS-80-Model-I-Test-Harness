@@ -159,11 +159,11 @@ void VideoMenu::_toggleCharacterMode() {
   // One line, after the fact. A read-back that differs from what was written
   // is the evidence that settles the timing question, so it is a warning.
   if (_is64CharMode == want64) {
-    Globals.logger.infoF(F("Video: character mode %u set, port reads %u"), want64 ? 64 : 32,
-                         _is64CharMode ? 64 : 32);
+    logInfo(TX("Video: character mode %u set, port reads %u"), want64 ? 64 : 32,
+            _is64CharMode ? 64 : 32);
   } else {
-    Globals.logger.warnF(F("Video: character mode %u set, but port reads %u"), want64 ? 64 : 32,
-                         _is64CharMode ? 64 : 32);
+    logWarn(TX("Video: character mode %u set, but port reads %u"), want64 ? 64 : 32,
+            _is64CharMode ? 64 : 32);
   }
 
   // Redraw the menu to show updated config value
@@ -191,7 +191,7 @@ void VideoMenu::_toggleCharacterGen() {
   bus.release();
 
   // The selection is written and cannot be read back.
-  Globals.logger.infoF(F("Video: character generator %S written"), toB ? F("B") : F("A"));
+  logInfo(TX("Video: character generator %S written"), toB ? F("B") : F("A"));
 
   // Redraw the menu to show updated config value
   refreshMenu();

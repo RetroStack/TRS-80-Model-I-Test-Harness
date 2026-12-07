@@ -449,7 +449,7 @@ void DiagnosisConsole::_printSwap() {
                          "with the chip. One fault at a time is assumed."));
   println();
   printWrappedIn(*this, Ink::PROMPT, TX("RIGHT: they are swapped. MENU: not now."));
-  Globals.logger.infoF(F("Swap: offered %s and %s (%s)"), from, with, value);
+  logInfo(TX("Swap: offered %s and %s (%s)"), from, with, value);
 }
 
 // Every part, state by state: the ledger read again, not logged again.
@@ -471,7 +471,7 @@ void DiagnosisConsole::_printClear() {
                      : F("Clear the ledger? Nothing is recorded."));
   println();
   printWrappedIn(*this, Ink::PROMPT, TX("RIGHT: clear it. MENU: keep it."));
-  Globals.logger.infoF(F("Ledger: clear asked"));
+  logInfo(TX("Ledger: clear asked"));
 }
 
 void DiagnosisConsole::_executeOnce() {
@@ -631,7 +631,7 @@ Screen* DiagnosisConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t
   }
   if (_mode == Mode::CLEAR) {
     if (action & BUTTON_MENU) {
-      Globals.logger.infoF(F("Ledger: kept"));
+      logInfo(TX("Ledger: kept"));
       return makeScreen<DiagnosisConsole>();
     }
     if ((action & RIGHT_ANY) && pressIsDeliberate()) {
@@ -678,7 +678,7 @@ Screen* DiagnosisConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t
         bool onInterface = false;
         Ledger::describePart(_offerFrom, from, sizeof(from), value, sizeof(value), onInterface);
         Ledger::describePart(_offerWith, with, sizeof(with), value, sizeof(value), onInterface);
-        Globals.logger.infoF(F("Swap: entered %s and %s"), from, with);
+        logInfo(TX("Swap: entered %s and %s"), from, with);
         Globals.beginSwap(_offerFrom, _offerWith, _stayed);
       }
       return next;

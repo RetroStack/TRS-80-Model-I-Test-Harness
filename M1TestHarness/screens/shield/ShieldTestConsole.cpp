@@ -146,13 +146,12 @@ Screen* ShieldTestConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_
 void ShieldTestConsole::close() {
   // What a report about a button that does not work needs.
   if (ShieldButtons::allSeen(_buttons)) {
-    Globals.logger.infoF(F("Shield: buttons seen=%u of %u"), ShieldButtons::COUNT,
-                         ShieldButtons::COUNT);
+    logInfo(TX("Shield: buttons seen=%u of %u"), ShieldButtons::COUNT, ShieldButtons::COUNT);
   } else {
     char names[ShieldButtons::NAMES_SIZE];
     ShieldButtons::formatNames(ShieldButtons::missing(_buttons), names);
-    Globals.logger.warnF(F("Shield: buttons seen=%u of %u, not seen: %s"),
-                         ShieldButtons::count(_buttons.seen), ShieldButtons::COUNT, names);
+    logWarn(TX("Shield: buttons seen=%u of %u, not seen: %s"), ShieldButtons::count(_buttons.seen),
+            ShieldButtons::COUNT, names);
   }
 
   StatusLed::off();

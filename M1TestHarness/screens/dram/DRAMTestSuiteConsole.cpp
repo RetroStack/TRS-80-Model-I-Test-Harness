@@ -45,7 +45,7 @@ void DRAMTestSuiteConsole::_executeOnce() {
   // Validate DRAM size
   if (dramSizeKB == 0) {
     printWrappedIn(*this, Ink::FAIL, Text::dramSizeNotSet());
-    Globals.logger.errF(F("DRAM: RESULT SKIPPED DRAM size is not set"));
+    logErr(TX("DRAM: RESULT SKIPPED DRAM size is not set"));
     printWrappedIn(*this, Ink::TEXT, Text::pressMenuForBack());
     _cannotStart();
     return;
@@ -67,7 +67,7 @@ void DRAMTestSuiteConsole::_executeOnce() {
   if (bankCount > 1 && !upperBanksNamed()) {
     printWrapped(*this, TX("Above 16K: Target says Model I, without an interface, so no chips are "
                            "named there."));
-    Globals.logger.infoF(F("DRAM: above 16K by bit, no chips named: the target is Model I"));
+    logInfo(TX("DRAM: above 16K by bit, no chips named: the target is Model I"));
   }
   printIcNameNote();
   println();
@@ -91,7 +91,7 @@ void DRAMTestSuiteConsole::_executeOnce() {
     printWrappedRam(*this, warning);
     println();
     setTextInk(*this);
-    Globals.logger.warnF(F("DRAM: testing %uKB, detected %uKB"), dramSizeKB, detectedKB);
+    logWarn(TX("DRAM: testing %uKB, detected %uKB"), dramSizeKB, detectedKB);
   }
 
   _printStartPrompt();

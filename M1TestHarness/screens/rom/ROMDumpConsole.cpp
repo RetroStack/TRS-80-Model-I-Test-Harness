@@ -44,7 +44,7 @@ void ROMDumpConsole::_executeOnce() {
   BusScope bus;
   if (!bus.acquire(F("ROM dump"))) {
     printBusRefused(*this);
-    Globals.logger.errF(F("ROM: DUMP SKIPPED bus not available"));
+    logErr(TX("ROM: DUMP SKIPPED bus not available"));
     println();
     printWrapped(*this, Text::pressMenuForBack());
     _showFooter(Hint::back());
@@ -68,23 +68,21 @@ void ROMDumpConsole::_executeOnce() {
 
     // What the lines that follow are, and where they end: a captured log is
     // cut apart at these two lines.
-    Globals.logger.infoF(F("ROM: DUMP BEGIN rom=%c range=%04X-%04X"), letter, start,
-                         (uint16_t)(end - 1));
+    logInfo(TX("ROM: DUMP BEGIN rom=%c range=%04X-%04X"), letter, start, (uint16_t)(end - 1));
     const MemoryDump dump = dumpMemoryToSerial(start, end);
     sent += dump.bytes;
 
     if (dump.stopped) {
       stopped = true;
       printLineIn(*this, Ink::WARN, TX(" stopped"));
-      Globals.logger.warnF(F("ROM: DUMP ABORTED rom=%c bytes=%lu"), letter,
-                           (unsigned long)dump.bytes);
+      logWarn(TX("ROM: DUMP ABORTED rom=%c bytes=%lu"), letter, (unsigned long)dump.bytes);
     } else {
       setInk(*this, Ink::DATA);
       print(F(" 0x"));
       printHex(*this, dump.checksum, 4);
       println();
-      Globals.logger.infoF(F("ROM: DUMP END rom=%c bytes=%lu checksum=%04X"), letter,
-                           (unsigned long)dump.bytes, dump.checksum);
+      logInfo(TX("ROM: DUMP END rom=%c bytes=%lu checksum=%04X"), letter, (unsigned long)dump.bytes,
+              dump.checksum);
     }
   }
 

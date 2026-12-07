@@ -75,13 +75,13 @@ Screen* VideoTestScreensMenu::_getSelectedMenuItemScreen(int index) {
   if (index == ITEM_LOOKS_RIGHT) {
     // An answer is about a pattern: without one there is nothing to judge.
     if (_currentTestScreen == NO_TEST_SCREEN) {
-      Globals.logger.infoF(F("Video: no test screen is shown, nothing to judge"));
+      logInfo(TX("Video: no test screen is shown, nothing to judge"));
       notifyIfShown(*this, F("Show a screen first"));
       return nullptr;
     }
     const uint8_t needed = (uint8_t)((1 << ITEM_ALL_CHARACTERS) | (1 << ITEM_FRAME));
     if (_answer != Answer::YES && (_seen & needed) != needed) {
-      Globals.logger.infoF(F("Video: show All Characters and Frame first"));
+      logInfo(TX("Video: show All Characters and Frame first"));
       notifyIfShown(*this, F("Show Chars+Frame"));
       return nullptr;
     }
@@ -96,7 +96,7 @@ Screen* VideoTestScreensMenu::_getSelectedMenuItemScreen(int index) {
         strcat_P(seen, FlashList::nth(TEST_SCREEN_LABELS, pattern));
       }
     }
-    Globals.logger.infoF(F("Video: judged with %s shown"), seen);
+    logInfo(TX("Video: judged with %s shown"), seen);
     _answer = _answer == Answer::YES ? Answer::NO : Answer::YES;
     Globals.setPictureJudged(_answer == Answer::YES);
     refreshMenu();
@@ -152,8 +152,7 @@ Screen* VideoTestScreensMenu::_getSelectedMenuItemScreen(int index) {
 
   // Deactivate test signal after operation
   bus.release();
-  Globals.logger.infoF(F("Video: test screen %S written"),
-                       FlashList::nth(TEST_SCREEN_LABELS, (uint8_t)index));
+  logInfo(TX("Video: test screen %S written"), FlashList::nth(TEST_SCREEN_LABELS, (uint8_t)index));
 
   // Remember the test screen selected to highlight it
   _currentTestScreen = index;

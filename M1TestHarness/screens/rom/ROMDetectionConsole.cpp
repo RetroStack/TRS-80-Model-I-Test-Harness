@@ -40,7 +40,7 @@ ROMDetectionConsole::ROMDetectionConsole() : ConsoleScreen() {
 void ROMDetectionConsole::_executeOnce() {
   cls();
   setProgressValue(0);
-  Globals.logger.infoF(F("ROM: START"));
+  logInfo(TX("ROM: START"));
 
   BusScope bus;
   if (!bus.acquire(romDetectionWho())) {
@@ -194,7 +194,6 @@ void ROMDetectionConsole::_checkWrites() {
   setInk(*this, changed == 0 ? Ink::VALUE : Ink::WARN);
   printLine(*this, changed == 0 ? TX("ignored") : TX("kept, memory answers"));
   M1Shield.display();
-  Globals.logger.infoF(F("ROM: writes ignored A=%u B=%u C=%u (shown, not judged)"),
-                       (changed & 1) == 0 ? 1u : 0u, (changed & 2) == 0 ? 1u : 0u,
-                       (changed & 4) == 0 ? 1u : 0u);
+  logInfo(TX("ROM: writes ignored A=%u B=%u C=%u (shown, not judged)"),
+          (changed & 1) == 0 ? 1u : 0u, (changed & 2) == 0 ? 1u : 0u, (changed & 4) == 0 ? 1u : 0u);
 }

@@ -382,8 +382,7 @@ __attribute__((noinline)) RamTests::Result RAMTestSuiteConsole::_runPass(uint8_t
     }
     println();
     setTextInk(*this);
-    Globals.logger.warnF(F("%S: %s stopped errors=%lu"), _tag, label,
-                         (unsigned long)result.totalErrors);
+    logWarn(TX("%S: %s stopped errors=%lu"), _tag, label, (unsigned long)result.totalErrors);
     return result;
   }
 
@@ -404,11 +403,11 @@ __attribute__((noinline)) RamTests::Result RAMTestSuiteConsole::_runPass(uint8_t
   // the log sees where it is. The suites hold the bus with DRAM refresh
   // running, so the few milliseconds a line takes cost nothing.
   if (outcome == TestOutcome::PASS) {
-    Globals.logger.infoF(F("%S: %s errors=0"), _tag, label);
+    logInfo(TX("%S: %s errors=0"), _tag, label);
   } else {
-    Globals.logger.errF(F("%S: %s errors=%lu first=%04X exp=%02X bits=%02X"), _tag, label,
-                        (unsigned long)result.totalErrors, result.firstAddress,
-                        result.firstExpected, result.firstDiff);
+    logErr(TX("%S: %s errors=%lu first=%04X exp=%02X bits=%02X"), _tag, label,
+           (unsigned long)result.totalErrors, result.firstAddress, result.firstExpected,
+           result.firstDiff);
   }
 
   return result;
@@ -435,8 +434,8 @@ void RAMTestSuiteConsole::runSpecializedTest(uint16_t start, uint32_t requestedL
     }
     printLineIn(*this, Ink::FAIL, TX("ERROR: test range refused"));
     println(reason);
-    Globals.logger.errF(F("%S: RESULT SKIPPED start=%04X length=%lu: %S"), _tag, start,
-                        (unsigned long)requestedLength, reason);
+    logErr(TX("%S: RESULT SKIPPED start=%04X length=%lu: %S"), _tag, start,
+           (unsigned long)requestedLength, reason);
     StatusLed::off();
     printWrappedIn(*this, Ink::TEXT, Text::pressMenuForBack());
     return;
@@ -445,9 +444,9 @@ void RAMTestSuiteConsole::runSpecializedTest(uint16_t start, uint32_t requestedL
 
   const uint8_t passesToRun = RamTests::passCount(_passes);
   // The board is part of what the IC names in the lines that follow mean.
-  Globals.logger.infoF(F("%S: START range=%04X-%04X tested=%02X passes=%u board=%S"), _tag, start,
-                       (uint16_t)(start + (length - 1)), testedBits, passesToRun,
-                       Globals.getBoardRevisionString());
+  logInfo(TX("%S: START range=%04X-%04X tested=%02X passes=%u board=%S"), _tag, start,
+          (uint16_t)(start + (length - 1)), testedBits, passesToRun,
+          Globals.getBoardRevisionString());
   const unsigned long startedAt = millis();
 
   BusScope bus;
@@ -508,12 +507,12 @@ void RAMTestSuiteConsole::runSpecializedTest(uint16_t start, uint32_t requestedL
     const uint32_t lapErrors = totalErrorsOverall - errorsBefore;
     laps.lapEnded(lapErrors != 0, soakMs);
     if (lapErrors != 0) {
-      Globals.logger.errF(F("%S: SOAK lap %u failed, minute %u errors=%lu"), _tag, laps.done,
-                          Soak::minuteOf(soakMs), (unsigned long)lapErrors);
+      logErr(TX("%S: SOAK lap %u failed, minute %u errors=%lu"), _tag, laps.done,
+             Soak::minuteOf(soakMs), (unsigned long)lapErrors);
     }
     if (laps.reportDue(soakMs)) {
-      Globals.logger.infoF(F("%S: SOAK minute %u laps=%u failing=%u"), _tag, Soak::minuteOf(soakMs),
-                           laps.done, laps.failing);
+      logInfo(TX("%S: SOAK minute %u laps=%u failing=%u"), _tag, Soak::minuteOf(soakMs), laps.done,
+              laps.failing);
     }
   }
   // A soak with laps behind it has a verdict, whatever MENU stopped.
@@ -521,8 +520,8 @@ void RAMTestSuiteConsole::runSpecializedTest(uint16_t start, uint32_t requestedL
   if (soaked) {
     _stopRequested = false;
     started = passesToRun;
-    Globals.logger.infoF(F("%S: SOAK laps=%u failing=%u first=%u last=%u (minutes)"), _tag,
-                         laps.done, laps.failing, laps.firstMinute, laps.lastMinute);
+    logInfo(TX("%S: SOAK laps=%u failing=%u first=%u last=%u (minutes)"), _tag, laps.done,
+            laps.failing, laps.firstMinute, laps.lastMinute);
     waitForMenuRelease();  // the press that ended the soak does not also leave the screen
   }
 
@@ -534,7 +533,7 @@ void RAMTestSuiteConsole::runSpecializedTest(uint16_t start, uint32_t requestedL
     Io io(*this);
     const uint8_t banksFound = RamTests::checkTwoValues(io, start, length);
     if (banksFound != 0) {
-      Globals.logger.errF(F("%S: memory that keeps no two values in %u bank(s)"), _tag, banksFound);
+      logErr(TX("%S: memory that keeps no two values in %u bank(s)"), _tag, banksFound);
       totalErrorsOverall += banksFound;
     }
   }
@@ -585,8 +584,8 @@ __attribute__((noinline)) void RAMTestSuiteConsole::_finishRun(uint16_t start,
     // mark and nothing for the ledger. The line a log is searched for last.
     StatusLed::off();  // no verdict: nothing to report
     _logChips();
-    Globals.logger.warnF(F("%S: RESULT ABORTED pass=%u errors=%lu ms=%lu"), _tag, _summary.started,
-                         (unsigned long)_summary.totalErrors, elapsedMs);
+    logWarn(TX("%S: RESULT ABORTED pass=%u errors=%lu ms=%lu"), _tag, _summary.started,
+            (unsigned long)_summary.totalErrors, elapsedMs);
     // The lines of the passes that ran stay on the screen, with what each
     // of them found.
     _printSummary(false);
@@ -641,19 +640,18 @@ __attribute__((noinline)) void RAMTestSuiteConsole::_finishRun(uint16_t start,
   }
 
   if (outcome == TestOutcome::INCONCLUSIVE) {
-    Globals.logger.warnF(F("%S: RESULT INCONCLUSIVE errors=%lu ms=%lu, ROM canary"), _tag,
-                         (unsigned long)_summary.totalErrors, elapsedMs);
+    logWarn(TX("%S: RESULT INCONCLUSIVE errors=%lu ms=%lu, ROM canary"), _tag,
+            (unsigned long)_summary.totalErrors, elapsedMs);
   } else if (outcome == TestOutcome::PASS) {
-    Globals.logger.infoF(F("%S: RESULT PASS errors=0 ms=%lu"), _tag, elapsedMs);
+    logInfo(TX("%S: RESULT PASS errors=0 ms=%lu"), _tag, elapsedMs);
   } else if (_summary.failed == 0) {
     // No pass found anything; the check of two values after them did.
-    Globals.logger.errF(F("%S: RESULT FAIL errors=%lu no two values kept ms=%lu"), _tag,
-                        (unsigned long)_summary.totalErrors, elapsedMs);
+    logErr(TX("%S: RESULT FAIL errors=%lu no two values kept ms=%lu"), _tag,
+           (unsigned long)_summary.totalErrors, elapsedMs);
   } else {
-    Globals.logger.errF(
-        F("%S: RESULT FAIL errors=%lu first=%04X exp=%02X bits=%02X failedPasses=%u ms=%lu"), _tag,
-        (unsigned long)_summary.totalErrors, _summary.firstAddress, _summary.firstExpected,
-        _summary.firstDiff, RamTests::passCount(_summary.failed), elapsedMs);
+    logErr(TX("%S: RESULT FAIL errors=%lu first=%04X exp=%02X bits=%02X failedPasses=%u ms=%lu"),
+           _tag, (unsigned long)_summary.totalErrors, _summary.firstAddress, _summary.firstExpected,
+           _summary.firstDiff, RamTests::passCount(_summary.failed), elapsedMs);
   }
 
   // The result first, and what it is the result of: the introduction with
@@ -666,10 +664,9 @@ void RAMTestSuiteConsole::_logChips() {
     for (uint8_t b = 0; b < 8; b++) {
       const uint32_t errors = _bankTotals.bitErrors[bank][b];
       if ((_testedBits & (1 << b)) != 0 && errors != 0) {
-        Globals.logger.errF(F("%S: %S bit %u (%S) errors=%lu"), _tag,
-                            RamIcNames::bankAt(_summary.banks, bank)->board, b,
-                            RamIcNames::bankAt(_summary.banks, bank)->ics[b],
-                            (unsigned long)errors);
+        logErr(TX("%S: %S bit %u (%S) errors=%lu"), _tag,
+               RamIcNames::bankAt(_summary.banks, bank)->board, b,
+               RamIcNames::bankAt(_summary.banks, bank)->ics[b], (unsigned long)errors);
       }
     }
   }

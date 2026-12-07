@@ -108,19 +108,17 @@ void MemoryViewerConsole::_dump() {
   if (bus.acquire(F("memory dump"))) {
     // What the lines that follow are, and where they end: a captured log is
     // cut apart at these two lines.
-    Globals.logger.infoF(F("%S: DUMP BEGIN range=%04X-%04X"), _regionName(), start,
-                         (uint16_t)(end - 1));
+    logInfo(TX("%S: DUMP BEGIN range=%04X-%04X"), _regionName(), start, (uint16_t)(end - 1));
     const MemoryDump dump = dumpMemoryToSerial(start, end);
     bus.release();
 
     if (dump.stopped) {
-      Globals.logger.warnF(F("%S: DUMP ABORTED bytes=%lu"), _regionName(),
-                           (unsigned long)dump.bytes);
+      logWarn(TX("%S: DUMP ABORTED bytes=%lu"), _regionName(), (unsigned long)dump.bytes);
       notice = F("Dump stopped");
       waitForMenuRelease();  // the press that stopped the dump must not also leave the screen
     } else {
-      Globals.logger.infoF(F("%S: DUMP END bytes=%lu checksum=%04X"), _regionName(),
-                           (unsigned long)dump.bytes, dump.checksum);
+      logInfo(TX("%S: DUMP END bytes=%lu checksum=%04X"), _regionName(), (unsigned long)dump.bytes,
+              dump.checksum);
       notice = F("Dump sent");
     }
   }

@@ -404,8 +404,7 @@ void ScreenMirror::_loadFromModel1() {
   if (wide != _wide && (!_model1Loaded || wide == _lastReadWide)) {
     _wide = wide;
     _redraw();
-    Globals.logger.infoF(F("Video: mirror draws %u characters to the line"),
-                         (unsigned int)(_wide ? 32 : 64));
+    logInfo(TX("Video: mirror draws %u characters to the line"), (unsigned int)(_wide ? 32 : 64));
   }
   _lastReadWide = wide;
 
@@ -511,7 +510,7 @@ Screen* ScreenMirror::actionTaken(ActionTaken action, int8_t offsetX, int8_t off
   if (action & BUTTON_MENU) {  // Go back to the menu
     // How often this visit took the bus: what a crash of the mirrored
     // machine is to be read with (docs/constraints.md, section 1).
-    Globals.logger.infoF(F("Video: mirror left, bus taken %lu times"), (unsigned long)_loadCount);
+    logInfo(TX("Video: mirror left, bus taken %lu times"), (unsigned long)_loadCount);
     return makeScreen<VideoMenu>();
   }
   if (isJoystickRepeat(action, _joystickRepeat)) {

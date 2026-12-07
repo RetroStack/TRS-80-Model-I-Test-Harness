@@ -73,7 +73,7 @@ void TargetConsole::_ask() {
   cls();
   printLineIn(*this, Ink::STEP, TX("What is on the cable?"));
   StatusLed::working();
-  Globals.logger.infoF(F("Target: START from=%S"), _launchedFromMenu ? F("menu") : F("boot"));
+  logInfo(TX("Target: START from=%S"), _launchedFromMenu ? F("menu") : F("boot"));
 
   Target::Signs signs = {false, false, false, false, false, false, false};
   Target::Memory memory = {false, false, false};
@@ -95,9 +95,9 @@ void TargetConsole::_ask() {
     const SeenWorking::Scan scan =
         SeenWorking::listenForKeyboardScan(listener, SeenWorking::SCAN_SAMPLES);
     _scanHeard = SeenWorking::romScansKeyboard(scan);
-    Globals.logger.infoF(F("Target: keyboard scan %S (reads=%u elsewhere=%u in %u samples)"),
-                         _scanHeard ? F("heard") : F("not heard"), scan.reads, scan.strays,
-                         SeenWorking::SCAN_SAMPLES);
+    logInfo(TX("Target: keyboard scan %S (reads=%u elsewhere=%u in %u samples)"),
+            _scanHeard ? F("heard") : F("not heard"), scan.reads, scan.strays,
+            SeenWorking::SCAN_SAMPLES);
   }
 
   const __FlashStringHelper* still = F("is still");
@@ -121,7 +121,7 @@ void TargetConsole::_ask() {
     printWrappedIn(*this, Ink::WARN,
                    TX("Not asked: Target is EI outward and RAS* is still. If the cable has "
                       "moved, choose with UP and DOWN."));
-    Globals.logger.infoF(F("Target: not asked, the target is EI outward and RAS* is still"));
+    logInfo(TX("Target: not asked, the target is EI outward and RAS* is still"));
   } else {
     BusScope bus;
     // RAS* moving is no outward connector: a target of EI outward set
@@ -149,14 +149,13 @@ void TargetConsole::_ask() {
     }
   }
 
-  Globals.logger.infoF(F("Target: ras=%u rd=%u pin39low=%u asked=%u rom=%u keyboard=%u clock=%u "
-                         "memAsked=%u mem8000=%u mem4000=%u"),
-                       signs.rasMoves, signs.rdMoves, signs.pin39Low, signs.asked, signs.romDrives,
-                       signs.keyboardDrives, signs.timerAnswers, memory.asked, memory.high,
-                       memory.low);
+  logInfo(TX("Target: ras=%u rd=%u pin39low=%u asked=%u rom=%u keyboard=%u clock=%u "
+             "memAsked=%u mem8000=%u mem4000=%u"),
+          signs.rasMoves, signs.rdMoves, signs.pin39Low, signs.asked, signs.romDrives,
+          signs.keyboardDrives, signs.timerAnswers, memory.asked, memory.high, memory.low);
 
   _choice = Target::propose(signs, memory);
-  Globals.logger.infoF(F("Target: RESULT proposed=%S"), Globals.getTargetString(_choice));
+  logInfo(TX("Target: RESULT proposed=%S"), Globals.getTargetString(_choice));
   println();
   if (_launchedFromMenu) {
     setTextInk(*this);
@@ -230,7 +229,7 @@ Screen* TargetConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t of
   if (_launchedFromMenu && (action & BUTTON_MENU)) {
     // Back, the target as it was: a look at what is on the cable does not
     // forget what the tests recorded.
-    Globals.logger.infoF(F("Target: MENU, the target stays %S"), Globals.getTargetString());
+    logInfo(TX("Target: MENU, the target stays %S"), Globals.getTargetString());
     return makeScreen<MainMenu>();
   }
   if (action & BUTTON_ANY) {
@@ -247,7 +246,7 @@ Screen* TargetConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t of
       // A target that changes says so in a Config line; one that does not,
       // here, so that the log shows what the operator took.
       if (_choice == Globals.getTarget()) {
-        Globals.logger.infoF(F("Target: kept %S"), Globals.getTargetString());
+        logInfo(TX("Target: kept %S"), Globals.getTargetString());
       }
       Globals.setTarget(_choice);
       if (_scanHeard) {
