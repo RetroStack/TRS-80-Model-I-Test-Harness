@@ -51,5 +51,5 @@ bool HeldLineGate::allows(MenuScreen& menu, int row, bool writesData) {
 }
 
 const __FlashStringHelper* HeldLineGate::value(uint8_t row) const {
-  return _row == (int8_t)row && _window.isArmed() ? F("Again?") : nullptr;
+  return _row == (int8_t)row && _window.isArmed() ? Text::again() : nullptr;
 }

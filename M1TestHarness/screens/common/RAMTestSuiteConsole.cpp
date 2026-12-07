@@ -721,7 +721,7 @@ void RAMTestSuiteConsole::_printSummary(bool clear) {
   }
   bool everyBitWrong = false;
   if (run.stopped) {
-    printNoVerdict(*this, F("RESULT"), F("ABORTED"));
+    printNoVerdict(*this, F("ABORTED"));
     printText(*this, TX("Stopped in pass "));
     print(run.started);
     printText(*this, TX(" of "));
@@ -733,7 +733,7 @@ void RAMTestSuiteConsole::_printSummary(bool clear) {
     printText(*this, TX("Wrong reads until then: "));
     println(run.totalErrors);
   } else {
-    printVerdict(*this, F("RESULT"), run.outcome);
+    printVerdict(*this, run.outcome);
     printRange(*this, _rangeStart, (uint16_t)(_rangeStart + (run.length - 1)));
     print(F(", "));
     _printPasses();

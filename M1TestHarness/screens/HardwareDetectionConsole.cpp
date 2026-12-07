@@ -479,6 +479,6 @@ void HardwareDetectionConsole::_displayResults(bool complete) {
   // The result is about the settings; failed quick probes are the ledger's.
   // Without the bus there is none.
   if (_probed) {
-    printVerdict(*this, F("RESULT"), complete ? TestOutcome::PASS : TestOutcome::INCONCLUSIVE);
+    printVerdict(*this, complete ? TestOutcome::PASS : TestOutcome::INCONCLUSIVE);
   }
 }

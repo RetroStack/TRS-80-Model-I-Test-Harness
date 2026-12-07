@@ -49,6 +49,12 @@ PackedText dramSizeNotSet();
 const __FlashStringHelper* outcomeWord(TestOutcome outcome);
 // The same as a menu row's value, four characters: PASS, FAIL, INC.
 const __FlashStringHelper* outcomeMark(TestOutcome outcome);
+// "Again?": what a row or a cell shows while it waits for a second press
+// that confirms the first.
+const __FlashStringHelper* again();
+// "keyboard scan on the bus": what Bus Check and Target hear of the Model
+// I's own program (SeenWorking.h).
+const __FlashStringHelper* keyboardScanOnBus();
 
 }  // namespace Text
 
@@ -100,12 +106,11 @@ uint8_t consoleColumns();
 // without its frame where that would not fit the line ("RESULT:
 // INCONCLUSIVE" on 21 columns).
 // The console is left with the ink for body text.
-void printVerdict(ConsoleScreen& console, const __FlashStringHelper* what, TestOutcome outcome);
+void printVerdict(ConsoleScreen& console, TestOutcome outcome);
 
 // The same line for a run that has no outcome, with the word that says why:
 //   === RESULT: ABORTED ===
-void printNoVerdict(ConsoleScreen& console, const __FlashStringHelper* what,
-                    const __FlashStringHelper* reason);
+void printNoVerdict(ConsoleScreen& console, const __FlashStringHelper* reason);
 
 // The name of each screen that is named in more than one place: the label of
 // the menu row that opens it and the screen's title (docs/conventions.md,

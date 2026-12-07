@@ -81,7 +81,7 @@ Screen* BoardRevisionMenu::_getSelectedMenuItemScreen(int index) {
 
 const __FlashStringHelper* BoardRevisionMenu::_getMenuItemConfigValueF(uint8_t index) {
   if (index == (uint8_t)BoardRevision::REV_A && _revACaution.isArmed()) {
-    return F("Again?");  // caution shown, waiting for the second press
+    return Text::again();  // caution shown, waiting for the second press
   }
   // The current selection is marked.
   return index == (uint8_t)Globals.getBoardRevision() ? F("<") : nullptr;

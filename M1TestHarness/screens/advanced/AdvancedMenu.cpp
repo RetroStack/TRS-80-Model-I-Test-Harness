@@ -49,8 +49,8 @@ Screen* AdvancedMenu::_getSelectedMenuItemScreen(int index) {
       return makeScreen<SignalOscilloscope>();
     case ITEM_SIGNAL_GENERATOR:
       // It drives whatever line the operator points it at.
-      if (busMustNotBeTaken(F("signal generator"))) {
-        notifyIfShown(*this, F("Not on this target"));
+      if (busMustNotBeTaken(AdvancedSignalController::who())) {
+        notifyIfShown(*this, AdvancedSignalController::notOnThisTarget());
         return nullptr;
       }
       return makeScreen<SignalGeneratorMenu>();

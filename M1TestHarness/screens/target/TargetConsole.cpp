@@ -250,7 +250,7 @@ Screen* TargetConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t of
       }
       Globals.setTarget(_choice);
       if (_scanHeard) {
-        Globals.noteMachineRan(F("keyboard scan on the bus"));
+        Globals.noteMachineRan(Text::keyboardScanOnBus());
       }
     }
     return next;

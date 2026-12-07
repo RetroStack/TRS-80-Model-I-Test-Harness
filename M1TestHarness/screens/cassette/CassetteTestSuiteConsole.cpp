@@ -202,7 +202,7 @@ void CassetteTestSuiteConsole::_runAllTests() {
   // verdict over a part of the run.
   if (done < STEP_COUNT) {
     println();
-    printNoVerdict(*this, F("RESULT"), F("ABORTED"));
+    printNoVerdict(*this, F("ABORTED"));
     setTextInk(*this);
     printText(*this, TX("Stopped before step "));
     print(done + 1);
@@ -233,7 +233,7 @@ void CassetteTestSuiteConsole::_runAllTests() {
       steps, STEP_COUNT, CassetteChecks::anyLoopAnswered(_relayStep, _outputStep, _inputStep));
 
   println();
-  printVerdict(*this, F("RESULT"), outcome);
+  printVerdict(*this, outcome);
   setTextInk(*this);
   printText(*this, TX("Passed "));
   print(passed);

@@ -56,6 +56,13 @@ class AdvancedSignalController {
   // that it asks, and returns what the screen shows, "Again: write strobe".
   static const __FlashStringHelper* askAgain(SignalRules::SignalHazard hazard);
 
+  // "signal generator": who takes the bus, where it may not be taken
+  // (busMustNotBeTaken()) and where TEST* stays high.
+  static const __FlashStringHelper* who();
+
+  // "Not on this target": what a screen shows where the bus may not be taken.
+  static const __FlashStringHelper* notOnThisTarget();
+
   // Moves a setting to an option and brings the pins in line with it. Returns
   // what the screen should say about it - the bus refused, the DRAM not
   // refreshed - or nullptr.

@@ -216,7 +216,7 @@ void SignalOscilloscope::_cellText(uint8_t cell, char* out, uint8_t size) const 
     }
     const bool asks = !_popUpOpen && _pending.waitsOn(cell);
     snprintf_P(out, size, PSTR("%S %S"), name,
-               asks ? F("Again?") : AdvancedSignals.valueName(setting));
+               asks ? Text::again() : AdvancedSignals.valueName(setting));
     return;
   }
   const __FlashStringHelper* text = F("Log");
@@ -421,7 +421,7 @@ void SignalOscilloscope::_drawPopUp() {
     gfx.print(option == current ? '>' : ' ');
     gfx.print(' ');
     gfx.print(_pending.waitsOn(_barSelected, option)
-                  ? F("Again?")
+                  ? Text::again()
                   : AdvancedSignalController::optionName(setting, option));
   }
   gfx.setTextColor(ink);

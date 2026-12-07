@@ -139,7 +139,7 @@ const __FlashStringHelper* SignalGeneratorMenu::_getMenuItemConfigValueF(uint8_t
     return nullptr;
   }
   if (_pending.waitsOn(index)) {
-    return F("Again?");  // waiting for the second press, see _confirmPress()
+    return Text::again();  // waiting for the second press, see _confirmPress()
   }
 
   // A row that cannot be set now is greyed out, and its value says why: it

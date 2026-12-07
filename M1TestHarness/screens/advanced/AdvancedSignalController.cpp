@@ -315,6 +315,14 @@ SignalRules::SignalHazard AdvancedSignalController::hazardOf(GeneratorSetting se
                                    lineDrive(GeneratorLine::RD), lineDrive(GeneratorLine::IN));
 }
 
+const __FlashStringHelper* AdvancedSignalController::who() {
+  return F("signal generator");
+}
+
+const __FlashStringHelper* AdvancedSignalController::notOnThisTarget() {
+  return F("Not on this target");
+}
+
 const __FlashStringHelper* AdvancedSignalController::askAgain(SignalRules::SignalHazard hazard) {
   const bool isWrite = hazard == SignalRules::SignalHazard::WRITE_STROBE;
   Globals.logger.warnF(isWrite ? F("SigGen: write strobe, press again to assert")
@@ -355,8 +363,8 @@ const __FlashStringHelper* AdvancedSignalController::_chooseTest(bool asserted) 
   }
   // The Advanced menu does not open the generator on such a target; a screen
   // that offers TEST* anyway is refused here.
-  if (asserted && busMustNotBeTaken(F("signal generator"))) {
-    return F("Not on this target");
+  if (asserted && busMustNotBeTaken(who())) {
+    return notOnThisTarget();
   }
   setTestSignalActive(asserted);
 
@@ -453,7 +461,7 @@ void AdvancedSignalController::setTestSignalActive(bool active) {
   // not asked the Z80 for its bus (BusScope.h). The menu then still offers
   // TEST* and nothing else.
   if (!testPinGoesLow()) {
-    reportTestStaysHigh(F("signal generator"));
+    reportTestStaysHigh(who());
     return;
   }
 

@@ -156,7 +156,7 @@ void EiCheckConsole::_runWrites() {
   if (!ran) {
     Globals.setLastOutcome(TestArea::EI_WRITES, TestOutcome::INCONCLUSIVE);
     StatusLed::show(TestOutcome::INCONCLUSIVE);
-    printVerdict(*this, F("RESULT"), TestOutcome::INCONCLUSIVE);
+    printVerdict(*this, TestOutcome::INCONCLUSIVE);
     setTextInk(*this);
     if (!trusted) {
       printWrapped(*this, busUnreliableText());
@@ -230,7 +230,7 @@ void EiCheckConsole::_runWrites() {
           result.motorReleases ? 1u : 0u, result.motorMs);
 
   println();
-  printVerdict(*this, F("RESULT"), outcome);
+  printVerdict(*this, outcome);
   printWrappedIn(*this, Ink::TEXT, Text::pressMenuForBack());
   if (outcome == TestOutcome::PASS) {
     logInfo(TX("EI Writes: RESULT PASS motor=%ums"), result.motorMs);
@@ -434,7 +434,7 @@ void EiCheckConsole::_runCheck() {
   }
 
   println();
-  printVerdict(*this, F("RESULT"), outcome);
+  printVerdict(*this, outcome);
   setTextInk(*this);
   Probes::Set passedProbes = findings.ran;
   passedProbes.remove(findings.failed);

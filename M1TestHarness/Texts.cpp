@@ -67,6 +67,14 @@ const __FlashStringHelper* outcomeMark(TestOutcome outcome) {
   return (const __FlashStringHelper*)OUTCOME_MARKS[(uint8_t)outcome];
 }
 
+const __FlashStringHelper* again() {
+  return F("Again?");
+}
+
+const __FlashStringHelper* keyboardScanOnBus() {
+  return F("keyboard scan on the bus");
+}
+
 }  // namespace Text
 
 const __FlashStringHelper* powerCycleShort() {
@@ -240,8 +248,8 @@ uint8_t printWrappedLines(ConsoleScreen& console, const __FlashStringHelper* tex
 
 namespace {
 
-void printResultLine(ConsoleScreen& console, const __FlashStringHelper* what,
-                     const __FlashStringHelper* outcome, uint16_t ink) {
+void printResultLine(ConsoleScreen& console, const __FlashStringHelper* outcome, uint16_t ink) {
+  const __FlashStringHelper* what = F("RESULT");
   const bool framed =
       ConsoleFit::verdictFramed(consoleColumns(), (uint8_t)strlen_P((const char*)what),
                                 (uint8_t)strlen_P((const char*)outcome));
@@ -258,13 +266,12 @@ void printResultLine(ConsoleScreen& console, const __FlashStringHelper* what,
 
 }  // namespace
 
-void printVerdict(ConsoleScreen& console, const __FlashStringHelper* what, TestOutcome outcome) {
-  printResultLine(console, what, Text::outcomeWord(outcome), inkOf(outcome));
+void printVerdict(ConsoleScreen& console, TestOutcome outcome) {
+  printResultLine(console, Text::outcomeWord(outcome), inkOf(outcome));
 }
 
-void printNoVerdict(ConsoleScreen& console, const __FlashStringHelper* what,
-                    const __FlashStringHelper* reason) {
-  printResultLine(console, what, reason, Ink::WARN);
+void printNoVerdict(ConsoleScreen& console, const __FlashStringHelper* reason) {
+  printResultLine(console, reason, Ink::WARN);
 }
 
 namespace ScreenName {

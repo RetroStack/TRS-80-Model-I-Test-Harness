@@ -854,7 +854,7 @@ void BusCheckConsole::_listenForModel1() {
             SeenWorking::romScansKeyboard(scan) ? F("heard") : F("not heard"), scan.reads,
             scan.strays, SeenWorking::SCAN_SAMPLES);
     if (SeenWorking::romScansKeyboard(scan)) {
-      Globals.noteMachineRan(F("keyboard scan on the bus"));
+      Globals.noteMachineRan(Text::keyboardScanOnBus());
     }
     return;
   }
@@ -1269,7 +1269,7 @@ void BusCheckConsole::_printOverall(const Results& results, TestOutcome overall)
   // finds a pair; and the release of TEST* when the line floats.
   const uint8_t inconclusiveCount = _inconclusiveCount(results);
 
-  printVerdict(*this, F("RESULT"), overall);
+  printVerdict(*this, overall);
   if (overall == TestOutcome::PASS) {
     printWrapped(*this, results.resetRun
                             ? F("No faults in the data, address, control and reset checks, and "
