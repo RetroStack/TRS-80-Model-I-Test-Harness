@@ -13,9 +13,9 @@
 // Song data format.
 //
 // A song is two parallel flash tables: a melody of note frequencies in Hz
-// (NOTE_* or REST), here, and for each note its length as a fraction of a
-// whole note (0.25 = quarter, 0.125 = eighth), in SongDurations.h as an index
-// into SONG_FRACTIONS. Playback reads durations[i] for every melody[i], so the
+// (NOTE_* or REST), here, and for each note its length in sixteenths of a
+// whole note (4 = quarter, 2 = eighth), in SongDurations.h as an index into
+// SONG_SIXTEENTHS. Playback reads durations[i] for every melody[i], so the
 // two tables MUST have the same number of entries: a short durations table is
 // a read past the end of the array, and the song is played with the bus held.
 // SONG_TABLES_MATCH checks that at compile time for every song, and each
@@ -130,8 +130,8 @@ Song songAt(uint8_t index) {
   return song;
 }
 
-float songNoteFraction(const Song& song, uint16_t note) {
-  return songFraction(song.durations, note);
+uint8_t songNoteSixteenths(const Song& song, uint16_t note) {
+  return songSixteenths(song.durations, note);
 }
 
 const __FlashStringHelper* songName(uint8_t index) {

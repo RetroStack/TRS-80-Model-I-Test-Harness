@@ -15,20 +15,26 @@
 namespace SongTiming {
 
 // The time a note takes, sound and silence together. `tempo` is in beats per
-// minute, and a beat is a quarter note. `fraction` is the note's length as a
-// part of a whole note: 0.25 for a quarter.
-inline uint32_t noteMs(uint8_t tempo, float fraction) {
-  const float wholeNoteMs = (60000.0f * 4) / tempo;
-  return (uint32_t)(wholeNoteMs * fraction);
+// minute, and a beat is a quarter note. `sixteenths` is the note's length in
+// sixteenths of a whole note: 4 for a quarter.
+//
+// The library works this out in floats, (60000.0 * 4 / tempo) * fraction,
+// and drops what is left of a millisecond. In whole numbers it is 15000 *
+// sixteenths / tempo, rounded down the same way: for every tempo and every
+// length the songs use the result is the same (test/test_song_timing), and
+// the firmware needs no floating point.
+inline uint32_t noteMs(uint8_t tempo, uint8_t sixteenths) {
+  return (uint32_t)15000 * sixteenths / tempo;
 }
 
 // A note sounds for nine tenths of its time and is silent for the rest, so
 // that two notes of the same pitch can be told apart. A rest is all silence.
+// The library's noteMs * 0.9 and * 0.1, rounded down, in whole numbers.
 inline uint32_t soundMs(uint32_t noteMs) {
-  return (uint32_t)(noteMs * 0.9f);
+  return noteMs * 9 / 10;
 }
 inline uint32_t silenceMs(uint32_t noteMs) {
-  return (uint32_t)(noteMs * 0.1f);
+  return noteMs / 10;
 }
 
 // How much of a song is over when `played` of its `total` notes are, in

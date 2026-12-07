@@ -231,9 +231,14 @@ void AboutConsole::_executeOnce() {
   print(usedMem);
   println(F(" bytes"));
 
-  float percentUsed = (float)usedMem / MEGA_SRAM_BYTES * 100.0;
+  // In tenths of a percent, rounded, in whole numbers: the firmware has no
+  // floating point.
+  const uint16_t tenths =
+      (uint16_t)(((uint32_t)usedMem * 1000 + MEGA_SRAM_BYTES / 2) / MEGA_SRAM_BYTES);
   print(F(" Usage, at most: "));
-  print(percentUsed, 1);
+  print(tenths / 10);
+  print('.');
+  print(tenths % 10);
   println(F("%"));
 
   // In place of an empty line and the one-line prompt: the page is as long

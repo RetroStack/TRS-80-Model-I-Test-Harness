@@ -1,8 +1,8 @@
 #ifndef SONG_DURATIONS_H
 #define SONG_DURATIONS_H
 
-// How long each note of each song is: an index into SONG_FRACTIONS, one byte
-// a note, where four bytes of float a note took 4.4 KB of the flash that
+// How long each note of each song is: an index into SONG_SIXTEENTHS, one
+// byte a note, where four bytes of float a note took 4.4 KB of the flash that
 // 16-bit reads can reach.
 //
 // No Arduino dependency: test/test_song_timing reads the tables.
@@ -11,10 +11,10 @@
 
 #include "./FlashData.h"
 
-// A note's length as a part of a whole note: dotted quarter, quarter,
+// A note's length in sixteenths of a whole note: dotted quarter, quarter,
 // eighth, half, dotted half, whole, sixteenth.
-const float SONG_FRACTIONS[] PROGMEM = {0.375, 0.25, 0.125, 0.5, 0.75, 1.0, 0.0625};
-const uint8_t SONG_FRACTION_COUNT = (uint8_t)(sizeof(SONG_FRACTIONS) / sizeof(SONG_FRACTIONS[0]));
+const uint8_t SONG_SIXTEENTHS[] PROGMEM = {6, 4, 2, 8, 12, 16, 1};
+const uint8_t SONG_LENGTH_COUNT = (uint8_t)sizeof(SONG_SIXTEENTHS);
 
 static const uint8_t korobeinikiDurations[] PROGMEM = {1, 2, 2, 1, 2, 2, 1, 2, 2, 1, 2, 2, 1, 2,
                                                        2, 1, 1, 1, 1, 1, 1, 0, 2, 1, 2, 2, 0, 2,
@@ -46,11 +46,9 @@ static const uint8_t greensleevesDurations[] PROGMEM = {1, 3, 1, 0, 2, 1, 3, 1, 
 static const uint8_t susannaDurations[] PROGMEM = {2, 2, 1, 1, 0, 2, 1, 1, 0, 2, 1, 1, 1, 1, 4,
                                                    2, 2, 1, 1, 0, 2, 1, 1, 0, 2, 1, 1, 1, 1, 5};
 
-// The length of note `index` of a song's table, as a fraction.
-inline float songFraction(const uint8_t* durations, uint16_t index) {
-  float fraction;
-  memcpy_P(&fraction, &SONG_FRACTIONS[pgm_read_byte(&durations[index])], sizeof(fraction));
-  return fraction;
+// The length of note `index` of a song's table, in sixteenths.
+inline uint8_t songSixteenths(const uint8_t* durations, uint16_t index) {
+  return pgm_read_byte(&SONG_SIXTEENTHS[pgm_read_byte(&durations[index])]);
 }
 
 #endif  // SONG_DURATIONS_H
