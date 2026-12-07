@@ -102,12 +102,12 @@ pio run -e mega2560 -t upload      # the library is taken from ~/Documents/Ardui
 
 `pio test -e native` runs the host tests, `sh scripts/check.sh` the project's rule checks.
 
-### In Arduino Workbench
+### In Patchbay
 
-`workbench/M1TestHarness.wbench` runs the firmware in Arduino Workbench, a simulator, on a
+`workbench/M1TestHarness.wbench` runs the firmware in Patchbay, a simulator, on a
 Mega with the M1 Shield, the ST7789 320x240, the joystick and a 16K Model I. It builds from
 the library checkout beside this repository; [workbench/README.md](workbench/README.md) says
-where that has to be and what the Workbench shows that a Model I would not.
+where that has to be and what Patchbay shows that a Model I would not.
 
 ### Build options
 
