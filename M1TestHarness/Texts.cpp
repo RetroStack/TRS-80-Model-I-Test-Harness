@@ -83,30 +83,85 @@ uint8_t consoleColumns() {
 
 namespace {
 
-// At most `limit` lines.
-template <typename Read>
-void printWrappedOf(ConsoleScreen& console, const char* at, uint8_t indent, Read read,
-                    uint8_t limit = 0xFF) {
-  uint8_t columns = consoleColumns();
+// A text in flash, in RAM or packed, read forward a character at a time:
+// what printWrapped() breaks into lines. One kind of reader for the three, so
+// that the line breaker is in the firmware once.
+class TextSource {
+ public:
+  enum Kind : uint8_t { FLASH, RAM, PACKED };
+
+  TextSource(const char* plain, PackedText packed, Kind kind)
+      : _plain(plain), _packed(packed), _kind(kind) {}
+
+  // The next character; '\0' at the end, and again after it.
+  char next() {
+    if (_kind == PACKED) {
+      return _packed.next();
+    }
+    const char c = _kind == FLASH ? (char)pgm_read_byte(_plain) : *_plain;
+    if (c != '\0') {
+      _plain++;
+    }
+    return c;
+  }
+
+ private:
+  const char* _plain;
+  TextReader _packed;
+  Kind _kind;
+};
+
+// The columns a line has after `indent`, which is made 0 on a display that
+// has no room for it.
+uint8_t columnsAfter(uint8_t& indent) {
+  const uint8_t columns = consoleColumns();
   if (indent >= columns) {
     indent = 0;  // no room to indent on this display
   }
-  columns = (uint8_t)(columns - indent);
+  return (uint8_t)(columns - indent);
+}
 
-  for (; read(at) != 0 && limit != 0; limit--) {
-    const TextWrap::Line line = TextWrap::firstLineOf(at, columns, read);
-
-    // A line goes to the console in one piece: it draws a piece faster than
-    // the characters one by one.
-    char piece[ConsoleFit::MAX_COLUMNS + 1];
-    memset(piece, ' ', indent);
-    for (uint8_t i = 0; i < line.length; i++) {
-      piece[indent + i] = read(at + i);
-    }
+// At most `limit` lines of a text, broken for the columns there are after
+// `indent`, each after `indent` spaces. Each line is read into its place in
+// `piece`, after the indent, and goes to the console from there in one piece:
+// it draws a piece faster than the characters one by one.
+__attribute__((noinline)) void printLines(ConsoleScreen& console, const char* plain,
+                                          PackedText packed, TextSource::Kind kind, uint8_t indent,
+                                          uint8_t limit) {
+  TextSource source(plain, packed, kind);
+  const uint8_t columns = columnsAfter(indent);
+  char piece[ConsoleFit::MAX_COLUMNS + 1];
+  memset(piece, ' ', indent);
+  TextWrap::Window<TextSource> text(source, piece + indent, (uint8_t)(sizeof(piece) - indent));
+  for (; text(0) != 0 && limit != 0; limit--) {
+    const TextWrap::Line line = TextWrap::firstLineAt(text, columns);
     console.write((const uint8_t*)piece, (size_t)(indent + line.length));
     console.println();
+    text.advance(line.next);
+  }
+}
 
-    at += line.next;
+// A packed text, and a line end after it if asked: in parts of up to 32
+// characters, each one write(), as ConsoleScreen::print() writes a text in
+// flash - with the line end in the last part where it fits.
+__attribute__((noinline)) void printPacked(ConsoleScreen& console, PackedText text, bool lineEnd) {
+  TextReader reader(text);
+  uint8_t part[32];
+  char c = reader.next();
+  while (c != '\0' || lineEnd) {
+    uint8_t length = 0;
+    while (length < sizeof(part) && c != '\0') {
+      part[length++] = (uint8_t)c;
+      c = reader.next();
+    }
+    if (c == '\0' && lineEnd && length <= sizeof(part) - 2) {
+      part[length++] = '\r';
+      part[length++] = '\n';
+      lineEnd = false;
+    }
+    if (console.write(part, length) < (size_t)length) {
+      break;  // the console is not active: nothing is shown
+    }
   }
 }
 
@@ -114,7 +169,7 @@ void printWrappedOf(ConsoleScreen& console, const char* at, uint8_t indent, Read
 
 __attribute__((noinline)) void printWrapped(ConsoleScreen& console, const __FlashStringHelper* text,
                                             uint8_t indent) {
-  printWrappedOf(console, (const char*)text, indent, TextWrap::flashChar);
+  printLines(console, (const char*)text, nullptr, TextSource::FLASH, indent, 0xFF);
 }
 
 __attribute__((noinline)) void printWrapped(ConsoleScreen& console,
@@ -138,16 +193,48 @@ void printLineIn(ConsoleScreen& console, uint16_t ink, const __FlashStringHelper
   console.println(text);
 }
 
+void printText(ConsoleScreen& console, PackedText text) {
+  printPacked(console, text, false);
+}
+
+void printLine(ConsoleScreen& console, PackedText text) {
+  printPacked(console, text, true);
+}
+
+__attribute__((noinline)) void printWrapped(ConsoleScreen& console, PackedText text,
+                                            uint8_t indent) {
+  printLines(console, nullptr, text, TextSource::PACKED, indent, 0xFF);
+}
+
+__attribute__((noinline)) void printWrapped(ConsoleScreen& console, PackedText text) {
+  printWrapped(console, text, 0);
+}
+
+void printWrappedIn(ConsoleScreen& console, uint16_t ink, PackedText text) {
+  setInk(console, ink);
+  printWrapped(console, text, 0);
+}
+
+void printWrappedIn(ConsoleScreen& console, uint16_t ink, PackedText text, uint8_t indent) {
+  setInk(console, ink);
+  printWrapped(console, text, indent);
+}
+
+void printLineIn(ConsoleScreen& console, uint16_t ink, PackedText text) {
+  setInk(console, ink);
+  printLine(console, text);
+}
+
 void printWrappedRam(ConsoleScreen& console, const char* text, uint8_t indent) {
-  printWrappedOf(console, text, indent, TextWrap::ramChar);
+  printLines(console, text, nullptr, TextSource::RAM, indent, 0xFF);
 }
 
 uint8_t printWrappedLines(ConsoleScreen& console, const __FlashStringHelper* text, uint8_t first,
                           uint8_t count) {
   const char* at = (const char*)text;
   const uint8_t columns = consoleColumns();
-  printWrappedOf(console, at + TextWrap::offsetOfLineOf(at, columns, first, TextWrap::flashChar), 0,
-                 TextWrap::flashChar, count);
+  printLines(console, at + TextWrap::offsetOfLineOf(at, columns, first, TextWrap::flashChar),
+             nullptr, TextSource::FLASH, 0, count);
   return TextWrap::lineCountOf(at, columns, TextWrap::flashChar);
 }
 

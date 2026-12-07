@@ -340,12 +340,12 @@ static ResetButtonTestResult verifyResetButton(ConsoleScreen& console) {
     // SYS_RES is already active - give user time to release button
     setInk(console, Ink::WARN);
     console.println();
-    printWrapped(console, F("SYS_RES* is already LOW. Release the RESET button."));
+    printWrapped(console, TX("SYS_RES* is already LOW. Release the RESET button."));
     console.println();
 
     if (!waitForSysRes(HIGH, RESET_WAIT_MS, 100)) {
       // Signal stuck low after 5 seconds - this is the failure case
-      printWrappedIn(console, Ink::FAIL, F("SYS_RES* stuck LOW."));
+      printWrappedIn(console, Ink::FAIL, TX("SYS_RES* stuck LOW."));
       result.outcome = TestOutcome::FAIL;
       return result;
     }
@@ -357,7 +357,7 @@ static ResetButtonTestResult verifyResetButton(ConsoleScreen& console) {
   // Prompt user to press reset button
   setInk(console, Ink::PROMPT);
   console.println();
-  printWrapped(console, F("Press and release RESET on the Model I."));
+  printWrapped(console, TX("Press and release RESET on the Model I."));
   console.println();
   setInk(console, Ink::YELLOW);
   console.print(F("Waiting for RESET: "));
@@ -369,7 +369,7 @@ static ResetButtonTestResult verifyResetButton(ConsoleScreen& console) {
   if (!pressed) {
     setInk(console, Ink::WARN);
     console.println();
-    printWrapped(console, F("RESET: timeout."));
+    printWrapped(console, TX("RESET: timeout."));
     // Timed out: the outcome stays INCONCLUSIVE - not a hardware issue.
     return result;
   }
@@ -385,7 +385,7 @@ static ResetButtonTestResult verifyResetButton(ConsoleScreen& console) {
   }
 
   // Ask user to release button
-  printWrappedIn(console, Ink::PROMPT, F("Release the RESET button."));
+  printWrappedIn(console, Ink::PROMPT, TX("Release the RESET button."));
 
   // Wait for button release (signal goes back HIGH)
   if (waitForSysRes(HIGH, RESET_WAIT_MS, 50)) {
@@ -395,7 +395,7 @@ static ResetButtonTestResult verifyResetButton(ConsoleScreen& console) {
     // The press was seen and SYS_RES stayed asserted, but the button was
     // never released. That is a stuck button or a stuck signal - a real
     // hardware issue, not the "operator did nothing" case.
-    printWrappedIn(console, Ink::FAIL, F("RESET not released."));
+    printWrappedIn(console, Ink::FAIL, TX("RESET not released."));
     result.outcome = TestOutcome::FAIL;
   }
 
@@ -527,8 +527,8 @@ void BusCheckConsole::_beginAbort(bool testWasDriven) {
 
 void BusCheckConsole::_abortBusTests(bool testWasDriven, uint16_t lowSamples) {
   println();
-  printLineIn(*this, Ink::FAIL, F("*** BUS TESTS ABORTED ***"));
-  printWrappedIn(*this, Ink::TEXT, F("Fix, then run Bus Check from the main menu."));
+  printLineIn(*this, Ink::FAIL, TX("*** BUS TESTS ABORTED ***"));
+  printWrappedIn(*this, Ink::TEXT, TX("Fix, then run Bus Check from the main menu."));
   println();
   printWrappedIn(*this, Ink::YELLOW, Text::pressForMainMenu());
 
@@ -656,7 +656,7 @@ void BusCheckConsole::_printSectionTitle(const __FlashStringHelper* title) {
 }
 
 void BusCheckConsole::_printPass() {
-  printLineIn(*this, Ink::PASS, F("  PASS"));
+  printLineIn(*this, Ink::PASS, TX("  PASS"));
 }
 
 void BusCheckConsole::_printFinding(uint16_t ink, const __FlashStringHelper* verdict,
@@ -705,17 +705,17 @@ void BusCheckConsole::_executeOnce() {
 void BusCheckConsole::_run() {
   cls();
   setTextSize(1);
-  printLineIn(*this, Ink::TEXT, F("Running Bus Check..."));
-  printWrapped(*this, F("Then: press RESET on the Model I when asked to."));
+  printLineIn(*this, Ink::TEXT, TX("Running Bus Check..."));
+  printWrapped(*this, TX("Then: press RESET on the Model I when asked to."));
   println();
 
   setProgressValue(0);
   if (busMustNotBeTaken(busCheckWho())) {
     // Every step of this check drives a line.
     printWrappedIn(*this, Ink::FAIL,
-                   F("Not run: the target is the outward connector of an Expansion "
-                     "Interface, where the harness must not drive the bus. Target in the "
-                     "main menu says what is on the cable."));
+                   TX("Not run: the target is the outward connector of an Expansion "
+                      "Interface, where the harness must not drive the bus. Target in the "
+                      "main menu says what is on the cable."));
     println();
     printWrappedIn(*this, Ink::YELLOW, Text::pressForMainMenu());
     Globals.logger.errF(F("Diag: RESULT SKIPPED bus must not be taken"));
@@ -739,8 +739,8 @@ void BusCheckConsole::_run() {
     _listenForModel1();
   } else {
     printWrappedIn(*this, Ink::TEXT,
-                   F("Expansion Interface alone: no Z80 to listen for, no RESET to "
-                     "press; INT*, WAIT* and TEST* are read with the harness's pull-ups."));
+                   TX("Expansion Interface alone: no Z80 to listen for, no RESET to "
+                      "press; INT*, WAIT* and TEST* are read with the harness's pull-ups."));
     Globals.logger.infoF(F("Diag: target %S, without the Model I's steps"),
                          Globals.getTargetString());
   }
@@ -863,10 +863,10 @@ void BusCheckConsole::_listenForModel1() {
     }
     return;
   }
-  printLineIn(*this, Ink::WARN, F(" no activity"));
+  printLineIn(*this, Ink::WARN, TX(" no activity"));
   printWrapped(*this,
-               F("Nothing moves on RAS* or RD*: the Model I is off, not connected, held in "
-                 "reset, or its CPU does not run. The checks go on."),
+               TX("Nothing moves on RAS* or RD*: the Model I is off, not connected, held in "
+                  "reset, or its CPU does not run. The checks go on."),
                2);
   Globals.logger.warnF(format, F("not seen"), activity.rasEdges, activity.rdEdges,
                        activity.samples);
@@ -891,24 +891,24 @@ bool BusCheckConsole::_checkTestInactive() {
   const uint16_t lowSamples = BusChecks::testLowSamples();
   if (lowSamples >= BusChecks::CONFIRM_LOOPS) {
     StatusLed::show(TestOutcome::FAIL);
-    printLineIn(*this, Ink::FAIL, F(" FAILED"));
+    printLineIn(*this, Ink::FAIL, TX(" FAILED"));
     _beginAbort(false);
     setInk(*this, Ink::FAIL);
     printWrapped(
         *this,
-        F("ABORTED: TEST* reads LOW before the harness drives it. The bus cannot be taken."));
+        TX("ABORTED: TEST* reads LOW before the harness drives it. The bus cannot be taken."));
     println();
     setTextInk(*this);
     if (_modelRunning) {
       // With TEST* LOW at the Model I its CPU would be off the bus and
       // nothing would have moved: the LOW is on the harness's side.
-      printWrapped(*this, F("The Model I runs, so its own TEST* is not LOW: the harness's pin "
-                            "does not reach it. Check TEST* on the cable and the shield."));
+      printWrapped(*this, TX("The Model I runs, so its own TEST* is not LOW: the harness's pin "
+                             "does not reach it. Check TEST* on the cable and the shield."));
     } else {
       printWrapped(*this, Text::isModelIOn());
       println(F("Other causes:"));
-      printWrapped(*this, F("- Expansion device holds TEST*"));
-      printWrapped(*this, F("- TEST* shorted to GND"));
+      printWrapped(*this, TX("- Expansion device holds TEST*"));
+      printWrapped(*this, TX("- TEST* shorted to GND"));
     }
     _abortBusTests(false, lowSamples);  // the pin was never driven
     return false;
@@ -936,14 +936,14 @@ bool BusCheckConsole::_activateTest() {
   const uint16_t lowSamples = BusChecks::testLowSamples();
   if (lowSamples < BusChecks::TEST_ACTIVE_SAMPLES) {
     StatusLed::show(TestOutcome::FAIL);
-    printLineIn(*this, Ink::FAIL, F(" FAILED"));
+    printLineIn(*this, Ink::FAIL, TX(" FAILED"));
     _beginAbort(true);
     printWrappedIn(*this, Ink::FAIL,
-                   F("ABORTED: the TEST* pin does not read LOW when driven LOW."));
+                   TX("ABORTED: the TEST* pin does not read LOW when driven LOW."));
     println();
-    printLineIn(*this, Ink::TEXT, F("Possible causes:"));
-    printWrapped(*this, F("- TEST* shorted to +5V"));
-    printWrapped(*this, F("- Mega pin 47 or shield trace"));
+    printLineIn(*this, Ink::TEXT, TX("Possible causes:"));
+    printWrapped(*this, TX("- TEST* shorted to +5V"));
+    printWrapped(*this, TX("- Mega pin 47 or shield trace"));
     _abortBusTests(true, lowSamples);  // the pin drives LOW: release the Z80
     return false;
   }
@@ -1029,7 +1029,7 @@ void BusCheckConsole::_releaseTest(Results& results) {
     // after an abort, because nothing that takes the bus can work.
     _aborted = true;
     _testHeldLow = true;
-    printLineIn(*this, Ink::FAIL, F(" FAILED"));
+    printLineIn(*this, Ink::FAIL, TX(" FAILED"));
     setInk(*this, Ink::STEP);
     return;
   }
@@ -1114,11 +1114,11 @@ void BusCheckConsole::_printResults(const Results& results) {
       printWrapped(*this, _intLowText(), 2);
     }
     if (results.control.intAckLow) {
-      printWrapped(*this, F("INT_ACK* is LOW (expected HIGH)"), 2);
+      printWrapped(*this, TX("INT_ACK* is LOW (expected HIGH)"), 2);
     }
   } else if (results.control.intLow || results.control.intAckLow) {
     if (results.control.intLow) {
-      printLineIn(*this, Ink::WARN, F("  INCONCLUSIVE (INT* is LOW)"));
+      printLineIn(*this, Ink::WARN, TX("  INCONCLUSIVE (INT* is LOW)"));
       printWrappedIn(*this, Ink::TEXT, _intLowText(), 2);
     }
     if (results.control.intAckLow) {
@@ -1132,13 +1132,13 @@ void BusCheckConsole::_printResults(const Results& results) {
   if (results.heldAsRevA) {
     setTextInk(*this);
     printWrapped(*this,
-                 F("RAS*, CAS* and MUX are held by the board, as a Rev A does: not counted."), 2);
+                 TX("RAS*, CAS* and MUX are held by the board, as a Rev A does: not counted."), 2);
   }
   if (results.looksLikeRevA) {
     setInk(*this, Ink::WARN);
     printWrapped(*this,
-                 F("RAS*, CAS* HIGH and MUX LOW is what a Rev A board holds. If this is "
-                   "one, set Board Rev: it is then no fault."),
+                 TX("RAS*, CAS* HIGH and MUX LOW is what a Rev A board holds. If this is "
+                    "one, set Board Rev: it is then no fault."),
                  2);
   }
 
@@ -1148,7 +1148,7 @@ void BusCheckConsole::_printResults(const Results& results) {
     if (crosstalk.count == 0) {
       _printPass();
     } else {
-      printLineIn(*this, Ink::WARN, F("  INCONCLUSIVE (lines follow)"));
+      printLineIn(*this, Ink::WARN, TX("  INCONCLUSIVE (lines follow)"));
       for (uint8_t i = 0; i < crosstalk.count; i++) {
         char name[LineList::MAX_NAME_LENGTH + 1];
         print(F("    "));
@@ -1163,9 +1163,9 @@ void BusCheckConsole::_printResults(const Results& results) {
       }
       setTextInk(*this);
       printWrapped(*this,
-                   F("The two lines of a pair went LOW together, every time one of them was "
-                     "pulled LOW: they may be bridged. This check is experimental. Confirm it "
-                     "on a machine that is known to be good."),
+                   TX("The two lines of a pair went LOW together, every time one of them was "
+                      "pulled LOW: they may be bridged. This check is experimental. Confirm it "
+                      "on a machine that is known to be good."),
                    2);
     }
     // Lines that were LOW before anything was pulled cannot show that they
@@ -1194,7 +1194,7 @@ void BusCheckConsole::_printResults(const Results& results) {
 
   _printSectionTitle(F("Reset Button Test:"));
   if (!results.resetRun) {
-    printLineIn(*this, Ink::TEXT, F("  not run (no Model I)"));
+    printLineIn(*this, Ink::TEXT, TX("  not run (no Model I)"));
   } else if (results.reset.outcome == TestOutcome::FAIL && results.reset.pressSeen) {
     // The press was seen, the release was not.
     _printFinding(Ink::FAIL, F("  FAIL (not released)"),
@@ -1210,19 +1210,19 @@ void BusCheckConsole::_printResults(const Results& results) {
   } else {
     // Test completed successfully
     _printPass();
-    printWrappedIn(*this, Ink::TEXT, F("SYS_RES* went LOW on the press, HIGH on release."), 2);
+    printWrappedIn(*this, Ink::TEXT, TX("SYS_RES* went LOW on the press, HIGH on release."), 2);
   }
 
   // What this run did not check, so that a PASS is not read as more than it is.
-  printLineIn(*this, Ink::TEXT, F("Not checked:"));
+  printLineIn(*this, Ink::TEXT, TX("Not checked:"));
   if (results.crosstalkDone()) {
     // Neither of the two is pulled LOW, so nothing shows one following the
     // other.
-    printWrapped(*this, F("A bridge between WR* and OUT*"), 2);
+    printWrapped(*this, TX("A bridge between WR* and OUT*"), 2);
   } else if (results.crosstalkSkipped()) {
-    printWrapped(*this, F("Crosstalk (not run: lines are stuck)"), 2);
+    printWrapped(*this, TX("Crosstalk (not run: lines are stuck)"), 2);
   } else {
-    printWrapped(*this, F("Crosstalk (experimental, not in this build)"), 2);
+    printWrapped(*this, TX("Crosstalk (experimental, not in this build)"), 2);
   }
 }
 
@@ -1284,7 +1284,7 @@ void BusCheckConsole::_printOverall(const Results& results, TestOutcome overall)
     print(inconclusiveCount);
     println(inconclusiveCount == 1 ? F(" check inconclusive.") : F(" checks inconclusive."));
     printWrapped(*this,
-                 F("See the INCONCLUSIVE entries above. To re-run: Bus Check in the main menu."));
+                 TX("See the INCONCLUSIVE entries above. To re-run: Bus Check in the main menu."));
   } else {
     // The next step depends on how much is wrong: one line points at that
     // line, several at something they share.
@@ -1294,18 +1294,19 @@ void BusCheckConsole::_printOverall(const Results& results, TestOutcome overall)
                   bitCount(results.address.stuckHigh | results.address.stuckLow) +
                   bitCount(control.stuckHigh | control.stuckLow));
     if (stuckLines > 1 && !_plan.listenForZ80) {
-      printWrapped(*this, F("Several lines are stuck: first make sure the Expansion Interface "
-                            "has its power and the connector is seated."));
+      printWrapped(*this, TX("Several lines are stuck: first make sure the Expansion Interface "
+                             "has its power and the connector is seated."));
     } else if (stuckLines > 1 && !_modelRunning) {
-      printWrapped(*this, F("Several lines are stuck, and nothing moved on the bus before the "
-                            "checks: first make sure the Model I is on and the connector seated."));
+      printWrapped(*this,
+                   TX("Several lines are stuck, and nothing moved on the bus before the "
+                      "checks: first make sure the Model I is on and the connector seated."));
     } else if (stuckLines > 1) {
       // The machine was seen running: it is on, and at least part of the
       // cable carries signals.
-      printWrapped(*this, F("Several lines are stuck although the Model I runs. Check the "
-                            "connector and the cable for the lines above, then the shield."));
+      printWrapped(*this, TX("Several lines are stuck although the Model I runs. Check the "
+                             "connector and the cable for the lines above, then the shield."));
     } else if (stuckLines == 1) {
-      printWrapped(*this, F("One line is stuck. Check its buffer and trace (see above)."));
+      printWrapped(*this, TX("One line is stuck. Check its buffer and trace (see above)."));
     } else if (results.testRelease == TestOutcome::FAIL) {
       println(F("See TEST* Release above."));
     } else {
@@ -1326,7 +1327,7 @@ void BusCheckConsole::_finish(TestOutcome overall) {
   if (toMainMenu) {
     printWrapped(*this, Text::pressForMainMenu());
   } else {
-    printWrapped(*this, F("Press any button for HW Detection."));
+    printWrapped(*this, TX("Press any button for HW Detection."));
   }
   println();
 

@@ -9,7 +9,7 @@
 # reference version, no local library, no hardware reference - is skipped and
 # counted, and the last line says how many were. CHECK_REQUIRE names rules
 # that must not be skipped in this run, by these words: "library" (6),
-# "format" (7), "boards" (10), "versions" (15). CI sets CHECK_REQUIRE=format.
+# "format" (7, 23), "boards" (10), "versions" (15). CI sets CHECK_REQUIRE=format.
 set -u
 
 cd "$(dirname "$0")/.." || exit 2
@@ -437,6 +437,20 @@ elif ! "$clang_format" --version 2>/dev/null | grep -q "version $clang_format_ve
   skip boardmap "board map not compared with the KiCad boards (needs clang-format $clang_format_version)"
 elif stale="$(CLANG_FORMAT="$clang_format" python3 -B scripts/boardmap/gen_board_map.py --check 2>&1)"; then
   pass "the board map matches the KiCad boards"
+else
+  fail "$stale"
+fi
+
+# 23. The packed texts are what the generator writes from the TX() texts of
+#     the sources (M1TestHarness/PackedText.h): a text added or reworded
+#     without running scripts/texts/gen_texts.py does not compile, and one
+#     taken out is still stored. The generator formats what it writes, so it
+#     needs the reference clang-format, as rule 7 does.
+rule=23
+if ! "$clang_format" --version 2>/dev/null | grep -q "version $clang_format_version"; then
+  skip format "packed texts not compared (needs clang-format $clang_format_version)"
+elif stale="$(CLANG_FORMAT="$clang_format" python3 -B scripts/texts/gen_texts.py --check 2>&1)"; then
+  pass "the packed texts are what the sources give"
 else
   fail "$stale"
 fi

@@ -42,7 +42,7 @@ CI requires the formatting rule (`CHECK_REQUIRE=format`), so there a skip of it 
 
 | Check | Here | Needs | Variable |
 | --- | --- | --- | --- |
-| Project rules | `sh scripts/check.sh` | clang-format 19.1.7 for rule 7; a checkout of the hardware reference for rule 10; the KiCad projects for rule 22; your library checkout for rules 6 and 15 | `CLANG_FORMAT`, `TRS80_M1_INFO`, `TRS80_KICAD`, `CHECK_REQUIRE` |
+| Project rules | `sh scripts/check.sh` | clang-format 19.1.7 for rules 7 and 23; a checkout of the hardware reference for rule 10; the KiCad projects for rule 22; your library checkout for rules 6 and 15 | `CLANG_FORMAT`, `TRS80_M1_INFO`, `TRS80_KICAD`, `CHECK_REQUIRE` |
 | PlatformIO build, budgets and size report | `pio run -e mega2560_ci`, then `sh scripts/size_check.sh <avr-size> <elf>` and `sh scripts/size_report.sh <avr-size> <elf>` | - | - |
 | Every build option, its flash data below 64 KB | `pio run -e mega2560_ci_options` | - | - |
 | Host tests, plain and with sanitizers | `pio test -e native`, `pio test -e native_asan` | - | - |
@@ -54,7 +54,8 @@ CI requires the formatting rule (`CHECK_REQUIRE=format`), so there a skip of it 
 
 Never edit these: change their generator, or what they are computed from, and run it.
 `scripts/check.sh` compares each with the sha256 in `scripts/generated.sha256` (rule 19),
-and the dictionaries with a hash of their sources (rule 11).
+the dictionaries with a hash of their sources (rule 11), and the packed texts with what
+the generator writes now (rule 23).
 
 | Files | Generator | Needs |
 | --- | --- | --- |
@@ -62,13 +63,20 @@ and the dictionaries with a hash of their sources (rule 11).
 | `M1TestHarness/dictionaries/Dictionary*.h`, `docs/reference/parts-coverage.md` | `python3 -B scripts/diagnosis/gen_dictionary.py` | clang-format; about an hour on all cores |
 | `M1TestHarness/BoardMaps.h` | `python3 -B scripts/boardmap/gen_board_map.py` | `TRS80_KICAD` (the folder of RetroStack's KiCad projects of the Model I), clang-format; rule 22 |
 | `test/test_qr_code/vectors.h` | `scripts/qr/make_vectors.py`, run with a Python that has qrcodegen 1.8.0 and qrcode 8.2 (its docstring) | clang-format |
-| `scripts/generated.sha256` | `python3 -B scripts/generated_manifest.py --write` | after any of the above |
+| `M1TestHarness/PackedTexts.h`, `PackedTexts.cpp`, `test/test_packed_text/texts.h` | `python3 -B scripts/texts/gen_texts.py`, after adding, rewording or removing a `TX("...")` text | clang-format; rule 23 |
+| `scripts/generated.sha256` | `python3 -B scripts/generated_manifest.py --write` | after any of the above but the packed texts |
 
 ## What a change needs
 
 - Logic that can run on the development machine has a host test under `test/`, written
   before the fix. Tests check what the code is for, not that it runs.
-- Strings stay in flash (`F()`, `PROGMEM`); sources are ASCII.
+- Strings stay in flash (`F()`, `PROGMEM`); sources are ASCII. A text a console prints
+  or a log line is formatted from is written `TX("...")` where the readers take one -
+  `printText`, `printLine`, `printWrapped` and the others of `Texts.h` - and is stored
+  packed, at about six tenths of its length and once however often it is written
+  (`M1TestHarness/PackedText.h`). Run `scripts/texts/gen_texts.py` after adding or
+  rewording one: until then it does not compile. An argument for `%S`, and a text the
+  library reads itself - a title, a menu row, a footer - stay `F()`.
 - The 8 KB of SRAM are shared by static data, heap and stack. A commit that adds static
   RAM says how much in its message. `scripts/size_report.sh <avr-size> <new.elf> <old.elf>`
   says which symbols grew; a new polymorphic class costs its table of virtual functions,
