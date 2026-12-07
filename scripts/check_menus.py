@@ -66,11 +66,24 @@ def source(path):
 
 
 def initializer(text, name):
-    """The text of the initializer of array `name`, or None."""
-    match = re.search(r"\b%s\s*\[[^\]]*\](?:\s*\[[^\]]*\])*[^=;{]*=\s*\{" % re.escape(name), text)
+    """The text of the initializer of array `name`, or None: what is between its
+    braces, or, for a list of texts each ended by its 0 (FlashList.h), its
+    literals."""
+    match = re.search(r"\b%s\s*\[[^\]]*\](?:\s*\[[^\]]*\])*[^=;{]*=\s*(\{)?" % re.escape(name),
+                      text)
     if not match:
         return None
-    return text[match.end():text.index("};", match.end())]
+    if match.group(1):
+        return text[match.end():text.index("};", match.end())]
+    literals = re.match(r'(?:\s*"(?:[^"\\]|\\.)*")+', text[match.end():])
+    return literals.group(0) if literals else None
+
+
+def texts_of(body):
+    """The literals of an initializer, each without the \\0 that ends it in a
+    list."""
+    return [literal[:-2] if literal.endswith("\\0") else literal
+            for literal in re.findall(r'"((?:[^"\\]|\\.)*)"', body)]
 
 
 def screen_names():
@@ -81,7 +94,7 @@ def screen_names():
                            source("M1TestHarness/test_types.h")).group(1)
     areas = [area.strip() for area in areas_enum.split(",") if area.strip()]
     log = source("M1TestHarness/LedgerLog.h")
-    ledger = re.findall(r'"([^"]*)"', initializer(log[log.index("areaNameOf"):], "NAMES"))
+    ledger = texts_of(initializer(log[log.index("areaNameOf"):], "NAMES"))
     names = {}
     for function, body in re.findall(r"\* (\w+)\(\) \{\s*return ([^;]*);", block):
         literal = re.fullmatch(r'F\("([^"]*)"\)', body)
@@ -109,7 +122,7 @@ def strings_of_array(text, name):
                 SCREEN_NAMES = screen_names()
             labels.append(SCREEN_NAMES.get(function, "ScreenName::%s()?" % function))
         else:
-            labels.append(literal)
+            labels.append(literal[:-2] if literal.endswith("\\0") else literal)
     return labels
 
 

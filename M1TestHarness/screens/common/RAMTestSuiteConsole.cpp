@@ -10,6 +10,7 @@
 #include "../../ConsoleFit.h"
 #include "../../ConsoleStyle.h"
 #include "../../CountOf.h"
+#include "../../FlashList.h"
 #include "../../ProbeEvidence.h"
 #include "../../RamTests.h"
 #include "../../ScreenFactory.h"
@@ -264,21 +265,42 @@ void RAMTestSuiteConsole::printIcNameNote() {
 namespace {
 
 // What a pass is called, by algorithm (RamTests::Algorithm).
-const uint8_t RAM_ALGORITHM_NAME_SIZE = 19;
-const char RAM_ALGORITHM_NAMES[RamTests::ALGORITHM_COUNT][RAM_ALGORITHM_NAME_SIZE] PROGMEM = {
-    "Repeated Write", "Repeated Read",    "Checkerboard",       "Walking Ones",
-    "Walking Zeros",  "March C-",         "Moving Inversion",   "March SS",
-    "March LA",       "Read Destructive", "Address Uniqueness", "Retention",
-};
+constexpr char RAM_ALGORITHM_NAMES[] PROGMEM =
+    "Repeated Write\0"
+    "Repeated Read\0"
+    "Checkerboard\0"
+    "Walking Ones\0"
+    "Walking Zeros\0"
+    "March C-\0"
+    "Moving Inversion\0"
+    "March SS\0"
+    "March LA\0"
+    "Read Destructive\0"
+    "Address Uniqueness\0"
+    "Retention\0";
+static_assert(FlashList::entries(RAM_ALGORITHM_NAMES) == RamTests::ALGORITHM_COUNT,
+              "a name for every algorithm");
+const uint8_t RAM_ALGORITHM_NAME_SIZE = FlashList::longest(RAM_ALGORITHM_NAMES) + 1;
 
 // The same for a panel that shows 21 characters to the line: with the dots
 // and the result, a pass is still one line there.
-const uint8_t RAM_ALGORITHM_SHORT_NAME_SIZE = 9;
-const char
-    RAM_ALGORITHM_SHORT_NAMES[RamTests::ALGORITHM_COUNT][RAM_ALGORITHM_SHORT_NAME_SIZE] PROGMEM = {
-        "RepWrite", "RepRead", "Checker", "Walk1",   "Walk0",   "MarchC-",
-        "MovInv",   "MarchSS", "MarchLA", "RdDestr", "AddrUnq", "Reten",
-};
+constexpr char RAM_ALGORITHM_SHORT_NAMES[] PROGMEM =
+    "RepWrite\0"
+    "RepRead\0"
+    "Checker\0"
+    "Walk1\0"
+    "Walk0\0"
+    "MarchC-\0"
+    "MovInv\0"
+    "MarchSS\0"
+    "MarchLA\0"
+    "RdDestr\0"
+    "AddrUnq\0"
+    "Reten\0";
+static_assert(FlashList::entries(RAM_ALGORITHM_SHORT_NAMES) == RamTests::ALGORITHM_COUNT,
+              "a short name for every algorithm");
+static_assert(FlashList::longest(RAM_ALGORITHM_SHORT_NAMES) <= 8,
+              "a short name leaves room for the dots and the result on 21 columns");
 
 // Room for the longest label of a pass, "Read Destructive 0xAA x5", and its
 // end.
@@ -288,8 +310,8 @@ const uint8_t RAM_PASS_LABEL_SIZE = RAM_ALGORITHM_NAME_SIZE + 9;
 
 const __FlashStringHelper* RAMTestSuiteConsole::algorithmName(RamTests::Algorithm algorithm,
                                                               bool compact) {
-  return compact ? (const __FlashStringHelper*)RAM_ALGORITHM_SHORT_NAMES[(uint8_t)algorithm]
-                 : (const __FlashStringHelper*)RAM_ALGORITHM_NAMES[(uint8_t)algorithm];
+  return (const __FlashStringHelper*)FlashList::nth(
+      compact ? RAM_ALGORITHM_SHORT_NAMES : RAM_ALGORITHM_NAMES, (uint8_t)algorithm);
 }
 
 // The line a pass begins with: its name and what it is run with, as in

@@ -5,6 +5,7 @@
 
 #include "../../ConsoleStyle.h"
 #include "../../CountOf.h"
+#include "../../FlashList.h"
 #include "../../ScreenFactory.h"
 #include "../../ShieldButtons.h"
 #include "../../StatusLed.h"
@@ -22,9 +23,16 @@ constexpr unsigned long SHIELD_LED_COLOR_MS = 1000;
 constexpr uint8_t SHIELD_JOYSTICK_PRESSED = 0x80;
 
 // The directions, by JoystickDirection.
-const char SHIELD_JOYSTICK_DIRECTIONS[][11] PROGMEM = {
-    "centre", "left", "right", "up", "down", "up-left", "up-right", "down-left", "down-right",
-};
+constexpr char SHIELD_JOYSTICK_DIRECTIONS[] PROGMEM =
+    "centre\0"
+    "left\0"
+    "right\0"
+    "up\0"
+    "down\0"
+    "up-left\0"
+    "up-right\0"
+    "down-left\0"
+    "down-right\0";
 
 }  // namespace
 
@@ -114,8 +122,8 @@ void ShieldTestConsole::_show() {
   setTextInk(*this);
   if (HARNESS_ENABLE_JOYSTICK != 0) {
     print(F("Joystick: "));
-    print((const __FlashStringHelper*)
-              SHIELD_JOYSTICK_DIRECTIONS[_joystick & (uint8_t)~SHIELD_JOYSTICK_PRESSED]);
+    print((const __FlashStringHelper*)FlashList::nth(
+        SHIELD_JOYSTICK_DIRECTIONS, (uint8_t)(_joystick & (uint8_t)~SHIELD_JOYSTICK_PRESSED)));
     println((_joystick & SHIELD_JOYSTICK_PRESSED) != 0 ? F(", pressed") : F(""));
   }
   if (!isSmallDisplay()) {

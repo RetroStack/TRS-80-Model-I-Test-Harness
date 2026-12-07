@@ -11,6 +11,7 @@
 
 #include "./FaultDictionary.h"
 #include "./FlashData.h"
+#include "./FlashList.h"
 #include "./Probes.h"
 #include "./TextBuilder.h"
 
@@ -54,13 +55,7 @@ const char KEY_COLUMN_TEXT[] PROGMEM = "key column ";
 const char DEAD[] PROGMEM = " dead";
 
 // The n-th of several texts that follow each other in flash, each ended.
-inline const char* nth(const char* texts, uint8_t n) {
-  while (n != 0) {
-    while (pgm_read_byte(texts++) != '\0') {}
-    n--;
-  }
-  return texts;
-}
+using FlashList::nth;
 
 // What it means that this probe failed: "D3 held low", "DRAM 4000 bit 3".
 // At most 21 characters.

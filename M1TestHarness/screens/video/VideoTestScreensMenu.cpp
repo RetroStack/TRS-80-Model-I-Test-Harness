@@ -5,6 +5,7 @@
 
 #include "../../BusScope.h"
 #include "../../CountOf.h"
+#include "../../FlashList.h"
 #include "../../ScreenFactory.h"
 #include "../../Texts.h"
 #include "../../globals.h"
@@ -19,10 +20,15 @@ namespace {
 const uint8_t TEST_SCREEN_FILL[] PROGMEM = {0xFF, 0x20, 0x40, 0x00};
 
 // The screens, as the menu and the log name them.
-const uint8_t TEST_SCREEN_LABEL_SIZE = 15;
-const char TEST_SCREEN_LABELS[][TEST_SCREEN_LABEL_SIZE] PROGMEM = {
-    "All Characters", "Frame", "White", "Black", "All @", "All 1st Char", "Looks right?",
-};
+constexpr char TEST_SCREEN_LABELS[] PROGMEM =
+    "All Characters\0"
+    "Frame\0"
+    "White\0"
+    "Black\0"
+    "All @\0"
+    "All 1st Char\0"
+    "Looks right?\0";
+const uint8_t TEST_SCREEN_LABEL_SIZE = FlashList::longest(TEST_SCREEN_LABELS) + 1;
 
 // What the Model I's monitor should show for each screen, in the order of
 // the menu. The character generator cannot be read from the bus, so looking
@@ -45,10 +51,11 @@ VideoTestScreensMenu::VideoTestScreensMenu() : MenuScreen() {
   _answer = Globals.getEvidence().pictureGood ? Answer::YES : Answer::NONE;
   _seen = 0;
 
-  static_assert(countOf(TEST_SCREEN_LABELS) == ITEM_COUNT, "menu items and Item enum differ");
+  static_assert(FlashList::entries(TEST_SCREEN_LABELS) == ITEM_COUNT,
+                "menu items and Item enum differ");
   const __FlashStringHelper* menuItems[ITEM_COUNT];
   for (uint8_t i = 0; i < ITEM_COUNT; i++) {
-    menuItems[i] = (const __FlashStringHelper*)TEST_SCREEN_LABELS[i];
+    menuItems[i] = (const __FlashStringHelper*)FlashList::nth(TEST_SCREEN_LABELS, i);
   }
   setMenuItemsF(menuItems, countOf(menuItems));
 
@@ -86,7 +93,7 @@ Screen* VideoTestScreensMenu::_getSelectedMenuItemScreen(int index) {
         if (seen[0] != '\0') {
           strcat(seen, ", ");
         }
-        strcat_P(seen, TEST_SCREEN_LABELS[pattern]);
+        strcat_P(seen, FlashList::nth(TEST_SCREEN_LABELS, pattern));
       }
     }
     Globals.logger.infoF(F("Video: judged with %s shown"), seen);
@@ -145,7 +152,8 @@ Screen* VideoTestScreensMenu::_getSelectedMenuItemScreen(int index) {
 
   // Deactivate test signal after operation
   bus.release();
-  Globals.logger.infoF(F("Video: test screen %S written"), TEST_SCREEN_LABELS[index]);
+  Globals.logger.infoF(F("Video: test screen %S written"),
+                       FlashList::nth(TEST_SCREEN_LABELS, (uint8_t)index));
 
   // Remember the test screen selected to highlight it
   _currentTestScreen = index;

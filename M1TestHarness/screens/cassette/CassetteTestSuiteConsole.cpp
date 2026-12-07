@@ -8,6 +8,7 @@
 #include "../../CassetteChecks.h"
 #include "../../ConsoleStyle.h"
 #include "../../CountOf.h"
+#include "../../FlashList.h"
 #include "../../ScreenFactory.h"
 #include "../../StatusLed.h"
 #include "../../Texts.h"
@@ -27,12 +28,18 @@ using CassetteChecks::Step;
 namespace {
 
 // The steps, as the console names them.
-const uint8_t CASSETTE_STEP_NAME_SIZE = 18;
-const char CASSETTE_STEP_NAMES[][CASSETTE_STEP_NAME_SIZE] PROGMEM = {
-    "Motor relay",       "Contacts at rest", "Output levels", "Input flip-flop",
-    "Output at rest",    "Output held",      "Crosstalk",     "Relay pattern",
-    "Input pulse rates", "Input levels",     "Endurance",
-};
+constexpr char CASSETTE_STEP_NAMES[] PROGMEM =
+    "Motor relay\0"
+    "Contacts at rest\0"
+    "Output levels\0"
+    "Input flip-flop\0"
+    "Output at rest\0"
+    "Output held\0"
+    "Crosstalk\0"
+    "Relay pattern\0"
+    "Input pulse rates\0"
+    "Input levels\0"
+    "Endurance\0";
 
 // A small relay has switched within 10 ms of the port being written.
 constexpr uint8_t CASSETTE_RELAY_SETTLE_MS = 60;
@@ -56,7 +63,7 @@ constexpr uint8_t CASSETTE_ENDURANCE_CYCLES = 100;
 }  // namespace
 
 CassetteTestSuiteConsole::CassetteTestSuiteConsole() : ConsoleScreen() {
-  static_assert(countOf(CASSETTE_STEP_NAMES) == STEP_COUNT, "a name for every step");
+  static_assert(FlashList::entries(CASSETTE_STEP_NAMES) == STEP_COUNT, "a name for every step");
 
   setTitleF(ScreenName::cassTests());
   _phase = Phase::INTRO;
@@ -161,7 +168,8 @@ void CassetteTestSuiteConsole::_runAllTests() {
   uint8_t done = 0;
   for (; done < STEP_COUNT && !menuHeld(); done++) {
     setProgressValue((uint8_t)((done * 100U) / STEP_COUNT));
-    const __FlashStringHelper* name = (const __FlashStringHelper*)CASSETTE_STEP_NAMES[done];
+    const __FlashStringHelper* name =
+        (const __FlashStringHelper*)FlashList::nth(CASSETTE_STEP_NAMES, done);
     setInk(*this, Ink::STEP);
     print(name);
     print(F("... "));

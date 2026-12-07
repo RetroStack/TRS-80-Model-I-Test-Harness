@@ -32,6 +32,7 @@
 
 #include "./Diagnosis.h"
 #include "./FlashData.h"
+#include "./FlashList.h"
 #include "./LedgerRead.h"
 #include "./Probes.h"
 #include "./SwapCheck.h"
@@ -87,13 +88,20 @@ inline const char* stateNameOf(Diagnosis::PartState state) {
 // A test by the area its result is kept under (TestArea): "DRAM Tests".
 // Anything beyond is "EI Writes".
 inline const char* areaNameOf(uint8_t area) {
-  static const char NAMES[LEDGER_AREA_COUNT][14] PROGMEM = {
-      "Bus Check", "HW Detection", "DRAM Tests", "VRAM Tests", "ROM Detection",
-      "EI Check",  "EI RAM",       "Keyboard",   "EI Writes",
-  };
-  static_assert((uint8_t)TestArea::EI_WRITES == 8 && LEDGER_AREA_COUNT == 9,
+  static constexpr char NAMES[] PROGMEM =
+      "Bus Check\0"
+      "HW Detection\0"
+      "DRAM Tests\0"
+      "VRAM Tests\0"
+      "ROM Detection\0"
+      "EI Check\0"
+      "EI RAM\0"
+      "Keyboard\0"
+      "EI Writes\0";
+  static_assert((uint8_t)TestArea::EI_WRITES == 8 && LEDGER_AREA_COUNT == 9 &&
+                    FlashList::entries(NAMES) == LEDGER_AREA_COUNT,
                 "the names are in the order of TestArea");
-  return NAMES[area < LEDGER_AREA_COUNT ? area : LEDGER_AREA_COUNT - 1];
+  return FlashList::nth(NAMES, area < LEDGER_AREA_COUNT ? area : LEDGER_AREA_COUNT - 1);
 }
 
 // By Diagnosis::Test: the name of the area its result is kept under

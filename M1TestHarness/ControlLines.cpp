@@ -2,6 +2,8 @@
 
 #include <Model1LowLevel.h>
 
+#include "./FlashList.h"
+
 // The library's pin map (port_config.h) as docs/constraints.md, section 8, and
 // sim/PinMap.h have it. A library that moves a pin, or whose OFF mask is not
 // the complement of its ON mask, fails to build here instead of driving the
@@ -42,9 +44,21 @@ namespace {
 
 // One row for each ControlLine, in its order. The longest names, "SYS_RES*"
 // and "INT_ACK*", are eight characters.
-const char CONTROL_LINE_NAMES[ControlLines::COUNT][9] PROGMEM = {
-    "RAS*", "MUX",      "CAS*",     "RD*",  "WR*",   "IN*",
-    "OUT*", "SYS_RES*", "INT_ACK*", "INT*", "TEST*", "WAIT*"};
+constexpr char CONTROL_LINE_NAMES[] PROGMEM =
+    "RAS*\0"
+    "MUX\0"
+    "CAS*\0"
+    "RD*\0"
+    "WR*\0"
+    "IN*\0"
+    "OUT*\0"
+    "SYS_RES*\0"
+    "INT_ACK*\0"
+    "INT*\0"
+    "TEST*\0"
+    "WAIT*\0";
+static_assert(FlashList::entries(CONTROL_LINE_NAMES) == ControlLines::COUNT,
+              "a name for every control line");
 
 // The same lines in three characters.
 const char CONTROL_LINE_SHORT_NAMES[ControlLines::COUNT][4] PROGMEM = {
@@ -196,7 +210,7 @@ void releaseBusControl() {
 }
 
 const __FlashStringHelper* name(ControlLine line) {
-  return (const __FlashStringHelper*)CONTROL_LINE_NAMES[(uint8_t)line];
+  return (const __FlashStringHelper*)FlashList::nth(CONTROL_LINE_NAMES, (uint8_t)line);
 }
 
 const __FlashStringHelper* shortName(ControlLine line) {
