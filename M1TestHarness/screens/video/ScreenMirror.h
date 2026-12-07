@@ -154,7 +154,7 @@ class ScreenMirror : public ContentScreen {
   // the row within the cell (0-11). Codes from 128 on are block graphics:
   // for them graphicIndex is the code modulo 64 and graphicY the row of
   // blocks (0-2).
-  uint8_t _getPixelLine(uint8_t charIndex, uint8_t graphicIndex, uint8_t charY, uint8_t graphicY);
+  void _cellLines(uint8_t code, uint8_t* lines);
 
   // Draws a character cell. terminalX and terminalY are its top left corner
   // in pixels from the top left of the content area, and are negative for a

@@ -12,6 +12,7 @@
 #include "../../BusScope.h"
 #include "../../Buttons.h"
 #include "../../CountOf.h"
+#include "../../MirrorFont.h"
 #include "../../MirrorView.h"
 #include "../../ScreenFactory.h"
 #include "../../Texts.h"
@@ -41,166 +42,19 @@ constexpr uint16_t MIRROR_BAR_TRACK = 0x4208;
 // ============================================================================
 
 constexpr uint8_t MIRROR_CHAR_FULL_HEIGHT = MirrorView::CELL_HEIGHT_PX;  // a cell, with spacing
-constexpr uint8_t MIRROR_CHAR_HEIGHT = 8;                                // the shape in it (px)
 constexpr uint8_t MIRROR_CHAR_WIDTH = MirrorView::CELL_WIDTH_PX;
 constexpr uint8_t MIRROR_CHAR_START_BIT = 2;  // bit shift applied when rendering character pixels
-constexpr uint8_t MIRROR_CHAR_COUNT = 128;    // characters in each font set
-constexpr uint8_t MIRROR_CHAR_FONTS = 2;      // font sets
-
-// ============================================================================
-// TRS-80 Character Font Data
-// ============================================================================
-
-// The character shapes: two fonts of 128 characters. A character is eight
-// rows of five pixels, one byte per row from the top, with the leftmost pixel
-// in bit 4. In its 6 x 12 pixel cell the shape has one empty column to its
-// left and four empty rows below it.
-//
-// Codes 128-255 are not in this table. They are the block graphics below, the
-// same in both fonts.
-//
-// Which character generator ROM each font was taken from is not recorded.
-static const unsigned char PROGMEM
-    MIRROR_CHARACTERS[MIRROR_CHAR_FONTS][MIRROR_CHAR_COUNT][MIRROR_CHAR_HEIGHT] = {
-        {{14, 17, 1, 13, 21, 21, 14, 0},  {4, 10, 17, 17, 31, 17, 17, 0},
-         {30, 9, 9, 14, 9, 9, 30, 0},     {14, 17, 16, 16, 16, 17, 14, 0},
-         {30, 9, 9, 9, 9, 9, 30, 0},      {31, 16, 16, 28, 16, 16, 31, 0},
-         {31, 16, 16, 28, 16, 16, 16, 0}, {15, 16, 16, 19, 17, 17, 15, 0},
-         {17, 17, 17, 31, 17, 17, 17, 0}, {14, 4, 4, 4, 4, 4, 14, 0},
-         {1, 1, 1, 1, 1, 17, 14, 0},      {17, 18, 20, 24, 20, 18, 17, 0},
-         {16, 16, 16, 16, 16, 16, 31, 0}, {17, 27, 21, 21, 17, 17, 17, 0},
-         {17, 25, 21, 19, 17, 17, 17, 0}, {14, 17, 17, 17, 17, 17, 14, 0},
-         {30, 17, 17, 30, 16, 16, 16, 0}, {14, 17, 17, 17, 21, 18, 13, 0},
-         {30, 17, 17, 30, 20, 18, 17, 0}, {14, 17, 16, 14, 1, 17, 14, 0},
-         {31, 4, 4, 4, 4, 4, 4, 0},       {17, 17, 17, 17, 17, 17, 14, 0},
-         {17, 17, 17, 10, 10, 4, 4, 0},   {17, 17, 17, 17, 21, 27, 17, 0},
-         {17, 17, 10, 4, 10, 17, 17, 0},  {17, 17, 10, 4, 4, 4, 4, 0},
-         {31, 1, 2, 4, 8, 16, 31, 0},     {4, 14, 21, 4, 4, 4, 4, 0},
-         {4, 4, 4, 4, 21, 14, 4, 0},      {0, 4, 8, 31, 8, 4, 0, 0},
-         {0, 4, 2, 31, 2, 4, 0, 0},       {0, 0, 0, 0, 0, 0, 0, 31},
-         {0, 0, 0, 0, 0, 0, 0, 0},        {4, 4, 4, 4, 4, 0, 4, 0},
-         {10, 10, 10, 0, 0, 0, 0, 0},     {10, 10, 31, 10, 31, 10, 10, 0},
-         {4, 15, 20, 14, 5, 30, 4, 0},    {24, 25, 2, 4, 8, 19, 3, 0},
-         {8, 20, 20, 8, 21, 18, 13, 0},   {12, 12, 8, 16, 0, 0, 0, 0},
-         {2, 4, 8, 8, 8, 4, 2, 0},        {8, 4, 2, 2, 2, 4, 8, 0},
-         {4, 21, 14, 31, 14, 21, 4, 0},   {0, 4, 4, 31, 4, 4, 0, 0},
-         {0, 0, 0, 0, 12, 12, 8, 16},     {0, 0, 0, 31, 0, 0, 0, 0},
-         {0, 0, 0, 0, 0, 12, 12, 0},      {0, 1, 2, 4, 8, 16, 0, 0},
-         {14, 17, 19, 21, 25, 17, 14, 0}, {4, 12, 4, 4, 4, 4, 14, 0},
-         {14, 17, 1, 14, 16, 16, 31, 0},  {14, 17, 1, 6, 1, 17, 14, 0},
-         {2, 6, 10, 18, 31, 2, 2, 0},     {31, 16, 30, 1, 1, 17, 14, 0},
-         {6, 8, 16, 30, 17, 17, 14, 0},   {31, 1, 2, 4, 8, 8, 8, 0},
-         {14, 17, 17, 14, 17, 17, 14, 0}, {14, 17, 17, 15, 1, 2, 12, 0},
-         {0, 12, 12, 0, 12, 12, 0, 0},    {0, 12, 12, 0, 12, 12, 8, 16},
-         {2, 4, 8, 16, 8, 4, 2, 0},       {0, 0, 31, 0, 31, 0, 0, 0},
-         {8, 4, 2, 1, 2, 4, 8, 0},        {14, 17, 1, 2, 4, 0, 4, 0},
-         {14, 17, 1, 13, 21, 21, 14, 0},  {4, 10, 17, 17, 31, 17, 17, 0},
-         {30, 9, 9, 14, 9, 9, 30, 0},     {14, 17, 16, 16, 16, 17, 14, 0},
-         {30, 9, 9, 9, 9, 9, 30, 0},      {31, 16, 16, 28, 16, 16, 31, 0},
-         {31, 16, 16, 28, 16, 16, 16, 0}, {15, 16, 16, 19, 17, 17, 15, 0},
-         {17, 17, 17, 31, 17, 17, 17, 0}, {14, 4, 4, 4, 4, 4, 14, 0},
-         {1, 1, 1, 1, 1, 17, 14, 0},      {17, 18, 20, 24, 20, 18, 17, 0},
-         {16, 16, 16, 16, 16, 16, 31, 0}, {17, 27, 21, 21, 17, 17, 17, 0},
-         {17, 25, 21, 19, 17, 17, 17, 0}, {14, 17, 17, 17, 17, 17, 14, 0},
-         {30, 17, 17, 30, 16, 16, 16, 0}, {14, 17, 17, 17, 21, 18, 13, 0},
-         {30, 17, 17, 30, 20, 18, 17, 0}, {14, 17, 16, 14, 1, 17, 14, 0},
-         {31, 4, 4, 4, 4, 4, 4, 0},       {17, 17, 17, 17, 17, 17, 14, 0},
-         {17, 17, 17, 10, 10, 4, 4, 0},   {17, 17, 17, 17, 21, 27, 17, 0},
-         {17, 17, 10, 4, 10, 17, 17, 0},  {17, 17, 10, 4, 4, 4, 4, 0},
-         {31, 1, 2, 4, 8, 16, 31, 0},     {4, 14, 21, 4, 4, 4, 4, 0},
-         {4, 4, 4, 4, 21, 14, 4, 0},      {0, 4, 8, 31, 8, 4, 0, 0},
-         {0, 4, 2, 31, 2, 4, 0, 0},       {0, 0, 0, 0, 0, 0, 0, 31},
-         {4, 10, 8, 28, 8, 9, 30, 0},     {0, 0, 14, 1, 15, 17, 15, 0},
-         {16, 16, 22, 25, 17, 25, 22, 0}, {0, 0, 14, 17, 16, 17, 14, 0},
-         {1, 1, 13, 19, 17, 19, 13, 0},   {0, 0, 14, 17, 31, 16, 14, 0},
-         {2, 5, 4, 14, 4, 4, 4, 0},       {0, 0, 14, 17, 17, 15, 1, 14},
-         {16, 16, 22, 25, 17, 17, 17, 0}, {4, 0, 12, 4, 4, 4, 14, 0},
-         {1, 0, 3, 1, 1, 1, 9, 6},        {8, 8, 9, 10, 12, 10, 9, 0},
-         {12, 4, 4, 4, 4, 4, 14, 0},      {0, 0, 26, 21, 21, 21, 21, 0},
-         {0, 0, 22, 25, 17, 17, 17, 0},   {0, 0, 14, 17, 17, 17, 14, 0},
-         {0, 0, 22, 25, 25, 22, 16, 16},  {0, 0, 13, 19, 19, 13, 1, 1},
-         {0, 0, 22, 25, 16, 16, 16, 0},   {0, 0, 15, 16, 14, 1, 30, 0},
-         {4, 4, 14, 4, 4, 5, 2, 0},       {0, 0, 17, 17, 17, 19, 13, 0},
-         {0, 0, 17, 17, 17, 10, 4, 0},    {0, 0, 17, 17, 21, 21, 10, 0},
-         {0, 0, 17, 10, 4, 10, 17, 0},    {0, 0, 17, 17, 17, 15, 1, 14},
-         {0, 0, 31, 2, 4, 8, 31, 0},      {2, 4, 4, 8, 4, 4, 2, 0},
-         {4, 4, 4, 0, 4, 4, 4, 0},        {8, 4, 4, 2, 4, 4, 8, 0},
-         {17, 10, 4, 31, 4, 31, 4, 0},    {21, 10, 21, 10, 21, 10, 21, 10}},
-        {{0, 31, 17, 17, 17, 17, 17, 31}, {0, 31, 16, 16, 16, 16, 16, 16},
-         {0, 4, 4, 4, 4, 4, 4, 31},       {0, 1, 1, 1, 1, 1, 1, 31},
-         {0, 8, 4, 2, 15, 4, 2, 1},       {0, 31, 17, 27, 21, 27, 17, 31},
-         {0, 0, 1, 2, 20, 24, 16, 0},     {0, 14, 17, 17, 31, 10, 10, 27},
-         {0, 4, 8, 30, 9, 5, 1, 1},                                    // menu
-         {0, 0, 4, 2, 31, 2, 4, 0},                                    // right
-         {0, 31, 0, 0, 31, 0, 0, 31},     {0, 0, 4, 4, 21, 14, 4, 0},  // down
-         {0, 4, 21, 14, 4, 21, 14, 4},    {0, 0, 4, 8, 31, 8, 4, 0},   // left
-         {0, 14, 17, 27, 21, 27, 17, 14}, {0, 14, 17, 17, 21, 17, 17, 14},
-         {0, 31, 17, 17, 31, 17, 17, 31}, {0, 14, 21, 21, 23, 17, 17, 14},
-         {0, 14, 17, 17, 23, 21, 21, 14}, {0, 14, 17, 17, 29, 21, 21, 14},
-         {0, 14, 21, 21, 29, 17, 17, 14}, {0, 0, 5, 2, 21, 24, 16, 0},
-         {0, 14, 10, 10, 10, 10, 10, 27}, {0, 1, 1, 1, 31, 1, 1, 1},
-         {0, 31, 17, 10, 4, 10, 17, 31},  {0, 4, 4, 14, 14, 4, 4, 4},  // up
-         {0, 14, 17, 16, 8, 4, 0, 4},     {0, 14, 17, 17, 31, 17, 17, 14},
-         {0, 31, 21, 21, 29, 17, 17, 31}, {0, 31, 17, 17, 29, 21, 21, 31},
-         {0, 31, 17, 17, 23, 21, 21, 31}, {0, 31, 21, 21, 23, 17, 17, 31},
-         {0, 0, 0, 0, 0, 0, 0, 0},        {0, 4, 4, 4, 4, 4, 0, 4},
-         {0, 10, 10, 10, 0, 0, 0, 0},     {0, 10, 10, 31, 10, 31, 10, 10},
-         {0, 4, 15, 20, 14, 5, 30, 4},    {0, 24, 25, 2, 4, 8, 19, 3},
-         {0, 8, 20, 20, 8, 21, 18, 13},   {0, 12, 12, 8, 16, 0, 0, 0},
-         {0, 2, 4, 8, 8, 8, 4, 2},        {0, 8, 4, 2, 2, 2, 4, 8},
-         {0, 4, 21, 14, 31, 14, 21, 4},   {0, 0, 4, 4, 31, 4, 4, 0},
-         {0, 0, 0, 0, 12, 12, 8, 16},     {0, 0, 0, 0, 31, 0, 0, 0},
-         {0, 0, 0, 0, 0, 0, 12, 12},      {0, 0, 1, 2, 4, 8, 16, 0},
-         {0, 14, 17, 19, 21, 25, 17, 14}, {0, 4, 12, 4, 4, 4, 4, 14},
-         {0, 14, 17, 1, 14, 16, 16, 31},  {0, 14, 17, 1, 6, 1, 17, 14},
-         {0, 2, 6, 10, 18, 31, 2, 2},     {0, 31, 16, 30, 1, 1, 17, 14},
-         {0, 6, 8, 16, 30, 17, 17, 14},   {0, 31, 1, 2, 4, 8, 16, 16},
-         {0, 14, 17, 17, 14, 17, 17, 14}, {0, 14, 17, 17, 15, 1, 2, 12},
-         {0, 0, 12, 12, 0, 12, 12, 0},    {0, 12, 12, 0, 12, 12, 8, 16},
-         {0, 2, 4, 8, 16, 8, 4, 2},       {0, 0, 0, 31, 0, 31, 0, 0},
-         {0, 8, 4, 2, 1, 2, 4, 8},        {0, 14, 17, 1, 2, 4, 0, 4},
-         {0, 14, 17, 1, 13, 21, 21, 14},  {0, 4, 10, 17, 17, 31, 17, 17},
-         {0, 30, 9, 9, 14, 9, 9, 30},     {0, 14, 17, 16, 16, 16, 17, 14},
-         {0, 30, 9, 9, 9, 9, 9, 30},      {0, 31, 16, 16, 28, 16, 16, 31},
-         {0, 31, 16, 16, 28, 16, 16, 16}, {0, 15, 16, 16, 19, 17, 17, 15},
-         {0, 17, 17, 17, 31, 17, 17, 17}, {0, 14, 4, 4, 4, 4, 4, 14},
-         {0, 1, 1, 1, 1, 1, 17, 14},      {0, 17, 18, 20, 24, 20, 18, 17},
-         {0, 16, 16, 16, 16, 16, 16, 31}, {0, 17, 27, 21, 21, 17, 17, 17},
-         {0, 17, 25, 21, 19, 17, 17, 17}, {0, 14, 17, 17, 17, 17, 17, 14},
-         {0, 30, 17, 17, 30, 16, 16, 16}, {0, 14, 17, 17, 17, 21, 18, 13},
-         {0, 30, 17, 17, 30, 20, 18, 17}, {0, 14, 17, 16, 14, 1, 17, 14},
-         {0, 31, 4, 4, 4, 4, 4, 4},       {0, 17, 17, 17, 17, 17, 17, 14},
-         {0, 17, 17, 17, 10, 10, 4, 4},   {0, 17, 17, 17, 17, 21, 27, 17},
-         {0, 17, 17, 10, 4, 10, 17, 17},  {0, 17, 17, 10, 4, 4, 4, 4},
-         {0, 31, 1, 2, 4, 8, 16, 31},     {0, 14, 8, 8, 8, 8, 8, 14},
-         {0, 0, 16, 8, 4, 2, 1, 0},       {0, 14, 2, 2, 2, 2, 2, 14},
-         {0, 4, 10, 17, 0, 0, 0, 0},      {0, 0, 0, 0, 0, 0, 0, 31},
-         {0, 6, 6, 4, 2, 0, 0, 0},        {0, 14, 1, 15, 17, 15, 0, 0},
-         {0, 16, 16, 22, 25, 17, 25, 22}, {0, 0, 0, 14, 17, 16, 17, 14},
-         {0, 1, 1, 13, 19, 17, 19, 13},   {0, 0, 0, 14, 17, 31, 16, 14},
-         {0, 2, 5, 4, 14, 4, 4, 4},       {0, 13, 19, 19, 13, 1, 17, 14},
-         {0, 16, 16, 22, 25, 17, 17, 17}, {0, 4, 0, 12, 4, 4, 4, 14},
-         {0, 1, 0, 1, 1, 1, 17, 14},      {0, 16, 16, 18, 20, 24, 20, 18},
-         {0, 12, 4, 4, 4, 4, 4, 14},      {0, 0, 0, 26, 21, 21, 21, 21},
-         {0, 0, 0, 22, 25, 17, 17, 17},   {0, 0, 0, 14, 17, 17, 17, 14},
-         {0, 22, 25, 17, 25, 22, 16, 16}, {0, 13, 19, 17, 19, 13, 1, 1},
-         {0, 0, 0, 22, 25, 16, 16, 16},   {0, 0, 0, 15, 16, 14, 1, 30},
-         {0, 4, 4, 31, 4, 4, 5, 2},       {0, 0, 0, 17, 17, 17, 19, 13},
-         {0, 0, 0, 17, 17, 17, 10, 4},    {0, 0, 0, 17, 17, 21, 21, 10},
-         {0, 0, 0, 17, 10, 4, 10, 17},    {0, 17, 17, 17, 15, 1, 17, 14},
-         {0, 0, 0, 31, 2, 4, 8, 31},      {0, 2, 4, 4, 8, 4, 4, 2},
-         {0, 4, 4, 4, 0, 4, 4, 4},        {0, 8, 4, 4, 2, 4, 4, 8},
-         {0, 8, 21, 2, 0, 0, 0, 0},       {0, 10, 21, 10, 21, 10, 21, 10}},
-};
+constexpr uint8_t MIRROR_CHAR_FONTS = 2;      // font sets (MirrorFont.h)
 
 // ============================================================================
 // TRS-80 Graphics Character Constants
 // ============================================================================
 
-constexpr uint8_t MIRROR_GRAPHICS_HEIGHT = 3;  // scanlines in a graphics character pattern
 constexpr uint8_t MIRROR_GRAPHICS_HEIGHT_REPEAT =
     4;                                            // each scanline is repeated to fill the height
 constexpr uint8_t MIRROR_GRAPHICS_START_BIT = 2;  // bit shift applied when rendering graphics
+static_assert(MIRROR_CHAR_FULL_HEIGHT == 3 * MIRROR_GRAPHICS_HEIGHT_REPEAT,
+              "a cell is the three rows of blocks of a graphic, each repeated");
 constexpr uint8_t MIRROR_COLS = MirrorView::COLUMNS;  // the Model I's screen, in characters
 constexpr uint8_t MIRROR_ROWS = MirrorView::ROWS;
 
@@ -208,50 +62,7 @@ constexpr uint8_t MIRROR_ROWS = MirrorView::ROWS;
 // a bus takeover.
 constexpr uint16_t MIRROR_RELOAD_INTERVAL_MS = 500;
 
-// ============================================================================
-// TRS-80 Graphics Character Data
-// ============================================================================
-
-// The block graphics: codes 128-191, and 192-255, which show the same 64
-// shapes (the code is taken modulo 64). A cell is two blocks wide and three
-// high. Bit 0 of the code is the top left block, bit 1 the top right, and so
-// on down to bit 5, the bottom right.
-//
-// One byte per row of blocks: bits 5-3 are the three pixels of the left
-// block, bits 2-0 those of the right. Each row is drawn four pixels high.
-static const unsigned char PROGMEM MIRROR_GRAPHICS[][MIRROR_GRAPHICS_HEIGHT] = {
-    {0, 0, 0},   {56, 0, 0},   {7, 0, 0},   {63, 0, 0},
-
-    {0, 56, 0},  {56, 56, 0},  {7, 56, 0},  {63, 56, 0},
-
-    {0, 7, 0},   {56, 7, 0},   {7, 7, 0},   {63, 7, 0},
-
-    {0, 63, 0},  {56, 63, 0},  {7, 63, 0},  {63, 63, 0},
-
-    {0, 0, 56},  {56, 0, 56},  {7, 0, 56},  {63, 0, 56},
-
-    {0, 56, 56}, {56, 56, 56}, {7, 56, 56}, {63, 56, 56},
-
-    {0, 7, 56},  {56, 7, 56},  {7, 7, 56},  {63, 7, 56},
-
-    {0, 63, 56}, {56, 63, 56}, {7, 63, 56}, {63, 63, 56},
-
-    {0, 0, 7},   {56, 0, 7},   {7, 0, 7},   {63, 0, 7},
-
-    {0, 56, 7},  {56, 56, 7},  {7, 56, 7},  {63, 56, 7},
-
-    {0, 7, 7},   {56, 7, 7},   {7, 7, 7},   {63, 7, 7},
-
-    {0, 63, 7},  {56, 63, 7},  {7, 63, 7},  {63, 63, 7},
-
-    {0, 0, 63},  {56, 0, 63},  {7, 0, 63},  {63, 0, 63},
-
-    {0, 56, 63}, {56, 56, 63}, {7, 56, 63}, {63, 56, 63},
-
-    {0, 7, 63},  {56, 7, 63},  {7, 7, 63},  {63, 7, 63},
-
-    {0, 63, 63}, {56, 63, 63}, {7, 63, 63}, {63, 63, 63},
-};
+// The character shapes and the block graphics are in MirrorFont.h.
 
 // ============================================================================
 // ScreenMirror Implementation
@@ -376,21 +187,23 @@ void ScreenMirror::_toggleHold() {
                              : F("Video: mirror live"));
 }
 
-uint8_t ScreenMirror::_getPixelLine(uint8_t charIndex, uint8_t graphicIndex, uint8_t charY,
-                                    uint8_t graphicY) {
-  if (charIndex < 128) {
-    // ASCII character: use font bitmap data
-    if (charY < MIRROR_CHAR_HEIGHT) {
-      // Read character scanline from PROGMEM and apply bit shift
-      return pgm_read_byte(&(MIRROR_CHARACTERS[_fontIndex][charIndex][charY]))
-             << MIRROR_CHAR_START_BIT;
-    } else {
-      // Beyond character height: return blank scanline
-      return 0;
+// The twelve scanlines of a cell, each with its pixels from bit 7 down: a
+// character's eight rows and four empty ones, or the three rows of a block
+// graphic, each four scanlines high.
+void ScreenMirror::_cellLines(uint8_t code, uint8_t* lines) {
+  if (code < 128) {
+    MirrorFont::rowsOf(_fontIndex, code, lines);
+    for (uint8_t y = 0; y < MirrorFont::ROWS; y++) {
+      lines[y] = (uint8_t)(lines[y] << MIRROR_CHAR_START_BIT);
     }
-  } else {
-    // Graphics character: use graphics pattern data
-    return pgm_read_byte(&(MIRROR_GRAPHICS[graphicIndex][graphicY])) << MIRROR_GRAPHICS_START_BIT;
+    for (uint8_t y = MirrorFont::ROWS; y < MIRROR_CHAR_FULL_HEIGHT; y++) {
+      lines[y] = 0;
+    }
+    return;
+  }
+  for (uint8_t y = 0; y < MIRROR_CHAR_FULL_HEIGHT; y++) {
+    lines[y] = (uint8_t)(MirrorFont::graphicsRow(code, (uint8_t)(y / MIRROR_GRAPHICS_HEIGHT_REPEAT))
+                         << MIRROR_GRAPHICS_START_BIT);
   }
 }
 
@@ -400,27 +213,19 @@ void ScreenMirror::_updateXY(int16_t terminalX, int16_t terminalY, uint8_t curre
   Adafruit_GFX& gfx = M1Shield.getGFX();
   gfx.startWrite();
 
-  // Calculate graphics character indices (0-63 range)
-  uint8_t currentGraphicIndex = currentCharIndex % 64;
-  uint8_t previousGraphicIndex = previousCharIndex % 64;
+  // The cell's scanlines, now and before, decoded once. No value of the
+  // previous character means "nothing was there": 0xFF is a graphics
+  // character like any other (all cells set), and a cell that held it has to
+  // be compared like any other. A redraw that must not compare goes through
+  // _redrawIndex in _updatePixelLine().
+  uint8_t current[MIRROR_CHAR_FULL_HEIGHT];
+  uint8_t previous[MIRROR_CHAR_FULL_HEIGHT];
+  _cellLines(currentCharIndex, current);
+  _cellLines(previousCharIndex, previous);
 
-  // Render all scanlines for this character position
-  // Graphics: 3 base lines x 4 repetitions = 12 total lines
-  for (int16_t graphicY = 0, charY = 0; graphicY < MIRROR_GRAPHICS_HEIGHT; graphicY++) {
-    for (int16_t i = 0; i < MIRROR_GRAPHICS_HEIGHT_REPEAT; i++, charY++) {
-      // Extract pixel patterns for current and previous characters
-      uint8_t currentPixelLine =
-          _getPixelLine(currentCharIndex, currentGraphicIndex, charY, graphicY);
-      // No value of the previous character means "nothing was there": 0xFF
-      // is a graphics character like any other (all cells set), and a cell
-      // that held it has to be compared like any other. A redraw that must
-      // not compare goes through _redrawIndex in _updatePixelLine().
-      uint8_t previousPixelLine =
-          _getPixelLine(previousCharIndex, previousGraphicIndex, charY, graphicY);
-
-      // Update this scanline with differential rendering
-      _updatePixelLine(gfx, currentPixelLine, previousPixelLine, terminalX, terminalY, charY);
-    }
+  // Update each scanline with differential rendering
+  for (uint8_t y = 0; y < MIRROR_CHAR_FULL_HEIGHT; y++) {
+    _updatePixelLine(gfx, current[y], previous[y], terminalX, terminalY, y);
   }
 
   // Complete batch update
