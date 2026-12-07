@@ -262,6 +262,5 @@ Screen* TargetConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t of
 }
 
 void TargetConsole::close() {
-  StatusLed::off();
-  ConsoleScreen::close();
+  closeLedOff(*this);
 }

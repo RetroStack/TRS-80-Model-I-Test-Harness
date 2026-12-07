@@ -84,10 +84,7 @@ RAMTestSuiteConsole::RAMTestSuiteConsole(const __FlashStringHelper* title,
 // The footer for what the buttons do from now on. Setting the items does not
 // draw them.
 void RAMTestSuiteConsole::_showFooter(const __FlashStringHelper* hint) {
-  const __FlashStringHelper* buttons[] = {hint};
-  setButtonItemsF(buttons, countOf(buttons));
-  _drawFooter();
-  M1Shield.display();
+  showOneHint(*this, hint);
 }
 
 // The suite does not start by itself: it overwrites memory, and the operator
@@ -217,11 +214,7 @@ void RAMTestSuiteConsole::_printStartPrompt() {
 }
 
 void RAMTestSuiteConsole::close() {
-  // Turn off LED indicator when leaving the screen
-  StatusLed::off();
-
-  // Call parent implementation
-  ConsoleScreen::close();
+  closeLedOff(*this);
 }
 
 void RAMTestSuiteConsole::printIcReferences(const RamBankInfo* banks, uint8_t bankCount) {
@@ -496,8 +489,8 @@ void RAMTestSuiteConsole::runSpecializedTest(uint16_t start, uint32_t requestedL
                           Soak::minuteOf(soakMs), (unsigned long)lapErrors);
     }
     if (laps.reportDue(soakMs)) {
-      Globals.logger.infoF(F("%S: SOAK minute %u laps=%u failing=%u"), _tag,
-                           Soak::minuteOf(soakMs), laps.done, laps.failing);
+      Globals.logger.infoF(F("%S: SOAK minute %u laps=%u failing=%u"), _tag, Soak::minuteOf(soakMs),
+                           laps.done, laps.failing);
     }
   }
   // A soak with laps behind it has a verdict, whatever MENU stopped.

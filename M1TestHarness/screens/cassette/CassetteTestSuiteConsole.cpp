@@ -105,16 +105,12 @@ void CassetteTestSuiteConsole::loop() {
 
 // A result stays on the LED for as long as the screen is open.
 void CassetteTestSuiteConsole::close() {
-  StatusLed::off();
-  ConsoleScreen::close();
+  closeLedOff(*this);
 }
 
 // The footer after the start prompt: one hint, for what MENU does now.
 void CassetteTestSuiteConsole::_showFooter(const __FlashStringHelper* hint) {
-  const __FlashStringHelper* buttons[] = {hint};
-  setButtonItemsF(buttons, countOf(buttons));
-  _drawFooter();
-  M1Shield.display();
+  showOneHint(*this, hint);
 }
 
 void CassetteTestSuiteConsole::_showConnectionInstructions() {

@@ -518,6 +518,5 @@ Screen* EiCheckConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t o
 }
 
 void EiCheckConsole::close() {
-  StatusLed::off();
-  ConsoleScreen::close();
+  closeLedOff(*this);
 }

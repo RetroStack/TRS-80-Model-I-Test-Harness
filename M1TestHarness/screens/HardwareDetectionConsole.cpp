@@ -168,8 +168,7 @@ Screen* HardwareDetectionConsole::actionTaken(ActionTaken action, int8_t offsetX
 }
 
 void HardwareDetectionConsole::close() {
-  StatusLed::off();
-  ConsoleScreen::close();
+  closeLedOff(*this);
 }
 
 // The probes themselves are in Detection.h, where the host tests run them
@@ -267,8 +266,7 @@ void HardwareDetectionConsole::_runQuickProbes() {
 // and on the screen, not judged (Detection.h).
 void HardwareDetectionConsole::_readRegion() {
   Io io;
-  Detection::readRegion(io, familyOf(Globals.getBoardRevision()) == BoardFamily::JAPANESE,
-                        _region);
+  Detection::readRegion(io, familyOf(Globals.getBoardRevision()) == BoardFamily::JAPANESE, _region);
   Globals.logger.infoF(F("Detect: gap %04X-37DF changing=%u at=%04X edges %04X=%02X %04X=%02X "
                          "37DF=%02X 3C00=%02X 3FFF=%02X"),
                        _region.first, _region.changing, _region.changedAt,

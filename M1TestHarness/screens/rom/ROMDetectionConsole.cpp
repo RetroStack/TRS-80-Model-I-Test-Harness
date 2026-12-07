@@ -157,8 +157,7 @@ void ROMDetectionConsole::_executeOnce() {
 }
 
 void ROMDetectionConsole::close() {
-  StatusLed::off();
-  ConsoleScreen::close();
+  closeLedOff(*this);
 }
 
 Screen* ROMDetectionConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {

@@ -30,10 +30,7 @@ Screen* ROMDumpConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t o
 }
 
 void ROMDumpConsole::_showFooter(const __FlashStringHelper* hint) {
-  const __FlashStringHelper* buttons[] = {hint};
-  setButtonItemsF(buttons, countOf(buttons));
-  _drawFooter();
-  M1Shield.display();
+  showOneHint(*this, hint);
 }
 
 void ROMDumpConsole::_executeOnce() {

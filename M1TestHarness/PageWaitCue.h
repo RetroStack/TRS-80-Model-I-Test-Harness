@@ -10,6 +10,7 @@
 #include <ConsoleScreen.h>
 #include <M1Shield.h>
 
+#include "./ConsoleAccess.h"
 #include "./ConsoleStyle.h"
 #include "./Paging.h"
 
@@ -33,20 +34,28 @@ inline void showPageWait(ConsoleScreen& console, uint16_t contentTop, uint16_t c
   M1Shield.display();
 }
 
+// The writes of a console that can fill a page: the dots first, while it
+// waits, then the library's write. One copy for every console.
+__attribute__((noinline)) inline size_t pageWaitWrite(ConsoleScreen& console, const uint8_t* buffer,
+                                                      size_t size) {
+  if (console.isWaitingForPaging()) {
+    showPageWait(console, (console.*&ConsoleAccess::_getContentTop)(),
+                 (console.*&ConsoleAccess::_getContentHeight)());
+  }
+  return console.ConsoleScreen::write(buffer, size);
+}
+
 // In the public part of each console that can fill a page: its writes, in
 // which the library's paging wait runs, draw the dots first. Written into
 // each class, and not as a base class between ConsoleScreen and them: that
 // class's table of virtual functions would take 54 bytes of static RAM,
-// which the OLED images do not have (scripts/size_check.sh).
-#define PAGE_WAIT_CUE                                           \
-  using ConsoleScreen::write;                                   \
-  size_t write(uint8_t c) override {                            \
-    showPageWait(*this, _getContentTop(), _getContentHeight()); \
-    return ConsoleScreen::write(c);                             \
-  }                                                             \
-  size_t write(const uint8_t* buffer, size_t size) override {   \
-    showPageWait(*this, _getContentTop(), _getContentHeight()); \
-    return ConsoleScreen::write(buffer, size);                  \
+// which the OLED images do not have (scripts/size_check.sh). The library's
+// write of one character goes through the write of a buffer, so that one is
+// the only override.
+#define PAGE_WAIT_CUE                                         \
+  using ConsoleScreen::write;                                 \
+  size_t write(const uint8_t* buffer, size_t size) override { \
+    return pageWaitWrite(*this, buffer, size);                \
   }
 
 #endif  // PAGE_WAIT_CUE_H
