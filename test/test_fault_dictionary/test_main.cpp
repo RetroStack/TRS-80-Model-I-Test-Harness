@@ -105,6 +105,49 @@ void fails_agrees_with_the_set_of_every_class(const Dictionary& table) {
   }
 }
 
+// Read in any order - backwards, jumping about, the members one class back -
+// a class gives what it gives read in turn: the cursors start again where
+// they have to.
+void every_class_reads_the_same_in_any_order(const Dictionary& table) {
+  static Probes::Set inTurn[Diagnosis::MAX_CLASSES];
+  static uint16_t firsts[Diagnosis::MAX_CLASSES + 1];
+  const uint16_t count = table.classCount;
+  for (uint16_t c = 0; c <= count; c++) {
+    if (c < count) {
+      FaultDictionary::probesOf(table, c, inTurn[c]);
+    }
+    firsts[c] = FaultDictionary::firstMemberOf(table, c);
+  }
+  for (uint16_t step = 0; step < 3 * count; step++) {
+    const uint16_t c = step < count       ? (uint16_t)(count - 1 - step)
+                       : step < 2 * count ? (uint16_t)((step * 37u + 11u) % count)
+                                          : (uint16_t)(step - 2 * count);
+    Probes::Set set;
+    FaultDictionary::probesOf(table, c, set);
+    TEST_ASSERT_TRUE(set == inTurn[c]);
+    TEST_ASSERT_EQUAL_UINT16(firsts[c + 1],
+                             FaultDictionary::firstMemberOf(table, (uint16_t)(c + 1)));
+    TEST_ASSERT_EQUAL_UINT16(firsts[c], FaultDictionary::firstMemberOf(table, c));
+  }
+}
+
+// Each stored record is what the generator writes for the set read back,
+// and passing a class over by its header lands where reading it ends.
+void every_record_packs_back_to_itself(const Dictionary& table) {
+  uint16_t offset = 0;
+  for (uint16_t c = 0; c < table.classCount; c++) {
+    Probes::Set set;
+    FaultDictionary::probesOf(table, c, set);
+    TEST_ASSERT_EQUAL_UINT16(offset, table.probeCursor.offset);
+    uint8_t record[FaultDictionary::PROBE_HEADER + Probes::Set::BYTES];
+    const uint8_t length = FaultDictionary::packProbes(set, record);
+    for (uint8_t i = 0; i < length; i++) {
+      TEST_ASSERT_EQUAL_HEX8(record[i], pgm_read_byte_far(table.classProbes + offset + i));
+    }
+    offset = (uint16_t)(offset + length);
+  }
+}
+
 void every_class_has_members_and_they_are_parts(const Dictionary& table) {
   TEST_ASSERT_EQUAL_UINT16(0, FaultDictionary::firstMemberOf(table, 0));
   for (uint16_t c = 0; c < table.classCount; c++) {
@@ -150,6 +193,18 @@ void test_fails_agrees_with_the_set_of_every_class() {
   fails_agrees_with_the_set_of_every_class(REV_G);
   fails_agrees_with_the_set_of_every_class(EI);
   fails_agrees_with_the_set_of_every_class(PAIR);
+}
+
+void test_every_class_reads_the_same_in_any_order() {
+  every_class_reads_the_same_in_any_order(REV_G);
+  every_class_reads_the_same_in_any_order(EI);
+  every_class_reads_the_same_in_any_order(PAIR);
+}
+
+void test_every_record_packs_back_to_itself() {
+  every_record_packs_back_to_itself(REV_G);
+  every_record_packs_back_to_itself(EI);
+  every_record_packs_back_to_itself(PAIR);
 }
 
 void test_every_class_has_members_and_they_are_parts() {
@@ -407,6 +462,8 @@ int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_every_class_fails_something_and_no_two_fail_the_same);
   RUN_TEST(test_fails_agrees_with_the_set_of_every_class);
+  RUN_TEST(test_every_class_reads_the_same_in_any_order);
+  RUN_TEST(test_every_record_packs_back_to_itself);
   RUN_TEST(test_every_class_has_members_and_they_are_parts);
   RUN_TEST(test_a_parts_detected_faults_are_the_ones_in_the_classes);
   RUN_TEST(test_a_part_and_its_value_are_found);

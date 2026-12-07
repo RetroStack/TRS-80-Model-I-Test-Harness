@@ -59,17 +59,38 @@ struct Member {
   uint8_t faults;  // how many of the part's faults are in the class
 };
 
+// The probes of a class are stored without the bytes of its set that are 0:
+// a header of PROBE_HEADER bytes, then the set's other bytes in order. The
+// header, little-endian, holds in its low 20 bits which bytes of the set
+// follow (bit i for byte i) and in its top 4 bits how many, so a class is
+// passed over by reading its last byte.
+const uint8_t PROBE_HEADER = 3;
+static_assert(Probes::Set::BYTES <= 20, "a class's header has 20 bits for the bytes of its set");
+
+// Where a walk through a table stands: class `at` begins at `offset`.
+struct Cursor {
+  uint16_t at;
+  uint16_t offset;
+};
+
 // The tables of one board, all of them in flash. Four are too big for the
 // first 64 KB and are read from far flash (FlashData.h): their addresses
 // are 32-bit. The values and their texts stay near.
+//
+// The firmware goes through the classes from the first to the last, so a
+// class is found by walking on from the last one asked for; the two cursors
+// keep where. Asked for an earlier class, the walk starts again at the first
+// (one class back, for the members, is a step back).
 struct Dictionary {
   uint_farptr_t parts;  // partCount Parts
   const char* const* values;
-  uint_farptr_t classProbes;   // classCount sets of Probes::Set::BYTES bytes
-  uint_farptr_t classMembers;  // classCount + 1 uint16_t: where each class's members begin
-  uint_farptr_t members;       // Members
+  uint_farptr_t classProbes;  // classCount records, see PROBE_HEADER
+  uint_farptr_t classSizes;   // classCount bytes: how many members each class has
+  uint_farptr_t members;      // Members, the classes' one after another
   uint8_t partCount;
   uint16_t classCount;
+  mutable Cursor probeCursor;   // into classProbes
+  mutable Cursor memberCursor;  // into members
 };
 
 inline void partAt(const Dictionary& dictionary, uint8_t index, Part& out) {
@@ -85,23 +106,80 @@ inline void valueOf(const Dictionary& dictionary, const Part& part, char* out, u
 }
 
 // The probes a class fails.
-inline void probesOf(const Dictionary& dictionary, uint16_t fault, Probes::Set& out) {
-  memcpy_PF(out.bits, dictionary.classProbes + (uint32_t)fault * Probes::Set::BYTES,
-            Probes::Set::BYTES);
+__attribute__((noinline)) inline void probesOf(const Dictionary& dictionary, uint16_t fault,
+                                               Probes::Set& out) {
+  Cursor& cursor = dictionary.probeCursor;
+  if (fault < cursor.at) {
+    cursor.at = 0;
+    cursor.offset = 0;
+  }
+  while (cursor.at < fault) {
+    const uint8_t last = pgm_read_byte_far(dictionary.classProbes + cursor.offset + 2);
+    cursor.offset = (uint16_t)(cursor.offset + PROBE_HEADER + (last >> 4));
+    cursor.at++;
+  }
+  uint8_t record[PROBE_HEADER + Probes::Set::BYTES];
+  const uint_farptr_t at = dictionary.classProbes + cursor.offset;
+  memcpy_PF(record, at, PROBE_HEADER);
+  memcpy_PF(record + PROBE_HEADER, at + PROBE_HEADER, record[2] >> 4);
+  const uint8_t* next = record + PROBE_HEADER;
+  uint8_t* bits = out.bits;
+  for (uint8_t byte = 0; byte < PROBE_HEADER; byte++) {
+    uint8_t mask = record[byte];
+    const int left = Probes::Set::BYTES - 8 * byte;
+    for (int bit = 0; bit < left && bit < 8; bit++, mask >>= 1) {
+      *bits++ = (mask & 1) != 0 ? *next++ : 0;
+    }
+  }
 }
 
-// Whether a class fails a probe.
+#ifndef __AVR__
+// A class's record as the generator writes it, into `out`; returns its
+// length. For the host tests that build tables of their own.
+inline uint8_t packProbes(const Probes::Set& set, uint8_t* out) {
+  uint32_t mask = 0;
+  uint8_t kept = 0;
+  for (uint8_t i = 0; i < Probes::Set::BYTES; i++) {
+    if (set.bits[i] != 0) {
+      mask |= (uint32_t)1 << i;
+      out[PROBE_HEADER + kept++] = set.bits[i];
+    }
+  }
+  mask |= (uint32_t)kept << 20;
+  out[0] = (uint8_t)mask;
+  out[1] = (uint8_t)(mask >> 8);
+  out[2] = (uint8_t)(mask >> 16);
+  return (uint8_t)(PROBE_HEADER + kept);
+}
+#endif
+
+// Whether a class fails a probe. Host tests only.
 inline bool fails(const Dictionary& dictionary, uint16_t fault, uint8_t probe) {
-  const uint8_t bits = pgm_read_byte_far(dictionary.classProbes +
-                                         (uint32_t)fault * Probes::Set::BYTES + (probe >> 3));
-  return (bits & (1 << (probe & 7))) != 0;
+  Probes::Set set;
+  probesOf(dictionary, fault, set);
+  return set.has(probe);
 }
 
-// The members of a class are members[first] to members[end - 1].
-inline uint16_t firstMemberOf(const Dictionary& dictionary, uint16_t fault) {
-  uint16_t first;
-  memcpy_PF(&first, dictionary.classMembers + (uint32_t)fault * sizeof(first), sizeof(first));
-  return first;
+// The members of a class are members[first] to members[end - 1], where end
+// is the first of the next class.
+__attribute__((noinline)) inline uint16_t firstMemberOf(const Dictionary& dictionary,
+                                                        uint16_t fault) {
+  Cursor& cursor = dictionary.memberCursor;
+  if ((uint16_t)(fault + 1) == cursor.at) {
+    cursor.at = fault;
+    cursor.offset = (uint16_t)(cursor.offset - pgm_read_byte_far(dictionary.classSizes + fault));
+    return cursor.offset;
+  }
+  if (fault < cursor.at) {
+    cursor.at = 0;
+    cursor.offset = 0;
+  }
+  while (cursor.at < fault) {
+    cursor.offset =
+        (uint16_t)(cursor.offset + pgm_read_byte_far(dictionary.classSizes + cursor.at));
+    cursor.at++;
+  }
+  return cursor.offset;
 }
 
 inline Member memberAt(const Dictionary& dictionary, uint16_t index) {

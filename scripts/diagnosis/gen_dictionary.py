@@ -429,6 +429,24 @@ def flash_value(part):
     return "" if part["value"] in ("~", "-") else part["value"]
 
 
+def probe_record(probes):
+    """A class's probes as FaultDictionary.h stores them: a 3-byte header, its
+    low 20 bits which bytes of the set follow and its top 4 bits how many, then
+    those bytes."""
+    width = (PROBE_COUNT + 7) // 8
+    if width > 20:
+        fail("more than 160 probes: a class's header has 20 bits for the bytes of its set")
+    data = bytearray(width)
+    for probe in probes:
+        data[probe >> 3] |= 1 << (probe & 7)
+    kept = [byte for byte in data if byte]
+    mask = sum(1 << i for i, byte in enumerate(data) if byte)
+    if len(kept) > 15:
+        fail("a class with more than 15 bytes of probes: its header counts them in 4 bits")
+    header = mask | (len(kept) << 20)
+    return bytes([header & 0xFF, (header >> 8) & 0xFF, header >> 16]) + bytes(kept)
+
+
 def header_text(machine, listed, classes, digest):
     guard = re.sub(r"(?<!^)(?=[A-Z])", "_", machine["namespace"]).upper() + "_H"
     values = sorted(set(flash_value(part) for part in listed))
@@ -471,23 +489,23 @@ def header_text(machine, listed, classes, digest):
     lines.append("#endif")
     lines.append("")
     lines.append("const uint16_t CLASS_COUNT = %d;" % len(classes))
-    lines.append("const uint8_t CLASS_PROBES[CLASS_COUNT * Probes::Set::BYTES] FAR_FLASH = {")
-    width = (PROBE_COUNT + 7) // 8
-    for probes, _ in classes:
-        data = bytearray(width)
-        for probe in probes:
-            data[probe >> 3] |= 1 << (probe & 7)
-        lines.append("    " + " ".join("0x%02X," % byte for byte in data))
+    records = [probe_record(probes) for probes, _ in classes]
+    lines.append("// Each class: the header, then the bytes of its set that are not 0")
+    lines.append("// (FaultDictionary::PROBE_HEADER).")
+    lines.append("const uint8_t CLASS_PROBES[%d] FAR_FLASH = {" % sum(len(r) for r in records))
+    for record in records:
+        lines.append("    " + " ".join("0x%02X," % byte for byte in record))
     lines.append("};")
     lines.append("")
-    firsts, members = [], []
+    sizes, members = [], []
     for _, counts in classes:
-        firsts.append(len(members))
+        if len(counts) > 255:
+            fail("a class of more than 255 parts: its size is a byte")
+        sizes.append(len(counts))
         for index in sorted(counts):
             members.append("{%d, %d}" % (index, counts[index]))
-    firsts.append(len(members))
-    lines.append("const uint16_t CLASS_MEMBERS[CLASS_COUNT + 1] FAR_FLASH = {%s};" %
-                 ", ".join(str(first) for first in firsts))
+    lines.append("const uint8_t CLASS_SIZES[CLASS_COUNT] FAR_FLASH = {%s};" %
+                 ", ".join(str(size) for size in sizes))
     lines.append("")
     lines.append("const FaultDictionary::Member MEMBERS[%d] FAR_FLASH = {%s};" %
                  (len(members), ", ".join(members)))
@@ -496,8 +514,8 @@ def header_text(machine, listed, classes, digest):
     lines.append("// in far flash (FlashData.h).")
     lines.append("inline FaultDictionary::Dictionary dictionary() {")
     lines.append("  const FaultDictionary::Dictionary all = {pgm_get_far_address(PARTS), VALUES, "
-                 "pgm_get_far_address(CLASS_PROBES), pgm_get_far_address(CLASS_MEMBERS), "
-                 "pgm_get_far_address(MEMBERS), PART_COUNT, CLASS_COUNT};")
+                 "pgm_get_far_address(CLASS_PROBES), pgm_get_far_address(CLASS_SIZES), "
+                 "pgm_get_far_address(MEMBERS), PART_COUNT, CLASS_COUNT, {0, 0}, {0, 0}};")
     lines.append("  return all;")
     lines.append("}")
     lines.append("")

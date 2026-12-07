@@ -54,26 +54,29 @@ const Part SMALL_PART_TABLE[SMALL_PARTS] = {
     {"U4", 0, FaultDictionary::MAIN_BOARD, FaultDictionary::BY_EYE, 0},
     {"U5", 0, FaultDictionary::MAIN_BOARD, FaultDictionary::SEEN_WORKING, 1},
 };
-uint8_t smallProbes[3 * Probes::Set::BYTES];
-const uint16_t SMALL_FIRST[4] = {0, 1, 3, 5};
+uint8_t smallProbes[3 * (FaultDictionary::PROBE_HEADER + Probes::Set::BYTES)];
+const uint8_t SMALL_SIZES[3] = {1, 2, 2};
 const FaultDictionary::Member SMALL_MEMBERS[5] = {{U1, 2}, {U1, 1}, {U2, 1}, {U2, 3}, {U5, 1}};
 
 Dictionary small() {
-  memset(smallProbes, 0, sizeof(smallProbes));
   const uint8_t fails[3][2] = {{A, A}, {A, B}, {C, C}};
+  uint8_t* record = smallProbes;
   for (uint8_t fault = 0; fault < 3; fault++) {
-    for (uint8_t i = 0; i < 2; i++) {
-      smallProbes[fault * Probes::Set::BYTES + (fails[fault][i] >> 3)] |=
-          (uint8_t)(1 << (fails[fault][i] & 7));
-    }
+    Probes::Set set;
+    set.clear();
+    set.add(fails[fault][0]);
+    set.add(fails[fault][1]);
+    record += FaultDictionary::packProbes(set, record);
   }
   const Dictionary dictionary = {pgm_get_far_address(SMALL_PART_TABLE),
                                  SMALL_VALUES,
                                  pgm_get_far_address(smallProbes),
-                                 pgm_get_far_address(SMALL_FIRST),
+                                 pgm_get_far_address(SMALL_SIZES),
                                  pgm_get_far_address(SMALL_MEMBERS),
                                  SMALL_PARTS,
-                                 3};
+                                 3,
+                                 {0, 0},
+                                 {0, 0}};
   return dictionary;
 }
 
@@ -426,20 +429,25 @@ void test_faults_only_the_interface_check_sees_make_it_the_next_test() {
       {"Z24", 0, FaultDictionary::EXPANSION_INTERFACE, FaultDictionary::NOT_REACHED, 5}};
   const uint8_t fails[2] = {Probes::id(Probes::EI_CHECK, Probes::EI_TIMER_SETS),
                             Probes::id(Probes::DRAM_BIT, 8 + 3)};
-  uint8_t probes[2 * Probes::Set::BYTES];
-  memset(probes, 0, sizeof(probes));
+  uint8_t probes[2 * (FaultDictionary::PROBE_HEADER + Probes::Set::BYTES)];
+  uint8_t* record = probes;
   for (uint8_t fault = 0; fault < 2; fault++) {
-    probes[fault * Probes::Set::BYTES + (fails[fault] >> 3)] |= (uint8_t)(1 << (fails[fault] & 7));
+    Probes::Set set;
+    set.clear();
+    set.add(fails[fault]);
+    record += FaultDictionary::packProbes(set, record);
   }
-  const uint16_t first[3] = {0, 1, 2};
+  const uint8_t sizes[2] = {1, 1};
   const FaultDictionary::Member members[2] = {{0, 3}, {0, 2}};
   const Dictionary dictionary = {pgm_get_far_address(parts),
                                  SMALL_VALUES,
                                  pgm_get_far_address(probes),
-                                 pgm_get_far_address(first),
+                                 pgm_get_far_address(sizes),
                                  pgm_get_far_address(members),
                                  1,
-                                 2};
+                                 2,
+                                 {0, 0},
+                                 {0, 0}};
 
   Evidence evidence = nothingKnown();
   evidence.note(A, true);
