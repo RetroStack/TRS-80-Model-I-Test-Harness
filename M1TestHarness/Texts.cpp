@@ -112,8 +112,14 @@ void printWrappedOf(ConsoleScreen& console, const char* at, uint8_t indent, Read
 
 }  // namespace
 
-void printWrapped(ConsoleScreen& console, const __FlashStringHelper* text, uint8_t indent) {
+__attribute__((noinline)) void printWrapped(ConsoleScreen& console, const __FlashStringHelper* text,
+                                            uint8_t indent) {
   printWrappedOf(console, (const char*)text, indent, TextWrap::flashChar);
+}
+
+__attribute__((noinline)) void printWrapped(ConsoleScreen& console,
+                                            const __FlashStringHelper* text) {
+  printWrapped(console, text, 0);
 }
 
 void printWrappedRam(ConsoleScreen& console, const char* text, uint8_t indent) {

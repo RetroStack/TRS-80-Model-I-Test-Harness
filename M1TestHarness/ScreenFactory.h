@@ -24,16 +24,18 @@
 
 // One line on the serial port, written without the logger: its formatting
 // needs several hundred bytes of stack, which is the wrong thing to ask for
-// at the moment memory has run out. Defined in globals.cpp.
+// at the moment memory has run out. Defined in ScreenFactory.cpp.
 void reportScreenAllocationFailure(size_t size);
+
+// `size` bytes from the nothrow `new`, or - with that line on the serial
+// port - null. One function for every kind of screen: the template below
+// only constructs. Defined in ScreenFactory.cpp.
+void* allocateScreen(size_t size);
 
 template <typename T, typename... Args>
 T* makeScreen(Args&&... args) {
-  T* screen = new (std::nothrow) T(static_cast<Args&&>(args)...);
-  if (screen == nullptr) {
-    reportScreenAllocationFailure(sizeof(T));
-  }
-  return screen;
+  void* memory = allocateScreen(sizeof(T));
+  return memory != nullptr ? new (memory) T(static_cast<Args&&>(args)...) : nullptr;
 }
 
 #endif  // SCREEN_FACTORY_H

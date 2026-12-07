@@ -65,7 +65,10 @@ const __FlashStringHelper* powerCycleShort();
 //
 // For every sentence that is longer than the narrowest panel is wide: 21
 // characters. A sentence split by hand into println() calls fits one width.
-void printWrapped(ConsoleScreen& console, const __FlashStringHelper* text, uint8_t indent = 0);
+void printWrapped(ConsoleScreen& console, const __FlashStringHelper* text, uint8_t indent);
+// The same with no indent: most calls, which then pass two arguments, not
+// three.
+void printWrapped(ConsoleScreen& console, const __FlashStringHelper* text);
 // The same for a text in RAM: a sentence with a number in it.
 void printWrappedRam(ConsoleScreen& console, const char* text, uint8_t indent = 0);
 // Lines `first` to `first + count - 1` of a text as printWrapped() breaks it,
