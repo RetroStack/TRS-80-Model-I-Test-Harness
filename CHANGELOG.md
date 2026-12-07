@@ -3,9 +3,138 @@
 Newest entry first. Versions follow `major.minor.revision`: revision for additions and
 non-breaking changes, minor for breaking changes, major for rewrites.
 
-## 1.6.1 - 6 December 2026 - A smaller image, with the same behaviour
+## 1.6.1 - 7 December 2026 - A smaller image, with the same behaviour
 
-Work in progress: this entry is completed by the last commit of the release.
+The image is 30,743 bytes smaller - 214,289 B with PlatformIO and the ST7796, where 1.6.0 was
+245,032 B - and nothing was taken out for it: the screens show the same text in the same
+colours, and the serial log writes the same lines. Judging is some 20% faster, telling the
+ledger 11%, wrapped text 5-12%; the RAM tests and the Screen Mirror are as fast as they were.
+Static RAM is 12 bytes less, and the stack goes no deeper at its deepest; a log line takes some
+35 bytes more of it than in 1.6.0 (below). A build with `HARNESS_EXPERIMENTAL=1` has the board
+map again.
+
+**Read before installing:**
+
+- **Still none of it has run on a machine.** Everything has run on builds, host tests and the
+  simulated bench, which compared every line of the log and every screen's text and colours
+  with 1.6.0's (below).
+- **About's memory figure** is worked out in whole tenths now. At four sizes - 1,536, 2,560,
+  3,584 and 4,608 bytes used - it shows 0.1% more than 1.6.0 did: the rounding is right now,
+  where 1.6.0 rounded those halves down.
+- **Your library copy has to be on `7551221`**, as for 1.6.0.
+
+### Where the bytes went
+
+| What | Saved |
+| --- | ---: |
+| The fault dictionaries: a class's probes without their empty bytes, its members as a count, a part in four bytes, one list of values for the three tables, and their faster reading | 15.3 KB |
+| Texts the harness prints and logs, stored packed (below) | 7.4 KB |
+| The consoles: one page-wait write, one close, one footer; ink helpers; `printWrapped()` without an indent; one screen allocation | 3.1 KB |
+| No floating point: the songs' timing and About's percentage in whole numbers | 1.4 KB |
+| The Screen Mirror's font at five bytes a shape, its block graphics computed | 1.0 KB |
+| The RAM suite: a smaller frame; March C-, March SS and Moving Inversion from one table | 0.8 KB |
+| The RAM chips' names once per bank, the logo's palette with each colour once, lists of names without padding | 0.8 KB |
+| The songs at one byte a note | 0.6 KB |
+| Texts written in several places written once | 0.2 KB |
+| The board map's drawing and the QR encoder in frames of their own | 0.1 KB |
+
+The dictionaries' tables were written again from the committed ones, not computed again:
+`gen_dictionary.py --full-check` then computed them from the board models and found them
+the same.
+
+### Packed texts
+
+- A text that only the harness prints or logs is written `TX("...")` where it was
+  `F("...")`. It is stored as byte pairs, 158 of them chosen once over every text of the
+  firmware (`scripts/texts/pairs.txt`): about six tenths of its length, and once however
+  often it is written. 483 texts, 19,220 bytes, take 11,700.
+- `scripts/texts/gen_texts.py` writes `PackedTexts.h` and `PackedTexts.cpp` from the
+  sources; a text added or reworded without running it does not compile, and rule 23 of
+  `check.sh` compares the files with what it writes.
+- The readers: `printText()`, `printLine()`, and packed forms of `printWrapped()`,
+  `printWrappedIn()` and `printLineIn()`. One line breaker serves texts in flash, in RAM and
+  packed.
+- Log lines: `logInfo()`, `logWarn()`, `logErr()` and `logByOutcome()` with a packed format.
+  The line is formatted into one buffer of the library's size, a conversion at a time, with no
+  copy of the format beside it. A `%S` argument stays `F()`; a packed one does not compile.
+  `check_log.py` reads the packed calls.
+- Stays `F()`: what the library reads itself (titles, menu rows, footers, notifications),
+  `%S` arguments, the ledger's own lines, what is drawn on the panel, and texts of three
+  characters or fewer.
+
+### Fixed during the release
+
+- **The ledger's steps out of line made the stack 505 bytes deeper** on the way of the system
+  report and of the ledger's reading, and `ram-mirror-report.scn`'s free-RAM rule failed
+  (337 bytes, 400 required). They are inlined again; the commit that took them out had
+  measured only the flash.
+- **The smaller tables made judging 7% slower**: the elimination asked for each class's first
+  member through a cursor, some 120,000 times a judgement. The loops that go through the
+  classes in order add up the counts themselves now, and a class's probes are read in one
+  copy. On `ledger-healthy-revg.scn` judging takes 1,026 ms (1.6.0: 1,256), telling the
+  ledger 1,527 ms (1,746), reading it 1,730 ms (1,970).
+
+### Notes
+
+- **Left out, as agreed:** the build flags only PlatformIO can set (linker relaxation,
+  `-mstrict-X`, one LTO partition), and what lies in the library (the SD card code, the LED's
+  colour without `analogWrite`). Also left out: the keyboard's labels as a list (a key lookup
+  would slow down), one zeroed result shared by the RAM algorithms (the tests expect a fresh
+  one each), a two-level probe mask, working out a part's faults instead of storing them
+  (0.4 s more judging), and compressing the dictionaries' members (the 1-second loop).
+- **`check.sh` rules 1 and 7 look at the top folder only.** Their patterns are expanded by the
+  shell before `git ls-files` sees them, so a source in a subfolder is not checked for ASCII
+  or formatting. Not fixed here; every file this release touched is formatted.
+- **A log line takes some 35 bytes more stack than in 1.6.0:** the packed format's reader and
+  the frame that hands each conversion to `vsnprintf()` (a copy of the format would have taken
+  116). The deepest paths do not log at their deepest point, so the most the stack goes down
+  is unchanged; a scenario whose deepest point is a log line holds up to 28 bytes more.
+- **The bench's "stack down to" can read up to 255 bytes too deep.** It samples the stack
+  pointer after every instruction, also between the two writes of a function's prologue that
+  set it: in `scope-generator.scn` it reports 0x1F09 where the stack was at 0x1FFB. Both
+  versions are measured so; the firmware's own `minFree` is not affected. Not fixed here.
+- The flash budget is still 248,000 B; the largest image, the ST7735 one at 215,391 B, is
+  32,609 B below it. Lowering the budget would keep the room from being drifted into.
+
+### Verification
+
+- **Builds:** PlatformIO's default image and the one with every option and the map, with
+  warnings as errors; the nine displays with arduino-cli, no warning in the sketch's files;
+  every image within its budgets, its flash data below 64 KB, and no `CSWTCH` table in RAM.
+- **Host tests:** 884, all passed with clang, with GCC 15 as CI builds them, and with clang
+  under AddressSanitizer and UndefinedBehaviorSanitizer; after the last change to the tables'
+  readers again with clang, and the tests of the tables and the elimination with the
+  sanitizers. (Homebrew's GCC has no sanitizer runtime on macOS; CI runs that pair.)
+- **`check.sh`:** every rule passes but 6 and 15, which look at the local library folder.
+- **The fault tables:** `--full-check` computed them again from the board models after they
+  were written in the new format and found them the same (2.4 h). The last change to how
+  they are read wrote them again with the new hash of their sources; every part, value,
+  probe set and member list compared equal in a round trip, and `--full-check` passed on
+  that commit too (2.3 h).
+- **The simulated bench against 1.6.0:** each scenario twice - once with every write to the
+  console and every ink change echoed to the serial port and the judging, the ledger, the
+  RAM passes, the mirror and wrapped text timed, once as built. All 88 scenarios pass (58
+  short, 30 long), and in every one of them every log line, every screen's text and every
+  colour is the same, apart from what is measured: the version and build, the RAM figures,
+  how often the interface's clock ticked in its second (39 or 40, as 1.6.0's own two runs
+  differ), how long the motor ran, the edges counted while a Z80 runs, and a snapshot of a
+  bus a running Z80 drives.
+- **Stack:** heap and stack hold 3,240 bytes at most, as in 1.6.0 (`ram-mirror-report.scn`),
+  and the stack goes down to 0x1B05 at the deepest (1.6.0: 0x1B00). The firmware's own
+  free-RAM figure there is 445 bytes (1.6.0: 411; the rule asks for 400). Of the 58 short
+  scenarios, 27 hold less than in 1.6.0, 19 the same and 12 up to 28 bytes more (a log line,
+  above).
+- **Time** (simulated, so exact; the same scenarios in both):
+
+  | What | 1.6.1 against 1.6.0 |
+  | --- | ---: |
+  | Judging the ledger (the 19 scenarios that judge, on the last commit) | -20% |
+  | Telling it | -11% |
+  | Reading it | -12% |
+  | The board map's walk over the parts | -16% |
+  | Wrapped text | -5 to -12% |
+  | The RAM passes | -2% to +0.1% |
+  | One redraw of the Screen Mirror | -1% |
 
 ## 1.6.0 - 6 December 2026 - Help as a QR code, the board map, and wider testing
 

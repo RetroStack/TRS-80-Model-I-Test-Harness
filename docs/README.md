@@ -82,7 +82,7 @@ Verified against the tree at the time of writing.
 **Platform.** Arduino Mega 2560 plus the M1Shield, into the Model I 40-pin expansion
 edge connector. **SRAM is the binding constraint.** Flash nearly was too in 1.6.0, whose
 wider tables and board map took 28 KB more; 1.6.1 made the image 30 KB smaller without
-taking anything out, and the largest image is now 32,559 B below the budget CI holds, the
+taking anything out, and the largest image is now 32,609 B below the budget CI holds, the
 budget 5,952 B below what the part holds. **The first 64 KB of flash is a limit of its own.**
 Every string and table the firmware reads with `F()`, `TX()`, `pgm_read_*`, `memcpy_P` or
 `strcpy_P` has to lie there, since those reads take a 16-bit address; `scripts/size_check.sh` fails an image whose flash data ends less than 256 bytes below
@@ -97,10 +97,10 @@ display:
 
 | Build | Flash | Static RAM |
 | --- | --- | --- |
-| PlatformIO, `mega2560_ci` | 214,339 B (84.4%) | 3,478 B (42.5%) |
-| Arduino IDE / arduino-cli | 215,299 B (84.8%) | 3,589 B (43.8%) |
+| PlatformIO, `mega2560_ci` | 214,289 B (84.4%) | 3,478 B (42.5%) |
+| Arduino IDE / arduino-cli | 215,249 B (84.8%) | 3,589 B (43.8%) |
 
-The largest of the nine display builds are the ST7735 one for flash, 215,441 B, and the
+The largest of the nine display builds are the ST7735 one for flash, 215,391 B, and the
 SH1106 one for static RAM, 3,770 B; the two OLED images have no board map and are some
 8 KB smaller in flash. The budgets CI holds every build to are 248,000 B of flash (200,000 B
 before 1.3.0, 210,000 B in 1.3.0, 220,000 B in 1.4.0 and 1.5.0; 1.6.0's probes, wider fault
@@ -117,7 +117,7 @@ and 3,490 B, 1.5.0 216,716 B and 3,533 B, 1.4.0 211,022 B and 3,528 B, 1.3.0 198
 The build options take what is left. `HARNESS_DEBUG` adds some 0.4 KB and the joystick
 1 KB; `HARNESS_EXPERIMENTAL` adds 9 KB (1.6.0 left the board map out of such a build to make
 room; since 1.6.1 it has it). The image with every option on and the map, which CI builds
-and does not hold to a budget, is 223,947 B of flash and 3,538 B of static RAM.
+and does not hold to a budget, is 223,897 B of flash and 3,538 B of static RAM.
 
 The percentages are of what the toolchain reports as the maximum: 253,952 bytes of flash
 (the part's 256 KB less the bootloader) and 8,192 bytes of SRAM. Static RAM is `.data` plus
