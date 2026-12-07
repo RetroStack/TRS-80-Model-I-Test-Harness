@@ -78,7 +78,7 @@ void HardwareDetectionConsole::_executeOnce() {
   printWrappedIn(*this, Ink::STEP, TX("Detecting hardware configuration..."));
 
   StatusLed::working();
-  Globals.logger.infoF(F("Detect: START"));
+  logInfo(TX("Detect: START"));
 
   // One bus takeover for both probes. Without the bus nothing is probed and
   // nothing that is stored changes.
@@ -206,13 +206,12 @@ void HardwareDetectionConsole::_hintAtRevision() {
   if (_fittingBoards == 0) {
     strcpy_P(boards, PSTR("no board fits"));
   }
-  Globals.logger.infoF(
-      F("Detect: revision hint: %s (answers=%u pin39low=%u rasCasHeld=%u/%u bit6=%u/%u)"), boards,
-      signs.modelIAnswers, signs.pin39Low, signs.rasCasHeldHigh, signs.busChecked, signs.storesBit6,
-      signs.videoKnown);
+  logInfo(TX("Detect: revision hint: %s (answers=%u pin39low=%u rasCasHeld=%u/%u bit6=%u/%u)"),
+          boards, signs.modelIAnswers, signs.pin39Low, signs.rasCasHeldHigh, signs.busChecked,
+          signs.storesBit6, signs.videoKnown);
   if (RevisionHints::contradicts(Globals.getBoardRevision(), _fittingBoards)) {
-    Globals.logger.warnF(F("Detect: board revision is set to %S, which does not fit"),
-                         Globals.getBoardRevisionString());
+    logWarn(TX("Detect: board revision is set to %S, which does not fit"),
+            Globals.getBoardRevisionString());
   }
 }
 
@@ -256,8 +255,8 @@ void HardwareDetectionConsole::_runQuickProbes() {
     _kept = Globals.recordEvidence(findings, detectionWho(), TestArea::DETECTION);
   } else {
     // A takeover that reads the ROM differently says nothing about a part.
-    Globals.logger.warnF(F("Detect: quick probes not kept, ROM canary (%u of %u failed)"),
-                         _quickProbesFailed, _quickProbes);
+    logWarn(TX("Detect: quick probes not kept, ROM canary (%u of %u failed)"), _quickProbesFailed,
+            _quickProbes);
   }
 }
 
@@ -266,11 +265,11 @@ void HardwareDetectionConsole::_runQuickProbes() {
 void HardwareDetectionConsole::_readRegion() {
   Io io;
   Detection::readRegion(io, familyOf(Globals.getBoardRevision()) == BoardFamily::JAPANESE, _region);
-  Globals.logger.infoF(F("Detect: gap %04X-37DF changing=%u at=%04X edges %04X=%02X %04X=%02X "
-                         "37DF=%02X 3C00=%02X 3FFF=%02X"),
-                       _region.first, _region.changing, _region.changedAt,
-                       (uint16_t)(_region.first - 1), _region.romEnd, _region.first,
-                       _region.gapFirst, _region.gapLast, _region.videoFirst, _region.videoLast);
+  logInfo(TX("Detect: gap %04X-37DF changing=%u at=%04X edges %04X=%02X %04X=%02X "
+             "37DF=%02X 3C00=%02X 3FFF=%02X"),
+          _region.first, _region.changing, _region.changedAt, (uint16_t)(_region.first - 1),
+          _region.romEnd, _region.first, _region.gapFirst, _region.gapLast, _region.videoFirst,
+          _region.videoLast);
 }
 
 void HardwareDetectionConsole::_detectLowerCaseMod() {
@@ -285,13 +284,12 @@ void HardwareDetectionConsole::_detectLowerCaseMod() {
   }
 
   if (_lowerCase.verdict == Detection::LowerCase::INCONCLUSIVE) {
-    Globals.logger.warnF(
-        F("Detect: lower-case mod inconclusive (3C00: 00 read %02X, 60 read %02X)"),
-        _lowerCase.readAfter00, _lowerCase.readAfter60);
+    logWarn(TX("Detect: lower-case mod inconclusive (3C00: 00 read %02X, 60 read %02X)"),
+            _lowerCase.readAfter00, _lowerCase.readAfter60);
   } else {
-    Globals.logger.infoF(F("Detect: lower-case mod %S (3C00: 00 read %02X, 60 read %02X)"),
-                         Globals.getHasLowerCaseMod() ? F("fitted") : F("not fitted"),
-                         _lowerCase.readAfter00, _lowerCase.readAfter60);
+    logInfo(TX("Detect: lower-case mod %S (3C00: 00 read %02X, 60 read %02X)"),
+            Globals.getHasLowerCaseMod() ? F("fitted") : F("not fitted"), _lowerCase.readAfter00,
+            _lowerCase.readAfter60);
   }
 }
 
@@ -305,9 +303,9 @@ void HardwareDetectionConsole::_detectDRAMSize() {
   if (_dram.endAddress != 0) {
     // What ended the scan: the first block that did not return what was
     // written to it.
-    Globals.logger.infoF(F("Detect: DRAM scan ended at %04X (wrote %02X/%02X, read %02X/%02X)"),
-                         _dram.endAddress, _dram.wroteFirst, _dram.wroteSecond, _dram.readFirst,
-                         _dram.readSecond);
+    logInfo(TX("Detect: DRAM scan ended at %04X (wrote %02X/%02X, read %02X/%02X)"),
+            _dram.endAddress, _dram.wroteFirst, _dram.wroteSecond, _dram.readFirst,
+            _dram.readSecond);
   }
 
   // The configured size is the operator's once they have chosen it
@@ -327,15 +325,14 @@ void HardwareDetectionConsole::_detectDRAMSize() {
   // at all, and calls for the opposite: a chip, not the power.
   const uint8_t faulty = Detection::dramFaultyBits(_dram);
   if (faulty != 0) {
-    Globals.logger.warnF(
-        F("Detect: DRAM at %04X answers with bits %02X wrong - a chip or a data line, run the "
-          "DRAM tests"),
-        _dram.endAddress, faulty);
+    logWarn(TX("Detect: DRAM at %04X answers with bits %02X wrong - a chip or a data line, run the "
+               "DRAM tests"),
+            _dram.endAddress, faulty);
   }
   if (_dram.sizeKB != 0) {
-    Globals.logger.infoF(F("Detect: DRAM %u KB"), _dram.sizeKB);
+    logInfo(TX("Detect: DRAM %u KB"), _dram.sizeKB);
   } else if (faulty == 0) {
-    Globals.logger.warnF(F("Detect: no DRAM answered at 4000 - check Model I power and connector"));
+    logWarn(TX("Detect: no DRAM answered at 4000 - check Model I power and connector"));
   }
 }
 

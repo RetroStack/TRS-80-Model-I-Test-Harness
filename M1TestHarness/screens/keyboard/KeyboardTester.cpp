@@ -93,7 +93,7 @@ bool KeyboardTester::open() {
     // The library reports changes from here on, so a key that is already
     // closed never shows up as one. What is closed now is read separately.
     Globals.keyboard.update();
-    Globals.logger.infoF(F("Keyboard: START keys=%u"), KeyTest::State::keyCount());
+    logInfo(TX("Keyboard: START keys=%u"), KeyTest::State::keyCount());
     _readKeysAtEntry();
   } else {
     // No key is read: there is no progress to reset.
@@ -125,8 +125,7 @@ void KeyboardTester::_readKeysAtEntry() {
     _logRow(F("Keyboard: closed at entry, row %u (%04X): %s"), row, _keys.closedAtEntry(row));
   }
   if (_keys.everyPositionClosedAtEntry()) {
-    Globals.logger.warnF(
-        F("Keyboard: every position reads closed - Model I off, or a bus or decode fault"));
+    logWarn(TX("Keyboard: every position reads closed - Model I off, or a bus or decode fault"));
   }
   notifyIfShown(*this, (const __FlashStringHelper*)KEYS_CLOSED_NOTICE);
 }
@@ -147,10 +146,10 @@ void KeyboardTester::_logRow(const __FlashStringHelper* text, uint8_t row, uint8
 void KeyboardTester::_logSummary() {
   const uint8_t tested = _keys.testedCount();
   if (tested == 0 && _keys.closedAtEntryCount() == 0) {
-    Globals.logger.infoF(F("Keyboard: no key pressed"));
+    logInfo(TX("Keyboard: no key pressed"));
     return;
   }
-  Globals.logger.infoF(F("Keyboard: %u of %u keys pressed"), tested, KeyTest::State::keyCount());
+  logInfo(TX("Keyboard: %u of %u keys pressed"), tested, KeyTest::State::keyCount());
 
   for (uint8_t row = 0; row < KeyboardLayout::ROWS; row++) {
     _logRow(F("Keyboard: still closed since entry, row %u (%04X): %s"), row,
@@ -167,12 +166,10 @@ void KeyboardTester::_logSummary() {
   uint8_t index = 0;
   switch (_keys.notPressedShare(index)) {
     case KeyTest::SharedLine::ROW:
-      Globals.logger.warnF(F("Keyboard: all of them are in row %u - check address line A%u"), index,
-                           index);
+      logWarn(TX("Keyboard: all of them are in row %u - check address line A%u"), index, index);
       break;
     case KeyTest::SharedLine::COLUMN:
-      Globals.logger.warnF(F("Keyboard: all of them are in column %u - check data line D%u"), index,
-                           index);
+      logWarn(TX("Keyboard: all of them are in column %u - check data line D%u"), index, index);
       break;
     case KeyTest::SharedLine::NONE:
       break;
@@ -255,10 +252,10 @@ void KeyboardTester::_pollKeys() {
         if (_keys.press(row, col)) {
           anyNewKeyTested = true;
         }
-        Globals.logger.infoF(F("Keyboard: key %s down (row %u, col %u)"), label, row, col);
+        logInfo(TX("Keyboard: key %s down (row %u, col %u)"), label, row, col);
       } else if (it.wasReleased()) {
         if (_keys.look(row, col) == KeyTest::Look::CLOSED_AT_ENTRY) {
-          Globals.logger.infoF(F("Keyboard: key %s opened, it was closed at entry"), label);
+          logInfo(TX("Keyboard: key %s opened, it was closed at entry"), label);
         } else {
           LOG_DEBUG(F("Keyboard: key %s up (row %u, col %u)"), label, row, col);
         }
@@ -286,7 +283,7 @@ void KeyboardTester::_pollKeys() {
   setProgressValue((uint8_t)((tested * 100UL) / total));
   if (tested == total && !_allPressedLogged) {
     _allPressedLogged = true;
-    Globals.logger.infoF(F("Keyboard: all %u keys pressed"), total);
+    logInfo(TX("Keyboard: all %u keys pressed"), total);
     notifyF(F("All keys pressed"));  // once: the progress bar alone is easy to miss
   }
 
@@ -648,14 +645,14 @@ void KeyboardTester::_askOrReset() {
   }
   if (!asked) {
     _resetAsk.arm(now);
-    Globals.logger.infoF(F("Keyboard: reset asked for, press again to reset"));
+    logInfo(TX("Keyboard: reset asked for, press again to reset"));
     notifyIfShown(*this, (const __FlashStringHelper*)RESET_AGAIN_NOTICE, ConfirmWindow::WINDOW_MS);
     return;
   }
 
   // What is about to be forgotten goes to the log first.
   _logSummary();
-  Globals.logger.infoF(F("Keyboard: progress reset"));
+  logInfo(TX("Keyboard: progress reset"));
   _keys.resetProgress();
   _resetAsk.close();
   _allPressedLogged = false;
@@ -674,7 +671,7 @@ void KeyboardTester::_switchMode(uint8_t step) {
   _updateModeTitle();
   _needsFullRedraw = true;
   _headerStale = true;
-  Globals.logger.infoF(F("Keyboard: view %S"), _modeTitle());
+  logInfo(TX("Keyboard: view %S"), _modeTitle());
 }
 
 // The Done page, from what the keys have shown so far.
@@ -684,8 +681,8 @@ void KeyboardTester::_openDone() {
   _updateModeTitle();
   _headerStale = true;
   _needsFullRedraw = true;
-  Globals.logger.infoF(F("Keyboard: done asked, rows=%02X columns=%02X with no key seen"),
-                       _page.deadRows, _page.deadColumns);
+  logInfo(TX("Keyboard: done asked, rows=%02X columns=%02X with no key seen"), _page.deadRows,
+          _page.deadColumns);
 }
 
 // What the Done page says, once a session: each row and column a key of
@@ -699,7 +696,7 @@ void KeyboardTester::_record() {
   const KeyboardEvidence::Seen seen = KeyboardEvidence::seenIn(_keys);
   const KeyboardEvidence::Lines lines = KeyboardEvidence::linesOf(seen, _page);
   if (lines.empty()) {
-    Globals.logger.infoF(F("Keyboard: nothing to record, no key pressed"));
+    logInfo(TX("Keyboard: nothing to record, no key pressed"));
     notifyIfShown(*this, F("No key pressed"));
     return;
   }
@@ -708,13 +705,12 @@ void KeyboardTester::_record() {
   const TestOutcome outcome = outcomeOf(failed);
   Globals.setLastOutcome(TestArea::KEYBOARD, outcome);
   if (failed) {
-    Globals.logger.errF(F("Keyboard: RESULT FAIL rows=%02X columns=%02X dead rows=%02X "
-                          "columns=%02X"),
-                        lines.rowsPassed, lines.columnsPassed, lines.rowsFailed,
-                        lines.columnsFailed);
+    logErr(TX("Keyboard: RESULT FAIL rows=%02X columns=%02X dead rows=%02X "
+              "columns=%02X"),
+           lines.rowsPassed, lines.columnsPassed, lines.rowsFailed, lines.columnsFailed);
   } else {
-    Globals.logger.infoF(F("Keyboard: RESULT PASS rows=%02X columns=%02X"), lines.rowsPassed,
-                         lines.columnsPassed);
+    logInfo(TX("Keyboard: RESULT PASS rows=%02X columns=%02X"), lines.rowsPassed,
+            lines.columnsPassed);
   }
   Probes::Findings findings;
   findings.clear();

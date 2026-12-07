@@ -150,7 +150,7 @@ void AdvancedSignalController::begin() {
     _lastAddressUpdate = 0;
     _lastDataUpdate = 0;
 
-    Globals.logger.infoF(F("SigGen: started, the harness drives the pins itself"));
+    logInfo(TX("SigGen: started, the harness drives the pins itself"));
   }
 }
 
@@ -171,7 +171,7 @@ void AdvancedSignalController::end() {
     exitLowLevelMode();
     StatusLed::off();  // the bus is the Z80's again
 
-    Globals.logger.infoF(F("SigGen: stopped, all lines released to the library"));
+    logInfo(TX("SigGen: stopped, all lines released to the library"));
   }
 }
 
@@ -191,7 +191,7 @@ void AdvancedSignalController::loop() {
       _applyWalkAllStep();
       _lastAddressUpdate = currentTime;
       if (_walkAllStep == 0) {
-        Globals.logger.infoF(F("SigGen: walk all, lap done"));
+        logInfo(TX("SigGen: walk all, lap done"));
       }
     }
     return;
@@ -221,7 +221,7 @@ void AdvancedSignalController::loop() {
       _currentAddressValue = next;
     }
     if (skipped) {
-      Globals.logger.warnF(F("SigGen: address skipped to %04X"), currentAddressValue());
+      logWarn(TX("SigGen: address skipped to %04X"), currentAddressValue());
     }
     _lastAddressUpdate = currentTime;
     updateNeeded = true;
@@ -370,14 +370,14 @@ const __FlashStringHelper* AdvancedSignalController::_chooseTest(bool asserted) 
   // (docs/constraints.md, section 5). Say so the first time.
   if (_testSignalActive && !siggenRefreshNoticeShown) {
     siggenRefreshNoticeShown = true;
-    Globals.logger.warnF(F("SigGen: DRAM is not refreshed while TEST* is LOW"));
+    logWarn(TX("SigGen: DRAM is not refreshed while TEST* is LOW"));
     return F("DRAM not refreshed");
   }
   // The bus is back with the Z80, and the Model I's memory is not what it
   // was. Say what to do about it the first time.
   if (!_testSignalActive && !siggenPowerCycleNoticeShown) {
     siggenPowerCycleNoticeShown = true;
-    Globals.logger.warnF(F("SigGen: %S"), powerCycleNotice());
+    logWarn(TX("SigGen: %S"), powerCycleNotice());
     return powerCycleShort();
   }
   return nullptr;
@@ -398,11 +398,11 @@ void AdvancedSignalController::_chooseWalkAll(bool on) {
     _walkAllStep = 0;
     _lastAddressUpdate = millis();
     _applyWalkAllStep();
-    Globals.logger.infoF(F("SigGen: walk all started, %u lines"),
-                         (unsigned int)BusWalk::walkAllLength(_revA()));
+    logInfo(TX("SigGen: walk all started, %u lines"),
+            (unsigned int)BusWalk::walkAllLength(_revA()));
   } else {
     _configureSignalDirections();  // the buses float first, then the lines
-    Globals.logger.infoF(F("SigGen: walk all stopped, all lines float"));
+    logInfo(TX("SigGen: walk all stopped, all lines float"));
   }
 }
 
@@ -445,7 +445,7 @@ void AdvancedSignalController::setTestSignalActive(bool active) {
   if (!active) {
     _releaseBus();
     StatusLed::off();
-    Globals.logger.infoF(F("SigGen: TEST* = HIGH, bus released, all lines float"));
+    logInfo(TX("SigGen: TEST* = HIGH, bus released, all lines float"));
     return;
   }
 
@@ -472,7 +472,7 @@ void AdvancedSignalController::setTestSignalActive(bool active) {
   Model1LowLevel::configWriteTEST(OUTPUT);
   _configureSignalDirections();
   StatusLed::working();  // the harness holds the bus, without DRAM refresh
-  Globals.logger.infoF(F("SigGen: TEST* = LOW, bus taken, all lines float"));
+  logInfo(TX("SigGen: TEST* = LOW, bus taken, all lines float"));
 }
 
 // Two blocks an address must not be in (docs/constraints.md, sections 14 and
@@ -495,8 +495,7 @@ void AdvancedSignalController::_guardAddress() {
         SignalRules::addressForDrive(_currentAddressValue, writeAsserted, keyboardFights);
   }
   if (currentAddressValue() != before) {
-    Globals.logger.warnF(F("SigGen: address moved from %04X to %04X"), before,
-                         currentAddressValue());
+    logWarn(TX("SigGen: address moved from %04X to %04X"), before, currentAddressValue());
   }
 }
 
@@ -565,13 +564,13 @@ void AdvancedSignalController::setAddressPattern(BusPattern pattern) {
   // The pattern decides the bus direction (floating or driven), so the pins
   // have to follow every change of it.
   _configureSignalDirections();
-  Globals.logger.infoF(F("SigGen: Address = %S"), valueName(GeneratorSetting::ADDRESS));
+  logInfo(TX("SigGen: Address = %S"), valueName(GeneratorSetting::ADDRESS));
 }
 
 void AdvancedSignalController::setAddressCountDuration(uint8_t index) {
   _addressCountDuration = index;
   _lastAddressUpdate = millis();  // the new step is counted from now
-  Globals.logger.infoF(F("SigGen: Addr Step = %S"), siggenDurationString(_addressCountDuration));
+  logInfo(TX("SigGen: Addr Step = %S"), siggenDurationString(_addressCountDuration));
 }
 
 void AdvancedSignalController::setDataPattern(BusPattern pattern) {
@@ -587,13 +586,13 @@ void AdvancedSignalController::setDataPattern(BusPattern pattern) {
   }
   _guardAddress();
   _configureSignalDirections();
-  Globals.logger.infoF(F("SigGen: Data = %S"), valueName(GeneratorSetting::DATA));
+  logInfo(TX("SigGen: Data = %S"), valueName(GeneratorSetting::DATA));
 }
 
 void AdvancedSignalController::setDataCountDuration(uint8_t index) {
   _dataCountDuration = index;
   _lastDataUpdate = millis();
-  Globals.logger.infoF(F("SigGen: Data Step = %S"), siggenDurationString(_dataCountDuration));
+  logInfo(TX("SigGen: Data Step = %S"), siggenDurationString(_dataCountDuration));
 }
 
 void AdvancedSignalController::setLineDrive(GeneratorLine line, LineDrive drive) {
@@ -606,7 +605,7 @@ void AdvancedSignalController::setLineDrive(GeneratorLine line, LineDrive drive)
   // Logged once the pin is there, in the words the menu row shows. A line
   // that needs the bus is only driven while TEST* is LOW; the menu does not
   // offer it otherwise.
-  Globals.logger.infoF(F("SigGen: %S = %S"), lineName(line), siggenDriveString(drive));
+  logInfo(TX("SigGen: %S = %S"), lineName(line), siggenDriveString(drive));
 }
 
 // The names of the settings and their options, as the rows and the log

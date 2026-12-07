@@ -129,8 +129,7 @@ void EiCheckConsole::_runWrites() {
   cls();
   printLineIn(*this, Ink::STEP, TX("Expansion Interface: writes"));
   StatusLed::working();
-  Globals.logger.infoF(F("EI Writes: START plug=%u target=%S"), _plug ? 1u : 0u,
-                       Globals.getTargetString());
+  logInfo(TX("EI Writes: START plug=%u target=%S"), _plug ? 1u : 0u, Globals.getTargetString());
 
   BusScope bus;
   if (!bus.acquire(eiWritesWho())) {
@@ -161,13 +160,13 @@ void EiCheckConsole::_runWrites() {
     setTextInk(*this);
     if (!trusted) {
       printWrapped(*this, busUnreliableText());
-      Globals.logger.warnF(F("EI Writes: RESULT INCONCLUSIVE, ROM canary: nothing written"));
+      logWarn(TX("EI Writes: RESULT INCONCLUSIVE, ROM canary: nothing written"));
     } else {
       printWrapped(*this, TX("The interface's clock does not answer as EI Check wants it: run "
                              "EI Check. Nothing was written."));
-      Globals.logger.warnF(
-          F("EI Writes: RESULT INCONCLUSIVE, the read checks fail: nothing "
-            "written"));
+      logWarn(
+          TX("EI Writes: RESULT INCONCLUSIVE, the read checks fail: nothing "
+             "written"));
     }
     printWrapped(*this, Text::pressMenuForBack());
     return;
@@ -185,8 +184,8 @@ void EiCheckConsole::_runWrites() {
   StatusLed::show(outcome);
 
   eiPrintCheck(*this, TX("Controller idle, not ready  "), result.statusDriven);
-  Globals.logger.infoF(F("EI Writes: controller statusDriven=%u refused=%u"),
-                       result.statusDriven ? 1u : 0u, result.refused ? 1u : 0u);
+  logInfo(TX("EI Writes: controller statusDriven=%u refused=%u"), result.statusDriven ? 1u : 0u,
+          result.refused ? 1u : 0u);
   if (result.refused) {
     printWrappedIn(*this, Ink::WARN,
                    TX("Its registers were not written: it says READY with no drive "
@@ -197,9 +196,8 @@ void EiCheckConsole::_runWrites() {
     eiPrintCheck(*this, TX("Three registers apart       "), result.apart);
     eiPrintCheck(*this, TX("Idle after Force Interrupt  "), result.busyClears);
     eiPrintCheck(*this, TX("Writes there select no drive"), result.writesApart);
-    Globals.logger.infoF(F("EI Writes: registers badBits=%02X apart=%u idle=%u writesApart=%u"),
-                         result.badBits, result.apart ? 1u : 0u, result.busyClears ? 1u : 0u,
-                         result.writesApart ? 1u : 0u);
+    logInfo(TX("EI Writes: registers badBits=%02X apart=%u idle=%u writesApart=%u"), result.badBits,
+            result.apart ? 1u : 0u, result.busyClears ? 1u : 0u, result.writesApart ? 1u : 0u);
   }
   for (uint8_t drive = 0; drive < EiWrites::DRIVES; drive++) {
     char label[29];
@@ -212,16 +210,15 @@ void EiCheckConsole::_runWrites() {
     println(Text::outcomeWord(outcomeOf(!passed)));
   }
   eiPrintCheck(*this, TX("37E4 leaves the drive       "), result.cassetteApart);
-  Globals.logger.infoF(F("EI Writes: drives=%X cassetteApart=%u"), result.drives,
-                       result.cassetteApart ? 1u : 0u);
+  logInfo(TX("EI Writes: drives=%X cassetteApart=%u"), result.drives,
+          result.cassetteApart ? 1u : 0u);
   if (result.printerAsked && result.printerSeen) {
     eiPrintCheck(*this, TX("Printer port, through plug  "), result.printerBits == 0x0F);
   } else if (result.printerAsked) {
     printWrappedIn(*this, Ink::WARN, TX("Printer port: no loopback plug seen."));
   }
-  Globals.logger.infoF(F("EI Writes: printer asked=%u seen=%u bits=%X"),
-                       result.printerAsked ? 1u : 0u, result.printerSeen ? 1u : 0u,
-                       result.printerBits);
+  logInfo(TX("EI Writes: printer asked=%u seen=%u bits=%X"), result.printerAsked ? 1u : 0u,
+          result.printerSeen ? 1u : 0u, result.printerBits);
   eiPrintCheck(*this, TX("Motor timer holds 1.5 s     "), result.motorHolds);
   eiPrintCheck(*this, TX("and lets go within 5 s      "), result.motorReleases);
   setTextInk(*this);
@@ -229,21 +226,21 @@ void EiCheckConsole::_runWrites() {
   setInk(*this, Ink::VALUE);
   print(result.motorMs);
   printLineIn(*this, Ink::TEXT, F(" ms"));
-  Globals.logger.infoF(F("EI Writes: motor holds=%u releases=%u ms=%u"),
-                       result.motorHolds ? 1u : 0u, result.motorReleases ? 1u : 0u, result.motorMs);
+  logInfo(TX("EI Writes: motor holds=%u releases=%u ms=%u"), result.motorHolds ? 1u : 0u,
+          result.motorReleases ? 1u : 0u, result.motorMs);
 
   println();
   printVerdict(*this, F("RESULT"), outcome);
   printWrappedIn(*this, Ink::TEXT, Text::pressMenuForBack());
   if (outcome == TestOutcome::PASS) {
-    Globals.logger.infoF(F("EI Writes: RESULT PASS motor=%ums"), result.motorMs);
+    logInfo(TX("EI Writes: RESULT PASS motor=%ums"), result.motorMs);
   } else {
-    Globals.logger.errF(
-        F("EI Writes: RESULT FAIL controller=%S registers=%S drives=%S "
-          "printer=%S motor=%S"),
-        Text::outcomeWord(outcomeOf(!result.statusDriven)),
-        Text::outcomeWord(outcomeOf(registersFailed)), Text::outcomeWord(outcomeOf(drivesFailed)),
-        Text::outcomeWord(outcomeOf(printerFailed)), Text::outcomeWord(outcomeOf(motorFailed)));
+    logErr(TX("EI Writes: RESULT FAIL controller=%S registers=%S drives=%S "
+              "printer=%S motor=%S"),
+           Text::outcomeWord(outcomeOf(!result.statusDriven)),
+           Text::outcomeWord(outcomeOf(registersFailed)),
+           Text::outcomeWord(outcomeOf(drivesFailed)), Text::outcomeWord(outcomeOf(printerFailed)),
+           Text::outcomeWord(outcomeOf(motorFailed)));
   }
 
   // For the ledger: the run went ahead only where the takeover holds.
@@ -257,7 +254,7 @@ void EiCheckConsole::_runCheck() {
   cls();
   printLineIn(*this, Ink::STEP, TX("Expansion Interface: clock, INT*, RAM"));
   StatusLed::working();
-  Globals.logger.infoF(F("EI: START target=%S"), Globals.getTargetString());
+  logInfo(TX("EI: START target=%S"), Globals.getTargetString());
 
   BusScope bus;
   if (!bus.acquire(eiCheckWho())) {
@@ -387,12 +384,12 @@ void EiCheckConsole::_runCheck() {
       }
       ics[used] = '\0';
       println();
-      Globals.logger.errF(F("EI: RAM %04X answers=%u wrongBits=%02X%s"), EiChecks::bankStart(bank),
-                          banks[bank].answers, banks[bank].wrong, ics);
+      logErr(TX("EI: RAM %04X answers=%u wrongBits=%02X%s"), EiChecks::bankStart(bank),
+             banks[bank].answers, banks[bank].wrong, ics);
     }
     if (banks[bank].wrong == 0) {
-      Globals.logger.infoF(F("EI: RAM %04X answers=%u wrongBits=%02X"), EiChecks::bankStart(bank),
-                           banks[bank].answers, banks[bank].wrong);
+      logInfo(TX("EI: RAM %04X answers=%u wrongBits=%02X"), EiChecks::bankStart(bank),
+              banks[bank].answers, banks[bank].wrong);
     }
   }
 
@@ -400,16 +397,16 @@ void EiCheckConsole::_runCheck() {
   eiPrintStatus(*this, F("Printer 37E8: "), printer);
   eiPrintStatus(*this, F("Floppy 37EC: "), floppy);
   eiPrintStatus(*this, F("Requests 37E0: "), requests);
-  Globals.logger.infoF(F("EI: printer 37E8=%02X driven=%02X, floppy 37EC=%02X driven=%02X, "
-                         "requests 37E0=%02X driven=%02X (shown, not judged)"),
-                       printer.value, printer.driven, floppy.value, floppy.driven, requests.value,
-                       requests.driven);
+  logInfo(TX("EI: printer 37E8=%02X driven=%02X, floppy 37EC=%02X driven=%02X, "
+             "requests 37E0=%02X driven=%02X (shown, not judged)"),
+          printer.value, printer.driven, floppy.value, floppy.driven, requests.value,
+          requests.driven);
   const Rs232Check::Verdict card = Rs232Check::verdictOf(rs232);
   setTextInk(*this);
   printText(*this, TX("37E1-37E3 as 37E0: "));
   setInk(*this, aliases == EiAliases::ALL ? Ink::VALUE : Ink::WARN);
   println(aliases == EiAliases::ALL ? F("yes") : F("no"));
-  Globals.logger.infoF(F("EI: aliases 37E1-37E3 answered=%X of 7"), aliases);
+  logInfo(TX("EI: aliases 37E1-37E3 answered=%X of 7"), aliases);
   setTextInk(*this);
   printText(*this, TX("RS-232 E8-EB: "));
   setInk(*this, card == Rs232Check::Verdict::ODDLY ? Ink::WARN : Ink::VALUE);
@@ -417,15 +414,14 @@ void EiCheckConsole::_runCheck() {
           : card == Rs232Check::Verdict::ANSWERS ? F("a card answers")
                                                  : F("answers oddly"));
   const Rs232Check::Port* ports = rs232.ports;
-  Globals.logger.infoF(
-      F("EI: RS-232 %S E8=%02X/%02X E9=%02X/%02X EA=%02X/%02X EB=%02X/%02X "
-        "EC-EF driven=%02X"),
-      card == Rs232Check::Verdict::NO_CARD   ? F("none")
-      : card == Rs232Check::Verdict::ANSWERS ? F("card")
-                                             : F("odd"),
-      ports[0].value, ports[0].driven, ports[1].value, ports[1].driven, ports[2].value,
-      ports[2].driven, ports[3].value, ports[3].driven,
-      (uint8_t)(ports[4].driven | ports[5].driven | ports[6].driven | ports[7].driven));
+  logInfo(TX("EI: RS-232 %S E8=%02X/%02X E9=%02X/%02X EA=%02X/%02X EB=%02X/%02X "
+             "EC-EF driven=%02X"),
+          card == Rs232Check::Verdict::NO_CARD   ? F("none")
+          : card == Rs232Check::Verdict::ANSWERS ? F("card")
+                                                 : F("odd"),
+          ports[0].value, ports[0].driven, ports[1].value, ports[1].driven, ports[2].value,
+          ports[2].driven, ports[3].value, ports[3].driven,
+          (uint8_t)(ports[4].driven | ports[5].driven | ports[6].driven | ports[7].driven));
 
   // For the ledger - where the takeover holds, and where there is an
   // interface to speak of: on a target without one this is no finding
@@ -434,7 +430,7 @@ void EiCheckConsole::_runCheck() {
   if (trusted) {
     kept = Globals.recordEvidence(findings, eiCheckWho(), TestArea::EI_CHECK);
   } else {
-    Globals.logger.warnF(F("EI: not kept for the ledger (ROM canary)"));
+    logWarn(TX("EI: not kept for the ledger (ROM canary)"));
   }
 
   println();
@@ -459,20 +455,19 @@ void EiCheckConsole::_runCheck() {
   printWrappedIn(*this, Ink::TEXT, Text::pressMenuForBack());
 
   if (outcome == TestOutcome::PASS) {
-    Globals.logger.infoF(F("EI: RESULT PASS ticks=%u"), clock.ticks);
+    logInfo(TX("EI: RESULT PASS ticks=%u"), clock.ticks);
   } else if (outcome == TestOutcome::INCONCLUSIVE) {
-    Globals.logger.warnF(F("EI: RESULT INCONCLUSIVE, ROM canary"));
+    logWarn(TX("EI: RESULT INCONCLUSIVE, ROM canary"));
   } else {
-    Globals.logger.errF(
-        F("EI: RESULT FAIL clock=%S ram=%S%S"), Text::outcomeWord(outcomeOf(!clockPassed)),
-        Text::outcomeWord(outcomeOf(ramFailed)), silent ? F(" nothing answers") : F(""));
+    logErr(TX("EI: RESULT FAIL clock=%S ram=%S%S"), Text::outcomeWord(outcomeOf(!clockPassed)),
+           Text::outcomeWord(outcomeOf(ramFailed)), silent ? F(" nothing answers") : F(""));
   }
 }
 
 Screen* EiCheckConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
   if (_mode == Mode::ASK && !(action & BUTTON_MENU)) {
     if (action & BUTTON_SELECT) {
-      Globals.logger.infoF(F("EI Writes: plug fitted=%u"), _plug ? 0u : 1u);
+      logInfo(TX("EI Writes: plug fitted=%u"), _plug ? 0u : 1u);
       return makeScreen<EiCheckConsole>(Mode::ASK, !_plug);
     }
     if (action & RIGHT_ANY) {
@@ -483,7 +478,7 @@ Screen* EiCheckConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t o
       }
       if (!asked) {
         _start.arm(now);
-        Globals.logger.infoF(F("EI Writes: asked, press RIGHT again to start"));
+        logInfo(TX("EI Writes: asked, press RIGHT again to start"));
         notifyIfShown(*this, (const __FlashStringHelper*)EI_WRITES_AGAIN, ConfirmWindow::WINDOW_MS);
         if (isSmallDisplay()) {  // a notification is not drawn there
           setInk(*this, Ink::PROMPT);
