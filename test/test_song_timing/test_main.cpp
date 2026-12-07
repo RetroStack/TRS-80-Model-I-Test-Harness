@@ -9,7 +9,7 @@
 #include <string.h>
 #include <unity.h>
 
-#include "SongDurations.h"
+#include "SongNotes.h"
 #include "SongTiming.h"
 
 void setUp() {}
@@ -73,30 +73,33 @@ void test_progress_reaches_100_only_with_the_last_note() {
 
 namespace {
 
-// FNV-1a over a song's note lengths, in sixteenths.
-uint32_t checksumOf(const uint8_t* durations, uint16_t notes) {
+// FNV-1a over a song's notes, each its pitch and its length in sixteenths.
+uint32_t checksumOf(const uint8_t* notes, uint16_t count) {
   uint32_t hash = 2166136261u;
-  for (uint16_t i = 0; i < notes; i++) {
-    hash = (hash ^ songSixteenths(durations, i)) * 16777619u;
+  for (uint16_t i = 0; i < count; i++) {
+    const uint8_t note = pgm_read_byte(&notes[i]);
+    hash = (hash ^ Songs::pitchOf(note)) * 16777619u;
+    hash = (hash ^ Songs::sixteenthsOf(note)) * 16777619u;
   }
   return hash;
 }
 
-const uint8_t* const TABLES[] = {korobeinikiDurations,  odeDurations,          furEliseDurations,
-                                 frereJacquesDurations, mountainKingDurations, twinkleDurations,
-                                 greensleevesDurations, susannaDurations};
-const uint16_t SIZES[] = {sizeof(korobeinikiDurations),  sizeof(odeDurations),
-                          sizeof(furEliseDurations),     sizeof(frereJacquesDurations),
-                          sizeof(mountainKingDurations), sizeof(twinkleDurations),
-                          sizeof(greensleevesDurations), sizeof(susannaDurations)};
+const uint8_t* const TABLES[] = {Songs::KOROBEINIKI,   Songs::ODE,           Songs::FUR_ELISE,
+                                 Songs::FRERE_JACQUES, Songs::MOUNTAIN_KING, Songs::TWINKLE,
+                                 Songs::GREENSLEEVES,  Songs::SUSANNA};
+const uint16_t SIZES[] = {sizeof(Songs::KOROBEINIKI),   sizeof(Songs::ODE),
+                          sizeof(Songs::FUR_ELISE),     sizeof(Songs::FRERE_JACQUES),
+                          sizeof(Songs::MOUNTAIN_KING), sizeof(Songs::TWINKLE),
+                          sizeof(Songs::GREENSLEEVES),  sizeof(Songs::SUSANNA)};
 
 }  // namespace
 
-// Each song keeps the lengths it had: the checksums were taken from the
-// tables of 1.6.0, whose lengths were fractions of a whole note.
-void test_every_song_keeps_its_lengths() {
-  const uint32_t expected[] = {0x146A125D, 0xD57C5D61, 0xB65FA063, 0xB24C4D15,
-                               0xC65B4A85, 0x503762AD, 0xD57AB08B, 0x0D335AC1};
+// Each song keeps its notes: the checksums were taken from the tables of
+// 1.6.0, a frequency and a length a note, with the pitches numbered as
+// Songs::Pitch numbers them.
+void test_every_song_keeps_its_notes() {
+  const uint32_t expected[] = {0xA699649E, 0xE9D301B5, 0x9E642224, 0xEBABB6A5,
+                               0x3B5F9935, 0xAF2961B5, 0x4A1C6262, 0x5FF9DAC1};
   const uint16_t notes[] = {40, 62, 40, 32, 52, 42, 37, 30};
   for (size_t t = 0; t < sizeof(TABLES) / sizeof(TABLES[0]); t++) {
     TEST_ASSERT_EQUAL_UINT16(notes[t], SIZES[t]);
@@ -104,12 +107,15 @@ void test_every_song_keeps_its_lengths() {
   }
 }
 
-// Every note of every song is one of the lengths there are.
-void test_every_index_names_a_length() {
+// Every note of every song is one of the pitches and one of the lengths
+// there are.
+void test_every_note_names_a_pitch_and_a_length() {
   for (size_t t = 0; t < sizeof(TABLES) / sizeof(TABLES[0]); t++) {
     for (uint16_t i = 0; i < SIZES[t]; i++) {
-      TEST_ASSERT_LESS_THAN_UINT8(SONG_LENGTH_COUNT, TABLES[t][i]);
-      const uint8_t sixteenths = songSixteenths(TABLES[t], i);
+      const uint8_t note = pgm_read_byte(&TABLES[t][i]);
+      TEST_ASSERT_LESS_THAN_UINT8(Songs::PITCH_COUNT, Songs::pitchOf(note));
+      TEST_ASSERT_LESS_THAN_UINT8(SONG_LENGTH_COUNT, note >> 5);
+      const uint8_t sixteenths = Songs::sixteenthsOf(note);
       TEST_ASSERT_TRUE(sixteenths >= 1 && sixteenths <= 16);
     }
   }
@@ -121,7 +127,7 @@ int main(int, char**) {
   RUN_TEST(test_a_note_sounds_for_nine_tenths_of_its_time);
   RUN_TEST(test_the_whole_numbers_give_what_the_librarys_floats_gave);
   RUN_TEST(test_progress_reaches_100_only_with_the_last_note);
-  RUN_TEST(test_every_song_keeps_its_lengths);
-  RUN_TEST(test_every_index_names_a_length);
+  RUN_TEST(test_every_song_keeps_its_notes);
+  RUN_TEST(test_every_note_names_a_pitch_and_a_length);
   return UNITY_END();
 }

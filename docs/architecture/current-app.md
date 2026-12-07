@@ -160,7 +160,7 @@ without an Arduino dependency, which the host tests compile as it is:
 | `QrCode.h`, `QrPicture.h` | A QR encoder for byte segments, versions 1 to 6; where a code goes on a panel, and Help's own symbol, made once | The board map's link; Help |
 | `RamIcNames.h`, `DramSizes.h` | The chip behind each data bit of each bank, per board family; the sizes the DRAM menu steps through | The RAM suites, EI Check; the DRAM menu |
 | `MenuPages.h`, `Paging.h`, `PageWaitCue.h`, `ConsoleFit.h`, `RefusedRow.h` | Pages of a menu and of the console on the small panels, the cue of a page that waits, what fits a line, the row that showed "No bus" | The menus, the consoles |
-| `TextWrap.h`, `TextBuilder.h`, `Bits.h`, `CountOf.h`, `Timing.h`, `SongTiming.h`, `SongDurations.h`, `LogoLayout.h`, `Logo.h`, `IntRise.h`, `FlashData.h`, `test_types.h` | Word wrap, text in a buffer, bit counts, array sizes, timers, note lengths, logo scale and image, `INT*` read once it has risen, flash tables on the host, `TestOutcome` | Several |
+| `TextWrap.h`, `TextBuilder.h`, `Bits.h`, `CountOf.h`, `Timing.h`, `SongTiming.h`, `SongNotes.h`, `LogoLayout.h`, `Logo.h`, `IntRise.h`, `FlashData.h`, `test_types.h` | Word wrap, text in a buffer, bit counts, array sizes, timers, the songs' notes, logo scale and image, `INT*` read once it has risen, flash tables on the host, `TestOutcome` | Several |
 
 The tests are in `test/test_*`, one folder per header, and run with `pio test -e native`.
 `test/support/` holds a model of the Model I's memory that the RAM and detection tests run

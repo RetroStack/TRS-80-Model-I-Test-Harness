@@ -90,11 +90,11 @@ void CassetteSongPlayerMenu::_playSong(int songIndex) {
       break;
     }
 
-    const int note = (int)pgm_read_word(&song.melody[played]);
+    const uint16_t note = songNoteHz(song, played);
     const uint32_t noteMs = SongTiming::noteMs(song.tempo, songNoteSixteenths(song, played));
     uint32_t silenceMs = noteMs;  // a rest is all silence
     if (note != REST) {
-      Globals.cassette.play((uint16_t)note, SongTiming::soundMs(noteMs));
+      Globals.cassette.play(note, SongTiming::soundMs(noteMs));
       silenceMs = SongTiming::silenceMs(noteMs);
     }
 

@@ -37,7 +37,7 @@ to be published under the MIT License; this repository holds none of simavr's co
 ## Melodies of the song player
 
 The song player (Cassette > Song Player) plays eight melodies, written out as notes in
-`M1TestHarness/screens/cassette/CassetteSongData.cpp`.
+`M1TestHarness/SongNotes.h`.
 
 | Song | Source |
 | --- | --- |
