@@ -43,8 +43,6 @@ DEPTH = 6  # PackedTexts::DEPTH
 LONGEST = 500  # a text's characters at most
 HASH_BASE = 0x01000193  # PackedTexts::HASH_BASE
 HASH_LENGTH = 0x9E3779B9  # PackedTexts::HASH_LENGTH
-# The calls whose format is a packed text (globals.h): their texts set LONGEST_LOG.
-LOG_CALL = re.compile(r"\b(?:log(?:Info|Warn|Err)|logByOutcome)\(")
 ESCAPES = {"n": "\n", "\\": "\\", '"': '"', "'": "'"}
 
 
@@ -141,30 +139,9 @@ def skip_quoted(text, i):
     return i + 1
 
 
-def log_spans(text):
-    """Where the arguments of each log call of a source begin and end."""
-    spans = []
-    for match in LOG_CALL.finditer(text):
-        depth, j = 0, match.end() - 1
-        while j < len(text):
-            if text[j] in "\"'":
-                j = skip_quoted(text, j)
-                continue
-            if text[j] == "(":
-                depth += 1
-            elif text[j] == ")":
-                depth -= 1
-                if depth == 0:
-                    break
-            j += 1
-        spans.append((match.start(), j))
-    return spans
-
-
 def tx_texts(path):
-    """[(text, where, inside a log call)] of every TX("...") in a source."""
+    """[(text, where)] of every TX("...") in a source."""
     text = read(path)
-    spans = log_spans(text)
     found = []
     i, n = 0, len(text)
     while i < n:
@@ -177,7 +154,6 @@ def tx_texts(path):
             i = skip_quoted(text, i)
         elif text.startswith("TX(", i) and (i == 0 or not (text[i - 1].isalnum() or
                                                           text[i - 1] == "_")):
-            start = i
             where = "%s:%d" % (path, text.count("\n", 0, i) + 1)
             i = skip_gap(text, i + 3)
             parts = []
@@ -193,29 +169,26 @@ def tx_texts(path):
                     continue  # the macro itself
                 fail("%s: TX() takes string literals only" % where)
             i += 1
-            found.append(("".join(parts), where, any(a < start < b for a, b in spans)))
+            found.append(("".join(parts), where))
         else:
             i += 1
     return found
 
 
 def collect():
-    """{text: [where, ...]}, and the length of the longest log format."""
+    """{text: [where, ...]}."""
     texts = collections.OrderedDict()
-    longest_log = 0
     hashed = hashed_sources()
     for path in source_files():
         found = tx_texts(path)
         if found and path in hashed:
             fail("%s is hashed into the fault dictionaries: no TX() there" % path)
-        for text, where, in_log in found:
+        for text, where in found:
             if len(text) > LONGEST:
                 fail("%s: a text of %d characters; at most %d" % (where, len(text), LONGEST))
             if not allowed(text):
                 fail("%s: a character that is not ASCII from space to tilde, or '\\n'" % where)
             texts.setdefault(text, []).append(where)
-            if in_log:
-                longest_log = max(longest_log, len(text))
     by_hash = {}
     for text in texts:
         h = text_hash(text)
@@ -223,7 +196,7 @@ def collect():
             fail("two texts with one hash, %08X: %r (%s) and %r (%s); reword one" %
                  (h, text, texts[text][0], by_hash[h], texts[by_hash[h]][0]))
         by_hash[h] = text
-    return texts, longest_log
+    return texts
 
 
 # ---------------------------------------------------------------------------
@@ -339,7 +312,7 @@ def comment_of(text, width):
     return shown if len(shown) <= width else shown[:width - 3] + "..."
 
 
-def files_text(texts, longest_log, pairs):
+def files_text(texts, pairs):
     entries = sorted((text_hash(text), text) for text in texts)
     packed = {text: pack(text, pairs) for _, text in entries}
     plain = sum(len(text) + 1 for _, text in entries)
@@ -360,9 +333,6 @@ def files_text(texts, longest_log, pairs):
         '#include "./PackedText.h"',
         "",
         "namespace PackedTexts {",
-        "",
-        "// The longest format of a log line (globals.h).",
-        "const uint8_t LONGEST_LOG = %d;" % longest_log,
         "",
         "// A text's bytes, and TX()'s way to them.",
         "#define PACKED_TEXT(hash)                                   \\",
@@ -454,8 +424,8 @@ def main():
             handle.write(pairs_text(train(corpus_texts())))
         print("wrote " + PAIRS_FILE)
     pairs = read_pairs()
-    texts, longest_log = collect()
-    files = files_text(texts, longest_log, pairs)
+    texts = collect()
+    files = files_text(texts, pairs)
     if arguments.check:
         stale = [path for path, text in files.items()
                  if not os.path.exists(os.path.join(ROOT, path)) or read(path) != text]

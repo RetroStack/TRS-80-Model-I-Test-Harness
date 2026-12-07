@@ -374,27 +374,26 @@ const __FlashStringHelper* GlobalsClass::getLastOutcomeWord(TestArea area) const
 }
 
 void logSystemReport() {
-  Globals.logger.infoF(F("Report: BEGIN"));
-  Globals.logger.infoF(F("Report: firmware=%S build=%S library=%u.%u.%u"), GlobalsClass::VERSION,
-                       GlobalsClass::BUILD_ID, Model1.getVersionMajor(), Model1.getVersionMinor(),
-                       Model1.getVersionRevision());
+  logInfo(TX("Report: BEGIN"));
+  logInfo(TX("Report: firmware=%S build=%S library=%u.%u.%u"), GlobalsClass::VERSION,
+          GlobalsClass::BUILD_ID, Model1.getVersionMajor(), Model1.getVersionMinor(),
+          Model1.getVersionRevision());
   // How it was built: the line above names a version that two commits of
   // the library carry, and the boot line, which names the path, is gone by
   // the time a report is asked for.
   // PLATFORMIO is PlatformIO's, on every file; PLATFORMIO_COMPILATION is
   // src/main.cpp's, on the sketch alone.
-  Globals.logger.infoF(F("Report: path=%S libraryId=%S"),
+  logInfo(TX("Report: path=%S libraryId=%S"),
 #ifdef PLATFORMIO
-                       F("PlatformIO"),
+          F("PlatformIO"),
 #else
-                       F("Arduino"),
+          F("Arduino"),
 #endif
-                       (const __FlashStringHelper*)LIBRARY_ID);
-  Globals.logger.infoF(
-      F("Report: display=%s %ux%u refresh=OCR2A:%u joystick=%u experimental=%u debug=%u"),
-      M1Shield.getDisplayProvider().getName(), M1Shield.getScreenWidth(),
-      M1Shield.getScreenHeight(), (unsigned int)OCR2A, (unsigned int)HARNESS_ENABLE_JOYSTICK,
-      (unsigned int)HARNESS_EXPERIMENTAL, (unsigned int)HARNESS_DEBUG);
+          (const __FlashStringHelper*)LIBRARY_ID);
+  logInfo(TX("Report: display=%s %ux%u refresh=OCR2A:%u joystick=%u experimental=%u debug=%u"),
+          M1Shield.getDisplayProvider().getName(), M1Shield.getScreenWidth(),
+          M1Shield.getScreenHeight(), (unsigned int)OCR2A, (unsigned int)HARNESS_ENABLE_JOYSTICK,
+          (unsigned int)HARNESS_EXPERIMENTAL, (unsigned int)HARNESS_DEBUG);
 
   // What the harness wrote last to the two video settings; they cannot be
   // read back from the machine.
@@ -407,29 +406,27 @@ void logSystemReport() {
     charMode = Globals.getCharModeWritten() == CharMode::CHARS_64 ? F("64") : F("32");
   }
   // One key a value: dram= is the DRAM test's verdict, on the line below.
-  Globals.logger.infoF(
-      F("Report: target=%S board=%S lowerCase=%S dramSize=%uKB%S dramDetected=%uKB"),
-      Globals.getTargetString(), Globals.getBoardRevisionString(),
-      Globals.getHasLowerCaseMod() ? F("Yes") : F("No"), Globals.getDRAMSizeKB(),
-      dramSizeAssumedText(), Globals.getDetectedDRAMSizeKB());
-  Globals.logger.infoF(F("Report: charGen=%S charMode=%S"), charGen, charMode);
+  logInfo(TX("Report: target=%S board=%S lowerCase=%S dramSize=%uKB%S dramDetected=%uKB"),
+          Globals.getTargetString(), Globals.getBoardRevisionString(),
+          Globals.getHasLowerCaseMod() ? F("Yes") : F("No"), Globals.getDRAMSizeKB(),
+          dramSizeAssumedText(), Globals.getDetectedDRAMSizeKB());
+  logInfo(TX("Report: charGen=%S charMode=%S"), charGen, charMode);
 
   // What each test said when it last ran; "none" where it has not, or where
   // its last run was stopped.
-  Globals.logger.infoF(
-      F("Report: busCheck=%S detection=%S dram=%S vram=%S rom=%S eiCheck=%S eiRam=%S"),
-      Globals.getLastOutcomeWord(TestArea::BUS_CHECK),
-      Globals.getLastOutcomeWord(TestArea::DETECTION), Globals.getLastOutcomeWord(TestArea::DRAM),
-      Globals.getLastOutcomeWord(TestArea::VRAM), Globals.getLastOutcomeWord(TestArea::ROM),
-      Globals.getLastOutcomeWord(TestArea::EI_CHECK), Globals.getLastOutcomeWord(TestArea::EI_RAM));
-  Globals.logger.infoF(F("Report: keyboard=%S eiWrites=%S"),
-                       Globals.getLastOutcomeWord(TestArea::KEYBOARD),
-                       Globals.getLastOutcomeWord(TestArea::EI_WRITES));
+  logInfo(TX("Report: busCheck=%S detection=%S dram=%S vram=%S rom=%S eiCheck=%S eiRam=%S"),
+          Globals.getLastOutcomeWord(TestArea::BUS_CHECK),
+          Globals.getLastOutcomeWord(TestArea::DETECTION),
+          Globals.getLastOutcomeWord(TestArea::DRAM), Globals.getLastOutcomeWord(TestArea::VRAM),
+          Globals.getLastOutcomeWord(TestArea::ROM), Globals.getLastOutcomeWord(TestArea::EI_CHECK),
+          Globals.getLastOutcomeWord(TestArea::EI_RAM));
+  logInfo(TX("Report: keyboard=%S eiWrites=%S"), Globals.getLastOutcomeWord(TestArea::KEYBOARD),
+          Globals.getLastOutcomeWord(TestArea::EI_WRITES));
   if (HARNESS_EXPERIMENTAL != 0) {  // the only builds with the cassette suite
-    Globals.logger.infoF(F("Report: cassette=%S"), Globals.getLastOutcomeWord(TestArea::CASSETTE));
+    logInfo(TX("Report: cassette=%S"), Globals.getLastOutcomeWord(TestArea::CASSETTE));
   }
-  Globals.logger.infoF(F("Report: freeRam=%u minFree=%u uptime=%lus"), freeRamBytes(),
-                       minFreeRamBytes(), millis() / 1000UL);
+  logInfo(TX("Report: freeRam=%u minFree=%u uptime=%lus"), freeRamBytes(), minFreeRamBytes(),
+          millis() / 1000UL);
 
   // The parts ledger, as the Diagnosis screen has it.
   // The ledger, also while a swap is being judged and nothing is recorded
@@ -443,13 +440,40 @@ void logSystemReport() {
   } else {
     Ledger::logEmpty();
   }
-  Globals.logger.infoF(F("Report: END"));
+  logInfo(TX("Report: END"));
 }
 
 const __FlashStringHelper* dramSizeAssumedText() {
   const bool assumed = Globals.getDetectedDRAMSizeKB() == 0 && !Globals.isDRAMSizeChosen() &&
                        Globals.getDRAMSizeKB() != 0;
   return assumed ? F(" assumed") : F("");
+}
+
+namespace {
+
+// Never constructed, and named only to reach the logger's protected members:
+// whether it takes a line of a level, and where a formatted line goes.
+struct LoggerAccess : ILogger {
+  using ILogger::_accepts;
+  using ILogger::_logFormatted;
+};
+
+}  // namespace
+
+// Into one line of the size the library formats into, as infoF() and the
+// others do - with no copy of the format beside it (formatPacked()).
+void logPacked(ILogger::Level level, PackedText format, ...) {
+  ILogger& logger = Globals.logger;
+  if (!(logger.*&LoggerAccess::_accepts)(level)) {
+    return;  // a line the logger drops is not formatted either
+  }
+  char line[ILogger::LOG_MESSAGE_SIZE];
+  va_list args;
+  va_start(args, format);
+  VaArguments arguments = {&args};
+  formatPacked(line, sizeof(line), format, arguments);
+  va_end(args);
+  (logger.*&LoggerAccess::_logFormatted)(level, line);
 }
 
 namespace {

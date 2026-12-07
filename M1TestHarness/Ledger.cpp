@@ -25,7 +25,7 @@ bool hasAnything() {
 }
 
 void logEmpty() {
-  Globals.logger.infoF(F("Ledger: empty"));
+  logInfo(TX("Ledger: empty"));
 }
 
 void read(Reader& reader) {
@@ -157,10 +157,10 @@ LineWriter logWriter() {
 
 void logBegin() {
   const Diagnosis::Evidence& evidence = Globals.getEvidence();
-  Globals.logger.infoF(F("Ledger: BEGIN board=%S passed=%u failed=%u ran=%S%S target=%S"),
-                       Globals.getBoardRevisionString(), evidence.passed.count(),
-                       evidence.failed.count(), evidence.machineRan ? F("yes") : F("no"),
-                       evidence.pictureGood ? F(" picture=yes") : F(""), Globals.getTargetString());
+  logInfo(TX("Ledger: BEGIN board=%S passed=%u failed=%u ran=%S%S target=%S"),
+          Globals.getBoardRevisionString(), evidence.passed.count(), evidence.failed.count(),
+          evidence.machineRan ? F("yes") : F("no"),
+          evidence.pictureGood ? F(" picture=yes") : F(""), Globals.getTargetString());
 
   // What the ledger is computed from, for a replay (LedgerLog.h).
   uint16_t results = 0;
@@ -179,7 +179,7 @@ void logBegin() {
 }
 
 void logEnd() {
-  Globals.logger.infoF(F("Ledger: END"));
+  logInfo(TX("Ledger: END"));
 }
 
 }  // namespace Ledger

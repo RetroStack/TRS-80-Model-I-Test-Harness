@@ -13,6 +13,7 @@
 #include "./BoardRevision.h"
 #include "./Diagnosis.h"
 #include "./HeldLines.h"
+#include "./PackedTexts.h"
 #include "./ProbeEvidence.h"
 #include "./SwapCheck.h"
 #include "./Target.h"
@@ -248,6 +249,62 @@ void logByOutcome(TestOutcome outcome, const __FlashStringHelper* format, Args..
   } else {
     Globals.logger.errF(format, args...);
   }
+}
+
+// A line in the serial log from a packed format (PackedText.h), as
+// Globals.logger.infoF() writes one from a format in flash:
+//
+//   logInfo(TX("Bus: ROM canary cannot judge (%S), no ROM answers"), who);
+//
+// The line is formatted as the library formats one, into a buffer of the
+// same size, a conversion at a time (formatPacked()), and costs no more
+// stack. An argument cannot be a packed text: %S reads its text from flash
+// as it is, so it stays F().
+void logPacked(ILogger::Level level, PackedText format, ...);
+
+template <typename T>
+struct IsPackedText {
+  static const bool value = false;
+};
+template <>
+struct IsPackedText<PackedText> {
+  static const bool value = true;
+};
+template <typename... Args>
+struct NonePacked {
+  static const bool value = true;
+};
+template <typename First, typename... Rest>
+struct NonePacked<First, Rest...> {
+  static const bool value = !IsPackedText<First>::value && NonePacked<Rest...>::value;
+};
+
+template <typename... Args>
+void logInfo(PackedText format, Args... args) {
+  static_assert(NonePacked<Args...>::value, "a %S argument cannot be packed: F() it");
+  logPacked(ILogger::LOGGER_LEVEL_INFO, format, args...);
+}
+
+template <typename... Args>
+void logWarn(PackedText format, Args... args) {
+  static_assert(NonePacked<Args...>::value, "a %S argument cannot be packed: F() it");
+  logPacked(ILogger::LOGGER_LEVEL_WARN, format, args...);
+}
+
+template <typename... Args>
+void logErr(PackedText format, Args... args) {
+  static_assert(NonePacked<Args...>::value, "a %S argument cannot be packed: F() it");
+  logPacked(ILogger::LOGGER_LEVEL_ERROR, format, args...);
+}
+
+// logByOutcome() for a packed format.
+template <typename... Args>
+void logByOutcome(TestOutcome outcome, PackedText format, Args... args) {
+  static_assert(NonePacked<Args...>::value, "a %S argument cannot be packed: F() it");
+  logPacked(outcome == TestOutcome::PASS           ? ILogger::LOGGER_LEVEL_INFO
+            : outcome == TestOutcome::INCONCLUSIVE ? ILogger::LOGGER_LEVEL_WARN
+                                                   : ILogger::LOGGER_LEVEL_ERROR,
+            format, args...);
 }
 
 #endif  // GLOBALS_H

@@ -86,8 +86,8 @@ void WelcomeConsole::_executeOnce() {
 // so. Every other button opens Target, as the timer does.
 Screen* WelcomeConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
   if (action & BUTTON_MENU) {
-    Globals.logger.infoF(F("Boot: start-up checks skipped by the operator, target %S"),
-                         Globals.getTargetString());
+    logInfo(TX("Boot: start-up checks skipped by the operator, target %S"),
+            Globals.getTargetString());
     return makeScreen<MainMenu>();
   }
 

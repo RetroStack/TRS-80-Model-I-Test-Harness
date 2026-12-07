@@ -540,7 +540,7 @@ void BusCheckConsole::_abortBusTests(bool testWasDriven, uint16_t lowSamples) {
                           ? F("Diag: TEST* pin does not read LOW when driven (%u of %u LOW)")
                           : F("Diag: TEST* LOW before the harness drives it (%u of %u LOW)"),
                       lowSamples, BusChecks::CONFIRM_LOOPS);
-  Globals.logger.errF(F("Diag: RESULT ABORTED"));
+  logErr(TX("Diag: RESULT ABORTED"));
   Globals.setLastOutcome(TestArea::BUS_CHECK, TestOutcome::FAIL);  // as the LED shows it
 
   // For the diagnosis: which of the two it was. Nothing else was asked.
@@ -560,11 +560,10 @@ namespace BusChecks {
 static void logStuckLines(const __FlashStringHelper* bus, const StuckLines& lines, uint8_t width,
                           LineList::Namer namer) {
   if (!lines.any()) {
-    Globals.logger.infoF(F("Diag: %S stuckHigh=0000 stuckLow=0000"), bus);
+    logInfo(TX("Diag: %S stuckHigh=0000 stuckLow=0000"), bus);
     return;
   }
-  Globals.logger.errF(F("Diag: %S stuckHigh=%04X stuckLow=%04X"), bus, lines.stuckHigh,
-                      lines.stuckLow);
+  logErr(TX("Diag: %S stuckHigh=%04X stuckLow=%04X"), bus, lines.stuckHigh, lines.stuckLow);
 
   const uint8_t columns = 60;
   char text[columns + LineList::MAX_NAME_LENGTH + 2];
@@ -572,7 +571,7 @@ static void logStuckLines(const __FlashStringHelper* bus, const StuckLines& line
     const uint16_t mask = level == 0 ? lines.stuckHigh : lines.stuckLow;
     for (uint8_t from = 0; mask != 0 && from < width;) {
       from = LineList::format(namer, mask, width, from, columns, text);
-      Globals.logger.errF(F("Diag: %S stuck %S: %s"), bus, level == 0 ? F("HIGH") : F("LOW"), text);
+      logErr(TX("Diag: %S stuck %S: %s"), bus, level == 0 ? F("HIGH") : F("LOW"), text);
     }
   }
 }
@@ -590,27 +589,26 @@ void BusCheckConsole::_logBusResults(const Results& results) {
   if (results.heldAsRevA) {
     // The masks above are what is counted, without the three; these are
     // what was read, which the ledger keeps.
-    Globals.logger.infoF(F("Diag: RAS*, CAS*, MUX held by the board, as a Rev A does - not "
-                           "counted (read stuckHigh=%04X stuckLow=%04X)"),
-                         results.controlAsRead.stuckHigh, results.controlAsRead.stuckLow);
+    logInfo(TX("Diag: RAS*, CAS*, MUX held by the board, as a Rev A does - not "
+               "counted (read stuckHigh=%04X stuckLow=%04X)"),
+            results.controlAsRead.stuckHigh, results.controlAsRead.stuckLow);
   }
   if (results.looksLikeRevA) {
-    Globals.logger.warnF(F(
+    logWarn(TX(
         "Diag: RAS*, CAS* HIGH and MUX LOW is what a Rev A holds - set Board Rev if this is one"));
   }
   if (results.control.intLow) {
-    Globals.logger.warnF(F("Diag: INT* reads LOW - %S"),
-                         Globals.getTarget() == Target::Kind::MODEL_I
-                             ? F("held, and Target has no Expansion Interface")
-                             : F("normal with an Expansion Interface"));
+    logWarn(TX("Diag: INT* reads LOW - %S"), Globals.getTarget() == Target::Kind::MODEL_I
+                                                 ? F("held, and Target has no Expansion Interface")
+                                                 : F("normal with an Expansion Interface"));
   }
   if (results.control.intAckLow) {
-    Globals.logger.warnF(F("Diag: INT_ACK* reads LOW while the bus is held - expected HIGH"));
+    logWarn(TX("Diag: INT_ACK* reads LOW while the bus is held - expected HIGH"));
   }
 
   // The pairs of lines that follow each other, by name as on the screen.
   if (results.crosstalkSkipped()) {
-    Globals.logger.warnF(F("Diag: crosstalk not run, lines are stuck"));
+    logWarn(TX("Diag: crosstalk not run, lines are stuck"));
   } else if (results.crosstalkDone()) {
     const Crosstalk::Result& crosstalk = results.crosstalk;
     for (uint8_t i = 0; i < crosstalk.count; i++) {
@@ -618,7 +616,7 @@ void BusCheckConsole::_logBusResults(const Results& results) {
       char b[LineList::MAX_NAME_LENGTH + 1];
       BusChecks::crosstalkLineName(crosstalk.pairs[i].a, a);
       BusChecks::crosstalkLineName(crosstalk.pairs[i].b, b);
-      Globals.logger.warnF(F("Diag: crosstalk %s - %s"), a, b);
+      logWarn(TX("Diag: crosstalk %s - %s"), a, b);
     }
     const __FlashStringHelper* summary =
         F("Diag: crosstalk pairs=%u more=%S notJudged data=%02X address=%04X control=%03X");
@@ -717,15 +715,14 @@ void BusCheckConsole::_run() {
                       "main menu says what is on the cable."));
     println();
     printWrappedIn(*this, Ink::YELLOW, Text::pressForMainMenu());
-    Globals.logger.errF(F("Diag: RESULT SKIPPED bus must not be taken"));
+    logErr(TX("Diag: RESULT SKIPPED bus must not be taken"));
     Globals.clearLastOutcome(TestArea::BUS_CHECK);
     _aborted = true;  // the next screen is the main menu
     return;
   }
   StatusLed::working();
-  Globals.logger.infoF(F("Diag: START from=%S target=%S board=%S"),
-                       _launchedFromMenu ? F("menu") : F("boot"), Globals.getTargetString(),
-                       Globals.getBoardRevisionString());
+  logInfo(TX("Diag: START from=%S target=%S board=%S"), _launchedFromMenu ? F("menu") : F("boot"),
+          Globals.getTargetString(), Globals.getBoardRevisionString());
 
   // While the checks run, a full page is cleared and the run goes on: this
   // screen holds the Model I's bus without DRAM refresh and must not stop
@@ -740,8 +737,7 @@ void BusCheckConsole::_run() {
     printWrappedIn(*this, Ink::TEXT,
                    TX("Expansion Interface alone: no Z80 to listen for, no RESET to "
                       "press; INT*, WAIT* and TEST* are read with the harness's pull-ups."));
-    Globals.logger.infoF(F("Diag: target %S, without the Model I's steps"),
-                         Globals.getTargetString());
+    logInfo(TX("Diag: target %S, without the Model I's steps"), Globals.getTargetString());
   }
   if (!_checkTestInactive() || !_activateTest()) {
     return;  // aborted: the reason is on screen and in the log, TEST* is let go
@@ -854,9 +850,9 @@ void BusCheckConsole::_listenForModel1() {
     // for the diagnosis, which has nothing else to say about the Z80.
     const SeenWorking::Scan scan =
         SeenWorking::listenForKeyboardScan(listener, SeenWorking::SCAN_SAMPLES);
-    Globals.logger.infoF(F("Diag: keyboard scan %S (reads=%u elsewhere=%u in %u samples)"),
-                         SeenWorking::romScansKeyboard(scan) ? F("heard") : F("not heard"),
-                         scan.reads, scan.strays, SeenWorking::SCAN_SAMPLES);
+    logInfo(TX("Diag: keyboard scan %S (reads=%u elsewhere=%u in %u samples)"),
+            SeenWorking::romScansKeyboard(scan) ? F("heard") : F("not heard"), scan.reads,
+            scan.strays, SeenWorking::SCAN_SAMPLES);
     if (SeenWorking::romScansKeyboard(scan)) {
       Globals.noteMachineRan(F("keyboard scan on the bus"));
     }
@@ -1047,7 +1043,7 @@ void BusCheckConsole::_runResetButtonCheck(Results& results) {
     // No button to press. Neither a pass nor a fault: it does not count.
     results.reset.outcome = TestOutcome::PASS;
     results.reset.pressSeen = false;
-    Globals.logger.infoF(F("Diag: reset not run, no Model I"));
+    logInfo(TX("Diag: reset not run, no Model I"));
     return;
   }
   printText(*this, TX("Testing reset button..."));
@@ -1061,10 +1057,10 @@ void BusCheckConsole::_runResetButtonCheck(Results& results) {
   const unsigned int waitMs = (unsigned int)BusChecks::RESET_WAIT_MS;
   switch (results.reset.outcome) {
     case TestOutcome::PASS:
-      Globals.logger.infoF(F("Diag: reset PASS"));
+      logInfo(TX("Diag: reset PASS"));
       break;
     case TestOutcome::INCONCLUSIVE:
-      Globals.logger.warnF(F("Diag: reset INCONCLUSIVE, no press within %u ms"), waitMs);
+      logWarn(TX("Diag: reset INCONCLUSIVE, no press within %u ms"), waitMs);
       break;
     case TestOutcome::FAIL:
       Globals.logger.errF(results.reset.pressSeen

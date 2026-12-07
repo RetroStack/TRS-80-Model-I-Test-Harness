@@ -25,8 +25,10 @@
 //
 // No Arduino dependency: test/test_packed_text unpacks every text.
 
+#include <stdarg.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
 
 #include "./FlashData.h"
 
@@ -134,5 +136,79 @@ inline void unpackText(PackedText text, char* out, size_t size) {
   }
   out[length] = '\0';
 }
+
+// A packed format formatted as vsnprintf() formats one, into `out`, cut to
+// `size` - 1 characters and ended. The format is read a character at a time
+// and each conversion is handed to arguments(at, room, spec, isLong), which
+// formats it at `at` - as VaArguments does, with vsnprintf() - so that no
+// copy of the format is needed: the serial log formats a packed format into
+// its one line, as it does one in flash.
+//
+// A conversion is '%', '-' or '0', a width, 'l' and its letter, as the
+// log's formats write them (docs/conventions.md, 3.3); "%%" is a '%'.
+//
+// Not inlined: beside a line buffer, the reader and the conversion's locals
+// would be out of reach of the AVR's short loads and stores.
+template <typename Arguments>
+__attribute__((noinline)) void formatPacked(char* out, size_t size, PackedText format,
+                                            Arguments& arguments) {
+  TextReader reader(format);
+  char* at = out;
+  char* const last = out + size - 1;  // where the 0 goes when the line is full
+  char c;
+  while (at < last && (c = reader.next()) != '\0') {
+    if (c != '%') {
+      *at++ = c;
+      continue;
+    }
+    char spec[8];
+    char* end = spec;
+    *end++ = '%';
+    do {
+      c = reader.next();
+      *end++ = c;
+    } while (end < spec + 6 && (c == '-' || c == 'l' || (uint8_t)(c - '0') <= 9));
+    if (c == '\0') {
+      break;
+    }
+    if (c == '%') {
+      *at++ = '%';
+      continue;
+    }
+#ifndef __AVR__
+    if (c == 'S') {
+      end[-1] = 's';  // the host reads a text "in flash" where it is
+    }
+#endif
+    *end = '\0';
+    const int written = arguments(at, (size_t)(last + 1 - at), spec, c, end[-2] == 'l');
+    if (written > 0) {
+      at = written < last - at ? at + written : last;
+    }
+  }
+  *at = '\0';
+}
+
+// The arguments of a format as formatPacked() takes them, from a va_list:
+// each conversion formatted by vsnprintf() from the next argument, which is
+// then stepped over by the type its letter and an 'l' say.
+struct VaArguments {
+  va_list* args;
+
+  int operator()(char* at, size_t room, const char* spec, char conversion, bool isLong) {
+    va_list next;
+    va_copy(next, *args);
+    const int written = vsnprintf(at, room, spec, next);
+    va_end(next);
+    if (conversion == 's' || conversion == 'S') {
+      (void)va_arg(*args, const char*);
+    } else if (isLong) {
+      (void)va_arg(*args, long);
+    } else {
+      (void)va_arg(*args, int);
+    }
+    return written;
+  }
+};
 
 #endif  // PACKED_TEXT_H

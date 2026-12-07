@@ -47,7 +47,7 @@ void CassetteMenu::close() {
       _remoteActive = false;
       bus.release();
 
-      Globals.logger.infoF(F("Cassette: motor relay Off, on leaving the menu"));
+      logInfo(TX("Cassette: motor relay Off, on leaving the menu"));
     }
   }
 
@@ -123,7 +123,7 @@ void CassetteMenu::_toggleRemote() {
 
   // The relay is switched by a bit of port 0xFF and cannot be read back:
   // this is what was written.
-  Globals.logger.infoF(F("Cassette: motor relay %S"), _remoteActive ? F("On") : F("Off"));
+  logInfo(TX("Cassette: motor relay %S"), _remoteActive ? F("On") : F("Off"));
 
   // Redraw the menu to show updated config value
   refreshMenu();

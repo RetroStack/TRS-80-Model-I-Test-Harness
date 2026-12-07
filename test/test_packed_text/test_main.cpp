@@ -2,7 +2,9 @@
 // firmware has unpacks to what it was written as, the compiler's hash of a
 // literal is the generator's, and a packed text breaks into the same lines as
 // the text itself on every width of panel.
+#include <stdarg.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 #include <unity.h>
 
@@ -150,6 +152,118 @@ void test_the_window_breaks_awkward_texts_as_firstLineOf() {
   }
 }
 
+namespace {
+
+// The format as the host's vsnprintf() takes it: "%S" is a text in flash on
+// the AVR, where the host has no flash.
+void hostFormat(const char* text, char* out, size_t size) {
+  size_t length = 0;
+  for (const char* c = text; *c != '\0' && length + 1 < size; c++) {
+    out[length++] = (*c == 'S' && c > text && c[-1] == '%') ? 's' : *c;
+  }
+  out[length] = '\0';
+}
+
+// formatPacked() on a packed format, and vsnprintf() on the text it was
+// written as, with the same arguments, into `size` bytes: the same line.
+void requireAsVsnprintf(const PlainText& entry, size_t size, ...) {
+  char packed[300];
+  char plain[300];
+  char format[501];
+  hostFormat(entry.text, format, sizeof(format));
+  va_list one;
+  va_list two;
+  va_start(one, size);
+  va_copy(two, one);
+  VaArguments arguments = {&one};
+  formatPacked(packed, size, packedOf(entry), arguments);
+  vsnprintf(plain, size, format, two);
+  va_end(two);
+  va_end(one);
+  TEST_ASSERT_EQUAL_STRING_MESSAGE(plain, packed, entry.text);
+}
+
+// The conversions of a text, by kind: 'u' for an unsigned int, 'l' for an
+// unsigned long, 's' for a text; 0 for one of another kind.
+uint8_t conversionsOf(const char* text, char* kinds, uint8_t room) {
+  uint8_t count = 0;
+  for (const char* c = strchr(text, '%'); c != nullptr; c = strchr(c + 1, '%')) {
+    const char* letter = c + 1;
+    bool isLong = false;
+    while (*letter == '-' || *letter == 'l' || (*letter >= '0' && *letter <= '9')) {
+      isLong = isLong || *letter == 'l';
+      letter++;
+    }
+    char kind = 0;
+    if (*letter == 's' || *letter == 'S') {
+      kind = 's';
+    } else if (*letter == 'u' || *letter == 'X' || *letter == 'x') {
+      kind = isLong ? 'l' : 'u';
+    }
+    if (count < room) {
+      kinds[count] = kind;
+    }
+    count++;
+    c = letter;
+  }
+  return count;
+}
+
+}  // namespace
+
+// Every format of the firmware whose conversions are all of one kind, with
+// up to six arguments, formats as vsnprintf() formats its text - and cut
+// short alike, in a line of 20 bytes.
+void test_every_format_formats_as_vsnprintf() {
+  uint16_t checked = 0;
+  for (uint16_t i = 0; i < COUNT; i++) {
+    char kinds[8];
+    const uint8_t count = conversionsOf(PLAIN_TEXTS[i].text, kinds, sizeof(kinds));
+    if (count == 0 || count > 6) {
+      continue;
+    }
+    bool same = true;
+    for (uint8_t k = 1; k < count; k++) {
+      same = same && kinds[k] == kinds[0];
+    }
+    if (!same || kinds[0] == 0) {
+      continue;
+    }
+    static const size_t SIZES[] = {255, 20};
+    for (size_t size : SIZES) {
+      if (kinds[0] == 'u') {
+        requireAsVsnprintf(PLAIN_TEXTS[i], size, 0u, 7u, 0xBEEFu, 65535u, 42u, 0x12u);
+      } else if (kinds[0] == 'l') {
+        requireAsVsnprintf(PLAIN_TEXTS[i], size, 0ul, 70000ul, 0xDEADBEEFul, 1ul, 99ul, 4ul);
+      } else {
+        requireAsVsnprintf(PLAIN_TEXTS[i], size, "DRAM", "", "a longer text, with a comma", "Z19",
+                           "x", "EI RAM");
+      }
+    }
+    checked++;
+  }
+  TEST_ASSERT_GREATER_THAN_UINT16(20, checked);
+}
+
+// A line longer than the buffer is cut where vsnprintf() cuts it, in a
+// conversion as in the text around it.
+void test_a_long_line_is_cut_as_vsnprintf_cuts_it() {
+  char longText[300];
+  memset(longText, 'w', sizeof(longText) - 1);
+  longText[sizeof(longText) - 1] = '\0';
+  for (uint16_t i = 0; i < COUNT; i++) {
+    char kinds[8];
+    if (conversionsOf(PLAIN_TEXTS[i].text, kinds, sizeof(kinds)) == 1 && kinds[0] == 's') {
+      for (size_t size = 1; size <= 255; size += 37) {
+        requireAsVsnprintf(PLAIN_TEXTS[i], size, longText);
+      }
+      requireAsVsnprintf(PLAIN_TEXTS[i], 255, longText);
+      return;
+    }
+  }
+  TEST_FAIL_MESSAGE("no format with one text in it");
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_the_compilers_hash_is_the_generators);
@@ -158,5 +272,7 @@ int main(int, char**) {
   RUN_TEST(test_a_reader_gives_the_end_again_after_the_end);
   RUN_TEST(test_every_text_wraps_as_the_text_itself);
   RUN_TEST(test_the_window_breaks_awkward_texts_as_firstLineOf);
+  RUN_TEST(test_every_format_formats_as_vsnprintf);
+  RUN_TEST(test_a_long_line_is_cut_as_vsnprintf_cuts_it);
   return UNITY_END();
 }

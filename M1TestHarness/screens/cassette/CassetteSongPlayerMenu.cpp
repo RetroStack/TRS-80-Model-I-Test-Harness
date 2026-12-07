@@ -126,13 +126,12 @@ void CassetteSongPlayerMenu::_playSong(int songIndex) {
   // Logged once the bus is back: DRAM was not refreshed while the song
   // played, and that is the line a later memory fault has to be read with.
   if (stopped) {
-    Globals.logger.warnF(
-        F("Cassette: %S stopped at note %u of %u, bus held %lu ms without DRAM refresh"),
-        songName((uint8_t)songIndex), played, song.length, heldMs);
+    logWarn(TX("Cassette: %S stopped at note %u of %u, bus held %lu ms without DRAM refresh"),
+            songName((uint8_t)songIndex), played, song.length, heldMs);
     waitForMenuRelease();  // the press that stopped the song does not also leave the menu
   } else {
-    Globals.logger.warnF(F("Cassette: played %S, bus held %lu ms without DRAM refresh"),
-                         songName((uint8_t)songIndex), heldMs);
+    logWarn(TX("Cassette: played %S, bus held %lu ms without DRAM refresh"),
+            songName((uint8_t)songIndex), heldMs);
   }
 }
 

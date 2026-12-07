@@ -449,7 +449,7 @@ void SignalOscilloscope::_toggleRunning() {
 void SignalOscilloscope::_clearPlot() {
   _plotPosition = 0;
   _needsFullRedraw = true;
-  Globals.logger.infoF(F("Scope: plot cleared"));
+  logInfo(TX("Scope: plot cleared"));
 }
 
 // The bar on a panel without a footer goes: the plot is drawn again whole,
@@ -732,8 +732,8 @@ void SignalOscilloscope::_logSnapshot() {
   const uint64_t state = Model1.getStateData();
   char low[BusSnapshot::LOW_LINES_SIZE];
   BusSnapshot::formatLowLines(state, scopeControlLineName, low, sizeof(low));
-  Globals.logger.infoF(F("Scope: snapshot addr=%04X data=%02X low=%s"), BusSnapshot::address(state),
-                       BusSnapshot::data(state), low);
+  logInfo(TX("Scope: snapshot addr=%04X data=%02X low=%s"), BusSnapshot::address(state),
+          BusSnapshot::data(state), low);
   notifyF(F("Snapshot logged"));
 }
 

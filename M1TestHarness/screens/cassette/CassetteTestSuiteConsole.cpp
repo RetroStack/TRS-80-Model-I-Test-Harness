@@ -145,7 +145,7 @@ void CassetteTestSuiteConsole::_showConnectionInstructions() {
 // ---------------------------------------------------------------------------
 
 void CassetteTestSuiteConsole::_runAllTests() {
-  Globals.logger.infoF(F("Cassette: START steps=%u"), STEP_COUNT);
+  logInfo(TX("Cassette: START steps=%u"), STEP_COUNT);
   const unsigned long startedAt = millis();
 
   BusScope bus;
@@ -191,7 +191,7 @@ void CassetteTestSuiteConsole::_runAllTests() {
     const TestOutcome level = steps[done] == Step::FAIL        ? TestOutcome::FAIL
                               : steps[done] == Step::NO_ANSWER ? TestOutcome::INCONCLUSIVE
                                                                : TestOutcome::PASS;
-    logByOutcome(level, F("Cassette: %S %S: %s"), name, verdict, detail);
+    logByOutcome(level, TX("Cassette: %S %S: %s"), name, verdict, detail);
   }
 
   _restoreIdle();
@@ -212,8 +212,7 @@ void CassetteTestSuiteConsole::_runAllTests() {
     printWrapped(*this, Text::pressMenuForBack());
     StatusLed::off();
     Globals.clearLastOutcome(TestArea::CASSETTE);  // no verdict: no mark
-    Globals.logger.warnF(F("Cassette: RESULT ABORTED step=%u ms=%lu"), (unsigned int)(done + 1),
-                         elapsedMs);
+    logWarn(TX("Cassette: RESULT ABORTED step=%u ms=%lu"), (unsigned int)(done + 1), elapsedMs);
     // The press that stopped the run must not also leave the screen.
     waitForMenuRelease();
     return;

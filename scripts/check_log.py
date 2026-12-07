@@ -38,7 +38,11 @@ REFUSED_COMPOSED = {
 # ("MenuScreen[Main Menu]: actionTaken(): item 12 'About' activated", a debug line).
 LIBRARY_LINES = ("opening screen '", "MenuScreen[")
 CONVERSION = re.compile(r"%[-0-9.]*l?[sSuUdxXc]")
-LOG_CALL = re.compile(r'(?:logger\.(?:info|warn|err)F|LOG_DEBUG)\(\s*F\(\s*"((?:[^"\\]|\\.)*)"')
+LOG_CALL = re.compile(r'(?:logger\.(?:info|warn|err)F|LOG_DEBUG)\(\s*F\(\s*"((?:[^"\\]|\\.)*)"'
+                      r'|\blog(?:Info|Warn|Err)\(\s*TX\(\s*"((?:[^"\\]|\\.)*)"')
+# Calls whose arguments after the format are read by printf: a packed text (TX()) there
+# prints its packed bytes. The packed log calls refuse one when they compile.
+PRINTF_CALL = re.compile(r"\b(?:(?:info|warn|err|debug)F|v?sn?printf(?:_P)?|LOG_DEBUG)\(")
 LEDGER_PUT = re.compile(r'_put\(\s*Level::\w+,\s*LEDGER_P\(\s*"((?:[^"\\]|\\.)*)"')
 STEP = re.compile(r'^(expect|wait|refuse)\s+"((?:[^"\\]|\\.)*)"')
 
@@ -158,17 +162,48 @@ def refusable(text, formats):
     return bool(tag) and len(rest) >= 3 and any(printable_by(tokens, rest) for tokens in formats)
 
 
+def call_text(text, open_paren):
+    """The text of a call's arguments, from its opening parenthesis to the closing one,
+    with its string literals blanked."""
+    depth, i, out = 0, open_paren, []
+    while i < len(text):
+        c = text[i]
+        if c in "\"'":
+            end = i + 1
+            while text[end] != c:
+                end += 2 if text[end] == "\\" else 1
+            out.append(c + " " * (end - i - 1) + c)
+            i = end + 1
+            continue
+        out.append(c)
+        if c == "(":
+            depth += 1
+        elif c == ")":
+            depth -= 1
+            if depth == 0:
+                break
+        i += 1
+    return "".join(out)
+
+
 def main():
     findings = []
     tags = table_tags()
     formats = set()
+    calls = 0
     for path in sources():
         rel = os.path.relpath(path, ROOT)
         text = read(rel)
         formats.update(literals(text))
+        for match in PRINTF_CALL.finditer(text):
+            if "TX(" in call_text(text, match.end() - 1):
+                line = text.count("\n", 0, match.start()) + 1
+                findings.append("%s:%d: a packed text (TX) among the arguments of %s: it prints "
+                                "its packed bytes; F() it" % (rel, line, match.group(0)[:-1]))
         for pattern in (LOG_CALL, LEDGER_PUT):
             for match in pattern.finditer(text):
-                fmt = match.group(1)
+                calls += 1
+                fmt = match.group(1) if match.group(1) is not None else match.group(2)
                 if fmt == "%s":
                     continue  # a line the ledger's LineWriter wrote: checked at its formats
                 line = text.count("\n", 0, match.start()) + 1
@@ -188,6 +223,9 @@ def main():
                     after = fmt[at + len("RESULT "):]
                     if not after.startswith(VERDICTS):
                         findings.append('%s: "%s": RESULT without a verdict' % (where, fmt))
+    if calls == 0:
+        findings.append("no log call found in M1TestHarness: the patterns of check_log.py no "
+                        "longer match the firmware's")
     formats = [tokens_of(fmt) for fmt in formats if len(fmt) >= 3]
     for path in sorted(glob.glob(os.path.join(ROOT, "sim", "scenarios", "*", "*.scn"))):
         rel = os.path.relpath(path, ROOT)

@@ -10,18 +10,17 @@
 #include "./globals.h"
 
 void reportBusRefused(const __FlashStringHelper* who) {
-  Globals.logger.errF(F("Bus: not taken (%S), TEST* is already LOW"), who);
+  logErr(TX("Bus: not taken (%S), TEST* is already LOW"), who);
 }
 void reportTestStaysHigh(const __FlashStringHelper* who) {
-  Globals.logger.errF(F("Bus: not taken (%S), TEST* does not go LOW when driven"), who);
+  logErr(TX("Bus: not taken (%S), TEST* does not go LOW when driven"), who);
 }
 
 bool busMustNotBeTaken(const __FlashStringHelper* who) {
   if (Globals.getTarget() != Target::Kind::PASS_THROUGH) {
     return false;
   }
-  Globals.logger.errF(F("Bus: not taken (%S), the target is an interface's outward connector"),
-                      who);
+  logErr(TX("Bus: not taken (%S), the target is an interface's outward connector"), who);
   return true;
 }
 
@@ -48,28 +47,27 @@ bool busCanaryAgrees(const __FlashStringHelper* who, bool again) {
   const BusCanary::Verdict verdict = BusCanary::judge(busCanaryKnown, first, second);
   switch (verdict) {
     case BusCanary::Verdict::UNSTABLE:
-      Globals.logger.warnF(F("Bus: ROM canary unstable (%S), read %04X then %04X"), who,
-                           first.signature, second.signature);
+      logWarn(TX("Bus: ROM canary unstable (%S), read %04X then %04X"), who, first.signature,
+              second.signature);
       break;
     case BusCanary::Verdict::CHANGED:
       // A ROM that reads otherwise, or one that no longer answers: the
       // machine switched off, the cable come loose.
       if (first.oneValue) {
-        Globals.logger.warnF(F("Bus: ROM canary changed (%S), was %04X now silent"), who,
-                             before.signature);
+        logWarn(TX("Bus: ROM canary changed (%S), was %04X now silent"), who, before.signature);
       } else {
-        Globals.logger.warnF(F("Bus: ROM canary changed (%S), was %04X now %04X"), who,
-                             before.signature, first.signature);
+        logWarn(TX("Bus: ROM canary changed (%S), was %04X now %04X"), who, before.signature,
+                first.signature);
       }
       break;
     case BusCanary::Verdict::NO_ROM:
       if (!again) {
-        Globals.logger.infoF(F("Bus: ROM canary cannot judge (%S), no ROM answers"), who);
+        logInfo(TX("Bus: ROM canary cannot judge (%S), no ROM answers"), who);
       }
       break;
     default:  // SAME
       if (!before.valid) {
-        Globals.logger.infoF(F("Bus: ROM canary learnt (%S), %04X"), who, first.signature);
+        logInfo(TX("Bus: ROM canary learnt (%S), %04X"), who, first.signature);
       }
       break;
   }
@@ -113,7 +111,7 @@ void printBusRefused(ConsoleScreen& screen) {
 }
 
 void logBusSkipped(const __FlashStringHelper* tag) {
-  Globals.logger.errF(F("%S: RESULT SKIPPED bus not available"), tag);
+  logErr(TX("%S: RESULT SKIPPED bus not available"), tag);
 }
 
 void showBusRefused(ConsoleScreen& screen, const __FlashStringHelper* tag) {

@@ -67,8 +67,7 @@ Screen* BoardRevisionMenu::_getSelectedMenuItemScreen(int index) {
     }
     if (!asked) {
       _revACaution.arm(millis());
-      Globals.logger.warnF(
-          F("Config: Rev A keeps driving RAS*, CAS* and MUX under TEST* - press again"));
+      logWarn(TX("Config: Rev A keeps driving RAS*, CAS* and MUX under TEST* - press again"));
       refreshMenu();
       notifyIfShown(*this, (const __FlashStringHelper*)REV_A_NOTICE, ConfirmWindow::WINDOW_MS);
       return nullptr;  // not leaving yet

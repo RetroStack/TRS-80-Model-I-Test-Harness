@@ -44,7 +44,7 @@ bool HeldLineGate::allows(MenuScreen& menu, int row, bool writesData) {
   _window.arm(millis());
   char name[LineList::MAX_NAME_LENGTH + 1];
   nameHeldLine(line, name);
-  Globals.logger.warnF(F("Bus: %s was found held, press again to drive it"), name);
+  logWarn(TX("Bus: %s was found held, press again to drive it"), name);
   menu.refreshMenu();
   notifyIfShown(menu, F("Line held: again?"), ConfirmWindow::WINDOW_MS);
   return false;
