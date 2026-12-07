@@ -211,9 +211,9 @@ struct Tally {
 inline Tally tallyOf(const FaultDictionary::Dictionary& dictionary, const Verdicts& verdicts,
                      uint8_t part) {
   Tally tally = {0, 0, 0};
-  uint16_t first = FaultDictionary::firstMemberOf(dictionary, 0);
+  uint16_t first = 0;
   for (uint16_t fault = 0; fault < dictionary.classCount; fault++) {
-    const uint16_t end = FaultDictionary::firstMemberOf(dictionary, (uint16_t)(fault + 1));
+    const uint16_t end = (uint16_t)(first + FaultDictionary::classSize(dictionary, fault));
     const Verdict verdict = verdicts.of(fault);
     if (verdict != Verdict::OPEN) {
       for (uint16_t m = first; m < end; m++) {
@@ -430,9 +430,9 @@ inline Test nextTest(const FaultDictionary::Dictionary& dictionary, const Eviden
   uint16_t suspectsIn[(uint8_t)Test::NONE] = {0};
   uint16_t openIn[(uint8_t)Test::NONE] = {0};
   uint16_t suspects = 0;
-  uint16_t first = FaultDictionary::firstMemberOf(dictionary, 0);
+  uint16_t first = 0;
   for (uint16_t fault = 0; fault < dictionary.classCount; fault++) {
-    const uint16_t end = FaultDictionary::firstMemberOf(dictionary, (uint16_t)(fault + 1));
+    const uint16_t end = (uint16_t)(first + FaultDictionary::classSize(dictionary, fault));
     const Verdict verdict = verdicts.of(fault);
     if (verdict != Verdict::CLEARED) {
       uint16_t faults = 0;

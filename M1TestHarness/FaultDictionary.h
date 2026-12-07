@@ -115,6 +115,8 @@ struct Member {
 // follow (bit i for byte i) and in its top 4 bits how many, so a class is
 // passed over by reading its last byte.
 const uint8_t PROBE_HEADER = 3;
+static_assert(Probes::Set::BYTES > 8 * (PROBE_HEADER - 1) && Probes::Set::BYTES <= 8 * PROBE_HEADER,
+              "probesOf() reads a header of three bytes, the last one not full");
 static_assert(Probes::Set::BYTES <= 20, "a class's header has 20 bits for the bytes of its set");
 
 // Where a walk through a table stands: class `at` begins at `offset`.
@@ -193,18 +195,20 @@ __attribute__((noinline)) inline void probesOf(const Dictionary& dictionary, uin
     cursor.offset = (uint16_t)(cursor.offset + PROBE_HEADER + (last >> 4));
     cursor.at++;
   }
+  // The header, then the bytes it keeps, in one copy; then each byte of the
+  // set from the next kept byte where the header's bit says so.
   uint8_t record[PROBE_HEADER + Probes::Set::BYTES];
   const uint_farptr_t at = dictionary.classProbes + cursor.offset;
-  memcpy_PF(record, at, PROBE_HEADER);
-  memcpy_PF(record + PROBE_HEADER, at + PROBE_HEADER, record[2] >> 4);
+  memcpy_PF(record, at, (size_t)(PROBE_HEADER + (pgm_read_byte_far(at + 2) >> 4)));
   const uint8_t* next = record + PROBE_HEADER;
   uint8_t* bits = out.bits;
   for (uint8_t byte = 0; byte < PROBE_HEADER; byte++) {
     uint8_t mask = record[byte];
-    const int left = Probes::Set::BYTES - 8 * byte;
-    for (int bit = 0; bit < left && bit < 8; bit++, mask >>= 1) {
+    uint8_t count = byte < PROBE_HEADER - 1 ? 8 : (uint8_t)(Probes::Set::BYTES - 16);
+    do {
       *bits++ = (mask & 1) != 0 ? *next++ : 0;
-    }
+      mask = (uint8_t)(mask >> 1);
+    } while (--count != 0);
   }
 }
 
@@ -233,6 +237,12 @@ inline bool fails(const Dictionary& dictionary, uint16_t fault, uint8_t probe) {
   Probes::Set set;
   probesOf(dictionary, fault, set);
   return set.has(probe);
+}
+
+// How many members a class has: a loop that goes through the classes in
+// order adds them up from 0, which is faster than asking firstMemberOf().
+inline uint8_t classSize(const Dictionary& dictionary, uint16_t fault) {
+  return pgm_read_byte_far(dictionary.classSizes + fault);
 }
 
 // The members of a class are members[first] to members[end - 1], where end
