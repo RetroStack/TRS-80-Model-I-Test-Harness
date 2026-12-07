@@ -149,13 +149,12 @@
 // 128x64 ones, which have neither the room nor the flash to spare. Their
 // ledger still writes each board's link into the serial log.
 //
-// It is left out with HARNESS_EXPERIMENTAL too, which is why it comes after
-// it: the map's 10 KB of flash and the experimental features' 9 KB do not
-// both fit in the 253,952 bytes the Mega has for a sketch.
+// With HARNESS_EXPERIMENTAL as well: since 1.6.1 the map's 10 KB of flash and
+// the experimental features' 9 KB fit together in the 253,952 bytes the Mega
+// has for a sketch (1.6.0 left the map out of such a build).
 
 #ifndef HARNESS_BOARD_MAP
-#if HARNESS_DISPLAY == HARNESS_DISPLAY_SSD1306 || HARNESS_DISPLAY == HARNESS_DISPLAY_SH1106 || \
-    HARNESS_EXPERIMENTAL
+#if HARNESS_DISPLAY == HARNESS_DISPLAY_SSD1306 || HARNESS_DISPLAY == HARNESS_DISPLAY_SH1106
 #define HARNESS_BOARD_MAP 0
 #else
 #define HARNESS_BOARD_MAP 1
