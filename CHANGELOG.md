@@ -3,6 +3,10 @@
 Newest entry first. Versions follow `major.minor.revision`: revision for additions and
 non-breaking changes, minor for breaking changes, major for rewrites.
 
+## 1.6.1 - 6 December 2026 - A smaller image, with the same behaviour
+
+Work in progress: this entry is completed by the last commit of the release.
+
 ## 1.6.0 - 6 December 2026 - Help as a QR code, the board map, and wider testing
 
 Help is one page with a QR code to the user guide. On the colour panels Diagnosis draws each
