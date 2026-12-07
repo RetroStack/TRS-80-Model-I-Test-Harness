@@ -110,24 +110,24 @@ void EiCheckConsole::_executeOnce() {
 void EiCheckConsole::_showAsk() {
   setPagingMode(PAGING_WAIT_BUTTON);
   cls();
-  printWrappedIn(*this, Ink::STEP, F("EI Writes: writes to the interface"));
+  printWrappedIn(*this, Ink::STEP, TX("EI Writes: writes to the interface"));
   printWrappedIn(*this, Ink::TEXT,
-                 F("Writes the floppy controller's registers and selects each drive in turn: "
-                   "a drive's motor runs about 3 s. With the loopback plug, the printer "
-                   "port too."));
-  printWrappedIn(*this, Ink::WARN, F("Take any disks out of the drives. Unplug a printer."));
-  printWrappedIn(*this, Ink::TEXT, F("Plug on J4: pins 3-21, 5-23, 7-25, 9-28."));
+                 TX("Writes the floppy controller's registers and selects each drive in turn: "
+                    "a drive's motor runs about 3 s. With the loopback plug, the printer "
+                    "port too."));
+  printWrappedIn(*this, Ink::WARN, TX("Take any disks out of the drives. Unplug a printer."));
+  printWrappedIn(*this, Ink::TEXT, TX("Plug on J4: pins 3-21, 5-23, 7-25, 9-28."));
   print(F("Plug fitted: "));
   setInk(*this, Ink::VALUE);
   println(_plug ? F("yes") : F("no"));
-  printWrappedIn(*this, Ink::PROMPT, F("SELECT: plug yes/no. RIGHT twice: start. MENU: back."));
+  printWrappedIn(*this, Ink::PROMPT, TX("SELECT: plug yes/no. RIGHT twice: start. MENU: back."));
 }
 
 // EI Writes, agreed to: the read checks as the gate, then the writes
 // (EiWrites.h), with the bus held about seven seconds.
 void EiCheckConsole::_runWrites() {
   cls();
-  printLineIn(*this, Ink::STEP, F("Expansion Interface: writes"));
+  printLineIn(*this, Ink::STEP, TX("Expansion Interface: writes"));
   StatusLed::working();
   Globals.logger.infoF(F("EI Writes: START plug=%u target=%S"), _plug ? 1u : 0u,
                        Globals.getTargetString());
@@ -163,8 +163,8 @@ void EiCheckConsole::_runWrites() {
       printWrapped(*this, busUnreliableText());
       Globals.logger.warnF(F("EI Writes: RESULT INCONCLUSIVE, ROM canary: nothing written"));
     } else {
-      printWrapped(*this, F("The interface's clock does not answer as EI Check wants it: run "
-                            "EI Check. Nothing was written."));
+      printWrapped(*this, TX("The interface's clock does not answer as EI Check wants it: run "
+                             "EI Check. Nothing was written."));
       Globals.logger.warnF(
           F("EI Writes: RESULT INCONCLUSIVE, the read checks fail: nothing "
             "written"));
@@ -189,8 +189,8 @@ void EiCheckConsole::_runWrites() {
                        result.statusDriven ? 1u : 0u, result.refused ? 1u : 0u);
   if (result.refused) {
     printWrappedIn(*this, Ink::WARN,
-                   F("Its registers were not written: it says READY with no drive "
-                     "selected, or it does not answer."));
+                   TX("Its registers were not written: it says READY with no drive "
+                      "selected, or it does not answer."));
   } else {
     eiPrintCheck(*this, F("Registers, bits 0-3 (Z50)   "), (result.badBits & 0x0F) == 0);
     eiPrintCheck(*this, F("Registers, bits 4-7 (Z51)   "), (result.badBits & 0xF0) == 0);
@@ -217,7 +217,7 @@ void EiCheckConsole::_runWrites() {
   if (result.printerAsked && result.printerSeen) {
     eiPrintCheck(*this, F("Printer port, through plug  "), result.printerBits == 0x0F);
   } else if (result.printerAsked) {
-    printWrappedIn(*this, Ink::WARN, F("Printer port: no loopback plug seen."));
+    printWrappedIn(*this, Ink::WARN, TX("Printer port: no loopback plug seen."));
   }
   Globals.logger.infoF(F("EI Writes: printer asked=%u seen=%u bits=%X"),
                        result.printerAsked ? 1u : 0u, result.printerSeen ? 1u : 0u,
@@ -255,7 +255,7 @@ void EiCheckConsole::_runWrites() {
 
 void EiCheckConsole::_runCheck() {
   cls();
-  printLineIn(*this, Ink::STEP, F("Expansion Interface: clock, INT*, RAM"));
+  printLineIn(*this, Ink::STEP, TX("Expansion Interface: clock, INT*, RAM"));
   StatusLed::working();
   Globals.logger.infoF(F("EI: START target=%S"), Globals.getTargetString());
 
@@ -339,7 +339,7 @@ void EiCheckConsole::_runCheck() {
   // A line that is held, and the floppy controller asking on it.
   const uint8_t FLOPPY_ASKS = 0x40;
   if (rate == EiChecks::Rate::ALWAYS && (requests.driven & requests.value & FLOPPY_ASKS) != 0) {
-    printWrappedIn(*this, Ink::TEXT, F("The floppy controller asks (bit 6 of 37E0)."), 2);
+    printWrappedIn(*this, Ink::TEXT, TX("The floppy controller asks (bit 6 of 37E0)."), 2);
   }
   // At the level of what the screen shows: a clock that fails is an error.
   const __FlashStringHelper* clockFormat =
@@ -444,8 +444,8 @@ void EiCheckConsole::_runCheck() {
   passedProbes.remove(findings.failed);
   const bool silent = ProbeEvidence::interfaceSilent(passedProbes, findings.failed);
   if (silent) {
-    printWrapped(*this, F("Nothing answers. Is the interface on the cable, and does it have "
-                          "power? It has a supply of its own."));
+    printWrapped(*this, TX("Nothing answers. Is the interface on the cable, and does it have "
+                           "power? It has a supply of its own."));
   } else if (!trusted) {
     printWrapped(*this, busUnreliableText());
   } else if (failed && kept) {

@@ -65,8 +65,8 @@ void DRAMTestSuiteConsole::_executeOnce() {
   const uint8_t bankCount = RamTests::bankCount((uint16_t)length);
   printIcReferences(dramBanks(), bankCount);
   if (bankCount > 1 && !upperBanksNamed()) {
-    printWrapped(*this, F("Above 16K: Target says Model I, without an interface, so no chips are "
-                          "named there."));
+    printWrapped(*this, TX("Above 16K: Target says Model I, without an interface, so no chips are "
+                           "named there."));
     Globals.logger.infoF(F("DRAM: above 16K by bit, no chips named: the target is Model I"));
   }
   printIcNameNote();

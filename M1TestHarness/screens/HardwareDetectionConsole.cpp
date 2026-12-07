@@ -75,7 +75,7 @@ void HardwareDetectionConsole::loop() {
 }
 
 void HardwareDetectionConsole::_executeOnce() {
-  printWrappedIn(*this, Ink::STEP, F("Detecting hardware configuration..."));
+  printWrappedIn(*this, Ink::STEP, TX("Detecting hardware configuration..."));
 
   StatusLed::working();
   Globals.logger.infoF(F("Detect: START"));
@@ -341,7 +341,7 @@ void HardwareDetectionConsole::_detectDRAMSize() {
 
 void HardwareDetectionConsole::_displayResults(bool complete) {
   println();
-  printLineIn(*this, Ink::STEP, F("DETECTED"));
+  printLineIn(*this, Ink::STEP, TX("DETECTED"));
 
   // The board revision cannot be detected from the expansion connector. It is
   // the operator's setting, shown as such and never changed here.
@@ -351,7 +351,7 @@ void HardwareDetectionConsole::_displayResults(bool complete) {
   print(Globals.getBoardRevisionString());
   if (Globals.getBoardRevision() == BoardRevision::UNKNOWN) {
     println();
-    printWrappedIn(*this, Ink::TEXT, F("Set Board Rev in the main menu."), 2);
+    printWrappedIn(*this, Ink::TEXT, TX("Set Board Rev in the main menu."), 2);
   } else {
     println(F(" (manual)"));
   }
@@ -363,7 +363,7 @@ void HardwareDetectionConsole::_displayResults(bool complete) {
     const bool wrong = RevisionHints::contradicts(Globals.getBoardRevision(), _fittingBoards);
     setInk(*this, wrong || _fittingBoards == 0 ? Ink::WARN : Ink::TEXT);
     if (_fittingBoards == 0) {
-      printWrapped(*this, F("Pin 39 and RAS*, CAS* fit no board together: see Bus Check."), 2);
+      printWrapped(*this, TX("Pin 39 and RAS*, CAS* fit no board together: see Bus Check."), 2);
     } else {
       print(wrong ? F("  does not fit: looks like ") : F("  looks like "));
       println(boards);
@@ -372,12 +372,12 @@ void HardwareDetectionConsole::_displayResults(bool complete) {
 
   if (!_probed) {
     printBusRefused(*this);
-    printWrapped(*this, F("Nothing was probed. Settings kept."));
+    printWrapped(*this, TX("Nothing was probed. Settings kept."));
   } else {
     setTextInk(*this);
     print(F("Lowercase Mod: "));
     if (_lowerCase.verdict == Detection::LowerCase::INCONCLUSIVE) {
-      printLineIn(*this, Ink::WARN, F("inconclusive"));
+      printLineIn(*this, Ink::WARN, TX("inconclusive"));
       setInk(*this, Ink::VALUE);
       print(F("  keeping: "));
       println(Globals.getHasLowerCaseMod() ? F("Yes") : F("No"));
@@ -389,7 +389,7 @@ void HardwareDetectionConsole::_displayResults(bool complete) {
     setTextInk(*this);
     print(F("DRAM Detected: "));
     if (_dram.sizeKB == 0) {
-      printLineIn(*this, Ink::FAIL, F("none"));
+      printLineIn(*this, Ink::FAIL, TX("none"));
     } else {
       setInk(*this, Ink::VALUE);
       print(_dram.sizeKB);

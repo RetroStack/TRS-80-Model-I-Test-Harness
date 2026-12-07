@@ -57,8 +57,8 @@ void EiRamTestSuiteConsole::_executeOnce() {
   _bankCount = (uint8_t)(both ? EiChecks::BANKS : 1);
   if (!answers[0] && !answers[1]) {
     printWrappedIn(*this, Ink::WARN,
-                   F("No memory answers. RIGHT tests both banks all the same: without "
-                     "memory every pass fails."));
+                   TX("No memory answers. RIGHT tests both banks all the same: without "
+                      "memory every pass fails."));
     setTextInk(*this);
   }
 

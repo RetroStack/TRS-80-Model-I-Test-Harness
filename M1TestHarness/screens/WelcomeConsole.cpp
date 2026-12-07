@@ -40,7 +40,7 @@ void WelcomeConsole::_executeOnce() {
     print(harness);
     println(reinterpret_cast<const __FlashStringHelper*>(GlobalsClass::VERSION));
     printWrappedIn(*this, Ink::WARN, overwrites);
-    printWrappedIn(*this, Ink::PROMPT, F("Target, then bus check, in 5 s. MENU: main menu."));
+    printWrappedIn(*this, Ink::PROMPT, TX("Target, then bus check, in 5 s. MENU: main menu."));
     _autoForward.arm(millis(), BOOT_AUTO_FORWARD_MS);
     return;
   }
@@ -54,7 +54,7 @@ void WelcomeConsole::_executeOnce() {
   print(harness);
   println(reinterpret_cast<const __FlashStringHelper*>(GlobalsClass::VERSION));
   println();
-  printWrapped(*this, F("Tests the Model I through its edge connector, one feature at a time."));
+  printWrapped(*this, TX("Tests the Model I through its edge connector, one feature at a time."));
   println();
 
   printWrappedIn(*this, Ink::WARN, overwrites);
@@ -64,12 +64,12 @@ void WelcomeConsole::_executeOnce() {
   // What happens next, and that it needs the operator: the RESET step of
   // the bus check is easy to miss when it comes as a surprise.
   printWrappedIn(*this, Ink::TEXT,
-                 F("Next: Target says what is on the cable, then the bus check asks you to "
-                   "press RESET on the Model I."));
+                 TX("Next: Target says what is on the cable, then the bus check asks you to "
+                    "press RESET on the Model I."));
   println();
 
-  printWrappedIn(*this, Ink::PROMPT, F("They start in 5 seconds, or on a button."));
-  printWrapped(*this, F("MENU: main menu, without them."));
+  printWrappedIn(*this, Ink::PROMPT, TX("They start in 5 seconds, or on a button."));
+  printWrapped(*this, TX("MENU: main menu, without them."));
   println();
 
   setTextInk(*this);

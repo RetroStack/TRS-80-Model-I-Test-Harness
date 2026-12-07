@@ -243,7 +243,7 @@ void AboutConsole::_executeOnce() {
 
   // In place of an empty line and the one-line prompt: the page is as long
   // as it was.
-  printWrapped(*this, F("RIGHT: report to the serial port. Any other button: main menu."));
+  printWrapped(*this, TX("RIGHT: report to the serial port. Any other button: main menu."));
 }
 
 Screen* AboutConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {

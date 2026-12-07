@@ -37,8 +37,8 @@ void ROMDumpConsole::_executeOnce() {
   cls();
   setProgressValue(0);
   printWrappedIn(*this, Ink::TEXT,
-                 F("Sends the four ROM areas to the serial port as text, at 115200 baud: "
-                   "13 KB, about five seconds."));
+                 TX("Sends the four ROM areas to the serial port as text, at 115200 baud: "
+                    "13 KB, about five seconds."));
   println();
 
   BusScope bus;
@@ -75,7 +75,7 @@ void ROMDumpConsole::_executeOnce() {
 
     if (dump.stopped) {
       stopped = true;
-      printLineIn(*this, Ink::WARN, F(" stopped"));
+      printLineIn(*this, Ink::WARN, TX(" stopped"));
       Globals.logger.warnF(F("ROM: DUMP ABORTED rom=%c bytes=%lu"), letter,
                            (unsigned long)dump.bytes);
     } else {
@@ -99,8 +99,8 @@ void ROMDumpConsole::_executeOnce() {
   print(sent);
   println(F(" bytes."));
   if (!stopped) {
-    printWrapped(*this, F("The value after each range is the sum of its bytes, as ROM Detection "
-                          "shows it."));
+    printWrapped(*this, TX("The value after each range is the sum of its bytes, as ROM Detection "
+                           "shows it."));
   }
   println();
   printWrapped(*this, Text::pressMenuForBack());

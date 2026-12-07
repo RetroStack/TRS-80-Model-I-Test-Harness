@@ -98,7 +98,7 @@ void MemoryViewerConsole::_dump() {
   print(' ');
   printRange(*this, start, (uint16_t)(end - 1));
   println();
-  printWrapped(*this, F("Sending to the serial port, 115200 baud. Hold MENU to stop."));
+  printWrapped(*this, TX("Sending to the serial port, 115200 baud. Hold MENU to stop."));
   _setFooter(true);
   _drawFooter();
   M1Shield.display();

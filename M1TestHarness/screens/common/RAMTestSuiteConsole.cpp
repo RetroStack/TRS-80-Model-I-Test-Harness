@@ -206,9 +206,9 @@ void RAMTestSuiteConsole::_printStartPrompt() {
 
   setInk(*this, Ink::PROMPT);
   printWrapped(*this,
-               F("Press RIGHT to start, MENU to go back. While it runs: hold MENU to stop."));
+               TX("Press RIGHT to start, MENU to go back. While it runs: hold MENU to stop."));
   if (_runsWholeSuite()) {
-    printWrapped(*this, F("SELECT: run it again and again until MENU is held (soak)."));
+    printWrapped(*this, TX("SELECT: run it again and again until MENU is held (soak)."));
   }
   setTextInk(*this);
   _phase = Phase::GATE;  // asked for: RIGHT starts it from here on
@@ -256,9 +256,9 @@ void RAMTestSuiteConsole::printIcNameNote() {
   }
   const BoardRevision revision = Globals.getBoardRevision();
   if (familyOf(revision) == BoardFamily::JAPANESE) {
-    printWrapped(*this, F("IC names: Japanese board, from the TEC 20 and 50 schematics."));
+    printWrapped(*this, TX("IC names: Japanese board, from the TEC 20 and 50 schematics."));
   } else if (revision == BoardRevision::UNKNOWN) {
-    printWrapped(*this, F("IC names: US board. Japanese board? Set Board Rev in the main menu."));
+    printWrapped(*this, TX("IC names: US board. Japanese board? Set Board Rev in the main menu."));
   }
 }
 
@@ -433,7 +433,7 @@ void RAMTestSuiteConsole::runSpecializedTest(uint16_t start, uint32_t requestedL
     } else if (check == MemoryMap::RangeCheck::TOUCHES_KEYBOARD) {
       reason = F("Range touches 3800-3BFF");
     }
-    printLineIn(*this, Ink::FAIL, F("ERROR: test range refused"));
+    printLineIn(*this, Ink::FAIL, TX("ERROR: test range refused"));
     println(reason);
     Globals.logger.errF(F("%S: RESULT SKIPPED start=%04X length=%lu: %S"), _tag, start,
                         (unsigned long)requestedLength, reason);
@@ -700,7 +700,7 @@ void RAMTestSuiteConsole::_printBanks(bool& everyBitWrong) {
       print(F("): "));
       if ((_testedBits & (1 << b)) == 0) {
         // Not memory in this range, so not compared and not counted.
-        printLineIn(*this, Ink::WARN, F("n/a (not tested)"));
+        printLineIn(*this, Ink::WARN, TX("n/a (not tested)"));
         continue;
       }
       const uint32_t errors = _bankTotals.bitErrors[bank][b];
@@ -758,7 +758,7 @@ void RAMTestSuiteConsole::_printSummary(bool clear) {
     }
     if (run.outcome == TestOutcome::FAIL && run.failed == 0) {
       // The algorithm found nothing; the bits counted above keep no two values.
-      printWrapped(*this, F("Those bits keep no two values: no chip answers there."));
+      printWrapped(*this, TX("Those bits keep no two values: no chip answers there."));
       printIcNameNote();
     } else if (run.outcome == TestOutcome::FAIL) {
       // Where the first wrong read was: a count alone cannot tell one stuck
@@ -794,11 +794,11 @@ void RAMTestSuiteConsole::_printSummary(bool clear) {
       }
       if (everyBitWrong) {
         // Eight chips do not fail together. What they share does.
-        printWrapped(*this, F("Every bit has errors."));
+        printWrapped(*this, TX("Every bit has errors."));
         printWrapped(*this, Text::isModelIOn());
-        printWrapped(*this, F("Then the address lines, RAS*, CAS* and MUX."));
+        printWrapped(*this, TX("Then the address lines, RAS*, CAS* and MUX."));
       } else {
-        printWrapped(*this, F("Check the ICs with a count above."));
+        printWrapped(*this, TX("Check the ICs with a count above."));
       }
       printIcNameNote();
     }
@@ -809,5 +809,5 @@ void RAMTestSuiteConsole::_printSummary(bool clear) {
   printWrappedIn(*this, Ink::WARN, powerCycleNotice());
   setTextInk(*this);
   // The smallest panels have no footer to say so.
-  printWrapped(*this, F("RIGHT: this summary again. MENU: back."));
+  printWrapped(*this, TX("RIGHT: this summary again. MENU: back."));
 }

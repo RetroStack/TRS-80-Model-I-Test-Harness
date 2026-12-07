@@ -38,11 +38,12 @@ void VRAMTestSuiteConsole::_executeOnce() {
   // modification (LC) adds one. Without it the bit is not memory and is left
   // out of the test. A Japanese board stores it.
   if ((_testedBits() & MemoryMap::VIDEO_LOWER_CASE_BIT) == 0) {
-    printWrapped(*this, F("Bit 6 not tested: no lower-case mod. If fitted: Video > Lowercase Mod"));
+    printWrapped(*this,
+                 TX("Bit 6 not tested: no lower-case mod. If fitted: Video > Lowercase Mod"));
   }
   println();
 
-  printWrappedIn(*this, Ink::WARN, F("The Model I's screen flickers while the test runs."));
+  printWrappedIn(*this, Ink::WARN, TX("The Model I's screen flickers while the test runs."));
   println();
 
   _printStartPrompt();

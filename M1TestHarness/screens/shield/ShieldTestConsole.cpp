@@ -95,7 +95,7 @@ void ShieldTestConsole::_show() {
   // A panel with six lines has room for the readings only.
   setTextInk(*this);
   if (!isSmallDisplay()) {
-    printWrapped(*this, F("Press every button. Each is shown while it is down."));
+    printWrapped(*this, TX("Press every button. Each is shown while it is down."));
     println();
   }
 
@@ -111,7 +111,7 @@ void ShieldTestConsole::_show() {
   println(ShieldButtons::COUNT);
 
   if (ShieldButtons::allSeen(_buttons)) {
-    printLineIn(*this, Ink::PASS, F("All six buttons seen."));
+    printLineIn(*this, Ink::PASS, TX("All six buttons seen."));
   } else {
     setInk(*this, Ink::WARN);
     print(F("Not yet: "));
@@ -128,10 +128,10 @@ void ShieldTestConsole::_show() {
   }
   if (!isSmallDisplay()) {
     println();
-    printWrapped(*this, F("LED: red, green, blue, yellow, magenta, cyan, white - a second each."));
+    printWrapped(*this, TX("LED: red, green, blue, yellow, magenta, cyan, white - a second each."));
   }
 
-  printLineIn(*this, Ink::PROMPT, F("MENU twice: back."));
+  printLineIn(*this, Ink::PROMPT, TX("MENU twice: back."));
   setTextInk(*this);
 }
 

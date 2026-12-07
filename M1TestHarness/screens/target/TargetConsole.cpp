@@ -71,7 +71,7 @@ void TargetConsole::_executeOnce() {
 
 void TargetConsole::_ask() {
   cls();
-  printLineIn(*this, Ink::STEP, F("What is on the cable?"));
+  printLineIn(*this, Ink::STEP, TX("What is on the cable?"));
   StatusLed::working();
   Globals.logger.infoF(F("Target: START from=%S"), _launchedFromMenu ? F("menu") : F("boot"));
 
@@ -110,17 +110,17 @@ void TargetConsole::_ask() {
     // Nothing is asked: asking is taking the bus. A Model I whose RAS*
     // does not reach the cable looks the same.
     printWrappedIn(*this, Ink::FAIL,
-                   F("RD* moves and RAS* never does: the outward connector of an Expansion "
-                     "Interface, whose buffers drive these lines and the harness must not; "
-                     "or a Model I whose RAS* does not reach the cable (pin 1 of its edge "
-                     "connector). Move the cable to the Model I or to the interface's own "
-                     "bus connector, or clean the edge connector."));
+                   TX("RD* moves and RAS* never does: the outward connector of an Expansion "
+                      "Interface, whose buffers drive these lines and the harness must not; "
+                      "or a Model I whose RAS* does not reach the cable (pin 1 of its edge "
+                      "connector). Move the cable to the Model I or to the interface's own "
+                      "bus connector, or clean the edge connector."));
   } else if (Globals.getTarget() == Target::Kind::PASS_THROUGH && !signs.rasMoves) {
     // Set to the outward connector, and nothing says that the cable has
     // moved: nothing is asked, as nothing takes the bus there.
     printWrappedIn(*this, Ink::WARN,
-                   F("Not asked: Target is EI outward and RAS* is still. If the cable has "
-                     "moved, choose with UP and DOWN."));
+                   TX("Not asked: Target is EI outward and RAS* is still. If the cable has "
+                      "moved, choose with UP and DOWN."));
     Globals.logger.infoF(F("Target: not asked, the target is EI outward and RAS* is still"));
   } else {
     BusScope bus;
@@ -145,7 +145,7 @@ void TargetConsole::_ask() {
       }
     } else {
       printBusRefused(*this);
-      printWrappedIn(*this, Ink::PROMPT, F("Nothing asked: say what is there."));
+      printWrappedIn(*this, Ink::PROMPT, TX("Nothing asked: say what is there."));
     }
   }
 
@@ -182,14 +182,14 @@ void TargetConsole::_ask() {
 void TargetConsole::_printPrompt() {
   setTextInk(*this);
   if (!_launchedFromMenu) {
-    printWrapped(*this, F("UP, DOWN: something else. Any other button: this is it."));
+    printWrapped(*this, TX("UP, DOWN: something else. Any other button: this is it."));
     return;
   }
-  printWrapped(*this, F("UP, DOWN: something else. MENU: leave it as it is. Any other button: "
-                        "this is it."));
+  printWrapped(*this, TX("UP, DOWN: something else. MENU: leave it as it is. Any other button: "
+                         "this is it."));
   if (Ledger::hasAnything()) {
     printWrappedIn(*this, Ink::WARN,
-                   F("Another target than the one set forgets the parts ledger."));
+                   TX("Another target than the one set forgets the parts ledger."));
   }
 }
 

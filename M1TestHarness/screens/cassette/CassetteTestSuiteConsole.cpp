@@ -122,21 +122,21 @@ void CassetteTestSuiteConsole::_showFooter(const __FlashStringHelper* hint) {
 
 void CassetteTestSuiteConsole::_showConnectionInstructions() {
   printWrappedIn(*this, Ink::TEXT,
-                 F("Tests the Model I's cassette port through its cable: the motor relay, "
-                   "the three levels of the output, and the input."));
+                 TX("Tests the Model I's cassette port through its cable: the motor relay, "
+                    "the three levels of the output, and the input."));
   println();
   println(F("Needs:"));
-  printWrapped(*this, F("- The cassette cable from the Model I to the shield"));
-  printWrapped(*this, F("- No recorder on that cable"));
+  printWrapped(*this, TX("- The cassette cable from the Model I to the shield"));
+  printWrapped(*this, TX("- No recorder on that cable"));
   println();
 
   printWrappedIn(*this, Ink::WARN,
-                 F("Takes the Model I's bus for about five seconds. The motor relay "
-                   "clicks."));
+                 TX("Takes the Model I's bus for about five seconds. The motor relay "
+                    "clicks."));
   printWrapped(*this, powerCycleNotice());
   println();
 
-  printWrappedIn(*this, Ink::PROMPT, F("Press any button to start, MENU to go back."));
+  printWrappedIn(*this, Ink::PROMPT, TX("Press any button to start, MENU to go back."));
   setTextInk(*this);
 }
 
@@ -244,15 +244,15 @@ void CassetteTestSuiteConsole::_runAllTests() {
   println(noAnswer);
 
   if (outcome == TestOutcome::INCONCLUSIVE) {
-    printWrapped(*this, F("Nothing came back through the cable. Is the cassette cable plugged "
-                          "into the Model I and the shield, and the Model I on?"));
+    printWrapped(*this, TX("Nothing came back through the cable. Is the cassette cable plugged "
+                           "into the Model I and the shield, and the Model I on?"));
   } else if (outcome == TestOutcome::FAIL) {
-    printWrapped(*this, F("See the steps above. Where a step has no answer, check that line "
-                          "of the cable first."));
+    printWrapped(*this, TX("See the steps above. Where a step has no answer, check that line "
+                           "of the cable first."));
   }
   printWrappedIn(*this, Ink::WARN,
-                 F("Experimental: the limits come from the circuit and are not yet "
-                   "confirmed on machines."));
+                 TX("Experimental: the limits come from the circuit and are not yet "
+                    "confirmed on machines."));
   printWrapped(*this, powerCycleNotice());
   println();
   printWrappedIn(*this, Ink::TEXT, Text::pressMenuForBack());

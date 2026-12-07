@@ -104,21 +104,21 @@ void ROMDetectionConsole::_executeOnce() {
   } else if (Detection::romChecksumsOfOneValue(checksums[0], checksums[1], checksums[2],
                                                checksums[3])) {
     outcome = TestOutcome::FAIL;
-    printLineIn(*this, Ink::FAIL, F("no ROM answers"));
-    printWrappedIn(*this, Ink::TEXT, F("Every address reads the same value."));
+    printLineIn(*this, Ink::FAIL, TX("no ROM answers"));
+    printWrappedIn(*this, Ink::TEXT, TX("Every address reads the same value."));
     printWrapped(*this, Text::isModelIOn());
-    printWrapped(*this, F("Then run this again."));
+    printWrapped(*this, TX("Then run this again."));
   } else {
     outcome = TestOutcome::INCONCLUSIVE;
-    printLineIn(*this, Ink::WARN, F("not recognised"));
+    printLineIn(*this, Ink::WARN, TX("not recognised"));
     setTextInk(*this);
     if (!busTrusted) {
       // It is known that this takeover went wrong, or the one before it.
       printWrapped(*this, busUnreliableText());
     } else {
-      printWrapped(*this, F("Run this again: a takeover of the bus can go wrong. If the checksums "
-                            "repeat, the ROMs are a version that is not in the table, or a ROM "
-                            "chip or an address line is at fault."));
+      printWrapped(*this, TX("Run this again: a takeover of the bus can go wrong. If the checksums "
+                             "repeat, the ROMs are a version that is not in the table, or a ROM "
+                             "chip or an address line is at fault."));
     }
   }
   StatusLed::show(outcome);
@@ -139,7 +139,7 @@ void ROMDetectionConsole::_executeOnce() {
   }
 
   println();
-  printWrappedIn(*this, Ink::TEXT, F("SELECT: does the ROM ignore writes? (3 bytes, put back)"));
+  printWrappedIn(*this, Ink::TEXT, TX("SELECT: does the ROM ignore writes? (3 bytes, put back)"));
   printWrapped(*this, Text::pressMenuForBack());
 
   // The checksums are what a report of an unrecognised set needs.
