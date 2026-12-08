@@ -1,4 +1,19 @@
-#include "./EiRamTestSuiteConsole.h"
+// The RAM test suite on the Expansion Interface's own memory, 8000-FFFF
+// (RAMTestSuiteConsole, TestArea::EI_RAM), with a Model I on the cable or
+// without one. Exp Interface > EI RAM.
+//
+// DRAM > DRAM Tests starts at 4000, where the main board's memory is. With
+// an interface alone nothing is there, and every pass would fail before the
+// interface's chips are reached. This one starts where they are.
+//
+// Which of the two banks it tests is asked, not set: the introduction takes
+// the bus for a moment and looks where memory answers (EiChecks.h; two
+// cells of each bank are written and put back). A bank that answers is
+// tested. Where neither does, both are - whoever presses RIGHT then says
+// there is memory, and the run shows what it finds.
+//
+// The chips are named as DRAM > DRAM Tests names them, and what the run
+// finds goes to the parts ledger bit by bit.
 
 #include <Arduino.h>
 #include <Model1.h>
@@ -7,23 +22,11 @@
 #include "../../BusScope.h"
 #include "../../ConsoleStyle.h"
 #include "../../EiChecks.h"
-#include "../../ScreenFactory.h"
 #include "../../Texts.h"
 #include "../../globals.h"
-#include "../dram/DRAMTestSuiteConsole.h"
-#include "./ExpansionMenu.h"
+#include "../common/RAMTestSuiteConsole.h"
 
-// What EiChecks::memoryAnswers runs on.
-struct EiRamTestSuiteConsole::Io : Model1Io {};
-
-EiRamTestSuiteConsole::EiRamTestSuiteConsole(RamTests::PassSet passes)
-    : RAMTestSuiteConsole(
-          passes == RamTests::ALL_PASSES ? ScreenName::eiRam() : ScreenName::eiSingle(),
-          F("EI RAM"), TestArea::EI_RAM, Probes::DRAM_BIT, F("EI RAM test"), passes),
-      _firstBank(0),
-      _bankCount(EiChecks::BANKS) {}
-
-void EiRamTestSuiteConsole::_executeOnce() {
+void RAMTestSuiteConsole::_introEi() {
   _beginIntro();
 
   bool answers[EiChecks::BANKS] = {false, false};
@@ -34,7 +37,7 @@ void EiRamTestSuiteConsole::_executeOnce() {
       _cannotStart();
       return;
     }
-    Io io;
+    Model1Io io;  // what EiChecks::memoryAnswers runs on
     for (uint8_t bank = 0; bank < EiChecks::BANKS; bank++) {
       answers[bank] = EiChecks::memoryAnswers(io, EiChecks::bankStart(bank));
     }
@@ -53,8 +56,8 @@ void EiRamTestSuiteConsole::_executeOnce() {
 
   // The banks that answer; where neither does, both.
   const bool both = answers[0] == answers[1];
-  _firstBank = (uint8_t)(both || answers[0] ? 0 : 1);
-  _bankCount = (uint8_t)(both ? EiChecks::BANKS : 1);
+  _eiFirstBank = (uint8_t)(both || answers[0] ? 0 : 1);
+  _eiBankCount = (uint8_t)(both ? EiChecks::BANKS : 1);
   if (!answers[0] && !answers[1]) {
     printWrappedIn(*this, Ink::WARN,
                    TX("No memory answers. RIGHT tests both banks all the same: without "
@@ -63,22 +66,19 @@ void EiRamTestSuiteConsole::_executeOnce() {
   }
 
   // What is about to be tested.
-  const uint16_t start = EiChecks::bankStart(_firstBank);
+  const uint16_t start = EiChecks::bankStart(_eiFirstBank);
   printText(*this, TX("EI RAM "));
-  printRange(*this, start, (uint16_t)(start + (uint16_t)(_bankCount * RamTests::BANK_BYTES - 1)));
+  printRange(*this, start, (uint16_t)(start + (uint16_t)(_eiBankCount * RamTests::BANK_BYTES - 1)));
   print(F(", "));
   _printPasses();
-  printIcReferences(DRAMTestSuiteConsole::banks() + EiChecks::FIRST_BANK + _firstBank, _bankCount);
+  printIcReferences(dramBanks() + EiChecks::FIRST_BANK + _eiFirstBank, _eiBankCount);
   println();
 
   _printStartPrompt();
 }
 
-void EiRamTestSuiteConsole::_runSuite() {
-  runSpecializedTest(EiChecks::bankStart(_firstBank), (uint32_t)_bankCount * RamTests::BANK_BYTES,
-                     DRAMTestSuiteConsole::banks() + EiChecks::FIRST_BANK + _firstBank, _bankCount);
-}
-
-Screen* EiRamTestSuiteConsole::_makeParentScreen() {
-  return makeScreen<ExpansionMenu>();
+void RAMTestSuiteConsole::_runEi() {
+  runSpecializedTest(EiChecks::bankStart(_eiFirstBank),
+                     (uint32_t)_eiBankCount * RamTests::BANK_BYTES,
+                     dramBanks() + EiChecks::FIRST_BANK + _eiFirstBank, _eiBankCount);
 }

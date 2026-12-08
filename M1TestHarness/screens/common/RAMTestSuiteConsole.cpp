@@ -10,6 +10,7 @@
 #include "../../ConsoleFit.h"
 #include "../../ConsoleStyle.h"
 #include "../../CountOf.h"
+#include "../../EiChecks.h"
 #include "../../FlashList.h"
 #include "../../ProbeEvidence.h"
 #include "../../RamTests.h"
@@ -20,6 +21,9 @@
 #include "../../globals.h"
 #include "../../memory_map.h"
 #include "../diagnosis/DiagnosisConsole.h"
+#include "../dram/DRAMMenu.h"
+#include "../expansion/ExpansionMenu.h"
+#include "../video/VideoMenu.h"
 #include "./RamSingleTestMenu.h"
 
 // What the algorithms in RamTests.h run on here: the Model I through the
@@ -58,16 +62,34 @@ struct RAMTestSuiteConsole::Io : Model1Io {
   RamTests::BankTotals& _totals;
 };
 
-RAMTestSuiteConsole::RAMTestSuiteConsole(const __FlashStringHelper* title,
-                                         const __FlashStringHelper* tag, TestArea area,
-                                         Probes::Group probes, const __FlashStringHelper* evidence,
-                                         RamTests::PassSet passes)
+// What each memory is called, and where what it finds goes: the title, what
+// its lines in the serial log begin with, the probe group a wrong bit is
+// evidence in, and the name the ledger's line gives the run. Told apart with
+// `if`: a switch that only picks values can become a table in RAM.
+RAMTestSuiteConsole::RAMTestSuiteConsole(TestArea memory, RamTests::PassSet passes)
     : ConsoleScreen() {
-  _tag = tag;
-  _area = area;
-  _probes = probes;
-  _evidence = evidence;
+  const bool whole = passes == RamTests::ALL_PASSES;
+  const __FlashStringHelper* title;
+  if (memory == TestArea::VRAM) {
+    title = whole ? ScreenName::vramTests() : ScreenName::vramSingle();
+    _tag = F("VRAM");
+    _probes = Probes::VIDEO_BIT;
+    _evidence = F("VRAM test");
+  } else if (memory == TestArea::EI_RAM) {
+    title = whole ? ScreenName::eiRam() : ScreenName::eiSingle();
+    _tag = F("EI RAM");
+    _probes = Probes::DRAM_BIT;
+    _evidence = F("EI RAM test");
+  } else {
+    title = whole ? ScreenName::dramTests() : ScreenName::dramSingle();
+    _tag = F("DRAM");
+    _probes = Probes::DRAM_BIT;
+    _evidence = F("DRAM test");
+  }
+  _area = memory;
   _passes = passes;
+  _eiFirstBank = 0;
+  _eiBankCount = EiChecks::BANKS;
   _phase = Phase::INTRO;
   _stopRequested = false;
   _soak = false;
@@ -82,6 +104,36 @@ RAMTestSuiteConsole::RAMTestSuiteConsole(const __FlashStringHelper* title,
   setButtonItemsF(buttons, countOf(buttons));
 }
 
+void RAMTestSuiteConsole::_executeOnce() {
+  if (_area == TestArea::VRAM) {
+    _introVram();
+  } else if (_area == TestArea::EI_RAM) {
+    _introEi();
+  } else {
+    _introDram();
+  }
+}
+
+void RAMTestSuiteConsole::_runSuite() {
+  if (_area == TestArea::VRAM) {
+    _runVram();
+  } else if (_area == TestArea::EI_RAM) {
+    _runEi();
+  } else {
+    _runDram();
+  }
+}
+
+Screen* RAMTestSuiteConsole::_makeParentScreen() {
+  if (_area == TestArea::VRAM) {
+    return makeScreen<VideoMenu>();
+  }
+  if (_area == TestArea::EI_RAM) {
+    return makeScreen<ExpansionMenu>();
+  }
+  return makeScreen<DRAMMenu>();
+}
+
 // The footer for what the buttons do from now on. Setting the items does not
 // draw them.
 void RAMTestSuiteConsole::_showFooter(const __FlashStringHelper* hint) {
@@ -89,7 +141,7 @@ void RAMTestSuiteConsole::_showFooter(const __FlashStringHelper* hint) {
 }
 
 // The suite does not start by itself: it overwrites memory, and the operator
-// says when. _executeOnce() of the subclass has shown what is about to be
+// says when. The memory's _executeOnce() has shown what is about to be
 // tested; RIGHT asks for the run, and it starts here, in loop() - a run
 // blocks for minutes and must not be started from inside a button handler.
 void RAMTestSuiteConsole::loop() {

@@ -48,11 +48,11 @@
 
 // DRAM
 #include "./screens/dram/DRAMMenu.cpp"
-#include "./screens/dram/DRAMTestSuiteConsole.cpp"
+#include "./screens/dram/DRAMSuite.cpp"
 
 // Exp Interface
 #include "./screens/expansion/EiCheckConsole.cpp"
-#include "./screens/expansion/EiRamTestSuiteConsole.cpp"
+#include "./screens/expansion/EiRamSuite.cpp"
 #include "./screens/expansion/ExpansionMenu.cpp"
 
 // Keyboard
@@ -71,7 +71,7 @@
 
 // Video
 #include "./screens/video/ScreenMirror.cpp"
-#include "./screens/video/VRAMTestSuiteConsole.cpp"
+#include "./screens/video/VRAMSuite.cpp"
 #include "./screens/video/VideoMenu.cpp"
 #include "./screens/video/VideoTestScreensMenu.cpp"
 

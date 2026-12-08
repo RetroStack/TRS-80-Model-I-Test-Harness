@@ -6,7 +6,7 @@
 // bit. In flash; FlashData.h stands in for it on the host, where
 // test_boardsim_faults and test_boardsim_ei take each chip named here out of
 // the board models and check that its bit is the one that goes wrong.
-// DRAMTestSuiteConsole.cpp and VRAMTestSuiteConsole.cpp hand the tables out.
+// The RAM suite (screens/dram/DRAMSuite.cpp, screens/video/VRAMSuite.cpp) hands the tables out.
 // No Arduino dependency.
 
 #include <stdint.h>

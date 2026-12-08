@@ -10,8 +10,8 @@
 #include "../../memory_map.h"
 #include "../MainMenu.h"
 #include "../common/MemoryViewerConsole.h"
+#include "../common/RAMTestSuiteConsole.h"
 #include "../common/RamSingleTestMenu.h"
-#include "./DRAMTestSuiteConsole.h"
 
 // Static buffer for dynamic string formatting
 
@@ -52,7 +52,7 @@ Screen* DRAMMenu::_getSelectedMenuItemScreen(int index) {
       if (!_heldLineGate.allows(*this, index, true)) {
         return nullptr;  // a line found held: asked first
       }
-      return makeScreen<DRAMTestSuiteConsole>();
+      return makeScreen<RAMTestSuiteConsole>(TestArea::DRAM);
 
     case ITEM_SINGLE_TEST:  // one algorithm of the suite
       return makeScreen<RamSingleTestMenu>(TestArea::DRAM);

@@ -16,12 +16,10 @@
 #include "../BusCheckConsole.h"
 #include "../HardwareDetectionConsole.h"
 #include "../MainMenu.h"
-#include "../dram/DRAMTestSuiteConsole.h"
+#include "../common/RAMTestSuiteConsole.h"
 #include "../expansion/EiCheckConsole.h"
-#include "../expansion/EiRamTestSuiteConsole.h"
 #include "../keyboard/KeyboardTester.h"
 #include "../rom/ROMDetectionConsole.h"
-#include "../video/VRAMTestSuiteConsole.h"
 #include "./BoardMapView.h"
 
 // Prints the ledger as it is read. The log has had it before, from a reader
@@ -727,11 +725,11 @@ Screen* DiagnosisConsole::_openNext() {
     case TestArea::EI_WRITES:  // asks first: nothing is written before RIGHT twice
       return makeScreen<EiCheckConsole>(EiCheckConsole::Mode::ASK, false);
     case TestArea::DRAM:
-      return makeScreen<DRAMTestSuiteConsole>();
+      return makeScreen<RAMTestSuiteConsole>(TestArea::DRAM);
     case TestArea::VRAM:
-      return makeScreen<VRAMTestSuiteConsole>();
+      return makeScreen<RAMTestSuiteConsole>(TestArea::VRAM);
     default:
-      return makeScreen<EiRamTestSuiteConsole>();
+      return makeScreen<RAMTestSuiteConsole>(TestArea::EI_RAM);
   }
 }
 

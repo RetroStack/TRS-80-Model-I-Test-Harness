@@ -8,9 +8,9 @@
 #include "../../globals.h"
 #include "../MainMenu.h"
 #include "../common/MemoryViewerConsole.h"
+#include "../common/RAMTestSuiteConsole.h"
 #include "../common/RamSingleTestMenu.h"
 #include "./EiCheckConsole.h"
-#include "./EiRamTestSuiteConsole.h"
 
 ExpansionMenu::ExpansionMenu() : MenuScreen() {
   setMenuFooter(*this);
@@ -38,7 +38,7 @@ Screen* ExpansionMenu::_getSelectedMenuItemScreen(int index) {
       if (!_heldLineGate.allows(*this, index, true)) {
         return nullptr;  // a line found held: asked first
       }
-      return makeScreen<EiRamTestSuiteConsole>();
+      return makeScreen<RAMTestSuiteConsole>(TestArea::EI_RAM);
 
     case ITEM_SINGLE_TEST:  // one algorithm of the suite
       return makeScreen<RamSingleTestMenu>(TestArea::EI_RAM);

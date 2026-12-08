@@ -7,10 +7,7 @@
 #include "../../Texts.h"
 #include "../../globals.h"
 #include "../dram/DRAMMenu.h"
-#include "../dram/DRAMTestSuiteConsole.h"
-#include "../expansion/EiRamTestSuiteConsole.h"
 #include "../expansion/ExpansionMenu.h"
-#include "../video/VRAMTestSuiteConsole.h"
 #include "../video/VideoMenu.h"
 #include "./RAMTestSuiteConsole.h"
 
@@ -58,13 +55,7 @@ Screen* RamSingleTestMenu::_getSelectedMenuItemScreen(int index) {
   Globals.setMenuItem(MenuId::RAM_SINGLE, (uint8_t)index);  // to come back to this row
 
   const RamTests::PassSet passes = RamTests::passesOf((RamTests::Algorithm)index);
-  if (_area == TestArea::VRAM) {
-    return makeScreen<VRAMTestSuiteConsole>(passes);
-  }
-  if (_area == TestArea::EI_RAM) {
-    return makeScreen<EiRamTestSuiteConsole>(passes);
-  }
-  return makeScreen<DRAMTestSuiteConsole>(passes);
+  return makeScreen<RAMTestSuiteConsole>(_area, passes);
 }
 
 void RamSingleTestMenu::loop() {

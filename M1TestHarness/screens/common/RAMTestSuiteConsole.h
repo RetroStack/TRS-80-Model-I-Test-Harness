@@ -11,15 +11,19 @@
 
 // The RAM test suite: 19 passes of 12 algorithms (RamTests.h) over a range of
 // the Model I's memory, with every wrong bit counted against the IC that
-// holds it. It is the base of the two suites that say which range and which
-// ICs: DRAM and video RAM. They also say where MENU leads.
+// holds it. One screen for the three memories it runs on, told apart by the
+// area their result is kept under: DRAM (screens/dram/DRAMSuite.cpp), video
+// RAM (screens/video/VRAMSuite.cpp) and the Expansion Interface's own RAM
+// (screens/expansion/EiRamSuite.cpp). Each of those says which range and
+// which ICs, and where MENU leads. One class and not one for each: on the
+// AVR every class's table of virtual functions takes RAM, 66 bytes each.
 //
 // What it does to the Model I. It overwrites the whole range, many times, and
 // holds the bus for the whole run - minutes for 48 KB - with DRAM refresh
 // running. Nothing is written before the operator has pressed RIGHT.
 //
-// How it runs. The subclass prints the introduction (_executeOnce()) and ends
-// it with _printStartPrompt(). RIGHT asks for the run, and loop() starts it:
+// How it runs. The memory's introduction (_executeOnce()) ends with
+// _printStartPrompt(). RIGHT asks for the run, and loop() starts it:
 // a run blocks. While it runs the console shows one line per pass, the
 // progress bar follows the passes, the LED is blue, and MENU is looked at
 // between the phases of a pass - holding it stops the run, which then has no
@@ -39,9 +43,22 @@ class RAMTestSuiteConsole : public ConsoleScreen {
  public:
   PAGE_WAIT_CUE
 
+  // The suite on `memory`: TestArea::DRAM, from 4000 as much as the DRAM
+  // menu has set; TestArea::VRAM, the 1 KB of video RAM; TestArea::EI_RAM,
+  // the Expansion Interface's own banks from 8000. `passes` is what runs: the
+  // whole suite, or the passes of one algorithm (RamTests::passesOf). A run
+  // of one algorithm proves less than the suite, leaves the result that is
+  // kept for the menus alone, and MENU leads back to the list of algorithms.
+  explicit RAMTestSuiteConsole(TestArea memory, RamTests::PassSet passes = RamTests::ALL_PASSES);
+
   void close() override;
   void loop() override;
   Screen* actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) override;
+
+  // The chips of each 16 KB bank from 0x4000, for the board that is set: the
+  // main board's first, then the Expansion Interface's two, named whatever
+  // the target (screens/dram/DRAMSuite.cpp).
+  static RamBanks dramBanks();
 
   // Runs the suite on a range.
   // `length` is 32 bits wide so that a caller can compute it without wrapping;
@@ -71,18 +88,7 @@ class RAMTestSuiteConsole : public ConsoleScreen {
   static const __FlashStringHelper* algorithmName(RamTests::Algorithm algorithm, bool compact);
 
  protected:
-  // Sets the title and the one button the suites have. `tag` is what the
-  // suite's lines in the serial log begin with: "DRAM", "VRAM".
-  // `area` is where the result of a run of the whole suite is kept for the
-  // menus (Globals.setLastOutcome).
-  // `passes` is what runs: the whole suite, or the passes of one algorithm
-  // (RamTests::passesOf). A run of one algorithm proves less than the suite
-  // and leaves the result that is kept for the menus alone.
-  // `probes` and `evidence`: the probe group a wrong bit is evidence in,
-  // and the name the ledger's line gives the run ("DRAM test").
-  RAMTestSuiteConsole(const __FlashStringHelper* title, const __FlashStringHelper* tag,
-                      TestArea area, Probes::Group probes, const __FlashStringHelper* evidence,
-                      RamTests::PassSet passes);
+  void _executeOnce() override;  // the memory's introduction; RIGHT starts the run
 
   // Whether this screen runs the whole suite.
   bool _runsWholeSuite() const;
@@ -97,21 +103,29 @@ class RAMTestSuiteConsole : public ConsoleScreen {
 
   // The last lines of the introduction: what the test overwrites, that the
   // Model I has to be power-cycled afterwards, and which button starts the
-  // run. A subclass ends its _executeOnce() with this - or with
+  // run. An introduction ends with this - or with
   // _cannotStart(), when it has shown why there is nothing to run and the
   // prompt to go back.
   void _printStartPrompt();
   void _cannotStart();
 
-  // The run itself: the subclass calls runSpecializedTest() with its range.
-  // Called from loop() once the operator has pressed RIGHT.
-  virtual void _runSuite() = 0;
+  // The run itself: runSpecializedTest() with the memory's range. Called
+  // from loop() once the operator has pressed RIGHT.
+  void _runSuite();
 
   // The menu the whole suite was opened from, where MENU leads after it. A
   // run of chosen algorithms leads back to their list instead (actionTaken).
-  virtual Screen* _makeParentScreen() = 0;
+  Screen* _makeParentScreen();
 
  private:
+  // Each memory's introduction and run, in the source file of its folder.
+  void _introDram();
+  void _runDram();
+  void _introVram();
+  void _runVram();
+  void _introEi();
+  void _runEi();
+
   // What the algorithms in RamTests.h run on: the Model I through the library.
   // Defined in the .cpp.
   struct Io;
@@ -149,6 +163,9 @@ class RAMTestSuiteConsole : public ConsoleScreen {
   Probes::Group _probes;
   const __FlashStringHelper* _evidence;
   RamTests::PassSet _passes;  // what runs
+  // EI RAM: the interface's banks that answered, of its two (0 is at 8000).
+  uint8_t _eiFirstBank;
+  uint8_t _eiBankCount;
   // The run in progress, set by runSpecializedTest().
   uint8_t _testedBits;
   uint16_t _rangeStart;

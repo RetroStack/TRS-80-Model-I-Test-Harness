@@ -21,8 +21,8 @@
 #include "../../Texts.h"
 #include "../../globals.h"
 #include "../../memory_map.h"
+#include "../common/RAMTestSuiteConsole.h"
 #include "../diagnosis/DiagnosisConsole.h"
-#include "../dram/DRAMTestSuiteConsole.h"
 #include "./ExpansionMenu.h"
 
 // EiChecks.h, a source of the fault tables, keeps the addresses of the
@@ -353,7 +353,7 @@ void EiCheckConsole::_runCheck() {
   }
 
   // The RAM, bank by bank, with the chips of the bits that are wrong.
-  RamBanks names = DRAMTestSuiteConsole::banks() + EiChecks::FIRST_BANK;
+  RamBanks names = RAMTestSuiteConsole::dramBanks() + EiChecks::FIRST_BANK;
   for (uint8_t bank = 0; bank < EiChecks::BANKS; bank++) {
     setTextInk(*this);
     printText(*this, TX("RAM "));

@@ -9,9 +9,9 @@
 #include "../../globals.h"
 #include "../MainMenu.h"
 #include "../common/MemoryViewerConsole.h"
+#include "../common/RAMTestSuiteConsole.h"
 #include "../common/RamSingleTestMenu.h"
 #include "./ScreenMirror.h"
-#include "./VRAMTestSuiteConsole.h"
 #include "./VideoTestScreensMenu.h"
 
 VideoMenu::VideoMenu() : MenuScreen() {
@@ -68,7 +68,7 @@ Screen* VideoMenu::_getSelectedMenuItemScreen(int index) {
       if (!_heldLineGate.allows(*this, index, true)) {
         return nullptr;  // a line found held: asked first
       }
-      return makeScreen<VRAMTestSuiteConsole>();
+      return makeScreen<RAMTestSuiteConsole>(TestArea::VRAM);
 
     case ITEM_VRAM_SINGLE_TEST:  // one algorithm of the suite
       return makeScreen<RamSingleTestMenu>(TestArea::VRAM);

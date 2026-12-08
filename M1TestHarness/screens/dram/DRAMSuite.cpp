@@ -1,14 +1,17 @@
-#include "./DRAMTestSuiteConsole.h"
+// The RAM test suite on the Model I's dynamic RAM (RAMTestSuiteConsole,
+// TestArea::DRAM): from 0x4000, as much as the DRAM menu has set (4 to 48
+// KB). The first 16 KB are on the main board; what lies above is in the
+// Expansion Interface, and an error is reported with the ICs of the bank it
+// is in.
 
 #include <Arduino.h>
 
 #include "../../ConsoleStyle.h"
 #include "../../RamIcNames.h"
-#include "../../ScreenFactory.h"
 #include "../../Texts.h"
 #include "../../globals.h"
 #include "../../memory_map.h"
-#include "./DRAMMenu.h"
+#include "../common/RAMTestSuiteConsole.h"
 
 namespace {
 
@@ -18,8 +21,9 @@ bool upperBanksNamed() {
   return Globals.getTarget() != Target::Kind::MODEL_I;
 }
 
-// The table of the board and the target the operator has set.
-RamBanks dramBanks() {
+// The table of the board and the target the operator has set. Not named
+// dramBanks(): inside the class that name is the one below.
+RamBanks dramBanksForTarget() {
   return RamIcNames::dram(familyOf(Globals.getBoardRevision()), upperBanksNamed());
 }
 
@@ -27,16 +31,11 @@ RamBanks dramBanks() {
 
 // For EI RAM, the interface's own test: its chips are named whatever the
 // target.
-RamBanks DRAMTestSuiteConsole::banks() {
+RamBanks RAMTestSuiteConsole::dramBanks() {
   return RamIcNames::dram(familyOf(Globals.getBoardRevision()), true);
 }
 
-DRAMTestSuiteConsole::DRAMTestSuiteConsole(RamTests::PassSet passes)
-    : RAMTestSuiteConsole(
-          passes == RamTests::ALL_PASSES ? ScreenName::dramTests() : ScreenName::dramSingle(),
-          F("DRAM"), TestArea::DRAM, Probes::DRAM_BIT, F("DRAM test"), passes) {}
-
-void DRAMTestSuiteConsole::_executeOnce() {
+void RAMTestSuiteConsole::_introDram() {
   _beginIntro();
 
   // Get current DRAM size from globals
@@ -63,7 +62,7 @@ void DRAMTestSuiteConsole::_executeOnce() {
   // what the range check has to see in order to refuse it.
   const uint32_t length = MemoryMap::dramBytes(dramSizeKB);  // Selected DRAM size in bytes
   const uint8_t bankCount = RamTests::bankCount((uint16_t)length);
-  printIcReferences(dramBanks(), bankCount);
+  printIcReferences(dramBanksForTarget(), bankCount);
   if (bankCount > 1 && !upperBanksNamed()) {
     printWrapped(*this, TX("Above 16K: Target says Model I, without an interface, so no chips are "
                            "named there."));
@@ -97,12 +96,8 @@ void DRAMTestSuiteConsole::_executeOnce() {
   _printStartPrompt();
 }
 
-void DRAMTestSuiteConsole::_runSuite() {
+void RAMTestSuiteConsole::_runDram() {
   // In 32 bits, as above: a length of 0 is what the range check has to see.
   runSpecializedTest(MemoryMap::DRAM_START, MemoryMap::dramBytes(Globals.getDRAMSizeKB()),
-                     dramBanks(), RamIcNames::DRAM_BANK_COUNT);
-}
-
-Screen* DRAMTestSuiteConsole::_makeParentScreen() {
-  return makeScreen<DRAMMenu>();
+                     dramBanksForTarget(), RamIcNames::DRAM_BANK_COUNT);
 }
