@@ -108,8 +108,8 @@ range.
 
 ## 3. Expansion RAM
 
-**As built (1.2.0):** EI RAM (`EiRamTestSuiteConsole`) runs the suite over the interface's
-banks that answer, with the chips of `DRAMTestSuiteConsole::banks()`; EI Check reads fifteen
+**As built (1.2.0):** EI RAM (`RAMTestSuiteConsole(EI_RAM)` since 1.7.0) runs the suite over
+the interface's banks that answer, with the chips of `RAMTestSuiteConsole::dramBanks()`; EI Check reads fifteen
 cells of each bank. **Not built in this form:** the two runs below.
 
 Two runs, with the two IC-reference arrays from the hardware reference:
@@ -123,8 +123,9 @@ Bit N is a different chip in each bank, so one set of eight IC names for a 32 KB
 name the failing IC, which is the whole value of the suite.
 
 **As built (1.1.0):** the DRAM suite does this in a single run instead of two. It counts
-wrong bits per 16 KB bank and reports each bank with its own IC names (`DRAM_BANKS` in
-`DRAMTestSuiteConsole.cpp`: main board, then the two Expansion Interface banks above).
+wrong bits per 16 KB bank and reports each bank with its own IC names (`RamIcNames.h`,
+handed out by `RAMTestSuiteConsole::dramBanks()`: main board, then the two Expansion
+Interface banks above).
 One run over the whole range keeps what two separate runs would lose: the address-uniqueness
 test still sees a fault that makes an address in one bank select a cell in another.
 

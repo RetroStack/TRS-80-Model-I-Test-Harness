@@ -22,7 +22,7 @@ probes each test noted (`recordEvidence()`, `ProbeEvidence.h`), from which the l
 out which parts are cleared and which test decides most (`Diagnosis::nextTest()`).
 
 What is missing is run-all, because a test is still not a thing apart from its screen.
-`DRAMTestSuiteConsole` is the UI (a `ConsoleScreen`), the navigation (`actionTaken` returns
+`RAMTestSuiteConsole` is the UI (a `ConsoleScreen`), the navigation (`actionTaken` returns
 the next screen) and the run (`_executeOnce()` runs it inline): an orchestrator has nothing
 to call.
 
@@ -113,10 +113,11 @@ synchronous functions.** Verified examples:
 - `CassetteTestSuiteConsole::_executeOnce()` used to open with a literal `while (true)`
   spin waiting for a button. Since 1.1.0 its start prompt is a phase of the screen and the
   run is a synchronous call from `loop()`, as in the RAM suites.
-- `DRAMTestSuiteConsole::_executeOnce()` and `VRAMTestSuiteConsole::_executeOnce()` do not
-  run anything: they show what is about to be tested and wait for a start press. The run
-  is a separate synchronous call, `_runSuite()`, made from `RAMTestSuiteConsole::loop()`.
-  (Until 1.1.0 they ran the suite themselves, after a `delay(5000)`.)
+- `RAMTestSuiteConsole::_executeOnce()` (one screen class for the three memories since
+  1.7.0) does not run anything: it shows what is about to be tested and waits for a start
+  press. The run is a separate synchronous call, `_runSuite()`, made from
+  `RAMTestSuiteConsole::loop()`. (Until 1.1.0 the suites ran themselves, after a
+  `delay(5000)`.)
 - `RAMTestSuiteConsole::runSpecializedTest()` holds `TEST*` across all 19 passes.
 
 Demanding that all ~20 screens be refactored before any of this ships would stall the

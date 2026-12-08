@@ -98,7 +98,7 @@ The mapping is the same on Rev C.
 
 **These are two separate sets of IC names, not one.** Bit N maps to a different chip in each
 bank, so errors have to be counted per bank to name the failing IC. The DRAM suite does so
-(`DRAM_BANKS` in `DRAMTestSuiteConsole.cpp`). See
+(`RamIcNames.h`, handed out by `RAMTestSuiteConsole::dramBanks()`). See
 [../architecture/ei-test-design.md](../architecture/ei-test-design.md).
 
 Address multiplexers are `Z35`/`Z36` (74LS157) on Rev D, `Z17`/`Z18` on Rev C, selected by

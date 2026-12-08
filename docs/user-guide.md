@@ -57,7 +57,9 @@ second time is a reason to run the test a third time.
 ## Buttons, results and the LED
 
 MENU goes back; where it does something else the screen says so (Target at the start, the
-start's Bus Check and HW Detection, Shield Test). A full page waits: any button but SELECT
+start's Bus Check and HW Detection, Shield Test). The shield's joystick, an optional
+module, moves like UP, DOWN, LEFT and RIGHT where one was found at power-on; a press that
+starts or confirms something is taken only with the stick at rest. A full page waits: any button but SELECT
 shows the rest. In a menu UP and DOWN move and LEFT, RIGHT or SELECT opens the
 row. A row that shows a value on its right is a setting: LEFT or RIGHT changes it. `<` marks
 the current choice in a list.
@@ -194,7 +196,8 @@ What it cannot see:
 
 ## Bus Check
 
-Looks for lines of the bus that do not move. It runs at start-up and from the main menu.
+Looks for lines of the bus that do not move, and for lines that follow each other. It runs at
+start-up and from the main menu.
 
 **What it does to the Model I:** it holds the bus for a few seconds. DRAM is not refreshed
 during that time, so the machine's memory is lost.
@@ -210,8 +213,13 @@ In order:
    screen is the main menu. Its result line says ABORTED, and it counts as FAIL - in the
    main menu, on the LED and in the report: it has measured a fault.
 3. **Data, address and control lines.** Each is checked for being stuck HIGH or stuck LOW.
-4. **TEST\* release.** The harness lets go of `TEST*` and checks that it returns HIGH.
-5. **Reset button.** You have five seconds to press and release RESET on the Model I. The
+4. **Crosstalk** (experimental). Where no line is stuck, the harness pulls one line LOW at a
+   time against the pull-ups on the others and notes the lines that follow it - a bridge
+   between two of them, a solder splash, a crushed ribbon. It takes some 30 milliseconds.
+   It never pulls a write strobe, so a bridge between `WR*` and `OUT*` is not seen. A pair it
+   finds is inconclusive, not a failure, until the check has been confirmed on machines.
+5. **TEST\* release.** The harness lets go of `TEST*` and checks that it returns HIGH.
+6. **Reset button.** You have five seconds to press and release RESET on the Model I. The
    harness watches `SYS_RES*` go LOW and HIGH again.
 
 The results name every stuck line (`A12`, `D3`, `RD*`). Then the verdict:
@@ -220,14 +228,13 @@ The results name every stuck line (`A12`, `D3`, `RD*`). Then the verdict:
 - **INCONCLUSIVE**: nothing is stuck, but something could not be judged. The usual one is
   that RESET was not pressed in time. Two readings are inconclusive by nature: `INT*` LOW,
   which is normal with an Expansion Interface attached and a fault without one, and
-  `INT_ACK*` LOW.
+  `INT_ACK*` LOW. So is a pair of lines that follow each other.
 - **FAIL**: with one stuck line, look at that line: its buffer and its trace. With several,
   the question is what they share - first of all whether the Model I is on and the
   connector seated, which is also what the listening step tells you.
 
-What it does not check is listed under "Not checked". It cannot see a bridge between two
-lines unless the build has the experimental crosstalk check, which reports pairs of lines
-that follow each other as inconclusive.
+What it does not check is listed under "Not checked": with the crosstalk check run, a bridge
+between `WR*` and `OUT*`; where lines are stuck, the crosstalk check itself.
 
 **With an Expansion Interface alone as the target** the check leaves out what only a main
 board has. It does not listen for a Z80 and does not ask for RESET. `TEST*`, `INT*` and
@@ -356,9 +363,9 @@ revision a part may sit elsewhere.
 On the map **SELECT** shows the board's link as a QR code: scanned with a phone, it opens
 the board on RetroStack's site with every part coloured the same way, beside its schematic.
 Any button leads back to the map. The link holds the parts and their states and nothing
-else. The 128x64 panels have no map, and nor has a build with `HARNESS_EXPERIMENTAL=1`,
-which leaves no room for it; the serial log has each board's link, as the ledger's last
-`Ledger: map` lines, on every panel.
+else. The 128x64 panels have no map: the board would be 13 pixels tall, and the parts'
+states, told apart by colour, could not be. The serial log has each board's link, as the
+ledger's last `Ledger: map` lines, on every panel.
 
 The suspects come first, the most telling at the top, each with what it explains: `Z19
 4116: DRAM 4000 bit 3`. A `~` after a line means that this part explains only some of what
@@ -560,8 +567,8 @@ Needs the Model I's cassette cable connected to the shield.
   lost.
 - **Motor Relay** - switches the cassette motor relay, which you can hear click. It is
   switched off again when you leave the menu.
-- **Cass. Tests** - shown as "WIP" unless the firmware was built with
-  `HARNESS_EXPERIMENTAL=1`. Eleven steps over the relay, the three voltage levels of the
+- **Cass. Tests** - experimental, and its screen says so. Eleven steps over the relay, the
+  three voltage levels of the
   output and the input, through the cassette cable with no recorder on it. Each step says
   PASS, FAIL, NO ANSWER or "DONE (no check)" and what it measured. Its limits come from the
   circuit diagrams and have not been confirmed on machines: do not change a part on its
@@ -799,7 +806,8 @@ The chips are named as in the DRAM tests: bit 0 to 7 are `Z16` down to `Z9` at `
 - **Shield Test** - the harness's own buttons and LED. Each button shows while it is down
   and is counted once seen; the LED goes through red, green, blue, yellow, magenta, cyan and
   white. MENU is one of the buttons under test: press it twice to leave. Use it when you
-  doubt the harness rather than the Model I.
+  doubt the harness rather than the Model I. With a joystick it shows where the stick is;
+  without one, "Joystick: none found at power-on".
 - **Help** - one page: a QR code that opens this guide on a phone
   (`retrostack.github.io/h`, a short link to it), the link written out, and what the LED's
   colours say. On the 128x64 panels the page covers the title band and the colours are in
@@ -832,9 +840,10 @@ Checkerboard run on it:
   `RESULT` lists every verdict.
 - `[ERR ]` is a fault found or something the harness could not do, `[WARN]` something not
   to miss - an inconclusive result, an assumed value - and `[INFO]` the run of things.
-  `[DBUG]` lines are the TRS-80 Model I library's own detail - each time it takes and
-  releases the bus, each menu row chosen. Keep them in a report; they can be skipped when
-  reading.
+  `[DBUG]` lines are detail: the TRS-80 Model I library's own - each time it takes and
+  releases the bus, each menu row chosen - and three of the harness's: the DRAM menu
+  opened, a key let go in the keyboard test, a page of the oscilloscope turned. Keep them
+  in a report; they can be skipped when reading.
 - A dump is the lines between `DUMP BEGIN` and `DUMP END`: an address and sixteen bytes
   each, without a level in front, so that a program can read them back.
 - The parts ledger is the lines between `Ledger: BEGIN` and `Ledger: END`: the Diagnosis
@@ -869,8 +878,12 @@ The format is described in [conventions.md](conventions.md), section 3.
   computed from the display's size, not checked on the panel. Displays 128 pixels high or
   lower show no footer and no notifications: the ST7735 (160 x 128) and the two 128 x 64
   panels.
-- **Cassette tests and the crosstalk check are experimental** and only in builds that ask
-  for them.
+- **Cassette tests and the crosstalk check are experimental.** Their limits come from the
+  circuit diagrams and have not been confirmed on machines; their screens say so, and what
+  the crosstalk check finds is inconclusive.
+- **The joystick is found at power-on**, and this has not been tried on a shield yet. A
+  stick held down and to the right while the harness starts is not found: start it with the
+  stick at rest.
 - **The parts ledger knows three machines:** a Rev G main board, a Rev G with an Expansion
   Interface, and an Expansion Interface alone. On any other board Diagnosis lists what
   failed and names no part.

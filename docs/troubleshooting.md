@@ -20,7 +20,8 @@ Two questions come before any of the tables:
 | A colour display stays white, blank or garbled, and the LED is not red | The firmware was built for another display. The colour displays cannot tell: the harness goes on, and the start-up checks take the bus all the same | The serial log's `Boot: display` line names the display the firmware was built for. Install the file for the display that is fitted |
 | The picture is cut off, shifted or mirrored | The firmware was built for a display of another size | As above |
 | A button does nothing, or you doubt the LED | A fault on the shield | Main menu, Shield Test: every button and every LED colour is shown |
-| The selection in a menu moves by itself | The firmware was built with the joystick enabled and none is fitted; its inputs float | Build with `HARNESS_ENABLE_JOYSTICK=0`, the default |
+| The selection in a menu moves by itself | A joystick was found at power-on (`Boot: joystick found` in the log) and its stick does not rest at the centre; or one was found where none is fitted | Main menu, Shield Test shows where the stick is. Fix or unplug the module; if none is fitted, send the `Boot: joystick` line |
+| The joystick does nothing | It was not found at power-on: `Boot: joystick none` in the log. The stick was held down and to the right while the harness started, or the module is not connected | Start the harness with the stick at rest |
 | A screen does not open; the log has `UI: out of memory, screen not opened` | The harness ran out of RAM. `size=` is what the screen needed, `free=` the room there was | The current screen stays usable. Send the log lines before it as well, and the About report: its `minFree=` is the room neither the heap nor the stack has used since the start |
 | Nothing arrives on the serial port | Wrong speed, wrong port, or another program has the port open | 115200 baud. The first lines after a reset of the Mega start with `Boot:` |
 | The harness starts again from the logo when a terminal is opened; the report has every test `none` | Opening the USB port normally resets the Mega (DTR); results, the ledger and a swap are kept in RAM only | Open the terminal before the harness starts and keep it open, or use a terminal that can leave DTR off. Run the tests again |
@@ -59,7 +60,7 @@ Two questions come before any of the tables:
 | TEST* Release "? (floating)", INCONCLUSIVE | `TEST*` read both HIGH and LOW once the harness let go of it: nothing pulls it up | Is the Model I on, and the connector seated? |
 | "INCONCLUSIVE (INT_ACK* is LOW)" | `INT_ACK*` should read HIGH while the Z80 is off its bus: the line is shorted to ground, or the gate that drives it is at fault | Check the line for a short to GND, then the gate (`Z73` on US boards) |
 | "RAS*, CAS* HIGH and MUX LOW is what a Rev A board holds" | A Rev A drives these three lines while the harness holds the bus: by design, not a fault ([user guide, Board Rev](user-guide.md#board-rev)) | If the board is a Rev A, set Board Rev to Rev A: the three lines are then not counted |
-| Crosstalk "INCONCLUSIVE (lines follow)" (experimental builds) | When the harness pulls one line, another follows it: a bridge between the two, or coupling in a long cable | The pairs are listed under it. Check them for a short; a shorter cable rules out coupling |
+| Crosstalk "INCONCLUSIVE (lines follow)" (experimental) | When the harness pulls one line, another follows it: a bridge between the two, or coupling in a long cable | The pairs are listed under it. Check them for a short; a shorter cable rules out coupling |
 
 ## Hardware detection
 
@@ -157,7 +158,6 @@ Two questions come before any of the tables:
 
 | You see | Most likely | Do this |
 | --- | --- | --- |
-| "Cass. Tests" shows "WIP" and cannot be opened | The cassette tests are experimental and not in this build | Build with `HARNESS_EXPERIMENTAL=1`, and read what the user guide says about their limits |
 | RESULT INCONCLUSIVE, "Nothing came back through the cable" | The cassette cable is not connected to the shield and the Model I, or the Model I is off | Connect it, with no recorder on it |
 | Steps say NO ANSWER while others pass | That line of the cable, or that part of the cassette circuit | The step's own line says what it measured |
 

@@ -41,14 +41,14 @@ Folders under `M1TestHarness/screens/` follow the main menu. Titles are the menu
 | Target | `target/TargetConsole(true)` | - |
 | Bus Check | `BusCheckConsole(true)` | - |
 | HW Detection | `HardwareDetectionConsole` | - |
-| Diagnosis | `diagnosis/DiagnosisConsole` | the test the ledger asks for: `BusCheckConsole(true)`, `HardwareDetectionConsole`, `rom/ROMDetectionConsole`, `expansion/EiCheckConsole`, `keyboard/KeyboardTester`, `expansion/EiCheckConsole(Mode::ASK)` (EI Writes), `dram/DRAMTestSuiteConsole`, `video/VRAMTestSuiteConsole`, `expansion/EiRamTestSuiteConsole`; and itself again: the page where a swap is entered (`DiagnosisConsole(from, with, stayed)`, title "Swap"), and on the colour panels the board map and a board's link (`Mode::MAP`, `Mode::LINK`, title "Map"; drawn by `diagnosis/BoardMapView`) |
-| DRAM | `dram/DRAMMenu` | `common/MemoryViewerConsole(DRAM)`, `dram/DRAMTestSuiteConsole`, `common/RamSingleTestMenu(DRAM)` |
+| Diagnosis | `diagnosis/DiagnosisConsole` | the test the ledger asks for: `BusCheckConsole(true)`, `HardwareDetectionConsole`, `rom/ROMDetectionConsole`, `expansion/EiCheckConsole`, `keyboard/KeyboardTester`, `expansion/EiCheckConsole(Mode::ASK)` (EI Writes), `common/RAMTestSuiteConsole(DRAM)`, `(VRAM)` and `(EI_RAM)`; and itself again: the page where a swap is entered (`DiagnosisConsole(from, with, stayed)`, title "Swap"), and on the colour panels the board map and a board's link (`Mode::MAP`, `Mode::LINK`, title "Map"; drawn by `diagnosis/BoardMapView`) |
+| DRAM | `dram/DRAMMenu` | `common/MemoryViewerConsole(DRAM)`, `common/RAMTestSuiteConsole(DRAM)`, `common/RamSingleTestMenu(DRAM)` |
 | ROM | `rom/ROMMenu` | `rom/ROMDetectionConsole`, `common/MemoryViewerConsole(ROM)`, `rom/ROMDumpConsole` |
 | Cassette | `cassette/CassetteMenu` | `cassette/CassetteTestSuiteConsole`, `cassette/CassetteSongPlayerMenu` |
-| Video | `video/VideoMenu` | `video/ScreenMirror`, `common/MemoryViewerConsole(VIDEO_RAM)`, `video/VRAMTestSuiteConsole`, `common/RamSingleTestMenu(VRAM)`, `video/VideoTestScreensMenu` |
+| Video | `video/VideoMenu` | `video/ScreenMirror`, `common/MemoryViewerConsole(VIDEO_RAM)`, `common/RAMTestSuiteConsole(VRAM)`, `common/RamSingleTestMenu(VRAM)`, `video/VideoTestScreensMenu` |
 | Keyboard | `keyboard/KeyboardTester` | - (its Done page is drawn in place of the view) |
 | Advanced | `advanced/AdvancedMenu` | `advanced/SignalOscilloscope`, `advanced/SignalGeneratorMenu` |
-| Exp Interface | `expansion/ExpansionMenu` | `expansion/EiCheckConsole`, `expansion/EiCheckConsole(Mode::ASK)` and from there `Mode::WRITES` (EI Writes), `expansion/EiRamTestSuiteConsole` |
+| Exp Interface | `expansion/ExpansionMenu` | `expansion/EiCheckConsole`, `expansion/EiCheckConsole(Mode::ASK)` and from there `Mode::WRITES` (EI Writes), `common/RAMTestSuiteConsole(EI_RAM)` |
 | About | `about/AboutConsole` | - |
 | Shield Test | `shield/ShieldTestConsole` | - |
 | Help | `about/AboutConsole`, its `HELP` mode | - |
@@ -74,9 +74,9 @@ with the takeover, and releases exactly once.
 | `target/TargetConsole` | Once, for three reads; not at all when it hears the outward connector of an Expansion Interface | On | Reads the ROM's place, the keyboard port, `37E0` (which answers the interface's clock). Where those found nothing and no data line is held, writes two cells at `8000`, at `C000` and at `4000` and puts them back (`TargetMemory.h`) |
 | `expansion/EiCheckConsole` | Once, about two seconds | On | Reads `37E0`-`37FF` (and `37E1-37E3` twice each, for the aliases), and ports `E8-EF` with IN cycles (the RS-232 card); writes fifteen cells of each bank of the interface's RAM that answers and puts them back. No write to `37E0`-`37FF` |
 | `expansion/EiCheckConsole`, EI Writes (`Mode::WRITES`) | Once, about ten seconds, after the operator agreed (`Mode::ASK`) | On | Writes the floppy controller's registers, the drive select (each drive in turn, which starts the motor timer), `37E4`, and with the loopback plug the printer latch - only what `EiWriteList.h` lists (constraints, section 14); leaves them cleared |
-| `expansion/EiRamTestSuiteConsole` | Briefly for its introduction (two cells per bank, put back), then for the whole run | On | Overwrites `8000`-`FFFF`, or the bank of it that answers |
+| `RAMTestSuiteConsole(EI_RAM)` | Briefly for its introduction (two cells per bank, put back), then for the whole run | On | Overwrites `8000`-`FFFF`, or the bank of it that answers |
 | `MemoryViewerConsole` | Per page shown, and once for a dump | On | Reads only |
-| `DRAMTestSuiteConsole`, `VRAMTestSuiteConsole` | For the whole run, minutes; a soak for every lap until MENU, hours if left | On | Overwrites its range many times |
+| `RAMTestSuiteConsole(DRAM)`, `(VRAM)` | For the whole run, minutes; a soak for every lap until MENU, hours if left | On | Overwrites its range many times |
 | `ROMDetectionConsole`, `ROMDumpConsole` | Once | On | Reads only; ROM Detection writes one byte at `0000`, `1000` and `2000` on SELECT after its result, and puts it back where memory kept it |
 | `CassetteMenu`, `VideoMenu` | For each port access, briefly | On | Reads and writes port `0xFF` (relay, character mode, character generator) |
 | `CassetteSongPlayerMenu` | For a whole tune | **Off**, switched off explicitly so that the refresh interrupt does not disturb the timing of the notes | Writes port `0xFF`. Memory is lost |
@@ -121,7 +121,9 @@ notice and its power-cycle notice (`SignalGeneratorMenu.cpp`; once per power-up)
 One setting stops the bus being taken at all: with the target "EI outward", `BusScope`
 refuses, and so do the two paths that work on the pins directly.
 
-Build options are macros in `config.h`, all starting with `HARNESS_`.
+Build options are macros in `config.h`, all starting with `HARNESS_`: since 1.7.0 the display
+and the logo's time, every feature in every build. One screen class serves the DRAM, video
+RAM and EI RAM suites: on the AVR each class's table of virtual functions takes static RAM.
 
 ## Where logic lives
 

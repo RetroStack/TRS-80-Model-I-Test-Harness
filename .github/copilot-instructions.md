@@ -19,7 +19,7 @@ Do not restate hardware rules from memory. Look them up there and cite the secti
 ```
 M1TestHarness/              the application; open M1TestHarness.ino in the Arduino IDE
   M1TestHarness.ino         setup(), loop(), the DRAM refresh interrupt
-  config.h                  build options (HARNESS_DISPLAY, HARNESS_EXPERIMENTAL, ...)
+  config.h                  build options (HARNESS_DISPLAY, HARNESS_BOOT_LOGO_MS)
   globals.h, globals.cpp    the library objects, the settings, the last results
   arduino_ide_includes.h    every .cpp under screens/, for the Arduino IDE build
   *.h                       shared headers; many have no Arduino dependency (see below)
@@ -126,8 +126,8 @@ Screens derive from the library's `ConsoleScreen`, `ContentScreen` or `MenuScree
 
 `Globals.logger.infoF/warnF/errF(F("Tag: what happened key=value"), ...)`, with `%S` for a
 flash string. Every test writes a START line and exactly one `RESULT` line
-(docs/conventions.md, section 3). `LOG_DEBUG(...)` is compiled in only with
-`HARNESS_DEBUG=1`. Nothing is logged while the bus is held without DRAM refresh.
+(docs/conventions.md, section 3). `LOG_DEBUG(...)` writes a debug-level line, in every
+build. Nothing is logged while the bus is held without DRAM refresh.
 
 ## Logic goes where it can be tested
 
@@ -139,13 +139,13 @@ have host tests under `test/`. `FlashData.h` stands in for flash access on the h
 - A test checks what the code is for - the fault is found, the healthy machine passes - not
   that the code runs.
 - A limit that comes from a circuit diagram and not from a measurement is marked as such,
-  and the feature that depends on it goes behind `HARNESS_EXPERIMENTAL`.
+  and the feature that depends on it says on its screen that it is experimental; what it
+  finds is INCONCLUSIVE, not a FAIL, until it has been confirmed on a machine.
 
 ## Before a change is done
 
 ```sh
 pio run -e mega2560_ci          # PlatformIO, the library at its pinned commit
-pio run -e mega2560_ci_options  # every build option on
 pio test -e native              # host tests
 sh scripts/check.sh             # ASCII, line endings, registration, version, formatting
 ```

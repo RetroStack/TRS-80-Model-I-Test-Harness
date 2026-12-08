@@ -328,7 +328,7 @@ Every line starts with the area it comes from:
 
 | Tag | Area |
 | --- | --- |
-| `Boot` | Start-up: version, build, display, free RAM |
+| `Boot` | Start-up: version, build, display, the joystick found or not, free RAM |
 | `Config` | A setting that changed |
 | `Target` | What is on the cable: the signs heard, the questions asked, what is proposed |
 | `Bus` | Taking and releasing the Model I's bus; the takeover canary |
@@ -383,17 +383,18 @@ Config: DRAM size 16KB -> 48KB
 
 Four things are written on request, as text to attach to a support request. These are
 from the simulated bench (a Rev G with one DRAM output stuck, 1.3.0; the first three lines as
-1.4.0 writes them):
+1.4.0 writes them, the display line and `cassette=` as 1.7.0 does):
 
 ```text
 Report: BEGIN
 Report: firmware=1.4.0 build=8a3039a library=2.2.1
 Report: path=PlatformIO libraryId=75512219b9c1
-Report: display=ST7796S 480x320 480x320 refresh=OCR2A:200 joystick=0 experimental=0 debug=0
+Report: display=ST7796S 480x320 480x320 refresh=OCR2A:200 joystick=0
 Report: target=Model I board=Unknown lowerCase=No dramSize=16KB assumed dramDetected=0KB
 Report: charGen=not written charMode=not written
 Report: busCheck=INCONCLUSIVE detection=INCONCLUSIVE dram=none vram=none rom=none eiCheck=none eiRam=none
 Report: keyboard=none eiWrites=none
+Report: cassette=none
 Report: freeRam=4412 minFree=3432 uptime=50s
 Ledger: BEGIN board=Unknown passed=95 failed=1 ran=no target=Model I
 ...
@@ -424,8 +425,8 @@ Scope: snapshot addr=3C00 data=41 low=RD*,RAS*
   and what each test said when it last ran - `none` where it has not, or where its last run
   was stopped - and the ledger. Bus Check aborted at `TEST*` says `FAIL` there, beside its
   `Diag: RESULT ABORTED` line: it has measured a fault (section 2.1). The two tests the
-  operator takes part in, Keyboard and EI Writes, have a line of their own (1.6.0). In the
-  builds with the cassette suite a `Report: cassette=` line follows the results.
+  operator takes part in, Keyboard and EI Writes, have a line of their own (1.6.0), and the
+  cassette tests one more, `Report: cassette=` (in every build since 1.7.0).
 - **The ledger** (Diagnosis, and in the report): the Diagnosis screen in words, between
   `Ledger: BEGIN` and `Ledger: END`. The `Ledger: evidence` lines after `BEGIN` are what it is
   computed from - the probes passed and failed as 156 bits each (128 before 1.6.0), which
@@ -462,11 +463,11 @@ bit that was wrong.
 | `errF` | A fault was found, or the harness could not do what was asked: the bus was not available, a screen could not be created |
 | `warnF` | Something the reader should not miss, short of a fault: an inconclusive result, a timeout, an assumed value, a caution shown to the operator |
 | `infoF` | The run of things: start-up, a test's START and its PASS, a changed setting |
-| `LOG_DEBUG` | Detail per event, wanted only while something is being investigated. Compiled in with `HARNESS_DEBUG` (`config.h`), otherwise it costs nothing |
+| `LOG_DEBUG` | Detail per event, wanted only while something is being investigated. Written in every build (since 1.7.0) |
 
 In the log each line starts with its level: `[ERR ]`, `[WARN]`, `[INFO]` and `[DBUG]`. The
-harness writes `[DBUG]` lines only with `HARNESS_DEBUG`; the library writes its own in every
-build, and the logger lets them through: where it takes and releases the bus (`Model1:
+harness writes three kinds of `[DBUG]` line (the DRAM menu opened, a key let go, a page of
+the oscilloscope turned); the library writes its own, and the logger lets them through: where it takes and releases the bus (`Model1:
 activateTestSignal(): taking the bus`, `deactivateTestSignal(): bus released`, logged outside
 the bus's timing), where a menu row is activated, which the simulated bench follows the menus
 by, and a few more.

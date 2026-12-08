@@ -52,17 +52,17 @@ Started in the code and not complete. These are to be finished, not removed.
 
 - [ ] **Cassette test suite.** Its steps close three loops through the cassette cable - the
       motor relay, the output's three levels, the input flip-flop - and judge what comes
-      back (`CassetteChecks.h`); CR2 is never an output. It is offered in a build with
-      `HARNESS_EXPERIMENTAL=1`. Open: run it on a known-good Model I, correct the limits
-      and the input stimulus if needed, then offer it in every build.
+      back (`CassetteChecks.h`); CR2 is never an output. In every build since 1.7.0, and its
+      screen says it is experimental; the bench runs it without a cable
+      (`cassette-suite-no-cable`). Open: run it on a known-good Model I, and correct the
+      limits and the input stimulus if needed.
 - [ ] **Crosstalk test** (`Crosstalk.h`, run by the bus check). Rewritten: it pulls one
       line LOW at a time against pull-ups on all the others, never a write strobe, and
-      reports the pairs of lines that follow each other. It runs with
-      `HARNESS_EXPERIMENTAL=1` and reports what it finds as inconclusive. On the board models
-      it finds nothing on a healthy Rev A, D, E or G, with an interface or on one alone, and
-      finds D3-D4 and A5-WR* bridged (`test/test_crosstalk`). Open: confirm on a known-good
-      Model I that it finds nothing there, then switch it on for every build and let a pair
-      be a FAIL. A FAIL needs a place in the ledger: no part of the fault model is a bridge
+      reports the pairs of lines that follow each other. Every bus check runs it since
+      1.7.0, and reports what it finds as inconclusive. On the board models it finds nothing
+      on a healthy Rev A, D, E or G, with an interface or on one alone, and finds D3-D4 and
+      A5-WR* bridged (`test/test_crosstalk`, `bus-check-crosstalk-bridge`). Open: confirm on
+      a known-good Model I that it finds nothing there, then let a pair be a FAIL. A FAIL needs a place in the ledger: no part of the fault model is a bridge
       on the connector, so either the bus check marks its run "failed, no part explains it",
       which the ledger shows as such, or Diagnosis notes the pairs while the last bus check
       found any, and suspects nothing for them.
@@ -78,17 +78,19 @@ Started in the code and not complete. These are to be finished, not removed.
       does not (`Target.h`). With that Model I off it hears nothing, asks, and the bus check
       drives against the interface's buffers (user guide, Target). Open: a sign that needs
       no takeover - waits for the measurement under "To check on real hardware".
-- [ ] **Joystick input.** Built behind `HARNESS_ENABLE_JOYSTICK` (config.h), and `setup()`
-      enables it there. A screen that steps on a direction steps once per 250 ms while the
-      stick is held; a run, a second press and a swap take a button (1.3.0). Never tried with
-      a joystick fitted, and the bench's joystick does not reach the firmware yet.
+- [ ] **Joystick input.** Found at power-on since 1.7.0: with the pull-ups of its two axes on,
+      an empty pin reads full scale and a stick holds one near the middle
+      (`JoystickPresence.h`); the bench models both (`joystick-found`). A screen that steps
+      on a direction steps once per 250 ms while the stick is held; a run, a second press
+      and a swap take a button (1.3.0). Open: try the detection and the stick on a shield
+      with the module and on one without.
 - [ ] **Room in RAM for the OLED images.** Screen Mirror is where the heap and the stack hold
       the most: 3,240 B, and 4,261 B with an OLED's frame buffer (measured on the bench,
       1.4.0; 3,500 B and 4,525 B in 1.3.0). `scripts/size_check.sh` budgets static RAM by it,
-      32 B above the measurement (52 B in 1.3.0): the SSD1306 image has 133 B to spare, the
-      SH1106 image 8 B. A new screen class costs about 62 B of static RAM (its table of
-      virtual functions; 54 B with library 1.4.0), so the next one does not fit the SH1106
-      without RAM won back elsewhere. The SH1106 does not run on the bench - nothing answers on its I2C bus - and
+      32 B above the measurement (52 B in 1.3.0): the SSD1306 image had 133 B to spare and
+      the SH1106 image 8 B in 1.4.0; in 1.7.0, with every feature in and the three RAM
+      suites one class, 325 B and 200 B. A new screen class costs about 62 B of static RAM
+      (its table of virtual functions; 54 B with library 1.4.0). The SH1106 does not run on the bench - nothing answers on its I2C bus - and
       is taken to need what the SSD1306 does; a device that acknowledges on the bench's I2C
       bus would let it be measured.
 - [ ] **The memory viewers lose the first press after a page.** Found on the bench (1.3.0),
@@ -278,9 +280,9 @@ are not lost.
 - [x] `Display_ST7735` turns the panel to landscape (`setRotation(3)`) and reports 128 x 160:
       every layout then runs below its last row. The sketch reported 160 x 128 (1.3.0); in
       2.2.1 the library does, and the sketch uses it as it is (1.4.0).
-- [ ] `MenuScreen` selects the marked row on every pass of the loop while the joystick is held
-      right (`MenuScreen.cpp`): a held stick opens a screen, then reaches it as a press, and
-      toggles a setting row once per pass. The sketch makes runs and second presses take a
+- [ ] `MenuScreen` selects the marked row again while the joystick is held right - in 2.2.1
+      after 400 ms, then every 120 ms (`InputKernel.cpp`): a held stick opens a screen, then
+      reaches it as a press, and toggles a setting row. The sketch makes runs and second presses take a
       button (`pressIsDeliberate()`, 1.3.0).
 - [x] `Model1::begin()` drives `INT*`, `WAIT*` and `TEST*` push-pull HIGH when idle; they are
       open-drain lines with pull-ups (docs/constraints.md, section 22). On `INT*` that fights

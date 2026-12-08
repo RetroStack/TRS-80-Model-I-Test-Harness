@@ -121,7 +121,8 @@ fights  none
 | `ram used below <bytes>` | the heap and the stack have held less than that together at every instruction: what static data leaves them less the closest they came. The bench follows the stack pointer at every instruction and reads the heap's top (`__brkval`, `__heap_start`) from the ELF beside the image, which it needs. Static data growing does not change the figure; `scripts/size_check.sh` budgets static data by it. `-v` prints it |
 | `refresh below <us>` | no DRAM row went longer without a cycle while the bus was held, the hold going on now included; and no hold made 128 memory cycles without 128 refresh cycles, which means its refresh stopped |
 | `trace start <name>`, `trace stop` | from here to there the six strobes, `MUX` and `TEST*` are written to `sim/build/traces/<name>.vcd`, as a logic analyser on the cable would record them: for [the comparison below](#the-bench-against-a-logic-analyser). `stop` fails when no line moved |
-| `joystick <position>` / `press` / `release` | the shield's joystick: `centre`, `up`, `down`, `left`, `right`, `up-left`, `up-right`, `down-left`, `down-right`; its button pressed or released. Centred and released unless said, for the builds with `HARNESS_ENABLE_JOYSTICK` |
+| `joystick fitted` | the shield's joystick, an optional module, fitted: centred and released. Without it, nothing drives its axes: each reads the supply while the firmware has its pull-up on, and otherwise what an undriven line reads (`float`), so the firmware finds no joystick at power-on (`Boot: joystick none`) |
+| `joystick <position>` / `press` / `release` | the fitted joystick: `centre`, `up`, `down`, `left`, `right`, `up-left`, `up-right`, `down-left`, `down-right`; its button pressed or released. Refused before `joystick fitted` |
 | `mega reset` | the Mega reset, as by its reset button or by a terminal opening the serial port |
 | `mega jump 0` | the Mega jumps to address 0 without a reset, as a program that runs away wraps around to it |
 | `restart allowed` | the firmware may start again once more without failing the scenario |
@@ -189,15 +190,12 @@ A rule can only break where a scenario runs the code that could break it:
 | `latch-write` | every write to memory: the RAM suites and single algorithms, HW Detection's DRAM scan, EI Check, the Signal Generator's write strobe, from its menu or the oscilloscope's bar | every boot (HW Detection); `dram-suite-revg`, `vram-suite-revg`, `ei-ram-*`, `dram-single-*`, `ei-check-*`, `signal-generator`, `scope-generator` |
 | `keyboard-data` | the data bus driven while a read of `3800-3BFF` is on: the Keyboard tester, HW Detection, the RAM suites' address tests, the Signal Generator's address with `RAS*` low, Walk all's `RAS*` step | every boot; `keyboard`, the suites, `siggen-walk`, `siggen-walk-all` |
 | `bus-without-test` | every takeover and release of the bus | every scenario that takes it; `restart-without-reset`, `test-held-low`, `test-stays-high` at its edges |
-| `both-relays` | the motor relay, and the cassette suite of an experimental build | `cassette-relay-and-song`; the suite on no scenario |
+| `both-relays` | the motor relay, and the cassette suite | `cassette-relay-and-song`, `cassette-suite-no-cable` |
 | `pin-17-driven` | the reading of edge pin 39 by Target and HW Detection | every boot; `boot-nothing` |
 | `sys-res-driven` | the bus check's reset test | `bus-check-reset` |
 | `shared-line-high` | the Signal Generator and its Walk all, EI Check, and the library's `begin()` (which drove both lines up to 1.4.0) | every boot; `signal-generator`, `siggen-walk-all`, `ei-check-*` |
 | `ground-pin-driven` | nothing drives pins 5 and 6; a change to how pins are set up | every boot |
 | `refresh-timer` | every hold with refresh, and the two that stop it: the song player and the Signal Generator | every scenario that takes the bus; `cassette-relay-and-song`, `signal-generator`, `siggen-walk-all` |
-
-CI runs `boot-revg` and `bus-check-data-line-shorted` on the image with every option on as
-well (debug lines, the experimental features, the joystick, which the bench leaves centred).
 
 and two measurements: for every line, how often and for how long the Mega drove it against the
 board; and the longest any of the 128 DRAM rows went without a cycle while `TEST*` was held

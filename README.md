@@ -14,7 +14,8 @@ models of the boards made from their schematics
 ([docs/simulated-bench.md](docs/simulated-bench.md)). That covers what is new since 1.1.0 -
 the parts ledger and its swap of a suspect, what is on the cable, the Expansion Interface
 checks, the board map. It has not been tried on every board revision or every display it can be built
-for, and two of its tests are experimental and switched off by default. What changed and when is in [CHANGELOG.md](CHANGELOG.md); what is
+for, and two of its tests - the cassette tests and the bus check's crosstalk check - are
+experimental and say so on their screens. What changed and when is in [CHANGELOG.md](CHANGELOG.md); what is
 unfinished is in [TODO.md](TODO.md).
 
 ## Read this before you connect it
@@ -111,8 +112,8 @@ where that has to be and what Patchbay shows that a Model I would not.
 
 ### Build options
 
-`M1TestHarness/config.h` holds them, each with its default. Change them there, or on the
-command line:
+Every build has every feature. What is chosen is the display; `M1TestHarness/config.h` holds
+it and the logo's time, each with its default. Change them there, or on the command line:
 
 ```sh
 arduino-cli compile --fqbn arduino:avr:mega \
@@ -123,10 +124,12 @@ arduino-cli compile --fqbn arduino:avr:mega \
 | Option | Default | What it does |
 | --- | --- | --- |
 | `HARNESS_DISPLAY` | ST7796 | Which display the firmware drives |
-| `HARNESS_ENABLE_JOYSTICK` | 0 | 1 with a joystick fitted to the shield; without one its inputs float |
 | `HARNESS_BOOT_LOGO_MS` | 5000 | How long the logo is shown |
-| `HARNESS_DEBUG` | 0 | 1 adds debug lines to the serial log |
-| `HARNESS_EXPERIMENTAL` | 0 | 1 offers the cassette tests and the crosstalk check, whose limits have not been confirmed on machines |
+
+The shield's joystick, an optional module, is found at power-on and used where it is. The
+board map is on the colour panels, not on the 128x64 ones. Before 1.7.0 the cassette tests,
+the crosstalk check, the debug lines and the joystick each had an option; a build that still
+sets one stops with an error that says so.
 
 ## Using it
 
@@ -147,12 +150,12 @@ there.
 | --- | --- |
 | Board Rev | The main board's revision. It is set by hand; HW Detection says which revisions fit what it sees. A Japanese (TEC) board gets its own IC names |
 | Target | What is on the cable: a Model I, one with an Expansion Interface, an interface alone, nothing. Proposed, and yours to change |
-| Bus Check | Stuck data, address and control lines, the RESET button, the release of `TEST*` |
+| Bus Check | Stuck data, address and control lines, lines that follow each other (experimental), the RESET button, the release of `TEST*` |
 | HW Detection | DRAM size, lower-case modification, ROM set, character mode |
 | Diagnosis | The parts ledger: which parts the tests so far have cleared, which are suspect, and the test to run next. On the colour panels the board map, every part coloured by its state, and its link to RetroStack's site as a QR code |
 | DRAM | Memory size, viewer, the RAM test suite (19 passes of 12 algorithms) once or lap after lap, one algorithm on its own |
 | ROM | Checksums and identification, viewer, a dump to the serial port |
-| Cassette | Song player, motor relay; with `HARNESS_EXPERIMENTAL` the cassette tests |
+| Cassette | The cassette tests (experimental), song player, motor relay |
 | Video | A mirror of the Model I's screen, video RAM viewer and tests, character mode and generator, test screens |
 | Keyboard | Every key, in the layout of the keyboard or of its matrix; the rows and columns no key was seen on, for the parts ledger |
 | Advanced | An oscilloscope view of 36 bus lines, with the Signal Generator in its soft-key bar; the Signal Generator: fixed, counting and walking patterns, and a walk over every line |

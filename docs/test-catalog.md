@@ -150,7 +150,7 @@ inspection tools. These are automated and produce a verdict.
 | **TEST\* takeover corruption rate** | Quantifies this machine's actual takeover reliability | `TEST*` | Edge | **Low-medium** | Open; wants the bench to tell a corrupt takeover from a fault (was F3) |
 | RAS/CAS/MUX ordering sanity | Grossly wrong ordering, stuck lines, badly out-of-spec mux delay | Passive read | Edge | Medium-high | Open |
 | WAIT-state round trip | Broken wait-state generation or handling | `TEST*` | Edge, CPU socket | Medium | Open; a library bug first (was F14) |
-| Crosstalk matrix | Adjacent-line coupling | `TEST*` | Edge | Medium (repair, not new) | Built, experimental: bridged lines (1.1.0, `HARNESS_EXPERIMENTAL=1`) |
+| Crosstalk matrix | Adjacent-line coupling | `TEST*` | Edge | Medium (repair, not new) | Built, experimental: bridged lines (1.1.0; in every build since 1.7.0) |
 | Clock presence and frequency | Dead or off-frequency clock | **CPU socket only** | CPU socket | Medium | Open |
 | Reset propagation | Reset button or reset circuit faults | Operator interaction | Edge | Already exists | Built (Bus Check's reset step) |
 
@@ -161,8 +161,8 @@ qualifies every other result: it tells the operator whether run-all can be trust
 specific machine, and it gives a hard before-and-after measurement for anyone deciding
 whether to perform the TESTMod hardware fix.
 
-**Crosstalk has been revived** (`Crosstalk.h`, run by the bus check in a build with
-`HARNESS_EXPERIMENTAL=1`). The old `verifyUnifiedCrosstalk()` compared a baseline read
+**Crosstalk has been revived** (`Crosstalk.h`, run by every bus check since 1.7.0, and
+experimental). The old `verifyUnifiedCrosstalk()` compared a baseline read
 without pull-ups against readings with the pull-ups of one port switched on, so every
 floating neighbour "changed": that was its "too many issues". It also pulled `WR*` and
 `OUT*` LOW with nothing holding the address bus. The check now reads rest and test in one
@@ -237,7 +237,8 @@ Smaller ones, each an extension of something that is there:
 - **The cassette loop** could feed the ledger. It does not: the cassette tests are
   experimental. The keyboard tester does since 1.6.0, through its Done page.
 - **Parts tables for Rev A, D and E.** Their models exist and pass the reference checks;
-  each table is about 7 KB of flash and would better be a build option.
+  each table is about 7 KB of flash; with all three in the 32 KB the image has left (1.7.0)
+  would barely fit.
 - **The interface's crystal** is listed as out of reach while its clock demonstrably runs
   at 40 Hz: it is not a part of the model. A fourth kind of evidence would say so.
 - **After a swap that went with the chip** the ledger still lists the other parts on the

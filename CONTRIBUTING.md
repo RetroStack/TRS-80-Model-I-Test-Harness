@@ -25,8 +25,6 @@ The same sources are built in two ways, and both have to work:
 
 ```sh
 pio run -e mega2560_ci          # PlatformIO, against the pinned library
-pio run -e mega2560_ci_options  # the same with every build option on
-pio run -e mega2560_debug       # with the debug-level log lines (HARNESS_DEBUG)
 pio test -e native              # host tests
 pio test -e native_asan         # the same with the address and undefined-behaviour sanitizers
 sh scripts/check.sh             # the project rules, each explained in the script
@@ -44,7 +42,6 @@ CI requires the formatting rule (`CHECK_REQUIRE=format`), so there a skip of it 
 | --- | --- | --- | --- |
 | Project rules | `sh scripts/check.sh` | clang-format 19.1.7 for rules 7 and 23; a checkout of the hardware reference for rule 10; the KiCad projects for rule 22; your library checkout for rules 6 and 15 | `CLANG_FORMAT`, `TRS80_M1_INFO`, `TRS80_KICAD`, `CHECK_REQUIRE` |
 | PlatformIO build, budgets and size report | `pio run -e mega2560_ci`, then `sh scripts/size_check.sh <avr-size> <elf>` and `sh scripts/size_report.sh <avr-size> <elf>` | - | - |
-| Every build option, its flash data below 64 KB | `pio run -e mega2560_ci_options` | - | - |
 | Host tests, plain and with sanitizers | `pio test -e native`, `pio test -e native_asan` | - | - |
 | Arduino IDE build of the nine displays, no warning in the sketch's files | `arduino-cli compile --fqbn arduino:avr:mega M1TestHarness`, the display chosen in `config.h` | arduino-cli with the core and libraries of `.github/actions/arduino-setup` | - |
 | Simulated bench, short set, on both images; its own test | `FIRMWARE_HEX=<image> sh sim/run.sh short`, `sh sim/selftest.sh` | simavr, which `sim/run.sh` builds the first time; a Level II ROM for two scenarios, skipped without it | `FIRMWARE_HEX`, `TRS80_M1_ROM` |
