@@ -3,6 +3,10 @@
 Newest entry first. Versions follow `major.minor.revision`: revision for additions and
 non-breaking changes, minor for breaking changes, major for rewrites.
 
+## 1.7.0 - 7 December 2026 - One firmware, with everything
+
+Work in progress: this entry is completed by the last commit of the release.
+
 ## 1.6.1 - 7 December 2026 - A smaller image, with the same behaviour
 
 The image is 30,743 bytes smaller - 214,289 B with PlatformIO and the ST7796, where 1.6.0 was
