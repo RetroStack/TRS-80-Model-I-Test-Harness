@@ -13,6 +13,7 @@
 #include <M1Shield.h>
 #include <Screen.h>
 
+#include "./JoystickPresence.h"
 #include "./Timing.h"
 #include "./config.h"
 
@@ -56,9 +57,8 @@ constexpr uint16_t JOYSTICK_REPEAT_MS = 250;
 // turns a page or scrolls on a direction would run to the end at once. Such a
 // screen asks this first, after its MENU branch, with a guard of its own
 // (JoystickRepeat), and ignores the action when it says so. An action that
-// includes a button is never held back. Without HARNESS_ENABLE_JOYSTICK no
-// direction is reported twice: the guard is empty and the check is nothing.
-#if HARNESS_ENABLE_JOYSTICK
+// includes a button is never held back. Without a joystick (findJoystick())
+// the library reports no direction, and the check is never true.
 typedef RepeatGuard JoystickRepeat;
 inline bool isJoystickRepeat(ActionTaken action, JoystickRepeat& guard) {
   if ((action & BUTTON_ANY) != 0 || (action & JOYSTICK_ANY) == 0) {
@@ -66,24 +66,38 @@ inline bool isJoystickRepeat(ActionTaken action, JoystickRepeat& guard) {
   }
   return !guard.accept(millis(), JOYSTICK_REPEAT_MS);
 }
-#else
-struct JoystickRepeat {};
-inline bool isJoystickRepeat(ActionTaken, JoystickRepeat&) {
-  return false;
-}
-#endif
 
 // Whether a press may start or confirm something: the stick is at rest, so
 // the press was a button's. A stick held to one side is reported on every
 // pass - also on the one after the pass that opened the screen, or that
 // asked "again?" - and would start or confirm at once. The stick still
 // moves, opens and asks; a run, a second press and a swap take a button.
+// Without a joystick its inputs float, and are not read.
 inline bool pressIsDeliberate() {
-#if HARNESS_ENABLE_JOYSTICK
-  return M1Shield.isJoystickCentered();
-#else
-  return true;
-#endif
+  return !M1Shield.isJoystickActive() || M1Shield.isJoystickCentered();
+}
+
+// The joystick's axes, as the library wires them: PIN_JOYSTICK_X and _Y in
+// its M1Shield.cpp (lines 32-33 at 7551221), which its header does not
+// export.
+constexpr uint8_t JOYSTICK_X_PIN = A12;
+constexpr uint8_t JOYSTICK_Y_PIN = A13;
+
+// Whether a joystick is fitted (JoystickPresence.h): both axes read with the
+// pins' pull-ups on, each twice - the first conversion after the ADC's input
+// has changed is not to be trusted - and then the pins put back as
+// M1Shield.begin() left them. `x` and `y` are what was read, for the log.
+inline bool findJoystick(uint8_t& x, uint8_t& y) {
+  pinMode(JOYSTICK_X_PIN, INPUT_PULLUP);
+  pinMode(JOYSTICK_Y_PIN, INPUT_PULLUP);
+  delay(2);  // an empty pin charges through the pull-up within microseconds
+  M1Shield.getJoystickX();
+  x = M1Shield.getJoystickX();
+  M1Shield.getJoystickY();
+  y = M1Shield.getJoystickY();
+  pinMode(JOYSTICK_X_PIN, INPUT);
+  pinMode(JOYSTICK_Y_PIN, INPUT);
+  return JoystickPresence::found(x, y);
 }
 
 #endif  // BUTTONS_H

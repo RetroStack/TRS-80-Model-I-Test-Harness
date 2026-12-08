@@ -72,6 +72,12 @@ const ButtonPin BUTTON_PINS[] = {{'G', 0}, {'G', 1}, {'K', 0}, {'K', 1}, {'K', 2
 // The joystick's button: Mega pin 39.
 const ButtonPin JOYSTICK_BUTTON_PIN = {'G', 2};
 
+// The joystick's axes: A12 and A13, bits 4 and 5 of port K, read by the ADC
+// on channels 12 and 13. Not busLine("A12"), the Model I's address line.
+const char JOYSTICK_AXES_PORT = 'K';
+const uint8_t JOYSTICK_X_BIT = 4;
+const uint8_t JOYSTICK_Y_BIT = 5;
+
 // A line by its name, or nullptr.
 inline const BusLinePin* busLine(const char* name) {
   for (uint8_t i = 0; i < BUS_LINE_COUNT; i++) {

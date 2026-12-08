@@ -65,9 +65,9 @@ void ShieldTestConsole::loop() {
   down |= M1Shield.isRightPressed() ? (uint8_t)(1 << ShieldButtons::RIGHT) : 0;
   bool changed = ShieldButtons::update(_buttons, down);
 
-  // Without a joystick its inputs float: they are read only in a build that
-  // says one is fitted.
-  if (HARNESS_ENABLE_JOYSTICK != 0) {
+  // Without a joystick its inputs float: they are read only where one was
+  // found at power-on.
+  if (M1Shield.isJoystickActive()) {
     const uint8_t joystick =
         (uint8_t)((uint8_t)M1Shield.getJoystickDirection() |
                   (M1Shield.isJoystickPressed() ? SHIELD_JOYSTICK_PRESSED : 0));
@@ -120,11 +120,13 @@ void ShieldTestConsole::_show() {
   }
 
   setTextInk(*this);
-  if (HARNESS_ENABLE_JOYSTICK != 0) {
-    printText(*this, TX("Joystick: "));
+  printText(*this, TX("Joystick: "));
+  if (M1Shield.isJoystickActive()) {
     print((const __FlashStringHelper*)FlashList::nth(
         SHIELD_JOYSTICK_DIRECTIONS, (uint8_t)(_joystick & (uint8_t)~SHIELD_JOYSTICK_PRESSED)));
     println((_joystick & SHIELD_JOYSTICK_PRESSED) != 0 ? F(", pressed") : F(""));
+  } else {
+    printLine(*this, TX("none found at power-on"));
   }
   if (!isSmallDisplay()) {
     println();

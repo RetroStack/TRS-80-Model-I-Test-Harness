@@ -20,7 +20,7 @@ expect  "Report: firmware=" 5000
 # the other, the arduino-cli image a release publishes.
 expect  "Report: path=" 5000
 expect  " libraryId=" 5000
-expect  "Report: display=ST7796S 480x320 480x320 refresh=OCR2A:200" 5000
+expect  "Report: display=ST7796S 480x320 480x320 refresh=OCR2A:200 joystick=0" 5000
 expect  "Report: target=Model I board=Unknown" 5000
 expect  "Report: busCheck=" 5000
 expect  "Report: freeRam=" 5000

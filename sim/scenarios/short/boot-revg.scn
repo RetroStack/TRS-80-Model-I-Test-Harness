@@ -9,6 +9,9 @@ target  model-i revg
 
 expect  "Boot: TRS-80 Model I Test Harness" 2000
 expect  "Boot: DRAM refresh OCR2A=200" 2000
+# No joystick on the shield: with their pull-ups on, both axes read full
+# scale (JoystickPresence.h), and the joystick stays off.
+expect  "[INFO] Boot: joystick none x=255 y=255" 5000
 expect  "Boot: free RAM" 20000
 
 # Target: nothing moves - the model has no Z80 - but pin 39 is at ground

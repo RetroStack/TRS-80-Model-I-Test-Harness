@@ -40,19 +40,19 @@ The window builds the sketch into `workbench/.build`, which git ignores, and loa
 
 ## The build
 
-The bench builds for the ST7789 320x240 with the joystick fitted:
+The bench builds for the ST7789 320x240, with the joystick fitted; the firmware finds it at
+power-on, as it would on a shield:
 
 ```text
-compiler.cpp.extra_flags=-DHARNESS_DISPLAY=HARNESS_DISPLAY_ST7789_320x240 -DHARNESS_ENABLE_JOYSTICK=1
+compiler.cpp.extra_flags=-DHARNESS_DISPLAY=HARNESS_DISPLAY_ST7789_320x240
 ```
 
-That is not the default build (`M1TestHarness/config.h`: the ST7796 without a joystick), so
-the image is not one a release publishes. The window passes these properties to
-arduino-cli. **An agent's `pb_build` does not**: it passes only the `props` of its own call,
+That is not the default display (`M1TestHarness/config.h`: the ST7796), but it is one a
+release publishes an image for. The window passes these properties to arduino-cli. **An agent's `pb_build` does not**: it passes only the `props` of its own call,
 so give it the same line there:
 
 ```json
-{"tool": "pb_build", "props": ["compiler.cpp.extra_flags=-DHARNESS_DISPLAY=HARNESS_DISPLAY_ST7789_320x240 -DHARNESS_ENABLE_JOYSTICK=1"]}
+{"tool": "pb_build", "props": ["compiler.cpp.extra_flags=-DHARNESS_DISPLAY=HARNESS_DISPLAY_ST7789_320x240"]}
 ```
 
 ## What Patchbay shows that a Model I would not

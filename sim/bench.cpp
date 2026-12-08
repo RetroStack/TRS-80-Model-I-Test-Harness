@@ -86,10 +86,13 @@
 //                                       on to sim/build/traces/<name>.vcd,
 //                                       for scripts/trace/compare.py
 //   trace    stop                       ends it; fails when no line moved
+//   joystick fitted                     the shield's joystick, an optional
+//                                       module: fitted, centred and released;
+//                                       not fitted unless said, and nothing
+//                                       drives its axes
 //   joystick centre | up | down | left | right | up-left | up-right |
 //            down-left | down-right | press | release
-//                                       the shield's joystick; centred and
-//                                       released unless said
+//                                       the fitted joystick; after fitted
 //   mega     reset                      the Mega reset: its button, or a
 //                                       terminal opening the serial port
 //   mega     jump 0                     the Mega jumps to address 0 without a
@@ -285,7 +288,7 @@ const char* usageOf(const std::string& verb) {
       {"trace", "trace: start <name of letters, digits, - and _> | stop"},
       {"mega", "mega: reset | jump 0"},
       {"joystick",
-       "joystick: centre | up | down | left | right | up-left | up-right | down-left | "
+       "joystick: fitted | centre | up | down | left | right | up-left | up-right | down-left | "
        "down-right | press | release"},
       {"restart", "restart: allowed"},
   };
@@ -767,7 +770,12 @@ class Run {
     if (verb == "trace" && parts.size() == 2 && parts[1] == "stop") {
       return bench_->stopTrace() != 0 ? Verdict::PASS : fail_("no line moved while it was traced");
     }
+    if (verb == "joystick" && parts.size() == 2 && parts[1] == "fitted") {
+      bench_->fitJoystick();
+      return Verdict::PASS;
+    }
     if (verb == "joystick" && parts.size() == 2) {
+      const char* const notFitted = "no joystick fitted: \"joystick fitted\" comes first";
       static const struct {
         const char* word;
         int x;
@@ -777,11 +785,17 @@ class Run {
                        {"up-right", 1, -1}, {"down-left", -1, 1}, {"down-right", 1, 1}};
       for (size_t i = 0; i < sizeof(positions) / sizeof(positions[0]); i++) {
         if (parts[1] == positions[i].word) {
+          if (!bench_->joystickFitted()) {
+            return fail_(notFitted);
+          }
           bench_->setJoystick(positions[i].x, positions[i].y);
           return Verdict::PASS;
         }
       }
       if (parts[1] == "press" || parts[1] == "release") {
+        if (!bench_->joystickFitted()) {
+          return fail_(notFitted);
+        }
         bench_->setJoystickButton(parts[1] == "press");
         return Verdict::PASS;
       }

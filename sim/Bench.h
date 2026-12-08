@@ -525,7 +525,7 @@ class Bench {
 
     connectBus_();
     connectSerial_();
-    setJoystick(0, 0);
+    feedJoystick_();
   }
 
   virtual ~Bench() {
@@ -549,6 +549,7 @@ class Bench {
   void setFloatingReadsHigh(bool high) {
     floatingReadsHigh_ = high;
     dirty_ = true;
+    feedJoystick_();
   }
 
   // ---------------------------------------------------------------------
@@ -721,14 +722,27 @@ class Bench {
   // The operator
   // ---------------------------------------------------------------------
 
-  // The shield's joystick: x and y each -1, 0 or 1 (left, centre, right;
+  // The shield's joystick, an optional module: not fitted unless a step
+  // fits it. Fitted, its axes are where setJoystick() put them, centred
+  // until then. Not fitted, nothing drives A12 and A13: each reads the
+  // supply while the firmware has its pull-up on, and otherwise what an
+  // undriven line reads (setFloatingReadsHigh) - 0 V unless said, which the
+  // library would read as a stick held up and to the left.
+  void fitJoystick() {
+    joystickFitted_ = true;
+    feedJoystick_();
+  }
+  bool joystickFitted() const {
+    return joystickFitted_;
+  }
+
+  // Where the fitted stick is: x and y each -1, 0 or 1 (left, centre, right;
   // up, centre, down), as the library reads them: an axis below a quarter of
-  // the supply or above three quarters is moved. Centred unless a step moves
-  // it; an ADC that read 0 would be a stick held up and to the left.
+  // the supply or above three quarters is moved.
   void setJoystick(int x, int y) {
-    const uint32_t mv[] = {0, SUPPLY_MV / 2, SUPPLY_MV};
-    avr_raise_irq(avr_io_getirq(avr_, AVR_IOCTL_ADC_GETIRQ, ADC_IRQ_ADC12), mv[x + 1]);
-    avr_raise_irq(avr_io_getirq(avr_, AVR_IOCTL_ADC_GETIRQ, ADC_IRQ_ADC13), mv[y + 1]);
+    joystickX_ = x;
+    joystickY_ = y;
+    feedJoystick_();
   }
 
   // The joystick's button, on Mega pin 39 with its pull-up: released unless
@@ -973,6 +987,11 @@ class Bench {
   // the other register from the Mega's memory.
   void applyPort_(char port, bool direction, uint8_t value) {
     dirty_ = true;
+    if (port == JOYSTICK_AXES_PORT) {  // a pull-up of an axis, on or off
+      const uint16_t address = pinAddress_(port);
+      feedJoystick_(direction ? value : avr_->data[address + 1],
+                    direction ? avr_->data[address + 2] : value);
+    }
     if (pinsOfPort_[port - 'A'] == 0) {
       return;
     }
@@ -999,6 +1018,30 @@ class Bench {
     writingValue_ = value;
     portChanged_(port);
     writing_ = 0;
+  }
+
+  // The joystick's axes into the ADC (fitJoystick()), from the direction and
+  // latch registers of their port: those the firmware is writing, or those
+  // it has.
+  void feedJoystick_(uint8_t ddr, uint8_t latch) {
+    const int position[] = {joystickX_, joystickY_};
+    const uint8_t bits[] = {JOYSTICK_X_BIT, JOYSTICK_Y_BIT};
+    const int channels[] = {ADC_IRQ_ADC12, ADC_IRQ_ADC13};
+    for (int i = 0; i < 2; i++) {
+      uint32_t mv;
+      if (joystickFitted_) {
+        const uint32_t levels[] = {0, SUPPLY_MV / 2, SUPPLY_MV};
+        mv = levels[position[i] + 1];
+      } else {
+        const bool pullUp = ((ddr >> bits[i]) & 1) == 0 && ((latch >> bits[i]) & 1) != 0;
+        mv = pullUp || floatingReadsHigh_ ? SUPPLY_MV : 0;
+      }
+      avr_raise_irq(avr_io_getirq(avr_, AVR_IOCTL_ADC_GETIRQ, channels[i]), mv);
+    }
+  }
+  void feedJoystick_() {
+    const uint16_t address = pinAddress_(JOYSTICK_AXES_PORT);
+    feedJoystick_(avr_->data[address + 1], avr_->data[address + 2]);
   }
 
   // The board's levels, and the buttons, into the Mega's pin registers.
@@ -1098,6 +1141,9 @@ class Bench {
   std::string loadError_;
   std::string log_;
   bool joystickDown_ = false;
+  bool joystickFitted_ = false;
+  int joystickX_ = 0;  // where a fitted stick is, -1 to 1
+  int joystickY_ = 0;
   uint16_t lowestSp_ = 0xFFFF;  // see lowestStack()
   bool heapKnown_ = false;      // see closestHeapAndStack()
   uint16_t brkvalAt_ = 0;

@@ -48,6 +48,7 @@ const PlainText PLAIN_TEXTS[] = {
     {0x0D9E83A9u, PackedTexts::T_0D9E83A9, "Report: path=%S libraryId=%S"},
     {0x0DD2BE82u, PackedTexts::T_0DD2BE82, "  not run (no Model I)"},
     {0x0DEBF423u, PackedTexts::T_0DEBF423, "KB), "},
+    {0x0E2E02B8u, PackedTexts::T_0E2E02B8, "none found at power-on"},
     {0x0F2D260Au, PackedTexts::T_0F2D260A, " checks inconclusive."},
     {0x0F4AE82Cu, PackedTexts::T_0F4AE82C, "Report: firmware=%S build=%S library=%u.%u.%u"},
     {0x1002FB3Bu, PackedTexts::T_1002FB3B, "Running Bus Check..."},

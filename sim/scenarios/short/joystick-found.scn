@@ -1,0 +1,37 @@
+name    A joystick on the shield: found at power-on, and it moves the menus
+#
+# The joystick is an optional module. At power-on the harness reads its two
+# axes with the pins' pull-ups on (JoystickPresence.h): a stick at rest holds
+# them near the middle, and the joystick is switched on. Without one both
+# axes read full scale, and it stays off - every other scenario.
+
+target  model-i revg
+joystick fitted
+
+expect  "[INFO] Boot: joystick found x=127 y=127" 5000
+wait    "opening screen 'Main Menu'" 60000
+select  "About"
+wait    "opening screen 'About'" 5000
+press   RIGHT
+expect  "Report: display=ST7796S 480x320 480x320 refresh=OCR2A:200 joystick=1" 20000
+expect  "Report: END" 20000
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+
+# The stick moves the cursor: one step down from About, held for less than
+# the library's repeat delay (400 ms) once the menu is drawn and reading
+# its input again. SELECT then opens the row below.
+run     3000
+joystick down
+run     200
+joystick centre
+run     200
+press   SELECT
+expect  "MenuScreen[Main Menu]: actionTaken(): item 13 'Shield Test' activated" 5000
+wait    "opening screen 'Shield Test'" 5000
+
+refuse  "[ERR"
+rules   clean
+fights  none
+# No refresh line: About and Shield Test do not hold the bus with the
+# refresh running.

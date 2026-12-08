@@ -148,31 +148,6 @@ jobs:
       - name: Simulated bench, its own test
         run: FIRMWARE_HEX=.pio/build/mega2560_ci/firmware.hex sh sim/selftest.sh
 
-      # The build options of M1TestHarness/config.h, all switched on (the
-      # joystick), so that no optional code path stops compiling unnoticed.
-      # Not a configuration to flash.
-      - name: Build with every option on
-        run: pio run -e mega2560_ci_options
-
-      # Not a configuration to flash, so not held to the budgets; but its flash
-      # data has to end below 64 KB like every image's, or the options' log
-      # lines and tables read as other bytes (scripts/size_check.sh).
-      - name: Flash data of the every-option build below 64 KB
-        shell: bash
-        run: >
-          FLASH_BUDGET=253952 RAM_BUDGET=8192
-          sh scripts/size_check.sh
-          "$HOME/.platformio/packages/toolchain-atmelavr/bin/avr-size"
-          .pio/build/mega2560_ci_options/firmware.elf | tee .pio/build/mega2560_ci_options/sizes.txt
-
-      # The every-option image on the bench as well: its joystick - centred,
-      # as the bench leaves it - must not change how it boots or what the bus
-      # check finds.
-      - name: Simulated bench, two scenarios on the every-option image
-        run: >
-          FIRMWARE_HEX=.pio/build/mega2560_ci_options/firmware.hex sh sim/run.sh
-          sim/scenarios/short/boot-revg.scn sim/scenarios/short/bus-check-data-line-shorted.scn
-
       # What this run built and saw, for whoever looks into it later: the
       # images and ELFs (a size report or a crash address needs the ELF), their
       # sizes, and every scenario's whole log - also when a step failed.
@@ -185,9 +160,6 @@ jobs:
             .pio/build/mega2560_ci/firmware.hex
             .pio/build/mega2560_ci/firmware.elf
             .pio/build/mega2560_ci/sizes.txt
-            .pio/build/mega2560_ci_options/firmware.hex
-            .pio/build/mega2560_ci_options/firmware.elf
-            .pio/build/mega2560_ci_options/sizes.txt
             sim/build/logs/
           if-no-files-found: warn
 

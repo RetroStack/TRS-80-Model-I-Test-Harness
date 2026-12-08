@@ -70,20 +70,6 @@
 #endif
 
 // ---------------------------------------------------------------------------
-// Joystick: HARNESS_ENABLE_JOYSTICK
-// ---------------------------------------------------------------------------
-//
-// 1 = menus and screens also react to the shield's joystick.
-//
-// The joystick is an optional module. Without one its two analog inputs
-// float and are read as random movement, so this is off unless a joystick is
-// fitted.
-
-#ifndef HARNESS_ENABLE_JOYSTICK
-#define HARNESS_ENABLE_JOYSTICK 0
-#endif
-
-// ---------------------------------------------------------------------------
 // Boot logo: HARNESS_BOOT_LOGO_MS
 // ---------------------------------------------------------------------------
 //
@@ -123,7 +109,9 @@
 //   circuit and have not been confirmed on machines;
 // - the crosstalk check of the bus check (Crosstalk.h), which looks for
 //   lines that follow each other. What it finds is reported as inconclusive.
-// The debug-level lines (LOG_DEBUG, see globals.h) are written too.
+// The debug-level lines (LOG_DEBUG, see globals.h) are written too, and
+// the shield's joystick, an optional module, is used where one is found at
+// power-on (JoystickPresence.h).
 //
 // The options that chose these are gone. A build that still sets one stops
 // here, rather than build something other than what it asks for.
@@ -133,6 +121,9 @@
 #endif
 #ifdef HARNESS_DEBUG
 #error "HARNESS_DEBUG is gone since 1.7.0: every build writes the debug lines"
+#endif
+#ifdef HARNESS_ENABLE_JOYSTICK
+#error "HARNESS_ENABLE_JOYSTICK is gone since 1.7.0: a joystick is found at power-on"
 #endif
 #ifdef HARNESS_BOARD_MAP
 #error "HARNESS_BOARD_MAP is gone since 1.7.0: the display decides (config.h)"

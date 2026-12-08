@@ -1,0 +1,4 @@
+# must fail: no joystick fitted
+name    The joystick moved on a shield that has none
+target  nothing
+joystick up

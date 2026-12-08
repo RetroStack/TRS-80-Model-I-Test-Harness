@@ -17,7 +17,7 @@ kind = "m1"
 [firmware]
 sketch = "../M1TestHarness"
 libraries = ["../../../Arduino_M1_Library"]
-properties = ["compiler.cpp.extra_flags=-DHARNESS_DISPLAY=HARNESS_DISPLAY_ST7789_320x240 -DHARNESS_ENABLE_JOYSTICK=1"]
+properties = ["compiler.cpp.extra_flags=-DHARNESS_DISPLAY=HARNESS_DISPLAY_ST7789_320x240"]
 
 [workspace]
 projects = ["../M1TestHarness", "."]

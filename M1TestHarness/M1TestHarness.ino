@@ -171,9 +171,16 @@ void setup() {
   Globals.logger.infoF(F("Boot: display %s, %ux%u"), displayProvider.getName(),
                        M1Shield.getScreenWidth(), M1Shield.getScreenHeight());
 
-#if HARNESS_ENABLE_JOYSTICK
-  M1Shield.activateJoystick();  // only with a joystick fitted, see config.h
-#endif
+  // The joystick is an optional module: switched on only where one is
+  // found (JoystickPresence.h). Without one its inputs float.
+  uint8_t joystickX;
+  uint8_t joystickY;
+  const bool joystickFound = findJoystick(joystickX, joystickY);
+  if (joystickFound) {
+    M1Shield.activateJoystick();
+  }
+  Globals.logger.infoF(F("Boot: joystick %S x=%u y=%u"), joystickFound ? F("found") : F("none"),
+                       joystickX, joystickY);
 
   // The logo, for HARNESS_BOOT_LOGO_MS or until a button is pressed.
   drawLogo(displayProvider.getGFX(), displayProvider.getScreenWidth(),
