@@ -148,9 +148,9 @@ jobs:
       - name: Simulated bench, its own test
         run: FIRMWARE_HEX=.pio/build/mega2560_ci/firmware.hex sh sim/selftest.sh
 
-      # The build options of M1TestHarness/config.h, all switched on (debug
-      # log, experimental features, joystick), so that no optional code path
-      # stops compiling unnoticed. Not a configuration to flash.
+      # The build options of M1TestHarness/config.h, all switched on (the
+      # joystick), so that no optional code path stops compiling unnoticed.
+      # Not a configuration to flash.
       - name: Build with every option on
         run: pio run -e mega2560_ci_options
 
@@ -165,9 +165,9 @@ jobs:
           "$HOME/.platformio/packages/toolchain-atmelavr/bin/avr-size"
           .pio/build/mega2560_ci_options/firmware.elf | tee .pio/build/mega2560_ci_options/sizes.txt
 
-      # The every-option image on the bench as well: its debug lines, the
-      # cassette suite it offers and its joystick - centred, as the bench
-      # leaves it - must not change how it boots or what the bus check finds.
+      # The every-option image on the bench as well: its joystick - centred,
+      # as the bench leaves it - must not change how it boots or what the bus
+      # check finds.
       - name: Simulated bench, two scenarios on the every-option image
         run: >
           FIRMWARE_HEX=.pio/build/mega2560_ci_options/firmware.hex sh sim/run.sh

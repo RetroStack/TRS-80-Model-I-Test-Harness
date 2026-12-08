@@ -424,20 +424,18 @@ struct BusCheckConsole::Results {
   TestOutcome testRelease;
   uint16_t releaseLowSamples;
 
-  // Lines that follow each other (Crosstalk.h). OFF: the check is not in this
-  // build. SKIPPED: lines are stuck, and a stuck line follows nothing or
-  // everything. `crosstalk` is valid when DONE.
-  enum class CrosstalkRun : uint8_t { OFF, SKIPPED, DONE };
+  // Lines that follow each other (Crosstalk.h). SKIPPED: lines are stuck,
+  // and a stuck line follows nothing or everything. `crosstalk` is valid
+  // when DONE.
+  enum class CrosstalkRun : uint8_t { SKIPPED, DONE };
   CrosstalkRun crosstalkRun;
   Crosstalk::Result crosstalk;
 
-  // The two states a build without the check never has. Asked this way,
-  // such a build carries none of the code that reports them.
   bool crosstalkDone() const {
-    return HARNESS_EXPERIMENTAL != 0 && crosstalkRun == CrosstalkRun::DONE;
+    return crosstalkRun == CrosstalkRun::DONE;
   }
   bool crosstalkSkipped() const {
-    return HARNESS_EXPERIMENTAL != 0 && crosstalkRun == CrosstalkRun::SKIPPED;
+    return crosstalkRun == CrosstalkRun::SKIPPED;
   }
 
   // Pairs of lines were found. The check is experimental (config.h): that is
@@ -975,18 +973,15 @@ void BusCheckConsole::_runBusChecks(Results& results) {
 
   // Lines that follow each other. Experimental (config.h): not yet proven on
   // a machine that is known to be good.
-  results.crosstalkRun = Results::CrosstalkRun::OFF;
   results.crosstalk.count = 0;
   results.crosstalk.more = false;
-  if (HARNESS_EXPERIMENTAL != 0) {
-    if (results.data.any() || results.address.any() || results.control.lines.any()) {
-      results.crosstalkRun = Results::CrosstalkRun::SKIPPED;
-    } else {
-      _beginStep(TX("Testing crosstalk..."), 70);
-      BusChecks::verifyCrosstalk(results.crosstalk);
-      results.crosstalkRun = Results::CrosstalkRun::DONE;
-      _endStep(85);
-    }
+  if (results.data.any() || results.address.any() || results.control.lines.any()) {
+    results.crosstalkRun = Results::CrosstalkRun::SKIPPED;
+  } else {
+    _beginStep(TX("Testing crosstalk..."), 70);
+    BusChecks::verifyCrosstalk(results.crosstalk);
+    results.crosstalkRun = Results::CrosstalkRun::DONE;
+    _endStep(85);
   }
 }
 
@@ -1216,10 +1211,8 @@ void BusCheckConsole::_printResults(const Results& results) {
     // Neither of the two is pulled LOW, so nothing shows one following the
     // other.
     printWrapped(*this, TX("A bridge between WR* and OUT*"), 2);
-  } else if (results.crosstalkSkipped()) {
-    printWrapped(*this, TX("Crosstalk (not run: lines are stuck)"), 2);
   } else {
-    printWrapped(*this, TX("Crosstalk (experimental, not in this build)"), 2);
+    printWrapped(*this, TX("Crosstalk (not run: lines are stuck)"), 2);
   }
 }
 

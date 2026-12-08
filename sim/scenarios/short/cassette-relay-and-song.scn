@@ -11,17 +11,13 @@ wait    "opening screen 'Main Menu'" 60000
 select  "Cassette"
 wait    "opening screen 'Cassette'" 5000
 
-# Cass. Tests is offered in an experimental build only: the cursor opens on
-# Song Player, and Motor Relay is the row below it.
-press   DOWN
-press   SELECT
+select  "Motor Relay"
 expect  "Cassette: motor relay On" 5000
 press   SELECT
 expect  "Cassette: motor relay Off" 5000
 press   SELECT
 expect  "Cassette: motor relay On" 5000
-press   UP
-press   SELECT
+select  "Song Player"
 expect  "Cassette: motor relay Off, on leaving the menu" 5000
 wait    "opening screen 'Song Player'" 5000
 

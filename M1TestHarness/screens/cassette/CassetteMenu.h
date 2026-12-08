@@ -13,8 +13,9 @@
 // bit, so the value shown is what this menu wrote last. On the way out to
 // the main menu a relay that is on is switched off.
 //
-// The cassette tests are offered only in a build with HARNESS_EXPERIMENTAL
-// (config.h); otherwise the row shows "WIP" and cannot be opened.
+// The cassette tests are experimental (config.h): their limits come from
+// the circuit and have not been confirmed on machines, and their screen
+// says so.
 class CassetteMenu : public MenuScreen {
  public:
   CassetteMenu();
@@ -23,7 +24,6 @@ class CassetteMenu : public MenuScreen {
  protected:
   Screen* _getSelectedMenuItemScreen(int index) override;
   const __FlashStringHelper* _getMenuItemConfigValueF(uint8_t index) override;
-  bool _isMenuItemEnabled(uint8_t index) const override;
 
  private:
   bool _remoteActive;

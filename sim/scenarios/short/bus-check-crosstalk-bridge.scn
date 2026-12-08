@@ -1,0 +1,25 @@
+name    Rev G, D3 and D4 bridged: the bus check's crosstalk check finds the pair
+#
+# Two data lines shorted to each other. Neither is stuck: each follows
+# whatever drives the other. The line checks pass, and the crosstalk check
+# (Crosstalk.h, experimental) pulls each line LOW in turn against the
+# pull-ups on the others and sees the other follow. A pair is INCONCLUSIVE,
+# not FAIL, until the check has been confirmed on a machine that is known
+# to be good; with the reset nobody presses, the run has two.
+
+target  model-i revg
+fault   bridge D3 D4
+
+expect  "Diag: data stuckHigh=0000 stuckLow=0000" 60000
+expect  "Diag: address stuckHigh=0000 stuckLow=0000" 5000
+expect  "Diag: control stuckHigh=0000 stuckLow=0000" 5000
+expect  "[WARN] Diag: crosstalk D3 - D4" 10000
+expect  "[WARN] Diag: crosstalk pairs=1 more=No notJudged data=00 address=0000 control=000" 5000
+expect  "Diag: reset INCONCLUSIVE" 10000
+expect  "[WARN] Diag: RESULT INCONCLUSIVE inconclusive=2" 5000
+
+refuse  "[ERR"
+rules   clean
+fights  none
+# No refresh line: the run ends with the bus check, which holds the bus
+# without the refresh, and nothing holds it with the refresh afterwards.

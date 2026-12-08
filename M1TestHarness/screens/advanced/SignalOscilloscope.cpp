@@ -641,7 +641,6 @@ void SignalOscilloscope::_changePage(int step) {
 
   // Which traces are shown, by the names beside them. Turning a page is not
   // an event of the run: a debug line.
-#if HARNESS_DEBUG
   char first[SCOPE_LABEL_SIZE];
   char last[SCOPE_LABEL_SIZE];
   scopeSignalLabel((uint8_t)_getFirstSignalOnCurrentPage(), false, first);
@@ -649,7 +648,6 @@ void SignalOscilloscope::_changePage(int step) {
                    false, last);
   LOG_DEBUG(F("Scope: page %u of %u, %s to %s"), (unsigned int)(_currentPage + 1),
             (unsigned int)_pageCount(), first, last);
-#endif
 }
 
 // The empty plot and its labels. The traces are added by loop(), a column at

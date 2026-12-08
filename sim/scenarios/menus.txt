@@ -11,8 +11,8 @@
 #   then one row a line, in order, as the firmware writes it.
 #
 # scripts/check_menus.py, run by scripts/check.sh, compares every list with
-# its source. A menu that greys out rows (Cassette, Signal Gen) is not here:
-# its rows are counted with UP and DOWN.
+# its source. A menu that greys out rows (Signal Gen) is not here: its rows
+# are counted with UP and DOWN.
 
 menu   Main Menu
 from   M1TestHarness/screens/MainMenu.cpp menuItems
@@ -61,6 +61,13 @@ opens  kept rom
 ROM Detection
 ROM Viewer
 ROM Dump
+
+menu   Cassette
+from   M1TestHarness/screens/cassette/CassetteMenu.cpp menuItems
+opens  kept cassette
+Cass. Tests
+Song Player
+Motor Relay
 
 menu   Video
 from   M1TestHarness/screens/video/VideoMenu.cpp menuItems

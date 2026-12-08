@@ -210,15 +210,8 @@ extern GlobalsClass Globals;
 //
 //   LOG_DEBUG(F("Detect: probing %04X"), address);
 //
-// With HARNESS_DEBUG 0 (the default, config.h) the line is not compiled in:
-// no flash for its text, and its arguments are not evaluated.
-#if HARNESS_DEBUG
+// Every build writes them, beside the library's own [DBUG] lines.
 #define LOG_DEBUG(...) Globals.logger.debugF(__VA_ARGS__)
-#else
-#define LOG_DEBUG(...) \
-  do {                 \
-  } while (0)
-#endif
 
 // The RAM that is free right now: the gap between the top of the heap and the
 // stack. Memory that was freed below the top of the heap is not in it, so

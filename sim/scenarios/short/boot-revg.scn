@@ -23,6 +23,8 @@ wait    "opening screen 'Bus Check'" 15000
 expect  "Diag: data stuckHigh=0000 stuckLow=0000" 20000
 expect  "Diag: address stuckHigh=0000 stuckLow=0000" 5000
 expect  "Diag: control stuckHigh=0000 stuckLow=0000" 5000
+# The crosstalk check finds no two lines that follow each other.
+expect  "[INFO] Diag: crosstalk pairs=0 more=No notJudged data=00 address=0000 control=000" 5000
 expect  "Diag: TEST* release PASS" 5000
 expect  "Diag: reset INCONCLUSIVE" 10000
 expect  "[WARN] Diag: RESULT INCONCLUSIVE inconclusive=1" 5000

@@ -11,8 +11,7 @@
 // paths are and what a reading has to be.
 //
 // Experimental (config.h): the limits are derived from the circuit and have
-// not been confirmed on machines. The Cassette menu offers the suite only in
-// a build with HARNESS_EXPERIMENTAL.
+// not been confirmed on machines, and the introduction says so.
 //
 // What it needs. The cassette cable between the Model I's cassette socket
 // and the shield, with nothing else on it, and the Model I's bus: the relay

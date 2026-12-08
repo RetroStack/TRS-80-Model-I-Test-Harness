@@ -1,0 +1,29 @@
+name    The cassette tests with no cassette cable: every step runs, and nothing comes back
+#
+# The suite (experimental: its limits come from the circuit) switches the
+# motor relay, drives the cassette output and reads the input back through
+# the cable. The bench has no cable: the contacts at rest read HIGH, which
+# passes, and every loop has no answer - inconclusive, not a failure. The
+# relay pins are never both outputs (rule both-relays), and the bus is held
+# with the refresh running.
+
+target  model-i revg
+wait    "opening screen 'Main Menu'" 60000
+select  "Cassette"
+wait    "opening screen 'Cassette'" 5000
+select  "Cass. Tests"
+wait    "opening screen 'Cass. Tests'" 5000
+press   RIGHT
+expect  "Cassette: START steps=11" 5000
+expect  "[WARN] Cassette: Motor relay NO ANSWER" 20000
+expect  "[INFO] Cassette: Contacts at rest PASS" 5000
+expect  "[WARN] Cassette: Endurance NO ANSWER" 60000
+# The result is read, not watched: a full page of it waits for a button.
+press   RIGHT
+press   RIGHT
+expect  "[WARN] Cassette: RESULT INCONCLUSIVE passed=1 failed=0 noAnswer=8" 20000
+
+refuse  "[ERR"
+rules   clean
+fights  none
+refresh below 2000

@@ -64,10 +64,7 @@ Screen* CassetteMenu::_getSelectedMenuItemScreen(int index) {
   }
   switch (index) {
     case ITEM_TEST_SUITE:
-      // The row can be opened only in an experimental build (below). Asking
-      // the same constant here keeps the suite out of every other build's
-      // flash: it is compiled everywhere and linked only where it is offered.
-      return HARNESS_EXPERIMENTAL != 0 ? makeScreen<CassetteTestSuiteConsole>() : nullptr;
+      return makeScreen<CassetteTestSuiteConsole>();
 
     case ITEM_SONG_PLAYER:  // Song Player
       return makeScreen<CassetteSongPlayerMenu>();
@@ -89,10 +86,8 @@ const __FlashStringHelper* CassetteMenu::_getMenuItemConfigValueF(uint8_t index)
     return busRefusedRowValue();
   }
   switch (index) {
-    case ITEM_TEST_SUITE:
-      // Why the row cannot be selected: experimental, see
-      // _isMenuItemEnabled(). Where it can, the last run's result.
-      return HARNESS_EXPERIMENTAL != 0 ? Globals.getLastOutcomeMark(TestArea::CASSETTE) : F("WIP");
+    case ITEM_TEST_SUITE:  // the last run's result
+      return Globals.getLastOutcomeMark(TestArea::CASSETTE);
     case ITEM_REMOTE_CONTROL:
       return _remoteActive ? F("On") : F("Off");
     default:
@@ -127,17 +122,4 @@ void CassetteMenu::_toggleRemote() {
 
   // Redraw the menu to show updated config value
   refreshMenu();
-}
-
-bool CassetteMenu::_isMenuItemEnabled(uint8_t index) const {
-  switch (index) {
-    case ITEM_TEST_SUITE:
-      // Off unless the build asks for experimental features (config.h): the
-      // suite judges what it measures, but against limits that come from the
-      // circuit and have not been confirmed on machines. See the class
-      // comment in CassetteTestSuiteConsole.h.
-      return HARNESS_EXPERIMENTAL != 0;
-    default:
-      return true;
-  }
 }

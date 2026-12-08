@@ -95,17 +95,6 @@
 #endif
 
 // ---------------------------------------------------------------------------
-// Debug log: HARNESS_DEBUG
-// ---------------------------------------------------------------------------
-//
-// 1 = debug-level lines (LOG_DEBUG, see globals.h) are written to the serial
-// log. 0 = they are not compiled in and cost neither flash nor time.
-
-#ifndef HARNESS_DEBUG
-#define HARNESS_DEBUG 0
-#endif
-
-// ---------------------------------------------------------------------------
 // Build identifier: HARNESS_BUILD_ID
 // ---------------------------------------------------------------------------
 //
@@ -124,41 +113,46 @@
 // reads "unknown" where nothing sets it. The report shows it.
 
 // ---------------------------------------------------------------------------
-// Experimental features: HARNESS_EXPERIMENTAL
+// One firmware: what every build has
 // ---------------------------------------------------------------------------
 //
-// 1 = features that are written but not yet proven on a known-good Model I
-// can be selected. Their results are not to be trusted until they have been.
-// Today that is:
+// Since 1.7.0 every build has every feature, and the display is the only
+// choice. Two of them are not yet proven on a known-good Model I, and say so
+// on their screens:
 // - the cassette tests, whose limits (CassetteChecks.h) come from the
 //   circuit and have not been confirmed on machines;
 // - the crosstalk check of the bus check (Crosstalk.h), which looks for
 //   lines that follow each other. What it finds is reported as inconclusive.
+// The debug-level lines (LOG_DEBUG, see globals.h) are written too.
+//
+// The options that chose these are gone. A build that still sets one stops
+// here, rather than build something other than what it asks for.
 
-#ifndef HARNESS_EXPERIMENTAL
-#define HARNESS_EXPERIMENTAL 0
+#ifdef HARNESS_EXPERIMENTAL
+#error "HARNESS_EXPERIMENTAL is gone since 1.7.0: every build has its features"
+#endif
+#ifdef HARNESS_DEBUG
+#error "HARNESS_DEBUG is gone since 1.7.0: every build writes the debug lines"
+#endif
+#ifdef HARNESS_BOARD_MAP
+#error "HARNESS_BOARD_MAP is gone since 1.7.0: the display decides (config.h)"
 #endif
 
 // ---------------------------------------------------------------------------
-// Board map: HARNESS_BOARD_MAP
+// Board map
 // ---------------------------------------------------------------------------
 //
-// 1 = Diagnosis can draw each board with its parts coloured by state, and
-// show the board's link to RetroStack's site as a QR code (UP on the
-// ledger page). It follows the display: on the colour panels, not on the
-// 128x64 ones, which have neither the room nor the flash to spare. Their
-// ledger still writes each board's link into the serial log.
-//
-// With HARNESS_EXPERIMENTAL as well: since 1.6.1 the map's 10 KB of flash and
-// the experimental features' 9 KB fit together in the 253,952 bytes the Mega
-// has for a sketch (1.6.0 left the map out of such a build).
+// HARNESS_BOARD_MAP 1: Diagnosis can draw each board with its parts coloured
+// by state, and show the board's link to RetroStack's site as a QR code (UP
+// on the ledger page). It follows the display: on the colour panels, not on
+// the 128x64 ones, where the board would be 13 pixels tall and the parts'
+// states, told apart by colour, could not be. Their ledger lists the parts
+// by state instead, and still writes each board's link into the serial log.
 
-#ifndef HARNESS_BOARD_MAP
 #if HARNESS_DISPLAY == HARNESS_DISPLAY_SSD1306 || HARNESS_DISPLAY == HARNESS_DISPLAY_SH1106
 #define HARNESS_BOARD_MAP 0
 #else
 #define HARNESS_BOARD_MAP 1
-#endif
 #endif
 
 #endif  // HARNESS_CONFIG_H

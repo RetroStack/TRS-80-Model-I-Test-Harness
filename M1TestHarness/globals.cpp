@@ -390,10 +390,9 @@ void logSystemReport() {
           F("Arduino"),
 #endif
           (const __FlashStringHelper*)LIBRARY_ID);
-  logInfo(TX("Report: display=%s %ux%u refresh=OCR2A:%u joystick=%u experimental=%u debug=%u"),
+  logInfo(TX("Report: display=%s %ux%u refresh=OCR2A:%u joystick=%u"),
           M1Shield.getDisplayProvider().getName(), M1Shield.getScreenWidth(),
-          M1Shield.getScreenHeight(), (unsigned int)OCR2A, (unsigned int)HARNESS_ENABLE_JOYSTICK,
-          (unsigned int)HARNESS_EXPERIMENTAL, (unsigned int)HARNESS_DEBUG);
+          M1Shield.getScreenHeight(), (unsigned int)OCR2A, (unsigned int)HARNESS_ENABLE_JOYSTICK);
 
   // What the harness wrote last to the two video settings; they cannot be
   // read back from the machine.
@@ -422,9 +421,7 @@ void logSystemReport() {
           Globals.getLastOutcomeWord(TestArea::EI_RAM));
   logInfo(TX("Report: keyboard=%S eiWrites=%S"), Globals.getLastOutcomeWord(TestArea::KEYBOARD),
           Globals.getLastOutcomeWord(TestArea::EI_WRITES));
-  if (HARNESS_EXPERIMENTAL != 0) {  // the only builds with the cassette suite
-    logInfo(TX("Report: cassette=%S"), Globals.getLastOutcomeWord(TestArea::CASSETTE));
-  }
+  logInfo(TX("Report: cassette=%S"), Globals.getLastOutcomeWord(TestArea::CASSETTE));
   logInfo(TX("Report: freeRam=%u minFree=%u uptime=%lus"), freeRamBytes(), minFreeRamBytes(),
           millis() / 1000UL);
 
