@@ -3,9 +3,123 @@
 Newest entry first. Versions follow `major.minor.revision`: revision for additions and
 non-breaking changes, minor for breaking changes, major for rewrites.
 
-## 1.7.0 - 7 December 2026 - One firmware, with everything
+## 1.7.0 - 8 December 2026 - One firmware, with everything
 
-Work in progress: this entry is completed by the last commit of the release.
+There is one firmware now, with every feature in it: what is chosen is the display. The
+cassette tests and the bus check's crosstalk check, which only an experimental build had,
+are in every build and say on their screens that they are experimental; the harness's
+debug lines are written; the shield's joystick is found at power-on and used where it is.
+1.6.1 made the room - the largest image is 224,489 B of the 248,000 B budget - and the three
+RAM suites made one screen class pay for the RAM.
+
+**Read before installing:**
+
+- **None of it has run on a machine yet**, 1.6.1 included: builds, host tests and the
+  simulated bench (below). The joystick's detection in particular has not been tried on a
+  shield, with the module or without it.
+- **Every bus check runs the crosstalk check**, at start-up too: some 30 ms more with
+  `TEST*` held, 100 ms at most. A pair of lines it finds makes the bus check INCONCLUSIVE,
+  not FAIL - on a long or crushed cable that may happen where nothing is wrong.
+- **Build options are gone:** `HARNESS_EXPERIMENTAL`, `HARNESS_DEBUG`,
+  `HARNESS_ENABLE_JOYSTICK` and `HARNESS_BOARD_MAP`. A build that still sets one stops with
+  an error that says what replaced it. `pio run -e mega2560_debug` and `-e
+  mega2560_ci_options` are gone with them.
+- **The report's display line** has lost `experimental=` and `debug=`; `joystick=` says
+  whether one was found. `Report: cassette=` is always written.
+- **Your library copy has to be on `7551221`**, as for 1.6.0 and 1.6.1 - and that commit has
+  to be on GitHub for CI, which has failed at its set-up since 4 December.
+
+### One firmware
+
+- **The cassette tests:** Cassette > Cass. Tests opens them, with the last result beside the
+  row; no more "WIP". Their limits come from the circuit and have not been confirmed on
+  machines, and their screen says so.
+- **The crosstalk check** runs in every bus check after the line checks, where no line is
+  stuck. It pulls one line LOW at a time against the pull-ups on the others and lists the
+  pairs that follow each other, as inconclusive. "Not checked" names what it cannot see, a
+  bridge between `WR*` and `OUT*`.
+- **The debug lines** - the DRAM menu opened, a key let go, a page of the oscilloscope
+  turned - are written, beside the library's own `[DBUG]` lines.
+- **The board map** follows the display: on the colour panels, not on the 128x64 ones.
+
+### The joystick, found at power-on
+
+The joystick is an optional module, and without one its two analog inputs float: a build
+that switched it on read random movement, so it was off unless built in. Now the harness
+turns on the pull-ups of A12 and A13 for a moment at power-on and reads both axes. An empty
+pin reads full scale; a stick at rest holds an axis near the middle. Either axis below 224
+of 255 is a stick, and the joystick is switched on (`JoystickPresence.h`). The boot log
+says which: `Boot: joystick found x=127 y=127`, `Boot: joystick none x=255 y=255`. A stick
+held down and to the right at power-on reads as none: start with it at rest. Without a
+joystick Shield Test says "Joystick: none found at power-on", and nothing reads the stick.
+
+### Room in RAM
+
+On the AVR every screen class's table of virtual functions is kept in RAM, and the cassette
+suite's takes 62 B. The SH1106 image had 60 B to spare. And measuring it showed that the
+image a release publishes was short already: the arduino-cli build has 111 B more static
+RAM than PlatformIO's - the Wire library's buffers, which the Arduino builder links in
+through Adafruit BusIO although a colour panel never uses them - and
+`ram-mirror-report.scn`'s rule that 400 B of RAM stay untouched read 334 B on it in 1.6.1,
+300 B in 1.6.0. CI never ran it there: its set-up has failed since 4 December.
+
+- **The DRAM, VRAM and EI RAM suites are one class**, `RAMTestSuiteConsole` with the memory
+  it runs on; each memory's introduction and run is in the source file of its folder. What
+  they show and log is unchanged. Static RAM 202 B less, flash 0.8 KB less.
+- With every feature in: PlatformIO 3,336 B of static RAM (1.6.1: 3,478 B), arduino-cli
+  3,449 B (3,589 B); the SH1106 has 200 B to spare, the SSD1306 325 B. Untouched RAM in
+  `ram-mirror-report.scn`: 583 B on the PlatformIO image (1.6.1: 445 B), 462 B on the
+  arduino-cli one (334 B). Heap and stack hold 3,244 B at most (3,240 B): the joystick's
+  repeat guard in Screen Mirror.
+
+### Bench
+
+- The menu table has the Cassette menu, and the relay scenario selects its rows by label.
+- New scenarios for what every image now has and the bench never ran:
+  `bus-check-crosstalk-bridge` (D3 and D4 bridged: the pair found, INCONCLUSIVE),
+  `cassette-suite-no-cable` (eleven steps, nothing back: INCONCLUSIVE; the relays never both
+  outputs, the refresh running), `joystick-found` (found, in the report, moves the main
+  menu).
+- **The joystick is not fitted unless a scenario says `joystick fitted`.** An axis with
+  nothing on it reads the supply while its pull-up is on and 0 V otherwise, so a firmware
+  that forgot the pull-ups finds a stick held up and to the left; a build that did was
+  tried once by hand, and `boot-revg` failed. A stick moved where none is fitted is refused
+  (a self-test).
+
+### Notes
+
+- **Left out:** the board map on the 128x64 panels (13 pixels of board, and states told
+  apart by colour); a crosstalk pair as a FAIL, which needs a place in the ledger (TODO);
+  a joystick setting, which nothing would keep over a power cycle.
+- **The bench's "stack down to" can read up to 255 bytes too deep** (1.6.1, not fixed).
+- The flash budget is still 248,000 B; the largest image is 23,511 B below it.
+
+### Verification
+
+- **Builds:** the PlatformIO image with warnings as errors, and the nine displays with
+  arduino-cli, no warning in the sketch's files; every image within its budgets, its flash
+  data below 64 KB, no `CSWTCH` table in RAM. A build that sets a removed option stops at
+  its `#error` (each of the four tried).
+- **Host tests:** 889, all passed with clang, with GCC 15 as CI builds them, and with clang
+  under AddressSanitizer and UndefinedBehaviorSanitizer; each commit's with clang.
+- **`check.sh`:** every rule passes but 6 and 15, which look at the local library folder.
+- **The simulated bench:** all 91 scenarios pass (61 short, 30 long), on the PlatformIO
+  image and on the arduino-cli ST7796 one; the bench's own test passes.
+- **Against 1.6.1, line by line and screen by screen:** every scenario run twice, once with
+  every console write and ink change echoed and timed, once as built. With the RAM suites
+  made one class (before any feature changed), all 88 scenarios of 1.6.1 log the same lines
+  and show the same text in the same colours. With every feature in, the same holds once
+  what is new on purpose is taken out: the boot joystick line, the crosstalk lines and
+  results section, "Not checked", the three kinds of `[DBUG]` line, the report's display and
+  cassette lines, Shield Test's joystick line. Measured values aside: the version and
+  build, RAM figures, how often the interface's clock ticked in its second, how long the
+  motor ran, what was counted while a Z80 runs.
+- **Time** (simulated, so exact): the RAM passes, a redraw of the Screen Mirror, judging,
+  telling and reading the ledger take what they took in 1.6.1; wrapped text 1.5% less. The
+  longest DRAM refresh gap of any scenario is 1,649 us, under the 2,000 us the rules allow.
+- **Stack:** the deepest point is where it was (0x1B05). Where nothing deeper runs, the
+  bench reports 0x1F02 now - its 1.6.1 artifact, the stack pointer read between the two
+  writes of `vsnprintf`'s prologue; it was at 0x1FF4.
 
 ## 1.6.1 - 7 December 2026 - A smaller image, with the same behaviour
 
