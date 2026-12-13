@@ -81,9 +81,16 @@ void GlobalsClass::setBoardRevision(BoardRevision rev) {
   // The evidence stays. It is about the machine on the cable, which is the
   // same one; the revision says which parts stand behind it, and it is set
   // after the boot checks have run, every time the harness is switched on.
-  // A swap does not stay: its two parts are numbers in a table of parts.
+  // But what is a fact of one family of boards and not of the other goes
+  // with a change of family: a Japanese board set after the start lists no
+  // answer at 3000, where its ROM socket D is. A swap does not stay: its two
+  // parts are numbers in a table of parts.
+  const bool otherFamily = familyOf(rev) != familyOf(_boardRevision);
   _boardRevision = rev;
   _forgetSwap();
+  if (otherFamily) {
+    _forgetForBoard(getBoardRevisionString());
+  }
 }
 
 const Diagnosis::Evidence& GlobalsClass::getEvidence() const {
@@ -165,6 +172,19 @@ void GlobalsClass::_forgetEvidence() {
   _areasRecorded = 0;
   _areasFailed = 0;
   _ramSuites.clear();
+}
+
+// The evidence kept, and a swap being judged, without what does not hold for
+// the board as it is set now (ProbeEvidence::forgetForBoard). The log says
+// how much went, and for which setting.
+void GlobalsClass::_forgetForBoard(const __FlashStringHelper* setting) {
+  const uint8_t dropped = ProbeEvidence::forgetForBoard(_boardRevision, _hasLowerCaseMod,
+                                                        _evidence.passed, _evidence.failed);
+  ProbeEvidence::forgetForBoard(_boardRevision, _hasLowerCaseMod, _swap.ranBefore,
+                                _swap.failedBefore);
+  if (dropped != 0) {
+    logInfo(TX("Ledger: dropped probes=%u, not facts of %S"), dropped, setting);
+  }
 }
 
 // A swap being judged that goes says so: "Ledger: cleared" is written only
@@ -261,6 +281,11 @@ void GlobalsClass::setHasLowerCaseMod(bool hasLowerCase) {
   }
   logger.infoF(F("Config: lower-case mod %S"), hasLowerCase ? F("No -> Yes") : F("Yes -> No"));
   _hasLowerCaseMod = hasLowerCase;
+  // Bit 6 of video RAM is then a chip that no table of parts has: what was
+  // found of it before goes (ProbeEvidence::keepForBoard).
+  if (hasLowerCase) {
+    _forgetForBoard(F("the lower-case mod"));
+  }
 }
 
 CharGen GlobalsClass::getCharGenWritten() const {

@@ -13,7 +13,9 @@ name    A Japanese board's data pull-up pack: a FAIL with a hint, then not count
 # LOW drive as a Japanese board's do. Set to TEC 20, each line held high is
 # driven LOW alone for a moment, gives way, and is not counted. Hardware
 # detection then keeps neither the ROM's place nor the gap at 3400, which
-# the pack makes read as driven.
+# the pack makes read as driven. What the start found under Unknown and is
+# no fact of a Japanese board goes when Board Rev is set: the ledger lists
+# no data line held high and no answer at 3000, where ROM socket D is.
 
 target  model-i revg
 pull-up data
@@ -34,6 +36,8 @@ select  "Board Rev"
 wait    "opening screen 'Board Rev'" 5000
 select  "TEC 20"
 expect  "Config: board revision Unknown -> TEC 20" 5000
+# The eight data lines held high, the gap at 3000 and the ROM's place.
+expect  "[INFO] Ledger: dropped probes=10, not facts of TEC 20" 5000
 wait    "opening screen 'Main Menu'" 5000
 
 select  "Bus Check"
@@ -55,6 +59,17 @@ expect  "[WARN] Ledger: hardware detection, 26 probes, 1 failed: VRAM bit 6" 600
 # Shown, not judged: with the pack every line reads as driven.
 expect  "Detect: gap 3400-37DF changing=0 at=0000 edges 33FF=FF 3400=FF 37DF=FF 3C00=FF 3FFF=FF" 20000
 expect  "[INFO] Detect: RESULT PASS board=TEC 20" 20000
+press   SELECT
+wait    "opening screen 'Main Menu'" 30000
+
+# No table of parts for a Japanese board: the ledger lists what failed, and
+# that is the stand-in's bit 6 alone - not the eight data lines and the gap
+# at 3000 the start recorded.
+select  "Diagnosis"
+expect  "[INFO] Ledger: BEGIN board=TEC 20 passed=86 failed=1 ran=no target=Model I" 30000
+expect  "[WARN] Ledger: no table of parts for target Model I, board TEC 20" 5000
+expect  "[WARN] Ledger: failed \"VRAM bit 6\"" 5000
+expect  "[INFO] Ledger: END" 5000
 
 rules   clean
 fights  none

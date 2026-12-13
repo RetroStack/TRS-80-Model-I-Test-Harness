@@ -88,6 +88,7 @@ const PlainText PLAIN_TEXTS[] = {
     {0x23ED7FA0u, PackedTexts::T_23ED7FA0, "  INCONCLUSIVE (timeout)"},
     {0x25607C58u, PackedTexts::T_25607C58,
      "Detect: lower-case mod %S (3C00: 00 read %02X, 60 read %02X)"},
+    {0x259A1908u, PackedTexts::T_259A1908, "Ledger: dropped probes=%u, not facts of %S"},
     {0x26247A38u, PackedTexts::T_26247A38, "HW Detection: looks like "},
     {0x2692BF30u, PackedTexts::T_2692BF30, "Cassette: motor relay Off, on leaving the menu"},
     {0x26F58590u, PackedTexts::T_26F58590, "Not checked:"},

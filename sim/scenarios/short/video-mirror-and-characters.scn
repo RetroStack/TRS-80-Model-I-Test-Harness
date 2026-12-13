@@ -33,8 +33,11 @@ expect  "Video: character generator A written" 5000
 select  "Char Gen"
 expect  "Video: character generator B written" 5000
 # Lowercase Mod is a setting of the harness alone: nothing goes to the bus.
+# Set, it takes from the ledger what the start found of bit 6 of video RAM,
+# which is then a chip no table of parts has.
 select  "Lowercase Mod"
 expect  "Config: lower-case mod No -> Yes" 5000
+expect  "[INFO] Ledger: dropped probes=1, not facts of the lower-case mod" 5000
 select  "Lowercase Mod"
 expect  "Config: lower-case mod Yes -> No" 5000
 

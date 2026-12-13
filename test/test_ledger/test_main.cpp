@@ -481,6 +481,26 @@ void test_a_machine_off_then_on_is_not_one_where_nothing_answers() {
   TEST_ASSERT_NOT_NULL(strchr(then.kinds, 'A'));
 }
 
+// A Rev G with the lower-case modification set keeps no bit 6 of video RAM
+// (ProbeEvidence::keepForBoard). Off, it is still a machine where nothing
+// answers, and the Rev G ledger says so first.
+void test_nothing_answers_on_a_board_that_keeps_no_bit_6() {
+  Probes::Findings off;
+  off.clear();
+  off.note(Probes::id(Probes::ROM_DRIVEN), false);
+  off.note(Probes::id(Probes::MODE_LATCH), false);
+  off.noteBits(Probes::VIDEO_BIT, 0, 0xFF, 0xFF);
+  off.noteBits(Probes::DRAM_BIT, 0, 0xFF, 0xFF);
+  ProbeEvidence::keepForBoard(BoardRevision::REV_G, true, off);
+  Diagnosis::Evidence evidence;
+  evidence.clear();
+  evidence.record(off);
+  Told told;
+  read(told, evidence, noResult);
+  TEST_ASSERT_NOT_NULL(strchr(told.kinds, 'N'));
+  TEST_ASSERT_NULL(strchr(told.kinds, 'A'));
+}
+
 // HW Detection's quick probe passes a bit; the DRAM suite fails it for one
 // bad cell among all of them. That is one finding, a failure - not a fault
 // that comes and goes - and a later quick probe of the bit does not undo it.
@@ -534,6 +554,7 @@ int main(int, char**) {
   RUN_TEST(test_the_suites_are_offered_in_turn_and_then_nothing);
   RUN_TEST(test_the_offer_comes_with_the_next_test);
   RUN_TEST(test_a_machine_off_then_on_is_not_one_where_nothing_answers);
+  RUN_TEST(test_nothing_answers_on_a_board_that_keeps_no_bit_6);
   RUN_TEST(test_one_bad_cell_the_quick_probe_missed_is_a_failure);
   return UNITY_END();
 }

@@ -60,6 +60,20 @@ new, which makes it a minor version.
   high, the ROM's place or the gap at `3400` - which failed on every healthy one - and HW
   Detection says the gap's edges are not judged, where it said "odd". Read from the
   netlists; no Japanese machine has been measured.
+- What the ledger kept under one board setting follows a change of it. Board Rev is Unknown
+  at every start, which counts as a US board, so a Japanese board set afterwards listed
+  "3000-37DF answers" - its ROM socket D is there - and the data lines held high, however
+  often HW Detection ran again. Setting Board Rev to the other family now drops what is no
+  fact of that board from the ledger, and setting Lowercase Mod drops video bit 6, which the
+  Rev G table would have blamed on the gate that makes it; the log says how many probes
+  went (`Ledger: dropped probes=10, not facts of TEC 20`). A swap being judged forgets
+  them as well.
+- Diagnosis says "Nothing answers" on a board with the lower-case modification set too.
+  It wanted every sign of a machine failed, video bit 6 among them, which the ledger does
+  not keep on such a board: a dead machine after a swap listed dozens of suspects without
+  the line that says to look at the power first. Replayed with
+  `scripts/diagnosis/replay.cpp`, an older log of such a machine now differs from what it
+  says there, as it should.
 
 ### Libraries
 
@@ -279,7 +293,10 @@ new, which makes it a minor version.
   cable: a Japanese board's pack, for which the bench has no model yet. A new scenario,
   `bus-check-tec-pull-ups`, runs a Rev G with it through the start and then with Board Rev
   set to TEC 20; before the fix above, Bus Check failed the eight lines on TEC 20 too, and
-  HW Detection failed the gap at `3400`. Two self-tests pin the step's refusals.
+  HW Detection failed the gap at `3400`. Two self-tests pin the step's refusals. The
+  scenario then opens Diagnosis, whose ledger lists neither the data lines nor the gap at
+  `3000` the start recorded; `video-mirror-and-characters` sees bit 6 dropped when
+  Lowercase Mod is set.
 
 ### Repository set-up
 

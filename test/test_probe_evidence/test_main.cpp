@@ -388,6 +388,114 @@ void test_the_lower_case_chip_bit_is_not_judged_by_a_stock_table() {
   TEST_ASSERT_TRUE(stock.failed.has(Probes::id(Probes::VIDEO_BIT, 6)));
 }
 
+// ---------------------------------------------------------------------------
+// A machine that does not answer
+// ---------------------------------------------------------------------------
+
+namespace {
+
+// Every sign a machine gives failed - the ROM's place, port FF, each bit of
+// video RAM and of the first bank of DRAM - but `left`, which never ran.
+void everySignBut(uint8_t left, Probes::Set& passed, Probes::Set& failed) {
+  Probes::Findings off;
+  off.clear();
+  off.note(Probes::id(Probes::ROM_DRIVEN), false);
+  off.note(Probes::id(Probes::MODE_LATCH), false);
+  off.noteBits(Probes::VIDEO_BIT, 0, 0xFF, 0xFF);
+  off.noteBits(Probes::DRAM_BIT, 0, 0xFF, 0xFF);
+  passed.clear();
+  failed = off.failed;
+  failed.bits[left >> 3] = (uint8_t)(failed.bits[left >> 3] & ~(1 << (left & 7)));
+}
+
+}  // namespace
+
+// With the lower-case modification set, a US board's bit 6 of video RAM is
+// not kept: it never runs. A machine that is off is still one where nothing
+// answers, and one that answered since says so. So with the ROM's place on a
+// Japanese board, which its pull-up pack drives. Port FF and the first bank
+// of DRAM are kept on every board: where one of them did not run, nothing is
+// said.
+void test_a_sign_this_board_does_not_keep_is_not_asked_for() {
+  Probes::Set passed;
+  Probes::Set failed;
+  everySignBut(Probes::id(Probes::VIDEO_BIT, 6), passed, failed);
+  TEST_ASSERT_TRUE(ProbeEvidence::nothingAnswers(passed, failed));
+  TEST_ASSERT_FALSE(ProbeEvidence::answeredSince(passed, failed));
+
+  passed.add(Probes::id(Probes::VIDEO_BIT, 6));
+  TEST_ASSERT_FALSE(ProbeEvidence::nothingAnswers(passed, failed));
+  TEST_ASSERT_FALSE(ProbeEvidence::answeredSince(passed, failed));
+
+  // Everything failed once and passed since, bit 6 never asked.
+  everySignBut(Probes::id(Probes::VIDEO_BIT, 6), passed, failed);
+  passed = failed;
+  TEST_ASSERT_FALSE(ProbeEvidence::nothingAnswers(passed, failed));
+  TEST_ASSERT_TRUE(ProbeEvidence::answeredSince(passed, failed));
+
+  everySignBut(Probes::id(Probes::ROM_DRIVEN), passed, failed);
+  TEST_ASSERT_TRUE(ProbeEvidence::nothingAnswers(passed, failed));
+
+  everySignBut(Probes::id(Probes::MODE_LATCH), passed, failed);
+  TEST_ASSERT_FALSE(ProbeEvidence::nothingAnswers(passed, failed));
+  TEST_ASSERT_FALSE(ProbeEvidence::answeredSince(passed, failed));
+  everySignBut(Probes::id(Probes::DRAM_BIT, 3), passed, failed);
+  TEST_ASSERT_FALSE(ProbeEvidence::nothingAnswers(passed, failed));
+  everySignBut(Probes::id(Probes::VIDEO_BIT, 5), passed, failed);
+  TEST_ASSERT_FALSE(ProbeEvidence::nothingAnswers(passed, failed));
+}
+
+// What a board set one way kept and is no fact of the board as it is set
+// now goes: a GAP_3000 failure the start recorded with Board Rev Unknown,
+// on a board then set to TEC 20, and with it the data lines its pack holds
+// and the ROM's place; bit 6 of video RAM when the lower-case modification
+// is set on a Rev G, and nothing without it. Every other probe stays.
+void test_what_was_kept_under_another_setting_goes_with_it() {
+  Probes::Findings start;
+  start.clear();
+  start.noteBits(Probes::DATA_NOT_HIGH, 0, 0xFF, 0xFF);
+  start.noteBits(Probes::DATA_NOT_LOW, 0, 0xFF, 0x00);
+  start.note(Probes::id(Probes::ROM_DRIVEN), true);
+  start.note(Probes::id(Probes::GAP_3000), false);
+  start.noteBits(Probes::VIDEO_BIT, 0, 0xFF, 0x40);
+  start.note(Probes::id(Probes::MODE_LATCH), true);
+  Probes::Set passed = start.ran;
+  passed.remove(start.failed);
+  Probes::Set failed = start.failed;
+
+  Probes::Set japanesePassed = passed;
+  Probes::Set japaneseFailed = failed;
+  TEST_ASSERT_EQUAL_UINT8(10, ProbeEvidence::forgetForBoard(BoardRevision::REV_TEC_20, false,
+                                                            japanesePassed, japaneseFailed));
+  TEST_ASSERT_FALSE(japaneseFailed.has(Probes::id(Probes::GAP_3000)));
+  TEST_ASSERT_FALSE(japanesePassed.has(Probes::id(Probes::ROM_DRIVEN)));
+  for (uint8_t line = 0; line < 8; line++) {
+    TEST_ASSERT_FALSE(japaneseFailed.has(Probes::id(Probes::DATA_NOT_HIGH, line)));
+    TEST_ASSERT_TRUE(japanesePassed.has(Probes::id(Probes::DATA_NOT_LOW, line)));
+  }
+  // Bit 6 is memory there, and it failed: kept.
+  TEST_ASSERT_TRUE(japaneseFailed.has(Probes::id(Probes::VIDEO_BIT, 6)));
+  TEST_ASSERT_EQUAL_UINT8(1, japaneseFailed.count());
+  // Asked again, nothing more goes.
+  TEST_ASSERT_EQUAL_UINT8(0, ProbeEvidence::forgetForBoard(BoardRevision::REV_TEC_50, false,
+                                                           japanesePassed, japaneseFailed));
+
+  Probes::Set lowerPassed = passed;
+  Probes::Set lowerFailed = failed;
+  TEST_ASSERT_EQUAL_UINT8(
+      1, ProbeEvidence::forgetForBoard(BoardRevision::REV_G, true, lowerPassed, lowerFailed));
+  TEST_ASSERT_FALSE(lowerFailed.has(Probes::id(Probes::VIDEO_BIT, 6)));
+  TEST_ASSERT_TRUE(lowerFailed.has(Probes::id(Probes::GAP_3000)));
+  TEST_ASSERT_TRUE(lowerPassed.has(Probes::id(Probes::VIDEO_BIT, 5)));
+
+  Probes::Set stockPassed = passed;
+  Probes::Set stockFailed = failed;
+  TEST_ASSERT_EQUAL_UINT8(
+      0, ProbeEvidence::forgetForBoard(BoardRevision::REV_G, false, stockPassed, stockFailed));
+  TEST_ASSERT_TRUE(stockPassed == passed);
+  TEST_ASSERT_TRUE(stockFailed == failed);
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_a_clean_bus_check_passes_every_line_it_judges);
@@ -411,5 +519,7 @@ int main(int, char**) {
   RUN_TEST(test_the_gap_at_3000_is_not_noted_on_a_japanese_board);
   RUN_TEST(test_what_the_pull_up_pack_decides_is_not_kept_on_a_japanese_board);
   RUN_TEST(test_the_lower_case_chip_bit_is_not_judged_by_a_stock_table);
+  RUN_TEST(test_a_sign_this_board_does_not_keep_is_not_asked_for);
+  RUN_TEST(test_what_was_kept_under_another_setting_goes_with_it);
   return UNITY_END();
 }

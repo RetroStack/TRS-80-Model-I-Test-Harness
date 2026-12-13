@@ -201,6 +201,9 @@ class GlobalsClass {
 
   void _forgetEvidence();
   void _forgetSwap();  // a swap being judged is dropped, and logged
+  // What does not hold for the board as set now is dropped; `setting` names
+  // the setting that changed, for the log.
+  void _forgetForBoard(const __FlashStringHelper* setting);
 };
 
 extern GlobalsClass Globals;

@@ -739,7 +739,11 @@ silent. So, with Board Rev set to a TEC board (1.8.0):
   lines stay recorded as held (`HeldLines.h`).
 - The ledger keeps neither `DATA_NOT_HIGH` nor `ROM_DRIVEN` nor the gap, `GAP_3000` or
   `GAP_3400`, there (`ProbeEvidence::keepForBoard`), and hardware detection shows the gap's
-  edges as not judged.
+  edges as not judged. Board Rev is Unknown at every start, which counts as a US board, so
+  the start records all of them; setting a TEC board drops them from what the ledger has
+  kept (`ProbeEvidence::forgetForBoard`, from `setBoardRevision()` on a change of family).
+  Running hardware detection again would not: it records only what holds for the board as
+  set, and takes nothing back.
 
 How a Japanese board reads on a machine, healthy or dead, has not been measured.
 

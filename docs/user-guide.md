@@ -318,7 +318,12 @@ nothing from the Model I.
 
 **Set Board Rev to Rev G first.** The ledger has the parts of that main board. On any other
 setting it lists what failed and names no part of it. What the tests recorded before you set
-it is kept.
+it is kept - but for what is no fact of the board you set. Set to a Japanese (TEC) board after
+the start, the ledger drops what the start recorded with Board Rev Unknown and that board
+cannot answer: whether the data lines are held high (its pull-up pack holds them), the ROM's
+place, and the gap at `3000`, where its ROM socket D answers. Set back to a US board, they
+return when the tests run again. Setting Lowercase Mod drops video bit 6 in the same way. The
+log says how many went.
 
 **With an Expansion Interface** the ledger follows [Target](#target). Its parts have `ei.`
 in front: `ei.Z13`. They are the parts of its Rev D board: on another revision go by the part
@@ -608,7 +613,8 @@ Needs the Model I's cassette cable connected to the shield.
   back: the value is what the harness wrote last.
 - **Lowercase Mod** - whether the machine has the lower-case modification. HW Detection
   sets it; this is for when it could not. The parts ledger has no place for the chip it adds:
-  its bit (video bit 6) is tested by VRAM Tests and left out of the ledger.
+  its bit (video bit 6) is tested by VRAM Tests and left out of the ledger - and what the
+  ledger had of that bit goes when you set it.
 - **Test Screens** - fills the Model I's screen with a pattern: all characters, a frame,
   white, black, all `@`, all the first character (code 0). The harness says what the monitor should show; you compare. This
   is the only way to check the character generator and the video output, which the harness

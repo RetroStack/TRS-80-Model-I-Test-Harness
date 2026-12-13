@@ -184,15 +184,25 @@ inline void ofRom(const uint16_t* sums, Probes::Findings& findings) {
 // What a table of parts can take on this board
 // ---------------------------------------------------------------------------
 
+// A probe taken out of two sets: what ran and what failed of a test's
+// findings, or what passed and what failed of the evidence kept. True when
+// either had it.
+inline bool forget(Probes::Set& first, Probes::Set& second, uint8_t probe) {
+  const uint8_t mask = (uint8_t)(1 << (probe & 7));
+  const bool had = ((first.bits[probe >> 3] | second.bits[probe >> 3]) & mask) != 0;
+  first.bits[probe >> 3] = (uint8_t)(first.bits[probe >> 3] & ~mask);
+  second.bits[probe >> 3] = (uint8_t)(second.bits[probe >> 3] & ~mask);
+  return had;
+}
+
 inline void forget(Probes::Findings& findings, uint8_t probe) {
-  const uint8_t mask = (uint8_t)~(1 << (probe & 7));
-  findings.ran.bits[probe >> 3] = (uint8_t)(findings.ran.bits[probe >> 3] & mask);
-  findings.failed.bits[probe >> 3] = (uint8_t)(findings.failed.bits[probe >> 3] & mask);
+  forget(findings.ran, findings.failed, probe);
 }
 
 // The probes were made on the US boards, and some of their facts are not
 // facts of every board. What a test found is handed to the ledger without
-// them where they do not hold:
+// them where they do not hold (keepForBoard), and what was kept under
+// another setting goes when the board is set (forgetForBoard):
 //  - Nothing answers at 3000-37DF (GAP_3000). On a Japanese board ROM
 //    socket D is at 3000; the quick probes ask GAP_3400 there instead
 //    (Probes::probeDecoding), and GAP_3000 is never kept.
@@ -207,17 +217,27 @@ inline void forget(Probes::Findings& findings, uint8_t probe) {
 //    table has, and a bad one would put the gate under suspicion. (A
 //    Japanese board stores the bit too, but has no table: its failures are
 //    listed as they are.)
-inline void keepForBoard(BoardRevision revision, bool hasLowerCaseMod, Probes::Findings& findings) {
+//
+// first, second: the two sets, as forget() takes them. Returns how many
+// probes either had.
+inline uint8_t forgetForBoard(BoardRevision revision, bool hasLowerCaseMod, Probes::Set& first,
+                              Probes::Set& second) {
+  uint8_t dropped = 0;
   if (familyOf(revision) == BoardFamily::JAPANESE) {
-    forget(findings, Probes::id(Probes::GAP_3000));
-    forget(findings, Probes::id(Probes::GAP_3400));
-    forget(findings, Probes::id(Probes::ROM_DRIVEN));
+    dropped = (uint8_t)(dropped + forget(first, second, Probes::id(Probes::GAP_3000)));
+    dropped = (uint8_t)(dropped + forget(first, second, Probes::id(Probes::GAP_3400)));
+    dropped = (uint8_t)(dropped + forget(first, second, Probes::id(Probes::ROM_DRIVEN)));
     for (uint8_t line = 0; line < 8; line++) {
-      forget(findings, Probes::id(Probes::DATA_NOT_HIGH, line));
+      dropped = (uint8_t)(dropped + forget(first, second, Probes::id(Probes::DATA_NOT_HIGH, line)));
     }
   } else if (hasLowerCaseMod) {
-    forget(findings, Probes::id(Probes::VIDEO_BIT, 6));
+    dropped = (uint8_t)(dropped + forget(first, second, Probes::id(Probes::VIDEO_BIT, 6)));
   }
+  return dropped;
+}
+
+inline void keepForBoard(BoardRevision revision, bool hasLowerCaseMod, Probes::Findings& findings) {
+  forgetForBoard(revision, hasLowerCaseMod, findings.ran, findings.failed);
 }
 
 // ---------------------------------------------------------------------------
@@ -228,6 +248,13 @@ inline void keepForBoard(BoardRevision revision, bool hasLowerCaseMod, Probes::F
 // not driven, no bit of video RAM or of the first bank of DRAM keeps
 // anything, port FF does not answer. `orSince`: failed at least once,
 // whatever passed after; otherwise each of them failed and never passed.
+//
+// Two signs are not kept on every board (keepForBoard): bit 6 of video RAM
+// on a US board with the lower-case modification, the ROM's place on a
+// Japanese one. Where one of the two never ran it is not asked for. The
+// others are kept on every board, and the quick probes that ask them ask
+// those two as well: on the evidence of a board set one way, one of the two
+// that never ran is one this board does not keep.
 inline bool everySignFailed(const Probes::Set& passed, const Probes::Set& failed, bool orSince) {
   uint8_t signs[18];
   signs[0] = Probes::id(Probes::ROM_DRIVEN);
@@ -237,6 +264,10 @@ inline bool everySignFailed(const Probes::Set& passed, const Probes::Set& failed
     signs[10 + bit] = Probes::id(Probes::DRAM_BIT, bit);
   }
   for (uint8_t i = 0; i < sizeof(signs); i++) {
+    const bool mayBeLeftOut = i == 0 || i == 2 + 6;
+    if (mayBeLeftOut && !passed.has(signs[i]) && !failed.has(signs[i])) {
+      continue;
+    }
     if (!failed.has(signs[i]) || (!orSince && passed.has(signs[i]))) {
       return false;
     }
