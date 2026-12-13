@@ -1,21 +1,47 @@
 // The view of the video mirror (M1TestHarness/MirrorView.h): how much of the
 // Model I's 64 x 16 screen a display shows, and where the buttons can move
-// that view.
+// that view, on the areas the pinned library lays out on each panel.
 #include <stdint.h>
+#include <stdio.h>
 #include <unity.h>
 
 #include "MirrorView.h"
+#include "Panels.h"
 
 void setUp() {}
 void tearDown() {}
 
+namespace {
+
+// The view: the content area the pinned library lays out
+// (test/support/Panels.h), less a padding of 3 pixels on each side
+// (MIRROR_PADDING, ScreenMirror.cpp), which holds the bars.
+Panels::Area viewOf(Panels::Index panel) {
+  Panels::Area view = Panels::content(Panels::ALL[panel]);
+  view.left = (uint16_t)(view.left + 3);
+  view.top = (uint16_t)(view.top + 3);
+  view.width = (uint16_t)(view.width - 6);
+  view.height = (uint16_t)(view.height - 6);
+  return view;
+}
+
+}  // namespace
+
 void test_whole_characters_that_fit() {
-  // 480 x 320 panel: a content area of about 474 x 250 pixels.
-  TEST_ASSERT_EQUAL_UINT8(79, MirrorView::visibleColumns(474));
-  TEST_ASSERT_EQUAL_UINT8(20, MirrorView::visibleRows(250));
-  // 320 x 240 panel.
-  TEST_ASSERT_EQUAL_UINT8(52, MirrorView::visibleColumns(314));
-  TEST_ASSERT_EQUAL_UINT8(14, MirrorView::visibleRows(170));
+  // 480 x 320 panel: a view of 472 x 244 pixels.
+  const Panels::Area large = viewOf(Panels::ST7796);
+  TEST_ASSERT_EQUAL_UINT16(472, large.width);
+  TEST_ASSERT_EQUAL_UINT16(244, large.height);
+  TEST_ASSERT_EQUAL_UINT8(78, MirrorView::visibleColumns(large.width));
+  TEST_ASSERT_EQUAL_UINT8(20, MirrorView::visibleRows(large.height));
+  // 320 x 240 panel: 312 x 164.
+  const Panels::Area normal = viewOf(Panels::ST7789_320x240);
+  TEST_ASSERT_EQUAL_UINT8(52, MirrorView::visibleColumns(normal.width));
+  TEST_ASSERT_EQUAL_UINT8(13, MirrorView::visibleRows(normal.height));
+  // 128 x 64 panel: 120 x 46.
+  const Panels::Area oled = viewOf(Panels::OLED);
+  TEST_ASSERT_EQUAL_UINT8(20, MirrorView::visibleColumns(oled.width));
+  TEST_ASSERT_EQUAL_UINT8(3, MirrorView::visibleRows(oled.height));
   // A partly visible character does not count.
   TEST_ASSERT_EQUAL_UINT8(1, MirrorView::visibleColumns(11));
   TEST_ASSERT_EQUAL_UINT8(0, MirrorView::visibleRows(11));
@@ -53,16 +79,20 @@ void test_the_bottom_row_can_be_scrolled_into_view() {
 }
 
 void test_a_box_is_centred_in_its_area() {
-  // "Reading VRAM..." at text size 2 is 180 pixels wide.
-  TEST_ASSERT_EQUAL_INT16(3 + (474 - 180) / 2, MirrorView::centred(3, 474, 180));
-  TEST_ASSERT_EQUAL_INT16(40 + (250 - 16) / 2, MirrorView::centred(40, 250, 16));
+  // "Reading VRAM..." at text size 2 is 180 pixels wide and 16 high, centred
+  // in the content area of the 480 x 320 panel: 478 x 250 from (1, 36).
+  const Panels::Area area = Panels::content(Panels::ALL[Panels::ST7796]);
+  TEST_ASSERT_EQUAL_INT16(150, MirrorView::centred(area.left, area.width, 180));
+  TEST_ASSERT_EQUAL_INT16(153, MirrorView::centred(area.top, area.height, 16));
   TEST_ASSERT_EQUAL_INT16(0, MirrorView::centred(0, 180, 180));
 }
 
 void test_a_box_larger_than_its_area_starts_where_the_area_starts() {
   // In unsigned 16-bit arithmetic 126 - 180 is 65,482, and half of that put
   // the text 32,000 pixels to the right of a 128 pixel display.
-  TEST_ASSERT_EQUAL_INT16(1, MirrorView::centred(1, 126, 180));
+  const Panels::Area oled = Panels::content(Panels::ALL[Panels::OLED]);
+  TEST_ASSERT_EQUAL_UINT16(126, oled.width);
+  TEST_ASSERT_EQUAL_INT16(1, MirrorView::centred(oled.left, oled.width, 180));
   TEST_ASSERT_EQUAL_INT16(20, MirrorView::centred(20, 8, 16));
 }
 
@@ -107,26 +137,36 @@ void test_stepping_forward_and_back_stays_in_range() {
 // ---------------------------------------------------------------------------
 
 void test_a_display_that_shows_all_of_the_screen_has_nothing_to_scroll() {
-  TEST_ASSERT_TRUE(MirrorView::showsAll(474, 250));   // 480 x 320
   TEST_ASSERT_TRUE(MirrorView::showsAll(384, 192));   // exactly 64 x 16 characters
   TEST_ASSERT_FALSE(MirrorView::showsAll(383, 192));  // one pixel short of the 64th column
   TEST_ASSERT_FALSE(MirrorView::showsAll(384, 191));
-  TEST_ASSERT_FALSE(MirrorView::showsAll(314, 170));  // 320 x 240
-  TEST_ASSERT_FALSE(MirrorView::showsAll(122, 46));   // 128 x 64
+  // The 480 x 320 panel does; every other is narrower than 64 characters -
+  // the 320 x 480 one too, which shows all 16 rows.
+  for (uint8_t i = 0; i < Panels::COUNT; i++) {
+    const Panels::Area view = viewOf((Panels::Index)i);
+    TEST_ASSERT_EQUAL_MESSAGE(i == Panels::ST7796, MirrorView::showsAll(view.width, view.height),
+                              Panels::ALL[i].name);
+  }
+  TEST_ASSERT_EQUAL_UINT8(33, MirrorView::visibleRows(viewOf(Panels::HX8357).height));
 }
 
 // ---------------------------------------------------------------------------
 // The bars beside the view that show which part of the screen it is
 // ---------------------------------------------------------------------------
 
+// The track is the view's width or height (ScreenMirror::_drawBars()).
 void test_the_bar_is_as_long_as_the_part_that_is_shown() {
-  // 52 of 64 columns on a track of 312 pixels: 253 pixels, from the start.
-  const MirrorView::Bar atStart = MirrorView::bar(312, MirrorView::COLUMNS, 52, 0);
+  // 320 x 240: 52 of 64 columns on a track of 312 pixels: 253 pixels, from
+  // the start.
+  const Panels::Area view = viewOf(Panels::ST7789_320x240);
+  TEST_ASSERT_EQUAL_UINT16(312, view.width);
+  const MirrorView::Bar atStart = MirrorView::bar(view.width, MirrorView::COLUMNS, 52, 0);
   TEST_ASSERT_EQUAL_UINT16(0, atStart.start);
   TEST_ASSERT_EQUAL_UINT16(253, atStart.length);
-  // 13 of 16 rows on 156 pixels.
-  const MirrorView::Bar rows = MirrorView::bar(156, MirrorView::ROWS, 13, 0);
-  TEST_ASSERT_EQUAL_UINT16(126, rows.length);
+  // 13 of 16 rows on 164 pixels: 133.
+  TEST_ASSERT_EQUAL_UINT16(164, view.height);
+  const MirrorView::Bar rows = MirrorView::bar(view.height, MirrorView::ROWS, 13, 0);
+  TEST_ASSERT_EQUAL_UINT16(133, rows.length);
 }
 
 void test_the_bar_moves_with_the_view_and_ends_where_the_track_ends() {
@@ -136,21 +176,31 @@ void test_the_bar_moves_with_the_view_and_ends_where_the_track_ends() {
   TEST_ASSERT_EQUAL_UINT16(312, atEnd.start + atEnd.length);
   TEST_ASSERT_EQUAL_UINT16(253, atEnd.length);
 
-  // In between it has moved in proportion: 10 of 64 columns of 126 pixels.
-  const MirrorView::Bar part = MirrorView::bar(126, MirrorView::COLUMNS, 21, 10);
-  TEST_ASSERT_EQUAL_UINT16(19, part.start);
-  TEST_ASSERT_EQUAL_UINT16(41, part.length);
+  // In between it has moved in proportion: the 128 x 64 panel's view of
+  // 120 pixels and 20 columns, moved by 10 of 64 columns.
+  const MirrorView::Bar part = MirrorView::bar(120, MirrorView::COLUMNS, 20, 10);
+  TEST_ASSERT_EQUAL_UINT16(18, part.start);
+  TEST_ASSERT_EQUAL_UINT16(37, part.length);
 }
 
 void test_the_bar_never_leaves_its_track_and_never_vanishes() {
-  const uint16_t tracks[] = {4, 46, 122, 156, 312};
+  // The width and the height of every panel's view, and a track shorter
+  // than any.
+  uint16_t tracks[2 * Panels::COUNT + 1];
+  for (uint8_t i = 0; i < Panels::COUNT; i++) {
+    tracks[2 * i] = viewOf((Panels::Index)i).width;
+    tracks[2 * i + 1] = viewOf((Panels::Index)i).height;
+  }
+  tracks[2 * Panels::COUNT] = 4;
   for (uint8_t t = 0; t < sizeof(tracks) / sizeof(tracks[0]); t++) {
+    char name[24];
+    snprintf(name, sizeof(name), "a track of %u", (unsigned)tracks[t]);
     for (uint8_t visible = 1; visible <= MirrorView::COLUMNS; visible++) {
       const uint8_t maxOffset = MirrorView::maxColumnOffset(visible);
       for (uint8_t offset = 0; offset <= maxOffset; offset++) {
         const MirrorView::Bar b = MirrorView::bar(tracks[t], MirrorView::COLUMNS, visible, offset);
-        TEST_ASSERT_GREATER_OR_EQUAL_UINT16(2, b.length);  // two pixels can still be seen
-        TEST_ASSERT_LESS_OR_EQUAL_UINT16(tracks[t], b.start + b.length);
+        TEST_ASSERT_GREATER_OR_EQUAL_UINT16_MESSAGE(2, b.length, name);  // two pixels show
+        TEST_ASSERT_LESS_OR_EQUAL_UINT16_MESSAGE(tracks[t], b.start + b.length, name);
       }
     }
   }

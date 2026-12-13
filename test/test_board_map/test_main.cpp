@@ -7,6 +7,7 @@
 
 #include "BoardMap.h"
 #include "FaultDictionary.h"
+#include "Panels.h"
 #include "dictionaries/DictionaryEi.h"
 #include "dictionaries/DictionaryRevG.h"
 #include "dictionaries/DictionaryRevGEi.h"
@@ -19,20 +20,29 @@ void tearDown() {}
 
 namespace {
 
-// The map's area on each colour panel: the content area less two lines of
-// legend.
+// The map's area on a colour panel (BoardMapView.cpp, drawMap()): the whole
+// panel (test/support/Panels.h), less a pixel each side, two lines of 10
+// rows at the top - the board's name and the buttons - and at the bottom the
+// legend, one line on a panel 400 pixels wide or more, two on the others,
+// with the suspects line below it and a pixel above it.
 struct Area {
-  const char* name;
+  int16_t left;
+  int16_t top;
   uint16_t width;
   uint16_t height;
-  bool portrait;
 };
 
-const Area AREAS[] = {
-    {"ST7735 160x128", 158, 96, false},  {"ST7789 240x240", 238, 150, false},
-    {"ST7789 320x170", 318, 94, false},  {"ILI9341, ST7789 320x240", 318, 150, false},
-    {"ST7796 480x320", 478, 230, false}, {"HX8357 320x480", 318, 390, true},
-};
+Area mapArea(const Panels::Panel& panel) {
+  const uint16_t line = 10;
+  const uint16_t legendLines = panel.width >= 400 ? 1 : 2;
+  const uint16_t bottom = (uint16_t)(panel.height - (legendLines + 1) * line);
+  Area area;
+  area.left = 1;
+  area.top = (int16_t)(2 * line);
+  area.width = (uint16_t)(panel.width - 2);
+  area.height = (uint16_t)(bottom - 2 * line - 1);
+  return area;
+}
 
 Board boardOf(uint8_t dictionaryBoard) {
   return dictionaryBoard == FaultDictionary::KEYBOARD              ? Board::KEYBOARD
@@ -80,25 +90,31 @@ void test_every_place_is_on_its_board_and_has_a_size() {
 // The boards are all wider than high: turned only on the portrait panel,
 // where that makes them larger; centred, and inside the area.
 void test_each_board_fits_each_panel_the_right_way_round() {
-  for (uint8_t a = 0; a < sizeof(AREAS) / sizeof(AREAS[0]); a++) {
+  for (uint8_t a = 0; a < Panels::COUNT; a++) {
+    const Panels::Panel& panel = Panels::ALL[a];
+    if (!panel.colour) {
+      continue;  // no board map on the 128x64 panels
+    }
+    const Area area = mapArea(panel);
+    const bool portrait = panel.height > panel.width;
     for (uint8_t b = 0; b < (uint8_t)Board::COUNT; b++) {
       const Layout layout = BoardMap::layoutOf((Board)b);
-      const BoardMap::Fit fit = BoardMap::fit(1, 20, AREAS[a].width, AREAS[a].height, layout);
-      TEST_ASSERT_EQUAL_MESSAGE(AREAS[a].portrait, fit.turned, AREAS[a].name);
-      TEST_ASSERT_TRUE_MESSAGE(fit.scale > 0, AREAS[a].name);
-      TEST_ASSERT_TRUE_MESSAGE(fit.left >= 1 && fit.left + fit.width <= 1 + AREAS[a].width,
-                               AREAS[a].name);
-      TEST_ASSERT_TRUE_MESSAGE(fit.top >= 20 && fit.top + fit.height <= 20 + AREAS[a].height,
-                               AREAS[a].name);
+      const BoardMap::Fit fit = BoardMap::fit(area.left, area.top, area.width, area.height, layout);
+      TEST_ASSERT_EQUAL_MESSAGE(portrait, fit.turned, panel.name);
+      TEST_ASSERT_TRUE_MESSAGE(fit.scale > 0, panel.name);
+      TEST_ASSERT_TRUE_MESSAGE(
+          fit.left >= area.left && fit.left + fit.width <= area.left + area.width, panel.name);
+      TEST_ASSERT_TRUE_MESSAGE(
+          fit.top >= area.top && fit.top + fit.height <= area.top + area.height, panel.name);
       // As large as fits: one side of the area is filled to within a pixel.
-      TEST_ASSERT_TRUE_MESSAGE(fit.width + 2 >= AREAS[a].width || fit.height + 2 >= AREAS[a].height,
-                               AREAS[a].name);
+      TEST_ASSERT_TRUE_MESSAGE(fit.width + 2 >= area.width || fit.height + 2 >= area.height,
+                               panel.name);
       for (uint8_t i = 0; i < layout.count; i++) {
         const BoardMap::Pixels p = BoardMap::place(fit, layout, BoardMap::boxAt(layout, i));
         TEST_ASSERT_TRUE_MESSAGE(p.x >= fit.left && p.x + p.w <= fit.left + fit.width + 1,
-                                 AREAS[a].name);
+                                 panel.name);
         TEST_ASSERT_TRUE_MESSAGE(p.y >= fit.top && p.y + p.h <= fit.top + fit.height + 1,
-                                 AREAS[a].name);
+                                 panel.name);
       }
     }
   }
@@ -120,7 +136,8 @@ void test_a_reference_finds_its_place_in_the_runs() {
 // panel's top right.
 void test_a_turned_board_has_its_top_left_at_the_top_right() {
   const Layout layout = BoardMap::layoutOf(Board::MAIN);
-  const BoardMap::Fit fit = BoardMap::fit(0, 0, 318, 390, layout);
+  const Area area = mapArea(Panels::ALL[Panels::HX8357]);  // 318 x 429
+  const BoardMap::Fit fit = BoardMap::fit(area.left, area.top, area.width, area.height, layout);
   TEST_ASSERT_TRUE(fit.turned);
   const BoardMaps::Box corner = {0, 0, 3, 3};
   const BoardMap::Pixels p = BoardMap::place(fit, layout, corner);

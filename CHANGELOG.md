@@ -63,6 +63,13 @@ new, which makes it a minor version.
   as the generator wrote them - 1,800 ns, and the motor timer's 2.97 s held as 3.00 s; and
   the interface's tables keep the open inputs of its three CMOS chips, and only those, in
   the class that fails nothing.
+- The layout tests - the keyboard tester, the oscilloscope and its bar, the video mirror,
+  the Help page, the board map and the boot logo - take every panel and the areas the
+  library lays out on it from one table (`test/support/Panels.h`), copied from library
+  2.2.1 and held to it by `test_panels`. Several kept the areas of an older library, one
+  a 128 x 160 panel there is not, and the board map's those of a layout it no longer
+  draws; the 320 x 170 and 160 x 128 panels are tested as they are. `scripts/check.sh`
+  rule 5 fails when the library pin moves until that table names the new commit.
 
 ### Repository set-up
 

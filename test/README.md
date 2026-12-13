@@ -143,6 +143,15 @@ texts themselves, and holds each one to what it was written as: unpacked, broken
 lines of a panel of every width there is, and formatted as a log line as `vsnprintf()`
 formats the text. A text added or reworded is in it once the generator has run.
 
+## The panels
+
+The layout tests - the keyboard tester, the oscilloscope and its bar, the video mirror, the
+Help page, the board map and the boot logo - take their panels from `support/Panels.h`: the
+seven sizes of `config.h`'s displays, and the content area, footer and notification band the
+library lays out on each. Those are copied from the pinned library commit, which the header
+names; `scripts/check.sh` rule 5 fails when the pin moves, until the copy has been compared
+with the new commit. `test_panels` holds the copy to the areas the library draws.
+
 ## What these tests cannot see
 
 - **Anything electrical.** Pin sequencing, bus contention, timing against the DRAM refresh
