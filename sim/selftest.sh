@@ -6,16 +6,13 @@
 # Every scenario in sim/selftest/ is malformed on purpose, and names on a line
 # "# must fail: <text>" what the bench has to say about it. Each has to fail
 # with that text. Then an image cut short has to be refused before any
-# scenario runs. The firmware image is the one sim/run.sh uses.
+# scenario runs. The firmware image is the one sim/run.sh takes, named as
+# it names it, with its warning when a source is newer (sh sim/run.sh --hex).
 set -u
 
 cd "$(dirname "$0")/.."
 sh sim/run.sh --build || exit 2
-hex="${FIRMWARE_HEX:-.pio/build/mega2560/firmware.hex}"
-if [ ! -f "$hex" ]; then
-  echo "No firmware image at $hex (pio run -e mega2560, or set FIRMWARE_HEX)." >&2
-  exit 2
-fi
+hex="$(sh sim/run.sh --hex)" || exit 2
 
 failures=0
 for scenario in sim/selftest/*.scn; do

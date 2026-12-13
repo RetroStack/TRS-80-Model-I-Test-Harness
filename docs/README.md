@@ -123,7 +123,7 @@ check, the debug lines and the joystick, which take 9 KB of flash and the casset
 The percentages are of what the toolchain reports as the maximum: 253,952 bytes of flash
 (the part's 256 KB less the bootloader) and 8,192 bytes of SRAM. Static RAM is `.data` plus
 `.bss`; the rest of the 8 KB is what heap and stack share, and About shows how much of it
-is free at that moment. To measure again: `pio run -e mega2560` prints both figures, and
+is free at that moment. To measure again: `pio run -e mega2560_ci` prints both figures, and
 `scripts/size_check.sh` is what CI holds them against. This is the one place the figures
 are kept.
 

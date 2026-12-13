@@ -11,7 +11,7 @@ matters as much as the rest.
 
 | | |
 | --- | --- |
-| The firmware | `.pio/build/mega2560/firmware.hex`, every instruction of it and of the library it is built with |
+| The firmware | the image `FIRMWARE_HEX` names, or PlatformIO's (`.pio/build/mega2560_ci/firmware.hex`, or `mega2560`'s where that is newer): every instruction of it and of the library it is built with |
 | The Mega | [simavr](https://github.com/buserror/simavr) 1.8: ports, timers, UART, SPI, interrupts |
 | The boards | `test/support/boardsim`: Rev A, D, E and G main boards, the keyboard and the Expansion Interface, each generated from its KiCad netlist (see `test/README.md`) |
 | The operator | a scenario: buttons of the shield, the Model I's RESET and keys, pressed for a time |
@@ -26,7 +26,8 @@ too and must not be published under this repository's MIT License
 ## Running it
 
 ```sh
-pio run -e mega2560          # the image
+pio run -e mega2560_ci       # the image, the library at its pinned commit
+export FIRMWARE_HEX=.pio/build/mega2560_ci/firmware.hex   # the image the bench runs
 sh sim/run.sh short          # the short set, about five minutes
 sh sim/run.sh long           # the long set
 sh sim/run.sh                # everything, a good half hour
@@ -34,19 +35,27 @@ sh sim/run.sh -v -l sim/scenarios/short/keyboard.scn
 sh sim/selftest.sh           # the bench's own test
 ```
 
+`FIRMWARE_HEX=<image> sh sim/run.sh short` benches another image, such as the Arduino IDE's;
+measure the RAM rules on both images (CONTRIBUTING, "What CI runs"). Without `FIRMWARE_HEX`
+the bench takes PlatformIO's image: `mega2560_ci`'s when it is the only one or the newer, else
+`mega2560`'s, which is built against your library checkout, not the pinned commit.
+`sh sim/run.sh --hex` only says which, and prints its path.
+
 `-v` prints what the monitors saw, and at the end what the run judged and the worst it saw: the
 image, its `Boot:` lines, the longest refresh gap and the fights over all scenarios. `-l` prints
 the whole serial log, `-L` writes each scenario's to `sim/build/logs/<scenario>.log`. They may
-stand anywhere on the line. `run.sh` says which image it runs and when it was built, and warns when a source under
-`M1TestHarness/` or `src/` is newer. The bench reads the image itself and refuses one it cannot
-read in full: a bad line, a gap, no end-of-file record. Its exit status is 0 when every
-scenario passed or was skipped, 1 when one failed and 2 when it could not start. CI runs the
-short set and the self-test on the image PlatformIO has just built, and the short set again on
-the ST7796 image of the Arduino path, which is the one a release publishes; the release
-workflow runs it on the very image it publishes. CI runs the bench with `-v -L`: the summary
-goes to the job's page, and the images, their ELFs, their sizes and the scenarios' logs are
-kept as artefacts of the run - the logs also when it failed. They are the nearest there is to
-a reference log of a healthy machine.
+stand anywhere on the line. `run.sh` says which image it runs, the PlatformIO environment that
+built it and when, and warns when a source under `M1TestHarness/` or `src/` is newer. The bench
+reads the image itself and refuses one it cannot read in full: a bad line, a gap, no
+end-of-file record. Its exit status is 0 when every scenario passed or was skipped, 1 when one
+failed and 2 when it could not start. CI runs the short set and the self-test on the image
+PlatformIO has just built, and the short set again on the ST7796 image of the Arduino path,
+which is the one a release publishes; the release workflow runs it on the very image it
+publishes. The long set runs weekly and on demand (`.github/workflows/weekly.yml`), on the
+`mega2560_ci` image. CI runs the bench with `-v -L`: the summary goes to the job's page, and
+the images, their ELFs, their sizes and the scenarios' logs are kept as artefacts of the run -
+the logs also when it failed. They are the nearest there is to a reference log of a healthy
+machine.
 
 A failure is the verdict line first, with the file and line of the step that failed, then the
 step, why, and the log since the last match - its last 12 lines, 400 with `-v`:
@@ -271,7 +280,7 @@ is there is compared; `RAS*` has to be.
 
 **The capture.**
 
-1. Flash the image the bench runs (`pio run -e mega2560 -t upload`), so that both are the
+1. Flash the image the bench runs (`pio run -e mega2560_ci -t upload`), so that both are the
    same build.
 2. Start the harness with nothing on the cable. If Target proposes anything but "nothing",
    say "nothing" with UP and DOWN. The bus check fails - there is nothing there - and any

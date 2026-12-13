@@ -177,6 +177,17 @@ new, which makes it a minor version.
   `HEAP_STACK_MOST`, as `ram-mirror-report` holds Screen Mirror, whose Diagnosis has no
   table: 2,186 B of heap and stack at most, and 2,600 B never touched (2,487 B on the
   Arduino IDE's image).
+- Without `FIRMWARE_HEX`, `sim/run.sh` takes PlatformIO's `mega2560_ci` image - the library
+  at its pinned commit - when it is the only one or the newer, and says so; it took the
+  `mega2560` image, built against whatever library checkout there was, or stopped. Its first
+  line names the environment that built the image, and so does its hint to rebuild a stale
+  one. `sh sim/run.sh --hex` only says which image a run takes and prints its path;
+  `sim/selftest.sh` takes its image that way, and now warns of a stale one too.
+- CONTRIBUTING has a set-up step that installs PlatformIO and clang-format at the versions
+  CI pins, with their hashes, into `.venv` (which git ignores). Its commands, the pull
+  request template and `docs/simulated-bench.md` bench the image they have just built
+  (`FIRMWARE_HEX=.pio/build/mega2560_ci/firmware.hex`); the bench's page says that the long
+  set runs weekly, on that image.
 
 ### Repository set-up
 

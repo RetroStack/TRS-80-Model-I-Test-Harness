@@ -18,6 +18,9 @@ build/
 *.lss
 *.map
 
+# The Python tools of CONTRIBUTING's set-up
+/.venv/
+
 # Local audit register (working notes, not versioned)
 /docs/audit/
 

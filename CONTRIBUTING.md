@@ -13,6 +13,16 @@ version; the documents it points to are the rules.
 - The library, `TRS-80-Model-I-Arduino-Library`, is a separate repository. This firmware is
   built against one pinned commit of it (`platformio.ini`, `.github/workflows/build.yml`).
 
+## Set-up
+
+PlatformIO and clang-format at the versions CI pins, with the hash of every file
+(`.github/requirements-ci.txt`), in a virtual environment of their own:
+
+```sh
+python3 -m venv .venv && .venv/bin/pip install --require-hashes -r .github/requirements-ci.txt
+. .venv/bin/activate            # pio and clang-format first on the PATH
+```
+
 ## Two build paths
 
 The same sources are built in two ways, and both have to work:
@@ -28,9 +38,13 @@ pio run -e mega2560_ci          # PlatformIO, against the pinned library
 pio test -e native              # host tests
 pio test -e native_asan         # the same with the address and undefined-behaviour sanitizers
 sh scripts/check.sh             # the project rules, each explained in the script
-sh sim/run.sh short             # the simulated bench (docs/simulated-bench.md)
+FIRMWARE_HEX=.pio/build/mega2560_ci/firmware.hex sh sim/run.sh short   # the simulated bench
+FIRMWARE_HEX=.pio/build/mega2560_ci/firmware.hex sh sim/selftest.sh    # (docs/simulated-bench.md)
 pio check -e mega2560_ci        # cppcheck, as the weekly job reports it
 ```
+
+The bench runs the image `FIRMWARE_HEX` names: the one just built. Without it, it takes
+PlatformIO's newest, and its first line says which.
 
 ## What CI runs
 
@@ -45,7 +59,7 @@ CI requires the formatting rule (`CHECK_REQUIRE=format`), so there a skip of it 
 | Host tests, plain and with sanitizers | `pio test -e native`, `pio test -e native_asan` | - | - |
 | Arduino IDE build of the nine displays, no warning in the sketch's files | `arduino-cli compile --fqbn arduino:avr:mega M1TestHarness`, the display chosen in `config.h` | arduino-cli with the core and libraries of `.github/actions/arduino-setup` | - |
 | Simulated bench, short set, on both images; its own test | `FIRMWARE_HEX=<image> sh sim/run.sh short`, `sh sim/selftest.sh` | simavr, which `sim/run.sh` builds the first time; a Level II ROM for two scenarios, skipped without it | `FIRMWARE_HEX`, `TRS80_M1_ROM` |
-| Weekly: the long set, and cppcheck as a report | `sh sim/run.sh long`, `pio check -e mega2560_ci` | as the bench | - |
+| Weekly: the long set, and cppcheck as a report | `FIRMWARE_HEX=.pio/build/mega2560_ci/firmware.hex sh sim/run.sh long`, `pio check -e mega2560_ci` | as the bench | `FIRMWARE_HEX` |
 
 ## Generated files
 
