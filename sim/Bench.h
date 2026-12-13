@@ -616,6 +616,7 @@ class Bench {
         }
       }
     }
+    bool moved = false;  // the board changed a line by itself
     if (rig.eiClock >= 0) {
       const uint64_t cycles = (uint64_t)(avr_->cycle - before);
       // The oscillator turns over twice in a period of its crystal: with
@@ -626,6 +627,7 @@ class Bench {
         tickDebt_ -= (uint64_t)ticks * CPU_HZ;
         rig.board.run(rig.eiClock, ticks);
         dirty_ = true;
+        moved = true;
       }
       // The board's clock moves as far: the drive motors' one-shot ends by it.
       nanosecondDebt_ += cycles * 1000000000ULL;
@@ -634,6 +636,7 @@ class Bench {
         nanosecondDebt_ -= nanoseconds * CPU_HZ;
         rig.board.elapse(nanoseconds);
         dirty_ = true;
+        moved = true;
       }
     }
     if (rig.z80Ras >= 0 && avr_->cycle >= z80Next_) {
@@ -641,10 +644,12 @@ class Bench {
       rig.turnZ80(z80Reading_);
       z80Next_ = avr_->cycle + 2 * (CPU_HZ / 1000000);  // every two microseconds
       dirty_ = true;
+      moved = true;
     } else if (rig.z80Ras >= 0 && rig.z80Gated() != z80Gated_) {
       // TEST* has just been taken or let go: the buffers follow at once.
       rig.turnZ80(z80Reading_);
       dirty_ = true;
+      moved = true;
     }
     if (rig.z80Ras >= 0) {
       z80Gated_ = rig.z80Gated();
@@ -656,7 +661,11 @@ class Bench {
         z80At_ = std::max(z80At_, (double)avr_->cycle) +
                  rig.turnZ80OnBoard() * (CPU_HZ / Rig::Z80_HZ / 2);
         dirty_ = true;
+        moved = true;
       }
+    }
+    if (moved) {
+      boardChangedBySim_();
     }
     if (dirty_) {
       syncInputs_();
@@ -844,6 +853,12 @@ class Bench {
  protected:
   // Called after the pins of a port were put on the board: for monitors.
   virtual void portChanged_(char /*port*/) {}
+
+  // Called after the board changed lines by itself, between two port
+  // writes: the interface's clock turned over, the board's time moved on (a
+  // one-shot can end), or a Z80 took a step. For monitors of what the board
+  // does against the Mega's pins as they stand.
+  virtual void boardChangedBySim_() {}
 
  private:
   // The addresses of avr-libc's __brkval and __heap_start, from the ELF

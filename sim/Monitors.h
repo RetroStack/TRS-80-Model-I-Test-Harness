@@ -15,7 +15,9 @@
 // And two measurements, and one record:
 //
 //   contention       for each line, how long the Mega and the board drove it
-//                    against each other, and how often
+//                    against each other, and how often - looked at when the
+//                    firmware writes a port, and when the board moves a
+//                    line by itself while the Mega's pin is an output
 //   refresh          while TEST* is held, the longest time any one of the
 //                    128 DRAM rows went without a cycle - any cycle that
 //                    puts the row on the address lines with RAS* refreshes it
@@ -60,7 +62,7 @@ class MonitoredBench : public Bench {
  public:
   MonitoredBench(const char* hexPath, Target target,
                  BoardSim::Revision revision = BoardSim::Revision::G)
-      : Bench(hexPath, target, revision), lineCount_(0) {
+      : Bench(hexPath, target, revision), lineCount_(0), outputCount_(0) {
     memset(rules_, 0, sizeof(rules_));
     for (uint8_t i = 0; i < BUS_LINE_COUNT; i++) {
       addLine_(BUS_LINES[i]);
@@ -216,6 +218,12 @@ class MonitoredBench : public Bench {
     }
   }
 
+  // The interface's clock, the board's time or a Z80 moved a line: a fight
+  // begins or ends then, not at the firmware's next port write.
+  void boardChangedBySim_() override {
+    watchOutputFights_();
+  }
+
  private:
   // Timer 2's registers, in the Mega's data space.
   static const uint16_t TCCR2A_ADDRESS = 0xB0;
@@ -316,26 +324,47 @@ class MonitoredBench : public Bench {
   }
 
   // A fight is the Mega driving a line that the board drives the other way.
+  // At a port write every line is looked at, and the lines whose Mega pin is
+  // an output are kept: only an output can fight, and a pin is made one or
+  // let go only by a port write.
   void watchFights_() {
+    outputCount_ = 0;
     for (uint8_t i = 0; i < lineCount_; i++) {
       LineRecord& record = lines_[i];
-      const bool fighting =
-          (ddr(record.port) & (1 << record.bit)) != 0 && rig.board.contends(record.net);
-      if (fighting && record.since == 0) {
-        if (record.fights++ == 0) {
-          record.firstLog = log().size();
-        }
-        record.since = avr_->cycle != 0 ? avr_->cycle : 1;
-      } else if (!fighting && record.since != 0) {
-        record.fightCycles += avr_->cycle - record.since;
-        record.since = 0;
+      const bool output = (ddr(record.port) & (1 << record.bit)) != 0;
+      if (output) {
+        outputs_[outputCount_++] = i;
       }
+      noteFight_(record, output && rig.board.contends(record.net));
+    }
+  }
+
+  // When the board moved a line by itself - behind an interface, almost
+  // every instruction - only those outputs.
+  void watchOutputFights_() {
+    for (uint8_t i = 0; i < outputCount_; i++) {
+      LineRecord& record = lines_[outputs_[i]];
+      noteFight_(record, rig.board.contends(record.net));
+    }
+  }
+
+  void noteFight_(LineRecord& record, bool fighting) {
+    if (fighting && record.since == 0) {
+      if (record.fights++ == 0) {
+        record.firstLog = log().size();
+      }
+      record.since = avr_->cycle != 0 ? avr_->cycle : 1;
+    } else if (!fighting && record.since != 0) {
+      record.fightCycles += avr_->cycle - record.since;
+      record.since = 0;
     }
   }
 
   RuleRecord rules_[(uint8_t)Rule::COUNT];
   LineRecord lines_[BUS_LINE_COUNT];
   uint8_t lineCount_;
+  uint8_t outputs_[BUS_LINE_COUNT];  // the lines whose Mega pin is an output
+  uint8_t outputCount_;
   Trace trace_;
   RefreshWatch refresh_;
   SharedLineWatch sharedLines_;

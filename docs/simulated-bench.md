@@ -206,8 +206,10 @@ A rule can only break where a scenario runs the code that could break it:
 | `refresh-timer` | every hold with refresh, and the two that stop it: the song player and the Signal Generator | every scenario that takes the bus; `cassette-relay-and-song`, `signal-generator`, `siggen-walk-all` |
 
 and two measurements: for every line, how often and for how long the Mega drove it against the
-board; and the longest any of the 128 DRAM rows went without a cycle while `TEST*` was held
-(`sim/RefreshWatch.h`). Every cycle with `RAS*` refreshes its row; a cycle counts as a refresh
+board - looked at whenever the firmware writes a port, and whenever the board moves a line by
+itself while the Mega's pin is an output (the interface's clock and one-shots, a Z80), so that
+a fight the board begins counts from its start; and the longest any of the 128 DRAM rows went
+without a cycle while `TEST*` was held (`sim/RefreshWatch.h`). Every cycle with `RAS*` refreshes its row; a cycle counts as a refresh
 cycle only when `RAS*` rises with `RD*`, `WR*` and `CAS*` left high, since the library lowers
 `RAS*` first. A hold in which the refresh was armed - Timer 2's compare interrupt on, which
 every port write reads from `TIMSK2` - is judged by time however short it is, up to the last

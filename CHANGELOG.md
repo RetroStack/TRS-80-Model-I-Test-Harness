@@ -141,6 +141,11 @@ new, which makes it a minor version.
   but <address>...` takes addresses out: `ei-writes-ready-held` takes out the registers,
   which EI Writes has to leave alone there. A new scenario, `ei-writes-no-plug`, runs EI
   Writes with the plug left at no.
+- A fight the board begins is seen when it begins. The bench looked at fights only when the
+  firmware wrote a port, so one that the interface's clock, its one-shots or a Z80 started
+  while the Mega drove the line was counted from the next write, or not at all if the Mega
+  let the line go first: 280 ms of `INT*` driven high against the clock passed `fights none`.
+  It now looks again whenever the board moves a line by itself, at the lines the Mega drives.
 
 ### Repository set-up
 
