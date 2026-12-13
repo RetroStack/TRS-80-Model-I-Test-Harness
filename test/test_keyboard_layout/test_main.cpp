@@ -6,6 +6,7 @@
 // be five tables of labels and five of matrix positions; the labels it had
 // are written out here, and the table has to produce them.
 #include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 #include <unity.h>
 
@@ -68,14 +69,17 @@ void test_every_key_of_the_matrix_is_drawn_and_nothing_else() {
   uint8_t keys = 0;
   for (uint8_t row = 0; row < 8; row++) {
     for (uint8_t column = 0; column < 8; column++) {
+      char message[48];
       if (!KeyboardLayout::hasKeyAt(row, column)) {
-        TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, drawn[row][column], "a position without a key");
+        snprintf(message, sizeof(message), "row %u column %u: no key there", row, column);
+        TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, drawn[row][column], message);
         continue;
       }
       keys++;
       // SHIFT is one position and two keys.
       const uint8_t expected = (row == 7 && column == 0) ? 2 : 1;
-      TEST_ASSERT_EQUAL_UINT8(expected, drawn[row][column]);
+      snprintf(message, sizeof(message), "row %u column %u", row, column);
+      TEST_ASSERT_EQUAL_UINT8_MESSAGE(expected, drawn[row][column], message);
     }
   }
   TEST_ASSERT_EQUAL_UINT8(52, keys);

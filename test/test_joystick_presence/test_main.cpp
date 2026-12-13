@@ -8,6 +8,7 @@
 // tell the two apart for every pull-up and every pot a module has, with the
 // stick at rest or held to one side.
 #include <stdint.h>
+#include <stdio.h>
 #include <unity.h>
 
 #include "JoystickPresence.h"
@@ -45,7 +46,9 @@ void test_a_stick_at_rest_is_found_with_every_pull_up_and_pot() {
   for (double pullUp : PULL_UPS) {
     for (double pot : POTS) {
       const uint8_t centre = reading(pot, 0.5, pullUp);
-      TEST_ASSERT_TRUE_MESSAGE(JoystickPresence::found(centre, centre), "at rest");
+      char message[48];
+      snprintf(message, sizeof(message), "at rest: pull-up %.0f, pot %.0f", pullUp, pot);
+      TEST_ASSERT_TRUE_MESSAGE(JoystickPresence::found(centre, centre), message);
     }
   }
 }

@@ -25,12 +25,8 @@ namespace {
 
 using DiagnosisKit::EI;
 using DiagnosisKit::PAIR;
+using DiagnosisKit::partIndex;
 using DiagnosisKit::REV_G;
-
-// The number of a part, or -1 where it is not there.
-int partNamed(const Dictionary& dictionary, const char* ref, uint8_t board) {
-  return BoardSim::dictionaryPart(dictionary, ref, board);
-}
 
 // The class that fails exactly these probes (ended by 0xFF), or -1.
 int classFailing(const Dictionary& dictionary, const uint8_t* probes) {
@@ -50,7 +46,7 @@ int classFailing(const Dictionary& dictionary, const uint8_t* probes) {
 }
 
 // How many faults of a part are in a class.
-uint8_t shareOf(const Dictionary& dictionary, int fault, int part) {
+uint8_t shareOf(const Dictionary& dictionary, int fault, uint8_t part) {
   for (uint16_t m = FaultDictionary::firstMemberOf(dictionary, (uint16_t)fault);
        m < FaultDictionary::firstMemberOf(dictionary, (uint16_t)(fault + 1)); m++) {
     const Member member = FaultDictionary::memberAt(dictionary, m);
@@ -224,19 +220,18 @@ void test_a_parts_detected_faults_are_the_ones_in_the_classes() {
 // ---------------------------------------------------------------------------
 
 void test_a_part_and_its_value_are_found() {
-  const int z19 = partNamed(REV_G, "Z19", FaultDictionary::MAIN_BOARD);
-  TEST_ASSERT_TRUE(z19 >= 0);
+  const uint8_t z19 = partIndex(REV_G, "Z19");
   Part part;
-  FaultDictionary::partAt(REV_G, (uint8_t)z19, part);
+  FaultDictionary::partAt(REV_G, z19, part);
   char value[16];
   FaultDictionary::valueOf(REV_G, part, value, sizeof(value));
   TEST_ASSERT_EQUAL_STRING("4116", value);
   TEST_ASSERT_EQUAL_UINT8(DictionaryRevG::PART_FAULTS[z19], part.detected);  // a DRAM hides nothing
 
   // The keyboard has a Z3 of its own, a buffer; the main board's is straps.
-  const int keyboardZ3 = partNamed(REV_G, "Z3", FaultDictionary::KEYBOARD);
-  TEST_ASSERT_TRUE(keyboardZ3 >= 0 && keyboardZ3 != partNamed(REV_G, "Z3", 0));
-  FaultDictionary::partAt(REV_G, (uint8_t)keyboardZ3, part);
+  const uint8_t keyboardZ3 = partIndex(REV_G, "Z3", FaultDictionary::KEYBOARD);
+  TEST_ASSERT_TRUE(keyboardZ3 != partIndex(REV_G, "Z3"));
+  FaultDictionary::partAt(REV_G, keyboardZ3, part);
   FaultDictionary::valueOf(REV_G, part, value, sizeof(value));
   TEST_ASSERT_EQUAL_STRING("74LS368", value);
 }
@@ -247,10 +242,10 @@ void test_one_dram_bit_wrong_and_nothing_else_is_that_bits_chip() {
   const uint8_t probes[] = {Probes::id(Probes::DRAM_BIT, 3), 0xFF};
   const int fault = classFailing(REV_G, probes);
   TEST_ASSERT_TRUE(fault >= 0);
-  TEST_ASSERT_TRUE(shareOf(REV_G, fault, partNamed(REV_G, "Z19", 0)) > 0);
+  TEST_ASSERT_TRUE(shareOf(REV_G, fault, partIndex(REV_G, "Z19")) > 0);
   static const char* const others[] = {"Z13", "Z14", "Z15", "Z16", "Z17", "Z18", "Z20"};
   for (uint8_t i = 0; i < 7; i++) {
-    TEST_ASSERT_EQUAL_UINT8(0, shareOf(REV_G, fault, partNamed(REV_G, others[i], 0)));
+    TEST_ASSERT_EQUAL_UINT8(0, shareOf(REV_G, fault, partIndex(REV_G, others[i])));
   }
 }
 
@@ -262,16 +257,16 @@ void test_every_bit_of_the_dram_wrong_is_what_the_chips_share_and_every_chip_ali
   probes[8] = 0xFF;
   const int fault = classFailing(REV_G, probes);
   TEST_ASSERT_TRUE(fault >= 0);
-  TEST_ASSERT_TRUE(shareOf(REV_G, fault, partNamed(REV_G, "Z35", 0)) > 0);  // address multiplexer
-  TEST_ASSERT_TRUE(shareOf(REV_G, fault, partNamed(REV_G, "Z51", 0)) > 0);
+  TEST_ASSERT_TRUE(shareOf(REV_G, fault, partIndex(REV_G, "Z35")) > 0);  // address multiplexer
+  TEST_ASSERT_TRUE(shareOf(REV_G, fault, partIndex(REV_G, "Z51")) > 0);
   // And each of the eight chips alike: an address or strobe input of any of
   // them, shorted inside, holds the line all eight share. No probe can say
   // which chip, so no chip is more suspect than another.
   static const char* const chips[] = {"Z13", "Z14", "Z15", "Z16", "Z17", "Z18", "Z19", "Z20"};
-  const uint8_t share = shareOf(REV_G, fault, partNamed(REV_G, "Z19", 0));
+  const uint8_t share = shareOf(REV_G, fault, partIndex(REV_G, "Z19"));
   TEST_ASSERT_TRUE(share > 0);
   for (uint8_t i = 0; i < 8; i++) {
-    TEST_ASSERT_EQUAL_UINT8_MESSAGE(share, shareOf(REV_G, fault, partNamed(REV_G, chips[i], 0)),
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE(share, shareOf(REV_G, fault, partIndex(REV_G, chips[i])),
                                     chips[i]);
   }
 }
@@ -284,35 +279,37 @@ void test_a_key_that_sticks_is_told_from_its_columns_buffer_by_the_keys() {
   const uint8_t rest[] = {Probes::id(Probes::KEYBOARD_REST, 1), 0xFF};
   const int key = classFailing(REV_G, rest);
   TEST_ASSERT_TRUE(key >= 0);
-  TEST_ASSERT_EQUAL_UINT8(1, shareOf(REV_G, key, partNamed(REV_G, "SW10", 1)));
+  TEST_ASSERT_EQUAL_UINT8(1,
+                          shareOf(REV_G, key, partIndex(REV_G, "SW10", FaultDictionary::KEYBOARD)));
   TEST_ASSERT_EQUAL_UINT8(0,
-                          shareOf(REV_G, key, partNamed(REV_G, "Z4", FaultDictionary::KEYBOARD)));
+                          shareOf(REV_G, key, partIndex(REV_G, "Z4", FaultDictionary::KEYBOARD)));
   const uint8_t column[] = {Probes::id(Probes::KEYBOARD_REST, 1), Probes::id(Probes::KEY_COLUMN, 1),
                             0xFF};
   const int buffer = classFailing(REV_G, column);
   TEST_ASSERT_TRUE(buffer >= 0);
-  TEST_ASSERT_TRUE(shareOf(REV_G, buffer, partNamed(REV_G, "Z4", FaultDictionary::KEYBOARD)) > 0);
-  TEST_ASSERT_EQUAL_UINT8(0, shareOf(REV_G, buffer, partNamed(REV_G, "SW10", 1)));
+  TEST_ASSERT_TRUE(shareOf(REV_G, buffer, partIndex(REV_G, "Z4", FaultDictionary::KEYBOARD)) > 0);
+  TEST_ASSERT_EQUAL_UINT8(
+      0, shareOf(REV_G, buffer, partIndex(REV_G, "SW10", FaultDictionary::KEYBOARD)));
 }
 
 void test_what_no_probe_reaches_is_listed_with_what_else_can_show_it() {
   Part part;
-  const uint8_t z80 = (uint8_t)partNamed(REV_G, "Z40", 0);
+  const uint8_t z80 = partIndex(REV_G, "Z40");
   FaultDictionary::partAt(REV_G, z80, part);
   TEST_ASSERT_EQUAL_UINT8(0, DictionaryRevG::PART_FAULTS[z80]);
   TEST_ASSERT_EQUAL_UINT8(FaultDictionary::SEEN_WORKING, part.evidence);
-  const uint8_t characters = (uint8_t)partNamed(REV_G, "Z29", 0);  // character generator
+  const uint8_t characters = partIndex(REV_G, "Z29");  // character generator
   FaultDictionary::partAt(REV_G, characters, part);
   TEST_ASSERT_EQUAL_UINT8(0, DictionaryRevG::PART_FAULTS[characters]);
   TEST_ASSERT_EQUAL_UINT8(FaultDictionary::BY_EYE, part.evidence);
   // In the model, and still out of reach: the video timing.
-  const uint8_t timing = (uint8_t)partNamed(REV_G, "Z66", 0);
+  const uint8_t timing = partIndex(REV_G, "Z66");
   FaultDictionary::partAt(REV_G, timing, part);
   TEST_ASSERT_TRUE(DictionaryRevG::PART_FAULTS[timing] > 0);
   TEST_ASSERT_EQUAL_UINT8(0, part.detected);
   TEST_ASSERT_EQUAL_UINT8(FaultDictionary::BY_EYE, part.evidence);
   // A DRAM is reached entirely: nothing else is needed for it.
-  FaultDictionary::partAt(REV_G, (uint8_t)partNamed(REV_G, "Z19", 0), part);
+  FaultDictionary::partAt(REV_G, partIndex(REV_G, "Z19"), part);
   TEST_ASSERT_EQUAL_UINT8(FaultDictionary::NOT_REACHED, part.evidence);
 }
 
@@ -353,8 +350,8 @@ void test_every_part_of_the_interface_table_is_on_the_interface() {
     TEST_ASSERT_EQUAL_UINT8_MESSAGE(FaultDictionary::NOT_REACHED, part.evidence, part.ref);
   }
   // Its connector is the one the harness's cable is on.
-  TEST_ASSERT_TRUE(partNamed(EI, "J2", INTERFACE) >= 0);
-  TEST_ASSERT_EQUAL(-1, partNamed(EI, "J4", FaultDictionary::MAIN_BOARD));
+  TEST_ASSERT_TRUE(BoardSim::dictionaryPart(EI, "J2", INTERFACE) >= 0);
+  TEST_ASSERT_EQUAL(-1, BoardSim::dictionaryPart(EI, "J4", FaultDictionary::MAIN_BOARD));
 }
 
 void test_a_clock_that_does_not_run_is_the_oscillator_the_dividers_or_the_latch() {
@@ -388,10 +385,10 @@ void test_one_bit_of_an_interface_bank_wrong_is_that_bits_chip_in_that_bank() {
   const int inLower = classFailing(EI, lower);
   const int inUpper = classFailing(EI, upper);
   TEST_ASSERT_TRUE(inLower >= 0 && inUpper >= 0);
-  TEST_ASSERT_TRUE(shareOf(EI, inLower, partNamed(EI, "Z13", INTERFACE)) > 0);
-  TEST_ASSERT_EQUAL_UINT8(0, shareOf(EI, inLower, partNamed(EI, "Z5", INTERFACE)));
-  TEST_ASSERT_TRUE(shareOf(EI, inUpper, partNamed(EI, "Z5", INTERFACE)) > 0);
-  TEST_ASSERT_EQUAL_UINT8(0, shareOf(EI, inUpper, partNamed(EI, "Z13", INTERFACE)));
+  TEST_ASSERT_TRUE(shareOf(EI, inLower, partIndex(EI, "Z13", INTERFACE)) > 0);
+  TEST_ASSERT_EQUAL_UINT8(0, shareOf(EI, inLower, partIndex(EI, "Z5", INTERFACE)));
+  TEST_ASSERT_TRUE(shareOf(EI, inUpper, partIndex(EI, "Z5", INTERFACE)) > 0);
+  TEST_ASSERT_EQUAL_UINT8(0, shareOf(EI, inUpper, partIndex(EI, "Z13", INTERFACE)));
 }
 
 void test_no_fault_of_the_interface_is_known_by_a_main_boards_probe() {
@@ -432,13 +429,13 @@ void test_the_pairs_table_is_not_the_two_others_put_together() {
     Part part;
     FaultDictionary::partAt(REV_G, i, part);
     TEST_ASSERT_EQUAL_MESSAGE(strcmp(part.ref, "R50") != 0,
-                              partNamed(PAIR, part.ref, part.board) >= 0, part.ref);
+                              BoardSim::dictionaryPart(PAIR, part.ref, part.board) >= 0, part.ref);
   }
   for (uint8_t i = 0; i < EI.partCount; i++) {
     Part part;
     FaultDictionary::partAt(EI, i, part);
     TEST_ASSERT_EQUAL_MESSAGE(strcmp(part.ref, "J2") != 0,
-                              partNamed(PAIR, part.ref, part.board) >= 0, part.ref);
+                              BoardSim::dictionaryPart(PAIR, part.ref, part.board) >= 0, part.ref);
   }
   TEST_ASSERT_EQUAL_UINT8(REV_G.partCount + EI.partCount - 2, PAIR.partCount);
 }
@@ -451,11 +448,10 @@ void test_a_dram_bit_of_the_main_board_is_still_that_bits_chip_with_an_interface
   const int ofMain = classFailing(PAIR, main);
   const int ofLower = classFailing(PAIR, lower);
   TEST_ASSERT_TRUE(ofMain >= 0 && ofLower >= 0);
-  TEST_ASSERT_TRUE(shareOf(PAIR, ofMain, partNamed(PAIR, "Z19", FaultDictionary::MAIN_BOARD)) > 0);
-  TEST_ASSERT_EQUAL_UINT8(0, shareOf(PAIR, ofMain, partNamed(PAIR, "Z13", INTERFACE)));
-  TEST_ASSERT_TRUE(shareOf(PAIR, ofLower, partNamed(PAIR, "Z13", INTERFACE)) > 0);
-  TEST_ASSERT_EQUAL_UINT8(
-      0, shareOf(PAIR, ofLower, partNamed(PAIR, "Z19", FaultDictionary::MAIN_BOARD)));
+  TEST_ASSERT_TRUE(shareOf(PAIR, ofMain, partIndex(PAIR, "Z19")) > 0);
+  TEST_ASSERT_EQUAL_UINT8(0, shareOf(PAIR, ofMain, partIndex(PAIR, "Z13", INTERFACE)));
+  TEST_ASSERT_TRUE(shareOf(PAIR, ofLower, partIndex(PAIR, "Z13", INTERFACE)) > 0);
+  TEST_ASSERT_EQUAL_UINT8(0, shareOf(PAIR, ofLower, partIndex(PAIR, "Z19")));
 }
 
 int main(int, char**) {

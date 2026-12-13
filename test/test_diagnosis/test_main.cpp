@@ -91,10 +91,6 @@ Evidence nothingKnown() {
   return evidence;
 }
 
-int partNamed(const Dictionary& dictionary, const char* ref, uint8_t board) {
-  return BoardSim::dictionaryPart(dictionary, ref, board);
-}
-
 }  // namespace
 
 // ---------------------------------------------------------------------------
@@ -473,6 +469,7 @@ void test_faults_only_the_interface_check_sees_make_it_the_next_test() {
 namespace {
 
 using DiagnosisKit::EI;
+using DiagnosisKit::partIndex;
 using DiagnosisKit::REV_G;
 
 struct Diagnosed {
@@ -489,9 +486,8 @@ Diagnosed diagnose(BoardSim::ModelIMachine& machine) {
 }
 
 PartState stateIn(const Diagnosed& diagnosed, const char* ref, uint8_t board = 0) {
-  const int index = partNamed(REV_G, ref, board);
-  TEST_ASSERT_TRUE_MESSAGE(index >= 0, ref);
-  return Diagnosis::stateOf(REV_G, diagnosed.verdicts, diagnosed.evidence, (uint8_t)index);
+  return Diagnosis::stateOf(REV_G, diagnosed.verdicts, diagnosed.evidence,
+                            partIndex(REV_G, ref, board));
 }
 
 }  // namespace
@@ -541,8 +537,8 @@ void test_one_dead_dram_is_the_only_suspect_and_the_rest_is_tested_good() {
   TEST_ASSERT_EQUAL((int)PartState::TESTED_GOOD, (int)stateIn(diagnosed, "Z35"));
 
   bool everything = false;
-  Diagnosis::explainsAtOnce(REV_G, diagnosed.evidence, diagnosed.verdicts,
-                            (uint8_t)partNamed(REV_G, "Z19", 0), everything);
+  Diagnosis::explainsAtOnce(REV_G, diagnosed.evidence, diagnosed.verdicts, partIndex(REV_G, "Z19"),
+                            everything);
   TEST_ASSERT_TRUE(everything);
 }
 
@@ -586,13 +582,13 @@ void test_two_faults_at_once_are_two_suspects_each_for_its_own_failure() {
   TEST_ASSERT_EQUAL((int)PartState::SUSPECT, (int)stateIn(diagnosed, "Z45"));
 
   Probes::Set explained;
-  Diagnosis::explainedBy(REV_G, diagnosed.evidence, diagnosed.verdicts,
-                         (uint8_t)partNamed(REV_G, "Z19", 0), explained);
+  Diagnosis::explainedBy(REV_G, diagnosed.evidence, diagnosed.verdicts, partIndex(REV_G, "Z19"),
+                         explained);
   TEST_ASSERT_TRUE(explained.has(Probes::id(Probes::DRAM_BIT, 3)));
   TEST_ASSERT_FALSE(explained.has(Probes::id(Probes::VIDEO_BIT, 3)));
   bool everything = true;
-  Diagnosis::explainsAtOnce(REV_G, diagnosed.evidence, diagnosed.verdicts,
-                            (uint8_t)partNamed(REV_G, "Z45", 0), everything);
+  Diagnosis::explainsAtOnce(REV_G, diagnosed.evidence, diagnosed.verdicts, partIndex(REV_G, "Z45"),
+                            everything);
   TEST_ASSERT_FALSE(everything);
 
   Probes::Set left = diagnosed.evidence.failed;

@@ -622,17 +622,24 @@ void test_later_faults_do_not_replace_the_first() {
 
 void test_the_first_fault_of_every_pass_names_a_wrong_bit_that_is_under_test() {
   // Stock video RAM: bit 6 is not memory. With it excluded a fault in bit 2
-  // is the first fault; bit 6 never shows up in it.
+  // is the first fault; bit 6 never shows up in it. A bit stuck at 1 escapes
+  // the passes that never write it 0 to that cell, so not every pass finds
+  // it; how many do is counted, so that a pass that stops finding it shows.
+  uint8_t finding = 0;
   for (uint8_t pass = 0; pass < PASS_COUNT; pass++) {
     Model1Memory memory(16, false);
     memory.stickBit(0x3C10, 0x3C10, 2, true);
     ModelIo io(memory, 0xBF, Model1Memory::VIDEO_START);
     const Result result = runPass(pass, io, Model1Memory::VIDEO_START, 0x0400);
     if (result.totalErrors != 0) {
-      TEST_ASSERT_EQUAL_HEX16(0x3C10, result.firstAddress);
-      TEST_ASSERT_EQUAL_HEX8(0x04, result.firstDiff);
+      finding++;
+      char message[32];
+      snprintf(message, sizeof(message), "pass %u", pass);
+      TEST_ASSERT_EQUAL_HEX16_MESSAGE(0x3C10, result.firstAddress, message);
+      TEST_ASSERT_EQUAL_HEX8_MESSAGE(0x04, result.firstDiff, message);
     }
   }
+  TEST_ASSERT_EQUAL_UINT8(13, finding);  // of the 19
 }
 
 // ---------------------------------------------------------------------------
@@ -719,13 +726,17 @@ void test_every_algorithm_has_its_passes_and_no_pass_has_two_algorithms() {
   RamTests::PassSet seen = 0;
   for (uint8_t a = 0; a < RamTests::ALGORITHM_COUNT; a++) {
     const RamTests::PassSet passes = RamTests::passesOf((RamTests::Algorithm)a);
-    TEST_ASSERT_TRUE_MESSAGE(passes != 0, "an algorithm without a pass");
-    TEST_ASSERT_TRUE_MESSAGE((passes & seen) == 0, "a pass in two algorithms");
+    char message[48];
+    snprintf(message, sizeof(message), "algorithm %u without a pass", a);
+    TEST_ASSERT_TRUE_MESSAGE(passes != 0, message);
+    snprintf(message, sizeof(message), "algorithm %u has a pass of another", a);
+    TEST_ASSERT_TRUE_MESSAGE((passes & seen) == 0, message);
     seen |= passes;
     // Every pass in the set runs that algorithm.
     for (uint8_t pass = 0; pass < RamTests::PASS_COUNT; pass++) {
       if (RamTests::hasPass(passes, pass)) {
-        TEST_ASSERT_EQUAL_UINT8(a, (uint8_t)RamTests::passAt(pass).algorithm);
+        snprintf(message, sizeof(message), "algorithm %u, pass %u", a, pass);
+        TEST_ASSERT_EQUAL_UINT8_MESSAGE(a, (uint8_t)RamTests::passAt(pass).algorithm, message);
       }
     }
   }

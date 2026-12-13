@@ -46,9 +46,8 @@ Judged judge(RevGWithEiMachine& machine) {
 }
 
 PartState stateOf(const Judged& judged, const char* ref, uint8_t board) {
-  const int index = BoardSim::dictionaryPart(PAIR, ref, board);
-  TEST_ASSERT_TRUE_MESSAGE(index >= 0, ref);
-  return Diagnosis::stateOf(PAIR, judged.verdicts, judged.evidence, (uint8_t)index);
+  return Diagnosis::stateOf(PAIR, judged.verdicts, judged.evidence,
+                            DiagnosisKit::partIndex(PAIR, ref, board));
 }
 
 PartState ofInterface(const Judged& judged, const char* ref) {
@@ -86,12 +85,10 @@ void test_the_table_has_the_parts_of_all_three_boards() {
   // "Clock" is a sheet of both schematics. Only the main board's is seen
   // working when the machine runs its ROM.
   FaultDictionary::Part part;
-  FaultDictionary::partAt(
-      PAIR, (uint8_t)BoardSim::dictionaryPart(PAIR, "Y1", FaultDictionary::MAIN_BOARD), part);
+  FaultDictionary::partAt(PAIR, DiagnosisKit::partIndex(PAIR, "Y1"), part);
   TEST_ASSERT_EQUAL_UINT8(FaultDictionary::SEEN_WORKING, part.evidence);
   FaultDictionary::partAt(
-      PAIR, (uint8_t)BoardSim::dictionaryPart(PAIR, "Y1", FaultDictionary::EXPANSION_INTERFACE),
-      part);
+      PAIR, DiagnosisKit::partIndex(PAIR, "Y1", FaultDictionary::EXPANSION_INTERFACE), part);
   TEST_ASSERT_EQUAL_UINT8(FaultDictionary::NOT_REACHED, part.evidence);
 }
 
@@ -143,12 +140,17 @@ void test_a_line_both_boards_share_makes_suspects_on_both() {
 void test_a_sample_of_the_pairs_faults_leads_back_to_the_part() {
   // Every 743rd of them here; all of them when the table is written.
   RevGWithEiMachine first(false);
-  const size_t count = BoardSim::allFaults(first).size();
+  const std::vector<BoardSim::Fault> faults = BoardSim::allFaults(first);
+  const size_t count = faults.size();
   TEST_ASSERT_TRUE(count > 3500);
   for (size_t index = 1; index < count; index += 743) {
     const BoardSim::FaultOutcome outcome = BoardSim::checkFault<RevGWithEiMachine>(PAIR, index);
-    char message[40];
-    snprintf(message, sizeof(message), "fault %u", (unsigned)index);
+    // The fault by its number and in words: "fault 1247: Main board Z19 pin 14 low".
+    BoardSim::FaultText text;
+    BoardSim::describe(first, faults[index], text);
+    char message[112];
+    snprintf(message, sizeof(message), "fault %u: %s %s %s", (unsigned)index, text.board, text.part,
+             text.what);
     TEST_ASSERT_TRUE_MESSAGE(outcome.right(), message);
   }
 }

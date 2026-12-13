@@ -45,7 +45,8 @@ void test_the_longest_verdict_loses_its_frame_only_where_it_would_break() {
 }
 
 void test_a_rom_sum_keeps_its_four_digits_on_one_line() {
-  TEST_ASSERT_EQUAL_UINT8(23, length("ROM A 0000-0FFF: 0xAE5D"));
+  // The line the constant is worked out from (ROMDetectionConsole.cpp).
+  TEST_ASSERT_EQUAL_UINT8(ConsoleFit::ROM_SUM_LINE, length("ROM A 0000-0FFF: 0xAE5D"));
   TEST_ASSERT_FALSE(ConsoleFit::romSumPrefixed(OLED));
   TEST_ASSERT_LESS_OR_EQUAL_UINT8(OLED, length("ROM A 0000-0FFF: AE5D"));
   TEST_ASSERT_TRUE(ConsoleFit::romSumPrefixed(ST7735));
@@ -61,7 +62,9 @@ void test_a_chip_name_goes_whole_onto_the_next_line() {
 }
 
 void test_an_ei_row_splits_below_32_columns() {
-  TEST_ASSERT_EQUAL_UINT8(32, length("Clock bit clears on a read  PASS"));
+  // A label padded to 28 and the word: the row the constant is worked out
+  // from (EiCheckConsole.cpp).
+  TEST_ASSERT_EQUAL_UINT8(ConsoleFit::EI_ROW, length("Clock bit clears on a read  PASS"));
   TEST_ASSERT_FALSE(ConsoleFit::eiRowOnOneLine(OLED));
   TEST_ASSERT_FALSE(ConsoleFit::eiRowOnOneLine(ST7735));
   TEST_ASSERT_TRUE(ConsoleFit::eiRowOnOneLine(NARROW));

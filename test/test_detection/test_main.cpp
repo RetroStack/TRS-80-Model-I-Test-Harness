@@ -11,6 +11,7 @@
 #include "Detection.h"
 #include "ModelIo.h"
 #include "boardsim/ModelIMachine.h"
+#include "boardsim/ProbeRun.h"
 
 using Detection::LowerCase;
 
@@ -273,18 +274,6 @@ void test_the_bank_a_faulty_chip_ended_the_scan_in_is_tested_too() {
 
 namespace {
 
-// The board model's bus, as the region reads it.
-struct BoardIo {
-  explicit BoardIo(BoardSim::SimBus& simBus) : bus(simBus) {}
-  uint8_t read(uint16_t address) {
-    return bus.readMemory(address);
-  }
-  void pull(uint8_t value) {
-    bus.pull(value);
-  }
-  BoardSim::SimBus& bus;
-};
-
 // A bus where nothing answers but one address that changes from read to
 // read; it counts the reads of the interface's latches.
 struct FlickerIo {
@@ -315,7 +304,7 @@ struct FlickerIo {
 
 void test_a_healthy_board_has_a_quiet_gap_and_its_edges() {
   BoardSim::RevGMachine machine;
-  BoardIo io(machine.bus);
+  BoardSim::ProbeBus io(machine.bus);
   Detection::Region region;
   Detection::readRegion(io, false, region);
   TEST_ASSERT_EQUAL_HEX16(0x3000, region.first);

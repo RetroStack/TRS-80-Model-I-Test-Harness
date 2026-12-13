@@ -111,7 +111,9 @@ void test_lines_per_page_leaves_room_for_the_position_line() {
     const uint16_t lines = MemoryViewer::layoutFor(480, height).linesPerPage;
     // One position line and `lines` dump lines need lines newlines; the
     // console pages when the cursor's next line would not fit.
-    TEST_ASSERT_TRUE_MESSAGE((uint16_t)(lines * 8 + 8) < height || lines == 1, "page overflows");
+    char message[40];
+    snprintf(message, sizeof(message), "height %u: page overflows", height);
+    TEST_ASSERT_TRUE_MESSAGE((uint16_t)(lines * 8 + 8) < height || lines == 1, message);
   }
 }
 

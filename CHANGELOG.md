@@ -49,6 +49,12 @@ new, which makes it a minor version.
   glibc's `<limits.h>` defines as a macro, and CI's host tests stopped there. The size-1
   font's glyphs are `GLYPH_WIDTH` and `GLYPH_HEIGHT`; `scripts/check.sh` rule 24 refuses an
   identifier named after a limits macro of C2x or POSIX.
+- Host-test assertions that could not fail can now: the RAM suite's first-fault check counts
+  the passes that find its stuck bit, the ledger's "alone" and "not explained" are asserted,
+  the Target test asks on its own signs, the console's line widths are tied to the lines
+  they come from, and the text builder's overrun guard is a byte it would really reach. A
+  misspelt part in a fault-table test fails it instead of matching nothing, and an
+  assertion in a loop names its case.
 
 ### Repository set-up
 

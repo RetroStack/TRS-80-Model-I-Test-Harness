@@ -29,16 +29,17 @@ void test_pieces_are_joined_in_order_and_the_text_is_ended() {
 }
 
 void test_a_text_that_does_not_fit_is_cut_and_still_ended() {
-  char out[8];
-  memset(out, 'x', sizeof(out));
-  char guard = 'g';
-  TextBuilder text(out, sizeof(out));
+  // The builder gets the first eight bytes of one block; the four after them
+  // are what a write past its end would change.
+  char block[12];
+  memset(block, 'x', sizeof(block));
+  TextBuilder text(block, 8);
   text.add("0123456789");
-  TEST_ASSERT_EQUAL_STRING("0123456", out);  // seven characters and the end
+  TEST_ASSERT_EQUAL_STRING("0123456", block);  // seven characters and the end
   text.number(42);
   text.add('!');
-  TEST_ASSERT_EQUAL_STRING("0123456", out);
-  TEST_ASSERT_EQUAL_CHAR('g', guard);
+  TEST_ASSERT_EQUAL_STRING("0123456", block);
+  TEST_ASSERT_EQUAL_MEMORY("xxxx", block + 8, 4);
 }
 
 void test_numbers_have_no_leading_zeros_and_zero_is_a_digit() {

@@ -508,7 +508,9 @@ void test_every_listed_socket_shown_good_stays_cleared() {
     swap.begin(socket, 200, empty, 0, socket > 1);
   }
   for (uint8_t socket = 1; socket <= Ledger::SUSPECTS_LISTED; socket++) {
-    TEST_ASSERT_TRUE_MESSAGE(swap.isCleared(socket), "a socket shown good is offered again");
+    char message[48];
+    snprintf(message, sizeof(message), "socket %u shown good is offered again", socket);
+    TEST_ASSERT_TRUE_MESSAGE(swap.isCleared(socket), message);
   }
 }
 

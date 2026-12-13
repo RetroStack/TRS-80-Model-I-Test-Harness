@@ -18,6 +18,7 @@
 #include "Crosstalk.h"
 #include "boardsim/BoardSim.h"
 #include "boardsim/ModelIMachine.h"
+#include "boardsim/ProbeRun.h"
 #include "boardsim/SimBus.h"
 #include "boardsim/boards/BoardEi.h"
 
@@ -338,11 +339,11 @@ struct BoardBus {
     bus_.writeDataBus(0xFF);
     bus_.configAddressBus(false);
     bus_.writeAddressBus(0xFFFF);
-    for (uint8_t i = 0; i < CONTROL_COUNT; i++) {
-      if (CONTROL[i] != BoardSim::BusLine::TEST && CONTROL[i] != BoardSim::BusLine::SYS_RES &&
-          CONTROL[i] != BoardSim::BusLine::INT_ACK) {
-        bus_.configLine(CONTROL[i], false);
-        bus_.writeLine(CONTROL[i], true);
+    for (uint8_t i = 0; i < ControlLines::COUNT; i++) {
+      if (control(i) != BoardSim::BusLine::TEST && control(i) != BoardSim::BusLine::SYS_RES &&
+          control(i) != BoardSim::BusLine::INT_ACK) {
+        bus_.configLine(control(i), false);
+        bus_.writeLine(control(i), true);
       }
     }
   }
@@ -352,8 +353,8 @@ struct BoardBus {
     levels.data = bus_.readDataBus();
     levels.address = bus_.readAddressBus();
     levels.control = 0;
-    for (uint8_t i = 0; i < CONTROL_COUNT; i++) {
-      if (bus_.readLine(CONTROL[i])) {
+    for (uint8_t i = 0; i < ControlLines::COUNT; i++) {
+      if (bus_.readLine(control(i))) {
         levels.control = (uint16_t)(levels.control | (1U << i));
       }
     }
@@ -369,8 +370,8 @@ struct BoardBus {
       bus_.writeAddressBus((uint16_t)~(1U << (line - ADDRESS_FIRST)));
       bus_.configAddressPins((uint16_t)(1U << (line - ADDRESS_FIRST)));
     } else {
-      bus_.writeLine(CONTROL[line - CONTROL_FIRST], false);
-      bus_.configLine(CONTROL[line - CONTROL_FIRST], true);
+      bus_.writeLine(control(line - CONTROL_FIRST), false);
+      bus_.configLine(control(line - CONTROL_FIRST), true);
     }
   }
 
@@ -382,26 +383,21 @@ struct BoardBus {
       bus_.configAddressPins(0);
       bus_.writeAddressBus(0xFFFF);
     } else {
-      bus_.configLine(CONTROL[line - CONTROL_FIRST], false);
-      bus_.writeLine(CONTROL[line - CONTROL_FIRST], true);
+      bus_.configLine(control(line - CONTROL_FIRST), false);
+      bus_.writeLine(control(line - CONTROL_FIRST), true);
     }
   }
 
   void finish() {}
 
-  // The control lines in the check's order, which is ControlLine's.
-  static const uint8_t CONTROL_COUNT = 12;
-  static const BoardSim::BusLine CONTROL[CONTROL_COUNT];
-
  private:
+  // A control line in the check's order, which is ControlLine's.
+  static BoardSim::BusLine control(uint8_t line) {
+    return BoardSim::LinePins::lineOf(line);
+  }
+
   BoardSim::SimBus& bus_;
 };
-
-const BoardSim::BusLine BoardBus::CONTROL[BoardBus::CONTROL_COUNT] = {
-    BoardSim::BusLine::RAS, BoardSim::BusLine::MUX,     BoardSim::BusLine::CAS,
-    BoardSim::BusLine::RD,  BoardSim::BusLine::WR,      BoardSim::BusLine::IN,
-    BoardSim::BusLine::OUT, BoardSim::BusLine::SYS_RES, BoardSim::BusLine::INT_ACK,
-    BoardSim::BusLine::INT, BoardSim::BusLine::TEST,    BoardSim::BusLine::WAIT};
 
 Result checkOnBoard(BoardSim::SimBus& bus, bool revA = false) {
   BoardBus io(bus);

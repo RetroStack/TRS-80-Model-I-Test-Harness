@@ -222,7 +222,8 @@ void test_one_judgement_tells_the_log_and_the_screen_the_same_ledger() {
 
 // D7 held low leaves six suspects, each of which explains all five of its
 // failures; a dead DRAM beside it adds suspects that explain fewer. The six
-// come before the DRAM.
+// come before the DRAM. With two faults no one fault explains everything:
+// none of them is told as alone.
 void test_the_suspects_come_the_most_telling_first() {
   BoardSim::RevGMachine machine;
   machine.board.stickNet(machine.bus.netOfData(7), BoardSim::L0);
@@ -232,10 +233,12 @@ void test_the_suspects_come_the_most_telling_first() {
 
   const int dram = told.indexOf("Z19");
   TEST_ASSERT_TRUE_MESSAGE(dram >= 0, "the dead DRAM is a suspect");
+  TEST_ASSERT_FALSE_MESSAGE(told.alone[dram], "Z19 explains bit 3 and not D7");
   static const char* const onD7[] = {"J4", "Z44", "Z60", "Z67", "Z75", "kb.Z4"};
   for (uint8_t i = 0; i < sizeof(onD7) / sizeof(onD7[0]); i++) {
     const int at = told.indexOf(onD7[i]);
     TEST_ASSERT_TRUE_MESSAGE(at >= 0 && at < dram, onD7[i]);
+    TEST_ASSERT_FALSE_MESSAGE(told.alone[at], onD7[i]);
   }
 }
 
@@ -278,7 +281,7 @@ void test_twelve_suspects_are_named_and_the_rest_counted() {
 // A dead DRAM with every probe run: no test is left that would decide, and
 // its swap with a 4116 that is tested good is offered. Without the ROM's
 // probes ROM Detection is the next test, and the swap waits until it has a
-// result.
+// result. One fault of the DRAM explains every failure: it is told as alone.
 void test_a_swap_is_offered_only_when_no_test_is_left_or_it_has_run() {
   BoardSim::RevGMachine machine;
   machine.board.faultPin(machine.part("Z19"), 14, BoardSim::PinFault::OPEN);
@@ -289,6 +292,9 @@ void test_a_swap_is_offered_only_when_no_test_is_left_or_it_has_run() {
   TEST_ASSERT_TRUE(everything.offered);
   TEST_ASSERT_EQUAL_STRING("Z19", everything.offerPart);
   TEST_ASSERT_EQUAL_STRING("Z18", everything.offerWith);
+  const int dram = everything.indexOf("Z19");
+  TEST_ASSERT_TRUE_MESSAGE(dram >= 0, "the dead DRAM is a suspect");
+  TEST_ASSERT_TRUE_MESSAGE(everything.alone[dram], "Z19 explains every failure");
 
   Diagnosis::Evidence withoutRom;
   withoutRom.clear();
@@ -324,6 +330,32 @@ void test_a_failure_that_has_passed_as_well_comes_and_goes() {
   TEST_ASSERT_EQUAL_UINT8(1, told.comesAndGoes);
   TEST_ASSERT_NOT_NULL(strstr(told.comesAndGoesText, "bit 3"));
   TEST_ASSERT_TRUE(told.indexOf("Z19") >= 0);
+}
+
+// A failure that no fault of the table explains - a probe that no class of
+// the Rev G table fails - is told as not explained, and as nothing else.
+void test_a_failure_no_fault_explains_is_told_as_not_explained() {
+  int unexplained = -1;
+  for (uint8_t probe = 0; probe < Probes::COUNT && unexplained < 0; probe++) {
+    bool inAClass = false;
+    for (uint16_t c = 0; c < REV_G.classCount && !inAClass; c++) {
+      inAClass = FaultDictionary::fails(REV_G, c, probe);
+    }
+    unexplained = inAClass ? -1 : probe;
+  }
+  TEST_ASSERT_TRUE_MESSAGE(unexplained >= 0, "some probe fails in no class of the Rev G table");
+  Diagnosis::Evidence evidence;
+  evidence.clear();
+  Probes::Findings findings;
+  findings.clear();
+  findings.note((uint8_t)unexplained, false);
+  evidence.record(findings);
+  Told told;
+  read(told, evidence, noResult);
+  TEST_ASSERT_EQUAL_UINT8(1, told.notExplained);
+  TEST_ASSERT_EQUAL_UINT8(0, told.comesAndGoes);
+  TEST_ASSERT_EQUAL_UINT8(0, told.withoutTable);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strchr(told.kinds, 'F'), told.kinds);
 }
 
 // The order the header promises: counts, offer, suspects, failures, next
@@ -493,6 +525,7 @@ int main(int, char**) {
   RUN_TEST(test_twelve_suspects_are_named_and_the_rest_counted);
   RUN_TEST(test_a_swap_is_offered_only_when_no_test_is_left_or_it_has_run);
   RUN_TEST(test_a_failure_that_has_passed_as_well_comes_and_goes);
+  RUN_TEST(test_a_failure_no_fault_explains_is_told_as_not_explained);
   RUN_TEST(test_the_reader_is_told_in_one_order);
   RUN_TEST(test_one_judgement_tells_the_log_and_the_screen_the_same_ledger);
   RUN_TEST(test_without_a_table_only_the_failures_are_told);

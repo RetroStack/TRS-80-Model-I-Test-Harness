@@ -5,6 +5,7 @@
 // carries its name, and a long list is cut between names so that the
 // console's own wrapping never splits one.
 #include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 #include <unity.h>
 
@@ -79,13 +80,15 @@ void test_every_piece_fits_and_no_name_is_split_for_any_mask_and_width() {
       char joined[160] = "";
       uint8_t from = 0;
       uint8_t pieces = 0;
+      char message[32];
+      snprintf(message, sizeof(message), "width %u mask %04X", widths[w], (unsigned)mask);
       while (from < 16) {
         from =
             LineList::format(LineList::addressLineName, (uint16_t)mask, 16, from, widths[w], text);
-        TEST_ASSERT_TRUE_MESSAGE(strlen(text) <= widths[w], "piece too long");
+        TEST_ASSERT_TRUE_MESSAGE(strlen(text) <= widths[w], message);
         if (strlen(text) > 0) {
           // A piece starts with a name and ends with a digit or a comma.
-          TEST_ASSERT_EQUAL_CHAR('A', text[0]);
+          TEST_ASSERT_EQUAL_CHAR_MESSAGE('A', text[0], message);
           if (pieces > 0) {
             strcat(joined, " ");
           }
@@ -94,7 +97,8 @@ void test_every_piece_fits_and_no_name_is_split_for_any_mask_and_width() {
         }
       }
       // Joined with spaces, the pieces are exactly the uncut list.
-      TEST_ASSERT_EQUAL_STRING(whole(LineList::addressLineName, (uint16_t)mask, 16), joined);
+      TEST_ASSERT_EQUAL_STRING_MESSAGE(whole(LineList::addressLineName, (uint16_t)mask, 16), joined,
+                                       message);
     }
   }
 }

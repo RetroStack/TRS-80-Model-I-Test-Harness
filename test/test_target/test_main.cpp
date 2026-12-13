@@ -65,8 +65,8 @@ struct WritingBus : AskingBus {
 };
 
 // What the Target screen does with a bus: the reading, and where that has
-// come to nothing, the memory.
-Kind proposalOn(WritingBus& bus, Signs signs, Memory& memory) {
+// come to nothing, the memory. `signs` is left as the reading found them.
+Kind proposalAsking(WritingBus& bus, Signs& signs, Memory& memory) {
   Target::ask(bus, signs);
   const Memory none = {false, false, false};
   memory = none;
@@ -74,6 +74,11 @@ Kind proposalOn(WritingBus& bus, Signs signs, Memory& memory) {
     Target::askMemory(bus, memory);
   }
   return Target::propose(signs, memory);
+}
+
+// The same, for a test that wants only the proposal.
+Kind proposalOn(WritingBus& bus, Signs signs, Memory& memory) {
+  return proposalAsking(bus, signs, memory);
 }
 
 // What the Mega's pin 17 reads with its pull-up on: pin 39 of the connector.
@@ -553,7 +558,7 @@ void test_a_main_board_that_only_its_memory_shows_is_a_model_i() {
   machine.bus.writeMemory(0x4001, 0x78);
   WritingBus bus(machine.board, machine.bus, machine.eiClock);
   Memory memory;
-  const Kind proposed = proposalOn(bus, signs, memory);
+  const Kind proposed = proposalAsking(bus, signs, memory);
   TEST_ASSERT_FALSE(signs.pin39Low);
   TEST_ASSERT_FALSE(signs.romDrives || signs.keyboardDrives);
   TEST_ASSERT_TRUE(memory.asked && memory.high && memory.low);

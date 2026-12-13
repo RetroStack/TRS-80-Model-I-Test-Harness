@@ -164,8 +164,10 @@ void test_the_lines_the_bus_is_not_run_with_are_each_found_held() {
     Machine machine;
     machine.board.stickNet(machine.bus.netOfLine(cases[i].line), cases[i].level);
     const Findings findings = BoardSim::runProbes(machine);
-    TEST_ASSERT_TRUE_MESSAGE(findings.failed.has(Probes::id(Probes::OTHER_LINE, cases[i].probe)),
-                             "line held");
+    const uint8_t probe = Probes::id(Probes::OTHER_LINE, cases[i].probe);
+    char meaning[LedgerText::FAILURE_SIZE];
+    LedgerText::failure(probe, meaning, sizeof(meaning));
+    TEST_ASSERT_TRUE_MESSAGE(findings.failed.has(probe), meaning);
   }
 }
 
