@@ -8,6 +8,7 @@
 
 #include "Diagnosis.h"
 #include "DiagnosisKit.h"
+#include "PartLookup.h"
 #include "boardsim/FaultCheck.h"
 #include "boardsim/ProbeRun.h"
 #include "dictionaries/DictionaryEi.h"
@@ -20,6 +21,7 @@ using Diagnosis::Verdict;
 using Diagnosis::Verdicts;
 using FaultDictionary::Dictionary;
 using FaultDictionary::Part;
+using PartLookup::checkedPart;
 
 void setUp() {}
 void tearDown() {}
@@ -524,7 +526,7 @@ void test_a_healthy_rev_g_clears_every_fault_a_probe_sees() {
 
 void test_one_dead_dram_is_the_only_suspect_and_the_rest_is_tested_good() {
   BoardSim::RevGMachine machine;
-  machine.board.faultPin(machine.part("Z19"), 14, BoardSim::PinFault::OPEN);
+  machine.board.faultPin(checkedPart(machine, "Z19"), 14, BoardSim::PinFault::OPEN);
   const Diagnosed diagnosed = diagnose(machine);
   TEST_ASSERT_EQUAL((int)PartState::SUSPECT, (int)stateIn(diagnosed, "Z19"));
   uint8_t suspects = 0;
@@ -575,8 +577,8 @@ void test_a_data_line_held_low_leaves_the_parts_on_it_and_clears_the_memories() 
 
 void test_two_faults_at_once_are_two_suspects_each_for_its_own_failure() {
   BoardSim::RevGMachine machine;
-  machine.board.faultPin(machine.part("Z19"), 14, BoardSim::PinFault::OPEN);  // DRAM bit 3
-  machine.board.removePart(machine.part("Z45"));                              // video RAM bit 3
+  machine.board.faultPin(checkedPart(machine, "Z19"), 14, BoardSim::PinFault::OPEN);  // DRAM bit 3
+  machine.board.removePart(checkedPart(machine, "Z45"));  // video RAM bit 3
   const Diagnosed diagnosed = diagnose(machine);
   TEST_ASSERT_EQUAL((int)PartState::SUSPECT, (int)stateIn(diagnosed, "Z19"));
   TEST_ASSERT_EQUAL((int)PartState::SUSPECT, (int)stateIn(diagnosed, "Z45"));
@@ -599,7 +601,7 @@ void test_two_faults_at_once_are_two_suspects_each_for_its_own_failure() {
 void test_a_fault_that_goes_away_keeps_its_suspect() {
   // Failed on one run, passed on the next: Z19 stays a suspect.
   BoardSim::RevGMachine machine;
-  machine.board.faultPin(machine.part("Z19"), 14, BoardSim::PinFault::OPEN);
+  machine.board.faultPin(checkedPart(machine, "Z19"), 14, BoardSim::PinFault::OPEN);
   Diagnosed diagnosed = diagnose(machine);
   machine.board.clearFaults();
   diagnosed.evidence.record(BoardSim::runProbes(machine));
@@ -716,7 +718,7 @@ void test_a_machine_that_does_not_answer_is_told_from_one_with_a_fault() {
   // it does not select, still answers. That is a fault of the board, not a
   // machine that is off.
   BoardSim::RevGMachine decoderGone;
-  decoderGone.board.removePart(decoderGone.part("Z21"));
+  decoderGone.board.removePart(checkedPart(decoderGone, "Z21"));
   const Diagnosed withoutDecoder = diagnose(decoderGone);
   TEST_ASSERT_TRUE(withoutDecoder.evidence.failed.has(Probes::id(Probes::ROM_DRIVEN)));
   TEST_ASSERT_TRUE(withoutDecoder.evidence.clears(Probes::id(Probes::MODE_LATCH)));

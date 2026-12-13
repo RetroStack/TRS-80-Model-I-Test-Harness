@@ -11,6 +11,7 @@
 
 #include "DiagnosisKit.h"
 #include "LedgerRead.h"
+#include "PartLookup.h"
 #include "boardsim/FaultCheck.h"
 #include "boardsim/ProbeRun.h"
 #include "dictionaries/DictionaryRevG.h"
@@ -19,6 +20,7 @@ using Diagnosis::PartState;
 using Diagnosis::Test;
 using FaultDictionary::Dictionary;
 using Ledger::Failure;
+using PartLookup::checkedPart;
 
 void setUp() {}
 void tearDown() {}
@@ -185,7 +187,7 @@ void test_one_judgement_tells_the_log_and_the_screen_the_same_ledger() {
   // on D7 and the DRAM, in the order of what they explain.
   for (uint8_t held = 0; held < 2; held++) {
     BoardSim::RevGMachine machine;
-    machine.board.faultPin(machine.part("Z19"), 14, BoardSim::PinFault::OPEN);
+    machine.board.faultPin(checkedPart(machine, "Z19"), 14, BoardSim::PinFault::OPEN);
     if (held != 0) {
       machine.board.stickNet(machine.bus.netOfData(7), BoardSim::L0);
     }
@@ -227,7 +229,7 @@ void test_one_judgement_tells_the_log_and_the_screen_the_same_ledger() {
 void test_the_suspects_come_the_most_telling_first() {
   BoardSim::RevGMachine machine;
   machine.board.stickNet(machine.bus.netOfData(7), BoardSim::L0);
-  machine.board.faultPin(machine.part("Z19"), 14, BoardSim::PinFault::OPEN);
+  machine.board.faultPin(checkedPart(machine, "Z19"), 14, BoardSim::PinFault::OPEN);
   Told told;
   read(told, evidenceOf(machine), noResult);
 
@@ -284,7 +286,7 @@ void test_twelve_suspects_are_named_and_the_rest_counted() {
 // result. One fault of the DRAM explains every failure: it is told as alone.
 void test_a_swap_is_offered_only_when_no_test_is_left_or_it_has_run() {
   BoardSim::RevGMachine machine;
-  machine.board.faultPin(machine.part("Z19"), 14, BoardSim::PinFault::OPEN);
+  machine.board.faultPin(checkedPart(machine, "Z19"), 14, BoardSim::PinFault::OPEN);
   const Diagnosis::Evidence all = evidenceOf(machine);
   Told everything;
   read(everything, all, noResult);
@@ -321,7 +323,7 @@ void test_a_swap_is_offered_only_when_no_test_is_left_or_it_has_run() {
 // the part stays a suspect.
 void test_a_failure_that_has_passed_as_well_comes_and_goes() {
   BoardSim::RevGMachine machine;
-  machine.board.faultPin(machine.part("Z19"), 14, BoardSim::PinFault::OPEN);
+  machine.board.faultPin(checkedPart(machine, "Z19"), 14, BoardSim::PinFault::OPEN);
   Diagnosis::Evidence evidence = evidenceOf(machine);
   machine.board.clearFaults();
   evidence.record(BoardSim::runProbes(machine));
@@ -362,7 +364,7 @@ void test_a_failure_no_fault_explains_is_told_as_not_explained() {
 // test, parts by state.
 void test_the_reader_is_told_in_one_order() {
   BoardSim::RevGMachine machine;
-  machine.board.faultPin(machine.part("Z19"), 14, BoardSim::PinFault::OPEN);
+  machine.board.faultPin(checkedPart(machine, "Z19"), 14, BoardSim::PinFault::OPEN);
   Diagnosis::Evidence evidence = evidenceOf(machine);
   machine.board.clearFaults();
   evidence.record(BoardSim::runProbes(machine));
@@ -409,7 +411,7 @@ void test_the_offer_comes_with_the_next_test() {
   // A dead DRAM, and every probe but ROM Detection's: the ledger asks for
   // ROM Detection (test_a_swap_is_offered_only_when_no_test_is_left_or_it_has_run).
   BoardSim::RevGMachine machine;
-  machine.board.faultPin(machine.part("Z19"), 14, BoardSim::PinFault::OPEN);
+  machine.board.faultPin(checkedPart(machine, "Z19"), 14, BoardSim::PinFault::OPEN);
   const Probes::Findings found = BoardSim::runProbes(machine);
   Probes::Findings findings;
   findings.clear();
@@ -440,7 +442,7 @@ void test_the_offer_comes_with_the_next_test() {
 
 void test_without_a_table_only_the_failures_are_told() {
   BoardSim::RevGMachine machine;
-  machine.board.faultPin(machine.part("Z19"), 14, BoardSim::PinFault::OPEN);
+  machine.board.faultPin(checkedPart(machine, "Z19"), 14, BoardSim::PinFault::OPEN);
   const Diagnosis::Evidence evidence = evidenceOf(machine);
   Told told;
   read(told, evidence, noResult, nullptr);

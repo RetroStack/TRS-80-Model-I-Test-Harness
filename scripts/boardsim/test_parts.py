@@ -5,6 +5,12 @@ parts.py writes the generated boards; BoardDef.h and BoardSim.h read them.
 The element flags and the number of outputs of each kind are written in
 both. A value changed on one side only would build boards the model reads
 wrongly, and nothing else would say so.
+
+BoardSim.h reads each element's pins at fixed places, without a bound: an
+element with a pin too few would read and drive the next one's. So every
+element of the generated boards is checked for the pins its kind has. And
+the one-shots' periods, which gen_board.py works out from the netlist's
+resistor and capacitor, are checked through the functions that do it.
 """
 
 import os
@@ -15,6 +21,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
+import gen_board  # noqa: E402
 import parts  # noqa: E402
 
 
@@ -60,6 +67,79 @@ class TheOutputs(unittest.TestCase):
         self.assertEqual(by_param, ["DELAY_LINE"])
         self.assertEqual(parts.output_pins("DELAY_LINE", 7), 7)
         self.assertEqual(parts.output_pins("NAND", 7), 1)
+
+
+# The pins of each kind of element as BoardSim.h's evaluators read them, in
+# BoardDef.h's order: one more than the last place each reads or drives. A
+# gate reads all but its last pin; ROM and DELAY_LINE are counted by param.
+PINS_OF_KIND = {
+    "INV": 2,
+    "TRI": 3,
+    "TRI_INV": 3,
+    "MUX2": 5,
+    "DEC4": 8,
+    "DFF": 6,
+    "RAM1": 14,
+    "DRAM": 12,
+    "CLOCK": 1,
+    "DIV_2_5": 10,
+    "BCD_COUNTER": 7,
+    "FD1771": 16,
+    "MONOSTABLE": 5,
+}
+GATES = ("AND", "NAND", "OR", "NOR")
+BOARDS_DIR = os.path.join(ROOT, "test", "support", "boardsim", "boards")
+
+
+def board_tables(name):
+    """A generated board's PINS, as their count, and its ELEMENTS: (kind, param, first pin, pin
+    count, part)."""
+    text = header(os.path.join("boards", name))
+    pins = text[text.index("PinDef PINS[] = {"):]
+    elements = text[text.index("ElementDef ELEMENTS[] = {"):]
+    pin_count = len(re.findall(r"\{\d+, \d+\}", pins[:pins.index("};")]))
+    found = re.findall(r"\{BoardSim::Kind::(\w+), \d+, (\d+), (\d+), (\d+), (\d+)\}",
+                       elements[:elements.index("};")])
+    return pin_count, [(kind, int(param), int(first), int(count), int(part))
+                       for kind, param, part, first, count in found]
+
+
+class ThePinCounts(unittest.TestCase):
+    def test_every_element_has_the_pins_of_its_kind_and_no_other_elements(self):
+        boards = sorted(name for name in os.listdir(BOARDS_DIR) if name.endswith(".h"))
+        self.assertEqual(len(boards), 6, boards)
+        for name in boards:
+            pin_count, elements = board_tables(name)
+            self.assertTrue(elements, name)
+            following = 0
+            for kind, param, first, count, part in elements:
+                where = "%s: the %s of part %d" % (name, kind, part)
+                if kind in GATES:
+                    self.assertGreaterEqual(count, 2, where)  # an input and the output
+                elif kind == "ROM":
+                    self.assertEqual(count, (param & 15) + (param >> 4) + 8, where)
+                elif kind == "DELAY_LINE":
+                    self.assertEqual(count, param + 1, where)  # the input and its taps
+                else:
+                    self.assertIn(kind, PINS_OF_KIND, where)
+                    self.assertEqual(count, PINS_OF_KIND[kind], where)
+                self.assertEqual(first, following, where + ": its pins follow the last one's")
+                following = first + count
+            self.assertEqual(following, pin_count, name + ": every pin of PINS is an element's")
+
+
+class ThePeriods(unittest.TestCase):
+    def test_a_period_is_a_byte_times_a_power_of_ten(self):
+        self.assertEqual(gen_board.period_code(1800), (1, 180))
+        # The Expansion Interface's motor timer, 2.97 s: the byte rounds it to 3.0 s.
+        self.assertEqual(gen_board.period_code(2.97e9), (8, 30))
+
+    def test_the_motor_timer_comes_from_its_resistor_and_capacitor(self):
+        self.assertEqual(gen_board.ohms("200k"), 200e3)
+        self.assertAlmostEqual(gen_board.farads("33uF"), 33e-6)
+        self.assertAlmostEqual(gen_board.farads("200pF"), 200e-12)
+        nanoseconds = parts.MONOSTABLE_K * gen_board.ohms("200k") * gen_board.farads("33uF") * 1e9
+        self.assertAlmostEqual(nanoseconds, 2.97e9, delta=1e6)
 
 
 if __name__ == "__main__":

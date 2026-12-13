@@ -12,6 +12,7 @@
 
 #include "DiagnosisKit.h"
 #include "LedgerRead.h"
+#include "PartLookup.h"
 #include "SwapCheck.h"
 #include "boardsim/FaultCheck.h"
 #include "boardsim/ProbeRun.h"
@@ -22,6 +23,7 @@
 using Diagnosis::Evidence;
 using Diagnosis::PartState;
 using FaultDictionary::Dictionary;
+using PartLookup::checkedPart;
 using SwapCheck::Outcome;
 using SwapCheck::Swap;
 
@@ -536,7 +538,7 @@ namespace {
 Evidence probed(const char* ref, uint8_t pin, BoardSim::PinFault fault) {
   BoardSim::RevGMachine machine;
   if (pin != 0) {
-    machine.board.faultPin(machine.part(ref), pin, fault);
+    machine.board.faultPin(checkedPart(machine, ref), pin, fault);
   }
   Evidence evidence;
   evidence.clear();
@@ -613,7 +615,7 @@ void test_whatever_pin_of_a_chip_is_at_fault_a_fault_that_moves_is_never_called_
     // output open as well - an input that is open reads high.
     BoardSim::RevGMachine pinsFrom;
     const std::vector<BoardSim::Board::PartPin> pins =
-        pinsFrom.board.pinsOf(pinsFrom.part(chips[chip]));
+        pinsFrom.board.pinsOf(checkedPart(pinsFrom, chips[chip]));
     for (size_t i = 0; i < pins.size(); i++) {
       static const BoardSim::PinFault kinds[] = {
           BoardSim::PinFault::STUCK_LOW, BoardSim::PinFault::STUCK_HIGH, BoardSim::PinFault::OPEN};
@@ -645,7 +647,7 @@ void test_while_every_bit_fails_no_ram_chip_has_anybody_to_swap_with() {
   // RAM chip is tested good then, so none can be the known-good partner of
   // another - swapping two chips of which neither is known tells nothing.
   BoardSim::RevGMachine machine;
-  machine.board.removePart(machine.part("Z35"));
+  machine.board.removePart(checkedPart(machine, "Z35"));
   Evidence before;
   before.clear();
   before.record(BoardSim::allProbes(machine));

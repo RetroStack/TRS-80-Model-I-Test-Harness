@@ -9,6 +9,7 @@
 #include <unity.h>
 
 #include "ModelIo.h"
+#include "PartLookup.h"
 #include "RamTests.h"
 #include "boardsim/ModelIMachine.h"
 
@@ -16,6 +17,7 @@ using BoardSim::BusLine;
 using BoardSim::L0;
 using BoardSim::L1;
 using BoardSim::SimBus;
+using PartLookup::checkedPart;
 
 void setUp() {}
 void tearDown() {}
@@ -228,7 +230,7 @@ void test_a_ram_test_pass_finds_a_dead_chip_in_its_bit() {
   // Z19 holds bit 3 of the main board's memory (netlist: D3 is on its data
   // input). With the chip gone the test reports that bit and no other.
   Machine machine;
-  machine.board.removePart(machine.board.part("Z19"));
+  machine.board.removePart(checkedPart(machine.board, "Z19"));
   TEST_ASSERT_TRUE(machine.bus.takeBus());
   BasicModelIo<SimBus> io(machine.bus);
   uint32_t errorsInBit3 = 0;

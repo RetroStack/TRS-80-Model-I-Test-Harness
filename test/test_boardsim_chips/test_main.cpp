@@ -297,11 +297,12 @@ void test_a_7490_set_to_nine_wins_over_reset() {
 }
 
 void test_a_7490_finds_no_edge_in_its_first_look() {
-  // Whatever the clocks are when the power comes on is not a clock edge.
+  // Whatever the clocks are when the power comes on is not a clock edge:
+  // both low at the first look, as after a fall, count nothing.
   Divider7490 chip;
   chip.powerUp(0);
-  const uint8_t before = chip.step(0, 0, false, false);
-  TEST_ASSERT_EQUAL_HEX8(before, chip.step(0, 0, false, false));
+  TEST_ASSERT_EQUAL_HEX8(0x0, chip.step(0, 0, false, false));
+  TEST_ASSERT_EQUAL_HEX8(0x0, chip.step(0, 0, false, false));
 }
 
 // ---------------------------------------------------------------------------
@@ -334,6 +335,17 @@ void test_a_4518_counts_on_its_enable_falling_while_the_clock_is_low() {
     TEST_ASSERT_EQUAL_UINT8((i - 1) % 10, chip.step(0, 1, false));  // rising: nothing
     TEST_ASSERT_EQUAL_UINT8(i % 10, chip.step(0, 0, false));        // falling: counts
   }
+}
+
+void test_a_4518_finds_no_edge_in_its_first_look() {
+  // The clock high with the enable, as after a rise; the enable low with
+  // the clock, as after a fall: neither counts at the first look.
+  Counter4518 rising;
+  rising.powerUp(0);
+  TEST_ASSERT_EQUAL_UINT8(0, rising.step(1, 1, false));
+  Counter4518 falling;
+  falling.powerUp(0);
+  TEST_ASSERT_EQUAL_UINT8(0, falling.step(0, 0, false));
 }
 
 void test_a_4518_q4_falls_once_in_ten_counts() {
@@ -372,6 +384,7 @@ int main(int, char**) {
   RUN_TEST(test_a_7490_finds_no_edge_in_its_first_look);
   RUN_TEST(test_a_4518_counts_ten_on_its_clock_while_enabled);
   RUN_TEST(test_a_4518_counts_on_its_enable_falling_while_the_clock_is_low);
+  RUN_TEST(test_a_4518_finds_no_edge_in_its_first_look);
   RUN_TEST(test_a_4518_q4_falls_once_in_ten_counts);
   return UNITY_END();
 }

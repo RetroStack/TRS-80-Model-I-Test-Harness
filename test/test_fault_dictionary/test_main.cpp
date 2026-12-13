@@ -354,6 +354,36 @@ void test_every_part_of_the_interface_table_is_on_the_interface() {
   TEST_ASSERT_EQUAL(-1, BoardSim::dictionaryPart(EI, "J4", FaultDictionary::MAIN_BOARD));
 }
 
+// An open input of a CMOS part may read right or wrong, which the model
+// cannot say (FaultList.h's apply() leaves it unsimulated): such faults fail
+// no probe for sure and make class 0, the one that fails nothing. With an
+// interface on the cable they are the open inputs of its three CMOS chips -
+// the 4049B of its oscillator, Z19, and the two 4518s, Z23 and Z24
+// (parts-coverage.md) - and no others: in its own table and in the table of
+// both boards alike.
+void class_0_is_the_interfaces_open_cmos_inputs(const Dictionary& table) {
+  Probes::Set fails;
+  FaultDictionary::probesOf(table, 0, fails);
+  TEST_ASSERT_TRUE(fails.empty());
+  char members[48] = "";
+  for (uint16_t m = FaultDictionary::firstMemberOf(table, 0);
+       m < FaultDictionary::firstMemberOf(table, 1); m++) {
+    const Member member = FaultDictionary::memberAt(table, m);
+    Part part;
+    FaultDictionary::partAt(table, member.part, part);
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE(INTERFACE, part.board, part.ref);
+    const size_t used = strlen(members);
+    snprintf(members + used, sizeof(members) - used, "%s%s (%u)", used != 0 ? ", " : "", part.ref,
+             member.faults);
+  }
+  TEST_ASSERT_EQUAL_STRING("Z19 (1), Z23 (6), Z24 (6)", members);
+}
+
+void test_class_0_is_the_interfaces_open_cmos_inputs() {
+  class_0_is_the_interfaces_open_cmos_inputs(EI);
+  class_0_is_the_interfaces_open_cmos_inputs(PAIR);
+}
+
 void test_a_clock_that_does_not_run_is_the_oscillator_the_dividers_or_the_latch() {
   // The bit never comes, here or at 37F0, INT* never asks, the count is 0.
   // No probe can say where in the chain it stops - nor whether a chip with
@@ -468,6 +498,7 @@ int main(int, char**) {
   RUN_TEST(test_a_key_that_sticks_is_told_from_its_columns_buffer_by_the_keys);
   RUN_TEST(test_what_no_probe_reaches_is_listed_with_what_else_can_show_it);
   RUN_TEST(test_every_part_of_the_interface_table_is_on_the_interface);
+  RUN_TEST(test_class_0_is_the_interfaces_open_cmos_inputs);
   RUN_TEST(test_a_clock_that_does_not_run_is_the_oscillator_the_dividers_or_the_latch);
   RUN_TEST(test_a_clock_bit_that_never_reads_is_the_status_buffer_alone);
   RUN_TEST(test_one_bit_of_an_interface_bank_wrong_is_that_bits_chip_in_that_bank);

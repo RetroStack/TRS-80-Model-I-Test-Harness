@@ -5,12 +5,14 @@
 #include <stdint.h>
 #include <unity.h>
 
+#include "PartLookup.h"
 #include "boardsim/BoardSim.h"
 #include "boardsim/boards/BoardRevG.h"
 
 using BoardSim::Board;
 using BoardSim::L0;
 using BoardSim::L1;
+using PartLookup::checkedNet;
 
 void setUp() {}
 void tearDown() {}
@@ -50,8 +52,7 @@ void test_the_expansion_connector_carries_the_documented_lines() {
   board.add(BoardRevG::DEF);
   board.powerUp();
   for (size_t i = 0; i < sizeof(EXPANSION_CONNECTOR) / sizeof(EXPANSION_CONNECTOR[0]); i++) {
-    const uint16_t named = board.net(EXPANSION_CONNECTOR[i].net);
-    TEST_ASSERT_TRUE_MESSAGE(named != 0, EXPANSION_CONNECTOR[i].net);
+    const uint16_t named = checkedNet(board, BoardRevG::DEF, EXPANSION_CONNECTOR[i].net);
     TEST_ASSERT_EQUAL_UINT16_MESSAGE(named, board.connectorNet(0, "J4", EXPANSION_CONNECTOR[i].pin),
                                      EXPANSION_CONNECTOR[i].net);
   }
@@ -59,7 +60,8 @@ void test_the_expansion_connector_carries_the_documented_lines() {
   // (docs/constraints.md, section 21).
   const uint8_t ground[] = {8, 29, 37, 39};
   for (size_t i = 0; i < sizeof(ground); i++) {
-    TEST_ASSERT_EQUAL_UINT16(board.net("GND"), board.connectorNet(0, "J4", ground[i]));
+    TEST_ASSERT_EQUAL_UINT16(checkedNet(board, BoardRevG::DEF, "GND"),
+                             board.connectorNet(0, "J4", ground[i]));
   }
 }
 
@@ -69,11 +71,11 @@ void test_the_shared_lines_have_their_pull_ups() {
   Board board;
   board.add(BoardRevG::DEF);
   board.powerUp();
-  TEST_ASSERT_EQUAL(L1, board.level(board.net("~{TEST}")));
-  TEST_ASSERT_EQUAL(L1, board.level(board.net("~{INT}")));
-  TEST_ASSERT_EQUAL(L1, board.level(board.net("~{WAIT}")));
-  TEST_ASSERT_EQUAL(L0, board.level(board.net("GND")));
-  TEST_ASSERT_EQUAL(L1, board.level(board.net("+5V")));
+  TEST_ASSERT_EQUAL(L1, board.level(checkedNet(board, BoardRevG::DEF, "~{TEST}")));
+  TEST_ASSERT_EQUAL(L1, board.level(checkedNet(board, BoardRevG::DEF, "~{INT}")));
+  TEST_ASSERT_EQUAL(L1, board.level(checkedNet(board, BoardRevG::DEF, "~{WAIT}")));
+  TEST_ASSERT_EQUAL(L0, board.level(checkedNet(board, BoardRevG::DEF, "GND")));
+  TEST_ASSERT_EQUAL(L1, board.level(checkedNet(board, BoardRevG::DEF, "+5V")));
 }
 
 void test_which_parts_are_simulated() {

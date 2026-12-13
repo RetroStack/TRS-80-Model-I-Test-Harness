@@ -6,11 +6,14 @@
 #include <unity.h>
 
 #include "LedgerText.h"
+#include "PartLookup.h"
 #include "Probes.h"
 #include "boardsim/ProbeRun.h"
 
 using BoardSim::L0;
 using BoardSim::PinFault;
+using PartLookup::checkedEiPart;
+using PartLookup::checkedPart;
 using Probes::Findings;
 
 void setUp() {}
@@ -173,7 +176,7 @@ void test_the_lines_the_bus_is_not_run_with_are_each_found_held() {
 
 void test_a_dram_output_that_drives_nothing_fails_its_bit_and_nothing_else() {
   Machine machine;
-  machine.board.faultPin(machine.part("Z19"), 14, PinFault::OPEN);
+  machine.board.faultPin(checkedPart(machine, "Z19"), 14, PinFault::OPEN);
   const uint8_t expected[] = {Probes::id(Probes::DRAM_BIT, 3), 0xFF};
   assertFailedOnly(BoardSim::runProbes(machine), expected, "Z19 output open");
 }
@@ -184,7 +187,7 @@ void test_a_dram_output_shorted_low_takes_the_rom_with_it() {
   // while the ROM is read as well: the same bit is wrong there. That is what
   // tells a shorted output from a dead one.
   Machine machine;
-  machine.board.faultPin(machine.part("Z19"), 14, PinFault::STUCK_LOW);
+  machine.board.faultPin(checkedPart(machine, "Z19"), 14, PinFault::STUCK_LOW);
   const uint8_t expected[] = {Probes::id(Probes::DRAM_BIT, 3), Probes::id(Probes::ROM_AREA, 0),
                               Probes::id(Probes::ROM_AREA, 1), Probes::id(Probes::ROM_AREA, 2),
                               0xFF};
@@ -193,7 +196,7 @@ void test_a_dram_output_shorted_low_takes_the_rom_with_it() {
 
 void test_a_video_ram_chip_out_fails_its_bit_and_nothing_else() {
   Machine machine;
-  machine.board.removePart(machine.part("Z45"));
+  machine.board.removePart(checkedPart(machine, "Z45"));
   const uint8_t expected[] = {Probes::id(Probes::VIDEO_BIT, 3), 0xFF};
   assertFailedOnly(BoardSim::runProbes(machine), expected, "Z45");
 }
@@ -209,14 +212,14 @@ void test_an_address_line_open_at_one_dram_fails_that_chips_bit() {
   // Pin 13 of a 4116 is A6. Open, the chip sees 1 where the others see the
   // address: only walking the address lines finds it, and only in its bit.
   Machine machine;
-  machine.board.faultPin(machine.part("Z19"), 13, PinFault::OPEN);
+  machine.board.faultPin(checkedPart(machine, "Z19"), 13, PinFault::OPEN);
   const uint8_t expected[] = {Probes::id(Probes::DRAM_BIT, 3), 0xFF};
   assertFailedOnly(BoardSim::runProbes(machine), expected, "Z19 A6");
 }
 
 void test_a_dead_multiplexer_output_fails_every_bit_of_the_dram_and_nothing_else() {
   Machine machine;
-  machine.board.faultPin(machine.part("Z35"), 4, PinFault::STUCK_LOW);
+  machine.board.faultPin(checkedPart(machine, "Z35"), 4, PinFault::STUCK_LOW);
   const Findings findings = BoardSim::runProbes(machine);
   for (uint8_t probe = 0; probe < Probes::COUNT; probe++) {
     uint8_t index = 0;
@@ -259,7 +262,7 @@ void test_two_data_lines_shorted_to_each_other_fail_both_bits() {
 void test_the_gate_that_makes_video_bit_6_fails_that_probe_alone() {
   // Z30 pin 13 is the NOR of bits 5 and 7 that stands in for bit 6.
   Machine machine;
-  machine.board.faultPin(machine.part("Z30"), 13, PinFault::STUCK_LOW);
+  machine.board.faultPin(checkedPart(machine, "Z30"), 13, PinFault::STUCK_LOW);
   const uint8_t expected[] = {Probes::id(Probes::VIDEO_BIT, 6), 0xFF};
   assertFailedOnly(BoardSim::runProbes(machine), expected, "Z30");
 }
@@ -267,7 +270,7 @@ void test_the_gate_that_makes_video_bit_6_fails_that_probe_alone() {
 void test_a_rom_out_of_its_socket_fails_its_areas_and_is_still_driven() {
   // The 4K ROM of Rev G is area C. Its buffers still drive the bus (FF).
   Machine machine;
-  machine.board.removePart(machine.part("Z34"));
+  machine.board.removePart(checkedPart(machine, "Z34"));
   const uint8_t expected[] = {Probes::id(Probes::ROM_AREA, 2), 0xFF};
   assertFailedOnly(BoardSim::runProbes(machine), expected, "Z34");
 }
@@ -276,7 +279,7 @@ void test_with_the_decoder_dead_the_gap_is_not_asked_about() {
   // Nothing is selected: "nothing answers at 3000" would pass by the same
   // silence that fails everything else. It is not noted at all.
   Machine machine;
-  machine.board.removePart(machine.part("Z21"));
+  machine.board.removePart(checkedPart(machine, "Z21"));
   const Findings findings = BoardSim::runProbes(machine);
   TEST_ASSERT_TRUE(findings.failed.has(Probes::id(Probes::ROM_DRIVEN)));
   TEST_ASSERT_FALSE(findings.ran.has(Probes::id(Probes::GAP_3000)));
@@ -332,7 +335,7 @@ void test_on_a_japanese_board_the_gap_asked_is_3400_to_37df() {
 void test_a_chip_of_the_expansion_interface_fails_its_bank_and_bit() {
   BoardSim::ModelIMachine machine(BoardSim::Revision::G, true, true);
   answerInterrupts(machine);
-  machine.board.removePart(machine.eiPart("Z13"));  // lower bank, bit 3
+  machine.board.removePart(checkedEiPart(machine, "Z13"));  // lower bank, bit 3
   const uint8_t expected[] = {Probes::id(Probes::DRAM_BIT, 8 + 3), 0xFF};
   assertFailedOnly(BoardSim::runProbes(machine, 3), expected, "EI Z13");
 }
@@ -362,7 +365,7 @@ uint8_t floppy(Probes::EiFloppy probe) {
 // its rows' keys never register, every column still has a key elsewhere.
 void test_a_row_driver_out_fails_its_four_rows_and_nothing_else() {
   Machine machine;
-  machine.board.removePart(machine.board.part("Z1", machine.keyboard));
+  machine.board.removePart(checkedPart(machine.board, "Z1", machine.keyboard));
   const uint8_t expected[] = {Probes::id(Probes::KEY_ROW, 0), Probes::id(Probes::KEY_ROW, 1),
                               Probes::id(Probes::KEY_ROW, 4), Probes::id(Probes::KEY_ROW, 5), 0xFF};
   assertFailedOnly(BoardSim::runProbes(machine), expected, "kb.Z1 out");
@@ -372,7 +375,7 @@ void test_a_row_driver_out_fails_its_four_rows_and_nothing_else() {
 // is driven, at rest too, and row 7 - SHIFT alone, in column 0 - with them.
 void test_a_column_buffer_out_fails_its_columns_and_the_row_only_they_have() {
   Machine machine;
-  machine.board.removePart(machine.board.part("Z3", machine.keyboard));
+  machine.board.removePart(checkedPart(machine.board, "Z3", machine.keyboard));
   const uint8_t expected[] = {
       Probes::id(Probes::KEYBOARD_REST, 0), Probes::id(Probes::KEYBOARD_REST, 2),
       Probes::id(Probes::KEYBOARD_REST, 3), Probes::id(Probes::KEYBOARD_REST, 5),
@@ -396,7 +399,7 @@ void test_a_healthy_interface_alone_passes_every_write_check() {
 // asked all the same, and the motor timer is not, with no drive to time.
 void test_the_drive_latch_out_fails_the_four_drives_and_nothing_else() {
   BoardSim::EiMachine machine;
-  machine.board.removePart(machine.part("Z47"));
+  machine.board.removePart(checkedPart(machine, "Z47"));
   const Findings findings = eiWritesOn(machine);
   const uint8_t expected[] = {floppy(Probes::FDC_DRIVE_0), floppy(Probes::FDC_DRIVE_1),
                               floppy(Probes::FDC_DRIVE_2), floppy(Probes::FDC_DRIVE_3), 0xFF};
@@ -409,7 +412,7 @@ void test_the_drive_latch_out_fails_the_four_drives_and_nothing_else() {
 // cleared, and READY stays after the 5 s.
 void test_the_motor_one_shot_out_fails_the_release_alone() {
   BoardSim::EiMachine machine;
-  machine.board.removePart(machine.part("Z33"));
+  machine.board.removePart(checkedPart(machine, "Z33"));
   const uint8_t expected[] = {floppy(Probes::FDC_MOTOR_RELEASES), 0xFF};
   assertFailedOnly(eiWritesOn(machine), expected, "EI Z33 out");
 }
@@ -418,7 +421,7 @@ void test_the_motor_one_shot_out_fails_the_release_alone() {
 // selected, and its registers are left alone - not one of them is written.
 void test_ready_held_high_leaves_the_registers_alone() {
   BoardSim::EiMachine machine;
-  machine.board.faultPin(machine.part("Z46"), 6, PinFault::STUCK_HIGH);
+  machine.board.faultPin(checkedPart(machine, "Z46"), 6, PinFault::STUCK_HIGH);
   const Findings findings = eiWritesOn(machine);
   const uint8_t expected[] = {floppy(Probes::FDC_STATUS_DRIVEN), floppy(Probes::FDC_DRIVE_0),
                               floppy(Probes::FDC_DRIVE_1),       floppy(Probes::FDC_DRIVE_2),
@@ -433,7 +436,7 @@ void test_ready_held_high_leaves_the_registers_alone() {
 // arrives; the registers lose those bits, and with them the three apart.
 void test_the_low_bits_buffer_not_writing_fails_the_low_bits() {
   BoardSim::EiMachine machine;
-  machine.board.faultPin(machine.part("Z50"), 1, PinFault::STUCK_HIGH);
+  machine.board.faultPin(checkedPart(machine, "Z50"), 1, PinFault::STUCK_HIGH);
   const uint8_t expected[] = {floppy(Probes::FDC_LOW_BITS), floppy(Probes::FDC_APART), 0xFF};
   assertFailedOnly(eiWritesOn(machine), expected, "EI Z50 pin 1 high");
 }
@@ -442,7 +445,7 @@ void test_the_low_bits_buffer_not_writing_fails_the_low_bits() {
 // DATA1, written as D0 - is always 0.
 void test_a_printer_status_line_held_fails_its_loopback_bit() {
   BoardSim::EiMachine machine;
-  machine.board.faultPin(machine.part("Z49"), 10, PinFault::STUCK_LOW);
+  machine.board.faultPin(checkedPart(machine, "Z49"), 10, PinFault::STUCK_LOW);
   const uint8_t expected[] = {floppy(Probes::PRINTER_LOOP_0), 0xFF};
   assertFailedOnly(eiWritesOn(machine), expected, "EI Z49 pin 10 low");
 }
@@ -451,7 +454,7 @@ void test_a_printer_status_line_held_fails_its_loopback_bit() {
 // clock. The lines that are high in 37E0 are still decoded.
 void test_a11_not_decoded_fails_the_high_lines_probe() {
   BoardSim::EiMachine machine;
-  machine.board.faultPin(machine.part("Z40"), 13, PinFault::STUCK_LOW);
+  machine.board.faultPin(checkedPart(machine, "Z40"), 13, PinFault::STUCK_LOW);
   const Findings findings = BoardSim::runEiProbes(machine);
   TEST_ASSERT_TRUE(findings.failed.has(Probes::id(Probes::EI_CHECK, Probes::EI_TIMER_HIGH_LINES)));
   TEST_ASSERT_FALSE(findings.failed.has(Probes::id(Probes::EI_CHECK, Probes::EI_TIMER_DECODED)));

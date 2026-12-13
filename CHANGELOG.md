@@ -55,6 +55,14 @@ new, which makes it a minor version.
   they come from, and the text builder's overrun guard is a byte it would really reach. A
   misspelt part in a fault-table test fails it instead of matching nothing, and an
   assertion in a loop names its case.
+- The board model's tests: a fault is put on a part looked up by a checked name
+  (`test/support/PartLookup.h`), so a misspelt reference fails the test instead of putting
+  the fault nowhere; the counters, the one-shot and the floppy controller are each shown to
+  find no edge at their first look; every element of the six generated boards has the pins
+  its kind is read at (`scripts/boardsim/test_parts.py`); the one-shots' periods are checked
+  as the generator wrote them - 1,800 ns, and the motor timer's 2.97 s held as 3.00 s; and
+  the interface's tables keep the open inputs of its three CMOS chips, and only those, in
+  the class that fails nothing.
 
 ### Repository set-up
 

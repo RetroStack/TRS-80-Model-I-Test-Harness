@@ -6,12 +6,15 @@
 #include <stdio.h>
 #include <unity.h>
 
+#include "PartLookup.h"
 #include "Target.h"
 #include "TargetMemory.h"
 #include "boardsim/BareCable.h"
 #include "boardsim/ModelIMachine.h"
 #include "boardsim/OpenCable.h"
 
+using PartLookup::checkedEiPart;
+using PartLookup::checkedPart;
 using Target::Kind;
 using Target::Memory;
 using Target::Signs;
@@ -235,7 +238,7 @@ void test_an_older_board_has_no_ground_on_pin_39_and_answers_all_the_same() {
 
 void test_a_model_i_with_an_expansion_interface() {
   BoardSim::ModelIMachine machine(BoardSim::Revision::G, true, true);
-  const int clock = machine.board.clockOf(machine.board.part("Z19", machine.ei));
+  const int clock = machine.board.clockOf(checkedPart(machine.board, "Z19", machine.ei));
   const Signs signs = askModelI(machine, clock);
   TEST_ASSERT_TRUE(signs.romDrives && signs.keyboardDrives && signs.timerAnswers);
   TEST_ASSERT_EQUAL((int)Kind::MODEL_I_WITH_EI, (int)Target::classify(signs));
@@ -289,7 +292,7 @@ void test_a_model_i_whose_memories_are_silent_is_known_by_its_ground() {
   // The decoder out of its socket: no ROM, no keyboard port. On a Rev G the
   // ground on pin 39 still says that a main board is there.
   BoardSim::RevGMachine machine;
-  machine.board.removePart(machine.part("Z21"));
+  machine.board.removePart(checkedPart(machine, "Z21"));
   const Signs signs = askModelI(machine);
   TEST_ASSERT_FALSE(signs.romDrives);
   TEST_ASSERT_FALSE(signs.keyboardDrives);
@@ -301,8 +304,8 @@ void test_an_empty_rom_socket_does_not_make_the_model_i_disappear() {
   // Without ROMs the buffers still drive the bus, with FF: that is a main
   // board answering.
   BoardSim::ModelIMachine machine(BoardSim::Revision::D);
-  machine.board.removePart(machine.part("Z33"));
-  machine.board.removePart(machine.part("Z34"));
+  machine.board.removePart(checkedPart(machine, "Z33"));
+  machine.board.removePart(checkedPart(machine, "Z34"));
   const Signs signs = askModelI(machine);
   TEST_ASSERT_TRUE(signs.romDrives);
   TEST_ASSERT_EQUAL((int)Kind::MODEL_I, (int)Target::classify(signs));
@@ -312,7 +315,7 @@ void test_an_interface_whose_clock_is_dead_gives_no_sign_to_the_reading() {
   // Its oscillator out: 37E0 is still driven, and never ticks. To what is
   // read it is nothing. What is written says more: see below.
   BoardSim::EiMachine machine;
-  machine.board.removePart(machine.part("Z19"));
+  machine.board.removePart(checkedPart(machine, "Z19"));
   Signs signs = nothingHeard();
   AskingBus bus(machine.board, machine.bus, machine.clock);
   Target::ask(bus, signs);
@@ -439,7 +442,7 @@ void test_memory_changes_nothing_that_the_signs_have_said() {
 
 void test_an_interface_whose_clock_is_dead_is_known_by_its_memory() {
   BoardSim::EiMachine machine;
-  machine.board.removePart(machine.part("Z19"));
+  machine.board.removePart(checkedPart(machine, "Z19"));
   machine.bus.writeMemory(0x8000, 0x12);
   machine.bus.writeMemory(0x8001, 0x34);
   WritingBus bus(machine.board, machine.bus, machine.clock);
@@ -461,7 +464,7 @@ void test_an_interface_whose_status_buffer_is_dead_is_known_by_its_memory() {
   // The channel that puts the clock's bit on D7: the bit follows the
   // pull-ups, and the clock is not seen.
   BoardSim::EiMachine machine;
-  machine.board.faultPin(machine.part("Z49"), 11, BoardSim::PinFault::OPEN);
+  machine.board.faultPin(checkedPart(machine, "Z49"), 11, BoardSim::PinFault::OPEN);
   WritingBus bus(machine.board, machine.bus, machine.clock);
   Memory memory;
   TEST_ASSERT_EQUAL((int)Kind::EI_ALONE, (int)proposalOn(bus, nothingHeard(), memory));
@@ -472,10 +475,10 @@ void test_memory_in_the_second_bank_alone_is_a_sign_as_well() {
   // The bank at 8000 is empty: four of its eight chips out is enough for
   // nothing to answer there.
   BoardSim::EiMachine machine;
-  machine.board.removePart(machine.part("Z19"));
+  machine.board.removePart(checkedPart(machine, "Z19"));
   static const char* const lower[] = {"Z9", "Z10", "Z11", "Z12", "Z13", "Z14", "Z15", "Z16"};
   for (uint8_t i = 0; i < 8; i++) {
-    machine.board.removePart(machine.part(lower[i]));
+    machine.board.removePart(checkedPart(machine, lower[i]));
   }
   WritingBus bus(machine.board, machine.bus, machine.clock);
   Memory memory;
@@ -486,11 +489,11 @@ void test_memory_in_the_second_bank_alone_is_a_sign_as_well() {
 
 void test_an_interface_without_memory_and_without_a_clock_is_nothing() {
   BoardSim::EiMachine machine;
-  machine.board.removePart(machine.part("Z19"));
+  machine.board.removePart(checkedPart(machine, "Z19"));
   char ref[4];
   for (uint8_t chip = 1; chip <= 16; chip++) {
     snprintf(ref, sizeof(ref), "Z%u", (unsigned)chip);
-    machine.board.removePart(machine.part(ref));
+    machine.board.removePart(checkedPart(machine, ref));
   }
   WritingBus bus(machine.board, machine.bus, machine.clock);
   Memory memory;
@@ -534,7 +537,7 @@ void test_no_model_i_is_written_to() {
   }
   {
     BoardSim::RevGMachine machine;
-    machine.board.removePart(machine.part("Z21"));
+    machine.board.removePart(checkedPart(machine, "Z21"));
     Signs signs = nothingHeard();
     signs.pin39Low = pin39Low(machine.board, machine.main, "J4");
     WritingBus bus(machine.board, machine.bus, -1);
@@ -550,8 +553,8 @@ void test_a_main_board_that_only_its_memory_shows_is_a_model_i() {
   // answers, and with an interface on its connector so does memory at 8000.
   // That is not an interface alone.
   BoardSim::ModelIMachine machine(BoardSim::Revision::D, true, true);
-  machine.board.faultPin(machine.part("Z21"), 14, BoardSim::PinFault::STUCK_HIGH);
-  machine.board.removePart(machine.eiPart("Z19"));
+  machine.board.faultPin(checkedPart(machine, "Z21"), 14, BoardSim::PinFault::STUCK_HIGH);
+  machine.board.removePart(checkedEiPart(machine, "Z19"));
   Signs signs = nothingHeard();
   signs.pin39Low = pin39Low(machine.board, machine.main, "J4");
   machine.bus.writeMemory(0x4000, 0x56);
@@ -574,8 +577,8 @@ void test_what_the_memory_cannot_tell() {
   // the proposal is an interface alone. It waits for a yes, and the operator
   // sees where the cable goes.
   BoardSim::ModelIMachine machine(BoardSim::Revision::D, true, true);
-  machine.board.removePart(machine.part("Z21"));
-  machine.board.removePart(machine.eiPart("Z19"));
+  machine.board.removePart(checkedPart(machine, "Z21"));
+  machine.board.removePart(checkedEiPart(machine, "Z19"));
   WritingBus bus(machine.board, machine.bus, machine.eiClock);
   Memory memory;
   const Kind proposed = proposalOn(bus, nothingHeard(), memory);

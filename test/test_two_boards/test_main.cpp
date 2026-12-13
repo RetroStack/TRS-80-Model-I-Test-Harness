@@ -15,6 +15,7 @@
 
 #include "Diagnosis.h"
 #include "DiagnosisKit.h"
+#include "PartLookup.h"
 #include "boardsim/FaultCheck.h"
 #include "boardsim/ProbeRun.h"
 #include "dictionaries/DictionaryEi.h"
@@ -23,6 +24,8 @@
 using BoardSim::RevGWithEiMachine;
 using Diagnosis::PartState;
 using FaultDictionary::Dictionary;
+using PartLookup::checkedEiPart;
+using PartLookup::checkedPart;
 
 void setUp() {}
 void tearDown() {}
@@ -107,7 +110,7 @@ void test_a_healthy_pair_has_no_suspect_on_either_board() {
 
 void test_a_ram_chip_of_the_interface_is_named_there_and_the_main_board_is_left_alone() {
   RevGWithEiMachine machine(false);
-  machine.board.removePart(machine.eiPart("Z13"));  // 8000, bit 3
+  machine.board.removePart(checkedEiPart(machine, "Z13"));  // 8000, bit 3
   const Judged judged = judge(machine);
   TEST_ASSERT_EQUAL((int)PartState::SUSPECT, (int)ofInterface(judged, "Z13"));
   TEST_ASSERT_EQUAL((int)PartState::TESTED_GOOD, (int)ofInterface(judged, "Z12"));
@@ -118,7 +121,7 @@ void test_a_ram_chip_of_the_interface_is_named_there_and_the_main_board_is_left_
 
 void test_a_ram_chip_of_the_main_board_is_named_there_and_the_interface_is_left_alone() {
   RevGWithEiMachine machine(false);
-  machine.board.faultPin(machine.part("Z19"), 14, BoardSim::PinFault::OPEN);  // 4000, bit 3
+  machine.board.faultPin(checkedPart(machine, "Z19"), 14, BoardSim::PinFault::OPEN);  // 4000, bit 3
   const Judged judged = judge(machine);
   TEST_ASSERT_EQUAL((int)PartState::SUSPECT, (int)ofMainBoard(judged, "Z19"));
   TEST_ASSERT_EQUAL_UINT8(0, suspectsOn(judged, FaultDictionary::EXPANSION_INTERFACE));
@@ -129,7 +132,7 @@ void test_a_line_both_boards_share_makes_suspects_on_both() {
   // D7 held low by the interface's status buffer. Everything on D7 fails,
   // on both boards, and what can hold the line is on both.
   RevGWithEiMachine machine(false);
-  machine.board.faultPin(machine.eiPart("Z49"), 11, BoardSim::PinFault::STUCK_LOW);
+  machine.board.faultPin(checkedEiPart(machine, "Z49"), 11, BoardSim::PinFault::STUCK_LOW);
   const Judged judged = judge(machine);
   TEST_ASSERT_TRUE(judged.evidence.failed.has(Probes::id(Probes::DATA_NOT_LOW, 7)));
   TEST_ASSERT_EQUAL((int)PartState::SUSPECT, (int)ofInterface(judged, "Z49"));

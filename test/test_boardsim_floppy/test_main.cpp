@@ -1,9 +1,12 @@
 // The model's floppy controller and motor one-shot (boardsim/FloppyChips.h),
 // as EI Writes needs them: READY on status bit 7, BUSY until Force
-// Interrupt, Force Interrupt with no condition raising no interrupt, and a
-// retriggerable one-shot with the Expansion Interface's 2.97 s.
+// Interrupt, Force Interrupt with no condition raising no interrupt, no edge
+// in a first look, and a retriggerable one-shot with the periods the
+// generated Expansion Interface gives it.
 #include <boardsim/FloppyChips.h>
+#include <boardsim/boards/BoardEi.h>
 #include <stdint.h>
+#include <string.h>
 #include <unity.h>
 
 void setUp() {}
@@ -95,11 +98,49 @@ void test_unselected_it_drives_nothing_and_takes_nothing() {
   TEST_ASSERT_EQUAL_HEX8(0xFF, readRegister(fdc, 1));
 }
 
-// The Expansion Interface's motor timer: 200 kOhm and 33 uF, 2.97 s.
-void test_the_period_comes_from_r_and_c() {
-  const uint64_t period = BoardSim::monostablePeriodNs(200e3, 33e-6);
-  TEST_ASSERT_TRUE(period > 2969000000ULL && period < 2971000000ULL);
-  TEST_ASSERT_EQUAL_UINT32(1800, (uint32_t)BoardSim::monostablePeriodNs(20e3, 200e-12));
+// Whatever the pins are when the power comes on is no edge: the first step
+// with the write strobe high, as after a write, writes nothing.
+void test_the_controller_finds_no_edge_in_its_first_look() {
+  FloppyController fdc;
+  fdc.powerUp();
+  bool driving = false;
+  fdc.step(true, 1, 1, 1, 0x5A, false, false, driving);
+  TEST_ASSERT_EQUAL_HEX8(0xFF, fdc.track);
+}
+
+// The period of each half of Z33 as gen_board.py wrote it into the
+// Expansion Interface's board (param * 10^flags ns), from the netlist's
+// resistor and capacitor: 0.45 R C. Half A, 20 kOhm and 200 pF: 1800 ns.
+// Half B, the motor timer, 200 kOhm and 33 uF: 2.97 s, which the byte of
+// the element's param holds as 30 * 10^8 ns, 3.00 s.
+void test_the_periods_are_the_ones_the_board_was_generated_with() {
+  int z33 = -1;
+  for (size_t i = 0; i < BoardEi::DEF.partCount; i++) {
+    z33 = strcmp(BoardEi::PARTS[i].ref, "Z33") == 0 ? (int)i : z33;
+  }
+  TEST_ASSERT_TRUE_MESSAGE(z33 >= 0, "Z33");
+  uint64_t halfA = 0;
+  uint64_t halfB = 0;
+  for (size_t i = 0; i < BoardEi::DEF.elementCount; i++) {
+    const BoardSim::ElementDef& element = BoardEi::ELEMENTS[i];
+    if (element.kind != BoardSim::Kind::MONOSTABLE || element.part != z33) {
+      continue;
+    }
+    uint64_t period = element.param;
+    for (uint8_t f = 0; f < element.flags; f++) {
+      period *= 10;
+    }
+    // Which half: its A input, pin 1 or pin 9.
+    const uint8_t pinA = BoardEi::PINS[element.firstPin].number;
+    TEST_ASSERT_TRUE_MESSAGE(pinA == 1 || pinA == 9, "a half of Z33 by its A input");
+    if (pinA == 1) {
+      halfA = period;
+    } else {
+      halfB = period;
+    }
+  }
+  TEST_ASSERT_EQUAL_UINT64(1800, halfA);
+  TEST_ASSERT_TRUE_MESSAGE(halfB >= 2940000000ULL && halfB <= 3000000000ULL, "the motor timer");
 }
 
 // A falls with B high: Q for the period; low before it comes and after.
@@ -128,6 +169,15 @@ void test_a_new_trigger_starts_the_period_again() {
   TEST_ASSERT_FALSE(shot.q(1900));
 }
 
+// Whatever A, B and CLR are when the power comes on is no edge: with A low
+// and B and CLR high, as after a fall of A or a rise of B or CLR, the first
+// step starts no pulse.
+void test_the_one_shot_finds_no_edge_in_its_first_look() {
+  Monostable123 shot;
+  shot.powerUp(1000);
+  TEST_ASSERT_FALSE(shot.step(0, 1, 1, 0));
+}
+
 // B rising with A low triggers too; CLR low holds Q low and ends a pulse.
 void test_b_rising_triggers_and_clear_holds_it_low() {
   Monostable123 shot;
@@ -146,9 +196,11 @@ int main() {
   RUN_TEST(test_the_registers_keep_their_values_apart);
   RUN_TEST(test_a_write_takes_what_the_bus_held_while_write_enable_was_low);
   RUN_TEST(test_unselected_it_drives_nothing_and_takes_nothing);
-  RUN_TEST(test_the_period_comes_from_r_and_c);
+  RUN_TEST(test_the_controller_finds_no_edge_in_its_first_look);
+  RUN_TEST(test_the_periods_are_the_ones_the_board_was_generated_with);
   RUN_TEST(test_a_falling_a_starts_the_pulse_and_it_ends_on_time);
   RUN_TEST(test_a_new_trigger_starts_the_period_again);
+  RUN_TEST(test_the_one_shot_finds_no_edge_in_its_first_look);
   RUN_TEST(test_b_rising_triggers_and_clear_holds_it_low);
   return UNITY_END();
 }

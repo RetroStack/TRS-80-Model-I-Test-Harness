@@ -12,12 +12,15 @@
 #include <unity.h>
 
 #include "KeyboardLayout.h"
+#include "PartLookup.h"
 #include "boardsim/ModelIMachine.h"
 
 using BoardSim::BusLine;
 using BoardSim::L0;
 using BoardSim::L1;
 using BoardSim::LZ;
+using PartLookup::checkedNet;
+using PartLookup::checkedPart;
 
 void setUp() {}
 void tearDown() {}
@@ -267,14 +270,14 @@ void test_each_rom_chip_has_its_own_addresses() {
   // answer, and what they pass on is their own open inputs: FF, driven.
   {
     Machine machine;
-    machine.board.removePart(machine.board.part("Z34"));
+    machine.board.removePart(checkedPart(machine.board, "Z34"));
     TEST_ASSERT_EQUAL_HEX8(romByte(0x1FFF), machine.bus.readMemory(0x1FFF));
     TEST_ASSERT_EQUAL_HEX8(0xFF, machine.drivenBits(0x2000));
     TEST_ASSERT_EQUAL_HEX8(0xFF, machine.bus.readMemory(0x2000));
   }
   {
     Machine machine;
-    machine.board.removePart(machine.board.part("Z33"));
+    machine.board.removePart(checkedPart(machine.board, "Z33"));
     TEST_ASSERT_EQUAL_HEX8(0xFF, machine.drivenBits(0x0000));
     TEST_ASSERT_EQUAL_HEX8(0xFF, machine.bus.readMemory(0x0000));
     TEST_ASSERT_EQUAL_HEX8(romByte(0x2000), machine.bus.readMemory(0x2000));
@@ -363,7 +366,8 @@ void test_under_test_the_data_bus_reaches_the_z80() {
   const char* const cpuData[8] = {"ZD0", "ZD1", "ZD2", "ZD3", "ZD4", "ZD5", "ZD6", "ZD7"};
   for (uint8_t bit = 0; bit < 8; bit++) {
     TEST_ASSERT_EQUAL(((0xA5 >> bit) & 1) ? L1 : L0,
-                      machine.board.level(machine.board.net(cpuData[bit])));
+                      machine.board.level(checkedNet(
+                          machine.board, BoardSim::mainBoardOf(machine.revision), cpuData[bit])));
   }
   machine.bus.configDataBus(false);
 }
@@ -479,7 +483,7 @@ void test_the_older_boards_tell_two_roms_apart_by_a12() {
                                      machine.bus.readMemory(addresses[a]), name);
       TEST_ASSERT_EQUAL_HEX8_MESSAGE(0xFF, machine.drivenBits(addresses[a]), name);
     }
-    machine.board.removePart(machine.part("Z34"));
+    machine.board.removePart(checkedPart(machine, "Z34"));
     TEST_ASSERT_EQUAL_HEX8_MESSAGE(machine.romAt(0x0000), machine.bus.readMemory(0x0000), name);
     TEST_ASSERT_EQUAL_HEX8_MESSAGE(0xFF, machine.bus.readMemory(0x1000), name);  // the empty socket
     TEST_ASSERT_EQUAL_HEX8_MESSAGE(machine.romAt(0x2000), machine.bus.readMemory(0x2000), name);

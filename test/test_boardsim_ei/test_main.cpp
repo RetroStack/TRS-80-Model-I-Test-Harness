@@ -9,6 +9,7 @@
 
 #include "Detection.h"
 #include "ModelIo.h"
+#include "PartLookup.h"
 #include "RamIcNames.h"
 #include "RamTests.h"
 #include "boardsim/ModelIMachine.h"
@@ -19,6 +20,8 @@ using BoardSim::L0;
 using BoardSim::L1;
 using BoardSim::LZ;
 using BoardSim::SimBus;
+using PartLookup::checkedEiPart;
+using PartLookup::checkedPart;
 
 void setUp() {}
 void tearDown() {}
@@ -75,13 +78,13 @@ void test_the_library_does_not_fight_the_interrupt_line() {
   const uint8_t ei = board.add(BoardEi::DEF);
   SimBus bus(board, ei, "J2");
   board.powerUp();
-  board.setInterruptRequest(board.part("Z42", ei), true);
+  board.setInterruptRequest(checkedPart(board, "Z42", ei), true);
   board.resetContentions();
   bus.begin();
   TEST_ASSERT_EQUAL_UINT32(0, board.contentions());
   bus.releaseSharedLines();
   board.resetContentions();
-  board.run(board.clockOf(board.part("Z19", ei)), 2 * TIMER_PERIOD_US * 8);
+  board.run(board.clockOf(checkedPart(board, "Z19", ei)), 2 * TIMER_PERIOD_US * 8);
   TEST_ASSERT_EQUAL_UINT32(0, board.contentions());
 }
 
@@ -215,7 +218,7 @@ void test_the_floppy_request_is_a_buffer_and_not_a_latch() {
   // "it reports the FD1771's INTRQ pin as it stands ... reading the status
   // register clears it, and /37E0_READ has no effect on it whatsoever."
   EiMachine machine;
-  machine.board.setInterruptRequest(machine.part("Z42"), true);
+  machine.board.setInterruptRequest(checkedPart(machine, "Z42"), true);
   machine.bus.readMemory(0x37E0);  // the timer's, if any
   TEST_ASSERT_EQUAL_HEX8(0x40, machine.bus.readMemory(0x37E0) & 0x40);
   TEST_ASSERT_EQUAL_HEX8(0x40, machine.bus.readMemory(0x37E0) & 0x40);  // still there
@@ -317,8 +320,7 @@ void test_each_chip_the_firmware_names_is_the_chip_on_that_bit_of_that_bank() {
     for (uint8_t bit = 0; bit < 8; bit++) {
       const char* chip = info.ics[bit];
       EiMachine machine;
-      TEST_ASSERT_TRUE_MESSAGE(machine.part(chip) >= 0, chip);
-      machine.board.removePart(machine.part(chip));
+      machine.board.removePart(checkedPart(machine, chip));
       const uint8_t lower = wrongBits(machine.bus, 0x8000);
       const uint8_t upper = wrongBits(machine.bus, 0xC000);
       TEST_ASSERT_EQUAL_HEX8_MESSAGE(bank == 0 ? 1 << bit : 0, lower, chip);
@@ -374,13 +376,13 @@ void test_behind_a_model_i_the_main_board_pulls_the_interrupt_line_up() {
 
 void test_a_dead_chip_in_one_unit_shows_in_its_bank_alone() {
   BoardSim::ModelIMachine machine(BoardSim::Revision::G, true, true);
-  machine.board.removePart(machine.eiPart("Z13"));  // lower bank, bit 3
+  machine.board.removePart(checkedEiPart(machine, "Z13"));  // lower bank, bit 3
   TEST_ASSERT_EQUAL_HEX8(0x00, wrongBits(machine.bus, 0x4000));
   TEST_ASSERT_EQUAL_HEX8(0x08, wrongBits(machine.bus, 0x8000));
   TEST_ASSERT_EQUAL_HEX8(0x00, wrongBits(machine.bus, 0xC000));
   // The same reference on the main board is another chip: bit 7 of the first bank.
   machine.board.clearFaults();
-  machine.board.removePart(machine.part("Z13"));
+  machine.board.removePart(checkedPart(machine, "Z13"));
   TEST_ASSERT_EQUAL_HEX8(0x80, wrongBits(machine.bus, 0x4000));
   TEST_ASSERT_EQUAL_HEX8(0x00, wrongBits(machine.bus, 0x8000));
 }

@@ -6,11 +6,13 @@
 
 #include "EiChecks.h"
 #include "IntRise.h"
+#include "PartLookup.h"
 #include "boardsim/ProbeRun.h"
 
 using BoardSim::EiIo;
 using BoardSim::EiMachine;
 using EiChecks::Clock;
+using PartLookup::checkedPart;
 
 void setUp() {}
 void tearDown() {}
@@ -318,7 +320,7 @@ void test_what_the_count_says() {
 
 void test_a_dead_oscillator_stops_the_bit_and_the_interrupt() {
   EiMachine machine;
-  machine.board.removePart(machine.part("Z19"));
+  machine.board.removePart(checkedPart(machine, "Z19"));
   const Clock clock = clockOf(machine);
   TEST_ASSERT_TRUE(clock.clears);  // the buffer still drives a 0
   TEST_ASSERT_FALSE(clock.sets);
@@ -332,7 +334,7 @@ void test_the_status_buffer_taken_out_shows_in_the_clocks_bit_and_not_on_int() {
   // Z49 puts the latch on D7. Without it the clock still asks on INT*, 40
   // times a second: that is what tells the buffer from the clock.
   EiMachine machine;
-  machine.board.removePart(machine.part("Z49"));
+  machine.board.removePart(checkedPart(machine, "Z49"));
   const Clock clock = clockOf(machine);
   TEST_ASSERT_FALSE(clock.clears);
   TEST_ASSERT_FALSE(clock.sets);
@@ -345,7 +347,7 @@ void test_a_dead_interrupt_driver_shows_on_int_and_not_in_the_bit() {
   // Z34, open collector, pulls INT* low. Without it the bit comes and goes
   // as it should and the line never moves.
   EiMachine machine;
-  machine.board.removePart(machine.part("Z34"));
+  machine.board.removePart(checkedPart(machine, "Z34"));
   const Clock clock = clockOf(machine);
   TEST_ASSERT_TRUE(clock.clears);
   TEST_ASSERT_TRUE(clock.sets);
@@ -374,7 +376,7 @@ void test_a_register_next_door_that_answers_the_clock_is_found() {
   // Z39 splits the block on A3 and A2. With its A2 input held low, a read
   // of 37E4 is a read of 37E0, and answers the clock.
   EiMachine machine;
-  machine.board.faultPin(machine.part("Z39"), 3, BoardSim::PinFault::STUCK_LOW);
+  machine.board.faultPin(checkedPart(machine, "Z39"), 3, BoardSim::PinFault::STUCK_LOW);
   const Clock clock = clockOf(machine);
   TEST_ASSERT_TRUE(clock.clears);
   TEST_ASSERT_TRUE(clock.sets);
@@ -390,7 +392,7 @@ void test_a_select_input_that_does_not_decode_its_line_is_found() {
   static const uint8_t INPUTS[] = {1, 2, 3, 4, 5, 6, 11, 12};
   for (uint8_t i = 0; i < sizeof(INPUTS); i++) {
     EiMachine machine;
-    machine.board.faultPin(machine.part("Z43"), INPUTS[i], BoardSim::PinFault::STUCK_HIGH);
+    machine.board.faultPin(checkedPart(machine, "Z43"), INPUTS[i], BoardSim::PinFault::STUCK_HIGH);
     const Clock clock = clockOf(machine);
     TEST_ASSERT_TRUE_MESSAGE(clock.clears && clock.sets && clock.kept, "the clock itself");
     TEST_ASSERT_FALSE_MESSAGE(clock.decoded, "a line not decoded");
@@ -400,7 +402,7 @@ void test_a_select_input_that_does_not_decode_its_line_is_found() {
 
 void test_a_divider_out_of_its_socket_is_no_clock_at_all() {
   EiMachine machine;
-  machine.board.removePart(machine.part("Z24"));  // the last /100
+  machine.board.removePart(checkedPart(machine, "Z24"));  // the last /100
   const Clock clock = clockOf(machine);
   TEST_ASSERT_FALSE(clock.sets);
   TEST_ASSERT_EQUAL(EiChecks::Rate::NONE, EiChecks::rateOf(clock.ticks));
@@ -408,8 +410,8 @@ void test_a_divider_out_of_its_socket_is_no_clock_at_all() {
 
 void test_a_ram_chip_out_of_its_socket_fails_its_bit_of_its_bank() {
   EiMachine machine;
-  machine.board.removePart(machine.part("Z13"));  // lower bank, bit 3
-  machine.board.removePart(machine.part("Z1"));   // upper bank, bit 7
+  machine.board.removePart(checkedPart(machine, "Z13"));  // lower bank, bit 3
+  machine.board.removePart(checkedPart(machine, "Z1"));   // upper bank, bit 7
   EiIo<EiMachine> io(machine);
   Probes::Findings findings;
   findings.clear();
@@ -431,7 +433,7 @@ void test_a_bank_with_no_chips_is_not_judged() {
   EiMachine machine;
   static const char* const upperChips[8] = {"Z1", "Z2", "Z3", "Z4", "Z5", "Z6", "Z7", "Z8"};
   for (uint8_t i = 0; i < 8; i++) {
-    machine.board.removePart(machine.part(upperChips[i]));
+    machine.board.removePart(checkedPart(machine, upperChips[i]));
   }
   EiIo<EiMachine> io(machine);
   Probes::Findings findings;

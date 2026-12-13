@@ -10,6 +10,7 @@
 #include "BusCanary.h"
 #include "Detection.h"
 #include "ModelIo.h"
+#include "PartLookup.h"
 #include "RamIcNames.h"
 #include "RamTests.h"
 #include "boardsim/FaultCheck.h"
@@ -20,6 +21,8 @@
 using BoardSim::L0;
 using BoardSim::PinFault;
 using BoardSim::SimBus;
+using PartLookup::checkedEiPart;
+using PartLookup::checkedPart;
 
 void setUp() {}
 void tearDown() {}
@@ -136,8 +139,7 @@ void test_each_dram_chip_the_firmware_names_is_the_chip_on_that_bit() {
   for (uint8_t bit = 0; bit < 8; bit++) {
     const ChipName chip = chipOf(mainBoard, bit);
     Machine machine;
-    TEST_ASSERT_TRUE_MESSAGE(machine.part(chip.text) >= 0, chip.text);
-    machine.board.removePart(machine.part(chip.text));
+    machine.board.removePart(checkedPart(machine, chip.text));
     const Errors errors = quickPasses(machine, 0x4000);
     TEST_ASSERT_EQUAL_HEX8_MESSAGE(1 << bit, errors.bits, chip.text);
   }
@@ -151,8 +153,7 @@ void test_each_video_ram_chip_the_firmware_names_is_the_chip_on_that_bit() {
       continue;
     }
     Machine machine;
-    TEST_ASSERT_TRUE_MESSAGE(machine.part(chip.text) >= 0, chip.text);
-    machine.board.removePart(machine.part(chip.text));
+    machine.board.removePart(checkedPart(machine, chip.text));
     const Errors errors = quickPasses(machine, 0x3C00, VIDEO_BITS);
     TEST_ASSERT_EQUAL_HEX8_MESSAGE(1 << bit, errors.bits, chip.text);
   }
@@ -162,12 +163,12 @@ void test_a_dram_output_stuck_shows_in_its_bit_alone() {
   // Pin 14 of a 4116 is its data output.
   {
     Machine machine;
-    machine.board.faultPin(machine.part("Z19"), 14, PinFault::STUCK_LOW);
+    machine.board.faultPin(checkedPart(machine, "Z19"), 14, PinFault::STUCK_LOW);
     TEST_ASSERT_EQUAL_HEX8(0x08, quickPasses(machine, 0x4000).bits);
   }
   {
     Machine machine;
-    machine.board.faultPin(machine.part("Z19"), 14, PinFault::STUCK_HIGH);
+    machine.board.faultPin(checkedPart(machine, "Z19"), 14, PinFault::STUCK_HIGH);
     TEST_ASSERT_EQUAL_HEX8(0x08, quickPasses(machine, 0x4000).bits);
   }
 }
@@ -178,7 +179,7 @@ void test_an_open_address_pin_of_one_dram_is_found_in_its_bit() {
   // and read alone, so the quick passes see nothing; the passes that tell
   // addresses apart do.
   Machine machine;
-  machine.board.faultPin(machine.part("Z19"), 5, PinFault::OPEN);
+  machine.board.faultPin(checkedPart(machine, "Z19"), 5, PinFault::OPEN);
   const Errors quick = runPasses(machine, 0x4000, 32, 0, 3);
   TEST_ASSERT_EQUAL_HEX8(0x00, quick.bits);
   const uint8_t last = (uint8_t)(RamTests::PASS_COUNT - 1);
@@ -191,7 +192,7 @@ void test_a_dead_address_multiplexer_output_is_found_in_every_bit() {
   // chips. One output stuck: every chip confuses the same cells, and no bit
   // is spared - which is how this is told from a bad chip.
   Machine machine;
-  machine.board.faultPin(machine.part("Z35"), 4, PinFault::STUCK_LOW);
+  machine.board.faultPin(checkedPart(machine, "Z35"), 4, PinFault::STUCK_LOW);
   const uint8_t last = (uint8_t)(RamTests::PASS_COUNT - 1);
   const Errors errors = runPasses(machine, 0x4000, 32, 4, last);
   TEST_ASSERT_EQUAL_HEX8(0xFF, errors.bits);
@@ -206,7 +207,7 @@ void test_with_the_address_decoder_dead_nothing_answers() {
   // the echo of the last byte written, and the firmware's logic says so in
   // its own terms: no DRAM, no ROM, and no verdict on the video RAM.
   Machine machine;
-  machine.board.removePart(machine.part("Z21"));
+  machine.board.removePart(checkedPart(machine, "Z21"));
   BoardIo io(machine.bus);
   TEST_ASSERT_EQUAL_UINT16(0, Detection::dramSize(io).sizeKB);
   TEST_ASSERT_TRUE(Detection::lowerCaseMod(io).verdict == Detection::LowerCase::INCONCLUSIVE);
@@ -219,7 +220,7 @@ void test_detection_tells_a_bad_chip_from_a_machine_that_is_off() {
   // Both end the scan at its first block. What came back says which it was.
   {
     Machine machine;
-    machine.board.faultPin(machine.part("Z19"), 14, PinFault::STUCK_LOW);
+    machine.board.faultPin(checkedPart(machine, "Z19"), 14, PinFault::STUCK_LOW);
     BoardIo io(machine.bus);
     const Detection::DramSize size = Detection::dramSize(io);
     TEST_ASSERT_EQUAL_UINT16(0, size.sizeKB);
@@ -233,7 +234,7 @@ void test_detection_tells_a_bad_chip_from_a_machine_that_is_off() {
   }
   {
     Machine machine;
-    machine.board.removePart(machine.part("Z21"));  // nothing is selected any more
+    machine.board.removePart(checkedPart(machine, "Z21"));  // nothing is selected any more
     BoardIo io(machine.bus);
     const Detection::DramSize size = Detection::dramSize(io);
     TEST_ASSERT_EQUAL_UINT16(0, size.sizeKB);
@@ -243,7 +244,7 @@ void test_detection_tells_a_bad_chip_from_a_machine_that_is_off() {
     // A bad chip in the Expansion Interface: 16K is found, and the block
     // that ended the scan is memory with a fault, not the end of memory.
     BoardSim::ModelIMachine machine(BoardSim::Revision::G, true, true);
-    machine.board.removePart(machine.eiPart("Z13"));
+    machine.board.removePart(checkedEiPart(machine, "Z13"));
     BoardIo io(machine.bus);
     const Detection::DramSize size = Detection::dramSize(io);
     TEST_ASSERT_EQUAL_UINT16(16, size.sizeKB);
@@ -259,7 +260,7 @@ void test_a_rom_out_of_its_socket_is_no_rom_or_a_change() {
   BusCanary::Known fresh = {false, 0};
   BusCanary::Known known = {false, 0};
   TEST_ASSERT_TRUE(BusCanary::check(io, known) == BusCanary::Verdict::SAME);
-  machine.board.removePart(machine.part("Z33"));
+  machine.board.removePart(checkedPart(machine, "Z33"));
   TEST_ASSERT_TRUE(BusCanary::check(io, fresh) == BusCanary::Verdict::NO_ROM);
   TEST_ASSERT_TRUE(BusCanary::check(io, known) == BusCanary::Verdict::CHANGED);
 }
@@ -299,7 +300,7 @@ void test_a_board_that_does_not_let_go_fights_the_harness() {
   // The model counts the fight; which side wins on a real board is not
   // something it knows.
   Machine machine(false);
-  machine.board.faultPin(machine.part("Z52"), 4, PinFault::STUCK_LOW);
+  machine.board.faultPin(checkedPart(machine, "Z52"), 4, PinFault::STUCK_LOW);
   machine.board.resetContentions();
   machine.bus.takeBus();
   machine.bus.readMemory(0x0000);
@@ -308,7 +309,7 @@ void test_a_board_that_does_not_let_go_fights_the_harness() {
 
 void test_faults_come_off_again() {
   Machine machine;
-  machine.board.removePart(machine.part("Z19"));
+  machine.board.removePart(checkedPart(machine, "Z19"));
   machine.board.stickNet(machine.bus.netOfData(0), L0);
   TEST_ASSERT_TRUE(bitCount(quickPasses(machine, 0x4000).bits) == 2);
   machine.board.clearFaults();
@@ -339,7 +340,7 @@ Probes::Findings busCheckWith(const BoardSim::Fault& fault) {
 // what its own gate sees - the line is free.
 void test_an_input_shorted_inside_its_chip_holds_its_whole_line() {
   Machine machine(false);
-  const int chip = machine.part("Z13");
+  const int chip = checkedPart(machine, "Z13");
   TEST_ASSERT_EQUAL_UINT16(machine.bus.netOfData(7), machine.board.pinNet(chip, 2));
   const uint8_t d7Low = Probes::id(Probes::DATA_NOT_LOW, 7);
   const BoardSim::Fault holds = {BoardSim::FaultKind::INPUT_HOLDS_LOW, chip, 2, false};
@@ -400,8 +401,12 @@ void test_cmos_parts_are_told_by_their_type() {
   TEST_ASSERT_FALSE(BoardSim::isCmos("40"));
 }
 
-// What a floating CMOS input reads, the model cannot say: with it, every
-// probe finds what it finds on a healthy machine.
+// What a floating CMOS input reads, the model cannot say, and apply()
+// leaves it unsimulated: with it, every probe finds what it finds on a
+// healthy machine. (On this board the first such input is in the video
+// chain, which no probe reaches, so the probes alone could not tell; that
+// the interface's open inputs fail nothing is held by its tables' class 0,
+// test_fault_dictionary.)
 void test_an_open_cmos_input_changes_nothing_the_model_can_say() {
   Machine healthy(false);
   Machine open(false);
