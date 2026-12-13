@@ -333,6 +333,44 @@ void test_the_gap_at_3000_is_not_noted_on_a_japanese_board() {
   TEST_ASSERT_TRUE(us.failed.has(Probes::id(Probes::GAP_3000)));
 }
 
+// A Japanese board's 4.7k pack holds D0-D7 high, and the pull-ups cannot take
+// a line it holds low: the bus check finds every data line held high, and
+// the ROM's place and the gap at 3400 both read as driven. None of that is
+// kept there; what the lines do otherwise is. On a US board, or one not set,
+// all of it is kept.
+void test_what_the_pull_up_pack_decides_is_not_kept_on_a_japanese_board() {
+  Probes::Findings findings;
+  findings.clear();
+  findings.noteBits(Probes::DATA_NOT_HIGH, 0, 0xFF, 0xFF);
+  findings.noteBits(Probes::DATA_NOT_LOW, 0, 0xFF, 0x00);
+  findings.note(Probes::id(Probes::ROM_DRIVEN), true);
+  findings.note(Probes::id(Probes::GAP_3400), false);
+  findings.note(Probes::id(Probes::MODE_LATCH), true);
+  const Probes::Findings asFound = findings;
+
+  ProbeEvidence::keepForBoard(BoardRevision::REV_TEC_20, false, findings);
+  for (uint8_t line = 0; line < 8; line++) {
+    TEST_ASSERT_FALSE(findings.ran.has(Probes::id(Probes::DATA_NOT_HIGH, line)));
+    TEST_ASSERT_FALSE(findings.failed.has(Probes::id(Probes::DATA_NOT_HIGH, line)));
+    TEST_ASSERT_TRUE(findings.ran.has(Probes::id(Probes::DATA_NOT_LOW, line)));
+  }
+  TEST_ASSERT_FALSE(findings.ran.has(Probes::id(Probes::ROM_DRIVEN)));
+  TEST_ASSERT_FALSE(findings.ran.has(Probes::id(Probes::GAP_3400)));
+  TEST_ASSERT_FALSE(findings.failed.has(Probes::id(Probes::GAP_3400)));
+  TEST_ASSERT_TRUE(findings.ran.has(Probes::id(Probes::MODE_LATCH)));
+  TEST_ASSERT_EQUAL_UINT8(9, findings.ran.count());
+  TEST_ASSERT_TRUE(findings.failed.empty());
+
+  const BoardRevision others[] = {BoardRevision::UNKNOWN, BoardRevision::REV_A,
+                                  BoardRevision::REV_G};
+  for (uint8_t i = 0; i < 3; i++) {
+    Probes::Findings us = asFound;
+    ProbeEvidence::keepForBoard(others[i], false, us);
+    TEST_ASSERT_TRUE(us.ran == asFound.ran);
+    TEST_ASSERT_TRUE(us.failed == asFound.failed);
+  }
+}
+
 // The tables are made with bit 6 made by a gate. With the lower-case
 // modification it is a chip no table has, and the gate would be suspected
 // for it: the bit is not handed on, and nothing else is touched.
@@ -371,6 +409,7 @@ int main(int, char**) {
   RUN_TEST(test_an_interface_that_was_not_asked_is_not_silent);
   RUN_TEST(test_any_sign_of_an_interface_ends_the_silence);
   RUN_TEST(test_the_gap_at_3000_is_not_noted_on_a_japanese_board);
+  RUN_TEST(test_what_the_pull_up_pack_decides_is_not_kept_on_a_japanese_board);
   RUN_TEST(test_the_lower_case_chip_bit_is_not_judged_by_a_stock_table);
   return UNITY_END();
 }

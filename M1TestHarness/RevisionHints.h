@@ -22,6 +22,10 @@
 // Each of them has another explanation, which the screen names. A hint is a
 // reason to look, not a finding.
 //
+// Two patterns of the bus check are a board's own and no fault, once the
+// board is set: what a Rev A holds on its control lines, and what a Japanese
+// board's pull-up pack holds on its data lines (below).
+//
 // No Arduino dependency: test/test_revision_hints.
 
 #include <stdint.h>
@@ -89,6 +93,35 @@ inline bool forgiveRevA(uint16_t& stuckHigh, uint16_t& stuckLow) {
   stuckHigh = (uint16_t)(stuckHigh & ~REV_A_HOLDS_HIGH);
   stuckLow = (uint16_t)(stuckLow & ~REV_A_HOLDS_LOW);
   return any;
+}
+
+// What a Japanese board holds with TEST* low: D0-D7 high, through the 4.7k
+// pack on the connector's data lines (RP1 in the TEC 20 and 50 netlists),
+// which nothing else drives then. The bus check finds all eight held high.
+// Driven LOW alone for a moment, a line that a resistor holds gives way - but
+// so does one that a TTL output drives HIGH, which the LOW drive overcomes as
+// well. Giving way proves no resistor: the lines are not counted only on a
+// board set to a Japanese one. On any other, all eight giving way is a reason
+// to ask whether the setting is right.
+const uint8_t PULL_UP_PACK = 0xFF;
+
+// Takes out of the data lines held high (stuckHigh) those that gave way when
+// driven LOW (gaveWay), on a board set to a Japanese one. True when anything
+// was taken out. A line that did not give way is held by more than a
+// resistor, and stays.
+inline bool forgivePullUpPack(BoardRevision set, uint16_t& stuckHigh, uint8_t gaveWay) {
+  if (familyOf(set) != BoardFamily::JAPANESE) {
+    return false;
+  }
+  const uint16_t taken = (uint16_t)(stuckHigh & gaveWay);
+  stuckHigh = (uint16_t)(stuckHigh & ~taken);
+  return taken != 0;
+}
+
+// Whether the data lines show what the pack holds: all eight held high, and
+// all eight gave way.
+inline bool showsPullUpPack(uint16_t stuckHigh, uint8_t gaveWay) {
+  return (stuckHigh & gaveWay & PULL_UP_PACK) == PULL_UP_PACK;
 }
 
 // The set a revision is in. Unknown is in none: nothing is set. Rev A to G

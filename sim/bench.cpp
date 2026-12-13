@@ -49,6 +49,9 @@
 //                                       15, as its ROM left it; before the
 //                                       firmware runs
 //   float    high | low                 what an undriven line reads
+//   pull-up  data                       a 4.7k pull-up on each of D0-D7, as a
+//                                       Japanese board's pack (RP1); on a
+//                                       target with a Model I
 //   fault    remove <part>              a part out of its socket
 //   fault    pin <part> <pin> low | high | open | none
 //                                       none takes the fault back: a chip
@@ -314,6 +317,7 @@ const char* usageOf(const std::string& verb) {
       {"rom", "rom: level2 | sums <A> <B> <C>, four hex digits each"},
       {"screen", "screen: <line 0-15> \"<text>\""},
       {"float", "float: high | low"},
+      {"pull-up", "pull-up: data, on a target with a Model I"},
       {"fault",
        "fault: remove <part> | pin <part> <pin> low|high|open|none | net <name> low|high | "
        "bridge <name> <name> | link <part> <pair> open|closed"},
@@ -653,6 +657,13 @@ class Run {
     }
     if (verb == "float" && parts.size() == 2 && (parts[1] == "high" || parts[1] == "low")) {
       bench_->setFloatingReadsHigh(parts[1] == "high");
+      return Verdict::PASS;
+    }
+    if (verb == "pull-up" && parts.size() == 2 && parts[1] == "data") {
+      if (!rig.fitDataPullUps()) {
+        return fail_("pull-up data: no Model I on this target");
+      }
+      bench_->boardChanged();
       return Verdict::PASS;
     }
     if (verb == "fault") {

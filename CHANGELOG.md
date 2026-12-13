@@ -28,6 +28,10 @@ new, which makes it a minor version.
 - **Newer display libraries and AVR core.** Building it yourself, install Adafruit GFX
   Library 2.0.1 - a new major version - with the panel's driver at its new version, and the
   "Arduino AVR Boards" 1.8.8 (README). No panel has shown a picture drawn with them yet.
+- **Bus Check's verdict on a Japanese (TEC) board changes.** With Board Rev set to a TEC
+  board, the data lines its pull-up pack holds high are no longer a FAIL; the start, which
+  runs with Board Rev Unknown, still FAILs them and now says why. Set Board Rev, then run
+  Bus Check again (Verdicts, below).
 
 ### What could harm a machine
 
@@ -40,6 +44,22 @@ new, which makes it a minor version.
   LOW", the log `RESULT SKIPPED`. Target reads `WR*` back the same way and then does not ask
   about the interface's clock at `37E0`: it proposes a Model I without the interface, which
   UP and DOWN change. Read from the interface's netlist; no machine has shown it.
+
+### Verdicts
+
+- A Japanese (TEC) board's data pull-up pack is not a fault. The TEC 20 and 50 boards hold
+  `D0`-`D7` high through a 4.7k pack (`RP1`), which nothing else drives while the harness
+  holds the bus: Bus Check failed all eight as stuck HIGH on every such board, sent the
+  repair to the cable, skipped the crosstalk check and made the RAM menus ask twice. It now
+  drives each data line it finds held high LOW for a moment, on its own. With Board Rev set
+  to a TEC board the lines that give way are shown as held by the board's pack and not
+  counted; one that does not give way stays a FAIL. With anything else set the eight stay a
+  FAIL, with a line that says to set Board Rev if this is a Japanese board: an output that
+  drives a line HIGH gives way too, so only the setting decides. The pack also makes every
+  line read as driven: on a TEC board the parts ledger no longer keeps the data lines held
+  high, the ROM's place or the gap at `3400` - which failed on every healthy one - and HW
+  Detection says the gap's edges are not judged, where it said "odd". Read from the
+  netlists; no Japanese machine has been measured.
 
 ### Libraries
 
@@ -255,6 +275,11 @@ new, which makes it a minor version.
   not see it. A new scenario, `ei-wr-held-low`, holds `WR*` low under a Model I with its
   interface; before the fix above, Target's clock question at the start broke the rule,
   and EI Check broke it 515 times.
+- A new step, `pull-up data`, puts a 4.7k pull-up on each data line of the board on the
+  cable: a Japanese board's pack, for which the bench has no model yet. A new scenario,
+  `bus-check-tec-pull-ups`, runs a Rev G with it through the start and then with Board Rev
+  set to TEC 20; before the fix above, Bus Check failed the eight lines on TEC 20 too, and
+  HW Detection failed the gap at `3400`. Two self-tests pin the step's refusals.
 
 ### Repository set-up
 

@@ -1,0 +1,4 @@
+# must fail: pull-up data: no Model I on this target
+name    The data pull-up pack on a target without a Model I
+target  ei
+pull-up data

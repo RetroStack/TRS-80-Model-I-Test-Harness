@@ -190,12 +190,18 @@ inline void forget(Probes::Findings& findings, uint8_t probe) {
   findings.failed.bits[probe >> 3] = (uint8_t)(findings.failed.bits[probe >> 3] & mask);
 }
 
-// The probes were made on the US boards, and two of their facts are not
+// The probes were made on the US boards, and some of their facts are not
 // facts of every board. What a test found is handed to the ledger without
 // them where they do not hold:
 //  - Nothing answers at 3000-37DF (GAP_3000). On a Japanese board ROM
 //    socket D is at 3000; the quick probes ask GAP_3400 there instead
 //    (Probes::probeDecoding), and GAP_3000 is never kept.
+//  - The data lines are not held high (DATA_NOT_HIGH), and the pull-ups
+//    tell a driven line from one that is not (ROM_DRIVEN, GAP_3400). A
+//    Japanese board holds D0-D7 high through a 4.7k pack (RP1): the bus
+//    check finds all eight held high, and every line reads as driven, the
+//    ROM's place and the gap alike. None of the three is kept there
+//    (docs/constraints.md, section 20).
 //  - Bit 6 of video RAM is made by a gate from bits 5 and 7, and the tables
 //    are computed so. With the lower-case modification it is a chip that no
 //    table has, and a bad one would put the gate under suspicion. (A
@@ -204,6 +210,11 @@ inline void forget(Probes::Findings& findings, uint8_t probe) {
 inline void keepForBoard(BoardRevision revision, bool hasLowerCaseMod, Probes::Findings& findings) {
   if (familyOf(revision) == BoardFamily::JAPANESE) {
     forget(findings, Probes::id(Probes::GAP_3000));
+    forget(findings, Probes::id(Probes::GAP_3400));
+    forget(findings, Probes::id(Probes::ROM_DRIVEN));
+    for (uint8_t line = 0; line < 8; line++) {
+      forget(findings, Probes::id(Probes::DATA_NOT_HIGH, line));
+    }
   } else if (hasLowerCaseMod) {
     forget(findings, Probes::id(Probes::VIDEO_BIT, 6));
   }

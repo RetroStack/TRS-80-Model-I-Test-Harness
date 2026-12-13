@@ -125,6 +125,7 @@ fights  none
 | `rom sums <A> <B> <C>` | the made-up contents changed in a few bytes at the end of each 4K, so that the three areas sum to these: `rom sums B078 DA45 4006` is Level II 1.3 (Rev G) |
 | `screen <line> "<text>"` | a line of the Model I's screen, 0 to 15, as its ROM left it: the models have no Z80 to print one. Before the firmware runs |
 | `float high` / `low` | what the Mega reads on a line that nothing drives; `low` unless said |
+| `pull-up data` | a 4.7k resistor from each of `D0`-`D7` to +5 V on the board the cable is on: the pack a Japanese (TEC) main board has there (`RP1`), for which the bench has no model yet. A weak pull: whatever drives a line wins over it, the Mega's pin included, and it fights nothing. With Board Rev set to a TEC board in the scenario, a Rev G stands in for the part of such a board that the bus check and the quick probes meet (`bus-check-tec-pull-ups`). Refused on a target without a Model I |
 | `fault remove <part>` | a part out of its socket |
 | `fault pin <part> <pin> low` / `high` / `open` / `none` | one pin of a part; `none` takes the fault back, for a chip that has been pulled or swapped |
 | `fault net <name> low` / `high` | a line shorted to a rail |

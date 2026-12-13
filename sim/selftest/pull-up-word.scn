@@ -1,0 +1,4 @@
+# must fail: pull-up: data, on a target with a Model I
+name    A pull-up on lines the step does not know
+target  model-i revg
+pull-up address

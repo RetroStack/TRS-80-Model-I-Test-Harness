@@ -340,6 +340,19 @@ void test_the_region_never_reads_the_interface_and_moves_on_japanese_boards() {
   TEST_ASSERT_EQUAL_HEX16(0x33FF, japanese.lowest);  // the ROM's last byte, socket D's
 }
 
+// A Japanese board's 4.7k data pull-up pack holds every undriven line high,
+// against the pull-ups too: the gap reads as driven, and its edges would be
+// called odd on every such board. There they are not judged; a US board's,
+// or one not set, are as before.
+void test_the_edges_are_not_judged_on_a_japanese_board() {
+  Detection::Region stock = {0x3000, 0, 0, 0xFF, 0x00, 0x00, 0xFF, 0xFF};
+  TEST_ASSERT_TRUE(Detection::edgesOf(stock, false) == Detection::Edges::AS_EXPECTED);
+  Detection::Region pack = {0x3400, 0, 0, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+  TEST_ASSERT_TRUE(Detection::edgesOf(pack, false) == Detection::Edges::ODD);
+  TEST_ASSERT_TRUE(Detection::edgesOf(pack, true) == Detection::Edges::NOT_JUDGED);
+  TEST_ASSERT_TRUE(Detection::edgesOf(stock, true) == Detection::Edges::NOT_JUDGED);
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_dram_size_of_the_standard_configurations);
@@ -366,5 +379,6 @@ int main(int, char**) {
   RUN_TEST(test_a_healthy_board_has_a_quiet_gap_and_its_edges);
   RUN_TEST(test_an_address_that_changes_between_reads_is_counted);
   RUN_TEST(test_the_region_never_reads_the_interface_and_moves_on_japanese_boards);
+  RUN_TEST(test_the_edges_are_not_judged_on_a_japanese_board);
   return UNITY_END();
 }

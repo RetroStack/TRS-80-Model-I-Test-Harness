@@ -245,10 +245,12 @@ void HardwareDetectionConsole::_runQuickProbes() {
     Globals.cassette.setCharGenB();
   }
   Probes::probeKeyboardAtRest(io, findings);
+  // As it was read, for the revision hint: the ledger does not keep it on a
+  // Japanese board.
+  _romDrives = !findings.failed.has(Probes::id(Probes::ROM_DRIVEN));
   // Counted, shown and kept as far as they hold for this board.
   ProbeEvidence::keepForBoard(Globals.getBoardRevision(), Globals.getHasLowerCaseMod(), findings);
 
-  _romDrives = !findings.failed.has(Probes::id(Probes::ROM_DRIVEN));
   _quickProbes = (uint8_t)(_quickProbes + findings.ran.count());
   _quickProbesFailed = (uint8_t)(_quickProbesFailed + findings.failed.count());
   if (_busTrusted) {
@@ -438,9 +440,12 @@ void HardwareDetectionConsole::_displayResults(bool complete) {
     }
     setTextInk(*this);
     printText(*this, TX("Edges: "));
-    setInk(*this, Detection::edgesAsExpected(_region) ? Ink::VALUE : Ink::WARN);
-    printLine(*this,
-              Detection::edgesAsExpected(_region) ? TX("as on a stock board") : TX("odd, see log"));
+    const Detection::Edges edges =
+        Detection::edgesOf(_region, familyOf(Globals.getBoardRevision()) == BoardFamily::JAPANESE);
+    setInk(*this, edges == Detection::Edges::ODD ? Ink::WARN : Ink::VALUE);
+    printLine(*this, edges == Detection::Edges::AS_EXPECTED ? TX("as on a stock board")
+                     : edges == Detection::Edges::ODD       ? TX("odd, see log")
+                                                            : TX("not judged"));
 
     // Not settings, and not part of the result: what else the machine is.
     setTextInk(*this);

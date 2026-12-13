@@ -121,7 +121,8 @@ The revision of the Model I's main board: Rev A, D, E, G, or one of the Japanese
 What it changes:
 
 - With a **TEC** board set, the RAM tests name that board's chips, which have nothing in
-  common with the US ones, and test all eight bits of video RAM.
+  common with the US ones, and test all eight bits of video RAM. Bus Check does not count
+  the data lines that board's pull-up pack holds high (Bus Check, below).
 - With **Rev A** set you are shown a caution first and have to press again: that board keeps
   driving `RAS*`, `CAS*` and `MUX` while the harness drives them too.
 - With nothing set, the RAM tests say that their chip names are those of a US board.
@@ -271,6 +272,16 @@ held by the board and are not counted. With anything else set they are three stu
 a FAIL, with a line that says this is exactly what a Rev A holds - set Board Rev if it is
 one. One of the three held the other way round is a fault on any board.
 
+**On a Japanese (TEC) board** a 4.7k resistor pack holds `D0`-`D7` high, and the bus check
+reads all eight as held HIGH. It then drives each of them LOW for a moment, on its own. With
+Board Rev set to a TEC board, the lines that give way are shown as held by the board's pack
+and are not counted; one that does not give way is held by more than a resistor and stays a
+FAIL. With anything else set - and Board Rev is Unknown at every start - they are eight stuck
+lines and a FAIL, with a line that says that lines which give way like this are what a
+Japanese board holds - set Board Rev if it is one, then run Bus Check again. A line that an
+output drives HIGH gives way too, which is why only your setting decides. These readings
+come from the board's schematics; no Japanese machine has been measured yet.
+
 ## HW Detection
 
 Finds out what it can about the machine and sets the harness up for it. It writes eleven
@@ -287,7 +298,7 @@ Diagnosis it stays on the screen until you press a button.
 | Quick probes | A short look at everything the bus reaches, while the bus is held anyway: is the ROM's place driven and the gap behind it silent, does each bit of video RAM and of each 16K of DRAM keep what is written, does port FF answer, is the keyboard at rest. "28 passed", or "1 of 28 failed". They decide nothing on this screen; what they found goes to the parts ledger, which says which parts it clears and which it puts under suspicion |
 | ROM | The ROM set, if its checksums are in the library's table |
 | Char Mode | 64 or 32 characters to the line, as the machine reports it |
-| 3000-37DF, Edges | Between the ROM and the keyboard nothing answers (`3400-37DF` on a Japanese board, whose ROM socket D is at `3000`). Sixteen addresses there are read eight times each: "quiet", or how many of them read differently from one read to the next - something that drives now and then. The edges: the ROM's last byte and the first and last of video RAM drive all eight lines, the gap's first and last byte none. Shown, not judged: the quick probes ask the gap already. `37E0-37FF` is never read here |
+| 3000-37DF, Edges | Between the ROM and the keyboard nothing answers (`3400-37DF` on a Japanese board, whose ROM socket D is at `3000`). Sixteen addresses there are read eight times each: "quiet", or how many of them read differently from one read to the next - something that drives now and then. The edges: the ROM's last byte and the first and last of video RAM drive all eight lines, the gap's first and last byte none - "as on a stock board", or "odd, see log". Shown, not judged: the quick probes ask the gap already. On a TEC board the edges say "not judged": its pull-up pack makes every line read as driven, and the quick probes do not count the ROM's place or the gap there either. `37E0-37FF` is never read here |
 | DRAM Configured | The size the DRAM tests and viewer will use. Every detection sets it until you set it in the DRAM menu; from then on it is yours. "(assumed)" when it is not what answered: no DRAM answered and the standard 16 KB was taken, or a chip with a wrong bit ended the count and its 16K bank is counted in, so that the tests reach it |
 
 The last line is the result, `=== RESULT: PASS ===` when every probe of a setting answered.
@@ -876,6 +887,9 @@ The format is described in [conventions.md](conventions.md), section 3.
   board; on another revision go by the part type, not the number.
 - **Rev A main boards** keep driving three bus-control lines against the harness. This is
   read from the schematic and has not been measured.
+- **Japanese (TEC) main boards** hold their data lines high through a resistor pack. What
+  Bus Check and HW Detection make of that is read from the schematics; no such board has
+  been measured.
 - **The "Retention" pass** waits five seconds with DRAM refresh running. It finds cells that
   lose data although they are refreshed, not cells that would fail without refresh.
 - **ROM identification** knows the ROM sets in the library's table. A set it does not know

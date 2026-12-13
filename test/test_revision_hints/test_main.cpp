@@ -194,6 +194,41 @@ void test_the_rev_a_model_shows_exactly_that_pattern_and_the_others_none_of_it()
   }
 }
 
+// A Japanese board's pack holds D0-D7 high. Set to one of those boards, the
+// lines that gave way to a LOW drive are not counted; one that did not is
+// held by more than the pack and stays. On a US board, or one not set, all
+// of them stay - a FAIL - and all eight giving way is the hint to set Board
+// Rev.
+void test_what_a_japanese_board_pack_holds_is_forgiven_there_and_hinted_elsewhere() {
+  const BoardRevision japanese[] = {BoardRevision::REV_TEC_10, BoardRevision::REV_TEC_20,
+                                    BoardRevision::REV_TEC_50};
+  for (uint8_t i = 0; i < 3; i++) {
+    uint16_t high = 0x00FF;
+    TEST_ASSERT_TRUE(RevisionHints::forgivePullUpPack(japanese[i], high, 0xFF));
+    TEST_ASSERT_EQUAL_HEX16(0, high);
+  }
+  // D3 shorted to +5 V does not give way: it stays a stuck line.
+  uint16_t high = 0x00FF;
+  TEST_ASSERT_TRUE(RevisionHints::forgivePullUpPack(BoardRevision::REV_TEC_20, high, 0xF7));
+  TEST_ASSERT_EQUAL_HEX16(0x0008, high);
+  TEST_ASSERT_FALSE(RevisionHints::showsPullUpPack(0x00FF, 0xF7));
+  // Nothing held: nothing forgiven.
+  high = 0;
+  TEST_ASSERT_FALSE(RevisionHints::forgivePullUpPack(BoardRevision::REV_TEC_20, high, 0x00));
+
+  const BoardRevision others[] = {BoardRevision::UNKNOWN, BoardRevision::REV_A,
+                                  BoardRevision::REV_D, BoardRevision::REV_E, BoardRevision::REV_G};
+  for (uint8_t i = 0; i < 5; i++) {
+    high = 0x00FF;
+    TEST_ASSERT_FALSE(RevisionHints::forgivePullUpPack(others[i], high, 0xFF));
+    TEST_ASSERT_EQUAL_HEX16(0x00FF, high);
+  }
+  TEST_ASSERT_TRUE(RevisionHints::showsPullUpPack(0x00FF, 0xFF));
+  // Seven of the eight is not the pack.
+  TEST_ASSERT_FALSE(RevisionHints::showsPullUpPack(0x007F, 0xFF));
+  TEST_ASSERT_FALSE(RevisionHints::showsPullUpPack(0x00FF, 0x7F));
+}
+
 // ---------------------------------------------------------------------------
 // What the board models show
 // ---------------------------------------------------------------------------
@@ -237,6 +272,7 @@ int main(int, char**) {
   RUN_TEST(test_every_set_is_said_and_fits_its_buffer);
   RUN_TEST(test_what_a_rev_a_holds_is_forgiven_on_a_rev_a_and_nothing_else_is);
   RUN_TEST(test_the_rev_a_model_shows_exactly_that_pattern_and_the_others_none_of_it);
+  RUN_TEST(test_what_a_japanese_board_pack_holds_is_forgiven_there_and_hinted_elsewhere);
   RUN_TEST(test_a_rev_g_is_told_apart_from_all_others);
   RUN_TEST(test_rev_d_and_rev_e_look_the_same);
   RUN_TEST(test_a_rev_a_gives_itself_away_by_holding_ras_and_cas);

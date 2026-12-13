@@ -323,6 +323,18 @@ inline bool edgesAsExpected(const Region& region) {
          region.videoFirst == 0xFF && region.videoLast == 0xFF;
 }
 
+// What the screen says of the edges: as a stock board has them, odd, or not
+// judged at all - on a Japanese board, whose 4.7k data pull-up pack holds
+// every line high that nothing drives, against the pull-ups too: there the
+// gap reads as driven, as the ROM does (docs/constraints.md, section 20).
+enum class Edges : uint8_t { AS_EXPECTED, ODD, NOT_JUDGED };
+inline Edges edgesOf(const Region& region, bool japanese) {
+  if (japanese) {
+    return Edges::NOT_JUDGED;
+  }
+  return edgesAsExpected(region) ? Edges::AS_EXPECTED : Edges::ODD;
+}
+
 }  // namespace Detection
 
 #endif  // DETECTION_H

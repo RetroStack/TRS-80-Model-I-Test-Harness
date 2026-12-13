@@ -300,6 +300,24 @@ struct Rig {
     return modelI && cassette.fit(board, cable);
   }
 
+  // A 4.7k resistor from each of D0-D7 of the connector the cable is on to
+  // +5 V: the pack a Japanese main board has there (RP1 in the TEC 20 and 50
+  // netlists), and no US board. The bench has no model of those boards yet;
+  // this is the part of one that the bus check and the quick probes meet,
+  // on the board that is on the cable. A weak pull: whatever drives a line
+  // wins over it, the Mega's pin included, and it fights nothing. False on a
+  // target without a Model I.
+  bool fitDataPullUps() {
+    if (target != Target::MODEL_I && target != Target::MODEL_I_WITH_EI) {
+      return false;
+    }
+    for (uint8_t bit = 0; bit < 8; bit++) {
+      const uint16_t net = board.connectorNet(cable, connector, dataLine(bit).connectorPin);
+      board.drive(board.addDriver(net), BoardSim::LZ, true);
+    }
+    return true;
+  }
+
   // Whether the Z80 on the board stands still: while TEST* is held its
   // buffers are off and nothing of it reaches the connector - but on a
   // Rev A, whose RAS* goes on.

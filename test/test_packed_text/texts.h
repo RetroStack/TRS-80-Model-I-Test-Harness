@@ -184,6 +184,9 @@ const PlainText PLAIN_TEXTS[] = {
     {0x495B2263u, PackedTexts::T_495B2263,
      "RIGHT: report to the serial port. Any other button: main menu."},
     {0x49CAA68Cu, PackedTexts::T_49CAA68C, "EI Writes: asked, press RIGHT again to start"},
+    {0x4A05A980u, PackedTexts::T_4A05A980,
+     "Diag: data held HIGH by the board's 4.7k pack - not counted (read stuckHigh=%04X "
+     "gaveWay=%02X)"},
     {0x4B3AE19Du, PackedTexts::T_4B3AE19D, "ignored"},
     {0x4D86CFC0u, PackedTexts::T_4D86CFC0,
      "Detect: board revision is set to %S, which does not fit"},
@@ -228,6 +231,7 @@ const PlainText PLAIN_TEXTS[] = {
     {0x5F8E6957u, PackedTexts::T_5F8E6957, "Listening for the Model I..."},
     {0x606547C1u, PackedTexts::T_606547C1, "EI Writes: RESULT PASS motor=%ums"},
     {0x611EEFB5u, PackedTexts::T_611EEFB5, " OK (HIGH)"},
+    {0x61AD7C40u, PackedTexts::T_61AD7C40, "not judged"},
     {0x61B9113Au, PackedTexts::T_61B9113A, "Report sent."},
     {0x622B9156u, PackedTexts::T_622B9156, "Idle after Force Interrupt  "},
     {0x623197AFu, PackedTexts::T_623197AF, "Video: character generator %S written"},
@@ -321,6 +325,9 @@ const PlainText PLAIN_TEXTS[] = {
     {0x80C88BB4u, PackedTexts::T_80C88BB4, "Releasing TEST*..."},
     {0x8126CFC6u, PackedTexts::T_8126CFC6, "%S: %s stopped errors=%lu"},
     {0x812B90BDu, PackedTexts::T_812B90BD, " wrong bits 0x"},
+    {0x81D80B33u, PackedTexts::T_81D80B33,
+     "D0-D7 held HIGH that give way when driven LOW is what a Japanese board's 4.7k pack does. If "
+     "this is one, set Board Rev: it is then no fault."},
     {0x83175843u, PackedTexts::T_83175843,
      "The ledger knows the Rev G main board, with an Expansion Interface or without, and an "
      "interface alone. If this is a Rev G, set Board Rev in the main menu: what was recorded is "
@@ -424,6 +431,9 @@ const PlainText PLAIN_TEXTS[] = {
      "Several lines are stuck: first make sure the Expansion Interface has its power and the "
      "connector is seated."},
     {0xAA66A5D5u, PackedTexts::T_AA66A5D5, "Expansion Interface: writes"},
+    {0xAA7069A6u, PackedTexts::T_AA7069A6,
+     "Diag: D0-D7 held HIGH but give way to LOW, as on a Japanese board - set Board Rev if this is "
+     "one"},
     {0xAB090641u, PackedTexts::T_AB090641, "Target: START from=%S"},
     {0xAB60526Bu, PackedTexts::T_AB60526B, "Stopped in pass "},
     {0xAB6CCF5Au, PackedTexts::T_AB6CCF5A,
@@ -557,6 +567,8 @@ const PlainText PLAIN_TEXTS[] = {
     {0xD9948B89u, PackedTexts::T_D9948B89,
      "ABORTED: TEST* reads LOW before the harness drives it. The bus cannot be taken."},
     {0xD9D30AF2u, PackedTexts::T_D9D30AF2, "%S: RESULT SKIPPED start=%04X length=%lu: %S"},
+    {0xDA4DF8ECu, PackedTexts::T_DA4DF8EC,
+     "Held HIGH by the board's 4.7k pack, as on a Japanese board: not counted."},
     {0xDA96661Au, PackedTexts::T_DA96661A, "DETECTED"},
     {0xDACF6267u, PackedTexts::T_DACF6267, " of 16 change"},
     {0xDADBC4D8u, PackedTexts::T_DADBC4D8, " is tested good."},

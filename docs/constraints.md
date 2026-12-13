@@ -724,11 +724,24 @@ such a bus is a bit that changes with time, two cells that return two different 
 a line that reads the same against both pull-up states. The Expansion Interface checks are
 built on that (`EiChecks.h`).
 
-All of this is a fact of the US boards. A Japanese board's 4.7k pack pulls an undriven line
-to 1 against both pull-up states, and its ROM socket D sits at `3000`, which the quick probe
-`GAP_3000` expects to be silent. Hardware detection therefore does not note that probe on a
-Japanese board (`ProbeEvidence::keepForBoard`); how "driven" reads there has not been
-measured.
+All of this is a fact of the US boards. A Japanese board's 4.7k pack (`RP1` in the TEC 20
+and 50 netlists) holds D0-D7 high while `TEST*` is held, and pulls an undriven line to 1
+against both pull-up states: every line reads as driven there, the ROM's place and the gap
+alike. Its ROM socket D sits at `3000`, which the quick probe `GAP_3000` expects to be
+silent. So, with Board Rev set to a TEC board (1.8.0):
+
+- The bus check finds all eight data lines held high. It drives each line it finds held
+  high LOW, alone, for `DRIVE_PULSE_US`, and does not count those that give way: the pack's
+  (`RevisionHints::forgivePullUpPack`). A line that does not give way is held by more than
+  a resistor, and stays a FAIL. A LOW drive also overcomes a TTL output that drives the line
+  HIGH, so giving way proves no resistor: on any other setting the lines stay stuck, and all
+  eight giving way adds a line that says to set Board Rev if this is a Japanese board. Those
+  lines stay recorded as held (`HeldLines.h`).
+- The ledger keeps neither `DATA_NOT_HIGH` nor `ROM_DRIVEN` nor the gap, `GAP_3000` or
+  `GAP_3400`, there (`ProbeEvidence::keepForBoard`), and hardware detection shows the gap's
+  edges as not judged.
+
+How a Japanese board reads on a machine, healthy or dead, has not been measured.
 
 ## 21. Edge connector pin 39 is not the same on every board
 

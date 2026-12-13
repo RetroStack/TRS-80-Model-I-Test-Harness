@@ -61,6 +61,7 @@ Two questions come before any of the tables:
 | TEST* Release "? (floating)", INCONCLUSIVE | `TEST*` read both HIGH and LOW once the harness let go of it: nothing pulls it up | Is the Model I on, and the connector seated? |
 | "INCONCLUSIVE (INT_ACK* is LOW)" | `INT_ACK*` should read HIGH while the Z80 is off its bus: the line is shorted to ground, or the gate that drives it is at fault | Check the line for a short to GND, then the gate (`Z73` on US boards) |
 | "RAS*, CAS* HIGH and MUX LOW is what a Rev A board holds" | A Rev A drives these three lines while the harness holds the bus: by design, not a fault ([user guide, Board Rev](user-guide.md#board-rev)) | If the board is a Rev A, set Board Rev to Rev A: the three lines are then not counted |
+| "D0-D7 held HIGH that give way when driven LOW is what a Japanese board's 4.7k pack does" | A Japanese (TEC) board holds its data lines high through a resistor pack: by design, not a fault ([user guide, Bus Check](user-guide.md#bus-check)). On a US board, lines that read high and give way are open or driven high by an output | If the board is a TEC board, set Board Rev to it and run Bus Check again: the lines are then not counted |
 | Crosstalk "INCONCLUSIVE (lines follow)" (experimental) | When the harness pulls one line, another follows it: a bridge between the two, or coupling in a long cable | The pairs are listed under it. Check them for a short; a shorter cable rules out coupling |
 
 ## Hardware detection

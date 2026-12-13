@@ -1,0 +1,61 @@
+name    A Japanese board's data pull-up pack: a FAIL with a hint, then not counted on TEC 20
+#
+# A Japanese (TEC) main board holds D0-D7 high through a 4.7k pack (RP1 in
+# the TEC 20 and 50 netlists), and with TEST* held nothing else drives them.
+# The bench has no model of those boards yet: a Rev G with that pack on its
+# connector stands in for the part of one that the bus check and the quick
+# probes meet. (Its video RAM keeps seven bits, which a Japanese board's does
+# not: on TEC 20 the quick probe of bit 6 fails, and the revision hint says
+# Rev G.)
+#
+# Board Rev is Unknown at every start, so the start's bus check FAILs the
+# eight lines held high, as on any board, and says that they give way to a
+# LOW drive as a Japanese board's do. Set to TEC 20, each line held high is
+# driven LOW alone for a moment, gives way, and is not counted. Hardware
+# detection then keeps neither the ROM's place nor the gap at 3400, which
+# the pack makes read as driven.
+
+target  model-i revg
+pull-up data
+
+wait    "opening screen 'Bus Check'" 60000
+expect  "[ERR ] Diag: data stuckHigh=00FF stuckLow=0000" 60000
+expect  "[WARN] Diag: D0-D7 held HIGH but give way to LOW, as on a Japanese board - set Board Rev if this is one" 5000
+expect  "[WARN] Ledger: bus check, 68 probes, 8 failed: D0 held high +7" 20000
+expect  "[ERR ] Diag: RESULT FAIL inconclusive=1" 5000
+# Hardware detection reads the data lines, it does not drive them: the start
+# goes on to it at a press.
+press   SELECT
+wait    "opening screen 'HW Detection'" 10000
+wait    "Detect: RESULT" 60000
+wait    "opening screen 'Main Menu'" 30000
+
+select  "Board Rev"
+wait    "opening screen 'Board Rev'" 5000
+select  "TEC 20"
+expect  "Config: board revision Unknown -> TEC 20" 5000
+wait    "opening screen 'Main Menu'" 5000
+
+select  "Bus Check"
+expect  "Diag: START from=menu target=Model I board=TEC 20" 10000
+expect  "[INFO] Diag: data stuckHigh=0000 stuckLow=0000" 60000
+expect  "[INFO] Diag: data held HIGH by the board's 4.7k pack - not counted (read stuckHigh=00FF gaveWay=FF)" 5000
+# No line is counted stuck, so the crosstalk check runs. The pack pulls every
+# data line up as the Mega's own pull-ups do: none of them follows another.
+expect  "[INFO] Diag: crosstalk pairs=0 more=No notJudged data=00 address=0000 control=000" 5000
+expect  "[INFO] Ledger: bus check, 60 probes, 0 failed" 20000
+expect  "[WARN] Diag: RESULT INCONCLUSIVE inconclusive=1" 5000
+press   SELECT
+wait    "opening screen 'Main Menu'" 30000
+
+select  "HW Detection"
+# The ROM's place and the gap at 3400 are not kept: 26 probes, not 28. The
+# one that fails is the stand-in's bit 6 (above).
+expect  "[WARN] Ledger: hardware detection, 26 probes, 1 failed: VRAM bit 6" 60000
+# Shown, not judged: with the pack every line reads as driven.
+expect  "Detect: gap 3400-37DF changing=0 at=0000 edges 33FF=FF 3400=FF 37DF=FF 3C00=FF 3FFF=FF" 20000
+expect  "[INFO] Detect: RESULT PASS board=TEC 20" 20000
+
+rules   clean
+fights  none
+refresh below 1750

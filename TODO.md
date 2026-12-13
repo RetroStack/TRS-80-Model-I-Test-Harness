@@ -196,9 +196,14 @@ relied on:
 - [ ] Port `0xFF` read with the two settle times (constraints section 16): the quick probe
       waits 1.75 us before it samples, the `Cassette` class 1.25 us. Both on a healthy board,
       at 32 and 64 characters.
-- [ ] On a Japanese board: what the quick probes read at `3000`-`37DF`, and whether "driven"
-      can be told from a line its 4.7k data pull-up pack holds (constraints section 20). The
-      gap is not noted there today; whether the gap at `3400` alone can be asked waits for this.
+- [ ] On a Japanese board, healthy and dead: what the bus check and the quick probes read
+      (constraints section 20). From the netlists its 4.7k data pull-up pack holds D0-D7 high
+      and makes every line read as driven; since 1.8.0 the bus check drives each line held
+      high LOW for a moment and, with Board Rev set to TEC, does not count the lines that
+      give way, and the ledger keeps neither `DATA_NOT_HIGH` nor the ROM's place nor the gap
+      at `3400` there. Whether the lines give way on a machine, what a dead TEC board reads,
+      and whether "driven" can be told from a line the pack holds at all - so that the gap
+      at `3400` could be asked - wait for one.
 - [ ] A logic analyser on the harness with nothing on the cable, compared with the bench's
       trace: [docs/simulated-bench.md](docs/simulated-bench.md#the-bench-against-a-logic-analyser).
       It needs no Model I and risks none, and it is the first measurement of anything here -

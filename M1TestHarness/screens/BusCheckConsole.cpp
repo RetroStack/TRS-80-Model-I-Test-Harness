@@ -108,6 +108,20 @@ struct MegaPins {
     ControlLines::floatAddressBus();
     return low;
   }
+  // Held high: whether the line follows when it is driven LOW, alone and for
+  // as long as a sample of the stuck-low test drives HIGH. A resistor that
+  // holds it high gives way, and so does a TTL output that drives it HIGH; a
+  // short to +5 V does not (RevisionHints.h). No strobe is active. Level
+  // before direction: the latch LOW, then the one pin an output.
+  bool dataGivesWay(uint8_t line) {
+    const uint8_t mask = (uint8_t)(1 << line);
+    Model1LowLevel::writeDataBus(0x00);
+    Model1LowLevel::configWriteDataBus(mask);
+    delayMicroseconds(BusLineCheck::DRIVE_PULSE_US);
+    const bool low = (Model1LowLevel::readDataBus() & mask) == 0;
+    ControlLines::floatDataBus();
+    return low;
+  }
   // HIGH is the level at which the six strobes are inactive, so the pulse
   // starts no bus cycle. MUX is active HIGH, but it only selects which half
   // of an address the DRAM is given, and moves nothing while RAS* and CAS*
@@ -176,6 +190,19 @@ static StuckLines verifyDataBus() {
 static StuckLines verifyAddressBus() {
   MegaPins pins;
   return BusLineCheck::addressBus(pins);
+}
+
+// Of the data lines held high, those that give way when driven LOW: one line
+// at a time, each once. TEST* is asserted.
+static uint8_t dataGivingWay(uint8_t stuckHigh) {
+  MegaPins pins;
+  uint8_t gaveWay = 0;
+  for (uint8_t line = 0; line < 8; line++) {
+    if (((stuckHigh >> line) & 1) != 0 && pins.dataGivesWay(line)) {
+      gaveWay = (uint8_t)(gaveWay | (1 << line));
+    }
+  }
+  return gaveWay;
 }
 
 // Lets go of every control line this file drives: RAS to OUT, INT and WAIT.
@@ -412,6 +439,14 @@ struct BusCheckConsole::Results {
   BusChecks::ResetButtonTestResult reset;
   bool resetRun;  // false with an Expansion Interface alone: `reset` is then a filler
 
+  // The data lines as they were read, before what a Japanese board's pack
+  // holds was taken out of `data` (RevisionHints.h), and of those held high
+  // the ones that gave way when driven LOW: for the evidence, as below.
+  BusChecks::StuckLines dataAsRead;
+  uint8_t dataGaveWay;
+  bool heldByPack;     // the board is set to a Japanese one and lines gave way: not counted
+  bool looksLikePack;  // it is not set so, and all eight were held high and gave way
+
   // The control lines as they were read, before what a Rev A holds by
   // design was taken out of `control` (RevisionHints.h): for the evidence,
   // which is about what the lines do and not about what is forgiven.
@@ -595,6 +630,18 @@ void BusCheckConsole::_logBusResults(const Results& results) {
     logWarn(TX(
         "Diag: RAS*, CAS* HIGH and MUX LOW is what a Rev A holds - set Board Rev if this is one"));
   }
+  if (results.heldByPack) {
+    // As for a Rev A: the mask above is what is counted, these are what was
+    // read and what gave way.
+    logInfo(TX("Diag: data held HIGH by the board's 4.7k pack - not counted (read stuckHigh=%04X "
+               "gaveWay=%02X)"),
+            results.dataAsRead.stuckHigh, results.dataGaveWay);
+  }
+  if (results.looksLikePack) {
+    logWarn(
+        TX("Diag: D0-D7 held HIGH but give way to LOW, as on a Japanese board - set Board Rev "
+           "if this is one"));
+  }
   if (results.control.intLow) {
     logWarn(TX("Diag: INT* reads LOW - %S"), Globals.getTarget() == Target::Kind::MODEL_I
                                                  ? F("held, and Target has no Expansion Interface")
@@ -769,6 +816,9 @@ void BusCheckConsole::_run() {
 // The lines found held, for the screens that would drive them (HeldLines.h).
 // What a Rev A holds is left out, set or not: `control` no longer has it when
 // the board is set to Rev A, and looksLikeRevA says it is exactly those three.
+// What a Japanese board's pack holds is left out only when the board is set
+// to one, when `data` no longer has it: a line that merely gives way to a
+// LOW drive may be held by an output, which a RAM suite would write against.
 void BusCheckConsole::_recordHeldLines(const Results& results) {
   Globals.setHeldLines(HeldLines::of(
       results.address.stuckHigh, results.address.stuckLow, (uint8_t)results.data.stuckHigh,
@@ -801,8 +851,8 @@ void BusCheckConsole::_recordEvidence(const Results& results) {
   Probes::Findings findings;
   findings.clear();
   ProbeEvidence::ofTestAtRest(false, findings);  // or the run would have been aborted
-  const ProbeEvidence::BusCheck found = {(uint8_t)results.data.stuckHigh,
-                                         (uint8_t)results.data.stuckLow,
+  const ProbeEvidence::BusCheck found = {(uint8_t)results.dataAsRead.stuckHigh,
+                                         (uint8_t)results.dataAsRead.stuckLow,
                                          results.address.stuckHigh,
                                          results.address.stuckLow,
                                          results.controlAsRead.stuckHigh,
@@ -820,6 +870,9 @@ void BusCheckConsole::_recordEvidence(const Results& results) {
     ProbeEvidence::ofSysRes(results.reset.outcome == TestOutcome::FAIL && !results.reset.pressSeen,
                             findings);
   }
+  // As far as they hold for this board: not the data lines a Japanese
+  // board's pack holds high.
+  ProbeEvidence::keepForBoard(Globals.getBoardRevision(), Globals.getHasLowerCaseMod(), findings);
   Globals.recordEvidence(findings, busCheckWho(), TestArea::BUS_CHECK);
 }
 
@@ -950,6 +1003,20 @@ void BusCheckConsole::_runBusChecks(Results& results) {
   setInk(*this, Ink::STEP);
   _beginStep(TX("Testing data bus..."), 10);
   results.data = BusChecks::verifyDataBus();
+  // A Japanese board holds D0-D7 high through its 4.7k pack (RevisionHints.h):
+  // each line held high is driven LOW for a moment. On a board set to one,
+  // the lines that give way are the pack's and not counted. On any other they
+  // stay stuck lines, and all eight giving way is a reason to ask whether the
+  // setting is right - where a main board may be on the cable.
+  results.dataAsRead = results.data;
+  results.dataGaveWay = BusChecks::dataGivingWay((uint8_t)results.data.stuckHigh);
+  results.heldByPack = RevisionHints::forgivePullUpPack(
+      Globals.getBoardRevision(), results.data.stuckHigh, results.dataGaveWay);
+  const Target::Kind target = Globals.getTarget();
+  results.looksLikePack =
+      familyOf(Globals.getBoardRevision()) != BoardFamily::JAPANESE &&
+      (Target::hasModelI(target) || target == Target::Kind::UNKNOWN) &&
+      RevisionHints::showsPullUpPack(results.data.stuckHigh, results.dataGaveWay);
   _endStep(25);
 
   _beginStep(TX("Testing address bus..."), 30);
@@ -1081,6 +1148,18 @@ void BusCheckConsole::_printResults(const Results& results) {
     _printLineList(stuckLow, results.data.stuckLow, 8, LineList::dataLineName);
   } else {
     _printPass();
+  }
+  if (results.heldByPack) {
+    setTextInk(*this);
+    printWrapped(*this,
+                 TX("Held HIGH by the board's 4.7k pack, as on a Japanese board: not counted."), 2);
+  }
+  if (results.looksLikePack) {
+    setInk(*this, Ink::WARN);
+    printWrapped(*this,
+                 TX("D0-D7 held HIGH that give way when driven LOW is what a Japanese board's "
+                    "4.7k pack does. If this is one, set Board Rev: it is then no fault."),
+                 2);
   }
 
   _printSectionTitle(TX("Address Bus Results:"));
