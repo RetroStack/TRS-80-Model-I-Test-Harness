@@ -255,6 +255,12 @@ void logByOutcome(TestOutcome outcome, const __FlashStringHelper* format, Args..
 // as it is, so it stays F().
 void logPacked(ILogger::Level level, PackedText format, ...);
 
+// A line that is formatted already, as it is: where Globals.logger.infoF(
+// F("%s"), text) would copy it into a second buffer of LOG_MESSAGE_SIZE bytes
+// first (the ledger's lines, LedgerLog.h). The text is at most
+// LOG_MESSAGE_SIZE - 1 characters, as that copy would cut it.
+void logText(ILogger::Level level, const char* text);
+
 template <typename T>
 struct IsPackedText {
   static const bool value = false;

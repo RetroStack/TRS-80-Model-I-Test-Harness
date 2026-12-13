@@ -138,14 +138,20 @@ bool mapLinkOf(uint8_t board, char* out, uint16_t size) {
 
 namespace {
 
+// A ledger line is formatted already (LineWriter, mapLines()): it goes to
+// the logger as it is, without a second buffer of the library's on the
+// deepest stack there is, below the judged ledger. Its level is the
+// logger's one step up.
+static_assert((uint8_t)Level::INFO + 1 == ILogger::LOGGER_LEVEL_INFO &&
+                  (uint8_t)Level::WARN + 1 == ILogger::LOGGER_LEVEL_WARN &&
+                  (uint8_t)Level::ERR + 1 == ILogger::LOGGER_LEVEL_ERROR,
+              "Ledger::Level is the logger's level less one");
+static_assert(LINE_SIZE <= ILogger::LOG_MESSAGE_SIZE &&
+                  MAP_LINE_PREFIX + MAP_LINK_SIZE <= ILogger::LOG_MESSAGE_SIZE,
+              "a ledger line fits the line the library formats into");
+
 void logLine(Level level, const char* text) {
-  if (level == Level::ERR) {
-    Globals.logger.errF(F("%s"), text);
-  } else if (level == Level::WARN) {
-    Globals.logger.warnF(F("%s"), text);
-  } else {
-    Globals.logger.infoF(F("%s"), text);
-  }
+  logText((ILogger::Level)((uint8_t)level + 1), text);
 }
 
 }  // namespace

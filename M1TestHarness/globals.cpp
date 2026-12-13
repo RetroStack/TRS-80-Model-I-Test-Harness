@@ -474,6 +474,14 @@ void logPacked(ILogger::Level level, PackedText format, ...) {
   (logger.*&LoggerAccess::_logFormatted)(level, line);
 }
 
+// What infoF() and the others do with a line once it is formatted.
+void logText(ILogger::Level level, const char* text) {
+  ILogger& logger = Globals.logger;
+  if ((logger.*&LoggerAccess::_accepts)(level)) {
+    (logger.*&LoggerAccess::_logFormatted)(level, text);
+  }
+}
+
 namespace {
 const uint8_t RAM_PAINT = 0xA5;  // what the gap is filled with at the start
 }  // namespace
