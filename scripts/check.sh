@@ -45,7 +45,10 @@ tracked() {
   git -c core.quotePath=off ls-files -z -- "$@"
 }
 
-# The trees with sources in them: rules 1 and 7 cover the same ones.
+# The trees with sources in them: rules 1 and 7 cover the same ones. The
+# pathspecs are git's to match in every folder of a tree, not the shell's: a
+# rule passes them on under set -f, or the shell expands M1TestHarness/*.h to
+# the files at the top of the tree and git never sees the folders below it.
 source_trees="M1TestHarness src test scripts sim"
 in_trees() { # pathspecs <pattern> in every source tree: in_trees '*.cpp'
   for tree in $source_trees; do
@@ -57,11 +60,13 @@ in_trees() { # pathspecs <pattern> in every source tree: in_trees '*.cpp'
 #    The displays' fonts and the serial log are ASCII; a pasted dash or quote
 #    renders as garbage on the device, and the documents quote both.
 rule=1
+set -f
 # shellcheck disable=SC2046 # one pathspec a line, none with a blank
 non_ascii="$(tracked $(in_trees '*') '*.md' |
   xargs -0 sh -c 'for file; do
     LC_ALL=C grep -n "[^[:print:][:space:]]" "$file" 2>/dev/null | head -n 3 | sed "s|^|$file:|"
   done' sh)"
+set +f
 if [ -n "$non_ascii" ]; then
   fail "non-ASCII characters in source files:"
   echo "$non_ascii" | sed 's/^/        /'
@@ -174,11 +179,13 @@ rule=7
 clang_format_version="19.1.7"
 clang_format="${CLANG_FORMAT:-clang-format}"
 if "$clang_format" --version 2>/dev/null | grep -q "version $clang_format_version"; then
+  set -f
   # shellcheck disable=SC2046 # one pathspec a line, none with a blank
   unformatted="$(tracked $(in_trees '*.h') $(in_trees '*.cpp') $(in_trees '*.ino') |
     CF="$clang_format" xargs -0 sh -c 'for file; do
       "$CF" --dry-run --Werror "$file" >/dev/null 2>&1 || echo "$file"
     done' sh)"
+  set +f
   if [ -n "$unformatted" ]; then
     fail "not formatted (run: clang-format -i <file>):"
     echo "$unformatted" | sed 's/^/        /'
@@ -240,11 +247,12 @@ fi
 #     It is +5 V on some main boards and ground on others (docs/constraints.md,
 #     section 21): the Mega's pin on it, 17, must never be an output. One
 #     header names the pin and reads it, with the pull-up on; nothing else in
-#     the firmware names it, by its constant or by its number.
+#     the firmware names it, by its constant, by the library's
+#     (PIN_DETECT_5V_NUMBER, port_config.h) or by its number.
 rule=12
 pin_header="M1TestHarness/EdgePin39.h"
 pin_abuse="$(grep -nE 'OUTPUT|digitalWrite|analogWrite|DDRH|PORTH' "$pin_header" || true)"
-pin_elsewhere="$(git grep -nE 'EDGE_PIN_39|(pinMode|digitalWrite|digitalRead|analogWrite) *\( *17 *[,)]|DDRH *\|?=[^=]' \
+pin_elsewhere="$(git grep -nE 'EDGE_PIN_39|PIN_DETECT_5V|(pinMode|digitalWrite|digitalRead|analogWrite) *\( *17 *[,)]|DDRH *\|?=[^=]' \
   -- 'M1TestHarness/*.h' 'M1TestHarness/*.cpp' 'M1TestHarness/*.ino' ":!$pin_header" || true)"
 if [ -n "$pin_abuse" ]; then
   fail "$pin_header drives edge connector pin 39, which is only to be read:"
@@ -280,12 +288,14 @@ fi
 # 14. What changes the DRAM refresh, holds the bus without it, or shorts the
 #     cassette relay's contacts appears only where docs/constraints.md allows
 #     it. Model1.begin(2) resets the refresh period (section 4); Timer 2's
-#     registers are the refresh (sections 2 and 3); analogWrite and a
-#     setLEDColor with three values write a timer's compare register (section
-#     3); a raw writeTEST(LOW), or the refresh switched off, holds the bus
-#     with no refresh and has to be listed in section 5; CR1 and CR2 both
-#     outputs short the relay's contacts (section 12). A new place for one of
-#     them is a change to its section first, and to this list with it.
+#     registers are the refresh (sections 2 and 3), assigned or set a bit at a
+#     time; analogWrite, and a setLEDColor with more than one argument - three
+#     channel values, or a colour and an intensity - write a timer's compare
+#     register (section 3); a raw writeTEST with LOW (0, false), or the refresh
+#     switched off, holds the bus with no refresh and has to be listed in
+#     section 5; CR1 and CR2 both outputs short the relay's contacts (section
+#     12). A new place for one of them is a change to its section first, and to
+#     this list with it.
 rule=14
 guarded() { # an extended regular expression, then the files allowed to have it
   pattern="$1"
@@ -299,13 +309,45 @@ guarded() { # an extended regular expression, then the files allowed to have it
     printf '%s\n' "$found"
   fi
 }
+# setLEDColor's calls with more than one argument, counted at the call's own
+# depth - setLEDColor((uint8_t)r, g, b) has three - and across lines, in the
+# form git grep prints. A // comment is not read.
+led_arguments() {
+  tracked 'M1TestHarness/*.h' 'M1TestHarness/*.cpp' 'M1TestHarness/*.ino' |
+    xargs -0 awk '
+      FNR == 1 { inside = 0 }
+      {
+        text = $0
+        sub(/\/\/.*/, "", text)
+        i = 1
+        while (i <= length(text)) {
+          if (!inside) {
+            if (!match(substr(text, i), /setLEDColor[ \t]*\(/)) break
+            inside = 1; depth = 1; commas = 0; where = FILENAME ":" FNR ":" $0
+            i += RSTART + RLENGTH - 1
+            continue
+          }
+          c = substr(text, i, 1)
+          if (c == "(") depth++
+          else if (c == "," && depth == 1) commas++
+          else if (c == ")" && --depth == 0) {
+            if (commas > 0) print where
+            inside = 0
+          }
+          i++
+        }
+      }'
+}
 guarded_calls="$(
-  guarded 'begin\(2\)' M1TestHarness/M1TestHarness.ino
+  guarded 'begin[[:space:]]*\([[:space:]]*2[[:space:]]*\)' M1TestHarness/M1TestHarness.ino
   guarded '(^|[^A-Za-z0-9_])(OCR2A|OCR2B|TCCR2A|TCCR2B|TIMSK2)[[:space:]]*[|&^]?=([^=]|$)' \
     M1TestHarness/M1TestHarness.ino
+  guarded '(bitSet|bitClear|sbi|cbi)[[:space:]]*\([[:space:]]*(OCR2A|OCR2B|TCCR2A|TCCR2B|TIMSK2)[^A-Za-z0-9_]' \
+    M1TestHarness/M1TestHarness.ino
   guarded 'analogWrite[[:space:]]*\('
-  guarded 'setLEDColor[[:space:]]*\([^,()]*,[^,()]*,'
-  guarded 'writeTEST[[:space:]]*\([[:space:]]*LOW' M1TestHarness/screens/BusCheckConsole.cpp \
+  led_arguments
+  guarded 'writeTEST[[:space:]]*\(([^;]*[^A-Za-z0-9_])?(LOW|0|false)([^A-Za-z0-9_]|$)' \
+    M1TestHarness/screens/BusCheckConsole.cpp \
     M1TestHarness/screens/advanced/AdvancedSignalController.cpp M1TestHarness/BusScope.h
   guarded 'deactivateMemoryRefresh[[:space:]]*\(' \
     M1TestHarness/screens/cassette/CassetteSongPlayerMenu.cpp

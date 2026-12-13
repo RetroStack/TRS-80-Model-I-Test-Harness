@@ -78,6 +78,15 @@ new, which makes it a minor version.
   or the manifest missing - where it passed. `scripts/emu_facts.py` checks all ten of its
   facts again: the emulator took the first call for the value of a bare `--lowercase` and
   stopped it after two.
+- `scripts/check.sh` sees every form of what it guards. Rule 7 checks the formatting of the
+  sources under `M1TestHarness/screens/` and of the fault tables, which the shell's own
+  expansion of its patterns had kept from it (one header was not formatted). Rule 12
+  refuses the library's name for pin 39, `PIN_DETECT_5V_NUMBER`. Rule 14 refuses a
+  `setLEDColor` with a colour and an intensity, which reaches the refresh timer as three
+  channel values do, and finds three values with a cast among them or over several lines,
+  Timer 2's registers set a bit at a time, a `writeTEST` with `0`, `false` or a choice of
+  `LOW`, and `begin( 2 )`. Rule 20 checks the words after a refused level, and the title a
+  refused screen opening names.
 
 ### Repository set-up
 

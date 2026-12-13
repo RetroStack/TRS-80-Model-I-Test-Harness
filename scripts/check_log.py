@@ -9,10 +9,13 @@
     RESULT FAIL", not "DRAM: RESULT FAIL";
   - a scenario refuses only a text that the firmware can write: a piece of what one of
     its format strings in M1TestHarness/ can print, with at least three of its characters
-    taken from the format itself (a conversion stands for any value); or a level ("[ERR"),
-    or a line of the library (LIBRARY_LINES). Reword a line, and the refusal of its old
-    words fails here instead of passing for ever. A text put together from several
-    strings at run time is named in REFUSED_COMPOSED, with where it comes from.
+    taken from the format itself (a conversion stands for any value); or a level alone
+    ("[ERR", every line written at it), or a level and then such a text ("[INFO] Bus:
+    ..."); or a line of the library (LIBRARY_LINES), a screen opening naming a title the
+    firmware has ("opening screen 'Bus Check'"). Reword a line or rename a screen, and the
+    refusal of its old words fails here instead of passing for ever. A text put together
+    from several strings at run time is named in REFUSED_COMPOSED, with where it comes
+    from.
 
 Exit status 1 with a line per finding. Run by scripts/check.sh, rule 20.
 """
@@ -28,6 +31,8 @@ VERDICTS = ("PASS", "FAIL", "INCONCLUSIVE", "SKIPPED", "ABORTED", "%S")
 # The one RESULT without a verdict (conventions 3.1).
 RESULT_WITHOUT_VERDICT = ("Target: RESULT proposed=",)
 LEVELS = ("[INFO] ", "[WARN] ", "[ERR ] ")
+# Every level a line of the library's loggers can start with (ILogger.cpp at the pin).
+LEVEL_TAGS = ("[DBUG] ",) + LEVELS
 # What a scenario may refuse although no string of the firmware holds it whole: a text
 # composed at run time, and where it comes from.
 REFUSED_COMPOSED = {
@@ -37,6 +42,7 @@ REFUSED_COMPOSED = {
 # screen opening ("M1Shield: loop(): opening screen 'Main Menu'") and a menu row activated
 # ("MenuScreen[Main Menu]: actionTaken(): item 12 'About' activated", a debug line).
 LIBRARY_LINES = ("opening screen '", "MenuScreen[")
+OPENING_SCREEN = LIBRARY_LINES[0]
 CONVERSION = re.compile(r"%[-0-9.]*l?[sSuUdxXc]")
 LOG_CALL = re.compile(r'(?:logger\.(?:info|warn|err)F|LOG_DEBUG)\(\s*F\(\s*"((?:[^"\\]|\\.)*)"'
                       r'|\blog(?:Info|Warn|Err)\(\s*TX\(\s*"((?:[^"\\]|\\.)*)"')
@@ -162,6 +168,33 @@ def refusable(text, formats):
     return bool(tag) and len(rest) >= 3 and any(printable_by(tokens, rest) for tokens in formats)
 
 
+def refusal_problem(text, formats, strings):
+    """Why a scenario cannot refuse `text` (see the module's description), or None.
+    `strings` are the firmware's string literals, whole: a screen's title is one."""
+    level = next((tag for tag in LEVEL_TAGS if text.startswith(tag)), None)
+    if level:
+        rest = text[len(level):]
+        return refusal_problem(rest, formats, strings) if rest else None
+    if text.startswith("["):
+        if len(text) >= 4 and any(tag.startswith(text) for tag in LEVEL_TAGS):
+            return None  # a level alone: "[ERR"
+        return "which no level of the library starts with (%s)" % ", ".join(
+            '"%s"' % tag.rstrip() for tag in LEVEL_TAGS)
+    if text in REFUSED_COMPOSED:
+        return None
+    if text.startswith(OPENING_SCREEN):
+        title, closed, after = text[len(OPENING_SCREEN):].partition("'")
+        if after:
+            return "but the library's line ends with the title's closing quote"
+        if not (title in strings if closed else
+                any(string.startswith(title) for string in strings)):
+            return "but no screen of the firmware has the title '%s'" % title
+        return None
+    if text.startswith(LIBRARY_LINES) or refusable(text, formats):
+        return None
+    return "which no format of the firmware prints"
+
+
 def call_text(text, open_paren):
     """The text of a call's arguments, from its opening parenthesis to the closing one,
     with its string literals blanked."""
@@ -226,6 +259,9 @@ def main():
     if calls == 0:
         findings.append("no log call found in M1TestHarness: the patterns of check_log.py no "
                         "longer match the firmware's")
+    # Each string whole, and each of a list packed with \0 between them (LedgerLog.h's
+    # area names, the titles of Bus Check and HW Detection).
+    strings = {piece for fmt in formats for piece in fmt.split("\\0") if piece}
     formats = [tokens_of(fmt) for fmt in formats if len(fmt) >= 3]
     for path in sorted(glob.glob(os.path.join(ROOT, "sim", "scenarios", "*", "*.scn"))):
         rel = os.path.relpath(path, ROOT)
@@ -240,10 +276,10 @@ def main():
                 if verdict and not text.startswith(LEVELS):
                     findings.append('%s: "%s": a verdict expected without its level' %
                                     (where, text))
-            elif not (text.startswith("[") or text.startswith(LIBRARY_LINES) or
-                      text in REFUSED_COMPOSED or refusable(text, formats)):
-                findings.append('%s: refuses "%s", which no format of the firmware prints' %
-                                (where, text))
+            else:
+                problem = refusal_problem(text, formats, strings)
+                if problem:
+                    findings.append('%s: refuses "%s", %s' % (where, text, problem))
     for finding in findings:
         print(finding)
     return 1 if findings else 0

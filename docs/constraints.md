@@ -121,18 +121,22 @@ and calls `analogWrite()` on the pin. **Any value other than 0 or 255 then write
 the timer's mode, and silently changes the DRAM refresh period.**
 
 Current call sites are safe only by accident: they all use the `LEDColor` enum overload,
-whose cases only ever pass 0 or 255, and `analogWrite` short-circuits those to
-`digitalWrite` without touching the timer.
+`setLEDColor(LEDColor color, uint8_t intensity = 255)`, with its default `intensity`. It
+sets every channel the colour lights to `intensity` and the others to 0, so these calls
+only ever pass 0 or 255, and `analogWrite` short-circuits those to `digitalWrite` without
+touching the timer. An `intensity` other than 0 or 255 reaches `analogWrite` as a channel
+value does.
 
 The red and green channels are no safer: they sit on Timer 1 outputs (pins 11 and 12), so
 an intermediate value there reprograms Timer 1.
 
-**Rule: never call `setLEDColor` with an intermediate channel value.** A new test using
-the LED for progress or intensity feedback would break refresh with no visible symptom
-other than corrupted memory readings it would then report as DRAM faults.
+**Rule: never call `setLEDColor` with an intermediate channel value or `intensity`.** A new
+test using the LED for progress or intensity feedback would break refresh with no visible
+symptom other than corrupted memory readings it would then report as DRAM faults.
 
-**Held by:** `scripts/check.sh` rule 14 (no `analogWrite`, no `setLEDColor` with three values,
-Timer 2's registers written only in `M1TestHarness.ino`); on the simulated bench the rule
+**Held by:** `scripts/check.sh` rule 14 (no `analogWrite`, no `setLEDColor` with more than
+one argument - three channel values, or a colour and an `intensity` - Timer 2's registers
+written only in `M1TestHarness.ino`); on the simulated bench the rule
 `refresh-timer`.
 
 ## 4. Model1.begin(2) resets the refresh period

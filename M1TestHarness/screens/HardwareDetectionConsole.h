@@ -63,7 +63,7 @@ class HardwareDetectionConsole : public ConsoleScreen {
   bool _dramAssumed;  // the configured size is not what the scan measured
   Detection::DramSize _dram;
   Detection::LowerCaseProbe _lowerCase;
-  Detection::Region _region;  // shown, not judged
+  Detection::Region _region;            // shown, not judged
   const __FlashStringHelper* _romType;  // the ROM set, or null when it is not recognised
   bool _is64Characters;                 // the video mode port 0xFF reports
   bool _romDrives;                      // something drives the bus where the ROM is

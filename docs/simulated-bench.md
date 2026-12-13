@@ -107,7 +107,7 @@ fights  none
 | `allow ei-writes` | from here on `latch-write` keeps the writes of EI Writes, exactly those `M1TestHarness/EiWriteList.h` lists, with the data driven and each over within 20 us; any other write at `37E0-37FF` still breaks it. For the EI Writes scenarios only |
 | `plug printer` | the loopback plug on the Expansion Interface's printer port, as EI Writes asks for it: `J4` 3-21, 5-23, 7-25 and 9-28, each data line to a status line. It stays through `fault ... none` |
 | `wait "<text>" <ms>`, `expect "<text>" <ms>` | run until the serial log says so, looking only after the last match. A verdict is expected with its level: `"[ERR ] DRAM: RESULT FAIL"` (`scripts/check.sh`, rule 20) |
-| `refuse "<text>"` | the log so far must not say so. The text has to be one that a format of the firmware can print, or the refusal would pass for ever once the line is reworded (rule 20) |
+| `refuse "<text>"` | the log so far must not say so. The text has to be one that a format of the firmware can print, after its level if it gives one, or the refusal would pass for ever once the line is reworded (rule 20). A level alone (`"[ERR"`) refuses every line written at it; `"opening screen '<title>'"` has to name a title of the firmware |
 | `atleast "<text>" <number>` | the number right after the text, where the log last says it, is at least that: `atleast "minFree=" 400` |
 | `press <button> [<times>]` | `MENU SELECT LEFT RIGHT UP DOWN`; waits until the screen is drawn and the firmware reads its buttons, as an operator waits for a screen to be finished |
 | `hold <button> <ms>` | a button held that long, once the screen is drawn: for what looks at a button only now and then, as a RAM run looks at MENU between its phases |

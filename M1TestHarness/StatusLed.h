@@ -22,8 +22,9 @@
 // oscilloscope too, with DRAM not refreshed - and off when it lets go
 // (AdvancedSignalController.cpp).
 //
-// Only the LEDColor overload of setLEDColor() is used: the overload that
-// takes channel values can reprogram the DRAM refresh timer
+// Only the LEDColor overload of setLEDColor() is used, and only with its
+// default intensity (255): the overload that takes channel values, or an
+// intensity other than 0 and 255, can reprogram the DRAM refresh timer
 // (docs/constraints.md, section 3).
 
 #include <M1Shield.h>
