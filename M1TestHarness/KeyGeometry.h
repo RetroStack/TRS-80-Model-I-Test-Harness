@@ -15,8 +15,8 @@
 namespace KeyGeometry {
 
 // A character of the size-1 font.
-const uint8_t CHAR_WIDTH = 6;
-const uint8_t CHAR_HEIGHT = 8;
+const uint8_t GLYPH_WIDTH = 6;
+const uint8_t GLYPH_HEIGHT = 8;
 
 // ---------------------------------------------------------------------------
 // The keyboard as it is laid out on the machine
@@ -49,15 +49,15 @@ inline Drawing drawingFor(uint16_t contentWidth, uint16_t contentHeight) {
   if (pitchX > FULL_PITCH_X) {
     pitchX = FULL_PITCH_X;
   }
-  if (pitchX < CHAR_WIDTH + 1) {
-    pitchX = CHAR_WIDTH + 1;  // a character and a gap: nothing smaller is a key
+  if (pitchX < GLYPH_WIDTH + 1) {
+    pitchX = GLYPH_WIDTH + 1;  // a character and a gap: nothing smaller is a key
   }
   uint16_t pitchY = contentHeight / ROWS;
   if (pitchY > FULL_PITCH_Y) {
     pitchY = FULL_PITCH_Y;
   }
-  if (pitchY < CHAR_HEIGHT + 1) {
-    pitchY = CHAR_HEIGHT + 1;
+  if (pitchY < GLYPH_HEIGHT + 1) {
+    pitchY = GLYPH_HEIGHT + 1;
   }
   drawing.pitchX = (uint8_t)pitchX;
   drawing.pitchY = (uint8_t)pitchY;
@@ -72,21 +72,21 @@ inline Drawing drawingFor(uint16_t contentWidth, uint16_t contentHeight) {
   if (gapY < 1) {
     gapY = 1;
   }
-  if (pitchY - gapY < CHAR_HEIGHT) {
-    gapY = (uint8_t)(pitchY - CHAR_HEIGHT);
+  if (pitchY - gapY < GLYPH_HEIGHT) {
+    gapY = (uint8_t)(pitchY - GLYPH_HEIGHT);
   }
   drawing.keyHeight = (uint8_t)(pitchY - gapY);
 
   // A label is drawn with a pixel free at its left: 3 characters at full
   // size, where the longest labels have three.
-  drawing.labelChars = (uint8_t)((drawing.keyWidth - 1) / CHAR_WIDTH);
+  drawing.labelChars = (uint8_t)((drawing.keyWidth - 1) / GLYPH_WIDTH);
   if (drawing.labelChars < 1) {
     drawing.labelChars = 1;
   }
   if (drawing.labelChars > 3) {
     drawing.labelChars = 3;
   }
-  drawing.border = drawing.keyHeight >= CHAR_HEIGHT + 2 && drawing.keyWidth >= CHAR_WIDTH + 3;
+  drawing.border = drawing.keyHeight >= GLYPH_HEIGHT + 2 && drawing.keyWidth >= GLYPH_WIDTH + 3;
 
   drawing.width = (uint16_t)(((uint32_t)WIDEST_ROW_EIGHTHS * pitchX) / 8 - gapX);
   drawing.height = (uint16_t)((ROWS - 1) * pitchY + drawing.keyHeight);
@@ -127,8 +127,8 @@ inline Grid gridFor(uint16_t contentWidth, uint16_t contentHeight) {
   grid.header = FULL_HEADER;
   // Where the full header leaves no room for eight rows, the numbers stand
   // close to the cells.
-  if (contentHeight < (uint16_t)(FULL_HEADER + 8 * (CHAR_HEIGHT + 1))) {
-    grid.header = CHAR_HEIGHT + 1;
+  if (contentHeight < (uint16_t)(FULL_HEADER + 8 * (GLYPH_HEIGHT + 1))) {
+    grid.header = GLYPH_HEIGHT + 1;
   }
 
   uint16_t cellWidth = contentWidth > grid.header ? (contentWidth - grid.header) / 8 : 0;
@@ -143,8 +143,8 @@ inline Grid gridFor(uint16_t contentWidth, uint16_t contentHeight) {
   grid.cellHeight = (uint8_t)cellHeight;
 
   // A cell is drawn one pixel smaller than its pitch and with a frame.
-  grid.fits = cellHeight >= CHAR_HEIGHT + 1 && cellWidth >= CHAR_WIDTH + 3;
-  grid.labelChars = cellWidth >= 3 ? (uint8_t)((cellWidth - 3) / CHAR_WIDTH) : 0;
+  grid.fits = cellHeight >= GLYPH_HEIGHT + 1 && cellWidth >= GLYPH_WIDTH + 3;
+  grid.labelChars = cellWidth >= 3 ? (uint8_t)((cellWidth - 3) / GLYPH_WIDTH) : 0;
   if (grid.labelChars > 3) {
     grid.labelChars = 3;
   }

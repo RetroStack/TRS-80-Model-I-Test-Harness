@@ -16,17 +16,17 @@
 namespace ScopeBar {
 
 // The bar's text is size 1: characters 6 pixels wide and 8 high.
-const uint8_t CHAR_WIDTH = 6;
-const uint8_t CHAR_HEIGHT = 8;
+const uint8_t GLYPH_WIDTH = 6;
+const uint8_t GLYPH_HEIGHT = 8;
 
 // A cell holds its label and its value in 11 characters, "Addr Multi1",
 // and a space before the next.
 const uint8_t CELL_CHARS = 12;
-const uint16_t CELL_WIDTH = (uint16_t)CELL_CHARS * CHAR_WIDTH;
+const uint16_t CELL_WIDTH = (uint16_t)CELL_CHARS * GLYPH_WIDTH;
 
 // The marks at either end, "<" and ">", that say there are more cells that
 // way. Their room is kept whether they are drawn or not.
-const uint8_t MARK_WIDTH = CHAR_WIDTH;
+const uint8_t MARK_WIDTH = GLYPH_WIDTH;
 
 // How many cells a bar this wide shows: as many whole cells as fit between
 // the marks, at least one, and not more than there are.
@@ -51,7 +51,7 @@ inline uint16_t cellWidth(uint16_t width, uint8_t shown) {
 
 // The characters a cell's text has room for, a space kept at its end.
 inline uint8_t cellChars(uint16_t cellWidthPixels) {
-  const uint16_t chars = (uint16_t)(cellWidthPixels / CHAR_WIDTH);
+  const uint16_t chars = (uint16_t)(cellWidthPixels / GLYPH_WIDTH);
   return chars > 1 ? (uint8_t)(chars - 1) : 1;
 }
 
@@ -149,7 +149,7 @@ inline Box popUp(uint16_t left, uint16_t top, uint16_t width, uint16_t bottom, u
                  uint8_t options, uint8_t longest) {
   const uint16_t edges = 2 * (FRAME + PADDING);
   Box box;
-  box.width = (uint16_t)((longest + 2) * CHAR_WIDTH + edges);
+  box.width = (uint16_t)((longest + 2) * GLYPH_WIDTH + edges);
   if (box.width > width) {
     box.width = width;
   }

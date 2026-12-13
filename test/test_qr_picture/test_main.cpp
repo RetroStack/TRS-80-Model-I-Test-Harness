@@ -61,7 +61,7 @@ void test_every_panel_shows_the_code_and_its_text() {
     TEST_ASSERT_TRUE_MESSAGE(layout.codeY + layout.codeSide <= 10 + panel.height, panel.name);
     TEST_ASSERT_EQUAL_INT16_MESSAGE(1 + layout.codeSide + QrPicture::GAP, layout.textX, panel.name);
     TEST_ASSERT_TRUE_MESSAGE(
-        layout.textX + layout.columns * QrPicture::CHAR_WIDTH <= 1 + panel.width, panel.name);
+        layout.textX + layout.columns * QrPicture::GLYPH_WIDTH <= 1 + panel.width, panel.name);
     TEST_ASSERT_TRUE_MESSAGE(layout.columns >= QrPicture::SHORT_COLUMNS, panel.name);
   }
 }

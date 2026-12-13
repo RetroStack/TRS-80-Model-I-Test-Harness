@@ -43,6 +43,13 @@ new, which makes it a minor version.
   hold 3,256 B at most in `ram-mirror-report.scn` (3,244 B); its untouched RAM is 549 B on
   the PlatformIO image (583 B) and 431 B on the arduino-cli one (462 B).
 
+### Host tests and checks
+
+- The host tests compile with glibc: three headers named a constant `CHAR_WIDTH`, which
+  glibc's `<limits.h>` defines as a macro, and CI's host tests stopped there. The size-1
+  font's glyphs are `GLYPH_WIDTH` and `GLYPH_HEIGHT`; `scripts/check.sh` rule 24 refuses an
+  identifier named after a limits macro of C2x or POSIX.
+
 ### Repository set-up
 
 - TODO's "Before the first push" is "Repository set-up": what only the owner can do outside

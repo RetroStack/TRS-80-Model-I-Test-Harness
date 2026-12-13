@@ -455,6 +455,26 @@ else
   fail "$stale"
 fi
 
+# 24. No identifier is named after a limits macro of C2x or POSIX. glibc's
+#     <limits.h> and <stdint.h> define CHAR_WIDTH, INT_WIDTH, LONG_BIT and the
+#     others where g++ sets _GNU_SOURCE, and a constant of that name then reads
+#     "const uint8_t 8 = 6": the host tests stop compiling on Linux and in CI,
+#     while the Mac's SDK and avr-libc define none of them (test/README.md).
+#     Code only: a // comment may name them.
+rule=24
+limits_macros='(BOOL|[SU]?CHAR|U?SHRT|U?INT|U?LONG|U?LLONG|U?INT(8|16|32|64)|U?INT_(LEAST|FAST)(8|16|32|64)|U?INTPTR|U?INTMAX|PTRDIFF|SIG_ATOMIC|SIZE|WCHAR|WINT)_WIDTH|BITINT_MAXWIDTH|LONG_BIT|WORD_BIT'
+set -f # the pathspecs are git's to match in every folder, not the shell's
+# shellcheck disable=SC2046 # one pathspec a line, none with a blank
+limits_named="$(git grep -nwE "$limits_macros" -- $(in_trees '*.h') $(in_trees '*.c') \
+  $(in_trees '*.cpp') $(in_trees '*.ino') | sed 's|//.*||' | grep -wE "$limits_macros" || true)"
+set +f
+if [ -n "$limits_named" ]; then
+  fail "names of limits macros, which glibc defines, used as identifiers:"
+  echo "$limits_named" | sed 's/^/        /'
+else
+  pass "no identifier is named after a limits macro of C2x or POSIX"
+fi
+
 summary="$passes ok, $skips skipped${skipped:+ ($skipped)}, $failures failed"
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
   echo "scripts/check.sh: $summary" >>"$GITHUB_STEP_SUMMARY"

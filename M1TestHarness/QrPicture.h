@@ -16,9 +16,9 @@
 
 namespace QrPicture {
 
-const uint8_t QUIET = 2;       // modules of white around the symbol
-const uint8_t CHAR_WIDTH = 6;  // the text beside it is size 1
-const uint8_t CHAR_HEIGHT = 8;
+const uint8_t QUIET = 2;        // modules of white around the symbol
+const uint8_t GLYPH_WIDTH = 6;  // the text beside it is size 1
+const uint8_t GLYPH_HEIGHT = 8;
 
 // The pixels a module takes, the largest that fits a symbol of this many
 // modules a side and its quiet zone into the box; 0 if not even one does.
@@ -53,7 +53,7 @@ const uint8_t GAP = 4;  // pixels between the code and the text
 inline HelpLayout helpLayout(int16_t left, int16_t top, uint16_t width, uint16_t height,
                              uint8_t modules) {
   HelpLayout layout;
-  const uint16_t textRoom = (uint16_t)(SHORT_COLUMNS * CHAR_WIDTH + GAP);
+  const uint16_t textRoom = (uint16_t)(SHORT_COLUMNS * GLYPH_WIDTH + GAP);
   const uint16_t codeWidth = width > textRoom ? (uint16_t)(width - textRoom) : 0;
   layout.module = moduleFor(codeWidth, height, modules);
   layout.codeSide = (uint16_t)((modules + 2 * QUIET) * layout.module);
@@ -61,9 +61,9 @@ inline HelpLayout helpLayout(int16_t left, int16_t top, uint16_t width, uint16_t
   layout.codeY = (int16_t)(top + (height - layout.codeSide) / 2);
   layout.textX = (int16_t)(left + layout.codeSide + GAP);
   const uint16_t textWidth = (uint16_t)(width - layout.codeSide - GAP);
-  const uint16_t columns = textWidth / CHAR_WIDTH;
+  const uint16_t columns = textWidth / GLYPH_WIDTH;
   layout.columns = columns > 255 ? 255 : (uint8_t)columns;
-  layout.longText = layout.columns >= LONG_COLUMNS && height >= LONG_LINES * CHAR_HEIGHT;
+  layout.longText = layout.columns >= LONG_COLUMNS && height >= LONG_LINES * GLYPH_HEIGHT;
   return layout;
 }
 

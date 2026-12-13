@@ -144,13 +144,13 @@ void AboutConsole::_showHelp() {
       layout.longText ? (uint8_t)countOf(ABOUT_HELP_LONG) : (uint8_t)countOf(ABOUT_HELP_SHORT);
   const bool back = isSmallDisplay();
   const uint8_t shown = (uint8_t)(count + (back ? 1 : 0));
-  const uint16_t block = (uint16_t)shown * QrPicture::CHAR_HEIGHT;
+  const uint16_t block = (uint16_t)shown * QrPicture::GLYPH_HEIGHT;
   int16_t y = (int16_t)(top + (height > block ? (height - block) / 2 : 0));
   gfx.setTextSize(1);
   gfx.setTextWrap(false);
   for (uint8_t i = 0; i < count; i++) {
     aboutHelpLine(gfx, (const char*)pgm_read_ptr(&lines[i]), layout.textX, y);
-    y = (int16_t)(y + QrPicture::CHAR_HEIGHT);
+    y = (int16_t)(y + QrPicture::GLYPH_HEIGHT);
   }
   if (back) {
     aboutHelpLine(gfx, ABOUT_HELP_BACK, layout.textX, y);

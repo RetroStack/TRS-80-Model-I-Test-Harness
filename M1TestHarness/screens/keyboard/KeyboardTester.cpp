@@ -498,7 +498,7 @@ bool KeyboardTester::_drawMatrix(bool fullDraw) {
       label[grid.labelChars] = '\0';
       _drawKeyCell(cellsX + col * grid.cellWidth, cellsY + row * grid.cellHeight,
                    grid.cellWidth - 1, grid.cellHeight - 1, label, _keys.look(row, col),
-                   grid.cellHeight > KeyGeometry::CHAR_HEIGHT + 2 ? Ink::WHITE : KEY_NO_BORDER);
+                   grid.cellHeight > KeyGeometry::GLYPH_HEIGHT + 2 ? Ink::WHITE : KEY_NO_BORDER);
       drawn = true;
     }
   }

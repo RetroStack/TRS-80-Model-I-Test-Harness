@@ -16,6 +16,13 @@ took ten. CI builds them with GCC; a Mac builds them with clang, which accepts a
 GCC does not - a missing `#include <stdio.h>`, for one. If a GCC is installed, put it first
 on the path as `gcc` and `g++` for a run before pushing.
 
+CI also builds them against glibc, whose `<limits.h>` and `<stdint.h>` define the widths of
+C2x and POSIX as macros - `CHAR_WIDTH`, `INT_WIDTH`, `LONG_BIT` and others - where the Mac's
+SDK and avr-libc do not. A constant of such a name compiles here and stops the build on
+Linux with "expected unqualified-id before numeric constant": `KeyGeometry::CHAR_WIDTH` did,
+until 1.8.0 named the size-1 font's glyphs `GLYPH_WIDTH` and `GLYPH_HEIGHT`.
+`scripts/check.sh` rule 24 refuses those names.
+
 `pio test -e native_asan` builds and runs the same tests with AddressSanitizer and
 UndefinedBehaviorSanitizer: a read past the end of a table or an overflow stops the test with
 a report instead of passing by luck. CI runs both.

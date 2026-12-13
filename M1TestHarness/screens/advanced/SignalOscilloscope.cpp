@@ -253,7 +253,7 @@ void SignalOscilloscope::_drawBar() {
   const uint8_t chars = ScopeBar::cellChars(cell);
   const uint16_t background = M1Shield.convertColor(Ink::BACKGROUND);
   const uint16_t ink = Ink::device(Ink::TEXT);
-  const int16_t textY = (int16_t)(top + (height - ScopeBar::CHAR_HEIGHT) / 2);
+  const int16_t textY = (int16_t)(top + (height - ScopeBar::GLYPH_HEIGHT) / 2);
 
   gfx.startWrite();
   gfx.fillRect(0, top, M1Shield.getScreenWidth(), height, background);
@@ -425,7 +425,7 @@ void SignalOscilloscope::_drawPopUp() {
                   : AdvancedSignalController::optionName(setting, option));
   }
   gfx.setTextColor(ink);
-  const uint16_t markX = (uint16_t)(box.x + box.width - ScopeBar::FRAME - ScopeBar::CHAR_WIDTH);
+  const uint16_t markX = (uint16_t)(box.x + box.width - ScopeBar::FRAME - ScopeBar::GLYPH_WIDTH);
   if (_popUpFirst > 0) {
     gfx.setCursor(markX, ScopeBar::rowY(box, 0) + 1);
     gfx.print('^');
