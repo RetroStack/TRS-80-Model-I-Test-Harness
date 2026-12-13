@@ -1,0 +1,30 @@
+name    EI Writes on an interface whose clock does not run: the read checks fail, and nothing is written
+
+# EI Writes writes to 37E0-37FF only when the read checks pass - the
+# interface's clock as EI Check wants it - and the ROM canary agrees: the
+# gate that keeps the writes the operator agreed to off an interface that
+# does not answer as it should. Here the last divider of the clock is out of
+# its socket, as in ei-clock-does-not-run: the run ends inconclusive and
+# writes nothing. There is no "allow ei-writes": a single write at
+# 37E0-37FF breaks latch-write.
+
+target  ei
+fault   remove ei:Z24
+
+expect  "Target: RESULT proposed=EI alone" 30000
+press   SELECT
+wait    "opening screen 'Main Menu'" 60000
+select  "Exp Interface"
+wait    "opening screen 'Exp Interface'" 5000
+select  "EI Writes"
+wait    "opening screen 'EI Writes'" 5000
+press   RIGHT
+expect  "EI Writes: asked, press RIGHT again to start" 5000
+press   RIGHT
+expect  "EI Writes: START plug=0" 10000
+expect  "[WARN] EI Writes: RESULT INCONCLUSIVE, the read checks fail: nothing written" 30000
+refuse  "EI Writes: controller"
+
+rules   clean
+fights  none
+refresh below 1750

@@ -1,0 +1,19 @@
+name    A healthy Rev G with the sums of Level I 1.0: detection knows the 4K set
+
+# Level I BASIC is one 4K ROM, in socket A; what the other areas hold does
+# not count for it. The pinned library (2.2.0 on) knows its sum, F6CE. As in
+# rom-detection-sums, the made-up contents are set to sum so.
+
+target  model-i revg
+rom     sums F6CE 1234 5678
+wait    "opening screen 'Main Menu'" 60000
+select  "ROM"
+wait    "opening screen 'ROM'" 5000
+select  "ROM Detection"
+expect  "ROM: START" 10000
+expect  "[INFO] ROM: RESULT PASS type=LI v1.0 A=F6CE B=1234 C=5678" 60000
+
+refuse  "[ERR"
+rules   clean
+fights  none
+refresh below 1750

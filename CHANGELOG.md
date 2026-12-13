@@ -155,6 +155,13 @@ new, which makes it a minor version.
   while the Mega drove the line was counted from the next write, or not at all if the Mega
   let the line go first: 280 ms of `INT*` driven high against the clock passed `fights none`.
   It now looks again whenever the board moves a line by itself, at the lines the Mega drives.
+- Scenarios for paths none walked. EI Writes on an interface whose clock does not run ends
+  inconclusive and writes nothing (`long/ei-writes-clock-stopped`, which allows no write at
+  `37E0`-`37FF` at all); ROM Dump sends the four ROM areas with the sums ROM Detection
+  shows, and MENU held stops it (`rom-dump`); ROM Detection knows a Level I 1.0 set
+  (`rom-detection-level1`); Lowercase Mod is set and set back
+  (`video-mirror-and-characters`); a DRAM soak on a chip whose output is stuck fails every
+  lap, and the soak with them (`long/dram-soak-fault`).
 
 ### Repository set-up
 

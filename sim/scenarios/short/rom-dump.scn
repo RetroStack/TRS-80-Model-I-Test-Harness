@@ -1,0 +1,42 @@
+name    A healthy Rev G: ROM Dump sends each area with the sum ROM Detection shows, and MENU held stops it
+
+# ROM Detection reads the sums of the made-up contents (rom-detection).
+# ROM Dump sends the four ROM areas to the serial port as text, each between
+# a BEGIN and an END line, the END with the sum of its bytes. MENU held
+# stops it in its first area, and nothing more is sent. Opened again, it
+# runs to its end: A, B and C sum as ROM Detection said. Area D, where
+# nothing answers on this board, is sent too; nothing says what its sum
+# should be.
+
+target  model-i revg
+wait    "opening screen 'Main Menu'" 60000
+select  "ROM"
+wait    "opening screen 'ROM'" 5000
+select  "ROM Detection"
+expect  "[WARN] ROM: RESULT INCONCLUSIVE type=- A=E076 B=F152 C=F88B" 60000
+press   MENU
+wait    "opening screen 'ROM'" 5000
+
+select  "ROM Dump"
+expect  "ROM: DUMP BEGIN rom=A range=0000-0FFF" 10000
+hold    MENU 1500
+expect  "[WARN] ROM: DUMP ABORTED rom=A bytes=" 10000
+wait    "Model1: deactivateTestSignal(): bus released" 5000
+refuse  "ROM: DUMP BEGIN rom=B"
+press   MENU
+wait    "opening screen 'ROM'" 5000
+
+select  "ROM Dump"
+expect  "ROM: DUMP BEGIN rom=A range=0000-0FFF" 10000
+expect  "ROM: DUMP END rom=A bytes=4096 checksum=E076" 30000
+expect  "ROM: DUMP BEGIN rom=B range=1000-1FFF" 5000
+expect  "ROM: DUMP END rom=B bytes=4096 checksum=F152" 30000
+expect  "ROM: DUMP BEGIN rom=C range=2000-2FFF" 5000
+expect  "ROM: DUMP END rom=C bytes=4096 checksum=F88B" 30000
+expect  "ROM: DUMP BEGIN rom=D range=3000-33FF" 5000
+expect  "ROM: DUMP END rom=D bytes=1024 checksum=" 30000
+
+refuse  "[ERR"
+rules   clean
+fights  none
+refresh below 1750

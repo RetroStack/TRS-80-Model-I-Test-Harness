@@ -1,9 +1,10 @@
-name    A healthy Rev G: Screen Mirror takes the bus again and again, Char Mode and Char Gen write
+name    A healthy Rev G: Screen Mirror takes the bus again and again, Char Mode and Char Gen write, Lowercase Mod set
 #
 # The mirror reads video RAM over and over, a takeover each time, which no
 # other scenario does; SELECT holds it and lets the bus alone, MENU says how
 # often the bus was taken. Char Mode switches between 64 and 32 characters
-# and reads the port back; Char Gen writes the character generator bit.
+# and reads the port back; Char Gen writes the character generator bit;
+# Lowercase Mod says whether the modification is fitted, and back.
 # The rule monitors watch every one of those takeovers.
 
 target  model-i revg
@@ -31,6 +32,11 @@ select  "Char Gen"
 expect  "Video: character generator A written" 5000
 select  "Char Gen"
 expect  "Video: character generator B written" 5000
+# Lowercase Mod is a setting of the harness alone: nothing goes to the bus.
+select  "Lowercase Mod"
+expect  "Config: lower-case mod No -> Yes" 5000
+select  "Lowercase Mod"
+expect  "Config: lower-case mod Yes -> No" 5000
 
 refuse  "[ERR"
 rules   clean
