@@ -26,8 +26,8 @@
 //                      the Model I (section 21)
 //   sys-res-driven     SYS_RES* an output: it is a gate output of the main
 //                      board (section 25)
-//   shared-line-high   INT* or WAIT* an output driven high for longer than
-//                      100 us at a stretch (section 22)
+//   shared-line-high   INT*, WAIT* or TEST* an output driven high for longer
+//                      than 100 us at a stretch (section 22)
 //   ground-pin-driven  Mega pin 5 or 6 an output: both are tied to the Model
 //                      I's ground (section 6)
 //   refresh-timer      while the bus is held, Timer 2 not as setup() left it:
@@ -178,13 +178,12 @@ inline void judgeRules(const PortState& ports, bool modelI, bool testLineLow,
   broken[(uint8_t)Rule::REFRESH_TIMER] = false;
 }
 
-// shared-line-high. Library 2.2.1 never drives INT* or WAIT* high, and the
-// firmware drives them only LOW; up to library 1.4.0 begin() drove both high
-// until the firmware let them go (releaseSharedLines() in BusScope.h), a
-// moment of 8 us on the bench. Driven high for longer than WINDOW_CYCLES at
-// a stretch is the rule broken. A stretch is judged at every
-// call, and once more when it ends, so a pin let go before any other port
-// write still counts for how long it was high.
+// shared-line-high. Library 2.2.1 never drives INT*, WAIT* or TEST* high,
+// and the firmware drives them only LOW: each is asserted with its latch LOW
+// and then the pin an output, and released to an input. Driven high for
+// longer than WINDOW_CYCLES at a stretch is the rule broken. A stretch is
+// judged at every call, and once more when it ends, so a pin let go before
+// any other port write still counts for how long it was high.
 class SharedLineWatch {
  public:
   static const uint64_t WINDOW_CYCLES = 16 * 100;  // 100 us of the Mega's 16 MHz
@@ -193,9 +192,9 @@ class SharedLineWatch {
 
   // Whether the rule is broken, `now` in the Mega's cycles.
   bool note(const PortState& ports, uint64_t now) {
-    const BusLinePin& intLine = *busLine("INT*");
-    const BusLinePin& waitLine = *busLine("WAIT*");
-    const bool high = drivenHigh_(ports, intLine) || drivenHigh_(ports, waitLine);
+    const bool high = drivenHigh_(ports, *busLine("INT*")) ||
+                      drivenHigh_(ports, *busLine("WAIT*")) ||
+                      drivenHigh_(ports, *busLine("TEST*"));
     const bool overlong = since_ != 0 && now - since_ > WINDOW_CYCLES;
     if (!high) {
       since_ = 0;

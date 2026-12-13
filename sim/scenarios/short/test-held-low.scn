@@ -6,8 +6,9 @@ name    TEST* held low: the bus check stops, and the harness does not drive it h
 # against whatever holds the line, for as long as the harness was on. Now
 # the pin stays an input once the line has been found held.
 #
-# The fight on TEST* that remains is the start's: from setup(), where the
-# library drives the line high, to the bus check, which reads it first.
+# Since library 2.2.1 nothing drives TEST* high - not the start either,
+# where 1.4.0's begin() did until the bus check read the line - so nothing
+# may fight the held line, and the pin driven high breaks shared-line-high.
 
 target  model-i revg
 fault   net ~{TEST} low
@@ -18,5 +19,5 @@ wait    "opening screen 'Main Menu'" 5000
 run     30000
 
 rules   clean
-fights  none but TEST* 30000ms
+fights  none
 # No refresh line: with TEST* held low the bus is never taken.

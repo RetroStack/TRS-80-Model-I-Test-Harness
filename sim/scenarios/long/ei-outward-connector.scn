@@ -51,5 +51,5 @@ wait    "opening screen 'Main Menu'" 5000
 refuse  "Keyboard: no key pressed"
 
 rules   clean
-fights  none but INT* 100us
+fights  none
 # No refresh line: on the outward connector the bus is never taken.

@@ -791,8 +791,8 @@ on the US boards, `Z64` pin 8 on the Japanese ones, straight to pin 14 of the co
 With the Z80 off its bus `M1*` is HIGH, and so is the line. The harness only reads it, and
 the bus check reports an `INT_ACK*` that reads LOW on every sample while the bus is held.
 
-**Held by:** the simulated bench's rule `shared-line-high`: `INT*` or `WAIT*` an output driven
-high for longer than 100 us at a stretch.
+**Held by:** the simulated bench's rule `shared-line-high`: `INT*`, `WAIT*` or `TEST*` an output
+driven high for longer than 100 us at a stretch.
 
 ## 23. The Expansion Interface is not a transparent extension of the bus
 

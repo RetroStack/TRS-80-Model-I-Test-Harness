@@ -2,8 +2,8 @@ name    A healthy Rev G with its Expansion Interface: 48K, and INT* low
 #
 # The Expansion Interface asks for an interrupt forty times a second and
 # nobody answers while the bus is held: INT* reads low, which the bus check
-# calls normal. The only fight is the start-up's: the library drives INT*
-# high for the moment between its begin() and the firmware's release.
+# calls normal. Nothing drives it against the interface: since library
+# 2.2.1 the Mega pulls INT* low or lets it go, never drives it high.
 
 target  model-i+ei revg
 expect  "Diag: INT* reads LOW - normal with an Expansion Interface" 60000
@@ -14,5 +14,5 @@ wait    "opening screen 'Main Menu'" 15000
 
 refuse  "[ERR"
 rules   clean
-fights  none but INT* 100us
+fights  none
 refresh below 2000

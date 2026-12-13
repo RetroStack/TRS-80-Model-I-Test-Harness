@@ -38,5 +38,5 @@ refuse  "Ledger: suspect ei.Z19"
 refuse  "Ledger: not explained"
 
 rules   clean
-fights  none but INT* 100us
+fights  none
 refresh below 2000

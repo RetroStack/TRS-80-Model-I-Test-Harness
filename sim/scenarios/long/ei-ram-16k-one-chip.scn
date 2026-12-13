@@ -57,5 +57,5 @@ expect  "Ledger: next EI Check" 5000
 wait    "Ledger: END" 10000
 
 rules   clean
-fights  none but INT* 100us
+fights  none
 refresh below 2000

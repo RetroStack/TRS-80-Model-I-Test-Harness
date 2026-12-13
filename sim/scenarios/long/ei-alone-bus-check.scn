@@ -35,5 +35,5 @@ wait    "opening screen 'Main Menu'" 20000
 refuse  "opening screen 'HW Detection'"
 
 rules   clean
-fights  none but INT* 100us
+fights  none
 refresh below 2000

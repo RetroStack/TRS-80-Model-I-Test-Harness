@@ -260,9 +260,9 @@ void test_mega_pin_5_or_6_as_an_output_breaks_ground_pin_driven(void) {
   TEST_ASSERT_EQUAL_UINT8(3, SimBench::GROUND_PINS[1].bit);
 }
 
-// The library's begin() drives INT* and WAIT* high, and the firmware lets
-// them go 8 us later. That moment keeps the rule; a line left high breaks
-// it, also when it is let go before anything else is written.
+// INT* or WAIT* driven high for a moment - 8 us, as library 1.4.0's begin()
+// drove both until the firmware let them go - keeps the rule; a line left
+// high breaks it, also when it is let go before anything else is written.
 void test_shared_lines_high_beyond_the_window_break_shared_line_high(void) {
   const uint64_t window = SimBench::SharedLineWatch::WINDOW_CYCLES;
   PortState idle = holding();
@@ -296,6 +296,34 @@ void test_shared_lines_high_beyond_the_window_break_shared_line_high(void) {
   SimBench::SharedLineWatch asserted;
   asserted.note(low, 1000);
   TEST_ASSERT_FALSE(asserted.note(low, 1000 + 100 * window));
+}
+
+// TEST* is the third: driven HIGH it fights whatever holds the line low -
+// another device on the bus, a short to ground. Asserted - the latch LOW,
+// then the pin an output - or released to an input with its pull-up on, as
+// the library does both, it keeps the rule.
+void test_test_driven_high_beyond_the_window_breaks_shared_line_high(void) {
+  const uint64_t window = SimBench::SharedLineWatch::WINDOW_CYCLES;
+  PortState high = holding();
+  drive(high, "TEST*", true);
+  SimBench::SharedLineWatch left;
+  TEST_ASSERT_FALSE(left.note(high, 1000));
+  TEST_ASSERT_TRUE(left.note(high, 1000 + window + 1));
+
+  SimBench::SharedLineWatch moment;
+  TEST_ASSERT_FALSE(moment.note(high, 1000));
+  TEST_ASSERT_FALSE(moment.note(holding(), 1000 + 128));  // 8 us
+  TEST_ASSERT_FALSE(moment.note(holding(), 1000 + 10 * window));
+
+  PortState released;
+  const SimBench::BusLinePin& test = *SimBench::busLine("TEST*");
+  released.latch[test.port - 'A'] |= (uint8_t)(1 << test.bit);  // the pull-up
+  SimBench::SharedLineWatch idle;
+  idle.note(released, 1000);
+  TEST_ASSERT_FALSE(idle.note(released, 1000 + 100 * window));
+  SimBench::SharedLineWatch held;
+  held.note(holding(), 1000);
+  TEST_ASSERT_FALSE(held.note(holding(), 1000 + 100 * window));
 }
 
 void test_timer_2_changed_while_the_bus_is_held_breaks_refresh_timer(void) {
@@ -498,6 +526,7 @@ int main(void) {
   RUN_TEST(test_sys_res_as_an_output_breaks_sys_res_driven);
   RUN_TEST(test_mega_pin_5_or_6_as_an_output_breaks_ground_pin_driven);
   RUN_TEST(test_shared_lines_high_beyond_the_window_break_shared_line_high);
+  RUN_TEST(test_test_driven_high_beyond_the_window_breaks_shared_line_high);
   RUN_TEST(test_timer_2_changed_while_the_bus_is_held_breaks_refresh_timer);
   RUN_TEST(test_every_rule_has_a_name_and_a_section);
   RUN_TEST(test_the_pin_table_has_each_port_bit_and_connector_pin_once);

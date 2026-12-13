@@ -36,5 +36,5 @@ expect  "[ERR ] DRAM: RESULT FAIL" 5000
 refuse  "Main board bit"
 
 rules   clean
-fights  none but INT* 100us
+fights  none
 refresh below 2000

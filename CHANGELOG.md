@@ -108,6 +108,12 @@ new, which makes it a minor version.
   steps, a trace in which nothing moved. A scenario that fails before the firmware has run says the heap and the
   stack were not measured, where it gave a figure of over 4 billion bytes, and a
   `ram used below` asked then fails for that reason.
+- The bench's rule `shared-line-high` judges `TEST*` as it judges `INT*` and `WAIT*`: the
+  pin an output driven high for more than 100 us breaks it (constraints, section 22). The
+  fights library 1.4.0 left room for are gone: `test-held-low` allowed the harness 30 s of
+  driving `TEST*` against the held line, which nearly cancelled its own check, and 22
+  scenarios 100 us of `INT*`; library 2.2.1 drives neither high, and every one of them
+  now asks for no fight at all.
 
 ### Repository set-up
 

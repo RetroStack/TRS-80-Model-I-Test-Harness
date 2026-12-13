@@ -33,5 +33,5 @@ wait    "Ledger: END" 10000
 refuse  "Ledger: not explained"
 
 rules   clean
-fights  none but INT* 100us
+fights  none
 refresh below 2000

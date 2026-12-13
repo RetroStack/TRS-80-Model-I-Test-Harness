@@ -43,5 +43,5 @@ expect  "EI RAM: DUMP BEGIN range=8000-FFFF" 10000
 expect  "EI RAM: DUMP END bytes=32768" 300000
 
 rules   clean
-fights  none but INT* 100us
+fights  none
 refresh below 2000

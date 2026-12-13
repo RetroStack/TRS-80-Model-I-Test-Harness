@@ -26,5 +26,5 @@ wait    "Ledger: END" 5000
 refuse  "Ledger: next Bus Check"
 
 rules   clean
-fights  none but INT* 100us
+fights  none
 refresh below 2000

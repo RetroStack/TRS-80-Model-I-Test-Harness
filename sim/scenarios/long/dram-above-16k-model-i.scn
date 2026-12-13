@@ -29,5 +29,5 @@ expect  "DRAM: Above 16K bit 3 (-)" 120000
 refuse  "Exp. Interface bit"
 
 rules   clean
-fights  none but INT* 100us
+fights  none
 refresh below 2000
