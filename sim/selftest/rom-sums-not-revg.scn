@@ -1,0 +1,4 @@
+# must fail: rom sums: on a Rev G only
+name    ROM sums on a board that is not a Rev G
+target  model-i revd
+rom     sums B078 DA45 4006

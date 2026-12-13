@@ -761,6 +761,9 @@ class Run {
     if (verb == "ram" && parts.size() == 4 && parts[1] == "used" && parts[2] == "below" &&
         numberOf(parts[3], 1, 8192, number)) {
       const uint32_t most = bench_->heapAndStackMost();
+      if (most == SimBench::RAM_NOT_MEASURED) {
+        return fail_("nothing measured: the firmware has not run");
+      }
       if (most == SimBench::RAM_UNKNOWN) {
         return fail_("no ELF beside the image: where the heap ends is not known");
       }

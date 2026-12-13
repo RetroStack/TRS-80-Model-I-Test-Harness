@@ -1,0 +1,4 @@
+# must fail: no such part: Z999
+name    A part the board does not have
+target  model-i revg
+fault   remove Z999

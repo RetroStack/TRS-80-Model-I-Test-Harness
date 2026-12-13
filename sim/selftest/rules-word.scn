@@ -1,0 +1,4 @@
+# must fail: rules: clean [but <rule>...]
+name    Rules that are not asked to be clean
+target  nothing
+rules   kept

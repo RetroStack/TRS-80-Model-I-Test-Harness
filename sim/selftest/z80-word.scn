@@ -1,0 +1,4 @@
+# must fail: z80: running, on a target with a Model I or an interface
+name    A Z80 step with the wrong word
+target  model-i revg
+z80     stopped

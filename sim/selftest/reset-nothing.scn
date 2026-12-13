@@ -1,0 +1,4 @@
+# must fail: nothing on the cable has a RESET
+name    A RESET with nothing on the cable
+target  nothing
+reset   10

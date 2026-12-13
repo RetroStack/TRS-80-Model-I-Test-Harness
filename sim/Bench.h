@@ -66,6 +66,8 @@ const uint32_t SUPPLY_MV = 5000;
 
 // No figure: the image came without its ELF (heapAndStackMost()).
 const uint32_t RAM_UNKNOWN = 0xFFFFFFFF;
+// No figure yet: the firmware has not run (heapAndStackMost()).
+const uint32_t RAM_NOT_MEASURED = 0xFFFFFFFE;
 
 // A board number for a board that is not on the bench.
 const uint8_t NO_BOARD = 0xFF;
@@ -570,22 +572,33 @@ class Bench {
 
   // The fewest bytes there have been between the top of the heap and the
   // stack pointer at any one instruction, or RAM_UNKNOWN without the ELF.
-  // 0: they have met.
+  // 0: they have met. RAM_NOT_MEASURED before the firmware's first
+  // instruction; from then on there is a figure, since simavr starts with
+  // RAM cleared and __brkval reads 0 until the start-up code clears it.
   uint32_t closestHeapAndStack() const {
+    if (!ran_) {
+      return RAM_NOT_MEASURED;
+    }
     return heapKnown_ ? closest_ : RAM_UNKNOWN;
   }
 
   // The most the heap and the stack have held together at any one
   // instruction: what static data leaves them, less the closest they came.
-  // Static data growing does not change it. RAM_UNKNOWN without the ELF.
+  // Static data growing does not change it. RAM_UNKNOWN without the ELF,
+  // RAM_NOT_MEASURED before the firmware's first instruction.
   uint32_t heapAndStackMost() const {
-    return heapKnown_ ? (uint32_t)(avr_->ramend + 1 - heapStart_) - closest_ : RAM_UNKNOWN;
+    const uint32_t closest = closestHeapAndStack();
+    if (closest == RAM_NOT_MEASURED || closest == RAM_UNKNOWN) {
+      return closest;
+    }
+    return (uint32_t)(avr_->ramend + 1 - heapStart_) - closest;
   }
 
   // One instruction of the firmware, and what follows from it.
   void step() {
     const avr_cycle_count_t before = avr_->cycle;
     avr_run(avr_);
+    ran_ = true;
     const uint16_t sp = (uint16_t)(avr_->data[R_SPL] | (avr_->data[R_SPH] << 8));
     if (sp < lowestSp_) {
       lowestSp_ = sp;
@@ -1145,6 +1158,7 @@ class Bench {
   int joystickX_ = 0;  // where a fitted stick is, -1 to 1
   int joystickY_ = 0;
   uint16_t lowestSp_ = 0xFFFF;  // see lowestStack()
+  bool ran_ = false;            // an instruction of the firmware has run
   bool heapKnown_ = false;      // see closestHeapAndStack()
   uint16_t brkvalAt_ = 0;
   uint16_t heapStart_ = 0;

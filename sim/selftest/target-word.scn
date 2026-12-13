@@ -1,0 +1,3 @@
+# must fail: target: nothing | model-i <rev> | model-i+ei <rev> | ei | ei-outward
+name    A board revision the bench does not have
+target  model-i revb

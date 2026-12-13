@@ -1,0 +1,4 @@
+# must fail: cannot write that line to a Model I's screen
+name    A screen line on a target without a Model I
+target  ei
+screen  0 "READY"

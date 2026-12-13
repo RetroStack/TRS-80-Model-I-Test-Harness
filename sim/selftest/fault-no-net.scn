@@ -1,0 +1,4 @@
+# must fail: no such net: NOSUCH
+name    A net the board does not have
+target  model-i revg
+fault   net NOSUCH low

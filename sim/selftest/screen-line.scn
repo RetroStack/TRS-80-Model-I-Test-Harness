@@ -1,0 +1,4 @@
+# must fail: screen: <line 0-15> "<text>"
+name    A seventeenth line on a screen of sixteen
+target  model-i revg
+screen  16 "READY"

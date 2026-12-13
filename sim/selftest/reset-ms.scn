@@ -1,0 +1,4 @@
+# must fail: reset: <ms 1-60000>
+name    A RESET without the time it is held
+target  model-i revg
+reset

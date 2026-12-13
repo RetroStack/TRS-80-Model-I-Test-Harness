@@ -1,0 +1,4 @@
+# must fail: ram: nothing measured, the firmware has not run
+name    The monitors' report of a scenario that fails before the firmware runs
+target  model-i revg
+float   hgh

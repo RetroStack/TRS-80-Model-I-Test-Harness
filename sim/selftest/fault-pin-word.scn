@@ -1,0 +1,4 @@
+# must fail: fault pin: <part> <pin> low | high | open | none
+name    A pin fault that is none of its four words
+target  model-i revg
+fault   pin Z19 14 stuck

@@ -1,0 +1,4 @@
+# must fail: crystal: <Hz>, 100000 to 8000000, on a target with an interface
+name    A crystal on a target without an Expansion Interface
+target  model-i revg
+crystal 4000000

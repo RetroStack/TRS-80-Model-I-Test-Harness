@@ -1,0 +1,4 @@
+# must fail: fault: remove <part> | pin <part> <pin> low|high|open|none
+name    A fault the bench does not know
+target  model-i revg
+fault   crack Z19

@@ -1,0 +1,4 @@
+# must fail: fights: none [but <line> <time like 40us or 300ms>...]
+name    Fights that are not asked to be none
+target  nothing
+fights  few

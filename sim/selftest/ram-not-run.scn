@@ -1,0 +1,4 @@
+# must fail: nothing measured: the firmware has not run
+name    The heap and the stack asked about before the firmware has run
+target  model-i revg
+ram     used below 3272

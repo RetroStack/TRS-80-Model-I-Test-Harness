@@ -1,0 +1,4 @@
+# must fail: refresh: below <microseconds 1-1000000>
+name    A refresh bound without its number
+target  nothing
+refresh below

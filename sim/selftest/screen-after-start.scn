@@ -1,0 +1,5 @@
+# must fail: the screen is written before the firmware runs
+name    A screen line written once the firmware has run
+target  model-i revg
+run     1
+screen  0 "READY"

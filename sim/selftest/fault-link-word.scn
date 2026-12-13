@@ -1,0 +1,4 @@
+# must fail: fault link: <part> <pair> open | closed
+name    A strap that is neither open nor closed
+target  model-i revg
+fault   link Z3 5 shut

@@ -1,0 +1,7 @@
+# must fail: select: menu 'Main Menu' has no row "Nowhere"
+name    A row the open menu does not have
+target  model-i revg
+wait    "opening screen 'Main Menu'" 60000
+select  "Nowhere"
+rules   clean
+fights  none

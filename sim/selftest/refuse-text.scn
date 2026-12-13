@@ -1,0 +1,4 @@
+# must fail: refuse: "<text>"
+name    A refusal of an empty text, which every log would pass
+target  nothing
+refuse  ""

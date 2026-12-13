@@ -1,0 +1,5 @@
+# must fail: no line moved while it was traced
+name    A trace in which no line moved
+target  nothing
+trace   start selftest-still
+trace   stop

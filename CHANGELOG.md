@@ -102,6 +102,12 @@ new, which makes it a minor version.
   RAM figure that fails says the limit asked. `sim/bench.cpp`'s header lists
   `ram used below` and points to `docs/simulated-bench.md`, which no longer counts Cassette
   among the menus missing from the table.
+- The bench's own test (`sim/selftest.sh`) has 29 more malformed scenarios, one for each
+  refusal of a scenario's words that had none: a target named twice or wrongly, the
+  crystal, screen, fault, reset, run, rules, fights, refresh, ram, plug, select and refuse
+  steps, a trace in which nothing moved. A scenario that fails before the firmware has run says the heap and the
+  stack were not measured, where it gave a figure of over 4 billion bytes, and a
+  `ram used below` asked then fails for that reason.
 
 ### Repository set-up
 

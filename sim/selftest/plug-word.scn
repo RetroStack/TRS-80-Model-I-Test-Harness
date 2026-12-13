@@ -1,0 +1,4 @@
+# must fail: plug: printer
+name    A plug the bench does not have
+target  ei
+plug    keyboard

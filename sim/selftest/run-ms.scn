@@ -1,0 +1,4 @@
+# must fail: run: <ms 1-3600000>
+name    A run without its time
+target  nothing
+run

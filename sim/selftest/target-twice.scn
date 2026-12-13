@@ -1,0 +1,4 @@
+# must fail: a scenario has one target
+name    A second target
+target  nothing
+target  model-i revg

@@ -1,4 +1,4 @@
-name    Self-test: allow knows only ei-writes
+name    Allow knows only ei-writes
 # must fail: allow: ei-writes
 target  model-i revg
 allow   everything

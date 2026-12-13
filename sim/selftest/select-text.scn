@@ -1,0 +1,4 @@
+# must fail: select: "<row of the menu that is open
+name    A row selected without its label
+target  nothing
+select

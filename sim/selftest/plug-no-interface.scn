@@ -1,0 +1,4 @@
+# must fail: plug printer: no Expansion Interface on this target
+name    The printer plug on a target without an Expansion Interface
+target  model-i revg
+plug    printer

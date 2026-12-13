@@ -1,0 +1,4 @@
+# must fail: crystal: <Hz>, 100000 to 8000000, on a target with an interface
+name    A crystal slower than the bench allows
+target  ei
+crystal 99999
