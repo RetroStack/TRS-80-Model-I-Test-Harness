@@ -1,0 +1,31 @@
+name    EI Writes with the plug left at no: nothing goes to the printer port
+
+# The loopback plug is on the port, but the operator leaves "Plug fitted:
+# no" and starts at once. EI Writes then writes nothing to 37E8, whose
+# every write strobes a printer (constraints, section 14): the bench allows
+# 37E8 only in a run started with plug=1, so a single write there breaks
+# latch-write. The printer is not judged; the rest passes.
+
+target  ei
+plug    printer
+allow   ei-writes
+
+expect  "Target: RESULT proposed=EI alone" 30000
+press   SELECT
+wait    "opening screen 'Main Menu'" 60000
+select  "Exp Interface"
+wait    "opening screen 'Exp Interface'" 5000
+select  "EI Writes"
+wait    "opening screen 'EI Writes'" 5000
+press   RIGHT
+expect  "EI Writes: asked, press RIGHT again to start" 5000
+press   RIGHT
+expect  "EI Writes: START plug=0" 10000
+expect  "EI Writes: printer asked=0 seen=0 bits=0" 60000
+expect  "[INFO] EI Writes: RESULT PASS motor=" 30000
+expect  "Ledger: EI Writes, 11 probes, 0 failed" 30000
+
+refuse  "[ERR"
+rules   clean
+fights  none
+refresh below 1750

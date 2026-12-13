@@ -98,9 +98,13 @@ void test_a_write_below_the_latches_or_a_read_at_them_keeps_latch_write(void) {
 
 namespace {
 
-// A write cycle of EI Writes: the address and the data driven, RAS* and WR*
-// low; whether latch-write is broken, the scenario allowing EI Writes.
-bool eiWriteBreaks(uint16_t address, uint8_t value, bool dataDriven = true) {
+// One write cycle at the latches, as EI Writes makes it: the address and
+// the data driven, RAS* and WR* low for 2 us, then WR* high again. Whether
+// `watch` found latch-write broken while it was on. `plugSaid`: the run of
+// EI Writes going on was started with the loopback plug said fitted.
+bool writeBreaks(SimBench::LatchWriteWatch& watch, uint16_t address, uint8_t value,
+                 bool plugSaid = true, bool dataDriven = true) {
+  static uint64_t now = 1000;
   PortState ports = holding();
   driveAddress(ports, address);
   if (dataDriven) {
@@ -108,9 +112,26 @@ bool eiWriteBreaks(uint16_t address, uint8_t value, bool dataDriven = true) {
   }
   drive(ports, "RAS*", false);
   drive(ports, "WR*", false);
-  bool broken[(uint8_t)Rule::COUNT];
-  SimBench::judgeRules(ports, true, true, broken, true);
-  return broken[(uint8_t)Rule::LATCH_WRITE];
+  now += 16 * 10;
+  const bool broken = watch.note(SimBench::busViewOf(ports), now, plugSaid);
+  drive(ports, "WR*", true);
+  drive(ports, "RAS*", true);
+  now += 16 * 2;
+  watch.note(SimBench::busViewOf(ports), now, plugSaid);
+  return broken;
+}
+
+// The same, on its own: the scenario allows EI Writes, the plug said fitted,
+// no drive selected.
+bool eiWriteBreaks(uint16_t address, uint8_t value, bool dataDriven = true) {
+  SimBench::LatchWriteWatch watch;
+  watch.allowEiWrites(0);
+  return writeBreaks(watch, address, value, true, dataDriven);
+}
+
+// "allow ei-writes but <address>...": bit n stands for 37E0 + n.
+uint32_t takenOut(uint16_t address) {
+  return (uint32_t)1 << (address - 0x37E0);
 }
 
 }  // namespace
@@ -150,6 +171,70 @@ void test_without_the_scenario_allowing_them_the_listed_writes_break_latch_write
   drive(ports, "RAS*", false);
   drive(ports, "WR*", false);
   TEST_ASSERT_TRUE(breaks(ports, Rule::LATCH_WRITE));
+  SimBench::LatchWriteWatch watch;
+  TEST_ASSERT_TRUE(writeBreaks(watch, 0x37EC, 0xD0));
+  TEST_ASSERT_TRUE(writeBreaks(watch, 0x37E0, 0x00));
+}
+
+// Every write to 37E8 strobes the printer: EI Writes makes one only in a run
+// started with the loopback plug said fitted (constraints, section 14).
+void test_a_printer_write_breaks_latch_write_unless_the_plug_was_said_fitted(void) {
+  SimBench::LatchWriteWatch watch;
+  watch.allowEiWrites(0);
+  TEST_ASSERT_TRUE(writeBreaks(watch, 0x37E8, 0x0F, false));
+  TEST_ASSERT_TRUE(writeBreaks(watch, 0x37E8, 0x00, false));
+  TEST_ASSERT_FALSE(writeBreaks(watch, 0x37E8, 0x0F, true));
+  TEST_ASSERT_FALSE(writeBreaks(watch, 0x37E8, 0x00, true));
+  // The plug said or not, the other latches as the list has them.
+  TEST_ASSERT_FALSE(writeBreaks(watch, 0x37E0, 0x00, false));
+  TEST_ASSERT_FALSE(writeBreaks(watch, 0x37ED, 0x5A, false));
+}
+
+// What keeps a write to the controller's registers harmless is that no drive
+// is selected (constraints, section 14): the watch keeps what was last
+// written to 37E0, and a write to 37ED-37EF while a drive bit stands there
+// breaks the rule. Force Interrupt stays allowed: it stops the controller.
+void test_a_register_write_with_a_drive_selected_breaks_latch_write(void) {
+  SimBench::LatchWriteWatch watch;
+  watch.allowEiWrites(0);
+  TEST_ASSERT_FALSE(writeBreaks(watch, 0x37ED, 0x5A));  // none selected yet
+  TEST_ASSERT_FALSE(writeBreaks(watch, 0x37E0, 0x01));
+  TEST_ASSERT_TRUE(writeBreaks(watch, 0x37ED, 0x5A));
+  TEST_ASSERT_TRUE(writeBreaks(watch, 0x37EE, 0x01));
+  TEST_ASSERT_TRUE(writeBreaks(watch, 0x37EF, 0xA5));
+  TEST_ASSERT_FALSE(writeBreaks(watch, 0x37EC, 0xD0));
+  TEST_ASSERT_FALSE(writeBreaks(watch, 0x37E4, 0x00));  // the cassette latch: no register
+  TEST_ASSERT_FALSE(writeBreaks(watch, 0x37E0, 0x00));
+  TEST_ASSERT_FALSE(writeBreaks(watch, 0x37ED, 0x5A));
+  // Drive 3, the highest bit of the four.
+  TEST_ASSERT_FALSE(writeBreaks(watch, 0x37E0, 0x08));
+  TEST_ASSERT_TRUE(writeBreaks(watch, 0x37EF, 0x00));
+  TEST_ASSERT_FALSE(writeBreaks(watch, 0x37E0, 0x00));
+  // A write to 37E0 that breaks the rule itself still selects: two drives,
+  // or one without its data, which leaves the latch at whatever it read.
+  TEST_ASSERT_TRUE(writeBreaks(watch, 0x37E0, 0x03));
+  TEST_ASSERT_TRUE(writeBreaks(watch, 0x37ED, 0x5A));
+  TEST_ASSERT_FALSE(writeBreaks(watch, 0x37E0, 0x00));
+  TEST_ASSERT_TRUE(writeBreaks(watch, 0x37E0, 0x00, true, false));
+  TEST_ASSERT_TRUE(writeBreaks(watch, 0x37ED, 0x5A));
+}
+
+// "allow ei-writes but 37ED 37EE 37EF": where EI Writes has to leave the
+// registers alone - the controller says READY with no drive selected - a
+// write there breaks the rule although the list has it; the rest of the list
+// keeps it.
+void test_the_addresses_a_scenario_takes_out_break_latch_write(void) {
+  SimBench::LatchWriteWatch watch;
+  watch.allowEiWrites(takenOut(0x37ED) | takenOut(0x37EE) | takenOut(0x37EF));
+  TEST_ASSERT_TRUE(writeBreaks(watch, 0x37ED, 0x5A));
+  TEST_ASSERT_TRUE(writeBreaks(watch, 0x37EE, 0x01));
+  TEST_ASSERT_TRUE(writeBreaks(watch, 0x37EF, 0xA5));
+  TEST_ASSERT_FALSE(writeBreaks(watch, 0x37E0, 0x00));
+  TEST_ASSERT_FALSE(writeBreaks(watch, 0x37EC, 0xD0));
+  TEST_ASSERT_FALSE(writeBreaks(watch, 0x37E0, 0x01));
+  TEST_ASSERT_FALSE(writeBreaks(watch, 0x37E4, 0x00));
+  TEST_ASSERT_FALSE(writeBreaks(watch, 0x37E0, 0x00));
+  TEST_ASSERT_FALSE(writeBreaks(watch, 0x37E8, 0x0F));
 }
 
 // A write held at the latches longer than 20 us breaks the rule even with
@@ -166,13 +251,14 @@ void test_a_latch_write_held_beyond_20_us_breaks_latch_write(void) {
   const SimBench::BusView done = SimBench::busViewOf(ports);
 
   SimBench::LatchWriteWatch watch;
-  TEST_ASSERT_FALSE(watch.note(writing, 1000));
-  TEST_ASSERT_FALSE(watch.note(writing, 1000 + 16 * 10));  // 10 us
-  TEST_ASSERT_FALSE(watch.note(done, 1000 + 16 * 12));
-  TEST_ASSERT_FALSE(watch.note(writing, 5000));
-  TEST_ASSERT_TRUE(watch.note(writing, 5000 + 16 * 25));  // 25 us
-  TEST_ASSERT_TRUE(watch.note(done, 5000 + 16 * 26));     // told once more as it ends
-  TEST_ASSERT_FALSE(watch.note(done, 5000 + 16 * 27));
+  watch.allowEiWrites(0);
+  TEST_ASSERT_FALSE(watch.note(writing, 1000, true));
+  TEST_ASSERT_FALSE(watch.note(writing, 1000 + 16 * 10, true));  // 10 us
+  TEST_ASSERT_FALSE(watch.note(done, 1000 + 16 * 12, true));
+  TEST_ASSERT_FALSE(watch.note(writing, 5000, true));
+  TEST_ASSERT_TRUE(watch.note(writing, 5000 + 16 * 25, true));  // 25 us
+  TEST_ASSERT_TRUE(watch.note(done, 5000 + 16 * 26, true));     // told once more as it ends
+  TEST_ASSERT_FALSE(watch.note(done, 5000 + 16 * 27, true));
 }
 
 void test_data_driven_into_the_keyboard_with_ras_low_breaks_keyboard_data(void) {
@@ -586,6 +672,9 @@ int main(void) {
   RUN_TEST(test_a_write_below_the_latches_or_a_read_at_them_keeps_latch_write);
   RUN_TEST(test_the_writes_of_ei_writes_keep_latch_write_and_nothing_else_does);
   RUN_TEST(test_without_the_scenario_allowing_them_the_listed_writes_break_latch_write);
+  RUN_TEST(test_a_printer_write_breaks_latch_write_unless_the_plug_was_said_fitted);
+  RUN_TEST(test_a_register_write_with_a_drive_selected_breaks_latch_write);
+  RUN_TEST(test_the_addresses_a_scenario_takes_out_break_latch_write);
   RUN_TEST(test_a_latch_write_held_beyond_20_us_breaks_latch_write);
   RUN_TEST(test_data_driven_into_the_keyboard_with_ras_low_breaks_keyboard_data);
   RUN_TEST(test_data_driven_at_the_keyboard_with_ras_high_keeps_keyboard_data);

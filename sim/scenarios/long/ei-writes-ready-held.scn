@@ -2,11 +2,12 @@ name    EI Writes with READY held high (ei:Z46 pin 6): the registers are left al
 
 # The controller says READY with no drive selected. Nothing guards a
 # command then, so EI Writes writes none of the controller's registers:
-# it refuses, and says so.
+# it refuses, and says so. The scenario takes the registers out of what it
+# allows: a single write there breaks latch-write.
 
 target  ei
 plug    printer
-allow   ei-writes
+allow   ei-writes but 37ED 37EE 37EF
 fault   pin Z46 6 high
 
 expect  "Target: RESULT proposed=EI alone" 30000

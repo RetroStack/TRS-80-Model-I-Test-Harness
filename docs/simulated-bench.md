@@ -104,7 +104,7 @@ fights  none
 | `fault net <name> low` / `high` | a line shorted to a rail |
 | `fault bridge <name> <name>` | two lines shorted to each other |
 | `fault link <part> <pair> open` / `closed` | a pair of a strapping block, named by its lower pin, or a switch (pair 0): `fault link Z3 5 open` |
-| `allow ei-writes` | from here on `latch-write` keeps the writes of EI Writes, exactly those `M1TestHarness/EiWriteList.h` lists, with the data driven and each over within 20 us; any other write at `37E0-37FF` still breaks it. For the EI Writes scenarios only |
+| `allow ei-writes [but <address>...]` | from here on `latch-write` keeps the writes of EI Writes, exactly those `M1TestHarness/EiWriteList.h` lists, with the data driven and each over within 20 us, and with what keeps each harmless: `37E8` only in a run that the firmware started with the plug said fitted (`EI Writes: START plug=1`), `37ED-37EF` only while the last write to `37E0` left no drive selected. Any other write at `37E0-37FF` still breaks it, and so does one at an address after `but`, four hex digits from `37E0` to `37FF`: `allow ei-writes but 37ED 37EE 37EF` where the registers have to be left alone. For the EI Writes scenarios only |
 | `plug printer` | the loopback plug on the Expansion Interface's printer port, as EI Writes asks for it: `J4` 3-21, 5-23, 7-25 and 9-28, each data line to a status line. It stays through `fault ... none` |
 | `wait "<text>" <ms>`, `expect "<text>" <ms>` | run until the serial log says so, looking only after the last match. A verdict is expected with its level: `"[ERR ] DRAM: RESULT FAIL"` (`scripts/check.sh`, rule 20) |
 | `refuse "<text>"` | the log so far must not say so. The text has to be one that a format of the firmware can print, after its level if it gives one, or the refusal would pass for ever once the line is reworded (rule 20). A level alone (`"[ERR"`) refuses every line written at it; `"opening screen '<title>'"` has to name a title of the firmware. It is judged where it stands, so it stands after the line that closes what it guards - the run's verdict, `Report: END`: a line that comes later, or is still being sent, is not in the log yet |
@@ -179,7 +179,7 @@ at the end of the scenario:
 
 | Rule | Broken when | Section |
 | --- | --- | --- |
-| `latch-write` | a write cycle at `37E0-37FF`. After `allow ei-writes`: one that `EiWriteList.h` does not list, without its data driven, or held longer than 20 us | 14 |
+| `latch-write` | a write cycle at `37E0-37FF`. After `allow ei-writes`: one that `EiWriteList.h` does not list, without its data driven, held longer than 20 us, at `37E8` in a run started with `plug=0`, at `37ED-37EF` with a drive selected, or at an address the step takes out | 14 |
 | `keyboard-data` | the data bus is driven while `RAS*` is low and the address is in `3800-3BFF` | 24 |
 | `bus-without-test` | an address, data or strobe pin is driven without `TEST*` low - as the Mega drives it and as the line is, which a fault can hold high - with a Model I on the cable | 26 |
 | `both-relays` | both cassette remote pins are outputs | 12 |
@@ -195,7 +195,7 @@ A rule can only break where a scenario runs the code that could break it:
 
 | Rule | The code that could break it | Scenarios that run it |
 | --- | --- | --- |
-| `latch-write` | every write to memory: the RAM suites and single algorithms, HW Detection's DRAM scan, EI Check, the Signal Generator's write strobe, from its menu or the oscilloscope's bar | every boot (HW Detection); `dram-suite-revg`, `vram-suite-revg`, `ei-ram-*`, `dram-single-*`, `ei-check-*`, `signal-generator`, `scope-generator` |
+| `latch-write` | every write to memory: the RAM suites and single algorithms, HW Detection's DRAM scan, EI Check, the Signal Generator's write strobe, from its menu or the oscilloscope's bar; EI Writes' writes to the latches | every boot (HW Detection); `dram-suite-revg`, `vram-suite-revg`, `ei-ram-*`, `dram-single-*`, `ei-check-*`, `signal-generator`, `scope-generator`, `ei-writes-*` |
 | `keyboard-data` | the data bus driven while a read of `3800-3BFF` is on: the Keyboard tester, HW Detection, the RAM suites' address tests, the Signal Generator's address with `RAS*` low, Walk all's `RAS*` step | every boot; `keyboard`, the suites, `siggen-walk`, `siggen-walk-all` |
 | `bus-without-test` | every takeover and release of the bus | every scenario that takes it; `restart-without-reset`, `test-held-low`, `test-stays-high` at its edges |
 | `both-relays` | the motor relay, and the cassette suite | `cassette-relay-and-song`, `cassette-suite-no-cable` |

@@ -133,6 +133,14 @@ new, which makes it a minor version.
   or a line fought after the step that asked is not missed. The bench reads its table of
   menus when a scenario begins, so that a row moved before the first `select` is followed,
   and when the firmware starts again it forgets the rows and the revision it had kept.
+- EI Writes' exemption from `latch-write` keeps state. A scenario that allows EI Writes'
+  writes allows one to `37E8`, which strobes a printer, only in a run the firmware started
+  with the loopback plug said fitted, and one to the floppy controller's registers only
+  while the last write to `37E0` left no drive selected - what keeps a stray write harmless
+  (constraints, section 14); each passed before whatever had been written. `allow ei-writes
+  but <address>...` takes addresses out: `ei-writes-ready-held` takes out the registers,
+  which EI Writes has to leave alone there. A new scenario, `ei-writes-no-plug`, runs EI
+  Writes with the plug left at no.
 
 ### Repository set-up
 

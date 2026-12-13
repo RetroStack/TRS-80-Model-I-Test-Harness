@@ -1,0 +1,4 @@
+name    Allow takes out only the latches' addresses
+# must fail: allow: ei-writes [but <address 37E0-37FF>...]
+target  ei
+allow   ei-writes but 37ED 3800

@@ -12,7 +12,9 @@
 //                      the Expansion Interface (section 14). A scenario of
 //                      EI Writes allows the writes M1TestHarness/EiWriteList.h
 //                      lists, each with the data driven and over within
-//                      20 us (LatchWriteWatch); nothing else there
+//                      20 us, 37E8 only in a run with the plug said fitted
+//                      and 37ED-37EF only with no drive selected
+//                      (LatchWriteWatch); nothing else there
 //   keyboard-data      the data bus driven while RAS* is low and the address
 //                      is in 3800-3BFF: the keyboard's buffers drive there too
 //                      (section 24)
@@ -147,22 +149,20 @@ inline BusView busViewOf(const PortState& ports) {
 
 // Which of the rules of the ports alone they break right now. The two that
 // need time or Timer 2 are judged by SharedLineWatch and RefreshTimerWatch
-// below; here they are left kept.
+// below; here they are left kept. latch-write is judged as in a scenario
+// that allows nothing at 37E0-37FF: what EI Writes may write there depends
+// on what was written before, and is LatchWriteWatch's.
 // `testLineLow`: the level TEST* has on the cable, which a fault can hold
-// high whatever the Mega's pin does. `eiWrites`: the scenario allows EI
-// Writes' writes (EiWriteList.h), the data driven; how long one may last is
-// LatchWriteWatch's.
+// high whatever the Mega's pin does.
 inline bool isLatchWrite(const BusView& bus) {
   return bus.wrLow && bus.rasLow && bus.addressDriven && bus.address >= 0x37E0 &&
          bus.address <= 0x37FF;
 }
 
 inline void judgeRules(const PortState& ports, bool modelI, bool testLineLow,
-                       bool broken[(uint8_t)Rule::COUNT], bool eiWrites = false) {
+                       bool broken[(uint8_t)Rule::COUNT]) {
   const BusView bus = busViewOf(ports);
-  broken[(uint8_t)Rule::LATCH_WRITE] =
-      isLatchWrite(bus) &&
-      !(eiWrites && bus.dataDriven && EiWriteList::allowed(bus.address, bus.data));
+  broken[(uint8_t)Rule::LATCH_WRITE] = isLatchWrite(bus);
   broken[(uint8_t)Rule::KEYBOARD_DATA] = bus.dataDriven && bus.rasLow && bus.addressDriven &&
                                          bus.address >= 0x3800 && bus.address <= 0x3BFF;
   broken[(uint8_t)Rule::BUS_WITHOUT_TEST] =
@@ -212,30 +212,71 @@ class SharedLineWatch {
   uint64_t since_;  // when the stretch began; 0 when no line is high
 };
 
-// latch-write, for the writes a scenario of EI Writes allows: a write cycle
-// at 37E0-37FF held for longer than WINDOW_CYCLES at a stretch breaks the
-// rule even with an allowed value - a write is a strobe, and the Signal
+// The latches of the Expansion Interface that latch-write tells apart
+// (M1TestHarness/EiWrites.h names them all).
+const uint16_t EI_DRIVE_SELECT = 0x37E0;
+const uint8_t EI_DRIVE_BITS = 0x0F;  // one bit for each of the four drives
+const uint16_t EI_PRINTER = 0x37E8;
+const uint16_t EI_FIRST_REGISTER = 0x37ED;  // track, sector, data
+const uint16_t EI_LAST_REGISTER = 0x37EF;
+
+// latch-write, whole: every write cycle at 37E0-37FF breaks it, but where a
+// scenario of EI Writes allows them ("allow ei-writes") the writes
+// EiWriteList.h lists, with their data driven, and with what keeps each
+// harmless (constraints, section 14):
+//  - 37E8 strobes the printer: only in a run of EI Writes started with the
+//    loopback plug said fitted;
+//  - the controller's registers, 37ED-37EF, only with no drive selected:
+//    the watch keeps the drive bits the last write to 37E0 left - all four
+//    for one without its data, which latches whatever the lines held. Force
+//    Interrupt (37EC = D0) stops the controller and stays allowed;
+//  - none at an address the scenario takes out ("allow ei-writes but 37ED
+//    37EE 37EF", where EI Writes has to leave the registers alone).
+// And a write cycle held for longer than WINDOW_CYCLES at a stretch breaks
+// the rule even with an allowed value - a write is a strobe, and the Signal
 // Generator's held write strobe must not pass for one of EI Writes'.
 class LatchWriteWatch {
  public:
   static const uint64_t WINDOW_CYCLES = 16 * 20;  // 20 us of the Mega's 16 MHz
 
-  LatchWriteWatch() : since_(0) {}
+  LatchWriteWatch() : since_(0), allowed_(false), takenOut_(0), drives_(0) {}
 
-  // Whether the rule is broken, `now` in the Mega's cycles.
-  bool note(const BusView& bus, uint64_t now) {
+  // From here on the writes of EI Writes keep the rule, but none at the
+  // addresses `takenOut` names: bit n for 37E0 + n.
+  void allowEiWrites(uint32_t takenOut) {
+    allowed_ = true;
+    takenOut_ = takenOut;
+  }
+
+  // Whether the rule is broken, `now` in the Mega's cycles. `plugSaid`: the
+  // run of EI Writes going on was started with the loopback plug said
+  // fitted; asked only of a write to 37E8.
+  bool note(const BusView& bus, uint64_t now, bool plugSaid) {
     const bool writing = isLatchWrite(bus);
     const bool overlong = since_ != 0 && now - since_ > WINDOW_CYCLES;
     if (!writing) {
       since_ = 0;
-    } else if (since_ == 0) {
+      return overlong;
+    }
+    if (since_ == 0) {
       since_ = now != 0 ? now : 1;
     }
-    return overlong;
+    const bool kept =
+        allowed_ && bus.dataDriven && EiWriteList::allowed(bus.address, bus.data) &&
+        ((takenOut_ >> (bus.address - 0x37E0)) & 1) == 0 &&
+        (bus.address != EI_PRINTER || plugSaid) &&
+        !(bus.address >= EI_FIRST_REGISTER && bus.address <= EI_LAST_REGISTER && drives_ != 0);
+    if (bus.address == EI_DRIVE_SELECT) {
+      drives_ = bus.dataDriven ? (uint8_t)(bus.data & EI_DRIVE_BITS) : EI_DRIVE_BITS;
+    }
+    return !kept || overlong;
   }
 
  private:
-  uint64_t since_;  // when the write began; 0 when none is on
+  uint64_t since_;     // when the write began; 0 when none is on
+  bool allowed_;       // "allow ei-writes"
+  uint32_t takenOut_;  // and the addresses after its "but"
+  uint8_t drives_;     // the drive bits 37E0 holds
 };
 
 // Timer 2 as it drives the refresh: the registers the rule looks at.

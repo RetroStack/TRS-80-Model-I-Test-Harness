@@ -541,8 +541,10 @@ and any printer unplugged regardless.
 
 **Held by:** the simulated bench's rule `latch-write` (a write cycle at `37E0-37FF`), which
 is strict in every scenario but those that say `allow ei-writes`; there it allows exactly
-the list above, and still breaks on any other write in the range or on `WR*` held low there
-for more than 20 us.
+the list above - `37E8` only in a run started with the plug said fitted, `37ED-37EF` only
+while the last write to `37E0` left no drive selected - and still breaks on any other write
+in the range or on `WR*` held low there for more than 20 us. A scenario in which EI Writes
+has to leave the registers alone takes them out: `allow ei-writes but 37ED 37EE 37EF`.
 
 ## 15. Reading 0x37E0 has a side effect
 

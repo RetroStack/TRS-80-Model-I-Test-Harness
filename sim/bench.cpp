@@ -72,10 +72,15 @@
 //   reset    <ms>                       the Model I's RESET, held that long
 //   key      <legend> down | up         a key of the Model I's keyboard
 //   run      <ms>
-//   allow    ei-writes                  from here on latch-write keeps the
+//   allow    ei-writes [but <address>...]
+//                                       from here on latch-write keeps the
 //                                       writes of EI Writes, as
 //                                       M1TestHarness/EiWriteList.h lists
-//                                       them (sim/Rules.h)
+//                                       them, 37E8 in a run with the plug
+//                                       said fitted, the registers with no
+//                                       drive selected (sim/Rules.h); none
+//                                       at an address after "but", four hex
+//                                       digits from 37E0 to 37FF
 //   plug     printer                    the loopback plug on the interface's
 //                                       printer port (3-21, 5-23, 7-25, 9-28)
 //   rules    clean [but <rule>...]      no binding rule broken (Monitors.h)
@@ -290,7 +295,7 @@ const char* usageOf(const std::string& verb) {
       {"reset", "reset: <ms 1-60000>"},
       {"key", "key: <legend> down | up"},
       {"run", "run: <ms 1-3600000>"},
-      {"allow", "allow: ei-writes"},
+      {"allow", "allow: ei-writes [but <address 37E0-37FF>...]"},
       {"plug", "plug: printer"},
       {"rules", "rules: clean [but <rule>...]"},
       {"fights", "fights: none [but <line> <time like 40us or 300ms>...]"},
@@ -811,11 +816,19 @@ class Run {
       bench_->jumpToStart();
       return Verdict::PASS;
     }
-    if (verb == "allow" && parts.size() == 2 && parts[1] == "ei-writes") {
+    if (verb == "allow" && parts.size() >= 2 && parts[1] == "ei-writes" && butList_(parts)) {
       if (!need_()) {
         return Verdict::FAIL;
       }
-      bench_->allowEiWrites();
+      uint32_t takenOut = 0;
+      for (size_t i = 3; i < parts.size(); i++) {
+        uint16_t address = 0;
+        if (!hexWordOf(parts[i], address) || address < 0x37E0 || address > 0x37FF) {
+          return usage_(verb);
+        }
+        takenOut |= (uint32_t)1 << (address - 0x37E0);
+      }
+      bench_->allowEiWrites(takenOut);
       return Verdict::PASS;
     }
     if (verb == "plug" && parts.size() == 2 && parts[1] == "printer") {
@@ -836,7 +849,8 @@ class Run {
     return usage_(verb);
   }
 
-  // "clean" or "none", alone or followed by "but" and at least one name.
+  // "clean", "none" or "ei-writes", alone or followed by "but" and at least
+  // one name.
   static bool butList_(const std::vector<std::string>& parts) {
     return parts.size() == 2 || (parts.size() >= 4 && parts[2] == "but");
   }

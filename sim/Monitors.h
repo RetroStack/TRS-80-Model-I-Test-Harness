@@ -60,7 +60,7 @@ class MonitoredBench : public Bench {
  public:
   MonitoredBench(const char* hexPath, Target target,
                  BoardSim::Revision revision = BoardSim::Revision::G)
-      : Bench(hexPath, target, revision), lineCount_(0), eiWrites_(false) {
+      : Bench(hexPath, target, revision), lineCount_(0) {
     memset(rules_, 0, sizeof(rules_));
     for (uint8_t i = 0; i < BUS_LINE_COUNT; i++) {
       addLine_(BUS_LINES[i]);
@@ -73,9 +73,12 @@ class MonitoredBench : public Bench {
 
   // From here on, the writes of EI Writes at 37E0-37FF keep latch-write:
   // those M1TestHarness/EiWriteList.h lists, the data driven, each over
-  // within 20 us. A scenario step, "allow ei-writes".
-  void allowEiWrites() {
-    eiWrites_ = true;
+  // within 20 us, 37E8 only in a run started with the plug said fitted, the
+  // registers only with no drive selected - and none at the addresses
+  // `takenOut` names, bit n for 37E0 + n (Rules.h, LatchWriteWatch). A
+  // scenario step, "allow ei-writes [but <address>...]".
+  void allowEiWrites(uint32_t takenOut) {
+    latchWrites_.allowEiWrites(takenOut);
   }
 
   const LineRecord* line(const char* name) const {
@@ -235,10 +238,12 @@ class MonitoredBench : public Bench {
     const LineRecord& test = *line("TEST*");
     const bool testLineLow = rig.board.level(test.net) == BoardSim::L0;
     bool broken[(uint8_t)Rule::COUNT];
-    judgeRules(ports, modelI, testLineLow, broken, eiWrites_);
-    if (latchWrites_.note(bus, avr_->cycle)) {
-      broken[(uint8_t)Rule::LATCH_WRITE] = true;  // a write held too long, allowed or not
-    }
+    judgeRules(ports, modelI, testLineLow, broken);
+    // latch-write whole, with what the scenario allows and what was written
+    // before; the log is read only for a write to the printer latch.
+    const bool printer = isLatchWrite(bus) && bus.address == EI_PRINTER;
+    broken[(uint8_t)Rule::LATCH_WRITE] =
+        latchWrites_.note(bus, avr_->cycle, printer && plugSaid_());
     broken[(uint8_t)Rule::SHARED_LINE_HIGH] = sharedLines_.note(ports, avr_->cycle);
     const TimerState timer = {avr_->data[TCCR2A_ADDRESS], avr_->data[TCCR2B_ADDRESS],
                               avr_->data[OCR2A_ADDRESS]};
@@ -247,6 +252,15 @@ class MonitoredBench : public Bench {
       judge_((Rule)i, broken[i], bus.address);
     }
     return bus;
+  }
+
+  // Whether the run of EI Writes going on was started with the loopback
+  // plug said fitted: the operator's answer, as the firmware logs it when
+  // the run starts and before it takes the bus.
+  bool plugSaid_() const {
+    static const char START[] = "EI Writes: START plug=";
+    const size_t at = log().rfind(START);
+    return at != std::string::npos && log().compare(at + sizeof(START) - 1, 1, "1") == 0;
   }
 
   void addLine_(const BusLinePin& pin) {
@@ -325,8 +339,7 @@ class MonitoredBench : public Bench {
   Trace trace_;
   RefreshWatch refresh_;
   SharedLineWatch sharedLines_;
-  LatchWriteWatch latchWrites_;
-  bool eiWrites_;  // "allow ei-writes"
+  LatchWriteWatch latchWrites_;  // and what "allow ei-writes" allows
 };
 
 }  // namespace SimBench
