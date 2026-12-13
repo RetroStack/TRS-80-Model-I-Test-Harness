@@ -31,4 +31,4 @@ refuse  "DRAM: RESULT PASS"
 
 rules   clean
 fights  none
-refresh below 2000
+refresh below 1750

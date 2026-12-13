@@ -15,4 +15,4 @@ wait    "opening screen 'Main Menu'" 15000
 refuse  "[ERR"
 rules   clean
 fights  none
-refresh below 2000
+refresh below 1750

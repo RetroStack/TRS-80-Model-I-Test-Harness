@@ -114,6 +114,16 @@ new, which makes it a minor version.
   driving `TEST*` against the held line, which nearly cancelled its own check, and 22
   scenarios 100 us of `INT*`; library 2.2.1 drives neither high, and every one of them
   now asks for no fight at all.
+- The bench judges the DRAM refresh by time in every hold that arms it, however short: a
+  keyboard scan or a viewer page whose refresh interrupts kept off starve now fails
+  `refresh below`, where only holds that had swept every row were measured. A hold that
+  disarms its refresh on purpose - the song player, for the pitch of its notes - is judged
+  up to there. Every scenario asks `refresh below 1750` where it asked 2000: the longest gap
+  the bench measures is 1.665 ms, in a page of the memory viewers, and constraints section 2
+  budgets against what that leaves below the 2 ms a row keeps its contents, not against the
+  2 ms. Eight scenarios
+  that said nothing of the refresh - EI Writes' five long holds among them - have the step,
+  or the comment why not.
 
 ### Repository set-up
 

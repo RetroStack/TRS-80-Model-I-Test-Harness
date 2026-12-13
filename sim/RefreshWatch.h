@@ -12,10 +12,20 @@
 // lowers RAS* first and RD*, WR* or CAS* after it. A refresh cycle is RAS*
 // alone; a memory cycle is one in which RD*, WR* or CAS* went low.
 //
-// A hold is judged once it has seen 128 refresh cycles, a whole sweep of the
-// rows; shorter holds, and the raw holds of section 5 that run with no
-// refresh at all, say nothing about the refresh. A hold that made 128 memory
-// cycles and not 128 refresh cycles has lost its refresh, and is counted.
+// Each port write also says whether the refresh is armed: Timer 2's compare
+// interrupt enabled, as activateTestSignal() leaves it. A hold in which it
+// was armed is judged by time, however short: from the hold's start to the
+// last port write that saw it armed, every row's gap counts, a row no cycle
+// reached included. A refresh starved by interrupts kept off shows in a
+// keyboard scan as in a RAM test. Where a hold disarms its refresh - the
+// song player does, on purpose (docs/constraints.md, section 5) - its judged
+// part ends there.
+//
+// A hold that never armed it - the raw holds of section 5 - is judged by
+// time only once it has seen 128 refresh cycles, a whole sweep of the rows.
+// One that made 128 memory cycles and not 128 refresh cycles has lost its
+// refresh, and is counted; so is the part of a hold after its refresh was
+// disarmed, by the cycles made there.
 
 #include <stdint.h>
 
@@ -32,10 +42,13 @@ class RefreshWatch {
         inCycle_(false),
         access_(false),
         rasWasLow_(false),
+        armedInHold_(false),
+        armedBefore_(false),
         holdStart_(0),
+        armedAt_(0),
         holdGap_(0),
-        holdRefreshes_(0),
-        holdMemory_(0),
+        rawRefreshes_(0),
+        rawMemory_(0),
         longestGap_(0),
         longestHold_(0),
         refreshCycles_(0),
@@ -46,29 +59,46 @@ class RefreshWatch {
     }
   }
 
-  // The bus as it is now, `now` in any unit of time that only grows.
-  void note(const BusView& bus, uint64_t now) {
+  // The bus as it is now, whether the refresh is armed, and `now` in any
+  // unit of time that only grows.
+  void note(const BusView& bus, bool armed, uint64_t now) {
     if (bus.testLow && !holding_) {
       holding_ = true;
       inCycle_ = false;
+      armedInHold_ = false;
+      armedBefore_ = false;
       holdStart_ = now;
       holdGap_ = 0;
-      holdRefreshes_ = 0;
-      holdMemory_ = 0;
+      rawRefreshes_ = 0;
+      rawMemory_ = 0;
       for (uint8_t row = 0; row < ROWS; row++) {
         rowSeen_[row] = now;
       }
-    } else if (!bus.testLow && holding_) {
+    }
+    if (holding_) {
+      if (armedBefore_ && !armed) {
+        // Disarmed since the last port write: the judged part ends where
+        // the refresh was last seen armed. No row has had a cycle since.
+        noteGap_(currentGap_(armedAt_));
+      }
+      if (armed) {
+        armedInHold_ = true;
+        armedAt_ = now;
+      }
+      armedBefore_ = armed;
+    }
+    if (!bus.testLow && holding_) {
       holding_ = false;
       if (judged_()) {
-        const uint64_t gap = currentGap_(now);
+        const uint64_t gap = gapNow_(now);
         if (gap > longestGap_) {
           longestGap_ = gap;
         }
         if (now - holdStart_ > longestHold_) {
           longestHold_ = now - holdStart_;
         }
-      } else if (holdMemory_ >= ROWS) {
+      }
+      if (rawMemory_ >= ROWS && rawRefreshes_ < ROWS) {
         unrefreshedHolds_++;
       }
     }
@@ -76,7 +106,9 @@ class RefreshWatch {
       const bool access = bus.rdLow || bus.wrLow || bus.casLow;
       if (bus.rasLow && !rasWasLow_ && bus.addressDriven) {
         const uint8_t row = (uint8_t)(bus.address & (ROWS - 1));
-        noteGap_(now - rowSeen_[row]);
+        if (armed || !armedInHold_) {
+          noteGap_(now - rowSeen_[row]);
+        }
         rowSeen_[row] = now;
         inCycle_ = true;
         access_ = access;
@@ -85,11 +117,11 @@ class RefreshWatch {
       } else if (inCycle_ && !bus.rasLow) {
         inCycle_ = false;
         if (access_) {
-          holdMemory_++;
           memoryCycles_++;
+          rawMemory_ += armed ? 0 : 1;
         } else {
-          holdRefreshes_++;
           refreshCycles_++;
+          rawRefreshes_ += armed ? 0 : 1;
         }
       }
     }
@@ -97,9 +129,9 @@ class RefreshWatch {
   }
 
   // The longest any row went without a cycle in a judged hold, the hold
-  // going on now included once it has refreshed every row.
+  // going on now included.
   uint64_t longestGap(uint64_t now) const {
-    const uint64_t current = holding_ && judged_() ? currentGap_(now) : 0;
+    const uint64_t current = holding_ && judged_() ? gapNow_(now) : 0;
     return current > longestGap_ ? current : longestGap_;
   }
 
@@ -115,14 +147,22 @@ class RefreshWatch {
   uint32_t memoryCycles() const {
     return memoryCycles_;
   }
-  // Holds that made a sweep's worth of memory cycles and no sweep of refresh.
+  // Holds that made a sweep's worth of memory cycles, and no sweep of
+  // refresh, with the refresh not armed.
   uint32_t unrefreshedHolds() const {
     return unrefreshedHolds_;
   }
 
  private:
+  // Judged by time: armed at a port write, or a sweep of refresh without.
   bool judged_() const {
-    return holdRefreshes_ >= ROWS;
+    return armedInHold_ || rawRefreshes_ >= ROWS;
+  }
+
+  // The longest gap of the hold going on: up to `now`, or, once a hold
+  // that armed its refresh has disarmed it, up to where it was last armed.
+  uint64_t gapNow_(uint64_t now) const {
+    return armedInHold_ && !armedBefore_ ? holdGap_ : currentGap_(now);
   }
 
   uint64_t currentGap_(uint64_t now) const {
@@ -145,11 +185,14 @@ class RefreshWatch {
   bool inCycle_;  // RAS* fell in this hold and has not risen yet
   bool access_;   // and RD*, WR* or CAS* went low meanwhile
   bool rasWasLow_;
+  bool armedInHold_;  // the refresh was armed at a port write of this hold
+  bool armedBefore_;  // and at the last one
   uint64_t holdStart_;
+  uint64_t armedAt_;  // the last port write of this hold that saw it armed
   uint64_t rowSeen_[ROWS];
   uint64_t holdGap_;
-  uint32_t holdRefreshes_;
-  uint32_t holdMemory_;
+  uint32_t rawRefreshes_;  // cycles of this hold made with the refresh not armed
+  uint32_t rawMemory_;
   uint64_t longestGap_;
   uint64_t longestHold_;
   uint32_t refreshCycles_;

@@ -21,4 +21,4 @@ wait    "opening screen 'VRAM Single'" 5000
 
 rules   clean
 fights  none
-refresh below 2000
+refresh below 1750

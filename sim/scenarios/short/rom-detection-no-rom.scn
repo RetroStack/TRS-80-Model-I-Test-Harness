@@ -16,4 +16,4 @@ expect  "[ERR ] ROM: RESULT FAIL type=- A=F000 B=F000 C=F000 D=FC00 no ROM answe
 
 rules   clean
 fights  none
-refresh below 2000
+refresh below 1750

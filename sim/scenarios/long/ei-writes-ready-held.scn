@@ -27,3 +27,4 @@ expect  "[ERR ] EI Writes: RESULT FAIL" 30000
 
 rules   clean
 fights  none
+refresh below 1750

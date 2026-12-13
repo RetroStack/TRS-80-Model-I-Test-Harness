@@ -16,4 +16,4 @@ expect  "Config: DRAM size 8KB -> 16KB" 5000
 
 rules   clean
 fights  none
-refresh below 2000
+refresh below 1750

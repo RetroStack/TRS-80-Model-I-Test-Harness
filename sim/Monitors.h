@@ -19,6 +19,8 @@
 //   refresh          while TEST* is held, the longest time any one of the
 //                    128 DRAM rows went without a cycle - any cycle that
 //                    puts the row on the address lines with RAS* refreshes it
+//                    - judged by time wherever Timer 2's refresh interrupt
+//                    was armed
 //   trace            the strobes, MUX and TEST* as a logic analyser on the
 //                    cable would record them, to a file (Trace.h)
 
@@ -99,9 +101,10 @@ class MonitoredBench : public Bench {
   }
 
   // The longest a DRAM row went without a cycle while TEST* was held, in
-  // microseconds, the hold going on now included. Only holds in which the
-  // refresh ran are counted: the screens that take the bus with the raw
-  // calls have none, on purpose (docs/constraints.md, section 5). See
+  // microseconds, the hold going on now included. A hold counts where its
+  // refresh was armed, however short it was; the screens that take the bus
+  // with the raw calls arm none, on purpose (docs/constraints.md, section
+  // 5), and count only once they have made a sweep of refresh cycles. See
   // RefreshWatch.h.
   uint32_t longestRefreshGapUs() const {
     return (uint32_t)(refresh_.longestGap(avr_->cycle) / 16);
@@ -202,7 +205,7 @@ class MonitoredBench : public Bench {
   void portChanged_(char /*port*/) override {
     const BusView bus = judgeAll_();
     watchFights_();
-    refresh_.note(bus, avr_->cycle);
+    refresh_.note(bus, (avr_->data[TIMSK2_ADDRESS] & (1 << OCIE2A_BIT)) != 0, avr_->cycle);
     if (trace_.running()) {
       char levels[TRACE_LINES];
       traceLevels_(levels);
@@ -215,6 +218,9 @@ class MonitoredBench : public Bench {
   static const uint16_t TCCR2A_ADDRESS = 0xB0;
   static const uint16_t TCCR2B_ADDRESS = 0xB1;
   static const uint16_t OCR2A_ADDRESS = 0xB3;
+  // TIMSK2, and its bit that arms the refresh interrupt.
+  static const uint16_t TIMSK2_ADDRESS = 0x70;
+  static const uint8_t OCIE2A_BIT = 1;
 
   // Every rule, with the ports as they are now.
   BusView judgeAll_() {

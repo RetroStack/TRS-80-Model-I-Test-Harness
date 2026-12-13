@@ -435,77 +435,148 @@ SimBench::BusView released() {
   return view;
 }
 
-// A refresh cycle of `row` at `at`: RAS* alone.
-void refresh(SimBench::RefreshWatch& watch, uint8_t row, uint64_t at) {
-  watch.note(bus(true, false, false, row), at);
-  watch.note(bus(false, false, false, row), at + 1);
+// A refresh cycle of `row` at `at`: RAS* alone. `armed`: the refresh
+// interrupt is armed, as the ISR's own cycles see it.
+void refresh(SimBench::RefreshWatch& watch, uint8_t row, uint64_t at, bool armed) {
+  watch.note(bus(true, false, false, row), armed, at);
+  watch.note(bus(false, false, false, row), armed, at + 1);
 }
 
 // A read as the library makes it: RAS* first, RD* and CAS* after it.
-void read(SimBench::RefreshWatch& watch, uint8_t row, uint64_t at) {
-  watch.note(bus(true, false, false, row), at);
-  watch.note(bus(true, true, false, row), at + 1);
-  watch.note(bus(true, true, true, row), at + 2);
-  watch.note(bus(false, false, false, row), at + 3);
+void read(SimBench::RefreshWatch& watch, uint8_t row, uint64_t at, bool armed) {
+  watch.note(bus(true, false, false, row), armed, at);
+  watch.note(bus(true, true, false, row), armed, at + 1);
+  watch.note(bus(true, true, true, row), armed, at + 2);
+  watch.note(bus(false, false, false, row), armed, at + 3);
 }
 
 }  // namespace
 
 void test_a_cycle_is_a_refresh_only_when_ras_rises_with_nothing_else_low(void) {
   SimBench::RefreshWatch watch;
-  watch.note(released(), 0);
-  watch.note(bus(false), 1);
-  read(watch, 5, 10);
+  watch.note(released(), false, 0);
+  watch.note(bus(false), true, 1);
+  read(watch, 5, 10, true);
   TEST_ASSERT_EQUAL_UINT32(0, watch.refreshCycles());
   TEST_ASSERT_EQUAL_UINT32(1, watch.memoryCycles());
-  refresh(watch, 6, 20);
+  refresh(watch, 6, 20, true);
   TEST_ASSERT_EQUAL_UINT32(1, watch.refreshCycles());
   TEST_ASSERT_EQUAL_UINT32(1, watch.memoryCycles());
 }
 
 void test_a_hold_of_reads_without_refresh_is_counted(void) {
   SimBench::RefreshWatch watch;
-  watch.note(released(), 0);
-  watch.note(bus(false), 1);
+  watch.note(released(), false, 0);
+  watch.note(bus(false), false, 1);
   for (uint16_t i = 0; i < 200; i++) {
-    read(watch, (uint8_t)(i & 127), 10 + 10 * (uint64_t)i);
+    read(watch, (uint8_t)(i & 127), 10 + 10 * (uint64_t)i, false);
   }
-  watch.note(released(), 5000);
+  watch.note(released(), false, 5000);
   TEST_ASSERT_EQUAL_UINT32(1, watch.unrefreshedHolds());
   TEST_ASSERT_EQUAL_UINT64(0, watch.longestGap(5000));
 }
 
 void test_a_short_raw_hold_says_nothing(void) {
   SimBench::RefreshWatch watch;
-  watch.note(released(), 0);
-  watch.note(bus(false), 1);
+  watch.note(released(), false, 0);
+  watch.note(bus(false), false, 1);
   for (uint16_t i = 0; i < 20; i++) {
-    read(watch, (uint8_t)i, 10 + 10 * (uint64_t)i);
+    read(watch, (uint8_t)i, 10 + 10 * (uint64_t)i, false);
   }
-  watch.note(released(), 500);
+  watch.note(released(), false, 500);
   TEST_ASSERT_EQUAL_UINT32(0, watch.unrefreshedHolds());
+  TEST_ASSERT_EQUAL_UINT64(0, watch.longestGap(500));
 }
 
 void test_the_longest_gap_of_a_row_is_measured_in_a_refreshed_hold(void) {
-  SimBench::RefreshWatch watch;
-  watch.note(released(), 0);
-  watch.note(bus(false), 100);
-  // Two sweeps of the rows, 10 apart; row 7 is skipped once in the second.
-  uint64_t at = 100;
-  for (uint16_t n = 0; n < 256; n++) {
-    at += 10;
-    if (n != 128 + 7) {
-      refresh(watch, (uint8_t)(n & 127), at);
+  // Refreshed by the armed interrupt, and by cycles of RAS* alone in a raw
+  // hold, which is judged once it has made a sweep of them.
+  for (int armed = 0; armed <= 1; armed++) {
+    SimBench::RefreshWatch watch;
+    watch.note(released(), false, 0);
+    watch.note(bus(false), armed != 0, 100);
+    // Two sweeps of the rows, 10 apart; row 7 is skipped once in the second.
+    uint64_t at = 100;
+    for (uint16_t n = 0; n < 256; n++) {
+      at += 10;
+      if (n != 128 + 7) {
+        refresh(watch, (uint8_t)(n & 127), at, armed != 0);
+      }
     }
+    TEST_ASSERT_EQUAL_UINT32_MESSAGE(255, watch.refreshCycles(), armed ? "armed" : "raw");
+    // The hold is still going on: row 7 has gone from its first refresh
+    // until now, and that counts already.
+    const uint64_t row7 = 100 + 10 * 8;
+    TEST_ASSERT_EQUAL_UINT64_MESSAGE(at + 50 - row7, watch.longestGap(at + 50),
+                                     armed ? "armed" : "raw");
+    // Released with the refresh disarmed, as deactivateTestSignal() does
+    // it: an armed hold is judged up to its last port write that saw it
+    // armed, the end of the last refresh; a raw one up to its release.
+    watch.note(released(), false, at + 50);
+    const uint64_t end = armed ? at + 1 : at + 50;
+    TEST_ASSERT_EQUAL_UINT64_MESSAGE(end - row7, watch.longestGap(at + 1000),
+                                     armed ? "armed" : "raw");
+    TEST_ASSERT_EQUAL_UINT32_MESSAGE(0, watch.unrefreshedHolds(), armed ? "armed" : "raw");
   }
-  TEST_ASSERT_EQUAL_UINT32(255, watch.refreshCycles());
-  // The hold is still going on: row 7 has gone from its first refresh
-  // until now, and that counts already.
-  const uint64_t row7 = 100 + 10 * 8;
-  TEST_ASSERT_EQUAL_UINT64(at + 50 - row7, watch.longestGap(at + 50));
-  watch.note(released(), at + 50);
-  TEST_ASSERT_EQUAL_UINT64(at + 50 - row7, watch.longestGap(at + 1000));
+}
+
+void test_a_short_hold_whose_refresh_starved_is_judged(void) {
+  // 3,000 units with the refresh armed, its 40 refreshes in the last 500.
+  SimBench::RefreshWatch watch;
+  watch.note(released(), false, 0);
+  watch.note(bus(false), true, 1000);
+  for (uint8_t row = 0; row < 40; row++) {
+    refresh(watch, row, 3500 + 12 * (uint64_t)row, true);
+  }
+  watch.note(released(), false, 4000);
+  // The 88 rows no cycle reached, up to the end of the last refresh.
+  const uint64_t lastArmed = 3500 + 12 * 39 + 1;
+  TEST_ASSERT_TRUE(watch.longestGap(4000) >= 2500);
+  TEST_ASSERT_EQUAL_UINT64(lastArmed - 1000, watch.longestGap(4000));
   TEST_ASSERT_EQUAL_UINT32(0, watch.unrefreshedHolds());
+
+  // The same hold with the refresh never armed: a raw hold, too short to say
+  // anything.
+  SimBench::RefreshWatch raw;
+  raw.note(released(), false, 0);
+  raw.note(bus(false), false, 1000);
+  for (uint8_t row = 0; row < 40; row++) {
+    refresh(raw, row, 3500 + 12 * (uint64_t)row, false);
+  }
+  raw.note(released(), false, 4000);
+  TEST_ASSERT_EQUAL_UINT64(0, raw.longestGap(4000));
+}
+
+void test_a_hold_that_disarms_its_refresh_is_judged_while_it_was_armed(void) {
+  // The song player: the bus taken, which arms the refresh, three refresh
+  // cycles, then the refresh disarmed for the whole song.
+  SimBench::RefreshWatch watch;
+  watch.note(released(), false, 0);
+  watch.note(bus(false), true, 1000);
+  for (uint8_t row = 0; row < 3; row++) {
+    refresh(watch, row, 1010 + 12 * (uint64_t)row, true);
+  }
+  watch.note(bus(false), false, 1100);
+  watch.note(bus(false), false, 30000);
+  // Still held: judged up to the end of the last refresh, not up to now.
+  const uint64_t lastArmed = 1010 + 12 * 2 + 1;
+  TEST_ASSERT_EQUAL_UINT64(lastArmed - 1000, watch.longestGap(40000));
+  watch.note(released(), false, 40000);
+  TEST_ASSERT_EQUAL_UINT64(lastArmed - 1000, watch.longestGap(40000));
+  TEST_ASSERT_EQUAL_UINT32(0, watch.unrefreshedHolds());
+
+  // Memory cycles after the refresh was disarmed are not judged by time, but
+  // a sweep's worth of them has lost its refresh.
+  SimBench::RefreshWatch reads;
+  reads.note(released(), false, 0);
+  reads.note(bus(false), true, 1000);
+  refresh(reads, 0, 1010, true);
+  for (uint16_t i = 0; i < 200; i++) {
+    read(reads, (uint8_t)(i & 127), 5000 + 10 * (uint64_t)i, false);
+  }
+  reads.note(released(), false, 9000);
+  TEST_ASSERT_EQUAL_UINT64(1011 - 1000, reads.longestGap(9000));
+  TEST_ASSERT_EQUAL_UINT32(1, reads.unrefreshedHolds());
 }
 
 int main(void) {
@@ -536,5 +607,7 @@ int main(void) {
   RUN_TEST(test_a_hold_of_reads_without_refresh_is_counted);
   RUN_TEST(test_a_short_raw_hold_says_nothing);
   RUN_TEST(test_the_longest_gap_of_a_row_is_measured_in_a_refreshed_hold);
+  RUN_TEST(test_a_short_hold_whose_refresh_starved_is_judged);
+  RUN_TEST(test_a_hold_that_disarms_its_refresh_is_judged_while_it_was_armed);
   return UNITY_END();
 }

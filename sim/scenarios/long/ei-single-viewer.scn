@@ -44,4 +44,4 @@ expect  "EI RAM: DUMP END bytes=32768" 300000
 
 rules   clean
 fights  none
-refresh below 2000
+refresh below 1750

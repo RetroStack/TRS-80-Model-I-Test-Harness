@@ -31,3 +31,4 @@ refuse  "EI Writes: START"
 
 rules   clean
 fights  none
+refresh below 1750

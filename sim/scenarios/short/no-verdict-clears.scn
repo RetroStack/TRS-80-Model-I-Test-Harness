@@ -39,4 +39,4 @@ expect  "detection=none dram=none vram=none rom=none eiCheck=none eiRam=none" 10
 rules   clean
 # Each takeover drives TEST* low for a few microseconds to see it go low.
 fights  none but TEST* 100us
-refresh below 2000
+refresh below 1750

@@ -27,4 +27,4 @@ rules   clean
 # held, as its buffers do: no takeover is fought on them. Nor is INT*, which
 # the interface pulls low: since library 2.2.1 the Mega never drives it high.
 fights  none
-refresh below 2000
+refresh below 1750

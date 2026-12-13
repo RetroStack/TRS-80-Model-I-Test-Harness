@@ -93,6 +93,11 @@ What the simulated bench measured: the longest gap between two cycles of a DRAM 
 bus held, over every scenario, is about **1.65 ms** - some **350 us** left of the 2 ms
 ([simulated-bench.md](simulated-bench.md), "What it has shown so far"). It is a model's
 figure; a logic analyser on a real board is the first real measurement to come (TODO.md).
+Since 1.8.0 the bench judges every hold that arms the refresh, however short - a page of a
+memory viewer as much as the DRAM suite - and the worst it has seen is 1.665 ms, in such a
+page. Every scenario that holds the bus with the refresh asks `refresh below 1750`: that
+figure with room, so that a change which eats more than some 85 us of the slack fails on the
+bench, not on a machine.
 
 This setting is **not conservative**. The library's own sizing comment calls `OCR2A = 124`
 (a 1.0 ms sweep) the minimum needed; 200 refreshes about 60% slower than that target and
@@ -208,7 +213,8 @@ no decay risk, because the live Z80 is refreshing through its normal instruction
 
 **Held by:** `scripts/check.sh` rule 14, which allows a raw `writeTEST(LOW)` and
 `deactivateMemoryRefresh()` only in the files of the table above; on the simulated bench
-`refresh below`, which fails a hold that made memory cycles without refreshing.
+`refresh below`, which judges every hold that arms the refresh by time, however short, and fails
+one that made a sweep of memory cycles without refreshing.
 
 ## 6. There is no spare hardware UART
 

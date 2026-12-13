@@ -26,3 +26,4 @@ expect  "[WARN] Ledger: EI Writes, 15 probes, 1 failed" 10000
 
 rules   clean
 fights  none
+refresh below 1750

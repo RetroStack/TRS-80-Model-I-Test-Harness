@@ -63,4 +63,4 @@ expect  "Ledger: suspect kb.Z1 74LS05" 30000
 
 rules   clean
 fights  none
-refresh below 2000
+refresh below 1750

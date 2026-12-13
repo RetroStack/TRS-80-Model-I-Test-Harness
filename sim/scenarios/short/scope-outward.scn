@@ -31,5 +31,7 @@ wait    "opening screen 'Main Menu'" 5000
 refuse  "SigGen: TEST*"
 refuse  "SigGen: WAIT*"
 refuse  "Bus: not taken (signal generator)"
+
+# No refresh line: on the outward connector nothing takes the bus.
 rules   clean
 fights  none

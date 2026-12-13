@@ -24,4 +24,4 @@ expect  "Report: busCheck=INCONCLUSIVE detection=PASS" 10000
 
 rules   clean
 fights  none
-refresh below 2000
+refresh below 1750

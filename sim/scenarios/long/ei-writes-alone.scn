@@ -34,3 +34,4 @@ expect  "Ledger: EI Writes, 15 probes, 0 failed" 10000
 refuse  "[ERR"
 rules   clean
 fights  none
+refresh below 1750

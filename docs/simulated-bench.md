@@ -119,7 +119,7 @@ fights  none
 | `rules clean [but <rule>...]` | no binding rule was broken |
 | `fights none [but <line> <time>...]` | the Mega never drove a line against the board - but each line named, for less than its time in all, a fight still going on included: `fights none but INT* 40us`, `fights none but RAS* 300ms` |
 | `ram used below <bytes>` | the heap and the stack have held less than that together at every instruction: what static data leaves them less the closest they came. The bench follows the stack pointer at every instruction and reads the heap's top (`__brkval`, `__heap_start`) from the ELF beside the image, which it needs. Static data growing does not change the figure; `scripts/size_check.sh` budgets static data by it. `-v` prints it. Before the firmware has run, nothing is measured, and the step fails |
-| `refresh below <us>` | no DRAM row went longer without a cycle while the bus was held, the hold going on now included; and no hold made 128 memory cycles without 128 refresh cycles, which means its refresh stopped |
+| `refresh below <us>` | no DRAM row went longer without a cycle while the bus was held with the refresh armed, however short the hold, the hold going on now included; and no hold made 128 memory cycles and not 128 refresh cycles with the refresh not armed, which means its refresh stopped |
 | `trace start <name>`, `trace stop` | from here to there the six strobes, `MUX` and `TEST*` are written to `sim/build/traces/<name>.vcd`, as a logic analyser on the cable would record them: for [the comparison below](#the-bench-against-a-logic-analyser). `stop` fails when no line moved |
 | `joystick fitted` | the shield's joystick, an optional module, fitted: centred and released. Without it, nothing drives its axes: each reads the supply while the firmware has its pull-up on, and otherwise what an undriven line reads (`float`), so the firmware finds no joystick at power-on (`Boot: joystick none`) |
 | `joystick <position>` / `press` / `release` | the fitted joystick: `centre`, `up`, `down`, `left`, `right`, `up-left`, `up-right`, `down-left`, `down-right`; its button pressed or released. Refused before `joystick fitted` |
@@ -142,9 +142,11 @@ skipped.
 
 **How a scenario closes.** Every scenario has a `rules` and a `fights` step - the bench fails
 one without - so that none passes whatever the firmware did to the bus. Every scenario that
-holds the bus with the refresh running says `refresh below 2000`, the margin of
-[constraints.md](constraints.md), section 2; one that does not hold the bus that way says why in
-a comment, since `refresh` fails where no refresh cycle ran. A line exempted from `fights` takes
+holds the bus with the refresh running says `refresh below 1750`: the longest gap the bench
+measures, 1.665 ms, with room. [constraints.md](constraints.md), section 2, budgets against
+what that leaves below the 2 ms a row keeps its contents, never against the 2 ms itself. One that
+does not hold the bus that way says why in a comment (`# No refresh line: ...`), since
+`refresh` fails where no refresh cycle ran. A line exempted from `fights` takes
 the bound its scenario's `-v` run shows, with room. A text the scenario must not see is a
 `refuse` only where the text could come; a count that has to be right is an `expect` of the
 right one, not a `refuse` of one wrong one.
@@ -201,10 +203,16 @@ and two measurements: for every line, how often and for how long the Mega drove 
 board; and the longest any of the 128 DRAM rows went without a cycle while `TEST*` was held
 (`sim/RefreshWatch.h`). Every cycle with `RAS*` refreshes its row; a cycle counts as a refresh
 cycle only when `RAS*` rises with `RD*`, `WR*` and `CAS*` left high, since the library lowers
-`RAS*` first. A hold is judged once it has refreshed every row; the raw holds of
-[constraints.md](constraints.md), section 5, which run with no refresh on purpose, make no memory
-cycles and are not judged. The rules are functions of the ports, and for two of them of time
-and of Timer 2 (`sim/Rules.h`); `test/test_sim_rules` breaks and keeps each of them once.
+`RAS*` first. A hold in which the refresh was armed - Timer 2's compare interrupt on, which
+every port write reads from `TIMSK2` - is judged by time however short it is, up to the last
+port write that saw the refresh armed: a keyboard scan whose refresh interrupts kept off starve
+shows as a RAM test's would, and the song player, which takes the bus and then disarms the
+refresh on purpose for the tune, is judged up to there. The raw holds of
+[constraints.md](constraints.md), section 5, which never arm it, are judged only once they have
+made a sweep of refresh cycles; a hold, or the part of one after its refresh was disarmed, that
+made 128 memory cycles and not 128 refresh cycles has lost its refresh. The rules are functions
+of the ports, and for two of them of time and of Timer 2 (`sim/Rules.h`); `test/test_sim_rules`
+breaks and keeps each of them once.
 
 A line exempted from `fights` takes a bound: what the firmware is meant to do there - the
 bus check's pulse on a shorted line, `TEST*` driven low against a line held high, a Rev A's
@@ -320,6 +328,7 @@ Measured in simulation, each for the first time:
 | | |
 | --- | --- |
 | Longest gap between two cycles of a DRAM row, bus held, over every scenario (1.2.1, which counted every cycle with `RAS*` as a refresh) | **1.65 ms** (the limit is 2 ms; the firmware's calculated figure for `OCR2A = 200` is 1.61 ms) |
+| The same with every hold that arms the refresh judged, however short (1.8.0) | **1.665 ms**, in a page of the memory viewers (`short/memory-viewers`); the long holds 1.64 to 1.653 ms |
 | The whole DRAM suite on 16K | 102 s with the bus held throughout, no error |
 | `INT*` driven high against an Expansion Interface that is asking, between the library's `begin()` and the firmware's release | 8.0 us, twice per start, with library 1.4.0; 2.2.1 does not drive it high |
 | A Rev A main board and the harness driving `RAS*`, `CAS*` and `MUX` against each other, over `long/boot-reva`: a start, hardware detection and a second bus check | 0.28 s in all; on `RAS*` alone 59,828 times ([constraints.md](constraints.md), section 19) |

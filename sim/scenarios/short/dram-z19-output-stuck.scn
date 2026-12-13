@@ -32,4 +32,4 @@ expect  "[ERR ] DRAM: RESULT FAIL errors=16384" 10000
 
 rules   clean
 fights  none
-refresh below 2000
+refresh below 1750

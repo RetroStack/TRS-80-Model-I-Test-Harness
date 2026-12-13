@@ -46,4 +46,4 @@ expect  "Report: busCheck=none detection=none dram=none vram=none rom=none eiChe
 
 rules   clean
 fights  none
-refresh below 2000
+refresh below 1750
