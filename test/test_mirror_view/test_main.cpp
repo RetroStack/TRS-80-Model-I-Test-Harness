@@ -234,6 +234,174 @@ void test_in_32_character_mode_every_second_column_is_shown_twice_as_wide() {
                            (MirrorView::COLUMNS / 2) * MirrorView::cellWidth(true));
 }
 
+// ---------------------------------------------------------------------------
+// What a 128x64 mirror keeps of what it has drawn
+// ---------------------------------------------------------------------------
+
+namespace {
+
+// The window ScreenMirror.h keeps on the 128x64 panels: as large as the
+// panel less the padding of 3 pixels on each side allows.
+const uint16_t OLED_WINDOW =
+    (uint16_t)MirrorView::windowColumns(128 - 6) * MirrorView::windowRows(64 - 6);
+
+// The test ScreenMirror::_updateNext() made before the window: the place of
+// the cell on the display, from its column, row and the view.
+bool drawnAsBefore(uint8_t column, uint8_t row, bool wide, uint8_t columnOffset, uint8_t rowOffset,
+                   uint16_t width, uint16_t height) {
+  const int16_t terminalX = (int16_t)((column - columnOffset) * MirrorView::CELL_WIDTH_PX);
+  const int16_t terminalY = (int16_t)((row - rowOffset) * MirrorView::CELL_HEIGHT_PX);
+  return MirrorView::isShown(column, wide) && terminalX >= -(int16_t)MirrorView::cellWidth(wide) &&
+         terminalX < (int16_t)width && terminalY >= -(int16_t)MirrorView::CELL_HEIGHT_PX &&
+         terminalY < (int16_t)height;
+}
+
+}  // namespace
+
+void test_a_cell_is_drawn_where_the_mirror_drew_it_before() {
+  const uint16_t sizes[][2] = {{0, 0}, {120, 46}, {122, 58}, {472, 244}, {312, 164}, {11, 11}};
+  for (uint8_t s = 0; s < sizeof(sizes) / sizeof(sizes[0]); s++) {
+    for (uint8_t wide = 0; wide < 2; wide++) {
+      for (uint8_t columnOffset = 0; columnOffset < MirrorView::COLUMNS; columnOffset += 3) {
+        for (uint8_t rowOffset = 0; rowOffset < MirrorView::ROWS; rowOffset++) {
+          for (uint8_t row = 0; row < MirrorView::ROWS; row++) {
+            for (uint8_t column = 0; column < MirrorView::COLUMNS; column++) {
+              TEST_ASSERT_EQUAL(drawnAsBefore(column, row, wide, columnOffset, rowOffset,
+                                              sizes[s][0], sizes[s][1]),
+                                MirrorView::isDrawn(column, row, wide, columnOffset, rowOffset,
+                                                    sizes[s][0], sizes[s][1]));
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+void test_every_cell_a_128x64_view_draws_has_a_place_of_its_own_in_the_window() {
+  // The 128 x 64 panel's view (120 x 46), and the largest content area
+  // the window is sized for.
+  const uint16_t sizes[][2] = {{120, 46}, {122, 58}};
+  TEST_ASSERT_EQUAL_UINT16(138, OLED_WINDOW);  // 23 x 6, of 1,024
+  for (uint8_t s = 0; s < 2; s++) {
+    const uint16_t width = sizes[s][0];
+    const uint16_t height = sizes[s][1];
+    const uint16_t cells =
+        (uint16_t)MirrorView::windowColumns(width) * MirrorView::windowRows(height);
+    TEST_ASSERT_TRUE(cells <= OLED_WINDOW);
+    for (uint8_t wide = 0; wide < 2; wide++) {
+      for (uint8_t columnOffset = 0; columnOffset < MirrorView::COLUMNS; columnOffset++) {
+        for (uint8_t rowOffset = 0; rowOffset < MirrorView::ROWS; rowOffset++) {
+          bool taken[OLED_WINDOW] = {};
+          for (uint8_t row = 0; row < MirrorView::ROWS; row++) {
+            for (uint8_t column = 0; column < MirrorView::COLUMNS; column++) {
+              if (!MirrorView::isDrawn(column, row, wide, columnOffset, rowOffset, width, height)) {
+                continue;
+              }
+              const uint16_t slot =
+                  MirrorView::windowSlot(column, row, columnOffset, rowOffset, width);
+              char name[64];
+              snprintf(name, sizeof(name), "%ux%u, view at %u,%u, cell %u,%u", (unsigned)width,
+                       (unsigned)height, (unsigned)columnOffset, (unsigned)rowOffset,
+                       (unsigned)column, (unsigned)row);
+              TEST_ASSERT_TRUE_MESSAGE(slot < cells, name);
+              TEST_ASSERT_FALSE_MESSAGE(taken[slot], name);
+              taken[slot] = true;
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+// The sweep of ScreenMirror::_updateNext(), with what was drawn kept for
+// every character, as on the colour panels, and for the window only, as on
+// the 128x64 ones: for every cell drawn, both draw it with the same
+// character over the same one, in a redraw or not - so both write the same
+// pixels - while the characters change, the view moves, the mode and the
+// font change, as the buttons and the Model I make them.
+void test_a_mirror_that_keeps_the_window_draws_what_one_that_keeps_everything_draws() {
+  const uint16_t width = 120;  // the 128 x 64 panel's view
+  const uint16_t height = 46;
+  const int NO_REDRAW = -1;
+  uint8_t video[1024] = {};
+  uint8_t whole[1024] = {};
+  uint8_t window[OLED_WINDOW] = {};
+  uint16_t index = 0;
+  uint8_t column = 0;
+  uint8_t row = 0;
+  uint8_t columnOffset = 0;
+  uint8_t rowOffset = 0;
+  bool wide = false;
+  bool measured = false;  // the content area is measured at the first load
+  int redrawIndex = NO_REDRAW;
+  uint32_t seed = 12345;
+  uint32_t drawnCells = 0;
+  const uint8_t maxColumn = MirrorView::maxColumnOffset(MirrorView::visibleColumns(width));
+  const uint8_t maxRow = MirrorView::maxRowOffset(MirrorView::visibleRows(height));
+  for (uint32_t pass = 0; pass < 300000; pass++) {
+    seed = seed * 1103515245u + 12345u;
+    const uint32_t roll = (seed >> 8) % 1000;
+    if (roll < 40) {
+      video[(seed >> 12) % 1024] = (uint8_t)(seed >> 20);  // the Model I writes
+    } else if (roll < 42 && measured) {                    // the view moves
+      columnOffset = (uint8_t)((seed >> 12) % (maxColumn + 1));
+      rowOffset = (uint8_t)((seed >> 18) % (maxRow + 1));
+      redrawIndex = index;
+    } else if (roll == 42) {  // 32 or 64 to the line
+      wide = !wide;
+      redrawIndex = index;
+    } else if (roll == 43) {  // the font, or a notification drawn over the view
+      redrawIndex = index;
+    } else if (roll == 44 && !measured) {
+      measured = true;  // and the area is cleared and drawn again
+      redrawIndex = index;
+    }
+    const uint16_t w = measured ? width : 0;
+    const uint16_t h = measured ? height : 0;
+    // As _updateNext() did, with every character kept.
+    const bool drawn = MirrorView::isDrawn(column, row, wide, columnOffset, rowOffset, w, h);
+    bool wholeDraws = false;
+    uint8_t wholePrevious = 0;
+    if (redrawIndex != NO_REDRAW || video[index] != whole[index]) {
+      wholeDraws = drawn;
+      wholePrevious = whole[index];
+      whole[index] = video[index];
+    }
+    // As it does on a 128x64 panel.
+    bool windowDraws = false;
+    uint8_t windowPrevious = 0;
+    if (drawn) {
+      uint8_t& kept = window[MirrorView::windowSlot(column, row, columnOffset, rowOffset, w)];
+      if (redrawIndex != NO_REDRAW || video[index] != kept) {
+        windowDraws = true;
+        windowPrevious = kept;
+        kept = video[index];
+      }
+    }
+    TEST_ASSERT_EQUAL(wholeDraws, windowDraws);
+    if (wholeDraws && redrawIndex == NO_REDRAW) {
+      // Outside a redraw a pixel is written where the two characters differ.
+      TEST_ASSERT_EQUAL_UINT8(wholePrevious, windowPrevious);
+    }
+    drawnCells += wholeDraws ? 1 : 0;
+    index++;
+    if (++column >= MirrorView::COLUMNS) {
+      column = 0;
+      row++;
+    }
+    if (row >= MirrorView::ROWS) {
+      row = 0;
+      index = 0;
+    }
+    if (index == redrawIndex) {
+      redrawIndex = NO_REDRAW;
+    }
+  }
+  TEST_ASSERT_GREATER_THAN_UINT32(10000, drawnCells);  // the walk drew, not nothing
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_whole_characters_that_fit);
@@ -250,5 +418,8 @@ int main(int, char**) {
   RUN_TEST(test_the_bar_moves_with_the_view_and_ends_where_the_track_ends);
   RUN_TEST(test_the_bar_never_leaves_its_track_and_never_vanishes);
   RUN_TEST(test_in_32_character_mode_every_second_column_is_shown_twice_as_wide);
+  RUN_TEST(test_a_cell_is_drawn_where_the_mirror_drew_it_before);
+  RUN_TEST(test_every_cell_a_128x64_view_draws_has_a_place_of_its_own_in_the_window);
+  RUN_TEST(test_a_mirror_that_keeps_the_window_draws_what_one_that_keeps_everything_draws);
   return UNITY_END();
 }

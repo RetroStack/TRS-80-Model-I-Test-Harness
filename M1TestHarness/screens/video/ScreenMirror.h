@@ -12,8 +12,27 @@
 #include <ContentScreen.h>
 
 #include "../../Buttons.h"
+#include "../../MirrorView.h"
 #include "../../Timing.h"
+#include "../../config.h"
 #include "../../memory_map.h"
+
+// What the mirror keeps of what it has drawn: on the 128x64 panels, whose
+// view shows a few rows of some twenty characters, only the cells the view
+// can draw (MirrorView::windowSlot()), in a window as large as the panel
+// less the mirror's padding of 3 pixels on each side allows; elsewhere one
+// byte per character of the Model I's screen. A change of the view, of the
+// font or of the characters to the line draws every pixel of the view again
+// (_redraw()), which does not look at what was drawn: the window then holds
+// the cells of the new view.
+#if HARNESS_DISPLAY == HARNESS_DISPLAY_SSD1306 || HARNESS_DISPLAY == HARNESS_DISPLAY_SH1106
+#define MIRROR_WRITTEN_WINDOW 1
+const uint16_t MIRROR_WRITTEN_CELLS =
+    (uint16_t)MirrorView::windowColumns(128 - 6) * MirrorView::windowRows(64 - 6);
+#else
+#define MIRROR_WRITTEN_WINDOW 0
+const uint16_t MIRROR_WRITTEN_CELLS = MemoryMap::VIDEO_RAM_BYTES;
+#endif
 
 // A read-only mirror of the Model I's screen: the 64 x 16 characters of its
 // video RAM, drawn with the Model I's character shapes.
@@ -45,7 +64,8 @@
 // of the characters show which part of the Model I's screen it is.
 //
 // The two copies are 2 KB of the screen object, which exists only while the
-// screen is open.
+// screen is open; on a 128x64 panel the second holds only the cells its view
+// can draw (MIRROR_WRITTEN_CELLS, above), and the two are about 1.1 KB.
 class ScreenMirror : public ContentScreen {
  public:
   ScreenMirror();
@@ -107,7 +127,11 @@ class ScreenMirror : public ContentScreen {
   // Video RAM as last read: one byte per character, row by row.
   uint8_t _bufferedVidMem[MemoryMap::VIDEO_RAM_BYTES];
   // What is drawn on the display: compared with the above to find changes.
-  uint8_t _writtenVidMem[MemoryMap::VIDEO_RAM_BYTES];
+  // One byte per character, or per cell of the view's window (above).
+  uint8_t _writtenVidMem[MIRROR_WRITTEN_CELLS];
+  // Where in _writtenVidMem the character of the sweep is kept: nullptr
+  // where the window has no place for it, because the view cannot draw it.
+  uint8_t* _writtenOfNext();
 
   // Where the sweep is: the index into video RAM and the same as column and
   // row.

@@ -15,8 +15,9 @@
 # "ram used below" of four scenarios in sim/scenarios/short:
 #   ram-mirror-report.scn  Screen Mirror, Diagnosis and the report. Opening
 #                          Screen Mirror is the most (its screen object is
-#                          about 2.1 KB, and the screen being left still
-#                          exists while it is built);
+#                          about 2.1 KB, 1.2 KB on the OLED images, and the
+#                          screen being left still exists while it is
+#                          built);
 #   ram-ledger-report.scn  Diagnosis and the report with a table of parts
 #                          (Rev G): the support path's deepest stack;
 #   help-page.scn          Help, with the guide's QR code;
@@ -64,9 +65,10 @@ NEAR_MARGIN="${NEAR_MARGIN:-256}"
 # As sim/scenarios/short/ram-mirror-report.scn measures it: 3,256 bytes with
 # Adafruit GFX 2.0.1 (1.8.0), 16 below; 3,244 in 1.7.0, 3,240 in 1.4.0 (32
 # below), 3,500 in 1.3.0 (52 below). With the frame buffer, on the Arduino
-# IDE's OLED images (1.8.0): 4,278 bytes on the SSD1306 and 4,281 on the
-# SH1106, 20 and 17 below HEAP_STACK_MOST and OLED_FRAME_BUFFER together
-# (4,261 on the SSD1306 in 1.4.0). Every byte it rises takes one from the
+# IDE's OLED images (1.8.0): 3,392 bytes on the SSD1306 and 3,395 on the
+# SH1106, whose mirror keeps less, 906 and 903 below HEAP_STACK_MOST and
+# OLED_FRAME_BUFFER together (4,278 and 4,281 before it did; 4,261 on the
+# SSD1306 in 1.4.0). Every byte it rises takes one from the
 # static budget of the SSD1306 and SH1106 images, the tightest: what each
 # has to spare is in docs/README.md, Build footprint.
 HEAP_STACK_MOST=3272

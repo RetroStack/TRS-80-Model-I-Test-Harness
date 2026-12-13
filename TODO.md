@@ -87,20 +87,22 @@ Started in the code and not complete. These are to be finished, not removed.
       on a direction steps once per 250 ms while the stick is held; a run, a second press
       and a swap take a button (1.3.0). Open: try the detection and the stick on a shield
       with the module and on one without.
-- [ ] **Room in RAM for the OLED images.** Screen Mirror is where the heap and the stack hold
+- [x] **Room in RAM for the OLED images.** Screen Mirror is where the heap and the stack hold
       the most: 3,256 B on the ST7796 image in 1.8.0 (3,240 B in 1.4.0, 3,500 B in 1.3.0).
       `scripts/size_check.sh` budgets static RAM by its `HEAP_STACK_MOST`, 3,272 B, 16 B
       above it, and the OLED images by that and their 1 KB frame buffer, 4,298 B. Since
       1.8.0 both OLED images run on the bench - the SH1106's panel answers on the bench's
-      I2C bus - and hold 4,278 B (SSD1306) and 4,281 B (SH1106) there (4,261 B on the
-      SSD1306 in 1.4.0, 4,525 B in 1.3.0). Their static RAM has 307 B and 180 B of its
-      budget to spare (133 B and 8 B in 1.4.0, 325 B and 200 B in 1.7.0). A new screen class
-      costs about 62 B of static RAM (its table of virtual functions; 54 B with library
-      1.4.0). Open: the firmware's own low-water mark on that path, `minFree`, is 152 B on
-      the SSD1306 and 94 B on the SH1106 image, below the 400 B `ram-mirror-report.scn` asks
-      (537 B and 428 B on the ST7796 images): Screen Mirror's heap and the report's stack,
-      which come at different moments, leave less room than the floor. That scenario stays
-      out of the bench's OLED set (`sh sim/run.sh oled`) until they do.
+      I2C bus. They held 4,278 B (SSD1306) and 4,281 B (SH1106) there (4,261 B on the
+      SSD1306 in 1.4.0, 4,525 B in 1.3.0), and the firmware's own low-water mark, `minFree`,
+      was 152 B and 94 B, below the 400 B `ram-mirror-report.scn` asks. On a 128x64 panel
+      the mirror now keeps what it has drawn only for the cells its view can draw, 138 B
+      where it kept 1 KB, and the judged ledger, some 400 B, is no longer on the stack where
+      there is no table of parts to judge by, nor its map line while a page is drawn: 3,392 B
+      and 3,395 B, `minFree` 861 B and 731 B (1,157 B and 1,049 B on the ST7796 images), and
+      the scenario is in the bench's OLED set (`sh sim/run.sh oled`). Their static RAM has
+      307 B and 180 B of its budget to spare (133 B and 8 B in 1.4.0, 325 B and 200 B in
+      1.7.0). A new screen class costs about 62 B of static RAM (its table of virtual
+      functions; 54 B with library 1.4.0).
 - [ ] **The memory viewers lose the first press after a page.** Found on the bench (1.3.0),
       in 1.2.1 already: in the ROM, VRAM, DRAM and EI viewers the first button after a page
       is drawn does nothing - RIGHT starts no dump - and the next one works. The page is one

@@ -280,15 +280,34 @@ void ScreenMirror::_updatePixelLine(Adafruit_GFX& gfx, uint8_t currentPixelLine,
   }
 }
 
+uint8_t* ScreenMirror::_writtenOfNext() {
+#if MIRROR_WRITTEN_WINDOW
+  if (!MirrorView::isDrawn(_xCoordinate, _yCoordinate, _wide, _horizontalScrollOffset,
+                           _verticalScrollOffset, _contentWidth, _contentHeight)) {
+    return nullptr;
+  }
+  const uint16_t slot = MirrorView::windowSlot(_xCoordinate, _yCoordinate, _horizontalScrollOffset,
+                                               _verticalScrollOffset, _contentWidth);
+  // Below the window's size wherever the content area is no larger than the
+  // panel less the padding, which is every area the library lays out: never
+  // a write past the window.
+  return slot < MIRROR_WRITTEN_CELLS ? &_writtenVidMem[slot] : nullptr;
+#else
+  return &_writtenVidMem[_currentUpdateIndex];
+#endif
+}
+
 bool ScreenMirror::_updateNext() {
   if (!isActive())
     return false;
 
   bool drawn = false;
 
-  // Check if character needs updating (changed or during redraw)
-  if (_redrawIndex != NO_REDRAW ||
-      _bufferedVidMem[_currentUpdateIndex] != _writtenVidMem[_currentUpdateIndex]) {
+  // Check if character needs updating (changed or during redraw). A
+  // character without a place in a window is one the view cannot draw.
+  uint8_t* const written = _writtenOfNext();
+  if (written != nullptr &&
+      (_redrawIndex != NO_REDRAW || _bufferedVidMem[_currentUpdateIndex] != *written)) {
     // Convert character grid coordinates to pixel coordinates
     int16_t terminalX =
         (_xCoordinate - _horizontalScrollOffset) * MIRROR_CHAR_WIDTH;  // Apply horizontal scroll
@@ -299,16 +318,14 @@ bool ScreenMirror::_updateNext() {
     // those the Model I shows: with 32 to the line, the even columns. Such a
     // cell is twice as wide and begins where its column begins, so the place
     // is the same in both modes.
-    if (MirrorView::isShown(_xCoordinate, _wide) &&
-        terminalX >= -(int16_t)MirrorView::cellWidth(_wide) && terminalX < (int16_t)_contentWidth &&
-        terminalY >= -MIRROR_CHAR_FULL_HEIGHT && terminalY < (int16_t)_contentHeight) {
-      _updateXY(terminalX, terminalY, _bufferedVidMem[_currentUpdateIndex],
-                _writtenVidMem[_currentUpdateIndex]);
+    if (MirrorView::isDrawn(_xCoordinate, _yCoordinate, _wide, _horizontalScrollOffset,
+                            _verticalScrollOffset, _contentWidth, _contentHeight)) {
+      _updateXY(terminalX, terminalY, _bufferedVidMem[_currentUpdateIndex], *written);
       drawn = true;
     }
 
     // Update shadow buffer to reflect rendered state
-    _writtenVidMem[_currentUpdateIndex] = _bufferedVidMem[_currentUpdateIndex];
+    *written = _bufferedVidMem[_currentUpdateIndex];
   }
 
   // Advance to next character position

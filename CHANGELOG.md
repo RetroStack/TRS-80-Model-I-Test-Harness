@@ -218,10 +218,13 @@ new, which makes it a minor version.
   `HEAP_STACK_MOST` and its newly named `OLED_FRAME_BUFFER` together, 4,298 B. CI runs
   `sh sim/run.sh oled` - `ram-ledger-report` and `memory-viewers` - on the SSD1306 and SH1106
   images. Measured for the first time on the SH1106, and since 1.4.0 on the SSD1306: Screen
-  Mirror, Diagnosis and the report hold 4,281 B and 4,278 B of heap and stack, but the
-  firmware's own low-water mark there is 94 B and 152 B, below the 400 B the colour panels
-  keep, so `ram-mirror-report` stays out of the OLED set for now (TODO.md). Eight self-tests
-  pin the new refusals.
+  Mirror, Diagnosis and the report held 4,281 B and 4,278 B of heap and stack, and the
+  firmware's own low-water mark there was 94 B and 152 B, below the 400 B the colour panels
+  keep. On a 128x64 panel the mirror now keeps what it has drawn only for the cells its view
+  can draw, and the judged ledger and its map line are off the stack where they are not
+  used: 3,395 B and 3,392 B, low-water mark 731 B and 861 B (1,157 B on the ST7796, 549 B
+  before), and the OLED set runs `ram-mirror-report` too. Eight self-tests pin the new
+  refusals.
 
 ### Repository set-up
 

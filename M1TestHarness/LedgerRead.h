@@ -315,6 +315,20 @@ inline void tellLedger(Reader& reader, const FaultDictionary::Dictionary& dictio
   }
 }
 
+// The ledger of `table` over `evidence`, judged and told to `reader`. Out of
+// line: the judged ledger, some 400 bytes, is on the stack only where there is
+// a table to judge by.
+__attribute__((noinline)) inline void judgeAndTell(Reader& reader,
+                                                   const FaultDictionary::Dictionary& table,
+                                                   const Diagnosis::Evidence& evidence,
+                                                   const SwapCheck::Swap& swap,
+                                                   uint16_t areasRecorded,
+                                                   bool (*hasResult)(TestArea), uint8_t target) {
+  Judged judged;
+  judgeLedger(table, evidence, judged);
+  tellLedger(reader, table, judged, evidence, swap, areasRecorded, hasResult, target);
+}
+
 // The ledger of `table` - nullptr when the board has none, and then only the
 // failures follow - over `evidence`, judged and told to `reader`.
 inline void readLedger(Reader& reader, const FaultDictionary::Dictionary* table,
@@ -324,9 +338,7 @@ inline void readLedger(Reader& reader, const FaultDictionary::Dictionary* table,
     tellWithoutTable(reader, evidence);
     return;
   }
-  Judged judged;
-  judgeLedger(*table, evidence, judged);
-  tellLedger(reader, *table, judged, evidence, swap, areasRecorded, hasResult, target);
+  judgeAndTell(reader, *table, evidence, swap, areasRecorded, hasResult, target);
 }
 
 }  // namespace Ledger

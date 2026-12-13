@@ -55,9 +55,7 @@ below` judges them by its oled figure, which counts the 1 KB frame buffer they k
 heap. The bench holds `HARNESS_DISPLAY` to the panel the firmware's `Boot: display` line
 names, and `run.sh` to a display `config.h` has. Without it an image is taken for a colour
 panel's. The ELF goes beside the image under the same name (`M1TestHarness.ino.elf`). The set
-is `ram-ledger-report` and `memory-viewers`; `ram-mirror-report` is written for both too, but
-held out while the firmware's `minFree` on the OLED images is below its 400
-([TODO.md](../TODO.md), "Room in RAM for the OLED images").
+is `ram-mirror-report`, `ram-ledger-report` and `memory-viewers`.
 
 `-v` prints what the monitors saw, and at the end what the run judged and the worst it saw: the
 image, its `Boot:` lines, the longest refresh gap and the fights over all scenarios. `-l` prints
@@ -372,7 +370,7 @@ Measured in simulation, each for the first time:
 | `INT*` driven high against an Expansion Interface that is asking, between the library's `begin()` and the firmware's release | 8.0 us, twice per start, with library 1.4.0; 2.2.1 does not drive it high |
 | A Rev A main board and the harness driving `RAS*`, `CAS*` and `MUX` against each other, over `long/boot-reva`: a start, hardware detection and a second bus check | 0.28 s in all; on `RAS*` alone 59,828 times ([constraints.md](constraints.md), section 19) |
 | The Expansion Interface's clock, counted on `INT*` by EI Check for one second of the Mega's | 39 or 40, by where in a period the second begins |
-| Heap and stack on the OLED images, Screen Mirror, Diagnosis and the report (`short/ram-mirror-report`, 1.8.0, Arduino IDE build) | **4,278 B** on the SSD1306, **4,281 B** on the SH1106, of the 4,298 B their budget leaves; the firmware's `minFree` 152 B and 94 B, below the 400 B the colour panels keep |
+| Heap and stack on the OLED images, Screen Mirror, Diagnosis and the report (`short/ram-mirror-report`, 1.8.0, Arduino IDE build) | **4,278 B** on the SSD1306, **4,281 B** on the SH1106, of the 4,298 B their budget leaves, and the firmware's `minFree` 152 B and 94 B, below the 400 B the colour panels keep; **3,392 B** and **3,395 B**, `minFree` 861 B and 731 B, once the mirror kept only what a 128x64 view draws and the judged ledger left the stack of a ledger without a table |
 | Main menu drawn (480x320 ST7796) | 1.1 s |
 | One row down in a menu | 0.5 s |
 | The introduction of a RAM test drawn | 2.3 s |

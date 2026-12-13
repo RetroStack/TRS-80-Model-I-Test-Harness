@@ -62,6 +62,39 @@ inline uint8_t cellWidth(bool wide) {
   return wide ? (uint8_t)(2 * CELL_WIDTH_PX) : CELL_WIDTH_PX;
 }
 
+// Whether the character at `column` and `row` of the Model I's screen is
+// drawn with the view at `columnOffset` and `rowOffset`: one the Model I
+// shows, whose cell lies at least partly in the content area. A cell partly
+// left of it or above it is drawn too, clipped to the area.
+inline bool isDrawn(uint8_t column, uint8_t row, bool wide, uint8_t columnOffset, uint8_t rowOffset,
+                    uint16_t contentWidth, uint16_t contentHeight) {
+  const int16_t x = (int16_t)((column - columnOffset) * CELL_WIDTH_PX);
+  const int16_t y = (int16_t)((row - rowOffset) * CELL_HEIGHT_PX);
+  return isShown(column, wide) && x >= -(int16_t)cellWidth(wide) && x < (int16_t)contentWidth &&
+         y >= -(int16_t)CELL_HEIGHT_PX && y < (int16_t)contentHeight;
+}
+
+// The cells a view can draw, as a window that moves with it: from two
+// columns left of the view (a wide cell begins one column early and is two
+// wide) and one row above it, to the last cell that reaches into the area.
+// The mirror of a small panel keeps what it has drawn for these cells only
+// (ScreenMirror.h).
+constexpr uint8_t windowColumns(uint16_t contentWidth) {
+  return (uint8_t)(2 + (contentWidth + CELL_WIDTH_PX - 1) / CELL_WIDTH_PX);
+}
+
+constexpr uint8_t windowRows(uint16_t contentHeight) {
+  return (uint8_t)(1 + (contentHeight + CELL_HEIGHT_PX - 1) / CELL_HEIGHT_PX);
+}
+
+// The place in that window of a character that isDrawn() with the view
+// there; below windowColumns(contentWidth) * windowRows(contentHeight).
+inline uint16_t windowSlot(uint8_t column, uint8_t row, uint8_t columnOffset, uint8_t rowOffset,
+                           uint16_t contentWidth) {
+  return (uint16_t)((row - rowOffset + 1) * windowColumns(contentWidth) +
+                    (column - columnOffset + 2));
+}
+
 // The bar beside the view that shows which part of the Model I's screen it
 // is: of a track `trackPx` long that stands for all `total` columns or rows,
 // the piece for the `visible` ones from `offset` on. At least two pixels

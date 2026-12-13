@@ -35,9 +35,39 @@ void read(Reader& reader) {
              Globals.getAreasRecorded(), hasResult, (uint8_t)Globals.getTarget());
 }
 
-void logThenRead(Reader& page) {
+namespace {
+
+// The judged ledger into the log, to its END line. Out of line: the line a
+// board's map link is written into, some 170 bytes, is not on the stack
+// while the page is drawn.
+__attribute__((noinline)) void logJudged(LineWriter& log,
+                                         const FaultDictionary::Dictionary& dictionary,
+                                         const Judged& judged) {
+  tellLedger(log, dictionary, judged, Globals.getEvidence(), Globals.getSwap(),
+             Globals.getAreasRecorded(), hasResult, (uint8_t)Globals.getTarget());
+  mapLines(dictionary, judged, logLine);
+  logEnd();
+}
+
+// The ledger judged by its table and told, the log first. Out of line: the
+// judged ledger, some 400 bytes, is on the stack only where there is a table
+// to judge by, not below the page of a ledger without one.
+__attribute__((noinline)) void judgeThenTell(Reader& page, LineWriter& log,
+                                             const FaultDictionary::Dictionary& dictionary) {
   const Diagnosis::Evidence& evidence = Globals.getEvidence();
-  logBegin();
+  Judged judged;
+  judgeLedger(dictionary, evidence, judged);
+  logJudged(log, dictionary, judged);
+  tellLedger(page, dictionary, judged, evidence, Globals.getSwap(), Globals.getAreasRecorded(),
+             hasResult, (uint8_t)Globals.getTarget());
+}
+
+// The ledger told, the log first, after its BEGIN line. Out of line, and
+// logBegin() too: the table and the judged ledger are not on the stack while
+// "Ledger: BEGIN" is formatted, the deepest point there was on the
+// Diagnosis screen.
+__attribute__((noinline)) void judgeThenRead(Reader& page) {
+  const Diagnosis::Evidence& evidence = Globals.getEvidence();
   LineWriter log = logWriter();
   FaultDictionary::Dictionary dictionary;
   if (!tableFor(Globals.getTarget(), Globals.getBoardRevision(), dictionary)) {
@@ -46,15 +76,14 @@ void logThenRead(Reader& page) {
     tellWithoutTable(page, evidence);
     return;
   }
-  Judged judged;
-  judgeLedger(dictionary, evidence, judged);
-  const uint8_t target = (uint8_t)Globals.getTarget();
-  tellLedger(log, dictionary, judged, evidence, Globals.getSwap(), Globals.getAreasRecorded(),
-             hasResult, target);
-  mapLines(dictionary, judged, logLine);
-  logEnd();
-  tellLedger(page, dictionary, judged, evidence, Globals.getSwap(), Globals.getAreasRecorded(),
-             hasResult, target);
+  judgeThenTell(page, log, dictionary);
+}
+
+}  // namespace
+
+void logThenRead(Reader& page) {
+  logBegin();
+  judgeThenRead(page);
 }
 
 // The names are the log's (LedgerLog.h).
@@ -161,7 +190,7 @@ LineWriter logWriter() {
                     (const char*)Globals.getBoardRevisionString());
 }
 
-void logBegin() {
+__attribute__((noinline)) void logBegin() {
   const Diagnosis::Evidence& evidence = Globals.getEvidence();
   logInfo(TX("Ledger: BEGIN board=%S passed=%u failed=%u ran=%S%S target=%S"),
           Globals.getBoardRevisionString(), evidence.passed.count(), evidence.failed.count(),

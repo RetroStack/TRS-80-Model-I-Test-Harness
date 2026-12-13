@@ -296,8 +296,7 @@ jobs:
       # the steps a 128x64 page needs: Diagnosis and the report with a table
       # of parts held to the oled figure, which counts the 1 KB frame buffer
       # the OLED images keep on the heap and is what their static RAM budget
-      # leaves, and the memory viewers. ram-mirror-report is held out of the
-      # set until its minFree there reaches 400 (sim/run.sh says why). The
+      # leaves, Screen Mirror before them, and the memory viewers. The
       # SH1106's panel is on I2C; the bench acknowledges it there
       # (sim/Bench.h).
       - name: Simulated bench, the OLED scenarios
