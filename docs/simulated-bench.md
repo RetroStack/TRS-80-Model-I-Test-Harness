@@ -119,7 +119,7 @@ fights  none
 | `run <ms>` | let time pass |
 | `rules clean [but <rule>...]` | no binding rule was broken. Judged where it stands and once more at the end of the scenario, the last `rules` step with its exceptions, so that a rule broken after it is not missed |
 | `fights none [but <line> <time>...]` | the Mega never drove a line against the board - but each line named, for less than its time in all, a fight still going on included: `fights none but INT* 40us`, `fights none but RAS* 300ms`. Judged again at the end, as `rules` is |
-| `ram used below <bytes>` | the heap and the stack have held less than that together at every instruction: what static data leaves them less the closest they came. The bench follows the stack pointer at every instruction and reads the heap's top (`__brkval`, `__heap_start`) from the ELF beside the image, which it needs. Static data growing does not change the figure; `scripts/size_check.sh` budgets static data by it. `-v` prints it. Before the firmware has run, nothing is measured, and the step fails |
+| `ram used below <bytes>` | the heap and the stack have held less than that together at every instruction: what static data leaves them less the closest they came. The bench follows the stack pointer at every instruction and reads the heap's top (`__brkval`, `__heap_start`) from the ELF beside the image, which it needs. Static data growing does not change the figure; `scripts/size_check.sh` budgets static data by it, and `scripts/check.sh` (rule 25) holds every such step to that script's `HEAP_STACK_MOST`, or on the board map, which only the colour panels have, to its `COLOUR_FLOOR` less `INTERRUPT_FRAME`. `-v` prints it. Before the firmware has run, nothing is measured, and the step fails |
 | `refresh below <us>` | no DRAM row went longer without a cycle while the bus was held with the refresh armed, however short the hold, the hold going on now included; and no hold made 128 memory cycles and not 128 refresh cycles with the refresh not armed, which means its refresh stopped |
 | `trace start <name>`, `trace stop` | from here to there the six strobes, `MUX` and `TEST*` are written to `sim/build/traces/<name>.vcd`, as a logic analyser on the cable would record them: for [the comparison below](#the-bench-against-a-logic-analyser). `stop` fails when no line moved |
 | `joystick fitted` | the shield's joystick, an optional module, fitted: centred and released. Without it, nothing drives its axes: each reads the supply while the firmware has its pull-up on, and otherwise what an undriven line reads (`float`), so the firmware finds no joystick at power-on (`Boot: joystick none`) |
@@ -151,7 +151,8 @@ holds the bus with the refresh running says `refresh below 1750`: the longest ga
 measures, 1.665 ms, with room. [constraints.md](constraints.md), section 2, budgets against
 what that leaves below the 2 ms a row keeps its contents, never against the 2 ms itself. One that
 does not hold the bus that way says why in a comment (`# No refresh line: ...`), since
-`refresh` fails where no refresh cycle ran. A line exempted from `fights` takes
+`refresh` fails where no refresh cycle ran; `scripts/check.sh` (rule 25) wants one or the
+other in every scenario. A line exempted from `fights` takes
 the bound its scenario's `-v` run shows, with room. A text the scenario must not see is a
 `refuse` after the line that closes what could write it, or a `never` for the whole run; a
 count that has to be right is an `expect` of the right one, not a `refuse` of one wrong one.

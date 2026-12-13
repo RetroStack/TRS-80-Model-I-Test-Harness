@@ -35,4 +35,4 @@ expect  "opening screen 'Diagnosis'" 10000
 rules   clean
 fights  none
 refresh below 1750
-ram     used below 4032
+ram     used below 4032  # COLOUR_FLOOR less INTERRUPT_FRAME: a colour panel's room

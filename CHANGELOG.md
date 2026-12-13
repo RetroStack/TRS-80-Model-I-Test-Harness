@@ -90,6 +90,15 @@ new, which makes it a minor version.
 - CI fails any display's Arduino IDE build on a warning in the sketch's own files, not only
   the ST7796's: the 128 x 64 panels compile code of their own in place of the board map,
   which no leg held to it. All nine build without one.
+- `scripts/check.sh` rule 25 ties the heap-and-stack figures together. Every `ram used
+  below` of the bench's scenarios has to be `scripts/size_check.sh`'s `HEAP_STACK_MOST`,
+  3,272 B, by which the static budgets are computed, or, on the board map, which only the
+  colour panels have, its newly named `COLOUR_FLOOR` less `INTERRUPT_FRAME`, 4,032 B: a
+  figure raised in a scenario and not in the budget left the OLED images short without a
+  word. The rule also wants each scenario to have a refresh step or the comment why not.
+  `size_check.sh` names the three scenarios, says which display its usage takes, and gives
+  the same figures as before. Measured again: the board map needs 2,118 B of heap and stack,
+  Screen Mirror 3,256 B, the most.
 
 ### Simulated bench
 

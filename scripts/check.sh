@@ -521,6 +521,54 @@ else
   pass "no identifier is named after a limits macro of C2x or POSIX"
 fi
 
+# 25. The heap-and-stack figures are one figure. scripts/size_check.sh
+#     budgets static RAM by HEAP_STACK_MOST, which the simulated bench
+#     measures with "ram used below" (sim/scenarios/short/ram-mirror-report.scn):
+#     every such step asks HEAP_STACK_MOST, or COLOUR_FLOOR less
+#     INTERRUPT_FRAME on the board map, which only the colour panels have. A
+#     figure raised in a scenario and not in the budget would leave the OLED
+#     images short of heap and stack, with nothing to say so. And every
+#     scenario says what it expects of the DRAM refresh: a "refresh" step, or
+#     a "# No refresh line:" comment that says why it has none
+#     (docs/simulated-bench.md, "How a scenario closes").
+rule=25
+size_value() { # what scripts/size_check.sh sets a variable to: size_value HEAP_STACK_MOST
+  sed -n "s/^$1=\([0-9][0-9]*\).*/\1/p" scripts/size_check.sh
+}
+heap_stack_most="$(size_value HEAP_STACK_MOST)"
+interrupt_frame="$(size_value INTERRUPT_FRAME)"
+colour_floor="$(size_value COLOUR_FLOOR)"
+if [ -z "$heap_stack_most" ] || [ -z "$interrupt_frame" ] || [ -z "$colour_floor" ]; then
+  fail "scripts/size_check.sh sets no number for HEAP_STACK_MOST, INTERRUPT_FRAME or COLOUR_FLOOR"
+else
+  colour_most=$((colour_floor - interrupt_frame))
+  # words() of sim/bench.cpp: blanks or tabs between the words, '#' a comment.
+  ram_steps="$(awk -v most="$heap_stack_most" -v colour="$colour_most" '
+    { line = $0; sub(/#.*/, "", line); split(line, word, /[ \t]+/); first = (word[1] == "") ? 2 : 1 }
+    word[first] == "ram" && word[first + 1] == "used" && word[first + 2] == "below" {
+      figure = word[first + 3]
+      if (figure != most && figure != colour) print FILENAME ":" FNR ": ram used below " figure
+      if (FILENAME ~ /\/ram-mirror-report\.scn$/ && figure == most) measured = 1
+    }
+    END { if (!measured) print "sim/scenarios/short/ram-mirror-report.scn: no ram used below " most }
+  ' sim/scenarios/*/*.scn)"
+  no_refresh="$(for scenario in sim/scenarios/*/*.scn; do
+    grep -qE '^[[:space:]]*refresh[[:space:]]' "$scenario" ||
+      grep -qE '^#[[:space:]]*No refresh line:' "$scenario" || echo "$scenario"
+  done)"
+  if [ -n "$ram_steps" ]; then
+    fail "scenarios ask a heap-and-stack figure other than scripts/size_check.sh's HEAP_STACK_MOST ($heap_stack_most) or COLOUR_FLOOR - INTERRUPT_FRAME ($colour_most):"
+    echo "$ram_steps" | sed 's/^/        /'
+  fi
+  if [ -n "$no_refresh" ]; then
+    fail "scenarios with neither a refresh step nor a '# No refresh line:' comment:"
+    echo "$no_refresh" | sed 's/^/        /'
+  fi
+  if [ -z "$ram_steps" ] && [ -z "$no_refresh" ]; then
+    pass "every 'ram used below' is HEAP_STACK_MOST ($heap_stack_most) or the colour panels' $colour_most; every scenario says what it expects of the refresh"
+  fi
+fi
+
 summary="$passes ok, $skips skipped${skipped:+ ($skipped)}, $failures failed"
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
   echo "scripts/check.sh: $summary" >>"$GITHUB_STEP_SUMMARY"

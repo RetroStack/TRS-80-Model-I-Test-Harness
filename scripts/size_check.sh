@@ -11,14 +11,23 @@
 # bytes of SRAM, and the toolchain only warns when static data fills it. What
 # static data (.data + .bss) leaves is shared by the heap and the stack, and
 # the firmware allocates every screen on the heap. How much the two hold
-# together at most is measured on the simulated bench:
-# sim/scenarios/short/ram-mirror-report.scn, where opening Screen Mirror is
-# the most (its screen object is about 2.1 KB, and the screen being left
-# still exists while it is built). That scenario holds the figure below
-# HEAP_STACK_MOST; the two change together. What static data leaves has to
-# hold that, a display's frame buffer (SSD1306 and SH1106 allocate 1024
-# bytes at begin()), and an interrupt's frame at the deepest point, and
-# never less than 4096 bytes for the displays without one.
+# together at most is measured on the simulated bench, by the step
+# "ram used below" of three scenarios in sim/scenarios/short:
+#   ram-mirror-report.scn  Screen Mirror, Diagnosis and the report. Opening
+#                          Screen Mirror is the most (its screen object is
+#                          about 2.1 KB, and the screen being left still
+#                          exists while it is built);
+#   help-page.scn          Help, with the guide's QR code;
+#   diagnosis-map.scn      the board map and a board's QR code, which only
+#                          the colour panels have.
+# The first two hold the figure below HEAP_STACK_MOST, the third below
+# COLOUR_FLOOR less INTERRUPT_FRAME: all the room a colour panel has. What
+# static data leaves has to hold HEAP_STACK_MOST, a display's frame buffer
+# (SSD1306 and SH1106 allocate 1024 bytes at begin()) and an interrupt's
+# frame at the deepest point, and never less than COLOUR_FLOOR bytes, for
+# the displays without one. scripts/check.sh (rule 25) holds every
+# "ram used below" of the scenarios to one of these two figures, so that
+# neither changes without the other.
 #
 # The SH1106 does not run on the bench (its panel is on I2C, and nothing
 # answers there); it is taken to need what the SSD1306 does. Its I2C
@@ -48,24 +57,26 @@ set -eu
 FLASH_BUDGET="${FLASH_BUDGET:-248000}"
 NEAR_MARGIN="${NEAR_MARGIN:-256}"
 
-# As sim/scenarios/short/ram-mirror-report.scn: measured 3,240 (1.4.0), 32 bytes
-# below. 1.3.0 measured 3,500 and held 52 below; with 52 here the SH1106
-# image, the tightest, would be 12 bytes over its budget, where it has 8 to
-# spare with 32.
+# As sim/scenarios/short/ram-mirror-report.scn measures it: 3,256 bytes with
+# Adafruit GFX 2.0.1 (1.8.0), 16 below; 3,244 in 1.7.0, 3,240 in 1.4.0 (32
+# below), 3,500 in 1.3.0 (52 below). Every byte it rises takes one from the
+# static budget of the SSD1306 and SH1106 images, the tightest: what each
+# has to spare is in docs/README.md, Build footprint.
 HEAP_STACK_MOST=3272
 INTERRUPT_FRAME=64   # the largest saves 16 registers and its return address, and calls
+COLOUR_FLOOR=4096    # what static data leaves at least, on every display
 case "${HARNESS_DISPLAY:-}" in
   SSD1306 | SH1106) frame_buffer=1026 ;; # 1024 B and malloc's 2
   *) frame_buffer=0 ;;
 esac
 heap_reserved=$((HEAP_STACK_MOST + frame_buffer + INTERRUPT_FRAME))
-if [ "$heap_reserved" -lt 4096 ]; then
-  heap_reserved=4096
+if [ "$heap_reserved" -lt "$COLOUR_FLOOR" ]; then
+  heap_reserved=$COLOUR_FLOOR
 fi
 RAM_BUDGET="${RAM_BUDGET:-$((8192 - heap_reserved))}"
 
 if [ "$#" -ne 2 ]; then
-  echo "usage: $0 <path-to-avr-size> <firmware.elf>" >&2
+  echo "usage: [HARNESS_DISPLAY=<display>] $0 <path-to-avr-size> <firmware.elf>" >&2
   exit 2
 fi
 
