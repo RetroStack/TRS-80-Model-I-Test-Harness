@@ -737,7 +737,7 @@ class Bench {
   // The board's nets changed outside a port write of the firmware (a fault,
   // a key, RESET): the Mega's input pins read the new levels from the next
   // instruction on, not from the firmware's next port write.
-  void boardChanged() {
+  virtual void boardChanged() {
     dirty_ = true;
   }
 
@@ -866,13 +866,33 @@ class Bench {
 
  protected:
   // Called after the pins of a port were put on the board: for monitors.
-  virtual void portChanged_(char /*port*/) {}
+  // direction: the firmware wrote the port's direction register, not its
+  // latch.
+  virtual void portChanged_(char /*port*/, bool /*direction*/) {}
 
   // Called after the board changed lines by itself, between two port
   // writes: the interface's clock turned over, the board's time moved on (a
   // one-shot can end), or a Z80 took a step. For monitors of what the board
   // does against the Mega's pins as they stand.
   virtual void boardChangedBySim_() {}
+
+  // Called when the firmware has ended a line of its serial log: the line,
+  // without its line end.
+  virtual void logLineEnded_(const std::string& /*line*/) {}
+
+  // Called, once hearEveryPortWrite_() has run, for a write of the value the
+  // register holds: nothing changes on the pins.
+  virtual void portRewritten_(char /*port*/, bool /*direction*/) {}
+
+  // From here on every write of a port's latch or direction is told, also
+  // one that changes nothing: to portRewritten_(), not portChanged_().
+  void hearEveryPortWrite_() {
+    for (size_t i = 0; i < sizeof(hooks_) / sizeof(hooks_[0]); i++) {
+      avr_irq_t* base = avr_io_getirq(avr_, AVR_IOCTL_IOPORT_GETIRQ(hooks_[i].port), 0);
+      base[IOPORT_IRQ_DIRECTION_ALL].flags &= ~IRQ_FLAG_FILTERED;
+      base[IOPORT_IRQ_REG_PORT].flags &= ~IRQ_FLAG_FILTERED;
+    }
+  }
 
  private:
   // The addresses of avr-libc's __brkval and __heap_start, from the ELF
@@ -904,6 +924,7 @@ class Bench {
   struct PortHook {
     Bench* bench;
     char port;
+    bool heard[2];  // a write of the latch [0], of the direction [1], since the start
   };
   struct ReadHook {
     Bench* bench;
@@ -963,6 +984,7 @@ class Bench {
     for (size_t i = 0; i < sizeof(ports); i++) {
       hooks_[i].bench = this;
       hooks_[i].port = ports[i];
+      hooks_[i].heard[0] = hooks_[i].heard[1] = false;
       avr_irq_t* base = avr_io_getirq(avr_, AVR_IOCTL_IOPORT_GETIRQ(ports[i]), 0);
       avr_irq_register_notify(base + IOPORT_IRQ_DIRECTION_ALL, onPortWrite_, &hooks_[i]);
       avr_irq_register_notify(base + IOPORT_IRQ_REG_PORT, onPortWrite_, &hooks_[i]);
@@ -1023,9 +1045,19 @@ class Bench {
     return value;
   }
 
+  // simavr tells a write only when it changes the register - but its first -
+  // unless hearEveryPortWrite_() has lifted that: then a write of the value
+  // the register holds comes here too, and changes nothing on the pins. The
+  // IRQ's value is still the one before (sim_irq.c).
   static void onPortWrite_(struct avr_irq_t* irq, uint32_t value, void* param) {
     PortHook* hook = static_cast<PortHook*>(param);
-    hook->bench->applyPort_(hook->port, irq->irq == IOPORT_IRQ_DIRECTION_ALL, (uint8_t)value);
+    const bool direction = irq->irq == IOPORT_IRQ_DIRECTION_ALL;
+    if (hook->heard[direction] && value == irq->value) {
+      hook->bench->portRewritten_(hook->port, direction);
+      return;
+    }
+    hook->heard[direction] = true;
+    hook->bench->applyPort_(hook->port, direction, (uint8_t)value);
   }
 
   // The firmware wrote DDRx or PORTx: the notification comes before simavr
@@ -1068,7 +1100,7 @@ class Bench {
     writing_ = port;
     writingDirection_ = direction;
     writingValue_ = value;
-    portChanged_(port);
+    portChanged_(port, direction);
     writing_ = 0;
   }
 
@@ -1227,6 +1259,7 @@ class Bench {
       line.pop_back();
     }
     bench->lineStart_ = bench->log_.size();
+    bench->logLineEnded_(line);
     if (bench->firstLine_.empty()) {
       bench->firstLine_ = line;
     } else if (line.size() >= bench->firstLine_.size() &&

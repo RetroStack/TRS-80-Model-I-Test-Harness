@@ -12,7 +12,7 @@
 // 2 that a host test breaks and keeps one by one; each names the section of
 // docs/constraints.md that states it.
 //
-// And two measurements, and one record:
+// And two measurements, and two records:
 //
 //   contention       for each line, how long the Mega and the board drove it
 //                    against each other, and how often - looked at when the
@@ -25,13 +25,17 @@
 //                    was armed
 //   trace            the strobes, MUX and TEST* as a logic analyser on the
 //                    cable would record them, to a file (Trace.h)
+//   line trace       every line of the cable, what the Mega does on it and
+//                    its level, to a file (LineTrace.h)
 
+#include <ctype.h>
 #include <stdint.h>
 #include <sys/stat.h>
 
 #include <string>
 
 #include "Bench.h"
+#include "LineTrace.h"
 #include "PinMap.h"
 #include "RefreshWatch.h"
 #include "Rules.h"
@@ -145,6 +149,29 @@ class MonitoredBench : public Bench {
     return trace_.changes();
   }
 
+  // Begins the trace of every line in `path` (LineTrace.h), with the lines
+  // as they are now. False when the file cannot be written.
+  bool startLineTrace(const std::string& path) {
+    char states[BUS_LINE_COUNT];
+    lineStates_(states);
+    if (!lineTrace_.start(path.c_str(), avr_->cycle, states)) {
+      return false;
+    }
+    hearEveryPortWrite_();
+    return true;
+  }
+
+  void stopLineTrace() {
+    lineTrace_.stop(avr_->cycle);
+  }
+
+  // A fault, a key or RESET changed the board's lines: the line trace has
+  // them now, not at the firmware's next port write.
+  void boardChanged() override {
+    Bench::boardChanged();
+    noteLines_("step", avr_->cycle, false);
+  }
+
   // Each line the Mega fought the board on: its name, how often and for
   // how long in all, in microseconds.
   template <typename Each>
@@ -207,7 +234,7 @@ class MonitoredBench : public Bench {
   }
 
  protected:
-  void portChanged_(char /*port*/) override {
+  void portChanged_(char port, bool direction) override {
     const BusView bus = judgeAll_();
     watchFights_();
     refresh_.note(bus, (avr_->data[TIMSK2_ADDRESS] & (1 << OCIE2A_BIT)) != 0, avr_->cycle);
@@ -216,12 +243,24 @@ class MonitoredBench : public Bench {
       traceLevels_(levels);
       trace_.note(pinTime_(), levels);
     }
+    noteWrite_(port, direction);
+  }
+
+  // A write that changed nothing on the pins, heard while the line trace
+  // runs: no monitor is asked, as when it is not heard.
+  void portRewritten_(char port, bool direction) override {
+    noteWrite_(port, direction);
   }
 
   // The interface's clock, the board's time or a Z80 moved a line: a fight
   // begins or ends then, not at the firmware's next port write.
   void boardChangedBySim_() override {
     watchOutputFights_();
+    noteBoardLines_();
+  }
+
+  void logLineEnded_(const std::string& line) override {
+    lineTrace_.logLine(line);
   }
 
  private:
@@ -298,17 +337,85 @@ class MonitoredBench : public Bench {
     }
   }
 
+  // Every line as the line trace writes it (LineTrace.h): what the Mega
+  // does on it, and its level.
+  void lineStates_(char* states) {
+    for (uint8_t i = 0; i < lineCount_; i++) {
+      const LineRecord& record = lines_[i];
+      const uint8_t mask = (uint8_t)(1 << record.bit);
+      const bool high = (latch(record.port) & mask) != 0;
+      const BoardSim::Level level = rig.board.level(record.net);
+      lineLevels_[i] = (uint8_t)level;
+      if ((ddr(record.port) & mask) != 0) {
+        states[i] =
+            high ? (level == BoardSim::L0 ? 'h' : 'H') : (level == BoardSim::L1 ? 'l' : 'L');
+      } else if (high) {
+        states[i] = level == BoardSim::L0 ? 'd' : 'u';
+      } else {
+        states[i] = level == BoardSim::L0 ? '0' : level == BoardSim::L1 ? '1' : 'z';
+      }
+    }
+  }
+
+  // A write of the firmware or of an interrupt handler to a port's latch or
+  // direction, for the line trace. A register the handler wrote is a record
+  // at the firmware's next write to it, even one that changes nothing: what
+  // the firmware wrote is then known, though the lines do not show it.
+  void noteWrite_(char port, bool direction) {
+    if (!lineTrace_.running()) {
+      return;
+    }
+    const bool handler = avr_->interrupts.running_ptr != 0;
+    uint16_t& wrote = direction ? handlerWroteDdr_ : handlerWroteLatch_;
+    const uint16_t bit = (uint16_t)(1u << (port - 'A'));
+    const bool always = !handler && (wrote & bit) != 0;
+    wrote = handler ? (uint16_t)(wrote | bit) : (uint16_t)(wrote & ~bit);
+    // The register, PORTA or DDRA; in lower case for a handler.
+    char who[8];
+    snprintf(who, sizeof(who), "%s%c", direction ? "DDR" : "PORT", port);
+    for (char* c = who; handler && *c != '\0'; c++) {
+      *c = (char)tolower(*c);
+    }
+    noteLines_(who, pinCycle_(), always);
+  }
+
+  // The board moved lines by itself - behind an interface, at almost every
+  // instruction: only a level can have changed, and the levels are looked
+  // at first.
+  void noteBoardLines_() {
+    if (!lineTrace_.running()) {
+      return;
+    }
+    for (uint8_t i = 0; i < lineCount_; i++) {
+      if ((uint8_t)rig.board.level(lines_[i].net) != lineLevels_[i]) {
+        noteLines_("board", avr_->cycle, false);
+        return;
+      }
+    }
+  }
+
+  void noteLines_(const char* who, uint64_t cycle, bool always) {
+    if (lineTrace_.running()) {
+      char states[BUS_LINE_COUNT];
+      lineStates_(states);
+      lineTrace_.note(cycle, who, states, always);
+    }
+  }
+
   // When a pin changes: at the end of the instruction that writes its
   // port. simavr tells of the write while the instruction runs and counts
   // the instruction's cycles after it (sim_core.c), so its clock still
   // shows the cycle the instruction began in. An OUT takes one cycle; every
   // other instruction that can write a port - SBI, CBI, STS, ST, STD - two.
   // Without this the lines on the ports OUT cannot reach (H, J, L: MUX,
-  // WR*, OUT*, TEST*) would be a cycle early against the others.
-  uint64_t pinTime_() const {
+  // WR*, OUT*, TEST*) would be a cycle early against the others. In cycles,
+  // and in the trace's units of 100 ps.
+  uint64_t pinCycle_() const {
     const uint16_t opcode = (uint16_t)(avr_->flash[avr_->pc] | (avr_->flash[avr_->pc + 1] << 8));
-    const uint8_t cycles = (opcode & 0xF800) == 0xB800 ? 1 : 2;
-    return (avr_->cycle + cycles) * TRACE_UNITS_PER_CYCLE;
+    return avr_->cycle + ((opcode & 0xF800) == 0xB800 ? 1 : 2);
+  }
+  uint64_t pinTime_() const {
+    return pinCycle_() * TRACE_UNITS_PER_CYCLE;
   }
 
   void judge_(Rule which, bool broken, uint16_t address) {
@@ -366,6 +473,12 @@ class MonitoredBench : public Bench {
   uint8_t outputs_[BUS_LINE_COUNT];  // the lines whose Mega pin is an output
   uint8_t outputCount_;
   Trace trace_;
+  LineTrace lineTrace_;
+  uint8_t lineLevels_[BUS_LINE_COUNT];  // each line's level when lineStates_() last looked
+  // The latches and the direction registers of the ports an interrupt
+  // handler wrote since the firmware last wrote them, bit 0 port A.
+  uint16_t handlerWroteLatch_ = 0;
+  uint16_t handlerWroteDdr_ = 0;
   RefreshWatch refresh_;
   SharedLineWatch sharedLines_;
   LatchWriteWatch latchWrites_;  // and what "allow ei-writes" allows

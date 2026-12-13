@@ -3,6 +3,23 @@
 
     python3 scripts/trace/compare.py <bench.vcd> <capture.vcd> [options]
     python3 scripts/trace/compare.py --describe <file.vcd> [options]
+    python3 scripts/trace/compare.py --lines <a> <b> [--untimed]
+
+--lines compares two runs of the bench instead, line for line: the traces of
+every line of the cable that `sim/run.sh -T <folder>` writes (sim/LineTrace.h),
+two files or two folders of them, each trace with the one of the same name.
+They are the same when every record is: the same lines, levels and
+directions, changed by the same hand - the firmware, the refresh interrupt,
+the board, a step - at the same cycle. That is what two runs of one image
+give, and an image changed without moving a cycle. The first difference is
+named with its time and the last log line before it, and nothing after it
+is judged: from there on everything may be shifted. --untimed compares what
+the firmware itself does on every line - drives it high or low, pulls it up,
+lets it go - in the same order, and not when: for a change that moves
+cycles, or the refresh interrupt between two others. What the interrupt
+writes, and the levels the board answers with, are left out then; the
+bench's refresh rule judges the one, and the serial log shows what the
+firmware made of the other.
 
 The simulated bench (docs/simulated-bench.md) runs the firmware in a
 simulator of the Mega. Whether that simulator keeps the Mega's time - how
@@ -41,6 +58,8 @@ nothing in it can be compared. Standard library only.
 """
 
 import argparse
+import itertools
+import os
 import statistics
 import sys
 
@@ -465,6 +484,234 @@ def judged_by(bench, sample):
 
 
 # ---------------------------------------------------------------------------
+# Two runs of the bench, every line of the cable (--lines)
+# ---------------------------------------------------------------------------
+
+CYCLES_PER_MS = 16000
+# What the Mega does on a line, from its state in the trace (sim/LineTrace.h):
+# its direction bit and its latch bit.
+REGISTERS = {"H": (1, 1), "h": (1, 1), "L": (1, 0), "l": (1, 0), "u": (0, 1), "d": (0, 1),
+             "1": (0, 0), "0": (0, 0), "z": (0, 0)}
+DOES = {(1, 1): "drives it high", (1, 0): "drives it low", (0, 1): "pulls it up",
+        (0, 0): "lets it go"}
+
+
+class Record:
+    __slots__ = ("cycle", "who", "changes", "text", "log")
+
+    def __init__(self, cycle, who, changes, text, log):
+        self.cycle = cycle      # from the start of the trace
+        self.who = who          # PORTA, ddra, board, step, start, end
+        self.changes = changes  # [(index of the line, state)]
+        self.text = text        # as written
+        self.log = log          # the last line of the serial log before it
+
+
+class LineTrace:
+    """A trace of every line of the cable, read record by record: it can be large."""
+
+    def __init__(self, path):
+        self.path = path
+        self.lines = []  # the names, from the header
+        self.ports = []  # the Mega's port of each
+
+    def records(self):
+        index = {}
+        cycle = 0
+        log = "(nothing logged yet)"
+        ended = False
+        try:
+            stream = open(self.path)
+        except OSError as error:
+            raise Unreadable("%s: %s" % (self.path, error.strerror))
+        with stream:
+            for number, text in enumerate(stream, 1):
+                text = text.rstrip("\n")
+                if text.startswith("> "):
+                    log = text[2:]
+                    continue
+                if text.startswith("# lines "):
+                    self.lines = text.split()[2:]
+                    index = {name: i for i, name in enumerate(self.lines)}
+                elif text.startswith("# ports "):
+                    self.ports = text.split()[2:]
+                if text.startswith("#") or not text:
+                    continue
+                where = "%s:%d" % (self.path, number)
+                fields = text.split(" ")
+                if ended or len(fields) < 2 or not fields[0].isdigit():
+                    raise Unreadable("%s: %r is no record of a trace of every line" % (where, text))
+                if not index or len(self.ports) != len(self.lines):
+                    raise Unreadable("%s: a record before the header names the lines" % where)
+                cycle += int(fields[0])
+                changes = []
+                for field in fields[2:]:
+                    name, _, state = field.partition("=")
+                    if name not in index or state not in REGISTERS:
+                        raise Unreadable("%s: %r is no line and its state" % (where, field))
+                    changes.append((index[name], state))
+                ended = fields[1] == "end"
+                yield Record(cycle, fields[1], changes, text, log)
+        if not ended:
+            raise Unreadable("%s: cut short, it has no end record: did the bench stop?" % self.path)
+
+
+def at(cycle):
+    return "%.4f ms" % (cycle / CYCLES_PER_MS)
+
+
+def body(record):
+    """A record without its time."""
+    return "the end of the scenario" if record.who == "end" else record.text.split(" ", 1)[1]
+
+
+def same_header(a, b):
+    if (a.lines, a.ports) != (b.lines, b.ports):
+        raise Unreadable("%s and %s do not name the same lines: traces of two benches"
+                         % (a.path, b.path))
+
+
+def strict_difference(a, b):
+    """Where two traces first differ, record by record, as lines of text; None when they do
+    not, and then how many records and cycles they have."""
+    count = 0
+    # Both end with their end record, or are refused: a record after it, or none.
+    for ra, rb in itertools.zip_longest(a.records(), b.records()):
+        count += 1
+        if count == 1:
+            same_header(a, b)
+        if ra.text == rb.text:
+            continue
+        found = ["record %d, at %s in A and %s in B" % (count, at(ra.cycle), at(rb.cycle))]
+        if body(ra) == body(rb):
+            moved = rb.cycle - ra.cycle
+            found.append("the same, %d cycle(s) %s in B: %s"
+                         % (abs(moved), "later" if moved > 0 else "earlier", body(ra)))
+        else:
+            found += ["A: %s" % body(ra), "B: %s" % body(rb)]
+        found += ["after the log line, in A: %s" % ra.log, "                    in B: %s" % rb.log]
+        return found, None
+    return None, (count, ra.cycle)
+
+
+def firmware_steps(trace):
+    """What the firmware itself does on every line, each time it changes it: (the record,
+    each line's direction and latch bits as the firmware last wrote them). What an interrupt
+    handler writes does not count, nor the levels of the lines."""
+    ports = {}
+    state = []
+    does = []
+    for record in trace.records():
+        if not ports:
+            for i, port in enumerate(trace.ports):
+                ports.setdefault(port, []).append(i)
+            state = [None] * len(trace.lines)
+        for i, new in record.changes:
+            state[i] = new
+        if record.who == "start":
+            does = [REGISTERS[new] for new in state]
+            yield record, tuple(does)
+            continue
+        if not record.who.startswith(("DDR", "PORT")) or record.who[-1] not in ports:
+            continue  # not the firmware's: a handler's, the board's, a step's
+        register = 0 if record.who.startswith("DDR") else 1
+        changed = False
+        for i in ports[record.who[-1]]:
+            bits = list(does[i])
+            bits[register] = REGISTERS[state[i]][register]
+            if tuple(bits) != does[i]:
+                does[i] = tuple(bits)
+                changed = True
+        if changed:
+            yield record, tuple(does)
+
+
+def untimed_difference(a, b):
+    """Where what the firmware does on the lines first differs in order, as lines of text;
+    None when it does not, and then how many steps there were and where the times part."""
+    count = 0
+    moved = None  # the first step at another time
+    last = (None, None)
+    for sa, sb in itertools.zip_longest(firmware_steps(a), firmware_steps(b)):
+        count += 1
+        if count == 1:
+            same_header(a, b)
+        if sa is None or sb is None:
+            ended, going = ("A", sb) if sa is None else ("B", sa)
+            return ["%s ends after %d change(s) of the firmware; the other goes on at %s: %s"
+                    % (ended, count - 1, at(going[0].cycle), body(going[0])),
+                    "after the log line: %s" % going[0].log], None
+        if sa[1] != sb[1]:
+            found = ["change %d of the firmware, at %s in A and %s in B" % (count, at(sa[0].cycle),
+                                                                            at(sb[0].cycle))]
+            for i, line in enumerate(a.lines):
+                if sa[1][i] != sb[1][i]:
+                    found.append("%s: A %s, B %s" % (line, DOES[sa[1][i]], DOES[sb[1][i]]))
+            found += ["after the log line, in A: %s" % sa[0].log,
+                      "                    in B: %s" % sb[0].log]
+            return found, None
+        if moved is None and sa[0].cycle != sb[0].cycle:
+            moved = (count, sa[0], sb[0])
+        last = (sa[0], sb[0])
+    return None, (count, moved, last)
+
+
+def trace_pairs(a, b):
+    """(name, path in A or None, path in B or None) for two traces, or two folders of them."""
+    if os.path.isdir(a) and os.path.isdir(b):
+        names = sorted(set(name for folder in (a, b) for name in os.listdir(folder)
+                           if name.endswith(".trace")))
+        if not names:
+            raise Unreadable("no .trace file in %s or %s (sim/run.sh -T <folder>)" % (a, b))
+
+        def path(folder, name):
+            found = os.path.join(folder, name)
+            return found if os.path.isfile(found) else None
+        return [(name, path(a, name), path(b, name)) for name in names]
+    if os.path.isdir(a) or os.path.isdir(b):
+        raise Unreadable("two traces, or two folders of them: %s, %s" % (a, b))
+    return [(os.path.basename(b), a, b)]
+
+
+def compare_lines(a, b, untimed, out):
+    """Exit status: 0 the same, 1 different."""
+    differ = 0
+    pairs = trace_pairs(a, b)
+    for name, one, other in pairs:
+        if one is None or other is None:
+            out.write("DIFFERENT  %s: only in %s\n" % (name, a if other is None else b))
+            differ += 1
+            continue
+        first, second = LineTrace(one), LineTrace(other)
+        if untimed:
+            found, same = untimed_difference(first, second)
+        else:
+            found, same = strict_difference(first, second)
+        if found:
+            out.write("DIFFERENT  %s: %s\n" % (name, found[0]))
+            out.write("".join("    %s\n" % line for line in found[1:]))
+            differ += 1
+        elif not untimed:
+            out.write("same       %s: %d records, %s\n" % (name, same[0], at(same[1])))
+        else:
+            count, moved, (last_a, last_b) = same
+            out.write("same       %s: %d changes of the firmware, in the same order, %s\n"
+                      % (name, count, "at the same times" if moved is None else
+                         "at other times from change %d on (%s in A, %s in B, after the log "
+                         "line: %s); the last at %s in A, %s in B"
+                         % (moved[0], at(moved[1].cycle), at(moved[2].cycle), moved[1].log,
+                            at(last_a.cycle), at(last_b.cycle))))
+    if differ:
+        out.write("\n%d of %d trace(s) differ%s.\n"
+                  % (differ, len(pairs),
+                     "" if untimed else "; the first difference of each is named"))
+        return 1
+    out.write("\nThe two runs are the same%s.\n"
+              % (" in what the firmware does, in order" if untimed else ", record for record"))
+    return 0
+
+
+# ---------------------------------------------------------------------------
 
 def parse_map(text):
     mapping = {}
@@ -492,10 +739,17 @@ def main(arguments, out=sys.stdout):
     parser = argparse.ArgumentParser(
         description="Compares a logic analyser's capture of the harness's bus (VCD) with the "
                     "simulated bench's trace of the same.")
-    parser.add_argument("bench", help="the bench's trace, or with --describe any VCD file")
-    parser.add_argument("capture", nargs="?", help="the capture, exported as VCD")
+    parser.add_argument("bench", help="the bench's trace, or with --describe any VCD file; "
+                                      "with --lines the first run's trace or folder")
+    parser.add_argument("capture", nargs="?", help="the capture, exported as VCD; with --lines "
+                                                   "the second run's trace or folder")
     parser.add_argument("--describe", action="store_true",
                         help="print the cycles of one file and compare nothing")
+    parser.add_argument("--lines", action="store_true",
+                        help="compare two runs of the bench: traces of every line (sim/run.sh -T)")
+    parser.add_argument("--untimed", action="store_true",
+                        help="with --lines: what the firmware does on the lines, in order, not "
+                             "when")
     parser.add_argument("--map", default="",
                         help="channels by another name: D0=RAS,D1=CAS,... (the capture's)")
     parser.add_argument("--rate-hz", type=float,
@@ -504,6 +758,14 @@ def main(arguments, out=sys.stdout):
     parser.add_argument("--tolerance-ns", type=float,
                         help="how far an edge may be off; else two sample periods (and 1 %%)")
     options = parser.parse_args(arguments)
+    if options.lines or options.untimed:
+        try:
+            if not options.lines or options.capture is None:
+                raise Unreadable("--lines with two traces or two folders; --untimed with --lines")
+            return compare_lines(options.bench, options.capture, options.untimed, out)
+        except Unreadable as error:
+            sys.stderr.write("compare.py: %s\n" % error)
+            return 2
     try:
         mapping = parse_map(options.map)
         if options.describe:

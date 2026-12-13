@@ -1,6 +1,6 @@
 // The simulated bench's command line: runs scenarios against a firmware image.
 //
-//   bench <firmware.hex> <scenario>... [-v] [-l] [-L]
+//   bench <firmware.hex> <scenario>... [-v] [-l] [-L] [-T <folder>]
 //
 //   -v  the monitors' report after every scenario, and more of the log when
 //       one fails; at the end what the run judged and the worst it saw: the
@@ -9,6 +9,11 @@
 //   -l  the whole serial log of every scenario
 //   -L  the whole serial log of every scenario written to
 //       sim/build/logs/<scenario>.log
+//   -T  every line of the cable, from the target step to the end of the
+//       scenario, written to <folder>/<scenario>.trace (LineTrace.h), and the
+//       whole serial log to <folder>/<scenario>.log: what
+//       scripts/trace/compare.py --lines compares with another run's. The
+//       folder is made if it is not there
 //
 // HARNESS_DISPLAY in the environment names the image's display, as config.h
 // and scripts/size_check.sh name it. With SSD1306 or SH1106, the panels of
@@ -398,19 +403,25 @@ std::vector<MenuTable> readMenus(const char* path) {
 // main(), which prints it under the verdict line.
 class Run {
  public:
-  // display: HARNESS_DISPLAY, or empty.
-  Run(const char* hexPath, const Scenario& scenario, bool verbose, const std::string& display)
+  // display: HARNESS_DISPLAY, or empty. linesPath: where the trace of every
+  // line goes (-T), or empty.
+  Run(const char* hexPath, const Scenario& scenario, bool verbose, const std::string& display,
+      const std::string& linesPath = "")
       : hexPath_(hexPath),
         scenario_(scenario),
         verbose_(verbose),
         display_(display),
         oled_(isOled(display)),
+        linesPath_(linesPath),
         bench_(nullptr),
         mark_(0),
         failedLine_(0),
         menus_(readMenus("sim/scenarios/menus.txt")) {}
 
   ~Run() {
+    if (bench_ != nullptr) {
+      bench_->stopLineTrace();
+    }
     delete bench_;
   }
 
@@ -1117,6 +1128,9 @@ class Run {
       return fail_(std::string("cannot load the firmware image ") + hexPath_ + ": " +
                    bench_->loadError());
     }
+    if (!linesPath_.empty() && !bench_->startLineTrace(linesPath_)) {
+      return fail_("cannot write " + linesPath_);
+    }
     return Verdict::PASS;
   }
 
@@ -1487,6 +1501,7 @@ class Run {
   std::string display_;         // HARNESS_DISPLAY, or empty
   bool oled_;                   // and whether it is an OLED
   bool displayAgreed_ = false;  // the firmware's "Boot: display" line agreed with it
+  std::string linesPath_;       // the trace of every line (-T), or empty
   MonitoredBench* bench_;
   size_t mark_;
   uint32_t restartsAllowed_ = 0;
@@ -1574,10 +1589,22 @@ std::string stemOf(const std::string& path) {
   return stem;
 }
 
+// Makes a folder and the folders above it that are not there. False when it
+// is not a folder after all.
+bool makeFolder(const std::string& path) {
+  for (size_t at = path.find('/', 1); at != std::string::npos; at = path.find('/', at + 1)) {
+    mkdir(path.substr(0, at).c_str(), 0777);
+  }
+  mkdir(path.c_str(), 0777);
+  struct stat status;
+  return stat(path.c_str(), &status) == 0 && S_ISDIR(status.st_mode);
+}
+
 int main(int argc, char** argv) {
   bool verbose = false;
   bool wholeLog = false;
   bool logFiles = false;
+  std::string traceFolder;  // -T
   std::vector<const char*> paths;
   for (int i = 1; i < argc; i++) {
     if (strcmp(argv[i], "-v") == 0) {
@@ -1586,6 +1613,12 @@ int main(int argc, char** argv) {
       wholeLog = true;
     } else if (strcmp(argv[i], "-L") == 0) {
       logFiles = true;
+    } else if (strcmp(argv[i], "-T") == 0 && i + 1 < argc && argv[i + 1][0] != '-') {
+      traceFolder = argv[++i];
+    } else if (strcmp(argv[i], "-T") == 0) {
+      fprintf(stderr, "bench: -T wants the folder to write the traces to\n");
+      paths.clear();
+      break;
     } else if (argv[i][0] == '-') {
       fprintf(stderr, "bench: unknown option %s\n", argv[i]);
       paths.clear();
@@ -1595,12 +1628,16 @@ int main(int argc, char** argv) {
     }
   }
   if (paths.size() < 2) {
-    fprintf(stderr, "usage: bench <firmware.hex> <scenario>... [-v] [-l] [-L]\n");
+    fprintf(stderr, "usage: bench <firmware.hex> <scenario>... [-v] [-l] [-L] [-T <folder>]\n");
     return 2;
   }
   if (logFiles) {
     mkdir("sim/build", 0777);
     mkdir("sim/build/logs", 0777);
+  }
+  if (!traceFolder.empty() && !makeFolder(traceFolder)) {
+    fprintf(stderr, "bench: -T: %s is not a folder and cannot be made one\n", traceFolder.c_str());
+    return 2;
   }
   Summary summary;
   std::vector<uint8_t> image;
@@ -1629,7 +1666,8 @@ int main(int argc, char** argv) {
       continue;
     }
     const std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
-    Run run(paths[0], scenario, verbose, display);
+    const std::string traced = traceFolder.empty() ? "" : traceFolder + "/" + stemOf(scenario.path);
+    Run run(paths[0], scenario, verbose, display, traced.empty() ? "" : traced + ".trace");
     const Verdict verdict = run.go();
     const double seconds =
         std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
@@ -1652,12 +1690,18 @@ int main(int argc, char** argv) {
     if (verbose || verdict == Verdict::FAIL) {
       run.report();
     }
+    std::vector<std::string> logPaths;
     if (logFiles) {
-      const std::string logPath = "sim/build/logs/" + stemOf(scenario.path) + ".log";
-      std::ofstream out(logPath.c_str());
+      logPaths.push_back("sim/build/logs/" + stemOf(scenario.path) + ".log");
+    }
+    if (!traced.empty()) {
+      logPaths.push_back(traced + ".log");
+    }
+    for (size_t p = 0; p < logPaths.size(); p++) {
+      std::ofstream out(logPaths[p].c_str());
       out << run.log();
       if (!out) {
-        fprintf(stderr, "bench: cannot write %s\n", logPath.c_str());
+        fprintf(stderr, "bench: cannot write %s\n", logPaths[p].c_str());
       }
     }
     summary.add(scenario.name, run);

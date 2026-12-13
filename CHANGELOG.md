@@ -225,6 +225,13 @@ new, which makes it a minor version.
   used: 3,395 B and 3,392 B, low-water mark 731 B and 861 B (1,157 B on the ST7796, 549 B
   before), and the OLED set runs `ram-mirror-report` too. Eight self-tests pin the new
   refusals.
+- Two images can be compared line for line. `sh sim/run.sh -T <folder>` writes, for each
+  scenario, a trace of all 36 lines of the cable - what the Mega does on each, its level,
+  who changed it and at which cycle (`sim/LineTrace.h`) - and the scenario's log;
+  `scripts/trace/compare.py --lines` compares two such folders record for record, and with
+  `--untimed` what the firmware itself does on the lines, in order, wherever its cycles and
+  the refresh interrupt fall. Two runs of one image are the same to the cycle. The bench's
+  self-test pins the option's three refusals; without `-T` the bench does none of it.
 
 ### Repository set-up
 

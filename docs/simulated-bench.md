@@ -59,8 +59,9 @@ is `ram-mirror-report`, `ram-ledger-report` and `memory-viewers`.
 
 `-v` prints what the monitors saw, and at the end what the run judged and the worst it saw: the
 image, its `Boot:` lines, the longest refresh gap and the fights over all scenarios. `-l` prints
-the whole serial log, `-L` writes each scenario's to `sim/build/logs/<scenario>.log`. They may
-stand anywhere on the line. `run.sh` says which image it runs, the PlatformIO environment that
+the whole serial log, `-L` writes each scenario's to `sim/build/logs/<scenario>.log`, `-T
+<folder>` each scenario's trace of every line of the cable and its log to the folder
+([two images compared](#two-images-compared)). They may stand anywhere on the line. `run.sh` says which image it runs, the PlatformIO environment that
 built it and when, and warns when a source under `M1TestHarness/` or `src/` is newer. The bench
 reads the image itself and refuses one it cannot read in full: a bad line, a gap, no
 end-of-file record. Its exit status is 0 when every scenario passed or was skipped, 1 when one
@@ -256,6 +257,54 @@ bus check's pulse on a shorted line, `TEST*` driven low against a line held high
 three lines - has a length, and a firmware that drives the line for longer fails. Bounds are
 read from a run with `-v`, which prints each line's fights, and given room for a few
 instructions more.
+
+## Two images compared
+
+A change that must not change what the harness does - code moved, a helper written once,
+dead code taken out - is shown so on the bench: the scenarios its code runs in, run on the
+image before it and on the image after it, every line of the cable and the serial log the
+same. `-T <folder>` writes both for each scenario: `<folder>/<scenario>.trace`, all 36 lines
+from the `target` step to the end, and `<folder>/<scenario>.log`, the log as `-L` writes it.
+Then one command compares them:
+
+```sh
+FIRMWARE_HEX=before.hex sh sim/run.sh -T /tmp/before sim/scenarios/short/boot-revg.scn
+FIRMWARE_HEX=after.hex  sh sim/run.sh -T /tmp/after  sim/scenarios/short/boot-revg.scn
+python3 -B scripts/trace/compare.py --lines /tmp/before /tmp/after   # or --lines --untimed
+```
+
+It takes two folders, every trace compared with the one of the same name, or two files;
+exit status 0 the same, 1 different, 2 what it cannot read.
+
+**The trace** (`sim/LineTrace.h`) has a record for every change of a line: the Mega cycles
+since the record before; who made it - the firmware, by the register it wrote (`PORTA`,
+`DDRA`), the refresh interrupt (`porta`), the board by itself (`board`: the interface's
+clock, a Z80), a step of the scenario (`step`); and every line that changed, with what the
+Mega does on it and its level: drives it high or low (`H`, `L`), drives it and something
+holds it the other way (`h`, `l`), pulls it up (`u`, or `d` where the board holds it low),
+lets it go (`1` and `0` the board's level, `z` nothing drives it). The serial log's lines
+stand between the records, where they ended. Two runs of one image write the same trace and
+log, byte for byte: simavr, the board models and the scenario's steps all go by the Mega's
+cycles.
+
+**The same** (`--lines`) is every record the same - the lines, their levels and directions,
+who changed them and at which cycle. A moved edge, a level, a cycle more or less is a
+difference; the first is named with its time and the last log line before it, and nothing
+after it is judged, since from there on everything may be shifted. An image changed without
+moving a cycle passes. Two build ids of different lengths move every cycle after the boot
+line that sends them: build both images from commits, or both from a changed tree.
+
+**The same in order** (`--lines --untimed`) is what the firmware itself does on every line -
+drives it high or low, pulls it up, lets it go - the same, change for change, whenever it
+happens. A change that moves a cycle anywhere moves everything after it, and the refresh
+interrupt then falls between other cycles than before; this is what has to stay the same
+then. The interrupt's own writes are left out (the `refresh` step judges them), and so are
+the levels the board answers with: the log shows what the firmware made of them. It says
+where the times part, which shows a pulse made longer or a takeover that takes longer.
+
+A trace can be large: `boot-revg` 6.5 MB, `rom-detection` 21 MB, `ei-writes-declined` 0.14
+MB, and with a Z80 running on the cable (`z80 running`) its every cycle: `target-outward-moved`
+620 MB. Without `-T` none of it is done, and the bench runs as fast as before.
 
 ## The bench against a logic analyser
 

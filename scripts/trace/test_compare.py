@@ -11,6 +11,7 @@ recording before it is "captured", and the comparison has to find exactly
 that.
 """
 
+import contextlib
 import io
 import math
 import os
@@ -538,6 +539,176 @@ class CommandLine(unittest.TestCase):
         self.assertEqual(status, 0)
         self.assertIn("refresh", text)
         self.assertIn("CAS falls", text)
+
+
+# ---------------------------------------------------------------------------
+# --lines: two runs of the bench, every line of the cable (sim/LineTrace.h)
+# ---------------------------------------------------------------------------
+
+# Two reads of the ROM, at 01 and at 00, with a DRAM refresh after the first: the
+# interrupt handler puts row 0 on the address lines - A0 low - and pulses RAS*. The
+# firmware's next write of the address, 00, then changes nothing on the lines, and the
+# bench writes its record all the same, with no line in it (sim/LineTrace.h).
+HEADER = ["# Every line of the cable, simulated bench (sim/LineTrace.h)",
+          "# lines RAS* RD* A0 A1 D0", "# ports E D A A F", "0 start RAS*=u RD*=u A0=z A1=z D0=z"]
+RUN = ["> [INFO] Boot: build fba5b62 (PlatformIO), library 2.2.1",
+       "10 DDRE RAS*=H", "2 DDRD RD*=H", "2 DDRA A0=L A1=L",
+       "> [INFO] ROM: START",
+       "5 PORTA A0=H", "1 PORTE RAS*=L", "1 PORTD RD*=L D0=1", "6 PORTD RD*=H D0=z",
+       "1 PORTE RAS*=H",
+       "20 porta A0=L", "1 porte RAS*=L", "8 porte RAS*=H",
+       "15 PORTA", "1 PORTE RAS*=L", "1 PORTD RD*=L D0=0", "6 PORTD RD*=H D0=z",
+       "1 PORTE RAS*=H",
+       "> [INFO] ROM: RESULT PASS",
+       "30 end"]
+# The same reads from an image whose second comes 3 cycles later, after the refresh would
+# have come: the refresh falls after it, and its address write changes nothing.
+LATER = ["> [INFO] Boot: build 2a6fee7 (PlatformIO), library 2.2.1",
+         "10 DDRE RAS*=H", "2 DDRD RD*=H", "2 DDRA A0=L A1=L",
+         "> [INFO] ROM: START",
+         "5 PORTA A0=H", "1 PORTE RAS*=L", "1 PORTD RD*=L D0=1", "6 PORTD RD*=H D0=z",
+         "1 PORTE RAS*=H",
+         "38 PORTA A0=L", "1 PORTE RAS*=L", "1 PORTD RD*=L D0=0", "6 PORTD RD*=H D0=z",
+         "1 PORTE RAS*=H",
+         "5 porte RAS*=L", "8 porte RAS*=H",
+         "> [INFO] ROM: RESULT PASS",
+         "17 end"]
+
+
+def replaced(records, old, new):
+    assert records.count(old) == 1, old
+    return [new if record == old else record for record in records]
+
+
+class Lines(unittest.TestCase):
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+
+    def write(self, name, records, header=HEADER):
+        path = os.path.join(self.folder.name, name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as stream:
+            stream.write("\n".join(header + records) + "\n")
+        return path
+
+    def compare(self, records, other, *options):
+        out = io.StringIO()
+        with contextlib.redirect_stderr(io.StringIO()):
+            status = compare.main(["--lines", self.write("a/x.trace", records),
+                                   self.write("b/x.trace", other)] + list(options), out)
+        return status, out.getvalue()
+
+    def test_two_runs_of_one_image_are_the_same(self):
+        # The log lines may differ: an image's build id is in them.
+        other = replaced(RUN, RUN[0], "> [INFO] Boot: build 2a6fee7-dirty (PlatformIO)")
+        for options in ((), ("--untimed",)):
+            status, text = self.compare(RUN, other, *options)
+            self.assertEqual(status, 0, text)
+        self.assertIn("same       x.trace: 18 records, 0.0069 ms", self.compare(RUN, other)[1])
+        self.assertIn("in the same order, at the same times",
+                      self.compare(RUN, other, "--untimed")[1])
+
+    def test_a_refresh_between_other_cycles_is_no_difference_untimed(self):
+        status, text = self.compare(RUN, LATER)
+        self.assertEqual(status, 1, text)
+        self.assertIn("DIFFERENT  x.trace: record 10, at 0.0030 ms in A and 0.0041 ms in B", text)
+        self.assertIn("A: porta A0=L\n", text)
+        self.assertIn("B: PORTA A0=L\n", text)
+        self.assertIn("after the log line, in A: [INFO] ROM: START", text)
+        status, text = self.compare(RUN, LATER, "--untimed")
+        self.assertEqual(status, 0, text)
+        self.assertIn("in the same order, at other times from change 10 on (0.0045 ms in A, "
+                      "0.0041 ms in B, after the log line: [INFO] ROM: START)", text)
+
+    def test_a_moved_edge_is_a_difference(self):
+        later = replaced(RUN, "1 PORTD RD*=L D0=1", "2 PORTD RD*=L D0=1")
+        status, text = self.compare(RUN, later)
+        self.assertEqual(status, 1, text)
+        self.assertIn("record 7, at 0.0013 ms in A and 0.0014 ms in B", text)
+        self.assertIn("the same, 1 cycle(s) later in B: PORTD RD*=L D0=1", text)
+        # Not when it is the times alone that are not compared.
+        self.assertEqual(self.compare(RUN, later, "--untimed")[0], 0)
+
+    def test_another_level_the_firmware_drives_is_a_difference(self):
+        # The first read at 02, not 01.
+        other = replaced(RUN, "5 PORTA A0=H", "5 PORTA A1=H")
+        for options in ((), ("--untimed",)):
+            status, text = self.compare(RUN, other, *options)
+            self.assertEqual(status, 1, text)
+        self.assertIn("A0: A drives it high, B drives it low", text)
+        self.assertIn("A1: A drives it low, B drives it high", text)
+        self.assertIn("change 5 of the firmware", text)
+
+    def test_a_line_let_go_in_another_order_is_a_difference(self):
+        # RAS* let go with its pull-up on, as the library does; or its level first, which
+        # drives it low for a moment.
+        status, text = self.compare(RUN[:-1] + ["1 DDRE RAS*=u"] + RUN[-1:],
+                                    RUN[:-1] + ["1 PORTE RAS*=L", "1 DDRE RAS*=1"] + RUN[-1:],
+                                    "--untimed")
+        self.assertEqual(status, 1, text)
+        self.assertIn("change 15 of the firmware", text)
+        self.assertIn("RAS*: A pulls it up, B drives it low", text)
+        status, text = self.compare(RUN[:-1] + ["1 DDRE RAS*=u"] + RUN[-1:],
+                                    RUN[:-1] + ["1 PORTE RAS*=L", "1 DDRE RAS*=1",
+                                                "1 PORTE RAS*=u"] + RUN[-1:], "--untimed")
+        self.assertIn("RAS*: A pulls it up, B drives it low", text)
+        status, text = self.compare(RUN[:-1] + ["1 PORTE RAS*=L", "1 DDRE RAS*=1"] + RUN[-1:],
+                                    RUN[:-1] + ["1 PORTE RAS*=L", "1 DDRE RAS*=1"] + RUN[-1:],
+                                    "--untimed")
+        self.assertEqual(status, 0, text)
+
+    def test_an_extra_cycle_is_a_difference(self):
+        read = ["1 PORTE RAS*=L", "1 PORTD RD*=L D0=0", "6 PORTD RD*=H D0=z", "1 PORTE RAS*=H"]
+        extra = RUN[:-2] + read + RUN[-2:]
+        status, text = self.compare(RUN, extra)
+        self.assertEqual(status, 1, text)
+        self.assertIn("A: the end of the scenario", text)
+        status, text = self.compare(RUN, extra, "--untimed")
+        self.assertEqual(status, 1, text)
+        self.assertIn("A ends after 14 change(s) of the firmware; the other goes on at 0.0051 ms: "
+                      "PORTE RAS*=L", text)
+
+    def test_the_levels_the_board_answers_with_are_compared_only_with_the_times(self):
+        other = replaced(RUN, "1 PORTD RD*=L D0=1", "1 PORTD RD*=L D0=0")
+        status, text = self.compare(RUN, other)
+        self.assertEqual(status, 1, text)
+        self.assertIn("A: PORTD RD*=L D0=1\n", text)
+        self.assertEqual(self.compare(RUN, other, "--untimed")[0], 0)
+
+    def test_folders_compare_each_trace_with_its_namesake(self):
+        self.write("a/one.trace", RUN)
+        self.write("b/one.trace", RUN)
+        self.write("a/two.trace", RUN)
+        self.write("a/two.log", ["not a trace"], header=[])
+        out = io.StringIO()
+        status = compare.main(["--lines", os.path.join(self.folder.name, "a"),
+                               os.path.join(self.folder.name, "b")], out)
+        self.assertEqual(status, 1, out.getvalue())
+        self.assertIn("same       one.trace", out.getvalue())
+        self.assertIn("DIFFERENT  two.trace: only in %s" % os.path.join(self.folder.name, "a"),
+                      out.getvalue())
+        self.assertIn("1 of 2 trace(s) differ", out.getvalue())
+
+    def test_what_cannot_be_compared_ends_with_status_two(self):
+        cut = RUN[:-1]
+        self.assertEqual(self.compare(RUN, cut)[0], 2)
+        self.assertEqual(self.compare(cut, cut, "--untimed")[0], 2)
+        self.assertEqual(self.compare(RUN, RUN[:5] + ["5 PORTA A9=H"] + RUN[5:])[0], 2)
+        self.assertEqual(self.compare(RUN, RUN[:5] + ["5 PORTA A0=Q"] + RUN[5:])[0], 2)
+        self.assertEqual(self.compare(RUN, RUN[:5] + ["five PORTA A0=H"] + RUN[5:])[0], 2)
+        self.assertEqual(self.compare(RUN, RUN + ["1 PORTE RAS*=L"])[0], 2)  # after the end
+        out = io.StringIO()
+        with contextlib.redirect_stderr(io.StringIO()):
+            other = self.write("c/x.trace", RUN, header=[HEADER[0], "# lines RAS* RD* A0 A1 D1",
+                                                         HEADER[2], HEADER[3].replace("D0", "D1")])
+            self.assertEqual(compare.main(["--lines", self.write("a/x.trace", RUN), other], out), 2)
+            empty = os.path.join(self.folder.name, "empty")
+            os.makedirs(empty)
+            self.assertEqual(compare.main(["--lines", empty, empty], out), 2)
+            self.assertEqual(compare.main(["--lines", self.write("a/x.trace", RUN)], out), 2)
+            self.assertEqual(compare.main(["--untimed", self.write("a/x.trace", RUN), other],
+                                          out), 2)
 
 
 if __name__ == "__main__":

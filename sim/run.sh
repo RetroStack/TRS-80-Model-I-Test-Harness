@@ -10,11 +10,14 @@
 #   sh sim/run.sh -v ...                with the monitors' report
 #   sh sim/run.sh -l ...                with the whole serial log
 #   sh sim/run.sh -L ...                each scenario's whole log in sim/build/logs
+#   sh sim/run.sh -T <folder> ...       each scenario's trace of every line of
+#                                       the cable, and its log, in the folder:
+#                                       to compare two images (sim/bench.cpp)
 #   sh sim/run.sh --build               only build the bench
 #   sh sim/run.sh --hex                 only say which image a run takes, and
 #                                       print its path (sim/selftest.sh)
 #
-# -v, -l, -L, --build and --hex may stand anywhere. The firmware image is the
+# -v, -l, -L, -T, --build and --hex may stand anywhere. The firmware image is the
 # file named by FIRMWARE_HEX. Without it, it is PlatformIO's: that of
 # mega2560_ci (the library at its pinned commit) when it is the only one or
 # the newer, else that of mega2560 (your library checkout) - build it first,
@@ -39,26 +42,38 @@ cd "$(dirname "$0")/.."
 # steps are marked "oled" and whose "ram used below" gives an oled figure.
 oled_set="sim/scenarios/short/ram-mirror-report.scn sim/scenarios/short/ram-ledger-report.scn sim/scenarios/short/memory-viewers.scn"
 
-# -v, -l and -L go on to the bench (see sim/bench.cpp); short, long and oled name the sets.
+# -v, -l, -L and -T go on to the bench (see sim/bench.cpp); short, long and oled name the sets.
 options=""
 scenarios=""
 build_only=false
 hex_only=false
+trace_folder=""
+folder_next=false
 for argument in "$@"; do
+  if [ "$folder_next" = true ]; then
+    trace_folder="$argument"
+    folder_next=false
+    continue
+  fi
   case "$argument" in
     -v | -l | -L) options="$options $argument" ;;
+    -T) folder_next=true ;;
     --build) build_only=true ;;
     --hex) hex_only=true ;;
     short) scenarios="$scenarios $(echo sim/scenarios/short/*.scn)" ;;
     long) scenarios="$scenarios $(echo sim/scenarios/long/*.scn)" ;;
     oled) scenarios="$scenarios $oled_set" ;;
     -*)
-      echo "run.sh: unknown option $argument (-v, -l, -L, --build, --hex)" >&2
+      echo "run.sh: unknown option $argument (-v, -l, -L, -T <folder>, --build, --hex)" >&2
       exit 2
       ;;
     *) scenarios="$scenarios $argument" ;;
   esac
 done
+if [ "$folder_next" = true ]; then
+  echo "run.sh: -T wants the folder to write the traces to" >&2
+  exit 2
+fi
 
 # The firmware image (see above): sets hex, and env to the PlatformIO
 # environment that built it, or nothing when the path does not say. Exits 2
@@ -158,4 +173,4 @@ if [ -z "$scenarios" ]; then
   scenarios="$(echo sim/scenarios/short/*.scn sim/scenarios/long/*.scn)"
 fi
 # shellcheck disable=SC2086
-exec "$bench" "$hex" $scenarios $options
+exec "$bench" "$hex" $scenarios $options ${trace_folder:+-T} ${trace_folder:+"$trace_folder"}
