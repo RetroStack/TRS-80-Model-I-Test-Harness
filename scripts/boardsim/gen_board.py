@@ -15,7 +15,10 @@ written here by hand except what a part type does (parts.py).
 
 Options:
     --check        do not write; fail if a committed board or this generator
-                   differs from scripts/generated.sha256 (no reference needed)
+                   differs from scripts/generated.sha256, or if the manifest
+                   cannot be compared - a file or the manifest missing (no
+                   reference needed; a difference in another generator's files
+                   is left to scripts/generated_manifest.py)
     --full-check   do not write; fail if the committed file differs from what
                    would be written (scripts/check.sh uses this with the reference)
 
@@ -37,6 +40,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import parts  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
+GENERATOR = "scripts/boardsim/gen_board.py"
 OUT_DIR = REPO / "test" / "support" / "boardsim" / "boards"
 
 # board key -> (netlist file, C++ namespace, title)
@@ -474,9 +478,14 @@ def main():
     args = parser.parse_args()
 
     if args.check:
-        # The manifest's entries for the boards and this generator.
+        # The manifest's entries for the boards and this generator. A manifest that could
+        # not compare at all says why on stderr and nothing on stdout; a difference in a
+        # dictionary or the QR vectors alone also ends in status 1, and is not this check's.
         result = subprocess.run([sys.executable, "-B", str(REPO / "scripts" / "generated_manifest.py")],
                                 capture_output=True, text=True)
+        if result.returncode != 0 and not result.stdout.strip():
+            fail(result.stderr.strip() or "generated_manifest.py failed (exit status %d)" %
+                 result.returncode)
         board_lines = [line for line in result.stdout.splitlines()
                        if line.startswith(("test/support/boardsim/boards/", "scripts/boardsim/"))]
         if board_lines:
@@ -494,7 +503,7 @@ def main():
         path = OUT_DIR / (namespace + ".h")
         if args.full_check:
             if not path.is_file() or path.read_text() != text:
-                stale.append(path.name)
+                stale.append(str(path.relative_to(REPO)))
             continue
         OUT_DIR.mkdir(parents=True, exist_ok=True)
         path.write_text(text)
@@ -502,7 +511,10 @@ def main():
             path.relative_to(REPO), len(model.net_names) - 1, len(model.refs),
             len(model.simulated), len(model.elements), len(model.links)))
     if stale:
-        fail("out of date: %s (run scripts/boardsim/gen_board.py)" % ", ".join(stale))
+        fail("\n".join("%s is not what %s writes now: run %s, then "
+                       "scripts/diagnosis/gen_dictionary.py, then "
+                       "scripts/generated_manifest.py --write" % (path, GENERATOR, GENERATOR)
+                       for path in stale))
 
 
 if __name__ == "__main__":

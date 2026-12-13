@@ -52,7 +52,8 @@ CI requires the formatting rule (`CHECK_REQUIRE=format`), so there a skip of it 
 Never edit these: change their generator, or what they are computed from, and run it.
 `scripts/check.sh` compares each with the sha256 in `scripts/generated.sha256` (rule 19),
 the dictionaries with a hash of their sources (rule 11), and the packed texts with what
-the generator writes now (rule 23).
+the generator writes now (rule 23). A file that differs is named with the generator to run
+and every step after it.
 
 | Files | Generator | Needs |
 | --- | --- | --- |

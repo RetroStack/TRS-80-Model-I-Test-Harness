@@ -70,6 +70,14 @@ new, which makes it a minor version.
   a 128 x 160 panel there is not, and the board map's those of a layout it no longer
   draws; the 320 x 170 and 160 x 128 panels are tested as they are. `scripts/check.sh`
   rule 5 fails when the library pin moves until that table names the new commit.
+- The generators' checks name the right next step: a board map that differs names
+  `gen_board_map.py`, not the hour-long `gen_dictionary.py`; every generated file that
+  differs names its generator and each step after it, down to
+  `generated_manifest.py --write`, and a changed generator script is told so in its own
+  words. `gen_board.py --check` fails where the manifest cannot be compared - a board file
+  or the manifest missing - where it passed. `scripts/emu_facts.py` checks all ten of its
+  facts again: the emulator took the first call for the value of a bare `--lowercase` and
+  stopped it after two.
 
 ### Repository set-up
 

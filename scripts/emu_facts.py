@@ -45,7 +45,9 @@ class Machine:
     def __init__(self, emulator, preset, lowercase=False):
         self.args = [emulator, "tool", "--preset", preset, "--speed", "max"]
         if lowercase:
-            self.args.append("--lowercase")
+            # With its value: the emulator's --lowercase takes an optional true or false,
+            # and a bare one would take the first call for it.
+            self.args.append("--lowercase=true")
         self.calls = []
 
     def write(self, address, data):

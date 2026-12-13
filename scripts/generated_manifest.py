@@ -3,9 +3,19 @@
 the sha256 of each: scripts/generated.sha256.
 
 A generated file changes through its generator only. scripts/check.sh compares the manifest
-with the files, which needs neither the TRS80_M1_Info reference nor clang-format: a hand edit
-of a dictionary, a board model or parts-coverage.md fails it, and so does a change to
-gen_board.py or parts.py that was not followed by a run of it.
+with the files (rule 19), which needs neither the TRS80_M1_Info reference nor clang-format: a
+hand edit of a dictionary, a board model or parts-coverage.md fails it, and so does a change to
+gen_board.py or parts.py that was not followed by a run of it. Each difference names the
+generator to run and every step after it.
+
+The files are in four groups (GROUPS), one per generator:
+    board models   scripts/boardsim/gen_board.py, from the netlists (TRS80_M1_INFO); three
+                   of the boards are sources of the fault tables, so those follow
+    fault tables   scripts/diagnosis/gen_dictionary.py, about an hour on all cores
+    QR vectors     scripts/qr/make_vectors.py, with the encoders its docstring names
+    board map      scripts/boardmap/gen_board_map.py, from the KiCad boards (TRS80_KICAD)
+scripts/boardsim/gen_board.py --check runs this comparison as well, and fails on the board
+models' lines only.
 
 Usage:
     python3 scripts/generated_manifest.py           compare; exit status 1 on a difference
@@ -20,40 +30,74 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MANIFEST = "scripts/generated.sha256"
+SELF = "scripts/generated_manifest.py"
 
-# What scripts/boardsim/gen_board.py writes, and the files it is made of: the dictionaries'
-# own sources hash covers the three boards they are computed on, not the other three.
-BOARDS = [
-    "scripts/boardsim/gen_board.py",
-    "scripts/boardsim/parts.py",
-    "test/support/boardsim/boards/BoardAlps.h",
-    "test/support/boardsim/boards/BoardEi.h",
-    "test/support/boardsim/boards/BoardRevA.h",
-    "test/support/boardsim/boards/BoardRevD.h",
-    "test/support/boardsim/boards/BoardRevE.h",
-    "test/support/boardsim/boards/BoardRevG.h",
+
+class Group:
+    """Files one generator writes - and the generator, with what else it reads, where no
+    other hash covers them - and what to run when one of them differs."""
+
+    def __init__(self, name, generator, needs, then, inputs, outputs, by_hand=""):
+        self.name = name
+        self.generator = generator
+        self.needs = needs  # what the generator needs, in brackets after it
+        self.then = then  # the generators that have to run after it
+        self.inputs = inputs  # the generator and its own modules
+        self.outputs = outputs  # what it writes
+        self.by_hand = by_hand  # the way back from a hand edit, where running it is long
+
+    def advice(self, path):
+        steps = ["run %s%s" % (self.generator, " (%s)" % self.needs if self.needs else "")]
+        steps += ["then " + step for step in self.then]
+        steps.append("then %s --write" % SELF)
+        if path in self.inputs:
+            return "%s has changed since %s last wrote the %s: %s" % (
+                path, "it" if path == self.generator else self.generator, self.name,
+                ", ".join(steps))
+        return "%s is not what %s writes now: %s%s" % (
+            path, self.generator, self.by_hand, ", ".join(steps))
+
+
+GROUPS = [
+    # What scripts/boardsim/gen_board.py writes, and the files it is made of: the
+    # dictionaries' own sources hash covers the three boards they are computed on, not the
+    # other three.
+    Group("board models", "scripts/boardsim/gen_board.py", "TRS80_M1_INFO",
+          ["scripts/diagnosis/gen_dictionary.py"],
+          ["scripts/boardsim/gen_board.py",
+           "scripts/boardsim/parts.py"],
+          ["test/support/boardsim/boards/BoardAlps.h",
+           "test/support/boardsim/boards/BoardEi.h",
+           "test/support/boardsim/boards/BoardRevA.h",
+           "test/support/boardsim/boards/BoardRevD.h",
+           "test/support/boardsim/boards/BoardRevE.h",
+           "test/support/boardsim/boards/BoardRevG.h"]),
+    # What scripts/diagnosis/gen_dictionary.py writes. Its sources are hashed into these
+    # files themselves (gen_dictionary.py --check); this covers their bodies.
+    Group("fault tables", "scripts/diagnosis/gen_dictionary.py", "", [], [],
+          ["M1TestHarness/dictionaries/DictionaryEi.h",
+           "M1TestHarness/dictionaries/DictionaryRevG.h",
+           "M1TestHarness/dictionaries/DictionaryRevGEi.h",
+           "M1TestHarness/dictionaries/DictionaryValues.h",
+           "docs/reference/parts-coverage.md"],
+          by_hand="git checkout it if it was edited by hand, or "),
+    # What scripts/qr/make_vectors.py writes, and the script: the QR encoder's test symbols.
+    Group("QR vectors", "scripts/qr/make_vectors.py", "the encoders its docstring names", [],
+          ["scripts/qr/make_vectors.py"],
+          ["test/test_qr_code/vectors.h"]),
+    # What scripts/boardmap/gen_board_map.py writes from RetroStack's KiCad boards, and the
+    # script: the board map's places (rule 22 compares it with the boards when TRS80_KICAD is
+    # set).
+    Group("board map", "scripts/boardmap/gen_board_map.py", "TRS80_KICAD", [],
+          ["scripts/boardmap/gen_board_map.py"],
+          ["M1TestHarness/BoardMaps.h"]),
 ]
-# What scripts/diagnosis/gen_dictionary.py writes. Its sources are hashed into these files
-# themselves (gen_dictionary.py --check); this covers their bodies.
-DICTIONARIES = [
-    "M1TestHarness/dictionaries/DictionaryEi.h",
-    "M1TestHarness/dictionaries/DictionaryRevG.h",
-    "M1TestHarness/dictionaries/DictionaryRevGEi.h",
-    "M1TestHarness/dictionaries/DictionaryValues.h",
-    "docs/reference/parts-coverage.md",
-]
-# What scripts/qr/make_vectors.py writes, and the script: the QR encoder's test symbols.
-QR_VECTORS = [
-    "scripts/qr/make_vectors.py",
-    "test/test_qr_code/vectors.h",
-]
-# What scripts/boardmap/gen_board_map.py writes from RetroStack's KiCad boards, and the
-# script: the board map's places (rule 22 compares it with the boards when TRS80_KICAD is set).
-BOARD_MAP = [
-    "scripts/boardmap/gen_board_map.py",
-    "M1TestHarness/BoardMaps.h",
-]
-FILES = BOARDS + DICTIONARIES + QR_VECTORS + BOARD_MAP
+# In the manifest's order: each group's generator files, then what it writes.
+FILES = [path for group in GROUPS for path in group.inputs + group.outputs]
+
+
+def group_of(path):
+    return next(group for group in GROUPS if path in group.inputs + group.outputs)
 
 
 def digest(path):
@@ -71,7 +115,9 @@ def main():
     arguments = parser.parse_args()
     missing = [path for path in FILES if not os.path.isfile(os.path.join(ROOT, path))]
     if missing:
-        sys.exit("generated_manifest.py: missing: " + ", ".join(missing))
+        sys.exit("generated_manifest.py: missing: " + ", ".join(
+            "%s (%s, %s)" % (path, group_of(path).name, group_of(path).generator)
+            for path in missing))
     if arguments.write:
         with open(os.path.join(ROOT, MANIFEST), "w", encoding="ascii") as handle:
             handle.write(text())
@@ -83,22 +129,18 @@ def main():
     except FileNotFoundError:
         sys.exit("generated_manifest.py: no %s (run it with --write)" % MANIFEST)
     recorded = {}
-    for line in lines:
+    for number, line in enumerate(lines, 1):
+        if "  " not in line:
+            sys.exit("generated_manifest.py: %s line %d is not '<sha256>  <path>' (run it with "
+                     "--write)" % (MANIFEST, number))
         value, path = line.split("  ", 1)
         recorded[path] = value
     differing = [path for path in FILES if recorded.get(path) != digest(path)]
     extra = sorted(set(recorded) - set(FILES))
     for path in differing:
-        if path in BOARDS:
-            how = "run scripts/boardsim/gen_board.py, then scripts/diagnosis/gen_dictionary.py"
-        elif path in QR_VECTORS:
-            how = "run scripts/qr/make_vectors.py"
-        else:
-            how = "run scripts/diagnosis/gen_dictionary.py"
-        print("%s is not what its generator wrote: %s, then this script with --write" %
-              (path, how))
+        print(group_of(path).advice(path))
     for path in extra:
-        print("%s is in %s and not a generated file" % (path, MANIFEST))
+        print("%s is in %s and not a generated file: run %s --write" % (path, MANIFEST, SELF))
     return 1 if differing or extra else 0
 
 

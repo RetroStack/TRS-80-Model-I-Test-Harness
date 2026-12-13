@@ -430,8 +430,8 @@ def main():
         stale = [path for path, text in files.items()
                  if not os.path.exists(os.path.join(ROOT, path)) or read(path) != text]
         if stale:
-            fail("not what the sources give: %s (run scripts/texts/gen_texts.py)" %
-                 ", ".join(stale))
+            fail("\n".join("%s is not what scripts/texts/gen_texts.py writes now from the "
+                           "sources: run scripts/texts/gen_texts.py" % path for path in stale))
         return
     for path, text in files.items():
         os.makedirs(os.path.dirname(os.path.join(ROOT, path)), exist_ok=True)

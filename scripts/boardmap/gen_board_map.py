@@ -322,7 +322,9 @@ def main():
     text = write_header(kicad)
     if args.check:
         if not OUT.is_file() or OUT.read_text(encoding="utf-8") != text:
-            fail("%s differs from what the KiCad boards give: run it again" % OUT.relative_to(REPO))
+            fail("%s is not what scripts/boardmap/gen_board_map.py writes now from the KiCad "
+                 "boards: run scripts/boardmap/gen_board_map.py, then "
+                 "scripts/generated_manifest.py --write" % OUT.relative_to(REPO))
         print("gen_board_map.py: %s is current" % OUT.relative_to(REPO))
         return
     OUT.write_text(text, encoding="utf-8")
