@@ -12,14 +12,14 @@ The source files of this repository stay under the MIT License.
 | --- | --- | --- | --- |
 | TRS-80 Model I Arduino Library | 2.2.1, commit `75512219b9c167e1e0170a01bd9b33a315f189f4` | MIT | https://github.com/RetroStack/TRS-80-Model-I-Arduino-Library |
 | SD | 1.3.0 | GPL-3.0 | https://github.com/arduino-libraries/SD |
-| Adafruit GFX Library | 1.12.6 | BSD | https://github.com/adafruit/Adafruit-GFX-Library |
+| Adafruit GFX Library | 2.0.1 | BSD | https://github.com/adafruit/Adafruit-GFX-Library |
 | Adafruit BusIO | 1.17.4 | MIT | https://github.com/adafruit/Adafruit_BusIO |
-| Adafruit ST7735 and ST7789 Library | 1.11.0 | MIT | https://github.com/adafruit/Adafruit-ST7735-Library |
-| Adafruit ILI9341 | 1.6.3 | MIT | https://github.com/adafruit/Adafruit_ILI9341 |
-| Adafruit HX8357 Library | 1.1.20 | MIT | https://github.com/adafruit/Adafruit_HX8357_Library |
-| Adafruit SSD1306 | 2.5.16 | BSD | https://github.com/adafruit/Adafruit_SSD1306 |
-| Adafruit SH110X | 2.1.14 | BSD | https://github.com/adafruit/Adafruit_SH110x |
-| Arduino AVR core | `arduino:avr` 1.8.7 | LGPL-2.1 | https://github.com/arduino/ArduinoCore-avr |
+| Adafruit ST7735 and ST7789 Library | 1.12.0 | MIT | https://github.com/adafruit/Adafruit-ST7735-Library |
+| Adafruit ILI9341 | 1.7.1 | MIT | https://github.com/adafruit/Adafruit_ILI9341 |
+| Adafruit HX8357 Library | 1.2.0 | MIT | https://github.com/adafruit/Adafruit_HX8357_Library |
+| Adafruit SSD1306 | 2.5.18 | BSD | https://github.com/adafruit/Adafruit_SSD1306 |
+| Adafruit SH110X | 2.1.15 | BSD | https://github.com/adafruit/Adafruit_SH110x |
+| Arduino AVR core | `arduino:avr` 1.8.8 | LGPL-2.1 | https://github.com/arduino/ArduinoCore-avr |
 | avr-libc, in the AVR toolchain | as the core installs it | modified BSD | https://github.com/avrdudes/avr-libc |
 
 Each image links the TRS-80 Model I library, SD, Adafruit GFX, Adafruit BusIO, the AVR core

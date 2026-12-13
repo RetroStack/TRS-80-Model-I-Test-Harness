@@ -25,6 +25,23 @@ new, which makes it a minor version.
   said those pages would go live when RetroStack's site was next deployed; the site has no
   such pages - they have to be written first (TODO.md, "Repository set-up"). Until then the
   user guide is read on GitHub ([troubleshooting](docs/troubleshooting.md)).
+- **Newer display libraries and AVR core.** Building it yourself, install Adafruit GFX
+  Library 2.0.1 - a new major version - with the panel's driver at its new version, and the
+  "Arduino AVR Boards" 1.8.8 (README). No panel has shown a picture drawn with them yet.
+
+### Libraries
+
+- Built with Adafruit GFX Library 2.0.1 (1.12.6 before), Adafruit ST7735 and ST7789 Library
+  1.12.0 (1.11.0), Adafruit ILI9341 1.7.1 (1.6.3), Adafruit HX8357 Library 1.2.0 (1.1.20),
+  Adafruit SSD1306 2.5.18 (2.5.16), Adafruit SH110X 2.1.15 (2.1.14) and the Arduino AVR core
+  1.8.8 (1.8.7), with the same compiler. BusIO 1.17.4 and SD 1.3.0 are unchanged.
+- Every image is about 1.4 KB larger in flash and holds about 20 B more static RAM (22 B on
+  the ST7796): GFX 2.0 draws characters and lines with larger routines, and its classes
+  have two more virtual functions, whose tables are kept in RAM. The largest image, the
+  ST7735 one, is 225,917 B of the 248,000 B budget; the SH1106 image, 3,650 B of static
+  RAM, has 180 B of its budget to spare (200 B), the SSD1306 307 B (325 B). Heap and stack
+  hold 3,256 B at most in `ram-mirror-report.scn` (3,244 B); its untouched RAM is 549 B on
+  the PlatformIO image (583 B) and 431 B on the arduino-cli one (462 B).
 
 ### Repository set-up
 

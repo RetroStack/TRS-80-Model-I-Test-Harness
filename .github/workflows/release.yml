@@ -121,12 +121,12 @@ jobs:
           cp -R "$(arduino-cli config get directories.user)/libraries" "source/${name}/libraries"
           cp -R .ci-libraries/TRS-80-Model-I-Arduino-Library "source/${name}/libraries/"
           rm -rf "source/${name}/libraries/TRS-80-Model-I-Arduino-Library/.git"
-          cp -R "$HOME/.arduino15/packages/arduino/hardware/avr/1.8.7" \
-            "source/${name}/arduino-avr-core-1.8.7"
+          cp -R "$HOME/.arduino15/packages/arduino/hardware/avr/1.8.8" \
+            "source/${name}/arduino-avr-core-1.8.8"
           cat > "source/${name}/SOURCE.txt" <<SOURCE
           The source of the images of ${TAG}: M1TestHarness/ is the firmware (MIT), libraries/
           the libraries it was built with (SD under the GPL-3.0; the others as each says), and
-          arduino-avr-core-1.8.7/ the Arduino AVR core. Built with arduino-cli 1.4.1:
+          arduino-avr-core-1.8.8/ the Arduino AVR core. Built with arduino-cli 1.4.1:
           arduino-cli compile --fqbn arduino:avr:mega --libraries libraries M1TestHarness
           (with -DHARNESS_DISPLAY=HARNESS_DISPLAY_<display>; see M1TestHarness/config.h).
           SOURCE

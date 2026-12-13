@@ -37,11 +37,11 @@
 // The library that has the driver of the panel, and the version every build
 // in CI is made with:
 //
-//   1  Adafruit ST7735 and ST7789 Library  1.11.0  (the first to have the ST7796)
-//   2  Adafruit ILI9341                    1.6.3
-//   3  Adafruit HX8357 Library             1.1.20
-//   4  Adafruit SSD1306                    2.5.16
-//   5  Adafruit SH110X                     2.1.14
+//   1  Adafruit ST7735 and ST7789 Library  1.12.0  (the ST7796 since 1.11.0)
+//   2  Adafruit ILI9341                    1.7.1
+//   3  Adafruit HX8357 Library             1.2.0
+//   4  Adafruit SSD1306                    2.5.18
+//   5  Adafruit SH110X                     2.1.15
 //
 // Library 1 is installed by both build paths (platformio.ini, the Arduino
 // Library Manager). For another panel install its library as well: in the

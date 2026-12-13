@@ -84,10 +84,10 @@ avrdude -p atmega2560 -c wiring -P <port> -b 115200 -D -U flash:w:<file>.hex:i
 
 ### Building with the Arduino IDE
 
-1. Install the board package "Arduino AVR Boards" 1.8.7 and select "Arduino Mega or Mega
+1. Install the board package "Arduino AVR Boards" 1.8.8 and select "Arduino Mega or Mega
    2560".
-2. Install with the Library Manager: Adafruit GFX Library 1.12.6, Adafruit BusIO 1.17.4,
-   Adafruit ST7735 and ST7789 Library 1.11.0 and SD 1.3.0. Another display needs its own
+2. Install with the Library Manager: Adafruit GFX Library 2.0.1, Adafruit BusIO 1.17.4,
+   Adafruit ST7735 and ST7789 Library 1.12.0 and SD 1.3.0. Another display needs its own
    library as well; `M1TestHarness/config.h` lists them with their versions.
 3. Put the [TRS-80 Model I Arduino Library](https://github.com/RetroStack/TRS-80-Model-I-Arduino-Library)
    into your Arduino `libraries` folder at its tag `2.2.1`, commit `7551221`: extract
