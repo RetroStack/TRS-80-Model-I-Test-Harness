@@ -106,6 +106,12 @@ new, which makes it a minor version.
   `size_check.sh` names the three scenarios, says which display its usage takes, and gives
   the same figures as before. Measured again: the board map needs 2,118 B of heap and stack,
   Screen Mirror 3,256 B, the most.
+- `scripts/log_normalise.py` compares two logs of the bench with what differs from one image
+  to another masked - the build id, the library's commit, free RAM and `minFree`, the
+  uptime, how long the firmware took - and `scripts/check.sh` rule 13 runs its tests with
+  those of the trace comparison. CONTRIBUTING says how a change that must not change what
+  the harness does is shown: the same trace of every line and the same log, before and
+  after it.
 
 ### Simulated bench
 

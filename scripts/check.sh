@@ -264,17 +264,25 @@ else
   pass "edge connector pin 39 is only read, and only in $pin_header"
 fi
 
-# 13. The tool that compares a logic analyser's capture with the bench's
-#     trace passes its own tests.
+# 13. The tools that compare traces and logs pass their own tests.
 #     There is no analyser in CI and no capture in this repository: the tests
 #     make one from a recording, and the comparison has to agree with it and
-#     to find each thing that is then changed (scripts/trace/test_compare.py).
+#     to find each thing that is then changed; and two runs of the bench,
+#     line for line (scripts/trace/test_compare.py).
 rule=13
 if trace_tests="$(python3 -B scripts/trace/test_compare.py 2>&1)"; then
-  pass "the capture comparison passes its tests"
+  pass "the trace comparisons pass their tests"
 else
   fail "scripts/trace/test_compare.py:"
   echo "$trace_tests" | tail -n 20 | sed 's/^/        /'
+fi
+#     Two logs of the bench compared with what an image changes masked
+#     (scripts/test_log_normalise.py).
+if log_tests="$(python3 -B scripts/test_log_normalise.py 2>&1)"; then
+  pass "the log comparison passes its tests"
+else
+  fail "scripts/test_log_normalise.py:"
+  echo "$log_tests" | tail -n 20 | sed 's/^/        /'
 fi
 #     And parts.py, which writes the generated boards, agrees with the headers
 #     that read them (scripts/boardsim/test_parts.py).

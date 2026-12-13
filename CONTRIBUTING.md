@@ -83,6 +83,11 @@ and every step after it.
 
 - Logic that can run on the development machine has a host test under `test/`, written
   before the fix. Tests check what the code is for, not that it runs.
+- A change that must not change what the harness does keeps, on the scenarios its code runs
+  in, every line of the cable and the serial log the same: `sh sim/run.sh -T <folder>` on the
+  image before it and on the one after, then `python3 -B scripts/trace/compare.py --lines`
+  and `python3 -B scripts/log_normalise.py` on the two folders (`docs/simulated-bench.md`,
+  "Two images compared").
 - Strings stay in flash (`F()`, `PROGMEM`); sources are ASCII. A text a console prints
   or a log line is formatted from is written `TX("...")` where the readers take one -
   `printText`, `printLine`, `printWrapped` and the others of `Texts.h` - and is stored

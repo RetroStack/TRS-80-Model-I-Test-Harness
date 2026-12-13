@@ -265,16 +265,17 @@ dead code taken out - is shown so on the bench: the scenarios its code runs in, 
 image before it and on the image after it, every line of the cable and the serial log the
 same. `-T <folder>` writes both for each scenario: `<folder>/<scenario>.trace`, all 36 lines
 from the `target` step to the end, and `<folder>/<scenario>.log`, the log as `-L` writes it.
-Then one command compares them:
+Then one command compares the traces and one the logs:
 
 ```sh
 FIRMWARE_HEX=before.hex sh sim/run.sh -T /tmp/before sim/scenarios/short/boot-revg.scn
 FIRMWARE_HEX=after.hex  sh sim/run.sh -T /tmp/after  sim/scenarios/short/boot-revg.scn
 python3 -B scripts/trace/compare.py --lines /tmp/before /tmp/after   # or --lines --untimed
+python3 -B scripts/log_normalise.py /tmp/before /tmp/after
 ```
 
-It takes two folders, every trace compared with the one of the same name, or two files;
-exit status 0 the same, 1 different, 2 what it cannot read.
+Each takes two folders, every trace or log compared with the one of the same name, or two
+files; exit status 0 the same, 1 different, 2 what it cannot read.
 
 **The trace** (`sim/LineTrace.h`) has a record for every change of a line: the Mega cycles
 since the record before; who made it - the firmware, by the register it wrote (`PORTA`,
@@ -301,6 +302,13 @@ interrupt then falls between other cycles than before; this is what has to stay 
 then. The interrupt's own writes are left out (the `refresh` step judges them), and so are
 the levels the board answers with: the log shows what the firmware made of them. It says
 where the times part, which shows a pulse made longer or a takeover that takes longer.
+
+**The log**: `scripts/log_normalise.py` masks what two images of one behaviour say
+differently whatever they do - the build id and the library's commit, free RAM and
+`minFree`, the uptime, `ms=` and `bus held ... ms` - and prints the differences of the rest;
+with one log it prints it masked. A count that depends on how fast the firmware runs, EI
+Check's `ticks=` or the mirror's loads, is compared as it is: whether its difference is one
+is the reader's to judge.
 
 A trace can be large: `boot-revg` 6.5 MB, `rom-detection` 21 MB, `ei-writes-declined` 0.14
 MB, and with a Z80 running on the cable (`z80 running`) its every cycle: `target-outward-moved`

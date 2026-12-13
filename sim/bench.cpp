@@ -12,8 +12,8 @@
 //   -T  every line of the cable, from the target step to the end of the
 //       scenario, written to <folder>/<scenario>.trace (LineTrace.h), and the
 //       whole serial log to <folder>/<scenario>.log: what
-//       scripts/trace/compare.py --lines compares with another run's. The
-//       folder is made if it is not there
+//       scripts/trace/compare.py --lines and scripts/log_normalise.py
+//       compare with another run's. The folder is made if it is not there
 //
 // HARNESS_DISPLAY in the environment names the image's display, as config.h
 // and scripts/size_check.sh name it. With SSD1306 or SH1106, the panels of

@@ -19,7 +19,7 @@ lets it go - in the same order, and not when: for a change that moves
 cycles, or the refresh interrupt between two others. What the interrupt
 writes, and the levels the board answers with, are left out then; the
 bench's refresh rule judges the one, and the serial log shows what the
-firmware made of the other.
+firmware made of the other (scripts/log_normalise.py).
 
 The simulated bench (docs/simulated-bench.md) runs the firmware in a
 simulator of the Mega. Whether that simulator keeps the Mega's time - how
