@@ -230,7 +230,7 @@ jobs:
       # Same warning set as the PlatformIO build (-Wall -Wextra -Wshadow, minus
       # unused parameters). arduino-cli cannot limit -Werror to the sketch, and
       # the libraries and the core are not warning-free: the next step fails
-      # the default display's leg on a warning in the sketch's own files.
+      # the leg on a warning in the sketch's own files.
       # HARNESS_BUILD_ID: the commit, for the boot log and the About screen;
       # HARNESS_LIBRARY_ID: the library's, for the report. The PlatformIO job
       # gets both from scripts/build_id.py.
@@ -247,11 +247,13 @@ jobs:
           --libraries .ci-libraries --build-path build/arduino M1TestHarness
           2>&1 | tee compile.log
 
-      # The one exception is not this project's: delete-non-virtual-dtor comes
-      # from a library header the sketch includes (platformio.ini says the
-      # same for the PlatformIO build).
+      # Every display's leg: what HARNESS_DISPLAY compiles differs between
+      # them - the board map, or its 128x64 alternative, and the provider -
+      # so a warning can be in one leg's code only. The one exception is not
+      # this project's: delete-non-virtual-dtor comes from a library header
+      # the sketch includes (platformio.ini says the same for the PlatformIO
+      # build).
       - name: No warning in the sketch's own files
-        if: matrix.display == 'ST7796'
         run: |
           if grep -E "M1TestHarness/[^:]+:[0-9]+:[0-9]+: warning:" compile.log |
             grep -v "delete-non-virtual-dtor"; then

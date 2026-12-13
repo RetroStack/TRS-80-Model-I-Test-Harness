@@ -87,6 +87,9 @@ new, which makes it a minor version.
   Timer 2's registers set a bit at a time, a `writeTEST` with `0`, `false` or a choice of
   `LOW`, and `begin( 2 )`. Rule 20 checks the words after a refused level, and the title a
   refused screen opening names.
+- CI fails any display's Arduino IDE build on a warning in the sketch's own files, not only
+  the ST7796's: the 128 x 64 panels compile code of their own in place of the board map,
+  which no leg held to it. All nine build without one.
 
 ### Repository set-up
 
