@@ -3,15 +3,17 @@ name    A Rev G with Z19 stuck: Screen Mirror, Diagnosis and the report, and wha
 # What the heap and the stack hold together at most, at any one
 # instruction (the bench reads where the heap ends from the ELF beside the
 # image). Screen Mirror is the most: its screen object with two 1 KB
-# buffers, built while the screen being left still exists. Diagnosis has
-# the deepest stack, with the ledger's tables on it, and the report reads
-# the ledger again from inside the log. scripts/size_check.sh budgets
-# static RAM by this figure, its HEAP_STACK_MOST, and scripts/check.sh
-# (rule 25) holds the two equal. Measured 3,256 bytes with Adafruit GFX
-# 2.0.1 (1.8.0), 16 below the figure; 3,244 in 1.7.0, 3,240 in 1.4.0 (32
-# below), 3,500 in 1.3.0 (52 below). An OLED holds its 1 KB frame buffer on
-# top (4,261 bytes measured with the SSD1306 image through Screen Mirror and
-# Diagnosis in 1.4.0, 4,525 in 1.3.0).
+# buffers, built while the screen being left still exists. Board Rev stays
+# Unknown here, so Diagnosis and the report, which reads the ledger again
+# from inside the log, have no table of parts to judge it by:
+# ram-ledger-report.scn measures them with the Rev G table.
+# scripts/size_check.sh budgets static RAM by this figure, its
+# HEAP_STACK_MOST, and scripts/check.sh (rule 25) holds the two equal.
+# Measured 3,256 bytes with Adafruit GFX 2.0.1 (1.8.0), 16 below the
+# figure; 3,244 in 1.7.0, 3,240 in 1.4.0 (32 below), 3,500 in 1.3.0 (52
+# below). An OLED holds its 1 KB frame buffer on top (4,261 bytes measured
+# with the SSD1306 image through Screen Mirror and Diagnosis in 1.4.0,
+# 4,525 in 1.3.0).
 
 target  model-i revg
 fault   pin Z19 14 low

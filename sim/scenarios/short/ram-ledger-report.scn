@@ -1,0 +1,49 @@
+name    A Rev G with Z19 stuck, Board Rev set: Diagnosis and the report with the ledger's table of parts, and what heap and stack need
+
+# ram-mirror-report leaves Board Rev Unknown: its Diagnosis and its report
+# have no table of parts and take the shorter way. Here Board Rev is Rev G,
+# ROM Detection adds its evidence, and the ledger is judged against the Rev
+# G table - on the Diagnosis screen, and again from inside the log when
+# About sends the report: the support path at its deepest. Its heap and
+# stack are held to the figure scripts/size_check.sh budgets static RAM by
+# (HEAP_STACK_MOST), as ram-mirror-report's are, and the firmware's own
+# low-water mark to 400 bytes. Screen Mirror is left out: minFree joins the
+# heap's highest point and the stack's deepest, which come at different
+# moments, and the mirror's heap with this stack would trip it falsely.
+
+target  model-i revg
+fault   pin Z19 14 low
+
+wait    "opening screen 'Main Menu'" 90000
+select  "Board Rev"
+wait    "opening screen 'Board Rev'" 5000
+select  "Rev G"
+wait    "Config: board revision Unknown -> Rev G" 5000
+wait    "opening screen 'Main Menu'" 5000
+select  "ROM"
+wait    "opening screen 'ROM'" 5000
+select  "ROM Detection"
+wait    "[WARN] ROM: RESULT INCONCLUSIVE" 60000
+press   MENU
+wait    "opening screen 'ROM'" 5000
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+select  "Diagnosis"
+expect  "Ledger: BEGIN board=Rev G" 20000
+expect  "Ledger: suspect Z19 4116 explains \"DRAM 4000 bit 3\" alone=1" 20000
+wait    "Ledger: END" 20000
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+select  "About"
+wait    "opening screen 'About'" 5000
+press   RIGHT
+expect  "Report: BEGIN" 10000
+expect  "Ledger: BEGIN board=Rev G" 20000
+expect  "Ledger: suspect Z19 4116 explains \"DRAM 4000 bit 3\" alone=1" 20000
+expect  "Report: END" 20000
+atleast "minFree=" 400
+
+rules   clean
+fights  none
+refresh below 1750
+ram     used below 3272

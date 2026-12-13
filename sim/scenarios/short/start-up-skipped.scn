@@ -1,0 +1,24 @@
+name    MENU on the first page: the start-up checks are skipped, and the DRAM suite says its size is not set
+
+# MENU on the harness's first page leads past Target, the bus check and
+# hardware detection to the main menu: nothing is detected, and the target
+# stays not set. The DRAM suite then has no size to test and says so, with
+# no verdict.
+
+target  model-i revg
+wait    "opening screen 'Test Harness'" 10000
+press   MENU
+expect  "Boot: start-up checks skipped by the operator, target not set" 10000
+wait    "opening screen 'Main Menu'" 10000
+select  "DRAM"
+wait    "opening screen 'DRAM'" 5000
+select  "DRAM Tests"
+wait    "opening screen 'DRAM Tests'" 5000
+expect  "[ERR ] DRAM: RESULT SKIPPED DRAM size is not set" 5000
+refuse  "DRAM: START"
+never   "Target: START"
+never   "Detect: START"
+
+rules   clean
+fights  none
+# No refresh line: nothing here holds the bus with the refresh running.

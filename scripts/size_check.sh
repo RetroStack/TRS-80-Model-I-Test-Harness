@@ -12,15 +12,17 @@
 # static data (.data + .bss) leaves is shared by the heap and the stack, and
 # the firmware allocates every screen on the heap. How much the two hold
 # together at most is measured on the simulated bench, by the step
-# "ram used below" of three scenarios in sim/scenarios/short:
+# "ram used below" of four scenarios in sim/scenarios/short:
 #   ram-mirror-report.scn  Screen Mirror, Diagnosis and the report. Opening
 #                          Screen Mirror is the most (its screen object is
 #                          about 2.1 KB, and the screen being left still
 #                          exists while it is built);
+#   ram-ledger-report.scn  Diagnosis and the report with a table of parts
+#                          (Rev G): the support path's deepest stack;
 #   help-page.scn          Help, with the guide's QR code;
 #   diagnosis-map.scn      the board map and a board's QR code, which only
 #                          the colour panels have.
-# The first two hold the figure below HEAP_STACK_MOST, the third below
+# The first three hold the figure below HEAP_STACK_MOST, the last below
 # COLOUR_FLOOR less INTERRUPT_FRAME: all the room a colour panel has. What
 # static data leaves has to hold HEAP_STACK_MOST, a display's frame buffer
 # (SSD1306 and SH1106 allocate 1024 bytes at begin()) and an interrupt's

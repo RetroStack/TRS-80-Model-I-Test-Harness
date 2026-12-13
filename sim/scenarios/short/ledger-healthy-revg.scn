@@ -34,6 +34,8 @@ expect  "Ledger: PARTLY TESTED: Z3 Z21 Z33-34 Z36 Z52 Z67 Z73-74 kb.Z1-4" 5000
 expect  "Ledger: END" 5000
 
 # DOWN shows every part by state, and any button leads back to the ledger.
+# Shown again, it is not logged again: the refusals judge the one above,
+# whose END has come.
 press   DOWN
 expect  "opening screen 'Parts'" 5000
 press   RIGHT
@@ -43,7 +45,7 @@ refuse  "Ledger: machine seen"
 refuse  "Ledger: not explained"
 
 # A healthy machine: nothing at error level, start to end.
-refuse  "[ERR"
+never   "[ERR"
 
 rules   clean
 fights  none

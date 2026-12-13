@@ -5,7 +5,9 @@ name    The cassette tests with no cassette cable: every step runs, and nothing 
 # the cable. The bench has no cable: the contacts at rest read HIGH, which
 # passes, and every loop has no answer - inconclusive, not a failure. The
 # relay pins are never both outputs (rule both-relays), and the bus is held
-# with the refresh running.
+# with the refresh running. Run again, with MENU held in its first steps,
+# it gives no verdict over a part of the run, and the mark of the first run
+# goes with it: the report says the suite has not run.
 
 target  model-i revg
 wait    "opening screen 'Main Menu'" 60000
@@ -22,6 +24,24 @@ expect  "[WARN] Cassette: Endurance NO ANSWER" 60000
 press   RIGHT
 press   RIGHT
 expect  "[WARN] Cassette: RESULT INCONCLUSIVE passed=1 failed=0 noAnswer=8" 20000
+
+press   MENU
+wait    "opening screen 'Cassette'" 5000
+select  "Cass. Tests"
+wait    "opening screen 'Cass. Tests'" 5000
+press   RIGHT
+expect  "Cassette: START steps=11" 5000
+hold    MENU 1500
+expect  "[WARN] Cassette: RESULT ABORTED step=" 20000
+press   MENU
+wait    "opening screen 'Cassette'" 5000
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+select  "About"
+wait    "opening screen 'About'" 5000
+press   RIGHT
+expect  "Report: cassette=none" 20000
+expect  "Report: END" 20000
 
 refuse  "[ERR"
 rules   clean

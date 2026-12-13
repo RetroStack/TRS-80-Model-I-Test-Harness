@@ -43,6 +43,8 @@ select  "About"
 wait    "opening screen 'About'" 5000
 press   RIGHT
 expect  "Report: busCheck=none detection=none dram=none vram=none rom=none eiCheck=none eiRam=none" 10000
+expect  "Report: keyboard=none eiWrites=none" 5000
+expect  "Report: cassette=none" 5000
 
 rules   clean
 fights  none

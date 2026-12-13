@@ -162,6 +162,21 @@ new, which makes it a minor version.
   (`rom-detection-level1`); Lowercase Mod is set and set back
   (`video-mirror-and-characters`); a DRAM soak on a chip whose output is stuck fails every
   lap, and the soak with them (`long/dram-soak-fault`).
+- The scenarios hold more of what a supporter reads. `about-report` expects every line of
+  the report in the order it is written - the video settings, the keyboard, EI Writes and
+  cassette results, the whole target line, the uptime - and the ledger's evidence lines
+  that `scripts/diagnosis/replay.cpp` computes the ledger from; `marks-after-left` the
+  keyboard and cassette results forgotten with the rest. The cassette suite stopped with
+  MENU gives no verdict and takes back the one it had (`cassette-suite-no-cable`), and
+  refused the bus it says SKIPPED (`test-stays-high`); a song played to its end says how
+  long it held the bus without refresh (`cassette-relay-and-song`); with the start-up checks
+  skipped by MENU, the DRAM suite has no size to test and says so (`start-up-skipped`); a
+  soak says ten minutes on how far it has come (`long/dram-soak-fault`).
+- A new RAM guard, `ram-ledger-report`, holds the support path with a table of parts -
+  Board Rev set to Rev G, Diagnosis and the report judged against its table - to
+  `HEAP_STACK_MOST`, as `ram-mirror-report` holds Screen Mirror, whose Diagnosis has no
+  table: 2,186 B of heap and stack at most, and 2,600 B never touched (2,487 B on the
+  Arduino IDE's image).
 
 ### Repository set-up
 

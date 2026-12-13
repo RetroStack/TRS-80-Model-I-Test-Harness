@@ -5,7 +5,8 @@ name    TEST* held high: the bus check stops, and nothing takes the bus after it
 # and stops. Before 1.3.0 Hardware Detection and the Signal Generator, opened
 # after it, drove the address lines and strobes all the same, against the
 # Model I's own buffers. Now every takeover drives TEST* low first, reads it
-# back, and takes nothing when it stays high.
+# back, and takes nothing when it stays high. The cassette tests, refused the
+# bus, give no verdict: SKIPPED.
 #
 # The one fight is on TEST* itself: the harness driving it low against the
 # fault, for 200 ms in the bus check and a few microseconds at each attempt
@@ -29,6 +30,17 @@ wait    "opening screen 'Signal Gen'" 5000
 press   SELECT
 expect  "Bus: not taken (signal generator), TEST* does not go LOW when driven" 5000
 refuse  "SigGen: TEST* = LOW"
+press   MENU
+wait    "opening screen 'Advanced'" 5000
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+select  "Cassette"
+wait    "opening screen 'Cassette'" 5000
+select  "Cass. Tests"
+wait    "opening screen 'Cass. Tests'" 5000
+press   RIGHT
+expect  "Bus: not taken (cassette tests), TEST* does not go LOW when driven" 5000
+expect  "[ERR ] Cassette: RESULT SKIPPED bus not available" 5000
 
 rules   clean
 fights  none but TEST* 1000ms
