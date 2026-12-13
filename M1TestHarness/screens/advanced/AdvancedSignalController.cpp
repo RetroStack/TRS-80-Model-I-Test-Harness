@@ -166,8 +166,8 @@ void AdvancedSignalController::end() {
     _currentAddressValue = 0;
     _currentDataValue = 0;
 
-    // Restart Model1 to allow it to control signals again (never begin(2):
-    // see exitLowLevelMode()).
+    // Restart Model1 to allow it to control signals again (begin(2), through
+    // startLibrary(): see exitLowLevelMode()).
     exitLowLevelMode();
     StatusLed::off();  // the bus is the Z80's again
 
