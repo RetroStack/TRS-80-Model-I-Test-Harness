@@ -17,7 +17,9 @@
 // keyboard port, and the Expansion Interface's clock at 37E0 (which costs
 // that clock a tick). From that it proposes one of: a Model I, a Model I
 // with an Expansion Interface, an Expansion Interface alone, nothing - the
-// rules are in Target.h.
+// rules are in Target.h. The clock is not asked when WR* reads back LOW
+// while the takeover drives it HIGH: with WR* held low a read at 37E0 is a
+// write there (docs/constraints.md, section 14).
 //
 // One case stops it before the bus is taken: RD* moves and RAS* never
 // does. That is the outward connector of an Expansion Interface, whose

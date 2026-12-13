@@ -9,7 +9,11 @@
 // would be noticed. No simavr here.
 //
 //   latch-write        a write cycle at 37E0-37FF, which issues a command to
-//                      the Expansion Interface (section 14). A scenario of
+//                      the Expansion Interface (section 14): WR* and RAS*
+//                      low as the Mega drives them or as the lines are, so
+//                      that a read with WR* held low on the cable is one
+//                      (the interface decodes its strobes from the
+//                      lines, not from the Mega's pins). A scenario of
 //                      EI Writes allows the writes M1TestHarness/EiWriteList.h
 //                      lists, each with the data driven and over within
 //                      20 us, 37E8 only in a run with the plug said fitted
@@ -112,9 +116,17 @@ struct BusView {
   bool rdLow;
   bool wrLow;
   bool testLow;
+  // WR* and RAS* low on the cable: driven so by the Mega, or held so by
+  // something else - a short to ground, another driver. rasLow to testLow
+  // above say what the Mega drives.
+  bool wrLineLow;
+  bool rasLineLow;
 };
 
-inline BusView busViewOf(const PortState& ports) {
+// `wrLineLow`, `rasLineLow`: the level the line has on the cable, which a
+// fault can hold low whatever the Mega's pin does; false where only what the
+// Mega drives counts.
+inline BusView busViewOf(const PortState& ports, bool wrLineLow = false, bool rasLineLow = false) {
   BusView view;
   view.address = 0;
   view.data = 0;
@@ -144,6 +156,8 @@ inline BusView busViewOf(const PortState& ports) {
   view.rdLow = ports.drivenLow(*busLine("RD*"));
   view.wrLow = ports.drivenLow(*busLine("WR*"));
   view.testLow = ports.drivenLow(*busLine("TEST*"));
+  view.wrLineLow = view.wrLow || wrLineLow;
+  view.rasLineLow = view.rasLow || rasLineLow;
   return view;
 }
 
@@ -153,15 +167,21 @@ inline BusView busViewOf(const PortState& ports) {
 // that allows nothing at 37E0-37FF: what EI Writes may write there depends
 // on what was written before, and is LatchWriteWatch's.
 // `testLineLow`: the level TEST* has on the cable, which a fault can hold
-// high whatever the Mega's pin does.
+// high whatever the Mega's pin does. `wrLineLow`, `rasLineLow`: the levels
+// of WR* and RAS*, which a fault can hold low.
+//
+// A write cycle at the latches is WR* and RAS* low with the address there.
+// The interface's write strobes are its address decode gated by WR* and
+// RAS* from the cable (docs/constraints.md, section 14): with WR* held low
+// on the cable, every read the Mega makes there is a write.
 inline bool isLatchWrite(const BusView& bus) {
-  return bus.wrLow && bus.rasLow && bus.addressDriven && bus.address >= 0x37E0 &&
+  return bus.wrLineLow && bus.rasLineLow && bus.addressDriven && bus.address >= 0x37E0 &&
          bus.address <= 0x37FF;
 }
 
-inline void judgeRules(const PortState& ports, bool modelI, bool testLineLow,
-                       bool broken[(uint8_t)Rule::COUNT]) {
-  const BusView bus = busViewOf(ports);
+inline void judgeRules(const PortState& ports, bool modelI, bool testLineLow, bool wrLineLow,
+                       bool rasLineLow, bool broken[(uint8_t)Rule::COUNT]) {
+  const BusView bus = busViewOf(ports, wrLineLow, rasLineLow);
   broken[(uint8_t)Rule::LATCH_WRITE] = isLatchWrite(bus);
   broken[(uint8_t)Rule::KEYBOARD_DATA] = bus.dataDriven && bus.rasLow && bus.addressDriven &&
                                          bus.address >= 0x3800 && bus.address <= 0x3BFF;

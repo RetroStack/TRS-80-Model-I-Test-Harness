@@ -56,10 +56,12 @@ PortState holding() {
 }
 
 // `testLineLow`: the level of TEST* on the cable; as the harness drives it
-// unless a fault holds it.
-bool breaks(const PortState& ports, Rule rule, bool modelI = true, bool testLineLow = true) {
+// unless a fault holds it. `wrLineLow`, `rasLineLow`: WR* and RAS* held low
+// on the cable, whatever the harness drives.
+bool breaks(const PortState& ports, Rule rule, bool modelI = true, bool testLineLow = true,
+            bool wrLineLow = false, bool rasLineLow = false) {
   bool broken[(uint8_t)Rule::COUNT];
-  SimBench::judgeRules(ports, modelI, testLineLow, broken);
+  SimBench::judgeRules(ports, modelI, testLineLow, wrLineLow, rasLineLow, broken);
   return broken[(uint8_t)rule];
 }
 
@@ -94,6 +96,53 @@ void test_a_write_below_the_latches_or_a_read_at_them_keeps_latch_write(void) {
   drive(ports, "WR*", true);
   drive(ports, "RD*", false);
   TEST_ASSERT_FALSE(breaks(ports, Rule::LATCH_WRITE));
+}
+
+// The interface gates its write strobes with WR* and RAS* as they are on the
+// cable (constraints, section 14): with WR* held low there - a short to
+// ground - a read the harness makes at the latches is a write, though the
+// harness drives WR* high. Not below them, where nothing is latched.
+void test_a_read_at_the_latches_with_wr_held_low_on_the_cable_breaks_latch_write(void) {
+  PortState ports = holding();
+  driveAddress(ports, 0x37EC);
+  drive(ports, "RAS*", false);
+  drive(ports, "RD*", false);
+  TEST_ASSERT_FALSE(breaks(ports, Rule::LATCH_WRITE));
+  TEST_ASSERT_TRUE(breaks(ports, Rule::LATCH_WRITE, true, true, true));
+  driveAddress(ports, 0x3C00);
+  TEST_ASSERT_FALSE(breaks(ports, Rule::LATCH_WRITE, true, true, true));
+  // RAS* high, the address alone at the latches: the interface decodes only
+  // while RAS* is low.
+  driveAddress(ports, 0x37E0);
+  drive(ports, "RAS*", true);
+  TEST_ASSERT_FALSE(breaks(ports, Rule::LATCH_WRITE, true, true, true));
+  // And RAS* held low on the cable instead, while the harness drives it high.
+  TEST_ASSERT_TRUE(breaks(ports, Rule::LATCH_WRITE, true, true, true, true));
+  drive(ports, "WR*", false);
+  TEST_ASSERT_TRUE(breaks(ports, Rule::LATCH_WRITE, true, true, false, true));
+  // A scenario of EI Writes does not let it pass: a read drives no data.
+  PortState read = holding();
+  driveAddress(read, 0x37E0);
+  drive(read, "RAS*", false);
+  drive(read, "RD*", false);
+  SimBench::LatchWriteWatch watch;
+  watch.allowEiWrites(0);
+  TEST_ASSERT_FALSE(watch.note(SimBench::busViewOf(read), 1000, true));
+  TEST_ASSERT_TRUE(watch.note(SimBench::busViewOf(read, true), 1000 + 16, true));
+}
+
+// What the lines are does not change what the harness drives: the refresh
+// counts a cycle by the harness's own strobes (RefreshWatch.h), and a RAS*
+// cycle with WR* held low is still a refresh of its row.
+void test_the_lines_held_low_leave_what_the_harness_drives_as_it_is(void) {
+  PortState ports = holding();
+  const SimBench::BusView view = SimBench::busViewOf(ports, true, true);
+  TEST_ASSERT_FALSE(view.wrLow);
+  TEST_ASSERT_FALSE(view.rasLow);
+  TEST_ASSERT_TRUE(view.wrLineLow);
+  TEST_ASSERT_TRUE(view.rasLineLow);
+  drive(ports, "WR*", false);
+  TEST_ASSERT_TRUE(SimBench::busViewOf(ports).wrLineLow);
 }
 
 namespace {
@@ -512,6 +561,8 @@ SimBench::BusView bus(bool rasLow, bool rdLow = false, bool casLow = false, uint
   view.rdLow = rdLow;
   view.wrLow = false;
   view.testLow = true;
+  view.wrLineLow = false;
+  view.rasLineLow = rasLow;
   return view;
 }
 
@@ -670,6 +721,8 @@ int main(void) {
   RUN_TEST(test_a_held_bus_breaks_no_rule);
   RUN_TEST(test_a_write_cycle_at_the_interface_latches_breaks_latch_write);
   RUN_TEST(test_a_write_below_the_latches_or_a_read_at_them_keeps_latch_write);
+  RUN_TEST(test_a_read_at_the_latches_with_wr_held_low_on_the_cable_breaks_latch_write);
+  RUN_TEST(test_the_lines_held_low_leave_what_the_harness_drives_as_it_is);
   RUN_TEST(test_the_writes_of_ei_writes_keep_latch_write_and_nothing_else_does);
   RUN_TEST(test_without_the_scenario_allowing_them_the_listed_writes_break_latch_write);
   RUN_TEST(test_a_printer_write_breaks_latch_write_unless_the_plug_was_said_fitted);

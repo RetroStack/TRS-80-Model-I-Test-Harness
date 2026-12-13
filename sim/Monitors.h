@@ -4,8 +4,8 @@
 // The binding rules of docs/constraints.md as assertions on the Mega's pins.
 //
 // Every time the firmware writes a port, the rules below are looked at with
-// the pins as they then are. A rule that is broken is counted and its first
-// occurrence kept: when, at which address, and what the pins were. Nothing
+// the pins as they then are, and TEST*, WR* and RAS* also as the lines are. A rule that is broken
+// is counted and its first occurrence kept: when, at which address, and what the pins were. Nothing
 // here stops the firmware - a scenario decides what to make of the counts.
 //
 // The rules are in Rules.h, as functions of the ports, of time and of Timer
@@ -71,6 +71,9 @@ class MonitoredBench : public Bench {
     for (uint8_t i = 0; i < BUS_LINE_COUNT; i++) {
       addLine_(BUS_LINES[i]);
     }
+    testNet_ = line("TEST*")->net;
+    wrNet_ = line("WR*")->net;
+    rasNet_ = line("RAS*")->net;
   }
 
   const RuleRecord& rule(Rule which) const {
@@ -280,12 +283,16 @@ class MonitoredBench : public Bench {
       ports.ddr[portLetters[i] - 'A'] = ddr(portLetters[i]);
       ports.latch[portLetters[i] - 'A'] = latch(portLetters[i]);
     }
-    const BusView bus = busViewOf(ports);
+    // TEST*, WR* and RAS* also as they are on the cable, where a fault can
+    // hold each whatever the Mega's pin does: a WR* held low makes every
+    // read at 37E0-37FF a write (Rules.h, latch-write).
+    const bool testLineLow = lineLow_(testNet_);
+    const bool wrLineLow = lineLow_(wrNet_);
+    const bool rasLineLow = lineLow_(rasNet_);
+    const BusView bus = busViewOf(ports, wrLineLow, rasLineLow);
     const bool modelI = rig.target == Target::MODEL_I || rig.target == Target::MODEL_I_WITH_EI;
-    const LineRecord& test = *line("TEST*");
-    const bool testLineLow = rig.board.level(test.net) == BoardSim::L0;
     bool broken[(uint8_t)Rule::COUNT];
-    judgeRules(ports, modelI, testLineLow, broken);
+    judgeRules(ports, modelI, testLineLow, wrLineLow, rasLineLow, broken);
     // latch-write whole, with what the scenario allows and what was written
     // before; the log is read only for a write to the printer latch.
     const bool printer = isLatchWrite(bus) && bus.address == EI_PRINTER;
@@ -299,6 +306,11 @@ class MonitoredBench : public Bench {
       judge_((Rule)i, broken[i], bus.address);
     }
     return bus;
+  }
+
+  // Whether a line of the cable is low, the Mega's own drive included.
+  bool lineLow_(uint16_t net) const {
+    return rig.board.level(net) == BoardSim::L0;
   }
 
   // Whether the run of EI Writes going on was started with the loopback
@@ -470,6 +482,9 @@ class MonitoredBench : public Bench {
   RuleRecord rules_[(uint8_t)Rule::COUNT];
   LineRecord lines_[BUS_LINE_COUNT];
   uint8_t lineCount_;
+  uint16_t testNet_;  // the nets of TEST*, WR* and RAS*, whose levels rules judge
+  uint16_t wrNet_;
+  uint16_t rasNet_;
   uint8_t outputs_[BUS_LINE_COUNT];  // the lines whose Mega pin is an output
   uint8_t outputCount_;
   Trace trace_;

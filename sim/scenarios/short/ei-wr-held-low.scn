@@ -1,0 +1,65 @@
+name    WR* held low, with an Expansion Interface: nothing reads 37E0-37FF, where every read is a write
+
+# The interface makes its write strobes from the address and from WR* and
+# RAS* on the cable, and nothing waits for an edge (docs/constraints.md,
+# section 14): with WR* held low, every read the harness makes at 37E0-37FF
+# selects drives, loads the printer latch or gives the floppy controller a
+# command, and latch-write judges WR* as the line is. Target reads WR* back
+# while it drives it high and leaves the interface's clock at 37E0 unasked;
+# the bus check finds the line held; EI Check and EI Writes then refuse
+# before they take the bus, and no second press overrides them. With the
+# start-up checks skipped nothing is recorded: EI Check reads WR* back once
+# it holds the bus, and refuses then. Before 1.8.0 Target's clock probe at
+# boot was such a read, and EI Check made dozens more.
+#
+# The harness drives WR* high against the short while it holds the bus:
+# Target's questions, the bus check's pulses, EI Check's read-back - 2.4 ms
+# in all, in about 200 fights.
+
+target  model-i+ei revg
+fault   net ~{WR} low
+
+wait    "Target: ras=" 30000
+rules   clean
+expect  "[WARN] Target: clock not asked, WR* reads LOW and a read at 37E0 would be a write" 5000
+expect  "Target: RESULT proposed=Model I" 5000
+expect  "Diag: control stuck LOW: WR*" 60000
+expect  "[ERR ] Diag: RESULT FAIL" 20000
+press   SELECT
+wait    "opening screen 'Main Menu'" 5000
+
+select  "Exp Interface"
+wait    "opening screen 'Exp Interface'" 5000
+select  "EI Check"
+expect  "EI: START target=Model I" 5000
+expect  "[ERR ] EI: RESULT SKIPPED WR* held LOW, a read at 37E0-37FF would be a write" 5000
+press   MENU
+wait    "opening screen 'Exp Interface'" 5000
+select  "EI Writes"
+wait    "opening screen 'EI Writes'" 5000
+press   RIGHT
+expect  "EI Writes: asked, press RIGHT again to start" 5000
+press   RIGHT
+expect  "EI Writes: START plug=0" 5000
+expect  "[ERR ] EI Writes: RESULT SKIPPED WR* held LOW, a read at 37E0-37FF would be a write" 5000
+press   MENU
+wait    "opening screen 'Exp Interface'" 5000
+
+# Started again without the checks: nothing recorded.
+restart allowed
+mega reset
+wait    "opening screen 'Test Harness'" 10000
+press   MENU
+expect  "Boot: start-up checks skipped by the operator, target not set" 10000
+wait    "opening screen 'Main Menu'" 10000
+select  "Exp Interface"
+wait    "opening screen 'Exp Interface'" 5000
+select  "EI Check"
+expect  "EI: START target=" 5000
+expect  "[ERR ] EI: RESULT SKIPPED WR* held LOW, a read at 37E0-37FF would be a write" 5000
+never   "EI: clock clears="
+never   "EI Writes: controller statusDriven="
+
+rules   clean
+fights  none but WR* 3ms
+refresh below 1750

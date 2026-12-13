@@ -20,6 +20,7 @@
 #include "../../TargetMemory.h"
 #include "../../Texts.h"
 #include "../../globals.h"
+#include "../../memory_map.h"
 #include "../BusCheckConsole.h"
 #include "../MainMenu.h"
 
@@ -37,7 +38,23 @@ void targetPrintSign(ConsoleScreen& console, const __FlashStringHelper* what, bo
 
 // The questions of Target.h on the machine, which write nothing, and the
 // one of TargetMemory.h, which writes and is asked only where it says.
-struct TargetConsole::Io : Model1Io {};
+//
+// With WR* held low on the cable every read at 37E0-37FF is a write there
+// (docs/constraints.md, section 14), and Target.h's clock question reads
+// 37E0. So with `wrHeldLow` no cycle is made in that block: such a read
+// answers FF, which is what a bus with nothing on it reads under the
+// pull-ups the clock's first question puts on - the clock does not answer,
+// and its second question is not asked.
+struct TargetConsole::Io : Model1Io {
+  bool wrHeldLow = false;
+
+  uint8_t read(uint16_t address) {
+    if (wrHeldLow && address >= MemoryMap::EI_IO_FIRST && address <= MemoryMap::EI_IO_LAST) {
+      return 0xFF;
+    }
+    return Model1Io::read(address);
+  }
+};
 
 TargetConsole::TargetConsole(bool launchedFromMenu)
     : ConsoleScreen(),
@@ -77,6 +94,7 @@ void TargetConsole::_ask() {
 
   Target::Signs signs = {false, false, false, false, false, false, false};
   Target::Memory memory = {false, false, false};
+  bool wrHeldLow = false;  // WR* read back LOW under the hold: the clock not asked
 
   // Heard, with every pin an input.
   ControlLines::release(ControlLine::RAS);
@@ -128,6 +146,10 @@ void TargetConsole::_ask() {
     // before does not stop Target from asking where the cable is now.
     if (signs.rasMoves ? bus.acquireMovedCable(F("target")) : bus.acquire(F("target"))) {
       Io io;
+      // The takeover drives WR* HIGH: read back LOW, the line is held low,
+      // and the clock is not asked (Io above).
+      io.wrHeldLow = io.wrLow();
+      wrHeldLow = io.wrHeldLow;
       Target::ask(io, signs);
       if (Target::worthAskingMemory(signs)) {
         Target::askMemory(io, memory);
@@ -136,7 +158,13 @@ void TargetConsole::_ask() {
       const __FlashStringHelper* silent = F("is silent");
       targetPrintSign(*this, F("ROM's place "), signs.romDrives, F("answers"), silent);
       targetPrintSign(*this, F("Keyboard port "), signs.keyboardDrives, F("answers"), silent);
-      targetPrintSign(*this, F("Interface clock "), signs.timerAnswers, F("ticks"), silent);
+      if (wrHeldLow) {
+        setTextInk(*this);
+        print(F("Interface clock "));
+        printLineIn(*this, Ink::WARN, TX("not asked: WR* is LOW"));
+      } else {
+        targetPrintSign(*this, F("Interface clock "), signs.timerAnswers, F("ticks"), silent);
+      }
       if (memory.asked) {
         targetPrintSign(*this, F("Memory 8000-FFFF "), memory.high, F("answers"), silent);
       }
@@ -153,6 +181,9 @@ void TargetConsole::_ask() {
              "memAsked=%u mem8000=%u mem4000=%u"),
           signs.rasMoves, signs.rdMoves, signs.pin39Low, signs.asked, signs.romDrives,
           signs.keyboardDrives, signs.timerAnswers, memory.asked, memory.high, memory.low);
+  if (wrHeldLow) {
+    logWarn(TX("Target: clock not asked, WR* reads LOW and a read at 37E0 would be a write"));
+  }
 
   _choice = Target::propose(signs, memory);
   logInfo(TX("Target: RESULT proposed=%S"), Globals.getTargetString(_choice));

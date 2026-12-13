@@ -84,6 +84,15 @@ struct Model1Io {
   bool intLow() {
     return ControlLines::read(ControlLine::INT) == LOW;
   }
+
+  // WR*, which the library drives HIGH while it holds the bus: read back
+  // LOW, the line is held low by something else - a short, another driver -
+  // and every read at 37E0-37FF is a write to the Expansion Interface
+  // (docs/constraints.md, section 14). The pin's level, as the bus check's
+  // read-back of a driven line has it.
+  bool wrLow() {
+    return ControlLines::read(ControlLine::WR) == LOW;
+  }
 };
 
 // The lines a running Model I moves, read without driving anything: the Io

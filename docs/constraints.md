@@ -539,7 +539,16 @@ written only after `37E0` is cleared and a status that is driven says NOT READY;
 READY standing anyway, they are left alone. The consent page asks for the disks to be out
 and any printer unplugged regardless.
 
-**Held by:** the simulated bench's rule `latch-write` (a write cycle at `37E0-37FF`), which
+**Where `WR*` is held LOW** - a short to ground, another driver - every read in the block is
+a write, and nothing the harness drives can stop the strobe: it reads nothing there then
+(1.8.0). EI Check and EI Writes refuse, at any press: before they take the bus when the last
+Bus Check found `WR*` held LOW (`HeldLines::writeStrobeHeldLow()`), and right after it when
+`WR*` reads back LOW while the library drives it HIGH. Target reads it back the same way at
+its takeover and leaves the interface's clock at `37E0` unasked.
+
+**Held by:** the simulated bench's rule `latch-write` (a write cycle at `37E0-37FF`: `WR*` and
+`RAS*` low as the Mega drives them or as the lines are, so that a read with `WR*` held low
+counts, as in `ei-wr-held-low.scn`), which
 is strict in every scenario but those that say `allow ei-writes`; there it allows exactly
 the list above - `37E8` only in a run started with the plug said fitted, `37ED-37EF` only
 while the last write to `37E0` left no drive selected - and still breaks on any other write

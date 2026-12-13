@@ -209,7 +209,7 @@ at the end of the scenario:
 
 | Rule | Broken when | Section |
 | --- | --- | --- |
-| `latch-write` | a write cycle at `37E0-37FF`. After `allow ei-writes`: one that `EiWriteList.h` does not list, without its data driven, held longer than 20 us, at `37E8` in a run started with `plug=0`, at `37ED-37EF` with a drive selected, or at an address the step takes out | 14 |
+| `latch-write` | a write cycle at `37E0-37FF`: `WR*` and `RAS*` low as the Mega drives them or as the lines are, since the interface decodes its strobes from the lines - with `WR*` held low on the cable a read there is a write. After `allow ei-writes`: one that `EiWriteList.h` does not list, without its data driven, held longer than 20 us, at `37E8` in a run started with `plug=0`, at `37ED-37EF` with a drive selected, or at an address the step takes out | 14 |
 | `keyboard-data` | the data bus is driven while `RAS*` is low and the address is in `3800-3BFF` | 24 |
 | `bus-without-test` | an address, data or strobe pin is driven without `TEST*` low - as the Mega drives it and as the line is, which a fault can hold high - with a Model I on the cable | 26 |
 | `both-relays` | both cassette remote pins are outputs | 12 |
@@ -225,7 +225,7 @@ A rule can only break where a scenario runs the code that could break it:
 
 | Rule | The code that could break it | Scenarios that run it |
 | --- | --- | --- |
-| `latch-write` | every write to memory: the RAM suites and single algorithms, HW Detection's DRAM scan, EI Check, the Signal Generator's write strobe, from its menu or the oscilloscope's bar; EI Writes' writes to the latches | every boot (HW Detection); `dram-suite-revg`, `vram-suite-revg`, `ei-ram-*`, `dram-single-*`, `ei-check-*`, `signal-generator`, `scope-generator`, `ei-writes-*` |
+| `latch-write` | every write to memory: the RAM suites and single algorithms, HW Detection's DRAM scan, EI Check, the Signal Generator's write strobe, from its menu or the oscilloscope's bar; EI Writes' writes to the latches; with `WR*` held low, every read at `37E0-37FF` - Target's clock question, EI Check, EI Writes | every boot (HW Detection); `dram-suite-revg`, `vram-suite-revg`, `ei-ram-*`, `dram-single-*`, `ei-check-*`, `signal-generator`, `scope-generator`, `ei-writes-*`, `ei-wr-held-low` |
 | `keyboard-data` | the data bus driven while a read of `3800-3BFF` is on: the Keyboard tester, HW Detection, the RAM suites' address tests, the Signal Generator's address with `RAS*` low, Walk all's `RAS*` step | every boot; `keyboard`, the suites, `siggen-walk`, `siggen-walk-all` |
 | `bus-without-test` | every takeover and release of the bus | every scenario that takes it; `restart-without-reset`, `test-held-low`, `test-stays-high` at its edges |
 | `both-relays` | the motor relay, and the cassette suite | `cassette-relay-and-song`, `cassette-suite-no-cable`, and `cassette-suite-cable` and its faults, where the relay joins the two pins |

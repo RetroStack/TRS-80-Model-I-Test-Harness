@@ -29,6 +29,18 @@ new, which makes it a minor version.
   Library 2.0.1 - a new major version - with the panel's driver at its new version, and the
   "Arduino AVR Boards" 1.8.8 (README). No panel has shown a picture drawn with them yet.
 
+### What could harm a machine
+
+- EI Check and EI Writes refuse while `WR*` is held LOW, at any press. The Expansion
+  Interface makes its write strobes from the address and `WR*`, and nothing waits for an
+  edge: with `WR*` held low every read at `37E0-37FF` selects drives, loads the printer
+  latch or gives the floppy controller a command, which can format a disk. Each refuses
+  before it takes the bus when the last Bus Check found `WR*` held LOW, and right after it
+  when `WR*` reads back LOW while the harness drives it HIGH; the screen says "WR* is held
+  LOW", the log `RESULT SKIPPED`. Target reads `WR*` back the same way and then does not ask
+  about the interface's clock at `37E0`: it proposes a Model I without the interface, which
+  UP and DOWN change. Read from the interface's netlist; no machine has shown it.
+
 ### Libraries
 
 - Built with Adafruit GFX Library 2.0.1 (1.12.6 before), Adafruit ST7735 and ST7789 Library
@@ -238,6 +250,11 @@ new, which makes it a minor version.
   `--untimed` what the firmware itself does on the lines, in order, wherever its cycles and
   the refresh interrupt fall. Two runs of one image are the same to the cycle. The bench's
   self-test pins the option's three refusals; without `-T` the bench does none of it.
+- The rule `latch-write` judges `WR*` and `RAS*` as they are on the cable, not only as the
+  Mega drives them: with `WR*` held low a read at `37E0-37FF` is a write, and the rule could
+  not see it. A new scenario, `ei-wr-held-low`, holds `WR*` low under a Model I with its
+  interface; before the fix above, Target's clock question at the start broke the rule,
+  and EI Check broke it 515 times.
 
 ### Repository set-up
 

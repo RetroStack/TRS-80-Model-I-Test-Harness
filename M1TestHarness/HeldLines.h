@@ -15,6 +15,10 @@
 // recorded, whether the board is set to Rev A or only looks like one: the
 // bus check names it, and a Rev A owner keeps the start as it was.
 //
+// WR* held LOW is worse than a short: it makes every read at 37E0-37FF a
+// write to the Expansion Interface, so the screens that read there refuse
+// outright (writeStrobeHeldLow below).
+//
 // No Arduino dependency: test/test_held_lines runs it.
 
 #include <stdint.h>
@@ -43,6 +47,13 @@ const uint16_t REV_A_LINES = 0x0007;
 // Walk all leaves those three lines to such a board.
 const uint16_t REV_A_SEEN = 0x8000;
 
+// WR*, line 4.
+const uint16_t WRITE_STROBE = 0x0010;
+
+// Not a line either: the bit below REV_A_SEEN says that WR* was held LOW,
+// which the lines alone do not tell from HIGH.
+const uint16_t WRITE_STROBE_LOW = 0x4000;
+
 inline Record none() {
   const Record record = {0, 0, 0};
   return record;
@@ -56,6 +67,9 @@ inline Record of(uint16_t addressHigh, uint16_t addressLow, uint8_t dataHigh, ui
   if (revAPattern) {
     control = (uint16_t)((control & ~REV_A_LINES) | REV_A_SEEN);
   }
+  if ((controlLow & WRITE_STROBE) != 0) {
+    control = (uint16_t)(control | WRITE_STROBE_LOW);
+  }
   const Record record = {(uint16_t)(addressHigh | addressLow), (uint8_t)(dataHigh | dataLow),
                          control};
   return record;
@@ -64,6 +78,17 @@ inline Record of(uint16_t addressHigh, uint16_t addressLow, uint8_t dataHigh, ui
 // Whether the Bus Check that made the record saw what a Rev A holds.
 inline bool revASeen(const Record& record) {
   return (record.control & REV_A_SEEN) != 0;
+}
+
+// Whether the Bus Check that made the record found WR* held LOW. The
+// Expansion Interface makes its write strobes from the address and WR* (and
+// RAS*), and nothing waits for an edge: with WR* held low every read at
+// 37E0-37FF is a write there - drives selected, the printer latch loaded, a
+// command to the floppy controller (docs/constraints.md, section 14). EI
+// Check and EI Writes, which read there, do not run then, at any press. Held
+// HIGH, WR* writes nothing.
+inline bool writeStrobeHeldLow(const Record& record) {
+  return (record.control & WRITE_STROBE_LOW) != 0;
 }
 
 enum class Bus : uint8_t { NONE, ADDRESS, DATA, CONTROL };

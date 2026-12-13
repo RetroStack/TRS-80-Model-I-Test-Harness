@@ -16,6 +16,10 @@
 // the bus is held. In each bank of RAM where memory answers, fifteen cells
 // are written and put back.
 //
+// With WR* held LOW a read at 37E0-37FF is a write there: EI Check and EI
+// Writes do not run then, at any press, whether the last Bus Check found the
+// line held or it reads back LOW once the bus is held (HeldLines.h).
+//
 // What is judged is what a bus with nothing on it cannot do: the clock's
 // bit comes and goes with time, INT* moves with it, forty times a second,
 // and memory keeps two different bytes. A bank where nothing answers is

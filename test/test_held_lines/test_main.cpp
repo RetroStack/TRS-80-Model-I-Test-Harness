@@ -23,6 +23,7 @@ const uint16_t RAS = 1u << 0;
 const uint16_t MUX = 1u << 1;
 const uint16_t CAS = 1u << 2;
 const uint16_t RD = 1u << 3;
+const uint16_t WR = 1u << 4;
 const uint16_t OUT = 1u << 6;
 const uint16_t SYS_RES = 1u << 7;
 const uint16_t INT_ACK = 1u << 8;
@@ -104,6 +105,28 @@ void test_the_record_says_whether_it_saw_a_rev_a() {
   TEST_ASSERT_FALSE(HeldLines::revASeen(HeldLines::of(0, 0, 0, 0, 0x0FFF, 0, false)));
 }
 
+// WR* held LOW makes every read at 37E0-37FF a write to the Expansion
+// Interface (constraints, section 14): the record says so, and only of WR*
+// held LOW. Held HIGH it writes nothing; another strobe held LOW is no
+// write; and the mark is not a line, so the line a takeover would drive is
+// still WR* itself.
+void test_the_record_says_whether_wr_was_held_low() {
+  TEST_ASSERT_FALSE(HeldLines::writeStrobeHeldLow(HeldLines::none()));
+  const Record low = HeldLines::of(0, 0, 0, 0, 0, WR, false);
+  TEST_ASSERT_TRUE(HeldLines::writeStrobeHeldLow(low));
+  assertLine(Bus::CONTROL, 4, HeldLines::drivenHeld(low, false));
+  TEST_ASSERT_FALSE(HeldLines::writeStrobeHeldLow(HeldLines::of(0, 0, 0, 0, WR, 0, false)));
+  TEST_ASSERT_FALSE(HeldLines::writeStrobeHeldLow(HeldLines::of(0, 0, 0, 0, 0, RD | OUT, false)));
+  TEST_ASSERT_FALSE(HeldLines::writeStrobeHeldLow(
+      HeldLines::of(0xFFFF, 0xFFFF, 0xFF, 0xFF, 0x0FEF, 0x0FEF, false)));
+  // Beside what a Rev A holds, both marks stand.
+  const Record revA = HeldLines::of(0, 0, 0, 0, RAS | CAS, MUX | WR, true);
+  TEST_ASSERT_TRUE(HeldLines::writeStrobeHeldLow(revA));
+  TEST_ASSERT_TRUE(HeldLines::revASeen(revA));
+  assertLine(Bus::CONTROL, 4, HeldLines::drivenHeld(revA, false));
+  TEST_ASSERT_FALSE(HeldLines::revASeen(low));
+}
+
 void test_the_address_lines_are_named_before_the_strobes_and_the_data() {
   const Record record = HeldLines::of(0, 1u << 9, 0, 1u << 1, 0, RD, false);
   assertLine(Bus::ADDRESS, 9, HeldLines::drivenHeld(record, true));
@@ -119,6 +142,7 @@ int main(int, char**) {
   RUN_TEST(test_only_the_strobes_count_among_the_control_lines);
   RUN_TEST(test_what_a_rev_a_holds_is_not_counted);
   RUN_TEST(test_the_record_says_whether_it_saw_a_rev_a);
+  RUN_TEST(test_the_record_says_whether_wr_was_held_low);
   RUN_TEST(test_the_address_lines_are_named_before_the_strobes_and_the_data);
   return UNITY_END();
 }

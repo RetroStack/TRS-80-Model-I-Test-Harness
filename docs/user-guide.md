@@ -711,6 +711,12 @@ there** ([EI Writes](#ei-writes) does, once you agree): no drive is selected, no
 command. Reading answers the clock's interrupt, which nobody else counts while the harness
 holds the bus. In each bank of RAM that answers, fifteen cells are written and put back.
 
+**With `WR*` held LOW it does not run**, nor does [EI Writes](#ei-writes), at any press: the
+interface makes its write strobes from the address and `WR*`, so every read there would be a
+write. The screen says "WR* is held LOW" - found by the last [Bus Check](#bus-check), or read
+back LOW once the harness holds the bus. Find what holds the line, then run the bus check
+again. [Target](#target) does not ask about the interface's clock then either.
+
 Only what an empty cable cannot do is judged - a register that merely reads the right value
 proves nothing on a bus where the harness's own pull-ups decide what an undriven line reads:
 
