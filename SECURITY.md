@@ -24,6 +24,9 @@ Please include the firmware version and build (About screen, or the first lines 
 serial log), the board revision, whether an Expansion Interface is attached, and how to
 reproduce it.
 
+Where GitHub does not offer you the private report form, send the same to
+info@retrostack.org.
+
 ## What to report as an ordinary issue
 
 Everything else, including wrong test results. A test that blames the wrong chip is a

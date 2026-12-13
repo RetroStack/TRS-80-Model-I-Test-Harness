@@ -24,6 +24,7 @@ Two questions come before any of the tables:
 | The joystick does nothing | It was not found at power-on: `Boot: joystick none` in the log. The stick was held down and to the right while the harness started, or the module is not connected | Start the harness with the stick at rest |
 | A screen does not open; the log has `UI: out of memory, screen not opened` | The harness ran out of RAM. `size=` is what the screen needed, `free=` the room there was | The current screen stays usable. Send the log lines before it as well, and the About report: its `minFree=` is the room neither the heap nor the stack has used since the start |
 | Nothing arrives on the serial port | Wrong speed, wrong port, or another program has the port open | 115200 baud. The first lines after a reset of the Mega start with `Boot:` |
+| Help's QR code, `retrostack.github.io/h` or a board map's link opens a page that is not found | RetroStack's site does not have those pages yet ([TODO.md](../TODO.md), "Repository set-up") | Read the guide on GitHub: https://github.com/RetroStack/TRS-80-Model-I-Test-Harness/blob/main/docs/user-guide.md. The board map itself is on the colour panels, UP on Diagnosis |
 | The harness starts again from the logo when a terminal is opened; the report has every test `none` | Opening the USB port normally resets the Mega (DTR); results, the ledger and a swap are kept in RAM only | Open the terminal before the harness starts and keep it open, or use a terminal that can leave DTR off. Run the tests again |
 
 ## Target

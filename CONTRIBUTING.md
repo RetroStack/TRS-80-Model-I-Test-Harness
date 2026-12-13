@@ -92,7 +92,7 @@ one place. Change them together; `scripts/check.sh` fails where they differ.
 
 | Pin | Where | Then |
 | --- | --- | --- |
-| The TRS-80 Model I library's commit | `M1_LIBRARY_REF` in `.github/workflows/build.yml` and `release.yml`, `[env:mega2560_ci]` in `platformio.ini`, `test/support/boardsim/SimBus.h` (rules 5, 9) | Keep your local checkout on it. The pin map may have moved: the build refuses wrong masks (`static_assert`s against `sim/PinMap.h`); run the whole bench, the refresh check with it |
+| The TRS-80 Model I library's commit | `M1_LIBRARY_REF` in `.github/workflows/build.yml` and `release.yml`, `[env:mega2560_ci]` in `platformio.ini`, `test/support/boardsim/SimBus.h` (rules 5, 9) | The commit has to be on the library's GitHub repository before a harness commit that pins it is pushed: CI and every build elsewhere fetch it from there. Keep your local checkout on it. The pin map may have moved: the build refuses wrong masks (`static_assert`s against `sim/PinMap.h`); run the whole bench, the refresh check with it |
 | Arduino AVR core, the libraries, arduino-cli | `.github/actions/arduino-setup/action.yml`; the libraries also in `platformio.ini`, the display drivers in `M1TestHarness/config.h`, both in `README.md` (rules 15, 21) | Both build paths, the nine displays, the short bench set on both images |
 | PlatformIO, and the Python packages it needs | `.github/requirements-ci.in`, compiled with their hashes into `requirements-ci.txt` by the command at its top (uv) (rule 21) | Both PlatformIO jobs |
 | simavr | `SIMAVR_COMMIT` in `sim/build_simavr.sh` | The whole bench and its self-test |

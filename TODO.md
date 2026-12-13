@@ -235,10 +235,20 @@ relied on:
 - [ ] BUSAK\* is not wired to the shield (docs/constraints.md, section 8). Observing it needs
       a clip lead; see the bus-takeover spike.
 
-## Before the first push
+## Repository set-up
 
+What only the owner can do, outside this repository. Each one blocks something here.
+
+- [ ] Push library commit `7551221` (2.2.1) to RetroStack/TRS-80-Model-I-Arduino-Library - a
+      fast-forward of its `main` - and tag it `2.2.1`: CI's set-up, README's install steps
+      and `pio run -e mega2560_ci` need it (1.7.0). Until then CI fails at its set-up.
 - [ ] Enable private vulnerability reporting (repository Settings > Code security): SECURITY.md
       and the issue form's contact link send damage reports there.
+- [ ] Write and deploy the `/h` and `/h/?v=1` pages of RetroStack's site: `/h/` leads to the
+      user guide (Help's QR code, `QrPicture.h`), `/h/?v=1&b=<board>&p=<parts>&s=<states>`
+      opens the board with its parts coloured (the board map's links, `MapLink.h`). The
+      links in `test/test_qr_code` and `test/test_map_link` are what they have to answer.
+      Until then both lead to a page that does not exist.
 
 ## For the library
 

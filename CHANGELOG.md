@@ -3,6 +3,44 @@
 Newest entry first. Versions follow `major.minor.revision`: revision for additions and
 non-breaking changes, minor for breaking changes, major for rewrites.
 
+## 1.8.0 - 13 December 2026 - Codebase sweep: one action per press, verdicts that hold, small panels that fit, unfinished features built
+
+A third sweep of the whole codebase - 37 finders over twelve subjects, a verifier for each,
+a critic, an independent pass and an adversarial review - found 517 things to do. This
+release does them in ten phases: the instruments that test the firmware first, then what
+could harm a machine or send a repair the wrong way, the other bugs, the log lines and
+messages, a cleanup that changes nothing visible, the screens, the features that were half
+built, the fault tables, CI and releases, and the documents. Some buttons mean something
+new, which makes it a minor version.
+
+**Read before installing:**
+
+- **None of it has run on a machine yet**, as for 1.7.0: builds, host tests and the
+  simulated bench.
+- **Your library copy has to be the library's tag 2.2.1, commit `7551221`** (README,
+  "Building with the Arduino IDE"). That commit is not on GitHub yet: until it is, CI fails
+  at its set-up, as it has since 4 December, and a build anywhere else has no library to
+  take ([TODO.md](TODO.md), "Repository set-up").
+- **Help's QR code and the board map's links lead to a page that does not exist.** 1.6.0
+  said those pages would go live when RetroStack's site was next deployed; the site has no
+  such pages - they have to be written first (TODO.md, "Repository set-up"). Until then the
+  user guide is read on GitHub ([troubleshooting](docs/troubleshooting.md)).
+
+### Repository set-up
+
+- TODO's "Before the first push" is "Repository set-up": what only the owner can do outside
+  this repository - push library commit `7551221` and tag it 2.2.1, switch on private
+  vulnerability reporting, and write the site's `/h` and `/h/?v=1` pages against the links
+  the host tests of the QR code and the map link hold.
+- README's install steps name the library's tag 2.2.1 and its archive.
+- CONTRIBUTING, "Updating a pin": a library commit is on GitHub before a harness commit that
+  pins it is pushed.
+- SECURITY.md: where GitHub's private reporting is not offered, a report goes to
+  info@retrostack.org.
+- Troubleshooting: what to do while Help's QR code leads to a missing page.
+- `.gitignore` leaves out `/plans/`: working plans handed to an implementing agent, not
+  versioned, like `docs/audit/`.
+
 ## 1.7.0 - 8 December 2026 - One firmware, with everything
 
 There is one firmware now, with every feature in it: what is chosen is the display. The

@@ -7,7 +7,7 @@ the shield's display and on the serial port. From what the tests find it works o
 parts are cleared and which are suspect. It can also test an Expansion Interface, with a
 Model I or on its own.
 
-**Status: 1.7.0, in development.** Versions up to 1.0.x ran on the author's Model I. Nothing
+**Status: 1.8.0, in development.** Versions up to 1.0.x ran on the author's Model I. Nothing
 since the 1.1.0 sweep has run on a machine: it has been checked by builds for every display,
 by tests on the development computer and, since 1.2.0, on the simulated bench, against
 models of the boards made from their schematics
@@ -90,7 +90,9 @@ avrdude -p atmega2560 -c wiring -P <port> -b 115200 -D -U flash:w:<file>.hex:i
    Adafruit ST7735 and ST7789 Library 1.11.0 and SD 1.3.0. Another display needs its own
    library as well; `M1TestHarness/config.h` lists them with their versions.
 3. Put the [TRS-80 Model I Arduino Library](https://github.com/RetroStack/TRS-80-Model-I-Arduino-Library)
-   into your Arduino `libraries` folder, at commit `7551221` (2.2.1). The firmware is built
+   into your Arduino `libraries` folder at its tag `2.2.1`, commit `7551221`: extract
+   `https://github.com/RetroStack/TRS-80-Model-I-Arduino-Library/archive/refs/tags/2.2.1.zip`
+   there, and remove any other copy of the library from that folder. The firmware is built
    and tested against that commit; the library's pin assignments have changed between commits.
 4. Open `M1TestHarness/M1TestHarness.ino` and upload.
 
