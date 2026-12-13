@@ -1,0 +1,4 @@
+# must fail: ram: used below <bytes 1-8192> [oled <bytes 1-8192>]
+name    A second bound on the heap and the stack named by another word than oled
+target  nothing
+ram     used below 3272 sh1106 4298

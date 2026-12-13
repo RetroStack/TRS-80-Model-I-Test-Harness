@@ -5,14 +5,15 @@
 // AVR simulator (simavr) with its pins on a board model.
 //
 // What is real here: every instruction of the firmware and of the library it
-// is built with, the Mega's ports, timers, UART and SPI as simavr has them.
-// What is a model: everything outside the Mega. The boards are the ones of
-// test/support/boardsim, generated from the netlists, and a cassette cable
-// can be plugged in (CassetteCable.h); the shield's buttons
+// is built with, the Mega's ports, timers, UART, SPI and I2C as simavr has
+// them. What is a model: everything outside the Mega. The boards are the
+// ones of test/support/boardsim, generated from the netlists, and a cassette
+// cable can be plugged in (CassetteCable.h); the shield's buttons
 // are pressed by the caller; what the firmware sends to its display goes
 // nowhere - only that it is sending is noted, because the firmware does not
-// look at its buttons while it draws - and what it writes to the serial port
-// is the bench's eyes.
+// look at its buttons while it draws; a panel on I2C answers at its address,
+// as the SH1106 does, and keeps nothing - and what it writes to the serial
+// port is the bench's eyes.
 //
 // How the two are joined. A pin of the Mega is a direction bit and a latch
 // bit. Whenever the firmware writes either, the pins of that port are put on
@@ -31,6 +32,7 @@ extern "C" {
 #include "avr_adc.h"
 #include "avr_ioport.h"
 #include "avr_spi.h"
+#include "avr_twi.h"
 #include "avr_uart.h"
 #include "sim_avr.h"
 }
@@ -538,6 +540,7 @@ class Bench {
 
     connectBus_();
     connectSerial_();
+    connectI2cPanel_();
     feedJoystick_();
   }
 
@@ -1164,6 +1167,51 @@ class Bench {
     bench->lastDisplayByte_ = bench->avr_->cycle;
   }
 
+  // The panel of an I2C display on the shield's pins 20 and 21, at the
+  // address the library's Display_SH1106 gives it: it acknowledges that
+  // address, written to, and every byte that follows it, and keeps none -
+  // only that the firmware is sending is noted, as on SPI. Nothing else
+  // answers on the bus: another address is not acknowledged, and neither is
+  // a read, since the model has nothing to give and no driver the firmware
+  // builds reads its panel. An image that does not drive its display on I2C
+  // never starts a transfer, and nothing changes for it.
+  static const uint8_t I2C_PANEL = 0x3C;
+
+  void connectI2cPanel_() {
+    i2cIn_ = avr_io_getirq(avr_, AVR_IOCTL_TWI_GETIRQ(0), TWI_IRQ_INPUT);
+    avr_irq_register_notify(avr_io_getirq(avr_, AVR_IOCTL_TWI_GETIRQ(0), TWI_IRQ_OUTPUT), onI2c_,
+                            this);
+  }
+
+  // simavr's TWI tells each step of a transfer the firmware makes as the
+  // master, and takes the acknowledge in the same call (sim/avr_twi.c of
+  // simavr): the address byte as TWI_COND_START, each byte written after it
+  // as TWI_COND_WRITE, the end as TWI_COND_STOP. Without the acknowledge the
+  // firmware reads a NACK, as from an empty bus.
+  static void onI2c_(struct avr_irq_t*, uint32_t value, void* param) {
+    Bench* bench = static_cast<Bench*>(param);
+    avr_twi_msg_irq_t message;
+    message.u.v = value;
+    const uint8_t condition = message.u.twi.msg;
+    if (condition & TWI_COND_STOP) {
+      bench->i2cAddressed_ = false;
+    }
+    if (condition & TWI_COND_START) {
+      // The address byte: seven bits of address, then 0 for a write.
+      bench->i2cAddressed_ = message.u.twi.addr == (uint8_t)(I2C_PANEL << 1);
+      if (bench->i2cAddressed_) {
+        bench->acknowledgeI2c_(message.u.twi.addr);
+      }
+    } else if ((condition & TWI_COND_WRITE) && bench->i2cAddressed_) {
+      bench->acknowledgeI2c_(message.u.twi.addr);
+      bench->lastDisplayByte_ = bench->avr_->cycle;
+    }
+  }
+
+  void acknowledgeI2c_(uint8_t address) {
+    avr_raise_irq(i2cIn_, avr_twi_irq_msg(TWI_COND_ACK, address, 1));
+  }
+
   static void onSerial_(struct avr_irq_t*, uint32_t value, void* param) {
     Bench* bench = static_cast<Bench*>(param);
     bench->log_.push_back((char)value);
@@ -1210,7 +1258,9 @@ class Bench {
   uint64_t tickDebt_;        // turns of the interface's oscillator still owed, times CPU_HZ
   uint64_t nanosecondDebt_;  // the board's time still owed, times CPU_HZ
   uint64_t lastDisplayByte_;
-  uint64_t lastButtonRead_;  // the cycle the firmware last read a button
+  uint64_t lastButtonRead_;     // the cycle the firmware last read a button
+  avr_irq_t* i2cIn_ = nullptr;  // what the Mega's TWI hears from the bus
+  bool i2cAddressed_ = false;   // the I2C panel was addressed, and no stop since
   bool loaded_;
   std::string loadError_;
   std::string log_;

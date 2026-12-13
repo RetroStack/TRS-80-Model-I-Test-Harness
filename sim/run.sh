@@ -4,6 +4,8 @@
 #   sh sim/run.sh                       every scenario in sim/scenarios
 #   sh sim/run.sh short                 the short set (sim/scenarios/short)
 #   sh sim/run.sh long                  the long set (sim/scenarios/long)
+#   sh sim/run.sh oled                  the scenarios written for the OLED
+#                                       images too (below)
 #   sh sim/run.sh path/to/a.scn ...     these scenarios
 #   sh sim/run.sh -v ...                with the monitors' report
 #   sh sim/run.sh -l ...                with the whole serial log
@@ -20,11 +22,26 @@
 # was built in and when. The bench's exit status is 0 when every scenario
 # passed or was skipped, 1 when one failed and 2 when it could not start -
 # simavr or the bench not built, or no image, included.
+#
+# HARNESS_DISPLAY names the image's display, as config.h and
+# scripts/size_check.sh name it: on an OLED image, SSD1306 or SH1106, the
+# bench takes the steps marked "oled" and the oled figure of "ram used
+# below", and the firmware has to say it drives that panel (sim/bench.cpp).
+# Without it the image is taken for a colour panel's. The OLED images run
+# the oled set, e.g.
+#   HARNESS_DISPLAY=SH1106 FIRMWARE_HEX=build/arduino/M1TestHarness.ino.hex \
+#     sh sim/run.sh oled
 set -eu
 
 cd "$(dirname "$0")/.."
 
-# -v, -l and -L go on to the bench (see sim/bench.cpp); short and long name the sets.
+# The oled set: the scenarios written for both kinds of panel, whose 128x64
+# steps are marked "oled" and whose "ram used below" gives an oled figure.
+# Held out: ram-mirror-report.scn, whose minFree there is below its 400
+# (TODO.md, "Room in RAM for the OLED images").
+oled_set="sim/scenarios/short/ram-ledger-report.scn sim/scenarios/short/memory-viewers.scn"
+
+# -v, -l and -L go on to the bench (see sim/bench.cpp); short, long and oled name the sets.
 options=""
 scenarios=""
 build_only=false
@@ -36,6 +53,7 @@ for argument in "$@"; do
     --hex) hex_only=true ;;
     short) scenarios="$scenarios $(echo sim/scenarios/short/*.scn)" ;;
     long) scenarios="$scenarios $(echo sim/scenarios/long/*.scn)" ;;
+    oled) scenarios="$scenarios $oled_set" ;;
     -*)
       echo "run.sh: unknown option $argument (-v, -l, -L, --build, --hex)" >&2
       exit 2
@@ -129,6 +147,14 @@ fi
 
 firmware_image
 report_image
+
+# The display the bench judges the image as (above); a name config.h does
+# not have would be taken for a colour panel's without a word.
+display="${HARNESS_DISPLAY:-}"
+if [ -n "$display" ] && ! grep -qF "#define HARNESS_DISPLAY_$display " M1TestHarness/config.h; then
+  echo "run.sh: HARNESS_DISPLAY=$display is not a display of M1TestHarness/config.h" >&2
+  exit 2
+fi
 
 if [ -z "$scenarios" ]; then
   scenarios="$(echo sim/scenarios/short/*.scn sim/scenarios/long/*.scn)"

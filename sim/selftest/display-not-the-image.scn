@@ -1,0 +1,10 @@
+# display: SSD1306
+# must fail: and HARNESS_DISPLAY is SSD1306, by which the steps marked oled and the oled figures are taken
+name    HARNESS_DISPLAY names an OLED, and the image drives a colour panel
+# The image the self-test runs is a colour panel's (sim/selftest.sh): its
+# "Boot: display" line names it, and the step after which it is in the log
+# fails.
+target  model-i revg
+wait    "Boot: joystick" 10000
+rules   clean
+fights  none

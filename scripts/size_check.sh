@@ -25,15 +25,17 @@
 # The first three hold the figure below HEAP_STACK_MOST, the last below
 # COLOUR_FLOOR less INTERRUPT_FRAME: all the room a colour panel has. What
 # static data leaves has to hold HEAP_STACK_MOST, a display's frame buffer
-# (SSD1306 and SH1106 allocate 1024 bytes at begin()) and an interrupt's
-# frame at the deepest point, and never less than COLOUR_FLOOR bytes, for
-# the displays without one. scripts/check.sh (rule 25) holds every
-# "ram used below" of the scenarios to one of these two figures, so that
-# neither changes without the other.
+# (OLED_FRAME_BUFFER: SSD1306 and SH1106 allocate 1024 bytes at begin())
+# and an interrupt's frame at the deepest point, and never less than
+# COLOUR_FLOOR bytes, for the displays without one.
 #
-# The SH1106 does not run on the bench (its panel is on I2C, and nothing
-# answers there); it is taken to need what the SSD1306 does. Its I2C
-# interrupt saves as many registers as the others.
+# Both OLED images run on the bench (the SH1106's panel, on I2C, answers
+# there), where the frame buffer is measured with the rest: the first two
+# scenarios give the figure for them too, "ram used below ... oled ...",
+# HEAP_STACK_MOST and OLED_FRAME_BUFFER together. scripts/check.sh (rule
+# 25) holds every "ram used below" of the scenarios to these figures, so
+# that none changes without the others. The SH1106's I2C interrupt saves as
+# many registers as the others.
 #
 # Third, where the flash data ends. Every table and string the firmware reads
 # with pgm_read_*, memcpy_P, strcpy_P or F() is read with a 16-bit address,
@@ -61,14 +63,18 @@ NEAR_MARGIN="${NEAR_MARGIN:-256}"
 
 # As sim/scenarios/short/ram-mirror-report.scn measures it: 3,256 bytes with
 # Adafruit GFX 2.0.1 (1.8.0), 16 below; 3,244 in 1.7.0, 3,240 in 1.4.0 (32
-# below), 3,500 in 1.3.0 (52 below). Every byte it rises takes one from the
+# below), 3,500 in 1.3.0 (52 below). With the frame buffer, on the Arduino
+# IDE's OLED images (1.8.0): 4,278 bytes on the SSD1306 and 4,281 on the
+# SH1106, 20 and 17 below HEAP_STACK_MOST and OLED_FRAME_BUFFER together
+# (4,261 on the SSD1306 in 1.4.0). Every byte it rises takes one from the
 # static budget of the SSD1306 and SH1106 images, the tightest: what each
 # has to spare is in docs/README.md, Build footprint.
 HEAP_STACK_MOST=3272
-INTERRUPT_FRAME=64   # the largest saves 16 registers and its return address, and calls
-COLOUR_FLOOR=4096    # what static data leaves at least, on every display
+OLED_FRAME_BUFFER=1026 # SSD1306 and SH1106: 1024 B allocated at begin(), and malloc's 2
+INTERRUPT_FRAME=64     # the largest saves 16 registers and its return address, and calls
+COLOUR_FLOOR=4096      # what static data leaves at least, on every display
 case "${HARNESS_DISPLAY:-}" in
-  SSD1306 | SH1106) frame_buffer=1026 ;; # 1024 B and malloc's 2
+  SSD1306 | SH1106) frame_buffer=$OLED_FRAME_BUFFER ;;
   *) frame_buffer=0 ;;
 esac
 heap_reserved=$((HEAP_STACK_MOST + frame_buffer + INTERRUPT_FRAME))

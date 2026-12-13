@@ -10,6 +10,13 @@
 //   -L  the whole serial log of every scenario written to
 //       sim/build/logs/<scenario>.log
 //
+// HARNESS_DISPLAY in the environment names the image's display, as config.h
+// and scripts/size_check.sh name it. With SSD1306 or SH1106, the panels of
+// 128x64 whose frame buffer is on the heap, the steps marked "oled" are
+// taken and "ram used below" takes its oled figure; the firmware's
+// "Boot: display" line has to name that panel. With any other value, or
+// none, it must name another.
+//
 // A scenario is a text file: what is on the cable, what is broken on it, what
 // the operator does, and what the firmware has to say on its serial port.
 // One step per line; '#' starts a comment. docs/simulated-bench.md says what
@@ -99,10 +106,13 @@
 //   refresh  below <microseconds>       no DRAM row left longer than that,
 //                                       and no hold of memory cycles without
 //                                       refresh (RefreshWatch.h)
-//   ram      used below <bytes>         the heap and the stack held less
+//   ram      used below <bytes> [oled <bytes>]
+//                                       the heap and the stack held less
 //                                       than that together at every
-//                                       instruction; needs the ELF beside
-//                                       the image
+//                                       instruction, the second figure on an
+//                                       OLED image (HARNESS_DISPLAY), which
+//                                       one without it fails; needs the ELF
+//                                       beside the image
 //   trace    start <name>               the strobes, MUX and TEST* from here
 //                                       on to sim/build/traces/<name>.vcd,
 //                                       for scripts/trace/compare.py
@@ -122,6 +132,12 @@
 //   restart  allowed                    the firmware may start again once
 //                                       more; otherwise its first log line
 //                                       coming again fails the scenario
+//   oled     <step>                     the step - wait, expect, refuse,
+//                                       atleast, press, hold, select, idle
+//                                       or run - taken on an OLED image only
+//                                       (HARNESS_DISPLAY), where a 128x64
+//                                       page waits for a press that the other
+//                                       panels' do not; skipped on the others
 //
 // "wait" and "expect" look only at what was logged after the last match, so a
 // line that comes twice can be waited for twice. Inside a quoted text \" is a
@@ -138,6 +154,7 @@
 // read in full).
 #include <sys/stat.h>
 
+#include <algorithm>
 #include <cerrno>
 #include <chrono>
 #include <cstdio>
@@ -252,6 +269,13 @@ bool buttonOf(const std::string& word, Button& button) {
   return false;
 }
 
+// The panels of 128x64 whose 1 KB frame buffer is on the heap, as
+// HARNESS_DISPLAY (config.h, scripts/size_check.sh) names them; the panel's
+// name in the firmware's "Boot: display" line begins with it too.
+bool isOled(const std::string& display) {
+  return display == "SSD1306" || display == "SH1106";
+}
+
 // Four hex digits and nothing after them.
 bool hexWordOf(const std::string& word, uint16_t& out) {
   if (word.size() != 4 || word.find_first_not_of("0123456789ABCDEFabcdef") != std::string::npos) {
@@ -307,13 +331,15 @@ const char* usageOf(const std::string& verb) {
       {"rules", "rules: clean [but <rule>...]"},
       {"fights", "fights: none [but <line> <time like 40us or 300ms>...]"},
       {"refresh", "refresh: below <microseconds 1-1000000>"},
-      {"ram", "ram: used below <bytes 1-8192>"},
+      {"ram", "ram: used below <bytes 1-8192> [oled <bytes 1-8192>]"},
       {"trace", "trace: start <name of letters, digits, - and _> | stop"},
       {"mega", "mega: reset | jump 0"},
       {"joystick",
        "joystick: fitted | centre | up | down | left | right | up-left | up-right | down-left | "
        "down-right | press | release"},
       {"restart", "restart: allowed"},
+      {"oled",
+       "oled: wait | expect | refuse | atleast | press | hold | select | idle | run, as a step"},
   };
   for (size_t i = 0; i < sizeof(usages) / sizeof(usages[0]); i++) {
     if (verb == usages[i][0]) {
@@ -372,10 +398,13 @@ std::vector<MenuTable> readMenus(const char* path) {
 // main(), which prints it under the verdict line.
 class Run {
  public:
-  Run(const char* hexPath, const Scenario& scenario, bool verbose)
+  // display: HARNESS_DISPLAY, or empty.
+  Run(const char* hexPath, const Scenario& scenario, bool verbose, const std::string& display)
       : hexPath_(hexPath),
         scenario_(scenario),
         verbose_(verbose),
+        display_(display),
+        oled_(isOled(display)),
         bench_(nullptr),
         mark_(0),
         failedLine_(0),
@@ -390,6 +419,11 @@ class Run {
       const std::vector<std::string> parts = words(scenario_.steps[i]);
       stepIndex_ = i;
       Verdict verdict = step_(parts);
+      if (verdict == Verdict::PASS && bench_ != nullptr && !displayAgreed_) {
+        const Display display = displaySaid_();
+        displayAgreed_ = display == Display::AGREES;
+        verdict = display == Display::DIFFERS ? Verdict::FAIL : verdict;
+      }
       if (bench_ != nullptr && bench_->restarts() > restartsAllowed_) {
         const std::string restarted =
             "the firmware started again: its first log line came a second time";
@@ -550,6 +584,18 @@ class Run {
     }
     if (!need_()) {
       return Verdict::FAIL;
+    }
+    if (verb == "oled") {
+      // What an operator does and what the log says on the way: the
+      // judgements of a scenario are the same on every panel.
+      static const char* const TAKEN[] = {"wait", "expect", "refuse", "atleast", "press",
+                                          "hold", "select", "idle",   "run"};
+      const char* const* end = TAKEN + sizeof(TAKEN) / sizeof(TAKEN[0]);
+      if (parts.size() < 2 || std::find(TAKEN, end, parts[1]) == end) {
+        return usage_(verb);
+      }
+      return oled_ ? step_(std::vector<std::string>(parts.begin() + 1, parts.end()))
+                   : Verdict::PASS;
     }
     SimBench::Rig& rig = bench_->rig;
     long number = 0;
@@ -759,23 +805,11 @@ class Run {
       }
       return Verdict::PASS;
     }
-    if (verb == "ram" && parts.size() == 4 && parts[1] == "used" && parts[2] == "below" &&
-        numberOf(parts[3], 1, 8192, number)) {
-      const uint32_t most = bench_->heapAndStackMost();
-      if (most == SimBench::RAM_NOT_MEASURED) {
-        return fail_("nothing measured: the firmware has not run");
-      }
-      if (most == SimBench::RAM_UNKNOWN) {
-        return fail_("no ELF beside the image: where the heap ends is not known");
-      }
-      if (most >= (uint32_t)number) {
-        char text[128];
-        snprintf(text, sizeof(text),
-                 "the heap and the stack held %u bytes together, below %s asked", (unsigned)most,
-                 parts[3].c_str());
-        return fail_(text);
-      }
-      return Verdict::PASS;
+    long oledFigure = 0;
+    if (verb == "ram" && (parts.size() == 4 || parts.size() == 6) && parts[1] == "used" &&
+        parts[2] == "below" && numberOf(parts[3], 1, 8192, number) &&
+        (parts.size() == 4 || (parts[4] == "oled" && numberOf(parts[5], 1, 8192, oledFigure)))) {
+      return ramUsed_(parts[3], parts.size() == 6 ? parts[5] : std::string());
     }
     if (verb == "trace" && parts.size() == 3 && parts[1] == "start" && traceName_(parts[2])) {
       return bench_->startTrace(parts[2])
@@ -918,6 +952,65 @@ class Run {
       }
     }
     return true;
+  }
+
+  // "ram used below <figure> [oled <oledFigure>]": the most the heap and the
+  // stack held together, against the figure of the image's display. An OLED
+  // keeps its 1 KB frame buffer on the heap (scripts/size_check.sh), so its
+  // figure is another, and a step that gives none for it fails there.
+  Verdict ramUsed_(const std::string& figure, const std::string& oledFigure) {
+    if (oled_ && oledFigure.empty()) {
+      return fail_("HARNESS_DISPLAY is " + display_ +
+                   ", whose frame buffer is on the heap: the step has no oled figure");
+    }
+    const uint32_t most = bench_->heapAndStackMost();
+    if (most == SimBench::RAM_NOT_MEASURED) {
+      return fail_("nothing measured: the firmware has not run");
+    }
+    const Display display = displaySaid_();
+    if (display == Display::NOT_SAID) {
+      return fail_(
+          "the log does not say yet which display the firmware drives (\"Boot: display\")");
+    }
+    if (display == Display::DIFFERS) {
+      return Verdict::FAIL;
+    }
+    if (most == SimBench::RAM_UNKNOWN) {
+      return fail_("no ELF beside the image: where the heap ends is not known");
+    }
+    const std::string& asked = oled_ ? oledFigure : figure;
+    if (most >= (uint32_t)atol(asked.c_str())) {
+      char text[160];
+      snprintf(text, sizeof(text),
+               "the heap and the stack held %u bytes together, below %s asked%s", (unsigned)most,
+               asked.c_str(), oled_ ? " for an OLED" : "");
+      return fail_(text);
+    }
+    return Verdict::PASS;
+  }
+
+  // Whether the display the firmware says it drives - the first word of its
+  // "Boot: display" line, the panel's name - is the one HARNESS_DISPLAY
+  // names, which decides the steps marked oled and the oled figures: an
+  // image of another panel would be judged by steps and figures not written
+  // for it. Only an OLED or not is told apart; DIFFERS sets why_.
+  enum class Display { NOT_SAID, AGREES, DIFFERS };
+  Display displaySaid_() {
+    static const std::string BOOT_DISPLAY = "] Boot: display ";
+    const std::string& log = bench_->log();
+    const size_t at = log.rfind(BOOT_DISPLAY);
+    const size_t from = at + BOOT_DISPLAY.size();
+    if (at == std::string::npos || log.find('\n', from) == std::string::npos) {
+      return Display::NOT_SAID;  // not yet, or the line is still being sent
+    }
+    const std::string panel = log.substr(from, log.find_first_of(" ,\r\n", from) - from);
+    if (oled_ ? panel == display_ : !isOled(panel)) {
+      return Display::AGREES;
+    }
+    why_ = "the firmware drives the " + panel + " (\"Boot: display\"), and HARNESS_DISPLAY is " +
+           (display_.empty() ? std::string("not set") : display_) +
+           ", by which the steps marked oled and the oled figures are taken";
+    return Display::DIFFERS;
   }
 
   // The binding rules, now, against a "rules" step's exemptions.
@@ -1391,6 +1484,9 @@ class Run {
   const char* hexPath_;
   const Scenario& scenario_;
   bool verbose_;
+  std::string display_;         // HARNESS_DISPLAY, or empty
+  bool oled_;                   // and whether it is an OLED
+  bool displayAgreed_ = false;  // the firmware's "Boot: display" line agreed with it
   MonitoredBench* bench_;
   size_t mark_;
   uint32_t restartsAllowed_ = 0;
@@ -1514,7 +1610,14 @@ int main(int argc, char** argv) {
     fprintf(stderr, "bench: cannot load the firmware image %s: %s\n", paths[0], why.c_str());
     return 2;
   }
-  printf("Firmware image %s: %u bytes\n", paths[0], (unsigned)image.size());
+  const char* displayVariable = getenv("HARNESS_DISPLAY");
+  const std::string display = displayVariable != nullptr ? displayVariable : "";
+  printf("Firmware image %s: %u bytes", paths[0], (unsigned)image.size());
+  if (!display.empty()) {
+    printf(", HARNESS_DISPLAY %s%s", display.c_str(),
+           isOled(display) ? ": the steps marked oled and the oled figures" : "");
+  }
+  printf("\n");
   int failed = 0;
   int skipped = 0;
   const std::chrono::steady_clock::time_point began = std::chrono::steady_clock::now();
@@ -1526,7 +1629,7 @@ int main(int argc, char** argv) {
       continue;
     }
     const std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
-    Run run(paths[0], scenario, verbose);
+    Run run(paths[0], scenario, verbose, display);
     const Verdict verdict = run.go();
     const double seconds =
         std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();

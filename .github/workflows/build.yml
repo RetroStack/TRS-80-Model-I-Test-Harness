@@ -275,10 +275,11 @@ jobs:
       # The images a release publishes are built the way this job builds
       # them, not the way the PlatformIO job does: one translation unit,
       # arduino-cli's toolchain. The default one, ST7796, runs the short set
-      # on the bench as well. simavr takes that toolchain's AVR headers; the
-      # bench reads the heap's end from the ELF beside the image.
+      # on the bench as well, and the two OLED images the oled set. simavr
+      # takes that toolchain's AVR headers; the bench reads the heap's end
+      # from the ELF beside the image.
       - name: Cache simavr
-        if: matrix.display == 'ST7796'
+        if: matrix.display == 'ST7796' || matrix.display == 'SSD1306' || matrix.display == 'SH1106'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: sim/build/simavr
@@ -291,7 +292,24 @@ jobs:
           export AVR_INCLUDE
           FIRMWARE_HEX=build/arduino/M1TestHarness.ino.hex sh sim/run.sh short -v -L
 
-      - name: Keep the image and, for ST7796, the bench's logs
+      # The scenarios written for both kinds of panel (sim/run.sh oled), with
+      # the steps a 128x64 page needs: Diagnosis and the report with a table
+      # of parts held to the oled figure, which counts the 1 KB frame buffer
+      # the OLED images keep on the heap and is what their static RAM budget
+      # leaves, and the memory viewers. ram-mirror-report is held out of the
+      # set until its minFree there reaches 400 (sim/run.sh says why). The
+      # SH1106's panel is on I2C; the bench acknowledges it there
+      # (sim/Bench.h).
+      - name: Simulated bench, the OLED scenarios
+        if: matrix.display == 'SSD1306' || matrix.display == 'SH1106'
+        env:
+          HARNESS_DISPLAY: ${{ matrix.display }}
+        run: |
+          AVR_INCLUDE="$(ls -d "$HOME"/.arduino15/packages/arduino/tools/avr-gcc/*/avr/include | head -n 1)"
+          export AVR_INCLUDE
+          FIRMWARE_HEX=build/arduino/M1TestHarness.ino.hex sh sim/run.sh oled -v -L
+
+      - name: Keep the image and, for ST7796 and the OLEDs, the bench's logs
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

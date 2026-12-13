@@ -525,7 +525,9 @@ fi
 #     budgets static RAM by HEAP_STACK_MOST, which the simulated bench
 #     measures with "ram used below" (sim/scenarios/short/ram-mirror-report.scn):
 #     every such step asks HEAP_STACK_MOST, or COLOUR_FLOOR less
-#     INTERRUPT_FRAME on the board map, which only the colour panels have. A
+#     INTERRUPT_FRAME on the board map, which only the colour panels have,
+#     and its figure for the OLED images ("oled") is HEAP_STACK_MOST and
+#     OLED_FRAME_BUFFER together, the room the OLED budget leaves them. A
 #     figure raised in a scenario and not in the budget would leave the OLED
 #     images short of heap and stack, with nothing to say so. And every
 #     scenario says what it expects of the DRAM refresh: a "refresh" step, or
@@ -536,28 +538,35 @@ size_value() { # what scripts/size_check.sh sets a variable to: size_value HEAP_
   sed -n "s/^$1=\([0-9][0-9]*\).*/\1/p" scripts/size_check.sh
 }
 heap_stack_most="$(size_value HEAP_STACK_MOST)"
+oled_frame_buffer="$(size_value OLED_FRAME_BUFFER)"
 interrupt_frame="$(size_value INTERRUPT_FRAME)"
 colour_floor="$(size_value COLOUR_FLOOR)"
-if [ -z "$heap_stack_most" ] || [ -z "$interrupt_frame" ] || [ -z "$colour_floor" ]; then
-  fail "scripts/size_check.sh sets no number for HEAP_STACK_MOST, INTERRUPT_FRAME or COLOUR_FLOOR"
+if [ -z "$heap_stack_most" ] || [ -z "$oled_frame_buffer" ] || [ -z "$interrupt_frame" ] ||
+  [ -z "$colour_floor" ]; then
+  fail "scripts/size_check.sh sets no number for HEAP_STACK_MOST, OLED_FRAME_BUFFER, INTERRUPT_FRAME or COLOUR_FLOOR"
 else
   colour_most=$((colour_floor - interrupt_frame))
+  oled_most=$((heap_stack_most + oled_frame_buffer))
   # words() of sim/bench.cpp: blanks or tabs between the words, '#' a comment.
-  ram_steps="$(awk -v most="$heap_stack_most" -v colour="$colour_most" '
+  # ram-mirror-report.scn has to ask both figures: the budgets rest on it.
+  ram_steps="$(awk -v most="$heap_stack_most" -v colour="$colour_most" -v oled="$oled_most" '
     { line = $0; sub(/#.*/, "", line); split(line, word, /[ \t]+/); first = (word[1] == "") ? 2 : 1 }
     word[first] == "ram" && word[first + 1] == "used" && word[first + 2] == "below" {
       figure = word[first + 3]
-      if (figure != most && figure != colour) print FILENAME ":" FNR ": ram used below " figure
-      if (FILENAME ~ /\/ram-mirror-report\.scn$/ && figure == most) measured = 1
+      asked = "ram used below " figure (word[first + 4] == "" ? "" : " " word[first + 4] " " word[first + 5])
+      if ((figure != most && figure != colour) ||
+        (word[first + 4] != "" && (word[first + 4] != "oled" || word[first + 5] != oled)))
+        print FILENAME ":" FNR ": " asked
+      if (FILENAME ~ /\/ram-mirror-report\.scn$/ && figure == most && word[first + 5] == oled) measured = 1
     }
-    END { if (!measured) print "sim/scenarios/short/ram-mirror-report.scn: no ram used below " most }
+    END { if (!measured) print "sim/scenarios/short/ram-mirror-report.scn: no ram used below " most " oled " oled }
   ' sim/scenarios/*/*.scn)"
   no_refresh="$(for scenario in sim/scenarios/*/*.scn; do
     grep -qE '^[[:space:]]*refresh[[:space:]]' "$scenario" ||
       grep -qE '^#[[:space:]]*No refresh line:' "$scenario" || echo "$scenario"
   done)"
   if [ -n "$ram_steps" ]; then
-    fail "scenarios ask a heap-and-stack figure other than scripts/size_check.sh's HEAP_STACK_MOST ($heap_stack_most) or COLOUR_FLOOR - INTERRUPT_FRAME ($colour_most):"
+    fail "scenarios ask a heap-and-stack figure other than scripts/size_check.sh's HEAP_STACK_MOST ($heap_stack_most) or COLOUR_FLOOR - INTERRUPT_FRAME ($colour_most), or for an OLED other than HEAP_STACK_MOST + OLED_FRAME_BUFFER ($oled_most):"
     echo "$ram_steps" | sed 's/^/        /'
   fi
   if [ -n "$no_refresh" ]; then
@@ -565,7 +574,7 @@ else
     echo "$no_refresh" | sed 's/^/        /'
   fi
   if [ -z "$ram_steps" ] && [ -z "$no_refresh" ]; then
-    pass "every 'ram used below' is HEAP_STACK_MOST ($heap_stack_most) or the colour panels' $colour_most; every scenario says what it expects of the refresh"
+    pass "every 'ram used below' is HEAP_STACK_MOST ($heap_stack_most) or the colour panels' $colour_most, and for an OLED $oled_most; every scenario says what it expects of the refresh"
   fi
 fi
 

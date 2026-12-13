@@ -1,0 +1,7 @@
+# display: SH1106
+# must fail: expected "Ledger: suspect" in the log within 1 ms
+name    A step marked oled is taken on an OLED image
+target  nothing
+oled    expect "Ledger: suspect" 1
+rules   clean
+fights  none

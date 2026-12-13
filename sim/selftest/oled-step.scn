@@ -1,0 +1,4 @@
+# must fail: oled: wait | expect | refuse | atleast | press | hold | select | idle | run, as a step
+name    A judgement marked oled: the rules are the same on every panel
+target  nothing
+oled    rules clean

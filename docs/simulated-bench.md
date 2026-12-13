@@ -12,7 +12,8 @@ matters as much as the rest.
 | | |
 | --- | --- |
 | The firmware | the image `FIRMWARE_HEX` names, or PlatformIO's (`.pio/build/mega2560_ci/firmware.hex`, or `mega2560`'s where that is newer): every instruction of it and of the library it is built with |
-| The Mega | [simavr](https://github.com/buserror/simavr) 1.8: ports, timers, UART, SPI, interrupts |
+| The Mega | [simavr](https://github.com/buserror/simavr) 1.8: ports, timers, UART, SPI, I2C, interrupts |
+| The display | nowhere: what the firmware draws is not kept, only that it is sending, so that a press waits for the screen to be drawn. A panel on I2C, the SH1106's, acknowledges its address `0x3C` and every byte written to it (`sim/Bench.h`) |
 | The boards | `test/support/boardsim`: Rev A, D, E and G main boards, the keyboard and the Expansion Interface, each generated from its KiCad netlist (see `test/README.md`) |
 | The operator | a scenario: buttons of the shield, the Model I's RESET and keys, pressed for a time |
 | The bench's eyes | the serial log, and the pins themselves |
@@ -41,6 +42,23 @@ the bench takes PlatformIO's image: `mega2560_ci`'s when it is the only one or t
 `mega2560`'s, which is built against your library checkout, not the pinned commit.
 `sh sim/run.sh --hex` only says which, and prints its path.
 
+The two OLED images, SSD1306 and SH1106, run the scenarios written for both kinds of panel,
+the oled set, with `HARNESS_DISPLAY` naming the image's display as `config.h` names it:
+
+```sh
+HARNESS_DISPLAY=SH1106 FIRMWARE_HEX=build/arduino/M1TestHarness.ino.hex sh sim/run.sh oled
+```
+
+A 128x64 page holds five lines and then waits to be turned, by a button or after its time:
+the steps such a page needs are marked `oled` and taken on those images only, and `ram used
+below` judges them by its oled figure, which counts the 1 KB frame buffer they keep on the
+heap. The bench holds `HARNESS_DISPLAY` to the panel the firmware's `Boot: display` line
+names, and `run.sh` to a display `config.h` has. Without it an image is taken for a colour
+panel's. The ELF goes beside the image under the same name (`M1TestHarness.ino.elf`). The set
+is `ram-ledger-report` and `memory-viewers`; `ram-mirror-report` is written for both too, but
+held out while the firmware's `minFree` on the OLED images is below its 400
+([TODO.md](../TODO.md), "Room in RAM for the OLED images").
+
 `-v` prints what the monitors saw, and at the end what the run judged and the worst it saw: the
 image, its `Boot:` lines, the longest refresh gap and the fights over all scenarios. `-l` prints
 the whole serial log, `-L` writes each scenario's to `sim/build/logs/<scenario>.log`. They may
@@ -50,8 +68,8 @@ reads the image itself and refuses one it cannot read in full: a bad line, a gap
 end-of-file record. Its exit status is 0 when every scenario passed or was skipped, 1 when one
 failed and 2 when it could not start. CI runs the short set and the self-test on the image
 PlatformIO has just built, and the short set again on the ST7796 image of the Arduino path,
-which is the one a release publishes; the release workflow runs it on the very image it
-publishes. The long set runs weekly and on demand (`.github/workflows/weekly.yml`), on the
+which is the one a release publishes, and the oled set on its SSD1306 and SH1106 images; the
+release workflow runs the short set on the very ST7796 image it publishes. The long set runs weekly and on demand (`.github/workflows/weekly.yml`), on the
 `mega2560_ci` image. CI runs the bench with `-v -L`: the summary goes to the job's page, and
 the images, their ELFs, their sizes and the scenarios' logs are kept as artefacts of the run -
 the logs also when it failed. They are the nearest there is to a reference log of a healthy
@@ -130,7 +148,7 @@ fights  none
 | `run <ms>` | let time pass |
 | `rules clean [but <rule>...]` | no binding rule was broken. Judged where it stands and once more at the end of the scenario, the last `rules` step with its exceptions, so that a rule broken after it is not missed |
 | `fights none [but <line> <time>...]` | the Mega never drove a line against the board - but each line named, for less than its time in all, a fight still going on included: `fights none but INT* 40us`, `fights none but RAS* 300ms`. Judged again at the end, as `rules` is |
-| `ram used below <bytes>` | the heap and the stack have held less than that together at every instruction: what static data leaves them less the closest they came. The bench follows the stack pointer at every instruction and reads the heap's top (`__brkval`, `__heap_start`) from the ELF beside the image, which it needs. Static data growing does not change the figure; `scripts/size_check.sh` budgets static data by it, and `scripts/check.sh` (rule 25) holds every such step to that script's `HEAP_STACK_MOST`, or on the board map, which only the colour panels have, to its `COLOUR_FLOOR` less `INTERRUPT_FRAME`. `-v` prints it. Before the firmware has run, nothing is measured, and the step fails |
+| `ram used below <bytes> [oled <bytes>]` | the heap and the stack have held less than that together at every instruction: what static data leaves them less the closest they came. The second figure is the OLED images', whose frame buffer is on the heap; on one of them (`HARNESS_DISPLAY`) a step without it fails. The bench follows the stack pointer at every instruction and reads the heap's top (`__brkval`, `__heap_start`) from the ELF beside the image, which it needs. Static data growing does not change the figure; `scripts/size_check.sh` budgets static data by it, and `scripts/check.sh` (rule 25) holds every such step to that script's `HEAP_STACK_MOST`, or on the board map, which only the colour panels have, to its `COLOUR_FLOOR` less `INTERRUPT_FRAME`, and the oled figure to `HEAP_STACK_MOST` and `OLED_FRAME_BUFFER` together. `-v` prints it. Before the firmware has run, nothing is measured, and before its `Boot: display` line the figure to judge by is not known: the step fails |
 | `refresh below <us>` | no DRAM row went longer without a cycle while the bus was held with the refresh armed, however short the hold, the hold going on now included; and no hold made 128 memory cycles and not 128 refresh cycles with the refresh not armed, which means its refresh stopped |
 | `trace start <name>`, `trace stop` | from here to there the six strobes, `MUX` and `TEST*` are written to `sim/build/traces/<name>.vcd`, as a logic analyser on the cable would record them: for [the comparison below](#the-bench-against-a-logic-analyser). `stop` fails when no line moved |
 | `joystick fitted` | the shield's joystick, an optional module, fitted: centred and released. Without it, nothing drives its axes: each reads the supply while the firmware has its pull-up on, and otherwise what an undriven line reads (`float`), so the firmware finds no joystick at power-on (`Boot: joystick none`) |
@@ -138,6 +156,7 @@ fights  none
 | `mega reset` | the Mega reset, as by its reset button or by a terminal opening the serial port |
 | `mega jump 0` | the Mega jumps to address 0 without a reset, as a program that runs away wraps around to it |
 | `restart allowed` | the firmware may start again once more without failing the scenario |
+| `oled <step>` | the step - `wait`, `expect`, `refuse`, `atleast`, `press`, `hold`, `select`, `idle` or `run` - taken only on an OLED image (`HARNESS_DISPLAY` `SSD1306` or `SH1106`), skipped on the others: for a 128x64 page that waits to be turned where the other panels' do not. What a scenario judges - `rules`, `fights`, `never`, the refresh and the RAM - is the same on every panel and cannot be marked. A step marked so is checked by rule 20 as the step it marks |
 
 A part or net of the Expansion Interface is written `ei:Z13`, one of the keyboard `kb:Z1`; on a
 target without that board it fails the scenario.
@@ -353,6 +372,7 @@ Measured in simulation, each for the first time:
 | `INT*` driven high against an Expansion Interface that is asking, between the library's `begin()` and the firmware's release | 8.0 us, twice per start, with library 1.4.0; 2.2.1 does not drive it high |
 | A Rev A main board and the harness driving `RAS*`, `CAS*` and `MUX` against each other, over `long/boot-reva`: a start, hardware detection and a second bus check | 0.28 s in all; on `RAS*` alone 59,828 times ([constraints.md](constraints.md), section 19) |
 | The Expansion Interface's clock, counted on `INT*` by EI Check for one second of the Mega's | 39 or 40, by where in a period the second begins |
+| Heap and stack on the OLED images, Screen Mirror, Diagnosis and the report (`short/ram-mirror-report`, 1.8.0, Arduino IDE build) | **4,278 B** on the SSD1306, **4,281 B** on the SH1106, of the 4,298 B their budget leaves; the firmware's `minFree` 152 B and 94 B, below the 400 B the colour panels keep |
 | Main menu drawn (480x320 ST7796) | 1.1 s |
 | One row down in a menu | 0.5 s |
 | The introduction of a RAM test drawn | 2.3 s |

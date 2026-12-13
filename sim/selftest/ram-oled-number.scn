@@ -1,0 +1,4 @@
+# must fail: ram: used below <bytes 1-8192> [oled <bytes 1-8192>]
+name    A bound on the heap and the stack of an OLED image larger than the RAM
+target  nothing
+ram     used below 3272 oled 9000

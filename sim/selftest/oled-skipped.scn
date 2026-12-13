@@ -1,0 +1,8 @@
+# must fail: a scenario closes with "rules" and "fights"; this one has no "rules" step
+name    A step marked oled is skipped on any other image
+# Without HARNESS_DISPLAY the expect below is not taken, or it would fail
+# first: the scenario fails only at its end.
+target  nothing
+oled    expect "Ledger: suspect" 1
+run     10
+fights  none

@@ -1,0 +1,7 @@
+# must fail: the log does not say yet which display the firmware drives ("Boot: display")
+name    The heap and the stack asked about before the firmware has said which display it drives
+# The figure to judge by depends on the display, which the firmware names
+# a moment after it starts.
+target  model-i revg
+run     10
+ram     used below 3272

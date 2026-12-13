@@ -1,0 +1,5 @@
+# display: SH1106
+# must fail: HARNESS_DISPLAY is SH1106, whose frame buffer is on the heap: the step has no oled figure
+name    A bound on the heap and the stack with no figure for the OLED image it judges
+target  model-i revg
+ram     used below 3272

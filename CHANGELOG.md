@@ -207,6 +207,21 @@ new, which makes it a minor version.
   never clears (`cassette-suite-input-stuck`). The relay pins are never both outputs, also
   while the relay joins them. The model's levels are the circuit's, not a machine's: the
   suite's limits still wait for one. Three self-tests pin the step's refusals.
+- The OLED images run on the bench. The SH1106 image stopped at its start there - "display
+  SH1106 128x64 I2C did not start" - since nothing answered on the I2C bus; the bench's panel
+  now acknowledges its address and every byte. `HARNESS_DISPLAY` names an image's display to
+  `sim/run.sh` and the bench, which holds it to the panel the firmware's `Boot: display` line
+  names: on an OLED image the steps marked `oled` are taken - the presses a 128x64 page needs
+  where the other panels' pages do not wait - and `ram used below <bytes> oled <bytes>`
+  judges by its second figure, which counts the 1 KB frame buffer the OLED images keep on
+  the heap; `scripts/check.sh` rule 25 holds that figure to `size_check.sh`'s
+  `HEAP_STACK_MOST` and its newly named `OLED_FRAME_BUFFER` together, 4,298 B. CI runs
+  `sh sim/run.sh oled` - `ram-ledger-report` and `memory-viewers` - on the SSD1306 and SH1106
+  images. Measured for the first time on the SH1106, and since 1.4.0 on the SSD1306: Screen
+  Mirror, Diagnosis and the report hold 4,281 B and 4,278 B of heap and stack, but the
+  firmware's own low-water mark there is 94 B and 152 B, below the 400 B the colour panels
+  keep, so `ram-mirror-report` stays out of the OLED set for now (TODO.md). Eight self-tests
+  pin the new refusals.
 
 ### Repository set-up
 

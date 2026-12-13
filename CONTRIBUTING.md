@@ -59,6 +59,7 @@ CI requires the formatting rule (`CHECK_REQUIRE=format`), so there a skip of it 
 | Host tests, plain and with sanitizers | `pio test -e native`, `pio test -e native_asan` | - | - |
 | Arduino IDE build of the nine displays, no warning in the sketch's files | `arduino-cli compile --fqbn arduino:avr:mega M1TestHarness`, the display chosen in `config.h` | arduino-cli with the core and libraries of `.github/actions/arduino-setup` | - |
 | Simulated bench, short set, on both images; its own test | `FIRMWARE_HEX=<image> sh sim/run.sh short`, `sh sim/selftest.sh` | simavr, which `sim/run.sh` builds the first time; a Level II ROM for two scenarios, skipped without it | `FIRMWARE_HEX`, `TRS80_M1_ROM` |
+| Simulated bench, the oled set, on the SSD1306 and SH1106 images of the Arduino IDE build | `HARNESS_DISPLAY=<display> FIRMWARE_HEX=<image> sh sim/run.sh oled`, the ELF beside the image | as the bench | `HARNESS_DISPLAY`, `FIRMWARE_HEX` |
 | Weekly: the long set, and cppcheck as a report | `FIRMWARE_HEX=.pio/build/mega2560_ci/firmware.hex sh sim/run.sh long`, `pio check -e mega2560_ci` | as the bench | `FIRMWARE_HEX` |
 
 ## Generated files

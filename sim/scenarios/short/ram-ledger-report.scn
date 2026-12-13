@@ -10,10 +10,16 @@ name    A Rev G with Z19 stuck, Board Rev set: Diagnosis and the report with the
 # low-water mark to 400 bytes. Screen Mirror is left out: minFree joins the
 # heap's highest point and the stack's deepest, which come at different
 # moments, and the mirror's heap with this stack would trip it falsely.
+#
+# The OLED images run it too (sh sim/run.sh oled), held to the oled figure
+# as ram-mirror-report is. Their 128x64 pages hold five lines and wait to be
+# turned: at the start each waits out its time; ROM Detection, Diagnosis and
+# About wait for a button.
 
 target  model-i revg
 fault   pin Z19 14 low
 
+oled    wait "opening screen 'HW Detection'" 90000
 wait    "opening screen 'Main Menu'" 90000
 select  "Board Rev"
 wait    "opening screen 'Board Rev'" 5000
@@ -23,6 +29,9 @@ wait    "opening screen 'Main Menu'" 5000
 select  "ROM"
 wait    "opening screen 'ROM'" 5000
 select  "ROM Detection"
+# Three pages before its verdict: DOWN, which does nothing else there,
+# turns them.
+oled    press DOWN 3
 wait    "[WARN] ROM: RESULT INCONCLUSIVE" 60000
 press   MENU
 wait    "opening screen 'ROM'" 5000
@@ -32,10 +41,15 @@ select  "Diagnosis"
 expect  "Ledger: BEGIN board=Rev G" 20000
 expect  "Ledger: suspect Z19 4116 explains \"DRAM 4000 bit 3\" alone=1" 20000
 wait    "Ledger: END" 20000
+# The ledger with its table of parts fills eight pages of 128x64: UP,
+# which does nothing else there, turns seven.
+oled    press UP 7
 press   MENU
 wait    "opening screen 'Main Menu'" 5000
 select  "About"
 wait    "opening screen 'About'" 5000
+# About fills seven: RIGHT turns six, and the seventh sends the report.
+oled    press RIGHT 6
 press   RIGHT
 expect  "Report: BEGIN" 10000
 expect  "Ledger: BEGIN board=Rev G" 20000
@@ -46,4 +60,4 @@ atleast "minFree=" 400
 rules   clean
 fights  none
 refresh below 1750
-ram     used below 3272
+ram     used below 3272 oled 4298

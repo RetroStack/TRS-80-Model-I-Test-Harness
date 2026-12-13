@@ -5,9 +5,11 @@
 #
 # Every scenario in sim/selftest/ is malformed on purpose, and names on a line
 # "# must fail: <text>" what the bench has to say about it. Each has to fail
-# with that text. Then an image cut short has to be refused before any
-# scenario runs. The firmware image is the one sim/run.sh takes, named as
-# it names it, with its warning when a source is newer (sh sim/run.sh --hex).
+# with that text. Each runs with the HARNESS_DISPLAY a line "# display:
+# <display>" names, or none. Then an image cut short has to be refused
+# before any scenario runs. The firmware image is the one sim/run.sh takes,
+# named as it names it, with its warning when a source is newer (sh
+# sim/run.sh --hex): a colour panel's, as CI runs it.
 set -u
 
 cd "$(dirname "$0")/.."
@@ -17,7 +19,8 @@ hex="$(sh sim/run.sh --hex)" || exit 2
 failures=0
 for scenario in sim/selftest/*.scn; do
   want="$(sed -n 's/^# must fail: //p' "$scenario")"
-  output="$(sim/build/bench "$hex" "$scenario" 2>&1)"
+  display="$(sed -n 's/^# display: //p' "$scenario")"
+  output="$(HARNESS_DISPLAY="$display" sim/build/bench "$hex" "$scenario" 2>&1)"
   status=$?
   if [ -z "$want" ]; then
     echo "FAIL  $scenario says nowhere what it must fail with"
@@ -35,7 +38,7 @@ done
 cut=sim/build/selftest-cut.hex
 lines="$(wc -l <"$hex")"
 head -n "$((lines / 2))" "$hex" >"$cut"
-output="$(sim/build/bench "$cut" sim/selftest/empty.scn 2>&1)"
+output="$(HARNESS_DISPLAY="" sim/build/bench "$cut" sim/selftest/empty.scn 2>&1)"
 status=$?
 if [ "$status" -ne 2 ] || ! printf '%s\n' "$output" | grep -qF "no end-of-file record"; then
   echo "FAIL  an image cut short: wanted exit status 2 and \"no end-of-file record\""

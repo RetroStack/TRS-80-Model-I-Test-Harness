@@ -17,6 +17,8 @@
     put together from several strings at run time is named in REFUSED_COMPOSED, with where
     it comes from.
 
+A step marked "oled", which the bench takes on the OLED images only, is held to the same.
+
 Exit status 1 with a line per finding. Run by scripts/check.sh, rule 20.
 """
 
@@ -50,7 +52,8 @@ LOG_CALL = re.compile(r'(?:logger\.(?:info|warn|err)F|LOG_DEBUG)\(\s*F\(\s*"((?:
 # prints its packed bytes. The packed log calls refuse one when they compile.
 PRINTF_CALL = re.compile(r"\b(?:(?:info|warn|err|debug)F|v?sn?printf(?:_P)?|LOG_DEBUG)\(")
 LEDGER_PUT = re.compile(r'_put\(\s*Level::\w+,\s*LEDGER_P\(\s*"((?:[^"\\]|\\.)*)"')
-STEP = re.compile(r'^(expect|wait|refuse|never)\s+"((?:[^"\\]|\\.)*)"')
+# A step, also one marked "oled" (taken on the OLED images only, sim/bench.cpp).
+STEP = re.compile(r'^(?:oled\s+)?(expect|wait|refuse|never)\s+"((?:[^"\\]|\\.)*)"')
 
 
 def read(path):
