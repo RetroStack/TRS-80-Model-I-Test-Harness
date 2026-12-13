@@ -12,7 +12,9 @@
 //
 // A scenario is a text file: what is on the cable, what is broken on it, what
 // the operator does, and what the firmware has to say on its serial port.
-// One step per line; '#' starts a comment.
+// One step per line; '#' starts a comment. docs/simulated-bench.md says what
+// each step is for and lists the binding rules the bench judges; usageOf()
+// below is the grammar a malformed step fails with.
 //
 //   name     <text>                     what the scenario shows
 //   target   nothing | model-i <rev> | model-i+ei <rev> | ei | ei-outward
@@ -82,6 +84,10 @@
 //   refresh  below <microseconds>       no DRAM row left longer than that,
 //                                       and no hold of memory cycles without
 //                                       refresh (RefreshWatch.h)
+//   ram      used below <bytes>         the heap and the stack held less
+//                                       than that together at every
+//                                       instruction; needs the ELF beside
+//                                       the image
 //   trace    start <name>               the strobes, MUX and TEST* from here
 //                                       on to sim/build/traces/<name>.vcd,
 //                                       for scripts/trace/compare.py
@@ -267,8 +273,8 @@ const char* usageOf(const std::string& verb) {
       {"fault",
        "fault: remove <part> | pin <part> <pin> low|high|open|none | net <name> low|high | "
        "bridge <name> <name> | link <part> <pair> open|closed"},
-      {"wait", "wait: \"<text>\" <ms>"},
-      {"expect", "expect: \"<text>\" <ms>"},
+      {"wait", "wait: \"<text>\" <ms 1-3600000>"},
+      {"expect", "expect: \"<text>\" <ms 1-3600000>"},
       {"refuse", "refuse: \"<text>\""},
       {"atleast", "atleast: \"<text>\" <number 0-1000000>"},
       {"press", "press: MENU|SELECT|LEFT|RIGHT|UP|DOWN [<times 1-100>]"},
@@ -276,15 +282,15 @@ const char* usageOf(const std::string& verb) {
       {"select",
        "select: \"<row of the menu that is open, as sim/scenarios/menus.txt writes it>\""},
       {"idle", "idle"},
-      {"reset", "reset: <ms>"},
+      {"reset", "reset: <ms 1-60000>"},
       {"key", "key: <legend> down | up"},
-      {"run", "run: <ms>"},
+      {"run", "run: <ms 1-3600000>"},
       {"allow", "allow: ei-writes"},
       {"plug", "plug: printer"},
       {"rules", "rules: clean [but <rule>...]"},
       {"fights", "fights: none [but <line> <time like 40us or 300ms>...]"},
-      {"refresh", "refresh: below <microseconds>"},
-      {"ram", "ram: used below <bytes>"},
+      {"refresh", "refresh: below <microseconds 1-1000000>"},
+      {"ram", "ram: used below <bytes 1-8192>"},
       {"trace", "trace: start <name of letters, digits, - and _> | stop"},
       {"mega", "mega: reset | jump 0"},
       {"joystick",
@@ -725,7 +731,11 @@ class Run {
           }
         }
         if (!exempt) {
-          return fail_(std::string("the Mega fought the board on ") + name);
+          char text[160];
+          snprintf(text, sizeof(text), "the Mega fought the board on %s %u time(s), %.1f us in all",
+                   name, (unsigned)line->fights, fought);
+          return fail_(std::string(text) + "\n    the last log line before the first: " +
+                       lastLineBefore_(line->firstLog));
         }
       }
       return Verdict::PASS;
@@ -741,9 +751,9 @@ class Run {
             "its refresh stopped");
       }
       if (bench_->longestRefreshGapUs() >= (uint32_t)number) {
-        char text[96];
-        snprintf(text, sizeof(text), "a DRAM row went %u us without a cycle",
-                 (unsigned)bench_->longestRefreshGapUs());
+        char text[128];
+        snprintf(text, sizeof(text), "a DRAM row went %u us without a cycle, below %s us asked",
+                 (unsigned)bench_->longestRefreshGapUs(), parts[2].c_str());
         return fail_(text);
       }
       return Verdict::PASS;
@@ -755,9 +765,10 @@ class Run {
         return fail_("no ELF beside the image: where the heap ends is not known");
       }
       if (most >= (uint32_t)number) {
-        char text[96];
-        snprintf(text, sizeof(text), "the heap and the stack held %u bytes together",
-                 (unsigned)most);
+        char text[128];
+        snprintf(text, sizeof(text),
+                 "the heap and the stack held %u bytes together, below %s asked", (unsigned)most,
+                 parts[3].c_str());
         return fail_(text);
       }
       return Verdict::PASS;
@@ -898,7 +909,7 @@ class Run {
                revisionOf(parts[2], revision)) {
       target = kind == "model-i" ? Target::MODEL_I : Target::MODEL_I_WITH_EI;
     } else {
-      return fail_("target: nothing | model-i <rev> | model-i+ei <rev> | ei | ei-outward");
+      return usage_("target");
     }
     bench_ = new MonitoredBench(hexPath_, target, revision);
     if (!bench_->loaded()) {
@@ -1336,6 +1347,10 @@ int main(int argc, char** argv) {
       wholeLog = true;
     } else if (strcmp(argv[i], "-L") == 0) {
       logFiles = true;
+    } else if (argv[i][0] == '-') {
+      fprintf(stderr, "bench: unknown option %s\n", argv[i]);
+      paths.clear();
+      break;
     } else {
       paths.push_back(argv[i]);
     }

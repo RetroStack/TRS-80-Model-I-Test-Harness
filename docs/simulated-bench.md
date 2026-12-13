@@ -136,9 +136,9 @@ of every menu, a menu opened again on the row it was left from with SELECT, Boar
 revision that is set - and the library logs every row that is activated, with its number and
 label, at its debug level (`MenuScreen[Main Menu]: actionTaken(): item 12 'About' activated`),
 which the step checks. A row added to a menu then changes `sim/scenarios/menus.txt`, which `scripts/check.sh`
-compares with the firmware's sources, and no scenario. The menus that grey out rows (Cassette,
-Signal Gen) are not in the table: their rows are counted with `press DOWN`, and greyed-out rows
-are skipped.
+compares with the firmware's sources, and no scenario. The menu that greys out rows (Signal
+Gen) is not in the table: its rows are counted with `press DOWN`, and greyed-out rows are
+skipped.
 
 **How a scenario closes.** Every scenario has a `rules` and a `fights` step - the bench fails
 one without - so that none passes whatever the firmware did to the bus. Every scenario that

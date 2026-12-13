@@ -51,6 +51,7 @@ struct LineRecord {
   uint32_t fights;       // how often a fight began
   uint64_t fightCycles;  // and how long they lasted together
   uint64_t since;        // of the one going on; 0 when there is none
+  size_t firstLog;       // how long the serial log was when the first began
 };
 
 class MonitoredBench : public Bench {
@@ -249,6 +250,7 @@ class MonitoredBench : public Bench {
     record.fights = 0;
     record.fightCycles = 0;
     record.since = 0;
+    record.firstLog = 0;
   }
 
   // The traced lines as a probe on the cable sees them (Trace.h).
@@ -298,7 +300,9 @@ class MonitoredBench : public Bench {
       const bool fighting =
           (ddr(record.port) & (1 << record.bit)) != 0 && rig.board.contends(record.net);
       if (fighting && record.since == 0) {
-        record.fights++;
+        if (record.fights++ == 0) {
+          record.firstLog = log().size();
+        }
         record.since = avr_->cycle != 0 ? avr_->cycle : 1;
       } else if (!fighting && record.since != 0) {
         record.fightCycles += avr_->cycle - record.since;

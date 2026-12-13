@@ -91,6 +91,18 @@ new, which makes it a minor version.
   the ST7796's: the 128 x 64 panels compile code of their own in place of the board map,
   which no leg held to it. All nine build without one.
 
+### Simulated bench
+
+- `sim/run.sh` takes `--build` anywhere among its options, and exits 2, not 1 - "could not
+  start" - when simavr or the bench cannot be built; its sanitizer example adds
+  `-fno-sanitize-recover=all`, as the host tests' sanitizer build has it. The bench refuses
+  an unknown option instead of reading it as a scenario, and a malformed step names the
+  numbers it takes (`run: <ms 1-3600000>`). A fight on a line the scenario does not exempt
+  says how often, how long in all and the last log line before the first one; a refresh or
+  RAM figure that fails says the limit asked. `sim/bench.cpp`'s header lists
+  `ram used below` and points to `docs/simulated-bench.md`, which no longer counts Cassette
+  among the menus missing from the table.
+
 ### Repository set-up
 
 - TODO's "Before the first push" is "Repository set-up": what only the owner can do outside

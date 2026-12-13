@@ -1,4 +1,4 @@
-# must fail: wait: "<text>" <ms>
+# must fail: wait: "<text>" <ms 1-3600000>
 name    A time with a unit
 target  nothing
 wait    "Boot" 5s

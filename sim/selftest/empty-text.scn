@@ -1,4 +1,4 @@
-# must fail: expect: "<text>" <ms>
+# must fail: expect: "<text>" <ms 1-3600000>
 name    An empty text, which would match at once
 target  nothing
 expect  "" 100
