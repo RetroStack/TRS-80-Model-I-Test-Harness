@@ -126,7 +126,8 @@ void CassetteTestSuiteConsole::_showConnectionInstructions() {
                     "the three levels of the output, and the input."));
   println();
   printLine(*this, TX("Needs:"));
-  printWrapped(*this, TX("- The cassette cable from the Model I to the shield"));
+  printWrapped(*this, TX("- The cassette cable from the Model I's own socket, not an Expansion "
+                         "Interface's, to the shield"));
   printWrapped(*this, TX("- No recorder on that cable"));
   println();
 
@@ -243,8 +244,8 @@ void CassetteTestSuiteConsole::_runAllTests() {
   println(noAnswer);
 
   if (outcome == TestOutcome::INCONCLUSIVE) {
-    printWrapped(*this, TX("Nothing came back through the cable. Is the cassette cable plugged "
-                           "into the Model I and the shield, and the Model I on?"));
+    printWrapped(*this, TX("Nothing came back through the cable. Is it plugged into the Model "
+                           "I's own socket and the shield, and the Model I on?"));
   } else if (outcome == TestOutcome::FAIL) {
     printWrapped(*this, TX("See the steps above. Where a step has no answer, check that line "
                            "of the cable first."));

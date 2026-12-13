@@ -14,6 +14,9 @@ const PlainText PLAIN_TEXTS[] = {
     {0x009BD607u, PackedTexts::T_009BD607, "ROM: DUMP END rom=%c bytes=%lu checksum=%04X"},
     {0x00D21110u, PackedTexts::T_00D21110, "Printer port: no loopback plug seen."},
     {0x0141E5BAu, PackedTexts::T_0141E5BA, "ROM: START"},
+    {0x014640B1u, PackedTexts::T_014640B1,
+     "- The cassette cable from the Model I's own socket, not an Expansion Interface's, to the "
+     "shield"},
     {0x014E1873u, PackedTexts::T_014E1873, "RESET released."},
     {0x01B6E5B5u, PackedTexts::T_01B6E5B5, "Bus: ROM canary learnt (%S), %04X"},
     {0x02160190u, PackedTexts::T_02160190, "  INCONCLUSIVE (floating)"},
@@ -206,9 +209,6 @@ const PlainText PLAIN_TEXTS[] = {
     {0x57B38B67u, PackedTexts::T_57B38B67,
      "ROM: writes ignored A=%u B=%u C=%u (shown, not judged)"},
     {0x57C5D12Fu, PackedTexts::T_57C5D12F, "Kept by 37E4, 37E8, 37EC    "},
-    {0x57EB3956u, PackedTexts::T_57EB3956,
-     "Nothing came back through the cable. Is the cassette cable plugged into the Model I and the "
-     "shield, and the Model I on?"},
     {0x58B5C0A9u, PackedTexts::T_58B5C0A9, "SigGen: %S = %S"},
     {0x599D3219u, PackedTexts::T_599D3219, "- TEST* shorted to +5V"},
     {0x59A2E2FEu, PackedTexts::T_59A2E2FE, "SigGen: address skipped to %04X"},
@@ -474,6 +474,9 @@ const PlainText PLAIN_TEXTS[] = {
     {0xBEA869DAu, PackedTexts::T_BEA869DA, " no activity"},
     {0xC00C4C3Du, PackedTexts::T_C00C4C3D, "- Mega pin 47 or shield trace"},
     {0xC088AF79u, PackedTexts::T_C088AF79, "Any button: back to the ledger."},
+    {0xC108B4DDu, PackedTexts::T_C108B4DD,
+     "Nothing came back through the cable. Is it plugged into the Model I's own socket and the "
+     "shield, and the Model I on?"},
     {0xC16E2AEFu, PackedTexts::T_C16E2AEF, "=== "},
     {0xC1BAD97Eu, PackedTexts::T_C1BAD97E, " bytes."},
     {0xC2A7538Eu, PackedTexts::T_C2A7538E, "ROM Type: "},
@@ -600,7 +603,6 @@ const PlainText PLAIN_TEXTS[] = {
     {0xE9FF00EFu, PackedTexts::T_E9FF00EF, "Keyboard: no key pressed"},
     {0xEB1CF509u, PackedTexts::T_EB1CF509, "Keyboard: reset asked for, press again to reset"},
     {0xEB8AB94Eu, PackedTexts::T_EB8AB94E, "Detect: START"},
-    {0xEBBF1B28u, PackedTexts::T_EBBF1B28, "- The cassette cable from the Model I to the shield"},
     {0xEC1FECB5u, PackedTexts::T_EC1FECB5,
      "UP, DOWN: something else. MENU: leave it as it is. Any other button: this is it."},
     {0xEDE1B2C1u, PackedTexts::T_EDE1B2C1,

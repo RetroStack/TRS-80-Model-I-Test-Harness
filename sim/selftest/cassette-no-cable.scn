@@ -1,0 +1,4 @@
+# must fail: no cassette cable: "cassette cable" comes first
+name    A fault on the cassette cable before the cable is in
+target  model-i revg
+cassette fault relay

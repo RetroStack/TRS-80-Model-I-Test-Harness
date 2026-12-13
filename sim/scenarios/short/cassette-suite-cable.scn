@@ -1,0 +1,51 @@
+name    The cassette tests through a cassette cable: every loop answers, and the run passes
+#
+# The cable from the Model I's own socket to the shield (sim/CassetteCable.h):
+# port FF bit 2 closes the motor relay, which joins CR1 and CR2; bits 0 and 1
+# put 0, 0.46 or 0.85 V on A15; a rising edge on A14 sets the flip-flop that
+# port FF returns in bit 7, and a write to the port clears it. Every step that
+# judges passes, the two that only drive the pins say DONE, and the report
+# keeps the result. The relay pins are never both outputs (rule both-relays),
+# also while the relay joins them, and the bus is held with the refresh
+# running. The model is behavioural: the levels are the circuit's, and the
+# limits the suite judges them by still need a machine (TODO.md).
+
+target  model-i revg
+cassette cable
+wait    "opening screen 'Main Menu'" 60000
+select  "Cassette"
+wait    "opening screen 'Cassette'" 5000
+select  "Cass. Tests"
+wait    "opening screen 'Cass. Tests'" 5000
+press   RIGHT
+expect  "Cassette: START steps=11" 5000
+expect  "[INFO] Cassette: Motor relay PASS: off: open  on: closed  off: open" 20000
+expect  "[INFO] Cassette: Contacts at rest PASS: CR1: HIGH  CR2: HIGH" 5000
+expect  "[INFO] Cassette: Output levels PASS: 0, 459, 845 mV" 5000
+expect  "[INFO] Cassette: Input flip-flop PASS: quiet: 0  pulses: 1  cleared: 0" 5000
+expect  "[INFO] Cassette: Output at rest PASS: 459 to 459 mV" 5000
+expect  "[INFO] Cassette: Output held PASS: 845 to 845 mV" 5000
+expect  "[INFO] Cassette: Crosstalk PASS: output moved: 0  contact LOW: 0" 5000
+expect  "[INFO] Cassette: Relay pattern PASS: sent 0xB2  got 0xB2" 5000
+expect  "[INFO] Cassette: Input pulse rates DONE (no check)" 10000
+expect  "[INFO] Cassette: Input levels DONE (no check)" 5000
+expect  "[INFO] Cassette: Endurance PASS: 100 cycles, 0 wrong" 20000
+# The result is read, not watched: a full page of it waits for a button.
+press   RIGHT
+press   RIGHT
+expect  "[INFO] Cassette: RESULT PASS passed=9 failed=0 noAnswer=0" 20000
+
+press   MENU
+wait    "opening screen 'Cassette'" 5000
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+select  "About"
+wait    "opening screen 'About'" 5000
+press   RIGHT
+expect  "Report: cassette=PASS" 20000
+expect  "Report: END" 20000
+
+never   "[ERR"
+rules   clean
+fights  none
+refresh below 1750

@@ -49,9 +49,16 @@ inline const BusLinePin& dataLine(uint8_t bit) {
 const BusLinePin EDGE_PIN_39 = {"pin 39", 'H', 0, 39};
 
 // The cassette's two remote relays, which must never both be outputs
-// (docs/constraints.md, section 12).
+// (docs/constraints.md, section 12): CR1 on Mega pin 43, CR2 on pin 42.
 const char RELAY_PORT = 'L';
-const uint8_t RELAY_BITS = 0xC0;
+const uint8_t CR1_BIT = 6;
+const uint8_t CR2_BIT = 7;
+const uint8_t RELAY_BITS = (1 << CR1_BIT) | (1 << CR2_BIT);
+
+// The Model I's cassette input, driven by Mega pin A14 - bit 6 of port K, a
+// pin without PWM - and its output, read by A15 on ADC channel 15.
+const char CASSETTE_IN_PORT = 'K';
+const uint8_t CASSETTE_IN_BIT = 6;
 
 // Mega pins 5 and 6, tied to the Model I's ground on the shield
 // (docs/constraints.md, section 6).

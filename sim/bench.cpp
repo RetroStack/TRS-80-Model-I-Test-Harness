@@ -83,6 +83,12 @@
 //                                       digits from 37E0 to 37FF
 //   plug     printer                    the loopback plug on the interface's
 //                                       printer port (3-21, 5-23, 7-25, 9-28)
+//   cassette cable                      the cassette cable from the Model I's
+//                                       own socket to the shield: a model of
+//                                       its relay, output and input
+//                                       (sim/CassetteCable.h)
+//   cassette fault relay | ladder | input
+//                                       a fault on that path; after cable
 //   rules    clean [but <rule>...]      no binding rule broken (Monitors.h)
 //   fights   none [but <line> <time>...]
 //                                       no line driven against the board, but
@@ -297,6 +303,7 @@ const char* usageOf(const std::string& verb) {
       {"run", "run: <ms 1-3600000>"},
       {"allow", "allow: ei-writes [but <address 37E0-37FF>...]"},
       {"plug", "plug: printer"},
+      {"cassette", "cassette: cable | fault relay | ladder | input"},
       {"rules", "rules: clean [but <rule>...]"},
       {"fights", "fights: none [but <line> <time like 40us or 300ms>...]"},
       {"refresh", "refresh: below <microseconds 1-1000000>"},
@@ -841,6 +848,31 @@ class Run {
       }
       BoardSim::fitPrinterPlug(bench_->rig.board, bench_->rig.ei);
       return Verdict::PASS;
+    }
+    if (verb == "cassette" && parts.size() == 2 && parts[1] == "cable") {
+      if (!rig.fitCassetteCable()) {
+        return fail_("cassette cable: no Model I on this target");
+      }
+      bench_->boardChanged();
+      return Verdict::PASS;
+    }
+    if (verb == "cassette" && parts.size() == 3 && parts[1] == "fault") {
+      static const struct {
+        const char* word;
+        SimBench::CassetteCable::Fault path;
+      } paths[] = {{"relay", SimBench::CassetteCable::Fault::RELAY},
+                   {"ladder", SimBench::CassetteCable::Fault::LADDER},
+                   {"input", SimBench::CassetteCable::Fault::INPUT}};
+      for (size_t i = 0; i < sizeof(paths) / sizeof(paths[0]); i++) {
+        if (parts[2] == paths[i].word) {
+          if (!rig.cassette.fitted()) {
+            return fail_("no cassette cable: \"cassette cable\" comes first");
+          }
+          rig.cassette.fault(rig.board, paths[i].path);
+          bench_->boardChanged();
+          return Verdict::PASS;
+        }
+      }
     }
     if (verb == "restart" && parts.size() == 2 && parts[1] == "allowed") {
       restartsAllowed_++;

@@ -7,7 +7,8 @@
 // What is real here: every instruction of the firmware and of the library it
 // is built with, the Mega's ports, timers, UART and SPI as simavr has them.
 // What is a model: everything outside the Mega. The boards are the ones of
-// test/support/boardsim, generated from the netlists; the shield's buttons
+// test/support/boardsim, generated from the netlists, and a cassette cable
+// can be plugged in (CassetteCable.h); the shield's buttons
 // are pressed by the caller; what the firmware sends to its display goes
 // nowhere - only that it is sending is noted, because the firmware does not
 // look at its buttons while it draws - and what it writes to the serial port
@@ -44,6 +45,7 @@ extern "C" {
 #include <string>
 #include <vector>
 
+#include "CassetteCable.h"
 #include "ElfSymbols.h"
 #include "PinMap.h"
 #include "boardsim/ModelIMachine.h"
@@ -288,6 +290,14 @@ struct Rig {
     return true;
   }
 
+  // The cassette cable from the Model I's own socket to the shield
+  // (CassetteCable.h), whether or not an interface is on the bus. False on
+  // a target without a Model I.
+  bool fitCassetteCable() {
+    const bool modelI = target == Target::MODEL_I || target == Target::MODEL_I_WITH_EI;
+    return modelI && cassette.fit(board, cable);
+  }
+
   // Whether the Z80 on the board stands still: while TEST* is held its
   // buffers are off and nothing of it reaches the connector - but on a
   // Rev A, whose RAS* goes on.
@@ -477,6 +487,7 @@ struct Rig {
   uint8_t z80Cycle_ = 0;      // its machine cycle in the loop
   uint8_t z80Event_ = 0;      // and the event in that cycle
   uint16_t z80Refresh_ = 0;   // its refresh address
+  CassetteCable cassette;     // fitted by a step, or not
   uint8_t romA[0x2000];
   uint8_t romB[0x1000];
 };
@@ -1024,6 +1035,12 @@ class Bench {
       feedJoystick_(direction ? value : avr_->data[address + 1],
                     direction ? avr_->data[address + 2] : value);
     }
+    if (port == CASSETTE_IN_PORT && rig.cassette.fitted()) {  // A14, the cassette input
+      const uint16_t address = pinAddress_(port);
+      const uint8_t outputs = direction ? value : avr_->data[address + 1];
+      const uint8_t latches = direction ? avr_->data[address + 2] : value;
+      rig.cassette.input(rig.board, ((outputs & latches) >> CASSETTE_IN_BIT) & 1);
+    }
     if (pinsOfPort_[port - 'A'] == 0) {
       return;
     }
@@ -1090,6 +1107,31 @@ class Bench {
       setInput_(BUTTON_PINS[i].port, BUTTON_PINS[i].bit, !isDown_((Button)i));
     }
     setInput_(JOYSTICK_BUTTON_PIN.port, JOYSTICK_BUTTON_PIN.bit, !joystickDown_);
+    if (rig.cassette.fitted()) {
+      syncCassette_();
+    }
+  }
+
+  // The cassette cable's two remote pins, and its output into the ADC.
+  void syncCassette_() {
+    const uint16_t address = pinAddress_(RELAY_PORT);
+    const uint8_t bits[] = {CR1_BIT, CR2_BIT};
+    bool output[2];
+    bool latch[2];
+    for (int i = 0; i < 2; i++) {
+      output[i] = ((avr_->data[address + 1] >> bits[i]) & 1) != 0;
+      latch[i] = ((avr_->data[address + 2] >> bits[i]) & 1) != 0;
+    }
+    bool level[2];
+    CassetteCable::remoteLevels(rig.cassette.relayClosed(rig.board), output, latch,
+                                floatingReadsHigh_, level);
+    setInput_(RELAY_PORT, CR1_BIT, level[0]);
+    setInput_(RELAY_PORT, CR2_BIT, level[1]);
+    const uint32_t mv = rig.cassette.outputMv(rig.board);
+    if (mv != cassetteMv_) {
+      cassetteMv_ = mv;
+      avr_raise_irq(avr_io_getirq(avr_, AVR_IOCTL_ADC_GETIRQ, ADC_IRQ_ADC15), mv);
+    }
   }
 
   bool isDown_(Button button) const {
@@ -1176,6 +1218,8 @@ class Bench {
   bool joystickFitted_ = false;
   int joystickX_ = 0;  // where a fitted stick is, -1 to 1
   int joystickY_ = 0;
+  // What the ADC was last given on A15, the cassette's output; none yet.
+  uint32_t cassetteMv_ = 0xFFFFFFFF;
   uint16_t lowestSp_ = 0xFFFF;  // see lowestStack()
   bool ran_ = false;            // an instruction of the firmware has run
   bool heapKnown_ = false;      // see closestHeapAndStack()

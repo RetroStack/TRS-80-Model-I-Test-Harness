@@ -569,7 +569,9 @@ Needs the Model I's cassette cable connected to the shield.
   switched off again when you leave the menu.
 - **Cass. Tests** - experimental, and its screen says so. Eleven steps over the relay, the
   three voltage levels of the
-  output and the input, through the cassette cable with no recorder on it. Each step says
+  output and the input, through the cassette cable with no recorder on it, plugged into the
+  Model I's own socket: an Expansion Interface's cassette sockets go through its relay,
+  which the harness does not switch. Each step says
   PASS, FAIL, NO ANSWER or "DONE (no check)" and what it measured. Its limits come from the
   circuit diagrams and have not been confirmed on machines: do not change a part on its
   word alone. With no cable connected the result is INCONCLUSIVE. The result stays beside

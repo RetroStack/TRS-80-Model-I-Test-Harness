@@ -1,0 +1,32 @@
+name    The cassette tests with the motor relay's contacts open: the other loops answer, so its silence is a fault
+#
+# The cassette cable is in (sim/CassetteCable.h), but the relay never joins
+# CR1 and CR2 - its coil or a contact open. The output and the input answer,
+# so the cable is plugged in and the Model I is on: a loop that gives no
+# answer then is a fault of what it tests, and the run fails, where with no
+# cable at all it is inconclusive (cassette-suite-no-cable). The relay
+# pattern, which needs the relay, has no answer either.
+
+target  model-i revg
+cassette cable
+cassette fault relay
+wait    "opening screen 'Main Menu'" 60000
+select  "Cassette"
+wait    "opening screen 'Cassette'" 5000
+select  "Cass. Tests"
+wait    "opening screen 'Cass. Tests'" 5000
+press   RIGHT
+expect  "Cassette: START steps=11" 5000
+expect  "[WARN] Cassette: Motor relay NO ANSWER: off: open  on: open  off: open" 20000
+expect  "[INFO] Cassette: Output levels PASS" 5000
+expect  "[INFO] Cassette: Input flip-flop PASS" 5000
+expect  "[WARN] Cassette: Relay pattern NO ANSWER: not run: needs the motor relay" 5000
+expect  "[INFO] Cassette: Endurance PASS" 20000
+# The result is read, not watched: a full page of it waits for a button.
+press   RIGHT
+press   RIGHT
+expect  "[ERR ] Cassette: RESULT FAIL passed=7 failed=0 noAnswer=2" 20000
+
+rules   clean
+fights  none
+refresh below 1750

@@ -1,0 +1,30 @@
+name    The cassette tests with the input's amplifier stuck: the flip-flop never clears, and the run fails
+#
+# The cassette cable is in (sim/CassetteCable.h), but the amplifier behind
+# the cassette input holds its output LOW: the flip-flop that port FF
+# returns in bit 7 is set before any pulse, and a write to the port does
+# not clear it. The input flip-flop fails; the relay and the output pass.
+
+target  model-i revg
+cassette cable
+cassette fault input
+wait    "opening screen 'Main Menu'" 60000
+select  "Cassette"
+wait    "opening screen 'Cassette'" 5000
+select  "Cass. Tests"
+wait    "opening screen 'Cass. Tests'" 5000
+press   RIGHT
+expect  "Cassette: START steps=11" 5000
+expect  "[INFO] Cassette: Motor relay PASS" 20000
+expect  "[INFO] Cassette: Output levels PASS" 5000
+expect  "[ERR ] Cassette: Input flip-flop FAIL: quiet: 1  pulses: 1  cleared: 1" 5000
+expect  "[INFO] Cassette: Relay pattern PASS" 5000
+expect  "[INFO] Cassette: Endurance PASS" 20000
+# The result is read, not watched: a full page of it waits for a button.
+press   RIGHT
+press   RIGHT
+expect  "[ERR ] Cassette: RESULT FAIL passed=8 failed=1 noAnswer=0" 20000
+
+rules   clean
+fights  none
+refresh below 1750

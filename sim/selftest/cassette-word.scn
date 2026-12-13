@@ -1,0 +1,5 @@
+# must fail: cassette: cable | fault relay | ladder | input
+name    A cassette path the cable model does not have
+target  model-i revg
+cassette cable
+cassette fault motor

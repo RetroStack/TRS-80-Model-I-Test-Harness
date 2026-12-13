@@ -54,7 +54,10 @@ Started in the code and not complete. These are to be finished, not removed.
       motor relay, the output's three levels, the input flip-flop - and judge what comes
       back (`CassetteChecks.h`); CR2 is never an output. In every build since 1.7.0, and its
       screen says it is experimental; the bench runs it without a cable
-      (`cassette-suite-no-cable`). Open: run it on a known-good Model I, and correct the
+      (`cassette-suite-no-cable`) and, since 1.8.0, through a behavioural model of the cable
+      that passes (`cassette-suite-cable`) and fails on each loop (`cassette-suite-relay-open`,
+      `-ladder-open`, `-input-stuck`). The model's levels are the circuit's, not a machine's.
+      Open: run it on a known-good Model I, from the Model I's own socket, and correct the
       limits and the input stimulus if needed.
 - [ ] **Crosstalk test** (`Crosstalk.h`, run by the bus check). Rewritten: it pulls one
       line LOW at a time against pull-ups on all the others, never a write strobe, and

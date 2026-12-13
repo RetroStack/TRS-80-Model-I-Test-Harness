@@ -43,6 +43,13 @@ new, which makes it a minor version.
   hold 3,256 B at most in `ram-mirror-report.scn` (3,244 B); its untouched RAM is 549 B on
   the PlatformIO image (583 B) and 431 B on the arduino-cli one (462 B).
 
+### Screens and messages
+
+- The cassette tests ask for the cassette cable in the Model I's own socket, not in an
+  Expansion Interface's, whose cassette sockets go through a relay the harness does not
+  switch: in what the run needs, and in the advice when nothing came back. The user guide
+  and troubleshooting say so too.
+
 ### Host tests and checks
 
 - The host tests compile with glibc: three headers named a constant `CHAR_WIDTH`, which
@@ -188,6 +195,18 @@ new, which makes it a minor version.
   request template and `docs/simulated-bench.md` bench the image they have just built
   (`FIRMWARE_HEX=.pio/build/mega2560_ci/firmware.hex`); the bench's page says that the long
   set runs weekly, on that image.
+- The cassette tests run through a cassette cable. A new step, `cassette cable`, plugs a
+  behavioural model of what the board models leave out - the motor relay, the output's
+  resistor ladder, the input's amplifier - into the board model's own latch, relay driver
+  and flip-flop (`sim/CassetteCable.h`), and `cassette fault relay`, `ladder` or `input`
+  breaks one path. Four scenarios walk what had only ever run without a cable: every loop
+  answering and the run passing, its result kept in the report (`cassette-suite-cable`); the
+  relay silent while the other loops answer, which fails the run where no cable at all is
+  inconclusive (`cassette-suite-relay-open`); two output levels where there are three, and
+  the steps that build on them not run (`cassette-suite-ladder-open`); a flip-flop that
+  never clears (`cassette-suite-input-stuck`). The relay pins are never both outputs, also
+  while the relay joins them. The model's levels are the circuit's, not a machine's: the
+  suite's limits still wait for one. Three self-tests pin the step's refusals.
 
 ### Repository set-up
 

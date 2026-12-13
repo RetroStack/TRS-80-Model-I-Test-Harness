@@ -1,0 +1,34 @@
+name    The cassette tests with a resistor of the output's ladder open: two levels where there are three, and the run fails
+#
+# The cassette cable is in (sim/CassetteCable.h), but the resistor that
+# bit 0 of port FF drives the ladder through is open: 01 gives the 0.46 V of
+# 00, not 0.85 V. The output levels fail, and the four steps that measure
+# the output over time do not run - they would judge nothing - while the
+# relay and the input pass.
+
+target  model-i revg
+cassette cable
+cassette fault ladder
+wait    "opening screen 'Main Menu'" 60000
+select  "Cassette"
+wait    "opening screen 'Cassette'" 5000
+select  "Cass. Tests"
+wait    "opening screen 'Cass. Tests'" 5000
+press   RIGHT
+expect  "Cassette: START steps=11" 5000
+expect  "[INFO] Cassette: Motor relay PASS" 20000
+expect  "[ERR ] Cassette: Output levels FAIL: 0, 459, 459 mV" 5000
+expect  "[INFO] Cassette: Input flip-flop PASS" 5000
+expect  "[INFO] Cassette: Output at rest DONE (no check): not run: needs the output levels" 5000
+expect  "[INFO] Cassette: Output held DONE (no check): not run: needs the output levels" 5000
+expect  "[INFO] Cassette: Crosstalk DONE (no check): not run: needs the output levels" 5000
+expect  "[INFO] Cassette: Relay pattern PASS" 5000
+expect  "[INFO] Cassette: Endurance DONE (no check): not run: needs the output levels" 20000
+# The result is read, not watched: a full page of it waits for a button.
+press   RIGHT
+press   RIGHT
+expect  "[ERR ] Cassette: RESULT FAIL passed=4 failed=1 noAnswer=0" 20000
+
+rules   clean
+fights  none
+refresh below 1750

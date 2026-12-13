@@ -115,6 +115,8 @@ fights  none
 | `fault link <part> <pair> open` / `closed` | a pair of a strapping block, named by its lower pin, or a switch (pair 0): `fault link Z3 5 open` |
 | `allow ei-writes [but <address>...]` | from here on `latch-write` keeps the writes of EI Writes, exactly those `M1TestHarness/EiWriteList.h` lists, with the data driven and each over within 20 us, and with what keeps each harmless: `37E8` only in a run that the firmware started with the plug said fitted (`EI Writes: START plug=1`), `37ED-37EF` only while the last write to `37E0` left no drive selected. Any other write at `37E0-37FF` still breaks it, and so does one at an address after `but`, four hex digits from `37E0` to `37FF`: `allow ei-writes but 37ED 37EE 37EF` where the registers have to be left alone. For the EI Writes scenarios only |
 | `plug printer` | the loopback plug on the Expansion Interface's printer port, as EI Writes asks for it: `J4` 3-21, 5-23, 7-25 and 9-28, each data line to a status line. It stays through `fault ... none` |
+| `cassette cable` | the cassette cable from the Model I's own socket to the shield, with what the board models leave out of the cassette circuit (`sim/CassetteCable.h`): the motor relay joins `CR1` and `CR2` while port `FF` bit 2 is set and its driver pulls the coil, bits 0 and 1 put 0, 0.46 or 0.85 V on `A15`, and a rising edge on `A14` sets the flip-flop that bit 7 reads. The latch, the relay's driver and the flip-flop are the board model's, so a fault on one of them reaches the cassette tests. Behavioural: the levels are the circuit's, not a measurement. Refused on a target without a Model I |
+| `cassette fault relay` / `ladder` / `input` | a fault on one path of the cable model: the relay's contacts never close; the resistor of bit 0 open, so 01 gives the 0.46 V of 00; the input's amplifier stuck, so the flip-flop is always set. Refused before `cassette cable` |
 | `wait "<text>" <ms>`, `expect "<text>" <ms>` | run until the serial log says so, looking only after the last match. A verdict is expected with its level: `"[ERR ] DRAM: RESULT FAIL"` (`scripts/check.sh`, rule 20) |
 | `refuse "<text>"` | the log so far must not say so. The text has to be one that a format of the firmware can print, after its level if it gives one, or the refusal would pass for ever once the line is reworded (rule 20). A level alone (`"[ERR"`) refuses every line written at it; `"opening screen '<title>'"` has to name a title of the firmware. It is judged where it stands, so it stands after the line that closes what it guards - the run's verdict, `Report: END`: a line that comes later, or is still being sent, is not in the log yet |
 | `never "<text>"` | the log must not say so by the end of the scenario, wherever the step stands: what must not happen at all, start to end (`never "[ERR"`). Its text is held to the firmware's formats as `refuse`'s is |
@@ -208,7 +210,7 @@ A rule can only break where a scenario runs the code that could break it:
 | `latch-write` | every write to memory: the RAM suites and single algorithms, HW Detection's DRAM scan, EI Check, the Signal Generator's write strobe, from its menu or the oscilloscope's bar; EI Writes' writes to the latches | every boot (HW Detection); `dram-suite-revg`, `vram-suite-revg`, `ei-ram-*`, `dram-single-*`, `ei-check-*`, `signal-generator`, `scope-generator`, `ei-writes-*` |
 | `keyboard-data` | the data bus driven while a read of `3800-3BFF` is on: the Keyboard tester, HW Detection, the RAM suites' address tests, the Signal Generator's address with `RAS*` low, Walk all's `RAS*` step | every boot; `keyboard`, the suites, `siggen-walk`, `siggen-walk-all` |
 | `bus-without-test` | every takeover and release of the bus | every scenario that takes it; `restart-without-reset`, `test-held-low`, `test-stays-high` at its edges |
-| `both-relays` | the motor relay, and the cassette suite | `cassette-relay-and-song`, `cassette-suite-no-cable` |
+| `both-relays` | the motor relay, and the cassette suite | `cassette-relay-and-song`, `cassette-suite-no-cable`, and `cassette-suite-cable` and its faults, where the relay joins the two pins |
 | `pin-17-driven` | the reading of edge pin 39 by Target and HW Detection | every boot; `boot-nothing` |
 | `sys-res-driven` | the bus check's reset test | `bus-check-reset` |
 | `shared-line-high` | every takeover and release of the bus (`TEST*`), the Signal Generator and its Walk all, EI Check, and the library's `begin()` (which drove `INT*` and `WAIT*` up to 1.4.0) | every boot; `signal-generator`, `siggen-walk-all`, `ei-check-*`, `test-held-low`, `test-stays-high` |
@@ -384,7 +386,9 @@ And what the bench found out about the models' and the harness's own assumptions
 ## What it cannot show
 
 - **Anything electrical.** Levels, currents, edges, noise, margins. A line is high, low or not
-  driven; two outputs against each other are counted and the line reads low.
+  driven; two outputs against each other are counted and the line reads low. The cassette
+  cable's voltages are the circuit's nominal ones, and its input answers every rising edge:
+  whether the cassette tests' limits hold on a machine is for a machine to say.
 - **What a line that nothing drives reads.** The bus check's stuck-high test assumes such a
   line reads low on the Mega. With `float high` every line it looks at is "stuck high". Which
   is true on a real Model I under `TEST*` is for the bench to say, not for this one.

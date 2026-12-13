@@ -159,7 +159,7 @@ Two questions come before any of the tables:
 
 | You see | Most likely | Do this |
 | --- | --- | --- |
-| RESULT INCONCLUSIVE, "Nothing came back through the cable" | The cassette cable is not connected to the shield and the Model I, or the Model I is off | Connect it, with no recorder on it |
+| RESULT INCONCLUSIVE, "Nothing came back through the cable" | The cassette cable is not connected to the shield and the Model I's own socket - an Expansion Interface's cassette sockets go through its relay - or the Model I is off | Connect it to the Model I's own socket, with no recorder on it |
 | Steps say NO ANSWER while others pass | That line of the cable, or that part of the cassette circuit | The step's own line says what it measured |
 
 ## After testing

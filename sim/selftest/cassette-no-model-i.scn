@@ -1,0 +1,4 @@
+# must fail: cassette cable: no Model I on this target
+name    The cassette cable on a target without a Model I
+target  ei
+cassette cable
