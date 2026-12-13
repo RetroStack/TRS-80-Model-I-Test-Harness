@@ -107,7 +107,8 @@ fights  none
 | `allow ei-writes` | from here on `latch-write` keeps the writes of EI Writes, exactly those `M1TestHarness/EiWriteList.h` lists, with the data driven and each over within 20 us; any other write at `37E0-37FF` still breaks it. For the EI Writes scenarios only |
 | `plug printer` | the loopback plug on the Expansion Interface's printer port, as EI Writes asks for it: `J4` 3-21, 5-23, 7-25 and 9-28, each data line to a status line. It stays through `fault ... none` |
 | `wait "<text>" <ms>`, `expect "<text>" <ms>` | run until the serial log says so, looking only after the last match. A verdict is expected with its level: `"[ERR ] DRAM: RESULT FAIL"` (`scripts/check.sh`, rule 20) |
-| `refuse "<text>"` | the log so far must not say so. The text has to be one that a format of the firmware can print, after its level if it gives one, or the refusal would pass for ever once the line is reworded (rule 20). A level alone (`"[ERR"`) refuses every line written at it; `"opening screen '<title>'"` has to name a title of the firmware |
+| `refuse "<text>"` | the log so far must not say so. The text has to be one that a format of the firmware can print, after its level if it gives one, or the refusal would pass for ever once the line is reworded (rule 20). A level alone (`"[ERR"`) refuses every line written at it; `"opening screen '<title>'"` has to name a title of the firmware. It is judged where it stands, so it stands after the line that closes what it guards - the run's verdict, `Report: END`: a line that comes later, or is still being sent, is not in the log yet |
+| `never "<text>"` | the log must not say so by the end of the scenario, wherever the step stands: what must not happen at all, start to end (`never "[ERR"`). Its text is held to the firmware's formats as `refuse`'s is |
 | `atleast "<text>" <number>` | the number right after the text, where the log last says it, is at least that: `atleast "minFree=" 400` |
 | `press <button> [<times>]` | `MENU SELECT LEFT RIGHT UP DOWN`; waits until the screen is drawn and the firmware reads its buttons, as an operator waits for a screen to be finished |
 | `hold <button> <ms>` | a button held that long, once the screen is drawn: for what looks at a button only now and then, as a RAM run looks at MENU between its phases |
@@ -116,8 +117,8 @@ fights  none
 | `reset <ms>` | the Model I's RESET held |
 | `key <legend> down` / `up` | a key of the Model I, by what is printed on it |
 | `run <ms>` | let time pass |
-| `rules clean [but <rule>...]` | no binding rule was broken |
-| `fights none [but <line> <time>...]` | the Mega never drove a line against the board - but each line named, for less than its time in all, a fight still going on included: `fights none but INT* 40us`, `fights none but RAS* 300ms` |
+| `rules clean [but <rule>...]` | no binding rule was broken. Judged where it stands and once more at the end of the scenario, the last `rules` step with its exceptions, so that a rule broken after it is not missed |
+| `fights none [but <line> <time>...]` | the Mega never drove a line against the board - but each line named, for less than its time in all, a fight still going on included: `fights none but INT* 40us`, `fights none but RAS* 300ms`. Judged again at the end, as `rules` is |
 | `ram used below <bytes>` | the heap and the stack have held less than that together at every instruction: what static data leaves them less the closest they came. The bench follows the stack pointer at every instruction and reads the heap's top (`__brkval`, `__heap_start`) from the ELF beside the image, which it needs. Static data growing does not change the figure; `scripts/size_check.sh` budgets static data by it. `-v` prints it. Before the firmware has run, nothing is measured, and the step fails |
 | `refresh below <us>` | no DRAM row went longer without a cycle while the bus was held with the refresh armed, however short the hold, the hold going on now included; and no hold made 128 memory cycles and not 128 refresh cycles with the refresh not armed, which means its refresh stopped |
 | `trace start <name>`, `trace stop` | from here to there the six strobes, `MUX` and `TEST*` are written to `sim/build/traces/<name>.vcd`, as a logic analyser on the cable would record them: for [the comparison below](#the-bench-against-a-logic-analyser). `stop` fails when no line moved |
@@ -135,8 +136,12 @@ open and which row it stands on from the log - a freshly started harness stands 
 of every menu, a menu opened again on the row it was left from with SELECT, Board Rev on the
 revision that is set - and the library logs every row that is activated, with its number and
 label, at its debug level (`MenuScreen[Main Menu]: actionTaken(): item 12 'About' activated`),
-which the step checks. A row added to a menu then changes `sim/scenarios/menus.txt`, which `scripts/check.sh`
-compares with the firmware's sources, and no scenario. The menu that greys out rows (Signal
+which the step checks. The bench reads the table when the scenario begins, so a `press UP` or
+`DOWN` before the first `select` is followed too; and when the firmware starts again - `mega
+reset`, `mega jump 0`, or a crash that wraps around, its first log line coming again - its
+menus stand on their first rows and the revision is Unknown, as after a power-on. A row added
+to a menu then changes `sim/scenarios/menus.txt`, which `scripts/check.sh` compares with the
+firmware's sources, and no scenario. The menu that greys out rows (Signal
 Gen) is not in the table: its rows are counted with `press DOWN`, and greyed-out rows are
 skipped.
 
@@ -148,8 +153,8 @@ what that leaves below the 2 ms a row keeps its contents, never against the 2 ms
 does not hold the bus that way says why in a comment (`# No refresh line: ...`), since
 `refresh` fails where no refresh cycle ran. A line exempted from `fights` takes
 the bound its scenario's `-v` run shows, with room. A text the scenario must not see is a
-`refuse` only where the text could come; a count that has to be right is an `expect` of the
-right one, not a `refuse` of one wrong one.
+`refuse` after the line that closes what could write it, or a `never` for the whole run; a
+count that has to be right is an `expect` of the right one, not a `refuse` of one wrong one.
 
 Every word is checked. A level or a direction that is neither of its two words, a number that is
 not one (`5s`, `x`), a pin the model does not connect, a key that is not on the keyboard, a rule
@@ -169,7 +174,8 @@ expected: `expect "Ledger: suspect Z19 4116 explains \"DRAM 4000 bit 3\" alone=1
 ## The monitors
 
 `sim/Monitors.h` turns binding rules of [constraints.md](constraints.md) into assertions on the
-Mega's pins, checked every time the firmware writes a port and once more at each `rules` step:
+Mega's pins, checked every time the firmware writes a port, once more at each `rules` step, and
+at the end of the scenario:
 
 | Rule | Broken when | Section |
 | --- | --- | --- |

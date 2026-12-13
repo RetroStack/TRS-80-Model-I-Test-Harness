@@ -53,6 +53,8 @@
 //   expect   "<text>" <ms>              the same; the two differ in what a
 //                                       failure is called
 //   refuse   "<text>"                   the log so far must not say so
+//   never    "<text>"                   the log must not say so by the end of
+//                                       the scenario, wherever the step stands
 //   atleast  "<text>" <number>          the number right after the text,
 //                                       where the log last says it, is at
 //                                       least that
@@ -80,7 +82,9 @@
 //   fights   none [but <line> <time>...]
 //                                       no line driven against the board, but
 //                                       each line named for less than its
-//                                       time in all, e.g. 40us or 300ms
+//                                       time in all, e.g. 40us or 300ms; both
+//                                       are judged again at the end of the
+//                                       scenario, the last of each
 //   refresh  below <microseconds>       no DRAM row left longer than that,
 //                                       and no hold of memory cycles without
 //                                       refresh (RefreshWatch.h)
@@ -276,6 +280,7 @@ const char* usageOf(const std::string& verb) {
       {"wait", "wait: \"<text>\" <ms 1-3600000>"},
       {"expect", "expect: \"<text>\" <ms 1-3600000>"},
       {"refuse", "refuse: \"<text>\""},
+      {"never", "never: \"<text>\""},
       {"atleast", "atleast: \"<text>\" <number 0-1000000>"},
       {"press", "press: MENU|SELECT|LEFT|RIGHT|UP|DOWN [<times 1-100>]"},
       {"hold", "hold: MENU|SELECT|LEFT|RIGHT|UP|DOWN <ms 1-60000>"},
@@ -361,7 +366,8 @@ class Run {
         verbose_(verbose),
         bench_(nullptr),
         mark_(0),
-        failedLine_(0) {}
+        failedLine_(0),
+        menus_(readMenus("sim/scenarios/menus.txt")) {}
 
   ~Run() {
     delete bench_;
@@ -370,6 +376,7 @@ class Run {
   Verdict go() {
     for (size_t i = 0; i < scenario_.steps.size(); i++) {
       const std::vector<std::string> parts = words(scenario_.steps[i]);
+      stepIndex_ = i;
       Verdict verdict = step_(parts);
       if (bench_ != nullptr && bench_->restarts() > restartsAllowed_) {
         const std::string restarted =
@@ -404,6 +411,24 @@ class Run {
              (!sawRules_ ? "\"rules\"" : "\"fights\"") + " step";
       detail_ = "    " + why_ + "\n";
       return Verdict::FAIL;
+    }
+    // What the last "rules" and "fights" steps asked holds to the end, and
+    // no "never" text was logged, wherever the step stands: a step judges
+    // what has happened when it is reached, and the line it guards can come
+    // later.
+    if (atEnd_(rulesStep_, &Run::rules_) == Verdict::FAIL ||
+        atEnd_(fightsStep_, &Run::fights_) == Verdict::FAIL) {
+      return Verdict::FAIL;
+    }
+    for (size_t i = 0; i < nevers_.size(); i++) {
+      const std::string text = words(scenario_.steps[nevers_[i]])[1];
+      const size_t at = bench_->log().find(text);
+      if (at != std::string::npos) {
+        why_ = "the log says \"" + text + "\" by the end of the scenario, in: " + lineAt_(at);
+        failedLine_ = scenario_.lines[nevers_[i]];
+        detail_ = "    at: " + scenario_.steps[nevers_[i]] + "\n    " + why_ + "\n";
+        return Verdict::FAIL;
+      }
     }
     // A board model that gave up settling - gates in a loop that never come
     // to rest - showed the firmware levels that mean nothing.
@@ -587,6 +612,10 @@ class Run {
                  ? Verdict::PASS
                  : fail_("the log says \"" + parts[1] + "\"");
     }
+    if (verb == "never" && parts.size() == 2 && text_(parts[1])) {
+      nevers_.push_back(stepIndex_);
+      return Verdict::PASS;
+    }
     if (verb == "atleast" && parts.size() == 3 && text_(parts[1]) &&
         numberOf(parts[2], 0, 1000000, number)) {
       const std::string& log = bench_->log();
@@ -683,22 +712,11 @@ class Run {
           return fail_("rules: no rule " + parts[i]);
         }
       }
-      bench_->judgeNow();
-      for (uint8_t i = 0; i < (uint8_t)Rule::COUNT; i++) {
-        if (bench_->rule((Rule)i).count != 0 && !allowed_(parts, SimBench::ruleName((Rule)i))) {
-          return fail_(std::string("rule broken: ") + SimBench::ruleName((Rule)i) +
-                       " (docs/constraints.md, section " + SimBench::ruleSection((Rule)i) +
-                       ")\n    the last log line before it: " +
-                       lastLineBefore_(bench_->rule((Rule)i).firstLog));
-        }
-      }
-      return Verdict::PASS;
+      rulesStep_ = (int)stepIndex_;
+      return rules_(parts);
     }
     if (verb == "fights" && parts.size() >= 2 && parts[1] == "none" && butList_(parts)) {
       sawFights_ = true;
-      // "but" is followed by pairs: a line, and how long it may be fought
-      // over in all.
-      std::vector<std::pair<std::string, double> > bounds;
       for (size_t i = 3; i < parts.size(); i += 2) {
         if (SimBench::busLine(parts[i].c_str()) == nullptr) {
           return fail_("fights: no line " + parts[i]);
@@ -707,38 +725,9 @@ class Run {
         if (i + 1 >= parts.size() || !durationOf_(parts[i + 1], us)) {
           return fail_("fights: " + parts[i] + " needs a time, such as 40us or 300ms");
         }
-        bounds.push_back(std::make_pair(parts[i], us));
       }
-      for (uint8_t i = 0; i < SimBench::BUS_LINE_COUNT; i++) {
-        const char* name = SimBench::BUS_LINES[i].name;
-        const SimBench::LineRecord* line = bench_->line(name);
-        if (line == nullptr || line->fights == 0) {
-          continue;
-        }
-        const double fought = bench_->fightUs(*line);
-        bool exempt = false;
-        for (size_t b = 0; b < bounds.size(); b++) {
-          if (bounds[b].first != name) {
-            continue;
-          }
-          exempt = true;
-          if (fought >= bounds[b].second) {
-            char text[160];
-            snprintf(text, sizeof(text),
-                     "the Mega fought the board on %s for %.1f us, %u time(s): %.0f us allowed",
-                     name, fought, (unsigned)line->fights, bounds[b].second);
-            return fail_(text);
-          }
-        }
-        if (!exempt) {
-          char text[160];
-          snprintf(text, sizeof(text), "the Mega fought the board on %s %u time(s), %.1f us in all",
-                   name, (unsigned)line->fights, fought);
-          return fail_(std::string(text) + "\n    the last log line before the first: " +
-                       lastLineBefore_(line->firstLog));
-        }
-      }
-      return Verdict::PASS;
+      fightsStep_ = (int)stepIndex_;
+      return fights_(parts);
     }
     if (verb == "refresh" && parts.size() == 3 && parts[1] == "below" &&
         numberOf(parts[2], 1, 1000000, number)) {
@@ -883,6 +872,76 @@ class Run {
       }
     }
     return true;
+  }
+
+  // The binding rules, now, against a "rules" step's exemptions.
+  Verdict rules_(const std::vector<std::string>& parts) {
+    bench_->judgeNow();
+    for (uint8_t i = 0; i < (uint8_t)Rule::COUNT; i++) {
+      if (bench_->rule((Rule)i).count != 0 && !allowed_(parts, SimBench::ruleName((Rule)i))) {
+        return fail_(std::string("rule broken: ") + SimBench::ruleName((Rule)i) +
+                     " (docs/constraints.md, section " + SimBench::ruleSection((Rule)i) +
+                     ")\n    the last log line before it: " +
+                     lastLineBefore_(bench_->rule((Rule)i).firstLog));
+      }
+    }
+    return Verdict::PASS;
+  }
+
+  // The fights so far, against a "fights" step's bounds: "but" is followed
+  // by pairs, a line and how long it may be fought over in all.
+  Verdict fights_(const std::vector<std::string>& parts) {
+    std::vector<std::pair<std::string, double> > bounds;
+    for (size_t i = 3; i + 1 < parts.size(); i += 2) {
+      double us = 0;
+      durationOf_(parts[i + 1], us);
+      bounds.push_back(std::make_pair(parts[i], us));
+    }
+    for (uint8_t i = 0; i < SimBench::BUS_LINE_COUNT; i++) {
+      const char* name = SimBench::BUS_LINES[i].name;
+      const SimBench::LineRecord* line = bench_->line(name);
+      if (line == nullptr || line->fights == 0) {
+        continue;
+      }
+      const double fought = bench_->fightUs(*line);
+      bool exempt = false;
+      for (size_t b = 0; b < bounds.size(); b++) {
+        if (bounds[b].first != name) {
+          continue;
+        }
+        exempt = true;
+        if (fought >= bounds[b].second) {
+          char text[160];
+          snprintf(text, sizeof(text),
+                   "the Mega fought the board on %s for %.1f us, %u time(s): %.0f us allowed", name,
+                   fought, (unsigned)line->fights, bounds[b].second);
+          return fail_(text);
+        }
+      }
+      if (!exempt) {
+        char text[160];
+        snprintf(text, sizeof(text), "the Mega fought the board on %s %u time(s), %.1f us in all",
+                 name, (unsigned)line->fights, fought);
+        return fail_(std::string(text) + "\n    the last log line before the first: " +
+                     lastLineBefore_(line->firstLog));
+      }
+    }
+    return Verdict::PASS;
+  }
+
+  // A "rules" or "fights" step judged once more at the end of the scenario,
+  // or nothing when there was none.
+  Verdict atEnd_(int index, Verdict (Run::*judge)(const std::vector<std::string>&)) {
+    if (index < 0) {
+      return Verdict::PASS;
+    }
+    if ((this->*judge)(words(scenario_.steps[(size_t)index])) == Verdict::PASS) {
+      return Verdict::PASS;
+    }
+    why_ = "judged again at the end of the scenario: " + why_;
+    failedLine_ = scenario_.lines[(size_t)index];
+    detail_ = "    at: " + scenario_.steps[(size_t)index] + "\n    " + why_ + "\n" + tail_();
+    return Verdict::FAIL;
   }
 
   static bool allowed_(const std::vector<std::string>& parts, const char* name) {
@@ -1069,7 +1128,7 @@ class Run {
 
   // Reads the log written since the last call: a screen opening, a row
   // selected - which the library logs, at its debug level, with its number
-  // and label - and the board revision set.
+  // and label - the board revision set, and the firmware starting again.
   void followMenus_() {
     // A wait that matched "opening screen '...'" can come back before that
     // line has ended; it ends a fraction of a millisecond later.
@@ -1089,6 +1148,15 @@ class Run {
       }
       const std::string line = log.substr(menuScan_, end - menuScan_);
       menuScan_ = end + 1;
+      if (startsAgain_(line)) {
+        // Its menus stand on their first rows again, the revision is the
+        // one of a power-on, and no screen is open until one is logged.
+        kept_.clear();
+        revision_ = "Unknown";
+        openTitle_.clear();
+        row_ = -1;
+        continue;
+      }
       static const std::string opening = OPENING_SCREEN;
       static const std::string selecting = "]: actionTaken(): item ";
       static const std::string revision = "Config: board revision ";
@@ -1123,6 +1191,18 @@ class Run {
     }
   }
 
+  // Whether a line of the log is the firmware's first line again: a start,
+  // as Bench.h counts them. The line ends with it, since a start can cut the
+  // line that was being written.
+  bool startsAgain_(std::string line) const {
+    const std::string& first = bench_->firstLine();
+    if (!line.empty() && line[line.size() - 1] == '\r') {
+      line.erase(line.size() - 1);
+    }
+    return !first.empty() && line.size() >= first.size() &&
+           line.compare(line.size() - first.size(), std::string::npos, first) == 0;
+  }
+
   // A press of a button, the row of an open menu followed.
   void press_(Button button, uint32_t downMs = 200) {
     followMenus_();
@@ -1136,10 +1216,7 @@ class Run {
 
   Verdict select_(const std::string& label) {
     if (menus_.empty()) {
-      menus_ = readMenus("sim/scenarios/menus.txt");
-      if (menus_.empty()) {
-        return fail_("select: cannot read sim/scenarios/menus.txt");
-      }
+      return fail_("select: cannot read sim/scenarios/menus.txt");
     }
     followMenus_();
     const MenuTable* menu = openMenu_();
@@ -1193,6 +1270,19 @@ class Run {
     const size_t start = end == 0 ? std::string::npos : log.rfind('\n', end - 1);
     std::string line = log.substr(start == std::string::npos ? 0 : start + 1,
                                   end - (start == std::string::npos ? 0 : start + 1));
+    if (!line.empty() && line[line.size() - 1] == '\r') {
+      line.erase(line.size() - 1);
+    }
+    return line;
+  }
+
+  // The line of the log that holds position `at`.
+  std::string lineAt_(size_t at) const {
+    const std::string& log = bench_->log();
+    const size_t before = log.rfind('\n', at);
+    const size_t begin = before == std::string::npos ? 0 : before + 1;
+    const size_t end = log.find('\n', at);
+    std::string line = log.substr(begin, (end == std::string::npos ? log.size() : end) - begin);
     if (!line.empty() && line[line.size() - 1] == '\r') {
       line.erase(line.size() - 1);
     }
@@ -1263,8 +1353,12 @@ class Run {
   int failedLine_;
   bool sawRules_ = false;
   bool sawFights_ = false;
+  size_t stepIndex_ = 0;        // the step being taken
+  int rulesStep_ = -1;          // the last "rules" step, judged again at the end
+  int fightsStep_ = -1;         // the last "fights" step, too
+  std::vector<size_t> nevers_;  // the "never" steps, judged at the end
   // Menus (followMenus_)
-  std::vector<MenuTable> menus_;
+  std::vector<MenuTable> menus_;  // sim/scenarios/menus.txt, empty when it cannot be read
   size_t menuScan_ = 0;
   std::string openTitle_;
   int row_ = -1;

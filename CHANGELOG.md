@@ -121,9 +121,18 @@ new, which makes it a minor version.
   up to there. Every scenario asks `refresh below 1750` where it asked 2000: the longest gap
   the bench measures is 1.665 ms, in a page of the memory viewers, and constraints section 2
   budgets against what that leaves below the 2 ms a row keeps its contents, not against the
-  2 ms. Eight scenarios
-  that said nothing of the refresh - EI Writes' five long holds among them - have the step,
-  or the comment why not.
+  2 ms. Eight scenarios that said nothing of the refresh - EI Writes' five long holds among
+  them - have the step, or the comment why not.
+- A refusal no longer passes because the line it guards has not come yet. Four scenarios
+  refused a text right after the line before it, before the firmware could have written it:
+  EI Writes' registers while READY is held, the ledger forgotten when Target is left with
+  MENU, the board revision changed by HW Detection, and the EI clock's counts from 30 to 39.
+  Each is now refused after the run's verdict or the report's end, and a count of 3 is
+  refused too. A new step, `never "<text>"`, refuses a text over the whole log at the end of
+  the scenario; `rules` and `fights` are judged once more at the end, so that a rule broken
+  or a line fought after the step that asked is not missed. The bench reads its table of
+  menus when a scenario begins, so that a row moved before the first `select` is followed,
+  and when the firmware starts again it forgets the rows and the revision it had kept.
 
 ### Repository set-up
 

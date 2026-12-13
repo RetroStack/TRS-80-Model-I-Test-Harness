@@ -1,0 +1,9 @@
+# must fail: judged again at the end of the scenario: the Mega fought the board on TEST*
+name    A fight after the step that asked about the fights
+# TEST* held high: the bus check drives it low against the fault, to see
+# whether it goes.
+target  model-i revg
+fault   net ~{TEST} high
+rules   clean
+fights  none
+expect  "Diag: TEST* pin does not read LOW when driven" 60000

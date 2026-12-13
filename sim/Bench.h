@@ -706,6 +706,10 @@ class Bench {
   uint32_t restarts() const {
     return restarts_;
   }
+  // That first line, without its line end; empty until it has ended.
+  const std::string& firstLine() const {
+    return firstLine_;
+  }
 
   // The board's nets changed outside a port write of the firmware (a fault,
   // a key, RESET): the Mega's input pins read the new levels from the next

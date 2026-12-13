@@ -1,0 +1,4 @@
+# must fail: never: "<text>"
+name    A text never to come that is empty, which every log would fail
+target  nothing
+never   ""

@@ -1,0 +1,37 @@
+name    The bench follows the menus: a row moved before the first select, and the rows after the Mega is reset
+
+# A scenario selects a row by its label, and the bench follows from the log
+# which row each menu stands on (docs/simulated-bench.md). It reads its table
+# of menus when the scenario begins: a row moved before the first select is
+# followed too. Up to 1.7.0 that press was lost, and the select below took
+# Bus Check. And a firmware that starts again stands on the first row of
+# every menu, with the board revision Unknown, as after a power-on: up to
+# 1.7.0 the bench kept the rows and the revision of the start before, and
+# took Advanced for Board Rev.
+
+target  model-i revg
+wait    "opening screen 'Main Menu'" 60000
+press   DOWN
+select  "Board Rev"
+wait    "opening screen 'Board Rev'" 5000
+select  "Rev G"
+expect  "Config: board revision Unknown -> Rev G" 5000
+wait    "opening screen 'Main Menu'" 5000
+select  "DRAM"
+wait    "opening screen 'DRAM'" 5000
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+
+restart allowed
+mega    reset
+expect  "Boot: TRS-80 Model I Test Harness" 5000
+wait    "opening screen 'Main Menu'" 90000
+select  "Board Rev"
+wait    "opening screen 'Board Rev'" 5000
+select  "Rev E"
+expect  "Config: board revision Unknown -> Rev E" 5000
+wait    "opening screen 'Main Menu'" 5000
+
+rules   clean
+fights  none
+refresh below 1750

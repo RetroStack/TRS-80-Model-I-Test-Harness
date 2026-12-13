@@ -17,11 +17,12 @@ wait    "opening screen 'Main Menu'" 5000
 select  "HW Detection"
 expect  "Detect: revision hint: Rev G (answers=1 pin39low=1 rasCasHeld=0/1 bit6=0/1)" 30000
 expect  "Detect: board revision is set to Rev D, which does not fit" 5000
-# Nothing is changed for the operator.
+wait    "Detect: RESULT" 10000
+# Nothing is changed for the operator, up to the end of the detection.
 refuse  "Config: board revision Rev D ->"
 
 # A healthy machine: nothing at error level, start to end.
-refuse  "[ERR"
+never   "[ERR"
 
 rules   clean
 fights  none

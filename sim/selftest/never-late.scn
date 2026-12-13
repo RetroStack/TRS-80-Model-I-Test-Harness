@@ -1,0 +1,7 @@
+# must fail: the log says "Boot: free RAM" by the end of the scenario, in: [INFO] Boot: free RAM
+name    A text never to come, logged after the step that names it
+target  nothing
+never   "Boot: free RAM"
+wait    "Boot: free RAM" 20000
+rules   clean
+fights  none

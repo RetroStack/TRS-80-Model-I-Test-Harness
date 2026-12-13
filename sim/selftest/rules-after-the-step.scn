@@ -1,0 +1,10 @@
+# must fail: judged again at the end of the scenario: rule broken: bus-without-test
+name    A rule broken after the step that asked about the rules
+# TEST* held high halfway through hardware detection's hold: the address and
+# strobes the firmware drives then have no TEST* low under them.
+target  model-i revg
+rules   clean
+fights  none but TEST* 60000ms
+wait    "Detect: lower-case mod" 90000
+fault   net ~{TEST} high
+run     100

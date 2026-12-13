@@ -7,15 +7,15 @@
     verdict word chosen at run time - except where section 3.1 names the exception;
   - a scenario that expects a verdict says at which level it is written: "[ERR ] DRAM:
     RESULT FAIL", not "DRAM: RESULT FAIL";
-  - a scenario refuses only a text that the firmware can write: a piece of what one of
-    its format strings in M1TestHarness/ can print, with at least three of its characters
-    taken from the format itself (a conversion stands for any value); or a level alone
-    ("[ERR", every line written at it), or a level and then such a text ("[INFO] Bus:
-    ..."); or a line of the library (LIBRARY_LINES), a screen opening naming a title the
-    firmware has ("opening screen 'Bus Check'"). Reword a line or rename a screen, and the
-    refusal of its old words fails here instead of passing for ever. A text put together
-    from several strings at run time is named in REFUSED_COMPOSED, with where it comes
-    from.
+  - a scenario refuses (`refuse`, `never`) only a text that the firmware can write: a piece
+    of what one of its format strings in M1TestHarness/ can print, with at least three of
+    its characters taken from the format itself (a conversion stands for any value); or a
+    level alone ("[ERR", every line written at it), or a level and then such a text
+    ("[INFO] Bus: ..."); or a line of the library (LIBRARY_LINES), a screen opening naming
+    a title the firmware has ("opening screen 'Bus Check'"). Reword a line or rename a
+    screen, and the refusal of its old words fails here instead of passing for ever. A text
+    put together from several strings at run time is named in REFUSED_COMPOSED, with where
+    it comes from.
 
 Exit status 1 with a line per finding. Run by scripts/check.sh, rule 20.
 """
@@ -50,7 +50,7 @@ LOG_CALL = re.compile(r'(?:logger\.(?:info|warn|err)F|LOG_DEBUG)\(\s*F\(\s*"((?:
 # prints its packed bytes. The packed log calls refuse one when they compile.
 PRINTF_CALL = re.compile(r"\b(?:(?:info|warn|err|debug)F|v?sn?printf(?:_P)?|LOG_DEBUG)\(")
 LEDGER_PUT = re.compile(r'_put\(\s*Level::\w+,\s*LEDGER_P\(\s*"((?:[^"\\]|\\.)*)"')
-STEP = re.compile(r'^(expect|wait|refuse)\s+"((?:[^"\\]|\\.)*)"')
+STEP = re.compile(r'^(expect|wait|refuse|never)\s+"((?:[^"\\]|\\.)*)"')
 
 
 def read(path):

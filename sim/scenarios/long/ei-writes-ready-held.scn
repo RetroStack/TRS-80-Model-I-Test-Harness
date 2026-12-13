@@ -21,9 +21,11 @@ wait    "opening screen 'EI Writes'" 5000
 press   RIGHT
 press   RIGHT
 expect  "EI Writes: controller statusDriven=0 refused=1" 60000
-refuse  "EI Writes: registers"
 expect  "EI Writes: drives=0" 10000
 expect  "[ERR ] EI Writes: RESULT FAIL" 30000
+# Asked once the run has ended: the registers' line would come before its
+# verdict, and after the controller's only once that has been drawn.
+refuse  "EI Writes: registers"
 
 rules   clean
 fights  none
