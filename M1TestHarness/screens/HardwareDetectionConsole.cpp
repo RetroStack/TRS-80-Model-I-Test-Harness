@@ -8,6 +8,7 @@
 #include "../AutoForward.h"
 #include "../BusIo.h"
 #include "../BusScope.h"
+#include "../ConsoleAccess.h"
 #include "../ConsoleStyle.h"
 #include "../CountOf.h"
 #include "../Detection.h"

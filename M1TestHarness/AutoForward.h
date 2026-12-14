@@ -4,14 +4,15 @@
 // Auto-forward for the boot screens: continue to the next screen by itself
 // when nobody presses a button.
 //
-// The library has this built in (ConsoleScreen::setAutoForward) and it must
-// NOT be used. When its delay expires, ConsoleScreen::loop() calls
-// M1Shield.setScreen(), which closes and deletes the current screen, and then
-// carries on running ContentScreen::loop() on the object it has just deleted.
+// The library has one built in (ConsoleScreen::setAutoForward). Up to 1.4.0
+// it went on running on the screen its M1Shield.setScreen() had deleted;
+// since 2.1.0 a switch asked for from inside a screen takes effect once
+// M1Shield's call into it has returned. The harness keeps its own all the
+// same: the library's always goes where MENU goes, and the welcome screen
+// keeps MENU for the way past the boot checks.
 //
-// The harness-side replacement follows the one rule that makes switching
-// screens from inside a screen safe: after M1Shield.setScreen() the screen no
-// longer exists, so nothing may touch it. In practice:
+// The call is the last statement of the screen's loop(), so that nothing
+// runs on a screen that has asked to be left. In practice:
 //
 //   void MyConsole::loop() {
 //     ConsoleScreen::loop();                   // library work first
@@ -31,9 +32,10 @@
 const unsigned long BOOT_AUTO_FORWARD_MS = 5000;
 
 // Tells the operator that the screen continues by itself: as a notification,
-// or - on the panels that do not draw notifications - as a line of the
-// console. Defined in globals.cpp, where the text is checked against the
-// duration above.
+// or - on the panels 128 pixels high or lower, as the harness's other
+// notices there (notifyIfShown(), Texts.h) - as a line of the console.
+// Defined in globals.cpp, where the text is checked against the duration
+// above.
 class ConsoleScreen;
 void announceAutoForward(ConsoleScreen& console);
 
@@ -43,8 +45,8 @@ void announceAutoForward(ConsoleScreen& console);
 // keeps MENU for the way past the boot checks and continues as any other
 // button does.
 //
-// When this switches screens, `screen` and `timer` (a member of it) are gone
-// by the time it returns. The caller must return immediately.
+// When this switches screens, `screen` and `timer` (a member of it) go once
+// the caller has returned to M1Shield: it returns at once.
 inline void autoForwardIfDue(OneShotTimer& timer, Screen& screen,
                              ActionTaken button = BUTTON_MENU) {
   if (!timer.due(millis())) {

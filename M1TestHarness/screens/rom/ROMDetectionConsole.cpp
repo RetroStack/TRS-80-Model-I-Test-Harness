@@ -7,6 +7,7 @@
 #include "../../BusIo.h"
 #include "../../BusScope.h"
 #include "../../Buttons.h"
+#include "../../ConsoleAccess.h"
 #include "../../ConsoleFit.h"
 #include "../../ConsoleStyle.h"
 #include "../../CountOf.h"
@@ -39,7 +40,7 @@ ROMDetectionConsole::ROMDetectionConsole() : ConsoleScreen() {
 }
 
 void ROMDetectionConsole::_executeOnce() {
-  cls();
+  Paging::newPage(*this);
   setProgressValue(0);
   logInfo(TX("ROM: START"));
 

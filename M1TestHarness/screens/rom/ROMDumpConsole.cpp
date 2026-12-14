@@ -5,6 +5,7 @@
 
 #include "../../BusScope.h"
 #include "../../Buttons.h"
+#include "../../ConsoleAccess.h"
 #include "../../ConsoleStyle.h"
 #include "../../CountOf.h"
 #include "../../MemoryDump.h"
@@ -34,7 +35,7 @@ void ROMDumpConsole::_showFooter(const __FlashStringHelper* hint) {
 }
 
 void ROMDumpConsole::_executeOnce() {
-  cls();
+  Paging::newPage(*this);
   setProgressValue(0);
   printWrappedIn(*this, Ink::TEXT,
                  TX("Sends the four ROM areas to the serial port as text, at 115200 baud: "

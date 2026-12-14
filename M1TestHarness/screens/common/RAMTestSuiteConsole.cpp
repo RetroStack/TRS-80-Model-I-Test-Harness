@@ -7,6 +7,7 @@
 #include "../../BusIo.h"
 #include "../../BusScope.h"
 #include "../../Buttons.h"
+#include "../../ConsoleAccess.h"
 #include "../../ConsoleFit.h"
 #include "../../ConsoleStyle.h"
 #include "../../CountOf.h"
@@ -165,7 +166,7 @@ void RAMTestSuiteConsole::loop() {
   _phase = Phase::RUNNING;
   _stopRequested = false;
   _showFooter(Hint::holdToStop());
-  cls();
+  Paging::newPage(*this);
   // The lines of the passes are progress: when the page is full it is cleared
   // and the run goes on. With the default it would wait there, with the bus
   // held, for a button or five seconds.
@@ -231,7 +232,7 @@ void RAMTestSuiteConsole::_cannotStart() {
 }
 
 void RAMTestSuiteConsole::_beginIntro() {
-  cls();
+  Paging::newPage(*this);
   setTextInk(*this);
 }
 
@@ -778,7 +779,7 @@ void RAMTestSuiteConsole::_printSummary(bool clear) {
   // Read, not watched: a full page of it waits for a button.
   setPagingMode(PAGING_WAIT_BUTTON);
   if (clear) {
-    cls();
+    Paging::newPage(*this);
   }
   bool everyBitWrong = false;
   if (run.stopped) {

@@ -7,6 +7,7 @@
 #include "../../AutoForward.h"
 #include "../../BusIo.h"
 #include "../../BusScope.h"
+#include "../../ConsoleAccess.h"
 #include "../../ConsoleStyle.h"
 #include "../../ControlLines.h"
 #include "../../CountOf.h"
@@ -87,7 +88,7 @@ void TargetConsole::_executeOnce() {
 }
 
 void TargetConsole::_ask() {
-  cls();
+  Paging::newPage(*this);
   printLineIn(*this, Ink::STEP, TX("What is on the cable?"));
   StatusLed::working();
   logInfo(TX("Target: START from=%S"), _launchedFromMenu ? F("menu") : F("boot"));

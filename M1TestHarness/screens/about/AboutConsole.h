@@ -4,7 +4,6 @@
 #include <ConsoleScreen.h>
 
 #include "../../Buttons.h"
-#include "../../PageWaitCue.h"
 
 // About: what this unit is - version, build, library, display, the settings
 // that matter for a report, and how much RAM is free right now.
@@ -19,8 +18,6 @@
 // table of virtual functions, which the OLED images do not have.
 class AboutConsole : public ConsoleScreen {
  public:
-  PAGE_WAIT_CUE
-
   enum class Mode : uint8_t { ABOUT, HELP };
 
   explicit AboutConsole(Mode mode = Mode::ABOUT);

@@ -745,7 +745,7 @@ void BusCheckConsole::_executeOnce() {
 }
 
 void BusCheckConsole::_run() {
-  cls();
+  Paging::newPage(*this);
   setTextSize(1);
   printLineIn(*this, Ink::TEXT, TX("Running Bus Check..."));
   printWrapped(*this, TX("Then: press RESET on the Model I when asked to."));
@@ -1136,7 +1136,7 @@ void BusCheckConsole::_runResetButtonCheck(Results& results) {
 // A section per check, and what the run did not check.
 void BusCheckConsole::_printResults(const Results& results) {
   setProgressValue(90);  // All tests complete, starting results
-  cls();
+  Paging::newPage(*this);
 
   // The labels of the three buses' lists.
   const __FlashStringHelper* stuckHigh = F("  Stuck HIGH: ");

@@ -102,7 +102,7 @@ void MemoryViewerConsole::_dump() {
   }
 
   // In place of the page, while it runs.
-  cls();
+  Paging::newPage(*this);
   setTextInk(*this);
   print(_regionName());
   print(' ');
@@ -162,7 +162,7 @@ uint16_t MemoryViewerConsole::_pageSize() const {
 }
 
 void MemoryViewerConsole::_showPage() {
-  cls();
+  Paging::newPage(*this);
 
   const uint16_t start = MemoryViewer::regionStart(_region);
   const uint32_t end = _regionEnd();

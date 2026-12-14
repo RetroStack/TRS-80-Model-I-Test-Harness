@@ -3,7 +3,6 @@
 
 #include <ConsoleScreen.h>
 
-#include "../PageWaitCue.h"
 #include "../Timing.h"
 
 // The first screen after the logo: what the harness is, that its tests
@@ -15,8 +14,6 @@
 // detection, straight to the main menu.
 class WelcomeConsole : public ConsoleScreen {
  public:
-  PAGE_WAIT_CUE
-
   WelcomeConsole();
   void loop() override;
   Screen* actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) override;

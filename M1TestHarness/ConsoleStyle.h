@@ -78,9 +78,8 @@ __attribute__((noinline)) inline void setTextInk(ConsoleScreen& console) {
   setInk(console, Ink::TEXT);
 }
 
-// Switches the console to PAGING_AUTO_CLEAR. The only way to do it: set
-// bare, after a page filled exactly, the next print never returns
-// (Paging.h; check.sh rule 18).
+// Switches the console to PAGING_AUTO_CLEAR: the one spelling the screens
+// use for it (Paging.h; check.sh rule 18).
 inline void setAutoClearPaging(ConsoleScreen& console) {
   Paging::autoClear(console, PAGING_AUTO_CLEAR);
 }

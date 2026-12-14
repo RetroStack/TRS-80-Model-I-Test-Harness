@@ -21,8 +21,8 @@
 // by line. ROM Detection and a viewer's page hold the bus while they draw,
 // though: TODO.md, "Unfinished features".
 //
-// The first press names the line in the log and, on a panel that shows
-// notifications, on screen ("A12 held: again?"); a menu row shows "Again?",
+// The first press names the line in the log and, on a panel with a footer,
+// in a notification ("A12 held: again?"); a menu row shows "Again?",
 // a console asks on a page of its own on the small panels. A second press on
 // the same item within ConfirmWindow::WINDOW_MS opens the screen; after that
 // the row shows its value again (lapsed()), and a press asks again. Nothing

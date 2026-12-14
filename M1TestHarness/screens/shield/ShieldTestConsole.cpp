@@ -89,7 +89,7 @@ void ShieldTestConsole::loop() {
 }
 
 void ShieldTestConsole::_show() {
-  cls();
+  Paging::newPage(*this);
   char names[ShieldButtons::NAMES_SIZE];
 
   // A panel with six lines has room for the readings only.

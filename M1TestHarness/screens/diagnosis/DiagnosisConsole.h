@@ -5,7 +5,6 @@
 
 #include "../../Buttons.h"
 #include "../../HeldLineGate.h"
-#include "../../PageWaitCue.h"
 
 // Diagnosis: the parts ledger. What the tests that have run so far say about
 // each part of the board - which are tested good, which are suspected of a
@@ -49,8 +48,6 @@
 // screens of their own: a class takes some 62 bytes of static RAM.
 class DiagnosisConsole : public ConsoleScreen {
  public:
-  PAGE_WAIT_CUE
-
   // LEDGER_SEEN: the ledger again, from its parts: the log has it already.
   // MAP and LINK: the board map and its link (HARNESS_BOARD_MAP).
   enum class Mode : uint8_t { LEDGER, SWAP, CLEAR, PARTS, LEDGER_SEEN, MAP, LINK };

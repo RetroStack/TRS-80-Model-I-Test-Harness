@@ -49,7 +49,7 @@ bool HeldLineGate::allows(MenuScreen& menu, int row, bool writesData) {
   const Press press = _press((int8_t)row, writesData, question);
   if (press == Press::ASKED) {
     menu.refreshMenu();
-    if (!menu.isSmallDisplay()) {  // the library draws none there; the row says it
+    if (!menu.isSmallDisplay()) {  // none on the small panels (Texts.h); the row says it
       menu.notify(question, ConfirmWindow::WINDOW_MS);
     }
   }

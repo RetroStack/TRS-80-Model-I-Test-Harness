@@ -4,7 +4,6 @@
 #include <ConsoleScreen.h>
 
 #include "../Detection.h"
-#include "../PageWaitCue.h"
 #include "../RevisionHints.h"
 #include "../Timing.h"
 
@@ -36,8 +35,6 @@
 // stays until a button is pressed, and a full page of results waits for one.
 class HardwareDetectionConsole : public ConsoleScreen {
  public:
-  PAGE_WAIT_CUE
-
   explicit HardwareDetectionConsole(bool onRequest = false);
   void loop() override;
   void close() override;

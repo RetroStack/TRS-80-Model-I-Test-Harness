@@ -3,8 +3,6 @@
 
 #include <ConsoleScreen.h>
 
-#include "../../PageWaitCue.h"
-
 // ROM detection: the checksum of each of the four ROM areas, with the
 // addresses it covers, and the ROM set those checksums belong to in the
 // library's table.
@@ -25,8 +23,6 @@
 // ROMs' selects are qualified by a read.
 class ROMDetectionConsole : public ConsoleScreen {
  public:
-  PAGE_WAIT_CUE
-
   ROMDetectionConsole();
   void close() override;
   Screen* actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) override;

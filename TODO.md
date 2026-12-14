@@ -296,15 +296,18 @@ are not lost.
       4K machine area B sums to what an empty area reads (F000 on the bench), so Level I 1.0
       and the diagnostic ROM are not recognised. 0000 could mean "do not care", as it does
       for C and D. Since 2.2.0 a 0 for ROM B stands for any checksum.
-- [ ] `ConsoleScreen` on a panel 128 pixels high or lower: the footer is 0 pixels high, so
+- [x] `ConsoleScreen` on a panel 128 pixels high or lower: the footer is 0 pixels high, so
       the paging prompt's `top + (height - textHeight) / 2` wraps in 16 bits and lands off the
-      screen. A full page waits with nothing said. The sketch draws three dots in the rows
-      under the last line (PageWaitCue.h, 1.3.0).
-- [ ] `ConsoleScreen`: the newline that fills a page notes the wait, and the next character
+      screen. A full page waits with nothing said. The sketch drew three dots in the rows
+      under the last line (PageWaitCue.h, 1.3.0). Since 2.1.0 the library draws the prompt
+      in a band at the bottom of the content area, and in 2.2.1 a page that can wait ends
+      above it: five lines on a 128x64 panel. The dots never drew there; gone in 1.8.0.
+- [x] `ConsoleScreen`: the newline that fills a page notes the wait, and the next character
       waits. In `PAGING_AUTO_CLEAR` that wait has no way out, so a page filled exactly and
       then auto-clear hangs the screen; `cls()` leaves the note set, so a new page waits for
-      a button first. The sketch goes through `continuePaging()` (Paging.h, 1.3.0). The wait
-      could end at once in auto-clear, and `cls()` could clear the note.
+      a button first. The sketch went through `continuePaging()` (Paging.h, 1.3.0). Since
+      2.1.0 a full page waits once a character needs room, inside that print, and `cls()`
+      and auto-clear end the wait; `Paging.h` stays the one spelling (1.8.0).
 - [ ] The buttons' `wasXPressed()` reports every sample that goes from released to pressed,
       also one a screen sees before it has drawn anything: the sketch's screens now ignore
       buttons until they have spoken (1.3.0). A press could instead belong to the screen it

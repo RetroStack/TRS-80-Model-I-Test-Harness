@@ -6,6 +6,7 @@
 #include "../../BusScope.h"
 #include "../../Buttons.h"
 #include "../../CassetteChecks.h"
+#include "../../ConsoleAccess.h"
 #include "../../ConsoleStyle.h"
 #include "../../CountOf.h"
 #include "../../FlashList.h"
@@ -104,7 +105,7 @@ void CassetteTestSuiteConsole::loop() {
   }
   _phase = Phase::DONE;
 
-  cls();
+  Paging::newPage(*this);
   _showFooter(Hint::holdToStop());  // MENU is looked at between the steps
   _runAllTests();
   _showFooter(Hint::back());

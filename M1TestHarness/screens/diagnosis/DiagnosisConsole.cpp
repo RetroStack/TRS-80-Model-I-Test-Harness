@@ -470,7 +470,6 @@ void DiagnosisConsole::_printClear() {
 }
 
 void DiagnosisConsole::_executeOnce() {
-  // Not cls(): after a page filled exactly it would wait for a button first.
   Paging::newPage(*this);
   if (_mode == Mode::SWAP) {
     _printSwap();

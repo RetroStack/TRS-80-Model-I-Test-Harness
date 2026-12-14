@@ -4,7 +4,6 @@
 #include <ConsoleScreen.h>
 
 #include "../../Buttons.h"
-#include "../../PageWaitCue.h"
 #include "../../Target.h"
 #include "../../Timing.h"
 
@@ -33,8 +32,6 @@
 // button. No screen is closed because of what is set here.
 class TargetConsole : public ConsoleScreen {
  public:
-  PAGE_WAIT_CUE
-
   explicit TargetConsole(bool launchedFromMenu = false);
   void loop() override;
   Screen* actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) override;

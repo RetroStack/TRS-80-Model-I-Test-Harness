@@ -5,7 +5,6 @@
 
 #include "../LineList.h"
 #include "../PackedText.h"
-#include "../PageWaitCue.h"
 #include "../Target.h"
 #include "../Timing.h"
 #include "../test_types.h"
@@ -29,8 +28,6 @@
 // moves on by itself.
 class BusCheckConsole : public ConsoleScreen {
  public:
-  PAGE_WAIT_CUE
-
   // launchedFromMenu: run on request from the main menu instead of as part of
   // the boot chain. Such a run does not auto-forward and returns to the menu.
   explicit BusCheckConsole(bool launchedFromMenu = false);

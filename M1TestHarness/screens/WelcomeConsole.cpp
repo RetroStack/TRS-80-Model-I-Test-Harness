@@ -31,7 +31,7 @@ void WelcomeConsole::loop() {
 void WelcomeConsole::_executeOnce() {
   static_assert(BOOT_AUTO_FORWARD_MS == 5000, "the texts below say 5 seconds");
 
-  cls();
+  Paging::newPage(*this);
   // What both layouts show.
   const __FlashStringHelper* harness = F("Test Harness ");
   const __FlashStringHelper* overwrites = F("Tests overwrite the Model I's memory.");

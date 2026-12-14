@@ -3,7 +3,6 @@
 
 #include <ConsoleScreen.h>
 
-#include "../../PageWaitCue.h"
 #include "../../Probes.h"
 #include "../../RamIcNames.h"
 #include "../../RamTests.h"
@@ -41,8 +40,6 @@
 // (Soak.h). The log has each failing lap and a line every ten minutes.
 class RAMTestSuiteConsole : public ConsoleScreen {
  public:
-  PAGE_WAIT_CUE
-
   // The suite on `memory`: TestArea::DRAM, from 4000 as much as the DRAM
   // menu has set; TestArea::VRAM, the 1 KB of video RAM; TestArea::EI_RAM,
   // the Expansion Interface's own banks from 8000. `passes` is what runs: the

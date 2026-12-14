@@ -427,17 +427,21 @@ else
   echo "$menus" | sed 's/^/        /'
 fi
 
-# 18. The console is switched to auto-clear only through setAutoClearPaging()
-#     (ConsoleStyle.h): set bare after a page filled exactly, the library's
-#     console never returns from the next print (M1TestHarness/Paging.h).
+# 18. The console changes pages in one spelling (M1TestHarness/Paging.h):
+#     auto-clear only through setAutoClearPaging() (ConsoleStyle.h), a new
+#     page only through Paging::newPage(), never a console's bare cls().
+#     Up to library 1.4.0 the bare calls hung or waited after a page filled
+#     exactly; one spelling keeps any such answer to the library in one place.
 rule=18
 bare_auto_clear="$(git grep -nE 'setPagingMode *\( *PAGING_AUTO_CLEAR' \
   -- 'M1TestHarness/*.h' 'M1TestHarness/*.cpp' 'M1TestHarness/*.ino' || true)"
-if [ -n "$bare_auto_clear" ]; then
-  fail "auto-clear set without setAutoClearPaging():"
-  echo "$bare_auto_clear" | sed 's/^/        /'
+bare_cls="$(git grep -nE '^[[:space:]]*cls *\( *\) *;' \
+  -- 'M1TestHarness/*.h' 'M1TestHarness/*.cpp' 'M1TestHarness/*.ino' || true)"
+if [ -n "$bare_auto_clear" ] || [ -n "$bare_cls" ]; then
+  fail "a page changed without setAutoClearPaging() or Paging::newPage():"
+  printf '%s\n%s\n' "$bare_auto_clear" "$bare_cls" | sed '/^$/d; s/^/        /'
 else
-  pass "auto-clear is set only through setAutoClearPaging()"
+  pass "pages change only through setAutoClearPaging() and Paging::newPage()"
 fi
 
 # 19. Generated files are what their generator wrote: the sha256 of each,

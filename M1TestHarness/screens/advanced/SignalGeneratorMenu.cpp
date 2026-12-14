@@ -91,9 +91,10 @@ bool SignalGeneratorMenu::_showsLive(GeneratorSetting setting) {
 // Asserting a write strobe, driving the data bus against the Model I, or
 // driving a Rev A's own RAS*, CAS* or MUX against the board takes two
 // presses: the first arms the row, which then reads "Again?", and a second
-// one within ConfirmWindow::WINDOW_MS goes ahead. Nothing is blocked. A row
-// value is used because the library draws neither its confirm dialog nor its
-// notifications on small displays. Returns true when the press may proceed.
+// one within ConfirmWindow::WINDOW_MS goes ahead. Nothing is blocked, as the
+// library's confirm dialog would block until it is answered. A row value is
+// used because notifyIfShown() (Texts.h) sends none on the small displays. Returns true when the
+// press may proceed.
 bool SignalGeneratorMenu::_confirmPress(GeneratorSetting setting, uint8_t option) {
   const SignalHazard hazard = AdvancedSignals.hazardOf(setting, option);
   const uint8_t row = (uint8_t)setting;

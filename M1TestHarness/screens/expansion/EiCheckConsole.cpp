@@ -7,6 +7,7 @@
 #include "../../BusIo.h"
 #include "../../BusScope.h"
 #include "../../Buttons.h"
+#include "../../ConsoleAccess.h"
 #include "../../ConsoleFit.h"
 #include "../../ConsoleStyle.h"
 #include "../../ControlLines.h"
@@ -147,7 +148,7 @@ void EiCheckConsole::_executeOnce() {
 // EI Writes, before anything is written: what will be, what to do first.
 void EiCheckConsole::_showAsk() {
   setPagingMode(PAGING_WAIT_BUTTON);
-  cls();
+  Paging::newPage(*this);
   printWrappedIn(*this, Ink::STEP, TX("EI Writes: writes to the interface"));
   printWrappedIn(*this, Ink::TEXT,
                  TX("Writes the floppy controller's registers and selects each drive in turn: "
@@ -174,7 +175,7 @@ void EiCheckConsole::_showAsk() {
 // EI Writes, agreed to: the read checks as the gate, then the writes
 // (EiWrites.h), with the bus held about seven seconds.
 void EiCheckConsole::_runWrites() {
-  cls();
+  Paging::newPage(*this);
   printLineIn(*this, Ink::STEP, TX("Expansion Interface: writes"));
   StatusLed::working();
   logInfo(TX("EI Writes: START plug=%u target=%S"), _plug ? 1u : 0u, Globals.getTargetString());
@@ -306,7 +307,7 @@ void EiCheckConsole::_runWrites() {
 }
 
 void EiCheckConsole::_runCheck() {
-  cls();
+  Paging::newPage(*this);
   printLineIn(*this, Ink::STEP, TX("Expansion Interface: clock, INT*, RAM"));
   StatusLed::working();
   logInfo(TX("EI: START target=%S"), Globals.getTargetString());

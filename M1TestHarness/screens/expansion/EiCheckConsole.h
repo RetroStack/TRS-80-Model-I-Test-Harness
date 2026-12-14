@@ -3,7 +3,6 @@
 
 #include <ConsoleScreen.h>
 
-#include "../../PageWaitCue.h"
 #include "../../Timing.h"
 
 // EI Check: the Expansion Interface's clock, its interrupt line and its
@@ -41,8 +40,6 @@
 // table of virtual functions.
 class EiCheckConsole : public ConsoleScreen {
  public:
-  PAGE_WAIT_CUE
-
   enum class Mode : uint8_t { CHECK, ASK, WRITES };
 
   explicit EiCheckConsole(Mode mode = Mode::CHECK, bool plug = false);

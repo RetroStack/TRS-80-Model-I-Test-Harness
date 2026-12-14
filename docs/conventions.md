@@ -33,8 +33,8 @@ after it has called it.
 
 A screen does not replace itself. Leaving happens by returning the next screen from
 `actionTaken()` or from a menu's item handler. The one exception is the boot chain's timer
-(`AutoForward.h`), and it has to be the last thing its `loop()` does: the call deletes the
-screen it is made from.
+(`AutoForward.h`), and it has to be the last thing its `loop()` does: the screen it is made
+from goes once that `loop()` has returned to `M1Shield`.
 
 Screens are created with `makeScreen<T>()` (`ScreenFactory.h`), never with a bare `new`.
 
@@ -47,9 +47,11 @@ A console pages when it is full, and how it does so is set for what is being pri
 | a result is shown | `PAGING_WAIT_BUTTON` | It is read, not watched. In the boot chain the library's default stays, which also moves on by itself |
 
 Auto-clear is set with `setAutoClearPaging()` (`ConsoleStyle.h`), and a page that starts over
-is cleared with `Paging::newPage()`, not `cls()`. After a page filled exactly the library's
-console has noted a wait: set bare, auto-clear then never returns from the next print, and
-after `cls()` the new page waits for a button first (`Paging.h`; check.sh rule 18).
+is cleared with `Paging::newPage()`, not `cls()`: one spelling for each (`Paging.h`; check.sh
+rule 18). The library (2.2.1) keeps a full page until a character needs room; then, in a mode
+that waits, it shows its prompt and the print returns once the page is turned. On a panel
+without a footer the prompt stands in a band at the bottom of the content area, and a page
+that can wait ends above it. A new page and auto-clear both turn a page that waits.
 
 ### 1.2 Input
 
@@ -288,8 +290,10 @@ current one marked `>`. On a panel without a footer the bar is shown on demand, 
 the library's notifications use, and goes 5 seconds after the last key.
 
 `Hint::back()` and the footer of a menu, `setMenuFooter()`, are in `Texts.h`. On a panel 128
-pixels high or lower the library draws no footer, no notification and no dialog; a screen
-must be usable without them.
+pixels high or lower the library draws no footer; its paging prompt, notifications and dialogs
+stand in a band at the bottom of the content area. Most notifications of the harness are not
+sent there (`notifyIfShown()`, `Texts.h`), and the screen says the same in its own text: a
+screen must be usable without a footer and without notifications.
 
 ### 2.5 Prompts and messages
 

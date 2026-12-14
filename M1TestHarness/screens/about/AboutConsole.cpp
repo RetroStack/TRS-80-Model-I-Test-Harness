@@ -6,6 +6,7 @@
 
 #include "../../Buttons.h"
 #include "../../ConsoleFit.h"
+#include "../../ConsoleStyle.h"
 #include "../../CountOf.h"
 #include "../../QrPicture.h"
 #include "../../ScreenFactory.h"
@@ -259,7 +260,7 @@ Screen* AboutConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t off
     logSystemReport();
     oneActionPerPress();
     if (isSmallDisplay()) {
-      printLine(*this, TX("Report sent."));  // a notification is not drawn there
+      printLine(*this, TX("Report sent."));  // a line, as notifyIfShown() would send none
     } else {
       notifyF(F("Report sent"));
     }

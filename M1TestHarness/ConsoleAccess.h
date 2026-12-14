@@ -19,8 +19,6 @@
 // (console.*&ConsoleAccess::_drawFooter)().
 struct ConsoleAccess : ConsoleScreen {
   using ConsoleScreen::_drawFooter;
-  using ContentScreen::_getContentHeight;
-  using ContentScreen::_getContentTop;
 };
 
 // close() of a console that lights the status LED while it tests: the LED

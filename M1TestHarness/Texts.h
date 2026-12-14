@@ -196,9 +196,10 @@ const __FlashStringHelper* holdToStop();
 // withBack: false for the main menu, which has nothing above it.
 void setMenuFooter(ContentScreen& menu, bool withBack = true);
 
-// A notification, on a panel that shows one: on 128 pixels or lower the
-// library draws none, and only logs it. The screen says the same in its
-// own content there.
+// A notification, on a panel with a footer. On 128 pixels or lower the
+// library would draw it in a band over the content's last lines (since
+// 2.1.0); the harness sends none there, and the screen says the same in its
+// own content.
 void notifyIfShown(ContentScreen& screen, const __FlashStringHelper* text,
                    unsigned long durationMs = 3000);
 

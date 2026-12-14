@@ -6,7 +6,6 @@
 #include "../../Buttons.h"
 #include "../../HeldLineGate.h"
 #include "../../MemoryViewer.h"
-#include "../../PageWaitCue.h"
 
 // A paged hex dump of one region of the Model I's memory: the ROMs, video RAM
 // or DRAM. The ROM, Video and DRAM menus each open it with their region.
@@ -25,8 +24,6 @@
 // (HeldLineGate.h).
 class MemoryViewerConsole : public ConsoleScreen {
  public:
-  PAGE_WAIT_CUE
-
   explicit MemoryViewerConsole(MemoryViewer::Region region);
 
   // Sends the region to the serial port once RIGHT has asked for it.
