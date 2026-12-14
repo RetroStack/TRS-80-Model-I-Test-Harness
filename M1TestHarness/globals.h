@@ -122,9 +122,13 @@ class GlobalsClass {
   void setFittingBoards(uint8_t boards);
   // The test that is open was opened from Diagnosis: its MENU leads back
   // there (backToDiagnosis(), DiagnosisConsole.h). take...() asks once and
-  // forgets; the main menu forgets it as well.
+  // forgets; the main menu forgets it as well. is...() only asks: for the
+  // prompt that names where a button leads (Text::pressForWayBack()).
   void setOpenedFromDiagnosis(bool opened);
   bool takeOpenedFromDiagnosis();
+  bool isOpenedFromDiagnosis() const {
+    return _openedFromDiagnosis;
+  }
   // getLastOutcomeMark() for the main menu's Exp Interface row, whose tests
   // are taken together (expansionRowKept()).
   const __FlashStringHelper* getExpansionRowMark() const;

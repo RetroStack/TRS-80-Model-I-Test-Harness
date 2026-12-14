@@ -10,6 +10,7 @@
 #include "./Ledger.h"
 #include "./MenuPages.h"
 #include "./TextWrap.h"
+#include "./globals.h"
 
 namespace Text {
 
@@ -27,6 +28,14 @@ PackedText repositoryName() {
 
 PackedText pressForMainMenu() {
   return TX("Press any button for the main menu.");
+}
+
+PackedText pressForDiagnosis() {
+  return TX("Press any button for Diagnosis.");
+}
+
+PackedText pressForWayBack() {
+  return Globals.isOpenedFromDiagnosis() ? pressForDiagnosis() : pressForMainMenu();
 }
 
 PackedText pressMenuForBack() {

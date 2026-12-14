@@ -30,6 +30,12 @@ PackedText repositoryName();
 
 // "Press any button for the main menu."
 PackedText pressForMainMenu();
+// "Press any button for Diagnosis."
+PackedText pressForDiagnosis();
+// The one of the two that names where a button leads from a test that goes
+// back where it was opened from: Diagnosis, or the main menu
+// (GlobalsClass::isOpenedFromDiagnosis()).
+PackedText pressForWayBack();
 
 // "Press MENU to go back." For a screen whose footer says M:Back: a panel
 // 128 pixels high or lower shows no footer.

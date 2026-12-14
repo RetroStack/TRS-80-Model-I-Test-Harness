@@ -1,4 +1,4 @@
-name    A healthy Rev G: a test that has run is passed over, and LEFT forgets the results with the evidence
+name    A healthy Rev G: a test that has run is passed over, LEFT forgets the results with the evidence, and the tests Diagnosis opens lead back there
 
 # ROM Detection on ROMs it does not know decides nothing, and the ledger
 # keeps naming it. Once it has run, Diagnosis passes over it to the DRAM
@@ -45,6 +45,28 @@ press   RIGHT
 expect  "Report: busCheck=none detection=none dram=none vram=none rom=none eiCheck=none eiRam=none" 10000
 expect  "Report: keyboard=none eiWrites=none" 5000
 expect  "Report: cassette=none" 5000
+
+# Nothing recorded: RIGHT opens Bus Check, the first of the two that say
+# most, and HW Detection after it. Opened from Diagnosis, each ends with
+# "Press any button for Diagnosis." - before 1.8.0 "for the main menu" -
+# and a button leads back there. The prompt is on the screen only; what the
+# bench sees is that asking for it does not use up the way back.
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+select  "Diagnosis"
+expect  "Ledger: empty" 20000
+press   RIGHT
+expect  "Diag: START from=menu target=Model I board=Rev G" 10000
+expect  "[WARN] Diag: RESULT INCONCLUSIVE inconclusive=1" 60000
+press   SELECT
+expect  "opening screen 'Diagnosis'" 10000
+expect  "Ledger: next HW Detection" 20000
+wait    "Ledger: END" 5000
+press   RIGHT
+expect  "Detect: START" 10000
+expect  "[INFO] Detect: RESULT PASS" 60000
+press   SELECT
+expect  "opening screen 'Diagnosis'" 10000
 
 rules   clean
 fights  none

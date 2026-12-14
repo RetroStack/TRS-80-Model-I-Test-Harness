@@ -217,6 +217,9 @@ new, which makes it a minor version.
   there, behind the other two. The main menu's Cassette row and the ROM menu's ROM Detection
   row show their test's last result, as the other test rows do; on a 240-pixel panel ROM
   Detection is cut to make room for it.
+- Bus Check and HW Detection opened from Diagnosis - RIGHT on its page - end with "Press any
+  button for Diagnosis.", where a button leads; they said "for the main menu". Opened from
+  the main menu, or at the start, they say what they did.
 - Shield Test counts every press. A redraw started by a button the library had not seen yet
   could outlast the press - about 0.7 s on a 480x320 panel - and the press never reached the
   screen: MENU twice did not leave. A press now counts once the library has taken it. On a

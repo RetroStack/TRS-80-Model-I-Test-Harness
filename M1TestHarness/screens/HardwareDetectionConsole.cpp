@@ -147,7 +147,7 @@ void HardwareDetectionConsole::_executeOnce() {
 
   setTextInk(*this);
   println();
-  printWrapped(*this, Text::pressForMainMenu());
+  printWrapped(*this, Text::pressForWayBack());
   println();
 
   if (!_onRequest) {

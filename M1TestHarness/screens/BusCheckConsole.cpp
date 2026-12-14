@@ -536,8 +536,9 @@ void BusCheckConsole::close() {
 // without any action, because the welcome screen forwards here by itself. The
 // auto-forward timer is not armed either: it would show the error for five
 // seconds and then move on to hardware detection, which takes the bus that
-// has just failed its check. After an abort the next screen is the main menu
-// (see actionTaken), where the diagnostic can be run again.
+// has just failed its check. After an abort the next screen is the main menu,
+// or Diagnosis where it opened this one (see actionTaken), where the
+// diagnostic can be run again.
 //
 // testWasDriven: the pin is an output driving LOW, so the Z80 is held off its
 // bus until the pin is released.
@@ -563,7 +564,7 @@ void BusCheckConsole::_abortBusTests(bool testWasDriven, uint16_t lowSamples) {
   printLineIn(*this, Ink::FAIL, TX("*** BUS TESTS ABORTED ***"));
   printWrappedIn(*this, Ink::TEXT, TX("Fix, then run Bus Check from the main menu."));
   println();
-  printWrappedIn(*this, Ink::YELLOW, Text::pressForMainMenu());
+  printWrappedIn(*this, Ink::YELLOW, Text::pressForWayBack());
 
   _autoForward.cancel();
   _aborted = true;
@@ -771,10 +772,10 @@ void BusCheckConsole::_run() {
                         "main menu says what is on the cable."));
       println();
     }
-    printWrappedIn(*this, Ink::YELLOW, Text::pressForMainMenu());
+    printWrappedIn(*this, Ink::YELLOW, Text::pressForWayBack());
     logErr(TX("Diag: RESULT SKIPPED bus must not be taken"));
     Globals.clearLastOutcome(TestArea::BUS_CHECK);
-    _aborted = true;  // the next screen is the main menu
+    _aborted = true;  // the next screen is the main menu, or Diagnosis
     return;
   }
   StatusLed::working();
@@ -1094,8 +1095,9 @@ void BusCheckConsole::_releaseTest(Results& results) {
 
   if (results.testRelease == TestOutcome::FAIL) {
     // Something holds the line LOW. The pin stays an input: driving it HIGH
-    // against that would be a short. The next screen is the main menu, as
-    // after an abort, because nothing that takes the bus can work.
+    // against that would be a short. The next screen is the main menu (or
+    // Diagnosis), as after an abort, because nothing that takes the bus can
+    // work.
     _aborted = true;
     _testHeldLow = true;
     printLineIn(*this, Ink::FAIL, TX(" FAILED"));
@@ -1404,10 +1406,10 @@ void BusCheckConsole::_finish(TestOutcome overall) {
   setProgressValue(100);  // All tests complete
 
   // Where a button leads from here: see actionTaken.
-  const bool toMainMenu = !_detectionFollows();
+  const bool goesBack = !_detectionFollows();
   setInk(*this, Ink::GREEN);
-  if (toMainMenu) {
-    printWrapped(*this, Text::pressForMainMenu());
+  if (goesBack) {
+    printWrapped(*this, Text::pressForWayBack());
   } else {
     printWrapped(*this, TX("Press any button for HW Detection."));
   }

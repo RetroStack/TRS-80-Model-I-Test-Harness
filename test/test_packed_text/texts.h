@@ -545,6 +545,7 @@ const PlainText PLAIN_TEXTS[] = {
     {0xCAB78914u, PackedTexts::T_CAB78914, "Address Bus Results:"},
     {0xCACB6FCCu, PackedTexts::T_CACB6FCC, "Report: END"},
     {0xCAD61FBBu, PackedTexts::T_CAD61FBB, "%S: RESULT ABORTED pass=%u errors=%lu ms=%lu"},
+    {0xCB9DB2A4u, PackedTexts::T_CB9DB2A4, "Press any button for Diagnosis."},
     {0xCBDCB8EFu, PackedTexts::T_CBDCB8EF, "%S: memory that keeps no two values in %u bank(s)"},
     {0xCC7DA99Cu, PackedTexts::T_CC7DA99C, "Lowercase Mod: "},
     {0xCD87596Du, PackedTexts::T_CD87596D, "DOWN: every part, by state."},
