@@ -532,6 +532,13 @@ it writes only what `EiWriteList.h` lists - every write passes `EiWriteList::all
   fitted, since each write strobes a printer;
 - never a mirror (`37F0-37FF`).
 
+Since 1.8.0 every write a check makes through `Model1Io` (`BusIo.h`) is held to the same
+list once more, in one place (`WriteGuard.h`): one the list does not have is not made, and
+the log says `Bus: write to 37EC refused`. EI Writes judges nothing when one of its own was
+refused (`EiWrites::Result::unlisted`): `RESULT INCONCLUSIVE`, nothing for the ledger. The
+RAM suites, whose range `MemoryMap::checkTestRange()` checks first, write past it, and so do
+the test screens, at fixed addresses in video RAM.
+
 What keeps a write that goes astray harmless is that **no drive is selected while the
 controller's registers are written**: the FD1771 runs Restore, Seek and Step whether a drive
 is ready or not, and with no drive selected a step pulse reaches none. The registers are
@@ -881,7 +888,7 @@ for. In every other case it is a second driver:
 
 - **A memory write to `0x3800-0x3BFF` puts the harness's data against the keyboard's
   buffers.** No test may write there, and `MemoryMap::checkTestRange()` refuses a range that
-  touches it.
+  touches it; `Model1Io` refuses any write there (`WriteGuard.h`, 1.8.0).
 - **In the Signal Generator, `RAS*` low with the data bus driven and an address in that range
   is the same contention, whatever `WR*` and `RD*` are.** `SignalRules.h` keeps the address
   out of the range while the two hold: the counter steps over it, a walk leaves out the

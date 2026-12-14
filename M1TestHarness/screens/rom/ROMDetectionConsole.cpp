@@ -4,6 +4,7 @@
 #include <M1Shield.h>
 #include <Model1.h>
 
+#include "../../BusIo.h"
 #include "../../BusScope.h"
 #include "../../Buttons.h"
 #include "../../ConsoleFit.h"
@@ -170,21 +171,23 @@ Screen* ROMDetectionConsole::actionTaken(ActionTaken action, int8_t offsetX, int
 }
 
 // Three writes, one in each ROM area, and what they changed: nothing, on a
-// ROM. Six bus cycles, so it runs here rather than from loop().
+// ROM. Six bus cycles, so it runs here rather than from loop(). Through
+// Model1Io, whose writes WriteGuard.h holds to the blocks they may reach.
 void ROMDetectionConsole::_checkWrites() {
   BusScope bus;
   if (!bus.acquire(romDetectionWho())) {
     showBusRefused(*this, F("ROM"));
     return;
   }
+  Model1Io io;
   uint8_t changed = 0;  // bit n: area n kept what was written
   for (uint8_t area = 0; area < 3; area++) {
     const uint16_t address = (uint16_t)(area * 0x1000);
-    const uint8_t before = Model1.readMemory(address);
-    Model1.writeMemory(address, (uint8_t)~before);
-    if (Model1.readMemory(address) != before) {
+    const uint8_t before = io.read(address);
+    io.write(address, (uint8_t)~before);
+    if (io.read(address) != before) {
       changed = (uint8_t)(changed | (1 << area));
-      Model1.writeMemory(address, before);
+      io.write(address, before);
     }
   }
   bus.release();

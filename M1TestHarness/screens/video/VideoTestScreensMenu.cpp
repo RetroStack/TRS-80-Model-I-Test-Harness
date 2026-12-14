@@ -116,6 +116,11 @@ Screen* VideoTestScreensMenu::_getSelectedMenuItemScreen(int index) {
     return nullptr;
   }
 
+  // The writes below go to the library at once, past Model1Io's guard
+  // (WriteGuard.h), as the library's own video writes do: every address is
+  // in video RAM, 3C00-3FFF (Globals.video's window), outside both blocks
+  // the guard refuses. A fill of 1024 bytes is not held up by a check of
+  // each.
   switch (index) {
     case ITEM_ALL_CHARACTERS: {  // All Characters
 

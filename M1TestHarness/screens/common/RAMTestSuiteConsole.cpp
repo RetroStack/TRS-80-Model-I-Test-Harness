@@ -37,6 +37,13 @@ struct RAMTestSuiteConsole::Io : Model1Io {
         _start(console._rangeStart),
         _totals(console._bankTotals) {}
 
+  // Straight to the library, past Model1Io's guard: runSpecializedTest()
+  // has kept the whole range out of both blocks WriteGuard.h refuses
+  // (MemoryMap::checkTestRange) before it takes the bus, and the run's
+  // timing is the test's.
+  void write(uint16_t address, uint8_t value) {
+    Model1.writeMemory(address, value);
+  }
   uint8_t testedBits() const {
     return _tested;
   }

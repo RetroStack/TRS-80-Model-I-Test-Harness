@@ -154,6 +154,7 @@ without an Arduino dependency, which the host tests compile as it is:
 | `Target.h`, `TargetMemory.h`, `RevisionHints.h` | What is on the cable, from what is heard and read - and, where that is nothing, from where memory answers; what the bus check leaves out for it; which board revisions fit what was seen | Target, Bus Check, HW Detection |
 | `EiChecks.h` | The Expansion Interface's clock, its interrupt line and its RAM: what a bus with nothing on it cannot pass | EI Check, EI RAM |
 | `EiWrites.h`, `EiWriteList.h` | EI Writes: the sequence, as a template over the bus, and the one list of what it may write | EI Writes; the bench's rule `latch-write` |
+| `WriteGuard.h` | Which memory writes may be made at all: none in the keyboard's window, in the interface's block only what `EiWriteList.h` lists | `Model1Io::write()`, so every check's writes but the RAM suites' |
 | `Rs232Check.h`, `EiAliases.h` | What the RS-232 card's ports read, and whether that is no card, a card, or a card that answers oddly; whether `37E1-37E3` answer as `37E0` | EI Check |
 | `KeyboardEvidence.h` | The keyboard's rows and columns from the keys seen, the Done page's lines and ticks, and what that gives the ledger | Keyboard test |
 | `Soak.h` | A soak's laps, failing laps, and the minutes of the first and last failing one | The RAM suites |
@@ -191,8 +192,9 @@ alone, the Expansion Interface alone, and the two together. They are not combine
 time. A fault on an address or select line of one board makes it answer where the other
 board's memory is, so a table computed for one board judges findings from two wrongly.
 
-Shared code that does depend on the Arduino core: `BusScope.h`, `BusIo.h` (the Model I as the
-host-tested checks see it: `Model1Io` with the bus held, `BusListener` without), `ControlLines.{h,cpp}`,
+Shared code that does depend on the Arduino core: `BusScope.h`, `BusIo.{h,cpp}` (the Model I as the
+host-tested checks see it: `Model1Io` with the bus held, whose writes `WriteGuard.h` holds to
+the blocks they may reach, `BusListener` without), `ControlLines.{h,cpp}`,
 `StatusLed.h`, `ConsoleStyle.h`, `ConsoleAccess.h` (what several consoles do alike, as free
 functions), `Texts.{h,cpp}`, `Buttons.h`, `ScreenFactory.h`,
 `MemoryDump.{h,cpp}`, `AutoForward.h`, `Ledger.{h,cpp}` (the ledger read from `Globals` for

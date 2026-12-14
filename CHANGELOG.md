@@ -100,6 +100,13 @@ new, which makes it a minor version.
   the sketch's own now comes first: interrupts off, every bus pin an input as at a reset,
   `TEST*` last, and a loop. No such call is known. `scripts/size_check.sh` fails an image
   whose `_exit` does not run into it, on every display CI builds.
+- One place refuses a write to the interface's latches or to the keyboard. Each test kept
+  to the rules on its own - the RAM suites check their range, EI Writes writes only what
+  its list has - and nothing broke one; now every write a check makes through the bus's own
+  path is held to them again (`WriteGuard.h`): a write to `3800-3BFF`, or one to
+  `37E0-37FF` that EI Writes' list does not have, is not made, and the log says `Bus: write
+  to 37EC refused`. EI Writes, whose own refusals were set aside unread, now ends
+  INCONCLUSIVE when one happened and records nothing. Nothing changes in a run today.
 
 ### Verdicts
 

@@ -7,7 +7,8 @@
 // host tests hand it a model of the machine. On the machine these two are
 // that Io: a screen uses one as it is, or derives from it and adds what is
 // its own (RAMTestSuiteConsole). Inline and without virtual functions: the
-// calls are the library's calls, and cost nothing more.
+// calls are the library's calls, and cost nothing more - but for write(),
+// which goes through guardedWrite() below.
 //
 // Model1Io is the bus through the library, with the bus held: memory and
 // ports, the time, and two things the library has no call for. BusListener
@@ -21,12 +22,20 @@
 
 #include "./ControlLines.h"
 
+// A memory write through the library, unless WriteGuard.h refuses it: then
+// nothing is written, and the log says "Bus: write to 37EC refused". The
+// one place every write of a check passes (BusIo.cpp).
+void guardedWrite(uint16_t address, uint8_t value);
+
 struct Model1Io {
   uint8_t read(uint16_t address) {
     return Model1.readMemory(address);
   }
+  // Nothing in the keyboard's window, in the Expansion Interface's block
+  // only what EI Writes may write (WriteGuard.h). The RAM suites, whose
+  // range is checked before they start, write past it (RAMTestSuiteConsole).
   void write(uint16_t address, uint8_t value) {
-    Model1.writeMemory(address, value);
+    guardedWrite(address, value);
   }
   void out(uint8_t port, uint8_t value) {
     Model1.writeIO(port, value);

@@ -199,12 +199,21 @@ void EiCheckConsole::_runWrites() {
   bus.release();
   setPagingMode(PAGING_WAIT_BUTTON);
 
-  if (!ran) {
+  // A write EiWrites.h asked for that its own list does not have was not
+  // made (EiWrites::put(), docs/constraints.md section 14): what the run
+  // read after it would blame parts for a register nobody wrote. Nothing is
+  // judged, and nothing goes to the ledger. No run asks for one today.
+  const bool unlisted = ran && result.unlisted;
+  if (!ran || unlisted) {
     Globals.setLastOutcome(TestArea::EI_WRITES, TestOutcome::INCONCLUSIVE);
     StatusLed::show(TestOutcome::INCONCLUSIVE);
     printVerdict(*this, TestOutcome::INCONCLUSIVE);
     setTextInk(*this);
-    if (!trusted) {
+    if (unlisted) {
+      printWrapped(*this, TX("A write that is not on the list was asked for, and not made: "
+                             "nothing is judged."));
+      logErr(TX("EI Writes: RESULT INCONCLUSIVE, a write not on the list was not made"));
+    } else if (!trusted) {
       printWrapped(*this, busUnreliableText());
       logWarn(TX("EI Writes: RESULT INCONCLUSIVE, ROM canary: nothing written"));
     } else {
