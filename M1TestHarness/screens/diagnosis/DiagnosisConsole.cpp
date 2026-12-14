@@ -761,8 +761,12 @@ Screen* DiagnosisConsole::_openNext() {
       return makeScreen<RAMTestSuiteConsole>(TestArea::DRAM);
     case TestArea::VRAM:
       return makeScreen<RAMTestSuiteConsole>(TestArea::VRAM);
-    default:
+    case TestArea::EI_RAM:
       return makeScreen<RAMTestSuiteConsole>(TestArea::EI_RAM);
+    default:
+      // An area the ledger does not ask about - the cassette suite - opens
+      // nothing: RIGHT runs no test it does not name.
+      return nullptr;
   }
 }
 
