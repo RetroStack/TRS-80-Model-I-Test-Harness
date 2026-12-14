@@ -1,0 +1,46 @@
+name    Rev G, WAIT* shorted to ground: every screen takes the bus all the same, and says so
+
+# WAIT* held LOW keeps the Z80 in a wait state, which never grants the bus.
+# On a stock board that does no harm: TEST* switches the buffers off by
+# itself, and nothing fights. Before every takeover the harness reads WAIT*
+# for up to 50 us, while the Z80 still has its bus, and takes the bus anyway
+# with a warning - once a caller while the line stays LOW, and as a
+# notification where the panel has a footer. The bus check names the line;
+# HW Detection, ROM Detection and Screen Mirror run as on a healthy board.
+
+target  model-i revg
+fault   net ~{WAIT} low
+
+expect  "[WARN] Bus: WAIT* is LOW (target): taken anyway, harmless on a stock board" 60000
+expect  "ContentScreen[Target]: notify(): 'Caution: WAIT* LOW'" 1000
+expect  "Target: RESULT proposed=Model I" 10000
+expect  "Diag: control stuck LOW: WAIT*" 60000
+expect  "[ERR ] Diag: RESULT FAIL" 20000
+press   SELECT
+wait    "opening screen 'HW Detection'" 10000
+expect  "[WARN] Bus: WAIT* is LOW (hardware detection)" 10000
+expect  "Detect: DRAM 16 KB" 30000
+wait    "opening screen 'Main Menu'" 60000
+
+select  "ROM"
+wait    "opening screen 'ROM'" 5000
+select  "ROM Detection"
+expect  "[WARN] Bus: WAIT* is LOW (ROM detection)" 10000
+expect  "[WARN] ROM: RESULT INCONCLUSIVE type=- A=E076 B=F152 C=F88B" 60000
+press   MENU
+wait    "opening screen 'ROM'" 5000
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+
+select  "Video"
+wait    "opening screen 'Video'" 5000
+select  "Screen Mirror"
+expect  "[WARN] Bus: WAIT* is LOW (screen mirror)" 10000
+run     3000
+press   MENU
+wait    "opening screen 'Video'" 5000
+
+refuse  "Bus: not taken"
+rules   clean
+fights  none
+refresh below 1750

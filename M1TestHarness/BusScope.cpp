@@ -1,6 +1,7 @@
 #include "./BusScope.h"
 
 #include <ConsoleScreen.h>
+#include <M1Shield.h>
 
 #include "./BusCanary.h"
 #include "./BusIo.h"
@@ -14,6 +15,55 @@ void reportBusRefused(const __FlashStringHelper* who) {
 }
 void reportTestStaysHigh(const __FlashStringHelper* who) {
   logErr(TX("Bus: not taken (%S), TEST* does not go LOW when driven"), who);
+}
+
+namespace {
+
+// How long WAIT* is read before a takeover, at most: a line that reads HIGH
+// once is not held.
+const unsigned long WAIT_SAMPLE_US = 50;
+
+// The caller WAIT* was last found LOW for, nullptr once it has read HIGH:
+// the warning is given once a caller while the line stays LOW - Screen
+// Mirror takes the bus twice a second.
+const __FlashStringHelper* waitLowSaidFor = nullptr;
+
+// WAIT* with the Mega's pull-up on, so that a line nothing drives reads
+// HIGH (an Expansion Interface alone has no pull-up on it), and let go
+// again as the harness keeps it (docs/constraints.md, section 22). True
+// when it read LOW throughout.
+bool waitReadsLow() {
+  ControlLines::pullUp(ControlLine::WAIT);
+  bool low = true;
+  const unsigned long start = micros();
+  do {
+    if (ControlLines::read(ControlLine::WAIT) != LOW) {
+      low = false;
+      break;
+    }
+  } while (micros() - start < WAIT_SAMPLE_US);
+  ControlLines::release(ControlLine::WAIT);
+  return low;
+}
+
+}  // namespace
+
+void checkWaitBeforeTakeover(const __FlashStringHelper* who) {
+  if (!waitReadsLow()) {
+    waitLowSaidFor = nullptr;
+    return;
+  }
+  if (who == waitLowSaidFor) {
+    return;
+  }
+  waitLowSaidFor = who;
+  logWarn(TX("Bus: WAIT* is LOW (%S): taken anyway, harmless on a stock board"), who);
+  // Every screen of the harness is a ContentScreen. Before the bus is taken,
+  // as the line above: neither adds to a hold.
+  Screen* screen = M1Shield.getScreen();
+  if (screen != nullptr) {
+    notifyIfShown(*static_cast<ContentScreen*>(screen), F("Caution: WAIT* LOW"));
+  }
 }
 
 bool busMustNotBeTaken(const __FlashStringHelper* who, bool quiet) {

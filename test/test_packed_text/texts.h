@@ -459,6 +459,8 @@ const PlainText PLAIN_TEXTS[] = {
     {0xACA69360u, PackedTexts::T_ACA69360,
      "TEST* reads LOW after the harness let go of it: the Z80 is still held off its bus. Check "
      "TEST* for a short to GND and for an expansion device that holds it."},
+    {0xAD2A8AC4u, PackedTexts::T_AD2A8AC4,
+     "Bus: WAIT* is LOW (%S): taken anyway, harmless on a stock board"},
     {0xAD548FBCu, PackedTexts::T_AD548FBC, "RS-232 E8-EB: "},
     {0xAD6AD4A1u, PackedTexts::T_AD6AD4A1,
      "2. Swap the two chips, if both sit in sockets. Mind the notch."},

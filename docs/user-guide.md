@@ -280,6 +280,13 @@ does not count. The next Bus Check that finds the lines free ends it.
 bus check. The harness then leaves the pin as an input instead of driving it HIGH against
 whatever holds it, and no screen takes the bus until a Bus Check finds the line free.
 
+**`WAIT*` held LOW** stops the Z80 where it is, and the bus check names the line stuck LOW.
+The screens take the bus all the same: on a Model I as it left the factory that does no
+harm, since `TEST*` switches the Z80's buffers off by itself. Each says so at its first
+takeover, `Bus: WAIT* is LOW (...)` in the log and "Caution: WAIT* LOW" on a panel with a
+footer. On a Model I with the TESTMod modification, whose buffers wait for the Z80 to let go,
+fix `WAIT*` first: the harness cannot tell that the modification is there.
+
 **A `TEST*` that does not go LOW when driven** stops the bus check too. Every later attempt to
 take the bus is refused with "TEST* does not go LOW when driven" in the log, and nothing is
 driven: the harness drives `TEST*` LOW, reads it back 5 microseconds later, and lets it go

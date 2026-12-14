@@ -325,6 +325,15 @@ new, which makes it a minor version.
   Its 44 characters were cut at 40, on the screen and in the log, to "... CR1 at 5, 10, 2",
   a wrong last rate without its unit. Each step's longest line is now held to the 40 when
   the firmware is built.
+- A takeover says when `WAIT*` is held LOW. A Z80 in a wait state never lets go of its bus:
+  on a stock board that does no harm, since `TEST*` switches the buffers off by itself, but
+  on one with the TESTMod fix the buffers wait for that grant, and the harness would drive
+  against them. Every takeover now reads `WAIT*` first, for up to 50 us while the Z80 still
+  has its bus, and where it is LOW throughout takes the bus all the same and says so:
+  `Bus: WAIT* is LOW (ROM detection): taken anyway, harmless on a stock board` in the log,
+  once a screen while the line stays LOW, and "Caution: WAIT* LOW" on a panel with a
+  footer. The user guide says to fix `WAIT*` first on a modified machine. A new scenario,
+  `wait-held-low`.
 
 ### Report and log format
 

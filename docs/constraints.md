@@ -78,6 +78,18 @@ test after it.
   costs at most one result, and must be **resumable**.
 - Treat interruption as the expected case, not an error path.
 
+**`WAIT*` held LOW.** A Z80 in a wait state does not end its machine cycle, and so never
+grants the bus. On a stock board that does no harm: `WAIT*` reaches only the Z80's pin and
+its pull-up (`R51` on Rev G), and `TEST*` switches the buffers off by itself, whatever cycle
+the Z80 waits in. With the `TESTMod.md` fix the buffers wait for `BUSAK*`, which then never
+comes, and the harness would drive against them. Before every takeover through `BusScope`,
+while the Z80 still has its bus, the harness reads `WAIT*` with the Mega's pull-up on for up
+to 50 us. LOW throughout, it takes the bus anyway and says so: `Bus: WAIT* is LOW (<who>):
+taken anyway, harmless on a stock board` in the log, once a caller while the line stays
+LOW, and "Caution: WAIT* LOW" on the panels that show notifications (1.8.0). Refusing on a
+board with the fix needs a setting that says the fix is there, which the harness does not
+have yet (TODO.md, "Harness roles"). The library refuses only while it holds `WAIT*` itself.
+
 ## 2. DRAM refresh margin is about 20 percent
 
 While the harness holds the bus through `Model1.activateTestSignal()`, the CPU is not
