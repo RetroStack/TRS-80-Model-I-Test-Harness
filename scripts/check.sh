@@ -339,6 +339,15 @@ else
   fail "scripts/test_check_log.py:"
   echo "$check_log_tests" | tail -n 20 | sed 's/^/        /'
 fi
+#     And check_texts.py, rule 26, reads the words of conventions 2.1 and fails
+#     a planted text with each of them, but not one that holds it in another
+#     word (scripts/test_check_texts.py).
+if check_texts_tests="$(python3 -B scripts/test_check_texts.py 2>&1)"; then
+  pass "rule 26 reads the table of words and fails each planted text"
+else
+  fail "scripts/test_check_texts.py:"
+  echo "$check_texts_tests" | tail -n 20 | sed 's/^/        /'
+fi
 
 # 14. What changes the DRAM refresh, holds the bus without it, or shorts the
 #     cassette relay's contacts appears only where docs/constraints.md allows
@@ -643,6 +652,22 @@ else
   if [ -z "$ram_steps" ] && [ -z "$no_refresh" ]; then
     pass "every 'ram used below' is HEAP_STACK_MOST ($heap_stack_most) or the colour panels' $colour_most, and for an OLED $oled_most; every scenario says what it expects of the refresh"
   fi
+fi
+
+# 26. The firmware's texts against conventions 2.1 and 2.5, as rule 20 holds
+#     its log lines to section 3: no string of M1TestHarness/ uses a word of
+#     the table's "Not" column - "Model 1", "M1", "motherboard", "Hi-Z",
+#     "Enabled", TEST without its "*" - matched whole and case-sensitively, so
+#     that Model1 and M1Shield, the library's names, pass; and no sentence
+#     ends in "!". "EI", key and button, and the three dots are left to the
+#     reader, as are the generated files and #include paths; a text the rule
+#     cannot tell from a wrong one is named with why (scripts/check_texts.py).
+rule=26
+if texts="$(python3 -B scripts/check_texts.py 2>&1)"; then
+  pass "the firmware's texts use the words of conventions 2.1 and end no sentence in '!'"
+else
+  fail "texts against the words of conventions 2.1 or the ending of 2.5:"
+  echo "$texts" | sed 's/^/        /'
 fi
 
 summary="$passes ok, $skips skipped${skipped:+ ($skipped)}, $failures failed${failed:+ ($failed)}"

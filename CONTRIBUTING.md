@@ -54,7 +54,7 @@ cannot run here says `skip:` with the reason: it did not run, and says nothing e
 (6), `format` (7, 23), `boards` (10), `versions` (15) and `boardmap` (22). CI requires the
 formatting rule (`CHECK_REQUIRE=format`), so there a skip of it fails. The last line counts
 the rules that passed, were skipped and failed, and names the last two:
-`26 ok, 2 skipped (10, 22), 1 failed (17).`
+`28 ok, 2 skipped (10, 22), 1 failed (17).`
 
 | Check | Here | Needs | Variable |
 | --- | --- | --- | --- |
@@ -98,7 +98,10 @@ and every step after it.
   packed, at about six tenths of its length and once however often it is written
   (`M1TestHarness/PackedText.h`). Run `scripts/texts/gen_texts.py` after adding or
   rewording one: until then it does not compile. An argument for `%S`, and a text the
-  library reads itself - a title, a menu row, a footer - stay `F()`.
+  library reads itself - a title, a menu row, a footer - stay `F()`. Every text uses the
+  words of `docs/conventions.md` section 2.1, and no sentence ends in "!":
+  `scripts/check.sh` rule 26 (`scripts/check_texts.py`) names a text that does not, as
+  rule 20 (`scripts/check_log.py`) names a log line against section 3.
 - The 8 KB of SRAM are shared by static data, heap and stack. A commit that adds static
   RAM says how much in its message. `scripts/size_report.sh <avr-size> <new.elf> <old.elf>`
   says which symbols grew; a new polymorphic class costs its table of virtual functions,

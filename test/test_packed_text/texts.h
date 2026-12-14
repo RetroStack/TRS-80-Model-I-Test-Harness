@@ -36,11 +36,6 @@ const PlainText PLAIN_TEXTS[] = {
     {0x09398EEAu, PackedTexts::T_09398EEA, "Down: "},
     {0x098D483Au, PackedTexts::T_098D483A, "Not yet: "},
     {0x09FDCDABu, PackedTexts::T_09FDCDAB, "Asks "},
-    {0x0B368CB9u, PackedTexts::T_0B368CB9,
-     "RD* moves and RAS* never does: the outward connector of an Expansion Interface, whose "
-     "buffers drive these lines and the harness must not; or a Model I whose RAS* does not reach "
-     "the cable (pin 1 of its edge connector). Move the cable to the Model I or to the interface's "
-     "own bus connector, or clean the edge connector."},
     {0x0BFD984Cu, PackedTexts::T_0BFD984C, "not set"},
     {0x0C50D4E3u, PackedTexts::T_0C50D4E3,
      "See the INCONCLUSIVE entries above. To re-run: Bus Check in the main menu."},
@@ -287,6 +282,11 @@ const PlainText PLAIN_TEXTS[] = {
     {0x68742AC5u, PackedTexts::T_68742AC5, "Report: rom=%S eiCheck=%S eiRam=%S"},
     {0x6912B234u, PackedTexts::T_6912B234, "none"},
     {0x6AD0ED99u, PackedTexts::T_6AD0ED99, "%S: RESULT SKIPPED bus not available"},
+    {0x6B0C400Bu, PackedTexts::T_6B0C400B,
+     "RD* moves and RAS* never does: the outward connector of an Expansion Interface, whose "
+     "buffers drive these lines and the harness must not; or a Model I whose RAS* does not reach "
+     "the cable (pin 1 of its edge connector). Move the cable to the Model I or to the interface's "
+     "bus connector, or clean the edge connector."},
     {0x6B7D0956u, PackedTexts::T_6B7D0956, "EI: RESULT FAIL clock=%S ram=%S%S"},
     {0x6BAEB291u, PackedTexts::T_6BAEB291,
      "Bus: not taken (%S), TEST* does not go LOW when driven"},

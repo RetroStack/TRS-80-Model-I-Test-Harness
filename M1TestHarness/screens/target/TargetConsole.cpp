@@ -205,8 +205,8 @@ void TargetConsole::_ask() {
                      TX("RD* moves and RAS* never does: the outward connector of an Expansion "
                         "Interface, whose buffers drive these lines and the harness must not; "
                         "or a Model I whose RAS* does not reach the cable (pin 1 of its edge "
-                        "connector). Move the cable to the Model I or to the interface's own "
-                        "bus connector, or clean the edge connector."));
+                        "connector). Move the cable to the Model I or to the interface's bus "
+                        "connector, or clean the edge connector."));
     } else if (stopped == Stopped::OUTWARD_KEPT) {
       printWrappedIn(*this, Ink::WARN,
                      TX("Not asked: Target is EI outward and RAS* is still. If the cable has "

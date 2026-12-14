@@ -384,6 +384,9 @@ new, which makes it a minor version.
   seconds", where it said about five: the bench measures 5.5 s without a cable and 8 s with
   one. The texts of EI Check, EI Writes and Shield Test that name a duration - 30 ms, 1.5 s,
   5 s, 40 times a second, a second each - are held to the constants they quote.
+- Target, finding an interface's outward connector, says to move the cable "to the
+  interface's bus connector", the conventions' name for `J2`, where it said "own bus
+  connector"; the troubleshooting table with it.
 
 ### Report and log format
 
@@ -621,6 +624,14 @@ new, which makes it a minor version.
   it cannot read or no longer finds its markers in, where it stopped with a traceback.
   `scripts/trace/compare.py` says what it found nothing to compare in: no kind of cycle
   often enough with pulses the capture resolves, and no figure but `TEST*`'s.
+- `scripts/check.sh` rule 26 holds the firmware's texts to the conventions' words, as rule
+  20 holds its log lines to theirs: no string of `M1TestHarness/` may use a word the table
+  of section 2.1 rules out - "Model 1", "M1", "motherboard", "Hi-Z", "Enabled", `TEST`
+  without its `*`, and the others - matched whole and case-sensitively, so that the
+  library's `Model1` and `M1Shield` pass; and no sentence ends in "!" (section 2.5). The
+  words are read from the table, so a row added there is checked at once. It found Target's
+  "own bus connector"; the song "Oh! Susanna" keeps its title, named in the script with
+  why. `scripts/test_check_texts.py`, which rule 13 runs, plants a text for each word.
 
 ### Simulated bench
 

@@ -162,7 +162,10 @@ firmware's conventions, with these differences:
 ## 2. Text on the display
 
 Everything the operator reads follows one vocabulary, so that the same thing has the same
-name on every screen, in the log and in the documentation.
+name on every screen, in the log and in the documentation. `scripts/check_texts.py`
+(check.sh, rule 26) holds every string of the firmware to the words of section 2.1 - none
+of its "Not" column, matched whole and case-sensitively - and to 2.5's ending; "EI", key
+and button, and the three dots are the writer's to get right.
 
 ### 2.1 Words
 

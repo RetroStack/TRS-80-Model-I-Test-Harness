@@ -180,8 +180,14 @@ def literals(text):
     """The string literals of a C++ source, as the compiler sees them: comments and
     character literals skipped, adjacent literals joined, and the ledger's LEDGER_FS
     between two of them (a text in flash) written as the conversion it is."""
+    return [literal for _, literal in literal_spans(text)]
+
+
+def literal_spans(text):
+    """literals(), each with the place in `text` of the quote that opens it."""
     found = []
     current = None  # the literal being joined, or None
+    start = 0  # where it opens
     i = 0
     n = len(text)
     while i < n:
@@ -201,6 +207,8 @@ def literals(text):
             end = i + 1
             while end < n and text[end] != '"':
                 end += 2 if text[end] == "\\" else 1
+            if current is None:
+                start = i
             current = (current or "") + text[i + 1:end]
             i = end + 1
         elif c.isspace():
@@ -210,11 +218,11 @@ def literals(text):
             i += len("LEDGER_FS")
         else:
             if current is not None:
-                found.append(current)
+                found.append((start, current))
                 current = None
             i += 1
     if current is not None:
-        found.append(current)
+        found.append((start, current))
     return found
 
 
