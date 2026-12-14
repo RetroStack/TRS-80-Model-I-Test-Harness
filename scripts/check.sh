@@ -7,21 +7,29 @@
 # Each line says which rule it is about: "ok:   [3] ...", "skip: [7] ...",
 # "FAIL: [4] ...". A rule that cannot run here - no clang-format of the
 # reference version, no local library, no hardware reference - is skipped and
-# counted, and the last line says how many were. CHECK_REQUIRE names rules
-# that must not be skipped in this run, by these words: "library" (6),
-# "format" (7, 23), "boards" (10), "versions" (15). CI sets CHECK_REQUIRE=format.
+# counted, and the last line says how many were and which, as it says which
+# failed. CHECK_REQUIRE names rules that must not be skipped in this run, by
+# these words: "library" (6), "format" (7, 23), "boards" (10), "versions"
+# (15), "boardmap" (22). CI sets CHECK_REQUIRE=format.
 set -u
 
 cd "$(dirname "$0")/.." || exit 2
 
 rule=0
 failures=0
+failed=""
 passes=0
 skips=0
 skipped=""
-fail() {
+fail() { # a rule that fails twice is counted and named once
   echo "FAIL: [$rule] $1"
-  failures=$((failures + 1))
+  case ", $failed, " in
+    *", $rule, "*) ;;
+    *)
+      failures=$((failures + 1))
+      failed="${failed:+$failed, }$rule"
+      ;;
+  esac
 }
 pass() {
   echo "ok:   [$rule] $1"
@@ -68,7 +76,7 @@ non_ascii="$(tracked $(in_trees '*') '*.md' |
   done' sh)"
 set +f
 if [ -n "$non_ascii" ]; then
-  fail "non-ASCII characters in source files:"
+  fail "non-ASCII characters in tracked sources and documents:"
   echo "$non_ascii" | sed 's/^/        /'
 else
   pass "sources and documents are ASCII only"
@@ -117,6 +125,10 @@ home_paths="$(git grep -n -I -i -E '/Users/[^/ ]+/|/home/[^/ ]+/|/root/|[a-z]:[\
 if [ -n "$home_paths" ]; then
   fail "machine-specific home paths in tracked files:"
   echo "$home_paths" | head -n 10 | sed 's/^/        /'
+  more=$(($(printf '%s\n' "$home_paths" | wc -l) - 10))
+  if [ "$more" -gt 0 ]; then
+    echo "        ... and $more more"
+  fi
 else
   pass "no machine-specific home paths in tracked files"
 fi
@@ -237,10 +249,27 @@ rule=11
 #     carry a hash of their sources: the probes, the board models, the tool
 #     that runs them. Computing them again is `gen_dictionary.py --full-check`,
 #     about an hour on all cores (test/README.md); this only compares hashes.
+#     The hash is of their bytes, so a comment changed in one of them fails
+#     here as well: the failure names the sources changed since the commit
+#     that last wrote the tables, where the history has it (a clone of depth
+#     1, as CI's, has none), and says what writing them again costs.
 if stale="$(python3 scripts/diagnosis/gen_dictionary.py --check 2>&1)"; then
   pass "the fault dictionary is as new as its sources"
 else
   fail "$stale"
+  written="$(git log -1 --format=%h -- M1TestHarness/dictionaries/DictionaryValues.h 2>/dev/null)"
+  sources="$(sed -n '/^SOURCES = \[/,/^\]/s/^ *"\([^"]*\)",\{0,1\}$/\1/p' \
+    scripts/diagnosis/gen_dictionary.py)"
+  changed=""
+  if [ -n "$written" ] && [ -n "$sources" ]; then
+    # shellcheck disable=SC2086 # one path a word, none with a blank
+    changed="$(git diff --name-only "$written" -- $sources 2>/dev/null | tr '\n' ' ')"
+  fi
+  if [ -n "$changed" ]; then
+    echo "        changed since $written, which wrote the tables last: ${changed% }"
+  fi
+  echo "        writing them again is python3 -B scripts/diagnosis/gen_dictionary.py, about an hour on all cores;"
+  echo "        a change that is not meant to change the tables - a comment, a blank - can be undone instead"
 fi
 
 # 12. Edge connector pin 39 is only read.
@@ -442,7 +471,7 @@ rule=17
 if menus="$(python3 -B scripts/check_menus.py 2>&1)"; then
   pass "the bench's menu table has the firmware's rows, and they fit"
 else
-  fail "the bench's menu table and the firmware's menus differ:"
+  fail "the bench's menu table, the table of conventions 2.3 or the main menu's row widths:"
   echo "$menus" | sed 's/^/        /'
 fi
 
@@ -497,12 +526,14 @@ fi
 # 21. The versions of the core and the libraries are written once for CI, in
 #     .github/actions/arduino-setup/action.yml; platformio.ini, config.h and
 #     README.md state them as well, for the other build path and for whoever
-#     builds by hand, and have to agree (scripts/check_pins.py).
+#     builds by hand, and have to agree. The Python packages are written once,
+#     in .github/requirements-ci.txt, and no workflow installs a library or a
+#     package any other way (scripts/check_pins.py).
 rule=21
 if pins="$(python3 -B scripts/check_pins.py 2>&1)"; then
   pass "platformio.ini, config.h and README.md state the versions CI installs"
 else
-  fail "a version stated otherwise than CI installs it:"
+  fail "versions or installs that differ from .github/actions/arduino-setup and requirements-ci.txt:"
   echo "$pins" | sed 's/^/        /'
 fi
 
@@ -614,7 +645,7 @@ else
   fi
 fi
 
-summary="$passes ok, $skips skipped${skipped:+ ($skipped)}, $failures failed"
+summary="$passes ok, $skips skipped${skipped:+ ($skipped)}, $failures failed${failed:+ ($failed)}"
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
   echo "scripts/check.sh: $summary" >>"$GITHUB_STEP_SUMMARY"
 fi

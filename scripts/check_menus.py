@@ -19,7 +19,9 @@ hand - to menus.txt: each menu the conventions list has the rows menus.txt has, 
 order, with "(setting)" and "(settings)" left out.
 
 Run: python3 scripts/check_menus.py   (scripts/check.sh does)
-Exit status 0 when every menu agrees and every row fits, 1 with the differences.
+Exit status 0 when every menu agrees and every row fits, 1 with the differences: for two
+lists of a menu that differ, the first row in which they do; for a file that cannot be read
+or no longer has what is read from it, which one and why.
 """
 
 import os
@@ -40,6 +42,7 @@ CUT = {"Exp Interface", "HW Detection"}
 
 def read_table(path):
     """[(title, source, name, [rows])] from menus.txt."""
+    where = shown(path)
     menus = []
     current = None
     with open(path, encoding="ascii") as table:
@@ -53,11 +56,11 @@ def read_table(path):
                 current = {"title": rest, "from": None, "rows": [], "line": number}
                 menus.append(current)
             elif current is None:
-                raise ValueError("%s:%d: a row before the first menu" % (path, number))
+                raise ValueError("%s:%d: a row before the first menu" % (where, number))
             elif word == "from":
                 parts = rest.split()
                 if len(parts) != 2:
-                    raise ValueError("%s:%d: from <file> <array>" % (path, number))
+                    raise ValueError("%s:%d: from <file> <array>" % (where, number))
                 current["from"] = parts
             elif word == "opens":
                 pass
@@ -96,9 +99,24 @@ def conventions_problems(menus):
         if title not in rows_of:
             problems.append("conventions 2.3: menu %s is not in sim/scenarios/menus.txt" % title)
         elif rows != rows_of[title]:
-            problems.append("conventions 2.3: menu %s has %s, sim/scenarios/menus.txt has %s"
-                            % (title, rows, rows_of[title]))
+            problems.append(first_difference(title, "conventions 2.3", rows,
+                                             "sim/scenarios/menus.txt", rows_of[title]))
     return problems
+
+
+def first_difference(title, first, first_rows, second, second_rows):
+    """The first row in which two lists of a menu's rows differ, in words."""
+    for number in range(max(len(first_rows), len(second_rows))):
+        a = first_rows[number] if number < len(first_rows) else None
+        b = second_rows[number] if number < len(second_rows) else None
+        if a != b:
+            return "menu %s, row %d: %s has %s, %s has %s" % (
+                title, number + 1, first, quoted(a), second, quoted(b))
+    return None
+
+
+def quoted(row):
+    return "no row" if row is None else '"%s"' % row
 
 
 def source(path):
@@ -130,12 +148,22 @@ def texts_of(body):
 def screen_names():
     """{function: text} for ScreenName in Texts.cpp."""
     texts = source("M1TestHarness/Texts.cpp")
-    block = texts[texts.index("namespace ScreenName {"):texts.index("}  // namespace ScreenName")]
+    begin, end = "namespace ScreenName {", "}  // namespace ScreenName"
+    if begin not in texts or end not in texts:
+        raise ValueError("M1TestHarness/Texts.cpp: no '%s' ... '%s' to read the names from"
+                         % (begin, end))
+    block = texts[texts.index(begin):texts.index(end)]
     areas_enum = re.search(r"enum class TestArea : uint8_t \{([^}]*)\}",
-                           source("M1TestHarness/test_types.h")).group(1)
-    areas = [area.strip() for area in areas_enum.split(",") if area.strip()]
+                           source("M1TestHarness/test_types.h"))
+    if not areas_enum:
+        raise ValueError("M1TestHarness/test_types.h: no enum class TestArea : uint8_t")
+    areas = [area.strip() for area in areas_enum.group(1).split(",") if area.strip()]
     log = source("M1TestHarness/LedgerLog.h")
-    ledger = texts_of(initializer(log[log.index("areaNameOf"):], "NAMES"))
+    at = log.find("areaNameOf")
+    names_body = initializer(log[at:], "NAMES") if at >= 0 else None
+    if names_body is None:
+        raise ValueError("M1TestHarness/LedgerLog.h: no NAMES in areaNameOf()")
+    ledger = texts_of(names_body)
     names = {}
     for function, body in re.findall(r"\* (\w+)\(\) \{\s*return ([^;]*);", block):
         literal = re.fullmatch(r'F\("([^"]*)"\)', body)
@@ -143,6 +171,9 @@ def screen_names():
         if literal:
             names[function] = literal.group(1)
         elif area:
+            if area.group(1) not in areas or areas.index(area.group(1)) >= len(ledger):
+                raise ValueError("M1TestHarness/Texts.cpp: ScreenName::%s() names TestArea::%s, "
+                                 "which the ledger's NAMES do not have" % (function, area.group(1)))
             names[function] = ledger[areas.index(area.group(1))]
     return names
 
@@ -197,7 +228,19 @@ def row_widths():
     return problems
 
 
-def main():
+def shown(path):
+    """A path as a problem names it: from the repository's root where it is inside."""
+    relative = os.path.relpath(path, ROOT)
+    return path if relative.startswith("..") else relative
+
+
+def unreadable(error):
+    """An OSError in one line: the file, from the repository's root, and why."""
+    name = shown(error.filename) if error.filename else "a file"
+    return "cannot read %s: %s" % (name, error.strerror or error)
+
+
+def problems_found():
     problems = row_widths()
     menus = read_table(TABLE)
     problems += conventions_problems(menus)
@@ -205,17 +248,29 @@ def main():
         if menu["from"] is None:
             problems.append("menu %s: no from line" % menu["title"])
             continue
-        source, name = menu["from"]
-        with open(os.path.join(ROOT, source), encoding="ascii") as file:
-            text = file.read()
+        source_path, name = menu["from"]
+        try:
+            with open(os.path.join(ROOT, source_path), encoding="ascii") as file:
+                text = file.read()
+        except OSError as error:
+            problems.append("menu %s: %s" % (menu["title"], unreadable(error)))
+            continue
         rows = strings_of_array(text, name)
         if rows is None:
-            problems.append("menu %s: no array %s in %s" % (menu["title"], name, source))
+            problems.append("menu %s: no array %s in %s" % (menu["title"], name, source_path))
         elif rows != menu["rows"]:
-            problems.append(
-                "menu %s: sim/scenarios/menus.txt has %s, %s has %s"
-                % (menu["title"], menu["rows"], source, rows)
-            )
+            problems.append(first_difference(menu["title"], "sim/scenarios/menus.txt",
+                                             menu["rows"], source_path, rows))
+    return problems
+
+
+def main():
+    try:
+        problems = problems_found()
+    except OSError as error:
+        problems = [unreadable(error)]
+    except ValueError as error:
+        problems = [str(error)]
     for problem in problems:
         print(problem)
     return 1 if problems else 0

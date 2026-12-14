@@ -601,6 +601,18 @@ new, which makes it a minor version.
   conventions now list it, the keyboard tester's `Keys: Done` and `Keys: No bus` titles,
   and the nine tests the ledger keeps, which all take their names from its table:
   Keyboard kept a copy of its own.
+- `scripts/check.sh` says what failed. Its last line, which CI's step summary repeats, names
+  the rules that failed as it named those skipped: `28 ok, 0 skipped, 1 failed (6).` Rule
+  11 - fault tables older than their sources, whose hash is of their bytes, a comment
+  included - names the sources changed since the commit that last wrote the tables, where
+  the history has it, and says that writing them again takes about an hour on all cores and
+  that a change not meant for the tables can be undone instead. Rule 4 says how many lines
+  it left out; rules 1, 17 and 21 name all they check; the header names `boardmap`, rule
+  22's word for `CHECK_REQUIRE`, as CONTRIBUTING now does. `scripts/check_menus.py` names
+  the first row in which two lists of a menu differ, where it printed both whole, and a file
+  it cannot read or no longer finds its markers in, where it stopped with a traceback.
+  `scripts/trace/compare.py` says what it found nothing to compare in: no kind of cycle
+  often enough with pulses the capture resolves, and no figure but `TEST*`'s.
 
 ### Simulated bench
 

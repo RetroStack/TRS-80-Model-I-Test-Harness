@@ -50,7 +50,11 @@ PlatformIO's newest, and its first line says which.
 
 Each check, the command that runs it here, and what it needs. A rule of `check.sh` that
 cannot run here says `skip:` with the reason: it did not run, and says nothing either way.
-CI requires the formatting rule (`CHECK_REQUIRE=format`), so there a skip of it fails.
+`CHECK_REQUIRE` names the rules that must not be skipped in a run, by these words: `library`
+(6), `format` (7, 23), `boards` (10), `versions` (15) and `boardmap` (22). CI requires the
+formatting rule (`CHECK_REQUIRE=format`), so there a skip of it fails. The last line counts
+the rules that passed, were skipped and failed, and names the last two:
+`26 ok, 2 skipped (10, 22), 1 failed (17).`
 
 | Check | Here | Needs | Variable |
 | --- | --- | --- | --- |

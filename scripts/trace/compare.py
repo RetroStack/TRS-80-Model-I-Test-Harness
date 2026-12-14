@@ -788,8 +788,10 @@ def main(arguments, out=sys.stdout):
         ours = summary_of(bench.changes, lines)
         theirs = summary_of(capture.changes, lines)
         if judged_by(ours, sample) == 0:
-            raise Unreadable("nothing to compare: no kind of cycle with %d in the bench trace"
-                             % MIN_IN_BENCH)
+            raise Unreadable("nothing to compare: the bench trace has no kind of cycle %d times "
+                             "or more with no pulse under two samples (%.0f ns), and no figure "
+                             "of its cycles but how long TEST* holds the bus"
+                             % (MIN_IN_BENCH, 2 * sample))
     except Unreadable as error:
         sys.stderr.write("compare.py: %s\n" % error)
         return 2

@@ -521,11 +521,17 @@ class CommandLine(unittest.TestCase):
 
     def test_two_recordings_with_nothing_to_compare_end_with_status_two(self):
         # A hold with no cycle in it: no kind of cycle, no figure of them.
-        # Agreeing would say nothing.
+        # Agreeing would say nothing, and the message says what was missing.
         empty = vcd(recording(reads=0))
-        status, text = self.run_main(empty, empty)
+        errors = io.StringIO()
+        with contextlib.redirect_stderr(errors):
+            status, text = self.run_main(empty, empty)
         self.assertEqual(status, 2, text)
         self.assertEqual(text, "")
+        self.assertIn("no kind of cycle %d times or more" % compare.MIN_IN_BENCH,
+                      errors.getvalue())
+        self.assertIn("no figure of its cycles but how long TEST* holds the bus",
+                      errors.getvalue())
 
     def test_what_cannot_be_compared_ends_with_status_two(self):
         events = recording(reads=30)
