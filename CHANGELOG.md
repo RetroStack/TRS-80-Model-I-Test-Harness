@@ -252,6 +252,14 @@ new, which makes it a minor version.
   there to show. It now asks the panel, and shows the four looks by shape as it was meant
   to: empty, filled, filled without its label, struck through. The mirror's gray track was
   lit like its bar, one even line; there it is now two end marks, with the bar between.
+- The keyboard tester's Done page has its own footer, `M:Back SEL:Tick RT:Record`; it kept
+  the keys' `RT:Reset DN:View SEL:Done`, every hint wrong there. RT:Record goes once the
+  result is recorded, SEL:Tick once no line is left. Its heading says what a tick asserts,
+  "Tick: all keys tried", and a ticked line reads "[x] Row 3 (A3) dead" where the panel has
+  the width; its own hints are in footer notation. RIGHT's "RT again: reset" shows on
+  every panel: on those 128 pixels high or less it was not drawn at all, so a second RIGHT
+  wiped the session with nothing said first. `keyboard` asks it and now runs on the OLED
+  images too.
 
 ### Report and log format
 

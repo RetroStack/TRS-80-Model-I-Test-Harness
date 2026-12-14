@@ -8,7 +8,6 @@
 
 #include "../../Buttons.h"
 #include "../../ConsoleStyle.h"
-#include "../../CountOf.h"
 #include "../../KeyGeometry.h"
 #include "../../KeyboardLayout.h"
 #include "../../ScreenFactory.h"
@@ -50,13 +49,45 @@ KeyboardTester::KeyboardTester() : ContentScreen() {
   _shownTested = NOTHING_SHOWN;
   _done = false;
   _recorded = false;
+  _shownFooter = NOTHING_SHOWN;  // set in open(), once the bus is asked for
 
   // The view's name: the log names the screen by it as it opens, before the
   // bus is asked for (open()).
   setTitleF(_viewTitle());
+}
 
-  const __FlashStringHelper* buttons[] = {Hint::back(), F("RT:Reset"), F("DN:View"), F("SEL:Done")};
-  setButtonItemsF(buttons, countOf(buttons));
+// What the footer has to say now: KeyGeometry::footerHints().
+uint8_t KeyboardTester::_footerNow() const {
+  return KeyGeometry::footerHints(_bus.held(), _done, _done ? _page.count() : 0, _recorded);
+}
+
+// The footer of what is shown: the keys', the Done page's, or without the
+// bus the views'. Not drawn: loop() and open() draw it.
+void KeyboardTester::_setFooter() {
+  const uint8_t hints = _footerNow();
+  const __FlashStringHelper* items[4];
+  uint8_t count = 0;
+  items[count++] = Hint::back();
+  if (hints & KeyGeometry::HINT_RESET) {
+    items[count++] = F("RT:Reset");
+  }
+  if (hints & KeyGeometry::HINT_VIEW) {
+    items[count++] = F("DN:View");
+  }
+  if (hints & KeyGeometry::HINT_VIEWS) {
+    items[count++] = F("UP/DN:View");
+  }
+  if (hints & KeyGeometry::HINT_DONE) {
+    items[count++] = F("SEL:Done");
+  }
+  if (hints & KeyGeometry::HINT_TICK) {
+    items[count++] = F("SEL:Tick");
+  }
+  if (hints & KeyGeometry::HINT_RECORD) {
+    items[count++] = F("RT:Record");
+  }
+  setButtonItemsF(items, count);
+  _shownFooter = hints;
 }
 
 // The name of the view that is shown: what the log calls it.
@@ -91,11 +122,10 @@ bool KeyboardTester::open() {
     logInfo(TX("Keyboard: START keys=%u"), KeyTest::State::keyCount());
     _readKeysAtEntry();
   } else {
-    // No key is read: there is no progress to reset.
-    const __FlashStringHelper* buttons[] = {Hint::back(), F("UP/DN:View")};
-    setButtonItemsF(buttons, countOf(buttons));
+    // No key is read: there is no progress to reset (_setFooter()).
     _updateModeTitle();  // "Keys: No bus"
   }
+  _setFooter();
 
   // Draws all of it: the title, the view and the footer.
   const bool result = ContentScreen::open();
@@ -223,6 +253,15 @@ void KeyboardTester::loop() {
   if (_headerStale) {
     _drawHeader();
     _headerStale = false;
+    drawn = true;
+  }
+
+  // The footer follows the page: the keys', the Done page's - where it
+  // changes as lines go and once the result is recorded. A notice showing
+  // in its place ("Recorded") keeps it until it goes.
+  if (isActive() && _footerNow() != _shownFooter) {
+    _setFooter();
+    _refreshFooter();
     drawn = true;
   }
 
@@ -651,7 +690,10 @@ void KeyboardTester::_askOrReset() {
   if (!asked) {
     _resetAsk.arm(now);
     logInfo(TX("Keyboard: reset asked for, press again to reset"));
-    notifyIfShown(*this, (const __FlashStringHelper*)RESET_AGAIN_NOTICE, ConfirmWindow::WINDOW_MS);
+    // On every panel: the first press changes nothing else that shows, and
+    // the second wipes the session. A panel without a footer draws it in a
+    // band over the keys, which are drawn again when it goes.
+    notifyF((const __FlashStringHelper*)RESET_AGAIN_NOTICE, ConfirmWindow::WINDOW_MS);
     return;
   }
 
@@ -758,7 +800,9 @@ bool KeyboardTester::_drawDone() {
   gfx.setTextColor(Ink::device(Ink::STEP));
   gfx.setCursor(left, y);
   const uint8_t count = _page.count();
-  gfx.print(count == 0 ? F("A key seen in every") : F("No key seen in:"));
+  // A tick says that every key of the line was tried and none went down:
+  // the line is recorded dead.
+  gfx.print(count == 0 ? F("A key seen in every") : F("Tick: all keys tried"));
   y = (int16_t)(y + 9);
   const uint16_t listRows = rows > 3 ? (uint16_t)(rows - 3) : 1;
   if (count == 0) {
@@ -769,6 +813,9 @@ bool KeyboardTester::_drawDone() {
   }
   const uint8_t first =
       _page.cursor >= listRows ? (uint8_t)(_page.cursor - listRows + 1) : (uint8_t)0;
+  // "> [x] Row 3 (A3) dead" is 21 characters: not on a 128x64 panel, which
+  // has 20 after the margin.
+  const bool hasRoomForDead = (_getContentWidth() - 2) / KeyGeometry::GLYPH_WIDTH >= 21;
   for (uint8_t i = first; i < count && i < first + listRows; i++) {
     bool isRow = false;
     uint8_t index = 0;
@@ -782,13 +829,17 @@ bool KeyboardTester::_drawDone() {
     gfx.print(isRow ? F(" (A") : F(" (D"));
     gfx.print(index);
     gfx.print(')');
+    if (_page.ticked(i) && hasRoomForDead) {
+      gfx.print(F(" dead"));
+    }
     y = (int16_t)(y + 9);
   }
+  // In footer notation, as the footer says it where there is one.
   y = (int16_t)(_getContentTop() + _getContentHeight() - 18);
   gfx.setTextColor(Ink::device(Ink::PROMPT));
   gfx.setCursor(left, y);
-  gfx.print(count == 0 ? F("") : F("SEL: all pressed"));
+  gfx.print(count == 0 ? F("") : F("SEL:Tick"));
   gfx.setCursor(left, (int16_t)(y + 9));
-  gfx.print(F("RT:record M:keys"));
+  gfx.print(_recorded ? F("Recorded. M:Back") : F("RT:Record M:Back"));
   return true;
 }

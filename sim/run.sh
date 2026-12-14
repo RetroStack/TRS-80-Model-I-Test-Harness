@@ -40,7 +40,7 @@ cd "$(dirname "$0")/.."
 
 # The oled set: the scenarios written for both kinds of panel, whose 128x64
 # steps are marked "oled" and whose "ram used below" gives an oled figure.
-oled_set="sim/scenarios/short/ram-mirror-report.scn sim/scenarios/short/ram-ledger-report.scn sim/scenarios/short/memory-viewers.scn sim/scenarios/short/welcome-menu-small.scn sim/scenarios/short/shield-test-small.scn"
+oled_set="sim/scenarios/short/ram-mirror-report.scn sim/scenarios/short/ram-ledger-report.scn sim/scenarios/short/memory-viewers.scn sim/scenarios/short/welcome-menu-small.scn sim/scenarios/short/shield-test-small.scn sim/scenarios/short/keyboard.scn"
 
 # -v, -l, -L and -T go on to the bench (see sim/bench.cpp); short, long and oled name the sets.
 options=""

@@ -79,7 +79,8 @@ class KeyboardTester : public ContentScreen {
   // The Done page: shown instead of the view while `_done`.
   KeyboardEvidence::DonePage _page;
   bool _done;
-  bool _recorded;  // once a session
+  bool _recorded;        // once a session
+  uint8_t _shownFooter;  // the KeyGeometry::footerHints() the footer was set for
 
   // The keyboard is read through the bus for as long as the screen is open:
   // taken in open(), given back in close(). When the bus could not be taken
@@ -91,6 +92,8 @@ class KeyboardTester : public ContentScreen {
   void _updateModeTitle();
   void _switchMode(uint8_t step);
   void _askOrReset();
+  uint8_t _footerNow() const;
+  void _setFooter();
   void _readKeysAtEntry();
   void _pollKeys();
   void _logRow(const __FlashStringHelper* text, uint8_t row, uint8_t mask);

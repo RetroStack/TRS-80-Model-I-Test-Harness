@@ -2,7 +2,7 @@
 #define KEY_GEOMETRY_H
 
 // How large the keyboard test draws its two views on a display, the lines
-// under them, and how a key looks.
+// under them, how a key looks, and what its footer says.
 //
 // Both are as large as they always were where the content area has room for
 // that - a larger display does not get larger keys - and smaller where it
@@ -245,6 +245,33 @@ inline Face faceOf(KeyTest::Look look, bool monochrome) {
     face.struck = monochrome;
   }
   return face;
+}
+
+// ---------------------------------------------------------------------------
+// The footer
+// ---------------------------------------------------------------------------
+
+// The hints the footer shows after M:Back, as bits, in this order: RT:Reset,
+// DN:View and SEL:Done on the keys; UP/DN:View without the bus; SEL:Tick and
+// RT:Record on the Done page.
+const uint8_t HINT_RESET = 0x01;
+const uint8_t HINT_VIEW = 0x02;
+const uint8_t HINT_DONE = 0x04;
+const uint8_t HINT_VIEWS = 0x08;
+const uint8_t HINT_TICK = 0x10;
+const uint8_t HINT_RECORD = 0x20;
+
+// The footer of what is shown: without the bus the views alone; the keys;
+// or the Done page with `lines` lines, which RIGHT records once a session
+// (`recorded`).
+inline uint8_t footerHints(bool busHeld, bool done, uint8_t lines, bool recorded) {
+  if (!busHeld) {
+    return HINT_VIEWS;
+  }
+  if (!done) {
+    return HINT_RESET | HINT_VIEW | HINT_DONE;
+  }
+  return (uint8_t)((lines != 0 ? HINT_TICK : 0) | (recorded ? 0 : HINT_RECORD));
 }
 
 }  // namespace KeyGeometry

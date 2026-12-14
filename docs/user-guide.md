@@ -661,7 +661,9 @@ while it is open.
 - `UP/DN` switches between the layout of the keyboard and its matrix of rows and columns.
   In the matrix, a whole row or column that does not respond points at its address or data
   line.
-- `RT` clears the progress; it asks you to press it twice.
+- `RT` clears the progress; it asks you to press it twice: the first press shows "RT again:
+  reset" on every panel - on one without a footer over the keys - and the second within
+  three seconds clears it.
 - **`SEL` opens the Done page**: the rows and columns of the matrix none of whose keys went
   down. A row is an address line through a row driver (`kb.Z1`, `kb.Z2`), a column a data
   bit through a column buffer (`kb.Z3`, `kb.Z4`). A line that registered nothing is not a
@@ -672,7 +674,8 @@ while it is open.
   (`Keyboard: RESULT`, and the mark beside the row), and the parts ledger takes it in: a dead
   row or column names its driver or buffer, and the main-board parts on its way. Once a
   session; with no key pressed and nothing ticked nothing is recorded. `M` goes back to the
-  keys.
+  keys. The page's footer says so (`M:Back SEL:Tick RT:Record`), and where the panel is wide
+  enough a ticked line reads `[x] Row 3 (A3) dead`.
 - When you leave, the serial log lists the keys that were not pressed, and the row or
   column they share if they share one.
 - **Without the bus** - Target set to EI outward, `TEST*` held - no key is read. The title

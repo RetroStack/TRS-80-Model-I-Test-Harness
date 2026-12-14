@@ -271,6 +271,24 @@ void test_the_four_looks_of_a_key_differ_on_every_panel() {
   }
 }
 
+// The footer says what the buttons do on the page that is shown. The Done
+// page kept the keys' Reset, View and Done, every one of them wrong there:
+// SEL ticks a line, RT records - once a session - and MENU goes back to the
+// keys. Where no line is left SEL ticks nothing, and once recorded RT
+// records nothing more.
+void test_the_footer_says_what_the_buttons_do_on_the_page_shown() {
+  const uint8_t keys = KeyGeometry::HINT_RESET | KeyGeometry::HINT_VIEW | KeyGeometry::HINT_DONE;
+  TEST_ASSERT_EQUAL_HEX8(keys, KeyGeometry::footerHints(true, false, 0, false));
+  TEST_ASSERT_EQUAL_HEX8(keys, KeyGeometry::footerHints(true, false, 3, true));
+  TEST_ASSERT_EQUAL_HEX8(KeyGeometry::HINT_TICK | KeyGeometry::HINT_RECORD,
+                         KeyGeometry::footerHints(true, true, 3, false));
+  TEST_ASSERT_EQUAL_HEX8(KeyGeometry::HINT_TICK, KeyGeometry::footerHints(true, true, 3, true));
+  TEST_ASSERT_EQUAL_HEX8(KeyGeometry::HINT_RECORD, KeyGeometry::footerHints(true, true, 0, false));
+  TEST_ASSERT_EQUAL_HEX8(0, KeyGeometry::footerHints(true, true, 0, true));
+  // Without the bus no key is read: no reset, no Done page; the views switch.
+  TEST_ASSERT_EQUAL_HEX8(KeyGeometry::HINT_VIEWS, KeyGeometry::footerHints(false, false, 0, false));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_where_there_is_room_the_keyboard_is_the_size_it_always_was);
@@ -284,5 +302,6 @@ int main(int, char**) {
   RUN_TEST(test_the_low_panels_make_room_for_the_status_lines);
   RUN_TEST(test_a_refusal_that_does_not_fit_under_a_view_takes_its_place);
   RUN_TEST(test_the_four_looks_of_a_key_differ_on_every_panel);
+  RUN_TEST(test_the_footer_says_what_the_buttons_do_on_the_page_shown);
   return UNITY_END();
 }

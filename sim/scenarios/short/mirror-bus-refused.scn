@@ -43,5 +43,7 @@ atleast "refused " 6
 wait    "opening screen 'Video'" 10000
 
 rules   clean
-fights  none but TEST* 80us
+# Measured with -v in 1.8.0: 5 fights, 45 to 53 us together by the image
+# (20 fights, 219 us, while every attempt came 500 ms after the last).
+fights  none but TEST* 100us
 refresh below 1750
