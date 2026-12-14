@@ -147,7 +147,9 @@ void CassetteTestSuiteConsole::_showConnectionInstructions() {
 // ---------------------------------------------------------------------------
 
 void CassetteTestSuiteConsole::_runAllTests() {
-  logInfo(TX("Cassette: START steps=%u"), STEP_COUNT);
+  // Experimental, as the result screen says: a captured RESULT is read with
+  // that in mind.
+  logInfo(TX("Cassette: START steps=%u experimental=1"), STEP_COUNT);
   const unsigned long startedAt = millis();
 
   BusScope bus;

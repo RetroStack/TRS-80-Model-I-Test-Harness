@@ -1,0 +1,46 @@
+name    Nothing recorded but a mark: clearing the ledger says that it cleared
+
+# The start skipped, nothing is recorded for the ledger. The cassette tests
+# keep no evidence: they leave only the mark beside their row, which the
+# report shows. LEFT and RIGHT on Diagnosis forget that mark with the rest.
+# Before 1.8.0 the log said "Ledger: clear asked" and "Ledger: empty", and
+# nothing of the mark that went.
+
+target  model-i revg
+wait    "opening screen 'Test Harness'" 10000
+press   MENU
+expect  "Boot: start-up checks skipped by the operator, target not set" 10000
+wait    "opening screen 'Main Menu'" 10000
+select  "Cassette"
+wait    "opening screen 'Cassette'" 5000
+select  "Cass. Tests"
+wait    "opening screen 'Cass. Tests'" 5000
+press   RIGHT
+expect  "Cassette: START steps=11" 5000
+expect  "[WARN] Cassette: Endurance NO ANSWER" 120000
+# The result is read, not watched: a full page of it waits for a button.
+press   RIGHT
+press   RIGHT
+expect  "[WARN] Cassette: RESULT INCONCLUSIVE" 20000
+press   MENU
+wait    "opening screen 'Cassette'" 5000
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+
+select  "Diagnosis"
+expect  "Ledger: empty" 20000
+press   LEFT
+expect  "Ledger: clear asked" 5000
+press   RIGHT
+expect  "Ledger: cleared" 5000
+expect  "Ledger: empty" 5000
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+select  "About"
+wait    "opening screen 'About'" 5000
+press   RIGHT
+expect  "Report: cassette=none" 20000
+
+rules   clean
+fights  none
+refresh below 1750

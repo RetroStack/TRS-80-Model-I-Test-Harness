@@ -1,0 +1,50 @@
+name    Rev G, A12 shorted to ground: a takeover that drives the held line says so, once a Bus Check
+
+# The screens that read a little take the bus without asking first - the
+# video menu, a viewer's page, ROM Detection, EI Check, Target - and drive
+# the address lines, A12 among them, against what holds it. Before 1.8.0
+# nothing in the log said a held line had been driven. The first takeover
+# after a Bus Check now names the line and who drove it, once, until the
+# next Bus Check makes a new record. The video menu and the ROM's first page
+# drive A12 low, as the short holds it: nothing fights.
+
+target  model-i revg
+fault   net A12 low
+
+expect  "Diag: address stuck LOW: A12" 60000
+expect  "[ERR ] Diag: RESULT FAIL" 20000
+press   SELECT
+wait    "opening screen 'Main Menu'" 5000
+
+select  "Video"
+wait    "opening screen 'Video'" 5000
+expect  "[WARN] Bus: A12 found held, driven by video menu" 5000
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+select  "ROM"
+wait    "opening screen 'ROM'" 5000
+select  "ROM Viewer"
+wait    "opening screen 'ROM Viewer'" 5000
+expect  "ROM: viewer page 0000" 10000
+# Said once for this record: not again for the next screen.
+refuse  "Bus: A12 found held, driven by ROM viewer"
+press   MENU
+wait    "opening screen 'ROM'" 5000
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+
+# A Bus Check makes a new record, and the next takeover says it again.
+select  "Bus Check"
+expect  "[ERR ] Diag: RESULT FAIL" 60000
+press   SELECT
+wait    "opening screen 'Main Menu'" 10000
+select  "ROM"
+wait    "opening screen 'ROM'" 5000
+select  "ROM Viewer"
+wait    "opening screen 'ROM Viewer'" 5000
+expect  "[WARN] Bus: A12 found held, driven by ROM viewer" 10000
+expect  "ROM: viewer page 0000" 10000
+
+rules   clean
+fights  none but A12 3ms
+refresh below 1750

@@ -273,8 +273,10 @@ Writes asks for RIGHT twice anyway; its page names the line. The screens that wr
 suites, the cassette tests, the songs, EI Writes - ask about a held data line as well, since
 they drive the data lines at every write. Target, ROM Detection, EI Check, a viewer's page, a
 test screen, Char Mode, Char Gen and the motor relay read or write a little and do not ask;
-nor do Signal Gen and the oscilloscope, which drive what you set. What a Rev A holds (below)
-does not count. The next Bus Check that finds the lines free ends it.
+nor do Signal Gen and the oscilloscope, which drive what you set. The first screen after a
+Bus Check that drives a held line, asked or not, says so in the log, once:
+`Bus: A12 found held, driven by video menu`. What a Rev A holds (below) does not count. The
+next Bus Check that finds the lines free ends it.
 
 **`TEST*` held LOW** - before the harness drove it, or still low after it let go - stops the
 bus check. The harness then leaves the pin as an input instead of driving it HIGH against

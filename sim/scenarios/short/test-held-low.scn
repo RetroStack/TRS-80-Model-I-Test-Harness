@@ -34,12 +34,24 @@ wait    "opening screen 'Advanced'" 5000
 press   MENU
 wait    "opening screen 'Main Menu'" 5000
 
+# A viewer's dump is refused the bus as its page is, and says so: before
+# 1.8.0 it wrote no line, and the bus's own line named "memory dump", not
+# the viewer.
+select  "ROM"
+wait    "opening screen 'ROM'" 5000
+select  "ROM Viewer"
+wait    "opening screen 'ROM Viewer'" 5000
+expect  "[ERR ] Bus: not taken (ROM viewer), TEST* is already LOW" 5000
+press   RIGHT
+expect  "[ERR ] Bus: not taken (ROM viewer), TEST* is already LOW" 5000
+expect  "[ERR ] ROM: DUMP SKIPPED bus not available" 5000
+press   MENU
+wait    "opening screen 'ROM'" 5000
+
 # ROM Detection is refused the bus: no result. Its write check is offered
 # only after a run that took the bus - before 1.8.0 SELECT tried the bus
 # again, here once the line has let go, and logged a second RESULT where it
 # was refused once more.
-select  "ROM"
-wait    "opening screen 'ROM'" 5000
 select  "ROM Detection"
 expect  "[ERR ] ROM: RESULT SKIPPED bus not available" 10000
 fault   net ~{TEST} none

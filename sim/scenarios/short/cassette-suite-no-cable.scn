@@ -16,7 +16,8 @@ wait    "opening screen 'Cassette'" 5000
 select  "Cass. Tests"
 wait    "opening screen 'Cass. Tests'" 5000
 press   RIGHT
-expect  "Cassette: START steps=11" 5000
+# Experimental, as its screen says: the log says it too.
+expect  "Cassette: START steps=11 experimental=1" 5000
 expect  "[WARN] Cassette: Motor relay NO ANSWER" 20000
 expect  "[INFO] Cassette: Contacts at rest PASS" 5000
 # Nothing sets the flip-flop; the detail is whole (until 1.8.0 it lost its

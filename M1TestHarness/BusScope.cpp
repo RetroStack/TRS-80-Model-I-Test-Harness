@@ -6,6 +6,7 @@
 #include "./BusCanary.h"
 #include "./BusIo.h"
 #include "./ConsoleStyle.h"
+#include "./HeldLineGate.h"
 #include "./StatusLed.h"
 #include "./Texts.h"
 #include "./globals.h"
@@ -64,6 +65,24 @@ void checkWaitBeforeTakeover(const __FlashStringHelper* who) {
   if (screen != nullptr) {
     notifyIfShown(*static_cast<ContentScreen*>(screen), F("Caution: WAIT* LOW"));
   }
+}
+
+void sayHeldLineDriven(const __FlashStringHelper* who) {
+  // Asked with the bus held, at every takeover: what is nearly always the
+  // answer - said already, or no address line or strobe held - in a few
+  // cycles. The scan of the lines took 0.8 ms of the hold, with the refresh
+  // interrupt running, and as long against a held line (ei-wr-held-low).
+  const HeldLines::Record& held = Globals.getHeldLines();
+  if (HeldLines::drivenSaid(held) ||
+      (held.address == 0 && (held.control & HeldLines::DRIVEN_CONTROL) == 0)) {
+    return;
+  }
+  char line[LineList::MAX_NAME_LENGTH + 1];
+  if (!HeldLineGate::heldLine(false, line)) {
+    return;
+  }
+  Globals.setHeldLineDrivenSaid();
+  logWarn(TX("Bus: %s found held, driven by %S"), line, who);
 }
 
 bool busMustNotBeTaken(const __FlashStringHelper* who, bool quiet) {

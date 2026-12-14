@@ -65,6 +65,10 @@ run     500
 press   MENU
 wait    "opening screen 'Advanced'" 5000
 press   MENU
+# Left with TEST* LOW: the release and the power-cycle caution are logged,
+# as from TEST*'s own row. Before 1.8.0 only the line below.
+expect  "SigGen: TEST* = HIGH, bus released on leaving" 5000
+expect  "[WARN] SigGen: Power-cycle Model I after tests" 5000
 expect  "SigGen: stopped, all lines released to the library" 5000
 wait    "opening screen 'Main Menu'" 5000
 

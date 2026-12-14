@@ -476,7 +476,8 @@ Scope: snapshot addr=3C00 data=41 low=RD*,RAS*
 - **A dump** (RIGHT in a viewer, and ROM > ROM Dump): the lines between `DUMP BEGIN` and
   `DUMP END` are the bytes, sixteen to the line behind their address, without a tag, so
   that a program can turn them back into the bytes. `checksum` is their sum. A dump that was
-  stopped ends with `DUMP ABORTED`.
+  stopped ends with `DUMP ABORTED`; one that could not start writes `DUMP SKIPPED` and why
+  (`bus not available`, `DRAM size is not set`) in their place.
 - **A snapshot** (Log in the oscilloscope's bar): the address, the data byte, and the control
   lines that read LOW, by name. Every control line that is not named reads HIGH; `low=-`
   when none is LOW. With all twelve LOW the line is 103 characters long, the third kind of

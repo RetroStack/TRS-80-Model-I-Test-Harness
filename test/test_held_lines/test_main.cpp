@@ -127,6 +127,35 @@ void test_the_record_says_whether_wr_was_held_low() {
   TEST_ASSERT_FALSE(HeldLines::revASeen(low));
 }
 
+// A takeover that drove a held line says so once a record (BusScope.cpp):
+// the mark is kept beside the lines, changes neither the line a takeover
+// would drive nor the other marks, and the next Bus Check's record starts
+// without it.
+void test_the_record_says_once_that_a_held_line_was_driven() {
+  TEST_ASSERT_FALSE(HeldLines::drivenSaid(HeldLines::none()));
+  const Record held = HeldLines::of(0, 1u << 12, 0, 0, 0, WR, true);
+  TEST_ASSERT_FALSE(HeldLines::drivenSaid(held));
+  const Record said = HeldLines::withDrivenSaid(held);
+  TEST_ASSERT_TRUE(HeldLines::drivenSaid(said));
+  assertLine(Bus::ADDRESS, 12, HeldLines::drivenHeld(said, false));
+  TEST_ASSERT_TRUE(HeldLines::revASeen(said));
+  TEST_ASSERT_TRUE(HeldLines::writeStrobeHeldLow(said));
+  TEST_ASSERT_EQUAL_UINT16(held.address, said.address);
+  TEST_ASSERT_EQUAL_UINT8(held.data, said.data);
+  // A strobe alone: the mark is no strobe a takeover would drive.
+  const Record strobe = HeldLines::withDrivenSaid(HeldLines::of(0, 0, 0, 0, 0, WR, false));
+  assertLine(Bus::CONTROL, 4, HeldLines::drivenHeld(strobe, false));
+  assertLine(Bus::NONE, 0,
+             HeldLines::drivenHeld(HeldLines::withDrivenSaid(HeldLines::none()), true));
+  // Said twice is said once; every line held and every mark set, still
+  // none of them is taken for it.
+  TEST_ASSERT_TRUE(HeldLines::drivenSaid(HeldLines::withDrivenSaid(said)));
+  TEST_ASSERT_FALSE(
+      HeldLines::drivenSaid(HeldLines::of(0xFFFF, 0xFFFF, 0xFF, 0xFF, 0x0FFF, 0x0FFF, true)));
+  // A new Bus Check's record, for the same lines: not said yet.
+  TEST_ASSERT_FALSE(HeldLines::drivenSaid(HeldLines::of(0, 1u << 12, 0, 0, 0, WR, true)));
+}
+
 void test_the_address_lines_are_named_before_the_strobes_and_the_data() {
   const Record record = HeldLines::of(0, 1u << 9, 0, 1u << 1, 0, RD, false);
   assertLine(Bus::ADDRESS, 9, HeldLines::drivenHeld(record, true));
@@ -143,6 +172,7 @@ int main(int, char**) {
   RUN_TEST(test_what_a_rev_a_holds_is_not_counted);
   RUN_TEST(test_the_record_says_whether_it_saw_a_rev_a);
   RUN_TEST(test_the_record_says_whether_wr_was_held_low);
+  RUN_TEST(test_the_record_says_once_that_a_held_line_was_driven);
   RUN_TEST(test_the_address_lines_are_named_before_the_strobes_and_the_data);
   return UNITY_END();
 }

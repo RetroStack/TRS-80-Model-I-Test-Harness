@@ -418,7 +418,8 @@ void RAMTestSuiteConsole::_passLabel(const RamTests::Pass& pass, bool compact, c
 // One pass of the suite (RamTests::PASSES) on the range.
 __attribute__((noinline)) RamTests::Result RAMTestSuiteConsole::_runPass(uint8_t index,
                                                                          uint16_t start,
-                                                                         uint16_t length) {
+                                                                         uint16_t length,
+                                                                         TestOutcome found) {
   // The console shows the label that fits it; the log always the full one.
   char label[RAM_PASS_LABEL_SIZE];
   _passLabel(RamTests::passAt(index), isSmallDisplay(), label);
@@ -462,13 +463,15 @@ __attribute__((noinline)) RamTests::Result RAMTestSuiteConsole::_runPass(uint8_t
 
   // One line per pass, as it ends: a run takes minutes, and whoever watches
   // the log sees where it is. The suites hold the bus with DRAM refresh
-  // running, so the few milliseconds a line takes cost nothing.
+  // running, so the few milliseconds a line takes cost nothing. Errors at
+  // the level the run has so far: a warning where the canary already
+  // distrusts the takeover, as the chip lines are then (_logChips()).
   if (outcome == TestOutcome::PASS) {
     logInfo(TX("%S: %s errors=0"), _tag, label);
   } else {
-    logErr(TX("%S: %s errors=%lu first=%04X exp=%02X bits=%02X"), _tag, label,
-           (unsigned long)result.totalErrors, result.firstAddress, result.firstExpected,
-           result.firstDiff);
+    logByOutcome(found, TX("%S: %s errors=%lu first=%04X exp=%02X bits=%02X"), _tag, label,
+                 (unsigned long)result.totalErrors, result.firstAddress, result.firstExpected,
+                 result.firstDiff);
   }
 
   return result;
@@ -521,7 +524,9 @@ void RAMTestSuiteConsole::runSpecializedTest(uint16_t start, uint32_t requestedL
 
   // Before a wrong byte is counted against a chip: does this takeover read
   // the ROM as the earlier ones did? Asked again when the passes are done.
+  // The lines written while the run goes on are at the level it has so far.
   bool busTrusted = busCanaryAgrees(_tag);
+  const TestOutcome found = busTrusted ? TestOutcome::FAIL : TestOutcome::INCONCLUSIVE;
 
   // The per-bit totals are kept per bank in _bankTotals, filled in as the
   // algorithms report each wrong byte. Only the overall count is added up here.
@@ -548,7 +553,7 @@ void RAMTestSuiteConsole::runSpecializedTest(uint16_t start, uint32_t requestedL
       // 5% before the first pass, and short of 100% before the last.
       setProgressValue((uint8_t)(5 + (90U * started) / passesToRun));
       started++;
-      const RamTests::Result result = _runPass(pass, start, length);
+      const RamTests::Result result = _runPass(pass, start, length, found);
       if (result.totalErrors != 0) {
         if (failed == 0) {
           firstFailed = result;
@@ -577,8 +582,8 @@ void RAMTestSuiteConsole::runSpecializedTest(uint16_t start, uint32_t requestedL
     const uint32_t lapErrors = totalErrorsOverall - errorsBefore;
     laps.lapEnded(lapErrors != 0, soakMs);
     if (lapErrors != 0) {
-      logErr(TX("%S: SOAK lap %u failed, minute %u errors=%lu"), _tag, laps.done,
-             Soak::minuteOf(soakMs), (unsigned long)lapErrors);
+      logByOutcome(found, TX("%S: SOAK lap %u failed, minute %u errors=%lu"), _tag, laps.done,
+                   Soak::minuteOf(soakMs), (unsigned long)lapErrors);
     }
     if (laps.reportDue(soakMs)) {
       logInfo(TX("%S: SOAK minute %u laps=%u failing=%u"), _tag, Soak::minuteOf(soakMs), laps.done,
@@ -603,7 +608,8 @@ void RAMTestSuiteConsole::runSpecializedTest(uint16_t start, uint32_t requestedL
     Io io(*this);
     const uint8_t banksFound = RamTests::checkTwoValues(io, start, length);
     if (banksFound != 0) {
-      logErr(TX("%S: memory that keeps no two values in %u bank(s)"), _tag, banksFound);
+      logByOutcome(found, TX("%S: memory that keeps no two values in %u bank(s)"), _tag,
+                   banksFound);
       totalErrorsOverall += banksFound;
     }
   }

@@ -128,7 +128,9 @@ class RAMTestSuiteConsole : public ConsoleScreen {
   struct Io;
 
   static void _passLabel(const RamTests::Pass& pass, bool compact, char* out);
-  RamTests::Result _runPass(uint8_t index, uint16_t start, uint16_t length);
+  // `found`: the level of the pass's line where it finds errors - FAIL, or
+  // INCONCLUSIVE where the canary already distrusts the takeover.
+  RamTests::Result _runPass(uint8_t index, uint16_t start, uint16_t length, TestOutcome found);
 
   // The summary of the last run, from _summary: after it, and again on RIGHT.
   // `clear`: from the top of a cleared screen.

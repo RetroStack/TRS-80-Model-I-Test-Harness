@@ -31,9 +31,11 @@ press   RIGHT
 expect  "[ERR ] Keyboard: RESULT FAIL rows=C1 columns=03 dead rows=04 columns=00" 5000
 # The ledger takes it in: three rows and two columns passed, row 2 failed.
 expect  "[WARN] Ledger: Keyboard, 6 probes, 1 failed: key row 2 dead" 5000
-# Once a session: a second record is refused.
+# Once a session: a second record is refused, and the log says so - on the
+# OLEDs, where no notification is drawn, the only trace of the press.
 press   SELECT
 press   RIGHT
+expect  "Keyboard: recorded already, once a session" 5000
 press   MENU
 press   MENU
 wait    "opening screen 'Main Menu'" 5000

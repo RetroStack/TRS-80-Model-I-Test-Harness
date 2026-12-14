@@ -182,6 +182,10 @@ class GlobalsClass {
   const HeldLines::Record& getHeldLines() const {
     return _heldLines;
   }
+  // A takeover has logged that it drove one of them: once a Bus Check.
+  void setHeldLineDrivenSaid() {
+    _heldLines = HeldLines::withDrivenSaid(_heldLines);
+  }
   void setHeldLines(const HeldLines::Record& lines) {
     _heldLines = lines;
   }

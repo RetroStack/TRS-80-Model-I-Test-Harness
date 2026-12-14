@@ -753,6 +753,9 @@ void KeyboardTester::_seenOnDone() {
 // nothing ticked records nothing.
 void KeyboardTester::_record() {
   if (_recorded) {
+    // The log says so: on a panel 128 pixels high or lower the notification
+    // is not drawn, and the press would leave no trace.
+    logInfo(TX("Keyboard: recorded already, once a session"));
     notifyIfShown(*this, F("Recorded already"));
     return;
   }

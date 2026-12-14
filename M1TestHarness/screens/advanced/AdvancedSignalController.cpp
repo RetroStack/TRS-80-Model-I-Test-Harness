@@ -169,9 +169,19 @@ void AdvancedSignalController::end() {
     // only undoes pin directions it set itself, so an address or data bus
     // that this controller switched to output would stay driven - against
     // the Z80, as soon as TEST* is released.
+    const bool held = _testSignalActive;
     _releaseBus();
     _currentAddressValue = 0;
     _currentDataValue = 0;
+    // Left with TEST* LOW: the release is logged as from TEST*'s row, and
+    // the power-cycle caution where that row has not shown it yet. It is not
+    // marked shown: the screen is closing, and the row still shows it once.
+    if (held) {
+      logInfo(TX("SigGen: TEST* = HIGH, bus released on leaving"));
+      if (!siggenPowerCycleNoticeShown) {
+        logWarn(TX("SigGen: %S"), powerCycleNotice());
+      }
+    }
 
     // Restart Model1 to allow it to control signals again (begin(2), through
     // startLibrary(): see exitLowLevelMode()).

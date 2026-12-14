@@ -98,7 +98,9 @@ void MemoryViewerConsole::_dump() {
   const uint16_t start = MemoryViewer::regionStart(_region);
   const uint32_t end = _regionEnd();
   if (end <= start) {
-    return;  // DRAM without a size: the page says so
+    // DRAM without a size: the page says so, and the log why nothing is sent.
+    logErr(TX("DRAM: DUMP SKIPPED DRAM size is not set"));
+    return;
   }
 
   // In place of the page, while it runs.
@@ -113,9 +115,13 @@ void MemoryViewerConsole::_dump() {
   _drawFooter();
   M1Shield.display();
 
+  // Taken under the viewer's own name, as its pages are. Refused, the log
+  // says so as ROM Dump's does.
   const __FlashStringHelper* notice = nullptr;
   BusScope bus;
-  if (bus.acquire(F("memory dump"))) {
+  if (!bus.acquire((const __FlashStringHelper*)namesOf(_region).who)) {
+    logErr(TX("%S: DUMP SKIPPED bus not available"), _regionName());
+  } else {
     // What the lines that follow are, and where they end: a captured log is
     // cut apart at these two lines.
     logInfo(TX("%S: DUMP BEGIN range=%04X-%04X"), _regionName(), start, (uint16_t)(end - 1));

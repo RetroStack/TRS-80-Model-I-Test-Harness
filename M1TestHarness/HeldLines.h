@@ -54,6 +54,11 @@ const uint16_t WRITE_STROBE = 0x0010;
 // which the lines alone do not tell from HIGH.
 const uint16_t WRITE_STROBE_LOW = 0x4000;
 
+// Nor this one, below it: a takeover has logged that it drove a held line
+// (BusScope.cpp), which is said once a record. of() never sets it, so the
+// next Bus Check's record starts without it.
+const uint16_t DRIVEN_SAID = 0x2000;
+
 inline Record none() {
   const Record record = {0, 0, 0};
   return record;
@@ -89,6 +94,17 @@ inline bool revASeen(const Record& record) {
 // HIGH, WR* writes nothing.
 inline bool writeStrobeHeldLow(const Record& record) {
   return (record.control & WRITE_STROBE_LOW) != 0;
+}
+
+// Whether a takeover has said that it drove a line of this record.
+inline bool drivenSaid(const Record& record) {
+  return (record.control & DRIVEN_SAID) != 0;
+}
+
+// The record, once a takeover has said so.
+inline Record withDrivenSaid(Record record) {
+  record.control = (uint16_t)(record.control | DRIVEN_SAID);
+  return record;
 }
 
 enum class Bus : uint8_t { NONE, ADDRESS, DATA, CONTROL };

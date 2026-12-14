@@ -191,6 +191,17 @@ void GlobalsClass::_forgetSwap() {
 }
 
 void GlobalsClass::clearEvidence() {
+  // Marks with no evidence behind them - a test that keeps none, such as the
+  // cassette suite, or a target without the board - go as well: the log says
+  // so here, where _forgetEvidence() has nothing to say.
+  if (_evidence.empty()) {
+    for (uint8_t area = 0; area < TEST_AREA_COUNT; area++) {
+      if (_lastOutcome[area] != 0) {
+        logger.infoF(F("Ledger: cleared"));
+        break;
+      }
+    }
+  }
   _forgetEvidence();
   _forgetSwap();
   // The marks of the last results say "this test has run on this machine":

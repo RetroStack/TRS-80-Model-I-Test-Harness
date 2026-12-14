@@ -6,7 +6,9 @@ name    Rev G, a video RAM chip out and the ROM at 0000 pulled after the start: 
 # missing ends INCONCLUSIVE, with nothing for the ledger. Its chip lines
 # were errors all the same, and a search for "[ERR ]" blamed Z45 for a
 # takeover the harness itself does not trust. They are at the run's level
-# now. A run that is trusted keeps them errors (vram-z45-removed).
+# now, and so are the lines of the passes, written while the run goes on:
+# where the canary distrusts the takeover from the start, warnings too. A
+# run that is trusted keeps them errors (vram-z45-removed).
 
 target  model-i revg
 fault   remove Z45
@@ -23,9 +25,13 @@ wait    "opening screen 'VRAM Single'" 5000
 press   RIGHT
 
 expect  "Bus: ROM canary changed (VRAM), was " 30000
+# The canary distrusts the takeover before the first pass: its lines are
+# warnings too.
+expect  "[WARN] VRAM: Checkerboard normal errors=" 60000
 expect  "[WARN] VRAM: Main board bit 3 (Z45)" 60000
 expect  "[WARN] VRAM: RESULT INCONCLUSIVE" 10000
 refuse  "[ERR ] VRAM: Main board"
+refuse  "[ERR ] VRAM: Checkerboard"
 refuse  "Ledger: VRAM test"
 press   MENU
 wait    "opening screen 'VRAM Single'" 5000

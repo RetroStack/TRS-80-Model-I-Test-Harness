@@ -437,6 +437,25 @@ new, which makes it a minor version.
   `RESULT`, each part's own verdict. `Detect: START` and `ROM: START` carry the target and
   the board, as the other tests' do, and Detect's `from=boot` or `from=menu`. Conventions 3.1
   says which runs write `RESULT SKIPPED` without a `START`: those that cannot begin.
+- Lines that were missing. Clearing the ledger with nothing recorded but the marks beside the
+  rows - after the cassette tests, which keep no evidence - writes `Ledger: cleared`, as a
+  change of Target then does too: the marks went without a line. A viewer's dump that is
+  refused the bus or has no DRAM size writes `DUMP SKIPPED` and why, as ROM Dump does, and
+  takes the bus under the viewer's name (`Bus: not taken (ROM viewer)`), not "memory dump".
+  A second record on the keyboard's Done page logs `Keyboard: recorded already, once a
+  session` - on the 128x64 panels, which draw no notification, the press left no trace.
+  The cassette tests' `START` ends with `experimental=1`, as their screen says. Leaving
+  Advanced with `TEST*` LOW logs `SigGen: TEST* = HIGH, bus released on leaving` and, where
+  TEST*'s row has not shown it yet, the power-cycle caution.
+- A screen that drives a line Bus Check found held says so, once a Bus Check:
+  `Bus: A12 found held, driven by video menu`. The screens that read a little - the video
+  menu, a viewer's page, ROM Detection, EI Check, Target - take the bus without asking first,
+  and nothing in the log said a held line had been driven. The mark that it has been said is
+  a spare bit of the held lines' record: no RAM. A new scenario, `held-line-driven-once`.
+- A RAM run whose takeover the ROM canary distrusts from its start logs its pass lines as
+  warnings too, `[WARN] VRAM: Checkerboard normal errors=...`, and a soak's failed laps and
+  the check of two values with them; the chip lines were warnings already. A canary that
+  changes only by the end cannot reach back to lines already written: the `RESULT` says it.
 
 ### Host tests and checks
 

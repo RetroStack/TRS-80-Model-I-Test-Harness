@@ -70,6 +70,14 @@ void reportTestStaysHigh(const __FlashStringHelper* who);
 // board with the TESTMod fix the buffers wait for the grant, which never
 // comes (docs/constraints.md, section 1).
 void checkWaitBeforeTakeover(const __FlashStringHelper* who);
+// Said after every takeover that has the bus: a line the last Bus Check
+// found held, which a takeover drives - an address line or a strobe
+// (HeldLines::drivenHeld) - is driven now, against what holds it. Only the
+// screens that hold the bus for long ask first (HeldLineGate.h); the others
+// drive it without a question. One warning names the line and who drives
+// it, once for each Bus Check's record. Defined in BusScope.cpp, which has
+// the globals.
+void sayHeldLineDriven(const __FlashStringHelper* who);
 
 // True, and a line in the log, when the bus must not be taken at all: the
 // target is the outward connector of an Expansion Interface, whose buffers
@@ -189,6 +197,7 @@ class BusScope {
     // The library has just set Timer 2 up again with its own period.
     refreshTimerAsSet();
     _held = true;
+    sayHeldLineDriven(who);
     return true;
   }
 
