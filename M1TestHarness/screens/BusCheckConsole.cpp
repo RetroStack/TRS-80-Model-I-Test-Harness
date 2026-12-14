@@ -539,22 +539,11 @@ void BusCheckConsole::close() {
   ConsoleScreen::close();
 }
 
-// The end of a run that could not take the bus: the message's last lines, no
-// automatic continuation, and TEST* let go.
-//
-// Returning to the screen loop matters. An endless loop here once left the
-// buttons dead with only a power cycle as the way out, and it was reachable
-// without any action, because the welcome screen forwards here by itself. The
-// auto-forward timer is not armed either: it would show the error for five
-// seconds and then move on to hardware detection, which takes the bus that
-// has just failed its check. After an abort the next screen is the main menu,
-// or Diagnosis where it opened this one (see actionTaken), where the
-// diagnostic can be run again.
+// An abort is three steps: _beginAbort(), _logAbort() and, after the text
+// that says why, _abortBusTests().
 //
 // testWasDriven: the pin is an output driving LOW, so the Z80 is held off its
 // bus until the pin is released.
-// lowSamples: how many of the CONFIRM_LOOPS samples of the pin read LOW, for
-// the log.
 // The start of an abort, before its text: TEST* is let go - released as the
 // library releases it, an input and then its pull-up, if the harness drives
 // it, so the Z80 is not held off its bus while the text prints - and the text
@@ -570,17 +559,12 @@ void BusCheckConsole::_beginAbort(bool testWasDriven) {
   setPagingMode(PAGING_WAIT_BUTTON);
 }
 
-void BusCheckConsole::_abortBusTests(bool testWasDriven, uint16_t lowSamples) {
-  println();
-  printLineIn(*this, Ink::FAIL, TX("*** BUS TESTS ABORTED ***"));
-  printWrappedIn(*this, Ink::TEXT, TX("Fix, then run Bus Check from the main menu."));
-  println();
-  printWrappedIn(*this, Ink::YELLOW, Text::pressForWayBack());
-
-  _autoForward.cancel();
-  _aborted = true;
-  _testHeldLow = !testWasDriven;  // TEST* was let go in _beginAbort()
-
+// The abort's verdict, right after _beginAbort(): its lines in the log, the
+// menu mark and the evidence come before the text, whose page waits for a
+// button on a small panel - and they would wait with it. TEST* is let go,
+// so the log may be written. lowSamples: how many of the CONFIRM_LOOPS
+// samples of the pin read LOW.
+void BusCheckConsole::_logAbort(bool testWasDriven, uint16_t lowSamples) {
   Globals.logger.errF(testWasDriven
                           ? F("Diag: TEST* pin does not read LOW when driven (%u of %u LOW)")
                           : F("Diag: TEST* LOW before the harness drives it (%u of %u LOW)"),
@@ -596,6 +580,29 @@ void BusCheckConsole::_abortBusTests(bool testWasDriven, uint16_t lowSamples) {
     findings.note(Probes::id(Probes::OTHER_LINE, Probes::TEST_NOT_HIGH), false);
   }
   Globals.recordEvidence(findings, busCheckWho(), TestArea::BUS_CHECK);
+}
+
+// The end of a run that could not take the bus: the message's last lines and
+// no automatic continuation.
+//
+// Returning to the screen loop matters. An endless loop here once left the
+// buttons dead with only a power cycle as the way out, and it was reachable
+// without any action, because the welcome screen forwards here by itself. The
+// auto-forward timer is not armed either: it would show the error for five
+// seconds and then move on to hardware detection, which takes the bus that
+// has just failed its check. After an abort the next screen is the main menu,
+// or Diagnosis where it opened this one (see actionTaken), where the
+// diagnostic can be run again.
+void BusCheckConsole::_abortBusTests(bool testWasDriven) {
+  println();
+  printLineIn(*this, Ink::FAIL, TX("*** BUS TESTS ABORTED ***"));
+  printWrappedIn(*this, Ink::TEXT, TX("Fix, then run Bus Check from the main menu."));
+  println();
+  printWrappedIn(*this, Ink::YELLOW, Text::pressForWayBack());
+
+  _autoForward.cancel();
+  _aborted = true;
+  _testHeldLow = !testWasDriven;  // TEST* was let go in _beginAbort()
 }
 
 namespace BusChecks {
@@ -775,7 +782,10 @@ void BusCheckConsole::_run() {
 
   setProgressValue(0);
   if (busMustNotBeTaken(busCheckWho())) {
-    // Every step of this check drives a line.
+    // Every step of this check drives a line. No result, in the log and the
+    // menu's mark before the text.
+    logErr(TX("Diag: RESULT SKIPPED bus must not be taken"));
+    Globals.clearLastOutcome(TestArea::BUS_CHECK);
     if (small) {
       printLineIn(*this, Ink::FAIL, TX("Not run: EI outward."));
     } else {
@@ -786,8 +796,6 @@ void BusCheckConsole::_run() {
       println();
     }
     printWrappedIn(*this, Ink::YELLOW, Text::pressForWayBack());
-    logErr(TX("Diag: RESULT SKIPPED bus must not be taken"));
-    Globals.clearLastOutcome(TestArea::BUS_CHECK);
     _aborted = true;  // the next screen is the main menu, or Diagnosis
     return;
   }
@@ -965,6 +973,7 @@ bool BusCheckConsole::_checkTestInactive() {
     StatusLed::show(TestOutcome::FAIL);
     printLineIn(*this, Ink::FAIL, TX(" FAILED"));
     _beginAbort(false);
+    _logAbort(false, lowSamples);
     setInk(*this, Ink::FAIL);
     printWrapped(
         *this,
@@ -982,7 +991,7 @@ bool BusCheckConsole::_checkTestInactive() {
       printWrapped(*this, TX("- Expansion device holds TEST*"));
       printWrapped(*this, TX("- TEST* shorted to GND"));
     }
-    _abortBusTests(false, lowSamples);  // the pin was never driven
+    _abortBusTests(false);  // the pin was never driven
     return false;
   }
   printLine(*this, TX(" OK (HIGH)"));
@@ -1010,13 +1019,14 @@ bool BusCheckConsole::_activateTest() {
     StatusLed::show(TestOutcome::FAIL);
     printLineIn(*this, Ink::FAIL, TX(" FAILED"));
     _beginAbort(true);
+    _logAbort(true, lowSamples);
     printWrappedIn(*this, Ink::FAIL,
                    TX("ABORTED: the TEST* pin does not read LOW when driven LOW."));
     println();
     printLineIn(*this, Ink::TEXT, TX("Possible causes:"));
     printWrapped(*this, TX("- TEST* shorted to +5V"));
     printWrapped(*this, TX("- Mega pin 47 or shield trace"));
-    _abortBusTests(true, lowSamples);  // the pin drives LOW: release the Z80
+    _abortBusTests(true);  // the pin drives LOW: release the Z80
     return false;
   }
   printLine(*this, TX(" OK (pin LOW)"));

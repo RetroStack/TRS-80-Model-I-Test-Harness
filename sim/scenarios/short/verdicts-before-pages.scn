@@ -1,0 +1,74 @@
+name    Rev G, Z19's output stuck low: each verdict is in the log before a page waits, also on a 128x64 panel
+
+# A page that waits for a button holds five lines on a 128x64 panel, and
+# library 2.2.1 holds every write while it waits. ROM Detection, HW
+# Detection opened from the menu, Diagnosis's swap and clear pages and an
+# aborted Bus Check printed six lines or more before their verdict: on the
+# OLEDs the RESULT line, and ROM Detection's LED and mark, waited for the
+# operator to turn the pages. Each now comes before the text. Here no page
+# is turned before the line is expected; the presses after it only turn
+# them, with buttons that do nothing else there. The OLED images run it (sh
+# sim/run.sh oled), the colour panels with the short set.
+
+target  model-i revg
+fault   pin Z19 14 low
+
+oled    wait "opening screen 'HW Detection'" 90000
+wait    "opening screen 'Main Menu'" 90000
+select  "Board Rev"
+wait    "opening screen 'Board Rev'" 5000
+select  "Rev G"
+wait    "Config: board revision Unknown -> Rev G" 5000
+wait    "opening screen 'Main Menu'" 5000
+
+# ROM Detection: the verdict on ROMs nobody knows, before three pages.
+select  "ROM"
+wait    "opening screen 'ROM'" 5000
+select  "ROM Detection"
+expect  "[WARN] ROM: RESULT INCONCLUSIVE type=-" 60000
+oled    press DOWN 5
+press   MENU
+wait    "opening screen 'ROM'" 5000
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+
+# HW Detection opened from the menu, which any button leaves once it has
+# said what it found: MENU turns its pages, then leaves, and does nothing
+# on the main menu.
+select  "HW Detection"
+expect  "[WARN] Detect: RESULT INCONCLUSIVE" 30000
+oled    press MENU 8
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+
+# Diagnosis offers a swap: Z19 with Z18, which is tested good. UP, which
+# does nothing else on a 128x64 panel's ledger, turns its pages.
+select  "Diagnosis"
+expect  "Ledger: swap Z19 with Z18 (4116)" 20000
+wait    "Ledger: END" 20000
+oled    press UP 10
+press   SELECT
+expect  "Swap: offered Z19 and Z18 (4116)" 10000
+oled    press UP 6
+press   MENU
+wait    "Ledger: END" 20000
+oled    press UP 10
+press   LEFT
+expect  "Ledger: clear asked" 5000
+oled    press UP 4
+press   MENU
+expect  "Ledger: kept" 5000
+wait    "Ledger: END" 20000
+oled    press UP 10
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+
+# TEST* held LOW from here: Bus Check stops before it drives the line.
+fault   net ~{TEST} low
+select  "Bus Check"
+expect  "Diag: TEST* LOW before the harness drives it" 30000
+expect  "[ERR ] Diag: RESULT ABORTED" 5000
+
+rules   clean
+fights  none
+refresh below 1750

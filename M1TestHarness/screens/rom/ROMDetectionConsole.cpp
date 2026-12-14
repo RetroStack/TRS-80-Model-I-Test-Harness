@@ -96,22 +96,45 @@ void ROMDetectionConsole::_executeOnce() {
   // ROMs. Or the ROMs are there and not in the table, which says nothing
   // about them being faulty: a version the table lacks reads the same way as
   // a set with one bad chip.
+  const TestOutcome outcome =
+      romType != nullptr ? TestOutcome::PASS
+      : Detection::romChecksumsOfOneValue(checksums[0], checksums[1], checksums[2], checksums[3])
+          ? TestOutcome::FAIL
+          : TestOutcome::INCONCLUSIVE;
+
+  // The verdict before the text - the LED, the menu's mark, the evidence and
+  // the RESULT line: a full page waits for a button, and they would wait
+  // with it. For the diagnosis: each area against the sets that are known.
+  // Sums of a takeover that is not to be trusted are not held against a ROM.
+  StatusLed::show(outcome);
+  Globals.setLastOutcome(TestArea::ROM, outcome);
+  bool kept = true;
+  if (busTrusted) {
+    Probes::Findings findings;
+    findings.clear();
+    ProbeEvidence::ofRom(checksums, findings);
+    SwapCheck::noteRomAreasLost(Globals.getSwap(), findings);
+    kept = Globals.recordEvidence(findings, romDetectionWho(), TestArea::ROM);
+  }
+  // The checksums are what a report of an unrecognised set needs.
+  // A FAIL says what the screen says.
+  const __FlashStringHelper* format = F("ROM: RESULT %S type=%S A=%04X B=%04X C=%04X D=%04X%S");
+  const __FlashStringHelper* type = romType != nullptr ? romType : F("-");
+  logByOutcome(outcome, format, Text::outcomeWord(outcome), type, checksums[0], checksums[1],
+               checksums[2], checksums[3],
+               outcome == TestOutcome::FAIL ? F(" no ROM answers") : F(""));
+
   setTextInk(*this);
   printText(*this, TX("ROM Type: "));
-  TestOutcome outcome;
-  if (romType != nullptr) {
-    outcome = TestOutcome::PASS;
+  if (outcome == TestOutcome::PASS) {
     setInk(*this, Ink::PASS);
     println(romType);
-  } else if (Detection::romChecksumsOfOneValue(checksums[0], checksums[1], checksums[2],
-                                               checksums[3])) {
-    outcome = TestOutcome::FAIL;
+  } else if (outcome == TestOutcome::FAIL) {
     printLineIn(*this, Ink::FAIL, TX("no ROM answers"));
     printWrappedIn(*this, Ink::TEXT, TX("Every address reads the same value."));
     printWrapped(*this, Text::isModelIOn());
     printWrapped(*this, TX("Then run this again."));
   } else {
-    outcome = TestOutcome::INCONCLUSIVE;
     printLineIn(*this, Ink::WARN, TX("not recognised"));
     setTextInk(*this);
     if (!busTrusted) {
@@ -123,34 +146,15 @@ void ROMDetectionConsole::_executeOnce() {
                              "chip or an address line is at fault."));
     }
   }
-  StatusLed::show(outcome);
-  Globals.setLastOutcome(TestArea::ROM, outcome);
   printVerdict(*this, outcome);
-
-  // For the diagnosis: each area against the sets that are known. Sums of a
-  // takeover that is not to be trusted are not held against a ROM.
-  if (busTrusted) {
-    Probes::Findings findings;
-    findings.clear();
-    ProbeEvidence::ofRom(checksums, findings);
-    SwapCheck::noteRomAreasLost(Globals.getSwap(), findings);
-    if (!Globals.recordEvidence(findings, romDetectionWho(), TestArea::ROM)) {
-      println();
-      printWrappedIn(*this, Ink::WARN, Text::notKeptForDiagnosis());
-    }
+  if (!kept) {
+    println();
+    printWrappedIn(*this, Ink::WARN, Text::notKeptForDiagnosis());
   }
 
   println();
   printWrappedIn(*this, Ink::TEXT, TX("SELECT: does the ROM ignore writes? (3 bytes, put back)"));
   printWrapped(*this, Text::pressMenuForBack());
-
-  // The checksums are what a report of an unrecognised set needs.
-  // A FAIL says what the screen says.
-  const __FlashStringHelper* format = F("ROM: RESULT %S type=%S A=%04X B=%04X C=%04X D=%04X%S");
-  const __FlashStringHelper* type = romType != nullptr ? romType : F("-");
-  logByOutcome(outcome, format, Text::outcomeWord(outcome), type, checksums[0], checksums[1],
-               checksums[2], checksums[3],
-               outcome == TestOutcome::FAIL ? F(" no ROM answers") : F(""));
 }
 
 void ROMDetectionConsole::close() {

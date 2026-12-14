@@ -397,6 +397,16 @@ new, which makes it a minor version.
   characters, now written down as the third kind of line longer than 100, beside the ledger's
   evidence and map lines. `scripts/diagnosis/replay.cpp` reads only the ledger, and replays
   a report of either form.
+- On a 128x64 panel a verdict is in the log before a page waits for a button. Library 2.2.1
+  holds every line written while a full page waits, and such a page holds five lines: an
+  aborted Bus Check, ROM Detection, HW Detection opened from a menu, EI Check and EI Writes
+  printed their results first, and their `RESULT` line - with ROM Detection's LED and the
+  mark beside its row, and Diagnosis's `Swap: offered` and `Ledger: clear asked` - came
+  only once the operator had turned the pages. Each now sets the LED and the mark, keeps
+  its evidence and writes its lines, in the order they had, before it prints. ROM
+  Detection's LED changes before its result appears. Target, and Bus Check on an
+  interface's outward connector, write theirs before their text too. A new scenario,
+  `verdicts-before-pages`, in the OLED set.
 
 ### Host tests and checks
 

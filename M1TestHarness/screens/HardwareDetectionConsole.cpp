@@ -117,8 +117,9 @@ void HardwareDetectionConsole::_executeOnce() {
 
   // Green only when every probe gave an answer; yellow when something could
   // not be determined and the screen says so. Without the bus there is no
-  // verdict: nothing to report, and no result kept. Before the results: a
-  // full page of them waits for a button, and the LED would wait with it.
+  // verdict: nothing to report, and no result kept. Before the results, the
+  // RESULT line too: a full page of them waits for a button, and the LED
+  // and the log would wait with it.
   const bool complete = _probed && _busTrusted &&
                         _lowerCase.verdict != Detection::LowerCase::INCONCLUSIVE &&
                         _dram.sizeKB != 0;
@@ -130,8 +131,6 @@ void HardwareDetectionConsole::_executeOnce() {
     StatusLed::off();
     Globals.clearLastOutcome(TestArea::DETECTION);
   }
-
-  _displayResults(complete);
 
   // What is set after this run, whether detection set it or left it. The
   // lines above this one in the log say what each probe read.
@@ -149,6 +148,8 @@ void HardwareDetectionConsole::_executeOnce() {
                  lowerCase, Globals.getDetectedDRAMSizeKB(), Globals.getDRAMSizeKB(),
                  dramSizeAssumedText());
   }
+
+  _displayResults(complete);
 
   setTextInk(*this);
   println();

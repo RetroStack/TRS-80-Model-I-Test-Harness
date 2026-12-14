@@ -29,10 +29,10 @@ wait    "opening screen 'Main Menu'" 5000
 select  "ROM"
 wait    "opening screen 'ROM'" 5000
 select  "ROM Detection"
-# Three pages before its verdict: DOWN, which does nothing else there,
+wait    "[WARN] ROM: RESULT INCONCLUSIVE" 60000
+# Three pages after its verdict: DOWN, which does nothing else there,
 # turns them.
 oled    press DOWN 3
-wait    "[WARN] ROM: RESULT INCONCLUSIVE" 60000
 press   MENU
 wait    "opening screen 'ROM'" 5000
 press   MENU

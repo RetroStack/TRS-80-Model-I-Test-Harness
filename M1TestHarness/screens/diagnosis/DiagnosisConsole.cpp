@@ -422,6 +422,8 @@ void DiagnosisConsole::_printSwap() {
   bool unused = false;
   Ledger::describePart(_offerFrom, from, sizeof(from), value, sizeof(value), onInterface);
   Ledger::describePart(_offerWith, with, sizeof(with), same, sizeof(same), unused);
+  // In the log before the page, which waits for a button where it is full.
+  logInfo(TX("Swap: offered %s and %s (%s)"), from, with, value);
 
   setInk(*this, Ink::STEP);
   printText(*this, TX("SWAP "));
@@ -444,7 +446,6 @@ void DiagnosisConsole::_printSwap() {
                          "with the chip. One fault at a time is assumed."));
   println();
   printWrappedIn(*this, Ink::PROMPT, TX("RIGHT: they are swapped. MENU: not now."));
-  logInfo(TX("Swap: offered %s and %s (%s)"), from, with, value);
 }
 
 // Every part, state by state: the ledger read again, not logged again.
@@ -459,6 +460,7 @@ void DiagnosisConsole::_printParts() {
 // The third page: whether to clear the ledger.
 void DiagnosisConsole::_printClear() {
   setPagingMode(PAGING_WAIT_BUTTON);
+  logInfo(TX("Ledger: clear asked"));  // before a page that can wait for a button
   printWrappedIn(*this, Ink::WARN,
                  Ledger::hasAnything()
                      ? F("Clear the ledger? Everything the tests recorded is forgotten, "
@@ -466,7 +468,6 @@ void DiagnosisConsole::_printClear() {
                      : F("Clear the ledger? Nothing is recorded."));
   println();
   printWrappedIn(*this, Ink::PROMPT, TX("RIGHT: clear it. MENU: keep it."));
-  logInfo(TX("Ledger: clear asked"));
 }
 
 void DiagnosisConsole::_executeOnce() {

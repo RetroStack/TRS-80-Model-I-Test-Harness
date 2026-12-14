@@ -32,9 +32,6 @@ namespace {
 // every sign.
 void targetPrintSign(ConsoleScreen& console, const __FlashStringHelper* what, bool seen,
                      const __FlashStringHelper* yes, const __FlashStringHelper* no) {
-  if (console.isSmallDisplay()) {
-    return;
-  }
   setTextInk(console);
   console.print(what);
   setInk(console, seen ? Ink::VALUE : Ink::TEXT);
@@ -135,36 +132,18 @@ void TargetConsole::_ask() {
             SeenWorking::SCAN_SAMPLES);
   }
 
-  const __FlashStringHelper* still = F("is still");
-  targetPrintSign(*this, F("RAS* "), signs.rasMoves, F("moves"), still);
-  targetPrintSign(*this, F("RD* "), signs.rdMoves, F("moves"), still);
-  targetPrintSign(*this, F("Pin 39 "), signs.pin39Low, F("at ground: a main board"),
-                  F("not at ground"));
-
+  // Every question first, and the log, before anything but the question
+  // is on the screen: a full page waits for a button there, and the log
+  // would wait with it.
   if (Target::isPassThrough(signs)) {
     // Nothing is asked: asking is taking the bus. A Model I whose RAS*
     // does not reach the cable looks the same.
-    if (small) {
-      stopped = Stopped::OUTWARD_SEEN;
-    } else {
-      printWrappedIn(*this, Ink::FAIL,
-                     TX("RD* moves and RAS* never does: the outward connector of an Expansion "
-                        "Interface, whose buffers drive these lines and the harness must not; "
-                        "or a Model I whose RAS* does not reach the cable (pin 1 of its edge "
-                        "connector). Move the cable to the Model I or to the interface's own "
-                        "bus connector, or clean the edge connector."));
-    }
+    stopped = Stopped::OUTWARD_SEEN;
   } else if (Globals.getTarget() == Target::Kind::PASS_THROUGH && !signs.rasMoves) {
     // Set to the outward connector, and nothing says that the cable has
     // moved: nothing is asked, as nothing takes the bus there.
     keptOutward = true;
-    if (small) {
-      stopped = Stopped::OUTWARD_KEPT;
-    } else {
-      printWrappedIn(*this, Ink::WARN,
-                     TX("Not asked: Target is EI outward and RAS* is still. If the cable has "
-                        "moved, choose with UP and DOWN."));
-    }
+    stopped = Stopped::OUTWARD_KEPT;
     logInfo(TX("Target: not asked, the target is EI outward and RAS* is still"));
   } else {
     BusScope bus;
@@ -181,29 +160,8 @@ void TargetConsole::_ask() {
         Target::askMemory(io, memory);
       }
       bus.release();
-      const __FlashStringHelper* silent = F("is silent");
-      targetPrintSign(*this, F("ROM's place "), signs.romDrives, F("answers"), silent);
-      targetPrintSign(*this, F("Keyboard port "), signs.keyboardDrives, F("answers"), silent);
-      if (wrHeldLow) {
-        if (!small) {
-          setTextInk(*this);
-          print(F("Interface clock "));
-          printLineIn(*this, Ink::WARN, TX("not asked: WR* is LOW"));
-        }
-      } else {
-        targetPrintSign(*this, F("Interface clock "), signs.timerAnswers, F("ticks"), silent);
-      }
-      if (memory.asked) {
-        targetPrintSign(*this, F("Memory 8000-FFFF "), memory.high, F("answers"), silent);
-      }
-      if (memory.high) {
-        targetPrintSign(*this, F("Memory at 4000 "), memory.low, F("answers"), silent);
-      }
-    } else if (small) {
-      stopped = Stopped::BUS_REFUSED;
     } else {
-      printBusRefused(*this);
-      printWrappedIn(*this, Ink::PROMPT, TX("Nothing asked: say what is there."));
+      stopped = Stopped::BUS_REFUSED;
     }
   }
 
@@ -223,6 +181,7 @@ void TargetConsole::_ask() {
     _choice = Target::Kind::PASS_THROUGH;
   }
   logInfo(TX("Target: RESULT proposed=%S"), Globals.getTargetString(_choice));
+
   if (small) {
     // The main menu's row shows what is set, where there is no room for it.
     Paging::newPage(*this);
@@ -235,6 +194,44 @@ void TargetConsole::_ask() {
       println(busRefusedText());
     }
   } else {
+    // Then what was heard and asked.
+    const __FlashStringHelper* still = F("is still");
+    targetPrintSign(*this, F("RAS* "), signs.rasMoves, F("moves"), still);
+    targetPrintSign(*this, F("RD* "), signs.rdMoves, F("moves"), still);
+    targetPrintSign(*this, F("Pin 39 "), signs.pin39Low, F("at ground: a main board"),
+                    F("not at ground"));
+    if (stopped == Stopped::OUTWARD_SEEN) {
+      printWrappedIn(*this, Ink::FAIL,
+                     TX("RD* moves and RAS* never does: the outward connector of an Expansion "
+                        "Interface, whose buffers drive these lines and the harness must not; "
+                        "or a Model I whose RAS* does not reach the cable (pin 1 of its edge "
+                        "connector). Move the cable to the Model I or to the interface's own "
+                        "bus connector, or clean the edge connector."));
+    } else if (stopped == Stopped::OUTWARD_KEPT) {
+      printWrappedIn(*this, Ink::WARN,
+                     TX("Not asked: Target is EI outward and RAS* is still. If the cable has "
+                        "moved, choose with UP and DOWN."));
+    } else if (stopped == Stopped::BUS_REFUSED) {
+      printBusRefused(*this);
+      printWrappedIn(*this, Ink::PROMPT, TX("Nothing asked: say what is there."));
+    } else {
+      const __FlashStringHelper* silent = F("is silent");
+      targetPrintSign(*this, F("ROM's place "), signs.romDrives, F("answers"), silent);
+      targetPrintSign(*this, F("Keyboard port "), signs.keyboardDrives, F("answers"), silent);
+      if (wrHeldLow) {
+        setTextInk(*this);
+        print(F("Interface clock "));
+        printLineIn(*this, Ink::WARN, TX("not asked: WR* is LOW"));
+      } else {
+        targetPrintSign(*this, F("Interface clock "), signs.timerAnswers, F("ticks"), silent);
+      }
+      if (memory.asked) {
+        targetPrintSign(*this, F("Memory 8000-FFFF "), memory.high, F("answers"), silent);
+      }
+      if (memory.high) {
+        targetPrintSign(*this, F("Memory at 4000 "), memory.low, F("answers"), silent);
+      }
+    }
     println();
     if (_launchedFromMenu) {
       setTextInk(*this);
