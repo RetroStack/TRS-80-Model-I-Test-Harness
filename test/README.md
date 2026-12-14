@@ -128,7 +128,8 @@ after `Ledger: BEGIN` (`M1TestHarness/LedgerLog.h`), and `scripts/diagnosis/repl
 the last ledger of a log back and writes it from the tables and rules of this tree. The same
 lines as the log's mean that the rules say so for that evidence; others, that the tables or
 the rules have changed since. `test_ledger_replay` replays ledgers the simulated bench logged,
-line for line.
+line for line. A report of 1.6.0 to 1.7.0 has no `Ledger: map` lines in its ledger: the replay
+leaves them out there too, and says so.
 
 ```sh
 c++ -std=gnu++11 -I M1TestHarness scripts/diagnosis/replay.cpp -o replay

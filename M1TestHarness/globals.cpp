@@ -458,11 +458,10 @@ void logSystemReport() {
   // The ledger, also while a swap is being judged and nothing is recorded
   // yet; "Ledger: empty" otherwise, so that a report without one can be told
   // from that of an older firmware.
+  // The same lines as the Diagnosis screen's, each board's map link last: the
+  // 128x64 panels have no map, and replay.cpp writes them too.
   if (Ledger::hasAnything()) {
-    Ledger::logBegin();
-    Ledger::LineWriter ledger = Ledger::logWriter();
-    Ledger::read(ledger);
-    Ledger::logEnd();
+    Ledger::logLedger();
   } else {
     Ledger::logEmpty();
   }

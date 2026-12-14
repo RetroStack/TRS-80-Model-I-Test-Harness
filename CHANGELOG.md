@@ -218,6 +218,16 @@ new, which makes it a minor version.
   128x64 panel the screen is five short lines (`Seen 2 of 6, not yet:`, `Stick: none`) that
   never wait; it printed seven into a page of five.
 
+### Report and log format
+
+- The report's ledger has its map lines. 1.6.0 ended every ledger with a `Ledger: map` line
+  for each board of its table, and said the report's did too; only the Diagnosis screen's
+  had them. The report, the text a support request carries, now writes the ledger as the
+  screen does, map lines last - on a 128x64 panel, which has no map, the only way to the
+  board's picture. `scripts/diagnosis/replay.cpp` called every report with a table "differs
+  from the log", the answer that means the tables or rules changed; it now replays a report
+  of 1.6.0 to 1.7.0 without the map lines, as logged, and says so.
+
 ### Host tests and checks
 
 - The host tests compile with glibc: three headers named a constant `CHAR_WIDTH`, which

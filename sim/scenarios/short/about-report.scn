@@ -67,6 +67,8 @@ expect  "Report: BEGIN" 10000
 expect  "Ledger: evidence target=2 board=4" 10000
 expect  "Ledger: evidence swap pending=1" 5000
 expect  "Ledger: swapped Z19 and Z18: waiting, run again Bus Check" 10000
+# Each board's map link ends the report's ledger, as it ends the screen's.
+expect  "Ledger: map https://retrostack.github.io/h/?v=1&b=g" 10000
 expect  "Report: END" 10000
 
 # A change of Board Rev drops the swap being judged, and says so.

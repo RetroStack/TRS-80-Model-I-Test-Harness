@@ -49,31 +49,36 @@ __attribute__((noinline)) void logJudged(LineWriter& log,
   logEnd();
 }
 
-// The ledger judged by its table and told, the log first. Out of line: the
-// judged ledger, some 400 bytes, is on the stack only where there is a table
-// to judge by, not below the page of a ledger without one.
-__attribute__((noinline)) void judgeThenTell(Reader& page, LineWriter& log,
+// The ledger judged by its table and told, the log first, then `page` where
+// there is one. Out of line: the judged ledger, some 400 bytes, is on the
+// stack only where there is a table to judge by, not below the page of a
+// ledger without one.
+__attribute__((noinline)) void judgeThenTell(Reader* page, LineWriter& log,
                                              const FaultDictionary::Dictionary& dictionary) {
   const Diagnosis::Evidence& evidence = Globals.getEvidence();
   Judged judged;
   judgeLedger(dictionary, evidence, judged);
   logJudged(log, dictionary, judged);
-  tellLedger(page, dictionary, judged, evidence, Globals.getSwap(), Globals.getAreasRecorded(),
-             hasResult, (uint8_t)Globals.getTarget());
+  if (page != nullptr) {
+    tellLedger(*page, dictionary, judged, evidence, Globals.getSwap(), Globals.getAreasRecorded(),
+               hasResult, (uint8_t)Globals.getTarget());
+  }
 }
 
-// The ledger told, the log first, after its BEGIN line. Out of line, and
-// logBegin() too: the table and the judged ledger are not on the stack while
-// "Ledger: BEGIN" is formatted, the deepest point there was on the
-// Diagnosis screen.
-__attribute__((noinline)) void judgeThenRead(Reader& page) {
+// The ledger told, the log first, after its BEGIN line, then `page` where
+// there is one. Out of line, and logBegin() too: the table and the judged
+// ledger are not on the stack while "Ledger: BEGIN" is formatted, the
+// deepest point there was on the Diagnosis screen.
+__attribute__((noinline)) void judgeThenRead(Reader* page) {
   const Diagnosis::Evidence& evidence = Globals.getEvidence();
   LineWriter log = logWriter();
   FaultDictionary::Dictionary dictionary;
   if (!tableFor(Globals.getTarget(), Globals.getBoardRevision(), dictionary)) {
     tellWithoutTable(log, evidence);
     logEnd();
-    tellWithoutTable(page, evidence);
+    if (page != nullptr) {
+      tellWithoutTable(*page, evidence);
+    }
     return;
   }
   judgeThenTell(page, log, dictionary);
@@ -83,7 +88,12 @@ __attribute__((noinline)) void judgeThenRead(Reader& page) {
 
 void logThenRead(Reader& page) {
   logBegin();
-  judgeThenRead(page);
+  judgeThenRead(&page);
+}
+
+void logLedger() {
+  logBegin();
+  judgeThenRead(nullptr);
 }
 
 // The names are the log's (LedgerLog.h).

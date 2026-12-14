@@ -35,6 +35,9 @@ struct Recorded {
   // Its lines from the first after the evidence to the last before END,
   // each from its level on: "[ERR ] Ledger: suspect Z19 ...".
   std::vector<std::string> lines;
+  // Whether a "Ledger: map" line is among them: every ledger with a table
+  // ends with them since 1.6.0, but the system report's only since 1.8.0.
+  bool mapped = false;
 
   Recorded() {
     evidence.clear();
@@ -161,6 +164,7 @@ inline Recorded readLog(std::istream& in) {
       }
       open = false;
     } else {
+      current.mapped = current.mapped || text.find("Ledger: map ") != std::string::npos;
       current.lines.push_back(text);
     }
   }
@@ -193,8 +197,11 @@ inline bool hasResult(TestArea area) {
 }  // namespace detail
 
 // The ledger of `recorded`, computed again and written as the harness
-// writes it: the lines Recorded::lines has.
-inline std::vector<std::string> replay(const Recorded& recorded) {
+// writes it: the lines Recorded::lines has. A ledger with a table and no map
+// line - the system report's from 1.6.0 to 1.7.0 - is written without them,
+// so that such a report replays as logged; `mapLeftOut`, where given, says
+// whether that was the case.
+inline std::vector<std::string> replay(const Recorded& recorded, bool* mapLeftOut = nullptr) {
   std::vector<std::string> lines;
   detail::written() = &lines;
   detail::results() = recorded.results;
@@ -204,7 +211,11 @@ inline std::vector<std::string> replay(const Recorded& recorded) {
       Ledger::tableFor((Target::Kind)recorded.target, (BoardRevision)recorded.board, dictionary);
   Ledger::readLedger(writer, table ? &dictionary : nullptr, recorded.evidence, recorded.swap,
                      recorded.areas, detail::hasResult, recorded.target);
-  if (table) {  // and each board's link, as the harness ends its ledger (1.6.0)
+  if (mapLeftOut != nullptr) {
+    *mapLeftOut = table && !recorded.mapped;
+  }
+  // And each board's link, as the harness ends its ledger (1.6.0).
+  if (table && recorded.mapped) {
     Ledger::Judged judged;
     Ledger::judgeLedger(dictionary, recorded.evidence, judged);
     Ledger::mapLines(dictionary, judged, detail::keep);

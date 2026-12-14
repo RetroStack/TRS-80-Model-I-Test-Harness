@@ -8,6 +8,11 @@
 // changed since that firmware. The exit status is 0 for the same lines, 1
 // for others, 2 when the log has no ledger with evidence lines.
 //
+// A ledger ends with a "Ledger: map" line for each board of its table
+// (1.6.0); the system report's has them since 1.8.0. A ledger with a table
+// and no map line - a report of 1.6.0 to 1.7.0 - is replayed without them,
+// and the tool says so.
+//
 //   c++ -std=gnu++11 -I M1TestHarness scripts/diagnosis/replay.cpp -o replay
 //   ./replay serial.log          (or - for the standard input)
 
@@ -35,9 +40,14 @@ int main(int argc, char** argv) {
     std::cerr << "replay: no ledger with evidence lines (Ledger: evidence, 1.3.0 and later)\n";
     return 2;
   }
-  const std::vector<std::string> lines = LedgerReplay::replay(recorded);
+  bool mapLeftOut = false;
+  const std::vector<std::string> lines = LedgerReplay::replay(recorded, &mapLeftOut);
   for (const std::string& line : lines) {
     std::cout << line << "\n";
+  }
+  if (mapLeftOut) {
+    std::cerr << "replay: the log's ledger has no map lines, as a report of 1.6.0 to 1.7.0 has "
+                 "none: they are left out\n";
   }
   if (lines == recorded.lines) {
     std::cerr << "replay: the same as the log\n";

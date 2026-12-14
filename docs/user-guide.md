@@ -397,7 +397,8 @@ the board on RetroStack's site with every part coloured the same way, beside its
 Any button leads back to the map. The link holds the parts and their states and nothing
 else. The 128x64 panels have no map: the board would be 13 pixels tall, and the parts'
 states, told apart by colour, could not be. The serial log has each board's link, as the
-ledger's last `Ledger: map` lines, on every panel.
+ledger's last `Ledger: map` lines, on every panel - the Diagnosis screen's ledger and the one
+in About's report alike.
 
 The suspects come first, the most telling at the top, each with what it explains: `Z19
 4116: DRAM 4000 bit 3`. A `~` after a line means that this part explains only some of what

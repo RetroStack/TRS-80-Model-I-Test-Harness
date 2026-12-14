@@ -32,6 +32,10 @@ void read(Reader& reader);
 // has it, and a page that waits for a button does not hold the log up.
 void logThenRead(Reader& page);
 
+// The same ledger into the serial log alone, its map lines included: the
+// system report's (logSystemReport()).
+void logLedger();
+
 // The reader that writes the ledger into the serial log, a line per call:
 // "Ledger: suspect Z19 4116 explains "DRAM 4000 bit 3" alone=1" (LedgerLog.h).
 LineWriter logWriter();

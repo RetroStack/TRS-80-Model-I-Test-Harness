@@ -93,17 +93,70 @@ const char* const JUDGED =
 [INFO] Ledger: END
 )";
 
+// The system report (About) with the ledger of OFFERED, as the bench logged it
+// before 1.8.0 wrote the report's map lines (sim/scenarios/short/ram-ledger-
+// report): a report of 1.6.0 to 1.7.0 in the field ends its ledger the same
+// way, with no map line.
+const char* const REPORT_WITHOUT_MAP =
+    R"([INFO] Report: BEGIN
+[INFO] Report: target=Model I board=Rev G lowerCase=No dramSize=16KB assumed dramDetected=0KB
+[INFO] Report: busCheck=INCONCLUSIVE detection=INCONCLUSIVE dram=none vram=none rom=INCONCLUSIVE eiCheck=none eiRam=none
+[INFO] Ledger: BEGIN board=Rev G passed=95 failed=1 ran=no target=Model I
+[INFO] Ledger: evidence target=2 board=4 ran=0 picture=0 results=13 areas=13 passed=FFFFFFFFFFFFFFFF8FFFF70000FF070000000000 failed=0000000000000000000008000000000000000000
+[INFO] Ledger: suspect=4 undecided=0 untested=0 partly=11 good=110 seen=0 eye=0 unreached=31
+[INFO] Ledger: swap Z19 with Z18 (4116)
+[ERR ] Ledger: suspect Z19 4116 explains "DRAM 4000 bit 3" alone=1
+[ERR ] Ledger: suspect Z33 2364_20L explains "DRAM 4000 bit 3" alone=1
+[ERR ] Ledger: suspect Z34 2332_20L_21L explains "DRAM 4000 bit 3" alone=1
+[ERR ] Ledger: suspect Z68 74LS367 explains "DRAM 4000 bit 3" alone=1
+[INFO] Ledger: next ROM Detection decides=7
+[INFO] Ledger: then DRAM Tests
+[INFO] Ledger: PARTLY TESTED: Z3 Z21 Z36 Z52 Z67 Z73-74 kb.Z1-4
+[INFO] Ledger: TESTED GOOD: J4 R50-51 R58 Z7 Z13-18 Z20 Z22 Z24-25 Z27-28 Z30-31 Z35 Z37-39
+[INFO] Ledger: TESTED GOOD: Z42-49 Z51 Z53-55 Z59-64 Z71-72 Z75-76 kb.SW1-65
+[INFO] Ledger: OUT OF REACH: Q1-6 Y1 Z1-2 Z4-6 Z8-12 Z23 Z26 Z29 Z32 Z40-41 Z50 Z56-58
+[INFO] Ledger: OUT OF REACH: Z65-66 Z69-70
+[INFO] Ledger: END
+[INFO] Report: END
+)";
+
+// The report as 1.8.0 writes it, its ledger ended by the map lines as the
+// screen's is: a swap being judged, nothing recorded since
+// (sim/scenarios/short/about-report, its second report).
+const char* const REPORT =
+    R"([INFO] Report: BEGIN
+[INFO] Report: target=Model I board=Rev G lowerCase=No dramSize=16KB assumed dramDetected=0KB
+[INFO] Report: busCheck=INCONCLUSIVE detection=INCONCLUSIVE dram=none vram=none rom=INCONCLUSIVE eiCheck=none eiRam=none
+[INFO] Ledger: BEGIN board=Rev G passed=0 failed=0 ran=no target=Model I
+[INFO] Ledger: evidence target=2 board=4 ran=0 picture=0 results=13 areas=00 passed=0000000000000000000000000000000000000000 failed=0000000000000000000000000000000000000000
+[INFO] Ledger: evidence swap pending=1 from=29 with=28 areas=02 ran=FFFFFFFFFFFFFFFF8FFFFF0000FF070000000000 failed=0000000000000000000008000000000000000000 cleared=-
+[INFO] Ledger: suspect=0 undecided=0 untested=125 partly=0 good=0 seen=0 eye=0 unreached=31
+[INFO] Ledger: swapped Z19 and Z18: waiting, run again Bus Check
+[INFO] Ledger: next HW Detection decides=1714
+[INFO] Ledger: NOT TESTED: J4 R50-51 R58 Z3 Z7 Z13-22 Z24-25 Z27-28 Z30-31 Z33-39 Z42-49
+[INFO] Ledger: NOT TESTED: Z51-55 Z59-64 Z67-68 Z71-76 kb.SW1-65 kb.Z1-4
+[INFO] Ledger: OUT OF REACH: Q1-6 Y1 Z1-2 Z4-6 Z8-12 Z23 Z26 Z29 Z32 Z40-41 Z50 Z56-58
+[INFO] Ledger: OUT OF REACH: Z65-66 Z69-70
+[INFO] Ledger: map https://retrostack.github.io/h/?v=1&b=g&p=J4.Q1-6.R50-51.R58.Y1.Z1-76&s=X__6S_6_6__6SSSSXS6XS6SSS_SSSS6SS_6SSX6X6SSX
+[INFO] Ledger: map https://retrostack.github.io/h/?v=1&b=k&p=SW1-65.Z1-4&s=SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSX
+[INFO] Ledger: END
+[INFO] Report: END
+)";
+
 LedgerReplay::Recorded readOf(const char* log) {
   std::istringstream in(log);
   return LedgerReplay::readLog(in);
 }
 
-// Computed again from its evidence, the ledger is the one the log has.
-void replaysAsLogged(const char* log) {
+// Computed again from its evidence, the ledger is the one the log has - with
+// its map lines left out where `mapLeftOut`: a table and no map line logged.
+void replaysAsLogged(const char* log, bool mapLeftOut = false) {
   const LedgerReplay::Recorded recorded = readOf(log);
   TEST_ASSERT_TRUE_MESSAGE(recorded.found, "the log has a ledger with its evidence");
   TEST_ASSERT_TRUE(recorded.lines.size() > 1);
-  const std::vector<std::string> lines = LedgerReplay::replay(recorded);
+  bool leftOut = !mapLeftOut;
+  const std::vector<std::string> lines = LedgerReplay::replay(recorded, &leftOut);
+  TEST_ASSERT_EQUAL_MESSAGE(mapLeftOut, leftOut, "whether the map lines are left out");
   TEST_ASSERT_EQUAL_UINT32(recorded.lines.size(), lines.size());
   for (size_t i = 0; i < lines.size(); i++) {
     TEST_ASSERT_EQUAL_STRING(recorded.lines[i].c_str(), lines[i].c_str());
@@ -205,6 +258,21 @@ void test_the_last_ledger_of_a_log_replays_as_logged() {
   replaysAsLogged(JUDGED);
 }
 
+// A report of 1.6.0 to 1.7.0 has a table and no map line: its ledger replays
+// as logged, the map lines left out - and the replay says so.
+void test_a_report_without_map_lines_replays_as_logged() {
+  TEST_ASSERT_FALSE(readOf(REPORT_WITHOUT_MAP).mapped);
+  replaysAsLogged(REPORT_WITHOUT_MAP, true);
+}
+
+// A report of 1.8.0 ends its ledger with the map lines, which are replayed.
+void test_a_report_with_map_lines_replays_as_logged() {
+  const LedgerReplay::Recorded recorded = readOf(REPORT);
+  TEST_ASSERT_TRUE(recorded.mapped);
+  TEST_ASSERT_TRUE(recorded.swap.pending);
+  replaysAsLogged(REPORT);
+}
+
 // A log of a firmware before 1.3.0 has no evidence lines: nothing to replay.
 void test_a_ledger_without_evidence_lines_is_not_replayed() {
   TEST_ASSERT_FALSE(readOf("[INFO] Ledger: BEGIN board=Rev G passed=1 failed=0 ran=no "
@@ -234,6 +302,8 @@ int main() {
   RUN_TEST(test_a_board_without_a_table_replays_as_logged);
   RUN_TEST(test_a_swap_offered_replays_as_logged);
   RUN_TEST(test_the_last_ledger_of_a_log_replays_as_logged);
+  RUN_TEST(test_a_report_without_map_lines_replays_as_logged);
+  RUN_TEST(test_a_report_with_map_lines_replays_as_logged);
   RUN_TEST(test_a_ledger_without_evidence_lines_is_not_replayed);
   RUN_TEST(test_an_interface_alone_is_computed_on_its_own_table);
   return UNITY_END();

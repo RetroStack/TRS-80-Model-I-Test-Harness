@@ -54,6 +54,9 @@ press   RIGHT
 expect  "Report: BEGIN" 10000
 expect  "Ledger: BEGIN board=Rev G" 20000
 expect  "Ledger: suspect Z19 4116 explains \"DRAM 4000 bit 3\" alone=1" 20000
+# The report's ledger ends as the screen's, with each board's map link: the
+# 128x64 panels have no map (1.8.0).
+expect  "Ledger: map https://retrostack.github.io/h/?v=1&b=g" 20000
 expect  "Report: END" 20000
 atleast "minFree=" 400
 
