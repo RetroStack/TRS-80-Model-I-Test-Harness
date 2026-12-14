@@ -8,6 +8,9 @@ name    A healthy Rev G: the VRAM, DRAM and ROM viewers each turn a page
 # The OLED images run it too (sh sim/run.sh oled), whose viewers show a
 # 128x64 page. At the start the Bus Check's and HW Detection's pages there
 # hold five lines and each waits out its time before going on.
+#
+# A page of the ST7796 image takes the bus for about 8.6 s while it draws, and
+# the Arduino IDE build draws slower than PlatformIO's: each page gets 20 s.
 
 target  model-i revg
 oled    wait "opening screen 'HW Detection'" 90000
@@ -17,11 +20,11 @@ select  "Video"
 wait    "opening screen 'Video'" 5000
 select  "VRAM Viewer"
 wait    "opening screen 'VRAM Viewer'" 5000
-expect  "VRAM: viewer page 3C00" 10000
+expect  "VRAM: viewer page 3C00" 20000
 press   DOWN
-expect  "VRAM: viewer page " 10000
+expect  "VRAM: viewer page " 20000
 press   UP
-expect  "VRAM: viewer page 3C00" 10000
+expect  "VRAM: viewer page 3C00" 20000
 press   MENU
 wait    "opening screen 'Video'" 5000
 press   MENU
@@ -31,11 +34,11 @@ select  "DRAM"
 wait    "opening screen 'DRAM'" 5000
 select  "DRAM Viewer"
 wait    "opening screen 'DRAM Viewer'" 5000
-expect  "DRAM: viewer page 4000" 10000
+expect  "DRAM: viewer page 4000" 20000
 press   DOWN
-expect  "DRAM: viewer page " 10000
+expect  "DRAM: viewer page " 20000
 press   UP
-expect  "DRAM: viewer page 4000" 10000
+expect  "DRAM: viewer page 4000" 20000
 press   MENU
 wait    "opening screen 'DRAM'" 5000
 press   MENU
@@ -45,11 +48,11 @@ select  "ROM"
 wait    "opening screen 'ROM'" 5000
 select  "ROM Viewer"
 wait    "opening screen 'ROM Viewer'" 5000
-expect  "ROM: viewer page 0000" 10000
+expect  "ROM: viewer page 0000" 20000
 press   DOWN
-expect  "ROM: viewer page " 10000
+expect  "ROM: viewer page " 20000
 press   UP
-expect  "ROM: viewer page 0000" 10000
+expect  "ROM: viewer page 0000" 20000
 press   MENU
 wait    "opening screen 'ROM'" 5000
 
