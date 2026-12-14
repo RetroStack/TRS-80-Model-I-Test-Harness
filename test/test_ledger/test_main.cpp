@@ -438,6 +438,37 @@ void test_the_offer_comes_with_the_next_test() {
   Told allRun;
   read(allRun, evidence, everyResult);
   TEST_ASSERT_EQUAL_UINT8(SwapCheck::NO_AREA, allRun.then);
+
+  // The screen has one NEXT line: ROM Detection while it has not run, the
+  // suite in its place once it has, and nothing once every suite has run.
+  const uint8_t noSwap = SwapCheck::NO_AREA;
+  TEST_ASSERT_TRUE(Ledger::testStands(asked.nextTest, asked.then, noSwap));
+  TEST_ASSERT_FALSE_MESSAGE(Ledger::testStands(passedOver.nextTest, passedOver.then, noSwap),
+                            "ROM Detection has run: the suite is NEXT, not it");
+  TEST_ASSERT_FALSE_MESSAGE(Ledger::testStands(allRun.nextTest, allRun.then, noSwap),
+                            "ROM Detection has run: nothing is NEXT, not it");
+}
+
+// Whether the test the ledger asks for stands: it does while it has not
+// run, and an operator's test only where no suite goes before it; never
+// where none is asked, or where a swap owes a test to run again first.
+void test_the_test_asked_stands_only_where_nothing_takes_its_place() {
+  const uint8_t dram = (uint8_t)TestArea::DRAM;
+  const uint8_t none = SwapCheck::NO_AREA;
+  const uint8_t standing = Ledger::NO_SUITE_OFFERED;
+  // Not run: it stands. Run: the suite, or nothing, in its place.
+  TEST_ASSERT_TRUE(Ledger::testStands(Test::ROM_DETECTION, standing, none));
+  TEST_ASSERT_FALSE(Ledger::testStands(Test::ROM_DETECTION, dram, none));
+  TEST_ASSERT_FALSE(Ledger::testStands(Test::ROM_DETECTION, none, none));
+  // The operator's tests wait for the suites.
+  TEST_ASSERT_TRUE(Ledger::testStands(Test::KEYBOARD, standing, none));
+  TEST_ASSERT_FALSE(Ledger::testStands(Test::KEYBOARD, dram, none));
+  TEST_ASSERT_FALSE(Ledger::testStands(Test::EI_WRITES, (uint8_t)TestArea::EI_RAM, none));
+  // None asked, or a swap's test first.
+  TEST_ASSERT_FALSE(Ledger::testStands(Test::NONE, standing, none));
+  TEST_ASSERT_FALSE(Ledger::testStands(Test::NONE, dram, none));
+  TEST_ASSERT_FALSE(
+      Ledger::testStands(Test::ROM_DETECTION, standing, (uint8_t)TestArea::BUS_CHECK));
 }
 
 void test_without_a_table_only_the_failures_are_told() {
@@ -553,6 +584,7 @@ int main(int, char**) {
   RUN_TEST(test_without_a_table_only_the_failures_are_told);
   RUN_TEST(test_the_suites_are_offered_in_turn_and_then_nothing);
   RUN_TEST(test_the_offer_comes_with_the_next_test);
+  RUN_TEST(test_the_test_asked_stands_only_where_nothing_takes_its_place);
   RUN_TEST(test_a_machine_off_then_on_is_not_one_where_nothing_answers);
   RUN_TEST(test_nothing_answers_on_a_board_that_keeps_no_bit_6);
   RUN_TEST(test_one_bad_cell_the_quick_probe_missed_is_a_failure);

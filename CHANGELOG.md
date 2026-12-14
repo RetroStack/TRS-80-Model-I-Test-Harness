@@ -165,6 +165,11 @@ new, which makes it a minor version.
   and a viewer's footer (`RT:Next`, `RT:Dump`), show what they did before, where "Again?"
   stayed although the next press asked again rather than answered. Board Rev and Signal Gen
   already did so with their own questions.
+- Diagnosis has one NEXT line. Where the test the ledger asks for had run already - ROM
+  Detection on ROMs it does not know, EI Check on an interface whose clock does not run -
+  the page said "NEXT: ROM Detection (RIGHT): decides 103 faults" and, below it, "NEXT: DRAM
+  Tests (RIGHT)" or "NEXT: nothing is left to ask.", and RIGHT opened the second. Only the
+  second is shown now. The log is as before.
 - The cassette tests ask for the cassette cable in the Model I's own socket, not in an
   Expansion Interface's, whose cassette sockets go through a relay the harness does not
   switch: in what the run needs, and in the advice when nothing came back. The user guide

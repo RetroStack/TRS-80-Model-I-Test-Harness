@@ -76,6 +76,15 @@ static_assert(SwapCheck::CLEARED_MAX >= SUSPECTS_LISTED,
 
 const uint8_t NO_SUITE_OFFERED = 0xFE;  // see Reader::next()
 
+// Whether the test the ledger asks for is the one to run next, as next()
+// tells it: one is asked, no swap owes a test to run again first (`owed`, a
+// TestArea, or SwapCheck::NO_AREA), and no suite is offered in its place
+// (`then`). Where it does not stand, the screen names that suite, nothing or
+// the swap's test in its place: one line for what RIGHT opens, never two.
+inline bool testStands(Diagnosis::Test test, uint8_t then, uint8_t owed) {
+  return test != Diagnosis::Test::NONE && owed == SwapCheck::NO_AREA && then == NO_SUITE_OFFERED;
+}
+
 // When the ledger asks for no test, or for one that has run and decided
 // nothing - ROM Detection on ROMs it does not know - the suites go further
 // than the quick probes of hardware detection: every cell, every pattern.

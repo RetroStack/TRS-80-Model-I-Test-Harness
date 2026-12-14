@@ -404,9 +404,10 @@ chip of that bit, the two ROMs and a data buffer, which all sit on the same line
 parts nothing has asked about; RIGHT opens it, and leaving that test leads back here. In the
 example it is ROM Detection: with the ROMs reading as they should, the chip is the one suspect
 left. When the ledger has nothing left to ask - or asks for a test you have run already, as
-ROM Detection is on ROMs it does not know - it offers the DRAM and VRAM tests, which go
-through every cell where hardware detection tries a few, and EI RAM where there is an
-Expansion Interface.
+ROM Detection is on ROMs it does not know - NEXT offers the DRAM and VRAM tests in its
+place, which go through every cell where hardware detection tries a few, and EI RAM where
+there is an Expansion Interface; once they have run, "NEXT: nothing is left to ask." There
+is one NEXT line, and RIGHT opens what it names.
 
 The two tests that need you - the [keyboard](#keyboard), every key pressed, and
 [EI Writes](#ei-writes), which writes to the interface once you agree - are named only where
@@ -414,9 +415,8 @@ no other test would decide anything, and after those RAM tests. A swap is offere
 them, not after them.
 
 **SWAP.** When the suspects are several and no test is left that would tell them apart -
-NEXT names nothing, a test you have run already, or one of the two that need you - the
-ledger offers the repairer's next
-step, as its last line: `SELECT: swap Z19 with Z18 (4116)`. It is the first suspect that has
+NEXT names a RAM test, nothing, or one of the two that need you - the ledger offers the
+repairer's next step, as its last line: `SELECT: swap Z19 with Z18 (4116)`. It is the first suspect that has
 a part of its own type on the same board that is tested good, the nearest in number. ROMs
 and the character generator are never offered: the same type, other contents. Nor are the
 straps.
