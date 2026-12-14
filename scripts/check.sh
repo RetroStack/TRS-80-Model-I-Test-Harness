@@ -292,6 +292,15 @@ else
   fail "scripts/boardsim/test_parts.py:"
   echo "$parts_tests" | tail -n 20 | sed 's/^/        /'
 fi
+#     And build_id.py's header, through the C++ preprocessor with BuildId.h,
+#     gives each id from the command line or the header on its own
+#     (scripts/test_build_id.py).
+if build_id_tests="$(python3 -B scripts/test_build_id.py 2>&1)"; then
+  pass "the build ids are taken one by one"
+else
+  fail "scripts/test_build_id.py:"
+  echo "$build_id_tests" | tail -n 20 | sed 's/^/        /'
+fi
 
 # 14. What changes the DRAM refresh, holds the bus without it, or shorts the
 #     cassette relay's contacts appears only where docs/constraints.md allows

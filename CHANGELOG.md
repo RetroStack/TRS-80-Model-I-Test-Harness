@@ -449,6 +449,14 @@ new, which makes it a minor version.
   those of the trace comparison. CONTRIBUTING says how a change that must not change what
   the harness does is shown: the same trace of every line and the same log, before and
   after it.
+- A PlatformIO build given one of the two build ids takes the other from
+  `scripts/build_id.py`. The header it writes was included only where the firmware's id
+  was not given, so `-DHARNESS_BUILD_ID` alone reported `libraryId=unknown`, and
+  `-DHARNESS_LIBRARY_ID` alone defined the macro twice, which `-Werror` stops. The header
+  now defines each in its own `#ifndef`, and `M1TestHarness/BuildId.h` includes it
+  wherever it is found. `scripts/test_build_id.py`, which `scripts/check.sh` rule 13 runs,
+  puts the script's header and `BuildId.h` through the C++ preprocessor for every way the
+  ids are given. Builds that give neither or both are unchanged.
 
 ### Simulated bench
 

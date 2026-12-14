@@ -90,13 +90,15 @@
 //
 // It has no default here, because nobody sets it by hand:
 //   PlatformIO   scripts/build_id.py writes `git describe --always --dirty`
-//                into a generated header that globals.cpp includes.
+//                into a generated header that BuildId.h includes.
 //   arduino-cli  pass -DHARNESS_BUILD_ID=\"...\" as above; the CI job does.
 //   Arduino IDE  nothing sets it, and it reads "dev".
 //
 // HARNESS_LIBRARY_ID, the commit of the TRS-80 Model I library, comes from
 // the same places - build_id.py, or -DHARNESS_LIBRARY_ID=\"...\" in CI - and
-// reads "unknown" where nothing sets it. The report shows it.
+// reads "unknown" where nothing sets it. The report shows it. Each of the two
+// is taken on its own: one given with -D, the other still comes from
+// build_id.py.
 
 // ---------------------------------------------------------------------------
 // One firmware: what every build has

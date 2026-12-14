@@ -122,8 +122,11 @@ One setting stops the bus being taken at all: with the target "EI outward", `Bus
 refuses, and so do the two paths that work on the pins directly.
 
 Build options are macros in `config.h`, all starting with `HARNESS_`: since 1.7.0 the display
-and the logo's time, every feature in every build. One screen class serves the DRAM, video
-RAM and EI RAM suites: on the AVR each class's table of virtual functions takes static RAM.
+and the logo's time, every feature in every build. The two build ids, `HARNESS_BUILD_ID` and
+`HARNESS_LIBRARY_ID`, are taken in `BuildId.h`, which only `globals.cpp` includes, each on
+its own from the command line or from `scripts/build_id.py`'s header (tested by
+`scripts/test_build_id.py`). One screen class serves the DRAM, video RAM and EI RAM suites:
+on the AVR each class's table of virtual functions takes static RAM.
 
 ## Where logic lives
 

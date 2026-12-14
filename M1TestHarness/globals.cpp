@@ -2,6 +2,7 @@
 
 #include <ConsoleScreen.h>
 
+#include "./BuildId.h"
 #include "./BusScope.h"
 #include "./ConsoleStyle.h"
 #include "./Ledger.h"
@@ -12,22 +13,12 @@
 // Store version string in PROGMEM to save RAM
 const char GlobalsClass::VERSION[] PROGMEM = "1.8.0";
 
-// HARNESS_BUILD_ID (config.h): from the command line, or from the header
-// that scripts/build_id.py generates for a PlatformIO build, or "dev".
-#if !defined(HARNESS_BUILD_ID) && defined(__has_include)
-#if __has_include(<harness_build_id.h>)
-#include <harness_build_id.h>
-#endif
-#endif
-#ifndef HARNESS_BUILD_ID
-#define HARNESS_BUILD_ID "dev"
-#endif
+// HARNESS_BUILD_ID and HARNESS_LIBRARY_ID (config.h): the firmware's commit
+// and the library's, each from the command line, or from the header that
+// scripts/build_id.py generates for a PlatformIO build, or "dev" and
+// "unknown" (BuildId.h).
 const char GlobalsClass::BUILD_ID[] PROGMEM = HARNESS_BUILD_ID;
 
-// HARNESS_LIBRARY_ID (config.h): the library's commit, from the same places.
-#ifndef HARNESS_LIBRARY_ID
-#define HARNESS_LIBRARY_ID "unknown"
-#endif
 namespace {
 const char LIBRARY_ID[] PROGMEM = HARNESS_LIBRARY_ID;
 }  // namespace
