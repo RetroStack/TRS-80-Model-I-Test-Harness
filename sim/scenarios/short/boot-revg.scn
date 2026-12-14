@@ -8,6 +8,11 @@ name    A healthy Rev G: boot, bus check, hardware detection
 target  model-i revg
 
 expect  "Boot: TRS-80 Model I Test Harness" 2000
+# The build line names the library's commit after its version: 12 digits of
+# hex where the build was given them (CI, tools that pin the library),
+# "unknown" where not. A version can name two commits.
+expect  "Boot: build " 2000
+expect  ", library 2.2.1 " 2000
 expect  "Boot: DRAM refresh OCR2A=200" 2000
 # No joystick on the shield: with their pull-ups on, both axes read full
 # scale (JoystickPresence.h), and the joystick stays off.

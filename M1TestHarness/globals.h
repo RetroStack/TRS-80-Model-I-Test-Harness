@@ -52,10 +52,13 @@ class GlobalsClass {
   SerialLogger logger;
   Video video;
 
-  // Both are in flash (PROGMEM). Print them as a flash string - with %S in a
+  // All three are in flash (PROGMEM). Print them as a flash string - with %S in a
   // log format, or cast to const __FlashStringHelper* - never as a char*.
   static const char VERSION[];   // as in the top entry of CHANGELOG.md (scripts/version.sh)
   static const char BUILD_ID[];  // which source this was built from, see config.h
+  // The library's commit, see config.h: one version of the library can name
+  // two commits. The boot line and the report write it.
+  static const char LIBRARY_ID[];
 
   GlobalsClass();
 

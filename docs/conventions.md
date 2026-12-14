@@ -342,7 +342,7 @@ Every line starts with the area it comes from:
 
 | Tag | Area |
 | --- | --- |
-| `Boot` | Start-up: version, build, display, the joystick found or not, free RAM |
+| `Boot` | Start-up: version, build, the library's version and commit, display, the joystick found or not, free RAM |
 | `Config` | A setting that changed |
 | `Target` | What is on the cable: the signs heard, the questions asked, what is proposed |
 | `Bus` | Taking and releasing the Model I's bus; the takeover canary |

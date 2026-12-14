@@ -470,6 +470,10 @@ new, which makes it a minor version.
   does (`dramDetected=16KB`), where it said `16 KB`. The RAM suites name their screen in the
   `Bus:` lines, `Bus: ROM canary learnt (DRAM Single)` - they named their log tag, `(DRAM)`,
   which did not tell DRAM Tests from DRAM Single, where every other screen names its test.
+- The boot line names the library's commit after its version: `Boot: build 0c36106
+  (PlatformIO), library 2.2.1 75512219b9c1` - one version of the library can be two
+  commits, and only the report said which, which a harness that never reaches About does
+  not write. A build that was not given the commit says `unknown` there, as the report does.
 
 ### Host tests and checks
 

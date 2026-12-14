@@ -96,9 +96,9 @@
 //
 // HARNESS_LIBRARY_ID, the commit of the TRS-80 Model I library, comes from
 // the same places - build_id.py, or -DHARNESS_LIBRARY_ID=\"...\" in CI - and
-// reads "unknown" where nothing sets it. The report shows it. Each of the two
-// is taken on its own: one given with -D, the other still comes from
-// build_id.py.
+// reads "unknown" where nothing sets it. The boot line and the report show
+// it (GlobalsClass::LIBRARY_ID). Each of the two is taken on its own: one
+// given with -D, the other still comes from build_id.py.
 
 // ---------------------------------------------------------------------------
 // One firmware: what every build has

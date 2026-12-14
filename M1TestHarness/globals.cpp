@@ -18,10 +18,7 @@ const char GlobalsClass::VERSION[] PROGMEM = "1.8.0";
 // scripts/build_id.py generates for a PlatformIO build, or "dev" and
 // "unknown" (BuildId.h).
 const char GlobalsClass::BUILD_ID[] PROGMEM = HARNESS_BUILD_ID;
-
-namespace {
-const char LIBRARY_ID[] PROGMEM = HARNESS_LIBRARY_ID;
-}  // namespace
+const char GlobalsClass::LIBRARY_ID[] PROGMEM = HARNESS_LIBRARY_ID;
 
 GlobalsClass Globals;
 
@@ -419,7 +416,7 @@ void logSystemReport() {
 #else
           F("Arduino"),
 #endif
-          (const __FlashStringHelper*)LIBRARY_ID);
+          (const __FlashStringHelper*)GlobalsClass::LIBRARY_ID);
   logInfo(TX("Report: display=%s %ux%u refresh=OCR2A:%u joystick=%u"),
           M1Shield.getDisplayProvider().getName(), M1Shield.getScreenWidth(),
           M1Shield.getScreenHeight(), (unsigned int)OCR2A,

@@ -182,14 +182,17 @@ void setup() {
   // Who is speaking, before anything else writes to the log: a captured log
   // starts with what a support request has to say about the firmware.
   Globals.logger.infoF(F("Boot: %S %S"), Text::productName(), GlobalsClass::VERSION);
-  Globals.logger.infoF(F("Boot: build %S (%S), library %u.%u.%u"), GlobalsClass::BUILD_ID,
+  // The library's commit too: a log of a harness that never reaches About
+  // has no report to name it.
+  Globals.logger.infoF(F("Boot: build %S (%S), library %u.%u.%u %S"), GlobalsClass::BUILD_ID,
 #ifdef PLATFORMIO_COMPILATION
                        F("PlatformIO"),
 #else
                        F("Arduino"),
 #endif
                        Model1.getVersionMajor(), Model1.getVersionMinor(),
-                       Model1.getVersionRevision());
+                       Model1.getVersionRevision(),
+                       (const __FlashStringHelper*)GlobalsClass::LIBRARY_ID);
 
   startLibrary();
   Globals.logger.infoF(F("Boot: DRAM refresh OCR2A=%u"), (unsigned int)OCR2A);
