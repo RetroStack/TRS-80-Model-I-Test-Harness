@@ -187,6 +187,84 @@ void test_the_checksums_of_real_roms_are_not_taken_for_one_value() {
   TEST_ASSERT_FALSE(Detection::romChecksumsOfOneValue(0xF000, 0xF000, 0xE000, 0xFC00));
 }
 
+// ---------------------------------------------------------------------------
+// ROM Detection's write check
+// ---------------------------------------------------------------------------
+
+namespace {
+
+// The three ROM areas as the write check meets them, each one of three
+// kinds. A ROM drives its byte at a read and ignores a write; memory in the
+// ROM's place keeps what is written. In an empty socket nothing drives the
+// lines: a read returns their charge, the last level put on them - a byte
+// written, or one the harness's pins pull them to - as with library 2.2.1
+// on a US board (docs/constraints.md, section 20).
+struct RomAreaBus {
+  enum Kind : uint8_t { EMPTY, ROM, RAM };
+
+  RomAreaBus(Kind a, Kind b, Kind c) : lines(0x00) {
+    kinds[0] = a;
+    kinds[1] = b;
+    kinds[2] = c;
+    for (uint8_t area = 0; area < 3; area++) {
+      cells[area] = (uint8_t)(0x31 + 0x42 * area);
+    }
+  }
+  uint8_t read(uint16_t address) {
+    const uint8_t area = (uint8_t)(address / Detection::ROM_AREA_BYTES);
+    if (kinds[area] != EMPTY) {
+      lines = cells[area];
+    }
+    return lines;
+  }
+  void write(uint16_t address, uint8_t value) {
+    lines = value;
+    const uint8_t area = (uint8_t)(address / Detection::ROM_AREA_BYTES);
+    if (kinds[area] == RAM) {
+      cells[area] = value;
+    }
+  }
+  void pull(uint8_t value) {
+    lines = value;
+  }
+
+  Kind kinds[3];
+  uint8_t cells[3];
+  uint8_t lines;
+};
+
+}  // namespace
+
+void test_a_rom_ignores_the_writes() {
+  RomAreaBus bus(RomAreaBus::ROM, RomAreaBus::ROM, RomAreaBus::ROM);
+  TEST_ASSERT_EQUAL_HEX8(0x00, Detection::romWritesKept(bus));
+  TEST_ASSERT_EQUAL_HEX8(0x31, bus.cells[0]);
+}
+
+void test_memory_in_the_roms_place_keeps_them_and_gets_its_bytes_back() {
+  RomAreaBus bus(RomAreaBus::RAM, RomAreaBus::RAM, RomAreaBus::RAM);
+  TEST_ASSERT_EQUAL_HEX8(0x07, Detection::romWritesKept(bus));
+  for (uint8_t area = 0; area < 3; area++) {
+    TEST_ASSERT_EQUAL_HEX8((uint8_t)(0x31 + 0x42 * area), bus.cells[area]);
+  }
+}
+
+// A 4K Level I machine: ROM A, and nothing in B and C. The byte just
+// written is what an empty socket's lines hold, and read back it is not
+// what was read before: "kept, memory answers" for every press, until 1.8.0.
+void test_an_empty_socket_does_not_keep_them() {
+  RomAreaBus bus(RomAreaBus::ROM, RomAreaBus::EMPTY, RomAreaBus::EMPTY);
+  TEST_ASSERT_EQUAL_HEX8(0x00, Detection::romWritesKept(bus));
+}
+
+// Each area for itself: the ROM, an empty socket, and memory.
+void test_each_area_is_answered_for_itself() {
+  RomAreaBus bus(RomAreaBus::ROM, RomAreaBus::EMPTY, RomAreaBus::RAM);
+  TEST_ASSERT_EQUAL_HEX8(0x04, Detection::romWritesKept(bus));
+  RomAreaBus other(RomAreaBus::RAM, RomAreaBus::EMPTY, RomAreaBus::ROM);
+  TEST_ASSERT_EQUAL_HEX8(0x01, Detection::romWritesKept(other));
+}
+
 // What the scan's evidence says about why it ended.
 
 namespace {
@@ -424,6 +502,10 @@ int main(int, char**) {
   RUN_TEST(test_the_lower_case_probe_leaves_the_screen_as_it_found_it);
   RUN_TEST(test_a_rom_area_that_reads_one_value_is_recognised);
   RUN_TEST(test_the_checksums_of_real_roms_are_not_taken_for_one_value);
+  RUN_TEST(test_a_rom_ignores_the_writes);
+  RUN_TEST(test_memory_in_the_roms_place_keeps_them_and_gets_its_bytes_back);
+  RUN_TEST(test_an_empty_socket_does_not_keep_them);
+  RUN_TEST(test_each_area_is_answered_for_itself);
   RUN_TEST(test_a_healthy_board_has_a_quiet_gap_and_its_edges);
   RUN_TEST(test_an_address_that_changes_between_reads_is_counted);
   RUN_TEST(test_the_region_never_reads_the_interface_and_moves_on_japanese_boards);

@@ -272,6 +272,43 @@ inline bool romChecksumsOfOneValue(uint16_t a, uint16_t b, uint16_t c, uint16_t 
 }
 
 // ---------------------------------------------------------------------------
+// ROM Detection's write check - shown, not judged
+// ---------------------------------------------------------------------------
+
+// The areas it writes to: one byte at 0000, 1000 and 2000.
+const uint8_t ROM_WRITE_AREAS = 3;
+const uint16_t ROM_AREA_BYTES = 0x1000;
+
+// Which of the areas keep a byte written to them - bit n for the area at
+// n * 1000: memory that answers in the ROM's place. A ROM ignores the write.
+// The byte written is the inverse of the one read, and where an area keeps
+// it, what it held is put back. The io: read(address), write(address,
+// value), pull(value).
+//
+// In an empty socket nothing drives the lines, and with library 2.2.1 they
+// keep the byte just written as their charge (docs/constraints.md, section
+// 20): read back, it differs from the one read before, and an empty socket
+// - areas B and C of a 4K Level I machine - passed for memory. So the lines
+// are given the byte read before, pulled to it, between the write and the
+// read: whatever answers drives over it, and where nothing does, the write
+// reads as ignored, which it was.
+template <typename Io>
+uint8_t romWritesKept(Io& io) {
+  uint8_t kept = 0;
+  for (uint8_t area = 0; area < ROM_WRITE_AREAS; area++) {
+    const uint16_t address = (uint16_t)(area * ROM_AREA_BYTES);
+    const uint8_t before = io.read(address);
+    io.write(address, (uint8_t)~before);
+    io.pull(before);
+    if (io.read(address) != before) {
+      kept = (uint8_t)(kept | (1 << area));
+      io.write(address, before);
+    }
+  }
+  return kept;
+}
+
+// ---------------------------------------------------------------------------
 // The unused region and its edges - shown, not judged
 // ---------------------------------------------------------------------------
 //

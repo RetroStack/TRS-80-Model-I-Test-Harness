@@ -668,6 +668,8 @@ put it back:
   loopback plug strobes the printer port (section 14).
 - ROM Detection's write check (1.6.0, SELECT after the result) writes one byte at `0000`,
   `1000` and `2000`; where memory answers in the ROM's place it puts back what was there.
+  Before it reads a byte back it pulls the lines to the byte read first (section 20), so
+  that an empty socket's charge does not pass for memory (1.8.0).
 - `SYS_RES*` is read-only (section 13), so **the harness cannot even reset the machine** to a
   known state afterwards.
 
@@ -731,8 +733,10 @@ at the same place).
 **Rule: never test for the presence of memory by writing a value and reading the same value
 back from the same address.** An empty socket can pass. Write to two addresses with
 different values and read the *first* one back (as `Detection::dramSize()` does with a
-signature and its complement), or write a second, different value elsewhere before reading.
-For the same reason the checksum of an unpopulated ROM range is not a fixed value.
+signature and its complement), or write a second, different value elsewhere before reading,
+or put another value on the lines before reading (`pull()`, below), as ROM Detection's write
+check does with the byte it read first (`Detection::romWritesKept()`). For the same reason
+the checksum of an unpopulated ROM range is not a fixed value.
 
 **The pull-ups are how the harness asks whether a line is driven at all** (`pull()` in
 `Probes.h`, 1.2.0): read once with the pull-ups on and once with them off. The harness sets

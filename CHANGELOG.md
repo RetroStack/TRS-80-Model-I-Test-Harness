@@ -345,6 +345,13 @@ new, which makes it a minor version.
   the next press on its row wrote On once more. The log now says `Cassette: motor relay
   left On, bus not available`, and the row shows what was written last, from one visit to
   the next. A new scenario, `cassette-relay-left-on`.
+- ROM Detection's write check is not fooled by an empty socket. It wrote a byte and read it
+  back from the same address, and with library 2.2.1 lines that nothing drives keep the
+  byte just written as their charge: areas B and C of a 4K Level I machine said "kept,
+  memory answers" at every press. The lines are now pulled to the byte read first before
+  the read-back, and an empty socket reads "ignored", as the write was. The decision is in
+  `Detection.h`, with host tests on a bus that keeps its charge, on memory and on a ROM. The
+  bench keeps no charge and cannot show it.
 
 ### Report and log format
 

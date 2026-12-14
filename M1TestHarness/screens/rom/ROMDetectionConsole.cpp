@@ -179,8 +179,9 @@ Screen* ROMDetectionConsole::actionTaken(ActionTaken action, int8_t offsetX, int
 }
 
 // Three writes, one in each ROM area, and what they changed: nothing, on a
-// ROM. Six bus cycles, so it runs here rather than from loop(). Through
-// Model1Io, whose writes WriteGuard.h holds to the blocks they may reach.
+// ROM or an empty socket (Detection::romWritesKept()). A few bus cycles, so
+// it runs here rather than from loop(). Through Model1Io, whose writes
+// WriteGuard.h holds to the blocks they may reach.
 //
 // Shown, not judged: where the bus is refused it is said, and the run's
 // verdict stands - its RESULT line, its LED and the mark beside its row.
@@ -194,16 +195,7 @@ void ROMDetectionConsole::_checkWrites() {
     return;
   }
   Model1Io io;
-  uint8_t changed = 0;  // bit n: area n kept what was written
-  for (uint8_t area = 0; area < 3; area++) {
-    const uint16_t address = (uint16_t)(area * 0x1000);
-    const uint8_t before = io.read(address);
-    io.write(address, (uint8_t)~before);
-    if (io.read(address) != before) {
-      changed = (uint8_t)(changed | (1 << area));
-      io.write(address, before);
-    }
-  }
+  const uint8_t changed = Detection::romWritesKept(io);  // bit n: area n kept what was written
   bus.release();
   println();
   setTextInk(*this);
