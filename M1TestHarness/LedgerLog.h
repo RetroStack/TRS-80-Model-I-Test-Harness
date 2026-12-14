@@ -10,13 +10,14 @@
 // And the evidence behind a ledger, in a line or two after "Ledger: BEGIN":
 //
 //   Ledger: evidence target=2 board=4 ran=0 picture=0 results=05 areas=05
-//           passed=<32 hex digits> failed=<32 hex digits>
+//           passed=<40 hex digits> failed=<40 hex digits>
 //   Ledger: evidence swap pending=1 from=40 with=39 areas=04
-//           ran=<32 hex digits> failed=<32 hex digits> cleared=12,41
+//           ran=<40 hex digits> failed=<40 hex digits> cleared=12,41
 //
 // (each one line in the log). target is a Target::Kind and board a
-// BoardRevision, by number. A set of probes is its 16 bytes, the first first:
-// probe n is bit (n % 8) of byte n / 8. results has bit a set when test area
+// BoardRevision, by number. A set of probes is its Probes::Set::BYTES bytes
+// (20, so 40 hex digits, since 1.6.0; 16 before), the first first: probe n
+// is bit (n % 8) of byte n / 8. results has bit a set when test area
 // a (TestArea) has a result from its last run, areas when it has recorded
 // something since the evidence was last forgotten. The swap line comes while
 // a swap is being judged, or once one has cleared a socket. With these and
@@ -261,7 +262,8 @@ class LineWriter : public Reader {
 // The evidence behind a ledger
 // ---------------------------------------------------------------------------
 
-// A set of probes as 32 hexadecimal digits, the first byte first.
+// A set of probes as 2 x Probes::Set::BYTES hexadecimal digits (40), the
+// first byte first.
 const uint8_t SET_TEXT_SIZE = 2 * Probes::Set::BYTES + 1;
 
 inline void setText(const Probes::Set& set, char* out) {

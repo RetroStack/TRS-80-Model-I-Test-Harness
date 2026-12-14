@@ -2,11 +2,14 @@
 #define LEDGER_REPLAY_H
 
 // A ledger of a serial log, read back and computed again: its evidence lines
-// (M1TestHarness/LedgerLog.h, 1.3.0 and later) and the names on its BEGIN
+// (M1TestHarness/LedgerLog.h, 1.6.0 and later) and the names on its BEGIN
 // line are parsed, and the ledger is computed from the tables and rules of
-// this tree and written as the harness writes it. replay.cpp is the tool,
+// this tree and written as the harness writes it. Evidence lines it cannot
+// read - of 1.3.0 to 1.5.x, whose probes were others, or garbled in the
+// capture - are refused with the reason. replay.cpp is the tool,
 // test/test_ledger_replay its test. Host only.
 
+#include <ctype.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -23,7 +26,10 @@ namespace LedgerReplay {
 
 // A ledger as a log has it.
 struct Recorded {
-  bool found = false;  // a ledger with its evidence, BEGIN to END
+  bool found = false;  // a ledger with its evidence, BEGIN to END, to replay
+  // Why the last ledger with evidence lines cannot be replayed, as the tool
+  // says it; empty where it can, or where the log has none.
+  std::string why;
   uint8_t target = 0;  // Target::Kind
   uint8_t board = 0;   // BoardRevision
   Diagnosis::Evidence evidence;
@@ -45,16 +51,23 @@ struct Recorded {
   }
 };
 
-// 32 hexadecimal digits into a set of probes, the first byte first.
-inline bool parseSet(const char* text, Probes::Set& set) {
-  for (uint8_t i = 0; i < Probes::Set::BYTES; i++) {
-    unsigned value = 0;
-    if (sscanf(text + 2 * i, "%2X", &value) != 1) {
-      return false;
-    }
-    set.bits[i] = (uint8_t)value;
+// A set of probes in the log: Probes::Set::BYTES bytes, two hexadecimal
+// digits each (40 since 1.6.0). A log of 1.3.0 to 1.5.x has 32: 128 probes,
+// numbered otherwise, which no table of this tree reads.
+const size_t SET_DIGITS = 2 * Probes::Set::BYTES;
+const size_t SET_DIGITS_BEFORE_1_6_0 = 32;
+
+// `why`, where no reason was given before; false.
+inline bool refuse(Recorded& out, const std::string& why) {
+  if (out.why.empty()) {
+    out.why = why;
   }
-  return true;
+  return false;
+}
+
+inline bool malformed(Recorded& out, const std::string& reason) {
+  return refuse(out, "the ledger's evidence line is malformed (" + reason +
+                         "; a character lost in the capture?)");
 }
 
 // The text after `key` up to the next blank, or to the end.
@@ -68,6 +81,45 @@ inline std::string field(const std::string& line, const char* key) {
   return line.substr(from, to == std::string::npos ? std::string::npos : to - from);
 }
 
+inline uint8_t hexValue(char digit) {
+  return (uint8_t)(digit <= '9' ? digit - '0' : (digit | 0x20) - 'a' + 10);
+}
+
+// The set after `key` (" passed="), the first byte first: exactly SET_DIGITS
+// hexadecimal digits, or a reason in `out`.
+inline bool parseSet(const std::string& line, const char* key, Probes::Set& set, Recorded& out) {
+  const std::string text = field(line, key);
+  const std::string name = key + 1;  // without its blank
+  for (const char digit : text) {
+    if (!isxdigit((unsigned char)digit)) {
+      return malformed(out, name + " has '" + digit + "', no hexadecimal digit");
+    }
+  }
+  if (text.size() == SET_DIGITS_BEFORE_1_6_0) {
+    return refuse(out,
+                  "a log of 1.5.0 or earlier (sets of 32 digits, 40 since 1.6.0): replay "
+                  "with that version's tool");
+  }
+  if (text.size() != SET_DIGITS) {
+    return malformed(out, name + " has " + std::to_string(text.size()) + " digits, not " +
+                              std::to_string(SET_DIGITS));
+  }
+  for (uint8_t i = 0; i < Probes::Set::BYTES; i++) {
+    set.bits[i] = (uint8_t)(hexValue(text[2 * i]) << 4 | hexValue(text[2 * i + 1]));
+  }
+  return true;
+}
+
+// A part's number from the swap line: one byte.
+inline bool partNumber(unsigned value, const std::string& name, uint8_t& part, Recorded& out) {
+  if (value > 0xFF) {
+    return malformed(out, "the swap's " + name + std::to_string(value) +
+                              " is past the 255 parts a table has at most");
+  }
+  part = (uint8_t)value;
+  return true;
+}
+
 inline bool parseEvidence(const std::string& line, Recorded& out) {
   unsigned target, board, ran, picture, results, areas;
   const size_t at = line.find("Ledger: evidence target=");
@@ -75,7 +127,7 @@ inline bool parseEvidence(const std::string& line, Recorded& out) {
       sscanf(line.c_str() + at,
              "Ledger: evidence target=%u board=%u ran=%u picture=%u results=%X areas=%X", &target,
              &board, &ran, &picture, &results, &areas) != 6) {
-    return false;
+    return malformed(out, "target= to areas= do not read");
   }
   out.target = (uint8_t)target;
   out.board = (uint8_t)board;
@@ -83,34 +135,79 @@ inline bool parseEvidence(const std::string& line, Recorded& out) {
   out.evidence.pictureGood = picture != 0;
   out.results = (uint16_t)results;
   out.areas = (uint16_t)areas;
-  return parseSet(field(line, " passed=").c_str(), out.evidence.passed) &&
-         parseSet(field(line, " failed=").c_str(), out.evidence.failed);
+  return parseSet(line, " passed=", out.evidence.passed, out) &&
+         parseSet(line, " failed=", out.evidence.failed, out);
 }
 
+// The swap line, after the evidence line. Its parts are held to the table
+// when the ledger ends (swapInTable()).
 inline bool parseSwap(const std::string& line, Recorded& out) {
   unsigned pending, from, with, areas;
   const size_t at = line.find("Ledger: evidence swap ");
   if (at == std::string::npos ||
       sscanf(line.c_str() + at, "Ledger: evidence swap pending=%u from=%u with=%u areas=%X",
              &pending, &from, &with, &areas) != 4) {
-    return false;
+    return malformed(out, "the swap's pending= to areas= do not read");
   }
   out.swap.pending = pending != 0;
-  out.swap.from = (uint8_t)from;
-  out.swap.with = (uint8_t)with;
   out.swap.areasFailedBefore = (uint16_t)areas;
-  if (!parseSet(field(line, " ran=").c_str(), out.swap.ranBefore) ||
-      !parseSet(field(line, " failed=").c_str(), out.swap.failedBefore)) {
+  if (!partNumber(from, "from=", out.swap.from, out) ||
+      !partNumber(with, "with=", out.swap.with, out) ||
+      !parseSet(line, " ran=", out.swap.ranBefore, out) ||
+      !parseSet(line, " failed=", out.swap.failedBefore, out)) {
     return false;
   }
+  // "-", or up to CLEARED_MAX part numbers with a comma between them.
   out.swap.clearedCount = 0;
   const std::string cleared = field(line, " cleared=");
-  if (cleared != "-") {
-    size_t from = 0;
-    while (from < cleared.size() && out.swap.clearedCount < SwapCheck::CLEARED_MAX) {
-      out.swap.cleared[out.swap.clearedCount++] = (uint8_t)atoi(cleared.c_str() + from);
-      const size_t comma = cleared.find(',', from);
-      from = comma == std::string::npos ? cleared.size() : comma + 1;
+  if (cleared == "-") {
+    return true;
+  }
+  size_t next = 0;
+  for (;;) {
+    const size_t comma = cleared.find(',', next);
+    const std::string number =
+        cleared.substr(next, comma == std::string::npos ? std::string::npos : comma - next);
+    if (number.empty() || number.size() > 3 ||
+        number.find_first_not_of("0123456789") != std::string::npos ||
+        out.swap.clearedCount == SwapCheck::CLEARED_MAX) {
+      return malformed(out, "the swap's cleared=" + cleared + " is neither \"-\" nor up to " +
+                                std::to_string(SwapCheck::CLEARED_MAX) + " part numbers");
+    }
+    if (!partNumber((unsigned)atoi(number.c_str()), "cleared ",
+                    out.swap.cleared[out.swap.clearedCount], out)) {
+      return false;
+    }
+    out.swap.clearedCount++;
+    if (comma == std::string::npos) {
+      return true;
+    }
+    next = comma + 1;
+  }
+}
+
+// The swap's parts on the table the ledger is computed on: a part past its
+// end would be read from beyond the table. A ledger without a table reads
+// no swap.
+inline bool swapInTable(Recorded& out) {
+  FaultDictionary::Dictionary dictionary;
+  if (!Ledger::tableFor((Target::Kind)out.target, (BoardRevision)out.board, dictionary)) {
+    return true;
+  }
+  const SwapCheck::Swap& swap = out.swap;
+  uint8_t parts[2 + SwapCheck::CLEARED_MAX];
+  uint8_t count = 0;
+  if (swap.pending) {  // the two it names are read only while it is judged
+    parts[count++] = swap.from;
+    parts[count++] = swap.with;
+  }
+  for (uint8_t i = 0; i < swap.clearedCount; i++) {
+    parts[count++] = swap.cleared[i];
+  }
+  for (uint8_t i = 0; i < count; i++) {
+    if (parts[i] >= dictionary.partCount) {
+      return malformed(out, "the swap names part " + std::to_string(parts[i]) + ", past the " +
+                                std::to_string(dictionary.partCount) + " parts of its table");
     }
   }
   return true;
@@ -130,7 +227,9 @@ inline std::string ledgerLine(const std::string& line) {
   return text;
 }
 
-// The last ledger in `in` that has its evidence lines and its END.
+// The last ledger in `in` that has its evidence lines and its END: found,
+// or with why it cannot be replayed. An earlier ledger is not taken in its
+// place.
 inline Recorded readLog(std::istream& in) {
   Recorded last;
   Recorded current;
@@ -154,12 +253,15 @@ inline Recorded readLog(std::istream& in) {
       continue;
     }
     if (text.find("Ledger: evidence swap ") != std::string::npos) {
-      open = parseSwap(text, current);
+      parseSwap(text, current);
     } else if (text.find("Ledger: evidence ") != std::string::npos) {
       current.found = parseEvidence(text, current);
-      open = current.found;
     } else if (text.find("Ledger: END") != std::string::npos) {
-      if (current.found) {
+      if (current.found && current.why.empty()) {
+        swapInTable(current);
+      }
+      current.found = current.found && current.why.empty();
+      if (current.found || !current.why.empty()) {
         last = current;
       }
       open = false;

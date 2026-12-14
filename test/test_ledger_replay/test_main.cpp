@@ -2,6 +2,7 @@
 // the evidence lines read back as the firmware writes them (LedgerLog.h),
 // and ledgers the simulated bench logged computed again, line for line.
 #include <stdint.h>
+#include <string.h>
 #include <unity.h>
 
 #include <sstream>
@@ -163,6 +164,27 @@ void replaysAsLogged(const char* log, bool mapLeftOut = false) {
   }
 }
 
+// `log` with the first `from` written as `to`: a line garbled as a capture
+// garbles it.
+std::string garbled(const char* log, const char* from, const char* to) {
+  std::string text(log);
+  const size_t at = text.find(from);
+  TEST_ASSERT_TRUE_MESSAGE(at != std::string::npos, from);
+  text.replace(at, strlen(from), to);
+  return text;
+}
+
+const char* const MALFORMED =
+    "the ledger's evidence line is malformed (passed= has 39 digits, not 40; a character lost in "
+    "the capture?)";
+
+// The last ledger of `log` is not replayed, and the reason says `why`.
+void refusedFor(const std::string& log, const char* why) {
+  const LedgerReplay::Recorded recorded = readOf(log.c_str());
+  TEST_ASSERT_FALSE_MESSAGE(recorded.found, why);
+  TEST_ASSERT_TRUE_MESSAGE(recorded.why.find(why) != std::string::npos, recorded.why.c_str());
+}
+
 bool anyHas(const std::vector<std::string>& lines, const char* text) {
   for (const std::string& line : lines) {
     if (line.find(text) != std::string::npos) {
@@ -273,11 +295,14 @@ void test_a_report_with_map_lines_replays_as_logged() {
   replaysAsLogged(REPORT);
 }
 
-// A log of a firmware before 1.3.0 has no evidence lines: nothing to replay.
+// A log of a firmware before 1.3.0 has no evidence lines: nothing to replay,
+// and no reason but that.
 void test_a_ledger_without_evidence_lines_is_not_replayed() {
-  TEST_ASSERT_FALSE(readOf("[INFO] Ledger: BEGIN board=Rev G passed=1 failed=0 ran=no "
-                           "target=Model I\n[INFO] Ledger: END\n")
-                        .found);
+  const LedgerReplay::Recorded recorded = readOf(
+      "[INFO] Ledger: BEGIN board=Rev G passed=1 failed=0 ran=no target=Model I\n"
+      "[INFO] Ledger: END\n");
+  TEST_ASSERT_FALSE(recorded.found);
+  TEST_ASSERT_TRUE(recorded.why.empty());
 }
 
 // An Expansion Interface alone is computed on its own table, whatever board
@@ -295,6 +320,63 @@ void test_an_interface_alone_is_computed_on_its_own_table() {
   TEST_ASSERT_TRUE(anyHas(lines, "Ledger: suspect ei."));
 }
 
+// A set of one digit too few or too many - a character lost or doubled in
+// the capture - and one with a character that is no digit are refused, with
+// the field and what is wrong with it. Before 1.8.0 one digit lost read as
+// another set, "differs from the log"; two, as no evidence lines; three, past
+// the end of the line.
+void test_a_set_of_another_width_or_garbled_is_refused_as_malformed() {
+  const char* const passed = "passed=FFFFFFFFFFFFFFFF8FFFF7";
+  refusedFor(garbled(OFFERED, passed, "passed=FFFFFFFFFFFFFFFF8FFF7"), "passed= has 39 digits");
+  refusedFor(garbled(OFFERED, passed, "passed=FFFFFFFFFFFFFFFF8FF7"), "passed= has 38 digits");
+  refusedFor(garbled(OFFERED, passed, "passed=FFFFFFFFFFFFFFFF8F7"), "passed= has 37 digits");
+  refusedFor(garbled(OFFERED, "failed=0000", "failed=00000"), "failed= has 41 digits, not 40");
+  refusedFor(garbled(OFFERED, passed, "passed=FFFFFFFFFFFFFFFF8FFFG7"), "passed= has 'G'");
+  refusedFor(garbled(OFFERED, "picture=0", "picture="), "target= to areas= do not read");
+  refusedFor(garbled(OFFERED, passed, "passed=FFFFFFFFFFFFFFFF8FFF7"), MALFORMED);
+}
+
+// A log of 1.3.0 to 1.5.x has sets of 32 digits, of 128 probes numbered
+// otherwise: its version's tool replays it. Before 1.8.0 the replay said the
+// log had no evidence lines (as the example of docs/conventions.md, 3.1).
+void test_a_log_of_1_5_0_or_earlier_is_refused_for_its_version() {
+  const std::string log =
+      "[INFO] Ledger: BEGIN board=Rev G passed=98 failed=1 ran=no target=Model I\n"
+      "[INFO] Ledger: evidence target=2 board=4 ran=0 picture=0 results=13 areas=13 "
+      "passed=FFFFFFFFFFFFFFFFFFFFF70000FF0700 failed=00000000000000000000080000000000\n"
+      "[INFO] Ledger: suspect=1 undecided=0 untested=0 partly=0 good=124 seen=0 eye=0 "
+      "unreached=31\n"
+      "[INFO] Ledger: END\n";
+  refusedFor(log, "a log of 1.5.0 or earlier");
+  TEST_ASSERT_TRUE(readOf(log.c_str()).why.find("malformed") == std::string::npos);
+}
+
+// A swap that names a part past its table - the board's 156 - is refused
+// before anything reads that part. Before 1.8.0 the replay read the table
+// past its end (ASan: global-buffer-overflow in FaultDictionary::partAt).
+void test_a_swap_past_its_table_is_refused() {
+  const std::string parts = std::to_string(DictionaryRevG::PART_COUNT);
+  refusedFor(garbled(JUDGED, "with=28", ("with=" + parts).c_str()),
+             ("part " + parts + ", past the " + parts + " parts of its table").c_str());
+  refusedFor(garbled(JUDGED, "from=29", "from=255"), "part 255, past the 156 parts");
+  refusedFor(garbled(JUDGED, "cleared=-", ("cleared=12," + parts).c_str()), "past the 156 parts");
+  refusedFor(garbled(JUDGED, "from=29", "from=300"), "from=300 is past the 255 parts");
+  refusedFor(garbled(JUDGED, "cleared=-", "cleared=12,,13"), "cleared=12,,13 is neither");
+  refusedFor(garbled(JUDGED, "with=28", "wiht=28"), "the swap's pending= to areas= do not read");
+  // Every part on the table, the last one included: replayed.
+  const std::string last = std::to_string(DictionaryRevG::PART_COUNT - 1);
+  TEST_ASSERT_TRUE(
+      readOf(garbled(JUDGED, "cleared=-", ("cleared=0," + last).c_str()).c_str()).found);
+}
+
+// Where the last ledger of a log cannot be read, the one before it is not
+// replayed in its place: the replay would answer for another ledger.
+void test_an_earlier_ledger_is_not_replayed_for_the_last() {
+  TEST_ASSERT_TRUE(readOf(JUDGED).swap.pending);
+  refusedFor(garbled(JUDGED, "passed=FFFFFFFFFFFFFFFF8FFFFB", "passed=FFFFFFFFFFFFFFFF8FFFB"),
+             "passed= has 39 digits");
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_a_set_is_written_byte_by_byte_the_first_first);
@@ -306,5 +388,9 @@ int main() {
   RUN_TEST(test_a_report_with_map_lines_replays_as_logged);
   RUN_TEST(test_a_ledger_without_evidence_lines_is_not_replayed);
   RUN_TEST(test_an_interface_alone_is_computed_on_its_own_table);
+  RUN_TEST(test_a_set_of_another_width_or_garbled_is_refused_as_malformed);
+  RUN_TEST(test_a_log_of_1_5_0_or_earlier_is_refused_for_its_version);
+  RUN_TEST(test_a_swap_past_its_table_is_refused);
+  RUN_TEST(test_an_earlier_ledger_is_not_replayed_for_the_last);
   return UNITY_END();
 }

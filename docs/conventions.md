@@ -392,7 +392,9 @@ Config: DRAM size 16KB -> 48KB
 
 Four things are written on request, as text to attach to a support request. These are
 from the simulated bench (a Rev G with one DRAM output stuck, 1.3.0; the first three lines as
-1.4.0 writes them, the display line and `cassette=` as 1.7.0 does):
+1.4.0 writes them, the display line and `cassette=` as 1.7.0 does). The ledger's evidence line
+is as before 1.6.0, with sets of 32 digits: since then they are 40, and
+`scripts/diagnosis/replay.cpp` refuses the older form:
 
 ```text
 Report: BEGIN

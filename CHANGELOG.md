@@ -227,6 +227,13 @@ new, which makes it a minor version.
   board's picture. `scripts/diagnosis/replay.cpp` called every report with a table "differs
   from the log", the answer that means the tables or rules changed; it now replays a report
   of 1.6.0 to 1.7.0 without the map lines, as logged, and says so.
+- `scripts/diagnosis/replay.cpp` refuses a ledger it cannot read, says why, and exits 2. An
+  evidence line that lost a digit in the capture read as other evidence - "differs from the
+  log" - or as none, and three lost read past the end of the line; a log of 1.3.0 to 1.5.x,
+  whose sets of probes are 32 digits, was said to have no evidence lines; and a swap naming a
+  part past its table was read from beyond the table. It now names the set and its length,
+  or says that the log is of 1.5.0 or earlier and that version's tool replays it, and it does
+  not replay an earlier ledger of the log in place of the last.
 
 ### Host tests and checks
 
