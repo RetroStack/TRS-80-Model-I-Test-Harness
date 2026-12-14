@@ -26,6 +26,7 @@ select  "Screen Mirror"
 wait    "opening screen 'Screen Mirror'" 10000
 expect  "[ERR ] Bus: not taken (screen mirror), TEST* is already LOW" 5000
 run     3000
+atmost  "Bus: not taken (screen mirror)" 1
 fault   net ~{TEST} none
 expect  "Video: mirror reads again" 5000
 run     2000
@@ -34,6 +35,8 @@ fault   net ~{TEST} high
 expect  "[ERR ] Model1: activateTestSignal(): TEST* does not read low after 5 us" 5000
 expect  "[ERR ] Bus: not taken (screen mirror), TEST* does not go LOW when driven" 1000
 run     10000
+# Once for each time TEST* is held, however often the mirror tries again.
+atmost  "Bus: not taken (screen mirror)" 2
 fault   net ~{TEST} none
 expect  "Video: mirror reads again" 10000
 run     2000

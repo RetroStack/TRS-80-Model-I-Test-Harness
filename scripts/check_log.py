@@ -29,16 +29,18 @@ And the scenarios against the log:
 
   - a scenario that expects a verdict says at which level it is written: "[ERR ] DRAM:
     RESULT FAIL", not "DRAM: RESULT FAIL";
-  - a scenario refuses (`refuse`, `never`) only a text that the firmware can write: a piece
-    of what one of its format strings in M1TestHarness/ can print, with at least three of
-    its characters taken from the format itself (a conversion stands for any value); or a
-    level alone ("[ERR", every line written at it), or a level and then such a text
-    ("[INFO] Bus: ..."); or a line of the library (LIBRARY_LINES), a screen opening naming
-    a title the firmware has ("opening screen 'Bus Check'"), or the start of one of its
-    lines where it takes the bus (LIBRARY_TAKEOVER). Reword a line or rename a
-    screen, and the refusal of its old words fails here instead of passing for ever. A text
-    put together from several strings at run time is named in REFUSED_COMPOSED, with where
-    it comes from.
+  - a scenario expects (`expect`, `wait`), counts (`atmost`) or refuses (`refuse`, `never`)
+    only a text that the firmware can write: a piece of what one of its format strings in
+    M1TestHarness/ can print, with at least three of its characters taken from the format
+    itself (a conversion stands for any value); or a level alone ("[ERR", every line
+    written at it), or a level and then such a text ("[INFO] Bus: ..."); or a line of the
+    library (LIBRARY_LINES), a screen opening naming a title the firmware has ("opening
+    screen 'Bus Check'"), or the start of one of its lines where it takes or gives back the
+    bus (LIBRARY_TAKEOVER). Reword a line or rename a screen, and the refusal of its old
+    words fails here instead of passing for ever, and the expectation of them here instead
+    of only in the run of its scenario. A text put together from several strings at run
+    time is named in REFUSED_COMPOSED, or for an expectation in EXPECTED_COMPOSED, with
+    where it comes from.
 
 A step marked "oled", which the bench takes on the OLED images only, is held to the same.
 
@@ -79,6 +81,18 @@ LONGER_LINES = ("Ledger: evidence ", "Ledger: map ")
 REFUSED_COMPOSED = {
     "Ledger: hardware detection,": 'globals.cpp "Ledger: %S, %u probes", with F("hardware detection")',
 }
+# What a scenario may expect although no string of the firmware holds it whole: the start
+# of a text composed at run time, as a pattern, and where it comes from.
+EXPECTED_COMPOSED = {
+    r"Ledger: [A-Z ]+: ": "LedgerLog.h: a state's heading from its list, then the parts in it",
+    r"Ledger: map https://": "MapLink.h: the board map's link, written a character at a time",
+    r"Cassette: [A-Z][a-z]+(?: [a-z-]+)* (?:PASS|FAIL|NO ANSWER)\b":
+        'CassetteTestSuiteConsole.cpp "Cassette: %S %S: %s": a step\'s name and its word',
+    r"[0-9A-F]{4}:(?: [0-9A-F]{2})+$": "MemoryViewer.h formatDumpLine(): a dump's line, its "
+                                       "address and its bytes",
+    r"opening screen 'Scope [0-9]+/": 'SignalOscilloscope.cpp "Scope %u/%u": the title of a '
+                                      "page of the oscilloscope, in RAM",
+}
 # Lines the TRS-80 Model I library writes, which scenarios use to follow the screens: a
 # screen opening ("M1Shield: loop(): opening screen 'Main Menu'") and a menu row activated
 # ("MenuScreen[Main Menu]: actionTaken(): item 12 'About' activated", a debug line).
@@ -86,12 +100,14 @@ LIBRARY_LINES = ("opening screen '", "MenuScreen[")
 OPENING_SCREEN = LIBRARY_LINES[0]
 # The library's lines where it takes the bus, as Model1.cpp writes them at the pin (2.2.1): a
 # debug line before it asserts TEST*, and an [ERR ] line when TEST* does not read LOW 5 us
-# later, both before the harness's "Bus: not taken". A scenario may refuse a piece of one -
-# the library never asked to take a bus that TEST* held LOW - from its tag on.
+# later, both before the harness's "Bus: not taken"; and the debug line once it has given the
+# bus back. A scenario may refuse a piece of one - the library never asked to take a bus that
+# TEST* held LOW - or expect one, from its tag on.
 LIBRARY_TAKEOVER = (
     "Model1: activateTestSignal(): taking the bus",
     "Model1: activateTestSignal(): TEST* does not read low after 5 us, so another device "
     "drives it high; TEST* released, bus not taken",
+    "Model1: deactivateTestSignal(): bus released",
 )
 CONVERSION = re.compile(r"%[-0-9.]*l?[sSuUdxXc]")
 # The calls that write a line: which argument is the format, and the level the line is
@@ -132,7 +148,10 @@ FORMAT_TYPE = r"(?:const\s+)?(?:__FlashStringHelper\s*\*|PackedText|char\s*\*)\s
 PRINTF_CALL = re.compile(r"\b(?:(?:info|warn|err|debug)F|v?sn?printf(?:_P)?|LOG_DEBUG|"
                          r"logByOutcome)\(")
 # A step, also one marked "oled" (taken on the OLED images only, sim/bench.cpp).
-STEP = re.compile(r'^(?:oled\s+)?(expect|wait|refuse|never)\s+"((?:[^"\\]|\\.)*)"')
+STEP = re.compile(r'^(?:oled\s+)?(expect|wait|refuse|never|atmost)\s+"((?:[^"\\]|\\.)*)"')
+# What a finding says a step does with its text.
+STEP_DOES = {"expect": "expects", "wait": "waits for", "refuse": "refuses", "never": "refuses",
+             "atmost": "counts"}
 
 
 def read(path):
@@ -539,7 +558,7 @@ def printable_by(tokens, text, skip=0):
     return False
 
 
-def refusable(text, formats):
+def printable(text, formats):
     """A text the firmware can write (see the module's description). After a tag the words
     have to come from a format, not from the value of a conversion - or be the words of a
     string of their own, handed to one: "Ledger: not explained"."""
@@ -551,13 +570,14 @@ def refusable(text, formats):
     return bool(tag) and len(rest) >= 3 and any(printable_by(tokens, rest) for tokens in formats)
 
 
-def refusal_problem(text, formats, strings):
-    """Why a scenario cannot refuse `text` (see the module's description), or None.
-    `strings` are the firmware's string literals, whole: a screen's title is one."""
+def text_problem(text, formats, strings, expected=False):
+    """Why a scenario cannot refuse `text` (see the module's description), or None; or
+    expect it, with `expected`. `strings` are the firmware's string literals, whole: a
+    screen's title is one."""
     level = next((tag for tag in LEVEL_TAGS if text.startswith(tag)), None)
     if level:
         rest = text[len(level):]
-        return refusal_problem(rest, formats, strings) if rest else None
+        return text_problem(rest, formats, strings, expected) if rest else None
     if text.startswith("["):
         if len(text) >= 4 and any(tag.startswith(text) for tag in LEVEL_TAGS):
             return None  # a level alone: "[ERR"
@@ -565,9 +585,11 @@ def refusal_problem(text, formats, strings):
             '"%s"' % tag.rstrip() for tag in LEVEL_TAGS)
     if text in REFUSED_COMPOSED:
         return None
+    if expected and any(re.match(pattern, text) for pattern in EXPECTED_COMPOSED):
+        return None
     if text.startswith("Model1: "):
         if not any(line.startswith(text) for line in LIBRARY_TAKEOVER):
-            return "which no line of the library where it takes the bus starts with"
+            return "which no line of the library where it takes or gives back the bus starts with"
         return None
     if text.startswith(OPENING_SCREEN):
         title, closed, after = text[len(OPENING_SCREEN):].partition("'")
@@ -577,9 +599,31 @@ def refusal_problem(text, formats, strings):
                 any(string.startswith(title) for string in strings)):
             return "but no screen of the firmware has the title '%s'" % title
         return None
-    if text.startswith(LIBRARY_LINES) or refusable(text, formats):
+    if text.startswith(LIBRARY_LINES) or printable(text, formats):
         return None
     return "which no format of the firmware prints"
+
+
+def scenario_findings(rel, scenario, formats, strings):
+    """The findings of the steps of the scenario `rel`, whose text is `scenario`."""
+    findings = []
+    for number, line in enumerate(scenario.splitlines(), 1):
+        step = STEP.match(line)
+        if not step:
+            continue
+        verb, text = step.groups()
+        # As the bench reads it: \" a quote, \\ a backslash.
+        text = re.sub(r"\\(.)", r"\1", text)
+        where = "%s:%d" % (rel, number)
+        expected = verb in ("expect", "wait")
+        if expected:
+            verdict = re.search(r"RESULT (PASS|FAIL|INCONCLUSIVE|SKIPPED|ABORTED)", text)
+            if verdict and not text.startswith(LEVELS):
+                findings.append('%s: "%s": a verdict expected without its level' % (where, text))
+        problem = text_problem(text, formats, strings, expected)
+        if problem:
+            findings.append('%s: %s "%s", %s' % (where, STEP_DOES[verb], text, problem))
+    return findings
 
 
 def main():
@@ -600,21 +644,7 @@ def main():
     formats = [tokens_of(fmt) for fmt in formats if len(fmt) >= 3]
     for path in sorted(glob.glob(os.path.join(ROOT, "sim", "scenarios", "*", "*.scn"))):
         rel = os.path.relpath(path, ROOT)
-        for number, line in enumerate(read(rel).splitlines(), 1):
-            step = STEP.match(line)
-            if not step:
-                continue
-            verb, text = step.groups()
-            where = "%s:%d" % (rel, number)
-            if verb in ("expect", "wait"):
-                verdict = re.search(r"RESULT (PASS|FAIL|INCONCLUSIVE|SKIPPED|ABORTED)", text)
-                if verdict and not text.startswith(LEVELS):
-                    findings.append('%s: "%s": a verdict expected without its level' %
-                                    (where, text))
-            else:
-                problem = refusal_problem(text, formats, strings)
-                if problem:
-                    findings.append('%s: refuses "%s", %s' % (where, text, problem))
+        findings.extend(scenario_findings(rel, read(rel), formats, strings))
     for finding in findings:
         print(finding)
     return 1 if findings else 0

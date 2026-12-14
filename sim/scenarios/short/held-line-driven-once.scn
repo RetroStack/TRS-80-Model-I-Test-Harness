@@ -28,6 +28,7 @@ wait    "opening screen 'ROM Viewer'" 5000
 expect  "ROM: viewer page 0000" 10000
 # Said once for this record: not again for the next screen.
 refuse  "Bus: A12 found held, driven by ROM viewer"
+atmost  "found held, driven by" 1
 press   MENU
 wait    "opening screen 'ROM'" 5000
 press   MENU
@@ -44,6 +45,7 @@ select  "ROM Viewer"
 wait    "opening screen 'ROM Viewer'" 5000
 expect  "[WARN] Bus: A12 found held, driven by ROM viewer" 10000
 expect  "ROM: viewer page 0000" 10000
+atmost  "found held, driven by" 2
 
 rules   clean
 fights  none but A12 3ms

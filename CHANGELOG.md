@@ -558,6 +558,11 @@ new, which makes it a minor version.
   plants a line of each form and one that breaks each rule. `logByOutcome()` with an `F()`
   format now refuses a packed text among its arguments when it compiles, as its packed form
   does.
+- `scripts/check.sh` rule 20 holds what a scenario expects, waits for and counts to the
+  firmware's formats, as it held what one refuses: a line reworded fails there, not only
+  when its scenario runs - for the long set, once a week. The texts put together at run
+  time - a cassette step's line, a ledger heading with its parts, the board map's link, a
+  dump's line, the oscilloscope's title - are named with where they come from.
 
 ### Simulated bench
 
@@ -703,6 +708,16 @@ new, which makes it a minor version.
   first page, and `shield-test-small`, each button pressed once and MENU twice; both failed
   on the 128x64 images before the fixes above. `joystick-found` presses Shield Test's
   buttons with the stick fitted, which lost a press before.
+- The bench holds every scenario's whole log to the conventions, whatever the scenario
+  looks for: no line of the harness over 100 characters - the library's lines, the
+  ledger's evidence and map lines and the oscilloscope's snapshot excepted - and one
+  `RESULT` for each `START` of a tag, a `SKIPPED` standing alone only as the first of its
+  tag since a screen opened (`sim/LogRules.h`, `test/test_sim_log_rules`). A value as long
+  as it gets, or a verdict written twice, failed no scenario before. A new step,
+  `atmost "<text>" <number>`, holds a line to a count: Screen Mirror's refusal once for each
+  time `TEST*` is held (`mirror-bus-refused`), `found held, driven by` once a Bus Check
+  (`held-line-driven-once`), and Diagnosis's ledger not logged again after `Ledger: kept`
+  (`diagnosis-clear-asks`). Two self-tests pin the step's refusals.
 
 ### Repository set-up
 

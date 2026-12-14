@@ -7,7 +7,8 @@ of the firmware's own hands on, the ledger's lines - and each rule has to fail o
 that breaks it: a tag not in the table, a RESULT without a verdict, a verdict at another
 level, a line over 100 characters, a packed text among printf's arguments, a format whose
 text cannot be found. The sources here are planted, a few lines each, as the firmware
-writes them.
+writes them. And a scenario's step that expects, counts or refuses a text no format prints
+is a finding, but for a text composed at run time.
 """
 
 import os
@@ -222,6 +223,53 @@ class PackedArguments(unittest.TestCase):
         found = findings(function('  Globals.logger.infoF(F("Diag: %S"), TX("yes"));'))
         self.assertEqual(len(found), 1)
         self.assertIn("a packed text (TX) among the arguments of infoF", found[0])
+
+
+def scenario(*steps):
+    """The findings of a scenario of these steps, against a few planted formats."""
+    formats = ["Diag: RESULT %S inconclusive=%u", "Bus: not taken (%S), TEST* is already LOW",
+               "Ledger: suspect %S %S explains \\\"%s\\\" alone=%u", "Bus Check"]
+    strings = set(formats)
+    tokens = [check_log.tokens_of(fmt) for fmt in formats]
+    return check_log.scenario_findings("s.scn", "\n".join(steps), tokens, strings)
+
+
+class Scenarios(unittest.TestCase):
+    def test_what_a_format_prints_is_expected_counted_and_refused(self):
+        self.assertEqual(scenario(
+            'expect  "[WARN] Diag: RESULT INCONCLUSIVE inconclusive=1" 5000',
+            'wait    "Bus: not taken (screen mirror)" 5000',
+            'oled atmost "Bus: not taken (screen mirror)" 1',
+            'refuse  "[ERR ] Bus: not taken"',
+            'never   "[ERR"',
+            'expect  "Ledger: suspect Z19 4116 explains \\"DRAM 4000 bit 3\\" alone=1" 5000',
+            'wait    "opening screen \'Bus Check\'" 5000'), [])
+
+    def test_a_stale_text_in_each_step(self):
+        # A conversion stands for any value, so only the words around it can be stale.
+        found = scenario('expect  "Bus: not given (screen mirror)" 5000',
+                         'wait    "Diag: RESULT INCONCLUSIVE inconclusive=1" 5000',
+                         'wait    "Diag: verdict INCONCLUSIVE" 5000',
+                         'atmost  "Bus: refused (screen mirror)" 1',
+                         'refuse  "Bus: refused"')
+        self.assertEqual(found, [
+            's.scn:1: expects "Bus: not given (screen mirror)", which no format of the firmware '
+            "prints",
+            's.scn:2: "Diag: RESULT INCONCLUSIVE inconclusive=1": a verdict expected without its '
+            "level",
+            's.scn:3: waits for "Diag: verdict INCONCLUSIVE", which no format of the firmware '
+            "prints",
+            's.scn:4: counts "Bus: refused (screen mirror)", which no format of the firmware '
+            "prints",
+            's.scn:5: refuses "Bus: refused", which no format of the firmware prints'])
+
+    def test_a_composed_text_is_expected_not_refused(self):
+        steps = ('"[INFO] Cassette: Motor relay PASS"', '"3C40: 20 20 21 21"',
+                 '"Ledger: UNDECIDED: Z21 Z27"', '"opening screen \'Scope 1/"',
+                 '"Ledger: map https://retrostack.github.io/h/?v=1&b=g"')
+        for text in steps:
+            self.assertEqual(scenario("expect  %s 5000" % text), [], text)
+            self.assertEqual(len(scenario("refuse  %s" % text)), 1, text)
 
 
 class TheFirmware(unittest.TestCase):

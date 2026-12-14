@@ -481,12 +481,13 @@ fi
 #     followed by a verdict, at that verdict's level; the line is at most 100
 #     characters with every value as short as it can be; no packed text is an
 #     argument of printf. A scenario expects a verdict with its level, and it
-#     refuses only what a format of the firmware can print - a line reworded
-#     no longer leaves the refusal of its old words passing for ever
-#     (scripts/check_log.py).
+#     expects, counts and refuses only what a format of the firmware can print
+#     or a text composed at run time that the script names - a line reworded
+#     no longer leaves the refusal of its old words passing for ever, nor the
+#     expectation of them to the run of its scenario (scripts/check_log.py).
 rule=20
 if logcheck="$(python3 -B scripts/check_log.py 2>&1)"; then
-  pass "log lines follow conventions 3.1 to 3.3; scenarios pin verdict levels and refuse real lines"
+  pass "log lines follow conventions 3.1 to 3.3; scenarios pin verdict levels and name real lines"
 else
   fail "log lines or scenarios against conventions 3.1:"
   echo "$logcheck" | sed 's/^/        /'

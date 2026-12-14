@@ -75,6 +75,8 @@
 //   atleast  "<text>" <number>          the number right after the text,
 //                                       where the log last says it, is at
 //                                       least that
+//   atmost   "<text>" <number>          the log so far says it no more
+//                                       often than that
 //   press    <button> [<times>]         MENU SELECT LEFT RIGHT UP DOWN; each
 //                                       press waits until the screen is drawn
 //                                       and the firmware reads its buttons
@@ -143,8 +145,8 @@
 //                                       more; otherwise its first log line
 //                                       coming again fails the scenario
 //   oled     <step>                     the step - wait, expect, refuse,
-//                                       atleast, press, hold, select, idle
-//                                       or run - taken on an OLED image only
+//                                       atleast, atmost, press, hold, select,
+//                                       idle or run - taken on an OLED image only
 //                                       (HARNESS_DISPLAY), where a 128x64
 //                                       page waits for a press that the other
 //                                       panels' do not; skipped on the others
@@ -152,6 +154,10 @@
 // "wait" and "expect" look only at what was logged after the last match, so a
 // line that comes twice can be waited for twice. Inside a quoted text \" is a
 // double quote and \\ a backslash; a text may not be empty.
+//
+// Whatever a scenario looks for, its whole log is held at the end to what
+// docs/conventions.md asks of every line (sim/LogRules.h): no line of the
+// harness over 100 characters, and one RESULT for each START.
 //
 // Every word is checked: a level or a direction that is neither of its two
 // words, a number that is not one, a pin the part does not have, a rule or a
@@ -176,12 +182,14 @@
 #include <string>
 #include <vector>
 
+#include "LogRules.h"
 #include "Monitors.h"
 
 namespace {
 
 using SimBench::Button;
 using SimBench::MonitoredBench;
+using SimBench::OPENING_SCREEN;
 using SimBench::Rule;
 using SimBench::Target;
 
@@ -328,6 +336,7 @@ const char* usageOf(const std::string& verb) {
       {"refuse", "refuse: \"<text>\""},
       {"never", "never: \"<text>\""},
       {"atleast", "atleast: \"<text>\" <number 0-1000000>"},
+      {"atmost", "atmost: \"<text>\" <number 1-1000000>"},
       {"press", "press: MENU|SELECT|LEFT|RIGHT|UP|DOWN [<times 1-100>]"},
       {"hold", "hold: MENU|SELECT|LEFT|RIGHT|UP|DOWN <ms 1-60000>"},
       {"select",
@@ -350,7 +359,8 @@ const char* usageOf(const std::string& verb) {
        "down-right | press | release"},
       {"restart", "restart: allowed"},
       {"oled",
-       "oled: wait | expect | refuse | atleast | press | hold | select | idle | run, as a step"},
+       "oled: wait | expect | refuse | atleast | atmost | press | hold | select | idle | run, as "
+       "a step"},
   };
   for (size_t i = 0; i < sizeof(usages) / sizeof(usages[0]); i++) {
     if (verb == usages[i][0]) {
@@ -360,11 +370,9 @@ const char* usageOf(const std::string& verb) {
   return nullptr;
 }
 
-// What the library logs when a screen opens - "M1Shield: loop(): opening
-// screen 'Main Menu'", or setScreen() in place of loop() - and the start of
-// what a menu logs, at the debug level, when a row is selected: "MenuScreen[Main
-// Menu]: actionTaken(): item 12 'About' activated".
-const char* const OPENING_SCREEN = "opening screen '";
+// The start of what a menu logs, at the debug level, when a row is selected:
+// "MenuScreen[Main Menu]: actionTaken(): item 12 'About' activated"; and
+// what the library logs when a screen opens (LogRules.h).
 const char* const MENU_SELECTION = "MenuScreen[";
 
 // A menu a scenario can select a row of by its label (sim/scenarios/menus.txt).
@@ -493,6 +501,13 @@ class Run {
         return Verdict::FAIL;
       }
     }
+    // The log's own rules, which every line of every scenario keeps.
+    const std::string broken = SimBench::logRuleBroken(bench_->log());
+    if (!broken.empty()) {
+      why_ = "the log breaks its rules: " + broken;
+      detail_ = "    " + why_ + "\n";
+      return Verdict::FAIL;
+    }
     // A board model that gave up settling - gates in a loop that never come
     // to rest - showed the firmware levels that mean nothing.
     if (bench_->rig.board.unstable()) {
@@ -605,8 +620,8 @@ class Run {
     if (verb == "oled") {
       // What an operator does and what the log says on the way: the
       // judgements of a scenario are the same on every panel.
-      static const char* const TAKEN[] = {"wait", "expect", "refuse", "atleast", "press",
-                                          "hold", "select", "idle",   "run"};
+      static const char* const TAKEN[] = {"wait",  "expect", "refuse", "atleast", "atmost",
+                                          "press", "hold",   "select", "idle",    "run"};
       const char* const* end = TAKEN + sizeof(TAKEN) / sizeof(TAKEN[0]);
       if (parts.size() < 2 || std::find(TAKEN, end, parts[1]) == end) {
         return usage_(verb);
@@ -719,6 +734,18 @@ class Run {
       return value >= number ? Verdict::PASS
                              : fail_("\"" + parts[1] + "\" " + std::to_string(value) +
                                      ", less than " + parts[2]);
+    }
+    if (verb == "atmost" && parts.size() == 3 && text_(parts[1]) &&
+        numberOf(parts[2], 1, 1000000, number)) {
+      const std::string& log = bench_->log();
+      long count = 0;
+      for (size_t at = log.find(parts[1]); at != std::string::npos;
+           at = log.find(parts[1], at + parts[1].size())) {
+        count++;
+      }
+      return count <= number ? Verdict::PASS
+                             : fail_("the log says \"" + parts[1] + "\" " + std::to_string(count) +
+                                     " times, more than " + parts[2]);
     }
     if (verb == "press" && (parts.size() == 2 || parts.size() == 3)) {
       Button button;

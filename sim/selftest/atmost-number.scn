@@ -1,0 +1,4 @@
+# must fail: atmost: "<text>" <number 1-1000000>
+name    A count of none, which is what refuse says
+target  nothing
+atmost  "Boot: build" 0

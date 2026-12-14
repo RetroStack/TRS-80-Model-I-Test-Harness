@@ -1,0 +1,5 @@
+# must fail: times, more than 1
+name    A text the log says more often than the scenario allows
+target  nothing
+wait    "Boot: free RAM" 20000
+atmost  "Boot: " 1

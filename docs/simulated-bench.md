@@ -136,10 +136,11 @@ fights  none
 | `plug printer` | the loopback plug on the Expansion Interface's printer port, as EI Writes asks for it: `J4` 3-21, 5-23, 7-25 and 9-28, each data line to a status line. It stays through `fault ... none` |
 | `cassette cable` | the cassette cable from the Model I's own socket to the shield, with what the board models leave out of the cassette circuit (`sim/CassetteCable.h`): the motor relay joins `CR1` and `CR2` while port `FF` bit 2 is set and its driver pulls the coil, bits 0 and 1 put 0, 0.46 or 0.85 V on `A15`, and a rising edge on `A14` sets the flip-flop that bit 7 reads. The latch, the relay's driver and the flip-flop are the board model's, so a fault on one of them reaches the cassette tests. Behavioural: the levels are the circuit's, not a measurement. Refused on a target without a Model I |
 | `cassette fault relay` / `ladder` / `input` | a fault on one path of the cable model: the relay's contacts never close; the resistor of bit 0 open, so 01 gives the 0.46 V of 00; the input's amplifier stuck, so the flip-flop is always set. Refused before `cassette cable` |
-| `wait "<text>" <ms>`, `expect "<text>" <ms>` | run until the serial log says so, looking only after the last match. A verdict is expected with its level: `"[ERR ] DRAM: RESULT FAIL"` (`scripts/check.sh`, rule 20) |
+| `wait "<text>" <ms>`, `expect "<text>" <ms>` | run until the serial log says so, looking only after the last match. A verdict is expected with its level: `"[ERR ] DRAM: RESULT FAIL"`; and the text is one a format of the firmware can print, as `refuse`'s is, or one put together at run time that `scripts/check_log.py` names (`scripts/check.sh`, rule 20): a line reworded fails there, not only when its scenario runs |
 | `refuse "<text>"` | the log so far must not say so. The text has to be one that a format of the firmware can print, after its level if it gives one, or the refusal would pass for ever once the line is reworded (rule 20). A level alone (`"[ERR"`) refuses every line written at it; `"opening screen '<title>'"` has to name a title of the firmware. It is judged where it stands, so it stands after the line that closes what it guards - the run's verdict, `Report: END`: a line that comes later, or is still being sent, is not in the log yet |
 | `never "<text>"` | the log must not say so by the end of the scenario, wherever the step stands: what must not happen at all, start to end (`never "[ERR"`). Its text is held to the firmware's formats as `refuse`'s is |
 | `atleast "<text>" <number>` | the number right after the text, where the log last says it, is at least that: `atleast "minFree=" 400` |
+| `atmost "<text>" <number>` | the log so far says it no more often than that, 1 or more (none is `refuse`): `atmost "Ledger: BEGIN" 1` where a ledger must not be logged again. Its text is held to the firmware's formats as `refuse`'s is |
 | `press <button> [<times>]` | `MENU SELECT LEFT RIGHT UP DOWN`; waits until the screen is drawn and the firmware reads its buttons, as an operator waits for a screen to be finished |
 | `hold <button> <ms>` | a button held that long, once the screen is drawn: for what looks at a button only now and then, as a RAM run looks at MENU between its phases |
 | `select "<row>"` | a row of the menu that is open, by its label: `UP` or `DOWN` the shorter way to it, `SELECT`, and the log has to say that row was selected. The menus and their rows are in `sim/scenarios/menus.txt` |
@@ -157,7 +158,7 @@ fights  none
 | `mega reset` | the Mega reset, as by its reset button or by a terminal opening the serial port |
 | `mega jump 0` | the Mega jumps to address 0 without a reset, as a program that runs away wraps around to it |
 | `restart allowed` | the firmware may start again once more without failing the scenario |
-| `oled <step>` | the step - `wait`, `expect`, `refuse`, `atleast`, `press`, `hold`, `select`, `idle` or `run` - taken only on an OLED image (`HARNESS_DISPLAY` `SSD1306` or `SH1106`), skipped on the others: for a 128x64 page that waits to be turned where the other panels' do not. What a scenario judges - `rules`, `fights`, `never`, the refresh and the RAM - is the same on every panel and cannot be marked. A step marked so is checked by rule 20 as the step it marks |
+| `oled <step>` | the step - `wait`, `expect`, `refuse`, `atleast`, `atmost`, `press`, `hold`, `select`, `idle` or `run` - taken only on an OLED image (`HARNESS_DISPLAY` `SSD1306` or `SH1106`), skipped on the others: for a 128x64 page that waits to be turned where the other panels' do not. What a scenario judges - `rules`, `fights`, `never`, the refresh and the RAM - is the same on every panel and cannot be marked. A step marked so is checked by rule 20 as the step it marks |
 
 A part or net of the Expansion Interface is written `ei:Z13`, one of the keyboard `kb:Z1`; on a
 target without that board it fails the scenario.
@@ -186,7 +187,18 @@ does not hold the bus that way says why in a comment (`# No refresh line: ...`),
 other in every scenario. A line exempted from `fights` takes
 the bound its scenario's `-v` run shows, with room. A text the scenario must not see is a
 `refuse` after the line that closes what could write it, or a `never` for the whole run; a
-count that has to be right is an `expect` of the right one, not a `refuse` of one wrong one.
+count that has to be right is an `expect` of the right one, not a `refuse` of one wrong one,
+and a line that must come once is an `atmost` of it.
+
+**The log's own rules.** Whatever a scenario looks for, once its steps have passed its whole
+log is held to what [conventions.md](conventions.md) asks of every line (`sim/LogRules.h`,
+`test/test_sim_log_rules`): no line of the harness over 100 characters, its level not
+counted - the library's lines, which name the function that writes them, the ledger's
+`evidence` and `map` lines and the oscilloscope's snapshot excepted (section 3.3); and one
+`RESULT` for each `START` of a tag, a `SKIPPED` standing alone only as the first `RESULT` of
+its tag since a screen opened (section 3.1). `scripts/check_log.py` holds the formats to the
+same in the source; the bench sees what only a run shows - a value as long as it gets, a
+line written twice. A start again begins both again.
 
 Every word is checked. A level or a direction that is neither of its two words, a number that is
 not one (`5s`, `x`), a pin the model does not connect, a key that is not on the keyboard, a rule

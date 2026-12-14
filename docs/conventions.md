@@ -370,8 +370,10 @@ firmware's lines to this table, to the verdict words below and their levels (sec
 and to the length of section 3.3 - every format, whether it is written at the call, chosen
 there with `?:`, given to a name in the function, or handed on by a function of the
 harness's own - and the scenarios to the lines: a verdict is expected with its level
-(`"[ERR ] DRAM: RESULT FAIL"`), and a refused text has to be one a format of the firmware
-can print.
+(`"[ERR ] DRAM: RESULT FAIL"`), and an expected, counted or refused text has to be one a
+format of the firmware can print, or one put together at run time that the script names.
+The simulated bench holds every scenario's whole log to the length and to one `RESULT` for
+each `START` ([simulated-bench.md](simulated-bench.md), "The log's own rules").
 
 A test writes three kinds of line, and the third exactly once per run:
 
