@@ -1,0 +1,110 @@
+name    Rev G, the output of one DRAM stuck low: after a swap, one DRAM algorithm does not stand in for the suite
+#
+# One algorithm from DRAM Single records what it finds, as the suite does,
+# but it is not the suite. A swap that waits for the DRAM suite to run again
+# goes on waiting after it - its failures are kept all the same - and the
+# whole suite gives the verdict.
+#
+# The DRAM size is set to 4K, two steps down from the 16K detected, so that
+# the suite is quick. Checkerboard from DRAM Single finds bit 3 before the
+# swap. ROM Detection, on ROMs nobody knows, decides nothing, and the ledger
+# offers Z19 with Z18. The fault stays in Z19's socket, as in
+# long/swap-stays. After Bus Check and HW Detection the swap waits for DRAM
+# Tests; Checkerboard again does not end the wait, DRAM Tests does.
+
+target  model-i revg
+fault   pin Z19 14 low
+
+wait    "Ledger: hardware detection, 28 probes, 1 failed" 60000
+wait    "opening screen 'Main Menu'" 30000
+select  "Board Rev"
+wait    "opening screen 'Board Rev'" 5000
+select  "Rev G"
+wait    "opening screen 'Main Menu'" 5000
+select  "DRAM"
+wait    "opening screen 'DRAM'" 5000
+press   LEFT
+expect  "Config: DRAM size 16KB -> 8KB" 5000
+press   LEFT
+expect  "Config: DRAM size 8KB -> 4KB" 5000
+select  "DRAM Single"
+wait    "opening screen 'DRAM Single'" 5000
+select  "Checkerboard"
+press   RIGHT
+expect  "DRAM: START range=4000-4FFF tested=FF passes=2" 10000
+expect  "[ERR ] DRAM: RESULT FAIL" 60000
+press   MENU
+wait    "opening screen 'DRAM Single'" 5000
+press   MENU
+wait    "opening screen 'DRAM'" 5000
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+
+select  "Diagnosis"
+expect  "Ledger: next ROM Detection" 20000
+wait    "Ledger: END" 5000
+press   RIGHT
+wait    "[WARN] ROM: RESULT INCONCLUSIVE" 60000
+press   MENU
+expect  "opening screen 'Diagnosis'" 5000
+expect  "Ledger: swap Z19 with Z18 (4116)" 20000
+wait    "Ledger: END" 5000
+press   SELECT
+expect  "Swap: offered Z19 and Z18 (4116)" 10000
+press   RIGHT
+expect  "Swap: entered Z19 and Z18" 10000
+expect  "Ledger: swapped Z19 and Z18: waiting, run again Bus Check" 20000
+wait    "Ledger: END" 5000
+
+# The chips are swapped, and the fault is where it was.
+press   RIGHT
+wait    "Diag: RESULT" 120000
+press   SELECT
+expect  "opening screen 'Diagnosis'" 10000
+expect  "Ledger: swapped Z19 and Z18: waiting, run again HW Detection" 20000
+wait    "Ledger: END" 5000
+press   RIGHT
+wait    "Detect: RESULT" 60000
+press   SELECT
+expect  "opening screen 'Diagnosis'" 10000
+expect  "Ledger: swapped Z19 and Z18: waiting, run again DRAM Tests" 20000
+wait    "Ledger: END" 5000
+
+# One algorithm: it fails as before, and the swap still waits for the suite.
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+select  "DRAM"
+wait    "opening screen 'DRAM'" 5000
+select  "DRAM Single"
+wait    "opening screen 'DRAM Single'" 5000
+select  "Checkerboard"
+press   RIGHT
+expect  "DRAM: START range=4000-4FFF tested=FF passes=2" 10000
+expect  "[ERR ] DRAM: RESULT FAIL" 60000
+press   MENU
+wait    "opening screen 'DRAM Single'" 5000
+press   MENU
+wait    "opening screen 'DRAM'" 5000
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+select  "Diagnosis"
+expect  "Ledger: swapped Z19 and Z18: waiting, run again DRAM Tests" 20000
+wait    "Ledger: END" 5000
+
+# The suite, from Diagnosis: the swap is judged.
+press   RIGHT
+wait    "opening screen 'DRAM Tests'" 5000
+press   RIGHT
+expect  "DRAM: START range=4000-4FFF tested=FF passes=19" 10000
+expect  "[ERR ] DRAM: RESULT FAIL" 600000
+# The suite's summary can run over a page, which waits for a button: DOWN
+# pages on, and does nothing once the run is over.
+press   DOWN 3
+press   MENU
+expect  "opening screen 'Diagnosis'" 10000
+expect  "Ledger: swapped Z19 and Z18: stayed" 20000
+wait    "Ledger: END" 5000
+
+rules   clean
+fights  none
+refresh below 1750

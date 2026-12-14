@@ -143,6 +143,13 @@ new, which makes it a minor version.
   the ledger suspected its row driver, which had just worked. A key that goes down there
   now takes its row and column off the list, with their ticks, and RIGHT records no line a
   key of which went down as dead. A new scenario, `keyboard-done-key-seen`.
+- One RAM algorithm no longer settles a swap. After a swap the ledger waits for every test
+  that had found something to run again, and for a RAM test that is the whole suite, as
+  the user guide says: one algorithm from DRAM, VRAM or EI Single counted as the suite, so
+  a clean Checkerboard pass could call the swap "Nothing fails now" while the cell the suite
+  had found was never read again. A single algorithm still adds what it finds, and the
+  ledger goes on saying `Run again: DRAM Tests`. A new scenario,
+  `long/swap-waits-for-the-suite`.
 
 ### Libraries
 

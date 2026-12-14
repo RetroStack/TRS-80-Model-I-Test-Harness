@@ -112,7 +112,7 @@ bool GlobalsClass::keepsEvidenceOf(TestArea area) const {
 }
 
 bool GlobalsClass::recordEvidence(const Probes::Findings& findings, const __FlashStringHelper* from,
-                                  TestArea area) {
+                                  TestArea area, bool completesArea) {
   if (!keepsEvidenceOf(area)) {
     logger.warnF(F("Ledger: %S not kept, the target is %S"), from, getTargetString());
     return false;
@@ -121,8 +121,11 @@ bool GlobalsClass::recordEvidence(const Probes::Findings& findings, const __Flas
   const uint8_t failed = findings.failed.count();
   // The test has run, whether or not it noted a probe - ROM Detection on
   // ROMs it does not know, a DRAM suite on less than 16 KB: a swap waits for
-  // it no longer.
-  _areasRecorded = (uint16_t)(_areasRecorded | SwapCheck::bitOf(area));
+  // it no longer. One algorithm of a RAM suite is not the suite
+  // (SwapCheck.h): a swap goes on waiting for that.
+  if (completesArea) {
+    _areasRecorded = (uint16_t)(_areasRecorded | SwapCheck::bitOf(area));
+  }
   if (ran == 0) {
     return true;
   }

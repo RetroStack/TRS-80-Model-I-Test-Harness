@@ -145,9 +145,11 @@ class GlobalsClass {
   bool keepsEvidenceOf(TestArea area) const;
   // Adds what a test found, where keepsEvidenceOf() says so: true when it
   // was kept. `from` names the test in the log, `area` says which test it
-  // was.
+  // was. `completesArea`: it ran as a whole, and a swap that waits for it to
+  // run again waits no longer - not so one algorithm of a RAM suite, whose
+  // failures are kept all the same.
   bool recordEvidence(const Probes::Findings& findings, const __FlashStringHelper* from,
-                      TestArea area);
+                      TestArea area, bool completesArea = true);
   // The tests that have recorded something since the evidence was last
   // cleared, a bit each (SwapCheck::bitOf).
   uint16_t getAreasRecorded() const;

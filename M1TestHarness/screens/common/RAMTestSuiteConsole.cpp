@@ -696,7 +696,8 @@ __attribute__((noinline)) void RAMTestSuiteConsole::_finishRun(uint16_t start,
       }
     }
     ProbeEvidence::keepForBoard(Globals.getBoardRevision(), Globals.getHasLowerCaseMod(), findings);
-    _summary.kept = Globals.recordEvidence(findings, _evidence, _area);
+    // Only the whole suite ends a swap's wait for it (SwapCheck::runAgain()).
+    _summary.kept = Globals.recordEvidence(findings, _evidence, _area, _runsWholeSuite());
   }
 
   if (outcome == TestOutcome::INCONCLUSIVE) {

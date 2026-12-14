@@ -431,8 +431,8 @@ straps.
 3. RIGHT says "they are swapped". What was recorded is then forgotten - it was found about
    another arrangement of chips - and the ledger leads you through the tests that had run:
    `Run again: Bus Check (RIGHT)`, then the next. Each test leads back to the ledger when you
-   leave it. A RAM test that had found something has
-   to be run again as the whole suite.
+   leave it. A RAM test that had found something has to be run again as the whole suite:
+   one algorithm from its Single menu adds what it finds, and the ledger goes on waiting.
 4. When all have run, the top of the ledger says what the swap has shown:
 
 | It says | What it means | What to do |
