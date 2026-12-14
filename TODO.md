@@ -110,13 +110,14 @@ Started in the code and not complete. These are to be finished, not removed.
       307 B and 180 B of its budget to spare (133 B and 8 B in 1.4.0, 325 B and 200 B in
       1.7.0). A new screen class costs about 62 B of static RAM (its table of virtual
       functions; 54 B with library 1.4.0).
-- [ ] **The memory viewers lose the first press after a page.** Found on the bench (1.3.0),
-      in 1.2.1 already: in the ROM, VRAM, DRAM and EI viewers the first button after a page
-      is drawn does nothing - RIGHT starts no dump - and the next one works. The page is one
-      line too long where the content height is a multiple of 8 (`MemoryViewer::layoutFor`):
-      its last line reaches the line at which the library's console asks for a button, and
-      that pending wait takes the press. A host test of the layout against the console's
-      rule, then one line fewer.
+- [x] **The memory viewers lose the first press after a page.** Found on the bench (1.3.0,
+      library 1.4.0): in the ROM, VRAM, DRAM and EI viewers the first button after a page
+      did nothing, put down to a page one line too long for the console. Not seen with
+      library 2.2.1, whose console waits only once a character needs room on a full page
+      (1.8.0): each viewer logs the page it shows at the debug level (`ROM: viewer page
+      01D0`), and one press of DOWN turns a page and is seen to, with no press added:
+      `memory-viewers.scn` on the ST7796, SSD1306 and SH1106 images, `long/ei-single-viewer`
+      on the ST7796. `test_memory_viewer` holds the page to the console's on every panel.
 - [x] **A start without a reset is survived while the serial port sends.** Found on the bench
       (1.4.0), with library 1.4.0 already: a jump to address 0 while the serial port was
       sending, and the firmware was not heard again. The cause, read from the Arduino core's

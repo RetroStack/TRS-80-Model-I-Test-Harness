@@ -370,6 +370,11 @@ new, which makes it a minor version.
   serial port and the I2C port off first, as a reset does. A new scenario,
   `restart-while-sending`, jumps in the middle of a line, just after one and inside ROM
   Dump's stream; each hung before.
+- A memory viewer logs each page it shows, at the debug level, once it has let go of the
+  bus: `ROM: viewer page 01D0`. With it the bench sees that the first press after a page
+  turns the page: lost on library 1.4.0 (1.3.0), it is not with 2.2.1, and
+  `memory-viewers` - on the ST7796 and the two 128x64 images - and `long/ei-single-viewer`
+  no longer press once more to make up for it. TODO's item is closed.
 
 ### Host tests and checks
 

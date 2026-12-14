@@ -1,8 +1,9 @@
 name    A healthy Rev G: the VRAM, DRAM and ROM viewers each turn a page
 #
-# Each viewer takes the bus for every page it reads. One page down in each,
-# with the rule monitors watching. The viewers lose the first press after a
-# page (TODO.md): one press more before MENU is taken by that.
+# Each viewer takes the bus for every page it reads, and logs the page once
+# it has let go (a debug line). One press of DOWN turns the page, and UP
+# turns it back: the first press after a page is not lost (TODO.md, closed
+# in 1.8.0; with library 1.4.0 a press more was needed).
 #
 # The OLED images run it too (sh sim/run.sh oled), whose viewers show a
 # 128x64 page. At the start the Bus Check's and HW Detection's pages there
@@ -16,8 +17,11 @@ select  "Video"
 wait    "opening screen 'Video'" 5000
 select  "VRAM Viewer"
 wait    "opening screen 'VRAM Viewer'" 5000
-press   DOWN 2
+expect  "VRAM: viewer page 3C00" 10000
+press   DOWN
+expect  "VRAM: viewer page " 10000
 press   UP
+expect  "VRAM: viewer page 3C00" 10000
 press   MENU
 wait    "opening screen 'Video'" 5000
 press   MENU
@@ -27,8 +31,11 @@ select  "DRAM"
 wait    "opening screen 'DRAM'" 5000
 select  "DRAM Viewer"
 wait    "opening screen 'DRAM Viewer'" 5000
-press   DOWN 2
+expect  "DRAM: viewer page 4000" 10000
+press   DOWN
+expect  "DRAM: viewer page " 10000
 press   UP
+expect  "DRAM: viewer page 4000" 10000
 press   MENU
 wait    "opening screen 'DRAM'" 5000
 press   MENU
@@ -38,8 +45,11 @@ select  "ROM"
 wait    "opening screen 'ROM'" 5000
 select  "ROM Viewer"
 wait    "opening screen 'ROM Viewer'" 5000
-press   DOWN 2
+expect  "ROM: viewer page 0000" 10000
+press   DOWN
+expect  "ROM: viewer page " 10000
 press   UP
+expect  "ROM: viewer page 0000" 10000
 press   MENU
 wait    "opening screen 'ROM'" 5000
 

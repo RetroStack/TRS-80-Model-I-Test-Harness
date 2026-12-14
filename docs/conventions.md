@@ -479,8 +479,8 @@ have been and `bits` a 1 for every bit that was wrong.
 | `LOG_DEBUG` | Detail per event, wanted only while something is being investigated. Written in every build (since 1.7.0) |
 
 In the log each line starts with its level: `[ERR ]`, `[WARN]`, `[INFO]` and `[DBUG]`. The
-harness writes three kinds of `[DBUG]` line (the DRAM menu opened, a key let go, a page of
-the oscilloscope turned); the library writes its own, and the logger lets them through: where it takes and releases the bus (`Model1:
+harness writes four kinds of `[DBUG]` line (the DRAM menu opened, a key let go, a page of
+the oscilloscope turned, a page of a memory viewer shown); the library writes its own, and the logger lets them through: where it takes and releases the bus (`Model1:
 activateTestSignal(): taking the bus`, `deactivateTestSignal(): bus released`, logged outside
 the bus's timing), where a menu row is activated, which the simulated bench follows the menus
 by, and a few more.

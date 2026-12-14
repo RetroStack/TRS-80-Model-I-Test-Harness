@@ -10,6 +10,7 @@
 #include <unity.h>
 
 #include "MemoryViewer.h"
+#include "Panels.h"
 
 using MemoryViewer::Region;
 
@@ -115,6 +116,34 @@ void test_lines_per_page_leaves_room_for_the_position_line() {
     snprintf(message, sizeof(message), "height %u: page overflows", height);
     TEST_ASSERT_TRUE_MESSAGE((uint16_t)(lines * 8 + 8) < height || lines == 1, message);
   }
+}
+
+// The page against the console it is printed on, on every panel the firmware
+// is built for: the content area the library lays out there, less the band
+// its paging prompt takes where there is no footer (test/support/Panels.h).
+// The position line and the dump lines - the last without a newline - fill
+// at most the console's page: no character of the page needs room on a
+// further one, so the console never waits for a button and the next press
+// reaches the viewer. Up to 1.4.0 the press after a page was lost, put down
+// to a page one line too long (TODO.md).
+void test_a_page_fits_the_console_on_every_panel() {
+  for (uint8_t i = 0; i < Panels::COUNT; i++) {
+    const Panels::Panel& panel = Panels::ALL[i];
+    const Panels::Area area = Panels::content(panel);
+    const bool footer = Panels::chromeOf(panel).footerHeight > 0;
+    const uint16_t pageHeight =
+        (uint16_t)(footer ? area.height : area.height - Panels::overlayHeight(panel));
+    const uint16_t consoleLines = (uint16_t)(pageHeight / 8);
+    const MemoryViewer::Layout layout = MemoryViewer::layoutFor(area.width, area.height);
+    TEST_ASSERT_TRUE_MESSAGE(1 + layout.linesPerPage <= consoleLines, panel.name);
+    // And no more than one line of it is left empty.
+    TEST_ASSERT_TRUE_MESSAGE(1 + layout.linesPerPage + 1 >= consoleLines, panel.name);
+  }
+  // The 128x64 panels: 52 rows, less the prompt's band of 10, hold five
+  // lines - the position line and four of dump, four bytes each.
+  const Panels::Area oled = Panels::content(Panels::ALL[Panels::OLED]);
+  TEST_ASSERT_EQUAL_UINT16(52, oled.height);
+  TEST_ASSERT_EQUAL_UINT16(4, MemoryViewer::layoutFor(oled.width, oled.height).linesPerPage);
 }
 
 void test_a_short_panel_gets_the_lines_that_fit_not_a_minimum_of_five() {
@@ -336,6 +365,7 @@ int main(int, char**) {
   RUN_TEST(test_a_line_never_exceeds_the_width_of_the_panel);
   RUN_TEST(test_the_widest_panels_show_32_bytes);
   RUN_TEST(test_lines_per_page_leaves_room_for_the_position_line);
+  RUN_TEST(test_a_page_fits_the_console_on_every_panel);
   RUN_TEST(test_a_short_panel_gets_the_lines_that_fit_not_a_minimum_of_five);
   RUN_TEST(test_page_up_needs_a_whole_page_above);
   RUN_TEST(test_page_down_never_lands_on_a_page_that_starts_at_the_end);

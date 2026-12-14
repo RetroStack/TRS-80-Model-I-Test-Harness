@@ -241,6 +241,9 @@ void MemoryViewerConsole::_showPage() {
     }
   }
   bus.release();
+  // The page shown, once the bus is let go: a press that turned it is seen
+  // in the log (memory-viewers.scn).
+  LOG_DEBUG(F("%S: viewer page %04X"), _regionName(), _currentAddress);
 }
 
 Screen* MemoryViewerConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {

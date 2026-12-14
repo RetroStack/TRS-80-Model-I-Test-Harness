@@ -36,8 +36,9 @@ wait    "opening screen 'Exp Interface'" 5000
 
 select  "EI Viewer"
 wait    "opening screen 'EI Viewer'" 5000
-# The viewers lose the first press after a page (TODO): DOWN takes it.
+expect  "EI RAM: viewer page 8000" 10000
 press   DOWN
+expect  "EI RAM: viewer page " 10000
 press   RIGHT
 expect  "EI RAM: DUMP BEGIN range=8000-FFFF" 10000
 expect  "EI RAM: DUMP END bytes=32768" 300000

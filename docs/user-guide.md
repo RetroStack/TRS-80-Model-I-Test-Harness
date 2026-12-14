@@ -917,8 +917,9 @@ Checkerboard run on it:
 - `[ERR ]` is a fault found or something the harness could not do, `[WARN]` something not
   to miss - an inconclusive result, an assumed value - and `[INFO]` the run of things.
   `[DBUG]` lines are detail: the TRS-80 Model I library's own - each time it takes and
-  releases the bus, each menu row chosen - and three of the harness's: the DRAM menu
-  opened, a key let go in the keyboard test, a page of the oscilloscope turned. Keep them
+  releases the bus, each menu row chosen - and four of the harness's: the DRAM menu
+  opened, a key let go in the keyboard test, a page of the oscilloscope turned, a page of
+  a memory viewer shown. Keep them
   in a report; they can be skipped when reading.
 - A dump is the lines between `DUMP BEGIN` and `DUMP END`: an address and sixteen bytes
   each, without a level in front, so that a program can read them back.
