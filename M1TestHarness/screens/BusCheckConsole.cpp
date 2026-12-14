@@ -744,21 +744,33 @@ void BusCheckConsole::_executeOnce() {
   _ready = true;
 }
 
+// On a panel 128 pixels high or lower the intro is two lines, and the
+// refusal on the outward connector three more: the five a page that can
+// wait holds there (Paging::pageLines()).
 void BusCheckConsole::_run() {
+  const bool small = isSmallDisplay();
   Paging::newPage(*this);
   setTextSize(1);
   printLineIn(*this, Ink::TEXT, TX("Running Bus Check..."));
-  printWrapped(*this, TX("Then: press RESET on the Model I when asked to."));
-  println();
+  if (small) {
+    printLine(*this, TX("Press RESET if asked."));
+  } else {
+    printWrapped(*this, TX("Then: press RESET on the Model I when asked to."));
+    println();
+  }
 
   setProgressValue(0);
   if (busMustNotBeTaken(busCheckWho())) {
     // Every step of this check drives a line.
-    printWrappedIn(*this, Ink::FAIL,
-                   TX("Not run: the target is the outward connector of an Expansion "
-                      "Interface, where the harness must not drive the bus. Target in the "
-                      "main menu says what is on the cable."));
-    println();
+    if (small) {
+      printLineIn(*this, Ink::FAIL, TX("Not run: EI outward."));
+    } else {
+      printWrappedIn(*this, Ink::FAIL,
+                     TX("Not run: the target is the outward connector of an Expansion "
+                        "Interface, where the harness must not drive the bus. Target in the "
+                        "main menu says what is on the cable."));
+      println();
+    }
     printWrappedIn(*this, Ink::YELLOW, Text::pressForMainMenu());
     logErr(TX("Diag: RESULT SKIPPED bus must not be taken"));
     Globals.clearLastOutcome(TestArea::BUS_CHECK);

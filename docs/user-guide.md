@@ -59,8 +59,9 @@ second time is a reason to run the test a third time.
 MENU goes back; where it does something else the screen says so (Target at the start, the
 start's Bus Check and HW Detection, Shield Test). The shield's joystick, an optional
 module, moves like UP, DOWN, LEFT and RIGHT where one was found at power-on; a press that
-starts or confirms something is taken only with the stick at rest. A full page waits: any button but SELECT
-shows the rest. In a menu UP and DOWN move and LEFT, RIGHT or SELECT opens the
+starts or confirms something is taken only with the stick at rest. A full page waits: any
+button shows the rest, and does nothing else; where the page also goes on by itself, LEFT holds
+its countdown. In a menu UP and DOWN move and LEFT, RIGHT or SELECT opens the
 row. A row that shows a value on its right is a setting: LEFT or RIGHT changes it. `<` marks
 the current choice in a list.
 
@@ -177,6 +178,11 @@ shows what is set as well, and MENU goes back with that left as it is. Nothing i
 of what is set here, with the one exception above. Setting another target forgets what the
 tests recorded for the parts ledger, and the results beside the menu rows: it is another
 machine.
+
+On a panel 128 pixels high or lower the page is the proposal and the buttons only -
+`LOOKS: Model I` and `UP/DN:Change SEL:OK` - with a line above them where something stopped
+the questions; what is set is on the main menu's Target row, and the signs it heard are in
+the log (`Target: ras=...`).
 
 What it cannot see:
 
@@ -423,7 +429,7 @@ straps.
 
 1. SELECT opens the page for it: which two chips, and what to do. Nothing has happened yet;
    MENU goes back. (Where the first page runs over the panel - on the small ones - read it
-   to its end first: SELECT does nothing while a page waits for a button.)
+   to its end first: while a page waits for a button, SELECT only turns it.)
 2. Switch the Model I off - and the Expansion Interface, for a part of it - and swap the two
    chips, if both sit in sockets. Mind the notch. Switch on again. **Leave the harness on**:
    it holds what failed before in its memory, and nowhere else. Do not open a serial
@@ -847,7 +853,9 @@ The chips are named as in the DRAM tests: bit 0 to 7 are `Z16` down to `Z9` at `
   and is counted once seen; the LED goes through red, green, blue, yellow, magenta, cyan and
   white. MENU is one of the buttons under test: press it twice to leave. Use it when you
   doubt the harness rather than the Model I. With a joystick it shows where the stick is;
-  without one, "Joystick: none found at power-on".
+  without one, "Joystick: none found at power-on". On a panel 128 pixels high or lower it
+  says the same in five short lines: `Stick: down-right +` is the stick held down-right with
+  its button down.
 - **Help** - one page: a QR code that opens this guide on a phone
   (`retrostack.github.io/h`, a short link to it), the link written out, and what the LED's
   colours say. On the 128x64 panels the page covers the title band and the colours are in

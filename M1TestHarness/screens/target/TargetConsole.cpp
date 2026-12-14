@@ -27,8 +27,14 @@
 
 namespace {
 
+// A sign, on the panels that show them: the small ones have room for the
+// proposal and the buttons only, and the log line "Target: ras=..." has
+// every sign.
 void targetPrintSign(ConsoleScreen& console, const __FlashStringHelper* what, bool seen,
                      const __FlashStringHelper* yes, const __FlashStringHelper* no) {
+  if (console.isSmallDisplay()) {
+    return;
+  }
   setTextInk(console);
   console.print(what);
   setInk(console, seen ? Ink::VALUE : Ink::TEXT);
@@ -87,7 +93,16 @@ void TargetConsole::_executeOnce() {
   _ready = true;
 }
 
+// On a panel 128 pixels high or lower the question stands while the
+// questions run, and the page is then a small form of at most five lines,
+// which a page that can wait holds there (Paging::pageLines()): a line on
+// what stopped the questions, if anything did, the proposal and the
+// buttons. A longer page waited for a button before the boot's timer was
+// armed, and the press that answered only turned it.
 void TargetConsole::_ask() {
+  const bool small = isSmallDisplay();
+  enum class Stopped : uint8_t { NOT, OUTWARD_SEEN, OUTWARD_KEPT, BUS_REFUSED };
+  Stopped stopped = Stopped::NOT;
   Paging::newPage(*this);
   printLineIn(*this, Ink::STEP, TX("What is on the cable?"));
   StatusLed::working();
@@ -129,19 +144,27 @@ void TargetConsole::_ask() {
   if (Target::isPassThrough(signs)) {
     // Nothing is asked: asking is taking the bus. A Model I whose RAS*
     // does not reach the cable looks the same.
-    printWrappedIn(*this, Ink::FAIL,
-                   TX("RD* moves and RAS* never does: the outward connector of an Expansion "
-                      "Interface, whose buffers drive these lines and the harness must not; "
-                      "or a Model I whose RAS* does not reach the cable (pin 1 of its edge "
-                      "connector). Move the cable to the Model I or to the interface's own "
-                      "bus connector, or clean the edge connector."));
+    if (small) {
+      stopped = Stopped::OUTWARD_SEEN;
+    } else {
+      printWrappedIn(*this, Ink::FAIL,
+                     TX("RD* moves and RAS* never does: the outward connector of an Expansion "
+                        "Interface, whose buffers drive these lines and the harness must not; "
+                        "or a Model I whose RAS* does not reach the cable (pin 1 of its edge "
+                        "connector). Move the cable to the Model I or to the interface's own "
+                        "bus connector, or clean the edge connector."));
+    }
   } else if (Globals.getTarget() == Target::Kind::PASS_THROUGH && !signs.rasMoves) {
     // Set to the outward connector, and nothing says that the cable has
     // moved: nothing is asked, as nothing takes the bus there.
     keptOutward = true;
-    printWrappedIn(*this, Ink::WARN,
-                   TX("Not asked: Target is EI outward and RAS* is still. If the cable has "
-                      "moved, choose with UP and DOWN."));
+    if (small) {
+      stopped = Stopped::OUTWARD_KEPT;
+    } else {
+      printWrappedIn(*this, Ink::WARN,
+                     TX("Not asked: Target is EI outward and RAS* is still. If the cable has "
+                        "moved, choose with UP and DOWN."));
+    }
     logInfo(TX("Target: not asked, the target is EI outward and RAS* is still"));
   } else {
     BusScope bus;
@@ -162,9 +185,11 @@ void TargetConsole::_ask() {
       targetPrintSign(*this, F("ROM's place "), signs.romDrives, F("answers"), silent);
       targetPrintSign(*this, F("Keyboard port "), signs.keyboardDrives, F("answers"), silent);
       if (wrHeldLow) {
-        setTextInk(*this);
-        print(F("Interface clock "));
-        printLineIn(*this, Ink::WARN, TX("not asked: WR* is LOW"));
+        if (!small) {
+          setTextInk(*this);
+          print(F("Interface clock "));
+          printLineIn(*this, Ink::WARN, TX("not asked: WR* is LOW"));
+        }
       } else {
         targetPrintSign(*this, F("Interface clock "), signs.timerAnswers, F("ticks"), silent);
       }
@@ -174,6 +199,8 @@ void TargetConsole::_ask() {
       if (memory.high) {
         targetPrintSign(*this, F("Memory at 4000 "), memory.low, F("answers"), silent);
       }
+    } else if (small) {
+      stopped = Stopped::BUS_REFUSED;
     } else {
       printBusRefused(*this);
       printWrappedIn(*this, Ink::PROMPT, TX("Nothing asked: say what is there."));
@@ -196,11 +223,24 @@ void TargetConsole::_ask() {
     _choice = Target::Kind::PASS_THROUGH;
   }
   logInfo(TX("Target: RESULT proposed=%S"), Globals.getTargetString(_choice));
-  println();
-  if (_launchedFromMenu) {
-    setTextInk(*this);
-    printText(*this, TX("SET: "));
-    println(Globals.getTargetString());
+  if (small) {
+    // The main menu's row shows what is set, where there is no room for it.
+    Paging::newPage(*this);
+    if (stopped == Stopped::OUTWARD_SEEN) {
+      printLineIn(*this, Ink::FAIL, TX("Move the cable."));
+    } else if (stopped == Stopped::OUTWARD_KEPT) {
+      printLineIn(*this, Ink::WARN, TX("Not asked: outward."));
+    } else if (stopped == Stopped::BUS_REFUSED) {
+      setInk(*this, Ink::FAIL);
+      println(busRefusedText());
+    }
+  } else {
+    println();
+    if (_launchedFromMenu) {
+      setTextInk(*this);
+      printText(*this, TX("SET: "));
+      println(Globals.getTargetString());
+    }
   }
   _printChoice(true);
   _printPrompt();
@@ -218,8 +258,19 @@ void TargetConsole::_ask() {
 
 // What the buttons do. Opened from the main menu MENU leaves the setting as
 // it is; another target than the one set forgets what the tests recorded.
+// On the small panels, in the form of the footers they lack: a line each.
 void TargetConsole::_printPrompt() {
   setTextInk(*this);
+  if (isSmallDisplay()) {
+    printLine(*this, TX("UP/DN:Change SEL:OK"));
+    if (_launchedFromMenu) {
+      println(Hint::back());
+      if (Ledger::hasAnything()) {
+        printLineIn(*this, Ink::WARN, TX("Change forgets ledger"));
+      }
+    }
+    return;
+  }
   if (!_launchedFromMenu) {
     printWrapped(*this, TX("UP, DOWN: something else. Any other button: this is it."));
     return;
@@ -232,9 +283,12 @@ void TargetConsole::_printPrompt() {
   }
 }
 
+// "LOOKS: Model I + EI?" is 20 characters, the longest on a small panel.
 void TargetConsole::_printChoice(bool proposed) {
   setInk(*this, Target::needsConfirmation(_choice) ? Ink::WARN : Ink::VALUE);
-  printText(*this, proposed ? TX("LOOKS LIKE: ") : TX("YOU SAY: "));
+  printText(*this, !proposed          ? TX("YOU SAY: ")
+                   : isSmallDisplay() ? TX("LOOKS: ")
+                                      : TX("LOOKS LIKE: "));
   print(Globals.getTargetString(_choice));
   println(proposed && Target::needsConfirmation(_choice) ? F("?") : F(""));
 }
@@ -256,8 +310,8 @@ Screen* TargetConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t of
     _choice = (Target::Kind)(first + next);
     _autoForward.cancel();  // the operator is choosing
     if (isSmallDisplay()) {
-      // A page of its own: appended, the choices would push the prompt off
-      // a panel of six lines.
+      // A page of its own: appended, the choices would fill a page of five
+      // lines and wait.
       Paging::newPage(*this);
       _printChoice(false);
       _printPrompt();

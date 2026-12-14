@@ -180,8 +180,8 @@ class DiagnosisConsole::Page : public Ledger::Reader {
     _console.println();
   }
 
-  // Kept, and printed by the screen as its last line: SELECT does nothing
-  // while a full page waits for a button, so the prompt for it stands where
+  // Kept, and printed by the screen as its last line: SELECT only turns a
+  // full page that waits for a button, so the prompt for it stands where
   // the pages have been read.
   void swapOffer(const char* part, const char* with, const char* value, uint8_t partIndex,
                  uint8_t withIndex) override {

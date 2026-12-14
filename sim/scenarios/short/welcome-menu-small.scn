@@ -1,0 +1,22 @@
+name    MENU on the harness's first page leads to the main menu, also on a 128x64 panel: no start-up check runs
+
+# The first page holds five lines on a 128x64 panel, where a page that can
+# wait ends above the band of the library's prompt. Its small form was six
+# lines in 1.7.0: the sixth waited for a button before the timer was armed,
+# MENU only turned the page, and Target and the bus check took the bus. The
+# OLED images run it (sh sim/run.sh oled), the colour panels with the short
+# set.
+
+target  model-i revg
+wait    "opening screen 'Test Harness'" 10000
+press   MENU
+expect  "Boot: start-up checks skipped by the operator, target not set" 5000
+wait    "opening screen 'Main Menu'" 5000
+never   "opening screen 'Target'"
+never   "Target: START"
+never   "Diag: START"
+
+never   "[ERR"
+rules   clean
+fights  none
+# No refresh line: nothing here holds the bus with the refresh running.

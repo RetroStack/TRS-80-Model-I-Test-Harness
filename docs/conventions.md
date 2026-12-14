@@ -311,8 +311,10 @@ screen must be usable without a footer and without notifications.
   and the console itself breaks at the character. A text printed with `println()` is one
   that fits 21 characters, or a line built from parts - a label and a value - that is as
   short as it can be.
-- Where even the wrapped text is too much for a panel 128 pixels high - six lines - the
-  screen has a short one for it (`isSmallDisplay()`), as the welcome screen does.
+- Where even the wrapped text is too much for a panel 128 pixels high - five lines, six when
+  the console auto-clears (`Paging::pageLines()`) - the screen has a short one for it
+  (`isSmallDisplay()`), as the welcome screen does. A longer page waits for a button, and the
+  press meant for the screen only turns the page.
 - A heading inside the content does not repeat the title above it.
 - Every text is ASCII and is stored in flash (`F()`, `PROGMEM`). A text that only the
   harness prints is packed, `TX("...")`, and printed with `printText()`, `printLine()`,

@@ -1,0 +1,36 @@
+name    Shield Test sees each button pressed once and leaves on the second MENU, also on a 128x64 panel
+
+# Shield Test is a live readout: it pages in auto-clear and never waits.
+# Its small form fits a 128x64 page. In 1.7.0 it printed seven lines there
+# into a page of five that waited: each redraw stopped for the page, and
+# the presses under test turned it instead of being counted. The OLED
+# images run it (sh sim/run.sh oled), the colour panels with the short set.
+#
+# On the way, on a 128x64 panel, the start's first pages wait for nothing:
+# the first page goes on five seconds after it is drawn, and Target five
+# seconds after its proposal. Both were longer than a page there and
+# waited first. A colour panel's first page takes longer to draw.
+
+target  model-i revg
+wait    "opening screen 'Test Harness'" 10000
+oled    wait "opening screen 'Target'" 7000
+oled    expect "Target: RESULT proposed=Model I" 10000
+oled    expect "Config: target not set -> Model I" 6500
+oled    wait "opening screen 'HW Detection'" 90000
+wait    "opening screen 'Main Menu'" 60000
+select  "Shield Test"
+wait    "opening screen 'Shield Test'" 5000
+press   SELECT
+press   UP
+press   DOWN
+press   LEFT
+press   RIGHT
+press   MENU
+press   MENU
+expect  "[INFO] Shield: buttons seen=6 of 6" 5000
+wait    "opening screen 'Main Menu'" 5000
+
+never   "[ERR"
+rules   clean
+fights  none
+refresh below 1750

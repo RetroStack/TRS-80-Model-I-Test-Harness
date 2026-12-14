@@ -55,7 +55,8 @@ below` judges them by its oled figure, which counts the 1 KB frame buffer they k
 heap. The bench holds `HARNESS_DISPLAY` to the panel the firmware's `Boot: display` line
 names, and `run.sh` to a display `config.h` has. Without it an image is taken for a colour
 panel's. The ELF goes beside the image under the same name (`M1TestHarness.ino.elf`). The set
-is `ram-mirror-report`, `ram-ledger-report` and `memory-viewers`.
+is `ram-mirror-report`, `ram-ledger-report`, `memory-viewers`, `welcome-menu-small` and
+`shield-test-small`.
 
 `-v` prints what the monitors saw, and at the end what the run judged and the worst it saw: the
 image, its `Boot:` lines, the longest refresh gap and the fights over all scenarios. `-l` prints

@@ -104,10 +104,16 @@ const __FlashStringHelper* busRefusedRowValue() {
 void printBusRefused(ConsoleScreen& screen) {
   setInk(screen, Ink::FAIL);
   screen.println(busRefusedText());
+  const bool outward = Globals.getTarget() == Target::Kind::PASS_THROUGH;
+  if (screen.isSmallDisplay()) {
+    // One line of 21 characters, so that a page of five holds the refusal,
+    // the line above it and the way back (Paging::pageLines()).
+    printLineIn(screen, Ink::TEXT, outward ? TX("Run Target again.") : TX("Bus Check says why."));
+    return;
+  }
   printWrappedIn(screen, Ink::TEXT,
-                 Globals.getTarget() == Target::Kind::PASS_THROUGH
-                     ? F("Target is EI outward: move the cable, then run Target.")
-                     : F("TEST* reads LOW, or does not go LOW: Bus Check says which."));
+                 outward ? F("Target is EI outward: move the cable, then run Target.")
+                         : F("TEST* reads LOW, or does not go LOW: Bus Check says which."));
 }
 
 void logBusSkipped(const __FlashStringHelper* tag) {

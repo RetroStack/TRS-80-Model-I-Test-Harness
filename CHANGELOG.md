@@ -192,6 +192,18 @@ new, which makes it a minor version.
   Expansion Interface's, whose cassette sockets go through a relay the harness does not
   switch: in what the run needs, and in the advice when nothing came back. The user guide
   and troubleshooting say so too.
+- On a 128x64 panel a page that waits for a button holds five lines, not six: library 2.2.1
+  keeps a band under it for its prompt. Pages of six lines and more waited, and the press
+  meant for the screen only turned them. MENU on the first page reaches the main menu again,
+  where Target and the bus check started; the first page, Target and the bus check's intro
+  are five lines or fewer there. Target shows the proposal and the buttons in footer form,
+  `UP/DN:Change SEL:OK` (its signs stay in the log), and a screen that cannot take the bus
+  says why in one line.
+- Shield Test counts every press. A redraw started by a button the library had not seen yet
+  could outlast the press - about 0.7 s on a 480x320 panel - and the press never reached the
+  screen: MENU twice did not leave. A press now counts once the library has taken it. On a
+  128x64 panel the screen is five short lines (`Seen 2 of 6, not yet:`, `Stick: none`) that
+  never wait; it printed seven into a page of five.
 
 ### Host tests and checks
 
@@ -394,6 +406,10 @@ new, which makes it a minor version.
   scenario then opens Diagnosis, whose ledger lists neither the data lines nor the gap at
   `3000` the start recorded; `video-mirror-and-characters` sees bit 6 dropped when
   Lowercase Mod is set.
+- Two new scenarios join the oled set and the short set: `welcome-menu-small`, MENU on the
+  first page, and `shield-test-small`, each button pressed once and MENU twice; both failed
+  on the 128x64 images before the fixes above. `joystick-found` presses Shield Test's
+  buttons with the stick fitted, which lost a press before.
 
 ### Repository set-up
 

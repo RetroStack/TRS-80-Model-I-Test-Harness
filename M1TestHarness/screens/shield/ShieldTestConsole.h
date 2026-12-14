@@ -12,7 +12,9 @@
 // works. This screen answers it for the parts the operator touches and sees:
 // a button is shown while it is down and stays counted once it has been
 // seen, and the LED goes through its seven colours, a second each, so that
-// each of its three channels shows alone and together.
+// each of its three channels shows alone and together. A press counts once
+// the library has handed it over (actionTaken()), so that no redraw of the
+// screen holds the loop while the library has yet to see a press.
 //
 // It does not touch the Model I. MENU is one of the buttons under test: its
 // first press is shown, its second one leaves.
@@ -20,13 +22,13 @@ class ShieldTestConsole : public ConsoleScreen {
  public:
   ShieldTestConsole();
 
-  // Reads the buttons and moves the LED on.
+  // Reads the buttons and the stick, and moves the LED on.
   void loop() override;
 
   // Logs what was seen and switches the LED off.
   void close() override;
 
-  // MENU, the second time: back to the main menu.
+  // Counts the press; MENU, the second time: back to the main menu.
   Screen* actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) override;
 
  protected:
@@ -36,6 +38,7 @@ class ShieldTestConsole : public ConsoleScreen {
   void _show();
 
   ShieldButtons::State _buttons;
+  uint8_t _taken;          // presses the library has handed over since loop() last ran
   uint8_t _joystick;       // direction and button as they are shown
   uint8_t _color;          // which of its colours the LED shows
   unsigned long _colorAt;  // and since when, in milliseconds

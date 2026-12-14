@@ -30,6 +30,20 @@ press   SELECT
 expect  "MenuScreen[Main Menu]: actionTaken(): item 13 'Shield Test' activated" 5000
 wait    "opening screen 'Shield Test'" 5000
 
+# Each button once, then MENU twice. Shield Test counts a press once the
+# library has taken it: with the stick read in the same loop, a press that
+# came after the library's poll was seen by the screen first, its redraw
+# outlasted the press, and the library never saw it (1.7.0).
+press   SELECT
+press   UP
+press   DOWN
+press   LEFT
+press   RIGHT
+press   MENU
+press   MENU
+expect  "[INFO] Shield: buttons seen=6 of 6" 5000
+wait    "opening screen 'Main Menu'" 5000
+
 refuse  "[ERR"
 rules   clean
 fights  none

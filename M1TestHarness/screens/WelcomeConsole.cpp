@@ -26,8 +26,10 @@ void WelcomeConsole::loop() {
 }
 
 // One page on a 320 x 240 panel: a heading and at most 17 lines. On a panel
-// 128 pixels high or lower - six lines of 21 characters - only what the
-// operator has to know to go on.
+// 128 pixels high or lower only what the operator has to know to go on, in
+// the five lines of 21 characters a page that can wait holds there
+// (Paging::pageLines()): a sixth would wait for a button before the timer
+// is armed, and MENU would only turn the page.
 void WelcomeConsole::_executeOnce() {
   static_assert(BOOT_AUTO_FORWARD_MS == 5000, "the texts below say 5 seconds");
 
@@ -40,7 +42,7 @@ void WelcomeConsole::_executeOnce() {
     print(harness);
     println(reinterpret_cast<const __FlashStringHelper*>(GlobalsClass::VERSION));
     printWrappedIn(*this, Ink::WARN, overwrites);
-    printWrappedIn(*this, Ink::PROMPT, TX("Target, then bus check, in 5 s. MENU: main menu."));
+    printWrappedIn(*this, Ink::PROMPT, TX("Target, bus check in 5 s. MENU: main menu."));
     _autoForward.arm(millis(), BOOT_AUTO_FORWARD_MS);
     return;
   }

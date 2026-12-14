@@ -173,6 +173,34 @@ void test_a_new_page_is_cleared_once() {
   TEST_ASSERT_EQUAL_UINT8(0, console.row);
 }
 
+// Paging::pageLines(), which the small layouts are held to, counts as the
+// stand-in does on every panel, waiting and in auto-clear.
+void test_page_lines_follow_the_console_on_every_panel() {
+  for (uint8_t i = 0; i < Panels::COUNT; i++) {
+    const Panels::Panel& panel = Panels::ALL[i];
+    Console console(panel);
+    const uint16_t height = Panels::content(panel).height;
+    const uint16_t footer = Panels::chromeOf(panel).footerHeight;
+    TEST_ASSERT_EQUAL_UINT16_MESSAGE(console.pageLines(), Paging::pageLines(height, footer, false),
+                                     panel.name);
+    Paging::autoClear(console, AUTO_CLEAR);
+    TEST_ASSERT_EQUAL_UINT16_MESSAGE(console.pageLines(), Paging::pageLines(height, footer, true),
+                                     panel.name);
+  }
+  TEST_ASSERT_EQUAL_UINT16(5, Paging::pageLines(52, 0, false));
+  TEST_ASSERT_EQUAL_UINT16(6, Paging::pageLines(52, 0, true));
+  TEST_ASSERT_EQUAL_UINT16(13, Paging::pageLines(116, 0, false));
+  TEST_ASSERT_EQUAL_UINT16(14, Paging::pageLines(116, 0, true));
+}
+
+// An area too low for a line still takes one, as a fresh page does.
+void test_an_area_too_low_still_takes_a_line() {
+  TEST_ASSERT_EQUAL_UINT16(1, Paging::pageLines(12, 0, false));
+  TEST_ASSERT_EQUAL_UINT16(1, Paging::pageLines(4, 20, true));
+  TEST_ASSERT_EQUAL_UINT16(1, Paging::pageLines(18, 0, false));
+  TEST_ASSERT_EQUAL_UINT16(2, Paging::pageLines(26, 0, false));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_a_128x64_page_that_waits_holds_five_lines);
@@ -183,5 +211,7 @@ int main(int, char**) {
   RUN_TEST(test_auto_clear_on_a_page_not_full_leaves_it_on_screen);
   RUN_TEST(test_a_new_page_after_a_page_filled_exactly_waits_for_nothing);
   RUN_TEST(test_a_new_page_is_cleared_once);
+  RUN_TEST(test_page_lines_follow_the_console_on_every_panel);
+  RUN_TEST(test_an_area_too_low_still_takes_a_line);
   return UNITY_END();
 }

@@ -8,6 +8,8 @@
 #include <string.h>
 #include <unity.h>
 
+#include "Paging.h"
+#include "Panels.h"
 #include "TextWrap.h"
 
 void setUp() {}
@@ -81,14 +83,31 @@ void test_the_same_text_fits_every_width() {
       wrapped(text, 39));
 }
 
-// The welcome on a panel of six lines of 21 characters: the version, the
-// warning and the prompt fill it, and a seventh line would scroll the
-// version away before it is read.
-void test_the_small_welcome_fits_six_lines() {
+// The lines of a text wrapped().
+static uint16_t linesOf(const char* wrappedText) {
+  uint16_t count = 1;
+  for (const char* c = wrappedText; *c != '\0'; c++) {
+    count = (uint16_t)(count + (*c == '|' ? 1 : 0));
+  }
+  return count;
+}
+
+// The welcome on a 128x64 panel: the version, the warning and the prompt
+// fill the five lines of 21 characters a page that can wait holds there. A
+// sixth would wait for a button before the boot's timer is armed, and MENU
+// would only turn the page (1.7.0).
+void test_the_small_welcome_fits_a_page_that_waits() {
+  uint16_t count = 1;  // "Test Harness " and the version
   TEST_ASSERT_EQUAL_STRING("Tests overwrite the|Model I's memory.",
                            wrapped("Tests overwrite the Model I's memory.", 21));
-  TEST_ASSERT_EQUAL_STRING("Target, then bus|check, in 5 s. MENU:|main menu.",
-                           wrapped("Target, then bus check, in 5 s. MENU: main menu.", 21));
+  count = (uint16_t)(count + linesOf(wrapped("Tests overwrite the Model I's memory.", 21)));
+  TEST_ASSERT_EQUAL_STRING("Target, bus check in|5 s. MENU: main menu.",
+                           wrapped("Target, bus check in 5 s. MENU: main menu.", 21));
+  count = (uint16_t)(count + linesOf(wrapped("Target, bus check in 5 s. MENU: main menu.", 21)));
+  const Panels::Panel& oled = Panels::ALL[Panels::OLED];
+  TEST_ASSERT_EQUAL_UINT16(
+      Paging::pageLines(Panels::content(oled).height, Panels::chromeOf(oled).footerHeight, false),
+      count);
 }
 
 void test_a_word_longer_than_the_line_is_cut_at_the_edge() {
@@ -147,7 +166,7 @@ int main(int, char**) {
   RUN_TEST(test_a_text_that_fits_is_one_line);
   RUN_TEST(test_a_line_ends_at_the_last_space_that_fits);
   RUN_TEST(test_the_same_text_fits_every_width);
-  RUN_TEST(test_the_small_welcome_fits_six_lines);
+  RUN_TEST(test_the_small_welcome_fits_a_page_that_waits);
   RUN_TEST(test_a_word_longer_than_the_line_is_cut_at_the_edge);
   RUN_TEST(test_a_text_in_ram_breaks_as_in_flash);
   RUN_TEST(test_a_line_break_in_the_text_is_kept);
