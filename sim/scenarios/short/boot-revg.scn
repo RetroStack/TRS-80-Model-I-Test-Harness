@@ -43,7 +43,7 @@ expect  "Detect: lower-case mod not fitted (3C00: 00 read 40, 60 read 20)" 10000
 # latch kept the last byte written, its pull-ups echoed it: 5F
 # (docs/constraints.md, section 20).
 expect  "Detect: DRAM scan ended at 8000 (wrote A4/5B, read 00/00)" 10000
-expect  "Detect: DRAM 16 KB" 5000
+expect  "Detect: DRAM 16KB" 5000
 # The gap between the ROM and the keyboard, and its edges: shown, not judged.
 expect  "Detect: gap 3000-37DF changing=0 at=0000 edges 2FFF=FF 3000=00 37DF=00 3C00=FF 3FFF=FF" 20000
 # Ground on pin 39, RAS* and CAS* let go, seven bits of video RAM: of the

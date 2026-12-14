@@ -31,7 +31,6 @@ const PlainText PLAIN_TEXTS[] = {
     {0x077CBCA6u, PackedTexts::T_077CBCA6, "Kept by 37C0 to 17E0        "},
     {0x08349734u, PackedTexts::T_08349734,
      "Boot: start-up checks skipped by the operator, target %S"},
-    {0x083757B4u, PackedTexts::T_083757B4, "Detect: DRAM %u KB"},
     {0x08C2DA44u, PackedTexts::T_08C2DA44, " FAILED"},
     {0x09398EEAu, PackedTexts::T_09398EEA, "Down: "},
     {0x098D483Au, PackedTexts::T_098D483A, "Not yet: "},
@@ -81,6 +80,7 @@ const PlainText PLAIN_TEXTS[] = {
     {0x1EF7AFD8u, PackedTexts::T_1EF7AFD8,
      "Run this again: a takeover of the bus can go wrong. If the checksums repeat, the ROMs are a "
      "version that is not in the table, or a ROM chip or an address line is at fault."},
+    {0x1F1674C1u, PackedTexts::T_1F1674C1, "Detect: DRAM %uKB"},
     {0x1F5AEDB1u, PackedTexts::T_1F5AEDB1,
      "Detect: DRAM scan ended at %04X (wrote %02X/%02X, read %02X/%02X)"},
     {0x209D21A9u, PackedTexts::T_209D21A9, "nothing answers"},

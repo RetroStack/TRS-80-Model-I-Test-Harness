@@ -377,7 +377,7 @@ void HardwareDetectionConsole::_detectDRAMSize() {
             _dram.endAddress, repeats);
   }
   if (_dram.sizeKB != 0) {
-    logInfo(TX("Detect: DRAM %u KB"), _dram.sizeKB);
+    logInfo(TX("Detect: DRAM %uKB"), _dram.sizeKB);
   } else if (faulty == 0) {
     logWarn(TX("Detect: no DRAM answered at 4000 - check Model I power and connector"));
   }

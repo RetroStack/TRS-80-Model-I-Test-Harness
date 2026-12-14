@@ -90,6 +90,11 @@ class RAMTestSuiteConsole : public ConsoleScreen {
   // Whether this screen runs the whole suite.
   bool _runsWholeSuite() const;
 
+  // The screen's name, its title: "DRAM Tests", "VRAM Single", ... What the
+  // bus and the canary call the run in the log, so that DRAM Tests and DRAM
+  // Single are told apart, as every other caller names its test.
+  const __FlashStringHelper* _screenName() const;
+
   // Ends the line of the introduction that names the range: "19 passes", and
   // below it, for a run of one algorithm, its name.
   void _printPasses();

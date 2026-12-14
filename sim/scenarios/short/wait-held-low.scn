@@ -19,7 +19,7 @@ expect  "[ERR ] Diag: RESULT FAIL" 20000
 press   SELECT
 wait    "opening screen 'HW Detection'" 10000
 expect  "[WARN] Bus: WAIT* is LOW (hardware detection)" 10000
-expect  "Detect: DRAM 16 KB" 30000
+expect  "Detect: DRAM 16KB" 30000
 wait    "opening screen 'Main Menu'" 60000
 
 select  "ROM"

@@ -70,26 +70,22 @@ struct RAMTestSuiteConsole::Io : Model1Io {
   RamTests::BankTotals& _totals;
 };
 
-// What each memory is called, and where what it finds goes: the title, what
-// its lines in the serial log begin with, the probe group a wrong bit is
-// evidence in, and the name the ledger's line gives the run. Told apart with
-// `if`: a switch that only picks values can become a table in RAM.
+// What each memory is called, and where what it finds goes: what its lines
+// in the serial log begin with, the probe group a wrong bit is evidence in,
+// and the name the ledger's line gives the run; the title is _screenName().
+// Told apart with `if`: a switch that only picks values can become a table
+// in RAM.
 RAMTestSuiteConsole::RAMTestSuiteConsole(TestArea memory, RamTests::PassSet passes)
     : ConsoleScreen() {
-  const bool whole = passes == RamTests::ALL_PASSES;
-  const __FlashStringHelper* title;
   if (memory == TestArea::VRAM) {
-    title = whole ? ScreenName::vramTests() : ScreenName::vramSingle();
     _tag = F("VRAM");
     _probes = Probes::VIDEO_BIT;
     _evidence = F("VRAM test");
   } else if (memory == TestArea::EI_RAM) {
-    title = whole ? ScreenName::eiRam() : ScreenName::eiSingle();
     _tag = F("EI RAM");
     _probes = Probes::DRAM_BIT;
     _evidence = F("EI RAM test");
   } else {
-    title = whole ? ScreenName::dramTests() : ScreenName::dramSingle();
     _tag = F("DRAM");
     _probes = Probes::DRAM_BIT;
     _evidence = F("DRAM test");
@@ -106,7 +102,7 @@ RAMTestSuiteConsole::RAMTestSuiteConsole(TestArea memory, RamTests::PassSet pass
   _bankTotals.clear();
   _summary.valid = false;
 
-  setTitleF(title);
+  setTitleF(_screenName());
 
   const __FlashStringHelper* buttons[] = {Hint::back(), F("RT:Start")};
   setButtonItemsF(buttons, countOf(buttons));
@@ -238,6 +234,17 @@ void RAMTestSuiteConsole::_beginIntro() {
 
 bool RAMTestSuiteConsole::_runsWholeSuite() const {
   return _passes == RamTests::ALL_PASSES;
+}
+
+const __FlashStringHelper* RAMTestSuiteConsole::_screenName() const {
+  const bool whole = _runsWholeSuite();
+  if (_area == TestArea::VRAM) {
+    return whole ? ScreenName::vramTests() : ScreenName::vramSingle();
+  }
+  if (_area == TestArea::EI_RAM) {
+    return whole ? ScreenName::eiRam() : ScreenName::eiSingle();
+  }
+  return whole ? ScreenName::dramTests() : ScreenName::dramSingle();
 }
 
 void RAMTestSuiteConsole::_printPasses() {
@@ -515,7 +522,7 @@ void RAMTestSuiteConsole::runSpecializedTest(uint16_t start, uint32_t requestedL
   const unsigned long startedAt = millis();
 
   BusScope bus;
-  if (!bus.acquire(_tag)) {
+  if (!bus.acquire(_screenName())) {
     showBusRefused(*this, _tag);  // the whole suite's result was cleared at its start
     return;
   }
@@ -525,7 +532,7 @@ void RAMTestSuiteConsole::runSpecializedTest(uint16_t start, uint32_t requestedL
   // Before a wrong byte is counted against a chip: does this takeover read
   // the ROM as the earlier ones did? Asked again when the passes are done.
   // The lines written while the run goes on are at the level it has so far.
-  bool busTrusted = busCanaryAgrees(_tag);
+  bool busTrusted = busCanaryAgrees(_screenName());
   const TestOutcome found = busTrusted ? TestOutcome::FAIL : TestOutcome::INCONCLUSIVE;
 
   // The per-bit totals are kept per bank in _bankTotals, filled in as the
@@ -615,7 +622,7 @@ void RAMTestSuiteConsole::runSpecializedTest(uint16_t start, uint32_t requestedL
   }
 
   if (!_stopRequested) {
-    busTrusted = busCanaryAgrees(_tag, true) && busTrusted;
+    busTrusted = busCanaryAgrees(_screenName(), true) && busTrusted;
   }
 
   // All reads and writes are done: give the bus back before the summary,

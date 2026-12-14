@@ -7,7 +7,7 @@ name    A healthy Rev D: Target proposes a Model I, the hint says Rev D or E
 
 target  model-i revd
 expect  "Target: RESULT proposed=Model I" 30000
-expect  "Detect: DRAM 16 KB" 60000
+expect  "Detect: DRAM 16KB" 60000
 expect  "Ledger: hardware detection, 28 probes, 0 failed" 30000
 expect  "Detect: revision hint: Rev D or E (answers=1 pin39low=0 rasCasHeld=0/1" 5000
 expect  "[INFO] Detect: RESULT PASS board=Unknown" 5000

@@ -24,7 +24,7 @@ select  "Checkerboard"
 wait    "opening screen 'VRAM Single'" 5000
 press   RIGHT
 
-expect  "Bus: ROM canary changed (VRAM), was " 30000
+expect  "Bus: ROM canary changed (VRAM Single), was " 30000
 # The canary distrusts the takeover before the first pass: its lines are
 # warnings too.
 expect  "[WARN] VRAM: Checkerboard normal errors=" 60000

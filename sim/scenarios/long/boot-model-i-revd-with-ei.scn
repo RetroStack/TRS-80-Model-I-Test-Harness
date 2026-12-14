@@ -10,7 +10,7 @@ target  model-i+ei revd
 expect  "Target: RESULT proposed=Model I + EI" 60000
 expect  "Diag: INT* reads LOW - normal with an Expansion Interface" 60000
 expect  "[WARN] Diag: RESULT INCONCLUSIVE" 20000
-expect  "Detect: DRAM 48 KB" 60000
+expect  "Detect: DRAM 48KB" 60000
 expect  "Ledger: hardware detection, 44 probes, 0 failed" 30000
 expect  "Detect: revision hint: Rev D or E (answers=1 pin39low=0" 5000
 expect  "[INFO] Detect: RESULT PASS" 5000

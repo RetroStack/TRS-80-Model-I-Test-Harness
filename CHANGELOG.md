@@ -466,6 +466,10 @@ new, which makes it a minor version.
 - Diagnosis does not log the whole ledger again when MENU leaves its Clear or its Swap page:
   the ledger has not changed, and the log has it from a moment before - twenty lines and
   more, map lines of about 120 characters among them.
+- `Detect: DRAM 16KB`, as conventions 2.2 write a size and as the same run's `RESULT` line
+  does (`dramDetected=16KB`), where it said `16 KB`. The RAM suites name their screen in the
+  `Bus:` lines, `Bus: ROM canary learnt (DRAM Single)` - they named their log tag, `(DRAM)`,
+  which did not tell DRAM Tests from DRAM Single, where every other screen names its test.
 
 ### Host tests and checks
 
