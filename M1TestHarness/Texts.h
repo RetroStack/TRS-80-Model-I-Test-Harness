@@ -124,9 +124,9 @@ void printNoVerdict(ConsoleScreen& console, const __FlashStringHelper* reason);
 
 // The name of each screen that is named in more than one place: the label of
 // the menu row that opens it and the screen's title (docs/conventions.md,
-// 2.3), stored once. The seven tests whose results are kept read theirs from
-// the ledger's table (LedgerLog.h), so that a ledger line names a test as its
-// menu row does. scripts/check_menus.py reads both.
+// 2.3), stored once. The tests whose results the ledger keeps (nine) read
+// theirs from its table (LedgerLog.h), so that a ledger line names a test as
+// its menu row does. scripts/check_menus.py reads both.
 namespace ScreenName {
 
 // "Board Rev"
@@ -177,6 +177,7 @@ const __FlashStringHelper* signalGen();
 const __FlashStringHelper* expInterface();
 // "EI Check"
 const __FlashStringHelper* eiCheck();
+// "EI Writes"
 const __FlashStringHelper* eiWrites();
 // "EI RAM"
 const __FlashStringHelper* eiRam();

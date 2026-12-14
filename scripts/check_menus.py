@@ -14,6 +14,10 @@ It also adds each row of the main menu that shows a value to the longest value i
 show: label and value together fit the 16 characters a 240-pixel panel shows beside the
 selection mark (docs/conventions.md, 2.3), but for the rows named there as cut.
 
+And it holds the menu table of docs/conventions.md, section 2.3 - binding, and written by
+hand - to menus.txt: each menu the conventions list has the rows menus.txt has, in its
+order, with "(setting)" and "(settings)" left out.
+
 Run: python3 scripts/check_menus.py   (scripts/check.sh does)
 Exit status 0 when every menu agrees and every row fits, 1 with the differences.
 """
@@ -24,6 +28,8 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TABLE = os.path.join(ROOT, "sim", "scenarios", "menus.txt")
+CONVENTIONS = os.path.join(ROOT, "docs", "conventions.md")
+NAMES_SECTION = "### 2.3 Names of screens"
 
 ROW_COLUMNS = 16
 MARKS = ["PASS", "FAIL", "INC."]  # Globals.getLastOutcomeMark()
@@ -58,6 +64,41 @@ def read_table(path):
             else:
                 current["rows"].append(line.strip())
     return menus
+
+
+def read_conventions(path):
+    """[(menu, [rows])] from the table of conventions 2.3, or None where the section has
+    no table of menus."""
+    with open(path, encoding="ascii") as file:
+        text = file.read()
+    start = text.find(NAMES_SECTION)
+    if start < 0:
+        return None
+    end = text.find("\n### ", start + len(NAMES_SECTION))
+    menus = []
+    for line in text[start:end if end >= 0 else len(text)].splitlines():
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if not line.startswith("|") or len(cells) != 2 or cells[0] in ("Menu", "---"):
+            continue
+        rows = [re.sub(r"\s*\(settings?\)$", "", row.strip()) for row in cells[1].split(",")]
+        menus.append((cells[0], rows))
+    return menus or None
+
+
+def conventions_problems(menus):
+    """Where the conventions' table differs from menus.txt's `menus`."""
+    table = read_conventions(CONVENTIONS)
+    if table is None:
+        return ["docs/conventions.md: no table of menus in section 2.3"]
+    rows_of = {menu["title"]: menu["rows"] for menu in menus}
+    problems = []
+    for title, rows in table:
+        if title not in rows_of:
+            problems.append("conventions 2.3: menu %s is not in sim/scenarios/menus.txt" % title)
+        elif rows != rows_of[title]:
+            problems.append("conventions 2.3: menu %s has %s, sim/scenarios/menus.txt has %s"
+                            % (title, rows, rows_of[title]))
+    return problems
 
 
 def source(path):
@@ -158,7 +199,9 @@ def row_widths():
 
 def main():
     problems = row_widths()
-    for menu in read_table(TABLE):
+    menus = read_table(TABLE)
+    problems += conventions_problems(menus)
+    for menu in menus:
         if menu["from"] is None:
             problems.append("menu %s: no from line" % menu["title"])
             continue

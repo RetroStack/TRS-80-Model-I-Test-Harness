@@ -370,7 +370,7 @@ const __FlashStringHelper* testScreens() {
 }
 
 const __FlashStringHelper* keyboard() {
-  return F("Keyboard");
+  return Ledger::areaName(TestArea::KEYBOARD);
 }
 
 const __FlashStringHelper* advanced() {

@@ -595,6 +595,12 @@ new, which makes it a minor version.
   when its scenario runs - for the long set, once a week. The texts put together at run
   time - a cassette step's line, a ledger heading with its parts, the board map's link, a
   dump's line, the oscilloscope's title - are named with where they come from.
+- `scripts/check.sh` rule 17 holds the menu table of the conventions (section 2.3), which
+  is binding and written by hand, to the bench's table of menus, as it holds that one to
+  the firmware: the Exp Interface row had been without EI Writes since 1.6.0, unseen. The
+  conventions now list it, the keyboard tester's `Keys: Done` and `Keys: No bus` titles,
+  and the nine tests the ledger keeps, which all take their names from its table:
+  Keyboard kept a copy of its own.
 
 ### Simulated bench
 

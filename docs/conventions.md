@@ -120,7 +120,7 @@ it overwrites) and how it is left.
 | Where | What |
 | --- | --- |
 | `M1TestHarness/screens/` | The boot chain - `WelcomeConsole`, `BusCheckConsole`, `HardwareDetectionConsole` - and `MainMenu`. Two of the boot screens are main-menu entries as well. |
-| `screens/<entry>/` | One folder for each other entry of the main menu: `about`, `advanced`, `board`, `cassette`, `diagnosis`, `dram`, `expansion` (Exp Interface), `help`, `keyboard`, `rom`, `shield`, `target`, `video`. It holds the entry's menu, the screens reached from it, and a module that only they use (the signal controller, the song data). |
+| `screens/<entry>/` | One folder for each other entry of the main menu: `about` (About and Help), `advanced`, `board`, `cassette`, `diagnosis`, `dram`, `expansion` (Exp Interface), `keyboard`, `rom`, `shield`, `target`, `video`. It holds the entry's menu, the screens reached from it, and a module that only they use (the signal controller, the song data). |
 | `screens/common/` | A class that the screens of several folders use or derive from: `RAMTestSuiteConsole`, `RamSingleTestMenu`, `MemoryViewerConsole`. |
 | `M1TestHarness/` | Everything that is not a screen. Most of it is headers without an Arduino dependency, which the host tests compile. |
 
@@ -203,12 +203,13 @@ Three more words say that there is no result. SKIPPED: the check did not run (th
 not available). ABORTED: the run was stopped, by the operator or by the harness. DONE: the
 step only drives outputs and checks nothing. A run that ends SKIPPED or ABORTED clears the
 result its menu row shows, turns the LED off and ends with "Press MENU to go back." One
-exception: Bus Check aborted because `TEST*` is held LOW has measured a fault, and keeps
-FAIL. For a refused bus `showBusRefused()` prints the refusal and the prompt, logs the
-SKIPPED line and turns the LED off; the caller clears the result. A step that is shown and
-not judged - ROM Detection's write check - writes no RESULT when its bus is refused, and
-leaves the run's verdict, LED and mark as they are. `test_types.h` holds the outcome type and its
-LED colour (`StatusLed.h`); a screen does not invent a fourth verdict.
+exception: Bus Check aborted at `TEST*` - held LOW before the harness drives it, or not LOW
+when it does - has measured a fault, and keeps FAIL. For a refused bus `showBusRefused()`
+prints the refusal and the prompt, logs the SKIPPED line and turns the LED off; the caller
+clears the result. A step that is shown and not judged - ROM Detection's write check -
+writes no RESULT when its bus is refused, and leaves the run's verdict, LED and mark as they
+are. `test_types.h` holds the outcome type and its LED colour (`StatusLed.h`); a screen does
+not invent a fourth verdict.
 
 ### 2.2 Numbers
 
@@ -245,16 +246,18 @@ result.
 | Cassette | Cass. Tests, Song Player, Motor Relay (setting) |
 | Video | Screen Mirror, VRAM Viewer, VRAM Tests, VRAM Single, Char Mode, Char Gen, Lowercase Mod (settings), Test Screens |
 | Advanced | Oscilloscope, Signal Gen |
-| Exp Interface | EI Check, EI RAM, EI Single, EI Viewer |
+| Exp Interface | EI Check, EI Writes, EI RAM, EI Single, EI Viewer |
 
 A name used in more than one place - a row and a title - is stored once, as a function of
-`ScreenName` in `Texts.h`. The seven tests whose results are kept take theirs from the
-ledger's table (`LedgerLog.h`), so that a ledger line (`Ledger: next ROM Detection`) names a
-test as its menu row does. `scripts/check_menus.py` reads both.
+`ScreenName` in `Texts.h`. The tests whose results the ledger keeps (nine) take theirs from
+its table (`LedgerLog.h`), so that a ledger line (`Ledger: next ROM Detection`) names a test
+as its menu row does. `scripts/check_menus.py` reads both, and holds the table above to the
+bench's menus (`sim/scenarios/menus.txt`), which it holds to the firmware.
 
 The keyboard test has two views and its title names the one that is shown: Keyboard, Key
-Matrix. The oscilloscope has pages, and a plot that can be held; its title says which
-page is shown and whether the plot runs: `Scope 2/6`, `Hold 2/6`. The screen mirror is
+Matrix; its Done page is `Keys: Done`, and either view without the bus `Keys: No bus`. The
+oscilloscope has pages, and a plot that can be held; its title says which page is shown and
+whether the plot runs: `Scope 2/6`, `Hold 2/6`. The screen mirror is
 `Mirror: Hold` while its picture is held, and `Mirror: Stale` while the bus is refused for
 the next read of it. A title is set when
 what it says changes, never per frame: setting one copies it to the heap.
@@ -466,7 +469,7 @@ Scope: snapshot addr=3C00 data=41 low=RD*,RAS*
   `Ledger: BEGIN` and `Ledger: END`. The `Ledger: evidence` lines after `BEGIN` are what it is
   computed from - the probes passed and failed as 156 bits each (128 before 1.6.0), which
   tests have run (`results=` and `areas=`, a bit each of the nine areas: two hexadecimal
-  digits, three once Keyboard or EI Writes has a bit), and a swap - so that
+  digits, three once EI Writes has a bit), and a swap - so that
   `scripts/diagnosis/replay.cpp` can compute it again; they and the `map` lines at the end are
   two of the three kinds of line longer than 100 characters (section 3.3). Then the counts of
   each state, a swap offered, the suspects with what each explains, the failures no part

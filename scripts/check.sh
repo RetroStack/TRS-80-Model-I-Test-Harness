@@ -436,6 +436,7 @@ fi
 # 17. The simulated bench's table of menus has the firmware's rows. Scenarios
 #     select a row by its label (sim/scenarios/menus.txt); a row added, moved
 #     or renamed in the firmware and not in the table selects the wrong one.
+#     The menu table of docs/conventions.md, section 2.3, has the bench's rows.
 #     And a main-menu row with its longest value fits a 240-pixel panel.
 rule=17
 if menus="$(python3 -B scripts/check_menus.py 2>&1)"; then
