@@ -3,6 +3,7 @@
 
 #include <MenuScreen.h>
 
+#include "../../HeldLineGate.h"
 #include "../../test_types.h"
 
 // One algorithm of the RAM test suite on its own: the twelve algorithms as a
@@ -13,7 +14,9 @@
 // (RamTests::passesOf): the same range, the same start prompt, the same
 // summary - and MENU there leads back here, for the next one. What it is
 // for: a fault that one algorithm shows can be looked at again, after a chip
-// has been changed, without the whole suite.
+// has been changed, without the whole suite. Like the suite's row, a row
+// asks first where the run would drive a line the last Bus Check found held
+// (HeldLineGate.h).
 class RamSingleTestMenu : public MenuScreen {
  public:
   // `area` is TestArea::DRAM, TestArea::VRAM or TestArea::EI_RAM.
@@ -25,10 +28,13 @@ class RamSingleTestMenu : public MenuScreen {
  protected:
   // A row: that algorithm on the area's RAM. MENU: the menu of the area.
   Screen* _getSelectedMenuItemScreen(int index) override;
+  // "Again?" on the row that asks about a held line.
+  const __FlashStringHelper* _getMenuItemConfigValueF(uint8_t index) override;
 
  private:
   uint8_t _titlePage = 0xFF;  // the page the title says (showMenuPage)
   TestArea _area;
+  HeldLineGate _heldLineGate;  // see HeldLineGate.h
 };
 
 #endif  // RAM_SINGLE_TEST_MENU_H

@@ -69,6 +69,13 @@ Started in the code and not complete. These are to be finished, not removed.
       on the connector, so either the bus check marks its run "failed, no part explains it",
       which the ledger shows as such, or Diagnosis notes the pairs while the last bus check
       found any, and suspects nothing for them.
+- [ ] **The held-line question and screens that draw while they hold the bus.** Since 1.8.0
+      every screen that holds the bus for more than about a second asks before it drives a
+      line Bus Check found held (`HeldLineGate.h`). ROM Detection and a viewer's page read
+      little, and do not ask, but keep the bus while they draw what they read: on the bench
+      about 2 s for ROM Detection and 8 s for a viewer's page on the ST7796, with a line held
+      against a short at its short-circuit current all that time. Open: read first and draw
+      once the bus is let go, or have them ask as well.
 - [ ] **Board revision.** The revision is selected by hand. The RAM suites use it: a Japanese
       board (TEC) gets its own IC names and has all eight bits of video RAM tested. HW
       Detection says which revisions fit what it sees - pin 39, what the board holds under

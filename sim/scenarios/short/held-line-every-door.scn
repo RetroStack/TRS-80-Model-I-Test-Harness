@@ -1,0 +1,71 @@
+name    Rev G, A12 shorted to ground: every screen that holds the bus for seconds asks first
+
+# A screen that holds the bus for more than about a second in one run keeps a
+# line held against a short at its short-circuit current all that time. Since
+# 1.8.0 each asks before it drives a line the last Bus Check found held, as
+# HW Detection, Keyboard and the RAM suites did: Screen Mirror, a viewer's
+# dump, ROM Dump, the cassette tests and each song. EI Writes asks for RIGHT
+# twice anyway; its page names the line. Before, each began at one press.
+
+target  model-i revg
+fault   net A12 low
+
+expect  "Diag: address stuck LOW: A12" 60000
+expect  "[ERR ] Diag: RESULT FAIL" 20000
+press   SELECT
+wait    "opening screen 'Main Menu'" 5000
+
+select  "Video"
+wait    "opening screen 'Video'" 5000
+select  "Screen Mirror"
+expect  "Bus: A12 was found held, press again to drive it" 5000
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+refuse  "opening screen 'Screen Mirror'"
+
+# The ROM viewer's page drives A12 low, as the short holds it: no fight.
+select  "ROM"
+wait    "opening screen 'ROM'" 5000
+select  "ROM Viewer"
+wait    "opening screen 'ROM Viewer'" 5000
+press   RIGHT
+expect  "Bus: A12 was found held, press again to drive it" 5000
+press   MENU
+wait    "opening screen 'ROM'" 5000
+refuse  "ROM: DUMP BEGIN"
+select  "ROM Dump"
+expect  "Bus: A12 was found held, press again to drive it" 5000
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+refuse  "opening screen 'ROM Dump'"
+
+select  "Cassette"
+wait    "opening screen 'Cassette'" 5000
+select  "Cass. Tests"
+expect  "Bus: A12 was found held, press again to drive it" 5000
+select  "Song Player"
+wait    "opening screen 'Song Player'" 5000
+press   SELECT
+expect  "Bus: A12 was found held, press again to drive it" 5000
+press   MENU
+wait    "opening screen 'Cassette'" 5000
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+refuse  "opening screen 'Cass. Tests'"
+refuse  "Cassette: played"
+refuse  "stopped at note"
+
+select  "Exp Interface"
+wait    "opening screen 'Exp Interface'" 5000
+select  "EI Writes"
+wait    "opening screen 'EI Writes'" 5000
+press   RIGHT
+expect  "EI Writes: asked, press RIGHT again to start" 5000
+expect  "Bus: A12 was found held, press again to drive it" 5000
+press   MENU
+wait    "opening screen 'Exp Interface'" 5000
+refuse  "EI Writes: START"
+
+rules   clean
+fights  none but A12 3ms
+refresh below 1750

@@ -53,9 +53,16 @@ Screen* RamSingleTestMenu::_getSelectedMenuItemScreen(int index) {
     return nullptr;
   }
   Globals.setMenuItem(MenuId::RAM_SINGLE, (uint8_t)index);  // to come back to this row
+  if (!_heldLineGate.allows(*this, index, true)) {
+    return nullptr;  // a line found held: asked first
+  }
 
   const RamTests::PassSet passes = RamTests::passesOf((RamTests::Algorithm)index);
   return makeScreen<RAMTestSuiteConsole>(_area, passes);
+}
+
+const __FlashStringHelper* RamSingleTestMenu::_getMenuItemConfigValueF(uint8_t index) {
+  return _heldLineGate.value(index);
 }
 
 void RamSingleTestMenu::loop() {

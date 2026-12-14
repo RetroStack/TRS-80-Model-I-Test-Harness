@@ -37,6 +37,9 @@ Screen* ROMMenu::_getSelectedMenuItemScreen(int index) {
       return makeScreen<MemoryViewerConsole>(MemoryViewer::Region::ROM);
 
     case ITEM_DUMP:  // the ROMs to the serial port
+      if (!_heldLineGate.allows(*this, index, false)) {
+        return nullptr;  // a line found held: asked first
+      }
       return makeScreen<ROMDumpConsole>();
 
     case ITEM_BACK:  // Back
@@ -45,6 +48,10 @@ Screen* ROMMenu::_getSelectedMenuItemScreen(int index) {
     default:
       return nullptr;
   }
+}
+
+const __FlashStringHelper* ROMMenu::_getMenuItemConfigValueF(uint8_t index) {
+  return _heldLineGate.value(index);
 }
 
 void printRomSocket(Print& out, uint8_t socket, uint16_t first, uint16_t last) {

@@ -36,6 +36,9 @@ new, which makes it a minor version.
   a view, but a setting, a write, a song or a report happens once a press, and a question
   that asks for a second press needs a second press. A held RIGHT no longer steps through
   Signal Gen's options: press it for each (What could harm a machine, below).
+- **More screens ask again while Bus Check has found a line held**: a row of DRAM, VRAM or
+  EI Single, Diagnosis's RIGHT, Screen Mirror, a viewer's dump, ROM Dump, Cass. Tests and
+  each song. The first press names the line; a second within three seconds goes ahead.
 
 ### What could harm a machine
 
@@ -51,6 +54,20 @@ new, which makes it a minor version.
   oscilloscope's choices, the keyboard tester's views and Screen Mirror's font. A new
   scenario, `held-button-acts-once`, holds RIGHT on Rev A and on Motor Relay, and
   `held-line-asks-first` on the row that asks about the held line.
+- Every screen that holds the bus for more than about a second asks before it drives a line
+  Bus Check found held, at short-circuit current for as long as it runs. 1.3.0 put the
+  second press on the menu rows of HW Detection, Keyboard and the three RAM suites only: a
+  row of DRAM, VRAM or EI Single - EI Single writes as soon as it opens - and Diagnosis's
+  RIGHT, which after a failed Bus Check names HW Detection next, opened their tests at one
+  press, and Screen Mirror, a viewer's dump, ROM Dump, the cassette tests and the songs never
+  asked. Each asks now: "Again?" on the row, `RT:Again?` in the footer of Diagnosis and of a
+  viewer, and on a small panel a page of its own where a menu row is not there to say it. EI
+  Writes asks for RIGHT twice anyway; its page now names the line. Target, ROM Detection,
+  EI Check, a viewer's page, a test screen and a port write, which read or write a little,
+  still do not ask, nor do Signal Gen and the oscilloscope, which drive what the operator
+  sets; ROM Detection and a viewer's page hold the bus while they draw, though, which TODO
+  keeps open. `held-line-asks-first` asks from DRAM Single and Diagnosis too, and a new
+  scenario, `held-line-every-door`, walks the others.
 - EI Check and EI Writes refuse while `WR*` is held LOW, at any press. The Expansion
   Interface makes its write strobes from the address and `WR*`, and nothing waits for an
   edge: with `WR*` held low every read at `37E0-37FF` selects drives, loads the printer

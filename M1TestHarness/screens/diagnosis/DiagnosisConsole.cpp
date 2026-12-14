@@ -603,7 +603,9 @@ void DiagnosisConsole::_showFooter() {
   const __FlashStringHelper* buttons[4] = {Hint::back(), F("LT:Clear")};
   uint8_t count = 2;
   if (_next != SwapCheck::NO_AREA) {
-    buttons[count++] = F("RT:Next");
+    // While it asks about a held line, RIGHT opens the test at its second
+    // press.
+    buttons[count++] = _heldLineGate.waitsOn((int8_t)_next) ? F("RT:Again?") : F("RT:Next");
   }
   if (_offerFrom != SwapCheck::NO_PART) {
     buttons[count++] = F("SEL:Swap");
@@ -701,6 +703,9 @@ Screen* DiagnosisConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t
     return makeScreen<DiagnosisConsole>(_offerFrom, _offerWith, _stayed);
   }
   if ((action & RIGHT_ANY) && _next != SwapCheck::NO_AREA) {
+    if (!_mayOpenNext()) {
+      return nullptr;  // a line found held: asked first
+    }
     Screen* test = _openNext();
     if (test != nullptr) {
       Globals.setOpenedFromDiagnosis(true);  // its MENU leads back here
@@ -708,6 +713,25 @@ Screen* DiagnosisConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t
     return test;
   }
   return nullptr;
+}
+
+// Whether RIGHT may open the next test now. HW Detection and the Keyboard
+// tester hold the address lines and the strobes, the RAM suites drive the
+// data lines as well: where that would drive a line the last Bus Check found
+// held, the first RIGHT asks and the second opens, as from the menus
+// (HeldLineGate.h). The other tests hold the bus for well under a second, or
+// ask twice anyway (EI Writes).
+bool DiagnosisConsole::_mayOpenNext() {
+  const TestArea area = (TestArea)_next;
+  const bool writes = area == TestArea::DRAM || area == TestArea::VRAM || area == TestArea::EI_RAM;
+  if (!writes && area != TestArea::DETECTION && area != TestArea::KEYBOARD) {
+    return true;
+  }
+  const HeldLineGate::Press press = _heldLineGate.ask(*this, (int8_t)_next, writes);
+  if (press == HeldLineGate::Press::ASKED) {
+    _showFooter();  // RT:Again?
+  }
+  return press == HeldLineGate::Press::GO;
 }
 
 Screen* DiagnosisConsole::_openNext() {

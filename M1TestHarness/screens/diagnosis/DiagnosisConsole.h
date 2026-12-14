@@ -4,6 +4,7 @@
 #include <ConsoleScreen.h>
 
 #include "../../Buttons.h"
+#include "../../HeldLineGate.h"
 #include "../../PageWaitCue.h"
 
 // Diagnosis: the parts ledger. What the tests that have run so far say about
@@ -21,7 +22,9 @@
 // any button there leads back.
 //
 // RIGHT opens the test it names, and that test's MENU leads back here
-// (backToDiagnosis()). LEFT opens a third page that asks before
+// (backToDiagnosis()) - at a second press where the test would drive a line
+// the last Bus Check found held, as from the menus (HeldLineGate.h). LEFT
+// opens a third page that asks before
 // the ledger is cleared - everything that was recorded, and a swap being
 // judged, for another machine or after a repair: RIGHT there clears it,
 // MENU keeps it. LEFT also turns a page of the ledger, so one press of it
@@ -73,6 +76,7 @@ class DiagnosisConsole : public ConsoleScreen {
   void _printSwap();
   void _printClear();
   void _printParts();
+  bool _mayOpenNext();  // RIGHT, before _openNext(): asked first?
   Screen* _openNext();  // the test RIGHT opens
   void _showFooter();
 
@@ -88,7 +92,8 @@ class DiagnosisConsole : public ConsoleScreen {
   bool _stayed;
   bool _parts;  // DOWN shows the parts: the board has a table
   Mode _mode;
-  uint8_t _board;  // MAP and LINK: which of the table's boards
+  uint8_t _board;              // MAP and LINK: which of the table's boards
+  HeldLineGate _heldLineGate;  // see HeldLineGate.h
 };
 
 // For the tests Diagnosis opens, in their way out: Diagnosis again when this

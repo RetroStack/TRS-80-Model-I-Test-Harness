@@ -14,6 +14,7 @@
 #include "../../EiAliases.h"
 #include "../../EiChecks.h"
 #include "../../EiWrites.h"
+#include "../../HeldLineGate.h"
 #include "../../HeldLines.h"
 #include "../../IntRise.h"
 #include "../../ProbeEvidence.h"
@@ -157,6 +158,16 @@ void EiCheckConsole::_showAsk() {
   printText(*this, TX("Plug fitted: "));
   setInk(*this, Ink::VALUE);
   println(_plug ? F("yes") : F("no"));
+  // The writes drive the bus for seconds, the data lines too: a line the last
+  // Bus Check found held is named, and RIGHT twice is its second press
+  // (HeldLineGate.h).
+  char held[LineList::MAX_NAME_LENGTH + 1];
+  if (HeldLineGate::heldLine(true, held)) {
+    setInk(*this, Ink::WARN);
+    print(held);
+    printLine(*this, TX(" was found held."));  // 20 characters at most
+    printWrapped(*this, TX("The writes drive it too."));
+  }
   printWrappedIn(*this, Ink::PROMPT, TX("SELECT: plug yes/no. RIGHT twice: start. MENU: back."));
 }
 
@@ -513,6 +524,10 @@ Screen* EiCheckConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t o
         _start.arm(now);
         oneActionPerPress();  // the press that asked does not also answer
         logInfo(TX("EI Writes: asked, press RIGHT again to start"));
+        char held[LineList::MAX_NAME_LENGTH + 1];
+        if (HeldLineGate::heldLine(true, held)) {
+          logWarn(TX("Bus: %s was found held, press again to drive it"), held);
+        }
         notifyIfShown(*this, (const __FlashStringHelper*)EI_WRITES_AGAIN, ConfirmWindow::WINDOW_MS);
         if (isSmallDisplay()) {  // a notification is not drawn there
           setInk(*this, Ink::PROMPT);

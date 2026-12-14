@@ -4,6 +4,7 @@
 #include <ConsoleScreen.h>
 
 #include "../../Buttons.h"
+#include "../../HeldLineGate.h"
 #include "../../MemoryViewer.h"
 #include "../../PageWaitCue.h"
 
@@ -18,7 +19,10 @@
 // screen waits for a button. Reading does not change the Model I's memory,
 // but it does stop its program for the time of the read.
 //
-// UP and DOWN page; MENU returns to the menu the region belongs to.
+// UP and DOWN page; MENU returns to the menu the region belongs to. RIGHT
+// sends the whole region, which holds the bus for seconds: it asks first
+// where that would drive a line the last Bus Check found held
+// (HeldLineGate.h).
 class MemoryViewerConsole : public ConsoleScreen {
  public:
   PAGE_WAIT_CUE
@@ -45,8 +49,9 @@ class MemoryViewerConsole : public ConsoleScreen {
   uint32_t _regionEnd() const;
 
   MemoryViewer::Region _region;
-  uint16_t _currentAddress;  // the first address on the page
-  bool _dumpRequested;       // RIGHT was pressed; loop() sends the region
+  uint16_t _currentAddress;    // the first address on the page
+  bool _dumpRequested;         // RIGHT was pressed; loop() sends the region
+  HeldLineGate _heldLineGate;  // see HeldLineGate.h
 };
 
 #endif  // MEMORY_VIEWER_CONSOLE_H

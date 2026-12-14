@@ -60,6 +60,10 @@ Screen* VideoMenu::_getSelectedMenuItemScreen(int index) {
   }
   switch (index) {
     case ITEM_MIRROR:  // the Model I's screen, shown on the harness (ScreenMirror)
+      // It reads video RAM again and again, for as long as it is shown.
+      if (!_heldLineGate.allows(*this, index, false)) {
+        return nullptr;  // a line found held: asked first
+      }
       return makeScreen<ScreenMirror>();
 
     case ITEM_VRAM_VIEWER:  // VRAM Viewer

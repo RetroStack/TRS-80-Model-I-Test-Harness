@@ -250,12 +250,19 @@ start does not go on to HW Detection, which would drive them.
 
 **A held address line or strobe** - `RAS*`, `MUX`, `CAS*`, `RD*`, `WR*`, `IN*` or `OUT*` -
 stops the start at the main menu too, whatever the target: the bus check drives each line for
-a moment, HW Detection would hold it for as long as it runs. HW Detection, Keyboard and the
-three RAM suites then ask first. The first press names the line in the log, shows "Again?" on
-the row and, on a larger panel, "Line held: again?"; a second press within three seconds opens
-the screen. The RAM suites ask about a held data line as well, since they drive the data lines
-at every write. What a Rev A holds (below) does not count. The next Bus Check that finds the
-lines free ends it.
+a moment, HW Detection would hold it for as long as it runs. Every screen that holds the bus
+for more than about a second in one run then asks first: HW Detection, Keyboard, the three RAM
+suites and each row of their Single menus, Screen Mirror, a viewer's dump (RIGHT), ROM Dump,
+Cass. Tests and each song of the Song Player - from its menu, and from Diagnosis's RIGHT. The
+first press names the line in the log and shows "Again?" on the row, `RT:Again?` in the footer
+of Diagnosis and of a viewer, "Line held: again?" as a notification on a larger panel and on a
+page of its own on a smaller one; a second press within three seconds opens the screen. EI
+Writes asks for RIGHT twice anyway; its page names the line. The screens that write - the RAM
+suites, the cassette tests, the songs, EI Writes - ask about a held data line as well, since
+they drive the data lines at every write. Target, ROM Detection, EI Check, a viewer's page, a
+test screen, Char Mode, Char Gen and the motor relay read or write a little and do not ask;
+nor do Signal Gen and the oscilloscope, which drive what you set. What a Rev A holds (below)
+does not count. The next Bus Check that finds the lines free ends it.
 
 **`TEST*` held LOW** - before the harness drove it, or still low after it let go - stops the
 bus check. The harness then leaves the pin as an input instead of driving it HIGH against

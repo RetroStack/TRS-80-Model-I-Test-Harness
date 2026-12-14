@@ -3,12 +3,14 @@
 
 #include <MenuScreen.h>
 
+#include "../../HeldLineGate.h"
 #include "../../RefusedRow.h"
 
 // Plays one of the songs of CassetteSongData.h on the cassette output: one
 // menu item per song. A song shows its progress and stops when MENU is held.
 // The harness holds the Model I's bus for as long as a song plays, without
-// DRAM refresh.
+// DRAM refresh: a song asks first where that would drive a line the last
+// Bus Check found held (HeldLineGate.h).
 class CassetteSongPlayerMenu : public MenuScreen {
  public:
   CassetteSongPlayerMenu();
@@ -23,6 +25,7 @@ class CassetteSongPlayerMenu : public MenuScreen {
  private:
   uint8_t _titlePage = 0xFF;  // the page the title says (showMenuPage)
   RefusedRow _refused;
+  HeldLineGate _heldLineGate;  // see HeldLineGate.h
 
   void _playSong(int songIndex);
   void _showFooter(bool playing);

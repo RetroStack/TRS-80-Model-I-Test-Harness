@@ -65,6 +65,9 @@ Screen* CassetteMenu::_getSelectedMenuItemScreen(int index) {
   }
   switch (index) {
     case ITEM_TEST_SUITE:
+      if (!_heldLineGate.allows(*this, index, true)) {
+        return nullptr;  // a line found held: asked first
+      }
       return makeScreen<CassetteTestSuiteConsole>();
 
     case ITEM_SONG_PLAYER:  // Song Player
@@ -84,6 +87,10 @@ Screen* CassetteMenu::_getSelectedMenuItemScreen(int index) {
 }
 
 const __FlashStringHelper* CassetteMenu::_getMenuItemConfigValueF(uint8_t index) {
+  const __FlashStringHelper* asking = _heldLineGate.value(index);
+  if (asking != nullptr) {
+    return asking;
+  }
   if (_refused.is(index)) {
     return busRefusedRowValue();
   }

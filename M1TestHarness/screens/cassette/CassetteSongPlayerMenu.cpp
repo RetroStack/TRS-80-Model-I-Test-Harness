@@ -144,6 +144,10 @@ Screen* CassetteSongPlayerMenu::_getSelectedMenuItemScreen(int index) {
     refreshMenu();
   }
 
+  if (!_heldLineGate.allows(*this, index, true)) {
+    return nullptr;  // a line found held: asked first
+  }
+
   // Item n is song n; anything else is not a song and is ignored. Played
   // once a press: a RIGHT still held at its end does not start it again.
   _playSong(index);
@@ -152,6 +156,10 @@ Screen* CassetteSongPlayerMenu::_getSelectedMenuItemScreen(int index) {
 }
 
 const __FlashStringHelper* CassetteSongPlayerMenu::_getMenuItemConfigValueF(uint8_t index) {
+  const __FlashStringHelper* asking = _heldLineGate.value(index);
+  if (asking != nullptr) {
+    return asking;
+  }
   return _refused.is(index) ? busRefusedRowValue() : nullptr;
 }
 

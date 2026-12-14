@@ -4,6 +4,8 @@ name    Rev G, A12 shorted to ground: no screen drives it on one press
 # address lines for as long as it runs, a short included. Before 1.3.0 one
 # press after the bus check's FAIL started it. Now the start goes to the main
 # menu, and the menu names the line and opens detection at a second press.
+# Before 1.8.0 a row of DRAM Single and Diagnosis's RIGHT opened their
+# screens at one press; they ask first too.
 
 target  model-i revg
 fault   net A12 low
@@ -16,12 +18,37 @@ refuse  "opening screen 'HW Detection'"
 select  "HW Detection"
 expect  "Bus: A12 was found held, press again to drive it" 5000
 # A press held down is one press: what the button sends while it stays down
-# answers nothing. The question lapses, a held RIGHT asks it again, and a
-# second press opens.
+# answers nothing. The question lapses, a held RIGHT asks it again.
 run     3500
 hold    RIGHT 1000
 refuse  "opening screen 'HW Detection'"
-press   SELECT
+
+# A row of DRAM Single asks as the suite's row does.
+select  "DRAM"
+wait    "opening screen 'DRAM'" 5000
+select  "DRAM Single"
+wait    "opening screen 'DRAM Single'" 5000
+select  "Checkerboard"
+expect  "Bus: A12 was found held, press again to drive it" 5000
+press   MENU
+wait    "opening screen 'DRAM'" 5000
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+refuse  "DRAM: START"
+
+# With the board's table, Diagnosis names HW Detection next: RIGHT asks, a
+# second RIGHT opens it.
+select  "Board Rev"
+wait    "opening screen 'Board Rev'" 5000
+select  "Rev G"
+wait    "opening screen 'Main Menu'" 5000
+select  "Diagnosis"
+expect  "Ledger: next HW Detection" 20000
+wait    "Ledger: END" 5000
+press   RIGHT
+expect  "Bus: A12 was found held, press again to drive it" 5000
+refuse  "opening screen 'HW Detection'"
+press   RIGHT
 wait    "opening screen 'HW Detection'" 5000
 expect  "Detect: START" 5000
 

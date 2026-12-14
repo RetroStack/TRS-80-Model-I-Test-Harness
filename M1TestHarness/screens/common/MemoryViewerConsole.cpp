@@ -59,7 +59,10 @@ void MemoryViewerConsole::_setFooter(bool dumping) {
     const __FlashStringHelper* buttons[] = {Hint::holdToStop()};
     setButtonItemsF(buttons, countOf(buttons));
   } else {
-    const __FlashStringHelper* buttons[] = {Hint::back(), F("UP:Prev"), F("DN:Next"), F("RT:Dump")};
+    // While it asks about a held line, RIGHT dumps at its second press.
+    const __FlashStringHelper* buttons[] = {
+        Hint::back(), F("UP:Prev"), F("DN:Next"),
+        _heldLineGate.waitsOn(0) ? F("RT:Again?") : F("RT:Dump")};
     setButtonItemsF(buttons, countOf(buttons));
   }
 }
@@ -270,8 +273,15 @@ Screen* MemoryViewerConsole::actionTaken(ActionTaken action, int8_t offsetX, int
   }
 
   if (action & RIGHT_ANY) {
-    _dumpRequested = true;  // loop() sends the region
-    oneActionPerPress();    // once: held, RIGHT would send it again
+    oneActionPerPress();  // once: held, RIGHT would send it again
+    const HeldLineGate::Press press = _heldLineGate.ask(*this, 0, false);
+    if (press == HeldLineGate::Press::GO) {
+      _dumpRequested = true;  // loop() sends the region
+    } else if (press == HeldLineGate::Press::ASKED) {
+      _setFooter(false);  // RT:Again?
+      _drawFooter();
+      M1Shield.display();
+    }
     return nullptr;
   }
 

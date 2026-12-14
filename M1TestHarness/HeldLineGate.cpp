@@ -1,56 +1,72 @@
 #include "./HeldLineGate.h"
 
+#include <ConsoleScreen.h>
+#include <MenuScreen.h>
+
 #include "./Buttons.h"
+#include "./ConsoleStyle.h"
 #include "./ControlLines.h"
 #include "./HeldLines.h"
-#include "./LineList.h"
+#include "./Paging.h"
 #include "./Texts.h"
 #include "./globals.h"
 
-namespace {
-
-// The line's name as the screens write it: "A12", "D3", "RAS*".
-void nameHeldLine(HeldLines::Line line, char out[LineList::MAX_NAME_LENGTH + 1]) {
+bool HeldLineGate::heldLine(bool writesData, char name[LineList::MAX_NAME_LENGTH + 1]) {
+  const HeldLines::Line line = HeldLines::drivenHeld(Globals.getHeldLines(), writesData);
   switch (line.bus) {
+    case HeldLines::Bus::NONE:
+      return false;
     case HeldLines::Bus::ADDRESS:
-      LineList::addressLineName(line.index, out);
-      return;
+      LineList::addressLineName(line.index, name);
+      return true;
     case HeldLines::Bus::DATA:
-      LineList::dataLineName(line.index, out);
-      return;
+      LineList::dataLineName(line.index, name);
+      return true;
     default:
-      strncpy_P(out, (const char*)ControlLines::name((ControlLine)line.index),
+      strncpy_P(name, (const char*)ControlLines::name((ControlLine)line.index),
                 LineList::MAX_NAME_LENGTH);
-      out[LineList::MAX_NAME_LENGTH] = '\0';
-      return;
+      name[LineList::MAX_NAME_LENGTH] = '\0';
+      return true;
   }
 }
 
-}  // namespace
+// decide() on what the last Bus Check found, and the log line of a question.
+HeldLineGate::Press HeldLineGate::_press(int8_t item, bool writesData) {
+  char name[LineList::MAX_NAME_LENGTH + 1];
+  const bool held = heldLine(writesData, name);
+  const Press press = decide(item, held, pressIsDeliberate(), millis());
+  if (press == Press::ASKED) {
+    oneActionPerPress();  // the press that asked does not also answer
+    logWarn(TX("Bus: %s was found held, press again to drive it"), name);
+  }
+  return press;
+}
 
 bool HeldLineGate::allows(MenuScreen& menu, int row, bool writesData) {
-  const HeldLines::Line line = HeldLines::drivenHeld(Globals.getHeldLines(), writesData);
-  const bool asked = _row == row && _window.isOpen(millis());
-  if (asked && !pressIsDeliberate()) {
-    return false;  // the stick that asked, still held: it does not answer
+  const Press press = _press((int8_t)row, writesData);
+  if (press == Press::ASKED) {
+    menu.refreshMenu();
+    notifyIfShown(menu, F("Line held: again?"), ConfirmWindow::WINDOW_MS);
   }
-  _row = -1;  // any press ends a pending question
-  _window.close();
-  if (line.bus == HeldLines::Bus::NONE || asked) {
-    return true;
-  }
+  return press == Press::GO;
+}
 
-  _row = (int8_t)row;
-  _window.arm(millis());
-  oneActionPerPress();  // the press that asked does not also answer
-  char name[LineList::MAX_NAME_LENGTH + 1];
-  nameHeldLine(line, name);
-  logWarn(TX("Bus: %s was found held, press again to drive it"), name);
-  menu.refreshMenu();
-  notifyIfShown(menu, F("Line held: again?"), ConfirmWindow::WINDOW_MS);
-  return false;
+HeldLineGate::Press HeldLineGate::ask(ConsoleScreen& console, int8_t item, bool writesData) {
+  const Press press = _press(item, writesData);
+  if (press != Press::ASKED) {
+    return press;
+  }
+  if (console.isSmallDisplay()) {
+    // Not println() on what is shown: a page that is full would wait for a
+    // button first.
+    Paging::newPage(console);
+    printLineIn(console, Ink::PROMPT, F("Line held: again?"));
+  } else {
+    console.notifyF(F("Line held: again?"), ConfirmWindow::WINDOW_MS);
+  }
+  return press;
 }
 
 const __FlashStringHelper* HeldLineGate::value(uint8_t row) const {
-  return _row == (int8_t)row && _window.isArmed() ? Text::again() : nullptr;
+  return waitsOn((int8_t)row) ? Text::again() : nullptr;
 }

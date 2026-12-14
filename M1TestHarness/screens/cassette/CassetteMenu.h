@@ -3,6 +3,7 @@
 
 #include <MenuScreen.h>
 
+#include "../../HeldLineGate.h"
 #include "../../RefusedRow.h"
 
 // The Cassette menu: the cassette tests, the song player, and a row that
@@ -12,6 +13,10 @@
 // takes the bus for one port write. The port cannot be read back for that
 // bit, so the value shown is what this menu wrote last. On the way out to
 // the main menu a relay that is on is switched off.
+//
+// The cassette tests hold the bus for seconds, and write the port: their
+// row asks first where that would drive a line the last Bus Check found held
+// (HeldLineGate.h), as each song of the Song Player does.
 //
 // The cassette tests are experimental (config.h): their limits come from
 // the circuit and have not been confirmed on machines, and their screen
@@ -28,6 +33,7 @@ class CassetteMenu : public MenuScreen {
  private:
   bool _remoteActive;
   RefusedRow _refused;
+  HeldLineGate _heldLineGate;  // see HeldLineGate.h
 
   void _toggleRemote();
 
