@@ -77,6 +77,17 @@ inline uint8_t bankCount(uint16_t length) {
   return banks < MAX_BANKS ? banks : MAX_BANKS;
 }
 
+// The last address of `bank` that a range of `length` bytes from `start`
+// reaches, for the summary's bank headers: the bank's own end, or the
+// range's where the range ends inside the bank (Detection measures in 4 KB
+// steps, so 28 KB tests only 8000-AFFF of the second bank). In 32 bits: a
+// bank from C000 ends at FFFF, and C000 + 4000 is 0 in 16.
+inline uint16_t bankLast(uint16_t start, uint16_t length, uint8_t bank) {
+  const uint32_t bankEnd = (uint32_t)start + (uint32_t)bank * BANK_BYTES + BANK_BYTES - 1;
+  const uint32_t rangeEnd = (uint32_t)start + length - 1;
+  return (uint16_t)(bankEnd < rangeEnd ? bankEnd : rangeEnd);
+}
+
 // The address lines of a bank of `bytes`: the largest power of two in it.
 inline uint8_t addressLinesOf(uint32_t bytes) {
   uint8_t lines = 0;

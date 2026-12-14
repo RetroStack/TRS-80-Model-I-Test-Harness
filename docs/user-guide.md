@@ -530,9 +530,11 @@ has been stopped mid-program and will not go on sensibly.
    **`SEL` in place of RIGHT soaks**: the whole suite runs again and again, each run a lap,
    until you hold MENU - for a chip that fails only once it is warm, or now and then. The
    laps that ran to their end give the verdict and go to Diagnosis; the one MENU stops is
-   dropped. A failure in any lap fails the soak. The log has each failing lap with its
-   minute, a line every ten minutes, and at the end the laps, the failing laps and the
-   first and last failing minute (`SOAK laps=`).
+   dropped, and the log sums what it found (`SOAK lap 3 dropped`). A failure in any lap
+   fails the soak. A soak stopped in its first lap has no lap that ran to its end: it ends
+   as a stopped run, with no verdict and its counts kept chip by chip. The log has `soak=Yes`
+   on its `START` line, each failing lap with its minute, a line every ten minutes, and at
+   the end the laps, the failing laps and the first and last failing minute (`SOAK laps=`).
 3. The summary, which RIGHT shows again from the top:
 
 ```text

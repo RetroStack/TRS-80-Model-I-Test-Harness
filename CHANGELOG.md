@@ -260,6 +260,10 @@ new, which makes it a minor version.
   every panel: on those 128 pixels high or less it was not drawn at all, so a second RIGHT
   wiped the session with nothing said first. `keyboard` asks it and now runs on the OLED
   images too.
+- A RAM summary's bank ends where the run ended. With more than one bank, each header showed
+  a whole 16K, and HW Detection measures in 4K steps: a 28K run headed its second bank
+  "Exp. Interface 8000-BFFF", where only `8000-AFFF` was tested, and the rest could be taken
+  for tested good. It now says `8000-AFFF`.
 
 ### Report and log format
 
@@ -277,6 +281,13 @@ new, which makes it a minor version.
   part past its table was read from beyond the table. It now names the set and its length,
   or says that the log is of 1.5.0 or earlier and that version's tool replays it, and it does
   not replay an earlier ledger of the log in place of the last.
+- A soak stopped in its first lap keeps what its passes counted. MENU drops the lap it
+  stops, and in the first lap that was everything: passes that had FAILed were followed by
+  "Wrong reads until then: 0", no chip lines and `RESULT ABORTED ... errors=0`. With no lap
+  to give a verdict, such a soak now ends as any stopped run does - no verdict, the counts
+  kept chip by chip. A later lap is still dropped, and the log now sums what it found
+  (`VRAM: SOAK lap 3 dropped, stopped errors=0`); the RAM suites' `START` line ends with
+  `soak=Yes` or `soak=No`. A new scenario, `ram-soak-stopped-first-lap`.
 
 ### Host tests and checks
 

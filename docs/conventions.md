@@ -370,7 +370,7 @@ text has to be one a format of the firmware can print.
 A test writes three kinds of line, and the third exactly once per run:
 
 ```text
-DRAM: START range=4000-7FFF tested=FF passes=19 board=Rev G
+DRAM: START range=4000-7FFF tested=FF passes=19 board=Rev G soak=No
 DRAM: March C- errors=12 first=4A31 exp=FF bits=08
 DRAM: RESULT FAIL errors=12 first=4A31 exp=FF bits=08 failedPasses=1 ms=184220
 ```

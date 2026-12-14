@@ -368,6 +368,21 @@ void test_bank_count_of_a_range() {
   TEST_ASSERT_EQUAL_UINT8(3, RamTests::bankCount(0xFFFF));
 }
 
+void test_a_bank_tested_in_part_ends_where_the_range_ends() {
+  // Detection measures in 4 KB steps: 28 KB tests 8000-AFFF of the second
+  // bank, and its header must not claim B000-BFFF as tested.
+  TEST_ASSERT_EQUAL_HEX16(0x7FFF, RamTests::bankLast(DRAM, 0x7000, 0));
+  TEST_ASSERT_EQUAL_HEX16(0xAFFF, RamTests::bankLast(DRAM, 0x7000, 1));
+  // 20 KB and 44 KB: one 4 KB step into a bank, one short of its end.
+  TEST_ASSERT_EQUAL_HEX16(0x8FFF, RamTests::bankLast(DRAM, 0x5000, 1));
+  TEST_ASSERT_EQUAL_HEX16(0xEFFF, RamTests::bankLast(DRAM, 0xB000, 2));
+  // Whole banks keep their 16 KB, the last one ending at FFFF (C000 + 4000
+  // is 0 in 16 bits).
+  TEST_ASSERT_EQUAL_HEX16(0x7FFF, RamTests::bankLast(DRAM, 0xC000, 0));
+  TEST_ASSERT_EQUAL_HEX16(0xBFFF, RamTests::bankLast(DRAM, 0xC000, 1));
+  TEST_ASSERT_EQUAL_HEX16(0xFFFF, RamTests::bankLast(DRAM, 0xC000, 2));
+}
+
 void test_a_dead_chip_in_the_expansion_interface_is_counted_in_its_own_bank() {
   // The reproducer: 48 KB, with bit 3 of the second bank dead. That chip is
   // in the Expansion Interface, not on the main board.
@@ -795,6 +810,7 @@ int main(int, char**) {
   RUN_TEST(test_an_untested_bit_does_not_end_the_read_destructive_test_early);
   RUN_TEST(test_bank_of_an_address);
   RUN_TEST(test_bank_count_of_a_range);
+  RUN_TEST(test_a_bank_tested_in_part_ends_where_the_range_ends);
   RUN_TEST(test_a_dead_chip_in_the_expansion_interface_is_counted_in_its_own_bank);
   RUN_TEST(test_bank_totals_add_up_to_the_per_bit_totals);
   RUN_TEST(test_a_dead_chip_is_reported_in_its_bit_and_in_no_other);

@@ -1,0 +1,38 @@
+name    Rev G, the output of one DRAM stuck low: a soak stopped in its first lap keeps what it counted
+
+# SELECT at the suite's start soaks; MENU held in the first lap stops it
+# before any lap has counted. That lap is not dropped: there is no lap to
+# give a verdict, so the soak ends as a stopped run does (ram-stopped-counts
+# is its twin without the soak) - no verdict, no mark, and what its passes
+# counted kept chip by chip. Before 1.8.0 the lap was taken back, and the
+# run said "Wrong reads until then: 0" under passes that had FAILed.
+
+target  model-i revg
+fault   pin Z19 14 low
+
+wait    "opening screen 'Main Menu'" 90000
+select  "Board Rev"
+wait    "opening screen 'Board Rev'" 5000
+select  "Rev G"
+wait    "opening screen 'Main Menu'" 5000
+select  "DRAM"
+wait    "opening screen 'DRAM'" 5000
+select  "DRAM Tests"
+wait    "opening screen 'DRAM Tests'" 5000
+press   SELECT
+expect  "DRAM: START range=4000-7FFF tested=FF passes=19 board=Rev G soak=Yes" 10000
+expect  "DRAM: Repeated Write normal errors=" 30000
+hold    MENU 6000
+expect  " stopped errors=" 30000
+expect  "[ERR ] DRAM: Main board bit 3 (Z19) errors=" 10000
+expect  "[WARN] DRAM: RESULT ABORTED pass=" 5000
+refuse  "errors=0 ms="
+refuse  "SOAK laps="
+refuse  "SOAK lap 1 dropped"
+refuse  "DRAM: RESULT FAIL"
+press   MENU
+expect  "opening screen 'DRAM'" 5000
+
+rules   clean
+fights  none
+refresh below 1750

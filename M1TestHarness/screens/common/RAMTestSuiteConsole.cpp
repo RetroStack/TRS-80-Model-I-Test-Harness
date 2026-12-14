@@ -504,10 +504,11 @@ void RAMTestSuiteConsole::runSpecializedTest(uint16_t start, uint32_t requestedL
   const uint16_t length = (uint16_t)requestedLength;  // fits once the check has passed
 
   const uint8_t passesToRun = RamTests::passCount(_passes);
-  // The board is part of what the IC names in the lines that follow mean.
-  logInfo(TX("%S: START range=%04X-%04X tested=%02X passes=%u board=%S"), _tag, start,
+  // The board is part of what the IC names in the lines that follow mean;
+  // soak= last, so that a search for the line's start still finds it.
+  logInfo(TX("%S: START range=%04X-%04X tested=%02X passes=%u board=%S soak=%S"), _tag, start,
           (uint16_t)(start + (length - 1)), testedBits, passesToRun,
-          Globals.getBoardRevisionString());
+          Globals.getBoardRevisionString(), _soak ? F("Yes") : F("No"));
   const unsigned long startedAt = millis();
 
   BusScope bus;
@@ -529,7 +530,9 @@ void RAMTestSuiteConsole::runSpecializedTest(uint16_t start, uint32_t requestedL
   RamTests::PassSet failed = 0;       // the passes that found something
   uint8_t started = 0;                // how many passes have begun
   // A soak runs the passes lap after lap; a lap MENU stops is taken back,
-  // and only the laps that ran to their end count (Soak.h).
+  // and only the laps that ran to their end count (Soak.h). Stopped in its
+  // first lap, nothing has counted: that lap is kept, and the soak ends as a
+  // stopped run.
   Soak::Laps laps;
   laps.clear();
   for (;;) {
@@ -559,10 +562,16 @@ void RAMTestSuiteConsole::runSpecializedTest(uint16_t start, uint32_t requestedL
     }
     const uint32_t soakMs = millis() - startedAt;
     if (_stopRequested) {
-      _bankTotals = lapStart;
-      totalErrorsOverall = errorsBefore;
-      firstFailed = firstBefore;
-      failed = failedBefore;
+      if (laps.done != 0) {
+        // What the dropped lap found is in its pass lines; summed here, as
+        // the intermittent fault a soak looks for may show only in it.
+        logWarn(TX("%S: SOAK lap %u dropped, stopped errors=%lu"), _tag, (uint16_t)(laps.done + 1),
+                (unsigned long)(totalErrorsOverall - errorsBefore));
+        _bankTotals = lapStart;
+        totalErrorsOverall = errorsBefore;
+        firstFailed = firstBefore;
+        failed = failedBefore;
+      }
       break;
     }
     const uint32_t lapErrors = totalErrorsOverall - errorsBefore;
@@ -746,7 +755,7 @@ void RAMTestSuiteConsole::_printBanks(bool& everyBitWrong) {
       setInk(*this, Ink::STEP);
       print((const __FlashStringHelper*)RamIcNames::bankAt(banks, bank)->board);
       print(' ');
-      printRange(*this, first, (uint16_t)(first + RamTests::BANK_BYTES - 1));
+      printRange(*this, first, RamTests::bankLast(_rangeStart, _summary.length, bank));
       println();
     }
     bool allWrong = true;

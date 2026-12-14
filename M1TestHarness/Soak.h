@@ -8,7 +8,9 @@
 // Each run of the whole suite is a lap. Only the laps that ran to their end
 // count: the one MENU stops is dropped, errors and all, as a run stopped by
 // MENU gives no verdict. A failure in any lap that counts fails the soak,
-// and what it found goes to the parts ledger with the rest.
+// and what it found goes to the parts ledger with the rest. A soak stopped
+// in its first lap has no lap that counts: it ends as a stopped run, with no
+// verdict and its counts kept chip by chip.
 //
 // No Arduino dependency: test/test_soak runs it.
 
