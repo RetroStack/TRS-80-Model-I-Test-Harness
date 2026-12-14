@@ -159,11 +159,15 @@ __attribute__((noinline)) void eiLogWrites(const EiWrites::Result& result, TestO
   if (outcome == TestOutcome::PASS) {
     logInfo(TX("EI Writes: RESULT PASS motor=%ums"), result.motorMs);
   } else {
+    // A check that did not run says "none", the report's word for no
+    // result: the registers a controller refused, a port with no plug seen.
+    const __FlashStringHelper* none = F("none");
     logErr(TX("EI Writes: RESULT FAIL controller=%S registers=%S drives=%S "
               "printer=%S motor=%S"),
            Text::outcomeWord(outcomeOf(!result.statusDriven)),
-           Text::outcomeWord(outcomeOf(registersFailed)),
-           Text::outcomeWord(outcomeOf(drivesFailed)), Text::outcomeWord(outcomeOf(printerFailed)),
+           result.walked ? Text::outcomeWord(outcomeOf(registersFailed)) : none,
+           Text::outcomeWord(outcomeOf(drivesFailed)),
+           result.printerSeen ? Text::outcomeWord(outcomeOf(printerFailed)) : none,
            Text::outcomeWord(outcomeOf(motorFailed)));
   }
   // For the ledger: the run went ahead only where the takeover holds.

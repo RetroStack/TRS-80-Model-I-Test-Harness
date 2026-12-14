@@ -136,8 +136,9 @@ class RAMTestSuiteConsole : public ConsoleScreen {
   // Each bank's bits and their counts. `everyBitWrong`: in some bank every
   // tested bit has errors.
   void _printBanks(bool& everyBitWrong);
-  // "DRAM: Main board bit 3 (Z19) errors=412", for every bit with errors.
-  void _logChips();
+  // "DRAM: Main board bit 3 (Z19) errors=412", for every bit with errors,
+  // at the level of `outcome`.
+  void _logChips(TestOutcome outcome);
   void _finishRun(uint16_t start, unsigned long elapsedMs);
 
   // The footer with one hint, drawn at once.

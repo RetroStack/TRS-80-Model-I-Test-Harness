@@ -653,7 +653,8 @@ __attribute__((noinline)) void RAMTestSuiteConsole::_finishRun(uint16_t start,
     // counted is kept, chip by chip, in the log and on the screen - with no
     // mark and nothing for the ledger. The line a log is searched for last.
     StatusLed::off();  // no verdict: nothing to report
-    _logChips();
+    // The chips at the error level: what the passes counted are real reads.
+    _logChips(TestOutcome::FAIL);
     logWarn(TX("%S: RESULT ABORTED pass=%u errors=%lu ms=%lu"), _tag, _summary.started,
             (unsigned long)_summary.totalErrors, elapsedMs);
     // The lines of the passes that ran stay on the screen, with what each
@@ -679,7 +680,7 @@ __attribute__((noinline)) void RAMTestSuiteConsole::_finishRun(uint16_t start,
   // captured log may wait with it. The chips first, the line a log is
   // searched for last.
   StatusLed::show(outcome);
-  _logChips();
+  _logChips(outcome);
   // For the diagnosis, bit by bit and bank by bank - unless the takeover is
   // not to be trusted. A bit without errors counts as passed only when the
   // whole suite ran over the whole bank.
@@ -730,14 +731,17 @@ __attribute__((noinline)) void RAMTestSuiteConsole::_finishRun(uint16_t start,
   _printSummary(true);
 }
 
-void RAMTestSuiteConsole::_logChips() {
+// The chips of the bits with errors, at the level of `outcome`: errors where
+// they are, warnings where the ROM canary makes the run INCONCLUSIVE - the
+// screen names no chip then, and the log does not blame one either.
+void RAMTestSuiteConsole::_logChips(TestOutcome outcome) {
   for (uint8_t bank = 0; bank < _summary.banksTested; bank++) {
     for (uint8_t b = 0; b < 8; b++) {
       const uint32_t errors = _bankTotals.bitErrors[bank][b];
       if ((_testedBits & (1 << b)) != 0 && errors != 0) {
-        logErr(TX("%S: %S bit %u (%S) errors=%lu"), _tag,
-               RamIcNames::bankAt(_summary.banks, bank)->board, b,
-               RamIcNames::bankAt(_summary.banks, bank)->ics[b], (unsigned long)errors);
+        logByOutcome(outcome, TX("%S: %S bit %u (%S) errors=%lu"), _tag,
+                     RamIcNames::bankAt(_summary.banks, bank)->board, b,
+                     RamIcNames::bankAt(_summary.banks, bank)->ics[b], (unsigned long)errors);
       }
     }
   }

@@ -1,0 +1,35 @@
+name    Rev G, a video RAM chip out and the ROM at 0000 pulled after the start: the chip lines are warnings, as the run's verdict
+
+# The start learns the ROM canary (BusCanary.h). The ROM at 0000 is then
+# taken out of its socket, and the next takeover reads the start of the ROM
+# otherwise: the canary does not trust it, and the VRAM run that finds Z45
+# missing ends INCONCLUSIVE, with nothing for the ledger. Its chip lines
+# were errors all the same, and a search for "[ERR ]" blamed Z45 for a
+# takeover the harness itself does not trust. They are at the run's level
+# now. A run that is trusted keeps them errors (vram-z45-removed).
+
+target  model-i revg
+fault   remove Z45
+
+expect  "Bus: ROM canary learnt (hardware detection), " 60000
+wait    "opening screen 'Main Menu'" 60000
+fault   remove Z33
+select  "Video"
+wait    "opening screen 'Video'" 5000
+select  "VRAM Single"
+wait    "opening screen 'VRAM Single'" 5000
+select  "Checkerboard"
+wait    "opening screen 'VRAM Single'" 5000
+press   RIGHT
+
+expect  "Bus: ROM canary changed (VRAM), was " 30000
+expect  "[WARN] VRAM: Main board bit 3 (Z45)" 60000
+expect  "[WARN] VRAM: RESULT INCONCLUSIVE" 10000
+refuse  "[ERR ] VRAM: Main board"
+refuse  "Ledger: VRAM test"
+press   MENU
+wait    "opening screen 'VRAM Single'" 5000
+
+rules   clean
+fights  none
+refresh below 1750

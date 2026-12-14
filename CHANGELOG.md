@@ -407,6 +407,14 @@ new, which makes it a minor version.
   Detection's LED changes before its result appears. Target, and Bus Check on an
   interface's outward connector, write theirs before their text too. A new scenario,
   `verdicts-before-pages`, in the OLED set.
+- EI Writes' `RESULT FAIL` says `none` for a check that did not run: `registers=none` where
+  the controller refused and its registers were not written, `printer=none` where no
+  loopback plug was seen. Both said PASS, and a reader would clear parts nothing had tested.
+- A RAM run the ROM canary makes INCONCLUSIVE logs its chip lines as warnings,
+  `[WARN] VRAM: Main board bit 3 (Z45) errors=...`: they were errors, and a search for
+  `[ERR ]` blamed a chip for a takeover the harness does not trust. A run stopped with MENU
+  keeps them errors - its counts are real reads. A new scenario,
+  `ram-chip-lines-inconclusive`.
 
 ### Host tests and checks
 
