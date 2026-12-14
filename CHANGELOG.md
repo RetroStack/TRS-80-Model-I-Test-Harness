@@ -174,6 +174,15 @@ new, which makes it a minor version.
   counts whole, so that the DRAM tests reach the fault. A Rev A, whose `MUX` is held low
   under `TEST*`, shows "5000 repeats 4000" (`long/boot-reva`). Read from the netlist; the
   `A13` path has not been seen on a machine.
+- Address Uniqueness sees `A6` in video RAM. It writes each cell a value made from its
+  address, so that two addresses that reach the same cell disagree - but two addresses one
+  line `A6` apart disagreed only in bit 6, which stock video RAM does not store and the
+  test does not compare. Run alone from VRAM Single, it passed such a fault, and the run
+  failed only through the check after it, with "Those bits keep no two values: no chip
+  answers there"; the whole suite found it through its marches. Bit 6 of the address now
+  changes bit 7 of the value too; every other line still changes one bit, and each 256
+  bytes still hold every value once. The values written - `exp=` in its log lines - are
+  not those of 1.7.0.
 
 ### Libraries
 

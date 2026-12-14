@@ -8,6 +8,7 @@
 // which is the reason the suite runs more than one algorithm.
 #include <stdint.h>
 #include <stdio.h>
+#include <string.h>
 #include <unity.h>
 
 #include "ModelIo.h"
@@ -299,6 +300,77 @@ void test_the_unique_value_differs_between_offsets_256_apart() {
   }
   for (uint16_t value = 0; value < 256; value++) {
     TEST_ASSERT_TRUE(seen[value]);
+  }
+}
+
+// Stock video RAM - seven chips, bit 6 made by a gate - with A6 lost on its
+// way to them: the cells of 3C40-3C7F are those of 3C00-3C3F, and so on in
+// every 128 bytes.
+struct VideoRamWithoutA6 {
+  uint8_t cells[0x0400];
+
+  VideoRamWithoutA6() {
+    memset(cells, 0, sizeof(cells));
+  }
+  uint8_t readMemory(uint16_t address) const {
+    return cells[cellOf(address)];
+  }
+  void writeMemory(uint16_t address, uint8_t value) {
+    cells[cellOf(address)] = (uint8_t)(value & 0xBF);  // no chip for bit 6
+  }
+  static uint16_t cellOf(uint16_t address) {
+    return (uint16_t)((uint16_t)(address - Model1Memory::VIDEO_START) & 0x03BF);
+  }
+};
+
+void test_an_a6_alias_in_stock_video_ram_is_found_by_address_uniqueness() {
+  // Two offsets one address line apart differ in the value bit of that line.
+  // For A6 that was bit 6 alone, which stock video RAM does not store and the
+  // test does not compare: the alias passed, and the run blamed "no two
+  // values kept". Bit 6 is folded into bit 7 now.
+  VideoRamWithoutA6 memory;
+  BasicModelIo<VideoRamWithoutA6> io(memory, MemoryMap::videoRamStoredBits(false),
+                                     Model1Memory::VIDEO_START);
+  const Result result = RamTests::addressUniqueness(io, Model1Memory::VIDEO_START, 0x0400, 0x55);
+  // Each offset with A6 low reads what its alias with A6 high wrote after it.
+  TEST_ASSERT_EQUAL_UINT32(0x0200, result.totalErrors);
+  TEST_ASSERT_EQUAL_UINT32(0x0200, result.bitErrors[7]);
+  TEST_ASSERT_EQUAL_UINT32(0, result.bitErrors[6]);
+}
+
+void test_every_address_line_changes_a_tested_bit_of_the_unique_value() {
+  // Video RAM: ten lines, bit 6 not tested on a stock board.
+  const uint8_t stock = MemoryMap::videoRamStoredBits(false);
+  for (uint16_t offset = 0; offset < 0x0400; offset++) {
+    for (uint8_t line = 0; line < 10; line++) {
+      const uint16_t other = (uint16_t)(offset ^ (1U << line));
+      TEST_ASSERT_NOT_EQUAL(
+          0, (RamTests::uniqueValue(offset, 0x55) ^ RamTests::uniqueValue(other, 0x55)) & stock);
+    }
+  }
+  // DRAM: sixteen lines, every bit tested.
+  for (uint32_t offset = 0; offset < 0xC000; offset += 7) {
+    for (uint8_t line = 0; line < 16; line++) {
+      const uint16_t other = (uint16_t)(offset ^ (1U << line));
+      TEST_ASSERT_NOT_EQUAL(RamTests::uniqueValue((uint16_t)offset, 0xAA),
+                            RamTests::uniqueValue(other, 0xAA));
+    }
+  }
+}
+
+void test_every_256_byte_block_holds_every_unique_value_once() {
+  // The fold is a bijection: no two offsets of a block share a value, which
+  // the test of a block of 256 cells needs.
+  const uint8_t patterns[] = {0x55, 0xAA};
+  for (uint8_t p = 0; p < 2; p++) {
+    for (uint16_t block = 0; block < 256; block++) {
+      bool seen[256] = {};
+      for (uint16_t low = 0; low < 256; low++) {
+        const uint8_t value = RamTests::uniqueValue((uint16_t)((block << 8) | low), patterns[p]);
+        TEST_ASSERT_FALSE(seen[value]);
+        seen[value] = true;
+      }
+    }
   }
 }
 
@@ -805,6 +877,9 @@ int main(int, char**) {
   RUN_TEST(test_a_range_of_one_byte_is_tested_once_per_element);
   RUN_TEST(test_march_c_leaves_the_range_cleared_and_nothing_outside_it_touched);
   RUN_TEST(test_the_unique_value_differs_between_offsets_256_apart);
+  RUN_TEST(test_an_a6_alias_in_stock_video_ram_is_found_by_address_uniqueness);
+  RUN_TEST(test_every_address_line_changes_a_tested_bit_of_the_unique_value);
+  RUN_TEST(test_every_256_byte_block_holds_every_unique_value_once);
   RUN_TEST(test_stock_video_ram_passes_every_pass_when_bit_6_is_not_under_test);
   RUN_TEST(test_a_fault_in_another_bit_is_still_found_with_bit_6_excluded);
   RUN_TEST(test_an_untested_bit_does_not_end_the_read_destructive_test_early);

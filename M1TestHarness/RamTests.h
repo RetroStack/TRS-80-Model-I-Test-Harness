@@ -256,8 +256,17 @@ void marchLaCell(Io& io, uint16_t address, uint8_t from, uint8_t to, Result& res
 // the offset are folded in: with the low byte alone the pattern would repeat
 // every 256 bytes, and a fault on an address line above A7 would store the
 // same value at both of the addresses it joins.
+//
+// Two offsets one address line apart then differ in the value bit of that
+// line - for A6 in bit 6, which stock video RAM does not store and the test
+// does not compare: an A6 alias there would pass. So bit 6 of the low byte
+// is also folded into bit 7, and an A6 difference changes both. The fold is
+// its own inverse, so each block of 256 offsets still holds all 256 values
+// (a rotate, lo ^ (lo << 1 | lo >> 7), would give each value twice).
 inline uint8_t uniqueValue(uint16_t offset, uint8_t pattern) {
-  return (uint8_t)(((uint8_t)(offset ^ (offset >> 8))) ^ pattern);
+  uint8_t lo = (uint8_t)offset;
+  lo = (uint8_t)(lo ^ ((lo << 1) & 0x80));
+  return (uint8_t)(lo ^ (uint8_t)(offset >> 8) ^ pattern);
 }
 
 // ---------------------------------------------------------------------------
