@@ -183,6 +183,14 @@ new, which makes it a minor version.
   changes bit 7 of the value too; every other line still changes one bit, and each 256
   bytes still hold every value once. The values written - `exp=` in its log lines - are
   not those of 1.7.0.
+- All Characters shows every code in 32-column mode. The Model I then shows only the even
+  cells of video RAM, and the screen wrote code n to cell n whatever the mode: the 128 odd
+  codes never reached the monitor, and "Looks right?" took Yes for the video latch and the
+  character generator all the same - a latch with bit 0 stuck looked right. With Char Mode
+  at 32 (the mode Char Mode wrote last, or the port's where it wrote none) each code now
+  goes to two cells in a row, the notification says "256 codes, 2 times" and the log `Video:
+  test screen All Characters written, 32 to the line`. A new scenario,
+  `video-all-characters-32`, reads it back through the VRAM viewer's dump.
 
 ### Libraries
 

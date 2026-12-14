@@ -1,0 +1,41 @@
+name    A healthy Rev G: All Characters in 32-column mode writes each code twice, so that every one is shown
+
+# In 32 characters to the line the Model I shows only the even cells of
+# video RAM. All Characters wrote code i at cell i whatever the mode, so the
+# 128 odd codes were never on the monitor - and "Looks right?" still took
+# Yes for the character generator. Char Mode set to 32 first, the screen now
+# writes code i / 2 at cell i: each of the 256 codes on two cells in a row,
+# the even one shown. The VRAM viewer's dump reads it back. Bit 6 of stock
+# video RAM is made by a gate (NOR of bits 5 and 7), so the lines read are
+# those with bit 5 set: codes 20-27, at 3C40 and again at 3E40.
+
+target  model-i revg
+wait    "opening screen 'Main Menu'" 60000
+select  "Video"
+wait    "opening screen 'Video'" 5000
+select  "Char Mode"
+expect  "Video: character mode 32 set, port reads 32" 5000
+
+select  "Test Screens"
+wait    "opening screen 'Test Screens'" 5000
+select  "Frame"
+expect  "Video: test screen Frame written" 10000
+select  "All Characters"
+expect  "Video: test screen All Characters written, 32 to the line" 10000
+select  "Looks right?"
+expect  "Video: judged with All Characters, Frame shown" 5000
+press   MENU
+wait    "opening screen 'Video'" 5000
+
+select  "VRAM Viewer"
+wait    "opening screen 'VRAM Viewer'" 5000
+press   RIGHT
+expect  "VRAM: DUMP BEGIN range=3C00-3FFF" 10000
+expect  "3C40: 20 20 21 21 22 22 23 23 24 24 25 25 26 26 27 27" 30000
+expect  "3E40: 20 20 21 21 22 22 23 23 24 24 25 25 26 26 27 27" 30000
+expect  "VRAM: DUMP END bytes=1024" 30000
+
+refuse  "[ERR"
+rules   clean
+fights  none
+refresh below 1750

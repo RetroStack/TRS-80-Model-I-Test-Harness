@@ -650,7 +650,9 @@ Needs the Model I's cassette cable connected to the shield.
   video chain - counters, sync, character generator, mixer - and puts its parts into the
   parts ledger as *by eye* ([Diagnosis](#diagnosis)). Yes is taken only once All Characters
   and Frame have been on the monitor since you opened this menu: a blank screen shows
-  nothing of the character generator.
+  nothing of the character generator. With Char Mode at 32 the Model I shows every second
+  cell, so All Characters then writes each code to two cells in a row: "256 codes, 2
+  times", every one of them on the monitor.
 
 ## Keyboard
 

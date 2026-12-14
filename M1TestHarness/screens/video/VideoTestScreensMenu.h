@@ -15,7 +15,10 @@
 // open, and "<" marks the pattern that was written last.
 //
 // The patterns are laid out for 64 characters to the line. In 32-character
-// mode the Model I shows every second column of them.
+// mode the Model I shows every second column of them; All Characters is
+// written for that mode then, each code to two cells in a row, so that
+// every one of the 256 is on a cell that is shown. Frame's right edge is
+// two columns wide for the same reason.
 //
 // The last row is a question, not a pattern: "Looks right?". The answer is
 // the one piece of evidence there is for the video chain - counters, sync,

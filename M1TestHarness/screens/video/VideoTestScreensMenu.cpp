@@ -32,19 +32,21 @@ constexpr char TEST_SCREEN_LABELS[] PROGMEM =
 const uint8_t TEST_SCREEN_LABEL_SIZE = FlashList::longest(TEST_SCREEN_LABELS) + 1;
 
 // What the Model I's monitor should show for each screen, in the order of
-// the menu. The character generator cannot be read from the bus, so looking
-// is the whole test, and this says what to look for. A notification is 12
-// pixels to the character: 19 of them fit a 240-pixel panel.
+// the menu, and last All Characters in 32-character mode. The character
+// generator cannot be read from the bus, so looking is the whole test, and
+// this says what to look for. A notification is 12 pixels to the character:
+// 19 of them fit a 240-pixel panel.
 const uint8_t TEST_SCREEN_EXPECT_SIZE = 20;
 const char TEST_SCREEN_EXPECT[][TEST_SCREEN_EXPECT_SIZE] PROGMEM = {
-    "256 codes, 4 times", "Border, all 4 edges", "Every cell lit",
-    "Screen blank",       "Every cell an @",     "Every cell: 0x00",
+    "256 codes, 4 times", "Border, all 4 edges", "Every cell lit",     "Screen blank",
+    "Every cell an @",    "Every cell: 0x00",    "256 codes, 2 times",
 };
 
 }  // namespace
 
 VideoTestScreensMenu::VideoTestScreensMenu() : MenuScreen() {
-  static_assert(countOf(TEST_SCREEN_EXPECT) == PATTERN_COUNT, "one expectation per pattern");
+  static_assert(countOf(TEST_SCREEN_EXPECT) == PATTERN_COUNT + 1,
+                "one expectation per pattern, and All Characters in 32-character mode");
   setMenuFooter(*this);
   setTitleF(ScreenName::testScreens());
 
@@ -121,12 +123,22 @@ Screen* VideoTestScreensMenu::_getSelectedMenuItemScreen(int index) {
   // in video RAM, 3C00-3FFF (Globals.video's window), outside both blocks
   // the guard refuses. A fill of 1024 bytes is not held up by a check of
   // each.
+  bool thirtyTwo = false;  // All Characters laid out for 32 to the line
   switch (index) {
     case ITEM_ALL_CHARACTERS: {  // All Characters
-
+      // In 32-character mode the Model I shows only the even cells: code i
+      // at cell i would never show an odd code. There each code goes to two
+      // cells in a row, the even one shown. The mode is the one Char Mode
+      // wrote last, as VideoMenu toggles it, and the port's only where
+      // nothing was written (its read-back settle time is unconfirmed,
+      // docs/constraints.md, section 16).
+      const CharMode written = Globals.getCharModeWritten();
+      thirtyTwo = written == CharMode::UNKNOWN ? !Globals.cassette.is64CharacterMode()
+                                               : written == CharMode::CHARS_32;
+      const uint8_t shift = thirtyTwo ? 1 : 0;
       const uint16_t videoAddress = Globals.video.getAddress(0, 0);
       for (uint16_t i = 0; i < MemoryMap::VIDEO_RAM_BYTES; i++) {
-        Model1.writeMemory(videoAddress + i, i & 0xFF);  // Fill VRAM with test pattern
+        Model1.writeMemory(videoAddress + i, (uint8_t)((i >> shift) & 0xFF));
       }
       break;
     }
@@ -161,7 +173,8 @@ Screen* VideoTestScreensMenu::_getSelectedMenuItemScreen(int index) {
 
   // Deactivate test signal after operation
   bus.release();
-  logInfo(TX("Video: test screen %S written"), FlashList::nth(TEST_SCREEN_LABELS, (uint8_t)index));
+  logInfo(TX("Video: test screen %S written%S"), FlashList::nth(TEST_SCREEN_LABELS, (uint8_t)index),
+          thirtyTwo ? F(", 32 to the line") : F(""));
 
   // Remember the test screen selected to highlight it
   _currentTestScreen = index;
@@ -170,7 +183,8 @@ Screen* VideoTestScreensMenu::_getSelectedMenuItemScreen(int index) {
   // Redraw the menu to show updated config value
   refreshMenu();
 
-  notifyIfShown(*this, (const __FlashStringHelper*)TEST_SCREEN_EXPECT[index]);
+  notifyIfShown(*this,
+                (const __FlashStringHelper*)TEST_SCREEN_EXPECT[thirtyTwo ? PATTERN_COUNT : index]);
 
   return nullptr;
 }
