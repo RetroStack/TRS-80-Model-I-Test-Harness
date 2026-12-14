@@ -1,0 +1,35 @@
+name    A Rev G whose ROM goes silent before HW Detection runs again: what that takeover read is shown, and no setting changes
+
+# The start's detection learns the ROM canary (BusCanary.h). Lowercase Mod
+# is then set to Yes by hand, and the ROM at 0000 taken out of its socket:
+# the next takeover reads the ROM otherwise, and the canary does not trust
+# it. HW Detection already kept its quick probes out of the ledger then,
+# but stored the lower-case flag and the DRAM size it read - "Config:
+# lower-case mod Yes -> No" right after "Bus: ROM canary changed" - and the
+# flag decides whether bit 6 of video RAM is tested. It now shows what it
+# read and stores nothing.
+
+target  model-i revg
+
+expect  "Bus: ROM canary learnt (hardware detection), " 60000
+wait    "opening screen 'Main Menu'" 60000
+select  "Video"
+wait    "opening screen 'Video'" 5000
+select  "Lowercase Mod"
+expect  "Config: lower-case mod No -> Yes" 5000
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+
+fault   remove Z33
+select  "HW Detection"
+expect  "Bus: ROM canary changed (hardware detection), was " 30000
+expect  "Detect: lower-case mod not fitted (3C00: 00 read 40, 60 read 20)" 10000
+expect  "Detect: DRAM 16 KB" 10000
+expect  "[WARN] Detect: settings kept, ROM canary" 5000
+expect  "[WARN] Detect: quick probes not kept, ROM canary" 5000
+expect  "[WARN] Detect: RESULT INCONCLUSIVE board=Unknown lowerCase=Yes dramDetected=16KB dramSize=16KB" 20000
+refuse  "Config: lower-case mod Yes -> No"
+
+rules   clean
+fights  none
+refresh below 1750

@@ -212,6 +212,12 @@ new, which makes it a minor version.
   went past it, with no START, no RESULT and nothing detected. Like Bus Check and Target it
   now counts a button once its run has said what it found. A new scenario,
   `detection-press-before-run`.
+- HW Detection stores nothing from a takeover the ROM canary rejects. It kept its quick
+  probes out of the ledger then and said the bus was not reliable, but stored the
+  lower-case flag and the DRAM size it had read - the one decides whether bit 6 of video
+  RAM is tested, the other the DRAM tests' range. It now shows what it read beside what it
+  keeps, logs `Detect: settings kept, ROM canary` and says so on the screen. A new
+  scenario, `detection-canary-keeps-settings`.
 
 ### Libraries
 

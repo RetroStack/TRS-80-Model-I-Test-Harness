@@ -154,6 +154,7 @@ const PlainText PLAIN_TEXTS[] = {
      "Next: Target says what is on the cable, then the bus check asks you to press RESET on the "
      "Model I."},
     {0x3DCBABE4u, PackedTexts::T_3DCBABE4, "Set Board Rev in the main menu."},
+    {0x3E8A535Eu, PackedTexts::T_3E8A535E, "Settings kept: nothing read here is stored."},
     {0x3EB261C8u, PackedTexts::T_3EB261C8, " Ven Reddy, Marcel Erz (RetroStack)"},
     {0x3F6696FCu, PackedTexts::T_3F6696FC, "Cassette: START steps=%u"},
     {0x3FD0DAC5u, PackedTexts::T_3FD0DAC5,
@@ -680,6 +681,7 @@ const PlainText PLAIN_TEXTS[] = {
     {0xF8782979u, PackedTexts::T_F8782979,
      "LED: red, green, blue, yellow, magenta, cyan, white - a second each."},
     {0xFAB6DC53u, PackedTexts::T_FAB6DC53, "Needs:"},
+    {0xFABCDE03u, PackedTexts::T_FABCDE03, "Detect: settings kept, ROM canary"},
     {0xFB5980EFu, PackedTexts::T_FB5980EF, "Target, bus check in 5 s. MENU: main menu."},
     {0xFBAE9BE4u, PackedTexts::T_FBAE9BE4, "  FAIL (SYS_RES* LOW)"},
     {0xFBC59AE3u, PackedTexts::T_FBC59AE3, "%S: %S bit %u (%S) errors=%lu"},

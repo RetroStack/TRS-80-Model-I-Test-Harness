@@ -13,8 +13,9 @@
 //
 // It probes for the lower-case modification and for the size of the DRAM
 // (Detection.h) and stores what it finds; a probe without an answer leaves
-// its setting as it was. It also reports the ROM set and the character mode,
-// which are not stored. The board revision cannot be detected and is shown
+// its setting as it was, and so does a takeover the ROM canary rejects
+// (BusCanary.h): what it read is shown, and nothing of it is stored. It also reports the ROM set
+// and the character mode, which are not stored. The board revision cannot be detected and is shown
 // as the operator set it.
 //
 // With the bus held anyway it asks the quick probes of Probes.h - is the

@@ -91,6 +91,9 @@ void HardwareDetectionConsole::_executeOnce() {
     _lookForPrompt();  // before anything is written to video RAM
     _detectLowerCaseMod();
     _detectDRAMSize();
+    if (!_busTrusted) {
+      logWarn(TX("Detect: settings kept, ROM canary"));
+    }
     _runQuickProbes();
     _readRegion();
     _hintAtRevision();
@@ -285,11 +288,11 @@ void HardwareDetectionConsole::_detectLowerCaseMod() {
   Io io;
   _lowerCase = Detection::lowerCaseMod(io);
 
-  // A reading replaces the stored setting; no reading leaves it alone.
-  if (_lowerCase.verdict == Detection::LowerCase::FITTED) {
-    Globals.setHasLowerCaseMod(true);
-  } else if (_lowerCase.verdict == Detection::LowerCase::STOCK) {
-    Globals.setHasLowerCaseMod(false);
+  // A reading replaces the stored setting; no reading leaves it alone, and
+  // neither does one from a takeover the ROM canary rejects.
+  const bool fitted = _lowerCase.verdict == Detection::LowerCase::FITTED;
+  if (_busTrusted && _lowerCase.verdict != Detection::LowerCase::INCONCLUSIVE) {
+    Globals.setHasLowerCaseMod(fitted);
   }
 
   if (_lowerCase.verdict == Detection::LowerCase::INCONCLUSIVE) {
@@ -297,8 +300,7 @@ void HardwareDetectionConsole::_detectLowerCaseMod() {
             _lowerCase.readAfter00, _lowerCase.readAfter60);
   } else {
     logInfo(TX("Detect: lower-case mod %S (3C00: 00 read %02X, 60 read %02X)"),
-            Globals.getHasLowerCaseMod() ? F("fitted") : F("not fitted"), _lowerCase.readAfter00,
-            _lowerCase.readAfter60);
+            fitted ? F("fitted") : F("not fitted"), _lowerCase.readAfter00, _lowerCase.readAfter60);
   }
 }
 
@@ -306,8 +308,11 @@ void HardwareDetectionConsole::_detectDRAMSize() {
   Io io;
   _dram = Detection::dramSize(io);
 
-  // The detected size is what was measured, including "none".
-  Globals.setDetectedDRAMSizeKB(_dram.sizeKB);
+  // The detected size is what was measured, including "none" - where the
+  // ROM canary trusts the takeover.
+  if (_busTrusted) {
+    Globals.setDetectedDRAMSizeKB(_dram.sizeKB);
+  }
 
   if (_dram.endAddress != 0) {
     // What ended the scan: the first block that did not return what was
@@ -322,9 +327,12 @@ void HardwareDetectionConsole::_detectDRAMSize() {
   // bank a faulty chip ended the scan in included - and when nothing
   // answered to 16 KB, the standard machine, so that the DRAM tests can
   // still be run and show what is wrong. What the scan did not measure is
-  // an assumption and is shown as one.
+  // an assumption and is shown as one. A takeover the ROM canary rejects
+  // sets nothing: the size stays, assumed or not, as it was.
   _dramAssumed = false;
-  if (!Globals.isDRAMSizeChosen()) {
+  if (!_busTrusted) {
+    _dramAssumed = dramSizeAssumed();
+  } else if (!Globals.isDRAMSizeChosen()) {
     const Detection::ConfiguredDram configured = Detection::configuredDram(_dram);
     Globals.setDRAMSizeKB(configured.sizeKB);
     _dramAssumed = configured.assumed;
@@ -388,15 +396,18 @@ void HardwareDetectionConsole::_displayResults(bool complete) {
     printBusRefused(*this);
     printWrapped(*this, TX("Nothing was probed. Settings kept."));
   } else {
+    // What was read, and what is kept where it was not stored.
     setTextInk(*this);
     printText(*this, TX("Lowercase Mod: "));
     if (_lowerCase.verdict == Detection::LowerCase::INCONCLUSIVE) {
       printLineIn(*this, Ink::WARN, TX("inconclusive"));
-      setInk(*this, Ink::VALUE);
-      printText(*this, TX("  keeping: "));
-      println(Globals.getHasLowerCaseMod() ? F("Yes") : F("No"));
     } else {
       setInk(*this, Ink::VALUE);
+      println(_lowerCase.verdict == Detection::LowerCase::FITTED ? F("Yes") : F("No"));
+    }
+    if (_lowerCase.verdict == Detection::LowerCase::INCONCLUSIVE || !_busTrusted) {
+      setInk(*this, Ink::VALUE);
+      printText(*this, TX("  keeping: "));
       println(Globals.getHasLowerCaseMod() ? F("Yes") : F("No"));
     }
 
@@ -485,9 +496,10 @@ void HardwareDetectionConsole::_displayResults(bool complete) {
     println(_is64Characters ? F("64") : F("32"));
 
     if (!_busTrusted) {
-      // What was found is shown and stored as found; that it may be wrong is
-      // said, and the result is not a pass.
+      // What was found is shown and not stored; that it may be wrong is said,
+      // and the result is not a pass.
       printWrappedIn(*this, Ink::WARN, busUnreliableText());
+      printWrappedIn(*this, Ink::WARN, TX("Settings kept: nothing read here is stored."));
     }
   }
 

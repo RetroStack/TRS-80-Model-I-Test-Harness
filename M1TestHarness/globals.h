@@ -229,8 +229,10 @@ extern GlobalsClass Globals;
 // deeper call or a larger screen has left.
 // " assumed" after a DRAM size in the log where detection set it to other
 // than what answered - the fallback where nothing did, or the 16K bank a fault
-// ended the scan in - not what it measured or the operator set; "".
+// ended the scan in - not what it measured or the operator set; "". And
+// whether it is so.
 const __FlashStringHelper* dramSizeAssumedText();
+bool dramSizeAssumed();
 uint16_t freeRamBytes();
 void paintFreeRam();         // once, at the start of setup()
 uint16_t minFreeRamBytes();  // the least free there has been since
