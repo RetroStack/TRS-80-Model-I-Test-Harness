@@ -301,6 +301,15 @@ else
   fail "scripts/test_build_id.py:"
   echo "$build_id_tests" | tail -n 20 | sed 's/^/        /'
 fi
+#     And check_log.py, rule 20, reads a log line's format in each form the
+#     firmware writes one, and fails a planted line that breaks each of its
+#     rules (scripts/test_check_log.py).
+if check_log_tests="$(python3 -B scripts/test_check_log.py 2>&1)"; then
+  pass "rule 20 reads every form of log call and fails each planted line"
+else
+  fail "scripts/test_check_log.py:"
+  echo "$check_log_tests" | tail -n 20 | sed 's/^/        /'
+fi
 
 # 14. What changes the DRAM refresh, holds the bus without it, or shorts the
 #     cassette relay's contacts appears only where docs/constraints.md allows
@@ -465,15 +474,19 @@ else
   echo "$generated" | sed 's/^/        /'
 fi
 
-# 20. The serial log against conventions 3.1, and the scenarios against the
-#     log: every line the firmware writes starts with a tag of the table,
-#     RESULT is followed by a verdict, a scenario expects a verdict with its
-#     level, and it refuses only what a format of the firmware can print - a
-#     line reworded no longer leaves the refusal of its old words passing for
-#     ever (scripts/check_log.py).
+# 20. The serial log against conventions 3.1 to 3.3, and the scenarios
+#     against the log: every line the firmware writes - its format written at
+#     the call, chosen there, given to a name in the function or handed on by
+#     a function of its own - starts with a tag of the table; RESULT is
+#     followed by a verdict, at that verdict's level; the line is at most 100
+#     characters with every value as short as it can be; no packed text is an
+#     argument of printf. A scenario expects a verdict with its level, and it
+#     refuses only what a format of the firmware can print - a line reworded
+#     no longer leaves the refusal of its old words passing for ever
+#     (scripts/check_log.py).
 rule=20
 if logcheck="$(python3 -B scripts/check_log.py 2>&1)"; then
-  pass "log lines follow conventions 3.1; scenarios pin verdict levels and refuse real lines"
+  pass "log lines follow conventions 3.1 to 3.3; scenarios pin verdict levels and refuse real lines"
 else
   fail "log lines or scenarios against conventions 3.1:"
   echo "$logcheck" | sed 's/^/        /'

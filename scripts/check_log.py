@@ -1,10 +1,32 @@
 #!/usr/bin/env python3
 """The serial log against docs/conventions.md, section 3, and the scenarios against the log.
 
-  - every line the firmware writes starts with a tag of the table in section 3.1 (a tag
-    written as %S comes from a variable: the RAM suites' and viewers' DRAM, VRAM, EI RAM);
-  - RESULT is followed by a verdict - PASS, FAIL, INCONCLUSIVE, SKIPPED, ABORTED, or %S, a
+Every format the firmware writes a line from is found where it is handed to a log call -
+logInfo, logWarn, logErr and logByOutcome, Globals.logger's infoF, warnF, errF and debugF,
+LOG_DEBUG, the ledger's lines (LineWriter's _put in LedgerLog.h), and a function of the
+firmware's own that passes the format it is given on to one of them (KeyboardTester's
+_logRow) - as the F(), TX() or LEDGER_P() text there; each arm of a choice
+(`cond ? F("a") : F("b")`); or the text a name is given in the same function
+(`const __FlashStringHelper* format = F("...")`). Each one:
+
+  - starts with a tag of the table in section 3.1 (a tag written as %S comes from a
+    variable: the RAM suites' and viewers' DRAM, VRAM, EI RAM);
+  - follows RESULT with a verdict - PASS, FAIL, INCONCLUSIVE, SKIPPED, ABORTED, or %S, a
     verdict word chosen at run time - except where section 3.1 names the exception;
+  - writes a verdict that it names at the verdict's level (section 3.2): PASS at info,
+    INCONCLUSIVE at warning, FAIL and SKIPPED at error, ABORTED at warning or error;
+  - is at most 100 characters long with every value as short as it can be: a %S or %s
+    empty, a number one digit, %04X four (section 3.3) - the ledger's evidence and map
+    lines excepted (section 3.1);
+  - has no packed text (TX()) among the arguments after it, which printf would print as
+    its packed bytes: logInfo, logWarn, logErr and logByOutcome refuse one when they
+    compile, Globals.logger's calls and the snprintf family do not.
+
+A format whose text cannot be found - a name given no F() or TX() text in its function, the
+result of a call - is a finding too: write the text at the call, or in a name there.
+
+And the scenarios against the log:
+
   - a scenario that expects a verdict says at which level it is written: "[ERR ] DRAM:
     RESULT FAIL", not "DRAM: RESULT FAIL";
   - a scenario refuses (`refuse`, `never`) only a text that the firmware can write: a piece
@@ -20,7 +42,8 @@
 
 A step marked "oled", which the bench takes on the OLED images only, is held to the same.
 
-Exit status 1 with a line per finding. Run by scripts/check.sh, rule 20.
+Exit status 1 with a line per finding. Run by scripts/check.sh, rule 20; its own tests are
+scripts/test_check_log.py (rule 13).
 """
 
 import glob
@@ -36,6 +59,21 @@ RESULT_WITHOUT_VERDICT = ("Target: RESULT proposed=",)
 LEVELS = ("[INFO] ", "[WARN] ", "[ERR ] ")
 # Every level a line of the library's loggers can start with (ILogger.cpp at the pin).
 LEVEL_TAGS = ("[DBUG] ",) + LEVELS
+# The level a verdict that a format names is written at (conventions 3.2): what
+# logByOutcome() writes each outcome at; the bus not available, a range refused, a size
+# not set - the harness could not do what was asked - at error; a run stopped by the
+# operator at warning, one stopped by a fault (Bus Check at TEST*) at error.
+VERDICT_LEVELS = {
+    "PASS": {"INFO"},
+    "INCONCLUSIVE": {"WARN"},
+    "FAIL": {"ERR"},
+    "SKIPPED": {"ERR"},
+    "ABORTED": {"WARN", "ERR"},
+}
+# Conventions 3.3: at most 100 characters, and the two kinds of ledger line that are longer
+# (3.1): the evidence a replay computes the ledger from, and a board's map link.
+LONGEST_LINE = 100
+LONGER_LINES = ("Ledger: evidence ", "Ledger: map ")
 # What a scenario may refuse although no string of the firmware holds it whole: a text
 # composed at run time, and where it comes from.
 REFUSED_COMPOSED = {
@@ -56,12 +94,43 @@ LIBRARY_TAKEOVER = (
     "drives it high; TEST* released, bus not taken",
 )
 CONVERSION = re.compile(r"%[-0-9.]*l?[sSuUdxXc]")
-LOG_CALL = re.compile(r'(?:logger\.(?:info|warn|err)F|LOG_DEBUG)\(\s*F\(\s*"((?:[^"\\]|\\.)*)"'
-                      r'|\blog(?:Info|Warn|Err)\(\s*TX\(\s*"((?:[^"\\]|\\.)*)"')
+# The calls that write a line: which argument is the format, and the level the line is
+# written at - None where an argument chooses it (LEVEL_WORDS).
+CALLS = {
+    "infoF": (0, "INFO"),
+    "warnF": (0, "WARN"),
+    "errF": (0, "ERR"),
+    "debugF": (0, "DBUG"),
+    "LOG_DEBUG": (0, "DBUG"),
+    "logInfo": (0, "INFO"),
+    "logWarn": (0, "WARN"),
+    "logErr": (0, "ERR"),
+    "logByOutcome": (1, None),
+}
+# Calls that write a line in one file only: the ledger's LineWriter (MapLink.h has a _put
+# of its own, for a character of a link).
+CALLS_IN = {"_put": ("M1TestHarness/LedgerLog.h", 1, None)}
+# The level a level argument names: the outcome of logByOutcome(), a Ledger::Level.
+LEVEL_WORDS = {
+    "TestOutcome::PASS": "INFO",
+    "TestOutcome::INCONCLUSIVE": "WARN",
+    "TestOutcome::FAIL": "ERR",
+    "Level::INFO": "INFO",
+    "Level::WARN": "WARN",
+    "Level::ERR": "ERR",
+}
+# A text in flash for a format: F(), a packed TX(), and the ledger's LEDGER_P() (PSTR()).
+FORMAT_TEXT = re.compile(r"\b(?:F|TX|LEDGER_P|PSTR)\s*\(")
+# A parameter or a declared name in place of an argument: the call is a declaration or a
+# definition, not a call.
+DECLARATION = re.compile(r"(?:const\s+)?[\w:]+(?:\s*[*&]+\s*|\s+)(?:const\s+)?\w+|\.\.\.|__VA_ARGS__")
+# The type of a name that holds a format.
+FORMAT_TYPE = r"(?:const\s+)?(?:__FlashStringHelper\s*\*|PackedText|char\s*\*)\s*(?:const\s+)?"
 # Calls whose arguments after the format are read by printf: a packed text (TX()) there
-# prints its packed bytes. The packed log calls refuse one when they compile.
-PRINTF_CALL = re.compile(r"\b(?:(?:info|warn|err|debug)F|v?sn?printf(?:_P)?|LOG_DEBUG)\(")
-LEDGER_PUT = re.compile(r'_put\(\s*Level::\w+,\s*LEDGER_P\(\s*"((?:[^"\\]|\\.)*)"')
+# prints its packed bytes. logInfo(), logWarn(), logErr() and logByOutcome() refuse one
+# when they compile; these are checked here, and logByOutcome() after its format too.
+PRINTF_CALL = re.compile(r"\b(?:(?:info|warn|err|debug)F|v?sn?printf(?:_P)?|LOG_DEBUG|"
+                         r"logByOutcome)\(")
 # A step, also one marked "oled" (taken on the OLED images only, sim/bench.cpp).
 STEP = re.compile(r'^(?:oled\s+)?(expect|wait|refuse|never)\s+"((?:[^"\\]|\\.)*)"')
 
@@ -128,6 +197,307 @@ def literals(text):
     if current is not None:
         found.append(current)
     return found
+
+
+def without_comments(text):
+    """The source with each comment blanked, its line breaks kept: the places of what is
+    left are those in the file."""
+    out = []
+    i = 0
+    n = len(text)
+    while i < n:
+        c = text[i]
+        if text.startswith("//", i):
+            end = text.find("\n", i)
+            end = n if end < 0 else end
+            out.append(" " * (end - i))
+            i = end
+        elif text.startswith("/*", i):
+            end = text.find("*/", i + 2)
+            end = n if end < 0 else end + 2
+            out.append(re.sub(r"[^\n]", " ", text[i:end]))
+            i = end
+        elif c in "\"'":
+            end = i + 1
+            while end < n and text[end] != c and text[end] != "\n":
+                end += 2 if text[end] == "\\" else 1
+            out.append(text[i:end + 1])
+            i = end + 1
+        else:
+            out.append(c)
+            i += 1
+    return "".join(out)
+
+
+def arguments(text, open_paren):
+    """The arguments of the call whose parenthesis opens at `open_paren`, split at the
+    commas between them, each with its place in `text`; and the place after the closing
+    parenthesis. None where the call does not end."""
+    depth, i, start, found = 0, open_paren, open_paren + 1, []
+    n = len(text)
+    while i < n:
+        c = text[i]
+        if c in "\"'":
+            end = i + 1
+            while end < n and text[end] != c:
+                end += 2 if text[end] == "\\" else 1
+            i = end + 1
+            continue
+        if c in "([{":
+            depth += 1
+        elif c in ")]}":
+            depth -= 1
+            if depth == 0:
+                found.append((text[start:i].strip(), start))
+                return found, i + 1
+        elif c == "," and depth == 1:
+            found.append((text[start:i].strip(), start))
+            start = i + 1
+        i += 1
+    return None
+
+
+def call_text(text, open_paren):
+    """The text of a call's arguments, from its opening parenthesis to the closing one,
+    with its string literals blanked."""
+    depth, i, out = 0, open_paren, []
+    while i < len(text):
+        c = text[i]
+        if c in "\"'":
+            end = i + 1
+            while text[end] != c:
+                end += 2 if text[end] == "\\" else 1
+            out.append(c + " " * (end - i - 1) + c)
+            i = end + 1
+            continue
+        out.append(c)
+        if c == "(":
+            depth += 1
+        elif c == ")":
+            depth -= 1
+            if depth == 0:
+                break
+        i += 1
+    return "".join(out)
+
+
+def texts_in(expression):
+    """The F(), TX() and LEDGER_P() texts of an expression, each as the compiler joins it;
+    None for one that is not a text alone (a macro beside its literals)."""
+    found = []
+    for match in FORMAT_TEXT.finditer(expression):
+        parsed = arguments(expression, match.end() - 1)
+        inside = parsed[0][0][0] if parsed and len(parsed[0]) == 1 else ""
+        pieces = literals(inside)
+        found.append(pieces[0] if len(pieces) == 1 and inside.startswith('"') else None)
+    return found
+
+
+def levels_of(expression):
+    """The levels a level argument can name, or None where it is chosen at run time."""
+    words = re.findall(r"\b(?:TestOutcome|Level)::\w+", expression)
+    if not words or any(word not in LEVEL_WORDS for word in words):
+        return None
+    leftover = re.sub(r"\b(?:TestOutcome|Level)::\w+|\?|:", "", expression)
+    if re.search(r"\b(?:TestOutcome|Level)\b", leftover):
+        return None
+    return {LEVEL_WORDS[word] for word in words}
+
+
+def function_start(text, at):
+    """Where the function holding `at` starts, as clang-format lays a file out: after the
+    last brace that closes something at the start of a line."""
+    found = text.rfind("\n}", 0, at)
+    return 0 if found < 0 else found + 2
+
+
+def named_texts(text, name, at):
+    """The texts the name `name` is given before `at` in its function - from its last
+    declaration on, every assignment - or None when it is given none there. And the
+    function `name` is a parameter of, with the parameter's place, if it is one."""
+    start = function_start(text, at)
+    region = text[start:at]
+    declared = None
+    for match in re.finditer(FORMAT_TYPE + re.escape(name) + r"\s*=(?!=)", region):
+        declared = match.start()
+    texts = []
+    found = False
+    for match in re.finditer(r"\b" + re.escape(name) + r"\s*=(?!=)", region):
+        if declared is not None and match.start() < declared:
+            continue
+        end = statement_end(region, match.end())
+        found = True
+        texts.extend(texts_in(region[match.end():end]) or [None])
+    if found:
+        return texts, None
+    parameter = None
+    for match in re.finditer(FORMAT_TYPE + re.escape(name) + r"\s*[,)]", region):
+        parameter = match.start()
+    if parameter is None:
+        return None, None
+    # The parenthesis the parameter list opens with, and the function's name before it.
+    depth, i = 0, parameter
+    while i > 0:
+        i -= 1
+        if region[i] == ")":
+            depth += 1
+        elif region[i] == "(":
+            if depth == 0:
+                break
+            depth -= 1
+    function = re.search(r"(\w+)\s*$", region[:i])
+    parsed = arguments(region, i)
+    if not function or not parsed:
+        return None, None
+    index = max(k for k, (_, place) in enumerate(parsed[0]) if place <= parameter)
+    return None, (function.group(1), index)
+
+
+def statement_end(text, at):
+    """The place of the semicolon that ends the statement going on at `at`."""
+    depth, i, n = 0, at, len(text)
+    while i < n:
+        c = text[i]
+        if c in "\"'":
+            end = i + 1
+            while end < n and text[end] != c:
+                end += 2 if text[end] == "\\" else 1
+            i = end + 1
+            continue
+        if c in "([{":
+            depth += 1
+        elif c in ")]}":
+            depth -= 1
+        elif c == ";" and depth <= 0:
+            return i
+        i += 1
+    return n
+
+
+def shortest(fmt):
+    """The length of the shortest line a format can write: each conversion as short as its
+    value can be written - %S and %s empty, a number one digit, or its width."""
+    text = fmt.replace('\\"', '"').replace("\\\\", "\\").replace("%%", "%")
+    length = 0
+    at = 0
+    for conversion in CONVERSION.finditer(text):
+        length += conversion.start() - at
+        width = re.match(r"%-?0?(\d*)", conversion.group(0)).group(1)
+        least = 0 if conversion.group(0)[-1] in "sS" else 1
+        length += max(least, int(width) if width else least)
+        at = conversion.end()
+    return length + len(text) - at
+
+
+def log_calls(files):
+    """Every log call in `files` (a path and its text each): its place ("file:line"), the
+    name called, the texts its format can be, the levels it is written at (None: chosen
+    at run time) and the arguments after the format. And the findings of the calls whose
+    format cannot be read."""
+    calls = dict((name, (index, level, None)) for name, (index, level) in CALLS.items())
+    calls.update((name, (index, level, where)) for name, (where, index, level) in
+                 CALLS_IN.items())
+    found, findings, wrappers = [], [], {}
+    pending = set(calls)
+    while pending:
+        pattern = re.compile(r"\b(%s)\s*\(" % "|".join(sorted(pending)))
+        pending = set()
+        for rel, text in sorted(files.items()):
+            code = without_comments(text)
+            for match in pattern.finditer(code):
+                name = match.group(1)
+                index, level, where = calls[name]
+                if where is not None and where != rel:
+                    continue
+                if re.match(r"\s*#\s*define\b", code[code.rfind("\n", 0, match.start()) + 1:]):
+                    continue
+                parsed = arguments(code, match.end() - 1)
+                line = code.count("\n", 0, match.start()) + 1
+                spot = "%s:%d" % (rel, line)
+                if parsed is None or len(parsed[0]) <= index:
+                    findings.append("%s: %s() without its format" % (spot, name))
+                    continue
+                args = [arg for arg, _ in parsed[0]]
+                fmt, place = parsed[0][index]
+                if DECLARATION.fullmatch(fmt):
+                    continue  # a declaration or definition of the call, not a call
+                levels = {level} if level else levels_of(args[0])
+                texts = texts_in(fmt)
+                if not texts and re.fullmatch(r"\w+", fmt):
+                    texts, forwarded = named_texts(code, fmt, place)
+                    if forwarded is not None:
+                        function, at = forwarded
+                        if function not in calls:
+                            # A function that hands its format on: its calls are log calls.
+                            wrappers[function] = (at, levels)
+                            calls[function] = (at, None, None)
+                            pending.add(function)
+                        continue
+                if not texts or None in texts:
+                    findings.append("%s: %s(): the format %s has no text here to check: write "
+                                    "it in F() or TX() at the call, or in a name it is given "
+                                    "in the function" % (spot, name, " ".join(fmt.split())))
+                    continue
+                if name in wrappers:
+                    levels = wrappers[name][1]
+                found.append((spot, name, texts, levels, args[index + 1:]))
+    return found, findings
+
+
+def format_findings(spot, fmt, levels, tags):
+    """What a format breaks, written at `levels` (None: chosen at run time)."""
+    findings = []
+    if fmt == "%s":
+        return findings  # a line formatted already, checked at its formats
+    if not fmt.startswith("%S: "):
+        head = re.match(r"([A-Z][A-Za-z0-9]*(?: RAM| Writes)?): ", fmt)
+        if not head:
+            return ['%s: "%s" starts with no tag' % (spot, fmt)]
+        if head.group(1) not in tags:
+            findings.append("%s: tag %s is not in conventions 3.1" % (spot, head.group(1)))
+    at = fmt.find("RESULT ")
+    if at >= 0 and not fmt.startswith(RESULT_WITHOUT_VERDICT):
+        after = fmt[at + len("RESULT "):]
+        verdict = next((word for word in VERDICTS if after.startswith(word)), None)
+        if verdict is None:
+            findings.append('%s: "%s": RESULT without a verdict' % (spot, fmt))
+        elif verdict in VERDICT_LEVELS:
+            wanted = VERDICT_LEVELS[verdict]
+            if levels is None:
+                findings.append('%s: "%s": a verdict written out, at a level chosen at run '
+                                'time; write it at %s' % (spot, fmt, " or ".join(sorted(wanted))))
+            elif not levels <= wanted:
+                findings.append('%s: "%s": %s written at %s, not at %s (conventions 3.2)' % (
+                    spot, fmt, verdict, " or ".join(sorted(levels - wanted)),
+                    " or ".join(sorted(wanted))))
+    if not fmt.startswith(LONGER_LINES) and shortest(fmt) > LONGEST_LINE:
+        findings.append('%s: "%s": %d characters at the shortest, over %d (conventions 3.3)' % (
+            spot, fmt, shortest(fmt), LONGEST_LINE))
+    return findings
+
+
+def source_findings(files, tags):
+    """The findings of the log calls in `files` (a path and its text each), and the number
+    of formats they were found with."""
+    calls, findings = log_calls(files)
+    checked = 0
+    for spot, name, texts, levels, rest in calls:
+        for fmt in texts:
+            checked += 1
+            findings.extend(format_findings(spot, fmt, levels, tags))
+        if name == "logByOutcome" and any("TX(" in arg for arg in rest):
+            findings.append("%s: a packed text (TX) among the arguments of logByOutcome: it "
+                            "prints its packed bytes; F() it" % spot)
+    for rel, text in sorted(files.items()):
+        code = without_comments(text)
+        for match in PRINTF_CALL.finditer(code):
+            if match.group(0) == "logByOutcome(":
+                continue  # its format is TX() or F(): checked after it, above
+            if "TX(" in call_text(code, match.end() - 1):
+                line = code.count("\n", 0, match.start()) + 1
+                findings.append("%s:%d: a packed text (TX) among the arguments of %s: it prints "
+                                "its packed bytes; F() it" % (rel, line, match.group(0)[:-1]))
+    return sorted(set(findings), key=findings.index), checked
 
 
 def tokens_of(fmt):
@@ -212,70 +582,18 @@ def refusal_problem(text, formats, strings):
     return "which no format of the firmware prints"
 
 
-def call_text(text, open_paren):
-    """The text of a call's arguments, from its opening parenthesis to the closing one,
-    with its string literals blanked."""
-    depth, i, out = 0, open_paren, []
-    while i < len(text):
-        c = text[i]
-        if c in "\"'":
-            end = i + 1
-            while text[end] != c:
-                end += 2 if text[end] == "\\" else 1
-            out.append(c + " " * (end - i - 1) + c)
-            i = end + 1
-            continue
-        out.append(c)
-        if c == "(":
-            depth += 1
-        elif c == ")":
-            depth -= 1
-            if depth == 0:
-                break
-        i += 1
-    return "".join(out)
-
-
 def main():
-    findings = []
-    tags = table_tags()
-    formats = set()
-    calls = 0
+    files = {}
     for path in sources():
-        rel = os.path.relpath(path, ROOT)
-        text = read(rel)
-        formats.update(literals(text))
-        for match in PRINTF_CALL.finditer(text):
-            if "TX(" in call_text(text, match.end() - 1):
-                line = text.count("\n", 0, match.start()) + 1
-                findings.append("%s:%d: a packed text (TX) among the arguments of %s: it prints "
-                                "its packed bytes; F() it" % (rel, line, match.group(0)[:-1]))
-        for pattern in (LOG_CALL, LEDGER_PUT):
-            for match in pattern.finditer(text):
-                calls += 1
-                fmt = match.group(1) if match.group(1) is not None else match.group(2)
-                if fmt == "%s":
-                    continue  # a line the ledger's LineWriter wrote: checked at its formats
-                line = text.count("\n", 0, match.start()) + 1
-                where = "%s:%d" % (rel, line)
-                if fmt.startswith("%S: "):
-                    tag = None  # from a variable
-                else:
-                    head = re.match(r"([A-Z][A-Za-z0-9]*(?: RAM| Writes)?): ", fmt)
-                    if not head:
-                        findings.append('%s: "%s" starts with no tag' % (where, fmt))
-                        continue
-                    tag = head.group(1)
-                    if tag not in tags:
-                        findings.append("%s: tag %s is not in conventions 3.1" % (where, tag))
-                at = fmt.find("RESULT ")
-                if at >= 0 and not fmt.startswith(RESULT_WITHOUT_VERDICT):
-                    after = fmt[at + len("RESULT "):]
-                    if not after.startswith(VERDICTS):
-                        findings.append('%s: "%s": RESULT without a verdict' % (where, fmt))
-    if calls == 0:
+        rel = os.path.relpath(path, ROOT).replace(os.sep, "/")
+        files[rel] = read(rel)
+    findings, checked = source_findings(files, table_tags())
+    if checked == 0:
         findings.append("no log call found in M1TestHarness: the patterns of check_log.py no "
                         "longer match the firmware's")
+    formats = set()
+    for text in files.values():
+        formats.update(literals(text))
     # Each string whole, and each of a list packed with \0 between them (LedgerLog.h's
     # area names, the titles of Bus Check and HW Detection).
     strings = {piece for fmt in formats for piece in fmt.split("\\0") if piece}

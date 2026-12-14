@@ -243,11 +243,32 @@ uint16_t minFreeRamBytes();  // the least free there has been since
 // Nothing is read from the Model I for it. About sends it on RIGHT.
 void logSystemReport();
 
+// Whether none of a log call's arguments is a packed text: printf would
+// print a packed %S argument's packed bytes (PackedText.h).
+template <typename T>
+struct IsPackedText {
+  static const bool value = false;
+};
+template <>
+struct IsPackedText<PackedText> {
+  static const bool value = true;
+};
+template <typename... Args>
+struct NonePacked {
+  static const bool value = true;
+};
+template <typename First, typename... Rest>
+struct NonePacked<First, Rest...> {
+  static const bool value = !IsPackedText<First>::value && NonePacked<Rest...>::value;
+};
+
 // One line at the level of an outcome: PASS as info, INCONCLUSIVE as a
 // warning, FAIL as an error (docs/conventions.md, the log). The arguments
-// are passed on as they are, once for all three levels.
+// are passed on as they are, once for all three levels; none can be packed,
+// as for logInfo() and the other packed calls below.
 template <typename... Args>
 void logByOutcome(TestOutcome outcome, const __FlashStringHelper* format, Args... args) {
+  static_assert(NonePacked<Args...>::value, "a %S argument cannot be packed: F() it");
   if (outcome == TestOutcome::PASS) {
     Globals.logger.infoF(format, args...);
   } else if (outcome == TestOutcome::INCONCLUSIVE) {
@@ -273,23 +294,6 @@ void logPacked(ILogger::Level level, PackedText format, ...);
 // first (the ledger's lines, LedgerLog.h). The text is at most
 // LOG_MESSAGE_SIZE - 1 characters, as that copy would cut it.
 void logText(ILogger::Level level, const char* text);
-
-template <typename T>
-struct IsPackedText {
-  static const bool value = false;
-};
-template <>
-struct IsPackedText<PackedText> {
-  static const bool value = true;
-};
-template <typename... Args>
-struct NonePacked {
-  static const bool value = true;
-};
-template <typename First, typename... Rest>
-struct NonePacked<First, Rest...> {
-  static const bool value = !IsPackedText<First>::value && NonePacked<Rest...>::value;
-};
 
 template <typename... Args>
 void logInfo(PackedText format, Args... args) {

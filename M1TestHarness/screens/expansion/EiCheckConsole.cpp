@@ -219,7 +219,7 @@ void EiCheckConsole::_runWrites() {
     if (unlisted) {
       printWrapped(*this, TX("A write that is not on the list was asked for, and not made: "
                              "nothing is judged."));
-      logErr(TX("EI Writes: RESULT INCONCLUSIVE, a write not on the list was not made"));
+      logWarn(TX("EI Writes: RESULT INCONCLUSIVE, a write not on the list was not made"));
     } else if (!trusted) {
       printWrapped(*this, busUnreliableText());
       logWarn(TX("EI Writes: RESULT INCONCLUSIVE, ROM canary: nothing written"));

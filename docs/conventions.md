@@ -363,9 +363,12 @@ the screen's title in brackets where a screen writes it, and then the function t
 the line: `M1Shield: loop(): opening screen 'Main Menu'`, `MenuScreen[Main Menu]:
 actionTaken(): item 12 'About' activated`, `Model1: begin(): ...`. Some of them are at the
 library's debug level (section 3.2). `scripts/check_log.py` (check.sh, rule 20) holds the
-firmware's lines to this table and to the verdict words below, and the scenarios to the
-lines: a verdict is expected with its level (`"[ERR ] DRAM: RESULT FAIL"`), and a refused
-text has to be one a format of the firmware can print.
+firmware's lines to this table, to the verdict words below and their levels (section 3.2)
+and to the length of section 3.3 - every format, whether it is written at the call, chosen
+there with `?:`, given to a name in the function, or handed on by a function of the
+harness's own - and the scenarios to the lines: a verdict is expected with its level
+(`"[ERR ] DRAM: RESULT FAIL"`), and a refused text has to be one a format of the firmware
+can print.
 
 A test writes three kinds of line, and the third exactly once per run:
 
@@ -489,6 +492,12 @@ the oscilloscope turned, a page of a memory viewer shown); the library writes it
 activateTestSignal(): taking the bus`, `deactivateTestSignal(): bus released`, logged outside
 the bus's timing), where a menu row is activated, which the simulated bench follows the menus
 by, and a few more.
+
+A `RESULT` line that names its verdict is written at the verdict's level, as
+`logByOutcome()` writes it: `PASS` at `infoF`, `INCONCLUSIVE` at `warnF`, `FAIL` at `errF`.
+`SKIPPED` is at `errF` - the harness could not do what was asked - and `ABORTED` at `warnF`
+where the operator stopped the run, at `errF` where a fault stopped it (Bus Check at
+`TEST*`). Never at the debug level.
 
 ### 3.3 What a line costs
 

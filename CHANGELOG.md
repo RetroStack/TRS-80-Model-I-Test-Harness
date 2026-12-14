@@ -468,6 +468,19 @@ new, which makes it a minor version.
   wherever it is found. `scripts/test_build_id.py`, which `scripts/check.sh` rule 13 runs,
   puts the script's header and `BuildId.h` through the C++ preprocessor for every way the
   ids are given. Builds that give neither or both are unchanged.
+- `scripts/check.sh` rule 20 reads every log line's format. It read only a format written
+  as the first argument of the call: a format chosen with `?:`, held in a name, passed to
+  `logByOutcome()` or handed on by a function of the harness's own - about twenty calls, the
+  verdicts of Bus Check, HW Detection, ROM Detection, the cassette tests and EI RAM among
+  them - was never checked for its tag or its verdict. It now reads each of them, names a
+  format it cannot find the text of, and checks two things more: a line is at most 100
+  characters with every value as short as it can be, the ledger's evidence and map lines
+  excepted; and a verdict that a line names is written at its level (conventions 3.2) -
+  which moves EI Writes' `RESULT INCONCLUSIVE` for a write not on its list, a line no run
+  reaches today, from `[ERR ]` to `[WARN]`. `scripts/test_check_log.py`, which rule 13 runs,
+  plants a line of each form and one that breaks each rule. `logByOutcome()` with an `F()`
+  format now refuses a packed text among its arguments when it compiles, as its packed form
+  does.
 
 ### Simulated bench
 
