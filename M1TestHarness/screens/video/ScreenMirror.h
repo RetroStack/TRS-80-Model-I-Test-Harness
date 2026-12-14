@@ -43,7 +43,12 @@ const uint16_t MIRROR_WRITTEN_CELLS = MemoryMap::VIDEO_RAM_BYTES;
 // program on the Model I is halted for each read; docs/constraints.md,
 // section 1, says what a takeover can cost on a machine without the TEST*
 // modification. It never writes. When the bus is refused, the mirror keeps
-// what it has, says so once and tries again at the same rate.
+// what it has, says so once - in the log, in a notification, and in its
+// title, "Mirror: Stale" - and reads again once it can: it looks at a TEST*
+// that reads LOW until it lets go, does not try again on an interface's
+// outward connector, and tries a TEST* that does not go LOW ever less often,
+// up to every 8 s (MirrorView::retryAfterMs()). The first read after a
+// refused first one draws the whole area again.
 //
 // SELECT holds the picture. While it is held the mirror leaves the bus
 // alone: that is the way to look at a screen without halting the program
@@ -150,12 +155,15 @@ class ScreenMirror : public ContentScreen {
   bool _held;            // the picture is held: nothing is read
   bool _wide;            // drawn with 32 characters to the line
   bool _lastReadWide;    // what the last read of the mode said
-  bool _titleStale;      // _held changed and the title still says the opposite
+  bool _titleStale;      // the title does not say yet what MirrorView::titleOf() says
   uint8_t _shownFooter;  // _footerNow() when the footer was set
   uint32_t _loadCount;   // how often video RAM has been read: bus takeovers
 
-  bool _model1Loaded;                  // video RAM has been read at least once
-  bool _busRefused;                    // the last load found the bus taken; see _loadFromModel1()
+  bool _model1Loaded;  // video RAM has been read at least once
+  // Takeovers refused in a row, up to 255: 0 when the last load took the
+  // bus. See _loadFromModel1().
+  uint8_t _refused;
+  uint16_t _refusedCount;              // takeovers refused this visit, up to 65,535
   unsigned long _model1VideoLoadTime;  // millis() of the last load attempt
 
   // Something was drawn in this sweep that a buffered display has not been

@@ -225,6 +225,17 @@ new, which makes it a minor version.
   screen: MENU twice did not leave. A press now counts once the library has taken it. On a
   128x64 panel the screen is five short lines (`Seen 2 of 6, not yet:`, `Stick: none`) that
   never wait; it printed seven into a page of five.
+- Screen Mirror draws the Model I's screen whole once the bus is free again. Opened while
+  `TEST*` read LOW - as a Model I that is still off holds it - it showed the refusal on
+  blue, and the first read that took the bus drew on it only the characters that differ
+  from code 0, without the bars. A picture the bus was refused for is now titled `Mirror:
+  Stale` until a read takes the bus again, which the log says (`Video: mirror reads
+  again`). A refusal is logged once: while `TEST*` reads LOW the mirror only looks at the
+  pin, on an interface's outward connector it does not try again, and a `TEST*` that does
+  not go LOW - driven twice a second, with `Bus: not taken` each time - is tried after 0.5,
+  1, 2 and 4 s and then every 8 s, with the library's own line each time; `SEL` twice tries
+  at once. Leaving, it says how often it was refused: `Video: mirror left, bus taken 6
+  times, refused 6`. A new scenario, `mirror-bus-refused`.
 
 ### Report and log format
 
@@ -406,6 +417,8 @@ new, which makes it a minor version.
   never clears (`cassette-suite-input-stuck`). The relay pins are never both outputs, also
   while the relay joins them. The model's levels are the circuit's, not a machine's: the
   suite's limits still wait for one. Three self-tests pin the step's refusals.
+- `fault net <name> none` takes a short to a rail away again, as `fault pin ... none` takes
+  back a pin's fault: for a line held from outside that lets go (`mirror-bus-refused`).
 - The OLED images run on the bench. The SH1106 image stopped at its start there - "display
   SH1106 128x64 I2C did not start" - since nothing answered on the I2C bus; the bench's panel
   now acknowledges its address and every byte. `HARNESS_DISPLAY` names an image's display to

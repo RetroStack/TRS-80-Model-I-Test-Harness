@@ -81,7 +81,7 @@ with the takeover, and releases exactly once.
 | `CassetteMenu`, `VideoMenu` | For each port access, briefly | On | Reads and writes port `0xFF` (relay, character mode, character generator) |
 | `CassetteSongPlayerMenu` | For a whole tune | **Off**, switched off explicitly so that the refresh interrupt does not disturb the timing of the notes | Writes port `0xFF`. Memory is lost |
 | `CassetteTestSuiteConsole` | For the run, seconds | On | Writes port `0xFF`; drives the shield's cassette pins |
-| `ScreenMirror` | Every 500 ms while live; not while held | On | Reads video RAM and port `0xFF` |
+| `ScreenMirror` | Every 500 ms while live; not while held. Refused: again when `TEST*` reads HIGH, never on an interface's outward connector, up to 8 s apart while `TEST*` does not go LOW | On | Reads video RAM and port `0xFF` |
 | `VideoTestScreensMenu` | Per test screen | On | Fills the video RAM |
 | `KeyboardTester` | From `open()` to `close()`, as a member scope | On | Reads the keyboard's addresses |
 | `SignalGeneratorMenu`, `SignalOscilloscope` | Only when the operator switches `TEST*` on in the generator - in its menu or in the oscilloscope's bar. The pins belong to `AdvancedSignalController` from the moment the Advanced menu opens until it is left | **Off** | The generator drives what the operator sets, or Walk all; the oscilloscope's plot only reads |

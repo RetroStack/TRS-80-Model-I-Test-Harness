@@ -16,11 +16,13 @@ void reportTestStaysHigh(const __FlashStringHelper* who) {
   logErr(TX("Bus: not taken (%S), TEST* does not go LOW when driven"), who);
 }
 
-bool busMustNotBeTaken(const __FlashStringHelper* who) {
+bool busMustNotBeTaken(const __FlashStringHelper* who, bool quiet) {
   if (Globals.getTarget() != Target::Kind::PASS_THROUGH) {
     return false;
   }
-  logErr(TX("Bus: not taken (%S), the target is an interface's outward connector"), who);
+  if (!quiet) {
+    logErr(TX("Bus: not taken (%S), the target is an interface's outward connector"), who);
+  }
   return true;
 }
 

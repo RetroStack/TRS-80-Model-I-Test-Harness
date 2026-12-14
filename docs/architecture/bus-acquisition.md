@@ -18,7 +18,7 @@ check of the pin, `testPinGoesLow()`, and then the library's call, which since l
 reads the pin back itself - so every acquisition below counted as two rolls of the dice.
 One screen, the video mirror, re-acquires about twice a second for as long as it is open
 and live - the highest acquisition count of any screen. SELECT holds its picture and stops
-the acquisitions, and on leaving it logs how many there were.
+the acquisitions, and on leaving it logs how many there were, and how many were refused.
 
 Each acquisition is an independent roll of the dice described in
 [constraints.md section 1](../constraints.md#1-the-test-bus-takeover-flaw). The guard knows

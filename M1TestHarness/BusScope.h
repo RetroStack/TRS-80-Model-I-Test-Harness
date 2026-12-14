@@ -65,8 +65,8 @@ void reportTestStaysHigh(const __FlashStringHelper* who);
 // target is the outward connector of an Expansion Interface, whose buffers
 // drive the lines the harness would drive (Target.h). Every way of taking
 // the bus asks this first: BusScope below, and the two screens that drive
-// the pins themselves.
-bool busMustNotBeTaken(const __FlashStringHelper* who);
+// the pins themselves. `quiet`: no line (BusScope::acquire()).
+bool busMustNotBeTaken(const __FlashStringHelper* who, bool quiet = false);
 // What a screen shows instead of a result when acquire() was refused, by
 // the cause: the target is an interface's outward connector, or TEST* -
 // read LOW already, or not going LOW when driven. At most 19 characters: a
@@ -123,14 +123,18 @@ class BusScope {
   // the library drives it: a short to +5 V, or a dead pin or trace, keeps it
   // HIGH, the Z80 has not been asked for its bus, and the library has logged
   // a line of its own first.
-  bool acquire(const __FlashStringHelper* who) {
+  //
+  // `quiet`: a refusal logs no line of the harness's - for a screen that asks
+  // again while a refusal it has logged lasts (Screen Mirror). The library's
+  // own line, for a TEST* that stays HIGH, is logged all the same.
+  bool acquire(const __FlashStringHelper* who, bool quiet = false) {
     if (_held) {
       return true;
     }
-    if (busMustNotBeTaken(who)) {
+    if (busMustNotBeTaken(who, quiet)) {
       return false;
     }
-    return _take(who);
+    return _take(who, quiet);
   }
 
   // For Target only: the same, also where the target that is set is an
@@ -154,16 +158,20 @@ class BusScope {
   }
 
  private:
-  bool _take(const __FlashStringHelper* who) {
+  bool _take(const __FlashStringHelper* who, bool quiet = false) {
     if (Model1.hasActiveTestSignal()) {
-      reportBusRefused(who);
+      if (!quiet) {
+        reportBusRefused(who);
+      }
       return false;
     }
     // The one assertion: the library reads TEST* back 5 us after it asserts
     // it and, when it still reads HIGH, lets it go and refuses with a line of
     // its own; the bus pins stay inputs then.
     if (!Model1.activateTestSignal()) {
-      reportTestStaysHigh(who);
+      if (!quiet) {
+        reportTestStaysHigh(who);
+      }
       return false;
     }
     // The library has just set Timer 2 up again with its own period.

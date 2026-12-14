@@ -252,7 +252,8 @@ test as its menu row does. `scripts/check_menus.py` reads both.
 The keyboard test has two views and its title names the one that is shown: Keyboard, Key
 Matrix. The oscilloscope has pages, and a plot that can be held; its title says which
 page is shown and whether the plot runs: `Scope 2/6`, `Hold 2/6`. The screen mirror is
-`Mirror: Hold` while its picture is held. A title is set when
+`Mirror: Hold` while its picture is held, and `Mirror: Stale` while the bus is refused for
+the next read of it. A title is set when
 what it says changes, never per frame: setting one copies it to the heap.
 
 A screen that draws its own content takes its sizes from the content area, not from the

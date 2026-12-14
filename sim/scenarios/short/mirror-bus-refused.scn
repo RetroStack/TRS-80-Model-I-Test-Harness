@@ -1,0 +1,47 @@
+name    Screen Mirror refused the bus: said once, retried slower while TEST* stays HIGH, the whole picture drawn when the bus is free again
+
+# Something holds TEST* from outside, and lets go. Held LOW, as it reads
+# while the Model I is still off (TEST* through R58 on a rail with no
+# power): the mirror's first read is refused and the panel shows the
+# refusal on blue.
+# Before 1.8.0 the first read that took the bus after that drew only the
+# characters that differed from code 0, as specks on the blue, and no bars;
+# now it draws the whole area again and says so in the log. While TEST*
+# reads LOW the mirror only looks at the pin: no takeover, no line.
+#
+# Held HIGH, every takeover drives TEST* LOW against it and the library
+# logs that it did not go LOW. Before 1.8.0 the mirror did that twice a
+# second, each with "Bus: not taken" logged again; now it says so once,
+# tries again after 0.5, 1, 2, 4 and then every 8 seconds, and counts the
+# refusals in the line it leaves with. The fight on TEST* is those
+# few-microsecond pulses: twenty in the ten seconds before, five now.
+
+target  model-i revg
+wait    "opening screen 'Main Menu'" 60000
+select  "Video"
+wait    "opening screen 'Video'" 5000
+
+fault   net ~{TEST} low
+select  "Screen Mirror"
+wait    "opening screen 'Screen Mirror'" 10000
+expect  "[ERR ] Bus: not taken (screen mirror), TEST* is already LOW" 5000
+run     3000
+fault   net ~{TEST} none
+expect  "Video: mirror reads again" 5000
+run     2000
+
+fault   net ~{TEST} high
+expect  "[ERR ] Model1: activateTestSignal(): TEST* does not read low after 5 us" 5000
+expect  "[ERR ] Bus: not taken (screen mirror), TEST* does not go LOW when driven" 1000
+run     10000
+fault   net ~{TEST} none
+expect  "Video: mirror reads again" 10000
+run     2000
+press   MENU
+expect  "Video: mirror left, bus taken" 5000
+atleast "refused " 6
+wait    "opening screen 'Video'" 10000
+
+rules   clean
+fights  none but TEST* 80us
+refresh below 1750

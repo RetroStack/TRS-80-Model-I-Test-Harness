@@ -56,7 +56,9 @@
 //   fault    pin <part> <pin> low | high | open | none
 //                                       none takes the fault back: a chip
 //                                       that has been pulled, or mended
-//   fault    net <name> low | high      a line shorted to a rail
+//   fault    net <name> low | high | none
+//                                       a line shorted to a rail; none takes
+//                                       the short away again
 //   fault    bridge <name> <name>       two lines shorted to each other
 //   fault    link <part> <pair> open | closed
 //                                       a pair of a strapping block, by its
@@ -319,7 +321,7 @@ const char* usageOf(const std::string& verb) {
       {"float", "float: high | low"},
       {"pull-up", "pull-up: data, on a target with a Model I"},
       {"fault",
-       "fault: remove <part> | pin <part> <pin> low|high|open|none | net <name> low|high | "
+       "fault: remove <part> | pin <part> <pin> low|high|open|none | net <name> low|high|none | "
        "bridge <name> <name> | link <part> <pair> open|closed"},
       {"wait", "wait: \"<text>\" <ms 1-3600000>"},
       {"expect", "expect: \"<text>\" <ms 1-3600000>"},
@@ -1206,10 +1208,13 @@ class Run {
       if (net == 0) {
         return fail_("no such net: " + parts[2]);
       }
-      if (parts[3] != "low" && parts[3] != "high") {
-        return fail_("fault net: <name> low | high");
+      if (parts[3] != "low" && parts[3] != "high" && parts[3] != "none") {
+        return fail_("fault net: <name> low | high | none");
       }
-      board.stickNet(net, parts[3] == "low" ? BoardSim::L0 : BoardSim::L1);
+      // none: the short taken away, as RESET is let go.
+      board.stickNet(net, parts[3] == "low"    ? BoardSim::L0
+                          : parts[3] == "high" ? BoardSim::L1
+                                               : BoardSim::LZ);
       bench_->boardChanged();
       return Verdict::PASS;
     }

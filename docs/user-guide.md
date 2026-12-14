@@ -620,7 +620,10 @@ Needs the Model I's cassette cable connected to the shield.
   holds the picture**, and while it is held the bus is left alone. On a display smaller
   than the Model I's screen the direction buttons move the view and two bars show which
   part is in view. The button marked `Font` in the bottom line switches the font the mirror
-  draws with.
+  draws with. When the bus is refused, the title says `Mirror: Stale` over the last picture
+  read, or the area says why where none was; the mirror reads again as soon as `TEST*`
+  lets go, and where `TEST*` does not go LOW it tries ever less often, up to every 8
+  seconds - `SEL` twice tries at once.
 - **VRAM Viewer** - the video RAM, `0x3C00` to `0x3FFF`, as hex and characters; `RT` sends
   it to the serial port.
 - **VRAM Tests**, **VRAM Single** - the RAM test suite on the video RAM. The Model I's

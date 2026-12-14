@@ -198,6 +198,7 @@ const PlainText PLAIN_TEXTS[] = {
      "Diag: data held HIGH by the board's 4.7k pack - not counted (read stuckHigh=%04X "
      "gaveWay=%02X)"},
     {0x4B3AE19Du, PackedTexts::T_4B3AE19D, "ignored"},
+    {0x4C384BDAu, PackedTexts::T_4C384BDA, "Video: mirror reads again"},
     {0x4D86CFC0u, PackedTexts::T_4D86CFC0,
      "Detect: board revision is set to %S, which does not fit"},
     {0x4D9FE78Cu, PackedTexts::T_4D9FE78C, "Not asked: outward."},
@@ -472,6 +473,7 @@ const PlainText PLAIN_TEXTS[] = {
     {0xB07E7788u, PackedTexts::T_B07E7788, "NEXT: nothing is left to ask."},
     {0xB088E7FAu, PackedTexts::T_B088E7FA, "Plug on J4: pins 3-21, 5-23, 7-25, 9-28."},
     {0xB16637F4u, PackedTexts::T_B16637F4, "Press any button for HW Detection."},
+    {0xB29B2457u, PackedTexts::T_B29B2457, "Video: mirror left, bus taken %lu times, refused %u"},
     {0xB2C17BE7u, PackedTexts::T_B2C17BE7, "Writes there select no drive"},
     {0xB493BE47u, PackedTexts::T_B493BE47,
      "EI Writes: RESULT FAIL controller=%S registers=%S drives=%S printer=%S motor=%S"},
@@ -631,7 +633,6 @@ const PlainText PLAIN_TEXTS[] = {
     {0xE7CEB0F2u, PackedTexts::T_E7CEB0F2,
      "UP, DOWN: something else. Any other button: this is it."},
     {0xE7D1B88Eu, PackedTexts::T_E7D1B88E, "%S: SOAK lap %u failed, minute %u errors=%lu"},
-    {0xE82B08AFu, PackedTexts::T_E82B08AF, "Video: mirror left, bus taken %lu times"},
     {0xE8D356A7u, PackedTexts::T_E8D356A7, "%S: SOAK minute %u laps=%u failing=%u"},
     {0xE8E392C2u, PackedTexts::T_E8E392C2,
      "Detect: DRAM at %04X answers with bits %02X wrong - a chip or a data line, run the DRAM "

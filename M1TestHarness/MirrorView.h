@@ -145,6 +145,52 @@ inline int16_t centred(uint16_t start, uint16_t size, uint16_t box) {
   return (int16_t)(size > box ? start + (size - box) / 2 : start);
 }
 
+// ---------------------------------------------------------------------------
+// Loads of video RAM, and a bus that is refused
+// ---------------------------------------------------------------------------
+
+// The least time from one attempt to load video RAM to the next, in
+// milliseconds: each load is a bus takeover, and this limits their rate.
+const uint16_t RELOAD_MS = 500;
+// The most, while TEST* does not go LOW when driven: each attempt then drives
+// it against what holds it HIGH, and the library logs that it did.
+const uint16_t RETRY_MOST_MS = 8000;
+
+// The time from an attempt to the next, after `refused` refused takeovers in
+// a row. The first refusal keeps the reload interval: after a TEST* read LOW,
+// or a target that is an interface's outward connector, the mirror does not
+// take the bus again but looks at the pin, so that it reads as soon as TEST*
+// lets go. Each refusal after it - which only a TEST* that stays HIGH gives -
+// doubles the time, up to RETRY_MOST_MS.
+inline uint16_t retryAfterMs(uint8_t refused) {
+  uint16_t interval = RELOAD_MS;
+  for (uint8_t i = 1; i < refused && interval < RETRY_MOST_MS; i++) {
+    interval = (uint16_t)(interval * 2);
+  }
+  return interval;
+}
+
+// Whether a load is followed by a draw of the whole content area - cleared,
+// its bars, every character - rather than of the characters that changed:
+// the first load, at which the area is `measured`; and the first that took
+// the bus (`loaded`) after the area showed a refusal on blue, nothing having
+// been read before it (`wasLoaded`).
+inline bool drawsAll(bool measured, bool wasLoaded, bool loaded) {
+  return !measured || (loaded && !wasLoaded);
+}
+
+// What the title says: the picture is held; it is the last one read, the bus
+// having been refused for the next (`refused`, with a picture `loaded`); or
+// it follows the Model I.
+enum class Title : uint8_t { LIVE, HELD, STALE };
+
+inline Title titleOf(bool held, bool refused, bool loaded) {
+  if (held) {
+    return Title::HELD;
+  }
+  return refused && loaded ? Title::STALE : Title::LIVE;
+}
+
 }  // namespace MirrorView
 
 #endif  // MIRROR_VIEW_H

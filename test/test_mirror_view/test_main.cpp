@@ -402,6 +402,44 @@ void test_a_mirror_that_keeps_the_window_draws_what_one_that_keeps_everything_dr
   TEST_ASSERT_GREATER_THAN_UINT32(10000, drawnCells);  // the walk drew, not nothing
 }
 
+// The first read refused - TEST* LOW while the Model I is off - leaves the
+// refusal on blue. The first read that takes the bus after it draws the
+// whole area again: drawing only the characters that changed put them on
+// the blue, without the bars. One that follows a read is drawn as it
+// changed: the picture was kept.
+void test_the_first_read_after_a_refused_first_read_draws_the_whole_area() {
+  TEST_ASSERT_TRUE(MirrorView::drawsAll(false, false, false));  // the first load measures
+  TEST_ASSERT_TRUE(MirrorView::drawsAll(false, false, true));
+  TEST_ASSERT_TRUE(MirrorView::drawsAll(true, false, true));
+  TEST_ASSERT_FALSE(MirrorView::drawsAll(true, false, false));  // still refused
+  TEST_ASSERT_FALSE(MirrorView::drawsAll(true, true, true));
+}
+
+// While TEST* reads LOW, or the target is an interface's outward connector,
+// the first refusal is the only takeover: the mirror looks every reload
+// interval whether TEST* has let go. A TEST* that stays HIGH is driven at
+// every attempt, so they come ever further apart, up to eight seconds.
+void test_attempts_while_test_stays_high_come_ever_further_apart() {
+  TEST_ASSERT_EQUAL_UINT16(500, MirrorView::retryAfterMs(0));
+  TEST_ASSERT_EQUAL_UINT16(500, MirrorView::retryAfterMs(1));
+  TEST_ASSERT_EQUAL_UINT16(1000, MirrorView::retryAfterMs(2));
+  TEST_ASSERT_EQUAL_UINT16(2000, MirrorView::retryAfterMs(3));
+  TEST_ASSERT_EQUAL_UINT16(4000, MirrorView::retryAfterMs(4));
+  TEST_ASSERT_EQUAL_UINT16(8000, MirrorView::retryAfterMs(5));
+  TEST_ASSERT_EQUAL_UINT16(8000, MirrorView::retryAfterMs(6));
+  TEST_ASSERT_EQUAL_UINT16(8000, MirrorView::retryAfterMs(255));
+}
+
+// A picture that could not be read again says so in the title, as a held
+// one does; with nothing read, the area says why.
+void test_a_picture_the_bus_was_refused_for_is_called_stale() {
+  TEST_ASSERT_TRUE(MirrorView::titleOf(false, false, true) == MirrorView::Title::LIVE);
+  TEST_ASSERT_TRUE(MirrorView::titleOf(false, true, true) == MirrorView::Title::STALE);
+  TEST_ASSERT_TRUE(MirrorView::titleOf(false, true, false) == MirrorView::Title::LIVE);
+  TEST_ASSERT_TRUE(MirrorView::titleOf(true, true, true) == MirrorView::Title::HELD);
+  TEST_ASSERT_TRUE(MirrorView::titleOf(true, false, true) == MirrorView::Title::HELD);
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_whole_characters_that_fit);
@@ -421,5 +459,8 @@ int main(int, char**) {
   RUN_TEST(test_a_cell_is_drawn_where_the_mirror_drew_it_before);
   RUN_TEST(test_every_cell_a_128x64_view_draws_has_a_place_of_its_own_in_the_window);
   RUN_TEST(test_a_mirror_that_keeps_the_window_draws_what_one_that_keeps_everything_draws);
+  RUN_TEST(test_the_first_read_after_a_refused_first_read_draws_the_whole_area);
+  RUN_TEST(test_attempts_while_test_stays_high_come_ever_further_apart);
+  RUN_TEST(test_a_picture_the_bus_was_refused_for_is_called_stale);
   return UNITY_END();
 }

@@ -59,8 +59,8 @@ constexpr uint8_t MIRROR_COLS = MirrorView::COLUMNS;  // the Model I's screen, i
 constexpr uint8_t MIRROR_ROWS = MirrorView::ROWS;
 
 // Minimum time between two loads of the Model I's video memory. Each load is
-// a bus takeover.
-constexpr uint16_t MIRROR_RELOAD_INTERVAL_MS = 500;
+// a bus takeover. After refusals the next comes later: MirrorView::retryAfterMs().
+constexpr uint16_t MIRROR_RELOAD_INTERVAL_MS = MirrorView::RELOAD_MS;
 
 // The character shapes and the block graphics are in MirrorFont.h.
 
@@ -84,7 +84,8 @@ ScreenMirror::ScreenMirror() : ContentScreen() {
 
   // Initialize display state
   _model1Loaded = false;  // Model1 content not yet loaded
-  _busRefused = false;
+  _refused = 0;
+  _refusedCount = 0;
   // One interval in the past, so that the first load is not delayed.
   _model1VideoLoadTime = millis() - MIRROR_RELOAD_INTERVAL_MS;
   _redrawIndex = NO_REDRAW;
@@ -180,8 +181,9 @@ void ScreenMirror::_toggleHold() {
   _held = !_held;
   _titleStale = true;
   if (!_held) {
-    // Live again: read at the top of the next sweep, not an interval later.
-    _model1VideoLoadTime = millis() - MIRROR_RELOAD_INTERVAL_MS;
+    // Live again: read at the top of the next sweep, not an interval later -
+    // after refusals too, which is how to ask for the bus at once.
+    _model1VideoLoadTime = millis() - MirrorView::retryAfterMs(_refused);
   }
   Globals.logger.infoF(_held ? F("Video: mirror held, the bus is left alone")
                              : F("Video: mirror live"));
@@ -388,25 +390,36 @@ void ScreenMirror::_nextFont() {
 // buffer it allocates, which would be a 1 KB malloc, a copy and a free on
 // every load.
 void ScreenMirror::_loadFromModel1() {
-  // Stamped on every attempt, so that a refused takeover is retried at the
-  // reload interval and not on every pass of the loop.
+  // Stamped on every attempt, so that a refused takeover is retried later
+  // (MirrorView::retryAfterMs()) and not on every pass of the loop.
   _model1VideoLoadTime = millis();
 
-  // While a refusal lasts, do not ask again: each refusal is a log line, and
-  // one per run of them is enough.
-  if (_busRefused && Model1.hasActiveTestSignal()) {
+  // While a refusal lasts, the bus is not asked for where that could only
+  // be refused again: the target, an interface's outward connector, cannot
+  // change while the mirror is open, and a TEST* that reads LOW is looked
+  // at, not driven. A TEST* that does not go LOW is asked for again, ever
+  // less often, and quietly: the first refusal of a run is the one logged.
+  if (_refused != 0 &&
+      (Globals.getTarget() == Target::Kind::PASS_THROUGH || Model1.hasActiveTestSignal())) {
     return;
   }
 
   BusScope bus;
-  if (!bus.acquire(F("screen mirror"))) {
-    if (!_busRefused) {
+  if (!bus.acquire(F("screen mirror"), _refused != 0)) {
+    if (_refused == 0) {
       notifyIfShown(*this, busRefusedText());
+      _titleStale = true;  // a picture that cannot be read again is stale
     }
-    _busRefused = true;
+    if (_refused != 0xFF) {
+      _refused++;
+    }
+    if (_refusedCount != 0xFFFF) {
+      _refusedCount++;
+    }
     return;
   }
-  _busRefused = false;
+  const bool readsAgain = _refused != 0;
+  _refused = 0;
 
   for (uint16_t i = 0; i < sizeof(_bufferedVidMem); i++) {
     _bufferedVidMem[i] = Model1.readMemory(MemoryMap::VIDEO_RAM_START + i);
@@ -415,6 +428,10 @@ void ScreenMirror::_loadFromModel1() {
   const bool wide = !Globals.cassette.is64CharacterMode();
   bus.release();
   _loadCount++;
+  if (readsAgain) {
+    _titleStale = true;
+    logInfo(TX("Video: mirror reads again"));
+  }
 
   // The first reading is taken as it is. After that the mirror follows a
   // change of mode when two reads in a row have said so: the library reads
@@ -445,28 +462,37 @@ void ScreenMirror::loop() {
     _unflushed = true;
   }
   if (_titleStale) {
-    setTitleF(_held ? F("Mirror: Hold") : ScreenName::screenMirror());
+    // Comparisons, not a switch, which could become a table in RAM.
+    const MirrorView::Title title = MirrorView::titleOf(_held, _refused != 0, _model1Loaded);
+    setTitleF(title == MirrorView::Title::HELD    ? F("Mirror: Hold")
+              : title == MirrorView::Title::STALE ? F("Mirror: Stale")
+                                                  : ScreenName::screenMirror());
     _drawHeader();
     _titleStale = false;
     _unflushed = true;
   }
 
   // Load at once when the screen opens, then at the top of a display sweep.
-  // Either way the last attempt has to be MIRROR_RELOAD_INTERVAL_MS old:
-  // every load is a bus takeover, and the interval is what limits their rate.
-  // While the picture is held, nothing is loaded.
+  // Either way the last attempt has to be MIRROR_RELOAD_INTERVAL_MS old, or
+  // older after refusals: every load is a bus takeover, and the interval is
+  // what limits their rate. While the picture is held, nothing is loaded.
   if (!_held && (!_model1Loaded || _currentUpdateIndex == 0) &&
-      Timing::elapsed(millis(), _model1VideoLoadTime, MIRROR_RELOAD_INTERVAL_MS)) {
+      Timing::elapsed(millis(), _model1VideoLoadTime, MirrorView::retryAfterMs(_refused))) {
+    const bool wasLoaded = _model1Loaded;
     _loadFromModel1();
 
     // The first load is also when the content area is measured. The full
     // draw that follows clears it; the characters come with the next passes.
-    if (_contentHeight == 0 || _contentWidth == 0) {
+    // So does the first read after a refused first one: the area shows the
+    // refusal on blue.
+    const bool measured = _contentHeight != 0 && _contentWidth != 0;
+    if (!measured) {
       _contentLeft = _getContentLeft() + MIRROR_PADDING;
       _contentTop = _getContentTop() + MIRROR_PADDING;
       _contentWidth = _getContentWidth() - MIRROR_PADDING - MIRROR_PADDING;
       _contentHeight = _getContentHeight() - MIRROR_PADDING - MIRROR_PADDING;
-
+    }
+    if (MirrorView::drawsAll(measured, wasLoaded, _model1Loaded)) {
       refresh();
       return;
     }
@@ -509,7 +535,7 @@ void ScreenMirror::_drawContent() {
 
   // Nothing has been read yet: say whether that is still to come or was
   // refused. Small text where the large would not fit.
-  const __FlashStringHelper* text = _busRefused ? busRefusedText() : F("Reading VRAM...");
+  const __FlashStringHelper* text = _refused != 0 ? busRefusedText() : F("Reading VRAM...");
   const uint16_t length = strlen_P((PGM_P)text);
   const uint8_t size = (length * 12 <= width) ? 2 : 1;
   gfx.setTextColor(M1Shield.convertColor(NO_DATA_COLOR_FG));
@@ -528,8 +554,10 @@ Screen* ScreenMirror::actionTaken(ActionTaken action, int8_t offsetX, int8_t off
 
   if (action & BUTTON_MENU) {  // Go back to the menu
     // How often this visit took the bus: what a crash of the mirrored
-    // machine is to be read with (docs/constraints.md, section 1).
-    logInfo(TX("Video: mirror left, bus taken %lu times"), (unsigned long)_loadCount);
+    // machine is to be read with (docs/constraints.md, section 1). And how
+    // often it was refused, of which only the first of a run is logged.
+    logInfo(TX("Video: mirror left, bus taken %lu times, refused %u"), (unsigned long)_loadCount,
+            (unsigned int)_refusedCount);
     return makeScreen<VideoMenu>();
   }
   if (isJoystickRepeat(action, _joystickRepeat)) {
