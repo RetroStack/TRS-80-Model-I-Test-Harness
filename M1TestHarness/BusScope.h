@@ -13,7 +13,8 @@
 //
 // A BusScope takes the bus through that same call, but first checks that it
 // is free, goes by what the call says, tells the caller whether it got it,
-// and gives it back exactly once:
+// and gives it back exactly once. TEST* is asserted once a takeover, by the
+// library: each assertion cuts a running Z80 off its buffers.
 //
 //   BusScope bus;
 //   if (!bus.acquire(F("ROM detection"))) {
@@ -35,13 +36,19 @@
 // Model I does not report that (docs/constraints.md, section 1).
 //
 // Two places assert TEST* without a BusScope, on purpose: the bus check and
-// the signal generator drive the pin themselves. The song player takes the
-// bus through a BusScope and then switches the refresh off. All three are
-// in docs/constraints.md, section 5, with their reasons.
+// the signal generator drive the pin themselves, and the signal generator
+// asks the same two questions first. The song player takes the bus through a
+// BusScope and then switches the refresh off. All three are in
+// docs/constraints.md, section 5, with their reasons.
 
 #include <Arduino.h>
+#include <M1Version.h>
 #include <Model1.h>
 #include <Model1LowLevel.h>
+
+// Since 2.2.0 activateTestSignal() reads TEST* back 5 us after it asserts
+// it, and refuses when it still reads HIGH: a BusScope asks nothing more.
+static_assert(M1_VERSION >= 20200, "the library reads TEST* back itself since 2.2.0");
 
 #include "./ControlLines.h"
 #include "./PackedText.h"
@@ -93,29 +100,6 @@ void forgetBusCanary();
 // What a screen shows with its result when the canary did not agree.
 PackedText busUnreliableText();
 
-// Whether the TEST* pin goes LOW when the harness drives it LOW: a short to
-// +5 V, or a dead pin or trace, keeps it HIGH, and then the Z80 has not been
-// asked for its bus and nothing may be driven onto it. The pin is driven LOW
-// for a few microseconds, read back, and let go again before this returns -
-// an input with its pull-up on, as the library leaves the line released;
-// nothing else is driven meanwhile. TEST* is asserted as the library asserts
-// it: the latch LOW first, then the pin an output, so that it never drives
-// HIGH on the way. Every way of taking the bus asks this first: BusScope below
-// and the signal generator. (The bus check samples the pin for 200 ms
-// instead, as one of its findings.)
-inline bool testPinGoesLow() {
-  Model1LowLevel::writeTEST(LOW);
-  Model1LowLevel::configWriteTEST(OUTPUT);
-  bool low = true;
-  for (uint8_t sample = 0; sample < 4; sample++) {
-    delayMicroseconds(1);
-    low = low && Model1LowLevel::readTEST() == LOW;
-  }
-  Model1LowLevel::configWriteTEST(INPUT);
-  Model1LowLevel::writeTEST(HIGH);
-  return low;
-}
-
 // Defined in M1TestHarness.ino, the one file that may touch Timer 2 and call
 // begin(2) (docs/constraints.md, sections 3 and 4).
 // Timer 2 back to the refresh period the harness runs at, which the library
@@ -135,8 +119,10 @@ class BusScope {
 
   // Takes the bus. `who` names the caller in the log. Returns false, with one
   // log line and no bus access, when TEST* already reads LOW - something else
-  // holds the bus, or the line is stuck - or when it does not go LOW when
-  // driven, here or in the library.
+  // holds the bus, or the line is stuck - and when it does not go LOW when
+  // the library drives it: a short to +5 V, or a dead pin or trace, keeps it
+  // HIGH, the Z80 has not been asked for its bus, and the library has logged
+  // a line of its own first.
   bool acquire(const __FlashStringHelper* who) {
     if (_held) {
       return true;
@@ -173,12 +159,9 @@ class BusScope {
       reportBusRefused(who);
       return false;
     }
-    if (!testPinGoesLow()) {
-      reportTestStaysHigh(who);
-      return false;
-    }
-    // The library reads TEST* back once more, 5 us after it asserts it, and
-    // refuses with a line of its own; the bus pins stay inputs then.
+    // The one assertion: the library reads TEST* back 5 us after it asserts
+    // it and, when it still reads HIGH, lets it go and refuses with a line of
+    // its own; the bus pins stay inputs then.
     if (!Model1.activateTestSignal()) {
       reportTestStaysHigh(who);
       return false;

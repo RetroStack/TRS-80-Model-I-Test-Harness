@@ -279,8 +279,8 @@ whatever holds it, and no screen takes the bus until a Bus Check finds the line 
 
 **A `TEST*` that does not go LOW when driven** stops the bus check too. Every later attempt to
 take the bus is refused with "TEST* does not go LOW when driven" in the log, and nothing is
-driven: the harness drives `TEST*` LOW for a few microseconds and reads it back before it
-takes the bus.
+driven: the harness drives `TEST*` LOW, reads it back 5 microseconds later, and lets it go
+again when it still reads HIGH.
 
 **On a Rev A board** `RAS*` and `CAS*` read as held HIGH and `MUX` as held LOW: that board
 keeps driving them while `TEST*` is low. With Board Rev set to Rev A the three are shown as

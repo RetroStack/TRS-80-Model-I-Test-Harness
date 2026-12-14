@@ -356,7 +356,7 @@ guarded_calls="$(
   led_arguments
   guarded 'writeTEST[[:space:]]*\(([^;]*[^A-Za-z0-9_])?(LOW|0|false)([^A-Za-z0-9_]|$)' \
     M1TestHarness/screens/BusCheckConsole.cpp \
-    M1TestHarness/screens/advanced/AdvancedSignalController.cpp M1TestHarness/BusScope.h
+    M1TestHarness/screens/advanced/AdvancedSignalController.cpp
   guarded 'deactivateMemoryRefresh[[:space:]]*\(' \
     M1TestHarness/screens/cassette/CassetteSongPlayerMenu.cpp
   guarded 'setCR[12]Mode[[:space:]]*\([[:space:]]*true' \

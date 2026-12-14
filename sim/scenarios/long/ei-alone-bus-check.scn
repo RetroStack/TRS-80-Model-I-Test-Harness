@@ -1,4 +1,4 @@
-name    An Expansion Interface alone: asked for, then checked without the Model I's steps
+name    An Expansion Interface alone: asked for, checked without the Model I's steps, and the Signal Generator takes its bus
 #
 # Only the interface's clock answers. That is proposed as "EI alone?" and
 # nothing goes on until a button says yes: with no Model I the bus check
@@ -33,6 +33,18 @@ refuse  "Diag: Model I"
 # Hardware detection asks a Model I's questions: the start ends here.
 wait    "opening screen 'Main Menu'" 20000
 refuse  "opening screen 'HW Detection'"
+
+# The Signal Generator reads TEST* before it asserts it, and nothing on an
+# interface alone pulls the line up but the harness's own pull-up, which it
+# switches on when the Advanced menu opens: a line nobody holds reads HIGH
+# and the bus is taken.
+select  "Advanced"
+wait    "opening screen 'Advanced'" 5000
+select  "Signal Gen"
+wait    "opening screen 'Signal Gen'" 5000
+press   SELECT
+expect  "SigGen: TEST* = LOW, bus taken" 5000
+refuse  "Bus: not taken (signal generator)"
 
 rules   clean
 fights  none

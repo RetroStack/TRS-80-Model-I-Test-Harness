@@ -107,6 +107,19 @@ new, which makes it a minor version.
   `37E0-37FF` that EI Writes' list does not have, is not made, and the log says `Bus: write
   to 37EC refused`. EI Writes, whose own refusals were set aside unread, now ends
   INCONCLUSIVE when one happened and records nothing. Nothing changes in a run today.
+- A takeover of the bus asserts `TEST*` once. Since library 2.2.0 the library reads `TEST*`
+  back 5 us after it asserts it, and the harness still drove the line LOW and read it back
+  before it asked: every takeover pulsed `TEST*` twice, and each pulse cuts a running Z80 off
+  its buffers - Screen Mirror takes the bus about twice a second. A `TEST*` that stays HIGH
+  is now told by the library's own line, `Model1: activateTestSignal(): TEST* does not read
+  low after 5 us ...`, before `Bus: not taken`.
+- Signal Gen does not assert a `TEST*` that something else holds LOW. Every other screen
+  refused such a line; Signal Gen drove it LOW and read it back, which a line held LOW
+  passes, took the bus and drove what the operator set, against whatever held it. It now
+  logs `Bus: not taken (signal generator), TEST* is already LOW` and shows "Bus not
+  available"; `test-held-low` asks it. On an Expansion Interface alone, which has no pull-up
+  on `TEST*`, it switches the harness's own on when the Advanced menu opens, so that a line
+  nobody holds reads HIGH (`long/ei-alone-bus-check`).
 
 ### Verdicts
 

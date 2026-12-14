@@ -4,9 +4,13 @@ name    TEST* held high: the bus check stops, and nothing takes the bus after it
 # means the Z80 was never asked for its bus. The bus check finds that at boot
 # and stops. Before 1.3.0 Hardware Detection and the Signal Generator, opened
 # after it, drove the address lines and strobes all the same, against the
-# Model I's own buffers. Now every takeover drives TEST* low first, reads it
-# back, and takes nothing when it stays high. The cassette tests, refused the
-# bus, give no verdict: SKIPPED.
+# Model I's own buffers. Now every takeover asserts TEST* once, reads it back
+# 5 us later, and takes nothing when it stays high: the library does it for
+# a BusScope, and logs two lines of its own before the harness's "Bus: not
+# taken"; the Signal Generator does it itself. (From 1.3.0 to 1.7.0 the
+# harness drove TEST* low and read it back before it asked the library, which
+# then never ran here: two assertions a takeover.) The cassette tests,
+# refused the bus, give no verdict: SKIPPED.
 #
 # The one fight is on TEST* itself: the harness driving it low against the
 # fault, for 200 ms in the bus check and a few microseconds at each attempt
@@ -20,7 +24,9 @@ press   MENU
 wait    "opening screen 'Main Menu'" 5000
 select  "HW Detection"
 wait    "opening screen 'HW Detection'" 5000
-expect  "Bus: not taken (hardware detection), TEST* does not go LOW when driven" 10000
+expect  "[DBUG] Model1: activateTestSignal(): taking the bus" 10000
+expect  "[ERR ] Model1: activateTestSignal(): TEST* does not read low after 5 us" 1000
+expect  "[ERR ] Bus: not taken (hardware detection), TEST* does not go LOW when driven" 1000
 press   MENU
 wait    "opening screen 'Main Menu'" 15000
 select  "Advanced"
@@ -39,9 +45,11 @@ wait    "opening screen 'Cassette'" 5000
 select  "Cass. Tests"
 wait    "opening screen 'Cass. Tests'" 5000
 press   RIGHT
-expect  "Bus: not taken (cassette tests), TEST* does not go LOW when driven" 5000
+expect  "[ERR ] Model1: activateTestSignal(): TEST* does not read low after 5 us" 5000
+expect  "[ERR ] Bus: not taken (cassette tests), TEST* does not go LOW when driven" 1000
 expect  "[ERR ] Cassette: RESULT SKIPPED bus not available" 5000
 
 rules   clean
-fights  none but TEST* 1000ms
+# Measured with -v in 1.8.0: 5 fights, 220.8 ms together.
+fights  none but TEST* 300ms
 # No refresh line: with TEST* stuck high the bus is never taken.

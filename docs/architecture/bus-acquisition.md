@@ -13,6 +13,9 @@ Since 1.1.0 every takeover goes through one guard, `BusScope` (`BusScope.h`), wh
 only caller of `Model1.activateTestSignal()`: every screen that takes the bus uses it. Two places assert
 `TEST*` raw with `Model1LowLevel::writeTEST(LOW)` instead, without the library's refresh
 arming, because they work on the pins themselves: the bus check and the signal generator.
+Each takeover asserts `TEST*` once. From 1.3.0 to 1.7.0 a `BusScope` asserted it twice - a
+check of the pin, `testPinGoesLow()`, and then the library's call, which since library 2.2.0
+reads the pin back itself - so every acquisition below counted as two rolls of the dice.
 One screen, the video mirror, re-acquires about twice a second for as long as it is open
 and live - the highest acquisition count of any screen. SELECT holds its picture and stops
 the acquisitions, and on leaving it logs how many there were.

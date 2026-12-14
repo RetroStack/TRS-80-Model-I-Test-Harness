@@ -18,6 +18,20 @@ press   MENU
 wait    "opening screen 'Main Menu'" 5000
 run     30000
 
+# The signal generator asks the same question before it asserts TEST*: the
+# line reads LOW, so the bus is not taken and nothing is driven. Before
+# 1.8.0 it drove TEST* LOW and read it back, which a line held LOW passes,
+# and then took the bus.
+select  "Advanced"
+wait    "opening screen 'Advanced'" 5000
+select  "Signal Gen"
+wait    "opening screen 'Signal Gen'" 5000
+press   SELECT
+expect  "[ERR ] Bus: not taken (signal generator), TEST* is already LOW" 5000
+refuse  "SigGen: TEST* = LOW"
+# Nothing asks the library either: TEST* is never asserted against the line.
+never   "Model1: activateTestSignal(): taking the bus"
+
 rules   clean
 fights  none
 # No refresh line: with TEST* held low the bus is never taken.

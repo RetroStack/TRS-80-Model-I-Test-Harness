@@ -141,6 +141,13 @@ void AdvancedSignalController::begin() {
     enterLowLevelMode();
     _isActive = true;
 
+    // TEST* as the library leaves it released, an input with its pull-up on,
+    // which Model1.end() takes off: setTestSignalActive() reads the line
+    // before it asserts it, and on an Expansion Interface alone nothing else
+    // pulls it up. Switched on here, it has long settled by then.
+    Model1LowLevel::configWriteTEST(INPUT);
+    Model1LowLevel::writeTEST(HIGH);
+
     // Bring the pins in line with the model, which says: nothing driven.
     // Model1.end() leaves every pin an input, TEST* too; WAIT* and INT* are
     // shared lines and float here until the operator sets them.
@@ -372,12 +379,11 @@ const __FlashStringHelper* AdvancedSignalController::_chooseTest(bool asserted) 
   if (asserted && busMustNotBeTaken(who())) {
     return notOnThisTarget();
   }
-  setTestSignalActive(asserted);
-
-  // TEST* did not go LOW: the bus is not taken, the row still says HIGH, and
-  // the log says why.
-  if (asserted && !_testSignalActive) {
-    return F("TEST* stays HIGH");
+  // TEST* read LOW already, or did not go LOW: the bus is not taken, the row
+  // still says HIGH, and the log says why.
+  const __FlashStringHelper* refused = setTestSignalActive(asserted);
+  if (refused != nullptr) {
+    return refused;
   }
 
   // The harness holds the bus here without refreshing DRAM
@@ -455,20 +461,37 @@ bool AdvancedSignalController::_revA() const {
 }
 
 // Configuration setters
-void AdvancedSignalController::setTestSignalActive(bool active) {
+const __FlashStringHelper* AdvancedSignalController::setTestSignalActive(bool active) {
   if (!active) {
     _releaseBus();
     StatusLed::off();
     logInfo(TX("SigGen: TEST* = HIGH, bus released, all lines float"));
-    return;
+    return nullptr;
   }
 
-  // TEST* has to go LOW before anything is driven: a pin that stays HIGH has
-  // not asked the Z80 for its bus (BusScope.h). The menu then still offers
-  // TEST* and nothing else.
-  if (!testPinGoesLow()) {
+  // The two questions a BusScope asks (BusScope.h). TEST* LOW before the
+  // harness drives it: something else holds the bus - another device, a
+  // short to ground - and is not the harness's to fight or to pull up.
+  if (Model1LowLevel::readTEST() == LOW) {
+    Model1LowLevel::writeTEST(LOW);  // the pull-up off; the pin stays an input
+    reportBusRefused(who());
+    return busRefusedText();
+  }
+
+  // Asserted once and kept, as the library asserts it: the latch LOW before
+  // the pin is an output, so that it never drives HIGH on the way. Still
+  // HIGH 5 us later, it is held there - a short to +5 V, a dead pin or
+  // trace - and the Z80 has not been asked for its bus: it is let go again,
+  // as the library lets it go, and nothing else is driven. The menu then
+  // still offers TEST* and nothing else.
+  Model1LowLevel::writeTEST(LOW);
+  Model1LowLevel::configWriteTEST(OUTPUT);
+  delayMicroseconds(5);
+  if (Model1LowLevel::readTEST() != LOW) {
+    Model1LowLevel::configWriteTEST(INPUT);
+    Model1LowLevel::writeTEST(HIGH);
     reportTestStaysHigh(who());
-    return;
+    return F("TEST* stays HIGH");
   }
 
   // Start from a known state: every line floating.
@@ -478,15 +501,13 @@ void AdvancedSignalController::setTestSignalActive(bool active) {
   _lastAddressUpdate = 0;
   _lastDataUpdate = 0;
 
-  // Take the bus first, then start driving: the Model I's buffers switch off
-  // with TEST*, so nothing is driven against them. TEST* as testPinGoesLow()
-  // asserts it, the latch LOW before the pin is an output.
+  // The bus is taken first, then driven: the Model I's buffers switch off
+  // with TEST*, so nothing is driven against them.
   _testSignalActive = true;
-  Model1LowLevel::writeTEST(LOW);
-  Model1LowLevel::configWriteTEST(OUTPUT);
   _configureSignalDirections();
   StatusLed::working();  // the harness holds the bus, without DRAM refresh
   logInfo(TX("SigGen: TEST* = LOW, bus taken, all lines float"));
+  return nullptr;
 }
 
 // Two blocks an address must not be in (docs/constraints.md, sections 14 and

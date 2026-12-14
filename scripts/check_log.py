@@ -12,7 +12,8 @@
     its characters taken from the format itself (a conversion stands for any value); or a
     level alone ("[ERR", every line written at it), or a level and then such a text
     ("[INFO] Bus: ..."); or a line of the library (LIBRARY_LINES), a screen opening naming
-    a title the firmware has ("opening screen 'Bus Check'"). Reword a line or rename a
+    a title the firmware has ("opening screen 'Bus Check'"), or the start of one of its
+    lines where it takes the bus (LIBRARY_TAKEOVER). Reword a line or rename a
     screen, and the refusal of its old words fails here instead of passing for ever. A text
     put together from several strings at run time is named in REFUSED_COMPOSED, with where
     it comes from.
@@ -45,6 +46,15 @@ REFUSED_COMPOSED = {
 # ("MenuScreen[Main Menu]: actionTaken(): item 12 'About' activated", a debug line).
 LIBRARY_LINES = ("opening screen '", "MenuScreen[")
 OPENING_SCREEN = LIBRARY_LINES[0]
+# The library's lines where it takes the bus, as Model1.cpp writes them at the pin (2.2.1): a
+# debug line before it asserts TEST*, and an [ERR ] line when TEST* does not read LOW 5 us
+# later, both before the harness's "Bus: not taken". A scenario may refuse a piece of one -
+# the library never asked to take a bus that TEST* held LOW - from its tag on.
+LIBRARY_TAKEOVER = (
+    "Model1: activateTestSignal(): taking the bus",
+    "Model1: activateTestSignal(): TEST* does not read low after 5 us, so another device "
+    "drives it high; TEST* released, bus not taken",
+)
 CONVERSION = re.compile(r"%[-0-9.]*l?[sSuUdxXc]")
 LOG_CALL = re.compile(r'(?:logger\.(?:info|warn|err)F|LOG_DEBUG)\(\s*F\(\s*"((?:[^"\\]|\\.)*)"'
                       r'|\blog(?:Info|Warn|Err)\(\s*TX\(\s*"((?:[^"\\]|\\.)*)"')
@@ -184,6 +194,10 @@ def refusal_problem(text, formats, strings):
         return "which no level of the library starts with (%s)" % ", ".join(
             '"%s"' % tag.rstrip() for tag in LEVEL_TAGS)
     if text in REFUSED_COMPOSED:
+        return None
+    if text.startswith("Model1: "):
+        if not any(line.startswith(text) for line in LIBRARY_TAKEOVER):
+            return "which no line of the library where it takes the bus starts with"
         return None
     if text.startswith(OPENING_SCREEN):
         title, closed, after = text[len(OPENING_SCREEN):].partition("'")

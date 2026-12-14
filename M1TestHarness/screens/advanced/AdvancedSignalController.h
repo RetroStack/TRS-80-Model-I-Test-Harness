@@ -59,7 +59,7 @@ class AdvancedSignalController {
                                              SignalRules::GeneratorSetting setting);
 
   // "signal generator": who takes the bus, where it may not be taken
-  // (busMustNotBeTaken()) and where TEST* stays high.
+  // (busMustNotBeTaken()) and where TEST* reads LOW already or stays high.
   static const __FlashStringHelper* who();
 
   // "Not on this target": what a screen shows where the bus may not be taken.
@@ -93,7 +93,10 @@ class AdvancedSignalController {
   void _chooseWalkAll(bool on);
   void _applyWalkAllStep();
   bool _revA() const;
-  void setTestSignalActive(bool active);
+  // TEST* asserted or let go. Asserting it returns what the screen shows
+  // when the bus is not taken - TEST* LOW already, or not going LOW -, and
+  // nullptr when it is.
+  const __FlashStringHelper* setTestSignalActive(bool active);
   void setAddressPattern(SignalRules::BusPattern pattern);
   void setAddressCountDuration(uint8_t index);  // see SignalRules::countPeriodMs()
   void setDataPattern(SignalRules::BusPattern pattern);

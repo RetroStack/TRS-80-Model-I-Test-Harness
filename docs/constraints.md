@@ -193,19 +193,25 @@ refresh, and three paths do exactly that or switch refresh off on purpose:
 | Path | How it holds the bus | For how long |
 | --- | --- | --- |
 | `BusCheckConsole` | `open()` calls `Model1.end()`; `_executeOnce()` asserts `TEST*` raw | The data, address and control-line checks and the crosstalk check, a few seconds (the crosstalk check some 30 ms of it, 100 ms at most). The bus is released before the reset-button wait and the results. **Runs at every boot.** |
-| `AdvancedSignalController` | `begin()` calls `Model1.end()`; `setTestSignalActive()` asserts `TEST*` raw | As long as the operator leaves the test signal on |
+| `AdvancedSignalController` | `begin()` calls `Model1.end()` and switches `TEST*`'s pull-up on again; `setTestSignalActive()` asserts `TEST*` raw | As long as the operator leaves the test signal on |
 | `CassetteSongPlayerMenu` | Library call, then refresh disarmed deliberately so the ISR does not disturb note timing | One whole song, up to about half a minute (Ode to Joy, 32 s) |
-| `testPinGoesLow()` in `BusScope.h` | Drives `TEST*` LOW and reads it back before every takeover, nothing else driven (1.3.0) | A few microseconds |
 
 In all three the target's DRAM decays. That is acceptable only because section 18 already
 holds: nothing the harness does preserves the target's memory. It does mean a program in the
 Model I never survives harness power-up, because the boot diagnostic alone is long enough.
+(A fourth row, `testPinGoesLow()` in `BusScope.h`, drove `TEST*` LOW for a few microseconds
+and read it back before every takeover from 1.3.0 to 1.7.0. Since library 2.2.0 the library
+call reads `TEST*` back itself, so every takeover pulsed `TEST*` twice - each pulse cuts a
+running Z80 off its buffers - and 1.8.0 removed it.)
 
 **Rule: a new raw `TEST*` hold must be listed here with its reason.** Everything else takes
-the bus through a `BusScope` (`BusScope.h`), which makes the library call only after
-checking that `TEST*` is free and that it goes LOW when driven, goes by what the call
-answers, reports whether it got the bus, and releases only what it took. The signal generator asks the same before it drives
-anything.
+the bus through a `BusScope` (`BusScope.h`), which checks that `TEST*` is free, then makes
+the library call - which asserts `TEST*` once and lets it go again, taking nothing, when it
+still reads HIGH 5 us later (library 2.2.0 and later) -, goes by what the call answers,
+reports whether it got the bus, and releases only what it took. The signal generator asks
+the same two questions before it drives anything: a `TEST*` that reads LOW before it is
+driven is refused, with the pin left an input and its pull-up off; one that still reads
+HIGH 5 us after it is asserted is let go, and nothing else is driven.
 
 The useful corollary still stands: any feature that runs with `TEST*` released - cassette
 replay, the Z80 exerciser - has no refresh ISR running, therefore no ISR jitter to fight and
@@ -811,13 +817,16 @@ and asserts them only by driving LOW.** `Model1::begin()` leaves both inputs wit
 pull-ups on; `releaseSharedLines()` in `BusScope.h` takes the pull-ups off after every
 `begin()` (`startLibrary()`), and what reads the lines chooses its own (the bus check by
 `Target::busCheckPlan`, EI Check). `TEST*` is asserted and released the same way by the
-library and by the harness's own holds - `testPinGoesLow()`, the bus check, the signal
-generator: the latch LOW then the pin an output, the pin an input then its pull-up - so the
-harness never drives it HIGH either. Once the bus check has found that line held - `TEST*`
-low before the harness drove it, or still low after it let go - the pin stays an input with
-its pull-up off when the bus check closes, and every takeover is refused until a bus check
-finds the line free (1.3.0). From power-on to that check the library leaves it an input with
-its pull-up on, which loads a line held LOW with 100 to 250 uA.
+library and by the harness's own holds - the bus check, the signal generator: the latch LOW
+then the pin an output, the pin an input then its pull-up - so the harness never drives it
+HIGH either, and asserts it once a takeover (1.8.0). Once the bus check has found that line
+held - `TEST*` low before the harness drove it, or still low after it let go - the pin stays
+an input with its pull-up off when the bus check closes, and every takeover is refused until
+a bus check finds the line free (1.3.0); the signal generator, which reads the line before
+it asserts it, takes the pull-up off again when it finds it LOW. From power-on to that check
+the library leaves it an input with its pull-up on, which loads a line held LOW with 100 to
+250 uA - as does the signal generator's `begin()`, which switches the pull-up on so that the
+line has settled HIGH by the time it is read, also on an Expansion Interface alone.
 
 The control strobes `RD*`, `WR*`, `IN*` and `OUT*` are the opposite case: with `TEST*`
 asserted they are not driven and have no pull-up, so the harness must hold them HIGH itself
