@@ -49,7 +49,9 @@ class CassetteTestSuiteConsole : public ConsoleScreen {
 
   static const uint8_t STEP_COUNT = 11;
 
-  // What a step measured, as one line of the console: 40 characters.
+  // What a step measured, as one line of the console: 40 characters. Each
+  // step asserts its detail at its longest against it: snprintf_P cuts a
+  // longer one without a word.
   static const uint8_t DETAIL_SIZE = 41;
 
   // The three loops, as their steps found them. The later steps build on the

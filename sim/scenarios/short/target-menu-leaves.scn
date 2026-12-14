@@ -5,9 +5,14 @@ name    A Rev G with Target set by hand to Model I + EI: Target opened from the 
 # hand - here Model I + EI, as the guide advises for an interface whose
 # clock does not run - was set back, and with it what the tests had
 # recorded for the parts ledger was forgotten. MENU now goes back with the
-# target as it was.
+# target as it was - also with the stick held down, which steps the choice
+# while MENU is pressed: MENU comes first (1.8.0). A press of MENU in the
+# very pass in which the held stick repeats used to step the choice and
+# drop MENU; the bench cannot press in that pass, so here MENU comes
+# between two repeats, as most presses do.
 
 target  model-i revg
+joystick fitted
 
 expect  "Target: RESULT proposed=Model I" 30000
 press   DOWN
@@ -18,9 +23,14 @@ wait    "opening screen 'Main Menu'" 120000
 select  "Target"
 expect  "Target: START from=menu" 5000
 expect  "Target: RESULT proposed=Model I" 30000
+joystick down
+run     1000
 press   MENU
 expect  "Target: MENU, the target stays Model I + EI" 5000
 wait    "opening screen 'Main Menu'" 5000
+# The stick still held acted on Target, not on the menu (the library's
+# dropHeldInput at every change of screen).
+joystick centre
 refuse  "Config: target Model I + EI -> "
 select  "About"
 wait    "opening screen 'About'" 5000

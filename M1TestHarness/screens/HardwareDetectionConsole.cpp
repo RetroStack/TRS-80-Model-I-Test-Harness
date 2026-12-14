@@ -59,6 +59,7 @@ HardwareDetectionConsole::HardwareDetectionConsole(bool onRequest) : ConsoleScre
   _quickProbesFailed = 0;
   _kept = true;
   _onRequest = onRequest;
+  _ready = false;
 
   setTitleF(ScreenName::hwDetection());
 
@@ -155,9 +156,13 @@ void HardwareDetectionConsole::_executeOnce() {
     announceAutoForward(*this);
     _autoForward.arm(millis(), BOOT_AUTO_FORWARD_MS);
   }
+  _ready = true;
 }
 
 Screen* HardwareDetectionConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
+  if (!_ready) {
+    return nullptr;  // the run has not said what it found yet
+  }
   if (action & BUTTON_ANY) {
     if (Screen* back = backToDiagnosis()) {
       return back;

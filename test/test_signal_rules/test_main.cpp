@@ -130,6 +130,20 @@ void test_both_guards_together_leave_neither_block() {
   TEST_ASSERT_EQUAL_HEX16(0x3C00, SignalRules::addressForDrive(0x3C00, true, true));
 }
 
+void test_only_an_address_the_generator_drives_is_guarded() {
+  // Set to Float, the address bus keeps its last value for the screen, and
+  // nothing puts it on the bus: WR* or RAS* asserted moves nothing, and no
+  // line says an address moved.
+  TEST_ASSERT_FALSE(SignalRules::guardsAddress(BusPattern::FLOATING));
+  for (uint8_t i = 0; i < SignalRules::BUS_PATTERN_COUNT; i++) {
+    const BusPattern pattern = (BusPattern)i;
+    char message[32];
+    snprintf(message, sizeof(message), "pattern %u", (unsigned)i);
+    TEST_ASSERT_EQUAL_MESSAGE(pattern != BusPattern::FLOATING, SignalRules::guardsAddress(pattern),
+                              message);
+  }
+}
+
 void test_count_steps_over_the_keyboard_window_while_it_would_fight() {
   TEST_ASSERT_EQUAL_HEX16(0x37FF, SignalRules::nextCountAddress(0x37FE, false, true));
   TEST_ASSERT_EQUAL_HEX16(0x3C00, SignalRules::nextCountAddress(0x37FF, false, true));
@@ -567,6 +581,7 @@ int main(int, char**) {
   RUN_TEST(test_an_address_in_the_keyboard_window_moves_to_video_ram);
   RUN_TEST(test_without_either_condition_no_address_moves);
   RUN_TEST(test_both_guards_together_leave_neither_block);
+  RUN_TEST(test_only_an_address_the_generator_drives_is_guarded);
   RUN_TEST(test_count_steps_over_the_keyboard_window_while_it_would_fight);
   RUN_TEST(test_full_sweep_with_both_guards_presents_neither_block);
   RUN_TEST(test_static_patterns_are_outside_the_keyboard_window);

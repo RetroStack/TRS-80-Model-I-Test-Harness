@@ -206,6 +206,12 @@ new, which makes it a minor version.
   that floats beside `RD*` on the ribbon could follow it, and a healthy interface showed
   `RD* - INT_ACK*`, an inconclusive pair. The results list it under "Not judged:", and the
   log's `notJudged` mask has it. A new scenario, `long/ei-alone-int-ack-floats`.
+- HW Detection runs before it takes a button. Library 2.2.1 hands a screen a press before
+  the screen's run, which starts 100 ms after the screen is drawn, and HW Detection left on
+  any button: a quick second press after Bus Check's "Press any button for HW Detection"
+  went past it, with no START, no RESULT and nothing detected. Like Bus Check and Target it
+  now counts a button once its run has said what it found. A new scenario,
+  `detection-press-before-run`.
 
 ### Libraries
 
@@ -304,6 +310,15 @@ new, which makes it a minor version.
   log `DRAM: testing 32KB, detected 16KB and a fault at 8000`; a size you set above the
   memory keeps the old warning. The `Detect: RESULT` and `Report:` lines say `assumed` after
   such a size, as the screen did. A new scenario, `dram-size-past-a-fault`.
+- MENU leaves Target while a direction is held, a minor fix. The library sends a held or
+  repeating direction in the same action as a press of MENU, and Target looked at UP and
+  DOWN first: such a MENU stepped the choice and was lost. MENU now comes first, as the
+  conventions say - there, and in Diagnosis and EI Writes, where nothing changes: from the
+  main menu it goes back with the target as it was, at the start it takes the proposal.
+- The cassette tests' "Input pulse rates" line is whole: `rates set 01111; CR1 5, 10, 25 Hz`.
+  Its 44 characters were cut at 40, on the screen and in the log, to "... CR1 at 5, 10, 2",
+  a wrong last rate without its unit. Each step's longest line is now held to the 40 when
+  the firmware is built.
 
 ### Report and log format
 
@@ -328,6 +343,10 @@ new, which makes it a minor version.
   kept chip by chip. A later lap is still dropped, and the log now sums what it found
   (`VRAM: SOAK lap 3 dropped, stopped errors=0`); the RAM suites' `START` line ends with
   `soak=Yes` or `soak=No`. A new scenario, `ram-soak-stopped-first-lap`.
+- Signal Gen moves and logs only an address it drives. With Addr set to Float, asserting
+  `WR*` or `RAS*` still "guarded" the value the row kept and logged `SigGen: address moved
+  from 37E5 to 3800`: the record of what was driven described a bus the harness did not
+  drive. An address that floats is left as it is, and guarded once a pattern drives it.
 
 ### Host tests and checks
 

@@ -33,6 +33,8 @@
 // In the boot chain it moves on to the main menu after five seconds or on
 // any button. Opened on request - from the main menu or from Diagnosis - it
 // stays until a button is pressed, and a full page of results waits for one.
+// A button counts once the run has said what it found, as in Bus Check and
+// Target: a press before it would skip the run.
 class HardwareDetectionConsole : public ConsoleScreen {
  public:
   explicit HardwareDetectionConsole(bool onRequest = false);
@@ -69,6 +71,7 @@ class HardwareDetectionConsole : public ConsoleScreen {
   uint8_t _quickProbesFailed;           // and how many of them failed
   bool _kept;                           // and whether the ledger kept them
   bool _onRequest;                      // opened from a menu, not by the boot chain
+  bool _ready;                          // the run has said what it found: buttons count
 
   OneShotTimer _autoForward;  // see AutoForward.h
 };

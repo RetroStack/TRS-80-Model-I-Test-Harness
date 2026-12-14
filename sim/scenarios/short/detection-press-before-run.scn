@@ -1,0 +1,36 @@
+name    A Rev G: a button pressed as HW Detection opens, before it has run, waits for the run
+
+# A quick second press after Bus Check's "Press any button for HW
+# Detection" - any press between the screen being drawn and its run, 100 ms
+# later - left HW Detection before it had run: no START, no RESULT, nothing
+# detected. Bus Check and Target count a button once their run has said
+# what it found; HW Detection now does too. The joystick's own button is
+# pressed three times around that moment, from 970 ms after the line, the
+# time the ST7796 image takes to draw the screen: the button reaches the
+# firmware at once, where "press" waits for a quiet screen. A press while
+# the screen draws or the run holds the bus is not seen at all.
+
+target  model-i revg
+joystick fitted
+
+wait    "opening screen 'HW Detection'" 60000
+run     970
+joystick press
+run     30
+joystick release
+run     40
+joystick press
+run     30
+joystick release
+run     40
+joystick press
+run     30
+joystick release
+expect  "Detect: START" 5000
+expect  "[INFO] Detect: RESULT PASS" 20000
+wait    "opening screen 'Main Menu'" 15000
+
+refuse  "[ERR"
+rules   clean
+fights  none
+refresh below 1750

@@ -179,6 +179,14 @@ inline bool keyboardWouldFight(LineDrive ras, BusPattern data) {
   return ras == LineDrive::DRIVEN_LOW && data != BusPattern::FLOATING;
 }
 
+// Whether the two rules below apply to the address bus under this pattern.
+// They move an address the generator drives. Set to Float, the bus keeps its
+// last value for the screen, and nothing puts it on the pins: there is no
+// address to move, and no move to log.
+inline bool guardsAddress(BusPattern address) {
+  return address != BusPattern::FLOATING;
+}
+
 // The address to drive under both rules: out of the Expansion Interface's
 // block while WR* is asserted, and out of the keyboard's window while the
 // keyboard would fight. The first block ends where the window begins, so the

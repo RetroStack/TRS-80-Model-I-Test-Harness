@@ -519,7 +519,13 @@ void EiCheckConsole::_runCheck() {
 }
 
 Screen* EiCheckConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
-  if (_mode == Mode::ASK && !(action & BUTTON_MENU)) {
+  if (action & BUTTON_MENU) {
+    if (Screen* back = backToDiagnosis()) {
+      return back;
+    }
+    return makeScreen<ExpansionMenu>();
+  }
+  if (_mode == Mode::ASK) {
     if (action & BUTTON_SELECT) {
       logInfo(TX("EI Writes: plug fitted=%u"), _plug ? 0u : 1u);
       return makeScreen<EiCheckConsole>(Mode::ASK, !_plug);
@@ -549,12 +555,6 @@ Screen* EiCheckConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t o
       return makeScreen<EiCheckConsole>(Mode::WRITES, _plug);
     }
     return nullptr;
-  }
-  if (action & BUTTON_MENU) {
-    if (Screen* back = backToDiagnosis()) {
-      return back;
-    }
-    return makeScreen<ExpansionMenu>();
   }
   return nullptr;
 }

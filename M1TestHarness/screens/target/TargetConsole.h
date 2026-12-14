@@ -46,6 +46,7 @@ class TargetConsole : public ConsoleScreen {
 
   void _printPrompt();
   void _printChoice(bool proposed);
+  Screen* _take();
 
   bool _launchedFromMenu;
   bool _ready;      // it has asked and proposed: buttons count

@@ -19,6 +19,9 @@ press   RIGHT
 expect  "Cassette: START steps=11" 5000
 expect  "[WARN] Cassette: Motor relay NO ANSWER" 20000
 expect  "[INFO] Cassette: Contacts at rest PASS" 5000
+# Nothing sets the flip-flop; the detail is whole (until 1.8.0 it lost its
+# last characters to a buffer of 40: "... CR1 at 5, 10, 2").
+expect  "[INFO] Cassette: Input pulse rates DONE (no check): rates set 00000; CR1 5, 10, 25 Hz" 30000
 expect  "[WARN] Cassette: Endurance NO ANSWER" 60000
 # The result is read, not watched: a full page of it waits for a button.
 press   RIGHT

@@ -77,6 +77,7 @@ class DiagnosisConsole : public ConsoleScreen {
   void _printParts();
   bool _mayOpenNext();  // RIGHT, before _openNext(): asked first?
   Screen* _openNext();  // the test RIGHT opens
+  Screen* _back();      // where MENU leads from this page
   void _showFooter();
 
   // What RIGHT opens, a TestArea: the test to run again after a swap, the

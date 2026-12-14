@@ -622,14 +622,13 @@ void DiagnosisConsole::_showFooter() {
 Screen* DiagnosisConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
   // The screen first, and what changes only once it is there
   // (ScreenFactory.h). Its constructor reads nothing and logs nothing.
+  if (action & BUTTON_MENU) {
+    return _back();
+  }
   if (isJoystickRepeat(action, _joystickRepeat)) {
     return nullptr;  // a joystick held to one side steps once per interval
   }
   if (_mode == Mode::CLEAR) {
-    if (action & BUTTON_MENU) {
-      logInfo(TX("Ledger: kept"));
-      return makeScreen<DiagnosisConsole>();
-    }
     if ((action & RIGHT_ANY) && pressIsDeliberate()) {
       Screen* next = makeScreen<DiagnosisConsole>();  // the empty ledger
       if (next != nullptr) {
@@ -648,9 +647,6 @@ Screen* DiagnosisConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t
   }
   if (_mode == Mode::MAP) {
     const uint8_t boards = BoardMapView::boardCount();
-    if (action & BUTTON_MENU) {
-      return makeScreen<DiagnosisConsole>(Mode::LEDGER_SEEN);
-    }
     if (action & BUTTON_SELECT) {
       return makeScreen<DiagnosisConsole>(Mode::LINK, _board);
     }
@@ -662,9 +658,6 @@ Screen* DiagnosisConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t
   }
 #endif
   if (_mode == Mode::SWAP) {
-    if (action & BUTTON_MENU) {
-      return makeScreen<DiagnosisConsole>();
-    }
     if ((action & RIGHT_ANY) && pressIsDeliberate()) {
       Screen* next = makeScreen<DiagnosisConsole>();
       if (next != nullptr) {
@@ -680,9 +673,6 @@ Screen* DiagnosisConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t
       return next;
     }
     return nullptr;
-  }
-  if (action & BUTTON_MENU) {
-    return makeScreen<MainMenu>();
   }
   if (action & LEFT_ANY) {
     return makeScreen<DiagnosisConsole>(Mode::CLEAR);
@@ -709,6 +699,30 @@ Screen* DiagnosisConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t
     return test;
   }
   return nullptr;
+}
+
+// Back from a page the ledger opens to the ledger, from the ledger to the
+// main menu. Leaving the question before it is cleared keeps the ledger.
+Screen* DiagnosisConsole::_back() {
+  if (_mode == Mode::CLEAR) {
+    logInfo(TX("Ledger: kept"));
+    return makeScreen<DiagnosisConsole>();
+  }
+  if (_mode == Mode::SWAP) {
+    return makeScreen<DiagnosisConsole>();
+  }
+  if (_mode == Mode::PARTS) {
+    return makeScreen<DiagnosisConsole>(Mode::LEDGER_SEEN);
+  }
+#if HARNESS_BOARD_MAP
+  if (_mode == Mode::LINK) {
+    return makeScreen<DiagnosisConsole>(Mode::MAP, _board);
+  }
+  if (_mode == Mode::MAP) {
+    return makeScreen<DiagnosisConsole>(Mode::LEDGER_SEEN);
+  }
+#endif
+  return makeScreen<MainMenu>();
 }
 
 void DiagnosisConsole::loop() {

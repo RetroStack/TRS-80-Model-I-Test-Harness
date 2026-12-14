@@ -516,8 +516,12 @@ const __FlashStringHelper* AdvancedSignalController::setTestSignalActive(bool ac
 // RAS* is asserted and the data bus is driven, where the keyboard drives the
 // data bus as well. Called before the pins are updated whenever WR*, RAS*,
 // the data pattern or the address pattern changes; the counter applies the
-// same rules per step.
+// same rules per step. An address that floats is not on the bus: it is left
+// as it is, and setAddressPattern() guards it once a pattern drives it.
 void AdvancedSignalController::_guardAddress() {
+  if (!SignalRules::guardsAddress(_addressPattern)) {
+    return;
+  }
   const bool writeAsserted = _writeAsserted();
   const bool keyboardFights = _keyboardFights();
   const uint16_t before = currentAddressValue();

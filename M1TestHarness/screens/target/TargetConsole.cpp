@@ -297,6 +297,17 @@ Screen* TargetConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t of
   if (!_ready) {
     return nullptr;
   }
+  // MENU first: the library sends a direction that is held, or that repeats,
+  // in the same action as a press of MENU, and MENU is not to be lost to it.
+  if (action & BUTTON_MENU) {
+    if (!_launchedFromMenu) {
+      return _take();  // at the start MENU takes the proposal, as any button but UP and DOWN
+    }
+    // Back, the target as it was: a look at what is on the cable does not
+    // forget what the tests recorded.
+    logInfo(TX("Target: MENU, the target stays %S"), Globals.getTargetString());
+    return makeScreen<MainMenu>();
+  }
   if (isJoystickRepeat(action, _joystickRepeat)) {
     return nullptr;  // a joystick held to one side steps once per interval
   }
@@ -320,36 +331,34 @@ Screen* TargetConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t of
     }
     return nullptr;
   }
-  if (_launchedFromMenu && (action & BUTTON_MENU)) {
-    // Back, the target as it was: a look at what is on the cable does not
-    // forget what the tests recorded.
-    logInfo(TX("Target: MENU, the target stays %S"), Globals.getTargetString());
-    return makeScreen<MainMenu>();
-  }
   if (action & BUTTON_ANY) {
-    // Where the bus must not be taken, the bus check is not the next step.
-    // The screen first, and the target set once it is there
-    // (ScreenFactory.h); neither constructor reads it.
-    Screen* next = nullptr;
-    if (_launchedFromMenu || _choice == Target::Kind::PASS_THROUGH) {
-      next = makeScreen<MainMenu>();
-    } else {
-      next = makeScreen<BusCheckConsole>();
-    }
-    if (next != nullptr) {
-      // A target that changes says so in a Config line; one that does not,
-      // here, so that the log shows what the operator took.
-      if (_choice == Globals.getTarget()) {
-        logInfo(TX("Target: kept %S"), Globals.getTargetString());
-      }
-      Globals.setTarget(_choice);
-      if (_scanHeard) {
-        Globals.noteMachineRan(Text::keyboardScanOnBus());
-      }
-    }
-    return next;
+    return _take();
   }
   return nullptr;
+}
+
+// The choice taken. Where the bus must not be taken, the bus check is not
+// the next step. The screen first, and the target set once it is there
+// (ScreenFactory.h); neither constructor reads it.
+Screen* TargetConsole::_take() {
+  Screen* next = nullptr;
+  if (_launchedFromMenu || _choice == Target::Kind::PASS_THROUGH) {
+    next = makeScreen<MainMenu>();
+  } else {
+    next = makeScreen<BusCheckConsole>();
+  }
+  if (next != nullptr) {
+    // A target that changes says so in a Config line; one that does not,
+    // here, so that the log shows what the operator took.
+    if (_choice == Globals.getTarget()) {
+      logInfo(TX("Target: kept %S"), Globals.getTargetString());
+    }
+    Globals.setTarget(_choice);
+    if (_scanHeard) {
+      Globals.noteMachineRan(Text::keyboardScanOnBus());
+    }
+  }
+  return next;
 }
 
 void TargetConsole::close() {

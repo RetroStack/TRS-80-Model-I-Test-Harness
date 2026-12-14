@@ -19,6 +19,7 @@ expect  "[INFO] Cassette: Motor relay PASS" 20000
 expect  "[INFO] Cassette: Output levels PASS" 5000
 expect  "[ERR ] Cassette: Input flip-flop FAIL: quiet: 1  pulses: 1  cleared: 1" 5000
 expect  "[INFO] Cassette: Relay pattern PASS" 5000
+expect  "[INFO] Cassette: Input pulse rates DONE (no check): rates set 11111; CR1 5, 10, 25 Hz" 10000
 expect  "[INFO] Cassette: Endurance PASS" 20000
 # The result is read, not watched: a full page of it waits for a button.
 press   RIGHT

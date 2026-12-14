@@ -27,8 +27,10 @@ expect  "[INFO] Cassette: Output at rest PASS: 459 to 459 mV" 5000
 expect  "[INFO] Cassette: Output held PASS: 845 to 845 mV" 5000
 expect  "[INFO] Cassette: Crosstalk PASS: output moved: 0  contact LOW: 0" 5000
 expect  "[INFO] Cassette: Relay pattern PASS: sent 0xB2  got 0xB2" 5000
-expect  "[INFO] Cassette: Input pulse rates DONE (no check)" 10000
-expect  "[INFO] Cassette: Input levels DONE (no check)" 5000
+# Every rate sets the flip-flop; the line is whole, unit and all (it lost
+# its last characters to a buffer of 40 until 1.8.0: "... CR1 at 5, 10, 2").
+expect  "[INFO] Cassette: Input pulse rates DONE (no check): rates set 11111; CR1 5, 10, 25 Hz" 10000
+expect  "[INFO] Cassette: Input levels DONE (no check): LOW below 128, HIGH from 128; set 00100" 5000
 expect  "[INFO] Cassette: Endurance PASS: 100 cycles, 0 wrong" 20000
 # The result is read, not watched: a full page of it waits for a button.
 press   RIGHT

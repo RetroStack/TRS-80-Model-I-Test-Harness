@@ -404,6 +404,7 @@ void CassetteTestSuiteConsole::_pulseInput(uint8_t pulses, uint16_t halfPeriodUs
 // the high level.
 Step CassetteTestSuiteConsole::_steadyOutput(bool high, uint8_t readings, uint8_t gapMs,
                                              char* detail) {
+  static_assert(sizeof(CASSETTE_NEEDS_LEVELS) <= DETAIL_SIZE, "the detail fits");
   if (!CassetteChecks::canBuildOn(_outputStep)) {
     strcpy_P(detail, CASSETTE_NEEDS_LEVELS);
     return CassetteChecks::withoutLoop(_outputStep);
@@ -426,6 +427,7 @@ Step CassetteTestSuiteConsole::_steadyOutput(bool high, uint8_t readings, uint8_
 
   snprintf_P(detail, DETAIL_SIZE, PSTR("%u to %u mV"), CassetteChecks::toMillivolts(lowest),
              CassetteChecks::toMillivolts(highest));
+  static_assert(sizeof("65535 to 65535 mV") <= DETAIL_SIZE, "the detail at its longest");
   return CassetteChecks::steady(values, readings);
 }
 
@@ -455,6 +457,8 @@ Step CassetteTestSuiteConsole::_testMotorRelay(char* detail) {
              closedWhenOff ? PSTR("closed") : PSTR("open"),
              closedWhenOn ? PSTR("closed") : PSTR("open"),
              closedWhenOffAgain ? PSTR("closed") : PSTR("open"));
+  static_assert(sizeof("off: closed  on: closed  off: closed") <= DETAIL_SIZE,
+                "the detail at its longest");
   _relayStep = CassetteChecks::relay(closedWhenOff, closedWhenOn, closedWhenOffAgain);
   return _relayStep;
 }
@@ -473,6 +477,7 @@ Step CassetteTestSuiteConsole::_testContactsAtRest(char* detail) {
 
   snprintf_P(detail, DETAIL_SIZE, PSTR("CR1: %S  CR2: %S"), cr1 ? PSTR("HIGH") : PSTR("LOW"),
              cr2 ? PSTR("HIGH") : PSTR("LOW"));
+  static_assert(sizeof("CR1: HIGH  CR2: HIGH") <= DETAIL_SIZE, "the detail at its longest");
   return cr1 && cr2 ? Step::PASS : Step::FAIL;
 }
 
@@ -486,6 +491,8 @@ Step CassetteTestSuiteConsole::_testOutputLevels(char* detail) {
   snprintf_P(detail, DETAIL_SIZE, PSTR("%u, %u, %u mV (0, 460, 850)"),
              CassetteChecks::toMillivolts(low), CassetteChecks::toMillivolts(idle),
              CassetteChecks::toMillivolts(high));
+  static_assert(sizeof("65535, 65535, 65535 mV (0, 460, 850)") <= DETAIL_SIZE,
+                "the detail at its longest");
   _outputStep = CassetteChecks::outputLevels(low, idle, high);
   return _outputStep;
 }
@@ -506,6 +513,8 @@ Step CassetteTestSuiteConsole::_testInputFlipFlop(char* detail) {
 
   snprintf_P(detail, DETAIL_SIZE, PSTR("quiet: %u  pulses: %u  cleared: %u"), setWhenQuiet ? 1 : 0,
              setAfterPulses ? 1 : 0, setAfterClear ? 1 : 0);
+  static_assert(sizeof("quiet: 1  pulses: 1  cleared: 1") <= DETAIL_SIZE,
+                "the detail at its longest");
   _inputStep = CassetteChecks::inputLatch(setWhenQuiet, setAfterPulses, setAfterClear);
   return _inputStep;
 }
@@ -552,6 +561,8 @@ Step CassetteTestSuiteConsole::_testCrosstalk(char* detail) {
 
   snprintf_P(detail, DETAIL_SIZE, PSTR("output moved: %u  contact LOW: %u"), outputMoved,
              contactLow);
+  static_assert(sizeof("output moved: 255  contact LOW: 255") <= DETAIL_SIZE,
+                "the detail at its longest");
   return outputMoved == 0 && contactLow == 0 ? Step::PASS : Step::FAIL;
 }
 
@@ -560,6 +571,7 @@ Step CassetteTestSuiteConsole::_testCrosstalk(char* detail) {
 Step CassetteTestSuiteConsole::_testRelayPattern(char* detail) {
   if (!CassetteChecks::canBuildOn(_relayStep)) {
     strcpy_P(detail, PSTR("not run: needs the motor relay"));
+    static_assert(sizeof("not run: needs the motor relay") <= DETAIL_SIZE, "the detail fits");
     return CassetteChecks::withoutLoop(_relayStep);
   }
   _setRelay(true);
@@ -575,6 +587,7 @@ Step CassetteTestSuiteConsole::_testRelayPattern(char* detail) {
 
   snprintf_P(detail, DETAIL_SIZE, PSTR("sent 0x%02X  got 0x%02X"), CassetteChecks::RELAY_PATTERN,
              received);
+  static_assert(sizeof("sent 0xFF  got 0xFF") <= DETAIL_SIZE, "the detail at its longest");
   return CassetteChecks::wrongBits(CassetteChecks::RELAY_PATTERN, received) == 0 ? Step::PASS
                                                                                  : Step::FAIL;
 }
@@ -606,7 +619,10 @@ Step CassetteTestSuiteConsole::_testInputPulseRates(char* detail) {
   }
   _releaseCR();
 
-  snprintf_P(detail, DETAIL_SIZE, PSTR("5 pulse rates set %s; CR1 at 5, 10, 25 Hz"), set);
+  // A digit a rate: "rates set 01111; CR1 5, 10, 25 Hz", 33 characters.
+  snprintf_P(detail, DETAIL_SIZE, PSTR("rates set %s; CR1 5, 10, 25 Hz"), set);
+  static_assert(sizeof("rates set ; CR1 5, 10, 25 Hz") + countOf(halfPeriodsUs) <= DETAIL_SIZE,
+                "the detail at its longest");
   return Step::NO_CHECK;
 }
 
@@ -628,6 +644,8 @@ Step CassetteTestSuiteConsole::_testInputLevels(char* detail) {
   Globals.cassette.readRaw();  // the last edge, cleared
 
   snprintf_P(detail, DETAIL_SIZE, PSTR("LOW below 128, HIGH from 128; set %s"), set);
+  static_assert(sizeof("LOW below 128, HIGH from 128; set ") + countOf(values) <= DETAIL_SIZE,
+                "the detail at its longest");
   return Step::NO_CHECK;
 }
 
@@ -646,5 +664,6 @@ Step CassetteTestSuiteConsole::_testEndurance(char* detail) {
   }
 
   snprintf_P(detail, DETAIL_SIZE, PSTR("%u cycles, %u wrong"), CASSETTE_ENDURANCE_CYCLES, wrong);
+  static_assert(sizeof("255 cycles, 255 wrong") <= DETAIL_SIZE, "the detail at its longest");
   return wrong == 0 ? Step::PASS : Step::FAIL;
 }
