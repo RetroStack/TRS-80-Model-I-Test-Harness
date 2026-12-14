@@ -120,6 +120,11 @@ new, which makes it a minor version.
   available"; `test-held-low` asks it. On an Expansion Interface alone, which has no pull-up
   on `TEST*`, it switches the harness's own on when the Advanced menu opens, so that a line
   nobody holds reads HIGH (`long/ei-alone-bus-check`).
+- EI Writes leaves no drive selected. Its last step selects drive 0 and leaves it to the
+  motor timer to clear the latch; where the timer did not let go within 5 s, drive 0 stayed
+  selected after the run had given the bus back. The run now writes `00` to `37E0` before
+  it lets go, a write its list has. `long/ei-writes-motor-timer-out` runs EI Check after it,
+  which reads the floppy controller NOT READY.
 
 ### Verdicts
 

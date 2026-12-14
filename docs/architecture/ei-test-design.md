@@ -177,8 +177,9 @@ review of 1.6.0 found a safer or a closer way:
   would select a drive.
 - **The drive-select loopback** as designed (`FDC_DRIVE_0` ... `_3`), and **the motor
   timer last**: drive 0 selected, READY must still be there after 1.5 s and gone within 5 s,
-  with no write to `37E0` in that window or after it - each one would start Z33B again. The
-  time is logged.
+  with no write to `37E0` in that window - each one would start Z33B again. The time is
+  logged. Where READY has not gone, the run writes `00` to `37E0` before it gives the bus
+  back (`EiCheckConsole`), so that no drive stays selected.
 - **No interrupt path test:** the only command is Force Interrupt `0xD0`, which raises no
   interrupt. `0xD8` would, and needs section 14 changed first.
 

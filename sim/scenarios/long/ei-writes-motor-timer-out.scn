@@ -24,6 +24,16 @@ expect  "EI Writes: motor holds=1 releases=0 ms=5000" 30000
 expect  "[ERR ] EI Writes: RESULT FAIL" 10000
 expect  "[WARN] Ledger: EI Writes, 15 probes, 1 failed" 10000
 
+# The timer never cleared the latch, so the run writes 37E0=00 itself before
+# it gives the bus back: no drive is left selected. EI Check, after it, reads
+# the controller's status NOT READY (bit 7), not idle (BUSY went with EI
+# Writes' Force Interrupt).
+press   MENU
+wait    "opening screen 'Exp Interface'" 5000
+select  "EI Check"
+expect  "EI: START target=EI alone" 5000
+expect  "floppy 37EC=80 driven=FF" 30000
+
 rules   clean
 fights  none
 refresh below 1750

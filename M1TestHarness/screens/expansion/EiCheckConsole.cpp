@@ -195,6 +195,12 @@ void EiCheckConsole::_runWrites() {
   const bool ran = trusted && answers;
   if (ran) {
     EiWrites::run(io, _plug, result);
+    // The run ends with drive 0 selected and leaves it to the motor timer to
+    // clear the latch. Where the timer did not, no drive stays selected
+    // after the bus goes back: 00 to 37E0, on the list as every write is.
+    if (!result.motorReleases) {
+      EiWrites::put(io, result, EiWrites::DRIVE_SELECT, 0x00);
+    }
   }
   ControlLines::release(ControlLine::INT);
   bus.release();
