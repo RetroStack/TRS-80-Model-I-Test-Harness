@@ -133,8 +133,7 @@ void CassetteTestSuiteConsole::_showConnectionInstructions() {
   println();
 
   printWrappedIn(*this, Ink::WARN,
-                 TX("Takes the Model I's bus for about five seconds. The motor relay "
-                    "clicks."));
+                 TX("Takes the Model I's bus for some seconds. The motor relay clicks."));
   printWrapped(*this, powerCycleNotice());
   println();
 

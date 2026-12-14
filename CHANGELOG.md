@@ -377,6 +377,13 @@ new, which makes it a minor version.
   lists "and 3 more suspects", as the log does. Diagnosis and EI Check ask one question of
   an interface that gives no sign of itself: "Is the Expansion Interface on the cable, and
   does it have power? It has a supply of its own."
+- Help writes INCONCLUSIVE in upper case, as PASS and FAIL below it, and its short form on
+  the narrow panels names it too: `Yel:you,INC`, where it said only "Yel: you". Every line
+  of the page is held to its columns when the firmware is built, as only the longest of
+  each form was. The cassette tests' introduction says they take the bus "for some
+  seconds", where it said about five: the bench measures 5.5 s without a cable and 8 s with
+  one. The texts of EI Check, EI Writes and Shield Test that name a duration - 30 ms, 1.5 s,
+  5 s, 40 times a second, a second each - are held to the constants they quote.
 
 ### Report and log format
 

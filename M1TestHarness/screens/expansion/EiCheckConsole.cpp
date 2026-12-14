@@ -38,6 +38,15 @@ static_assert(EiChecks::STATUS == MemoryMap::EI_IO_FIRST &&
                   EiChecks::FLOPPY <= MemoryMap::EI_IO_LAST,
               "the interface's registers are in its I/O block");
 
+// The texts below that name a duration or a rate, held to the constants of
+// the checks (EiChecks.h and EiWrites.h, which are only read here).
+static_assert(EiChecks::TICK_WAIT_MS == 30, "the clock's line says 'set within 30 ms'");
+static_assert(EiChecks::RATE_WINDOW_MS == 1000 && EiChecks::RATE == 40,
+              "the clock's line says 'times a second' and 'not 40'");
+static_assert(EiWrites::MOTOR_HOLDS_MS == 1500, "the motor timer's line says 'holds 1.5 s'");
+static_assert(EiWrites::MOTOR_RELEASES_MS == 5000,
+              "the motor timer's line says 'lets go within 5 s'");
+
 namespace {
 
 // What the bus, the canary and the ledger call this check.

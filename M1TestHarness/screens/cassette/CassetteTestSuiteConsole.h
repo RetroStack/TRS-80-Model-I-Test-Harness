@@ -16,10 +16,11 @@
 // and the shield, with nothing else on it, and the Model I's bus: the relay
 // and the output are set, and the input flip-flop is read, through port 0xFF.
 //
-// What it does to the Model I. It holds the bus for the run, about five
-// seconds, with DRAM refresh running. Holding MENU stops it after the step
-// that is running. The motor relay clicks. Port 0xFF is
-// left with the relay off, the output at rest and the video mode as found.
+// What it does to the Model I. It holds the bus for the run, some seconds
+// (the bench measures about eight with a cable), with DRAM refresh running.
+// Holding MENU stops it after the step that is running. The motor relay
+// clicks. Port 0xFF is left with the relay off, the output at rest and the
+// video mode as found.
 //
 // CR1 and CR2 are the two contacts of the motor relay and are never both
 // outputs: see _relayClosed() and docs/constraints.md, section 12.

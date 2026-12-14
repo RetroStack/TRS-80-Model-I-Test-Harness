@@ -17,6 +17,7 @@ namespace {
 
 // How long the LED shows each of its colours.
 constexpr unsigned long SHIELD_LED_COLOR_MS = 1000;
+static_assert(SHIELD_LED_COLOR_MS == 1000, "the LED's line says 'a second each'");
 
 // The joystick button, beside the direction in ShieldTestConsole::_joystick.
 constexpr uint8_t SHIELD_JOYSTICK_PRESSED = 0x80;

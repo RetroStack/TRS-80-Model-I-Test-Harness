@@ -24,12 +24,12 @@ constexpr uint16_t MEGA_SRAM_BYTES = RAMEND - RAMSTART + 1;
 // first word, up to and with its colon - the LED's colour, in that colour -
 // and is not drawn: B blue, Y yellow, G green, R red, S a heading, P a
 // prompt, T plain text. The short form fits 11 columns, beside the code on
-// the narrow panels.
+// the narrow panels; yellow says "your turn, or INCONCLUSIVE" in it too.
 const char ABOUT_HELP_S1[] PROGMEM = "SGuide:";
 const char ABOUT_HELP_S2[] PROGMEM = "Tretrostack.";
 const char ABOUT_HELP_S3[] PROGMEM = "Tgithub.io/h";
 const char ABOUT_HELP_S4[] PROGMEM = "BBlu: busy";
-const char ABOUT_HELP_S5[] PROGMEM = "YYel: you";
+const char ABOUT_HELP_S5[] PROGMEM = "YYel:you,INC";
 const char ABOUT_HELP_S6[] PROGMEM = "GGrn: PASS";
 const char ABOUT_HELP_S7[] PROGMEM = "RRed: FAIL";
 const char* const ABOUT_HELP_SHORT[] PROGMEM = {ABOUT_HELP_S1, ABOUT_HELP_S2, ABOUT_HELP_S3,
@@ -41,7 +41,7 @@ const char ABOUT_HELP_L3[] PROGMEM = "T";
 const char ABOUT_HELP_L4[] PROGMEM = "SThe LED:";
 const char ABOUT_HELP_L5[] PROGMEM = "BBlue:   busy, bus held";
 const char ABOUT_HELP_L6[] PROGMEM = "YYellow: your turn, or";
-const char ABOUT_HELP_L7[] PROGMEM = "T        inconclusive";
+const char ABOUT_HELP_L7[] PROGMEM = "T        INCONCLUSIVE";
 const char ABOUT_HELP_L8[] PROGMEM = "GGreen:  PASS";
 const char ABOUT_HELP_L9[] PROGMEM = "RRed:    FAIL";
 const char ABOUT_HELP_L10[] PROGMEM = "TOff:    nothing to report";
@@ -50,10 +50,25 @@ const char* const ABOUT_HELP_LONG[] PROGMEM = {
     ABOUT_HELP_L6, ABOUT_HELP_L7, ABOUT_HELP_L8, ABOUT_HELP_L9, ABOUT_HELP_L10};
 const char ABOUT_HELP_BACK[] PROGMEM = "PM: back";  // where no footer says it
 
-// The longest line of each form fits its columns (the code and the closing
-// nul are not drawn).
-static_assert(sizeof(ABOUT_HELP_S2) - 2 <= QrPicture::SHORT_COLUMNS, "short form too wide");
-static_assert(sizeof(ABOUT_HELP_L10) - 2 <= QrPicture::LONG_COLUMNS, "long form too wide");
+// Every line of each form fits its columns, by its sizeof: the code and the
+// closing nul are not drawn.
+constexpr bool fitsShort(size_t size) {
+  return size <= QrPicture::SHORT_COLUMNS + 2u;
+}
+constexpr bool fitsLong(size_t size) {
+  return size <= QrPicture::LONG_COLUMNS + 2u;
+}
+static_assert(fitsShort(sizeof(ABOUT_HELP_S1)) && fitsShort(sizeof(ABOUT_HELP_S2)) &&
+                  fitsShort(sizeof(ABOUT_HELP_S3)) && fitsShort(sizeof(ABOUT_HELP_S4)) &&
+                  fitsShort(sizeof(ABOUT_HELP_S5)) && fitsShort(sizeof(ABOUT_HELP_S6)) &&
+                  fitsShort(sizeof(ABOUT_HELP_S7)) && fitsShort(sizeof(ABOUT_HELP_BACK)),
+              "short form too wide");
+static_assert(fitsLong(sizeof(ABOUT_HELP_L1)) && fitsLong(sizeof(ABOUT_HELP_L2)) &&
+                  fitsLong(sizeof(ABOUT_HELP_L3)) && fitsLong(sizeof(ABOUT_HELP_L4)) &&
+                  fitsLong(sizeof(ABOUT_HELP_L5)) && fitsLong(sizeof(ABOUT_HELP_L6)) &&
+                  fitsLong(sizeof(ABOUT_HELP_L7)) && fitsLong(sizeof(ABOUT_HELP_L8)) &&
+                  fitsLong(sizeof(ABOUT_HELP_L9)) && fitsLong(sizeof(ABOUT_HELP_L10)),
+              "long form too wide");
 static_assert(sizeof(ABOUT_HELP_LONG) / sizeof(ABOUT_HELP_LONG[0]) <= QrPicture::LONG_LINES,
               "long form too high");
 
