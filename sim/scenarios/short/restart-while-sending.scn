@@ -1,0 +1,60 @@
+name    The firmware starts again without a reset while the serial port sends: it is heard again
+
+# A jump to address 0 while a log line is still being sent. The transmit
+# interrupt stays on across the jump, Serial's constructor sets both ends of
+# its buffer to 0, and init() lets interrupts in before it switches the port
+# off: one interrupt sends a byte, and the first line the restarted firmware
+# writes waits for buffer room that never comes - it was not heard again
+# (restart-without-reset jumps while nothing is sent). releaseBusAtStart()
+# switches the port off before anything else, as a reset does.
+#
+# Three moments that hung before that: in the middle of a line, just after
+# a line's last character with its line end still going out, and inside ROM
+# Dump's stream with the bus held. Any moment while the transmit interrupt
+# is on - while bytes wait behind the one being sent - hangs the same way on
+# the bench; a "wait" stops within about two character times of its text,
+# so these three stand for the window rather than a sweep of it.
+
+target  model-i revg
+wait    "opening screen 'Main Menu'" 60000
+select  "DRAM"
+wait    "opening screen 'DRAM'" 5000
+select  "DRAM Single"
+wait    "opening screen 'DRAM Single'" 5000
+select  "Checkerboard"
+press   RIGHT
+wait    "DRAM: START range=" 10000
+restart allowed
+mega    jump 0
+expect  "Boot: TRS-80 Model I Test Harness" 5000
+expect  "Boot: free RAM" 20000
+wait    "opening screen 'Main Menu'" 60000
+
+select  "DRAM"
+wait    "opening screen 'DRAM'" 5000
+select  "DRAM Single"
+wait    "opening screen 'DRAM Single'" 5000
+select  "Checkerboard"
+press   RIGHT
+wait    "DRAM: START range=4000-7FFF tested=FF passes=2" 10000
+restart allowed
+mega    jump 0
+expect  "Boot: TRS-80 Model I Test Harness" 5000
+expect  "Boot: free RAM" 20000
+wait    "opening screen 'Main Menu'" 60000
+
+select  "ROM"
+wait    "opening screen 'ROM'" 5000
+select  "ROM Dump"
+expect  "ROM: DUMP BEGIN rom=A range=0000-0FFF" 10000
+run     300
+restart allowed
+mega    jump 0
+expect  "Boot: TRS-80 Model I Test Harness" 5000
+expect  "Boot: free RAM" 20000
+expect  "opening screen 'Main Menu'" 60000
+
+refuse  "[ERR"
+rules   clean
+fights  none
+refresh below 1750

@@ -117,16 +117,18 @@ Started in the code and not complete. These are to be finished, not removed.
       its last line reaches the line at which the library's console asks for a button, and
       that pending wait takes the press. A host test of the layout against the console's
       rule, then one line fewer.
-- [ ] **A start without a reset is not always survived.** Found on the bench (1.4.0), with
-      library 1.4.0 already: a jump to address 0 while the serial port is sending, and the
-      firmware is not heard again; whether it is depends on the moment, so on the image's
-      timing. Where nothing is being sent it starts as after a reset
-      (`restart-without-reset.scn`). The likely cause, read from the Arduino core's
-      `HardwareSerial` (AVR core 1.8.7) and not proven: the transmit interrupt stays on across
-      the jump while `Serial`'s constructor sets both ends of its buffer to 0; after `sei()`
-      one interrupt sends a byte, `Serial.begin()` switches the interrupt off, and the first
-      write finds the buffer full and waits for an interrupt that does not come. The candidate
-      fix: `releaseBusAtStart()` switches the port off as a reset does (`UCSR0B = 0`).
+- [x] **A start without a reset is survived while the serial port sends.** Found on the bench
+      (1.4.0), with library 1.4.0 already: a jump to address 0 while the serial port was
+      sending, and the firmware was not heard again. The cause, read from the Arduino core's
+      `HardwareSerial`: the transmit interrupt stays on across the jump while `Serial`'s
+      constructor sets both ends of its buffer to 0; after `init()`'s `sei()` one interrupt
+      sends a byte and moves the buffer's tail, `init()` switches the port off, and the first
+      write finds the buffer full and waits for an interrupt that does not come. Since 1.8.0
+      `releaseBusAtStart()` switches the port off as a reset does (`UCSR0B = 0`), and the
+      I2C port too (`TWCR = 0`). `restart-while-sending.scn` jumps in the middle of a line,
+      just after a line's text and inside ROM Dump's stream - each hung before - and
+      `restart-without-reset.scn` where nothing is sent. The bench's serial port is simavr's;
+      a real Mega has not been tried.
 
 ## Not ported from the serial tool
 

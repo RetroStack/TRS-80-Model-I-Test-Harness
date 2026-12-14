@@ -353,6 +353,14 @@ new, which makes it a minor version.
   `WR*` or `RAS*` still "guarded" the value the row kept and logged `SigGen: address moved
   from 37E5 to 3800`: the record of what was driven described a bus the harness did not
   drive. An address that floats is left as it is, and guarded once a pattern drives it.
+- A start without a reset is heard again when it comes while a log line is being sent. A
+  jump to address 0 - a call through a null pointer, a stack run into the heap - left the
+  serial port's transmit interrupt on, which then moved the emptied buffer on by one byte,
+  and the restarted harness waited at its first log line for room that never came: the bus
+  let go, but nothing on the screen or the port until a reset. The start now switches the
+  serial port and the I2C port off first, as a reset does. A new scenario,
+  `restart-while-sending`, jumps in the middle of a line, just after one and inside ROM
+  Dump's stream; each hung before.
 
 ### Host tests and checks
 

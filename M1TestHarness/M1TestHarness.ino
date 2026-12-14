@@ -97,10 +97,20 @@ static inline void releaseBusPins() {
 // not undo either: the library's buses believe they are inputs already. This
 // runs before the constructors and init(), the first moment there is, and
 // releases the bus; after a real reset it changes nothing.
+// The serial port and the I2C port are switched off here too, as a reset
+// does. A jump while a log line is being sent leaves the transmit interrupt
+// on; Serial's constructor sets both ends of its buffer to 0, and init()
+// lets interrupts in before it switches the port off: one interrupt then
+// sends a byte and moves the buffer's tail, and the first write waits for
+// room that never comes - the firmware was not heard again
+// (sim/scenarios/short/restart-while-sending.scn). The I2C display's TWI
+// interrupt would survive a jump the same way.
 // (avr-libc runs .init3 after the stack and the zero register are set up; a
 // function there is naked and must not return.)
 void releaseBusAtStart() __attribute__((naked, used, section(".init3")));
 void releaseBusAtStart() {
+  UCSR0B = 0;
+  TWCR = 0;
   releaseBusPins();
 }
 
