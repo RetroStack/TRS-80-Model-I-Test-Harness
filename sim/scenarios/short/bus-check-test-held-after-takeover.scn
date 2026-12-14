@@ -1,0 +1,22 @@
+name    Rev G, TEST* held LOW from just after the bus check took the bus: the release FAILs, and so does the ledger's TEST* probe
+
+# Something on the cable holds TEST* LOW from a moment after the harness
+# drove it LOW: the check before the run saw it HIGH, the release reads it
+# LOW every time. Until 1.8.0 the run then noted the TEST* probe as passed
+# ("or the run would have been aborted"), and the ledger cleared the very
+# parts the run's own TEST* section pointed at. The probe now says what the
+# release saw.
+
+target  model-i revg
+wait    "Diag: Model I not seen" 60000
+run     40
+fault   net ~{TEST} low
+expect  "Diag: control stuckHigh=0000 stuckLow=0000" 10000
+expect  "[ERR ] Diag: TEST* release FAIL (200 of 200 LOW)" 5000
+expect  "[WARN] Ledger: bus check, 68 probes, 1 failed: TEST* low at rest" 15000
+expect  "[ERR ] Diag: RESULT FAIL inconclusive=1" 5000
+
+rules   clean
+fights  none
+# No refresh line: the run ends with the bus check, which holds the bus
+# without the refresh, and nothing takes it afterwards.

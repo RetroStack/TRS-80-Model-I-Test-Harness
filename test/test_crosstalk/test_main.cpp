@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "Crosstalk.h"
+#include "Target.h"
 #include "boardsim/BoardSim.h"
 #include "boardsim/ModelIMachine.h"
 #include "boardsim/ProbeRun.h"
@@ -113,9 +114,9 @@ struct ModelBus {
   }
 };
 
-Result check(ModelBus& bus, bool boardDrivesDramControl = false) {
+Result check(ModelBus& bus, bool boardDrivesDramControl = false, uint16_t leftOut = 0) {
   Result result;
-  run(bus, boardDrivesDramControl, result);
+  run(bus, boardDrivesDramControl, leftOut, result);
   TEST_ASSERT_TRUE(bus.prepared);
   TEST_ASSERT_TRUE(bus.finished);
   return result;
@@ -399,10 +400,10 @@ struct BoardBus {
   BoardSim::SimBus& bus_;
 };
 
-Result checkOnBoard(BoardSim::SimBus& bus, bool revA = false) {
+Result checkOnBoard(BoardSim::SimBus& bus, bool revA = false, uint16_t leftOut = 0) {
   BoardBus io(bus);
   Result result;
-  run(io, revA, result);
+  run(io, revA, leftOut, result);
   return result;
 }
 
@@ -464,6 +465,66 @@ void test_an_address_line_bridged_to_wr_on_a_rev_g_is_found() {
   TEST_ASSERT_TRUE(hasPair(result, ADDRESS_FIRST + 5, WR));
 }
 
+void test_a_line_nothing_holds_is_left_out_on_an_interface_alone() {
+  // INT_ACK* on an Expansion Interface alone: no gate drives it, and the
+  // harness has no pull-up for it. A line that floats next to RD* on the
+  // ribbon may copy it. The bus check does not judge the line there, and
+  // neither does this check.
+  const uint16_t leftOut =
+      linesNothingHolds(Target::busCheckPlan(Target::Kind::EI_ALONE).judgeIntAck);
+  TEST_ASSERT_EQUAL_HEX16(1U << (INT_ACK - CONTROL_FIRST), leftOut);
+  ModelBus bus;
+  bus.bridge(INT_ACK, RD);
+  const Result result = check(bus, false, leftOut);
+  TEST_ASSERT_EQUAL_UINT8(0, result.count);
+  TEST_ASSERT_FALSE(result.more);
+  TEST_ASSERT_EQUAL_HEX16(leftOut, result.leftOut);
+  TEST_ASSERT_EQUAL_UINT(0, bus.everPulled.count(INT_ACK));
+
+  // Read LOW at rest, it is still not among the lines that were LOW: it is
+  // left out, not judged by its level.
+  ModelBus low;
+  low.heldLow.insert(INT_ACK);
+  const Result atRest = check(low, false, leftOut);
+  TEST_ASSERT_EQUAL_UINT8(0, atRest.count);
+  TEST_ASSERT_FALSE(has(atRest.idleLow, INT_ACK));
+  TEST_ASSERT_TRUE(none(atRest.idleLow));
+
+  // A bridge between two lines that are judged is found there as anywhere.
+  ModelBus bridged;
+  bridged.bridge(INT_ACK, RD);
+  bridged.bridge(3, 4);
+  const Result judged = check(bridged, false, leftOut);
+  TEST_ASSERT_EQUAL_UINT8(1, judged.count);
+  TEST_ASSERT_TRUE(hasPair(judged, 3, 4));
+}
+
+void test_on_a_model_i_every_line_is_judged_as_before() {
+  // A main board drives INT_ACK*: nothing is left out, and a line that
+  // follows RD* there is a pair.
+  const uint16_t leftOut =
+      linesNothingHolds(Target::busCheckPlan(Target::Kind::MODEL_I).judgeIntAck);
+  TEST_ASSERT_EQUAL_HEX16(0, leftOut);
+  ModelBus bus;
+  bus.bridge(INT_ACK, RD);
+  const Result result = check(bus, false, leftOut);
+  TEST_ASSERT_EQUAL_UINT8(1, result.count);
+  TEST_ASSERT_TRUE(hasPair(result, RD, INT_ACK));
+  TEST_ASSERT_EQUAL_HEX16(0, result.leftOut);
+
+  // The bridges of the board models are still found.
+  BoardSim::ModelIMachine data(BoardSim::Revision::G);
+  data.board.bridge(data.bus.netOfData(3), data.bus.netOfData(4));
+  const Result d3d4 = checkOnBoard(data.bus, false, leftOut);
+  TEST_ASSERT_EQUAL_UINT8(1, d3d4.count);
+  TEST_ASSERT_TRUE(hasPair(d3d4, DATA_FIRST + 3, DATA_FIRST + 4));
+  BoardSim::ModelIMachine write(BoardSim::Revision::G);
+  write.board.bridge(write.bus.netOfAddress(5), write.bus.netOfLine(BoardSim::BusLine::WR));
+  const Result a5wr = checkOnBoard(write.bus, false, leftOut);
+  TEST_ASSERT_EQUAL_UINT8(1, a5wr.count);
+  TEST_ASSERT_TRUE(hasPair(a5wr, ADDRESS_FIRST + 5, WR));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_a_good_bus_has_no_lines_that_follow_each_other);
@@ -485,5 +546,7 @@ int main(int, char**) {
   RUN_TEST(test_a_healthy_interface_has_no_lines_that_follow_each_other);
   RUN_TEST(test_two_bridged_data_lines_on_a_rev_g_are_found);
   RUN_TEST(test_an_address_line_bridged_to_wr_on_a_rev_g_is_found);
+  RUN_TEST(test_a_line_nothing_holds_is_left_out_on_an_interface_alone);
+  RUN_TEST(test_on_a_model_i_every_line_is_judged_as_before);
   return UNITY_END();
 }

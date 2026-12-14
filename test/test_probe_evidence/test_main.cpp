@@ -126,6 +126,25 @@ void test_test_and_reset_are_noted_where_they_are_asked() {
   TEST_ASSERT_TRUE(failed(findings, Probes::OTHER_LINE, Probes::SYS_RES_NOT_LOW));
 }
 
+void test_test_released_is_noted_as_the_run_saw_it() {
+  // LOW on every sample once the harness let go: the line is held LOW, and
+  // what holds it is suspected - not cleared.
+  Findings findings = none();
+  ProbeEvidence::ofTestReleased(TestOutcome::FAIL, findings);
+  TEST_ASSERT_TRUE(failed(findings, Probes::OTHER_LINE, Probes::TEST_NOT_LOW));
+  TEST_ASSERT_EQUAL_UINT8(1, findings.ran.count());
+  // HIGH every time: released.
+  findings = none();
+  ProbeEvidence::ofTestReleased(TestOutcome::PASS, findings);
+  TEST_ASSERT_TRUE(passed(findings, Probes::OTHER_LINE, Probes::TEST_NOT_LOW));
+  TEST_ASSERT_EQUAL_UINT8(1, findings.ran.count());
+  // Both levels: nothing pulls it up, which shows neither. Not noted.
+  findings = none();
+  ProbeEvidence::ofTestReleased(TestOutcome::INCONCLUSIVE, findings);
+  TEST_ASSERT_FALSE(ran(findings, Probes::OTHER_LINE, Probes::TEST_NOT_LOW));
+  TEST_ASSERT_EQUAL_UINT8(0, findings.ran.count());
+}
+
 // ---------------------------------------------------------------------------
 // The RAM tests
 // ---------------------------------------------------------------------------
@@ -504,6 +523,7 @@ int main(int, char**) {
   RUN_TEST(test_intak_is_not_judged_where_nothing_drives_it);
   RUN_TEST(test_int_low_is_a_fault_only_where_nothing_may_ask);
   RUN_TEST(test_test_and_reset_are_noted_where_they_are_asked);
+  RUN_TEST(test_test_released_is_noted_as_the_run_saw_it);
   RUN_TEST(test_a_whole_suite_passes_the_bits_without_errors);
   RUN_TEST(test_the_second_bank_is_the_second_banks_probes);
   RUN_TEST(test_one_algorithm_alone_fails_bits_and_passes_none);

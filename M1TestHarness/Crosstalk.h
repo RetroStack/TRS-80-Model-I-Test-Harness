@@ -5,11 +5,19 @@
 // are bridged, by solder, a bent pin or a fault in the cable.
 //
 // How. The harness holds the bus, so the Model I drives none of the lines
-// that are judged. Every line is made an input with its pull-up on, and reads
-// HIGH. Then one line at a time is pulled LOW for a moment. A line that goes
-// LOW with it, and HIGH again when it is let go, every time, is connected to
-// it. Rest and test are the same electrical state except for the one line
-// that is pulled.
+// that are pulled. Every line the harness can pull up is made an input with
+// its pull-up on, and reads HIGH. Then one line at a time is pulled LOW for a
+// moment. A line that goes LOW with it, and HIGH again when it is let go,
+// every time, is connected to it. Rest and test are the same electrical
+// state except for the one line that is pulled.
+//
+// SYS_RES* and INT_ACK*, which the harness only reads, get no pull-up from
+// it: the board holds them. A Model I's main board drives both from a gate
+// (Z37 and Z73 on every US board); an Expansion Interface pulls SYS_RES* up
+// (R28) and has nothing on INT_ACK*. A line that nothing holds reads what it
+// likes: the caller leaves it out (run()), and it is neither pulled nor
+// judged - INT_ACK* on an Expansion Interface alone, which the bus check
+// does not judge either (Target::BusCheckPlan::judgeIntAck).
 //
 // What is never pulled LOW:
 // - WR* and OUT*. With a write strobe LOW, whatever the address and data
@@ -40,6 +48,7 @@ const uint8_t DATA_FIRST = 0;  // read by nothing: the first of the three ranges
 const uint8_t ADDRESS_FIRST = 8;
 const uint8_t CONTROL_FIRST = 24;
 const uint8_t LINE_COUNT = CONTROL_FIRST + ControlLines::COUNT;
+const uint16_t ALL_CONTROL = (uint16_t)((1U << ControlLines::COUNT) - 1);  // bit n: line n
 
 const uint8_t RAS = CONTROL_FIRST + (uint8_t)ControlLine::RAS;
 const uint8_t MUX = CONTROL_FIRST + (uint8_t)ControlLine::MUX;
@@ -104,8 +113,14 @@ inline Levels allBut(const Levels& set) {
   Levels result;
   result.data = (uint8_t)~set.data;
   result.address = (uint16_t)~set.address;
-  result.control = (uint16_t)(~set.control & 0x0FFF);
+  result.control = (uint16_t)(~set.control & ALL_CONTROL);
   return result;
+}
+
+// The control lines that nothing holds on a target, for run() to leave out:
+// INT_ACK* where no main board drives it (judgeIntAck false, Target.h).
+inline uint16_t linesNothingHolds(bool judgeIntAck) {
+  return judgeIntAck ? 0 : (uint16_t)(1U << (INT_ACK - CONTROL_FIRST));
 }
 
 // Whether the check may pull a line LOW. boardDrivesDramControl: the board
@@ -157,10 +172,13 @@ struct Result {
   uint8_t count;
   bool more;
   Pair pairs[MAX_PAIRS];
-  // The lines that read LOW before anything was pulled, TEST* apart. They
-  // are neither pulled nor judged: a line that is LOW cannot show that it
-  // follows another.
+  // The lines that read LOW before anything was pulled, TEST* and the lines
+  // left out apart. They are neither pulled nor judged: a line that is LOW
+  // cannot show that it follows another.
   Levels idleLow;
+  // The control lines the caller left out (run()), bit n ControlLine n:
+  // neither pulled nor judged, whatever they read.
+  uint16_t leftOut;
 };
 
 inline void addPair(Result& result, uint8_t one, uint8_t other) {
@@ -195,11 +213,14 @@ const uint8_t REPEATS = 8;
 //   void release(uint8_t line) input with pull-up again, and wait
 //   void finish()              leave the lines as the caller expects them
 //
-// A pair that is found from both sides is reported once.
+// A pair that is found from both sides is reported once. `leftOut` are the
+// control lines (bit n: ControlLine n) that nothing holds on this target,
+// which are neither pulled nor judged.
 template <typename Io>
-void run(Io& io, bool boardDrivesDramControl, Result& result) {
+void run(Io& io, bool boardDrivesDramControl, uint16_t leftOut, Result& result) {
   result.count = 0;
   result.more = false;
+  result.leftOut = (uint16_t)(leftOut & ALL_CONTROL);
   io.prepare();
 
   // At rest: a line counts as HIGH when every reading says so.
@@ -209,6 +230,10 @@ void run(Io& io, bool boardDrivesDramControl, Result& result) {
   }
   result.idleLow = allBut(idle);
   clear(result.idleLow, TEST);
+  // A line left out is neither: not LOW at rest, and not HIGH either - so it
+  // is never pulled and never follows.
+  result.idleLow.control = (uint16_t)(result.idleLow.control & ~result.leftOut);
+  idle.control = (uint16_t)(idle.control & ~result.leftOut);
 
   for (uint8_t source = 0; source < LINE_COUNT; source++) {
     if (!isSource(source, boardDrivesDramControl) || !isHigh(idle, source)) {

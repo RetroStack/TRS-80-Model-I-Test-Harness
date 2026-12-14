@@ -16,6 +16,7 @@
 #include "./ControlLine.h"
 #include "./FlashData.h"
 #include "./Probes.h"
+#include "./test_types.h"
 
 namespace ProbeEvidence {
 
@@ -45,6 +46,16 @@ struct BusCheck {
 // and when it is low the last.
 inline void ofTestAtRest(bool low, Probes::Findings& findings) {
   findings.note(Probes::id(Probes::OTHER_LINE, Probes::TEST_NOT_LOW), !low);
+}
+
+// TEST* once a run that took the bus has let go of it (the bus check's
+// release, outcomeOfReleasedLine()): the line at rest as this run saw it.
+// LOW every time is the line held LOW, HIGH every time a line at rest; one
+// that read both floats, and shows neither.
+inline void ofTestReleased(TestOutcome release, Probes::Findings& findings) {
+  if (release != TestOutcome::INCONCLUSIVE) {
+    ofTestAtRest(release == TestOutcome::FAIL, findings);
+  }
 }
 
 // The reset-button step: SYS_RES* low from the start is a line held low,

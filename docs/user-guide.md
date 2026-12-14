@@ -250,9 +250,10 @@ between `WR*` and `OUT*`; where lines are stuck, the crosstalk check itself.
 board has. It does not listen for a Z80 and does not ask for RESET. `TEST*`, `INT*` and
 `WAIT*` have their pull-up resistors on the main board; without one the harness reads them
 with its own pull-ups on, or they would read whatever they like. `INT_ACK*`, which only a
-main board drives, is not judged. `INT*` LOW is the normal state there: the interface's
-clock asks every 25 ms and nobody answers while the bus is held. Afterwards the start goes to
-the main menu: HW Detection asks a Model I's questions.
+main board drives, is not judged, by the crosstalk check either: its results list it under
+"Not judged". `INT*` LOW is the normal state there: the interface's clock asks every 25 ms
+and nobody answers while the bus is held. Afterwards the start goes to the main menu: HW
+Detection asks a Model I's questions.
 
 With **nothing** as the target the check runs as for a Model I. If it finds lines held, the
 start does not go on to HW Detection, which would drive them.

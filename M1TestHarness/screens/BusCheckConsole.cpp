@@ -65,6 +65,14 @@ static_assert(TEST_ACTIVE_SAMPLES == 180, "nine in ten of the confirmation sampl
 constexpr unsigned long RESET_WAIT_MS = 5000;
 static_assert(RESET_WAIT_MS == 5000, "the reset-button texts say 5 s");
 
+// How often the wait for the press reads SYS_RES*. A tap of RESET is short:
+// on a Rev G the button discharges C57, R65 charges it again, and SYS_RES*
+// stays LOW for the press and some 30 to 42 ms more (netlists/revg.md). A
+// tap of 50 ms is LOW for less than a poll of 100 ms, which missed it now
+// and then, and the step said "RESET: timeout". The countdown counts
+// seconds, whatever the poll.
+constexpr uint8_t RESET_PRESS_POLL_MS = 5;
+
 // The Mega's pins, as the line checks of BusLineCheck.h ask them.
 struct MegaPins {
   // Held high: the bus floats, and the line reads HIGH anyway.
@@ -305,10 +313,13 @@ struct CrosstalkBus {
   }
 };
 
-static void verifyCrosstalk(Crosstalk::Result& result) {
+static void verifyCrosstalk(const Target::BusCheckPlan& plan, Crosstalk::Result& result) {
   CrosstalkBus bus;
-  // Rev A keeps driving RAS*, CAS* and MUX: they are not pulled there.
-  Crosstalk::run(bus, Globals.getBoardRevision() == BoardRevision::REV_A, result);
+  // Rev A keeps driving RAS*, CAS* and MUX: they are not pulled there. A line
+  // that the bus check does not judge, because nothing holds it on this
+  // target, is not judged here either.
+  Crosstalk::run(bus, Globals.getBoardRevision() == BoardRevision::REV_A,
+                 Crosstalk::linesNothingHolds(plan.judgeIntAck), result);
 }
 
 // The name of a line by its number in Crosstalk.h.
@@ -391,7 +402,7 @@ static ResetButtonTestResult verifyResetButton(ConsoleScreen& console) {
 
   // SYS_RES was HIGH when this wait begins (or the function returned above),
   // so LOW now means it went from HIGH to LOW - the button was pressed.
-  const bool pressed = waitForSysRes(LOW, RESET_WAIT_MS, 100, &console);
+  const bool pressed = waitForSysRes(LOW, RESET_WAIT_MS, RESET_PRESS_POLL_MS, &console);
   console.println();
   if (!pressed) {
     setInk(console, Ink::WARN);
@@ -664,15 +675,17 @@ void BusCheckConsole::_logBusResults(const Results& results) {
       BusChecks::crosstalkLineName(crosstalk.pairs[i].b, b);
       logWarn(TX("Diag: crosstalk %s - %s"), a, b);
     }
+    // Not judged: the lines LOW at rest and those left out.
     const __FlashStringHelper* summary =
         F("Diag: crosstalk pairs=%u more=%S notJudged data=%02X address=%04X control=%03X");
     const __FlashStringHelper* more = crosstalk.more ? F("Yes") : F("No");
+    const uint16_t control = (uint16_t)(crosstalk.idleLow.control | crosstalk.leftOut);
     if (crosstalk.count == 0) {
       Globals.logger.infoF(summary, crosstalk.count, more, crosstalk.idleLow.data,
-                           crosstalk.idleLow.address, crosstalk.idleLow.control);
+                           crosstalk.idleLow.address, control);
     } else {
       Globals.logger.warnF(summary, crosstalk.count, more, crosstalk.idleLow.data,
-                           crosstalk.idleLow.address, crosstalk.idleLow.control);
+                           crosstalk.idleLow.address, control);
     }
   }
 
@@ -863,7 +876,7 @@ PackedText BusCheckConsole::_intLowText() const {
 void BusCheckConsole::_recordEvidence(const Results& results) {
   Probes::Findings findings;
   findings.clear();
-  ProbeEvidence::ofTestAtRest(false, findings);  // or the run would have been aborted
+  ProbeEvidence::ofTestReleased(results.testRelease, findings);
   const ProbeEvidence::BusCheck found = {(uint8_t)results.dataAsRead.stuckHigh,
                                          (uint8_t)results.dataAsRead.stuckLow,
                                          results.address.stuckHigh,
@@ -1059,7 +1072,7 @@ void BusCheckConsole::_runBusChecks(Results& results) {
     results.crosstalkRun = Results::CrosstalkRun::SKIPPED;
   } else {
     _beginStep(TX("Testing crosstalk..."), 70);
-    BusChecks::verifyCrosstalk(results.crosstalk);
+    BusChecks::verifyCrosstalk(_plan, results.crosstalk);
     results.crosstalkRun = Results::CrosstalkRun::DONE;
     _endStep(85);
   }
@@ -1259,6 +1272,10 @@ void BusCheckConsole::_printResults(const Results& results) {
     _printLineList(notJudged, crosstalk.idleLow.data, 8, LineList::dataLineName);
     _printLineList(notJudged, crosstalk.idleLow.address, 16, LineList::addressLineName);
     _printLineList(notJudged, crosstalk.idleLow.control, ControlLines::COUNT,
+                   BusChecks::controlLineName);
+    // Lines that nothing holds on this target, whatever they read: INT_ACK*
+    // on an Expansion Interface alone.
+    _printLineList(F("  Not judged: "), crosstalk.leftOut, ControlLines::COUNT,
                    BusChecks::controlLineName);
   }
 

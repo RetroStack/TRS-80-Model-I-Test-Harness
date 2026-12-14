@@ -191,6 +191,21 @@ new, which makes it a minor version.
   goes to two cells in a row, the notification says "256 codes, 2 times" and the log `Video:
   test screen All Characters written, 32 to the line`. A new scenario,
   `video-all-characters-32`, reads it back through the VRAM viewer's dump.
+- Bus Check records `TEST*` as this run saw it. Where the line read LOW every time once the
+  harness had let go of it - something holds it, and the run FAILs - the ledger was still
+  told it was fine at rest, "or the run would have been aborted", and cleared what could
+  hold it: the edge connector, `R58`, `Z52` and `Z53`. That probe now fails there, and a
+  line that floats once let go records nothing. A new scenario,
+  `bus-check-test-held-after-takeover`.
+- A quick tap of RESET passes Bus Check's last step. It read `SYS_RES*` once every 100 ms,
+  and a tap of some 50 ms - a Rev G holds the line LOW for the press and 30 to 40 ms more -
+  fell between two readings now and then: "RESET: timeout", INCONCLUSIVE. It reads the line
+  every 5 ms now. A new scenario, `bus-check-reset-tap`.
+- On an Expansion Interface alone the crosstalk check leaves `INT_ACK*` out, as the bus
+  check does. Nothing drives the line there, and the harness has no pull-up for it; a line
+  that floats beside `RD*` on the ribbon could follow it, and a healthy interface showed
+  `RD* - INT_ACK*`, an inconclusive pair. The results list it under "Not judged:", and the
+  log's `notJudged` mask has it. A new scenario, `long/ei-alone-int-ack-floats`.
 
 ### Libraries
 

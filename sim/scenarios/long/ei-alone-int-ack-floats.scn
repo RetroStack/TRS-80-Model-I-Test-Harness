@@ -1,0 +1,28 @@
+name    An Expansion Interface alone, INT_ACK* following RD*: the crosstalk check leaves the line out, as the bus check does
+
+# On an interface alone nothing drives INT_ACK* - its J2.14 goes to J3.14
+# and nowhere else - and the harness has no pull-up for it: the bus check
+# does not judge the line there. A line that floats can follow its
+# neighbour on the ribbon; here it is bridged to RD*. The crosstalk check
+# judged it all the same and reported RD* - INT_ACK*, an INCONCLUSIVE pair
+# on a healthy interface. It leaves the line out now: "Not judged" on the
+# screen, and in the log's notJudged mask with INT*, which is LOW.
+
+target  ei
+fault   bridge ~{INTAK} ~{RD}
+
+expect  "Target: RESULT proposed=EI alone" 30000
+press   SELECT
+expect  "Config: target not set -> EI alone" 5000
+expect  "Diag: target EI alone, without the Model I's steps" 10000
+expect  "Diag: control stuckHigh=0000 stuckLow=0000" 30000
+expect  "[INFO] Diag: crosstalk pairs=0 more=No notJudged data=00 address=0000 control=300" 5000
+expect  "Diag: TEST* release PASS" 5000
+expect  "[WARN] Diag: RESULT INCONCLUSIVE inconclusive=1" 5000
+refuse  "Diag: crosstalk RD* - INT_ACK*"
+wait    "opening screen 'Main Menu'" 20000
+
+refuse  "[ERR"
+rules   clean
+fights  none
+refresh below 1750

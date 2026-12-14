@@ -1,0 +1,39 @@
+name    A healthy Rev G: a short tap of RESET is seen, wherever it falls
+
+# RESET held for 60 ms, as a quick tap holds it: SYS_RES* is LOW for no
+# longer than that here (on a Rev G, C57 and R65 add some 30 to 42 ms). The
+# bus check read the line once every 100 ms and missed such a tap now and
+# then - "RESET: timeout", INCONCLUSIVE - here in the third run, where the
+# tap fell between two readings. It reads the line every 5 ms now. Three
+# runs, the tap a little later in each.
+
+target  model-i revg
+wait    "Diag: TEST* release PASS" 60000
+run     1000
+reset   60
+expect  "Diag: reset PASS" 10000
+expect  "[INFO] Diag: RESULT PASS inconclusive=0" 5000
+wait    "opening screen 'Main Menu'" 60000
+
+# From the menu the results wait for a button, page by page; MENU on the
+# main menu does nothing.
+select  "Bus Check"
+wait    "Diag: TEST* release PASS" 60000
+run     1025
+reset   60
+expect  "Diag: reset PASS" 10000
+expect  "[INFO] Diag: RESULT PASS inconclusive=0" 5000
+press   MENU 3
+wait    "opening screen 'Main Menu'" 10000
+
+select  "Bus Check"
+wait    "Diag: TEST* release PASS" 60000
+run     1050
+reset   60
+expect  "Diag: reset PASS" 10000
+expect  "[INFO] Diag: RESULT PASS inconclusive=0" 5000
+
+refuse  "[ERR"
+rules   clean
+fights  none
+refresh below 1750
