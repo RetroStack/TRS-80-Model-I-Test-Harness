@@ -91,11 +91,13 @@ The LED: **blue** while a test works or the harness holds the bus, **yellow** wh
 asked to do something or a result is inconclusive, **green** for pass, **red** for fail. It
 goes off when you leave the screen.
 
-The main menu shows beside Bus Check, HW Detection, DRAM, ROM, Video and Exp Interface what
-that test said when it last ran: `PASS`, `FAIL` or `INC.`. Exp Interface has two tests behind
-it, EI Check and EI RAM: it shows them together, `FAIL` when either failed. Nothing is kept
-when the harness loses power, and clearing the ledger on Diagnosis (LEFT, then RIGHT) or
-choosing another Target forgets these results along with what the parts ledger recorded.
+The main menu shows beside Bus Check, HW Detection, DRAM, ROM, Cassette, Video, Keyboard and
+Exp Interface what that test said when it last ran: `PASS`, `FAIL` or `INC.`. Exp Interface
+has three tests behind it, EI Check, EI Writes and EI RAM: it shows them together, `FAIL` when
+any of them failed. In their own menus the rows DRAM Tests, ROM Detection, Cass. Tests, VRAM
+Tests, EI Check, EI Writes and EI RAM show the same for their test. Nothing is kept when the
+harness loses power, and clearing the ledger on Diagnosis (LEFT, then RIGHT) or choosing
+another Target forgets these results along with what the parts ledger recorded.
 
 ## Start-up
 

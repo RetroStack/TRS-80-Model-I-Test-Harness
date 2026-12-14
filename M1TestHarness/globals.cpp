@@ -385,8 +385,8 @@ const __FlashStringHelper* GlobalsClass::getLastOutcomeMark(TestArea area) const
   return Text::outcomeMark((TestOutcome)(stored - 1));
 }
 
-const __FlashStringHelper* GlobalsClass::getLastOutcomeMark(TestArea area, TestArea other) const {
-  const uint8_t stored = combineKept(_lastOutcome[(uint8_t)area], _lastOutcome[(uint8_t)other]);
+const __FlashStringHelper* GlobalsClass::getExpansionRowMark() const {
+  const uint8_t stored = expansionRowKept(_lastOutcome);
   if (stored == 0) {
     return nullptr;
   }

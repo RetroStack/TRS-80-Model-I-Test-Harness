@@ -136,8 +136,9 @@ def row_widths():
         "HW Detection": MARKS + AGAIN,
         "DRAM": MARKS,
         "ROM": MARKS,
+        "Cassette": MARKS,
         "Video": MARKS,
-        "Keyboard": AGAIN,
+        "Keyboard": MARKS + AGAIN,
         "Exp Interface": MARKS,
     }
     labels = strings_of_array(menu, "menuItems") or []

@@ -115,6 +115,37 @@ void test_two_kept_results_are_shown_together() {
   TEST_ASSERT_EQUAL_UINT8(pass, combineKept(pass, pass));
 }
 
+// The main menu's Exp Interface row: EI Check, EI Writes and EI RAM are the
+// judged tests behind it, and a FAIL of any is the row's. Before 1.8.0 an EI
+// Writes FAIL showed PASS there, behind the other two. Declining EI Writes
+// keeps nothing, so it turns nothing into INC.
+void test_the_expansion_row_shows_its_three_tests_together() {
+  const uint8_t none = 0;
+  const uint8_t pass = (uint8_t)(1 + (uint8_t)TestOutcome::PASS);
+  const uint8_t fail = (uint8_t)(1 + (uint8_t)TestOutcome::FAIL);
+  const uint8_t inconclusive = (uint8_t)(1 + (uint8_t)TestOutcome::INCONCLUSIVE);
+  uint8_t kept[TEST_AREA_COUNT] = {};
+  TEST_ASSERT_EQUAL_UINT8(none, expansionRowKept(kept));
+  kept[(uint8_t)TestArea::EI_CHECK] = pass;
+  kept[(uint8_t)TestArea::EI_RAM] = pass;
+  TEST_ASSERT_EQUAL_UINT8(pass, expansionRowKept(kept));
+  kept[(uint8_t)TestArea::EI_WRITES] = fail;
+  TEST_ASSERT_EQUAL_UINT8_MESSAGE(fail, expansionRowKept(kept), "an EI Writes FAIL is the row's");
+  kept[(uint8_t)TestArea::EI_WRITES] = inconclusive;
+  TEST_ASSERT_EQUAL_UINT8(inconclusive, expansionRowKept(kept));
+  // EI Writes alone has run.
+  kept[(uint8_t)TestArea::EI_CHECK] = none;
+  kept[(uint8_t)TestArea::EI_RAM] = none;
+  kept[(uint8_t)TestArea::EI_WRITES] = pass;
+  TEST_ASSERT_EQUAL_UINT8(pass, expansionRowKept(kept));
+  // The other areas are not behind the row.
+  kept[(uint8_t)TestArea::EI_WRITES] = none;
+  kept[(uint8_t)TestArea::DRAM] = fail;
+  kept[(uint8_t)TestArea::CASSETTE] = fail;
+  kept[(uint8_t)TestArea::KEYBOARD] = fail;
+  TEST_ASSERT_EQUAL_UINT8(none, expansionRowKept(kept));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_a_two_state_check_passes_or_fails);
@@ -127,5 +158,6 @@ int main(int, char**) {
   RUN_TEST(test_a_released_line_that_reads_both_levels_floats);
   RUN_TEST(test_no_samples_show_nothing);
   RUN_TEST(test_two_kept_results_are_shown_together);
+  RUN_TEST(test_the_expansion_row_shows_its_three_tests_together);
   return UNITY_END();
 }

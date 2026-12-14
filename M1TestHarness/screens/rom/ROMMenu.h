@@ -18,7 +18,8 @@ class ROMMenu : public MenuScreen {
 
  protected:
   Screen* _getSelectedMenuItemScreen(int index) override;
-  // "Again?" on the row that asks about a held line.
+  // "Again?" on the row that asks about a held line, and ROM Detection's
+  // last result beside its row.
   const __FlashStringHelper* _getMenuItemConfigValueF(uint8_t index) override;
 
  private:

@@ -125,8 +125,9 @@ class GlobalsClass {
   // forgets; the main menu forgets it as well.
   void setOpenedFromDiagnosis(bool opened);
   bool takeOpenedFromDiagnosis();
-  // The same for two tests behind one menu row (combineKept()).
-  const __FlashStringHelper* getLastOutcomeMark(TestArea area, TestArea other) const;
+  // getLastOutcomeMark() for the main menu's Exp Interface row, whose tests
+  // are taken together (expansionRowKept()).
+  const __FlashStringHelper* getExpansionRowMark() const;
   // The same in full, for the log: "PASS", "FAIL", "INCONCLUSIVE", or "none".
   const __FlashStringHelper* getLastOutcomeWord(TestArea area) const;
 

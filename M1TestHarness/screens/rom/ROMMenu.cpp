@@ -51,7 +51,11 @@ Screen* ROMMenu::_getSelectedMenuItemScreen(int index) {
 }
 
 const __FlashStringHelper* ROMMenu::_getMenuItemConfigValueF(uint8_t index) {
-  return _heldLineGate.value(index);
+  const __FlashStringHelper* asking = _heldLineGate.value(index);
+  if (asking != nullptr) {
+    return asking;
+  }
+  return index == ITEM_DETECTION ? Globals.getLastOutcomeMark(TestArea::ROM) : nullptr;
 }
 
 void ROMMenu::loop() {

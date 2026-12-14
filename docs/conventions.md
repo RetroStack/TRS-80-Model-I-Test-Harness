@@ -230,8 +230,9 @@ shows the setting. Label and value together are at most 16 characters long: a ro
 pixels to the character, and 16 is what a 240-pixel panel shows beside the selection mark. The
 same holds for a row that shows the result of its test's last run (`PASS`, `FAIL`, `INC.`) or
 asks again (`Again?`); `scripts/check_menus.py` adds each main-menu label to its longest value.
-Two rows are longer and are cut on a 240-pixel panel: Exp Interface with a result
-(`Exp Inter... PASS`) and HW Detection asking again.
+Three rows are longer and are cut on a 240-pixel panel: Exp Interface with a result
+(`Exp Inter... PASS`), HW Detection asking again, and the ROM menu's ROM Detection with a
+result.
 
 | Menu | Rows |
 | --- | --- |

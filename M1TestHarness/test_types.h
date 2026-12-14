@@ -56,9 +56,6 @@ inline TestOutcome combine(TestOutcome a, TestOutcome b) {
   return TestOutcome::PASS;
 }
 
-// The last results of two tests behind one menu row, kept as Globals keeps
-// them - 0: none, otherwise 1 + TestOutcome. Both taken together where both
-// have run, otherwise the one that has, and 0 where neither has.
 // The bus check's verdict from its six parts - the data, address and control
 // lines, crosstalk, the release of TEST* and the reset button - as
 // BusCheckConsole gives it: the worst of them.
@@ -68,6 +65,9 @@ inline TestOutcome busCheckOverall(TestOutcome data, TestOutcome address, TestOu
                  combine(release, reset));
 }
 
+// The last results of two tests behind one menu row, kept as Globals keeps
+// them - 0: none, otherwise 1 + TestOutcome. Both taken together where both
+// have run, otherwise the one that has, and 0 where neither has.
 inline uint8_t combineKept(uint8_t a, uint8_t b) {
   if (a == 0) {
     return b;
@@ -76,6 +76,16 @@ inline uint8_t combineKept(uint8_t a, uint8_t b) {
     return a;
   }
   return (uint8_t)(1 + (uint8_t)combine((TestOutcome)(a - 1), (TestOutcome)(b - 1)));
+}
+
+// What the main menu's Exp Interface row shows, from `kept`, a kept result
+// per TestArea as Globals keeps them: the three judged tests behind it - EI
+// Check, EI Writes and EI RAM - taken together (combineKept()). Declining EI
+// Writes keeps nothing, so it turns nothing into INCONCLUSIVE.
+inline uint8_t expansionRowKept(const uint8_t kept[TEST_AREA_COUNT]) {
+  return combineKept(
+      combineKept(kept[(uint8_t)TestArea::EI_CHECK], kept[(uint8_t)TestArea::EI_WRITES]),
+      kept[(uint8_t)TestArea::EI_RAM]);
 }
 
 // The verdict on a line that has been let go of and should now read HIGH,

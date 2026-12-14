@@ -212,6 +212,11 @@ new, which makes it a minor version.
   are five lines or fewer there. Target shows the proposal and the buttons in footer form,
   `UP/DN:Change SEL:OK` (its signs stay in the log), and a screen that cannot take the bus
   says why in one line.
+- Every judged test shows its last result beside its menu rows. The main menu's Exp
+  Interface row takes EI Writes in with EI Check and EI RAM: an EI Writes FAIL showed `PASS`
+  there, behind the other two. The main menu's Cassette row and the ROM menu's ROM Detection
+  row show their test's last result, as the other test rows do; on a 240-pixel panel ROM
+  Detection is cut to make room for it.
 - Shield Test counts every press. A redraw started by a button the library had not seen yet
   could outlast the press - about 0.7 s on a 480x320 panel - and the press never reached the
   screen: MENU twice did not leave. A press now counts once the library has taken it. On a
