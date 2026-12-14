@@ -1,8 +1,11 @@
-name    Nothing on the cable, Target set to EI outward: Target, opened again, asks nothing and says why
+name    Nothing on the cable, Target set to EI outward: Target, opened again, asks nothing, says why and keeps it
 
 # Target is set to the outward connector of an Expansion Interface, and
 # nothing on the cable moves: nothing says that the cable has moved, so
-# nothing takes the bus. The screen says so, without an error.
+# nothing takes the bus. The screen says so, without an error, and proposes
+# what is set: a button that takes the proposal keeps EI outward. Before
+# 1.8.0 it proposed "nothing" (all it heard), and any button but MENU took
+# that - dropping the guard that keeps the bus from being taken there.
 
 target  nothing
 
@@ -13,6 +16,11 @@ wait    "opening screen 'Main Menu'" 10000
 
 select  "Target"
 expect  "Target: not asked, the target is EI outward and RAS* is still" 30000
+expect  "Target: RESULT proposed=EI outward" 5000
+press   SELECT
+expect  "Target: kept EI outward" 5000
+wait    "opening screen 'Main Menu'" 10000
+refuse  "Config: target EI outward -> "
 refuse  "[ERR"
 
 rules   clean

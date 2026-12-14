@@ -77,6 +77,11 @@ new, which makes it a minor version.
   LOW", the log `RESULT SKIPPED`. Target reads `WR*` back the same way and then does not ask
   about the interface's clock at `37E0`: it proposes a Model I without the interface, which
   UP and DOWN change. Read from the interface's netlist; no machine has shown it.
+- Target, opened again while it is set to EI outward and `RAS*` is still, proposes EI outward
+  again. It asks nothing there, as before, but it proposed what it had heard - "nothing", or
+  a Model I where pin 39 is at ground - and any button but MENU, UP and DOWN took that: the
+  next screen could then take the bus on an interface's outward connector and drive against
+  its buffers. `target-outward-still` now presses SELECT there and keeps the setting.
 
 ### Verdicts
 

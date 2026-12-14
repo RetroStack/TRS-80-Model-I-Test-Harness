@@ -94,7 +94,8 @@ void TargetConsole::_ask() {
 
   Target::Signs signs = {false, false, false, false, false, false, false};
   Target::Memory memory = {false, false, false};
-  bool wrHeldLow = false;  // WR* read back LOW under the hold: the clock not asked
+  bool wrHeldLow = false;    // WR* read back LOW under the hold: the clock not asked
+  bool keptOutward = false;  // EI outward set, nothing asked: it stays the proposal
 
   // Heard, with every pin an input.
   ControlLines::release(ControlLine::RAS);
@@ -136,6 +137,7 @@ void TargetConsole::_ask() {
   } else if (Globals.getTarget() == Target::Kind::PASS_THROUGH && !signs.rasMoves) {
     // Set to the outward connector, and nothing says that the cable has
     // moved: nothing is asked, as nothing takes the bus there.
+    keptOutward = true;
     printWrappedIn(*this, Ink::WARN,
                    TX("Not asked: Target is EI outward and RAS* is still. If the cable has "
                       "moved, choose with UP and DOWN."));
@@ -186,6 +188,12 @@ void TargetConsole::_ask() {
   }
 
   _choice = Target::propose(signs, memory);
+  if (keptOutward) {
+    // Nothing was asked, so what was heard would propose nothing - or a
+    // Model I where pin 39 is at ground - and any button but UP and DOWN
+    // takes the proposal: either would drop busMustNotBeTaken()'s guard.
+    _choice = Target::Kind::PASS_THROUGH;
+  }
   logInfo(TX("Target: RESULT proposed=%S"), Globals.getTargetString(_choice));
   println();
   if (_launchedFromMenu) {
