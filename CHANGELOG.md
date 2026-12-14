@@ -428,6 +428,15 @@ new, which makes it a minor version.
   run's verdict, LED and mark stay. SELECT and `SEL:Writes` are offered once a run has taken
   the bus: after a refused run SELECT tried the bus again. Conventions 2.1 no longer says
   that `showBusRefused()` clears a refused run's mark: the screen does.
+- Three `RESULT` lines say why, and two `START` lines where. Bus Check's ends with `stuck=`
+  (how many lines were found stuck), `release=` (TEST*'s release) and `reset=` (the reset
+  check, `none` where there is no Model I to press RESET on): `inconclusive=1` alone did not
+  tell a stuck line from a RESET not pressed. ROM Detection's `INCONCLUSIVE` ends with
+  `, ROM canary` where the takeover is not trusted, as the RAM suites' does. An inconclusive
+  HW Detection writes `Detect: inconclusive: lowerCaseProbe= dramScan= canary=` before its
+  `RESULT`, each part's own verdict. `Detect: START` and `ROM: START` carry the target and
+  the board, as the other tests' do, and Detect's `from=boot` or `from=menu`. Conventions 3.1
+  says which runs write `RESULT SKIPPED` without a `START`: those that cannot begin.
 
 ### Host tests and checks
 

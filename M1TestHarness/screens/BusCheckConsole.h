@@ -55,6 +55,7 @@ class BusCheckConsole : public ConsoleScreen {
   void _printOverall(const Results& results, TestOutcome overall);
   TestOutcome _overallOf(const Results& results) const;
   uint8_t _inconclusiveCount(const Results& results) const;
+  uint8_t _stuckLineCount(const Results& results) const;
   TestOutcome _announceOverall(const Results& results);
   void _beginAbort(bool testWasDriven);
   void _logAbort(bool testWasDriven, uint16_t lowSamples);

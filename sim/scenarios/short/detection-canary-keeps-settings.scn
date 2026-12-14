@@ -27,6 +27,7 @@ expect  "Detect: lower-case mod not fitted (3C00: 00 read 40, 60 read 20)" 10000
 expect  "Detect: DRAM 16 KB" 10000
 expect  "[WARN] Detect: settings kept, ROM canary" 5000
 expect  "[WARN] Detect: quick probes not kept, ROM canary" 5000
+expect  "[WARN] Detect: inconclusive: lowerCaseProbe=PASS dramScan=PASS canary=INCONCLUSIVE" 20000
 expect  "[WARN] Detect: RESULT INCONCLUSIVE board=Unknown lowerCase=Yes dramDetected=16KB dramSize=16KB" 20000
 refuse  "Config: lower-case mod Yes -> No"
 

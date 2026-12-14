@@ -9,7 +9,7 @@ wait    "opening screen 'Main Menu'" 60000
 select  "ROM"
 wait    "opening screen 'ROM'" 5000
 select  "ROM Detection"
-expect  "ROM: START" 10000
+expect  "ROM: START target=Model I board=Unknown" 10000
 expect  "[WARN] ROM: RESULT INCONCLUSIVE type=- A=E076 B=F152 C=F88B" 60000
 # SELECT asks whether the ROM ignores writes: one byte in each area, written
 # and read back. With no fight on the bus (fights none below).

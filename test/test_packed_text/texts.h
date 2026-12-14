@@ -13,7 +13,6 @@ const PlainText PLAIN_TEXTS[] = {
     {0x0097942Cu, PackedTexts::T_0097942C, "TRS-80 Model I"},
     {0x009BD607u, PackedTexts::T_009BD607, "ROM: DUMP END rom=%c bytes=%lu checksum=%04X"},
     {0x00D21110u, PackedTexts::T_00D21110, "Printer port: no loopback plug seen."},
-    {0x0141E5BAu, PackedTexts::T_0141E5BA, "ROM: START"},
     {0x014640B1u, PackedTexts::T_014640B1,
      "- The cassette cable from the Model I's own socket, not an Expansion Interface's, to the "
      "shield"},
@@ -67,6 +66,7 @@ const PlainText PLAIN_TEXTS[] = {
     {0x1429D0F1u, PackedTexts::T_1429D0F1, "Report: freeRam=%u minFree=%u uptime=%lus"},
     {0x17A1B4F3u, PackedTexts::T_17A1B4F3, "Every address reads the same value."},
     {0x18F4F851u, PackedTexts::T_18F4F851, "LOOKS LIKE: "},
+    {0x1909BD95u, PackedTexts::T_1909BD95, "Detect: START from=%S target=%S board=%S"},
     {0x1A16325Au, PackedTexts::T_1A16325A, "not recognised"},
     {0x1A460886u, PackedTexts::T_1A460886, "%S: %s errors=%lu first=%04X exp=%02X bits=%02X"},
     {0x1AAB19E9u, PackedTexts::T_1AAB19E9,
@@ -203,6 +203,7 @@ const PlainText PLAIN_TEXTS[] = {
      "Diag: data held HIGH by the board's 4.7k pack - not counted (read stuckHigh=%04X "
      "gaveWay=%02X)"},
     {0x4B3AE19Du, PackedTexts::T_4B3AE19D, "ignored"},
+    {0x4BAF1144u, PackedTexts::T_4BAF1144, "ROM: START target=%S board=%S"},
     {0x4C384BDAu, PackedTexts::T_4C384BDA, "Video: mirror reads again"},
     {0x4CD007DDu, PackedTexts::T_4CD007DD, "%S: SOAK lap %u dropped, stopped errors=%lu"},
     {0x4D86CFC0u, PackedTexts::T_4D86CFC0,
@@ -633,6 +634,8 @@ const PlainText PLAIN_TEXTS[] = {
     {0xE4DCB114u, PackedTexts::T_E4DCB114,
      "The interface's clock does not answer as EI Check wants it: run EI Check. Nothing was "
      "written."},
+    {0xE4E352E9u, PackedTexts::T_E4E352E9,
+     "Detect: inconclusive: lowerCaseProbe=%S dramScan=%S canary=%S"},
     {0xE5CF2131u, PackedTexts::T_E5CF2131,
      "Above 16K: Target says Model I, without an interface, so no chips are named there."},
     {0xE632A7DDu, PackedTexts::T_E632A7DD, "EI: START target=%S"},
@@ -653,7 +656,6 @@ const PlainText PLAIN_TEXTS[] = {
     {0xE9DAD77Cu, PackedTexts::T_E9DAD77C, "The same at 37F0            "},
     {0xE9FF00EFu, PackedTexts::T_E9FF00EF, "Keyboard: no key pressed"},
     {0xEB1CF509u, PackedTexts::T_EB1CF509, "Keyboard: reset asked for, press again to reset"},
-    {0xEB8AB94Eu, PackedTexts::T_EB8AB94E, "Detect: START"},
     {0xEC1FECB5u, PackedTexts::T_EC1FECB5,
      "UP, DOWN: something else. MENU: leave it as it is. Any other button: this is it."},
     {0xEDE1B2C1u, PackedTexts::T_EDE1B2C1,

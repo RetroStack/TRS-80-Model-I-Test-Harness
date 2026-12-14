@@ -56,6 +56,7 @@ class HardwareDetectionConsole : public ConsoleScreen {
   void _hintAtRevision();
   void _readRegion();
   void _displayResults(bool complete);
+  void _logWhyInconclusive() const;
 
   // What this run found, for _displayResults().
   bool _probed;       // the bus was available and the probes ran

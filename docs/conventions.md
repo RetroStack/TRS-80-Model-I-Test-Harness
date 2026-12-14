@@ -383,7 +383,18 @@ DRAM: RESULT FAIL errors=12 first=4A31 exp=FF bits=08 failedPasses=1 ms=184220
 
 `RESULT` is followed by one of PASS, FAIL, INCONCLUSIVE, SKIPPED or ABORTED (section 2.1),
 so that `grep RESULT` over a captured log lists every verdict. A FAIL of a test that takes
-the bus says what the screen says, in the same words and from the same variable.
+the bus says what the screen says, in the same words and from the same variable. A `START`
+carries what the run's results depend on - where it was started from, the target, the board,
+the range - and a `RESULT` what decided its verdict: `Diag: RESULT ... stuck= release= reset=`,
+`ROM: RESULT INCONCLUSIVE ..., ROM canary`, and before an inconclusive `Detect: RESULT` the line
+`Detect: inconclusive: lowerCaseProbe= dramScan= canary=`, each part's own verdict.
+
+A run that cannot begin writes `RESULT SKIPPED` and no `START`: a setting is missing or
+refused (`DRAM: RESULT SKIPPED DRAM size is not set`, a test range that must not be
+written), the target must not be driven (Bus Check on an interface's outward connector), or
+the bus is refused before the run is offered (EI RAM's introduction). A run that has begun
+has written its `START`; refused the bus then, it ends with `RESULT SKIPPED bus not
+available`. So a `RESULT SKIPPED` may stand alone, and any other `RESULT` follows a `START`.
 
 Two runs are not tests in that sense, and are written otherwise:
 

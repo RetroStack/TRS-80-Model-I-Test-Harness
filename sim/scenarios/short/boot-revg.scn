@@ -30,9 +30,11 @@ expect  "Diag: control stuckHigh=0000 stuckLow=0000" 5000
 expect  "[INFO] Diag: crosstalk pairs=0 more=No notJudged data=00 address=0000 control=000" 5000
 expect  "Diag: TEST* release PASS" 5000
 expect  "Diag: reset INCONCLUSIVE" 10000
-expect  "[WARN] Diag: RESULT INCONCLUSIVE inconclusive=1" 5000
+# The verdict says why: no line stuck, TEST* let go, RESET not pressed.
+expect  "[WARN] Diag: RESULT INCONCLUSIVE inconclusive=1 stuck=0 release=PASS reset=INCONCLUSIVE" 5000
 
 wait    "opening screen 'HW Detection'" 15000
+expect  "Detect: START from=boot target=Model I board=Unknown" 5000
 # Bit 6 of video RAM is made from bits 5 and 7, not stored.
 expect  "Detect: lower-case mod not fitted (3C00: 00 read 40, 60 read 20)" 10000
 # Above the 16K nothing answers. The library clears the data port's latch

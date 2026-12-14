@@ -35,6 +35,12 @@ const __FlashStringHelper* detectionRomNotRecognised() {
   return F("not recognised");
 }
 
+// One part of detection in the log: PASS, or INCONCLUSIVE where it gave no
+// answer.
+const __FlashStringHelper* answerWord(bool answered) {
+  return Text::outcomeWord(answered ? TestOutcome::PASS : TestOutcome::INCONCLUSIVE);
+}
+
 }  // namespace
 
 namespace {
@@ -80,7 +86,10 @@ void HardwareDetectionConsole::_executeOnce() {
   printWrappedIn(*this, Ink::STEP, TX("Detecting hardware configuration..."));
 
   StatusLed::working();
-  logInfo(TX("Detect: START"));
+  // What it records depends on the target and the board, as the other tests'
+  // START lines say.
+  logInfo(TX("Detect: START from=%S target=%S board=%S"), _onRequest ? F("menu") : F("boot"),
+          Globals.getTargetString(), Globals.getBoardRevisionString());
 
   // One bus takeover for both probes. Without the bus nothing is probed and
   // nothing that is stored changes.
@@ -137,6 +146,9 @@ void HardwareDetectionConsole::_executeOnce() {
   if (!_probed) {
     logBusSkipped(F("Detect"));
   } else {
+    if (!complete) {
+      _logWhyInconclusive();
+    }
     // One key a value: what answered, and what is set - "assumed" where it
     // is not a measurement: the fallback where nothing answered, or the bank
     // a fault ended the scan in.
@@ -283,6 +295,15 @@ void HardwareDetectionConsole::_readRegion() {
           _region.first, _region.changing, _region.changedAt, (uint16_t)(_region.first - 1),
           _region.romEnd, _region.first, _region.gapFirst, _region.gapLast, _region.videoFirst,
           _region.videoLast);
+}
+
+// Which of the three made the run inconclusive, each as that part's own
+// verdict: the lower-case probe, the DRAM scan (nothing answered) and the ROM
+// canary (the takeover is not trusted).
+void HardwareDetectionConsole::_logWhyInconclusive() const {
+  logWarn(TX("Detect: inconclusive: lowerCaseProbe=%S dramScan=%S canary=%S"),
+          answerWord(_lowerCase.verdict != Detection::LowerCase::INCONCLUSIVE),
+          answerWord(_dram.sizeKB != 0), answerWord(_busTrusted));
 }
 
 void HardwareDetectionConsole::_detectLowerCaseMod() {

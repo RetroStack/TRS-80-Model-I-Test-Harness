@@ -14,6 +14,8 @@ fault   pin Z19 14 low
 expect  "Detect: DRAM scan ended at 4000 (wrote A0/5F, read A0/57)" 60000
 expect  "Config: DRAM size 0KB -> 16KB" 5000
 expect  "Detect: DRAM at 4000 answers with bits 08 wrong" 5000
+# Inconclusive because no size was found, and the verdict says so.
+expect  "[WARN] Detect: inconclusive: lowerCaseProbe=PASS dramScan=INCONCLUSIVE canary=PASS" 5000
 expect  "[WARN] Detect: RESULT INCONCLUSIVE" 5000
 refuse  "no DRAM answered"
 wait    "opening screen 'Main Menu'" 60000

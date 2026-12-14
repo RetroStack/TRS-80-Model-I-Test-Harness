@@ -1353,16 +1353,30 @@ uint8_t BusCheckConsole::_inconclusiveCount(const Results& results) const {
                    (results.testRelease == TestOutcome::INCONCLUSIVE ? 1 : 0));
 }
 
+// How many lines are stuck, of the data, address and control buses: what a
+// Rev A holds by design is not counted when the board is set to one.
+uint8_t BusCheckConsole::_stuckLineCount(const Results& results) const {
+  const BusChecks::StuckLines& control = results.control.lines;
+  return (uint8_t)(bitCount(results.data.stuckHigh | results.data.stuckLow) +
+                   bitCount(results.address.stuckHigh | results.address.stuckLow) +
+                   bitCount(control.stuckHigh | control.stuckLow));
+}
+
 // The verdict where it is kept and looked for: the LED, the menu's mark and
-// the one line a captured log is searched for.
+// the one line a captured log is searched for, with what decided it - the
+// stuck lines, TEST*'s release and the reset check (`none` where there is no
+// Model I to press RESET on).
 TestOutcome BusCheckConsole::_announceOverall(const Results& results) {
   const TestOutcome overall = _overallOf(results);
   StatusLed::show(overall);
   Globals.setLastOutcome(TestArea::BUS_CHECK, overall);
   _failed = overall == TestOutcome::FAIL;
   const uint8_t inconclusiveCount = _inconclusiveCount(results);
-  const __FlashStringHelper* format = F("Diag: RESULT %S inconclusive=%u");
-  logByOutcome(overall, format, Text::outcomeWord(overall), inconclusiveCount);
+  const __FlashStringHelper* format =
+      F("Diag: RESULT %S inconclusive=%u stuck=%u release=%S reset=%S");
+  logByOutcome(overall, format, Text::outcomeWord(overall), inconclusiveCount,
+               _stuckLineCount(results), Text::outcomeWord(results.testRelease),
+               results.resetRun ? Text::outcomeWord(results.reset.outcome) : F("none"));
   return overall;
 }
 
@@ -1399,11 +1413,7 @@ void BusCheckConsole::_printOverall(const Results& results, TestOutcome overall)
   } else {
     // The next step depends on how much is wrong: one line points at that
     // line, several at something they share.
-    const BusChecks::StuckLines& control = results.control.lines;
-    const uint8_t stuckLines =
-        (uint8_t)(bitCount(results.data.stuckHigh | results.data.stuckLow) +
-                  bitCount(results.address.stuckHigh | results.address.stuckLow) +
-                  bitCount(control.stuckHigh | control.stuckLow));
+    const uint8_t stuckLines = _stuckLineCount(results);
     if (stuckLines > 1 && !_plan.listenForZ80) {
       printWrapped(*this, TX("Several lines are stuck: first make sure the Expansion Interface "
                              "has its power and the connector is seated."));
