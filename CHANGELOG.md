@@ -352,6 +352,15 @@ new, which makes it a minor version.
   the read-back, and an empty socket reads "ignored", as the write was. The decision is in
   `Detection.h`, with host tests on a bus that keeps its charge, on memory and on a ROM. The
   bench keeps no charge and cannot show it.
+- One refusal on an interface's outward connector. Advanced > Signal Gen said "Not on this
+  target" in a notification, which the 128 x 64 panels do not draw: there the press did
+  nothing visible. Its row now reads "No bus" until the next press, as every menu's refused
+  row does, and the notification says "No bus: EI outward". Bus Check there shows what
+  every refused test shows - "No bus: EI outward", and to move the cable and run Target -
+  where it had a sentence of its own with another remedy.
+- Bus Check asks for RESET only where there is one. With an Expansion Interface alone on
+  the cable it said "Then: press RESET on the Model I when asked to." and, a few lines
+  on, that there is no RESET to press.
 
 ### Report and log format
 

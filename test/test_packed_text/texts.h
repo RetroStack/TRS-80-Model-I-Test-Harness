@@ -75,7 +75,6 @@ const PlainText PLAIN_TEXTS[] = {
     {0x1C290AAEu, PackedTexts::T_1C290AAE, " Usage, at most: "},
     {0x1DC9A67Bu, PackedTexts::T_1DC9A67B, "IC References: "},
     {0x1E28A0F0u, PackedTexts::T_1E28A0F0, "SigGen: %S restarted, %S chosen again"},
-    {0x1E323F4Cu, PackedTexts::T_1E323F4C, "Not run: EI outward."},
     {0x1EC5DD90u, PackedTexts::T_1EC5DD90, "%S: RESULT PASS errors=0 ms=%lu"},
     {0x1EF7AFD8u, PackedTexts::T_1EF7AFD8,
      "Run this again: a takeover of the bus can go wrong. If the checksums repeat, the ROMs are a "
@@ -340,9 +339,6 @@ const PlainText PLAIN_TEXTS[] = {
     {0x7E1964F4u, PackedTexts::T_7E1964F4, "Report: keyboard=%S eiWrites=%S"},
     {0x7E9ADE76u, PackedTexts::T_7E9ADE76,
      "3. Switch on again. Leave the harness on: it remembers what failed."},
-    {0x7EB8B871u, PackedTexts::T_7EB8B871,
-     "Not run: the target is the outward connector of an Expansion Interface, where the harness "
-     "must not drive the bus. Target in the main menu says what is on the cable."},
     {0x7F6AB78Fu, PackedTexts::T_7F6AB78F,
      "Diag: keyboard scan %S (reads=%u elsewhere=%u in %u samples)"},
     {0x7FD7DD92u, PackedTexts::T_7FD7DD92,

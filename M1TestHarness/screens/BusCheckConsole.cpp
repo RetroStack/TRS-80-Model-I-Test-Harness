@@ -765,39 +765,36 @@ void BusCheckConsole::_executeOnce() {
   _ready = true;
 }
 
-// On a panel 128 pixels high or lower the intro is two lines, and the
-// refusal on the outward connector three more: the five a page that can
-// wait holds there (Paging::pageLines()).
+// On a panel 128 pixels high or lower the intro is one line, and the
+// refusal on the outward connector four more - the refusal, what to do, and
+// the way back in two: the five a page that can wait holds there
+// (Paging::pageLines()).
 void BusCheckConsole::_run() {
-  const bool small = isSmallDisplay();
   Paging::newPage(*this);
   setTextSize(1);
   printLineIn(*this, Ink::TEXT, TX("Running Bus Check..."));
-  if (small) {
-    printLine(*this, TX("Press RESET if asked."));
-  } else {
-    printWrapped(*this, TX("Then: press RESET on the Model I when asked to."));
-    println();
-  }
 
   setProgressValue(0);
   if (busMustNotBeTaken(busCheckWho())) {
     // Every step of this check drives a line. No result, in the log and the
-    // menu's mark before the text.
+    // menu's mark, before the text: the refusal every test shows here.
     logErr(TX("Diag: RESULT SKIPPED bus must not be taken"));
     Globals.clearLastOutcome(TestArea::BUS_CHECK);
-    if (small) {
-      printLineIn(*this, Ink::FAIL, TX("Not run: EI outward."));
-    } else {
-      printWrappedIn(*this, Ink::FAIL,
-                     TX("Not run: the target is the outward connector of an Expansion "
-                        "Interface, where the harness must not drive the bus. Target in the "
-                        "main menu says what is on the cable."));
-      println();
-    }
+    printBusRefused(*this);
     printWrappedIn(*this, Ink::YELLOW, Text::pressForWayBack());
     _aborted = true;  // the next screen is the main menu, or Diagnosis
     return;
+  }
+  // What the check does on this target. An Expansion Interface alone has no
+  // RESET to press: it says so below.
+  _plan = Target::busCheckPlan(Globals.getTarget());
+  if (_plan.resetButton) {
+    if (isSmallDisplay()) {
+      printLine(*this, TX("Press RESET if asked."));
+    } else {
+      printWrapped(*this, TX("Then: press RESET on the Model I when asked to."));
+      println();
+    }
   }
   StatusLed::working();
   logInfo(TX("Diag: START from=%S target=%S board=%S"), _launchedFromMenu ? F("menu") : F("boot"),
@@ -809,7 +806,6 @@ void BusCheckConsole::_run() {
   const ConsolePagingMode pagingAtEntry = getPagingMode();
   setAutoClearPaging(*this);
 
-  _plan = Target::busCheckPlan(Globals.getTarget());
   if (_plan.listenForZ80) {
     _listenForModel1();
   } else {

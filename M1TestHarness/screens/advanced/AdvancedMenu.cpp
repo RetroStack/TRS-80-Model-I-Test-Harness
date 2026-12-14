@@ -41,6 +41,10 @@ void AdvancedMenu::loop() {
 }
 
 Screen* AdvancedMenu::_getSelectedMenuItemScreen(int index) {
+  if (_refused.any()) {
+    _refused.clear();  // any press: the row shows its setting again
+    refreshMenu();
+  }
   if (index >= 0) {
     Globals.setMenuItem(MenuId::ADVANCED, (uint8_t)index);  // to come back to this row
   }
@@ -50,7 +54,9 @@ Screen* AdvancedMenu::_getSelectedMenuItemScreen(int index) {
     case ITEM_SIGNAL_GENERATOR:
       // It drives whatever line the operator points it at.
       if (busMustNotBeTaken(AdvancedSignalController::who())) {
-        notifyIfShown(*this, AdvancedSignalController::notOnThisTarget());
+        _refused.mark(ITEM_SIGNAL_GENERATOR);
+        refreshMenu();
+        notifyIfShown(*this, busRefusedText());
         return nullptr;
       }
       return makeScreen<SignalGeneratorMenu>();
@@ -73,6 +79,9 @@ Screen* AdvancedMenu::_getSelectedMenuItemScreen(int index) {
 // "LOW" beside Signal Gen while it holds TEST* LOW: the Model I's CPU is off
 // its bus and DRAM is not refreshed, here and in the oscilloscope too.
 const __FlashStringHelper* AdvancedMenu::_getMenuItemConfigValueF(uint8_t index) {
+  if (_refused.is(index)) {
+    return busRefusedRowValue();
+  }
   if (index == ITEM_SIGNAL_GENERATOR && AdvancedSignals.isTestSignalActive()) {
     return F("LOW");
   }

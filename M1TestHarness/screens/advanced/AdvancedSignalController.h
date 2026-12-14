@@ -62,9 +62,6 @@ class AdvancedSignalController {
   // (busMustNotBeTaken()) and where TEST* reads LOW already or stays high.
   static const __FlashStringHelper* who();
 
-  // "Not on this target": what a screen shows where the bus may not be taken.
-  static const __FlashStringHelper* notOnThisTarget();
-
   // Moves a setting to an option and brings the pins in line with it. Returns
   // what the screen should say about it - the bus refused, the DRAM not
   // refreshed - or nullptr.

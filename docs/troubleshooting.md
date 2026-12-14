@@ -39,7 +39,7 @@ Two questions come before any of the tables:
 | "LOOKS LIKE: EI outward?" | The cable is on the outward connector of an Expansion Interface, whose own buffers drive the bus there. Or it is on a Model I whose `RAS*` does not reach the cable: pin 1 of the edge connector | Switch off and move the cable to the Model I, or to the interface's own bus connector; on a Model I, clean its edge connector. Nothing takes the bus while this is the target |
 | "No bus: EI outward" on every test (in the log: "Bus: not taken ... outward connector") | Target is set to "EI outward" | Move the cable, then run Target again: once it hears `RAS*` it asks and proposes what is there |
 | Target: "Not asked: Target is EI outward and RAS* is still" | The cable has not moved, or the Model I behind it is off | Choose the target with UP and DOWN |
-| "Not on this target" on Signal Gen | Target is "EI outward": the generator would drive against the interface's buffers | Move the cable to the Model I or the interface's bus connector, then Main menu > Target |
+| "No bus: EI outward" on Signal Gen, or "No bus" beside it (in the log: "Bus: not taken (signal generator) ... outward connector") | Target is "EI outward": the generator would drive against the interface's buffers | Move the cable to the Model I or the interface's bus connector, then Main menu > Target |
 | The oscilloscope's bar has only Hold, Clear and Log | The same: on an interface's outward connector the generator's cells are left out | As above |
 
 ## Bus Check

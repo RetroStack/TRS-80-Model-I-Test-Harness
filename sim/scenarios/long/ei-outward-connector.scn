@@ -31,6 +31,7 @@ expect  "Bus: not taken (bus check), the target is an interface's outward connec
 expect  "[ERR ] Diag: RESULT SKIPPED bus must not be taken" 5000
 press   SELECT
 wait    "opening screen 'Main Menu'" 5000
+atmost  "Bus: not taken (bus check)" 1
 
 # HW Detection.
 select  "HW Detection"
@@ -49,6 +50,16 @@ refuse  "Keyboard: reset asked for"
 press   MENU
 wait    "opening screen 'Main Menu'" 5000
 refuse  "Keyboard: no key pressed"
+
+# Advanced > Signal Gen drives whatever line it is pointed at: refused, and
+# the row says so until the next press, as every menu's refused row does.
+select  "Advanced"
+wait    "opening screen 'Advanced'" 5000
+select  "Signal Gen"
+expect  "Bus: not taken (signal generator), the target is an interface's outward connector" 5000
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+refuse  "opening screen 'Signal Gen'"
 
 rules   clean
 fights  none

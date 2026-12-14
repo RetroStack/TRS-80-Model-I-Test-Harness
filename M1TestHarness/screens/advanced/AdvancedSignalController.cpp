@@ -337,10 +337,6 @@ const __FlashStringHelper* AdvancedSignalController::who() {
   return F("signal generator");
 }
 
-const __FlashStringHelper* AdvancedSignalController::notOnThisTarget() {
-  return F("Not on this target");
-}
-
 const __FlashStringHelper* AdvancedSignalController::askAgain(SignalRules::SignalHazard hazard,
                                                               GeneratorSetting setting) {
   if (hazard == SignalRules::SignalHazard::BOARD_DRIVES) {
@@ -396,7 +392,7 @@ const __FlashStringHelper* AdvancedSignalController::_chooseTest(bool asserted) 
   // The Advanced menu does not open the generator on such a target; a screen
   // that offers TEST* anyway is refused here.
   if (asserted && busMustNotBeTaken(who())) {
-    return notOnThisTarget();
+    return busRefusedText();
   }
   // TEST* read LOW already, or did not go LOW: the bus is not taken, the row
   // still says HIGH, and the log says why.
