@@ -415,6 +415,12 @@ new, which makes it a minor version.
   `[ERR ]` blamed a chip for a takeover the harness does not trust. A run stopped with MENU
   keeps them errors - its counts are real reads. A new scenario,
   `ram-chip-lines-inconclusive`.
+- ROM Detection's write check writes no second `RESULT`. Refused the bus, SELECT after a run
+  logged `ROM: RESULT SKIPPED bus not available` beside the run's own verdict and switched
+  the LED off; it now logs `ROM: write check not run, bus not available`, a warning, and the
+  run's verdict, LED and mark stay. SELECT and `SEL:Writes` are offered once a run has taken
+  the bus: after a refused run SELECT tried the bus again. Conventions 2.1 no longer says
+  that `showBusRefused()` clears a refused run's mark: the screen does.
 
 ### Host tests and checks
 

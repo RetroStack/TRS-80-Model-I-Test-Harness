@@ -89,6 +89,7 @@ const PlainText PLAIN_TEXTS[] = {
     {0x21AE4CEFu, PackedTexts::T_21AE4CEF, ", no answer "},
     {0x220B1C78u, PackedTexts::T_220B1C78,
      "Target: not asked, the target is EI outward and RAS* is still"},
+    {0x22A48288u, PackedTexts::T_22A48288, "ROM: write check not run, bus not available"},
     {0x23ED7FA0u, PackedTexts::T_23ED7FA0, "  INCONCLUSIVE (timeout)"},
     {0x243BCBD1u, PackedTexts::T_243BCBD1, " repeats "},
     {0x25607C58u, PackedTexts::T_25607C58,

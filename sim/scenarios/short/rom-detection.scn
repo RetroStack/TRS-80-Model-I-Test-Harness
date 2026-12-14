@@ -16,6 +16,14 @@ expect  "[WARN] ROM: RESULT INCONCLUSIVE type=- A=E076 B=F152 C=F88B" 60000
 press   SELECT
 expect  "ROM: writes ignored A=1 B=1 C=1 (shown, not judged)" 10000
 
+# TEST* held LOW from here: SELECT again is refused the bus. The run's
+# verdict stands - before 1.8.0 a second RESULT, SKIPPED, followed it, and
+# the LED went off.
+fault   net ~{TEST} low
+press   SELECT
+expect  "[WARN] ROM: write check not run, bus not available" 10000
+refuse  "ROM: RESULT SKIPPED"
+
 rules   clean
 fights  none
 refresh below 1750

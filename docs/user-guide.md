@@ -598,7 +598,9 @@ How to read it:
   `1000` and `2000`, each the inverse of what is there, and read back. "ignored" is what a
   ROM does; "kept, memory answers" means something that keeps bytes answers in the ROM's
   place, and what it held is put back. Shown, not judged. It writes, so it waits for you;
-  the board models show no fight on the bus for such a write on any revision.
+  the board models show no fight on the bus for such a write on any revision. It is offered
+  once a run has taken the bus (`SEL:Writes` in the footer); where the bus is not available
+  for it, it says so and the run's result stands.
 - **ROM Viewer** - `0x0000` to `0x33FF` as hex and characters; `RT` sends it to the serial
   port.
 - **ROM Dump** - sends the four areas to the serial port one after the other, each with its

@@ -15,12 +15,13 @@
 // What it does to the Model I. One takeover of the bus with DRAM refresh
 // running; it reads 13 KB and writes nothing. It starts when it is opened.
 //
-// SELECT afterwards, and only then, asks whether the ROM ignores writes:
-// one byte written at 0000, 1000 and 2000, each the inverse of what is
-// read there, and read back - where memory answers instead, what it held
-// is put back. Shown, not judged, and nothing for the ledger. The board
-// models show no fight on the bus for such a write on any revision: the
-// ROMs' selects are qualified by a read.
+// SELECT afterwards, and only after a run that took the bus, asks whether
+// the ROM ignores writes: one byte written at 0000, 1000 and 2000, each the
+// inverse of what is read there, and read back - where memory answers
+// instead, what it held is put back. Shown, not judged, and nothing for the
+// ledger: a refused bus writes no second RESULT. The board models show no
+// fight on the bus for such a write on any revision: the ROMs' selects are
+// qualified by a read.
 class ROMDetectionConsole : public ConsoleScreen {
  public:
   ROMDetectionConsole();
@@ -32,6 +33,8 @@ class ROMDetectionConsole : public ConsoleScreen {
 
  private:
   void _checkWrites();
+
+  bool _ran;  // the run took the bus: SELECT asks about writes
 };
 
 #endif  // ROM_DETECTION_CONSOLE_H

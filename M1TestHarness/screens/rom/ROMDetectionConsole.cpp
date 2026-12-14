@@ -31,11 +31,11 @@ const __FlashStringHelper* romDetectionWho() {
 
 }  // namespace
 
-ROMDetectionConsole::ROMDetectionConsole() : ConsoleScreen() {
+ROMDetectionConsole::ROMDetectionConsole() : ConsoleScreen(), _ran(false) {
   setTitleF(ScreenName::romDetection());
 
-  // Set button labels
-  const __FlashStringHelper* buttons[] = {Hint::back(), F("SEL:Writes")};
+  // SEL:Writes once a run has taken the bus (_executeOnce()).
+  const __FlashStringHelper* buttons[] = {Hint::back()};
   setButtonItemsF(buttons, countOf(buttons));
 }
 
@@ -50,6 +50,7 @@ void ROMDetectionConsole::_executeOnce() {
     Globals.clearLastOutcome(TestArea::ROM);
     return;
   }
+  _ran = true;
   StatusLed::working();
 
   // Nothing waits for a button while the bus is held: a page that fills up
@@ -155,6 +156,8 @@ void ROMDetectionConsole::_executeOnce() {
   println();
   printWrappedIn(*this, Ink::TEXT, TX("SELECT: does the ROM ignore writes? (3 bytes, put back)"));
   printWrapped(*this, Text::pressMenuForBack());
+  const __FlashStringHelper* buttons[] = {Hint::back(), F("SEL:Writes")};
+  setButtonItemsF(buttons, countOf(buttons));
 }
 
 void ROMDetectionConsole::close() {
@@ -168,7 +171,7 @@ Screen* ROMDetectionConsole::actionTaken(ActionTaken action, int8_t offsetX, int
     }
     return makeScreen<ROMMenu>();
   }
-  if ((action & BUTTON_SELECT) && pressIsDeliberate()) {
+  if ((action & BUTTON_SELECT) && _ran && pressIsDeliberate()) {
     _checkWrites();
   }
 
@@ -178,10 +181,16 @@ Screen* ROMDetectionConsole::actionTaken(ActionTaken action, int8_t offsetX, int
 // Three writes, one in each ROM area, and what they changed: nothing, on a
 // ROM. Six bus cycles, so it runs here rather than from loop(). Through
 // Model1Io, whose writes WriteGuard.h holds to the blocks they may reach.
+//
+// Shown, not judged: where the bus is refused it is said, and the run's
+// verdict stands - its RESULT line, its LED and the mark beside its row.
 void ROMDetectionConsole::_checkWrites() {
   BusScope bus;
   if (!bus.acquire(romDetectionWho())) {
-    showBusRefused(*this, F("ROM"));
+    logWarn(TX("ROM: write check not run, bus not available"));
+    println();
+    printBusRefused(*this);
+    M1Shield.display();
     return;
   }
   Model1Io io;
