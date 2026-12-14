@@ -93,6 +93,13 @@ new, which makes it a minor version.
   the first press shows "Again: Rev A drives" and logs `SigGen: Rev A drives RAS*, press
   again to drive`; the board's own level and Float are set at once. A new scenario,
   `siggen-reva-asks-again`. Read from the Rev A netlist; no Rev A has been measured.
+- `abort()` and `exit()` stop the harness with the bus let go. Both jump to `_exit`, which
+  falls through to avr-libc's halt - and the fault tables lie between the two (`FAR_FLASH`,
+  section `.fini7`): a pure virtual call, the one way known to reach `abort()`, would have
+  run table bytes as instructions, which can write any port while `TEST*` is held. A halt of
+  the sketch's own now comes first: interrupts off, every bus pin an input as at a reset,
+  `TEST*` last, and a loop. No such call is known. `scripts/size_check.sh` fails an image
+  whose `_exit` does not run into it, on every display CI builds.
 
 ### Verdicts
 

@@ -86,7 +86,10 @@ taking anything out, which let 1.7.0 put every feature into every build. The lar
 is 23,511 B below the budget CI holds, the budget 5,952 B below what the part holds. **The first 64 KB of flash is a limit of its own.**
 Every string and table the firmware reads with `F()`, `TX()`, `pgm_read_*`, `memcpy_P` or
 `strcpy_P` has to lie there, since those reads take a 16-bit address; `scripts/size_check.sh` fails an image whose flash data ends less than 256 bytes below
-it, and reports how much is left. A new screen class costs static RAM as well - its table of
+it, and reports how much is left. Tables too large for that room go after the code
+(`FAR_FLASH`, `FlashData.h`), between `_exit` and avr-libc's halt; `size_check.sh` also
+fails an image whose `_exit` does not run into the sketch's own halt first (1.8.0), so that
+`abort()` never runs them as code. A new screen class costs static RAM as well - its table of
 virtual functions is kept there, 62 bytes of it for a console screen (54 with library 1.4.0) -
 and so does a `switch` that only maps values.
 

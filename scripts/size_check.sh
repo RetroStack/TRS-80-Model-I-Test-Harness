@@ -46,6 +46,13 @@
 # bytes below 0x10000. Data meant for 32-bit reads goes after the code and
 # does not count.
 #
+# Fourth, what abort() and exit() run. Both jump to _exit, which falls
+# through the sections .fini8 to .fini0 into avr-libc's halt loop - and
+# FAR_FLASH puts the fault tables in .fini7, between the two (FlashData.h).
+# haltAtExit() in M1TestHarness.ino sits in .fini8: it has to be at _exit,
+# begin with cli and end in a jump to itself, or an abort() runs table bytes
+# as instructions (avr-nm and avr-objdump, which stand next to avr-size).
+#
 # The flash budget is the project's, not the part's: the part holds 253,952
 # bytes, and the budget is there so that growth is seen, not drifted into.
 # 200,000 until 1.3.0, whose build-outs brought the SSD1306 image to it;
@@ -138,4 +145,25 @@ if [ "$near_left" -lt "$NEAR_MARGIN" ]; then
   echo "ERROR: ${near_text}; it has to end at least ${NEAR_MARGIN} B below. Strings and tables beyond 0xFFFF are read as other bytes. Move a large table out of the first 64 KB, or make it smaller." >&2
   status=1
 fi
+
+# The halt at _exit: its address and size by avr-nm, its first and last
+# instruction by avr-objdump.
+objdump="$(dirname "$1")/$(basename "$1" | sed 's/size$/objdump/')"
+exit_hex="$("$nm" "$2" | awk '$3 == "_exit" { print $1 }')"
+halt_size_hex="$("$nm" -S "$2" | awk -v at="$exit_hex" '$1 == at && $4 ~ /haltAtExit/ { print $2 }')"
+halt_ends=""
+if [ -n "$exit_hex" ] && [ -n "$halt_size_hex" ] && [ $((0x$halt_size_hex)) -gt 0 ]; then
+  halt_ends="$("$objdump" -d --start-address="0x$exit_hex" \
+    --stop-address="$((0x$exit_hex + 0x$halt_size_hex))" "$2" |
+    awk -F '\t' '/^ *[0-9a-f]+:\t/ { if (first == "") first = $3; last = $3 " " $4 }
+                 END { print first "|" last }')"
+fi
+case "$halt_ends" in
+  "cli|rjmp .-2"*) ;;
+  *)
+    at_exit="$("$nm" -n "$2" | awk -v at="$exit_hex" '$1 == at && $3 != "_exit" && $3 != "exit" { print $3; exit }')"
+    echo "ERROR: _exit${exit_hex:+ (0x$exit_hex)} does not run into haltAtExit(), which begins with cli and ends in a loop${at_exit:+ - $at_exit is there}: abort() and exit() would run what lies in .fini7, the fault tables, as code. See M1TestHarness.ino." >&2
+    status=1
+    ;;
+esac
 exit "$status"

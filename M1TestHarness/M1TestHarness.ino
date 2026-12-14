@@ -58,20 +58,14 @@ Display_SH1106 displayProvider;
 #error "HARNESS_DISPLAY has no known value. See the list in config.h."
 #endif
 
-// A start that is not a reset - a call through a null pointer, or a stack
-// that ran into the heap, ends at address 0 - leaves every register as it
-// was. The bus pins can then still be outputs while TEST* is let go, driving
-// the Model I's bus against its own drivers, and Timer 2 can still have the
-// refresh interrupt on, which init() lets run before setup(). begin(2) does
-// not undo either: the library's buses believe they are inputs already. This
-// runs before the constructors and init(), the first moment there is, and
-// puts every pin of the bus where a reset puts it - an input without its
-// pull-up - and the refresh interrupt off; after a real reset it changes
-// nothing. The masks are the library's own, which ControlLines.cpp asserts.
-// (avr-libc runs .init3 after the stack and the zero register are set up; a
-// function there is naked and must not return.)
-void releaseBusAtStart() __attribute__((naked, used, section(".init3")));
-void releaseBusAtStart() {
+// Every pin of the bus where a reset puts it - an input without its
+// pull-up - and the refresh interrupt off: the data and address buses first,
+// then the strobes, and the shared lines with TEST* last, so that the Z80
+// gets its bus back from pins that no longer drive it. The masks are the
+// library's own, which ControlLines.cpp asserts. Inlined into the two naked
+// functions below, which have no frame to call it from.
+static inline void releaseBusPins() __attribute__((always_inline));
+static inline void releaseBusPins() {
   TIMSK2 &= (uint8_t)~(1 << OCIE2A);
   const uint8_t strobesD = PIN_RD_ON | PIN_IN_ON;
   const uint8_t strobesE = PIN_RAS_ON | PIN_CAS_ON;
@@ -93,6 +87,39 @@ void releaseBusAtStart() {
   PORTJ &= (uint8_t)~strobesJ;
   DDRL &= (uint8_t)~shared;
   PORTL &= (uint8_t)~shared;
+}
+
+// A start that is not a reset - a call through a null pointer, or a stack
+// that ran into the heap, ends at address 0 - leaves every register as it
+// was. The bus pins can then still be outputs while TEST* is let go, driving
+// the Model I's bus against its own drivers, and Timer 2 can still have the
+// refresh interrupt on, which init() lets run before setup(). begin(2) does
+// not undo either: the library's buses believe they are inputs already. This
+// runs before the constructors and init(), the first moment there is, and
+// releases the bus; after a real reset it changes nothing.
+// (avr-libc runs .init3 after the stack and the zero register are set up; a
+// function there is naked and must not return.)
+void releaseBusAtStart() __attribute__((naked, used, section(".init3")));
+void releaseBusAtStart() {
+  releaseBusPins();
+}
+
+// What abort() and exit() run. Both jump to _exit, which falls through the
+// sections .fini8 to .fini0 into a halt loop - and FAR_FLASH puts the fault
+// tables in .fini7 (FlashData.h): without this, an abort() - a pure virtual
+// call makes one - would run table bytes as instructions, which can write
+// any port while TEST* is held. This is the first code after _exit:
+// interrupts off, the zero register cleared (abort() comes from C, where it
+// is zero; a jump from anywhere else may not), the bus released as at a
+// reset, and a loop that never ends. The Model I runs on with its bus back.
+// .fini8 must stay non-empty, and this the code in it: scripts/size_check.sh
+// fails an image whose _exit is not this halt.
+void haltAtExit() __attribute__((naked, used, section(".fini8")));
+void haltAtExit() {
+  cli();
+  __asm__ __volatile__("clr __zero_reg__");
+  releaseBusPins();
+  for (;;) {}
 }
 
 // The DRAM refresh period: Timer 2 counts this many cycles plus one between
