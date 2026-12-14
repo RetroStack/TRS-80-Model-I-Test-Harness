@@ -77,7 +77,7 @@ Two questions come before any of the tables:
 | "Pin 39 and RAS*, CAS* fit no board together: see Bus Check." | What the edge connector's pin 39 says and what Bus Check found of `RAS*` and `CAS*` contradict each other | Run Bus Check again; a stuck `RAS*` or `CAS*` there explains it |
 | "does not fit: looks like ..." under Board Rev | The Board Rev setting is not among the boards that fit what was seen | Check the board's revision and set Board Rev ([user guide, Board Rev](user-guide.md#board-rev)) |
 | "Quick probes: ... failed" | A short look found a fault: a bit of video RAM or DRAM, the ROM's place, port FF or the keyboard | Diagnosis in the main menu names the parts |
-| "Not kept for Diagnosis: Target is not one with this board." | The test ran on a board the target says is not there, so the parts ledger does not keep it | Main menu > Target: say what is on the cable |
+| "Not kept for Diagnosis: Target does not have this board. If it is on the cable, set Main menu > Target." | The test ran on a board the target says is not there - or Target is not set, as at every start left with MENU, which keeps no Expansion Interface test - so the parts ledger does not keep it | Main menu > Target: say what is on the cable |
 
 ## Diagnosis
 
@@ -85,7 +85,7 @@ Two questions come before any of the tables:
 | --- | --- | --- |
 | "No table of parts for ..." | The ledger has the parts of a Rev G main board, with an Expansion Interface or without, and of an interface alone | If the machine is a Rev G, set Board Rev. What was recorded is kept. On another board the failures are listed and no part is named |
 | "Nothing answers", then a long list of suspects | The Model I is off or the cable is not seated. Everything fails then, and the list is what could explain everything | Power and connector first. The list means something only if the machine is on |
-| "Everything failed once and has answered since" | A test ran while the Model I was off or the cable loose, and later ones found it answering. The failures of then are still in the ledger | LEFT and RIGHT on Diagnosis (clear the ledger), and run the tests again with the machine on |
+| "Everything failed once and has answered since" | A test ran while the Model I was off or the connector loose, and later ones found it answering. The failures of then are still in the ledger | LEFT and RIGHT on Diagnosis (clear the ledger), and run the tests again with the machine on |
 | "The Expansion Interface gives no sign of itself" | The interface is not on the cable or has no power | Its own supply, then the cable |
 | Several suspects for one failure | No test can tell them apart: they sit on the same line. [reference/parts-coverage.md](reference/parts-coverage.md) lists which parts go together | Run the test NEXT names; it is chosen to split them. What is left is a choice by socket: the cheapest, or the one that is socketed, first |
 | Undecided parts | They failed together with a suspect - every chip on a data line that something holds low | Mend the suspect first, then run the tests again |

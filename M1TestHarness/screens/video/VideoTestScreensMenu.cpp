@@ -34,9 +34,9 @@ const uint8_t TEST_SCREEN_LABEL_SIZE = FlashList::longest(TEST_SCREEN_LABELS) + 
 // What the Model I's monitor should show for each screen, in the order of
 // the menu, and last All Characters in 32-character mode. The character
 // generator cannot be read from the bus, so looking is the whole test, and
-// this says what to look for. A notification is 12 pixels to the character:
-// 19 of them fit a 240-pixel panel.
-const uint8_t TEST_SCREEN_EXPECT_SIZE = 20;
+// this says what to look for, each a notification (Texts.h): an entry that
+// does not fit one does not compile.
+const uint8_t TEST_SCREEN_EXPECT_SIZE = NOTIFICATION_CHARS + 1;
 const char TEST_SCREEN_EXPECT[][TEST_SCREEN_EXPECT_SIZE] PROGMEM = {
     "256 codes, 4 times", "Border, all 4 edges", "Every cell lit",     "Screen blank",
     "Every cell an @",    "Every cell: 0x00",    "256 codes, 2 times",

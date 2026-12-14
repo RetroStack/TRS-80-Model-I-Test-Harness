@@ -361,6 +361,22 @@ new, which makes it a minor version.
 - Bus Check asks for RESET only where there is one. With an Expansion Interface alone on
   the cable it said "Then: press RESET on the Model I when asked to." and, a few lines
   on, that there is no RESET to press.
+- Video's Char Mode no longer shows `64` as if it had been read when the menu could not take
+  the bus as it opened: the row reads `No bus` until the next press, and `?` until the mode
+  is read. Char Gen says `Not set` before the harness has written one, where it said
+  `Unknown` (the report's `not written`).
+- EI Writes' confirmation fits a 240-pixel panel: "RIGHT again: start", where "RIGHT again
+  to start" was cut to "RIGHT again to s...". Every notification text kept as an array is
+  checked against the 19 characters such a panel shows when the firmware is built
+  (`fitsNotification()`, `Texts.h`), where four files each had a check of their own. The log
+  line is unchanged.
+- Messages that say what to do. A test the ledger does not keep says "Not kept for
+  Diagnosis: Target does not have this board. If it is on the cable, set Main menu >
+  Target." Diagnosis asks "was the Model I off, or the connector loose? Clear the ledger
+  (LEFT) and run the tests again.", offers "NEXT: DRAM Tests (RIGHT): tests every cell" and
+  lists "and 3 more suspects", as the log does. Diagnosis and EI Check ask one question of
+  an interface that gives no sign of itself: "Is the Expansion Interface on the cable, and
+  does it have power? It has a supply of its own."
 
 ### Report and log format
 

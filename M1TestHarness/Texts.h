@@ -48,6 +48,10 @@ PackedText diagnosisNamesParts();
 // "Is the Model I on, and the connector seated?" The cheapest cause, named
 // first (conventions 2.5), as a sentence of its own after what was measured.
 PackedText isModelIOn();
+// The same for an Expansion Interface that gives no sign of itself: "Is the
+// Expansion Interface on the cable, and does it have power? It has a supply
+// of its own."
+PackedText isInterfaceOn();
 // "DRAM size is not set. Set DRAM > DRAM Size, or run HW Detection."
 PackedText dramSizeNotSet();
 
@@ -208,6 +212,15 @@ void setMenuFooter(ContentScreen& menu, bool withBack = true);
 // own content.
 void notifyIfShown(ContentScreen& screen, const __FlashStringHelper* text,
                    unsigned long durationMs = 3000);
+// What a notification shows whole: 12 pixels to the character, so 19 on a
+// 240-pixel panel, the narrowest that draws one. Library 2.2.1 cuts a longer
+// text to 16 characters and "...".
+const uint8_t NOTIFICATION_CHARS = 19;
+// Whether a text fits one, by its sizeof - its end included:
+// static_assert(fitsNotification(sizeof(NOTICE)), "...").
+constexpr bool fitsNotification(size_t sizeWithEnd) {
+  return sizeWithEnd <= NOTIFICATION_CHARS + 1u;
+}
 
 // A menu that runs over a page on the panels 128 pixels high or lower says in
 // its title which page is shown: "Main Menu 2/3" (MenuPages.h). From the

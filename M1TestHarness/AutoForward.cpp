@@ -2,12 +2,20 @@
 
 #include <ConsoleScreen.h>
 
-// The text names the duration, so the two are tied here.
+#include "./Texts.h"
+
+namespace {
+
+// A notification (Texts.h). The text names the duration, so the two are tied
+// here.
+const char AUTO_FORWARD_NOTICE[] PROGMEM = "Next screen in 5 s";
+static_assert(fitsNotification(sizeof(AUTO_FORWARD_NOTICE)), "a notification fits");
 static_assert(BOOT_AUTO_FORWARD_MS == 5000, "the auto-forward notice says 5 seconds");
+
+}  // namespace
+
 void announceAutoForward(ConsoleScreen& console) {
-  // 18 characters: a notification is 12 pixels to the character, and a
-  // 240-pixel panel shows 19 of them.
-  const __FlashStringHelper* notice = F("Next screen in 5 s");
+  const __FlashStringHelper* notice = (const __FlashStringHelper*)AUTO_FORWARD_NOTICE;
   if (console.isSmallDisplay()) {
     console.println(notice);
   } else {

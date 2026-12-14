@@ -47,6 +47,19 @@ expect  "[ERR ] Bus: not taken (ROM viewer), TEST* is already LOW" 5000
 expect  "[ERR ] ROM: DUMP SKIPPED bus not available" 5000
 press   MENU
 wait    "opening screen 'ROM'" 5000
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+
+# The Video menu reads the character mode as it opens, refused here: Char
+# Mode reads "No bus", then "?" - before 1.8.0 it showed 64 as if read.
+select  "Video"
+wait    "opening screen 'Video'" 5000
+expect  "[ERR ] Bus: not taken (video menu), TEST* is already LOW" 5000
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+refuse  "Video: character mode"
+select  "ROM"
+wait    "opening screen 'ROM'" 5000
 
 # ROM Detection is refused the bus: no result. Its write check is offered
 # only after a run that took the bus - before 1.8.0 SELECT tried the bus

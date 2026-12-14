@@ -113,17 +113,17 @@ class DiagnosisConsole::Page : public Ledger::Reader {
     }
     printWrappedIn(_console, Ink::WARN,
                    TX("Everything failed once and has answered since: was the Model I "
-                      "off, or the cable loose? LEFT, and run the tests again."));
+                      "off, or the connector loose? Clear the ledger (LEFT) and run the "
+                      "tests again."));
   }
 
   void interfaceSilent() override {
     if (_parts) {
       return;
     }
-    printWrappedIn(_console, Ink::WARN,
-                   TX("The Expansion Interface gives no sign of itself. Is it on the "
-                      "cable, and has it power? It has a supply of its own. If it has, "
-                      "read on."));
+    printWrappedIn(_console, Ink::WARN, TX("The Expansion Interface gives no sign of itself."));
+    printWrapped(_console, Text::isInterfaceOn());
+    printWrapped(_console, TX("If it is, read on."));
   }
 
   void swapPending(const char* from, const char* with, SwapCheck::Outcome outcome,
@@ -222,9 +222,9 @@ class DiagnosisConsole::Page : public Ledger::Reader {
       return;
     }
     setTextInk(_console);
-    printText(_console, TX("...and "));
+    printText(_console, TX("and "));
     _console.print(count);
-    printLine(_console, TX(" more"));
+    printLine(_console, TX(" more suspects"));
   }
 
   void failure(const char* what, Ledger::Failure kind) override {
@@ -558,7 +558,7 @@ void DiagnosisConsole::_executeOnce() {
     } else {
       printText(*this, TX("NEXT: "));
       print(Ledger::areaName((TestArea)_next));
-      printLine(*this, TX(" (RIGHT): every cell"));
+      printLine(*this, TX(" (RIGHT): tests every cell"));
     }
   }
 

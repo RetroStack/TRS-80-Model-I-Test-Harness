@@ -21,11 +21,11 @@ constexpr uint16_t KEY_POLL_MS = 100;  // how often the key matrix is read
 
 // A reset of the progress has to be asked for twice within this time.
 
-// Notifications: 12 pixels to the character, 19 of them fit a 240-pixel
-// panel. The log lines say them in full.
+// Notifications (Texts.h); the log lines say them in full.
 const char KEYS_CLOSED_NOTICE[] PROGMEM = "Keys read closed";
 const char RESET_AGAIN_NOTICE[] PROGMEM = "RT again: reset";
-static_assert(sizeof(KEYS_CLOSED_NOTICE) <= 20 && sizeof(RESET_AGAIN_NOTICE) <= 20,
+static_assert(fitsNotification(sizeof(KEYS_CLOSED_NOTICE)) &&
+                  fitsNotification(sizeof(RESET_AGAIN_NOTICE)),
               "a notification fits a 240-pixel panel");
 
 // What a key's cell looks like is KeyGeometry::faceOf()'s.

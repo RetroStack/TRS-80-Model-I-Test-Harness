@@ -153,11 +153,11 @@ PackedText busUnreliableText() {
 
 namespace {
 
-// A notification is 12 pixels to the character: 19 of them fit a 240-pixel
-// panel.
+// Each a notification (Texts.h).
 const char BUS_REFUSED[] PROGMEM = "Bus not available";
 const char BUS_REFUSED_OUTWARD[] PROGMEM = "No bus: EI outward";
-static_assert(sizeof(BUS_REFUSED) <= 20 && sizeof(BUS_REFUSED_OUTWARD) <= 20,
+static_assert(fitsNotification(sizeof(BUS_REFUSED)) &&
+                  fitsNotification(sizeof(BUS_REFUSED_OUTWARD)),
               "a refusal fits a notification");
 
 }  // namespace

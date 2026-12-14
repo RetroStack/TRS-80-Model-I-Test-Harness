@@ -648,9 +648,11 @@ Needs the Model I's cassette cable connected to the shield.
   screen flickers while it runs. On a US board without the lower-case modification
   **bit 6 is "n/a (not tested)"**: such a board has no chip for it. If your machine has the
   modification and the line still says n/a, set Lowercase Mod below.
-- **Char Mode** - 64 or 32 characters to the line. The value is read back from the machine.
+- **Char Mode** - 64 or 32 characters to the line. The value is read back from the machine:
+  `?` until it could be, and `No bus` until the next press where the menu could not take
+  the bus as it opened.
 - **Char Gen** - character generator A or B, on machines that have two. It cannot be read
-  back: the value is what the harness wrote last.
+  back: the value is what the harness wrote last, `Not set` before it has written one.
 - **Lowercase Mod** - whether the machine has the lower-case modification. HW Detection
   sets it; this is for when it could not. The parts ledger has no place for the chip it adds:
   its bit (video bit 6) is tested by VRAM Tests and left out of the ledger - and what the

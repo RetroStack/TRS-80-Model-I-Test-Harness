@@ -46,6 +46,12 @@ PackedText isModelIOn() {
   return TX("Is the Model I on, and the connector seated?");
 }
 
+PackedText isInterfaceOn() {
+  return TX(
+      "Is the Expansion Interface on the cable, and does it have power? It has a supply of its "
+      "own.");
+}
+
 PackedText dramSizeNotSet() {
   return TX("DRAM size is not set. Set DRAM > DRAM Size, or run HW Detection.");
 }
@@ -55,7 +61,9 @@ PackedText diagnosisNamesParts() {
 }
 
 PackedText notKeptForDiagnosis() {
-  return TX("Not kept for Diagnosis: Target is not one with this board.");
+  return TX(
+      "Not kept for Diagnosis: Target does not have this board. If it is on the cable, set "
+      "Main menu > Target.");
 }
 
 namespace {

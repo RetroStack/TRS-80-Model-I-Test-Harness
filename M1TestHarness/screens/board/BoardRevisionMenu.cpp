@@ -12,10 +12,9 @@ namespace {
 
 // How long the Revision A caution waits for the confirming second press.
 
-// A notification is 12 pixels to the character: 19 of them fit a 240-pixel
-// panel. The log line says it in full.
+// A notification (Texts.h); the log line says it in full.
 const char REV_A_NOTICE[] PROGMEM = "Rev A: press again";
-static_assert(sizeof(REV_A_NOTICE) <= 20, "a notification fits a 240-pixel panel");
+static_assert(fitsNotification(sizeof(REV_A_NOTICE)), "a notification fits a 240-pixel panel");
 
 }  // namespace
 

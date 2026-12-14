@@ -50,7 +50,10 @@ const __FlashStringHelper* eiWritesWho() {
   return F("EI Writes");
 }
 
-const char EI_WRITES_AGAIN[] PROGMEM = "RIGHT again to start";
+// A notification, which a longer text would not fit on a 240-pixel panel; the
+// log line says it in full.
+const char EI_WRITES_AGAIN[] PROGMEM = "RIGHT again: start";
+static_assert(fitsNotification(sizeof(EI_WRITES_AGAIN)), "a notification (Texts.h)");
 
 }  // namespace
 
@@ -558,8 +561,8 @@ void EiCheckConsole::_runCheck() {
   printVerdict(*this, outcome);
   setTextInk(*this);
   if (silent) {
-    printWrapped(*this, TX("Nothing answers. Is the interface on the cable, and does it have "
-                           "power? It has a supply of its own."));
+    printWrapped(*this, TX("Nothing answers."));
+    printWrapped(*this, Text::isInterfaceOn());
   } else if (!trusted) {
     printWrapped(*this, busUnreliableText());
   } else if (failed && kept) {

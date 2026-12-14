@@ -5,15 +5,18 @@
 
 #include "../../HeldLineGate.h"
 #include "../../RefusedRow.h"
+#include "../../globals.h"
 
 // The Video menu: the screen mirror, the video RAM viewer and tests, the
 // test screens, and three settings.
 //
 // What it does to the Model I. Opening the menu takes the bus once to read
-// the character mode from port 0xFF. "Char Mode" and "Char Gen" each write
-// that port; the mode is read back afterwards, the character generator
-// cannot be and is shown as last written. "Lowercase Mod" is a setting of
-// the harness alone: whether bit 6 of video RAM is tested as memory.
+// the character mode from port 0xFF: "?" until it is read, "No bus" until
+// the next press where the bus was refused. "Char Mode" and "Char Gen" each
+// write that port; the mode is read back afterwards, the character generator
+// cannot be and is shown as last written, "Not set" before. "Lowercase Mod"
+// is a setting of the harness alone: whether bit 6 of video RAM is tested as
+// memory.
 class VideoMenu : public MenuScreen {
  public:
   VideoMenu();
@@ -29,10 +32,11 @@ class VideoMenu : public MenuScreen {
  private:
   uint8_t _titlePage = 0xFF;  // the page the title says (showMenuPage)
   RefusedRow _refused;
-  // The character mode as port 0xFF last read. It is read when the menu
-  // opens and after a toggle, and shown from here in between: reading it
-  // takes the bus. The other two settings are kept in Globals.
-  bool _is64CharMode;
+  // The character mode as port 0xFF last read, UNKNOWN until it has been.
+  // It is read when the menu opens and after a toggle, and shown from here
+  // in between: reading it takes the bus. The other two settings are kept
+  // in Globals.
+  CharMode _charMode;
 
   void _toggleCharacterMode();
   void _toggleCharacterGen();

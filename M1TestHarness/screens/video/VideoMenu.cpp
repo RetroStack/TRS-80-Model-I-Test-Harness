@@ -29,17 +29,19 @@ VideoMenu::VideoMenu() : MenuScreen() {
   setMenuItemsF(menuItems, countOf(menuItems));
   _setSelectedMenuItemIndex(Globals.getMenuItem(MenuId::VIDEO));  // where it was left
 
-  _is64CharMode = true;  // the power-on mode, until open() has read the port
+  _charMode = CharMode::UNKNOWN;  // until open() has read the port
 }
 
 bool VideoMenu::open() {
-  // Take the bus to read the current character mode. Without the bus the
-  // mode keeps its default and nothing is read.
+  // Take the bus to read the current character mode. Without the bus
+  // nothing is read, and the row says why until the next press.
   BusScope bus;
   const bool busTaken = bus.acquire(F("video menu"));
   if (busTaken) {
-    _is64CharMode = Globals.cassette.is64CharacterMode();
+    _charMode = Globals.cassette.is64CharacterMode() ? CharMode::CHARS_64 : CharMode::CHARS_32;
     bus.release();
+  } else {
+    _refused.mark(ITEM_CHARACTER_MODE);
   }
 
   // Call parent implementation
@@ -117,7 +119,9 @@ const __FlashStringHelper* VideoMenu::_getMenuItemConfigValueF(uint8_t index) {
     case ITEM_VRAM_TEST_SUITE:  // the result of the last run
       return Globals.getLastOutcomeMark(TestArea::VRAM);
     case ITEM_CHARACTER_MODE:
-      return _is64CharMode ? F("64") : F("32");
+      return _charMode == CharMode::CHARS_64   ? F("64")
+             : _charMode == CharMode::CHARS_32 ? F("32")
+                                               : F("?");  // not read yet
     case ITEM_CHARACTER_GEN:  // the last one this menu selected; it cannot be read back
       switch (Globals.getCharGenWritten()) {
         case CharGen::A:
@@ -127,7 +131,7 @@ const __FlashStringHelper* VideoMenu::_getMenuItemConfigValueF(uint8_t index) {
         case CharGen::UNKNOWN:
           break;
       }
-      return F("Unknown");
+      return F("Not set");  // the report's "not written"
     case ITEM_LOWER_CASE_MOD:
       return Globals.getHasLowerCaseMod() ? F("Yes") : F("No");
   }
@@ -162,17 +166,17 @@ void VideoMenu::_toggleCharacterMode() {
   Globals.setCharModeWritten(want64 ? CharMode::CHARS_64 : CharMode::CHARS_32);
 
   // What the menu shows is what the port reads now.
-  _is64CharMode = Globals.cassette.is64CharacterMode();
+  const bool reads64 = Globals.cassette.is64CharacterMode();
+  _charMode = reads64 ? CharMode::CHARS_64 : CharMode::CHARS_32;
   bus.release();
 
   // One line, after the fact. A read-back that differs from what was written
   // is the evidence that settles the timing question, so it is a warning.
-  if (_is64CharMode == want64) {
-    logInfo(TX("Video: character mode %u set, port reads %u"), want64 ? 64 : 32,
-            _is64CharMode ? 64 : 32);
+  if (reads64 == want64) {
+    logInfo(TX("Video: character mode %u set, port reads %u"), want64 ? 64 : 32, reads64 ? 64 : 32);
   } else {
     logWarn(TX("Video: character mode %u set, but port reads %u"), want64 ? 64 : 32,
-            _is64CharMode ? 64 : 32);
+            reads64 ? 64 : 32);
   }
 
   // Redraw the menu to show updated config value
