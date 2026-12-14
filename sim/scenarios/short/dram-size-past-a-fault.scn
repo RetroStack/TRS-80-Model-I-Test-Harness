@@ -1,0 +1,30 @@
+name    Rev G with Expansion Interface, one of its DRAMs out: the size detection counts past the fault is named as the fault
+
+# Z13 of the Expansion Interface holds bit 3 of 8000-BFFF. Detection measures
+# 16K, ends its scan at 8000 with bit 3 wrong, and sets the size to 32K: the
+# bank the fault is in, so that the tests reach it (long/ei-dram-chip-removed
+# runs them). That size is detection's, not what answered: the log says
+# "assumed" after it, as the screen does. DRAM Tests' first page then names
+# the fault where the errors are; before 1.8.0 it called them "to be
+# expected", as for a size set above the memory that is there
+# (dram-single-no-memory keeps that warning).
+
+target  model-i+ei revg
+fault   remove ei:Z13
+
+expect  "Detect: DRAM scan ended at 8000 (wrote A4/5B, read AC/5B)" 90000
+expect  "Config: DRAM size 0KB -> 32KB" 5000
+expect  " dramDetected=16KB dramSize=32KB assumed" 30000
+wait    "opening screen 'Main Menu'" 30000
+
+select  "DRAM"
+wait    "opening screen 'DRAM'" 5000
+select  "DRAM Tests"
+wait    "opening screen 'DRAM Tests'" 5000
+expect  "[WARN] DRAM: testing 32KB, detected 16KB and a fault at 8000" 5000
+press   MENU
+wait    "opening screen 'DRAM'" 5000
+
+rules   clean
+fights  none
+refresh below 1750

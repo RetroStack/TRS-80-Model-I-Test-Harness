@@ -73,24 +73,39 @@ void RAMTestSuiteConsole::_introDram() {
 
   // More is about to be tested than detection found: where no memory
   // answers every pass fails, and the summary would read like eight dead
-  // chips. Or less: a pass then says nothing about the memory above.
+  // chips. Or less: a pass then says nothing about the memory above. More
+  // that the operator did not choose is detection's own size: the 16K bank
+  // a faulty chip or a repeat ended the scan in (Detection::configuredDram),
+  // and the errors there are that fault, not memory that is missing.
   const uint16_t detectedKB = Globals.getDetectedDRAMSizeKB();
   if (detectedKB != 0 && dramSizeKB != detectedKB) {
     setInk(*this, Ink::WARN);
     // Put together here, and wrapped between its words on every panel.
+    // dramEnd() is 32 bits wide and %04X takes 16: each end is of the
+    // smaller of the two sizes, below 48 KB, so it fits.
     char warning[64];
-    if (dramSizeKB > detectedKB) {
+    const bool pastFault = dramSizeKB > detectedKB && !Globals.isDRAMSizeChosen();
+    if (pastFault) {
+      snprintf_P(warning, sizeof(warning),
+                 PSTR("Detection found a fault at %04X: errors there are the fault."),
+                 (uint16_t)MemoryMap::dramEnd(detectedKB));
+    } else if (dramSizeKB > detectedKB) {
       snprintf_P(warning, sizeof(warning),
                  PSTR("Only %uKB was detected: errors from %04X up are to be expected."),
-                 detectedKB, MemoryMap::dramEnd(detectedKB));
+                 detectedKB, (uint16_t)MemoryMap::dramEnd(detectedKB));
     } else {
       snprintf_P(warning, sizeof(warning), PSTR("%uKB was detected: from %04X up is not tested."),
-                 detectedKB, MemoryMap::dramEnd(dramSizeKB));
+                 detectedKB, (uint16_t)MemoryMap::dramEnd(dramSizeKB));
     }
     printWrappedRam(*this, warning);
     println();
     setTextInk(*this);
-    logWarn(TX("DRAM: testing %uKB, detected %uKB"), dramSizeKB, detectedKB);
+    if (pastFault) {
+      logWarn(TX("DRAM: testing %uKB, detected %uKB and a fault at %04X"), dramSizeKB, detectedKB,
+              (uint16_t)MemoryMap::dramEnd(detectedKB));
+    } else {
+      logWarn(TX("DRAM: testing %uKB, detected %uKB"), dramSizeKB, detectedKB);
+    }
   }
 
   _printStartPrompt();

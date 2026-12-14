@@ -469,8 +469,11 @@ void logSystemReport() {
 }
 
 const __FlashStringHelper* dramSizeAssumedText() {
-  const bool assumed = Globals.getDetectedDRAMSizeKB() == 0 && !Globals.isDRAMSizeChosen() &&
-                       Globals.getDRAMSizeKB() != 0;
+  // Detection set it to other than what answered: the fallback, or the bank
+  // a fault ended the scan in (Detection::configuredDram's "assumed").
+  const uint16_t sizeKB = Globals.getDRAMSizeKB();
+  const bool assumed =
+      !Globals.isDRAMSizeChosen() && sizeKB != 0 && sizeKB != Globals.getDetectedDRAMSizeKB();
   return assumed ? F(" assumed") : F("");
 }
 

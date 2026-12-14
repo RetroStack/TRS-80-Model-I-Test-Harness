@@ -24,10 +24,15 @@ select  "DRAM Single"
 wait    "opening screen 'DRAM Single'" 5000
 select  "Repeated Write"
 wait    "opening screen 'DRAM Single'" 5000
+# The size was set here, above what was detected: the first page warns
+# that errors from 8000 up are to be expected, and names no fault
+# (dram-size-past-a-fault is the size detection set past one).
+expect  "[WARN] DRAM: testing 32KB, detected 16KB" 5000
 press   RIGHT
 expect  "DRAM: START range=4000-BFFF" 10000
 expect  "[ERR ] DRAM: RESULT FAIL errors=32768 first=8000" 120000
 refuse  "DRAM: RESULT PASS"
+refuse  "detected 16KB and a fault"
 
 rules   clean
 fights  none

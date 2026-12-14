@@ -498,6 +498,7 @@ const PlainText PLAIN_TEXTS[] = {
     {0xB9DA7C86u, PackedTexts::T_B9DA7C86,
      "A bad contact, or a fault the chip's new place does not use. Clear the ledger (LEFT), swap "
      "back and run the tests: if it fails again, it is the chip."},
+    {0xBA58AE61u, PackedTexts::T_BA58AE61, "DRAM: testing %uKB, detected %uKB and a fault at %04X"},
     {0xBA58E57Du, PackedTexts::T_BA58E57D, "No table of parts for "},
     {0xBB5D0C07u, PackedTexts::T_BB5D0C07, "Bit "},
     {0xBC6A8E62u, PackedTexts::T_BC6A8E62, "    and more"},

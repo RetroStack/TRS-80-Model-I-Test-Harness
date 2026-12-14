@@ -572,7 +572,9 @@ How to read it:
   takeovers, the bus was not reliable and the counts say nothing about the chips. Run it
   again; if that repeats, run Bus Check.
 - If you have set more memory than was detected, the first page warns that errors above the
-  detected size are to be expected.
+  detected size are to be expected. Where detection itself counted in the 16K bank a fault
+  ended its scan in, the page names the fault instead ("Detection found a fault at 8000"):
+  the errors there are that fault.
 
 ## ROM
 

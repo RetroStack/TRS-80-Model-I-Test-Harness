@@ -264,6 +264,14 @@ new, which makes it a minor version.
   a whole 16K, and HW Detection measures in 4K steps: a 28K run headed its second bank
   "Exp. Interface 8000-BFFF", where only `8000-AFFF` was tested, and the rest could be taken
   for tested good. It now says `8000-AFFF`.
+- DRAM Tests names the fault HW Detection counted the size past. Where the count ends at
+  memory with a bit or two wrong, or at memory that repeats, detection sets the size to the
+  end of that 16K bank so that the tests reach it - and the first page then said "Only 16KB
+  was detected: errors from 8000 up are to be expected", steering the repair away from the
+  fault. It now says "Detection found a fault at 8000: errors there are the fault.", and the
+  log `DRAM: testing 32KB, detected 16KB and a fault at 8000`; a size you set above the
+  memory keeps the old warning. The `Detect: RESULT` and `Report:` lines say `assumed` after
+  such a size, as the screen did. A new scenario, `dram-size-past-a-fault`.
 
 ### Report and log format
 

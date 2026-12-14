@@ -134,8 +134,9 @@ void HardwareDetectionConsole::_executeOnce() {
   if (!_probed) {
     logBusSkipped(F("Detect"));
   } else {
-    // One key a value: what answered, and what is set - "assumed" where
-    // nothing answered and the size is the fallback, not a measurement.
+    // One key a value: what answered, and what is set - "assumed" where it
+    // is not a measurement: the fallback where nothing answered, or the bank
+    // a fault ended the scan in.
     const __FlashStringHelper* format =
         F("Detect: RESULT %S board=%S lowerCase=%S dramDetected=%uKB dramSize=%uKB%S");
     const __FlashStringHelper* lowerCase = Globals.getHasLowerCaseMod() ? F("Yes") : F("No");
