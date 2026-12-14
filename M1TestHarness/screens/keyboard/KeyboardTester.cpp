@@ -587,6 +587,7 @@ Screen* KeyboardTester::actionTaken(ActionTaken action, int8_t offsetX, int8_t o
       _page.tick();
     } else if ((action & RIGHT_ANY) && pressIsDeliberate()) {
       _record();
+      oneActionPerPress();  // recorded once, however long RIGHT is held
     } else {
       return nullptr;
     }
@@ -643,6 +644,7 @@ void KeyboardTester::_askOrReset() {
   if (asked && !pressIsDeliberate()) {
     return;  // the stick that asked, still held: it does not answer
   }
+  oneActionPerPress();  // the press that asks does not also answer
   if (!asked) {
     _resetAsk.arm(now);
     logInfo(TX("Keyboard: reset asked for, press again to reset"));
@@ -668,6 +670,7 @@ void KeyboardTester::_switchMode(uint8_t step) {
     return;
   }
   _currentMode = (Mode)(((uint8_t)_currentMode + step) % MODE_COUNT);
+  oneActionPerPress();  // one view a press: each is drawn whole
   _updateModeTitle();
   _needsFullRedraw = true;
   _headerStale = true;

@@ -120,7 +120,9 @@ Screen* SignalGeneratorMenu::_getSelectedMenuItemScreen(int index) {
     return nullptr;  // not a row of this menu
   }
 
-  // A press chooses the next option of the row's setting.
+  // A press chooses the next option of the row's setting, or asks first:
+  // once, however long it is held.
+  oneActionPerPress();
   const GeneratorSetting setting = (GeneratorSetting)index;
   const uint8_t next = SignalRules::nextOption(setting, AdvancedSignals.option(setting));
   if (!_confirmPress(setting, next)) {

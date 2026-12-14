@@ -305,10 +305,14 @@ are not lost.
 - [x] `Display_ST7735` turns the panel to landscape (`setRotation(3)`) and reports 128 x 160:
       every layout then runs below its last row. The sketch reported 160 x 128 (1.3.0); in
       2.2.1 the library does, and the sketch uses it as it is (1.4.0).
-- [ ] `MenuScreen` selects the marked row again while the joystick is held right - in 2.2.1
-      after 400 ms, then every 120 ms (`InputKernel.cpp`): a held stick opens a screen, then
-      reaches it as a press, and toggles a setting row. The sketch makes runs and second presses take a
-      button (`pressIsDeliberate()`, 1.3.0).
+- [ ] A direction that is held - LEFT, RIGHT, UP, DOWN, or the stick - is sent again in 2.2.1
+      after 400 ms, then every 120 ms (`InputKernel.cpp`), as a new press, and `MenuScreen`
+      selects the marked row again on each LEFT or RIGHT: one long press answers its own
+      "again?", toggles a setting row and repeats a write. The sketch drops the held press
+      after every such action and question (`oneActionPerPress()`, `dropHeldInput()` of
+      2.2.0; 1.8.0), and runs and second presses take a button (`pressIsDeliberate()`,
+      1.3.0). Repeating only what steps - UP and DOWN in a list - would make the calls
+      unnecessary.
 - [x] `Model1::begin()` drives `INT*`, `WAIT*` and `TEST*` push-pull HIGH when idle; they are
       open-drain lines with pull-ups (docs/constraints.md, section 22). On `INT*` that fights
       an Expansion Interface that asks. The sketch lets them go after `begin()`. A `TEST*`

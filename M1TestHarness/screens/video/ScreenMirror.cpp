@@ -379,6 +379,8 @@ void ScreenMirror::_scrollVertical(bool down) {
 void ScreenMirror::_nextFont() {
   _fontIndex = (_fontIndex + 1) % MIRROR_CHAR_FONTS;
   _redraw();  // Schedule full redraw with new font
+  // One font a press: a scroll held to the edge switches once and stops.
+  oneActionPerPress();
 }
 
 // One takeover covers the whole read. The bytes are read one at a time on

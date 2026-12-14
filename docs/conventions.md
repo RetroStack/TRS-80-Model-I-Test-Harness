@@ -61,10 +61,13 @@ after `cls()` the new page waits for a button first (`Paging.h`; check.sh rule 1
    so a screen works the same with and without one. An exact `BUTTON_*` mask is for a
    combination of buttons only.
 3. Every branch returns. One press is one action.
-4. A screen that steps on a direction - a page, a view, a scroll position - asks
-   `isJoystickRepeat()` (`Buttons.h`) after the MENU branch and ignores the action when it
-   says so. A button is reported once per press; a joystick that is held to one side is
-   reported on every pass of the main loop.
+4. A direction - LEFT, RIGHT, UP or DOWN, a button or the stick - is reported again while it
+   is held: after 400 ms, then every 120 ms. Stepping through a list, a page or a view may
+   repeat; a screen that steps on a direction asks `isJoystickRepeat()` (`Buttons.h`) after
+   the MENU branch and ignores the action when it says so. Anything else acts once a press: an
+   action that drives the Model I, writes, changes a setting or answers a question, and a
+   question that a second press answers, right after it is asked, call `oneActionPerPress()`
+   (`Buttons.h`), which drops the press that is still held.
 5. A screen that leaves on any button tests `BUTTON_ANY`, and its text says "any button".
 
 In a menu, the item handler either returns a new screen, or runs one action and returns

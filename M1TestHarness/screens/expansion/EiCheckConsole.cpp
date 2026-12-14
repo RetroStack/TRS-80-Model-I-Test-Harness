@@ -6,6 +6,7 @@
 
 #include "../../BusIo.h"
 #include "../../BusScope.h"
+#include "../../Buttons.h"
 #include "../../ConsoleFit.h"
 #include "../../ConsoleStyle.h"
 #include "../../ControlLines.h"
@@ -510,6 +511,7 @@ Screen* EiCheckConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t o
       }
       if (!asked) {
         _start.arm(now);
+        oneActionPerPress();  // the press that asked does not also answer
         logInfo(TX("EI Writes: asked, press RIGHT again to start"));
         notifyIfShown(*this, (const __FlashStringHelper*)EI_WRITES_AGAIN, ConfirmWindow::WINDOW_MS);
         if (isSmallDisplay()) {  // a notification is not drawn there

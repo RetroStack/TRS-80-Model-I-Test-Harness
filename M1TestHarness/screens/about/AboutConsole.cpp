@@ -255,8 +255,9 @@ Screen* AboutConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t off
   }
   if (action & RIGHT_ANY) {
     // Everything on this page and what the tests said, as text that can be
-    // pasted into a support request.
+    // pasted into a support request. Once a press.
     logSystemReport();
+    oneActionPerPress();
     if (isSmallDisplay()) {
       printLine(*this, TX("Report sent."));  // a notification is not drawn there
     } else {

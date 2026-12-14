@@ -3,6 +3,7 @@
 #include <Arduino.h>
 
 #include "../../BusScope.h"
+#include "../../Buttons.h"
 #include "../../CountOf.h"
 #include "../../ScreenFactory.h"
 #include "../../Texts.h"
@@ -73,16 +74,20 @@ Screen* VideoMenu::_getSelectedMenuItemScreen(int index) {
     case ITEM_VRAM_SINGLE_TEST:  // one algorithm of the suite
       return makeScreen<RamSingleTestMenu>(TestArea::VRAM);
 
+    // A toggle switches once a press, however long it is held.
     case ITEM_CHARACTER_MODE:  // 64 or 32 characters to the line
       _toggleCharacterMode();
+      oneActionPerPress();
       return nullptr;  // Stay on this screen
 
     case ITEM_CHARACTER_GEN:  // character generator A or B
       _toggleCharacterGen();
+      oneActionPerPress();
       return nullptr;  // Stay on this screen
 
     case ITEM_LOWER_CASE_MOD:  // whether the lower-case modification is fitted
       _toggleLowerCaseMod();
+      oneActionPerPress();
       return nullptr;  // Stay on this screen
 
     case ITEM_TEST_SCREENS:  // Test Screens

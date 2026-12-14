@@ -42,6 +42,7 @@ bool HeldLineGate::allows(MenuScreen& menu, int row, bool writesData) {
 
   _row = (int8_t)row;
   _window.arm(millis());
+  oneActionPerPress();  // the press that asked does not also answer
   char name[LineList::MAX_NAME_LENGTH + 1];
   nameHeldLine(line, name);
   logWarn(TX("Bus: %s was found held, press again to drive it"), name);

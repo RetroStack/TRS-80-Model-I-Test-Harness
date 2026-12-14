@@ -332,6 +332,7 @@ bool SignalOscilloscope::_choose(uint8_t cell, uint8_t option) {
   if (hazard != SignalHazard::NONE && _pending.waitsOn(cell, option) && !pressIsDeliberate()) {
     return false;  // the stick that asked, still held: it does not answer
   }
+  oneActionPerPress();  // a choice, or its question, once per press
   const bool answered = _pending.answers(cell, option, millis());
   _pending.close();
   if (hazard != SignalHazard::NONE && !answered) {

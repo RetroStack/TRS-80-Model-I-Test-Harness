@@ -15,6 +15,12 @@ wait    "opening screen 'Main Menu'" 5000
 refuse  "opening screen 'HW Detection'"
 select  "HW Detection"
 expect  "Bus: A12 was found held, press again to drive it" 5000
+# A press held down is one press: what the button sends while it stays down
+# answers nothing. The question lapses, a held RIGHT asks it again, and a
+# second press opens.
+run     3500
+hold    RIGHT 1000
+refuse  "opening screen 'HW Detection'"
 press   SELECT
 wait    "opening screen 'HW Detection'" 5000
 expect  "Detect: START" 5000

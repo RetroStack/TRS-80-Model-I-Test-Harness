@@ -4,6 +4,7 @@
 #include <Model1.h>
 
 #include "../../BusScope.h"
+#include "../../Buttons.h"
 #include "../../CountOf.h"
 #include "../../FlashList.h"
 #include "../../ScreenFactory.h"
@@ -71,6 +72,9 @@ Screen* VideoTestScreensMenu::_getSelectedMenuItemScreen(int index) {
   if (index == ITEM_BACK) {
     return makeScreen<VideoMenu>();
   }
+  // A screen written, or an answer given, once a press: held, the answer
+  // would flip and the pattern be written again and again.
+  oneActionPerPress();
 
   if (index == ITEM_LOOKS_RIGHT) {
     // An answer is about a pattern: without one there is nothing to judge.

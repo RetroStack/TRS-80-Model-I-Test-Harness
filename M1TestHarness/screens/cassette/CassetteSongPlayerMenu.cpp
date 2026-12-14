@@ -144,8 +144,10 @@ Screen* CassetteSongPlayerMenu::_getSelectedMenuItemScreen(int index) {
     refreshMenu();
   }
 
-  // Item n is song n; anything else is not a song and is ignored.
+  // Item n is song n; anything else is not a song and is ignored. Played
+  // once a press: a RIGHT still held at its end does not start it again.
   _playSong(index);
+  oneActionPerPress();
   return nullptr;
 }
 

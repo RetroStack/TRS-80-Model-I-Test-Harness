@@ -67,6 +67,7 @@ Screen* BoardRevisionMenu::_getSelectedMenuItemScreen(int index) {
     }
     if (!asked) {
       _revACaution.arm(millis());
+      oneActionPerPress();  // the press that asked does not also answer
       logWarn(TX("Config: Rev A keeps driving RAS*, CAS* and MUX under TEST* - press again"));
       refreshMenu();
       notifyIfShown(*this, (const __FlashStringHelper*)REV_A_NOTICE, ConfirmWindow::WINDOW_MS);

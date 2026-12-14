@@ -46,19 +46,38 @@ inline void waitForMenuRelease() {
   }
 }
 
+// How the library reports a press (2.2.1, InputKernel.cpp): MENU and SELECT
+// once. A direction - LEFT, RIGHT, UP or DOWN, as a button or as the stick
+// held to one side - once when it goes down, and then again after 400 ms
+// and every 120 ms for as long as it is held, as a new press. A menu takes
+// LEFT and RIGHT on its rows as SELECT. A change of screens drops what is
+// held (the library's setScreen()).
+//
+// Moving through a list, a page or a view repeats, as it should. One press
+// that drives the Model I, writes, changes a setting or answers a question
+// must act once: such an action calls oneActionPerPress(), and so does a
+// question that a second press answers, right after it is asked - or the
+// repeat of the press that asked would be its answer.
+
+// The press that is down now has acted: it sends nothing more to the screen
+// until it has been let go - the stick until it has been at the centre
+// (M1Shield.dropHeldInput(), 2.2.0). A press after that is a new one.
+inline void oneActionPerPress() {
+  M1Shield.dropHeldInput();
+}
+
 // How often a joystick that is held to one side moves a screen on.
 constexpr uint16_t JOYSTICK_REPEAT_MS = 250;
 
 // Whether `action` is a joystick direction that comes too soon after the last
 // one to be acted on.
 //
-// A button is reported once per press. A joystick held off-centre is reported
-// on every pass of the main loop, hundreds of times a second: a screen that
-// turns a page or scrolls on a direction would run to the end at once. Such a
-// screen asks this first, after its MENU branch, with a guard of its own
-// (JoystickRepeat), and ignores the action when it says so. An action that
-// includes a button is never held back. Without a joystick (findJoystick())
-// the library reports no direction, and the check is never true.
+// A screen that turns a page or scrolls on a direction takes the stick's at
+// most once per JOYSTICK_REPEAT_MS: it asks this first, after its MENU
+// branch, with a guard of its own (JoystickRepeat), and ignores the action
+// when it says so. An action that includes a button is never held back.
+// Without a joystick (findJoystick()) the library reports no direction, and
+// the check is never true.
 typedef RepeatGuard JoystickRepeat;
 inline bool isJoystickRepeat(ActionTaken action, JoystickRepeat& guard) {
   if ((action & BUTTON_ANY) != 0 || (action & JOYSTICK_ANY) == 0) {
@@ -68,11 +87,11 @@ inline bool isJoystickRepeat(ActionTaken action, JoystickRepeat& guard) {
 }
 
 // Whether a press may start or confirm something: the stick is at rest, so
-// the press was a button's. A stick held to one side is reported on every
-// pass - also on the one after the pass that opened the screen, or that
-// asked "again?" - and would start or confirm at once. The stick still
-// moves, opens and asks; a run, a second press and a swap take a button.
-// Without a joystick its inputs float, and are not read.
+// the press was a button's. A stick is pushed by accident, and comes back
+// past the centre when it is let go; it still moves, opens and asks, but a
+// run, a second press and a swap take a button. Beside oneActionPerPress(),
+// which stops a held one from repeating. Without a joystick its inputs
+// float, and are not read.
 inline bool pressIsDeliberate() {
   return !M1Shield.isJoystickActive() || M1Shield.isJoystickCentered();
 }

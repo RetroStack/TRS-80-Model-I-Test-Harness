@@ -271,6 +271,7 @@ Screen* MemoryViewerConsole::actionTaken(ActionTaken action, int8_t offsetX, int
 
   if (action & RIGHT_ANY) {
     _dumpRequested = true;  // loop() sends the region
+    oneActionPerPress();    // once: held, RIGHT would send it again
     return nullptr;
   }
 

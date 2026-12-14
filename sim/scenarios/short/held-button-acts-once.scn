@@ -1,0 +1,36 @@
+name    A healthy Rev G: a held RIGHT acts once - Rev A asks and waits, the motor relay switches once
+
+# The library sends a direction button that is held down again after 400 ms,
+# then every 120 ms, as a press. Before 1.8.0 one long press on Rev A asked
+# for the second press and gave it, and one on Motor Relay switched the relay
+# on and off for as long as it was held. A held button now acts once; only
+# moving through a list repeats.
+
+target  model-i revg
+wait    "opening screen 'Main Menu'" 90000
+
+# Board Rev opens on Unknown; one row down is Rev A.
+select  "Board Rev"
+wait    "opening screen 'Board Rev'" 5000
+press   DOWN
+hold    RIGHT 2000
+expect  "Config: Rev A keeps driving RAS*, CAS* and MUX under TEST* - press again" 5000
+run     1500
+refuse  "Config: board revision"
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+
+# Cassette opens on its first row; one row up is Motor Relay, the last.
+select  "Cassette"
+wait    "opening screen 'Cassette'" 5000
+press   UP
+hold    RIGHT 2000
+expect  "Cassette: motor relay On" 5000
+run     1500
+refuse  "Cassette: motor relay Off"
+press   RIGHT
+expect  "Cassette: motor relay Off" 5000
+
+rules   clean
+fights  none
+refresh below 1750

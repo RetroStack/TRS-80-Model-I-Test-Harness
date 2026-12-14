@@ -3,6 +3,7 @@
 #include <Arduino.h>
 
 #include "../../BusScope.h"
+#include "../../Buttons.h"
 #include "../../CountOf.h"
 #include "../../ScreenFactory.h"
 #include "../../Texts.h"
@@ -71,7 +72,8 @@ Screen* CassetteMenu::_getSelectedMenuItemScreen(int index) {
 
     case ITEM_REMOTE_CONTROL:  // the motor relay, on or off
       _toggleRemote();
-      return nullptr;  // Stay on this screen
+      oneActionPerPress();  // once a press, however long it is held
+      return nullptr;       // Stay on this screen
 
     case ITEM_BACK:  // Back to Main
       return makeScreen<MainMenu>();

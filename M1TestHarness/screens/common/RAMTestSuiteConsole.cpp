@@ -203,6 +203,7 @@ Screen* RAMTestSuiteConsole::actionTaken(ActionTaken action, int8_t offsetX, int
   }
   if ((action & RIGHT_ANY) && _phase == Phase::DONE && _summary.valid) {
     _phase = Phase::AGAIN_REQUESTED;  // loop() prints it, as the run did
+    oneActionPerPress();              // once a press, however long it is held
     return nullptr;
   }
 

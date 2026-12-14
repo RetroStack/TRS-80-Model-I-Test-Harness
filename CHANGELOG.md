@@ -32,9 +32,25 @@ new, which makes it a minor version.
   board, the data lines its pull-up pack holds high are no longer a FAIL; the start, which
   runs with Board Rev Unknown, still FAILs them and now says why. Set Board Rev, then run
   Bus Check again (Verdicts, below).
+- **A held button acts once.** Held down, a direction still moves through a list, a page or
+  a view, but a setting, a write, a song or a report happens once a press, and a question
+  that asks for a second press needs a second press. A held RIGHT no longer steps through
+  Signal Gen's options: press it for each (What could harm a machine, below).
 
 ### What could harm a machine
 
+- One long press no longer answers the harness's own questions. Library 2.2.1 sends a held
+  LEFT, RIGHT, UP or DOWN again after 400 ms and then every 120 ms, as a new press, and a
+  menu selects its row again on each: a RIGHT held for half a second both asked and
+  answered "drive the line Bus Check found held?", Board Rev's Rev A caution, EI Writes'
+  "RIGHT twice", the keyboard tester's reset and Signal Gen's write strobe and data
+  contention. It also switched the motor relay, Char Mode, Char Gen and Lowercase Mod at
+  8 Hz, wrote a test screen and turned "Looks right?" over and over, played a song again,
+  and sent About's report, a viewer's dump and a RAM run's summary again. Each of them now
+  drops the press that is still down (the library's `dropHeldInput()`), as do the
+  oscilloscope's choices, the keyboard tester's views and Screen Mirror's font. A new
+  scenario, `held-button-acts-once`, holds RIGHT on Rev A and on Motor Relay, and
+  `held-line-asks-first` on the row that asks about the held line.
 - EI Check and EI Writes refuse while `WR*` is held LOW, at any press. The Expansion
   Interface makes its write strobes from the address and `WR*`, and nothing waits for an
   edge: with `WR*` held low every read at `37E0-37FF` selects drives, loads the printer
