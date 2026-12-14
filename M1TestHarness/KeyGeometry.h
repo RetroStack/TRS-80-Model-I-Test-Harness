@@ -1,7 +1,8 @@
 #ifndef KEY_GEOMETRY_H
 #define KEY_GEOMETRY_H
 
-// How large the keyboard test draws its two views on a display.
+// How large the keyboard test draws its two views on a display, the lines
+// under them, and how a key looks.
 //
 // Both are as large as they always were where the content area has room for
 // that - a larger display does not get larger keys - and smaller where it
@@ -11,6 +12,8 @@
 // No Arduino dependency: the host tests in test/test_key_geometry run this.
 
 #include <stdint.h>
+
+#include "./KeyTestState.h"
 
 namespace KeyGeometry {
 
@@ -195,6 +198,53 @@ inline Grid gridFor(uint16_t contentWidth, uint16_t contentHeight) {
   grid.width = (uint16_t)(grid.header + 8 * cellWidth);
   grid.height = (uint16_t)(grid.header + 8 * cellHeight);
   return grid;
+}
+
+// ---------------------------------------------------------------------------
+// How a key looks
+// ---------------------------------------------------------------------------
+
+// A key's colours (RGB565): dark red until it has been pressed, dark green
+// after, white for as long as it is held, yellow while it has been closed
+// since the test began.
+const uint16_t KEY_UNTESTED = 0x8000;
+const uint16_t KEY_TESTED = 0x0320;
+const uint16_t KEY_DOWN = 0xFFFF;
+const uint16_t KEY_CLOSED_AT_ENTRY = 0xFFE0;
+const uint16_t KEY_BLACK = 0x0000;
+const uint16_t KEY_WHITE = 0xFFFF;
+
+// A key as it is drawn: a filled rectangle, its label in the middle, and a
+// line across it, label and line in `ink`.
+struct Face {
+  uint16_t fill;
+  uint16_t ink;
+  bool label;   // the label is drawn
+  bool struck;  // the line across is drawn
+};
+
+// The face of a key with this look. A colour panel tells the four looks
+// apart by the fill. A monochrome one (M1Shield.isMonochrome()) lights a
+// pixel from a low luminance up - the dark green of a pressed key with it,
+// but not the dark red of one not pressed yet - and gets shapes instead: an
+// empty key has not been pressed, a filled one has, a filled one without its
+// label is down right now, and a struck-through one was closed when the test
+// began. Comparisons, not a switch, which could become tables in RAM.
+inline Face faceOf(KeyTest::Look look, bool monochrome) {
+  Face face = {monochrome ? KEY_BLACK : KEY_UNTESTED, KEY_WHITE, true, false};
+  if (look == KeyTest::Look::TESTED) {
+    face.fill = monochrome ? KEY_WHITE : KEY_TESTED;
+    face.ink = monochrome ? KEY_BLACK : KEY_WHITE;
+  } else if (look == KeyTest::Look::DOWN) {
+    face.fill = KEY_DOWN;
+    face.ink = KEY_BLACK;
+    face.label = !monochrome;
+  } else if (look == KeyTest::Look::CLOSED_AT_ENTRY) {
+    face.fill = monochrome ? KEY_BLACK : KEY_CLOSED_AT_ENTRY;
+    face.ink = monochrome ? KEY_WHITE : KEY_BLACK;
+    face.struck = monochrome;
+  }
+  return face;
 }
 
 }  // namespace KeyGeometry

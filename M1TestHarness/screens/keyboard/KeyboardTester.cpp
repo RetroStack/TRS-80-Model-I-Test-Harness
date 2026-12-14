@@ -29,13 +29,7 @@ const char RESET_AGAIN_NOTICE[] PROGMEM = "RT again: reset";
 static_assert(sizeof(KEYS_CLOSED_NOTICE) <= 20 && sizeof(RESET_AGAIN_NOTICE) <= 20,
               "a notification fits a 240-pixel panel");
 
-// What a key's cell looks like (RGB565): dark red until the key has been
-// pressed, dark green after, white for as long as it is held. Yellow: it was
-// already closed when the test began and has not opened since.
-constexpr uint16_t KEY_INK_TESTED = 0x0320;
-constexpr uint16_t KEY_INK_UNTESTED = 0x8000;
-constexpr uint16_t KEY_INK_DOWN = Ink::WHITE;
-constexpr uint16_t KEY_INK_CLOSED_AT_ENTRY = Ink::YELLOW;
+// What a key's cell looks like is KeyGeometry::faceOf()'s.
 constexpr uint16_t KEY_INK_BORDER = 0x5AEB;  // light gray, around the keys of the drawing
 // "No frame", for a key too small to have one. Not a colour that is used:
 // pure blue.
@@ -553,64 +547,32 @@ bool KeyboardTester::_drawMatrix(bool fullDraw) {
 }
 
 // One key: a filled rectangle with its label in the middle, and a frame
-// where the key has room for one (`border` is KEY_NO_BORDER where not).
-//
-// A colour display tells the four looks apart by the fill. A monochrome one
-// has two colours, and the dark red and the dark green of "not pressed yet"
-// and "pressed" are both black there. It gets shapes instead: an empty key
-// has not been pressed, a filled one has, a filled one without its label is
-// down right now, and a struck-through one was closed when the test began.
+// where the key has room for one (`border` is KEY_NO_BORDER where not). The
+// look is KeyGeometry::faceOf()'s: by the fill on a colour panel, by shapes
+// on a monochrome one, which the panel says it is - comparing two inks as
+// the panel converts them took the OLEDs for colour panels once library
+// 2.2.1 lit the dark green.
 void KeyboardTester::_drawKeyCell(int x, int y, int width, int height, const char* label,
                                   KeyTest::Look look, uint16_t border) {
   Adafruit_GFX& gfx = M1Shield.getGFX();
-  const bool monochrome =
-      M1Shield.convertColor(KEY_INK_TESTED) == M1Shield.convertColor(KEY_INK_UNTESTED);
+  const bool monochrome = M1Shield.isMonochrome();
+  const KeyGeometry::Face face = KeyGeometry::faceOf(look, monochrome);
 
-  uint16_t bgColor = KEY_INK_UNTESTED;
-  uint16_t textColor = Ink::WHITE;
-  bool showLabel = true;
-  bool strike = false;
-  switch (look) {
-    case KeyTest::Look::UNTESTED:
-      break;
-    case KeyTest::Look::TESTED:
-      bgColor = KEY_INK_TESTED;
-      if (monochrome) {
-        bgColor = Ink::WHITE;
-        textColor = Ink::BLACK;
-      }
-      break;
-    case KeyTest::Look::DOWN:
-      bgColor = KEY_INK_DOWN;
-      textColor = Ink::BLACK;
-      showLabel = !monochrome;
-      break;
-    case KeyTest::Look::CLOSED_AT_ENTRY:
-      bgColor = KEY_INK_CLOSED_AT_ENTRY;
-      textColor = Ink::BLACK;
-      if (monochrome) {
-        bgColor = Ink::BLACK;
-        textColor = Ink::WHITE;
-        strike = true;
-      }
-      break;
-  }
-
-  gfx.fillRect(x, y, width, height, M1Shield.convertColor(bgColor));
+  gfx.fillRect(x, y, width, height, M1Shield.convertColor(face.fill));
   if (border != KEY_NO_BORDER) {
-    // The gray of the frame is black on a monochrome display too.
+    // On a monochrome display the frame is white: lit, whatever the gray.
     gfx.drawRect(x, y, width, height, M1Shield.convertColor(monochrome ? Ink::WHITE : border));
   }
 
-  if (showLabel) {
+  if (face.label) {
     // The label, centred. A character of the size-1 font is 6 x 8 pixels.
-    gfx.setTextColor(M1Shield.convertColor(textColor));
+    gfx.setTextColor(M1Shield.convertColor(face.ink));
     gfx.setTextSize(1);
     gfx.setCursor(x + (width - (int)strlen(label) * 6 + 1) / 2, y + (height - 8 + 1) / 2);
     gfx.print(label);
   }
-  if (strike) {
-    gfx.drawLine(x, y + height - 1, x + width - 1, y, M1Shield.convertColor(Ink::WHITE));
+  if (face.struck) {
+    gfx.drawLine(x, y + height - 1, x + width - 1, y, M1Shield.convertColor(face.ink));
   }
 }
 

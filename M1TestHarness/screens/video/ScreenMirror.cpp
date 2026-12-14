@@ -29,13 +29,14 @@ constexpr uint16_t NO_DATA_COLOR_BG = 0x001F;
 constexpr uint16_t NO_DATA_COLOR_FG = 0xFFE0;
 constexpr uint16_t MIRROR_COLOR_BG = 0x0000;
 constexpr uint16_t MIRROR_COLOR_FG = 0xFFFF;
+static_assert(MirrorView::BAR_INK == MIRROR_COLOR_FG, "the bar has the colour of the characters");
 
 constexpr uint16_t MIRROR_PADDING = 3;
 
-// The track of the bars that show where the view is; the bar itself has the
-// colour of the characters. Dark gray: on a monochrome panel only the bar
-// shows.
-constexpr uint16_t MIRROR_BAR_TRACK = 0x4208;
+// The bars that show where the view is: MirrorView::BAR_INK on a track of
+// MirrorView::TRACK_INK, dark gray. A monochrome panel lights the gray too
+// (library 2.2.1 lights a pixel from luminance 32): there the track is two
+// end marks (MirrorView::trackDrawnWhole()).
 
 // ============================================================================
 // Character Display Constants
@@ -148,14 +149,17 @@ uint8_t ScreenMirror::_footerNow() const {
 
 // Below the characters and right of them, in the padding: a track that
 // stands for the 64 columns or the 16 rows, and on it a bar for the ones
-// that are shown. Where all are shown there is no bar.
+// that are shown. Where all are shown there is no bar. On a monochrome
+// panel the track is cleared and marked at its two ends only.
 void ScreenMirror::_drawBars() {
   if (!isActive() || _contentWidth == 0) {
     return;
   }
   Adafruit_GFX& gfx = M1Shield.getGFX();
-  const uint16_t trackColor = M1Shield.convertColor(MIRROR_BAR_TRACK);
-  const uint16_t barColor = M1Shield.convertColor(MIRROR_COLOR_FG);
+  const bool whole = MirrorView::trackDrawnWhole(M1Shield.isMonochrome());
+  const uint16_t trackColor =
+      M1Shield.convertColor(whole ? MirrorView::TRACK_INK : MIRROR_COLOR_BG);
+  const uint16_t barColor = M1Shield.convertColor(MirrorView::BAR_INK);
 
   const uint8_t columns = MirrorView::visibleColumns(_contentWidth);
   if (columns < MIRROR_COLS) {
@@ -163,6 +167,10 @@ void ScreenMirror::_drawBars() {
         MirrorView::bar(_contentWidth, MIRROR_COLS, columns, _horizontalScrollOffset);
     const int16_t y = (int16_t)(_contentTop + _contentHeight + 1);
     gfx.fillRect(_contentLeft, y, _contentWidth, 2, trackColor);
+    if (!whole) {
+      gfx.fillRect(_contentLeft, y, 1, 2, barColor);
+      gfx.fillRect(_contentLeft + _contentWidth - 1, y, 1, 2, barColor);
+    }
     gfx.fillRect(_contentLeft + bar.start, y, bar.length, 2, barColor);
   }
 
@@ -172,6 +180,10 @@ void ScreenMirror::_drawBars() {
         MirrorView::bar(_contentHeight, MIRROR_ROWS, rows, _verticalScrollOffset);
     const int16_t x = (int16_t)(_contentLeft + _contentWidth + 1);
     gfx.fillRect(x, _contentTop, 2, _contentHeight, trackColor);
+    if (!whole) {
+      gfx.fillRect(x, _contentTop, 2, 1, barColor);
+      gfx.fillRect(x, _contentTop + _contentHeight - 1, 2, 1, barColor);
+    }
     gfx.fillRect(x, _contentTop + bar.start, 2, bar.length, barColor);
   }
   _unflushed = true;

@@ -85,10 +85,24 @@ void test_the_overlay_band_of_each_panel() {
   TEST_ASSERT_EQUAL_UINT16(116, Panels::overlayTop(Panels::ALL[Panels::ST7735]));
 }
 
+// A 1-bit panel lights a colour from luminance 32 of 255 up: pure red (54),
+// dark green (72) and dark gray (64) are lit, dark red (27) and black are
+// not.
+void test_a_one_bit_panel_lights_a_colour_from_luminance_32() {
+  TEST_ASSERT_TRUE(Panels::monoLit(0xFFFF));
+  TEST_ASSERT_TRUE(Panels::monoLit(0xF800));
+  TEST_ASSERT_TRUE(Panels::monoLit(0x0320));
+  TEST_ASSERT_TRUE(Panels::monoLit(0x4208));
+  TEST_ASSERT_FALSE(Panels::monoLit(0x8000));
+  TEST_ASSERT_FALSE(Panels::monoLit(0x0000));
+  TEST_ASSERT_FALSE(Panels::monoLit(0x001F));  // pure blue: 18
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_the_content_area_of_each_panel);
   RUN_TEST(test_small_short_and_tall_panels);
   RUN_TEST(test_the_overlay_band_of_each_panel);
+  RUN_TEST(test_a_one_bit_panel_lights_a_colour_from_luminance_32);
   return UNITY_END();
 }

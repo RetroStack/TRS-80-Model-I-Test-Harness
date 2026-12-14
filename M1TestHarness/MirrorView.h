@@ -128,6 +128,19 @@ inline Bar bar(uint16_t trackPx, uint8_t total, uint8_t visible, uint8_t offset)
   return result;
 }
 
+// The bars' colours (RGB565): the bar in the characters' white, on a track of
+// dark gray.
+const uint16_t BAR_INK = 0xFFFF;
+const uint16_t TRACK_INK = 0x4208;
+
+// Whether the track is drawn whole, under the bar. A monochrome panel
+// (M1Shield.isMonochrome()) lights a pixel from a low luminance up, the dark
+// gray as the white: there the track is left dark but for a pixel at each
+// end, and the bar is the one lit line.
+inline bool trackDrawnWhole(bool monochrome) {
+  return !monochrome;
+}
+
 // One step toward the start: never below 0.
 inline uint8_t stepBack(uint8_t offset, uint8_t step) {
   return offset >= step ? (uint8_t)(offset - step) : 0;

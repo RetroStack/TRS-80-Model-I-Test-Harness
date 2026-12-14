@@ -245,6 +245,13 @@ new, which makes it a minor version.
   keyboard whose keys never react looked like a dead one. The tester takes the bus before
   it draws, so a working machine no longer shows "Bus not available" for a moment as it
   opens.
+- The keyboard tester's keys and the mirror's bars read again on the 128x64 panels. Library
+  2.2.1 lights a pixel there from a low luminance up, the dark green of a pressed key with
+  it: the tester took those panels for colour ones, so a pressed key came out as a blank lit
+  block and a key closed at entry looked like one held down - the stuck key the screen is
+  there to show. It now asks the panel, and shows the four looks by shape as it was meant
+  to: empty, filled, filled without its label, struck through. The mirror's gray track was
+  lit like its bar, one even line; there it is now two end marks, with the bar between.
 
 ### Report and log format
 

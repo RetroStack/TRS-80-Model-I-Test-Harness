@@ -16,6 +16,7 @@
 //   the content area   ContentScreen.cpp:769-796
 //   the footer         ContentScreen.cpp:825-838
 //   the overlay band   ContentScreen.cpp:1628-1652 (TEXT_SIZE_1_HALF_HEIGHT, :15)
+//   a lit 1-bit pixel  utils.cpp:1361-1382 (rgb565Luminance(), rgb565IsMonoForeground())
 // A new library commit is checked against these lines, and the layout tests
 // run, before the commit above changes. No screen of the firmware has a
 // secondary content area, which would take its height and a padding from the
@@ -141,6 +142,27 @@ inline uint16_t overlayTop(const Panel& panel) {
   }
   const Area area = content(panel);
   return (uint16_t)(area.top + area.height - overlayHeight(panel));
+}
+
+// ---------------------------------------------------------------------------
+// The 1-bit panels (utils.cpp, DisplayProviderMono.h)
+// ---------------------------------------------------------------------------
+
+// Whether a 1-bit panel - the two 128x64 OLEDs - lights the pixel of an
+// RGB565 colour: from a luminance of 32 of 255 up, the channels weighted
+// with the ITU-R BT.709 factors. Low on purpose, so that pure red (54) shows
+// on black; dark green (72) and dark gray (64) are lit too, dark red (27) is
+// not.
+inline bool monoLit(uint16_t color) {
+  const uint32_t r = (uint16_t)(((color >> 11) & 0x1Fu) * 255u) / 31u;
+  const uint32_t g = (uint16_t)(((color >> 5) & 0x3Fu) * 255u) / 63u;
+  const uint32_t b = (uint16_t)((color & 0x1Fu) * 255u) / 31u;
+  return (2126u * r + 7152u * g + 722u * b) / 10000u >= 32;
+}
+
+// A colour as a 1-bit panel shows it: white where it is lit, black where not.
+inline uint16_t onMono(uint16_t color) {
+  return monoLit(color) ? 0xFFFF : 0x0000;
 }
 
 }  // namespace Panels

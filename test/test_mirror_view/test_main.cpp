@@ -440,6 +440,21 @@ void test_a_picture_the_bus_was_refused_for_is_called_stale() {
   TEST_ASSERT_TRUE(MirrorView::titleOf(true, false, true) == MirrorView::Title::HELD);
 }
 
+// The bar that shows where the view is stands out from its track, on a
+// colour panel and on a 1-bit one. The track's dark gray (luminance 64) is
+// lit there as the bar is, so a track drawn whole was one even line: on a
+// 1-bit panel only its two ends are drawn.
+void test_the_bar_stands_out_from_its_track_on_every_panel() {
+  for (uint8_t mono = 0; mono < 2; mono++) {
+    if (MirrorView::trackDrawnWhole(mono != 0)) {
+      const uint16_t track = mono ? Panels::onMono(MirrorView::TRACK_INK) : MirrorView::TRACK_INK;
+      const uint16_t bar = mono ? Panels::onMono(MirrorView::BAR_INK) : MirrorView::BAR_INK;
+      TEST_ASSERT_NOT_EQUAL_MESSAGE(bar, track, mono ? "1-bit panel" : "colour panel");
+    }
+  }
+  TEST_ASSERT_TRUE(MirrorView::trackDrawnWhole(false));  // the gray track stays on colour panels
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_whole_characters_that_fit);
@@ -462,5 +477,6 @@ int main(int, char**) {
   RUN_TEST(test_the_first_read_after_a_refused_first_read_draws_the_whole_area);
   RUN_TEST(test_attempts_while_test_stays_high_come_ever_further_apart);
   RUN_TEST(test_a_picture_the_bus_was_refused_for_is_called_stale);
+  RUN_TEST(test_the_bar_stands_out_from_its_track_on_every_panel);
   return UNITY_END();
 }

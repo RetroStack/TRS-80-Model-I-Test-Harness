@@ -8,6 +8,7 @@
 // smaller where it does not. The content areas are those the pinned library
 // lays out on each panel (test/support/Panels.h).
 #include <stdint.h>
+#include <stdio.h>
 #include <unity.h>
 
 #include "KeyGeometry.h"
@@ -32,6 +33,35 @@ KeyGeometry::Drawing drawingOn(Panels::Index panel) {
 KeyGeometry::Grid gridOn(Panels::Index panel) {
   const Panels::Area area = areaOf(panel);
   return KeyGeometry::gridFor(area.width, area.height);
+}
+
+// The face the tester draws on a panel: a 1-bit one, as the panel says
+// (M1Shield.isMonochrome()), or a colour one.
+KeyGeometry::Face faceFor(KeyTest::Look look, bool mono) {
+  return KeyGeometry::faceOf(look, mono);
+}
+
+// What a panel shows of a face: its fill, and its label and the line across
+// where they are drawn in a colour other than the fill's.
+struct Seen {
+  uint16_t fill;
+  bool label;
+  uint16_t labelInk;
+  bool line;
+};
+
+Seen seenOn(const KeyGeometry::Face& face, bool mono) {
+  Seen seen;
+  seen.fill = mono ? Panels::onMono(face.fill) : face.fill;
+  const uint16_t ink = mono ? Panels::onMono(face.ink) : face.ink;
+  seen.label = face.label && ink != seen.fill;
+  seen.labelInk = seen.label ? ink : 0;
+  seen.line = face.struck && ink != seen.fill;
+  return seen;
+}
+
+bool looksAlike(const Seen& a, const Seen& b) {
+  return a.fill == b.fill && a.label == b.label && a.labelInk == b.labelInk && a.line == b.line;
 }
 
 }  // namespace
@@ -217,6 +247,30 @@ void test_a_refusal_that_does_not_fit_under_a_view_takes_its_place() {
   }
 }
 
+// The four looks of a key - not pressed yet, pressed, down now, closed since
+// the test began - differ on a colour panel and on a 1-bit one, as each
+// shows them. Library 2.2.1 lights a 1-bit pixel from luminance 32, the
+// dark green of a pressed key with it and not the dark red: the tester took
+// the OLEDs for colour panels, a pressed key came out blank and lit, and a
+// key closed at entry looked like one held down - the stuck key the screen
+// is there to show.
+void test_the_four_looks_of_a_key_differ_on_every_panel() {
+  const KeyTest::Look looks[] = {KeyTest::Look::UNTESTED, KeyTest::Look::TESTED,
+                                 KeyTest::Look::DOWN, KeyTest::Look::CLOSED_AT_ENTRY};
+  for (uint8_t mono = 0; mono < 2; mono++) {
+    for (uint8_t a = 0; a < 4; a++) {
+      for (uint8_t b = (uint8_t)(a + 1); b < 4; b++) {
+        char message[48];
+        snprintf(message, sizeof(message), "%s panel, looks %u and %u", mono ? "1-bit" : "colour",
+                 a, b);
+        TEST_ASSERT_FALSE_MESSAGE(looksAlike(seenOn(faceFor(looks[a], mono != 0), mono != 0),
+                                             seenOn(faceFor(looks[b], mono != 0), mono != 0)),
+                                  message);
+      }
+    }
+  }
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_where_there_is_room_the_keyboard_is_the_size_it_always_was);
@@ -229,5 +283,6 @@ int main(int, char**) {
   RUN_TEST(test_the_status_lines_fit_under_the_keys);
   RUN_TEST(test_the_low_panels_make_room_for_the_status_lines);
   RUN_TEST(test_a_refusal_that_does_not_fit_under_a_view_takes_its_place);
+  RUN_TEST(test_the_four_looks_of_a_key_differ_on_every_panel);
   return UNITY_END();
 }
