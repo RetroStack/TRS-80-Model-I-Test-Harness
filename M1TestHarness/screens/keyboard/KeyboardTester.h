@@ -86,6 +86,7 @@ class KeyboardTester : public ContentScreen {
   // the screen stays up but does not poll the keyboard.
   BusScope _bus;
 
+  const __FlashStringHelper* _viewTitle() const;
   const __FlashStringHelper* _modeTitle() const;
   void _updateModeTitle();
   void _switchMode(uint8_t step);
@@ -105,7 +106,8 @@ class KeyboardTester : public ContentScreen {
   bool _drawMatrix(bool fullDraw);
   void _drawKeyCell(int x, int y, int width, int height, const char* label, KeyTest::Look look,
                     uint16_t border);
-  void _drawStatusLines(int x, int y);
+  void _drawStatusLines(int x, int y, uint8_t lines);
+  bool _drawRefusedInPlaceOf(uint16_t viewHeight);
   bool _drawTestedCount();
   void _centerBox(int boxWidth, int boxHeight, int& x, int& y) const;
 };

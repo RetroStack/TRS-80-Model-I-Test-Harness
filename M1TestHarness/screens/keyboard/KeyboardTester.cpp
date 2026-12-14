@@ -41,12 +41,8 @@ constexpr uint16_t KEY_INK_BORDER = 0x5AEB;  // light gray, around the keys of t
 // pure blue.
 constexpr uint16_t KEY_NO_BORDER = 0x001F;
 
-// How large the two views are drawn depends on the display: KeyGeometry.h.
-
-// The lines under the keys: how many have been pressed, and the note about
-// keys that were closed when the test began. Drawn where there is room.
-constexpr int KEY_STATUS_GAP = 4;
-constexpr int KEY_STATUS_LINE = 10;
+// How large the two views are drawn depends on the display, and so do the
+// lines under them: KeyGeometry.h.
 
 KeyboardTester::KeyboardTester() : ContentScreen() {
   _lastUpdate = 0;
@@ -61,23 +57,29 @@ KeyboardTester::KeyboardTester() : ContentScreen() {
   _done = false;
   _recorded = false;
 
-  _updateModeTitle();
+  // The view's name: the log names the screen by it as it opens, before the
+  // bus is asked for (open()).
+  setTitleF(_viewTitle());
 
   const __FlashStringHelper* buttons[] = {Hint::back(), F("RT:Reset"), F("DN:View"), F("SEL:Done")};
   setButtonItemsF(buttons, countOf(buttons));
 }
 
+// The name of the view that is shown: what the log calls it.
+const __FlashStringHelper* KeyboardTester::_viewTitle() const {
+  return _currentMode == Mode::MATRIX ? F("Key Matrix") : ScreenName::keyboard();
+}
+
+// The title: the Done page's, without the bus "Keys: No bus" in either view,
+// or the view's name.
 const __FlashStringHelper* KeyboardTester::_modeTitle() const {
   if (_done) {
     return F("Keys: Done");
   }
-  switch (_currentMode) {
-    case Mode::MATRIX:
-      return F("Key Matrix");
-    case Mode::GRAPHICAL:
-      break;
+  if (!_bus.held()) {
+    return F("Keys: No bus");
   }
-  return ScreenName::keyboard();
+  return _viewTitle();
 }
 
 void KeyboardTester::_updateModeTitle() {
@@ -85,10 +87,9 @@ void KeyboardTester::_updateModeTitle() {
 }
 
 bool KeyboardTester::open() {
-  // Call parent implementation
-  bool result = ContentScreen::open();
-
-  // Activate test signal to allow keyboard access
+  // The bus is taken, and the keys read, before the screen is drawn: drawn
+  // first, it showed "Bus not available" for a frame each time it opened,
+  // the bus not being held yet. A takeover needs no active screen.
   if (_bus.acquire(F("keyboard test"))) {
     // The library reports changes from here on, so a key that is already
     // closed never shows up as one. What is closed now is read separately.
@@ -99,13 +100,17 @@ bool KeyboardTester::open() {
     // No key is read: there is no progress to reset.
     const __FlashStringHelper* buttons[] = {Hint::back(), F("UP/DN:View")};
     setButtonItemsF(buttons, countOf(buttons));
-    _drawFooter();
-    notifyIfShown(*this, busRefusedText());
+    _updateModeTitle();  // "Keys: No bus"
   }
 
-  // Force a full redraw when opening
-  _needsFullRedraw = true;
+  // Draws all of it: the title, the view and the footer.
+  const bool result = ContentScreen::open();
 
+  if (!_bus.held()) {
+    notifyIfShown(*this, busRefusedText());
+  } else if (_keys.closedAtEntryCount() != 0) {
+    notifyIfShown(*this, (const __FlashStringHelper*)KEYS_CLOSED_NOTICE);
+  }
   return result;
 }
 
@@ -127,7 +132,6 @@ void KeyboardTester::_readKeysAtEntry() {
   if (_keys.everyPositionClosedAtEntry()) {
     logWarn(TX("Keyboard: every position reads closed - Model I off, or a bus or decode fault"));
   }
-  notifyIfShown(*this, (const __FlashStringHelper*)KEYS_CLOSED_NOTICE);
 }
 
 // One warning for the keys in `mask` of a row; nothing for an empty mask.
@@ -347,19 +351,19 @@ void KeyboardTester::_centerBox(int boxWidth, int boxHeight, int& x, int& y) con
   y = top + (spareY > 0 ? spareY / 2 : 0);
 }
 
-// Under the keys, where there is room: how many keys have been pressed, and
-// while any are closed since the test began, what the yellow ones are. On a
-// display without room the progress bar, the notice at entry and the log say
-// it.
-void KeyboardTester::_drawStatusLines(int x, int y) {
-  const int bottom = (int)(_getContentTop() + _getContentHeight());
+// Under the keys, as many of the lines as fit (KeyGeometry::statusLineCount()):
+// how many keys have been pressed, and while any are closed since the test
+// began, what the yellow ones are. On a display without room the progress
+// bar, the notice at entry and the log say it.
+void KeyboardTester::_drawStatusLines(int x, int y, uint8_t lines) {
   _statusX = (int16_t)x;
-  _statusY = y + 8 <= bottom ? (int16_t)y : NO_STATUS_LINE;
+  _statusY = lines >= 1 ? (int16_t)y : NO_STATUS_LINE;
   _shownTested = NOTHING_SHOWN;
   if (!_bus.held()) {
     // Without the bus no key is read, and "0 of 52 keys" would look like a
-    // keyboard on which no key works.
-    if (_statusY == NO_STATUS_LINE) {
+    // keyboard on which no key works. Where the two lines do not fit, they
+    // are drawn in place of the view (_drawRefusedInPlaceOf()).
+    if (lines < 2) {
       return;
     }
     Adafruit_GFX& gfx = M1Shield.getGFX();
@@ -367,17 +371,15 @@ void KeyboardTester::_drawStatusLines(int x, int y) {
     gfx.setTextColor(Ink::device(Ink::FAIL));
     gfx.setCursor(x, y);
     gfx.print(busRefusedText());
-    if (y + KEY_STATUS_LINE + 8 <= bottom) {
-      gfx.setCursor(x, y + KEY_STATUS_LINE);
-      gfx.print(F("Keys are not read."));
-    }
+    gfx.setCursor(x, y + KeyGeometry::STATUS_LINE);
+    gfx.print(F("Keys are not read."));
     return;
   }
   _drawTestedCount();
 
   _shownClosedAtEntry = _keys.closedAtEntryCount();
-  y += KEY_STATUS_LINE;
-  if (_shownClosedAtEntry == 0 || y + 2 * KEY_STATUS_LINE - 2 > bottom) {
+  y += KeyGeometry::STATUS_LINE;
+  if (_shownClosedAtEntry == 0 || lines < 3) {
     return;
   }
 
@@ -387,14 +389,41 @@ void KeyboardTester::_drawStatusLines(int x, int y) {
   gfx.setCursor(x, y);
   if (_keys.everyPositionClosedAtEntry()) {
     gfx.print(F("Every key reads closed."));
-    gfx.setCursor(x, y + KEY_STATUS_LINE);
+    gfx.setCursor(x, y + KeyGeometry::STATUS_LINE);
     gfx.print(F("Is the Model I on?"));
     return;
   }
   gfx.print(_shownClosedAtEntry);
   gfx.print(_shownClosedAtEntry == 1 ? F(" key closed at entry.") : F(" keys closed at entry."));
-  gfx.setCursor(x, y + KEY_STATUS_LINE);
+  gfx.setCursor(x, y + KeyGeometry::STATUS_LINE);
   gfx.print(F("Not held by you? Stuck."));
+}
+
+// Without the bus, where the two lines that say so do not fit under a view
+// `viewHeight` high (the keys on a 128x64 panel, the grid on 160 x 128 and
+// 320 x 170): they are drawn in its place, with the way back, and true. A
+// view of keys that never react looked like a dead keyboard.
+bool KeyboardTester::_drawRefusedInPlaceOf(uint16_t viewHeight) {
+  if (_bus.held() || KeyGeometry::refusalFitsUnder(viewHeight, _getContentHeight())) {
+    return false;
+  }
+  _statusY = NO_STATUS_LINE;
+  _shownTested = NOTHING_SHOWN;
+  Adafruit_GFX& gfx = M1Shield.getGFX();
+  const int16_t left = (int16_t)(_getContentLeft() + 2);
+  const int16_t top = (int16_t)(_getContentTop() + 1);
+  gfx.setTextSize(1);
+  gfx.setTextColor(Ink::device(Ink::FAIL));
+  gfx.setCursor(left, top);
+  gfx.print(busRefusedText());
+  gfx.setTextColor(Ink::device(Ink::TEXT));
+  gfx.setCursor(left, (int16_t)(top + KeyGeometry::STATUS_LINE));
+  gfx.print(F("Keys are not read."));
+  // In footer notation: a panel this small has no footer to say it.
+  gfx.setTextColor(Ink::device(Ink::PROMPT));
+  gfx.setCursor(left, (int16_t)(top + 2 * KeyGeometry::STATUS_LINE));
+  gfx.print(Hint::back());
+  return true;
 }
 
 // "37 of 52 keys", where the status lines begin. Drawn again when the count
@@ -423,8 +452,11 @@ bool KeyboardTester::_drawTestedCount() {
 bool KeyboardTester::_drawKeyboard(bool fullDraw) {
   const KeyGeometry::Drawing drawing =
       KeyGeometry::drawingFor(_getContentWidth(), _getContentHeight());
+  if (fullDraw && _drawRefusedInPlaceOf(drawing.height)) {
+    return true;
+  }
   int startX, startY;
-  _centerBox(drawing.width, drawing.height + KEY_STATUS_GAP + 3 * KEY_STATUS_LINE, startX, startY);
+  _centerBox(drawing.width, drawing.height + KeyGeometry::STATUS_HEIGHT, startX, startY);
 
   bool drawn = false;
 
@@ -459,7 +491,8 @@ bool KeyboardTester::_drawKeyboard(bool fullDraw) {
   }
 
   if (fullDraw) {
-    _drawStatusLines(startX, startY + (int)drawing.height + KEY_STATUS_GAP);
+    _drawStatusLines(startX, startY + (int)drawing.height + KeyGeometry::STATUS_GAP,
+                     KeyGeometry::statusLineCount(drawing.height, _getContentHeight()));
   } else if (_drawTestedCount()) {
     drawn = true;
   }
@@ -469,8 +502,11 @@ bool KeyboardTester::_drawKeyboard(bool fullDraw) {
 // The key matrix as a grid: eight rows of eight positions, numbered.
 bool KeyboardTester::_drawMatrix(bool fullDraw) {
   const KeyGeometry::Grid grid = KeyGeometry::gridFor(_getContentWidth(), _getContentHeight());
+  if (fullDraw && _drawRefusedInPlaceOf(grid.height)) {
+    return true;
+  }
   int startX, startY;
-  _centerBox(grid.width, grid.height + KEY_STATUS_GAP + 3 * KEY_STATUS_LINE, startX, startY);
+  _centerBox(grid.width, grid.height + KeyGeometry::STATUS_HEIGHT, startX, startY);
   // The cells begin right of and below the numbers.
   const int cellsX = startX + grid.header;
   const int cellsY = startY + grid.header;
@@ -508,7 +544,8 @@ bool KeyboardTester::_drawMatrix(bool fullDraw) {
   }
 
   if (fullDraw) {
-    _drawStatusLines(startX, startY + (int)grid.height + KEY_STATUS_GAP);
+    _drawStatusLines(startX, startY + (int)grid.height + KeyGeometry::STATUS_GAP,
+                     KeyGeometry::statusLineCount(grid.height, _getContentHeight()));
   } else if (_drawTestedCount()) {
     drawn = true;
   }
@@ -678,7 +715,7 @@ void KeyboardTester::_switchMode(uint8_t step) {
   _updateModeTitle();
   _needsFullRedraw = true;
   _headerStale = true;
-  logInfo(TX("Keyboard: view %S"), _modeTitle());
+  logInfo(TX("Keyboard: view %S"), _viewTitle());
 }
 
 // The Done page, from what the keys have shown so far.

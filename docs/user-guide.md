@@ -654,7 +654,8 @@ Shows every key of the Model I's keyboard and marks the ones you press. It holds
 while it is open.
 
 - A key is highlighted while it is down and stays marked once it has been pressed. The
-  count ("37 of 52 keys") shows how far you are.
+  count ("37 of 52 keys") shows how far you are; a 128x64 panel has no room for it, and its
+  progress bar shows it.
 - **Keys that are down when the screen opens** are marked as stuck: a key that you are not
   holding and that reads as pressed is a fault.
 - `UP/DN` switches between the layout of the keyboard and its matrix of rows and columns.
@@ -674,6 +675,10 @@ while it is open.
   keys.
 - When you leave, the serial log lists the keys that were not pressed, and the row or
   column they share if they share one.
+- **Without the bus** - Target set to EI outward, `TEST*` held - no key is read. The title
+  says `Keys: No bus`, and the screen says why under the keys or, where there is no room
+  for it (the keys on a 128x64 panel, the matrix on 160 x 128 and 320 x 170), in their
+  place.
 
 ## Advanced
 

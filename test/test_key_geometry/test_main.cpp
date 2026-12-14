@@ -158,6 +158,65 @@ void test_the_grid_fits_or_says_that_it_does_not() {
   }
 }
 
+// Under the keys go three lines: how many keys have been pressed, and the
+// note on keys closed at entry - or, without the bus, why no key is read.
+// Sized to the whole content area, the keys left no room for them on the
+// 160 x 128 and the 320 x 170 panels (109 and 104 pixels high, under 116 and
+// 114): the count and the note never showed there. Every panel but the
+// 128x64 has all three now.
+void test_the_status_lines_fit_under_the_keys() {
+  for (uint8_t i = 0; i < Panels::COUNT; i++) {
+    const Panels::Area area = areaOf((Panels::Index)i);
+    const KeyGeometry::Drawing drawing = drawingOn((Panels::Index)i);
+    const uint8_t expected = i == Panels::OLED ? 0 : KeyGeometry::STATUS_LINES;
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE(
+        expected, KeyGeometry::statusLineCount(drawing.height, area.height), Panels::ALL[i].name);
+    if (i != Panels::OLED) {
+      TEST_ASSERT_LESS_OR_EQUAL_UINT16_MESSAGE(
+          area.height, drawing.height + KeyGeometry::STATUS_HEIGHT, Panels::ALL[i].name);
+    }
+  }
+}
+
+// The keys of those two panels give the status lines their room: rows of
+// 16 pixels, keys 12 high, 76 + 34 pixels. The others keep their keys: rows
+// of 25 where there was room for the lines already, and the 128x64's, which
+// would be too small to read with the lines under them.
+void test_the_low_panels_make_room_for_the_status_lines() {
+  const Panels::Index low[] = {Panels::ST7735, Panels::ST7789_320x170};
+  for (uint8_t i = 0; i < 2; i++) {
+    const KeyGeometry::Drawing drawing = drawingOn(low[i]);
+    const char* name = Panels::ALL[low[i]].name;
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE(16, drawing.pitchY, name);
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE(12, drawing.keyHeight, name);
+    TEST_ASSERT_EQUAL_UINT16_MESSAGE(76, drawing.height, name);
+    TEST_ASSERT_TRUE_MESSAGE(drawing.border, name);
+  }
+  TEST_ASSERT_EQUAL_UINT8(KeyGeometry::FULL_PITCH_Y, drawingOn(Panels::ST7796).pitchY);
+  TEST_ASSERT_EQUAL_UINT8(KeyGeometry::FULL_PITCH_Y, drawingOn(Panels::ST7789_240x240).pitchY);
+  TEST_ASSERT_EQUAL_UINT8(10, drawingOn(Panels::OLED).pitchY);
+}
+
+// Without the bus the two lines that say why no key is read go under the
+// view, or where they do not fit there, in its place: the keys on the
+// 128x64, the grid on the 160 x 128 and the 320 x 170. A view that showed
+// neither looked like a keyboard none of whose keys works.
+void test_a_refusal_that_does_not_fit_under_a_view_takes_its_place() {
+  for (uint8_t i = 0; i < Panels::COUNT; i++) {
+    const Panels::Area area = areaOf((Panels::Index)i);
+    const char* name = Panels::ALL[i].name;
+    const KeyGeometry::Drawing drawing = drawingOn((Panels::Index)i);
+    TEST_ASSERT_EQUAL_MESSAGE(i != Panels::OLED,
+                              KeyGeometry::refusalFitsUnder(drawing.height, area.height), name);
+    const KeyGeometry::Grid grid = gridOn((Panels::Index)i);
+    if (grid.fits) {
+      const bool low = i == Panels::ST7735 || i == Panels::ST7789_320x170;
+      TEST_ASSERT_EQUAL_MESSAGE(!low, KeyGeometry::refusalFitsUnder(grid.height, area.height),
+                                name);
+    }
+  }
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_where_there_is_room_the_keyboard_is_the_size_it_always_was);
@@ -167,5 +226,8 @@ int main(int, char**) {
   RUN_TEST(test_the_rows_are_staggered_as_on_the_machine);
   RUN_TEST(test_where_there_is_room_the_grid_is_the_size_it_always_was);
   RUN_TEST(test_the_grid_fits_or_says_that_it_does_not);
+  RUN_TEST(test_the_status_lines_fit_under_the_keys);
+  RUN_TEST(test_the_low_panels_make_room_for_the_status_lines);
+  RUN_TEST(test_a_refusal_that_does_not_fit_under_a_view_takes_its_place);
   return UNITY_END();
 }

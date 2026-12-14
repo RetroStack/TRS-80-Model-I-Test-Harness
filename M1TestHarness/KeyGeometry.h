@@ -42,6 +42,42 @@ const uint8_t ROWS = 5;
 const uint8_t FULL_PITCH_X = 22;
 const uint8_t FULL_PITCH_Y = 25;
 
+// Under a view the tester writes up to three lines: how many keys have been
+// pressed, and two of a note on keys closed at entry - or, without the bus,
+// why no key is read. The first is STATUS_GAP under the view, each one
+// STATUS_LINE below the one before; a line is a character high.
+const uint8_t STATUS_GAP = 4;
+const uint8_t STATUS_LINE = 10;
+const uint8_t STATUS_LINES = 3;
+const uint8_t STATUS_HEIGHT = STATUS_GAP + STATUS_LINES * STATUS_LINE;
+// The least pitch of the rows that the status lines take their room from.
+const uint8_t STATUS_PITCH_LEAST = 14;
+
+// Where a view `viewHeight` high begins, in pixels below the top of the
+// content area: centred together with its status lines, or at the top where
+// the two do not fit.
+inline uint16_t viewTop(uint16_t viewHeight, uint16_t contentHeight) {
+  const uint16_t box = (uint16_t)(viewHeight + STATUS_HEIGHT);
+  return contentHeight > box ? (uint16_t)((contentHeight - box) / 2) : 0;
+}
+
+// How many of the status lines fit under such a view: 0 to STATUS_LINES.
+inline uint8_t statusLineCount(uint16_t viewHeight, uint16_t contentHeight) {
+  const uint16_t first = (uint16_t)(viewTop(viewHeight, contentHeight) + viewHeight + STATUS_GAP);
+  uint8_t lines = 0;
+  while (lines < STATUS_LINES &&
+         (uint16_t)(first + lines * STATUS_LINE + GLYPH_HEIGHT) <= contentHeight) {
+    lines++;
+  }
+  return lines;
+}
+
+// Whether the two lines that say why no key is read fit under a view. Where
+// they do not, the tester draws them in place of the view.
+inline bool refusalFitsUnder(uint16_t viewHeight, uint16_t contentHeight) {
+  return statusLineCount(viewHeight, contentHeight) >= 2;
+}
+
 inline Drawing drawingFor(uint16_t contentWidth, uint16_t contentHeight) {
   Drawing drawing;
 
@@ -52,7 +88,15 @@ inline Drawing drawingFor(uint16_t contentWidth, uint16_t contentHeight) {
   if (pitchX < GLYPH_WIDTH + 1) {
     pitchX = GLYPH_WIDTH + 1;  // a character and a gap: nothing smaller is a key
   }
-  uint16_t pitchY = contentHeight / ROWS;
+  // The status lines take their room from the rows where rows of
+  // STATUS_PITCH_LEAST or more are left: sized to the whole area, the keys
+  // of the 160 x 128 and 320 x 170 panels left the lines none.
+  uint16_t rowsHeight = contentHeight;
+  if (contentHeight >= STATUS_HEIGHT &&
+      (contentHeight - STATUS_HEIGHT) / ROWS >= STATUS_PITCH_LEAST) {
+    rowsHeight = (uint16_t)(contentHeight - STATUS_HEIGHT);
+  }
+  uint16_t pitchY = rowsHeight / ROWS;
   if (pitchY > FULL_PITCH_Y) {
     pitchY = FULL_PITCH_Y;
   }

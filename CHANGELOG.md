@@ -236,6 +236,15 @@ new, which makes it a minor version.
   1, 2 and 4 s and then every 8 s, with the library's own line each time; `SEL` twice tries
   at once. Leaving, it says how often it was refused: `Video: mirror left, bus taken 6
   times, refused 6`. A new scenario, `mirror-bus-refused`.
+- The keyboard tester says where it cannot read the keys, and shows its count on every panel
+  but the 128x64. On 160 x 128 and 320 x 170 the keys took the whole height, so "37 of 52
+  keys" and the note on keys closed at entry never showed; the rows are closer there now.
+  With the bus refused - Target EI outward, `TEST*` held - the title is `Keys: No bus`, and
+  where the two lines that say why do not fit under the view (the keys on a 128x64 panel,
+  the matrix on 160 x 128 and 320 x 170) they are drawn in its place, with `M:Back`: a
+  keyboard whose keys never react looked like a dead one. The tester takes the bus before
+  it draws, so a working machine no longer shows "Bus not available" for a moment as it
+  opens.
 
 ### Report and log format
 
