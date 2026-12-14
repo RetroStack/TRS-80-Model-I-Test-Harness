@@ -2,8 +2,7 @@
 #define LEDGER_MAP_H
 
 // One board of the judged ledger, as the board map and its link need it:
-// the board's parts in the table's order with their states (MapLink.h),
-// and the state of a part by its reference.
+// the board's parts in the table's order with their states (MapLink.h).
 //
 // The boards of a table: the main board and the keyboard on Rev G, the
 // interface alone, or all three. The map's letter for each is permanent
@@ -23,7 +22,6 @@
 namespace Ledger {
 
 const uint16_t MAP_LINK_SIZE = 160;  // the longest board's link, Rev G's, is about 120
-const uint8_t NOT_IN_TABLE = 0xFF;
 
 inline char mapLetterOf(uint8_t board) {
   return board == FaultDictionary::KEYBOARD              ? MapLink::KEYBOARD
@@ -83,20 +81,6 @@ inline void mapLines(const FaultDictionary::Dictionary& dictionary, const Judged
       put(Level::INFO, line);
     }
   }
-}
-
-// The state of the part with this reference on this board, or NOT_IN_TABLE
-// - R50 is on the Rev G alone, not on the Rev G with an interface.
-inline uint8_t stateOfPart(const FaultDictionary::Dictionary& dictionary, const Judged& judged,
-                           uint8_t board, const char* ref) {
-  for (uint8_t i = 0; i < dictionary.partCount; i++) {
-    FaultDictionary::Part part;
-    FaultDictionary::partAt(dictionary, i, part);
-    if (part.board == board && strncmp(part.ref, ref, sizeof(part.ref)) == 0) {
-      return judged.states[i];
-    }
-  }
-  return NOT_IN_TABLE;
 }
 
 }  // namespace Ledger

@@ -39,6 +39,22 @@ const char* queryOf(const char* link) {
   return strncmp(link, SITE, strlen(SITE)) == 0 ? link + strlen(SITE) : "(another site)";
 }
 
+const uint8_t NOT_IN_TABLE = 0xFF;
+
+// The state of the part with this reference on this board, or NOT_IN_TABLE
+// - R50 is on the Rev G alone, not on the Rev G with an interface.
+uint8_t stateOfPart(const FaultDictionary::Dictionary& dictionary, const Ledger::Judged& judged,
+                    uint8_t board, const char* ref) {
+  for (uint8_t i = 0; i < dictionary.partCount; i++) {
+    FaultDictionary::Part part;
+    FaultDictionary::partAt(dictionary, i, part);
+    if (part.board == board && strncmp(part.ref, ref, sizeof(part.ref)) == 0) {
+      return judged.states[i];
+    }
+  }
+  return NOT_IN_TABLE;
+}
+
 }  // namespace
 
 // The vectors both repositories share.
@@ -164,13 +180,12 @@ void test_a_part_is_found_by_its_reference_on_its_board() {
   Ledger::Judged judged;
   const FaultDictionary::Dictionary revGEi = DictionaryRevGEi::dictionary();
   Ledger::judgeLedger(revGEi, evidence, judged);
-  TEST_ASSERT_EQUAL_UINT8(Ledger::NOT_IN_TABLE,
-                          Ledger::stateOfPart(revGEi, judged, FaultDictionary::MAIN_BOARD, "R50"));
-  TEST_ASSERT_NOT_EQUAL(Ledger::NOT_IN_TABLE,
-                        Ledger::stateOfPart(revGEi, judged, FaultDictionary::MAIN_BOARD, "Z19"));
-  TEST_ASSERT_NOT_EQUAL(
-      Ledger::NOT_IN_TABLE,
-      Ledger::stateOfPart(revGEi, judged, FaultDictionary::EXPANSION_INTERFACE, "Z42"));
+  TEST_ASSERT_EQUAL_UINT8(NOT_IN_TABLE,
+                          stateOfPart(revGEi, judged, FaultDictionary::MAIN_BOARD, "R50"));
+  TEST_ASSERT_NOT_EQUAL(NOT_IN_TABLE,
+                        stateOfPart(revGEi, judged, FaultDictionary::MAIN_BOARD, "Z19"));
+  TEST_ASSERT_NOT_EQUAL(NOT_IN_TABLE,
+                        stateOfPart(revGEi, judged, FaultDictionary::EXPANSION_INTERFACE, "Z42"));
 }
 
 namespace {

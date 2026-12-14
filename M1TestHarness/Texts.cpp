@@ -146,19 +146,19 @@ uint8_t columnsAfter(uint8_t& indent) {
   return (uint8_t)(columns - indent);
 }
 
-// At most `limit` lines of a text, broken for the columns there are after
-// `indent`, each after `indent` spaces. Each line is read into its place in
-// `piece`, after the indent, and goes to the console from there in one piece:
-// it draws a piece faster than the characters one by one.
+// A text, broken for the columns there are after `indent`, each line after
+// `indent` spaces. Each line is read into its place in `piece`, after the
+// indent, and goes to the console from there in one piece: it draws a piece
+// faster than the characters one by one.
 __attribute__((noinline)) void printLines(ConsoleScreen& console, const char* plain,
-                                          PackedText packed, TextSource::Kind kind, uint8_t indent,
-                                          uint8_t limit) {
+                                          PackedText packed, TextSource::Kind kind,
+                                          uint8_t indent) {
   TextSource source(plain, packed, kind);
   const uint8_t columns = columnsAfter(indent);
   char piece[ConsoleFit::MAX_COLUMNS + 1];
   memset(piece, ' ', indent);
   TextWrap::Window<TextSource> text(source, piece + indent, (uint8_t)(sizeof(piece) - indent));
-  for (; text(0) != 0 && limit != 0; limit--) {
+  while (text(0) != 0) {
     const TextWrap::Line line = TextWrap::firstLineAt(text, columns);
     console.write((const uint8_t*)piece, (size_t)(indent + line.length));
     console.println();
@@ -194,7 +194,7 @@ __attribute__((noinline)) void printPacked(ConsoleScreen& console, PackedText te
 
 __attribute__((noinline)) void printWrapped(ConsoleScreen& console, const __FlashStringHelper* text,
                                             uint8_t indent) {
-  printLines(console, (const char*)text, nullptr, TextSource::FLASH, indent, 0xFF);
+  printLines(console, (const char*)text, nullptr, TextSource::FLASH, indent);
 }
 
 __attribute__((noinline)) void printWrapped(ConsoleScreen& console,
@@ -205,12 +205,6 @@ __attribute__((noinline)) void printWrapped(ConsoleScreen& console,
 void printWrappedIn(ConsoleScreen& console, uint16_t ink, const __FlashStringHelper* text) {
   setInk(console, ink);
   printWrapped(console, text, 0);
-}
-
-void printWrappedIn(ConsoleScreen& console, uint16_t ink, const __FlashStringHelper* text,
-                    uint8_t indent) {
-  setInk(console, ink);
-  printWrapped(console, text, indent);
 }
 
 void printLineIn(ConsoleScreen& console, uint16_t ink, const __FlashStringHelper* text) {
@@ -228,7 +222,7 @@ void printLine(ConsoleScreen& console, PackedText text) {
 
 __attribute__((noinline)) void printWrapped(ConsoleScreen& console, PackedText text,
                                             uint8_t indent) {
-  printLines(console, nullptr, text, TextSource::PACKED, indent, 0xFF);
+  printLines(console, nullptr, text, TextSource::PACKED, indent);
 }
 
 __attribute__((noinline)) void printWrapped(ConsoleScreen& console, PackedText text) {
@@ -251,16 +245,7 @@ void printLineIn(ConsoleScreen& console, uint16_t ink, PackedText text) {
 }
 
 void printWrappedRam(ConsoleScreen& console, const char* text, uint8_t indent) {
-  printLines(console, text, nullptr, TextSource::RAM, indent, 0xFF);
-}
-
-uint8_t printWrappedLines(ConsoleScreen& console, const __FlashStringHelper* text, uint8_t first,
-                          uint8_t count) {
-  const char* at = (const char*)text;
-  const uint8_t columns = consoleColumns();
-  printLines(console, at + TextWrap::offsetOfLineOf(at, columns, first, TextWrap::flashChar),
-             nullptr, TextSource::FLASH, 0, count);
-  return TextWrap::lineCountOf(at, columns, TextWrap::flashChar);
+  printLines(console, text, nullptr, TextSource::RAM, indent);
 }
 
 namespace {

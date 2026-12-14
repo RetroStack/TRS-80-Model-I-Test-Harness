@@ -125,7 +125,8 @@ class TextReader {
   uint8_t _depth;
 };
 
-// A packed text into `out`, cut to `size` - 1 characters and ended.
+// A packed text into `out`, cut to `size` - 1 characters and ended. Host
+// tests only.
 inline void unpackText(PackedText text, char* out, size_t size) {
   TextReader reader(text);
   size_t length = 0;

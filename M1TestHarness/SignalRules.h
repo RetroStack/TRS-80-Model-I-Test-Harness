@@ -27,7 +27,8 @@ enum class LineDrive : uint8_t {
 };
 const uint8_t LINE_DRIVE_COUNT = 3;
 
-// A press on a line's menu row: floating -> LOW -> HIGH -> floating.
+// A press on a line's menu row: floating -> LOW -> HIGH -> floating. Host
+// tests only: the step references nextOption() is held to.
 inline LineDrive nextLineDrive(LineDrive drive) {
   return (LineDrive)(((uint8_t)drive + 1) % LINE_DRIVE_COUNT);
 }
@@ -80,7 +81,8 @@ inline bool isMovingPattern(BusPattern pattern) {
 }
 
 // A press on the Address or Data row: the next pattern, and from the last
-// one back to floating.
+// one back to floating. Host tests only: the step references nextOption() is
+// held to.
 inline BusPattern nextBusPattern(BusPattern pattern) {
   return (BusPattern)(((uint8_t)pattern + 1) % BUS_PATTERN_COUNT);
 }
@@ -133,12 +135,6 @@ inline uint16_t countPeriodMs(uint8_t index) {
     return 60000;
   }
   return 1000;
-}
-
-// A press on a Count row: the next period, and from the longest back to the
-// shortest.
-inline uint8_t nextCountPeriod(uint8_t index) {
-  return (uint8_t)((index + 1) % COUNT_PERIOD_COUNT);
 }
 
 // ---------------------------------------------------------------------------
@@ -254,20 +250,6 @@ inline SignalHazard dataChoiceHazard(BusPattern from, BusPattern to, LineDrive r
              : SignalHazard::NONE;
 }
 
-// A press on a row steps to the next value; these are the choices it makes.
-// Only the press that takes WR* or OUT* from floating to LOW asserts it.
-inline SignalHazard writeStrobePressHazard(LineDrive strobe) {
-  return writeStrobeChoiceHazard(strobe, nextLineDrive(strobe));
-}
-
-inline SignalHazard readStrobePressHazard(LineDrive strobe, BusPattern data) {
-  return readStrobeChoiceHazard(strobe, nextLineDrive(strobe), data);
-}
-
-inline SignalHazard dataPressHazard(BusPattern data, LineDrive read, LineDrive in) {
-  return dataChoiceHazard(data, nextBusPattern(data), read, in);
-}
-
 // ---------------------------------------------------------------------------
 // The settings as a list: the rows of the Signal Generator menu, and the
 // cells of the oscilloscope's bar. Each setting has a number of options and
@@ -310,17 +292,9 @@ const uint8_t TEST_ASSERTED = 1;
 const uint8_t WALK_ALL_OFF = 0;
 const uint8_t WALK_ALL_ON = 1;
 
-inline bool isLineSetting(GeneratorSetting setting) {
-  return (uint8_t)setting >= (uint8_t)GeneratorSetting::RAS;
-}
-
 // For a line's setting only.
 inline GeneratorLine lineOf(GeneratorSetting setting) {
   return (GeneratorLine)((uint8_t)setting - (uint8_t)GeneratorSetting::RAS);
-}
-
-inline GeneratorSetting settingOf(GeneratorLine line) {
-  return (GeneratorSetting)((uint8_t)line + (uint8_t)GeneratorSetting::RAS);
 }
 
 inline bool isStepSetting(GeneratorSetting setting) {

@@ -50,8 +50,6 @@ class EiCheckConsole : public ConsoleScreen {
   void _executeOnce() override;
 
  private:
-  struct Io;  // the bus through the library; defined in the .cpp
-
   Mode _mode;
   bool _plug;            // EI Writes: the operator says the loopback plug is fitted
   ConfirmWindow _start;  // EI Writes: RIGHT asks, RIGHT again within it starts

@@ -97,27 +97,6 @@ inline Line firstLineOf(const char* text, uint8_t columns, Read read) {
   return firstLineAt(at, columns);
 }
 
-// How many lines `text` takes on a display `columns` characters wide.
-template <typename Read>
-inline uint8_t lineCountOf(const char* text, uint8_t columns, Read read) {
-  uint8_t lines = 0;
-  for (uint16_t at = 0; read(text + at) != '\0'; lines++) {
-    at = (uint16_t)(at + firstLineOf(text + at, columns, read).next);
-  }
-  return lines;
-}
-
-// Where line `line` of `text` begins, counted from 0: the end of the text
-// when it has fewer lines.
-template <typename Read>
-inline uint16_t offsetOfLineOf(const char* text, uint8_t columns, uint8_t line, Read read) {
-  uint16_t at = 0;
-  for (uint8_t i = 0; i < line && read(text + at) != '\0'; i++) {
-    at = (uint16_t)(at + firstLineOf(text + at, columns, read).next);
-  }
-  return at;
-}
-
 // A text that is read forward, a character at a time - source.next(), '\0'
 // at the end and after it - as firstLineAt() reads it: by offset from where
 // the line being broken begins. The characters read are kept in `chars`,
@@ -167,16 +146,6 @@ inline char flashChar(const char* at) {
 
 inline char ramChar(const char* at) {
   return *at;
-}
-
-inline Line firstLine(const char* text, uint8_t columns) {
-  return firstLineOf(text, columns, flashChar);
-}
-
-// The same for a text in RAM: one with numbers in it, put together at run
-// time.
-inline Line firstLineInRam(const char* text, uint8_t columns) {
-  return firstLineOf(text, columns, ramChar);
 }
 
 }  // namespace TextWrap

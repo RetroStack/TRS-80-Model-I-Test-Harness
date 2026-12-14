@@ -191,14 +191,13 @@ void HardwareDetectionConsole::close() {
 }
 
 // The probes themselves are in Detection.h, where the host tests run them
-// against a model of the Model I's memory. Here they run on the machine
-// (BusIo.h).
-struct HardwareDetectionConsole::Io : Model1Io {};
+// against a model of the Model I's memory. Here they run on the machine,
+// through Model1Io (BusIo.h).
 
 // The ROM's prompt in video RAM, as the machine left it: for the diagnosis,
 // the sign that the Z80 ran the ROM. Only read.
 void HardwareDetectionConsole::_lookForPrompt() {
-  Io io;
+  Model1Io io;
   if (_busTrusted && SeenWorking::promptOnScreen(io)) {
     Globals.noteMachineRan(F("prompt on the screen"));
   }
@@ -239,7 +238,7 @@ void HardwareDetectionConsole::_hintAtRevision() {
 // found: with or without a stored bit 6 in video RAM, and on as many banks
 // of DRAM as answered.
 void HardwareDetectionConsole::_runQuickProbes() {
-  Io io;
+  Model1Io io;
   Probes::Findings findings;
   findings.clear();
   Probes::probeDecoding(io, findings,
@@ -285,7 +284,7 @@ void HardwareDetectionConsole::_runQuickProbes() {
 // Between the ROM and the keyboard, and the edges around it: in the log
 // and on the screen, not judged (Detection.h).
 void HardwareDetectionConsole::_readRegion() {
-  Io io;
+  Model1Io io;
   Detection::readRegion(io, familyOf(Globals.getBoardRevision()) == BoardFamily::JAPANESE, _region);
   logInfo(TX("Detect: gap %04X-37DF changing=%u at=%04X edges %04X=%02X %04X=%02X "
              "37DF=%02X 3C00=%02X 3FFF=%02X"),
@@ -304,7 +303,7 @@ void HardwareDetectionConsole::_logWhyInconclusive() const {
 }
 
 void HardwareDetectionConsole::_detectLowerCaseMod() {
-  Io io;
+  Model1Io io;
   _lowerCase = Detection::lowerCaseMod(io);
 
   // A reading replaces the stored setting; no reading leaves it alone, and
@@ -324,7 +323,7 @@ void HardwareDetectionConsole::_detectLowerCaseMod() {
 }
 
 void HardwareDetectionConsole::_detectDRAMSize() {
-  Io io;
+  Model1Io io;
   _dram = Detection::dramSize(io);
 
   // The detected size is what was measured, including "none" - where the

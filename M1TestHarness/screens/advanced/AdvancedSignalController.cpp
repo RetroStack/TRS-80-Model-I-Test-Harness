@@ -256,7 +256,7 @@ void AdvancedSignalController::loop() {
   }
 
   // Apply all signal states to Model1 if any changes occurred
-  if (updateNeeded || _lastAddressUpdate == 0) {  // Also apply on first run
+  if (updateNeeded) {
     _applySignalsToModel1();
   }
 }

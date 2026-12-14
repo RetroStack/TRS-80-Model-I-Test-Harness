@@ -32,6 +32,20 @@ bool inKeyboardWindow(uint32_t address) {
   return address >= 0x3800 && address <= 0x3BFF;
 }
 
+// A press on a row steps to the next value; these are the choices it makes.
+// Only the press that takes WR* or OUT* from floating to LOW asserts it.
+SignalHazard writeStrobePressHazard(LineDrive strobe) {
+  return SignalRules::writeStrobeChoiceHazard(strobe, SignalRules::nextLineDrive(strobe));
+}
+
+SignalHazard readStrobePressHazard(LineDrive strobe, BusPattern data) {
+  return SignalRules::readStrobeChoiceHazard(strobe, SignalRules::nextLineDrive(strobe), data);
+}
+
+SignalHazard dataPressHazard(BusPattern data, LineDrive read, LineDrive in) {
+  return SignalRules::dataChoiceHazard(data, SignalRules::nextBusPattern(data), read, in);
+}
+
 }  // namespace
 
 void test_count_is_plain_increment_without_write_strobe() {
@@ -176,9 +190,9 @@ void test_static_patterns_are_outside_the_keyboard_window() {
 void test_write_strobe_hazard_only_on_the_press_that_asserts_it() {
   // A press moves a line floating -> LOW -> HIGH -> floating. Only the first
   // of those asserts an active-low strobe.
-  TEST_ASSERT_TRUE(SignalHazard::WRITE_STROBE == SignalRules::writeStrobePressHazard(FLOATING));
-  TEST_ASSERT_TRUE(SignalHazard::NONE == SignalRules::writeStrobePressHazard(LOW_LEVEL));
-  TEST_ASSERT_TRUE(SignalHazard::NONE == SignalRules::writeStrobePressHazard(HIGH_LEVEL));
+  TEST_ASSERT_TRUE(SignalHazard::WRITE_STROBE == writeStrobePressHazard(FLOATING));
+  TEST_ASSERT_TRUE(SignalHazard::NONE == writeStrobePressHazard(LOW_LEVEL));
+  TEST_ASSERT_TRUE(SignalHazard::NONE == writeStrobePressHazard(HIGH_LEVEL));
 }
 
 void test_read_strobe_hazard_needs_a_driven_data_bus() {
@@ -188,29 +202,26 @@ void test_read_strobe_hazard_needs_a_driven_data_bus() {
     const BusPattern dataMode = (BusPattern)i;
     const bool driven = dataMode != BusPattern::FLOATING;
     TEST_ASSERT_TRUE((driven ? SignalHazard::READ_CONTENTION : SignalHazard::NONE) ==
-                     SignalRules::readStrobePressHazard(FLOATING, dataMode));
-    TEST_ASSERT_TRUE(SignalHazard::NONE == SignalRules::readStrobePressHazard(LOW_LEVEL, dataMode));
-    TEST_ASSERT_TRUE(SignalHazard::NONE ==
-                     SignalRules::readStrobePressHazard(HIGH_LEVEL, dataMode));
+                     readStrobePressHazard(FLOATING, dataMode));
+    TEST_ASSERT_TRUE(SignalHazard::NONE == readStrobePressHazard(LOW_LEVEL, dataMode));
+    TEST_ASSERT_TRUE(SignalHazard::NONE == readStrobePressHazard(HIGH_LEVEL, dataMode));
   }
 }
 
 void test_data_hazard_only_when_leaving_floating_under_a_read_strobe() {
   // Floating -> driven while RD* or IN* is asserted starts the conflict.
   TEST_ASSERT_TRUE(SignalHazard::READ_CONTENTION ==
-                   SignalRules::dataPressHazard(BusPattern::FLOATING, LOW_LEVEL, FLOATING));
+                   dataPressHazard(BusPattern::FLOATING, LOW_LEVEL, FLOATING));
   TEST_ASSERT_TRUE(SignalHazard::READ_CONTENTION ==
-                   SignalRules::dataPressHazard(BusPattern::FLOATING, HIGH_LEVEL, LOW_LEVEL));
+                   dataPressHazard(BusPattern::FLOATING, HIGH_LEVEL, LOW_LEVEL));
   // No read strobe asserted: nothing answers, nothing to fight.
+  TEST_ASSERT_TRUE(SignalHazard::NONE == dataPressHazard(BusPattern::FLOATING, FLOATING, FLOATING));
   TEST_ASSERT_TRUE(SignalHazard::NONE ==
-                   SignalRules::dataPressHazard(BusPattern::FLOATING, FLOATING, FLOATING));
-  TEST_ASSERT_TRUE(SignalHazard::NONE ==
-                   SignalRules::dataPressHazard(BusPattern::FLOATING, HIGH_LEVEL, HIGH_LEVEL));
+                   dataPressHazard(BusPattern::FLOATING, HIGH_LEVEL, HIGH_LEVEL));
   // Already driven: the conflict, if any, was confirmed when it began. The
   // last pattern leads back to floating, which ends it.
   for (uint8_t i = 1; i < SignalRules::BUS_PATTERN_COUNT; i++) {
-    TEST_ASSERT_TRUE(SignalHazard::NONE ==
-                     SignalRules::dataPressHazard((BusPattern)i, LOW_LEVEL, LOW_LEVEL));
+    TEST_ASSERT_TRUE(SignalHazard::NONE == dataPressHazard((BusPattern)i, LOW_LEVEL, LOW_LEVEL));
   }
 }
 
@@ -281,7 +292,8 @@ void test_count_periods() {
   TEST_ASSERT_EQUAL_UINT8(8, SignalRules::COUNT_PERIOD_COUNT);
   for (uint8_t i = 0; i < SignalRules::COUNT_PERIOD_COUNT; i++) {
     TEST_ASSERT_EQUAL_UINT16(expected[i], SignalRules::countPeriodMs(i));
-    TEST_ASSERT_EQUAL_UINT8((i + 1) % 8, SignalRules::nextCountPeriod(i));
+    TEST_ASSERT_EQUAL_UINT8(
+        (i + 1) % 8, SignalRules::nextOption(SignalRules::GeneratorSetting::ADDRESS_STEP, i));
   }
   TEST_ASSERT_EQUAL_UINT16(1000, SignalRules::countPeriodMs(SignalRules::DEFAULT_COUNT_PERIOD));
   TEST_ASSERT_EQUAL_UINT16(1000, SignalRules::countPeriodMs(200));  // out of range: 1 s
@@ -306,6 +318,14 @@ const GeneratorSetting ALL_SETTINGS[] = {
 
 const LineDrive ALL_DRIVES[] = {FLOATING, LOW_LEVEL, HIGH_LEVEL};
 
+bool isLineSetting(GeneratorSetting setting) {
+  return (uint8_t)setting >= (uint8_t)GeneratorSetting::RAS;
+}
+
+GeneratorSetting settingOf(GeneratorLine line) {
+  return (GeneratorSetting)((uint8_t)line + (uint8_t)GeneratorSetting::RAS);
+}
+
 }  // namespace
 
 void test_the_settings_are_listed_in_menu_order() {
@@ -315,14 +335,14 @@ void test_the_settings_are_listed_in_menu_order() {
   }
   // The lines come last, in GeneratorLine order, and map both ways.
   for (uint8_t i = 0; i < SignalRules::GENERATOR_LINE_COUNT; i++) {
-    const GeneratorSetting setting = SignalRules::settingOf((GeneratorLine)i);
-    TEST_ASSERT_TRUE(SignalRules::isLineSetting(setting));
+    const GeneratorSetting setting = settingOf((GeneratorLine)i);
+    TEST_ASSERT_TRUE(isLineSetting(setting));
     TEST_ASSERT_EQUAL_UINT8(i, (uint8_t)SignalRules::lineOf(setting));
   }
   TEST_ASSERT_EQUAL_UINT8(SignalRules::GENERATOR_SETTING_COUNT,
                           (uint8_t)GeneratorSetting::RAS + SignalRules::GENERATOR_LINE_COUNT);
-  TEST_ASSERT_FALSE(SignalRules::isLineSetting(GeneratorSetting::DATA_STEP));
-  TEST_ASSERT_TRUE(GeneratorSetting::INT == SignalRules::settingOf(GeneratorLine::INT));
+  TEST_ASSERT_FALSE(isLineSetting(GeneratorSetting::DATA_STEP));
+  TEST_ASSERT_TRUE(GeneratorSetting::INT == settingOf(GeneratorLine::INT));
 }
 
 void test_a_press_steps_through_each_settings_options() {
@@ -347,10 +367,6 @@ void test_a_press_steps_through_each_settings_options() {
   for (uint8_t o = 0; o < SignalRules::LINE_DRIVE_COUNT; o++) {
     TEST_ASSERT_EQUAL_UINT8((uint8_t)SignalRules::nextLineDrive((LineDrive)o),
                             SignalRules::nextOption(GeneratorSetting::RAS, o));
-  }
-  for (uint8_t o = 0; o < SignalRules::COUNT_PERIOD_COUNT; o++) {
-    TEST_ASSERT_EQUAL_UINT8(SignalRules::nextCountPeriod(o),
-                            SignalRules::nextOption(GeneratorSetting::ADDRESS_STEP, o));
   }
   TEST_ASSERT_EQUAL_UINT8(
       SignalRules::TEST_ASSERTED,
@@ -390,7 +406,7 @@ void test_a_press_asks_exactly_what_its_choice_asks() {
           const LineDrive rd = ALL_DRIVES[r];
           const LineDrive in = ALL_DRIVES[n];
           TEST_ASSERT_TRUE(
-              SignalRules::dataPressHazard(data, rd, in) ==
+              dataPressHazard(data, rd, in) ==
               SignalRules::choiceHazard(GeneratorSetting::DATA, d,
                                         SignalRules::nextOption(GeneratorSetting::DATA, d), data,
                                         rd, in, revA));
@@ -398,16 +414,16 @@ void test_a_press_asks_exactly_what_its_choice_asks() {
             const uint8_t from = (uint8_t)ALL_DRIVES[f];
             const uint8_t to = SignalRules::nextOption(GeneratorSetting::WR, from);
             TEST_ASSERT_TRUE(
-                SignalRules::writeStrobePressHazard(ALL_DRIVES[f]) ==
+                writeStrobePressHazard(ALL_DRIVES[f]) ==
                 SignalRules::choiceHazard(GeneratorSetting::WR, from, to, data, rd, in, revA));
             TEST_ASSERT_TRUE(
-                SignalRules::writeStrobePressHazard(ALL_DRIVES[f]) ==
+                writeStrobePressHazard(ALL_DRIVES[f]) ==
                 SignalRules::choiceHazard(GeneratorSetting::OUT, from, to, data, rd, in, revA));
             TEST_ASSERT_TRUE(
-                SignalRules::readStrobePressHazard(ALL_DRIVES[f], data) ==
+                readStrobePressHazard(ALL_DRIVES[f], data) ==
                 SignalRules::choiceHazard(GeneratorSetting::RD, from, to, data, rd, in, revA));
             TEST_ASSERT_TRUE(
-                SignalRules::readStrobePressHazard(ALL_DRIVES[f], data) ==
+                readStrobePressHazard(ALL_DRIVES[f], data) ==
                 SignalRules::choiceHazard(GeneratorSetting::IN, from, to, data, rd, in, revA));
           }
         }

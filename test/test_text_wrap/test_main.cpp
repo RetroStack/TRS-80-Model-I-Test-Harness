@@ -24,7 +24,7 @@ const char* wrapped(const char* text, uint8_t columns) {
   uint16_t at = 0;
   uint8_t guard = 0;
   while (text[at] != '\0' && guard++ < 50) {
-    const TextWrap::Line line = TextWrap::firstLine(text + at, columns);
+    const TextWrap::Line line = TextWrap::firstLineOf(text + at, columns, TextWrap::ramChar);
     if (out[0] != '\0') {
       strcat(out, "|");
     }
@@ -117,48 +117,22 @@ void test_a_word_longer_than_the_line_is_cut_at_the_edge() {
                            wrapped("see TRS-80-Model-I-Test-Harness now", 21));
 }
 
-// A text put together at run time, with a number in it, breaks as the same
-// text in flash does.
-void test_a_text_in_ram_breaks_as_in_flash() {
+// A text put together at run time, with a number in it, breaks between its
+// words: "Only 16KB was" on 21 columns, "Only 16KB was detected:" from 26 on.
+void test_a_text_in_ram_breaks_between_its_words() {
   const char text[] = "Only 16KB was detected: errors from 8000 up are to be expected.";
-  for (uint8_t columns = 21; columns <= 79; columns++) {
-    for (uint8_t at = 0; at < sizeof(text) - 1;) {
-      const TextWrap::Line flash = TextWrap::firstLine(text + at, columns);
-      const TextWrap::Line ram = TextWrap::firstLineInRam(text + at, columns);
-      TEST_ASSERT_EQUAL_UINT8(flash.length, ram.length);
-      TEST_ASSERT_EQUAL_UINT8(flash.next, ram.next);
-      at = (uint8_t)(at + flash.next);
-    }
-  }
-  // Whole words at every width: "Only 16KB was" on 21 columns, "Only 16KB was
-  // detected:" from 26 on.
-  TEST_ASSERT_EQUAL_UINT8(13, TextWrap::firstLineInRam(text, 21).length);
-  TEST_ASSERT_EQUAL_UINT8(23, TextWrap::firstLineInRam(text, 26).length);
+  TEST_ASSERT_EQUAL_UINT8(13, TextWrap::firstLineOf(text, 21, TextWrap::ramChar).length);
+  TEST_ASSERT_EQUAL_UINT8(23, TextWrap::firstLineOf(text, 26, TextWrap::ramChar).length);
 }
 
 void test_a_line_break_in_the_text_is_kept() {
   TEST_ASSERT_EQUAL_STRING("one|two three", wrapped("one\ntwo three", 39));
   TEST_ASSERT_EQUAL_STRING("one|two|three", wrapped("one\ntwo three", 5));
+  TEST_ASSERT_EQUAL_STRING("aaa bbb|ccc|ddd", wrapped("aaa bbb ccc\nddd", 7));
 }
 
 void test_several_spaces_do_not_make_empty_lines() {
   TEST_ASSERT_EQUAL_STRING("ab|cd", wrapped("ab   cd", 3));
-}
-
-// A text a screenful at a time (Help on the small panels): how many lines it
-// takes, and where each begins. Past its end, its end.
-void test_a_text_is_counted_and_entered_by_its_lines() {
-  const char* text = "aaa bbb ccc\nddd";
-  TEST_ASSERT_EQUAL_STRING("aaa bbb|ccc|ddd", wrapped(text, 7));
-  TEST_ASSERT_EQUAL_UINT8(3, TextWrap::lineCountOf(text, 7, TextWrap::ramChar));
-  TEST_ASSERT_EQUAL_UINT16(0, TextWrap::offsetOfLineOf(text, 7, 0, TextWrap::ramChar));
-  TEST_ASSERT_EQUAL_UINT16(8, TextWrap::offsetOfLineOf(text, 7, 1, TextWrap::ramChar));
-  TEST_ASSERT_EQUAL_UINT16(12, TextWrap::offsetOfLineOf(text, 7, 2, TextWrap::ramChar));
-  TEST_ASSERT_EQUAL_UINT16(15, TextWrap::offsetOfLineOf(text, 7, 3, TextWrap::ramChar));
-  TEST_ASSERT_EQUAL_UINT16(15, TextWrap::offsetOfLineOf(text, 7, 9, TextWrap::ramChar));
-  // On a wider display the same text takes fewer lines.
-  TEST_ASSERT_EQUAL_UINT8(2, TextWrap::lineCountOf(text, 21, TextWrap::ramChar));
-  TEST_ASSERT_EQUAL_UINT8(0, TextWrap::lineCountOf("", 21, TextWrap::ramChar));
 }
 
 int main(int, char**) {
@@ -168,9 +142,8 @@ int main(int, char**) {
   RUN_TEST(test_the_same_text_fits_every_width);
   RUN_TEST(test_the_small_welcome_fits_a_page_that_waits);
   RUN_TEST(test_a_word_longer_than_the_line_is_cut_at_the_edge);
-  RUN_TEST(test_a_text_in_ram_breaks_as_in_flash);
+  RUN_TEST(test_a_text_in_ram_breaks_between_its_words);
   RUN_TEST(test_a_line_break_in_the_text_is_kept);
   RUN_TEST(test_several_spaces_do_not_make_empty_lines);
-  RUN_TEST(test_a_text_is_counted_and_entered_by_its_lines);
   return UNITY_END();
 }

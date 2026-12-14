@@ -47,8 +47,6 @@ class HardwareDetectionConsole : public ConsoleScreen {
   void _executeOnce() override;
 
  private:
-  struct Io;  // the Model I through the library; defined in the .cpp
-
   void _lookForPrompt();
   void _detectLowerCaseMod();
   void _detectDRAMSize();

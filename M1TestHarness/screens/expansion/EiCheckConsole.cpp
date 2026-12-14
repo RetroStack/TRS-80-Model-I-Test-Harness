@@ -225,9 +225,6 @@ bool eiTakeBus(ConsoleScreen& console, BusScope& bus, const __FlashStringHelper*
 
 }  // namespace
 
-// The interface through the library.
-struct EiCheckConsole::Io : Model1Io {};
-
 EiCheckConsole::EiCheckConsole(Mode mode, bool plug) : ConsoleScreen(), _mode(mode), _plug(plug) {
   if (mode == Mode::ASK) {
     setTitleF(ScreenName::eiWrites());
@@ -291,9 +288,9 @@ void EiCheckConsole::_runWrites() {
   }
   const bool trusted = busCanaryAgrees(eiWritesWho());
   ControlLines::releaseWithPullUp(ControlLine::INT, true);
-  Io io;
+  Model1Io io;
   EiChecks::Clock clock;
-  IntRise::Settled<Io> settled = {io};
+  IntRise::Settled<Model1Io> settled = {io};
   EiChecks::checkClock(settled, clock);
   const bool answers = EiChecks::passed(clock);
   EiWrites::Result result;
@@ -417,12 +414,12 @@ void EiCheckConsole::_runCheck() {
   // harm.
   ControlLines::releaseWithPullUp(ControlLine::INT, true);
 
-  Io io;
+  Model1Io io;
   Probes::Findings findings;
   findings.clear();
   EiChecks::Clock clock;
   // INT* read once it has had time to rise (IntRise.h).
-  IntRise::Settled<Io> settled = {io};
+  IntRise::Settled<Model1Io> settled = {io};
   EiChecks::checkClock(settled, clock);
   EiChecks::note(clock, findings);
   EiChecks::Bank banks[EiChecks::BANKS];
