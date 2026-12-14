@@ -77,8 +77,8 @@ ScreenMirror::ScreenMirror() : ContentScreen() {
   _horizontalScrollOffset = 0;  // Start with no horizontal scroll
   _verticalScrollOffset = 0;    // Start with no vertical scroll
 
-  // Both 1KB buffers were left uninitialised, so the first render diffed
-  // against whatever the heap happened to contain.
+  // Zeroed so that both buffers hold defined values; the first load's full
+  // redraw (_drawContent() -> _redraw()) draws every cell whatever they hold.
   memset(_bufferedVidMem, 0, sizeof(_bufferedVidMem));
   memset(_writtenVidMem, 0, sizeof(_writtenVidMem));
 

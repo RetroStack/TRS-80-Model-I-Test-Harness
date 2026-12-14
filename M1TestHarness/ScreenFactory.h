@@ -22,14 +22,9 @@
 
 #include <new>
 
-// One line on the serial port, written without the logger: its formatting
-// needs several hundred bytes of stack, which is the wrong thing to ask for
-// at the moment memory has run out. Defined in ScreenFactory.cpp.
-void reportScreenAllocationFailure(size_t size);
-
-// `size` bytes from the nothrow `new`, or - with that line on the serial
-// port - null. One function for every kind of screen: the template below
-// only constructs. Defined in ScreenFactory.cpp.
+// `size` bytes from the nothrow `new`, or null - with a line on the serial
+// port, written without the logger. One function for every kind of screen:
+// the template below only constructs. Defined in ScreenFactory.cpp.
 void* allocateScreen(size_t size);
 
 template <typename T, typename... Args>

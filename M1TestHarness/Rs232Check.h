@@ -33,9 +33,9 @@
 namespace Rs232Check {
 
 const uint8_t FIRST_PORT = 0xE8;
-const uint8_t PORTS = 8;  // E8-EF: what the interface decodes
-const uint8_t MODEM = 0;  // E8, by its place from FIRST_PORT
-const uint8_t SWITCHES = 1;
+const uint8_t PORTS = 8;     // E8-EF: what the interface decodes
+const uint8_t MODEM = 0;     // E8, by its place from FIRST_PORT
+const uint8_t SWITCHES = 1;  // read by nothing: E9's place, for the reader
 const uint8_t STATUS = 2;
 const uint8_t DATA = 3;
 const uint8_t MODEM_LINES = 0xF1;  // D7-D4 and D0

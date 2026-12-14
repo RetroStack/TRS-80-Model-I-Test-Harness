@@ -4,7 +4,7 @@
 // The pins of the twelve control lines, by ControlLine (ControlLine.h, which
 // has their order and their masks).
 //
-// SYS_RES and INT_ACK are inputs of the harness only: config() and write()
+// SYS_RES* and INT_ACK* are inputs of the harness only: config() and write()
 // leave them alone.
 
 #include <Arduino.h>

@@ -62,10 +62,6 @@ const __FlashStringHelper* eiWritesWho() {
 const char EI_WRITES_AGAIN[] PROGMEM = "RIGHT again: start";
 static_assert(fitsNotification(sizeof(EI_WRITES_AGAIN)), "a notification (Texts.h)");
 
-}  // namespace
-
-namespace {
-
 // One check's line: what it is, PASS or FAIL. Not a verdict (printVerdict(),
 // Texts.h).
 void eiPrintCheck(ConsoleScreen& console, PackedText what, bool passed) {

@@ -302,7 +302,7 @@ inline bool isStepSetting(GeneratorSetting setting) {
 }
 
 // How many options a setting has: a bus's patterns, a step's periods, a
-// line's levels, TEST*'s two.
+// line's levels, TEST*'s two and Walk all's two.
 inline uint8_t optionCount(GeneratorSetting setting) {
   if (setting == GeneratorSetting::TEST || setting == GeneratorSetting::WALK_ALL) {
     return 2;

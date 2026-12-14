@@ -7,8 +7,8 @@
 #include "../../test_types.h"
 
 // One algorithm of the RAM test suite on its own: the twelve algorithms as a
-// menu, for the DRAM (DRAM > DRAM Single) or for the video RAM (Video > VRAM
-// Single).
+// menu, for the DRAM (DRAM > DRAM Single), the video RAM (Video > VRAM
+// Single) or the Expansion Interface's RAM (Exp Interface > EI Single).
 //
 // A row opens the suite's screen with the passes of that algorithm
 // (RamTests::passesOf): the same range, the same start prompt, the same

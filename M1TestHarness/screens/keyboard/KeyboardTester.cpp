@@ -19,8 +19,6 @@
 
 constexpr uint16_t KEY_POLL_MS = 100;  // how often the key matrix is read
 
-// A reset of the progress has to be asked for twice within this time.
-
 // Notifications (Texts.h); the log lines say them in full.
 const char KEYS_CLOSED_NOTICE[] PROGMEM = "Keys read closed";
 const char RESET_AGAIN_NOTICE[] PROGMEM = "RT again: reset";
@@ -205,7 +203,7 @@ void KeyboardTester::_logSummary() {
 }
 
 void KeyboardTester::close() {
-  // Deactivate test signal when screen is closed
+  // The bus back to the Z80, where this screen held it.
   const bool tested = _bus.held();
   _bus.release();
   if (tested) {
@@ -216,7 +214,6 @@ void KeyboardTester::close() {
   // over into the menu.
   StatusLed::off();
 
-  // Call parent implementation
   ContentScreen::close();
 }
 

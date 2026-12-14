@@ -13,8 +13,6 @@
 #include "../common/RAMTestSuiteConsole.h"
 #include "../common/RamSingleTestMenu.h"
 
-// Static buffer for dynamic string formatting
-
 DRAMMenu::DRAMMenu() : MenuScreen() {
   setMenuFooter(*this);
   setTitleF(ScreenName::dram());
@@ -32,7 +30,6 @@ bool DRAMMenu::open() {
   LOG_DEBUG(F("DRAM: menu, size %uKB, detected %uKB"), Globals.getDRAMSizeKB(),
             Globals.getDetectedDRAMSizeKB());
 
-  // Call parent implementation
   return MenuScreen::open();
 }
 

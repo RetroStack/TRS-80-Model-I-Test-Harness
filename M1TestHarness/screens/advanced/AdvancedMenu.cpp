@@ -33,7 +33,6 @@ bool AdvancedMenu::open() {
 }
 
 void AdvancedMenu::loop() {
-  // Call parent loop first
   MenuScreen::loop();
 
   // Let the global signal controller handle signal updates

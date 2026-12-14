@@ -193,7 +193,7 @@ void AdvancedSignalController::end() {
 }
 
 void AdvancedSignalController::loop() {
-  // Only process if controller is active and test signal is active
+  // Only while the controller runs and TEST* is LOW.
   if (!_isActive || !_testSignalActive) {
     return;
   }

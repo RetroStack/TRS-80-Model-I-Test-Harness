@@ -171,7 +171,7 @@ void startLibrary() {
   refreshTimerAsSet();
 }
 
-// Compact logo (64x64, 16-color palette + RLE) in PROGMEM
+// The boot logo (Logo.h; its data and drawing in Logo.cpp).
 #include "./Logo.h"
 
 void setup() {

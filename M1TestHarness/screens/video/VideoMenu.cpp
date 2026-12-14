@@ -44,7 +44,6 @@ bool VideoMenu::open() {
     _refused.mark(ITEM_CHARACTER_MODE);
   }
 
-  // Call parent implementation
   const bool result = MenuScreen::open();
   if (!busTaken) {
     notifyIfShown(*this, busRefusedText());
@@ -139,7 +138,7 @@ const __FlashStringHelper* VideoMenu::_getMenuItemConfigValueF(uint8_t index) {
 }
 
 void VideoMenu::_toggleCharacterMode() {
-  // Briefly activate test signal for video operations
+  // TEST*, which takes the Model I's bus, for this one change.
   BusScope bus;
   if (!bus.acquire(F("character mode"))) {
     _refused.mark(ITEM_CHARACTER_MODE);
@@ -184,7 +183,7 @@ void VideoMenu::_toggleCharacterMode() {
 }
 
 void VideoMenu::_toggleCharacterGen() {
-  // Briefly activate test signal for video operations
+  // TEST*, which takes the Model I's bus, for this one change.
   BusScope bus;
   if (!bus.acquire(F("character generator"))) {
     _refused.mark(ITEM_CHARACTER_GEN);

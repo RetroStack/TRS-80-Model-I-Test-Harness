@@ -113,10 +113,11 @@ inline void ofRamBank(Probes::Group group, uint8_t bank, uint8_t testedBits, uin
 // ---------------------------------------------------------------------------
 
 // The sums of the three 4K areas of every ROM set the library knows
-// (TRS-80-Model-I-Arduino-Library, ROM.cpp, at the commit platformio.ini
-// pins). 0: the set has nothing there. The library does ask for area B of a
-// 4K set (romB 0000 must match): for the same sums the ledger knows area A
-// and ROM Detection says "not recognised" (TODO, for the library).
+// (TRS-80-Model-I-Arduino-Library, src/ROMSignatures.h, at the commit
+// platformio.ini pins). 0: the set has nothing there, and the area is not
+// judged. The library's table means the same by a 0 for B, C or D - any
+// checksum - so a 4K set is known by area A alone, and ROM Detection and the
+// ledger agree.
 const uint8_t ROM_AREAS = 3;
 const uint16_t KNOWN_ROMS[][ROM_AREAS] PROGMEM = {
     {0xA74E, 0xDA67, 0x40BA},  // System-80 ROM 4 and 5

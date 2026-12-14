@@ -115,8 +115,13 @@ class GlobalsClass {
   // INCONCLUSIVE - four characters are what a row has left - or null when
   // there is no result.
   const __FlashStringHelper* getLastOutcomeMark(TestArea area) const;
+  // The same in full, for the log: "PASS", "FAIL", "INCONCLUSIVE", or "none".
+  const __FlashStringHelper* getLastOutcomeWord(TestArea area) const;
   // Whether the area has a result from its last run.
   bool hasLastOutcome(TestArea area) const;
+  // getLastOutcomeMark() for the main menu's Exp Interface row, whose tests
+  // are taken together (expansionRowKept()).
+  const __FlashStringHelper* getExpansionRowMark() const;
 
   // The boards HW Detection last found to fit what it saw (RevisionHints.h);
   // 0 until it has run. Forgotten with the evidence: it is about the
@@ -132,11 +137,6 @@ class GlobalsClass {
   bool isOpenedFromDiagnosis() const {
     return _openedFromDiagnosis;
   }
-  // getLastOutcomeMark() for the main menu's Exp Interface row, whose tests
-  // are taken together (expansionRowKept()).
-  const __FlashStringHelper* getExpansionRowMark() const;
-  // The same in full, for the log: "PASS", "FAIL", "INCONCLUSIVE", or "none".
-  const __FlashStringHelper* getLastOutcomeWord(TestArea area) const;
 
   // What the tests have found out about the machine so far, probe by probe:
   // what the Diagnosis screen eliminates with (Diagnosis.h). It is about one
@@ -230,16 +230,17 @@ extern GlobalsClass Globals;
 // Every build writes them, beside the library's own [DBUG] lines.
 #define LOG_DEBUG(...) Globals.logger.debugF(__VA_ARGS__)
 
-// The RAM that is free right now: the gap between the top of the heap and the
-// stack. Memory that was freed below the top of the heap is not in it, so
-// this is the least that is free, and the figure that matters: it is what a
-// deeper call or a larger screen has left.
 // " assumed" after a DRAM size in the log where detection set it to other
 // than what answered - the fallback where nothing did, or the 16K bank a fault
 // ended the scan in - not what it measured or the operator set; "". And
 // whether it is so.
 const __FlashStringHelper* dramSizeAssumedText();
 bool dramSizeAssumed();
+
+// The RAM that is free right now: the gap between the top of the heap and the
+// stack. Memory that was freed below the top of the heap is not in it, so
+// this is the least that is free, and the figure that matters: it is what a
+// deeper call or a larger screen has left.
 uint16_t freeRamBytes();
 void paintFreeRam();         // once, at the start of setup()
 uint16_t minFreeRamBytes();  // the least free there has been since

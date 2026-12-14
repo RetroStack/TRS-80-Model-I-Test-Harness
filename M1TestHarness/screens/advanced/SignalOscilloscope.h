@@ -43,7 +43,7 @@ class SignalOscilloscope : public ContentScreen {
  private:
   // Signal definitions - ALL available signals from getStateData()
   static const int SIGNAL_COUNT = ScopeLayout::SIGNAL_COUNT;
-  static const int UPDATE_INTERVAL = 20;  // ms between updates - faster for responsiveness
+  static const int UPDATE_INTERVAL = 20;  // ms between updates
   static const uint16_t BAR_SHOWN_MS = 5000;
 
   // The cells of the bar, in its order: the plot's three, then a cell for

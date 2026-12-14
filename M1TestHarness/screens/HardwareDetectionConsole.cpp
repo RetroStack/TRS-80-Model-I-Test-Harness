@@ -40,13 +40,6 @@ const __FlashStringHelper* answerWord(bool answered) {
 
 }  // namespace
 
-namespace {
-
-// The size the DRAM tests are set up for when no DRAM answered and the
-// operator has not chosen one: the standard machine.
-
-}  // namespace
-
 HardwareDetectionConsole::HardwareDetectionConsole(bool onRequest) : ConsoleScreen() {
   _probed = false;
   _busTrusted = true;

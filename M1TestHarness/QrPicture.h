@@ -6,7 +6,7 @@
 // A code is drawn black on a white square with a quiet zone of two modules
 // all round - half what the standard asks for, which phones read on a
 // screen that is dark beyond it - at the largest whole number of pixels a
-// module that fits. The screens draw (screens/common/QrPicture.cpp). Pure
+// module that fits. The screens draw (screens/common/QrDraw.cpp). Pure
 // arithmetic without an Arduino dependency, for the host tests in
 // test/test_qr_picture.
 

@@ -181,10 +181,8 @@ class ScreenMirror : public ContentScreen {
   uint16_t _contentWidth;
   uint16_t _contentHeight;
 
-  // One row of pixels of a character cell, leftmost pixel in bit 7. charY is
-  // the row within the cell (0-11). Codes from 128 on are block graphics:
-  // for them graphicIndex is the code modulo 64 and graphicY the row of
-  // blocks (0-2).
+  // The twelve scanlines of character `code` into `lines`, leftmost pixel in
+  // bit 7; codes from 128 are block graphics (MirrorFont::graphicsRow).
   void _cellLines(uint8_t code, uint8_t* lines);
 
   // Draws a character cell. terminalX and terminalY are its top left corner

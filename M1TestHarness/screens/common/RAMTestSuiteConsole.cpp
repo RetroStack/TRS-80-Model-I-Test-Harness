@@ -27,10 +27,9 @@
 #include "../video/VideoMenu.h"
 #include "./RamSingleTestMenu.h"
 
-// What the algorithms in RamTests.h run on here: the Model I through the
-// library, one progress dot on the console for every phase, and each wrong
-// byte counted in the bank it was found in.
-// The suite's Io: the bus (BusIo.h), and what the suite adds to it.
+// What the algorithms in RamTests.h run on here: the bus (BusIo.h), and
+// what the suite adds to it - one progress dot on the console for every
+// phase, and each wrong byte counted in the bank it was found in.
 struct RAMTestSuiteConsole::Io : Model1Io {
   explicit Io(RAMTestSuiteConsole& console)
       : _console(console),

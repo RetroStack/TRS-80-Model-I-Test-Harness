@@ -10,8 +10,6 @@
 
 namespace {
 
-// How long the Revision A caution waits for the confirming second press.
-
 // A notification (Texts.h); the log line says it in full.
 const char REV_A_NOTICE[] PROGMEM = "Rev A: press again";
 static_assert(fitsNotification(sizeof(REV_A_NOTICE)), "a notification fits a 240-pixel panel");

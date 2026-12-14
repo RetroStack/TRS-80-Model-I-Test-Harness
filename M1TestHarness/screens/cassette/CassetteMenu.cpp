@@ -102,7 +102,7 @@ const __FlashStringHelper* CassetteMenu::_getMenuItemConfigValueF(uint8_t index)
 }
 
 void CassetteMenu::_toggleRemote() {
-  // Briefly activate test signal for cassette operations
+  // TEST*, which takes the Model I's bus, for this one write to port FF.
   BusScope bus;
   if (!bus.acquire(motorRelayWho())) {
     _refused.mark(ITEM_REMOTE_CONTROL);
@@ -117,7 +117,6 @@ void CassetteMenu::_toggleRemote() {
     Globals.cassette.activateRemote();
   }
 
-  // Deactivate test signal after operation
   bus.release();
 
   // The relay is switched by a bit of port 0xFF and cannot be read back:

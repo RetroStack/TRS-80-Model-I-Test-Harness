@@ -11,10 +11,11 @@
 // Two properties of the bus shape both probes:
 //
 //  - Where nothing answers, a read returns the last byte the harness wrote
-//    (the US data bus has no pull-ups, and the harness's pins keep theirs on
-//    for the bits of that byte). So a probe never reads back the byte it has
-//    just written to the same address: between the write and the read there
-//    is always a write of a different value somewhere else.
+//    (the US data bus has no pull-ups, and an undriven line keeps the charge
+//    of the last level driven onto it: docs/constraints.md, section 20). So
+//    a probe never reads back the byte it has just written to the same
+//    address: between the write and the read there is always a write of a
+//    different value somewhere else.
 //  - Memory can repeat. When address lines above the fitted size are not
 //    decoded, the same cells answer at several addresses, and each of those
 //    addresses looks like working memory if it is tested on its own.

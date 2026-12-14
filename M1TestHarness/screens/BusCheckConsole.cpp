@@ -369,12 +369,12 @@ static ResetButtonTestResult verifyResetButton(ConsoleScreen& console) {
   result.outcome = TestOutcome::INCONCLUSIVE;  // until a press is seen through to its release
   result.pressSeen = false;
 
-  // SYS_RES is read-only, so we just monitor it
+  // SYS_RES* is an input of the harness: it is only watched.
   delay(SETTLE_DELAY);
 
-  // Check initial state - SYS_RES should be inactive (HIGH) normally
+  // SYS_RES* is HIGH at rest.
   if (Model1LowLevel::readSYS_RES() == LOW) {
-    // SYS_RES is already active - give user time to release button
+    // Already LOW: the operator is given time to let go of RESET.
     setInk(console, Ink::WARN);
     console.println();
     printWrapped(console, TX("SYS_RES* is already LOW. Release the RESET button."));
@@ -511,10 +511,8 @@ void BusCheckConsole::loop() {
 }
 
 bool BusCheckConsole::open() {
-  // Call parent implementation
   bool result = ConsoleScreen::open();
 
-  // Stop Model1 to allow low-level access
   enterLowLevelMode();
 
   return result;
@@ -534,7 +532,6 @@ void BusCheckConsole::close() {
     Model1LowLevel::writeTEST(LOW);
   }
 
-  // Call parent implementation
   ConsoleScreen::close();
 }
 
@@ -543,6 +540,7 @@ void BusCheckConsole::close() {
 //
 // testWasDriven: the pin is an output driving LOW, so the Z80 is held off its
 // bus until the pin is released.
+
 // The start of an abort, before its text: TEST* is let go - released as the
 // library releases it, an input and then its pull-up, if the harness drives
 // it, so the Z80 is not held off its bus while the text prints - and the text
@@ -953,9 +951,9 @@ bool BusCheckConsole::_checkTestInactive() {
   setInk(*this, Ink::STEP);
   printText(*this, TX("Checking TEST*..."));
 
-  // First, check if TEST signal is already active (it shouldn't be). The
-  // line's pull-up is on the main board; without one the Mega's own stands
-  // in, or the line would read whatever it likes.
+  // First, whether TEST* is already LOW (it should not be). The line's
+  // pull-up is on the main board; without one the Mega's own stands in, or
+  // the line would read whatever it likes.
   Model1LowLevel::configWriteTEST(INPUT);
   Model1LowLevel::writeTEST(_plan.sharedPullUps ? HIGH : LOW);
   delay(BusChecks::SETTLE_DELAY);
@@ -999,8 +997,8 @@ bool BusCheckConsole::_checkTestInactive() {
 bool BusCheckConsole::_activateTest() {
   setInk(*this, Ink::STEP);
   printText(*this, TX("Taking the bus (TEST* LOW)..."));
-  // Activate TEST signal (active low - BUSREQ) as the library does: the
-  // latch LOW, then the pin an output, so that it never drives HIGH.
+  // TEST*, which takes the Model I's bus, asserted as the library asserts it:
+  // the latch LOW, then the pin an output, so that it never drives HIGH.
   Model1LowLevel::writeTEST(LOW);
   Model1LowLevel::configWriteTEST(OUTPUT);
   delay(BusChecks::SETTLE_DELAY);
@@ -1098,8 +1096,8 @@ void BusCheckConsole::_runBusChecks(Results& results) {
 // is what the pin does with no Model I attached: INCONCLUSIVE.
 void BusCheckConsole::_releaseTest(Results& results) {
   printText(*this, TX("Releasing TEST*..."));
-  // Deactivate TEST signal (release BUSREQ) as the library does: the pin an
-  // input, then its pull-up on. It never drives HIGH.
+  // TEST* released as the library releases it: the pin an input, then its
+  // pull-up on. It never drives HIGH.
   Model1LowLevel::configWriteTEST(INPUT);
   Model1LowLevel::writeTEST(HIGH);
   delay(BusChecks::SETTLE_DELAY);
@@ -1331,7 +1329,6 @@ void BusCheckConsole::_printResults(const Results& results) {
   }
 }
 
-// The verdict of the run: printed, shown on the LED and returned.
 // The bus check's verdict: one FAIL fails it, otherwise one INCONCLUSIVE
 // makes it inconclusive.
 TestOutcome BusCheckConsole::_overallOf(const Results& results) const {

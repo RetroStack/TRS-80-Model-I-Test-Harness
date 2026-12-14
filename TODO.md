@@ -43,8 +43,8 @@ what the serial tool this firmware replaced could do that it cannot yet.
       while the bus is taken is reported, as inconclusive until it has been seen on a real
       fault. SYS_RES\* stuck LOW is the reset-button test's finding, which can tell it from
       a button that is held.
-- [x] Help. Main menu > Help: eight pages on the buttons, start-up, the tests, the parts
-      ledger, the Expansion Interface, the LED, reports and what to do when nothing passes.
+- [x] Help. Main menu > Help: one page, a QR code that opens the user guide on a phone,
+      the link written out, and what the LED's colours say.
 
 ## Unfinished features
 

@@ -3,7 +3,7 @@
 
 // The addresses of named symbols in an AVR ELF file: the one avr-gcc writes
 // next to the image the bench runs. The bench asks it for the heap's
-// variables (Bench::heapTop()). Nothing else of the file is read.
+// variables (Bench::findHeap_()). Nothing else of the file is read.
 
 #include <stdint.h>
 

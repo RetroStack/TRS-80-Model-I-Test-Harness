@@ -32,7 +32,6 @@ SignalGeneratorMenu::SignalGeneratorMenu() : MenuScreen() {
 }
 
 void SignalGeneratorMenu::loop() {
-  // Call parent loop first
   MenuScreen::loop();
   showMenuPage(*this, ScreenName::signalGen(), SignalRules::GENERATOR_SETTING_COUNT, _titlePage);
 

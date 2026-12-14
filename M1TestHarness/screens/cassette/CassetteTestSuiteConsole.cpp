@@ -17,16 +17,12 @@
 #include "../../test_types.h"
 #include "./CassetteMenu.h"
 
+using CassetteChecks::Step;
+
 namespace {
 
 // The detail of a step that waits on the output levels, which did not pass.
 const char CASSETTE_NEEDS_LEVELS[] PROGMEM = "not run: needs the output levels";
-
-}  // namespace
-
-using CassetteChecks::Step;
-
-namespace {
 
 // The steps, as the console names them.
 constexpr char CASSETTE_STEP_NAMES[] PROGMEM =

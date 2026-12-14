@@ -162,10 +162,11 @@ inline BusView busViewOf(const PortState& ports, bool wrLineLow = false, bool ra
 }
 
 // Which of the rules of the ports alone they break right now. The two that
-// need time or Timer 2 are judged by SharedLineWatch and RefreshTimerWatch
-// below; here they are left kept. latch-write is judged as in a scenario
-// that allows nothing at 37E0-37FF: what EI Writes may write there depends
-// on what was written before, and is LatchWriteWatch's.
+// need time or Timer 2 are judged by SharedLineWatch and
+// refreshTimerChanged() below; here they are left kept. latch-write is
+// judged as in a scenario that allows nothing at 37E0-37FF: what EI Writes
+// may write there depends on what was written before, and is
+// LatchWriteWatch's.
 // `testLineLow`: the level TEST* has on the cable, which a fault can hold
 // high whatever the Mega's pin does. `wrLineLow`, `rasLineLow`: the levels
 // of WR* and RAS*, which a fault can hold low.

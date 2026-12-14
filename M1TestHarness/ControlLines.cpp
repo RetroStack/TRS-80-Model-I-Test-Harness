@@ -130,7 +130,7 @@ void config(ControlLine line, uint8_t mode) {
       Model1LowLevel::configWriteWAIT(mode);
       break;
     default:
-      break;  // SYS_RES and INT_ACK are inputs only
+      break;  // SYS_RES* and INT_ACK* are inputs only
   }
 }
 
@@ -167,7 +167,7 @@ void write(ControlLine line, uint8_t level) {
       Model1LowLevel::writeWAIT(level);
       break;
     default:
-      break;  // SYS_RES and INT_ACK are inputs only
+      break;  // SYS_RES* and INT_ACK* are inputs only
   }
 }
 

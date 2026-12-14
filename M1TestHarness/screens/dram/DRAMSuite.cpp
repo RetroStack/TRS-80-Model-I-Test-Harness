@@ -38,10 +38,7 @@ RamBanks RAMTestSuiteConsole::dramBanks() {
 void RAMTestSuiteConsole::_introDram() {
   _beginIntro();
 
-  // Get current DRAM size from globals
   uint16_t dramSizeKB = Globals.getDRAMSizeKB();
-
-  // Validate DRAM size
   if (dramSizeKB == 0) {
     printWrappedIn(*this, Ink::FAIL, Text::dramSizeNotSet());
     logErr(TX("DRAM: RESULT SKIPPED DRAM size is not set"));

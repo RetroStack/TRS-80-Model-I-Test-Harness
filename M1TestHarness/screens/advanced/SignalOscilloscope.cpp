@@ -741,8 +741,8 @@ void SignalOscilloscope::_logSnapshot() {
 // Trace n is bit 63 - n of getStateData():
 //   bits 63-48  address bus A15-A0
 //   bits 47-40  data bus D7-D0
-//   bits 39-33  RD, WR, IN, OUT, RAS, CAS, MUX; bit 32 is not used
-//   bits 31-27  SYS_RES, INT_ACK, INT, TEST, WAIT
+//   bits 39-33  RD*, WR*, IN*, OUT*, RAS*, CAS*, MUX; bit 32 is not used
+//   bits 31-27  SYS_RES*, INT_ACK*, INT*, TEST*, WAIT*
 bool SignalOscilloscope::_extractSignalFromState(uint64_t stateData, int signalIndex) {
   if (signalIndex < 0 || signalIndex >= SIGNAL_COUNT || signalIndex == SCOPE_PADDING) {
     return false;

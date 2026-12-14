@@ -1,8 +1,8 @@
 #ifndef LOGO_H
 #define LOGO_H
 
-// The boot logo, 64x64 pixels in 16 colours, run-length coded in flash
-// (Logo.cpp).
+// The boot logo, 64x64 pixels in a palette of 14 colours indexed by 4 bits,
+// run-length coded in flash (Logo.cpp).
 
 #include <M1Shield.h>
 

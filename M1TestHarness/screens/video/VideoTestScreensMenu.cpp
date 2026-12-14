@@ -109,7 +109,7 @@ Screen* VideoTestScreensMenu::_getSelectedMenuItemScreen(int index) {
     return nullptr;
   }
 
-  // Briefly activate test signal for video operations
+  // TEST*, which takes the Model I's bus, for the screen's writes.
   BusScope bus;
   if (!bus.acquire(F("video test screen"))) {
     _refused.mark((uint8_t)index);
@@ -171,7 +171,6 @@ Screen* VideoTestScreensMenu::_getSelectedMenuItemScreen(int index) {
       break;
   }
 
-  // Deactivate test signal after operation
   bus.release();
   logInfo(TX("Video: test screen %S written%S"), FlashList::nth(TEST_SCREEN_LABELS, (uint8_t)index),
           thirtyTwo ? F(", 32 to the line") : F(""));
