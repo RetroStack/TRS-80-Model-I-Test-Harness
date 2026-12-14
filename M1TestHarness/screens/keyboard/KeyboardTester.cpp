@@ -266,6 +266,10 @@ void KeyboardTester::_pollKeys() {
     it.next();
   }
 
+  if (anyNewKeyTested && _done) {
+    _seenOnDone();
+  }
+
   // The LED follows the keys: green for the moment a key is pressed for the
   // first time, white while any key is down, blue while none is.
   if (anyNewKeyTested) {
@@ -688,6 +692,21 @@ void KeyboardTester::_openDone() {
           _page.deadColumns);
 }
 
+// A key went down for the first time with the Done page open: its row and
+// its column work, and leave the list with their ticks. The other lines
+// keep theirs, and the cursor its place as far as the list still reaches.
+void KeyboardTester::_seenOnDone() {
+  const KeyboardEvidence::DonePage was = _page;
+  _page.begin(KeyboardEvidence::seenIn(_keys));
+  _page.tickedRows = (uint8_t)(was.tickedRows & _page.deadRows);
+  _page.tickedColumns = (uint8_t)(was.tickedColumns & _page.deadColumns);
+  const uint8_t count = _page.count();
+  _page.cursor = was.cursor < count ? was.cursor : (uint8_t)(count == 0 ? 0 : count - 1);
+  if (count != was.count()) {
+    _needsFullRedraw = true;  // the list is shorter: loop() draws it
+  }
+}
+
 // What the Done page says, once a session: each row and column a key of
 // which went down passes, each one ticked fails. Nothing pressed and
 // nothing ticked records nothing.
@@ -697,7 +716,11 @@ void KeyboardTester::_record() {
     return;
   }
   const KeyboardEvidence::Seen seen = KeyboardEvidence::seenIn(_keys);
-  const KeyboardEvidence::Lines lines = KeyboardEvidence::linesOf(seen, _page);
+  KeyboardEvidence::Lines lines = KeyboardEvidence::linesOf(seen, _page);
+  // A key that went down after the page was last brought up to date: its
+  // line works, ticked or not.
+  lines.rowsFailed = (uint8_t)(lines.rowsFailed & ~seen.rows);
+  lines.columnsFailed = (uint8_t)(lines.columnsFailed & ~seen.columns);
   if (lines.empty()) {
     logInfo(TX("Keyboard: nothing to record, no key pressed"));
     notifyIfShown(*this, F("No key pressed"));

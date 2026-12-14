@@ -32,8 +32,9 @@
 // whose keys went down. UP and DOWN move over them, SELECT ticks one whose
 // every key was pressed; RIGHT records - each row or column a key of which
 // went down passes, each one ticked fails, so that a whole dead row or
-// column names its driver or buffer (KeyboardEvidence.h). MENU there goes
-// back to the keys. Once a session.
+// column names its driver or buffer (KeyboardEvidence.h). The keys are still
+// read there: a line a key of which goes down leaves the list, its tick with
+// it. MENU there goes back to the keys. Once a session.
 class KeyboardTester : public ContentScreen {
  public:
   KeyboardTester();
@@ -94,6 +95,7 @@ class KeyboardTester : public ContentScreen {
   void _logRow(const __FlashStringHelper* text, uint8_t row, uint8_t mask);
   void _logSummary();
   void _openDone();
+  void _seenOnDone();
   void _record();
   bool _drawDone();
 

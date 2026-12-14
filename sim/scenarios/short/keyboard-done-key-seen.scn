@@ -1,0 +1,72 @@
+name    The keyboard's Done page: a key that goes down there takes its line off the list, tick and all
+#
+# As in keyboard-done, up to the Done page: A, ENTER and SHIFT pressed, so
+# rows 1 to 5 and columns 2 to 7 are listed. The keys are still read while
+# the page is open, and a key that goes down there shows that its row and
+# its column work: they leave the list, and a tick on them goes too. A row
+# that answered is never recorded dead.
+#
+# First Q (row 2) goes down with the page open. The cursor then goes down to
+# the second line, which is row 3 now, and ticks it: the result names row 3.
+# Then a second session, the other way round: row 2 ticked first, then Q
+# pressed. The tick goes with the line, and nothing is recorded dead.
+
+target  model-i revg
+wait    "opening screen 'Main Menu'" 60000
+select  "Keyboard"
+expect  "Keyboard: START keys=52" 10000
+idle
+key     A down
+expect  "Keyboard: key A down (row 0, col 1)" 5000
+key     A up
+key     ENTER down
+expect  "Keyboard: key ENT down (row 6, col 0)" 5000
+key     ENTER up
+key     LSHIFT down
+expect  "Keyboard: key SHF down (row 7, col 0)" 5000
+key     LSHIFT up
+press   SELECT
+expect  "Keyboard: done asked, rows=3E columns=FC with no key seen" 5000
+key     Q down
+expect  "Keyboard: key Q down (row 2, col 1)" 5000
+key     Q up
+press   DOWN
+press   SELECT
+press   RIGHT
+expect  "[ERR ] Keyboard: RESULT FAIL rows=C5 columns=03 dead rows=08 columns=00" 5000
+# Four rows and two columns passed, row 3 failed.
+expect  "[WARN] Ledger: Keyboard, 7 probes, 1 failed: key row 3 dead" 5000
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+
+# Ticked first, seen after.
+select  "Keyboard"
+expect  "Keyboard: START keys=52" 10000
+idle
+key     A down
+expect  "Keyboard: key A down (row 0, col 1)" 5000
+key     A up
+key     ENTER down
+expect  "Keyboard: key ENT down (row 6, col 0)" 5000
+key     ENTER up
+key     LSHIFT down
+expect  "Keyboard: key SHF down (row 7, col 0)" 5000
+key     LSHIFT up
+press   SELECT
+expect  "Keyboard: done asked, rows=3E columns=FC with no key seen" 5000
+press   DOWN
+press   SELECT
+key     Q down
+expect  "Keyboard: key Q down (row 2, col 1)" 5000
+key     Q up
+press   RIGHT
+expect  "[INFO] Keyboard: RESULT PASS rows=C5 columns=03" 5000
+expect  "[INFO] Ledger: Keyboard, 6 probes, 0 failed" 5000
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+
+never   "dead rows=04"
+never   "key row 2 dead"
+rules   clean
+fights  none
+refresh below 1750

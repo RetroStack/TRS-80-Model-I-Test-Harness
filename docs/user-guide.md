@@ -653,11 +653,13 @@ while it is open.
   down. A row is an address line through a row driver (`kb.Z1`, `kb.Z2`), a column a data
   bit through a column buffer (`kb.Z3`, `kb.Z4`). A line that registered nothing is not a
   fault by that alone - its keys may not have been pressed - so `UP` and `DN` move over the
-  lines and `SEL` ticks the ones **whose every key you pressed**. `RT` records: each row and
-  column a key of which went down passes, each one ticked fails (`Keyboard: RESULT`, and
-  the mark beside the row), and the parts ledger takes it in: a dead row or column names its
-  driver or buffer, and the main-board parts on its way. Once a session; with no key pressed
-  and nothing ticked nothing is recorded. `M` goes back to the keys.
+  lines and `SEL` ticks the ones **whose every key you pressed**. The keys are still read
+  there: a key that goes down takes its row and column off the list, ticked or not. `RT`
+  records: each row and column a key of which went down passes, each one ticked fails
+  (`Keyboard: RESULT`, and the mark beside the row), and the parts ledger takes it in: a dead
+  row or column names its driver or buffer, and the main-board parts on its way. Once a
+  session; with no key pressed and nothing ticked nothing is recorded. `M` goes back to the
+  keys.
 - When you leave, the serial log lists the keys that were not pressed, and the row or
   column they share if they share one.
 

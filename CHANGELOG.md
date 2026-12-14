@@ -137,6 +137,12 @@ new, which makes it a minor version.
   the line that says to look at the power first. Replayed with
   `scripts/diagnosis/replay.cpp`, an older log of such a machine now differs from what it
   says there, as it should.
+- A keyboard row or column that answered is not recorded dead. The keyboard tester still
+  reads the keys while its Done page is open, but the page kept the list it opened with: a
+  key of a listed row pressed there, and the row then ticked, recorded the row as dead, and
+  the ledger suspected its row driver, which had just worked. A key that goes down there
+  now takes its row and column off the list, with their ticks, and RIGHT records no line a
+  key of which went down as dead. A new scenario, `keyboard-done-key-seen`.
 
 ### Libraries
 
