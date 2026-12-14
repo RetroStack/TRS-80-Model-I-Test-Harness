@@ -920,8 +920,12 @@ Checkerboard run on it:
 ```
 
 - The first lines after power-on say what the firmware is. Include them in a report.
-- Every test writes `START` and exactly one `RESULT` line. Searching a captured log for
-  `RESULT` lists every verdict.
+- Every test writes `START` and exactly one `RESULT` line; a run that cannot begin - a
+  setting missing, say - writes only `RESULT SKIPPED`. Searching a captured log for
+  `RESULT` lists every verdict. The keyboard test writes its `START` when it opens and its
+  `RESULT` only when its Done page records (`RT` there); left without recording, it has
+  none. Shield Test writes which buttons it saw, `Shield: buttons seen=6 of 6`, and no
+  verdict: it tests the harness, not the Model I.
 - `[ERR ]` is a fault found or something the harness could not do, `[WARN]` something not
   to miss - an inconclusive result, an assumed value - and `[INFO]` the run of things.
   `[DBUG]` lines are detail: the TRS-80 Model I library's own - each time it takes and

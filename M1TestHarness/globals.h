@@ -291,9 +291,9 @@ void logByOutcome(TestOutcome outcome, const __FlashStringHelper* format, Args..
 //   logInfo(TX("Bus: ROM canary cannot judge (%S), no ROM answers"), who);
 //
 // The line is formatted as the library formats one, into a buffer of the
-// same size, a conversion at a time (formatPacked()), and costs no more
-// stack. An argument cannot be a packed text: %S reads its text from flash
-// as it is, so it stays F().
+// same size, a conversion at a time (formatPacked()): about 40 bytes of
+// stack more than an F() format (conventions 3.3). An argument cannot be a
+// packed text: %S reads its text from flash as it is, so it stays F().
 void logPacked(ILogger::Level level, PackedText format, ...);
 
 // A line that is formatted already, as it is: where Globals.logger.infoF(

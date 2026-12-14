@@ -55,7 +55,7 @@ static_assert(M1_VERSION >= 20200, "the library reads TEST* back itself since 2.
 
 class ConsoleScreen;
 
-// Defined in globals.cpp, so that each flash string exists once.
+// Defined in BusScope.cpp, so that each flash string exists once.
 // One log line: "Bus: not taken (<who>), TEST* is already LOW".
 void reportBusRefused(const __FlashStringHelper* who);
 // One log line: the bus is not taken, because TEST* does not go LOW.

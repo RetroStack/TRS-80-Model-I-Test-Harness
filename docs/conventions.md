@@ -346,7 +346,7 @@ Every line starts with the area it comes from:
 | Tag | Area |
 | --- | --- |
 | `Boot` | Start-up: version, build, the library's version and commit, display, the joystick found or not, free RAM |
-| `Config` | A setting that changed |
+| `Config` | A setting that changed, and the caution shown before one changes (Board Rev's first press on Rev A) |
 | `Target` | What is on the cable: the signs heard, the questions asked, what is proposed |
 | `Bus` | Taking and releasing the Model I's bus; the takeover canary |
 | `Diag` | The bus check |
@@ -401,12 +401,16 @@ the bus is refused before the run is offered (EI RAM's introduction). A run that
 has written its `START`; refused the bus then, it ends with `RESULT SKIPPED bus not
 available`. So a `RESULT SKIPPED` may stand alone, and any other `RESULT` follows a `START`.
 
-Two runs are not tests in that sense, and are written otherwise:
+Three runs are written otherwise:
 
 - Target ends with `Target: RESULT proposed=Model I`: what it proposes, which the operator
   then takes or changes. It is the one `RESULT` without a verdict.
-- The keyboard test writes `Keyboard: START` and what it saw, and no `RESULT`: it shows
-  keys; it judges none.
+- The keyboard test writes `Keyboard: START` when it opens, and then what it saw. It writes
+  its `RESULT` - PASS or FAIL, with `passedRows=` and the other masks - only when its Done
+  page records, once a session; a session left without recording has a `START` and no
+  `RESULT`.
+- Shield Test writes what it saw when it closes, `Shield: buttons seen=6 of 6`, and no
+  `START` and no `RESULT`: it tests the harness, not the Model I.
 
 A setting is logged where it is stored, once, and only when it changes:
 
@@ -489,13 +493,20 @@ Scope: snapshot addr=3C00 data=41 low=RD*,RAS*
   line longer than 100: the names are what the line is for, and they are not cut.
 
 A value in a field is decimal, except an address, a byte or a mask, which are bare hex as in
-section 2.2 (`range=`, `first=`, `exp=`, `bits=`, `tested=`, `stuckHigh=`, a checksum). The
-unit is part of the key or of the value: `ms=184220`, `dramSize=16KB`. A key holds one value
-everywhere: `dramSize=` is the size that is set (`assumed` after it where detection set it to
-other than what answered: the fallback where nothing answered, or the 16K bank a faulty chip or
-a repeat ended the scan in), `dramDetected=` what answered, and `dram=` the DRAM test's
-verdict. In the example, `first` is where the first wrong byte was read, `exp` what it should
-have been and `bits` a 1 for every bit that was wrong.
+section 2.2 (`range=`, `first=`, `exp=`, `bits=`, `tested=`, `stuckHigh=`, a checksum). A
+mask has the digits its lines need: one for up to four lines (EI Writes' `drives=F` and the
+printer's `bits=F`, EI Check's `answered=7`), two for eight, three for the twelve control
+lines (`control=` of Bus Check's crosstalk line, beside `data=` in two and `address=` in
+four); the ledger's `results=` and `areas=` have two, three once their ninth bit is set. Bus
+Check's stuck masks are the exception: the three buses share one format,
+`Diag: %S stuckHigh=%04X stuckLow=%04X`, so the data bus's masks have four digits too, as
+have those read on a Rev A (`high=`, `low=`) and under the pack (`stuckHigh=`; `gaveWay=`
+has two). The unit is part of the key or of the value: `ms=184220`, `dramSize=16KB`. A key
+holds one value everywhere: `dramSize=` is the size that is set (`assumed` after it where
+detection set it to other than what answered: the fallback where nothing answered, or the
+16K bank a faulty chip or a repeat ended the scan in), `dramDetected=` what answered, and
+`dram=` the DRAM test's verdict. In the example, `first` is where the first wrong byte was
+read, `exp` what it should have been and `bits` a 1 for every bit that was wrong.
 
 ### 3.2 Levels
 
@@ -521,15 +532,18 @@ where the operator stopped the run, at `errF` where a fault stopped it (Bus Chec
 
 ### 3.3 What a line costs
 
-The library formats a line twice into buffers on the stack: a call needs between 520 and 600
-bytes of stack while it runs, and what is longer than 254 characters is cut off. Heap and
-stack share the few kilobytes that the static data leaves of the 8 KB. So:
+The library (2.2.1) formats a line once, into a buffer of 255 bytes on the stack
+(`ILogger::LOG_MESSAGE_SIZE`): a call with an `F()` format needs about 330 bytes of stack
+while it runs, and an interrupt that comes then about 20 more (measured on the simulated
+bench, 1.8.0). What is longer than 254 characters is cut off. Heap and stack share the few
+kilobytes that the static data leaves of the 8 KB. So:
 
 - Only `logInfo()`, `logWarn()`, `logErr()` and `logByOutcome()` with a `TX()` format
   (`globals.h`), or the `...F` calls with an `F()` format - where the format is chosen at
   run time, or a debug line. Never `info(String)`. A packed format is formatted into one
-  line of the library's size, a conversion at a time: it takes no more stack than an
-  `F()` one. An argument for `%S` stays `F()`; the packed calls refuse a `TX()` there.
+  line of the library's size, a conversion at a time: about 370 bytes, some 40 more than an
+  `F()` one, and no copy of the format beside it. An argument for `%S` stays `F()`; the
+  packed calls refuse a `TX()` there.
 - A line is at most 100 characters long, its level not counted. Three kinds are longer,
   each for what it holds (section 3.1): the ledger's evidence lines and its `map` lines, and
   an oscilloscope snapshot with every control line LOW.

@@ -506,6 +506,14 @@ new, which makes it a minor version.
   (PlatformIO), library 2.2.1 75512219b9c1` - one version of the library can be two
   commits, and only the report said which, which a harness that never reaches About does
   not write. A build that was not given the commit says `unknown` there, as the report does.
+- The conventions and the user guide describe the log as the firmware writes it: the
+  keyboard test writes its `RESULT` when its Done page records - conventions 3.1 said it
+  never did - and Shield Test writes what it saw and no verdict, where the guide said every
+  test writes `START` and one `RESULT`. A mask narrower than a byte has the digits its lines
+  need (`drives=F`), and Bus Check's stuck masks have four on every bus; `Config:` also
+  carries the Rev A caution shown before the setting changes; and a log call needs about 330
+  bytes of stack, 370 with a packed format, measured on the bench - not the 520 to 600 that
+  conventions 3.3 gave.
 
 ### Host tests and checks
 

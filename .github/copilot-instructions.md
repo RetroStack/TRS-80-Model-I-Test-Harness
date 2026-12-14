@@ -98,8 +98,9 @@ held to, is in docs/README.md (Build footprint); on the OLED builds almost nothi
   Say in the commit message what a change adds to static RAM.
 - `Model1.getStateData()` returns the bus as a `uint64_t` without allocating. Do not use
   `Model1.getState()`: it returns a `malloc`ed string that the caller has to `free()`.
-- A formatted log call needs about 550 bytes of stack for its duration. Log from shallow
-  frames, not from inside a test loop.
+- A formatted log call needs about 330 bytes of stack for its duration, 370 with a `TX()`
+  format (docs/conventions.md, section 3.3). Log from shallow frames, not from inside a
+  test loop.
 
 ## Screens
 
