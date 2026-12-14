@@ -422,6 +422,7 @@ const PlainText PLAIN_TEXTS[] = {
     {0xA0B2260Du, PackedTexts::T_A0B2260D,
      "Not asked: Target is EI outward and RAS* is still. If the cable has moved, choose with UP "
      "and DOWN."},
+    {0xA11DBAE2u, PackedTexts::T_A11DBAE2, "Cassette: motor relay left On, bus not available"},
     {0xA14436ADu, PackedTexts::T_A14436AD, "SigGen: walk all stopped, all lines float"},
     {0xA1F82CD8u, PackedTexts::T_A1F82CD8,
      "The ROM read differently than before: the bus is not reliable right now. Run this again; if "

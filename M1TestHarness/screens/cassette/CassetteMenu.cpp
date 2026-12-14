@@ -33,22 +33,20 @@ CassetteMenu::CassetteMenu() : MenuScreen() {
   static_assert(countOf(menuItems) == ITEM_COUNT, "menu items and Item enum differ");
   setMenuItemsF(menuItems, countOf(menuItems));
   _setSelectedMenuItemIndex(Globals.getMenuItem(MenuId::CASSETTE));  // where it was left
-
-  _remoteActive = false;  // Initialize remote as inactive
 }
 
 void CassetteMenu::close() {
-  // Deactivate remote if it's currently active when leaving the menu
-  if (_remoteActive) {
-    // Briefly activate test signal for the deactivation operation. If the
-    // bus cannot be taken the relay stays as it is; that has been logged.
+  // A relay written On is switched off on the way out. Where the bus cannot
+  // be taken it stays On: the log says so, and the row shows it On when the
+  // menu opens again.
+  if (Globals.cassette.isRemoteActive()) {
     BusScope bus;
     if (bus.acquire(motorRelayWho())) {
       Globals.cassette.deactivateRemote();
-      _remoteActive = false;
       bus.release();
-
       logInfo(TX("Cassette: motor relay Off, on leaving the menu"));
+    } else {
+      logWarn(TX("Cassette: motor relay left On, bus not available"));
     }
   }
 
@@ -98,7 +96,7 @@ const __FlashStringHelper* CassetteMenu::_getMenuItemConfigValueF(uint8_t index)
     case ITEM_TEST_SUITE:  // the last run's result
       return Globals.getLastOutcomeMark(TestArea::CASSETTE);
     case ITEM_REMOTE_CONTROL:
-      return _remoteActive ? F("On") : F("Off");
+      return Globals.cassette.isRemoteActive() ? F("On") : F("Off");
     default:
       return nullptr;
   }
@@ -114,12 +112,10 @@ void CassetteMenu::_toggleRemote() {
     return;
   }
 
-  if (_remoteActive) {
+  if (Globals.cassette.isRemoteActive()) {
     Globals.cassette.deactivateRemote();
-    _remoteActive = false;
   } else {
     Globals.cassette.activateRemote();
-    _remoteActive = true;
   }
 
   // Deactivate test signal after operation
@@ -127,7 +123,7 @@ void CassetteMenu::_toggleRemote() {
 
   // The relay is switched by a bit of port 0xFF and cannot be read back:
   // this is what was written.
-  logInfo(TX("Cassette: motor relay %S"), _remoteActive ? F("On") : F("Off"));
+  logInfo(TX("Cassette: motor relay %S"), Globals.cassette.isRemoteActive() ? F("On") : F("Off"));
 
   // Redraw the menu to show updated config value
   refreshMenu();

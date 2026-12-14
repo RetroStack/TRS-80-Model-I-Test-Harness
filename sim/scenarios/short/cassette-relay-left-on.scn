@@ -1,0 +1,36 @@
+name    Rev G, the motor relay left On where the bus is refused: the log says so, and the menu knows it
+
+# The relay is bit 2 of port FF, written and never read back. Leaving the
+# Cassette menu switches a relay that is On off - when the bus can be taken.
+# With TEST* held LOW it cannot: before 1.8.0 the relay stayed On with no
+# line in the log, and the menu opened again at Off, so that the next press
+# on its row wrote On once more. Now the log says the relay is left On, and
+# the row, which shows what was written last, switches it Off.
+
+target  model-i revg
+wait    "opening screen 'Main Menu'" 90000
+
+select  "Cassette"
+wait    "opening screen 'Cassette'" 5000
+select  "Motor Relay"
+expect  "[INFO] Cassette: motor relay On" 5000
+
+fault   net ~{TEST} low
+press   MENU
+expect  "[ERR ] Bus: not taken (motor relay), TEST* is already LOW" 5000
+expect  "[WARN] Cassette: motor relay left On, bus not available" 5000
+wait    "opening screen 'Main Menu'" 5000
+fault   net ~{TEST} none
+
+# Opened again, on the row it was left from.
+select  "Cassette"
+wait    "opening screen 'Cassette'" 5000
+select  "Motor Relay"
+expect  "[INFO] Cassette: motor relay Off" 5000
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+refuse  "Cassette: motor relay Off, on leaving the menu"
+
+rules   clean
+fights  none
+refresh below 1750

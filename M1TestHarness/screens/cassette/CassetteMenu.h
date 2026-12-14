@@ -11,8 +11,10 @@
 //
 // What it does to the Model I. The relay is bit 2 of port 0xFF: each change
 // takes the bus for one port write. The port cannot be read back for that
-// bit, so the value shown is what this menu wrote last. On the way out to
-// the main menu a relay that is on is switched off.
+// bit, so the value shown is what was written last, which the library's
+// Cassette keeps (Globals.cassette) from one visit to the next. On the way
+// out a relay that is on is switched off; where the bus is not available
+// then, it stays on, and the log says so.
 //
 // The cassette tests hold the bus for seconds, and write the port: their
 // row asks first where that would drive a line the last Bus Check found held
@@ -33,7 +35,6 @@ class CassetteMenu : public MenuScreen {
   const __FlashStringHelper* _getMenuItemConfigValueF(uint8_t index) override;
 
  private:
-  bool _remoteActive;
   RefusedRow _refused;
   HeldLineGate _heldLineGate;  // see HeldLineGate.h
 

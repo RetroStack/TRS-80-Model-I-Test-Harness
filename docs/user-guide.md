@@ -613,7 +613,9 @@ Needs the Model I's cassette cable connected to the shield.
   hold MENU to stop. **DRAM is not refreshed while a tune plays**: the machine's memory is
   lost.
 - **Motor Relay** - switches the cassette motor relay, which you can hear click. It is
-  switched off again when you leave the menu.
+  switched off again when you leave the menu. Where the bus is not available then, it stays
+  on: the log says `Cassette: motor relay left On, bus not available`, and the row shows On
+  when you come back.
 - **Cass. Tests** - experimental, and its screen says so. Eleven steps over the relay, the
   three voltage levels of the
   output and the input, through the cassette cable with no recorder on it, plugged into the

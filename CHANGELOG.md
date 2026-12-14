@@ -339,6 +339,12 @@ new, which makes it a minor version.
   once a screen while the line stays LOW, and "Caution: WAIT* LOW" on a panel with a
   footer. The user guide says to fix `WAIT*` first on a modified machine. A new scenario,
   `wait-held-low`.
+- The Cassette menu knows the motor relay is On when it is. Leaving the menu switches a
+  relay that is On off, when the bus can be taken; where it could not - `TEST*` held LOW -
+  the relay stayed On with no word in the log, and the menu opened again at Off, so that
+  the next press on its row wrote On once more. The log now says `Cassette: motor relay
+  left On, bus not available`, and the row shows what was written last, from one visit to
+  the next. A new scenario, `cassette-relay-left-on`.
 
 ### Report and log format
 
