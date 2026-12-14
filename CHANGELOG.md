@@ -386,6 +386,17 @@ new, which makes it a minor version.
   turns the page: lost on library 1.4.0 (1.3.0), it is not with 2.2.1, and
   `memory-viewers` - on the ST7796 and the two 128x64 images - and `long/ei-single-viewer`
   no longer press once more to make up for it. TODO's item is closed.
+- The report's results are two lines, `Report: busCheck= detection= dram= vram=` and
+  `Report: rom= eiCheck= eiRam=`, where they were one: a program or a search that reads the
+  report looks in both. The one line was 105 characters in the conventions' own example and
+  up to 145, against the log's limit of 100 (conventions 3.3); each half now stays within it
+  with every word `INCONCLUSIVE`. Three more lines are shorter: Bus Check's Rev A line ends
+  `(read high=... low=...)`, where it said `stuckHigh=` and `stuckLow=`, EI Check's status
+  line `, not judged`, where it said `(shown, not judged)`, and its clock line `high=`, where it
+  said `highLines=`. An oscilloscope snapshot with all twelve control lines LOW stays at 103
+  characters, now written down as the third kind of line longer than 100, beside the ledger's
+  evidence and map lines. `scripts/diagnosis/replay.cpp` reads only the ledger, and replays
+  a report of either form.
 
 ### Host tests and checks
 

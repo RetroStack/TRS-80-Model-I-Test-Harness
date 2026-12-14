@@ -154,6 +154,9 @@ const PlainText PLAIN_TEXTS[] = {
      "Next: Target says what is on the cable, then the bus check asks you to press RESET on the "
      "Model I."},
     {0x3DCBABE4u, PackedTexts::T_3DCBABE4, "Set Board Rev in the main menu."},
+    {0x3DFCCBA8u, PackedTexts::T_3DFCCBA8,
+     "Diag: RAS*, CAS*, MUX held by the board, as a Rev A does - not counted (read high=%04X "
+     "low=%04X)"},
     {0x3E8A535Eu, PackedTexts::T_3E8A535E, "Settings kept: nothing read here is stored."},
     {0x3EB261C8u, PackedTexts::T_3EB261C8, " Ven Reddy, Marcel Erz (RetroStack)"},
     {0x3F6696FCu, PackedTexts::T_3F6696FC, "Cassette: START steps=%u"},
@@ -260,6 +263,9 @@ const PlainText PLAIN_TEXTS[] = {
     {0x657A5966u, PackedTexts::T_657A5966, "Still at "},
     {0x65884F37u, PackedTexts::T_65884F37, "Wrong reads until then: "},
     {0x65935E94u, PackedTexts::T_65935E94, "Registers, bits 0-3 (Z50)   "},
+    {0x65A62DCDu, PackedTexts::T_65A62DCD,
+     "EI: printer 37E8=%02X driven=%02X, floppy 37EC=%02X driven=%02X, requests 37E0=%02X "
+     "driven=%02X, not judged"},
     {0x65BAB7D4u, PackedTexts::T_65BAB7D4, "EI: RESULT INCONCLUSIVE, ROM canary"},
     {0x6600D542u, PackedTexts::T_6600D542, ": it went with the chip."},
     {0x661417DBu, PackedTexts::T_661417DB, "Failed passes: "},
@@ -274,6 +280,7 @@ const PlainText PLAIN_TEXTS[] = {
     {0x681D2195u, PackedTexts::T_681D2195,
      "Config: Rev A keeps driving RAS*, CAS* and MUX under TEST* - press again"},
     {0x686C9773u, PackedTexts::T_686C9773, "Control Bus Results:"},
+    {0x68742AC5u, PackedTexts::T_68742AC5, "Report: rom=%S eiCheck=%S eiRam=%S"},
     {0x6912B234u, PackedTexts::T_6912B234, "none"},
     {0x6AD0ED99u, PackedTexts::T_6AD0ED99, "%S: RESULT SKIPPED bus not available"},
     {0x6B7D0956u, PackedTexts::T_6B7D0956, "EI: RESULT FAIL clock=%S ram=%S%S"},
@@ -304,8 +311,6 @@ const PlainText PLAIN_TEXTS[] = {
     {0x781D9479u, PackedTexts::T_781D9479, " Used, at most: "},
     {0x783478EFu, PackedTexts::T_783478EF, "Ledger: empty"},
     {0x785FC7CEu, PackedTexts::T_785FC7CE, "  INCONCLUSIVE (INT* is LOW)"},
-    {0x7A3A0BF3u, PackedTexts::T_7A3A0BF3,
-     "Report: busCheck=%S detection=%S dram=%S vram=%S rom=%S eiCheck=%S eiRam=%S"},
     {0x7A487229u, PackedTexts::T_7A487229, "Keyboard: RESULT PASS rows=%02X columns=%02X"},
     {0x7A67CA3Au, PackedTexts::T_7A67CA3A,
      "Detect: no DRAM answered at 4000 - check Model I power and connector"},
@@ -344,6 +349,7 @@ const PlainText PLAIN_TEXTS[] = {
     {0x81D80B33u, PackedTexts::T_81D80B33,
      "D0-D7 held HIGH that give way when driven LOW is what a Japanese board's 4.7k pack does. If "
      "this is one, set Board Rev: it is then no fault."},
+    {0x82B5CBD5u, PackedTexts::T_82B5CBD5, "Report: busCheck=%S detection=%S dram=%S vram=%S"},
     {0x83175843u, PackedTexts::T_83175843,
      "The ledger knows the Rev G main board, with an Expansion Interface or without, and an "
      "interface alone. If this is a Rev G, set Board Rev in the main menu: what was recorded is "
@@ -572,9 +578,6 @@ const PlainText PLAIN_TEXTS[] = {
      "SELECT: run it again and again until MENU is held (soak)."},
     {0xD0947118u, PackedTexts::T_D0947118, "Then run this again."},
     {0xD19400FEu, PackedTexts::T_D19400FE, "Diag: crosstalk not run, lines are stuck"},
-    {0xD1E26BBEu, PackedTexts::T_D1E26BBE,
-     "Diag: RAS*, CAS*, MUX held by the board, as a Rev A does - not counted (read stuckHigh=%04X "
-     "stuckLow=%04X)"},
     {0xD1EB610Eu, PackedTexts::T_D1EB610E, " more"},
     {0xD1F1BA84u, PackedTexts::T_D1F1BA84, " driven "},
     {0xD3B09784u, PackedTexts::T_D3B09784, "SWAPPED "},
@@ -588,9 +591,6 @@ const PlainText PLAIN_TEXTS[] = {
     {0xD7BE7B2Eu, PackedTexts::T_D7BE7B2E, "SigGen: Address = %S"},
     {0xD7F6F58Bu, PackedTexts::T_D7F6F58B, "If it is, read on."},
     {0xD875D479u, PackedTexts::T_D875D479, " ? (floating)"},
-    {0xD94A9509u, PackedTexts::T_D94A9509,
-     "EI: printer 37E8=%02X driven=%02X, floppy 37EC=%02X driven=%02X, requests 37E0=%02X "
-     "driven=%02X (shown, not judged)"},
     {0xD96B5116u, PackedTexts::T_D96B5116, "Report: cassette=%S"},
     {0xD9948B89u, PackedTexts::T_D9948B89,
      "ABORTED: TEST* reads LOW before the harness drives it. The bus cannot be taken."},

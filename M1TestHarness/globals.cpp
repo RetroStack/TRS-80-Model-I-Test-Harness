@@ -432,12 +432,14 @@ void logSystemReport() {
   logInfo(TX("Report: charGen=%S charMode=%S"), charGen, charMode);
 
   // What each test said when it last ran; "none" where it has not, or where
-  // its last run was stopped.
-  logInfo(TX("Report: busCheck=%S detection=%S dram=%S vram=%S rom=%S eiCheck=%S eiRam=%S"),
+  // its last run was stopped. Two lines, each within the log's 100
+  // characters with every word INCONCLUSIVE (1.8.0; one line before).
+  logInfo(TX("Report: busCheck=%S detection=%S dram=%S vram=%S"),
           Globals.getLastOutcomeWord(TestArea::BUS_CHECK),
           Globals.getLastOutcomeWord(TestArea::DETECTION),
-          Globals.getLastOutcomeWord(TestArea::DRAM), Globals.getLastOutcomeWord(TestArea::VRAM),
-          Globals.getLastOutcomeWord(TestArea::ROM), Globals.getLastOutcomeWord(TestArea::EI_CHECK),
+          Globals.getLastOutcomeWord(TestArea::DRAM), Globals.getLastOutcomeWord(TestArea::VRAM));
+  logInfo(TX("Report: rom=%S eiCheck=%S eiRam=%S"), Globals.getLastOutcomeWord(TestArea::ROM),
+          Globals.getLastOutcomeWord(TestArea::EI_CHECK),
           Globals.getLastOutcomeWord(TestArea::EI_RAM));
   logInfo(TX("Report: keyboard=%S eiWrites=%S"), Globals.getLastOutcomeWord(TestArea::KEYBOARD),
           Globals.getLastOutcomeWord(TestArea::EI_WRITES));

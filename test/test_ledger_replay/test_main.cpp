@@ -123,11 +123,13 @@ const char* const REPORT_WITHOUT_MAP =
 
 // The report as 1.8.0 writes it, its ledger ended by the map lines as the
 // screen's is: a swap being judged, nothing recorded since
-// (sim/scenarios/short/about-report, its second report).
+// (sim/scenarios/short/about-report, its second report). Its results are two
+// lines, where a report of 1.6.0 to 1.7.0 has one (REPORT_WITHOUT_MAP).
 const char* const REPORT =
     R"([INFO] Report: BEGIN
 [INFO] Report: target=Model I board=Rev G lowerCase=No dramSize=16KB assumed dramDetected=0KB
-[INFO] Report: busCheck=INCONCLUSIVE detection=INCONCLUSIVE dram=none vram=none rom=INCONCLUSIVE eiCheck=none eiRam=none
+[INFO] Report: busCheck=INCONCLUSIVE detection=INCONCLUSIVE dram=none vram=none
+[INFO] Report: rom=INCONCLUSIVE eiCheck=none eiRam=none
 [INFO] Ledger: BEGIN board=Rev G passed=0 failed=0 ran=no target=Model I
 [INFO] Ledger: evidence target=2 board=4 ran=0 picture=0 results=13 areas=00 passed=0000000000000000000000000000000000000000 failed=0000000000000000000000000000000000000000
 [INFO] Ledger: evidence swap pending=1 from=29 with=28 areas=02 ran=FFFFFFFFFFFFFFFF8FFFFF0000FF070000000000 failed=0000000000000000000008000000000000000000 cleared=-

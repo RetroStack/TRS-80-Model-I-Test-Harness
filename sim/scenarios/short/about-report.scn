@@ -26,6 +26,7 @@ expect  "Report: display=ST7796S 480x320 480x320 refresh=OCR2A:200 joystick=0" 5
 expect  "Report: target=Model I board=Unknown lowerCase=No dramSize=16KB assumed dramDetected=0KB" 5000
 expect  "Report: charGen=not written charMode=not written" 5000
 expect  "Report: busCheck=" 5000
+expect  "Report: rom=" 5000
 expect  "Report: keyboard=none eiWrites=none" 5000
 expect  "Report: cassette=none" 5000
 expect  "Report: freeRam=" 5000

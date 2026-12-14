@@ -401,7 +401,7 @@ void EiCheckConsole::_runCheck() {
   // At the level of what the screen shows: a clock that fails is an error.
   const __FlashStringHelper* clockFormat =
       F("EI: clock clears=%u sets=%u mirror=%u kept=%u/%u decoded=%u intFollows=%u "
-        "intReleased=%u ticks=%u highLines=%u");
+        "intReleased=%u ticks=%u high=%u");
   if (clockPassed) {
     Globals.logger.infoF(clockFormat, clock.clears, clock.sets, clock.mirror, clock.kept,
                          clock.keptAsked, clock.decoded, clock.intFollows, clock.intReleased,
@@ -458,7 +458,7 @@ void EiCheckConsole::_runCheck() {
   eiPrintStatus(*this, F("Floppy 37EC: "), floppy);
   eiPrintStatus(*this, F("Requests 37E0: "), requests);
   logInfo(TX("EI: printer 37E8=%02X driven=%02X, floppy 37EC=%02X driven=%02X, "
-             "requests 37E0=%02X driven=%02X (shown, not judged)"),
+             "requests 37E0=%02X driven=%02X, not judged"),
           printer.value, printer.driven, floppy.value, floppy.driven, requests.value,
           requests.driven);
   const Rs232Check::Verdict card = Rs232Check::verdictOf(rs232);

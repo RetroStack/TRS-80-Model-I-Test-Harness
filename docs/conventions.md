@@ -394,9 +394,9 @@ Config: DRAM size 16KB -> 48KB
 
 Four things are written on request, as text to attach to a support request. These are
 from the simulated bench (a Rev G with one DRAM output stuck, 1.3.0; the first three lines as
-1.4.0 writes them, the display line and `cassette=` as 1.7.0 does). The ledger's evidence line
-is as before 1.6.0, with sets of 32 digits: since then they are 40, and
-`scripts/diagnosis/replay.cpp` refuses the older form:
+1.4.0 writes them, the display line and `cassette=` as 1.7.0 does, the results in two lines as
+1.8.0 does). The ledger's evidence line is as before 1.6.0, with sets of 32 digits: since then
+they are 40, and `scripts/diagnosis/replay.cpp` refuses the older form:
 
 ```text
 Report: BEGIN
@@ -405,7 +405,8 @@ Report: path=PlatformIO libraryId=75512219b9c1
 Report: display=ST7796S 480x320 480x320 refresh=OCR2A:200 joystick=0
 Report: target=Model I board=Unknown lowerCase=No dramSize=16KB assumed dramDetected=0KB
 Report: charGen=not written charMode=not written
-Report: busCheck=INCONCLUSIVE detection=INCONCLUSIVE dram=none vram=none rom=none eiCheck=none eiRam=none
+Report: busCheck=INCONCLUSIVE detection=INCONCLUSIVE dram=none vram=none
+Report: rom=none eiCheck=none eiRam=none
 Report: keyboard=none eiWrites=none
 Report: cassette=none
 Report: freeRam=4412 minFree=3432 uptime=50s
@@ -439,26 +440,30 @@ Scope: snapshot addr=3C00 data=41 low=RD*,RAS*
   was stopped - and the ledger. Bus Check aborted at `TEST*` says `FAIL` there, beside its
   `Diag: RESULT ABORTED` line: it has measured a fault (section 2.1). The two tests the
   operator takes part in, Keyboard and EI Writes, have a line of their own (1.6.0), and the
-  cassette tests one more, `Report: cassette=` (in every build since 1.7.0).
+  cassette tests one more, `Report: cassette=` (in every build since 1.7.0). The other seven
+  are two lines since 1.8.0, `busCheck=` to `vram=` and `rom=` to `eiRam=`, so that each
+  stays within 100 characters with every word `INCONCLUSIVE`: one line before.
 - **The ledger** (Diagnosis, and in the report): the Diagnosis screen in words, between
   `Ledger: BEGIN` and `Ledger: END`. The `Ledger: evidence` lines after `BEGIN` are what it is
   computed from - the probes passed and failed as 156 bits each (128 before 1.6.0), which
   tests have run (`results=` and `areas=`, a bit each of the nine areas: two hexadecimal
   digits, three once Keyboard or EI Writes has a bit), and a swap - so that
   `scripts/diagnosis/replay.cpp` can compute it again; they and the `map` lines at the end are
-  the two kinds of line longer than 100 characters. Then the counts of each state, a swap
-  offered, the suspects with what each explains, the failures no part explains or that come
-  and go, `next` - the test that would decide most - and, where that test does not stand,
-  `then`: the suite the screen offers, or `nothing`. The parts follow, state by state, and
-  last a `Ledger: map <link>` line for each board of the table: the board on RetroStack's site
-  with every part coloured by its state (`MapLink.h` has the format; about 120 characters).
+  two of the three kinds of line longer than 100 characters (section 3.3). Then the counts of
+  each state, a swap offered, the suspects with what each explains, the failures no part
+  explains or that come and go, `next` - the test that would decide most - and, where that
+  test does not stand, `then`: the suite the screen offers, or `nothing`. The parts follow,
+  state by state, and last a `Ledger: map <link>` line for each board of the table: the board
+  on RetroStack's site with every part coloured by its state (`MapLink.h` has the format;
+  about 120 characters).
 - **A dump** (RIGHT in a viewer, and ROM > ROM Dump): the lines between `DUMP BEGIN` and
   `DUMP END` are the bytes, sixteen to the line behind their address, without a tag, so
   that a program can turn them back into the bytes. `checksum` is their sum. A dump that was
   stopped ends with `DUMP ABORTED`.
 - **A snapshot** (Log in the oscilloscope's bar): the address, the data byte, and the control
   lines that read LOW, by name. Every control line that is not named reads HIGH; `low=-`
-  when none is LOW.
+  when none is LOW. With all twelve LOW the line is 103 characters long, the third kind of
+  line longer than 100: the names are what the line is for, and they are not cut.
 
 A value in a field is decimal, except an address, a byte or a mask, which are bare hex as in
 section 2.2 (`range=`, `first=`, `exp=`, `bits=`, `tested=`, `stuckHigh=`, a checksum). The
@@ -496,7 +501,9 @@ stack share the few kilobytes that the static data leaves of the 8 KB. So:
   run time, or a debug line. Never `info(String)`. A packed format is formatted into one
   line of the library's size, a conversion at a time: it takes no more stack than an
   `F()` one. An argument for `%S` stays `F()`; the packed calls refuse a `TX()` there.
-- A line is at most 100 characters long.
+- A line is at most 100 characters long, its level not counted. Three kinds are longer,
+  each for what it holds (section 3.1): the ledger's evidence lines and its `map` lines, and
+  an oscilloscope snapshot with every control line LOW.
 - A line is written from a method of the screen, not from a helper deep inside a test loop,
   and never once per byte, cell or sample. A test keeps what it found in a variable and logs
   it when the pass is over.

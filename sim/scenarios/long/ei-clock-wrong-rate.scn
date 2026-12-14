@@ -27,7 +27,7 @@ expect  "[ERR ] EI: RESULT FAIL" 5000
 # A text cannot say "35 or 36": the other counts that begin with 3 are
 # refused instead, once the run's verdict has come and the clock's line is
 # whole - 3 itself, before the line's next field, and 30 to 39 but 35 and 36.
-refuse  "ticks=3 highLines"
+refuse  "ticks=3 high="
 refuse  "ticks=30"
 refuse  "ticks=31"
 refuse  "ticks=32"

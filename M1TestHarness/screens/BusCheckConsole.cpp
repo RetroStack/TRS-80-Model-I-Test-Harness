@@ -635,7 +635,7 @@ void BusCheckConsole::_logBusResults(const Results& results) {
     // The masks above are what is counted, without the three; these are
     // what was read, which the ledger keeps.
     logInfo(TX("Diag: RAS*, CAS*, MUX held by the board, as a Rev A does - not "
-               "counted (read stuckHigh=%04X stuckLow=%04X)"),
+               "counted (read high=%04X low=%04X)"),
             results.controlAsRead.stuckHigh, results.controlAsRead.stuckLow);
   }
   if (results.looksLikeRevA) {
