@@ -6,7 +6,6 @@
 #include "../../CountOf.h"
 #include "../../ScreenFactory.h"
 #include "../../Texts.h"
-#include "../../globals.h"
 #include "./AdvancedMenu.h"
 #include "./AdvancedSignalController.h"
 

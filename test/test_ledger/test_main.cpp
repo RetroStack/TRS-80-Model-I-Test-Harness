@@ -5,7 +5,6 @@
 // run; a failure that has passed as well is told as coming and going; and a
 // board without a table gets its failures and nothing else.
 #include <stdint.h>
-#include <stdio.h>
 #include <string.h>
 #include <unity.h>
 

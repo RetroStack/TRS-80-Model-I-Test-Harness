@@ -19,7 +19,6 @@
 #include "../SeenWorking.h"
 #include "../StatusLed.h"
 #include "../Texts.h"
-#include "../config.h"
 #include "../globals.h"
 #include "../test_types.h"
 #include "./HardwareDetectionConsole.h"

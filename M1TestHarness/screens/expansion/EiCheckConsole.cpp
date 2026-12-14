@@ -1,8 +1,6 @@
 #include "./EiCheckConsole.h"
 
 #include <Arduino.h>
-#include <Model1.h>
-#include <Model1LowLevel.h>
 
 #include "../../BusIo.h"
 #include "../../BusScope.h"

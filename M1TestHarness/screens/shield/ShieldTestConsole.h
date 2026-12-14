@@ -5,8 +5,8 @@
 
 #include "../../ShieldButtons.h"
 
-// A test of the shield itself: its six buttons, its LED and - in a build
-// with the joystick (config.h) - the joystick.
+// A test of the shield itself: its six buttons, its LED and - where one was
+// found at power-on (JoystickPresence.h) - the joystick.
 //
 // When a result is in doubt, the first question is whether the harness
 // works. This screen answers it for the parts the operator touches and sees:

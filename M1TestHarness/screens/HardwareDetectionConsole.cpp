@@ -1,9 +1,6 @@
 #include "./HardwareDetectionConsole.h"
 
 #include <Arduino.h>
-#include <Model1.h>
-#include <Model1LowLevel.h>
-#include <utils.h>
 
 #include "../AutoForward.h"
 #include "../BusIo.h"

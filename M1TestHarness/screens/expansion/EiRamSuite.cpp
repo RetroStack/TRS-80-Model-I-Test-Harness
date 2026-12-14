@@ -16,7 +16,6 @@
 // finds goes to the parts ledger bit by bit.
 
 #include <Arduino.h>
-#include <Model1.h>
 
 #include "../../BusIo.h"
 #include "../../BusScope.h"

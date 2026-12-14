@@ -17,7 +17,7 @@
 #include "./ProbeEvidence.h"
 #include "./SwapCheck.h"
 #include "./Target.h"
-#include "./config.h"
+#include "./config.h"  // the build options, for every file that includes globals.h
 #include "./test_types.h"
 
 // Two settings of the Model I's video circuit that the harness can write: the

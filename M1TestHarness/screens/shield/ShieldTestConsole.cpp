@@ -9,7 +9,6 @@
 #include "../../ShieldButtons.h"
 #include "../../StatusLed.h"
 #include "../../Texts.h"
-#include "../../config.h"
 #include "../../globals.h"
 #include "../MainMenu.h"
 

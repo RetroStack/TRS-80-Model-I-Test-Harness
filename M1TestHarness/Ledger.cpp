@@ -4,7 +4,6 @@
 #include "./LedgerMap.h"
 #include "./LedgerTables.h"
 #include "./LedgerText.h"
-#include "./ProbeEvidence.h"
 #include "./globals.h"
 
 namespace Ledger {

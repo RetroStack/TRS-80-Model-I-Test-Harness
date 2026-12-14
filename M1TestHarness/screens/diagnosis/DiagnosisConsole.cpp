@@ -12,6 +12,7 @@
 #include "../../RevisionHints.h"
 #include "../../ScreenFactory.h"
 #include "../../Texts.h"
+#include "../../config.h"
 #include "../../globals.h"
 #include "../BusCheckConsole.h"
 #include "../HardwareDetectionConsole.h"

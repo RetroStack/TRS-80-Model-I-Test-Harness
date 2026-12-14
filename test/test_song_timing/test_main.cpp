@@ -5,8 +5,8 @@
 // be stopped. It must keep the rhythm of the library's own player, which
 // these numbers are taken from: a whole note is four beats, a note sounds
 // for nine tenths of its time and is silent for one, a rest is all silence.
+#include <stddef.h>
 #include <stdint.h>
-#include <string.h>
 #include <unity.h>
 
 #include "SongNotes.h"

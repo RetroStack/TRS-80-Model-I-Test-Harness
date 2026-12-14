@@ -15,7 +15,6 @@
 
 #include "./JoystickPresence.h"
 #include "./Timing.h"
-#include "./config.h"
 
 // Whether any button has been pressed since this was last asked. It takes
 // the press: the library does not report it again, so the press that ended a
