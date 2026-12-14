@@ -729,7 +729,7 @@ void KeyboardTester::_openDone() {
   _updateModeTitle();
   _headerStale = true;
   _needsFullRedraw = true;
-  logInfo(TX("Keyboard: done asked, rows=%02X columns=%02X with no key seen"), _page.deadRows,
+  logInfo(TX("Keyboard: done asked, unseenRows=%02X unseenColumns=%02X"), _page.deadRows,
           _page.deadColumns);
 }
 
@@ -775,11 +775,11 @@ void KeyboardTester::_record() {
   const TestOutcome outcome = outcomeOf(failed);
   Globals.setLastOutcome(TestArea::KEYBOARD, outcome);
   if (failed) {
-    logErr(TX("Keyboard: RESULT FAIL rows=%02X columns=%02X dead rows=%02X "
-              "columns=%02X"),
+    logErr(TX("Keyboard: RESULT FAIL passedRows=%02X passedColumns=%02X deadRows=%02X "
+              "deadColumns=%02X"),
            lines.rowsPassed, lines.columnsPassed, lines.rowsFailed, lines.columnsFailed);
   } else {
-    logInfo(TX("Keyboard: RESULT PASS rows=%02X columns=%02X"), lines.rowsPassed,
+    logInfo(TX("Keyboard: RESULT PASS passedRows=%02X passedColumns=%02X"), lines.rowsPassed,
             lines.columnsPassed);
   }
   Probes::Findings findings;

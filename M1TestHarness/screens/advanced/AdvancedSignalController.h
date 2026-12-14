@@ -97,11 +97,13 @@ class AdvancedSignalController {
   // when the bus is not taken - TEST* LOW already, or not going LOW -, and
   // nullptr when it is.
   const __FlashStringHelper* setTestSignalActive(bool active);
-  void setAddressPattern(SignalRules::BusPattern pattern);
-  void setAddressCountDuration(uint8_t index);  // see SignalRules::countPeriodMs()
-  void setDataPattern(SignalRules::BusPattern pattern);
-  void setDataCountDuration(uint8_t index);
-  void setLineDrive(SignalRules::GeneratorLine line, SignalRules::LineDrive drive);
+  // `again`: the option the setting is at, chosen again. It is set all the
+  // same, and choose() logs it as restarted instead of the setter's line.
+  void setAddressPattern(SignalRules::BusPattern pattern, bool again);
+  void setAddressCountDuration(uint8_t index, bool again);  // see SignalRules::countPeriodMs()
+  void setDataPattern(SignalRules::BusPattern pattern, bool again);
+  void setDataCountDuration(uint8_t index, bool again);
+  void setLineDrive(SignalRules::GeneratorLine line, SignalRules::LineDrive drive, bool again);
 
   bool _isActive;  // between begin() and end(): the controller has the pins
   bool _testSignalActive;

@@ -29,10 +29,11 @@ wait    "Ledger: END" 5000
 press   SELECT
 expect  "Swap: offered Z19 and Z18 (4116)" 10000
 
-# MENU there leaves everything as it is.
+# MENU there leaves everything as it is, and goes back to the ledger, which
+# the log has already (before 1.8.0 it was logged again). That the evidence
+# stayed shows below: the swap clears it, "Ledger: cleared".
 press   MENU
-expect  "Ledger: BEGIN board=Rev G passed=95 failed=1" 20000
-wait    "Ledger: END" 5000
+expect  "opening screen 'Diagnosis'" 5000
 refuse  "Swap: entered"
 refuse  "Ledger: swapped"
 

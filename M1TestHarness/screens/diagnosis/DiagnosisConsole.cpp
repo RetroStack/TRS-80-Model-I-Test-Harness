@@ -703,14 +703,15 @@ Screen* DiagnosisConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t
 }
 
 // Back from a page the ledger opens to the ledger, from the ledger to the
-// main menu. Leaving the question before it is cleared keeps the ledger.
+// main menu. Leaving the question before it is cleared keeps the ledger, and
+// leaving the swap's page leaves it as it was: the log has it already.
 Screen* DiagnosisConsole::_back() {
   if (_mode == Mode::CLEAR) {
     logInfo(TX("Ledger: kept"));
-    return makeScreen<DiagnosisConsole>();
+    return makeScreen<DiagnosisConsole>(Mode::LEDGER_SEEN);
   }
   if (_mode == Mode::SWAP) {
-    return makeScreen<DiagnosisConsole>();
+    return makeScreen<DiagnosisConsole>(Mode::LEDGER_SEEN);
   }
   if (_mode == Mode::PARTS) {
     return makeScreen<DiagnosisConsole>(Mode::LEDGER_SEEN);

@@ -456,6 +456,16 @@ new, which makes it a minor version.
   warnings too, `[WARN] VRAM: Checkerboard normal errors=...`, and a soak's failed laps and
   the check of two values with them; the chip lines were warnings already. A canary that
   changes only by the end cannot reach back to lines already written: the `RESULT` says it.
+- The keyboard test's lines have one key for each value: `Keyboard: RESULT FAIL passedRows=
+  passedColumns= deadRows= deadColumns=` (and `PASS passedRows= passedColumns=`), where the
+  line said `rows= columns= dead rows= columns=` - `columns=` twice, and a key with a space -
+  and `Keyboard: done asked, unseenRows= unseenColumns=`, where `rows=` and `columns=` meant
+  the lines with no key seen. A program that reads these lines reads the new keys.
+- Choosing, in the oscilloscope's pop-up, the option a setting is at logs `SigGen: Data Step
+  restarted, 1s chosen again`, where it logged the setting as if it had changed.
+- Diagnosis does not log the whole ledger again when MENU leaves its Clear or its Swap page:
+  the ledger has not changed, and the log has it from a moment before - twenty lines and
+  more, map lines of about 120 characters among them.
 
 ### Host tests and checks
 

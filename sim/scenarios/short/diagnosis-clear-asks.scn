@@ -2,7 +2,8 @@ name    A healthy Rev G: LEFT on Diagnosis asks before it clears the ledger, and
 
 # LEFT also turns the ledger's pages, and one press of it used to forget at
 # once everything the tests had recorded and a swap being judged. It opens
-# a page that asks now: MENU there keeps it all.
+# a page that asks now: MENU there keeps it all, and goes back to the
+# ledger, which the log has already.
 
 target  model-i revg
 
@@ -13,7 +14,9 @@ press   LEFT
 expect  "Ledger: clear asked" 5000
 press   MENU
 expect  "Ledger: kept" 5000
-wait    "Ledger: END" 20000
+# Back on the ledger as it was: not logged again (before 1.8.0 it was,
+# BEGIN to END, for a ledger that had not changed).
+wait    "opening screen 'Diagnosis'" 5000
 refuse  "Ledger: cleared"
 press   MENU
 wait    "opening screen 'Main Menu'" 5000
@@ -21,6 +24,8 @@ select  "About"
 wait    "opening screen 'About'" 5000
 press   RIGHT
 expect  "Report: busCheck=INCONCLUSIVE detection=PASS" 10000
+# The evidence is there still: the report's ledger has it.
+expect  "Ledger: BEGIN board=Unknown passed=96 failed=0" 10000
 
 rules   clean
 fights  none

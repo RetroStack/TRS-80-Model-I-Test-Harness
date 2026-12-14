@@ -364,16 +364,25 @@ const __FlashStringHelper* AdvancedSignalController::choose(GeneratorSetting set
     _chooseWalkAll(to == SignalRules::WALK_ALL_ON);
     return nullptr;
   }
+  // The option the setting is at, chosen again - the oscilloscope's pop-up
+  // opens on it: it is set again, so that a walk starts over at its first
+  // position and a step is counted from now. The log says so, not that the
+  // setting changed (conventions 3.1: a setting is logged when it changes).
+  const bool again = to == option(setting);
   if (setting == GeneratorSetting::ADDRESS) {
-    setAddressPattern((BusPattern)to);
+    setAddressPattern((BusPattern)to, again);
   } else if (setting == GeneratorSetting::ADDRESS_STEP) {
-    setAddressCountDuration(to);
+    setAddressCountDuration(to, again);
   } else if (setting == GeneratorSetting::DATA) {
-    setDataPattern((BusPattern)to);
+    setDataPattern((BusPattern)to, again);
   } else if (setting == GeneratorSetting::DATA_STEP) {
-    setDataCountDuration(to);
+    setDataCountDuration(to, again);
   } else {
-    setLineDrive(SignalRules::lineOf(setting), (LineDrive)to);
+    setLineDrive(SignalRules::lineOf(setting), (LineDrive)to, again);
+  }
+  if (again) {
+    logInfo(TX("SigGen: %S restarted, %S chosen again"), settingName(setting),
+            optionName(setting, to));
   }
   return nullptr;
 }
@@ -595,7 +604,7 @@ void AdvancedSignalController::_releaseBus() {
   Model1LowLevel::writeTEST(HIGH);
 }
 
-void AdvancedSignalController::setAddressPattern(BusPattern pattern) {
+void AdvancedSignalController::setAddressPattern(BusPattern pattern, bool again) {
   const uint16_t shown = currentAddressValue();  // under the pattern before
   _addressPattern = pattern;
   // A new pattern stays on its first value for a whole step. (Not 0: loop()
@@ -613,16 +622,20 @@ void AdvancedSignalController::setAddressPattern(BusPattern pattern) {
   // The pattern decides the bus direction (floating or driven), so the pins
   // have to follow every change of it.
   _configureSignalDirections();
-  logInfo(TX("SigGen: Address = %S"), valueName(GeneratorSetting::ADDRESS));
+  if (!again) {
+    logInfo(TX("SigGen: Address = %S"), valueName(GeneratorSetting::ADDRESS));
+  }
 }
 
-void AdvancedSignalController::setAddressCountDuration(uint8_t index) {
+void AdvancedSignalController::setAddressCountDuration(uint8_t index, bool again) {
   _addressCountDuration = index;
   _lastAddressUpdate = millis();  // the new step is counted from now
-  logInfo(TX("SigGen: Addr Step = %S"), siggenDurationString(_addressCountDuration));
+  if (!again) {
+    logInfo(TX("SigGen: Addr Step = %S"), siggenDurationString(_addressCountDuration));
+  }
 }
 
-void AdvancedSignalController::setDataPattern(BusPattern pattern) {
+void AdvancedSignalController::setDataPattern(BusPattern pattern, bool again) {
   const uint8_t shown = currentDataValue();
   _dataPattern = pattern;
   _lastDataUpdate = millis();
@@ -635,16 +648,20 @@ void AdvancedSignalController::setDataPattern(BusPattern pattern) {
   }
   _guardAddress();
   _configureSignalDirections();
-  logInfo(TX("SigGen: Data = %S"), valueName(GeneratorSetting::DATA));
+  if (!again) {
+    logInfo(TX("SigGen: Data = %S"), valueName(GeneratorSetting::DATA));
+  }
 }
 
-void AdvancedSignalController::setDataCountDuration(uint8_t index) {
+void AdvancedSignalController::setDataCountDuration(uint8_t index, bool again) {
   _dataCountDuration = index;
   _lastDataUpdate = millis();
-  logInfo(TX("SigGen: Data Step = %S"), siggenDurationString(_dataCountDuration));
+  if (!again) {
+    logInfo(TX("SigGen: Data Step = %S"), siggenDurationString(_dataCountDuration));
+  }
 }
 
-void AdvancedSignalController::setLineDrive(GeneratorLine line, LineDrive drive) {
+void AdvancedSignalController::setLineDrive(GeneratorLine line, LineDrive drive, bool again) {
   _lineDrive[(uint8_t)line] = drive;
   if (line == GeneratorLine::WR || line == GeneratorLine::RAS) {
     _guardAddress();
@@ -654,7 +671,9 @@ void AdvancedSignalController::setLineDrive(GeneratorLine line, LineDrive drive)
   // Logged once the pin is there, in the words the menu row shows. A line
   // that needs the bus is only driven while TEST* is LOW; the menu does not
   // offer it otherwise.
-  logInfo(TX("SigGen: %S = %S"), lineName(line), siggenDriveString(drive));
+  if (!again) {
+    logInfo(TX("SigGen: %S = %S"), lineName(line), siggenDriveString(drive));
+  }
 }
 
 // The names of the settings and their options, as the rows and the log

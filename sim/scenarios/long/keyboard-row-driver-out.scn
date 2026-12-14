@@ -42,7 +42,7 @@ key     W down
 expect  "Keyboard: key W down (row 2, col 7)" 5000
 key     W up
 press   SELECT
-expect  "Keyboard: done asked, rows=FB columns=00 with no key seen" 5000
+expect  "Keyboard: done asked, unseenRows=FB unseenColumns=00" 5000
 # The lines: rows 0, 1, 3, 4, 5, 6, 7. Tick 0, 1, 4 and 5.
 press   SELECT
 press   DOWN
@@ -53,7 +53,7 @@ press   SELECT
 press   DOWN
 press   SELECT
 press   RIGHT
-expect  "[ERR ] Keyboard: RESULT FAIL rows=04 columns=FF dead rows=33 columns=00" 5000
+expect  "[ERR ] Keyboard: RESULT FAIL passedRows=04 passedColumns=FF deadRows=33 deadColumns=00" 5000
 expect  "[WARN] Ledger: Keyboard, 13 probes, 4 failed: key row 0 dead" 5000
 press   MENU
 press   MENU

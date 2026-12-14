@@ -56,6 +56,14 @@ press   SELECT
 expect  "SigGen: walk all started, 31 lines" 5000
 press   SELECT
 expect  "SigGen: walk all stopped, all lines float" 5000
+# DStep's pop-up opens on its option, 1 s, never changed: SELECT at once
+# chooses it again. That starts its step over, as it did; the log says so,
+# where before 1.8.0 it said the setting had changed to what it was.
+press   RIGHT 4
+press   SELECT
+press   SELECT
+expect  "SigGen: Data Step restarted, 1s chosen again" 5000
+refuse  "SigGen: Data Step = 1s"
 press   MENU
 wait    "opening screen 'Advanced'" 10000
 press   MENU

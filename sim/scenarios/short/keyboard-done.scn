@@ -24,11 +24,11 @@ key     LSHIFT down
 expect  "Keyboard: key SHF down (row 7, col 0)" 5000
 key     LSHIFT up
 press   SELECT
-expect  "Keyboard: done asked, rows=3E columns=FC with no key seen" 5000
+expect  "Keyboard: done asked, unseenRows=3E unseenColumns=FC" 5000
 press   DOWN
 press   SELECT
 press   RIGHT
-expect  "[ERR ] Keyboard: RESULT FAIL rows=C1 columns=03 dead rows=04 columns=00" 5000
+expect  "[ERR ] Keyboard: RESULT FAIL passedRows=C1 passedColumns=03 deadRows=04 deadColumns=00" 5000
 # The ledger takes it in: three rows and two columns passed, row 2 failed.
 expect  "[WARN] Ledger: Keyboard, 6 probes, 1 failed: key row 2 dead" 5000
 # Once a session: a second record is refused, and the log says so - on the

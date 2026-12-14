@@ -26,14 +26,14 @@ key     LSHIFT down
 expect  "Keyboard: key SHF down (row 7, col 0)" 5000
 key     LSHIFT up
 press   SELECT
-expect  "Keyboard: done asked, rows=3E columns=FC with no key seen" 5000
+expect  "Keyboard: done asked, unseenRows=3E unseenColumns=FC" 5000
 key     Q down
 expect  "Keyboard: key Q down (row 2, col 1)" 5000
 key     Q up
 press   DOWN
 press   SELECT
 press   RIGHT
-expect  "[ERR ] Keyboard: RESULT FAIL rows=C5 columns=03 dead rows=08 columns=00" 5000
+expect  "[ERR ] Keyboard: RESULT FAIL passedRows=C5 passedColumns=03 deadRows=08 deadColumns=00" 5000
 # Four rows and two columns passed, row 3 failed.
 expect  "[WARN] Ledger: Keyboard, 7 probes, 1 failed: key row 3 dead" 5000
 press   MENU
@@ -53,19 +53,19 @@ key     LSHIFT down
 expect  "Keyboard: key SHF down (row 7, col 0)" 5000
 key     LSHIFT up
 press   SELECT
-expect  "Keyboard: done asked, rows=3E columns=FC with no key seen" 5000
+expect  "Keyboard: done asked, unseenRows=3E unseenColumns=FC" 5000
 press   DOWN
 press   SELECT
 key     Q down
 expect  "Keyboard: key Q down (row 2, col 1)" 5000
 key     Q up
 press   RIGHT
-expect  "[INFO] Keyboard: RESULT PASS rows=C5 columns=03" 5000
+expect  "[INFO] Keyboard: RESULT PASS passedRows=C5 passedColumns=03" 5000
 expect  "[INFO] Ledger: Keyboard, 6 probes, 0 failed" 5000
 press   MENU
 wait    "opening screen 'Main Menu'" 5000
 
-never   "dead rows=04"
+never   "deadRows=04"
 never   "key row 2 dead"
 rules   clean
 fights  none
