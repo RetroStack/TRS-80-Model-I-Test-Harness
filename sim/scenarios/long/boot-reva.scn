@@ -19,6 +19,10 @@ expect  "[ERR ] Diag: RESULT FAIL" 20000
 # A FAIL stays until somebody has seen it.
 press   SELECT
 wait    "opening screen 'HW Detection'" 5000
+# With MUX held low the 4116s get the row address twice: from 5000 up the
+# memory repeats 4000-4FFF, which is no wrong bit (docs/constraints.md,
+# section 19).
+expect  "[WARN] Detect: DRAM at 5000 repeats 4000 - an address line or the multiplexer" 60000
 expect  "Detect: revision hint: Rev A (answers=1 pin39low=0 rasCasHeld=1/1 bit6=0/1)" 60000
 wait    "opening screen 'Main Menu'" 30000
 

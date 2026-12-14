@@ -687,8 +687,9 @@ What the model of the Rev A board, generated from that netlist, adds (1.2.0):
   Rev screen is still all there is.
 - With `MUX` held low by the board, the address multiplexers never switch: a 4116 is given
   the same address bits as its row and as its column. The model predicts memory that
-  repeats - hardware detection finds 4 KB on its 16 KB board. A DRAM result from a Rev A is
-  not to be trusted until this has been seen on a board.
+  repeats - hardware detection finds 4 KB on its 16 KB board and says `5000 repeats 4000`
+  (`long/boot-reva`). A DRAM result from a Rev A is not to be trusted until this has been
+  seen on a board.
 - The Signal Generator knows such a board by Board Rev or by the Bus Check's pattern
   (`HeldLines::revASeen()`): Walk all leaves the three lines to it, and a choice that drives
   one of them to the other level - `RAS*` or `CAS*` LOW, `MUX` HIGH - takes a second press

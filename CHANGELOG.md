@@ -150,6 +150,17 @@ new, which makes it a minor version.
   had found was never read again. A single algorithm still adds what it finds, and the
   ledger goes on saying `Run again: DRAM Tests`. A new scenario,
   `long/swap-waits-for-the-suite`.
+- Memory that repeats is named as an address fault. HW Detection's count of the DRAM ends
+  at the first 4K block that does not give back what was written to it. Where that block
+  answers with the cells of one below - an address line that does not reach the chips, as
+  `A13` lost in the multiplexer makes `6000` the cells of `4000` - it read back the lower
+  block's bytes and called the difference of the two block numbers wrong bits: "DRAM at
+  6000 answers with bits 02 wrong - a chip or a data line", which points at the chip of
+  bit 1. It now says `Detect: DRAM at 6000 repeats 4000 - an address line or the
+  multiplexer, run the DRAM tests`, and the screen "6000 repeats 4000"; the bank still
+  counts whole, so that the DRAM tests reach the fault. A Rev A, whose `MUX` is held low
+  under `TEST*`, shows "5000 repeats 4000" (`long/boot-reva`). Read from the netlist; the
+  `A13` path has not been seen on a machine.
 
 ### Libraries
 

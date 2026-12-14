@@ -331,6 +331,14 @@ void HardwareDetectionConsole::_detectDRAMSize() {
                "DRAM tests"),
             _dram.endAddress, faulty);
   }
+  // Memory that repeats a block below it is an address that does not reach
+  // the chips, not a wrong bit.
+  const uint16_t repeats = Detection::dramRepeatOf(_dram);
+  if (repeats != 0) {
+    logWarn(TX("Detect: DRAM at %04X repeats %04X - an address line or the multiplexer, run the "
+               "DRAM tests"),
+            _dram.endAddress, repeats);
+  }
   if (_dram.sizeKB != 0) {
     logInfo(TX("Detect: DRAM %u KB"), _dram.sizeKB);
   } else if (faulty == 0) {
@@ -395,14 +403,21 @@ void HardwareDetectionConsole::_displayResults(bool complete) {
       println(F("KB"));
     }
     // Where the scan ended there is memory, with a fault: the size above is
-    // not the whole story, and the DRAM tests name the chip.
+    // not the whole story, and the DRAM tests name the chip - or the cells
+    // of a block below answer there too: "6000 repeats 4000".
     const uint8_t faulty = Detection::dramFaultyBits(_dram);
-    if (faulty != 0) {
+    const uint16_t repeats = Detection::dramRepeatOf(_dram);
+    if (faulty != 0 || repeats != 0) {
       setInk(*this, Ink::WARN);
       print(F("  "));
       printHex(*this, _dram.endAddress, 4);
-      printText(*this, TX(" answers, wrong bits "));
-      printHex(*this, faulty, 2);
+      if (faulty != 0) {
+        printText(*this, TX(" answers, wrong bits "));
+        printHex(*this, faulty, 2);
+      } else {
+        printText(*this, TX(" repeats "));
+        printHex(*this, repeats, 4);
+      }
       println();
     }
 

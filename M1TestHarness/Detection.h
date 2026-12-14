@@ -119,13 +119,35 @@ DramSize dramSize(Io& io) {
 // (docs/constraints.md, section 20). Memory returns the two bytes it was
 // given, which differ in every bit, except in the bits that are at fault.
 //
+// Memory can also answer with the cells of a block below: an address line
+// that does not reach the chips - A13 lost on its way to the 4116s makes
+// 6000 the cells of 4000. Such a block reads back exactly the pair written
+// to the lower one, which was written last (dramSize()). Returns that lower
+// block's address, or 0. A stuck bit never gives such a pair: the two
+// bytes of a pair differ in every bit, and a stuck bit reads the same in
+// both.
+inline uint16_t dramRepeatOf(const DramSize& size) {
+  if (size.endAddress == 0) {
+    return 0;
+  }
+  const uint8_t endBlock = (uint8_t)((size.endAddress - MemoryMap::DRAM_START) / DRAM_BLOCK_BYTES);
+  for (uint8_t block = 0; block < endBlock; block++) {
+    if (size.readFirst == dramSignature(block) &&
+        size.readSecond == (uint8_t)~dramSignature(block)) {
+      return (uint16_t)(MemoryMap::DRAM_START + block * DRAM_BLOCK_BYTES);
+    }
+  }
+  return 0;
+}
+
 // Returns the bits that came back wrong where memory answered: at most
 // DRAM_FAULT_BITS_MAX of them. 0 when nothing answered, when the scan ran to
-// its end, or when so much is wrong that it cannot be told from noise.
+// its end, when the memory there repeats a block below (dramRepeatOf()), or
+// when so much is wrong that it cannot be told from noise.
 const uint8_t DRAM_FAULT_BITS_MAX = 3;
 
 inline uint8_t dramFaultyBits(const DramSize& size) {
-  if (size.endAddress == 0 || size.readFirst == size.readSecond) {
+  if (size.endAddress == 0 || size.readFirst == size.readSecond || dramRepeatOf(size) != 0) {
     return 0;
   }
   const uint8_t wrong =
@@ -134,10 +156,11 @@ inline uint8_t dramFaultyBits(const DramSize& size) {
 }
 
 // The DRAM a scan says is there: what answered - and where the scan ended at
-// memory with a bit or two wrong, the whole 16K bank it ended in. A faulty
-// chip is memory all the same, and the tests are there to find it.
+// memory with a bit or two wrong, or at memory that repeats a block below,
+// the whole 16K bank it ended in. A faulty chip or address line is memory
+// all the same, and the tests are there to find it.
 inline uint16_t dramPresentKB(const DramSize& size) {
-  if (dramFaultyBits(size) == 0) {
+  if (dramFaultyBits(size) == 0 && dramRepeatOf(size) == 0) {
     return size.sizeKB;
   }
   const uint16_t bank = (uint16_t)((size.endAddress - MemoryMap::DRAM_START) / 0x4000);

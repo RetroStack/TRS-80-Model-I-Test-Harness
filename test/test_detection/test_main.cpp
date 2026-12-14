@@ -268,6 +268,52 @@ void test_the_bank_a_faulty_chip_ended_the_scan_in_is_tested_too() {
   TEST_ASSERT_EQUAL_UINT16(48, Detection::dramPresentKB({48, 0, 0, 0, 0, 0}));
 }
 
+// Memory that repeats a block below it ended the scan there: an address
+// line that does not reach the chips. With A13 lost on its way to the 4116s
+// - the multiplexer, or the strap it goes through - 6000-7FFF are the cells
+// of 4000-5FFF, and 6000 reads back exactly the pair written to 4000. The
+// two block numbers differ in a bit, but no data bit is wrong: the scan
+// names the block it repeats, no bits, and the bank still counts whole, so
+// that the DRAM tests reach the fault.
+void test_memory_that_repeats_a_lower_block_is_not_a_wrong_bit() {
+  Model1Memory memory(16);
+  memory.repeatDramEvery(0x2000);  // A13 lost
+  ModelIo io(memory);
+  const Detection::DramSize size = Detection::dramSize(io);
+  TEST_ASSERT_EQUAL_UINT16(8, size.sizeKB);
+  TEST_ASSERT_EQUAL_HEX16(0x6000, size.endAddress);
+  TEST_ASSERT_EQUAL_HEX16(0x4000, Detection::dramRepeatOf(size));
+  TEST_ASSERT_EQUAL_HEX8(0x00, Detection::dramFaultyBits(size));
+  TEST_ASSERT_EQUAL_UINT16(16, Detection::dramPresentKB(size));
+  const Detection::ConfiguredDram configured = Detection::configuredDram(size);
+  TEST_ASSERT_EQUAL_UINT16(16, configured.sizeKB);
+  TEST_ASSERT_TRUE(configured.assumed);
+
+  // Every 4K the same cells: 5000 repeats 4000.
+  Model1Memory fourK(16);
+  fourK.repeatDramEvery(0x1000);
+  ModelIo fourKIo(fourK);
+  const Detection::DramSize four = Detection::dramSize(fourKIo);
+  TEST_ASSERT_EQUAL_HEX16(0x4000, Detection::dramRepeatOf(four));
+  TEST_ASSERT_EQUAL_HEX8(0x00, Detection::dramFaultyBits(four));
+  TEST_ASSERT_EQUAL_UINT16(16, Detection::dramPresentKB(four));
+  // The block below the end, whichever it is: 7000 with the pair of 5000.
+  TEST_ASSERT_EQUAL_HEX16(0x5000, Detection::dramRepeatOf(endedAt(0x7000, 12, 0xA1, 0x5E)));
+}
+
+// A wrong bit, nothing answering, the pair of the block itself or of one
+// above it, and a scan that ran to its end are not memory that repeats.
+void test_only_the_exact_pair_of_a_block_below_is_a_repeat() {
+  TEST_ASSERT_EQUAL_HEX16(0, Detection::dramRepeatOf(endedAt(0x4000, 0, 0xA0, 0x57)));
+  TEST_ASSERT_EQUAL_HEX16(0, Detection::dramRepeatOf(endedAt(0x8000, 16, 0xA4, 0x53)));
+  TEST_ASSERT_EQUAL_HEX16(0, Detection::dramRepeatOf(endedAt(0x8000, 16, 0x5F, 0x5F)));
+  TEST_ASSERT_EQUAL_HEX16(0, Detection::dramRepeatOf(endedAt(0x6000, 8, 0xA0, 0x57)));
+  TEST_ASSERT_EQUAL_HEX16(0, Detection::dramRepeatOf(endedAt(0x6000, 8, 0xA3, 0x5C)));
+  TEST_ASSERT_EQUAL_HEX16(0, Detection::dramRepeatOf({48, 0, 0, 0, 0, 0}));
+  // The bad-bit cases keep their bits.
+  TEST_ASSERT_EQUAL_HEX8(0x08, Detection::dramFaultyBits(endedAt(0x6000, 8, 0xA2, 0x55)));
+}
+
 // ---------------------------------------------------------------------------
 // The unused region and its edges
 // ---------------------------------------------------------------------------
@@ -368,6 +414,8 @@ int main(int, char**) {
   RUN_TEST(test_the_size_that_answered_is_taken_as_measured);
   RUN_TEST(test_with_nothing_answering_the_standard_16k_is_assumed);
   RUN_TEST(test_the_bank_a_faulty_chip_ended_the_scan_in_is_tested_too);
+  RUN_TEST(test_memory_that_repeats_a_lower_block_is_not_a_wrong_bit);
+  RUN_TEST(test_only_the_exact_pair_of_a_block_below_is_a_repeat);
   RUN_TEST(test_a_stock_board_is_recognised);
   RUN_TEST(test_a_board_with_the_modification_is_recognised);
   RUN_TEST(test_no_video_ram_answering_is_inconclusive_not_fitted);
