@@ -312,7 +312,8 @@ bool AdvancedSignalController::available(GeneratorSetting setting) const {
 SignalRules::SignalHazard AdvancedSignalController::hazardOf(GeneratorSetting setting,
                                                              uint8_t to) const {
   return SignalRules::choiceHazard(setting, option(setting), to, _dataPattern,
-                                   lineDrive(GeneratorLine::RD), lineDrive(GeneratorLine::IN));
+                                   lineDrive(GeneratorLine::RD), lineDrive(GeneratorLine::IN),
+                                   _revA());
 }
 
 const __FlashStringHelper* AdvancedSignalController::who() {
@@ -323,7 +324,12 @@ const __FlashStringHelper* AdvancedSignalController::notOnThisTarget() {
   return F("Not on this target");
 }
 
-const __FlashStringHelper* AdvancedSignalController::askAgain(SignalRules::SignalHazard hazard) {
+const __FlashStringHelper* AdvancedSignalController::askAgain(SignalRules::SignalHazard hazard,
+                                                              GeneratorSetting setting) {
+  if (hazard == SignalRules::SignalHazard::BOARD_DRIVES) {
+    logWarn(TX("SigGen: Rev A drives %S, press again to drive"), settingName(setting));
+    return F("Again: Rev A drives");
+  }
   const bool isWrite = hazard == SignalRules::SignalHazard::WRITE_STROBE;
   Globals.logger.warnF(isWrite ? F("SigGen: write strobe, press again to assert")
                                : F("SigGen: data bus conflict, press again to drive"));

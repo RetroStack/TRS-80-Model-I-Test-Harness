@@ -6,6 +6,7 @@
 // 0x37FC), the printer latch and the drive select, and the write strobe there
 // is pure address decode - the address alone issues the command.
 #include <stdint.h>
+#include <stdio.h>
 #include <unity.h>
 
 #include "SignalRules.h"
@@ -363,30 +364,38 @@ void test_what_can_be_set_with_and_without_the_bus() {
 }
 
 // The press hazards are the choice hazards of the next option: a menu row
-// asks exactly when it asked before there was a pop-up.
+// asks exactly when it asked before there was a pop-up. A Rev A changes
+// nothing about the strobes and the data bus.
 void test_a_press_asks_exactly_what_its_choice_asks() {
-  for (uint8_t d = 0; d < SignalRules::BUS_PATTERN_COUNT; d++) {
-    const BusPattern data = (BusPattern)d;
-    for (uint8_t r = 0; r < 3; r++) {
-      for (uint8_t n = 0; n < 3; n++) {
-        const LineDrive rd = ALL_DRIVES[r];
-        const LineDrive in = ALL_DRIVES[n];
-        TEST_ASSERT_TRUE(SignalRules::dataPressHazard(data, rd, in) ==
-                         SignalRules::choiceHazard(
-                             GeneratorSetting::DATA, d,
-                             SignalRules::nextOption(GeneratorSetting::DATA, d), data, rd, in));
-        for (uint8_t f = 0; f < 3; f++) {
-          const uint8_t from = (uint8_t)ALL_DRIVES[f];
-          const uint8_t to = SignalRules::nextOption(GeneratorSetting::WR, from);
-          TEST_ASSERT_TRUE(SignalRules::writeStrobePressHazard(ALL_DRIVES[f]) ==
-                           SignalRules::choiceHazard(GeneratorSetting::WR, from, to, data, rd, in));
+  for (uint8_t a = 0; a < 2; a++) {
+    const bool revA = a == 1;
+    for (uint8_t d = 0; d < SignalRules::BUS_PATTERN_COUNT; d++) {
+      const BusPattern data = (BusPattern)d;
+      for (uint8_t r = 0; r < 3; r++) {
+        for (uint8_t n = 0; n < 3; n++) {
+          const LineDrive rd = ALL_DRIVES[r];
+          const LineDrive in = ALL_DRIVES[n];
           TEST_ASSERT_TRUE(
-              SignalRules::writeStrobePressHazard(ALL_DRIVES[f]) ==
-              SignalRules::choiceHazard(GeneratorSetting::OUT, from, to, data, rd, in));
-          TEST_ASSERT_TRUE(SignalRules::readStrobePressHazard(ALL_DRIVES[f], data) ==
-                           SignalRules::choiceHazard(GeneratorSetting::RD, from, to, data, rd, in));
-          TEST_ASSERT_TRUE(SignalRules::readStrobePressHazard(ALL_DRIVES[f], data) ==
-                           SignalRules::choiceHazard(GeneratorSetting::IN, from, to, data, rd, in));
+              SignalRules::dataPressHazard(data, rd, in) ==
+              SignalRules::choiceHazard(GeneratorSetting::DATA, d,
+                                        SignalRules::nextOption(GeneratorSetting::DATA, d), data,
+                                        rd, in, revA));
+          for (uint8_t f = 0; f < 3; f++) {
+            const uint8_t from = (uint8_t)ALL_DRIVES[f];
+            const uint8_t to = SignalRules::nextOption(GeneratorSetting::WR, from);
+            TEST_ASSERT_TRUE(
+                SignalRules::writeStrobePressHazard(ALL_DRIVES[f]) ==
+                SignalRules::choiceHazard(GeneratorSetting::WR, from, to, data, rd, in, revA));
+            TEST_ASSERT_TRUE(
+                SignalRules::writeStrobePressHazard(ALL_DRIVES[f]) ==
+                SignalRules::choiceHazard(GeneratorSetting::OUT, from, to, data, rd, in, revA));
+            TEST_ASSERT_TRUE(
+                SignalRules::readStrobePressHazard(ALL_DRIVES[f], data) ==
+                SignalRules::choiceHazard(GeneratorSetting::RD, from, to, data, rd, in, revA));
+            TEST_ASSERT_TRUE(
+                SignalRules::readStrobePressHazard(ALL_DRIVES[f], data) ==
+                SignalRules::choiceHazard(GeneratorSetting::IN, from, to, data, rd, in, revA));
+          }
         }
       }
     }
@@ -440,6 +449,7 @@ void test_the_data_bus_asks_when_it_leaves_floating_for_any_pattern() {
   }
 }
 
+// RAS*, CAS* and MUX never ask but on a Rev A (below).
 void test_settings_that_cannot_start_a_conflict_never_ask() {
   const GeneratorSetting quiet[] = {GeneratorSetting::TEST,      GeneratorSetting::WALK_ALL,
                                     GeneratorSetting::ADDRESS,   GeneratorSetting::ADDRESS_STEP,
@@ -451,7 +461,95 @@ void test_settings_that_cannot_start_a_conflict_never_ask() {
       for (uint8_t to = 0; to < SignalRules::optionCount(quiet[i]); to++) {
         TEST_ASSERT_TRUE(SignalHazard::NONE == SignalRules::choiceHazard(quiet[i], from, to,
                                                                          BusPattern::XFF, LOW_LEVEL,
-                                                                         LOW_LEVEL));
+                                                                         LOW_LEVEL, false));
+      }
+    }
+  }
+}
+
+// A Rev A keeps driving RAS* and CAS* HIGH and MUX LOW while TEST* is held
+// (docs/constraints.md, section 19). The other level, chosen from any other,
+// asks: the harness and the board's buffer would drive the line against each
+// other. The board's own level is two drivers that agree, Float leaves the
+// line to the board, and a level already driven was asked about when it was
+// chosen. Not a Rev A, nothing asks.
+void test_a_rev_a_asks_before_its_own_lines_are_driven_against_it() {
+  const SignalHazard ASKS = SignalHazard::BOARD_DRIVES;
+  const SignalHazard NO = SignalHazard::NONE;
+  // [from][to], FLOATING, LOW, HIGH.
+  const SignalHazard strobe[3][3] = {{NO, ASKS, NO}, {NO, NO, NO}, {NO, ASKS, NO}};
+  const SignalHazard mux[3][3] = {{NO, NO, ASKS}, {NO, NO, ASKS}, {NO, NO, NO}};
+  const GeneratorSetting lines[] = {GeneratorSetting::RAS, GeneratorSetting::CAS,
+                                    GeneratorSetting::MUX};
+  for (uint8_t i = 0; i < 3; i++) {
+    for (uint8_t f = 0; f < 3; f++) {
+      for (uint8_t t = 0; t < 3; t++) {
+        const uint8_t from = (uint8_t)ALL_DRIVES[f];
+        const uint8_t to = (uint8_t)ALL_DRIVES[t];
+        const SignalHazard expected = lines[i] == GeneratorSetting::MUX ? mux[f][t] : strobe[f][t];
+        char what[48];
+        snprintf(what, sizeof(what), "line %u from %u to %u", (unsigned)i, (unsigned)from,
+                 (unsigned)to);
+        TEST_ASSERT_TRUE_MESSAGE(
+            expected == SignalRules::choiceHazard(lines[i], from, to, BusPattern::FLOATING,
+                                                  FLOATING, FLOATING, true),
+            what);
+        TEST_ASSERT_TRUE_MESSAGE(
+            NO == SignalRules::choiceHazard(lines[i], from, to, BusPattern::FLOATING, FLOATING,
+                                            FLOATING, false),
+            what);
+      }
+    }
+  }
+}
+
+// On the menu a press steps Float, LOW, HIGH: on a Rev A the press that
+// takes RAS* or CAS* from Float to LOW asks, and the one that takes MUX from
+// LOW to HIGH.
+void test_a_rev_a_asks_at_the_press_that_drives_against_it() {
+  const GeneratorSetting strobes[] = {GeneratorSetting::RAS, GeneratorSetting::CAS};
+  for (uint8_t i = 0; i < 2; i++) {
+    const uint8_t low = SignalRules::nextOption(strobes[i], (uint8_t)FLOATING);
+    TEST_ASSERT_EQUAL_UINT8((uint8_t)LOW_LEVEL, low);
+    TEST_ASSERT_TRUE(SignalHazard::BOARD_DRIVES ==
+                     SignalRules::choiceHazard(strobes[i], (uint8_t)FLOATING, low,
+                                               BusPattern::FLOATING, FLOATING, FLOATING, true));
+    const uint8_t high = SignalRules::nextOption(strobes[i], low);
+    TEST_ASSERT_TRUE(SignalHazard::NONE == SignalRules::choiceHazard(strobes[i], low, high,
+                                                                     BusPattern::FLOATING, FLOATING,
+                                                                     FLOATING, true));
+  }
+  const uint8_t low = SignalRules::nextOption(GeneratorSetting::MUX, (uint8_t)FLOATING);
+  TEST_ASSERT_TRUE(SignalHazard::NONE ==
+                   SignalRules::choiceHazard(GeneratorSetting::MUX, (uint8_t)FLOATING, low,
+                                             BusPattern::FLOATING, FLOATING, FLOATING, true));
+  const uint8_t high = SignalRules::nextOption(GeneratorSetting::MUX, low);
+  TEST_ASSERT_EQUAL_UINT8((uint8_t)HIGH_LEVEL, high);
+  TEST_ASSERT_TRUE(SignalHazard::BOARD_DRIVES ==
+                   SignalRules::choiceHazard(GeneratorSetting::MUX, low, high, BusPattern::FLOATING,
+                                             FLOATING, FLOATING, true));
+}
+
+// The settings a Rev A does not drive ask on it as on any board.
+void test_a_rev_a_changes_nothing_on_the_other_settings() {
+  for (uint8_t s = 0; s < SignalRules::GENERATOR_SETTING_COUNT; s++) {
+    const GeneratorSetting setting = (GeneratorSetting)s;
+    if (setting == GeneratorSetting::RAS || setting == GeneratorSetting::CAS ||
+        setting == GeneratorSetting::MUX) {
+      continue;
+    }
+    for (uint8_t from = 0; from < SignalRules::optionCount(setting); from++) {
+      for (uint8_t to = 0; to < SignalRules::optionCount(setting); to++) {
+        for (uint8_t r = 0; r < 3; r++) {
+          TEST_ASSERT_TRUE(SignalRules::choiceHazard(setting, from, to, BusPattern::XAA,
+                                                     ALL_DRIVES[r], FLOATING, false) ==
+                           SignalRules::choiceHazard(setting, from, to, BusPattern::XAA,
+                                                     ALL_DRIVES[r], FLOATING, true));
+          TEST_ASSERT_TRUE(SignalRules::choiceHazard(setting, from, to, BusPattern::FLOATING,
+                                                     ALL_DRIVES[r], LOW_LEVEL, false) ==
+                           SignalRules::choiceHazard(setting, from, to, BusPattern::FLOATING,
+                                                     ALL_DRIVES[r], LOW_LEVEL, true));
+        }
       }
     }
   }
@@ -488,5 +586,8 @@ int main(int, char**) {
   RUN_TEST(test_a_read_strobe_asks_whenever_it_becomes_low_on_a_driven_bus);
   RUN_TEST(test_the_data_bus_asks_when_it_leaves_floating_for_any_pattern);
   RUN_TEST(test_settings_that_cannot_start_a_conflict_never_ask);
+  RUN_TEST(test_a_rev_a_asks_before_its_own_lines_are_driven_against_it);
+  RUN_TEST(test_a_rev_a_asks_at_the_press_that_drives_against_it);
+  RUN_TEST(test_a_rev_a_changes_nothing_on_the_other_settings);
   return UNITY_END();
 }

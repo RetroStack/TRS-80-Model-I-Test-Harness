@@ -88,8 +88,9 @@ bool SignalGeneratorMenu::_showsLive(GeneratorSetting setting) {
   return false;
 }
 
-// Asserting a write strobe, or driving the data bus against the Model I, takes
-// two presses: the first arms the row, which then reads "Again?", and a second
+// Asserting a write strobe, driving the data bus against the Model I, or
+// driving a Rev A's own RAS*, CAS* or MUX against the board takes two
+// presses: the first arms the row, which then reads "Again?", and a second
 // one within ConfirmWindow::WINDOW_MS goes ahead. Nothing is blocked. A row
 // value is used because the library draws neither its confirm dialog nor its
 // notifications on small displays. Returns true when the press may proceed.
@@ -108,7 +109,8 @@ bool SignalGeneratorMenu::_confirmPress(GeneratorSetting setting, uint8_t option
 
   _pending.arm(row, option, millis());
   refreshMenu();
-  notifyIfShown(*this, AdvancedSignalController::askAgain(hazard), ConfirmWindow::WINDOW_MS);
+  notifyIfShown(*this, AdvancedSignalController::askAgain(hazard, setting),
+                ConfirmWindow::WINDOW_MS);
   return false;
 }
 

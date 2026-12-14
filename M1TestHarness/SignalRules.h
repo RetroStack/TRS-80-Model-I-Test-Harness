@@ -163,6 +163,7 @@ enum class SignalHazard : uint8_t {
   NONE,
   WRITE_STROBE,     // WR* or OUT* asserted: a write to the Model I
   READ_CONTENTION,  // data bus driven while the Model I is told to drive it
+  BOARD_DRIVES,     // a line a Rev A drives itself, driven to its other level
 };
 
 // The address to drive while WR* is asserted: unchanged, except that an
@@ -357,11 +358,26 @@ inline bool settingAvailable(GeneratorSetting setting, bool busTaken, bool walki
   return busTaken;
 }
 
-// What choosing an option would start, given where the setting is now and
-// what the data bus and the two read strobes are. The screens ask for a
-// second press first.
+// Choosing a level for RAS*, CAS* or MUX on a Rev A, which keeps driving
+// RAS* and CAS* HIGH and MUX LOW while TEST* is held (docs/constraints.md,
+// section 19): the other level drives the line against the board's buffer,
+// unless it is driven so already. The board's own level is two drivers that
+// agree, and Float leaves the line to the board.
+inline SignalHazard boardLineChoiceHazard(GeneratorSetting setting, LineDrive from, LineDrive to) {
+  const LineDrive against =
+      setting == GeneratorSetting::MUX ? LineDrive::DRIVEN_HIGH : LineDrive::DRIVEN_LOW;
+  return (to == against && from != against) ? SignalHazard::BOARD_DRIVES : SignalHazard::NONE;
+}
+
+// What choosing an option would start, given where the setting is now, what
+// the data bus and the two read strobes are, and whether the board is a
+// Rev A. The screens ask for a second press first.
 inline SignalHazard choiceHazard(GeneratorSetting setting, uint8_t from, uint8_t to,
-                                 BusPattern data, LineDrive read, LineDrive in) {
+                                 BusPattern data, LineDrive read, LineDrive in, bool revA) {
+  if (revA && (setting == GeneratorSetting::RAS || setting == GeneratorSetting::CAS ||
+               setting == GeneratorSetting::MUX)) {
+    return boardLineChoiceHazard(setting, (LineDrive)from, (LineDrive)to);
+  }
   if (setting == GeneratorSetting::WR || setting == GeneratorSetting::OUT) {
     return writeStrobeChoiceHazard((LineDrive)from, (LineDrive)to);
   }

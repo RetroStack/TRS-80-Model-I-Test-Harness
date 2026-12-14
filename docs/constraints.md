@@ -682,6 +682,10 @@ What the model of the Rev A board, generated from that netlist, adds (1.2.0):
   the same address bits as its row and as its column. The model predicts memory that
   repeats - hardware detection finds 4 KB on its 16 KB board. A DRAM result from a Rev A is
   not to be trusted until this has been seen on a board.
+- The Signal Generator knows such a board by Board Rev or by the Bus Check's pattern
+  (`HeldLines::revASeen()`): Walk all leaves the three lines to it, and a choice that drives
+  one of them to the other level - `RAS*` or `CAS*` LOW, `MUX` HIGH - takes a second press
+  (`SignalRules::choiceHazard()`, 1.8.0).
 
 ## 20. A read where nothing responds reads what the lines hold
 

@@ -1,0 +1,58 @@
+name    Signal Gen on a Rev A that the Bus Check recognised: RAS* LOW and MUX HIGH, against the board, take a second press
+
+# A Rev A keeps driving RAS* and CAS* high and MUX low while TEST* is held
+# (docs/constraints.md, section 19). Driving one of them to the other level
+# drives against the board's own buffer for as long as it is set: the
+# generator asks first, as it does before a write strobe. The board's own
+# level is two drivers that agree, and is set at one press. Before 1.8.0
+# RAS* went LOW at one press.
+#
+# The fights allowed below are the boot's (boot-reva: the Bus Check and HW
+# Detection drive the three lines against the board, RAS* about 160 ms and
+# MUX about 90 ms of it), and the drive each second press confirms here,
+# until the next press: about 610 ms each. A first press that drove would
+# add as much again.
+
+target  model-i reva
+expect  "Diag: RAS*, CAS* HIGH and MUX LOW is what a Rev A holds" 60000
+expect  "[ERR ] Diag: RESULT FAIL" 20000
+press   SELECT
+wait    "opening screen 'HW Detection'" 5000
+wait    "opening screen 'Main Menu'" 90000
+select  "Advanced"
+wait    "opening screen 'Advanced'" 5000
+select  "Signal Gen"
+wait    "opening screen 'Signal Gen'" 5000
+press   SELECT
+expect  "SigGen: TEST* = LOW, bus taken" 5000
+# RAS*: the first press asks and drives nothing; the second drives it LOW.
+press   DOWN 6
+press   SELECT
+expect  "SigGen: Rev A drives RAS*, press again to drive" 5000
+refuse  "SigGen: RAS* = LOW"
+press   SELECT
+expect  "SigGen: RAS* = LOW" 5000
+# HIGH is the board's own level: at once. Then Float.
+press   SELECT
+expect  "SigGen: RAS* = HIGH" 5000
+press   SELECT
+expect  "SigGen: RAS* = Float" 5000
+# MUX: LOW, the board's level, at once; HIGH asks first.
+press   DOWN 2
+press   SELECT
+expect  "SigGen: MUX = LOW" 5000
+press   SELECT
+expect  "SigGen: Rev A drives MUX, press again to drive" 5000
+refuse  "SigGen: MUX = HIGH"
+press   SELECT
+expect  "SigGen: MUX = HIGH" 5000
+press   SELECT
+expect  "SigGen: MUX = Float" 5000
+press   MENU
+wait    "opening screen 'Advanced'" 5000
+press   MENU
+expect  "SigGen: stopped, all lines released to the library" 5000
+
+rules   clean
+fights  none but RAS* 900ms CAS* 80ms MUX 800ms
+refresh below 1750

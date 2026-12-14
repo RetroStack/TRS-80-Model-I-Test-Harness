@@ -501,6 +501,7 @@ const PlainText PLAIN_TEXTS[] = {
      "shield, and the Model I on?"},
     {0xC16E2AEFu, PackedTexts::T_C16E2AEF, "=== "},
     {0xC1BAD97Eu, PackedTexts::T_C1BAD97E, " bytes."},
+    {0xC281FB03u, PackedTexts::T_C281FB03, "SigGen: Rev A drives %S, press again to drive"},
     {0xC2A7538Eu, PackedTexts::T_C2A7538E, "ROM Type: "},
     {0xC2E3910Cu, PackedTexts::T_C2E3910C, "SELECT: swap "},
     {0xC2F3F461u, PackedTexts::T_C2F3F461, "EI Writes: writes to the interface"},

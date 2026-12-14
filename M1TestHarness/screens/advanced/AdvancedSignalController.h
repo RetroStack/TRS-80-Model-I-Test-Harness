@@ -52,9 +52,11 @@ class AdvancedSignalController {
   // What choosing that option would start, so the screen can ask first.
   SignalRules::SignalHazard hazardOf(SignalRules::GeneratorSetting setting, uint8_t option) const;
 
-  // A screen asks for a second press before a hazardous choice: this logs
-  // that it asks, and returns what the screen shows, "Again: write strobe".
-  static const __FlashStringHelper* askAgain(SignalRules::SignalHazard hazard);
+  // A screen asks for a second press before a hazardous choice of a
+  // setting: this logs that it asks, and returns what the screen shows,
+  // "Again: write strobe", "Again: Rev A drives".
+  static const __FlashStringHelper* askAgain(SignalRules::SignalHazard hazard,
+                                             SignalRules::GeneratorSetting setting);
 
   // "signal generator": who takes the bus, where it may not be taken
   // (busMustNotBeTaken()) and where TEST* stays high.

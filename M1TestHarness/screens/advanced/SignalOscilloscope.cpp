@@ -322,9 +322,10 @@ void SignalOscilloscope::_activateCell(uint8_t cell) {
 }
 
 // A choice of the generator's, from a cell or a pop-up. One that would drive
-// against the Model I, or assert a write strobe, takes a second press of the
-// same option within ConfirmWindow::WINDOW_MS, as in the Signal Gen menu;
-// the option then reads "Again?". Returns true when the choice was made.
+// against the Model I - a Rev A's own RAS*, CAS* and MUX included - or
+// assert a write strobe takes a second press of the same option within
+// ConfirmWindow::WINDOW_MS, as in the Signal Gen menu; the option then reads
+// "Again?". Returns true when the choice was made.
 bool SignalOscilloscope::_choose(uint8_t cell, uint8_t option) {
   using SignalRules::SignalHazard;
   const SignalRules::GeneratorSetting setting = _settingOf(cell);
@@ -339,7 +340,8 @@ bool SignalOscilloscope::_choose(uint8_t cell, uint8_t option) {
     _pending.arm(cell, option, millis());
     _barStale = true;
     _popUpStale = _popUpOpen;
-    notifyIfShown(*this, AdvancedSignalController::askAgain(hazard), ConfirmWindow::WINDOW_MS);
+    notifyIfShown(*this, AdvancedSignalController::askAgain(hazard, setting),
+                  ConfirmWindow::WINDOW_MS);
     return false;
   }
   const __FlashStringHelper* notice = AdvancedSignals.choose(setting, option);

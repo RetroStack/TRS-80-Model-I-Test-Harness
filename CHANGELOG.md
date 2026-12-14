@@ -36,6 +36,9 @@ new, which makes it a minor version.
   a view, but a setting, a write, a song or a report happens once a press, and a question
   that asks for a second press needs a second press. A held RIGHT no longer steps through
   Signal Gen's options: press it for each (What could harm a machine, below).
+- **Signal Gen asks again on a Rev A** - set in Board Rev, or recognised by the Bus Check -
+  before it drives `RAS*` or `CAS*` LOW or `MUX` HIGH, from its menu and from the
+  oscilloscope's bar (What could harm a machine, below).
 - **More screens ask again while Bus Check has found a line held**: a row of DRAM, VRAM or
   EI Single, Diagnosis's RIGHT, Screen Mirror, a viewer's dump, ROM Dump, Cass. Tests and
   each song. The first press names the line; a second within three seconds goes ahead.
@@ -82,6 +85,14 @@ new, which makes it a minor version.
   a Model I where pin 39 is at ground - and any button but MENU, UP and DOWN took that: the
   next screen could then take the bus on an interface's outward connector and drive against
   its buffers. `target-outward-still` now presses SELECT there and keeps the setting.
+- Signal Gen and the oscilloscope ask again before they drive a Rev A's own `RAS*` or `CAS*`
+  LOW or its `MUX` HIGH. That board keeps driving the three - `RAS*` and `CAS*` HIGH, `MUX`
+  LOW - while `TEST*` is held, and the other level drives against its buffer for as long as
+  it is set: one press on the `RAS*` row did that, where Walk all already left the three to
+  such a board. With Board Rev set to Rev A, or after a Bus Check that saw a Rev A's lines,
+  the first press shows "Again: Rev A drives" and logs `SigGen: Rev A drives RAS*, press
+  again to drive`; the board's own level and Float are set at once. A new scenario,
+  `siggen-reva-asks-again`. Read from the Rev A netlist; no Rev A has been measured.
 
 ### Verdicts
 

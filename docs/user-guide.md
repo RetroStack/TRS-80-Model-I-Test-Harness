@@ -124,7 +124,8 @@ What it changes:
   common with the US ones, and test all eight bits of video RAM. Bus Check does not count
   the data lines that board's pull-up pack holds high (Bus Check, below).
 - With **Rev A** set you are shown a caution first and have to press again: that board keeps
-  driving `RAS*`, `CAS*` and `MUX` while the harness drives them too.
+  driving `RAS*`, `CAS*` and `MUX` while the harness drives them too. Signal Gen then asks
+  again before it drives one of them against the board (Signal Gen, below).
 - With nothing set, the RAM tests say that their chip names are those of a US board.
 
 **A hint, not a setting.** Nothing tells the boards apart for certain, but three things the
@@ -708,7 +709,10 @@ Opening this menu hands the bus pins to these two tools; leaving it gives them b
     board.
 
   It asks you to press again before a combination that makes two outputs drive against each
-  other or that asserts a write strobe. Two address ranges are kept off the bus: the floppy
+  other or that asserts a write strobe. On a Rev A (set in Board Rev, or recognised by the
+  Bus Check) that includes `RAS*` or `CAS*` LOW and `MUX` HIGH: the board keeps them HIGH
+  and LOW, and the other level drives against its buffer for as long as it is set ("Again:
+  Rev A drives"). Its own level, and Float, are set at once. Two address ranges are kept off the bus: the floppy
   controller's registers while `WR*` is asserted, and the keyboard's addresses
   (`3800`-`3BFF`) while `RAS*` is asserted and the data bus is driven, because the keyboard
   answers there to `RAS*` alone. The address counter steps over them, a walk leaves out the
