@@ -17,6 +17,9 @@ wait    "opening screen 'Main Menu'" 5000
 refuse  "opening screen 'HW Detection'"
 select  "HW Detection"
 expect  "Bus: A12 was found held, press again to drive it" 5000
+# The notification names the line (before 1.8.0 "Line held: again?"). The
+# row's "Again?" lapses with it after three seconds.
+expect  "notify(): 'A12 held: again?'" 5000
 # A press held down is one press: what the button sends while it stays down
 # answers nothing. The question lapses, a held RIGHT asks it again.
 run     3500
@@ -47,6 +50,7 @@ expect  "Ledger: next HW Detection" 20000
 wait    "Ledger: END" 5000
 press   RIGHT
 expect  "Bus: A12 was found held, press again to drive it" 5000
+expect  "notify(): 'A12 held: again?'" 5000
 refuse  "opening screen 'HW Detection'"
 press   RIGHT
 wait    "opening screen 'HW Detection'" 5000

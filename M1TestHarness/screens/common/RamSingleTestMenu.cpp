@@ -68,4 +68,9 @@ const __FlashStringHelper* RamSingleTestMenu::_getMenuItemConfigValueF(uint8_t i
 void RamSingleTestMenu::loop() {
   MenuScreen::loop();
   showMenuPage(*this, singleTitle(_area), RamTests::ALGORITHM_COUNT, _titlePage);
+
+  // An unanswered question lapses, and the row shows its value again.
+  if (_heldLineGate.lapsed(millis())) {
+    refreshMenu();
+  }
 }

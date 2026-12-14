@@ -124,6 +124,11 @@ new, which makes it a minor version.
 
 ### Screens and messages
 
+- The held-line question names the line - "A12 held: again?", where it said "Line held:
+  again?" - and its "Again?" goes when its three seconds are up: the row, and Diagnosis's
+  and a viewer's footer (`RT:Next`, `RT:Dump`), show what they did before, where "Again?"
+  stayed although the next press asked again rather than answered. Board Rev and Signal Gen
+  already did so with their own questions.
 - The cassette tests ask for the cassette cable in the Model I's own socket, not in an
   Expansion Interface's, whose cassette sockets go through a relay the harness does not
   switch: in what the run needs, and in the advice when nothing came back. The user guide

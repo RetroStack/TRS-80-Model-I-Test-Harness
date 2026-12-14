@@ -77,6 +77,13 @@ const __FlashStringHelper* MemoryViewerConsole::_regionName() const {
 void MemoryViewerConsole::loop() {
   ConsoleScreen::loop();
 
+  // An unanswered held-line question lapses: RT:Dump again.
+  if (_heldLineGate.lapsed(millis())) {
+    _setFooter(false);
+    _drawFooter();
+    M1Shield.display();
+  }
+
   if (_dumpRequested) {
     _dumpRequested = false;
     _dump();

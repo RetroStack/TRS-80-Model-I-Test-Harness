@@ -30,29 +30,35 @@ bool HeldLineGate::heldLine(bool writesData, char name[LineList::MAX_NAME_LENGTH
   }
 }
 
-// decide() on what the last Bus Check found, and the log line of a question.
-HeldLineGate::Press HeldLineGate::_press(int8_t item, bool writesData) {
-  char name[LineList::MAX_NAME_LENGTH + 1];
-  const bool held = heldLine(writesData, name);
+// decide() on what the last Bus Check found; when it asks, the log line, and
+// `question` the question that names the line.
+HeldLineGate::Press HeldLineGate::_press(int8_t item, bool writesData,
+                                         char question[QUESTION_SIZE]) {
+  const bool held = heldLine(writesData, question);
   const Press press = decide(item, held, pressIsDeliberate(), millis());
   if (press == Press::ASKED) {
     oneActionPerPress();  // the press that asked does not also answer
-    logWarn(TX("Bus: %s was found held, press again to drive it"), name);
+    logWarn(TX("Bus: %s was found held, press again to drive it"), question);
+    strcat_P(question, PSTR(" held: again?"));
   }
   return press;
 }
 
 bool HeldLineGate::allows(MenuScreen& menu, int row, bool writesData) {
-  const Press press = _press((int8_t)row, writesData);
+  char question[QUESTION_SIZE];
+  const Press press = _press((int8_t)row, writesData, question);
   if (press == Press::ASKED) {
     menu.refreshMenu();
-    notifyIfShown(menu, F("Line held: again?"), ConfirmWindow::WINDOW_MS);
+    if (!menu.isSmallDisplay()) {  // the library draws none there; the row says it
+      menu.notify(question, ConfirmWindow::WINDOW_MS);
+    }
   }
   return press == Press::GO;
 }
 
 HeldLineGate::Press HeldLineGate::ask(ConsoleScreen& console, int8_t item, bool writesData) {
-  const Press press = _press(item, writesData);
+  char question[QUESTION_SIZE];
+  const Press press = _press(item, writesData, question);
   if (press != Press::ASKED) {
     return press;
   }
@@ -60,9 +66,10 @@ HeldLineGate::Press HeldLineGate::ask(ConsoleScreen& console, int8_t item, bool 
     // Not println() on what is shown: a page that is full would wait for a
     // button first.
     Paging::newPage(console);
-    printLineIn(console, Ink::PROMPT, F("Line held: again?"));
+    setInk(console, Ink::PROMPT);
+    console.println(question);
   } else {
-    console.notifyF(F("Line held: again?"), ConfirmWindow::WINDOW_MS);
+    console.notify(question, ConfirmWindow::WINDOW_MS);
   }
   return press;
 }

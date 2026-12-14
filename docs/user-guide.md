@@ -255,8 +255,10 @@ for more than about a second in one run then asks first: HW Detection, Keyboard,
 suites and each row of their Single menus, Screen Mirror, a viewer's dump (RIGHT), ROM Dump,
 Cass. Tests and each song of the Song Player - from its menu, and from Diagnosis's RIGHT. The
 first press names the line in the log and shows "Again?" on the row, `RT:Again?` in the footer
-of Diagnosis and of a viewer, "Line held: again?" as a notification on a larger panel and on a
-page of its own on a smaller one; a second press within three seconds opens the screen. EI
+of Diagnosis and of a viewer, and "A12 held: again?" - the line's name - as a notification on a
+larger panel and on a page of its own on a smaller one; a second press within three seconds
+opens the screen. After that the row and the footer say what they said before, and the next
+press asks again. EI
 Writes asks for RIGHT twice anyway; its page names the line. The screens that write - the RAM
 suites, the cassette tests, the songs, EI Writes - ask about a held data line as well, since
 they drive the data lines at every write. Target, ROM Detection, EI Check, a viewer's page, a

@@ -148,4 +148,9 @@ const __FlashStringHelper* MainMenu::_getMenuItemConfigValueF(uint8_t index) {
 void MainMenu::loop() {
   MenuScreen::loop();
   showMenuPage(*this, F("Main Menu"), ITEM_COUNT, _titlePage);
+
+  // An unanswered question lapses, and the row shows its value again.
+  if (_heldLineGate.lapsed(millis())) {
+    refreshMenu();
+  }
 }

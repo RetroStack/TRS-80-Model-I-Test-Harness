@@ -92,6 +92,34 @@ void test_the_window_across_the_wrap_of_millis() {
   assertPress(Press::GO, gate.decide(1, HELD, BUTTON, 0x00000100UL));
 }
 
+void test_an_unanswered_question_lapses_once_with_its_window() {
+  // The row says "Again?" while the window is open; once it has lapsed the
+  // screen draws it again without, and a press asks again.
+  HeldLineGate gate;
+  assertPress(Press::ASKED, gate.decide(3, HELD, BUTTON, 1000));
+  TEST_ASSERT_FALSE(gate.lapsed(1000 + ConfirmWindow::WINDOW_MS - 1));
+  TEST_ASSERT_TRUE(gate.waitsOn(3));
+  TEST_ASSERT_TRUE(gate.lapsed(1000 + ConfirmWindow::WINDOW_MS));
+  TEST_ASSERT_FALSE(gate.waitsOn(3));
+  TEST_ASSERT_FALSE(gate.lapsed(1000 + ConfirmWindow::WINDOW_MS + 1));
+  assertPress(Press::ASKED, gate.decide(3, HELD, BUTTON, 1000 + ConfirmWindow::WINDOW_MS + 2));
+}
+
+void test_an_answered_or_unasked_question_never_lapses() {
+  HeldLineGate gate;
+  TEST_ASSERT_FALSE(gate.lapsed(1000000UL));
+  assertPress(Press::ASKED, gate.decide(3, HELD, BUTTON, 1000));
+  assertPress(Press::GO, gate.decide(3, HELD, BUTTON, 2000));
+  TEST_ASSERT_FALSE(gate.lapsed(1000 + 10 * ConfirmWindow::WINDOW_MS));
+}
+
+void test_a_question_lapses_across_the_wrap_of_millis() {
+  HeldLineGate gate;
+  assertPress(Press::ASKED, gate.decide(1, HELD, BUTTON, 0xFFFFFF00UL));
+  TEST_ASSERT_FALSE(gate.lapsed(0x00000100UL));
+  TEST_ASSERT_TRUE(gate.lapsed((uint32_t)(0xFFFFFF00UL + ConfirmWindow::WINDOW_MS)));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_nothing_held_opens_at_once);
@@ -102,5 +130,8 @@ int main(int, char**) {
   RUN_TEST(test_the_stick_after_the_window_asks_again);
   RUN_TEST(test_a_line_let_go_opens_without_asking);
   RUN_TEST(test_the_window_across_the_wrap_of_millis);
+  RUN_TEST(test_an_unanswered_question_lapses_once_with_its_window);
+  RUN_TEST(test_an_answered_or_unasked_question_never_lapses);
+  RUN_TEST(test_a_question_lapses_across_the_wrap_of_millis);
   return UNITY_END();
 }

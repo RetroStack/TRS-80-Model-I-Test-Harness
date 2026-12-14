@@ -71,3 +71,11 @@ const __FlashStringHelper* ExpansionMenu::_getMenuItemConfigValueF(uint8_t index
       return nullptr;
   }
 }
+
+void ExpansionMenu::loop() {
+  MenuScreen::loop();
+  // An unanswered question lapses, and the row shows its value again.
+  if (_heldLineGate.lapsed(millis())) {
+    refreshMenu();
+  }
+}

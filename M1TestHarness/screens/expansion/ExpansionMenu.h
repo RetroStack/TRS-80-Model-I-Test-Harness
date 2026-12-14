@@ -13,6 +13,8 @@
 class ExpansionMenu : public MenuScreen {
  public:
   ExpansionMenu();
+  // An unanswered held-line question lapses (HeldLineGate::lapsed()).
+  void loop() override;
 
  protected:
   Screen* _getSelectedMenuItemScreen(int index) override;

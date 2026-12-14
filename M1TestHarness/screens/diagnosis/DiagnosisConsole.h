@@ -65,6 +65,8 @@ class DiagnosisConsole : public ConsoleScreen {
   // same failures.
   DiagnosisConsole(uint8_t from, uint8_t with, bool stayed);
   Screen* actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) override;
+  // An unanswered held-line question lapses: RT:Next again.
+  void loop() override;
 
  protected:
   void _executeOnce() override;

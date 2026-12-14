@@ -54,6 +54,14 @@ const __FlashStringHelper* ROMMenu::_getMenuItemConfigValueF(uint8_t index) {
   return _heldLineGate.value(index);
 }
 
+void ROMMenu::loop() {
+  MenuScreen::loop();
+  // An unanswered question lapses, and the row shows its value again.
+  if (_heldLineGate.lapsed(millis())) {
+    refreshMenu();
+  }
+}
+
 void printRomSocket(Print& out, uint8_t socket, uint16_t first, uint16_t last) {
   out.print(F("ROM "));
   out.print((char)('A' + socket));

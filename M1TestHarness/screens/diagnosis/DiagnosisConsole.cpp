@@ -715,6 +715,15 @@ Screen* DiagnosisConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t
   return nullptr;
 }
 
+void DiagnosisConsole::loop() {
+  // Before the console's loop, which reads the ledger at first: nothing
+  // more on the stack there.
+  if (_heldLineGate.lapsed(millis())) {
+    _showFooter();  // RT:Next
+  }
+  ConsoleScreen::loop();
+}
+
 // Whether RIGHT may open the next test now. HW Detection and the Keyboard
 // tester hold the address lines and the strobes, the RAM suites drive the
 // data lines as well: where that would drive a line the last Bus Check found

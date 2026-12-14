@@ -17,6 +17,8 @@ class DRAMMenu : public MenuScreen {
  public:
   DRAMMenu();
   bool open() override;
+  // An unanswered held-line question lapses (HeldLineGate::lapsed()).
+  void loop() override;
   // Notes whether LEFT chose the row: MenuScreen hands it on without the
   // button.
   Screen* actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) override;

@@ -13,6 +13,8 @@
 class ROMMenu : public MenuScreen {
  public:
   ROMMenu();
+  // An unanswered held-line question lapses (HeldLineGate::lapsed()).
+  void loop() override;
 
  protected:
   Screen* _getSelectedMenuItemScreen(int index) override;

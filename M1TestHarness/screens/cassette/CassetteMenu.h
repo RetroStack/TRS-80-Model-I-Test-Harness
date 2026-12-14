@@ -25,6 +25,8 @@ class CassetteMenu : public MenuScreen {
  public:
   CassetteMenu();
   void close() override;
+  // An unanswered held-line question lapses (HeldLineGate::lapsed()).
+  void loop() override;
 
  protected:
   Screen* _getSelectedMenuItemScreen(int index) override;

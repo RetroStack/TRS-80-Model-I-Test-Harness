@@ -111,3 +111,11 @@ void DRAMMenu::_toggleDRAMSize() {
   // Redraw the menu to show updated config value
   refreshMenu();
 }
+
+void DRAMMenu::loop() {
+  MenuScreen::loop();
+  // An unanswered question lapses, and the row shows its value again.
+  if (_heldLineGate.lapsed(millis())) {
+    refreshMenu();
+  }
+}

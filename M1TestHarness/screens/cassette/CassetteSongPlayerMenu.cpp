@@ -166,4 +166,9 @@ const __FlashStringHelper* CassetteSongPlayerMenu::_getMenuItemConfigValueF(uint
 void CassetteSongPlayerMenu::loop() {
   MenuScreen::loop();
   showMenuPage(*this, ScreenName::songPlayer(), SONG_COUNT, _titlePage);
+
+  // An unanswered question lapses, and the row shows its value again.
+  if (_heldLineGate.lapsed(millis())) {
+    refreshMenu();
+  }
 }

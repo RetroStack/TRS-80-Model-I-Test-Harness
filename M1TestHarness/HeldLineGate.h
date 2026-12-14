@@ -22,10 +22,11 @@
 // though: TODO.md, "Unfinished features".
 //
 // The first press names the line in the log and, on a panel that shows
-// notifications, on screen; a menu row shows "Again?", a console asks on a
-// page of its own on the small panels. A second press on the same item
-// within ConfirmWindow::WINDOW_MS opens the screen. Nothing is blocked: the
-// line may be held by what the operator is about to find.
+// notifications, on screen ("A12 held: again?"); a menu row shows "Again?",
+// a console asks on a page of its own on the small panels. A second press on
+// the same item within ConfirmWindow::WINDOW_MS opens the screen; after that
+// the row shows its value again (lapsed()), and a press asks again. Nothing
+// is blocked: the line may be held by what the operator is about to find.
 //
 // The decision has no Arduino dependency: test/test_held_line_gate runs it.
 // What a screen shows of it is in HeldLineGate.cpp.
@@ -74,10 +75,20 @@ class HeldLineGate {
     return _item == item && _window.isArmed();
   }
 
+  // True exactly once, when the question has lapsed unanswered: the screen
+  // draws the row or the footer again from its loop(), without "Again?".
+  bool lapsed(uint32_t now) {
+    if (!_window.lapsed(now)) {
+      return false;
+    }
+    _item = -1;
+    return true;
+  }
+
   // A menu row (HeldLineGate.cpp): decide() on what the last Bus Check
   // found, and when it asks, the log line, the row drawn again and the
-  // notification. True: the row opens its screen. `writesData`: the screen
-  // writes, so it drives the data lines too.
+  // notification that names the line. True: the row opens its screen.
+  // `writesData`: the screen writes, so it drives the data lines too.
   bool allows(MenuScreen& menu, int row, bool writesData);
 
   // The same for a console's button: when it asks, the notification, or on
@@ -94,7 +105,11 @@ class HeldLineGate {
   static bool heldLine(bool writesData, char name[LineList::MAX_NAME_LENGTH + 1]);
 
  private:
-  Press _press(int8_t item, bool writesData);
+  // The question that names the line, "A12 held: again?": at most 21
+  // characters with the longest name, as a notification takes them.
+  static const uint8_t QUESTION_SIZE = LineList::MAX_NAME_LENGTH + sizeof(" held: again?");
+
+  Press _press(int8_t item, bool writesData, char question[QUESTION_SIZE]);
 
   int8_t _item;  // the item that asked, or -1
   ConfirmWindow _window;

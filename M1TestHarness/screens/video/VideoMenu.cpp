@@ -216,4 +216,9 @@ void VideoMenu::_toggleLowerCaseMod() {
 void VideoMenu::loop() {
   MenuScreen::loop();
   showMenuPage(*this, ScreenName::video(), ITEM_COUNT, _titlePage);
+
+  // An unanswered question lapses, and the row shows its value again.
+  if (_heldLineGate.lapsed(millis())) {
+    refreshMenu();
+  }
 }
