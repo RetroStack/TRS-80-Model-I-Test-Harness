@@ -44,8 +44,8 @@ void RAMTestSuiteConsole::_introVram() {
   printRange(*this, MemoryMap::VIDEO_RAM_START, (uint16_t)(MemoryMap::VIDEO_RAM_END - 1));
   printText(*this, TX(" (1KB), "));
   _printPasses();
-  printIcReferences(vramBank(), 1);
-  printIcNameNote();
+  _printIcReferences(vramBank(), 1);
+  _printIcNameNote();
   // A stock US board has no memory chip for bit 6; only the lower-case
   // modification (LC) adds one. Without it the bit is not memory and is left
   // out of the test. A Japanese board stores it.

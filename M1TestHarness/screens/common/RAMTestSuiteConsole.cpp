@@ -126,14 +126,26 @@ void RAMTestSuiteConsole::_runSuite() {
   }
 }
 
-Screen* RAMTestSuiteConsole::_makeParentScreen() {
-  if (_area == TestArea::VRAM) {
+// Told apart with `if`, as the constructor's: a switch over the areas can
+// become a table in RAM.
+Screen* RAMTestSuiteConsole::menuOf(TestArea memory) {
+  if (memory == TestArea::VRAM) {
     return makeScreen<VideoMenu>();
   }
-  if (_area == TestArea::EI_RAM) {
+  if (memory == TestArea::EI_RAM) {
     return makeScreen<ExpansionMenu>();
   }
   return makeScreen<DRAMMenu>();
+}
+
+const __FlashStringHelper* RAMTestSuiteConsole::titleOf(TestArea memory, bool whole) {
+  if (memory == TestArea::VRAM) {
+    return whole ? ScreenName::vramTests() : ScreenName::vramSingle();
+  }
+  if (memory == TestArea::EI_RAM) {
+    return whole ? ScreenName::eiRam() : ScreenName::eiSingle();
+  }
+  return whole ? ScreenName::dramTests() : ScreenName::dramSingle();
 }
 
 // The suite does not start by itself: it overwrites memory, and the operator
@@ -182,7 +194,7 @@ Screen* RAMTestSuiteConsole::actionTaken(ActionTaken action, int8_t offsetX, int
     if (!_runsWholeSuite()) {
       return makeScreen<RamSingleTestMenu>(_area);
     }
-    return _makeParentScreen();
+    return menuOf(_area);
   }
 
   if ((action & RIGHT_ANY) && _phase == Phase::GATE && pressIsDeliberate()) {
@@ -227,14 +239,7 @@ bool RAMTestSuiteConsole::_runsWholeSuite() const {
 }
 
 const __FlashStringHelper* RAMTestSuiteConsole::_screenName() const {
-  const bool whole = _runsWholeSuite();
-  if (_area == TestArea::VRAM) {
-    return whole ? ScreenName::vramTests() : ScreenName::vramSingle();
-  }
-  if (_area == TestArea::EI_RAM) {
-    return whole ? ScreenName::eiRam() : ScreenName::eiSingle();
-  }
-  return whole ? ScreenName::dramTests() : ScreenName::dramSingle();
+  return titleOf(_area, _runsWholeSuite());
 }
 
 void RAMTestSuiteConsole::_printPasses() {
@@ -276,7 +281,7 @@ void RAMTestSuiteConsole::close() {
   closeLedOff(*this);
 }
 
-void RAMTestSuiteConsole::printIcReferences(RamBanks banks, uint8_t bankCount) {
+void RAMTestSuiteConsole::_printIcReferences(RamBanks banks, uint8_t bankCount) {
   for (uint8_t bank = 0; bank < bankCount; bank++) {
     if (bankCount > 1) {
       print((const __FlashStringHelper*)RamIcNames::bankAt(banks, bank)->board);
@@ -306,7 +311,7 @@ void RAMTestSuiteConsole::printIcReferences(RamBanks banks, uint8_t bankCount) {
   }
 }
 
-void RAMTestSuiteConsole::printIcNameNote() {
+void RAMTestSuiteConsole::_printIcNameNote() {
   // The interface's chips have the same names next to every main board, and
   // an interface alone has no board revision: the note is the main board's.
   if (_area == TestArea::EI_RAM) {
@@ -834,7 +839,7 @@ void RAMTestSuiteConsole::_printSummary(bool clear) {
     if (run.outcome == TestOutcome::FAIL && run.failed == 0) {
       // The algorithm found nothing; the bits counted above keep no two values.
       printWrapped(*this, TX("Those bits keep no two values: no chip answers there."));
-      printIcNameNote();
+      _printIcNameNote();
     } else if (run.outcome == TestOutcome::FAIL) {
       // Where the first wrong read was: a count alone cannot tell one stuck
       // cell from a row of them.
@@ -875,7 +880,7 @@ void RAMTestSuiteConsole::_printSummary(bool clear) {
       } else {
         printWrapped(*this, TX("Check the ICs with a count above."));
       }
-      printIcNameNote();
+      _printIcNameNote();
     }
     if (!run.kept) {
       printWrappedIn(*this, Ink::WARN, Text::notKeptForDiagnosis());

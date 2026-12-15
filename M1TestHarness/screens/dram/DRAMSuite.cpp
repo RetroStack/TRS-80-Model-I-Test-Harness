@@ -59,13 +59,13 @@ void RAMTestSuiteConsole::_introDram() {
   // what the range check has to see in order to refuse it.
   const uint32_t length = MemoryMap::dramBytes(dramSizeKB);  // Selected DRAM size in bytes
   const uint8_t bankCount = RamTests::bankCount((uint16_t)length);
-  printIcReferences(dramBanksForTarget(), bankCount);
+  _printIcReferences(dramBanksForTarget(), bankCount);
   if (bankCount > 1 && !dramUpperBanksNamed()) {
     printWrapped(*this, TX("Above 16K: Target says Model I, without an interface, so no chips are "
                            "named there."));
     logInfo(TX("DRAM: above 16K by bit, no chips named: the target is Model I"));
   }
-  printIcNameNote();
+  _printIcNameNote();
   println();
 
   // More is about to be tested than detection found: where no memory

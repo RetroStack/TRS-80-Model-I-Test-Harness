@@ -196,14 +196,20 @@ inline void ofRom(const uint16_t* sums, Probes::Findings& findings) {
 // What a table of parts can take on this board
 // ---------------------------------------------------------------------------
 
+// A probe taken out of a set. Here and not Probes::Set::remove(): Probes.h
+// is a source of the fault tables (scripts/diagnosis/gen_dictionary.py).
+inline void drop(Probes::Set& set, uint8_t probe) {
+  set.bits[probe >> 3] = (uint8_t)(set.bits[probe >> 3] & ~(1 << (probe & 7)));
+}
+
 // A probe taken out of two sets: what ran and what failed of a test's
 // findings, or what passed and what failed of the evidence kept. True when
 // either had it.
 inline bool forget(Probes::Set& first, Probes::Set& second, uint8_t probe) {
   const uint8_t mask = (uint8_t)(1 << (probe & 7));
   const bool had = ((first.bits[probe >> 3] | second.bits[probe >> 3]) & mask) != 0;
-  first.bits[probe >> 3] = (uint8_t)(first.bits[probe >> 3] & ~mask);
-  second.bits[probe >> 3] = (uint8_t)(second.bits[probe >> 3] & ~mask);
+  drop(first, probe);
+  drop(second, probe);
   return had;
 }
 
@@ -361,7 +367,7 @@ inline void supersedeQuickPasses(bool bySuite, Probes::Findings& findings, Probe
     const bool fails = findings.failed.has(probe);
     if (bySuite && fails) {
       if (!suites.passed.has(bit)) {
-        passed.bits[probe >> 3] = (uint8_t)(passed.bits[probe >> 3] & ~(1 << (probe & 7)));
+        drop(passed, probe);
       }
       suites.failed.add(bit);
     } else if (bySuite) {

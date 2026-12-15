@@ -124,6 +124,16 @@ uint8_t checkTwoValues(Io& io, uint16_t start, uint16_t length) {
   return found;
 }
 
+// One compared byte in per-bit counts: counts[n] goes up where `diff` has
+// bit n. Only for a byte that was wrong.
+inline void countBits(uint32_t counts[8], uint8_t diff) {
+  for (uint8_t b = 0; b < 8; b++) {
+    if (diff & (uint8_t)(1 << b)) {
+      counts[b]++;
+    }
+  }
+}
+
 // Wrong bits per bank, over a whole run: bitErrors[bank][bit].
 struct BankTotals {
   uint32_t bitErrors[MAX_BANKS][8];
@@ -138,11 +148,7 @@ struct BankTotals {
 
   // One compared byte in `bank` with a 1 in `diff` for every wrong bit.
   void add(uint8_t bank, uint8_t diff) {
-    for (uint8_t b = 0; b < 8; b++) {
-      if (diff & (uint8_t)(1 << b)) {
-        bitErrors[bank][b]++;
-      }
-    }
+    countBits(bitErrors[bank], diff);
   }
 
   // Errors in one bit over all banks. Host tests only.
@@ -168,11 +174,7 @@ void tally(Io& io, Result& result, uint16_t address, uint8_t expected, uint8_t d
       result.firstDiff = diff;
     }
     result.totalErrors++;
-    for (uint8_t b = 0; b < 8; b++) {
-      if (diff & (uint8_t)(1 << b)) {
-        result.bitErrors[b]++;
-      }
-    }
+    countBits(result.bitErrors, diff);
     io.fault(address, diff);
   }
 }

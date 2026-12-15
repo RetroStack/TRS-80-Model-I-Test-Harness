@@ -6,27 +6,13 @@
 #include "../../ScreenFactory.h"
 #include "../../Texts.h"
 #include "../../globals.h"
-#include "../dram/DRAMMenu.h"
-#include "../expansion/ExpansionMenu.h"
-#include "../video/VideoMenu.h"
 #include "./RAMTestSuiteConsole.h"
-
-namespace {
-
-// The menu's title and name, by the memory it is for.
-const __FlashStringHelper* singleTitle(TestArea area) {
-  return area == TestArea::VRAM     ? ScreenName::vramSingle()
-         : area == TestArea::EI_RAM ? ScreenName::eiSingle()
-                                    : ScreenName::dramSingle();
-}
-
-}  // namespace
 
 RamSingleTestMenu::RamSingleTestMenu(TestArea area) : MenuScreen() {
   _area = area;
 
   setMenuFooter(*this);
-  setTitleF(singleTitle(area));
+  setTitleF(RAMTestSuiteConsole::titleOf(area, false));
 
   // A row per algorithm, in the order the suite runs them, under the names
   // the suite prints.
@@ -41,13 +27,7 @@ RamSingleTestMenu::RamSingleTestMenu(TestArea area) : MenuScreen() {
 
 Screen* RamSingleTestMenu::_getSelectedMenuItemScreen(int index) {
   if (index < 0) {  // MENU: back to the menu this one was opened from
-    if (_area == TestArea::VRAM) {
-      return makeScreen<VideoMenu>();
-    }
-    if (_area == TestArea::EI_RAM) {
-      return makeScreen<ExpansionMenu>();
-    }
-    return makeScreen<DRAMMenu>();
+    return RAMTestSuiteConsole::menuOf(_area);
   }
   if (index >= RamTests::ALGORITHM_COUNT) {
     return nullptr;
@@ -67,7 +47,8 @@ const __FlashStringHelper* RamSingleTestMenu::_getMenuItemConfigValueF(uint8_t i
 
 void RamSingleTestMenu::loop() {
   MenuScreen::loop();
-  showMenuPage(*this, singleTitle(_area), RamTests::ALGORITHM_COUNT, _titlePage);
+  showMenuPage(*this, RAMTestSuiteConsole::titleOf(_area, false), RamTests::ALGORITHM_COUNT,
+               _titlePage);
 
   // An unanswered question lapses, and the row shows its value again.
   if (_heldLineGate.lapsed(millis())) {

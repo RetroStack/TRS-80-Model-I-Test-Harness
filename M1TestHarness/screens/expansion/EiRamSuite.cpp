@@ -69,7 +69,7 @@ void RAMTestSuiteConsole::_introEi() {
   printRange(*this, start, (uint16_t)(start + (uint16_t)(_eiBankCount * RamTests::BANK_BYTES - 1)));
   print(F(", "));
   _printPasses();
-  printIcReferences(dramBanks() + EiChecks::FIRST_BANK + _eiFirstBank, _eiBankCount);
+  _printIcReferences(dramBanks() + EiChecks::FIRST_BANK + _eiFirstBank, _eiBankCount);
   println();
 
   _printStartPrompt();

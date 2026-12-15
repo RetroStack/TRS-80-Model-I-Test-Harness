@@ -71,21 +71,26 @@ class RAMTestSuiteConsole : public ConsoleScreen {
   void runSpecializedTest(uint16_t start, uint32_t length, RamBanks banks, uint8_t bankCount,
                           uint8_t testedBits = 0xFF);
 
-  // Prints the IC names of the first `bankCount` banks, from the same table
-  // the summary uses.
-  void printIcReferences(RamBanks banks, uint8_t bankCount);
-
-  // Says which board the IC names are of, where that is not the plain case:
-  // a Japanese board, or no board revision set. The designators of the two
-  // families are unrelated, and a name of the wrong one is a wrong chip.
-  void printIcNameNote();
-
   // What an algorithm is called: "March C-", or "MarchC-" for a panel that
   // shows 21 characters to the line.
   static const __FlashStringHelper* algorithmName(RamTests::Algorithm algorithm, bool compact);
 
+  // The menu a memory's suite is opened from: the Video menu, the Exp
+  // Interface menu or the DRAM menu. Where MENU leads after the whole suite,
+  // and from the list of algorithms (RamSingleTestMenu).
+  static Screen* menuOf(TestArea memory);
+
+  // A memory's screen name, the title: "DRAM Tests" for the `whole` suite,
+  // "DRAM Single" for a run of one algorithm and the list of them.
+  static const __FlashStringHelper* titleOf(TestArea memory, bool whole);
+
  protected:
   void _executeOnce() override;  // the memory's introduction; RIGHT starts the run
+
+ private:
+  // What the algorithms in RamTests.h run on: the Model I through the library.
+  // Defined in the .cpp.
+  struct Io;
 
   // Whether this screen runs the whole suite.
   bool _runsWholeSuite() const;
@@ -98,6 +103,15 @@ class RAMTestSuiteConsole : public ConsoleScreen {
   // Ends the line of the introduction that names the range: "19 passes", and
   // below it, for a run of one algorithm, its name.
   void _printPasses();
+
+  // Prints the IC names of the first `bankCount` banks, from the same table
+  // the summary uses.
+  void _printIcReferences(RamBanks banks, uint8_t bankCount);
+
+  // Says which board the IC names are of, where that is not the plain case:
+  // a Japanese board, or no board revision set. The designators of the two
+  // families are unrelated, and a name of the wrong one is a wrong chip.
+  void _printIcNameNote();
 
   // Before a suite's introduction: a cleared console. The title above it
   // names the suite.
@@ -115,11 +129,6 @@ class RAMTestSuiteConsole : public ConsoleScreen {
   // from loop() once the operator has pressed RIGHT.
   void _runSuite();
 
-  // The menu the whole suite was opened from, where MENU leads after it. A
-  // run of chosen algorithms leads back to their list instead (actionTaken).
-  Screen* _makeParentScreen();
-
- private:
   // Each memory's introduction and run, in the source file of its folder.
   void _introDram();
   void _runDram();
@@ -127,10 +136,6 @@ class RAMTestSuiteConsole : public ConsoleScreen {
   void _runVram();
   void _introEi();
   void _runEi();
-
-  // What the algorithms in RamTests.h run on: the Model I through the library.
-  // Defined in the .cpp.
-  struct Io;
 
   static void _passLabel(const RamTests::Pass& pass, bool compact, char* out);
   // `found`: the level of the pass's line where it finds errors - FAIL, or
