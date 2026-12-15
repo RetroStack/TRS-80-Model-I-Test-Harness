@@ -703,7 +703,7 @@ const __FlashStringHelper* AdvancedSignalController::optionName(GeneratorSetting
     return index == SignalRules::TEST_ASSERTED ? F("LOW") : F("HIGH");
   }
   if (setting == GeneratorSetting::WALK_ALL) {
-    return index == SignalRules::WALK_ALL_ON ? F("On") : F("Off");
+    return Text::onOff(index == SignalRules::WALK_ALL_ON);
   }
   if (setting == GeneratorSetting::ADDRESS || setting == GeneratorSetting::DATA) {
     return siggenPatternString((BusPattern)index, setting == GeneratorSetting::ADDRESS);

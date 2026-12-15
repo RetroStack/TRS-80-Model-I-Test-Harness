@@ -32,7 +32,7 @@ void RAMTestSuiteConsole::_introEi() {
   {
     BusScope bus;
     if (!bus.acquire(_screenName())) {
-      showBusRefused(*this, F("EI RAM"));
+      showBusRefused(*this, _tag);
       _cannotStart();
       return;
     }

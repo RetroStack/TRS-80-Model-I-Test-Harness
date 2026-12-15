@@ -198,12 +198,31 @@ def strings_of_array(text, name):
     return labels
 
 
+def target_row_names(globals_text):
+    """The Target row's values: the targets' names (TARGET_NAMES, by Target::Kind), with the
+    short form GlobalsClass::getTargetString() gives the row in place of the one it stands
+    for. None where a part of it is not found."""
+    names = strings_of_array(globals_text, "TARGET_NAMES")
+    short = re.search(r"if \(rowForm && target == Target::Kind::(\w+)\) \{\s*"
+                      r'return F\("([^"]*)"\);', globals_text)
+    kinds = re.search(r"enum class Kind : uint8_t \{([^}]*)\}", source("M1TestHarness/Target.h"))
+    if names is None or short is None or kinds is None:
+        return None
+    order = [kind.strip() for kind in re.sub(r"//.*", "", kinds.group(1)).split(",")]
+    order = [kind for kind in order if kind]
+    if short.group(1) not in order or order.index(short.group(1)) >= len(names):
+        return None
+    names[order.index(short.group(1))] = short.group(2)
+    return names
+
+
 def row_widths():
     """The main menu's rows whose label and longest value exceed ROW_COLUMNS."""
     menu = source("M1TestHarness/screens/MainMenu.cpp")
+    globals_text = source("M1TestHarness/globals.cpp")
     values = {
-        "Board Rev": strings_of_array(source("M1TestHarness/globals.cpp"), "BOARD_REVISION_NAMES"),
-        "Target": strings_of_array(menu, "TARGET_ROW_NAMES"),
+        "Board Rev": strings_of_array(globals_text, "BOARD_REVISION_NAMES"),
+        "Target": target_row_names(globals_text),
         "Bus Check": MARKS,
         "HW Detection": MARKS + AGAIN,
         "DRAM": MARKS,

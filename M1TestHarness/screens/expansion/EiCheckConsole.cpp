@@ -255,7 +255,7 @@ void EiCheckConsole::_showAsk() {
   printWrappedIn(*this, Ink::TEXT, TX("Plug on J4: pins 3-21, 5-23, 7-25, 9-28."));
   printText(*this, TX("Plug fitted: "));
   setInk(*this, Ink::VALUE);
-  println(_plug ? F("yes") : F("no"));
+  println(Text::yesNo(_plug));
   // The writes drive the bus for seconds, the data lines too: a line the last
   // Bus Check found held is named, and RIGHT twice is its second press
   // (HeldLineGate.h).
@@ -266,7 +266,7 @@ void EiCheckConsole::_showAsk() {
     printLine(*this, TX(" was found held."));  // 20 characters at most
     printWrapped(*this, TX("The writes drive it too."));
   }
-  printWrappedIn(*this, Ink::PROMPT, TX("SELECT: plug yes/no. RIGHT twice: start. MENU: back."));
+  printWrappedIn(*this, Ink::PROMPT, TX("SELECT: plug Yes/No. RIGHT twice: start. MENU: back."));
 }
 
 // EI Writes, agreed to: the read checks as the gate, then the writes
@@ -278,7 +278,7 @@ void EiCheckConsole::_runWrites() {
   logInfo(TX("EI Writes: START plug=%u target=%S"), _plug ? 1u : 0u, Globals.getTargetString());
 
   BusScope bus;
-  if (!eiTakeBus(*this, bus, eiWritesWho(), F("EI Writes"), TestArea::EI_WRITES)) {
+  if (!eiTakeBus(*this, bus, eiWritesWho(), eiWritesWho(), TestArea::EI_WRITES)) {
     return;
   }
   const bool trusted = busCanaryAgrees(eiWritesWho());
@@ -541,7 +541,7 @@ void EiCheckConsole::_runCheck() {
   setTextInk(*this);
   printText(*this, TX("37E1-37E3 as 37E0: "));
   setInk(*this, aliases == EiAliases::ALL ? Ink::VALUE : Ink::WARN);
-  println(aliases == EiAliases::ALL ? F("yes") : F("no"));
+  println(Text::yesNo(aliases == EiAliases::ALL));
   setTextInk(*this);
   printText(*this, TX("RS-232 E8-EB: "));
   setInk(*this, card == Rs232Check::Verdict::ODDLY ? Ink::WARN : Ink::VALUE);

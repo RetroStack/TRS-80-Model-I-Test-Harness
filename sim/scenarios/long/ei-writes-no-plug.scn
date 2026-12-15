@@ -1,7 +1,7 @@
 name    EI Writes with the plug left at no: nothing goes to the printer port
 
 # The loopback plug is on the port, but the operator leaves "Plug fitted:
-# no" and starts at once. EI Writes then writes nothing to 37E8, whose
+# No" and starts at once. EI Writes then writes nothing to 37E8, whose
 # every write strobes a printer (constraints, section 14): the bench allows
 # 37E8 only in a run started with plug=1, so a single write there breaks
 # latch-write. The printer is not judged; the rest passes.

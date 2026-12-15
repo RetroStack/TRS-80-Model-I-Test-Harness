@@ -68,22 +68,28 @@ const uint8_t LINE_SIZE = 83 + 4 * Probes::Set::BYTES + 4 * SwapCheck::CLEARED_M
 static_assert(LINE_SIZE <= 255, "the library cuts a longer line off");
 
 // ---------------------------------------------------------------------------
-// Names, in flash. Tables, not switches: a switch that only returns addresses
+// Names, in flash. Lists, not switches: a switch that only returns addresses
 // becomes a table of its own, in RAM (Texts.cpp).
 // ---------------------------------------------------------------------------
 
 // By PartState; NOT_REACHED, and anything beyond, is "OUT OF REACH".
 inline const char* stateNameOf(Diagnosis::PartState state) {
-  static const char NAMES[(uint8_t)Diagnosis::PartState::COUNT][14] PROGMEM = {
-      "SUSPECT",     "UNDECIDED",    "NOT TESTED", "PARTLY TESTED",
-      "TESTED GOOD", "SEEN WORKING", "BY EYE",     "OUT OF REACH",
-  };
-  static_assert((uint8_t)Diagnosis::PartState::NOT_REACHED == 7,
+  static constexpr char NAMES[] PROGMEM =
+      "SUSPECT\0"
+      "UNDECIDED\0"
+      "NOT TESTED\0"
+      "PARTLY TESTED\0"
+      "TESTED GOOD\0"
+      "SEEN WORKING\0"
+      "BY EYE\0"
+      "OUT OF REACH\0";
+  static_assert((uint8_t)Diagnosis::PartState::NOT_REACHED == 7 &&
+                    FlashList::entries(NAMES) == (uint8_t)Diagnosis::PartState::COUNT,
                 "the names are in the order of Diagnosis::PartState");
   const uint8_t row = (uint8_t)state < (uint8_t)Diagnosis::PartState::COUNT
                           ? (uint8_t)state
                           : (uint8_t)Diagnosis::PartState::NOT_REACHED;
-  return NAMES[row];
+  return FlashList::nth(NAMES, row);
 }
 
 // A test by the area its result is kept under (TestArea): "DRAM Tests".

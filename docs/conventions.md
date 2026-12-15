@@ -571,7 +571,7 @@ Format arguments on the AVR:
 | `uint32_t`, `unsigned long` | `%lu`, `%lX` |
 | A text in flash (`F()`, `PROGMEM`) | `%S`, upper case |
 | A text in RAM | `%s`, lower case |
-| `bool` | A word through `%S`: `flag ? F("Yes") : F("No")` |
+| `bool` | A flag in a `key=value` field: `%u`, 0 or 1 (`joystick=0`, `plug=1`). A setting, or a word in a sentence: `%S` with `Text::yesNo()` - Yes, No - or `Text::onOff()` - On, Off (`lowerCase=Yes`, `soak=No`, `Cassette: motor relay On`); Diag's crosstalk `more=` is one too. `Ledger: BEGIN`'s `ran=no` and `picture=yes` are the one lower-case form, kept for the reports that have it and their replay |
 | `float`, 64-bit | Not available. Split a 64-bit value into two `%lX` |
 
 `%d` for a `uint16_t` prints a negative number from 32768 on. Nothing checks a format against

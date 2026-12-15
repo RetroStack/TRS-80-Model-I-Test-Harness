@@ -21,24 +21,38 @@ using MemoryViewer::Region;
 
 namespace {
 
-// A region's names, by MemoryViewer::Region: the title, who takes the bus,
-// and what the screen and the log call it. A table, not switches: a switch
-// that only returns addresses becomes a table of its own, in RAM (Texts.cpp).
+// A region's names, by MemoryViewer::Region: who takes the bus, and what the
+// screen and the log call it. A table, not switches: a switch that only
+// returns addresses becomes a table of its own, in RAM (Texts.cpp).
 struct ViewerNames {
-  char title[12];
   char who[12];
   char name[7];
 };
 const ViewerNames VIEWER_NAMES[] PROGMEM = {
-    {"ROM Viewer", "ROM viewer", "ROM"},
-    {"VRAM Viewer", "VRAM viewer", "VRAM"},
-    {"DRAM Viewer", "DRAM viewer", "DRAM"},
-    {"EI Viewer", "EI viewer", "EI RAM"},
+    {"ROM viewer", "ROM"},
+    {"VRAM viewer", "VRAM"},
+    {"DRAM viewer", "DRAM"},
+    {"EI viewer", "EI RAM"},
 };
 static_assert(countOf(VIEWER_NAMES) == (uint8_t)Region::EI_RAM + 1, "a name for every region");
 
 const ViewerNames& namesOf(Region region) {
   return VIEWER_NAMES[(uint8_t)region];
+}
+
+// The title: the name of the menu row that opens it (ScreenName). Chosen in
+// turn, not by a switch, for the same reason.
+const __FlashStringHelper* titleOf(Region region) {
+  if (region == Region::VIDEO_RAM) {
+    return ScreenName::vramViewer();
+  }
+  if (region == Region::DRAM) {
+    return ScreenName::dramViewer();
+  }
+  if (region == Region::EI_RAM) {
+    return ScreenName::eiViewer();
+  }
+  return ScreenName::romViewer();
 }
 
 }  // namespace
@@ -48,7 +62,7 @@ MemoryViewerConsole::MemoryViewerConsole(Region region) : ConsoleScreen() {
   _currentAddress = MemoryViewer::regionStart(region);
   _dumpRequested = false;
 
-  setTitleF((const __FlashStringHelper*)namesOf(region).title);
+  setTitleF(titleOf(region));
 
   _setFooter(false);
 }

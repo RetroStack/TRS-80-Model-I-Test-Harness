@@ -517,7 +517,7 @@ void RAMTestSuiteConsole::runSpecializedTest(uint16_t start, uint32_t requestedL
   // soak= last, so that a search for the line's start still finds it.
   logInfo(TX("%S: START range=%04X-%04X tested=%02X passes=%u board=%S soak=%S"), _tag, start,
           (uint16_t)(start + (length - 1)), testedBits, passesToRun,
-          Globals.getBoardRevisionString(), _soak ? F("Yes") : F("No"));
+          Globals.getBoardRevisionString(), Text::yesNo(_soak));
   const unsigned long startedAt = millis();
 
   BusScope bus;
@@ -808,7 +808,7 @@ void RAMTestSuiteConsole::_printSummary(bool clear) {
   }
   bool everyBitWrong = false;
   if (run.stopped) {
-    printNoVerdict(*this, F("ABORTED"));
+    printNoVerdict(*this, Text::aborted());
     printText(*this, TX("Stopped in pass "));
     print(run.started);
     printText(*this, TX(" of "));

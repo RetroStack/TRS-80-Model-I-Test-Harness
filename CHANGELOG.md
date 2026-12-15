@@ -387,6 +387,9 @@ new, which makes it a minor version.
 - Target, finding an interface's outward connector, says to move the cable "to the
   interface's bus connector", the conventions' name for `J2`, where it said "own bus
   connector"; the troubleshooting table with it.
+- EI Check and EI Writes write Yes and No as every other screen does: `37E1-37E3 as 37E0:
+  Yes` and `Plug fitted: No`, where they were in lower case, and the prompt says "SELECT:
+  plug Yes/No". The log is as before.
 
 ### Report and log format
 

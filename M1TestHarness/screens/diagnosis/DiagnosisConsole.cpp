@@ -23,6 +23,16 @@
 #include "../rom/ROMDetectionConsole.h"
 #include "./BoardMapView.h"
 
+namespace {
+
+// LEFT's hint on the ledger's page: in its footer from the start, and again
+// once the ledger has been read (_showFooter).
+const __FlashStringHelper* clearHint() {
+  return F("LT:Clear");
+}
+
+}  // namespace
+
 // Prints the ledger as it is read. The log has had it before, from a reader
 // of its own (_executeOnce()).
 //
@@ -365,7 +375,7 @@ DiagnosisConsole::DiagnosisConsole()
       _board(0) {
   setTitleF(ScreenName::diagnosis());
   // RT and SEL join once the ledger has been read (_showFooter).
-  const __FlashStringHelper* buttons[] = {Hint::back(), F("LT:Clear")};
+  const __FlashStringHelper* buttons[] = {Hint::back(), clearHint()};
   setButtonItemsF(buttons, countOf(buttons));
 }
 
@@ -391,7 +401,7 @@ DiagnosisConsole::DiagnosisConsole(Mode mode, uint8_t board)
   } else {
     setTitleF(ScreenName::diagnosis());
     // RT and SEL join once the ledger has been read (_showFooter).
-    const __FlashStringHelper* buttons[] = {Hint::back(), F("LT:Clear")};
+    const __FlashStringHelper* buttons[] = {Hint::back(), clearHint()};
     setButtonItemsF(buttons, countOf(buttons));
   }
 }
@@ -598,7 +608,7 @@ void DiagnosisConsole::_executeOnce() {
 // test, SELECT only where a swap is offered (conventions 2.4), DOWN where
 // there are parts and room. The page says all of them.
 void DiagnosisConsole::_showFooter() {
-  const __FlashStringHelper* buttons[4] = {Hint::back(), F("LT:Clear")};
+  const __FlashStringHelper* buttons[4] = {Hint::back(), clearHint()};
   uint8_t count = 2;
   if (_next != SwapCheck::NO_AREA) {
     // While it asks about a held line, RIGHT opens the test at its second

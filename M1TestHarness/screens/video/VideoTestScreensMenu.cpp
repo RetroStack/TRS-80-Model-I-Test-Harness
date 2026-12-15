@@ -196,7 +196,7 @@ const __FlashStringHelper* VideoTestScreensMenu::_getMenuItemConfigValueF(uint8_
     return F("<");  // the pattern on the Model I's screen now
   }
   if (index == ITEM_LOOKS_RIGHT) {
-    return _answer == Answer::YES ? F("Yes") : _answer == Answer::NO ? F("No") : F("-");
+    return _answer == Answer::NONE ? F("-") : Text::yesNo(_answer == Answer::YES);
   }
   return nullptr;  // No config value for other indices
 }

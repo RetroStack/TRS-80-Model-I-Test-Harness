@@ -7,6 +7,7 @@
 
 #include "./ConsoleFit.h"
 #include "./ConsoleStyle.h"
+#include "./FlashList.h"
 #include "./Ledger.h"
 #include "./MenuPages.h"
 #include "./TextWrap.h"
@@ -68,16 +69,22 @@ PackedText notKeptForDiagnosis() {
 
 namespace {
 
-// By TestOutcome. A table, not a switch: the compiler would turn a switch
+// By TestOutcome. A list, not a switch: the compiler would turn a switch
 // that only returns addresses into a table of its own, in RAM.
-const char OUTCOME_WORDS[3][13] PROGMEM = {"PASS", "FAIL", "INCONCLUSIVE"};
+constexpr char OUTCOME_WORDS[] PROGMEM =
+    "PASS\0"
+    "FAIL\0"
+    "INCONCLUSIVE\0";
+static_assert(FlashList::entries(OUTCOME_WORDS) == 3 && (uint8_t)TestOutcome::PASS == 0 &&
+                  (uint8_t)TestOutcome::INCONCLUSIVE == 2,
+              "OUTCOME_WORDS is in the order of TestOutcome");
 // By TestOutcome: a row's value.
 const char OUTCOME_MARKS[3][5] PROGMEM = {"PASS", "FAIL", "INC."};
 
 }  // namespace
 
 const __FlashStringHelper* outcomeWord(TestOutcome outcome) {
-  return (const __FlashStringHelper*)OUTCOME_WORDS[(uint8_t)outcome];
+  return (const __FlashStringHelper*)FlashList::nth(OUTCOME_WORDS, (uint8_t)outcome);
 }
 
 const __FlashStringHelper* outcomeMark(TestOutcome outcome) {
@@ -90,6 +97,18 @@ const __FlashStringHelper* again() {
 
 const __FlashStringHelper* keyboardScanOnBus() {
   return F("keyboard scan on the bus");
+}
+
+const __FlashStringHelper* yesNo(bool yes) {
+  return yes ? F("Yes") : F("No");
+}
+
+const __FlashStringHelper* onOff(bool on) {
+  return on ? F("On") : F("Off");
+}
+
+const __FlashStringHelper* aborted() {
+  return F("ABORTED");
 }
 
 }  // namespace Text
@@ -278,6 +297,10 @@ void printNoVerdict(ConsoleScreen& console, const __FlashStringHelper* reason) {
 
 namespace ScreenName {
 
+const __FlashStringHelper* mainMenu() {
+  return F("Main Menu");
+}
+
 const __FlashStringHelper* boardRev() {
   return F("Board Rev");
 }
@@ -302,6 +325,10 @@ const __FlashStringHelper* dram() {
   return F("DRAM");
 }
 
+const __FlashStringHelper* dramViewer() {
+  return F("DRAM Viewer");
+}
+
 const __FlashStringHelper* dramTests() {
   return Ledger::areaName(TestArea::DRAM);
 }
@@ -316,6 +343,10 @@ const __FlashStringHelper* rom() {
 
 const __FlashStringHelper* romDetection() {
   return Ledger::areaName(TestArea::ROM);
+}
+
+const __FlashStringHelper* romViewer() {
+  return F("ROM Viewer");
 }
 
 const __FlashStringHelper* romDump() {
@@ -340,6 +371,10 @@ const __FlashStringHelper* video() {
 
 const __FlashStringHelper* screenMirror() {
   return F("Screen Mirror");
+}
+
+const __FlashStringHelper* vramViewer() {
+  return F("VRAM Viewer");
 }
 
 const __FlashStringHelper* vramTests() {
@@ -384,6 +419,10 @@ const __FlashStringHelper* eiRam() {
 
 const __FlashStringHelper* eiSingle() {
   return F("EI Single");
+}
+
+const __FlashStringHelper* eiViewer() {
+  return F("EI Viewer");
 }
 
 const __FlashStringHelper* about() {

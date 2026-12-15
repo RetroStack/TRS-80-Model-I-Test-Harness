@@ -66,14 +66,10 @@ TargetConsole::TargetConsole(bool launchedFromMenu)
   _scanHeard = false;
   setTitleF(ScreenName::target());
   // From the main menu MENU goes back, the setting as it was; at boot every
-  // button but UP and DOWN takes the proposal.
-  if (_launchedFromMenu) {
-    const __FlashStringHelper* buttons[] = {Hint::back(), F("UP/DN:Change"), F("SEL:OK")};
-    setButtonItemsF(buttons, countOf(buttons));
-  } else {
-    const __FlashStringHelper* buttons[] = {F("UP/DN:Change"), F("SEL:OK")};
-    setButtonItemsF(buttons, countOf(buttons));
-  }
+  // button but UP and DOWN takes the proposal, and M:Back is left out.
+  const __FlashStringHelper* buttons[] = {Hint::back(), F("UP/DN:Change"), F("SEL:OK")};
+  const uint8_t first = _launchedFromMenu ? 0 : 1;
+  setButtonItemsF(buttons + first, (uint8_t)(countOf(buttons) - first));
 }
 
 void TargetConsole::loop() {
@@ -147,7 +143,8 @@ void TargetConsole::_ask() {
     BusScope bus;
     // RAS* moving is no outward connector: a target of EI outward set
     // before does not stop Target from asking where the cable is now.
-    if (signs.rasMoves ? bus.acquireMovedCable(F("target")) : bus.acquire(F("target"))) {
+    const __FlashStringHelper* who = F("target");
+    if (signs.rasMoves ? bus.acquireMovedCable(who) : bus.acquire(who)) {
       Io io;
       // The takeover drives WR* HIGH: read back LOW, the line is held low,
       // and the clock is not asked (Io above).

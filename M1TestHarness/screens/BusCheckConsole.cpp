@@ -685,7 +685,7 @@ void BusCheckConsole::_logBusResults(const Results& results) {
     logByOutcome(crosstalk.count == 0 ? TestOutcome::PASS : TestOutcome::INCONCLUSIVE,
                  TX("Diag: crosstalk pairs=%u more=%S notJudged data=%02X address=%04X "
                     "control=%03X"),
-                 crosstalk.count, crosstalk.more ? F("Yes") : F("No"), crosstalk.idleLow.data,
+                 crosstalk.count, Text::yesNo(crosstalk.more), crosstalk.idleLow.data,
                  crosstalk.idleLow.address, control);
   }
 

@@ -80,7 +80,9 @@ class GlobalsClass {
   // forgets what the tests recorded: it is another machine.
   Target::Kind getTarget() const;
   void setTarget(Target::Kind target);
-  const __FlashStringHelper* getTargetString(Target::Kind target) const;
+  // rowForm: as the main menu's Target row shows it, "Model I+EI" for
+  // "Model I + EI".
+  const __FlashStringHelper* getTargetString(Target::Kind target, bool rowForm = false) const;
   const __FlashStringHelper* getTargetString() const;  // of the current setting
 
   bool getHasLowerCaseMod() const;

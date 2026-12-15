@@ -19,7 +19,7 @@ DRAMMenu::DRAMMenu() : MenuScreen() {
 
   // The labels stay in flash. setMenuItemsF() copies them to the heap, so
   // this array may go out of scope.
-  const __FlashStringHelper* menuItems[] = {F("DRAM Size"), F("DRAM Viewer"),
+  const __FlashStringHelper* menuItems[] = {F("DRAM Size"), ScreenName::dramViewer(),
                                             ScreenName::dramTests(), ScreenName::dramSingle()};
   static_assert(countOf(menuItems) == ITEM_COUNT, "menu items and Item enum differ");
   setMenuItemsF(menuItems, countOf(menuItems));

@@ -22,7 +22,7 @@ VideoMenu::VideoMenu() : MenuScreen() {
   // The labels stay in flash. setMenuItemsF() copies them to the heap, so
   // this array may go out of scope.
   const __FlashStringHelper* menuItems[] = {
-      ScreenName::screenMirror(), F("VRAM Viewer"),         ScreenName::vramTests(),
+      ScreenName::screenMirror(), ScreenName::vramViewer(), ScreenName::vramTests(),
       ScreenName::vramSingle(),   F("Char Mode"),           F("Char Gen"),
       F("Lowercase Mod"),         ScreenName::testScreens()};
   static_assert(countOf(menuItems) == ITEM_COUNT, "menu items and Item enum differ");
@@ -132,7 +132,7 @@ const __FlashStringHelper* VideoMenu::_getMenuItemConfigValueF(uint8_t index) {
       }
       return F("Not set");  // the report's "not written"
     case ITEM_LOWER_CASE_MOD:
-      return Globals.getHasLowerCaseMod() ? F("Yes") : F("No");
+      return Text::yesNo(Globals.getHasLowerCaseMod());
   }
   return nullptr;  // No config value for other indices
 }

@@ -2,6 +2,7 @@
 
 #include "./BuildId.h"
 #include "./BusScope.h"
+#include "./FlashList.h"
 #include "./Ledger.h"
 #include "./LedgerText.h"
 #include "./Texts.h"
@@ -223,24 +224,39 @@ void GlobalsClass::beginSwap(uint8_t from, uint8_t with, bool stayed) {
 
 namespace {
 
-// Tables, not switches: a switch that only returns addresses becomes a table
+// Lists, not switches: a switch that only returns addresses becomes a table
 // of its own, in RAM (Texts.cpp). By BoardRevision, "Unknown" first.
-const char BOARD_REVISION_NAMES[BOARD_REVISION_COUNT][8] PROGMEM = {
-    "Unknown", "Rev A", "Rev D", "Rev E", "Rev G", "TEC 10", "TEC 20", "TEC 30", "TEC 40", "TEC 50",
-};
+constexpr char BOARD_REVISION_NAMES[] PROGMEM =
+    "Unknown\0"
+    "Rev A\0"
+    "Rev D\0"
+    "Rev E\0"
+    "Rev G\0"
+    "TEC 10\0"
+    "TEC 20\0"
+    "TEC 30\0"
+    "TEC 40\0"
+    "TEC 50\0";
+static_assert(FlashList::entries(BOARD_REVISION_NAMES) == BOARD_REVISION_COUNT,
+              "a name for every BoardRevision");
 
 // By Target::Kind, "not set" first.
-const char TARGET_NAMES[(uint8_t)Target::Kind::COUNT][13] PROGMEM = {
-    "not set", "nothing", "Model I", "Model I + EI", "EI alone", "EI outward",
-};
-static_assert((uint8_t)Target::Kind::UNKNOWN == 0 && (uint8_t)Target::Kind::PASS_THROUGH == 5,
+constexpr char TARGET_NAMES[] PROGMEM =
+    "not set\0"
+    "nothing\0"
+    "Model I\0"
+    "Model I + EI\0"
+    "EI alone\0"
+    "EI outward\0";
+static_assert(FlashList::entries(TARGET_NAMES) == (uint8_t)Target::Kind::COUNT &&
+                  (uint8_t)Target::Kind::UNKNOWN == 0 && (uint8_t)Target::Kind::PASS_THROUGH == 5,
               "TARGET_NAMES is in the order of Target::Kind");
 
 }  // namespace
 
 const __FlashStringHelper* GlobalsClass::getBoardRevisionString(BoardRevision rev) const {
   const uint8_t row = (uint8_t)rev < BOARD_REVISION_COUNT ? (uint8_t)rev : 0;
-  return (const __FlashStringHelper*)BOARD_REVISION_NAMES[row];
+  return (const __FlashStringHelper*)FlashList::nth(BOARD_REVISION_NAMES, row);
 }
 
 const __FlashStringHelper* GlobalsClass::getBoardRevisionString() const {
@@ -260,9 +276,15 @@ void GlobalsClass::setTarget(Target::Kind target) {
   clearEvidence();  // what was found out was found out about something else
 }
 
-const __FlashStringHelper* GlobalsClass::getTargetString(Target::Kind target) const {
+const __FlashStringHelper* GlobalsClass::getTargetString(Target::Kind target, bool rowForm) const {
+  // The main menu's Target row: label and value fit the 16 characters a
+  // 240-pixel panel shows beside the selection mark (conventions 2.3).
+  // scripts/check_menus.py reads this form.
+  if (rowForm && target == Target::Kind::MODEL_I_WITH_EI) {
+    return F("Model I+EI");
+  }
   const uint8_t row = (uint8_t)target < (uint8_t)Target::Kind::COUNT ? (uint8_t)target : 0;
-  return (const __FlashStringHelper*)TARGET_NAMES[row];
+  return (const __FlashStringHelper*)FlashList::nth(TARGET_NAMES, row);
 }
 
 const __FlashStringHelper* GlobalsClass::getTargetString() const {
@@ -431,8 +453,8 @@ void logSystemReport() {
   // One key a value: dram= is the DRAM test's verdict, on the line below.
   logInfo(TX("Report: target=%S board=%S lowerCase=%S dramSize=%uKB%S dramDetected=%uKB"),
           Globals.getTargetString(), Globals.getBoardRevisionString(),
-          Globals.getHasLowerCaseMod() ? F("Yes") : F("No"), Globals.getDRAMSizeKB(),
-          dramSizeAssumedText(), Globals.getDetectedDRAMSizeKB());
+          Text::yesNo(Globals.getHasLowerCaseMod()), Globals.getDRAMSizeKB(), dramSizeAssumedText(),
+          Globals.getDetectedDRAMSizeKB());
   logInfo(TX("Report: charGen=%S charMode=%S"), charGen, charMode);
 
   // What each test said when it last ran; "none" where it has not, or where

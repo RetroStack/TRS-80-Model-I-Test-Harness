@@ -95,7 +95,7 @@ const __FlashStringHelper* CassetteMenu::_getMenuItemConfigValueF(uint8_t index)
     case ITEM_TEST_SUITE:  // the last run's result
       return Globals.getLastOutcomeMark(TestArea::CASSETTE);
     case ITEM_REMOTE_CONTROL:
-      return Globals.cassette.isRemoteActive() ? F("On") : F("Off");
+      return Text::onOff(Globals.cassette.isRemoteActive());
     default:
       return nullptr;
   }
@@ -121,7 +121,7 @@ void CassetteMenu::_toggleRemote() {
 
   // The relay is switched by a bit of port 0xFF and cannot be read back:
   // this is what was written.
-  logInfo(TX("Cassette: motor relay %S"), Globals.cassette.isRemoteActive() ? F("On") : F("Off"));
+  logInfo(TX("Cassette: motor relay %S"), Text::onOff(Globals.cassette.isRemoteActive()));
 
   // Redraw the menu to show updated config value
   refreshMenu();

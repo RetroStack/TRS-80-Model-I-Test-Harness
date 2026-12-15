@@ -142,7 +142,7 @@ void HardwareDetectionConsole::_executeOnce() {
     // One key a value: what answered, and what is set - "assumed" where it
     // is not a measurement: the fallback where nothing answered, or the bank
     // a fault ended the scan in.
-    const __FlashStringHelper* lowerCase = Globals.getHasLowerCaseMod() ? F("Yes") : F("No");
+    const __FlashStringHelper* lowerCase = Text::yesNo(Globals.getHasLowerCaseMod());
     const TestOutcome logged = complete ? TestOutcome::PASS : TestOutcome::INCONCLUSIVE;
     logByOutcome(logged,
                  TX("Detect: RESULT %S board=%S lowerCase=%S dramDetected=%uKB dramSize=%uKB%S"),
@@ -413,12 +413,12 @@ void HardwareDetectionConsole::_displayResults(bool complete) {
       printLineIn(*this, Ink::WARN, TX("inconclusive"));
     } else {
       setInk(*this, Ink::VALUE);
-      println(_lowerCase.verdict == Detection::LowerCase::FITTED ? F("Yes") : F("No"));
+      println(Text::yesNo(_lowerCase.verdict == Detection::LowerCase::FITTED));
     }
     if (_lowerCase.verdict == Detection::LowerCase::INCONCLUSIVE || !_busTrusted) {
       setInk(*this, Ink::VALUE);
       printText(*this, TX("  keeping: "));
-      println(Globals.getHasLowerCaseMod() ? F("Yes") : F("No"));
+      println(Text::yesNo(Globals.getHasLowerCaseMod()));
     }
 
     setTextInk(*this);

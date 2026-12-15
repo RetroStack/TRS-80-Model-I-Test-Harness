@@ -201,7 +201,7 @@ void CassetteTestSuiteConsole::_runAllTests() {
   // verdict over a part of the run.
   if (done < STEP_COUNT) {
     println();
-    printNoVerdict(*this, F("ABORTED"));
+    printNoVerdict(*this, Text::aborted());
     setTextInk(*this);
     printText(*this, TX("Stopped before step "));
     print(done + 1);

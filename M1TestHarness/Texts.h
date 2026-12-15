@@ -66,6 +66,14 @@ const __FlashStringHelper* again();
 // I's own program (SeenWorking.h).
 const __FlashStringHelper* keyboardScanOnBus();
 
+// "Yes" or "No": whether hardware is fitted or was found, on the display and
+// as a word in the log (docs/conventions.md, 2.1 and 3.3).
+const __FlashStringHelper* yesNo(bool yes);
+// "On" or "Off": a switch the operator sets.
+const __FlashStringHelper* onOff(bool on);
+// "ABORTED": a run's printNoVerdict() when MENU stopped it.
+const __FlashStringHelper* aborted();
+
 }  // namespace Text
 
 // The one sentence every destructive feature shows: the harness does not
@@ -123,6 +131,8 @@ void printNoVerdict(ConsoleScreen& console, const __FlashStringHelper* reason);
 // its menu row does. scripts/check_menus.py reads both.
 namespace ScreenName {
 
+// "Main Menu": its title, and what its title says on a page of it.
+const __FlashStringHelper* mainMenu();
 // "Board Rev"
 const __FlashStringHelper* boardRev();
 // "Target"
@@ -135,6 +145,8 @@ const __FlashStringHelper* hwDetection();
 const __FlashStringHelper* diagnosis();
 // "DRAM"
 const __FlashStringHelper* dram();
+// "DRAM Viewer"
+const __FlashStringHelper* dramViewer();
 // "DRAM Tests"
 const __FlashStringHelper* dramTests();
 // "DRAM Single"
@@ -143,6 +155,8 @@ const __FlashStringHelper* dramSingle();
 const __FlashStringHelper* rom();
 // "ROM Detection"
 const __FlashStringHelper* romDetection();
+// "ROM Viewer"
+const __FlashStringHelper* romViewer();
 // "ROM Dump"
 const __FlashStringHelper* romDump();
 // "Cassette"
@@ -155,6 +169,8 @@ const __FlashStringHelper* songPlayer();
 const __FlashStringHelper* video();
 // "Screen Mirror"
 const __FlashStringHelper* screenMirror();
+// "VRAM Viewer"
+const __FlashStringHelper* vramViewer();
 // "VRAM Tests"
 const __FlashStringHelper* vramTests();
 // "VRAM Single"
@@ -177,6 +193,8 @@ const __FlashStringHelper* eiWrites();
 const __FlashStringHelper* eiRam();
 // "EI Single"
 const __FlashStringHelper* eiSingle();
+// "EI Viewer"
+const __FlashStringHelper* eiViewer();
 // "About"
 const __FlashStringHelper* about();
 // "Shield Test"
