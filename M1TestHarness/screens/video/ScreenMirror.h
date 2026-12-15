@@ -101,9 +101,12 @@ class ScreenMirror : public ContentScreen {
   void _redraw();
 
   // Moves the view one step: left or right, up or down. A step is several
-  // characters and never leaves the Model I's screen.
+  // characters and never leaves the Model I's screen. The view and the bars
+  // are drawn from loop().
   void _scrollHorizontal(bool right);
   void _scrollVertical(bool down);
+  // After a step: the view is drawn again, all of it, and the bars.
+  void _viewMoved();
 
   // Switches to the other font.
   void _nextFont();
@@ -125,7 +128,8 @@ class ScreenMirror : public ContentScreen {
   // Whether this display shows all of the Model I's screen.
   bool _showsAll() const;
 
-  // Draws the two bars that show where the view is.
+  // Draws the two bars that show where the view is: from loop() after a
+  // scroll, and with the content.
   void _drawBars();
 
   // Video RAM as last read: one byte per character, row by row.
@@ -155,7 +159,7 @@ class ScreenMirror : public ContentScreen {
   bool _wide;            // drawn with 32 characters to the line
   bool _lastReadWide;    // what the last read of the mode said
   bool _titleStale;      // the title does not say yet what MirrorView::titleOf() says
-  uint8_t _shownFooter;  // _footerNow() when the footer was set
+  uint8_t _shownFooter;  // _footerNow() when the footer was set, and MIRROR_BARS_STALE
   uint32_t _loadCount;   // how often video RAM has been read: bus takeovers
 
   bool _model1Loaded;  // video RAM has been read at least once

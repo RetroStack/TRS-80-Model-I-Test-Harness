@@ -14,6 +14,10 @@
 #include "../../QrPicture.h"
 #include "../common/QrDraw.h"
 
+namespace BoardMapView {
+
+// The helpers, in a namespace of their own: the Arduino IDE builds every
+// screen source as one translation unit (docs/constraints.md, section 11).
 namespace {
 
 const uint8_t LINE = 10;  // a line of text, size 1, with its gap
@@ -24,12 +28,6 @@ const __FlashStringHelper* boardName(uint8_t board) {
   return board == FaultDictionary::KEYBOARD              ? F("Keyboard")
          : board == FaultDictionary::EXPANSION_INTERFACE ? F("Expansion Interface")
                                                          : F("Main board");
-}
-
-BoardMap::Board mapBoardOf(uint8_t board) {
-  return board == FaultDictionary::KEYBOARD              ? BoardMap::Board::KEYBOARD
-         : board == FaultDictionary::EXPANSION_INTERFACE ? BoardMap::Board::EI
-                                                         : BoardMap::Board::MAIN;
 }
 
 uint16_t colour(uint16_t rgb565) {
@@ -117,8 +115,6 @@ void drawLegend(int16_t top) {
 
 }  // namespace
 
-namespace BoardMapView {
-
 uint8_t boardCount() {
   const uint8_t boards = Ledger::mapBoards();
   uint8_t count = 0;
@@ -156,7 +152,7 @@ __attribute__((noinline)) void drawMap(uint8_t n) {
   const int16_t legendLines = wide ? 1 : 2;
   const int16_t bottom = (int16_t)(gfx.height() - (legendLines + 1) * LINE);
   Drawing drawing;
-  drawing.layout = BoardMap::layoutOf(mapBoardOf(board));
+  drawing.layout = BoardMap::layoutOf(BoardMap::boardOf(board));
   drawing.fit = BoardMap::fit(1, (int16_t)(2 * LINE), (uint16_t)(gfx.width() - 2),
                               (uint16_t)(bottom - 2 * LINE - 1), drawing.layout);
   drawing.suspects[0] = '\0';

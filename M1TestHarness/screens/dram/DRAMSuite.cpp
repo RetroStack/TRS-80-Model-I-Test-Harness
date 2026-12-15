@@ -17,14 +17,14 @@ namespace {
 
 // Whether memory above 16K is named as the interface's: not where Target
 // says there is none.
-bool upperBanksNamed() {
+bool dramUpperBanksNamed() {
   return Globals.getTarget() != Target::Kind::MODEL_I;
 }
 
 // The table of the board and the target the operator has set. Not named
 // dramBanks(): inside the class that name is the one below.
 RamBanks dramBanksForTarget() {
-  return RamIcNames::dram(familyOf(Globals.getBoardRevision()), upperBanksNamed());
+  return RamIcNames::dram(familyOf(Globals.getBoardRevision()), dramUpperBanksNamed());
 }
 
 }  // namespace
@@ -60,7 +60,7 @@ void RAMTestSuiteConsole::_introDram() {
   const uint32_t length = MemoryMap::dramBytes(dramSizeKB);  // Selected DRAM size in bytes
   const uint8_t bankCount = RamTests::bankCount((uint16_t)length);
   printIcReferences(dramBanksForTarget(), bankCount);
-  if (bankCount > 1 && !upperBanksNamed()) {
+  if (bankCount > 1 && !dramUpperBanksNamed()) {
     printWrapped(*this, TX("Above 16K: Target says Model I, without an interface, so no chips are "
                            "named there."));
     logInfo(TX("DRAM: above 16K by bit, no chips named: the target is Model I"));

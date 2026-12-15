@@ -21,9 +21,9 @@ constexpr uint16_t KEY_POLL_MS = 100;  // how often the key matrix is read
 
 // Notifications (Texts.h); the log lines say them in full.
 const char KEYS_CLOSED_NOTICE[] PROGMEM = "Keys read closed";
-const char RESET_AGAIN_NOTICE[] PROGMEM = "RT again: reset";
+const char KEY_RESET_AGAIN_NOTICE[] PROGMEM = "RT again: reset";
 static_assert(fitsNotification(sizeof(KEYS_CLOSED_NOTICE)) &&
-                  fitsNotification(sizeof(RESET_AGAIN_NOTICE)),
+                  fitsNotification(sizeof(KEY_RESET_AGAIN_NOTICE)),
               "a notification fits a 240-pixel panel");
 
 // What a key's cell looks like is KeyGeometry::faceOf()'s.
@@ -688,7 +688,7 @@ void KeyboardTester::_askOrReset() {
     // On every panel: the first press changes nothing else that shows, and
     // the second wipes the session. A panel without a footer draws it in a
     // band over the keys, which are drawn again when it goes.
-    notifyF((const __FlashStringHelper*)RESET_AGAIN_NOTICE, ConfirmWindow::WINDOW_MS);
+    notifyF((const __FlashStringHelper*)KEY_RESET_AGAIN_NOTICE, ConfirmWindow::WINDOW_MS);
     return;
   }
 

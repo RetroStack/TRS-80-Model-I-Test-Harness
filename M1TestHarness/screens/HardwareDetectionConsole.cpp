@@ -34,7 +34,7 @@ const __FlashStringHelper* detectionRomNotRecognised() {
 
 // One part of detection in the log: PASS, or INCONCLUSIVE where it gave no
 // answer.
-const __FlashStringHelper* answerWord(bool answered) {
+const __FlashStringHelper* detectionAnswerWord(bool answered) {
   return Text::outcomeWord(answered ? TestOutcome::PASS : TestOutcome::INCONCLUSIVE);
 }
 
@@ -287,8 +287,8 @@ void HardwareDetectionConsole::_readRegion() {
 // canary (the takeover is not trusted).
 void HardwareDetectionConsole::_logWhyInconclusive() const {
   logWarn(TX("Detect: inconclusive: lowerCaseProbe=%S dramScan=%S canary=%S"),
-          answerWord(_lowerCase.verdict != Detection::LowerCase::INCONCLUSIVE),
-          answerWord(_dram.sizeKB != 0), answerWord(_busTrusted));
+          detectionAnswerWord(_lowerCase.verdict != Detection::LowerCase::INCONCLUSIVE),
+          detectionAnswerWord(_dram.sizeKB != 0), detectionAnswerWord(_busTrusted));
 }
 
 void HardwareDetectionConsole::_detectLowerCaseMod() {

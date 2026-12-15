@@ -13,11 +13,6 @@
 #include "../../Texts.h"
 #include "../../globals.h"
 
-using SignalRules::BusPattern;
-using SignalRules::GeneratorLine;
-using SignalRules::GeneratorSetting;
-using SignalRules::LineDrive;
-
 // Global instance
 AdvancedSignalController AdvancedSignals;
 
@@ -30,7 +25,7 @@ const ControlLine SIGGEN_CONTROL_LINES[] PROGMEM = {
 static_assert(countOf(SIGGEN_CONTROL_LINES) == SignalRules::GENERATOR_LINE_COUNT,
               "one pin for each line of the generator");
 
-ControlLine siggenControlLine(GeneratorLine line) {
+ControlLine siggenControlLine(SignalRules::GeneratorLine line) {
   return (ControlLine)pgm_read_byte(&SIGGEN_CONTROL_LINES[(uint8_t)line]);
 }
 
@@ -44,7 +39,7 @@ ControlLine siggenControlLine(GeneratorLine line) {
 // that floats, on for INT* or WAIT* set HIGH, which are never driven HIGH
 // (SignalRules::pinSettingOf). Most of these lines are active-low strobes: a
 // LOW that nobody asked for is a memory or port access on the Model I.
-void siggenApplyLine(ControlLine line, LineDrive drive) {
+void siggenApplyLine(ControlLine line, SignalRules::LineDrive drive) {
   const bool shared = line == ControlLine::INT || line == ControlLine::WAIT;
   switch (SignalRules::pinSettingOf(drive, shared)) {
     case SignalRules::PinSetting::INPUT_PLAIN:
@@ -63,24 +58,26 @@ void siggenApplyLine(ControlLine line, LineDrive drive) {
 }
 
 // The walks by BusPattern, from WALK_ONE on (BusWalk.h).
-const char WALK_NAMES[6][7] PROGMEM = {"Walk1", "Sweep1", "Multi1", "Walk0", "Sweep0", "Multi0"};
+const char SIGGEN_WALK_NAMES[6][7] PROGMEM = {"Walk1", "Sweep1", "Multi1",
+                                              "Walk0", "Sweep0", "Multi0"};
 
 // A bus setting as the menu and the log show it. The address bus is 16 bits
 // wide and the data bus 8, and the fixed patterns are shown at that width.
-const __FlashStringHelper* siggenPatternString(BusPattern pattern, bool sixteenBit) {
+const __FlashStringHelper* siggenPatternString(SignalRules::BusPattern pattern, bool sixteenBit) {
   if (BusWalk::isWalk(pattern)) {
-    return (const __FlashStringHelper*)WALK_NAMES[(uint8_t)pattern - (uint8_t)BusPattern::WALK_ONE];
+    return (const __FlashStringHelper*)
+        SIGGEN_WALK_NAMES[(uint8_t)pattern - (uint8_t)SignalRules::BusPattern::WALK_ONE];
   }
   switch (pattern) {
-    case BusPattern::X00:
+    case SignalRules::BusPattern::X00:
       return sixteenBit ? F("0x0000") : F("0x00");
-    case BusPattern::X55:
+    case SignalRules::BusPattern::X55:
       return sixteenBit ? F("0x5555") : F("0x55");
-    case BusPattern::XAA:
+    case SignalRules::BusPattern::XAA:
       return sixteenBit ? F("0xAAAA") : F("0xAA");
-    case BusPattern::XFF:
+    case SignalRules::BusPattern::XFF:
       return sixteenBit ? F("0xFFFF") : F("0xFF");
-    case BusPattern::COUNT_UP:
+    case SignalRules::BusPattern::COUNT_UP:
       return F("Count");
     default:
       return F("Float");
@@ -89,11 +86,11 @@ const __FlashStringHelper* siggenPatternString(BusPattern pattern, bool sixteenB
 
 // A line setting as the menu and the log show it: the electrical state of
 // the pin. Whether LOW is the line's active level is in its name ("RD*").
-const __FlashStringHelper* siggenDriveString(LineDrive drive) {
+const __FlashStringHelper* siggenDriveString(SignalRules::LineDrive drive) {
   switch (drive) {
-    case LineDrive::DRIVEN_LOW:
+    case SignalRules::LineDrive::DRIVEN_LOW:
       return F("LOW");
-    case LineDrive::DRIVEN_HIGH:
+    case SignalRules::LineDrive::DRIVEN_HIGH:
       return F("HIGH");
     default:
       return F("Float");
@@ -109,7 +106,7 @@ bool siggenPowerCycleNoticeShown = false;
 // By count period (SignalRules::countPeriodMs). A table, not a switch: a
 // switch that only returns addresses becomes a table of its own, in RAM
 // (Texts.cpp).
-const char COUNT_PERIOD_NAMES[SignalRules::COUNT_PERIOD_COUNT][6] PROGMEM = {
+const char SIGGEN_COUNT_PERIOD_NAMES[SignalRules::COUNT_PERIOD_COUNT][6] PROGMEM = {
     "100ms", "250ms", "500ms", "1s", "5s", "10s", "30s", "60s",
 };
 
@@ -118,7 +115,7 @@ const char COUNT_PERIOD_NAMES[SignalRules::COUNT_PERIOD_COUNT][6] PROGMEM = {
 const __FlashStringHelper* siggenDurationString(uint8_t index) {
   const uint8_t row =
       index < SignalRules::COUNT_PERIOD_COUNT ? index : SignalRules::DEFAULT_COUNT_PERIOD;
-  return (const __FlashStringHelper*)COUNT_PERIOD_NAMES[row];
+  return (const __FlashStringHelper*)SIGGEN_COUNT_PERIOD_NAMES[row];
 }
 
 }  // namespace
@@ -266,15 +263,15 @@ bool AdvancedSignalController::isTestSignalActive() const {
   return _testSignalActive;
 }
 
-BusPattern AdvancedSignalController::addressPattern() const {
+SignalRules::BusPattern AdvancedSignalController::addressPattern() const {
   return _addressPattern;
 }
 
-BusPattern AdvancedSignalController::dataPattern() const {
+SignalRules::BusPattern AdvancedSignalController::dataPattern() const {
   return _dataPattern;
 }
 
-LineDrive AdvancedSignalController::lineDrive(GeneratorLine line) const {
+SignalRules::LineDrive AdvancedSignalController::lineDrive(SignalRules::GeneratorLine line) const {
   return _lineDrive[(uint8_t)line];
 }
 
@@ -292,7 +289,7 @@ uint8_t AdvancedSignalController::walkAllStep() const {
 void AdvancedSignalController::walkAllLineName(char* out) const {
   const BusWalk::WalkAllStep step = BusWalk::walkAll(_walkAllStep, _revA());
   if (step.line != BusWalk::NO_LINE) {
-    strcpy_P(out, (PGM_P)lineName((GeneratorLine)step.line));
+    strcpy_P(out, (PGM_P)lineName((SignalRules::GeneratorLine)step.line));
   } else if (_walkAllStep < BusWalk::ADDRESS_BITS) {
     LineList::addressLineName(_walkAllStep, out);
   } else {
@@ -300,45 +297,45 @@ void AdvancedSignalController::walkAllLineName(char* out) const {
   }
 }
 
-uint8_t AdvancedSignalController::option(GeneratorSetting setting) const {
-  if (setting == GeneratorSetting::TEST) {
+uint8_t AdvancedSignalController::option(SignalRules::GeneratorSetting setting) const {
+  if (setting == SignalRules::GeneratorSetting::TEST) {
     return _testSignalActive ? SignalRules::TEST_ASSERTED : SignalRules::TEST_RELEASED;
   }
-  if (setting == GeneratorSetting::WALK_ALL) {
+  if (setting == SignalRules::GeneratorSetting::WALK_ALL) {
     return isWalkingAll() ? SignalRules::WALK_ALL_ON : SignalRules::WALK_ALL_OFF;
   }
-  if (setting == GeneratorSetting::ADDRESS) {
+  if (setting == SignalRules::GeneratorSetting::ADDRESS) {
     return (uint8_t)_addressPattern;
   }
-  if (setting == GeneratorSetting::ADDRESS_STEP) {
+  if (setting == SignalRules::GeneratorSetting::ADDRESS_STEP) {
     return _addressCountDuration;
   }
-  if (setting == GeneratorSetting::DATA) {
+  if (setting == SignalRules::GeneratorSetting::DATA) {
     return (uint8_t)_dataPattern;
   }
-  if (setting == GeneratorSetting::DATA_STEP) {
+  if (setting == SignalRules::GeneratorSetting::DATA_STEP) {
     return _dataCountDuration;
   }
   return (uint8_t)lineDrive(SignalRules::lineOf(setting));
 }
 
-bool AdvancedSignalController::available(GeneratorSetting setting) const {
+bool AdvancedSignalController::available(SignalRules::GeneratorSetting setting) const {
   return SignalRules::settingAvailable(setting, _testSignalActive, isWalkingAll());
 }
 
-SignalRules::SignalHazard AdvancedSignalController::hazardOf(GeneratorSetting setting,
+SignalRules::SignalHazard AdvancedSignalController::hazardOf(SignalRules::GeneratorSetting setting,
                                                              uint8_t to) const {
   return SignalRules::choiceHazard(setting, option(setting), to, _dataPattern,
-                                   lineDrive(GeneratorLine::RD), lineDrive(GeneratorLine::IN),
-                                   _revA());
+                                   lineDrive(SignalRules::GeneratorLine::RD),
+                                   lineDrive(SignalRules::GeneratorLine::IN), _revA());
 }
 
 const __FlashStringHelper* AdvancedSignalController::who() {
   return F("signal generator");
 }
 
-const __FlashStringHelper* AdvancedSignalController::askAgain(SignalRules::SignalHazard hazard,
-                                                              GeneratorSetting setting) {
+const __FlashStringHelper* AdvancedSignalController::askAgain(
+    SignalRules::SignalHazard hazard, SignalRules::GeneratorSetting setting) {
   if (hazard == SignalRules::SignalHazard::BOARD_DRIVES) {
     logWarn(TX("SigGen: Rev A drives %S, press again to drive"), settingName(setting));
     return F("Again: Rev A drives");
@@ -350,8 +347,8 @@ const __FlashStringHelper* AdvancedSignalController::askAgain(SignalRules::Signa
 }
 
 Confirm AdvancedSignalController::confirmChoice(PendingChoice& pending, uint8_t item,
-                                                GeneratorSetting setting, uint8_t option,
-                                                ContentScreen& screen) const {
+                                                SignalRules::GeneratorSetting setting,
+                                                uint8_t option, ContentScreen& screen) const {
   const SignalRules::SignalHazard hazard = hazardOf(setting, option);
   if (hazard != SignalRules::SignalHazard::NONE && pending.waitsOn(item, option) &&
       !pressIsDeliberate()) {
@@ -367,14 +364,15 @@ Confirm AdvancedSignalController::confirmChoice(PendingChoice& pending, uint8_t 
   return Confirm::ASKED;
 }
 
-const __FlashStringHelper* AdvancedSignalController::choose(GeneratorSetting setting, uint8_t to) {
+const __FlashStringHelper* AdvancedSignalController::choose(SignalRules::GeneratorSetting setting,
+                                                            uint8_t to) {
   if (to >= SignalRules::optionCount(setting) || !available(setting)) {
     return nullptr;  // not an option of this setting, or not one to change now
   }
-  if (setting == GeneratorSetting::TEST) {
+  if (setting == SignalRules::GeneratorSetting::TEST) {
     return _chooseTest(to == SignalRules::TEST_ASSERTED);
   }
-  if (setting == GeneratorSetting::WALK_ALL) {
+  if (setting == SignalRules::GeneratorSetting::WALK_ALL) {
     _chooseWalkAll(to == SignalRules::WALK_ALL_ON);
     return nullptr;
   }
@@ -383,16 +381,16 @@ const __FlashStringHelper* AdvancedSignalController::choose(GeneratorSetting set
   // position and a step is counted from now. The log says so, not that the
   // setting changed (conventions 3.1: a setting is logged when it changes).
   const bool again = to == option(setting);
-  if (setting == GeneratorSetting::ADDRESS) {
-    setAddressPattern((BusPattern)to, again);
-  } else if (setting == GeneratorSetting::ADDRESS_STEP) {
+  if (setting == SignalRules::GeneratorSetting::ADDRESS) {
+    setAddressPattern((SignalRules::BusPattern)to, again);
+  } else if (setting == SignalRules::GeneratorSetting::ADDRESS_STEP) {
     setAddressCountDuration(to, again);
-  } else if (setting == GeneratorSetting::DATA) {
-    setDataPattern((BusPattern)to, again);
-  } else if (setting == GeneratorSetting::DATA_STEP) {
+  } else if (setting == SignalRules::GeneratorSetting::DATA) {
+    setDataPattern((SignalRules::BusPattern)to, again);
+  } else if (setting == SignalRules::GeneratorSetting::DATA_STEP) {
     setDataCountDuration(to, again);
   } else {
-    setLineDrive(SignalRules::lineOf(setting), (LineDrive)to, again);
+    setLineDrive(SignalRules::lineOf(setting), (SignalRules::LineDrive)to, again);
   }
   if (again) {
     logInfo(TX("SigGen: %S restarted, %S chosen again"), settingName(setting),
@@ -468,8 +466,8 @@ void AdvancedSignalController::_applyWalkAllStep() {
   const BusWalk::WalkAllStep step = BusWalk::walkAll(_walkAllStep, revA);
   for (uint8_t i = 0; i < SignalRules::GENERATOR_LINE_COUNT; i++) {
     if (i != step.line) {
-      siggenApplyLine(siggenControlLine((GeneratorLine)i),
-                      BusWalk::walkAllDrive((GeneratorLine)i, _walkAllStep, revA));
+      siggenApplyLine(siggenControlLine((SignalRules::GeneratorLine)i),
+                      BusWalk::walkAllDrive((SignalRules::GeneratorLine)i, _walkAllStep, revA));
     }
   }
   if (step.dataDriven) {
@@ -481,8 +479,9 @@ void AdvancedSignalController::_applyWalkAllStep() {
   _writeAddress(step.address);
   Model1LowLevel::configWriteAddressBus(0xFFFF);
   if (step.line != BusWalk::NO_LINE) {
-    siggenApplyLine(siggenControlLine((GeneratorLine)step.line),
-                    BusWalk::walkAllDrive((GeneratorLine)step.line, _walkAllStep, revA));
+    siggenApplyLine(
+        siggenControlLine((SignalRules::GeneratorLine)step.line),
+        BusWalk::walkAllDrive((SignalRules::GeneratorLine)step.line, _walkAllStep, revA));
   }
 }
 
@@ -572,11 +571,11 @@ void AdvancedSignalController::_guardAddress() {
 // The two conditions of the address rules: WR* asserted, and the keyboard
 // selected and driving against a driven data bus.
 bool AdvancedSignalController::_writeAsserted() const {
-  return lineDrive(GeneratorLine::WR) == LineDrive::DRIVEN_LOW;
+  return lineDrive(SignalRules::GeneratorLine::WR) == SignalRules::LineDrive::DRIVEN_LOW;
 }
 
 bool AdvancedSignalController::_keyboardFights() const {
-  return SignalRules::keyboardWouldFight(lineDrive(GeneratorLine::RAS), _dataPattern);
+  return SignalRules::keyboardWouldFight(lineDrive(SignalRules::GeneratorLine::RAS), _dataPattern);
 }
 
 // Puts an address on the bus by a way on which no address that is on the
@@ -595,10 +594,10 @@ void AdvancedSignalController::_writeAddress(uint16_t address) {
 void AdvancedSignalController::_resetModes() {
   _walkAllStep = WALK_ALL_OFF_STEP;
   for (uint8_t i = 0; i < SignalRules::GENERATOR_LINE_COUNT; i++) {
-    _lineDrive[i] = LineDrive::FLOATING;
+    _lineDrive[i] = SignalRules::LineDrive::FLOATING;
   }
-  _addressPattern = BusPattern::FLOATING;
-  _dataPattern = BusPattern::FLOATING;
+  _addressPattern = SignalRules::BusPattern::FLOATING;
+  _dataPattern = SignalRules::BusPattern::FLOATING;
 }
 
 // Stop driving everything, then hand the bus back to the Z80. In that order:
@@ -615,7 +614,7 @@ void AdvancedSignalController::_releaseBus() {
   releaseTestPin();
 }
 
-void AdvancedSignalController::setAddressPattern(BusPattern pattern, bool again) {
+void AdvancedSignalController::setAddressPattern(SignalRules::BusPattern pattern, bool again) {
   const uint16_t shown = currentAddressValue();  // under the pattern before
   _addressPattern = pattern;
   // A new pattern stays on its first value for a whole step. (Not 0: loop()
@@ -634,7 +633,7 @@ void AdvancedSignalController::setAddressPattern(BusPattern pattern, bool again)
   // have to follow every change of it.
   _configureSignalDirections();
   if (!again) {
-    logInfo(TX("SigGen: Address = %S"), valueName(GeneratorSetting::ADDRESS));
+    logInfo(TX("SigGen: Address = %S"), valueName(SignalRules::GeneratorSetting::ADDRESS));
   }
 }
 
@@ -646,7 +645,7 @@ void AdvancedSignalController::setAddressCountDuration(uint8_t index, bool again
   }
 }
 
-void AdvancedSignalController::setDataPattern(BusPattern pattern, bool again) {
+void AdvancedSignalController::setDataPattern(SignalRules::BusPattern pattern, bool again) {
   const uint8_t shown = currentDataValue();
   _dataPattern = pattern;
   _lastDataUpdate = millis();
@@ -660,7 +659,7 @@ void AdvancedSignalController::setDataPattern(BusPattern pattern, bool again) {
   _guardAddress();
   _configureSignalDirections();
   if (!again) {
-    logInfo(TX("SigGen: Data = %S"), valueName(GeneratorSetting::DATA));
+    logInfo(TX("SigGen: Data = %S"), valueName(SignalRules::GeneratorSetting::DATA));
   }
 }
 
@@ -672,9 +671,10 @@ void AdvancedSignalController::setDataCountDuration(uint8_t index, bool again) {
   }
 }
 
-void AdvancedSignalController::setLineDrive(GeneratorLine line, LineDrive drive, bool again) {
+void AdvancedSignalController::setLineDrive(SignalRules::GeneratorLine line,
+                                            SignalRules::LineDrive drive, bool again) {
   _lineDrive[(uint8_t)line] = drive;
-  if (line == GeneratorLine::WR || line == GeneratorLine::RAS) {
+  if (line == SignalRules::GeneratorLine::WR || line == SignalRules::GeneratorLine::RAS) {
     _guardAddress();
   }
   _configureSignalDirections();
@@ -689,51 +689,55 @@ void AdvancedSignalController::setLineDrive(GeneratorLine line, LineDrive drive,
 
 // The names of the settings and their options, as the rows and the log
 // show them.
-const __FlashStringHelper* AdvancedSignalController::settingName(GeneratorSetting setting) {
-  if (setting == GeneratorSetting::TEST) {
+const __FlashStringHelper* AdvancedSignalController::settingName(
+    SignalRules::GeneratorSetting setting) {
+  if (setting == SignalRules::GeneratorSetting::TEST) {
     return ControlLines::name(ControlLine::TEST);
   }
-  if (setting == GeneratorSetting::WALK_ALL) {
+  if (setting == SignalRules::GeneratorSetting::WALK_ALL) {
     return F("Walk all");
   }
-  if (setting == GeneratorSetting::ADDRESS) {
+  if (setting == SignalRules::GeneratorSetting::ADDRESS) {
     return F("Addr");
   }
-  if (setting == GeneratorSetting::ADDRESS_STEP) {
+  if (setting == SignalRules::GeneratorSetting::ADDRESS_STEP) {
     return F("Addr Step");
   }
-  if (setting == GeneratorSetting::DATA) {
+  if (setting == SignalRules::GeneratorSetting::DATA) {
     return F("Data");
   }
-  if (setting == GeneratorSetting::DATA_STEP) {
+  if (setting == SignalRules::GeneratorSetting::DATA_STEP) {
     return F("Data Step");
   }
   return lineName(SignalRules::lineOf(setting));
 }
 
-const __FlashStringHelper* AdvancedSignalController::optionName(GeneratorSetting setting,
-                                                                uint8_t index) {
-  if (setting == GeneratorSetting::TEST) {
+const __FlashStringHelper* AdvancedSignalController::optionName(
+    SignalRules::GeneratorSetting setting, uint8_t index) {
+  if (setting == SignalRules::GeneratorSetting::TEST) {
     // LOW: the harness holds the Model I's bus.
     return index == SignalRules::TEST_ASSERTED ? F("LOW") : F("HIGH");
   }
-  if (setting == GeneratorSetting::WALK_ALL) {
+  if (setting == SignalRules::GeneratorSetting::WALK_ALL) {
     return Text::onOff(index == SignalRules::WALK_ALL_ON);
   }
-  if (setting == GeneratorSetting::ADDRESS || setting == GeneratorSetting::DATA) {
-    return siggenPatternString((BusPattern)index, setting == GeneratorSetting::ADDRESS);
+  if (setting == SignalRules::GeneratorSetting::ADDRESS ||
+      setting == SignalRules::GeneratorSetting::DATA) {
+    return siggenPatternString((SignalRules::BusPattern)index,
+                               setting == SignalRules::GeneratorSetting::ADDRESS);
   }
   if (SignalRules::isStepSetting(setting)) {
     return siggenDurationString(index);
   }
-  return siggenDriveString((LineDrive)index);
+  return siggenDriveString((SignalRules::LineDrive)index);
 }
 
-const __FlashStringHelper* AdvancedSignalController::valueName(GeneratorSetting setting) const {
+const __FlashStringHelper* AdvancedSignalController::valueName(
+    SignalRules::GeneratorSetting setting) const {
   return optionName(setting, option(setting));
 }
 
-const __FlashStringHelper* AdvancedSignalController::lineName(GeneratorLine line) {
+const __FlashStringHelper* AdvancedSignalController::lineName(SignalRules::GeneratorLine line) {
   return ControlLines::name(siggenControlLine(line));
 }
 
@@ -757,10 +761,10 @@ void AdvancedSignalController::_applySignalsToModel1() {
   // lines are placed by _configureSignalDirections(). A bus that is not
   // driven is not written either: on an input pin a write would switch
   // pull-ups on.
-  if (_testSignalActive && _addressPattern != BusPattern::FLOATING) {
+  if (_testSignalActive && _addressPattern != SignalRules::BusPattern::FLOATING) {
     _writeAddress(currentAddressValue());
   }
-  if (_testSignalActive && _dataPattern != BusPattern::FLOATING) {
+  if (_testSignalActive && _dataPattern != SignalRules::BusPattern::FLOATING) {
     Model1LowLevel::writeDataBus(currentDataValue());
   }
 }
@@ -778,14 +782,14 @@ void AdvancedSignalController::_configureSignalDirections() {
 
   // Address and data bus. Floating: direction first, then clear the latch so
   // no pull-up stays on. Driven: value first, then direction.
-  if (!ownsBus || _addressPattern == BusPattern::FLOATING) {
+  if (!ownsBus || _addressPattern == SignalRules::BusPattern::FLOATING) {
     ControlLines::floatAddressBus();
   } else {
     _writeAddress(currentAddressValue());
     Model1LowLevel::configWriteAddressBus(0xFFFF);
   }
 
-  if (!ownsBus || _dataPattern == BusPattern::FLOATING) {
+  if (!ownsBus || _dataPattern == SignalRules::BusPattern::FLOATING) {
     ControlLines::floatDataBus();
   } else {
     Model1LowLevel::writeDataBus(currentDataValue());
@@ -795,8 +799,10 @@ void AdvancedSignalController::_configureSignalDirections() {
   // Control lines, in GeneratorLine order. WAIT* and INT* are the two that
   // may be driven without the bus.
   for (uint8_t i = 0; i < SignalRules::GENERATOR_LINE_COUNT; i++) {
-    const GeneratorLine line = (GeneratorLine)i;
-    const bool mayDrive = ownsBus || line == GeneratorLine::WAIT || line == GeneratorLine::INT;
-    siggenApplyLine(siggenControlLine(line), mayDrive ? _lineDrive[i] : LineDrive::FLOATING);
+    const SignalRules::GeneratorLine line = (SignalRules::GeneratorLine)i;
+    const bool mayDrive = ownsBus || line == SignalRules::GeneratorLine::WAIT ||
+                          line == SignalRules::GeneratorLine::INT;
+    siggenApplyLine(siggenControlLine(line),
+                    mayDrive ? _lineDrive[i] : SignalRules::LineDrive::FLOATING);
   }
 }

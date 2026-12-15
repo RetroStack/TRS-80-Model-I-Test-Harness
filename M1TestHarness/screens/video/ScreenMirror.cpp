@@ -24,8 +24,8 @@
 // Colors
 // ============================================================================
 
-constexpr uint16_t NO_DATA_COLOR_BG = 0x001F;
-constexpr uint16_t NO_DATA_COLOR_FG = 0xFFE0;
+constexpr uint16_t MIRROR_NO_DATA_BG = 0x001F;
+constexpr uint16_t MIRROR_NO_DATA_FG = 0xFFE0;
 constexpr uint16_t MIRROR_COLOR_BG = 0x0000;
 constexpr uint16_t MIRROR_COLOR_FG = 0xFFFF;
 static_assert(MirrorView::BAR_INK == MIRROR_COLOR_FG, "the bar has the colour of the characters");
@@ -36,6 +36,11 @@ constexpr uint16_t MIRROR_PADDING = 3;
 // MirrorView::TRACK_INK, dark gray. A monochrome panel lights the gray too
 // (library 2.2.1 lights a pixel from luminance 32): there the track is two
 // end marks (MirrorView::trackDrawnWhole()).
+//
+// A scroll sets this bit of _shownFooter, which _footerNow() leaves free, and
+// loop() draws the bars: a screen draws from loop() and nowhere else
+// (docs/conventions.md, 1.1).
+constexpr uint8_t MIRROR_BARS_STALE = 8;
 
 // ============================================================================
 // Character Display Constants
@@ -375,8 +380,7 @@ void ScreenMirror::_scrollHorizontal(bool right) {
   _horizontalScrollOffset = right ? MirrorView::stepForward(_horizontalScrollOffset, step,
                                                             MirrorView::maxColumnOffset(visible))
                                   : MirrorView::stepBack(_horizontalScrollOffset, step);
-  _redraw();  // the view has moved: draw all of it
-  _drawBars();
+  _viewMoved();
 }
 
 void ScreenMirror::_scrollVertical(bool down) {
@@ -385,8 +389,14 @@ void ScreenMirror::_scrollVertical(bool down) {
   _verticalScrollOffset =
       down ? MirrorView::stepForward(_verticalScrollOffset, step, MirrorView::maxRowOffset(visible))
            : MirrorView::stepBack(_verticalScrollOffset, step);
+  _viewMoved();
+}
+
+// Out of line: inlined into each scroll, the two stores cost more flash than
+// the call.
+__attribute__((noinline)) void ScreenMirror::_viewMoved() {
   _redraw();
-  _drawBars();
+  _shownFooter = (uint8_t)(_shownFooter | MIRROR_BARS_STALE);
 }
 
 void ScreenMirror::_nextFont() {
@@ -465,8 +475,12 @@ void ScreenMirror::loop() {
   if (!isActive())
     return;
 
-  // The footer follows the place of the view and the hold; the title says
-  // when the picture is held. Neither is drawn by being set.
+  // The bars follow a scroll, the footer the place of the view and the hold;
+  // the title says when the picture is held. Neither is drawn by being set.
+  if ((_shownFooter & MIRROR_BARS_STALE) != 0) {
+    _shownFooter = (uint8_t)(_shownFooter & ~MIRROR_BARS_STALE);
+    _drawBars();
+  }
   if (_footerNow() != _shownFooter) {
     _setFooter();
     _drawFooter();
@@ -536,7 +550,7 @@ void ScreenMirror::_drawContent() {
   Adafruit_GFX& gfx = M1Shield.getGFX();
 
   gfx.fillRect(left, top, width, height,
-               M1Shield.convertColor(_model1Loaded ? MIRROR_COLOR_BG : NO_DATA_COLOR_BG));
+               M1Shield.convertColor(_model1Loaded ? MIRROR_COLOR_BG : MIRROR_NO_DATA_BG));
 
   if (_model1Loaded) {
     _redraw();  // loop() draws the characters
@@ -549,7 +563,7 @@ void ScreenMirror::_drawContent() {
   const __FlashStringHelper* text = _refused != 0 ? busRefusedText() : F("Reading VRAM...");
   const uint16_t length = strlen_P((PGM_P)text);
   const uint8_t size = (length * 12 <= width) ? 2 : 1;
-  gfx.setTextColor(M1Shield.convertColor(NO_DATA_COLOR_FG));
+  gfx.setTextColor(M1Shield.convertColor(MIRROR_NO_DATA_FG));
   gfx.setTextSize(size);
   gfx.setCursor(MirrorView::centred(left, width, length * 6 * size),
                 MirrorView::centred(top, height, 8 * size));

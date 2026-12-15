@@ -17,8 +17,6 @@
 #include "../../test_types.h"
 #include "./CassetteMenu.h"
 
-using CassetteChecks::Step;
-
 namespace {
 
 // The detail of a step that waits on the output levels, which did not pass.
@@ -64,9 +62,9 @@ CassetteTestSuiteConsole::CassetteTestSuiteConsole() : ConsoleScreen() {
 
   setTitleF(ScreenName::cassTests());
   _phase = Phase::INTRO;
-  _relayStep = Step::NO_ANSWER;
-  _outputStep = Step::NO_ANSWER;
-  _inputStep = Step::NO_ANSWER;
+  _relayStep = CassetteChecks::Step::NO_ANSWER;
+  _outputStep = CassetteChecks::Step::NO_ANSWER;
+  _inputStep = CassetteChecks::Step::NO_ANSWER;
 
   // Set button navigation
   const __FlashStringHelper* buttons[] = {Hint::back(), F("Any:Start")};
@@ -157,7 +155,7 @@ void CassetteTestSuiteConsole::_runAllTests() {
   // the bus is held.
   setAutoClearPaging(*this);
 
-  Step steps[STEP_COUNT];
+  CassetteChecks::Step steps[STEP_COUNT];
   uint8_t done = 0;
   for (; done < STEP_COUNT && !menuHeld(); done++) {
     setProgressValue((uint8_t)((done * 100U) / STEP_COUNT));
@@ -181,9 +179,10 @@ void CassetteTestSuiteConsole::_runAllTests() {
     // One line per step, as it ends, with what the screen shows. The bus is
     // held with DRAM refresh running, so the line costs nothing but its 9 ms.
     // At the level of the step: a step without an answer is a warning.
-    const TestOutcome level = steps[done] == Step::FAIL        ? TestOutcome::FAIL
-                              : steps[done] == Step::NO_ANSWER ? TestOutcome::INCONCLUSIVE
-                                                               : TestOutcome::PASS;
+    const TestOutcome level = steps[done] == CassetteChecks::Step::FAIL ? TestOutcome::FAIL
+                              : steps[done] == CassetteChecks::Step::NO_ANSWER
+                                  ? TestOutcome::INCONCLUSIVE
+                                  : TestOutcome::PASS;
     logByOutcome(level, TX("Cassette: %S %S: %s"), name, verdict, detail);
   }
 
@@ -217,9 +216,9 @@ void CassetteTestSuiteConsole::_runAllTests() {
   uint8_t failed = 0;
   uint8_t noAnswer = 0;
   for (uint8_t i = 0; i < STEP_COUNT; i++) {
-    passed = (uint8_t)(passed + (steps[i] == Step::PASS ? 1 : 0));
-    failed = (uint8_t)(failed + (steps[i] == Step::FAIL ? 1 : 0));
-    noAnswer = (uint8_t)(noAnswer + (steps[i] == Step::NO_ANSWER ? 1 : 0));
+    passed = (uint8_t)(passed + (steps[i] == CassetteChecks::Step::PASS ? 1 : 0));
+    failed = (uint8_t)(failed + (steps[i] == CassetteChecks::Step::FAIL ? 1 : 0));
+    noAnswer = (uint8_t)(noAnswer + (steps[i] == CassetteChecks::Step::NO_ANSWER ? 1 : 0));
   }
   const TestOutcome outcome = CassetteChecks::overall(
       steps, STEP_COUNT, CassetteChecks::anyLoopAnswered(_relayStep, _outputStep, _inputStep));
@@ -255,7 +254,7 @@ void CassetteTestSuiteConsole::_runAllTests() {
                Text::outcomeWord(outcome), passed, failed, noAnswer, elapsedMs);
 }
 
-Step CassetteTestSuiteConsole::_runStep(uint8_t index, char* detail) {
+CassetteChecks::Step CassetteTestSuiteConsole::_runStep(uint8_t index, char* detail) {
   switch (index) {
     case 0:
       return _testMotorRelay(detail);
@@ -284,23 +283,23 @@ Step CassetteTestSuiteConsole::_runStep(uint8_t index, char* detail) {
 
 // What a step found, ending its line. A step that only drives outputs says
 // so: nothing came back that could be judged. Returns the word, for the log.
-const __FlashStringHelper* CassetteTestSuiteConsole::_printStepResult(Step result) {
+const __FlashStringHelper* CassetteTestSuiteConsole::_printStepResult(CassetteChecks::Step result) {
   const __FlashStringHelper* text = F("DONE (no check)");
   uint16_t ink = Ink::TEXT;
   switch (result) {
-    case Step::PASS:
+    case CassetteChecks::Step::PASS:
       text = Text::outcomeWord(TestOutcome::PASS);
       ink = Ink::PASS;
       break;
-    case Step::FAIL:
+    case CassetteChecks::Step::FAIL:
       text = Text::outcomeWord(TestOutcome::FAIL);
       ink = Ink::FAIL;
       break;
-    case Step::NO_ANSWER:
+    case CassetteChecks::Step::NO_ANSWER:
       text = F("NO ANSWER");
       ink = Ink::WARN;
       break;
-    case Step::NO_CHECK:
+    case CassetteChecks::Step::NO_CHECK:
       break;
   }
   setInk(*this, ink);
@@ -390,8 +389,8 @@ void CassetteTestSuiteConsole::_pulseInput(uint8_t pulses, uint16_t halfPeriodUs
 
 // Holds the output at one level and reads it several times: at rest, or at
 // the high level.
-Step CassetteTestSuiteConsole::_steadyOutput(bool high, uint8_t readings, uint8_t gapMs,
-                                             char* detail) {
+CassetteChecks::Step CassetteTestSuiteConsole::_steadyOutput(bool high, uint8_t readings,
+                                                             uint8_t gapMs, char* detail) {
   static_assert(sizeof(CASSETTE_NEEDS_LEVELS) <= DETAIL_SIZE, "the detail fits");
   if (!CassetteChecks::canBuildOn(_outputStep)) {
     strcpy_P(detail, CASSETTE_NEEDS_LEVELS);
@@ -433,7 +432,7 @@ void CassetteTestSuiteConsole::_restoreIdle() {
 
 // Port 0xFF bit 2 switches the relay, and its contacts are on CR1 and CR2:
 // open, joined, open again.
-Step CassetteTestSuiteConsole::_testMotorRelay(char* detail) {
+CassetteChecks::Step CassetteTestSuiteConsole::_testMotorRelay(char* detail) {
   _setRelay(false);
   const bool closedWhenOff = _relayClosed();
   _setRelay(true);
@@ -454,7 +453,7 @@ Step CassetteTestSuiteConsole::_testMotorRelay(char* detail) {
 // With the relay off, neither contact is connected to anything: as inputs
 // with their pull-ups on, both read HIGH. A LOW is a short to ground on that
 // line. This looks at the shield's side only, and passes without a cable.
-Step CassetteTestSuiteConsole::_testContactsAtRest(char* detail) {
+CassetteChecks::Step CassetteTestSuiteConsole::_testContactsAtRest(char* detail) {
   _releaseCR();
   M1Shield.writeCR1(true);
   M1Shield.writeCR2(true);
@@ -466,11 +465,11 @@ Step CassetteTestSuiteConsole::_testContactsAtRest(char* detail) {
   snprintf_P(detail, DETAIL_SIZE, PSTR("CR1: %S  CR2: %S"), cr1 ? PSTR("HIGH") : PSTR("LOW"),
              cr2 ? PSTR("HIGH") : PSTR("LOW"));
   static_assert(sizeof("CR1: HIGH  CR2: HIGH") <= DETAIL_SIZE, "the detail at its longest");
-  return cr1 && cr2 ? Step::PASS : Step::FAIL;
+  return cr1 && cr2 ? CassetteChecks::Step::PASS : CassetteChecks::Step::FAIL;
 }
 
 // The three voltages of the output, by the two bits that make them.
-Step CassetteTestSuiteConsole::_testOutputLevels(char* detail) {
+CassetteChecks::Step CassetteTestSuiteConsole::_testOutputLevels(char* detail) {
   const uint16_t low = _outputAt(false, true);
   const uint16_t idle = _outputAt(false, false);
   const uint16_t high = _outputAt(true, false);
@@ -488,7 +487,7 @@ Step CassetteTestSuiteConsole::_testOutputLevels(char* detail) {
 // Pulses on the input set the flip-flop behind bit 7 of port 0xFF, and a
 // write to the port clears it. Cassette::readRaw() reads the bit and then
 // writes the port: every reading is also a clearing.
-Step CassetteTestSuiteConsole::_testInputFlipFlop(char* detail) {
+CassetteChecks::Step CassetteTestSuiteConsole::_testInputFlipFlop(char* detail) {
   M1Shield.writeCassetteIn(0);
   delay(CASSETTE_OUTPUT_SETTLE_MS);
   Globals.cassette.readRaw();  // whatever was there
@@ -508,19 +507,19 @@ Step CassetteTestSuiteConsole::_testInputFlipFlop(char* detail) {
 }
 
 // The output at rest, read five times in a tenth of a second.
-Step CassetteTestSuiteConsole::_testOutputAtRest(char* detail) {
+CassetteChecks::Step CassetteTestSuiteConsole::_testOutputAtRest(char* detail) {
   return _steadyOutput(false, 5, 20, detail);
 }
 
 // The output at its high level for a second.
-Step CassetteTestSuiteConsole::_testOutputHeld(char* detail) {
+CassetteChecks::Step CassetteTestSuiteConsole::_testOutputHeld(char* detail) {
   return _steadyOutput(true, 10, 100, detail);
 }
 
 // The paths must not move each other: the output stays where it is while a
 // contact is toggled and while the input is pulsed, and the contacts stay
 // HIGH while the input is pulsed.
-Step CassetteTestSuiteConsole::_testCrosstalk(char* detail) {
+CassetteChecks::Step CassetteTestSuiteConsole::_testCrosstalk(char* detail) {
   if (!CassetteChecks::canBuildOn(_outputStep)) {
     strcpy_P(detail, CASSETTE_NEEDS_LEVELS);
     return CassetteChecks::withoutLoop(_outputStep);
@@ -551,12 +550,13 @@ Step CassetteTestSuiteConsole::_testCrosstalk(char* detail) {
              contactLow);
   static_assert(sizeof("output moved: 255  contact LOW: 255") <= DETAIL_SIZE,
                 "the detail at its longest");
-  return outputMoved == 0 && contactLow == 0 ? Step::PASS : Step::FAIL;
+  return outputMoved == 0 && contactLow == 0 ? CassetteChecks::Step::PASS
+                                             : CassetteChecks::Step::FAIL;
 }
 
 // Eight levels through the closed relay: CR1 sends them, CR2 has to read
 // them back.
-Step CassetteTestSuiteConsole::_testRelayPattern(char* detail) {
+CassetteChecks::Step CassetteTestSuiteConsole::_testRelayPattern(char* detail) {
   if (!CassetteChecks::canBuildOn(_relayStep)) {
     strcpy_P(detail, PSTR("not run: needs the motor relay"));
     static_assert(sizeof("not run: needs the motor relay") <= DETAIL_SIZE, "the detail fits");
@@ -576,8 +576,9 @@ Step CassetteTestSuiteConsole::_testRelayPattern(char* detail) {
   snprintf_P(detail, DETAIL_SIZE, PSTR("sent 0x%02X  got 0x%02X"), CassetteChecks::RELAY_PATTERN,
              received);
   static_assert(sizeof("sent 0xFF  got 0xFF") <= DETAIL_SIZE, "the detail at its longest");
-  return CassetteChecks::wrongBits(CassetteChecks::RELAY_PATTERN, received) == 0 ? Step::PASS
-                                                                                 : Step::FAIL;
+  return CassetteChecks::wrongBits(CassetteChecks::RELAY_PATTERN, received) == 0
+             ? CassetteChecks::Step::PASS
+             : CassetteChecks::Step::FAIL;
 }
 
 // Pulses on the input at five rates, and a square wave on CR1 at three.
@@ -586,7 +587,7 @@ Step CassetteTestSuiteConsole::_testRelayPattern(char* detail) {
 // After each rate the flip-flop is read (and so cleared): a 1 or a 0 per
 // rate, slowest last, for the log. Not judged until the limits are known
 // from a machine that works (TODO).
-Step CassetteTestSuiteConsole::_testInputPulseRates(char* detail) {
+CassetteChecks::Step CassetteTestSuiteConsole::_testInputPulseRates(char* detail) {
   static const uint16_t halfPeriodsUs[] PROGMEM = {100, 250, 500, 1000, 2000};
   char set[countOf(halfPeriodsUs) + 1];
   Globals.cassette.readRaw();  // whatever was there
@@ -611,14 +612,14 @@ Step CassetteTestSuiteConsole::_testInputPulseRates(char* detail) {
   snprintf_P(detail, DETAIL_SIZE, PSTR("rates set %s; CR1 5, 10, 25 Hz"), set);
   static_assert(sizeof("rates set ; CR1 5, 10, 25 Hz") + countOf(halfPeriodsUs) <= DETAIL_SIZE,
                 "the detail at its longest");
-  return Step::NO_CHECK;
+  return CassetteChecks::Step::NO_CHECK;
 }
 
 // The five values the input was written with since this suite was first
 // written. The pin makes two levels of them: LOW below 128, HIGH from 128.
 // After each the flip-flop is read, as after the pulse rates: an edge may
 // have set it.
-Step CassetteTestSuiteConsole::_testInputLevels(char* detail) {
+CassetteChecks::Step CassetteTestSuiteConsole::_testInputLevels(char* detail) {
   static const uint8_t values[] PROGMEM = {0, 64, 128, 192, 255};
   char set[countOf(values) + 1];
   Globals.cassette.readRaw();  // whatever was there
@@ -634,12 +635,12 @@ Step CassetteTestSuiteConsole::_testInputLevels(char* detail) {
   snprintf_P(detail, DETAIL_SIZE, PSTR("LOW below 128, HIGH from 128; set %s"), set);
   static_assert(sizeof("LOW below 128, HIGH from 128; set ") + countOf(values) <= DETAIL_SIZE,
                 "the detail at its longest");
-  return Step::NO_CHECK;
+  return CassetteChecks::Step::NO_CHECK;
 }
 
 // A hundred steps from rest to the high level and back: every one has to be
 // a step.
-Step CassetteTestSuiteConsole::_testEndurance(char* detail) {
+CassetteChecks::Step CassetteTestSuiteConsole::_testEndurance(char* detail) {
   if (!CassetteChecks::canBuildOn(_outputStep)) {
     strcpy_P(detail, CASSETTE_NEEDS_LEVELS);
     return CassetteChecks::withoutLoop(_outputStep);
@@ -653,5 +654,5 @@ Step CassetteTestSuiteConsole::_testEndurance(char* detail) {
 
   snprintf_P(detail, DETAIL_SIZE, PSTR("%u cycles, %u wrong"), CASSETTE_ENDURANCE_CYCLES, wrong);
   static_assert(sizeof("255 cycles, 255 wrong") <= DETAIL_SIZE, "the detail at its longest");
-  return wrong == 0 ? Step::PASS : Step::FAIL;
+  return wrong == 0 ? CassetteChecks::Step::PASS : CassetteChecks::Step::FAIL;
 }

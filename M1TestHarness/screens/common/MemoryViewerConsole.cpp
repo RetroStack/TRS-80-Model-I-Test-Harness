@@ -18,8 +18,6 @@
 #include "../rom/ROMMenu.h"
 #include "../video/VideoMenu.h"
 
-using MemoryViewer::Region;
-
 namespace {
 
 // A region's names, by MemoryViewer::Region: who takes the bus, and what the
@@ -35,22 +33,23 @@ const ViewerNames VIEWER_NAMES[] PROGMEM = {
     {"DRAM viewer", "DRAM"},
     {"EI viewer", "EI RAM"},
 };
-static_assert(countOf(VIEWER_NAMES) == (uint8_t)Region::EI_RAM + 1, "a name for every region");
+static_assert(countOf(VIEWER_NAMES) == (uint8_t)MemoryViewer::Region::EI_RAM + 1,
+              "a name for every region");
 
-const ViewerNames& namesOf(Region region) {
+const ViewerNames& viewerNamesOf(MemoryViewer::Region region) {
   return VIEWER_NAMES[(uint8_t)region];
 }
 
 // The title: the name of the menu row that opens it (ScreenName). Chosen in
 // turn, not by a switch, for the same reason.
-const __FlashStringHelper* titleOf(Region region) {
-  if (region == Region::VIDEO_RAM) {
+const __FlashStringHelper* viewerTitleOf(MemoryViewer::Region region) {
+  if (region == MemoryViewer::Region::VIDEO_RAM) {
     return ScreenName::vramViewer();
   }
-  if (region == Region::DRAM) {
+  if (region == MemoryViewer::Region::DRAM) {
     return ScreenName::dramViewer();
   }
-  if (region == Region::EI_RAM) {
+  if (region == MemoryViewer::Region::EI_RAM) {
     return ScreenName::eiViewer();
   }
   return ScreenName::romViewer();
@@ -58,12 +57,12 @@ const __FlashStringHelper* titleOf(Region region) {
 
 }  // namespace
 
-MemoryViewerConsole::MemoryViewerConsole(Region region) : ConsoleScreen() {
+MemoryViewerConsole::MemoryViewerConsole(MemoryViewer::Region region) : ConsoleScreen() {
   _region = region;
   _currentAddress = MemoryViewer::regionStart(region);
   _dumpRequested = false;
 
-  setTitleF(titleOf(region));
+  setTitleF(viewerTitleOf(region));
 
   _setFooter();
 }
@@ -78,7 +77,7 @@ void MemoryViewerConsole::_setFooter() {
 
 // The region as the log names it.
 const __FlashStringHelper* MemoryViewerConsole::_regionName() const {
-  return (const __FlashStringHelper*)namesOf(_region).name;
+  return (const __FlashStringHelper*)viewerNamesOf(_region).name;
 }
 
 // The dump runs here and not in the button handler: 48 KB take a quarter of
@@ -126,7 +125,7 @@ void MemoryViewerConsole::_dump() {
   // says so as ROM Dump's does.
   const __FlashStringHelper* notice = nullptr;
   BusScope bus;
-  if (!bus.acquire((const __FlashStringHelper*)namesOf(_region).who)) {
+  if (!bus.acquire((const __FlashStringHelper*)viewerNamesOf(_region).who)) {
     logErr(TX("%S: DUMP SKIPPED bus not available"), _regionName());
   } else {
     // What the lines that follow are, and where they end: a captured log is
@@ -207,7 +206,7 @@ void MemoryViewerConsole::_showPage() {
   println(text);
 
   BusScope bus;
-  const __FlashStringHelper* who = (const __FlashStringHelper*)namesOf(_region).who;
+  const __FlashStringHelper* who = (const __FlashStringHelper*)viewerNamesOf(_region).who;
   if (!bus.acquire(who)) {
     printBusRefused(*this);
     printWrapped(*this, Text::pressMenuForBack());
@@ -262,11 +261,11 @@ void MemoryViewerConsole::_showPage() {
 Screen* MemoryViewerConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
   if (action & BUTTON_MENU) {
     switch (_region) {
-      case Region::ROM:
+      case MemoryViewer::Region::ROM:
         return makeScreen<ROMMenu>();
-      case Region::VIDEO_RAM:
+      case MemoryViewer::Region::VIDEO_RAM:
         return makeScreen<VideoMenu>();
-      case Region::EI_RAM:
+      case MemoryViewer::Region::EI_RAM:
         return makeScreen<ExpansionMenu>();
       default:
         return makeScreen<DRAMMenu>();

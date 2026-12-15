@@ -9,8 +9,6 @@
 #include "./AdvancedMenu.h"
 #include "./AdvancedSignalController.h"
 
-using SignalRules::GeneratorSetting;
-
 SignalGeneratorMenu::SignalGeneratorMenu() : MenuScreen() {
   _shownAt = 0;
   _shownAddress = 0;
@@ -25,7 +23,7 @@ SignalGeneratorMenu::SignalGeneratorMenu() : MenuScreen() {
   // log and the other screens use. (The menu copies the list.)
   const __FlashStringHelper* menuItems[SignalRules::GENERATOR_SETTING_COUNT];
   for (uint8_t i = 0; i < SignalRules::GENERATOR_SETTING_COUNT; i++) {
-    menuItems[i] = AdvancedSignalController::settingName((GeneratorSetting)i);
+    menuItems[i] = AdvancedSignalController::settingName((SignalRules::GeneratorSetting)i);
   }
   setMenuItemsF(menuItems, countOf(menuItems));
 }
@@ -48,9 +46,10 @@ void SignalGeneratorMenu::loop() {
   const uint16_t address = AdvancedSignals.currentAddressValue();
   const uint8_t data = AdvancedSignals.currentDataValue();
   const uint8_t walk = AdvancedSignals.walkAllStep();
-  const bool changed = (_showsLive(GeneratorSetting::ADDRESS) && address != _shownAddress) ||
-                       (_showsLive(GeneratorSetting::DATA) && data != _shownData) ||
-                       (_showsLive(GeneratorSetting::WALK_ALL) && walk != _shownWalk);
+  const bool changed =
+      (_showsLive(SignalRules::GeneratorSetting::ADDRESS) && address != _shownAddress) ||
+      (_showsLive(SignalRules::GeneratorSetting::DATA) && data != _shownData) ||
+      (_showsLive(SignalRules::GeneratorSetting::WALK_ALL) && walk != _shownWalk);
   if (changed && !Timing::elapsed(now, _shownAt, LIVE_VALUE_MS)) {
     return;  // shown at the next redraw
   }
@@ -67,20 +66,21 @@ void SignalGeneratorMenu::loop() {
 // slower. The shorter steps are for the oscilloscope, which shows every one:
 // a redraw of the menu takes about as long as such a step on a large panel,
 // and the bus would step only between redraws. The row says the pattern.
-bool SignalGeneratorMenu::_showsLive(GeneratorSetting setting) {
-  if (setting == GeneratorSetting::WALK_ALL) {
+bool SignalGeneratorMenu::_showsLive(SignalRules::GeneratorSetting setting) {
+  if (setting == SignalRules::GeneratorSetting::WALK_ALL) {
     return AdvancedSignals.isWalkingAll() &&
-           SignalRules::countPeriodMs(AdvancedSignals.option(GeneratorSetting::ADDRESS_STEP)) >=
-               1000;
+           SignalRules::countPeriodMs(
+               AdvancedSignals.option(SignalRules::GeneratorSetting::ADDRESS_STEP)) >= 1000;
   }
-  if (setting == GeneratorSetting::ADDRESS) {
+  if (setting == SignalRules::GeneratorSetting::ADDRESS) {
     return SignalRules::isMovingPattern(AdvancedSignals.addressPattern()) &&
-           SignalRules::countPeriodMs(AdvancedSignals.option(GeneratorSetting::ADDRESS_STEP)) >=
-               1000;
+           SignalRules::countPeriodMs(
+               AdvancedSignals.option(SignalRules::GeneratorSetting::ADDRESS_STEP)) >= 1000;
   }
-  if (setting == GeneratorSetting::DATA) {
+  if (setting == SignalRules::GeneratorSetting::DATA) {
     return SignalRules::isMovingPattern(AdvancedSignals.dataPattern()) &&
-           SignalRules::countPeriodMs(AdvancedSignals.option(GeneratorSetting::DATA_STEP)) >= 1000;
+           SignalRules::countPeriodMs(
+               AdvancedSignals.option(SignalRules::GeneratorSetting::DATA_STEP)) >= 1000;
   }
   return false;
 }
@@ -92,7 +92,7 @@ bool SignalGeneratorMenu::_showsLive(GeneratorSetting setting) {
 // library's confirm dialog would block until it is answered. A row value is
 // used because notifyIfShown() (Texts.h) sends none on the small displays. Returns true when the
 // press may proceed.
-bool SignalGeneratorMenu::_confirmPress(GeneratorSetting setting, uint8_t option) {
+bool SignalGeneratorMenu::_confirmPress(SignalRules::GeneratorSetting setting, uint8_t option) {
   const Confirm press =
       AdvancedSignals.confirmChoice(_pending, (uint8_t)setting, setting, option, *this);
   if (press == Confirm::ASKED) {
@@ -112,7 +112,7 @@ Screen* SignalGeneratorMenu::_getSelectedMenuItemScreen(int index) {
   // A press chooses the next option of the row's setting, or asks first:
   // once, however long it is held.
   oneActionPerPress();
-  const GeneratorSetting setting = (GeneratorSetting)index;
+  const SignalRules::GeneratorSetting setting = (SignalRules::GeneratorSetting)index;
   const uint8_t next = SignalRules::nextOption(setting, AdvancedSignals.option(setting));
   if (!_confirmPress(setting, next)) {
     return nullptr;
@@ -136,7 +136,7 @@ const __FlashStringHelper* SignalGeneratorMenu::_getMenuItemConfigValueF(uint8_t
   // A row that cannot be set now is greyed out, and its value says why: it
   // needs the bus (its line floats: without TEST* nothing is driven), or
   // Walk all sets it.
-  const GeneratorSetting setting = (GeneratorSetting)index;
+  const SignalRules::GeneratorSetting setting = (SignalRules::GeneratorSetting)index;
   if (!AdvancedSignals.available(setting)) {
     return AdvancedSignals.isWalkingAll() ? F("Walk") : F("needs TEST*");
   }
@@ -154,15 +154,15 @@ const __FlashStringHelper* SignalGeneratorMenu::_getMenuItemConfigValueF(uint8_t
 // asks here when _getMenuItemConfigValueF() has nothing for a row, and draws
 // the text before it asks for the next row.
 const char* SignalGeneratorMenu::_getMenuItemConfigValue(uint8_t index) {
-  const GeneratorSetting setting = (GeneratorSetting)index;
+  const SignalRules::GeneratorSetting setting = (SignalRules::GeneratorSetting)index;
   if (!_showsLive(setting)) {
     return nullptr;
   }
-  if (setting == GeneratorSetting::WALK_ALL) {
+  if (setting == SignalRules::GeneratorSetting::WALK_ALL) {
     AdvancedSignals.walkAllLineName(_valueText);  // "A3", "RD*"
     return _valueText;
   }
-  if (setting == GeneratorSetting::ADDRESS) {
+  if (setting == SignalRules::GeneratorSetting::ADDRESS) {
     snprintf_P(_valueText, sizeof(_valueText), PSTR("%S 0x%04X"),
                AdvancedSignals.valueName(setting), AdvancedSignals.currentAddressValue());
     return _valueText;
@@ -174,5 +174,5 @@ const char* SignalGeneratorMenu::_getMenuItemConfigValue(uint8_t index) {
 
 bool SignalGeneratorMenu::_isMenuItemEnabled(uint8_t index) const {
   return index < SignalRules::GENERATOR_SETTING_COUNT &&
-         AdvancedSignals.available((GeneratorSetting)index);
+         AdvancedSignals.available((SignalRules::GeneratorSetting)index);
 }

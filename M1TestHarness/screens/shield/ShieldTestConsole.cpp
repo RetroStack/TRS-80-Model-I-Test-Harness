@@ -23,7 +23,7 @@ static_assert(SHIELD_LED_COLOR_MS == 1000, "the LED's line says 'a second each'"
 constexpr uint8_t SHIELD_JOYSTICK_PRESSED = 0x80;
 
 // The shield's buttons among the inputs of an action.
-uint8_t buttonsOf(ActionTaken action) {
+uint8_t shieldButtonsOf(ActionTaken action) {
   uint8_t buttons = 0;
   buttons |= (action & BUTTON_MENU) ? (uint8_t)(1 << ShieldButtons::MENU) : 0;
   buttons |= (action & BUTTON_SELECT) ? (uint8_t)(1 << ShieldButtons::SELECT) : 0;
@@ -36,7 +36,7 @@ uint8_t buttonsOf(ActionTaken action) {
 
 // The ink of each look of a line of the small form, in the order of
 // ShieldButtons::Look: a table in flash, where a switch would be one in RAM.
-const uint16_t SMALL_FORM_INKS[] PROGMEM = {Ink::TEXT, Ink::WARN, Ink::PASS, Ink::PROMPT};
+const uint16_t SHIELD_SMALL_FORM_INKS[] PROGMEM = {Ink::TEXT, Ink::WARN, Ink::PASS, Ink::PROMPT};
 static_assert((uint8_t)ShieldButtons::Look::PROMPT == 3, "an ink for every look");
 
 }  // namespace
@@ -112,7 +112,7 @@ void ShieldTestConsole::_show() {
     const uint8_t lines = ShieldButtons::smallLineCount(_buttons);
     for (uint8_t i = 0; i < lines; i++) {
       const ShieldButtons::Look look = ShieldButtons::smallLine(_buttons, stick, i, line);
-      setInk(*this, pgm_read_word(&SMALL_FORM_INKS[(uint8_t)look]));
+      setInk(*this, pgm_read_word(&SHIELD_SMALL_FORM_INKS[(uint8_t)look]));
       println(line);
     }
     setTextInk(*this);
@@ -162,7 +162,7 @@ void ShieldTestConsole::_show() {
 
 Screen* ShieldTestConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
   // Counted in loop(), which follows at once in the same pass.
-  _taken = (uint8_t)(_taken | buttonsOf(action));
+  _taken = (uint8_t)(_taken | shieldButtonsOf(action));
 
   // The first press of MENU is the test of that button.
   if ((action & BUTTON_MENU) && ShieldButtons::menuLeaves(_buttons)) {

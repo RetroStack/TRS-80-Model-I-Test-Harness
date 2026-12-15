@@ -28,7 +28,7 @@ namespace {
 
 // LEFT's hint on the ledger's page: in its footer from the start, and again
 // once the ledger has been read (_showFooter).
-const __FlashStringHelper* clearHint() {
+const __FlashStringHelper* diagnosisClearHint() {
   return F("LT:Clear");
 }
 
@@ -378,7 +378,7 @@ DiagnosisConsole::DiagnosisConsole(Mode mode, uint8_t board)
   } else {
     setTitleF(ScreenName::diagnosis());
     // RT and SEL join once the ledger has been read (_showFooter).
-    const __FlashStringHelper* buttons[] = {Hint::back(), clearHint()};
+    const __FlashStringHelper* buttons[] = {Hint::back(), diagnosisClearHint()};
     setButtonItemsF(buttons, countOf(buttons));
   }
 }
@@ -578,7 +578,7 @@ void DiagnosisConsole::_executeOnce() {
 // test, SELECT only where a swap is offered (conventions 2.4), DOWN where
 // there are parts and room. The page says all of them.
 void DiagnosisConsole::_showFooter() {
-  const __FlashStringHelper* buttons[4] = {Hint::back(), clearHint()};
+  const __FlashStringHelper* buttons[4] = {Hint::back(), diagnosisClearHint()};
   uint8_t count = 2;
   if (_next != SwapCheck::NO_AREA) {
     // While it asks about a held line, RIGHT opens the test at its second

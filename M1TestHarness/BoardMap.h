@@ -14,11 +14,20 @@
 #include <string.h>
 
 #include "./BoardMaps.h"
+#include "./FaultDictionary.h"
 #include "./FlashData.h"
 
 namespace BoardMap {
 
 enum class Board : uint8_t { MAIN, KEYBOARD, EI, COUNT };
+
+// The map's board of a FaultDictionary::Board, which numbers them its own
+// way (comparisons, not a switch).
+inline Board boardOf(uint8_t dictionaryBoard) {
+  return dictionaryBoard == FaultDictionary::KEYBOARD              ? Board::KEYBOARD
+         : dictionaryBoard == FaultDictionary::EXPANSION_INTERFACE ? Board::EI
+                                                                   : Board::MAIN;
+}
 
 struct Layout {
   uint16_t width;  // in BoardMaps::MM_PER_UNIT

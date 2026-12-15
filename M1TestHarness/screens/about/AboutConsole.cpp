@@ -18,7 +18,7 @@
 namespace {
 
 // The processor's SRAM, from its own header: 8192 bytes on the ATmega2560.
-constexpr uint16_t MEGA_SRAM_BYTES = RAMEND - RAMSTART + 1;
+constexpr uint16_t ABOUT_SRAM_BYTES = RAMEND - RAMSTART + 1;
 
 // The Help page's lines. The first character says the ink of the line's
 // first word, up to and with its colon - the LED's colour, in that colour -
@@ -52,22 +52,22 @@ const char ABOUT_HELP_BACK[] PROGMEM = "PM: back";  // where no footer says it
 
 // Every line of each form fits its columns, by its sizeof: the code and the
 // closing nul are not drawn.
-constexpr bool fitsShort(size_t size) {
+constexpr bool aboutFitsShort(size_t size) {
   return size <= QrPicture::SHORT_COLUMNS + 2u;
 }
-constexpr bool fitsLong(size_t size) {
+constexpr bool aboutFitsLong(size_t size) {
   return size <= QrPicture::LONG_COLUMNS + 2u;
 }
-static_assert(fitsShort(sizeof(ABOUT_HELP_S1)) && fitsShort(sizeof(ABOUT_HELP_S2)) &&
-                  fitsShort(sizeof(ABOUT_HELP_S3)) && fitsShort(sizeof(ABOUT_HELP_S4)) &&
-                  fitsShort(sizeof(ABOUT_HELP_S5)) && fitsShort(sizeof(ABOUT_HELP_S6)) &&
-                  fitsShort(sizeof(ABOUT_HELP_S7)) && fitsShort(sizeof(ABOUT_HELP_BACK)),
+static_assert(aboutFitsShort(sizeof(ABOUT_HELP_S1)) && aboutFitsShort(sizeof(ABOUT_HELP_S2)) &&
+                  aboutFitsShort(sizeof(ABOUT_HELP_S3)) && aboutFitsShort(sizeof(ABOUT_HELP_S4)) &&
+                  aboutFitsShort(sizeof(ABOUT_HELP_S5)) && aboutFitsShort(sizeof(ABOUT_HELP_S6)) &&
+                  aboutFitsShort(sizeof(ABOUT_HELP_S7)) && aboutFitsShort(sizeof(ABOUT_HELP_BACK)),
               "short form too wide");
-static_assert(fitsLong(sizeof(ABOUT_HELP_L1)) && fitsLong(sizeof(ABOUT_HELP_L2)) &&
-                  fitsLong(sizeof(ABOUT_HELP_L3)) && fitsLong(sizeof(ABOUT_HELP_L4)) &&
-                  fitsLong(sizeof(ABOUT_HELP_L5)) && fitsLong(sizeof(ABOUT_HELP_L6)) &&
-                  fitsLong(sizeof(ABOUT_HELP_L7)) && fitsLong(sizeof(ABOUT_HELP_L8)) &&
-                  fitsLong(sizeof(ABOUT_HELP_L9)) && fitsLong(sizeof(ABOUT_HELP_L10)),
+static_assert(aboutFitsLong(sizeof(ABOUT_HELP_L1)) && aboutFitsLong(sizeof(ABOUT_HELP_L2)) &&
+                  aboutFitsLong(sizeof(ABOUT_HELP_L3)) && aboutFitsLong(sizeof(ABOUT_HELP_L4)) &&
+                  aboutFitsLong(sizeof(ABOUT_HELP_L5)) && aboutFitsLong(sizeof(ABOUT_HELP_L6)) &&
+                  aboutFitsLong(sizeof(ABOUT_HELP_L7)) && aboutFitsLong(sizeof(ABOUT_HELP_L8)) &&
+                  aboutFitsLong(sizeof(ABOUT_HELP_L9)) && aboutFitsLong(sizeof(ABOUT_HELP_L10)),
               "long form too wide");
 static_assert(sizeof(ABOUT_HELP_LONG) / sizeof(ABOUT_HELP_LONG[0]) <= QrPicture::LONG_LINES,
               "long form too high");
@@ -242,7 +242,7 @@ void AboutConsole::_executeOnce() {
   print(freeMem);
   printLine(*this, TX(" bytes"));
 
-  const uint16_t usedMem = MEGA_SRAM_BYTES - freeMem;
+  const uint16_t usedMem = ABOUT_SRAM_BYTES - freeMem;
   printText(*this, TX(" Used, at most: "));
   print(usedMem);
   printLine(*this, TX(" bytes"));
@@ -250,7 +250,7 @@ void AboutConsole::_executeOnce() {
   // In tenths of a percent, rounded, in whole numbers: the firmware has no
   // floating point.
   const uint16_t tenths =
-      (uint16_t)(((uint32_t)usedMem * 1000 + MEGA_SRAM_BYTES / 2) / MEGA_SRAM_BYTES);
+      (uint16_t)(((uint32_t)usedMem * 1000 + ABOUT_SRAM_BYTES / 2) / ABOUT_SRAM_BYTES);
   printText(*this, TX(" Usage, at most: "));
   print(tenths / 10);
   print('.');

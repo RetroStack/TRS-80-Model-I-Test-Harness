@@ -44,20 +44,14 @@ Area mapArea(const Panels::Panel& panel) {
   return area;
 }
 
-Board boardOf(uint8_t dictionaryBoard) {
-  return dictionaryBoard == FaultDictionary::KEYBOARD              ? Board::KEYBOARD
-         : dictionaryBoard == FaultDictionary::EXPANSION_INTERFACE ? Board::EI
-                                                                   : Board::MAIN;
-}
-
 void assertEveryPartPlaced(const FaultDictionary::Dictionary& dictionary, const char* name) {
   for (uint8_t i = 0; i < dictionary.partCount; i++) {
     FaultDictionary::Part part;
     FaultDictionary::partAt(dictionary, i, part);
     char message[64];
     snprintf(message, sizeof(message), "%s: %s has no place on its board", name, part.ref);
-    TEST_ASSERT_TRUE_MESSAGE(BoardMap::find(BoardMap::layoutOf(boardOf(part.board)), part.ref) >= 0,
-                             message);
+    TEST_ASSERT_TRUE_MESSAGE(
+        BoardMap::find(BoardMap::layoutOf(BoardMap::boardOf(part.board)), part.ref) >= 0, message);
   }
 }
 
