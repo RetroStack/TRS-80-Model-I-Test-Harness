@@ -1,6 +1,8 @@
-// The simulated bench's reader of the firmware image (sim/IntelHex.h),
-// which needs no simavr: it refuses an image it cannot read in full, each
-// for its reason.
+// The simulated bench's parts that need no simavr beside its rules: the
+// reader of the firmware image (sim/IntelHex.h), which refuses an image it
+// cannot read in full, each for its reason, and the rig (sim/Rig.h) - a
+// ROM's contents set to the sums ROM Detection reads, and the Z80 of a
+// Model I, whose keyboard scan Target and the bus check listen for.
 #include <stdint.h>
 #include <stdio.h>
 #include <unity.h>
@@ -10,6 +12,13 @@
 #include <vector>
 
 #include "IntelHex.h"
+#include "PinMap.h"
+#include "Rig.h"
+#include "boardsim/SimBus.h"
+
+using BoardSim::Revision;
+using SimBench::Rig;
+using SimBench::Target;
 
 void setUp() {}
 void tearDown() {}
@@ -44,6 +53,15 @@ std::string refusalOf(const std::string& text) {
   uint32_t start = 0;
   std::string why;
   return SimBench::readIntelHex(file, image, start, why) ? "read" : why;
+}
+
+// The bytes of an area added in 16 bits, as ROM Detection sums a 4K part.
+uint16_t sumOf(const std::vector<uint8_t>& area) {
+  uint16_t sum = 0;
+  for (size_t i = 0; i < area.size(); i++) {
+    sum = (uint16_t)(sum + area[i]);
+  }
+  return sum;
 }
 
 }  // namespace
@@ -112,9 +130,120 @@ void test_an_image_not_read_in_full_is_refused_with_its_reason() {
   TEST_ASSERT_EQUAL_STRING("cannot open it", why.c_str());
 }
 
+// sumTo() changes the bytes of a 4K area from its end, each as far toward FF
+// (or 00) as it goes, the shorter way round to the sum.
+void test_sum_to_changes_an_area_from_its_end_until_it_sums_to_the_target() {
+  std::vector<uint8_t> up(0x1000, 0x00);
+  TEST_ASSERT_TRUE(Rig::sumTo(up.data(), 0x0300));
+  TEST_ASSERT_EQUAL_HEX16(0x0300, sumOf(up));
+  TEST_ASSERT_EQUAL_HEX8(0xFF, up[0xFFF]);
+  TEST_ASSERT_EQUAL_HEX8(0xFF, up[0xFFE]);
+  TEST_ASSERT_EQUAL_HEX8(0xFF, up[0xFFD]);
+  TEST_ASSERT_EQUAL_HEX8(0x03, up[0xFFC]);
+  TEST_ASSERT_EQUAL_HEX8(0x00, up[0xFFB]);
+
+  // 80 in every byte sums to 0000 in 16 bits; FF00 is 256 below it.
+  std::vector<uint8_t> down(0x1000, 0x80);
+  TEST_ASSERT_TRUE(Rig::sumTo(down.data(), 0xFF00));
+  TEST_ASSERT_EQUAL_HEX16(0xFF00, sumOf(down));
+  TEST_ASSERT_EQUAL_HEX8(0x00, down[0xFFF]);
+  TEST_ASSERT_EQUAL_HEX8(0x00, down[0xFFE]);
+  TEST_ASSERT_EQUAL_HEX8(0x80, down[0xFFD]);
+}
+
+void test_sum_to_refuses_a_sum_the_area_cannot_reach() {
+  std::vector<uint8_t> full(0x1000, 0xFF);  // F000: no byte can go up
+  TEST_ASSERT_FALSE(Rig::sumTo(full.data(), 0xF001));
+}
+
+// The "rom sums" step: the three 4K areas of a Rev G's ROMs, read through
+// the edge connector and added up as ROM Detection adds them, are the sums
+// asked for - those of Level II 1.3 here. The older boards hold 8K.
+void test_rom_sums_are_what_the_roms_read_through_the_connector_add_up_to() {
+  Rig rig(Target::MODEL_I, Revision::G);
+  TEST_ASSERT_TRUE(rig.setRomSums(0xB078, 0xDA45, 0x4006));
+  BoardSim::SimBus bus(rig.board, rig.cable, rig.connector);
+  bus.begin();
+  bus.releaseSharedLines();
+  TEST_ASSERT_TRUE(bus.takeBus());
+  const uint16_t expected[] = {0xB078, 0xDA45, 0x4006};
+  for (uint8_t part = 0; part < 3; part++) {
+    std::vector<uint8_t> area(0x1000);
+    for (uint16_t i = 0; i < 0x1000; i++) {
+      area[i] = bus.readMemory((uint16_t)(part * 0x1000 + i));
+    }
+    TEST_ASSERT_EQUAL_HEX16(expected[part], sumOf(area));
+  }
+  bus.releaseBus();
+
+  Rig revD(Target::MODEL_I, Revision::D);
+  TEST_ASSERT_FALSE(revD.setRomSums(0xB078, 0xDA45, 0x4006));
+}
+
+// The Z80 of a Model I at the ROM's prompt, as the edge connector shows it:
+// a loop of 55 T-states shaped like the ROM's keyboard routine, which reads
+// one row of the keyboard - 3800 with the row's bit set - in each pass, RD*
+// low for two T-states. Target and the bus check listen for those reads
+// before they take the bus.
+void test_the_z80_on_the_board_reads_a_row_of_the_keyboard_every_55_t_states() {
+  Rig rig(Target::MODEL_I, Revision::G);
+  TEST_ASSERT_TRUE(rig.startZ80OnBoard());
+  TEST_ASSERT_TRUE(rig.z80OnBoard());
+  TEST_ASSERT_FALSE(rig.z80OnBoardStill());
+  const uint16_t rd =
+      rig.board.connectorNet(rig.cable, rig.connector, SimBench::busLine("RD*")->connectorPin);
+  uint16_t address[16];
+  for (uint8_t bit = 0; bit < 16; bit++) {
+    address[bit] =
+        rig.board.connectorNet(rig.cable, rig.connector, SimBench::addressLine(bit).connectorPin);
+  }
+
+  // Each read the connector shows: its address, when RD* fell and how long
+  // it stayed low, in half T-states.
+  std::vector<uint16_t> at;
+  std::vector<uint32_t> fell;
+  std::vector<uint32_t> low;
+  uint32_t now = 0;
+  uint32_t fellAt = 0;
+  bool wasLow = false;
+  uint16_t readAt = 0;
+  for (uint32_t event = 0; event < 4000; event++) {
+    const uint8_t wait = rig.turnZ80OnBoard();
+    const bool isLow = rig.board.level(rd) == BoardSim::L0;
+    if (isLow && !wasLow) {
+      fellAt = now;
+      readAt = 0;
+      for (uint8_t bit = 0; bit < 16; bit++) {
+        if (rig.board.level(address[bit]) == BoardSim::L1) {
+          readAt = (uint16_t)(readAt | (1u << bit));
+        }
+      }
+    } else if (!isLow && wasLow && readAt >= 0x3800 && readAt <= 0x3BFF) {
+      at.push_back(readAt);
+      fell.push_back(fellAt);
+      low.push_back(now - fellAt);
+    }
+    wasLow = isLow;
+    now += wait;
+  }
+
+  TEST_ASSERT_TRUE(at.size() >= 16);
+  for (size_t i = 0; i < at.size(); i++) {
+    TEST_ASSERT_EQUAL_HEX16(0x3800 | (1u << (i % 8)), at[i]);
+    TEST_ASSERT_EQUAL_UINT32(4, low[i]);
+    if (i > 0) {
+      TEST_ASSERT_EQUAL_UINT32(110, fell[i] - fell[i - 1]);
+    }
+  }
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_an_image_is_read_into_one_block_from_where_it_begins);
   RUN_TEST(test_an_image_not_read_in_full_is_refused_with_its_reason);
+  RUN_TEST(test_sum_to_changes_an_area_from_its_end_until_it_sums_to_the_target);
+  RUN_TEST(test_sum_to_refuses_a_sum_the_area_cannot_reach);
+  RUN_TEST(test_rom_sums_are_what_the_roms_read_through_the_connector_add_up_to);
+  RUN_TEST(test_the_z80_on_the_board_reads_a_row_of_the_keyboard_every_55_t_states);
   return UNITY_END();
 }
