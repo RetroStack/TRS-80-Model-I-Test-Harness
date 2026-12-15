@@ -2,15 +2,31 @@
 #define SIM_PIN_MAP_H
 
 // Where the Model I's bus lines are on the Mega and on the 40-pin edge
-// connector, and where the shield's buttons are: one table, read by the
-// bench's pins (Bench.h), its monitors and rules (Monitors.h, Rules.h) and
-// its "fights" step (bench.cpp). No simavr here, so the host tests read it
-// too (test/test_sim_rules), and tie it to the board models' own map.
+// connector, and where the shield's buttons are - with the Mega's ports and
+// its clock: one table, read by the bench's pins (Bench.h), its monitors and
+// rules (Monitors.h, Rules.h) and its "fights" step (bench.cpp). No simavr
+// here, so the host tests read it too (test/test_sim_rules), and tie it to
+// the board models' own map.
 
 #include <stdint.h>
 #include <string.h>
 
 namespace SimBench {
+
+// The Mega's clock, 16 MHz: sixteen cycles are a microsecond. The rules and
+// the monitors time by it; Bench.h runs simavr at CPU_HZ and holds the two
+// to each other.
+const uint32_t CYCLES_PER_US = 16;
+
+// The Mega's ports that the bench joins to the board and hears written:
+// each has a pin on the cable, a button, the joystick or the cassette. Not
+// B, the display's SPI.
+const char MEGA_PORTS[] = {'A', 'C', 'D', 'E', 'F', 'G', 'H', 'J', 'K', 'L'};
+const uint8_t MEGA_PORT_COUNT = (uint8_t)sizeof(MEGA_PORTS);
+
+// Ports A to L by their letter, A first: the size of a table of them, a
+// slot for each letter (there is no port I).
+const uint8_t PORTS_A_TO_L = 'L' - 'A' + 1;
 
 struct BusLinePin {
   const char* name;      // as docs/conventions.md writes the line

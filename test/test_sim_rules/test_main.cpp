@@ -13,6 +13,7 @@
 #include "boardsim/FaultList.h"
 #include "boardsim/SimBus.h"
 
+using SimBench::CYCLES_PER_US;
 using SimBench::PortState;
 using SimBench::Rule;
 
@@ -128,7 +129,7 @@ void test_a_read_at_the_latches_with_wr_held_low_on_the_cable_breaks_latch_write
   SimBench::LatchWriteWatch watch;
   watch.allowEiWrites(0);
   TEST_ASSERT_FALSE(watch.note(SimBench::busViewOf(read), 1000, true));
-  TEST_ASSERT_TRUE(watch.note(SimBench::busViewOf(read, true), 1000 + 16, true));
+  TEST_ASSERT_TRUE(watch.note(SimBench::busViewOf(read, true), 1000 + CYCLES_PER_US, true));
 }
 
 // What the lines are does not change what the harness drives: the refresh
@@ -161,11 +162,11 @@ bool writeBreaks(SimBench::LatchWriteWatch& watch, uint16_t address, uint8_t val
   }
   drive(ports, "RAS*", false);
   drive(ports, "WR*", false);
-  now += 16 * 10;
+  now += CYCLES_PER_US * 10;
   const bool broken = watch.note(SimBench::busViewOf(ports), now, plugSaid);
   drive(ports, "WR*", true);
   drive(ports, "RAS*", true);
-  now += 16 * 2;
+  now += CYCLES_PER_US * 2;
   watch.note(SimBench::busViewOf(ports), now, plugSaid);
   return broken;
 }
@@ -302,12 +303,12 @@ void test_a_latch_write_held_beyond_20_us_breaks_latch_write() {
   SimBench::LatchWriteWatch watch;
   watch.allowEiWrites(0);
   TEST_ASSERT_FALSE(watch.note(writing, 1000, true));
-  TEST_ASSERT_FALSE(watch.note(writing, 1000 + 16 * 10, true));  // 10 us
-  TEST_ASSERT_FALSE(watch.note(done, 1000 + 16 * 12, true));
+  TEST_ASSERT_FALSE(watch.note(writing, 1000 + CYCLES_PER_US * 10, true));  // 10 us
+  TEST_ASSERT_FALSE(watch.note(done, 1000 + CYCLES_PER_US * 12, true));
   TEST_ASSERT_FALSE(watch.note(writing, 5000, true));
-  TEST_ASSERT_TRUE(watch.note(writing, 5000 + 16 * 25, true));  // 25 us
-  TEST_ASSERT_TRUE(watch.note(done, 5000 + 16 * 26, true));     // told once more as it ends
-  TEST_ASSERT_FALSE(watch.note(done, 5000 + 16 * 27, true));
+  TEST_ASSERT_TRUE(watch.note(writing, 5000 + CYCLES_PER_US * 25, true));  // 25 us
+  TEST_ASSERT_TRUE(watch.note(done, 5000 + CYCLES_PER_US * 26, true));  // told once more as it ends
+  TEST_ASSERT_FALSE(watch.note(done, 5000 + CYCLES_PER_US * 27, true));
 }
 
 void test_data_driven_into_the_keyboard_with_ras_low_breaks_keyboard_data() {
@@ -406,8 +407,8 @@ void test_shared_lines_high_beyond_the_window_break_shared_line_high() {
 
   SimBench::SharedLineWatch moment;
   TEST_ASSERT_FALSE(moment.note(high, 1000));
-  TEST_ASSERT_FALSE(moment.note(high, 1000 + 128));  // 8 us
-  TEST_ASSERT_FALSE(moment.note(idle, 1000 + 128));
+  TEST_ASSERT_FALSE(moment.note(high, 1000 + CYCLES_PER_US * 8));  // 8 us
+  TEST_ASSERT_FALSE(moment.note(idle, 1000 + CYCLES_PER_US * 8));
   TEST_ASSERT_FALSE(moment.note(idle, 1000 + 10 * window));
 
   SimBench::SharedLineWatch left;
@@ -447,7 +448,7 @@ void test_test_driven_high_beyond_the_window_breaks_shared_line_high() {
 
   SimBench::SharedLineWatch moment;
   TEST_ASSERT_FALSE(moment.note(high, 1000));
-  TEST_ASSERT_FALSE(moment.note(holding(), 1000 + 128));  // 8 us
+  TEST_ASSERT_FALSE(moment.note(holding(), 1000 + CYCLES_PER_US * 8));  // 8 us
   TEST_ASSERT_FALSE(moment.note(holding(), 1000 + 10 * window));
 
   PortState released;

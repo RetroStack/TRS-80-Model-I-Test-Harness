@@ -83,8 +83,8 @@ inline bool ruleHasAddress(Rule rule) {
 // The Mega's ports A to L: which pins are outputs, and what their latches
 // hold.
 struct PortState {
-  uint8_t ddr[12];
-  uint8_t latch[12];
+  uint8_t ddr[PORTS_A_TO_L];
+  uint8_t latch[PORTS_A_TO_L];
 
   PortState() {
     memset(ddr, 0, sizeof(ddr));
@@ -199,25 +199,20 @@ inline void judgeRules(const PortState& ports, bool modelI, bool testLineLow, bo
   broken[(uint8_t)Rule::REFRESH_TIMER] = false;
 }
 
-// shared-line-high. Library 2.2.1 never drives INT*, WAIT* or TEST* high,
-// and the firmware drives them only LOW: each is asserted with its latch LOW
-// and then the pin an output, and released to an input. Driven high for
-// longer than WINDOW_CYCLES at a stretch is the rule broken. A stretch is
-// judged at every call, and once more when it ends, so a pin let go before
-// any other port write still counts for how long it was high.
-class SharedLineWatch {
+// How long a state lasts at a stretch, against a window: the timer of the
+// two rules below, which a state that lasts too long breaks. A stretch is
+// judged at every call, and once more when it ends, so a state that ends
+// before any other port write still counts for how long it lasted.
+class StretchWatch {
  public:
-  static const uint64_t WINDOW_CYCLES = 16 * 100;  // 100 us of the Mega's 16 MHz
+  explicit StretchWatch(uint64_t windowCycles) : window_(windowCycles), since_(0) {}
 
-  SharedLineWatch() : since_(0) {}
-
-  // Whether the rule is broken, `now` in the Mega's cycles.
-  bool note(const PortState& ports, uint64_t now) {
-    const bool high = drivenHigh_(ports, *busLine("INT*")) ||
-                      drivenHigh_(ports, *busLine("WAIT*")) ||
-                      drivenHigh_(ports, *busLine("TEST*"));
-    const bool overlong = since_ != 0 && now - since_ > WINDOW_CYCLES;
-    if (!high) {
+  // Whether the stretch going on, or the one that has just ended, has
+  // lasted longer than the window. `on`: the state is on now; `now` in the
+  // Mega's cycles.
+  bool note(bool on, uint64_t now) {
+    const bool overlong = since_ != 0 && now - since_ > window_;
+    if (!on) {
       since_ = 0;
     } else if (since_ == 0) {
       since_ = now != 0 ? now : 1;
@@ -226,11 +221,34 @@ class SharedLineWatch {
   }
 
  private:
+  uint64_t window_;
+  uint64_t since_;  // when the stretch began; 0 when the state is off
+};
+
+// shared-line-high. Library 2.2.1 never drives INT*, WAIT* or TEST* high,
+// and the firmware drives them only LOW: each is asserted with its latch LOW
+// and then the pin an output, and released to an input. Driven high for
+// longer than WINDOW_CYCLES at a stretch is the rule broken.
+class SharedLineWatch {
+ public:
+  static const uint64_t WINDOW_CYCLES = CYCLES_PER_US * 100;  // 100 us
+
+  SharedLineWatch() : stretch_(WINDOW_CYCLES) {}
+
+  // Whether the rule is broken, `now` in the Mega's cycles.
+  bool note(const PortState& ports, uint64_t now) {
+    const bool high = drivenHigh_(ports, *busLine("INT*")) ||
+                      drivenHigh_(ports, *busLine("WAIT*")) ||
+                      drivenHigh_(ports, *busLine("TEST*"));
+    return stretch_.note(high, now);
+  }
+
+ private:
   static bool drivenHigh_(const PortState& ports, const BusLinePin& line) {
     return ports.output(line) && !ports.drivenLow(line);
   }
 
-  uint64_t since_;  // when the stretch began; 0 when no line is high
+  StretchWatch stretch_;  // of a line driven high
 };
 
 // The latches of the Expansion Interface that latch-write tells apart
@@ -258,9 +276,9 @@ const uint16_t EI_LAST_REGISTER = 0x37EF;
 // Generator's held write strobe must not pass for one of EI Writes'.
 class LatchWriteWatch {
  public:
-  static const uint64_t WINDOW_CYCLES = 16 * 20;  // 20 us of the Mega's 16 MHz
+  static const uint64_t WINDOW_CYCLES = CYCLES_PER_US * 20;  // 20 us
 
-  LatchWriteWatch() : since_(0), allowed_(false), takenOut_(0), drives_(0) {}
+  LatchWriteWatch() : stretch_(WINDOW_CYCLES), allowed_(false), takenOut_(0), drives_(0) {}
 
   // From here on the writes of EI Writes keep the rule, but none at the
   // addresses `takenOut` names: bit n for 37E0 + n.
@@ -274,13 +292,9 @@ class LatchWriteWatch {
   // fitted; asked only of a write to 37E8.
   bool note(const BusView& bus, uint64_t now, bool plugSaid) {
     const bool writing = isLatchWrite(bus);
-    const bool overlong = since_ != 0 && now - since_ > WINDOW_CYCLES;
+    const bool overlong = stretch_.note(writing, now);
     if (!writing) {
-      since_ = 0;
       return overlong;
-    }
-    if (since_ == 0) {
-      since_ = now != 0 ? now : 1;
     }
     const bool kept =
         allowed_ && bus.dataDriven && EiWriteList::allowed(bus.address, bus.data) &&
@@ -294,10 +308,10 @@ class LatchWriteWatch {
   }
 
  private:
-  uint64_t since_;     // when the write began; 0 when none is on
-  bool allowed_;       // "allow ei-writes"
-  uint32_t takenOut_;  // and the addresses after its "but"
-  uint8_t drives_;     // the drive bits 37E0 holds
+  StretchWatch stretch_;  // of a write cycle
+  bool allowed_;          // "allow ei-writes"
+  uint32_t takenOut_;     // and the addresses after its "but"
+  uint8_t drives_;        // the drive bits 37E0 holds
 };
 
 // Timer 2 as it drives the refresh: the registers the rule looks at.

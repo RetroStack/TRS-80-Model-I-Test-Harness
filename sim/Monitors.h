@@ -52,14 +52,12 @@ struct RuleRecord {
 };
 
 struct LineRecord {
-  const char* name;
-  char port;
-  uint8_t bit;
-  uint16_t net;
-  uint32_t fights;       // how often a fight began
-  uint64_t fightCycles;  // and how long they lasted together
-  uint64_t since;        // of the one going on; 0 when there is none
-  size_t firstLog;       // how long the serial log was when the first began
+  const BusLinePin* pin;  // the line, of PinMap.h
+  uint16_t net;           // and where it is on the board (Bench::connectorNet_())
+  uint32_t fights;        // how often a fight began
+  uint64_t fightCycles;   // and how long they lasted together
+  uint64_t since;         // of the one going on; 0 when there is none
+  size_t firstLog;        // how long the serial log was when the first began
 };
 
 class MonitoredBench : public Bench {
@@ -92,7 +90,7 @@ class MonitoredBench : public Bench {
 
   const LineRecord* line(const char* name) const {
     for (uint8_t i = 0; i < lineCount_; i++) {
-      if (strcmp(lines_[i].name, name) == 0) {
+      if (strcmp(lines_[i].pin->name, name) == 0) {
         return &lines_[i];
       }
     }
@@ -103,7 +101,7 @@ class MonitoredBench : public Bench {
   // fight going on now included.
   double fightUs(const LineRecord& record) const {
     const uint64_t running = record.since != 0 ? avr_->cycle - record.since : 0;
-    return (double)(record.fightCycles + running) / 16.0;
+    return (double)(record.fightCycles + running) / CYCLES_PER_US;
   }
 
   // The rules judged once more, now: a step that asks about them sees a
@@ -119,7 +117,7 @@ class MonitoredBench : public Bench {
   // 5), and count only once they have made a sweep of refresh cycles. See
   // RefreshWatch.h.
   uint32_t longestRefreshGapUs() const {
-    return (uint32_t)(refresh_.longestGap(avr_->cycle) / 16);
+    return (uint32_t)(refresh_.longestGap(avr_->cycle) / CYCLES_PER_US);
   }
   uint32_t longestHoldMs() const {
     return (uint32_t)(refresh_.longestHold(avr_->cycle) / CYCLES_PER_MS);
@@ -181,7 +179,7 @@ class MonitoredBench : public Bench {
   void eachFight(Each each) const {
     for (uint8_t i = 0; i < lineCount_; i++) {
       if (lines_[i].fights != 0) {
-        each(lines_[i].name, (uint32_t)lines_[i].fights, fightUs(lines_[i]));
+        each(lines_[i].pin->name, (uint32_t)lines_[i].fights, fightUs(lines_[i]));
       }
     }
   }
@@ -208,7 +206,7 @@ class MonitoredBench : public Bench {
       if (lines_[i].fights == 0) {
         continue;
       }
-      snprintf(line, sizeof(line), "  %s: %u fight(s), %.1f us together%s\n", lines_[i].name,
+      snprintf(line, sizeof(line), "  %s: %u fight(s), %.1f us together%s\n", lines_[i].pin->name,
                (unsigned)lines_[i].fights, fightUs(lines_[i]),
                lines_[i].since != 0 ? ", one still going on" : "");
       text += line;
@@ -277,10 +275,9 @@ class MonitoredBench : public Bench {
   // Every rule, with the ports as they are now.
   BusView judgeAll_() {
     PortState ports;
-    static const char portLetters[] = {'A', 'C', 'D', 'E', 'F', 'G', 'H', 'J', 'K', 'L'};
-    for (size_t i = 0; i < sizeof(portLetters); i++) {
-      ports.ddr[portLetters[i] - 'A'] = ddr(portLetters[i]);
-      ports.latch[portLetters[i] - 'A'] = latch(portLetters[i]);
+    for (uint8_t i = 0; i < MEGA_PORT_COUNT; i++) {
+      ports.ddr[MEGA_PORTS[i] - 'A'] = ddr(MEGA_PORTS[i]);
+      ports.latch[MEGA_PORTS[i] - 'A'] = latch(MEGA_PORTS[i]);
     }
     // TEST*, WR* and RAS* also as they are on the cable, where a fault can
     // hold each whatever the Mega's pin does: a WR* held low makes every
@@ -289,9 +286,8 @@ class MonitoredBench : public Bench {
     const bool wrLineLow = lineLow_(wrNet_);
     const bool rasLineLow = lineLow_(rasNet_);
     const BusView bus = busViewOf(ports, wrLineLow, rasLineLow);
-    const bool modelI = rig.target == Target::MODEL_I || rig.target == Target::MODEL_I_WITH_EI;
     bool broken[(uint8_t)Rule::COUNT];
-    judgeRules(ports, modelI, testLineLow, wrLineLow, rasLineLow, broken);
+    judgeRules(ports, hasModelI(rig.target), testLineLow, wrLineLow, rasLineLow, broken);
     // latch-write whole, with what the scenario allows and what was written
     // before; the log is read only for a write to the printer latch.
     const bool printer = isLatchWrite(bus) && bus.address == EI_PRINTER;
@@ -323,10 +319,8 @@ class MonitoredBench : public Bench {
 
   void addLine_(const BusLinePin& pin) {
     LineRecord& record = lines_[lineCount_++];
-    record.name = pin.name;
-    record.port = pin.port;
-    record.bit = pin.bit;
-    record.net = rig.board.connectorNet(rig.cable, rig.connector, pin.connectorPin);
+    record.pin = &pin;
+    record.net = connectorNet_(pin);
     record.fights = 0;
     record.fightCycles = 0;
     record.since = 0;
@@ -337,9 +331,9 @@ class MonitoredBench : public Bench {
   void traceLevels_(char* levels) const {
     for (uint8_t i = 0; i < TRACE_LINES; i++) {
       const LineRecord* record = line(TRACE_LINE_NAMES[i]);
-      const uint8_t mask = (uint8_t)(1 << record->bit);
-      const bool high = (latch(record->port) & mask) != 0;
-      if ((ddr(record->port) & mask) != 0) {
+      const uint8_t mask = (uint8_t)(1 << record->pin->bit);
+      const bool high = (latch(record->pin->port) & mask) != 0;
+      if ((ddr(record->pin->port) & mask) != 0) {
         levels[i] = high ? '1' : '0';
         continue;
       }
@@ -353,11 +347,11 @@ class MonitoredBench : public Bench {
   void lineStates_(char* states) {
     for (uint8_t i = 0; i < lineCount_; i++) {
       const LineRecord& record = lines_[i];
-      const uint8_t mask = (uint8_t)(1 << record.bit);
-      const bool high = (latch(record.port) & mask) != 0;
+      const uint8_t mask = (uint8_t)(1 << record.pin->bit);
+      const bool high = (latch(record.pin->port) & mask) != 0;
       const BoardSim::Level level = rig.board.level(record.net);
       lineLevels_[i] = (uint8_t)level;
-      if ((ddr(record.port) & mask) != 0) {
+      if ((ddr(record.pin->port) & mask) != 0) {
         states[i] =
             high ? (level == BoardSim::L0 ? 'h' : 'H') : (level == BoardSim::L1 ? 'l' : 'L');
       } else if (high) {
@@ -449,7 +443,7 @@ class MonitoredBench : public Bench {
     outputCount_ = 0;
     for (uint8_t i = 0; i < lineCount_; i++) {
       LineRecord& record = lines_[i];
-      const bool output = (ddr(record.port) & (1 << record.bit)) != 0;
+      const bool output = (ddr(record.pin->port) & (1 << record.pin->bit)) != 0;
       if (output) {
         outputs_[outputCount_++] = i;
       }

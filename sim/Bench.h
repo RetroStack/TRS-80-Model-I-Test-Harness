@@ -61,11 +61,21 @@ namespace SimBench {
 // WR*, and RAS*, CAS* and MUX are not connected.
 enum class Target : uint8_t { NOTHING, MODEL_I, MODEL_I_WITH_EI, EI_ALONE, EI_OUTWARD };
 
+// Whether a Model I is on the bench, and whether an Expansion Interface is.
+inline bool hasModelI(Target target) {
+  return target == Target::MODEL_I || target == Target::MODEL_I_WITH_EI;
+}
+inline bool hasEi(Target target) {
+  return target == Target::MODEL_I_WITH_EI || target == Target::EI_ALONE ||
+         target == Target::EI_OUTWARD;
+}
+
 // The shield's buttons.
 enum class Button : uint8_t { MENU, SELECT, LEFT, RIGHT, DOWN, UP, COUNT };
 
 const uint32_t CPU_HZ = 16000000;
 const uint32_t CYCLES_PER_MS = CPU_HZ / 1000;
+static_assert(CPU_HZ / 1000000 == CYCLES_PER_US, "simavr's clock is the one PinMap.h times by");
 const uint32_t SUPPLY_MV = 5000;
 
 // No figure: the image came without its ELF (heapAndStackMost()).
@@ -181,9 +191,8 @@ struct Rig {
         keyboard(NO_BOARD),
         ei(NO_BOARD),
         eiClock(-1) {
-    const bool modelI = target == Target::MODEL_I || target == Target::MODEL_I_WITH_EI;
-    const bool expansion = target == Target::MODEL_I_WITH_EI || target == Target::EI_ALONE ||
-                           target == Target::EI_OUTWARD;
+    const bool modelI = hasModelI(target);
+    const bool expansion = hasEi(target);
     if (modelI) {
       cable = board.add(BoardSim::mainBoardOf(revision));
       connector = "J4";
@@ -228,7 +237,7 @@ struct Rig {
   // models have no Z80; this is all of one that is needed to be heard. The
   // Model I's buffers let go of both while TEST* is held, and so do these.
   bool startZ80Behind() {
-    if (target != Target::EI_ALONE && target != Target::EI_OUTWARD) {
+    if (!hasEi(target) || hasModelI(target)) {
       return false;
     }
     z80Ras = board.addDriver(board.connectorNet(ei, "J2", busLine("RAS*")->connectorPin));
@@ -262,7 +271,7 @@ struct Rig {
   // 19). What it runs is the shape of the ROM's keyboard scan: see
   // turnZ80OnBoard().
   bool startZ80OnBoard() {
-    if (target != Target::MODEL_I && target != Target::MODEL_I_WITH_EI) {
+    if (!hasModelI(target)) {
       return false;
     }
     char name[24];
@@ -296,8 +305,7 @@ struct Rig {
   // (CassetteCable.h), whether or not an interface is on the bus. False on
   // a target without a Model I.
   bool fitCassetteCable() {
-    const bool modelI = target == Target::MODEL_I || target == Target::MODEL_I_WITH_EI;
-    return modelI && cassette.fit(board, cable);
+    return hasModelI(target) && cassette.fit(board, cable);
   }
 
   // A 4.7k resistor from each of D0-D7 of the connector the cable is on to
@@ -308,7 +316,7 @@ struct Rig {
   // wins over it, the Mega's pin included, and it fights nothing. False on a
   // target without a Model I.
   bool fitDataPullUps() {
-    if (target != Target::MODEL_I && target != Target::MODEL_I_WITH_EI) {
+    if (!hasModelI(target)) {
       return false;
     }
     for (uint8_t bit = 0; bit < 8; bit++) {
@@ -410,8 +418,7 @@ struct Rig {
   // Z80 this model does not have, which then lets go of every line. Only
   // before the firmware has run, while the Mega's pins are still inputs.
   bool printOnScreen(uint8_t line, const std::string& text) {
-    const bool modelI = target == Target::MODEL_I || target == Target::MODEL_I_WITH_EI;
-    if (!modelI || line >= 16 || text.size() > 64) {
+    if (!hasModelI(target) || line >= 16 || text.size() > 64) {
       return false;
     }
     BoardSim::SimBus writer(board, cable, connector);
@@ -674,7 +681,7 @@ class Bench {
     if (rig.z80Ras >= 0 && avr_->cycle >= z80Next_) {
       z80Reading_ = !z80Reading_;
       rig.turnZ80(z80Reading_);
-      z80Next_ = avr_->cycle + 2 * (CPU_HZ / 1000000);  // every two microseconds
+      z80Next_ = avr_->cycle + 2 * CYCLES_PER_US;  // every two microseconds
       dirty_ = true;
       moved = true;
     } else if (rig.z80Ras >= 0 && rig.z80Gated() != z80Gated_) {
@@ -705,7 +712,7 @@ class Bench {
   }
 
   void runFor(uint32_t ms) {
-    const uint64_t until = avr_->cycle + (uint64_t)ms * CYCLES_PER_MS;
+    const uint64_t until = untilMs_(ms);
     while (avr_->cycle < until && running()) {
       step();
     }
@@ -714,7 +721,7 @@ class Bench {
   // Runs until the serial log holds `text` after position `from`, or for
   // `timeoutMs`. Returns where the text begins, or npos.
   size_t runUntilLog(const char* text, uint32_t timeoutMs, size_t from = 0) {
-    const uint64_t until = avr_->cycle + (uint64_t)timeoutMs * CYCLES_PER_MS;
+    const uint64_t until = untilMs_(timeoutMs);
     size_t scanned = from;
     for (;;) {
       const size_t at = log_.find(text, scanned);
@@ -770,9 +777,8 @@ class Bench {
   // would hear, so every port is put on the board again: all pins inputs.
   void resetMega() {
     avr_reset(avr_);
-    static const char ports[] = {'A', 'C', 'D', 'E', 'F', 'G', 'H', 'J', 'K', 'L'};
-    for (size_t i = 0; i < sizeof(ports); i++) {
-      applyPort_(ports[i], true, 0);
+    for (uint8_t i = 0; i < MEGA_PORT_COUNT; i++) {
+      applyPort_(MEGA_PORTS[i], true, 0);
     }
   }
 
@@ -820,7 +826,7 @@ class Bench {
   // the screen is drawn and the firmware is looking at its buttons again.
   // Gives up after `timeoutMs`, for the screens that never stop drawing.
   void waitForDisplay(uint32_t quietMs = 150, uint32_t timeoutMs = 6000) {
-    const uint64_t until = avr_->cycle + (uint64_t)timeoutMs * CYCLES_PER_MS;
+    const uint64_t until = untilMs_(timeoutMs);
     const uint64_t quiet = (uint64_t)quietMs * CYCLES_PER_MS;
     const uint64_t from = avr_->cycle;
     while (avr_->cycle < until && running()) {
@@ -837,7 +843,7 @@ class Bench {
   // display nothing then, and does not look at them either. Gives up after
   // `timeoutMs`.
   void waitForButtons(uint32_t timeoutMs = 6000) {
-    const uint64_t until = avr_->cycle + (uint64_t)timeoutMs * CYCLES_PER_MS;
+    const uint64_t until = untilMs_(timeoutMs);
     const uint64_t from = avr_->cycle;
     while (avr_->cycle < until && running() && lastButtonRead_ <= from) {
       step();
@@ -872,12 +878,10 @@ class Bench {
   // would judge every write one write late - and miss what lasts from one
   // write to the next.
   uint8_t ddr(char port) const {
-    return writing_ == port && writingDirection_ ? writingValue_
-                                                 : avr_->data[pinAddress_(port) + 1];
+    return writing_ == port && writingDirection_ ? writingValue_ : rawDdr_(port);
   }
   uint8_t latch(char port) const {
-    return writing_ == port && !writingDirection_ ? writingValue_
-                                                  : avr_->data[pinAddress_(port) + 2];
+    return writing_ == port && !writingDirection_ ? writingValue_ : rawLatch_(port);
   }
 
   Rig rig;
@@ -910,6 +914,12 @@ class Bench {
       base[IOPORT_IRQ_DIRECTION_ALL].flags &= ~IRQ_FLAG_FILTERED;
       base[IOPORT_IRQ_REG_PORT].flags &= ~IRQ_FLAG_FILTERED;
     }
+  }
+
+  // The net of the board that a line of the Mega's is on: the pin of the
+  // connector the cable joins it to.
+  uint16_t connectorNet_(const BusLinePin& line) const {
+    return rig.board.connectorNet(rig.cable, rig.connector, line.connectorPin);
   }
 
  private:
@@ -979,11 +989,25 @@ class Bench {
     }
   }
 
-  void addPin_(char port, uint8_t bit, uint8_t connectorPin) {
+  // A port's direction and latch registers as simavr holds them: during a
+  // write, the one written still holds what it held (ddr(), latch()).
+  uint8_t rawDdr_(char port) const {
+    return avr_->data[pinAddress_(port) + 1];
+  }
+  uint8_t rawLatch_(char port) const {
+    return avr_->data[pinAddress_(port) + 2];
+  }
+
+  // The cycle `ms` milliseconds from now.
+  uint64_t untilMs_(uint32_t ms) const {
+    return avr_->cycle + (uint64_t)ms * CYCLES_PER_MS;
+  }
+
+  void addPin_(const BusLinePin& line) {
     Pin pin;
-    pin.port = port;
-    pin.bit = bit;
-    pin.net = rig.board.connectorNet(rig.cable, rig.connector, connectorPin);
+    pin.port = line.port;
+    pin.bit = line.bit;
+    pin.net = connectorNet_(line);
     pin.driver = rig.board.addDriver(pin.net);
     pins_.push_back(pin);
   }
@@ -992,18 +1016,17 @@ class Bench {
   // connector's pin 39.
   void connectBus_() {
     for (uint8_t i = 0; i < BUS_LINE_COUNT; i++) {
-      addPin_(BUS_LINES[i].port, BUS_LINES[i].bit, BUS_LINES[i].connectorPin);
+      addPin_(BUS_LINES[i]);
     }
-    addPin_(EDGE_PIN_39.port, EDGE_PIN_39.bit, EDGE_PIN_39.connectorPin);
+    addPin_(EDGE_PIN_39);
 
     // Every port that has a pin on the board or a button: told when the
     // firmware writes its direction or its latch.
-    static const char ports[] = {'A', 'C', 'D', 'E', 'F', 'G', 'H', 'J', 'K', 'L'};
-    for (size_t i = 0; i < sizeof(ports); i++) {
+    for (uint8_t i = 0; i < MEGA_PORT_COUNT; i++) {
       hooks_[i].bench = this;
-      hooks_[i].port = ports[i];
+      hooks_[i].port = MEGA_PORTS[i];
       hooks_[i].heard[0] = hooks_[i].heard[1] = false;
-      avr_irq_t* base = avr_io_getirq(avr_, AVR_IOCTL_IOPORT_GETIRQ(ports[i]), 0);
+      avr_irq_t* base = avr_io_getirq(avr_, AVR_IOCTL_IOPORT_GETIRQ(MEGA_PORTS[i]), 0);
       avr_irq_register_notify(base + IOPORT_IRQ_DIRECTION_ALL, onPortWrite_, &hooks_[i]);
       avr_irq_register_notify(base + IOPORT_IRQ_REG_PORT, onPortWrite_, &hooks_[i]);
     }
@@ -1013,31 +1036,30 @@ class Bench {
 
     // Reads of those ports' pin registers come here first. simavr answers
     // an output pin with its latch; the chip answers with the pin.
-    for (size_t i = 0; i < sizeof(ports); i++) {
-      if (pinsOfPort_[ports[i] - 'A'] == 0) {
-        continue;
+    for (uint8_t i = 0; i < MEGA_PORT_COUNT; i++) {
+      if (pinsOfPort_[MEGA_PORTS[i] - 'A'] != 0) {
+        installReadHook_(readHooks_[i], MEGA_PORTS[i], onPinRead_);
       }
-      const avr_io_addr_t io = AVR_DATA_TO_IO(pinAddress_(ports[i]));
-      readHooks_[i].bench = this;
-      readHooks_[i].port = ports[i];
-      readHooks_[i].inner = avr_->io[io].r.c;
-      readHooks_[i].innerParam = avr_->io[io].r.param;
-      avr_->io[io].r.c = onPinRead_;
-      avr_->io[io].r.param = &readHooks_[i];
     }
 
     // Reads of the buttons' pin registers are noted, after whatever answers
     // them: the firmware is looking at its buttons.
     static const char buttonPorts[] = {'G', 'K'};
     for (size_t i = 0; i < sizeof(buttonPorts); i++) {
-      const avr_io_addr_t io = AVR_DATA_TO_IO(pinAddress_(buttonPorts[i]));
-      buttonHooks_[i].bench = this;
-      buttonHooks_[i].port = buttonPorts[i];
-      buttonHooks_[i].inner = avr_->io[io].r.c;
-      buttonHooks_[i].innerParam = avr_->io[io].r.param;
-      avr_->io[io].r.c = onButtonRead_;
-      avr_->io[io].r.param = &buttonHooks_[i];
+      installReadHook_(buttonHooks_[i], buttonPorts[i], onButtonRead_);
     }
+  }
+
+  // Reads of a port's pin register go to `read` first, which asks what
+  // answered them before: simavr's own handler, or another hook.
+  void installReadHook_(ReadHook& hook, char port, avr_io_read_t read) {
+    const avr_io_addr_t io = AVR_DATA_TO_IO(pinAddress_(port));
+    hook.bench = this;
+    hook.port = port;
+    hook.inner = avr_->io[io].r.c;
+    hook.innerParam = avr_->io[io].r.param;
+    avr_->io[io].r.c = read;
+    avr_->io[io].r.param = &hook;
   }
 
   static uint8_t onButtonRead_(struct avr_t* avr, avr_io_addr_t address, void* param) {
@@ -1083,23 +1105,17 @@ class Bench {
   // the other register from the Mega's memory.
   void applyPort_(char port, bool direction, uint8_t value) {
     dirty_ = true;
+    const uint8_t ddrNow = direction ? value : rawDdr_(port);
+    const uint8_t latchNow = direction ? rawLatch_(port) : value;
     if (port == JOYSTICK_AXES_PORT) {  // a pull-up of an axis, on or off
-      const uint16_t address = pinAddress_(port);
-      feedJoystick_(direction ? value : avr_->data[address + 1],
-                    direction ? avr_->data[address + 2] : value);
+      feedJoystick_(ddrNow, latchNow);
     }
     if (port == CASSETTE_IN_PORT && rig.cassette.fitted()) {  // A14, the cassette input
-      const uint16_t address = pinAddress_(port);
-      const uint8_t outputs = direction ? value : avr_->data[address + 1];
-      const uint8_t latches = direction ? avr_->data[address + 2] : value;
-      rig.cassette.input(rig.board, ((outputs & latches) >> CASSETTE_IN_BIT) & 1);
+      rig.cassette.input(rig.board, ((ddrNow & latchNow) >> CASSETTE_IN_BIT) & 1);
     }
     if (pinsOfPort_[port - 'A'] == 0) {
       return;
     }
-    const uint16_t address = pinAddress_(port);
-    const uint8_t ddrNow = direction ? value : avr_->data[address + 1];
-    const uint8_t latchNow = direction ? avr_->data[address + 2] : value;
     rig.board.hold();
     for (size_t i = 0; i < pins_.size(); i++) {
       const Pin& pin = pins_[i];
@@ -1142,8 +1158,7 @@ class Bench {
     }
   }
   void feedJoystick_() {
-    const uint16_t address = pinAddress_(JOYSTICK_AXES_PORT);
-    feedJoystick_(avr_->data[address + 1], avr_->data[address + 2]);
+    feedJoystick_(rawDdr_(JOYSTICK_AXES_PORT), rawLatch_(JOYSTICK_AXES_PORT));
   }
 
   // The board's levels, and the buttons, into the Mega's pin registers.
@@ -1167,13 +1182,12 @@ class Bench {
 
   // The cassette cable's two remote pins, and its output into the ADC.
   void syncCassette_() {
-    const uint16_t address = pinAddress_(RELAY_PORT);
     const uint8_t bits[] = {CR1_BIT, CR2_BIT};
     bool output[2];
     bool latch[2];
     for (int i = 0; i < 2; i++) {
-      output[i] = ((avr_->data[address + 1] >> bits[i]) & 1) != 0;
-      latch[i] = ((avr_->data[address + 2] >> bits[i]) & 1) != 0;
+      output[i] = ((rawDdr_(RELAY_PORT) >> bits[i]) & 1) != 0;
+      latch[i] = ((rawLatch_(RELAY_PORT) >> bits[i]) & 1) != 0;
     }
     bool level[2];
     CassetteCable::remoteLevels(rig.cassette.relayClosed(rig.board), output, latch,
@@ -1194,7 +1208,7 @@ class Bench {
   void setInput_(char port, uint8_t bit, bool high) {
     const uint16_t address = pinAddress_(port);
     const uint8_t mask = (uint8_t)(1 << bit);
-    if (avr_->data[address + 1] & mask) {
+    if (rawDdr_(port) & mask) {
       return;  // an output: the Mega reads its own latch
     }
     avr_->data[address] =
@@ -1292,10 +1306,10 @@ class Bench {
 
  private:
   std::vector<Pin> pins_;
-  PortHook hooks_[10];
-  ReadHook readHooks_[10];
+  PortHook hooks_[MEGA_PORT_COUNT];
+  ReadHook readHooks_[MEGA_PORT_COUNT];
   ReadHook buttonHooks_[2];
-  uint8_t pinsOfPort_[12];
+  uint8_t pinsOfPort_[PORTS_A_TO_L];
   bool dirty_;
   uint64_t z80Next_ = 0;     // when the Z80 behind the interface turns next
   bool z80Reading_ = false;  // and whether it is in a read cycle
