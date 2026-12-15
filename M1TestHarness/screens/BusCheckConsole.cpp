@@ -36,6 +36,11 @@ PackedText busCheckResetReleased() {
   return TX("RESET released.");
 }
 
+// The characters of a list of line names on one line ("D0, D1, A12"), in the
+// log and on the widest panel: the buffers the lists are written into hold
+// this many, and a narrower panel takes fewer (_printLineList()).
+constexpr uint8_t BUS_CHECK_LIST_COLUMNS = 60;
+
 }  // namespace
 
 // The checks themselves, and what they measure with. They are in a namespace
@@ -214,8 +219,7 @@ static uint8_t dataGivingWay(uint8_t stuckHigh) {
 // Lets go of every control line this file drives: RAS to OUT, INT and WAIT.
 static void releaseDrivenControlLines() {
   ControlLines::releaseBusControl();
-  ControlLines::release(ControlLine::INT);
-  ControlLines::release(ControlLine::WAIT);
+  releaseSharedLines();
 }
 
 void MegaPins::releaseDrivenControlLines() {
@@ -539,13 +543,16 @@ void BusCheckConsole::close() {
 // testWasDriven: the pin is an output driving LOW, so the Z80 is held off its
 // bus until the pin is released.
 
-// The start of an abort, before its text: TEST* is let go - released as the
-// library releases it, an input and then its pull-up, if the harness drives
-// it, so the Z80 is not held off its bus while the text prints - and the text
-// begins a clean page, which waits for a button: printed in the run's
-// auto-clear, its first lines were cleared on a panel of twelve lines or
-// fewer.
+// The start of an abort, before its text: the LED and " FAILED" after the
+// step's label, as soon as it has failed; then TEST* is let go - released as
+// the library releases it, an input and then its pull-up, if the harness
+// drives it, so the Z80 is not held off its bus while the text prints - and
+// the text begins a clean page, which waits for a button: printed in the
+// run's auto-clear, its first lines were cleared on a panel of twelve lines
+// or fewer.
 void BusCheckConsole::_beginAbort(bool testWasDriven) {
+  StatusLed::show(TestOutcome::FAIL);
+  printLineIn(*this, Ink::FAIL, TX(" FAILED"));
   if (testWasDriven) {
     releaseTestPin();
   } else {
@@ -613,12 +620,11 @@ static void logStuckLines(const __FlashStringHelper* bus, const StuckLines& line
   }
   logErr(TX("Diag: %S stuckHigh=%04X stuckLow=%04X"), bus, lines.stuckHigh, lines.stuckLow);
 
-  const uint8_t columns = 60;
-  char text[columns + LineList::MAX_NAME_LENGTH + 2];
+  char text[BUS_CHECK_LIST_COLUMNS + LineList::MAX_NAME_LENGTH + 2];
   for (uint8_t level = 0; level < 2; level++) {
     const uint16_t mask = level == 0 ? lines.stuckHigh : lines.stuckLow;
     for (uint8_t from = 0; mask != 0 && from < width;) {
-      from = LineList::format(namer, mask, width, from, columns, text);
+      from = LineList::format(namer, mask, width, from, BUS_CHECK_LIST_COLUMNS, text);
       logErr(TX("Diag: %S stuck %S: %s"), bus, level == 0 ? F("HIGH") : F("LOW"), text);
     }
   }
@@ -720,6 +726,21 @@ void BusCheckConsole::_printFinding(uint16_t ink, PackedText verdict, PackedText
   printWrappedIn(*this, Ink::TEXT, explanation, 2);
 }
 
+// A bus's section of the results: its title, and the lines found stuck HIGH
+// and LOW, in the ink of a failure. False when none is: the caller says what
+// that means.
+bool BusCheckConsole::_printBusSection(PackedText title, const BusLineCheck::StuckLines& lines,
+                                       uint8_t width, LineList::Namer namer) {
+  _printSectionTitle(title);
+  if (!lines.any()) {
+    return false;
+  }
+  setInk(*this, Ink::FAIL);
+  _printLineList(F("  Stuck HIGH: "), lines.stuckHigh, width, namer);
+  _printLineList(F("  Stuck LOW: "), lines.stuckLow, width, namer);
+  return true;
+}
+
 // Prints `label` and the names of the lines in `mask`, each with its own
 // name ("A1, A2, A12"). A list too long for the display continues on indented
 // lines and is cut between names. Prints nothing for an empty mask.
@@ -728,11 +749,11 @@ void BusCheckConsole::_printLineList(const __FlashStringHelper* label, uint16_t 
   if (mask == 0) {
     return;
   }
-  // Characters per display line, and the room the buffer has for one.
-  const uint8_t maxColumns = 60;
-  char text[maxColumns + LineList::MAX_NAME_LENGTH + 2];
+  // Characters per display line, at most what the buffer has room for.
+  char text[BUS_CHECK_LIST_COLUMNS + LineList::MAX_NAME_LENGTH + 2];
   const uint16_t displayColumns = _getContentWidth() / 6;
-  const uint8_t columns = displayColumns < maxColumns ? (uint8_t)displayColumns : maxColumns;
+  const uint8_t columns =
+      displayColumns < BUS_CHECK_LIST_COLUMNS ? (uint8_t)displayColumns : BUS_CHECK_LIST_COLUMNS;
   const uint8_t indent = 4;
   const uint8_t labelLength = (uint8_t)strlen_P((PGM_P)label);
 
@@ -954,8 +975,6 @@ bool BusCheckConsole::_checkTestInactive() {
   // outcome a coin toss.
   const uint16_t lowSamples = BusChecks::testLowSamples();
   if (lowSamples >= BusChecks::CONFIRM_LOOPS) {
-    StatusLed::show(TestOutcome::FAIL);
-    printLineIn(*this, Ink::FAIL, TX(" FAILED"));
     _beginAbort(false);
     _logAbort(false, lowSamples);
     setInk(*this, Ink::FAIL);
@@ -999,8 +1018,6 @@ bool BusCheckConsole::_activateTest() {
   // the bus (BUSACK is not on the connector), and the text does not claim so.
   const uint16_t lowSamples = BusChecks::testLowSamples();
   if (lowSamples < BusChecks::TEST_ACTIVE_SAMPLES) {
-    StatusLed::show(TestOutcome::FAIL);
-    printLineIn(*this, Ink::FAIL, TX(" FAILED"));
     _beginAbort(true);
     _logAbort(true, lowSamples);
     printWrappedIn(*this, Ink::FAIL,
@@ -1157,15 +1174,7 @@ void BusCheckConsole::_printResults(const Results& results) {
   setProgressValue(90);  // All tests complete, starting results
   Paging::newPage(*this);
 
-  // The labels of the three buses' lists.
-  const __FlashStringHelper* stuckHigh = F("  Stuck HIGH: ");
-  const __FlashStringHelper* stuckLow = F("  Stuck LOW: ");
-  _printSectionTitle(TX("Data Bus Results:"));
-  if (results.data.any()) {
-    setInk(*this, Ink::FAIL);
-    _printLineList(stuckHigh, results.data.stuckHigh, 8, LineList::dataLineName);
-    _printLineList(stuckLow, results.data.stuckLow, 8, LineList::dataLineName);
-  } else {
+  if (!_printBusSection(TX("Data Bus Results:"), results.data, 8, LineList::dataLineName)) {
     _printPass();
   }
   if (results.heldByPack) {
@@ -1181,22 +1190,13 @@ void BusCheckConsole::_printResults(const Results& results) {
                  2);
   }
 
-  _printSectionTitle(TX("Address Bus Results:"));
-  if (results.address.any()) {
-    setInk(*this, Ink::FAIL);
-    _printLineList(stuckHigh, results.address.stuckHigh, 16, LineList::addressLineName);
-    _printLineList(stuckLow, results.address.stuckLow, 16, LineList::addressLineName);
-  } else {
+  if (!_printBusSection(TX("Address Bus Results:"), results.address, 16,
+                        LineList::addressLineName)) {
     _printPass();
   }
 
-  _printSectionTitle(TX("Control Bus Results:"));
-  if (results.control.lines.any()) {
-    setInk(*this, Ink::FAIL);
-    _printLineList(stuckHigh, results.control.lines.stuckHigh, ControlLines::COUNT,
-                   BusChecks::controlLineName);
-    _printLineList(stuckLow, results.control.lines.stuckLow, ControlLines::COUNT,
-                   BusChecks::controlLineName);
+  if (_printBusSection(TX("Control Bus Results:"), results.control.lines, ControlLines::COUNT,
+                       BusChecks::controlLineName)) {
     // Not part of the failure, but worth knowing next to it.
     setInk(*this, Ink::WARN);
     if (results.control.intLow) {
@@ -1207,8 +1207,7 @@ void BusCheckConsole::_printResults(const Results& results) {
     }
   } else if (results.control.intLow || results.control.intAckLow) {
     if (results.control.intLow) {
-      printLineIn(*this, Ink::WARN, TX("  INCONCLUSIVE (INT* is LOW)"));
-      printWrappedIn(*this, Ink::TEXT, _intLowText(), 2);
+      _printFinding(Ink::WARN, TX("  INCONCLUSIVE (INT* is LOW)"), _intLowText());
     }
     if (results.control.intAckLow) {
       _printFinding(Ink::WARN, TX("  INCONCLUSIVE (INT_ACK* is LOW)"),

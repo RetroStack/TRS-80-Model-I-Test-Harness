@@ -9,6 +9,10 @@
 #include "../Timing.h"
 #include "../test_types.h"
 
+namespace BusLineCheck {
+struct StuckLines;
+}
+
 // The bus check: looks for lines of the Model I's bus that are stuck, checks
 // that TEST* can be asserted and is released again, and that the RESET
 // button reaches SYS_RES*. It is the second screen of the boot chain and
@@ -76,6 +80,9 @@ class BusCheckConsole : public ConsoleScreen {
   void _printFinding(uint16_t ink, PackedText verdict, PackedText explanation);
   void _printLineList(const __FlashStringHelper* label, uint16_t mask, uint8_t width,
                       LineList::Namer namer);
+  // A bus's title and its stuck lines; false, and no list, when none is stuck.
+  bool _printBusSection(PackedText title, const BusLineCheck::StuckLines& lines, uint8_t width,
+                        LineList::Namer namer);
 
   OneShotTimer _autoForward;  // see AutoForward.h
   bool _launchedFromMenu;
