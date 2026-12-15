@@ -32,6 +32,12 @@ RAS_RISES = 6062.5
 ALL = compare.CHANNELS
 
 
+def moved(**offsets):
+    """READ with the edges named moved: moved(CAS1=5250.0) has CAS* rise at 5250 ns."""
+    return [(line, level, offsets.get("%s%d" % (line, level), offset))
+            for line, level, offset in READ]
+
+
 def recording(reads=400, read=READ, period=12562.5, width=1312.5, latency=5500.0,
               step=36312.5, phase=0.0, strays=0, release=1000.0, early_hold=None):
     """The changes of the eight lines while the harness holds the bus: [(ns, line, level)].
@@ -357,19 +363,15 @@ class Differences(unittest.TestCase):
     def differences(self, **changed):
         return verdict(recording(), captured(recording(**changed)))[0]
 
-    def moved(self, **offsets):
-        return [(line, level, offsets.get("%s%d" % (line, level), offset))
-                for line, level, offset in READ]
-
     def test_a_strobe_held_250_ns_longer(self):
-        found = self.differences(read=self.moved(CAS1=5250.0))
+        found = self.differences(read=moved(CAS1=5250.0))
         self.assertEqual(len(found), 1, found)
         self.assertIn("read", found[0])
         self.assertIn("CAS rises", found[0])
 
     def test_two_edges_the_other_way_round(self):
         # MUX rises before RD* falls.
-        found = self.differences(read=self.moved(MUX1=250.0))
+        found = self.differences(read=moved(MUX1=250.0))
         self.assertEqual(len(found), 1, found)
         self.assertIn("MUX rises", found[0])
 
@@ -409,7 +411,7 @@ class Differences(unittest.TestCase):
         self.assertFalse(any(line.startswith("TEST* held, the longest") for line in found), found)
 
     def test_a_difference_says_by_how_much_the_two_may_differ(self):
-        found = self.differences(read=self.moved(CAS1=5250.0))
+        found = self.differences(read=moved(CAS1=5250.0))
         self.assertRegex(found[0], r"\(may differ by [0-9.]+ ns\)$")
 
     def test_an_edge_that_is_missing(self):
@@ -481,9 +483,7 @@ class CommandLine(unittest.TestCase):
 
     def test_a_capture_that_differs_ends_with_status_one_and_says_where(self):
         events = recording()
-        read = [(line, level, 5250.0 if (line, level) == ("CAS", 1) else offset)
-                for line, level, offset in READ]
-        status, text = self.run_main(vcd(events), vcd(captured(recording(read=read))))
+        status, text = self.run_main(vcd(events), vcd(captured(recording(read=moved(CAS1=5250.0)))))
         self.assertEqual(status, 1, text)
         self.assertIn("DIFFERENT", text)
         self.assertIn("CAS rises", text)
@@ -501,9 +501,7 @@ class CommandLine(unittest.TestCase):
         # CAS* rises 250 ns late: off by more than two samples at 24 MHz, not
         # by more than 400 ns and a hundredth.
         events = recording()
-        read = [(line, level, 5250.0 if (line, level) == ("CAS", 1) else offset)
-                for line, level, offset in READ]
-        late = vcd(captured(recording(read=read)))
+        late = vcd(captured(recording(read=moved(CAS1=5250.0))))
         self.assertEqual(self.run_main(vcd(events), late)[0], 1)
         status, text = self.run_main(vcd(events), late, options=("--tolerance-ns", "400"))
         self.assertEqual(status, 0, text)

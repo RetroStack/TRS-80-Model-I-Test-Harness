@@ -416,6 +416,17 @@ def describe(summary, out):
         out.write("  %-44s %12.1f ns\n" % (name, value))
 
 
+def enough(shape):
+    """Whether the bench made enough cycles of a kind to ask the capture for it."""
+    return shape["count"] >= MIN_IN_BENCH
+
+
+def too_short(shape, sample):
+    """Whether a kind of cycle holds a pulse shorter than two samples: the analyser cannot
+    place its edges."""
+    return shape["pulse"] is not None and shape["pulse"] < 2 * sample
+
+
 def compare(bench, capture, sample, tolerance=None):
     """The differences between two summaries, as lines of text, and what was not judged.
 
@@ -434,10 +445,10 @@ def compare(bench, capture, sample, tolerance=None):
                                "(may differ by %.1f ns)" % (name, expected, found, allowed))
 
     for kind, shape in sorted(bench["shapes"].items(), key=lambda item: -item[1]["count"]):
-        if shape["count"] < MIN_IN_BENCH:
+        if not enough(shape):
             continue
         title = "%s (%s)" % (name_of(kind), signature(kind))
-        if shape["pulse"] is not None and shape["pulse"] < 2 * sample:
+        if too_short(shape, sample):
             skipped.append("%s: a pulse of %.0f ns in it, sampled every %.0f ns"
                            % (title, shape["pulse"], sample))
             continue
@@ -453,8 +464,9 @@ def compare(bench, capture, sample, tolerance=None):
         for label in shape["labels"]:
             off("%s, %s" % (title, label), mine[label], theirs[label])
 
-    judged = set(kind for kind, shape in bench["shapes"].items()
-                 if shape["count"] >= MIN_IN_BENCH)
+    # The kinds the bench made enough of, a pulse too short or not: the capture's cycles of
+    # those are not strays.
+    judged = set(kind for kind, shape in bench["shapes"].items() if enough(shape))
     stray = sum(shape["count"] for kind, shape in capture["shapes"].items() if kind not in judged)
     if capture["cycles"] and stray > STRAY_SHARE * capture["cycles"]:
         worst = sorted(((shape["count"], kind) for kind, shape in capture["shapes"].items()
@@ -477,8 +489,7 @@ def judged_by(bench, sample):
     recordings would "agree" without anything having been compared. The figures of TEST*
     alone are no comparison of the bus."""
     kinds = sum(1 for shape in bench["shapes"].values()
-                if shape["count"] >= MIN_IN_BENCH
-                and not (shape["pulse"] is not None and shape["pulse"] < 2 * sample))
+                if enough(shape) and not too_short(shape, sample))
     figures = sum(1 for name in bench["figures"] if not name.startswith("TEST*"))
     return kinds + figures
 

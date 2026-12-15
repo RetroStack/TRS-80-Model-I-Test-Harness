@@ -28,6 +28,9 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import c_source  # noqa: E402  the scanner check_log.py reads the sources with
+
 SOURCES = os.path.join(ROOT, "M1TestHarness")
 PAIRS_FILE = "scripts/texts/pairs.txt"
 HEADER = "M1TestHarness/PackedTexts.h"
@@ -44,6 +47,7 @@ LONGEST = 500  # a text's characters at most
 HASH_BASE = 0x01000193  # PackedTexts::HASH_BASE
 HASH_LENGTH = 0x9E3779B9  # PackedTexts::HASH_LENGTH
 ESCAPES = {"n": "\n", "\\": "\\", '"': '"', "'": "'"}
+TX_CALL = re.compile(r"(?<![A-Za-z0-9_])TX\(")
 
 
 def fail(message):
@@ -114,64 +118,33 @@ def unescape(body, where):
     return "".join(out)
 
 
-def skip_gap(text, i):
-    """Past spaces and comments."""
-    n = len(text)
-    while i < n:
-        if text[i].isspace():
-            i += 1
-        elif text.startswith("//", i):
-            i = text.find("\n", i)
-            i = n if i < 0 else i
-        elif text.startswith("/*", i):
-            i = text.index("*/", i) + 2
-        else:
-            break
-    return i
-
-
-def skip_quoted(text, i):
-    """Past the literal that starts at text[i], a quote."""
-    quote = text[i]
-    i += 1
-    while text[i] != quote:
-        i += 2 if text[i] == "\\" else 1
-    return i + 1
-
-
 def tx_texts(path):
     """[(text, where)] of every TX("...") in a source."""
     text = read(path)
     found = []
     i, n = 0, len(text)
     while i < n:
-        if text.startswith("//", i):
-            i = text.find("\n", i)
-            i = n if i < 0 else i
-        elif text.startswith("/*", i):
-            i = text.index("*/", i) + 2
-        elif text[i] in "\"'":
-            i = skip_quoted(text, i)
-        elif text.startswith("TX(", i) and (i == 0 or not (text[i - 1].isalnum() or
-                                                          text[i - 1] == "_")):
-            where = "%s:%d" % (path, text.count("\n", 0, i) + 1)
-            i = skip_gap(text, i + 3)
-            parts = []
-            while i < n and text[i] == '"':
-                end = skip_quoted(text, i)
-                try:
-                    parts.append(unescape(text[i + 1:end - 1], where))
-                except ValueError as error:
-                    fail(str(error))
-                i = skip_gap(text, end)
-            if not parts or text[i] != ")":
-                if path == "M1TestHarness/PackedText.h":
-                    continue  # the macro itself
-                fail("%s: TX() takes string literals only" % where)
-            i += 1
-            found.append(("".join(parts), where))
-        else:
-            i += 1
+        kind, _, end = next(c_source.parts(text, i))
+        call = TX_CALL.search(text, i, end) if kind == c_source.CODE else None
+        if call is None:
+            i = end
+            continue
+        where = "%s:%d" % (path, text.count("\n", 0, call.start()) + 1)
+        i = c_source.code_after(text, call.end())
+        parts = []
+        while i < n and text[i] == '"':
+            end = next(c_source.parts(text, i))[2]
+            try:
+                parts.append(unescape(text[i + 1:end - 1], where))
+            except ValueError as error:
+                fail(str(error))
+            i = c_source.code_after(text, end)
+        if not parts or i == n or text[i] != ")":
+            if path == "M1TestHarness/PackedText.h":
+                continue  # the macro itself
+            fail("%s: TX() takes string literals only" % where)
+        i += 1
+        found.append(("".join(parts), where))
     return found
 
 
@@ -246,8 +219,7 @@ def train(corpus):
 
 def corpus_texts():
     """Every string literal of the firmware's sources: what the pairs are chosen for."""
-    sys.path.insert(0, os.path.join(ROOT, "scripts"))
-    import check_log  # its literal parser: comments skipped, adjacent literals joined
+    import check_log  # its literals: comments skipped, adjacent literals joined
     out = []
     for path in source_files():
         for literal in check_log.literals(read(path)):

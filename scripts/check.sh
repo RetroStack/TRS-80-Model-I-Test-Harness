@@ -585,7 +585,7 @@ if [ -z "${TRS80_KICAD:-}" ]; then
   skip boardmap "board map not compared with the KiCad boards (set TRS80_KICAD)"
 elif [ -z "$clang_format_ok" ]; then
   skip boardmap "board map not compared with the KiCad boards (needs clang-format $clang_format_version)"
-elif stale="$(CLANG_FORMAT="$clang_format" python3 -B scripts/boardmap/gen_board_map.py --check 2>&1)"; then
+elif stale="$(CLANG_FORMAT="$clang_format" python3 -B scripts/boardmap/gen_board_map.py --full-check 2>&1)"; then
   pass "the board map matches the KiCad boards"
 else
   fail "$stale"

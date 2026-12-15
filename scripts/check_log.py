@@ -34,28 +34,36 @@ And the scenarios against the log:
     M1TestHarness/ can print, with at least three of its characters taken from the format
     itself (a conversion stands for any value); or a level alone ("[ERR", every line
     written at it), or a level and then such a text ("[INFO] Bus: ..."); or a line of the
-    library (LIBRARY_LINES), a screen opening naming a title the firmware has ("opening
-    screen 'Bus Check'"), or the start of one of its lines where it takes or gives back the
-    bus (LIBRARY_TAKEOVER). Reword a line or rename a screen, and the refusal of its old
-    words fails here instead of passing for ever, and the expectation of them here instead
-    of only in the run of its scenario. A text put together from several strings at run
-    time is named in REFUSED_COMPOSED, or for an expectation in EXPECTED_COMPOSED, with
-    where it comes from.
+    library the bench follows the screens by (library_lines(), read from the bench), a
+    screen opening naming a title the firmware has ("opening screen 'Bus Check'"), or the
+    start of one of its lines where it takes or gives back the bus (LIBRARY_TAKEOVER).
+    Reword a line or rename a screen, and the refusal of its old words fails here instead
+    of passing for ever, and the expectation of them here instead of only in the run of its
+    scenario. A text put together from several strings at run time is named in
+    REFUSED_COMPOSED, or for an expectation in EXPECTED_COMPOSED, with where it comes from.
 
 A step marked "oled", which the bench takes on the OLED images only, is held to the same.
+A step's text is read as the bench reads it (sim/bench.cpp, words()): \" a quote, \\ a
+backslash.
 
 Exit status 1 with a line per finding. Run by scripts/check.sh, rule 20; its own tests are
 scripts/test_check_log.py (rule 13).
 """
 
+import functools
 import glob
 import os
 import re
 import sys
 
+import c_source
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 VERDICTS = ("PASS", "FAIL", "INCONCLUSIVE", "SKIPPED", "ABORTED", "%S")
+# A verdict written out, as a scenario expects one.
+WRITTEN_VERDICT = re.compile(r"RESULT (%s)" % "|".join(
+    re.escape(verdict) for verdict in VERDICTS if verdict != "%S"))
 # The one RESULT without a verdict (conventions 3.1).
 RESULT_WITHOUT_VERDICT = ("Target: RESULT proposed=",)
 LEVELS = ("[INFO] ", "[WARN] ", "[ERR ] ")
@@ -93,11 +101,11 @@ EXPECTED_COMPOSED = {
     r"opening screen 'Scope [0-9]+/": 'SignalOscilloscope.cpp "Scope %u/%u": the title of a '
                                       "page of the oscilloscope, in RAM",
 }
-# Lines the TRS-80 Model I library writes, which scenarios use to follow the screens: a
-# screen opening ("M1Shield: loop(): opening screen 'Main Menu'") and a menu row activated
-# ("MenuScreen[Main Menu]: actionTaken(): item 12 'About' activated", a debug line).
-LIBRARY_LINES = ("opening screen '", "MenuScreen[")
-OPENING_SCREEN = LIBRARY_LINES[0]
+# Lines the TRS-80 Model I library writes, which the bench follows the screens by, as the
+# bench's sources name them: a screen opening ("M1Shield: loop(): opening screen 'Main
+# Menu'") and a menu row activated ("MenuScreen[Main Menu]: actionTaken(): item 12 'About'
+# activated", a debug line).
+LIBRARY_LINES = (("sim/LogRules.h", "OPENING_SCREEN"), ("sim/bench.cpp", "MENU_SELECTION"))
 # The library's lines where it takes the bus, as Model1.cpp writes them at the pin (2.2.1): a
 # debug line before it asserts TEST*, and an [ERR ] line when TEST* does not read LOW 5 us
 # later, both before the harness's "Bus: not taken"; and the debug line once it has given the
@@ -159,6 +167,20 @@ def read(path):
         return handle.read()
 
 
+@functools.lru_cache(maxsize=None)
+def library_lines():
+    """The start of each line of LIBRARY_LINES, read from the bench's source: a screen
+    opening first. ValueError where a source no longer has its constant."""
+    found = []
+    for path, name in LIBRARY_LINES:
+        match = re.search(r'\bconst char\* const %s = "([^"\\]*)";' % name, read(path))
+        if not match:
+            raise ValueError('%s: no const char* const %s = "..."; to read the line from'
+                             % (path, name))
+        found.append(match.group(1))
+    return tuple(found)
+
+
 def table_tags():
     text = read("docs/conventions.md")
     start = text.index("### 3.1 Lines")
@@ -188,39 +210,25 @@ def literal_spans(text):
     found = []
     current = None  # the literal being joined, or None
     start = 0  # where it opens
-    i = 0
-    n = len(text)
-    while i < n:
-        c = text[i]
-        if text.startswith("//", i):
-            i = text.find("\n", i)
-            i = n if i < 0 else i
-        elif text.startswith("/*", i):
-            i = text.find("*/", i + 2)
-            i = n if i < 0 else i + 2
-        elif c == "'":
-            end = i + 1
-            while end < n and text[end] != "'":
-                end += 2 if text[end] == "\\" else 1
-            i = end + 1
-        elif c == '"':
-            end = i + 1
-            while end < n and text[end] != '"':
-                end += 2 if text[end] == "\\" else 1
+    for kind, begin, end in c_source.parts(text):
+        if kind == c_source.STRING:
             if current is None:
-                start = i
-            current = (current or "") + text[i + 1:end]
-            i = end + 1
-        elif c.isspace():
-            i += 1
-        elif current is not None and text.startswith("LEDGER_FS", i):
-            current += "%S"
-            i += len("LEDGER_FS")
-        else:
-            if current is not None:
-                found.append((start, current))
-                current = None
-            i += 1
+                start = begin
+            current = (current or "") + text[begin + 1:end - 1]
+        elif kind == c_source.CODE:
+            i = begin
+            while i < end:
+                if text[i].isspace():
+                    i += 1
+                elif current is not None and text.startswith("LEDGER_FS", i):
+                    current += "%S"
+                    i += len("LEDGER_FS")
+                else:
+                    if current is not None:
+                        found.append((start, current))
+                        current = None
+                    i += 1
+        # A comment or a character literal between two literals does not part them.
     if current is not None:
         found.append((start, current))
     return found
@@ -229,47 +237,25 @@ def literal_spans(text):
 def without_comments(text):
     """The source with each comment blanked, its line breaks kept: the places of what is
     left are those in the file."""
-    out = []
-    i = 0
-    n = len(text)
-    while i < n:
-        c = text[i]
-        if text.startswith("//", i):
-            end = text.find("\n", i)
-            end = n if end < 0 else end
-            out.append(" " * (end - i))
-            i = end
-        elif text.startswith("/*", i):
-            end = text.find("*/", i + 2)
-            end = n if end < 0 else end + 2
-            out.append(re.sub(r"[^\n]", " ", text[i:end]))
-            i = end
-        elif c in "\"'":
-            end = i + 1
-            while end < n and text[end] != c and text[end] != "\n":
-                end += 2 if text[end] == "\\" else 1
-            out.append(text[i:end + 1])
-            i = end + 1
-        else:
-            out.append(c)
-            i += 1
-    return "".join(out)
+    return "".join(re.sub(r"[^\n]", " ", text[begin:end]) if kind == c_source.COMMENT
+                   else text[begin:end] for kind, begin, end in c_source.parts(text))
+
+
+def code_characters(text, start):
+    """(place, character) of the code from `start` on: what is not in a comment or a
+    literal."""
+    for kind, begin, end in c_source.parts(text, start):
+        if kind == c_source.CODE:
+            for i in range(begin, end):
+                yield i, text[i]
 
 
 def arguments(text, open_paren):
     """The arguments of the call whose parenthesis opens at `open_paren`, split at the
     commas between them, each with its place in `text`; and the place after the closing
     parenthesis. None where the call does not end."""
-    depth, i, start, found = 0, open_paren, open_paren + 1, []
-    n = len(text)
-    while i < n:
-        c = text[i]
-        if c in "\"'":
-            end = i + 1
-            while end < n and text[end] != c:
-                end += 2 if text[end] == "\\" else 1
-            i = end + 1
-            continue
+    depth, start, found = 0, open_paren + 1, []
+    for i, c in code_characters(text, open_paren):
         if c in "([{":
             depth += 1
         elif c in ")]}":
@@ -280,31 +266,27 @@ def arguments(text, open_paren):
         elif c == "," and depth == 1:
             found.append((text[start:i].strip(), start))
             start = i + 1
-        i += 1
     return None
 
 
 def call_text(text, open_paren):
     """The text of a call's arguments, from its opening parenthesis to the closing one,
     with its string literals blanked."""
-    depth, i, out = 0, open_paren, []
-    while i < len(text):
-        c = text[i]
-        if c in "\"'":
-            end = i + 1
-            while text[end] != c:
-                end += 2 if text[end] == "\\" else 1
-            out.append(c + " " * (end - i - 1) + c)
-            i = end + 1
+    depth, out = 0, []
+    for kind, begin, end in c_source.parts(text, open_paren):
+        if kind in (c_source.STRING, c_source.CHAR):
+            out.append(text[begin] + " " * (end - begin - 2) + text[end - 1])
             continue
-        out.append(c)
-        if c == "(":
-            depth += 1
-        elif c == ")":
-            depth -= 1
-            if depth == 0:
-                break
-        i += 1
+        for i in range(begin, end):
+            out.append(text[i])
+            if kind != c_source.CODE:
+                continue
+            if text[i] == "(":
+                depth += 1
+            elif text[i] == ")":
+                depth -= 1
+                if depth == 0:
+                    return "".join(out)
     return "".join(out)
 
 
@@ -382,23 +364,15 @@ def named_texts(text, name, at):
 
 def statement_end(text, at):
     """The place of the semicolon that ends the statement going on at `at`."""
-    depth, i, n = 0, at, len(text)
-    while i < n:
-        c = text[i]
-        if c in "\"'":
-            end = i + 1
-            while end < n and text[end] != c:
-                end += 2 if text[end] == "\\" else 1
-            i = end + 1
-            continue
+    depth = 0
+    for i, c in code_characters(text, at):
         if c in "([{":
             depth += 1
         elif c in ")]}":
             depth -= 1
         elif c == ";" and depth <= 0:
             return i
-        i += 1
-    return n
+    return len(text)
 
 
 def shortest(fmt):
@@ -599,15 +573,16 @@ def text_problem(text, formats, strings, expected=False):
         if not any(line.startswith(text) for line in LIBRARY_TAKEOVER):
             return "which no line of the library where it takes or gives back the bus starts with"
         return None
-    if text.startswith(OPENING_SCREEN):
-        title, closed, after = text[len(OPENING_SCREEN):].partition("'")
+    opening = library_lines()[0]
+    if text.startswith(opening):
+        title, closed, after = text[len(opening):].partition("'")
         if after:
             return "but the library's line ends with the title's closing quote"
         if not (title in strings if closed else
                 any(string.startswith(title) for string in strings)):
             return "but no screen of the firmware has the title '%s'" % title
         return None
-    if text.startswith(LIBRARY_LINES) or printable(text, formats):
+    if text.startswith(library_lines()) or printable(text, formats):
         return None
     return "which no format of the firmware prints"
 
@@ -620,12 +595,12 @@ def scenario_findings(rel, scenario, formats, strings):
         if not step:
             continue
         verb, text = step.groups()
-        # As the bench reads it: \" a quote, \\ a backslash.
-        text = re.sub(r"\\(.)", r"\1", text)
+        # As the bench reads it: \" a quote, \\ a backslash, any other backslash itself.
+        text = re.sub(r'\\(["\\])', r"\1", text)
         where = "%s:%d" % (rel, number)
         expected = verb in ("expect", "wait")
         if expected:
-            verdict = re.search(r"RESULT (PASS|FAIL|INCONCLUSIVE|SKIPPED|ABORTED)", text)
+            verdict = WRITTEN_VERDICT.search(text)
             if verdict and not text.startswith(LEVELS):
                 findings.append('%s: "%s": a verdict expected without its level' % (where, text))
         problem = text_problem(text, formats, strings, expected)
@@ -650,9 +625,17 @@ def main():
     # area names, the titles of Bus Check and HW Detection).
     strings = {piece for fmt in formats for piece in fmt.split("\\0") if piece}
     formats = [tokens_of(fmt) for fmt in formats if len(fmt) >= 3]
-    for path in sorted(glob.glob(os.path.join(ROOT, "sim", "scenarios", "*", "*.scn"))):
-        rel = os.path.relpath(path, ROOT)
-        findings.extend(scenario_findings(rel, read(rel), formats, strings))
+    try:
+        library_lines()
+    except OSError as error:
+        findings.append("cannot read %s: %s" % (os.path.relpath(error.filename, ROOT),
+                                                error.strerror))
+    except ValueError as error:
+        findings.append(str(error))
+    else:
+        for path in sorted(glob.glob(os.path.join(ROOT, "sim", "scenarios", "*", "*.scn"))):
+            rel = os.path.relpath(path, ROOT)
+            findings.extend(scenario_findings(rel, read(rel), formats, strings))
     for finding in findings:
         print(finding)
     return 1 if findings else 0

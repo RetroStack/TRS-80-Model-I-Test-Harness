@@ -12,11 +12,17 @@ or the ledger's name of a test area (LedgerLog.h, in the order of TestArea).
 
 It also adds each row of the main menu that shows a value to the longest value it can
 show: label and value together fit the 16 characters a 240-pixel panel shows beside the
-selection mark (docs/conventions.md, 2.3), but for the rows named there as cut.
+selection mark (docs/conventions.md, 2.3), but for the rows named there as cut. The values
+are read from the firmware too: a test's mark (OUTCOME_MARKS in Texts.cpp), "Again?" (the
+F() text of Text::again()), the board revisions and the targets.
 
 And it holds the menu table of docs/conventions.md, section 2.3 - binding, and written by
 hand - to menus.txt: each menu the conventions list has the rows menus.txt has, in its
 order, with "(setting)" and "(settings)" left out.
+
+menus.txt is read as the bench reads it (sim/bench.cpp, readMenus()): a word, then blanks or
+tabs, then the rest; "opens" is followed by first, revision or kept <name>, one blank between,
+and anything else is refused by both, as is a line before the first menu.
 
 Run: python3 scripts/check_menus.py   (scripts/check.sh does)
 Exit status 0 when every menu agrees and every row fits, 1 with the differences: for two
@@ -32,10 +38,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TABLE = os.path.join(ROOT, "sim", "scenarios", "menus.txt")
 CONVENTIONS = os.path.join(ROOT, "docs", "conventions.md")
 NAMES_SECTION = "### 2.3 Names of screens"
+# Where a menu stands when it opens, as readMenus() in sim/bench.cpp takes it.
+OPENS = re.compile(r"first|revision|kept [^ \t]+")
 
 ROW_COLUMNS = 16
-MARKS = ["PASS", "FAIL", "INC."]  # Globals.getLastOutcomeMark()
-AGAIN = ["Again?"]  # HeldLineGate::value()
 # Rows the conventions name as cut on a 240-pixel panel.
 CUT = {"Exp Interface", "HW Detection"}
 
@@ -50,7 +56,7 @@ def read_table(path):
             line = raw.rstrip("\n")
             if not line.strip() or line.lstrip().startswith("#"):
                 continue
-            word, _, rest = line.partition(" ")
+            word, rest = (line.split(None, 1) + [""])[:2]
             rest = rest.strip()
             if word == "menu":
                 current = {"title": rest, "from": None, "rows": [], "line": number}
@@ -63,7 +69,9 @@ def read_table(path):
                     raise ValueError("%s:%d: from <file> <array>" % (where, number))
                 current["from"] = parts
             elif word == "opens":
-                pass
+                if not OPENS.fullmatch(rest):
+                    raise ValueError("%s:%d: opens first, revision or kept <name>, not '%s'"
+                                     % (where, number, rest))
             else:
                 current["rows"].append(line.strip())
     return menus
@@ -216,21 +224,37 @@ def target_row_names(globals_text):
     return names
 
 
+def marks_and_again():
+    """A test's marks (Globals.getLastOutcomeMark(): OUTCOME_MARKS in Texts.cpp) and the
+    text a row shows while it waits for a second press (HeldLineGate::value():
+    Text::again()), as lists. ValueError where Texts.cpp has either no longer."""
+    texts = source("M1TestHarness/Texts.cpp")
+    marks = strings_of_array(texts, "OUTCOME_MARKS")
+    if not marks:
+        raise ValueError("M1TestHarness/Texts.cpp: no OUTCOME_MARKS to read the marks from")
+    again = re.search(r'\bagain\(\)\s*\{\s*return F\("([^"]*)"\);', texts)
+    if not again:
+        raise ValueError('M1TestHarness/Texts.cpp: no again() { return F("..."); } to read '
+                         'its text from')
+    return marks, [again.group(1)]
+
+
 def row_widths():
     """The main menu's rows whose label and longest value exceed ROW_COLUMNS."""
     menu = source("M1TestHarness/screens/MainMenu.cpp")
     globals_text = source("M1TestHarness/globals.cpp")
+    marks, again = marks_and_again()
     values = {
         "Board Rev": strings_of_array(globals_text, "BOARD_REVISION_NAMES"),
         "Target": target_row_names(globals_text),
-        "Bus Check": MARKS,
-        "HW Detection": MARKS + AGAIN,
-        "DRAM": MARKS,
-        "ROM": MARKS,
-        "Cassette": MARKS,
-        "Video": MARKS,
-        "Keyboard": MARKS + AGAIN,
-        "Exp Interface": MARKS,
+        "Bus Check": marks,
+        "HW Detection": marks + again,
+        "DRAM": marks,
+        "ROM": marks,
+        "Cassette": marks,
+        "Video": marks,
+        "Keyboard": marks + again,
+        "Exp Interface": marks,
     }
     labels = strings_of_array(menu, "menuItems") or []
     problems = []
@@ -267,19 +291,18 @@ def problems_found():
         if menu["from"] is None:
             problems.append("menu %s: no from line" % menu["title"])
             continue
-        source_path, name = menu["from"]
+        path, name = menu["from"]
         try:
-            with open(os.path.join(ROOT, source_path), encoding="ascii") as file:
-                text = file.read()
+            text = source(path)
         except OSError as error:
             problems.append("menu %s: %s" % (menu["title"], unreadable(error)))
             continue
         rows = strings_of_array(text, name)
         if rows is None:
-            problems.append("menu %s: no array %s in %s" % (menu["title"], name, source_path))
+            problems.append("menu %s: no array %s in %s" % (menu["title"], name, path))
         elif rows != menu["rows"]:
             problems.append(first_difference(menu["title"], "sim/scenarios/menus.txt",
-                                             menu["rows"], source_path, rows))
+                                             menu["rows"], path, rows))
     return problems
 
 

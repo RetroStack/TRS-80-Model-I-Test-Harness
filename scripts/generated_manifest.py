@@ -14,8 +14,8 @@ The files are in four groups (GROUPS), one per generator:
     fault tables   scripts/diagnosis/gen_dictionary.py, about an hour on all cores
     QR vectors     scripts/qr/make_vectors.py, with the encoders its docstring names
     board map      scripts/boardmap/gen_board_map.py, from the KiCad boards (TRS80_KICAD)
-scripts/boardsim/gen_board.py --check runs this comparison as well, and fails on the board
-models' lines only.
+scripts/boardsim/gen_board.py --check and scripts/boardmap/gen_board_map.py --check run this
+comparison as well, each failing on its own files' lines only.
 
 Usage:
     python3 scripts/generated_manifest.py           compare; exit status 1 on a difference

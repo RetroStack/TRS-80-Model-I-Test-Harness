@@ -17,8 +17,13 @@ table follows from its reference and no reference is stored. Which parts the led
 header names each KiCad repository's commit.
 
 Options:
-    --check   do not write; fail if the committed file differs from what would be
-              written (scripts/check.sh runs this when TRS80_KICAD is set)
+    --check        do not write; fail if the committed BoardMaps.h or this generator
+                   differs from scripts/generated.sha256, or if the manifest cannot be
+                   compared - a file or the manifest missing (no KiCad boards needed; a
+                   difference in another generator's files is left to
+                   scripts/generated_manifest.py)
+    --full-check   do not write; fail if the committed file differs from what would be
+                   written (scripts/check.sh runs this when TRS80_KICAD is set)
 
 After writing, run scripts/generated_manifest.py --write.
 """
@@ -36,6 +41,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 
 REPO = Path(__file__).resolve().parents[2]
+GENERATOR = "scripts/boardmap/gen_board_map.py"
 OUT = REPO / "M1TestHarness" / "BoardMaps.h"
 DICTIONARIES = REPO / "M1TestHarness" / "dictionaries"
 CLANG_FORMAT_VERSION = "19.1.7"
@@ -316,13 +322,33 @@ def formatted(text):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--check", action="store_true")
+    parser.add_argument("--check", action="store_true",
+                        help="fail if BoardMaps.h or this generator differs from "
+                             "scripts/generated.sha256 (no KiCad boards needed)")
+    parser.add_argument("--full-check", action="store_true",
+                        help="fail if BoardMaps.h differs from what would be written")
     args = parser.parse_args()
+    if args.check:
+        # The manifest's entries for the board map and this generator. A manifest that could
+        # not compare at all says why on stderr and nothing on stdout; a difference in another
+        # generator's files alone also ends in status 1, and is not this check's.
+        manifest = str(REPO / "scripts" / "generated_manifest.py")
+        result = subprocess.run([sys.executable, "-B", manifest], capture_output=True, text=True)
+        if result.returncode != 0 and not result.stdout.strip():
+            fail(result.stderr.strip() or "generated_manifest.py failed (exit status %d)" %
+                 result.returncode)
+        map_lines = [line for line in result.stdout.splitlines()
+                     if line.startswith((str(OUT.relative_to(REPO)) + " ", GENERATOR + " "))]
+        if map_lines:
+            fail("\n".join(map_lines))
+        print("gen_board_map.py: %s and %s match scripts/generated.sha256"
+              % (OUT.relative_to(REPO), GENERATOR))
+        return
     kicad = os.environ.get("TRS80_KICAD")
     if not kicad:
         fail("set TRS80_KICAD to the folder of the Model I's KiCad projects")
     text = write_header(kicad)
-    if args.check:
+    if args.full_check:
         if not OUT.is_file() or OUT.read_text(encoding="utf-8") != text:
             fail("%s is not what scripts/boardmap/gen_board_map.py writes now from the KiCad "
                  "boards: run scripts/boardmap/gen_board_map.py, then "

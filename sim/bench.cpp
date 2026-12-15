@@ -247,12 +247,18 @@ struct MenuTable {
   std::vector<std::string> rows;
 };
 
-// The menu table, or an empty list when the file cannot be read.
-std::vector<MenuTable> readMenus(const char* path) {
+// The menu table, or an empty list when the file cannot be read. A line
+// before the first menu, or an "opens" with anything but first, revision or
+// "kept <name>" - one blank between, none in the name - is refused, as
+// scripts/check_menus.py refuses it: `problem` says where and why, and the
+// list is empty.
+std::vector<MenuTable> readMenus(const char* path, std::string& problem) {
   std::vector<MenuTable> menus;
   std::ifstream file(path);
   std::string line;
+  int number = 0;
   while (std::getline(file, line)) {
+    number++;
     const size_t start = line.find_first_not_of(" \t");
     if (start == std::string::npos || line[start] == '#') {
       continue;
@@ -262,13 +268,23 @@ std::vector<MenuTable> readMenus(const char* path) {
     std::string rest = blank == std::string::npos ? "" : line.substr(blank);
     rest.erase(0, rest.find_first_not_of(" \t"));
     rest.erase(rest.find_last_not_of(" \t\r") + 1);
+    const std::string where = std::string(path) + ":" + std::to_string(number) + ": ";
     if (word == "menu") {
       menus.push_back(MenuTable());
       menus.back().title = rest;
-    } else if (menus.empty() || word == "from") {
+    } else if (menus.empty()) {
+      problem = where + "a row before the first menu";
+      return std::vector<MenuTable>();
+    } else if (word == "from") {
       continue;
     } else if (word == "opens") {
-      menus.back().opens = rest.compare(0, 5, "kept ") == 0 ? rest.substr(5) : rest;
+      const bool kept = rest.compare(0, 5, "kept ") == 0 && rest.size() > 5 &&
+                        rest.find_first_of(" \t", 5) == std::string::npos;
+      if (!kept && rest != "first" && rest != "revision") {
+        problem = where + "opens first, revision or kept <name>, not '" + rest + "'";
+        return std::vector<MenuTable>();
+      }
+      menus.back().opens = kept ? rest.substr(5) : rest;
     } else {
       line.erase(line.find_last_not_of(" \t\r") + 1);
       menus.back().rows.push_back(line.substr(start));
@@ -294,8 +310,9 @@ class Run {
         linesPath_(linesPath),
         bench_(nullptr),
         mark_(0),
-        failedLine_(0),
-        menus_(readMenus("sim/scenarios/menus.txt")) {}
+        failedLine_(0) {
+    menus_ = readMenus("sim/scenarios/menus.txt", menusProblem_);
+  }
 
   ~Run() {
     if (bench_ != nullptr) {
@@ -1451,6 +1468,9 @@ class Run {
   }
 
   Verdict selectRow_(const std::string& label) {
+    if (!menusProblem_.empty()) {
+      return fail_("select: " + menusProblem_);
+    }
     if (menus_.empty()) {
       return fail_("select: cannot read sim/scenarios/menus.txt");
     }
@@ -1599,6 +1619,7 @@ class Run {
   std::vector<size_t> nevers_;  // the "never" steps, judged at the end
   // Menus (followMenus_)
   std::vector<MenuTable> menus_;  // sim/scenarios/menus.txt, empty when it cannot be read
+  std::string menusProblem_;      // why it was refused (readMenus), or empty
   size_t menuScan_ = 0;
   std::string openTitle_;
   int row_ = -1;
