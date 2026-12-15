@@ -241,20 +241,6 @@ void keepNoOutcome(TestArea area);
 const __FlashStringHelper* dramSizeAssumedText();
 bool dramSizeAssumed();
 
-// The RAM that is free right now: the gap between the top of the heap and the
-// stack. Memory that was freed below the top of the heap is not in it, so
-// this is the least that is free, and the figure that matters: it is what a
-// deeper call or a larger screen has left.
-uint16_t freeRamBytes();
-void paintFreeRam();         // once, at the start of setup()
-uint16_t minFreeRamBytes();  // the least free there has been since
-
-// Writes what a support request needs to the serial log, between a
-// "Report: BEGIN" and a "Report: END" line: the firmware, how it was built,
-// the display, what is set, and what the tests said when they last ran.
-// Nothing is read from the Model I for it. About sends it on RIGHT.
-void logSystemReport();
-
 // The serial log's calls - logInfo() and the others, LOG_DEBUG - for every
 // file that includes this one.
 #include "./Log.h"

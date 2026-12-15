@@ -9,6 +9,7 @@
 
 #include "./BusScope.h"
 #include "./Buttons.h"
+#include "./FreeRam.h"
 #include "./ScreenFactory.h"
 #include "./StatusLed.h"
 #include "./Texts.h"

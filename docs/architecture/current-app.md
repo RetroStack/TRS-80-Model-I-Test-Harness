@@ -201,7 +201,8 @@ host-tested checks see it: `Model1Io` with the bus held, whose writes `WriteGuar
 the blocks they may reach, `BusListener` without), `ControlLines.{h,cpp}`,
 `StatusLed.h`, `ConsoleStyle.h`, `ConsoleAccess.h` (what several consoles do alike, as free
 functions), `Texts.{h,cpp}`, `Log.{h,cpp}` (the harness's log calls, through `Globals.logger`;
-`globals.h` includes it), `Buttons.h`, `ScreenFactory.h`,
+`globals.h` includes it), `SystemReport.{h,cpp}` (the report About writes to the log),
+`FreeRam.{h,cpp}` (free RAM now, and the least since the start), `Buttons.h`, `ScreenFactory.h`,
 `MemoryDump.{h,cpp}`, `AutoForward.h`, `Ledger.{h,cpp}` (the ledger read from `Globals` for
 the screen and for the log), `EdgePin39.h` (the one place that names connector pin 39).
 

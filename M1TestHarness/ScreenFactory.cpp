@@ -1,5 +1,6 @@
 #include "./ScreenFactory.h"
 
+#include "./FreeRam.h"
 #include "./globals.h"
 
 namespace {
