@@ -9,10 +9,10 @@
 
 #include "CassetteChecks.h"
 
+using CassetteChecks::Step;
+
 void setUp() {}
 void tearDown() {}
-
-using CassetteChecks::Step;
 
 namespace {
 

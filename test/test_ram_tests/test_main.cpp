@@ -303,6 +303,8 @@ void test_the_unique_value_differs_between_offsets_256_apart() {
   }
 }
 
+namespace {
+
 // Stock video RAM - seven chips, bit 6 made by a gate - with A6 lost on its
 // way to them: the cells of 3C40-3C7F are those of 3C00-3C3F, and so on in
 // every 128 bytes.
@@ -322,6 +324,8 @@ struct VideoRamWithoutA6 {
     return (uint16_t)((uint16_t)(address - Model1Memory::VIDEO_START) & 0x03BF);
   }
 };
+
+}  // namespace
 
 void test_an_a6_alias_in_stock_video_ram_is_found_by_address_uniqueness() {
   // Two offsets one address line apart differ in the value bit of that line.

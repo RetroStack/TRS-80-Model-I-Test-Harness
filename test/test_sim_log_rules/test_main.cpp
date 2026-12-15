@@ -9,8 +9,8 @@
 
 #include "LogRules.h"
 
-void setUp(void) {}
-void tearDown(void) {}
+void setUp() {}
+void tearDown() {}
 
 namespace {
 
@@ -122,7 +122,7 @@ void test_a_start_again_begins_the_rules_again() {
                "answers no START of DRAM");
 }
 
-int main(void) {
+int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_the_lines_of_a_start_keep_both_rules);
   RUN_TEST(test_a_line_of_101_characters_is_one_too_long);

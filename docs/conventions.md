@@ -177,11 +177,13 @@ instead of skipping it.
 What runs on the host - the host tests, the board model and the simulated bench - follows the
 firmware's conventions, with these differences:
 
-- A test program is `test/test_<subject>/test_main.cpp`; every test in it is registered with
-  `RUN_TEST` (`scripts/check.sh`, rule 16).
+- A test program is `test/test_<subject>/test_main.cpp`, in the skeleton of `test/README.md`
+  ("Writing a test"); every test in it is registered with `RUN_TEST` (`scripts/check.sh`,
+  rule 16).
 - A helper that two test programs need lives in `test/support/`: `ModelIo.h`
-  (`BasicModelIo`), `Model1Memory.h`, `DiagnosisKit.h` (the dictionaries and a part's number),
-  `boardsim/BareCable.h`. A source of the fault tables is not one of them; a helper that would
+  (`BasicModelIo`), `Model1Memory.h`, `DiagnosisKit.h` (the dictionaries, a part's number, a
+  machine judged), `boardsim/BareCable.h`; so does a header a tool shares with its test
+  (`LedgerReplay.h`). A source of the fault tables is not one of them; a helper that would
   have to change one waits for a regeneration.
 - Includes name the header alone (`#include "Probes.h"`, `#include "boardsim/SimBus.h"`): the
   test build has `M1TestHarness/`, `test/support/` and `sim/` on its include path.

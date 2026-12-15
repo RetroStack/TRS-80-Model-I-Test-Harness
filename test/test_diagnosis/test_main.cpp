@@ -19,6 +19,13 @@ using Diagnosis::PartState;
 using Diagnosis::Test;
 using Diagnosis::Verdict;
 using Diagnosis::Verdicts;
+using DiagnosisKit::diagnose;
+using DiagnosisKit::Diagnosed;
+using DiagnosisKit::EI;
+using DiagnosisKit::partIndex;
+using DiagnosisKit::REV_G;
+using DiagnosisKit::stateOf;
+using DiagnosisKit::suspectCount;
 using FaultDictionary::Dictionary;
 using FaultDictionary::Part;
 using PartLookup::checkedPart;
@@ -467,18 +474,6 @@ void test_faults_only_the_interface_check_sees_make_it_the_next_test() {
 // ---------------------------------------------------------------------------
 // The Rev G dictionary, with evidence from the board model
 // ---------------------------------------------------------------------------
-
-namespace {
-
-using DiagnosisKit::diagnose;
-using DiagnosisKit::Diagnosed;
-using DiagnosisKit::EI;
-using DiagnosisKit::partIndex;
-using DiagnosisKit::REV_G;
-using DiagnosisKit::stateOf;
-using DiagnosisKit::suspectCount;
-
-}  // namespace
 
 void test_the_dictionary_fits_the_verdicts() {
   TEST_ASSERT_TRUE(REV_G.classCount <= Diagnosis::MAX_CLASSES);

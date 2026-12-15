@@ -12,6 +12,8 @@
 #include "SignalRules.h"
 
 using SignalRules::BusPattern;
+using SignalRules::GeneratorLine;
+using SignalRules::GeneratorSetting;
 using SignalRules::LineDrive;
 using SignalRules::SignalHazard;
 
@@ -303,9 +305,6 @@ void test_count_periods() {
 // The settings as a list, and the hazard of choosing any option of one: a
 // pop-up can go straight to a level a press reaches only through others.
 // ---------------------------------------------------------------------------
-
-using SignalRules::GeneratorLine;
-using SignalRules::GeneratorSetting;
 
 namespace {
 

@@ -22,6 +22,10 @@
 
 using Diagnosis::Evidence;
 using Diagnosis::PartState;
+using DiagnosisKit::EI;
+using DiagnosisKit::PAIR;
+using DiagnosisKit::partIndex;
+using DiagnosisKit::REV_G;
 using FaultDictionary::Dictionary;
 using PartLookup::checkedPart;
 using SwapCheck::Outcome;
@@ -32,9 +36,6 @@ void tearDown() {}
 
 namespace {
 
-using DiagnosisKit::EI;
-using DiagnosisKit::PAIR;
-using DiagnosisKit::REV_G;
 const Dictionary* const TABLES[] = {&REV_G, &EI, &PAIR};
 
 const uint16_t BUS = SwapCheck::bitOf(TestArea::BUS_CHECK);
@@ -42,8 +43,6 @@ const uint16_t DETECTION = SwapCheck::bitOf(TestArea::DETECTION);
 const uint16_t ROM = SwapCheck::bitOf(TestArea::ROM);
 const uint16_t DRAM_SUITE = SwapCheck::bitOf(TestArea::DRAM);
 const uint16_t QUICK = (uint16_t)(BUS | DETECTION | ROM);
-
-using DiagnosisKit::partIndex;
 
 void valueOf(const Dictionary& dictionary, uint8_t index, char* value) {
   FaultDictionary::Part part;

@@ -132,7 +132,7 @@ line for line. A report of 1.6.0 to 1.7.0 has no `Ledger: map` lines in its ledg
 leaves them out there too, and says so.
 
 ```sh
-c++ -std=gnu++11 -I M1TestHarness scripts/diagnosis/replay.cpp -o replay
+c++ -std=gnu++11 -I M1TestHarness -I test/support scripts/diagnosis/replay.cpp -o replay
 ./replay serial.log
 ```
 
@@ -173,3 +173,46 @@ header, so the same file compiles for the AVR and for the host.
 Each test is a `void test_...()` function and a `RUN_TEST(test_...)` line in its program's
 `main()`. A function without its line compiles and never runs; `scripts/check.sh` (rule 16)
 fails on one.
+
+Every program has the same skeleton, in this order (`test_count_of` is the shortest):
+
+```cpp
+// What the program holds the code to - the header it tests - and why.
+#include <stdint.h>
+#include <unity.h>
+
+#include <vector>
+
+#include "CountOf.h"
+#include "boardsim/SimBus.h"
+
+using BoardSim::SimBus;
+
+void setUp() {}
+void tearDown() {}
+
+namespace {
+
+// The helpers: fakes, tables, assertions.
+
+}  // namespace
+
+void test_a_local_array_is_counted() {
+  // ...
+}
+
+int main(int, char**) {
+  UNITY_BEGIN();
+  RUN_TEST(test_a_local_array_is_counted);
+  return UNITY_END();
+}
+```
+
+- The system's headers and `unity.h` come first, then the project's, quoted and by name
+  (`docs/conventions.md`, 1.8); clang-format sorts them into those blocks.
+- `using` declarations stand at file scope, before `setUp()`.
+- Every helper - a function, a type, a table - is in the anonymous namespace. A group of
+  tests with helpers of their own may open it again just before them: it is the same
+  namespace. The tests are not in it, and are not `static`.
+- What a class of a test program keeps private starts with an underscore (`_bus`), as in the
+  firmware; the board model and the bench end theirs in one (`file_`).

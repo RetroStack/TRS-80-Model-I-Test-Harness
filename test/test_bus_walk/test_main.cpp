@@ -10,6 +10,8 @@
 #include "SignalRules.h"
 
 using SignalRules::BusPattern;
+using SignalRules::GeneratorLine;
+using SignalRules::LineDrive;
 
 void setUp() {}
 void tearDown() {}
@@ -269,9 +271,6 @@ void test_any_move_goes_by_allowed_addresses_only() {
 // ---------------------------------------------------------------------------
 // Walk all
 // ---------------------------------------------------------------------------
-
-using SignalRules::GeneratorLine;
-using SignalRules::LineDrive;
 
 namespace {
 

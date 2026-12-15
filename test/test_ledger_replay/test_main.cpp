@@ -1,4 +1,4 @@
-// The replay of a ledger from a serial log (scripts/diagnosis/LedgerReplay.h):
+// The replay of a ledger from a serial log (test/support/LedgerReplay.h):
 // the evidence lines read back as the firmware writes them (LedgerLog.h),
 // and ledgers the simulated bench logged computed again, line for line.
 #include <stdint.h>
@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-#include "../../scripts/diagnosis/LedgerReplay.h"
+#include "LedgerReplay.h"
 
 void setUp() {}
 void tearDown() {}
@@ -379,7 +379,7 @@ void test_an_earlier_ledger_is_not_replayed_for_the_last() {
              "passed= has 39 digits");
 }
 
-int main() {
+int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_a_set_is_written_byte_by_byte_the_first_first);
   RUN_TEST(test_the_evidence_lines_read_back_as_they_are_written);

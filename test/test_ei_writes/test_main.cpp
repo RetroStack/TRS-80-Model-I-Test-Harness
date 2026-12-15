@@ -295,7 +295,7 @@ void test_the_registers_are_put_back_within_the_list() {
   TEST_ASSERT_EQUAL_HEX8(0x07, ei.sector);
 }
 
-int main() {
+int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_a_sound_interface_passes_and_the_printer_port_is_not_written);
   RUN_TEST(test_with_the_plug_each_printer_bit_comes_back);

@@ -95,7 +95,7 @@ void test_the_module_is_the_largest_that_fits() {
   TEST_ASSERT_EQUAL_UINT8(0, QrPicture::moduleFor(28, 100, 25));
 }
 
-int main() {
+int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_the_help_code_is_what_the_encoder_makes_of_the_link);
   RUN_TEST(test_every_panel_shows_the_code_and_its_text);

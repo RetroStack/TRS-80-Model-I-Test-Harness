@@ -588,8 +588,12 @@ void test_what_the_memory_cannot_tell() {
   TEST_ASSERT_TRUE(Target::needsConfirmation(proposed));
 }
 
+namespace {
+
 // The bare cable, with the harness holding its bus (BareCable.h).
 typedef BoardSim::BareCableMachine BareCable;
+
+}  // namespace
 
 void test_the_bare_cable_is_asked_and_stays_nothing() {
   // What is written there goes into nothing: a bus that nobody drives gives

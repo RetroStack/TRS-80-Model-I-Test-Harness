@@ -100,7 +100,7 @@ void test_the_bits_past_the_symbol_stay_clear() {
   }
 }
 
-int main() {
+int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_every_forced_mask_gives_the_reference_symbol);
   RUN_TEST(test_the_mask_the_penalty_rules_choose_is_the_reference_one);

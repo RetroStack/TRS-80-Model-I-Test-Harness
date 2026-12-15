@@ -68,12 +68,16 @@ void test_an_address_is_in_a_region_from_its_start_to_one_before_its_end() {
 // Layout
 // ---------------------------------------------------------------------------
 
+namespace {
+
 void assertLayout(uint16_t width, uint8_t bytes, bool text, bool compact) {
   const MemoryViewer::Layout layout = MemoryViewer::layoutFor(width, 200);
   TEST_ASSERT_EQUAL_UINT8_MESSAGE(bytes, layout.bytesPerLine, "bytes per line");
   TEST_ASSERT_EQUAL_MESSAGE(text, layout.showText, "text column");
   TEST_ASSERT_EQUAL_MESSAGE(compact, layout.compactPosition, "compact position line");
 }
+
+}  // namespace
 
 void test_layout_for_each_panel_width() {
   assertLayout(480, 16, true, false);  // 80 characters: 7 + 4 x 16 = 71

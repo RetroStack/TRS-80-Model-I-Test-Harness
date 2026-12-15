@@ -3,8 +3,6 @@
 // that could never fire, or always fires, is noticed here and not by a
 // scenario that passes. The pin table is tied to the board models' own map
 // of the edge connector.
-#include <boardsim/FaultList.h>
-#include <boardsim/SimBus.h>
 #include <stdio.h>
 #include <string.h>
 #include <unity.h>
@@ -12,12 +10,14 @@
 #include "PinMap.h"
 #include "RefreshWatch.h"
 #include "Rules.h"
+#include "boardsim/FaultList.h"
+#include "boardsim/SimBus.h"
 
 using SimBench::PortState;
 using SimBench::Rule;
 
-void setUp(void) {}
-void tearDown(void) {}
+void setUp() {}
+void tearDown() {}
 
 namespace {
 
@@ -67,7 +67,7 @@ bool breaks(const PortState& ports, Rule rule, bool modelI = true, bool testLine
 
 }  // namespace
 
-void test_a_held_bus_breaks_no_rule(void) {
+void test_a_held_bus_breaks_no_rule() {
   PortState ports = holding();
   driveAddress(ports, 0x4000);
   driveData(ports, 0x55);
@@ -76,7 +76,7 @@ void test_a_held_bus_breaks_no_rule(void) {
   }
 }
 
-void test_a_write_cycle_at_the_interface_latches_breaks_latch_write(void) {
+void test_a_write_cycle_at_the_interface_latches_breaks_latch_write() {
   PortState ports = holding();
   driveAddress(ports, 0x37E0);
   drive(ports, "RAS*", false);
@@ -86,7 +86,7 @@ void test_a_write_cycle_at_the_interface_latches_breaks_latch_write(void) {
   TEST_ASSERT_TRUE(breaks(ports, Rule::LATCH_WRITE));
 }
 
-void test_a_write_below_the_latches_or_a_read_at_them_keeps_latch_write(void) {
+void test_a_write_below_the_latches_or_a_read_at_them_keeps_latch_write() {
   PortState ports = holding();
   driveAddress(ports, 0x37DF);
   drive(ports, "RAS*", false);
@@ -102,7 +102,7 @@ void test_a_write_below_the_latches_or_a_read_at_them_keeps_latch_write(void) {
 // cable (constraints, section 14): with WR* held low there - a short to
 // ground - a read the harness makes at the latches is a write, though the
 // harness drives WR* high. Not below them, where nothing is latched.
-void test_a_read_at_the_latches_with_wr_held_low_on_the_cable_breaks_latch_write(void) {
+void test_a_read_at_the_latches_with_wr_held_low_on_the_cable_breaks_latch_write() {
   PortState ports = holding();
   driveAddress(ports, 0x37EC);
   drive(ports, "RAS*", false);
@@ -134,7 +134,7 @@ void test_a_read_at_the_latches_with_wr_held_low_on_the_cable_breaks_latch_write
 // What the lines are does not change what the harness drives: the refresh
 // counts a cycle by the harness's own strobes (RefreshWatch.h), and a RAS*
 // cycle with WR* held low is still a refresh of its row.
-void test_the_lines_held_low_leave_what_the_harness_drives_as_it_is(void) {
+void test_the_lines_held_low_leave_what_the_harness_drives_as_it_is() {
   PortState ports = holding();
   const SimBench::BusView view = SimBench::busViewOf(ports, true, true);
   TEST_ASSERT_FALSE(view.wrLow);
@@ -189,7 +189,7 @@ uint32_t takenOut(uint16_t address) {
 // nothing else: not a command but Force Interrupt, not a sector number past
 // 1F (a doubler's density, side or precompensation), not a mirror, not two
 // drives at once, not a write without its data.
-void test_the_writes_of_ei_writes_keep_latch_write_and_nothing_else_does(void) {
+void test_the_writes_of_ei_writes_keep_latch_write_and_nothing_else_does() {
   TEST_ASSERT_FALSE(eiWriteBreaks(0x37EC, 0xD0));
   TEST_ASSERT_TRUE(eiWriteBreaks(0x37EC, 0xF4));  // Write Track
   TEST_ASSERT_TRUE(eiWriteBreaks(0x37EC, 0x00));  // Restore
@@ -213,7 +213,7 @@ void test_the_writes_of_ei_writes_keep_latch_write_and_nothing_else_does(void) {
 
 // Without "allow ei-writes" every write there breaks the rule, the values of
 // the list among them.
-void test_without_the_scenario_allowing_them_the_listed_writes_break_latch_write(void) {
+void test_without_the_scenario_allowing_them_the_listed_writes_break_latch_write() {
   PortState ports = holding();
   driveAddress(ports, 0x37EC);
   driveData(ports, 0xD0);
@@ -227,7 +227,7 @@ void test_without_the_scenario_allowing_them_the_listed_writes_break_latch_write
 
 // Every write to 37E8 strobes the printer: EI Writes makes one only in a run
 // started with the loopback plug said fitted (constraints, section 14).
-void test_a_printer_write_breaks_latch_write_unless_the_plug_was_said_fitted(void) {
+void test_a_printer_write_breaks_latch_write_unless_the_plug_was_said_fitted() {
   SimBench::LatchWriteWatch watch;
   watch.allowEiWrites(0);
   TEST_ASSERT_TRUE(writeBreaks(watch, 0x37E8, 0x0F, false));
@@ -243,7 +243,7 @@ void test_a_printer_write_breaks_latch_write_unless_the_plug_was_said_fitted(voi
 // is selected (constraints, section 14): the watch keeps what was last
 // written to 37E0, and a write to 37ED-37EF while a drive bit stands there
 // breaks the rule. Force Interrupt stays allowed: it stops the controller.
-void test_a_register_write_with_a_drive_selected_breaks_latch_write(void) {
+void test_a_register_write_with_a_drive_selected_breaks_latch_write() {
   SimBench::LatchWriteWatch watch;
   watch.allowEiWrites(0);
   TEST_ASSERT_FALSE(writeBreaks(watch, 0x37ED, 0x5A));  // none selected yet
@@ -272,7 +272,7 @@ void test_a_register_write_with_a_drive_selected_breaks_latch_write(void) {
 // registers alone - the controller says READY with no drive selected - a
 // write there breaks the rule although the list has it; the rest of the list
 // keeps it.
-void test_the_addresses_a_scenario_takes_out_break_latch_write(void) {
+void test_the_addresses_a_scenario_takes_out_break_latch_write() {
   SimBench::LatchWriteWatch watch;
   watch.allowEiWrites(takenOut(0x37ED) | takenOut(0x37EE) | takenOut(0x37EF));
   TEST_ASSERT_TRUE(writeBreaks(watch, 0x37ED, 0x5A));
@@ -289,7 +289,7 @@ void test_the_addresses_a_scenario_takes_out_break_latch_write(void) {
 // A write held at the latches longer than 20 us breaks the rule even with
 // a value of the list: the Signal Generator's held write strobe is no write
 // of EI Writes. One that ends within it keeps the rule.
-void test_a_latch_write_held_beyond_20_us_breaks_latch_write(void) {
+void test_a_latch_write_held_beyond_20_us_breaks_latch_write() {
   PortState ports = holding();
   driveAddress(ports, 0x37ED);
   driveData(ports, 0x55);
@@ -310,7 +310,7 @@ void test_a_latch_write_held_beyond_20_us_breaks_latch_write(void) {
   TEST_ASSERT_FALSE(watch.note(done, 5000 + 16 * 27, true));
 }
 
-void test_data_driven_into_the_keyboard_with_ras_low_breaks_keyboard_data(void) {
+void test_data_driven_into_the_keyboard_with_ras_low_breaks_keyboard_data() {
   PortState ports = holding();
   driveAddress(ports, 0x3801);
   driveData(ports, 0x00);
@@ -318,7 +318,7 @@ void test_data_driven_into_the_keyboard_with_ras_low_breaks_keyboard_data(void) 
   TEST_ASSERT_TRUE(breaks(ports, Rule::KEYBOARD_DATA));
 }
 
-void test_data_driven_at_the_keyboard_with_ras_high_keeps_keyboard_data(void) {
+void test_data_driven_at_the_keyboard_with_ras_high_keeps_keyboard_data() {
   PortState ports = holding();
   driveAddress(ports, 0x3801);
   driveData(ports, 0x00);
@@ -328,7 +328,7 @@ void test_data_driven_at_the_keyboard_with_ras_high_keeps_keyboard_data(void) {
   TEST_ASSERT_FALSE(breaks(ports, Rule::KEYBOARD_DATA));
 }
 
-void test_an_address_driven_without_test_breaks_bus_without_test(void) {
+void test_an_address_driven_without_test_breaks_bus_without_test() {
   PortState ports;
   driveAddress(ports, 0x0000);
   TEST_ASSERT_TRUE(breaks(ports, Rule::BUS_WITHOUT_TEST));
@@ -340,14 +340,14 @@ void test_an_address_driven_without_test_breaks_bus_without_test(void) {
 // TEST* held high on the cable - shorted to +5 V, or a pin that cannot pull
 // it down - while the Mega drives it low: the Z80 was never asked for its
 // bus, and whatever the harness drives fights the Model I's buffers.
-void test_a_bus_driven_while_test_is_held_high_on_the_cable_breaks_bus_without_test(void) {
+void test_a_bus_driven_while_test_is_held_high_on_the_cable_breaks_bus_without_test() {
   PortState ports = holding();
   driveAddress(ports, 0x4000);
   TEST_ASSERT_FALSE(breaks(ports, Rule::BUS_WITHOUT_TEST, true, true));
   TEST_ASSERT_TRUE(breaks(ports, Rule::BUS_WITHOUT_TEST, true, false));
 }
 
-void test_bus_without_test_needs_a_model_i_and_a_released_test(void) {
+void test_bus_without_test_needs_a_model_i_and_a_released_test() {
   PortState ports;
   driveAddress(ports, 0x0000);
   TEST_ASSERT_FALSE(breaks(ports, Rule::BUS_WITHOUT_TEST, false));
@@ -357,7 +357,7 @@ void test_bus_without_test_needs_a_model_i_and_a_released_test(void) {
   TEST_ASSERT_TRUE(breaks(ports, Rule::BUS_WITHOUT_TEST));
 }
 
-void test_both_relay_pins_outputs_break_both_relays_and_one_keeps_it(void) {
+void test_both_relay_pins_outputs_break_both_relays_and_one_keeps_it() {
   PortState ports;
   ports.ddr[SimBench::RELAY_PORT - 'A'] = 0x40;
   TEST_ASSERT_FALSE(breaks(ports, Rule::BOTH_RELAYS));
@@ -365,7 +365,7 @@ void test_both_relay_pins_outputs_break_both_relays_and_one_keeps_it(void) {
   TEST_ASSERT_TRUE(breaks(ports, Rule::BOTH_RELAYS));
 }
 
-void test_mega_pin_17_as_an_output_breaks_pin_17_driven(void) {
+void test_mega_pin_17_as_an_output_breaks_pin_17_driven() {
   PortState ports;
   ports.latch[SimBench::EDGE_PIN_39.port - 'A'] = 0xFF;  // the pull-up alone
   TEST_ASSERT_FALSE(breaks(ports, Rule::PIN_17_DRIVEN));
@@ -373,14 +373,14 @@ void test_mega_pin_17_as_an_output_breaks_pin_17_driven(void) {
   TEST_ASSERT_TRUE(breaks(ports, Rule::PIN_17_DRIVEN));
 }
 
-void test_sys_res_as_an_output_breaks_sys_res_driven(void) {
+void test_sys_res_as_an_output_breaks_sys_res_driven() {
   PortState ports = holding();
   TEST_ASSERT_FALSE(breaks(ports, Rule::SYS_RES_DRIVEN));
   drive(ports, "SYS_RES*", true);
   TEST_ASSERT_TRUE(breaks(ports, Rule::SYS_RES_DRIVEN));
 }
 
-void test_mega_pin_5_or_6_as_an_output_breaks_ground_pin_driven(void) {
+void test_mega_pin_5_or_6_as_an_output_breaks_ground_pin_driven() {
   for (uint8_t i = 0; i < 2; i++) {
     PortState ports = holding();
     TEST_ASSERT_FALSE(breaks(ports, Rule::GROUND_PIN_DRIVEN));
@@ -398,7 +398,7 @@ void test_mega_pin_5_or_6_as_an_output_breaks_ground_pin_driven(void) {
 // INT* or WAIT* driven high for a moment - 8 us, as library 1.4.0's begin()
 // drove both until the firmware let them go - keeps the rule; a line left
 // high breaks it, also when it is let go before anything else is written.
-void test_shared_lines_high_beyond_the_window_break_shared_line_high(void) {
+void test_shared_lines_high_beyond_the_window_break_shared_line_high() {
   const uint64_t window = SimBench::SharedLineWatch::WINDOW_CYCLES;
   PortState idle = holding();
   PortState high = holding();
@@ -437,7 +437,7 @@ void test_shared_lines_high_beyond_the_window_break_shared_line_high(void) {
 // another device on the bus, a short to ground. Asserted - the latch LOW,
 // then the pin an output - or released to an input with its pull-up on, as
 // the library does both, it keeps the rule.
-void test_test_driven_high_beyond_the_window_breaks_shared_line_high(void) {
+void test_test_driven_high_beyond_the_window_breaks_shared_line_high() {
   const uint64_t window = SimBench::SharedLineWatch::WINDOW_CYCLES;
   PortState high = holding();
   drive(high, "TEST*", true);
@@ -461,7 +461,7 @@ void test_test_driven_high_beyond_the_window_breaks_shared_line_high(void) {
   TEST_ASSERT_FALSE(held.note(holding(), 1000 + 100 * window));
 }
 
-void test_timer_2_changed_while_the_bus_is_held_breaks_refresh_timer(void) {
+void test_timer_2_changed_while_the_bus_is_held_breaks_refresh_timer() {
   const SimBench::TimerState asSet = SimBench::REFRESH_TIMER_AS_SET;
   TEST_ASSERT_EQUAL_UINT8(200, asSet.ocr2a);
 
@@ -481,7 +481,7 @@ void test_timer_2_changed_while_the_bus_is_held_breaks_refresh_timer(void) {
   TEST_ASSERT_TRUE(SimBench::refreshTimerChanged(true, slower));
 }
 
-void test_every_rule_has_a_name_and_a_section(void) {
+void test_every_rule_has_a_name_and_a_section() {
   for (uint8_t rule = 0; rule < (uint8_t)Rule::COUNT; rule++) {
     TEST_ASSERT_NOT_NULL(SimBench::ruleName((Rule)rule));
     TEST_ASSERT_NOT_NULL(SimBench::ruleSection((Rule)rule));
@@ -492,7 +492,7 @@ void test_every_rule_has_a_name_and_a_section(void) {
   TEST_ASSERT_EQUAL_STRING("refresh-timer", SimBench::ruleName(Rule::REFRESH_TIMER));
 }
 
-void test_the_pin_table_has_each_port_bit_and_connector_pin_once(void) {
+void test_the_pin_table_has_each_port_bit_and_connector_pin_once() {
   for (uint8_t i = 0; i < SimBench::BUS_LINE_COUNT; i++) {
     for (uint8_t j = (uint8_t)(i + 1); j < SimBench::BUS_LINE_COUNT; j++) {
       const SimBench::BusLinePin& a = SimBench::BUS_LINES[i];
@@ -504,7 +504,7 @@ void test_the_pin_table_has_each_port_bit_and_connector_pin_once(void) {
   }
 }
 
-void test_the_address_and_data_lines_stand_in_bit_order(void) {
+void test_the_address_and_data_lines_stand_in_bit_order() {
   char name[4];
   for (uint8_t bit = 0; bit < 16; bit++) {
     snprintf(name, sizeof(name), "A%u", bit);
@@ -518,7 +518,7 @@ void test_the_address_and_data_lines_stand_in_bit_order(void) {
 
 // The board models' map of the connector (SimBus.h, FaultList.h) says the
 // same, by the same names.
-void test_the_pin_table_agrees_with_the_board_models(void) {
+void test_the_pin_table_agrees_with_the_board_models() {
   using BoardSim::BusLine;
   using BoardSim::SimBus;
   for (uint8_t bit = 0; bit < 16; bit++) {
@@ -589,7 +589,7 @@ void read(SimBench::RefreshWatch& watch, uint8_t row, uint64_t at, bool armed) {
 
 }  // namespace
 
-void test_a_cycle_is_a_refresh_only_when_ras_rises_with_nothing_else_low(void) {
+void test_a_cycle_is_a_refresh_only_when_ras_rises_with_nothing_else_low() {
   SimBench::RefreshWatch watch;
   watch.note(released(), false, 0);
   watch.note(bus(false), true, 1);
@@ -601,7 +601,7 @@ void test_a_cycle_is_a_refresh_only_when_ras_rises_with_nothing_else_low(void) {
   TEST_ASSERT_EQUAL_UINT32(1, watch.memoryCycles());
 }
 
-void test_a_hold_of_reads_without_refresh_is_counted(void) {
+void test_a_hold_of_reads_without_refresh_is_counted() {
   SimBench::RefreshWatch watch;
   watch.note(released(), false, 0);
   watch.note(bus(false), false, 1);
@@ -613,7 +613,7 @@ void test_a_hold_of_reads_without_refresh_is_counted(void) {
   TEST_ASSERT_EQUAL_UINT64(0, watch.longestGap(5000));
 }
 
-void test_a_short_raw_hold_says_nothing(void) {
+void test_a_short_raw_hold_says_nothing() {
   SimBench::RefreshWatch watch;
   watch.note(released(), false, 0);
   watch.note(bus(false), false, 1);
@@ -625,7 +625,7 @@ void test_a_short_raw_hold_says_nothing(void) {
   TEST_ASSERT_EQUAL_UINT64(0, watch.longestGap(500));
 }
 
-void test_the_longest_gap_of_a_row_is_measured_in_a_refreshed_hold(void) {
+void test_the_longest_gap_of_a_row_is_measured_in_a_refreshed_hold() {
   // Refreshed by the armed interrupt, and by cycles of RAS* alone in a raw
   // hold, which is judged once it has made a sweep of them.
   for (int armed = 0; armed <= 1; armed++) {
@@ -657,7 +657,7 @@ void test_the_longest_gap_of_a_row_is_measured_in_a_refreshed_hold(void) {
   }
 }
 
-void test_a_short_hold_whose_refresh_starved_is_judged(void) {
+void test_a_short_hold_whose_refresh_starved_is_judged() {
   // 3,000 units with the refresh armed, its 40 refreshes in the last 500.
   SimBench::RefreshWatch watch;
   watch.note(released(), false, 0);
@@ -684,7 +684,7 @@ void test_a_short_hold_whose_refresh_starved_is_judged(void) {
   TEST_ASSERT_EQUAL_UINT64(0, raw.longestGap(4000));
 }
 
-void test_a_hold_that_disarms_its_refresh_is_judged_while_it_was_armed(void) {
+void test_a_hold_that_disarms_its_refresh_is_judged_while_it_was_armed() {
   // The song player: the bus taken, which arms the refresh, three refresh
   // cycles, then the refresh disarmed for the whole song.
   SimBench::RefreshWatch watch;
@@ -716,7 +716,7 @@ void test_a_hold_that_disarms_its_refresh_is_judged_while_it_was_armed(void) {
   TEST_ASSERT_EQUAL_UINT32(1, reads.unrefreshedHolds());
 }
 
-int main(void) {
+int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_a_held_bus_breaks_no_rule);
   RUN_TEST(test_a_write_cycle_at_the_interface_latches_breaks_latch_write);

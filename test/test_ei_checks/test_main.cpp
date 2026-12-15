@@ -98,11 +98,6 @@ struct SlowRiseIo {
   uint32_t sinceLetGo;
 };
 
-}  // namespace
-
-// INT* read at once after the read that lets it go has not risen yet, and
-// the check would say the interface never lets go. Read once it has had
-// time to rise, it has; the count of a second is the same.
 // The interface's clock latch as its netlist has it (docs/reference/
 // expansion-interface.md, "Latch semantics"): the strobe of a read of 37E0
 // holds the first flip-flop set, so a 40 Hz edge that falls during a read is
@@ -138,6 +133,8 @@ struct LatchIo {
   }
 };
 
+}  // namespace
+
 // A clock that runs is seen to set its bit, wherever its edges fall. Asked by
 // reading 37E0 once a millisecond, an edge ten milliseconds in fell during
 // the tenth read and was lost, and the next came after the 30 ms: a healthy
@@ -159,6 +156,9 @@ void test_a_stopped_clock_does_not_set_its_bit() {
   TEST_ASSERT_FALSE(EiChecks::setsAt(io, EiChecks::STATUS));
 }
 
+// INT* read at once after the read that lets it go has not risen yet, and
+// the check would say the interface never lets go. Read once it has had
+// time to rise, it has; the count of a second is the same.
 void test_int_is_read_once_it_has_had_time_to_rise() {
   EiMachine soon;
   SlowRiseIo raw(soon);

@@ -6,8 +6,8 @@
 // line are parsed, and the ledger is computed from the tables and rules of
 // this tree and written as the harness writes it. Evidence lines it cannot
 // read - of 1.3.0 to 1.5.x, whose probes were others, or garbled in the
-// capture - are refused with the reason. replay.cpp is the tool,
-// test/test_ledger_replay its test. Host only.
+// capture - are refused with the reason. scripts/diagnosis/replay.cpp is the
+// tool, test/test_ledger_replay its test. Host only.
 
 #include <ctype.h>
 #include <stdio.h>

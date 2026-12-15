@@ -22,6 +22,10 @@
 
 using BoardSim::RevGWithEiMachine;
 using Diagnosis::PartState;
+using DiagnosisKit::diagnose;
+using DiagnosisKit::Diagnosed;
+using DiagnosisKit::PAIR;
+using DiagnosisKit::suspectCount;
 using FaultDictionary::Dictionary;
 using PartLookup::checkedEiPart;
 using PartLookup::checkedPart;
@@ -31,10 +35,6 @@ void tearDown() {}
 
 namespace {
 
-using DiagnosisKit::diagnose;
-using DiagnosisKit::Diagnosed;
-using DiagnosisKit::PAIR;
-using DiagnosisKit::suspectCount;
 const Dictionary& EI_ALONE = DiagnosisKit::EI;
 
 PartState ofInterface(const Diagnosed& diagnosed, const char* ref) {

@@ -12,6 +12,9 @@
 #include "Paging.h"
 #include "Panels.h"
 
+void setUp() {}
+void tearDown() {}
+
 namespace {
 
 enum Mode { AUTO_CLEAR, WAIT_BUTTON };

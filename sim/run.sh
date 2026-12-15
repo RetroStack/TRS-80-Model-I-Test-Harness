@@ -150,7 +150,7 @@ if [ ! -x "$bench" ] || [ -n "$(find sim/bench.cpp sim/*.h test/support/boardsim
   # prints its report and the bench runs on, and can still exit 0; a bench
   # built so stays until a source changes: remove sim/build/bench to go back).
   c++ -std=gnu++11 -O2 -Wall -Wextra -Werror ${CXXFLAGS:-} \
-    -I sim -isystem sim/build/simavr/include -I test/support \
+    -I sim -isystem sim/build/simavr/include -I test/support -I M1TestHarness \
     sim/bench.cpp sim/build/simavr/libsimavr.a -o "$bench" || exit 2
 fi
 

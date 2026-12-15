@@ -650,6 +650,10 @@ new, which makes it a minor version.
   `Timing.h`, and `test_timing` runs it: the first press asks, a button while the question
   is open answers it, the stick that asked and is still pushed does not, and a press once it
   has lapsed asks again. Signal Gen and the oscilloscope ask theirs through one function too.
+- The host test programs follow one skeleton, which `test/README.md` ("Writing a test")
+  shows, and include the project's headers by name. The code the ledger's replay shares with
+  its test, `LedgerReplay.h`, is in `test/support/` now: `scripts/diagnosis/replay.cpp`
+  builds with `-I M1TestHarness -I test/support`.
 
 ### Simulated bench
 

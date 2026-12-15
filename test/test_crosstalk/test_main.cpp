@@ -22,12 +22,12 @@
 #include "boardsim/ProbeRun.h"
 #include "boardsim/SimBus.h"
 
+using namespace Crosstalk;
+
 void setUp() {}
 void tearDown() {}
 
 namespace {
-
-using namespace Crosstalk;
 
 struct ModelBus {
   std::vector<std::pair<uint8_t, uint8_t> > bridges;
@@ -327,34 +327,36 @@ void test_on_a_rev_a_board_the_lines_it_keeps_driving_are_not_pulled() {
 // On the board models
 // ---------------------------------------------------------------------------
 
+namespace {
+
 // The check's bus on a SimBus, the harness's pins on a connector of the
 // models: an input whose latch is high has its pull-up on, as on the Mega.
 // SYS_RES* and INT_ACK* are left as they are, as the bus check leaves them.
 // The models keep no charge, so nothing is waited for.
 struct BoardBus {
-  explicit BoardBus(BoardSim::SimBus& bus) : bus_(bus) {}
+  explicit BoardBus(BoardSim::SimBus& bus) : _bus(bus) {}
 
   void prepare() {
-    bus_.configDataBus(false);
-    bus_.writeDataBus(0xFF);
-    bus_.configAddressBus(false);
-    bus_.writeAddressBus(0xFFFF);
+    _bus.configDataBus(false);
+    _bus.writeDataBus(0xFF);
+    _bus.configAddressBus(false);
+    _bus.writeAddressBus(0xFFFF);
     for (uint8_t i = 0; i < ControlLines::COUNT; i++) {
-      if (control(i) != BoardSim::BusLine::TEST && control(i) != BoardSim::BusLine::SYS_RES &&
-          control(i) != BoardSim::BusLine::INT_ACK) {
-        bus_.configLine(control(i), false);
-        bus_.writeLine(control(i), true);
+      if (_control(i) != BoardSim::BusLine::TEST && _control(i) != BoardSim::BusLine::SYS_RES &&
+          _control(i) != BoardSim::BusLine::INT_ACK) {
+        _bus.configLine(_control(i), false);
+        _bus.writeLine(_control(i), true);
       }
     }
   }
 
   Levels read() const {
     Levels levels;
-    levels.data = bus_.readDataBus();
-    levels.address = bus_.readAddressBus();
+    levels.data = _bus.readDataBus();
+    levels.address = _bus.readAddressBus();
     levels.control = 0;
     for (uint8_t i = 0; i < ControlLines::COUNT; i++) {
-      if (bus_.readLine(control(i))) {
+      if (_bus.readLine(_control(i))) {
         levels.control = (uint16_t)(levels.control | (1U << i));
       }
     }
@@ -364,27 +366,27 @@ struct BoardBus {
   // Level before direction, as the firmware does it.
   void pull(uint8_t line) {
     if (line < ADDRESS_FIRST) {
-      bus_.writeDataBus((uint8_t)~(1U << line));
-      bus_.configDataPins((uint8_t)(1U << line));
+      _bus.writeDataBus((uint8_t)~(1U << line));
+      _bus.configDataPins((uint8_t)(1U << line));
     } else if (line < CONTROL_FIRST) {
-      bus_.writeAddressBus((uint16_t)~(1U << (line - ADDRESS_FIRST)));
-      bus_.configAddressPins((uint16_t)(1U << (line - ADDRESS_FIRST)));
+      _bus.writeAddressBus((uint16_t)~(1U << (line - ADDRESS_FIRST)));
+      _bus.configAddressPins((uint16_t)(1U << (line - ADDRESS_FIRST)));
     } else {
-      bus_.writeLine(control(line - CONTROL_FIRST), false);
-      bus_.configLine(control(line - CONTROL_FIRST), true);
+      _bus.writeLine(_control(line - CONTROL_FIRST), false);
+      _bus.configLine(_control(line - CONTROL_FIRST), true);
     }
   }
 
   void release(uint8_t line) {
     if (line < ADDRESS_FIRST) {
-      bus_.configDataPins(0);
-      bus_.writeDataBus(0xFF);
+      _bus.configDataPins(0);
+      _bus.writeDataBus(0xFF);
     } else if (line < CONTROL_FIRST) {
-      bus_.configAddressPins(0);
-      bus_.writeAddressBus(0xFFFF);
+      _bus.configAddressPins(0);
+      _bus.writeAddressBus(0xFFFF);
     } else {
-      bus_.configLine(control(line - CONTROL_FIRST), false);
-      bus_.writeLine(control(line - CONTROL_FIRST), true);
+      _bus.configLine(_control(line - CONTROL_FIRST), false);
+      _bus.writeLine(_control(line - CONTROL_FIRST), true);
     }
   }
 
@@ -392,11 +394,11 @@ struct BoardBus {
 
  private:
   // A control line in the check's order, which is ControlLine's.
-  static BoardSim::BusLine control(uint8_t line) {
+  static BoardSim::BusLine _control(uint8_t line) {
     return BoardSim::LinePins::lineOf(line);
   }
 
-  BoardSim::SimBus& bus_;
+  BoardSim::SimBus& _bus;
 };
 
 Result checkOnBoard(BoardSim::SimBus& bus, bool revA = false, uint16_t leftOut = 0) {
@@ -415,6 +417,8 @@ void assertNoPair(const Result& result, const char* board) {
   TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, result.count, message);
   TEST_ASSERT_FALSE_MESSAGE(result.more, board);
 }
+
+}  // namespace
 
 void test_healthy_model_i_boards_have_no_lines_that_follow_each_other() {
   // Rev A keeps driving RAS*, CAS* and MUX: not pulled there, as the bus

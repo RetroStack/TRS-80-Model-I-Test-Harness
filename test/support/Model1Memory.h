@@ -68,40 +68,40 @@ class Model1Memory {
     if (address < ROM_END) {
       return _cells[address];
     }
-    if (isVideo(address) && _videoFitted) {
+    if (_isVideo(address) && _videoFitted) {
       uint8_t value = _cells[address];
       if (!_lowerCaseMod) {
         // Bit 6 is not stored: it is NOR(bit 5, bit 7).
         value = (uint8_t)((value & 0xBF) | (((value & 0xA0) == 0) ? 0x40 : 0x00));
       }
-      return applyStuck(address, value);
+      return _applyStuck(address, value);
     }
     if (address >= KEYBOARD_START && address < VIDEO_START) {
       return 0x00;
     }
-    if (isVideo(address)) {
+    if (_isVideo(address)) {
       return _lastWritten;  // no video RAM answering
     }
-    if (isDram(address)) {
-      const uint16_t cell = dramCell(address);
+    if (_isDram(address)) {
+      const uint16_t cell = _dramCell(address);
       if (_disturbed && cell == _disturbCell && _disturbReadsLeft > 0) {
         if (--_disturbReadsLeft == 0) {
           _cells[cell] ^= _disturbMask;  // this read returns the damaged value
         }
       }
-      return applyStuck(address, _cells[cell]);
+      return _applyStuck(address, _cells[cell]);
     }
     return _lastWritten;  // nothing drives the bus
   }
 
   void writeMemory(uint16_t address, uint8_t value) {
     _lastWritten = value;
-    if (isVideo(address)) {
+    if (_isVideo(address)) {
       if (_videoFitted) {
         _cells[address] = _lowerCaseMod ? value : (uint8_t)(value & 0xBF);
       }
-    } else if (isDram(address)) {
-      const uint16_t cell = dramCell(address);
+    } else if (_isDram(address)) {
+      const uint16_t cell = _dramCell(address);
       const uint8_t rising = (uint8_t)(~_cells[cell] & value);
       _cells[cell] = value;
       if (_coupled && cell == _aggressor && (rising & _couplingMask) != 0) {
@@ -166,21 +166,21 @@ class Model1Memory {
     bool level;
   };
 
-  static bool isVideo(uint16_t address) {
+  static bool _isVideo(uint16_t address) {
     return address >= VIDEO_START && address < DRAM_START;
   }
-  bool isDram(uint16_t address) const {
+  bool _isDram(uint16_t address) const {
     return address >= DRAM_START && address < _dramEnd;
   }
 
-  uint16_t dramCell(uint16_t address) const {
+  uint16_t _dramCell(uint16_t address) const {
     if (_repeatBytes == 0) {
       return address;
     }
     return (uint16_t)(DRAM_START + ((address - DRAM_START) % _repeatBytes));
   }
 
-  uint8_t applyStuck(uint16_t address, uint8_t value) const {
+  uint8_t _applyStuck(uint16_t address, uint8_t value) const {
     for (uint8_t i = 0; i < _stuckCount; i++) {
       if (address >= _stuck[i].first && address <= _stuck[i].last) {
         value = _stuck[i].level ? (uint8_t)(value | _stuck[i].mask)

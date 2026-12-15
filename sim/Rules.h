@@ -43,7 +43,7 @@
 #include <stdint.h>
 #include <string.h>
 
-#include "../M1TestHarness/EiWriteList.h"
+#include "EiWriteList.h"
 #include "PinMap.h"
 
 namespace SimBench {

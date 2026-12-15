@@ -3,17 +3,18 @@
 // Interrupt, Force Interrupt with no condition raising no interrupt, no edge
 // in a first look, and a retriggerable one-shot with the periods the
 // generated Expansion Interface gives it.
-#include <boardsim/FloppyChips.h>
-#include <boardsim/boards/BoardEi.h>
 #include <stdint.h>
 #include <string.h>
 #include <unity.h>
 
-void setUp() {}
-void tearDown() {}
+#include "boardsim/FloppyChips.h"
+#include "boardsim/boards/BoardEi.h"
 
 using BoardSim::FloppyController;
 using BoardSim::Monostable123;
+
+void setUp() {}
+void tearDown() {}
 
 namespace {
 
@@ -189,7 +190,7 @@ void test_b_rising_triggers_and_clear_holds_it_low() {
   TEST_ASSERT_FALSE(shot.step(0, 1, 0, 40));  // A falls, but CLR is low
 }
 
-int main() {
+int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_status_shows_ready_and_busy_until_force_interrupt);
   RUN_TEST(test_force_interrupt_raises_no_request_and_other_commands_do);

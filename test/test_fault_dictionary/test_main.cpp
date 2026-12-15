@@ -14,6 +14,11 @@
 #include "FaultDictionary.h"
 #include "boardsim/FaultList.h"
 
+using DiagnosisKit::classFailing;
+using DiagnosisKit::EI;
+using DiagnosisKit::PAIR;
+using DiagnosisKit::partIndex;
+using DiagnosisKit::REV_G;
 using FaultDictionary::Dictionary;
 using FaultDictionary::Member;
 using FaultDictionary::Part;
@@ -22,12 +27,6 @@ void setUp() {}
 void tearDown() {}
 
 namespace {
-
-using DiagnosisKit::classFailing;
-using DiagnosisKit::EI;
-using DiagnosisKit::PAIR;
-using DiagnosisKit::partIndex;
-using DiagnosisKit::REV_G;
 
 // How many faults of a part are in a class.
 uint8_t shareOf(const Dictionary& dictionary, int fault, uint8_t part) {
@@ -46,6 +45,8 @@ uint8_t shareOf(const Dictionary& dictionary, int fault, uint8_t part) {
 // ---------------------------------------------------------------------------
 // The tables hang together: each of these for all three
 // ---------------------------------------------------------------------------
+
+namespace {
 
 void every_class_fails_something_and_no_two_fail_the_same(const Dictionary& table) {
   TEST_ASSERT_GREATER_THAN_UINT16(100, table.classCount);  // 237, 135 and 318
@@ -162,6 +163,8 @@ void a_parts_detected_faults_are_the_ones_in_the_classes(const Dictionary& table
     TEST_ASSERT_TRUE(part.ref[0] != '\0' && strlen(part.ref) < FaultDictionary::REF_SIZE);
   }
 }
+
+}  // namespace
 
 void test_every_class_fails_something_and_no_two_fail_the_same() {
   every_class_fails_something_and_no_two_fail_the_same(REV_G);
@@ -338,6 +341,8 @@ void test_every_part_of_the_interface_table_is_on_the_interface() {
   TEST_ASSERT_EQUAL(-1, BoardSim::dictionaryPart(EI, "J4", FaultDictionary::MAIN_BOARD));
 }
 
+namespace {
+
 // An open input of a CMOS part may read right or wrong, which the model
 // cannot say (FaultList.h's apply() leaves it unsimulated): such faults fail
 // no probe for sure and make class 0, the one that fails nothing. With an
@@ -362,6 +367,8 @@ void class_0_is_the_interfaces_open_cmos_inputs(const Dictionary& table) {
   }
   TEST_ASSERT_EQUAL_STRING("Z19 (1), Z23 (6), Z24 (6)", members);
 }
+
+}  // namespace
 
 void test_class_0_is_the_interfaces_open_cmos_inputs() {
   class_0_is_the_interfaces_open_cmos_inputs(EI);

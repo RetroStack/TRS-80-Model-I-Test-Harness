@@ -83,14 +83,18 @@ void test_the_same_text_fits_every_width() {
       wrapped(text, 39));
 }
 
+namespace {
+
 // The lines of a text wrapped().
-static uint16_t linesOf(const char* wrappedText) {
+uint16_t linesOf(const char* wrappedText) {
   uint16_t count = 1;
   for (const char* c = wrappedText; *c != '\0'; c++) {
     count = (uint16_t)(count + (*c == '|' ? 1 : 0));
   }
   return count;
 }
+
+}  // namespace
 
 // The welcome on a 128x64 panel: the version, the warning and the prompt
 // fill the five lines of 21 characters a page that can wait holds there. A

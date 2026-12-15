@@ -8,13 +8,13 @@
 #include "KeyKit.h"
 #include "KeyboardEvidence.h"
 
-void setUp() {}
-void tearDown() {}
-
 using KeyboardEvidence::DonePage;
 using KeyboardEvidence::Lines;
 using KeyboardEvidence::Seen;
 using KeyKit::freshKeys;
+
+void setUp() {}
+void tearDown() {}
 
 namespace {
 
@@ -132,7 +132,7 @@ void test_nothing_pressed_and_nothing_ticked_records_nothing() {
   TEST_ASSERT_FALSE(KeyboardEvidence::linesOf(seen, page).empty());
 }
 
-int main() {
+int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_every_row_and_every_column_has_keys);
   RUN_TEST(test_one_key_shows_its_row_and_its_column);

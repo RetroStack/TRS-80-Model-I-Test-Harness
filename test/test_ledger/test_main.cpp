@@ -17,6 +17,8 @@
 
 using Diagnosis::PartState;
 using Diagnosis::Test;
+using DiagnosisKit::evidenceOf;
+using DiagnosisKit::REV_G;
 using FaultDictionary::Dictionary;
 using Ledger::Failure;
 using PartLookup::checkedPart;
@@ -25,9 +27,6 @@ void setUp() {}
 void tearDown() {}
 
 namespace {
-
-using DiagnosisKit::evidenceOf;
-using DiagnosisKit::REV_G;
 
 // A reader that keeps what it is told.
 struct Told : Ledger::Reader {

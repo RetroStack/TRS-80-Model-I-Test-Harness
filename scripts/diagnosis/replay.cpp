@@ -16,7 +16,7 @@
 // and no map line - a report of 1.6.0 to 1.7.0 - is replayed without them,
 // and the tool says so.
 //
-//   c++ -std=gnu++11 -I M1TestHarness scripts/diagnosis/replay.cpp -o replay
+//   c++ -std=gnu++11 -I M1TestHarness -I test/support scripts/diagnosis/replay.cpp -o replay
 //   ./replay serial.log          (or - for the standard input)
 
 #include <fstream>

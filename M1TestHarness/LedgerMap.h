@@ -73,7 +73,7 @@ inline bool mapLink(const FaultDictionary::Dictionary& dictionary, const Judged&
 
 // The ledger's last lines in the log, "Ledger: map <link>", one for each
 // board of the table, written through `put` - the firmware's log
-// (Ledger.cpp) and the replay of a log (scripts/diagnosis/LedgerReplay.h)
+// (Ledger.cpp) and the replay of a log (test/support/LedgerReplay.h)
 // alike. The 128x64 panels show no map: this is how their ledger has one.
 const uint8_t MAP_LINE_PREFIX = 12;  // "Ledger: map "
 

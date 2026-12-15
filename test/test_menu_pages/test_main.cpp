@@ -48,7 +48,7 @@ void test_a_long_name_is_cut_so_that_the_title_fits() {
   TEST_ASSERT_EQUAL_STRING("A name much longe 2/3", title);
 }
 
-int main() {
+int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_a_page_holds_the_rows_that_fit);
   RUN_TEST(test_a_menu_has_the_pages_its_rows_take);

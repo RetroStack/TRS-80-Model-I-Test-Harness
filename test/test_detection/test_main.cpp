@@ -155,11 +155,15 @@ void test_the_lower_case_probe_leaves_the_screen_as_it_found_it() {
 // ROM checksums of a bus that reads one value
 // ---------------------------------------------------------------------------
 
+namespace {
+
 // The sum of `count` bytes that are all `value`, as the library computes a
 // ROM checksum: modulo 65536.
-static uint16_t sumOf(uint8_t value, uint16_t count) {
+uint16_t sumOf(uint8_t value, uint16_t count) {
   return (uint16_t)((uint32_t)value * count);
 }
+
+}  // namespace
 
 void test_a_rom_area_that_reads_one_value_is_recognised() {
   // Nothing drives the bus and it reads FF, or 00: not a ROM.
