@@ -23,12 +23,12 @@ class CassetteSongPlayerMenu : public MenuScreen {
   const __FlashStringHelper* _getMenuItemConfigValueF(uint8_t index) override;
 
  private:
+  void _playSong(int songIndex);
+  void _showFooter(bool playing);
+
   uint8_t _titlePage = 0xFF;  // the page the title says (showMenuPage)
   RefusedRow _refused;
   HeldLineGate _heldLineGate;  // see HeldLineGate.h
-
-  void _playSong(int songIndex);
-  void _showFooter(bool playing);
 };
 
 #endif  // CASSETTE_SONG_PLAYER_MENU_H

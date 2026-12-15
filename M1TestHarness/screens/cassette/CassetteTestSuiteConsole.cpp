@@ -123,7 +123,7 @@ void CassetteTestSuiteConsole::_showConnectionInstructions() {
 
   printWrappedIn(*this, Ink::WARN,
                  TX("Takes the Model I's bus for some seconds. The motor relay clicks."));
-  printWrapped(*this, powerCycleNotice());
+  printWrapped(*this, Text::powerCycleNotice());
   println();
 
   printWrappedIn(*this, Ink::PROMPT, TX("Press any button to start, MENU to go back."));
@@ -243,7 +243,7 @@ void CassetteTestSuiteConsole::_runAllTests() {
   printWrappedIn(*this, Ink::WARN,
                  TX("Experimental: the limits come from the circuit and are not yet "
                     "confirmed on machines."));
-  printWrapped(*this, powerCycleNotice());
+  printWrapped(*this, Text::powerCycleNotice());
   println();
   printWrappedIn(*this, Ink::TEXT, Text::pressMenuForBack());
 

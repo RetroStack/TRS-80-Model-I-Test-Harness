@@ -84,7 +84,7 @@ Each is in docs/constraints.md; the section is in parentheses.
 - **`SYS_RES*` is never an output.** It is a gate output of the main board (25).
 - **The harness does not preserve the Model I's memory or program** (18). Do not write
   "save, test, restore" code: say on the screen that the test overwrites, as the RAM tests
-  do, and show `powerCycleNotice()`.
+  do, and show `Text::powerCycleNotice()`.
 - **Presence of memory is never tested by writing a value and reading it back** from the
   same address: where nothing answers, the bus echoes the last byte written (20).
 

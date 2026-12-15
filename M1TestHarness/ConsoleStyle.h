@@ -1,7 +1,10 @@
 #ifndef CONSOLE_STYLE_H
 #define CONSOLE_STYLE_H
 
-// The colours text is drawn in, by what the text is.
+// How a console's text looks: the colours text is drawn in, by what the text
+// is (Ink), and what a console is set to and prints with them - setInk(),
+// setAutoClearPaging(), inkOf() for a result, and numbers in hex
+// (printHex(), printRange()).
 //
 // Screens name a role (Ink::FAIL), not a colour value. A role is the one
 // place to change how that kind of text looks on every screen.

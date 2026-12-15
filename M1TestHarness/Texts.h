@@ -1,10 +1,15 @@
 #ifndef TEXTS_H
 #define TEXTS_H
 
-// Texts that several screens show. Each is stored once, in flash, so that its
-// wording cannot drift from screen to screen (docs/conventions.md, section 2).
+// What the screens print, and how. Texts that several screens show (Text),
+// the names of the screens (ScreenName) and the footer's hints (Hint), each
+// stored once, in flash, so that its wording cannot drift from screen to
+// screen (docs/conventions.md, section 2). Then the console's printing -
+// printWrapped() and the others, printLabel(), printVerdict() - and what a
+// menu needs of its footer, its notifications and its title's page
+// (setMenuFooter(), notifyIfShown(), showMenuPage()).
 //
-// They are functions, defined in Texts.cpp, and not F() strings in this
+// The texts are functions, defined in Texts.cpp, and not F() strings in this
 // header: a flash string inside an inline function ends up once in every
 // source file that calls it.
 
@@ -74,14 +79,14 @@ const __FlashStringHelper* onOff(bool on);
 // "ABORTED": a run's printNoVerdict() when MENU stopped it.
 const __FlashStringHelper* aborted();
 
-}  // namespace Text
-
 // The one sentence every destructive feature shows: the harness does not
 // preserve the Model I's memory or its running program (docs/constraints.md,
 // section 18). Kept in one place so the wording cannot drift.
 const __FlashStringHelper* powerCycleNotice();
 // The same as a notification, 19 characters.
 const __FlashStringHelper* powerCycleShort();
+
+}  // namespace Text
 
 // Prints a text of any length on a console, broken into lines between its
 // words for the width of this display (TextWrap.h). The text ends with a

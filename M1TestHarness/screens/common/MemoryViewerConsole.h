@@ -36,7 +36,6 @@ class MemoryViewerConsole : public ConsoleScreen {
   void _executeOnce() override;
 
  private:
-  JoystickRepeat _joystickRepeat;  // a stick held to one side steps once per interval
   void _showPage();
   void _dump();
   void _setFooter();
@@ -45,6 +44,7 @@ class MemoryViewerConsole : public ConsoleScreen {
   uint16_t _pageSize() const;
   uint32_t _regionEnd() const;
 
+  JoystickRepeat _joystickRepeat;  // a stick held to one side steps once per interval
   MemoryViewer::Region _region;
   uint16_t _currentAddress;    // the first address on the page
   bool _dumpRequested;         // RIGHT was pressed; loop() sends the region

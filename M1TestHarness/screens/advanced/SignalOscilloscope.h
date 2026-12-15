@@ -63,6 +63,7 @@ class SignalOscilloscope : public ContentScreen {
     int width;
     int height;
   };
+
   PlotArea _plotArea() const;
 
   // How the plot is divided on this display (ScopeLayout.h): what the traces
@@ -74,37 +75,6 @@ class SignalOscilloscope : public ContentScreen {
   int _pageCount() const;
   uint8_t _labelSize() const;
   ScopeLayout::Rows _rows() const;
-
-  // Current position in the rolling display
-  int _plotPosition;  // Current X position for drawing
-
-  // Paging support
-  int _currentPage;  // Current page number (0-based)
-
-  // Timing and state tracking
-  unsigned long _lastUpdate;
-  bool _needsFullRedraw;
-  bool _isRunning;
-  bool _titleStale;  // the page or _isRunning changed and the title still shows the old one
-  JoystickRepeat _joystickRepeat;
-
-  // The bar: the highlighted cell, the first one shown, and whether it has
-  // to be drawn again. On a panel without a footer: whether it is shown, and
-  // since when.
-  uint8_t _barSelected;
-  uint8_t _barFirst;
-  bool _barStale;
-  bool _barShown;
-  unsigned long _barShownAt;
-
-  // The pop-up of the highlighted cell: open, its highlighted option, the
-  // first one shown, and whether it has to be drawn again. A hazardous
-  // choice, from a pop-up or a cell, waits for its second press.
-  bool _popUpOpen;
-  uint8_t _popUpSelected;
-  uint8_t _popUpFirst;
-  bool _popUpStale;
-  PendingChoice _pending;
 
   bool _generatorOffered() const;
   uint8_t _barCount() const;
@@ -142,6 +112,37 @@ class SignalOscilloscope : public ContentScreen {
   void _changePage(int step);
   int _getSignalsOnCurrentPage() const;
   int _getFirstSignalOnCurrentPage() const;
+
+  // Current position in the rolling display
+  int _plotPosition;  // Current X position for drawing
+
+  // Paging support
+  int _currentPage;  // Current page number (0-based)
+
+  // Timing and state tracking
+  unsigned long _lastUpdate;
+  bool _needsFullRedraw;
+  bool _isRunning;
+  bool _titleStale;  // the page or _isRunning changed and the title still shows the old one
+  JoystickRepeat _joystickRepeat;
+
+  // The bar: the highlighted cell, the first one shown, and whether it has
+  // to be drawn again. On a panel without a footer: whether it is shown, and
+  // since when.
+  uint8_t _barSelected;
+  uint8_t _barFirst;
+  bool _barStale;
+  bool _barShown;
+  unsigned long _barShownAt;
+
+  // The pop-up of the highlighted cell: open, its highlighted option, the
+  // first one shown, and whether it has to be drawn again. A hazardous
+  // choice, from a pop-up or a cell, waits for its second press.
+  bool _popUpOpen;
+  uint8_t _popUpSelected;
+  uint8_t _popUpFirst;
+  bool _popUpStale;
+  PendingChoice _pending;
 };
 
 #endif  // SIGNAL_OSCILLOSCOPE_H

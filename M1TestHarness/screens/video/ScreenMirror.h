@@ -93,6 +93,8 @@ class ScreenMirror : public ContentScreen {
   void _drawContent() override;
 
  private:
+  static const int NO_REDRAW = -1;  // _redrawIndex while no full redraw is in progress
+
   // The next character of the sweep: drawn if it has changed, or if a full
   // redraw is in progress. Returns whether it was drawn.
   bool _updateNext();
@@ -132,14 +134,32 @@ class ScreenMirror : public ContentScreen {
   // scroll, and with the content.
   void _drawBars();
 
+  // Where in _writtenVidMem the character of the sweep is kept: nullptr
+  // where the window has no place for it, because the view cannot draw it.
+  uint8_t* _writtenOfNext();
+
+  // The twelve scanlines of character `code` into `lines`, leftmost pixel in
+  // bit 7; codes from 128 are block graphics (MirrorFont::graphicsRow).
+  void _cellLines(uint8_t code, uint8_t* lines);
+
+  // Draws a character cell. terminalX and terminalY are its top left corner
+  // in pixels from the top left of the content area, and are negative for a
+  // cell that the view has partly scrolled out. Only pixels that differ
+  // between the two characters are written, unless a full redraw is in
+  // progress.
+  void _updateXY(int16_t terminalX, int16_t terminalY, uint8_t currentCharIndex,
+                 uint8_t previousCharIndex);
+
+  // Draws row y (0-11) of a cell: the six pixels of the two patterns that
+  // differ and lie inside the content area.
+  void _updatePixelLine(Adafruit_GFX& gfx, uint8_t currentPixelLine, uint8_t previousPixelLine,
+                        int16_t terminalX, int16_t terminalY, uint16_t y);
+
   // Video RAM as last read: one byte per character, row by row.
   uint8_t _bufferedVidMem[MemoryMap::VIDEO_RAM_BYTES];
   // What is drawn on the display: compared with the above to find changes.
   // One byte per character, or per cell of the view's window (above).
   uint8_t _writtenVidMem[MIRROR_WRITTEN_CELLS];
-  // Where in _writtenVidMem the character of the sweep is kept: nullptr
-  // where the window has no place for it, because the view cannot draw it.
-  uint8_t* _writtenOfNext();
 
   // Where the sweep is: the index into video RAM and the same as column and
   // row.
@@ -175,7 +195,6 @@ class ScreenMirror : public ContentScreen {
 
   // A full redraw is a sweep in which every pixel is written. It ends when
   // the sweep is back at this index; NO_REDRAW when none is in progress.
-  static const int NO_REDRAW = -1;
   int _redrawIndex;
 
   // The area the characters are drawn in, in display pixels. All 0 until the
@@ -184,23 +203,6 @@ class ScreenMirror : public ContentScreen {
   uint16_t _contentTop;
   uint16_t _contentWidth;
   uint16_t _contentHeight;
-
-  // The twelve scanlines of character `code` into `lines`, leftmost pixel in
-  // bit 7; codes from 128 are block graphics (MirrorFont::graphicsRow).
-  void _cellLines(uint8_t code, uint8_t* lines);
-
-  // Draws a character cell. terminalX and terminalY are its top left corner
-  // in pixels from the top left of the content area, and are negative for a
-  // cell that the view has partly scrolled out. Only pixels that differ
-  // between the two characters are written, unless a full redraw is in
-  // progress.
-  void _updateXY(int16_t terminalX, int16_t terminalY, uint8_t currentCharIndex,
-                 uint8_t previousCharIndex);
-
-  // Draws row y (0-11) of a cell: the six pixels of the two patterns that
-  // differ and lie inside the content area.
-  void _updatePixelLine(Adafruit_GFX& gfx, uint8_t currentPixelLine, uint8_t previousPixelLine,
-                        int16_t terminalX, int16_t terminalY, uint16_t y);
 };
 
 #endif  // SCREEN_MIRROR_H

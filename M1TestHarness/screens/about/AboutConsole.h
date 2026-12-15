@@ -27,10 +27,10 @@ class AboutConsole : public ConsoleScreen {
   void _executeOnce() override;
 
  private:
+  void _showHelp();
+
   JoystickRepeat _joystickRepeat;  // a stick held right sends the report once
   Mode _mode;
-
-  void _showHelp();
 };
 
 #endif  // ABOUT_CONSOLE_H

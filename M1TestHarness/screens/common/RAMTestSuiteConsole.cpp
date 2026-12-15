@@ -264,7 +264,7 @@ void RAMTestSuiteConsole::_printStartPrompt() {
   printWrappedIn(*this, Ink::WARN,
                  _area == TestArea::VRAM ? TX("This test overwrites the video RAM.")
                                          : TX("This test overwrites the tested RAM."));
-  printWrapped(*this, powerCycleNotice());
+  printWrapped(*this, Text::powerCycleNotice());
   println();
 
   setInk(*this, Ink::PROMPT);
@@ -886,7 +886,7 @@ void RAMTestSuiteConsole::_printSummary(bool clear) {
       printWrappedIn(*this, Ink::WARN, Text::notKeptForDiagnosis());
     }
   }
-  printWrappedIn(*this, Ink::WARN, powerCycleNotice());
+  printWrappedIn(*this, Ink::WARN, Text::powerCycleNotice());
   setTextInk(*this);
   // The smallest panels have no footer to say so.
   printWrapped(*this, TX("RIGHT: this summary again. MENU: back."));

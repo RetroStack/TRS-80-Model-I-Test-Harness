@@ -29,13 +29,6 @@ class DRAMMenu : public MenuScreen {
   const __FlashStringHelper* _getMenuItemConfigValueF(uint8_t index) override;
 
  private:
-  void _toggleDRAMSize();
-  bool _stepBack = false;  // LEFT chose the row: the size before
-  // The size row's value, "48KB" or, for a detected size that is not a
-  // standard one, "47KB*", or "not set": room for "65535KB*". A member, not static: it
-  // lives while the menu does, on the heap, and not for good in static RAM.
-  char _configBuffer[9];
-
   // The menu's items, in the order they are shown.
   enum Item : int8_t {
     ITEM_BACK = -1,  // what the menu reports for MENU
@@ -46,6 +39,13 @@ class DRAMMenu : public MenuScreen {
     ITEM_COUNT
   };
 
+  void _toggleDRAMSize();
+
+  bool _stepBack = false;  // LEFT chose the row: the size before
+  // The size row's value, "48KB" or, for a detected size that is not a
+  // standard one, "47KB*", or "not set": room for "65535KB*". A member, not static: it
+  // lives while the menu does, on the heap, and not for good in static RAM.
+  char _configBuffer[9];
   HeldLineGate _heldLineGate;  // see HeldLineGate.h
 };
 

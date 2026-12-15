@@ -35,11 +35,6 @@ class CassetteMenu : public MenuScreen {
   const __FlashStringHelper* _getMenuItemConfigValueF(uint8_t index) override;
 
  private:
-  RefusedRow _refused;
-  HeldLineGate _heldLineGate;  // see HeldLineGate.h
-
-  void _toggleRemote();
-
   // The menu's items, in the order they are shown.
   enum Item : int8_t {
     ITEM_BACK = -1,  // what the menu reports for MENU
@@ -48,6 +43,11 @@ class CassetteMenu : public MenuScreen {
     ITEM_REMOTE_CONTROL,
     ITEM_COUNT
   };
+
+  void _toggleRemote();
+
+  RefusedRow _refused;
+  HeldLineGate _heldLineGate;  // see HeldLineGate.h
 };
 
 #endif  // CASSETTE_MENU_H

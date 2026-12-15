@@ -25,10 +25,6 @@ class AdvancedMenu : public MenuScreen {
   const __FlashStringHelper* _getMenuItemConfigValueF(uint8_t index) override;
 
  private:
-  // Signal Gen refused on an interface's outward connector reads "No bus"
-  // until the next press (RefusedRow.h).
-  RefusedRow _refused;
-
   // The menu's items, in the order they are shown.
   enum Item : int8_t {
     ITEM_BACK = -1,  // what the menu reports for MENU
@@ -36,6 +32,10 @@ class AdvancedMenu : public MenuScreen {
     ITEM_SIGNAL_GENERATOR,
     ITEM_COUNT
   };
+
+  // Signal Gen refused on an interface's outward connector reads "No bus"
+  // until the next press (RefusedRow.h).
+  RefusedRow _refused;
 };
 
 #endif  // ADVANCED_MENU_H

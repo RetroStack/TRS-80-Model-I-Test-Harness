@@ -176,7 +176,7 @@ void AdvancedSignalController::end() {
     if (held) {
       logInfo(TX("SigGen: TEST* = HIGH, bus released on leaving"));
       if (!siggenPowerCycleNoticeShown) {
-        logWarn(TX("SigGen: %S"), powerCycleNotice());
+        logWarn(TX("SigGen: %S"), Text::powerCycleNotice());
       }
     }
 
@@ -428,8 +428,8 @@ const __FlashStringHelper* AdvancedSignalController::_chooseTest(bool asserted) 
   // was. Say what to do about it the first time.
   if (!_testSignalActive && !siggenPowerCycleNoticeShown) {
     siggenPowerCycleNoticeShown = true;
-    logWarn(TX("SigGen: %S"), powerCycleNotice());
-    return powerCycleShort();
+    logWarn(TX("SigGen: %S"), Text::powerCycleNotice());
+    return Text::powerCycleShort();
   }
   return nullptr;
 }

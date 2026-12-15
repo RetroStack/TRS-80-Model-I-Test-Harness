@@ -42,16 +42,17 @@ class SignalGeneratorMenu : public MenuScreen {
 
  private:
   static const int ITEM_BACK = -1;  // what the menu reports for MENU
+  // A moving bus's value is drawn again at most this often (_showsLive()).
+  static const uint16_t LIVE_VALUE_MS = 1000;
 
-  uint8_t _titlePage = 0xFF;  // the page the title says (showMenuPage)
   // Hazardous presses take two; see _confirmPress().
   bool _confirmPress(SignalRules::GeneratorSetting setting, uint8_t option);
-  PendingChoice _pending;  // the row and the option waiting for a second press
+  static bool _showsLive(SignalRules::GeneratorSetting setting);
 
+  uint8_t _titlePage = 0xFF;  // the page the title says (showMenuPage)
+  PendingChoice _pending;     // the row and the option waiting for a second press
   // A moving bus shows its value: the text of that row, and the values the
   // menu was last drawn with, and when.
-  static const uint16_t LIVE_VALUE_MS = 1000;
-  static bool _showsLive(SignalRules::GeneratorSetting setting);
   char _valueText[14];  // "Sweep1 0x0100"
   uint32_t _shownAt;
   uint16_t _shownAddress;

@@ -139,9 +139,7 @@ class GlobalsClass {
   // prompt that names where a button leads (Text::pressForWayBack()).
   void setOpenedFromDiagnosis(bool opened);
   bool takeOpenedFromDiagnosis();
-  bool isOpenedFromDiagnosis() const {
-    return _openedFromDiagnosis;
-  }
+  bool isOpenedFromDiagnosis() const;
 
   // What the tests have found out about the machine so far, probe by probe:
   // what the Diagnosis screen eliminates with (Diagnosis.h). It is about one
@@ -187,18 +185,18 @@ class GlobalsClass {
   // The lines the last Bus Check found held (HeldLines.h). A screen that
   // would drive one of them opens only at a second press (HeldLineGate.h).
   // Each Bus Check that gets as far as its checks sets it; none before.
-  const HeldLines::Record& getHeldLines() const {
-    return _heldLines;
-  }
+  const HeldLines::Record& getHeldLines() const;
   // A takeover has logged that it drove one of them: once a Bus Check.
-  void setHeldLineDrivenSaid() {
-    _heldLines = HeldLines::withDrivenSaid(_heldLines);
-  }
-  void setHeldLines(const HeldLines::Record& lines) {
-    _heldLines = lines;
-  }
+  void setHeldLineDrivenSaid();
+  void setHeldLines(const HeldLines::Record& lines);
 
  private:
+  void _forgetEvidence();
+  void _forgetSwap();  // a swap being judged is dropped, and logged
+  // What does not hold for the board as set now is dropped; `setting` names
+  // the setting that changed, for the log.
+  void _forgetForBoard(const __FlashStringHelper* setting);
+
   BoardRevision _boardRevision;
   Target::Kind _target;
   bool _hasLowerCaseMod;
@@ -217,12 +215,6 @@ class GlobalsClass {
   ProbeEvidence::RamSuites _ramSuites;  // what the RAM suites found of each bit
   SwapCheck::Swap _swap;
   HeldLines::Record _heldLines;
-
-  void _forgetEvidence();
-  void _forgetSwap();  // a swap being judged is dropped, and logged
-  // What does not hold for the board as set now is dropped; `setting` names
-  // the setting that changed, for the log.
-  void _forgetForBoard(const __FlashStringHelper* setting);
 };
 
 extern GlobalsClass Globals;

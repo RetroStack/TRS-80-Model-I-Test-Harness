@@ -14,11 +14,21 @@
 
 #include "./StatusLed.h"
 
-// Never constructed - so it has no table of virtual functions - and named
-// only to take the addresses of the console's protected members:
-// (console.*&ConsoleAccess::_drawFooter)().
+// What the library keeps protected in ConsoleScreen, for the functions
+// below: ConsoleAccess::drawFooter(console). Never constructed - so it has no
+// table of virtual functions to take static RAM - and named only to take the
+// addresses of the console's protected members, the way C++ allows from
+// outside.
+//
+// This is the one way the sketch reaches a protected member of the library:
+// a struct derived from the library's class, never made, with a static
+// function for each member it lends, so that no caller spells a member
+// pointer. MenuAccess (Texts.cpp) and LoggerAccess (Log.cpp) are the others,
+// each kept where it is used.
 struct ConsoleAccess : ConsoleScreen {
-  using ConsoleScreen::_drawFooter;
+  static void drawFooter(ConsoleScreen& console) {
+    (console.*&ConsoleAccess::_drawFooter)();
+  }
 };
 
 // close() of a console that lights the status LED while it tests: the LED
@@ -33,7 +43,7 @@ __attribute__((noinline)) inline void showHints(ConsoleScreen& console,
                                                 const __FlashStringHelper* const* hints,
                                                 uint8_t count) {
   console.setButtonItemsF(hints, count);
-  (console.*&ConsoleAccess::_drawFooter)();
+  ConsoleAccess::drawFooter(console);
   M1Shield.display();
 }
 

@@ -88,6 +88,17 @@ One section of each, in this order:
    access level it has in the base class.
 3. `private` - types, helpers, data.
 
+Types are the nested types, the enumerations and the `static const` members; helpers are the
+private member functions; data are the members that make up the object. Tidying a class
+moves types and helpers, never the data: their order is the object's layout, and every
+initialiser list follows it (`-Wreorder`, an error in the PlatformIO build).
+
+In new code a member gets its first value where it is declared (`uint8_t _titlePage =
+0xFF;`), or, when the value comes from the constructor's arguments, in the constructor's
+initialiser list - not by an assignment in the constructor's body. One constructor does not
+mix the list and the body. Older screens that set their members in the body keep that until
+they change for another reason.
+
 A helper that touches no member is `static`, or a free function in the source file. A member
 function that changes nothing is `const`.
 
@@ -332,8 +343,8 @@ screen must be usable without a footer and without notifications.
 - Every text is ASCII and is stored in flash (`F()`, `PROGMEM`). A text that only the
   harness prints is packed, `TX("...")`, and printed with `printText()`, `printLine()`,
   `printWrapped()` and the others of `Texts.h` (`PackedText.h`, CONTRIBUTING). A phrase
-  that several screens show exists once: `powerCycleNotice()`, `busRefusedText()` and the
-  texts in `Texts.h`.
+  that several screens show exists once: `Text::powerCycleNotice()`, `busRefusedText()`
+  and the texts in `Texts.h`.
 
 ## 3. The serial log
 

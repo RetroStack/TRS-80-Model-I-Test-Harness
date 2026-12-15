@@ -6,11 +6,16 @@
 
 namespace {
 
-// Never constructed, and named only to reach the logger's protected members:
-// whether it takes a line of a level, and where a formatted line goes.
+// Never constructed, and named only to reach the logger's protected members
+// (ConsoleAccess.h): whether it takes a line of a level, and where a
+// formatted line goes.
 struct LoggerAccess : ILogger {
-  using ILogger::_accepts;
-  using ILogger::_logFormatted;
+  static bool accepts(const ILogger& logger, ILogger::Level level) {
+    return (logger.*&LoggerAccess::_accepts)(level);
+  }
+  static void logFormatted(ILogger& logger, ILogger::Level level, const char* line) {
+    (logger.*&LoggerAccess::_logFormatted)(level, line);
+  }
 };
 
 }  // namespace
@@ -19,7 +24,7 @@ struct LoggerAccess : ILogger {
 // others do - with no copy of the format beside it (formatPacked()).
 void logPacked(ILogger::Level level, PackedText format, ...) {
   ILogger& logger = Globals.logger;
-  if (!(logger.*&LoggerAccess::_accepts)(level)) {
+  if (!LoggerAccess::accepts(logger, level)) {
     return;  // a line the logger drops is not formatted either
   }
   char line[ILogger::LOG_MESSAGE_SIZE];
@@ -28,13 +33,13 @@ void logPacked(ILogger::Level level, PackedText format, ...) {
   VaArguments arguments = {&args};
   formatPacked(line, sizeof(line), format, arguments);
   va_end(args);
-  (logger.*&LoggerAccess::_logFormatted)(level, line);
+  LoggerAccess::logFormatted(logger, level, line);
 }
 
 // What infoF() and the others do with a line once it is formatted.
 void logText(ILogger::Level level, const char* text) {
   ILogger& logger = Globals.logger;
-  if ((logger.*&LoggerAccess::_accepts)(level)) {
-    (logger.*&LoggerAccess::_logFormatted)(level, text);
+  if (LoggerAccess::accepts(logger, level)) {
+    LoggerAccess::logFormatted(logger, level, text);
   }
 }

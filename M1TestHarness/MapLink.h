@@ -147,18 +147,6 @@ class Builder {
   }
 
  private:
-  char* _out;
-  uint16_t _size;
-  uint16_t _used;
-  bool _fits;
-  char _prefix[PREFIX_MAX + 1];  // of the run that is open
-  uint16_t _first;
-  uint16_t _last;
-  bool _open;
-  uint16_t _parts;  // tokens written to p
-  uint8_t _pending;
-  bool _half;
-
   void _put(char c) {
     if (_used + 1 < _size) {
       _out[_used++] = c;
@@ -203,6 +191,18 @@ class Builder {
     }
     return prefix[i] == _prefix[i];
   }
+
+  char* _out;
+  uint16_t _size;
+  uint16_t _used;
+  bool _fits;
+  char _prefix[PREFIX_MAX + 1];  // of the run that is open
+  uint16_t _first;
+  uint16_t _last;
+  bool _open;
+  uint16_t _parts;  // tokens written to p
+  uint8_t _pending;
+  bool _half;
 };
 
 }  // namespace MapLink

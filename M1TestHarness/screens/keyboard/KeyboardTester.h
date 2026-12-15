@@ -51,42 +51,9 @@ class KeyboardTester : public ContentScreen {
   // The view: the keyboard as it looks, or the 8x8 matrix.
   enum class Mode : uint8_t { GRAPHICAL, MATRIX };
   static const uint8_t MODE_COUNT = 2;  // the number of Mode values
-
-  // What is known about each key: down, pressed before, closed since the
-  // test began.
-  KeyTest::State _keys;
-
-  unsigned long _lastUpdate;
-  Mode _currentMode;
-  bool _needsFullRedraw;  // Flag to indicate full redraw is needed
-  bool _headerStale;      // the title changed and has not been drawn
-
-  // The reset button asks first: see _askOrReset().
-  ConfirmWindow _resetAsk;  // "press again to reset"
-
-  bool _allPressedLogged;       // "all keys pressed" is logged once
-  uint8_t _shownClosedAtEntry;  // the count the note under the keys was drawn with
-
-  // The line "37 of 52 keys" under the keys: where it is - or that this
-  // display has no room for it - and the count it shows.
+  // A count not drawn yet, and a display with no room for the status line.
   static const uint8_t NOTHING_SHOWN = 0xFF;
   static const int16_t NO_STATUS_LINE = -1;
-  int16_t _statusX;
-  int16_t _statusY;
-  uint8_t _shownTested;
-
-  JoystickRepeat _joystickRepeat;
-
-  // The Done page: shown instead of the view while `_done`.
-  KeyboardEvidence::DonePage _page;
-  bool _done;
-  bool _recorded;        // once a session
-  uint8_t _shownFooter;  // the KeyGeometry::footerHints() the footer was set for
-
-  // The keyboard is read through the bus for as long as the screen is open:
-  // taken in open(), given back in close(). When the bus could not be taken
-  // the screen stays up but does not poll the keyboard.
-  BusScope _bus;
 
   const __FlashStringHelper* _viewTitle() const;
   const __FlashStringHelper* _modeTitle() const;
@@ -114,6 +81,40 @@ class KeyboardTester : public ContentScreen {
   bool _drawRefusedInPlaceOf(uint16_t viewHeight);
   bool _drawTestedCount();
   void _centerBox(int boxWidth, int boxHeight, int& x, int& y) const;
+
+  // What is known about each key: down, pressed before, closed since the
+  // test began.
+  KeyTest::State _keys;
+
+  unsigned long _lastUpdate;
+  Mode _currentMode;
+  bool _needsFullRedraw;  // Flag to indicate full redraw is needed
+  bool _headerStale;      // the title changed and has not been drawn
+
+  // The reset button asks first: see _askOrReset().
+  ConfirmWindow _resetAsk;  // "press again to reset"
+
+  bool _allPressedLogged;       // "all keys pressed" is logged once
+  uint8_t _shownClosedAtEntry;  // the count the note under the keys was drawn with
+
+  // The line "37 of 52 keys" under the keys: where it is - or that this
+  // display has no room for it - and the count it shows.
+  int16_t _statusX;
+  int16_t _statusY;
+  uint8_t _shownTested;
+
+  JoystickRepeat _joystickRepeat;
+
+  // The Done page: shown instead of the view while `_done`.
+  KeyboardEvidence::DonePage _page;
+  bool _done;
+  bool _recorded;        // once a session
+  uint8_t _shownFooter;  // the KeyGeometry::footerHints() the footer was set for
+
+  // The keyboard is read through the bus for as long as the screen is open:
+  // taken in open(), given back in close(). When the bus could not be taken
+  // the screen stays up but does not poll the keyboard.
+  BusScope _bus;
 };
 
 #endif  // KEYBOARD_TESTER_H

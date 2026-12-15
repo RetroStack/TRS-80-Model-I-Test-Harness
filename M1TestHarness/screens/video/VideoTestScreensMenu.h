@@ -38,11 +38,6 @@ class VideoTestScreensMenu : public MenuScreen {
   const __FlashStringHelper* _getMenuItemConfigValueF(uint8_t index) override;
 
  private:
-  uint8_t _titlePage = 0xFF;  // the page the title says (showMenuPage)
-  RefusedRow _refused;
-  static const int NO_TEST_SCREEN = -1;
-  int _currentTestScreen;  // the pattern on the Model I's screen, or NO_TEST_SCREEN
-
   // The menu's items, in the order they are shown.
   enum Item : int8_t {
     ITEM_BACK = -1,  // what the menu reports for MENU
@@ -56,10 +51,14 @@ class VideoTestScreensMenu : public MenuScreen {
     ITEM_COUNT
   };
   static const uint8_t PATTERN_COUNT = ITEM_LOOKS_RIGHT;
-
-  // What the operator said of the picture, in this visit or an earlier one.
+  static const int NO_TEST_SCREEN = -1;
+  // What the operator said of the picture.
   enum class Answer : uint8_t { NONE, YES, NO };
-  Answer _answer;
+
+  uint8_t _titlePage = 0xFF;  // the page the title says (showMenuPage)
+  RefusedRow _refused;
+  int _currentTestScreen;  // the pattern on the Model I's screen, or NO_TEST_SCREEN
+  Answer _answer;          // in this visit or an earlier one
   // The patterns shown in this visit, a bit each. Yes counts only once All
   // Characters and Frame are among them: a blank screen shows nothing of
   // the character generator.

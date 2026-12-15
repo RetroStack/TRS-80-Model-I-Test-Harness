@@ -41,17 +41,17 @@ class TargetConsole : public ConsoleScreen {
   void _executeOnce() override;
 
  private:
-  JoystickRepeat _joystickRepeat;  // a stick held to one side steps once per interval
-  struct Io;                       // the bus through the library; defined in the .cpp
+  struct Io;  // the bus through the library; defined in the .cpp
 
   void _printPrompt();
   void _printChoice(bool proposed);
   Screen* _take();
+  void _ask();
 
+  JoystickRepeat _joystickRepeat;  // a stick held to one side steps once per interval
   bool _launchedFromMenu;
   bool _ready;      // it has asked and proposed: buttons count
   bool _scanHeard;  // the ROM's keyboard scan, heard before the bus was taken
-  void _ask();
   Target::Kind _choice;
   OneShotTimer _autoForward;
 };

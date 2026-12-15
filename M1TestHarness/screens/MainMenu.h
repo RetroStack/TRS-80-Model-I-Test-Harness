@@ -22,7 +22,6 @@ class MainMenu : public MenuScreen {
   const __FlashStringHelper* _getMenuItemConfigValueF(uint8_t index) override;
 
  private:
-  uint8_t _titlePage = 0xFF;  // the page the title says (showMenuPage)
   // The menu's items, in the order they are shown.
   enum Item : int8_t {
     ITEM_BOARD_REVISION,
@@ -43,6 +42,7 @@ class MainMenu : public MenuScreen {
     ITEM_COUNT
   };
 
+  uint8_t _titlePage = 0xFF;   // the page the title says (showMenuPage)
   HeldLineGate _heldLineGate;  // see HeldLineGate.h
 };
 

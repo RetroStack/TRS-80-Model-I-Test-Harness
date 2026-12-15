@@ -69,8 +69,7 @@ class DiagnosisConsole : public ConsoleScreen {
   void _executeOnce() override;
 
  private:
-  JoystickRepeat _joystickRepeat;  // a stick held to one side steps once per interval
-  class Page;                      // the reader of the ledger that prints this screen
+  class Page;  // the reader of the ledger that prints this screen
 
   void _printSwap();
   void _printClear();
@@ -80,6 +79,7 @@ class DiagnosisConsole : public ConsoleScreen {
   Screen* _back();      // where MENU leads from this page
   void _showFooter();
 
+  JoystickRepeat _joystickRepeat;  // a stick held to one side steps once per interval
   // What RIGHT opens, a TestArea: the test to run again after a swap, the
   // test the ledger asks for, or one of the suites when the probes have
   // nothing left to ask. SwapCheck::NO_AREA: nothing.

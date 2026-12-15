@@ -60,7 +60,7 @@ void WelcomeConsole::_executeOnce() {
   println();
 
   printWrappedIn(*this, Ink::WARN, overwrites);
-  printWrapped(*this, powerCycleNotice());
+  printWrapped(*this, Text::powerCycleNotice());
   println();
 
   // What happens next, and that it needs the operator: the RESET step of

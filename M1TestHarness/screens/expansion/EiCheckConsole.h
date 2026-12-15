@@ -50,13 +50,13 @@ class EiCheckConsole : public ConsoleScreen {
   void _executeOnce() override;
 
  private:
-  Mode _mode;
-  bool _plug;            // EI Writes: the operator says the loopback plug is fitted
-  ConfirmWindow _start;  // EI Writes: RIGHT asks, RIGHT again within it starts
-
   void _runCheck();
   void _showAsk();
   void _runWrites();
+
+  Mode _mode;
+  bool _plug;            // EI Writes: the operator says the loopback plug is fitted
+  ConfirmWindow _start;  // EI Writes: RIGHT asks, RIGHT again within it starts
 };
 
 #endif  // EI_CHECK_CONSOLE_H

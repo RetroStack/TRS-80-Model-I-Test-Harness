@@ -46,7 +46,6 @@ class CassetteTestSuiteConsole : public ConsoleScreen {
   // INTRO until the introduction is on the screen: a press before it
   // starts nothing.
   enum class Phase : uint8_t { INTRO, GATE, START_REQUESTED, DONE };
-  Phase _phase;
 
   static const uint8_t STEP_COUNT = 11;
 
@@ -54,12 +53,6 @@ class CassetteTestSuiteConsole : public ConsoleScreen {
   // step asserts its detail at its longest against it: snprintf_P cuts a
   // longer one without a word.
   static const uint8_t DETAIL_SIZE = 41;
-
-  // The three loops, as their steps found them. The later steps build on the
-  // relay and on the output.
-  CassetteChecks::Step _relayStep;
-  CassetteChecks::Step _outputStep;
-  CassetteChecks::Step _inputStep;
 
   void _showConnectionInstructions();
   void _runAllTests();
@@ -90,5 +83,12 @@ class CassetteTestSuiteConsole : public ConsoleScreen {
   void _pulseInput(uint8_t pulses, uint16_t halfPeriodUs);
   CassetteChecks::Step _steadyOutput(bool high, uint8_t readings, uint8_t gapMs, char* detail);
   void _restoreIdle();
+
+  Phase _phase;
+  // The three loops, as their steps found them. The later steps build on the
+  // relay and on the output.
+  CassetteChecks::Step _relayStep;
+  CassetteChecks::Step _outputStep;
+  CassetteChecks::Step _inputStep;
 };
 #endif  // CASSETTE_TEST_SUITE_CONSOLE_H

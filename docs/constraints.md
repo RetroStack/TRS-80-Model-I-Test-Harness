@@ -430,11 +430,21 @@ source compiled after it. Two consequences:
   file-local name a prefix that says whose it is (`MIRROR_COLS`, `KEY_POLL_MS`,
   `REV_A_NOTICE`).
 - **No constant is a macro.** A `#define` in one screen stays defined for every screen after
-  it and rewrites their text without a word; use `constexpr`. A macro that cannot be a
-  constant, because it builds an initialiser list, is `#undef`ed at the end of its file
-  (`CassetteSongData.cpp`, `SONG_ENTRY`). Build options are the other exception: they are macros because
-  the preprocessor has to see them, they live in `config.h` only, and they all start with
-  `HARNESS_`.
+  it and rewrites their text without a word; use `constexpr`. Three kinds of macro are the
+  exceptions:
+  - One that cannot be a constant, because it builds an initialiser list. It is `#undef`ed
+    at the end of its file (`CassetteSongData.cpp`, `SONG_ENTRY`; `ControlLines.cpp`).
+  - One that generates code where it is used, which a function or a constant cannot:
+    `TX` (`PackedText.h`), `LOG_DEBUG` (`Log.h`), the `LEDGER_*` of `LedgerLog.h`, and
+    `FAR_FLASH` with the host's stand-ins for `avr/pgmspace.h` (`FlashData.h`). It is
+    defined in that one header only, under a name no other file uses, and never `#undef`ed:
+    it is there for every file that includes the header.
+  - Build options: they are macros because the preprocessor has to see them, they live in
+    `config.h` only, and they all start with `HARNESS_`. `HARNESS_BUILD_ID` and
+    `HARNESS_LIBRARY_ID` take their fallbacks, "dev" and "unknown", in `BuildId.h` instead,
+    which only `globals.cpp` includes: the header that `scripts/build_id.py` generates for
+    them changes with every commit, and included through `config.h` it would rebuild every
+    file.
 
 ## 12. The two cassette APIs are electrically disjoint
 

@@ -30,18 +30,6 @@ class VideoMenu : public MenuScreen {
   const __FlashStringHelper* _getMenuItemConfigValueF(uint8_t index) override;
 
  private:
-  uint8_t _titlePage = 0xFF;  // the page the title says (showMenuPage)
-  RefusedRow _refused;
-  // The character mode as port 0xFF last read, UNKNOWN until it has been.
-  // It is read when the menu opens and after a toggle, and shown from here
-  // in between: reading it takes the bus. The other two settings are kept
-  // in Globals.
-  CharMode _charMode;
-
-  void _toggleCharacterMode();
-  void _toggleCharacterGen();
-  void _toggleLowerCaseMod();
-
   // The menu's items, in the order they are shown.
   enum Item : int8_t {
     ITEM_BACK = -1,  // what the menu reports for MENU
@@ -56,6 +44,17 @@ class VideoMenu : public MenuScreen {
     ITEM_COUNT
   };
 
+  void _toggleCharacterMode();
+  void _toggleCharacterGen();
+  void _toggleLowerCaseMod();
+
+  uint8_t _titlePage = 0xFF;  // the page the title says (showMenuPage)
+  RefusedRow _refused;
+  // The character mode as port 0xFF last read, UNKNOWN until it has been.
+  // It is read when the menu opens and after a toggle, and shown from here
+  // in between: reading it takes the bus. The other two settings are kept
+  // in Globals.
+  CharMode _charMode;
   HeldLineGate _heldLineGate;  // see HeldLineGate.h
 };
 

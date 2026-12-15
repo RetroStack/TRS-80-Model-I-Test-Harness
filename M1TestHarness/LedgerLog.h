@@ -41,8 +41,8 @@
 
 // A format, or a text, in flash on the Mega and an ordinary string on a PC;
 // LEDGER_FS the conversion for a text in flash, which avr-libc writes %S.
-#ifdef ARDUINO
-#include <avr/pgmspace.h>
+// PSTR(), snprintf_P() and vsnprintf_P() come with FlashData.h.
+#ifdef __AVR__
 #define LEDGER_P(text) PSTR(text)
 #define LEDGER_FS "%S"
 #define LEDGER_FORMAT(out, size, format, ...) snprintf_P(out, size, PSTR(format), ##__VA_ARGS__)

@@ -285,6 +285,10 @@ bool GlobalsClass::takeOpenedFromDiagnosis() {
   return opened;
 }
 
+bool GlobalsClass::isOpenedFromDiagnosis() const {
+  return _openedFromDiagnosis;
+}
+
 const Diagnosis::Evidence& GlobalsClass::getEvidence() const {
   return _evidence;
 }
@@ -395,6 +399,18 @@ void GlobalsClass::beginSwap(uint8_t from, uint8_t with, bool stayed) {
   // A swap can change what the start of the ROM reads, by which a takeover
   // is judged: it is learnt again.
   forgetBusCanary();
+}
+
+const HeldLines::Record& GlobalsClass::getHeldLines() const {
+  return _heldLines;
+}
+
+void GlobalsClass::setHeldLineDrivenSaid() {
+  _heldLines = HeldLines::withDrivenSaid(_heldLines);
+}
+
+void GlobalsClass::setHeldLines(const HeldLines::Record& lines) {
+  _heldLines = lines;
 }
 
 void GlobalsClass::_forgetEvidence() {

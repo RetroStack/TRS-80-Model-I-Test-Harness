@@ -111,8 +111,6 @@ const __FlashStringHelper* aborted() {
   return F("ABORTED");
 }
 
-}  // namespace Text
-
 const __FlashStringHelper* powerCycleShort() {
   return F("Power-cycle Model I");
 }
@@ -120,6 +118,8 @@ const __FlashStringHelper* powerCycleShort() {
 const __FlashStringHelper* powerCycleNotice() {
   return F("Power-cycle Model I after tests");
 }
+
+}  // namespace Text
 
 uint8_t consoleColumns() {
   return ConsoleFit::columns(M1Shield.getScreenWidth());
