@@ -216,9 +216,8 @@ class MonitoredBench : public Bench {
     snprintf(line, sizeof(line),
              "  refresh: %u cycles (and %u memory cycles), longest gap of a row %u us, longest "
              "hold %u ms%s\n",
-             (unsigned)refresh_.refreshCycles(), (unsigned)refresh_.memoryCycles(),
-             (unsigned)longestRefreshGapUs(), (unsigned)longestHoldMs(),
-             refresh_.unrefreshedHolds() != 0 ? ", holds without refresh" : "");
+             (unsigned)refreshCycles(), (unsigned)memoryCycles(), (unsigned)longestRefreshGapUs(),
+             (unsigned)longestHoldMs(), unrefreshedHolds() != 0 ? ", holds without refresh" : "");
     text += line;
     const uint32_t most = heapAndStackMost();
     if (most == RAM_NOT_MEASURED) {

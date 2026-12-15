@@ -173,6 +173,7 @@
 #include <algorithm>
 #include <cerrno>
 #include <chrono>
+#include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -563,9 +564,31 @@ class Run {
     return Verdict::FAIL;
   }
 
+  // fail_() with a text as printf() writes it.
+  __attribute__((format(printf, 2, 3))) Verdict failf_(const char* format, ...) {
+    va_list arguments;
+    va_start(arguments, format);
+    const int length = vsnprintf(nullptr, 0, format, arguments);
+    va_end(arguments);
+    std::vector<char> text((size_t)(length > 0 ? length : 0) + 1, '\0');
+    va_start(arguments, format);
+    vsnprintf(text.data(), text.size(), format, arguments);
+    va_end(arguments);
+    return fail_(text.data());
+  }
+
   bool need_() {
     if (bench_ == nullptr) {
       why_ = "no target yet: the first step has to be \"target\"";
+      return false;
+    }
+    return true;
+  }
+
+  // False, with the reason, when the target has no such board.
+  bool needBoard_(uint8_t board, const std::string& why) {
+    if (board == SimBench::NO_BOARD) {
+      why_ = why;
       return false;
     }
     return true;
@@ -576,26 +599,52 @@ class Run {
   bool boardOf_(std::string& name, uint8_t& board) {
     if (name.compare(0, 3, "kb:") == 0) {
       name.erase(0, 3);
-      if (bench_->rig.keyboard == SimBench::NO_BOARD) {
-        why_ = "no keyboard on this target: kb:" + name;
-        return false;
-      }
       board = bench_->rig.keyboard;
-      return true;
+      return needBoard_(board, "no keyboard on this target: kb:" + name);
     }
     if (name.compare(0, 3, "ei:") == 0) {
       name.erase(0, 3);
-      if (bench_->rig.ei == SimBench::NO_BOARD) {
-        why_ = "no Expansion Interface on this target: ei:" + name;
-        return false;
-      }
       board = bench_->rig.ei;
-      return true;
+      return needBoard_(board, "no Expansion Interface on this target: ei:" + name);
     }
     board = bench_->rig.cable;
     return true;
   }
 
+  // The part a word names (boardOf_). False, with the reason, when its board
+  // or the part is not there.
+  bool partOf_(const std::string& word, int& part) {
+    std::string ref = word;
+    uint8_t on = 0;
+    if (!boardOf_(ref, on)) {
+      return false;
+    }
+    part = bench_->rig.board.part(ref.c_str(), on);
+    if (part < 0) {
+      why_ = "no such part: " + word;
+      return false;
+    }
+    return true;
+  }
+
+  // The net a word names, as partOf_() a part.
+  bool netOf_(const std::string& word, uint16_t& net) {
+    std::string name = word;
+    uint8_t on = 0;
+    if (!boardOf_(name, on)) {
+      return false;
+    }
+    net = bench_->rig.board.net(name.c_str(), on);
+    if (net == 0) {
+      why_ = "no such net: " + word;
+      return false;
+    }
+    return true;
+  }
+
+  // A step's usage, as its failure. Every verb that comes here is in the
+  // table - step_() refuses the others first - so the fallback is there in
+  // case one is not: fail_() with no text would crash.
   Verdict usage_(const std::string& verb) {
     const char* usage = usageOf(verb);
     return fail_(usage != nullptr ? usage : "not a step this bench knows");
@@ -784,8 +833,8 @@ class Run {
       return Verdict::PASS;
     }
     if (verb == "key" && parts.size() == 3 && (parts[2] == "down" || parts[2] == "up")) {
-      if (rig.keyboard == SimBench::NO_BOARD) {
-        return fail_("no keyboard on this target: model-i or model-i+ei");
+      if (!needBoard_(rig.keyboard, "no keyboard on this target: model-i or model-i+ei")) {
+        return Verdict::FAIL;
       }
       bool found = false;
       for (uint8_t nth = 0; nth < 4; nth++) {
@@ -849,10 +898,8 @@ class Run {
             "its refresh stopped");
       }
       if (bench_->longestRefreshGapUs() >= (uint32_t)number) {
-        char text[128];
-        snprintf(text, sizeof(text), "a DRAM row went %u us without a cycle, below %s us asked",
-                 (unsigned)bench_->longestRefreshGapUs(), parts[2].c_str());
-        return fail_(text);
+        return failf_("a DRAM row went %u us without a cycle, below %s us asked",
+                      (unsigned)bench_->longestRefreshGapUs(), parts[2].c_str());
       }
       return Verdict::PASS;
     }
@@ -875,7 +922,6 @@ class Run {
       return Verdict::PASS;
     }
     if (verb == "joystick" && parts.size() == 2) {
-      const char* const notFitted = "no joystick fitted: \"joystick fitted\" comes first";
       static const struct {
         const char* word;
         int x;
@@ -883,20 +929,21 @@ class Run {
       } positions[] = {{"centre", 0, 0},    {"up", 0, -1},        {"down", 0, 1},
                        {"left", -1, 0},     {"right", 1, 0},      {"up-left", -1, -1},
                        {"up-right", 1, -1}, {"down-left", -1, 1}, {"down-right", 1, 1}};
-      for (size_t i = 0; i < sizeof(positions) / sizeof(positions[0]); i++) {
-        if (parts[1] == positions[i].word) {
-          if (!bench_->joystickFitted()) {
-            return fail_(notFitted);
-          }
-          bench_->setJoystick(positions[i].x, positions[i].y);
-          return Verdict::PASS;
-        }
+      const size_t count = sizeof(positions) / sizeof(positions[0]);
+      size_t position = 0;
+      while (position < count && parts[1] != positions[position].word) {
+        position++;
       }
-      if (parts[1] == "press" || parts[1] == "release") {
+      const bool button = parts[1] == "press" || parts[1] == "release";
+      if (position < count || button) {
         if (!bench_->joystickFitted()) {
-          return fail_(notFitted);
+          return fail_("no joystick fitted: \"joystick fitted\" comes first");
         }
-        bench_->setJoystickButton(parts[1] == "press");
+        if (button) {
+          bench_->setJoystickButton(parts[1] == "press");
+        } else {
+          bench_->setJoystick(positions[position].x, positions[position].y);
+        }
         return Verdict::PASS;
       }
     }
@@ -909,9 +956,6 @@ class Run {
       return Verdict::PASS;
     }
     if (verb == "allow" && parts.size() >= 2 && parts[1] == "ei-writes" && butList_(parts)) {
-      if (!need_()) {
-        return Verdict::FAIL;
-      }
       uint32_t takenOut = 0;
       for (size_t i = 3; i < parts.size(); i++) {
         uint16_t address = 0;
@@ -924,14 +968,10 @@ class Run {
       return Verdict::PASS;
     }
     if (verb == "plug" && parts.size() == 2 && parts[1] == "printer") {
-      if (!need_()) {
+      if (!needBoard_(rig.ei, "plug printer: no Expansion Interface on this target")) {
         return Verdict::FAIL;
       }
-      if (bench_->rig.ei == SimBench::NO_BOARD) {
-        why_ = "plug printer: no Expansion Interface on this target";
-        return Verdict::FAIL;
-      }
-      BoardSim::fitPrinterPlug(bench_->rig.board, bench_->rig.ei);
+      BoardSim::fitPrinterPlug(rig.board, rig.ei);
       return Verdict::PASS;
     }
     if (verb == "cassette" && parts.size() == 2 && parts[1] == "cable") {
@@ -1031,11 +1071,8 @@ class Run {
     }
     const std::string& asked = oled_ ? oledFigure : figure;
     if (most >= (uint32_t)atol(asked.c_str())) {
-      char text[160];
-      snprintf(text, sizeof(text),
-               "the heap and the stack held %u bytes together, below %s asked%s", (unsigned)most,
-               asked.c_str(), oled_ ? " for an OLED" : "");
-      return fail_(text);
+      return failf_("the heap and the stack held %u bytes together, below %s asked%s",
+                    (unsigned)most, asked.c_str(), oled_ ? " for an OLED" : "");
     }
     return Verdict::PASS;
   }
@@ -1101,19 +1138,15 @@ class Run {
         }
         exempt = true;
         if (fought >= bounds[b].second) {
-          char text[160];
-          snprintf(text, sizeof(text),
-                   "the Mega fought the board on %s for %.1f us, %u time(s): %.0f us allowed", name,
-                   fought, (unsigned)line->fights, bounds[b].second);
-          return fail_(text);
+          return failf_("the Mega fought the board on %s for %.1f us, %u time(s): %.0f us allowed",
+                        name, fought, (unsigned)line->fights, bounds[b].second);
         }
       }
       if (!exempt) {
-        char text[160];
-        snprintf(text, sizeof(text), "the Mega fought the board on %s %u time(s), %.1f us in all",
-                 name, (unsigned)line->fights, fought);
-        return fail_(std::string(text) + "\n    the last log line before the first: " +
-                     lastLineBefore_(line->firstLog));
+        failf_("the Mega fought the board on %s %u time(s), %.1f us in all", name,
+               (unsigned)line->fights, fought);
+        why_ += "\n    the last log line before the first: " + lastLineBefore_(line->firstLog);
+        return Verdict::FAIL;
       }
     }
     return Verdict::PASS;
@@ -1176,28 +1209,19 @@ class Run {
 
   Verdict fault_(const std::vector<std::string>& parts) {
     BoardSim::Board& board = bench_->rig.board;
-    uint8_t on = 0;
+    int part = 0;
+    uint16_t net = 0;
     if (parts.size() == 3 && parts[1] == "remove") {
-      std::string ref = parts[2];
-      if (!boardOf_(ref, on)) {
+      if (!partOf_(parts[2], part)) {
         return Verdict::FAIL;
-      }
-      const int part = board.part(ref.c_str(), on);
-      if (part < 0) {
-        return fail_("no such part: " + parts[2]);
       }
       board.removePart(part);
       bench_->boardChanged();
       return Verdict::PASS;
     }
     if (parts.size() == 5 && parts[1] == "pin") {
-      std::string ref = parts[2];
-      if (!boardOf_(ref, on)) {
+      if (!partOf_(parts[2], part)) {
         return Verdict::FAIL;
-      }
-      const int part = board.part(ref.c_str(), on);
-      if (part < 0) {
-        return fail_("no such part: " + parts[2]);
       }
       long pin = 0;
       bool hasPin = false;
@@ -1227,13 +1251,8 @@ class Run {
       return Verdict::PASS;
     }
     if (parts.size() == 4 && parts[1] == "net") {
-      std::string name = parts[2];
-      if (!boardOf_(name, on)) {
+      if (!netOf_(parts[2], net)) {
         return Verdict::FAIL;
-      }
-      const uint16_t net = board.net(name.c_str(), on);
-      if (net == 0) {
-        return fail_("no such net: " + parts[2]);
       }
       if (parts[3] != "low" && parts[3] != "high" && parts[3] != "none") {
         return fail_("fault net: <name> low | high | none");
@@ -1246,13 +1265,8 @@ class Run {
       return Verdict::PASS;
     }
     if (parts.size() == 5 && parts[1] == "link") {
-      std::string ref = parts[2];
-      if (!boardOf_(ref, on)) {
+      if (!partOf_(parts[2], part)) {
         return Verdict::FAIL;
-      }
-      const int part = board.part(ref.c_str(), on);
-      if (part < 0) {
-        return fail_("no such part: " + parts[2]);
       }
       long pair = 0;
       bool hasPair = false;
@@ -1273,18 +1287,18 @@ class Run {
       return Verdict::PASS;
     }
     if (parts.size() == 4 && parts[1] == "bridge") {
+      // Both boards before either net: a step wrong in both ways says that a
+      // board is missing.
       std::string a = parts[2];
       std::string b = parts[3];
+      uint8_t onA = 0;
       uint8_t onB = 0;
-      if (!boardOf_(a, on) || !boardOf_(b, onB)) {
+      uint16_t other = 0;
+      if (!boardOf_(a, onA) || !boardOf_(b, onB) || !netOf_(parts[2], net) ||
+          !netOf_(parts[3], other)) {
         return Verdict::FAIL;
       }
-      const uint16_t netA = board.net(a.c_str(), on);
-      const uint16_t netB = board.net(b.c_str(), onB);
-      if (netA == 0 || netB == 0) {
-        return fail_("no such net: " + (netA == 0 ? parts[2] : parts[3]));
-      }
-      board.bridge(netA, netB);
+      board.bridge(net, other);
       bench_->boardChanged();
       return Verdict::PASS;
     }
@@ -1684,9 +1698,9 @@ int main(int argc, char** argv) {
   }
   Summary summary;
   std::vector<uint8_t> image;
-  uint32_t start = 0;
+  uint32_t imageStart = 0;  // where the image begins; the bench loads it as it is
   std::string why;
-  if (!SimBench::readIntelHex(paths[0], image, start, why)) {
+  if (!SimBench::readIntelHex(paths[0], image, imageStart, why)) {
     fprintf(stderr, "bench: cannot load the firmware image %s: %s\n", paths[0], why.c_str());
     return 2;
   }
