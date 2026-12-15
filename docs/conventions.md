@@ -144,10 +144,16 @@ function that changes nothing is `const`.
 
 ### 1.5 Headers
 
-A header is guarded by `<FILE_NAME>_H` and closed with `#endif  // <FILE_NAME>_H`.
-`config.h` uses `HARNESS_CONFIG_H`, like the options it defines. A class has a comment above
-it that says what the screen is for, what it does to the Model I (the bus, the refresh, what
-it overwrites) and how it is left.
+A header is guarded by `<FILE_NAME>_H` and closed with `#endif  // <FILE_NAME>_H`: the file's
+name in upper case, with `_` before each word. A word begins at a capital after a lower-case
+letter or a digit, or at the last capital of a run that a lower-case letter follows, so an
+acronym is one word and a number belongs to the word before it: `DRAMMenu.h` is
+`DRAM_MENU_H`, `Rs232Check.h` `RS232_CHECK_H`, `EdgePin39.h` `EDGE_PIN39_H`.
+`config.h` uses `HARNESS_CONFIG_H`, like the options it defines; `arduino_ide_includes.h` is
+guarded too. `scripts/check.sh` rule 28 holds every header of `M1TestHarness/` to this.
+
+A class has a comment above it that says what the screen is for, what it does to the
+Model I (the bus, the refresh, what it overwrites) and how it is left.
 
 ### 1.6 Folders
 
@@ -268,7 +274,9 @@ not invent a fourth verdict.
 
 A screen has one name. It is the label of the menu row that opens it and the title of the
 screen itself. It is at most 13 characters long: titles are drawn 18 pixels to the character,
-and 13 is what a 240-pixel panel shows.
+and 13 is what a 240-pixel panel shows. `scripts/check_menus.py` holds every name of
+`ScreenName` to it, and every text a `setTitleF()` sets, there or through the functions it
+calls.
 
 A menu row that changes a setting is not a screen. Its label says what is set and its value
 shows the setting. Label and value together are at most 16 characters long: a row is drawn 12

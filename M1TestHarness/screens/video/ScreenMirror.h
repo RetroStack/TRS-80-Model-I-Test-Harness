@@ -25,11 +25,11 @@
 // (_redraw()), which does not look at what was drawn: the window then holds
 // the cells of the new view.
 #if HARNESS_DISPLAY == HARNESS_DISPLAY_SSD1306 || HARNESS_DISPLAY == HARNESS_DISPLAY_SH1106
-#define MIRROR_WRITTEN_WINDOW 1
+constexpr bool MIRROR_WRITTEN_WINDOW = true;
 const uint16_t MIRROR_WRITTEN_CELLS =
     (uint16_t)MirrorView::windowColumns(128 - 6) * MirrorView::windowRows(64 - 6);
 #else
-#define MIRROR_WRITTEN_WINDOW 0
+constexpr bool MIRROR_WRITTEN_WINDOW = false;
 const uint16_t MIRROR_WRITTEN_CELLS = MemoryMap::VIDEO_RAM_BYTES;
 #endif
 

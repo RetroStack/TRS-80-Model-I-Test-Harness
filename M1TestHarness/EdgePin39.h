@@ -1,5 +1,5 @@
-#ifndef EDGE_PIN_39_H
-#define EDGE_PIN_39_H
+#ifndef EDGE_PIN39_H
+#define EDGE_PIN39_H
 
 // Pin 39 of the expansion edge connector, which the shield wires to the
 // Mega's pin 17 with nothing in between.
@@ -25,4 +25,4 @@ inline bool edgePin39IsLow() {
   return digitalRead(EDGE_PIN_39) == LOW;
 }
 
-#endif  // EDGE_PIN_39_H
+#endif  // EDGE_PIN39_H

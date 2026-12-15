@@ -222,12 +222,13 @@ Each list names the files a change touches and the documents that follow it.
 
 - The class in `screens/<folder>/`, the folder of its main-menu entry; its `.cpp` in
   `arduino_ide_includes.h` (constraints section 11; `check.sh` rule 3). File-scope names
-  carry the screen's prefix: the Arduino path compiles every screen as one file.
+  carry the screen's prefix, and a constant is no macro (rule 27): the Arduino path compiles
+  every screen as one file. Its header's guard is its file name (conventions 1.5; rule 28).
 - Created with `makeScreen<T>()`, which returns null when there is no room. A new class
   costs about 62 B of static RAM for its table of virtual functions: say so in the commit.
 - Its title is its menu label; its name, its footer hints and its log lines follow
-  conventions 2.3, 2.4 and 3.1. The bench's table of menus has every row
-  (`sim/scenarios/menus.txt`, `check.sh` rule 17).
+  conventions 2.3, 2.4 and 3.1. The bench's table of menus has every row, and a title at
+  most 13 characters (`sim/scenarios/menus.txt`, `check.sh` rule 17).
 - What it does to the Model I goes into "Who takes the bus" above, and every bus access
   through `BusScope`, or into constraints section 5 if it cannot.
 - A section in the user guide, and a scenario. Help on the device is a QR code to the guide

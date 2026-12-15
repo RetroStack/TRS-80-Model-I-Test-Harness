@@ -4,7 +4,8 @@
 // The binding rules of docs/constraints.md as assertions on the Mega's pins.
 //
 // Every time the firmware writes a port, the rules below are looked at with
-// the pins as they then are, and TEST*, WR* and RAS* also as the lines are. A rule that is broken
+// the pins as they then are, and TEST*, WR* and RAS* also as the lines are;
+// pin-53-input also when it writes port B's direction or SPCR. A rule that is broken
 // is counted and its first occurrence kept: when, at which address, and what the pins were. Nothing
 // here stops the firmware - a scenario decides what to make of the counts.
 //
@@ -72,6 +73,15 @@ class MonitoredBench : public Bench {
     testNet_ = line("TEST*")->net;
     wrNet_ = line("WR*")->net;
     rasNet_ = line("RAS*")->net;
+    if (loaded()) {
+      // pin-53-input reads two registers no port of the cable has: port B's
+      // direction, told before simavr stores it, and SPCR, told after.
+      ssDirection_ =
+          avr_io_getirq(avr_, AVR_IOCTL_IOPORT_GETIRQ(SPI_SS_PORT), 0) + IOPORT_IRQ_DIRECTION_ALL;
+      avr_irq_register_notify(ssDirection_, onSpiRegister_, this);
+      avr_irq_register_notify(avr_iomem_getirq(avr_, SPCR_ADDRESS, nullptr, AVR_IOMEM_IRQ_ALL),
+                              onSpiRegister_, this);
+    }
   }
 
   const RuleRecord& rule(Rule which) const {
@@ -271,6 +281,18 @@ class MonitoredBench : public Bench {
   // TIMSK2, and its bit that arms the refresh interrupt.
   static const uint16_t TIMSK2_ADDRESS = 0x70;
   static const uint8_t OCIE2A_BIT = 1;
+  // The SPI's control register.
+  static const uint16_t SPCR_ADDRESS = 0x4C;
+
+  // The firmware wrote port B's direction or SPCR: pin-53-input with the
+  // value written, and the other register as it is.
+  static void onSpiRegister_(struct avr_irq_t* irq, uint32_t value, void* param) {
+    MonitoredBench* bench = static_cast<MonitoredBench*>(param);
+    const bool direction = irq == bench->ssDirection_;
+    const uint8_t ddrB = direction ? (uint8_t)value : bench->ddr(SPI_SS_PORT);
+    const uint8_t spcr = direction ? bench->avr_->data[SPCR_ADDRESS] : (uint8_t)value;
+    bench->judge_(Rule::PIN_53_INPUT, slaveSelectInput(ddrB, spcr), 0);
+  }
 
   // Every rule, with the ports as they are now.
   BusView judgeAll_() {
@@ -297,6 +319,8 @@ class MonitoredBench : public Bench {
     const TimerState timer = {avr_->data[TCCR2A_ADDRESS], avr_->data[TCCR2B_ADDRESS],
                               avr_->data[OCR2A_ADDRESS]};
     broken[(uint8_t)Rule::REFRESH_TIMER] = refreshTimerChanged(bus.testLow, timer);
+    broken[(uint8_t)Rule::PIN_53_INPUT] =
+        slaveSelectInput(ddr(SPI_SS_PORT), avr_->data[SPCR_ADDRESS]);
     for (uint8_t i = 0; i < (uint8_t)Rule::COUNT; i++) {
       judge_((Rule)i, broken[i], bus.address);
     }
@@ -489,7 +513,8 @@ class MonitoredBench : public Bench {
   uint16_t handlerWroteDdr_ = 0;
   RefreshWatch refresh_;
   SharedLineWatch sharedLines_;
-  LatchWriteWatch latchWrites_;  // and what "allow ei-writes" allows
+  LatchWriteWatch latchWrites_;       // and what "allow ei-writes" allows
+  avr_irq_t* ssDirection_ = nullptr;  // port B's direction, as simavr tells it
 };
 
 }  // namespace SimBench

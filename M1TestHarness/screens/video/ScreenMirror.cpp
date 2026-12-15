@@ -300,20 +300,19 @@ void ScreenMirror::_updatePixelLine(Adafruit_GFX& gfx, uint8_t currentPixelLine,
 }
 
 uint8_t* ScreenMirror::_writtenOfNext() {
-#if MIRROR_WRITTEN_WINDOW
-  if (!MirrorView::isDrawn(_xCoordinate, _yCoordinate, _wide, _horizontalScrollOffset,
-                           _verticalScrollOffset, _contentWidth, _contentHeight)) {
-    return nullptr;
+  if (MIRROR_WRITTEN_WINDOW) {
+    if (!MirrorView::isDrawn(_xCoordinate, _yCoordinate, _wide, _horizontalScrollOffset,
+                             _verticalScrollOffset, _contentWidth, _contentHeight)) {
+      return nullptr;
+    }
+    const uint16_t slot = MirrorView::windowSlot(
+        _xCoordinate, _yCoordinate, _horizontalScrollOffset, _verticalScrollOffset, _contentWidth);
+    // Below the window's size wherever the content area is no larger than
+    // the panel less the padding, which is every area the library lays out:
+    // never a write past the window.
+    return slot < MIRROR_WRITTEN_CELLS ? &_writtenVidMem[slot] : nullptr;
   }
-  const uint16_t slot = MirrorView::windowSlot(_xCoordinate, _yCoordinate, _horizontalScrollOffset,
-                                               _verticalScrollOffset, _contentWidth);
-  // Below the window's size wherever the content area is no larger than the
-  // panel less the padding, which is every area the library lays out: never
-  // a write past the window.
-  return slot < MIRROR_WRITTEN_CELLS ? &_writtenVidMem[slot] : nullptr;
-#else
   return &_writtenVidMem[_currentUpdateIndex];
-#endif
 }
 
 bool ScreenMirror::_updateNext() {

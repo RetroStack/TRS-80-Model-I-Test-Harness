@@ -3,8 +3,9 @@
 
 // The binding rules of docs/constraints.md that the bench checks, as
 // functions of the Mega's ports - their direction and latch registers - and
-// of whether a Model I is on the cable, and for two of them of time and of
-// Timer 2. Monitors.h calls them at every port write; test/test_sim_rules
+// of whether a Model I is on the cable, and for three of them of time, of
+// Timer 2 and of the SPI. Monitors.h calls them at every port write, and the
+// SPI's at a write of port B's direction or of SPCR; test/test_sim_rules
 // breaks and keeps each rule once, so that a rule that could never fire
 // would be noticed. No simavr here.
 //
@@ -39,6 +40,9 @@
 //   refresh-timer      while the bus is held, Timer 2 not as setup() left it:
 //                      the refresh period is not 200, or the timer's mode,
 //                      prescaler or output pin changed (sections 3 and 4)
+//   pin-53-input       Mega pin 53, the SPI's SS, an input while the SPI is the
+//                      master: pulled low it drops the SPI to a slave, and the
+//                      display and the SD card stop (section 6)
 
 #include <stdint.h>
 #include <string.h>
@@ -58,19 +62,21 @@ enum class Rule : uint8_t {
   SHARED_LINE_HIGH,
   GROUND_PIN_DRIVEN,
   REFRESH_TIMER,
+  PIN_53_INPUT,
   COUNT
 };
 
 inline const char* ruleName(Rule rule) {
-  static const char* const names[] = {"latch-write",      "keyboard-data",     "bus-without-test",
-                                      "both-relays",      "pin-17-driven",     "sys-res-driven",
-                                      "shared-line-high", "ground-pin-driven", "refresh-timer"};
+  static const char* const names[] = {
+      "latch-write",    "keyboard-data",    "bus-without-test",  "both-relays",   "pin-17-driven",
+      "sys-res-driven", "shared-line-high", "ground-pin-driven", "refresh-timer", "pin-53-input"};
   return names[(uint8_t)rule];
 }
 
 // The section of docs/constraints.md that states the rule.
 inline const char* ruleSection(Rule rule) {
-  static const char* const sections[] = {"14", "24", "26", "12", "21", "25", "22", "6", "3 and 4"};
+  static const char* const sections[] = {"14", "24", "26", "12",      "21",
+                                         "25", "22", "6",  "3 and 4", "6"};
   return sections[(uint8_t)rule];
 }
 
@@ -161,9 +167,10 @@ inline BusView busViewOf(const PortState& ports, bool wrLineLow = false, bool ra
   return view;
 }
 
-// Which of the rules of the ports alone they break right now. The two that
-// need time or Timer 2 are judged by SharedLineWatch and
-// refreshTimerChanged() below; here they are left kept. latch-write is
+// Which of the rules of the ports alone they break right now. The three
+// that need time, Timer 2 or the SPI are judged by SharedLineWatch,
+// refreshTimerChanged() and slaveSelectInput() below; here they are left
+// kept. latch-write is
 // judged as in a scenario that allows nothing at 37E0-37FF: what EI Writes
 // may write there depends on what was written before, and is
 // LatchWriteWatch's.
@@ -197,6 +204,7 @@ inline void judgeRules(const PortState& ports, bool modelI, bool testLineLow, bo
       ports.output(GROUND_PINS[0].port, GROUND_PINS[0].bit) ||
       ports.output(GROUND_PINS[1].port, GROUND_PINS[1].bit);
   broken[(uint8_t)Rule::REFRESH_TIMER] = false;
+  broken[(uint8_t)Rule::PIN_53_INPUT] = false;
 }
 
 // How long a state lasts at a stretch, against a window: the timer of the
@@ -333,6 +341,18 @@ inline bool refreshTimerChanged(bool testLow, const TimerState& timer) {
   return testLow &&
          (timer.tccr2a != REFRESH_TIMER_AS_SET.tccr2a ||
           timer.tccr2b != REFRESH_TIMER_AS_SET.tccr2b || timer.ocr2a != REFRESH_TIMER_AS_SET.ocr2a);
+}
+
+// The bit of the SPI's control register, SPCR, that makes the SPI the
+// master.
+const uint8_t SPCR_MSTR_BIT = 4;
+
+// pin-53-input. The SPI is the master - MSTR set, as the display's driver
+// begins it - and SS, Mega pin 53, an input in port B's direction register
+// `ddrB`: pulled low, it would make the SPI a slave. The SPI's begin() makes
+// SS an output before it sets MSTR.
+inline bool slaveSelectInput(uint8_t ddrB, uint8_t spcr) {
+  return ((spcr >> SPCR_MSTR_BIT) & 1) != 0 && ((ddrB >> SPI_SS_BIT) & 1) == 0;
 }
 
 }  // namespace SimBench

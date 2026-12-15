@@ -54,7 +54,7 @@ cannot run here says `skip:` with the reason: it did not run, and says nothing e
 (6), `format` (7, 23), `boards` (10), `versions` (15) and `boardmap` (22). CI requires the
 formatting rule (`CHECK_REQUIRE=format`), so there a skip of it fails. The last line counts
 the rules that passed, were skipped and failed, and names the last two:
-`28 ok, 2 skipped (10, 22), 1 failed (17).`
+`32 ok, 2 skipped (10, 22), 1 failed (17).`
 
 | Check | Here | Needs | Variable |
 | --- | --- | --- | --- |

@@ -376,6 +376,11 @@ py_rule -t 20 "rule 20 reads every form of log call and fails each planted line"
 #     word (scripts/test_check_texts.py).
 py_rule -t 20 "rule 26 reads the table of words and fails each planted text" \
   "scripts/test_check_texts.py:" scripts/test_check_texts.py
+#     check_preprocessor.py, rules 27 and 28, names a header's guard as
+#     conventions 1.5 do, and fails a planted guard, #endif or screen macro
+#     that breaks each rule (scripts/test_check_preprocessor.py).
+py_rule -t 20 "rules 27 and 28 name each guard and fail each planted macro and guard" \
+  "scripts/test_check_preprocessor.py:" scripts/test_check_preprocessor.py
 
 # 14. What changes the DRAM refresh, holds the bus without it, or shorts the
 #     cassette relay's contacts appears only where docs/constraints.md allows
@@ -517,10 +522,12 @@ fi
 #     select a row by its label (sim/scenarios/menus.txt); a row added, moved
 #     or renamed in the firmware and not in the table selects the wrong one.
 #     The menu table of docs/conventions.md, section 2.3, has the bench's rows.
-#     And a main-menu row with its longest value fits a 240-pixel panel.
+#     And a main-menu row with its longest value fits a 240-pixel panel, as
+#     does every title in its 13 characters: each screen's name (ScreenName),
+#     and each text a setTitleF() call sets or a function it names returns.
 rule=17
-py_rule "the bench's menu table has the firmware's rows, and they fit" \
-  "the bench's menu table, the table of conventions 2.3 or the main menu's row widths:" \
+py_rule "the bench's menu table has the firmware's rows, and they and the titles fit" \
+  "the bench's menu table, the table of conventions 2.3, the main menu's row widths or the titles:" \
   scripts/check_menus.py
 
 # 18. The console changes pages in one spelling (M1TestHarness/Paging.h):
@@ -696,6 +703,51 @@ fi
 rule=26
 py_rule "the firmware's texts use the words of conventions 2.1 and end no sentence in '!'" \
   "texts against the words of conventions 2.1 or the ending of 2.5:" scripts/check_texts.py
+
+# 27. No constant is a macro in a screen's files (docs/constraints.md, section
+#     11): the Arduino IDE compiles every source under M1TestHarness/screens/
+#     as one translation unit, where a #define stays defined for every screen
+#     after it. There a #define is a header's guard, or a macro that builds an
+#     initialiser list and is #undef'd after it in its file
+#     (scripts/check_preprocessor.py).
+rule=27
+py_rule "under screens/ every #define is a header's guard or #undef'd in its file" \
+  "macros under M1TestHarness/screens/ that are neither a guard nor #undef'd in their file:" \
+  scripts/check_preprocessor.py macros
+
+# 28. Every header of the firmware is guarded as docs/conventions.md, section
+#     1.5, says: #ifndef and #define of <FILE_NAME>_H first, "#endif  //
+#     <FILE_NAME>_H" last; the file's name in upper case, "_" before each
+#     word - a capital after a lower-case letter or a digit, or the last of
+#     a run of capitals before a lower-case one: DRAMMenu.h is DRAM_MENU_H,
+#     Rs232Check.h RS232_CHECK_H - and config.h's HARNESS_CONFIG_H
+#     (scripts/check_preprocessor.py).
+rule=28
+py_rule "every header of the firmware is guarded by <FILE_NAME>_H" \
+  "headers of the firmware not guarded as conventions 1.5 says:" \
+  scripts/check_preprocessor.py guards
+
+# 29. Ports A, C and F are the Model I's address and data buses, which the
+#     library writes whole (docs/constraints.md, section 8): nothing else
+#     may share them. Their direction, latch and pin registers - assigned,
+#     set a bit at a time, or by bitSet() and the others - are written only
+#     where M1TestHarness.ino lets the bus go, at a start and at _exit
+#     (releaseBusPins()). Rule 14's guarded() reads the firmware's sources.
+rule=29
+set -f
+bus_ports="$(
+  guarded '(^|[^A-Za-z0-9_])(DDR|PORT|PIN)[ACF][[:space:]]*[|&^]?=([^=]|$)' \
+    M1TestHarness/M1TestHarness.ino
+  guarded '(bitSet|bitClear|bitWrite|sbi|cbi)[[:space:]]*\([[:space:]]*(DDR|PORT|PIN)[ACF][^A-Za-z0-9_]' \
+    M1TestHarness/M1TestHarness.ino
+)"
+set +f
+if [ -n "$bus_ports" ]; then
+  fail "a write to port A, C or F, the address and data buses, outside M1TestHarness.ino:"
+  printf '%s\n' "$bus_ports" | indent
+else
+  pass "ports A, C and F are written only where M1TestHarness.ino lets the bus go"
+fi
 
 summary="$passes ok, $skips skipped${skipped:+ ($skipped)}, $failures failed${failed:+ ($failed)}"
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then

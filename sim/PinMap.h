@@ -84,6 +84,12 @@ struct GroundPin {
 };
 const GroundPin GROUND_PINS[] = {{'E', 3}, {'H', 3}};
 
+// Mega pin 53, PB0: the SPI's SS, which has to stay an output while the SPI
+// is the master (docs/constraints.md, section 6). Port B has no pin on the
+// cable: the bench hears its direction register on its own (Monitors.h).
+const char SPI_SS_PORT = 'B';
+const uint8_t SPI_SS_BIT = 0;
+
 // The shield's buttons, in the order of Button (Bench.h): MENU, SELECT,
 // LEFT, RIGHT, DOWN, UP. Each pulls its pin to ground.
 struct ButtonPin {

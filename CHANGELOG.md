@@ -654,6 +654,15 @@ new, which makes it a minor version.
   shows, and include the project's headers by name. The code the ledger's replay shares with
   its test, `LedgerReplay.h`, is in `test/support/` now: `scripts/diagnosis/replay.cpp`
   builds with `-I M1TestHarness -I test/support`.
+- Four rules of the binding documents that no check held now have one. `scripts/check.sh`
+  rule 27: under `screens/`, which the Arduino IDE compiles as one file, a `#define` is a
+  header's guard or `#undef`ed after it in its file (constraints section 11) - Screen
+  Mirror's window flag is a `constexpr` now. Rule 28: every header is guarded by its file's
+  name, as conventions 1.5 now spell it (`EdgePin39.h` is `EDGE_PIN39_H`, and
+  `arduino_ide_includes.h` has a guard). Rule 29: only `M1TestHarness.ino`, which lets the
+  bus go, writes ports A, C and F (constraints section 8). Rule 17 holds every title to its
+  13 characters (conventions 2.3): each screen's name and each text `setTitleF()` sets. The
+  images are the same: Screen Mirror's flag and the guards change no byte.
 
 ### Simulated bench
 
@@ -809,6 +818,9 @@ new, which makes it a minor version.
   time `TEST*` is held (`mirror-bus-refused`), `found held, driven by` once a Bus Check
   (`held-line-driven-once`), and Diagnosis's ledger not logged again after `Ledger: kept`
   (`diagnosis-clear-asks`). Two self-tests pin the step's refusals.
+- A new rule, `pin-53-input`: Mega pin 53, the SPI's `SS`, an input while the SPI is the
+  master (constraints section 6) - pulled low, it would make the SPI a slave and stop the
+  display. The bench hears port B's direction and `SPCR` for it, which no other rule reads.
 
 ### Repository set-up
 

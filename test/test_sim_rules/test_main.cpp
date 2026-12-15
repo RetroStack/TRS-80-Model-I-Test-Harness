@@ -482,6 +482,22 @@ void test_timer_2_changed_while_the_bus_is_held_breaks_refresh_timer() {
   TEST_ASSERT_TRUE(SimBench::refreshTimerChanged(true, slower));
 }
 
+void test_pin_53_an_input_while_the_spi_is_the_master_breaks_pin_53_input() {
+  // Mega pin 53 is PB0, SS; MSTR is bit 4 of SPCR.
+  TEST_ASSERT_EQUAL_CHAR('B', SimBench::SPI_SS_PORT);
+  TEST_ASSERT_EQUAL_UINT8(0, SimBench::SPI_SS_BIT);
+  const uint8_t master = 0x50;  // SPE and MSTR, as the SPI's begin() leaves them
+  // At reset the SPI is off and every pin an input; begin() makes SS an
+  // output first.
+  TEST_ASSERT_FALSE(SimBench::slaveSelectInput(0x00, 0x00));
+  TEST_ASSERT_FALSE(SimBench::slaveSelectInput(0x07, 0x00));
+  TEST_ASSERT_FALSE(SimBench::slaveSelectInput(0x07, master));
+  TEST_ASSERT_TRUE(SimBench::slaveSelectInput(0x06, master));
+  TEST_ASSERT_TRUE(SimBench::slaveSelectInput(0x00, 0x10));
+  // The ports alone do not judge it: SPCR is not a port.
+  TEST_ASSERT_FALSE(breaks(PortState(), Rule::PIN_53_INPUT));
+}
+
 void test_every_rule_has_a_name_and_a_section() {
   for (uint8_t rule = 0; rule < (uint8_t)Rule::COUNT; rule++) {
     TEST_ASSERT_NOT_NULL(SimBench::ruleName((Rule)rule));
@@ -491,6 +507,8 @@ void test_every_rule_has_a_name_and_a_section() {
   TEST_ASSERT_EQUAL_STRING("12", SimBench::ruleSection(Rule::BOTH_RELAYS));
   TEST_ASSERT_EQUAL_STRING("22", SimBench::ruleSection(Rule::SHARED_LINE_HIGH));
   TEST_ASSERT_EQUAL_STRING("refresh-timer", SimBench::ruleName(Rule::REFRESH_TIMER));
+  TEST_ASSERT_EQUAL_STRING("pin-53-input", SimBench::ruleName(Rule::PIN_53_INPUT));
+  TEST_ASSERT_EQUAL_STRING("6", SimBench::ruleSection(Rule::PIN_53_INPUT));
 }
 
 void test_the_pin_table_has_each_port_bit_and_connector_pin_once() {
@@ -742,6 +760,7 @@ int main(int, char**) {
   RUN_TEST(test_shared_lines_high_beyond_the_window_break_shared_line_high);
   RUN_TEST(test_test_driven_high_beyond_the_window_breaks_shared_line_high);
   RUN_TEST(test_timer_2_changed_while_the_bus_is_held_breaks_refresh_timer);
+  RUN_TEST(test_pin_53_an_input_while_the_spi_is_the_master_breaks_pin_53_input);
   RUN_TEST(test_every_rule_has_a_name_and_a_section);
   RUN_TEST(test_the_pin_table_has_each_port_bit_and_connector_pin_once);
   RUN_TEST(test_the_address_and_data_lines_stand_in_bit_order);

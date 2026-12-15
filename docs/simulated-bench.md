@@ -220,8 +220,8 @@ expected: `expect "Ledger: suspect Z19 4116 explains \"DRAM 4000 bit 3\" alone=1
 ## The monitors
 
 `sim/Monitors.h` turns binding rules of [constraints.md](constraints.md) into assertions on the
-Mega's pins, checked every time the firmware writes a port, once more at each `rules` step, and
-at the end of the scenario:
+Mega's pins, checked every time the firmware writes a port - `pin-53-input` also when it writes
+port B's direction or `SPCR` - once more at each `rules` step, and at the end of the scenario:
 
 | Rule | Broken when | Section |
 | --- | --- | --- |
@@ -234,6 +234,7 @@ at the end of the scenario:
 | `shared-line-high` | `INT*`, `WAIT*` or `TEST*` is an output driven high for more than 100 us at a stretch. Library 2.2.1 drives none of them high; up to 1.4.0 its `begin()` drove `INT*` and `WAIT*` high, for 8 us before the firmware let go, within the rule | 22 |
 | `ground-pin-driven` | Mega pin 5 or 6 is an output | 6 |
 | `refresh-timer` | while the bus is held, Timer 2 is not as `setup()` left it: `OCR2A` not 200, or its mode, prescaler or output pin changed | 3 and 4 |
+| `pin-53-input` | Mega pin 53, the SPI's `SS`, is an input while the SPI is the master (`SPCR`'s `MSTR` set): pulled low it would make the SPI a slave, and the display stop | 6 |
 
 A broken rule names its section, in the step's failure and in the report.
 
@@ -250,6 +251,7 @@ A rule can only break where a scenario runs the code that could break it:
 | `shared-line-high` | every takeover and release of the bus (`TEST*`), the Signal Generator and its Walk all, EI Check, and the library's `begin()` (which drove `INT*` and `WAIT*` up to 1.4.0) | every boot; `signal-generator`, `siggen-walk-all`, `ei-check-*`, `test-held-low`, `test-stays-high` |
 | `ground-pin-driven` | nothing drives pins 5 and 6; a change to how pins are set up | every boot |
 | `refresh-timer` | every hold with refresh, and the two that stop it: the song player and the Signal Generator | every scenario that takes the bus; `cassette-relay-and-song`, `signal-generator`, `siggen-walk-all` |
+| `pin-53-input` | the display's driver, which begins the SPI, and every write of port B's direction | every boot of a colour panel's image |
 
 and two measurements: for every line, how often and for how long the Mega drove it against the
 board - looked at whenever the firmware writes a port, and whenever the board moves a line by

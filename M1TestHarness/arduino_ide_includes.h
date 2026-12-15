@@ -10,6 +10,9 @@
 // its own, and listing it here would define everything in it twice.
 // scripts/check.sh verifies both.
 
+#ifndef ARDUINO_IDE_INCLUDES_H
+#define ARDUINO_IDE_INCLUDES_H
+
 #ifdef ARDUINO_IDE_COMPILATION
 
 // The boot chain and the main menu
@@ -76,3 +79,5 @@
 #include "./screens/video/VideoTestScreensMenu.cpp"
 
 #endif  // ARDUINO_IDE_COMPILATION
+
+#endif  // ARDUINO_IDE_INCLUDES_H

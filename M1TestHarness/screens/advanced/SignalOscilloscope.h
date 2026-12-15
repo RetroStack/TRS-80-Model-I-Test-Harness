@@ -97,7 +97,7 @@ class SignalOscilloscope : public ContentScreen {
   void _activateCell(uint8_t cell);
   void _hideBar();
 
-  // Private methods
+  // The plot: its labels and columns, the snapshot in the log, the title.
   void _drawSignalLabels();
   void _clearPlotColumn(int x, bool clearGap);
   void _drawSignalColumn(int x, uint64_t stateData);

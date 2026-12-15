@@ -20,6 +20,11 @@ And it holds the menu table of docs/conventions.md, section 2.3 - binding, and w
 hand - to menus.txt: each menu the conventions list has the rows menus.txt has, in its
 order, with "(setting)" and "(settings)" left out.
 
+And every title to the 13 characters a 240-pixel panel shows (conventions 2.3): each
+screen's name (ScreenName), and each F() text a setTitleF() call of the firmware sets - in
+the call, or returned by a function it names, or by one that function returns, wherever
+it is defined. A title put together at run time, with setTitle(), is its code's to size.
+
 menus.txt is read as the bench reads it (sim/bench.cpp, readMenus()): a word, then blanks or
 tabs, then the rest; "opens" is followed by first, revision or kept <name>, one blank between,
 and anything else is refused by both, as is a line before the first menu.
@@ -34,6 +39,9 @@ import os
 import re
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import check_log  # noqa: E402  its C reader: comments, literals, calls
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TABLE = os.path.join(ROOT, "sim", "scenarios", "menus.txt")
 CONVENTIONS = os.path.join(ROOT, "docs", "conventions.md")
@@ -44,6 +52,8 @@ OPENS = re.compile(r"first|revision|kept [^ \t]+")
 ROW_COLUMNS = 16
 # Rows the conventions name as cut on a 240-pixel panel.
 CUT = {"Exp Interface", "HW Detection"}
+# The characters a title has on a 240-pixel panel (conventions 2.3).
+TITLE_MOST = 13
 
 
 def read_table(path):
@@ -271,6 +281,65 @@ def row_widths():
     return problems
 
 
+def function_bodies(name, texts):
+    """The bodies of the functions called `name` ("_modeTitle", "Class::titleOf") defined in
+    the sources `texts` ({path: text, comments blanked}), each from its opening brace. A
+    function of a namespace is defined inside it: "Hint::back" is found as "back" there."""
+    *owner, function = name.split("::")
+    bodies = []
+    for prefix in ["".join(re.escape(part) + "::" for part in owner), r"(?:\w+::)*"]:
+        head = re.compile(r"(?<![\w.>:])%s%s\s*\(" % (prefix, re.escape(function)))
+        for text in texts.values():
+            for found in head.finditer(text):
+                parsed = check_log.arguments(text, found.end() - 1)
+                brace = re.match(r"\s*(?:const\s*)?\{", text[parsed[1]:]) if parsed else None
+                if brace:
+                    bodies.append(text[parsed[1] + brace.end() - 1:])
+        if bodies:
+            break
+    return bodies
+
+
+def returned_titles(expression, texts, seen):
+    """The F() texts `expression` can be: its own, and those the functions it calls return,
+    found in `texts` - but a ScreenName, which screen_names() reads."""
+    titles = [text for text in check_log.texts_in(expression) if text is not None]
+    for name in re.findall(r"(?<![\w.>])((?:\w+::)*\w+)\s*\(", expression):
+        if name in seen or name == "F" or name.startswith("ScreenName::"):
+            continue
+        seen.add(name)
+        for body in function_bodies(name, texts):
+            depth, end = 0, len(body)
+            for i, c in check_log.code_characters(body, 0):
+                depth += {"{": 1, "}": -1}.get(c, 0)
+                if depth == 0:
+                    end = i
+                    break
+            for found in re.finditer(r"\breturn\b", body[:end]):
+                statement = body[found.end():check_log.statement_end(body, found.end())]
+                titles += returned_titles(statement, texts, seen)
+    return titles
+
+
+def title_problems():
+    """Each screen's name and each title set with setTitleF() - a text in the call, or one
+    a function it names returns - that is longer than TITLE_MOST."""
+    problems = ['ScreenName::%s() is "%s", %d characters: a title has at most %d'
+                % (function, name, len(name), TITLE_MOST)
+                for function, name in sorted(screen_names().items()) if len(name) > TITLE_MOST]
+    texts = {shown(path): check_log.without_comments(check_log.read(shown(path)))
+             for path in check_log.sources()}
+    for path, text in sorted(texts.items()):
+        for call in re.finditer(r"\bsetTitleF\s*\(", text):
+            parsed = check_log.arguments(text, call.end() - 1)
+            for title in returned_titles(parsed[0][0][0] if parsed else "", texts, set()):
+                if len(title) > TITLE_MOST:
+                    problems.append('%s:%d: the title "%s" is %d characters, at most %d'
+                                    % (path, text.count("\n", 0, call.start()) + 1, title,
+                                       len(title), TITLE_MOST))
+    return problems
+
+
 def shown(path):
     """A path as a problem names it: from the repository's root where it is inside."""
     relative = os.path.relpath(path, ROOT)
@@ -284,7 +353,7 @@ def unreadable(error):
 
 
 def problems_found():
-    problems = row_widths()
+    problems = row_widths() + title_problems()
     menus = read_table(TABLE)
     problems += conventions_problems(menus)
     for menu in menus:

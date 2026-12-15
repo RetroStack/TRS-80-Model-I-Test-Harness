@@ -289,7 +289,8 @@ land on Model I edge pins 29 and 37 - both grounds, and that routing is correct.
 **Configuring pin 5 or 6 as an output and driving it high shorts to ground.** Do not use
 them, and do not treat a label containing "UNUSED" as evidence that a pin is available.
 
-**Held by:** the simulated bench's rule `ground-pin-driven` (Mega pin 5 or 6 an output).
+**Held by:** the simulated bench's rules `pin-53-input` (pin 53 an input while the SPI is the
+master, `SPCR`'s `MSTR` set) and `ground-pin-driven` (Mega pin 5 or 6 an output).
 
 ## 7. SPI is shared between the display and the SD card
 
@@ -375,6 +376,9 @@ The 40-pin edge connector pin by pin, from the bench's pin map (`sim/PinMap.h`, 
 Note also that the address and data buses are driven with whole-register writes
 (`DDRA`/`DDRC`/`DDRF`), so nothing else may share ports A, C, or F.
 
+**Held by:** `scripts/check.sh` rule 29 (the firmware writes `DDRA`, `PORTA`, `PINA` and
+their C and F only in `M1TestHarness.ino`, which lets the bus go at a start and at `_exit`).
+
 ## 9. -flto is load-bearing
 
 From `platformio.ini`: the AVR Arduino builder already applies `-Os
@@ -445,6 +449,9 @@ source compiled after it. Two consequences:
     which only `globals.cpp` includes: the header that `scripts/build_id.py` generates for
     them changes with every commit, and included through `config.h` it would rebuild every
     file.
+
+**Held by:** `scripts/check.sh` rule 27: under `screens/` a `#define` is a header's guard, or
+of the first kind, `#undef`ed after it in its file.
 
 ## 12. The two cassette APIs are electrically disjoint
 
