@@ -5,6 +5,7 @@
 
 #include "../../Buttons.h"
 #include "../../HeldLineGate.h"
+#include "../../SwapCheck.h"
 
 // Diagnosis: the parts ledger. What the tests that have run so far say about
 // each part of the board - which are tested good, which are suspected of a
@@ -52,11 +53,10 @@ class DiagnosisConsole : public ConsoleScreen {
   // MAP and LINK: the board map and its link (HARNESS_BOARD_MAP).
   enum class Mode : uint8_t { LEDGER, SWAP, CLEAR, PARTS, LEDGER_SEEN, MAP, LINK };
 
-  DiagnosisConsole();
-  // The page that asks before the ledger is cleared (Mode::CLEAR), every part
-  // by state (PARTS), the ledger again (LEDGER_SEEN), or the board map and
-  // its link (MAP, LINK) of the table's `board`-th board.
-  explicit DiagnosisConsole(Mode mode, uint8_t board = 0);
+  // The ledger (Mode::LEDGER), the page that asks before it is cleared
+  // (CLEAR), every part by state (PARTS), the ledger again (LEDGER_SEEN), or
+  // the board map and its link (MAP, LINK) of the table's `board`-th board.
+  explicit DiagnosisConsole(Mode mode = Mode::LEDGER, uint8_t board = 0);
   // The page where a swap is entered: the two parts by their numbers in the
   // table of parts in use. `stayed`: the swap before this one ended with the
   // same failures.
@@ -83,16 +83,16 @@ class DiagnosisConsole : public ConsoleScreen {
   // What RIGHT opens, a TestArea: the test to run again after a swap, the
   // test the ledger asks for, or one of the suites when the probes have
   // nothing left to ask. SwapCheck::NO_AREA: nothing.
-  uint8_t _next;
+  uint8_t _next = SwapCheck::NO_AREA;
   // The swap SELECT opens - or, on the second page, the one that is being
   // entered - by the parts' numbers in the table, and whether the swap
   // before it ended with the same failures. SwapCheck::NO_PART: none.
-  uint8_t _offerFrom;
-  uint8_t _offerWith;
-  bool _stayed;
-  bool _parts;  // DOWN shows the parts: the board has a table
-  Mode _mode;
-  uint8_t _board;              // MAP and LINK: which of the table's boards
+  uint8_t _offerFrom = SwapCheck::NO_PART;
+  uint8_t _offerWith = SwapCheck::NO_PART;
+  bool _stayed = false;
+  bool _parts = false;  // DOWN shows the parts: the board has a table
+  Mode _mode = Mode::LEDGER;
+  uint8_t _board = 0;          // MAP and LINK: which of the table's boards
   HeldLineGate _heldLineGate;  // see HeldLineGate.h
 };
 

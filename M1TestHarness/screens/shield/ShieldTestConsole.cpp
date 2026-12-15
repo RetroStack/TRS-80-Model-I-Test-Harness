@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <M1Shield.h>
 
+#include "../../ConsoleAccess.h"
 #include "../../ConsoleStyle.h"
 #include "../../CountOf.h"
 #include "../../ScreenFactory.h"
@@ -184,6 +185,5 @@ void ShieldTestConsole::close() {
             ShieldButtons::COUNT, names);
   }
 
-  StatusLed::off();
-  ConsoleScreen::close();
+  closeLedOff(*this);
 }

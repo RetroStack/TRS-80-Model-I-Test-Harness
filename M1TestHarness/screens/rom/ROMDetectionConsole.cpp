@@ -132,18 +132,16 @@ void ROMDetectionConsole::_executeOnce() {
                Text::outcomeWord(outcome), type, checksums[0], checksums[1], checksums[2],
                checksums[3], why);
 
-  setTextInk(*this);
-  printText(*this, TX("ROM Type: "));
+  printLabel(*this, TX("ROM Type: "), inkOf(outcome));
   if (outcome == TestOutcome::PASS) {
-    setInk(*this, Ink::PASS);
     println(romType);
   } else if (outcome == TestOutcome::FAIL) {
-    printLineIn(*this, Ink::FAIL, TX("no ROM answers"));
+    printLine(*this, TX("no ROM answers"));
     printWrappedIn(*this, Ink::TEXT, TX("Every address reads the same value."));
     printWrapped(*this, Text::isModelIOn());
     printWrapped(*this, TX("Then run this again."));
   } else {
-    printLineIn(*this, Ink::WARN, TX("not recognised"));
+    printLine(*this, TX("not recognised"));
     setTextInk(*this);
     if (!busTrusted) {
       // It is known that this takeover went wrong, or the one before it.
@@ -205,9 +203,7 @@ void ROMDetectionConsole::_checkWrites() {
   const uint8_t changed = Detection::romWritesKept(io);  // bit n: area n kept what was written
   bus.release();
   println();
-  setTextInk(*this);
-  printText(*this, TX("Writes to the ROM: "));
-  setInk(*this, changed == 0 ? Ink::VALUE : Ink::WARN);
+  printLabel(*this, TX("Writes to the ROM: "), changed == 0 ? Ink::VALUE : Ink::WARN);
   printLine(*this, changed == 0 ? TX("ignored") : TX("kept, memory answers"));
   M1Shield.display();
   logInfo(TX("ROM: writes ignored A=%u B=%u C=%u (shown, not judged)"),

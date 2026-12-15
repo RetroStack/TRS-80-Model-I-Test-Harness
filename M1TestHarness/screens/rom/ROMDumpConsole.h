@@ -22,9 +22,6 @@ class ROMDumpConsole : public ConsoleScreen {
 
  protected:
   void _executeOnce() override;
-
- private:
-  void _showFooter(const __FlashStringHelper* hint);
 };
 
 #endif  // ROM_DUMP_CONSOLE_H

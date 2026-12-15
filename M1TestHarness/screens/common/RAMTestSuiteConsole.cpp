@@ -1,7 +1,6 @@
 #include "./RAMTestSuiteConsole.h"
 
 #include <Arduino.h>
-#include <M1Shield.h>
 #include <Model1.h>
 
 #include "../../BusIo.h"
@@ -137,12 +136,6 @@ Screen* RAMTestSuiteConsole::_makeParentScreen() {
   return makeScreen<DRAMMenu>();
 }
 
-// The footer for what the buttons do from now on. Setting the items does not
-// draw them.
-void RAMTestSuiteConsole::_showFooter(const __FlashStringHelper* hint) {
-  showOneHint(*this, hint);
-}
-
 // The suite does not start by itself: it overwrites memory, and the operator
 // says when. The memory's _executeOnce() has shown what is about to be
 // tested; RIGHT asks for the run, and it starts here, in loop() - a run
@@ -160,7 +153,7 @@ void RAMTestSuiteConsole::loop() {
   }
   _phase = Phase::RUNNING;
   _stopRequested = false;
-  _showFooter(Hint::holdToStop());
+  showOneHint(*this, Hint::holdToStop());
   Paging::newPage(*this);
   // The lines of the passes are progress: when the page is full it is cleared
   // and the run goes on. With the default it would wait there, with the bus
@@ -173,11 +166,9 @@ void RAMTestSuiteConsole::loop() {
   _phase = Phase::DONE;
   if (_summary.valid) {
     const __FlashStringHelper* buttons[] = {Hint::back(), F("RT:Again")};
-    setButtonItemsF(buttons, countOf(buttons));
-    _drawFooter();
-    M1Shield.display();
+    showHints(*this, buttons, countOf(buttons));
   } else {
-    _showFooter(Hint::back());
+    showOneHint(*this, Hint::back());
   }
 }
 
@@ -223,7 +214,7 @@ void RAMTestSuiteConsole::_cannotStart() {
   }
   StatusLed::off();
   _phase = Phase::DONE;
-  _showFooter(Hint::back());
+  showOneHint(*this, Hint::back());
 }
 
 void RAMTestSuiteConsole::_beginIntro() {

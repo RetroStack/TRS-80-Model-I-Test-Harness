@@ -61,7 +61,6 @@ class CassetteTestSuiteConsole : public ConsoleScreen {
   CassetteChecks::Step _outputStep;
   CassetteChecks::Step _inputStep;
 
-  void _showFooter(const __FlashStringHelper* hint);
   void _showConnectionInstructions();
   void _runAllTests();
   CassetteChecks::Step _runStep(uint8_t index, char* detail);

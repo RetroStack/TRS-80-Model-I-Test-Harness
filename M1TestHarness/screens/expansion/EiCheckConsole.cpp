@@ -78,9 +78,7 @@ void eiPrintCheck(ConsoleScreen& console, PackedText what, bool passed) {
 }
 
 void eiPrintStatus(ConsoleScreen& console, PackedText what, const EiChecks::Status& status) {
-  setTextInk(console);
-  printText(console, what);
-  setInk(console, Ink::DATA);
+  printLabel(console, what, Ink::DATA);
   printHex(console, status.value, 2);
   setTextInk(console);
   printText(console, TX(" driven "));
@@ -251,8 +249,7 @@ void EiCheckConsole::_showAsk() {
                     "port too."));
   printWrappedIn(*this, Ink::WARN, TX("Take any disks out of the drives. Unplug a printer."));
   printWrappedIn(*this, Ink::TEXT, TX("Plug on J4: pins 3-21, 5-23, 7-25, 9-28."));
-  printText(*this, TX("Plug fitted: "));
-  setInk(*this, Ink::VALUE);
+  printLabel(*this, TX("Plug fitted: "), Ink::VALUE);
   println(Text::yesNo(_plug));
   // The writes drive the bus for seconds, the data lines too: a line the last
   // Bus Check found held is named, and RIGHT twice is its second press
@@ -377,9 +374,7 @@ void EiCheckConsole::_runWrites() {
   }
   eiPrintCheck(*this, TX("Motor timer holds 1.5 s     "), result.motorHolds);
   eiPrintCheck(*this, TX("and lets go within 5 s      "), result.motorReleases);
-  setTextInk(*this);
-  printText(*this, TX("Motor timer: "));
-  setInk(*this, Ink::VALUE);
+  printLabel(*this, TX("Motor timer: "), Ink::VALUE);
   print(result.motorMs);
   printLineIn(*this, Ink::TEXT, F(" ms"));
 
@@ -507,13 +502,9 @@ void EiCheckConsole::_runCheck() {
   }
   eiPrintCheck(*this, TX("INT* low when it asks       "), clock.intFollows);
   eiPrintCheck(*this, TX("INT* let go by the read     "), clock.intReleased);
-  setTextInk(*this);
-  printText(*this, TX("Asks "));
-  setInk(*this, Ink::VALUE);
+  printLabel(*this, TX("Asks "), Ink::VALUE);
   print(clock.ticks);
-  setTextInk(*this);
-  printText(*this, TX(" times a second: "));
-  setInk(*this, rate == EiChecks::Rate::RIGHT ? Ink::PASS : Ink::FAIL);
+  printLabel(*this, TX(" times a second: "), rate == EiChecks::Rate::RIGHT ? Ink::PASS : Ink::FAIL);
   println(rate == EiChecks::Rate::RIGHT    ? Text::outcomeWord(TestOutcome::PASS)
           : rate == EiChecks::Rate::NONE   ? F("never")
           : rate == EiChecks::Rate::ALWAYS ? F("INT* is held")
@@ -533,13 +524,10 @@ void EiCheckConsole::_runCheck() {
   eiPrintStatus(*this, TX("Printer 37E8: "), printer);
   eiPrintStatus(*this, TX("Floppy 37EC: "), floppy);
   eiPrintStatus(*this, TX("Requests 37E0: "), requests);
-  setTextInk(*this);
-  printText(*this, TX("37E1-37E3 as 37E0: "));
-  setInk(*this, aliases == EiAliases::ALL ? Ink::VALUE : Ink::WARN);
+  printLabel(*this, TX("37E1-37E3 as 37E0: "), aliases == EiAliases::ALL ? Ink::VALUE : Ink::WARN);
   println(Text::yesNo(aliases == EiAliases::ALL));
-  setTextInk(*this);
-  printText(*this, TX("RS-232 E8-EB: "));
-  setInk(*this, card == Rs232Check::Verdict::ODDLY ? Ink::WARN : Ink::VALUE);
+  printLabel(*this, TX("RS-232 E8-EB: "),
+             card == Rs232Check::Verdict::ODDLY ? Ink::WARN : Ink::VALUE);
   printLine(*this, card == Rs232Check::Verdict::NO_CARD   ? TX("no card")
                    : card == Rs232Check::Verdict::ANSWERS ? TX("a card answers")
                                                           : TX("answers oddly"));

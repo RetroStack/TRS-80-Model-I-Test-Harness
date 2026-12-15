@@ -108,6 +108,12 @@ void printLineIn(ConsoleScreen& console, uint16_t ink, PackedText text);
 void printText(ConsoleScreen& console, PackedText text);
 void printLine(ConsoleScreen& console, PackedText text);
 
+// The label in front of a value, in the ink for body text, and then the ink
+// the value is printed in (ConsoleStyle.h): "Motor timer: " and the number
+// after it in Ink::VALUE. A packed label, or an F() one.
+void printLabel(ConsoleScreen& console, PackedText label, uint16_t valueInk);
+void printLabel(ConsoleScreen& console, const __FlashStringHelper* label, uint16_t valueInk);
+
 // The same for a text in RAM: a sentence with a number in it.
 void printWrappedRam(ConsoleScreen& console, const char* text, uint8_t indent = 0);
 // The console's columns on this display (ConsoleFit.h).

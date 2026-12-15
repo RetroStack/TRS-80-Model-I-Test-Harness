@@ -148,9 +148,6 @@ class RAMTestSuiteConsole : public ConsoleScreen {
   void _logChips(TestOutcome outcome);
   void _finishRun(uint16_t start, unsigned long elapsedMs);
 
-  // The footer with one hint, drawn at once.
-  void _showFooter(const __FlashStringHelper* hint);
-
   // Where the screen is. The introduction waits at GATE; RIGHT asks for the
   // run and loop() starts it; after it, and when there is nothing to run,
   // only MENU is left.

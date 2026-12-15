@@ -39,7 +39,7 @@ class MemoryViewerConsole : public ConsoleScreen {
   JoystickRepeat _joystickRepeat;  // a stick held to one side steps once per interval
   void _showPage();
   void _dump();
-  void _setFooter(bool dumping);
+  void _setFooter();
   const __FlashStringHelper* _regionName() const;
   MemoryViewer::Layout _layout() const;
   uint16_t _pageSize() const;

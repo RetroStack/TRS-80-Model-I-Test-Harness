@@ -102,19 +102,14 @@ void CassetteTestSuiteConsole::loop() {
   _phase = Phase::DONE;
 
   Paging::newPage(*this);
-  _showFooter(Hint::holdToStop());  // MENU is looked at between the steps
+  showOneHint(*this, Hint::holdToStop());  // MENU is looked at between the steps
   _runAllTests();
-  _showFooter(Hint::back());
+  showOneHint(*this, Hint::back());
 }
 
 // A result stays on the LED for as long as the screen is open.
 void CassetteTestSuiteConsole::close() {
   closeLedOff(*this);
-}
-
-// The footer after the start prompt: one hint, for what MENU does now.
-void CassetteTestSuiteConsole::_showFooter(const __FlashStringHelper* hint) {
-  showOneHint(*this, hint);
 }
 
 void CassetteTestSuiteConsole::_showConnectionInstructions() {

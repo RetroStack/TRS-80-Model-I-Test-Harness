@@ -29,9 +29,7 @@ namespace {
 // every sign.
 void targetPrintSign(ConsoleScreen& console, PackedText what, bool seen, PackedText yes,
                      PackedText no) {
-  setTextInk(console);
-  printText(console, what);
-  setInk(console, seen ? Ink::VALUE : Ink::TEXT);
+  printLabel(console, what, seen ? Ink::VALUE : Ink::TEXT);
   printLine(console, seen ? yes : no);
 }
 
@@ -208,9 +206,8 @@ void TargetConsole::_ask() {
       targetPrintSign(*this, TX("ROM's place "), signs.romDrives, TX("answers"), silent);
       targetPrintSign(*this, TX("Keyboard port "), signs.keyboardDrives, TX("answers"), silent);
       if (wrHeldLow) {
-        setTextInk(*this);
-        printText(*this, TX("Interface clock "));
-        printLineIn(*this, Ink::WARN, TX("not asked: WR* is LOW"));
+        printLabel(*this, TX("Interface clock "), Ink::WARN);
+        printLine(*this, TX("not asked: WR* is LOW"));
       } else {
         targetPrintSign(*this, TX("Interface clock "), signs.timerAnswers, TX("ticks"), silent);
       }

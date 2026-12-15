@@ -263,6 +263,18 @@ void printLineIn(ConsoleScreen& console, uint16_t ink, PackedText text) {
   printLine(console, text);
 }
 
+void printLabel(ConsoleScreen& console, PackedText label, uint16_t valueInk) {
+  setTextInk(console);
+  printText(console, label);
+  setInk(console, valueInk);
+}
+
+void printLabel(ConsoleScreen& console, const __FlashStringHelper* label, uint16_t valueInk) {
+  setTextInk(console);
+  console.print(label);
+  setInk(console, valueInk);
+}
+
 void printWrappedRam(ConsoleScreen& console, const char* text, uint8_t indent) {
   printLines(console, text, nullptr, TextSource::RAM, indent);
 }

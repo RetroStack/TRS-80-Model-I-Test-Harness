@@ -5,6 +5,7 @@
 
 #include "../../BoardRevision.h"
 #include "../../Buttons.h"
+#include "../../ConsoleAccess.h"
 #include "../../ConsoleStyle.h"
 #include "../../CountOf.h"
 #include "../../Ledger.h"
@@ -343,9 +344,7 @@ class DiagnosisConsole::Page : public Ledger::Reader {
         length--;
       }
     }
-    setTextInk(_console);
-    _console.print((const __FlashStringHelper*)text);
-    setInk(_console, count != 0 ? inkWhenAny : Ink::TEXT);
+    printLabel(_console, (const __FlashStringHelper*)text, count != 0 ? inkWhenAny : Ink::TEXT);
     _console.print(count);
     _used = (uint8_t)(_used + length + digits);
   }
@@ -364,30 +363,8 @@ class DiagnosisConsole::Page : public Ledger::Reader {
   uint8_t _used;    // columns used on the line of words
 };
 
-DiagnosisConsole::DiagnosisConsole()
-    : ConsoleScreen(),
-      _next(SwapCheck::NO_AREA),
-      _offerFrom(SwapCheck::NO_PART),
-      _offerWith(SwapCheck::NO_PART),
-      _stayed(false),
-      _parts(false),
-      _mode(Mode::LEDGER),
-      _board(0) {
-  setTitleF(ScreenName::diagnosis());
-  // RT and SEL join once the ledger has been read (_showFooter).
-  const __FlashStringHelper* buttons[] = {Hint::back(), clearHint()};
-  setButtonItemsF(buttons, countOf(buttons));
-}
-
 DiagnosisConsole::DiagnosisConsole(Mode mode, uint8_t board)
-    : ConsoleScreen(),
-      _next(SwapCheck::NO_AREA),
-      _offerFrom(SwapCheck::NO_PART),
-      _offerWith(SwapCheck::NO_PART),
-      _stayed(false),
-      _parts(false),
-      _mode(mode),
-      _board(board) {
+    : ConsoleScreen(), _mode(mode), _board(board) {
   if (mode == Mode::MAP || mode == Mode::LINK) {
     setTitleF(F("Map"));  // drawn over: the map takes the whole panel
   } else if (mode == Mode::CLEAR) {
@@ -407,14 +384,7 @@ DiagnosisConsole::DiagnosisConsole(Mode mode, uint8_t board)
 }
 
 DiagnosisConsole::DiagnosisConsole(uint8_t from, uint8_t with, bool stayed)
-    : ConsoleScreen(),
-      _next(SwapCheck::NO_AREA),
-      _offerFrom(from),
-      _offerWith(with),
-      _stayed(stayed),
-      _parts(false),
-      _mode(Mode::SWAP),
-      _board(0) {
+    : ConsoleScreen(), _offerFrom(from), _offerWith(with), _stayed(stayed), _mode(Mode::SWAP) {
   setTitleF(F("Swap"));
   const __FlashStringHelper* buttons[] = {Hint::back(), F("RT:Swapped")};
   setButtonItemsF(buttons, countOf(buttons));
@@ -626,9 +596,7 @@ void DiagnosisConsole::_showFooter() {
     buttons[count++] = F("UP:Map");
   }
 #endif
-  setButtonItemsF(buttons, count);
-  _drawFooter();
-  M1Shield.display();
+  showHints(*this, buttons, count);
 }
 
 Screen* DiagnosisConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {

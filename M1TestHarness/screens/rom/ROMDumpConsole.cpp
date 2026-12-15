@@ -29,10 +29,6 @@ Screen* ROMDumpConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t o
   return nullptr;
 }
 
-void ROMDumpConsole::_showFooter(const __FlashStringHelper* hint) {
-  showOneHint(*this, hint);
-}
-
 void ROMDumpConsole::_executeOnce() {
   Paging::newPage(*this);
   setProgressValue(0);
@@ -47,7 +43,7 @@ void ROMDumpConsole::_executeOnce() {
     logErr(TX("ROM: DUMP SKIPPED bus not available"));
     println();
     printWrapped(*this, Text::pressMenuForBack());
-    _showFooter(Hint::back());
+    showOneHint(*this, Hint::back());
     return;
   }
 
@@ -102,7 +98,7 @@ void ROMDumpConsole::_executeOnce() {
   }
   println();
   printWrapped(*this, Text::pressMenuForBack());
-  _showFooter(Hint::back());
+  showOneHint(*this, Hint::back());
 
   if (stopped) {
     waitForMenuRelease();  // the press that stopped the dump must not also leave the screen

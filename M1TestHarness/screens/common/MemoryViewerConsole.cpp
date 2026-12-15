@@ -6,6 +6,7 @@
 
 #include "../../BusScope.h"
 #include "../../Buttons.h"
+#include "../../ConsoleAccess.h"
 #include "../../ConsoleStyle.h"
 #include "../../CountOf.h"
 #include "../../MemoryDump.h"
@@ -64,21 +65,15 @@ MemoryViewerConsole::MemoryViewerConsole(Region region) : ConsoleScreen() {
 
   setTitleF(titleOf(region));
 
-  _setFooter(false);
+  _setFooter();
 }
 
-// What the buttons do: on a page, and while the region is being sent.
-void MemoryViewerConsole::_setFooter(bool dumping) {
-  if (dumping) {
-    const __FlashStringHelper* buttons[] = {Hint::holdToStop()};
-    setButtonItemsF(buttons, countOf(buttons));
-  } else {
-    // While it asks about a held line, RIGHT dumps at its second press.
-    const __FlashStringHelper* buttons[] = {
-        Hint::back(), F("UP:Prev"), F("DN:Next"),
-        _heldLineGate.waitsOn(0) ? F("RT:Again?") : F("RT:Dump")};
-    setButtonItemsF(buttons, countOf(buttons));
-  }
+// What the buttons do on a page. While it asks about a held line, RIGHT
+// dumps at its second press.
+void MemoryViewerConsole::_setFooter() {
+  const __FlashStringHelper* buttons[] = {Hint::back(), F("UP:Prev"), F("DN:Next"),
+                                          _heldLineGate.waitsOn(0) ? F("RT:Again?") : F("RT:Dump")};
+  setButtonItemsF(buttons, countOf(buttons));
 }
 
 // The region as the log names it.
@@ -93,7 +88,7 @@ void MemoryViewerConsole::loop() {
 
   // An unanswered held-line question lapses: RT:Dump again.
   if (_heldLineGate.lapsed(millis())) {
-    _setFooter(false);
+    _setFooter();
     _drawFooter();
     M1Shield.display();
   }
@@ -125,9 +120,7 @@ void MemoryViewerConsole::_dump() {
   printRange(*this, start, (uint16_t)(end - 1));
   println();
   printWrapped(*this, TX("Sending to the serial port, 115200 baud. Hold MENU to stop."));
-  _setFooter(true);
-  _drawFooter();
-  M1Shield.display();
+  showOneHint(*this, Hint::holdToStop());  // while the region is being sent
 
   // Taken under the viewer's own name, as its pages are. Refused, the log
   // says so as ROM Dump's does.
@@ -154,7 +147,7 @@ void MemoryViewerConsole::_dump() {
   }
 
   // The page again. Without the bus it says so itself.
-  _setFooter(false);
+  _setFooter();
   _drawFooter();
   _showPage();
   if (notice != nullptr) {
@@ -308,7 +301,7 @@ Screen* MemoryViewerConsole::actionTaken(ActionTaken action, int8_t offsetX, int
     if (press == HeldLineGate::Press::GO) {
       _dumpRequested = true;  // loop() sends the region
     } else if (press == HeldLineGate::Press::ASKED) {
-      _setFooter(false);  // RT:Again?
+      _setFooter();  // RT:Again?
       _drawFooter();
       M1Shield.display();
     }

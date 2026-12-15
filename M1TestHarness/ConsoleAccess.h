@@ -28,13 +28,19 @@ __attribute__((noinline)) inline void closeLedOff(ConsoleScreen& console) {
   console.ConsoleScreen::close();
 }
 
+// A footer of `count` hints, drawn at once.
+__attribute__((noinline)) inline void showHints(ConsoleScreen& console,
+                                                const __FlashStringHelper* const* hints,
+                                                uint8_t count) {
+  console.setButtonItemsF(hints, count);
+  (console.*&ConsoleAccess::_drawFooter)();
+  M1Shield.display();
+}
+
 // A footer of one hint, for what MENU does now, drawn at once.
 __attribute__((noinline)) inline void showOneHint(ConsoleScreen& console,
                                                   const __FlashStringHelper* hint) {
-  const __FlashStringHelper* buttons[] = {hint};
-  console.setButtonItemsF(buttons, 1);
-  (console.*&ConsoleAccess::_drawFooter)();
-  M1Shield.display();
+  showHints(console, &hint, 1);
 }
 
 #endif  // CONSOLE_ACCESS_H
