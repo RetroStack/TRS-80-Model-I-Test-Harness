@@ -17,6 +17,7 @@
 #include "./DisplayBasics.h"
 #include "./FaultDictionary.h"
 #include "./FlashData.h"
+#include "./PartRef.h"
 
 namespace BoardMap {
 
@@ -75,26 +76,17 @@ inline BoardMaps::Box boxAt(const Layout& layout, uint8_t index) {
 
 // A part by its reference - its place in the board's runs - or -1.
 inline int16_t find(const Layout& layout, const char* ref) {
-  uint8_t letters = 0;
-  while (ref[letters] >= 'A' && ref[letters] <= 'Z') {
-    letters++;
-  }
-  if (letters == 0 || letters > 2 || ref[letters] == '\0') {
-    return -1;
-  }
+  char letters[PartRef::LETTERS_SIZE];
   uint16_t number = 0;
-  for (const char* d = ref + letters; *d != '\0'; d++) {
-    if (*d < '0' || *d > '9' || number > 999) {
-      return -1;
-    }
-    number = (uint16_t)(number * 10 + (*d - '0'));
+  if (!PartRef::split(ref, letters, number)) {
+    return -1;
   }
   uint8_t index = 0;
   for (uint8_t r = 0; r < layout.runCount; r++) {
     BoardMaps::Run run;
     memcpy_P(&run, &layout.runs[r], sizeof(run));
-    if (strlen(run.prefix) == letters && strncmp(run.prefix, ref, letters) == 0 &&
-        number >= run.first && number < (uint16_t)(run.first + run.count)) {
+    if (strcmp(run.prefix, letters) == 0 && number >= run.first &&
+        number < (uint16_t)(run.first + run.count)) {
       return (int16_t)(index + (number - run.first));
     }
     index = (uint8_t)(index + run.count);

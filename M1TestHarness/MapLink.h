@@ -26,6 +26,7 @@
 #include <stdint.h>
 
 #include "./FlashData.h"
+#include "./PartRef.h"
 
 namespace MapLink {
 
@@ -34,7 +35,7 @@ const char MAIN_BOARD = 'g';
 const char KEYBOARD = 'k';
 const char EXPANSION_INTERFACE = 'i';
 const uint8_t PAD = 7;  // the low half of the last character, for an odd count
-const uint8_t PREFIX_MAX = 3;
+const uint8_t PREFIX_MAX = PartRef::MAX_LETTERS;
 
 // A value 0-63 as base64url: A-Z, a-z, 0-9, '-', '_' - by arithmetic, no
 // table (a table of the compiler's would sit in RAM).
@@ -85,7 +86,7 @@ class Builder {
   void part(const char* ref) {
     char prefix[PREFIX_MAX + 1];
     uint16_t number = 0;
-    if (!_split(ref, prefix, number)) {
+    if (!PartRef::split(ref, prefix, number)) {
       _closeRun();
       _separate();
       for (; *ref != '\0'; ref++) {
@@ -201,36 +202,6 @@ class Builder {
       }
     }
     return prefix[i] == _prefix[i];
-  }
-
-  // A reference as the format has it: capitals, then a number without a
-  // leading zero. False for anything else.
-  static bool _split(const char* ref, char* prefix, uint16_t& number) {
-    uint8_t letters = 0;
-    while (ref[letters] >= 'A' && ref[letters] <= 'Z') {
-      if (letters == PREFIX_MAX) {
-        return false;
-      }
-      prefix[letters] = ref[letters];
-      letters++;
-    }
-    prefix[letters] = '\0';
-    const char* digits = ref + letters;
-    if (letters == 0 || *digits == '\0' || (digits[0] == '0' && digits[1] != '\0')) {
-      return false;
-    }
-    uint32_t value = 0;
-    for (; *digits != '\0'; digits++) {
-      if (*digits < '0' || *digits > '9') {
-        return false;
-      }
-      value = value * 10 + (uint32_t)(*digits - '0');
-      if (value > 0xFFFF) {
-        return false;
-      }
-    }
-    number = (uint16_t)value;
-    return true;
   }
 };
 

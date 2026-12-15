@@ -161,7 +161,7 @@ without an Arduino dependency, which the host tests compile as it is:
 | `Rs232Check.h`, `EiAliases.h` | What the RS-232 card's ports read, and whether that is no card, a card, or a card that answers oddly; whether `37E1-37E3` answer as `37E0` | EI Check |
 | `KeyboardEvidence.h` | The keyboard's rows and columns from the keys seen, the Done page's lines and ticks, and what that gives the ledger | Keyboard test |
 | `Soak.h` | A soak's laps, failing laps, and the minutes of the first and last failing one | The RAM suites |
-| `MapLink.h`, `LedgerMap.h` | A board's link to RetroStack's map (format v1), and one board of the judged ledger as the map and the link need it | `Ledger.cpp`, the board map, `replay.cpp` |
+| `MapLink.h`, `LedgerMap.h`, `PartRef.h` | A board's link to RetroStack's map (format v1), and one board of the judged ledger as the map and the link need it; a part's reference as its letters and number, as all who read one read it | `Ledger.cpp`, the board map, `replay.cpp` |
 | `BoardMap.h`, `BoardMaps.h` | The boards' layouts (generated from the KiCad projects), fitting one to a panel, and how each state looks | The board map |
 | `QrCode.h`, `QrPicture.h` | A QR encoder for byte segments, versions 1 to 6; where a code goes on a panel, and Help's own symbol, made once | The board map's link; Help |
 | `RamIcNames.h`, `DramSizes.h` | The chip behind each data bit of each bank, per board family; the sizes the DRAM menu steps through | The RAM suites, EI Check; the DRAM menu |

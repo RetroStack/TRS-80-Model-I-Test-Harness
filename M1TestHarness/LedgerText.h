@@ -12,6 +12,7 @@
 #include "./FaultDictionary.h"
 #include "./FlashData.h"
 #include "./FlashList.h"
+#include "./PartRef.h"
 #include "./Probes.h"
 #include "./TextBuilder.h"
 
@@ -200,23 +201,11 @@ struct Runs {
     prefix[0] = '\0';
   }
 
-  // The letters and the number of a reference. A reference without a number
-  // is all letters, and never part of a run.
+  // The letters and the number of a reference (PartRef.h). False for a
+  // reference without a number, which is never part of a run: add() keeps
+  // it whole.
   static bool split(const char* ref, char* letters, uint16_t& number) {
-    uint8_t i = 0;
-    while (ref[i] != '\0' && (ref[i] < '0' || ref[i] > '9')) {
-      letters[i] = ref[i];
-      i++;
-    }
-    letters[i] = '\0';
-    if (ref[i] == '\0') {
-      return false;
-    }
-    number = 0;
-    for (; ref[i] >= '0' && ref[i] <= '9'; i++) {
-      number = (uint16_t)(number * 10 + (ref[i] - '0'));
-    }
-    return ref[i] == '\0';
+    return PartRef::split(ref, letters, number);
   }
 
   // Takes the next part. True when a word is finished and in `out`.

@@ -37,6 +37,7 @@
 #include <string.h>
 
 #include "./Diagnosis.h"
+#include "./PartRef.h"
 #include "./ProbeEvidence.h"
 #include "./test_types.h"
 
@@ -64,14 +65,12 @@ inline bool swappable(const FaultDictionary::Part& part, const char* value) {
   return strncmp(value, "23", 2) != 0 && strcmp(value, "MCM6670") != 0;
 }
 
-// The number in a reference: 19 of "Z19".
-inline uint16_t numberOf(const char* ref) {
+// The number in a reference: 19 of "Z19" (PartRef.h). Out of line: inlined
+// at its two calls it took more flash than it saves.
+__attribute__((noinline)) inline uint16_t numberOf(const char* ref) {
+  char letters[PartRef::LETTERS_SIZE];
   uint16_t number = 0;
-  for (; *ref != '\0'; ref++) {
-    if (*ref >= '0' && *ref <= '9') {
-      number = (uint16_t)(number * 10 + (*ref - '0'));
-    }
-  }
+  PartRef::split(ref, letters, number);
   return number;
 }
 
