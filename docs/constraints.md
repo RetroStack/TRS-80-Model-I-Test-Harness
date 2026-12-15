@@ -199,13 +199,14 @@ So: **while the bus is held through `Model1.activateTestSignal()`, the harness r
 DRAM, and with `TEST*` released the CPU does.**
 
 **Correction.** An earlier revision said "there is no window where nobody does". That is
-false. Code that asserts `TEST*` with the raw `Model1LowLevel::writeTEST(LOW)` gets no
-refresh, and three paths do exactly that or switch refresh off on purpose:
+false. Code that asserts `TEST*` raw - `assertTestPin()` in `BusScope.h`, the latch LOW and
+then the pin an output - gets no refresh, and three paths do exactly that or switch refresh
+off on purpose:
 
 | Path | How it holds the bus | For how long |
 | --- | --- | --- |
-| `BusCheckConsole` | `open()` calls `Model1.end()`; `_executeOnce()` asserts `TEST*` raw | The data, address and control-line checks and the crosstalk check, a few seconds (the crosstalk check some 30 ms of it, 100 ms at most). The bus is released before the reset-button wait and the results. **Runs at every boot.** |
-| `AdvancedSignalController` | `begin()` calls `Model1.end()` and switches `TEST*`'s pull-up on again; `setTestSignalActive()` asserts `TEST*` raw | As long as the operator leaves the test signal on |
+| `BusCheckConsole` | `open()` calls `Model1.end()`; `_executeOnce()` asserts `TEST*` raw (`assertTestPin()`) | The data, address and control-line checks and the crosstalk check, a few seconds (the crosstalk check some 30 ms of it, 100 ms at most). The bus is released before the reset-button wait and the results. **Runs at every boot.** |
+| `AdvancedSignalController` | `begin()` calls `Model1.end()` and switches `TEST*`'s pull-up on again; `setTestSignalActive()` asserts `TEST*` raw (`assertTestPin()`) | As long as the operator leaves the test signal on |
 | `CassetteSongPlayerMenu` | Library call, then refresh disarmed deliberately so the ISR does not disturb note timing | One whole song, up to about half a minute (Ode to Joy, 32 s) |
 
 In all three the target's DRAM decays. That is acceptable only because section 18 already
@@ -229,10 +230,13 @@ The useful corollary still stands: any feature that runs with `TEST*` released -
 replay, the Z80 exerciser - has no refresh ISR running, therefore no ISR jitter to fight and
 no decay risk, because the live Z80 is refreshing through its normal instruction fetch.
 
-**Held by:** `scripts/check.sh` rule 14, which allows a raw `writeTEST(LOW)` and
-`deactivateMemoryRefresh()` only in the files of the table above; on the simulated bench
-`refresh below`, which judges every hold that arms the refresh by time, however short, and fails
-one that made a sweep of memory cycles without refreshing.
+**Held by:** `scripts/check.sh` rule 14, which allows `assertTestPin()` and
+`deactivateMemoryRefresh()` only in the files of the table above, and the raw writes that
+hold `TEST*` - `writeTEST(LOW)`, `configWriteTEST(OUTPUT)`, a `drive`, `write` or `config`
+of `ControlLine::TEST` through `ControlLines` - nowhere but in the two helpers of
+`BusScope.h`; on the simulated bench `refresh below`, which judges every hold that arms the
+refresh by time, however short, and fails one that made a sweep of memory cycles without
+refreshing.
 
 ## 6. There is no spare hardware UART
 
@@ -834,8 +838,9 @@ pull-ups on; `releaseSharedLines()` in `BusScope.h` takes the pull-ups off after
 `begin()` (`startLibrary()`), and what reads the lines chooses its own (the bus check by
 `Target::busCheckPlan`, EI Check). `TEST*` is asserted and released the same way by the
 library and by the harness's own holds - the bus check, the signal generator: the latch LOW
-then the pin an output, the pin an input then its pull-up - so the harness never drives it
-HIGH either, and asserts it once a takeover (1.8.0). Once the bus check has found that line
+then the pin an output, the pin an input then its pull-up, written once in `BusScope.h`
+(`assertTestPin()`, `releaseTestPin()`) - so the harness never drives it HIGH either, and
+asserts it once a takeover (1.8.0). Once the bus check has found that line
 held - `TEST*` low before the harness drove it, or still low after it let go - the pin stays
 an input with its pull-up off when the bus check closes, and every takeover is refused until
 a bus check finds the line free (1.3.0); the signal generator, which reads the line before

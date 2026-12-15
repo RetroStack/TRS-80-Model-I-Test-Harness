@@ -16,7 +16,6 @@
 #include "../ProbeEvidence.h"
 #include "../RevisionHints.h"
 #include "../ScreenFactory.h"
-#include "../SeenWorking.h"
 #include "../StatusLed.h"
 #include "../Texts.h"
 #include "../globals.h"
@@ -528,8 +527,7 @@ void BusCheckConsole::close() {
   // again. The bus stays refused (BusScope.h) until a Bus Check finds the line
   // free.
   if (_testHeldLow) {
-    Model1LowLevel::configWriteTEST(INPUT);
-    Model1LowLevel::writeTEST(LOW);
+    releaseTestPin(false);
   }
 
   ConsoleScreen::close();
@@ -548,9 +546,10 @@ void BusCheckConsole::close() {
 // auto-clear, its first lines were cleared on a panel of twelve lines or
 // fewer.
 void BusCheckConsole::_beginAbort(bool testWasDriven) {
-  Model1LowLevel::configWriteTEST(INPUT);
   if (testWasDriven) {
-    Model1LowLevel::writeTEST(HIGH);
+    releaseTestPin();
+  } else {
+    Model1LowLevel::configWriteTEST(INPUT);
   }
   Paging::newPage(*this);
   setPagingMode(PAGING_WAIT_BUTTON);
@@ -933,12 +932,7 @@ void BusCheckConsole::_listenForModel1() {
   }
   // Lines that move are not a CPU that works. The ROM's keyboard scan is:
   // for the diagnosis, which has nothing else to say about the Z80.
-  const SeenWorking::Scan scan =
-      SeenWorking::listenForKeyboardScan(listener, SeenWorking::SCAN_SAMPLES);
-  logInfo(TX("Diag: keyboard scan %S (reads=%u elsewhere=%u in %u samples)"),
-          SeenWorking::romScansKeyboard(scan) ? F("heard") : F("not heard"), scan.reads,
-          scan.strays, SeenWorking::SCAN_SAMPLES);
-  if (SeenWorking::romScansKeyboard(scan)) {
+  if (heardKeyboardScan(listener, F("Diag"))) {
     Globals.noteMachineRan(Text::keyboardScanOnBus());
   }
 }
@@ -952,8 +946,7 @@ bool BusCheckConsole::_checkTestInactive() {
   // First, whether TEST* is already LOW (it should not be). The line's
   // pull-up is on the main board; without one the Mega's own stands in, or
   // the line would read whatever it likes.
-  Model1LowLevel::configWriteTEST(INPUT);
-  Model1LowLevel::writeTEST(_plan.sharedPullUps ? HIGH : LOW);
+  releaseTestPin(_plan.sharedPullUps);
   delay(BusChecks::SETTLE_DELAY);
 
   // Confirm across many samples rather than deciding on one read. This is a
@@ -997,8 +990,7 @@ bool BusCheckConsole::_activateTest() {
   printText(*this, TX("Taking the bus (TEST* LOW)..."));
   // TEST*, which takes the Model I's bus, asserted as the library asserts it:
   // the latch LOW, then the pin an output, so that it never drives HIGH.
-  Model1LowLevel::writeTEST(LOW);
-  Model1LowLevel::configWriteTEST(OUTPUT);
+  assertTestPin();
   delay(BusChecks::SETTLE_DELAY);
 
   // Read the pin back. This is the harness reading its own output: it shows
@@ -1096,13 +1088,12 @@ void BusCheckConsole::_releaseTest(Results& results) {
   printText(*this, TX("Releasing TEST*..."));
   // TEST* released as the library releases it: the pin an input, then its
   // pull-up on. It never drives HIGH.
-  Model1LowLevel::configWriteTEST(INPUT);
-  Model1LowLevel::writeTEST(HIGH);
+  releaseTestPin();
   delay(BusChecks::SETTLE_DELAY);
 
   // No pull-up: what is read is the line, not the Mega - unless there is no
   // main board to pull it up, where the Mega's own has to.
-  Model1LowLevel::writeTEST(_plan.sharedPullUps ? HIGH : LOW);
+  releaseTestPin(_plan.sharedPullUps);
   delay(BusChecks::SETTLE_DELAY);
   results.releaseLowSamples = BusChecks::testLowSamples();
   results.testRelease = outcomeOfReleasedLine(results.releaseLowSamples, BusChecks::CONFIRM_LOOPS);

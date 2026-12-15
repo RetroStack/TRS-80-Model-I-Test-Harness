@@ -355,11 +355,15 @@ fi
 #     registers are the refresh (sections 2 and 3), assigned or set a bit at a
 #     time; analogWrite, and a setLEDColor with more than one argument - three
 #     channel values, or a colour and an intensity - write a timer's compare
-#     register (section 3); a raw writeTEST with LOW (0, false), or the refresh
-#     switched off, holds the bus with no refresh and has to be listed in
-#     section 5; CR1 and CR2 both outputs short the relay's contacts (section
-#     12). A new place for one of them is a change to its section first, and to
-#     this list with it.
+#     register (section 3); a raw hold of TEST* - assertTestPin() - or the
+#     refresh switched off holds the bus with no refresh and has to be listed
+#     in section 5; CR1 and CR2 both outputs short the relay's contacts
+#     (section 12). A new place for one of them is a change to its section
+#     first, and to this list with it. TEST* is driven raw only inside
+#     BusScope.h's assertTestPin() and releaseTestPin() (sections 5 and 22): a
+#     writeTEST with LOW (0, false), a configWriteTEST with OUTPUT (1, true),
+#     and ControlLines' drive, write or config of ControlLine::TEST anywhere
+#     else would hold the bus without the list above seeing it.
 rule=14
 guarded() { # an extended regular expression, then the files allowed to have it
   pattern="$1"
@@ -410,9 +414,14 @@ guarded_calls="$(
     M1TestHarness/M1TestHarness.ino
   guarded 'analogWrite[[:space:]]*\('
   led_arguments
-  guarded 'writeTEST[[:space:]]*\(([^;]*[^A-Za-z0-9_])?(LOW|0|false)([^A-Za-z0-9_]|$)' \
+  guarded 'assertTestPin[[:space:]]*\(' M1TestHarness/BusScope.h \
     M1TestHarness/screens/BusCheckConsole.cpp \
     M1TestHarness/screens/advanced/AdvancedSignalController.cpp
+  guarded 'writeTEST[[:space:]]*\(([^;]*[^A-Za-z0-9_])?(LOW|0|false)([^A-Za-z0-9_]|$)' \
+    M1TestHarness/BusScope.h
+  guarded 'configWriteTEST[[:space:]]*\(([^;]*[^A-Za-z0-9_])?(OUTPUT|1|true)([^A-Za-z0-9_]|$)' \
+    M1TestHarness/BusScope.h
+  guarded '(drive|write|config)[[:space:]]*\([[:space:]]*ControlLine::TEST([^A-Za-z0-9_]|$)'
   guarded 'deactivateMemoryRefresh[[:space:]]*\(' \
     M1TestHarness/screens/cassette/CassetteSongPlayerMenu.cpp
   guarded 'setCR[12]Mode[[:space:]]*\([[:space:]]*true' \

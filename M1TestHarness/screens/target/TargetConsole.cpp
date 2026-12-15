@@ -14,7 +14,6 @@
 #include "../../Paging.h"
 #include "../../Presence.h"
 #include "../../ScreenFactory.h"
-#include "../../SeenWorking.h"
 #include "../../StatusLed.h"
 #include "../../TargetMemory.h"
 #include "../../Texts.h"
@@ -118,12 +117,7 @@ void TargetConsole::_ask() {
   // is set - setting it can clear the evidence (SeenWorking.h).
   _scanHeard = false;
   if (signs.rasMoves && signs.rdMoves) {
-    const SeenWorking::Scan scan =
-        SeenWorking::listenForKeyboardScan(listener, SeenWorking::SCAN_SAMPLES);
-    _scanHeard = SeenWorking::romScansKeyboard(scan);
-    logInfo(TX("Target: keyboard scan %S (reads=%u elsewhere=%u in %u samples)"),
-            _scanHeard ? F("heard") : F("not heard"), scan.reads, scan.strays,
-            SeenWorking::SCAN_SAMPLES);
+    _scanHeard = heardKeyboardScan(listener, F("Target"));
   }
 
   // Every question first, and the log, before anything but the question

@@ -145,8 +145,7 @@ void AdvancedSignalController::begin() {
     // which Model1.end() takes off: setTestSignalActive() reads the line
     // before it asserts it, and on an Expansion Interface alone nothing else
     // pulls it up. Switched on here, it has long settled by then.
-    Model1LowLevel::configWriteTEST(INPUT);
-    Model1LowLevel::writeTEST(HIGH);
+    releaseTestPin();
 
     // Bring the pins in line with the model, which says: nothing driven.
     // Model1.end() leaves every pin an input, TEST* too; WAIT* and INT* are
@@ -488,7 +487,7 @@ const __FlashStringHelper* AdvancedSignalController::setTestSignalActive(bool ac
   // harness drives it: something else holds the bus - another device, a
   // short to ground - and is not the harness's to fight or to pull up.
   if (Model1LowLevel::readTEST() == LOW) {
-    Model1LowLevel::writeTEST(LOW);  // the pull-up off; the pin stays an input
+    releaseTestPin(false);  // the pull-up off; the pin stays an input
     reportBusRefused(who());
     return busRefusedText();
   }
@@ -499,12 +498,10 @@ const __FlashStringHelper* AdvancedSignalController::setTestSignalActive(bool ac
   // trace - and the Z80 has not been asked for its bus: it is let go again,
   // as the library lets it go, and nothing else is driven. The menu then
   // still offers TEST* and nothing else.
-  Model1LowLevel::writeTEST(LOW);
-  Model1LowLevel::configWriteTEST(OUTPUT);
+  assertTestPin();
   delayMicroseconds(5);
   if (Model1LowLevel::readTEST() != LOW) {
-    Model1LowLevel::configWriteTEST(INPUT);
-    Model1LowLevel::writeTEST(HIGH);
+    releaseTestPin();
     reportTestStaysHigh(who());
     return F("TEST* stays HIGH");
   }
@@ -596,8 +593,7 @@ void AdvancedSignalController::_releaseBus() {
 
   _testSignalActive = false;
   _configureSignalDirections();
-  Model1LowLevel::configWriteTEST(INPUT);
-  Model1LowLevel::writeTEST(HIGH);
+  releaseTestPin();
 }
 
 void AdvancedSignalController::setAddressPattern(BusPattern pattern, bool again) {

@@ -36,10 +36,10 @@
 // Model I does not report that (docs/constraints.md, section 1).
 //
 // Two places assert TEST* without a BusScope, on purpose: the bus check and
-// the signal generator drive the pin themselves, and the signal generator
-// asks the same two questions first. The song player takes the bus through a
-// BusScope and then switches the refresh off. All three are in
-// docs/constraints.md, section 5, with their reasons.
+// the signal generator drive the pin themselves, through assertTestPin()
+// below, and the signal generator asks the same two questions first. The
+// song player takes the bus through a BusScope and then switches the refresh
+// off. All three are in docs/constraints.md, section 5, with their reasons.
 
 #include <Arduino.h>
 #include <M1Version.h>
@@ -117,6 +117,14 @@ bool busCanaryAgrees(const __FlashStringHelper* who, bool again = false);
 void forgetBusCanary();
 // What a screen shows with its result when the canary did not agree.
 PackedText busUnreliableText();
+
+struct BusListener;
+// Listens on a running Model I, the bus not taken and its pins inputs, for
+// the ROM's keyboard scan (SeenWorking.h), then logs what it heard under
+// `tag`: "Diag: keyboard scan heard (reads=9 elsewhere=0 in 20000
+// samples)". True when the ROM scans the keyboard. Bus Check's and Target's
+// - each decides for itself when to listen and what to note.
+bool heardKeyboardScan(BusListener& listener, const __FlashStringHelper* tag);
 
 // Defined in M1TestHarness.ino, the one file that may touch Timer 2 and call
 // begin(2) (docs/constraints.md, sections 3 and 4).
@@ -223,6 +231,26 @@ class BusScope {
 inline void releaseSharedLines() {
   ControlLines::release(ControlLine::INT);
   ControlLines::release(ControlLine::WAIT);
+}
+
+// TEST* asserted raw, as the library asserts it: the latch LOW, then the pin
+// an output, so that it never drives HIGH on the way. Nothing arms the
+// refresh: only the bus check and the signal generator do this, and
+// docs/constraints.md, section 5, says why (scripts/check.sh, rule 14).
+// Always inlined, as the two writes were at each place: a call would move
+// the bus check's timed edges.
+__attribute__((always_inline)) inline void assertTestPin() {
+  Model1LowLevel::writeTEST(LOW);
+  Model1LowLevel::configWriteTEST(OUTPUT);
+}
+
+// TEST* let go as the library lets it go: the pin an input, then its pull-up
+// on - never driven HIGH (docs/constraints.md, section 22). `pullUp` false
+// leaves the pull-up off: for a line something else holds LOW, which is not
+// the harness's to pull up, and for one read without the Mega's pull-up.
+__attribute__((always_inline)) inline void releaseTestPin(bool pullUp = true) {
+  Model1LowLevel::configWriteTEST(INPUT);
+  Model1LowLevel::writeTEST(pullUp ? HIGH : LOW);
 }
 
 // Handing the bus pins to code that drives them directly, and back.

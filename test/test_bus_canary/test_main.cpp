@@ -56,6 +56,15 @@ struct Bus {
   }
 };
 
+// A bus that reads otherwise from its 257th read on: a data line goes from
+// the second reading of a takeover on.
+struct Unsteady : Bus {
+  uint8_t read(uint16_t address) {
+    const uint8_t value = Bus::read(address);
+    return reads > 256 ? (uint8_t)(value ^ 0x80) : value;
+  }
+};
+
 void assertVerdict(Verdict expected, Verdict actual) {
   TEST_ASSERT_EQUAL_UINT8((uint8_t)expected, (uint8_t)actual);
 }
@@ -189,6 +198,23 @@ void test_two_readings_in_one_takeover_that_differ_are_unstable() {
   TEST_ASSERT_FALSE(none.valid);
 }
 
+void test_the_readings_handed_out_are_the_two_that_were_judged() {
+  // The firmware logs both sides of what was compared (busCanaryAgrees()),
+  // and reads them through check(): what is tested here is what it runs.
+  Known known = {false, 0};
+  Unsteady bus;
+  Reading first;
+  Reading second;
+  assertVerdict(Verdict::UNSTABLE, BusCanary::check(bus, known, first, second));
+  TEST_ASSERT_EQUAL_UINT32(512, bus.reads);
+  TEST_ASSERT_FALSE(known.valid);
+
+  Bus steady;
+  TEST_ASSERT_EQUAL_HEX16(BusCanary::read(steady).signature, first.signature);
+  steady.flipInEveryByte(0x80);
+  TEST_ASSERT_EQUAL_HEX16(BusCanary::read(steady).signature, second.signature);
+}
+
 void test_a_machine_without_a_rom_that_answers_says_nothing_about_the_takeover() {
   // No ROM, or a dead one: there is nothing to compare, and the tests run as
   // they did before there was a canary.
@@ -239,6 +265,7 @@ int main(int, char**) {
   RUN_TEST(test_a_takeover_that_reads_the_rom_differently_is_not_trusted);
   RUN_TEST(test_what_reads_now_is_what_the_next_takeover_is_compared_with);
   RUN_TEST(test_two_readings_in_one_takeover_that_differ_are_unstable);
+  RUN_TEST(test_the_readings_handed_out_are_the_two_that_were_judged);
   RUN_TEST(test_a_machine_without_a_rom_that_answers_says_nothing_about_the_takeover);
   RUN_TEST(test_a_rom_that_answered_before_and_is_silent_now_is_a_change);
   RUN_TEST(test_the_model_of_the_machine_reads_the_same_at_every_takeover);

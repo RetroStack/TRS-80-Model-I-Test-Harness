@@ -100,12 +100,21 @@ inline Verdict judge(Known& known, const Reading& first, const Reading& second) 
   return Verdict::CHANGED;
 }
 
-// Two readings and their verdict.
+// Two readings and their verdict, with the two readings handed out: the
+// firmware logs both sides of what was compared (busCanaryAgrees()).
+template <typename Io>
+Verdict check(Io& io, Known& known, Reading& first, Reading& second) {
+  first = read(io);
+  second = read(io);
+  return judge(known, first, second);
+}
+
+// The same, for a caller that wants the verdict alone.
 template <typename Io>
 Verdict check(Io& io, Known& known) {
-  const Reading first = read(io);
-  const Reading second = read(io);
-  return judge(known, first, second);
+  Reading first;
+  Reading second;
+  return check(io, known, first, second);
 }
 
 // Whether the result of a test that ran in this takeover stands.

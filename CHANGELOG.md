@@ -634,6 +634,14 @@ new, which makes it a minor version.
   words are read from the table, so a row added there is checked at once. It found Target's
   "own bus connector"; the song "Oh! Susanna" keeps its title, named in the script with
   why. `scripts/test_check_texts.py`, which rule 13 runs, plants a text for each word.
+- `TEST*` is asserted and let go raw in one place, `assertTestPin()` and
+  `releaseTestPin()` in `BusScope.h`, which the bus check and the signal generator call
+  where each wrote the pin's two registers itself. `scripts/check.sh` rule 14 allows
+  `assertTestPin()` only in those two, the raw holds constraints section 5 lists, and the
+  writes that hold the line - `writeTEST(LOW)`, `configWriteTEST(OUTPUT)`, and a `drive`,
+  `write` or `config` of `ControlLine::TEST`, which it could not see - only inside the
+  helpers. The takeover canary's host tests now run the firmware's own reads:
+  `BusCanary::check()` hands out the two readings the log names.
 
 ### Simulated bench
 

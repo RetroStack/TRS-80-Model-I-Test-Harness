@@ -7,6 +7,7 @@
 #include "./BusIo.h"
 #include "./ConsoleStyle.h"
 #include "./HeldLineGate.h"
+#include "./SeenWorking.h"
 #include "./StatusLed.h"
 #include "./Texts.h"
 #include "./globals.h"
@@ -107,15 +108,15 @@ void forgetBusCanary() {
   busCanaryKnown.valid = false;
 }
 
-// The same two readings as BusCanary::check(), kept for the log: both sides
-// of what was compared. `again`: the same test asks a second time, and what
+// BusCanary::check(), with its two readings kept for the log: both sides of
+// what was compared. `again`: the same test asks a second time, and what
 // cannot be judged has been said once already.
 bool busCanaryAgrees(const __FlashStringHelper* who, bool again) {
   Model1Io io;
   const BusCanary::Known before = busCanaryKnown;
-  const BusCanary::Reading first = BusCanary::read(io);
-  const BusCanary::Reading second = BusCanary::read(io);
-  const BusCanary::Verdict verdict = BusCanary::judge(busCanaryKnown, first, second);
+  BusCanary::Reading first;
+  BusCanary::Reading second;
+  const BusCanary::Verdict verdict = BusCanary::check(io, busCanaryKnown, first, second);
   switch (verdict) {
     case BusCanary::Verdict::UNSTABLE:
       logWarn(TX("Bus: ROM canary unstable (%S), read %04X then %04X"), who, first.signature,
@@ -143,6 +144,25 @@ bool busCanaryAgrees(const __FlashStringHelper* who, bool again) {
       break;
   }
   return BusCanary::trustworthy(verdict);
+}
+
+namespace {
+
+// The listening on its own, not inlined into heardKeyboardScan(): its loop
+// stays the one Bus Check and Target ran each, to the cycle. A sample has to
+// be shorter than the ROM's read of a row (SeenWorking.h).
+__attribute__((noinline)) SeenWorking::Scan listenForScan(BusListener& listener) {
+  return SeenWorking::listenForKeyboardScan(listener, SeenWorking::SCAN_SAMPLES);
+}
+
+}  // namespace
+
+bool heardKeyboardScan(BusListener& listener, const __FlashStringHelper* tag) {
+  const SeenWorking::Scan scan = listenForScan(listener);
+  const bool heard = SeenWorking::romScansKeyboard(scan);
+  logInfo(TX("%S: keyboard scan %S (reads=%u elsewhere=%u in %u samples)"), tag,
+          heard ? F("heard") : F("not heard"), scan.reads, scan.strays, SeenWorking::SCAN_SAMPLES);
+  return heard;
 }
 
 PackedText busUnreliableText() {
