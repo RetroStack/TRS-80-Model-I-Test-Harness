@@ -679,24 +679,19 @@ void BusCheckConsole::_logBusResults(const Results& results) {
       BusChecks::crosstalkLineName(crosstalk.pairs[i].b, b);
       logWarn(TX("Diag: crosstalk %s - %s"), a, b);
     }
-    // Not judged: the lines LOW at rest and those left out.
-    const __FlashStringHelper* summary =
-        F("Diag: crosstalk pairs=%u more=%S notJudged data=%02X address=%04X control=%03X");
-    const __FlashStringHelper* more = crosstalk.more ? F("Yes") : F("No");
+    // Not judged: the lines LOW at rest and those left out. A pair found is
+    // a warning.
     const uint16_t control = (uint16_t)(crosstalk.idleLow.control | crosstalk.leftOut);
-    if (crosstalk.count == 0) {
-      Globals.logger.infoF(summary, crosstalk.count, more, crosstalk.idleLow.data,
-                           crosstalk.idleLow.address, control);
-    } else {
-      Globals.logger.warnF(summary, crosstalk.count, more, crosstalk.idleLow.data,
-                           crosstalk.idleLow.address, control);
-    }
+    logByOutcome(crosstalk.count == 0 ? TestOutcome::PASS : TestOutcome::INCONCLUSIVE,
+                 TX("Diag: crosstalk pairs=%u more=%S notJudged data=%02X address=%04X "
+                    "control=%03X"),
+                 crosstalk.count, crosstalk.more ? F("Yes") : F("No"), crosstalk.idleLow.data,
+                 crosstalk.idleLow.address, control);
   }
 
   // Whether the bus went back to the Z80, with what was read.
-  const __FlashStringHelper* format = F("Diag: TEST* release %S (%u of %u LOW)");
-  const __FlashStringHelper* verdict = Text::outcomeWord(results.testRelease);
-  logByOutcome(results.testRelease, format, verdict, results.releaseLowSamples,
+  logByOutcome(results.testRelease, TX("Diag: TEST* release %S (%u of %u LOW)"),
+               Text::outcomeWord(results.testRelease), results.releaseLowSamples,
                BusChecks::CONFIRM_LOOPS);
 }
 
@@ -918,31 +913,34 @@ void BusCheckConsole::_listenForModel1() {
   const Presence::Activity activity = Presence::listen(listener, Presence::SAMPLES);
   _modelRunning = Presence::running(activity);
 
-  const __FlashStringHelper* format =
-      F("Diag: Model I %S (RAS* edges=%u RD* edges=%u in %u samples)");
+  // The log line after the screen's text, where it has always come: the
+  // bench's bus-check-test-held-after-takeover times its fault from it.
   if (_modelRunning) {
     printLine(*this, TX(" running"));
-    Globals.logger.infoF(format, F("running"), activity.rasEdges, activity.rdEdges,
-                         activity.samples);
-    // Lines that move are not a CPU that works. The ROM's keyboard scan is:
-    // for the diagnosis, which has nothing else to say about the Z80.
-    const SeenWorking::Scan scan =
-        SeenWorking::listenForKeyboardScan(listener, SeenWorking::SCAN_SAMPLES);
-    logInfo(TX("Diag: keyboard scan %S (reads=%u elsewhere=%u in %u samples)"),
-            SeenWorking::romScansKeyboard(scan) ? F("heard") : F("not heard"), scan.reads,
-            scan.strays, SeenWorking::SCAN_SAMPLES);
-    if (SeenWorking::romScansKeyboard(scan)) {
-      Globals.noteMachineRan(Text::keyboardScanOnBus());
-    }
+  } else {
+    printLineIn(*this, Ink::WARN, TX(" no activity"));
+    printWrapped(*this,
+                 TX("Nothing moves on RAS* or RD*: the Model I is off, not connected, held in "
+                    "reset, or its CPU does not run. The checks go on."),
+                 2);
+  }
+  logByOutcome(_modelRunning ? TestOutcome::PASS : TestOutcome::INCONCLUSIVE,
+               TX("Diag: Model I %S (RAS* edges=%u RD* edges=%u in %u samples)"),
+               _modelRunning ? F("running") : F("not seen"), activity.rasEdges, activity.rdEdges,
+               activity.samples);
+  if (!_modelRunning) {
     return;
   }
-  printLineIn(*this, Ink::WARN, TX(" no activity"));
-  printWrapped(*this,
-               TX("Nothing moves on RAS* or RD*: the Model I is off, not connected, held in "
-                  "reset, or its CPU does not run. The checks go on."),
-               2);
-  Globals.logger.warnF(format, F("not seen"), activity.rasEdges, activity.rdEdges,
-                       activity.samples);
+  // Lines that move are not a CPU that works. The ROM's keyboard scan is:
+  // for the diagnosis, which has nothing else to say about the Z80.
+  const SeenWorking::Scan scan =
+      SeenWorking::listenForKeyboardScan(listener, SeenWorking::SCAN_SAMPLES);
+  logInfo(TX("Diag: keyboard scan %S (reads=%u elsewhere=%u in %u samples)"),
+          SeenWorking::romScansKeyboard(scan) ? F("heard") : F("not heard"), scan.reads,
+          scan.strays, SeenWorking::SCAN_SAMPLES);
+  if (SeenWorking::romScansKeyboard(scan)) {
+    Globals.noteMachineRan(Text::keyboardScanOnBus());
+  }
 }
 
 // TEST* must not be asserted before the harness asserts it. False when it
@@ -1364,10 +1362,9 @@ TestOutcome BusCheckConsole::_announceOverall(const Results& results) {
   Globals.setLastOutcome(TestArea::BUS_CHECK, overall);
   _failed = overall == TestOutcome::FAIL;
   const uint8_t inconclusiveCount = _inconclusiveCount(results);
-  const __FlashStringHelper* format =
-      F("Diag: RESULT %S inconclusive=%u stuck=%u release=%S reset=%S");
-  logByOutcome(overall, format, Text::outcomeWord(overall), inconclusiveCount,
-               _stuckLineCount(results), Text::outcomeWord(results.testRelease),
+  logByOutcome(overall, TX("Diag: RESULT %S inconclusive=%u stuck=%u release=%S reset=%S"),
+               Text::outcomeWord(overall), inconclusiveCount, _stuckLineCount(results),
+               Text::outcomeWord(results.testRelease),
                results.resetRun ? Text::outcomeWord(results.reset.outcome) : F("none"));
   return overall;
 }

@@ -123,7 +123,6 @@ void ROMDetectionConsole::_executeOnce() {
   // The checksums are what a report of an unrecognised set needs.
   // A FAIL says what the screen says; a set not recognised by a takeover
   // the canary does not trust says so, as the screen does.
-  const __FlashStringHelper* format = F("ROM: RESULT %S type=%S A=%04X B=%04X C=%04X D=%04X%S");
   const __FlashStringHelper* type = romType != nullptr ? romType : F("-");
   const __FlashStringHelper* why = F("");
   if (outcome == TestOutcome::FAIL) {
@@ -131,8 +130,9 @@ void ROMDetectionConsole::_executeOnce() {
   } else if (outcome == TestOutcome::INCONCLUSIVE && !busTrusted) {
     why = F(", ROM canary");
   }
-  logByOutcome(outcome, format, Text::outcomeWord(outcome), type, checksums[0], checksums[1],
-               checksums[2], checksums[3], why);
+  logByOutcome(outcome, TX("ROM: RESULT %S type=%S A=%04X B=%04X C=%04X D=%04X%S"),
+               Text::outcomeWord(outcome), type, checksums[0], checksums[1], checksums[2],
+               checksums[3], why);
 
   setTextInk(*this);
   printText(*this, TX("ROM Type: "));

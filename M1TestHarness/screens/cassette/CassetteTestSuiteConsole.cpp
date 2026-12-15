@@ -259,9 +259,8 @@ void CassetteTestSuiteConsole::_runAllTests() {
   Globals.setLastOutcome(TestArea::CASSETTE, outcome);
 
   // The one line a captured log is searched for.
-  const __FlashStringHelper* result =
-      F("Cassette: RESULT %S passed=%u failed=%u noAnswer=%u ms=%lu");
-  logByOutcome(outcome, result, Text::outcomeWord(outcome), passed, failed, noAnswer, elapsedMs);
+  logByOutcome(outcome, TX("Cassette: RESULT %S passed=%u failed=%u noAnswer=%u ms=%lu"),
+               Text::outcomeWord(outcome), passed, failed, noAnswer, elapsedMs);
 }
 
 Step CassetteTestSuiteConsole::_runStep(uint8_t index, char* detail) {

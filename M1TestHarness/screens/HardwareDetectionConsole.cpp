@@ -107,9 +107,9 @@ void HardwareDetectionConsole::_executeOnce() {
       setPagingMode(PAGING_WAIT_BUTTON);
     }
     // A set that is not recognised is shown as a warning, and logged as one.
-    const __FlashStringHelper* format = F("Detect: ROM %S, character mode %u");
     const bool recognised = _romType != nullptr;
-    logByOutcome(recognised ? TestOutcome::PASS : TestOutcome::INCONCLUSIVE, format,
+    logByOutcome(recognised ? TestOutcome::PASS : TestOutcome::INCONCLUSIVE,
+                 TX("Detect: ROM %S, character mode %u"),
                  recognised ? _romType : detectionRomNotRecognised(),
                  (unsigned int)(_is64Characters ? 64 : 32));
   }
@@ -142,13 +142,12 @@ void HardwareDetectionConsole::_executeOnce() {
     // One key a value: what answered, and what is set - "assumed" where it
     // is not a measurement: the fallback where nothing answered, or the bank
     // a fault ended the scan in.
-    const __FlashStringHelper* format =
-        F("Detect: RESULT %S board=%S lowerCase=%S dramDetected=%uKB dramSize=%uKB%S");
     const __FlashStringHelper* lowerCase = Globals.getHasLowerCaseMod() ? F("Yes") : F("No");
     const TestOutcome logged = complete ? TestOutcome::PASS : TestOutcome::INCONCLUSIVE;
-    logByOutcome(logged, format, Text::outcomeWord(logged), Globals.getBoardRevisionString(),
-                 lowerCase, Globals.getDetectedDRAMSizeKB(), Globals.getDRAMSizeKB(),
-                 dramSizeAssumedText());
+    logByOutcome(logged,
+                 TX("Detect: RESULT %S board=%S lowerCase=%S dramDetected=%uKB dramSize=%uKB%S"),
+                 Text::outcomeWord(logged), Globals.getBoardRevisionString(), lowerCase,
+                 Globals.getDetectedDRAMSizeKB(), Globals.getDRAMSizeKB(), dramSizeAssumedText());
   }
 
   _displayResults(complete);

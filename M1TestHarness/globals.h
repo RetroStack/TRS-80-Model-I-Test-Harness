@@ -270,22 +270,6 @@ struct NonePacked<First, Rest...> {
   static const bool value = !IsPackedText<First>::value && NonePacked<Rest...>::value;
 };
 
-// One line at the level of an outcome: PASS as info, INCONCLUSIVE as a
-// warning, FAIL as an error (docs/conventions.md, the log). The arguments
-// are passed on as they are, once for all three levels; none can be packed,
-// as for logInfo() and the other packed calls below.
-template <typename... Args>
-void logByOutcome(TestOutcome outcome, const __FlashStringHelper* format, Args... args) {
-  static_assert(NonePacked<Args...>::value, "a %S argument cannot be packed: F() it");
-  if (outcome == TestOutcome::PASS) {
-    Globals.logger.infoF(format, args...);
-  } else if (outcome == TestOutcome::INCONCLUSIVE) {
-    Globals.logger.warnF(format, args...);
-  } else {
-    Globals.logger.errF(format, args...);
-  }
-}
-
 // A line in the serial log from a packed format (PackedText.h), as
 // Globals.logger.infoF() writes one from a format in flash:
 //
@@ -321,14 +305,22 @@ void logErr(PackedText format, Args... args) {
   logPacked(ILogger::LOGGER_LEVEL_ERROR, format, args...);
 }
 
-// logByOutcome() for a packed format.
+// The level of an outcome's line: PASS info, INCONCLUSIVE a warning, FAIL
+// an error (docs/conventions.md, 3.2). Comparisons, not a switch: a switch
+// that only maps values can become a table in RAM.
+inline ILogger::Level levelOf(TestOutcome outcome) {
+  return outcome == TestOutcome::PASS           ? ILogger::LOGGER_LEVEL_INFO
+         : outcome == TestOutcome::INCONCLUSIVE ? ILogger::LOGGER_LEVEL_WARN
+                                                : ILogger::LOGGER_LEVEL_ERROR;
+}
+
+// One line at the level of an outcome (levelOf()), where only the level is
+// chosen at run time: the arguments are passed once, not once for each
+// level.
 template <typename... Args>
 void logByOutcome(TestOutcome outcome, PackedText format, Args... args) {
   static_assert(NonePacked<Args...>::value, "a %S argument cannot be packed: F() it");
-  logPacked(outcome == TestOutcome::PASS           ? ILogger::LOGGER_LEVEL_INFO
-            : outcome == TestOutcome::INCONCLUSIVE ? ILogger::LOGGER_LEVEL_WARN
-                                                   : ILogger::LOGGER_LEVEL_ERROR,
-            format, args...);
+  logPacked(levelOf(outcome), format, args...);
 }
 
 #endif  // GLOBALS_H

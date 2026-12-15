@@ -598,9 +598,8 @@ new, which makes it a minor version.
   excepted; and a verdict that a line names is written at its level (conventions 3.2) -
   which moves EI Writes' `RESULT INCONCLUSIVE` for a write not on its list, a line no run
   reaches today, from `[ERR ]` to `[WARN]`. `scripts/test_check_log.py`, which rule 13 runs,
-  plants a line of each form and one that breaks each rule. `logByOutcome()` with an `F()`
-  format now refuses a packed text among its arguments when it compiles, as its packed form
-  does.
+  plants a line of each form and one that breaks each rule. `logByOutcome()` now refuses a
+  packed text among its arguments when it compiles, as the other packed calls do.
 - `scripts/check.sh` rule 20 holds what a scenario expects, waits for and counts to the
   firmware's formats, as it held what one refuses: a line reworded fails there, not only
   when its scenario runs - for the long set, once a week. The texts put together at run

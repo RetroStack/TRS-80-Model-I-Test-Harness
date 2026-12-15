@@ -453,18 +453,11 @@ void EiCheckConsole::_runCheck() {
   // Then the log, line by line, before the screen: its pages wait for a
   // button too. The clock, at the level of what the screen shows: a clock
   // that fails is an error.
-  const __FlashStringHelper* clockFormat =
-      F("EI: clock clears=%u sets=%u mirror=%u kept=%u/%u decoded=%u intFollows=%u "
-        "intReleased=%u ticks=%u high=%u");
-  if (clockPassed) {
-    Globals.logger.infoF(clockFormat, clock.clears, clock.sets, clock.mirror, clock.kept,
-                         clock.keptAsked, clock.decoded, clock.intFollows, clock.intReleased,
-                         clock.ticks, clock.highLines);
-  } else {
-    Globals.logger.errF(clockFormat, clock.clears, clock.sets, clock.mirror, clock.kept,
-                        clock.keptAsked, clock.decoded, clock.intFollows, clock.intReleased,
-                        clock.ticks, clock.highLines);
-  }
+  logByOutcome(outcomeOf(!clockPassed),
+               TX("EI: clock clears=%u sets=%u mirror=%u kept=%u/%u decoded=%u intFollows=%u "
+                  "intReleased=%u ticks=%u high=%u"),
+               clock.clears, clock.sets, clock.mirror, clock.kept, clock.keptAsked, clock.decoded,
+               clock.intFollows, clock.intReleased, clock.ticks, clock.highLines);
   // The RAM, bank by bank, with the chips of the bits that are wrong.
   RamBanks names = RAMTestSuiteConsole::dramBanks() + EiChecks::FIRST_BANK;
   for (uint8_t bank = 0; bank < EiChecks::BANKS; bank++) {

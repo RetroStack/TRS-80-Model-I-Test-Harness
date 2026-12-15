@@ -49,9 +49,8 @@ void RAMTestSuiteConsole::_introEi() {
     setTextInk(*this);
   }
   // A bank that does not answer is shown as a warning, and logged as one.
-  const __FlashStringHelper* format = F("EI RAM: memory answers at 8000=%u C000=%u");
-  logByOutcome(answers[0] && answers[1] ? TestOutcome::PASS : TestOutcome::INCONCLUSIVE, format,
-               answers[0], answers[1]);
+  logByOutcome(answers[0] && answers[1] ? TestOutcome::PASS : TestOutcome::INCONCLUSIVE,
+               TX("EI RAM: memory answers at 8000=%u C000=%u"), answers[0], answers[1]);
 
   // The banks that answer; where neither does, both.
   const bool both = answers[0] == answers[1];
