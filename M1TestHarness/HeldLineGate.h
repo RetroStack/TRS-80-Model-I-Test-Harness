@@ -53,20 +53,23 @@ class HeldLineGate {
 
   // A press on `item` (a menu's row): `held`, whether its screen would
   // drive a line the last Bus Check found held; `deliberate`,
-  // pressIsDeliberate(); `now`, millis(). Any press ends a pending
+  // pressIsDeliberate(), asked only of a press that would answer
+  // (ConfirmWindow::press()); `now`, millis(). Any press ends a pending
   // question.
-  Press decide(int8_t item, bool held, bool deliberate, uint32_t now) {
-    const bool asked = _item == item && _window.isOpen(now);
-    if (asked && !deliberate) {
+  Press decide(int8_t item, bool held, bool (*deliberate)(), uint32_t now) {
+    if (_item != item) {
+      _window.close();  // the question was about another item
+    }
+    const Confirm answer = _window.press(now, deliberate);
+    if (answer == Confirm::IGNORED) {
       return Press::IGNORED;
     }
-    _item = -1;
-    _window.close();
-    if (!held || asked) {
+    if (answer == Confirm::CONFIRMED || !held) {
+      _item = -1;
+      _window.close();
       return Press::GO;
     }
     _item = item;
-    _window.arm(now);
     return Press::ASKED;
   }
 

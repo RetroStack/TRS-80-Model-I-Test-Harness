@@ -576,13 +576,11 @@ Screen* EiCheckConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t o
       return makeScreen<EiCheckConsole>(Mode::ASK, !_plug);
     }
     if (action & RIGHT_ANY) {
-      const uint32_t now = millis();
-      const bool asked = _start.isOpen(now);
-      if (asked && !pressIsDeliberate()) {
+      const Confirm press = _start.press(millis(), pressIsDeliberate);
+      if (press == Confirm::IGNORED) {
         return nullptr;  // the stick that asked, still held: it does not answer
       }
-      if (!asked) {
-        _start.arm(now);
+      if (press == Confirm::ASKED) {
         oneActionPerPress();  // the press that asked does not also answer
         logInfo(TX("EI Writes: asked, press RIGHT again to start"));
         char held[LineList::MAX_NAME_LENGTH + 1];
@@ -596,7 +594,6 @@ Screen* EiCheckConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t o
         }
         return nullptr;
       }
-      _start.close();
       return makeScreen<EiCheckConsole>(Mode::WRITES, _plug);
     }
     return nullptr;

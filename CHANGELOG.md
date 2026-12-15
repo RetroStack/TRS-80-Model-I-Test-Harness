@@ -642,6 +642,11 @@ new, which makes it a minor version.
   `write` or `config` of `ControlLine::TEST`, which it could not see - only inside the
   helpers. The takeover canary's host tests now run the firmware's own reads:
   `BusCanary::check()` hands out the two readings the log names.
+- The second press the harness asks for - Board Rev's Rev A, EI Writes, the keyboard
+  tester's reset, a line found held - is one decision, `ConfirmWindow::press()` in
+  `Timing.h`, and `test_timing` runs it: the first press asks, a button while the question
+  is open answers it, the stick that asked and is still pushed does not, and a press once it
+  has lapsed asks again. Signal Gen and the oscilloscope ask theirs through one function too.
 
 ### Simulated bench
 

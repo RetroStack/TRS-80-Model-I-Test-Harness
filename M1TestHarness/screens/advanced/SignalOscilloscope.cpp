@@ -327,21 +327,15 @@ void SignalOscilloscope::_activateCell(uint8_t cell) {
 // ConfirmWindow::WINDOW_MS, as in the Signal Gen menu; the option then reads
 // "Again?". Returns true when the choice was made.
 bool SignalOscilloscope::_choose(uint8_t cell, uint8_t option) {
-  using SignalRules::SignalHazard;
   const SignalRules::GeneratorSetting setting = _settingOf(cell);
-  const SignalHazard hazard = AdvancedSignals.hazardOf(setting, option);
-  if (hazard != SignalHazard::NONE && _pending.waitsOn(cell, option) && !pressIsDeliberate()) {
+  const Confirm press = AdvancedSignals.confirmChoice(_pending, cell, setting, option, *this);
+  if (press == Confirm::IGNORED) {
     return false;  // the stick that asked, still held: it does not answer
   }
   oneActionPerPress();  // a choice, or its question, once per press
-  const bool answered = _pending.answers(cell, option, millis());
-  _pending.close();
-  if (hazard != SignalHazard::NONE && !answered) {
-    _pending.arm(cell, option, millis());
-    _barStale = true;
+  if (press == Confirm::ASKED) {
+    _barStale = true;  // the option reads "Again?"
     _popUpStale = _popUpOpen;
-    notifyIfShown(*this, AdvancedSignalController::askAgain(hazard, setting),
-                  ConfirmWindow::WINDOW_MS);
     return false;
   }
   const __FlashStringHelper* notice = AdvancedSignals.choose(setting, option);

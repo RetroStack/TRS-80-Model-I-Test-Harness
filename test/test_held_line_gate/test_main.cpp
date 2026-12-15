@@ -18,8 +18,16 @@ namespace {
 
 const bool HELD = true;
 const bool FREE = false;
-const bool BUTTON = true;  // pressIsDeliberate(): a button, or the stick at rest
-const bool STICK = false;  // the stick, still pushed
+
+// pressIsDeliberate(), as decide() asks it.
+bool aButton() {
+  return true;  // a button, or the stick at rest
+}
+bool theStickStillPushed() {
+  return false;
+}
+bool (*const BUTTON)() = aButton;
+bool (*const STICK)() = theStickStillPushed;
 
 void assertPress(Press expected, Press actual) {
   TEST_ASSERT_EQUAL_UINT8((uint8_t)expected, (uint8_t)actual);

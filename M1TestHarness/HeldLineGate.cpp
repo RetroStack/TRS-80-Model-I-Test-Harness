@@ -35,7 +35,7 @@ bool HeldLineGate::heldLine(bool writesData, char name[LineList::MAX_NAME_LENGTH
 HeldLineGate::Press HeldLineGate::_press(int8_t item, bool writesData,
                                          char question[QUESTION_SIZE]) {
   const bool held = heldLine(writesData, question);
-  const Press press = decide(item, held, pressIsDeliberate(), millis());
+  const Press press = decide(item, held, pressIsDeliberate, millis());
   if (press == Press::ASKED) {
     oneActionPerPress();  // the press that asked does not also answer
     logWarn(TX("Bus: %s was found held, press again to drive it"), question);

@@ -5,6 +5,7 @@
 
 #include "../../BusScope.h"
 #include "../../BusWalk.h"
+#include "../../Buttons.h"
 #include "../../ControlLines.h"
 #include "../../CountOf.h"
 #include "../../LineList.h"
@@ -346,6 +347,24 @@ const __FlashStringHelper* AdvancedSignalController::askAgain(SignalRules::Signa
   Globals.logger.warnF(isWrite ? F("SigGen: write strobe, press again to assert")
                                : F("SigGen: data bus conflict, press again to drive"));
   return isWrite ? F("Again: write strobe") : F("Again: bus conflict");
+}
+
+Confirm AdvancedSignalController::confirmChoice(PendingChoice& pending, uint8_t item,
+                                                GeneratorSetting setting, uint8_t option,
+                                                ContentScreen& screen) const {
+  const SignalRules::SignalHazard hazard = hazardOf(setting, option);
+  if (hazard != SignalRules::SignalHazard::NONE && pending.waitsOn(item, option) &&
+      !pressIsDeliberate()) {
+    return Confirm::IGNORED;  // the stick that asked, still held: it does not answer
+  }
+  const bool answered = pending.answers(item, option, millis());
+  pending.close();  // any press ends a pending question
+  if (hazard == SignalRules::SignalHazard::NONE || answered) {
+    return Confirm::CONFIRMED;
+  }
+  pending.arm(item, option, millis());
+  notifyIfShown(screen, askAgain(hazard, setting), ConfirmWindow::WINDOW_MS);
+  return Confirm::ASKED;
 }
 
 const __FlashStringHelper* AdvancedSignalController::choose(GeneratorSetting setting, uint8_t to) {

@@ -678,14 +678,12 @@ void KeyboardTester::_askOrReset() {
     return;
   }
 
-  const unsigned long now = millis();
-  const bool asked = _resetAsk.isOpen(now);
-  if (asked && !pressIsDeliberate()) {
+  const Confirm press = _resetAsk.press(millis(), pressIsDeliberate);
+  if (press == Confirm::IGNORED) {
     return;  // the stick that asked, still held: it does not answer
   }
   oneActionPerPress();  // the press that asks does not also answer
-  if (!asked) {
-    _resetAsk.arm(now);
+  if (press == Confirm::ASKED) {
     logInfo(TX("Keyboard: reset asked for, press again to reset"));
     // On every panel: the first press changes nothing else that shows, and
     // the second wipes the session. A panel without a footer draws it in a
@@ -698,7 +696,6 @@ void KeyboardTester::_askOrReset() {
   _logSummary();
   logInfo(TX("Keyboard: progress reset"));
   _keys.resetProgress();
-  _resetAsk.close();
   _allPressedLogged = false;
   _needsFullRedraw = true;  // loop() draws
 }

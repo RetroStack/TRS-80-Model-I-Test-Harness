@@ -58,19 +58,17 @@ Screen* BoardRevisionMenu::_getSelectedMenuItemScreen(int index) {
   // operator is told before the choice takes effect: the first press
   // shows the caution, a second one within ConfirmWindow::WINDOW_MS selects.
   if (revision == BoardRevision::REV_A) {
-    const bool asked = _revACaution.isOpen(millis());
-    if (asked && !pressIsDeliberate()) {
+    const Confirm press = _revACaution.press(millis(), pressIsDeliberate);
+    if (press == Confirm::IGNORED) {
       return nullptr;  // the stick that asked, still held: it does not answer
     }
-    if (!asked) {
-      _revACaution.arm(millis());
+    if (press == Confirm::ASKED) {
       oneActionPerPress();  // the press that asked does not also answer
       logWarn(TX("Config: Rev A keeps driving RAS*, CAS* and MUX under TEST* - press again"));
       refreshMenu();
       notifyIfShown(*this, (const __FlashStringHelper*)REV_A_NOTICE, ConfirmWindow::WINDOW_MS);
       return nullptr;  // not leaving yet
     }
-    _revACaution.close();
   }
 
   Globals.setBoardRevision(revision);  // logs the change

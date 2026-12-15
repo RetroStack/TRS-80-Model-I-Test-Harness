@@ -77,6 +77,13 @@ class RepeatGuard {
   bool _seen;
 };
 
+// What a press does to a question that a second press answers.
+enum class Confirm : uint8_t {
+  IGNORED,    // the stick that asked, still pushed: it does not answer
+  ASKED,      // the first press, or one after the question lapsed: it asks
+  CONFIRMED,  // the second press, while the question is open: go ahead
+};
+
 // A question that a second press answers: "press again within 3 s". The
 // first press arms it; a press while it is open is the answer; a press once
 // it has lapsed asks again. A screen that shows the question - a row's value
@@ -87,6 +94,24 @@ class ConfirmWindow {
   static const uint16_t WINDOW_MS = 3000;
 
   ConfirmWindow() : _since(0), _armed(false) {}
+
+  // A press on what the question is about, at `now`. While it is open the
+  // press answers - CONFIRMED, and the window closes - unless `deliberate`
+  // (pressIsDeliberate(), Buttons.h) says it is the stick that asked, still
+  // pushed: IGNORED. `deliberate` is asked then only. Otherwise the press
+  // asks: ASKED, and the window is armed. What a screen shows and logs for
+  // each is the screen's.
+  Confirm press(uint32_t now, bool (*deliberate)()) {
+    if (isOpen(now)) {
+      if (!deliberate()) {
+        return Confirm::IGNORED;
+      }
+      close();
+      return Confirm::CONFIRMED;
+    }
+    arm(now);
+    return Confirm::ASKED;
+  }
 
   void arm(uint32_t now) {
     _since = now;

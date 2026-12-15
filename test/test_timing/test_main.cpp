@@ -156,6 +156,78 @@ void test_the_window_is_kept_across_the_rollover() {
   TEST_ASSERT_TRUE(window.lapsed(start + ConfirmWindow::WINDOW_MS));  // wraps past 0
 }
 
+// ConfirmWindow::press(): what one press does to the question. Whether the
+// press is deliberate (pressIsDeliberate()) is asked of a press that would
+// answer, and of no other.
+
+namespace {
+
+uint8_t deliberateAsked = 0;
+
+bool aButton() {
+  deliberateAsked++;
+  return true;
+}
+
+bool theStickStillPushed() {
+  deliberateAsked++;
+  return false;
+}
+
+void assertConfirm(Confirm expected, Confirm actual) {
+  TEST_ASSERT_EQUAL_UINT8((uint8_t)expected, (uint8_t)actual);
+}
+
+}  // namespace
+
+void test_the_first_press_asks_and_arms_the_window() {
+  ConfirmWindow window;
+  deliberateAsked = 0;
+  assertConfirm(Confirm::ASKED, window.press(1000, aButton));
+  TEST_ASSERT_TRUE(window.isArmed());
+  TEST_ASSERT_TRUE(window.isOpen(1000 + ConfirmWindow::WINDOW_MS - 1));
+  TEST_ASSERT_EQUAL_UINT8(0, deliberateAsked);  // nothing to answer: not asked
+}
+
+void test_a_second_press_while_open_confirms_and_closes() {
+  ConfirmWindow window;
+  window.press(1000, aButton);
+  assertConfirm(Confirm::CONFIRMED, window.press(1000 + ConfirmWindow::WINDOW_MS - 1, aButton));
+  TEST_ASSERT_FALSE(window.isArmed());
+  TEST_ASSERT_FALSE(window.lapsed(1000 + ConfirmWindow::WINDOW_MS));
+  // Answered: the next press asks again.
+  assertConfirm(Confirm::ASKED, window.press(1000 + ConfirmWindow::WINDOW_MS, aButton));
+}
+
+void test_the_stick_still_pushed_does_not_answer() {
+  ConfirmWindow window;
+  window.press(1000, aButton);
+  deliberateAsked = 0;
+  assertConfirm(Confirm::IGNORED, window.press(1500, theStickStillPushed));
+  TEST_ASSERT_EQUAL_UINT8(1, deliberateAsked);
+  TEST_ASSERT_TRUE(window.isOpen(1500));  // still asking, from the first press
+  TEST_ASSERT_TRUE(window.lapsed(1000 + ConfirmWindow::WINDOW_MS));
+}
+
+void test_a_press_once_the_window_has_lapsed_asks_again() {
+  ConfirmWindow window;
+  window.press(1000, aButton);
+  const uint32_t later = 1000 + ConfirmWindow::WINDOW_MS;
+  assertConfirm(Confirm::ASKED, window.press(later, aButton));
+  TEST_ASSERT_TRUE(window.isOpen(later + ConfirmWindow::WINDOW_MS - 1));
+  assertConfirm(Confirm::CONFIRMED, window.press(later + 1, aButton));
+}
+
+void test_whether_a_press_is_deliberate_is_not_asked_while_closed() {
+  ConfirmWindow window;
+  deliberateAsked = 0;
+  assertConfirm(Confirm::ASKED, window.press(1000, theStickStillPushed));  // the stick asks
+  TEST_ASSERT_EQUAL_UINT8(0, deliberateAsked);
+  window.close();
+  assertConfirm(Confirm::ASKED, window.press(1001, theStickStillPushed));
+  TEST_ASSERT_EQUAL_UINT8(0, deliberateAsked);
+}
+
 // PendingChoice: the same question about one option of one item.
 
 void test_only_the_same_option_of_the_same_item_answers() {
@@ -210,6 +282,11 @@ int main(int, char**) {
   RUN_TEST(test_an_answered_window_neither_stays_open_nor_lapses);
   RUN_TEST(test_a_press_after_the_lapse_asks_again);
   RUN_TEST(test_the_window_is_kept_across_the_rollover);
+  RUN_TEST(test_the_first_press_asks_and_arms_the_window);
+  RUN_TEST(test_a_second_press_while_open_confirms_and_closes);
+  RUN_TEST(test_the_stick_still_pushed_does_not_answer);
+  RUN_TEST(test_a_press_once_the_window_has_lapsed_asks_again);
+  RUN_TEST(test_whether_a_press_is_deliberate_is_not_asked_while_closed);
   RUN_TEST(test_only_the_same_option_of_the_same_item_answers);
   RUN_TEST(test_a_closed_choice_is_about_nothing);
   RUN_TEST(test_a_lapsed_choice_says_so_once_and_waits_on_nothing);

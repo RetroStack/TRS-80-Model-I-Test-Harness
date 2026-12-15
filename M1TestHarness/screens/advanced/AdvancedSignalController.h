@@ -4,6 +4,9 @@
 #include <Arduino.h>
 
 #include "../../SignalRules.h"
+#include "../../Timing.h"
+
+class ContentScreen;
 
 // What the Signal Generator drives onto the Model I's bus: a pattern on the
 // address bus, one on the data bus, and a level on each of nine control
@@ -57,6 +60,16 @@ class AdvancedSignalController {
   // "Again: write strobe", "Again: Rev A drives".
   static const __FlashStringHelper* askAgain(SignalRules::SignalHazard hazard,
                                              SignalRules::GeneratorSetting setting);
+
+  // A press that chooses `option` of `setting` on `item`, a menu's row or a
+  // bar's cell, where `pending` is the screen's question. A choice with a
+  // hazard (hazardOf()) takes a second press of the same option within
+  // ConfirmWindow::WINDOW_MS. IGNORED: the stick that asked, still pushed.
+  // ASKED: the question is armed, logged and notified on `screen` (askAgain())
+  // - the screen draws "Again?" where it shows it. CONFIRMED: no hazard, or
+  // the answer: choose() it. Any other press ends the question.
+  Confirm confirmChoice(PendingChoice& pending, uint8_t item, SignalRules::GeneratorSetting setting,
+                        uint8_t option, ContentScreen& screen) const;
 
   // "signal generator": who takes the bus, where it may not be taken
   // (busMustNotBeTaken()) and where TEST* reads LOW already or stays high.

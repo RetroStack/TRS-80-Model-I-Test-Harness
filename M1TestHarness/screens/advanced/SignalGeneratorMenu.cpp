@@ -10,7 +10,6 @@
 #include "./AdvancedSignalController.h"
 
 using SignalRules::GeneratorSetting;
-using SignalRules::SignalHazard;
 
 SignalGeneratorMenu::SignalGeneratorMenu() : MenuScreen() {
   _shownAt = 0;
@@ -94,23 +93,12 @@ bool SignalGeneratorMenu::_showsLive(GeneratorSetting setting) {
 // used because notifyIfShown() (Texts.h) sends none on the small displays. Returns true when the
 // press may proceed.
 bool SignalGeneratorMenu::_confirmPress(GeneratorSetting setting, uint8_t option) {
-  const SignalHazard hazard = AdvancedSignals.hazardOf(setting, option);
-  const uint8_t row = (uint8_t)setting;
-
-  if (hazard != SignalHazard::NONE && _pending.waitsOn(row) && !pressIsDeliberate()) {
-    return false;  // the stick that asked, still held: it does not answer
+  const Confirm press =
+      AdvancedSignals.confirmChoice(_pending, (uint8_t)setting, setting, option, *this);
+  if (press == Confirm::ASKED) {
+    refreshMenu();  // the row reads "Again?"
   }
-  const bool answered = _pending.answers(row, option, millis());
-  _pending.close();  // any press ends a pending confirmation
-  if (hazard == SignalHazard::NONE || answered) {
-    return true;
-  }
-
-  _pending.arm(row, option, millis());
-  refreshMenu();
-  notifyIfShown(*this, AdvancedSignalController::askAgain(hazard, setting),
-                ConfirmWindow::WINDOW_MS);
-  return false;
+  return press == Confirm::CONFIRMED;
 }
 
 Screen* SignalGeneratorMenu::_getSelectedMenuItemScreen(int index) {
