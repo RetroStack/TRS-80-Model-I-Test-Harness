@@ -580,8 +580,9 @@ class Run {
 
   Verdict crystal_(const std::vector<std::string>& parts) {
     long hz = 0;
-    if (parts.size() == 2 && numberOf(parts[1], 100000, 8000000, hz) && bench_->rig.eiClock >= 0) {
-      bench_->rig.eiCrystalHz = (uint32_t)hz;
+    if (parts.size() == 2 && numberOf(parts[1], 100000, 8000000, hz) &&
+        bench_->rig.eiClock() >= 0) {
+      bench_->rig.setEiCrystalHz((uint32_t)hz);
       return Verdict::PASS;
     }
     return usage_("crystal");

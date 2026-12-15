@@ -43,12 +43,12 @@ extern "C" {
 #include <string.h>
 
 #include <algorithm>
-#include <fstream>
 #include <string>
 #include <vector>
 
 #include "CassetteCable.h"
 #include "ElfSymbols.h"
+#include "IntelHex.h"
 #include "PinMap.h"
 #include "boardsim/ModelIMachine.h"
 #include "boardsim/OpenCable.h"
@@ -86,103 +86,12 @@ const uint32_t RAM_NOT_MEASURED = 0xFFFFFFFE;
 // A board number for a board that is not on the bench.
 const uint8_t NO_BOARD = 0xFF;
 
-// Reads a firmware image in Intel HEX as avr-objcopy writes it, into one
-// block that begins at `start`. Every line is checked: its form, its
-// checksum, an address that continues the block, and the end-of-file record.
-// On failure `why` says what was wrong. simavr's own reader stops quietly at
-// the first bad line and keeps only the first block, so a truncated image
-// would run as far as it went.
-inline bool readIntelHex(const char* path, std::vector<uint8_t>& image, uint32_t& start,
-                         std::string& why) {
-  std::ifstream file(path);
-  if (!file) {
-    why = "cannot open it";
-    return false;
-  }
-  image.clear();
-  start = 0;
-  uint32_t base = 0;
-  uint32_t next = 0;
-  bool ended = false;
-  std::string line;
-  for (unsigned number = 1; std::getline(file, line); number++) {
-    if (!line.empty() && line[line.size() - 1] == '\r') {
-      line.erase(line.size() - 1);
-    }
-    if (line.empty()) {
-      continue;
-    }
-    const std::string where = "line " + std::to_string(number) + ": ";
-    if (ended) {
-      why = where + "data after the end-of-file record";
-      return false;
-    }
-    if (line[0] != ':' || line.size() < 11 || line.size() % 2 == 0) {
-      why = where + "not a record";
-      return false;
-    }
-    std::vector<uint8_t> bytes;
-    for (size_t i = 1; i + 1 < line.size(); i += 2) {
-      char* end = nullptr;
-      const std::string pair = line.substr(i, 2);
-      const unsigned long value = strtoul(pair.c_str(), &end, 16);
-      if (end != pair.c_str() + 2) {
-        why = where + "not hexadecimal";
-        return false;
-      }
-      bytes.push_back((uint8_t)value);
-    }
-    const uint8_t count = bytes[0];
-    if (bytes.size() != (size_t)count + 5) {
-      why = where + "its length does not match its byte count";
-      return false;
-    }
-    uint8_t sum = 0;
-    for (size_t i = 0; i < bytes.size(); i++) {
-      sum = (uint8_t)(sum + bytes[i]);
-    }
-    if (sum != 0) {
-      why = where + "wrong checksum";
-      return false;
-    }
-    const uint16_t offset = (uint16_t)((bytes[1] << 8) | bytes[2]);
-    const uint8_t type = bytes[3];
-    if (type == 0x00) {
-      const uint32_t address = base + offset;
-      if (image.empty()) {
-        start = address;
-      } else if (address != next) {
-        why = where + "a gap in the image: it is not one block";
-        return false;
-      }
-      image.insert(image.end(), bytes.begin() + 4, bytes.begin() + 4 + count);
-      next = address + count;
-    } else if (type == 0x01) {
-      ended = true;
-    } else if (type == 0x02 && count == 2) {
-      base = (uint32_t)((bytes[4] << 8) | bytes[5]) << 4;
-    } else if (type == 0x04 && count == 2) {
-      base = (uint32_t)((bytes[4] << 8) | bytes[5]) << 16;
-    } else if (type == 0x03 || type == 0x05) {
-      // a start address: the Mega starts at 0 whatever it says
-    } else {
-      why = where + "a record of a type this reader does not know";
-      return false;
-    }
-  }
-  if (!ended) {
-    why = "no end-of-file record: the image is cut short";
-    return false;
-  }
-  if (image.empty()) {
-    why = "no data in it";
-    return false;
-  }
-  return true;
-}
-
 // The boards on the cable, put together and powered.
-struct Rig {
+class Rig {
+ public:
+  // The Model I's clock: 10.6445 MHz divided by six.
+  static constexpr double Z80_HZ = 1774080.0;
+
   Rig(Target rigTarget, BoardSim::Revision rigRevision)
       : target(rigTarget),
         revision(rigRevision),
@@ -190,7 +99,7 @@ struct Rig {
         connector("J1"),
         keyboard(NO_BOARD),
         ei(NO_BOARD),
-        eiClock(-1) {
+        eiClock_(-1) {
     const bool modelI = hasModelI(target);
     const bool expansion = hasEi(target);
     if (modelI) {
@@ -213,22 +122,36 @@ struct Rig {
     }
     board.powerUp();
     if (expansion) {
-      eiClock = board.clockOf(board.part("Z19", ei));
+      eiClock_ = board.clockOf(board.part("Z19", ei));
     }
     if (modelI) {
       // Rev G: 8K and 4K; before it two 4K parts told apart by A12
       // (ModelIMachine.h). Contents that say where they are, unless a ROM
       // image is loaded over them.
       const bool twoSelects = revision == BoardSim::Revision::G;
-      for (uint16_t i = 0; i < sizeof(romA); i++) {
-        romA[i] = BoardSim::romByteAt(i);
+      for (uint16_t i = 0; i < sizeof(romA_); i++) {
+        romA_[i] = BoardSim::romByteAt(i);
       }
-      for (uint16_t i = 0; i < sizeof(romB); i++) {
-        romB[i] = BoardSim::romByteAt((uint16_t)((twoSelects ? 0x2000 : 0x1000) + i));
+      for (uint16_t i = 0; i < sizeof(romB_); i++) {
+        romB_[i] = BoardSim::romByteAt((uint16_t)((twoSelects ? 0x2000 : 0x1000) + i));
       }
-      board.setRom(board.part("Z33", cable), romA, twoSelects ? 0x2000 : 0x1000);
-      board.setRom(board.part("Z34", cable), romB, sizeof(romB));
+      board.setRom(board.part("Z33", cable), romA_, twoSelects ? 0x2000 : 0x1000);
+      board.setRom(board.part("Z34", cable), romB_, sizeof(romB_));
     }
+  }
+
+  // The interface's oscillator, which the bench turns over by the Mega's
+  // clock (Board::run()), or -1 on a target without an interface.
+  int eiClock() const {
+    return eiClock_;
+  }
+
+  // What is fitted as the interface's Y1: 4 MHz unless a step says.
+  uint32_t eiCrystalHz() const {
+    return eiCrystalHz_;
+  }
+  void setEiCrystalHz(uint32_t hz) {
+    eiCrystalHz_ = hz;
   }
 
   // A Z80 behind an Expansion Interface that stands alone on the bench:
@@ -240,17 +163,22 @@ struct Rig {
     if (!hasEi(target) || hasModelI(target)) {
       return false;
     }
-    z80Ras = board.addDriver(board.connectorNet(ei, "J2", busLine("RAS*")->connectorPin));
-    z80Rd = board.addDriver(board.connectorNet(ei, "J2", busLine("RD*")->connectorPin));
-    z80Test = board.connectorNet(ei, "J2", busLine("TEST*")->connectorPin);
-    board.drive(z80Ras, BoardSim::L1);
-    board.drive(z80Rd, BoardSim::L1);
+    z80Ras_ = board.addDriver(board.connectorNet(ei, "J2", busLine("RAS*")->connectorPin));
+    z80Rd_ = board.addDriver(board.connectorNet(ei, "J2", busLine("RD*")->connectorPin));
+    z80Test_ = board.connectorNet(ei, "J2", busLine("TEST*")->connectorPin);
+    board.drive(z80Ras_, BoardSim::L1);
+    board.drive(z80Rd_, BoardSim::L1);
     return true;
+  }
+
+  // Whether startZ80Behind() has run.
+  bool z80Behind() const {
+    return z80Ras_ >= 0;
   }
 
   // Whether TEST* is held on the connector that Z80 is behind.
   bool z80Gated() const {
-    return z80Test != 0 && board.level(z80Test) == BoardSim::L0;
+    return z80Test_ != 0 && board.level(z80Test_) == BoardSim::L0;
   }
 
   // One step of that Z80: a read cycle of two microseconds, then two of
@@ -258,8 +186,8 @@ struct Rig {
   void turnZ80(bool reading) {
     const bool gated = z80Gated();
     board.hold();
-    board.drive(z80Ras, gated ? BoardSim::LZ : reading ? BoardSim::L0 : BoardSim::L1);
-    board.drive(z80Rd, gated ? BoardSim::LZ : reading ? BoardSim::L0 : BoardSim::L1);
+    board.drive(z80Ras_, gated ? BoardSim::LZ : reading ? BoardSim::L0 : BoardSim::L1);
+    board.drive(z80Rd_, gated ? BoardSim::LZ : reading ? BoardSim::L0 : BoardSim::L1);
     board.release();
   }
 
@@ -281,24 +209,29 @@ struct Rig {
       if (net == 0) {
         return false;
       }
-      z80Address[i] = board.addDriver(net);
+      z80Address_[i] = board.addDriver(net);
     }
     const uint16_t mreq = board.net("/CPU Gating/~{ZRAS}", cable);
     const uint16_t rd = board.net("Net-(Z40-~{RD})", cable);
     const uint16_t wr = board.net("Net-(Z40-~{WR})", cable);
     const uint16_t iorq = board.net("Net-(Z40-~{IORQ})", cable);
-    z80BoardTest = board.net("/CPU Gating/~{TEST}", cable);
-    if (mreq == 0 || rd == 0 || wr == 0 || iorq == 0 || z80BoardTest == 0) {
+    z80BoardTest_ = board.net("/CPU Gating/~{TEST}", cable);
+    if (mreq == 0 || rd == 0 || wr == 0 || iorq == 0 || z80BoardTest_ == 0) {
       return false;
     }
-    z80Mreq = board.addDriver(mreq);
-    z80CpuRd = board.addDriver(rd);
-    board.drive(z80Mreq, BoardSim::L1);
-    board.drive(z80CpuRd, BoardSim::L1);
+    z80Mreq_ = board.addDriver(mreq);
+    z80CpuRd_ = board.addDriver(rd);
+    board.drive(z80Mreq_, BoardSim::L1);
+    board.drive(z80CpuRd_, BoardSim::L1);
     board.drive(board.addDriver(wr), BoardSim::L1);
     board.drive(board.addDriver(iorq), BoardSim::L1);
-    z80OnBoard = true;
+    z80OnBoard_ = true;
     return true;
+  }
+
+  // Whether startZ80OnBoard() has run.
+  bool z80OnBoard() const {
+    return z80OnBoard_;
   }
 
   // The cassette cable from the Model I's own socket to the shield
@@ -330,11 +263,8 @@ struct Rig {
   // buffers are off and nothing of it reaches the connector - but on a
   // Rev A, whose RAS* goes on.
   bool z80OnBoardStill() const {
-    return revision != BoardSim::Revision::A && board.level(z80BoardTest) == BoardSim::L0;
+    return revision != BoardSim::Revision::A && board.level(z80BoardTest_) == BoardSim::L0;
   }
-
-  // The Model I's clock: 10.6445 MHz divided by six.
-  static constexpr double Z80_HZ = 1774080.0;
 
   // The next event of the Z80 on the board; returns how many half
   // T-states later the one after it comes. What it runs is a loop shaped
@@ -378,21 +308,21 @@ struct Rig {
     if (z80Event_ == 0) {
       setZ80Address_(address);
     } else if (z80Event_ == 1) {
-      board.drive(z80Mreq, BoardSim::L0);
-      board.drive(z80CpuRd, BoardSim::L0);
+      board.drive(z80Mreq_, BoardSim::L0);
+      board.drive(z80CpuRd_, BoardSim::L0);
       wait = fetch ? 3 : 4;
     } else if (z80Event_ == 2) {
-      board.drive(z80Mreq, BoardSim::L1);
-      board.drive(z80CpuRd, BoardSim::L1);
+      board.drive(z80Mreq_, BoardSim::L1);
+      board.drive(z80CpuRd_, BoardSim::L1);
       if (fetch) {
         setZ80Address_(z80Refresh_);
         z80Refresh_ = (uint16_t)((z80Refresh_ + 1) & 0x7F);
       }
     } else if (z80Event_ == 3) {
-      board.drive(z80Mreq, BoardSim::L0);
+      board.drive(z80Mreq_, BoardSim::L0);
       wait = 2;
     } else {
-      board.drive(z80Mreq, BoardSim::L1);
+      board.drive(z80Mreq_, BoardSim::L1);
     }
     board.release();
     z80Event_++;
@@ -405,12 +335,6 @@ struct Rig {
       }
     }
     return wait;
-  }
-
-  void setZ80Address_(uint16_t address) {
-    for (uint8_t i = 0; i < 16; i++) {
-      board.drive(z80Address[i], (address >> i) & 1 ? BoardSim::L1 : BoardSim::L0);
-    }
   }
 
   // A line of text in the Model I's video RAM, as its ROM would have left
@@ -450,7 +374,7 @@ struct Rig {
     if (revision != BoardSim::Revision::G) {
       return false;
     }
-    return sumTo(romA, a) && sumTo(romA + 0x1000, b) && sumTo(romB, c);
+    return sumTo(romA_, a) && sumTo(romA_ + 0x1000, b) && sumTo(romB_, c);
   }
 
   // Changes the bytes of one 4K area from its end, each toward 00 or FF,
@@ -488,35 +412,43 @@ struct Rig {
     if (got != sizeof(image)) {
       return false;
     }
-    memcpy(romA, image, sizeof(romA));
-    memcpy(romB, image + sizeof(romA), sizeof(romB));
+    memcpy(romA_, image, sizeof(romA_));
+    memcpy(romB_, image + sizeof(romA_), sizeof(romB_));
     return true;
   }
 
   Target target;
   BoardSim::Revision revision;
   BoardSim::Board board;
-  uint8_t cable;          // the board the harness's cable is on
-  const char* connector;  // and its connector
-  uint8_t keyboard;       // the Model I's keyboard, or NO_BOARD
-  uint8_t ei;             // the Expansion Interface, or NO_BOARD
-  int eiClock;
-  uint32_t eiCrystalHz = 4000000;  // what is fitted as the interface's Y1
-  int z80Ras = -1;                 // the drivers of startZ80Behind(), or -1
-  int z80Rd = -1;
-  uint16_t z80Test = 0;     // and the TEST* they let go for, or 0
-  bool z80OnBoard = false;  // startZ80OnBoard() has run
-  uint16_t z80Address[16];  // its drivers
-  uint16_t z80Mreq = 0;
-  uint16_t z80CpuRd = 0;
-  uint16_t z80BoardTest = 0;  // the board's TEST*
-  uint8_t z80Row_ = 0;        // the row of the keyboard it reads next
-  uint8_t z80Cycle_ = 0;      // its machine cycle in the loop
-  uint8_t z80Event_ = 0;      // and the event in that cycle
-  uint16_t z80Refresh_ = 0;   // its refresh address
-  CassetteCable cassette;     // fitted by a step, or not
-  uint8_t romA[0x2000];
-  uint8_t romB[0x1000];
+  uint8_t cable;           // the board the harness's cable is on
+  const char* connector;   // and its connector
+  uint8_t keyboard;        // the Model I's keyboard, or NO_BOARD
+  uint8_t ei;              // the Expansion Interface, or NO_BOARD
+  CassetteCable cassette;  // fitted by a step, or not
+
+ private:
+  void setZ80Address_(uint16_t address) {
+    for (uint8_t i = 0; i < 16; i++) {
+      board.drive(z80Address_[i], (address >> i) & 1 ? BoardSim::L1 : BoardSim::L0);
+    }
+  }
+
+  int eiClock_;                     // see eiClock()
+  uint32_t eiCrystalHz_ = 4000000;  // see eiCrystalHz()
+  int z80Ras_ = -1;                 // the drivers of startZ80Behind(), or -1
+  int z80Rd_ = -1;
+  uint16_t z80Test_ = 0;     // and the TEST* they let go for, or 0
+  bool z80OnBoard_ = false;  // startZ80OnBoard() has run
+  uint16_t z80Address_[16];  // its drivers
+  uint16_t z80Mreq_ = 0;
+  uint16_t z80CpuRd_ = 0;
+  uint16_t z80BoardTest_ = 0;  // the board's TEST*
+  uint8_t z80Row_ = 0;         // the row of the keyboard it reads next
+  uint8_t z80Cycle_ = 0;       // its machine cycle in the loop
+  uint8_t z80Event_ = 0;       // and the event in that cycle
+  uint16_t z80Refresh_ = 0;    // its refresh address
+  uint8_t romA_[0x2000];
+  uint8_t romB_[0x1000];
 };
 
 class Bench {
@@ -656,15 +588,15 @@ class Bench {
       }
     }
     bool moved = false;  // the board changed a line by itself
-    if (rig.eiClock >= 0) {
+    if (rig.eiClock() >= 0) {
       const uint64_t cycles = (uint64_t)(avr_->cycle - before);
       // The oscillator turns over twice in a period of its crystal: with
       // 4 MHz, once in two cycles of the Mega.
-      tickDebt_ += cycles * 2 * rig.eiCrystalHz;
+      tickDebt_ += cycles * 2 * rig.eiCrystalHz();
       const uint32_t ticks = (uint32_t)(tickDebt_ / CPU_HZ);
       if (ticks != 0) {
         tickDebt_ -= (uint64_t)ticks * CPU_HZ;
-        rig.board.run(rig.eiClock, ticks);
+        rig.board.run(rig.eiClock(), ticks);
         dirty_ = true;
         moved = true;
       }
@@ -678,22 +610,22 @@ class Bench {
         moved = true;
       }
     }
-    if (rig.z80Ras >= 0 && avr_->cycle >= z80Next_) {
+    if (rig.z80Behind() && avr_->cycle >= z80Next_) {
       z80Reading_ = !z80Reading_;
       rig.turnZ80(z80Reading_);
       z80Next_ = avr_->cycle + 2 * CYCLES_PER_US;  // every two microseconds
       dirty_ = true;
       moved = true;
-    } else if (rig.z80Ras >= 0 && rig.z80Gated() != z80Gated_) {
+    } else if (rig.z80Behind() && rig.z80Gated() != z80Gated_) {
       // TEST* has just been taken or let go: the buffers follow at once.
       rig.turnZ80(z80Reading_);
       dirty_ = true;
       moved = true;
     }
-    if (rig.z80Ras >= 0) {
+    if (rig.z80Behind()) {
       z80Gated_ = rig.z80Gated();
     }
-    if (rig.z80OnBoard && (double)avr_->cycle >= z80At_) {
+    if (rig.z80OnBoard() && (double)avr_->cycle >= z80At_) {
       if (rig.z80OnBoardStill()) {
         z80At_ = (double)avr_->cycle + 1;
       } else {
@@ -922,7 +854,30 @@ class Bench {
     return rig.board.connectorNet(rig.cable, rig.connector, line.connectorPin);
   }
 
+  avr_t* avr_;
+
  private:
+  struct Pin {
+    char port;
+    uint8_t bit;
+    uint16_t net;
+    uint16_t driver;
+  };
+  struct PortHook {
+    Bench* bench;
+    char port;
+    bool heard[2];  // a write of the latch [0], of the direction [1], since the start
+  };
+  struct ReadHook {
+    Bench* bench;
+    char port;
+    avr_io_read_t inner;  // simavr's own handler, asked first
+    void* innerParam;
+  };
+
+  // The address of the panel on I2C (connectI2cPanel_()).
+  static const uint8_t I2C_PANEL = 0x3C;
+
   // The addresses of avr-libc's __brkval and __heap_start, from the ELF
   // next to the image. Without them closestHeapAndStack() has no figure.
   void findHeap_(const char* hexPath) {
@@ -942,24 +897,6 @@ class Bench {
     heapStart_ = (uint16_t)(found[1] & 0xFFFF);
     heapKnown_ = brkvalAt_ + 1u <= avr_->ramend;
   }
-
-  struct Pin {
-    char port;
-    uint8_t bit;
-    uint16_t net;
-    uint16_t driver;
-  };
-  struct PortHook {
-    Bench* bench;
-    char port;
-    bool heard[2];  // a write of the latch [0], of the direction [1], since the start
-  };
-  struct ReadHook {
-    Bench* bench;
-    char port;
-    avr_io_read_t inner;  // simavr's own handler, asked first
-    void* innerParam;
-  };
 
   static uint16_t pinAddress_(char port) {
     // PINx in the Mega's data space; DDRx and PORTx follow it.
@@ -1239,8 +1176,6 @@ class Bench {
   // a read, since the model has nothing to give and no driver the firmware
   // builds reads its panel. An image that does not drive its display on I2C
   // never starts a transfer, and nothing changes for it.
-  static const uint8_t I2C_PANEL = 0x3C;
-
   void connectI2cPanel_() {
     i2cIn_ = avr_io_getirq(avr_, AVR_IOCTL_TWI_GETIRQ(0), TWI_IRQ_INPUT);
     avr_irq_register_notify(avr_io_getirq(avr_, AVR_IOCTL_TWI_GETIRQ(0), TWI_IRQ_OUTPUT), onI2c_,
@@ -1301,10 +1236,6 @@ class Bench {
     }
   }
 
- protected:
-  avr_t* avr_;
-
- private:
   std::vector<Pin> pins_;
   PortHook hooks_[MEGA_PORT_COUNT];
   ReadHook readHooks_[MEGA_PORT_COUNT];

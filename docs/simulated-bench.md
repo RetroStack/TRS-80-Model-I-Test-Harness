@@ -65,8 +65,9 @@ the whole serial log, `-L` writes each scenario's to `sim/build/logs/<scenario>.
 ([two images compared](#two-images-compared)). They may stand anywhere on the line. `run.sh` says which image it runs, the PlatformIO environment that
 built it and when, and warns when a source under `M1TestHarness/` or `src/` is newer. The bench
 reads the image itself and refuses one it cannot read in full: a bad line, a gap, no
-end-of-file record. Its exit status is 0 when every scenario passed or was skipped, 1 when one
-failed and 2 when it could not start. CI runs the short set and the self-test on the image
+end-of-file record (`sim/IntelHex.h`, which `test/test_sim_rig` holds to each refusal). Its
+exit status is 0 when every scenario passed or was skipped, 1 when one failed and 2 when it
+could not start. CI runs the short set and the self-test on the image
 PlatformIO has just built, and the short set again on the ST7796 image of the Arduino path,
 which is the one a release publishes, and the oled set on its SSD1306 and SH1106 images; the
 release workflow runs the short set on the very ST7796 image it publishes. The long set runs weekly and on demand (`.github/workflows/weekly.yml`), on the
