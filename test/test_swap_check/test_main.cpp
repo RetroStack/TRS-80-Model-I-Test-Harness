@@ -58,11 +58,9 @@ void fill(uint8_t* states, PartState state) {
 
 // The states the ledger gives the parts for some evidence.
 void statesOf(const Dictionary& dictionary, const Evidence& evidence, uint8_t* states) {
-  Diagnosis::Verdicts verdicts;
-  Diagnosis::judge(dictionary, evidence, verdicts);
-  for (uint8_t i = 0; i < dictionary.partCount; i++) {
-    states[i] = (uint8_t)Diagnosis::stateOf(dictionary, verdicts, evidence, i);
-  }
+  Ledger::Judged judged;
+  Ledger::judgeLedger(dictionary, evidence, judged);
+  memcpy(states, judged.states, dictionary.partCount);
 }
 
 uint8_t dramBit(uint8_t bit) {
@@ -540,10 +538,7 @@ Evidence probed(const char* ref, uint8_t pin, BoardSim::PinFault fault) {
   if (pin != 0) {
     machine.board.faultPin(checkedPart(machine, ref), pin, fault);
   }
-  Evidence evidence;
-  evidence.clear();
-  evidence.record(BoardSim::allProbes(machine));
-  return evidence;
+  return DiagnosisKit::evidenceOf(machine);
 }
 
 // The swap the ledger would offer for a suspect on some evidence, begun.
@@ -648,9 +643,7 @@ void test_while_every_bit_fails_no_ram_chip_has_anybody_to_swap_with() {
   // another - swapping two chips of which neither is known tells nothing.
   BoardSim::RevGMachine machine;
   machine.board.removePart(checkedPart(machine, "Z35"));
-  Evidence before;
-  before.clear();
-  before.record(BoardSim::allProbes(machine));
+  const Evidence before = DiagnosisKit::evidenceOf(machine);
   for (uint8_t bit = 0; bit < 8; bit++) {
     TEST_ASSERT_TRUE(before.failed.has(dramBit(bit)));
   }

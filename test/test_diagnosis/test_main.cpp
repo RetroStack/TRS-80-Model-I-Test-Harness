@@ -469,27 +469,13 @@ void test_faults_only_the_interface_check_sees_make_it_the_next_test() {
 
 namespace {
 
+using DiagnosisKit::diagnose;
+using DiagnosisKit::Diagnosed;
 using DiagnosisKit::EI;
 using DiagnosisKit::partIndex;
 using DiagnosisKit::REV_G;
-
-struct Diagnosed {
-  Evidence evidence;
-  Verdicts verdicts;
-};
-
-Diagnosed diagnose(BoardSim::ModelIMachine& machine) {
-  Diagnosed result;
-  result.evidence.clear();
-  result.evidence.record(BoardSim::runProbes(machine));
-  Diagnosis::judge(REV_G, result.evidence, result.verdicts);
-  return result;
-}
-
-PartState stateIn(const Diagnosed& diagnosed, const char* ref, uint8_t board = 0) {
-  return Diagnosis::stateOf(REV_G, diagnosed.verdicts, diagnosed.evidence,
-                            partIndex(REV_G, ref, board));
-}
+using DiagnosisKit::stateOf;
+using DiagnosisKit::suspectCount;
 
 }  // namespace
 
@@ -499,10 +485,12 @@ void test_the_dictionary_fits_the_verdicts() {
 
 void test_a_healthy_rev_g_clears_every_fault_a_probe_sees() {
   BoardSim::RevGMachine machine;
-  const Diagnosed diagnosed = diagnose(machine);
+  const Diagnosed diagnosed = diagnose(REV_G, machine);
   for (uint16_t fault = 0; fault < REV_G.classCount; fault++) {
     TEST_ASSERT_EQUAL((int)Verdict::CLEARED, (int)diagnosed.verdicts.of(fault));
   }
+  // Counted here and not with Ledger::judgeLedger, which counts the same:
+  // this is Diagnosis.h, below the ledger.
   uint8_t counts[(uint8_t)PartState::COUNT] = {0};
   for (uint8_t i = 0; i < REV_G.partCount; i++) {
     counts[(uint8_t)Diagnosis::stateOf(REV_G, diagnosed.verdicts, diagnosed.evidence, i)]++;
@@ -526,16 +514,11 @@ void test_a_healthy_rev_g_clears_every_fault_a_probe_sees() {
 void test_one_dead_dram_is_the_only_suspect_and_the_rest_is_tested_good() {
   BoardSim::RevGMachine machine;
   machine.board.faultPin(checkedPart(machine, "Z19"), 14, BoardSim::PinFault::OPEN);
-  const Diagnosed diagnosed = diagnose(machine);
-  TEST_ASSERT_EQUAL((int)PartState::SUSPECT, (int)stateIn(diagnosed, "Z19"));
-  uint8_t suspects = 0;
-  for (uint8_t i = 0; i < REV_G.partCount; i++) {
-    suspects = (uint8_t)(suspects +
-                         (Diagnosis::tallyOf(REV_G, diagnosed.verdicts, i).suspect != 0 ? 1 : 0));
-  }
-  TEST_ASSERT_EQUAL_UINT8(1, suspects);
-  TEST_ASSERT_EQUAL((int)PartState::TESTED_GOOD, (int)stateIn(diagnosed, "Z20"));
-  TEST_ASSERT_EQUAL((int)PartState::TESTED_GOOD, (int)stateIn(diagnosed, "Z35"));
+  const Diagnosed diagnosed = diagnose(REV_G, machine);
+  TEST_ASSERT_EQUAL((int)PartState::SUSPECT, (int)stateOf(REV_G, diagnosed, "Z19"));
+  TEST_ASSERT_EQUAL_UINT8(1, suspectCount(REV_G, diagnosed));
+  TEST_ASSERT_EQUAL((int)PartState::TESTED_GOOD, (int)stateOf(REV_G, diagnosed, "Z20"));
+  TEST_ASSERT_EQUAL((int)PartState::TESTED_GOOD, (int)stateOf(REV_G, diagnosed, "Z35"));
 
   bool everything = false;
   Diagnosis::explainsAtOnce(REV_G, diagnosed.evidence, diagnosed.verdicts, partIndex(REV_G, "Z19"),
@@ -546,28 +529,23 @@ void test_one_dead_dram_is_the_only_suspect_and_the_rest_is_tested_good() {
 void test_a_data_line_held_low_leaves_the_parts_on_it_and_clears_the_memories() {
   BoardSim::RevGMachine machine;
   machine.board.stickNet(machine.bus.netOfData(7), BoardSim::L0);
-  const Diagnosed diagnosed = diagnose(machine);
+  const Diagnosed diagnosed = diagnose(REV_G, machine);
   // What the coverage document lists for D7 held low.
-  TEST_ASSERT_EQUAL((int)PartState::SUSPECT, (int)stateIn(diagnosed, "J4"));
-  TEST_ASSERT_EQUAL((int)PartState::SUSPECT, (int)stateIn(diagnosed, "Z75"));
-  TEST_ASSERT_EQUAL((int)PartState::SUSPECT, (int)stateIn(diagnosed, "Z67"));
+  TEST_ASSERT_EQUAL((int)PartState::SUSPECT, (int)stateOf(REV_G, diagnosed, "J4"));
+  TEST_ASSERT_EQUAL((int)PartState::SUSPECT, (int)stateOf(REV_G, diagnosed, "Z75"));
+  TEST_ASSERT_EQUAL((int)PartState::SUSPECT, (int)stateOf(REV_G, diagnosed, "Z67"));
   // So are the chips with an input on the line: bit 7 of the DRAM and of the
   // video RAM. One of them, shorted inside, holds the line as the connector
   // does, and no probe tells which.
-  TEST_ASSERT_EQUAL((int)PartState::SUSPECT, (int)stateIn(diagnosed, "Z13"));
-  TEST_ASSERT_EQUAL((int)PartState::SUSPECT, (int)stateIn(diagnosed, "Z63"));
+  TEST_ASSERT_EQUAL((int)PartState::SUSPECT, (int)stateOf(REV_G, diagnosed, "Z13"));
+  TEST_ASSERT_EQUAL((int)PartState::SUSPECT, (int)stateOf(REV_G, diagnosed, "Z63"));
   // The ROM only drives the line, and failed with it. Nothing says it is bad
   // and nothing can say it is good: undecided, and not on the list.
-  TEST_ASSERT_EQUAL((int)PartState::UNDECIDED, (int)stateIn(diagnosed, "Z33"));
+  TEST_ASSERT_EQUAL((int)PartState::UNDECIDED, (int)stateOf(REV_G, diagnosed, "Z33"));
   // Bit 3 was not touched by any of it.
-  TEST_ASSERT_EQUAL((int)PartState::TESTED_GOOD, (int)stateIn(diagnosed, "Z19"));
-  uint8_t suspects = 0;
-  for (uint8_t i = 0; i < REV_G.partCount; i++) {
-    suspects = (uint8_t)(suspects +
-                         (Diagnosis::tallyOf(REV_G, diagnosed.verdicts, i).suspect != 0 ? 1 : 0));
-  }
+  TEST_ASSERT_EQUAL((int)PartState::TESTED_GOOD, (int)stateOf(REV_G, diagnosed, "Z19"));
   // J4, Z13, Z44, Z60, Z63, Z67, Z75, Z76 and the keyboard's Z4
-  TEST_ASSERT_EQUAL_UINT8(9, suspects);
+  TEST_ASSERT_EQUAL_UINT8(9, suspectCount(REV_G, diagnosed));
 
   Probes::Set left = diagnosed.evidence.failed;
   Diagnosis::removeExplained(REV_G, diagnosed.verdicts, left);
@@ -578,9 +556,9 @@ void test_two_faults_at_once_are_two_suspects_each_for_its_own_failure() {
   BoardSim::RevGMachine machine;
   machine.board.faultPin(checkedPart(machine, "Z19"), 14, BoardSim::PinFault::OPEN);  // DRAM bit 3
   machine.board.removePart(checkedPart(machine, "Z45"));  // video RAM bit 3
-  const Diagnosed diagnosed = diagnose(machine);
-  TEST_ASSERT_EQUAL((int)PartState::SUSPECT, (int)stateIn(diagnosed, "Z19"));
-  TEST_ASSERT_EQUAL((int)PartState::SUSPECT, (int)stateIn(diagnosed, "Z45"));
+  const Diagnosed diagnosed = diagnose(REV_G, machine);
+  TEST_ASSERT_EQUAL((int)PartState::SUSPECT, (int)stateOf(REV_G, diagnosed, "Z19"));
+  TEST_ASSERT_EQUAL((int)PartState::SUSPECT, (int)stateOf(REV_G, diagnosed, "Z45"));
 
   Probes::Set explained;
   Diagnosis::explainedBy(REV_G, diagnosed.evidence, diagnosed.verdicts, partIndex(REV_G, "Z19"),
@@ -601,74 +579,32 @@ void test_a_fault_that_goes_away_keeps_its_suspect() {
   // Failed on one run, passed on the next: Z19 stays a suspect.
   BoardSim::RevGMachine machine;
   machine.board.faultPin(checkedPart(machine, "Z19"), 14, BoardSim::PinFault::OPEN);
-  Diagnosed diagnosed = diagnose(machine);
+  Diagnosed diagnosed = diagnose(REV_G, machine);
   machine.board.clearFaults();
   diagnosed.evidence.record(BoardSim::runProbes(machine));
   Diagnosis::judge(REV_G, diagnosed.evidence, diagnosed.verdicts);
   TEST_ASSERT_TRUE(diagnosed.evidence.comesAndGoes(Probes::id(Probes::DRAM_BIT, 3)));
-  TEST_ASSERT_EQUAL((int)PartState::SUSPECT, (int)stateIn(diagnosed, "Z19"));
-  TEST_ASSERT_EQUAL((int)PartState::TESTED_GOOD, (int)stateIn(diagnosed, "Z20"));
+  TEST_ASSERT_EQUAL((int)PartState::SUSPECT, (int)stateOf(REV_G, diagnosed, "Z19"));
+  TEST_ASSERT_EQUAL((int)PartState::TESTED_GOOD, (int)stateOf(REV_G, diagnosed, "Z20"));
 }
 
 void test_a_sample_of_all_faults_leads_back_to_the_part() {
   // Every fault there is goes through this with scripts/diagnosis/verify.cpp
   // when the dictionary is written (some minutes of processor time in this
-  // build). Here, every 89th.
-  BoardSim::ModelIMachine first(BoardSim::Revision::G, false);
-  const std::vector<BoardSim::Fault> faults = BoardSim::allFaults(first);
-  const size_t count = faults.size();
-  TEST_ASSERT_TRUE(count > 2000);
-  uint8_t seen = 0;
-  for (size_t index = 1; index < count; index += 89) {
-    const BoardSim::FaultOutcome outcome =
-        BoardSim::checkFault<BoardSim::RevGMachine>(REV_G, index);
-    // The fault by its number and in words: "fault 1247: Main board Z19 pin 14 low".
-    BoardSim::FaultText text;
-    BoardSim::describe(first, faults[index], text);
-    char message[112];
-    snprintf(message, sizeof(message), "fault %u: %s %s %s", (unsigned)index, text.board, text.part,
-             text.what);
-    TEST_ASSERT_TRUE_MESSAGE(outcome.right(), message);
-    if (outcome.seen) {
-      seen++;
-      // At most the widest class of parts-coverage.md: a line held, and every
-      // chip with an input on it.
-      TEST_ASSERT_TRUE_MESSAGE(outcome.suspects >= 1 && outcome.suspects <= 16, message);
-    } else {
-      TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, outcome.suspects, message);
-    }
-  }
-  TEST_ASSERT_TRUE(seen >= 8);  // the sample is not all faults nothing sees
+  // build). Here, every 89th, of more than 2000; at least 8 of them seen. At
+  // most 16 suspects, the widest class of parts-coverage.md: a line held, and
+  // every chip with an input on it.
+  DiagnosisKit::assertSampleLeadsBack<BoardSim::RevGMachine>(REV_G, 2000, 89, 16, 8);
 }
 
 void test_a_sample_of_the_interface_faults_leads_back_to_the_part() {
   // The same for an Expansion Interface alone and its own table: every
-  // 173rd of its faults here, all of them when the table is written.
-  BoardSim::EiMachine first(false);
-  const std::vector<BoardSim::Fault> faults = BoardSim::allFaults(first);
-  const size_t count = faults.size();
-  TEST_ASSERT_TRUE(count > 1500);
-  uint8_t seen = 0;
-  for (size_t index = 1; index < count; index += 173) {
-    const BoardSim::FaultOutcome outcome = BoardSim::checkFault<BoardSim::EiMachine>(EI, index);
-    // The fault by its number and in words: "fault 1247: Main board Z19 pin 14 low".
-    BoardSim::FaultText text;
-    BoardSim::describe(first, faults[index], text);
-    char message[112];
-    snprintf(message, sizeof(message), "fault %u: %s %s %s", (unsigned)index, text.board, text.part,
-             text.what);
-    TEST_ASSERT_TRUE_MESSAGE(outcome.right(), message);
-    if (outcome.seen) {
-      seen++;
-      // At most the widest class of parts-coverage.md: every bit of both
-      // banks wrong - a line all sixteen RAM chips share, held, and each
-      // chip's input on it with the drivers of the line.
-      TEST_ASSERT_TRUE_MESSAGE(outcome.suspects >= 1 && outcome.suspects <= 34, message);
-    } else {
-      TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, outcome.suspects, message);
-    }
-  }
-  TEST_ASSERT_TRUE(seen >= 3);
+  // 173rd of its more than 1500 faults here, all of them when the table is
+  // written; at least 3 seen. At most 34 suspects, the widest class of
+  // parts-coverage.md: every bit of both banks wrong - a line all sixteen RAM
+  // chips share, held, and each chip's input on it with the drivers of the
+  // line.
+  DiagnosisKit::assertSampleLeadsBack<BoardSim::EiMachine>(EI, 1500, 173, 34, 3);
 }
 
 namespace {
@@ -718,7 +654,7 @@ void test_a_machine_that_does_not_answer_is_told_from_one_with_a_fault() {
   // machine that is off.
   BoardSim::RevGMachine decoderGone;
   decoderGone.board.removePart(checkedPart(decoderGone, "Z21"));
-  const Diagnosed withoutDecoder = diagnose(decoderGone);
+  const Diagnosed withoutDecoder = diagnose(REV_G, decoderGone);
   TEST_ASSERT_TRUE(withoutDecoder.evidence.failed.has(Probes::id(Probes::ROM_DRIVEN)));
   TEST_ASSERT_TRUE(withoutDecoder.evidence.clears(Probes::id(Probes::MODE_LATCH)));
   TEST_ASSERT_FALSE(Diagnosis::nothingAnswers(withoutDecoder.evidence));
@@ -726,10 +662,10 @@ void test_a_machine_that_does_not_answer_is_told_from_one_with_a_fault() {
   // A data line held low breaks a lot, and the machine answers.
   BoardSim::RevGMachine shorted;
   shorted.board.stickNet(shorted.bus.netOfData(7), BoardSim::L0);
-  TEST_ASSERT_FALSE(Diagnosis::nothingAnswers(diagnose(shorted).evidence));
+  TEST_ASSERT_FALSE(Diagnosis::nothingAnswers(diagnose(REV_G, shorted).evidence));
 
   BoardSim::RevGMachine healthy;
-  TEST_ASSERT_FALSE(Diagnosis::nothingAnswers(diagnose(healthy).evidence));
+  TEST_ASSERT_FALSE(Diagnosis::nothingAnswers(diagnose(REV_G, healthy).evidence));
   TEST_ASSERT_FALSE(Diagnosis::nothingAnswers(nothingKnown()));
 }
 

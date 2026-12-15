@@ -23,27 +23,11 @@ void tearDown() {}
 
 namespace {
 
+using DiagnosisKit::classFailing;
 using DiagnosisKit::EI;
 using DiagnosisKit::PAIR;
 using DiagnosisKit::partIndex;
 using DiagnosisKit::REV_G;
-
-// The class that fails exactly these probes (ended by 0xFF), or -1.
-int classFailing(const Dictionary& dictionary, const uint8_t* probes) {
-  Probes::Set wanted;
-  wanted.clear();
-  for (; *probes != 0xFF; probes++) {
-    wanted.add(*probes);
-  }
-  for (uint16_t c = 0; c < dictionary.classCount; c++) {
-    Probes::Set fails;
-    FaultDictionary::probesOf(dictionary, c, fails);
-    if (memcmp(fails.bits, wanted.bits, Probes::Set::BYTES) == 0) {
-      return c;
-    }
-  }
-  return -1;
-}
 
 // How many faults of a part are in a class.
 uint8_t shareOf(const Dictionary& dictionary, int fault, uint8_t part) {

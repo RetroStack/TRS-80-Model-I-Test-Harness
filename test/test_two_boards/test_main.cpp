@@ -10,7 +10,6 @@
 // detection's quick probes with 48K, and the EI Check's clock.
 #include <stdint.h>
 #include <stdio.h>
-#include <string.h>
 #include <unity.h>
 
 #include "Diagnosis.h"
@@ -32,46 +31,18 @@ void tearDown() {}
 
 namespace {
 
+using DiagnosisKit::diagnose;
+using DiagnosisKit::Diagnosed;
 using DiagnosisKit::PAIR;
+using DiagnosisKit::suspectCount;
 const Dictionary& EI_ALONE = DiagnosisKit::EI;
 
-struct Judged {
-  Diagnosis::Evidence evidence;
-  Diagnosis::Verdicts verdicts;
-};
-
-Judged judge(RevGWithEiMachine& machine) {
-  Judged judged;
-  judged.evidence.clear();
-  judged.evidence.record(BoardSim::allProbes(machine));
-  Diagnosis::judge(PAIR, judged.evidence, judged.verdicts);
-  return judged;
+PartState ofInterface(const Diagnosed& diagnosed, const char* ref) {
+  return DiagnosisKit::stateOf(PAIR, diagnosed, ref, FaultDictionary::EXPANSION_INTERFACE);
 }
 
-PartState stateOf(const Judged& judged, const char* ref, uint8_t board) {
-  return Diagnosis::stateOf(PAIR, judged.verdicts, judged.evidence,
-                            DiagnosisKit::partIndex(PAIR, ref, board));
-}
-
-PartState ofInterface(const Judged& judged, const char* ref) {
-  return stateOf(judged, ref, FaultDictionary::EXPANSION_INTERFACE);
-}
-
-PartState ofMainBoard(const Judged& judged, const char* ref) {
-  return stateOf(judged, ref, FaultDictionary::MAIN_BOARD);
-}
-
-// The parts suspected on one board.
-uint8_t suspectsOn(const Judged& judged, uint8_t board) {
-  uint8_t count = 0;
-  for (uint8_t i = 0; i < PAIR.partCount; i++) {
-    FaultDictionary::Part part;
-    FaultDictionary::partAt(PAIR, i, part);
-    if (part.board == board && Diagnosis::tallyOf(PAIR, judged.verdicts, i).suspect != 0) {
-      count++;
-    }
-  }
-  return count;
+PartState ofMainBoard(const Diagnosed& diagnosed, const char* ref) {
+  return DiagnosisKit::stateOf(PAIR, diagnosed, ref, FaultDictionary::MAIN_BOARD);
 }
 
 }  // namespace
@@ -97,35 +68,35 @@ void test_the_table_has_the_parts_of_all_three_boards() {
 
 void test_a_healthy_pair_has_no_suspect_on_either_board() {
   RevGWithEiMachine machine(false);
-  const Judged judged = judge(machine);
-  TEST_ASSERT_TRUE(judged.evidence.failed.empty());
-  TEST_ASSERT_EQUAL_UINT8(0, suspectsOn(judged, FaultDictionary::MAIN_BOARD));
-  TEST_ASSERT_EQUAL_UINT8(0, suspectsOn(judged, FaultDictionary::EXPANSION_INTERFACE));
-  TEST_ASSERT_EQUAL((int)PartState::TESTED_GOOD, (int)ofInterface(judged, "Z13"));
+  const Diagnosed diagnosed = diagnose(PAIR, machine);
+  TEST_ASSERT_TRUE(diagnosed.evidence.failed.empty());
+  TEST_ASSERT_EQUAL_UINT8(0, suspectCount(PAIR, diagnosed, FaultDictionary::MAIN_BOARD));
+  TEST_ASSERT_EQUAL_UINT8(0, suspectCount(PAIR, diagnosed, FaultDictionary::EXPANSION_INTERFACE));
+  TEST_ASSERT_EQUAL((int)PartState::TESTED_GOOD, (int)ofInterface(diagnosed, "Z13"));
   // Z24 is a 4518, CMOS: an open input of it floats and may read right, and
   // no probe clears that. Partly tested is as far as it goes.
-  TEST_ASSERT_EQUAL((int)PartState::PARTLY_TESTED, (int)ofInterface(judged, "Z24"));
-  TEST_ASSERT_EQUAL((int)PartState::TESTED_GOOD, (int)ofMainBoard(judged, "Z19"));
+  TEST_ASSERT_EQUAL((int)PartState::PARTLY_TESTED, (int)ofInterface(diagnosed, "Z24"));
+  TEST_ASSERT_EQUAL((int)PartState::TESTED_GOOD, (int)ofMainBoard(diagnosed, "Z19"));
 }
 
 void test_a_ram_chip_of_the_interface_is_named_there_and_the_main_board_is_left_alone() {
   RevGWithEiMachine machine(false);
   machine.board.removePart(checkedEiPart(machine, "Z13"));  // 8000, bit 3
-  const Judged judged = judge(machine);
-  TEST_ASSERT_EQUAL((int)PartState::SUSPECT, (int)ofInterface(judged, "Z13"));
-  TEST_ASSERT_EQUAL((int)PartState::TESTED_GOOD, (int)ofInterface(judged, "Z12"));
-  TEST_ASSERT_EQUAL_UINT8(0, suspectsOn(judged, FaultDictionary::MAIN_BOARD));
+  const Diagnosed diagnosed = diagnose(PAIR, machine);
+  TEST_ASSERT_EQUAL((int)PartState::SUSPECT, (int)ofInterface(diagnosed, "Z13"));
+  TEST_ASSERT_EQUAL((int)PartState::TESTED_GOOD, (int)ofInterface(diagnosed, "Z12"));
+  TEST_ASSERT_EQUAL_UINT8(0, suspectCount(PAIR, diagnosed, FaultDictionary::MAIN_BOARD));
   // The chip of the same bit on the main board is another chip.
-  TEST_ASSERT_EQUAL((int)PartState::TESTED_GOOD, (int)ofMainBoard(judged, "Z19"));
+  TEST_ASSERT_EQUAL((int)PartState::TESTED_GOOD, (int)ofMainBoard(diagnosed, "Z19"));
 }
 
 void test_a_ram_chip_of_the_main_board_is_named_there_and_the_interface_is_left_alone() {
   RevGWithEiMachine machine(false);
   machine.board.faultPin(checkedPart(machine, "Z19"), 14, BoardSim::PinFault::OPEN);  // 4000, bit 3
-  const Judged judged = judge(machine);
-  TEST_ASSERT_EQUAL((int)PartState::SUSPECT, (int)ofMainBoard(judged, "Z19"));
-  TEST_ASSERT_EQUAL_UINT8(0, suspectsOn(judged, FaultDictionary::EXPANSION_INTERFACE));
-  TEST_ASSERT_EQUAL((int)PartState::TESTED_GOOD, (int)ofInterface(judged, "Z13"));
+  const Diagnosed diagnosed = diagnose(PAIR, machine);
+  TEST_ASSERT_EQUAL((int)PartState::SUSPECT, (int)ofMainBoard(diagnosed, "Z19"));
+  TEST_ASSERT_EQUAL_UINT8(0, suspectCount(PAIR, diagnosed, FaultDictionary::EXPANSION_INTERFACE));
+  TEST_ASSERT_EQUAL((int)PartState::TESTED_GOOD, (int)ofInterface(diagnosed, "Z13"));
 }
 
 void test_a_line_both_boards_share_makes_suspects_on_both() {
@@ -133,11 +104,11 @@ void test_a_line_both_boards_share_makes_suspects_on_both() {
   // on both boards, and what can hold the line is on both.
   RevGWithEiMachine machine(false);
   machine.board.faultPin(checkedEiPart(machine, "Z49"), 11, BoardSim::PinFault::STUCK_LOW);
-  const Judged judged = judge(machine);
-  TEST_ASSERT_TRUE(judged.evidence.failed.has(Probes::id(Probes::DATA_NOT_LOW, 7)));
-  TEST_ASSERT_EQUAL((int)PartState::SUSPECT, (int)ofInterface(judged, "Z49"));
-  TEST_ASSERT_EQUAL((int)PartState::SUSPECT, (int)ofMainBoard(judged, "J4"));
-  TEST_ASSERT_TRUE(suspectsOn(judged, FaultDictionary::MAIN_BOARD) > 0);
+  const Diagnosed diagnosed = diagnose(PAIR, machine);
+  TEST_ASSERT_TRUE(diagnosed.evidence.failed.has(Probes::id(Probes::DATA_NOT_LOW, 7)));
+  TEST_ASSERT_EQUAL((int)PartState::SUSPECT, (int)ofInterface(diagnosed, "Z49"));
+  TEST_ASSERT_EQUAL((int)PartState::SUSPECT, (int)ofMainBoard(diagnosed, "J4"));
+  TEST_ASSERT_TRUE(suspectCount(PAIR, diagnosed, FaultDictionary::MAIN_BOARD) > 0);
 }
 
 void test_a_sample_of_the_pairs_faults_leads_back_to_the_part() {
@@ -172,27 +143,20 @@ void test_why_the_interfaces_own_table_is_not_used_next_to_a_model_i() {
 
   RevGWithEiMachine pair(false);
   pair.board.stickNet(pair.board.connectorNet(pair.main, "J4", 7), BoardSim::L0);
-  const Judged judged = judge(pair);
-  TEST_ASSERT_TRUE(judged.evidence.passed.has(upperBit0));
-  TEST_ASSERT_FALSE(judged.evidence.failed.has(upperBit0));
+  const Diagnosed diagnosed = diagnose(PAIR, pair);
+  TEST_ASSERT_TRUE(diagnosed.evidence.passed.has(upperBit0));
+  TEST_ASSERT_FALSE(diagnosed.evidence.failed.has(upperBit0));
 
   // The table of the pair was computed with both boards there, and names
   // the connector.
-  TEST_ASSERT_EQUAL((int)PartState::SUSPECT, (int)ofMainBoard(judged, "J4"));
+  TEST_ASSERT_EQUAL((int)PartState::SUSPECT, (int)ofMainBoard(diagnosed, "J4"));
 
   // The interface's own table knows the fault by exactly what it failed
   // alone. Given the findings of the pair, it clears it.
-  int ownClass = -1;
-  for (uint16_t c = 0; c < EI_ALONE.classCount; c++) {
-    Probes::Set fails;
-    FaultDictionary::probesOf(EI_ALONE, c, fails);
-    if (memcmp(fails.bits, foundAlone.failed.bits, Probes::Set::BYTES) == 0) {
-      ownClass = c;
-    }
-  }
+  const int ownClass = DiagnosisKit::classFailing(EI_ALONE, foundAlone.failed);
   TEST_ASSERT_TRUE(ownClass >= 0);
   Diagnosis::Verdicts wrong;
-  Diagnosis::judge(EI_ALONE, judged.evidence, wrong);
+  Diagnosis::judge(EI_ALONE, diagnosed.evidence, wrong);
   TEST_ASSERT_EQUAL((int)Diagnosis::Verdict::CLEARED, (int)wrong.of((uint16_t)ownClass));
 }
 

@@ -26,6 +26,7 @@ void tearDown() {}
 
 namespace {
 
+using DiagnosisKit::evidenceOf;
 using DiagnosisKit::REV_G;
 
 // A reader that keeps what it is told.
@@ -163,9 +164,37 @@ SwapCheck::Swap noSwap() {
   return swap;
 }
 
-Diagnosis::Evidence evidenceOf(BoardSim::RevGMachine& machine) {
+// Evidence of one probe, failed, and of nothing else.
+Diagnosis::Evidence oneFailure(uint8_t probe) {
+  Probes::Findings findings;
+  findings.clear();
+  findings.note(probe, false);
   Diagnosis::Evidence evidence;
   evidence.clear();
+  evidence.record(findings);
+  return evidence;
+}
+
+// What every probe that ran found, but the probes of `group`.
+Probes::Findings withoutGroup(const Probes::Findings& asked, Probes::Group group) {
+  Probes::Findings findings;
+  findings.clear();
+  for (uint8_t probe = 0; probe < Probes::COUNT; probe++) {
+    uint8_t index = 0;
+    if (asked.ran.has(probe) && Probes::groupOf(probe, index) != group) {
+      findings.note(probe, !asked.failed.has(probe));
+    }
+  }
+  return findings;
+}
+
+// A Rev G with pin `pin` of part `ref` open, probed; then the fault gone,
+// probed again: what failed comes and goes.
+Diagnosis::Evidence comesAndGoesAt(const char* ref, uint8_t pin) {
+  BoardSim::RevGMachine machine;
+  machine.board.faultPin(checkedPart(machine, ref), pin, BoardSim::PinFault::OPEN);
+  Diagnosis::Evidence evidence = evidenceOf(machine);
+  machine.board.clearFaults();
   evidence.record(BoardSim::runProbes(machine));
   return evidence;
 }
@@ -249,14 +278,8 @@ void test_twelve_suspects_are_named_and_the_rest_counted() {
   uint8_t probe = 0;
   uint8_t most = 0;
   for (uint8_t p = 0; p < Probes::COUNT; p++) {
-    Diagnosis::Evidence evidence;
-    evidence.clear();
-    Probes::Findings findings;
-    findings.clear();
-    findings.note(p, false);
-    evidence.record(findings);
     Told told;
-    read(told, evidence, noResult);
+    read(told, oneFailure(p), noResult);
     if (told.byState[(uint8_t)PartState::SUSPECT] > most) {
       most = told.byState[(uint8_t)PartState::SUSPECT];
       probe = p;
@@ -265,14 +288,8 @@ void test_twelve_suspects_are_named_and_the_rest_counted() {
   TEST_ASSERT_TRUE_MESSAGE(most > Ledger::SUSPECTS_LISTED,
                            "some single failure has more than twelve suspects");
 
-  Diagnosis::Evidence evidence;
-  evidence.clear();
-  Probes::Findings findings;
-  findings.clear();
-  findings.note(probe, false);
-  evidence.record(findings);
   Told told;
-  read(told, evidence, noResult);
+  read(told, oneFailure(probe), noResult);
   TEST_ASSERT_EQUAL_UINT8(Ledger::SUSPECTS_LISTED, told.suspectCount);
   TEST_ASSERT_EQUAL_UINT8(most - Ledger::SUSPECTS_LISTED, told.more);
   // Named before counted.
@@ -299,16 +316,7 @@ void test_a_swap_is_offered_only_when_no_test_is_left_or_it_has_run() {
 
   Diagnosis::Evidence withoutRom;
   withoutRom.clear();
-  const Probes::Findings asked = BoardSim::runProbes(machine);
-  Probes::Findings findings;
-  findings.clear();
-  for (uint8_t probe = 0; probe < Probes::COUNT; probe++) {
-    uint8_t index = 0;
-    if (asked.ran.has(probe) && Probes::groupOf(probe, index) != Probes::ROM_AREA) {
-      findings.note(probe, !asked.failed.has(probe));
-    }
-  }
-  withoutRom.record(findings);
+  withoutRom.record(withoutGroup(BoardSim::runProbes(machine), Probes::ROM_AREA));
   Told waiting;
   read(waiting, withoutRom, noResult);
   TEST_ASSERT_EQUAL((int)Test::ROM_DETECTION, (int)waiting.nextTest);
@@ -321,13 +329,8 @@ void test_a_swap_is_offered_only_when_no_test_is_left_or_it_has_run() {
 // Failed on one run and passed on the next: told as coming and going, and
 // the part stays a suspect.
 void test_a_failure_that_has_passed_as_well_comes_and_goes() {
-  BoardSim::RevGMachine machine;
-  machine.board.faultPin(checkedPart(machine, "Z19"), 14, BoardSim::PinFault::OPEN);
-  Diagnosis::Evidence evidence = evidenceOf(machine);
-  machine.board.clearFaults();
-  evidence.record(BoardSim::runProbes(machine));
   Told told;
-  read(told, evidence, noResult);
+  read(told, comesAndGoesAt("Z19", 14), noResult);
   TEST_ASSERT_EQUAL_UINT8(1, told.comesAndGoes);
   TEST_ASSERT_NOT_NULL(strstr(told.comesAndGoesText, "bit 3"));
   TEST_ASSERT_TRUE(told.indexOf("Z19") >= 0);
@@ -345,14 +348,8 @@ void test_a_failure_no_fault_explains_is_told_as_not_explained() {
     unexplained = inAClass ? -1 : probe;
   }
   TEST_ASSERT_TRUE_MESSAGE(unexplained >= 0, "some probe fails in no class of the Rev G table");
-  Diagnosis::Evidence evidence;
-  evidence.clear();
-  Probes::Findings findings;
-  findings.clear();
-  findings.note((uint8_t)unexplained, false);
-  evidence.record(findings);
   Told told;
-  read(told, evidence, noResult);
+  read(told, oneFailure((uint8_t)unexplained), noResult);
   TEST_ASSERT_EQUAL_UINT8(1, told.notExplained);
   TEST_ASSERT_EQUAL_UINT8(0, told.comesAndGoes);
   TEST_ASSERT_EQUAL_UINT8(0, told.withoutTable);
@@ -362,13 +359,8 @@ void test_a_failure_no_fault_explains_is_told_as_not_explained() {
 // The order the header promises: counts, offer, suspects, failures, next
 // test, parts by state.
 void test_the_reader_is_told_in_one_order() {
-  BoardSim::RevGMachine machine;
-  machine.board.faultPin(checkedPart(machine, "Z19"), 14, BoardSim::PinFault::OPEN);
-  Diagnosis::Evidence evidence = evidenceOf(machine);
-  machine.board.clearFaults();
-  evidence.record(BoardSim::runProbes(machine));
   Told told;
-  read(told, evidence, everyResult);
+  read(told, comesAndGoesAt("Z19", 14), everyResult);
   const char* order = "COSFXB";
   const char* previous = told.kinds;
   for (const char* k = order; *k != '\0'; k++) {
@@ -411,18 +403,9 @@ void test_the_offer_comes_with_the_next_test() {
   // ROM Detection (test_a_swap_is_offered_only_when_no_test_is_left_or_it_has_run).
   BoardSim::RevGMachine machine;
   machine.board.faultPin(checkedPart(machine, "Z19"), 14, BoardSim::PinFault::OPEN);
-  const Probes::Findings found = BoardSim::runProbes(machine);
-  Probes::Findings findings;
-  findings.clear();
-  for (uint8_t probe = 0; probe < Probes::COUNT; probe++) {
-    uint8_t index = 0;
-    if (found.ran.has(probe) && Probes::groupOf(probe, index) != Probes::ROM_AREA) {
-      findings.note(probe, !found.failed.has(probe));
-    }
-  }
   Diagnosis::Evidence evidence;
   evidence.clear();
-  evidence.record(findings);
+  evidence.record(withoutGroup(BoardSim::runProbes(machine), Probes::ROM_AREA));
   Told asked;
   read(asked, evidence, noResult);
   TEST_ASSERT_EQUAL_MESSAGE((int)Test::ROM_DETECTION, (int)asked.nextTest,

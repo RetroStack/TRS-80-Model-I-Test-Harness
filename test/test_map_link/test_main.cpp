@@ -18,9 +18,10 @@ namespace {
 
 const char* const SITE = "https://retrostack.github.io/h/";
 
-// A link for these parts and states, or "" when it does not fit `size`.
+// A link for these parts and states, or "" when it does not fit `size`;
+// `fitted`, where given, says which.
 const char* linkOf(char board, const char* const* refs, const uint8_t* states, uint8_t count,
-                   char* out, uint16_t size) {
+                   char* out, uint16_t size, bool* fitted = nullptr) {
   MapLink::Builder link(out, size);
   link.begin(board);
   for (uint8_t i = 0; i < count; i++) {
@@ -30,7 +31,10 @@ const char* linkOf(char board, const char* const* refs, const uint8_t* states, u
   for (uint8_t i = 0; i < count; i++) {
     link.state(states[i]);
   }
-  link.end();
+  const bool ended = link.end();
+  if (fitted != nullptr) {
+    *fitted = ended;
+  }
   return out;
 }
 
@@ -113,16 +117,9 @@ void test_a_link_that_does_not_fit_is_empty() {
   const uint16_t length = (uint16_t)strlen(exact);
   char tight[64];
   TEST_ASSERT_EQUAL_STRING(exact, linkOf('g', refs, states, 3, tight, (uint16_t)(length + 1)));
-  MapLink::Builder link(tight, length);
-  link.begin('g');
-  for (uint8_t i = 0; i < 3; i++) {
-    link.part(refs[i]);
-  }
-  link.states();
-  for (uint8_t i = 0; i < 3; i++) {
-    link.state(states[i]);
-  }
-  TEST_ASSERT_FALSE(link.end());
+  bool fitted = true;
+  linkOf('g', refs, states, 3, tight, length, &fitted);
+  TEST_ASSERT_FALSE(fitted);
   TEST_ASSERT_EQUAL_STRING("", tight);
 }
 
@@ -132,13 +129,18 @@ void test_a_link_that_does_not_fit_is_empty() {
 
 namespace {
 
+// A ledger with nothing recorded, judged.
+void judgeNothing(const FaultDictionary::Dictionary& dictionary, Ledger::Judged& judged) {
+  Diagnosis::Evidence evidence;
+  evidence.clear();
+  Ledger::judgeLedger(dictionary, evidence, judged);
+}
+
 // The `p` and `s` of one board's link, on a ledger with nothing recorded.
 void boardLink(const FaultDictionary::Dictionary& dictionary, uint8_t board, char* out,
                uint16_t size) {
-  Diagnosis::Evidence evidence;
-  evidence.clear();
   Ledger::Judged judged;
-  Ledger::judgeLedger(dictionary, evidence, judged);
+  judgeNothing(dictionary, judged);
   TEST_ASSERT_TRUE(Ledger::mapLink(dictionary, judged, board, out, size));
 }
 
@@ -175,11 +177,9 @@ void test_the_tables_name_their_boards_as_the_site_expects() {
 
 // A part by its reference: its state, or none where the table lacks it.
 void test_a_part_is_found_by_its_reference_on_its_board() {
-  Diagnosis::Evidence evidence;
-  evidence.clear();
   Ledger::Judged judged;
   const FaultDictionary::Dictionary revGEi = DictionaryRevGEi::dictionary();
-  Ledger::judgeLedger(revGEi, evidence, judged);
+  judgeNothing(revGEi, judged);
   TEST_ASSERT_EQUAL_UINT8(NOT_IN_TABLE,
                           stateOfPart(revGEi, judged, FaultDictionary::MAIN_BOARD, "R50"));
   TEST_ASSERT_NOT_EQUAL(NOT_IN_TABLE,
@@ -204,10 +204,8 @@ void keepLine(Ledger::Level level, const char* text) {
 }
 
 void mapLinesOf(const FaultDictionary::Dictionary& dictionary) {
-  Diagnosis::Evidence evidence;
-  evidence.clear();
   Ledger::Judged judged;
-  Ledger::judgeLedger(dictionary, evidence, judged);
+  judgeNothing(dictionary, judged);
   lineCount = 0;
   Ledger::mapLines(dictionary, judged, keepLine);
 }
