@@ -10,31 +10,37 @@ namespace Ledger {
 
 namespace {
 
-void logLine(Level level, const char* text);
+// A ledger line is formatted already (LineWriter, mapLines()): it goes to
+// the logger as it is, without a second buffer of the library's on the
+// deepest stack there is, below the judged ledger. Its level is the
+// logger's one step up.
+static_assert((uint8_t)Level::INFO + 1 == ILogger::LOGGER_LEVEL_INFO &&
+                  (uint8_t)Level::WARN + 1 == ILogger::LOGGER_LEVEL_WARN &&
+                  (uint8_t)Level::ERR + 1 == ILogger::LOGGER_LEVEL_ERROR,
+              "Ledger::Level is the logger's level less one");
+static_assert(LINE_SIZE <= ILogger::LOG_MESSAGE_SIZE &&
+                  MAP_LINE_PREFIX + MAP_LINK_SIZE <= ILogger::LOG_MESSAGE_SIZE,
+              "a ledger line fits the line the library formats into");
+
+void logLine(Level level, const char* text) {
+  logText((ILogger::Level)((uint8_t)level + 1), text);
+}
 
 // Whether a test area has a result from its last run.
 bool hasResult(TestArea area) {
   return Globals.hasLastOutcome(area);
 }
 
-}  // namespace
-
-bool hasAnything() {
-  return !Globals.getEvidence().empty() || Globals.getSwap().pending;
+// The table of parts for what is on the cable and the board revision that
+// is set (LedgerTables.h). False when there is none.
+bool tableInUse(FaultDictionary::Dictionary& dictionary) {
+  return tableFor(Globals.getTarget(), Globals.getBoardRevision(), dictionary);
 }
 
-void logEmpty() {
-  logInfo(TX("Ledger: empty"));
+// The table in use, where it has parts on `board`.
+bool currentBoard(uint8_t board, FaultDictionary::Dictionary& dictionary) {
+  return tableInUse(dictionary) && hasBoard(dictionary, board);
 }
-
-void read(Reader& reader) {
-  FaultDictionary::Dictionary dictionary;
-  const bool table = tableFor(Globals.getTarget(), Globals.getBoardRevision(), dictionary);
-  readLedger(reader, table ? &dictionary : nullptr, Globals.getEvidence(), Globals.getSwap(),
-             Globals.getAreasRecorded(), hasResult, (uint8_t)Globals.getTarget());
-}
-
-namespace {
 
 // The judged ledger into the log, to its END line. Out of line: the line a
 // board's map link is written into, some 170 bytes, is not on the stack
@@ -72,7 +78,7 @@ __attribute__((noinline)) void judgeThenRead(Reader* page) {
   const Diagnosis::Evidence& evidence = Globals.getEvidence();
   LineWriter log = logWriter();
   FaultDictionary::Dictionary dictionary;
-  if (!tableFor(Globals.getTarget(), Globals.getBoardRevision(), dictionary)) {
+  if (!tableInUse(dictionary)) {
     tellWithoutTable(log, evidence);
     logEnd();
     if (page != nullptr) {
@@ -84,6 +90,21 @@ __attribute__((noinline)) void judgeThenRead(Reader* page) {
 }
 
 }  // namespace
+
+bool hasAnything() {
+  return !Globals.getEvidence().empty() || Globals.getSwap().pending;
+}
+
+void logEmpty() {
+  logInfo(TX("Ledger: empty"));
+}
+
+void read(Reader& reader) {
+  FaultDictionary::Dictionary dictionary;
+  const bool table = tableInUse(dictionary);
+  readLedger(reader, table ? &dictionary : nullptr, Globals.getEvidence(), Globals.getSwap(),
+             Globals.getAreasRecorded(), hasResult, (uint8_t)Globals.getTarget());
+}
 
 void logThenRead(Reader& page) {
   logBegin();
@@ -114,21 +135,17 @@ bool describePart(uint8_t index, char* name, uint8_t nameSize, char* value, uint
   value[0] = '\0';
   onInterface = false;
   FaultDictionary::Dictionary dictionary;
-  if (!tableFor(Globals.getTarget(), Globals.getBoardRevision(), dictionary) ||
-      index >= dictionary.partCount) {
+  if (!tableInUse(dictionary) || index >= dictionary.partCount) {
     return false;
   }
-  FaultDictionary::Part part;
-  FaultDictionary::partAt(dictionary, index, part);
-  LedgerText::partName(part, name, nameSize);
-  FaultDictionary::valueOf(dictionary, part, value, valueSize);
-  onInterface = part.board == FaultDictionary::EXPANSION_INTERFACE;
+  onInterface = LedgerReading::nameAndValueOf(dictionary, index, name, nameSize, value,
+                                              valueSize) == FaultDictionary::EXPANSION_INTERFACE;
   return true;
 }
 
 uint8_t mapBoards() {
   FaultDictionary::Dictionary dictionary;
-  if (!tableFor(Globals.getTarget(), Globals.getBoardRevision(), dictionary)) {
+  if (!tableInUse(dictionary)) {
     return 0;
   }
   uint8_t boards = 0;
@@ -143,26 +160,21 @@ uint8_t mapBoards() {
 bool visitBoard(uint8_t board, void (*visit)(const char* ref, uint8_t state, void* context),
                 void* context) {
   FaultDictionary::Dictionary dictionary;
-  if (!tableFor(Globals.getTarget(), Globals.getBoardRevision(), dictionary) ||
-      !hasBoard(dictionary, board)) {
+  if (!currentBoard(board, dictionary)) {
     return false;
   }
   Judged judged;
   judgeLedger(dictionary, Globals.getEvidence(), judged);
-  for (uint8_t i = 0; i < dictionary.partCount; i++) {
-    FaultDictionary::Part part;
-    FaultDictionary::partAt(dictionary, i, part);
-    if (part.board == board) {
-      visit(part.ref, judged.states[i], context);
-    }
-  }
+  forEachPartOn(dictionary, board, [&](uint8_t i, const FaultDictionary::Part& part) {
+    visit(part.ref, judged.states[i], context);
+    return true;
+  });
   return true;
 }
 
 bool mapLinkOf(uint8_t board, char* out, uint16_t size) {
   FaultDictionary::Dictionary dictionary;
-  if (!tableFor(Globals.getTarget(), Globals.getBoardRevision(), dictionary) ||
-      !hasBoard(dictionary, board)) {
+  if (!currentBoard(board, dictionary)) {
     return false;
   }
   Judged judged;
@@ -173,26 +185,6 @@ bool mapLinkOf(uint8_t board, char* out, uint16_t size) {
 // ---------------------------------------------------------------------------
 // The ledger in the serial log
 // ---------------------------------------------------------------------------
-
-namespace {
-
-// A ledger line is formatted already (LineWriter, mapLines()): it goes to
-// the logger as it is, without a second buffer of the library's on the
-// deepest stack there is, below the judged ledger. Its level is the
-// logger's one step up.
-static_assert((uint8_t)Level::INFO + 1 == ILogger::LOGGER_LEVEL_INFO &&
-                  (uint8_t)Level::WARN + 1 == ILogger::LOGGER_LEVEL_WARN &&
-                  (uint8_t)Level::ERR + 1 == ILogger::LOGGER_LEVEL_ERROR,
-              "Ledger::Level is the logger's level less one");
-static_assert(LINE_SIZE <= ILogger::LOG_MESSAGE_SIZE &&
-                  MAP_LINE_PREFIX + MAP_LINK_SIZE <= ILogger::LOG_MESSAGE_SIZE,
-              "a ledger line fits the line the library formats into");
-
-void logLine(Level level, const char* text) {
-  logText((ILogger::Level)((uint8_t)level + 1), text);
-}
-
-}  // namespace
 
 LineWriter logWriter() {
   return LineWriter(logLine, (const char*)Globals.getTargetString(),

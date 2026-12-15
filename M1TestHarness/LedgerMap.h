@@ -29,15 +29,25 @@ inline char mapLetterOf(uint8_t board) {
                                                          : MapLink::MAIN_BOARD;
 }
 
-inline bool hasBoard(const FaultDictionary::Dictionary& dictionary, uint8_t board) {
+// The parts of one board, in the table's order: `visit(index, part)` for
+// each, for as long as it returns true. False when a visit has stopped it.
+template <typename Visit>
+inline bool forEachPartOn(const FaultDictionary::Dictionary& dictionary, uint8_t board,
+                          Visit visit) {
   for (uint8_t i = 0; i < dictionary.partCount; i++) {
     FaultDictionary::Part part;
     FaultDictionary::partAt(dictionary, i, part);
-    if (part.board == board) {
-      return true;
+    if (part.board == board && !visit(i, part)) {
+      return false;
     }
   }
-  return false;
+  return true;
+}
+
+// Whether the table has a part on `board`: the first one stops the walk.
+inline bool hasBoard(const FaultDictionary::Dictionary& dictionary, uint8_t board) {
+  return !forEachPartOn(dictionary, board,
+                        [](uint8_t, const FaultDictionary::Part&) { return false; });
 }
 
 // The link of one board. False when it does not fit `size`.
@@ -49,18 +59,14 @@ inline bool mapLink(const FaultDictionary::Dictionary& dictionary, const Judged&
     if (pass == 1) {
       link.states();
     }
-    for (uint8_t i = 0; i < dictionary.partCount; i++) {
-      FaultDictionary::Part part;
-      FaultDictionary::partAt(dictionary, i, part);
-      if (part.board != board) {
-        continue;
-      }
+    forEachPartOn(dictionary, board, [&](uint8_t i, const FaultDictionary::Part& part) {
       if (pass == 0) {
         link.part(part.ref);
       } else {
         link.state(judged.states[i]);
       }
-    }
+      return true;
+    });
   }
   return link.end();
 }

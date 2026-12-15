@@ -106,7 +106,20 @@ inline uint8_t suiteOffered(uint8_t target, bool (*hasResult)(TestArea)) {
   return SwapCheck::NO_AREA;
 }
 
-// What readLedger() uses on the way; not for anyone else.
+// What the evidence says of a table: the verdict on each fault and the state
+// of each part. Judging takes most of a second on the Mega, telling a reader
+// what it found a few milliseconds. Whoever has two readers judges once: the
+// log is told first, then the screen, whose page would otherwise stay blank
+// while the same evidence is judged again - and a button pressed then would
+// go unread. About 400 bytes, on the stack.
+struct Judged {
+  Diagnosis::Verdicts verdicts;
+  uint8_t states[255];
+  uint8_t counts[(uint8_t)Diagnosis::PartState::COUNT];
+};
+
+// What readLedger() uses on the way, its steps among them; not for anyone
+// else but Ledger.cpp's describePart().
 namespace LedgerReading {
 
 // A suspect and what ranks it: whether one fault of it explains everything,
@@ -128,6 +141,17 @@ inline void nameOf(const FaultDictionary::Dictionary& dictionary, uint8_t index,
   LedgerText::partName(part, out, LedgerText::WORD_SIZE);
 }
 
+// A part by its number, and its value: "Z19" and "4116". Returns the
+// part's board.
+inline uint8_t nameAndValueOf(const FaultDictionary::Dictionary& dictionary, uint8_t index,
+                              char* name, uint8_t nameSize, char* value, uint8_t valueSize) {
+  FaultDictionary::Part part;
+  FaultDictionary::partAt(dictionary, index, part);
+  LedgerText::partName(part, name, nameSize);
+  FaultDictionary::valueOf(dictionary, part, value, valueSize);
+  return part.board;
+}
+
 inline void tellFailures(Reader& reader, const Probes::Set& set, Failure kind) {
   char text[LedgerText::FAILURE_SIZE];
   for (uint8_t probe = 0; probe < Probes::COUNT; probe++) {
@@ -138,19 +162,170 @@ inline void tellFailures(Reader& reader, const Probes::Set& set, Failure kind) {
   }
 }
 
-}  // namespace LedgerReading
+// The steps of tellLedger(), in its order.
 
-// What the evidence says of a table: the verdict on each fault and the state
-// of each part. Judging takes most of a second on the Mega, telling a reader
-// what it found a few milliseconds. Whoever has two readers judges once: the
-// log is told first, then the screen, whose page would otherwise stay blank
-// while the same evidence is judged again - and a button pressed then would
-// go unread. About 400 bytes, on the stack.
-struct Judged {
-  Diagnosis::Verdicts verdicts;
-  uint8_t states[255];
-  uint8_t counts[(uint8_t)Diagnosis::PartState::COUNT];
-};
+// What the evidence says of the whole machine: nothing answers, or it
+// answered once it had failed; the interface is silent.
+inline void tellWarnings(Reader& reader, const Diagnosis::Evidence& evidence) {
+  if (ProbeEvidence::nothingAnswers(evidence.passed, evidence.failed)) {
+    reader.nothingAnswers();
+  } else if (ProbeEvidence::answeredSince(evidence.passed, evidence.failed)) {
+    reader.answeredSince();
+  }
+  if (ProbeEvidence::interfaceSilent(evidence.passed, evidence.failed)) {
+    reader.interfaceSilent();
+  }
+}
+
+// A swap that has been made, judged by what the tests since have found:
+// its outcome, WAITING where none is made. `owed`: the test to run again
+// while it waits, else SwapCheck::NO_AREA.
+inline SwapCheck::Outcome tellPendingSwap(Reader& reader,
+                                          const FaultDictionary::Dictionary& dictionary,
+                                          const Judged& judged, const Diagnosis::Evidence& evidence,
+                                          const SwapCheck::Swap& swap, uint16_t areasRecorded,
+                                          uint8_t& owed) {
+  owed = SwapCheck::NO_AREA;
+  if (!swap.pending) {
+    return SwapCheck::Outcome::WAITING;
+  }
+  const uint16_t areas = areasRecorded;
+  const SwapCheck::Outcome outcome = SwapCheck::outcomeOf(
+      swap, evidence, areas, judged.states[swap.with] == (uint8_t)Diagnosis::PartState::SUSPECT);
+  char from[LedgerText::WORD_SIZE];
+  char with[LedgerText::WORD_SIZE];
+  nameOf(dictionary, swap.from, from);
+  nameOf(dictionary, swap.with, with);
+  const uint8_t again = SwapCheck::runAgain(swap, evidence, areas);
+  owed = outcome == SwapCheck::Outcome::WAITING ? again : SwapCheck::NO_AREA;
+  reader.swapPending(from, with, outcome, again);
+  return outcome;
+}
+
+// The suspects, the most telling first, into `ranked`: how many, at most
+// SUSPECTS_LISTED.
+inline uint8_t rankSuspects(const FaultDictionary::Dictionary& dictionary, const Judged& judged,
+                            const Diagnosis::Evidence& evidence, Ranked* ranked) {
+  uint8_t listed = 0;
+  for (uint8_t i = 0; i < dictionary.partCount; i++) {
+    if (judged.states[i] != (uint8_t)Diagnosis::PartState::SUSPECT) {
+      continue;
+    }
+    Probes::Set explained;
+    Diagnosis::explainedBy(dictionary, evidence, judged.verdicts, i, explained);
+    Ranked suspect = {i, explained.count(), false};
+    Diagnosis::explainsAtOnce(dictionary, evidence, judged.verdicts, i, suspect.alone);
+    uint8_t at = listed;
+    while (at > 0 && suspect.before(ranked[at - 1])) {
+      if (at < SUSPECTS_LISTED) {
+        ranked[at] = ranked[at - 1];
+      }
+      at--;
+    }
+    if (at < SUSPECTS_LISTED) {
+      ranked[at] = suspect;
+      listed = (uint8_t)(listed < SUSPECTS_LISTED ? listed + 1 : listed);
+    }
+  }
+  return listed;
+}
+
+// A swap for the first of the suspects that has somebody to swap with.
+inline void offerSwap(Reader& reader, const FaultDictionary::Dictionary& dictionary,
+                      const Judged& judged, const SwapCheck::Swap& swap, const Ranked* ranked,
+                      uint8_t listed) {
+  for (uint8_t i = 0; i < listed; i++) {
+    const uint8_t partner = SwapCheck::offerFor(dictionary, judged.states, swap, ranked[i].part);
+    if (partner != SwapCheck::NO_PART) {
+      char name[LedgerText::WORD_SIZE];
+      char with[LedgerText::WORD_SIZE];
+      char value[SwapCheck::VALUE_SIZE];
+      nameAndValueOf(dictionary, ranked[i].part, name, sizeof(name), value, sizeof(value));
+      nameOf(dictionary, partner, with);
+      reader.swapOffer(name, with, value, ranked[i].part, partner);
+      return;
+    }
+  }
+}
+
+// The ranked suspects, each with what it explains, and how many more there
+// are.
+inline void tellSuspects(Reader& reader, const FaultDictionary::Dictionary& dictionary,
+                         const Judged& judged, const Diagnosis::Evidence& evidence,
+                         const Ranked* ranked, uint8_t listed) {
+  for (uint8_t i = 0; i < listed; i++) {
+    char name[LedgerText::WORD_SIZE];
+    char value[SwapCheck::VALUE_SIZE];
+    char explains[LedgerText::FAILURE_SIZE + 5];
+    nameAndValueOf(dictionary, ranked[i].part, name, sizeof(name), value, sizeof(value));
+    Probes::Set explained;
+    Diagnosis::explainedBy(dictionary, evidence, judged.verdicts, ranked[i].part, explained);
+    LedgerText::failures(explained, explains, sizeof(explains));
+    reader.suspect(name, value, explains, ranked[i].alone);
+  }
+  const uint8_t suspects = judged.counts[(uint8_t)Diagnosis::PartState::SUSPECT];
+  if (suspects > listed) {
+    reader.moreSuspects((uint8_t)(suspects - listed));
+  }
+}
+
+// What failed and no part explains, then what failed and passed as well.
+inline void tellUnexplained(Reader& reader, const FaultDictionary::Dictionary& dictionary,
+                            const Judged& judged, const Diagnosis::Evidence& evidence) {
+  Probes::Set left = evidence.failed;
+  Diagnosis::removeExplained(dictionary, judged.verdicts, left);
+  tellFailures(reader, left, Failure::NOT_EXPLAINED);
+  Probes::Set both = evidence.passed;
+  both.keep(evidence.failed);
+  tellFailures(reader, both, Failure::COMES_AND_GOES);
+}
+
+// Nothing owed after a swap, and no test asked for that has not run: a
+// suite in its place, or nothing. The operator's tests wait for the
+// suites: one that has not run is offered first, and the keys or the
+// writes after it. Reader::next()'s `then`.
+inline uint8_t suiteThen(Diagnosis::Test test, uint8_t owed, uint8_t target,
+                         bool (*hasResult)(TestArea)) {
+  uint8_t then = NO_SUITE_OFFERED;
+  if (owed == SwapCheck::NO_AREA) {
+    if (test == Diagnosis::Test::NONE || hasResult(SwapCheck::areaOfTest(test))) {
+      then = suiteOffered(target, hasResult);
+    } else if ((uint8_t)test >= Diagnosis::FIRST_OPERATOR_TEST) {
+      const uint8_t suite = suiteOffered(target, hasResult);
+      then = suite != SwapCheck::NO_AREA ? suite : NO_SUITE_OFFERED;
+    }
+  }
+  return then;
+}
+
+// The parts, state by state. The suspects have been named.
+inline void tellParts(Reader& reader, const FaultDictionary::Dictionary& dictionary,
+                      const Judged& judged) {
+  for (uint8_t state = (uint8_t)Diagnosis::PartState::UNDECIDED;
+       state < (uint8_t)Diagnosis::PartState::COUNT; state++) {
+    if (judged.counts[state] == 0) {
+      continue;
+    }
+    reader.stateBegin((Diagnosis::PartState)state, judged.counts[state]);
+    LedgerText::Runs runs;
+    char word[LedgerText::WORD_SIZE];
+    for (uint8_t i = 0; i < dictionary.partCount; i++) {
+      if (judged.states[i] == state) {
+        FaultDictionary::Part part;
+        FaultDictionary::partAt(dictionary, i, part);
+        if (runs.add(part, word, sizeof(word))) {
+          reader.word(word);
+        }
+      }
+    }
+    if (runs.end(word, sizeof(word))) {
+      reader.word(word);
+    }
+    reader.stateEnd();
+  }
+}
+
+}  // namespace LedgerReading
 
 inline void judgeLedger(const FaultDictionary::Dictionary& dictionary,
                         const Diagnosis::Evidence& evidence, Judged& judged) {
@@ -179,149 +354,31 @@ inline void tellLedger(Reader& reader, const FaultDictionary::Dictionary& dictio
                        const SwapCheck::Swap& swap, uint16_t areasRecorded,
                        bool (*hasResult)(TestArea), uint8_t target) {
   using namespace LedgerReading;
-  const Diagnosis::Verdicts& verdicts = judged.verdicts;
-  const uint8_t* states = judged.states;
-  const uint8_t* counts = judged.counts;
-  reader.counts(counts);
-  if (ProbeEvidence::nothingAnswers(evidence.passed, evidence.failed)) {
-    reader.nothingAnswers();
-  } else if (ProbeEvidence::answeredSince(evidence.passed, evidence.failed)) {
-    reader.answeredSince();
-  }
-  if (ProbeEvidence::interfaceSilent(evidence.passed, evidence.failed)) {
-    reader.interfaceSilent();
-  }
+  reader.counts(judged.counts);
+  tellWarnings(reader, evidence);
 
   // The test worth running next: the ledger says so further down, and a
   // swap is offered only when it would decide nothing.
   uint16_t decides = 0;
-  const Diagnosis::Test test = Diagnosis::nextTest(dictionary, evidence, verdicts, decides);
+  const Diagnosis::Test test = Diagnosis::nextTest(dictionary, evidence, judged.verdicts, decides);
 
-  // A swap that has been made, judged by what the tests since have found.
-  SwapCheck::Outcome outcome = SwapCheck::Outcome::WAITING;
-  uint8_t owed = SwapCheck::NO_AREA;  // the test to run again, while waiting
-  if (swap.pending) {
-    const uint16_t areas = areasRecorded;
-    outcome = SwapCheck::outcomeOf(swap, evidence, areas,
-                                   states[swap.with] == (uint8_t)Diagnosis::PartState::SUSPECT);
-    char from[LedgerText::WORD_SIZE];
-    char with[LedgerText::WORD_SIZE];
-    nameOf(dictionary, swap.from, from);
-    nameOf(dictionary, swap.with, with);
-    const uint8_t again = SwapCheck::runAgain(swap, evidence, areas);
-    owed = outcome == SwapCheck::Outcome::WAITING ? again : SwapCheck::NO_AREA;
-    reader.swapPending(from, with, outcome, again);
-  }
+  uint8_t owed = SwapCheck::NO_AREA;
+  const SwapCheck::Outcome outcome =
+      tellPendingSwap(reader, dictionary, judged, evidence, swap, areasRecorded, owed);
 
-  // The suspects, the most telling first.
   Ranked ranked[SUSPECTS_LISTED];
-  uint8_t listed = 0;
-  for (uint8_t i = 0; i < dictionary.partCount; i++) {
-    if (states[i] != (uint8_t)Diagnosis::PartState::SUSPECT) {
-      continue;
-    }
-    Probes::Set explained;
-    Diagnosis::explainedBy(dictionary, evidence, verdicts, i, explained);
-    Ranked suspect = {i, explained.count(), false};
-    Diagnosis::explainsAtOnce(dictionary, evidence, verdicts, i, suspect.alone);
-    uint8_t at = listed;
-    while (at > 0 && suspect.before(ranked[at - 1])) {
-      if (at < SUSPECTS_LISTED) {
-        ranked[at] = ranked[at - 1];
-      }
-      at--;
-    }
-    if (at < SUSPECTS_LISTED) {
-      ranked[at] = suspect;
-      listed = (uint8_t)(listed < SUSPECTS_LISTED ? listed + 1 : listed);
-    }
-  }
-  // A swap for the first of them that has somebody to swap with, when no
-  // test is left that would tell the suspects apart.
+  const uint8_t listed = rankSuspects(dictionary, judged, evidence, ranked);
+  // A swap is offered when no test is left that would tell the suspects
+  // apart.
   const bool nextHasRun = test != Diagnosis::Test::NONE && hasResult(SwapCheck::areaOfTest(test));
   if (SwapCheck::mayOffer(swap, outcome, test, nextHasRun)) {
-    for (uint8_t i = 0; i < listed; i++) {
-      const uint8_t partner = SwapCheck::offerFor(dictionary, states, swap, ranked[i].part);
-      if (partner != SwapCheck::NO_PART) {
-        FaultDictionary::Part part;
-        FaultDictionary::partAt(dictionary, ranked[i].part, part);
-        char name[LedgerText::WORD_SIZE];
-        char with[LedgerText::WORD_SIZE];
-        char value[SwapCheck::VALUE_SIZE];
-        nameOf(dictionary, ranked[i].part, name);
-        nameOf(dictionary, partner, with);
-        FaultDictionary::valueOf(dictionary, part, value, sizeof(value));
-        reader.swapOffer(name, with, value, ranked[i].part, partner);
-        break;
-      }
-    }
+    offerSwap(reader, dictionary, judged, swap, ranked, listed);
   }
+  tellSuspects(reader, dictionary, judged, evidence, ranked, listed);
 
-  for (uint8_t i = 0; i < listed; i++) {
-    FaultDictionary::Part part;
-    FaultDictionary::partAt(dictionary, ranked[i].part, part);
-    char name[LedgerText::WORD_SIZE];
-    char value[SwapCheck::VALUE_SIZE];
-    char explains[LedgerText::FAILURE_SIZE + 5];
-    LedgerText::partName(part, name, sizeof(name));
-    FaultDictionary::valueOf(dictionary, part, value, sizeof(value));
-    Probes::Set explained;
-    Diagnosis::explainedBy(dictionary, evidence, verdicts, ranked[i].part, explained);
-    LedgerText::failures(explained, explains, sizeof(explains));
-    reader.suspect(name, value, explains, ranked[i].alone);
-  }
-  const uint8_t suspects = counts[(uint8_t)Diagnosis::PartState::SUSPECT];
-  if (suspects > listed) {
-    reader.moreSuspects((uint8_t)(suspects - listed));
-  }
-
-  Probes::Set left = evidence.failed;
-  Diagnosis::removeExplained(dictionary, verdicts, left);
-  tellFailures(reader, left, Failure::NOT_EXPLAINED);
-  Probes::Set both;
-  for (uint8_t i = 0; i < Probes::Set::BYTES; i++) {
-    both.bits[i] = (uint8_t)(evidence.passed.bits[i] & evidence.failed.bits[i]);
-  }
-  tellFailures(reader, both, Failure::COMES_AND_GOES);
-
-  // Nothing owed after a swap, and no test asked for that has not run: a
-  // suite in its place, or nothing. The operator's tests wait for the
-  // suites: one that has not run is offered first, and the keys or the
-  // writes after it.
-  uint8_t then = NO_SUITE_OFFERED;
-  if (owed == SwapCheck::NO_AREA) {
-    if (test == Diagnosis::Test::NONE || hasResult(SwapCheck::areaOfTest(test))) {
-      then = suiteOffered(target, hasResult);
-    } else if ((uint8_t)test >= Diagnosis::FIRST_OPERATOR_TEST) {
-      const uint8_t suite = suiteOffered(target, hasResult);
-      then = suite != SwapCheck::NO_AREA ? suite : NO_SUITE_OFFERED;
-    }
-  }
-  reader.next(test, decides, then);
-
-  // The parts, state by state. The suspects have been named.
-  for (uint8_t state = (uint8_t)Diagnosis::PartState::UNDECIDED;
-       state < (uint8_t)Diagnosis::PartState::COUNT; state++) {
-    if (counts[state] == 0) {
-      continue;
-    }
-    reader.stateBegin((Diagnosis::PartState)state, counts[state]);
-    LedgerText::Runs runs;
-    char word[LedgerText::WORD_SIZE];
-    for (uint8_t i = 0; i < dictionary.partCount; i++) {
-      if (states[i] == state) {
-        FaultDictionary::Part part;
-        FaultDictionary::partAt(dictionary, i, part);
-        if (runs.add(part, word, sizeof(word))) {
-          reader.word(word);
-        }
-      }
-    }
-    if (runs.end(word, sizeof(word))) {
-      reader.word(word);
-    }
-    reader.stateEnd();
-  }
+  tellUnexplained(reader, dictionary, judged, evidence);
+  reader.next(test, decides, suiteThen(test, owed, target, hasResult));
+  tellParts(reader, dictionary, judged);
 }
 
 // The ledger of `table` over `evidence`, judged and told to `reader`. Out of

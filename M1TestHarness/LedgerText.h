@@ -65,25 +65,24 @@ const uint8_t FAILURE_SIZE = 22;
 inline void failure(uint8_t probe, char* out, uint8_t size) {
   TextBuilder text(out, size);
   uint8_t index = 0;
-  switch (Probes::groupOf(probe, index)) {
+  const Probes::Group group = Probes::groupOf(probe, index);
+  switch (group) {
     case Probes::DATA_NOT_HIGH:
     case Probes::DATA_NOT_LOW:
       text.add('D');
       text.number(index);
-      text.addFlash(Probes::groupOf(probe, index) == Probes::DATA_NOT_HIGH ? HELD_HIGH : HELD_LOW);
+      text.addFlash(group == Probes::DATA_NOT_HIGH ? HELD_HIGH : HELD_LOW);
       break;
     case Probes::ADDRESS_NOT_HIGH:
     case Probes::ADDRESS_NOT_LOW:
       text.add('A');
       text.number(index);
-      text.addFlash(Probes::groupOf(probe, index) == Probes::ADDRESS_NOT_HIGH ? HELD_HIGH
-                                                                              : HELD_LOW);
+      text.addFlash(group == Probes::ADDRESS_NOT_HIGH ? HELD_HIGH : HELD_LOW);
       break;
     case Probes::CONTROL_NOT_HIGH:
     case Probes::CONTROL_NOT_LOW:
       text.addFlash(nth(CONTROL_NAMES, index));
-      text.addFlash(Probes::groupOf(probe, index) == Probes::CONTROL_NOT_HIGH ? HELD_HIGH
-                                                                              : HELD_LOW);
+      text.addFlash(group == Probes::CONTROL_NOT_HIGH ? HELD_HIGH : HELD_LOW);
       break;
     case Probes::OTHER_LINE:
       text.addFlash(nth(OTHER_NAMES, index));
