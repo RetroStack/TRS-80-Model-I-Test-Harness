@@ -216,6 +216,23 @@ bool eiTakeBus(ConsoleScreen& console, BusScope& bus, const __FlashStringHelper*
 
 }  // namespace
 
+// What one run of EI Check read while it held the bus, in the order it read
+// it. The rest of the run judges, logs, records and prints it once the bus
+// is back: the helpers below take it whole.
+struct EiCheckConsole::CheckResults {
+  EiChecks::Clock clock;
+  EiChecks::Bank banks[EiChecks::BANKS];
+  // Shown, not judged: the printer's status, the requests at 37E0 and the
+  // floppy controller's status.
+  EiChecks::Status printer;
+  EiChecks::Status requests;
+  EiChecks::Status floppy;
+  Rs232Check::Result rs232;   // shown, not judged (Rs232Check.h)
+  uint8_t aliases;            // 37E1-37E3 that answer as 37E0 (EiAliases.h)
+  bool trusted;               // the ROM canary agrees: the takeover holds
+  Probes::Findings findings;  // for the ledger
+};
+
 EiCheckConsole::EiCheckConsole(Mode mode, bool plug) : ConsoleScreen(), _mode(mode), _plug(plug) {
   if (mode == Mode::ASK) {
     setTitleF(ScreenName::eiWrites());
@@ -228,6 +245,8 @@ EiCheckConsole::EiCheckConsole(Mode mode, bool plug) : ConsoleScreen(), _mode(mo
   setButtonItemsF(buttons, countOf(buttons));
 }
 
+// The two runs are out of line, each in a frame of its own: inlined here, the
+// locals of both shared one frame, which every call under either sat on.
 void EiCheckConsole::_executeOnce() {
   if (_mode == Mode::ASK) {
     _showAsk();
@@ -266,7 +285,7 @@ void EiCheckConsole::_showAsk() {
 
 // EI Writes, agreed to: the read checks as the gate, then the writes
 // (EiWrites.h), with the bus held about seven seconds.
-void EiCheckConsole::_runWrites() {
+__attribute__((noinline)) void EiCheckConsole::_runWrites() {
   Paging::newPage(*this);
   printLineIn(*this, Ink::STEP, TX("Expansion Interface: writes"));
   StatusLed::working();
@@ -383,7 +402,7 @@ void EiCheckConsole::_runWrites() {
   printWrappedIn(*this, Ink::TEXT, Text::pressMenuForBack());
 }
 
-void EiCheckConsole::_runCheck() {
+__attribute__((noinline)) void EiCheckConsole::_runCheck() {
   Paging::newPage(*this);
   printLineIn(*this, Ink::STEP, TX("Expansion Interface: clock, INT*, RAM"));
   StatusLed::working();
@@ -393,7 +412,8 @@ void EiCheckConsole::_runCheck() {
   if (!eiTakeBus(*this, bus, eiCheckWho(), F("EI"), TestArea::EI_CHECK)) {
     return;
   }
-  const bool trusted = busCanaryAgrees(eiCheckWho());
+  CheckResults results;
+  results.trusted = busCanaryAgrees(eiCheckWho());
 
   // INT* is read with the Mega's own pull-up on: with no Model I nothing
   // else pulls the line up, and next to the Model I's resistor it does no
@@ -401,28 +421,24 @@ void EiCheckConsole::_runCheck() {
   ControlLines::releaseWithPullUp(ControlLine::INT, true);
 
   Model1Io io;
-  Probes::Findings findings;
-  findings.clear();
-  EiChecks::Clock clock;
+  results.findings.clear();
   // INT* read once it has had time to rise (IntRise.h).
   IntRise::Settled<Model1Io> settled = {io};
-  EiChecks::checkClock(settled, clock);
-  EiChecks::note(clock, findings);
-  EiChecks::Bank banks[EiChecks::BANKS];
+  EiChecks::checkClock(settled, results.clock);
+  EiChecks::note(results.clock, results.findings);
   for (uint8_t bank = 0; bank < EiChecks::BANKS; bank++) {
-    EiChecks::checkBank(io, bank, banks[bank], findings);
+    EiChecks::checkBank(io, bank, results.banks[bank], results.findings);
   }
-  const EiChecks::Status printer = EiChecks::statusAt(io, EiChecks::PRINTER);
+  results.printer = EiChecks::statusAt(io, EiChecks::PRINTER);
   // 37E0 before 37EC: reading the floppy controller's status answers its
   // request, bit 6 here. Read after the count, the clearing of the clock's
   // bit that comes with it does not matter.
-  const EiChecks::Status requests = EiChecks::statusAt(io, EiChecks::STATUS);
-  const EiChecks::Status floppy = EiChecks::statusAt(io, EiChecks::FLOPPY);
+  results.requests = EiChecks::statusAt(io, EiChecks::STATUS);
+  results.floppy = EiChecks::statusAt(io, EiChecks::FLOPPY);
   // The RS-232 card, in IN cycles only: shown, not judged (Rs232Check.h).
-  Rs232Check::Result rs232;
-  Rs232Check::read(io, rs232);
+  Rs232Check::read(io, results.rs232);
   // 37E1-37E3 answer as 37E0: shown, not judged (EiAliases.h).
-  const uint8_t aliases = EiAliases::check(io);
+  results.aliases = EiAliases::check(io);
 
   ControlLines::release(ControlLine::INT);
   bus.release();
@@ -431,36 +447,81 @@ void EiCheckConsole::_runCheck() {
 
   // The verdict first, on the LED and in the menu's mark: a full page of
   // results waits for a button, and they would wait with it.
-  const bool clockPassed = EiChecks::passed(clock);
+  const bool clockPassed = EiChecks::passed(results.clock);
   bool ramFailed = false;
   for (uint8_t bank = 0; bank < EiChecks::BANKS; bank++) {
-    ramFailed = ramFailed || banks[bank].wrong != 0;
+    ramFailed = ramFailed || results.banks[bank].wrong != 0;
   }
   const bool failed = !clockPassed || ramFailed;
-  const TestOutcome outcome = !trusted ? TestOutcome::INCONCLUSIVE : outcomeOf(failed);
+  const TestOutcome outcome = !results.trusted ? TestOutcome::INCONCLUSIVE : outcomeOf(failed);
   keepOutcome(TestArea::EI_CHECK, outcome);
 
   // Then the log, line by line, before the screen: its pages wait for a
-  // button too. The clock, at the level of what the screen shows: a clock
-  // that fails is an error.
-  logByOutcome(outcomeOf(!clockPassed),
+  // button too. The ledger, and the RESULT last. The names of the chips and
+  // what the RS-232 ports say serve the log and the screen alike.
+  const RamIcNames::RamBanks names = RAMTestSuiteConsole::dramBanks() + EiChecks::FIRST_BANK;
+  const Rs232Check::Verdict card = Rs232Check::verdictOf(results.rs232);
+  _logCheck(results, names, card);
+  const bool kept = _recordCheck(results);
+  const bool silent = _nothingAnswers(results);
+  if (outcome == TestOutcome::PASS) {
+    logInfo(TX("EI: RESULT PASS ticks=%u"), results.clock.ticks);
+  } else if (outcome == TestOutcome::INCONCLUSIVE) {
+    logWarn(TX("EI: RESULT INCONCLUSIVE, ROM canary"));
+  } else {
+    logErr(TX("EI: RESULT FAIL clock=%S ram=%S%S"), Text::outcomeWord(outcomeOf(!clockPassed)),
+           Text::outcomeWord(outcomeOf(ramFailed)), silent ? F(" nothing answers") : F(""));
+  }
+
+  // Then the screen, in the log's order.
+  _printClock(results);
+  _printRam(results, names);
+  _printShown(results, card);
+
+  println();
+  printVerdict(*this, outcome);
+  setTextInk(*this);
+  if (silent) {
+    printWrapped(*this, TX("Nothing answers."));
+    printWrapped(*this, Text::isInterfaceOn());
+  } else if (!results.trusted) {
+    printWrapped(*this, busUnreliableText());
+  } else if (failed && kept) {
+    printWrapped(*this, Text::diagnosisNamesParts());
+  }
+  if (!kept && results.trusted) {
+    printWrappedIn(*this, Ink::WARN, Text::notKeptForDiagnosis());
+  }
+
+  // The smallest panels have no footer to say so.
+  printWrappedIn(*this, Ink::TEXT, Text::pressMenuForBack());
+}
+
+// The steps of _runCheck() once the bus is back, in its frame.
+
+// What the run read, in the log: the clock, at the level of what the screen
+// shows - a clock that fails is an error; the RAM, bank by bank, with the
+// chips of the bits that are wrong; then what is shown, not judged.
+void EiCheckConsole::_logCheck(const CheckResults& results, RamIcNames::RamBanks names,
+                               Rs232Check::Verdict card) {
+  const EiChecks::Clock& clock = results.clock;
+  logByOutcome(outcomeOf(!EiChecks::passed(clock)),
                TX("EI: clock clears=%u sets=%u mirror=%u kept=%u/%u decoded=%u intFollows=%u "
                   "intReleased=%u ticks=%u high=%u"),
                clock.clears, clock.sets, clock.mirror, clock.kept, clock.keptAsked, clock.decoded,
                clock.intFollows, clock.intReleased, clock.ticks, clock.highLines);
-  // The RAM, bank by bank, with the chips of the bits that are wrong.
-  RamIcNames::RamBanks names = RAMTestSuiteConsole::dramBanks() + EiChecks::FIRST_BANK;
   for (uint8_t bank = 0; bank < EiChecks::BANKS; bank++) {
-    eiLogBank(names, bank, banks[bank]);
+    eiLogBank(names, bank, results.banks[bank]);
   }
-  // Shown, not judged.
+  const EiChecks::Status& printer = results.printer;
+  const EiChecks::Status& floppy = results.floppy;
+  const EiChecks::Status& requests = results.requests;
   logInfo(TX("EI: printer 37E8=%02X driven=%02X, floppy 37EC=%02X driven=%02X, "
              "requests 37E0=%02X driven=%02X, not judged"),
           printer.value, printer.driven, floppy.value, floppy.driven, requests.value,
           requests.driven);
-  logInfo(TX("EI: aliases 37E1-37E3 answered=%X of 7"), aliases);
-  const Rs232Check::Verdict card = Rs232Check::verdictOf(rs232);
-  const Rs232Check::Port* ports = rs232.ports;
+  logInfo(TX("EI: aliases 37E1-37E3 answered=%X of 7"), results.aliases);
+  const Rs232Check::Port* ports = results.rs232.ports;
   logInfo(TX("EI: RS-232 %S E8=%02X/%02X E9=%02X/%02X EA=%02X/%02X EB=%02X/%02X "
              "EC-EF driven=%02X"),
           card == Rs232Check::Verdict::NO_CARD   ? F("none")
@@ -469,28 +530,31 @@ void EiCheckConsole::_runCheck() {
           ports[0].value, ports[0].driven, ports[1].value, ports[1].driven, ports[2].value,
           ports[2].driven, ports[3].value, ports[3].driven,
           (uint8_t)(ports[4].driven | ports[5].driven | ports[6].driven | ports[7].driven));
-  // For the ledger - where the takeover holds, and where there is an
-  // interface to speak of: on a target without one this is no finding
-  // about a part (GlobalsClass::keepsEvidenceOf).
-  bool kept = false;
-  if (trusted) {
-    kept = Globals.recordEvidence(findings, eiCheckWho(), TestArea::EI_CHECK);
-  } else {
-    logWarn(TX("EI: not kept for the ledger (ROM canary)"));
-  }
-  Probes::Set passedProbes = findings.ran;
-  passedProbes.remove(findings.failed);
-  const bool silent = ProbeEvidence::interfaceSilent(passedProbes, findings.failed);
-  if (outcome == TestOutcome::PASS) {
-    logInfo(TX("EI: RESULT PASS ticks=%u"), clock.ticks);
-  } else if (outcome == TestOutcome::INCONCLUSIVE) {
-    logWarn(TX("EI: RESULT INCONCLUSIVE, ROM canary"));
-  } else {
-    logErr(TX("EI: RESULT FAIL clock=%S ram=%S%S"), Text::outcomeWord(outcomeOf(!clockPassed)),
-           Text::outcomeWord(outcomeOf(ramFailed)), silent ? F(" nothing answers") : F(""));
-  }
+}
 
-  // The clock.
+// For the ledger - where the takeover holds, and where there is an interface
+// to speak of: on a target without one this is no finding about a part
+// (GlobalsClass::keepsEvidenceOf). Whether it was kept.
+bool EiCheckConsole::_recordCheck(const CheckResults& results) {
+  if (results.trusted) {
+    return Globals.recordEvidence(results.findings, eiCheckWho(), TestArea::EI_CHECK);
+  }
+  logWarn(TX("EI: not kept for the ledger (ROM canary)"));
+  return false;
+}
+
+// Whether nothing of the interface answered (ProbeEvidence::interfaceSilent()).
+// Out of line: the set of the probes that passed stays off the run's frame.
+__attribute__((noinline)) bool EiCheckConsole::_nothingAnswers(const CheckResults& results) {
+  Probes::Set passed = results.findings.ran;
+  passed.remove(results.findings.failed);
+  return ProbeEvidence::interfaceSilent(passed, results.findings.failed);
+}
+
+// The clock on the screen, a line for each of its checks, and how often it
+// asks.
+void EiCheckConsole::_printClock(const CheckResults& results) {
+  const EiChecks::Clock& clock = results.clock;
   const EiChecks::Rate rate = EiChecks::rateOf(clock.ticks);
   eiPrintCheck(*this, TX("Clock bit clears on a read  "), clock.clears);
   eiPrintCheck(*this, TX("and is set within 30 ms     "), clock.sets);
@@ -511,44 +575,33 @@ void EiCheckConsole::_runCheck() {
                                            : F("not 40"));
   // A line that is held, and the floppy controller asking on it.
   const uint8_t FLOPPY_ASKS = 0x40;
+  const EiChecks::Status& requests = results.requests;
   if (rate == EiChecks::Rate::ALWAYS && (requests.driven & requests.value & FLOPPY_ASKS) != 0) {
     printWrappedIn(*this, Ink::TEXT, TX("The floppy controller asks (bit 6 of 37E0)."), 2);
   }
+}
 
-  // The RAM, with the chips the log names.
+// The RAM, with the chips the log names.
+void EiCheckConsole::_printRam(const CheckResults& results, RamIcNames::RamBanks names) {
   for (uint8_t bank = 0; bank < EiChecks::BANKS; bank++) {
-    eiPrintBank(*this, names, bank, banks[bank]);
+    eiPrintBank(*this, names, bank, results.banks[bank]);
   }
+}
 
-  // Shown, not judged.
-  eiPrintStatus(*this, TX("Printer 37E8: "), printer);
-  eiPrintStatus(*this, TX("Floppy 37EC: "), floppy);
-  eiPrintStatus(*this, TX("Requests 37E0: "), requests);
-  printLabel(*this, TX("37E1-37E3 as 37E0: "), aliases == EiAliases::ALL ? Ink::VALUE : Ink::WARN);
-  println(Text::yesNo(aliases == EiAliases::ALL));
+// What is shown, not judged: the status registers, the aliases of 37E0 and
+// the RS-232 card.
+void EiCheckConsole::_printShown(const CheckResults& results, Rs232Check::Verdict card) {
+  eiPrintStatus(*this, TX("Printer 37E8: "), results.printer);
+  eiPrintStatus(*this, TX("Floppy 37EC: "), results.floppy);
+  eiPrintStatus(*this, TX("Requests 37E0: "), results.requests);
+  const bool allAliases = results.aliases == EiAliases::ALL;
+  printLabel(*this, TX("37E1-37E3 as 37E0: "), allAliases ? Ink::VALUE : Ink::WARN);
+  println(Text::yesNo(allAliases));
   printLabel(*this, TX("RS-232 E8-EB: "),
              card == Rs232Check::Verdict::ODDLY ? Ink::WARN : Ink::VALUE);
   printLine(*this, card == Rs232Check::Verdict::NO_CARD   ? TX("no card")
                    : card == Rs232Check::Verdict::ANSWERS ? TX("a card answers")
                                                           : TX("answers oddly"));
-
-  println();
-  printVerdict(*this, outcome);
-  setTextInk(*this);
-  if (silent) {
-    printWrapped(*this, TX("Nothing answers."));
-    printWrapped(*this, Text::isInterfaceOn());
-  } else if (!trusted) {
-    printWrapped(*this, busUnreliableText());
-  } else if (failed && kept) {
-    printWrapped(*this, Text::diagnosisNamesParts());
-  }
-  if (!kept && trusted) {
-    printWrappedIn(*this, Ink::WARN, Text::notKeptForDiagnosis());
-  }
-
-  // The smallest panels have no footer to say so.
-  printWrappedIn(*this, Ink::TEXT, Text::pressMenuForBack());
 }
 
 Screen* EiCheckConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {

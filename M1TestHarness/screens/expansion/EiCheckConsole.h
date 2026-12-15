@@ -3,6 +3,8 @@
 
 #include <ConsoleScreen.h>
 
+#include "../../RamIcNames.h"
+#include "../../Rs232Check.h"
 #include "../../Timing.h"
 
 // EI Check: the Expansion Interface's clock, its interrupt line and its
@@ -50,7 +52,19 @@ class EiCheckConsole : public ConsoleScreen {
   void _executeOnce() override;
 
  private:
+  // What one run of EI Check read while it held the bus. Defined in the .cpp.
+  struct CheckResults;
+
+  // EI Check: it reads with the bus held, then, the bus back, the log, the
+  // ledger and the screen take what it read, in this order.
   void _runCheck();
+  static void _logCheck(const CheckResults& results, RamIcNames::RamBanks names,
+                        Rs232Check::Verdict card);
+  static bool _recordCheck(const CheckResults& results);
+  static bool _nothingAnswers(const CheckResults& results);
+  void _printClock(const CheckResults& results);
+  void _printRam(const CheckResults& results, RamIcNames::RamBanks names);
+  void _printShown(const CheckResults& results, Rs232Check::Verdict card);
   void _showAsk();
   void _runWrites();
 

@@ -19,8 +19,10 @@
 
 namespace {
 
-// The detail of a step that waits on the output levels, which did not pass.
+// The detail of a step that waits on the output levels, or on the motor
+// relay, which did not pass.
 const char CASSETTE_NEEDS_LEVELS[] PROGMEM = "not run: needs the output levels";
+const char CASSETTE_NEEDS_RELAY[] PROGMEM = "not run: needs the motor relay";
 
 // The steps, as the console names them.
 constexpr char CASSETTE_STEP_NAMES[] PROGMEM =
@@ -337,6 +339,27 @@ void CassetteTestSuiteConsole::_releaseCR() {
   M1Shield.writeCR2(false);
 }
 
+// Both inputs, pull-ups on, settled: each reads HIGH unless something holds
+// it LOW.
+void CassetteTestSuiteConsole::_pullUpContacts() {
+  _releaseCR();
+  M1Shield.writeCR1(true);
+  M1Shield.writeCR2(true);
+  delay(CASSETTE_CONTACT_SETTLE_MS);
+}
+
+// What a step that builds on a loop says when the loop did not pass
+// (CassetteChecks::canBuildOn()): `why` as its detail, and the loop's answer
+// (CassetteChecks::withoutLoop()). The step runs nothing.
+CassetteChecks::Step CassetteTestSuiteConsole::_withoutLoop(CassetteChecks::Step loop,
+                                                            const char* why, char* detail) {
+  static_assert(
+      sizeof(CASSETTE_NEEDS_LEVELS) <= DETAIL_SIZE && sizeof(CASSETTE_NEEDS_RELAY) <= DETAIL_SIZE,
+      "the details fit");
+  strcpy_P(detail, why);
+  return CassetteChecks::withoutLoop(loop);
+}
+
 void CassetteTestSuiteConsole::_setRelay(bool on) {
   if (on) {
     Globals.cassette.activateRemote();
@@ -391,10 +414,8 @@ void CassetteTestSuiteConsole::_pulseInput(uint8_t pulses, uint16_t halfPeriodUs
 // the high level.
 CassetteChecks::Step CassetteTestSuiteConsole::_steadyOutput(bool high, uint8_t readings,
                                                              uint8_t gapMs, char* detail) {
-  static_assert(sizeof(CASSETTE_NEEDS_LEVELS) <= DETAIL_SIZE, "the detail fits");
   if (!CassetteChecks::canBuildOn(_outputStep)) {
-    strcpy_P(detail, CASSETTE_NEEDS_LEVELS);
-    return CassetteChecks::withoutLoop(_outputStep);
+    return _withoutLoop(_outputStep, CASSETTE_NEEDS_LEVELS, detail);
   }
 
   uint16_t values[10];
@@ -402,18 +423,15 @@ CassetteChecks::Step CassetteTestSuiteConsole::_steadyOutput(bool high, uint8_t 
     readings = countOf(values);
   }
   _outputAt(high, false);
-  uint16_t lowest = 0xFFFF;
-  uint16_t highest = 0;
   for (uint8_t i = 0; i < readings; i++) {
     delay(gapMs);
     values[i] = _readOutput();
-    lowest = values[i] < lowest ? values[i] : lowest;
-    highest = values[i] > highest ? values[i] : highest;
   }
   _outputAt(false, false);
 
-  snprintf_P(detail, DETAIL_SIZE, PSTR("%u to %u mV"), CassetteChecks::toMillivolts(lowest),
-             CassetteChecks::toMillivolts(highest));
+  const CassetteChecks::Range range = CassetteChecks::rangeOf(values, readings);
+  snprintf_P(detail, DETAIL_SIZE, PSTR("%u to %u mV"), CassetteChecks::toMillivolts(range.lowest),
+             CassetteChecks::toMillivolts(range.highest));
   static_assert(sizeof("65535 to 65535 mV") <= DETAIL_SIZE, "the detail at its longest");
   return CassetteChecks::steady(values, readings);
 }
@@ -454,10 +472,7 @@ CassetteChecks::Step CassetteTestSuiteConsole::_testMotorRelay(char* detail) {
 // with their pull-ups on, both read HIGH. A LOW is a short to ground on that
 // line. This looks at the shield's side only, and passes without a cable.
 CassetteChecks::Step CassetteTestSuiteConsole::_testContactsAtRest(char* detail) {
-  _releaseCR();
-  M1Shield.writeCR1(true);
-  M1Shield.writeCR2(true);
-  delay(CASSETTE_CONTACT_SETTLE_MS);
+  _pullUpContacts();
   const bool cr1 = M1Shield.readCR1();
   const bool cr2 = M1Shield.readCR2();
   _releaseCR();
@@ -521,8 +536,7 @@ CassetteChecks::Step CassetteTestSuiteConsole::_testOutputHeld(char* detail) {
 // HIGH while the input is pulsed.
 CassetteChecks::Step CassetteTestSuiteConsole::_testCrosstalk(char* detail) {
   if (!CassetteChecks::canBuildOn(_outputStep)) {
-    strcpy_P(detail, CASSETTE_NEEDS_LEVELS);
-    return CassetteChecks::withoutLoop(_outputStep);
+    return _withoutLoop(_outputStep, CASSETTE_NEEDS_LEVELS, detail);
   }
   const uint16_t rest = _outputAt(false, false);
   uint8_t outputMoved = 0;
@@ -534,10 +548,7 @@ CassetteChecks::Step CassetteTestSuiteConsole::_testCrosstalk(char* detail) {
     outputMoved = (uint8_t)(outputMoved + (CassetteChecks::moved(rest, _readOutput()) ? 1 : 0));
   }
 
-  _releaseCR();
-  M1Shield.writeCR1(true);  // both inputs, pull-ups on
-  M1Shield.writeCR2(true);
-  delay(CASSETTE_CONTACT_SETTLE_MS);
+  _pullUpContacts();
   for (uint8_t i = 0; i < 5; i++) {
     _pulseInput(CASSETTE_INPUT_PULSES, CASSETTE_INPUT_HALF_PERIOD_US);
     outputMoved = (uint8_t)(outputMoved + (CassetteChecks::moved(rest, _readOutput()) ? 1 : 0));
@@ -558,9 +569,7 @@ CassetteChecks::Step CassetteTestSuiteConsole::_testCrosstalk(char* detail) {
 // them back.
 CassetteChecks::Step CassetteTestSuiteConsole::_testRelayPattern(char* detail) {
   if (!CassetteChecks::canBuildOn(_relayStep)) {
-    strcpy_P(detail, PSTR("not run: needs the motor relay"));
-    static_assert(sizeof("not run: needs the motor relay") <= DETAIL_SIZE, "the detail fits");
-    return CassetteChecks::withoutLoop(_relayStep);
+    return _withoutLoop(_relayStep, CASSETTE_NEEDS_RELAY, detail);
   }
   _setRelay(true);
   uint8_t received = 0;
@@ -642,8 +651,7 @@ CassetteChecks::Step CassetteTestSuiteConsole::_testInputLevels(char* detail) {
 // a step.
 CassetteChecks::Step CassetteTestSuiteConsole::_testEndurance(char* detail) {
   if (!CassetteChecks::canBuildOn(_outputStep)) {
-    strcpy_P(detail, CASSETTE_NEEDS_LEVELS);
-    return CassetteChecks::withoutLoop(_outputStep);
+    return _withoutLoop(_outputStep, CASSETTE_NEEDS_LEVELS, detail);
   }
   uint8_t wrong = 0;
   for (uint8_t i = 0; i < CASSETTE_ENDURANCE_CYCLES; i++) {

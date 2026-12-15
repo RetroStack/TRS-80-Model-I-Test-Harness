@@ -78,6 +78,9 @@ class CassetteTestSuiteConsole : public ConsoleScreen {
   static bool _relayClosed();
   static void _driveOnlyCR1(bool level);
   static void _releaseCR();
+  static void _pullUpContacts();
+  static CassetteChecks::Step _withoutLoop(CassetteChecks::Step loop, const char* why,
+                                           char* detail);
   static uint16_t _readOutput();
   static uint16_t _outputAt(bool bit0, bool bit1);
   static void _pulseInput(uint8_t pulses, uint16_t halfPeriodUs);

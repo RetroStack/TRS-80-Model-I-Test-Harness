@@ -42,6 +42,19 @@ enum class Step : uint8_t {
   NO_CHECK,
 };
 
+// A loop asked three times - before it is worked, while it is, and after:
+// whether it answered each time. It works when it answers only while it is
+// worked; it does not answer when it never does.
+inline Step offOnOff(bool before, bool during, bool after) {
+  if (!before && during && !after) {
+    return Step::PASS;
+  }
+  if (!before && !during && !after) {
+    return Step::NO_ANSWER;
+  }
+  return Step::FAIL;
+}
+
 // ---------------------------------------------------------------------------
 // The motor relay
 // ---------------------------------------------------------------------------
@@ -49,13 +62,7 @@ enum class Step : uint8_t {
 // Whether the contacts were joined with the relay off, then on, then off
 // again.
 inline Step relay(bool closedWhenOff, bool closedWhenOn, bool closedWhenOffAgain) {
-  if (!closedWhenOff && closedWhenOn && !closedWhenOffAgain) {
-    return Step::PASS;
-  }
-  if (!closedWhenOff && !closedWhenOn && !closedWhenOffAgain) {
-    return Step::NO_ANSWER;
-  }
-  return Step::FAIL;
+  return offOnOff(closedWhenOff, closedWhenOn, closedWhenOffAgain);
 }
 
 // The eight levels sent through the closed relay, first bit first: both
@@ -94,22 +101,34 @@ inline Step outputLevels(uint16_t low, uint16_t idle, uint16_t high) {
   return inOrder && low <= MAX_LOW ? Step::PASS : Step::FAIL;
 }
 
+// The lowest and the highest of some readings: both 0 when there are none.
+struct Range {
+  uint16_t lowest;
+  uint16_t highest;
+};
+
+inline Range rangeOf(const uint16_t* readings, uint8_t count) {
+  Range range = {0, 0};
+  if (count == 0) {
+    return range;
+  }
+  range.lowest = readings[0];
+  range.highest = readings[0];
+  for (uint8_t i = 1; i < count; i++) {
+    if (readings[i] < range.lowest) {
+      range.lowest = readings[i];
+    }
+    if (readings[i] > range.highest) {
+      range.highest = readings[i];
+    }
+  }
+  return range;
+}
+
 // The difference between the highest and the lowest of some readings.
 inline uint16_t spread(const uint16_t* readings, uint8_t count) {
-  if (count == 0) {
-    return 0;
-  }
-  uint16_t lowest = readings[0];
-  uint16_t highest = readings[0];
-  for (uint8_t i = 1; i < count; i++) {
-    if (readings[i] < lowest) {
-      lowest = readings[i];
-    }
-    if (readings[i] > highest) {
-      highest = readings[i];
-    }
-  }
-  return (uint16_t)(highest - lowest);
+  const Range range = rangeOf(readings, count);
+  return (uint16_t)(range.highest - range.lowest);
 }
 
 // Readings of a level that is held.
@@ -124,13 +143,7 @@ inline Step steady(const uint16_t* readings, uint8_t count) {
 // Whether the flip-flop was set with the input quiet, then after pulses,
 // then after the write that clears it.
 inline Step inputLatch(bool setWhenQuiet, bool setAfterPulses, bool setAfterClear) {
-  if (!setWhenQuiet && setAfterPulses && !setAfterClear) {
-    return Step::PASS;
-  }
-  if (!setWhenQuiet && !setAfterPulses && !setAfterClear) {
-    return Step::NO_ANSWER;
-  }
-  return Step::FAIL;
+  return offOnOff(setWhenQuiet, setAfterPulses, setAfterClear);
 }
 
 // ---------------------------------------------------------------------------
