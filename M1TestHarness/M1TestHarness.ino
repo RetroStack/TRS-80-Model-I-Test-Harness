@@ -181,20 +181,21 @@ void setup() {
 
   // Who is speaking, before anything else writes to the log: a captured log
   // starts with what a support request has to say about the firmware.
-  Globals.logger.infoF(F("Boot: %S %S"), Text::productName(), GlobalsClass::VERSION);
+  logInfo(TX("Boot: %S %S"), Text::productName(), GlobalsClass::VERSION);
   // The library's commit too: a log of a harness that never reaches About
   // has no report to name it.
-  Globals.logger.infoF(F("Boot: build %S (%S), library %u.%u.%u %S"), GlobalsClass::BUILD_ID,
+  logInfo(TX("Boot: build %S (%S), library %u.%u.%u %S"), GlobalsClass::BUILD_ID,
 #ifdef PLATFORMIO_COMPILATION
-                       F("PlatformIO"),
+          F("PlatformIO"),
 #else
-                       F("Arduino"),
+          F("Arduino"),
 #endif
-                       Model1.getVersionMajor(), Model1.getVersionMinor(),
-                       Model1.getVersionRevision(),
-                       (const __FlashStringHelper*)GlobalsClass::LIBRARY_ID);
+          Model1.getVersionMajor(), Model1.getVersionMinor(), Model1.getVersionRevision(),
+          (const __FlashStringHelper*)GlobalsClass::LIBRARY_ID);
 
   startLibrary();
+  // F(), not TX(): the generated PackedTexts.h quotes every packed text, and
+  // "OCR2A=" there would read as a write to Timer 2 (check.sh, rule 14).
   Globals.logger.infoF(F("Boot: DRAM refresh OCR2A=%u"), (unsigned int)OCR2A);
 
   if (!M1Shield.begin(displayProvider)) {
@@ -203,13 +204,13 @@ void setup() {
     // can be drawn - drawing would go through a display that does not exist.
     // The log says so, the LED shows it, and no screen is opened; loop() runs
     // without one.
-    Globals.logger.errF(F("Boot: display %s did not start. Check HARNESS_DISPLAY in config.h"),
-                        displayProvider.getName());
+    logErr(TX("Boot: display %s did not start. Check HARNESS_DISPLAY in config.h"),
+           displayProvider.getName());
     StatusLed::show(TestOutcome::FAIL);
     return;
   }
-  Globals.logger.infoF(F("Boot: display %s, %ux%u"), displayProvider.getName(),
-                       M1Shield.getScreenWidth(), M1Shield.getScreenHeight());
+  logInfo(TX("Boot: display %s, %ux%u"), displayProvider.getName(), M1Shield.getScreenWidth(),
+          M1Shield.getScreenHeight());
 
   // The joystick is an optional module: switched on only where one is
   // found (JoystickPresence.h). Without one its inputs float.
@@ -219,8 +220,8 @@ void setup() {
   if (joystickFound) {
     M1Shield.activateJoystick();
   }
-  Globals.logger.infoF(F("Boot: joystick %S x=%u y=%u"), joystickFound ? F("found") : F("none"),
-                       joystickX, joystickY);
+  logInfo(TX("Boot: joystick %S x=%u y=%u"), joystickFound ? F("found") : F("none"), joystickX,
+          joystickY);
 
   // The logo, for HARNESS_BOOT_LOGO_MS or until a button is pressed.
   drawLogo(displayProvider.getGFX(), displayProvider.getScreenWidth(),
@@ -232,7 +233,7 @@ void setup() {
     delay(10);
   }
 
-  Globals.logger.infoF(F("Boot: free RAM %u bytes"), freeRamBytes());
+  logInfo(TX("Boot: free RAM %u bytes"), freeRamBytes());
 
   // Start with the welcome console
   Screen* first = makeScreen<WelcomeConsole>();

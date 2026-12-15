@@ -266,8 +266,8 @@ void RAMTestSuiteConsole::_printPasses() {
 
 void RAMTestSuiteConsole::_printStartPrompt() {
   printWrappedIn(*this, Ink::WARN,
-                 _area == TestArea::VRAM ? F("This test overwrites the video RAM.")
-                                         : F("This test overwrites the tested RAM."));
+                 _area == TestArea::VRAM ? TX("This test overwrites the video RAM.")
+                                         : TX("This test overwrites the tested RAM."));
   printWrapped(*this, powerCycleNotice());
   println();
 
@@ -829,7 +829,7 @@ void RAMTestSuiteConsole::_printSummary(bool clear) {
     // One wrong read is counted once here and once for each of its wrong
     // bits above. A cell that is bad is read wrong by most of the passes, so
     // this is not a number of bad cells.
-    print(F("Wrong reads: "));
+    printText(*this, TX("Wrong reads: "));
     setInk(*this, inkOf(run.outcome));
     println(run.totalErrors);
     setTextInk(*this);
@@ -847,7 +847,7 @@ void RAMTestSuiteConsole::_printSummary(bool clear) {
     } else if (run.outcome == TestOutcome::FAIL) {
       // Where the first wrong read was: a count alone cannot tell one stuck
       // cell from a row of them.
-      print(F("First: "));
+      printText(*this, TX("First: "));
       printHex(*this, run.firstAddress, 4);
       printText(*this, TX(" exp 0x"));
       printHex(*this, run.firstExpected, 2);

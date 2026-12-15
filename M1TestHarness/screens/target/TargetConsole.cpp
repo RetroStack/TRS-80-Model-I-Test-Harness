@@ -28,12 +28,12 @@ namespace {
 // A sign, on the panels that show them: the small ones have room for the
 // proposal and the buttons only, and the log line "Target: ras=..." has
 // every sign.
-void targetPrintSign(ConsoleScreen& console, const __FlashStringHelper* what, bool seen,
-                     const __FlashStringHelper* yes, const __FlashStringHelper* no) {
+void targetPrintSign(ConsoleScreen& console, PackedText what, bool seen, PackedText yes,
+                     PackedText no) {
   setTextInk(console);
-  console.print(what);
+  printText(console, what);
   setInk(console, seen ? Ink::VALUE : Ink::TEXT);
-  console.println(seen ? yes : no);
+  printLine(console, seen ? yes : no);
 }
 
 }  // namespace
@@ -193,11 +193,11 @@ void TargetConsole::_ask() {
     }
   } else {
     // Then what was heard and asked.
-    const __FlashStringHelper* still = F("is still");
-    targetPrintSign(*this, F("RAS* "), signs.rasMoves, F("moves"), still);
-    targetPrintSign(*this, F("RD* "), signs.rdMoves, F("moves"), still);
-    targetPrintSign(*this, F("Pin 39 "), signs.pin39Low, F("at ground: a main board"),
-                    F("not at ground"));
+    const PackedText still = TX("is still");
+    targetPrintSign(*this, TX("RAS* "), signs.rasMoves, TX("moves"), still);
+    targetPrintSign(*this, TX("RD* "), signs.rdMoves, TX("moves"), still);
+    targetPrintSign(*this, TX("Pin 39 "), signs.pin39Low, TX("at ground: a main board"),
+                    TX("not at ground"));
     if (stopped == Stopped::OUTWARD_SEEN) {
       printWrappedIn(*this, Ink::FAIL,
                      TX("RD* moves and RAS* never does: the outward connector of an Expansion "
@@ -213,21 +213,21 @@ void TargetConsole::_ask() {
       printBusRefused(*this);
       printWrappedIn(*this, Ink::PROMPT, TX("Nothing asked: say what is there."));
     } else {
-      const __FlashStringHelper* silent = F("is silent");
-      targetPrintSign(*this, F("ROM's place "), signs.romDrives, F("answers"), silent);
-      targetPrintSign(*this, F("Keyboard port "), signs.keyboardDrives, F("answers"), silent);
+      const PackedText silent = TX("is silent");
+      targetPrintSign(*this, TX("ROM's place "), signs.romDrives, TX("answers"), silent);
+      targetPrintSign(*this, TX("Keyboard port "), signs.keyboardDrives, TX("answers"), silent);
       if (wrHeldLow) {
         setTextInk(*this);
-        print(F("Interface clock "));
+        printText(*this, TX("Interface clock "));
         printLineIn(*this, Ink::WARN, TX("not asked: WR* is LOW"));
       } else {
-        targetPrintSign(*this, F("Interface clock "), signs.timerAnswers, F("ticks"), silent);
+        targetPrintSign(*this, TX("Interface clock "), signs.timerAnswers, TX("ticks"), silent);
       }
       if (memory.asked) {
-        targetPrintSign(*this, F("Memory 8000-FFFF "), memory.high, F("answers"), silent);
+        targetPrintSign(*this, TX("Memory 8000-FFFF "), memory.high, TX("answers"), silent);
       }
       if (memory.high) {
-        targetPrintSign(*this, F("Memory at 4000 "), memory.low, F("answers"), silent);
+        targetPrintSign(*this, TX("Memory at 4000 "), memory.low, TX("answers"), silent);
       }
     }
     println();

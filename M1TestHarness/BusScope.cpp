@@ -183,8 +183,8 @@ void printBusRefused(ConsoleScreen& screen) {
     return;
   }
   printWrappedIn(screen, Ink::TEXT,
-                 outward ? F("Target is EI outward: move the cable, then run Target.")
-                         : F("TEST* reads LOW, or does not go LOW: Bus Check says which."));
+                 outward ? TX("Target is EI outward: move the cable, then run Target.")
+                         : TX("TEST* reads LOW, or does not go LOW: Bus Check says which."));
 }
 
 void logBusSkipped(const __FlashStringHelper* tag) {

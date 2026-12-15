@@ -7,6 +7,7 @@
 #include "../../Buttons.h"
 #include "../../KeyTestState.h"
 #include "../../KeyboardEvidence.h"
+#include "../../PackedText.h"
 #include "../../Timing.h"
 
 // The keyboard test: every key of the Model I's keyboard, marked while it is
@@ -96,7 +97,7 @@ class KeyboardTester : public ContentScreen {
   void _setFooter();
   void _readKeysAtEntry();
   void _pollKeys();
-  void _logRow(const __FlashStringHelper* text, uint8_t row, uint8_t mask);
+  void _logRow(PackedText text, uint8_t row, uint8_t mask);
   void _logSummary();
   void _openDone();
   void _seenOnDone();

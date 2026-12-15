@@ -236,7 +236,7 @@ void AboutConsole::_executeOnce() {
   // The gap between the top of the heap and the stack, now. Blocks that were
   // freed below the top of the heap count as used, so "used" is an upper
   // bound.
-  println(F("Memory:"));
+  printLine(*this, TX("Memory:"));
   const uint16_t freeMem = freeRamBytes();
   printText(*this, TX(" Free, heap to stack: "));
   print(freeMem);

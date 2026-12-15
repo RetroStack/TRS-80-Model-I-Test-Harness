@@ -48,7 +48,7 @@ void RAMTestSuiteConsole::_introDram() {
   }
 
   // What is about to be tested.
-  print(F("DRAM "));
+  printText(*this, TX("DRAM "));
   printRange(*this, MemoryMap::DRAM_START, (uint16_t)(MemoryMap::dramEnd(dramSizeKB) - 1));
   print(F(" ("));
   print(dramSizeKB);

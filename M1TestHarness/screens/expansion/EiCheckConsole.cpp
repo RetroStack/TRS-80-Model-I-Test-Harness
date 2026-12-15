@@ -77,10 +77,9 @@ void eiPrintCheck(ConsoleScreen& console, PackedText what, bool passed) {
                          : Text::outcomeWord(TestOutcome::FAIL));
 }
 
-void eiPrintStatus(ConsoleScreen& console, const __FlashStringHelper* what,
-                   const EiChecks::Status& status) {
+void eiPrintStatus(ConsoleScreen& console, PackedText what, const EiChecks::Status& status) {
   setTextInk(console);
-  console.print(what);
+  printText(console, what);
   setInk(console, Ink::DATA);
   printHex(console, status.value, 2);
   setTextInk(console);
@@ -543,9 +542,9 @@ void EiCheckConsole::_runCheck() {
   }
 
   // Shown, not judged.
-  eiPrintStatus(*this, F("Printer 37E8: "), printer);
-  eiPrintStatus(*this, F("Floppy 37EC: "), floppy);
-  eiPrintStatus(*this, F("Requests 37E0: "), requests);
+  eiPrintStatus(*this, TX("Printer 37E8: "), printer);
+  eiPrintStatus(*this, TX("Floppy 37EC: "), floppy);
+  eiPrintStatus(*this, TX("Requests 37E0: "), requests);
   setTextInk(*this);
   printText(*this, TX("37E1-37E3 as 37E0: "));
   setInk(*this, aliases == EiAliases::ALL ? Ink::VALUE : Ink::WARN);
@@ -553,9 +552,9 @@ void EiCheckConsole::_runCheck() {
   setTextInk(*this);
   printText(*this, TX("RS-232 E8-EB: "));
   setInk(*this, card == Rs232Check::Verdict::ODDLY ? Ink::WARN : Ink::VALUE);
-  println(card == Rs232Check::Verdict::NO_CARD   ? F("no card")
-          : card == Rs232Check::Verdict::ANSWERS ? F("a card answers")
-                                                 : F("answers oddly"));
+  printLine(*this, card == Rs232Check::Verdict::NO_CARD   ? TX("no card")
+                   : card == Rs232Check::Verdict::ANSWERS ? TX("a card answers")
+                                                          : TX("answers oddly"));
 
   println();
   printVerdict(*this, outcome);

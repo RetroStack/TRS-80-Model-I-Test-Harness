@@ -236,9 +236,9 @@ class DiagnosisConsole::Page : public Ledger::Reader {
       _headed = (uint8_t)kind;
       _console.println();
       printWrappedIn(_console, Ink::WARN,
-                     kind == Ledger::Failure::NOT_EXPLAINED ? F("FAILED, AND NO PART EXPLAINS IT")
-                     : kind == Ledger::Failure::COMES_AND_GOES ? F("COMES AND GOES")
-                                                               : F("FAILED"));
+                     kind == Ledger::Failure::NOT_EXPLAINED ? TX("FAILED, AND NO PART EXPLAINS IT")
+                     : kind == Ledger::Failure::COMES_AND_GOES ? TX("COMES AND GOES")
+                                                               : TX("FAILED"));
     }
     setTextInk(_console);
     _console.print(' ');
@@ -464,9 +464,9 @@ void DiagnosisConsole::_printClear() {
   logInfo(TX("Ledger: clear asked"));  // before a page that can wait for a button
   printWrappedIn(*this, Ink::WARN,
                  Ledger::hasAnything()
-                     ? F("Clear the ledger? Everything the tests recorded is forgotten, "
-                         "with the results beside the menu rows and a swap being judged.")
-                     : F("Clear the ledger? Nothing is recorded."));
+                     ? TX("Clear the ledger? Everything the tests recorded is forgotten, "
+                          "with the results beside the menu rows and a swap being judged.")
+                     : TX("Clear the ledger? Nothing is recorded."));
   println();
   printWrappedIn(*this, Ink::PROMPT, TX("RIGHT: clear it. MENU: keep it."));
 }
@@ -519,10 +519,10 @@ void DiagnosisConsole::_executeOnce() {
     // An interface alone has no main board for HW Detection to probe: its
     // own check is the second test that says most there.
     printWrapped(*this, Globals.getTarget() == Target::Kind::EI_ALONE
-                            ? F("Nothing is recorded yet. Bus Check and EI Check are the two that "
-                                "say most; RIGHT opens the first.")
-                            : F("Nothing is recorded yet. Bus Check and HW Detection are the two "
-                                "that say most; RIGHT opens the first."));
+                            ? TX("Nothing is recorded yet. Bus Check and EI Check are the two "
+                                 "that say most; RIGHT opens the first.")
+                            : TX("Nothing is recorded yet. Bus Check and HW Detection are the two "
+                                 "that say most; RIGHT opens the first."));
     _next = (uint8_t)TestArea::BUS_CHECK;
     Ledger::logEmpty();
     printWrapped(*this, Text::pressMenuForBack());
@@ -578,8 +578,8 @@ void DiagnosisConsole::_executeOnce() {
   }
   // The smallest panels have no footer to say so.
   printWrapped(*this, _next != SwapCheck::NO_AREA
-                          ? F("RIGHT: the next test. LEFT: clear the ledger. MENU: back.")
-                          : F("LEFT: clear the ledger. MENU: back."));
+                          ? TX("RIGHT: the next test. LEFT: clear the ledger. MENU: back.")
+                          : TX("LEFT: clear the ledger. MENU: back."));
   if (_parts) {
     printWrapped(*this, TX("DOWN: every part, by state."));
 #if HARNESS_BOARD_MAP

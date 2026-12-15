@@ -40,7 +40,7 @@ void RAMTestSuiteConsole::_introVram() {
   _beginIntro();
 
   // What is about to be tested.
-  print(F("Video RAM "));
+  printText(*this, TX("Video RAM "));
   printRange(*this, MemoryMap::VIDEO_RAM_START, (uint16_t)(MemoryMap::VIDEO_RAM_END - 1));
   printText(*this, TX(" (1KB), "));
   _printPasses();

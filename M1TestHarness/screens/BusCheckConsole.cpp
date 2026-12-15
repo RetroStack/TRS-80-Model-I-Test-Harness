@@ -1391,10 +1391,10 @@ void BusCheckConsole::_printOverall(const Results& results, TestOutcome overall)
   printVerdict(*this, overall);
   if (overall == TestOutcome::PASS) {
     printWrapped(*this, results.resetRun
-                            ? F("No faults in the data, address, control and reset checks, and "
-                                "TEST* was released.")
-                            : F("No faults in the data, address and control checks, and TEST* "
-                                "was released."));
+                            ? TX("No faults in the data, address, control and reset checks, and "
+                                 "TEST* was released.")
+                            : TX("No faults in the data, address and control checks, and TEST* "
+                                 "was released."));
   } else if (overall == TestOutcome::INCONCLUSIVE) {
     printLine(*this, TX("No faults found;"));
     print(inconclusiveCount);

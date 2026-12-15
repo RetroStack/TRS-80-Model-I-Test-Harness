@@ -60,8 +60,8 @@ void GlobalsClass::setBoardRevision(BoardRevision rev) {
   if (rev == _boardRevision) {
     return;
   }
-  logger.infoF(F("Config: board revision %S -> %S"), getBoardRevisionString(),
-               getBoardRevisionString(rev));
+  logInfo(TX("Config: board revision %S -> %S"), getBoardRevisionString(),
+          getBoardRevisionString(rev));
   // The evidence stays. It is about the machine on the cable, which is the
   // same one; the revision says which parts stand behind it, and it is set
   // after the boot checks have run, every time the harness is switched on.
@@ -98,7 +98,7 @@ bool GlobalsClass::keepsEvidenceOf(TestArea area) const {
 bool GlobalsClass::recordEvidence(const Probes::Findings& findings, const __FlashStringHelper* from,
                                   TestArea area, bool completesArea) {
   if (!keepsEvidenceOf(area)) {
-    logger.warnF(F("Ledger: %S not kept, the target is %S"), from, getTargetString());
+    logWarn(TX("Ledger: %S not kept, the target is %S"), from, getTargetString());
     return false;
   }
   const uint8_t ran = findings.ran.count();
@@ -124,36 +124,36 @@ bool GlobalsClass::recordEvidence(const Probes::Findings& findings, const __Flas
     _areasFailed = (uint16_t)(_areasFailed | SwapCheck::bitOf(area));
   }
   if (failed == 0) {
-    logger.infoF(F("Ledger: %S, %u probes, %u failed"), from, ran, failed);
+    logInfo(TX("Ledger: %S, %u probes, %u failed"), from, ran, failed);
   } else {
     // What failed first, by the ledger's name, and how many more. A warning,
     // not an error: a board set to Rev A records the three lines it holds.
     char first[LedgerText::FAILURE_SIZE + 5];
     LedgerText::failures(findings.failed, first, sizeof(first));
-    logger.warnF(F("Ledger: %S, %u probes, %u failed: %s"), from, ran, failed, first);
+    logWarn(TX("Ledger: %S, %u probes, %u failed: %s"), from, ran, failed, first);
   }
   return true;
 }
 
 void GlobalsClass::noteMachineRan(const __FlashStringHelper* how) {
   if (!_evidence.machineRan) {
-    logger.infoF(F("Ledger: machine seen running its ROM (%S)"), how);
+    logInfo(TX("Ledger: machine seen running its ROM (%S)"), how);
   }
   _evidence.machineRan = true;
 }
 
 void GlobalsClass::setPictureJudged(bool right) {
   if (right) {
-    logger.infoF(F("Ledger: picture judged right by the operator"));
+    logInfo(TX("Ledger: picture judged right by the operator"));
   } else {
-    logger.warnF(F("Ledger: picture judged wrong by the operator"));
+    logWarn(TX("Ledger: picture judged wrong by the operator"));
   }
   _evidence.pictureGood = right;
 }
 
 void GlobalsClass::_forgetEvidence() {
   if (!_evidence.empty()) {
-    logger.infoF(F("Ledger: cleared"));
+    logInfo(TX("Ledger: cleared"));
   }
   _evidence.clear();
   _areasRecorded = 0;
@@ -178,7 +178,7 @@ void GlobalsClass::_forgetForBoard(const __FlashStringHelper* setting) {
 // when there was evidence, and right after "Swap: entered" there is none.
 void GlobalsClass::_forgetSwap() {
   if (_swap.pending) {
-    logger.infoF(F("Swap: dropped"));
+    logInfo(TX("Swap: dropped"));
   }
   _swap.clear();
 }
@@ -190,7 +190,7 @@ void GlobalsClass::clearEvidence() {
   if (_evidence.empty()) {
     for (uint8_t area = 0; area < TEST_AREA_COUNT; area++) {
       if (_lastOutcome[area] != 0) {
-        logger.infoF(F("Ledger: cleared"));
+        logInfo(TX("Ledger: cleared"));
         break;
       }
     }
@@ -255,7 +255,7 @@ void GlobalsClass::setTarget(Target::Kind target) {
   if (target == _target) {
     return;
   }
-  logger.infoF(F("Config: target %S -> %S"), getTargetString(), getTargetString(target));
+  logInfo(TX("Config: target %S -> %S"), getTargetString(), getTargetString(target));
   _target = target;
   clearEvidence();  // what was found out was found out about something else
 }
@@ -277,7 +277,7 @@ void GlobalsClass::setHasLowerCaseMod(bool hasLowerCase) {
   if (hasLowerCase == _hasLowerCaseMod) {
     return;
   }
-  logger.infoF(F("Config: lower-case mod %S"), hasLowerCase ? F("No -> Yes") : F("Yes -> No"));
+  logInfo(TX("Config: lower-case mod %S"), hasLowerCase ? F("No -> Yes") : F("Yes -> No"));
   _hasLowerCaseMod = hasLowerCase;
   // Bit 6 of video RAM is then a chip that no table of parts has: what was
   // found of it before goes (ProbeEvidence::keepForBoard).
@@ -310,7 +310,7 @@ void GlobalsClass::setDRAMSizeKB(uint16_t sizeKB) {
   if (sizeKB == _dramSizeKB) {
     return;
   }
-  logger.infoF(F("Config: DRAM size %uKB -> %uKB"), _dramSizeKB, sizeKB);  // 0KB: not set
+  logInfo(TX("Config: DRAM size %uKB -> %uKB"), _dramSizeKB, sizeKB);  // 0KB: not set
   _dramSizeKB = sizeKB;
 }
 

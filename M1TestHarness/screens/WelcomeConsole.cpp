@@ -35,11 +35,11 @@ void WelcomeConsole::_executeOnce() {
 
   Paging::newPage(*this);
   // What both layouts show.
-  const __FlashStringHelper* harness = F("Test Harness ");
-  const __FlashStringHelper* overwrites = F("Tests overwrite the Model I's memory.");
+  const PackedText harness = TX("Test Harness ");
+  const PackedText overwrites = TX("Tests overwrite the Model I's memory.");
   if (isSmallDisplay()) {
     setTextInk(*this);
-    print(harness);
+    printText(*this, harness);
     println(reinterpret_cast<const __FlashStringHelper*>(GlobalsClass::VERSION));
     printWrappedIn(*this, Ink::WARN, overwrites);
     printWrappedIn(*this, Ink::PROMPT, TX("Target, bus check in 5 s. MENU: main menu."));
@@ -53,7 +53,7 @@ void WelcomeConsole::_executeOnce() {
 
   setTextSize(1);
   setTextInk(*this);
-  print(harness);
+  printText(*this, harness);
   println(reinterpret_cast<const __FlashStringHelper*>(GlobalsClass::VERSION));
   println();
   printWrapped(*this, TX("Tests the Model I through its edge connector, one feature at a time."));

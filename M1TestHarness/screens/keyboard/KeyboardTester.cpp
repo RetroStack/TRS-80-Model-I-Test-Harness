@@ -149,7 +149,7 @@ void KeyboardTester::_readKeysAtEntry() {
     return;
   }
   for (uint8_t row = 0; row < KeyboardLayout::ROWS; row++) {
-    _logRow(F("Keyboard: closed at entry, row %u (%04X): %s"), row, _keys.closedAtEntry(row));
+    _logRow(TX("Keyboard: closed at entry, row %u (%04X): %s"), row, _keys.closedAtEntry(row));
   }
   if (_keys.everyPositionClosedAtEntry()) {
     logWarn(TX("Keyboard: every position reads closed - Model I off, or a bus or decode fault"));
@@ -158,13 +158,13 @@ void KeyboardTester::_readKeysAtEntry() {
 
 // One warning for the keys in `mask` of a row; nothing for an empty mask.
 // The text takes the row, its address and the keys' labels.
-void KeyboardTester::_logRow(const __FlashStringHelper* text, uint8_t row, uint8_t mask) {
+void KeyboardTester::_logRow(PackedText text, uint8_t row, uint8_t mask) {
   if (mask == 0) {
     return;
   }
   char labels[KeyTest::ROW_LABELS_SIZE];
   KeyTest::formatLabels(row, mask, labels);
-  Globals.logger.warnF(text, row, KeyboardLayout::rowAddress(row), labels);
+  logWarn(text, row, KeyboardLayout::rowAddress(row), labels);
 }
 
 // What the test found, for the serial log: the keys nobody pressed are the
@@ -178,14 +178,14 @@ void KeyboardTester::_logSummary() {
   logInfo(TX("Keyboard: %u of %u keys pressed"), tested, KeyTest::State::keyCount());
 
   for (uint8_t row = 0; row < KeyboardLayout::ROWS; row++) {
-    _logRow(F("Keyboard: still closed since entry, row %u (%04X): %s"), row,
+    _logRow(TX("Keyboard: still closed since entry, row %u (%04X): %s"), row,
             _keys.closedAtEntry(row));
   }
   if (tested == 0) {
     return;  // nobody tried: a list of all keys says nothing
   }
   for (uint8_t row = 0; row < KeyboardLayout::ROWS; row++) {
-    _logRow(F("Keyboard: not pressed, row %u (%04X): %s"), row, _keys.notPressed(row));
+    _logRow(TX("Keyboard: not pressed, row %u (%04X): %s"), row, _keys.notPressed(row));
   }
 
   // Keys that fail together usually share what selects or reads them.
