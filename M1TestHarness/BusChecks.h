@@ -158,11 +158,6 @@ struct MegaPins {
   }
 };
 
-static uint8_t controlLineName(uint8_t line, char* out) {
-  strcpy_P(out, (PGM_P)ControlLines::name((ControlLine)line));
-  return (uint8_t)strlen(out);
-}
-
 // How many of CONFIRM_LOOPS samples of the TEST* pin, CONFIRM_DELAY ms apart,
 // read LOW.
 static uint16_t testLowSamples() {
@@ -319,7 +314,7 @@ static uint8_t crosstalkLineName(uint8_t line, char* out) {
   if (line < Crosstalk::CONTROL_FIRST) {
     return LineList::addressLineName((uint8_t)(line - Crosstalk::ADDRESS_FIRST), out);
   }
-  return controlLineName((uint8_t)(line - Crosstalk::CONTROL_FIRST), out);
+  return LineList::controlLineName((uint8_t)(line - Crosstalk::CONTROL_FIRST), out);
 }
 
 static ControlBusVerificationResult verifyControlBus(const Target::BusCheckPlan& plan) {

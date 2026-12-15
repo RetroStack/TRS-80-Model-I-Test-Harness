@@ -71,10 +71,8 @@ void scopeSignalLabel(uint8_t index, bool marker, char* out) {
 
 // The full name of the control line behind a trace, for the log: "INT_ACK*".
 uint8_t scopeControlLineName(uint8_t trace, char* out) {
-  const ControlLine line =
-      (ControlLine)pgm_read_byte(&SCOPE_CONTROL_LINES[trace - SCOPE_CONTROL_FIRST]);
-  strcpy_P(out, (PGM_P)ControlLines::name(line));
-  return (uint8_t)strlen(out);
+  return LineList::controlLineName(pgm_read_byte(&SCOPE_CONTROL_LINES[trace - SCOPE_CONTROL_FIRST]),
+                                   out);
 }
 
 }  // namespace

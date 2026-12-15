@@ -34,6 +34,19 @@ uint16_t colour(uint16_t rgb565) {
   return M1Shield.convertColor(rgb565);
 }
 
+// A part's look in a box: its outline, or the box filled, with a white frame
+// when FRAMED. The map and its legend draw it alike.
+void drawLook(Adafruit_GFX& gfx, int16_t x, int16_t y, int16_t w, int16_t h, BoardMap::Look look) {
+  if (look.style == BoardMap::OUTLINE) {
+    gfx.drawRect(x, y, w, h, colour(look.colour));
+    return;
+  }
+  gfx.fillRect(x, y, w, h, colour(look.colour));
+  if (look.style == BoardMap::FRAMED) {
+    gfx.drawRect(x, y, w, h, colour(BoardMap::WHITE));
+  }
+}
+
 // What drawing a board needs while the ledger visits its parts.
 struct Drawing {
   BoardMap::Layout layout;
@@ -51,16 +64,7 @@ void drawPart(const char* ref, uint8_t state, void* context) {
   }
   const BoardMap::Pixels p =
       BoardMap::place(drawing.fit, drawing.layout, BoardMap::boxAt(drawing.layout, (uint8_t)index));
-  const BoardMap::Look look = BoardMap::lookOf(state);
-  Adafruit_GFX& gfx = M1Shield.getGFX();
-  if (look.style == BoardMap::OUTLINE) {
-    gfx.drawRect(p.x, p.y, (int16_t)p.w, (int16_t)p.h, colour(look.colour));
-  } else {
-    gfx.fillRect(p.x, p.y, (int16_t)p.w, (int16_t)p.h, colour(look.colour));
-    if (look.style == BoardMap::FRAMED) {
-      gfx.drawRect(p.x, p.y, (int16_t)p.w, (int16_t)p.h, colour(BoardMap::WHITE));
-    }
-  }
+  drawLook(M1Shield.getGFX(), p.x, p.y, (int16_t)p.w, (int16_t)p.h, BoardMap::lookOf(state));
   if (state == (uint8_t)Diagnosis::PartState::SUSPECT) {
     const uint8_t used = (uint8_t)strlen(drawing.suspects);
     if (used + strlen(ref) + 2 < sizeof(drawing.suspects) - 4) {
@@ -79,16 +83,8 @@ void drawPart(const char* ref, uint8_t state, void* context) {
 // One entry of the legend: a swatch in the state's look, and its word.
 int16_t legendEntry(int16_t x, int16_t y, uint8_t state, const __FlashStringHelper* word) {
   Adafruit_GFX& gfx = M1Shield.getGFX();
-  const BoardMap::Look look = BoardMap::lookOf(state);
   gfx.fillRect(x, y, 7, 7, colour(BoardMap::PCB));
-  if (look.style == BoardMap::OUTLINE) {
-    gfx.drawRect(x, y, 7, 7, colour(look.colour));
-  } else {
-    gfx.fillRect(x, y, 7, 7, colour(look.colour));
-    if (look.style == BoardMap::FRAMED) {
-      gfx.drawRect(x, y, 7, 7, colour(BoardMap::WHITE));
-    }
-  }
+  drawLook(gfx, x, y, 7, 7, BoardMap::lookOf(state));
   gfx.setCursor((int16_t)(x + 9), y);
   gfx.setTextColor(colour(Ink::TEXT));
   gfx.print(word);

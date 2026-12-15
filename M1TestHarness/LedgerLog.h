@@ -37,6 +37,7 @@
 #include "./LedgerRead.h"
 #include "./Probes.h"
 #include "./SwapCheck.h"
+#include "./TextBuilder.h"
 #include "./test_types.h"
 
 // A format, or a text, in flash on the Mega and an ordinary string on a PC;
@@ -269,18 +270,14 @@ class LineWriter : public Reader {
 // ---------------------------------------------------------------------------
 
 // A set of probes as 2 x Probes::Set::BYTES hexadecimal digits (40), the
-// first byte first. The digit is TextBuilder.h's hexDigit() written out:
-// called, it made this 18 bytes longer.
+// first byte first.
 const uint8_t SET_TEXT_SIZE = 2 * Probes::Set::BYTES + 1;
 
 inline void setText(const Probes::Set& set, char* out) {
   for (uint8_t i = 0; i < Probes::Set::BYTES; i++) {
-    for (uint8_t half = 0; half < 2; half++) {
-      const uint8_t digit = (uint8_t)((half == 0 ? set.bits[i] >> 4 : set.bits[i]) & 0x0F);
-      out[2 * i + half] = (char)(digit < 10 ? '0' + digit : 'A' + digit - 10);
-    }
+    out = putHex(out, set.bits[i], 2);
   }
-  out[2 * Probes::Set::BYTES] = '\0';
+  *out = '\0';
 }
 
 // "Ledger: evidence target=2 board=4 ran=0 ...", the first line.

@@ -27,6 +27,7 @@
 
 #include "./FlashData.h"
 #include "./PartRef.h"
+#include "./TextBuilder.h"
 
 namespace MapLink {
 
@@ -156,13 +157,8 @@ class Builder {
   }
 
   void _number(uint16_t value) {
-    char digits[6];
-    uint8_t count = 0;
-    do {
-      digits[count++] = (char)('0' + value % 10);
-      value = (uint16_t)(value / 10);
-    } while (value != 0);
-    while (count != 0) {
+    char digits[DECIMAL_DIGITS];
+    for (uint8_t count = decimalDigits(value, digits); count != 0;) {
       _put(digits[--count]);
     }
   }

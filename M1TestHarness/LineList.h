@@ -1,7 +1,7 @@
 #ifndef LINE_LIST_H
 #define LINE_LIST_H
 
-// The text of a list of bus lines: "A1, A2, A12".
+// The names of the bus lines, and the text of a list of them: "A1, A2, A12".
 //
 // Every line carries its own name. A list that printed the prefix once and
 // then bare numbers ("A1 2") could not be told from a single line ("A12").
@@ -11,6 +11,10 @@
 // No Arduino dependency: the host tests in test/test_line_list run this.
 
 #include <stdint.h>
+
+#include "./ControlLine.h"
+#include "./FlashData.h"
+#include "./FlashList.h"
 
 namespace LineList {
 
@@ -38,6 +42,44 @@ inline uint8_t dataLineName(uint8_t index, char* out) {
 
 inline uint8_t addressLineName(uint8_t index, char* out) {
   return numberedName('A', index, out);
+}
+
+// The names of the twelve control lines, in ControlLine's order, for every
+// text that names one - a menu row, a result, a log line, the ledger: "RAS*",
+// "MUX", "CAS*", "RD*", "WR*", "IN*", "OUT*", "SYS_RES*", "INT_ACK*", "INT*",
+// "TEST*", "WAIT*". The asterisk marks a line whose active level is LOW; MUX
+// is the one that is active HIGH. A list in flash (FlashList.h), there once
+// however many files include this.
+inline const char* controlLineNames() {
+  static constexpr char NAMES[] PROGMEM =
+      "RAS*\0"
+      "MUX\0"
+      "CAS*\0"
+      "RD*\0"
+      "WR*\0"
+      "IN*\0"
+      "OUT*\0"
+      "SYS_RES*\0"
+      "INT_ACK*\0"
+      "INT*\0"
+      "TEST*\0"
+      "WAIT*\0";
+  static_assert(FlashList::entries(NAMES) == ControlLines::COUNT, "a name for every control line");
+  static_assert(FlashList::longest(NAMES) <= MAX_NAME_LENGTH, "a name fits MAX_NAME_LENGTH");
+  return NAMES;
+}
+
+// The name of control line `line` (ControlLine's order), as a Namer: at most
+// MAX_NAME_LENGTH characters, however long the name in flash.
+inline uint8_t controlLineName(uint8_t line, char* out) {
+  const char* name = FlashList::nth(controlLineNames(), line);
+  uint8_t length = 0;
+  for (char c = (char)pgm_read_byte(name); c != '\0' && length < MAX_NAME_LENGTH;
+       c = (char)pgm_read_byte(++name)) {
+    out[length++] = c;
+  }
+  out[length] = '\0';
+  return length;
 }
 
 // Writes one display line of the list to `out` (terminated; `out` must hold

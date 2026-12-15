@@ -219,7 +219,7 @@ void BusCheckConsole::_logBusResults(const Results& results) {
   BusChecks::logStuckLines(F("data"), results.data, 8, LineList::dataLineName);
   BusChecks::logStuckLines(F("address"), results.address, 16, LineList::addressLineName);
   BusChecks::logStuckLines(F("control"), results.control.lines, ControlLines::COUNT,
-                           BusChecks::controlLineName);
+                           LineList::controlLineName);
   if (results.heldAsRevA) {
     // The masks above are what is counted, without the three; these are
     // what was read, which the ledger keeps.
@@ -854,7 +854,7 @@ void BusCheckConsole::_printResults(const Results& results) {
   }
 
   if (_printBusSection(TX("Control Bus Results:"), results.control.lines, ControlLines::COUNT,
-                       BusChecks::controlLineName)) {
+                       LineList::controlLineName)) {
     // Not part of the failure, but worth knowing next to it.
     setInk(*this, Ink::WARN);
     if (results.control.intLow) {
@@ -921,11 +921,11 @@ void BusCheckConsole::_printResults(const Results& results) {
     _printLineList(notJudged, crosstalk.idleLow.data, 8, LineList::dataLineName);
     _printLineList(notJudged, crosstalk.idleLow.address, 16, LineList::addressLineName);
     _printLineList(notJudged, crosstalk.idleLow.control, ControlLines::COUNT,
-                   BusChecks::controlLineName);
+                   LineList::controlLineName);
     // Lines that nothing holds on this target, whatever they read: INT_ACK*
     // on an Expansion Interface alone.
     _printLineList(F("  Not judged: "), crosstalk.leftOut, ControlLines::COUNT,
-                   BusChecks::controlLineName);
+                   LineList::controlLineName);
   }
 
   _printSectionTitle(TX("TEST* Release:"));

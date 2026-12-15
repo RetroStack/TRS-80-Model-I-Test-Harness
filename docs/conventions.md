@@ -214,7 +214,7 @@ and button, and the three dots are the writer's to get right.
 | bus connector (`J2`) | own bus connector, input connector | The Expansion Interface's connector where the Model I's cable goes, and where the harness may go |
 | outward connector (`J3`) | expansion connector, pass-through connector, the one on the other side | The Expansion Interface's connector for devices behind it. The harness never goes there |
 | DRAM, VRAM, ROM | Dynamic RAM, Video Memory | "video RAM" in a sentence |
-| `TEST*`, `RD*`, `SYS_RES*` | TEST, Test signal, /RD | A line has the name of the schematic, with `*` for active-low. `ControlLines.h` holds the names; nothing else spells them |
+| `TEST*`, `RD*`, `SYS_RES*` | TEST, Test signal, /RD | A line has the name of the schematic, with `*` for active-low. `LineList.h` holds the control lines' names (`ControlLines::name()`, `LineList::controlLineName()`); nothing else spells them |
 | HIGH, LOW, Float | Active/Inactive, on/off, Hi-Z | The level on a line. The two driven levels are upper case |
 | Yes, No | Enabled/Disabled | Whether hardware is fitted or was detected |
 | On, Off | Active/Inactive | A switch the operator sets |

@@ -12,6 +12,7 @@
 #include "./FaultDictionary.h"
 #include "./FlashData.h"
 #include "./FlashList.h"
+#include "./LineList.h"
 #include "./PartRef.h"
 #include "./Probes.h"
 #include "./TextBuilder.h"
@@ -24,7 +25,6 @@ namespace LedgerText {
 
 const char HELD_HIGH[] PROGMEM = " held high";
 const char HELD_LOW[] PROGMEM = " held low";
-const char CONTROL_NAMES[] PROGMEM = "RAS*\0MUX\0CAS*\0RD*\0WR*\0IN*\0OUT*\0";
 const char OTHER_NAMES[] PROGMEM =
     "TEST* low at rest\0TEST* does not go low\0WAIT* held low\0INT* held low\0INT_ACK* held "
     "low\0SYS_RES* held low\0";
@@ -80,8 +80,8 @@ inline void failure(uint8_t probe, char* out, uint8_t size) {
       text.addFlash(group == Probes::ADDRESS_NOT_HIGH ? HELD_HIGH : HELD_LOW);
       break;
     case Probes::CONTROL_NOT_HIGH:
-    case Probes::CONTROL_NOT_LOW:
-      text.addFlash(nth(CONTROL_NAMES, index));
+    case Probes::CONTROL_NOT_LOW:  // RAS* to OUT*, numbered as ControlLine (ControlLine.h)
+      text.addFlash(nth(LineList::controlLineNames(), index));
       text.addFlash(group == Probes::CONTROL_NOT_HIGH ? HELD_HIGH : HELD_LOW);
       break;
     case Probes::OTHER_LINE:

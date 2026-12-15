@@ -289,7 +289,8 @@ uint8_t AdvancedSignalController::walkAllStep() const {
 void AdvancedSignalController::walkAllLineName(char* out) const {
   const BusWalk::WalkAllStep step = BusWalk::walkAll(_walkAllStep, _revA());
   if (step.line != BusWalk::NO_LINE) {
-    strcpy_P(out, (PGM_P)lineName((SignalRules::GeneratorLine)step.line));
+    LineList::controlLineName((uint8_t)siggenControlLine((SignalRules::GeneratorLine)step.line),
+                              out);
   } else if (_walkAllStep < BusWalk::ADDRESS_BITS) {
     LineList::addressLineName(_walkAllStep, out);
   } else {

@@ -1,4 +1,5 @@
-// The text of a list of stuck bus lines (M1TestHarness/LineList.h).
+// The names of the bus lines, and the text of a list of stuck ones
+// (M1TestHarness/LineList.h).
 //
 // The bus diagnostic used to print the prefix once and then bare numbers:
 // address lines 1 and 2 stuck read "A1 2", the same as line 12. Each line now
@@ -103,6 +104,32 @@ void test_every_piece_fits_and_no_name_is_split_for_any_mask_and_width() {
   }
 }
 
+// Each control line by the name the firmware gives it everywhere, in
+// ControlLine's order, from the one list in flash.
+void test_every_control_line_has_its_name() {
+  const struct {
+    ControlLine line;
+    const char* name;
+  } LINES[] = {
+      {ControlLine::RAS, "RAS*"},         {ControlLine::MUX, "MUX"},
+      {ControlLine::CAS, "CAS*"},         {ControlLine::RD, "RD*"},
+      {ControlLine::WR, "WR*"},           {ControlLine::IN, "IN*"},
+      {ControlLine::OUT, "OUT*"},         {ControlLine::SYS_RES, "SYS_RES*"},
+      {ControlLine::INT_ACK, "INT_ACK*"}, {ControlLine::INT, "INT*"},
+      {ControlLine::TEST, "TEST*"},       {ControlLine::WAIT, "WAIT*"},
+  };
+  TEST_ASSERT_EQUAL_UINT8(ControlLines::COUNT, sizeof(LINES) / sizeof(LINES[0]));
+  for (const auto& expected : LINES) {
+    char out[LineList::MAX_NAME_LENGTH + 1];
+    memset(out, 'x', sizeof(out));
+    const uint8_t length = LineList::controlLineName((uint8_t)expected.line, out);
+    TEST_ASSERT_EQUAL_STRING(expected.name, out);
+    TEST_ASSERT_EQUAL_UINT8(strlen(expected.name), length);
+    TEST_ASSERT_EQUAL_STRING(expected.name,
+                             FlashList::nth(LineList::controlLineNames(), (uint8_t)expected.line));
+  }
+}
+
 void test_a_name_longer_than_the_piece_is_still_written() {
   char text[16];
   const uint8_t next = LineList::format(controlName, 0x0180, 12, 0, 4, text);
@@ -120,5 +147,6 @@ int main(int, char**) {
   RUN_TEST(test_a_long_list_is_cut_between_names);
   RUN_TEST(test_every_piece_fits_and_no_name_is_split_for_any_mask_and_width);
   RUN_TEST(test_a_name_longer_than_the_piece_is_still_written);
+  RUN_TEST(test_every_control_line_has_its_name);
   return UNITY_END();
 }

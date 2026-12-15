@@ -49,8 +49,9 @@ void releaseBusControl();
 
 // The line's name, for every text that names it - a menu row, a result, a
 // log line: "RAS*", "MUX", "CAS*", "RD*", "WR*", "IN*", "OUT*", "SYS_RES*",
-// "INT_ACK*", "INT*", "TEST*", "WAIT*". The asterisk marks a line whose
-// active level is LOW; MUX is the one that is active HIGH.
+// "INT_ACK*", "INT*", "TEST*", "WAIT*", from LineList::controlLineNames().
+// The asterisk marks a line whose active level is LOW; MUX is the one that
+// is active HIGH.
 const __FlashStringHelper* name(ControlLine line);
 
 // The line in at most three characters, for a label with no room for its

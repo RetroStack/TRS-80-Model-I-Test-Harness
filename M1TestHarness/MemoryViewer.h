@@ -150,16 +150,8 @@ const uint8_t ASCII_TEXT_SIZE = MAX_BYTES_PER_LINE + 2;    // a space, one chara
 const uint8_t POSITION_TEXT_SIZE = 18;                     // "XXXX-XXXX of XXXX"
 
 // "4000: " - four hex digits, then a colon and a space.
-inline char* putHex16(uint16_t value, char* out) {
-  *out++ = hexDigit((uint8_t)(value >> 12));
-  *out++ = hexDigit((uint8_t)((value >> 8) & 0x0F));
-  *out++ = hexDigit((uint8_t)((value >> 4) & 0x0F));
-  *out++ = hexDigit((uint8_t)(value & 0x0F));
-  return out;
-}
-
 inline void formatAddress(uint16_t address, char* out) {
-  out = putHex16(address, out);
+  out = putHex(out, address, 4);
   *out++ = ':';
   *out++ = ' ';
   *out = '\0';
@@ -172,9 +164,9 @@ inline void formatPosition(uint16_t current, uint32_t end, uint16_t pageSize, bo
                            char* out) {
   const uint32_t pageEnd = (uint32_t)current + pageSize;
   const uint16_t last = (uint16_t)((pageEnd < end ? pageEnd : end) - 1);
-  out = putHex16(current, out);
+  out = putHex(out, current, 4);
   *out++ = '-';
-  out = putHex16(last, out);
+  out = putHex(out, last, 4);
   if (compact) {
     *out++ = '/';
   } else {
@@ -183,7 +175,7 @@ inline void formatPosition(uint16_t current, uint32_t end, uint16_t pageSize, bo
     *out++ = 'f';
     *out++ = ' ';
   }
-  out = putHex16((uint16_t)(end - 1), out);
+  out = putHex(out, (uint16_t)(end - 1), 4);
   *out = '\0';
 }
 
@@ -194,8 +186,7 @@ inline void formatHex(uint16_t lineAddress, uint8_t count, uint16_t start, uint3
                       const uint8_t* bytes, char* out) {
   for (uint8_t i = 0; i < count; i++) {
     if (inRegion((uint16_t)(lineAddress + i), start, end)) {
-      *out++ = hexDigit((uint8_t)(bytes[i] >> 4));
-      *out++ = hexDigit((uint8_t)(bytes[i] & 0x0F));
+      out = putHex(out, bytes[i], 2);
     } else {
       *out++ = '-';
       *out++ = '-';
@@ -245,12 +236,11 @@ inline uint8_t dumpLineBytes(uint16_t address, uint32_t end) {
 // "0000: F3 AF C3 74" - the address, then `count` bytes with a space between
 // them and none at the end. `out` holds DUMP_LINE_SIZE characters.
 inline void formatDumpLine(uint16_t address, uint8_t count, const uint8_t* bytes, char* out) {
-  out = putHex16(address, out);
+  out = putHex(out, address, 4);
   *out++ = ':';
   for (uint8_t i = 0; i < count && i < DUMP_BYTES_PER_LINE; i++) {
     *out++ = ' ';
-    *out++ = hexDigit((uint8_t)(bytes[i] >> 4));
-    *out++ = hexDigit((uint8_t)(bytes[i] & 0x0F));
+    out = putHex(out, bytes[i], 2);
   }
   *out = '\0';
 }

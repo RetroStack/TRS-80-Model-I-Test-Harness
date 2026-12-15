@@ -23,9 +23,7 @@ bool HeldLineGate::heldLine(bool writesData, char name[LineList::MAX_NAME_LENGTH
       LineList::dataLineName(line.index, name);
       return true;
     default:
-      strncpy_P(name, (const char*)ControlLines::name((ControlLine)line.index),
-                LineList::MAX_NAME_LENGTH);
-      name[LineList::MAX_NAME_LENGTH] = '\0';
+      LineList::controlLineName(line.index, name);
       return true;
   }
 }
