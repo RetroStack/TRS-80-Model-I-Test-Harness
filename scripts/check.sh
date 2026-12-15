@@ -225,9 +225,11 @@ fi
 #    the reference: the one CI installs. With another version, or none, the
 #    check is skipped here and CI is the judge.
 #      pip install clang-format==19.1.7
-#    CI installs it from .github/requirements-ci.txt; rule 21 holds that file to
-#    the version written here. Whether it is here is asked once: rules 10, 22
-#    and 23 run the generators, which format what they write with it.
+#    CI installs it from .github/requirements-ci.txt, and the generators format
+#    with the one .github/requirements-ci.in pins (scripts/clang_format_tool.py);
+#    rule 21 holds those files, and every version a script under scripts/
+#    writes, to the version written here. Whether it is here is asked once:
+#    rules 10, 22 and 23 run the generators, which format what they write with it.
 rule=7
 clang_format_version="19.1.7"
 clang_format="${CLANG_FORMAT:-clang-format}"
@@ -568,7 +570,8 @@ py_rule "log lines follow conventions 3.1 to 3.3; scenarios pin verdict levels a
 #     README.md state them as well, for the other build path and for whoever
 #     builds by hand, and have to agree. The Python packages are written once,
 #     in .github/requirements-ci.txt, and no workflow installs a library or a
-#     package any other way (scripts/check_pins.py).
+#     package any other way; clang-format's version, in requirements-ci.in and
+#     in the scripts, is rule 7's (scripts/check_pins.py).
 rule=21
 py_rule "platformio.ini, config.h and README.md state the versions CI installs" \
   "versions or installs that differ from .github/actions/arduino-setup and requirements-ci.txt:" \

@@ -31,7 +31,6 @@ import argparse
 import math
 import os
 import re
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -39,12 +38,13 @@ from pathlib import Path
 # Belt and braces: the commands that run it say python3 -B; this keeps a plain python3
 # from leaving __pycache__ in the repository, should it import a module of its own.
 sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import clang_format_tool  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 GENERATOR = "scripts/boardmap/gen_board_map.py"
 OUT = REPO / "M1TestHarness" / "BoardMaps.h"
 DICTIONARIES = REPO / "M1TestHarness" / "dictionaries"
-CLANG_FORMAT_VERSION = "19.1.7"
 
 # board -> (C++ name, KiCad project folder, .kicad_pcb in it, dictionary board names)
 BOARDS = [
@@ -307,17 +307,7 @@ def write_header(kicad):
 
 
 def formatted(text):
-    tool = os.environ.get("CLANG_FORMAT") or shutil.which("clang-format")
-    if not tool:
-        fail("clang-format %s wanted (set CLANG_FORMAT)" % CLANG_FORMAT_VERSION)
-    version = subprocess.run([tool, "--version"], capture_output=True, text=True).stdout
-    if CLANG_FORMAT_VERSION not in version.split():
-        fail("clang-format %s wanted, found %s" % (CLANG_FORMAT_VERSION, version.strip()))
-    result = subprocess.run([tool, "--assume-filename=%s" % OUT], input=text, capture_output=True,
-                            text=True, cwd=str(REPO))
-    if result.returncode != 0:
-        fail("clang-format failed: %s" % result.stderr.strip())
-    return result.stdout
+    return clang_format_tool.format_text(text, "M1TestHarness/BoardMaps.h", "gen_board_map.py")
 
 
 def main():

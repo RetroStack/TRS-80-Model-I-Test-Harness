@@ -124,7 +124,7 @@ one place. Change them together; `scripts/check.sh` fails where they differ.
 | Arduino AVR core, the libraries, arduino-cli | `.github/actions/arduino-setup/action.yml`; the libraries also in `platformio.ini`, the display drivers in `M1TestHarness/config.h`, both in `README.md` (rules 15, 21) | Both build paths, the nine displays, the short bench set on both images |
 | PlatformIO, and the Python packages it needs | `.github/requirements-ci.in`, compiled with their hashes into `requirements-ci.txt` by the command at its top (uv) (rule 21) | Both PlatformIO jobs |
 | simavr | `SIMAVR_COMMIT` in `sim/build_simavr.sh` | The whole bench and its self-test |
-| clang-format | `scripts/check.sh` (rule 7) and `.github/requirements-ci.in`, compiled as above (rule 21) | `scripts/check.sh`; a new version can format differently |
+| clang-format | `scripts/check.sh` (rule 7) and `.github/requirements-ci.in`, compiled as above; the generators `gen_board.py`, `gen_board_map.py`, `gen_texts.py` and `make_vectors.py` read the pin through `scripts/clang_format_tool.py`; `CLANG_FORMAT_VERSION` in `scripts/diagnosis/gen_dictionary.py` and the version `make_vectors.py`'s docstring names (rule 21) | `scripts/check.sh`, and every generator's output written again: a new version can format differently. `gen_dictionary.py` is a source of the fault tables, so a bump writes the tables again |
 | The actions | by commit SHA in the workflows and in `.github/actions/arduino-setup/` | Dependabot proposes updates monthly; read what changed before merging |
 
 ## Releases

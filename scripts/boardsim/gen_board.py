@@ -29,7 +29,6 @@ import argparse
 import hashlib
 import os
 import re
-import shutil
 import importlib.util
 import subprocess
 import sys
@@ -39,6 +38,8 @@ from pathlib import Path
 # from leaving __pycache__ beside parts.py, which it imports.
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import clang_format_tool  # noqa: E402
 import parts  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
@@ -440,32 +441,11 @@ class Model:
         return "\n".join(out) + "\n"
 
 
-CLANG_FORMAT_VERSION = "19.1.7"  # as .github/workflows/build.yml installs
-
-
-def formatter():
-    """clang-format of the version the repository is formatted with, asked
-    before a netlist is read."""
-    tool = os.environ.get("CLANG_FORMAT") or shutil.which("clang-format")
-    if not tool:
-        fail("clang-format %s wanted (pip install clang-format==%s, or set CLANG_FORMAT); "
-             "none found" % (CLANG_FORMAT_VERSION, CLANG_FORMAT_VERSION))
-    version = subprocess.run([tool, "--version"], capture_output=True, text=True).stdout.strip()
-    if CLANG_FORMAT_VERSION not in version.split():
-        fail("clang-format %s wanted (pip install clang-format==%s), found %s" %
-             (CLANG_FORMAT_VERSION, CLANG_FORMAT_VERSION, version or tool))
-    return tool
-
-
 def formatted(text):
     """The text as clang-format lays it out, so the repository's format check
-    accepts the generated file."""
-    tool = formatter()
-    result = subprocess.run([tool, "--assume-filename=%s" % (OUT_DIR / "Board.h")],
-                            input=text, capture_output=True, text=True, cwd=str(REPO))
-    if result.returncode != 0:
-        fail("clang-format failed: %s" % result.stderr.strip())
-    return result.stdout
+    accepts the generated file (scripts/clang_format_tool.py)."""
+    return clang_format_tool.format_text(text, "test/support/boardsim/boards/Board.h",
+                                         "gen_board.py")
 
 
 def main():
@@ -493,7 +473,7 @@ def main():
         if board_lines:
             fail("\n".join(board_lines))
         return
-    formatter()
+    clang_format_tool.tool("gen_board.py")  # asked before a netlist is read
     stale = []
     for key in args.boards:
         if key not in BOARDS:

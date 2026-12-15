@@ -15,12 +15,15 @@ then python3 scripts/generated_manifest.py --write.
 """
 
 import os
-import subprocess
 import sys
 from importlib.metadata import version as installed
 
 import qrcode
 import qrcodegen
+
+# It runs with -I, which leaves its own folder off the path.
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import clang_format_tool  # noqa: E402
 
 WANTED = {"qrcodegen": "1.8.0", "qrcode": "8.2"}
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -75,6 +78,7 @@ def main():
     for name, wanted in WANTED.items():
         if installed(name) != wanted:
             sys.exit("make_vectors.py: wants %s %s, not %s" % (name, wanted, installed(name)))
+    clang_format_tool.tool("make_vectors.py")  # asked before anything is written
     lines = [
         "// Written by scripts/qr/make_vectors.py from qrcodegen %s, checked against qrcode %s:"
         % (WANTED["qrcodegen"], WANTED["qrcode"]),
@@ -111,11 +115,9 @@ def main():
                 literal(text), 0xFF if mask is None else mask, version, size, chosen, name))
     lines += ["", "const QrVector QR_VECTORS[] = {"] + entries + ["};", "",
                                                                    "#endif  // QR_VECTORS_H", ""]
-    path = os.path.join(ROOT, OUT)
-    with open(path, "w", encoding="ascii") as handle:
-        handle.write("\n".join(lines))
-    clang_format = os.environ.get("CLANG_FORMAT", "clang-format")
-    subprocess.run([clang_format, "-i", path], check=True, cwd=ROOT)
+    text = clang_format_tool.format_text("\n".join(lines), OUT, "make_vectors.py")
+    with open(os.path.join(ROOT, OUT), "w", encoding="ascii") as handle:
+        handle.write(text)
     print("wrote %s: %d symbols" % (OUT, len(entries)))
     return 0
 

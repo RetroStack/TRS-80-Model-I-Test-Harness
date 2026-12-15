@@ -16,27 +16,26 @@ then changes only its own bytes. Choose them again when many texts have changed.
 
 A TX() text is ASCII from space to tilde, and '\\n'; it is written as string literals,
 adjacent ones joined, with no escape but \\n, \\\\, \\" and \\'. The output is formatted
-with clang-format 19.1.7 (CLANG_FORMAT, or the one on PATH), as the other generators'
-is.
+with the clang-format CI installs (CLANG_FORMAT, or the one on PATH), as the other
+generators' is: scripts/clang_format_tool.py.
 """
 
 import argparse
 import collections
 import os
 import re
-import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import c_source  # noqa: E402  the scanner check_log.py reads the sources with
+import clang_format_tool  # noqa: E402
 
 SOURCES = os.path.join(ROOT, "M1TestHarness")
 PAIRS_FILE = "scripts/texts/pairs.txt"
 HEADER = "M1TestHarness/PackedTexts.h"
 TABLES = "M1TestHarness/PackedTexts.cpp"
 TEST_TEXTS = "test/test_packed_text/texts.h"
-CLANG_FORMAT_VERSION = "19.1.7"
 
 # The bytes that are pairs (PackedTexts::isPair), in the order they are given out: 128 to
 # 255, then the control characters but 0 and '\n'.
@@ -371,19 +370,7 @@ def files_text(texts, pairs):
 
 
 def clang_format(text, path):
-    tool = os.environ.get("CLANG_FORMAT") or "clang-format"
-    try:
-        version = subprocess.run([tool, "--version"], capture_output=True, text=True).stdout
-    except OSError:
-        version = ""
-    if CLANG_FORMAT_VERSION not in version.split():
-        fail("clang-format %s wanted (pip install clang-format==%s, or set CLANG_FORMAT)"
-             % (CLANG_FORMAT_VERSION, CLANG_FORMAT_VERSION))
-    result = subprocess.run([tool, "--assume-filename=" + os.path.join(ROOT, path)],
-                            input=text, capture_output=True, text=True, cwd=ROOT)
-    if result.returncode != 0:
-        fail("clang-format failed: " + result.stderr)
-    return result.stdout
+    return clang_format_tool.format_text(text, path, "gen_texts.py")
 
 
 def main():
