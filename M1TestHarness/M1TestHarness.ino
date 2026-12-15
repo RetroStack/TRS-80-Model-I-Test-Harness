@@ -185,13 +185,8 @@ void setup() {
   // The library's commit too: a log of a harness that never reaches About
   // has no report to name it.
   logInfo(TX("Boot: build %S (%S), library %u.%u.%u %S"), GlobalsClass::BUILD_ID,
-#ifdef PLATFORMIO_COMPILATION
-          F("PlatformIO"),
-#else
-          F("Arduino"),
-#endif
-          Model1.getVersionMajor(), Model1.getVersionMinor(), Model1.getVersionRevision(),
-          (const __FlashStringHelper*)GlobalsClass::LIBRARY_ID);
+          GlobalsClass::buildPath(), Model1.getVersionMajor(), Model1.getVersionMinor(),
+          Model1.getVersionRevision(), (const __FlashStringHelper*)GlobalsClass::LIBRARY_ID);
 
   startLibrary();
   // F(), not TX(): the generated PackedTexts.h quotes every packed text, and

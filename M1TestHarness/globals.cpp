@@ -18,6 +18,16 @@ const char GlobalsClass::VERSION[] PROGMEM = "1.8.0";
 const char GlobalsClass::BUILD_ID[] PROGMEM = HARNESS_BUILD_ID;
 const char GlobalsClass::LIBRARY_ID[] PROGMEM = HARNESS_LIBRARY_ID;
 
+// PLATFORMIO is PlatformIO's, on every file; PLATFORMIO_COMPILATION is
+// src/main.cpp's, on the sketch alone. Either says the same of a build.
+const __FlashStringHelper* GlobalsClass::buildPath() {
+#ifdef PLATFORMIO
+  return F("PlatformIO");
+#else
+  return F("Arduino");
+#endif
+}
+
 GlobalsClass Globals;
 
 GlobalsClass::GlobalsClass()
@@ -253,6 +263,15 @@ static_assert(FlashList::entries(TARGET_NAMES) == (uint8_t)Target::Kind::COUNT &
                   (uint8_t)Target::Kind::UNKNOWN == 0 && (uint8_t)Target::Kind::PASS_THROUGH == 5,
               "TARGET_NAMES is in the order of Target::Kind");
 
+// A menu row's mark (Text::outcomeMark()) of a result kept as _lastOutcome
+// keeps one - 0: none, otherwise 1 + TestOutcome - or null for none.
+const __FlashStringHelper* markOfKept(uint8_t kept) {
+  if (kept == 0) {
+    return nullptr;
+  }
+  return Text::outcomeMark((TestOutcome)(kept - 1));
+}
+
 }  // namespace
 
 const __FlashStringHelper* GlobalsClass::getBoardRevisionString(BoardRevision rev) const {
@@ -406,19 +425,11 @@ bool GlobalsClass::hasLastOutcome(TestArea area) const {
 }
 
 const __FlashStringHelper* GlobalsClass::getLastOutcomeMark(TestArea area) const {
-  const uint8_t stored = _lastOutcome[(uint8_t)area];
-  if (stored == 0) {
-    return nullptr;
-  }
-  return Text::outcomeMark((TestOutcome)(stored - 1));
+  return markOfKept(_lastOutcome[(uint8_t)area]);
 }
 
 const __FlashStringHelper* GlobalsClass::getExpansionRowMark() const {
-  const uint8_t stored = expansionRowKept(_lastOutcome);
-  if (stored == 0) {
-    return nullptr;
-  }
-  return Text::outcomeMark((TestOutcome)(stored - 1));
+  return markOfKept(expansionRowKept(_lastOutcome));
 }
 
 const __FlashStringHelper* GlobalsClass::getLastOutcomeWord(TestArea area) const {
@@ -437,14 +448,7 @@ void logSystemReport() {
   // How it was built: the line above names a version that two commits of
   // the library carry, and the boot line, which names the path, is gone by
   // the time a report is asked for.
-  // PLATFORMIO is PlatformIO's, on every file; PLATFORMIO_COMPILATION is
-  // src/main.cpp's, on the sketch alone.
-  logInfo(TX("Report: path=%S libraryId=%S"),
-#ifdef PLATFORMIO
-          F("PlatformIO"),
-#else
-          F("Arduino"),
-#endif
+  logInfo(TX("Report: path=%S libraryId=%S"), GlobalsClass::buildPath(),
           (const __FlashStringHelper*)GlobalsClass::LIBRARY_ID);
   logInfo(TX("Report: display=%s %ux%u refresh=OCR2A:%u joystick=%u"),
           M1Shield.getDisplayProvider().getName(), M1Shield.getScreenWidth(),
@@ -509,43 +513,24 @@ bool dramSizeAssumed() {
   return !Globals.isDRAMSizeChosen() && sizeKB != 0 && sizeKB != Globals.getDetectedDRAMSizeKB();
 }
 
-namespace {
-
-// Never constructed, and named only to reach the logger's protected members:
-// whether it takes a line of a level, and where a formatted line goes.
-struct LoggerAccess : ILogger {
-  using ILogger::_accepts;
-  using ILogger::_logFormatted;
-};
-
-}  // namespace
-
-// Into one line of the size the library formats into, as infoF() and the
-// others do - with no copy of the format beside it (formatPacked()).
-void logPacked(ILogger::Level level, PackedText format, ...) {
-  ILogger& logger = Globals.logger;
-  if (!(logger.*&LoggerAccess::_accepts)(level)) {
-    return;  // a line the logger drops is not formatted either
-  }
-  char line[ILogger::LOG_MESSAGE_SIZE];
-  va_list args;
-  va_start(args, format);
-  VaArguments arguments = {&args};
-  formatPacked(line, sizeof(line), format, arguments);
-  va_end(args);
-  (logger.*&LoggerAccess::_logFormatted)(level, line);
-}
-
-// What infoF() and the others do with a line once it is formatted.
-void logText(ILogger::Level level, const char* text) {
-  ILogger& logger = Globals.logger;
-  if ((logger.*&LoggerAccess::_accepts)(level)) {
-    (logger.*&LoggerAccess::_logFormatted)(level, text);
-  }
-}
+// avr-libc declares __heap_start as `char` (the linker symbol's address is
+// what matters) and __brkval as `char*`, which is null until the first
+// allocation. Declared here, not in heapTop(): in a function of the unnamed
+// namespace below they would name variables of that namespace, not the
+// linker's.
+extern char __heap_start;
+extern char* __brkval;
 
 namespace {
+
 const uint8_t RAM_PAINT = 0xA5;  // what the gap is filled with at the start
+
+// The first byte above the heap, where the gap between it and the stack
+// begins.
+inline char* heapTop() {
+  return __brkval != nullptr ? __brkval : &__heap_start;
+}
+
 }  // namespace
 
 // The gap between the heap and the stack filled with a pattern, at the
@@ -553,11 +538,9 @@ const uint8_t RAM_PAINT = 0xA5;  // what the gap is filled with at the start
 // (minFreeRamBytes). It stops 64 bytes below this function's own frame:
 // above that the stack is in use.
 void paintFreeRam() {
-  extern char __heap_start;
-  extern char* __brkval;
   char here;
   uint8_t* const to = (uint8_t*)(&here - 64);
-  for (uint8_t* p = (uint8_t*)(__brkval != nullptr ? __brkval : &__heap_start); p < to; p++) {
+  for (uint8_t* p = (uint8_t*)heapTop(); p < to; p++) {
     *p = RAM_PAINT;
   }
 }
@@ -569,13 +552,10 @@ void paintFreeRam() {
 // come at the same moment. (A byte of either that happens to be the pattern
 // may join a run.)
 uint16_t minFreeRamBytes() {
-  extern char __heap_start;
-  extern char* __brkval;
   char here;
   uint16_t longest = 0;
   uint16_t run = 0;
-  for (const uint8_t* p = (const uint8_t*)(__brkval != nullptr ? __brkval : &__heap_start);
-       p < (const uint8_t*)&here; p++) {
+  for (const uint8_t* p = (const uint8_t*)heapTop(); p < (const uint8_t*)&here; p++) {
     run = *p == RAM_PAINT ? (uint16_t)(run + 1) : 0;
     longest = run > longest ? run : longest;
   }
@@ -583,11 +563,6 @@ uint16_t minFreeRamBytes() {
 }
 
 uint16_t freeRamBytes() {
-  // avr-libc declares __heap_start as `char` (the linker symbol's address is
-  // what matters) and __brkval as `char*`, which is null until the first
-  // allocation.
-  extern char __heap_start;
-  extern char* __brkval;
   char top;
-  return (uint16_t)(&top - (__brkval != nullptr ? __brkval : &__heap_start));
+  return (uint16_t)(&top - heapTop());
 }

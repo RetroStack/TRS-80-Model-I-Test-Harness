@@ -111,7 +111,7 @@
 //   circuit and have not been confirmed on machines;
 // - the crosstalk check of the bus check (Crosstalk.h), which looks for
 //   lines that follow each other. What it finds is reported as inconclusive.
-// The debug-level lines (LOG_DEBUG, see globals.h) are written too, and
+// The debug-level lines (LOG_DEBUG, see Log.h) are written too, and
 // the shield's joystick, an optional module, is used where one is found at
 // power-on (JoystickPresence.h).
 //

@@ -544,7 +544,7 @@ bench, 1.8.0). What is longer than 254 characters is cut off. Heap and stack sha
 kilobytes that the static data leaves of the 8 KB. So:
 
 - Only `logInfo()`, `logWarn()`, `logErr()` and `logByOutcome()` with a `TX()` format
-  (`globals.h`), or the `...F` calls with an `F()` format - where the format is chosen at
+  (`Log.h`), or the `...F` calls with an `F()` format - where the format is chosen at
   run time, or a debug line. Never `info(String)`. A packed format is formatted into one
   line of the library's size, a conversion at a time: about 370 bytes, some 40 more than an
   `F()` one, and no copy of the format beside it. An argument for `%S` stays `F()`; the

@@ -21,6 +21,7 @@ M1TestHarness/              the application; open M1TestHarness.ino in the Ardui
   M1TestHarness.ino         setup(), loop(), the DRAM refresh interrupt
   config.h                  build options (HARNESS_DISPLAY, HARNESS_BOOT_LOGO_MS)
   globals.h, globals.cpp    the library objects, the settings, the last results
+  Log.h, Log.cpp            the harness's log calls: logInfo() and the others, LOG_DEBUG
   arduino_ide_includes.h    every .cpp under screens/, for the Arduino IDE build
   *.h                       shared headers; many have no Arduino dependency (see below)
   screens/                  one class per screen, one folder per main-menu entry
