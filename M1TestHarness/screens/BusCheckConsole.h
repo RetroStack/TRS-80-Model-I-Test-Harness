@@ -19,10 +19,11 @@ struct StuckLines;
 // "Bus Check" in the main menu.
 //
 // What it does to the Model I. It stops the library (open()) and works on the
-// pins itself, through Model1LowLevel and ControlLines. TEST* is driven
-// directly, so DRAM is not refreshed while the checks hold the bus - a few
-// seconds - and the machine's memory is lost. It drives one line at a time,
-// briefly, and writes to no address. close() starts the library again.
+// pins itself, through Model1LowLevel and ControlLines (BusChecks.h). TEST*
+// is driven directly, so DRAM is not refreshed while the checks hold the
+// bus - a few seconds - and the machine's memory is lost. It drives one line
+// at a time, briefly, and writes to no address. close() starts the library
+// again.
 //
 // How it ends. It waits for the operator once: five seconds for a press of
 // RESET. In the boot chain it then moves on to hardware detection by itself,
@@ -44,17 +45,21 @@ class BusCheckConsole : public ConsoleScreen {
   void _executeOnce() override;
 
  private:
-  // What one run found. Defined with the checks, in the .cpp.
+  // What the RESET dialogue found, and what one run found. Defined in the
+  // .cpp; the checks on the pins are in BusChecks.h.
+  struct ResetButtonTestResult;
   struct Results;
 
-  // The run, in this order. The second and third return false when they
-  // aborted it.
+  // The run, then its steps in this order. _checkTestInactive() and
+  // _activateTest() return false when they aborted it.
+  void _run();
   void _listenForModel1();
   bool _checkTestInactive();
   bool _activateTest();
   void _runBusChecks(Results& results);
   void _releaseTest(Results& results);
   void _runResetButtonCheck(Results& results);
+  ResetButtonTestResult _verifyResetButton();
   void _printResults(const Results& results);
   void _printOverall(const Results& results, TestOutcome overall);
   TestOutcome _overallOf(const Results& results) const;
@@ -87,7 +92,6 @@ class BusCheckConsole : public ConsoleScreen {
   OneShotTimer _autoForward;  // see AutoForward.h
   bool _launchedFromMenu;
   bool _ready;  // the run has said what it found: buttons count
-  void _run();
   // What this run does and leaves out for what is on the cable (Target.h),
   // and whether it found a fault: both decide where the start goes next.
   Target::BusCheckPlan _plan;
