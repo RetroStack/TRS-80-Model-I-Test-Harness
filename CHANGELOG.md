@@ -663,9 +663,9 @@ new, which makes it a minor version.
   an unknown option instead of reading it as a scenario, and a malformed step names the
   numbers it takes (`run: <ms 1-3600000>`). A fight on a line the scenario does not exempt
   says how often, how long in all and the last log line before the first one; a refresh or
-  RAM figure that fails says the limit asked. `sim/bench.cpp`'s header lists
-  `ram used below` and points to `docs/simulated-bench.md`, which no longer counts Cassette
-  among the menus missing from the table.
+  RAM figure that fails says the limit asked. `sim/bench.cpp`'s header no longer repeats the
+  steps, a list that had lost `ram used below`: it points to `docs/simulated-bench.md`, which
+  no longer counts Cassette among the menus missing from the table.
 - The bench's own test (`sim/selftest.sh`) has 29 more malformed scenarios, one for each
   refusal of a scenario's words that had none: a target named twice or wrongly, the
   crystal, screen, fault, reset, run, rules, fights, refresh, ram, plug, select and refuse

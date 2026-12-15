@@ -25,145 +25,9 @@
 // A scenario is a text file: what is on the cable, what is broken on it, what
 // the operator does, and what the firmware has to say on its serial port.
 // One step per line; '#' starts a comment. docs/simulated-bench.md says what
-// each step is for and lists the binding rules the bench judges; usageOf()
-// below is the grammar a malformed step fails with.
-//
-//   name     <text>                     what the scenario shows
-//   target   nothing | model-i <rev> | model-i+ei <rev> | ei | ei-outward
-//                                       <rev>: reva, revd, reve, revg
-//                                       ei-outward: the cable on the outward
-//                                       connector of an Expansion Interface
-//   z80      running                    with ei or ei-outward: a Model I runs
-//                                       behind the interface - RAS* and RD*
-//                                       move on its bus connector; with
-//                                       model-i: its Z80 scans the keyboard.
-//                                       Both let go while TEST* is held
-//   crystal  <Hz>                       the crystal fitted in the Expansion
-//                                       Interface; 4000000 unless said
-//   rom      level2                     the ROM image named by TRS80_M1_ROM
-//                                       (12K); without it the scenario is skipped
-//   rom      sums <A> <B> <C>            the made-up contents changed so that
-//                                       the three 4K areas sum to these, four
-//                                       hex digits each: a known set (Rev G)
-//   screen   <line> "<text>"            a line of the Model I's screen, 0 to
-//                                       15, as its ROM left it; before the
-//                                       firmware runs
-//   float    high | low                 what an undriven line reads
-//   pull-up  data                       a 4.7k pull-up on each of D0-D7, as a
-//                                       Japanese board's pack (RP1); on a
-//                                       target with a Model I
-//   fault    remove <part>              a part out of its socket
-//   fault    pin <part> <pin> low | high | open | none
-//                                       none takes the fault back: a chip
-//                                       that has been pulled, or mended
-//   fault    net <name> low | high | none
-//                                       a line shorted to a rail; none takes
-//                                       the short away again
-//   fault    bridge <name> <name>       two lines shorted to each other
-//   fault    link <part> <pair> open | closed
-//                                       a pair of a strapping block, by its
-//                                       lower pin, or a switch (0)
-//                                       a part of the Expansion Interface is
-//                                       written ei:<part>, a net ei:<name>;
-//                                       of the keyboard kb:<part>, kb:<name>
-//   wait     "<text>" <ms>              run until the serial log says so
-//   expect   "<text>" <ms>              the same; the two differ in what a
-//                                       failure is called
-//   refuse   "<text>"                   the log so far must not say so
-//   never    "<text>"                   the log must not say so by the end of
-//                                       the scenario, wherever the step stands
-//   atleast  "<text>" <number>          the number right after the text,
-//                                       where the log last says it, is at
-//                                       least that
-//   atmost   "<text>" <number>          the log so far says it no more
-//                                       often than that
-//   press    <button> [<times>]         MENU SELECT LEFT RIGHT UP DOWN; each
-//                                       press waits until the screen is drawn
-//                                       and the firmware reads its buttons
-//   hold     <button> <ms>              a button held that long once the
-//                                       screen is drawn: what looks at it
-//                                       only now and then sees it
-//   select   "<row>"                    the row of the menu that is open, by
-//                                       its label: UP or DOWN to it, SELECT,
-//                                       and the log has to say that row was
-//                                       selected (sim/scenarios/menus.txt)
-//   idle                                run until the screen is drawn
-//   reset    <ms>                       the Model I's RESET, held that long
-//   key      <legend> down | up         a key of the Model I's keyboard
-//   run      <ms>
-//   allow    ei-writes [but <address>...]
-//                                       from here on latch-write keeps the
-//                                       writes of EI Writes, as
-//                                       M1TestHarness/EiWriteList.h lists
-//                                       them, 37E8 in a run with the plug
-//                                       said fitted, the registers with no
-//                                       drive selected (sim/Rules.h); none
-//                                       at an address after "but", four hex
-//                                       digits from 37E0 to 37FF
-//   plug     printer                    the loopback plug on the interface's
-//                                       printer port (3-21, 5-23, 7-25, 9-28)
-//   cassette cable                      the cassette cable from the Model I's
-//                                       own socket to the shield: a model of
-//                                       its relay, output and input
-//                                       (sim/CassetteCable.h)
-//   cassette fault relay | ladder | input
-//                                       a fault on that path; after cable
-//   rules    clean [but <rule>...]      no binding rule broken (Monitors.h)
-//   fights   none [but <line> <time>...]
-//                                       no line driven against the board, but
-//                                       each line named for less than its
-//                                       time in all, e.g. 40us or 300ms; both
-//                                       are judged again at the end of the
-//                                       scenario, the last of each
-//   refresh  below <microseconds>       no DRAM row left longer than that,
-//                                       and no hold of memory cycles without
-//                                       refresh (RefreshWatch.h)
-//   ram      used below <bytes> [oled <bytes>]
-//                                       the heap and the stack held less
-//                                       than that together at every
-//                                       instruction, the second figure on an
-//                                       OLED image (HARNESS_DISPLAY), which
-//                                       one without it fails; needs the ELF
-//                                       beside the image
-//   trace    start <name>               the strobes, MUX and TEST* from here
-//                                       on to sim/build/traces/<name>.vcd,
-//                                       for scripts/trace/compare.py
-//   trace    stop                       ends it; fails when no line moved
-//   joystick fitted                     the shield's joystick, an optional
-//                                       module: fitted, centred and released;
-//                                       not fitted unless said, and nothing
-//                                       drives its axes
-//   joystick centre | up | down | left | right | up-left | up-right |
-//            down-left | down-right | press | release
-//                                       the fitted joystick; after fitted
-//   mega     reset                      the Mega reset: its button, or a
-//                                       terminal opening the serial port
-//   mega     jump 0                     the Mega jumps to address 0 without a
-//                                       reset, as a program that runs away
-//                                       wraps around to it
-//   restart  allowed                    the firmware may start again once
-//                                       more; otherwise its first log line
-//                                       coming again fails the scenario
-//   oled     <step>                     the step - wait, expect, refuse,
-//                                       atleast, atmost, press, hold, select,
-//                                       idle or run - taken on an OLED image only
-//                                       (HARNESS_DISPLAY), where a 128x64
-//                                       page waits for a press that the other
-//                                       panels' do not; skipped on the others
-//
-// "wait" and "expect" look only at what was logged after the last match, so a
-// line that comes twice can be waited for twice. Inside a quoted text \" is a
-// double quote and \\ a backslash; a text may not be empty.
-//
-// Whatever a scenario looks for, its whole log is held at the end to what
-// docs/conventions.md asks of every line (sim/LogRules.h): no line of the
-// harness over 100 characters, and one RESULT for each START.
-//
-// Every word is checked: a level or a direction that is neither of its two
-// words, a number that is not one, a pin the part does not have, a rule or a
-// line after "but" that does not exist, "ei:" on a target without an
-// Expansion Interface, "kb:" on one without a keyboard - each fails the scenario with the step's
-// grammar. A scenario without a target fails.
+// each step does ("A scenario") and lists the binding rules the bench judges
+// ("The monitors"); usageOf() below is the grammar a malformed step fails
+// with, and Run::step_() takes each step to its verb's handler.
 //
 // Exit status: 0 when every scenario passed or was skipped, 1 when one
 // failed, 2 when the bench could not start (usage, or an image it cannot
@@ -426,7 +290,7 @@ class Run {
         scenario_(scenario),
         verbose_(verbose),
         display_(display),
-        oled_(isOled(display)),
+        oledImage_(isOled(display)),
         linesPath_(linesPath),
         bench_(nullptr),
         mark_(0),
@@ -488,8 +352,8 @@ class Run {
     // no "never" text was logged, wherever the step stands: a step judges
     // what has happened when it is reached, and the line it guards can come
     // later.
-    if (atEnd_(rulesStep_, &Run::rules_) == Verdict::FAIL ||
-        atEnd_(fightsStep_, &Run::fights_) == Verdict::FAIL) {
+    if (atEnd_(rulesStep_, &Run::judgeRules_) == Verdict::FAIL ||
+        atEnd_(fightsStep_, &Run::judgeFights_) == Verdict::FAIL) {
       return Verdict::FAIL;
     }
     for (size_t i = 0; i < nevers_.size(); i++) {
@@ -642,9 +506,9 @@ class Run {
     return true;
   }
 
-  // A step's usage, as its failure. Every verb that comes here is in the
-  // table - step_() refuses the others first - so the fallback is there in
-  // case one is not: fail_() with no text would crash.
+  // A step's usage, as its failure. Every verb that comes here has a handler
+  // (handlerOf_()) and so a usage, and the fallback is there in case one has
+  // not: fail_() with no text would crash.
   Verdict usage_(const std::string& verb) {
     const char* usage = usageOf(verb);
     return fail_(usage != nullptr ? usage : "not a step this bench knows");
@@ -655,32 +519,77 @@ class Run {
     return !word.empty();
   }
 
+  // ---------------------------------------------------------------------
+  // The steps: step_() takes each to its verb's handler, which ends in the
+  // step's usage for words it does not take
+  // ---------------------------------------------------------------------
+
+  // A step's handler: the step's words, its verb first.
+  typedef Verdict (Run::*Handler)(const std::vector<std::string>&);
+
+  // The handler of a verb, or nullptr for a word that is no step. Each verb
+  // has its usage in usageOf().
+  static Handler handlerOf_(const std::string& verb) {
+    static const struct {
+      const char* verb;
+      Handler handler;
+    } HANDLERS[] = {
+        {"target", &Run::target_},     {"z80", &Run::z80_},         {"crystal", &Run::crystal_},
+        {"rom", &Run::rom_},           {"screen", &Run::screen_},   {"float", &Run::float_},
+        {"pull-up", &Run::pullUp_},    {"fault", &Run::fault_},     {"wait", &Run::wait_},
+        {"expect", &Run::wait_},       {"refuse", &Run::refuse_},   {"never", &Run::never_},
+        {"atleast", &Run::atleast_},   {"atmost", &Run::atmost_},   {"press", &Run::press_},
+        {"hold", &Run::hold_},         {"select", &Run::select_},   {"idle", &Run::idle_},
+        {"reset", &Run::reset_},       {"key", &Run::key_},         {"run", &Run::run_},
+        {"allow", &Run::allow_},       {"plug", &Run::plug_},       {"cassette", &Run::cassette_},
+        {"rules", &Run::rules_},       {"fights", &Run::fights_},   {"refresh", &Run::refresh_},
+        {"ram", &Run::ram_},           {"trace", &Run::trace_},     {"mega", &Run::mega_},
+        {"joystick", &Run::joystick_}, {"restart", &Run::restart_}, {"oled", &Run::oled_},
+    };
+    for (size_t i = 0; i < sizeof(HANDLERS) / sizeof(HANDLERS[0]); i++) {
+      if (verb == HANDLERS[i].verb) {
+        return HANDLERS[i].handler;
+      }
+    }
+    return nullptr;
+  }
+
+  // One step, by its verb's handler; every step but the target needs one.
   Verdict step_(const std::vector<std::string>& parts) {
     const std::string& verb = parts[0];
-    if (verb == "target") {
-      return target_(parts);
-    }
-    if (usageOf(verb) == nullptr) {
+    const Handler handler = handlerOf_(verb);
+    if (handler == nullptr) {
       return fail_("not a step this bench knows");
     }
-    if (!need_()) {
+    if (verb != "target" && !need_()) {
       return Verdict::FAIL;
     }
-    if (verb == "oled") {
-      // What an operator does and what the log says on the way: the
-      // judgements of a scenario are the same on every panel.
-      static const char* const TAKEN[] = {"wait",  "expect", "refuse", "atleast", "atmost",
-                                          "press", "hold",   "select", "idle",    "run"};
-      const char* const* end = TAKEN + sizeof(TAKEN) / sizeof(TAKEN[0]);
-      if (parts.size() < 2 || std::find(TAKEN, end, parts[1]) == end) {
-        return usage_(verb);
+    return (this->*handler)(parts);
+  }
+
+  Verdict z80_(const std::vector<std::string>& parts) {
+    if (parts.size() == 2 && parts[1] == "running") {
+      if (!bench_->rig.startZ80Behind() && !bench_->rig.startZ80OnBoard()) {
+        return fail_("a Z80 runs on a Model I or behind an interface, not on this target");
       }
-      return oled_ ? step_(std::vector<std::string>(parts.begin() + 1, parts.end()))
-                   : Verdict::PASS;
+      bench_->boardChanged();
+      return Verdict::PASS;
     }
+    return usage_("z80");
+  }
+
+  Verdict crystal_(const std::vector<std::string>& parts) {
+    long hz = 0;
+    if (parts.size() == 2 && numberOf(parts[1], 100000, 8000000, hz) && bench_->rig.eiClock >= 0) {
+      bench_->rig.eiCrystalHz = (uint32_t)hz;
+      return Verdict::PASS;
+    }
+    return usage_("crystal");
+  }
+
+  Verdict rom_(const std::vector<std::string>& parts) {
     SimBench::Rig& rig = bench_->rig;
-    long number = 0;
-    if (verb == "rom" && parts.size() == 2 && parts[1] == "level2") {
+    if (parts.size() == 2 && parts[1] == "level2") {
       const char* path = getenv("TRS80_M1_ROM");
       if (path == nullptr || path[0] == '\0') {
         why_ = "skipped: TRS80_M1_ROM does not name a Level II ROM image";
@@ -693,7 +602,7 @@ class Run {
       return Verdict::PASS;
     }
     uint16_t sums[3];
-    if (verb == "rom" && parts.size() == 5 && parts[1] == "sums" && hexWordOf(parts[2], sums[0]) &&
+    if (parts.size() == 5 && parts[1] == "sums" && hexWordOf(parts[2], sums[0]) &&
         hexWordOf(parts[3], sums[1]) && hexWordOf(parts[4], sums[2])) {
       if (!rig.setRomSums(sums[0], sums[1], sums[2])) {
         return fail_("rom sums: on a Rev G only");
@@ -701,43 +610,47 @@ class Run {
       bench_->boardChanged();
       return Verdict::PASS;
     }
-    if (verb == "z80" && parts.size() == 2 && parts[1] == "running") {
-      if (!rig.startZ80Behind() && !rig.startZ80OnBoard()) {
-        return fail_("a Z80 runs on a Model I or behind an interface, not on this target");
-      }
-      bench_->boardChanged();
-      return Verdict::PASS;
-    }
-    if (verb == "crystal" && parts.size() == 2 && numberOf(parts[1], 100000, 8000000, number) &&
-        rig.eiClock >= 0) {
-      rig.eiCrystalHz = (uint32_t)number;
-      return Verdict::PASS;
-    }
-    if (verb == "screen" && parts.size() == 3 && numberOf(parts[1], 0, 15, number)) {
+    return usage_("rom");
+  }
+
+  Verdict screen_(const std::vector<std::string>& parts) {
+    long line = 0;
+    if (parts.size() == 3 && numberOf(parts[1], 0, 15, line)) {
       if (bench_->cycles() != 0) {
         return fail_("the screen is written before the firmware runs");
       }
-      return rig.printOnScreen((uint8_t)number, parts[2])
+      return bench_->rig.printOnScreen((uint8_t)line, parts[2])
                  ? Verdict::PASS
                  : fail_("cannot write that line to a Model I's screen");
     }
-    if (verb == "float" && parts.size() == 2 && (parts[1] == "high" || parts[1] == "low")) {
+    return usage_("screen");
+  }
+
+  Verdict float_(const std::vector<std::string>& parts) {
+    if (parts.size() == 2 && (parts[1] == "high" || parts[1] == "low")) {
       bench_->setFloatingReadsHigh(parts[1] == "high");
       return Verdict::PASS;
     }
-    if (verb == "pull-up" && parts.size() == 2 && parts[1] == "data") {
-      if (!rig.fitDataPullUps()) {
+    return usage_("float");
+  }
+
+  Verdict pullUp_(const std::vector<std::string>& parts) {
+    if (parts.size() == 2 && parts[1] == "data") {
+      if (!bench_->rig.fitDataPullUps()) {
         return fail_("pull-up data: no Model I on this target");
       }
       bench_->boardChanged();
       return Verdict::PASS;
     }
-    if (verb == "fault") {
-      return fault_(parts);
-    }
-    if ((verb == "wait" || verb == "expect") && parts.size() == 3 && text_(parts[1]) &&
-        numberOf(parts[2], 1, 3600000, number)) {
-      const size_t at = bench_->runUntilLog(parts[1].c_str(), (uint32_t)number, mark_);
+    return usage_("pull-up");
+  }
+
+  // "wait" and "expect", which differ in what a failure is called.
+  Verdict wait_(const std::vector<std::string>& parts) {
+    const std::string& verb = parts[0];
+    long ms = 0;
+    if (parts.size() == 3 && text_(parts[1]) && numberOf(parts[2], 1, 3600000, ms)) {
+      const size_t at = bench_->runUntilLog(parts[1].c_str(), (uint32_t)ms, mark_);
       if (at == std::string::npos) {
         const std::string quoted = "\"" + parts[1] + "\"";
         if (!bench_->running()) {
@@ -753,17 +666,30 @@ class Run {
       mark_ = at + parts[1].size();
       return Verdict::PASS;
     }
-    if (verb == "refuse" && parts.size() == 2 && text_(parts[1])) {
+    return usage_(verb);
+  }
+
+  Verdict refuse_(const std::vector<std::string>& parts) {
+    if (parts.size() == 2 && text_(parts[1])) {
       return bench_->log().find(parts[1]) == std::string::npos
                  ? Verdict::PASS
                  : fail_("the log says \"" + parts[1] + "\"");
     }
-    if (verb == "never" && parts.size() == 2 && text_(parts[1])) {
+    return usage_("refuse");
+  }
+
+  // Judged at the end of the scenario (go()).
+  Verdict never_(const std::vector<std::string>& parts) {
+    if (parts.size() == 2 && text_(parts[1])) {
       nevers_.push_back(stepIndex_);
       return Verdict::PASS;
     }
-    if (verb == "atleast" && parts.size() == 3 && text_(parts[1]) &&
-        numberOf(parts[2], 0, 1000000, number)) {
+    return usage_("never");
+  }
+
+  Verdict atleast_(const std::vector<std::string>& parts) {
+    long least = 0;
+    if (parts.size() == 3 && text_(parts[1]) && numberOf(parts[2], 0, 1000000, least)) {
       const std::string& log = bench_->log();
       const size_t at = log.rfind(parts[1]);
       if (at == std::string::npos) {
@@ -780,59 +706,95 @@ class Run {
       if (digits == 0) {
         return fail_("no number after \"" + parts[1] + "\"");
       }
-      return value >= number ? Verdict::PASS
-                             : fail_("\"" + parts[1] + "\" " + std::to_string(value) +
-                                     ", less than " + parts[2]);
+      return value >= least ? Verdict::PASS
+                            : fail_("\"" + parts[1] + "\" " + std::to_string(value) +
+                                    ", less than " + parts[2]);
     }
-    if (verb == "atmost" && parts.size() == 3 && text_(parts[1]) &&
-        numberOf(parts[2], 1, 1000000, number)) {
+    return usage_("atleast");
+  }
+
+  Verdict atmost_(const std::vector<std::string>& parts) {
+    long most = 0;
+    if (parts.size() == 3 && text_(parts[1]) && numberOf(parts[2], 1, 1000000, most)) {
       const std::string& log = bench_->log();
       long count = 0;
       for (size_t at = log.find(parts[1]); at != std::string::npos;
            at = log.find(parts[1], at + parts[1].size())) {
         count++;
       }
-      return count <= number ? Verdict::PASS
-                             : fail_("the log says \"" + parts[1] + "\" " + std::to_string(count) +
-                                     " times, more than " + parts[2]);
+      return count <= most ? Verdict::PASS
+                           : fail_("the log says \"" + parts[1] + "\" " + std::to_string(count) +
+                                   " times, more than " + parts[2]);
     }
-    if (verb == "press" && (parts.size() == 2 || parts.size() == 3)) {
+    return usage_("atmost");
+  }
+
+  Verdict press_(const std::vector<std::string>& parts) {
+    if (parts.size() == 2 || parts.size() == 3) {
       Button button;
       long times = 1;
       if (!buttonOf(parts[1], button) ||
           (parts.size() == 3 && !numberOf(parts[2], 1, 100, times))) {
-        return usage_(verb);
+        return usage_("press");
       }
       for (long i = 0; i < times; i++) {
-        press_(button);
+        pressButton_(button);
       }
       return Verdict::PASS;
     }
-    if (verb == "hold" && parts.size() == 3) {
+    return usage_("press");
+  }
+
+  Verdict hold_(const std::vector<std::string>& parts) {
+    if (parts.size() == 3) {
       Button button;
-      if (!buttonOf(parts[1], button) || !numberOf(parts[2], 1, 60000, number)) {
-        return usage_(verb);
+      long ms = 0;
+      if (!buttonOf(parts[1], button) || !numberOf(parts[2], 1, 60000, ms)) {
+        return usage_("hold");
       }
-      press_(button, (uint32_t)number);
+      pressButton_(button, (uint32_t)ms);
       return Verdict::PASS;
     }
-    if (verb == "select" && parts.size() == 2 && text_(parts[1])) {
-      return select_(parts[1]);
+    return usage_("hold");
+  }
+
+  Verdict select_(const std::vector<std::string>& parts) {
+    if (parts.size() == 2 && text_(parts[1])) {
+      return selectRow_(parts[1]);
     }
-    if (verb == "reset" && parts.size() == 2 && numberOf(parts[1], 1, 60000, number)) {
+    return usage_("select");
+  }
+
+  Verdict idle_(const std::vector<std::string>& parts) {
+    if (parts.size() == 1) {
+      bench_->waitForDisplay();
+      return Verdict::PASS;
+    }
+    return usage_("idle");
+  }
+
+  Verdict reset_(const std::vector<std::string>& parts) {
+    long ms = 0;
+    if (parts.size() == 2 && numberOf(parts[1], 1, 60000, ms)) {
+      SimBench::Rig& rig = bench_->rig;
       const uint16_t net = rig.board.net("~{SYSRES}", rig.cable);
       if (net == 0) {
         return fail_("nothing on the cable has a RESET");
       }
       rig.board.stickNet(net, BoardSim::L0);
       bench_->boardChanged();
-      bench_->runFor((uint32_t)number);
+      bench_->runFor((uint32_t)ms);
       rig.board.stickNet(net, BoardSim::LZ);
       bench_->boardChanged();
       bench_->runFor(1);
       return Verdict::PASS;
     }
-    if (verb == "key" && parts.size() == 3 && (parts[2] == "down" || parts[2] == "up")) {
+    return usage_("reset");
+  }
+
+  Verdict key_(const std::vector<std::string>& parts) {
+    if (parts.size() == 3 && (parts[2] == "down" || parts[2] == "up")) {
+      SimBench::Rig& rig = bench_->rig;
       if (!needBoard_(rig.keyboard, "no keyboard on this target: model-i or model-i+ei")) {
         return Verdict::FAIL;
       }
@@ -851,15 +813,79 @@ class Run {
       bench_->runFor(1);
       return Verdict::PASS;
     }
-    if (verb == "idle" && parts.size() == 1) {
-      bench_->waitForDisplay();
+    return usage_("key");
+  }
+
+  Verdict run_(const std::vector<std::string>& parts) {
+    long ms = 0;
+    if (parts.size() == 2 && numberOf(parts[1], 1, 3600000, ms)) {
+      bench_->runFor((uint32_t)ms);
       return Verdict::PASS;
     }
-    if (verb == "run" && parts.size() == 2 && numberOf(parts[1], 1, 3600000, number)) {
-      bench_->runFor((uint32_t)number);
+    return usage_("run");
+  }
+
+  Verdict allow_(const std::vector<std::string>& parts) {
+    if (parts.size() >= 2 && parts[1] == "ei-writes" && butList_(parts)) {
+      uint32_t takenOut = 0;
+      for (size_t i = 3; i < parts.size(); i++) {
+        uint16_t address = 0;
+        if (!hexWordOf(parts[i], address) || address < 0x37E0 || address > 0x37FF) {
+          return usage_("allow");
+        }
+        takenOut |= (uint32_t)1 << (address - 0x37E0);
+      }
+      bench_->allowEiWrites(takenOut);
       return Verdict::PASS;
     }
-    if (verb == "rules" && parts.size() >= 2 && parts[1] == "clean" && butList_(parts)) {
+    return usage_("allow");
+  }
+
+  Verdict plug_(const std::vector<std::string>& parts) {
+    if (parts.size() == 2 && parts[1] == "printer") {
+      SimBench::Rig& rig = bench_->rig;
+      if (!needBoard_(rig.ei, "plug printer: no Expansion Interface on this target")) {
+        return Verdict::FAIL;
+      }
+      BoardSim::fitPrinterPlug(rig.board, rig.ei);
+      return Verdict::PASS;
+    }
+    return usage_("plug");
+  }
+
+  Verdict cassette_(const std::vector<std::string>& parts) {
+    SimBench::Rig& rig = bench_->rig;
+    if (parts.size() == 2 && parts[1] == "cable") {
+      if (!rig.fitCassetteCable()) {
+        return fail_("cassette cable: no Model I on this target");
+      }
+      bench_->boardChanged();
+      return Verdict::PASS;
+    }
+    if (parts.size() == 3 && parts[1] == "fault") {
+      static const struct {
+        const char* word;
+        SimBench::CassetteCable::Fault path;
+      } paths[] = {{"relay", SimBench::CassetteCable::Fault::RELAY},
+                   {"ladder", SimBench::CassetteCable::Fault::LADDER},
+                   {"input", SimBench::CassetteCable::Fault::INPUT}};
+      for (size_t i = 0; i < sizeof(paths) / sizeof(paths[0]); i++) {
+        if (parts[2] == paths[i].word) {
+          if (!rig.cassette.fitted()) {
+            return fail_("no cassette cable: \"cassette cable\" comes first");
+          }
+          rig.cassette.fault(rig.board, paths[i].path);
+          bench_->boardChanged();
+          return Verdict::PASS;
+        }
+      }
+    }
+    return usage_("cassette");
+  }
+
+  // Judged where it stands, and the last one once more at the end (go()).
+  Verdict rules_(const std::vector<std::string>& parts) {
+    if (parts.size() >= 2 && parts[1] == "clean" && butList_(parts)) {
       sawRules_ = true;
       for (size_t i = 3; i < parts.size(); i++) {
         bool known = false;
@@ -871,9 +897,14 @@ class Run {
         }
       }
       rulesStep_ = (int)stepIndex_;
-      return rules_(parts);
+      return judgeRules_(parts);
     }
-    if (verb == "fights" && parts.size() >= 2 && parts[1] == "none" && butList_(parts)) {
+    return usage_("rules");
+  }
+
+  // Judged as "rules" is.
+  Verdict fights_(const std::vector<std::string>& parts) {
+    if (parts.size() >= 2 && parts[1] == "none" && butList_(parts)) {
       sawFights_ = true;
       for (size_t i = 3; i < parts.size(); i += 2) {
         if (SimBench::busLine(parts[i].c_str()) == nullptr) {
@@ -885,10 +916,14 @@ class Run {
         }
       }
       fightsStep_ = (int)stepIndex_;
-      return fights_(parts);
+      return judgeFights_(parts);
     }
-    if (verb == "refresh" && parts.size() == 3 && parts[1] == "below" &&
-        numberOf(parts[2], 1, 1000000, number)) {
+    return usage_("fights");
+  }
+
+  Verdict refresh_(const std::vector<std::string>& parts) {
+    long below = 0;
+    if (parts.size() == 3 && parts[1] == "below" && numberOf(parts[2], 1, 1000000, below)) {
       if (bench_->refreshCycles() == 0) {
         return fail_("no refresh cycle was seen");
       }
@@ -897,31 +932,56 @@ class Run {
             "a bus hold made 128 memory cycles and not 128 refresh cycles: "
             "its refresh stopped");
       }
-      if (bench_->longestRefreshGapUs() >= (uint32_t)number) {
+      if (bench_->longestRefreshGapUs() >= (uint32_t)below) {
         return failf_("a DRAM row went %u us without a cycle, below %s us asked",
                       (unsigned)bench_->longestRefreshGapUs(), parts[2].c_str());
       }
       return Verdict::PASS;
     }
+    return usage_("refresh");
+  }
+
+  Verdict ram_(const std::vector<std::string>& parts) {
+    long figure = 0;
     long oledFigure = 0;
-    if (verb == "ram" && (parts.size() == 4 || parts.size() == 6) && parts[1] == "used" &&
-        parts[2] == "below" && numberOf(parts[3], 1, 8192, number) &&
+    if ((parts.size() == 4 || parts.size() == 6) && parts[1] == "used" && parts[2] == "below" &&
+        numberOf(parts[3], 1, 8192, figure) &&
         (parts.size() == 4 || (parts[4] == "oled" && numberOf(parts[5], 1, 8192, oledFigure)))) {
       return ramUsed_(parts[3], parts.size() == 6 ? parts[5] : std::string());
     }
-    if (verb == "trace" && parts.size() == 3 && parts[1] == "start" && traceName_(parts[2])) {
+    return usage_("ram");
+  }
+
+  Verdict trace_(const std::vector<std::string>& parts) {
+    if (parts.size() == 3 && parts[1] == "start" && traceName_(parts[2])) {
       return bench_->startTrace(parts[2])
                  ? Verdict::PASS
                  : fail_("cannot write sim/build/traces/" + parts[2] + ".vcd");
     }
-    if (verb == "trace" && parts.size() == 2 && parts[1] == "stop") {
+    if (parts.size() == 2 && parts[1] == "stop") {
       return bench_->stopTrace() != 0 ? Verdict::PASS : fail_("no line moved while it was traced");
     }
-    if (verb == "joystick" && parts.size() == 2 && parts[1] == "fitted") {
+    return usage_("trace");
+  }
+
+  Verdict mega_(const std::vector<std::string>& parts) {
+    if (parts.size() == 2 && parts[1] == "reset") {
+      bench_->resetMega();
+      return Verdict::PASS;
+    }
+    if (parts.size() == 3 && parts[1] == "jump" && parts[2] == "0") {
+      bench_->jumpToStart();
+      return Verdict::PASS;
+    }
+    return usage_("mega");
+  }
+
+  Verdict joystick_(const std::vector<std::string>& parts) {
+    if (parts.size() == 2 && parts[1] == "fitted") {
       bench_->fitJoystick();
       return Verdict::PASS;
     }
-    if (verb == "joystick" && parts.size() == 2) {
+    if (parts.size() == 2) {
       static const struct {
         const char* word;
         int x;
@@ -947,63 +1007,28 @@ class Run {
         return Verdict::PASS;
       }
     }
-    if (verb == "mega" && parts.size() == 2 && parts[1] == "reset") {
-      bench_->resetMega();
-      return Verdict::PASS;
-    }
-    if (verb == "mega" && parts.size() == 3 && parts[1] == "jump" && parts[2] == "0") {
-      bench_->jumpToStart();
-      return Verdict::PASS;
-    }
-    if (verb == "allow" && parts.size() >= 2 && parts[1] == "ei-writes" && butList_(parts)) {
-      uint32_t takenOut = 0;
-      for (size_t i = 3; i < parts.size(); i++) {
-        uint16_t address = 0;
-        if (!hexWordOf(parts[i], address) || address < 0x37E0 || address > 0x37FF) {
-          return usage_(verb);
-        }
-        takenOut |= (uint32_t)1 << (address - 0x37E0);
-      }
-      bench_->allowEiWrites(takenOut);
-      return Verdict::PASS;
-    }
-    if (verb == "plug" && parts.size() == 2 && parts[1] == "printer") {
-      if (!needBoard_(rig.ei, "plug printer: no Expansion Interface on this target")) {
-        return Verdict::FAIL;
-      }
-      BoardSim::fitPrinterPlug(rig.board, rig.ei);
-      return Verdict::PASS;
-    }
-    if (verb == "cassette" && parts.size() == 2 && parts[1] == "cable") {
-      if (!rig.fitCassetteCable()) {
-        return fail_("cassette cable: no Model I on this target");
-      }
-      bench_->boardChanged();
-      return Verdict::PASS;
-    }
-    if (verb == "cassette" && parts.size() == 3 && parts[1] == "fault") {
-      static const struct {
-        const char* word;
-        SimBench::CassetteCable::Fault path;
-      } paths[] = {{"relay", SimBench::CassetteCable::Fault::RELAY},
-                   {"ladder", SimBench::CassetteCable::Fault::LADDER},
-                   {"input", SimBench::CassetteCable::Fault::INPUT}};
-      for (size_t i = 0; i < sizeof(paths) / sizeof(paths[0]); i++) {
-        if (parts[2] == paths[i].word) {
-          if (!rig.cassette.fitted()) {
-            return fail_("no cassette cable: \"cassette cable\" comes first");
-          }
-          rig.cassette.fault(rig.board, paths[i].path);
-          bench_->boardChanged();
-          return Verdict::PASS;
-        }
-      }
-    }
-    if (verb == "restart" && parts.size() == 2 && parts[1] == "allowed") {
+    return usage_("joystick");
+  }
+
+  Verdict restart_(const std::vector<std::string>& parts) {
+    if (parts.size() == 2 && parts[1] == "allowed") {
       restartsAllowed_++;
       return Verdict::PASS;
     }
-    return usage_(verb);
+    return usage_("restart");
+  }
+
+  // What an operator does and what the log says on the way, taken on an OLED
+  // image only: the judgements of a scenario are the same on every panel.
+  Verdict oled_(const std::vector<std::string>& parts) {
+    static const char* const TAKEN[] = {"wait",  "expect", "refuse", "atleast", "atmost",
+                                        "press", "hold",   "select", "idle",    "run"};
+    const char* const* end = TAKEN + sizeof(TAKEN) / sizeof(TAKEN[0]);
+    if (parts.size() >= 2 && std::find(TAKEN, end, parts[1]) != end) {
+      return oledImage_ ? step_(std::vector<std::string>(parts.begin() + 1, parts.end()))
+                        : Verdict::PASS;
+    }
+    return usage_("oled");
   }
 
   // "clean", "none" or "ei-writes", alone or followed by "but" and at least
@@ -1050,7 +1075,7 @@ class Run {
   // keeps its 1 KB frame buffer on the heap (scripts/size_check.sh), so its
   // figure is another, and a step that gives none for it fails there.
   Verdict ramUsed_(const std::string& figure, const std::string& oledFigure) {
-    if (oled_ && oledFigure.empty()) {
+    if (oledImage_ && oledFigure.empty()) {
       return fail_("HARNESS_DISPLAY is " + display_ +
                    ", whose frame buffer is on the heap: the step has no oled figure");
     }
@@ -1069,10 +1094,10 @@ class Run {
     if (most == SimBench::RAM_UNKNOWN) {
       return fail_("no ELF beside the image: where the heap ends is not known");
     }
-    const std::string& asked = oled_ ? oledFigure : figure;
+    const std::string& asked = oledImage_ ? oledFigure : figure;
     if (most >= (uint32_t)atol(asked.c_str())) {
       return failf_("the heap and the stack held %u bytes together, below %s asked%s",
-                    (unsigned)most, asked.c_str(), oled_ ? " for an OLED" : "");
+                    (unsigned)most, asked.c_str(), oledImage_ ? " for an OLED" : "");
     }
     return Verdict::PASS;
   }
@@ -1092,7 +1117,7 @@ class Run {
       return Display::NOT_SAID;  // not yet, or the line is still being sent
     }
     const std::string panel = log.substr(from, log.find_first_of(" ,\r\n", from) - from);
-    if (oled_ ? panel == display_ : !isOled(panel)) {
+    if (oledImage_ ? panel == display_ : !isOled(panel)) {
       return Display::AGREES;
     }
     why_ = "the firmware drives the " + panel + " (\"Boot: display\"), and HARNESS_DISPLAY is " +
@@ -1102,7 +1127,7 @@ class Run {
   }
 
   // The binding rules, now, against a "rules" step's exemptions.
-  Verdict rules_(const std::vector<std::string>& parts) {
+  Verdict judgeRules_(const std::vector<std::string>& parts) {
     bench_->judgeNow();
     for (uint8_t i = 0; i < (uint8_t)Rule::COUNT; i++) {
       if (bench_->rule((Rule)i).count != 0 && !allowed_(parts, SimBench::ruleName((Rule)i))) {
@@ -1117,7 +1142,7 @@ class Run {
 
   // The fights so far, against a "fights" step's bounds: "but" is followed
   // by pairs, a line and how long it may be fought over in all.
-  Verdict fights_(const std::vector<std::string>& parts) {
+  Verdict judgeFights_(const std::vector<std::string>& parts) {
     std::vector<std::pair<std::string, double> > bounds;
     for (size_t i = 3; i + 1 < parts.size(); i += 2) {
       double us = 0;
@@ -1414,7 +1439,7 @@ class Run {
   }
 
   // A press of a button, the row of an open menu followed.
-  void press_(Button button, uint32_t downMs = 200) {
+  void pressButton_(Button button, uint32_t downMs = 200) {
     followMenus_();
     const MenuTable* menu = openMenu_();
     if (menu != nullptr && row_ >= 0 && (button == Button::UP || button == Button::DOWN)) {
@@ -1424,7 +1449,7 @@ class Run {
     bench_->press(button, downMs);
   }
 
-  Verdict select_(const std::string& label) {
+  Verdict selectRow_(const std::string& label) {
     if (menus_.empty()) {
       return fail_("select: cannot read sim/scenarios/menus.txt");
     }
@@ -1449,11 +1474,11 @@ class Run {
     const int down = (wanted - row_ + rows) % rows;
     const Button way = down <= rows - down ? Button::DOWN : Button::UP;
     for (int i = 0; i < (way == Button::DOWN ? down : rows - down); i++) {
-      press_(way);
+      pressButton_(way);
     }
     const uint32_t before = selections_;
     const size_t logged = bench_->log().size();
-    press_(Button::SELECT);
+    pressButton_(Button::SELECT);
     bench_->runUntilLog(MENU_SELECTION, 2000, logged);
     followMenus_();
     if (selections_ == before) {
@@ -1556,7 +1581,7 @@ class Run {
   const Scenario& scenario_;
   bool verbose_;
   std::string display_;         // HARNESS_DISPLAY, or empty
-  bool oled_;                   // and whether it is an OLED
+  bool oledImage_;              // and whether it is an OLED
   bool displayAgreed_ = false;  // the firmware's "Boot: display" line agreed with it
   std::string linesPath_;       // the trace of every line (-T), or empty
   MonitoredBench* bench_;
@@ -1581,8 +1606,6 @@ class Run {
   std::string selected_;
   uint32_t selections_ = 0;
 };
-
-}  // namespace
 
 // What a run of many scenarios judged, and the worst it saw: for the end of
 // the output with -v, and for CI's summary of the job.
@@ -1656,6 +1679,8 @@ bool makeFolder(const std::string& path) {
   struct stat status;
   return stat(path.c_str(), &status) == 0 && S_ISDIR(status.st_mode);
 }
+
+}  // namespace
 
 int main(int argc, char** argv) {
   bool verbose = false;

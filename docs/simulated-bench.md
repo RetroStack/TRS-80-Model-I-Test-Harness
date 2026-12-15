@@ -119,6 +119,7 @@ fights  none
 
 | Step | Meaning |
 | --- | --- |
+| `name <text>` | what the scenario shows, as its verdict line names it; not a step, it may stand anywhere |
 | `target` | `nothing`, `model-i <rev>`, `model-i+ei <rev>`, `ei`, `ei-outward`; `<rev>` is `reva`, `revd`, `reve`, `revg`. `ei-outward` puts the cable on the outward connector of an Expansion Interface |
 | `crystal <Hz>` | the crystal fitted in the Expansion Interface, 4000000 unless said: for a clock at the wrong rate |
 | `z80 running` | with `ei` or `ei-outward`: a Model I runs behind the interface. `RAS*` and `RD*` move on its bus connector, which is all of a Z80 that the harness listens for. With `model-i` or `model-i+ei`: the Model I's Z80 waits at the ROM's prompt and scans the keyboard, one row after the other, driving its own side of the board's buffers - the address lines, `MREQ*` and `RD*`. Both let go while `TEST*` is held, as the Model I's buffers do; a Rev A's `RAS*` goes on (`docs/constraints.md`, section 19) |
