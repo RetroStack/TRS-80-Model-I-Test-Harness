@@ -223,6 +223,9 @@ new, which makes it a minor version.
   RAM is tested, the other the DRAM tests' range. It now shows what it read beside what it
   keeps, logs `Detect: settings kept, ROM canary` and says so on the screen. A new
   scenario, `detection-canary-keeps-settings`.
+- EI Check no longer reports an alias of `37E0` as not answering when the interface's
+  clock ticks between its two reads: it reads the alias once more then, as its clock check
+  does.
 
 ### Libraries
 

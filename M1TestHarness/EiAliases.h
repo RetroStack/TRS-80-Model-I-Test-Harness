@@ -8,9 +8,13 @@
 // models makes them differ from 37E0, which EiChecks.h asks about.
 //
 // Each is read twice, 30 ms after the clock last asked: the first read must
-// find the bit set, the second find it cleared by the first. A bus that
-// nothing drives holds what it last read, which gives the same value twice,
-// never set and then clear.
+// find the bit set, the second find it cleared by the first - unless a tick
+// fell just then, so once more, as EiChecks::clearsAt() does. The clock ticks
+// every 25 ms whatever is read, and EI Check comes here at nearly the same
+// phase of it every run: without the third read, a tick between the two
+// would cost one alias its answer every time. A bus that nothing drives
+// holds what it last read, which gives the same value each time, never set
+// and then clear.
 //
 // `io`: read(address), pause(ms) - as in EiWrites.h.
 //
@@ -37,7 +41,7 @@ uint8_t check(Io& io) {
     io.pause(SET_MS);
     const bool set = (io.read(address) & CLOCK_BIT) != 0;
     const bool cleared = (io.read(address) & CLOCK_BIT) == 0;
-    if (set && cleared) {
+    if (set && (cleared || (io.read(address) & CLOCK_BIT) == 0)) {
       answered = (uint8_t)(answered | (1 << i));
     }
   }
