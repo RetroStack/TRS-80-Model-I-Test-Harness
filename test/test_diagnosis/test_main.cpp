@@ -7,6 +7,7 @@
 
 #include "Diagnosis.h"
 #include "DiagnosisKit.h"
+#include "FloatingBus.h"
 #include "PartLookup.h"
 #include "boardsim/FaultCheck.h"
 #include "boardsim/ProbeRun.h"
@@ -607,35 +608,9 @@ void test_a_sample_of_the_interface_faults_leads_back_to_the_part() {
   DiagnosisKit::assertSampleLeadsBack<BoardSim::EiMachine>(EI, 1500, 173, 34, 3);
 }
 
-namespace {
-
-// A cable with nothing at its other end, or a machine that is off: every
-// read returns what the Mega's own pins hold - the pull-ups of the last
-// byte written (docs/constraints.md, section 20).
-struct EchoBus {
-  uint8_t last = 0;
-  uint8_t read(uint16_t) {
-    return last;
-  }
-  void write(uint16_t, uint8_t value) {
-    last = value;
-  }
-  uint8_t in(uint8_t) {
-    return last;
-  }
-  void out(uint8_t, uint8_t value) {
-    last = value;
-  }
-  void pull(uint8_t value) {
-    last = value;
-  }
-};
-
-}  // namespace
-
 void test_a_machine_that_does_not_answer_is_told_from_one_with_a_fault() {
   // Nothing at the other end: every quick probe that can fail does.
-  EchoBus echo;
+  FloatingBus echo(0);
   Probes::Findings findings;
   findings.clear();
   Probes::probeDecoding(echo, findings);

@@ -7,11 +7,13 @@
 #include <stdint.h>
 #include <unity.h>
 
+#include "Bits.h"
 #include "BusCanary.h"
 #include "Detection.h"
 #include "ModelIo.h"
 #include "PartLookup.h"
 #include "RamIcNames.h"
+#include "RamKit.h"
 #include "RamTests.h"
 #include "boardsim/FaultCheck.h"
 #include "boardsim/FaultList.h"
@@ -23,6 +25,8 @@ using BoardSim::PinFault;
 using BoardSim::SimBus;
 using PartLookup::checkedEiPart;
 using PartLookup::checkedPart;
+using RamKit::ChipName;
+using RamKit::chipOf;
 
 void setUp() {}
 void tearDown() {}
@@ -32,57 +36,12 @@ namespace {
 typedef BoardSim::RevGMachine Machine;
 typedef BasicModelIo<SimBus> BoardIo;
 
-// The chip behind each data bit, from the firmware's own tables for a Model I
-// that is not Japanese (RamIcNames.h), read as the firmware reads them. Bit 6
-// of the video RAM has no chip on a stock board: "LC" is the lower-case
-// modification, which has no designator.
-struct ChipName {
-  char text[4];
-};
-ChipName chipOf(const RamIcNames::RamBankInfo* bank, uint8_t bit) {
-  RamIcNames::RamBankInfo info;
-  memcpy_P(&info, bank, sizeof(info));
-  ChipName name;
-  memcpy(name.text, info.ics[bit], sizeof(name.text));
-  return name;
-}
-
 const uint8_t VIDEO_BITS = 0xBF;  // what the firmware tests of video RAM on a stock board
-
-// The bits in which a set of passes found errors.
-struct Errors {
-  uint32_t total;
-  uint8_t bits;
-};
-
-Errors runPasses(Machine& machine, uint16_t start, uint16_t length, uint8_t firstPass,
-                 uint8_t lastPass, uint8_t testedBits = 0xFF) {
-  BoardIo io(machine.bus, testedBits, start);
-  Errors errors = {0, 0};
-  for (uint8_t pass = firstPass; pass <= lastPass; pass++) {
-    const RamTests::Result result = RamTests::runPass(io, pass, start, length);
-    errors.total += result.totalErrors;
-    for (uint8_t bit = 0; bit < 8; bit++) {
-      if (result.bitErrors[bit] != 0) {
-        errors.bits = (uint8_t)(errors.bits | (1 << bit));
-      }
-    }
-  }
-  return errors;
-}
 
 // The quick passes: repeated write, repeated read, checkerboard - each both
 // ways. Enough for a bit that is dead.
-Errors quickPasses(Machine& machine, uint16_t start, uint8_t testedBits = 0xFF) {
-  return runPasses(machine, start, 32, 0, 5, testedBits);
-}
-
-uint8_t bitCount(uint8_t value) {
-  uint8_t count = 0;
-  for (; value != 0; value = (uint8_t)(value & (value - 1))) {
-    count++;
-  }
-  return count;
+PassErrors quickPasses(Machine& machine, uint16_t start, uint8_t testedBits = 0xFF) {
+  return runPasses(machine.bus, start, 32, 0, 5, testedBits);
 }
 
 }  // namespace
@@ -94,20 +53,21 @@ uint8_t bitCount(uint8_t value) {
 void test_the_whole_ram_suite_passes_on_a_healthy_board() {
   Machine machine;
   const uint8_t last = (uint8_t)(RamTests::PASS_COUNT - 1);
-  TEST_ASSERT_EQUAL_UINT32(0, runPasses(machine, 0x4000, 48, 0, last).total);
-  TEST_ASSERT_EQUAL_UINT32(0, runPasses(machine, 0x7FD0, 48, 0, last).total);  // to the last byte
+  TEST_ASSERT_EQUAL_UINT32(0, runPasses(machine.bus, 0x4000, 48, 0, last).total);
+  TEST_ASSERT_EQUAL_UINT32(0,
+                           runPasses(machine.bus, 0x7FD0, 48, 0, last).total);  // to the last byte
   TEST_ASSERT_EQUAL_UINT32(0, machine.board.contentions());
 }
 
 void test_the_video_ram_suite_passes_with_bit_6_left_out() {
   Machine machine;
   const uint8_t last = (uint8_t)(RamTests::PASS_COUNT - 1);
-  TEST_ASSERT_EQUAL_UINT32(0, runPasses(machine, 0x3C00, 48, 0, last, VIDEO_BITS).total);
+  TEST_ASSERT_EQUAL_UINT32(0, runPasses(machine.bus, 0x3C00, 48, 0, last, VIDEO_BITS).total);
   // With bit 6 under test the walking-bit passes fail, and in bit 6 alone:
   // the bit is not stored but made from bits 5 and 7.
-  TEST_ASSERT_EQUAL_HEX8(0x40, runPasses(machine, 0x3C00, 48, 6, 7, 0xFF).bits);
+  TEST_ASSERT_EQUAL_HEX8(0x40, runPasses(machine.bus, 0x3C00, 48, 6, 7, 0xFF).bits);
   // The checkerboard cannot tell: 55 and AA both happen to obey the rule.
-  TEST_ASSERT_EQUAL_HEX8(0x00, runPasses(machine, 0x3C00, 48, 4, 5, 0xFF).bits);
+  TEST_ASSERT_EQUAL_HEX8(0x00, runPasses(machine.bus, 0x3C00, 48, 4, 5, 0xFF).bits);
 }
 
 void test_detection_finds_16k_and_a_stock_video_ram() {
@@ -134,6 +94,8 @@ void test_the_takeover_check_reads_the_same_rom_every_time() {
 // Memory chips
 // ---------------------------------------------------------------------------
 
+// The chip behind each data bit, from the firmware's own tables for a Model I
+// that is not Japanese.
 void test_each_dram_chip_the_firmware_names_is_the_chip_on_that_bit() {
   const RamIcNames::RamBankInfo* mainBoard =
       RamIcNames::bankAt(RamIcNames::dram(BoardFamily::US, true), 0);
@@ -141,7 +103,7 @@ void test_each_dram_chip_the_firmware_names_is_the_chip_on_that_bit() {
     const ChipName chip = chipOf(mainBoard, bit);
     Machine machine;
     machine.board.removePart(checkedPart(machine, chip.text));
-    const Errors errors = quickPasses(machine, 0x4000);
+    const PassErrors errors = quickPasses(machine, 0x4000);
     TEST_ASSERT_EQUAL_HEX8_MESSAGE(1 << bit, errors.bits, chip.text);
   }
 }
@@ -149,13 +111,15 @@ void test_each_dram_chip_the_firmware_names_is_the_chip_on_that_bit() {
 void test_each_video_ram_chip_the_firmware_names_is_the_chip_on_that_bit() {
   for (uint8_t bit = 0; bit < 8; bit++) {
     const ChipName chip = chipOf(RamIcNames::bankAt(RamIcNames::vram(BoardFamily::US), 0), bit);
+    // Bit 6 has no chip on a stock board: "LC" is the lower-case
+    // modification, which has no designator.
     if (strcmp(chip.text, "LC") == 0) {
       TEST_ASSERT_EQUAL_UINT8(6, bit);
       continue;
     }
     Machine machine;
     machine.board.removePart(checkedPart(machine, chip.text));
-    const Errors errors = quickPasses(machine, 0x3C00, VIDEO_BITS);
+    const PassErrors errors = quickPasses(machine, 0x3C00, VIDEO_BITS);
     TEST_ASSERT_EQUAL_HEX8_MESSAGE(1 << bit, errors.bits, chip.text);
   }
 }
@@ -181,10 +145,10 @@ void test_an_open_address_pin_of_one_dram_is_found_in_its_bit() {
   // addresses apart do.
   Machine machine;
   machine.board.faultPin(checkedPart(machine, "Z19"), 5, PinFault::OPEN);
-  const Errors quick = runPasses(machine, 0x4000, 32, 0, 3);
+  const PassErrors quick = runPasses(machine.bus, 0x4000, 32, 0, 3);
   TEST_ASSERT_EQUAL_HEX8(0x00, quick.bits);
   const uint8_t last = (uint8_t)(RamTests::PASS_COUNT - 1);
-  const Errors all = runPasses(machine, 0x4000, 32, 4, last);
+  const PassErrors all = runPasses(machine.bus, 0x4000, 32, 4, last);
   TEST_ASSERT_EQUAL_HEX8(0x08, all.bits);
 }
 
@@ -195,7 +159,7 @@ void test_a_dead_address_multiplexer_output_is_found_in_every_bit() {
   Machine machine;
   machine.board.faultPin(checkedPart(machine, "Z35"), 4, PinFault::STUCK_LOW);
   const uint8_t last = (uint8_t)(RamTests::PASS_COUNT - 1);
-  const Errors errors = runPasses(machine, 0x4000, 32, 4, last);
+  const PassErrors errors = runPasses(machine.bus, 0x4000, 32, 4, last);
   TEST_ASSERT_EQUAL_HEX8(0xFF, errors.bits);
 }
 
@@ -284,7 +248,7 @@ void test_a_stuck_address_line_is_a_change_and_ram_errors_in_every_bit() {
   machine.board.stickNet(machine.bus.netOfAddress(0), L0);
   TEST_ASSERT_TRUE(BusCanary::check(io, known) == BusCanary::Verdict::CHANGED);
   const uint8_t last = (uint8_t)(RamTests::PASS_COUNT - 1);
-  TEST_ASSERT_EQUAL_HEX8(0xFF, runPasses(machine, 0x4000, 32, 4, last).bits);
+  TEST_ASSERT_EQUAL_HEX8(0xFF, runPasses(machine.bus, 0x4000, 32, 4, last).bits);
 }
 
 void test_a_stuck_data_line_is_one_bit_in_dram_and_in_video_ram_alike() {

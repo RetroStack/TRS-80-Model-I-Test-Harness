@@ -6,6 +6,7 @@
 #include <stdint.h>
 #include <unity.h>
 
+#include "CellPattern.h"
 #include "boardsim/BoardSim.h"
 
 using BoardSim::Board;
@@ -150,11 +151,13 @@ BoardSim::BoardDef definition(bool withRing) {
 const BoardSim::BoardDef DEF = definition(false);
 const BoardSim::BoardDef DEF_WITH_RING = definition(true);
 
-// A board with one driver on every net, so a test sets a net by its number.
-struct Bench {
-  Bench() {
-    board.add(DEF);
-    for (uint16_t n = 0; n < NET_COUNT; n++) {
+// A board of one definition with a driver on every one of its NETS nets,
+// added in the nets' order, so a test sets a net by its number.
+template <uint16_t NETS>
+struct NetBench {
+  explicit NetBench(const BoardSim::BoardDef& def) {
+    board.add(def);
+    for (uint16_t n = 0; n < NETS; n++) {
       drivers[n] = board.addDriver(n);
     }
     board.powerUp();
@@ -166,7 +169,12 @@ struct Bench {
     return board.level(net);
   }
   Board board;
-  uint16_t drivers[NET_COUNT];
+  uint16_t drivers[NETS];
+};
+
+// The test board.
+struct Bench : NetBench<NET_COUNT> {
+  Bench() : NetBench<NET_COUNT>(DEF) {}
 };
 
 }  // namespace
@@ -618,13 +626,8 @@ const BoardSim::BoardDef MEMORY_DEF = {
 const uint8_t ROM_IMAGE[16] = {0x00, 0xFF, 0x55, 0xAA, 0x01, 0x02, 0x04, 0x08,
                                0x10, 0x20, 0x40, 0x80, 0xC3, 0x3C, 0x7E, 0x81};
 
-struct MemoryBench {
-  MemoryBench() {
-    board.add(MEMORY_DEF);
-    for (uint16_t n = 0; n < MEMORY_NET_COUNT; n++) {
-      drivers[n] = board.addDriver(n);
-    }
-    board.powerUp();
+struct MemoryBench : NetBench<MEMORY_NET_COUNT> {
+  MemoryBench() : NetBench<MEMORY_NET_COUNT>(MEMORY_DEF) {
     // Everything idle: strobes and enables at their inactive level.
     set(S_ENABLE, L1);
     set(S_WRITE, L1);
@@ -633,12 +636,6 @@ struct MemoryBench {
     set(D_CAS, L1);
     set(R_SELECT_LOW, L1);
     set(R_SELECT_HIGH, L0);
-  }
-  void set(uint16_t net, Level level) {
-    board.drive(drivers[net], level);
-  }
-  Level at(uint16_t net) const {
-    return board.level(net);
   }
   void address(uint16_t value) {
     for (uint8_t i = 0; i < 10; i++) {
@@ -699,40 +696,27 @@ struct MemoryBench {
     }
     return value;
   }
-
-  Board board;
-  uint16_t drivers[MEMORY_NET_COUNT];
 };
-
-// A bit that depends on every address line, so that a cell read at a wrong
-// address shows.
-uint8_t patternBit(uint16_t cell) {
-  uint8_t parity = 0;
-  for (uint8_t i = 0; i < 14; i++) {
-    parity = (uint8_t)(parity ^ ((cell >> i) & 1));
-  }
-  return (uint8_t)(parity ^ ((cell % 3) == 0 ? 1 : 0));
-}
 
 }  // namespace
 
 void test_a_static_ram_keeps_every_cell_apart() {
   MemoryBench bench;
   for (uint16_t cell = 0; cell < 1024; cell++) {
-    bench.staticWrite(cell, patternBit(cell));
+    bench.staticWrite(cell, CellPattern::bitOf(cell));
   }
   for (uint16_t cell = 0; cell < 1024; cell++) {
-    TEST_ASSERT_EQUAL(patternBit(cell) ? L1 : L0, bench.staticRead(cell));
+    TEST_ASSERT_EQUAL(CellPattern::bitOf(cell) ? L1 : L0, bench.staticRead(cell));
   }
 }
 
 void test_a_dynamic_ram_keeps_every_cell_apart() {
   MemoryBench bench;
   for (uint16_t cell = 0; cell < 16384; cell++) {
-    bench.dynamicWrite((uint8_t)(cell >> 7), (uint8_t)(cell & 0x7F), patternBit(cell));
+    bench.dynamicWrite((uint8_t)(cell >> 7), (uint8_t)(cell & 0x7F), CellPattern::bitOf(cell));
   }
   for (uint16_t cell = 0; cell < 16384; cell++) {
-    TEST_ASSERT_EQUAL(patternBit(cell) ? L1 : L0,
+    TEST_ASSERT_EQUAL(CellPattern::bitOf(cell) ? L1 : L0,
                       bench.dynamicRead((uint8_t)(cell >> 7), (uint8_t)(cell & 0x7F)));
   }
 }
@@ -898,24 +882,11 @@ const BoardSim::BoardDef TIME_DEF = {
     0,
 };
 
-struct TimeBench {
-  TimeBench() {
-    board.add(TIME_DEF);
-    for (uint16_t n = 0; n < TIME_NET_COUNT; n++) {
-      drivers[n] = board.addDriver(n);
-    }
-    board.powerUp();
-    board.drive(drivers[T_TO_B], L1);  // the transceiver off both ways
-    board.drive(drivers[T_TO_A], L0);
+struct TimeBench : NetBench<TIME_NET_COUNT> {
+  TimeBench() : NetBench<TIME_NET_COUNT>(TIME_DEF) {
+    set(T_TO_B, L1);  // the transceiver off both ways
+    set(T_TO_A, L0);
   }
-  void set(uint16_t net, Level level) {
-    board.drive(drivers[net], level);
-  }
-  Level at(uint16_t net) const {
-    return board.level(net);
-  }
-  Board board;
-  uint16_t drivers[TIME_NET_COUNT];
 };
 
 }  // namespace

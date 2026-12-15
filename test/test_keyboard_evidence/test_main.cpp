@@ -5,6 +5,7 @@
 #include <stdint.h>
 #include <unity.h>
 
+#include "KeyKit.h"
 #include "KeyboardEvidence.h"
 
 void setUp() {}
@@ -13,32 +14,13 @@ void tearDown() {}
 using KeyboardEvidence::DonePage;
 using KeyboardEvidence::Lines;
 using KeyboardEvidence::Seen;
+using KeyKit::freshKeys;
 
 namespace {
-
-KeyTest::State fresh() {
-  KeyTest::State keys;
-  const uint8_t rows[KeyboardLayout::ROWS] = {0};
-  keys.begin(rows);
-  return keys;
-}
 
 void pressAndRelease(KeyTest::State& keys, uint8_t row, uint8_t column) {
   keys.press(row, column);
   keys.release(row, column);
-}
-
-// Every key of the keyboard pressed but those of one row, or one column.
-KeyTest::State allBut(bool row, uint8_t line) {
-  KeyTest::State keys = fresh();
-  for (uint8_t r = 0; r < KeyboardLayout::ROWS; r++) {
-    for (uint8_t c = 0; c < KeyboardLayout::COLUMNS; c++) {
-      if (KeyboardLayout::hasKeyAt(r, c) && (row ? r != line : c != line)) {
-        pressAndRelease(keys, r, c);
-      }
-    }
-  }
-  return keys;
 }
 
 }  // namespace
@@ -51,7 +33,7 @@ void test_every_row_and_every_column_has_keys() {
 
 // One key down: its row and its column are seen, and nothing else.
 void test_one_key_shows_its_row_and_its_column() {
-  KeyTest::State keys = fresh();
+  KeyTest::State keys = freshKeys();
   pressAndRelease(keys, 2, 5);
   const Seen seen = KeyboardEvidence::seenIn(keys);
   TEST_ASSERT_EQUAL_HEX8(0x04, seen.rows);
@@ -73,7 +55,7 @@ void test_a_key_closed_at_entry_counts_once_it_opens() {
 // A whole row that never answered: the Done page lists that row and no
 // column - every column was seen in the other rows.
 void test_a_dead_row_is_the_one_line_listed() {
-  const KeyTest::State keys = allBut(true, 3);
+  const KeyTest::State keys = KeyKit::allButRow(3);
   DonePage page;
   page.begin(KeyboardEvidence::seenIn(keys));
   TEST_ASSERT_EQUAL_UINT8(1, page.count());
@@ -87,7 +69,7 @@ void test_a_dead_row_is_the_one_line_listed() {
 
 // The same for a column.
 void test_a_dead_column_is_the_one_line_listed() {
-  const KeyTest::State keys = allBut(false, 6);
+  const KeyTest::State keys = KeyKit::allButColumn(6);
   DonePage page;
   page.begin(KeyboardEvidence::seenIn(keys));
   TEST_ASSERT_EQUAL_UINT8(1, page.count());
@@ -101,7 +83,7 @@ void test_a_dead_column_is_the_one_line_listed() {
 // Not ticked, the dead row says nothing: it passes nothing and fails
 // nothing. Ticked, it fails; the rows and columns seen pass.
 void test_a_dead_line_fails_only_once_ticked() {
-  const KeyTest::State keys = allBut(true, 3);
+  const KeyTest::State keys = KeyKit::allButRow(3);
   const Seen seen = KeyboardEvidence::seenIn(keys);
   DonePage page;
   page.begin(seen);
@@ -121,7 +103,7 @@ void test_a_dead_line_fails_only_once_ticked() {
 // Few keys pressed: many lines listed, rows first; the cursor moves over
 // them and stops at both ends; only the line ticked fails.
 void test_the_cursor_walks_the_lines_and_ticks_one() {
-  KeyTest::State keys = fresh();
+  KeyTest::State keys = freshKeys();
   pressAndRelease(keys, 0, 1);  // row 0, column 1
   const Seen seen = KeyboardEvidence::seenIn(keys);
   DonePage page;
@@ -141,7 +123,7 @@ void test_the_cursor_walks_the_lines_and_ticks_one() {
 
 // Nothing pressed and nothing ticked: nothing to record.
 void test_nothing_pressed_and_nothing_ticked_records_nothing() {
-  const KeyTest::State keys = fresh();
+  const KeyTest::State keys = freshKeys();
   const Seen seen = KeyboardEvidence::seenIn(keys);
   DonePage page;
   page.begin(seen);

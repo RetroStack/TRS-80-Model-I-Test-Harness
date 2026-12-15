@@ -6,7 +6,8 @@
 //
 // The model is anything with readMemory() and writeMemory(): the memory model
 // of Model1Memory.h (ModelIo), or a board model behind the harness's bus pins
-// (BasicModelIo<BoardSim::SimBus>).
+// (BasicModelIo<BoardSim::SimBus>). runPasses() runs passes of the RAM suite
+// on one and says which bits they found wrong.
 
 #include <stdint.h>
 
@@ -72,5 +73,31 @@ struct BasicModelIo {
 };
 
 typedef BasicModelIo<Model1Memory> ModelIo;
+
+// What a run of RAM test passes found: how many bytes read wrong, and the
+// bits they were wrong in.
+struct PassErrors {
+  uint32_t total;
+  uint8_t bits;
+};
+
+// Passes `first` to `last` of the RAM suite (RamTests::runPass) over
+// `length` bytes from `start` of a model, the bits `tested` under test.
+template <typename Memory>
+PassErrors runPasses(Memory& memory, uint16_t start, uint16_t length, uint8_t first, uint8_t last,
+                     uint8_t tested = 0xFF) {
+  BasicModelIo<Memory> io(memory, tested, start);
+  PassErrors errors = {0, 0};
+  for (uint8_t pass = first; pass <= last; pass++) {
+    const RamTests::Result result = RamTests::runPass(io, pass, start, length);
+    errors.total += result.totalErrors;
+    for (uint8_t bit = 0; bit < 8; bit++) {
+      if (result.bitErrors[bit] != 0) {
+        errors.bits = (uint8_t)(errors.bits | (1 << bit));
+      }
+    }
+  }
+  return errors;
+}
 
 #endif  // MODEL_IO_H

@@ -6,6 +6,7 @@
 #include <stdint.h>
 #include <unity.h>
 
+#include "CellPattern.h"
 #include "boardsim/CounterChips.h"
 #include "boardsim/MemoryChips.h"
 
@@ -22,16 +23,6 @@ void setUp() {}
 void tearDown() {}
 
 namespace {
-
-// A bit that depends on every address line, so that a cell read at a wrong
-// address shows.
-uint8_t patternBit(uint16_t cell) {
-  uint8_t parity = 0;
-  for (uint8_t i = 0; i < 14; i++) {
-    parity = (uint8_t)(parity ^ ((cell >> i) & 1));
-  }
-  return (uint8_t)(parity ^ ((cell % 3) == 0 ? 1 : 0));
-}
 
 // A 4116 with its pins: every change of a pin is a step, as in the simulator.
 struct Dram {
@@ -104,10 +95,10 @@ void test_a_2102_keeps_every_cell_apart() {
   StaticRam2102 chip;
   chip.powerUp(1);
   for (uint16_t cell = 0; cell < 1024; cell++) {
-    chip.step(cell, true, true, patternBit(cell));
+    chip.step(cell, true, true, CellPattern::bitOf(cell));
   }
   for (uint16_t cell = 0; cell < 1024; cell++) {
-    TEST_ASSERT_EQUAL(patternBit(cell) ? L1 : L0, chip.step(cell, true, false, 0));
+    TEST_ASSERT_EQUAL(CellPattern::bitOf(cell) ? L1 : L0, chip.step(cell, true, false, 0));
   }
 }
 
@@ -144,10 +135,10 @@ void test_a_2102_does_not_come_up_all_zero_or_all_one() {
 void test_a_4116_keeps_every_cell_apart() {
   Dram dram;
   for (uint16_t cell = 0; cell < 16384; cell++) {
-    dram.writeCell((uint8_t)(cell >> 7), (uint8_t)(cell & 0x7F), patternBit(cell));
+    dram.writeCell((uint8_t)(cell >> 7), (uint8_t)(cell & 0x7F), CellPattern::bitOf(cell));
   }
   for (uint16_t cell = 0; cell < 16384; cell++) {
-    TEST_ASSERT_EQUAL(patternBit(cell) ? L1 : L0,
+    TEST_ASSERT_EQUAL(CellPattern::bitOf(cell) ? L1 : L0,
                       dram.readCell((uint8_t)(cell >> 7), (uint8_t)(cell & 0x7F)));
   }
 }

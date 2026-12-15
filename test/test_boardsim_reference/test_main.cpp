@@ -29,8 +29,39 @@ namespace {
 
 typedef BoardSim::RevGMachine Machine;
 
-uint8_t romByte(uint16_t address) {
-  return BoardSim::romByteAt(address);
+// Each of the `lines` lowest address lines tells cells apart: `base` and the
+// addresses with one of them set are written, `baseValue` and `firstValue`
+// counting up, and read back.
+void assertNoRepeat(BoardSim::SimBus& bus, uint16_t base, uint8_t lines, uint8_t baseValue,
+                    uint8_t firstValue, const char* message = nullptr) {
+  bus.writeMemory(base, baseValue);
+  for (uint8_t line = 0; line < lines; line++) {
+    bus.writeMemory((uint16_t)(base | (1 << line)), (uint8_t)(firstValue + line));
+  }
+  TEST_ASSERT_EQUAL_HEX8_MESSAGE(baseValue, bus.readMemory(base), message);
+  for (uint8_t line = 0; line < lines; line++) {
+    TEST_ASSERT_EQUAL_HEX8_MESSAGE((uint8_t)(firstValue + line),
+                                   bus.readMemory((uint16_t)(base | (1 << line))), message);
+  }
+}
+
+// Port FF reads 7F in 64 columns and 3F in 32: bits 0 to 5 are not driven
+// and read high, as the Mega's pull-ups make them.
+void assertPortFfWidth(BoardSim::SimBus& bus, const char* message = nullptr) {
+  bus.writeIO(0xFF, 0x00);
+  bus.writeDataBus(0xFF);
+  TEST_ASSERT_EQUAL_HEX8_MESSAGE(0x7F, bus.readIO(0xFF), message);
+  bus.writeIO(0xFF, 0x08);
+  bus.writeDataBus(0xFF);
+  TEST_ASSERT_EQUAL_HEX8_MESSAGE(0x3F, bus.readIO(0xFF), message);
+}
+
+// As the bus check holds the bus: the pins taken from the library, which
+// leaves no pull-up on, then TEST* alone asserted, nothing else driven.
+void testAlone(BoardSim::SimBus& bus) {
+  bus.end();
+  bus.writeLine(BusLine::TEST, false);
+  bus.configLine(BusLine::TEST, true);
 }
 
 // The legend of the key switch behind a label of the firmware's layout table.
@@ -73,15 +104,7 @@ void test_video_ram_stores_seven_bits_and_rebuilds_the_eighth() {
 void test_video_ram_is_one_kilobyte_with_no_repeat_inside() {
   // "A kilobyte at 3C00". Every address line A0-A9 tells cells apart.
   Machine machine;
-  machine.bus.writeMemory(0x3C00, 0x20);
-  for (uint8_t line = 0; line < 10; line++) {
-    machine.bus.writeMemory((uint16_t)(0x3C00 | (1 << line)), (uint8_t)(0x21 + line));
-  }
-  TEST_ASSERT_EQUAL_HEX8(0x20, machine.bus.readMemory(0x3C00));
-  for (uint8_t line = 0; line < 10; line++) {
-    TEST_ASSERT_EQUAL_HEX8((uint8_t)(0x21 + line),
-                           machine.bus.readMemory((uint16_t)(0x3C00 | (1 << line))));
-  }
+  assertNoRepeat(machine.bus, 0x3C00, 10, 0x20, 0x21);
   TEST_ASSERT_EQUAL_HEX8(0xFF, machine.drivenBits(0x3FFF));
 }
 
@@ -94,12 +117,7 @@ void test_port_ff_reads_7f_in_64_columns_and_3f_in_32() {
   // to 5 are not driven and "float high"; here the Mega's pull-ups are what
   // makes them high.
   Machine machine;
-  machine.bus.writeIO(0xFF, 0x00);
-  machine.bus.writeDataBus(0xFF);
-  TEST_ASSERT_EQUAL_HEX8(0x7F, machine.bus.readIO(0xFF));
-  machine.bus.writeIO(0xFF, 0x08);
-  machine.bus.writeDataBus(0xFF);
-  TEST_ASSERT_EQUAL_HEX8(0x3F, machine.bus.readIO(0xFF));
+  assertPortFfWidth(machine.bus);
 }
 
 void test_port_ff_drives_bits_6_and_7_only() {
@@ -258,7 +276,7 @@ void test_the_level_ii_roms_answer_from_0000_to_2fff() {
   Machine machine;
   const uint16_t addresses[] = {0x0000, 0x0001, 0x0FFF, 0x1000, 0x1FFF, 0x2000, 0x2AAA, 0x2FFF};
   for (size_t i = 0; i < sizeof(addresses) / sizeof(addresses[0]); i++) {
-    TEST_ASSERT_EQUAL_HEX8(romByte(addresses[i]), machine.bus.readMemory(addresses[i]));
+    TEST_ASSERT_EQUAL_HEX8(BoardSim::romByteAt(addresses[i]), machine.bus.readMemory(addresses[i]));
     TEST_ASSERT_EQUAL_HEX8(0xFF, machine.drivenBits(addresses[i]));
   }
 }
@@ -271,7 +289,7 @@ void test_each_rom_chip_has_its_own_addresses() {
   {
     Machine machine;
     machine.board.removePart(checkedPart(machine.board, "Z34"));
-    TEST_ASSERT_EQUAL_HEX8(romByte(0x1FFF), machine.bus.readMemory(0x1FFF));
+    TEST_ASSERT_EQUAL_HEX8(BoardSim::romByteAt(0x1FFF), machine.bus.readMemory(0x1FFF));
     TEST_ASSERT_EQUAL_HEX8(0xFF, machine.drivenBits(0x2000));
     TEST_ASSERT_EQUAL_HEX8(0xFF, machine.bus.readMemory(0x2000));
   }
@@ -280,7 +298,7 @@ void test_each_rom_chip_has_its_own_addresses() {
     machine.board.removePart(checkedPart(machine.board, "Z33"));
     TEST_ASSERT_EQUAL_HEX8(0xFF, machine.drivenBits(0x0000));
     TEST_ASSERT_EQUAL_HEX8(0xFF, machine.bus.readMemory(0x0000));
-    TEST_ASSERT_EQUAL_HEX8(romByte(0x2000), machine.bus.readMemory(0x2000));
+    TEST_ASSERT_EQUAL_HEX8(BoardSim::romByteAt(0x2000), machine.bus.readMemory(0x2000));
   }
 }
 
@@ -310,15 +328,7 @@ void test_nothing_on_the_main_board_answers_above_7fff() {
 
 void test_sixteen_kilobytes_of_dram_with_no_repeat_inside() {
   Machine machine;
-  machine.bus.writeMemory(0x4000, 0xF0);
-  for (uint8_t line = 0; line < 14; line++) {
-    machine.bus.writeMemory((uint16_t)(0x4000 | (1 << line)), (uint8_t)(0x10 + line));
-  }
-  TEST_ASSERT_EQUAL_HEX8(0xF0, machine.bus.readMemory(0x4000));
-  for (uint8_t line = 0; line < 14; line++) {
-    TEST_ASSERT_EQUAL_HEX8((uint8_t)(0x10 + line),
-                           machine.bus.readMemory((uint16_t)(0x4000 | (1 << line))));
-  }
+  assertNoRepeat(machine.bus, 0x4000, 14, 0xF0, 0x10);
 }
 
 void test_memory_answers_only_with_ras_and_rd() {
@@ -327,7 +337,7 @@ void test_memory_answers_only_with_ras_and_rd() {
   machine.bus.writeDataBus(0xFF);
   TEST_ASSERT_EQUAL_HEX8(0xFF, machine.rawRead(0x0000, false, true));  // no RAS*: nothing
   TEST_ASSERT_EQUAL_HEX8(0xFF, machine.rawRead(0x0000, true, false));  // no RD*: nothing
-  TEST_ASSERT_EQUAL_HEX8(romByte(0x0000), machine.rawRead(0x0000, true, true));
+  TEST_ASSERT_EQUAL_HEX8(BoardSim::romByteAt(0x0000), machine.rawRead(0x0000, true, true));
 }
 
 // ---------------------------------------------------------------------------
@@ -340,11 +350,8 @@ void test_under_test_the_board_lets_go_of_what_the_harness_drives() {
   for (uint8_t bit = 0; bit < 16; bit++) {
     TEST_ASSERT_TRUE(machine.board.level(machine.bus.netOfAddress(bit)) != LZ);
   }
-  // As the bus check holds it: the pins taken from the library, which leaves
-  // no pull-up on, then TEST* alone asserted, nothing else driven.
-  machine.bus.end();
-  machine.bus.writeLine(BusLine::TEST, false);
-  machine.bus.configLine(BusLine::TEST, true);
+  // As the bus check holds it.
+  testAlone(machine.bus);
   for (uint8_t bit = 0; bit < 16; bit++) {
     TEST_ASSERT_EQUAL(LZ, machine.board.level(machine.bus.netOfAddress(bit)));
   }
@@ -437,12 +444,7 @@ void test_the_older_boards_are_the_same_machine_to_a_program() {
     machine.bus.writeMemory(0x3C00, 0xFF);
     TEST_ASSERT_EQUAL_HEX8_MESSAGE(0xBF, machine.bus.readMemory(0x3C00), name);
 
-    machine.bus.writeIO(0xFF, 0x00);
-    machine.bus.writeDataBus(0xFF);
-    TEST_ASSERT_EQUAL_HEX8_MESSAGE(0x7F, machine.bus.readIO(0xFF), name);
-    machine.bus.writeIO(0xFF, 0x08);
-    machine.bus.writeDataBus(0xFF);
-    TEST_ASSERT_EQUAL_HEX8_MESSAGE(0x3F, machine.bus.readIO(0xFF), name);
+    assertPortFfWidth(machine.bus, name);
 
     machine.bus.writeDataBus(0xFF);
     TEST_ASSERT_EQUAL_HEX8_MESSAGE(0x00, machine.bus.readMemory(0x3800), name);
@@ -453,15 +455,7 @@ void test_the_older_boards_are_the_same_machine_to_a_program() {
 
     // DRAM needs MUX, which the harness does not get on Rev A (see below).
     if (!fightsByDesign(OLDER[i])) {
-      machine.bus.writeMemory(0x4000, 0xF0);
-      for (uint8_t line = 0; line < 14; line++) {
-        machine.bus.writeMemory((uint16_t)(0x4000 | (1 << line)), (uint8_t)(0x10 + line));
-      }
-      TEST_ASSERT_EQUAL_HEX8_MESSAGE(0xF0, machine.bus.readMemory(0x4000), name);
-      for (uint8_t line = 0; line < 14; line++) {
-        TEST_ASSERT_EQUAL_HEX8_MESSAGE(
-            (uint8_t)(0x10 + line), machine.bus.readMemory((uint16_t)(0x4000 | (1 << line))), name);
-      }
+      assertNoRepeat(machine.bus, 0x4000, 14, 0xF0, 0x10, name);
     }
 
     TEST_ASSERT_EQUAL_HEX8_MESSAGE(0x00, machine.drivenBits(0x3000), name);
@@ -510,9 +504,7 @@ void test_rev_a_keeps_driving_ras_cas_and_mux_under_test() {
   const BusLine lines[] = {BusLine::RAS, BusLine::CAS, BusLine::MUX};
   for (size_t i = 0; i < OLDER_COUNT; i++) {
     BoardSim::ModelIMachine machine(OLDER[i], false);
-    machine.bus.end();  // TEST* alone, as in the test above
-    machine.bus.writeLine(BusLine::TEST, false);
-    machine.bus.configLine(BusLine::TEST, true);
+    testAlone(machine.bus);  // as in the test above
     for (size_t line = 0; line < 3; line++) {
       const bool driven = machine.board.level(machine.bus.netOfLine(lines[line])) != LZ;
       TEST_ASSERT_EQUAL_MESSAGE(fightsByDesign(OLDER[i]), driven, OLDER_NAMES[i]);

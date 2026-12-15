@@ -9,8 +9,10 @@
 #include <string.h>
 #include <unity.h>
 
+#include "KeyKit.h"
 #include "KeyTestState.h"
 
+using KeyKit::pressAllBut;
 using KeyTest::Look;
 using KeyTest::SharedLine;
 
@@ -21,28 +23,10 @@ namespace {
 
 const uint8_t NOTHING_CLOSED[8] = {0, 0, 0, 0, 0, 0, 0, 0};
 
-KeyTest::State started() {
-  KeyTest::State state;
-  state.begin(NOTHING_CLOSED);
-  return state;
-}
-
-// Presses and releases every key except those in `skip` (by row, one mask each).
-void pressAllBut(KeyTest::State& state, const uint8_t skip[8]) {
-  for (uint8_t row = 0; row < 8; row++) {
-    for (uint8_t column = 0; column < 8; column++) {
-      if (KeyboardLayout::hasKeyAt(row, column) && !(skip[row] & (1 << column))) {
-        state.press(row, column);
-        state.release(row, column);
-      }
-    }
-  }
-}
-
 }  // namespace
 
 void test_a_key_is_down_for_as_long_as_it_is_held() {
-  KeyTest::State state = started();
+  KeyTest::State state = KeyKit::freshKeys();
   TEST_ASSERT_TRUE(Look::UNTESTED == state.look(0, 1));
   state.press(0, 1);
   // However often it is looked at: there is no timer that ends this.
@@ -56,7 +40,7 @@ void test_a_key_is_down_for_as_long_as_it_is_held() {
 }
 
 void test_press_says_whether_the_key_is_new() {
-  KeyTest::State state = started();
+  KeyTest::State state = KeyKit::freshKeys();
   TEST_ASSERT_TRUE(state.press(4, 1));
   state.release(4, 1);
   TEST_ASSERT_FALSE(state.press(4, 1));  // pressed before
@@ -123,7 +107,7 @@ void test_every_position_closed_is_not_a_keyboard_fault() {
 }
 
 void test_begin_starts_over() {
-  KeyTest::State state = started();
+  KeyTest::State state = KeyKit::freshKeys();
   state.press(1, 1);
   state.begin(NOTHING_CLOSED);
   TEST_ASSERT_TRUE(Look::UNTESTED == state.look(1, 1));
@@ -146,7 +130,7 @@ void test_reset_forgets_what_was_pressed_but_not_what_is_down() {
 }
 
 void test_progress_counts_keys_not_matrix_positions() {
-  KeyTest::State state = started();
+  KeyTest::State state = KeyKit::freshKeys();
   TEST_ASSERT_EQUAL_UINT8(52, KeyTest::State::keyCount());
   state.press(3, 5);  // no key there: a glitch, not progress
   TEST_ASSERT_EQUAL_UINT8(0, state.testedCount());
@@ -156,7 +140,7 @@ void test_progress_counts_keys_not_matrix_positions() {
 }
 
 void test_a_changed_key_is_due_for_drawing_until_the_pass_is_over() {
-  KeyTest::State state = started();
+  KeyTest::State state = KeyKit::freshKeys();
   TEST_ASSERT_FALSE(state.isDirty(7, 0));
   state.press(7, 0);  // SHIFT: one position, two keys in the drawing
   TEST_ASSERT_TRUE(state.isDirty(7, 0));
@@ -170,7 +154,7 @@ void test_a_changed_key_is_due_for_drawing_until_the_pass_is_over() {
 }
 
 void test_summary_lists_the_keys_not_pressed_by_row() {
-  KeyTest::State state = started();
+  KeyTest::State state = KeyKit::freshKeys();
   const uint8_t skip[8] = {0, 0, 0, 0x07, 0, 0, 0xC1, 0};  // X Y Z; ENT RT SP
   pressAllBut(state, skip);
   TEST_ASSERT_EQUAL_UINT8(46, state.testedCount());
@@ -196,7 +180,7 @@ void test_summary_lists_the_keys_not_pressed_by_row() {
 }
 
 void test_keys_not_pressed_that_share_a_row_point_at_that_row() {
-  KeyTest::State state = started();
+  KeyTest::State state = KeyKit::freshKeys();
   const uint8_t skip[8] = {0, 0xFF, 0, 0, 0, 0, 0, 0};  // all of row 1
   pressAllBut(state, skip);
   uint8_t index = 99;
@@ -205,7 +189,7 @@ void test_keys_not_pressed_that_share_a_row_point_at_that_row() {
 }
 
 void test_keys_not_pressed_that_share_a_column_point_at_that_data_bit() {
-  KeyTest::State state = started();
+  KeyTest::State state = KeyKit::freshKeys();
   // Column 2 of every row that has a key there: B J R Z 2 : BRK.
   const uint8_t skip[8] = {0x04, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04, 0};
   pressAllBut(state, skip);
@@ -217,18 +201,18 @@ void test_keys_not_pressed_that_share_a_column_point_at_that_data_bit() {
 void test_no_shared_line_for_scattered_keys_a_single_key_or_none() {
   uint8_t index = 99;
 
-  KeyTest::State scattered = started();
+  KeyTest::State scattered = KeyKit::freshKeys();
   const uint8_t skipScattered[8] = {0x01, 0, 0x08, 0, 0, 0, 0, 0};
   pressAllBut(scattered, skipScattered);
   TEST_ASSERT_TRUE(SharedLine::NONE == scattered.notPressedShare(index));
 
   // One key is in a row and in a column: it points at neither.
-  KeyTest::State single = started();
+  KeyTest::State single = KeyKit::freshKeys();
   const uint8_t skipSingle[8] = {0x01, 0, 0, 0, 0, 0, 0, 0};
   pressAllBut(single, skipSingle);
   TEST_ASSERT_TRUE(SharedLine::NONE == single.notPressedShare(index));
 
-  KeyTest::State all = started();
+  KeyTest::State all = KeyKit::freshKeys();
   const uint8_t skipNone[8] = {0, 0, 0, 0, 0, 0, 0, 0};
   pressAllBut(all, skipNone);
   TEST_ASSERT_TRUE(SharedLine::NONE == all.notPressedShare(index));

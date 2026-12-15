@@ -29,10 +29,6 @@ struct Machine : BoardSim::RevGMachine {
   Machine() : BoardSim::RevGMachine(false) {}
 };
 
-uint8_t romByte(uint16_t address) {
-  return BoardSim::romByteAt(address);
-}
-
 }  // namespace
 
 // ---------------------------------------------------------------------------
@@ -143,7 +139,7 @@ void test_what_a_floating_line_reads_is_a_setting() {
   machine.bus.setFloatingReadsHigh(true);
   TEST_ASSERT_EQUAL_HEX8(0xFF, machine.bus.readMemory(0x8000));
   // A line that is driven does not care.
-  TEST_ASSERT_EQUAL_HEX8(romByte(0x0123), machine.bus.readMemory(0x0123));
+  TEST_ASSERT_EQUAL_HEX8(BoardSim::romByteAt(0x0123), machine.bus.readMemory(0x0123));
 }
 
 // ---------------------------------------------------------------------------
@@ -153,10 +149,10 @@ void test_what_a_floating_line_reads_is_a_setting() {
 void test_memory_cycles_reach_rom_video_ram_and_dram() {
   Machine machine;
   TEST_ASSERT_TRUE(machine.bus.takeBus());
-  TEST_ASSERT_EQUAL_HEX8(romByte(0x0000), machine.bus.readMemory(0x0000));
-  TEST_ASSERT_EQUAL_HEX8(romByte(0x1FFF), machine.bus.readMemory(0x1FFF));
-  TEST_ASSERT_EQUAL_HEX8(romByte(0x2000), machine.bus.readMemory(0x2000));
-  TEST_ASSERT_EQUAL_HEX8(romByte(0x2FFF), machine.bus.readMemory(0x2FFF));
+  TEST_ASSERT_EQUAL_HEX8(BoardSim::romByteAt(0x0000), machine.bus.readMemory(0x0000));
+  TEST_ASSERT_EQUAL_HEX8(BoardSim::romByteAt(0x1FFF), machine.bus.readMemory(0x1FFF));
+  TEST_ASSERT_EQUAL_HEX8(BoardSim::romByteAt(0x2000), machine.bus.readMemory(0x2000));
+  TEST_ASSERT_EQUAL_HEX8(BoardSim::romByteAt(0x2FFF), machine.bus.readMemory(0x2FFF));
   machine.bus.writeMemory(0x3C00, 0x21);
   machine.bus.writeMemory(0x3FFF, 0x9E);
   TEST_ASSERT_EQUAL_HEX8(0x21, machine.bus.readMemory(0x3C00));
@@ -172,9 +168,9 @@ void test_a_write_to_rom_changes_nothing_and_fights_nobody() {
   // The ROMs' data buffers need RD* (docs/constraints.md, section 24).
   Machine machine;
   TEST_ASSERT_TRUE(machine.bus.takeBus());
-  machine.bus.writeMemory(0x0000, (uint8_t)~romByte(0x0000));
+  machine.bus.writeMemory(0x0000, (uint8_t)~BoardSim::romByteAt(0x0000));
   TEST_ASSERT_EQUAL_UINT32(0, machine.board.contentions());
-  TEST_ASSERT_EQUAL_HEX8(romByte(0x0000), machine.bus.readMemory(0x0000));
+  TEST_ASSERT_EQUAL_HEX8(BoardSim::romByteAt(0x0000), machine.bus.readMemory(0x0000));
 }
 
 void test_refresh_touches_every_row_and_no_cell() {

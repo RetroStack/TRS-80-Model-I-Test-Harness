@@ -5,6 +5,7 @@
 #include <unity.h>
 
 #include "EiChecks.h"
+#include "FloatingBus.h"
 #include "IntRise.h"
 #include "PartLookup.h"
 #include "boardsim/ProbeRun.h"
@@ -29,34 +30,6 @@ Clock clockOf(EiMachine& machine) {
 uint8_t ei(Probes::EiProbe probe) {
   return Probes::id(Probes::EI_CHECK, probe);
 }
-
-// A bus with nothing on it: a read returns what the harness's pull-ups make
-// of the lines, INT* is never pulled low, and time passes.
-struct NothingIo {
-  NothingIo() : pulled(0xFF), now(0), writes(0) {}
-  uint8_t read(uint16_t) {
-    return pulled;
-  }
-  void write(uint16_t, uint8_t value) {
-    pulled = value;  // the echo of the last byte written
-    writes++;
-  }
-  void pull(uint8_t value) {
-    pulled = value;
-  }
-  void pause(uint32_t ms) {
-    now += ms;
-  }
-  uint32_t millis() const {
-    return now;
-  }
-  bool intLow() {
-    return false;
-  }
-  uint8_t pulled;
-  uint32_t now;
-  uint16_t writes;
-};
 
 // An io that only counts what is done at which address, in front of a
 // healthy interface.
@@ -279,7 +252,7 @@ void test_the_printer_status_is_four_driven_bits_and_no_printer_reads_the_four_h
 // ---------------------------------------------------------------------------
 
 void test_a_bus_with_nothing_on_it_passes_nothing() {
-  NothingIo io;
+  FloatingBus io(0xFF);  // the harness's pull-ups, high
   Clock clock;
   EiChecks::checkClock(io, clock);
   TEST_ASSERT_FALSE(clock.clears);  // the pull-ups read 1

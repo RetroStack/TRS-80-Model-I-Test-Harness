@@ -21,7 +21,6 @@
 #include "boardsim/ModelIMachine.h"
 #include "boardsim/ProbeRun.h"
 #include "boardsim/SimBus.h"
-#include "boardsim/boards/BoardEi.h"
 
 void setUp() {}
 void tearDown() {}
@@ -438,14 +437,9 @@ void test_a_healthy_interface_has_no_lines_that_follow_each_other() {
   BoardSim::ModelIMachine withModelI(BoardSim::Revision::G, true, true);
   assertNoPair(checkOnBoard(withModelI.bus), "Rev G with its interface");
 
-  BoardSim::Board board;
-  const uint8_t ei = board.add(BoardEi::DEF);
-  BoardSim::SimBus bus(board, ei, "J2");
-  board.powerUp();
-  bus.begin();
-  bus.releaseSharedLines();
-  TEST_ASSERT_TRUE(bus.takeBus());
-  assertNoPair(checkOnBoard(bus), "interface alone");
+  BoardSim::EiMachine alone(false);
+  TEST_ASSERT_TRUE(alone.bus.takeBus());
+  assertNoPair(checkOnBoard(alone.bus), "interface alone");
 }
 
 void test_two_bridged_data_lines_on_a_rev_g_are_found() {

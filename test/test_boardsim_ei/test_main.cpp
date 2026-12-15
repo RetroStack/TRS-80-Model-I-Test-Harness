@@ -11,7 +11,7 @@
 #include "ModelIo.h"
 #include "PartLookup.h"
 #include "RamIcNames.h"
-#include "RamTests.h"
+#include "RamKit.h"
 #include "boardsim/ModelIMachine.h"
 
 using BoardSim::BusLine;
@@ -46,15 +46,7 @@ uint8_t readFloatingHigh(SimBus& bus, uint16_t address) {
 
 // The bits a few quick RAM passes find wrong in 32 bytes from `start`.
 uint8_t wrongBits(SimBus& bus, uint16_t start) {
-  BasicModelIo<SimBus> io(bus, 0xFF, start);
-  uint8_t bits = 0;
-  for (uint8_t pass = 0; pass <= 5; pass++) {
-    const RamTests::Result result = RamTests::runPass(io, pass, start, 32);
-    for (uint8_t bit = 0; bit < 8; bit++) {
-      bits = (uint8_t)(bits | (result.bitErrors[bit] != 0 ? (1 << bit) : 0));
-    }
-  }
-  return bits;
+  return runPasses(bus, start, 32, 0, 5).bits;
 }
 
 }  // namespace
@@ -313,18 +305,16 @@ void test_each_chip_the_firmware_names_is_the_chip_on_that_bit_of_that_bank() {
   // The interface's two banks from the firmware's own table (RamIcNames.h),
   // read as the firmware reads it: the second and third banks of DRAM.
   for (uint8_t bank = 0; bank < 2; bank++) {
-    RamIcNames::RamBankInfo info;
-    memcpy_P(&info,
-             RamIcNames::bankAt(RamIcNames::dram(BoardFamily::US, true), (uint8_t)(1 + bank)),
-             sizeof(info));
+    const RamIcNames::RamBankInfo* info =
+        RamIcNames::bankAt(RamIcNames::dram(BoardFamily::US, true), (uint8_t)(1 + bank));
     for (uint8_t bit = 0; bit < 8; bit++) {
-      const char* chip = info.ics[bit];
+      const RamKit::ChipName chip = RamKit::chipOf(info, bit);
       EiMachine machine;
-      machine.board.removePart(checkedPart(machine, chip));
+      machine.board.removePart(checkedPart(machine, chip.text));
       const uint8_t lower = wrongBits(machine.bus, 0x8000);
       const uint8_t upper = wrongBits(machine.bus, 0xC000);
-      TEST_ASSERT_EQUAL_HEX8_MESSAGE(bank == 0 ? 1 << bit : 0, lower, chip);
-      TEST_ASSERT_EQUAL_HEX8_MESSAGE(bank == 1 ? 1 << bit : 0, upper, chip);
+      TEST_ASSERT_EQUAL_HEX8_MESSAGE(bank == 0 ? 1 << bit : 0, lower, chip.text);
+      TEST_ASSERT_EQUAL_HEX8_MESSAGE(bank == 1 ? 1 << bit : 0, upper, chip.text);
     }
   }
 }
