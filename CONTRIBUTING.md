@@ -58,7 +58,7 @@ the rules that passed, were skipped and failed, and names the last two:
 
 | Check | Here | Needs | Variable |
 | --- | --- | --- | --- |
-| Project rules | `sh scripts/check.sh` | clang-format 19.1.7 for rules 7 and 23; a checkout of the hardware reference for rule 10; the KiCad projects for rule 22; your library checkout for rules 6 and 15 | `CLANG_FORMAT`, `TRS80_M1_INFO`, `TRS80_KICAD`, `CHECK_REQUIRE` |
+| Project rules | `sh scripts/check.sh` | clang-format 19.1.7 for rules 7, 10, 22 and 23; a checkout of the hardware reference for rule 10; the KiCad projects for rule 22; your library checkout for rules 6 and 15 | `CLANG_FORMAT`, `TRS80_M1_INFO`, `TRS80_KICAD`, `CHECK_REQUIRE` |
 | PlatformIO build, budgets and size report | `pio run -e mega2560_ci`, then `sh scripts/size_check.sh <avr-size> <elf>` and `sh scripts/size_report.sh <avr-size> <elf>` | - | - |
 | Host tests, plain and with sanitizers | `pio test -e native`, `pio test -e native_asan` | - | - |
 | Arduino IDE build of the nine displays, no warning in the sketch's files | `arduino-cli compile --fqbn arduino:avr:mega M1TestHarness`, the display chosen in `config.h` | arduino-cli with the core and libraries of `.github/actions/arduino-setup` | - |

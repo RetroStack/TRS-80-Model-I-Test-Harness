@@ -81,7 +81,7 @@ build, so the tests that need time take little of it.
 The generated files are committed. To write them again, or to check that they are current:
 
 ```sh
-TRS80_M1_INFO=/path/to/TRS80_M1_Info python3 scripts/boardsim/gen_board.py
+TRS80_M1_INFO=/path/to/TRS80_M1_Info python3 -B scripts/boardsim/gen_board.py
 TRS80_M1_INFO=/path/to/TRS80_M1_Info sh scripts/check.sh
 ```
 
@@ -98,8 +98,8 @@ and key the other way round, each line of the connector shorted - and runs every
 eliminates with (`M1TestHarness/dictionaries/`) and `docs/reference/parts-coverage.md`.
 
 ```sh
-python3 scripts/diagnosis/gen_dictionary.py                # write the tables and the document
-python3 scripts/diagnosis/gen_dictionary.py --full-check   # compute again and compare
+python3 -B scripts/diagnosis/gen_dictionary.py                # write the tables and the document
+python3 -B scripts/diagnosis/gen_dictionary.py --full-check   # compute again and compare
 ```
 
 Three machines are computed: a Rev G with its keyboard, an Expansion Interface alone on the

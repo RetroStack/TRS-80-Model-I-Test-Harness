@@ -63,6 +63,46 @@ in_trees() { # pathspecs <pattern> in every source tree: in_trees '*.cpp'
     printf '%s/%s\n' "$tree" "$1"
   done
 }
+# The firmware's sources, in every folder of M1TestHarness/: pathspecs, passed on
+# under set -f as in_trees' are.
+firmware_paths() {
+  printf '%s\n' 'M1TestHarness/*.h' 'M1TestHarness/*.cpp' 'M1TestHarness/*.ino'
+}
+
+# What follows a finding: its lines, indented under it.
+indent() {
+  sed 's/^/        /'
+}
+
+# The library commit a workflow builds against: workflow_ref <workflow file>
+workflow_ref() {
+  sed -n 's|^ *M1_LIBRARY_REF: *\([0-9a-f]\{40\}\).*|\1|p' "$1" | head -n 1
+}
+
+# A rule that is a Python script: py_rule [-t <lines>] <pass> <fail> <script> [<argument>...]
+# runs it with python3 -B. It passes when the script ends with status 0; otherwise the
+# rule fails, and what the script printed - its last <lines> with -t, a test's report -
+# follows, indented.
+py_rule() {
+  py_lines=""
+  if [ "$1" = "-t" ]; then
+    py_lines="$2"
+    shift 2
+  fi
+  py_pass="$1"
+  py_fail="$2"
+  shift 2
+  if py_output="$(python3 -B "$@" 2>&1)"; then
+    pass "$py_pass"
+  else
+    fail "$py_fail"
+    if [ -n "$py_lines" ]; then
+      echo "$py_output" | tail -n "$py_lines" | indent
+    else
+      echo "$py_output" | indent
+    fi
+  fi
+}
 
 # 1. Sources and documents are ASCII only.
 #    The displays' fonts and the serial log are ASCII; a pasted dash or quote
@@ -77,30 +117,30 @@ non_ascii="$(tracked $(in_trees '*') '*.md' |
 set +f
 if [ -n "$non_ascii" ]; then
   fail "non-ASCII characters in tracked sources and documents:"
-  echo "$non_ascii" | sed 's/^/        /'
+  echo "$non_ascii" | indent
 else
   pass "sources and documents are ASCII only"
 fi
 
 # 2. Line endings are LF.
-rule=2
 #    .gitattributes normalises new files; this catches a file committed with
 #    CRLF before that, or with the attribute overridden.
+rule=2
 crlf="$(git ls-files --eol | awk '$1 ~ /crlf|mixed/ { print $NF }')"
 if [ -n "$crlf" ]; then
   fail "tracked files with CRLF line endings (run: git add --renormalize <file>):"
-  echo "$crlf" | sed 's/^/        /'
+  echo "$crlf" | indent
 else
   pass "tracked files use LF line endings"
 fi
 
-rule=3
 # 3. Every screen .cpp is registered for the Arduino IDE build, and only those.
 #    The IDE compiles the sketch as one translation unit and only sees the
 #    screens/ sources that arduino_ide_includes.h pulls in. A missing entry
 #    builds with PlatformIO and fails to link in the IDE. Sources next to the
 #    .ino are compiled by the IDE on their own and must NOT be listed, or
 #    they are defined twice.
+rule=3
 includes="M1TestHarness/arduino_ide_includes.h"
 registered="$(sed -n 's|^#include "\./\(.*\.cpp\)".*|\1|p' "$includes" | sort)"
 on_disk="$(git ls-files 'M1TestHarness/screens/*.cpp' | sed 's|^M1TestHarness/||' | sort)"
@@ -109,10 +149,10 @@ if [ -z "$registered" ]; then missing="$on_disk"; fi
 stale="$(printf '%s\n' "$registered" | grep -vxF -e "$on_disk" 2>/dev/null)"
 if [ -n "$missing" ]; then
   fail "screen sources not listed in $includes (Arduino IDE build would not link):"
-  echo "$missing" | sed 's/^/        /'
+  echo "$missing" | indent
 elif [ -n "$stale" ]; then
   fail "$includes lists files that are not screen sources in the repository:"
-  echo "$stale" | sed 's/^/        /'
+  echo "$stale" | indent
 else
   pass "all $(printf '%s\n' "$on_disk" | grep -c .) screen sources are registered for the Arduino IDE build"
 fi
@@ -124,7 +164,7 @@ home_paths="$(git grep -n -I -i -E '/Users/[^/ ]+/|/home/[^/ ]+/|/root/|[a-z]:[\
   -- . ':!scripts/check.sh' 2>/dev/null)"
 if [ -n "$home_paths" ]; then
   fail "machine-specific home paths in tracked files:"
-  echo "$home_paths" | head -n 10 | sed 's/^/        /'
+  echo "$home_paths" | head -n 10 | indent
   more=$(($(printf '%s\n' "$home_paths" | wc -l) - 10))
   if [ "$more" -gt 0 ]; then
     echo "        ... and $more more"
@@ -133,15 +173,15 @@ else
   pass "no machine-specific home paths in tracked files"
 fi
 
-rule=5
 # 5. Both build paths pin the same commit of the TRS-80 Model I library.
 #    The library's pin map has changed between commits with the same version
 #    number, so the two paths must not drift apart. The board models' bus
 #    cycles (test/support/boardsim/SimBus.h) and the panels' content areas the
 #    layout tests use (test/support/Panels.h) are retyped from that commit
 #    and name it: a new pin fails here until both have been checked against it.
+rule=5
 pio_ref="$(sed -n 's|.*TRS-80-Model-I-Arduino-Library\.git#\([0-9a-f]\{40\}\).*|\1|p' platformio.ini | head -n 1)"
-ci_ref="$(sed -n 's|^ *M1_LIBRARY_REF: *\([0-9a-f]\{40\}\).*|\1|p' .github/workflows/build.yml | head -n 1)"
+ci_ref="$(workflow_ref .github/workflows/build.yml)"
 sim_ref="$(grep -o '[0-9a-f]\{40\}' test/support/boardsim/SimBus.h | head -n 1)"
 panels_ref="$(grep -o '[0-9a-f]\{40\}' test/support/Panels.h | head -n 1)"
 if [ -z "$pio_ref" ] || [ -z "$ci_ref" ]; then
@@ -174,7 +214,7 @@ else
     fail "local library checkout is on $(printf '%s' "$local_ref" | cut -c1-7), the firmware is pinned to $(printf '%s' "$pio_ref" | cut -c1-7): $local_lib"
   elif [ -n "$local_changes" ]; then
     fail "local library checkout has changes in its sources: $local_lib"
-    echo "$local_changes" | sed 's/^/        /'
+    echo "$local_changes" | indent
   else
     pass "local library checkout is on the pinned commit, unchanged"
   fi
@@ -186,11 +226,16 @@ fi
 #    check is skipped here and CI is the judge.
 #      pip install clang-format==19.1.7
 #    CI installs it from .github/requirements-ci.txt; rule 21 holds that file to
-#    the version written here.
+#    the version written here. Whether it is here is asked once: rules 10, 22
+#    and 23 run the generators, which format what they write with it.
 rule=7
 clang_format_version="19.1.7"
 clang_format="${CLANG_FORMAT:-clang-format}"
+clang_format_ok=""
 if "$clang_format" --version 2>/dev/null | grep -q "version $clang_format_version"; then
+  clang_format_ok=yes
+fi
+if [ -n "$clang_format_ok" ]; then
   set -f
   # shellcheck disable=SC2046 # one pathspec a line, none with a blank
   unformatted="$(tracked $(in_trees '*.h') $(in_trees '*.cpp') $(in_trees '*.ino') |
@@ -200,7 +245,7 @@ if "$clang_format" --version 2>/dev/null | grep -q "version $clang_format_versio
   set +f
   if [ -n "$unformatted" ]; then
     fail "not formatted (run: clang-format -i <file>):"
-    echo "$unformatted" | sed 's/^/        /'
+    echo "$unformatted" | indent
   else
     pass "sources are formatted"
   fi
@@ -208,19 +253,19 @@ else
   skip format "clang-format $clang_format_version not found; formatting is checked in CI"
 fi
 
-rule=8
 # 8. The firmware's version, the top entry of the changelog, the status line of
 #    README.md and the version the user guide describes are the same. A release
 #    is cut from that version (.github/workflows/release.yml).
+rule=8
 if version="$(sh scripts/version.sh 2>&1)"; then
   pass "firmware, changelog, README and user guide agree on version $version"
 else
   fail "$version"
 fi
 
-rule=9
 # 9. The release workflow builds against the same library commit as the rest.
-release_ref="$(sed -n 's|^ *M1_LIBRARY_REF: *\([0-9a-f]\{40\}\).*|\1|p' .github/workflows/release.yml | head -n 1)"
+rule=9
+release_ref="$(workflow_ref .github/workflows/release.yml)"
 if [ "$release_ref" != "$pio_ref" ]; then
   fail "library pin differs: platformio.ini has $pio_ref, release.yml has ${release_ref:-none}"
 else
@@ -235,15 +280,14 @@ fi
 rule=10
 if [ -z "${TRS80_M1_INFO:-}" ]; then
   skip boards "board models not compared with the netlists (set TRS80_M1_INFO)"
-elif ! "$clang_format" --version 2>/dev/null | grep -q "version $clang_format_version"; then
+elif [ -z "$clang_format_ok" ]; then
   skip boards "board models not compared with the netlists (needs clang-format $clang_format_version)"
-elif stale="$(CLANG_FORMAT="$clang_format" python3 scripts/boardsim/gen_board.py --full-check 2>&1)"; then
+elif stale="$(CLANG_FORMAT="$clang_format" python3 -B scripts/boardsim/gen_board.py --full-check 2>&1)"; then
   pass "the board models match the reference's netlists"
 else
   fail "$stale"
 fi
 
-rule=11
 # 11. The fault dictionary is not older than what it is computed from.
 #     The tables in M1TestHarness/dictionaries and docs/reference/parts-coverage.md
 #     carry a hash of their sources: the probes, the board models, the tool
@@ -253,7 +297,8 @@ rule=11
 #     here as well: the failure names the sources changed since the commit
 #     that last wrote the tables, where the history has it (a clone of depth
 #     1, as CI's, has none), and says what writing them again costs.
-if stale="$(python3 scripts/diagnosis/gen_dictionary.py --check 2>&1)"; then
+rule=11
+if stale="$(python3 -B scripts/diagnosis/gen_dictionary.py --check 2>&1)"; then
   pass "the fault dictionary is as new as its sources"
 else
   fail "$stale"
@@ -281,73 +326,54 @@ fi
 rule=12
 pin_header="M1TestHarness/EdgePin39.h"
 pin_abuse="$(grep -nE 'OUTPUT|digitalWrite|analogWrite|DDRH|PORTH' "$pin_header" || true)"
+set -f
+# shellcheck disable=SC2046 # one pathspec a line, none with a blank
 pin_elsewhere="$(git grep -nE 'EDGE_PIN_39|PIN_DETECT_5V|(pinMode|digitalWrite|digitalRead|analogWrite) *\( *17 *[,)]|DDRH *\|?=[^=]' \
-  -- 'M1TestHarness/*.h' 'M1TestHarness/*.cpp' 'M1TestHarness/*.ino' ":!$pin_header" || true)"
+  -- $(firmware_paths) ":!$pin_header" || true)"
+set +f
 if [ -n "$pin_abuse" ]; then
   fail "$pin_header drives edge connector pin 39, which is only to be read:"
-  echo "$pin_abuse" | sed 's/^/        /'
+  echo "$pin_abuse" | indent
 elif [ -n "$pin_elsewhere" ]; then
   fail "edge connector pin 39 (Mega pin 17) is named outside $pin_header:"
-  echo "$pin_elsewhere" | sed 's/^/        /'
+  echo "$pin_elsewhere" | indent
 else
   pass "edge connector pin 39 is only read, and only in $pin_header"
 fi
 
-# 13. The tools that compare traces and logs pass their own tests.
-#     There is no analyser in CI and no capture in this repository: the tests
-#     make one from a recording, and the comparison has to agree with it and
-#     to find each thing that is then changed; and two runs of the bench,
-#     line for line (scripts/trace/test_compare.py).
+# 13. The Python tools pass their own tests; a failure shows the last 20 lines
+#     of the test's report.
+#     The tools that compare traces: there is no analyser in CI and no capture
+#     in this repository, so the tests make one from a recording, and the
+#     comparison has to agree with it and to find each thing that is then
+#     changed; and two runs of the bench, line for line
+#     (scripts/trace/test_compare.py).
 rule=13
-if trace_tests="$(python3 -B scripts/trace/test_compare.py 2>&1)"; then
-  pass "the trace comparisons pass their tests"
-else
-  fail "scripts/trace/test_compare.py:"
-  echo "$trace_tests" | tail -n 20 | sed 's/^/        /'
-fi
+py_rule -t 20 "the trace comparisons pass their tests" "scripts/trace/test_compare.py:" \
+  scripts/trace/test_compare.py
 #     Two logs of the bench compared with what an image changes masked
 #     (scripts/test_log_normalise.py).
-if log_tests="$(python3 -B scripts/test_log_normalise.py 2>&1)"; then
-  pass "the log comparison passes its tests"
-else
-  fail "scripts/test_log_normalise.py:"
-  echo "$log_tests" | tail -n 20 | sed 's/^/        /'
-fi
-#     And parts.py, which writes the generated boards, agrees with the headers
-#     that read them (scripts/boardsim/test_parts.py).
-if parts_tests="$(python3 -B scripts/boardsim/test_parts.py 2>&1)"; then
-  pass "parts.py agrees with the board model's headers"
-else
-  fail "scripts/boardsim/test_parts.py:"
-  echo "$parts_tests" | tail -n 20 | sed 's/^/        /'
-fi
-#     And build_id.py's header, through the C++ preprocessor with BuildId.h,
-#     gives each id from the command line or the header on its own
+py_rule -t 20 "the log comparison passes its tests" "scripts/test_log_normalise.py:" \
+  scripts/test_log_normalise.py
+#     parts.py, which writes the generated boards, agrees with the headers that
+#     read them (scripts/boardsim/test_parts.py).
+py_rule -t 20 "parts.py agrees with the board model's headers" "scripts/boardsim/test_parts.py:" \
+  scripts/boardsim/test_parts.py
+#     build_id.py's header, through the C++ preprocessor with BuildId.h, gives
+#     each id from the command line or the header on its own
 #     (scripts/test_build_id.py).
-if build_id_tests="$(python3 -B scripts/test_build_id.py 2>&1)"; then
-  pass "the build ids are taken one by one"
-else
-  fail "scripts/test_build_id.py:"
-  echo "$build_id_tests" | tail -n 20 | sed 's/^/        /'
-fi
-#     And check_log.py, rule 20, reads a log line's format in each form the
+py_rule -t 20 "the build ids are taken one by one" "scripts/test_build_id.py:" \
+  scripts/test_build_id.py
+#     check_log.py, rule 20, reads a log line's format in each form the
 #     firmware writes one, and fails a planted line that breaks each of its
 #     rules (scripts/test_check_log.py).
-if check_log_tests="$(python3 -B scripts/test_check_log.py 2>&1)"; then
-  pass "rule 20 reads every form of log call and fails each planted line"
-else
-  fail "scripts/test_check_log.py:"
-  echo "$check_log_tests" | tail -n 20 | sed 's/^/        /'
-fi
-#     And check_texts.py, rule 26, reads the words of conventions 2.1 and fails
-#     a planted text with each of them, but not one that holds it in another
+py_rule -t 20 "rule 20 reads every form of log call and fails each planted line" \
+  "scripts/test_check_log.py:" scripts/test_check_log.py
+#     check_texts.py, rule 26, reads the words of conventions 2.1 and fails a
+#     planted text with each of them, but not one that holds it in another
 #     word (scripts/test_check_texts.py).
-if check_texts_tests="$(python3 -B scripts/test_check_texts.py 2>&1)"; then
-  pass "rule 26 reads the table of words and fails each planted text"
-else
-  fail "scripts/test_check_texts.py:"
-  echo "$check_texts_tests" | tail -n 20 | sed 's/^/        /'
-fi
+py_rule -t 20 "rule 26 reads the table of words and fails each planted text" \
+  "scripts/test_check_texts.py:" scripts/test_check_texts.py
 
 # 14. What changes the DRAM refresh, holds the bus without it, or shorts the
 #     cassette relay's contacts appears only where docs/constraints.md allows
@@ -365,11 +391,13 @@ fi
 #     and ControlLines' drive, write or config of ControlLine::TEST anywhere
 #     else would hold the bus without the list above seeing it.
 rule=14
+# Both read the firmware's sources by its pathspecs: run under set -f.
 guarded() { # an extended regular expression, then the files allowed to have it
   pattern="$1"
   shift
-  found="$(git grep -nE "$pattern" -- 'M1TestHarness/*.h' 'M1TestHarness/*.cpp' \
-    'M1TestHarness/*.ino' | grep -vE '^[^:]+:[0-9]+:[[:space:]]*//' || true)"
+  # shellcheck disable=SC2046 # one pathspec a line, none with a blank
+  found="$(git grep -nE "$pattern" -- $(firmware_paths) |
+    grep -vE '^[^:]+:[0-9]+:[[:space:]]*//' || true)"
   for allowed in "$@"; do
     found="$(printf '%s\n' "$found" | grep -v "^$allowed:" || true)"
   done
@@ -381,7 +409,8 @@ guarded() { # an extended regular expression, then the files allowed to have it
 # depth - setLEDColor((uint8_t)r, g, b) has three - and across lines, in the
 # form git grep prints. A // comment is not read.
 led_arguments() {
-  tracked 'M1TestHarness/*.h' 'M1TestHarness/*.cpp' 'M1TestHarness/*.ino' |
+  # shellcheck disable=SC2046 # one pathspec a line, none with a blank
+  tracked $(firmware_paths) |
     xargs -0 awk '
       FNR == 1 { inside = 0 }
       {
@@ -406,6 +435,7 @@ led_arguments() {
         }
       }'
 }
+set -f
 guarded_calls="$(
   guarded 'begin[[:space:]]*\([[:space:]]*2[[:space:]]*\)' M1TestHarness/M1TestHarness.ino
   guarded '(^|[^A-Za-z0-9_])(OCR2A|OCR2B|TCCR2A|TCCR2B|TIMSK2)[[:space:]]*[|&^]?=([^=]|$)' \
@@ -427,9 +457,10 @@ guarded_calls="$(
   guarded 'setCR[12]Mode[[:space:]]*\([[:space:]]*true' \
     M1TestHarness/screens/cassette/CassetteTestSuiteConsole.cpp
 )"
+set +f
 if [ -n "$guarded_calls" ]; then
   fail "a call that touches the refresh, holds the bus raw or drives CR1/CR2 outside its allowed place:"
-  printf '%s\n' "$guarded_calls" | sed 's/^/        /'
+  printf '%s\n' "$guarded_calls" | indent
 else
   pass "refresh, raw bus holds and the relay pins only where docs/constraints.md allows them"
 fi
@@ -458,7 +489,7 @@ else
     done)"
   if [ -n "$off_pin" ]; then
     fail "libraries in the local Arduino folder that are not the versions CI installs:"
-    echo "$off_pin" | sed 's/^/        /'
+    echo "$off_pin" | indent
   else
     pass "the local Arduino libraries are the versions CI installs"
   fi
@@ -475,7 +506,7 @@ unregistered="$(for program in test/test_*/test_main.cpp; do
 done)"
 if [ -n "$unregistered" ]; then
   fail "host tests that are written and never run (not in RUN_TEST):"
-  echo "$unregistered" | sed 's/^/        /'
+  echo "$unregistered" | indent
 else
   pass "every host test is listed in its program's main()"
 fi
@@ -486,12 +517,9 @@ fi
 #     The menu table of docs/conventions.md, section 2.3, has the bench's rows.
 #     And a main-menu row with its longest value fits a 240-pixel panel.
 rule=17
-if menus="$(python3 -B scripts/check_menus.py 2>&1)"; then
-  pass "the bench's menu table has the firmware's rows, and they fit"
-else
-  fail "the bench's menu table, the table of conventions 2.3 or the main menu's row widths:"
-  echo "$menus" | sed 's/^/        /'
-fi
+py_rule "the bench's menu table has the firmware's rows, and they fit" \
+  "the bench's menu table, the table of conventions 2.3 or the main menu's row widths:" \
+  scripts/check_menus.py
 
 # 18. The console changes pages in one spelling (M1TestHarness/Paging.h):
 #     auto-clear only through setAutoClearPaging() (ConsoleStyle.h), a new
@@ -499,13 +527,15 @@ fi
 #     Up to library 1.4.0 the bare calls hung or waited after a page filled
 #     exactly; one spelling keeps any such answer to the library in one place.
 rule=18
-bare_auto_clear="$(git grep -nE 'setPagingMode *\( *PAGING_AUTO_CLEAR' \
-  -- 'M1TestHarness/*.h' 'M1TestHarness/*.cpp' 'M1TestHarness/*.ino' || true)"
-bare_cls="$(git grep -nE '^[[:space:]]*cls *\( *\) *;' \
-  -- 'M1TestHarness/*.h' 'M1TestHarness/*.cpp' 'M1TestHarness/*.ino' || true)"
+set -f
+# shellcheck disable=SC2046 # one pathspec a line, none with a blank
+bare_auto_clear="$(git grep -nE 'setPagingMode *\( *PAGING_AUTO_CLEAR' -- $(firmware_paths) || true)"
+# shellcheck disable=SC2046 # one pathspec a line, none with a blank
+bare_cls="$(git grep -nE '^[[:space:]]*cls *\( *\) *;' -- $(firmware_paths) || true)"
+set +f
 if [ -n "$bare_auto_clear" ] || [ -n "$bare_cls" ]; then
   fail "a page changed without setAutoClearPaging() or Paging::newPage():"
-  printf '%s\n%s\n' "$bare_auto_clear" "$bare_cls" | sed '/^$/d; s/^/        /'
+  printf '%s\n%s\n' "$bare_auto_clear" "$bare_cls" | sed '/^$/d' | indent
 else
   pass "pages change only through setAutoClearPaging() and Paging::newPage()"
 fi
@@ -515,12 +545,8 @@ fi
 #     scripts/generated.sha256. Needs neither the reference nor clang-format,
 #     so it runs in CI, where rule 10 cannot.
 rule=19
-if generated="$(python3 -B scripts/generated_manifest.py 2>&1)"; then
-  pass "generated files match scripts/generated.sha256"
-else
-  fail "generated files differ from scripts/generated.sha256:"
-  echo "$generated" | sed 's/^/        /'
-fi
+py_rule "generated files match scripts/generated.sha256" \
+  "generated files differ from scripts/generated.sha256:" scripts/generated_manifest.py
 
 # 20. The serial log against conventions 3.1 to 3.3, and the scenarios
 #     against the log: every line the firmware writes - its format written at
@@ -534,12 +560,8 @@ fi
 #     no longer leaves the refusal of its old words passing for ever, nor the
 #     expectation of them to the run of its scenario (scripts/check_log.py).
 rule=20
-if logcheck="$(python3 -B scripts/check_log.py 2>&1)"; then
-  pass "log lines follow conventions 3.1 to 3.3; scenarios pin verdict levels and name real lines"
-else
-  fail "log lines or scenarios against conventions 3.1:"
-  echo "$logcheck" | sed 's/^/        /'
-fi
+py_rule "log lines follow conventions 3.1 to 3.3; scenarios pin verdict levels and name real lines" \
+  "log lines or scenarios against conventions 3.1:" scripts/check_log.py
 
 # 21. The versions of the core and the libraries are written once for CI, in
 #     .github/actions/arduino-setup/action.yml; platformio.ini, config.h and
@@ -548,12 +570,9 @@ fi
 #     in .github/requirements-ci.txt, and no workflow installs a library or a
 #     package any other way (scripts/check_pins.py).
 rule=21
-if pins="$(python3 -B scripts/check_pins.py 2>&1)"; then
-  pass "platformio.ini, config.h and README.md state the versions CI installs"
-else
-  fail "versions or installs that differ from .github/actions/arduino-setup and requirements-ci.txt:"
-  echo "$pins" | sed 's/^/        /'
-fi
+py_rule "platformio.ini, config.h and README.md state the versions CI installs" \
+  "versions or installs that differ from .github/actions/arduino-setup and requirements-ci.txt:" \
+  scripts/check_pins.py
 
 # 22. The board map's places are what the generator writes from the KiCad
 #     boards. RetroStack's KiCad projects of the Model I are not part of this
@@ -564,7 +583,7 @@ fi
 rule=22
 if [ -z "${TRS80_KICAD:-}" ]; then
   skip boardmap "board map not compared with the KiCad boards (set TRS80_KICAD)"
-elif ! "$clang_format" --version 2>/dev/null | grep -q "version $clang_format_version"; then
+elif [ -z "$clang_format_ok" ]; then
   skip boardmap "board map not compared with the KiCad boards (needs clang-format $clang_format_version)"
 elif stale="$(CLANG_FORMAT="$clang_format" python3 -B scripts/boardmap/gen_board_map.py --check 2>&1)"; then
   pass "the board map matches the KiCad boards"
@@ -578,7 +597,7 @@ fi
 #     taken out is still stored. The generator formats what it writes, so it
 #     needs the reference clang-format, as rule 7 does.
 rule=23
-if ! "$clang_format" --version 2>/dev/null | grep -q "version $clang_format_version"; then
+if [ -z "$clang_format_ok" ]; then
   skip format "packed texts not compared (needs clang-format $clang_format_version)"
 elif stale="$(CLANG_FORMAT="$clang_format" python3 -B scripts/texts/gen_texts.py --check 2>&1)"; then
   pass "the packed texts are what the sources give"
@@ -601,7 +620,7 @@ limits_named="$(git grep -nwE "$limits_macros" -- $(in_trees '*.h') $(in_trees '
 set +f
 if [ -n "$limits_named" ]; then
   fail "names of limits macros, which glibc defines, used as identifiers:"
-  echo "$limits_named" | sed 's/^/        /'
+  echo "$limits_named" | indent
 else
   pass "no identifier is named after a limits macro of C2x or POSIX"
 fi
@@ -652,11 +671,11 @@ else
   done)"
   if [ -n "$ram_steps" ]; then
     fail "scenarios ask a heap-and-stack figure other than scripts/size_check.sh's HEAP_STACK_MOST ($heap_stack_most) or COLOUR_FLOOR - INTERRUPT_FRAME ($colour_most), or for an OLED other than HEAP_STACK_MOST + OLED_FRAME_BUFFER ($oled_most):"
-    echo "$ram_steps" | sed 's/^/        /'
+    echo "$ram_steps" | indent
   fi
   if [ -n "$no_refresh" ]; then
     fail "scenarios with neither a refresh step nor a '# No refresh line:' comment:"
-    echo "$no_refresh" | sed 's/^/        /'
+    echo "$no_refresh" | indent
   fi
   if [ -z "$ram_steps" ] && [ -z "$no_refresh" ]; then
     pass "every 'ram used below' is HEAP_STACK_MOST ($heap_stack_most) or the colour panels' $colour_most, and for an OLED $oled_most; every scenario says what it expects of the refresh"
@@ -672,12 +691,8 @@ fi
 #     reader, as are the generated files and #include paths; a text the rule
 #     cannot tell from a wrong one is named with why (scripts/check_texts.py).
 rule=26
-if texts="$(python3 -B scripts/check_texts.py 2>&1)"; then
-  pass "the firmware's texts use the words of conventions 2.1 and end no sentence in '!'"
-else
-  fail "texts against the words of conventions 2.1 or the ending of 2.5:"
-  echo "$texts" | sed 's/^/        /'
-fi
+py_rule "the firmware's texts use the words of conventions 2.1 and end no sentence in '!'" \
+  "texts against the words of conventions 2.1 or the ending of 2.5:" scripts/check_texts.py
 
 summary="$passes ok, $skips skipped${skipped:+ ($skipped)}, $failures failed${failed:+ ($failed)}"
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then

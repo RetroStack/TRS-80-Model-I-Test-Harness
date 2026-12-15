@@ -3,7 +3,8 @@
 # changed against an older image.
 #
 # Usage: scripts/size_report.sh <path-to-avr-size> <firmware.elf> [<older.elf>]
-#   avr-nm is taken from beside avr-size.
+#   avr-nm is taken from beside avr-size, with its prefix and its suffix, as
+#   scripts/size_check.sh takes it.
 #
 # Prints the largest symbols in flash and in static RAM, what the tables of virtual
 # functions take of static RAM (each polymorphic class keeps one there on the AVR), and
@@ -17,7 +18,7 @@ if [ "$#" -lt 2 ]; then
   echo "usage: $0 <path-to-avr-size> <firmware.elf> [<older.elf>]" >&2
   exit 2
 fi
-nm="$(dirname "$1")/avr-nm"
+nm="$(dirname "$1")/$(basename "$1" | sed 's/size\(\.exe\)\{0,1\}$/nm\1/')"
 elf="$2"
 older="${3:-}"
 top="${SIZE_REPORT_TOP:-15}"
@@ -46,6 +47,8 @@ symbols "$elf" | awk '$2 ~ /^[DdBb]$/' | sort -k1,1nr | head -n "$top" |
 echo
 symbols "$elf" | awk '$2 ~ /^[DdBb]$/ && /vtable for / { total += $1; count++ }
   END { printf "Tables of virtual functions: %d B of static RAM in %d tables\n", total, count }'
+# The same rule as scripts/size_check.sh's, which holds the end NEAR_MARGIN below 64 KB; an
+# image without the symbol is left unsaid here, and stops the budget check there.
 ctors="$("$nm" "$elf" | awk '$3 == "__ctors_start" { print $1 }')"
 if [ -n "$ctors" ]; then
   end=$((0x$ctors))

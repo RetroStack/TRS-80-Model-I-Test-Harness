@@ -111,8 +111,10 @@ noinit="$(section .noinit)"
 flash=$((text + data))
 ram=$((data + bss + noinit))
 
-# avr-nm stands next to avr-size.
-nm="$(dirname "$1")/$(basename "$1" | sed 's/size$/nm/')"
+# avr-nm stands next to avr-size, with its prefix and its suffix (x-avr-size.exe:
+# x-avr-nm.exe); scripts/size_report.sh finds it the same way.
+nm="$(dirname "$1")/$(basename "$1" | sed 's/size\(\.exe\)\{0,1\}$/nm\1/')"
+# Where the flash data ends, which scripts/size_report.sh reports by the same rule.
 near_end_hex="$("$nm" "$2" | awk '$3 == "__ctors_start" { print $1 }')"
 if [ -z "$near_end_hex" ]; then
   echo "ERROR: no __ctors_start in $2: cannot tell where its flash data ends." >&2
@@ -147,8 +149,8 @@ if [ "$near_left" -lt "$NEAR_MARGIN" ]; then
 fi
 
 # The halt at _exit: its address and size by avr-nm, its first and last
-# instruction by avr-objdump.
-objdump="$(dirname "$1")/$(basename "$1" | sed 's/size$/objdump/')"
+# instruction by avr-objdump, which stands beside avr-size as avr-nm does.
+objdump="$(dirname "$1")/$(basename "$1" | sed 's/size\(\.exe\)\{0,1\}$/objdump\1/')"
 exit_hex="$("$nm" "$2" | awk '$3 == "_exit" { print $1 }')"
 halt_size_hex="$("$nm" -S "$2" | awk -v at="$exit_hex" '$1 == at && $4 ~ /haltAtExit/ { print $2 }')"
 halt_ends=""

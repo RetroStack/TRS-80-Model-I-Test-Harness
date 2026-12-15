@@ -17,6 +17,7 @@ build/
 *.eep
 *.lss
 *.map
+__pycache__/
 
 # The Python tools of CONTRIBUTING's set-up
 /.venv/

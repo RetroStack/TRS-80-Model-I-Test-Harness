@@ -31,6 +31,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+# Belt and braces: the commands that run it say python3 -B; this keeps a plain python3
+# from leaving __pycache__ in the repository, should it import a module of its own.
 sys.dont_write_bytecode = True
 
 REPO = Path(__file__).resolve().parents[2]

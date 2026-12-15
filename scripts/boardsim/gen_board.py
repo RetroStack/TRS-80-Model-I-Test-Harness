@@ -35,6 +35,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+# Belt and braces: the commands that run it say python3 -B; this keeps a plain python3
+# from leaving __pycache__ beside parts.py, which it imports.
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import parts  # noqa: E402
