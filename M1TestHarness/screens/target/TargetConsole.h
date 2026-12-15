@@ -32,7 +32,7 @@
 // button. No screen is closed because of what is set here.
 class TargetConsole : public ConsoleScreen {
  public:
-  explicit TargetConsole(bool launchedFromMenu = false);
+  explicit TargetConsole(bool onRequest = false);
   void loop() override;
   Screen* actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) override;
   void close() override;
@@ -49,9 +49,9 @@ class TargetConsole : public ConsoleScreen {
   void _ask();
 
   JoystickRepeat _joystickRepeat;  // a stick held to one side steps once per interval
-  bool _launchedFromMenu;
-  bool _ready;      // it has asked and proposed: buttons count
-  bool _scanHeard;  // the ROM's keyboard scan, heard before the bus was taken
+  bool _onRequest;                 // opened from the main menu, not by the boot chain
+  bool _ready;                     // it has asked and proposed: buttons count
+  bool _scanHeard;                 // the ROM's keyboard scan, heard before the bus was taken
   Target::Kind _choice;
   OneShotTimer _autoForward;
 };

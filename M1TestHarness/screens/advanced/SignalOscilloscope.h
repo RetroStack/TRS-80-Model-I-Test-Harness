@@ -76,7 +76,7 @@ class SignalOscilloscope : public ContentScreen {
   uint8_t _labelSize() const;
   ScopeLayout::Rows _rows() const;
 
-  bool _generatorOffered() const;
+  static bool _generatorOffered();
   uint8_t _barCount() const;
   static SignalRules::GeneratorSetting _settingOf(uint8_t cell);
   bool _choose(uint8_t cell, uint8_t option);
@@ -101,7 +101,7 @@ class SignalOscilloscope : public ContentScreen {
   void _drawSignalLabels();
   void _clearPlotColumn(int x, bool clearGap);
   void _drawSignalColumn(int x, uint64_t stateData);
-  uint16_t _getSignalColor(int signalIndex) const;
+  static uint16_t _signalColor(int signalIndex);
   static bool _extractSignalFromState(uint64_t stateData, int signalIndex);
   void _logSnapshot();
   void _setTitle();
@@ -110,8 +110,8 @@ class SignalOscilloscope : public ContentScreen {
 
   // Page management
   void _changePage(int step);
-  int _getSignalsOnCurrentPage() const;
-  int _getFirstSignalOnCurrentPage() const;
+  int _signalsOnPage() const;
+  int _firstSignalOnPage() const;
 
   // Current position in the rolling display
   int _plotPosition;  // Current X position for drawing

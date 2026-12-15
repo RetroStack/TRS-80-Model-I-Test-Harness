@@ -23,7 +23,7 @@ bool dramUpperBanksNamed() {
 
 // The table of the board and the target the operator has set. Not named
 // dramBanks(): inside the class that name is the one below.
-RamBanks dramBanksForTarget() {
+RamIcNames::RamBanks dramBanksForTarget() {
   return RamIcNames::dram(familyOf(Globals.getBoardRevision()), dramUpperBanksNamed());
 }
 
@@ -31,7 +31,7 @@ RamBanks dramBanksForTarget() {
 
 // For EI RAM, the interface's own test: its chips are named whatever the
 // target.
-RamBanks RAMTestSuiteConsole::dramBanks() {
+RamIcNames::RamBanks RAMTestSuiteConsole::dramBanks() {
   return RamIcNames::dram(familyOf(Globals.getBoardRevision()), true);
 }
 

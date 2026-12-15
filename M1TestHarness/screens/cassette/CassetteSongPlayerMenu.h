@@ -23,6 +23,9 @@ class CassetteSongPlayerMenu : public MenuScreen {
   const __FlashStringHelper* _getMenuItemConfigValueF(uint8_t index) override;
 
  private:
+  // Row n is song n; the only item with a name is MENU's.
+  enum Item : int8_t { ITEM_BACK = -1 };  // what the menu reports for MENU
+
   void _playSong(int songIndex);
   void _showFooter(bool playing);
 

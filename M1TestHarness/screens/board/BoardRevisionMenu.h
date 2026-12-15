@@ -27,6 +27,9 @@ class BoardRevisionMenu : public MenuScreen {
   const __FlashStringHelper* _getMenuItemConfigValueF(uint8_t index) override;
 
  private:
+  // Row n is the revision with the value n; the only item with a name is MENU's.
+  enum Item : int8_t { ITEM_BACK = -1 };  // what the menu reports for MENU
+
   uint8_t _titlePage = 0xFF;  // the page the title says (showMenuPage)
   // Selecting Revision A takes two presses: the first shows the caution and
   // starts this window, a second one inside it selects. See the definition.

@@ -55,7 +55,7 @@ class RAMTestSuiteConsole : public ConsoleScreen {
   // The chips of each 16 KB bank from 0x4000, for the board that is set: the
   // main board's first, then the Expansion Interface's two, named whatever
   // the target (screens/dram/DRAMSuite.cpp).
-  static RamBanks dramBanks();
+  static RamIcNames::RamBanks dramBanks();
 
   // Runs the suite on a range.
   // `length` is 32 bits wide so that a caller can compute it without wrapping;
@@ -68,8 +68,8 @@ class RAMTestSuiteConsole : public ConsoleScreen {
   // `testedBits` has a 1 for every bit of a byte that is memory in this range.
   // A bit that is not is left out of every comparison and shown as "n/a" in
   // the summary (see RamTests::difference).
-  void runSpecializedTest(uint16_t start, uint32_t length, RamBanks banks, uint8_t bankCount,
-                          uint8_t testedBits = 0xFF);
+  void runSpecializedTest(uint16_t start, uint32_t length, RamIcNames::RamBanks banks,
+                          uint8_t bankCount, uint8_t testedBits = 0xFF);
 
   // What an algorithm is called: "March C-", or "MarchC-" for a panel that
   // shows 21 characters to the line.
@@ -106,7 +106,7 @@ class RAMTestSuiteConsole : public ConsoleScreen {
 
   // Prints the IC names of the first `bankCount` banks, from the same table
   // the summary uses.
-  void _printIcReferences(RamBanks banks, uint8_t bankCount);
+  void _printIcReferences(RamIcNames::RamBanks banks, uint8_t bankCount);
 
   // Says which board the IC names are of, where that is not the plain case:
   // a Japanese board, or no board revision set. The designators of the two
@@ -185,7 +185,7 @@ class RAMTestSuiteConsole : public ConsoleScreen {
     bool busTrusted;
     bool kept;  // by the ledger
     TestOutcome outcome;
-    RamBanks banks;  // in flash
+    RamIcNames::RamBanks banks;  // in flash
     uint8_t banksTested;
     uint8_t passesToRun;
     uint8_t started;  // the passes that had begun

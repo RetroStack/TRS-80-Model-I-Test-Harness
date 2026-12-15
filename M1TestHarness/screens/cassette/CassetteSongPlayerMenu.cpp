@@ -22,11 +22,11 @@ CassetteSongPlayerMenu::CassetteSongPlayerMenu() : MenuScreen() {
 
   // One item per song, by its name in the song table. (The menu copies the
   // list.)
-  const __FlashStringHelper* menuItems[SONG_COUNT];
-  for (uint8_t i = 0; i < SONG_COUNT; i++) {
-    menuItems[i] = songName(i);
+  const __FlashStringHelper* menuItems[CassetteSongData::SONG_COUNT];
+  for (uint8_t i = 0; i < CassetteSongData::SONG_COUNT; i++) {
+    menuItems[i] = CassetteSongData::songName(i);
   }
-  setMenuItemsF(menuItems, SONG_COUNT);
+  setMenuItemsF(menuItems, CassetteSongData::SONG_COUNT);
 }
 
 // The footer while a song plays, and the menu's own again after it.
@@ -50,10 +50,10 @@ void CassetteSongPlayerMenu::_showFooter(bool playing) {
 // The harness holds the bus for the whole song, and DRAM is not refreshed
 // meanwhile (see below). MENU, held, stops the song after the current note.
 void CassetteSongPlayerMenu::_playSong(int songIndex) {
-  if (songIndex < 0 || songIndex >= SONG_COUNT) {
+  if (songIndex < 0 || songIndex >= CassetteSongData::SONG_COUNT) {
     return;
   }
-  const Song song = songAt((uint8_t)songIndex);
+  const CassetteSongData::Song song = CassetteSongData::songAt((uint8_t)songIndex);
 
   BusScope bus;
   if (!acquireForRow(bus, F("song player"), *this, _refused, (uint8_t)songIndex)) {
@@ -87,8 +87,9 @@ void CassetteSongPlayerMenu::_playSong(int songIndex) {
       break;
     }
 
-    const uint16_t note = songNoteHz(song, played);
-    const uint32_t noteMs = SongTiming::noteMs(song.tempo, songNoteSixteenths(song, played));
+    const uint16_t note = CassetteSongData::songNoteHz(song, played);
+    const uint32_t noteMs =
+        SongTiming::noteMs(song.tempo, CassetteSongData::songNoteSixteenths(song, played));
     uint32_t silenceMs = noteMs;  // a rest is all silence
     if (note != REST) {
       Globals.cassette.play(note, SongTiming::soundMs(noteMs));
@@ -124,16 +125,16 @@ void CassetteSongPlayerMenu::_playSong(int songIndex) {
   // played, and that is the line a later memory fault has to be read with.
   if (stopped) {
     logWarn(TX("Cassette: %S stopped at note %u of %u, bus held %lu ms without DRAM refresh"),
-            songName((uint8_t)songIndex), played, song.length, heldMs);
+            CassetteSongData::songName((uint8_t)songIndex), played, song.length, heldMs);
     waitForMenuRelease();  // the press that stopped the song does not also leave the menu
   } else {
     logWarn(TX("Cassette: played %S, bus held %lu ms without DRAM refresh"),
-            songName((uint8_t)songIndex), heldMs);
+            CassetteSongData::songName((uint8_t)songIndex), heldMs);
   }
 }
 
 Screen* CassetteSongPlayerMenu::_getSelectedMenuItemScreen(int index) {
-  if (index == -1) {  // MENU
+  if (index == ITEM_BACK) {
     return makeScreen<CassetteMenu>();
   }
   clearRefusedRow(*this, _refused);  // any press: the row shows its name alone again
@@ -159,7 +160,7 @@ const __FlashStringHelper* CassetteSongPlayerMenu::_getMenuItemConfigValueF(uint
 
 void CassetteSongPlayerMenu::loop() {
   MenuScreen::loop();
-  showMenuPage(*this, ScreenName::songPlayer(), SONG_COUNT, _titlePage);
+  showMenuPage(*this, ScreenName::songPlayer(), CassetteSongData::SONG_COUNT, _titlePage);
 
   // An unanswered question lapses, and the row shows its value again.
   if (_heldLineGate.lapsed(millis())) {

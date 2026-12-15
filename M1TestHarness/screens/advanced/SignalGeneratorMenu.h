@@ -41,7 +41,9 @@ class SignalGeneratorMenu : public MenuScreen {
   bool _isMenuItemEnabled(uint8_t index) const override;
 
  private:
-  static const int ITEM_BACK = -1;  // what the menu reports for MENU
+  // Row n is setting n (SignalRules::GeneratorSetting); the only item with a
+  // name is MENU's.
+  enum Item : int8_t { ITEM_BACK = -1 };  // what the menu reports for MENU
   // A moving bus's value is drawn again at most this often (_showsLive()).
   static const uint16_t LIVE_VALUE_MS = 1000;
 

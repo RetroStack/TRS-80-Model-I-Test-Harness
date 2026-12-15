@@ -26,10 +26,10 @@ RamSingleTestMenu::RamSingleTestMenu(TestArea area) : MenuScreen() {
 }
 
 Screen* RamSingleTestMenu::_getSelectedMenuItemScreen(int index) {
-  if (index < 0) {  // MENU: back to the menu this one was opened from
+  if (index == ITEM_BACK) {  // back to the menu this one was opened from
     return RAMTestSuiteConsole::menuOf(_area);
   }
-  if (index >= RamTests::ALGORITHM_COUNT) {
+  if (index < 0 || index >= RamTests::ALGORITHM_COUNT) {
     return nullptr;
   }
   Globals.setMenuItem(MenuId::RAM_SINGLE, (uint8_t)index);  // to come back to this row

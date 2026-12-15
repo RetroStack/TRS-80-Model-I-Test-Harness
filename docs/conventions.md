@@ -76,7 +76,9 @@ In a menu, the item handler either returns a new screen, or runs one action and 
 `nullptr`. A menu that other screens return to opens on the row it was left from
 (`Globals.getMenuItem()`), and a list of choices opens on the current one. Items are named
 by a private `enum Item` whose first enumerator is `ITEM_BACK = -1`, and a `static_assert`
-ties the number of labels to `ITEM_COUNT`.
+ties the number of labels to `ITEM_COUNT`. A menu whose rows are a table - row n is entry n,
+as in Board Rev, Song Player, the single RAM tests and Signal Gen - names only `ITEM_BACK`.
+The main menu has none: there is nothing above it.
 
 ### 1.3 Class layout
 
@@ -105,7 +107,7 @@ function that changes nothing is `const`.
 ### 1.4 Names
 
 - Types are `PascalCase`. Enumerations are `enum class` with a fixed underlying type and
-  `UPPER_SNAKE` enumerators.
+  `UPPER_SNAKE` enumerators; the exceptions are at the end of this list.
 - Public methods are `camelCase`. Everything that is not public starts with an underscore:
   `_camelCase` for methods and for data members.
 - A screen class says what kind it is: `...Menu` for a `MenuScreen`, `...Console` for a
@@ -113,11 +115,32 @@ function that changes nothing is `const`.
   `SignalOscilloscope`).
 - Names at file scope: see `constraints.md`, section 11.
 - A header that is not a screen has a `PascalCase` file name and puts what it defines in a
-  namespace of that name (`Crosstalk.h`, `LedgerText.h`). `memory_map.h`, `test_types.h` and
-  `globals.h` are older than this rule and keep their names.
-- The exception: the probe groups of `Probes.h` and the element kinds of `FaultDictionary.h`
-  are plain `enum`s, because they index the generated fault tables. Both headers are sources
-  of those tables (`CONTRIBUTING.md`), and a rename waits for a regeneration.
+  namespace of that name (`Crosstalk.h`, `LedgerText.h`, `QrDraw.h` under `screens/`).
+  `memory_map.h`, `test_types.h` and `globals.h` are older than this rule and keep their
+  names. Three other forms are accepted:
+  - A family of headers shares the family's namespace: the `Ledger*.h` headers use `Ledger`,
+    `TargetMemory.h` uses `Target`, `DramSizes.h` and `memory_map.h` use `MemoryMap`,
+    `PackedText.h` and `PackedTexts.h` use `PackedTexts`, `ControlLine.h` uses `ControlLines`
+    and `KeyTestState.h` uses `KeyTest`. The last two are sources of the fault tables
+    (`CONTRIBUTING.md`): a rename would wait for a regeneration.
+  - A header named for the one type it defines has that type at global scope, with what
+    belongs to it: `BusScope.h`, `HeldLineGate.h`, `RefusedRow.h`, `MemoryDump.h`,
+    `TextBuilder.h`, `BoardRevision.h`, `ConsoleAccess.h`, `AdvancedSignalController.h`.
+    `Timing.h` keeps its timer classes beside its `namespace Timing`.
+  - What every file speaks is global vocabulary: `Bits.h`, `CountOf.h`, `Buttons.h`,
+    `BusIo.h`, `BusRefusal.h`, `EdgePin39.h`, `FlashData.h` (the host's stand-in for
+    `avr/pgmspace.h`), `Log.h`, `FreeRam.h`, `SystemReport.h`, `ScreenFactory.h`,
+    `AutoForward.h` and `Logo.h`, and the free functions of `ConsoleStyle.h` and `Texts.h`
+    beside their namespaces.
+- A helper that only the header and its family use, and no caller, goes in a nested
+  namespace named `Internal` (`Ledger::Internal`, `QrCode::Internal`).
+- The exceptions to `enum class` are plain `enum`s, still with a fixed underlying type:
+  - a menu's `enum Item` (1.2) and the oscilloscope's bar cells, which number rows and cells;
+  - the probe groups of `Probes.h` and the element kinds of `FaultDictionary.h`, because they
+    index the generated fault tables. Both headers are sources of those tables, and a rename
+    waits for a regeneration;
+  - an enumeration that indexes a table in flash or numbers bits: `BoardMap::Style`,
+    `RamIcNames::Row`, `ShieldButtons::Button`, `Songs::Pitch`.
 
 ### 1.5 Headers
 

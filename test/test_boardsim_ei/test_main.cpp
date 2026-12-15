@@ -313,7 +313,7 @@ void test_each_chip_the_firmware_names_is_the_chip_on_that_bit_of_that_bank() {
   // The interface's two banks from the firmware's own table (RamIcNames.h),
   // read as the firmware reads it: the second and third banks of DRAM.
   for (uint8_t bank = 0; bank < 2; bank++) {
-    RamBankInfo info;
+    RamIcNames::RamBankInfo info;
     memcpy_P(&info,
              RamIcNames::bankAt(RamIcNames::dram(BoardFamily::US, true), (uint8_t)(1 + bank)),
              sizeof(info));

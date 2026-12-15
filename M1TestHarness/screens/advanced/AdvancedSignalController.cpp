@@ -140,7 +140,7 @@ void AdvancedSignalController::begin() {
     _isActive = true;
 
     // TEST* as the library leaves it released, an input with its pull-up on,
-    // which Model1.end() takes off: setTestSignalActive() reads the line
+    // which Model1.end() takes off: _setTestSignalActive() reads the line
     // before it asserts it, and on an Expansion Interface alone nothing else
     // pulls it up. Switched on here, it has long settled by then.
     releaseTestPin();
@@ -213,7 +213,7 @@ void AdvancedSignalController::loop() {
 
   // Address bus. A floating bus keeps its value and is not driven; the pins
   // are placed by _configureSignalDirections(). A fixed pattern has its value
-  // from setAddressPattern(), and only a count or a walk moves here.
+  // from _setAddressPattern(), and only a count or a walk moves here.
   if (SignalRules::isMovingPattern(_addressPattern) &&
       currentTime - _lastAddressUpdate >= SignalRules::countPeriodMs(_addressCountDuration)) {
     // The counter steps over 0x37E0-0x37FF while WR* is asserted, and over
@@ -382,15 +382,15 @@ const __FlashStringHelper* AdvancedSignalController::choose(SignalRules::Generat
   // setting changed (conventions 3.1: a setting is logged when it changes).
   const bool again = to == option(setting);
   if (setting == SignalRules::GeneratorSetting::ADDRESS) {
-    setAddressPattern((SignalRules::BusPattern)to, again);
+    _setAddressPattern((SignalRules::BusPattern)to, again);
   } else if (setting == SignalRules::GeneratorSetting::ADDRESS_STEP) {
-    setAddressCountDuration(to, again);
+    _setAddressCountDuration(to, again);
   } else if (setting == SignalRules::GeneratorSetting::DATA) {
-    setDataPattern((SignalRules::BusPattern)to, again);
+    _setDataPattern((SignalRules::BusPattern)to, again);
   } else if (setting == SignalRules::GeneratorSetting::DATA_STEP) {
-    setDataCountDuration(to, again);
+    _setDataCountDuration(to, again);
   } else {
-    setLineDrive(SignalRules::lineOf(setting), (SignalRules::LineDrive)to, again);
+    _setLineDrive(SignalRules::lineOf(setting), (SignalRules::LineDrive)to, again);
   }
   if (again) {
     logInfo(TX("SigGen: %S restarted, %S chosen again"), settingName(setting),
@@ -412,7 +412,7 @@ const __FlashStringHelper* AdvancedSignalController::_chooseTest(bool asserted) 
   }
   // TEST* read LOW already, or did not go LOW: the bus is not taken, the row
   // still says HIGH, and the log says why.
-  const __FlashStringHelper* refused = setTestSignalActive(asserted);
+  const __FlashStringHelper* refused = _setTestSignalActive(asserted);
   if (refused != nullptr) {
     return refused;
   }
@@ -493,7 +493,7 @@ bool AdvancedSignalController::_revA() const {
 }
 
 // Configuration setters
-const __FlashStringHelper* AdvancedSignalController::setTestSignalActive(bool active) {
+const __FlashStringHelper* AdvancedSignalController::_setTestSignalActive(bool active) {
   if (!active) {
     _releaseBus();
     StatusLed::off();
@@ -547,7 +547,7 @@ const __FlashStringHelper* AdvancedSignalController::setTestSignalActive(bool ac
 // data bus as well. Called before the pins are updated whenever WR*, RAS*,
 // the data pattern or the address pattern changes; the counter applies the
 // same rules per step. An address that floats is not on the bus: it is left
-// as it is, and setAddressPattern() guards it once a pattern drives it.
+// as it is, and _setAddressPattern() guards it once a pattern drives it.
 void AdvancedSignalController::_guardAddress() {
   if (!SignalRules::guardsAddress(_addressPattern)) {
     return;
@@ -614,7 +614,7 @@ void AdvancedSignalController::_releaseBus() {
   releaseTestPin();
 }
 
-void AdvancedSignalController::setAddressPattern(SignalRules::BusPattern pattern, bool again) {
+void AdvancedSignalController::_setAddressPattern(SignalRules::BusPattern pattern, bool again) {
   const uint16_t shown = currentAddressValue();  // under the pattern before
   _addressPattern = pattern;
   // A new pattern stays on its first value for a whole step. (Not 0: loop()
@@ -637,7 +637,7 @@ void AdvancedSignalController::setAddressPattern(SignalRules::BusPattern pattern
   }
 }
 
-void AdvancedSignalController::setAddressCountDuration(uint8_t index, bool again) {
+void AdvancedSignalController::_setAddressCountDuration(uint8_t index, bool again) {
   _addressCountDuration = index;
   _lastAddressUpdate = millis();  // the new step is counted from now
   if (!again) {
@@ -645,7 +645,7 @@ void AdvancedSignalController::setAddressCountDuration(uint8_t index, bool again
   }
 }
 
-void AdvancedSignalController::setDataPattern(SignalRules::BusPattern pattern, bool again) {
+void AdvancedSignalController::_setDataPattern(SignalRules::BusPattern pattern, bool again) {
   const uint8_t shown = currentDataValue();
   _dataPattern = pattern;
   _lastDataUpdate = millis();
@@ -663,7 +663,7 @@ void AdvancedSignalController::setDataPattern(SignalRules::BusPattern pattern, b
   }
 }
 
-void AdvancedSignalController::setDataCountDuration(uint8_t index, bool again) {
+void AdvancedSignalController::_setDataCountDuration(uint8_t index, bool again) {
   _dataCountDuration = index;
   _lastDataUpdate = millis();
   if (!again) {
@@ -671,8 +671,8 @@ void AdvancedSignalController::setDataCountDuration(uint8_t index, bool again) {
   }
 }
 
-void AdvancedSignalController::setLineDrive(SignalRules::GeneratorLine line,
-                                            SignalRules::LineDrive drive, bool again) {
+void AdvancedSignalController::_setLineDrive(SignalRules::GeneratorLine line,
+                                             SignalRules::LineDrive drive, bool again) {
   _lineDrive[(uint8_t)line] = drive;
   if (line == SignalRules::GeneratorLine::WR || line == SignalRules::GeneratorLine::RAS) {
     _guardAddress();

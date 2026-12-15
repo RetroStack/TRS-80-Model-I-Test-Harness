@@ -206,7 +206,7 @@ off on purpose:
 | Path | How it holds the bus | For how long |
 | --- | --- | --- |
 | `BusCheckConsole` | `open()` calls `Model1.end()`; `_executeOnce()` asserts `TEST*` raw (`assertTestPin()`) | The data, address and control-line checks and the crosstalk check, a few seconds (the crosstalk check some 30 ms of it, 100 ms at most). The bus is released before the reset-button wait and the results. **Runs at every boot.** |
-| `AdvancedSignalController` | `begin()` calls `Model1.end()` and switches `TEST*`'s pull-up on again; `setTestSignalActive()` asserts `TEST*` raw (`assertTestPin()`) | As long as the operator leaves the test signal on |
+| `AdvancedSignalController` | `begin()` calls `Model1.end()` and switches `TEST*`'s pull-up on again; `_setTestSignalActive()` asserts `TEST*` raw (`assertTestPin()`) | As long as the operator leaves the test signal on |
 | `CassetteSongPlayerMenu` | Library call, then refresh disarmed deliberately so the ISR does not disturb note timing | One whole song, up to about half a minute (Ode to Joy, 32 s) |
 
 In all three the target's DRAM decays. That is acceptable only because section 18 already

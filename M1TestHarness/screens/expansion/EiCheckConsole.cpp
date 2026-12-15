@@ -88,12 +88,12 @@ void eiPrintStatus(ConsoleScreen& console, PackedText what, const EiChecks::Stat
 
 // The chips of the bits of a bank that are wrong, for the log and the screen
 // alike: " Z1 Z2", each name after a space.
-const uint8_t EI_CHIPS_SIZE = 8 * sizeof(RamBankInfo::ics[0]) + 1;
-void eiWrongChips(RamBanks names, uint8_t bank, uint8_t wrong, char* ics) {
+const uint8_t EI_CHIPS_SIZE = 8 * sizeof(RamIcNames::RamBankInfo::ics[0]) + 1;
+void eiWrongChips(RamIcNames::RamBanks names, uint8_t bank, uint8_t wrong, char* ics) {
   uint8_t used = 0;
   for (uint8_t bit = 0; bit < 8; bit++) {
     if ((wrong & (1 << bit)) != 0) {
-      char ic[sizeof(RamBankInfo::ics[0])];
+      char ic[sizeof(RamIcNames::RamBankInfo::ics[0])];
       memcpy_P(ic, RamIcNames::bankAt(names, bank)->ics[bit], sizeof(ic));
       ics[used++] = ' ';
       for (uint8_t c = 0; c < sizeof(ic) - 1 && ic[c] != '\0'; c++) {
@@ -108,7 +108,7 @@ void eiWrongChips(RamBanks names, uint8_t bank, uint8_t wrong, char* ics) {
 // are wrong. Out of line, as eiPrintBank() below and eiLogWrites(): the run
 // logs all before it prints, and in its frame, past the reach of the AVR's
 // short loads, each value read twice cost a few hundred bytes of flash.
-__attribute__((noinline)) void eiLogBank(RamBanks names, uint8_t bank,
+__attribute__((noinline)) void eiLogBank(RamIcNames::RamBanks names, uint8_t bank,
                                          const EiChecks::Bank& found) {
   if (found.wrong == 0) {
     logInfo(TX("EI: RAM %04X answers=%u wrongBits=%02X"), EiChecks::bankStart(bank), found.answers,
@@ -122,8 +122,8 @@ __attribute__((noinline)) void eiLogBank(RamBanks names, uint8_t bank,
 }
 
 // And on the screen.
-__attribute__((noinline)) void eiPrintBank(ConsoleScreen& console, RamBanks names, uint8_t bank,
-                                           const EiChecks::Bank& found) {
+__attribute__((noinline)) void eiPrintBank(ConsoleScreen& console, RamIcNames::RamBanks names,
+                                           uint8_t bank, const EiChecks::Bank& found) {
   setTextInk(console);
   printText(console, TX("RAM "));
   printHex(console, EiChecks::bankStart(bank), 4);
@@ -449,7 +449,7 @@ void EiCheckConsole::_runCheck() {
                clock.clears, clock.sets, clock.mirror, clock.kept, clock.keptAsked, clock.decoded,
                clock.intFollows, clock.intReleased, clock.ticks, clock.highLines);
   // The RAM, bank by bank, with the chips of the bits that are wrong.
-  RamBanks names = RAMTestSuiteConsole::dramBanks() + EiChecks::FIRST_BANK;
+  RamIcNames::RamBanks names = RAMTestSuiteConsole::dramBanks() + EiChecks::FIRST_BANK;
   for (uint8_t bank = 0; bank < EiChecks::BANKS; bank++) {
     eiLogBank(names, bank, banks[bank]);
   }

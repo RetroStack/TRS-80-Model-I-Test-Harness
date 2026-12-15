@@ -39,8 +39,8 @@ typedef BasicModelIo<SimBus> BoardIo;
 struct ChipName {
   char text[4];
 };
-ChipName chipOf(const RamBankInfo* bank, uint8_t bit) {
-  RamBankInfo info;
+ChipName chipOf(const RamIcNames::RamBankInfo* bank, uint8_t bit) {
+  RamIcNames::RamBankInfo info;
   memcpy_P(&info, bank, sizeof(info));
   ChipName name;
   memcpy(name.text, info.ics[bit], sizeof(name.text));
@@ -135,7 +135,8 @@ void test_the_takeover_check_reads_the_same_rom_every_time() {
 // ---------------------------------------------------------------------------
 
 void test_each_dram_chip_the_firmware_names_is_the_chip_on_that_bit() {
-  const RamBankInfo* mainBoard = RamIcNames::bankAt(RamIcNames::dram(BoardFamily::US, true), 0);
+  const RamIcNames::RamBankInfo* mainBoard =
+      RamIcNames::bankAt(RamIcNames::dram(BoardFamily::US, true), 0);
   for (uint8_t bit = 0; bit < 8; bit++) {
     const ChipName chip = chipOf(mainBoard, bit);
     Machine machine;

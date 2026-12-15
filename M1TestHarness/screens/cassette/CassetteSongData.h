@@ -4,7 +4,8 @@
 #include <Arduino.h>
 
 // The songs of the song player.
-//
+namespace CassetteSongData {
+
 // A song is a flash table of notes, each its pitch and how long it is held
 // (SongNotes.h), and a tempo in beats per minute.
 struct Song {
@@ -27,5 +28,7 @@ uint16_t songNoteHz(const Song& song, uint16_t note);
 
 // A song's name as a flash string.
 const __FlashStringHelper* songName(uint8_t index);
+
+}  // namespace CassetteSongData
 
 #endif  // CASSETTE_SONG_DATA_H

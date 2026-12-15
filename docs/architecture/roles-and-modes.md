@@ -166,7 +166,7 @@ room can be made.
 Keep IC name tables in PROGMEM rather than `.data`. `PROGMEM` on a local array of string
 pointers does nothing - the DRAM and video RAM tables used to cost SRAM that way. The
 working pattern is a file-scope `const` table of fixed-width `char` arrays marked
-`PROGMEM` (`RamBankInfo`), printed through a `__FlashStringHelper` cast.
+`PROGMEM` (`RamIcNames::RamBankInfo`), printed through a `__FlashStringHelper` cast.
 
 ### Where it goes in the boot flow
 

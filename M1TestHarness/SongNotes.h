@@ -2,7 +2,7 @@
 #define SONG_NOTES_H
 
 // The melodies of the song player, a byte a note: its pitch in the low five
-// bits, and in the top three its length, as an index into SONG_SIXTEENTHS.
+// bits, and in the top three its length, as an index into Songs::SIXTEENTHS.
 // Written note(E5, 4): E5 for four sixteenths of a whole note, a quarter. Two
 // tables, a 16-bit frequency and a length a note, took three times the
 // flash.
@@ -19,12 +19,12 @@
 
 #include "./FlashData.h"
 
+namespace Songs {
+
 // A note's length in sixteenths of a whole note: dotted quarter, quarter,
 // eighth, half, dotted half, whole, sixteenth.
-constexpr uint8_t SONG_SIXTEENTHS[] PROGMEM = {6, 4, 2, 8, 12, 16, 1};
-const uint8_t SONG_LENGTH_COUNT = (uint8_t)sizeof(SONG_SIXTEENTHS);
-
-namespace Songs {
+constexpr uint8_t SIXTEENTHS[] PROGMEM = {6, 4, 2, 8, 12, 16, 1};
+const uint8_t LENGTH_COUNT = (uint8_t)sizeof(SIXTEENTHS);
 
 // The pitches the melodies use, and silence: a rest.
 enum Pitch : uint8_t {
@@ -49,18 +49,18 @@ enum Pitch : uint8_t {
   PITCH_COUNT
 };
 
-// A non-constant expression: a length that is not one of SONG_SIXTEENTHS
+// A non-constant expression: a length that is not one of SIXTEENTHS
 // makes a melody fail to compile.
 inline uint8_t unknownLength() {
   return 0;
 }
 
-// The place of a length in SONG_SIXTEENTHS, searched from `from` on. At
-// compile time only: SONG_SIXTEENTHS is in flash.
+// The place of a length in SIXTEENTHS, searched from `from` on. At
+// compile time only: SIXTEENTHS is in flash.
 constexpr uint8_t lengthIndex(uint8_t sixteenths, uint8_t from = 0) {
-  return from == SONG_LENGTH_COUNT             ? unknownLength()
-         : SONG_SIXTEENTHS[from] == sixteenths ? from
-                                               : lengthIndex(sixteenths, (uint8_t)(from + 1));
+  return from == LENGTH_COUNT             ? unknownLength()
+         : SIXTEENTHS[from] == sixteenths ? from
+                                          : lengthIndex(sixteenths, (uint8_t)(from + 1));
 }
 
 constexpr uint8_t note(Pitch pitch, uint8_t sixteenths) {
@@ -72,7 +72,7 @@ inline uint8_t pitchOf(uint8_t note) {
 }
 
 inline uint8_t sixteenthsOf(uint8_t note) {
-  return pgm_read_byte(&SONG_SIXTEENTHS[note >> 5]);
+  return pgm_read_byte(&SIXTEENTHS[note >> 5]);
 }
 
 // Korobeiniki, a Russian folk song: the two phrases of its tune.

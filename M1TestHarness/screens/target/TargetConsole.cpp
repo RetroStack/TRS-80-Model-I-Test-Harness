@@ -55,9 +55,9 @@ struct TargetConsole::Io : Model1Io {
   }
 };
 
-TargetConsole::TargetConsole(bool launchedFromMenu)
+TargetConsole::TargetConsole(bool onRequest)
     : ConsoleScreen(),
-      _launchedFromMenu(launchedFromMenu),
+      _onRequest(onRequest),
       _ready(false),
       _scanHeard(false),
       _choice(Target::Kind::NOTHING) {
@@ -65,7 +65,7 @@ TargetConsole::TargetConsole(bool launchedFromMenu)
   // From the main menu MENU goes back, the setting as it was; at boot every
   // button but UP and DOWN takes the proposal, and M:Back is left out.
   const __FlashStringHelper* buttons[] = {Hint::back(), F("UP/DN:Change"), F("SEL:OK")};
-  const uint8_t first = _launchedFromMenu ? 0 : 1;
+  const uint8_t first = _onRequest ? 0 : 1;
   setButtonItemsF(buttons + first, (uint8_t)(countOf(buttons) - first));
 }
 
@@ -94,7 +94,7 @@ void TargetConsole::_ask() {
   Paging::newPage(*this);
   printLineIn(*this, Ink::STEP, TX("What is on the cable?"));
   StatusLed::working();
-  logInfo(TX("Target: START from=%S"), _launchedFromMenu ? F("menu") : F("boot"));
+  logInfo(TX("Target: START from=%S"), _onRequest ? F("menu") : F("boot"));
 
   Target::Signs signs = {false, false, false, false, false, false, false};
   Target::Memory memory = {false, false, false};
@@ -219,7 +219,7 @@ void TargetConsole::_ask() {
       }
     }
     println();
-    if (_launchedFromMenu) {
+    if (_onRequest) {
       setTextInk(*this);
       printText(*this, TX("SET: "));
       println(Globals.getTargetString());
@@ -233,7 +233,7 @@ void TargetConsole::_ask() {
     return;
   }
   StatusLed::off();
-  if (!_launchedFromMenu) {
+  if (!_onRequest) {
     announceAutoForward(*this);
     _autoForward.arm(millis(), BOOT_AUTO_FORWARD_MS);
   }
@@ -246,7 +246,7 @@ void TargetConsole::_printPrompt() {
   setTextInk(*this);
   if (isSmallDisplay()) {
     printLine(*this, TX("UP/DN:Change SEL:OK"));
-    if (_launchedFromMenu) {
+    if (_onRequest) {
       println(Hint::back());
       if (Ledger::hasAnything()) {
         printLineIn(*this, Ink::WARN, TX("Change forgets ledger"));
@@ -254,7 +254,7 @@ void TargetConsole::_printPrompt() {
     }
     return;
   }
-  if (!_launchedFromMenu) {
+  if (!_onRequest) {
     printWrapped(*this, TX("UP, DOWN: something else. Any other button: this is it."));
     return;
   }
@@ -283,7 +283,7 @@ Screen* TargetConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t of
   // MENU first: the library sends a direction that is held, or that repeats,
   // in the same action as a press of MENU, and MENU is not to be lost to it.
   if (action & BUTTON_MENU) {
-    if (!_launchedFromMenu) {
+    if (!_onRequest) {
       return _take();  // at the start MENU takes the proposal, as any button but UP and DOWN
     }
     // Back, the target as it was: a look at what is on the cable does not
@@ -325,7 +325,7 @@ Screen* TargetConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t of
 // (ScreenFactory.h); neither constructor reads it.
 Screen* TargetConsole::_take() {
   Screen* next = nullptr;
-  if (_launchedFromMenu || _choice == Target::Kind::PASS_THROUGH) {
+  if (_onRequest || _choice == Target::Kind::PASS_THROUGH) {
     next = makeScreen<MainMenu>();
   } else {
     next = makeScreen<BusCheckConsole>();

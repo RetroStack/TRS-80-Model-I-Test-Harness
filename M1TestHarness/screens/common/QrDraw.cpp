@@ -6,6 +6,8 @@
 #include "../../FlashData.h"
 #include "../../QrPicture.h"
 
+namespace QrDraw {
+
 namespace {
 
 bool qrDark(const uint8_t* bits, bool inFlash, uint16_t index) {
@@ -15,8 +17,8 @@ bool qrDark(const uint8_t* bits, bool inFlash, uint16_t index) {
 
 }  // namespace
 
-void drawQrCode(const uint8_t* bits, bool inFlash, uint8_t modules, int16_t x, int16_t y,
-                uint8_t module) {
+void code(const uint8_t* bits, bool inFlash, uint8_t modules, int16_t x, int16_t y,
+          uint8_t module) {
   Adafruit_GFX& gfx = M1Shield.getGFX();
   const uint16_t white = M1Shield.convertColor(Ink::WHITE);
   const uint16_t black = M1Shield.convertColor(Ink::BLACK);
@@ -43,3 +45,5 @@ void drawQrCode(const uint8_t* bits, bool inFlash, uint8_t modules, int16_t x, i
   }
   gfx.endWrite();
 }
+
+}  // namespace QrDraw

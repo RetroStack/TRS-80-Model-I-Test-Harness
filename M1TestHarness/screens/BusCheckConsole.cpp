@@ -98,8 +98,8 @@ struct BusCheckConsole::Results {
   }
 };
 
-BusCheckConsole::BusCheckConsole(bool launchedFromMenu) : ConsoleScreen() {
-  _launchedFromMenu = launchedFromMenu;
+BusCheckConsole::BusCheckConsole(bool onRequest) : ConsoleScreen() {
+  _onRequest = onRequest;
   _ready = false;
   _aborted = false;
   _testHeldLow = false;
@@ -389,7 +389,7 @@ void BusCheckConsole::_run() {
     }
   }
   StatusLed::working();
-  logInfo(TX("Diag: START from=%S target=%S board=%S"), _launchedFromMenu ? F("menu") : F("boot"),
+  logInfo(TX("Diag: START from=%S target=%S board=%S"), _onRequest ? F("menu") : F("boot"),
           Globals.getTargetString(), Globals.getBoardRevisionString());
 
   // While the checks run, a full page is cleared and the run goes on: this
@@ -423,8 +423,8 @@ void BusCheckConsole::_run() {
   // for a button. At boot it waits as long as the boot chain allows, and
   // moves on by itself - unless something failed: then it waits for a
   // button there too.
-  setPagingMode(_launchedFromMenu || _overallOf(results) == TestOutcome::FAIL ? PAGING_WAIT_BUTTON
-                                                                              : pagingAtEntry);
+  setPagingMode(_onRequest || _overallOf(results) == TestOutcome::FAIL ? PAGING_WAIT_BUTTON
+                                                                       : pagingAtEntry);
   _recordEvidence(results);
   // The verdict before the pages - LED, menu mark and the RESULT line: a
   // full page waits for a button, and they would wait with it. Nothing is
@@ -452,7 +452,7 @@ void BusCheckConsole::_recordHeldLines(const Results& results) {
 // abort, not where Target says so, and not when Bus Check found a line held
 // that detection would drive for as long as it runs.
 bool BusCheckConsole::_detectionFollows() const {
-  return !_launchedFromMenu && !_aborted &&
+  return !_onRequest && !_aborted &&
          Target::hardwareDetectionFollows(Globals.getTarget(), _failed) &&
          HeldLines::drivenHeld(Globals.getHeldLines(), false).bus == HeldLines::Bus::NONE;
 }
@@ -460,7 +460,7 @@ bool BusCheckConsole::_detectionFollows() const {
 // What INT* low means here. With an Expansion Interface it asks for its
 // clock's interrupt; Target saying there is none makes it a line held low,
 // which Diagnosis counts (_recordEvidence).
-PackedText BusCheckConsole::_intLowText() const {
+PackedText BusCheckConsole::_intLowText() {
   return Globals.getTarget() == Target::Kind::MODEL_I
              ? TX("INT* is LOW and Target says there is no Expansion Interface: held low, and "
                   "Diagnosis counts it.")
@@ -977,14 +977,14 @@ void BusCheckConsole::_printResults(const Results& results) {
 
 // The bus check's verdict: one FAIL fails it, otherwise one INCONCLUSIVE
 // makes it inconclusive.
-TestOutcome BusCheckConsole::_overallOf(const Results& results) const {
+TestOutcome BusCheckConsole::_overallOf(const Results& results) {
   return busCheckOverall(outcomeOf(results.data.any()), outcomeOf(results.address.any()),
                          results.control.outcome(), results.crosstalkOutcome(), results.testRelease,
                          results.reset.outcome);
 }
 
 // How many of the checks are inconclusive.
-uint8_t BusCheckConsole::_inconclusiveCount(const Results& results) const {
+uint8_t BusCheckConsole::_inconclusiveCount(const Results& results) {
   return (uint8_t)((results.reset.outcome == TestOutcome::INCONCLUSIVE ? 1 : 0) +
                    (results.control.outcome() == TestOutcome::INCONCLUSIVE ? 1 : 0) +
                    (results.crosstalkOutcome() == TestOutcome::INCONCLUSIVE ? 1 : 0) +
@@ -993,7 +993,7 @@ uint8_t BusCheckConsole::_inconclusiveCount(const Results& results) const {
 
 // How many lines are stuck, of the data, address and control buses: what a
 // Rev A holds by design is not counted when the board is set to one.
-uint8_t BusCheckConsole::_stuckLineCount(const Results& results) const {
+uint8_t BusCheckConsole::_stuckLineCount(const Results& results) {
   const BusChecks::StuckLines& control = results.control.lines;
   return (uint8_t)(bitCount(results.data.stuckHigh | results.data.stuckLow) +
                    bitCount(results.address.stuckHigh | results.address.stuckLow) +
@@ -1093,7 +1093,7 @@ void BusCheckConsole::_finish(TestOutcome overall) {
   // operator has seen it. At the start, PASS and INCONCLUSIVE move on by
   // themselves: an unattended boot is normally inconclusive, because nobody
   // pressed RESET.
-  if (_launchedFromMenu || _aborted || overall == TestOutcome::FAIL) {
+  if (_onRequest || _aborted || overall == TestOutcome::FAIL) {
     return;
   }
 

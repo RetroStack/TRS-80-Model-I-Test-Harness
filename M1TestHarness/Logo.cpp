@@ -4,25 +4,26 @@
 
 #include "./LogoLayout.h"
 
+namespace {
+
 // 64x64, paletted + RLE bitmap of Retro Stack Logo
 // Storage format:
 // - Palette: 14 x uint16_t (RGB565), each colour once
 // - Data: RLE stream of bytes: [ (len-1)<<4 | colorIndex ] where len in [1..16];
 //   a run goes on into the next row
 
-constexpr uint8_t RETRO_RLE_WIDTH = 64;
-constexpr uint8_t RETRO_RLE_HEIGHT = 64;
-constexpr uint8_t RETRO_RLE_PALETTE_SIZE = 14;
-static_assert(RETRO_RLE_WIDTH == LogoLayout::SOURCE_SIZE &&
-                  RETRO_RLE_HEIGHT == LogoLayout::SOURCE_SIZE,
+constexpr uint8_t LOGO_WIDTH = 64;
+constexpr uint8_t LOGO_HEIGHT = 64;
+constexpr uint8_t LOGO_PALETTE_SIZE = 14;
+static_assert(LOGO_WIDTH == LogoLayout::SOURCE_SIZE && LOGO_HEIGHT == LogoLayout::SOURCE_SIZE,
               "LogoLayout.h places a logo of this size");
 
-const uint16_t retro_stack_64x64_rle_palette[RETRO_RLE_PALETTE_SIZE] PROGMEM = {
+const uint16_t LOGO_PALETTE[LOGO_PALETTE_SIZE] PROGMEM = {
     0xB69C, 0x8D17, 0x9A93, 0x5A92, 0x2AD2, 0xD132, 0x7970,
     0x294C, 0x10A8, 0x2889, 0x0888, 0x0087, 0x986E, 0x0047,
 };
 
-const uint8_t retro_stack_64x64_rle_data[] PROGMEM = {
+const uint8_t LOGO_RUNS[] PROGMEM = {
     0xFA, 0xFA, 0xFA, 0xFA, 0xFA, 0xFA, 0xFA, 0xFA, 0xFA, 0xFA, 0xFA, 0xFA, 0xFA, 0xFA, 0xFA, 0xFA,
     0xFA, 0xFA, 0xFA, 0xFA, 0xFA, 0xAA, 0xAB, 0xFA, 0xFA, 0xFA, 0x2A, 0x1B, 0x19, 0x6C, 0x06, 0x09,
     0x0A, 0x1B, 0xFA, 0xFA, 0xDA, 0x0B, 0x08, 0x06, 0x0C, 0xB5, 0x0C, 0x09, 0x1B, 0xFA, 0xFA, 0x9A,
@@ -93,34 +94,35 @@ const uint8_t retro_stack_64x64_rle_data[] PROGMEM = {
 // The stream is a sequence of runs, each a colour and a length, row after
 // row; a run can end in the next row. Every piece of a run that lies in one
 // row is one filled rectangle.
-static void drawLogoImage(Adafruit_GFX& gfx, int16_t x0, int16_t y0, uint8_t scale) {
-  const uint8_t* p = retro_stack_64x64_rle_data;
+void drawLogoImage(Adafruit_GFX& gfx, int16_t x0, int16_t y0, uint8_t scale) {
+  const uint8_t* p = LOGO_RUNS;
   uint8_t column = 0;
   uint8_t row = 0;
 
-  while (row < RETRO_RLE_HEIGHT) {
+  while (row < LOGO_HEIGHT) {
     const uint8_t run = pgm_read_byte(p++);
     uint8_t length = (uint8_t)((run >> 4) + 1);  // 1 to 16 logo pixels
 
     // convertColor() is required: the palette holds raw RGB565 values, and a
     // monochrome display draws nothing at all for a colour it does not know.
-    const uint16_t color =
-        M1Shield.convertColor(pgm_read_word(&retro_stack_64x64_rle_palette[run & 0x0F]));
+    const uint16_t color = M1Shield.convertColor(pgm_read_word(&LOGO_PALETTE[run & 0x0F]));
 
-    while (length > 0 && row < RETRO_RLE_HEIGHT) {
-      const uint8_t leftInRow = (uint8_t)(RETRO_RLE_WIDTH - column);
+    while (length > 0 && row < LOGO_HEIGHT) {
+      const uint8_t leftInRow = (uint8_t)(LOGO_WIDTH - column);
       const uint8_t piece = length < leftInRow ? length : leftInRow;
       gfx.fillRect((int16_t)(x0 + column * scale), (int16_t)(y0 + row * scale),
                    (int16_t)(piece * scale), scale, color);
       length = (uint8_t)(length - piece);
       column = (uint8_t)(column + piece);
-      if (column >= RETRO_RLE_WIDTH) {
+      if (column >= LOGO_WIDTH) {
         column = 0;
         row++;
       }
     }
   }
 }
+
+}  // namespace
 
 void drawLogo(Adafruit_GFX& gfx, uint16_t width, uint16_t height) {
   gfx.fillScreen(M1Shield.convertColor(0x000F));  // deep navy background

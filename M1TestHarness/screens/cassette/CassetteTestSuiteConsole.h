@@ -74,15 +74,15 @@ class CassetteTestSuiteConsole : public ConsoleScreen {
   CassetteChecks::Step _testEndurance(char* detail);
 
   // What the steps share.
-  void _setRelay(bool on);
-  bool _relayClosed();
-  void _driveOnlyCR1(bool level);
-  void _releaseCR();
-  uint16_t _readOutput();
-  uint16_t _outputAt(bool bit0, bool bit1);
-  void _pulseInput(uint8_t pulses, uint16_t halfPeriodUs);
+  static void _setRelay(bool on);
+  static bool _relayClosed();
+  static void _driveOnlyCR1(bool level);
+  static void _releaseCR();
+  static uint16_t _readOutput();
+  static uint16_t _outputAt(bool bit0, bool bit1);
+  static void _pulseInput(uint8_t pulses, uint16_t halfPeriodUs);
   CassetteChecks::Step _steadyOutput(bool high, uint8_t readings, uint8_t gapMs, char* detail);
-  void _restoreIdle();
+  static void _restoreIdle();
 
   Phase _phase;
   // The three loops, as their steps found them. The later steps build on the

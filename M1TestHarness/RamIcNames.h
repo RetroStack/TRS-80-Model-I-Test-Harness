@@ -15,6 +15,8 @@
 #include "./FlashData.h"
 #include "./RamTests.h"
 
+namespace RamIcNames {
+
 // The chips of one bank of memory: the board they are on and the IC that holds
 // each data bit, bit 0 first. Stored in flash (PROGMEM) and read from there;
 // the array sizes make the compiler reject a ninth name or a name longer than
@@ -29,8 +31,6 @@ struct RamBankInfo {
 // of them have in common. A pointer into a table, past the banks before, is
 // the table of the banks from there on.
 typedef const uint8_t* RamBanks;
-
-namespace RamIcNames {
 
 // Every bank of chips that is named, once.
 //

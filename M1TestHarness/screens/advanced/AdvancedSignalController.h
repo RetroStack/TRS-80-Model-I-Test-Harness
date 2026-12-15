@@ -97,6 +97,9 @@ class AdvancedSignalController {
   static const __FlashStringHelper* lineName(SignalRules::GeneratorLine line);
 
  private:
+  // Walk all's step while it does not run.
+  static const uint8_t WALK_ALL_OFF_STEP = 0xFF;
+
   // Each setter brings the pins in line with the new setting; choose()
   // reaches them.
   const __FlashStringHelper* _chooseTest(bool asserted);
@@ -106,14 +109,23 @@ class AdvancedSignalController {
   // TEST* asserted or let go. Asserting it returns what the screen shows
   // when the bus is not taken - TEST* LOW already, or not going LOW -, and
   // nullptr when it is.
-  const __FlashStringHelper* setTestSignalActive(bool active);
+  const __FlashStringHelper* _setTestSignalActive(bool active);
   // `again`: the option the setting is at, chosen again. It is set all the
   // same, and choose() logs it as restarted instead of the setter's line.
-  void setAddressPattern(SignalRules::BusPattern pattern, bool again);
-  void setAddressCountDuration(uint8_t index, bool again);  // see SignalRules::countPeriodMs()
-  void setDataPattern(SignalRules::BusPattern pattern, bool again);
-  void setDataCountDuration(uint8_t index, bool again);
-  void setLineDrive(SignalRules::GeneratorLine line, SignalRules::LineDrive drive, bool again);
+  void _setAddressPattern(SignalRules::BusPattern pattern, bool again);
+  void _setAddressCountDuration(uint8_t index, bool again);  // see SignalRules::countPeriodMs()
+  void _setDataPattern(SignalRules::BusPattern pattern, bool again);
+  void _setDataCountDuration(uint8_t index, bool again);
+  void _setLineDrive(SignalRules::GeneratorLine line, SignalRules::LineDrive drive, bool again);
+
+  bool _writeAsserted() const;
+  bool _keyboardFights() const;
+  void _writeAddress(uint16_t address);
+  void _applySignalsToModel1();
+  void _configureSignalDirections();
+  void _resetModes();
+  void _releaseBus();
+  void _guardAddress();
 
   bool _isActive;  // between begin() and end(): the controller has the pins
   bool _testSignalActive;
@@ -125,9 +137,7 @@ class AdvancedSignalController {
 
   SignalRules::LineDrive _lineDrive[SignalRules::GENERATOR_LINE_COUNT];  // by GeneratorLine
 
-  // Walk all's step, WALK_ALL_OFF_STEP while it does not run.
-  static const uint8_t WALK_ALL_OFF_STEP = 0xFF;
-  uint8_t _walkAllStep;
+  uint8_t _walkAllStep;  // walk all's step, WALK_ALL_OFF_STEP while it does not run
 
   // A moving bus: when it last stepped and where it is - a counter's value,
   // a walk's position (currentAddressValue() gives the value).
@@ -135,15 +145,6 @@ class AdvancedSignalController {
   unsigned long _lastDataUpdate;
   uint16_t _currentAddressValue;
   uint8_t _currentDataValue;
-
-  bool _writeAsserted() const;
-  bool _keyboardFights() const;
-  void _writeAddress(uint16_t address);
-  void _applySignalsToModel1();
-  void _configureSignalDirections();
-  void _resetModes();
-  void _releaseBus();
-  void _guardAddress();
 };
 
 // Global instance access

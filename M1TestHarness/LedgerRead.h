@@ -120,7 +120,7 @@ struct Judged {
 
 // What readLedger() uses on the way, its steps among them; not for anyone
 // else but Ledger.cpp's describePart().
-namespace LedgerReading {
+namespace Internal {
 
 // A suspect and what ranks it: whether one fault of it explains everything,
 // then how many failures it has a fault for.
@@ -325,7 +325,7 @@ inline void tellParts(Reader& reader, const FaultDictionary::Dictionary& diction
   }
 }
 
-}  // namespace LedgerReading
+}  // namespace Internal
 
 inline void judgeLedger(const FaultDictionary::Dictionary& dictionary,
                         const Diagnosis::Evidence& evidence, Judged& judged) {
@@ -342,7 +342,7 @@ inline void judgeLedger(const FaultDictionary::Dictionary& dictionary,
 // A board without a table of parts: only what failed.
 inline void tellWithoutTable(Reader& reader, const Diagnosis::Evidence& evidence) {
   reader.noTable();
-  LedgerReading::tellFailures(reader, evidence.failed, Failure::WITHOUT_TABLE);
+  Internal::tellFailures(reader, evidence.failed, Failure::WITHOUT_TABLE);
 }
 
 // The ledger of `dictionary`, as `judged` has it from `evidence`, told to
@@ -353,7 +353,7 @@ inline void tellLedger(Reader& reader, const FaultDictionary::Dictionary& dictio
                        const Judged& judged, const Diagnosis::Evidence& evidence,
                        const SwapCheck::Swap& swap, uint16_t areasRecorded,
                        bool (*hasResult)(TestArea), uint8_t target) {
-  using namespace LedgerReading;
+  using namespace Internal;
   reader.counts(judged.counts);
   tellWarnings(reader, evidence);
 

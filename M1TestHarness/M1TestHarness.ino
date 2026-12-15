@@ -10,6 +10,7 @@
 #include "./BusScope.h"
 #include "./Buttons.h"
 #include "./FreeRam.h"
+#include "./Logo.h"  // the boot logo; its data and drawing in Logo.cpp
 #include "./ScreenFactory.h"
 #include "./StatusLed.h"
 #include "./Texts.h"
@@ -171,9 +172,6 @@ void startLibrary() {
   releaseSharedLines();  // INT* and WAIT* idle as inputs, see BusScope.h
   refreshTimerAsSet();
 }
-
-// The boot logo (Logo.h; its data and drawing in Logo.cpp).
-#include "./Logo.h"
 
 void setup() {
   paintFreeRam();  // first: the report's low-water mark counts from here

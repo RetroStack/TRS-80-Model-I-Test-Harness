@@ -44,8 +44,8 @@ void test_a_note_sounds_for_nine_tenths_of_its_time() {
 // give, the two agree to the millisecond.
 void test_the_whole_numbers_give_what_the_librarys_floats_gave() {
   for (uint16_t tempo = 1; tempo <= 255; tempo++) {
-    for (uint8_t i = 0; i < SONG_LENGTH_COUNT; i++) {
-      const uint8_t sixteenths = pgm_read_byte(&SONG_SIXTEENTHS[i]);
+    for (uint8_t i = 0; i < Songs::LENGTH_COUNT; i++) {
+      const uint8_t sixteenths = pgm_read_byte(&Songs::SIXTEENTHS[i]);
       volatile float wholeNoteMs = (60000.0f * 4) / (float)tempo;
       volatile float fraction = (float)sixteenths / 16.0f;
       const uint32_t library = (uint32_t)(wholeNoteMs * fraction);
@@ -114,7 +114,7 @@ void test_every_note_names_a_pitch_and_a_length() {
     for (uint16_t i = 0; i < SIZES[t]; i++) {
       const uint8_t note = pgm_read_byte(&TABLES[t][i]);
       TEST_ASSERT_LESS_THAN_UINT8(Songs::PITCH_COUNT, Songs::pitchOf(note));
-      TEST_ASSERT_LESS_THAN_UINT8(SONG_LENGTH_COUNT, note >> 5);
+      TEST_ASSERT_LESS_THAN_UINT8(Songs::LENGTH_COUNT, note >> 5);
       const uint8_t sixteenths = Songs::sixteenthsOf(note);
       TEST_ASSERT_TRUE(sixteenths >= 1 && sixteenths <= 16);
     }

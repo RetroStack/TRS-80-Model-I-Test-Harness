@@ -154,8 +154,8 @@ void AboutConsole::_showHelp() {
   const QrPicture::HelpLayout layout =
       QrPicture::helpLayout(left, top, width, height, QrPicture::HELP_MODULES);
   if (layout.module > 0) {
-    drawQrCode(QrPicture::HELP_BITS, true, QrPicture::HELP_MODULES, layout.codeX, layout.codeY,
-               layout.module);
+    QrDraw::code(QrPicture::HELP_BITS, true, QrPicture::HELP_MODULES, layout.codeX, layout.codeY,
+                 layout.module);
   }
   const char* const* lines = layout.longText ? ABOUT_HELP_LONG : ABOUT_HELP_SHORT;
   const uint8_t count =

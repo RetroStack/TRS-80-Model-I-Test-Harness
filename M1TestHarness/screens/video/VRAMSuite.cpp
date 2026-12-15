@@ -24,7 +24,7 @@
 namespace {
 
 // The table of the board the operator has set.
-RamBanks vramBank() {
+RamIcNames::RamBanks vramBank() {
   return RamIcNames::vram(familyOf(Globals.getBoardRevision()));
 }
 

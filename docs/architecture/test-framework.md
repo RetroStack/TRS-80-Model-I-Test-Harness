@@ -147,7 +147,7 @@ It already:
   ones and zeros, moving inversions, read-destructive, address uniqueness, retention, and
   more), and can run the passes of one algorithm alone (`RamTests::PassSet`);
 - is parameterised by `(start, length, bank table, tested bits)`, so it is address-range
-  agnostic. The bank table (`RamBankInfo`, in flash) names the eight ICs of each 16 KB bank;
+  agnostic. The bank table (`RamIcNames::RamBankInfo`, in flash) names the eight ICs of each 16 KB bank;
 - counts wrong bits per bank (`RamTests::BankTotals`) and an overall total;
 - **maps a failing bit to a physical IC reference**, so it names the chip to replace.
 

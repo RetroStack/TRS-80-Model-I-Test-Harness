@@ -32,6 +32,9 @@ class RamSingleTestMenu : public MenuScreen {
   const __FlashStringHelper* _getMenuItemConfigValueF(uint8_t index) override;
 
  private:
+  // Row n is algorithm n; the only item with a name is MENU's.
+  enum Item : int8_t { ITEM_BACK = -1 };  // what the menu reports for MENU
+
   uint8_t _titlePage = 0xFF;  // the page the title says (showMenuPage)
   TestArea _area;
   HeldLineGate _heldLineGate;  // see HeldLineGate.h

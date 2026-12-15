@@ -281,7 +281,7 @@ void RAMTestSuiteConsole::close() {
   closeLedOff(*this);
 }
 
-void RAMTestSuiteConsole::_printIcReferences(RamBanks banks, uint8_t bankCount) {
+void RAMTestSuiteConsole::_printIcReferences(RamIcNames::RamBanks banks, uint8_t bankCount) {
   for (uint8_t bank = 0; bank < bankCount; bank++) {
     if (bankCount > 1) {
       print((const __FlashStringHelper*)RamIcNames::bankAt(banks, bank)->board);
@@ -480,7 +480,7 @@ __attribute__((noinline)) RamTests::Result RAMTestSuiteConsole::_runPass(uint8_t
 }
 
 void RAMTestSuiteConsole::runSpecializedTest(uint16_t start, uint32_t requestedLength,
-                                             RamBanks banks, uint8_t bankCount,
+                                             RamIcNames::RamBanks banks, uint8_t bankCount,
                                              uint8_t testedBits) {
   _testedBits = testedBits;
   _rangeStart = start;
@@ -760,7 +760,7 @@ void RAMTestSuiteConsole::_logChips(TestOutcome outcome) {
 // boards.
 void RAMTestSuiteConsole::_printBanks(bool& everyBitWrong) {
   everyBitWrong = false;
-  RamBanks banks = _summary.banks;
+  RamIcNames::RamBanks banks = _summary.banks;
   for (uint8_t bank = 0; bank < _summary.banksTested; bank++) {
     if (_summary.banksTested > 1) {
       const uint16_t first = (uint16_t)(_rangeStart + bank * RamTests::BANK_BYTES);

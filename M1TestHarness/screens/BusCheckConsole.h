@@ -33,9 +33,10 @@ struct StuckLines;
 // moves on by itself.
 class BusCheckConsole : public ConsoleScreen {
  public:
-  // launchedFromMenu: run on request from the main menu instead of as part of
-  // the boot chain. Such a run does not auto-forward and returns to the menu.
-  explicit BusCheckConsole(bool launchedFromMenu = false);
+  // onRequest: run on request - from the main menu or from Diagnosis - instead
+  // of as part of the boot chain. Such a run does not auto-forward, and a
+  // button leads back where it was opened from.
+  explicit BusCheckConsole(bool onRequest = false);
   bool open() override;
   void close() override;
   void loop() override;
@@ -62,9 +63,9 @@ class BusCheckConsole : public ConsoleScreen {
   ResetButtonTestResult _verifyResetButton();
   void _printResults(const Results& results);
   void _printOverall(const Results& results, TestOutcome overall);
-  TestOutcome _overallOf(const Results& results) const;
-  uint8_t _inconclusiveCount(const Results& results) const;
-  uint8_t _stuckLineCount(const Results& results) const;
+  static TestOutcome _overallOf(const Results& results);
+  static uint8_t _inconclusiveCount(const Results& results);
+  static uint8_t _stuckLineCount(const Results& results);
   TestOutcome _announceOverall(const Results& results);
   void _beginAbort(bool testWasDriven);
   void _logAbort(bool testWasDriven, uint16_t lowSamples);
@@ -73,7 +74,7 @@ class BusCheckConsole : public ConsoleScreen {
   void _abortBusTests(bool testWasDriven);
   void _logBusResults(const Results& results);
   void _recordEvidence(const Results& results);
-  PackedText _intLowText() const;
+  static PackedText _intLowText();
   void _recordHeldLines(const Results& results);
   bool _detectionFollows() const;
   void _beginStep(PackedText label, uint8_t progress);
@@ -90,8 +91,8 @@ class BusCheckConsole : public ConsoleScreen {
                         LineList::Namer namer);
 
   OneShotTimer _autoForward;  // see AutoForward.h
-  bool _launchedFromMenu;
-  bool _ready;  // the run has said what it found: buttons count
+  bool _onRequest;            // opened from a menu, not by the boot chain
+  bool _ready;                // the run has said what it found: buttons count
   // What this run does and leaves out for what is on the cable (Target.h),
   // and whether it found a fault: both decide where the start goes next.
   Target::BusCheckPlan _plan;

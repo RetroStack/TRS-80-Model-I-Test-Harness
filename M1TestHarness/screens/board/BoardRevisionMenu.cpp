@@ -43,7 +43,7 @@ void BoardRevisionMenu::loop() {
 }
 
 Screen* BoardRevisionMenu::_getSelectedMenuItemScreen(int index) {
-  if (index == -1) {  // MENU: back, nothing changed
+  if (index == ITEM_BACK) {  // nothing changed
     return makeScreen<MainMenu>();
   }
   if (index < 0 || index >= BOARD_REVISION_COUNT) {

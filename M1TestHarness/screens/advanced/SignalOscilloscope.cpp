@@ -128,7 +128,7 @@ uint8_t SignalOscilloscope::_labelSize() const {
 }
 
 ScopeLayout::Rows SignalOscilloscope::_rows() const {
-  return ScopeLayout::rows(_plotHeight(), (uint8_t)_getSignalsOnCurrentPage(), _onOverview());
+  return ScopeLayout::rows(_plotHeight(), (uint8_t)_signalsOnPage(), _onOverview());
 }
 
 SignalOscilloscope::PlotArea SignalOscilloscope::_plotArea() const {
@@ -152,7 +152,7 @@ bool SignalOscilloscope::_hasFooter() const {
 // The generator's cells, except on an interface's outward connector, where
 // the bus must not be taken (BusScope.h): WAIT* and INT* need no TEST*, and
 // would otherwise be driven from here where the Signal Gen menu is refused.
-bool SignalOscilloscope::_generatorOffered() const {
+bool SignalOscilloscope::_generatorOffered() {
   return Globals.getTarget() != Target::Kind::PASS_THROUGH;
 }
 
@@ -641,9 +641,8 @@ void SignalOscilloscope::_changePage(int step) {
   // an event of the run: a debug line.
   char first[SCOPE_LABEL_SIZE];
   char last[SCOPE_LABEL_SIZE];
-  scopeSignalLabel((uint8_t)_getFirstSignalOnCurrentPage(), false, first);
-  scopeSignalLabel((uint8_t)(_getFirstSignalOnCurrentPage() + _getSignalsOnCurrentPage() - 1),
-                   false, last);
+  scopeSignalLabel((uint8_t)_firstSignalOnPage(), false, first);
+  scopeSignalLabel((uint8_t)(_firstSignalOnPage() + _signalsOnPage() - 1), false, last);
   LOG_DEBUG(F("Scope: page %u of %u, %s to %s"), (unsigned int)(_currentPage + 1),
             (unsigned int)_pageCount(), first, last);
 }
@@ -684,8 +683,8 @@ void SignalOscilloscope::_drawSignalColumn(int x, uint64_t stateData) {
   const int plotX = plot.x + x;
 
   // Draw signal values for this column
-  int signalsOnPage = _getSignalsOnCurrentPage();
-  int firstSignal = _getFirstSignalOnCurrentPage();
+  int signalsOnPage = _signalsOnPage();
+  int firstSignal = _firstSignalOnPage();
 
   const bool overview = _onOverview();
   const ScopeLayout::Rows rows = _rows();
@@ -706,7 +705,7 @@ void SignalOscilloscope::_drawSignalColumn(int x, uint64_t stateData) {
     int yPos = baseY + (signalValue ? 1 : rows.height - 2);
 
     // Draw thicker line when signal is high, thinner when low
-    uint16_t color = _getSignalColor(actualSignalIndex);
+    uint16_t color = _signalColor(actualSignalIndex);
     if (signalValue) {
       // For larger pages, draw thicker lines
       int thickness = overview ? 2 : 3;
@@ -750,8 +749,8 @@ void SignalOscilloscope::_drawSignalLabels() {
   const PlotArea plot = _plotArea();
   const int contentLeft = _getContentLeft();
 
-  int signalsOnPage = _getSignalsOnCurrentPage();
-  int firstSignal = _getFirstSignalOnCurrentPage();
+  int signalsOnPage = _signalsOnPage();
+  int firstSignal = _firstSignalOnPage();
 
   const bool overview = _onOverview();
   const ScopeLayout::Rows rows = _rows();
@@ -786,7 +785,7 @@ void SignalOscilloscope::_drawSignalLabels() {
     }
 
     // A label has the colour of its trace.
-    gfx.setTextColor(_getSignalColor(actualSignalIndex));
+    gfx.setTextColor(_signalColor(actualSignalIndex));
     gfx.setCursor(labelX, labelY);
 
     // Where a row has a label to itself there is room for the asterisk of a
@@ -801,7 +800,7 @@ void SignalOscilloscope::_drawSignalLabels() {
 
 // Each group of signals has its colour, and the detail pages follow the
 // groups: address (two pages), data, bus control, system.
-uint16_t SignalOscilloscope::_getSignalColor(int signalIndex) const {
+uint16_t SignalOscilloscope::_signalColor(int signalIndex) {
   if (signalIndex == SCOPE_PADDING) {
     return M1Shield.convertColor(SCOPE_PADDING_INK);
   }
@@ -815,10 +814,10 @@ uint16_t SignalOscilloscope::_getSignalColor(int signalIndex) const {
   return Ink::device(Ink::MAGENTA);  // the system lines, up to SIGNAL_COUNT
 }
 
-int SignalOscilloscope::_getSignalsOnCurrentPage() const {
+int SignalOscilloscope::_signalsOnPage() const {
   return ScopeLayout::signalsOn((uint8_t)_currentPage, _plotHeight());
 }
 
-int SignalOscilloscope::_getFirstSignalOnCurrentPage() const {
+int SignalOscilloscope::_firstSignalOnPage() const {
   return ScopeLayout::firstSignal((uint8_t)_currentPage, _plotHeight());
 }

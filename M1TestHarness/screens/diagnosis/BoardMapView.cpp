@@ -206,7 +206,7 @@ bool drawLink(uint8_t n) {
   const bool besides = width >= height;
   const int16_t x = besides ? 0 : (int16_t)((width - side) / 2);
   const int16_t y = besides ? (int16_t)((height - side) / 2) : 0;
-  drawQrCode(matrix.bits, false, matrix.size, x, y, module);
+  QrDraw::code(matrix.bits, false, matrix.size, x, y, module);
   // The board and the site where there is room: beside the code on a wide
   // panel, under it on a tall one.
   const int16_t textX = besides ? (int16_t)(side + 4) : 2;

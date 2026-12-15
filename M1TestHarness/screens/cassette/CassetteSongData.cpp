@@ -8,6 +8,8 @@
 // The melodies are in SongNotes.h, a byte a note; THIRD_PARTY_NOTICES.md says
 // where they come from.
 
+namespace CassetteSongData {
+
 // The frequency of each pitch of Songs::Pitch, in its order: the library's
 // NOTE_*, and REST for silence.
 static const uint16_t SONG_HZ[] PROGMEM = {REST,    NOTE_C4, NOTE_E4,  NOTE_FS4, NOTE_G4, NOTE_GS4,
@@ -52,3 +54,5 @@ uint16_t songNoteHz(const Song& song, uint16_t note) {
 const __FlashStringHelper* songName(uint8_t index) {
   return (const __FlashStringHelper*)SONGS[index].name;
 }
+
+}  // namespace CassetteSongData

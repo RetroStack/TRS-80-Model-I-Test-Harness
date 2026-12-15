@@ -138,8 +138,8 @@ bool describePart(uint8_t index, char* name, uint8_t nameSize, char* value, uint
   if (!tableInUse(dictionary) || index >= dictionary.partCount) {
     return false;
   }
-  onInterface = LedgerReading::nameAndValueOf(dictionary, index, name, nameSize, value,
-                                              valueSize) == FaultDictionary::EXPANSION_INTERFACE;
+  onInterface = Internal::nameAndValueOf(dictionary, index, name, nameSize, value, valueSize) ==
+                FaultDictionary::EXPANSION_INTERFACE;
   return true;
 }
 
