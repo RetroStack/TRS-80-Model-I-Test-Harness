@@ -23,6 +23,8 @@
 
 #include <stdint.h>
 
+#include "./ControlLine.h"
+
 namespace HeldLines {
 
 // Bit n for line n of each bus: A0-A15, D0-D7, and the control lines in the
@@ -37,18 +39,20 @@ struct Record {
 // The control lines a takeover drives: the strobes, RAS* to OUT*. The other
 // five it reads, or leaves to the library: TEST* a takeover asks for itself
 // (BusScope.h).
-const uint16_t DRIVEN_CONTROL = 0x007F;
+const uint16_t DRIVEN_CONTROL = (uint16_t)((1U << ControlLines::BUS_CONTROL_COUNT) - 1);
 
 // What a Rev A holds, as RevisionHints.h counts it: RAS*, MUX and CAS*.
-const uint16_t REV_A_LINES = 0x0007;
+const uint16_t REV_A_LINES = ControlLines::maskOf(ControlLine::RAS) |
+                             ControlLines::maskOf(ControlLine::MUX) |
+                             ControlLines::maskOf(ControlLine::CAS);
 
 // Not a line: the bit above them says that the Bus Check saw what a Rev A
 // holds, whether Board Rev is set to Rev A or not. The Signal Generator's
 // Walk all leaves those three lines to such a board.
 const uint16_t REV_A_SEEN = 0x8000;
 
-// WR*, line 4.
-const uint16_t WRITE_STROBE = 0x0010;
+// WR*.
+const uint16_t WRITE_STROBE = ControlLines::maskOf(ControlLine::WR);
 
 // Not a line either: the bit below REV_A_SEEN says that WR* was held LOW,
 // which the lines alone do not tell from HIGH.

@@ -13,13 +13,14 @@
 
 #include <stdint.h>
 
+#include "./DisplayBasics.h"
 #include "./KeyTestState.h"
 
 namespace KeyGeometry {
 
 // A character of the size-1 font.
-const uint8_t GLYPH_WIDTH = 6;
-const uint8_t GLYPH_HEIGHT = 8;
+const uint8_t GLYPH_WIDTH = DisplayBasics::FONT_WIDTH;
+const uint8_t GLYPH_HEIGHT = DisplayBasics::FONT_HEIGHT;
 
 // ---------------------------------------------------------------------------
 // The keyboard as it is laid out on the machine

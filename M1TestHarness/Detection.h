@@ -23,6 +23,7 @@
 #include <stdint.h>
 
 #include "./Bits.h"
+#include "./Probes.h"
 #include "./memory_map.h"
 
 namespace Detection {
@@ -31,8 +32,9 @@ namespace Detection {
 // DRAM size
 // ---------------------------------------------------------------------------
 
-const uint16_t DRAM_BLOCK_BYTES = 0x1000;  // the scan works in 4 KB steps
-const uint8_t DRAM_BLOCKS = 12;            // up to 48 KB
+const uint16_t DRAM_BLOCK_BYTES = 0x1000;                      // the scan works in 4 KB steps
+const uint8_t DRAM_BLOCKS = 12;                                // up to 48 KB
+const uint16_t DRAM_BANK_KB = Probes::DRAM_BANK_BYTES / 1024;  // a bank of eight chips
 
 struct DramSize {
   uint16_t sizeKB;  // 0 when not even the first block answered
@@ -164,8 +166,9 @@ inline uint16_t dramPresentKB(const DramSize& size) {
   if (dramFaultyBits(size) == 0 && dramRepeatOf(size) == 0) {
     return size.sizeKB;
   }
-  const uint16_t bank = (uint16_t)((size.endAddress - MemoryMap::DRAM_START) / 0x4000);
-  const uint16_t bankEndKB = (uint16_t)((bank + 1) * 16);
+  const uint16_t bank =
+      (uint16_t)((size.endAddress - MemoryMap::DRAM_START) / Probes::DRAM_BANK_BYTES);
+  const uint16_t bankEndKB = (uint16_t)((bank + 1) * DRAM_BANK_KB);
   return bankEndKB > size.sizeKB ? bankEndKB : size.sizeKB;
 }
 
@@ -328,7 +331,7 @@ uint8_t romWritesKept(Io& io) {
 
 const uint8_t REGION_SAMPLES = 16;
 const uint8_t REGION_READS = 8;
-const uint16_t REGION_LAST = 0x37DF;
+const uint16_t REGION_LAST = MemoryMap::EI_IO_FIRST - 1;
 
 struct Region {
   uint16_t first;      // where the gap begins: 3000, or 3400
@@ -341,19 +344,9 @@ struct Region {
   uint8_t videoLast;   // at 3FFF
 };
 
-// The data lines something drives at an address.
-template <typename Io>
-uint8_t drivenAt(Io& io, uint16_t address) {
-  io.pull(0x00);
-  const uint8_t low = io.read(address);
-  io.pull(0xFF);
-  const uint8_t high = io.read(address);
-  return (uint8_t)~(low ^ high);
-}
-
 template <typename Io>
 void readRegion(Io& io, bool japanese, Region& region) {
-  region.first = japanese ? (uint16_t)0x3400 : (uint16_t)0x3000;
+  region.first = japanese ? MemoryMap::ROM_END : MemoryMap::ROM_ABC_END;
   region.changing = 0;
   region.changedAt = 0;
   const uint16_t step = (uint16_t)((REGION_LAST - region.first) / (REGION_SAMPLES - 1));
@@ -371,11 +364,11 @@ void readRegion(Io& io, bool japanese, Region& region) {
       region.changing++;
     }
   }
-  region.romEnd = drivenAt(io, (uint16_t)(region.first - 1));
-  region.gapFirst = drivenAt(io, region.first);
-  region.gapLast = drivenAt(io, REGION_LAST);
-  region.videoFirst = drivenAt(io, MemoryMap::VIDEO_RAM_START);
-  region.videoLast = drivenAt(io, 0x3FFF);
+  region.romEnd = Probes::drivenBits(io, (uint16_t)(region.first - 1));
+  region.gapFirst = Probes::drivenBits(io, region.first);
+  region.gapLast = Probes::drivenBits(io, REGION_LAST);
+  region.videoFirst = Probes::drivenBits(io, MemoryMap::VIDEO_RAM_START);
+  region.videoLast = Probes::drivenBits(io, (uint16_t)(MemoryMap::VIDEO_RAM_END - 1));
 }
 
 // Whether the edges are as a stock board has them.

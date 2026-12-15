@@ -21,7 +21,7 @@
 
 // A note's length in sixteenths of a whole note: dotted quarter, quarter,
 // eighth, half, dotted half, whole, sixteenth.
-const uint8_t SONG_SIXTEENTHS[] PROGMEM = {6, 4, 2, 8, 12, 16, 1};
+constexpr uint8_t SONG_SIXTEENTHS[] PROGMEM = {6, 4, 2, 8, 12, 16, 1};
 const uint8_t SONG_LENGTH_COUNT = (uint8_t)sizeof(SONG_SIXTEENTHS);
 
 namespace Songs {
@@ -55,15 +55,12 @@ inline uint8_t unknownLength() {
   return 0;
 }
 
-constexpr uint8_t lengthIndex(uint8_t sixteenths) {
-  return sixteenths == 6    ? 0
-         : sixteenths == 4  ? 1
-         : sixteenths == 2  ? 2
-         : sixteenths == 8  ? 3
-         : sixteenths == 12 ? 4
-         : sixteenths == 16 ? 5
-         : sixteenths == 1  ? 6
-                            : unknownLength();
+// The place of a length in SONG_SIXTEENTHS, searched from `from` on. At
+// compile time only: SONG_SIXTEENTHS is in flash.
+constexpr uint8_t lengthIndex(uint8_t sixteenths, uint8_t from = 0) {
+  return from == SONG_LENGTH_COUNT             ? unknownLength()
+         : SONG_SIXTEENTHS[from] == sixteenths ? from
+                                               : lengthIndex(sixteenths, (uint8_t)(from + 1));
 }
 
 constexpr uint8_t note(Pitch pitch, uint8_t sixteenths) {

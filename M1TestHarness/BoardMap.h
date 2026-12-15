@@ -14,6 +14,7 @@
 #include <string.h>
 
 #include "./BoardMaps.h"
+#include "./DisplayBasics.h"
 #include "./FaultDictionary.h"
 #include "./FlashData.h"
 
@@ -175,9 +176,9 @@ inline Pixels place(const Fit& at, const Layout& layout, const BoardMaps::Box& b
 // ---------------------------------------------------------------------------
 
 // In the order of Diagnosis::PartState. RGB565.
-const uint16_t BACKGROUND = 0x0000;  // black
-const uint16_t PCB = 0x0300;         // a dark green
-const uint16_t WHITE = 0xFFFF;
+const uint16_t BACKGROUND = DisplayBasics::BLACK;
+const uint16_t PCB = 0x0300;  // a dark green
+const uint16_t WHITE = DisplayBasics::WHITE;
 
 enum Style : uint8_t {
   FILLED,   // the colour, filled
@@ -191,14 +192,14 @@ struct Look {
 };
 
 const Look LOOKS[8] PROGMEM = {
-    {0xF800, FRAMED},   // suspect: red
-    {0xFC00, FILLED},   // undecided: orange
-    {0xFFE0, OUTLINE},  // not tested: yellow, a frame
-    {0xFFE0, FILLED},   // partly tested: yellow
-    {0x07E0, FILLED},   // tested good: green
-    {0x07E0, OUTLINE},  // seen working: green, a frame
-    {0x07E0, OUTLINE},  // by eye: green, a frame
-    {0x8410, FILLED},   // out of reach: grey
+    {DisplayBasics::RED, FRAMED},      // suspect
+    {0xFC00, FILLED},                  // undecided: orange
+    {DisplayBasics::YELLOW, OUTLINE},  // not tested: a frame
+    {DisplayBasics::YELLOW, FILLED},   // partly tested
+    {DisplayBasics::GREEN, FILLED},    // tested good
+    {DisplayBasics::GREEN, OUTLINE},   // seen working: a frame
+    {DisplayBasics::GREEN, OUTLINE},   // by eye: a frame
+    {DisplayBasics::GREY, FILLED},     // out of reach
 };
 
 inline Look lookOf(uint8_t state) {

@@ -13,11 +13,13 @@
 
 #include <stdint.h>
 
+#include "./DisplayBasics.h"
+
 namespace ScopeBar {
 
 // The bar's text is size 1: characters 6 pixels wide and 8 high.
-const uint8_t GLYPH_WIDTH = 6;
-const uint8_t GLYPH_HEIGHT = 8;
+const uint8_t GLYPH_WIDTH = DisplayBasics::FONT_WIDTH;
+const uint8_t GLYPH_HEIGHT = DisplayBasics::FONT_HEIGHT;
 
 // A cell holds its label and its value in 11 characters, "Addr Multi1",
 // and a space before the next.

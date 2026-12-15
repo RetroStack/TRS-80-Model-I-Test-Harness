@@ -19,13 +19,15 @@
 
 #include <stdint.h>
 
+#include "./DisplayBasics.h"
+
 namespace Paging {
 
 // The rows of a line of text size 1, the size every console pages in on the
 // panels 128 pixels high or lower, and the band the library's prompt takes
 // from the bottom of the content area where there is no footer
 // (TEXT_SIZE_1_HALF_HEIGHT * 2 + 4, ContentScreen::_getOverlayHeight()).
-const uint8_t LINE_HEIGHT = 8;
+const uint8_t LINE_HEIGHT = DisplayBasics::FONT_HEIGHT;
 const uint16_t PROMPT_BAND = 10;
 
 // The lines a page of the console holds, as ConsoleScreen::_updateLayout()

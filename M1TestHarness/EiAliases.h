@@ -18,13 +18,15 @@
 
 #include <stdint.h>
 
+#include "./EiChecks.h"
+
 namespace EiAliases {
 
-const uint16_t FIRST = 0x37E1;
+const uint16_t FIRST = EiChecks::STATUS + 1;
 const uint8_t COUNT = 3;  // 37E1, 37E2, 37E3
 const uint8_t ALL = 0x07;
-const uint8_t CLOCK_BIT = 0x80;
-const uint8_t SET_MS = 30;  // the clock asks every 25 ms
+const uint8_t CLOCK_BIT = EiChecks::CLOCK_BIT;
+const uint8_t SET_MS = EiChecks::TICK_WAIT_MS;  // the clock asks every 25 ms
 
 // Bit n: 37E1 + n answered as 37E0 does.
 template <typename Io>

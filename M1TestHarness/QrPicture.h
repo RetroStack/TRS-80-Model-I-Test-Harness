@@ -12,13 +12,14 @@
 
 #include <stdint.h>
 
+#include "./DisplayBasics.h"
 #include "./FlashData.h"
 
 namespace QrPicture {
 
-const uint8_t QUIET = 2;        // modules of white around the symbol
-const uint8_t GLYPH_WIDTH = 6;  // the text beside it is size 1
-const uint8_t GLYPH_HEIGHT = 8;
+const uint8_t QUIET = 2;                                // modules of white around the symbol
+const uint8_t GLYPH_WIDTH = DisplayBasics::FONT_WIDTH;  // the text beside it is size 1
+const uint8_t GLYPH_HEIGHT = DisplayBasics::FONT_HEIGHT;
 
 // The pixels a module takes, the largest that fits a symbol of this many
 // modules a side and its quiet zone into the box; 0 if not even one does.

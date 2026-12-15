@@ -40,6 +40,7 @@ const uint8_t STATUS = 2;
 const uint8_t DATA = 3;
 const uint8_t MODEM_LINES = 0xF1;  // D7-D4 and D0
 
+// EiChecks::Status's layout, for a port: read with in(), not read().
 struct Port {
   uint8_t value;   // read with the pull-ups on: an undriven line reads 1
   uint8_t driven;  // the lines something drives

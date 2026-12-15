@@ -269,7 +269,8 @@ class LineWriter : public Reader {
 // ---------------------------------------------------------------------------
 
 // A set of probes as 2 x Probes::Set::BYTES hexadecimal digits (40), the
-// first byte first.
+// first byte first. The digit is TextBuilder.h's hexDigit() written out:
+// called, it made this 18 bytes longer.
 const uint8_t SET_TEXT_SIZE = 2 * Probes::Set::BYTES + 1;
 
 inline void setText(const Probes::Set& set, char* out) {

@@ -12,6 +12,7 @@
 #include <ConsoleScreen.h>
 #include <M1Shield.h>
 
+#include "./DisplayBasics.h"
 #include "./Paging.h"
 #include "./TextBuilder.h"
 #include "./test_types.h"
@@ -19,7 +20,7 @@
 namespace Ink {
 
 // ---------------------------------------------------------------------------
-// Hues, as RGB565.
+// Hues, as RGB565 (DisplayBasics.h).
 //
 // A hue is used directly in two cases. Where a colour identifies something:
 // the oscilloscope gives each group of signals its own. And where a text's
@@ -28,13 +29,13 @@ namespace Ink {
 // "Ink::GREEN", "Ink::YELLOW" or "Ink::MAGENTA" lists them.
 // ---------------------------------------------------------------------------
 
-constexpr uint16_t BLACK = 0x0000;
-constexpr uint16_t WHITE = 0xFFFF;
-constexpr uint16_t RED = 0xF800;
-constexpr uint16_t GREEN = 0x07E0;
-constexpr uint16_t YELLOW = 0xFFE0;
-constexpr uint16_t CYAN = 0x07FF;
-constexpr uint16_t MAGENTA = 0xF81F;
+constexpr uint16_t BLACK = DisplayBasics::BLACK;
+constexpr uint16_t WHITE = DisplayBasics::WHITE;
+constexpr uint16_t RED = DisplayBasics::RED;
+constexpr uint16_t GREEN = DisplayBasics::GREEN;
+constexpr uint16_t YELLOW = DisplayBasics::YELLOW;
+constexpr uint16_t CYAN = DisplayBasics::CYAN;
+constexpr uint16_t MAGENTA = DisplayBasics::MAGENTA;
 
 // ---------------------------------------------------------------------------
 // Roles.

@@ -10,6 +10,7 @@
 #include "../../ConsoleStyle.h"
 #include "../../ControlLines.h"
 #include "../../CountOf.h"
+#include "../../DisplayBasics.h"
 #include "../../LineList.h"
 #include "../../ScopeBar.h"
 #include "../../ScopeLayout.h"
@@ -247,7 +248,7 @@ void SignalOscilloscope::_drawBar() {
   const uint8_t count = _barCount();
   const uint8_t shown = ScopeBar::cellsShown(width, count);
   const uint32_t enabled = _barEnabled();
-  const uint16_t dim = Ink::device(0x8410);  // a greyed cell, as a greyed menu row
+  const uint16_t dim = Ink::device(DisplayBasics::GREY);  // a greyed cell, as a greyed menu row
   _barFirst = ScopeBar::firstShown(_barFirst, _barSelected, shown, count);
   const uint16_t cell = ScopeBar::cellWidth(width, shown);
   const uint8_t chars = ScopeBar::cellChars(cell);

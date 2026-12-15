@@ -11,6 +11,7 @@
 
 #include "../../BusScope.h"
 #include "../../Buttons.h"
+#include "../../DisplayBasics.h"
 #include "../../MirrorFont.h"
 #include "../../MirrorView.h"
 #include "../../ScreenFactory.h"
@@ -25,9 +26,9 @@
 // ============================================================================
 
 constexpr uint16_t MIRROR_NO_DATA_BG = 0x001F;
-constexpr uint16_t MIRROR_NO_DATA_FG = 0xFFE0;
-constexpr uint16_t MIRROR_COLOR_BG = 0x0000;
-constexpr uint16_t MIRROR_COLOR_FG = 0xFFFF;
+constexpr uint16_t MIRROR_NO_DATA_FG = DisplayBasics::YELLOW;
+constexpr uint16_t MIRROR_COLOR_BG = DisplayBasics::BLACK;
+constexpr uint16_t MIRROR_COLOR_FG = DisplayBasics::WHITE;
 static_assert(MirrorView::BAR_INK == MIRROR_COLOR_FG, "the bar has the colour of the characters");
 
 constexpr uint16_t MIRROR_PADDING = 3;

@@ -10,6 +10,7 @@
 
 #include <stdint.h>
 
+#include "./DisplayBasics.h"
 #include "./TextBuilder.h"
 #include "./memory_map.h"
 
@@ -21,7 +22,7 @@ namespace MemoryViewer {
 // nothing.
 enum class Region : uint8_t { ROM, VIDEO_RAM, DRAM, EI_RAM };
 
-const uint16_t EI_RAM_START = 0x8000;  // EiChecks::bankStart(0)
+const uint16_t EI_RAM_START = 0x8000;  // EiChecks::bankStart(0): MemoryViewerConsole.cpp asserts it
 
 // The first address of a region. (Comparisons, no switch: a switch that maps
 // four values becomes a table in RAM on the Mega.)
@@ -49,7 +50,7 @@ inline uint32_t regionEnd(Region region, uint16_t dramSizeKB) {
     case Region::VIDEO_RAM:
       return MemoryMap::VIDEO_RAM_END;
     case Region::EI_RAM:
-      return 0x10000UL;  // both banks, whether memory answers there or not
+      return MemoryMap::ADDRESS_SPACE;  // both banks, whether memory answers there or not
     default:
       return MemoryMap::dramEnd(dramSizeKB);
   }
@@ -64,8 +65,8 @@ inline bool inRegion(uint16_t address, uint16_t start, uint32_t end) {
 // Layout. The console prints in its size-1 font: 6 x 8 pixels per character.
 // ---------------------------------------------------------------------------
 
-const uint8_t CHAR_WIDTH_PX = 6;
-const uint8_t LINE_HEIGHT_PX = 8;
+const uint8_t CHAR_WIDTH_PX = DisplayBasics::FONT_WIDTH;
+const uint8_t LINE_HEIGHT_PX = DisplayBasics::FONT_HEIGHT;
 const uint8_t MAX_BYTES_PER_LINE = 32;
 
 // How a page is laid out on a display.

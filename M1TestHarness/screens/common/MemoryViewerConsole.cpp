@@ -9,6 +9,7 @@
 #include "../../ConsoleAccess.h"
 #include "../../ConsoleStyle.h"
 #include "../../CountOf.h"
+#include "../../EiChecks.h"
 #include "../../MemoryDump.h"
 #include "../../ScreenFactory.h"
 #include "../../Texts.h"
@@ -35,6 +36,10 @@ const ViewerNames VIEWER_NAMES[] PROGMEM = {
 };
 static_assert(countOf(VIEWER_NAMES) == (uint8_t)MemoryViewer::Region::EI_RAM + 1,
               "a name for every region");
+// EiChecks::bankStart(0), which is not constexpr.
+static_assert(MemoryViewer::EI_RAM_START ==
+                  Probes::DRAM + EiChecks::FIRST_BANK * Probes::DRAM_BANK_BYTES,
+              "the EI viewer starts at the interface's first bank");
 
 const ViewerNames& viewerNamesOf(MemoryViewer::Region region) {
   return VIEWER_NAMES[(uint8_t)region];

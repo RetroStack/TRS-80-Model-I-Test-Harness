@@ -10,13 +10,15 @@
 
 #include <stdint.h>
 
+#include "./DisplayBasics.h"
+
 namespace ConsoleFit {
 
 const uint8_t MAX_COLUMNS = 80;  // the widest panel shows 79
 
 // The console's columns on a display `widthPx` pixels wide.
 inline uint8_t columns(uint16_t widthPx) {
-  const uint16_t columns = widthPx > 2 ? (uint16_t)((widthPx - 2) / 6) : 1;
+  const uint16_t columns = widthPx > 2 ? (uint16_t)((widthPx - 2) / DisplayBasics::FONT_WIDTH) : 1;
   return columns > MAX_COLUMNS ? MAX_COLUMNS : (uint8_t)columns;
 }
 

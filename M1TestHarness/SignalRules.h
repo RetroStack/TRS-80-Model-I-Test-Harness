@@ -26,6 +26,7 @@ enum class LineDrive : uint8_t {
   DRIVEN_HIGH = 2,
 };
 const uint8_t LINE_DRIVE_COUNT = 3;
+static_assert((uint8_t)LineDrive::DRIVEN_HIGH + 1 == LINE_DRIVE_COUNT, "a count of every drive");
 
 // A press on a line's menu row: floating -> LOW -> HIGH -> floating. Host
 // tests only: the step references nextOption() is held to.
@@ -74,6 +75,7 @@ enum class BusPattern : uint8_t {
   MULTI_ZERO = 11,
 };
 const uint8_t BUS_PATTERN_COUNT = 12;
+static_assert((uint8_t)BusPattern::MULTI_ZERO + 1 == BUS_PATTERN_COUNT, "a count of every pattern");
 
 // Whether the bus moves: a counter or a walk.
 inline bool isMovingPattern(BusPattern pattern) {
@@ -259,6 +261,7 @@ inline SignalHazard dataChoiceHazard(BusPattern from, BusPattern to, LineDrive r
 // The control lines the generator can set, in the order of its menu.
 enum class GeneratorLine : uint8_t { RAS, CAS, MUX, RD, WR, IN, OUT, WAIT, INT };
 const uint8_t GENERATOR_LINE_COUNT = 9;
+static_assert((uint8_t)GeneratorLine::INT + 1 == GENERATOR_LINE_COUNT, "a count of every line");
 
 // The settings, in the order they are listed. The lines come last, in
 // GeneratorLine order.

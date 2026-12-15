@@ -62,7 +62,7 @@ struct Result {
 // board holds the first, the Expansion Interface the second and third. An
 // error only names a chip together with the bank it was found in.
 const uint16_t BANK_BYTES = Probes::DRAM_BANK_BYTES;
-const uint8_t MAX_BANKS = 3;
+const uint8_t MAX_BANKS = Probes::DRAM_BANKS;
 
 // The bank an address belongs to, counted from the start of the test range.
 // A range longer than MAX_BANKS banks keeps counting in the last one.

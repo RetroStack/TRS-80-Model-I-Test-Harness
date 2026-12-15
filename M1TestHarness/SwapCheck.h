@@ -37,6 +37,7 @@
 #include <string.h>
 
 #include "./Diagnosis.h"
+#include "./ProbeEvidence.h"
 #include "./test_types.h"
 
 namespace SwapCheck {
@@ -242,7 +243,7 @@ enum class Outcome : uint8_t {
 // areas that had been judged fail, and the swap is judged by them. Nothing
 // is added while no swap is pending, or when any area was noted.
 inline void noteRomAreasLost(const Swap& swap, Probes::Findings& findings) {
-  const uint8_t areas = 3;  // ProbeEvidence::ROM_AREAS
+  const uint8_t areas = ProbeEvidence::ROM_AREAS;
   if (!swap.pending) {
     return;
   }
