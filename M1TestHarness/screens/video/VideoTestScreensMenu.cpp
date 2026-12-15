@@ -67,10 +67,7 @@ VideoTestScreensMenu::VideoTestScreensMenu() : MenuScreen() {
 }
 
 Screen* VideoTestScreensMenu::_getSelectedMenuItemScreen(int index) {
-  if (_refused.any()) {
-    _refused.clear();  // any press: the rows show their marks again
-    refreshMenu();
-  }
+  clearRefusedRow(*this, _refused);  // any press: the rows show their marks again
   if (index == ITEM_BACK) {
     return makeScreen<VideoMenu>();
   }
@@ -111,10 +108,7 @@ Screen* VideoTestScreensMenu::_getSelectedMenuItemScreen(int index) {
 
   // TEST*, which takes the Model I's bus, for the screen's writes.
   BusScope bus;
-  if (!bus.acquire(F("video test screen"))) {
-    _refused.mark((uint8_t)index);
-    refreshMenu();
-    notifyIfShown(*this, busRefusedText());
+  if (!acquireForRow(bus, F("video test screen"), *this, _refused, (uint8_t)index)) {
     return nullptr;
   }
 

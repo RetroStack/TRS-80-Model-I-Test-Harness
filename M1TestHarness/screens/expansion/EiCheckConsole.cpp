@@ -195,8 +195,7 @@ bool eiTakeBus(ConsoleScreen& console, BusScope& bus, const __FlashStringHelper*
   bool wrHeldLow = HeldLines::writeStrobeHeldLow(Globals.getHeldLines());
   if (!wrHeldLow) {
     if (!bus.acquire(who)) {
-      showBusRefused(console, tag);
-      Globals.clearLastOutcome(area);
+      showBusRefused(console, tag, area);
       return false;
     }
     Model1Io io;
@@ -208,8 +207,7 @@ bool eiTakeBus(ConsoleScreen& console, BusScope& bus, const __FlashStringHelper*
   }
   // No result, before the text: a full page waits for a button.
   logErr(TX("%S: RESULT SKIPPED WR* held LOW, a read at 37E0-37FF would be a write"), tag);
-  Globals.clearLastOutcome(area);
-  StatusLed::off();
+  keepNoOutcome(area);
   printLineIn(console, Ink::FAIL, TX("WR* is held LOW"));
   printWrappedIn(console, Ink::TEXT,
                  TX("Not run: each read at 37E0-37FF would be a write to the interface. Find "
@@ -313,8 +311,7 @@ void EiCheckConsole::_runWrites() {
   // judged, and nothing goes to the ledger. No run asks for one today.
   const bool unlisted = ran && result.unlisted;
   if (!ran || unlisted) {
-    Globals.setLastOutcome(TestArea::EI_WRITES, TestOutcome::INCONCLUSIVE);
-    StatusLed::show(TestOutcome::INCONCLUSIVE);
+    keepOutcome(TestArea::EI_WRITES, TestOutcome::INCONCLUSIVE);
     PackedText why;
     if (unlisted) {
       logWarn(TX("EI Writes: RESULT INCONCLUSIVE, a write not on the list was not made"));
@@ -345,8 +342,7 @@ void EiCheckConsole::_runWrites() {
   const bool failed =
       !result.statusDriven || registersFailed || drivesFailed || printerFailed || motorFailed;
   const TestOutcome outcome = outcomeOf(failed);
-  Globals.setLastOutcome(TestArea::EI_WRITES, outcome);
-  StatusLed::show(outcome);
+  keepOutcome(TestArea::EI_WRITES, outcome);
 
   eiLogWrites(result, outcome, registersFailed, drivesFailed, printerFailed, motorFailed);
 
@@ -447,8 +443,7 @@ void EiCheckConsole::_runCheck() {
   }
   const bool failed = !clockPassed || ramFailed;
   const TestOutcome outcome = !trusted ? TestOutcome::INCONCLUSIVE : outcomeOf(failed);
-  Globals.setLastOutcome(TestArea::EI_CHECK, outcome);
-  StatusLed::show(outcome);
+  keepOutcome(TestArea::EI_CHECK, outcome);
 
   // Then the log, line by line, before the screen: its pages wait for a
   // button too. The clock, at the level of what the screen shows: a clock

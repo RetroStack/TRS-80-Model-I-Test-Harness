@@ -208,8 +208,10 @@ step only drives outputs and checks nothing. A run that ends SKIPPED or ABORTED 
 result its menu row shows, turns the LED off and ends with "Press MENU to go back." One
 exception: Bus Check aborted at `TEST*` - held LOW before the harness drives it, or not LOW
 when it does - has measured a fault, and keeps FAIL. For a refused bus `showBusRefused()`
-prints the refusal and the prompt, logs the SKIPPED line and turns the LED off; the caller
-clears the result. A step that is shown and not judged - ROM Detection's write check -
+(`BusRefusal.h`) prints the refusal and the prompt, logs the SKIPPED line and turns the LED
+off; given the test's area it clears the result too (a RAM suite clears its own at the start
+of a whole run). `keepOutcome()` and `keepNoOutcome()` (`globals.h`) set the LED and the
+mark together. A step that is shown and not judged - ROM Detection's write check -
 writes no RESULT when its bus is refused, and leaves the run's verdict, LED and mark as they
 are. `test_types.h` holds the outcome type and its LED colour (`StatusLed.h`); a screen does
 not invent a fourth verdict.

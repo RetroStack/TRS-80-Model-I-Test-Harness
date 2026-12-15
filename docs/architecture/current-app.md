@@ -195,7 +195,8 @@ alone, the Expansion Interface alone, and the two together. They are not combine
 time. A fault on an address or select line of one board makes it answer where the other
 board's memory is, so a table computed for one board judges findings from two wrongly.
 
-Shared code that does depend on the Arduino core: `BusScope.h`, `BusIo.{h,cpp}` (the Model I as the
+Shared code that does depend on the Arduino core: `BusScope.h`, `BusRefusal.{h,cpp}` (what the
+operator is shown of a refused bus), `BusIo.{h,cpp}` (the Model I as the
 host-tested checks see it: `Model1Io` with the bus held, whose writes `WriteGuard.h` holds to
 the blocks they may reach, `BusListener` without), `ControlLines.{h,cpp}`,
 `StatusLed.h`, `ConsoleStyle.h`, `ConsoleAccess.h` (what several consoles do alike, as free
@@ -235,9 +236,9 @@ Each list names the files a change touches and the documents that follow it.
 - `TestArea` in `test_types.h`; the ledger's areas come first, nine of them since 1.6.0,
   and sixteen fit - a bit each in the 16-bit masks of the ledger and of a swap
   (`SwapCheck.h`).
-- `Globals.setLastOutcome()` when it has a verdict, `clearLastOutcome()` when it has none
-  (a refused, stopped or skipped run); the mark beside its menu row; its field in the
-  report (About, the `Report:` lines).
+- `keepOutcome()` when it has a verdict, `keepNoOutcome()` when it has none (a stopped or
+  skipped run; `showBusRefused()` with its area for a refused bus): the LED and the mark
+  beside its menu row together; its field in the report (About, the `Report:` lines).
 - If it notes probes: `Globals.recordEvidence()`, its name in the ledger's areas
   (`LedgerLog.h`), and `Diagnosis::Test` if Diagnosis is to ask for it.
 - Its `RESULT` line and its log tag (conventions 3.1), and a scenario that ends in each

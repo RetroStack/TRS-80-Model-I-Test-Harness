@@ -56,10 +56,7 @@ void CassetteSongPlayerMenu::_playSong(int songIndex) {
   const Song song = songAt((uint8_t)songIndex);
 
   BusScope bus;
-  if (!bus.acquire(F("song player"))) {
-    _refused.mark((uint8_t)songIndex);
-    refreshMenu();
-    notifyIfShown(*this, busRefusedText());
+  if (!acquireForRow(bus, F("song player"), *this, _refused, (uint8_t)songIndex)) {
     return;
   }
 
@@ -139,10 +136,7 @@ Screen* CassetteSongPlayerMenu::_getSelectedMenuItemScreen(int index) {
   if (index == -1) {  // MENU
     return makeScreen<CassetteMenu>();
   }
-  if (_refused.any()) {
-    _refused.clear();  // any press: the row shows its name alone again
-    refreshMenu();
-  }
+  clearRefusedRow(*this, _refused);  // any press: the row shows its name alone again
 
   if (!_heldLineGate.allows(*this, index, true)) {
     return nullptr;  // a line found held: asked first

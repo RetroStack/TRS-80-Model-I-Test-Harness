@@ -1349,8 +1349,7 @@ uint8_t BusCheckConsole::_stuckLineCount(const Results& results) const {
 // Model I to press RESET on).
 TestOutcome BusCheckConsole::_announceOverall(const Results& results) {
   const TestOutcome overall = _overallOf(results);
-  StatusLed::show(overall);
-  Globals.setLastOutcome(TestArea::BUS_CHECK, overall);
+  keepOutcome(TestArea::BUS_CHECK, overall);
   _failed = overall == TestOutcome::FAIL;
   const uint8_t inconclusiveCount = _inconclusiveCount(results);
   logByOutcome(overall, TX("Diag: RESULT %S inconclusive=%u stuck=%u release=%S reset=%S"),

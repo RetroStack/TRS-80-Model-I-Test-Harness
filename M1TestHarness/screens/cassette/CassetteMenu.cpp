@@ -53,10 +53,7 @@ void CassetteMenu::close() {
 }
 
 Screen* CassetteMenu::_getSelectedMenuItemScreen(int index) {
-  if (_refused.any()) {
-    _refused.clear();  // any press: the row shows its setting again
-    refreshMenu();
-  }
+  clearRefusedRow(*this, _refused);  // any press: the row shows its setting again
   if (index >= 0) {
     Globals.setMenuItem(MenuId::CASSETTE, (uint8_t)index);  // to come back to this row
   }
@@ -104,10 +101,7 @@ const __FlashStringHelper* CassetteMenu::_getMenuItemConfigValueF(uint8_t index)
 void CassetteMenu::_toggleRemote() {
   // TEST*, which takes the Model I's bus, for this one write to port FF.
   BusScope bus;
-  if (!bus.acquire(motorRelayWho())) {
-    _refused.mark(ITEM_REMOTE_CONTROL);
-    refreshMenu();
-    notifyIfShown(*this, busRefusedText());
+  if (!acquireForRow(bus, motorRelayWho(), *this, _refused, ITEM_REMOTE_CONTROL)) {
     return;
   }
 

@@ -1,14 +1,12 @@
 #include "./BusScope.h"
 
-#include <ConsoleScreen.h>
+#include <ContentScreen.h>
 #include <M1Shield.h>
 
 #include "./BusCanary.h"
 #include "./BusIo.h"
-#include "./ConsoleStyle.h"
 #include "./HeldLineGate.h"
 #include "./SeenWorking.h"
-#include "./StatusLed.h"
 #include "./Texts.h"
 #include "./globals.h"
 
@@ -169,51 +167,4 @@ PackedText busUnreliableText() {
   return TX(
       "The ROM read differently than before: the bus is not reliable right now. Run this "
       "again; if it repeats, run Bus Check.");
-}
-
-namespace {
-
-// Each a notification (Texts.h).
-const char BUS_REFUSED[] PROGMEM = "Bus not available";
-const char BUS_REFUSED_OUTWARD[] PROGMEM = "No bus: EI outward";
-static_assert(fitsNotification(sizeof(BUS_REFUSED)) &&
-                  fitsNotification(sizeof(BUS_REFUSED_OUTWARD)),
-              "a refusal fits a notification");
-
-}  // namespace
-
-const __FlashStringHelper* busRefusedText() {
-  return (const __FlashStringHelper*)(Globals.getTarget() == Target::Kind::PASS_THROUGH
-                                          ? BUS_REFUSED_OUTWARD
-                                          : BUS_REFUSED);
-}
-
-const __FlashStringHelper* busRefusedRowValue() {
-  return F("No bus");
-}
-
-void printBusRefused(ConsoleScreen& screen) {
-  setInk(screen, Ink::FAIL);
-  screen.println(busRefusedText());
-  const bool outward = Globals.getTarget() == Target::Kind::PASS_THROUGH;
-  if (screen.isSmallDisplay()) {
-    // One line of 21 characters, so that a page of five holds the refusal,
-    // the line above it and the way back (Paging::pageLines()).
-    printLineIn(screen, Ink::TEXT, outward ? TX("Run Target again.") : TX("Bus Check says why."));
-    return;
-  }
-  printWrappedIn(screen, Ink::TEXT,
-                 outward ? TX("Target is EI outward: move the cable, then run Target.")
-                         : TX("TEST* reads LOW, or does not go LOW: Bus Check says which."));
-}
-
-void logBusSkipped(const __FlashStringHelper* tag) {
-  logErr(TX("%S: RESULT SKIPPED bus not available"), tag);
-}
-
-void showBusRefused(ConsoleScreen& screen, const __FlashStringHelper* tag) {
-  printBusRefused(screen);
-  logBusSkipped(tag);
-  StatusLed::off();
-  printWrappedIn(screen, Ink::TEXT, Text::pressMenuForBack());
 }

@@ -149,8 +149,7 @@ void CassetteTestSuiteConsole::_runAllTests() {
 
   BusScope bus;
   if (!bus.acquire(F("cassette tests"))) {
-    Globals.clearLastOutcome(TestArea::CASSETTE);  // no verdict: no mark
-    showBusRefused(*this, F("Cassette"));
+    showBusRefused(*this, F("Cassette"), TestArea::CASSETTE);  // no verdict: no mark
     return;
   }
   StatusLed::working();
@@ -209,8 +208,7 @@ void CassetteTestSuiteConsole::_runAllTests() {
     print(STEP_COUNT);
     println('.');
     printWrapped(*this, Text::pressMenuForBack());
-    StatusLed::off();
-    Globals.clearLastOutcome(TestArea::CASSETTE);  // no verdict: no mark
+    keepNoOutcome(TestArea::CASSETTE);  // no verdict: no mark
     logWarn(TX("Cassette: RESULT ABORTED step=%u ms=%lu"), (unsigned int)(done + 1), elapsedMs);
     // The press that stopped the run must not also leave the screen.
     waitForMenuRelease();
@@ -255,8 +253,7 @@ void CassetteTestSuiteConsole::_runAllTests() {
   println();
   printWrappedIn(*this, Ink::TEXT, Text::pressMenuForBack());
 
-  StatusLed::show(outcome);
-  Globals.setLastOutcome(TestArea::CASSETTE, outcome);
+  keepOutcome(TestArea::CASSETTE, outcome);
 
   // The one line a captured log is searched for.
   logByOutcome(outcome, TX("Cassette: RESULT %S passed=%u failed=%u noAnswer=%u ms=%lu"),

@@ -5,6 +5,7 @@
 #include "./FlashList.h"
 #include "./Ledger.h"
 #include "./LedgerText.h"
+#include "./StatusLed.h"
 #include "./Texts.h"
 
 // Store version string in PROGMEM to save RAM
@@ -370,6 +371,16 @@ void GlobalsClass::setLastOutcome(TestArea area, TestOutcome outcome) {
 
 void GlobalsClass::clearLastOutcome(TestArea area) {
   _lastOutcome[(uint8_t)area] = 0;
+}
+
+void keepOutcome(TestArea area, TestOutcome outcome) {
+  StatusLed::show(outcome);
+  Globals.setLastOutcome(area, outcome);
+}
+
+void keepNoOutcome(TestArea area) {
+  StatusLed::off();
+  Globals.clearLastOutcome(area);
 }
 
 uint8_t GlobalsClass::getFittingBoards() const {

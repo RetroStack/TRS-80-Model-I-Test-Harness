@@ -18,7 +18,7 @@
 //
 //   BusScope bus;
 //   if (!bus.acquire(F("ROM detection"))) {
-//     printBusRefused(*this);     // and do not touch the bus
+//     printBusRefused(*this);     // BusRefusal.h; and do not touch the bus
 //     return;
 //   }
 //   ... use Model1 ...
@@ -40,6 +40,9 @@
 // below, and the signal generator asks the same two questions first. The
 // song player takes the bus through a BusScope and then switches the refresh
 // off. All three are in docs/constraints.md, section 5, with their reasons.
+//
+// What the operator is shown of a refusal is in BusRefusal.h, which this
+// includes.
 
 #include <Arduino.h>
 #include <M1Version.h>
@@ -50,10 +53,9 @@
 // it, and refuses when it still reads HIGH: a BusScope asks nothing more.
 static_assert(M1_VERSION >= 20200, "the library reads TEST* back itself since 2.2.0");
 
+#include "./BusRefusal.h"
 #include "./ControlLines.h"
 #include "./PackedText.h"
-
-class ConsoleScreen;
 
 // Defined in BusScope.cpp, so that each flash string exists once.
 // One log line: "Bus: not taken (<who>), TEST* is already LOW".
@@ -85,23 +87,6 @@ void sayHeldLineDriven(const __FlashStringHelper* who);
 // the bus asks this first: BusScope below, and the two screens that drive
 // the pins themselves. `quiet`: no line (BusScope::acquire()).
 bool busMustNotBeTaken(const __FlashStringHelper* who, bool quiet = false);
-// What a screen shows instead of a result when acquire() was refused, by
-// the cause: the target is an interface's outward connector, or TEST* -
-// read LOW already, or not going LOW when driven. At most 19 characters: a
-// notification fits a 240-pixel panel.
-const __FlashStringHelper* busRefusedText();
-// The same on a console, with a line on what to do about it.
-void printBusRefused(ConsoleScreen& screen);
-// The same as a menu row's value (RefusedRow.h): "No bus".
-const __FlashStringHelper* busRefusedRowValue();
-// A run that could not take the bus ends with this: the refusal on the
-// screen, "<tag>: RESULT SKIPPED bus not available" in the log, the LED off
-// and the prompt to go back. A run without a verdict leaves none: the
-// caller clears the last result it keeps, where it keeps one.
-void showBusRefused(ConsoleScreen& screen, const __FlashStringHelper* tag);
-// Its line in the log alone, for a run that says so on screen its own way.
-void logBusSkipped(const __FlashStringHelper* tag);
-
 // The takeover canary (BusCanary.h), for a test that holds the bus and is
 // about to blame chips for what it reads: whether the start of the ROM reads
 // as it did at earlier takeovers. False means that what this takeover reads

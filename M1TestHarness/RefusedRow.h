@@ -4,7 +4,7 @@
 #include <stdint.h>
 
 // The menu row whose action could not take the bus. Its value reads "No bus"
-// (busRefusedRowValue(), BusScope.h) until the next press on a row: the
+// (busRefusedRowValue(), BusRefusal.h) until the next press on a row: the
 // harness sends this one no notification on a small panel
 // (notifyIfShown(), Texts.h), and on any panel a notification is gone
 // before the row is looked at again. A byte per menu.

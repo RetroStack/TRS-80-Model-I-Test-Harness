@@ -40,10 +40,7 @@ void AdvancedMenu::loop() {
 }
 
 Screen* AdvancedMenu::_getSelectedMenuItemScreen(int index) {
-  if (_refused.any()) {
-    _refused.clear();  // any press: the row shows its setting again
-    refreshMenu();
-  }
+  clearRefusedRow(*this, _refused);  // any press: the row shows its setting again
   if (index >= 0) {
     Globals.setMenuItem(MenuId::ADVANCED, (uint8_t)index);  // to come back to this row
   }
@@ -53,9 +50,7 @@ Screen* AdvancedMenu::_getSelectedMenuItemScreen(int index) {
     case ITEM_SIGNAL_GENERATOR:
       // It drives whatever line the operator points it at.
       if (busMustNotBeTaken(AdvancedSignalController::who())) {
-        _refused.mark(ITEM_SIGNAL_GENERATOR);
-        refreshMenu();
-        notifyIfShown(*this, busRefusedText());
+        refuseRow(*this, _refused, ITEM_SIGNAL_GENERATOR);
         return nullptr;
       }
       return makeScreen<SignalGeneratorMenu>();

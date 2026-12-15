@@ -52,10 +52,7 @@ bool VideoMenu::open() {
 }
 
 Screen* VideoMenu::_getSelectedMenuItemScreen(int index) {
-  if (_refused.any()) {
-    _refused.clear();  // any press: the row shows its setting again
-    refreshMenu();
-  }
+  clearRefusedRow(*this, _refused);  // any press: the row shows its setting again
   if (index >= 0) {
     Globals.setMenuItem(MenuId::VIDEO, (uint8_t)index);  // to come back to this row
   }
@@ -140,10 +137,7 @@ const __FlashStringHelper* VideoMenu::_getMenuItemConfigValueF(uint8_t index) {
 void VideoMenu::_toggleCharacterMode() {
   // TEST*, which takes the Model I's bus, for this one change.
   BusScope bus;
-  if (!bus.acquire(F("character mode"))) {
-    _refused.mark(ITEM_CHARACTER_MODE);
-    refreshMenu();
-    notifyIfShown(*this, busRefusedText());
+  if (!acquireForRow(bus, F("character mode"), *this, _refused, ITEM_CHARACTER_MODE)) {
     return;
   }
 
@@ -185,10 +179,7 @@ void VideoMenu::_toggleCharacterMode() {
 void VideoMenu::_toggleCharacterGen() {
   // TEST*, which takes the Model I's bus, for this one change.
   BusScope bus;
-  if (!bus.acquire(F("character generator"))) {
-    _refused.mark(ITEM_CHARACTER_GEN);
-    refreshMenu();
-    notifyIfShown(*this, busRefusedText());
+  if (!acquireForRow(bus, F("character generator"), *this, _refused, ITEM_CHARACTER_GEN)) {
     return;
   }
 

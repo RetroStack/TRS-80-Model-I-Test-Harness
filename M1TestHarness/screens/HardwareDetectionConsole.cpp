@@ -123,12 +123,9 @@ void HardwareDetectionConsole::_executeOnce() {
                         _lowerCase.verdict != Detection::LowerCase::INCONCLUSIVE &&
                         _dram.sizeKB != 0;
   if (_probed) {
-    StatusLed::show(complete ? TestOutcome::PASS : TestOutcome::INCONCLUSIVE);
-    Globals.setLastOutcome(TestArea::DETECTION,
-                           complete ? TestOutcome::PASS : TestOutcome::INCONCLUSIVE);
+    keepOutcome(TestArea::DETECTION, complete ? TestOutcome::PASS : TestOutcome::INCONCLUSIVE);
   } else {
-    StatusLed::off();
-    Globals.clearLastOutcome(TestArea::DETECTION);
+    keepNoOutcome(TestArea::DETECTION);
   }
 
   // What is set after this run, whether detection set it or left it. The

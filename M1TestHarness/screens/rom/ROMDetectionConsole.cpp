@@ -49,8 +49,7 @@ void ROMDetectionConsole::_executeOnce() {
 
   BusScope bus;
   if (!bus.acquire(romDetectionWho())) {
-    showBusRefused(*this, F("ROM"));
-    Globals.clearLastOutcome(TestArea::ROM);
+    showBusRefused(*this, F("ROM"), TestArea::ROM);
     return;
   }
   _ran = true;
@@ -110,8 +109,7 @@ void ROMDetectionConsole::_executeOnce() {
   // the RESULT line: a full page waits for a button, and they would wait
   // with it. For the diagnosis: each area against the sets that are known.
   // Sums of a takeover that is not to be trusted are not held against a ROM.
-  StatusLed::show(outcome);
-  Globals.setLastOutcome(TestArea::ROM, outcome);
+  keepOutcome(TestArea::ROM, outcome);
   bool kept = true;
   if (busTrusted) {
     Probes::Findings findings;

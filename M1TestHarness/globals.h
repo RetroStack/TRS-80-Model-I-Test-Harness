@@ -224,6 +224,13 @@ class GlobalsClass {
 
 extern GlobalsClass Globals;
 
+// A run's verdict, kept: the LED shows it (StatusLed.h) and the menu row of
+// `area` marks it (GlobalsClass::setLastOutcome()). And a run that ended
+// without one: the LED off and the mark cleared. Free functions, so that
+// Globals itself drives no LED.
+void keepOutcome(TestArea area, TestOutcome outcome);
+void keepNoOutcome(TestArea area);
+
 // A debug-level line in the serial log, for detail that is only wanted when
 // something is being investigated:
 //
