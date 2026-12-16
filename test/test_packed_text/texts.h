@@ -433,6 +433,7 @@ const PlainText PLAIN_TEXTS[] = {
      "the output, and the input."},
     {0x8C079650u, PackedTexts::T_8C079650, "Both are "},
     {0x8C777CF2u, PackedTexts::T_8C777CF2, "FAIL (SYS_RES* LOW)"},
+    {0x8D04F215u, PackedTexts::T_8D04F215, "Report: crosstalk=%s"},
     {0x8D19AC6Du, PackedTexts::T_8D19AC6D, "Fix, then run Bus Check from the main menu."},
     {0x8D20A525u, PackedTexts::T_8D20A525,
      "Everything failed once and has answered since: was the Model I off, or the connector loose? "
@@ -441,6 +442,7 @@ const PlainText PLAIN_TEXTS[] = {
     {0x8D68CEF5u, PackedTexts::T_8D68CEF5,
      "SYS_RES* stayed LOW for 5 s from before the prompt: RESET is held, or its switch or line is "
      "stuck."},
+    {0x8E27932Fu, PackedTexts::T_8E27932F, "LINES THAT FOLLOW EACH OTHER (Bus Check, not judged)"},
     {0x908F662Bu, PackedTexts::T_908F662B, "Data bus..."},
     {0x90E4FB3Cu, PackedTexts::T_90E4FB3C,
      "Detect: quick probes not kept, ROM canary (%u of %u failed)"},

@@ -46,7 +46,8 @@ GlobalsClass::GlobalsClass()
       _lastOutcome(),
       _areasRecorded(0),
       _areasFailed(0),
-      _heldLines(HeldLines::none()) {
+      _heldLines(HeldLines::none()),
+      _bridgedLines(BridgedLines::notRun()) {
   _evidence.clear();
   _ramSuites.clear();
   _swap.clear();
@@ -400,10 +401,12 @@ void GlobalsClass::clearEvidence() {
   memset(_lastOutcome, 0, sizeof(_lastOutcome));
   // Nor is the start of the ROM, by which a takeover is judged, known any
   // more: another machine, or one that has been repaired. Nor what HW
-  // Detection saw of its board, nor the ROM set it or ROM Detection read.
+  // Detection saw of its board, nor the ROM set it or ROM Detection read,
+  // nor the lines Bus Check found following each other.
   forgetBusCanary();
   _fittingBoards = 0;
   _romSet = nullptr;
+  setBridgedLines(nullptr);
 }
 
 const SwapCheck::Swap& GlobalsClass::getSwap() const {
@@ -428,6 +431,14 @@ void GlobalsClass::setHeldLineDrivenSaid() {
 
 void GlobalsClass::setHeldLines(const HeldLines::Record& lines) {
   _heldLines = lines;
+}
+
+const BridgedLines::Record& GlobalsClass::getBridgedLines() const {
+  return _bridgedLines;
+}
+
+void GlobalsClass::setBridgedLines(const Crosstalk::Result* found) {
+  _bridgedLines = found != nullptr ? BridgedLines::of(*found) : BridgedLines::notRun();
 }
 
 void GlobalsClass::_forgetEvidence() {

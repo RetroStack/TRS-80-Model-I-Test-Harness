@@ -39,6 +39,7 @@
 #include <stdint.h>
 
 #include "./ControlLine.h"
+#include "./LineList.h"
 
 namespace Crosstalk {
 
@@ -62,6 +63,18 @@ const uint8_t INT_ACK = CONTROL_FIRST + (uint8_t)ControlLine::INT_ACK;
 const uint8_t INT = CONTROL_FIRST + (uint8_t)ControlLine::INT;
 const uint8_t TEST = CONTROL_FIRST + (uint8_t)ControlLine::TEST;
 const uint8_t WAIT = CONTROL_FIRST + (uint8_t)ControlLine::WAIT;
+
+// The name of a line by its number here, as LineList.h names it: "D3", "A15",
+// "WR*". At most LineList::MAX_NAME_LENGTH characters; returns how many.
+inline uint8_t lineName(uint8_t line, char* out) {
+  if (line < ADDRESS_FIRST) {
+    return LineList::dataLineName(line, out);
+  }
+  if (line < CONTROL_FIRST) {
+    return LineList::addressLineName((uint8_t)(line - ADDRESS_FIRST), out);
+  }
+  return LineList::controlLineName((uint8_t)(line - CONTROL_FIRST), out);
+}
 
 // A set of lines, one bit per line. As the levels of the bus at one moment,
 // a set bit is a line that reads HIGH.

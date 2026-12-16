@@ -53,12 +53,16 @@ new, which makes it a minor version.
   `<` marks the answer given; selecting it again changes nothing (Screens and messages,
   below).
 - **The report has more lines, and two more words**: `Report: held address= data= control=
-  dramChosen=` and `Report: picture= fits=` after `Report: charGen=`, `Report: romSet=` after
+  dramChosen=`, `Report: crosstalk=` and `Report: picture= fits=` after `Report: charGen=`, `Report: romSet=` after
   `Report: rom=`, and `Report: takeovers= refused= raw= canaryUnstable= canaryChanged=
   retries=` before `Report: freeRam=`; a test whose last run could not begin or was stopped
   reads `skipped` or `aborted` there, where it read `none`. A program that reads the report
   by the order of its lines, or takes `none` for "not run", reads them too (Report and log
   format, below).
+- **The ledger's evidence line has `bridges=`**, after `areas=`, and a `Ledger: bridged D3 D4`
+  line can follow it, in Diagnosis's log and the report's. `replay` reads both, and a log
+  without them as before; a program of your own that reads the evidence line by the order of
+  its fields reads one more (Report and log format, below).
 
 ### What could harm a machine
 
@@ -808,6 +812,16 @@ new, which makes it a minor version.
   picture was found wrong or not looked at, or which Board Rev to set.
   The hardware-variant form asks for the start's `Detect: revision hint` and `Target: ras=`
   lines as well.
+- The lines Bus Check finds following each other reach Diagnosis and the report. They were
+  logged as Bus Check ran and lost when it closed: with D3 and D4 bridged its own probes
+  pass, HW Detection's then fail on bits 3 and 4, and the ledger suspected the chips on those
+  bits and never named the bridge. The count and the first two pairs are kept (6 bytes) and
+  said, not judged - no part of the ledger is a bridge, and none gates a test: Diagnosis
+  shows "LINES THAT FOLLOW EACH OTHER (Bus Check, not judged)" after the ledger, its log
+  `Ledger: bridged D3 D4` at warning level with the evidence, whose line counts them
+  (`bridges=1`), and the report `Report: crosstalk=D3 D4` (`none`, `not run`). A Bus Check
+  that does not get to the check, and clearing the ledger, forget them. A new scenario,
+  `ledger-crosstalk-bridge`.
 - The report keeps a test that was skipped or stopped: `dram=aborted`, `rom=skipped`, where
   both read `none`, as for a test that never ran - the failure a report that leaves out what
   it did not run was to avoid. The menus' marks, the LED and the ledger take them as no

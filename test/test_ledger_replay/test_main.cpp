@@ -236,7 +236,7 @@ void test_the_evidence_lines_read_back_as_they_are_written() {
 
   char line[Ledger::LINE_SIZE];
   Ledger::evidenceLine(line, sizeof(line), (uint8_t)Target::Kind::MODEL_I_WITH_EI,
-                       (uint8_t)BoardRevision::REV_G, evidence, 0x15, 0x05);
+                       (uint8_t)BoardRevision::REV_G, evidence, 0x15, 0x05, 3);
   LedgerReplay::Recorded read;
   TEST_ASSERT_TRUE(LedgerReplay::parseEvidence(std::string("[INFO] ") + line, read));
   TEST_ASSERT_EQUAL_UINT8((uint8_t)Target::Kind::MODEL_I_WITH_EI, read.target);
@@ -245,6 +245,7 @@ void test_the_evidence_lines_read_back_as_they_are_written() {
   TEST_ASSERT_FALSE(read.evidence.pictureGood);
   TEST_ASSERT_EQUAL_HEX8(0x15, read.results);
   TEST_ASSERT_EQUAL_HEX8(0x05, read.areas);
+  TEST_ASSERT_EQUAL_UINT8(3, read.bridges);
   TEST_ASSERT_EQUAL_HEX8_ARRAY(evidence.passed.bits, read.evidence.passed.bits, Probes::Set::BYTES);
   TEST_ASSERT_EQUAL_HEX8_ARRAY(evidence.failed.bits, read.evidence.failed.bits, Probes::Set::BYTES);
 
@@ -295,6 +296,52 @@ void test_a_report_with_map_lines_replays_as_logged() {
   TEST_ASSERT_TRUE(recorded.mapped);
   TEST_ASSERT_TRUE(recorded.swap.pending);
   replaysAsLogged(REPORT);
+}
+
+// A ledger of 1.8.0 on a machine with D3 and D4 bridged: the evidence line
+// counts the pairs Bus Check found (bridges=) and the line after it names
+// them. Both are evidence - said, not judged - and the ledger replays as
+// logged; the tool has the line to name. A log without bridges= (before
+// 1.8.0, OFFERED) knows of none, and replays as before.
+void test_the_bridged_lines_are_read_as_evidence_and_replay_as_logged() {
+  std::string log = garbled(OFFERED, "areas=13 passed=", "areas=13 bridges=1 passed=");
+  // The line after the evidence line.
+  const size_t at = log.find('\n', log.find("Ledger: evidence"));
+  TEST_ASSERT_TRUE(at != std::string::npos);
+  log.insert(at + 1, "[WARN] Ledger: bridged D3 D4\n");
+  const LedgerReplay::Recorded recorded = readOf(log.c_str());
+  TEST_ASSERT_TRUE(recorded.found);
+  TEST_ASSERT_EQUAL_UINT8(1, recorded.bridges);
+  TEST_ASSERT_EQUAL_STRING("[WARN] Ledger: bridged D3 D4", recorded.bridged.c_str());
+  TEST_ASSERT_FALSE(anyHas(recorded.lines, "Ledger: bridged"));
+  replaysAsLogged(log.c_str());
+
+  const LedgerReplay::Recorded before = readOf(OFFERED);
+  TEST_ASSERT_EQUAL_UINT8(0, before.bridges);
+  TEST_ASSERT_TRUE(before.bridged.empty());
+}
+
+// The line the firmware writes, as the replay reads it: the pairs kept by
+// their lines, and the others counted.
+void test_the_bridged_line_names_the_first_two_pairs() {
+  Crosstalk::Result result;
+  result.count = 0;
+  result.more = false;
+  Crosstalk::addPair(result, Crosstalk::DATA_FIRST + 3, Crosstalk::DATA_FIRST + 4);
+  Crosstalk::addPair(result, Crosstalk::ADDRESS_FIRST + 5, Crosstalk::WR);
+  Crosstalk::addPair(result, Crosstalk::ADDRESS_FIRST, Crosstalk::ADDRESS_FIRST + 1);
+  char line[Ledger::BRIDGED_LINE_SIZE];
+  Ledger::bridgedLine(line, sizeof(line), BridgedLines::of(result));
+  TEST_ASSERT_EQUAL_STRING("Ledger: bridged D3 D4, A5 WR* +1", line);
+}
+
+// bridges= that is no count of the pairs a check lists - a digit garbled in
+// the capture - is refused, as a garbled set is.
+void test_a_garbled_bridges_count_is_refused() {
+  refusedFor(garbled(OFFERED, "areas=13 passed=", "areas=13 bridges=9 passed="),
+             "bridges=9 is no count of up to 8 pairs");
+  refusedFor(garbled(OFFERED, "areas=13 passed=", "areas=13 bridges=1x passed="),
+             "bridges=1x is no count");
 }
 
 // A log of a firmware before 1.3.0 has no evidence lines: nothing to replay,
@@ -417,6 +464,9 @@ int main(int, char**) {
   RUN_TEST(test_the_last_ledger_of_a_log_replays_as_logged);
   RUN_TEST(test_a_report_without_map_lines_replays_as_logged);
   RUN_TEST(test_a_report_with_map_lines_replays_as_logged);
+  RUN_TEST(test_the_bridged_lines_are_read_as_evidence_and_replay_as_logged);
+  RUN_TEST(test_the_bridged_line_names_the_first_two_pairs);
+  RUN_TEST(test_a_garbled_bridges_count_is_refused);
   RUN_TEST(test_a_ledger_without_evidence_lines_is_not_replayed);
   RUN_TEST(test_an_interface_alone_is_computed_on_its_own_table);
   RUN_TEST(test_a_set_of_another_width_or_garbled_is_refused_as_malformed);

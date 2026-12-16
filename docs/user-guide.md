@@ -248,6 +248,7 @@ running", "Data bus... done", and what it read in brackets goes on the line unde
    between two of them, a solder splash, a crushed ribbon. It takes some 30 milliseconds.
    It never pulls a write strobe, so a bridge between `WR*` and `OUT*` is not seen. A pair it
    finds is inconclusive, not a failure, until the check has been confirmed on machines.
+   [Diagnosis](#diagnosis) and the report say the pairs the last Bus Check found.
 5. **TEST\* release.** The harness lets go of `TEST*` and checks that it returns HIGH.
 6. **Reset button.** You have five seconds to press and release RESET on the Model I. The
    harness watches `SYS_RES*` go LOW and HIGH again.
@@ -411,8 +412,12 @@ the faults that would have made it fail, and of no other;
 The first page is what the ledger concludes: how many parts are in each state, the suspects,
 what failed, the test worth running next and the buttons. On the 160 x 128 and 128x64 panels
 the counts come after the test worth running next, and leave out the states no part is in but
-Suspect: the suspects and NEXT are on the first pages there. **DOWN** shows every part, state
-by state; any button leads back.
+Suspect: the suspects and NEXT are on the first pages there. **LINES THAT FOLLOW EACH OTHER**
+follows where the last Bus Check found lines bridged, the first two pairs by their lines and
+`+N` for the others: a bridge on the connector or the board is no part of the ledger, which
+suspects the chips on those lines for what fails through it. Look at the bridge first. It is
+not judged and stops no test. **DOWN** shows every part, state by state; any button leads
+back.
 
 **UP** shows the board map, on the colour panels: the board as it is laid out, green on
 black, each part where it sits on the board and coloured by its state. The main board and
@@ -967,8 +972,9 @@ The chips are named as in the DRAM tests: bit 0 to 7 are `Z16` down to `Z9` at `
   take a short form, `Least free: 702B`. **`RT` sends a report to the serial port**: the
   same, how the firmware was built (`path=`, and the library's commit, `libraryId=`), what
   each test said when it last ran - `skipped` or `aborted` for a run without a verdict -
-  what the session found out (the lines Bus Check found held, the ROM set, the board
-  revisions that fit what HW Detection saw, your answer on Test Screens) and how often the
+  what the session found out (the lines Bus Check found held and those it found following
+  each other, the ROM set, the board revisions that fit what HW Detection saw, your answer on
+  Test Screens) and how often the
   bus was taken since the start (`takeovers=`, with those refused and taken again), between
   `Report: BEGIN` and `Report: END`. Paste it into a bug report.
 - **Shield Test** - the harness's own buttons and LED. Each button shows while it is down

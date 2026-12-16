@@ -14,7 +14,8 @@
 // A ledger ends with a "Ledger: map" line for each board of its table
 // (1.6.0); the system report's has them since 1.8.0. A ledger with a table
 // and no map line - a report of 1.6.0 to 1.7.0 - is replayed without them,
-// and the tool says so.
+// and the tool says so. The lines Bus Check found following each other
+// (bridges=, "Ledger: bridged", 1.8.0) are not judged: the tool names them.
 //
 //   c++ -std=gnu++11 -I M1TestHarness -I test/support scripts/diagnosis/replay.cpp -o replay
 //   ./replay serial.log          (or - for the standard input)
@@ -51,6 +52,9 @@ int main(int argc, char** argv) {
   const std::vector<std::string> lines = LedgerReplay::replay(recorded, &mapLeftOut);
   for (const std::string& line : lines) {
     std::cout << line << "\n";
+  }
+  if (recorded.bridges != 0) {
+    std::cerr << "replay: not judged, as logged: " << recorded.bridged << "\n";
   }
   if (mapLeftOut) {
     std::cerr << "replay: the log's ledger has no map lines, as a report of 1.6.0 to 1.7.0 has "

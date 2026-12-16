@@ -112,9 +112,10 @@ are kept which tests have recorded and which have recorded a failure, a bit each
 swap that is being judged (`SwapCheck::Swap`): its two parts and what had run and failed
 before it. Entering a swap forgets the evidence and keeps that; a change of target or of
 board revision, and LEFT, forget the swap as well. The boards HW Detection found to fit,
-the ROM set last recognised and the operator's answer on Video > Test Screens (Looks right,
-Looks wrong, or none) are kept beside it, and forgotten with it on LEFT and with another
-target - the answer on a swap as well; the report writes them.
+the ROM set last recognised, the lines the last Bus Check found following each other
+(`BridgedLines.h`: the count and the first two pairs) and the operator's answer on Video >
+Test Screens (Looks right, Looks wrong, or none) are kept beside it, and forgotten with it on
+LEFT and with another target - the answer on a swap as well; the report writes them.
 Nothing is written to EEPROM: a power cycle of the harness starts from the defaults.
 
 Four things outlive screens outside `Globals`, each private to the file that uses it: what

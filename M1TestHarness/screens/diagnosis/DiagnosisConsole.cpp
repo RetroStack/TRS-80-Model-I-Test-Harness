@@ -4,11 +4,13 @@
 #include <M1Shield.h>
 
 #include "../../BoardRevision.h"
+#include "../../BridgedLines.h"
 #include "../../Buttons.h"
 #include "../../ConsoleAccess.h"
 #include "../../ConsoleFit.h"
 #include "../../ConsoleStyle.h"
 #include "../../CountOf.h"
+#include "../../FlashList.h"
 #include "../../Ledger.h"
 #include "../../LedgerText.h"
 #include "../../Notices.h"
@@ -32,6 +34,19 @@ namespace {
 // once the ledger has been read (_showFooter).
 const __FlashStringHelper* diagnosisClearHint() {
   return F("LT:Clear");
+}
+
+// A line of the bus by its number in Crosstalk.h, as Bus Check names it:
+// its letter and number, or a control line's name from flash - no buffer.
+void printLineName(ConsoleScreen& console, uint8_t line) {
+  if (line >= Crosstalk::CONTROL_FIRST) {
+    console.print((const __FlashStringHelper*)FlashList::nth(
+        LineList::controlLineNames(), (uint8_t)(line - Crosstalk::CONTROL_FIRST)));
+    return;
+  }
+  const bool data = line < Crosstalk::ADDRESS_FIRST;
+  console.print(data ? 'D' : 'A');
+  console.print(data ? line : (uint8_t)(line - Crosstalk::ADDRESS_FIRST));
 }
 
 }  // namespace
@@ -481,6 +496,33 @@ void DiagnosisConsole::_printParts() {
   printWrappedIn(*this, Ink::PROMPT, TX("Any button: back to the ledger."));
 }
 
+// The lines the last Bus Check found following each other, after the
+// ledger: said, not judged - no part is suspected for them (BridgedLines.h).
+// Printed from flash, a name at a time, and out of line: nothing of it on
+// the frame the ledger is told under.
+__attribute__((noinline)) void DiagnosisConsole::_printBridged() {
+  const BridgedLines::Record& bridged = Globals.getBridgedLines();
+  const uint8_t pairs = BridgedLines::pairs(bridged);
+  if (pairs == 0) {
+    return;
+  }
+  println();
+  printWrappedIn(*this, Ink::WARN, TX("LINES THAT FOLLOW EACH OTHER (Bus Check, not judged)"));
+  setTextInk(*this);
+  // "D3 D4", a pair a line, and "+6 or more" as the log has them.
+  for (uint8_t i = 0; i < pairs && i < BridgedLines::KEPT; i++) {
+    printLineName(*this, bridged.first[i].a);
+    print(' ');
+    printLineName(*this, bridged.first[i].b);
+    println();
+  }
+  if (pairs > BridgedLines::KEPT) {
+    print('+');
+    print(pairs - BridgedLines::KEPT);
+    println(bridged.more ? F(" or more") : F(" more"));
+  }
+}
+
 // The third page: whether to clear the ledger.
 void DiagnosisConsole::_printClear() {
   setPagingMode(PAGING_WAIT_BUTTON);
@@ -569,6 +611,7 @@ void DiagnosisConsole::_executeOnce() {
     Ledger::logThenRead(page);
   }
   _parts = page.hasTable;
+  _printBridged();
 
   _offerFrom = page.offerFrom;
   _offerWith = page.offerWith;

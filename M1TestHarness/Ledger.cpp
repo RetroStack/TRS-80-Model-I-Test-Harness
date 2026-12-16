@@ -206,11 +206,20 @@ __attribute__((noinline)) void logBegin() {
     }
   }
   char text[LINE_SIZE];
+  const BridgedLines::Record& bridged = Globals.getBridgedLines();
   evidenceLine(text, sizeof(text), (uint8_t)Globals.getTarget(),
-               (uint8_t)Globals.getBoardRevision(), evidence, results, Globals.getAreasRecorded());
+               (uint8_t)Globals.getBoardRevision(), evidence, results, Globals.getAreasRecorded(),
+               BridgedLines::pairs(bridged));
   logLine(Level::INFO, text);
   if (swapLine(text, sizeof(text), Globals.getSwap())) {
     logLine(Level::INFO, text);
+  }
+  // The lines the last Bus Check found following each other: said, not
+  // judged (BridgedLines.h). In the same buffer: no other on this chain,
+  // the Diagnosis screen's deepest.
+  if (BridgedLines::pairs(bridged) != 0) {
+    bridgedLine(text, sizeof(text), bridged);
+    logLine(Level::WARN, text);
   }
 }
 

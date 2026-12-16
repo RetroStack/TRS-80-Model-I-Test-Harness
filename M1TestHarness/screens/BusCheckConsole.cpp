@@ -181,6 +181,7 @@ void BusCheckConsole::_logAbort(bool testWasDriven, uint16_t lowSamples) {
                       lowSamples, BusChecks::CONFIRM_LOOPS);
   logErr(TX("Diag: RESULT ABORTED"));
   Globals.setLastOutcome(TestArea::BUS_CHECK, TestOutcome::FAIL);  // as the LED shows it
+  Globals.setBridgedLines(nullptr);                                // no crosstalk check ran
 
   // For the diagnosis: which of the two it was. Nothing else was asked.
   Probes::Findings findings;
@@ -265,8 +266,8 @@ void BusCheckConsole::_logBusResults(const Results& results) {
     for (uint8_t i = 0; i < crosstalk.count; i++) {
       char a[LineList::MAX_NAME_LENGTH + 1];
       char b[LineList::MAX_NAME_LENGTH + 1];
-      BusChecks::crosstalkLineName(crosstalk.pairs[i].a, a);
-      BusChecks::crosstalkLineName(crosstalk.pairs[i].b, b);
+      Crosstalk::lineName(crosstalk.pairs[i].a, a);
+      Crosstalk::lineName(crosstalk.pairs[i].b, b);
       logWarn(TX("Diag: crosstalk %s - %s"), a, b);
     }
     // Not judged: the lines LOW at rest and those left out. A pair found is
@@ -383,6 +384,7 @@ void BusCheckConsole::_run() {
     // stands for a SKIPPED on the screen (conventions 2.1).
     logErr(TX("Diag: RESULT SKIPPED bus must not be taken"));
     Globals.setLastOutcome(TestArea::BUS_CHECK, NoVerdict::SKIPPED);
+    Globals.setBridgedLines(nullptr);
     printBusRefused(*this);
     printPrompt(*this, Text::pressForWayBack());
     _aborted = true;  // the next screen is the main menu, or Diagnosis
@@ -455,11 +457,14 @@ void BusCheckConsole::_run() {
 // What a Japanese board's pack holds is left out only when the board is set
 // to one, when `data` no longer has it: a line that merely gives way to a
 // LOW drive may be held by an output, which a RAM suite would write against.
+// And the lines found following each other, for the ledger to say
+// (BridgedLines.h): not run where lines are stuck.
 void BusCheckConsole::_recordHeldLines(const Results& results) {
   Globals.setHeldLines(HeldLines::of(
       results.address.stuckHigh, results.address.stuckLow, (uint8_t)results.data.stuckHigh,
       (uint8_t)results.data.stuckLow, results.control.lines.stuckHigh,
       results.control.lines.stuckLow, results.looksLikeRevA));
+  Globals.setBridgedLines(results.crosstalkDone() ? &results.crosstalk : nullptr);
 }
 
 // Whether the start goes on to hardware detection from here: not after an
@@ -917,10 +922,10 @@ void BusCheckConsole::_printResults(const Results& results) {
       for (uint8_t i = 0; i < crosstalk.count; i++) {
         char name[LineList::MAX_NAME_LENGTH + 1];
         printText(*this, TX("    "));
-        BusChecks::crosstalkLineName(crosstalk.pairs[i].a, name);
+        Crosstalk::lineName(crosstalk.pairs[i].a, name);
         print(name);
         print(F(" - "));
-        BusChecks::crosstalkLineName(crosstalk.pairs[i].b, name);
+        Crosstalk::lineName(crosstalk.pairs[i].b, name);
         println(name);
       }
       if (crosstalk.more) {

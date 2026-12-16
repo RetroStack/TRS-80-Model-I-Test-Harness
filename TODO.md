@@ -64,11 +64,15 @@ Started in the code and not complete. These are to be finished, not removed.
       reports the pairs of lines that follow each other. Every bus check runs it since
       1.7.0, and reports what it finds as inconclusive. On the board models it finds nothing
       on a healthy Rev A, D, E or G, with an interface or on one alone, and finds D3-D4 and
-      A5-WR* bridged (`test/test_crosstalk`, `bus-check-crosstalk-bridge`). Open: confirm on
-      a known-good Model I that it finds nothing there, then let a pair be a FAIL. A FAIL needs a place in the ledger: no part of the fault model is a bridge
-      on the connector, so either the bus check marks its run "failed, no part explains it",
-      which the ledger shows as such, or Diagnosis notes the pairs while the last bus check
-      found any, and suspects nothing for them.
+      A5-WR* bridged (`test/test_crosstalk`, `bus-check-crosstalk-bridge`). Since 1.8.0 the
+      pairs the last bus check found reach Diagnosis, the ledger's log and the report - the
+      count and the first two (`BridgedLines.h`, `ledger-crosstalk-bridge`) - said, not
+      judged. Open: confirm on a known-good Model I that it finds nothing there, then let a
+      pair be a FAIL. A FAIL needs a place in the ledger: no part of the fault model is a
+      bridge on the connector, so either the bus check marks its run "failed, no part
+      explains it", which the ledger shows as such, or Diagnosis suspects nothing for the
+      failures a pair explains. And decide whether a bridge gates the screens that drive its
+      lines, as a held line does (`HeldLineGate.h`): today it gates nothing.
 - [ ] **The held-line question and screens that draw while they hold the bus.** Since 1.8.0
       every screen that holds the bus for more than about a second asks before it drives a
       line Bus Check found held (`HeldLineGate.h`). ROM Detection and a viewer's page read

@@ -4,6 +4,7 @@
 #include <M1Shield.h>
 #include <Model1.h>
 
+#include "./BridgedLines.h"
 #include "./BusCanary.h"
 #include "./BusScope.h"
 #include "./FreeRam.h"
@@ -14,18 +15,26 @@
 
 namespace {
 
-// The operator's answer on Test Screens and the boards that fit what HW
-// Detection saw, the text that can hold spaces last: "Rev A, D or E"; "none
-// fits" where the signs fit no board together, "not run" before HW
-// Detection has a verdict (RevisionHints.h). Out of line: the text has a
-// frame of its own, gone before the ledger is judged on the stack.
-__attribute__((noinline)) void logPictureAndBoards() {
-  char boards[RevisionHints::TEXT_SIZE];
+// What the session learnt that is text: the lines the last Bus Check found
+// following each other (BridgedLines.h) - "D3 D4", "none", "not run" - and
+// the operator's answer on Test Screens with the boards that fit what HW
+// Detection saw - "Rev A, D or E"; "none fits" where the signs fit no board
+// together, "not run" before HW Detection has a verdict (RevisionHints.h).
+// Each on a line of its own, the text that can hold spaces last. Out of line:
+// the text has a frame of its own, gone before the ledger is judged on the
+// stack.
+__attribute__((noinline)) void logLearntText() {
+  char text[BridgedLines::TEXT_SIZE];
+  static_assert(sizeof(text) >= RevisionHints::TEXT_SIZE, "the boards fit the text too");
+  TextBuilder pairs(text, sizeof(text));
+  BridgedLines::describe(Globals.getBridgedLines(), pairs);
+  logInfo(TX("Report: crosstalk=%s"), text);
+
   const uint8_t fitting = Globals.getFittingBoards();
   if (fitting != 0) {
-    RevisionHints::describe(fitting, boards, sizeof(boards));
+    RevisionHints::describe(fitting, text, sizeof(text));
   } else {
-    strcpy_P(boards,
+    strcpy_P(text,
              Globals.hasLastOutcome(TestArea::DETECTION) ? PSTR("none fits") : PSTR("not run"));
   }
   const Picture picture = Globals.getPictureJudged();
@@ -33,7 +42,7 @@ __attribute__((noinline)) void logPictureAndBoards() {
           picture == Picture::RIGHT   ? F("right")
           : picture == Picture::WRONG ? F("wrong")
                                       : F("-"),
-          boards);
+          text);
 }
 
 }  // namespace
@@ -72,11 +81,12 @@ void logSystemReport() {
   // What the session learnt that changes what the harness does: the lines
   // the last Bus Check found held - the screens that drive them ask twice,
   // with the flags above them in control= (HeldLines.h) - and whether the
-  // operator chose the DRAM size, which HW Detection then leaves alone.
+  // operator chose the DRAM size, which HW Detection then leaves alone. Then
+  // the lines it found following each other, which change nothing yet.
   const HeldLines::Record& held = Globals.getHeldLines();
   logInfo(TX("Report: held address=%04X data=%02X control=%04X dramChosen=%S"), held.address,
           held.data, held.control, Text::yesNo(Globals.isDRAMSizeChosen()));
-  logPictureAndBoards();
+  logLearntText();
 
   // What each test said when it last ran; "none" where it has not, "skipped"
   // where its last run could not begin and "aborted" where it was stopped

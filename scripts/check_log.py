@@ -95,6 +95,8 @@ REFUSED_COMPOSED = {
 EXPECTED_COMPOSED = {
     r"Ledger: [A-Z ]+: ": "LedgerLog.h: a state's heading from its list, then the parts in it",
     r"Ledger: map https://": "MapLink.h: the board map's link, written a character at a time",
+    r"Ledger: bridged ": "LedgerLog.h bridgedLine(): the pairs of lines Bus Check found, by "
+                         "their names (BridgedLines.h)",
     r"Cassette: [A-Z][a-z]+(?: [a-z-]+)* (?:PASS|FAIL|NO ANSWER)\b":
         'CassetteTestSuiteConsole.cpp "Cassette: %S %S: %s": a step\'s name and its word',
     r"[0-9A-F]{4}:(?: [0-9A-F]{2})+$": "MemoryViewer.h formatDumpLine(): a dump's line, its "

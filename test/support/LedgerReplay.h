@@ -4,13 +4,16 @@
 // A ledger of a serial log, read back and computed again: its evidence lines
 // (M1TestHarness/LedgerLog.h, 1.6.0 and later) and the names on its BEGIN
 // line are parsed, and the ledger is computed from the tables and rules of
-// this tree and written as the harness writes it. Evidence lines it cannot
+// this tree and written as the harness writes it. The lines Bus Check found
+// following each other (bridges=, and the "Ledger: bridged" line, 1.8.0) are
+// evidence too: said, not judged, so not computed again. Evidence lines it cannot
 // read - of 1.3.0 to 1.5.x, whose probes were others, or garbled in the
 // capture - are refused with the reason. scripts/diagnosis/replay.cpp is the
 // tool, test/test_ledger_replay its test. Host only.
 
 #include <ctype.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include <istream>
@@ -35,6 +38,10 @@ struct Recorded {
   Diagnosis::Evidence evidence;
   uint16_t results = 0;  // a bit per TestArea with a result from its last run
   uint16_t areas = 0;    // a bit per TestArea that has recorded something
+  // The pairs of lines the last Bus Check found following each other
+  // (bridges=, 1.8.0; 0 in an older log), and the line that names them.
+  uint8_t bridges = 0;
+  std::string bridged;
   SwapCheck::Swap swap;
   std::string targetName;  // as the BEGIN line names them
   std::string boardName;
@@ -135,6 +142,15 @@ inline bool parseEvidence(const std::string& line, Recorded& out) {
   out.evidence.pictureGood = picture != 0;
   out.results = (uint16_t)results;
   out.areas = (uint16_t)areas;
+  // After areas= since 1.8.0, and not in an older log: none known.
+  const std::string bridges = field(line, " bridges=");
+  if (!bridges.empty() &&
+      (bridges.size() > 3 || bridges.find_first_not_of("0123456789") != std::string::npos ||
+       atoi(bridges.c_str()) > Crosstalk::MAX_PAIRS)) {
+    return malformed(out, "bridges=" + bridges + " is no count of up to " +
+                              std::to_string(Crosstalk::MAX_PAIRS) + " pairs");
+  }
+  out.bridges = (uint8_t)atoi(bridges.c_str());
   return parseSet(line, " passed=", out.evidence.passed, out) &&
          parseSet(line, " failed=", out.evidence.failed, out);
 }
@@ -254,6 +270,8 @@ inline Recorded readLog(std::istream& in) {
     }
     if (text.find("Ledger: evidence swap ") != std::string::npos) {
       parseSwap(text, current);
+    } else if (text.find("Ledger: bridged ") != std::string::npos) {
+      current.bridged = text;  // evidence, not computed
     } else if (text.find("Ledger: evidence ") != std::string::npos) {
       current.found = parseEvidence(text, current);
     } else if (text.find("Ledger: END") != std::string::npos) {

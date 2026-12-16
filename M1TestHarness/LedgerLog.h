@@ -10,19 +10,23 @@
 // And the evidence behind a ledger, in a line or two after "Ledger: BEGIN":
 //
 //   Ledger: evidence target=2 board=4 ran=0 picture=0 results=05 areas=05
-//           passed=<40 hex digits> failed=<40 hex digits>
+//           bridges=1 passed=<40 hex digits> failed=<40 hex digits>
 //   Ledger: evidence swap pending=1 from=40 with=39 areas=04
 //           ran=<40 hex digits> failed=<40 hex digits> cleared=12,41
+//   Ledger: bridged D3 D4
 //
 // (each one line in the log). target is a Target::Kind and board a
 // BoardRevision, by number. A set of probes is its Probes::Set::BYTES bytes
 // (20, so 40 hex digits, since 1.6.0; 16 before), the first first: probe n
 // is bit (n % 8) of byte n / 8. results has bit a set when test area
 // a (TestArea) has a result from its last run, areas when it has recorded
-// something since the evidence was last forgotten. The swap line comes while
-// a swap is being judged, or once one has cleared a socket. With these and
-// the tables of the same firmware a ledger can be computed again; which
-// probes the target lets a test record follows from target.
+// something since the evidence was last forgotten. bridges (1.8.0) counts
+// the pairs of lines the last Bus Check found following each other, which
+// the bridged line names (BridgedLines.h): said, not judged, and so not
+// computed again by a replay. The swap line comes while a swap is being
+// judged, or once one has cleared a socket. With these and the tables of the
+// same firmware a ledger can be computed again; which probes the target lets
+// a test record follows from target.
 //
 // No Arduino dependency.
 
@@ -31,6 +35,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "./BridgedLines.h"
 #include "./Diagnosis.h"
 #include "./FlashData.h"
 #include "./FlashList.h"
@@ -280,19 +285,37 @@ inline void setText(const Probes::Set& set, char* out) {
   *out = '\0';
 }
 
-// "Ledger: evidence target=2 board=4 ran=0 ...", the first line.
+// "Ledger: evidence target=2 board=4 ran=0 ...", the first line. `bridges`:
+// the pairs the last Bus Check found (BridgedLines::pairs()).
 inline void evidenceLine(char* out, size_t size, uint8_t target, uint8_t board,
-                         const Diagnosis::Evidence& evidence, uint16_t results, uint16_t areas) {
+                         const Diagnosis::Evidence& evidence, uint16_t results, uint16_t areas,
+                         uint8_t bridges) {
   char passed[SET_TEXT_SIZE];
   char failed[SET_TEXT_SIZE];
   setText(evidence.passed, passed);
   setText(evidence.failed, failed);
   LEDGER_FORMAT(out, size,
                 "Ledger: evidence target=%u board=%u ran=%u picture=%u results=%02X areas=%02X "
-                "passed=%s failed=%s",
+                "bridges=%u passed=%s failed=%s",
                 (unsigned)target, (unsigned)board, evidence.machineRan ? 1u : 0u,
-                evidence.pictureGood ? 1u : 0u, (unsigned)results, (unsigned)areas, passed, failed);
+                evidence.pictureGood ? 1u : 0u, (unsigned)results, (unsigned)areas,
+                (unsigned)bridges, passed, failed);
 }
+
+// "Ledger: bridged D3 D4, A5 WR* +1": the pairs the last Bus Check found
+// following each other, the first two by their lines (BridgedLines.h). With
+// the evidence: said, not judged. At most BRIDGED_LINE_SIZE with its end.
+// Not inlined, as describe(): nothing of it on the frame that writes the
+// ledger's BEGIN line.
+const uint8_t BRIDGED_LINE_SIZE = sizeof("Ledger: bridged ") - 1 + BridgedLines::TEXT_SIZE;
+__attribute__((noinline)) inline void bridgedLine(char* out, uint8_t size,
+                                                  const BridgedLines::Record& bridged) {
+  static constexpr char PREFIX[] PROGMEM = "Ledger: bridged ";
+  TextBuilder text(out, size);
+  text.addFlash(PREFIX);
+  BridgedLines::describe(bridged, text);
+}
+static_assert(BRIDGED_LINE_SIZE <= LINE_SIZE, "the bridged line fits a ledger line");
 
 // "Ledger: evidence swap pending=1 ...": false when there is no swap to tell
 // of - none is being judged and none has cleared a socket.

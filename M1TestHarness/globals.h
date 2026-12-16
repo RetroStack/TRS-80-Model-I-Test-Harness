@@ -11,6 +11,7 @@
 #include <Video.h>
 
 #include "./BoardRevision.h"
+#include "./BridgedLines.h"
 #include "./Diagnosis.h"
 #include "./HeldLines.h"
 #include "./PackedTexts.h"
@@ -206,6 +207,12 @@ class GlobalsClass {
   // A takeover has logged that it drove one of them: once a Bus Check.
   void setHeldLineDrivenSaid();
   void setHeldLines(const HeldLines::Record& lines);
+  // The lines the last Bus Check found following each other
+  // (BridgedLines.h): said by Diagnosis, the ledger's log and the report,
+  // judged by nothing. Each Bus Check sets it from its crosstalk check's
+  // result, or nullptr where that did not run; clearEvidence() forgets it.
+  const BridgedLines::Record& getBridgedLines() const;
+  void setBridgedLines(const Crosstalk::Result* found);
 
  private:
   void _forgetEvidence();
@@ -234,6 +241,7 @@ class GlobalsClass {
   ProbeEvidence::RamSuites _ramSuites;  // what the RAM suites found of each bit
   SwapCheck::Swap _swap;
   HeldLines::Record _heldLines;
+  BridgedLines::Record _bridgedLines;
 };
 
 extern GlobalsClass Globals;

@@ -306,17 +306,6 @@ static void verifyCrosstalk(const Target::BusCheckPlan& plan, Crosstalk::Result&
                  Crosstalk::linesNothingHolds(plan.judgeIntAck), result);
 }
 
-// The name of a line by its number in Crosstalk.h.
-static uint8_t crosstalkLineName(uint8_t line, char* out) {
-  if (line < Crosstalk::ADDRESS_FIRST) {
-    return LineList::dataLineName(line, out);
-  }
-  if (line < Crosstalk::CONTROL_FIRST) {
-    return LineList::addressLineName((uint8_t)(line - Crosstalk::ADDRESS_FIRST), out);
-  }
-  return LineList::controlLineName((uint8_t)(line - Crosstalk::CONTROL_FIRST), out);
-}
-
 static ControlBusVerificationResult verifyControlBus(const Target::BusCheckPlan& plan) {
   MegaPins pins;
   return BusLineCheck::controlBus(pins, plan);

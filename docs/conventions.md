@@ -528,7 +528,7 @@ Config: DRAM size 16KB -> 48KB
 Four things are written on request, as text to attach to a support request. These are
 from the simulated bench (a Rev G with one DRAM output stuck, 1.3.0; the first three lines as
 1.4.0 writes them, the display line and `cassette=` as 1.7.0 does, the results in two lines,
-`held`, `picture=`, `romSet=` and `takeovers=` as 1.8.0 does). The ledger's evidence line is as before 1.6.0, with sets of 32 digits: since then
+`held`, `crosstalk=`, `picture=`, `romSet=` and `takeovers=` as 1.8.0 does). The ledger's evidence line is as before 1.6.0, with sets of 32 digits: since then
 they are 40, and `scripts/diagnosis/replay.cpp` refuses the older form:
 
 ```text
@@ -539,6 +539,7 @@ Report: display=ST7796S 480x320 480x320 refresh=OCR2A:200 joystick=0
 Report: target=Model I board=Unknown lowerCase=No dramSize=16KB assumed dramDetected=0KB
 Report: charGen=not written charMode=not written
 Report: held address=0000 data=00 control=0000 dramChosen=No
+Report: crosstalk=none
 Report: picture=- fits=Rev G
 Report: busCheck=INCONCLUSIVE detection=INCONCLUSIVE dram=none vram=none
 Report: rom=none eiCheck=none eiRam=none
@@ -592,6 +593,9 @@ Scope: snapshot addr=3C00 data=41 low=RD*,RAS*
   `ControlLine`; above them in `control=` three flags of `HeldLines.h`: 8000 a Rev A's own
   pattern seen, 4000 `WR*` held LOW, 2000 a takeover has said it drove one) - and
   `dramChosen=`, the size set by hand, which HW Detection then leaves alone; `Report:
+  crosstalk=` - the pairs of lines the last Bus Check found following each other, the first
+  two by their lines and `+N` for the others (`D3 D4, A5 WR* +1`), `none`, or `not run` where
+  its crosstalk check did not run; `Report:
   picture=` - the operator's answer on Test Screens, `right`, `wrong` or `-` - and `fits=`,
   the boards that fit what HW Detection saw (`RevisionHints.h`), `none fits`, or `not run`;
   and `Report: romSet=`, the ROM set the last ROM or HW Detection recognised, `-` for none.
@@ -600,7 +604,9 @@ Scope: snapshot addr=3C00 data=41 low=RD*,RAS*
   `Ledger: BEGIN` and `Ledger: END`. The `Ledger: evidence` lines after `BEGIN` are what it is
   computed from - the probes passed and failed as 156 bits each (128 before 1.6.0), which
   tests have run (`results=` and `areas=`, a bit each of the nine areas: two hexadecimal
-  digits, three once EI Writes has a bit), and a swap - so that
+  digits, three once EI Writes has a bit), `bridges=`, the pairs of lines the last Bus Check
+  found following each other (1.8.0; a `Ledger: bridged D3 D4` line names the first two, at
+  warning level: said, not judged), and a swap - so that
   `scripts/diagnosis/replay.cpp` can compute it again; they and the `map` lines at the end are
   two of the three kinds of line longer than 100 characters (section 3.3). Then the counts of
   each state, a swap offered, the suspects with what each explains, the failures no part

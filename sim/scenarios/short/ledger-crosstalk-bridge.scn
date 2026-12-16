@@ -1,0 +1,45 @@
+name    Rev G, D3 and D4 bridged: the report and Diagnosis's log name the pair Bus Check found, and judge nothing by it
+#
+# Two data lines shorted to each other. The bus check's line checks pass
+# and its crosstalk check finds the pair (bus-check-crosstalk-bridge). HW
+# Detection, which follows by itself, then writes and reads through the
+# bridge: its probes of bits 3 and 4 fail, and the ledger suspects the
+# chips on those bits. No part of the fault model is a bridge on the
+# connector. Until 1.8.0 the pair was gone once Bus Check closed; now the
+# report says it, and the ledger says it with its evidence - bridges=1, and
+# the line that names the pair - not judged: it gates nothing, and suspects
+# nothing. The Diagnosis screen says it too, under "LINES THAT FOLLOW EACH
+# OTHER", which the bench does not see.
+#
+# HW Detection drives D3 and D4 against each other through the bridge while
+# it writes: a -v run shows 165 fights on each, 1.53 ms in all.
+
+target  model-i revg
+fault   bridge D3 D4
+
+wait    "[WARN] Diag: crosstalk D3 - D4" 60000
+wait    "[WARN] Diag: RESULT INCONCLUSIVE" 30000
+wait    "Detect: RESULT" 60000
+wait    "opening screen 'Main Menu'" 30000
+select  "Board Rev"
+wait    "opening screen 'Board Rev'" 5000
+select  "Rev G"
+wait    "opening screen 'Main Menu'" 5000
+
+select  "About"
+wait    "opening screen 'About'" 5000
+press   RIGHT
+expect  "Report: crosstalk=D3 D4" 10000
+expect  "[WARN] Ledger: bridged D3 D4" 20000
+expect  "Report: END" 20000
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+
+select  "Diagnosis"
+expect  "[WARN] Ledger: bridged D3 D4" 20000
+expect  "Ledger: suspect=18 " 5000
+expect  "Ledger: END" 20000
+
+rules   clean
+fights  none but D3 2ms D4 2ms
+refresh below 1750
