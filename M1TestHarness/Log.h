@@ -10,6 +10,7 @@
 
 #include <ILogger.h>
 
+#include "./LogWords.h"
 #include "./PackedText.h"
 #include "./test_types.h"
 
@@ -51,6 +52,51 @@ struct NonePacked<First, Rest...> {
 // packed text: %S reads its text from flash as it is, so it stays F().
 void logPacked(ILogger::Level level, PackedText format, ...);
 
+#ifdef __AVR__
+// The same with one to four arguments of a word or less each - what most
+// lines have - passed in registers, and pushed for logPacked() in one place:
+// a variadic call pushes each argument, the level and the format, and takes
+// them off the stack again, at every call. Each argument is the word a
+// variadic call would have passed (wordOf(), LogWords.h). Three bytes of
+// stack more than logPacked() at the line, five with three arguments.
+void logWords(ILogger::Level level, PackedText format, uint16_t a);
+void logWords(ILogger::Level level, PackedText format, uint16_t a, uint16_t b);
+void logWords(ILogger::Level level, PackedText format, uint16_t a, uint16_t b, uint16_t c);
+void logWords(ILogger::Level level, PackedText format, uint16_t a, uint16_t b, uint16_t c,
+              uint16_t d);
+#endif
+
+// Whether a line's arguments go to logWords(): on the AVR, when they are
+// one to four words (WordArguments, LogWords.h). Otherwise, and on the host,
+// whose int is not a word, logPacked().
+template <typename... Args>
+struct LogWords {
+#ifdef __AVR__
+  static const bool value = WordArguments<Args...>::value;
+#else
+  static const bool value = false;
+#endif
+};
+
+// Where logInfo() and the others send a line: to logPacked(), or, when its
+// arguments are words (LogWords), to logWords().
+template <bool WORDS>
+struct LogSend {
+  template <typename... Args>
+  static void send(ILogger::Level level, PackedText format, Args... args) {
+    logPacked(level, format, args...);
+  }
+};
+#ifdef __AVR__
+template <>
+struct LogSend<true> {
+  template <typename... Args>
+  static void send(ILogger::Level level, PackedText format, Args... args) {
+    logWords(level, format, wordOf(args)...);
+  }
+};
+#endif
+
 // A line that is formatted already, as it is: where Globals.logger.infoF(
 // F("%s"), text) would copy it into a second buffer of LOG_MESSAGE_SIZE bytes
 // first (the ledger's lines, LedgerLog.h). The text is at most
@@ -60,19 +106,19 @@ void logText(ILogger::Level level, const char* text);
 template <typename... Args>
 void logInfo(PackedText format, Args... args) {
   static_assert(NonePacked<Args...>::value, "a %S argument cannot be packed: F() it");
-  logPacked(ILogger::LOGGER_LEVEL_INFO, format, args...);
+  LogSend<LogWords<Args...>::value>::send(ILogger::LOGGER_LEVEL_INFO, format, args...);
 }
 
 template <typename... Args>
 void logWarn(PackedText format, Args... args) {
   static_assert(NonePacked<Args...>::value, "a %S argument cannot be packed: F() it");
-  logPacked(ILogger::LOGGER_LEVEL_WARN, format, args...);
+  LogSend<LogWords<Args...>::value>::send(ILogger::LOGGER_LEVEL_WARN, format, args...);
 }
 
 template <typename... Args>
 void logErr(PackedText format, Args... args) {
   static_assert(NonePacked<Args...>::value, "a %S argument cannot be packed: F() it");
-  logPacked(ILogger::LOGGER_LEVEL_ERROR, format, args...);
+  LogSend<LogWords<Args...>::value>::send(ILogger::LOGGER_LEVEL_ERROR, format, args...);
 }
 
 // The level of an outcome's line: PASS info, INCONCLUSIVE a warning, FAIL
@@ -90,7 +136,7 @@ inline ILogger::Level levelOf(TestOutcome outcome) {
 template <typename... Args>
 void logByOutcome(TestOutcome outcome, PackedText format, Args... args) {
   static_assert(NonePacked<Args...>::value, "a %S argument cannot be packed: F() it");
-  logPacked(levelOf(outcome), format, args...);
+  LogSend<LogWords<Args...>::value>::send(levelOf(outcome), format, args...);
 }
 
 #endif  // LOG_H

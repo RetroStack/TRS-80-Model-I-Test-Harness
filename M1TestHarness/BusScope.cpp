@@ -10,11 +10,15 @@
 #include "./Texts.h"
 #include "./globals.h"
 
+// The lines of the takeover go to logPacked() itself, not through
+// logWords() (Log.h): the code that takes the bus stays as it is, cycle for
+// cycle.
 void reportBusRefused(const __FlashStringHelper* who) {
-  logErr(TX("Bus: not taken (%S), TEST* is already LOW"), who);
+  logPacked(ILogger::LOGGER_LEVEL_ERROR, TX("Bus: not taken (%S), TEST* is already LOW"), who);
 }
 void reportTestStaysHigh(const __FlashStringHelper* who) {
-  logErr(TX("Bus: not taken (%S), TEST* does not go LOW when driven"), who);
+  logPacked(ILogger::LOGGER_LEVEL_ERROR,
+            TX("Bus: not taken (%S), TEST* does not go LOW when driven"), who);
 }
 
 namespace {
@@ -57,7 +61,8 @@ void checkWaitBeforeTakeover(const __FlashStringHelper* who) {
     return;
   }
   waitLowSaidFor = who;
-  logWarn(TX("Bus: WAIT* is LOW (%S): taken anyway, harmless on a stock board"), who);
+  logPacked(ILogger::LOGGER_LEVEL_WARN,
+            TX("Bus: WAIT* is LOW (%S): taken anyway, harmless on a stock board"), who);
   // Every screen of the harness is a ContentScreen. Before the bus is taken,
   // as the line above: neither adds to a hold. In a console's way: the
   // screen may be one, and on a small panel the band would hide its last
@@ -83,7 +88,7 @@ void sayHeldLineDriven(const __FlashStringHelper* who) {
     return;
   }
   Globals.setHeldLineDrivenSaid();
-  logWarn(TX("Bus: %s found held, driven by %S"), line, who);
+  logPacked(ILogger::LOGGER_LEVEL_WARN, TX("Bus: %s found held, driven by %S"), line, who);
 }
 
 bool busMustNotBeTaken(const __FlashStringHelper* who, bool quiet) {
@@ -91,7 +96,8 @@ bool busMustNotBeTaken(const __FlashStringHelper* who, bool quiet) {
     return false;
   }
   if (!quiet) {
-    logErr(TX("Bus: not taken (%S), the target is an interface's outward connector"), who);
+    logPacked(ILogger::LOGGER_LEVEL_ERROR,
+              TX("Bus: not taken (%S), the target is an interface's outward connector"), who);
   }
   return true;
 }

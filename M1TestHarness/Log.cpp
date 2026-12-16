@@ -36,6 +36,30 @@ void logPacked(ILogger::Level level, PackedText format, ...) {
   LoggerAccess::logFormatted(logger, level, line);
 }
 
+#ifdef __AVR__
+// The words pushed here, once, as each caller would have pushed them: an
+// argument of two bytes or fewer reaches vsnprintf() as the same word. Not
+// inlined, or every caller would push them again.
+__attribute__((noinline)) void logWords(ILogger::Level level, PackedText format, uint16_t a) {
+  logPacked(level, format, a);
+}
+
+__attribute__((noinline)) void logWords(ILogger::Level level, PackedText format, uint16_t a,
+                                        uint16_t b) {
+  logPacked(level, format, a, b);
+}
+
+__attribute__((noinline)) void logWords(ILogger::Level level, PackedText format, uint16_t a,
+                                        uint16_t b, uint16_t c) {
+  logPacked(level, format, a, b, c);
+}
+
+__attribute__((noinline)) void logWords(ILogger::Level level, PackedText format, uint16_t a,
+                                        uint16_t b, uint16_t c, uint16_t d) {
+  logPacked(level, format, a, b, c, d);
+}
+#endif
+
 // What infoF() and the others do with a line once it is formatted.
 void logText(ILogger::Level level, const char* text) {
   ILogger& logger = Globals.logger;

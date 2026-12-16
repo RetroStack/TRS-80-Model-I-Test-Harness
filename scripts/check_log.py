@@ -3,9 +3,10 @@
 
 Every format the firmware writes a line from is found where it is handed to a log call -
 logInfo, logWarn, logErr and logByOutcome, Globals.logger's infoF, warnF, errF and debugF,
-LOG_DEBUG, the ledger's lines (LineWriter's _put in LedgerLog.h), and a function of the
-firmware's own that passes the format it is given on to one of them (KeyboardTester's
-_logRow) - as the F(), TX() or LEDGER_P() text there; each arm of a choice
+LOG_DEBUG, the ledger's lines (LineWriter's _put in LedgerLog.h), the takeover's lines
+(logPacked with its level in BusScope.cpp), and a function of the firmware's own that
+passes the format it is given on to one of them (KeyboardTester's _logRow) - as the F(),
+TX() or LEDGER_P() text there; each arm of a choice
 (`cond ? F("a") : F("b")`); or the text a name is given in the same function
 (`const __FlashStringHelper* format = F("...")`). Each one:
 
@@ -20,7 +21,7 @@ _logRow) - as the F(), TX() or LEDGER_P() text there; each arm of a choice
     lines excepted (section 3.1);
   - has no packed text (TX()) among the arguments after it, which printf would print as
     its packed bytes: logInfo, logWarn, logErr and logByOutcome refuse one when they
-    compile, Globals.logger's calls and the snprintf family do not.
+    compile, Globals.logger's calls, logPacked and the snprintf family do not.
 
 A format whose text cannot be found - a name given no F() or TX() text in its function, the
 result of a call - is a finding too: write the text at the call, or in a name there.
@@ -135,9 +136,14 @@ CALLS = {
     "logByOutcome": (1, None),
 }
 # Calls that write a line in one file only: the ledger's LineWriter (MapLink.h has a _put
-# of its own, for a character of a link).
-CALLS_IN = {"_put": ("M1TestHarness/LedgerLog.h", 1, None)}
-# The level a level argument names: the outcome of logByOutcome(), a Ledger::Level.
+# of its own, for a character of a link), and the takeover's lines, which call logPacked()
+# itself (Log.h and Log.cpp hand it formats they are given).
+CALLS_IN = {
+    "_put": ("M1TestHarness/LedgerLog.h", 1, None),
+    "logPacked": ("M1TestHarness/BusScope.cpp", 1, None),
+}
+# The level a level argument names: the outcome of logByOutcome(), a Ledger::Level, the
+# logger's own level that logPacked() takes.
 LEVEL_WORDS = {
     "TestOutcome::PASS": "INFO",
     "TestOutcome::INCONCLUSIVE": "WARN",
@@ -145,6 +151,9 @@ LEVEL_WORDS = {
     "Level::INFO": "INFO",
     "Level::WARN": "WARN",
     "Level::ERR": "ERR",
+    "ILogger::LOGGER_LEVEL_INFO": "INFO",
+    "ILogger::LOGGER_LEVEL_WARN": "WARN",
+    "ILogger::LOGGER_LEVEL_ERROR": "ERR",
 }
 # A text in flash for a format: F(), a packed TX(), and the ledger's LEDGER_P() (PSTR()).
 FORMAT_TEXT = re.compile(r"\b(?:F|TX|LEDGER_P|PSTR)\s*\(")
@@ -307,11 +316,11 @@ def texts_in(expression):
 
 def levels_of(expression):
     """The levels a level argument can name, or None where it is chosen at run time."""
-    words = re.findall(r"\b(?:TestOutcome|Level)::\w+", expression)
+    words = re.findall(r"\b(?:TestOutcome|Level|ILogger)::\w+", expression)
     if not words or any(word not in LEVEL_WORDS for word in words):
         return None
-    leftover = re.sub(r"\b(?:TestOutcome|Level)::\w+|\?|:", "", expression)
-    if re.search(r"\b(?:TestOutcome|Level)\b", leftover):
+    leftover = re.sub(r"\b(?:TestOutcome|Level|ILogger)::\w+|\?|:", "", expression)
+    if re.search(r"\b(?:TestOutcome|Level|ILogger)\b", leftover):
         return None
     return {LEVEL_WORDS[word] for word in words}
 
@@ -489,9 +498,9 @@ def source_findings(files, tags):
         for fmt in texts:
             checked += 1
             findings.extend(format_findings(spot, fmt, levels, tags))
-        if name == "logByOutcome" and any("TX(" in arg for arg in rest):
-            findings.append("%s: a packed text (TX) among the arguments of logByOutcome: it "
-                            "prints its packed bytes; F() it" % spot)
+        if name in ("logByOutcome", "logPacked") and any("TX(" in arg for arg in rest):
+            findings.append("%s: a packed text (TX) among the arguments of %s: it prints its "
+                            "packed bytes; F() it" % (spot, name))
     for rel, text in sorted(files.items()):
         code = without_comments(text)
         for match in PRINTF_CALL.finditer(code):

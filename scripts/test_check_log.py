@@ -3,10 +3,10 @@
 
 Each log line the firmware writes has to reach rule 20 whatever form its format takes - a
 literal, an arm of a choice, a name given its text in the function, the format a function
-of the firmware's own hands on, the ledger's lines - and each rule has to fail on a line
-that breaks it: a tag not in the table, a RESULT without a verdict, a verdict at another
-level, a line over 100 characters, a packed text among printf's arguments, a format whose
-text cannot be found. The sources here are planted, a few lines each, as the firmware
+of the firmware's own hands on, the ledger's lines, the takeover's - and each rule has to
+fail on a line that breaks it: a tag not in the table, a RESULT without a verdict, a
+verdict at another level, a line over 100 characters, a packed text among printf's
+arguments, a format whose text cannot be found. The sources here are planted, a few lines each, as the firmware
 writes them. And a scenario's step that expects, counts or refuses a text no format prints
 is a finding, but for a text composed at run time.
 """
@@ -123,6 +123,22 @@ class EveryFormIsRead(unittest.TestCase):
             "M1TestHarness/LedgerLog.h:3: tag Ledgr is not in conventions 3.1",
             'M1TestHarness/LedgerLog.h:5: "Ledger: RESULT FAIL": FAIL written at INFO, not at ERR '
             "(conventions 3.2)"])
+
+    def test_the_takeovers_lines_at_their_level(self):
+        source = (
+            "void reportBusRefused(const __FlashStringHelper* who) {\n"
+            '  logPacked(ILogger::LOGGER_LEVEL_ERROR, TX("Bsu: not taken (%S)"), who);\n'
+            '  logPacked(ILogger::LOGGER_LEVEL_INFO, TX("Diag: RESULT FAIL"));\n'
+            '  logPacked(ILogger::LOGGER_LEVEL_WARN, TX("Diag: %S"), TX("held"));\n'
+            "}\n")
+        self.assertEqual(findings(source), [])  # logPacked() is the takeover's in BusScope.cpp
+        found = check_log.source_findings({"M1TestHarness/BusScope.cpp": source}, TAGS)[0]
+        self.assertEqual(found, [
+            "M1TestHarness/BusScope.cpp:2: tag Bsu is not in conventions 3.1",
+            'M1TestHarness/BusScope.cpp:3: "Diag: RESULT FAIL": FAIL written at INFO, not at ERR '
+            "(conventions 3.2)",
+            "M1TestHarness/BusScope.cpp:4: a packed text (TX) among the arguments of logPacked: "
+            "it prints its packed bytes; F() it"])
 
     def test_comments_and_definitions_are_not_calls(self):
         found = findings(
@@ -282,8 +298,8 @@ class TheFirmware(unittest.TestCase):
         self.assertEqual(unread, [])
         names = {name for _, name, _, _, _ in calls}
         # Each form the firmware uses: printf's, the packed calls, an outcome's, the
-        # ledger's, and a function of its own that hands its format on.
-        for name in ("infoF", "logInfo", "logByOutcome", "_put", "_logRow"):
+        # ledger's, the takeover's, and a function of its own that hands its format on.
+        for name in ("infoF", "logInfo", "logByOutcome", "_put", "logPacked", "_logRow"):
             self.assertIn(name, names)
 
 
