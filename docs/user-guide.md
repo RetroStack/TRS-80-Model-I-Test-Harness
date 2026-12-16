@@ -161,6 +161,11 @@ Together they single out a stock Rev G and a Rev A. Rev D and Rev E look the sam
 connector. A Rev G with the lower-case modification looks like a Japanese board. A board
 that is off gives no hint at all.
 
+The Board Rev menu shows the same hint where you choose: once HW Detection has run, the
+rows that fit say `fits` - Rev D and Rev E both, or all five TEC boards - and the row that
+is set keeps its `<`. No row says it where the hint rules nothing out, or where nothing
+fits. Choosing still sets nothing but what you choose.
+
 ## Target
 
 What is at the other end of the cable. The forty pins are the same whatever it is, so the

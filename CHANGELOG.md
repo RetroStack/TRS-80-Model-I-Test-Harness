@@ -635,6 +635,11 @@ new, which makes it a minor version.
   logs `Detect: memory above 16K, Target says no interface`; Diagnosis says it with how to
   set Target, and logs `Ledger: table assumes no interface, 48KB answered` after the
   ledger's `END`. A new scenario, `ledger-48k-model-i`.
+- Board Rev marks the rows that fit what HW Detection saw. The hint - pin 39, `RAS*` and
+  `CAS*` under `TEST*`, bit 6 of video RAM - was shown on HW Detection's page and in
+  Diagnosis, not where the revision is chosen: the rows that fit now say `fits` (Rev D and
+  Rev E together, the five TEC boards together), the row that is set keeps `<`, and none
+  says it where the hint rules nothing out. It sets nothing.
 - All 1st Char says what the monitor shows: "Same as All @" on a US board, where it said
   "Every cell: 0x00" - a stock board makes bit 6 of video RAM from bits 5 and 7, so the 0
   written reads back as 0x40 and shows an `@`, and with the lower-case modification the 0

@@ -83,8 +83,8 @@ Started in the code and not complete. These are to be finished, not removed.
 - [ ] **Board revision.** The revision is selected by hand. The RAM suites use it: a Japanese
       board (TEC) gets its own IC names and has all eight bits of video RAM tested. HW
       Detection says which revisions fit what it sees - pin 39, what the board holds under
-      `TEST*`, bit 6 of video RAM - and warns when the setting is not among them; it sets
-      nothing. A stock Rev G and a Rev A are singled out; Rev D and E look the same from the
+      `TEST*`, bit 6 of video RAM - and warns when the setting is not among them; the Board
+      Rev menu marks the rows that fit (`fits`, 1.8.0); it sets nothing. A stock Rev G and a Rev A are singled out; Rev D and E look the same from the
       connector. Open: a parts table for the boards other than Rev G (Diagnosis names
       parts on Rev G only), and the Japanese boards, of which there is no model.
 - [ ] **Target and an interface's outward connector with the Model I off.** Target tells the

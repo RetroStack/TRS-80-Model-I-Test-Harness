@@ -121,6 +121,29 @@ void test_a_setting_that_does_not_fit_is_said_and_no_setting_is_not() {
                                                RevisionHints::REV_G | RevisionHints::JAPANESE));
 }
 
+// The Board Rev menu's "fits": each revision in a set that narrows, the
+// five Japanese boards together; none where every board fits, where none
+// does or HW Detection has not run (0), and never Unknown.
+void test_the_rows_that_fit_are_those_of_a_set_that_narrows() {
+  const uint8_t older = RevisionHints::REV_A | RevisionHints::REV_D | RevisionHints::REV_E;
+  TEST_ASSERT_TRUE(RevisionHints::fits(BoardRevision::REV_D, older));
+  TEST_ASSERT_TRUE(RevisionHints::fits(BoardRevision::REV_A, older));
+  TEST_ASSERT_FALSE(RevisionHints::fits(BoardRevision::REV_G, older));
+  TEST_ASSERT_FALSE(RevisionHints::fits(BoardRevision::REV_TEC_10, older));
+  const uint8_t ground = RevisionHints::REV_G | RevisionHints::JAPANESE;
+  TEST_ASSERT_TRUE(RevisionHints::fits(BoardRevision::REV_G, ground));
+  TEST_ASSERT_TRUE(RevisionHints::fits(BoardRevision::REV_TEC_10, ground));
+  TEST_ASSERT_TRUE(RevisionHints::fits(BoardRevision::REV_TEC_50, ground));
+  TEST_ASSERT_FALSE(RevisionHints::fits(BoardRevision::REV_E, ground));
+  for (uint8_t revision = 0; revision < BOARD_REVISION_COUNT; revision++) {
+    TEST_ASSERT_FALSE_MESSAGE(RevisionHints::fits((BoardRevision)revision, RevisionHints::ALL),
+                              "nothing ruled out");
+    TEST_ASSERT_FALSE_MESSAGE(RevisionHints::fits((BoardRevision)revision, 0),
+                              "none fits, or not run");
+    TEST_ASSERT_FALSE(RevisionHints::fits(BoardRevision::UNKNOWN, (uint8_t)(1u << revision % 5)));
+  }
+}
+
 void test_every_set_is_said_and_fits_its_buffer() {
   for (uint8_t boards = 0; boards <= RevisionHints::ALL; boards++) {
     char text[64];
@@ -269,6 +292,7 @@ int main(int, char**) {
   RUN_TEST(test_seven_bits_of_video_ram_is_not_a_japanese_board);
   RUN_TEST(test_signs_that_fit_no_board_together_give_none);
   RUN_TEST(test_a_setting_that_does_not_fit_is_said_and_no_setting_is_not);
+  RUN_TEST(test_the_rows_that_fit_are_those_of_a_set_that_narrows);
   RUN_TEST(test_every_set_is_said_and_fits_its_buffer);
   RUN_TEST(test_what_a_rev_a_holds_is_forgiven_on_a_rev_a_and_nothing_else_is);
   RUN_TEST(test_the_rev_a_model_shows_exactly_that_pattern_and_the_others_none_of_it);

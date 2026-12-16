@@ -83,6 +83,7 @@ CUT = {
 # names every row of its menu. The main menu's are row_widths()'s, Signal Gen's and the
 # Song Player's value_problems()'s.
 ROW_VALUES = {
+    "Board Rev": {"*": ["<", "fits"], "Unknown": ["<"], "Rev A": ["<", "again", "fits"]},
     "DRAM": {"DRAM Size": ["not set", "48KB*"], "DRAM Tests": ["mark", "again"]},
     "ROM": {"ROM Detection": ["mark"], "ROM Dump": ["again"]},
     "Cassette": {"Cass. Tests": ["mark", "again"], "Motor Relay": ["on/off", "no bus"]},

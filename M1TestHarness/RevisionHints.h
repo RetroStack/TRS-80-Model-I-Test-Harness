@@ -153,6 +153,14 @@ inline bool narrows(uint8_t boards) {
   return boards != ALL;
 }
 
+// Whether a revision is among the boards that fit, where that says
+// something: not where every board fits (nothing was seen) or none does (the
+// signs contradict each other, or HW Detection has not run). The Board Rev
+// menu marks those rows "fits". A comparison of masks, no switch.
+inline bool fits(BoardRevision revision, uint8_t boards) {
+  return narrows(boards) && (setOf(revision) & boards) != 0;
+}
+
 // The set in words: "Rev G", "Rev A, D or E", "Rev G or Japanese". At most
 // 27 characters.
 const uint8_t TEXT_SIZE = 28;
