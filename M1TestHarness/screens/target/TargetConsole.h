@@ -53,6 +53,7 @@ class TargetConsole : public ConsoleScreen {
   bool _ready;                     // it has asked and proposed: buttons count
   bool _scanHeard;                 // the ROM's keyboard scan, heard before the bus was taken
   Target::Kind _choice;
+  Target::Kind _proposal;  // what it looked like, shown again after UP and DOWN
   OneShotTimer _autoForward;
 };
 

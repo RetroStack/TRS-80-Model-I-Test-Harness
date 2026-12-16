@@ -263,9 +263,9 @@ new, which makes it a minor version.
   keeps a band under it for its prompt. Pages of six lines and more waited, and the press
   meant for the screen only turned them. MENU on the first page reaches the main menu again,
   where Target and the bus check started; the first page, Target and the bus check's intro
-  are five lines or fewer there. Target shows the proposal and the buttons in footer form,
-  `UP/DN:Change SEL:OK` (its signs stay in the log), and a screen that cannot take the bus
-  says why in one line.
+  are five lines or fewer there. Target shows the proposal and the buttons in a short form,
+  `UP/DN: change. Other: take it.` (its signs stay in the log), and a screen that cannot take
+  the bus says why in one line.
 - Every judged test shows its last result beside its menu rows. The main menu's Exp
   Interface row takes EI Writes in with EI Check and EI RAM: an EI Writes FAIL showed `PASS`
   there, behind the other two. The main menu's Cassette row and the ROM menu's ROM Detection
@@ -491,6 +491,15 @@ new, which makes it a minor version.
 - About shows the least free memory since the start, "Least free since start: 702 bytes" -
   the report's `minFree=`, the figure troubleshooting asks for when the harness ran out of
   RAM - so that a photograph of About has it.
+- Target's UP and DOWN start a page of their own on every panel: "LOOKS LIKE:" what it
+  proposed, "YOU SAY:" the choice, the buttons and, from the main menu, the warning about the
+  ledger. The larger panels added a "YOU SAY:" line per press until the page was full, and the
+  press after that only turned it: a new scenario, `target-choice-pages`, presses DOWN
+  twenty-one times and SELECT, which took the target set before on a 480x320 panel. On the
+  small panels the buttons are a sentence, "UP/DN: change. MENU: keep. Other: take it.", where
+  `UP/DN:Change SEL:OK` and `M:Back` said less than the buttons do, and "Forgets the ledger."
+  comes only where the choice is another target than the one set: taking the same one keeps
+  the ledger. The larger panels keep their texts.
 
 ### Report and log format
 

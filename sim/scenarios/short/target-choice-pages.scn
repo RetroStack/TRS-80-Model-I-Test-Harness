@@ -1,0 +1,29 @@
+name    A Rev G, Target opened from the menu: DOWN pressed twenty-one times, each choice on a page of its own, and SELECT takes the last
+
+# Until 1.8.0 a panel larger than 128 pixels added a "YOU SAY:" line to
+# Target's page for every press of UP or DOWN. Once the page was full, the
+# press after that only turned it: here the twenty-first DOWN, so that
+# SELECT took the choice before it, the target as it was set. Each press
+# now starts a page of its own - what it looked like, what the operator
+# says, the prompt - on every panel.
+
+target  model-i revg
+
+expect  "Target: RESULT proposed=Model I" 30000
+press   SELECT
+expect  "Config: target not set -> Model I" 5000
+wait    "opening screen 'Main Menu'" 120000
+
+select  "Target"
+expect  "Target: START from=menu" 5000
+expect  "Target: RESULT proposed=Model I" 30000
+# Model I, Model I + EI, EI alone, EI outward, nothing, and round again: the
+# twenty-first is Model I + EI.
+press   DOWN 21
+press   SELECT
+expect  "Config: target Model I -> Model I + EI" 5000
+wait    "opening screen 'Main Menu'" 5000
+
+rules   clean
+fights  none
+refresh below 1750

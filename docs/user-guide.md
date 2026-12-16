@@ -181,16 +181,19 @@ line is held, it asks one thing more, which writes: whether memory answers at `8
 | nothing | No sign at all |
 | EI outward? | `RD*` moves and `RAS*` never does: the cable is on the outward connector of an Expansion Interface, whose own buffers drive the bus there - or on a Model I whose `RAS*` does not reach the cable. It waits for a button, and **nothing takes the bus while this is the target** - but for Target itself once `RAS*` moves: then the cable has been moved, and it asks again. Opened again while `RAS*` is still, it asks nothing and proposes EI outward again |
 
-UP and DOWN change the proposal; any other button takes it. Opened from the main menu, it
-shows what is set as well, and MENU goes back with that left as it is. Nothing is closed to you because
+UP and DOWN change the proposal; any other button takes it. Each press shows a page of its
+own: what it looked like (`LOOKS LIKE:`), what you say (`YOU SAY:`) and the buttons. Opened
+from the main menu, it shows what is set as well, and MENU goes back with that left as it is. Nothing is closed to you because
 of what is set here, with the one exception above. Setting another target forgets what the
 tests recorded for the parts ledger, and the results beside the menu rows: it is another
 machine.
 
 On a panel 128 pixels high or lower the page is the proposal and the buttons only -
-`LOOKS: Model I` and `UP/DN:Change SEL:OK` - with a line above them where something stopped
-the questions; what is set is on the main menu's Target row, and the signs it heard are in
-the log (`Target: ras=...`).
+`LOOKS: Model I` and `UP/DN: change. Other: take it.`, from the main menu `UP/DN: change.
+MENU: keep. Other: take it.` and, where the choice is another target than the one set and
+the ledger holds something, `Forgets the ledger.` - with a line above them where something
+stopped the questions; what is set is on the main menu's Target row, and the signs it heard
+are in the log (`Target: ras=...`).
 
 What it cannot see:
 

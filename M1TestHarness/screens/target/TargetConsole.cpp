@@ -16,6 +16,7 @@
 #include "../../ScreenFactory.h"
 #include "../../StatusLed.h"
 #include "../../TargetMemory.h"
+#include "../../TargetPage.h"
 #include "../../Texts.h"
 #include "../../globals.h"
 #include "../../memory_map.h"
@@ -60,7 +61,8 @@ TargetConsole::TargetConsole(bool onRequest)
       _onRequest(onRequest),
       _ready(false),
       _scanHeard(false),
-      _choice(Target::Kind::NOTHING) {
+      _choice(Target::Kind::NOTHING),
+      _proposal(Target::Kind::NOTHING) {
   setTitleF(ScreenName::target());
   // From the main menu MENU goes back, the setting as it was; at boot every
   // button but UP and DOWN takes the proposal, and M:Back is left out.
@@ -84,9 +86,10 @@ void TargetConsole::_executeOnce() {
 // On a panel 128 pixels high or lower the question stands while the
 // questions run, and the page is then a small form of at most five lines,
 // which a page that can wait holds there (Paging::pageLines()): a line on
-// what stopped the questions, if anything did, the proposal and the
-// buttons. A longer page waited for a button before the boot's timer was
-// armed, and the press that answered only turned it.
+// what stopped the questions, if anything did, the proposal, and the
+// buttons in two lines (TargetPage.h). A longer page waited for a button
+// before the boot's timer was armed, and the press that answered only
+// turned it.
 void TargetConsole::_ask() {
   const bool small = isSmallDisplay();
   enum class Stopped : uint8_t { NOT, OUTWARD_SEEN, OUTWARD_KEPT, BUS_REFUSED };
@@ -167,6 +170,7 @@ void TargetConsole::_ask() {
     // takes the proposal: either would drop busMustNotBeTaken()'s guard.
     _choice = Target::Kind::PASS_THROUGH;
   }
+  _proposal = _choice;  // what LOOKS LIKE says on the pages after UP and DOWN too
   logInfo(TX("Target: RESULT proposed=%S"), Globals.getTargetString(_choice));
 
   if (small) {
@@ -241,39 +245,27 @@ void TargetConsole::_ask() {
 
 // What the buttons do. Opened from the main menu MENU leaves the setting as
 // it is; another target than the one set forgets what the tests recorded.
-// On the small panels, in the form of the footers they lack: a line each.
+// On the small panels, which have no footer, in their short forms
+// (TargetPage.h).
 void TargetConsole::_printPrompt() {
-  setInk(*this, Ink::PROMPT);
-  if (isSmallDisplay()) {
-    printLine(*this, TX("UP/DN:Change SEL:OK"));
-    if (_onRequest) {
-      println(Hint::back());
-      if (Ledger::hasAnything()) {
-        printLineIn(*this, Ink::WARN, TX("Change forgets ledger"));
-      }
-    }
-    return;
-  }
-  if (!_onRequest) {
-    printWrapped(*this, TX("UP, DOWN: something else. Any other button: this is it."));
-    return;
-  }
-  printWrapped(*this, TX("UP, DOWN: something else. MENU: leave it as it is. Any other button: "
-                         "this is it."));
-  if (Ledger::hasAnything()) {
-    printWrappedIn(*this, Ink::WARN,
-                   TX("Another target than the one set forgets the parts ledger."));
+  const bool small = isSmallDisplay();
+  printPrompt(*this, TargetPage::prompt(small, _onRequest));
+  if (TargetPage::warns(small, _onRequest, Ledger::hasAnything(), _choice != Globals.getTarget())) {
+    printWrappedIn(*this, Ink::WARN, TargetPage::ledgerWarning(small));
   }
 }
 
-// "LOOKS: Model I + EI?" is 20 characters, the longest on a small panel.
+// What it looked like, or what the operator says: "LOOKS: Model I + EI?"
+// and "YOU SAY: Model I + EI" are 20 and 21 characters, the longest on a
+// small panel.
 void TargetConsole::_printChoice(bool proposed) {
-  setInk(*this, Target::needsConfirmation(_choice) ? Ink::WARN : Ink::VALUE);
+  const Target::Kind kind = proposed ? _proposal : _choice;
+  setInk(*this, Target::needsConfirmation(kind) ? Ink::WARN : Ink::VALUE);
   printText(*this, !proposed          ? TX("YOU SAY: ")
                    : isSmallDisplay() ? TX("LOOKS: ")
                                       : TX("LOOKS LIKE: "));
-  print(Globals.getTargetString(_choice));
-  println(proposed && Target::needsConfirmation(_choice) ? F("?") : F(""));
+  print(Globals.getTargetString(kind));
+  println(proposed && Target::needsConfirmation(kind) ? F("?") : F(""));
 }
 
 Screen* TargetConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
@@ -303,15 +295,13 @@ Screen* TargetConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t of
         (action & DOWN_ANY) ? (uint8_t)((at + 1) % count) : (uint8_t)((at + count - 1) % count);
     _choice = (Target::Kind)(first + next);
     _autoForward.cancel();  // the operator is choosing
-    if (isSmallDisplay()) {
-      // A page of its own: appended, the choices would fill a page of five
-      // lines and wait.
-      Paging::newPage(*this);
-      _printChoice(false);
-      _printPrompt();
-    } else {
-      _printChoice(false);
-    }
+    // A page of its own on every panel: what it looked like, what the
+    // operator says, the prompt and the warning. Appended, the choices
+    // filled the page, and the press after that only turned it.
+    Paging::newPage(*this);
+    _printChoice(true);
+    _printChoice(false);
+    _printPrompt();
     return nullptr;
   }
   if (action & BUTTON_ANY) {
