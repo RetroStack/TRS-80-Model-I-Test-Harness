@@ -190,7 +190,10 @@ __attribute__((noinline)) void drawMap(uint8_t n) {
   M1Shield.display();
 }
 
-bool drawLink(uint8_t n) {
+// Not inlined: its link, its matrix and the encoder's codewords (about
+// 650 B) would sit in DiagnosisConsole::_executeOnce()'s frame, under the
+// ledger it reads and logs in its other modes.
+__attribute__((noinline)) bool drawLink(uint8_t n) {
   const uint8_t board = boardAt(n);
   char link[Ledger::MAP_LINK_SIZE];
   if (!Ledger::mapLinkOf(board, link, sizeof(link))) {
