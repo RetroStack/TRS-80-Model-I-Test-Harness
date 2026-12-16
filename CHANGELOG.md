@@ -478,6 +478,19 @@ new, which makes it a minor version.
   "INCONCLUSIVE (timeout)", break between words; and "Requests 37E0:", "RS-232 E8-EB:",
   "Failed passes:" and "Writes to the ROM:" put their values under them where the two do
   not fit. The larger panels show what they showed.
+- The cassette tests, the VRAM suite and About no longer break a word or a number on the
+  128x64 panels either. A cassette step's word goes under its name where the two do not fit,
+  "Motor relay..." over "NO ANSWER", what the step measured breaks between words, the counts
+  put "no answer" under the rest, and "Stopped before step 11 of 11." no longer breaks
+  inside its number. The VRAM suite's range stands over "(1KB), 19 passes". About's version and credits are sentences,
+  its repository breaks after a "/" or a "-" ("github.com/" over "RetroStack/", where
+  "github.com/RetroStac" stood over "k/"), the display's name and DRAM go under their labels
+  where they do not fit, and on 21 and 26 columns the memory lines take a short form,
+  "Free: 1234B": on a 128x64 panel About is six pages, not seven. The larger panels show
+  what they showed.
+- About shows the least free memory since the start, "Least free since start: 702 bytes" -
+  the report's `minFree=`, the figure troubleshooting asks for when the harness ran out of
+  RAM - so that a photograph of About has it.
 
 ### Report and log format
 

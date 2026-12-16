@@ -115,6 +115,21 @@ inline uint16_t notPassedLine(uint8_t nameLength, uint8_t wordLength) {
   return (uint16_t)(2 + nameLength + 2 + wordLength);
 }
 
+// The cassette tests' counts, "Passed 10, failed 1, no answer 0": 32 at
+// most, as the counts of the eleven steps take four digits together at
+// most. Where they do not fit, "no answer" and its count go under the rest
+// (valueBreak()), never "no" at the end of one line and "answer" on the
+// next: the rest, "no answer 11", is 12 at most, and what goes before it,
+// "Passed 10, failed 1, ", 21.
+const uint8_t CASSETTE_COUNTS_LEAD = 21;
+const uint8_t CASSETTE_COUNTS_REST = 12;
+
+// The VRAM suite's introduction, "Video RAM 3C00-3FFF (1KB), 19 passes":
+// the range and a space, 20, and the size and the passes, 16 at most, which
+// go under the range where the two do not fit (valueBreak()).
+const uint8_t VRAM_INTRO_LEAD = 20;
+const uint8_t VRAM_INTRO_REST = 16;
+
 // A list of names after a lead, "IC References: Z48,Z47,...": whether a
 // name of `length` and its comma still fit a line that has `used` columns.
 inline bool nameFits(uint8_t used, uint8_t length, uint8_t columns) {
@@ -130,11 +145,30 @@ inline bool eiRowOnOneLine(uint8_t columns) {
 
 // About's display line, "Display: ST7796S 480x320 (480x320)": the driver's
 // name, which tells the images apart, and the size in brackets where the
-// line has room for both. The name alone fits every panel but the two OLEDs:
-// on their 21 columns the library's names since 2.x, "SSD1306 128x64 SPI",
-// take a second line.
+// line has room for both. The name alone fits beside its label on every
+// panel but the two OLEDs: on their 21 columns the library's names since
+// 2.x, "SSD1306 128x64 SPI", go under it (valueBreak()).
+const uint8_t ABOUT_DISPLAY_LABEL = 9;  // "Display: "
 inline bool displaySizeFits(uint8_t columns, uint8_t nameLength, uint8_t sizeLength) {
-  return (uint16_t)9 + nameLength + 2 + sizeLength + 1 <= columns;
+  return (uint16_t)ABOUT_DISPLAY_LABEL + nameLength + 2 + sizeLength + 1 <= columns;
+}
+
+// About's line of the board and the DRAM, "Board: Rev G   DRAM: 16KB", from
+// the lengths of the two values: whether it fits. Where it does not - on 21
+// columns, and "Board: Unknown   DRAM: not set", 30, on 26 - DRAM goes on a
+// line of its own.
+inline bool boardAndDramFit(uint8_t columns, uint8_t boardLength, uint8_t dramLength) {
+  return fitsOnLine(columns, (uint16_t)(7 + boardLength + 9 + dramLength));
+}
+
+// About's memory: "Free, heap to stack:", "Least free since start:", "Used,
+// at most:", "Usage, at most:" and their values, indented one; the longest,
+// " Least free since start: 8191 bytes", is 35. Where it does not fit, all
+// four take their short form, " Least free: 8191B" (18 at most), so that
+// none breaks inside a word or a number: on 21 and 26 columns.
+const uint8_t ABOUT_MEMORY_LINE = 35;
+inline bool aboutMemoryShort(uint8_t columns) {
+  return !fitsOnLine(columns, ABOUT_MEMORY_LINE);
 }
 
 }  // namespace ConsoleFit

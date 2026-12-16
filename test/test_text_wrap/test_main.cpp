@@ -114,11 +114,21 @@ void test_the_small_welcome_fits_a_page_that_waits() {
       count);
 }
 
-void test_a_word_longer_than_the_line_is_cut_at_the_edge() {
-  TEST_ASSERT_EQUAL_STRING("TRS-80-Model-I-Test-H|arness",
+// A word longer than the line - a link, About's repository - ends the line
+// after its last "/" or "-" that fits, where it can be read on: never
+// "github.com/RetroStac" over "k/" (1.7.0). One without either is cut at
+// the edge, as the console would cut it.
+void test_a_word_longer_than_the_line_breaks_after_a_slash_or_a_hyphen() {
+  TEST_ASSERT_EQUAL_STRING("TRS-80-Model-I-Test-|Harness",
                            wrapped("TRS-80-Model-I-Test-Harness", 21));
-  TEST_ASSERT_EQUAL_STRING("see|TRS-80-Model-I-Test-H|arness now",
+  TEST_ASSERT_EQUAL_STRING("see|TRS-80-Model-I-Test-|Harness now",
                            wrapped("see TRS-80-Model-I-Test-Harness now", 21));
+  TEST_ASSERT_EQUAL_STRING("github.com/|RetroStack/", wrapped("github.com/RetroStack/", 20));
+  TEST_ASSERT_EQUAL_STRING("github.com/RetroStack/", wrapped("github.com/RetroStack/", 22));
+  TEST_ASSERT_EQUAL_STRING("ABCDEFGHIJ|KLMNOP", wrapped("ABCDEFGHIJKLMNOP", 10));
+  // A space before the word still ends the line first.
+  TEST_ASSERT_EQUAL_STRING("Repository:|github.com/|RetroStack/",
+                           wrapped("Repository: github.com/RetroStack/", 20));
 }
 
 // A text put together at run time, with a number in it, breaks between its
@@ -145,7 +155,7 @@ int main(int, char**) {
   RUN_TEST(test_a_line_ends_at_the_last_space_that_fits);
   RUN_TEST(test_the_same_text_fits_every_width);
   RUN_TEST(test_the_small_welcome_fits_a_page_that_waits);
-  RUN_TEST(test_a_word_longer_than_the_line_is_cut_at_the_edge);
+  RUN_TEST(test_a_word_longer_than_the_line_breaks_after_a_slash_or_a_hyphen);
   RUN_TEST(test_a_text_in_ram_breaks_between_its_words);
   RUN_TEST(test_a_line_break_in_the_text_is_kept);
   RUN_TEST(test_several_spaces_do_not_make_empty_lines);

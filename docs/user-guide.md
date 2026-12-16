@@ -899,7 +899,9 @@ The chips are named as in the DRAM tests: bit 0 to 7 are `Z16` down to `Z9` at `
 ## About, Shield Test, Help
 
 - **About** - version, build, library version, the display's driver (and its size where the
-  line has room), settings, free memory. **`RT` sends a report to the serial port**: the
+  line has room), settings, and memory: free now, and the least free since the start - the
+  report's `minFree=`, which a question about memory needs. On 21 and 26 columns its lines
+  take a short form, `Least free: 702B`. **`RT` sends a report to the serial port**: the
   same, how the firmware was built (`path=`, and the library's commit, `libraryId=`) and what
   each test said when it last ran, between `Report: BEGIN` and `Report: END`. Paste it into
   a bug report.

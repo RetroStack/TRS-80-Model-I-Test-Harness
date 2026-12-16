@@ -46,8 +46,9 @@ press   MENU
 wait    "opening screen 'Main Menu'" 5000
 select  "About"
 wait    "opening screen 'About'" 5000
-# About fills seven: RIGHT turns six, and the seventh sends the report.
-oled    press RIGHT 6
+# About fills six pages, seven until 1.8.0 gave it a short form: RIGHT turns
+# five, and the sixth sends the report.
+oled    press RIGHT 5
 press   RIGHT
 expect  "Report: END" 20000
 # The firmware's own low-water mark: the room neither heap nor stack has

@@ -185,11 +185,12 @@ void CassetteTestSuiteConsole::_runAllTests() {
     detail[0] = '\0';
     steps[done] = _runStep(done, detail);
 
-    const __FlashStringHelper* verdict = _printStepResult(steps[done]);
+    // The name and "... ": the word goes under them where the two do not fit.
+    const __FlashStringHelper* verdict =
+        _printStepResult(steps[done], (uint8_t)(strlen_P((PGM_P)name) + 4));
     if (detail[0] != '\0') {
       setTextInk(*this);
-      print(F("  "));
-      println(detail);
+      printWrappedRam(*this, detail, 2);
     }
 
     // One line per step, as it ends, with what the screen shows. The bus is
@@ -211,12 +212,12 @@ void CassetteTestSuiteConsole::_runAllTests() {
   if (done < STEP_COUNT) {
     println();
     printNoVerdict(*this, Text::aborted());
-    setTextInk(*this);
-    printText(*this, TX("Stopped before step "));
-    print(done + 1);
-    printText(*this, TX(" of "));
-    print(STEP_COUNT);
-    println('.');
+    printWrapped(*this, Sentence()
+                            .add(TX("Stopped before step "))
+                            .add((uint8_t)(done + 1))
+                            .add(TX(" of "))
+                            .add(STEP_COUNT)
+                            .add(F(".")));
     printPrompt(*this, Text::pressMenuForBack());
     keepNoOutcome(TestArea::CASSETTE);  // no verdict: no mark
     logWarn(TX("Cassette: RESULT ABORTED step=%u ms=%lu"), (unsigned int)(done + 1), elapsedMs);
@@ -255,7 +256,9 @@ void CassetteTestSuiteConsole::_runAllTests() {
   print(passed);
   printText(*this, TX(", failed "));
   print(failed);
-  printText(*this, TX(", no answer "));
+  print(F(", "));
+  breakForValue(*this, ConsoleFit::CASSETTE_COUNTS_LEAD, ConsoleFit::CASSETTE_COUNTS_REST);
+  printText(*this, TX("no answer "));
   println(noAnswer);
 
   if (outcome == TestOutcome::INCONCLUSIVE) {
@@ -334,9 +337,13 @@ CassetteChecks::Step CassetteTestSuiteConsole::_runStep(uint8_t index, char* det
   }
 }
 
-// What a step found, ending its line. A step that only drives outputs says
-// so: nothing came back that could be judged. Returns the word, for the log.
-const __FlashStringHelper* CassetteTestSuiteConsole::_printStepResult(CassetteChecks::Step result) {
+// What a step found, ending its line after the `used` columns of the step's
+// name - or under it, where the two do not fit (breakForValue()): "Motor
+// relay..." over "NO ANSWER" on 21 columns. A step that only drives outputs
+// says so: nothing came back that could be judged. Returns the word, for the
+// log.
+const __FlashStringHelper* CassetteTestSuiteConsole::_printStepResult(CassetteChecks::Step result,
+                                                                      uint8_t used) {
   const __FlashStringHelper* text = F("DONE (no check)");
   uint16_t ink = Ink::TEXT;
   switch (result) {
@@ -356,6 +363,7 @@ const __FlashStringHelper* CassetteTestSuiteConsole::_printStepResult(CassetteCh
       break;
   }
   setInk(*this, ink);
+  breakForValue(*this, used, (uint8_t)strlen_P((PGM_P)text));
   println(text);
   return text;
 }

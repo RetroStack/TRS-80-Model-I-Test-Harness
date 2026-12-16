@@ -390,6 +390,127 @@ void test_the_other_label_and_value_lines_fit_every_panel() {
   TEST_ASSERT_EQUAL_UINT8(ConsoleFit::EI_ROW, length("Drive 0 selected: READY     PASS"));
 }
 
+// The cassette tests' lines (CassetteTestSuiteConsole.cpp): a step's word
+// after its name and "... " where the two fit, else under them, "Motor
+// relay..." over "NO ANSWER" on 21 columns; the counts with "no answer" and
+// its count under the rest where the line does not fit, never "no" at the
+// end of one line and "answer" on the next. The VRAM suite's introduction:
+// the size and the passes under the range.
+void test_the_cassette_and_vram_lines_fit_every_panel() {
+  const char* const names[] = {"Motor relay",     "Contacts at rest", "Output levels",
+                               "Input flip-flop", "Output at rest",   "Output held",
+                               "Crosstalk",       "Relay pattern",    "Input pulse rates",
+                               "Input levels",    "Endurance"};
+  const char* const words[] = {"PASS", "FAIL", "NO ANSWER", "DONE (no check)"};
+  TEST_ASSERT_EQUAL_UINT8(ConsoleFit::VRAM_INTRO_LEAD, length("Video RAM 3C00-3FFF "));
+  TEST_ASSERT_EQUAL_UINT8(ConsoleFit::VRAM_INTRO_REST, length("(1KB), 19 passes"));
+  for (uint8_t i = 0; i < Panels::COUNT; i++) {
+    const Panels::Panel& panel = Panels::ALL[i];
+    const uint8_t columns = ConsoleFit::columns(panel.width);
+    for (const char* name : names) {
+      for (const char* word : words) {
+        assertLabelledFits(columns, (uint8_t)(length(name) + length("... ")), length(word), name);
+      }
+    }
+    // Every count the eleven steps can give.
+    const uint8_t at = ConsoleFit::valueBreak(columns, ConsoleFit::CASSETTE_COUNTS_LEAD,
+                                              ConsoleFit::CASSETTE_COUNTS_REST);
+    for (uint8_t passed = 0; passed <= 11; passed++) {
+      for (uint8_t failed = 0; passed + failed <= 11; failed++) {
+        for (uint8_t noAnswer = 0; passed + failed + noAnswer <= 11; noAnswer++) {
+          char lead[32];
+          char rest[32];
+          snprintf(lead, sizeof(lead), "Passed %u, failed %u, ", passed, failed);
+          snprintf(rest, sizeof(rest), "no answer %u", noAnswer);
+          TEST_ASSERT_LESS_OR_EQUAL_UINT8(ConsoleFit::CASSETTE_COUNTS_LEAD, length(lead));
+          TEST_ASSERT_LESS_OR_EQUAL_UINT8(ConsoleFit::CASSETTE_COUNTS_REST, length(rest));
+          if (at == ConsoleFit::SAME_LINE) {
+            TEST_ASSERT_LESS_OR_EQUAL_UINT8_MESSAGE(columns, length(lead) + length(rest),
+                                                    panel.name);
+          } else {
+            TEST_ASSERT_TRUE_MESSAGE(length(lead) + length(rest) > columns, panel.name);
+            TEST_ASSERT_LESS_OR_EQUAL_UINT8_MESSAGE(columns, length(lead) - 1, panel.name);
+            TEST_ASSERT_LESS_OR_EQUAL_UINT8_MESSAGE(columns, at + length(rest), panel.name);
+          }
+        }
+      }
+    }
+    assertLabelledFits(columns, ConsoleFit::VRAM_INTRO_LEAD, ConsoleFit::VRAM_INTRO_REST,
+                       panel.name);
+    assertLabelledFits(columns, ConsoleFit::VRAM_INTRO_LEAD, length("(1KB), 1 pass"), panel.name);
+    // The panels of 39 columns and more show every line as before.
+    if (columns >= NARROW) {
+      TEST_ASSERT_EQUAL_UINT8(ConsoleFit::SAME_LINE, at);
+      TEST_ASSERT_EQUAL_UINT8(ConsoleFit::SAME_LINE,
+                              ConsoleFit::valueBreak(columns, length("Input pulse rates... "),
+                                                     length("DONE (no check)")));
+      TEST_ASSERT_EQUAL_UINT8(ConsoleFit::SAME_LINE,
+                              ConsoleFit::valueBreak(columns, ConsoleFit::VRAM_INTRO_LEAD,
+                                                     ConsoleFit::VRAM_INTRO_REST));
+    }
+  }
+  // On 21 columns "Motor relay... NO ANSWER" is 24: the word under the name,
+  // indented; "Output levels... PASS" is 21 and whole.
+  TEST_ASSERT_EQUAL_UINT8(
+      2, ConsoleFit::valueBreak(OLED, length("Motor relay... "), length("NO ANSWER")));
+  TEST_ASSERT_EQUAL_UINT8(
+      ConsoleFit::SAME_LINE,
+      ConsoleFit::valueBreak(OLED, length("Output levels... "), length("PASS")));
+}
+
+// About on every panel (AboutConsole.cpp): the display's name under its
+// label where the two do not fit, DRAM under the board where "Board: Rev G
+// DRAM: 16KB" does not fit, and the four lines of memory in their short form
+// where the long ones do not fit - on 21 and 26 columns. The panels of 39
+// columns and more show what they showed, with the line of the least free.
+void test_abouts_lines_fit_every_panel() {
+  const char* const longForm[] = {" Free, heap to stack: 8191 bytes",
+                                  " Least free since start: 8191 bytes",
+                                  " Used, at most: 8191 bytes", " Usage, at most: 100.0%"};
+  const char* const shortForm[] = {" Free: 8191B", " Least free: 8191B", " Used: <=8191B",
+                                   " Usage: <=100.0%"};
+  const char* const boards[] = {"Unknown", "Rev G", "TEC 10"};
+  const char* const drams[] = {"not set", "16KB", "48KB"};
+  TEST_ASSERT_EQUAL_UINT8(ConsoleFit::ABOUT_MEMORY_LINE, length(longForm[1]));
+  TEST_ASSERT_EQUAL_UINT8(ConsoleFit::ABOUT_DISPLAY_LABEL, length("Display: "));
+  for (uint8_t i = 0; i < Panels::COUNT; i++) {
+    const Panels::Panel& panel = Panels::ALL[i];
+    const uint8_t columns = ConsoleFit::columns(panel.width);
+    const bool brief = ConsoleFit::aboutMemoryShort(columns);
+    for (uint8_t line = 0; line < 4; line++) {
+      const char* text = brief ? shortForm[line] : longForm[line];
+      TEST_ASSERT_LESS_OR_EQUAL_UINT8_MESSAGE(columns, length(text), text);
+    }
+    if (columns >= NARROW) {
+      TEST_ASSERT_FALSE_MESSAGE(brief, panel.name);
+    }
+    assertLabelledFits(columns, ConsoleFit::ABOUT_DISPLAY_LABEL, length("SSD1306 128x64 SPI"),
+                       panel.name);
+    for (const char* board : boards) {
+      for (const char* dram : drams) {
+        const uint16_t whole =
+            (uint16_t)(length("Board: ") + length(board) + length("   DRAM: ") + length(dram));
+        if (ConsoleFit::boardAndDramFit(columns, length(board), length(dram))) {
+          TEST_ASSERT_LESS_OR_EQUAL_UINT16_MESSAGE(columns, whole, panel.name);
+        } else {
+          TEST_ASSERT_TRUE_MESSAGE(whole > columns, panel.name);  // apart only where they must be
+          TEST_ASSERT_LESS_OR_EQUAL_UINT8_MESSAGE(columns, length("Board: ") + length(board),
+                                                  panel.name);
+          TEST_ASSERT_LESS_OR_EQUAL_UINT8_MESSAGE(columns, length("DRAM: ") + length(dram),
+                                                  panel.name);
+        }
+      }
+    }
+  }
+  // "Board: Rev G   DRAM: 16KB" is 25: two lines on 21 columns, one on 26,
+  // where "Board: Unknown   DRAM: not set", 30, takes two.
+  TEST_ASSERT_FALSE(ConsoleFit::boardAndDramFit(OLED, length("Rev G"), length("16KB")));
+  TEST_ASSERT_TRUE(ConsoleFit::boardAndDramFit(ST7735, length("Rev G"), length("16KB")));
+  TEST_ASSERT_FALSE(ConsoleFit::boardAndDramFit(ST7735, length("Unknown"), length("not set")));
+  TEST_ASSERT_TRUE(ConsoleFit::aboutMemoryShort(OLED));
+  TEST_ASSERT_TRUE(ConsoleFit::aboutMemoryShort(ST7735));
+}
+
 void test_digits_of_a_number() {
   TEST_ASSERT_EQUAL_UINT8(1, ConsoleFit::digits(0));
   TEST_ASSERT_EQUAL_UINT8(1, ConsoleFit::digits(9));
@@ -415,6 +536,8 @@ int main(int, char**) {
   RUN_TEST(test_wide_panels_keep_every_step_as_it_was);
   RUN_TEST(test_hw_detections_lines_fit_every_panel);
   RUN_TEST(test_the_other_label_and_value_lines_fit_every_panel);
+  RUN_TEST(test_the_cassette_and_vram_lines_fit_every_panel);
+  RUN_TEST(test_abouts_lines_fit_every_panel);
   RUN_TEST(test_digits_of_a_number);
   return UNITY_END();
 }

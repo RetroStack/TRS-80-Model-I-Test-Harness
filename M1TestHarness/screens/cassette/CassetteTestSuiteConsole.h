@@ -60,7 +60,7 @@ class CassetteTestSuiteConsole : public ConsoleScreen {
   void _showConnectionInstructions();
   void _runAllTests();
   CassetteChecks::Step _runStep(uint8_t index, char* detail);
-  const __FlashStringHelper* _printStepResult(CassetteChecks::Step result);
+  const __FlashStringHelper* _printStepResult(CassetteChecks::Step result, uint8_t used);
   void _printNotPassed(const CassetteChecks::Step* steps);
 
   // The steps, in the order they run. Each writes what it measured to

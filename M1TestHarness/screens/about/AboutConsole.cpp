@@ -117,6 +117,14 @@ void aboutHelpLine(Adafruit_GFX& gfx, const char* line, int16_t x, int16_t y) {
   }
 }
 
+// A memory line: its label, the bytes, and their unit, "B" in the short
+// form (ConsoleFit::aboutMemoryShort()).
+void aboutPrintBytes(ConsoleScreen& console, PackedText label, uint16_t bytes, bool brief) {
+  printText(console, label);
+  console.print(bytes);
+  printLine(console, brief ? TX("B") : TX(" bytes"));
+}
+
 }  // namespace
 
 AboutConsole::AboutConsole(Mode mode) : ConsoleScreen(), _mode(mode) {
@@ -181,17 +189,20 @@ void AboutConsole::_executeOnce() {
     _showHelp();
     return;
   }
-  // Read, not watched: a full page waits for a button.
+  // Read, not watched: a full page waits for a button. No line breaks
+  // inside a word or a number: the long lines are sentences, a value goes
+  // under its label where the two do not fit, and the memory has a short
+  // form (ConsoleFit.h) - on 21 and 26 columns; the larger panels show what
+  // they showed.
   setPagingMode(PAGING_WAIT_BUTTON);
-  // Display information about the test harness
   printWrapped(*this, Text::productName());
-  printText(*this, TX("Version: "));
-  // VERSION lives in PROGMEM. Passing it to Print::println(const char*)
-  // dereferences the flash offset as a RAM address and prints garbage.
-  print(reinterpret_cast<const __FlashStringHelper*>(GlobalsClass::VERSION));
-  printText(*this, TX(" (build "));
-  print(reinterpret_cast<const __FlashStringHelper*>(GlobalsClass::BUILD_ID));
-  println(')');
+  // VERSION and BUILD_ID live in PROGMEM: the sentence reads them there.
+  printWrapped(*this, Sentence()
+                          .add(TX("Version: "))
+                          .add(reinterpret_cast<const __FlashStringHelper*>(GlobalsClass::VERSION))
+                          .add(TX(" (build "))
+                          .add(reinterpret_cast<const __FlashStringHelper*>(GlobalsClass::BUILD_ID))
+                          .add(F(")")));
   printText(*this, TX("Library: "));
   print(Model1.getVersionMajor());
   print('.');
@@ -200,67 +211,76 @@ void AboutConsole::_executeOnce() {
   println(Model1.getVersionRevision());
   println();
   printLine(*this, TX("Developed by:"));
-  printLine(*this, TX(" Ven Reddy, Marcel Erz (RetroStack)"));
+  printWrapped(*this, TX("Ven Reddy, Marcel Erz (RetroStack)"), 1);
   println();
+  // A link breaks after a "/" or a "-" (TextWrap.h).
   printLine(*this, TX("Repository:"));
-  print(' ');
-  printLine(*this, Text::repositoryHost());
-  print(' ');
-  printLine(*this, Text::repositoryName());
+  printWrapped(*this, Text::repositoryHost(), 1);
+  printWrapped(*this, Text::repositoryName(), 1);
   println();
 
   // What a support request needs to say about this unit. The display's
   // driver tells the images apart; its size joins it where there is room.
   const char* displayName = M1Shield.getDisplayProvider().getName();
+  const uint8_t columns = consoleColumns();
   char size[12];
   snprintf_P(size, sizeof(size), PSTR("%ux%u"), M1Shield.getScreenWidth(),
              M1Shield.getScreenHeight());
   printText(*this, TX("Display: "));
+  breakForValue(*this, ConsoleFit::ABOUT_DISPLAY_LABEL, (uint8_t)strlen(displayName));
   print(displayName);
-  if (ConsoleFit::displaySizeFits(consoleColumns(), (uint8_t)strlen(displayName),
-                                  (uint8_t)strlen(size))) {
+  if (ConsoleFit::displaySizeFits(columns, (uint8_t)strlen(displayName), (uint8_t)strlen(size))) {
     print(F(" ("));
     print(size);
     print(')');
   }
   println();
+  const __FlashStringHelper* board = Globals.getBoardRevisionString();
+  const uint16_t dramKB = Globals.getDRAMSizeKB();
   printText(*this, TX("Board: "));
-  print(Globals.getBoardRevisionString());
-  printText(*this, TX("   DRAM: "));
-  if (Globals.getDRAMSizeKB() == 0) {
+  print(board);
+  if (ConsoleFit::boardAndDramFit(
+          columns, (uint8_t)strlen_P((PGM_P)board),
+          (uint8_t)(dramKB == 0 ? 7 : ConsoleFit::digits(dramKB) + 2))) {  // "not set", "16KB"
+    print(F("   "));
+  } else {
+    println();
+  }
+  printText(*this, TX("DRAM: "));
+  if (dramKB == 0) {
     printLine(*this, TX("not set"));
   } else {
-    print(Globals.getDRAMSizeKB());
+    print(dramKB);
     println(F("KB"));
   }
   println();
 
-  // The gap between the top of the heap and the stack, now. Blocks that were
-  // freed below the top of the heap count as used, so "used" is an upper
-  // bound.
+  // The gap between the top of the heap and the stack, now, and the least
+  // it has been since the start, which the report's minFree= is too: the
+  // figure a question about memory needs, on a photo of this page. Blocks
+  // that were freed below the top of the heap count as used, so "used" is
+  // an upper bound.
   printLine(*this, TX("Memory:"));
+  const bool brief = ConsoleFit::aboutMemoryShort(columns);
   const uint16_t freeMem = freeRamBytes();
-  printText(*this, TX(" Free, heap to stack: "));
-  print(freeMem);
-  printLine(*this, TX(" bytes"));
-
+  aboutPrintBytes(*this, brief ? TX(" Free: ") : TX(" Free, heap to stack: "), freeMem, brief);
+  aboutPrintBytes(*this, brief ? TX(" Least free: ") : TX(" Least free since start: "),
+                  minFreeRamBytes(), brief);
   const uint16_t usedMem = ABOUT_SRAM_BYTES - freeMem;
-  printText(*this, TX(" Used, at most: "));
-  print(usedMem);
-  printLine(*this, TX(" bytes"));
+  aboutPrintBytes(*this, brief ? TX(" Used: <=") : TX(" Used, at most: "), usedMem, brief);
 
   // In tenths of a percent, rounded, in whole numbers: the firmware has no
   // floating point.
   const uint16_t tenths =
       (uint16_t)(((uint32_t)usedMem * 1000 + ABOUT_SRAM_BYTES / 2) / ABOUT_SRAM_BYTES);
-  printText(*this, TX(" Usage, at most: "));
+  printText(*this, brief ? TX(" Usage: <=") : TX(" Usage, at most: "));
   print(tenths / 10);
   print('.');
   print(tenths % 10);
   println(F("%"));
 
-  // In place of an empty line and the one-line prompt: the page is as long
-  // as it was.
+  // In place of an empty line and a one-line prompt: on the 240-pixel
+  // panels the page fills the 21 lines of one, and does not wait.
   printPrompt(*this, TX("RIGHT: report to the serial port. Any other button: main menu."));
 }
 

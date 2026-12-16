@@ -32,8 +32,9 @@ struct Line {
 // spaces after the line, and the end is a '\0'.
 //
 // - A '\n' in the text ends the line there.
-// - A word that is longer than the line is cut at the edge, as the console
-//   would cut it.
+// - A word that is longer than the line - a link - ends the line after its
+//   last '/' or '-' that fits, "github.com/" over "RetroStack/"; one
+//   without either is cut at the edge, as the console would cut it.
 // - The spaces a line is broken at are not printed.
 //
 // For a text that is not empty, `next` is at least 1.
@@ -45,6 +46,7 @@ inline Line firstLineAt(Read& read, uint8_t columns) {
   }
 
   uint8_t lastSpace = 0;  // where the last space in the line is; 0: none yet
+  uint8_t lastMark = 0;   // just after the last '/' or '-' in it; 0: none yet
   uint8_t i = 0;
   for (;; i++) {
     const char c = read(i);
@@ -63,6 +65,8 @@ inline Line firstLineAt(Read& read, uint8_t columns) {
     }
     if (c == ' ') {
       lastSpace = i;
+    } else if (c == '/' || c == '-') {
+      lastMark = (uint8_t)(i + 1);
     }
   }
 
@@ -72,8 +76,9 @@ inline Line firstLineAt(Read& read, uint8_t columns) {
   } else if (lastSpace > 0) {
     line.length = lastSpace;  // go back to the end of the last whole word
   } else {
-    line.length = i;  // one word, longer than the line: cut it
-    line.next = i;
+    // One word, longer than the line: after its last mark, or cut.
+    line.length = lastMark > 0 ? lastMark : i;
+    line.next = line.length;
     return line;
   }
 

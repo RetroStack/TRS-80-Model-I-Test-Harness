@@ -14,6 +14,7 @@
 
 #include <Arduino.h>
 
+#include "../../ConsoleFit.h"
 #include "../../ConsoleStyle.h"
 #include "../../RamIcNames.h"
 #include "../../Texts.h"
@@ -28,6 +29,9 @@ RamIcNames::RamBanks vramBank() {
   return RamIcNames::vram(familyOf(Globals.getBoardRevision()));
 }
 
+// "(1KB), 19 passes": two digits of passes at most (ConsoleFit.h).
+static_assert(RamTests::PASS_COUNT < 100, "ConsoleFit::VRAM_INTRO_REST holds the passes");
+
 // The bits of a video RAM byte that are memory on this machine.
 uint8_t vramTestedBits() {
   return MemoryMap::videoRamStoredBits(
@@ -39,10 +43,13 @@ uint8_t vramTestedBits() {
 void RAMTestSuiteConsole::_introVram() {
   _beginIntro();
 
-  // What is about to be tested.
+  // What is about to be tested: the size and the passes under the range
+  // where the line does not fit, as on 21 and 26 columns.
   printText(*this, TX("Video RAM "));
   printRange(*this, MemoryMap::VIDEO_RAM_START, (uint16_t)(MemoryMap::VIDEO_RAM_END - 1));
-  printText(*this, TX(" (1KB), "));
+  print(' ');
+  breakForValue(*this, ConsoleFit::VRAM_INTRO_LEAD, ConsoleFit::VRAM_INTRO_REST);
+  printText(*this, TX("(1KB), "));
   _printPasses();
   _printIcReferences(vramBank(), 1);
   _printIcNameNote();

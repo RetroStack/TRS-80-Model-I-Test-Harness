@@ -396,9 +396,10 @@ usable without a footer and without notifications.
   `(pin LOW)` (`printStep()`, `Texts.h`).
 - A sentence is given to `printWrapped()` (`Texts.h`) whole. It breaks the text between
   words for the width of the display: the panels show from 21 to 79 characters to the line,
-  and the console itself breaks at the character. A sentence put together from parts - a
-  name, a number - is a `Sentence` (`Sentence.h`): its parts are read where they are, and
-  nothing is copied. A text printed with `println()` is one
+  and the console itself breaks at the character. A word longer than the line - a link -
+  ends it after its last `/` or `-` that fits (`TextWrap.h`). A sentence put together from
+  parts - a name, a number - is a `Sentence` (`Sentence.h`): its parts are read where they
+  are, and nothing is copied. A text printed with `println()` is one
   that fits 21 characters, or a line built from parts - a label and a value - that is as
   short as it can be. A label and its value go through `printLabelled()`: on one line where
   the two fit, else the value on the next line, indented 2 - `Quick probes:` over

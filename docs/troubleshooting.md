@@ -22,7 +22,7 @@ Two questions come before any of the tables:
 | A button does nothing, or you doubt the LED | A fault on the shield | Main menu, Shield Test: every button and every LED colour is shown |
 | The selection in a menu moves by itself | A joystick was found at power-on (`Boot: joystick found` in the log) and its stick does not rest at the centre; or one was found where none is fitted | Main menu, Shield Test shows where the stick is. Fix or unplug the module; if none is fitted, send the `Boot: joystick` line |
 | The joystick does nothing | It was not found at power-on: `Boot: joystick none` in the log. The stick was held down and to the right while the harness started, or the module is not connected | Start the harness with the stick at rest |
-| A screen does not open; the log has `UI: out of memory, screen not opened` | The harness ran out of RAM. `size=` is what the screen needed, `free=` the room there was | The current screen stays usable. Send the log lines before it as well, and the About report: its `minFree=` is the room neither the heap nor the stack has used since the start |
+| A screen does not open; the log has `UI: out of memory, screen not opened` | The harness ran out of RAM. `size=` is what the screen needed, `free=` the room there was | The current screen stays usable. Send the log lines before it as well, and the About report: its `minFree=` is the room neither the heap nor the stack has used since the start. Without a computer, a photograph of About: "Least free since start" (`Least free:` on the small panels) is the same figure |
 | Nothing arrives on the serial port | Wrong speed, wrong port, or another program has the port open | 115200 baud. The first lines after a reset of the Mega start with `Boot:` |
 | Help's QR code, `retrostack.github.io/h` or a board map's link opens a page that is not found | RetroStack's site does not have those pages yet ([TODO.md](../TODO.md), "Repository set-up") | Read the guide on GitHub: https://github.com/RetroStack/TRS-80-Model-I-Test-Harness/blob/main/docs/user-guide.md. The board map itself is on the colour panels, UP on Diagnosis |
 | The harness starts again from the logo when a terminal is opened; the report has every test `none` | Opening the USB port normally resets the Mega (DTR); results, the ledger and a swap are kept in RAM only | Open the terminal before the harness starts and keep it open, or use a terminal that can leave DTR off. Run the tests again |
@@ -176,6 +176,7 @@ Connect a serial terminal at 115200 baud before the harness starts - opening it 
 normally restarts the Mega, and the results are lost - then open About and press RIGHT, and
 include the lines from `Report: BEGIN` to `Report: END` together with the log of the run that
 went wrong. Without a computer: photographs of the result screen before you leave it, of the
-main menu with its marks and Target, of About, and of Diagnosis page by page. Say which board revision the machine has, whether an Expansion Interface is
+main menu with its marks and Target, of About - its memory lines with the least free since
+the start - and of Diagnosis page by page. Say which board revision the machine has, whether an Expansion Interface is
 attached, and whether it happens every time. What the firmware cannot do at all is listed
 under [Known limitations](user-guide.md#known-limitations).
