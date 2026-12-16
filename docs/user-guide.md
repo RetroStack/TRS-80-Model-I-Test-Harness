@@ -813,7 +813,9 @@ Opening this menu hands the bus pins to these two tools; leaving it gives them b
   Along the bottom is a **bar of soft keys**, as on an oscilloscope: `LT` and `RT` walk
   along it, `SEL` acts on the highlighted cell. Its cells:
   - **Hold** (Run while the plot is held), **Clear**, and **Log**, which **writes the bus to
-    the serial log as one line**: address, data, and the control lines that are LOW.
+    the serial log**: address, data, and the control lines that are LOW - and, on a second
+    line, which of them the harness drives: `Scope: snapshot out addr=FFFF data=00
+    ctrl=TEST*` while Signal Gen holds `TEST*` and walks the address.
   - Then the **Signal Generator's settings**, each with its value: `TEST*`, Walk (Walk all),
     Addr, AStep, Data, DStep and the nine lines. `TEST*` and Walk all change at a press. The others
     open a **pop-up** of their options, the one the setting is at marked `>`: `UP/DN` walks

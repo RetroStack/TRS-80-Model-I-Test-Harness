@@ -68,6 +68,10 @@ new, which makes it a minor version.
   the ledger's `END`. `replay` reads them, and a log without them as
   before; a program of your own that reads the evidence line by the order of its fields
   reads one more (Report and log format, below).
+- **Two more lines outside the ledger**: Shield Test writes a `Shield: joystick` line after
+  its buttons' line, and the oscilloscope's Log a second line, `Scope: snapshot out ...`,
+  after its first - a program that takes every `Scope: snapshot` line for the levels reads
+  the outputs too (Screens and messages, below).
 
 ### What could harm a machine
 
@@ -647,6 +651,11 @@ new, which makes it a minor version.
   not seen: left down ...` when it closes - at warning level until all nine are seen - or
   `Shield: joystick none at power-on`. `joystick-found` moves the stick and presses it,
   `shield-test-small` expects the line without one.
+- The oscilloscope's Log says which lines the harness drives. Its snapshot gave the levels
+  only, so a log could not tell a line the harness holds - `TEST*` under Signal Gen - from
+  one it only reads. A second line, `Scope: snapshot out addr=FFFF data=00 ctrl=TEST*`,
+  gives the outputs as the library has them set, within 100 characters; the bench holds it
+  to that, where the line of levels may be longer. `scope-generator` expects it.
 - All 1st Char says what the monitor shows: "Same as All @" on a US board, where it said
   "Every cell: 0x00" - a stock board makes bit 6 of video RAM from bits 5 and 7, so the 0
   written reads back as 0x40 and shows an `@`, and with the lower-case modification the 0

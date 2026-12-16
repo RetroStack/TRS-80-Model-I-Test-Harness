@@ -150,7 +150,7 @@ without an Arduino dependency, which the host tests compile as it is:
 | `Crosstalk.h`, `LineList.h` | Lines that follow each other; lists of line names | Bus check |
 | `CassetteChecks.h` | What each cassette measurement has to be | Cassette tests |
 | `KeyboardLayout.h`, `KeyGeometry.h`, `KeyTestState.h` | Keys, their sizes on a display, what was pressed | Keyboard test |
-| `ScopeLayout.h`, `BusSnapshot.h`, `ScopeBar.h` | Pages and rows of the plot; the bus as a log line; the soft-key bar's cells, the highlight's moves and the pop-up's box | Oscilloscope |
+| `ScopeLayout.h`, `BusSnapshot.h`, `ScopeBar.h` | Pages and rows of the plot; the bus as log lines, its levels and which lines the harness drives; the soft-key bar's cells, the highlight's moves and the pop-up's box | Oscilloscope |
 | `MirrorView.h`, `MirrorFont.h` | Scrolling, bars and 32-character columns of the mirror; the Model I's character shapes, five bytes each, and its block graphics, computed | Screen mirror |
 | `SignalRules.h`, `BusWalk.h` | The generator's settings as a list; which choices need confirming; which addresses the counter skips and how a new address reaches the bus; the walks' values, and Walk all's steps | Signal generator, the oscilloscope's bar |
 | `ShieldButtons.h` | Buttons down and seen | Shield test |

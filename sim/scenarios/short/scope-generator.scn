@@ -35,10 +35,12 @@ press   SELECT
 press   DOWN 6
 press   SELECT
 expect  "SigGen: Address = Walk1" 5000
-# Read back on Log: A0, and A1 a step later.
+# Read back on Log: A0, and A1 a step later. The second line says what the
+# harness drives: the sixteen address lines and TEST* (1.8.0).
 press   LEFT 3
 press   SELECT
 expect  "Scope: snapshot addr=0001" 5000
+expect  "Scope: snapshot out addr=FFFF data=00 ctrl=TEST*" 5000
 run     5000
 press   SELECT
 expect  "Scope: snapshot addr=0002" 5000

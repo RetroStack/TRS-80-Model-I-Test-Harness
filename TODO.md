@@ -162,8 +162,9 @@ API a port would build on. Building any of them is a separate decision.
 - [x] **ROM tools** - each ROM's range beside its checksum in ROM Detection, and ROM > ROM
       Dump, which sends the four ROM areas to the serial port as text. Still open: a dump
       to SD (`ROM::dumpROMToSD`), which waits for SD card support.
-- [ ] **System summary** - a view of the bus pin directions (`model1_th.cpp`). The other half,
-      ROM identity and video mode in the detection summary, is in HW Detection.
+- [x] **System summary** - the bus pin directions (`model1_th.cpp`): the oscilloscope's Log
+      writes them as a second line, `Scope: snapshot out` (1.8.0). The other half, ROM
+      identity and video mode in the detection summary, is in HW Detection.
 - [ ] **Serial console** - commands typed over the serial port (`menu_th.cpp`,
       `utils_th.cpp`). The application reads nothing from serial today.
 - [ ] **Upload data from the serial port** into the Model I's memory.

@@ -196,11 +196,11 @@ and a line that must come once is an `atmost` of it.
 log is held to what [conventions.md](conventions.md) asks of every line (`sim/LogRules.h`,
 `test/test_sim_log_rules`): no line of the harness over 100 characters, its level not
 counted - the library's lines, which name the function that writes them, the ledger's
-`evidence` and `map` lines and the oscilloscope's snapshot excepted (section 3.3); and one
-`RESULT` for each `START` of a tag, a `SKIPPED` standing alone only as the first `RESULT` of
-its tag since a screen opened (section 3.1). `scripts/check_log.py` holds the formats to the
-same in the source; the bench sees what only a run shows - a value as long as it gets, a
-line written twice. A start again begins both again.
+`evidence` and `map` lines and the oscilloscope's snapshot of levels excepted (section 3.3;
+its line of outputs is held to 100); and one `RESULT` for each `START` of a tag, a `SKIPPED`
+standing alone only as the first `RESULT` of its tag since a screen opened (section 3.1).
+`scripts/check_log.py` holds the formats to the same in the source; the bench sees what only
+a run shows - a value as long as it gets, a line written twice. A start again begins both again.
 
 Every word is checked. A level or a direction that is neither of its two words, a number that is
 not one (`5s`, `x`), a pin the model does not connect, a key that is not on the keyboard, a rule

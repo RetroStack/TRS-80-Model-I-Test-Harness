@@ -62,6 +62,9 @@ void test_the_library_and_the_long_lines_by_design_are_not_measured() {
   assertKept(BOOT + line("[INFO] " + ofLength("Ledger: evidence target=2 ", 140)));
   assertKept(BOOT + line("[INFO] " + ofLength("Ledger: map https://", 120)));
   assertKept(BOOT + line("[INFO] " + ofLength("Scope: snapshot addr=3C00 ", 103)));
+  // The snapshot's second line, the outputs, is not one of them (1.8.0).
+  assertBroken(BOOT + line("[INFO] " + ofLength("Scope: snapshot out addr=FFFF ", 101)),
+               "101 characters");
   // A tag of the harness with a call's parentheses further on is the
   // harness's: only a function's name right after the tag is the library's.
   assertBroken(BOOT + line("[INFO] " + ofLength("Diag: a line with f(): ", 101)), "101 characters");

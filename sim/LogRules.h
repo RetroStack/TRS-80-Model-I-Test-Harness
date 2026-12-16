@@ -80,7 +80,10 @@ inline bool isLibraryLine(const std::string& text) {
 
 // The lines longer than 100 characters by design (section 3.3).
 inline bool isLongByDesign(const std::string& text) {
-  static const char* const LONGER[] = {"Ledger: evidence ", "Ledger: map ", "Scope: snapshot "};
+  // The snapshot's line of levels; its line of outputs ("Scope: snapshot
+  // out") is held to 100 like any other.
+  static const char* const LONGER[] = {"Ledger: evidence ", "Ledger: map ",
+                                       "Scope: snapshot addr="};
   for (size_t i = 0; i < sizeof(LONGER) / sizeof(LONGER[0]); i++) {
     if (text.compare(0, strlen(LONGER[i]), LONGER[i]) == 0) {
       return true;

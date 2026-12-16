@@ -574,6 +574,7 @@ VRAM: DUMP BEGIN range=3C00-3FFF
 VRAM: DUMP END bytes=1024 checksum=8000
 
 Scope: snapshot addr=3C00 data=41 low=RD*,RAS*
+Scope: snapshot out addr=0000 data=00 ctrl=-
 ```
 
 - **The report** (About, RIGHT): the firmware, how it was built, the display, what is set,
@@ -634,7 +635,13 @@ Scope: snapshot addr=3C00 data=41 low=RD*,RAS*
 - **A snapshot** (Log in the oscilloscope's bar): the address, the data byte, and the control
   lines that read LOW, by name. Every control line that is not named reads HIGH; `low=-`
   when none is LOW. With all twelve LOW the line is 103 characters long, the third kind of
-  line longer than 100: the names are what the line is for, and they are not cut.
+  line longer than 100: the names are what the line is for, and they are not cut. A second
+  line (1.8.0), `Scope: snapshot out addr=FFFF data=00 ctrl=TEST*`, says which lines the
+  harness drives - masks of the address and data lines that are outputs, and the control
+  lines that are, by name, `ctrl=-` for none - as the library has them set (its own
+  per-pin direction accessors, `Model1LowLevel.h`). It stays within 100 characters: the ten
+  control lines the harness can drive fit, and `SYS_RES*` and `INT_ACK*` are never outputs
+  here.
 
 A value in a field is decimal, except an address, a byte or a mask, which are bare hex as in
 section 2.2 (`range=`, `first=`, `exp=`, `bits=`, `tested=`, `stuckHigh=`, a checksum). A

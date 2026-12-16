@@ -4,6 +4,7 @@
 #include <Arduino.h>
 #include <M1Shield.h>
 #include <Model1.h>
+#include <Model1LowLevel.h>
 
 #include "../../BusSnapshot.h"
 #include "../../Buttons.h"
@@ -722,12 +723,37 @@ void SignalOscilloscope::_drawSignalColumn(int x, uint64_t stateData) {
 // can be sent to someone.
 //
 //   Scope: snapshot addr=3C00 data=41 low=RD*,RAS*,MUX
+//   Scope: snapshot out addr=FFFF data=00 ctrl=TEST*
+//
+// The second line is which lines the harness drives: each pin's direction
+// as the library has it set, through its own accessors (Model1LowLevel.h,
+// its pin map - no register is read here), the control lines at the bits
+// of their levels (BusSnapshot::controlsOf()). getStateConfigData() packs
+// the same bits into 64, in some 700 bytes of flash nothing else needs;
+// Model1.logState() allocates 255 bytes.
 void SignalOscilloscope::_logSnapshot() {
   const uint64_t state = Model1.getStateData();
   char low[BusSnapshot::LOW_LINES_SIZE];
   BusSnapshot::formatLowLines(state, scopeControlLineName, low, sizeof(low));
   logInfo(TX("Scope: snapshot addr=%04X data=%02X low=%s"), BusSnapshot::address(state),
           BusSnapshot::data(state), low);
+  typedef Model1LowLevel Pins;
+  uint16_t controls = 0;
+  controls |= Pins::configReadRD() ? 0x1000 : 0;
+  controls |= Pins::configReadWR() ? 0x0800 : 0;
+  controls |= Pins::configReadIN() ? 0x0400 : 0;
+  controls |= Pins::configReadOUT() ? 0x0200 : 0;
+  controls |= Pins::configReadRAS() ? 0x0100 : 0;
+  controls |= Pins::configReadCAS() ? 0x0080 : 0;
+  controls |= Pins::configReadMUX() ? 0x0040 : 0;
+  controls |= Pins::configReadSYS_RES() ? 0x0010 : 0;  // 0x0020 is no line (pin 17)
+  controls |= Pins::configReadINT_ACK() ? 0x0008 : 0;
+  controls |= Pins::configReadINT() ? 0x0004 : 0;
+  controls |= Pins::configReadTEST() ? 0x0002 : 0;
+  controls |= Pins::configReadWAIT() ? 0x0001 : 0;
+  BusSnapshot::formatLines(controls, true, scopeControlLineName, low, BusSnapshot::OUT_LINES_SIZE);
+  logInfo(TX("Scope: snapshot out addr=%04X data=%02X ctrl=%s"), Pins::configReadAddressBus(),
+          Pins::configReadDataBus(), low);
   notifyF(F("Snapshot logged"));
 }
 

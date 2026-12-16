@@ -4,6 +4,7 @@
 // The word it reads is Model1.getStateData(): from bit 63 down A15-A0, D7-D0,
 // seven bus-control lines, a bit that is not used, and five system lines.
 #include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 #include <unity.h>
 
@@ -97,6 +98,64 @@ void test_all_twelve_lines_low_fit_with_their_longest_names() {
   TEST_ASSERT_EQUAL_UINT(BusSnapshot::LOW_LINES_SIZE - 1, strlen(text));
 }
 
+// The directions (getStateConfigData(), 1 an output) are named the same
+// way: the lines whose bit is set. None is a dash; the bit that is no line
+// is never named.
+void test_the_lines_whose_bit_is_set_are_named_too() {
+  // The control lines' bits, WAIT* lowest: bits 39 to 27 of the state.
+  TEST_ASSERT_EQUAL_HEX16(0x1FFF, BusSnapshot::controlsOf(0xFFFFFFFFF8000000ULL));
+  TEST_ASSERT_EQUAL_HEX16(0x0001, BusSnapshot::controlsOf(1ULL << 27));
+  TEST_ASSERT_EQUAL_HEX16(0x1000, BusSnapshot::controlsOf(1ULL << 39));
+  char text[BusSnapshot::LOW_LINES_SIZE];
+  BusSnapshot::formatLines(BusSnapshot::controlsOf(0), true, traceName, text, sizeof(text));
+  TEST_ASSERT_EQUAL_STRING("-", text);
+  BusSnapshot::formatLines(BusSnapshot::controlsOf(~withLow(27) | ~withLow(35)), true, traceName,
+                           text, sizeof(text));
+  TEST_ASSERT_EQUAL_STRING("c27,c35", text);
+  BusSnapshot::formatLines(BusSnapshot::controlsOf(~withLow(BusSnapshot::UNUSED_TRACE)), true,
+                           traceName, text, sizeof(text));
+  TEST_ASSERT_EQUAL_STRING("-", text);
+  // Address and data lines that are outputs are not control lines.
+  BusSnapshot::formatLines(BusSnapshot::controlsOf(0xFFFFFF0000000000ULL), true, traceName, text,
+                           sizeof(text));
+  TEST_ASSERT_EQUAL_STRING("-", text);
+  // And LOW is the same as before: clear bits.
+  BusSnapshot::formatLines(BusSnapshot::controlsOf(withLow(30)), false, traceName, text,
+                           sizeof(text));
+  TEST_ASSERT_EQUAL_STRING("c30", text);
+}
+
+// The control lines by the names the oscilloscope gives them, in trace order
+// (SignalOscilloscope.cpp).
+uint8_t realName(uint8_t trace, char* out) {
+  static const char* const NAMES[] = {"RD*", "WR*",      "IN*",      "OUT*", "RAS*",  "CAS*", "MUX",
+                                      "---", "SYS_RES*", "INT_ACK*", "INT*", "TEST*", "WAIT*"};
+  strcpy(out, NAMES[trace - BusSnapshot::FIRST_CONTROL_TRACE]);
+  return (uint8_t)strlen(out);
+}
+
+// The line of outputs stays within 100 characters: every line the harness
+// can drive at once - all but SYS_RES* and INT_ACK* - is named whole, and
+// all twelve would end between names.
+void test_the_outputs_line_stays_within_100_characters() {
+  uint64_t drives = 0xFFFFFFFFF8000000ULL;
+  drives &= withLow(32) & withLow(33);  // SYS_RES*, INT_ACK*: inputs
+  char text[BusSnapshot::OUT_LINES_SIZE];
+  BusSnapshot::formatLines(BusSnapshot::controlsOf(drives), true, realName, text, sizeof(text));
+  TEST_ASSERT_EQUAL_STRING("RD*,WR*,IN*,OUT*,RAS*,CAS*,MUX,INT*,TEST*,WAIT*", text);
+  char line[160];
+  snprintf(line, sizeof(line), "Scope: snapshot out addr=%04X data=%02X ctrl=%s", 0xFFFF, 0xFF,
+           text);
+  TEST_ASSERT_EQUAL_UINT(43, strlen("Scope: snapshot out addr=FFFF data=FF ctrl="));
+  TEST_ASSERT_TRUE(strlen(line) <= 100);
+  BusSnapshot::formatLines(BusSnapshot::controlsOf(0xFFFFFFFFF8000000ULL), true, realName, text,
+                           sizeof(text));
+  snprintf(line, sizeof(line), "Scope: snapshot out addr=%04X data=%02X ctrl=%s", 0xFFFF, 0xFF,
+           text);
+  TEST_ASSERT_TRUE_MESSAGE(strlen(line) <= 100, line);
+  TEST_ASSERT_EQUAL_STRING("RD*,WR*,IN*,OUT*,RAS*,CAS*,MUX,SYS_RES*,INT_ACK*,INT*", text);
+}
+
 void test_a_buffer_that_is_too_small_ends_between_names() {
   char text[9];  // room for two names of three characters and their comma
   BusSnapshot::formatLowLines(withLow(24) & withLow(25) & withLow(26), traceName, text,
@@ -112,6 +171,8 @@ int main(int, char**) {
   RUN_TEST(test_the_control_lines_that_read_low_are_named_in_trace_order);
   RUN_TEST(test_the_bit_that_is_no_line_is_never_named);
   RUN_TEST(test_all_twelve_lines_low_fit_with_their_longest_names);
+  RUN_TEST(test_the_lines_whose_bit_is_set_are_named_too);
+  RUN_TEST(test_the_outputs_line_stays_within_100_characters);
   RUN_TEST(test_a_buffer_that_is_too_small_ends_between_names);
   return UNITY_END();
 }

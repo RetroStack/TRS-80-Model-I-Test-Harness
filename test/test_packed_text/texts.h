@@ -516,6 +516,7 @@ const PlainText PLAIN_TEXTS[] = {
     {0xA795FB7Au, PackedTexts::T_A795FB7A, "Press any button for the map."},
     {0xA7C9FA86u, PackedTexts::T_A7C9FA86, "Testing crosstalk..."},
     {0xA83AA0CBu, PackedTexts::T_A83AA0CB, "Target: MENU, the target stays %S"},
+    {0xA87C81BEu, PackedTexts::T_A87C81BE, "Scope: snapshot out addr=%04X data=%02X ctrl=%s"},
     {0xA93993C3u, PackedTexts::T_A93993C3, "Video: character mode %u set, but port reads %u"},
     {0xA9A7AA9Eu, PackedTexts::T_A9A7AA9E, "INCONCLUSIVE (floating)"},
     {0xA9C78854u, PackedTexts::T_A9C78854,
