@@ -474,6 +474,8 @@ const PlainText PLAIN_TEXTS[] = {
     {0x9DA2589Eu, PackedTexts::T_9DA2589E, "SigGen: Data Step = %S"},
     {0x9E346E1Du, PackedTexts::T_9E346E1D, "%S: RESULT FAIL errors=%lu no two values kept ms=%lu"},
     {0x9E3779FBu, PackedTexts::T_9E3779FB, "B"},
+    {0x9E8939C3u, PackedTexts::T_9E8939C3,
+     "Report: takeovers=%lu refused=%u raw=%u canaryUnstable=%u canaryChanged=%u"},
     {0x9EF2018Fu, PackedTexts::T_9EF2018F, "~ explains part of what failed: more than one fault."},
     {0x9F13B167u, PackedTexts::T_9F13B167, "Seen: "},
     {0xA0599DC4u, PackedTexts::T_A0599DC4, " failed"},

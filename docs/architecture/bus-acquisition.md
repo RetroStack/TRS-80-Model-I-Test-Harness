@@ -23,8 +23,8 @@ the acquisitions, and on leaving it logs how many there were, and how many were 
 Each acquisition is an independent roll of the dice described in
 [constraints.md section 1](../constraints.md#1-the-test-bus-takeover-flaw). The guard knows
 that `TEST*` was free and that the request was made. Six tests go further and check the
-takeover against the ROM (see "What is built" below). Nothing yet tracks how many
-acquisitions a run performs or records how far its result can be trusted.
+takeover against the ROM (see "What is built" below). Since 1.8.0 the session's takeovers,
+refusals and canary verdicts are counted and the report carries them ("Accounting" below).
 
 **Treat bus ownership as a first-class, budgeted, verified resource.** Three properties:
 
@@ -142,8 +142,8 @@ A first slice of the canary, without retries and without the liveness check
 (`BusCanary.h`, `busCanaryAgrees()`):
 
 - The DRAM, VRAM and EI RAM tests ask it after taking the bus and again when their passes
-  are done; ROM detection, hardware detection and EI Check ask it once. The other takeovers - viewers, mirror,
-  menus - do not.
+  are done; ROM detection, hardware detection, EI Check and EI Writes ask it once. The other
+  takeovers - viewers, mirror, menus - do not.
 - It reads `0x0000`-`0x00FF` twice and compares a CRC-16 of the bytes, not their sum: a sum
   is the same when two bytes change places or when a data line reads inverted in every byte.
 - Two readings that differ are `UNSTABLE`. A steady reading that is not what an earlier
@@ -171,6 +171,16 @@ The run report must carry, alongside the results themselves:
 
 Without those, two runs on two machines are not comparable, and a clean-looking run on an
 unmodified machine cannot be distinguished from a lucky one.
+
+**Built (1.8.0):** the first of them, for the session rather than for a run - there is no
+run-all yet. `BusCanary::Tally` counts every takeover through `BusScope` that got the bus
+and every one refused (`TEST*` read LOW already, or did not go LOW), each `TEST*` the bus
+check and the signal generator assert themselves (`countRawTakeover()`, called beside
+their `assertTestPin()`), and the canary's `UNSTABLE` and `CHANGED` verdicts. The report
+writes them, `Report: takeovers=12 refused=0 raw=1 canaryUnstable=0 canaryChanged=0`.
+They count from start-up: clearing the ledger, which forgets the machine, keeps them, as
+they are about the session. Each stops at its largest value rather than wrap. Open:
+blocks per run, liveness failures, the declared TESTMod fix, the measured corruption rate.
 
 ## What this does not do
 

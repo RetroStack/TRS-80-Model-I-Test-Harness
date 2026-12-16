@@ -102,7 +102,22 @@ namespace {
 // machine that is compared with itself.
 BusCanary::Known busCanaryKnown = {false, 0};
 
+// What the session's takeovers came to (BusCanary::Tally), since start-up.
+BusCanary::Tally busTallied = {0, 0, 0, 0, 0};
+
 }  // namespace
+
+void countTakeover(bool taken) {
+  busTallied.takeover(taken);
+}
+
+void countRawTakeover() {
+  busTallied.rawTakeover();
+}
+
+const BusCanary::Tally& busTally() {
+  return busTallied;
+}
 
 void forgetBusCanary() {
   busCanaryKnown.valid = false;
@@ -117,6 +132,7 @@ bool busCanaryAgrees(const __FlashStringHelper* who, bool again) {
   BusCanary::Reading first;
   BusCanary::Reading second;
   const BusCanary::Verdict verdict = BusCanary::check(io, busCanaryKnown, first, second);
+  busTallied.judged(verdict);
   switch (verdict) {
     case BusCanary::Verdict::UNSTABLE:
       logWarn(TX("Bus: ROM canary unstable (%S), read %04X then %04X"), who, first.signature,

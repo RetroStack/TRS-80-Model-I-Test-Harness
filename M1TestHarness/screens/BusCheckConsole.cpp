@@ -607,6 +607,8 @@ bool BusCheckConsole::_activateTest() {
       printStep(*this, TX("Taking the bus (TEST* LOW)..."), TX("Taking bus..."), low);
   // TEST*, which takes the Model I's bus, asserted as the library asserts it:
   // the latch LOW, then the pin an output, so that it never drives HIGH.
+  // Counted for the report first, outside the hold.
+  countRawTakeover();
   assertTestPin();
   delay(BusChecks::SETTLE_DELAY);
 

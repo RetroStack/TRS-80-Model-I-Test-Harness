@@ -4,6 +4,8 @@
 #include <M1Shield.h>
 #include <Model1.h>
 
+#include "./BusCanary.h"
+#include "./BusScope.h"
 #include "./FreeRam.h"
 #include "./Ledger.h"
 #include "./Texts.h"
@@ -54,6 +56,13 @@ void logSystemReport() {
   logInfo(TX("Report: keyboard=%S eiWrites=%S"), Globals.getLastOutcomeWord(TestArea::KEYBOARD),
           Globals.getLastOutcomeWord(TestArea::EI_WRITES));
   logInfo(TX("Report: cassette=%S"), Globals.getLastOutcomeWord(TestArea::CASSETTE));
+  // How often the bus was taken since start-up, and refused, and what the
+  // canary said: two runs that read alike can have taken it once or a
+  // thousand times (docs/architecture/bus-acquisition.md, "Accounting").
+  const BusCanary::Tally& tally = busTally();
+  logInfo(TX("Report: takeovers=%lu refused=%u raw=%u canaryUnstable=%u canaryChanged=%u"),
+          (unsigned long)tally.taken, tally.refused, tally.raw, tally.canaryUnstable,
+          tally.canaryChanged);
   logInfo(TX("Report: freeRam=%u minFree=%u uptime=%lus"), freeRamBytes(), minFreeRamBytes(),
           millis() / 1000UL);
 

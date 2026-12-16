@@ -93,9 +93,10 @@ pins directly are the exceptions to `BusScope`; the song player takes the bus th
 and then switches the refresh off (constraints, section 5).
 
 A takeover is not known to have worked. The RAM suites (DRAM, VRAM, EI RAM), ROM
-detection, hardware detection and EI Check check it against the ROM (`BusCanary.h`, described in
-[bus-acquisition.md](bus-acquisition.md#what-is-built)); the bus check listens for a
-running machine before it starts (`Presence.h`).
+detection, hardware detection, EI Check and EI Writes check it against the ROM (`BusCanary.h`,
+described in [bus-acquisition.md](bus-acquisition.md#what-is-built)); the bus check listens
+for a running machine before it starts (`Presence.h`). Every takeover, refusal and canary
+verdict is counted for the report (`BusCanary::Tally`, bus-acquisition.md "Accounting").
 
 ## Where state lives
 
@@ -113,9 +114,10 @@ before it. Entering a swap forgets the evidence and keeps that; a change of targ
 board revision, and LEFT, forget the swap as well.
 Nothing is written to EEPROM: a power cycle of the harness starts from the defaults.
 
-Three things outlive screens outside `Globals`, each private to the file that uses it: what
-the start of the ROM read at the last takeover (`busCanaryKnown`, `globals.cpp`; forgotten
-with the evidence and on a swap), and whether the Signal Generator has shown its refresh
+Four things outlive screens outside `Globals`, each private to the file that uses it: what
+the start of the ROM read at the last takeover (`busCanaryKnown`, `BusScope.cpp`; forgotten
+with the evidence and on a swap), the session's takeovers counted (`busTallied`,
+`BusScope.cpp`; kept from start-up, whatever is forgotten), and whether the Signal Generator has shown its refresh
 notice and its power-cycle notice (`SignalGeneratorMenu.cpp`; once per power-up).
 
 One setting stops the bus being taken at all: with the target "EI outward", `BusScope`

@@ -100,6 +100,17 @@ bool busCanaryAgrees(const __FlashStringHelper* who, bool again = false);
 // machine, one that has been repaired, or a swap. The next takeover learns
 // it again.
 void forgetBusCanary();
+
+namespace BusCanary {
+struct Tally;
+}
+// The session's takeovers counted (BusCanary::Tally), for the report: a
+// BusScope's, each canary verdict (busCanaryAgrees()), and through
+// countRawTakeover() the two that assert TEST* themselves, which call it as
+// they assert it. Since start-up: clearing the ledger keeps them.
+void countTakeover(bool taken);
+void countRawTakeover();
+const BusCanary::Tally& busTally();
 // What a screen shows with its result when the canary did not agree.
 PackedText busUnreliableText();
 
@@ -170,8 +181,10 @@ class BusScope {
   }
 
  private:
+  // Every takeover is counted here, taken or refused (countTakeover()).
   bool _take(const __FlashStringHelper* who, bool quiet = false) {
     if (Model1.hasActiveTestSignal()) {
+      countTakeover(false);
       if (!quiet) {
         reportBusRefused(who);
       }
@@ -182,6 +195,7 @@ class BusScope {
     // it and, when it still reads HIGH, lets it go and refuses with a line of
     // its own; the bus pins stay inputs then.
     if (!Model1.activateTestSignal()) {
+      countTakeover(false);
       if (!quiet) {
         reportTestStaysHigh(who);
       }
@@ -190,6 +204,7 @@ class BusScope {
     // The library has just set Timer 2 up again with its own period.
     refreshTimerAsSet();
     _held = true;
+    countTakeover(true);
     sayHeldLineDriven(who);
     return true;
   }

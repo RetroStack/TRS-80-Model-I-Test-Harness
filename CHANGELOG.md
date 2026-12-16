@@ -638,6 +638,9 @@ new, which makes it a minor version.
   the colon - `4000 52 45 41 44 READ`, the 21 columns exactly - where it showed the hex alone:
   the video RAM's `READY` and the ROM's strings can be read there. The colour panels' lines
   and the dump are as before.
+- **The report has more lines**: `Report: takeovers= refused= raw= canaryUnstable=
+  canaryChanged=` before `Report: freeRam=`. A program that reads the report by the order of
+  its lines reads them too (Report and log format, below).
 
 ### Report and log format
 
@@ -768,6 +771,12 @@ new, which makes it a minor version.
   carries the Rev A caution shown before the setting changes; and a log call needs about 330
   bytes of stack, 370 with a packed format, measured on the bench - not the 520 to 600 that
   conventions 3.3 gave.
+- The report counts the session's takeovers of the bus: `Report: takeovers=2 refused=0 raw=1
+  canaryUnstable=0 canaryChanged=0` - those through the guard every screen takes the bus by
+  that got it and those refused, the `TEST*` Bus Check and Signal Gen assert themselves, and
+  the ROM canary's verdicts that distrust a takeover. The bus design asked for them, so that
+  a clean run on a machine without the TESTMod fix can be told from a lucky one; nothing
+  counted them. They count from start-up: clearing the ledger keeps them.
 
 ### Host tests and checks
 

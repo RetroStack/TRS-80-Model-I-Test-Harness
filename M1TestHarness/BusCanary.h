@@ -122,6 +122,50 @@ inline bool trustworthy(Verdict verdict) {
   return verdict == Verdict::SAME || verdict == Verdict::NO_ROM;
 }
 
+// One more of a count that stops at its largest value: a count that wrapped
+// would read as a few.
+template <typename Count>
+inline void countUp(Count& count) {
+  if (count != (Count) ~(Count)0) {
+    count++;
+  }
+}
+
+// What the session's takeovers came to, for the report's "Report:
+// takeovers=" line (docs/architecture/bus-acquisition.md, "Accounting"):
+// how many rolls of the dice the session made, and what the canary said of
+// them. Counted from start-up and not cleared with the ledger: it is about
+// the session, not about the machine on the cable.
+struct Tally {
+  // Takeovers through a BusScope that got the bus. 32 bits: Screen Mirror
+  // takes it twice a second, which would fill 16 in about nine hours.
+  uint32_t taken;
+  uint16_t refused;         // and those refused: TEST* read LOW, or did not go LOW
+  uint16_t raw;             // TEST* asserted raw, by Bus Check and Signal Gen
+  uint16_t canaryUnstable;  // the canary's verdicts that distrust a takeover
+  uint16_t canaryChanged;
+
+  // A takeover through a BusScope: it got the bus, or was refused.
+  void takeover(bool got) {
+    if (got) {
+      countUp(taken);
+    } else {
+      countUp(refused);
+    }
+  }
+  void rawTakeover() {
+    countUp(raw);
+  }
+  // What the canary said of a takeover: only a distrust is counted.
+  void judged(Verdict verdict) {
+    if (verdict == Verdict::UNSTABLE) {
+      countUp(canaryUnstable);
+    } else if (verdict == Verdict::CHANGED) {
+      countUp(canaryChanged);
+    }
+  }
+};
+
 }  // namespace BusCanary
 
 #endif  // BUS_CANARY_H

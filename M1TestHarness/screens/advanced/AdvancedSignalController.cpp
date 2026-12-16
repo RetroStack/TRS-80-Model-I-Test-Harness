@@ -516,7 +516,8 @@ const __FlashStringHelper* AdvancedSignalController::_setTestSignalActive(bool a
   // HIGH 5 us later, it is held there - a short to +5 V, a dead pin or
   // trace - and the Z80 has not been asked for its bus: it is let go again,
   // as the library lets it go, and nothing else is driven. The menu then
-  // still offers TEST* and nothing else.
+  // still offers TEST* and nothing else. Counted for the report first.
+  countRawTakeover();
   assertTestPin();
   delayMicroseconds(5);
   if (Model1LowLevel::readTEST() != LOW) {

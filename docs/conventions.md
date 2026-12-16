@@ -525,8 +525,8 @@ Config: DRAM size 16KB -> 48KB
 
 Four things are written on request, as text to attach to a support request. These are
 from the simulated bench (a Rev G with one DRAM output stuck, 1.3.0; the first three lines as
-1.4.0 writes them, the display line and `cassette=` as 1.7.0 does, the results in two lines as
-1.8.0 does). The ledger's evidence line is as before 1.6.0, with sets of 32 digits: since then
+1.4.0 writes them, the display line and `cassette=` as 1.7.0 does, the results in two lines and
+`takeovers=` as 1.8.0 does). The ledger's evidence line is as before 1.6.0, with sets of 32 digits: since then
 they are 40, and `scripts/diagnosis/replay.cpp` refuses the older form:
 
 ```text
@@ -540,6 +540,7 @@ Report: busCheck=INCONCLUSIVE detection=INCONCLUSIVE dram=none vram=none
 Report: rom=none eiCheck=none eiRam=none
 Report: keyboard=none eiWrites=none
 Report: cassette=none
+Report: takeovers=2 refused=0 raw=1 canaryUnstable=0 canaryChanged=0
 Report: freeRam=4412 minFree=3432 uptime=50s
 Ledger: BEGIN board=Unknown passed=95 failed=1 ran=no target=Model I
 ...
@@ -573,7 +574,12 @@ Scope: snapshot addr=3C00 data=41 low=RD*,RAS*
   operator takes part in, Keyboard and EI Writes, have a line of their own (1.6.0), and the
   cassette tests one more, `Report: cassette=` (in every build since 1.7.0). The other seven
   are two lines since 1.8.0, `busCheck=` to `vram=` and `rom=` to `eiRam=`, so that each
-  stays within 100 characters with every word `INCONCLUSIVE`: one line before.
+  stays within 100 characters with every word `INCONCLUSIVE`: one line before. Since 1.8.0
+  `Report: takeovers=` counts the session's rolls of the dice from start-up - clearing the
+  ledger keeps them: the takeovers through a `BusScope` that got the bus, those `refused`,
+  the `raw` ones of Bus Check and Signal Gen, which assert `TEST*` themselves, and the ROM
+  canary's distrusting verdicts
+  ([bus-acquisition.md](architecture/bus-acquisition.md#accounting)).
 - **The ledger** (Diagnosis, and in the report): the Diagnosis screen in words, between
   `Ledger: BEGIN` and `Ledger: END`. The `Ledger: evidence` lines after `BEGIN` are what it is
   computed from - the probes passed and failed as 156 bits each (128 before 1.6.0), which

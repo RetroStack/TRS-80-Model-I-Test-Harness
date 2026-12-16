@@ -255,6 +255,61 @@ void test_the_model_of_the_machine_reads_the_same_at_every_takeover() {
   TEST_ASSERT_TRUE(known.valid);
 }
 
+void test_the_tally_counts_takeovers_and_refusals_apart() {
+  // The report says how many rolls of the dice a session made: a refused
+  // takeover is no takeover, and the raw ones are their own count.
+  BusCanary::Tally tally = {0, 0, 0, 0, 0};
+  tally.takeover(true);
+  tally.takeover(true);
+  tally.takeover(false);
+  tally.rawTakeover();
+  TEST_ASSERT_EQUAL_UINT32(2, tally.taken);
+  TEST_ASSERT_EQUAL_UINT16(1, tally.refused);
+  TEST_ASSERT_EQUAL_UINT16(1, tally.raw);
+  TEST_ASSERT_EQUAL_UINT16(0, tally.canaryUnstable);
+  TEST_ASSERT_EQUAL_UINT16(0, tally.canaryChanged);
+}
+
+void test_the_tally_counts_only_the_verdicts_that_distrust_a_takeover() {
+  // Judged as the firmware judges them: a takeover that learns, one that
+  // agrees, one that reads otherwise, one whose two readings differ.
+  BusCanary::Tally tally = {0, 0, 0, 0, 0};
+  Known known = {false, 0};
+  Bus bus;
+  tally.judged(BusCanary::check(bus, known));  // learnt: SAME
+  tally.judged(BusCanary::check(bus, known));  // SAME
+  bus.flipInEveryByte(0x04);
+  tally.judged(BusCanary::check(bus, known));  // CHANGED
+  Unsteady unsteady;
+  tally.judged(BusCanary::check(unsteady, known));  // UNSTABLE
+  Bus silent;
+  silent.fill(0xFF);
+  Known none = {false, 0};
+  tally.judged(BusCanary::check(silent, none));  // NO_ROM: says nothing of the takeover
+  TEST_ASSERT_EQUAL_UINT16(1, tally.canaryChanged);
+  TEST_ASSERT_EQUAL_UINT16(1, tally.canaryUnstable);
+  TEST_ASSERT_EQUAL_UINT32(0, tally.taken);
+}
+
+void test_a_count_stops_at_its_largest_value() {
+  // Screen Mirror takes the bus twice a second for as long as it is open: a
+  // count that wrapped would say a few where there were very many.
+  BusCanary::Tally tally = {0xFFFFFFFEUL, 0xFFFE, 0xFFFF, 0xFFFF, 0xFFFE};
+  tally.takeover(true);
+  tally.takeover(true);
+  tally.takeover(false);
+  tally.takeover(false);
+  tally.rawTakeover();
+  tally.judged(Verdict::UNSTABLE);
+  tally.judged(Verdict::CHANGED);
+  tally.judged(Verdict::CHANGED);
+  TEST_ASSERT_EQUAL_UINT32(0xFFFFFFFFUL, tally.taken);
+  TEST_ASSERT_EQUAL_UINT16(0xFFFF, tally.refused);
+  TEST_ASSERT_EQUAL_UINT16(0xFFFF, tally.raw);
+  TEST_ASSERT_EQUAL_UINT16(0xFFFF, tally.canaryUnstable);
+  TEST_ASSERT_EQUAL_UINT16(0xFFFF, tally.canaryChanged);
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_a_reading_is_the_first_256_bytes_read_once_and_nothing_written);
@@ -269,5 +324,8 @@ int main(int, char**) {
   RUN_TEST(test_a_machine_without_a_rom_that_answers_says_nothing_about_the_takeover);
   RUN_TEST(test_a_rom_that_answered_before_and_is_silent_now_is_a_change);
   RUN_TEST(test_the_model_of_the_machine_reads_the_same_at_every_takeover);
+  RUN_TEST(test_the_tally_counts_takeovers_and_refusals_apart);
+  RUN_TEST(test_the_tally_counts_only_the_verdicts_that_distrust_a_takeover);
+  RUN_TEST(test_a_count_stops_at_its_largest_value);
   return UNITY_END();
 }
