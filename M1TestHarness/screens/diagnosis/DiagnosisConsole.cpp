@@ -16,6 +16,7 @@
 #include "../../Notices.h"
 #include "../../RevisionHints.h"
 #include "../../ScreenFactory.h"
+#include "../../TargetMemory.h"
 #include "../../Texts.h"
 #include "../../config.h"
 #include "../../globals.h"
@@ -95,7 +96,8 @@ class DiagnosisConsole::Page : public Ledger::Reader {
         _partial(false),
         _more(false),
         _headed(0xFF),
-        _used(0) {
+        _used(0),
+        _words(false) {
     offer[0] = '\0';
   }
 
@@ -335,24 +337,32 @@ class DiagnosisConsole::Page : public Ledger::Reader {
     }
   }
 
+  // The parts of a state on the page of the parts; on the first page the
+  // suspects a swap the fault went with has cleared (Ledger::CLEARED_BY_SWAP).
   void stateBegin(Diagnosis::PartState state, uint8_t count) override {
-    if (!_parts) {
+    const bool cleared = state == Ledger::CLEARED_BY_SWAP;
+    _words = cleared != _parts;
+    if (!_words) {
       return;
     }
     _console.println();
-    setInk(_console, state == Diagnosis::PartState::TESTED_GOOD   ? Ink::PASS
-                     : state == Diagnosis::PartState::NOT_REACHED ? Ink::TEXT
-                                                                  : Ink::WARN);
-    _console.print(Ledger::stateName(state));
-    _console.print(F(" ("));
-    _console.print(count);
-    _console.println(')');
+    if (cleared) {
+      printLineIn(_console, Ink::PASS, TX("CLEARED BY THE SWAP"));
+    } else {
+      setInk(_console, state == Diagnosis::PartState::TESTED_GOOD   ? Ink::PASS
+                       : state == Diagnosis::PartState::NOT_REACHED ? Ink::TEXT
+                                                                    : Ink::WARN);
+      _console.print(Ledger::stateName(state));
+      _console.print(F(" ("));
+      _console.print(count);
+      _console.println(')');
+    }
     setTextInk(_console);
     _used = 0;
   }
 
   void word(const char* text) override {
-    if (!_parts) {
+    if (!_words) {
       return;
     }
     const uint8_t length = (uint8_t)strlen(text);
@@ -369,12 +379,10 @@ class DiagnosisConsole::Page : public Ledger::Reader {
   }
 
   void stateEnd() override {
-    if (!_parts) {
-      return;
-    }
-    if (_used != 0) {
+    if (_words && _used != 0) {
       _console.println();
     }
+    _used = 0;  // the counts that may follow begin a line of their own
   }
 
  private:
@@ -443,6 +451,7 @@ class DiagnosisConsole::Page : public Ledger::Reader {
   bool _more;       // a suspect's failures were the first and a count
   uint8_t _headed;  // the kind of failure whose heading is printed
   uint8_t _used;    // columns used on the line of words
+  bool _words;      // the words told now are this page's (stateBegin())
 };
 
 DiagnosisConsole::DiagnosisConsole(Mode mode, uint8_t board)
@@ -566,6 +575,21 @@ __attribute__((noinline)) void DiagnosisConsole::_printLookAt() {
   }
 }
 
+// Memory above 16K judged by the table of a board alone (TargetMemory.h),
+// as HW Detection says it; the log says it after the ledger (Ledger.cpp).
+// Out of line, as _printBridged().
+__attribute__((noinline)) void DiagnosisConsole::_printTableNote() {
+  if (!_parts ||
+      !Target::boardAloneAbove16K(Globals.getTarget(), Globals.getDetectedDRAMSizeKB())) {
+    return;
+  }
+  println();
+  printWrappedIn(*this, Ink::WARN, TX("Memory above 16K, Target says no interface."));
+  printWrappedIn(*this, Ink::TEXT,
+                 TX("This table assumes none: if an Expansion Interface is on the cable, set "
+                    "Target to Model I + EI."));
+}
+
 // The third page: whether to clear the ledger.
 void DiagnosisConsole::_printClear() {
   setPagingMode(PAGING_WAIT_BUTTON);
@@ -656,6 +680,7 @@ void DiagnosisConsole::_executeOnce() {
   _parts = page.hasTable;
   _printBridged();
   _printLookAt();
+  _printTableNote();
 
   _offerFrom = page.offerFrom;
   _offerWith = page.offerWith;

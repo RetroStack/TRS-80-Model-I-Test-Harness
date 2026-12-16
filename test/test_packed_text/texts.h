@@ -40,6 +40,7 @@ const PlainText PLAIN_TEXTS[] = {
     {0x098D483Au, PackedTexts::T_098D483A, "Not yet: "},
     {0x09FDCDABu, PackedTexts::T_09FDCDAB, "Asks "},
     {0x0BFD984Cu, PackedTexts::T_0BFD984C, "not set"},
+    {0x0C6257B2u, PackedTexts::T_0C6257B2, "CLEARED BY THE SWAP"},
     {0x0CCBCAEAu, PackedTexts::T_0CCBCAEA, "Releasing..."},
     {0x0D2CFA5Cu, PackedTexts::T_0D2CFA5C,
      "EI Writes: RESULT INCONCLUSIVE, ROM canary: nothing written"},
@@ -95,6 +96,7 @@ const PlainText PLAIN_TEXTS[] = {
     {0x22A48288u, PackedTexts::T_22A48288, "ROM: write check not run, bus not available"},
     {0x22B751EFu, PackedTexts::T_22B751EF, "Boot: %S %S"},
     {0x243BCBD1u, PackedTexts::T_243BCBD1, " repeats "},
+    {0x25351AC3u, PackedTexts::T_25351AC3, "Ledger: table assumes no interface, %uKB answered"},
     {0x25607C58u, PackedTexts::T_25607C58,
      "Detect: lower-case mod %S (3C00: 00 read %02X, 60 read %02X)"},
     {0x259A1908u, PackedTexts::T_259A1908, "Ledger: dropped probes=%u, not facts of %S"},
@@ -223,6 +225,7 @@ const PlainText PLAIN_TEXTS[] = {
     {0x4D68779Cu, PackedTexts::T_4D68779C, "To re-run: Bus Check in the main menu."},
     {0x4D765CA8u, PackedTexts::T_4D765CA8, "FAIL (not released)"},
     {0x4D836C50u, PackedTexts::T_4D836C50, "Boot: free RAM %u bytes"},
+    {0x4D858DE6u, PackedTexts::T_4D858DE6, "Detect: memory above 16K, Target says no interface"},
     {0x4D86CFC0u, PackedTexts::T_4D86CFC0,
      "Detect: board revision is set to %S, which does not fit"},
     {0x4D9FE78Cu, PackedTexts::T_4D9FE78C, "Not asked: outward."},
@@ -530,6 +533,7 @@ const PlainText PLAIN_TEXTS[] = {
      "TEST* reads LOW, or does not go LOW: Bus Check says which."},
     {0xABB0AA39u, PackedTexts::T_ABB0AA39,
      "Diag: crosstalk pairs=%u more=%S notJudged data=%02X address=%04X control=%03X"},
+    {0xABB6972Eu, PackedTexts::T_ABB6972E, "Memory above 16K, Target says no interface."},
     {0xABF6CDD2u, PackedTexts::T_ABF6CDD2, "TEST*..."},
     {0xACA69360u, PackedTexts::T_ACA69360,
      "TEST* reads LOW after the harness let go of it: the Z80 is still held off its bus. Check "
@@ -576,6 +580,9 @@ const PlainText PLAIN_TEXTS[] = {
     {0xB6738367u, PackedTexts::T_B6738367, "ROM: DUMP BEGIN rom=%c range=%04X-%04X"},
     {0xB7955BECu, PackedTexts::T_B7955BEC, "Joystick: "},
     {0xB7A8E761u, PackedTexts::T_B7A8E761, "Bus: ROM canary changed (%S), was %04X now silent"},
+    {0xB8377A5Eu, PackedTexts::T_B8377A5E,
+     "This table assumes none: if an Expansion Interface is on the cable, set Target to Model I + "
+     "EI."},
     {0xB9401D04u, PackedTexts::T_B9401D04, "Report: BEGIN"},
     {0xB9DA7C86u, PackedTexts::T_B9DA7C86,
      "A bad contact, or a fault the chip's new place does not use. Clear the ledger (LEFT), swap "

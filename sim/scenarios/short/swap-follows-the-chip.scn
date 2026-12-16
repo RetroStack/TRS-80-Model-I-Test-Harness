@@ -8,7 +8,9 @@ name    Rev G, the output of one DRAM stuck low: a swap shows that it is the chi
 # The swap is entered on the screen's second page. The chips change places
 # - the fault is then in Z18's socket - and the ledger leads through the
 # tests that had run. Bit 2 fails where bit 3 did: the fault went with the
-# chip.
+# chip. The ROMs and the data buffer, which did not move, are on bit 2's
+# line as well and would have failed it before the swap: the swap has
+# cleared them, and Z18 is the one suspect left (1.8.0; before, all four).
 
 target  model-i revg
 fault   pin Z19 14 low
@@ -63,8 +65,10 @@ wait    "Detect: RESULT" 30000
 press   SELECT
 expect  "opening screen 'Diagnosis'" 10000
 expect  "Ledger: swapped Z19 and Z18: went with the chip" 20000
+expect  "[INFO] Ledger: cleared by swap Z33 Z34 Z68" 5000
 expect  "Ledger: suspect Z18 4116 explains \"DRAM 4000 bit 2\" alone=1" 5000
 wait    "Ledger: END" 5000
+never   "Ledger: suspect Z33 2364_20L explains \"DRAM 4000 bit 2\""
 
 rules   clean
 fights  none

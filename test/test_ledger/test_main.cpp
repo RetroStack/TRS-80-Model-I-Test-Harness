@@ -47,7 +47,9 @@ struct Told : Ledger::Reader {
   uint8_t withoutTable;
   char comesAndGoesText[40];
   Test nextTest;
-  uint8_t then;  // the suite offered with it (Ledger::Reader::next())
+  uint8_t then;      // the suite offered with it (Ledger::Reader::next())
+  char cleared[64];  // the words of Ledger::CLEARED_BY_SWAP, a blank after each
+  bool inCleared;
 
   Told()
       : calls(0),
@@ -55,8 +57,10 @@ struct Told : Ledger::Reader {
         suspectCount(0),
         more(0),
         offered(false),
-        then(Ledger::NO_SUITE_OFFERED) {
+        then(Ledger::NO_SUITE_OFFERED),
+        inCleared(false) {
     memset(kinds, 0, sizeof(kinds));
+    cleared[0] = '\0';
     memset(byState, 0, sizeof(byState));
     notExplained = comesAndGoes = withoutTable = 0;
     comesAndGoesText[0] = '\0';
@@ -126,12 +130,19 @@ struct Told : Ledger::Reader {
     nextTest = test;
     then = offer;
   }
-  void stateBegin(PartState, uint8_t) override {
-    kind('B');
+  void stateBegin(PartState state, uint8_t) override {
+    inCleared = state == Ledger::CLEARED_BY_SWAP;
+    kind(inCleared ? 'K' : 'B');
   }
-  void word(const char*) override {}
+  void word(const char* text) override {
+    if (inCleared) {
+      strncat(cleared, text, sizeof(cleared) - strlen(cleared) - 2);
+      strcat(cleared, " ");
+    }
+  }
   void stateEnd() override {
     kind('E');
+    inCleared = false;
   }
 
   int indexOf(const char* part) const {
@@ -185,6 +196,15 @@ Probes::Findings withoutGroup(const Probes::Findings& asked, Probes::Group group
     }
   }
   return findings;
+}
+
+// What a machine's probes find, but for the ROMs': ROMs that ROM Detection
+// does not know, which it notes nothing of.
+Diagnosis::Evidence withoutRoms(BoardSim::RevGMachine& machine) {
+  Diagnosis::Evidence evidence;
+  evidence.clear();
+  evidence.record(withoutGroup(BoardSim::allProbes(machine), Probes::ROM_AREA));
+  return evidence;
 }
 
 // A Rev G with pin `pin` of part `ref` open, probed; then the fault gone,
@@ -368,6 +388,47 @@ void test_the_reader_is_told_in_one_order() {
     TEST_ASSERT_TRUE_MESSAGE(at >= previous, told.kinds);
     previous = at;
   }
+}
+
+// Z19's output stuck low fails bit 3 of the DRAM: with ROMs that ROM
+// Detection does not know, as on the bench (swap-follows-the-chip), Z19, the
+// two ROMs and the data buffer on that line are suspects. Swapped with Z18,
+// its fault is in Z18's socket: bit 2 fails, which passed before the swap.
+// The parts on bit 2's line that did not move - the ROMs and the buffer -
+// would have failed it then: the swap has cleared them, and only Z18 stays a
+// suspect. The table still counts four.
+void test_a_swap_the_fault_went_with_clears_the_suspects_that_stayed() {
+  BoardSim::RevGMachine before;
+  before.board.faultPin(checkedPart(before, "Z19"), 14, BoardSim::PinFault::STUCK_LOW);
+  BoardSim::RevGMachine after;
+  after.board.faultPin(checkedPart(after, "Z18"), 14, BoardSim::PinFault::STUCK_LOW);
+  const Diagnosis::Evidence was = withoutRoms(before);
+  const Diagnosis::Evidence since = withoutRoms(after);
+  SwapCheck::Swap swap = noSwap();
+  swap.begin(DiagnosisKit::partIndex(REV_G, "Z19"), DiagnosisKit::partIndex(REV_G, "Z18"), was, 0,
+             false);
+
+  Told told;
+  Ledger::readLedger(told, &REV_G, since, swap, 0xFFFF, everyResult, MODEL_I);
+  TEST_ASSERT_EQUAL_UINT8(4, told.byState[(uint8_t)PartState::SUSPECT]);
+  TEST_ASSERT_EQUAL_UINT8(1, told.suspectCount);
+  TEST_ASSERT_EQUAL_STRING("Z18", told.suspects[0]);
+  TEST_ASSERT_EQUAL_STRING("Z33 Z34 Z68 ", told.cleared);
+  // After the swap's verdict, before the suspect that is left.
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(told.kinds, "PKES"), told.kinds);
+
+  // The same fails as before, with Z18's chip in Z19's socket: the chip
+  // was good, and nothing is cleared - every suspect stands.
+  Told stayed;
+  Ledger::readLedger(stayed, &REV_G, was, swap, 0xFFFF, everyResult, MODEL_I);
+  TEST_ASSERT_EQUAL_UINT8(4, stayed.suspectCount);
+  TEST_ASSERT_NULL_MESSAGE(strchr(stayed.kinds, 'K'), stayed.kinds);
+
+  // And without a swap the same evidence names all four.
+  Told alone;
+  read(alone, since, everyResult);
+  TEST_ASSERT_EQUAL_UINT8(4, alone.suspectCount);
+  TEST_ASSERT_NULL_MESSAGE(strchr(alone.kinds, 'K'), alone.kinds);
 }
 
 // A board without a table: the failures, as such, and no counts.
@@ -561,6 +622,7 @@ int main(int, char**) {
   RUN_TEST(test_a_failure_that_has_passed_as_well_comes_and_goes);
   RUN_TEST(test_a_failure_no_fault_explains_is_told_as_not_explained);
   RUN_TEST(test_the_reader_is_told_in_one_order);
+  RUN_TEST(test_a_swap_the_fault_went_with_clears_the_suspects_that_stayed);
   RUN_TEST(test_one_judgement_tells_the_log_and_the_screen_the_same_ledger);
   RUN_TEST(test_without_a_table_only_the_failures_are_told);
   RUN_TEST(test_the_suites_are_offered_in_turn_and_then_nothing);

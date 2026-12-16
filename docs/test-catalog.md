@@ -241,12 +241,14 @@ Smaller ones, each an extension of something that is there:
   would barely fit.
 - **The interface's crystal** is listed as out of reach while its clock demonstrably runs
   at 40 Hz: it is not a part of the model. A fourth kind of evidence would say so.
-- **After a swap that went with the chip** the ledger still lists the other parts on the
-  chip's line as suspects - in the DRAM example the ROMs and the data buffer. The swap
-  has cleared them, and the tables cannot say so.
+- **After a swap that went with the chip** the other parts on the chip's line - in the
+  DRAM example the ROMs and the data buffer - are named as cleared by the swap since 1.8.0,
+  not as suspects. The tables cannot say so, and still count them: a table that knew the
+  swap could clear them there.
 - **An interface that gives no sign next to a Model I** is proposed as no interface, since
-  memory at `8000` beside a Model I may be the board's own. HW Detection, which finds
-  that memory anyway, could say "memory above 16K, and Target says no interface".
+  memory at `8000` beside a Model I may be the board's own. HW Detection and Diagnosis say
+  "memory above 16K, Target says no interface" since 1.8.0; nothing asks the interface
+  itself yet.
 - **Memory at `4000` asked on its own.** Target asks it only where memory answered at
   `8000`: a Rev A, D or E with a dead decoder input, a Z80 that does not run and no
   interface behind it is still "nothing", though its DRAM would answer.

@@ -9,8 +9,9 @@
 //
 // readLedger() tells the reader, in this order: how many parts are in which
 // state; whether the machine answers at all; a swap that is being judged, and one that is offered
-// (SwapCheck.h); the suspects, the most telling first; what failed and no part explains; what comes
-// and goes; the test worth running next; and the parts, state by state.
+// (SwapCheck.h), and the suspects a swap the fault went with has cleared; the suspects, the most
+// telling first; what failed and no part explains; what comes and goes; the test worth running
+// next; and the parts, state by state.
 //
 // No Arduino dependency.
 
@@ -65,7 +66,8 @@ class Reader {
   // nothing is left to ask, NO_SUITE_OFFERED when the ledger's test, or the
   // one to run again after a swap, stands.
   virtual void next(Diagnosis::Test test, uint16_t decides, uint8_t then) = 0;
-  // The parts of one state, as words: "Z13-21", "kb.SW1-65".
+  // The parts of one state, as words: "Z13-21", "kb.SW1-65". And before
+  // the suspects, CLEARED_BY_SWAP (below), its count 0: not known ahead.
   virtual void stateBegin(Diagnosis::PartState state, uint8_t count) = 0;
   virtual void word(const char* text) = 0;
   virtual void stateEnd() = 0;
@@ -73,6 +75,14 @@ class Reader {
 
 static_assert(SwapCheck::CLEARED_MAX >= SUSPECTS_LISTED,
               "a swap has to be able to clear every suspect the ledger names");
+
+// No state of Diagnosis.h: after a swap the fault went with, the suspects
+// that did not move and explain only what passed before it
+// (SwapCheck::clearedBy()), told as the words of a state, by name, before
+// the suspects - which they are no longer told as. The table still has them
+// suspects: its counts, the parts' states and the map say so.
+const Diagnosis::PartState CLEARED_BY_SWAP =
+    (Diagnosis::PartState)((uint8_t)Diagnosis::PartState::COUNT + 1);
 
 const uint8_t NO_SUITE_OFFERED = 0xFE;  // see Reader::next()
 
@@ -248,12 +258,41 @@ inline void offerSwap(Reader& reader, const FaultDictionary::Dictionary& diction
   }
 }
 
+// After a swap the fault went with: the listed suspects it has cleared,
+// told as CLEARED_BY_SWAP and taken out of `ranked` (their part NO_PART).
+inline void tellCleared(Reader& reader, const FaultDictionary::Dictionary& dictionary,
+                        const Judged& judged, const Diagnosis::Evidence& evidence,
+                        const SwapCheck::Swap& swap, Ranked* ranked, uint8_t listed) {
+  bool begun = false;
+  for (uint8_t i = 0; i < listed; i++) {
+    Probes::Set explained;
+    Diagnosis::explainedBy(dictionary, evidence, judged.verdicts, ranked[i].part, explained);
+    if (!SwapCheck::clearedBy(swap, ranked[i].part, explained)) {
+      continue;
+    }
+    if (!begun) {
+      reader.stateBegin(CLEARED_BY_SWAP, 0);
+      begun = true;
+    }
+    char name[LedgerText::WORD_SIZE];
+    nameOf(dictionary, ranked[i].part, name);
+    reader.word(name);
+    ranked[i].part = SwapCheck::NO_PART;
+  }
+  if (begun) {
+    reader.stateEnd();
+  }
+}
+
 // The ranked suspects, each with what it explains, and how many more there
-// are.
+// are; none that tellCleared() has taken out.
 inline void tellSuspects(Reader& reader, const FaultDictionary::Dictionary& dictionary,
                          const Judged& judged, const Diagnosis::Evidence& evidence,
                          const Ranked* ranked, uint8_t listed) {
   for (uint8_t i = 0; i < listed; i++) {
+    if (ranked[i].part == SwapCheck::NO_PART) {
+      continue;
+    }
     char name[LedgerText::WORD_SIZE];
     char value[SwapCheck::VALUE_SIZE];
     char explains[LedgerText::FAILURE_SIZE + 5];
@@ -267,6 +306,27 @@ inline void tellSuspects(Reader& reader, const FaultDictionary::Dictionary& dict
   if (suspects > listed) {
     reader.moreSuspects((uint8_t)(suspects - listed));
   }
+}
+
+// The suspects, ranked: a swap offered for them where `offer` says so,
+// those a swap the fault went with has cleared, and the rest. Out of line,
+// with the ranking: tellLedger()'s frame is large, and each value more in
+// it costs many times its code.
+__attribute__((noinline)) inline void tellRanked(Reader& reader,
+                                                 const FaultDictionary::Dictionary& dictionary,
+                                                 const Judged& judged,
+                                                 const Diagnosis::Evidence& evidence,
+                                                 const SwapCheck::Swap& swap,
+                                                 SwapCheck::Outcome outcome, bool offer) {
+  Ranked ranked[SUSPECTS_LISTED];
+  const uint8_t listed = rankSuspects(dictionary, judged, evidence, ranked);
+  if (offer) {
+    offerSwap(reader, dictionary, judged, swap, ranked, listed);
+  }
+  if (outcome == SwapCheck::Outcome::FOLLOWED) {
+    tellCleared(reader, dictionary, judged, evidence, swap, ranked, listed);
+  }
+  tellSuspects(reader, dictionary, judged, evidence, ranked, listed);
 }
 
 // What failed and no part explains, then what failed and passed as well.
@@ -389,15 +449,11 @@ inline void tellLedger(Reader& reader, const FaultDictionary::Dictionary& dictio
   const SwapCheck::Outcome outcome =
       tellPendingSwap(reader, dictionary, judged, evidence, swap, areasRecorded, owed);
 
-  Ranked ranked[SUSPECTS_LISTED];
-  const uint8_t listed = rankSuspects(dictionary, judged, evidence, ranked);
   // A swap is offered when no test is left that would tell the suspects
   // apart.
   const bool nextHasRun = test != Diagnosis::Test::NONE && hasResult(SwapCheck::areaOfTest(test));
-  if (SwapCheck::mayOffer(swap, outcome, test, nextHasRun)) {
-    offerSwap(reader, dictionary, judged, swap, ranked, listed);
-  }
-  tellSuspects(reader, dictionary, judged, evidence, ranked, listed);
+  tellRanked(reader, dictionary, judged, evidence, swap, outcome,
+             SwapCheck::mayOffer(swap, outcome, test, nextHasRun));
 
   tellUnexplained(reader, dictionary, judged, evidence);
   reader.next(test, decides, suiteThen(test, owed, target, hasResult));

@@ -62,7 +62,10 @@ new, which makes it a minor version.
 - **The ledger's evidence line has `bridges=`**, after `areas=`, and a `Ledger: bridged D3 D4`
   line can follow it, in Diagnosis's log and the report's; its `picture=` reads 2 for a
   picture judged wrong, where it read 0 as for no answer, and the ledger then ends its parts
-  with `Ledger: picture wrong, look at ...`. `replay` reads them, and a log without them as
+  with `Ledger: picture wrong, look at ...`. After a swap the fault went with, the suspects
+  the swap has cleared are one `Ledger: cleared by swap Z33 Z34 Z68` line where they were
+  `Ledger: suspect` lines, and `Ledger: table assumes no interface, 48KB answered` can follow
+  the ledger's `END`. `replay` reads them, and a log without them as
   before; a program of your own that reads the evidence line by the order of its fields
   reads one more (Report and log format, below).
 
@@ -618,6 +621,20 @@ new, which makes it a minor version.
   picture wrong, look at Q1-2 Z5-6 ...` and its evidence `picture=2`; the answer alone is
   something to read and to clear. Test Screens marks Looks wrong again when it opens, as it
   did Looks right. A new scenario, `ledger-picture-wrong`.
+- A swap the fault went with clears the suspects that stayed. After "it went with the chip"
+  the ledger still listed the other parts on that chip's line - in the DRAM example the two
+  ROMs and the data buffer - as suspects, though each explains only what passed before the
+  swap, when it sat where it sits now. Diagnosis now names them under "CLEARED BY THE SWAP",
+  before the suspect that is left, and logs `Ledger: cleared by swap Z33 Z34 Z68`; the
+  counts, the parts' page and the map still show them as suspects, as the tables have them.
+  `swap-follows-the-chip` expects the line.
+- Memory above 16K judged by the table of a main board alone is said. With Target Model I or
+  not set, the memory of an interface whose clock gives no sign is judged as the main
+  board's, where a fault on an address or select line can clear the faulty part. HW
+  Detection now says "Memory above 16K, Target says no interface." under DRAM Detected and
+  logs `Detect: memory above 16K, Target says no interface`; Diagnosis says it with how to
+  set Target, and logs `Ledger: table assumes no interface, 48KB answered` after the
+  ledger's `END`. A new scenario, `ledger-48k-model-i`.
 - All 1st Char says what the monitor shows: "Same as All @" on a US board, where it said
   "Every cell: 0x00" - a stock board makes bit 6 of video RAM from bits 5 and 7, so the 0
   written reads back as 0x40 and shows an `@`, and with the lower-case modification the 0

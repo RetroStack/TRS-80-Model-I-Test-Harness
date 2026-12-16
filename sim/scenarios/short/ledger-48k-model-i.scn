@@ -1,0 +1,30 @@
+name    A Rev G beside an interface whose clock has stopped: 48K under the table of a board alone, said
+
+# The last divider of the interface's clock is out of its socket: Target
+# hears no clock, the interface's first sign, and beside a Model I it asks
+# no memory - memory at 8000 beside a Model I may be the board's own. It
+# proposes a Model I, taken with nobody at the buttons. HW Detection then
+# finds 48K, and the ledger judges memory above 16K by the table of a main
+# board alone: both say so, and nothing else changes (TargetMemory.h).
+
+target  model-i+ei revg
+fault   remove ei:Z24
+
+expect  "Target: RESULT proposed=Model I" 30000
+expect  "Config: target not set -> Model I" 15000
+expect  "Detect: DRAM 48KB" 60000
+expect  "[WARN] Detect: memory above 16K, Target says no interface" 5000
+wait    "opening screen 'Main Menu'" 60000
+
+select  "Board Rev"
+wait    "opening screen 'Board Rev'" 5000
+select  "Rev G"
+wait    "opening screen 'Main Menu'" 5000
+select  "Diagnosis"
+expect  "Ledger: BEGIN board=Rev G" 20000
+expect  "Ledger: END" 20000
+expect  "[WARN] Ledger: table assumes no interface, 48KB answered" 5000
+
+rules   clean
+fights  none
+refresh below 1750

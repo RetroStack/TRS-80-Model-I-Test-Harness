@@ -289,6 +289,25 @@ inline Outcome outcomeOf(const Swap& swap, const Diagnosis::Evidence& since, uin
   return partnerSuspect ? Outcome::FOLLOWED : Outcome::UNCLEAR;
 }
 
+// After a swap the fault went with (FOLLOWED): whether a suspect that did
+// not move is cleared by it. Every failure it explains (`explained`,
+// Diagnosis::explainedBy()) passed before the swap, where the part was then
+// as now and its fault would have failed it as well: those failures moved
+// with the chip. Never the socket the chip went into, nor a part that
+// explains nothing. The table still has it a suspect: this is the ledger's
+// reading of the swap, not a verdict of Diagnosis.h.
+inline bool clearedBy(const Swap& swap, uint8_t part, const Probes::Set& explained) {
+  uint8_t any = 0;
+  for (uint8_t i = 0; i < Probes::Set::BYTES; i++) {
+    const uint8_t passedBefore = (uint8_t)(swap.ranBefore.bits[i] & ~swap.failedBefore.bits[i]);
+    if ((explained.bits[i] & ~passedBefore) != 0) {
+      return false;
+    }
+    any = (uint8_t)(any | explained.bits[i]);
+  }
+  return any != 0 && part != swap.with;
+}
+
 // ---------------------------------------------------------------------------
 // When a swap is offered
 // ---------------------------------------------------------------------------

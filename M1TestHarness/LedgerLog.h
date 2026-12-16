@@ -274,6 +274,10 @@ class LineWriter : public Reader {
     _line[_used] = '\0';
     if (_state == Diagnosis::PartState::COUNT) {
       _put(Level::WARN, LEDGER_P("Ledger: picture wrong, look at %s"), _line);
+    } else if (_state == CLEARED_BY_SWAP) {
+      // The suspects a swap the fault went with has cleared, in lines as a
+      // state's parts (LedgerRead.h).
+      _put(Level::INFO, LEDGER_P("Ledger: cleared by swap %s"), _line);
     } else {
       _put(Level::INFO, LEDGER_P("Ledger: " LEDGER_FS ": %s"), stateNameOf(_state), _line);
     }

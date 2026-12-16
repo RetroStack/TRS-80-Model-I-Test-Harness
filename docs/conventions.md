@@ -610,13 +610,19 @@ Scope: snapshot addr=3C00 data=41 low=RD*,RAS*
   2 wrong (2 since 1.8.0) - and a swap - so that
   `scripts/diagnosis/replay.cpp` can compute it again; they and the `map` lines at the end are
   two of the three kinds of line longer than 100 characters (section 3.3). Then the counts of
-  each state, a swap offered, the suspects with what each explains, the failures no part
+  each state, a swap offered or being judged - after one the fault went with, `Ledger:
+  cleared by swap Z33 Z34 Z68`: the suspects that did not move and explain only what passed
+  before it, no longer told as suspects though the counts still have them (1.8.0) - the
+  suspects with what each explains, the failures no part
   explains or that come and go, `next` - the test that would decide most - and, where that
   test does not stand, `then`: the suite the screen offers, or `nothing`. The parts follow,
   state by state; where the picture was judged wrong, `Ledger: picture wrong, look at Q1-2
   Z5-6 ...`, the video chain's parts (1.8.0); and last a `Ledger: map <link>` line for each board of the table: the board
   on RetroStack's site with every part coloured by its state (`MapLink.h` has the format;
-  about 120 characters).
+  about 120 characters). After `END`, where HW Detection found memory above 16K and Target
+  says no interface, `Ledger: table assumes no interface, 48KB answered` at warning level:
+  the table of a main board alone judged it (1.8.0, as HW Detection's `Detect: memory above
+  16K, Target says no interface`); a replay does not read it.
 - **A dump** (RIGHT in a viewer, and ROM > ROM Dump): the lines between `DUMP BEGIN` and
   `DUMP END` are the bytes, sixteen to the line behind their address, without a tag, so
   that a program can turn them back into the bytes. `checksum` is their sum. A dump that was

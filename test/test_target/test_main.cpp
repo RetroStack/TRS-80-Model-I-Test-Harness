@@ -436,6 +436,25 @@ void test_memory_changes_nothing_that_the_signs_have_said() {
   TEST_ASSERT_EQUAL((int)Kind::NOTHING, (int)Target::propose(signs, notAsked));
 }
 
+// Memory above 16K is judged by a board-alone table where the target is a
+// Model I or not set (LedgerTables.h takes that for one): there it is said.
+// Not with an interface in the target, whose table knows its memory, and
+// not at 16K or less, which a main board alone has.
+void test_memory_above_16k_is_said_where_the_table_is_a_board_alone() {
+  TEST_ASSERT_TRUE(Target::boardAloneAbove16K(Kind::MODEL_I, 48));
+  TEST_ASSERT_TRUE(Target::boardAloneAbove16K(Kind::MODEL_I, 32));
+  TEST_ASSERT_TRUE_MESSAGE(Target::boardAloneAbove16K(Kind::UNKNOWN, 48), "not set");
+  TEST_ASSERT_TRUE_MESSAGE(Target::boardAloneAbove16K(Kind::MODEL_I, 17),
+                           "a size that is not standard, above 16K");
+  TEST_ASSERT_FALSE(Target::boardAloneAbove16K(Kind::MODEL_I, 16));
+  TEST_ASSERT_FALSE(Target::boardAloneAbove16K(Kind::MODEL_I, 4));
+  TEST_ASSERT_FALSE_MESSAGE(Target::boardAloneAbove16K(Kind::MODEL_I, 0), "nothing answered");
+  TEST_ASSERT_FALSE(Target::boardAloneAbove16K(Kind::MODEL_I_WITH_EI, 48));
+  TEST_ASSERT_FALSE(Target::boardAloneAbove16K(Kind::EI_ALONE, 48));
+  TEST_ASSERT_FALSE(Target::boardAloneAbove16K(Kind::NOTHING, 48));
+  TEST_ASSERT_FALSE(Target::boardAloneAbove16K(Kind::PASS_THROUGH, 48));
+}
+
 // ---------------------------------------------------------------------------
 // TargetMemory.h: asking, on the board models
 // ---------------------------------------------------------------------------
@@ -659,6 +678,7 @@ int main(int, char**) {
   RUN_TEST(test_memory_only_an_interface_has_is_an_interface_alone_and_waits_for_a_yes);
   RUN_TEST(test_memory_where_a_main_board_has_it_is_a_model_i);
   RUN_TEST(test_memory_changes_nothing_that_the_signs_have_said);
+  RUN_TEST(test_memory_above_16k_is_said_where_the_table_is_a_board_alone);
   RUN_TEST(test_an_interface_whose_clock_is_dead_is_known_by_its_memory);
   RUN_TEST(test_an_interface_whose_status_buffer_is_dead_is_known_by_its_memory);
   RUN_TEST(test_memory_in_the_second_bank_alone_is_a_sign_as_well);

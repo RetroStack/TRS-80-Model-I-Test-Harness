@@ -4,6 +4,7 @@
 #include "./LedgerMap.h"
 #include "./LedgerTables.h"
 #include "./LedgerText.h"
+#include "./TargetMemory.h"
 #include "./globals.h"
 
 namespace Ledger {
@@ -50,7 +51,9 @@ bool currentBoard(uint8_t board, FaultDictionary::Dictionary& dictionary) {
 
 // The judged ledger into the log, to its END line. Out of line: the line a
 // board's map link is written into, some 170 bytes, is not on the stack
-// while the page is drawn.
+// while the page is drawn. After END, where a replay does not read it - the
+// evidence does not keep the size - memory above 16K judged by the table of
+// a board alone (TargetMemory.h).
 __attribute__((noinline)) void logJudged(LineWriter& log,
                                          const FaultDictionary::Dictionary& dictionary,
                                          const Judged& judged) {
@@ -61,6 +64,10 @@ __attribute__((noinline)) void logJudged(LineWriter& log,
   }
   mapLines(dictionary, judged, logLine);
   logEnd();
+  const uint16_t detectedKB = Globals.getDetectedDRAMSizeKB();
+  if (Target::boardAloneAbove16K(Globals.getTarget(), detectedKB)) {
+    logWarn(TX("Ledger: table assumes no interface, %uKB answered"), detectedKB);
+  }
 }
 
 // The ledger judged by its table and told, the log first, then `page` where

@@ -79,6 +79,16 @@ inline Kind propose(const Signs& signs, const Memory& memory) {
   return memory.high ? Kind::EI_ALONE : Kind::NOTHING;
 }
 
+// Whether memory above 16K - `detectedKB`, the size HW Detection found -
+// is judged by the table of a main board alone: the target is a Model I, or
+// not set, which is taken for one. A 48K main board is that; an interface
+// whose clock gives no sign, taken for nothing beside a Model I, is not,
+// and its memory is then judged as the board's. Said, not judged: HW
+// Detection and Diagnosis say it, and nothing changes.
+inline bool boardAloneAbove16K(Kind target, uint16_t detectedKB) {
+  return detectedKB > 16 && (target == Kind::MODEL_I || target == Kind::UNKNOWN);
+}
+
 }  // namespace Target
 
 #endif  // TARGET_MEMORY_H

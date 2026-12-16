@@ -81,6 +81,7 @@ class DiagnosisConsole : public ConsoleScreen {
   void _printParts();
   void _printBridged();
   void _printLookAt();
+  void _printTableNote();
   bool _mayOpenNext();  // RIGHT, before _openNext(): asked first?
   Screen* _openNext();  // the test RIGHT opens
   Screen* _back();      // where MENU leads from this page

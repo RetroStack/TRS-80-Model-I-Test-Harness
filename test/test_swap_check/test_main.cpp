@@ -525,6 +525,31 @@ void test_a_swap_keeps_what_had_run_and_what_had_failed() {
   TEST_ASSERT_EQUAL(DETECTION, swap.areasFailedBefore);
 }
 
+// After a swap the fault went with: a part that did not move is cleared
+// where every failure it explains passed before the swap - not where one
+// of them failed then too, or had not run, and never the socket the chip
+// went into or a part that explains nothing.
+void test_a_part_that_stayed_is_cleared_only_by_failures_that_passed_before() {
+  const uint8_t ran[] = {dramBit(2), dramBit(3)};
+  const uint8_t failed[] = {dramBit(3)};
+  const Swap swap = begun(evidenceOf(ran, 2, failed, 1), DETECTION);  // from 1 with 2
+  Probes::Set explained;
+  explained.clear();
+  TEST_ASSERT_FALSE_MESSAGE(SwapCheck::clearedBy(swap, 7, explained), "explains nothing");
+  explained.add(dramBit(2));
+  TEST_ASSERT_TRUE_MESSAGE(SwapCheck::clearedBy(swap, 7, explained), "bit 2 passed before");
+  TEST_ASSERT_FALSE_MESSAGE(SwapCheck::clearedBy(swap, swap.with, explained),
+                            "the chip is in that socket now");
+  TEST_ASSERT_TRUE_MESSAGE(SwapCheck::clearedBy(swap, swap.from, explained),
+                           "the socket it left stayed too");
+  explained.add(dramBit(3));
+  TEST_ASSERT_FALSE_MESSAGE(SwapCheck::clearedBy(swap, 7, explained), "bit 3 failed before");
+  explained.clear();
+  explained.add(dramBit(2));
+  explained.add(dramBit(4));
+  TEST_ASSERT_FALSE_MESSAGE(SwapCheck::clearedBy(swap, 7, explained), "bit 4 had not run");
+}
+
 // ---------------------------------------------------------------------------
 // On the model of a Rev G
 // ---------------------------------------------------------------------------
@@ -677,6 +702,7 @@ int main(int, char**) {
   RUN_TEST(test_no_second_swap_while_the_first_is_judged);
   RUN_TEST(test_a_socket_whose_chip_a_swap_has_shown_good_is_not_offered_again);
   RUN_TEST(test_a_swap_keeps_what_had_run_and_what_had_failed);
+  RUN_TEST(test_a_part_that_stayed_is_cleared_only_by_failures_that_passed_before);
   RUN_TEST(test_a_test_that_ran_and_noted_nothing_is_not_owed_again);
   RUN_TEST(test_roms_that_no_longer_read_after_a_swap_fail);
   RUN_TEST(test_every_listed_socket_shown_good_stays_cleared);

@@ -212,7 +212,10 @@ What it cannot see:
 - **An Expansion Interface whose clock is dead, next to a Model I.** It looks like no
   interface: memory at `8000` beside a Model I is not a sign of one, there are main boards
   with 48K on them. Say so yourself with UP and DOWN. Alone on the cable such an interface
-  is known by its memory - unless it has none fitted, and then it is "nothing".
+  is known by its memory - unless it has none fitted, and then it is "nothing". Taken for a
+  Model I, its memory is found by HW Detection all the same, and HW Detection and Diagnosis
+  then say "Memory above 16K, Target says no interface.": the ledger judges it as the main
+  board's.
 - **An older main board that gives no sign of itself, with an interface behind it.** A
   Rev A, D or E whose address decoder is dead and whose Z80 does not run answers nowhere,
   and has no ground on pin 39. If the interface behind it has no clock either, all that
@@ -347,7 +350,7 @@ Diagnosis it stays on the screen until you press a button.
 | --- | --- |
 | Board Rev | Your setting, never detected. Under it, when the harness can narrow it down: "looks like Rev G", or "does not fit: looks like Rev A, D or E" when your setting is not among the boards that fit. See [Board Rev](#board-rev) |
 | Lowercase Mod | Whether the machine stores bit 6 of video RAM. "INCONCLUSIVE" keeps the setting as it was |
-| DRAM Detected | How much dynamic RAM answers from `0x4000` up, or "none". A line "8000 answers, wrong bits 0x08" under it: where the count stopped there is memory, but with those bits wrong - a bad chip, not the end of memory. A line "6000 repeats 4000": from there the memory answers with the cells of the block it names - an address line that does not reach the chips, or the multiplexer that gives it to them, not a chip |
+| DRAM Detected | How much dynamic RAM answers from `0x4000` up, or "none". A line "8000 answers, wrong bits 0x08" under it: where the count stopped there is memory, but with those bits wrong - a bad chip, not the end of memory. A line "6000 repeats 4000": from there the memory answers with the cells of the block it names - an address line that does not reach the chips, or the multiplexer that gives it to them, not a chip. "Memory above 16K, Target says no interface." where more than 16K answers and [Target](#target) is Model I or not set: a 48K main board, or an interface Target did not see - the ledger then judges that memory by the table of the main board alone, which can clear a faulty part. Set Target to Model I + EI if an interface is on the cable |
 | Quick probes | A short look at everything the bus reaches, while the bus is held anyway: is the ROM's place driven and the gap behind it silent, does each bit of video RAM and of each 16K of DRAM keep what is written, does port FF answer, is the keyboard at rest. "28 passed", or "1 of 28 failed". They decide nothing on this screen; what they found goes to the parts ledger, which says which parts it clears and which it puts under suspicion |
 | ROM | The ROM set, if its checksums are in the library's table |
 | Char Mode | 64 or 32 characters to the line, as the machine reports it |
@@ -418,8 +421,10 @@ once another monitor shows the same picture. **LINES THAT FOLLOW EACH OTHER**
 follows where the last Bus Check found lines bridged, the first two pairs by their lines and
 `+N` for the others: a bridge on the connector or the board is no part of the ledger, which
 suspects the chips on those lines for what fails through it. Look at the bridge first. It is
-not judged and stops no test. **DOWN** shows every part, state by state; any button leads
-back.
+not judged and stops no test. "Memory above 16K, Target says no interface." follows where
+HW Detection found more than 16K with Target Model I or not set: the table is the main
+board's alone, and judges an interface's memory as the board's (see [Target](#target)).
+**DOWN** shows every part, state by state; any button leads back.
 
 **UP** shows the board map, on the colour panels: the board as it is laid out, green on
 black, each part where it sits on the board and coloured by its state. The main board and
@@ -506,6 +511,12 @@ straps.
 | Still at Z19, with another chip | Exactly what failed before fails again | The chip that left the socket is good. Left are the socket, its solder and traces - and the other suspects. The next one is offered |
 | Nothing fails now | What failed before has passed | A bad contact that pulling the chip has cured, or a fault of the chip that its new place does not use. Clear the ledger (LEFT), swap back, run the tests: if it fails again, it is the chip |
 | Something else fails now | Other things fail, and the partner's socket does not explain them | Something else changed with the swap. Are both chips seated, no pin bent? Then clear the ledger (LEFT) |
+
+After "it went with the chip", **CLEARED BY THE SWAP** names the suspects that did not move
+and explain only what now fails and passed before the swap - in the example the two ROMs and
+the data buffer, on bit 2's line as on bit 3's: a fault of theirs would have failed it then
+too. They are no longer listed as suspects; the counts, the parts' page and the map still
+show them so, as the tables have them.
 
 What a swap cannot do:
 

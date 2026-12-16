@@ -16,6 +16,7 @@
 #include "../ScreenFactory.h"
 #include "../SeenWorking.h"
 #include "../StatusLed.h"
+#include "../TargetMemory.h"
 #include "../Texts.h"
 #include "../globals.h"
 #include "./MainMenu.h"
@@ -369,6 +370,11 @@ void HardwareDetectionConsole::_detectDRAMSize() {
   }
   if (_dram.sizeKB != 0) {
     logInfo(TX("Detect: DRAM %uKB"), _dram.sizeKB);
+    // Judged by the table of a board alone (TargetMemory.h): said, so that
+    // an interface Target did not see is looked for.
+    if (Target::boardAloneAbove16K(Globals.getTarget(), _dram.sizeKB)) {
+      logWarn(TX("Detect: memory above 16K, Target says no interface"));
+    }
   } else if (faulty == 0) {
     logWarn(TX("Detect: no DRAM answered at 4000 - check Model I power and connector"));
   }
@@ -449,6 +455,9 @@ void HardwareDetectionConsole::_displayResults(bool complete) {
     } else {
       print(_dram.sizeKB);
       println(F("KB"));
+      if (Target::boardAloneAbove16K(Globals.getTarget(), _dram.sizeKB)) {
+        printWrappedIn(*this, Ink::WARN, TX("Memory above 16K, Target says no interface."), 2);
+      }
     }
     // Where the scan ended there is memory, with a fault: the size above is
     // not the whole story, and the DRAM tests name the chip - or the cells

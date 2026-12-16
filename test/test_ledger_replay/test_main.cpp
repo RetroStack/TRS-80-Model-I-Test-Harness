@@ -20,7 +20,8 @@ namespace {
 // lines and EI Writes among them) and each board's map link at the end: a
 // board without a table, a swap offered (sim/scenarios/short/about-report
 // and swap-follows-the-chip), and the swap judged, after an earlier ledger
-// and lines that are none.
+// and lines that are none - its suspects that did not move cleared by it, as
+// 1.8.0 writes them.
 const char* const NO_TABLE =
     R"([WARN] Ledger: hardware detection, 28 probes, 1 failed: DRAM 4000 bit 3
 [INFO] Ledger: BEGIN board=Unknown passed=95 failed=1 ran=no target=Model I
@@ -78,10 +79,8 @@ const char* const JUDGED =
 [INFO] Ledger: evidence swap pending=1 from=29 with=28 areas=02 ran=FFFFFFFFFFFFFFFF8FFFFF0000FF070000000000 failed=0000000000000000000008000000000000000000 cleared=-
 [INFO] Ledger: suspect=4 undecided=0 untested=0 partly=11 good=110 seen=0 eye=0 unreached=31
 [ERR ] Ledger: swapped Z19 and Z18: went with the chip
+[INFO] Ledger: cleared by swap Z33 Z34 Z68
 [ERR ] Ledger: suspect Z18 4116 explains "DRAM 4000 bit 2" alone=1
-[ERR ] Ledger: suspect Z33 2364_20L explains "DRAM 4000 bit 2" alone=1
-[ERR ] Ledger: suspect Z34 2332_20L_21L explains "DRAM 4000 bit 2" alone=1
-[ERR ] Ledger: suspect Z68 74LS367 explains "DRAM 4000 bit 2" alone=1
 [INFO] Ledger: next ROM Detection decides=7
 [INFO] Ledger: then DRAM Tests
 [INFO] Ledger: PARTLY TESTED: Z3 Z21 Z36 Z52 Z67 Z73-74 kb.Z1-4
@@ -276,11 +275,14 @@ void test_a_swap_offered_replays_as_logged() {
   replaysAsLogged(OFFERED);
 }
 
-// Of two ledgers the last is read: the swap judged, not the one before.
+// Of two ledgers the last is read: the swap judged, not the one before. The
+// suspects it has cleared are computed again from the swap's fields.
 void test_the_last_ledger_of_a_log_replays_as_logged() {
   const LedgerReplay::Recorded recorded = readOf(JUDGED);
   TEST_ASSERT_TRUE(recorded.swap.pending);
   TEST_ASSERT_TRUE(anyHas(recorded.lines, "Ledger: swapped Z19 and Z18: went with the chip"));
+  TEST_ASSERT_TRUE(
+      anyHas(LedgerReplay::replay(recorded), "[INFO] Ledger: cleared by swap Z33 Z34 Z68"));
   replaysAsLogged(JUDGED);
 }
 
