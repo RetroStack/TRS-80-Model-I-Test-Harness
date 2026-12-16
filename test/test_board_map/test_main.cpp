@@ -121,7 +121,8 @@ void test_a_turned_board_has_its_top_left_at_the_top_right() {
 
 // Problems red, pending yellow, passed green: and the states that need
 // telling apart - unchecked from pending, a problem from what failed with
-// it - look different.
+// it - look different. The states of one hue differ in shape too, for a
+// reader who does not tell orange, yellow and green apart.
 void test_the_states_look_apart() {
   const BoardMap::Look suspect = BoardMap::lookOf(0);
   const BoardMap::Look undecided = BoardMap::lookOf(1);
@@ -137,6 +138,125 @@ void test_the_states_look_apart() {
   TEST_ASSERT_EQUAL(BoardMap::FILLED, good.style);
   for (uint8_t state = 0; state < 8; state++) {
     TEST_ASSERT_NOT_EQUAL(BoardMap::PCB, BoardMap::lookOf(state).colour);
+  }
+  // Red, orange and grey have a state each; yellow and green two or three,
+  // and their shapes differ - but Seen working's and By eye's, which the
+  // legend shows side by side.
+  for (uint8_t a = 0; a < 8; a++) {
+    for (uint8_t b = (uint8_t)(a + 1); b < 8; b++) {
+      const BoardMap::Look one = BoardMap::lookOf(a);
+      const BoardMap::Look other = BoardMap::lookOf(b);
+      const bool seenAndByEye = a == (uint8_t)Diagnosis::PartState::SEEN_WORKING &&
+                                b == (uint8_t)Diagnosis::PartState::BY_EYE;
+      if (one.colour == other.colour && !seenAndByEye) {
+        TEST_ASSERT_NOT_EQUAL(one.style, other.style);
+      }
+    }
+  }
+  TEST_ASSERT_EQUAL(BoardMap::DIAGONAL, undecided.style);
+  TEST_ASSERT_EQUAL(BoardMap::HALF, partly.style);
+  TEST_ASSERT_EQUAL(BoardMap::DOTTED, BoardMap::lookOf(5).style);
+  TEST_ASSERT_EQUAL(BoardMap::DOTTED, BoardMap::lookOf(6).style);
+}
+
+// A shape from 4 pixels each way; a smaller box shows the colour as before
+// the shapes: filled, or the frame of the outlined states.
+void test_a_shape_is_drawn_on_a_box_of_four_pixels_or_more() {
+  const uint8_t shaped[] = {BoardMap::HALF, BoardMap::DIAGONAL, BoardMap::DOTTED};
+  const uint8_t plain[] = {BoardMap::FILLED, BoardMap::FILLED, BoardMap::OUTLINE};
+  for (uint8_t i = 0; i < 3; i++) {
+    TEST_ASSERT_EQUAL_UINT8(shaped[i], BoardMap::styleIn(shaped[i], 4, 4));
+    TEST_ASSERT_EQUAL_UINT8(shaped[i], BoardMap::styleIn(shaped[i], 7, 26));
+    TEST_ASSERT_EQUAL_UINT8(plain[i], BoardMap::styleIn(shaped[i], 3, 26));
+    TEST_ASSERT_EQUAL_UINT8(plain[i], BoardMap::styleIn(shaped[i], 26, 3));
+  }
+  const uint8_t kept[] = {BoardMap::FILLED, BoardMap::OUTLINE, BoardMap::FRAMED};
+  for (uint8_t i = 0; i < 3; i++) {
+    TEST_ASSERT_EQUAL_UINT8(kept[i], BoardMap::styleIn(kept[i], 2, 2));
+    TEST_ASSERT_EQUAL_UINT8(kept[i], BoardMap::styleIn(kept[i], 9, 9));
+  }
+  // The filled half and the dot lie inside the frame and leave some of the
+  // inside free: a half filled box is not a filled one, a dotted one not a
+  // frame, from the smallest box with a shape up; the others fill the box.
+  for (uint16_t w = BoardMap::SHAPE_LEAST; w <= 40; w++) {
+    for (uint16_t h = BoardMap::SHAPE_LEAST; h <= 40; h++) {
+      const BoardMap::Pixels box = {10, 20, w, h};
+      BoardMap::Pixels half = box;
+      BoardMap::fill(half, BoardMap::HALF);
+      TEST_ASSERT_TRUE(half.x == box.x && half.w == box.w);
+      TEST_ASSERT_TRUE(half.y > box.y + 1);  // a free row inside the frame above it
+      TEST_ASSERT_TRUE(half.h >= h / 2);
+      TEST_ASSERT_EQUAL_INT16(box.y + (int16_t)box.h, half.y + (int16_t)half.h);
+      BoardMap::Pixels dot = box;
+      BoardMap::fill(dot, BoardMap::DOTTED);
+      TEST_ASSERT_TRUE(dot.w >= 1 && dot.w == dot.h);
+      TEST_ASSERT_TRUE(dot.x > box.x && dot.x + (int16_t)dot.w <= box.x + (int16_t)box.w - 1);
+      TEST_ASSERT_TRUE(dot.y > box.y && dot.y + (int16_t)dot.h <= box.y + (int16_t)box.h - 1);
+      TEST_ASSERT_TRUE(dot.w * dot.h < (w - 2) * (h - 2));
+      const uint8_t whole[] = {BoardMap::FILLED, BoardMap::FRAMED, BoardMap::DIAGONAL};
+      for (uint8_t i = 0; i < 3; i++) {
+        BoardMap::Pixels all = box;
+        BoardMap::fill(all, whole[i]);
+        TEST_ASSERT_TRUE(all.x == box.x && all.y == box.y && all.w == w && all.h == h);
+      }
+    }
+  }
+}
+
+// The suspects' digits: in every main-board DRAM's box - where a stuck bit
+// puts its suspects - on every colour panel but the 160x128 one, whose
+// boxes are 3 to 5 pixels wide; centred, a pixel in from the box's edge.
+void test_a_suspects_digit_fits_a_dram_on_every_colour_panel_but_the_smallest() {
+  const char* const DRAMS[] = {"Z13", "Z14", "Z15", "Z16", "Z17", "Z18", "Z19", "Z20"};
+  const Layout main = BoardMap::layoutOf(Board::MAIN);
+  for (uint8_t a = 0; a < Panels::COUNT; a++) {
+    const Panels::Panel& panel = Panels::ALL[a];
+    if (!panel.colour) {
+      continue;
+    }
+    const BoardMap::Area area = BoardMap::boardArea(panel.width, panel.height);
+    const BoardMap::Fit fit = BoardMap::fit(area.left, area.top, area.width, area.height, main);
+    for (uint8_t d = 0; d < 8; d++) {
+      const BoardMap::Pixels box = BoardMap::place(
+          fit, main, BoardMap::boxAt(main, (uint8_t)BoardMap::find(main, DRAMS[d])));
+      char message[64];
+      snprintf(message, sizeof(message), "%s: %s %ux%u", panel.name, DRAMS[d], box.w, box.h);
+      TEST_ASSERT_EQUAL_MESSAGE(a != Panels::ST7735, BoardMap::digitFits(box), message);
+      if (BoardMap::digitFits(box)) {
+        const int16_t x = (int16_t)(box.x + (box.w - BoardMap::DIGIT_WIDTH) / 2);
+        const int16_t y = (int16_t)(box.y + (box.h - BoardMap::DIGIT_HEIGHT) / 2);
+        TEST_ASSERT_TRUE_MESSAGE(x > box.x && x + BoardMap::DIGIT_WIDTH < box.x + box.w, message);
+        TEST_ASSERT_TRUE_MESSAGE(y > box.y && y + BoardMap::DIGIT_HEIGHT < box.y + box.h, message);
+      }
+      // A shape on every one of them, the smallest panel's narrowest too
+      // where it has 4 pixels.
+      TEST_ASSERT_TRUE_MESSAGE(
+          a == Panels::ST7735 || BoardMap::styleIn(BoardMap::HALF, box.w, box.h) == BoardMap::HALF,
+          message);
+    }
+  }
+}
+
+// A place of the runs gives back the reference it was found by, for every
+// part of every board.
+void test_a_place_gives_back_its_reference() {
+  for (uint8_t b = 0; b < (uint8_t)Board::COUNT; b++) {
+    const Layout layout = BoardMap::layoutOf((Board)b);
+    uint8_t index = 0;
+    for (uint8_t r = 0; r < layout.runCount; r++) {
+      for (uint8_t n = 0; n < layout.runs[r].count; n++, index++) {
+        char ref[16];
+        snprintf(ref, sizeof(ref), "%s%u", layout.runs[r].prefix,
+                 (unsigned)(layout.runs[r].first + n));
+        BoardMaps::Run run;
+        const uint16_t number = BoardMap::refAt(layout, index, run);
+        char back[16];
+        snprintf(back, sizeof(back), "%s%u", run.prefix, (unsigned)number);
+        TEST_ASSERT_EQUAL_STRING(ref, back);
+        TEST_ASSERT_EQUAL_UINT8(strlen(ref), BoardMap::refLength(run, number));
+        TEST_ASSERT_EQUAL_INT16(index, BoardMap::find(layout, ref));
+      }
+    }
   }
 }
 
@@ -264,6 +384,82 @@ void test_the_suspects_line_ends_within_every_colour_panel() {
   }
 }
 
+namespace {
+
+// What BoardMap::writeSuspects() writes, as the panel would show it.
+struct Text {
+  char line[96];
+  size_t used;
+  void print(char c) {
+    if (used + 1 < sizeof(line)) {
+      line[used++] = c;
+      line[used] = '\0';
+    }
+  }
+  void print(const char* text) {
+    for (; *text != '\0'; text++) {
+      print(*text);
+    }
+  }
+  void print(uint16_t number) {
+    char digits[8];
+    snprintf(digits, sizeof(digits), "%u", (unsigned)number);
+    print((const char*)digits);
+  }
+};
+
+// The suspects' line as drawSuspects() (BoardMapView.cpp) prints it.
+const char* suspectsLine(Text& text, const Layout& layout, const uint8_t* places, uint8_t suspects,
+                         bool numbered, uint16_t width) {
+  snprintf(text.line, sizeof(text.line), "%s", BoardMap::SUSPECTS);
+  text.used = strlen(text.line);
+  BoardMap::writeSuspects(text, layout, places, suspects, numbered, width);
+  return text.line;
+}
+
+}  // namespace
+
+// The suspects' line, numbered or not: of twelve suspects the first nine
+// - DRAMs and a buffer - as many named as end within the panel, in the
+// order of their numbers on the board, and the count of the others.
+void test_the_numbered_suspects_line_ends_within_every_colour_panel() {
+  const char* const REFS[] = {"Z13", "Z14", "Z15", "Z16", "Z17", "Z18", "Z19", "Z20", "Z68"};
+  const Layout main = BoardMap::layoutOf(Board::MAIN);
+  uint8_t places[BoardMap::NUMBERED];
+  for (uint8_t i = 0; i < BoardMap::NUMBERED; i++) {
+    places[i] = (uint8_t)BoardMap::find(main, REFS[i]);
+  }
+  // Named with numbers and without, by Panels::Index.
+  const uint8_t NAMED[Panels::COUNT][2] = {{9, 9}, {6, 9}, {6, 9}, {4, 6}, {6, 9}, {2, 3}, {0, 0}};
+  Text text;
+  for (uint8_t a = 0; a < Panels::COUNT; a++) {
+    const Panels::Panel& panel = Panels::ALL[a];
+    if (!panel.colour) {
+      continue;
+    }
+    for (uint8_t form = 0; form < 2; form++) {
+      const char* line = suspectsLine(text, main, places, 12, form == 0, panel.width);
+      TEST_ASSERT_TRUE_MESSAGE(
+          BoardMap::TEXT_LEFT + DisplayBasics::FONT_WIDTH * strlen(line) <= panel.width, line);
+      uint8_t named = 0;
+      for (const char* c = line; *c != '\0'; c++) {
+        named = (uint8_t)(named + (*c == 'Z' ? 1 : 0));
+      }
+      TEST_ASSERT_EQUAL_UINT8_MESSAGE(NAMED[a][form], named, line);
+      char more[8];
+      snprintf(more, sizeof(more), " +%u", (unsigned)(12 - named));
+      TEST_ASSERT_EQUAL_STRING_MESSAGE(more, line + strlen(line) - strlen(more), line);
+    }
+  }
+  TEST_ASSERT_EQUAL_STRING("Suspects: 1 Z13 2 Z14 +10",
+                           suspectsLine(text, main, places, 12, true, 160));
+  TEST_ASSERT_EQUAL_STRING("Suspects: Z13 Z14 Z15 +9",
+                           suspectsLine(text, main, places, 12, false, 160));
+  TEST_ASSERT_EQUAL_STRING("Suspects: 1 Z13 2 Z14 3 Z15 4 Z16 5 Z17 6 Z18 7 Z19 8 Z20 9 Z68",
+                           suspectsLine(text, main, places, 9, true, 480));
+  TEST_ASSERT_EQUAL_STRING("Suspects: 1 Z13 2 Z14", suspectsLine(text, main, places, 2, true, 240));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_every_part_of_the_ledger_has_a_place);
@@ -272,8 +468,12 @@ int main(int, char**) {
   RUN_TEST(test_a_reference_finds_its_place_in_the_runs);
   RUN_TEST(test_a_turned_board_has_its_top_left_at_the_top_right);
   RUN_TEST(test_the_states_look_apart);
+  RUN_TEST(test_a_shape_is_drawn_on_a_box_of_four_pixels_or_more);
+  RUN_TEST(test_a_suspects_digit_fits_a_dram_on_every_colour_panel_but_the_smallest);
+  RUN_TEST(test_a_place_gives_back_its_reference);
   RUN_TEST(test_the_name_and_the_buttons_fit_every_colour_panel);
   RUN_TEST(test_the_legend_ends_within_every_colour_panel);
   RUN_TEST(test_the_suspects_line_ends_within_every_colour_panel);
+  RUN_TEST(test_the_numbered_suspects_line_ends_within_every_colour_panel);
   return UNITY_END();
 }

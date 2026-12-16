@@ -415,15 +415,24 @@ revision a part may sit elsewhere. The legend under the board names the states a
 ledger's first page does, in as many lines as the panel's width needs - four on a 160x128
 panel - and the last line names the suspects that fit, with `+N` for the others.
 
+The states of one colour differ in shape as well, so that they can be told apart without
+telling orange, yellow and green apart. A part smaller than 4 pixels either way shows the
+colour alone: filled, or the outline.
+
 | On the map | State |
 | --- | --- |
-| Red, framed white | Suspect |
-| Orange | Undecided |
-| Yellow | Partly tested |
+| Red, framed white, with its number | Suspect |
+| Orange, crossed from its top left by a dark line | Undecided |
+| Yellow outline, the lower half filled | Partly tested |
 | Yellow outline | Not tested |
 | Green | Tested good |
-| Green outline | Seen working, by eye |
+| Green outline with a dot in the middle | Seen working, by eye |
 | Grey | Out of reach |
+
+The board's first nine suspects, in the order of their references, are numbered 1 to 9:
+the digit stands in the part where it fits (7 by 9 pixels), and the last line names them
+with the same numbers, `Suspects: 1 Z19 2 Z33 3 Z34 4 Z68`. Where no digit fits - on a
+160x128 panel - the line names them without numbers.
 
 On the map **SELECT** shows the board's link as a QR code: scanned with a phone, it opens
 the board on RetroStack's site with every part coloured the same way, beside its schematic.

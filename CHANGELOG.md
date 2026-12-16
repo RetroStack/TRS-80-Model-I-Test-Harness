@@ -558,6 +558,19 @@ new, which makes it a minor version.
   panel the keyboard's and the interface's codes, which left no room, are a pixel a module
   smaller. Each layout is a function of `BoardMap.h` and `QrPicture.h`, host-tested on
   every colour panel.
+- The board map tells its states apart by shape as well as by colour. Undecided, Partly
+  tested and Tested good were orange, yellow and green boxes, Not tested and Seen working
+  yellow and green outlines: the hues a red-green colour-vision deficiency merges, so that
+  a part partly tested could read as tested good. Undecided is now crossed by a dark line,
+  Partly tested an outline with its lower half filled, Seen working and By eye an outline
+  with a dot in the middle; the legend's swatches show the same. A part smaller than 4
+  pixels either way keeps the colour alone.
+- The board map numbers its suspects. With several, nothing said which red box was which
+  part: the first nine of a board, in the order of their references, now carry a digit, 1
+  to 9, where one fits in the box - on every colour panel but the 160x128 one - and the last
+  line names them with the same numbers, `Suspects: 1 Z19 2 Z33 3 Z34 4 Z68`; without a
+  digit on the board, without numbers. The board is still visited once: the boxes are
+  noted on the way and numbered after it.
 
 ### Report and log format
 

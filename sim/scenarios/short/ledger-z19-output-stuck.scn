@@ -4,7 +4,8 @@ name    Rev G, the output of one DRAM stuck low: the ledger's suspects
 # parts have a fault that does that: the DRAM of that bit, the two ROMs and
 # the data buffer, which share the line the DRAM puts its bit on. The ROM's
 # contents would tell them apart, and ROM Detection is what the ledger asks
-# for next. Every other DRAM is tested good.
+# for next. Every other DRAM is tested good. On the board map the suspects
+# are numbered.
 
 target  model-i revg
 fault   pin Z19 14 low
@@ -28,6 +29,14 @@ expect  "Ledger: TESTED GOOD: J4 R50-51 R58 Z7 Z13-18 Z20" 5000
 expect  "Ledger: END" 5000
 refuse  "Ledger: and"
 refuse  "Ledger: not explained"
+
+# UP shows the main board with the four suspects numbered 1 to 4 where a
+# digit fits in their boxes (colour panels; the bench runs the ST7796
+# image), noted while the ledger is visited and drawn after it.
+press   UP
+expect  "opening screen 'Map'" 10000
+press   MENU
+expect  "opening screen 'Diagnosis'" 10000
 
 rules   clean
 fights  none

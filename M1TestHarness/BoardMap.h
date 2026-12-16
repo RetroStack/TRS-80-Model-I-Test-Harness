@@ -175,10 +175,15 @@ const uint16_t BACKGROUND = DisplayBasics::BLACK;
 const uint16_t PCB = 0x0300;  // a dark green
 const uint16_t WHITE = DisplayBasics::WHITE;
 
+// Each state of a hue its own shape, so that a reader who does not tell
+// orange, yellow and green apart tells the states apart all the same.
 enum Style : uint8_t {
-  FILLED,   // the colour, filled
-  OUTLINE,  // the colour, as a frame on the board's green
-  FRAMED    // filled, with a white frame round it
+  FILLED,    // the colour, filled
+  OUTLINE,   // the colour, as a frame on the board's green
+  FRAMED,    // filled, with a white frame round it
+  HALF,      // a frame, its lower half filled
+  DIAGONAL,  // filled, crossed by a dark line from its top left
+  DOTTED     // a frame with a dot in its middle
 };
 
 struct Look {
@@ -188,12 +193,12 @@ struct Look {
 
 const Look LOOKS[8] PROGMEM = {
     {DisplayBasics::RED, FRAMED},      // suspect
-    {0xFC00, FILLED},                  // undecided: orange
+    {0xFC00, DIAGONAL},                // undecided: orange, crossed
     {DisplayBasics::YELLOW, OUTLINE},  // not tested: a frame
-    {DisplayBasics::YELLOW, FILLED},   // partly tested
+    {DisplayBasics::YELLOW, HALF},     // partly tested: half filled
     {DisplayBasics::GREEN, FILLED},    // tested good
-    {DisplayBasics::GREEN, OUTLINE},   // seen working: a frame
-    {DisplayBasics::GREEN, OUTLINE},   // by eye: a frame
+    {DisplayBasics::GREEN, DOTTED},    // seen working: a frame and a dot
+    {DisplayBasics::GREEN, DOTTED},    // by eye: a frame and a dot
     {DisplayBasics::GREY, FILLED},     // out of reach
 };
 
@@ -201,6 +206,68 @@ inline Look lookOf(uint8_t state) {
   Look look;
   memcpy_P(&look, &LOOKS[state & 7], sizeof(look));
   return look;
+}
+
+// A shape needs a box of SHAPE_LEAST pixels each way; a smaller one shows
+// the style its shape is drawn on - a frame, or the colour filled.
+const uint8_t SHAPE_LEAST = 4;
+
+inline uint8_t styleIn(uint8_t style, uint16_t w, uint16_t h) {
+  if (w >= SHAPE_LEAST && h >= SHAPE_LEAST) {
+    return style;
+  }
+  return style == DOTTED                      ? (uint8_t)OUTLINE
+         : style == HALF || style == DIAGONAL ? (uint8_t)FILLED
+                                              : style;
+}
+
+// What a style fills of its box, in place: HALF the lower half, the middle
+// row with it where the rows are odd; DOTTED a square of a quarter of the
+// box's shorter side, a pixel at least, in its middle; the others all of it
+// (OUTLINE draws no fill; FRAMED and DIAGONAL draw over it).
+inline void fill(Pixels& box, uint8_t style) {
+  if (style == HALF) {
+    box.y = (int16_t)(box.y + box.h / 2);
+    box.h = (uint16_t)(box.h - box.h / 2);
+  } else if (style == DOTTED) {
+    uint16_t side = (box.w < box.h ? box.w : box.h) / 4;
+    side = side > 0 ? side : 1;
+    box.x = (int16_t)(box.x + (box.w - side) / 2);
+    box.y = (int16_t)(box.y + (box.h - side) / 2);
+    box.w = side;
+    box.h = side;
+  }
+}
+
+// The suspects are numbered 1 to NUMBERED in the order the ledger visits
+// them: a digit in the box of each where one fits - 5 by 7 pixels with a
+// pixel round it - and the same number before its reference in the
+// suspects' line.
+const uint8_t NUMBERED = 9;
+const uint8_t DIGIT_WIDTH = 5;
+const uint8_t DIGIT_HEIGHT = 7;
+
+inline bool digitFits(const Pixels& box) {
+  return box.w >= DIGIT_WIDTH + 2 && box.h >= DIGIT_HEIGHT + 2;
+}
+
+// The part at a place of the runs, find()'s inverse: its run, and its
+// number in it.
+inline uint16_t refAt(const Layout& layout, uint8_t index, BoardMaps::Run& run) {
+  for (uint8_t r = 0; r < layout.runCount; r++) {
+    memcpy_P(&run, &layout.runs[r], sizeof(run));
+    if (index < run.count) {
+      return (uint16_t)(run.first + index);
+    }
+    index = (uint8_t)(index - run.count);
+  }
+  run.prefix[0] = '\0';
+  return 0;
+}
+
+// The characters of a reference: "Z19" 3.
+inline uint8_t refLength(const BoardMaps::Run& run, uint16_t number) {
+  return (uint8_t)(strlen(run.prefix) + (number >= 100 ? 3 : number >= 10 ? 2 : 1));
 }
 
 // ---------------------------------------------------------------------------
@@ -329,8 +396,9 @@ inline Area boardArea(uint16_t width, uint16_t height) {
   return area;
 }
 
-// The suspects' line: "Suspects: Z19 Z33 Z34 +1", the references as many
-// as fit, the count of the others last. A board has fewer than 100 parts.
+// The suspects' line: "Suspects: 1 Z19 2 Z33 3 Z34 +1", the references as
+// many as fit, numbered where a digit is drawn on the board, the count of
+// the others last. A board has fewer than 100 parts.
 const char SUSPECTS[] PROGMEM = "Suspects: ";
 const uint8_t MORE_ROOM = 4;  // " +NN"
 static_assert(BoardMaps::MAIN_COUNT < 100 && BoardMaps::KEYBOARD_COUNT < 100 &&
@@ -338,11 +406,45 @@ static_assert(BoardMaps::MAIN_COUNT < 100 && BoardMaps::KEYBOARD_COUNT < 100 &&
               "the count of the suspects not named has two digits at most");
 
 // The characters the references take at most on a panel this wide, their
-// spaces included.
+// numbers and spaces included.
 inline uint8_t suspectsRoom(uint16_t width) {
   const uint8_t columns = columnsOf(width);
   const uint8_t used = (uint8_t)(sizeof(SUSPECTS) - 1 + MORE_ROOM);
   return columns > used ? (uint8_t)(columns - used) : 0;
+}
+
+// The suspects' line after "Suspects: ", written to `out` - the panel, or a
+// host test's text: of `suspects`, the numbered ones at `places` as many as
+// end within a panel this wide (suspectsRoom()) - "1 Z19" where a digit
+// marks them on the board, "Z19" where none does - and " +N" for the rest.
+template <class Out>
+void writeSuspects(Out& out, const Layout& layout, const uint8_t* places, uint8_t suspects,
+                   bool numbered, uint16_t width) {
+  const uint8_t count = suspects < NUMBERED ? suspects : NUMBERED;
+  const uint8_t room = suspectsRoom(width);
+  uint8_t named = 0;
+  for (uint8_t used = 0; named < count; named++) {
+    BoardMaps::Run run;
+    const uint16_t number = refAt(layout, places[named], run);
+    used = (uint8_t)(used + (named != 0 ? 1 : 0) + (numbered ? 2 : 0) + refLength(run, number));
+    if (used > room) {
+      break;
+    }
+    if (named != 0) {
+      out.print(' ');
+    }
+    if (numbered) {
+      out.print((char)('1' + named));
+      out.print(' ');
+    }
+    out.print(run.prefix);
+    out.print(number);
+  }
+  if (named < suspects) {
+    out.print(' ');
+    out.print('+');
+    out.print((uint16_t)(suspects - named));
+  }
 }
 
 }  // namespace BoardMap

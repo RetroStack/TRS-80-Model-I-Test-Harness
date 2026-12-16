@@ -19,9 +19,9 @@ uint8_t boardCount();
 uint8_t boardAt(uint8_t n);
 
 // The n-th board: its name and the buttons on top, the board below with
-// each part of the ledger in the look of its state (BoardMap.h), a legend
-// and the suspects at the bottom. "Reading the ledger..." first: judging
-// takes about a second.
+// each part of the ledger in the look of its state (BoardMap.h) and the
+// first nine suspects numbered, a legend and the suspects at the bottom. "Reading the ledger..."
+// first: judging takes about a second.
 void drawMap(uint8_t n);
 
 // The n-th board's link to the site's map as a QR code, as large as the

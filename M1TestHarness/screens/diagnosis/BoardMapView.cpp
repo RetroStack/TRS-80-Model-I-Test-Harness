@@ -24,8 +24,6 @@ namespace {
 using BoardMap::LINE;
 using BoardMap::TEXT_LEFT;
 
-const uint8_t SUSPECTS_TEXT = 40;
-
 uint16_t colour(uint16_t rgb565) {
   return M1Shield.convertColor(rgb565);
 }
@@ -37,27 +35,34 @@ int16_t printLine(Adafruit_GFX& gfx, int16_t x, int16_t y, const char* text) {
   return (int16_t)(y + LINE);
 }
 
-// A part's look in a box: its outline, or the box filled, with a white frame
-// when FRAMED. The map and its legend draw it alike.
-void drawLook(Adafruit_GFX& gfx, int16_t x, int16_t y, int16_t w, int16_t h, BoardMap::Look look) {
-  if (look.style == BoardMap::OUTLINE) {
-    gfx.drawRect(x, y, w, h, colour(look.colour));
-    return;
+// A part's look in a box (BoardMap::lookOf()): the colour filled or as a
+// frame, and the state's shape where the box has room for one
+// (BoardMap::styleIn()). The map and its legend draw it alike.
+void drawLook(Adafruit_GFX& gfx, const BoardMap::Pixels& box, BoardMap::Look look) {
+  const uint16_t ink = colour(look.colour);
+  const uint8_t style = BoardMap::styleIn(look.style, box.w, box.h);
+  if (style != BoardMap::OUTLINE) {
+    BoardMap::Pixels fill = box;
+    BoardMap::fill(fill, style);
+    gfx.fillRect(fill.x, fill.y, (int16_t)fill.w, (int16_t)fill.h, ink);
   }
-  gfx.fillRect(x, y, w, h, colour(look.colour));
-  if (look.style == BoardMap::FRAMED) {
-    gfx.drawRect(x, y, w, h, colour(BoardMap::WHITE));
+  if (style == BoardMap::DIAGONAL) {
+    gfx.drawLine(box.x, box.y, (int16_t)(box.x + box.w - 1), (int16_t)(box.y + box.h - 1),
+                 colour(BoardMap::BACKGROUND));
+  } else if (style != BoardMap::FILLED) {
+    gfx.drawRect(box.x, box.y, (int16_t)box.w, (int16_t)box.h,
+                 style == BoardMap::FRAMED ? colour(BoardMap::WHITE) : ink);
   }
 }
 
-// What drawing a board needs while the ledger visits its parts.
+// What drawing a board needs while the ledger visits its parts: the
+// suspects are numbered after the visit, the board visited once (judging
+// the ledger takes about a second).
 struct Drawing {
   BoardMap::Layout layout;
   BoardMap::Fit fit;
-  char suspects[SUSPECTS_TEXT];
-  uint8_t room;  // the characters of the suspects' line the references take
-  uint8_t named;
-  uint8_t more;
+  uint8_t numbered[BoardMap::NUMBERED];  // the first suspects' places in the layout
+  uint8_t suspects;                      // all of them
 };
 
 void drawPart(const char* ref, uint8_t state, void* context) {
@@ -66,22 +71,47 @@ void drawPart(const char* ref, uint8_t state, void* context) {
   if (index < 0) {
     return;
   }
-  const BoardMap::Pixels p =
-      BoardMap::place(drawing.fit, drawing.layout, BoardMap::boxAt(drawing.layout, (uint8_t)index));
-  drawLook(M1Shield.getGFX(), p.x, p.y, (int16_t)p.w, (int16_t)p.h, BoardMap::lookOf(state));
+  drawLook(
+      M1Shield.getGFX(),
+      BoardMap::place(drawing.fit, drawing.layout, BoardMap::boxAt(drawing.layout, (uint8_t)index)),
+      BoardMap::lookOf(state));
   if (state == (uint8_t)Diagnosis::PartState::SUSPECT) {
-    const uint8_t used = (uint8_t)strlen(drawing.suspects);
-    if (used + (used != 0 ? 1 : 0) + strlen(ref) <= drawing.room) {
-      if (used != 0) {
-        drawing.suspects[used] = ' ';
-        drawing.suspects[used + 1] = '\0';
-      }
-      strcat(drawing.suspects, ref);
-      drawing.named++;
-    } else {
-      drawing.more++;
+    if (drawing.suspects < BoardMap::NUMBERED) {
+      drawing.numbered[drawing.suspects] = (uint8_t)index;
+    }
+    drawing.suspects++;
+  }
+}
+
+// After the visit, the suspects over the board: each numbered one's digit
+// in its box where one fits, then the last line - numbered where a digit
+// is on the board - with the count of those it does not name. Not inlined:
+// what it needs is not on the stack while the ledger is visited.
+__attribute__((noinline)) void drawSuspects(const Drawing& drawing) {
+  Adafruit_GFX& gfx = M1Shield.getGFX();
+  const uint8_t count =
+      drawing.suspects < BoardMap::NUMBERED ? drawing.suspects : BoardMap::NUMBERED;
+  bool numbered = false;
+  for (uint8_t i = 0; i < count; i++) {
+    const BoardMap::Pixels box = BoardMap::place(
+        drawing.fit, drawing.layout, BoardMap::boxAt(drawing.layout, drawing.numbered[i]));
+    if (BoardMap::digitFits(box)) {
+      const uint16_t ink = colour(BoardMap::BACKGROUND);
+      gfx.drawChar((int16_t)(box.x + (box.w - BoardMap::DIGIT_WIDTH) / 2),
+                   (int16_t)(box.y + (box.h - BoardMap::DIGIT_HEIGHT) / 2),
+                   (unsigned char)('1' + i), ink, ink, 1);
+      numbered = true;
     }
   }
+  gfx.setCursor(TEXT_LEFT, (int16_t)(gfx.height() - LINE));
+  gfx.setTextColor(colour(drawing.suspects != 0 ? Ink::FAIL : Ink::TEXT));
+  if (drawing.suspects == 0) {
+    gfx.print(F("No suspect"));
+    return;
+  }
+  gfx.print((const __FlashStringHelper*)BoardMap::SUSPECTS);
+  BoardMap::writeSuspects(gfx, drawing.layout, drawing.numbered, drawing.suspects, numbered,
+                          (uint16_t)gfx.width());
 }
 
 // The states' looks along the bottom, each with its word, in as many lines
@@ -93,8 +123,9 @@ void drawLegend(int16_t top) {
     const Diagnosis::PartState state = BoardMap::legendState(entry);
     const BoardMap::LegendSpot spot = BoardMap::legendSpot((uint16_t)gfx.width(), entry);
     const int16_t y = (int16_t)(top + spot.line * LINE);
-    gfx.fillRect(spot.x, y, BoardMap::SWATCH, BoardMap::SWATCH, colour(BoardMap::PCB));
-    drawLook(gfx, spot.x, y, BoardMap::SWATCH, BoardMap::SWATCH, BoardMap::lookOf((uint8_t)state));
+    const BoardMap::Pixels swatch = {spot.x, y, BoardMap::SWATCH, BoardMap::SWATCH};
+    gfx.fillRect(swatch.x, swatch.y, BoardMap::SWATCH, BoardMap::SWATCH, colour(BoardMap::PCB));
+    drawLook(gfx, swatch, BoardMap::lookOf((uint8_t)state));
     printLine(gfx, (int16_t)(spot.x + BoardMap::SWATCH_ROOM), y, LedgerText::stateWord(state));
   }
 }
@@ -140,11 +171,7 @@ __attribute__((noinline)) void drawMap(uint8_t n) {
   Drawing drawing;
   drawing.layout = BoardMap::layoutOf(BoardMap::boardOf(board));
   drawing.fit = BoardMap::fit(area.left, area.top, area.width, area.height, drawing.layout);
-  drawing.suspects[0] = '\0';
-  const uint8_t room = BoardMap::suspectsRoom(width);
-  drawing.room = room < SUSPECTS_TEXT - 1 ? room : (uint8_t)(SUSPECTS_TEXT - 1);
-  drawing.named = 0;
-  drawing.more = 0;
+  drawing.suspects = 0;
 
   gfx.fillRect(0, 0, (int16_t)width, area.top, colour(BoardMap::BACKGROUND));
   gfx.setCursor(TEXT_LEFT, 1);
@@ -158,19 +185,8 @@ __attribute__((noinline)) void drawMap(uint8_t n) {
                (int16_t)drawing.fit.height, colour(BoardMap::PCB));
   Ledger::visitBoard(board, drawPart, &drawing);
 
+  drawSuspects(drawing);
   drawLegend(bottom);
-  gfx.setCursor(TEXT_LEFT, (int16_t)(gfx.height() - LINE));
-  gfx.setTextColor(colour(drawing.named != 0 ? Ink::FAIL : Ink::TEXT));
-  if (drawing.named == 0) {
-    gfx.print(F("No suspect"));
-  } else {
-    gfx.print((const __FlashStringHelper*)BoardMap::SUSPECTS);
-    gfx.print(drawing.suspects);
-    if (drawing.more != 0) {
-      gfx.print(F(" +"));
-      gfx.print(drawing.more);
-    }
-  }
   M1Shield.display();
 }
 
