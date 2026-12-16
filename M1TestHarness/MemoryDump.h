@@ -20,11 +20,17 @@ struct MemoryDump {
   bool stopped;       // MENU was held: the dump ended before its region did
 };
 
+class ContentScreen;
+
 // Writes the addresses from `start` up to, not including, `end`. The caller
 // holds the Model I's bus. MENU is looked at before every line; while it is
 // held nothing more is written.
 //
+// With a `bar`, its progress bar is moved on before each 1 KB of the region
+// (MemoryViewer::dumpPieceStarts()): a viewer's 48 KB take a quarter of a
+// minute. The lines are the same with it and without.
+//
 // 115200 baud are about 200 lines in a second: 4 KB take 1.3 seconds.
-MemoryDump dumpMemoryToSerial(uint16_t start, uint32_t end);
+MemoryDump dumpMemoryToSerial(uint16_t start, uint32_t end, ContentScreen* bar = nullptr);
 
 #endif  // MEMORY_DUMP_H

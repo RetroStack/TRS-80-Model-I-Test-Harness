@@ -544,7 +544,7 @@ void RAMTestSuiteConsole::runSpecializedTest(uint16_t start, uint32_t requestedL
   // and only the laps that ran to their end count (Soak.h). Stopped in its
   // first lap, nothing has counted: that lap is kept, and the soak ends as a
   // stopped run.
-  Soak::Laps laps;
+  Soak::Laps& laps = _summary.soak;  // what the summary says of it
   laps.clear();
   for (;;) {
     const RamTests::BankTotals lapStart = _bankTotals;
@@ -552,6 +552,9 @@ void RAMTestSuiteConsole::runSpecializedTest(uint16_t start, uint32_t requestedL
     const RamTests::Result firstBefore = firstFailed;
     const RamTests::PassSet failedBefore = failed;
     started = 0;
+    if (_soak) {
+      _printLaps(false);
+    }
     for (uint8_t pass = 0; pass < RamTests::PASS_COUNT && !_stopRequested; pass++) {
       if (!RamTests::hasPass(_passes, pass)) {
         continue;
@@ -809,6 +812,36 @@ void RAMTestSuiteConsole::_printBanks(bool& everyBitWrong) {
   setTextInk(*this);
 }
 
+namespace {
+
+// A soak's lines (_printLaps()), by whether it is the summary's and whether a
+// lap failed. Each takes the four numbers: the format says which it shows.
+const char LAPS_RUNNING[] PROGMEM = "Lap %u";
+const char LAPS_RUNNING_FAILING[] PROGMEM = "Lap %u, %u failing";
+const char LAPS_DONE[] PROGMEM = "Soak: %u laps, none failing";
+const char LAPS_DONE_FAILING[] PROGMEM = "Soak: %u laps, %u failing (minutes %u-%u)";
+PGM_P const LAPS_FORMATS[] PROGMEM = {LAPS_RUNNING, LAPS_RUNNING_FAILING, LAPS_DONE,
+                                      LAPS_DONE_FAILING};
+// The longest, every number at 65535: 53 characters.
+const uint8_t LAPS_LINE_SIZE = 54;
+
+}  // namespace
+
+// A soak's line, from _summary.soak: as a lap begins, "Lap 3, 1 failing" -
+// which lap, and how many before it failed: in hours of pass lines nothing
+// else says it - and in the summary, "Soak: 37 laps, 2 failing (minutes
+// 14-52)", what the log's SOAK laps= line says, for whoever watches the
+// panel and not a terminal. Out of line: its buffer is on the stack only
+// here, not in runSpecializedTest()'s frame.
+__attribute__((noinline)) void RAMTestSuiteConsole::_printLaps(bool summary) {
+  const Soak::Laps& laps = _summary.soak;
+  char line[LAPS_LINE_SIZE];
+  snprintf_P(line, sizeof(line),
+             (PGM_P)pgm_read_ptr(&LAPS_FORMATS[(summary ? 2 : 0) + (laps.failing != 0 ? 1 : 0)]),
+             summary ? laps.done : laps.done + 1, laps.failing, laps.firstMinute, laps.lastMinute);
+  printWrappedRam(*this, line);
+}
+
 void RAMTestSuiteConsole::_printSummary(bool clear) {
   const Summary& run = _summary;
   // Read, not watched: a full page of it waits for a button.
@@ -834,6 +867,9 @@ void RAMTestSuiteConsole::_printSummary(bool clear) {
     printRange(*this, _rangeStart, (uint16_t)(_rangeStart + (run.length - 1)));
     print(F(", "));
     _printPasses();
+    if (run.soak.done != 0) {
+      _printLaps(true);
+    }
     _printBanks(everyBitWrong);
 
     // One wrong read is counted once here and once for each of its wrong

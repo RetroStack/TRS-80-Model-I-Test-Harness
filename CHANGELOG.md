@@ -604,6 +604,18 @@ new, which makes it a minor version.
   while one is down, blue while none is.
 - The start's screens fill the progress bar while they wait to move on by themselves, as
   the library's own auto-forward does; a button on Target that keeps it there empties it.
+- EI Check, EI Writes and a memory viewer's dump move the progress bar while they hold the
+  bus, as the other long runs do; the screen stood still for two, seven and up to fifteen
+  seconds. EI Check moves it on after the clock and after the status registers. EI Writes
+  fills it with the time its run takes, a step between two polls of the motor timer: the
+  polls keep their 20 ms - one comes late where a step takes longer to draw, and the next
+  are short until the time is made up - so the timer is read as before. A viewer moves the
+  bar on before each 1 KB of its region; the dump's lines, its `DUMP BEGIN` and `DUMP END`
+  lines, its byte count and its checksum are as before.
+- A soak says how far it is on the screen: each lap begins with `Lap 3`, or `Lap 3, 1
+  failing`, and the summary has `Soak: 37 laps, 2 failing (minutes 14-52)` under the range.
+  The laps, the failing ones and their minutes were in the log alone, and the summary of a
+  soak looked like that of one run while its counts added up every lap.
 
 ### Report and log format
 

@@ -215,6 +215,51 @@ __attribute__((noinline)) void eiLogWrites(const EiWrites::Result& result, TestO
   Globals.recordEvidence(findings, eiWritesWho(), TestArea::EI_WRITES);
 }
 
+// EI Writes' bus: Model1Io, whose pauses move the progress bar on by the time
+// the run has taken (EiWrites.h, a source of the fault tables, knows no
+// screen): a percent for every 64 ms, the clock's count and the motor
+// timer's longest wait together some 6 s, drawn in steps of 5% - in the
+// pauses between two polls of the motor timer, which are most of the run.
+// A pause lasts what it is asked for, counted from its start, whether a
+// step was drawn in it or not. A step that takes longer - the ST7796's bar
+// some 50 ms on the bench, a 128x64 panel's whole frame some 25 ms - makes
+// one poll late, and the pauses after it are short until the time is made
+// up: within two polls they are back on the 20 ms grid they had, and the
+// timer is read at the poll it was read at. Only pauses of a poll's length
+// draw: a step in the short pauses before the timer starts would be made up
+// from its first polls, and move them all. The clock's check, whose count a
+// frame would cut into, gets the plain pauses of Model1Io.
+static_assert(EiChecks::RATE_WINDOW_MS + EiWrites::MOTOR_RELEASES_MS <= 99 * 64,
+              "the bar is not full before the longest run ends");
+struct EiWritesIo : Model1Io {
+  EiWritesIo(ConsoleScreen& console, uint32_t start)
+      : _console(console), _start(start), _overUs(0) {}
+
+  void pause(uint32_t ms) {
+    const uint32_t begun = ::micros();
+    uint32_t us = ms * 1000UL;
+    const uint32_t paid = us < _overUs ? us : _overUs;
+    us -= paid;
+    _overUs -= paid;
+    const uint16_t taken = (uint16_t)(::millis() - _start) >> 6;  // a run is seconds long
+    const uint8_t percent = taken < 99 ? (uint8_t)taken : (uint8_t)99;
+    if (ms >= EiWrites::MOTOR_POLL_MS && percent >= _console.getProgressValue() + 5) {
+      _console.setProgressValue(percent);
+      const uint32_t drawn = ::micros() - begun;
+      if (drawn > us) {
+        _overUs += drawn - us;
+        return;
+      }
+    }
+    while ((uint32_t)(::micros() - begun) < us) {}
+  }
+
+ private:
+  ConsoleScreen& _console;
+  uint32_t _start;
+  uint32_t _overUs;  // what steps drawn ran over their pauses, not made up yet
+};
+
 // Takes the bus for EI Check or EI Writes, unless WR* is held LOW: as the
 // last Bus Check found it, or as it reads back once the bus is held and the
 // library drives it HIGH. Every read at 37E0-37FF is then a write there
@@ -332,9 +377,9 @@ __attribute__((noinline)) void EiCheckConsole::_runWrites() {
   }
   const bool trusted = busCanaryAgrees(eiWritesWho());
   ControlLines::releaseWithPullUp(ControlLine::INT, true);
-  Model1Io io;
+  EiWritesIo io(*this, millis());
   EiChecks::Clock clock;
-  IntRise::Settled<Model1Io> settled = {io};
+  IntRise::Settled<Model1Io> settled = {io};  // the plain pauses of Model1Io
   EiChecks::checkClock(settled, clock);
   const bool answers = EiChecks::passed(clock);
   EiWrites::Result result;
@@ -350,6 +395,7 @@ __attribute__((noinline)) void EiCheckConsole::_runWrites() {
   }
   ControlLines::release(ControlLine::INT);
   bus.release();
+  setProgressValue(100);
   setPagingMode(PAGING_WAIT_BUTTON);
 
   // The verdict before the text, in every case - the menu's mark, the LED
@@ -457,6 +503,11 @@ __attribute__((noinline)) void EiCheckConsole::_runCheck() {
   IntRise::Settled<Model1Io> settled = {io};
   EiChecks::checkClock(settled, results.clock);
   EiChecks::note(results.clock, results.findings);
+  // The progress bar at the ends of the phases (EiChecks.h, a source of the
+  // fault tables, knows no screen): the clock's count is most of the run.
+  // Between the checks, never inside one - a 128x64 panel's frame takes as
+  // long as a tick of the clock.
+  setProgressValue(60);
   for (uint8_t bank = 0; bank < EiChecks::BANKS; bank++) {
     EiChecks::checkBank(io, bank, results.banks[bank], results.findings);
   }
@@ -466,6 +517,7 @@ __attribute__((noinline)) void EiCheckConsole::_runCheck() {
   // bit that comes with it does not matter.
   results.requests = EiChecks::statusAt(io, EiChecks::STATUS);
   results.floppy = EiChecks::statusAt(io, EiChecks::FLOPPY);
+  setProgressValue(80);
   // The RS-232 card, in IN cycles only: shown, not judged (Rs232Check.h).
   Rs232Check::read(io, results.rs232);
   // 37E1-37E3 answer as 37E0: shown, not judged (EiAliases.h).
@@ -473,6 +525,7 @@ __attribute__((noinline)) void EiCheckConsole::_runCheck() {
 
   ControlLines::release(ControlLine::INT);
   bus.release();
+  setProgressValue(100);
   // The checks are read, not watched: a full page waits for a button.
   setPagingMode(PAGING_WAIT_BUTTON);
 

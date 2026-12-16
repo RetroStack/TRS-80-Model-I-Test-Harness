@@ -233,6 +233,20 @@ inline uint8_t dumpLineBytes(uint16_t address, uint32_t end) {
   return left < DUMP_BYTES_PER_LINE ? (uint8_t)left : DUMP_BYTES_PER_LINE;
 }
 
+// The viewer sends its region with its progress bar moved on before each
+// 1 KB (dumpMemoryToSerial(), MemoryDump.h): 48 KB take a quarter of a
+// minute with the bus held. Every region starts on a 1 KB boundary, so a
+// line of sixteen begins each piece.
+const uint16_t DUMP_PIECE_BYTES = 1024;
+inline bool dumpPieceStarts(uint32_t address) {
+  return address % DUMP_PIECE_BYTES == 0;
+}
+// How much of [start, end) lies before `from`, in percent: 0 at the start.
+// Counted in 256 bytes, in 16 bits: a region is 1 KB to 64 KB long.
+inline uint8_t dumpPercent(uint16_t start, uint32_t from, uint32_t end) {
+  return (uint8_t)((uint16_t)((from - start) >> 8) * 100u / (uint16_t)((end - start) >> 8));
+}
+
 // "0000: F3 AF C3 74" - the address, then `count` bytes with a space between
 // them and none at the end. `out` holds DUMP_LINE_SIZE characters.
 inline void formatDumpLine(uint16_t address, uint8_t count, const uint8_t* bytes, char* out) {

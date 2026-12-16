@@ -112,7 +112,8 @@ void MemoryViewerConsole::loop() {
 // The whole region to the serial port as text (MemoryDump.h), whatever page
 // is shown: for a report, or to compare with a known image. It only reads.
 // The bus is held once, with DRAM refresh running, for as long as it takes -
-// about 1.3 seconds for 4 KB - and holding MENU stops it.
+// about 1.3 seconds for 4 KB - with the LED blue and the progress bar moving
+// on 1 KB at a time; holding MENU stops it.
 void MemoryViewerConsole::_dump() {
   const uint16_t start = MemoryViewer::regionStart(_region);
   const uint32_t end = _regionEnd();
@@ -143,9 +144,12 @@ void MemoryViewerConsole::_dump() {
     // What the lines that follow are, and where they end: a captured log is
     // cut apart at these two lines.
     logInfo(TX("%S: DUMP BEGIN range=%04X-%04X"), _regionName(), start, (uint16_t)(end - 1));
-    const MemoryDump dump = dumpMemoryToSerial(start, end);
+    // The bar moved on before each 1 KB (MemoryDump.h). The bus is held with
+    // DRAM refresh running: a frame of the bar costs time, not memory.
+    const MemoryDump dump = dumpMemoryToSerial(start, end, this);
     bus.release();
     StatusLed::off();
+    setProgressValue(0);  // the page has no bar
 
     if (dump.stopped) {
       logWarn(TX("%S: DUMP ABORTED bytes=%lu"), _regionName(), (unsigned long)dump.bytes);

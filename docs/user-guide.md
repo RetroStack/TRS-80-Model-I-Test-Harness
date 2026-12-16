@@ -550,7 +550,8 @@ also part of the report that About sends to the serial port.
   each run of HW Detection sets it; once you have, detection leaves it, and DRAM Tests warns
   when it is more or less than what was detected.
 - **DRAM Viewer** - the memory from `0x4000` as hex and characters. `UP` and `DN` turn the
-  pages; **`RT` sends the whole range to the serial port** as text.
+  pages; **`RT` sends the whole range to the serial port** as text, with the LED blue and the
+  progress bar moving on 1 KB at a time - 48 KB take about fifteen seconds.
 - **DRAM Tests** - the test suite, below.
 - **DRAM Single** - one algorithm of the suite on its own. Pick it from the list; the rest
   is as for the suite. Its result does not replace the one shown beside "DRAM Tests". Some
@@ -582,6 +583,9 @@ has been stopped mid-program and will not go on sensibly.
    as a stopped run, with no verdict and its counts kept chip by chip. The log has `soak=Yes`
    on its `START` line, each failing lap with its minute, a line every ten minutes, and at
    the end the laps, the failing laps and the first and last failing minute (`SOAK laps=`).
+   The screen says the same without a terminal: each lap begins with a line, `Lap 3` or `Lap
+   3, 1 failing`, and the summary has a line under the range, `Soak: 37 laps, 2 failing
+   (minutes 14-52)`. Its bit counts and wrong reads add up all the laps that counted.
 3. The summary, which RIGHT shows again from the top:
 
 ```text
@@ -836,7 +840,9 @@ should: pin 1 `RAS*`, pin 23 `TEST*`, ground on pins 8, 29 and 37.
 
 ### EI Check
 
-About two seconds. It reads the interface's registers at `37E0`-`37FF` and **writes nothing
+About two seconds, most of it the clock's count; the progress bar moves on after the clock,
+after the status registers and at the end. It reads the interface's registers at
+`37E0`-`37FF` and **writes nothing
 there** ([EI Writes](#ei-writes) does, once you agree): no drive is selected, nothing goes to a printer, the floppy controller gets no
 command. Reading answers the clock's interrupt, which nobody else counts while the harness
 holds the bus. In each bank of RAM that answers, fifteen cells are written and put back.
@@ -877,7 +883,8 @@ interface. The bus check is always kept.
 
 The checks that EI Check cannot make without writing to the interface's latches: the floppy
 controller's registers, the drive select and its motor timer, and with a loopback plug the
-printer port. About seven seconds, most of it the motor timer. **It writes to `37E0`-`37EF`**,
+printer port. About seven seconds, most of it the motor timer, with the progress bar filling
+with the time it takes and full at the end. **It writes to `37E0`-`37EF`**,
 and only what `M1TestHarness/EiWriteList.h` lists: one drive at a time at `37E0`, `00` at
 `37E4`, Force Interrupt and no other command at `37EC`, the track and data registers, sector
 numbers up to `1F` (a Radio Shack doubler takes the top bits for density, side and

@@ -358,6 +358,37 @@ void test_the_lines_of_a_dump_cover_the_region_once() {
   }
 }
 
+// The viewer's dump moves its progress bar on before each 1 KB of the region
+// (dumpMemoryToSerial(), MemoryDump.cpp), between two lines: once a KB, the
+// first at the start, the bar starting empty and moving on each time - and
+// the lines are those of the dump without it.
+void test_a_dump_moves_its_bar_on_once_a_kb_between_its_lines() {
+  const Region regions[] = {Region::ROM, Region::VIDEO_RAM, Region::DRAM, Region::EI_RAM};
+  const uint16_t sizes[] = {4, 16, 32, 48};
+  for (uint8_t r = 0; r < sizeof(regions) / sizeof(regions[0]); r++) {
+    for (uint8_t s = 0; s < sizeof(sizes) / sizeof(sizes[0]); s++) {
+      const uint16_t start = MemoryViewer::regionStart(regions[r]);
+      const uint32_t end = MemoryViewer::regionEnd(regions[r], sizes[s]);
+      TEST_ASSERT_TRUE(MemoryViewer::dumpPieceStarts(start));
+      uint32_t pieces = 0;
+      uint8_t percent = 0;
+      for (uint32_t address = start; address < end;
+           address += MemoryViewer::dumpLineBytes((uint16_t)address, end)) {
+        TEST_ASSERT_EQUAL_UINT8(16, MemoryViewer::dumpLineBytes((uint16_t)address, end));
+        if (!MemoryViewer::dumpPieceStarts(address)) {
+          continue;
+        }
+        const uint8_t now = MemoryViewer::dumpPercent(start, address, end);
+        TEST_ASSERT_TRUE(pieces == 0 ? now == 0 : now > percent);
+        TEST_ASSERT_TRUE(now < 100);
+        percent = now;
+        pieces++;
+      }
+      TEST_ASSERT_EQUAL_UINT32((end - start) / 1024, pieces);
+    }
+  }
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_the_three_regions);
@@ -386,5 +417,6 @@ int main(int, char**) {
   RUN_TEST(test_a_dump_line_is_the_address_and_its_bytes);
   RUN_TEST(test_how_many_bytes_a_dump_line_holds);
   RUN_TEST(test_the_lines_of_a_dump_cover_the_region_once);
+  RUN_TEST(test_a_dump_moves_its_bar_on_once_a_kb_between_its_lines);
   return UNITY_END();
 }

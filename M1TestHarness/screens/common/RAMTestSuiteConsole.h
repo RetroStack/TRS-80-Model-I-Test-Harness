@@ -6,6 +6,7 @@
 #include "../../Probes.h"
 #include "../../RamIcNames.h"
 #include "../../RamTests.h"
+#include "../../Soak.h"
 #include "../../test_types.h"
 
 // The RAM test suite: 19 passes of 12 algorithms (RamTests.h) over a range of
@@ -148,6 +149,9 @@ class RAMTestSuiteConsole : public ConsoleScreen {
   // Each bank's bits and their counts. `everyBitWrong`: in some bank every
   // tested bit has errors.
   void _printBanks(bool& everyBitWrong);
+  // A soak's line as a lap begins, or in the summary: its laps, and those
+  // that failed.
+  void _printLaps(bool summary);
   // "DRAM: Main board bit 3 (Z19) errors=412", for every bit with errors,
   // at the level of `outcome`.
   void _logChips(TestOutcome outcome);
@@ -195,6 +199,9 @@ class RAMTestSuiteConsole : public ConsoleScreen {
     uint16_t firstAddress;     // the first wrong read of the first of them
     uint8_t firstExpected;
     uint8_t firstDiff;
+    // A soak's laps (Soak.h), counted during the run: none done for a run
+    // that is not one, or a soak stopped in its first lap.
+    Soak::Laps soak;
   } _summary;
 };
 
