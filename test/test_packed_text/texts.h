@@ -11,6 +11,7 @@ struct PlainText {
 
 const PlainText PLAIN_TEXTS[] = {
     {0x006072A4u, PackedTexts::T_006072A4, "wrong bits 0x"},
+    {0x006DC5CAu, PackedTexts::T_006DC5CA, "Keyboard: watch %u s, %u keys closed by themselves"},
     {0x0097942Cu, PackedTexts::T_0097942C, "TRS-80 Model I"},
     {0x009BD607u, PackedTexts::T_009BD607, "ROM: DUMP END rom=%c bytes=%lu checksum=%04X"},
     {0x00D21110u, PackedTexts::T_00D21110, "Printer port: no loopback plug seen."},
@@ -206,6 +207,7 @@ const PlainText PLAIN_TEXTS[] = {
     {0x469453ADu, PackedTexts::T_469453AD,
      "DRAM: above 16K by bit, no chips named: the target is Model I"},
     {0x4718B5CEu, PackedTexts::T_4718B5CE, "UP: the board map."},
+    {0x4737DF74u, PackedTexts::T_4737DF74, "Keyboard: WATCH key %s closed at %u s"},
     {0x47E00342u, PackedTexts::T_47E00342, "Controller idle, not ready  "},
     {0x48C03412u, PackedTexts::T_48C03412,
      "No faults in the data, address, control and reset checks, and TEST* was released."},
@@ -224,6 +226,7 @@ const PlainText PLAIN_TEXTS[] = {
     {0x4B9D6205u, PackedTexts::T_4B9D6205, "Printer 37E8: "},
     {0x4BAF1144u, PackedTexts::T_4BAF1144, "ROM: START target=%S board=%S"},
     {0x4C384BDAu, PackedTexts::T_4C384BDA, "Video: mirror reads again"},
+    {0x4C7D0BB5u, PackedTexts::T_4C7D0BB5, "Keyboard: watch begins, hands off for %u s"},
     {0x4CD007DDu, PackedTexts::T_4CD007DD, "%S: SOAK lap %u dropped, stopped errors=%lu"},
     {0x4D68779Cu, PackedTexts::T_4D68779C, "To re-run: Bus Check in the main menu."},
     {0x4D765CA8u, PackedTexts::T_4D765CA8, "FAIL (not released)"},
@@ -278,6 +281,7 @@ const PlainText PLAIN_TEXTS[] = {
     {0x5ACDFD87u, PackedTexts::T_5ACDFD87, "DRAM: testing %uKB, detected %uKB"},
     {0x5B3D1697u, PackedTexts::T_5B3D1697, "Bus: write to %04X refused"},
     {0x5B6BD64Bu, PackedTexts::T_5B6BD64B, "The Expansion Interface gives no sign of itself."},
+    {0x5BFD953Cu, PackedTexts::T_5BFD953C, "Keyboard: closed by itself, row %u (%04X): %s"},
     {0x5C5A2BBBu, PackedTexts::T_5C5A2BBB, "This test overwrites the video RAM."},
     {0x5C78E66Cu, PackedTexts::T_5C78E66C, "ROM: RESULT %S type=%S A=%04X B=%04X C=%04X D=%04X%S"},
     {0x5C7D495Cu, PackedTexts::T_5C7D495C, "Crosstalk pairs"},

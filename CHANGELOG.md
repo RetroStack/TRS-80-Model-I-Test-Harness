@@ -72,6 +72,10 @@ new, which makes it a minor version.
   its buttons' line, and the oscilloscope's Log a second line, `Scope: snapshot out ...`,
   after its first - a program that takes every `Scope: snapshot` line for the levels reads
   the outputs too (Screens and messages, below).
+- **LEFT starts a hands-off watch in the keyboard tester**, where it did nothing: for 60 s
+  the keys that go down are logged as closing by themselves (`Keyboard: WATCH key Q closed at
+  12 s`, then `Keyboard: watch 60 s, 1 keys closed by themselves` and `Keyboard: closed by
+  itself, row 2 (3804): Q`) and are not counted as pressed (Screens and messages, below).
 
 ### What could harm a machine
 
@@ -656,6 +660,17 @@ new, which makes it a minor version.
   one it only reads. A second line, `Scope: snapshot out addr=FFFF data=00 ctrl=TEST*`,
   gives the outputs as the library has them set, within 100 characters; the bench holds it
   to that, where the line of levels may be longer. `scope-generator` expects it.
+- The keyboard tester watches for keys that close by themselves. A key that closes now and
+  then was seen only by someone looking at the screen, and the tester could not tell it from
+  a press. LEFT starts a watch of 60 s with hands off the keyboard - `Keys: Watch` in the
+  title, "Hands off: watching 60 s" where there is a line for it, the time on the progress
+  bar - and each key that goes down meanwhile is logged with the second it closed at. LEFT
+  again ends it sooner, and only MENU and LEFT act during it. Its end counts the keys, at
+  warning level when any closed, and names them a row at a time as the tester's other lists
+  do; the title says `Watch: closed` or `Watch: none`. Those
+  keys are not counted as pressed: neither the count, the Done page nor the ledger takes
+  them. Not on a bus the ROM canary did not trust. `LT:Watch` is a fifth hint, on panels 320
+  pixels wide or more. `keyboard-watch` closes Q during one watch and nothing in another.
 - All 1st Char says what the monitor shows: "Same as All @" on a US board, where it said
   "Every cell: 0x00" - a stock board makes bit 6 of video RAM from bits 5 and 7, so the 0
   written reads back as 0x40 and shows an `@`, and with the lower-case modification the 0

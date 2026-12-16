@@ -1,0 +1,57 @@
+name    The keyboard's hands-off watch: a key that closes during it is named, and not counted as pressed
+#
+# Main Menu > Keyboard, LEFT. For 60 s, or until LEFT again, nobody touches
+# the keyboard: a key that goes down meanwhile closed by itself, and the log
+# names it with the second it closed at. Its end counts what closed, at
+# warning level when anything did, and names the keys row by row. Those
+# keys are not pressed keys: A, pressed before the watch, is the only key
+# the summary counts - Q closed during it. Nothing but MENU and LEFT acts
+# while it runs: SELECT does not open the Done page. A second watch, in
+# which nothing closes, ends at info level and names no row. Its 60 s are
+# the host test's (test_key_watch): two LEFTs keep this short. Before 1.8.0
+# LEFT did nothing here. On a 128x64 image the start's pages each wait out
+# their time, as in keyboard.scn.
+
+target  model-i revg
+oled    wait "opening screen 'HW Detection'" 90000
+wait    "opening screen 'Main Menu'" 60000
+select  "Keyboard"
+expect  "Keyboard: START keys=52" 10000
+idle
+key     A down
+expect  "Keyboard: key A down (row 0, col 1)" 5000
+key     A up
+
+press   LEFT
+expect  "[INFO] Keyboard: watch begins, hands off for 60 s" 5000
+key     Q down
+expect  "[WARN] Keyboard: WATCH key Q closed at " 5000
+key     Q up
+press   SELECT
+run     500
+press   LEFT
+expect  "[WARN] Keyboard: watch " 5000
+expect  " s, 1 keys closed by themselves" 1000
+expect  "[WARN] Keyboard: closed by itself, row 2 (3804): Q" 1000
+refuse  "Keyboard: key Q down"
+refuse  "Keyboard: done asked"
+
+# The end is logged as LEFT goes down: let that press end before the next.
+run     1000
+press   LEFT
+expect  "[INFO] Keyboard: watch begins, hands off for 60 s" 5000
+run     1500
+press   LEFT
+expect  "[INFO] Keyboard: watch " 5000
+expect  " s, 0 keys closed by themselves" 1000
+atmost  "Keyboard: closed by itself" 1
+
+press   MENU
+expect  "Keyboard: 1 of 52 keys pressed" 5000
+expect  "Keyboard: not pressed, row 2 (3804): P Q R S T U V W" 5000
+wait    "opening screen 'Main Menu'" 5000
+
+refuse  "[ERR"
+rules   clean
+fights  none
+refresh below 1750

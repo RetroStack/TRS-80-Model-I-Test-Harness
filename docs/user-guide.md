@@ -796,6 +796,16 @@ while it is open.
 - The LED follows the keys, not the result: **green** for a moment when a key goes down for
   the first time, **white** while a key is down, **blue** while none is. The recorded result
   is the mark beside the row and the log's `Keyboard: RESULT`.
+- **`LT` starts a hands-off watch** of 60 seconds, for a key that closes by itself now and
+  then: take your hands off the keyboard. The title says `Keys: Watch`, where there is room a
+  line under the keys says "Hands off: watching 60 s", and the progress bar shows the time.
+  Each key that goes down meanwhile is logged (`Keyboard: WATCH key Q closed at 12 s`) and
+  is **not** counted as pressed - not in the count, not on the Done page, not in the parts
+  ledger. `LT` again ends it sooner; only `M` and `LT` act during it. At its end the log
+  counts the keys (`Keyboard: watch 60 s, 1 keys closed by themselves`, a warning when any
+  closed) and names them row by row (`Keyboard: closed by itself, row 2 (3804): Q`), and the
+  title says `Watch: closed` or `Watch: none` until the view or the page changes. Not on a bus the ROM canary did not trust (`Bus not reliable` above). The footer
+  shows `LT:Watch` on panels 320 pixels wide or more; `LT` works on every panel.
 - When you leave, the serial log lists the keys that were not pressed, and the row or
   column they share if they share one.
 - **Without the bus** - Target set to EI outward, `TEST*` held - no key is read. The title

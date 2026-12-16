@@ -6,6 +6,7 @@
 #include "../../BusScope.h"
 #include "../../Buttons.h"
 #include "../../KeyTestState.h"
+#include "../../KeyWatch.h"
 #include "../../KeyboardEvidence.h"
 #include "../../PackedText.h"
 #include "../../Timing.h"
@@ -36,6 +37,14 @@
 // column names its driver or buffer (KeyboardEvidence.h). The keys are still
 // read there: a line a key of which goes down leaves the list, its tick with
 // it. MENU there goes back to the keys. Once a session.
+//
+// LEFT starts a hands-off watch (KeyWatch.h): for 60 s, or until LEFT
+// again, nobody touches the keyboard, and each key that goes down has closed
+// by itself - logged as it closes, listed at the end, in the title after it.
+// Those keys are not counted as pressed: the Done page and the ledger never
+// hear of them. Only MENU and LEFT act during it. The bus is held as it is
+// for the keys, with the refresh running; on a bus the ROM canary did not
+// trust there is no watch.
 //
 // The ROM canary is asked as the bus is taken (acquireTrusted()). Where no
 // takeover agrees with it, the keys are still read and shown, but what the
@@ -68,13 +77,15 @@ class KeyboardTester : public ContentScreen {
   uint8_t _footerNow() const;
   void _setFooter();
   void _readKeysAtEntry();
-  void _pollKeys();
+  void _pollKeys(uint32_t now);
   void _logRow(PackedText text, uint8_t row, uint8_t mask);
   void _logSummary();
   void _openDone();
   void _seenOnDone();
   void _record();
   bool _drawDone();
+  void _startWatch();
+  void _endWatch();
 
   // Drawing. Both views are made of the same cells.
   bool _drawKeys(bool fullDraw);
@@ -90,6 +101,7 @@ class KeyboardTester : public ContentScreen {
   // What is known about each key: down, pressed before, closed since the
   // test began.
   KeyTest::State _keys;
+  KeyWatch::Watch _watch;  // LEFT's hands-off watch, and what closed in it
 
   unsigned long _lastUpdate;
   Mode _currentMode;

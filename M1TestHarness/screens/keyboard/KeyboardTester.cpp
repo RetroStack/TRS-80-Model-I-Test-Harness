@@ -26,6 +26,12 @@ static_assert(fitsNotification(sizeof(KEYS_CLOSED_NOTICE)) &&
                   fitsNotification(sizeof(KEY_RESET_AGAIN_NOTICE)),
               "a notification fits every panel");
 
+// The first status line during the watch (KeyGeometry::WATCH_LINE_CHARS).
+const char KEY_WATCH_LINE[] PROGMEM = "Hands off: watching 60 s";
+static_assert(sizeof(KEY_WATCH_LINE) - 1 == KeyGeometry::WATCH_LINE_CHARS &&
+                  KeyWatch::SECONDS == 60,
+              "the watch's line, its width and its time");
+
 // What a key's cell looks like is KeyGeometry::faceOf()'s.
 constexpr uint16_t KEY_INK_BORDER = 0x5AEB;  // light gray, around the keys of the drawing
 // "No frame", for a key too small to have one. Not a colour that is used:
@@ -58,16 +64,22 @@ KeyboardTester::KeyboardTester() : ContentScreen() {
 
 // What the footer has to say now: KeyGeometry::footerHints().
 uint8_t KeyboardTester::_footerNow() const {
-  return KeyGeometry::footerHints(_bus.held(), _done, _done ? _page.count() : 0, _recorded);
+  return KeyGeometry::footerHints(_bus.held(), _done, _done ? _page.count() : 0, _recorded,
+                                  _watch.on(), _busTrusted);
 }
 
-// The footer of what is shown: the keys', the Done page's, or without the
-// bus the views'. Not drawn: loop() and open() draw it.
+// The footer of what is shown: the keys', the watch's, the Done page's, or
+// without the bus the views'. LT:Watch is a fifth hint, where the panel
+// shows one; LEFT starts the watch on every panel. Not drawn: loop() and
+// open() draw it.
 void KeyboardTester::_setFooter() {
   const uint8_t hints = _footerNow();
-  const __FlashStringHelper* items[4];
+  const __FlashStringHelper* items[5];
   uint8_t count = 0;
   items[count++] = Hint::back();
+  if (hints & KeyGeometry::HINT_STOP) {
+    items[count++] = F("LT:Stop");
+  }
   if (hints & KeyGeometry::HINT_RESET) {
     items[count++] = F("RT:Reset");
   }
@@ -86,7 +98,10 @@ void KeyboardTester::_setFooter() {
   if (hints & KeyGeometry::HINT_RECORD) {
     items[count++] = F("RT:Record");
   }
-  setButtonItemsF(items, count);
+  if (hints & KeyGeometry::HINT_WATCH) {
+    items[count++] = F("LT:Watch");
+  }
+  setButtonItemsF(items, Notices::hintsShown(count, M1Shield.getScreenWidth(), false));
   _shownFooter = hints;
 }
 
@@ -96,13 +111,17 @@ const __FlashStringHelper* KeyboardTester::_viewTitle() const {
 }
 
 // The title: the Done page's, without the bus "Keys: No bus" in either view,
-// or the view's name.
+// the watch's while it runs, or the view's name. A watch's end sets its own
+// (_endWatch()).
 const __FlashStringHelper* KeyboardTester::_modeTitle() const {
   if (_done) {
     return F("Keys: Done");
   }
   if (!_bus.held()) {
     return F("Keys: No bus");
+  }
+  if (_watch.on()) {
+    return F("Keys: Watch");
   }
   return _viewTitle();
 }
@@ -213,6 +232,10 @@ void KeyboardTester::close() {
   // The bus back to the Z80, where this screen held it.
   const bool tested = _bus.held();
   _bus.release();
+  // A watch that MENU ends has its last line too.
+  if (_watch.on()) {
+    _endWatch();
+  }
   if (tested) {
     _logSummary();
   }
@@ -236,7 +259,10 @@ void KeyboardTester::loop() {
   // Update keyboard status every KEY_POLL_MS ms for responsive key detection
   if (_bus.held() && currentTime - _lastUpdate > KEY_POLL_MS) {
     _lastUpdate = currentTime;
-    _pollKeys();
+    _pollKeys(currentTime);
+    if (_watch.over(currentTime)) {
+      _endWatch();
+    }
 
     // The keys whose state changed. Not when everything is redrawn anyway.
     if (!_needsFullRedraw && isActive()) {
@@ -280,9 +306,9 @@ void KeyboardTester::loop() {
   }
 }
 
-// Takes in what the keys did since the last call, and sets the LED and the
-// progress bar. Draws nothing.
-void KeyboardTester::_pollKeys() {
+// Takes in what the keys did since the last call, at `now`, and sets the LED
+// and the progress bar. Draws nothing.
+void KeyboardTester::_pollKeys(uint32_t now) {
   bool anyNewKeyTested = false;
 
   KeyboardChangeIterator it = Globals.keyboard.changes();
@@ -296,10 +322,17 @@ void KeyboardTester::_pollKeys() {
       KeyboardLayout::copyLabel(row, col, label);
 
       if (it.wasJustPressed()) {
-        if (_keys.press(row, col)) {
+        // During the watch the key closed by itself: the watch's, not the
+        // tally's (KeyWatch::keyDown()).
+        const bool watched = _watch.on();
+        if (KeyWatch::keyDown(_watch, _keys, row, col)) {
           anyNewKeyTested = true;
         }
-        logInfo(TX("Keyboard: key %s down (row %u, col %u)"), label, row, col);
+        if (watched) {
+          logWarn(TX("Keyboard: WATCH key %s closed at %u s"), label, _watch.second(now));
+        } else {
+          logInfo(TX("Keyboard: key %s down (row %u, col %u)"), label, row, col);
+        }
       } else if (it.wasReleased()) {
         if (_keys.look(row, col) == KeyTest::Look::CLOSED_AT_ENTRY) {
           logInfo(TX("Keyboard: key %s opened, it was closed at entry"), label);
@@ -328,10 +361,11 @@ void KeyboardTester::_pollKeys() {
   }
 
   // Progress: the keys pressed, of the keys there are. Matrix positions
-  // without a key do not count, or 100% could never be reached.
+  // without a key do not count, or 100% could never be reached. During the
+  // watch, its time.
   const uint8_t total = KeyTest::State::keyCount();
   const uint8_t tested = _keys.testedCount();
-  setProgressValue((uint8_t)((tested * 100UL) / total));
+  setProgressValue(_watch.on() ? _watch.percent(now) : (uint8_t)((tested * 100UL) / total));
   if (tested == total && !_allPressedLogged) {
     _allPressedLogged = true;
     logInfo(TX("Keyboard: all %u keys pressed"), total);
@@ -469,7 +503,9 @@ bool KeyboardTester::_drawRefusedInPlaceOf(uint16_t viewHeight) {
   return true;
 }
 
-// "37 of 52 keys", where the status lines begin. Drawn again when the count
+// "37 of 52 keys", where the status lines begin - during the watch "Hands
+// off: watching 60 s" in its place: the count cannot change then, and the
+// full redraw at the watch's end draws it again. Drawn again when the count
 // has changed; true when it drew.
 bool KeyboardTester::_drawTestedCount() {
   const uint8_t tested = _keys.testedCount();
@@ -483,6 +519,10 @@ bool KeyboardTester::_drawTestedCount() {
   gfx.setTextSize(1);
   gfx.setTextColor(Ink::device(tested == KeyTest::State::keyCount() ? Ink::PASS : Ink::TEXT));
   gfx.setCursor(_statusX, _statusY);
+  if (_watch.on()) {
+    gfx.print((const __FlashStringHelper*)KEY_WATCH_LINE);
+    return true;
+  }
   gfx.print(tested);
   gfx.print(F(" of "));
   gfx.print(KeyTest::State::keyCount());
@@ -669,6 +709,21 @@ Screen* KeyboardTester::actionTaken(ActionTaken action, int8_t offsetX, int8_t o
     return nullptr;  // a joystick held to one side switches the view once at a time
   }
 
+  // The hands-off watch: LEFT begins it, where the bus is held and the ROM
+  // canary agreed, and ends it. While it runs nothing else acts but MENU.
+  if (action & LEFT_ANY) {
+    if (_watch.on()) {
+      _endWatch();
+    } else if (_bus.held() && _busTrusted) {
+      _startWatch();
+    }
+    oneActionPerPress();  // one press, one start or one end
+    return nullptr;
+  }
+  if (_watch.on()) {
+    return nullptr;
+  }
+
   if ((action & BUTTON_SELECT) && _bus.held()) {  // the Done page
     _openDone();
     return nullptr;
@@ -738,6 +793,33 @@ void KeyboardTester::_switchMode(uint8_t step) {
   _needsFullRedraw = true;
   _headerStale = true;
   logInfo(TX("Keyboard: view %S"), _viewTitle());
+}
+
+// LEFT: the hands-off watch begins (KeyWatch.h). loop() draws its title, its
+// line and its footer; the progress bar shows its time.
+void KeyboardTester::_startWatch() {
+  _watch.start(millis());
+  logInfo(TX("Keyboard: watch begins, hands off for %u s"), KeyWatch::SECONDS);
+  _updateModeTitle();  // "Keys: Watch"
+  _headerStale = true;
+  _needsFullRedraw = true;
+}
+
+// Its end - its time up, LEFT again, or MENU: what closed by itself, in the
+// log - how many, then row by row as the other lists - and, until the view
+// or the page changes, in the title.
+void KeyboardTester::_endWatch() {
+  const uint8_t closed = _watch.count();
+  logByOutcome(closed == 0 ? TestOutcome::PASS : TestOutcome::INCONCLUSIVE,
+               TX("Keyboard: watch %u s, %u keys closed by themselves"), _watch.second(millis()),
+               closed);
+  for (uint8_t row = 0; row < KeyboardLayout::ROWS; row++) {
+    _logRow(TX("Keyboard: closed by itself, row %u (%04X): %s"), row, _watch.closedIn(row));
+  }
+  _watch.stop();
+  setTitleF(closed == 0 ? F("Watch: none") : F("Watch: closed"));
+  _headerStale = true;
+  _needsFullRedraw = true;  // the count in place of the watch's line
 }
 
 // The Done page, from what the keys have shown so far.

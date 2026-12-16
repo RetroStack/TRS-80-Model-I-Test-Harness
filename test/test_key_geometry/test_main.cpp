@@ -13,6 +13,7 @@
 
 #include "KeyGeometry.h"
 #include "KeyboardLayout.h"
+#include "Notices.h"
 #include "Panels.h"
 
 void setUp() {}
@@ -314,6 +315,50 @@ void test_the_footer_says_what_the_buttons_do_on_the_page_shown() {
   TEST_ASSERT_EQUAL_HEX8(KeyGeometry::HINT_VIEWS, KeyGeometry::footerHints(false, false, 0, false));
 }
 
+// LEFT's hands-off watch (KeyWatch.h): offered on the keys where the ROM
+// canary agreed, as a fifth hint after the four the keys had; while it runs
+// only its end, LT:Stop, beside M:Back - nothing else acts then. Without the
+// bus there is no watch.
+void test_the_footer_offers_the_watch_and_its_end() {
+  const uint8_t keys = KeyGeometry::HINT_RESET | KeyGeometry::HINT_VIEW | KeyGeometry::HINT_DONE;
+  TEST_ASSERT_EQUAL_HEX8(keys | KeyGeometry::HINT_WATCH,
+                         KeyGeometry::footerHints(true, false, 0, false, false, true));
+  TEST_ASSERT_EQUAL_HEX8(keys, KeyGeometry::footerHints(true, false, 0, false, false, false));
+  TEST_ASSERT_EQUAL_HEX8(KeyGeometry::HINT_STOP,
+                         KeyGeometry::footerHints(true, false, 0, false, true, true));
+  TEST_ASSERT_EQUAL_HEX8(KeyGeometry::HINT_VIEWS,
+                         KeyGeometry::footerHints(false, false, 0, false, false, true));
+  // The Done page has no watch to offer.
+  TEST_ASSERT_EQUAL_HEX8(KeyGeometry::HINT_TICK | KeyGeometry::HINT_RECORD,
+                         KeyGeometry::footerHints(true, true, 3, false, false, true));
+  // The fifth hint is shown where a footer has room for one: 320 pixels.
+  TEST_ASSERT_EQUAL_UINT8(5, Notices::hintsShown(5, 320, false));
+  TEST_ASSERT_EQUAL_UINT8(4, Notices::hintsShown(5, 240, false));
+}
+
+// During the watch "Hands off: watching 60 s" stands where the count was:
+// under either view, it fits the content area wherever a status line is
+// drawn, as the lines on keys closed at entry (23 characters) do.
+void test_the_watch_line_fits_where_the_count_is_drawn() {
+  for (uint8_t i = 0; i < Panels::COUNT; i++) {
+    const Panels::Area area = areaOf((Panels::Index)i);
+    const char* name = Panels::ALL[i].name;
+    const KeyGeometry::Drawing drawing = drawingOn((Panels::Index)i);
+    const KeyGeometry::Grid grid = gridOn((Panels::Index)i);
+    const uint16_t widths[2] = {drawing.width, grid.width};
+    const uint16_t heights[2] = {drawing.height, grid.height};
+    for (uint8_t view = 0; view < 2; view++) {
+      if ((view == 1 && !grid.fits) ||
+          KeyGeometry::statusLineCount(heights[view], area.height) == 0) {
+        continue;
+      }
+      const uint16_t left = area.width > widths[view] ? (area.width - widths[view]) / 2 : 0;
+      TEST_ASSERT_LESS_OR_EQUAL_UINT16_MESSAGE(
+          area.width, left + KeyGeometry::WATCH_LINE_CHARS * KeyGeometry::GLYPH_WIDTH, name);
+    }
+  }
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_where_there_is_room_the_keyboard_is_the_size_it_always_was);
@@ -329,5 +374,7 @@ int main(int, char**) {
   RUN_TEST(test_a_refusal_that_does_not_fit_under_a_view_takes_its_place);
   RUN_TEST(test_the_four_looks_of_a_key_differ_on_every_panel);
   RUN_TEST(test_the_footer_says_what_the_buttons_do_on_the_page_shown);
+  RUN_TEST(test_the_footer_offers_the_watch_and_its_end);
+  RUN_TEST(test_the_watch_line_fits_where_the_count_is_drawn);
   return UNITY_END();
 }

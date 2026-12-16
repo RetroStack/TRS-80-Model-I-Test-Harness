@@ -260,28 +260,42 @@ inline Face faceOf(KeyTest::Look look, bool monochrome) {
 // The footer
 // ---------------------------------------------------------------------------
 
-// The hints the footer shows after M:Back, as bits, in this order: RT:Reset,
-// DN:View and SEL:Done on the keys; UP/DN:View without the bus; SEL:Tick and
-// RT:Record on the Done page.
+// The hints the footer shows after M:Back, as bits, in this order: LT:Stop
+// during the hands-off watch; RT:Reset, DN:View and SEL:Done on the keys;
+// UP/DN:View without the bus; SEL:Tick and RT:Record on the Done page; and
+// LT:Watch on the keys, a fifth hint, where the panel shows one
+// (Notices::hintsShown()).
 const uint8_t HINT_RESET = 0x01;
 const uint8_t HINT_VIEW = 0x02;
 const uint8_t HINT_DONE = 0x04;
 const uint8_t HINT_VIEWS = 0x08;
 const uint8_t HINT_TICK = 0x10;
 const uint8_t HINT_RECORD = 0x20;
+const uint8_t HINT_WATCH = 0x40;
+const uint8_t HINT_STOP = 0x80;
 
-// The footer of what is shown: without the bus the views alone; the keys;
-// or the Done page with `lines` lines, which RIGHT records once a session
-// (`recorded`).
-inline uint8_t footerHints(bool busHeld, bool done, uint8_t lines, bool recorded) {
+// The footer of what is shown: without the bus the views alone; during the
+// watch (KeyWatch.h) only its end; the keys, and LEFT's watch where it may
+// begin (`canWatch`: the ROM canary agreed); or the Done page with `lines`
+// lines, which RIGHT records once a session (`recorded`).
+inline uint8_t footerHints(bool busHeld, bool done, uint8_t lines, bool recorded,
+                           bool watching = false, bool canWatch = false) {
   if (!busHeld) {
     return HINT_VIEWS;
   }
+  if (watching) {
+    return HINT_STOP;
+  }
   if (!done) {
-    return HINT_RESET | HINT_VIEW | HINT_DONE;
+    return (uint8_t)(HINT_RESET | HINT_VIEW | HINT_DONE | (canWatch ? HINT_WATCH : 0));
   }
   return (uint8_t)((lines != 0 ? HINT_TICK : 0) | (recorded ? 0 : HINT_RECORD));
 }
+
+// The line that stands in place of the count during the watch, "Hands off:
+// watching 60 s": this many characters, under either view wherever a status
+// line is drawn (test/test_key_geometry).
+const uint8_t WATCH_LINE_CHARS = 24;
 
 }  // namespace KeyGeometry
 

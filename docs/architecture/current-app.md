@@ -83,7 +83,7 @@ with the takeover, and releases exactly once.
 | `CassetteTestSuiteConsole` | For the run, seconds | On | Writes port `0xFF`; drives the shield's cassette pins |
 | `ScreenMirror` | Every 500 ms while live; not while held. Refused: again when `TEST*` reads HIGH, never on an interface's outward connector, up to 8 s apart while `TEST*` does not go LOW | On | Reads video RAM and port `0xFF` |
 | `VideoTestScreensMenu` | Per test screen | On | Fills the video RAM |
-| `KeyboardTester` | From `open()` to `close()`, as a member scope, taken again up to twice where the ROM canary does not agree (`acquireTrusted()`) | On | Reads the keyboard's addresses |
+| `KeyboardTester` | From `open()` to `close()`, as a member scope, taken again up to twice where the ROM canary does not agree (`acquireTrusted()`); LEFT's 60 s watch in that hold | On | Reads the keyboard's addresses |
 | `SignalGeneratorMenu`, `SignalOscilloscope` | Only when the operator switches `TEST*` on in the generator - in its menu or in the oscilloscope's bar. The pins belong to `AdvancedSignalController` from the moment the Advanced menu opens until it is left | **Off** | The generator drives what the operator sets, or Walk all; the oscilloscope's plot only reads |
 | All others | Never | - | Nothing |
 
@@ -149,7 +149,7 @@ without an Arduino dependency, which the host tests compile as it is:
 | `BusCanary.h`, `Presence.h` | Takeover canary; listening for a running machine | RAM suites, detections; bus check |
 | `Crosstalk.h`, `LineList.h` | Lines that follow each other; lists of line names | Bus check |
 | `CassetteChecks.h` | What each cassette measurement has to be | Cassette tests |
-| `KeyboardLayout.h`, `KeyGeometry.h`, `KeyTestState.h` | Keys, their sizes on a display, what was pressed | Keyboard test |
+| `KeyboardLayout.h`, `KeyGeometry.h`, `KeyTestState.h`, `KeyWatch.h` | Keys, their sizes on a display, what was pressed; LEFT's hands-off watch, the keys that closed by themselves in it, which the tally never counts | Keyboard test |
 | `ScopeLayout.h`, `BusSnapshot.h`, `ScopeBar.h` | Pages and rows of the plot; the bus as log lines, its levels and which lines the harness drives; the soft-key bar's cells, the highlight's moves and the pop-up's box | Oscilloscope |
 | `MirrorView.h`, `MirrorFont.h` | Scrolling, bars and 32-character columns of the mirror; the Model I's character shapes, five bytes each, and its block graphics, computed | Screen mirror |
 | `SignalRules.h`, `BusWalk.h` | The generator's settings as a list; which choices need confirming; which addresses the counter skips and how a new address reaches the bus; the walks' values, and Walk all's steps | Signal generator, the oscilloscope's bar |

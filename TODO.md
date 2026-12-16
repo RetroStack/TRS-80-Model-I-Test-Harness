@@ -144,9 +144,10 @@ The serial-driven tool this firmware replaced lived in `include/` and was remove
 do the following, and the screen-based application cannot yet. Each line names the library
 API a port would build on. Building any of them is a separate decision.
 
-- [ ] **Stuck-key watch** - a timed, hands-off scan that reports keys which close by
-      themselves (`keyboard_th.cpp` `stuckKeyTest`). The keyboard tester shows keys that are
-      closed when it opens; an intermittent closure is only seen if someone is watching.
+- [x] **Stuck-key watch** - a timed, hands-off scan that reports keys which close by
+      themselves (`keyboard_th.cpp` `stuckKeyTest`): LEFT in the keyboard tester watches for
+      60 s, logs each key that goes down (`Keyboard: WATCH`) and lists them at the end; they
+      are not counted as pressed (1.8.0).
 - [ ] **Memory tools** - read and write single bytes, fill a range, copy a range, dump a range
       to serial, run one test algorithm on an arbitrary range (`ram_th.cpp`;
       `Model1::readMemory`, `writeMemory`, `fillMemory`, `copyMemory`, `printMemoryContents`).

@@ -329,7 +329,9 @@ as its menu row does. `scripts/check_menus.py` reads both, and holds the table a
 bench's menus (`sim/scenarios/menus.txt`), which it holds to the firmware.
 
 The keyboard test has two views and its title names the one that is shown: Keyboard, Key
-Matrix; its Done page is `Keys: Done`, and either view without the bus `Keys: No bus`. The
+Matrix; its Done page is `Keys: Done`, either view without the bus `Keys: No bus`, its
+hands-off watch `Keys: Watch`, and what the watch found `Watch: closed` or `Watch: none`
+until the view or the page changes. The
 oscilloscope has pages, and a plot that can be held; its title says which page is shown and
 whether the plot runs: `Scope 2/6`, `Hold 2/6`. The screen mirror is
 `Mirror: Hold` while its picture is held, and `Mirror: Stale` while the bus is refused for
@@ -515,7 +517,11 @@ Three runs are written otherwise:
   page records, once a session; a session left without recording has a `START` and no
   `RESULT`. Where the ROM canary did not agree as it took the bus, the `RESULT` is
   `INCONCLUSIVE ..., ROM canary`, followed by `Keyboard: not kept for the ledger (ROM
-  canary)` (1.8.0).
+  canary)` (1.8.0). Its hands-off watch (LEFT, 1.8.0) writes no `START` or `RESULT` of its
+  own: `Keyboard: watch begins, hands off for 60 s`, a warning `Keyboard: WATCH key Q closed
+  at 12 s` for each key that goes down during it, and at its end `Keyboard: watch 60 s, 2
+  keys closed by themselves` - the time it ran, a warning when a key closed - with the keys
+  a row at a time, as the test's other lists: `Keyboard: closed by itself, row 2 (3804): Q`.
 - Shield Test writes what it saw when it closes, `Shield: buttons seen=6 of 6`, and of the
   joystick `Shield: joystick seen=3 of 9, not seen: left down up-left ...` (its eight
   directions and its button; a warning while one is not seen; `not seen: all` for none) or
