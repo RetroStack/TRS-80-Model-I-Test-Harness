@@ -12,7 +12,7 @@ namespace {
 
 // A notification (Texts.h); the log line says it in full.
 const char REV_A_NOTICE[] PROGMEM = "Rev A: press again";
-static_assert(fitsNotification(sizeof(REV_A_NOTICE)), "a notification fits a 240-pixel panel");
+static_assert(fitsNotification(sizeof(REV_A_NOTICE)), "a notification fits every panel");
 
 }  // namespace
 
@@ -66,7 +66,7 @@ Screen* BoardRevisionMenu::_getSelectedMenuItemScreen(int index) {
       oneActionPerPress();  // the press that asked does not also answer
       logWarn(TX("Config: Rev A keeps driving RAS*, CAS* and MUX under TEST* - press again"));
       refreshMenu();
-      notifyIfShown(*this, (const __FlashStringHelper*)REV_A_NOTICE, ConfirmWindow::WINDOW_MS);
+      notifyOnEveryPanel(*this, (const __FlashStringHelper*)REV_A_NOTICE, ConfirmWindow::WINDOW_MS);
       return nullptr;  // not leaving yet
     }
   }

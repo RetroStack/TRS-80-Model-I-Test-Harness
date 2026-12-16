@@ -16,6 +16,7 @@
 //   the content area   ContentScreen.cpp:769-796
 //   the footer         ContentScreen.cpp:825-838
 //   the overlay band   ContentScreen.cpp:1628-1652 (TEXT_SIZE_1_HALF_HEIGHT, :15)
+//   a notification     ContentScreen.cpp:1655-1659, 1754-1772 (_drawFittedText(), :1709)
 //   a lit 1-bit pixel  utils.cpp:1361-1382 (rgb565Luminance(), rgb565IsMonoForeground())
 // A new library commit is checked against these lines, and the layout tests
 // run, before the commit above changes. No screen of the firmware has a
@@ -142,6 +143,14 @@ inline uint16_t overlayTop(const Panel& panel) {
   }
   const Area area = content(panel);
   return (uint16_t)(area.top + area.height - overlayHeight(panel));
+}
+
+// The characters a notification shows whole: its text is size 1 on a small
+// panel and 2 on the others, 6 pixels to the character at size 1, across the
+// panel's width less 2 pixels at either end. A longer one is cut.
+inline uint16_t notificationChars(const Panel& panel) {
+  const uint16_t charWidth = isSmall(panel) ? 6 : 12;
+  return (uint16_t)((panel.width - 4) / charWidth);
 }
 
 // ---------------------------------------------------------------------------

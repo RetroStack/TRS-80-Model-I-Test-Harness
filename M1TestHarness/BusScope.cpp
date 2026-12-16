@@ -59,7 +59,9 @@ void checkWaitBeforeTakeover(const __FlashStringHelper* who) {
   waitLowSaidFor = who;
   logWarn(TX("Bus: WAIT* is LOW (%S): taken anyway, harmless on a stock board"), who);
   // Every screen of the harness is a ContentScreen. Before the bus is taken,
-  // as the line above: neither adds to a hold.
+  // as the line above: neither adds to a hold. In a console's way: the
+  // screen may be one, and on a small panel the band would hide its last
+  // line.
   Screen* screen = M1Shield.getScreen();
   if (screen != nullptr) {
     notifyIfShown(*static_cast<ContentScreen*>(screen), F("Caution: WAIT* LOW"));

@@ -46,7 +46,7 @@ bool VideoMenu::open() {
 
   const bool result = MenuScreen::open();
   if (!busTaken) {
-    notifyIfShown(*this, busRefusedText());
+    notifyOnEveryPanel(*this, busRefusedText());
   }
   return result;
 }

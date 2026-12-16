@@ -481,6 +481,14 @@ struct MenuAccess : MenuScreen {
   }
 };
 
+// A notice in a notification where Notices::notifies() says it goes out.
+void notifyWhere(ContentScreen& screen, Notices::Under under, const __FlashStringHelper* text,
+                 unsigned long durationMs) {
+  if (Notices::notifies(under, screen.isSmallDisplay())) {
+    screen.notifyF(text, durationMs);
+  }
+}
+
 }  // namespace
 
 void showMenuPage(MenuScreen& menu, const __FlashStringHelper* name, uint8_t rows, uint8_t& shown) {
@@ -501,11 +509,14 @@ void showMenuPage(MenuScreen& menu, const __FlashStringHelper* name, uint8_t row
   M1Shield.display();
 }
 
+void notifyOnEveryPanel(ContentScreen& screen, const __FlashStringHelper* text,
+                        unsigned long durationMs) {
+  notifyWhere(screen, Notices::Under::REDRAWN, text, durationMs);
+}
+
 void notifyIfShown(ContentScreen& screen, const __FlashStringHelper* text,
                    unsigned long durationMs) {
-  if (!screen.isSmallDisplay()) {
-    screen.notifyF(text, durationMs);
-  }
+  notifyWhere(screen, Notices::Under::TEXT, text, durationMs);
 }
 
 void setMenuFooter(ContentScreen& menu, bool withBack) {

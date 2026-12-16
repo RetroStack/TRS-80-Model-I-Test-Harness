@@ -344,13 +344,18 @@ oscilloscope (`ScopeBar.h`). Each cell is a label and a value in at most 11 char
 mark that there are more. `LT` and `RT` walk along it and `SEL` acts on the highlighted
 cell or opens its pop-up, a framed list of the cell's options above the bar, with the
 current one marked `>`. On a panel without a footer the bar is shown on demand, in the band
-the library's notifications use, and goes 5 seconds after the last key.
+the library's notifications use, and goes 5 seconds after the last key. A notification keeps
+the band on every panel until it goes, and the bar is drawn again then (`ScopeBar::drawnNow()`).
 
 `Hint::back()` and the footer of a menu, `setMenuFooter()`, are in `Texts.h`. On a panel 128
 pixels high or lower the library draws no footer; its paging prompt, notifications and dialogs
-stand in a band at the bottom of the content area. Most notifications of the harness are not
-sent there (`notifyIfShown()`, `Texts.h`), and the screen says the same in its own text: a
-screen must be usable without a footer and without notifications.
+stand in a band at the bottom of the content area. A menu sends its notifications there too,
+and so do the keyboard tester and the oscilloscope: the band covers a row, keys or the bar,
+which they draw again when it goes (`notifyOnEveryPanel()`). A console and the Screen Mirror
+do not, because the band would hide a line of text (`notifyIfShown()`); the screen says the
+same in its own text. `Notices.h` decides which. A notification holds at most 19 characters,
+whole on every panel (`fitsNotification()`), and goes after a few seconds: a screen must be
+usable without a footer and without notifications.
 
 ### 2.5 Prompts and messages
 

@@ -265,8 +265,9 @@ for more than about a second in one run then asks first: HW Detection, Keyboard,
 suites and each row of their Single menus, Screen Mirror, a viewer's dump (RIGHT), ROM Dump,
 Cass. Tests and each song of the Song Player - from its menu, and from Diagnosis's RIGHT. The
 first press names the line in the log and shows "Again?" on the row, `RT:Again?` in the footer
-of Diagnosis and of a viewer, and "A12 held: again?" - the line's name - as a notification on a
-larger panel and on a page of its own on a smaller one; a second press within three seconds
+of Diagnosis and of a viewer, and "A12 held: again?" - the line's name - as a notification:
+from a menu on every panel, from Diagnosis or a viewer on a larger panel and on a page of its
+own on a smaller one; a second press within three seconds
 opens the screen. After that the row and the footer say what they said before, and the next
 press asks again. EI
 Writes asks for RIGHT twice anyway; its page names the line. The screens that write - the RAM
@@ -968,8 +969,10 @@ The format is described in [conventions.md](conventions.md), section 3.
   revision is unknown again and detection runs again.
 - **Displays.** Every display option is compiled, but the layouts for the smaller ones are
   computed from the display's size, not checked on the panel. Displays 128 pixels high or
-  lower show no footer and no notifications: the ST7735 (160 x 128) and the two 128 x 64
-  panels.
+  lower show no footer: the ST7735 (160 x 128) and the two 128 x 64 panels. A notification
+  there covers the last line of the screen for a few seconds; the menus, the keyboard test
+  and the oscilloscope show theirs that way, while the screens that print text say it in a
+  line of their own instead.
 - **Cassette tests and the crosstalk check are experimental.** Their limits come from the
   circuit diagrams and have not been confirmed on machines; their screens say so, and what
   the crosstalk check finds is inconclusive.

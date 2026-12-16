@@ -21,12 +21,13 @@
 // by line. ROM Detection and a viewer's page hold the bus while they draw,
 // though: TODO.md, "Unfinished features".
 //
-// The first press names the line in the log and, on a panel with a footer,
-// in a notification ("A12 held: again?"); a menu row shows "Again?",
-// a console asks on a page of its own on the small panels. A second press on
-// the same item within ConfirmWindow::WINDOW_MS opens the screen; after that
-// the row shows its value again (lapsed()), and a press asks again. Nothing
-// is blocked: the line may be held by what the operator is about to find.
+// The first press names the line in the log and in a notification ("A12
+// held: again?"): a menu's on every panel, where its row shows "Again?" as
+// well; a console's on a panel with a footer, and on a page of its own on
+// the small panels (Notices.h). A second press on the same item within
+// ConfirmWindow::WINDOW_MS opens the screen; after that the row shows its
+// value again (lapsed()), and a press asks again. Nothing is blocked: the
+// line may be held by what the operator is about to find.
 //
 // The decision has no Arduino dependency: test/test_held_line_gate runs it.
 // What a screen shows of it is in HeldLineGate.cpp.

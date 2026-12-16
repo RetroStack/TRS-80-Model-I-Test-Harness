@@ -629,7 +629,7 @@ Screen* EiCheckConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t o
           logWarn(TX("Bus: %s was found held, press again to drive it"), held);
         }
         notifyIfShown(*this, (const __FlashStringHelper*)EI_WRITES_AGAIN, ConfirmWindow::WINDOW_MS);
-        if (isSmallDisplay()) {  // a notification is not drawn there
+        if (isSmallDisplay()) {  // a console sends no notification there
           setInk(*this, Ink::PROMPT);
           println((const __FlashStringHelper*)EI_WRITES_AGAIN);
         }

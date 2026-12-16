@@ -342,7 +342,7 @@ bool SignalOscilloscope::_choose(uint8_t cell, uint8_t option) {
   _barSelected = ScopeBar::settle(_barEnabled(), _barCount(), _barSelected);
   _barStale = true;
   if (notice != nullptr) {
-    notifyIfShown(*this, notice);
+    notifyOnEveryPanel(*this, notice);
   }
   return true;
 }
@@ -508,7 +508,9 @@ void SignalOscilloscope::loop() {
     drawn = true;
   }
 
-  if (_barStale) {
+  // Not over a notification, which has the bar's band: the bar stays stale
+  // until it goes (ScopeBar::drawnNow()).
+  if (ScopeBar::drawnNow(_barStale, isNotificationActive())) {
     _drawBar();
     drawn = true;
   }

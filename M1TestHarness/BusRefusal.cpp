@@ -64,7 +64,7 @@ void showBusRefused(ConsoleScreen& screen, const __FlashStringHelper* tag, TestA
 void refuseRow(MenuScreen& menu, RefusedRow& refused, uint8_t row) {
   refused.mark(row);
   menu.refreshMenu();
-  notifyIfShown(menu, busRefusedText());
+  notifyOnEveryPanel(menu, busRefusedText());
 }
 
 // Out of line: the five rows that take the bus share one copy.

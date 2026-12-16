@@ -361,7 +361,7 @@ Confirm AdvancedSignalController::confirmChoice(PendingChoice& pending, uint8_t 
     return Confirm::CONFIRMED;
   }
   pending.arm(item, option, millis());
-  notifyIfShown(screen, askAgain(hazard, setting), ConfirmWindow::WINDOW_MS);
+  notifyOnEveryPanel(screen, askAgain(hazard, setting), ConfirmWindow::WINDOW_MS);
   return Confirm::ASKED;
 }
 

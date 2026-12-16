@@ -7,7 +7,8 @@
 // screen (docs/conventions.md, section 2). Then the console's printing -
 // printWrapped() and the others, printLabel(), printVerdict() - and what a
 // menu needs of its footer, its notifications and its title's page
-// (setMenuFooter(), notifyIfShown(), showMenuPage()).
+// (setMenuFooter(), notifyOnEveryPanel(), showMenuPage()), and a console's
+// notifications (notifyIfShown()).
 //
 // The texts are functions, defined in Texts.cpp, and not F() strings in this
 // header: a flash string inside an inline function ends up once in every
@@ -15,6 +16,7 @@
 
 #include <Arduino.h>
 
+#include "./Notices.h"
 #include "./PackedTexts.h"
 #include "./test_types.h"
 
@@ -230,21 +232,18 @@ const __FlashStringHelper* holdToStop();
 // withBack: false for the main menu, which has nothing above it.
 void setMenuFooter(ContentScreen& menu, bool withBack = true);
 
-// A notification, on a panel with a footer. On 128 pixels or lower the
-// library would draw it in a band over the content's last lines (since
-// 2.1.0); the harness sends none there, and the screen says the same in its
-// own content.
+// A notice of a menu, the keyboard tester or the oscilloscope, in a
+// notification on every panel: on one 128 pixels high or lower the library
+// draws it in a band over the content's last line, which these screens draw
+// again when it goes (Notices.h).
+void notifyOnEveryPanel(ContentScreen& screen, const __FlashStringHelper* text,
+                        unsigned long durationMs = 3000);
+// A notice of a console or the Screen Mirror, in a notification on a panel
+// with a footer. On one 128 pixels high or lower the band would hide a line
+// of text: the harness sends none there, and the screen says the same in its
+// own content (Notices.h).
 void notifyIfShown(ContentScreen& screen, const __FlashStringHelper* text,
                    unsigned long durationMs = 3000);
-// What a notification shows whole: 12 pixels to the character, so 19 on a
-// 240-pixel panel, the narrowest that draws one. Library 2.2.1 cuts a longer
-// text to 16 characters and "...".
-const uint8_t NOTIFICATION_CHARS = 19;
-// Whether a text fits one, by its sizeof - its end included:
-// static_assert(fitsNotification(sizeof(NOTICE)), "...").
-constexpr bool fitsNotification(size_t sizeWithEnd) {
-  return sizeWithEnd <= NOTIFICATION_CHARS + 1u;
-}
 
 // A menu that runs over a page on the panels 128 pixels high or lower says in
 // its title which page is shown: "Main Menu 2/3" (MenuPages.h). From the

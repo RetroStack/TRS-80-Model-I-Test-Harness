@@ -89,9 +89,10 @@ bool SignalGeneratorMenu::_showsLive(SignalRules::GeneratorSetting setting) {
 // driving a Rev A's own RAS*, CAS* or MUX against the board takes two
 // presses: the first arms the row, which then reads "Again?", and a second
 // one within ConfirmWindow::WINDOW_MS goes ahead. Nothing is blocked, as the
-// library's confirm dialog would block until it is answered. A row value is
-// used because notifyIfShown() (Texts.h) sends none on the small displays. Returns true when the
-// press may proceed.
+// library's confirm dialog would block until it is answered. The row says it
+// while the question stands; the notification, which names the hazard, can be
+// gone before (AdvancedSignalController::confirmChoice()). Returns true when
+// the press may proceed.
 bool SignalGeneratorMenu::_confirmPress(SignalRules::GeneratorSetting setting, uint8_t option) {
   const Confirm press =
       AdvancedSignals.confirmChoice(_pending, (uint8_t)setting, setting, option, *this);
@@ -120,7 +121,7 @@ Screen* SignalGeneratorMenu::_getSelectedMenuItemScreen(int index) {
   const __FlashStringHelper* notice = AdvancedSignals.choose(setting, next);
   refreshMenu();
   if (notice != nullptr) {
-    notifyIfShown(*this, notice);
+    notifyOnEveryPanel(*this, notice);
   }
   return nullptr;
 }

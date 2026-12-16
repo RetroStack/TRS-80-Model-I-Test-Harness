@@ -111,6 +111,11 @@ class KeyboardTester : public ContentScreen {
   bool _recorded;        // once a session
   uint8_t _shownFooter;  // the KeyGeometry::footerHints() the footer was set for
 
+  // A notice loop() sends once it has drawn what the press or the keys
+  // asked for: on a panel without a footer the notification's band lies
+  // over the keys, which a full redraw paints over. nullptr when none waits.
+  const __FlashStringHelper* _notice;
+
   // The keyboard is read through the bus for as long as the screen is open:
   // taken in open(), given back in close(). When the bus could not be taken
   // the screen stays up but does not poll the keyboard.

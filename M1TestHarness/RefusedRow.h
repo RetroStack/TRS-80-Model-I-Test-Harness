@@ -5,9 +5,8 @@
 
 // The menu row whose action could not take the bus. Its value reads "No bus"
 // (busRefusedRowValue(), BusRefusal.h) until the next press on a row: the
-// harness sends this one no notification on a small panel
-// (notifyIfShown(), Texts.h), and on any panel a notification is gone
-// before the row is looked at again. A byte per menu.
+// notification that says why (refuseRow()) is gone after three seconds,
+// often before the row is looked at again. A byte per menu.
 class RefusedRow {
  public:
   RefusedRow() : _row(-1) {}

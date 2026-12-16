@@ -326,8 +326,9 @@ static ControlBusVerificationResult verifyControlBus(const Target::BusCheckPlan&
 // timeoutMs. True when the level was seen.
 //
 // With `countdown`, the seconds that are left are printed there as they
-// pass, on one line: "5 4 3 2 1". A notification is not drawn on the
-// smallest panels and does not count; this is text, and it does.
+// pass, on one line: "5 4 3 2 1". A console sends no notification to the
+// smallest panels (Notices.h), and one does not count; this is text, and it
+// does.
 static bool waitForSysRes(uint8_t level, unsigned long timeoutMs, uint8_t pollMs,
                           Print* countdown = nullptr) {
   const unsigned long start = millis();

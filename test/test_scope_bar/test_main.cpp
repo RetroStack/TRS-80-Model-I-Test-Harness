@@ -179,6 +179,24 @@ void test_how_much_of_a_list_each_panel_shows() {
   TEST_ASSERT_EQUAL_UINT8(9, ScopeBar::firstShown(0, 11, oled.rows, 12));
 }
 
+// A notification takes the bar's band on every panel: the footer, or the
+// band at the foot of the content area (SignalOscilloscope::_barTop()). While
+// one shows, a stale bar waits for it to go - drawn, it would paint over the
+// notice, which before 1.8.0 it did one pass after the notice was sent - and
+// is drawn when it has gone.
+void test_a_notification_keeps_the_band_until_it_goes() {
+  for (uint8_t p = 0; p < Panels::COUNT; p++) {
+    const Panels::Panel& panel = Panels::ALL[p];
+    const uint16_t footer = Panels::chromeOf(panel).footerHeight;
+    const uint16_t barHeight = footer > 0 ? footer : Panels::overlayHeight(panel);
+    TEST_ASSERT_EQUAL_UINT16_MESSAGE(Panels::overlayHeight(panel), barHeight, panel.name);
+    TEST_ASSERT_FALSE_MESSAGE(ScopeBar::drawnNow(true, true), panel.name);
+  }
+  TEST_ASSERT_TRUE(ScopeBar::drawnNow(true, false));
+  TEST_ASSERT_FALSE(ScopeBar::drawnNow(false, false));
+  TEST_ASSERT_FALSE(ScopeBar::drawnNow(false, true));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_each_panel_shows_as_many_cells_as_fit);
@@ -188,5 +206,6 @@ int main(int, char**) {
   RUN_TEST(test_a_greyed_highlight_settles_on_a_cell_that_is_not);
   RUN_TEST(test_a_pop_up_stays_in_the_content_area_above_the_bar);
   RUN_TEST(test_how_much_of_a_list_each_panel_shows);
+  RUN_TEST(test_a_notification_keeps_the_band_until_it_goes);
   return UNITY_END();
 }

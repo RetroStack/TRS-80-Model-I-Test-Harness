@@ -19,12 +19,12 @@
 
 constexpr uint16_t KEY_POLL_MS = 100;  // how often the key matrix is read
 
-// Notifications (Texts.h); the log lines say them in full.
+// Notifications (Notices.h); the log lines say them in full.
 const char KEYS_CLOSED_NOTICE[] PROGMEM = "Keys read closed";
 const char KEY_RESET_AGAIN_NOTICE[] PROGMEM = "RT again: reset";
 static_assert(fitsNotification(sizeof(KEYS_CLOSED_NOTICE)) &&
                   fitsNotification(sizeof(KEY_RESET_AGAIN_NOTICE)),
-              "a notification fits a 240-pixel panel");
+              "a notification fits every panel");
 
 // What a key's cell looks like is KeyGeometry::faceOf()'s.
 constexpr uint16_t KEY_INK_BORDER = 0x5AEB;  // light gray, around the keys of the drawing
@@ -48,6 +48,7 @@ KeyboardTester::KeyboardTester() : ContentScreen() {
   _done = false;
   _recorded = false;
   _shownFooter = NOTHING_SHOWN;  // set in open(), once the bus is asked for
+  _notice = nullptr;
 
   // The view's name: the log names the screen by it as it opens, before the
   // bus is asked for (open()).
@@ -125,13 +126,14 @@ bool KeyboardTester::open() {
   }
   _setFooter();
 
-  // Draws all of it: the title, the view and the footer.
+  // Draws all of it: the title, the view and the footer. Its notice can
+  // follow at once: no redraw waits to paint over it (_notice).
   const bool result = ContentScreen::open();
 
   if (!_bus.held()) {
-    notifyIfShown(*this, busRefusedText());
+    notifyOnEveryPanel(*this, busRefusedText());
   } else if (_keys.closedAtEntryCount() != 0) {
-    notifyIfShown(*this, (const __FlashStringHelper*)KEYS_CLOSED_NOTICE);
+    notifyOnEveryPanel(*this, (const __FlashStringHelper*)KEYS_CLOSED_NOTICE);
   }
   return result;
 }
@@ -265,6 +267,12 @@ void KeyboardTester::loop() {
   if (drawn) {
     M1Shield.display();
   }
+
+  // A notice once what came with it is drawn (_notice).
+  if (_notice != nullptr) {
+    notifyOnEveryPanel(*this, _notice);
+    _notice = nullptr;
+  }
 }
 
 // Takes in what the keys did since the last call, and sets the LED and the
@@ -322,7 +330,7 @@ void KeyboardTester::_pollKeys() {
   if (tested == total && !_allPressedLogged) {
     _allPressedLogged = true;
     logInfo(TX("Keyboard: all %u keys pressed"), total);
-    notifyF(F("All keys pressed"));  // once: the progress bar alone is easy to miss
+    _notice = F("All keys pressed");  // once: the progress bar alone is easy to miss
   }
 
   // The note under the keys counts those closed at entry.
@@ -384,7 +392,7 @@ void KeyboardTester::_centerBox(int boxWidth, int boxHeight, int& x, int& y) con
 // Under the keys, as many of the lines as fit (KeyGeometry::statusLineCount()):
 // how many keys have been pressed, and while any are closed since the test
 // began, what the yellow ones are. On a display without room the progress
-// bar, the notice at entry and the log say it.
+// bar, the notification at entry and the log say it.
 void KeyboardTester::_drawStatusLines(int x, int y, uint8_t lines) {
   _statusX = (int16_t)x;
   _statusY = lines >= 1 ? (int16_t)y : NO_STATUS_LINE;
@@ -747,10 +755,8 @@ void KeyboardTester::_seenOnDone() {
 // nothing ticked records nothing.
 void KeyboardTester::_record() {
   if (_recorded) {
-    // The log says so: on a panel 128 pixels high or lower the notification
-    // is not drawn, and the press would leave no trace.
     logInfo(TX("Keyboard: recorded already, once a session"));
-    notifyIfShown(*this, F("Recorded already"));
+    _notice = F("Recorded already");
     return;
   }
   const KeyboardEvidence::Seen seen = KeyboardEvidence::seenIn(_keys);
@@ -761,7 +767,7 @@ void KeyboardTester::_record() {
   lines.columnsFailed = (uint8_t)(lines.columnsFailed & ~seen.columns);
   if (lines.empty()) {
     logInfo(TX("Keyboard: nothing to record, no key pressed"));
-    notifyIfShown(*this, F("No key pressed"));
+    _notice = F("No key pressed");
     return;
   }
   _recorded = true;
@@ -781,7 +787,7 @@ void KeyboardTester::_record() {
   KeyboardEvidence::note(lines, findings);
   Globals.recordEvidence(findings, F("Keyboard"), TestArea::KEYBOARD);
   _done = false;
-  notifyIfShown(*this, F("Recorded"));
+  _notice = F("Recorded");
 }
 
 // The rows and columns none of whose keys went down, a line each with its

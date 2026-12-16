@@ -34,7 +34,7 @@ Display_ST7789_320x170 displayProvider;
 #elif HARNESS_DISPLAY == HARNESS_DISPLAY_ST7735
 #include <Display_ST7735.h>
 // Turned to landscape and reported as 160 x 128: a small display - no footer,
-// and notifyIfShown() (Texts.h) sends it none.
+// and a notification in a band over the content's last line (Notices.h).
 Display_ST7735 displayProvider;
 #elif HARNESS_DISPLAY == HARNESS_DISPLAY_ST7796
 #include <Display_ST7796.h>

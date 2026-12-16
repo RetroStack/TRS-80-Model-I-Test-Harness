@@ -86,7 +86,7 @@ comes, and the harness would drive against them. Before every takeover through `
 while the Z80 still has its bus, the harness reads `WAIT*` with the Mega's pull-up on for up
 to 50 us. LOW throughout, it takes the bus anyway and says so: `Bus: WAIT* is LOW (<who>):
 taken anyway, harmless on a stock board` in the log, once a caller while the line stays
-LOW, and "Caution: WAIT* LOW" on the panels that show notifications (1.8.0). Refusing on a
+LOW, and "Caution: WAIT* LOW" on a panel with a footer (1.8.0). Refusing on a
 board with the fix needs a setting that says the fix is there, which the harness does not
 have yet (TODO.md, "Harness roles"). The library refuses only while it holds `WAIT*` itself.
 

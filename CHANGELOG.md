@@ -393,6 +393,21 @@ new, which makes it a minor version.
 - EI Check and EI Writes write Yes and No as every other screen does: `37E1-37E3 as 37E0:
   Yes` and `Plug fitted: No`, where they were in lower case, and the prompt says "SELECT:
   plug Yes/No". The log is as before.
+- Menus show their notices on every panel. Library 2.2.1 draws a notification on a panel
+  128 pixels high or lower, in a band over the content's last line, but the harness sent
+  none there: on the ST7735 and the 128x64 panels what a test screen should look like - the
+  whole of that test - "Show a screen first", "Rev A: press again", Signal Gen's questions
+  and warnings ("Again: write strobe", "DRAM not refreshed"), "A12 held: again?" in a menu
+  and a refused row's "Bus not available" were only in the log. A menu, the keyboard tester
+  and the oscilloscope now send them on every panel; the band covers the last row, the keys
+  or the bar for a few seconds, which are drawn again when it goes. A console and Screen
+  Mirror still say theirs in a line of their own there, where the band would hide text. On
+  every panel the oscilloscope's bar no longer paints over a notice one pass after it
+  shows, which hid every question and warning of the bar's, and the keyboard tester sends
+  "Recorded", "No key pressed" and "All keys pressed" once it has drawn its page again,
+  which painted over them on the small panels. `keyboard` expects "Keys read closed", and a
+  new scenario in the oled set, `menu-notices`, Board Rev's caution and "Show a screen
+  first".
 
 ### Report and log format
 

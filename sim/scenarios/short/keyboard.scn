@@ -4,7 +4,8 @@ name    A healthy Rev G: the keyboard tester sees the keys of the netlist
 # and a column; the firmware finds it where its own table has it. Z is held
 # down as the tester starts: the library reports changes, so it would never
 # show up - the tester reads the rows once at its start and names it, and
-# says so when it opens; from then on it counts as pressed. RIGHT asks before
+# says so when it opens, in a notification on every panel (before 1.8.0
+# none on a 128x64 one); from then on it counts as pressed. RIGHT asks before
 # it clears the progress, on every panel: a 128x64 one shows the question in
 # the band under the keys (before 1.8.0 it showed nothing there, and a
 # second RIGHT cleared the session unasked); the question lapses unanswered.
@@ -22,6 +23,7 @@ key     Z down
 select  "Keyboard"
 expect  "Keyboard: START keys=52" 10000
 expect  "[WARN] Keyboard: closed at entry, row 3 (3808): Z" 5000
+expect  "notify(): 'Keys read closed' for 3000 ms" 5000
 idle
 key     Z up
 expect  "Keyboard: key Z opened, it was closed at entry" 5000

@@ -43,7 +43,7 @@ void logBusSkipped(const __FlashStringHelper* tag);
 bool acquireForRow(BusScope& bus, const __FlashStringHelper* who, MenuScreen& menu,
                    RefusedRow& refused, uint8_t row);
 // Row `row` refused: marked, drawn again, and the refusal in a notification
-// on the panels that show one (notifyIfShown(), Texts.h).
+// (notifyOnEveryPanel(), Texts.h).
 void refuseRow(MenuScreen& menu, RefusedRow& refused, uint8_t row);
 // At any press on the menu: a row that read "No bus" shows its value again.
 void clearRefusedRow(MenuScreen& menu, RefusedRow& refused);

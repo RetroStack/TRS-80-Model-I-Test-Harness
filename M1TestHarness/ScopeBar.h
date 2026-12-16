@@ -125,6 +125,16 @@ inline uint8_t settle(uint32_t enabled, uint8_t count, uint8_t at) {
   return after != at ? after : 0;
 }
 
+// Whether the screen draws the bar now, as its loop() asks: when the bar is
+// stale and no notification shows. The library draws one in the bar's band
+// on every panel - the footer, or on a panel without one the band at the
+// bottom of the content area - and the bar would paint over it. It stays
+// stale, and is drawn when the notification goes
+// (SignalOscilloscope::_drawFooter(), _restoreOverlayContent()).
+inline bool drawnNow(bool stale, bool notified) {
+  return stale && !notified;
+}
+
 // ---------------------------------------------------------------------------
 // The pop-up: a framed list of options in the content area just above the
 // bar, its left edge under the highlighted cell's, moved left where it

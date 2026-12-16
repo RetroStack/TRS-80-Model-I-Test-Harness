@@ -32,8 +32,8 @@
 const unsigned long BOOT_AUTO_FORWARD_MS = 5000;
 
 // Tells the operator that the screen continues by itself: as a notification,
-// or - on the panels 128 pixels high or lower, as the harness's other
-// notices there (notifyIfShown(), Texts.h) - as a line of the console.
+// or - on the panels 128 pixels high or lower, as a console's other notices
+// there (notifyIfShown(), Texts.h) - as a line of the console.
 // Defined in AutoForward.cpp, where the text is checked against the
 // duration above.
 class ConsoleScreen;
