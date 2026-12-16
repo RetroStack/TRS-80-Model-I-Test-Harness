@@ -216,3 +216,7 @@ void VideoMenu::loop() {
     refreshMenu();
   }
 }
+
+ListPosition VideoMenu::_getListPosition() const {
+  return pagedListPosition(*this, MenuScreen::_getListPosition());
+}

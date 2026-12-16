@@ -492,7 +492,7 @@ void notifyWhere(ContentScreen& screen, Notices::Under under, const __FlashStrin
 }  // namespace
 
 void showMenuPage(MenuScreen& menu, const __FlashStringHelper* name, uint8_t rows, uint8_t& shown) {
-  if (!menu.isSmallDisplay()) {
+  if (!MenuPages::titleSaysPage(menu.isSmallDisplay())) {
     return;
   }
   const uint8_t perPage = MenuPages::rowsPerPage(MenuAccess::contentHeight(menu));
@@ -507,6 +507,13 @@ void showMenuPage(MenuScreen& menu, const __FlashStringHelper* name, uint8_t row
   menu.setTitle(title);
   MenuAccess::drawHeader(menu);
   M1Shield.display();
+}
+
+ListPosition pagedListPosition(const MenuScreen& menu, ListPosition position) {
+  if (MenuPages::showsRowPosition(menu.isSmallDisplay())) {
+    return position;
+  }
+  return {0, 0, 0};
 }
 
 void notifyOnEveryPanel(ContentScreen& screen, const __FlashStringHelper* text,

@@ -141,3 +141,7 @@ void MainMenu::loop() {
     refreshMenu();
   }
 }
+
+ListPosition MainMenu::_getListPosition() const {
+  return pagedListPosition(*this, MenuScreen::_getListPosition());
+}

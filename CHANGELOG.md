@@ -408,6 +408,13 @@ new, which makes it a minor version.
   which painted over them on the small panels. `keyboard` expects "Keys read closed", and a
   new scenario in the oled set, `menu-notices`, Board Rev's caution and "Show a screen
   first".
+- A menu's header counts once on the small panels. Library 2.2.1 shows where the selection
+  stands at the right of a menu's header, `7/15`, where the harness's title already said the
+  page on the panels 128 pixels high or lower: `Main Menu 2/3` and `7/15` side by side, two
+  counts that differ, and beside a two-digit count `DRAM Single 1/3` was cut to `DRAM
+  Single...`. The title's page stays there, alone and whole; the larger panels keep the
+  library's `7/15`. A name too long for the title's line is cut, never its page, which a
+  title of 21 characters lost on a 128-pixel line of 20.
 
 ### Report and log format
 

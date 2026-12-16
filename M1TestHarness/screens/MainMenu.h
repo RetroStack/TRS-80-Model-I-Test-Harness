@@ -18,6 +18,9 @@ class MainMenu : public MenuScreen {
   void loop() override;
 
  protected:
+  // No row count beside the title's page on the small panels
+  // (pagedListPosition(), Texts.h).
+  ListPosition _getListPosition() const override;
   Screen* _getSelectedMenuItemScreen(int index) override;
   const __FlashStringHelper* _getMenuItemConfigValueF(uint8_t index) override;
 

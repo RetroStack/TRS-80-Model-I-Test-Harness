@@ -167,3 +167,7 @@ void CassetteSongPlayerMenu::loop() {
     refreshMenu();
   }
 }
+
+ListPosition CassetteSongPlayerMenu::_getListPosition() const {
+  return pagedListPosition(*this, MenuScreen::_getListPosition());
+}

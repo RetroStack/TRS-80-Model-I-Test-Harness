@@ -199,3 +199,7 @@ void VideoTestScreensMenu::loop() {
   MenuScreen::loop();
   showMenuPage(*this, ScreenName::testScreens(), ITEM_COUNT, _titlePage);
 }
+
+ListPosition VideoTestScreensMenu::_getListPosition() const {
+  return pagedListPosition(*this, MenuScreen::_getListPosition());
+}

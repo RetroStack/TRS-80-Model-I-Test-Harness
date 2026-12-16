@@ -26,6 +26,9 @@ class RamSingleTestMenu : public MenuScreen {
   void loop() override;
 
  protected:
+  // No row count beside the title's page on the small panels
+  // (pagedListPosition(), Texts.h).
+  ListPosition _getListPosition() const override;
   // A row: that algorithm on the area's RAM. MENU: the menu of the area.
   Screen* _getSelectedMenuItemScreen(int index) override;
   // "Again?" on the row that asks about a held line.

@@ -55,3 +55,7 @@ void RamSingleTestMenu::loop() {
     refreshMenu();
   }
 }
+
+ListPosition RamSingleTestMenu::_getListPosition() const {
+  return pagedListPosition(*this, MenuScreen::_getListPosition());
+}

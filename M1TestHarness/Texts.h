@@ -24,6 +24,7 @@ class ConsoleScreen;
 class ContentScreen;
 
 class MenuScreen;
+struct ListPosition;
 
 namespace Text {
 
@@ -228,7 +229,8 @@ const __FlashStringHelper* holdToStop();
 }  // namespace Hint
 
 // The footer of a menu: MENU leaves it, LEFT and RIGHT select the marked row.
-// The library's own footer offers LEFT as a way out, which it is not.
+// The library's own footer says it in its own notation ("[M] Back", "[S]
+// Select"), and not that LEFT and RIGHT select the row as well.
 // withBack: false for the main menu, which has nothing above it.
 void setMenuFooter(ContentScreen& menu, bool withBack = true);
 
@@ -251,5 +253,10 @@ void notifyIfShown(ContentScreen& screen, const __FlashStringHelper* text,
 // says, 0xFF at first. Not before the first loop(): the log names a screen
 // by its title when it opens.
 void showMenuPage(MenuScreen& menu, const __FlashStringHelper* name, uint8_t rows, uint8_t& shown);
+// The list position the header of such a menu shows: `position`, the
+// library's ("7/15"), on the larger panels, and none beside the title's page
+// on the small ones (MenuPages.h). From its _getListPosition(), with
+// MenuScreen::_getListPosition().
+ListPosition pagedListPosition(const MenuScreen& menu, ListPosition position);
 
 #endif  // TEXTS_H

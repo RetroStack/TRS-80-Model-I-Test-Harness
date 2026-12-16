@@ -276,7 +276,11 @@ A screen has one name. It is the label of the menu row that opens it and the tit
 screen itself. It is at most 13 characters long: titles are drawn 18 pixels to the character,
 and 13 is what a 240-pixel panel shows. `scripts/check_menus.py` holds every name of
 `ScreenName` to it, and every text a `setTitleF()` sets, there or through the functions it
-calls.
+calls. On a panel 128 pixels high or lower a menu that runs over a page adds the page to
+its title, `Main Menu 2/3` (`showMenuPage()`, `MenuPages.h`), and the library's count of
+the row, `7/15`, is not shown beside it (`pagedListPosition()`); a larger panel shows the
+library's alone. One counter, never two. A name too long for the title's line is cut,
+never its page.
 
 A menu row that changes a setting is not a screen. Its label says what is set and its value
 shows the setting. Label and value together are at most 16 characters long: a row is drawn 12

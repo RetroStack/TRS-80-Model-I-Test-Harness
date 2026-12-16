@@ -67,7 +67,8 @@ the current choice in a list.
 
 A full page that waits says so in the line at the bottom of the screen; on a panel 128
 pixels high or lower that line is a band under the page's last line. There a menu longer
-than the panel says in its title which of its pages is shown: `Main Menu 2/3`.
+than the panel says in its title which of its pages is shown: `Main Menu 2/3`. A larger
+panel says instead which row is selected, at the right of the title: `7/15`.
 
 On every other screen the line at the bottom says what the buttons do there, as
 `button:what` - `M:Back`, `RT:Start`, `UP/DN:Page`. `M` is MENU, `LT` `RT` `UP` `DN` the

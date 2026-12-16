@@ -62,6 +62,10 @@ void SignalGeneratorMenu::loop() {
   _shownWalk = walk;
 }
 
+ListPosition SignalGeneratorMenu::_getListPosition() const {
+  return pagedListPosition(*this, MenuScreen::_getListPosition());
+}
+
 // A moving bus shows its value on its row while it steps once a second or
 // slower. The shorter steps are for the oscilloscope, which shows every one:
 // a redraw of the menu takes about as long as such a step on a large panel,

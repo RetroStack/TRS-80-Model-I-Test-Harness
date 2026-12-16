@@ -42,6 +42,10 @@ void BoardRevisionMenu::loop() {
   }
 }
 
+ListPosition BoardRevisionMenu::_getListPosition() const {
+  return pagedListPosition(*this, MenuScreen::_getListPosition());
+}
+
 Screen* BoardRevisionMenu::_getSelectedMenuItemScreen(int index) {
   if (index == ITEM_BACK) {  // nothing changed
     return makeScreen<MainMenu>();

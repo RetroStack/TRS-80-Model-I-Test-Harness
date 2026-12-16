@@ -5,7 +5,9 @@
 // MenuScreen lays them out: rows of 10 pixels in its content area (its
 // ROW_SMALL_HEIGHT). A menu longer than a page says in its title which page
 // is shown, as the oscilloscope does: "Main Menu 2/3" (showMenuPage(),
-// Texts.h).
+// Texts.h). The library's own count, the row "7/15" at the right of the
+// header, is not shown there (pagedListPosition(), Texts.h): one counter,
+// never two.
 //
 // No Arduino dependency (FlashData.h stands in for flash access on the
 // host): test/test_menu_pages runs it.
@@ -18,7 +20,18 @@
 namespace MenuPages {
 
 const uint8_t SMALL_ROW_HEIGHT = 10;
-const uint8_t TITLE_SIZE = 22;  // 21 characters, a line of a 128-pixel panel
+// 20 characters: the header line of a 128-pixel panel, the narrowest small
+// one, at text size 1 without the library's count beside the title.
+const uint8_t TITLE_SIZE = 21;
+
+// The counter a menu's header shows where the menu runs over a page: on a
+// small panel the page, in the title; on the others the library's row.
+inline bool titleSaysPage(bool smallPanel) {
+  return smallPanel;
+}
+inline bool showsRowPosition(bool smallPanel) {
+  return !smallPanel;
+}
 
 inline uint8_t rowsPerPage(uint16_t contentHeight) {
   const uint16_t rows = contentHeight / SMALL_ROW_HEIGHT;
@@ -30,9 +43,9 @@ inline uint8_t pageCount(uint8_t rows, uint8_t perPage) {
 }
 
 // `name` (in flash), and the page of the pages after it - "Main Menu 2/3" -
-// when there is more than one. The name is cut so that the title fits. One
-// digit each: with five rows a page the longest menu, fifteen rows, has
-// three.
+// when there is more than one. A name too long for the title is cut, never
+// the page. One digit each: with five rows a page the longest menu, fifteen
+// rows, has three.
 inline void titleOf(char* out, const char* name, uint8_t page, uint8_t pages) {
   // A byte at a time and not strncpy_P: GCC takes a cut made on purpose for
   // a mistake (-Wstringop-truncation). Room is left for " 9/9".
