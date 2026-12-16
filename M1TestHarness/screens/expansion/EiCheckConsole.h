@@ -35,17 +35,20 @@
 // EI Writes is this screen too, in two modes (Exp Interface > EI Writes):
 // ASK says what will be written - the floppy controller's registers, each
 // drive's select, with the loopback plug the printer port - and what to do
-// first, and writes nothing; SELECT says whether the plug is fitted, RIGHT
-// twice starts. WRITES runs the read checks as a gate and then EiWrites.h,
-// which writes only what EiWriteList.h lists (docs/constraints.md, section
-// 14). A class of its own would take some 62 bytes of static RAM for its
-// table of virtual functions.
+// first, and writes nothing; SELECT says whether the plug is fitted - in
+// place, a line under the page - and RIGHT twice starts. WRITES runs the
+// read checks as a gate and then EiWrites.h, which writes only what
+// EiWriteList.h lists (docs/constraints.md, section 14). A class of its own
+// would take some 62 bytes of static RAM for its table of virtual
+// functions.
 class EiCheckConsole : public ConsoleScreen {
  public:
   enum class Mode : uint8_t { CHECK, ASK, WRITES };
 
   explicit EiCheckConsole(Mode mode = Mode::CHECK, bool plug = false);
   Screen* actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) override;
+  // ASK: the plug's answer, once SELECT has changed it.
+  void loop() override;
   void close() override;
 
  protected:
@@ -66,10 +69,12 @@ class EiCheckConsole : public ConsoleScreen {
   void _printRam(const CheckResults& results, RamIcNames::RamBanks names);
   void _printShown(const CheckResults& results, Rs232Check::Verdict card);
   void _showAsk();
+  void _printPlug();
   void _runWrites();
 
   Mode _mode;
   bool _plug;            // EI Writes: the operator says the loopback plug is fitted
+  bool _plugToShow;      // ASK: SELECT has changed it, loop() says so
   ConfirmWindow _start;  // EI Writes: RIGHT asks, RIGHT again within it starts
 };
 

@@ -616,6 +616,20 @@ new, which makes it a minor version.
   failing`, and the summary has `Soak: 37 laps, 2 failing (minutes 14-52)` under the range.
   The laps, the failing ones and their minutes were in the log alone, and the summary of a
   soak looked like that of one run while its counts added up every lap.
+- Diagnosis on the 160 x 128 and 128x64 panels gives its counts of parts by state after what
+  the ledger concludes - a swap's verdict, the suspects, what failed and NEXT - and leaves out
+  the states no part is in, all but Suspect. The counts took the first eight lines of a
+  128x64 panel and pushed the suspects and NEXT onto later pages: the ledger of a Rev G with
+  a DRAM chip stuck takes seven pages there, where it took eight. The larger panels and the
+  log are as before.
+- EI Writes' SELECT changes the answer about the loopback plug on the page that asks: a line
+  under it says `Plug fitted: Yes`, where the whole page was printed again - four pages on a
+  128x64 panel - and a RIGHT that had asked asks again. Once the page is read, what it adds
+  clears a full page instead of waiting for a button, so that a press answers rather than
+  only turning a page. The footer says `RT:Start`, as the page's "RIGHT twice: start" does,
+  where it said `RT:Run`.
+- The keyboard tester's matrix names its rows `A0`-`A7` and its columns `D0`-`D7`, the
+  address and data lines the Done page names, where it showed bare numbers.
 
 ### Report and log format
 

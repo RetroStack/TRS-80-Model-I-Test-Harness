@@ -537,7 +537,8 @@ bool KeyboardTester::_drawKeyboard(bool fullDraw) {
   return drawn;
 }
 
-// The key matrix as a grid: eight rows of eight positions, numbered.
+// The key matrix as a grid: eight rows of eight positions, named by their
+// lines.
 bool KeyboardTester::_drawMatrix(bool fullDraw) {
   const KeyGeometry::Grid grid = KeyGeometry::gridFor(_getContentWidth(), _getContentHeight());
   if (fullDraw && _drawRefusedInPlaceOf(grid.height)) {
@@ -552,13 +553,23 @@ bool KeyboardTester::_drawMatrix(bool fullDraw) {
   Adafruit_GFX& gfx = M1Shield.getGFX();
 
   if (fullDraw) {
-    // The numbers of the columns above the grid and of the rows left of it.
+    // The columns above the grid and the rows left of it: by the data and
+    // address lines they are read on, "D5" and "A3", as the Done page names
+    // them, where the header has room; else their numbers.
+    const bool named = KeyGeometry::namesLines(grid);
+    const int labelWidth = named ? 2 * KeyGeometry::GLYPH_WIDTH : KeyGeometry::GLYPH_WIDTH;
     gfx.setTextColor(Ink::device(Ink::CYAN));
     gfx.setTextSize(1);
     for (int i = 0; i < 8; i++) {
-      gfx.setCursor(cellsX + i * grid.cellWidth + (grid.cellWidth - 6) / 2, startY);
+      gfx.setCursor(cellsX + i * grid.cellWidth + (grid.cellWidth - labelWidth) / 2, startY);
+      if (named) {
+        gfx.print('D');
+      }
       gfx.print(i);
       gfx.setCursor(startX, cellsY + i * grid.cellHeight + (grid.cellHeight - 8) / 2);
+      if (named) {
+        gfx.print('A');
+      }
       gfx.print(i);
     }
   }

@@ -171,6 +171,21 @@ inline bool aboutMemoryShort(uint8_t columns) {
   return !fitsOnLine(columns, ABOUT_MEMORY_LINE);
 }
 
+// Diagnosis's counts of the parts in each state, "Suspect 4  Undecided 0":
+// three lines on 39 columns and more, eight on the 21 of a 128x64 panel,
+// where they pushed what the ledger concludes - a swap's verdict, the
+// suspects, what failed, NEXT - onto later pages. Up to LEDGER_COUNTS_LAST
+// columns the counts come after those (ledgerCountsLast()), and a state no
+// part is in is left out, but Suspect: "Suspect 0" is the first thing looked
+// for (ledgerCountShown()). The PARTS page lists every state there is.
+const uint8_t LEDGER_COUNTS_LAST = 26;
+inline bool ledgerCountsLast(uint8_t columns) {
+  return columns <= LEDGER_COUNTS_LAST;
+}
+inline bool ledgerCountShown(uint8_t columns, uint8_t count, bool suspect) {
+  return count != 0 || suspect || !ledgerCountsLast(columns);
+}
+
 }  // namespace ConsoleFit
 
 #endif  // CONSOLE_FIT_H

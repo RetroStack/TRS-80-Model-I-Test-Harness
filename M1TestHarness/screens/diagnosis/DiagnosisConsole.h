@@ -17,7 +17,9 @@
 // the serial log. It does not touch the Model I.
 //
 // The first page is what the ledger concludes and what to do: the counts,
-// the suspects, what failed, the test worth running next and the buttons.
+// the suspects, what failed, the test worth running next and the buttons -
+// on the panels of 26 columns or fewer the counts come after the test, of
+// Suspect and the states some part is in (ConsoleFit::ledgerCountsLast()).
 // DOWN shows every part, state by state, read again but not logged again;
 // any button there leads back.
 //

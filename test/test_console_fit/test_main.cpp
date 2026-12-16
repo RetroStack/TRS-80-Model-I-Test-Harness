@@ -511,6 +511,23 @@ void test_abouts_lines_fit_every_panel() {
   TEST_ASSERT_TRUE(ConsoleFit::aboutMemoryShort(ST7735));
 }
 
+// Diagnosis's counts on the panels of 26 columns or fewer - the ST7735 and
+// the 128x64 panels - come after the ledger's conclusions, and the states no
+// part is in are left out there, all but Suspect. The wider panels keep every
+// count, first, as they had them.
+void test_the_ledger_counts_follow_the_conclusions_on_the_small_panels() {
+  for (uint8_t i = 0; i < Panels::COUNT; i++) {
+    const uint8_t columns = ConsoleFit::columns(Panels::ALL[i].width);
+    const char* name = Panels::ALL[i].name;
+    const bool small = i == Panels::ST7735 || i == Panels::OLED;
+    TEST_ASSERT_EQUAL_MESSAGE(small, ConsoleFit::ledgerCountsLast(columns), name);
+    TEST_ASSERT_EQUAL_MESSAGE(!small, ConsoleFit::ledgerCountShown(columns, 0, false), name);
+    TEST_ASSERT_TRUE_MESSAGE(ConsoleFit::ledgerCountShown(columns, 0, true), name);
+    TEST_ASSERT_TRUE_MESSAGE(ConsoleFit::ledgerCountShown(columns, 1, false), name);
+    TEST_ASSERT_TRUE_MESSAGE(ConsoleFit::ledgerCountShown(columns, 255, false), name);
+  }
+}
+
 void test_digits_of_a_number() {
   TEST_ASSERT_EQUAL_UINT8(1, ConsoleFit::digits(0));
   TEST_ASSERT_EQUAL_UINT8(1, ConsoleFit::digits(9));
@@ -538,6 +555,7 @@ int main(int, char**) {
   RUN_TEST(test_the_other_label_and_value_lines_fit_every_panel);
   RUN_TEST(test_the_cassette_and_vram_lines_fit_every_panel);
   RUN_TEST(test_abouts_lines_fit_every_panel);
+  RUN_TEST(test_the_ledger_counts_follow_the_conclusions_on_the_small_panels);
   RUN_TEST(test_digits_of_a_number);
   return UNITY_END();
 }

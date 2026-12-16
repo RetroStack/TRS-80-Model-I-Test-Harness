@@ -188,6 +188,31 @@ void test_the_grid_fits_or_says_that_it_does_not() {
   }
 }
 
+// The Done page names a dead row "Row 3 (A3)" and a column "Col 5 (D5)": the
+// grid names them so too, "A0"-"A7" left of the rows and "D0"-"D7" above the
+// columns, on every panel that has the grid - two characters, with a pixel
+// to spare, in the header beside the cells and in the narrowest cell, 17
+// pixels on the 160 x 128 panel. A compact header keeps the bare numbers.
+void test_the_grid_names_its_rows_and_columns_by_their_lines() {
+  const uint8_t name = 2 * KeyGeometry::GLYPH_WIDTH;
+  for (uint8_t i = 0; i < Panels::COUNT; i++) {
+    const KeyGeometry::Grid grid = gridOn((Panels::Index)i);
+    if (!grid.fits) {
+      continue;
+    }
+    const char* panel = Panels::ALL[i].name;
+    TEST_ASSERT_TRUE_MESSAGE(KeyGeometry::namesLines(grid), panel);
+    TEST_ASSERT_GREATER_THAN_UINT8_MESSAGE(name, grid.header, panel);
+    TEST_ASSERT_GREATER_THAN_UINT8_MESSAGE(name, grid.cellWidth, panel);
+    TEST_ASSERT_GREATER_THAN_UINT8_MESSAGE(KeyGeometry::GLYPH_HEIGHT, grid.header, panel);
+  }
+  TEST_ASSERT_EQUAL_UINT8(17, gridOn(Panels::ST7735).cellWidth);
+  // 85 rows: room for eight rows of text, not for the full header too.
+  const KeyGeometry::Grid low = KeyGeometry::gridFor(300, 85);
+  TEST_ASSERT_TRUE(low.fits);
+  TEST_ASSERT_FALSE(KeyGeometry::namesLines(low));
+}
+
 // Under the keys go three lines: how many keys have been pressed, and the
 // note on keys closed at entry - or, without the bus, why no key is read.
 // Sized to the whole content area, the keys left no room for them on the
@@ -298,6 +323,7 @@ int main(int, char**) {
   RUN_TEST(test_the_rows_are_staggered_as_on_the_machine);
   RUN_TEST(test_where_there_is_room_the_grid_is_the_size_it_always_was);
   RUN_TEST(test_the_grid_fits_or_says_that_it_does_not);
+  RUN_TEST(test_the_grid_names_its_rows_and_columns_by_their_lines);
   RUN_TEST(test_the_status_lines_fit_under_the_keys);
   RUN_TEST(test_the_low_panels_make_room_for_the_status_lines);
   RUN_TEST(test_a_refusal_that_does_not_fit_under_a_view_takes_its_place);

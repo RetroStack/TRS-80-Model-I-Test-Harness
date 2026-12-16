@@ -313,10 +313,11 @@ struct EiCheckConsole::CheckResults {
   Probes::Findings findings;  // for the ledger
 };
 
-EiCheckConsole::EiCheckConsole(Mode mode, bool plug) : ConsoleScreen(), _mode(mode), _plug(plug) {
+EiCheckConsole::EiCheckConsole(Mode mode, bool plug)
+    : ConsoleScreen(), _mode(mode), _plug(plug), _plugToShow(false) {
   if (mode == Mode::ASK) {
     setTitleF(ScreenName::eiWrites());
-    const __FlashStringHelper* buttons[] = {Hint::back(), F("RT:Run"), F("SEL:Plug")};
+    const __FlashStringHelper* buttons[] = {Hint::back(), F("RT:Start"), F("SEL:Plug")};
     setButtonItemsF(buttons, countOf(buttons));
     return;
   }
@@ -348,8 +349,7 @@ void EiCheckConsole::_showAsk() {
                     "port too."));
   printWrappedIn(*this, Ink::WARN, TX("Take any disks out of the drives. Unplug a printer."));
   printWrappedIn(*this, Ink::TEXT, TX("Plug on J4: pins 3-21, 5-23, 7-25, 9-28."));
-  printLabel(*this, TX("Plug fitted: "), Ink::VALUE);
-  println(Text::yesNo(_plug));
+  _printPlug();
   // The writes drive the bus for seconds, the data lines too: a line the last
   // Bus Check found held is named, and RIGHT twice is its second press
   // (HeldLineGate.h).
@@ -361,6 +361,27 @@ void EiCheckConsole::_showAsk() {
     printWrapped(*this, TX("The writes drive it too."));
   }
   printWrappedIn(*this, Ink::PROMPT, TX("SELECT: plug Yes/No. RIGHT twice: start. MENU: back."));
+  // Read: what follows - SELECT's answer, RIGHT's "RIGHT again: start" on a
+  // small panel - clears a full page where it would wait for a button, so
+  // that a press answers and never only turns a page: on a 128x64 panel the
+  // text above fills four pages of five lines.
+  _plugToShow = false;
+  setAutoClearPaging(*this);
+}
+
+// "Plug fitted: Yes": on the page, and again where SELECT changes it.
+void EiCheckConsole::_printPlug() {
+  printLabel(*this, TX("Plug fitted: "), Ink::VALUE);
+  println(Text::yesNo(_plug));
+}
+
+// The answer SELECT has given, under the page: the page stays as it is.
+void EiCheckConsole::loop() {
+  ConsoleScreen::loop();
+  if (_plugToShow) {
+    _plugToShow = false;
+    _printPlug();
+  }
 }
 
 // EI Writes, agreed to: the read checks as the gate, then the writes
@@ -708,8 +729,13 @@ Screen* EiCheckConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t o
   }
   if (_mode == Mode::ASK) {
     if (action & BUTTON_SELECT) {
-      logInfo(TX("EI Writes: plug fitted=%u"), _plug ? 0u : 1u);
-      return makeScreen<EiCheckConsole>(Mode::ASK, !_plug);
+      // In place, shown by loop(). A RIGHT that has asked was asked about
+      // the other answer: the next one asks again.
+      _plug = !_plug;
+      _start.close();
+      _plugToShow = true;
+      logInfo(TX("EI Writes: plug fitted=%u"), _plug ? 1u : 0u);
+      return nullptr;
     }
     if (action & RIGHT_ANY) {
       const Confirm press = _start.press(millis(), pressIsDeliberate);

@@ -2,9 +2,9 @@ name    EI Writes asks first: SELECT says the plug, one RIGHT asks, and MENU lea
 
 # EI Writes writes to the interface's latches only after the operator has
 # pressed RIGHT twice within three seconds. One press only asks; SELECT
-# turns the plug yes and no; MENU leaves. Nothing reaches 37E0-37FF: the
-# scenario does not allow EI Writes' writes, so a single write there would
-# break latch-write.
+# turns the plug yes and no on the page that asks; MENU leaves. Nothing
+# reaches 37E0-37FF: the scenario does not allow EI Writes' writes, so a
+# single write there would break latch-write.
 
 target  ei
 
@@ -18,11 +18,17 @@ select  "EI Writes"
 wait    "opening screen 'EI Writes'" 5000
 press   SELECT
 expect  "EI Writes: plug fitted=1" 5000
-wait    "opening screen 'EI Writes'" 5000
 press   RIGHT
 expect  "EI Writes: asked, press RIGHT again to start" 5000
 # The question lapses: a RIGHT after it only asks again.
 run     4000
+press   RIGHT
+expect  "EI Writes: asked, press RIGHT again to start" 5000
+# SELECT changes the answer in place, on the same screen, and a RIGHT that
+# had asked was asked about the other answer: the next one asks again.
+press   SELECT
+expect  "EI Writes: plug fitted=0" 5000
+atmost  "opening screen 'EI Writes'" 1
 press   RIGHT
 expect  "EI Writes: asked, press RIGHT again to start" 5000
 press   MENU

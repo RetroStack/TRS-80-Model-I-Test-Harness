@@ -17,7 +17,7 @@ wait    "opening screen 'Exp Interface'" 5000
 select  "EI Writes"
 wait    "opening screen 'EI Writes'" 5000
 press   SELECT
-wait    "opening screen 'EI Writes'" 5000
+wait    "EI Writes: plug fitted=1" 5000
 press   RIGHT
 press   RIGHT
 expect  "EI Writes: controller statusDriven=1 refused=0" 60000

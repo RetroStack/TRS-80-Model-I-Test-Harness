@@ -18,7 +18,6 @@ select  "EI Writes"
 wait    "opening screen 'EI Writes'" 5000
 press   SELECT
 expect  "EI Writes: plug fitted=1" 5000
-wait    "opening screen 'EI Writes'" 5000
 press   RIGHT
 expect  "EI Writes: asked, press RIGHT again to start" 5000
 press   RIGHT

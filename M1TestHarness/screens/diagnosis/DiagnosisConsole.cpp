@@ -6,6 +6,7 @@
 #include "../../BoardRevision.h"
 #include "../../Buttons.h"
 #include "../../ConsoleAccess.h"
+#include "../../ConsoleFit.h"
 #include "../../ConsoleStyle.h"
 #include "../../CountOf.h"
 #include "../../Ledger.h"
@@ -51,6 +52,7 @@ class DiagnosisConsole::Page : public Ledger::Reader {
         offerWith(SwapCheck::NO_PART),
         stayed(false),
         _console(console),
+        _byState(nullptr),
         _parts(parts),
         _suspects(0),
         _partial(false),
@@ -94,24 +96,17 @@ class DiagnosisConsole::Page : public Ledger::Reader {
     }
   }
 
+  // First on the wider panels; on the narrowest after the conclusions, from
+  // next(): the ledger's counts stay where they are until it has told
+  // everything (LedgerRead.h).
   void counts(const uint8_t* byState) override {
     if (_parts) {
       return;
     }
-    // The bad news first, then how far the testing has got; in the words
-    // of the map's legend (LedgerText::stateWord()).
-    _count(Diagnosis::PartState::SUSPECT, byState, Ink::FAIL);
-    _count(Diagnosis::PartState::UNDECIDED, byState, Ink::WARN);
-    _endLine();
-    _count(Diagnosis::PartState::TESTED_GOOD, byState, Ink::PASS);
-    _count(Diagnosis::PartState::PARTLY_TESTED, byState, Ink::WARN);
-    _count(Diagnosis::PartState::NOT_TESTED, byState, Ink::WARN);
-    _endLine();
-    // What no test reaches, and what can be said of it all the same.
-    _count(Diagnosis::PartState::NOT_REACHED, byState, Ink::TEXT);
-    _count(Diagnosis::PartState::SEEN_WORKING, byState, Ink::PASS);
-    _count(Diagnosis::PartState::BY_EYE, byState, Ink::PASS);
-    _endLine();
+    _byState = byState;
+    if (!ConsoleFit::ledgerCountsLast((uint8_t)_columns())) {
+      _printCounts();
+    }
   }
 
   void nothingAnswers() override {
@@ -273,17 +268,34 @@ class DiagnosisConsole::Page : public Ledger::Reader {
     if (_more) {
       printWrappedIn(_console, Ink::TEXT, TX("+N: and N more failures it explains."));
     }
-    if (!Ledger::testStands(test, then, runAgain)) {
-      return;  // the screen offers a suite or nothing, or the swap its test
+    // One NEXT line: the ledger's test, or - none asked, or one that has run
+    // and decided nothing - the suite it offers instead, which the log has
+    // named too (Ledger::suiteOffered); after a swap its test was named.
+    if (Ledger::testStands(test, then, runAgain)) {
+      _console.println();
+      setInk(_console, Ink::PROMPT);
+      printWrapped(_console, Sentence()
+                                 .add(TX("NEXT: "))
+                                 .add(Ledger::testName(test))
+                                 .add(TX(" (RIGHT): decides "))
+                                 .add(decides)
+                                 .add(TX(" faults")));
+    } else if (then != Ledger::NO_SUITE_OFFERED) {
+      _console.println();
+      setInk(_console, Ink::PROMPT);
+      if (then == SwapCheck::NO_AREA) {
+        printWrapped(_console, TX("NEXT: nothing is left to ask."));
+      } else {
+        printWrapped(_console, Sentence()
+                                   .add(TX("NEXT: "))
+                                   .add(Ledger::areaName((TestArea)then))
+                                   .add(TX(" (RIGHT): tests every cell")));
+      }
     }
-    _console.println();
-    setInk(_console, Ink::PROMPT);
-    printWrapped(_console, Sentence()
-                               .add(TX("NEXT: "))
-                               .add(Ledger::testName(test))
-                               .add(TX(" (RIGHT): decides "))
-                               .add(decides)
-                               .add(TX(" faults")));
+    if (ConsoleFit::ledgerCountsLast((uint8_t)_columns())) {
+      _console.println();
+      _printCounts();
+    }
   }
 
   void stateBegin(Diagnosis::PartState state, uint8_t count) override {
@@ -334,11 +346,34 @@ class DiagnosisConsole::Page : public Ledger::Reader {
     return consoleColumns();
   }
 
+  // How many parts are in each state: the bad news first, then how far the
+  // testing has got; in the words of the map's legend
+  // (LedgerText::stateWord()).
+  void _printCounts() {
+    _count(Diagnosis::PartState::SUSPECT, Ink::FAIL);
+    _count(Diagnosis::PartState::UNDECIDED, Ink::WARN);
+    _endLine();
+    _count(Diagnosis::PartState::TESTED_GOOD, Ink::PASS);
+    _count(Diagnosis::PartState::PARTLY_TESTED, Ink::WARN);
+    _count(Diagnosis::PartState::NOT_TESTED, Ink::WARN);
+    _endLine();
+    // What no test reaches, and what can be said of it all the same.
+    _count(Diagnosis::PartState::NOT_REACHED, Ink::TEXT);
+    _count(Diagnosis::PartState::SEEN_WORKING, Ink::PASS);
+    _count(Diagnosis::PartState::BY_EYE, Ink::PASS);
+    _endLine();
+  }
+
   // A state's count, "Partly 3", on the line so far, two spaces after the
-  // one before, where it fits; otherwise on a line of its own.
-  void _count(Diagnosis::PartState state, const uint8_t* byState, uint16_t inkWhenAny) {
+  // one before, where it fits; otherwise on a line of its own. None where
+  // the console leaves out a state no part is in (ConsoleFit.h).
+  void _count(Diagnosis::PartState state, uint16_t inkWhenAny) {
     const char* name = LedgerText::stateWord(state);
-    const uint8_t count = byState[(uint8_t)state];
+    const uint8_t count = _byState[(uint8_t)state];
+    if (!ConsoleFit::ledgerCountShown((uint8_t)_columns(), count,
+                                      state == Diagnosis::PartState::SUSPECT)) {
+      return;
+    }
     const uint8_t digits = (uint8_t)(count >= 100 ? 3 : count >= 10 ? 2 : 1);
     const uint8_t length = (uint8_t)(strlen_P(name) + 1 + digits);
     if (_used != 0 && (uint16_t)(_used + 2 + length) > _columns()) {
@@ -354,13 +389,18 @@ class DiagnosisConsole::Page : public Ledger::Reader {
     _used = (uint8_t)(_used + length);
   }
 
+  // A line of counts ends; where all of its states were left out, none was
+  // begun.
   void _endLine() {
-    _console.println();
+    if (_used != 0) {
+      _console.println();
+    }
     _used = 0;
   }
 
   ConsoleScreen& _console;
-  bool _parts;  // the lists of parts, and nothing else
+  const uint8_t* _byState;  // the counts, valid while the ledger is told
+  bool _parts;              // the lists of parts, and nothing else
   uint8_t _suspects;
   bool _partial;    // a suspect was marked as explaining only part
   bool _more;       // a suspect's failures were the first and a count
@@ -536,21 +576,10 @@ void DiagnosisConsole::_executeOnce() {
   _next = page.runAgain != SwapCheck::NO_AREA   ? page.runAgain
           : page.asked != Diagnosis::Test::NONE ? (uint8_t)SwapCheck::areaOfTest(page.asked)
                                                 : SwapCheck::NO_AREA;
-  // Where the ledger's test does not stand - none asked, or one that has
-  // run and decided nothing - the suite it offers instead, which the log
-  // has named too (Ledger::suiteOffered).
+  // Where the ledger's test does not stand, the suite it offers instead,
+  // which the page has named (Page::next()).
   if (page.offered != Ledger::NO_SUITE_OFFERED) {
     _next = page.offered;
-    println();
-    setInk(*this, Ink::PROMPT);
-    if (_next == SwapCheck::NO_AREA) {
-      printWrapped(*this, TX("NEXT: nothing is left to ask."));
-    } else {
-      printWrapped(*this, Sentence()
-                              .add(TX("NEXT: "))
-                              .add(Ledger::areaName((TestArea)_next))
-                              .add(TX(" (RIGHT): tests every cell")));
-    }
   }
 
   println();

@@ -409,8 +409,10 @@ the faults that would have made it fail, and of no other;
 [reference/parts-coverage.md](reference/parts-coverage.md) lists them part by part.
 
 The first page is what the ledger concludes: how many parts are in each state, the suspects,
-what failed, the test worth running next and the buttons. **DOWN** shows every part, state by
-state; any button leads back.
+what failed, the test worth running next and the buttons. On the 160 x 128 and 128x64 panels
+the counts come after the test worth running next, and leave out the states no part is in but
+Suspect: the suspects and NEXT are on the first pages there. **DOWN** shows every part, state
+by state; any button leads back.
 
 **UP** shows the board map, on the colour panels: the board as it is laid out, green on
 black, each part where it sits on the board and coloured by its state. The main board and
@@ -735,7 +737,7 @@ while it is open.
   holding and that reads as pressed is a fault.
 - `UP/DN` switches between the layout of the keyboard and its matrix of rows and columns.
   In the matrix, a whole row or column that does not respond points at its address or data
-  line.
+  line: the rows are named `A0`-`A7` and the columns `D0`-`D7`, as the Done page names them.
 - `RT` clears the progress; it asks you to press it twice: the first press shows "RT again:
   reset" on every panel - on one without a footer over the keys - and the second within
   three seconds clears it.
@@ -895,8 +897,9 @@ It asks first. The page says what will be written and what to do: **take any dis
 the drives** - each drive is selected in turn, and its motor runs for about three seconds -
 and **unplug a printer**: every write to `37E8` strobes it. SELECT says whether the loopback
 plug is fitted (on the printer connector `J4`, pins 3-21, 5-23, 7-25 and 9-28: the four data
-lines back onto the four status lines). RIGHT once asks, **RIGHT again within three seconds
-starts**; MENU leaves with nothing written.
+lines back onto the four status lines): a line under the page says `Plug fitted: Yes` or
+`No`, and a RIGHT pressed before it asks again. RIGHT once asks, **RIGHT again within three
+seconds starts** (`RT:Start`); MENU leaves with nothing written.
 
 Then EI Check's clock check runs as the gate - an interface that does not answer is not
 written to - and:

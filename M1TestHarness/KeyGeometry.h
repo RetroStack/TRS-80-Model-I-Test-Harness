@@ -201,6 +201,14 @@ inline Grid gridFor(uint16_t contentWidth, uint16_t contentHeight) {
   return grid;
 }
 
+// Whether the grid names its rows and columns by the lines they are read on,
+// "A3" beside a row and "D5" above a column, as the Done page does: where
+// the full header leaves them room. In the compact header the numbers alone,
+// close to the cells.
+inline bool namesLines(const Grid& grid) {
+  return grid.header == FULL_HEADER;
+}
+
 // ---------------------------------------------------------------------------
 // How a key looks
 // ---------------------------------------------------------------------------
