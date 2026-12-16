@@ -113,6 +113,88 @@ void test_a_reader_gives_the_end_again_after_the_end() {
   TEST_ASSERT_EQUAL_CHAR('\0', reader.next());
 }
 
+namespace {
+
+const uint8_t PHRASE_COUNT =
+    (uint8_t)(sizeof(PackedTexts::PHRASE_AT) / sizeof(PackedTexts::PHRASE_AT[0]) - 1);
+
+// What a reader of packed bytes gives, to its end; and the end again after it.
+void readPacked(const uint8_t* packed, char* out, size_t size) {
+  TextReader reader(reinterpret_cast<PackedText>(packed));
+  size_t length = 0;
+  for (char c = reader.next(); c != '\0' && length + 1 < size; c = reader.next()) {
+    out[length++] = c;
+  }
+  out[length] = '\0';
+  TEST_ASSERT_EQUAL_CHAR('\0', reader.next());
+}
+
+// A phrase read on its own: its bytes are a packed text themselves.
+void readPhrase(uint8_t number, char* out, size_t size) {
+  readPacked(&PackedTexts::PHRASES[PackedTexts::PHRASE_AT[number]], out, size);
+}
+
+}  // namespace
+
+// A phrase reads in place wherever it stands in a text - first, last, between
+// characters, beside another - as it reads on its own, and the text goes on
+// after it; a reader copied in the middle of a phrase reads the rest. The
+// texts of the firmware hold phrases.
+void test_a_phrase_reads_in_place_wherever_it_stands() {
+  const uint8_t P = PackedTexts::PHRASE;
+  TEST_ASSERT_GREATER_OR_EQUAL_UINT8(2, PHRASE_COUNT);
+  char one[100];
+  char two[100];
+  readPhrase(1, one, sizeof(one));
+  readPhrase(2, two, sizeof(two));
+  TEST_ASSERT_GREATER_OR_EQUAL_UINT32(3, strlen(one));  // a phrase saves only from three on
+  char expected[300];
+  char out[300];
+  for (uint8_t number = 1; number <= PHRASE_COUNT; number++) {
+    char phrase[100];
+    readPhrase(number, phrase, sizeof(phrase));
+    const uint8_t between[] = {'[', P, number, ']', 0};
+    snprintf(expected, sizeof(expected), "[%s]", phrase);
+    readPacked(between, out, sizeof(out));
+    TEST_ASSERT_EQUAL_STRING(expected, out);
+  }
+  const uint8_t alone[] = {P, 1, 0};
+  readPacked(alone, out, sizeof(out));
+  TEST_ASSERT_EQUAL_STRING(one, out);
+  const uint8_t inARow[] = {P, 1, P, 2, 0};
+  snprintf(expected, sizeof(expected), "%s%s", one, two);
+  readPacked(inARow, out, sizeof(out));
+  TEST_ASSERT_EQUAL_STRING(expected, out);
+  const uint8_t around[] = {P, 2, '|', P, 1, '.', 0};
+  snprintf(expected, sizeof(expected), "%s|%s.", two, one);
+  readPacked(around, out, sizeof(out));
+  TEST_ASSERT_EQUAL_STRING(expected, out);
+
+  snprintf(expected, sizeof(expected), "%s%s", one, two);
+  for (size_t read = 0; read <= strlen(expected); read++) {
+    TextReader reader(reinterpret_cast<PackedText>(inARow));
+    for (size_t i = 0; i < read; i++) {
+      TEST_ASSERT_EQUAL_CHAR(expected[i], reader.next());
+    }
+    TextReader copy = reader;
+    for (size_t i = read; i <= strlen(expected); i++) {
+      TEST_ASSERT_EQUAL_CHAR(expected[i], copy.next());
+      TEST_ASSERT_EQUAL_CHAR(expected[i], reader.next());
+    }
+  }
+
+  uint16_t holding = 0;
+  for (uint16_t i = 0; i < COUNT; i++) {
+    for (const uint8_t* at = PLAIN_TEXTS[i].packed; *at != 0; at++) {
+      if (*at == P) {
+        holding++;
+        break;
+      }
+    }
+  }
+  TEST_ASSERT_GREATER_THAN_UINT16(COUNT / 4, holding);
+}
+
 // Every text breaks into the same lines packed as plain, on every width of
 // panel there is (21 to 79 columns) and with the indents the consoles use.
 void test_every_text_wraps_as_the_text_itself() {
@@ -383,6 +465,7 @@ int main(int, char**) {
   RUN_TEST(test_every_text_unpacks_to_what_it_was_written_as);
   RUN_TEST(test_every_text_is_stored_shorter_and_once);
   RUN_TEST(test_a_reader_gives_the_end_again_after_the_end);
+  RUN_TEST(test_a_phrase_reads_in_place_wherever_it_stands);
   RUN_TEST(test_every_text_wraps_as_the_text_itself);
   RUN_TEST(test_the_window_breaks_awkward_texts_as_firstLineOf);
   RUN_TEST(test_every_format_formats_as_vsnprintf);

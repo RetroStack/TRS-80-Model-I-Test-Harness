@@ -95,7 +95,7 @@ and every step after it.
 - Strings stay in flash (`F()`, `PROGMEM`); sources are ASCII. A text a console prints
   or a log line is formatted from is written `TX("...")` where the readers take one -
   `printText`, `printLine`, `printWrapped` and the others of `Texts.h` - and is stored
-  packed, at about six tenths of its length and once however often it is written
+  packed, at about half its length and once however often it is written
   (`M1TestHarness/PackedText.h`). Run `scripts/texts/gen_texts.py` after adding or
   rewording one: until then it does not compile. An argument for `%S`, and a text the
   library reads itself - a title, a menu row, a footer - stay `F()`. Every text uses the

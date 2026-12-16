@@ -172,7 +172,7 @@ without an Arduino dependency, which the host tests compile as it is:
 | `QrCode.h`, `QrPicture.h` | A QR encoder for byte segments, versions 1 to 6; where a code goes on a panel, and Help's own symbol, made once | The board map's link; Help |
 | `RamIcNames.h`, `DramSizes.h` | The chip behind each data bit of each bank, per board family; the sizes the DRAM menu steps through | The RAM suites, EI Check; the DRAM menu |
 | `MenuPages.h`, `Notices.h`, `Paging.h`, `ConsoleFit.h`, `RefusedRow.h` | Pages of a menu on the small panels, which screens send their notices to which panels, the one spelling of a console's new page and auto-clear, what fits a line, the row that showed "No bus" | The menus, the consoles |
-| `PackedText.h`, `FlashList.h` | Texts stored as byte pairs, `TX()`: read a character at a time, broken into lines, formatted as a log line; names one after the other in flash, without padding | Every console, the log |
+| `PackedText.h`, `FlashList.h` | Texts stored as byte pairs and phrases, `TX()`: read a character at a time, broken into lines, formatted as a log line; names one after the other in flash, without padding | Every console, the log |
 | `TextWrap.h`, `Sentence.h`, `TextBuilder.h`, `Bits.h`, `CountOf.h`, `Timing.h`, `SongTiming.h`, `SongNotes.h`, `LogoLayout.h`, `Logo.h`, `IntRise.h`, `FlashData.h`, `DisplayBasics.h`, `test_types.h` | Word wrap, a sentence read from its parts, text in a buffer, bit counts, array sizes, timers, the songs' notes, logo scale and image, `INT*` read once it has risen, flash tables on the host, the hues and the size-1 font's cell, `TestOutcome` | Several |
 
 The tests are in `test/test_*`, one folder per header, and run with `pio test -e native`.
@@ -192,7 +192,7 @@ now. The fifth is run by CI:
 | --- | --- | --- | --- |
 | `test/support/boardsim/boards/Board*.h`: a model of each board, part by part and net by net | The KiCad netlists of the reference (`TRS80_M1_INFO`) | `scripts/boardsim/gen_board.py` | The host tests of the probes, of the elimination and of the interface checks; the dictionaries; the simulated bench |
 | `M1TestHarness/dictionaries/Dictionary*.h` and [../reference/parts-coverage.md](../reference/parts-coverage.md): which probe fails for which fault of which part | The board models, with every fault put onto them and the firmware's own probe code run against each | `scripts/diagnosis/gen_dictionary.py` | `Ledger.cpp` |
-| `M1TestHarness/PackedTexts.{h,cpp}`: every `TX()` text, packed | The `TX("...")` texts of `M1TestHarness`, and the pairs in `scripts/texts/pairs.txt` | `scripts/texts/gen_texts.py` | The consoles and the log, through `PackedText.h` |
+| `M1TestHarness/PackedTexts.{h,cpp}`: every `TX()` text, packed | The `TX("...")` texts of `M1TestHarness`, and the pairs and phrases in `scripts/texts/pairs.txt` and `phrases.txt` | `scripts/texts/gen_texts.py` | The consoles and the log, through `PackedText.h` |
 | `M1TestHarness/BoardMaps.h`: where each part of the ledger sits on its board | RetroStack's KiCad projects of the Rev G, the ALPS keyboard and the interface's Rev D (`TRS80_KICAD`) | `scripts/boardmap/gen_board_map.py` | The board map |
 | What the firmware image does on those models, pin by pin | `sim/`: the image in an AVR simulator, the board models on its pins | `sim/run.sh` ([../simulated-bench.md](../simulated-bench.md)) | CI, and whoever changes something that touches the bus |
 

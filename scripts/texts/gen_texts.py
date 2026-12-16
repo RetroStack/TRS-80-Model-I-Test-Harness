@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
 """The firmware's packed texts (M1TestHarness/PackedText.h).
 
-Collects every TX("...") of M1TestHarness and writes them packed, as byte pairs, into
-M1TestHarness/PackedTexts.h and PackedTexts.cpp, with the texts as they are for the host
-test in test/test_packed_text/texts.h.
+Collects every TX("...") of M1TestHarness and writes them packed, as byte pairs and
+phrases, into M1TestHarness/PackedTexts.h and PackedTexts.cpp, with the texts as they are
+for the host test in test/test_packed_text/texts.h.
 
   python3 -B scripts/texts/gen_texts.py            write them
   python3 -B scripts/texts/gen_texts.py --check    compare them (scripts/check.sh, rule 23)
-  python3 -B scripts/texts/gen_texts.py --retrain  choose the pairs again, from every string
-                                                   literal of the firmware, into
-                                                   scripts/texts/pairs.txt, then write
+  python3 -B scripts/texts/gen_texts.py --retrain  choose the pairs and the phrases again,
+                                                   from the TX() texts themselves, into
+                                                   scripts/texts/pairs.txt and phrases.txt,
+                                                   then write
 
-The pairs are kept in pairs.txt and not chosen again on every run: a text that changes
-then changes only its own bytes. Choose them again when many texts have changed.
+The pairs and the phrases are kept in pairs.txt and phrases.txt and not chosen again on
+every run: a text that changes then changes only its own bytes. Choose them again when
+many texts have changed.
 
 A TX() text is ASCII from space to tilde, and '\\n'; it is written as string literals,
 adjacent ones joined, with no escape but \\n, \\\\, \\" and \\'. The output is formatted
@@ -33,6 +35,7 @@ import clang_format_tool  # noqa: E402
 
 SOURCES = os.path.join(ROOT, "M1TestHarness")
 PAIRS_FILE = "scripts/texts/pairs.txt"
+PHRASES_FILE = "scripts/texts/phrases.txt"
 HEADER = "M1TestHarness/PackedTexts.h"
 TABLES = "M1TestHarness/PackedTexts.cpp"
 TEST_TEXTS = "test/test_packed_text/texts.h"
@@ -41,7 +44,10 @@ TEST_TEXTS = "test/test_packed_text/texts.h"
 # 255, then the control characters but 0 and '\n'.
 PAIR_CODES = list(range(0x80, 0x100)) + [c for c in range(1, 0x20) if c != 0x0A]
 SLOTS = 160  # PackedTexts::SLOTS
-DEPTH = 6  # PackedTexts::DEPTH
+DEPTH = 3  # PackedTexts::DEPTH
+PHRASE = 0x7F  # PackedTexts::PHRASE: the byte before a phrase's number
+PHRASE_LIMIT = 255  # numbers 1 to 255: a 0 after PHRASE would end the text for strlen()
+PHRASE_LONGEST = 24  # the bytes of a phrase at most, as the trainer looks for them
 LONGEST = 500  # a text's characters at most
 HASH_BASE = 0x01000193  # PackedTexts::HASH_BASE
 HASH_LENGTH = 0x9E3779B9  # PackedTexts::HASH_LENGTH
@@ -216,19 +222,75 @@ def train(corpus):
     return pairs
 
 
-def corpus_texts():
-    """Every string literal of the firmware's sources: what the pairs are chosen for."""
-    import check_log  # its literals: comments skipped, adjacent literals joined
-    out = []
-    for path in source_files():
-        for literal in check_log.literals(read(path)):
-            try:
-                text = unescape(literal, path)
-            except (ValueError, IndexError):
-                continue
-            if 3 < len(text) <= LONGEST and allowed(text):
-                out.append(text)
+def merge_phrase(sequence, phrase, number):
+    """`sequence` with each occurrence of `phrase`, from the left and not overlapping,
+    replaced by -number, which stands for the two bytes PHRASE and number."""
+    out, i, n = [], 0, len(phrase)
+    while i < len(sequence):
+        if sequence[i:i + n] == phrase:
+            out.append(-number)
+            i += n
+        else:
+            out.append(sequence[i])
+            i += 1
     return out
+
+
+def pair_codes(text, pairs):
+    sequence = list(text.encode("ascii"))
+    for code, first, second in pairs:
+        sequence = merge(sequence, first, second, code)
+    return sequence
+
+
+def train_phrases(corpus, pairs):
+    """The phrases that save the most over `corpus` packed with `pairs`, at most
+    PHRASE_LIMIT: [codes]. A phrase costs its bytes, its 0 and its place in PHRASE_AT, and
+    saves each time it stands for three bytes or more; one never holds another."""
+    sequences = [pair_codes(text, pairs) for text in sorted(set(corpus))]
+    phrases = []
+    while len(phrases) < PHRASE_LIMIT:
+        counts = collections.Counter()
+        for sequence in sequences:
+            ends = {}  # where the last counted occurrence of a piece ends: none overlap
+            for length in range(3, PHRASE_LONGEST + 1):
+                for i in range(len(sequence) - length + 1):
+                    piece = tuple(sequence[i:i + length])
+                    if min(piece) < 0 or ends.get(piece, 0) > i:
+                        continue
+                    ends[piece] = i + length
+                    counts[piece] += 1
+        best, saving = None, 0
+        for piece, count in counts.items():
+            gain = count * (len(piece) - 2) - (len(piece) + 3)
+            if gain > saving or (gain == saving and best is not None and piece < best):
+                best, saving = piece, gain
+        if best is None:
+            break
+        phrases.append(list(best))
+        sequences = [merge_phrase(sequence, list(best), len(phrases)) for sequence in sequences]
+    return phrases
+
+
+def read_phrases():
+    phrases = []
+    for line in read(PHRASES_FILE).splitlines():
+        line = line.split("#")[0].strip()
+        if line:
+            phrases.append([int(x) for x in line.split()])
+    if len(phrases) > PHRASE_LIMIT:
+        fail("%s: more than %d phrases" % (PHRASES_FILE, PHRASE_LIMIT))
+    return phrases
+
+
+def phrases_text(phrases):
+    lines = [
+        "# The phrases of the packed texts (M1TestHarness/PackedText.h), written by",
+        "# scripts/texts/gen_texts.py --retrain: the bytes of phrase 1, 2, ... a line each,",
+        "# characters and codes of pairs.txt. Applied in this order, after the pairs.",
+    ]
+    lines += [" ".join("%d" % code for code in phrase) for phrase in phrases]
+    return "\n".join(lines) + "\n"
 
 
 def read_pairs():
@@ -240,6 +302,12 @@ def read_pairs():
     codes = [code for code, _, _ in pairs]
     if codes != PAIR_CODES[:len(codes)]:
         fail("%s: the codes are not given out in order" % PAIRS_FILE)
+    peak = collections.defaultdict(int)  # as train() counts it
+    for code, first, second in pairs:
+        peak[code] = max(peak[first] + 1, peak[second])
+        if peak[code] > DEPTH:
+            fail("%s: the pair %d nests deeper than DEPTH, %d: run --retrain"
+                 % (PAIRS_FILE, code, DEPTH))
     return pairs
 
 
@@ -260,14 +328,15 @@ def expand(code, table):
     return expand(first, table) + expand(second, table)
 
 
-def pack(text, pairs):
-    sequence = list(text.encode("ascii"))
-    for code, first, second in pairs:
-        sequence = merge(sequence, first, second, code)
+def pack(text, pairs, phrases):
+    sequence = pair_codes(text, pairs)
+    for number, phrase in enumerate(phrases, 1):
+        sequence = merge_phrase(sequence, phrase, number)
     table = {code: (first, second) for code, first, second in pairs}
-    if bytes(sum((expand(code, table) for code in sequence), [])) != text.encode("ascii"):
+    codes = sum((phrases[-code - 1] if code < 0 else [code] for code in sequence), [])
+    if bytes(sum((expand(code, table) for code in codes), [])) != text.encode("ascii"):
         fail("a text does not unpack to itself: %r" % text)
-    return sequence + [0]
+    return sum(([PHRASE, -code] if code < 0 else [code] for code in sequence), []) + [0]
 
 
 # ---------------------------------------------------------------------------
@@ -283,11 +352,16 @@ def comment_of(text, width):
     return shown if len(shown) <= width else shown[:width - 3] + "..."
 
 
-def files_text(texts, pairs):
+def files_text(texts, pairs, phrases):
     entries = sorted((text_hash(text), text) for text in texts)
-    packed = {text: pack(text, pairs) for _, text in entries}
+    packed = {text: pack(text, pairs, phrases) for _, text in entries}
     plain = sum(len(text) + 1 for _, text in entries)
-    stored = sum(len(packed[text]) for _, text in entries) + 2 * SLOTS
+    phrase_bytes = [byte for phrase in phrases for byte in phrase + [0]]
+    phrase_at = [0]  # by number: 0 is none
+    for phrase in phrases:
+        phrase_at.append(sum(len(p) + 1 for p in phrases[:len(phrase_at) - 1]))
+    stored = (sum(len(packed[text]) for _, text in entries) + 2 * SLOTS + len(phrase_bytes) +
+              2 * len(phrase_at))
     slots = [(0, 0)] * SLOTS
     for code, first, second in pairs:
         slots[slot_of(code)] = (first, second)
@@ -299,7 +373,7 @@ def files_text(texts, pairs):
         "//",
         "// Every TX() text of the firmware (PackedText.h): %d texts of %d bytes, %d"
         % (len(entries), plain, stored),
-        "// packed with the pairs. The packed bytes are in PackedTexts.cpp.",
+        "// packed with the pairs and the phrases. The packed bytes are in PackedTexts.cpp.",
         "",
         '#include "./PackedText.h"',
         "",
@@ -329,8 +403,8 @@ def files_text(texts, pairs):
     tables = [
         "// GENERATED by scripts/texts/gen_texts.py - do not edit.",
         "//",
-        "// The packed texts (PackedText.h, PackedTexts.h): the pairs, by slot, then each",
-        "// text, in the order of their hashes.",
+        "// The packed texts (PackedText.h, PackedTexts.h): the pairs, by slot, the phrases,",
+        "// then each text, in the order of their hashes.",
         "",
         '#include "./PackedTexts.h"',
         "",
@@ -338,6 +412,10 @@ def files_text(texts, pairs):
         "",
         "const uint8_t PAIRS[SLOTS * 2] PROGMEM = {%s};" % ", ".join(
             "%d" % byte for pair in slots for byte in pair),
+        "",
+        "const uint8_t PHRASES[] PROGMEM = {%s};" % ", ".join("%d" % byte for byte in phrase_bytes
+                                                              or [0]),
+        "const uint16_t PHRASE_AT[] PROGMEM = {%s};" % ", ".join("%d" % at for at in phrase_at),
         "",
     ]
     for h, text in entries:
@@ -380,11 +458,15 @@ def main():
     arguments = parser.parse_args()
     if arguments.retrain:
         with open(os.path.join(ROOT, PAIRS_FILE), "w", encoding="ascii") as handle:
-            handle.write(pairs_text(train(corpus_texts())))
+            handle.write(pairs_text(train(collect())))
         print("wrote " + PAIRS_FILE)
+        with open(os.path.join(ROOT, PHRASES_FILE), "w", encoding="ascii") as handle:
+            handle.write(phrases_text(train_phrases(collect(), read_pairs())))
+        print("wrote " + PHRASES_FILE)
     pairs = read_pairs()
+    phrases = read_phrases()
     texts = collect()
-    files = files_text(texts, pairs)
+    files = files_text(texts, pairs, phrases)
     if arguments.check:
         stale = [path for path, text in files.items()
                  if not os.path.exists(os.path.join(ROOT, path)) or read(path) != text]

@@ -11,13 +11,16 @@
 // the compiler works out; a text that is not there - new, or changed since
 // the generator last ran - does not compile.
 //
-// Packed is byte pairs. A byte is a character, a pair, or the 0 that ends
-// the text. The pairs are the bytes 128 to 255 and the control characters
-// but '\n', which no text holds: each two bytes, characters or pairs
-// themselves (PAIRS). They are the ones that save the most over the texts
-// of the firmware, worked out once and kept (scripts/texts/pairs.txt), so
-// that a text that changes changes only its own bytes. A text takes about
-// six tenths of its length, and the same text written twice is stored once.
+// Packed is byte pairs and phrases. A byte is a character, a pair, the 0
+// that ends the text, or PHRASE before the number of a phrase. The pairs are
+// the bytes 128 to 255 and the control characters but '\n', which no text
+// holds: each two bytes, characters or pairs themselves (PAIRS). A phrase,
+// numbered 1 to 255, is a run of characters and pairs that several texts
+// share (PHRASES); it holds no other phrase. Both are the ones that save the
+// most over the texts of the firmware, worked out once and kept
+// (scripts/texts/pairs.txt and phrases.txt), so that a text that changes
+// changes only its own bytes. A text takes about half its length, and the
+// same text written twice is stored once.
 //
 // What a packed text cannot be: an argument for %S (vsnprintf reads that from
 // flash as it is), or a text handed to the library, which reads it itself.
@@ -55,7 +58,15 @@ inline uint8_t slotOf(uint8_t code) {
 
 // How many bytes a reader keeps for later, at most: the generator chooses no
 // pair that nests deeper.
-const uint8_t DEPTH = 6;
+const uint8_t DEPTH = 3;
+
+// The byte before a phrase's number: neither a character a text may hold nor
+// a pair. PHRASES holds the phrases one after another, each ended by its 0;
+// PHRASE_AT[number] is where a phrase begins in it, PHRASE_AT[0] unused
+// (PackedTexts.cpp, generated).
+const uint8_t PHRASE = 0x7F;
+extern const uint8_t PHRASES[] PROGMEM;
+extern const uint16_t PHRASE_AT[] PROGMEM;
 
 // The hash of a literal: the bytes as the digits of a number to the base
 // HASH_BASE, modulo 2^32, plus the length times HASH_LENGTH. Worked out on
@@ -96,7 +107,8 @@ struct Of;
 // Reads a packed text forward, a character at a time.
 class TextReader {
  public:
-  explicit TextReader(PackedText text) : _at(reinterpret_cast<const uint8_t*>(text)), _depth(0) {}
+  explicit TextReader(PackedText text)
+      : _at(reinterpret_cast<const uint8_t*>(text)), _resume(nullptr), _depth(0) {}
 
   // The next character; '\0' at the end, and again after it. Not inlined:
   // one copy for every reader.
@@ -105,11 +117,25 @@ class TextReader {
     if (_depth != 0) {
       code = _kept[--_depth];
     } else {
-      code = pgm_read_byte(_at);
+      const uint8_t* at = _at;
+      for (;;) {
+        code = pgm_read_byte(at);
+        if (code == PackedTexts::PHRASE) {
+          _resume = at + 2;  // after the phrase's number
+          at = &PackedTexts::PHRASES[pgm_read_word(&PackedTexts::PHRASE_AT[pgm_read_byte(at + 1)])];
+          continue;
+        }
+        if (code != 0 || _resume == nullptr) {
+          break;
+        }
+        at = _resume;  // the end of a phrase
+        _resume = nullptr;
+      }
       if (code == 0) {
+        _at = at;
         return '\0';
       }
-      _at++;
+      _at = at + 1;
     }
     while (PackedTexts::isPair(code)) {
       const uint8_t* pair = &PackedTexts::PAIRS[(uint16_t)PackedTexts::slotOf(code) * 2];
@@ -121,6 +147,7 @@ class TextReader {
 
  private:
   const uint8_t* _at;
+  const uint8_t* _resume;             // in a phrase: where the text goes on after it
   uint8_t _kept[PackedTexts::DEPTH];  // the second bytes of pairs, for later
   uint8_t _depth;
 };
