@@ -31,7 +31,7 @@ expect  "Report: keyboard=none eiWrites=none" 5000
 expect  "Report: cassette=none" 5000
 # The session's takeovers since the start (1.8.0): Target's and HW
 # Detection's through a BusScope, and the Bus Check's raw one.
-expect  "Report: takeovers=2 refused=0 raw=1 canaryUnstable=0 canaryChanged=0" 5000
+expect  "Report: takeovers=2 refused=0 raw=1 canaryUnstable=0 canaryChanged=0 retries=0" 5000
 expect  "Report: freeRam=" 5000
 expect  " uptime=" 5000
 expect  "Ledger: BEGIN board=Unknown" 5000

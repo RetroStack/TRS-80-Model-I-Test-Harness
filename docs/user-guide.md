@@ -625,9 +625,12 @@ How to read it:
 - "Failed passes": a chip that is dead fails every pass; one that is marginal fails some.
   The passes are named when it is not all of them.
 - **INCONCLUSIVE with "The ROM read differently than before"**: the harness checks the
-  start of the ROM before and after the passes. If it does not read the same as at earlier
-  takeovers, the bus was not reliable and the counts say nothing about the chips. Run it
-  again; if that repeats, run Bus Check.
+  start of the ROM before and after the passes. Where it does not read the same as at
+  earlier takeovers before the passes, the harness gives the bus back and takes it again,
+  up to twice, before it writes anything (`Bus: canary retry 1` in the log), and goes on
+  when a takeover reads as the one before it. If none does, or the start of the ROM reads
+  differently after the passes, the bus was not reliable and the counts say nothing about
+  the chips. Run it again; if that repeats, run Bus Check.
 - If you have set more memory than was detected, the first page warns that errors above the
   detected size are to be expected. Where detection itself counted in the 16K bank a fault
   ended its scan in, the page names the fault instead ("Detection found a fault at 8000"):
@@ -956,9 +959,10 @@ The chips are named as in the DRAM tests: bit 0 to 7 are `Z16` down to `Z9` at `
   line has room), settings, and memory: free now, and the least free since the start - the
   report's `minFree=`, which a question about memory needs. On 21 and 26 columns its lines
   take a short form, `Least free: 702B`. **`RT` sends a report to the serial port**: the
-  same, how the firmware was built (`path=`, and the library's commit, `libraryId=`) and what
-  each test said when it last ran, between `Report: BEGIN` and `Report: END`. Paste it into
-  a bug report.
+  same, how the firmware was built (`path=`, and the library's commit, `libraryId=`), what
+  each test said when it last ran, and how often the bus was taken since the start
+  (`takeovers=`, with those refused and taken again), between `Report: BEGIN` and `Report:
+  END`. Paste it into a bug report.
 - **Shield Test** - the harness's own buttons and LED. Each button shows while it is down
   and is counted once seen; the LED goes through red, green, blue, yellow, magenta, cyan and
   white. MENU is one of the buttons under test: press it twice to leave. Use it when you
@@ -1023,8 +1027,9 @@ The format is described in [conventions.md](conventions.md), section 3.
 - **The harness cannot test the CPU, the clock or the power supply.** It works by taking
   the CPU off the bus. It cannot read the character generator ROM or press keys.
 - **A bus takeover can fail** (see "Taking the bus"). The RAM tests, ROM detection, HW
-  detection and EI Check notice when the ROM reads differently than before; the other
-  screens do not.
+  detection, EI Check and EI Writes notice when the ROM reads differently than before, and
+  take the bus again before they write anything; the other screens do not. The report
+  counts the takeovers, the refused ones and the retries since the start.
 - **The board revision is yours to set.** The chip names for Japanese boards come from the
   schematics of the TEC 20 and 50; nothing is known here about TEC 10, 30 and 40. The
   Expansion Interface's parts, in the ledger and in the RAM tests, are named as on its Rev D

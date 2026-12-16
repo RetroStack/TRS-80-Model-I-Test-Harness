@@ -215,6 +215,19 @@ class BusScope {
   bool _held;
 };
 
+// Takes the bus with `bus` - or keeps it, where it is held already - and asks
+// the canary (busCanaryAgrees()), for a test that has written nothing yet.
+// Where the canary does not agree, UNSTABLE or CHANGED, the bus is given
+// back, taken again about 100 ms later and the canary asked again, at most
+// twice ("Bus: canary retry 1 (<who>)", counted for the report); after a
+// retry only a takeover that reads as the one before is trusted
+// (BusCanary::acquireTrusted()). False when the bus was refused, at the
+// first take or a retake: the bus is not held then. `trusted` says whether
+// what this takeover reads stands. Never for a test that has written: the
+// RAM tests' second question, when their passes are done, is
+// busCanaryAgrees().
+bool acquireTrusted(BusScope& bus, const __FlashStringHelper* who, bool& trusted);
+
 // INT* and WAIT* are shared lines: each has a pull-up on the Model I, and the
 // Expansion Interface pulls INT* low through open-collector outputs. A device
 // on such a line asserts by pulling low and releases by letting go. The

@@ -69,6 +69,76 @@ void assertVerdict(Verdict expected, Verdict actual) {
   TEST_ASSERT_EQUAL_UINT8((uint8_t)expected, (uint8_t)actual);
 }
 
+// What the ROM reads at one takeover, for the retry policy's tests.
+enum class Scene : uint8_t { GOOD, OTHER, SILENT, UNSTEADY };
+
+// A takeover the retry policy (BusCanary::acquireTrusted()) asks: the
+// canary on what the ROM reads at each takeover in turn, against what is
+// known, and a count of what was asked.
+struct Takeovers {
+  Scene scenes[4];
+  uint8_t refusedAt;  // the retake that is refused, 0 for none
+  Known known;
+  uint8_t at;  // the takeover that holds the bus
+  uint8_t checks;
+  uint8_t retakes;
+  uint32_t writes;
+
+  Verdict check() {
+    checks++;
+    switch (scenes[at]) {
+      case Scene::GOOD: {
+        Bus bus;
+        return judged(bus);
+      }
+      case Scene::OTHER: {
+        Bus bus;
+        bus.flipInEveryByte(0x01);  // an output of the ROM held LOW, say
+        return judged(bus);
+      }
+      case Scene::SILENT: {
+        Bus bus;
+        bus.fill(0xFF);
+        return judged(bus);
+      }
+      default: {
+        Unsteady bus;
+        return judged(bus);
+      }
+    }
+  }
+  template <typename Io>
+  Verdict judged(Io& bus) {
+    const Verdict verdict = BusCanary::check(bus, known);
+    writes += bus.writes;
+    return verdict;
+  }
+  bool retake(uint8_t retry) {
+    retakes++;
+    TEST_ASSERT_EQUAL_UINT8(retakes, retry);  // counted from 1, as the log says
+    if (retry == refusedAt) {
+      return false;
+    }
+    at++;
+    return true;
+  }
+};
+
+// Takeovers that read `a`, then `b`, then `c`, with the canary learnt from a
+// good one before when `learnt`.
+Takeovers takeoversOf(bool learnt, Scene a, Scene b = Scene::GOOD, Scene c = Scene::GOOD) {
+  Takeovers takeovers = {{a, b, c, Scene::GOOD}, 0, {false, 0}, 0, 0, 0, 0};
+  if (learnt) {
+    Bus bus;
+    BusCanary::check(bus, takeovers.known);
+  }
+  return takeovers;
+}
+
+void assertTaken(BusCanary::Taken expected, BusCanary::Taken actual) {
+  TEST_ASSERT_EQUAL_UINT8((uint8_t)expected, (uint8_t)actual);
+}
+
 }  // namespace
 
 void test_a_reading_is_the_first_256_bytes_read_once_and_nothing_written() {
@@ -258,7 +328,7 @@ void test_the_model_of_the_machine_reads_the_same_at_every_takeover() {
 void test_the_tally_counts_takeovers_and_refusals_apart() {
   // The report says how many rolls of the dice a session made: a refused
   // takeover is no takeover, and the raw ones are their own count.
-  BusCanary::Tally tally = {0, 0, 0, 0, 0};
+  BusCanary::Tally tally = {0, 0, 0, 0, 0, 0};
   tally.takeover(true);
   tally.takeover(true);
   tally.takeover(false);
@@ -273,7 +343,7 @@ void test_the_tally_counts_takeovers_and_refusals_apart() {
 void test_the_tally_counts_only_the_verdicts_that_distrust_a_takeover() {
   // Judged as the firmware judges them: a takeover that learns, one that
   // agrees, one that reads otherwise, one whose two readings differ.
-  BusCanary::Tally tally = {0, 0, 0, 0, 0};
+  BusCanary::Tally tally = {0, 0, 0, 0, 0, 0};
   Known known = {false, 0};
   Bus bus;
   tally.judged(BusCanary::check(bus, known));  // learnt: SAME
@@ -294,7 +364,7 @@ void test_the_tally_counts_only_the_verdicts_that_distrust_a_takeover() {
 void test_a_count_stops_at_its_largest_value() {
   // Screen Mirror takes the bus twice a second for as long as it is open: a
   // count that wrapped would say a few where there were very many.
-  BusCanary::Tally tally = {0xFFFFFFFEUL, 0xFFFE, 0xFFFF, 0xFFFF, 0xFFFE};
+  BusCanary::Tally tally = {0xFFFFFFFEUL, 0xFFFE, 0xFFFF, 0xFFFF, 0xFFFE, 0};
   tally.takeover(true);
   tally.takeover(true);
   tally.takeover(false);
@@ -308,6 +378,106 @@ void test_a_count_stops_at_its_largest_value() {
   TEST_ASSERT_EQUAL_UINT16(0xFFFF, tally.raw);
   TEST_ASSERT_EQUAL_UINT16(0xFFFF, tally.canaryUnstable);
   TEST_ASSERT_EQUAL_UINT16(0xFFFF, tally.canaryChanged);
+}
+
+void test_a_takeover_the_canary_trusts_is_not_taken_again() {
+  Takeovers takeovers = takeoversOf(true, Scene::GOOD);
+  assertTaken(BusCanary::Taken::TRUSTED, BusCanary::acquireTrusted(takeovers, BusCanary::RETRIES));
+  TEST_ASSERT_EQUAL_UINT8(0, takeovers.retakes);
+  TEST_ASSERT_EQUAL_UINT8(1, takeovers.checks);
+
+  // Nor one where no ROM answers: there is nothing to compare, as before.
+  Takeovers silent = takeoversOf(false, Scene::SILENT);
+  assertTaken(BusCanary::Taken::TRUSTED, BusCanary::acquireTrusted(silent, BusCanary::RETRIES));
+  TEST_ASSERT_EQUAL_UINT8(0, silent.retakes);
+}
+
+void test_a_rom_that_reads_otherwise_at_two_takeovers_is_trusted_at_the_retry() {
+  // CHANGED: the ROM reads otherwise than at the start, steadily. The next
+  // takeover reads it the same way: two takeovers agree, and the test runs
+  // as on a trusted bus.
+  Takeovers takeovers = takeoversOf(true, Scene::OTHER, Scene::OTHER);
+  assertTaken(BusCanary::Taken::TRUSTED, BusCanary::acquireTrusted(takeovers, BusCanary::RETRIES));
+  TEST_ASSERT_EQUAL_UINT8(1, takeovers.retakes);
+  TEST_ASSERT_EQUAL_UINT8(2, takeovers.checks);
+}
+
+void test_an_unsteady_takeover_is_trusted_when_the_next_one_agrees() {
+  Takeovers takeovers = takeoversOf(true, Scene::UNSTEADY, Scene::GOOD);
+  assertTaken(BusCanary::Taken::TRUSTED, BusCanary::acquireTrusted(takeovers, BusCanary::RETRIES));
+  TEST_ASSERT_EQUAL_UINT8(1, takeovers.retakes);
+
+  // And a bad first takeover, the good one after it: CHANGED, and the
+  // retry reads what was known before - CHANGED again, then SAME.
+  Takeovers back = takeoversOf(true, Scene::OTHER, Scene::GOOD, Scene::GOOD);
+  assertTaken(BusCanary::Taken::TRUSTED, BusCanary::acquireTrusted(back, BusCanary::RETRIES));
+  TEST_ASSERT_EQUAL_UINT8(2, back.retakes);
+}
+
+void test_a_canary_that_never_agrees_is_asked_three_times_and_not_trusted() {
+  // A ROM gone silent, as the Model I switched off: silence is not
+  // remembered, so every takeover is CHANGED. Two retries, not more: each
+  // is one more roll of the dice of the TEST* flaw.
+  Takeovers silent = takeoversOf(true, Scene::SILENT, Scene::SILENT, Scene::SILENT);
+  assertTaken(BusCanary::Taken::UNTRUSTED, BusCanary::acquireTrusted(silent, BusCanary::RETRIES));
+  TEST_ASSERT_EQUAL_UINT8(2, silent.retakes);
+  TEST_ASSERT_EQUAL_UINT8(3, silent.checks);
+
+  Takeovers unsteady = takeoversOf(true, Scene::UNSTEADY, Scene::UNSTEADY, Scene::UNSTEADY);
+  assertTaken(BusCanary::Taken::UNTRUSTED, BusCanary::acquireTrusted(unsteady, BusCanary::RETRIES));
+  TEST_ASSERT_EQUAL_UINT8(2, unsteady.retakes);
+  TEST_ASSERT_EQUAL_UINT8(2, BusCanary::RETRIES);
+}
+
+void test_after_a_retry_only_same_is_trusted() {
+  // Unsteady, and nothing known before: then one value everywhere. Alone
+  // that is NO_ROM and runs as before; after a takeover that did not agree
+  // it is no ROM known to answer.
+  Takeovers takeovers = takeoversOf(false, Scene::UNSTEADY, Scene::SILENT, Scene::SILENT);
+  assertTaken(BusCanary::Taken::UNTRUSTED,
+              BusCanary::acquireTrusted(takeovers, BusCanary::RETRIES));
+  TEST_ASSERT_EQUAL_UINT8(1, takeovers.retakes);  // NO_ROM is not tried again
+
+  // Unsteady before anything was learnt, then steady: what reads then is
+  // learnt, and trusted.
+  Takeovers learns = takeoversOf(false, Scene::UNSTEADY, Scene::GOOD);
+  assertTaken(BusCanary::Taken::TRUSTED, BusCanary::acquireTrusted(learns, BusCanary::RETRIES));
+  TEST_ASSERT_TRUE(learns.known.valid);
+}
+
+void test_a_retake_that_is_refused_ends_it_with_no_bus() {
+  Takeovers takeovers = takeoversOf(true, Scene::OTHER, Scene::OTHER);
+  takeovers.refusedAt = 1;
+  assertTaken(BusCanary::Taken::REFUSED, BusCanary::acquireTrusted(takeovers, BusCanary::RETRIES));
+  TEST_ASSERT_EQUAL_UINT8(1, takeovers.checks);  // nothing asked of a bus not held
+
+  Takeovers second = takeoversOf(true, Scene::SILENT, Scene::SILENT, Scene::SILENT);
+  second.refusedAt = 2;
+  assertTaken(BusCanary::Taken::REFUSED, BusCanary::acquireTrusted(second, BusCanary::RETRIES));
+  TEST_ASSERT_EQUAL_UINT8(2, second.checks);
+}
+
+void test_without_retries_it_is_the_canary_as_before() {
+  Takeovers takeovers = takeoversOf(true, Scene::OTHER, Scene::OTHER);
+  assertTaken(BusCanary::Taken::UNTRUSTED, BusCanary::acquireTrusted(takeovers, 0));
+  TEST_ASSERT_EQUAL_UINT8(0, takeovers.retakes);
+}
+
+void test_the_retries_write_nothing() {
+  Takeovers takeovers = takeoversOf(true, Scene::SILENT, Scene::UNSTEADY, Scene::OTHER);
+  BusCanary::acquireTrusted(takeovers, BusCanary::RETRIES);
+  TEST_ASSERT_EQUAL_UINT8(3, takeovers.checks);
+  TEST_ASSERT_EQUAL_UINT32(0, takeovers.writes);
+}
+
+void test_the_tally_counts_the_retries() {
+  BusCanary::Tally tally = {0, 0, 0, 0, 0, 0};
+  tally.retry();
+  tally.retry();
+  TEST_ASSERT_EQUAL_UINT16(2, tally.retried);
+  tally.retried = 0xFFFF;
+  tally.retry();
+  TEST_ASSERT_EQUAL_UINT16(0xFFFF, tally.retried);
 }
 
 int main(int, char**) {
@@ -327,5 +497,14 @@ int main(int, char**) {
   RUN_TEST(test_the_tally_counts_takeovers_and_refusals_apart);
   RUN_TEST(test_the_tally_counts_only_the_verdicts_that_distrust_a_takeover);
   RUN_TEST(test_a_count_stops_at_its_largest_value);
+  RUN_TEST(test_a_takeover_the_canary_trusts_is_not_taken_again);
+  RUN_TEST(test_a_rom_that_reads_otherwise_at_two_takeovers_is_trusted_at_the_retry);
+  RUN_TEST(test_an_unsteady_takeover_is_trusted_when_the_next_one_agrees);
+  RUN_TEST(test_a_canary_that_never_agrees_is_asked_three_times_and_not_trusted);
+  RUN_TEST(test_after_a_retry_only_same_is_trusted);
+  RUN_TEST(test_a_retake_that_is_refused_ends_it_with_no_bus);
+  RUN_TEST(test_without_retries_it_is_the_canary_as_before);
+  RUN_TEST(test_the_retries_write_nothing);
+  RUN_TEST(test_the_tally_counts_the_retries);
   return UNITY_END();
 }

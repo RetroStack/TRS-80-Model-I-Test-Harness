@@ -264,22 +264,31 @@ struct EiWritesIo : Model1Io {
 // last Bus Check found it, or as it reads back once the bus is held and the
 // library drives it HIGH. Every read at 37E0-37FF is then a write there
 // (docs/constraints.md, section 14), so the run stops before its first one,
-// and no second press overrides that. False when the bus is not taken: the
-// screen and the log say why, the LED is off and the last result of `area`
-// is cleared, as for a bus that is not available. `who` names the run to
-// the bus, `tag` in its RESULT line.
+// and no second press overrides that. Then the ROM canary, before anything
+// is read at 37E0-37FF: where it does not agree the bus is taken again, up
+// to twice (acquireTrusted()), and `trusted` says how that ended. False when
+// the bus is not taken: the screen and the log say why, the LED is off and
+// the last result of `area` is cleared, as for a bus that is not available.
+// `who` names the run to the bus, `tag` in its RESULT line.
 bool eiTakeBus(ConsoleScreen& console, BusScope& bus, const __FlashStringHelper* who,
-               const __FlashStringHelper* tag, TestArea area) {
+               const __FlashStringHelper* tag, TestArea area, bool& trusted) {
   bool wrHeldLow = HeldLines::writeStrobeHeldLow(Globals.getHeldLines());
   if (!wrHeldLow) {
-    if (!bus.acquire(who)) {
+    bool taken = bus.acquire(who);
+    if (taken) {
+      Model1Io io;
+      wrHeldLow = io.wrLow();
+      if (!wrHeldLow) {
+        // WR* is not read again at a retake: a line held LOW stays so.
+        taken = acquireTrusted(bus, who, trusted);
+        if (taken) {
+          return true;
+        }
+      }
+    }
+    if (!taken) {
       showBusRefused(console, tag, area);
       return false;
-    }
-    Model1Io io;
-    wrHeldLow = io.wrLow();
-    if (!wrHeldLow) {
-      return true;
     }
     bus.release();
   }
@@ -393,10 +402,10 @@ __attribute__((noinline)) void EiCheckConsole::_runWrites() {
   logInfo(TX("EI Writes: START plug=%u target=%S"), _plug ? 1u : 0u, Globals.getTargetString());
 
   BusScope bus;
-  if (!eiTakeBus(*this, bus, eiWritesWho(), eiWritesWho(), TestArea::EI_WRITES)) {
+  bool trusted = false;
+  if (!eiTakeBus(*this, bus, eiWritesWho(), eiWritesWho(), TestArea::EI_WRITES, trusted)) {
     return;
   }
-  const bool trusted = busCanaryAgrees(eiWritesWho());
   ControlLines::releaseWithPullUp(ControlLine::INT, true);
   EiWritesIo io(*this, millis());
   EiChecks::Clock clock;
@@ -507,11 +516,10 @@ __attribute__((noinline)) void EiCheckConsole::_runCheck() {
   logInfo(TX("EI: START target=%S"), Globals.getTargetString());
 
   BusScope bus;
-  if (!eiTakeBus(*this, bus, eiCheckWho(), F("EI"), TestArea::EI_CHECK)) {
+  CheckResults results;
+  if (!eiTakeBus(*this, bus, eiCheckWho(), F("EI"), TestArea::EI_CHECK, results.trusted)) {
     return;
   }
-  CheckResults results;
-  results.trusted = busCanaryAgrees(eiCheckWho());
 
   // INT* is read with the Mega's own pull-up on: with no Model I nothing
   // else pulls the line up, and next to the Model I's resistor it does no

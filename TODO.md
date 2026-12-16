@@ -175,7 +175,8 @@ Designed in `docs/`, with little or no code yet.
       ([docs/architecture/bus-acquisition.md](docs/architecture/bus-acquisition.md)). Built:
       one guard for every takeover (`BusScope`), a first slice of the takeover check
       (`BusCanary.h`) and the session's takeovers counted in the report (`Report:
-      takeovers=`). Open: nesting, retries, the `SYS_RES*` liveness check, counting by run
+      takeovers=`), with up to two retries before a test writes. Open: nesting, the
+      `SYS_RES*` liveness check, counting by run
 - [ ] Harness roles, settings kept in EEPROM, multi-unit coordination
       ([docs/architecture/roles-and-modes.md](docs/architecture/roles-and-modes.md)). Built:
       the Model I and the Expansion Interface alone as targets, and the outward connector,

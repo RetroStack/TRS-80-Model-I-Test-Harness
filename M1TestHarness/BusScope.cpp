@@ -103,7 +103,7 @@ namespace {
 BusCanary::Known busCanaryKnown = {false, 0};
 
 // What the session's takeovers came to (BusCanary::Tally), since start-up.
-BusCanary::Tally busTallied = {0, 0, 0, 0, 0};
+BusCanary::Tally busTallied = {0, 0, 0, 0, 0, 0};
 
 }  // namespace
 
@@ -123,10 +123,16 @@ void forgetBusCanary() {
   busCanaryKnown.valid = false;
 }
 
+namespace {
+
+// How long the Model I has its bus back before a takeover the canary did not
+// agree with is tried again (acquireTrusted()).
+const unsigned long CANARY_RETRY_MS = 100;
+
 // BusCanary::check(), with its two readings kept for the log: both sides of
 // what was compared. `again`: the same test asks a second time, and what
 // cannot be judged has been said once already.
-bool busCanaryAgrees(const __FlashStringHelper* who, bool again) {
+BusCanary::Verdict canaryVerdict(const __FlashStringHelper* who, bool again) {
   Model1Io io;
   const BusCanary::Known before = busCanaryKnown;
   BusCanary::Reading first;
@@ -159,7 +165,45 @@ bool busCanaryAgrees(const __FlashStringHelper* who, bool again) {
       }
       break;
   }
-  return BusCanary::trustworthy(verdict);
+  return verdict;
+}
+
+// The takeover BusCanary::acquireTrusted() asks, and takes again: given
+// back through the BusScope - the library lets TEST* go and stops the
+// refresh, the Model I refreshes its own memory meanwhile - and taken again
+// through it, with every question a takeover asks (docs/constraints.md,
+// sections 2 and 5). The line is written with the bus given back.
+struct CanaryTakeover {
+  BusScope& bus;
+  const __FlashStringHelper* who;
+
+  BusCanary::Verdict check() {
+    return canaryVerdict(who, false);
+  }
+  bool retake(uint8_t retry) {
+    bus.release();
+    busTallied.retry();
+    logInfo(TX("Bus: canary retry %u (%S)"), retry, who);
+    delay(CANARY_RETRY_MS);
+    return bus.acquire(who);
+  }
+};
+
+}  // namespace
+
+bool busCanaryAgrees(const __FlashStringHelper* who, bool again) {
+  return BusCanary::trustworthy(canaryVerdict(who, again));
+}
+
+bool acquireTrusted(BusScope& bus, const __FlashStringHelper* who, bool& trusted) {
+  trusted = false;
+  if (!bus.acquire(who)) {
+    return false;
+  }
+  CanaryTakeover takeover = {bus, who};
+  const BusCanary::Taken taken = BusCanary::acquireTrusted(takeover, BusCanary::RETRIES);
+  trusted = taken == BusCanary::Taken::TRUSTED;
+  return taken != BusCanary::Taken::REFUSED;
 }
 
 namespace {

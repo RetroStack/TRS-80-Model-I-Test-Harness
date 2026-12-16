@@ -52,6 +52,9 @@ new, which makes it a minor version.
   pressed it about a garbled picture put the video chain into the ledger as seen by eye.
   `<` marks the answer given; selecting it again changes nothing (Screens and messages,
   below).
+- **The report has more lines**: `Report: takeovers= refused= raw= canaryUnstable=
+  canaryChanged= retries=` before `Report: freeRam=`. A program that reads the report by the
+  order of its lines reads them too (Report and log format, below).
 
 ### What could harm a machine
 
@@ -236,6 +239,14 @@ new, which makes it a minor version.
 - EI Check no longer reports an alias of `37E0` as not answering when the interface's
   clock ticks between its two reads: it reads the alias once more then, as its clock check
   does.
+- A takeover the ROM canary does not agree with is tried again before anything is written.
+  The RAM tests, ROM Detection, HW Detection, EI Check and EI Writes give the bus back,
+  take it again about 100 ms later and ask again, at most twice, and go on when a takeover
+  reads the start of the ROM as the one before it: a RAM test whose first takeover went
+  wrong ran every pass, or a soak for as long as it was left, and ended INCONCLUSIVE. The
+  log says `Bus: canary retry 1 (DRAM Tests)` and the report counts the retries,
+  `retries=`, so that a PASS after one is not a silent PASS. Nothing is tried again once a
+  test has written. A new scenario, `canary-retry`.
 
 ### Libraries
 
@@ -638,9 +649,6 @@ new, which makes it a minor version.
   the colon - `4000 52 45 41 44 READ`, the 21 columns exactly - where it showed the hex alone:
   the video RAM's `READY` and the ROM's strings can be read there. The colour panels' lines
   and the dump are as before.
-- **The report has more lines**: `Report: takeovers= refused= raw= canaryUnstable=
-  canaryChanged=` before `Report: freeRam=`. A program that reads the report by the order of
-  its lines reads them too (Report and log format, below).
 
 ### Report and log format
 
@@ -772,11 +780,12 @@ new, which makes it a minor version.
   bytes of stack, 370 with a packed format, measured on the bench - not the 520 to 600 that
   conventions 3.3 gave.
 - The report counts the session's takeovers of the bus: `Report: takeovers=2 refused=0 raw=1
-  canaryUnstable=0 canaryChanged=0` - those through the guard every screen takes the bus by
-  that got it and those refused, the `TEST*` Bus Check and Signal Gen assert themselves, and
-  the ROM canary's verdicts that distrust a takeover. The bus design asked for them, so that
-  a clean run on a machine without the TESTMod fix can be told from a lucky one; nothing
-  counted them. They count from start-up: clearing the ledger keeps them.
+  canaryUnstable=0 canaryChanged=0 retries=0` - those through the guard every screen takes
+  the bus by that got it and those refused, the `TEST*` Bus Check and Signal Gen assert
+  themselves, the ROM canary's verdicts that distrust a takeover, and the takeovers tried
+  again after one (Verdicts, above). The bus design asked for them, so that a clean run on a
+  machine without the TESTMod fix can be told from a lucky one; nothing counted them. They
+  count from start-up: clearing the ledger keeps them.
 
 ### Host tests and checks
 

@@ -80,10 +80,11 @@ void HardwareDetectionConsole::_executeOnce() {
   logInfo(TX("Detect: START from=%S target=%S board=%S"), _onRequest ? F("menu") : F("boot"),
           Globals.getTargetString(), Globals.getBoardRevisionString());
 
-  // One bus takeover for both probes. Without the bus nothing is probed and
-  // nothing that is stored changes.
+  // One bus takeover for both probes - taken again before anything is
+  // written where the ROM canary does not agree (acquireTrusted()). Without
+  // the bus nothing is probed and nothing that is stored changes.
   BusScope bus;
-  _probed = bus.acquire(detectionWho());
+  _probed = acquireTrusted(bus, detectionWho(), _busTrusted);
   if (_probed) {
     // While the bus is held, one line of progress, completed once the probes
     // are done (conventions 2.5). Without the bus the refusal stands for it.
@@ -91,7 +92,6 @@ void HardwareDetectionConsole::_executeOnce() {
     const PackedText done = TX(" done");
     const uint8_t used =
         printStep(*this, TX("Detecting hardware configuration..."), TX("Detecting..."), done);
-    _busTrusted = busCanaryAgrees(detectionWho());
     _lookForPrompt();  // before anything is written to video RAM
     _detectLowerCaseMod();
     _detectDRAMSize();

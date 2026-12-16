@@ -1,0 +1,45 @@
+name    A Rev G whose ROM reads otherwise after the start: the RAM run takes the bus again, two takeovers agree, and it is judged
+
+# The start's HW Detection learns the ROM canary (BusCanary.h). Then an
+# output of the ROM at 0000 is held LOW: from now on every takeover reads
+# the start of the ROM otherwise, and each the same. The VRAM run's first
+# takeover is not trusted (CHANGED); before anything is written the run
+# gives the bus back, takes it again and asks again, and that takeover
+# reads what the first one read: two takeovers agree, and the run is
+# judged. Before 1.8.0 it ran its passes on the first takeover and ended
+# INCONCLUSIVE.
+
+target  model-i revg
+
+expect  "Bus: ROM canary learnt (hardware detection), " 60000
+wait    "opening screen 'Main Menu'" 60000
+fault   pin Z33 9 low
+select  "Video"
+wait    "opening screen 'Video'" 5000
+select  "VRAM Single"
+wait    "opening screen 'VRAM Single'" 5000
+select  "Checkerboard"
+wait    "opening screen 'VRAM Single'" 5000
+press   RIGHT
+
+expect  "Bus: ROM canary changed (VRAM Single), was " 30000
+expect  "Bus: canary retry 1 (VRAM Single)" 10000
+expect  "[INFO] VRAM: RESULT PASS errors=0" 60000
+refuse  "Bus: canary retry 2"
+press   MENU
+wait    "opening screen 'VRAM Single'" 5000
+press   MENU
+wait    "opening screen 'Video'" 5000
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+
+# The report counts the retry and the verdict it followed.
+select  "About"
+wait    "opening screen 'About'" 5000
+press   RIGHT
+expect  " canaryUnstable=0 canaryChanged=1 retries=1" 10000
+expect  "Report: END" 10000
+
+rules   clean
+fights  none
+refresh below 1750

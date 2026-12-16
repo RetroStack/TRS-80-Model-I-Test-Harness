@@ -540,7 +540,7 @@ Report: busCheck=INCONCLUSIVE detection=INCONCLUSIVE dram=none vram=none
 Report: rom=none eiCheck=none eiRam=none
 Report: keyboard=none eiWrites=none
 Report: cassette=none
-Report: takeovers=2 refused=0 raw=1 canaryUnstable=0 canaryChanged=0
+Report: takeovers=2 refused=0 raw=1 canaryUnstable=0 canaryChanged=0 retries=0
 Report: freeRam=4412 minFree=3432 uptime=50s
 Ledger: BEGIN board=Unknown passed=95 failed=1 ran=no target=Model I
 ...
@@ -577,9 +577,11 @@ Scope: snapshot addr=3C00 data=41 low=RD*,RAS*
   stays within 100 characters with every word `INCONCLUSIVE`: one line before. Since 1.8.0
   `Report: takeovers=` counts the session's rolls of the dice from start-up - clearing the
   ledger keeps them: the takeovers through a `BusScope` that got the bus, those `refused`,
-  the `raw` ones of Bus Check and Signal Gen, which assert `TEST*` themselves, and the ROM
-  canary's distrusting verdicts
-  ([bus-acquisition.md](architecture/bus-acquisition.md#accounting)).
+  the `raw` ones of Bus Check and Signal Gen, which assert `TEST*` themselves, the ROM
+  canary's distrusting verdicts, and the takeovers given back and taken again because of
+  them, `retries=` ([bus-acquisition.md](architecture/bus-acquisition.md#accounting)). A
+  result that needed a retry says so there, and in the log before it, `Bus: canary retry 1
+  (DRAM Tests)`.
 - **The ledger** (Diagnosis, and in the report): the Diagnosis screen in words, between
   `Ledger: BEGIN` and `Ledger: END`. The `Ledger: evidence` lines after `BEGIN` are what it is
   computed from - the probes passed and failed as 156 bits each (128 before 1.6.0), which

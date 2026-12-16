@@ -122,6 +122,43 @@ inline bool trustworthy(Verdict verdict) {
   return verdict == Verdict::SAME || verdict == Verdict::NO_ROM;
 }
 
+// A takeover the canary does not agree with, tried again (acquireTrusted()
+// in BusScope.cpp): before a test has written anything, the bus is given
+// back, taken again about 100 ms later and the canary asked again - at most
+// this many times. Each retry is one more roll of the dice of the TEST*
+// flaw (docs/constraints.md, section 1), so they are few. A test that has
+// written is not tried again: what it wrote is part of what it reads.
+const uint8_t RETRIES = 2;
+
+// How a takeover that may have been tried again came out.
+enum class Taken : uint8_t { TRUSTED, UNTRUSTED, REFUSED };
+
+// The retry policy, on `takeover`, which holds the bus: its check() asks the
+// canary and returns the verdict, its retake(retry) - retry counted from 1 -
+// gives the bus back, waits and takes it again, false when that is refused
+// (the bus is then not held, and nothing more is asked).
+//
+// UNSTABLE and CHANGED are tried again, up to `retries` times. A takeover
+// that was not tried again is judged as trustworthy() judges it. One that
+// was is trusted only on SAME: after CHANGED, judge() has taken what read
+// then as what is known, so CHANGED followed by SAME means that two
+// takeovers agree on what the ROM reads now. A ROM that reads one value
+// after a takeover that did not agree (NO_ROM) is not one known to answer.
+template <typename Takeover>
+Taken acquireTrusted(Takeover& takeover, uint8_t retries) {
+  Verdict verdict = takeover.check();
+  uint8_t retried = 0;
+  while ((verdict == Verdict::UNSTABLE || verdict == Verdict::CHANGED) && retried < retries) {
+    retried++;
+    if (!takeover.retake(retried)) {
+      return Taken::REFUSED;
+    }
+    verdict = takeover.check();
+  }
+  const bool trusted = retried == 0 ? trustworthy(verdict) : verdict == Verdict::SAME;
+  return trusted ? Taken::TRUSTED : Taken::UNTRUSTED;
+}
+
 // One more of a count that stops at its largest value: a count that wrapped
 // would read as a few.
 template <typename Count>
@@ -144,6 +181,7 @@ struct Tally {
   uint16_t raw;             // TEST* asserted raw, by Bus Check and Signal Gen
   uint16_t canaryUnstable;  // the canary's verdicts that distrust a takeover
   uint16_t canaryChanged;
+  uint16_t retried;  // takeovers given back and taken again (acquireTrusted())
 
   // A takeover through a BusScope: it got the bus, or was refused.
   void takeover(bool got) {
@@ -155,6 +193,9 @@ struct Tally {
   }
   void rawTakeover() {
     countUp(raw);
+  }
+  void retry() {
+    countUp(retried);
   }
   // What the canary said of a takeover: only a distrust is counted.
   void judged(Verdict verdict) {

@@ -56,13 +56,15 @@ void logSystemReport() {
   logInfo(TX("Report: keyboard=%S eiWrites=%S"), Globals.getLastOutcomeWord(TestArea::KEYBOARD),
           Globals.getLastOutcomeWord(TestArea::EI_WRITES));
   logInfo(TX("Report: cassette=%S"), Globals.getLastOutcomeWord(TestArea::CASSETTE));
-  // How often the bus was taken since start-up, and refused, and what the
-  // canary said: two runs that read alike can have taken it once or a
-  // thousand times (docs/architecture/bus-acquisition.md, "Accounting").
+  // How often the bus was taken since start-up, and refused, what the canary
+  // said and how often a takeover was tried again: two runs that read alike
+  // can have taken it once or a thousand times, and a PASS after a retry is
+  // not a silent one (docs/architecture/bus-acquisition.md, "Accounting").
   const BusCanary::Tally& tally = busTally();
-  logInfo(TX("Report: takeovers=%lu refused=%u raw=%u canaryUnstable=%u canaryChanged=%u"),
+  logInfo(TX("Report: takeovers=%lu refused=%u raw=%u canaryUnstable=%u canaryChanged=%u "
+             "retries=%u"),
           (unsigned long)tally.taken, tally.refused, tally.raw, tally.canaryUnstable,
-          tally.canaryChanged);
+          tally.canaryChanged, tally.retried);
   logInfo(TX("Report: freeRam=%u minFree=%u uptime=%lus"), freeRamBytes(), minFreeRamBytes(),
           millis() / 1000UL);
 

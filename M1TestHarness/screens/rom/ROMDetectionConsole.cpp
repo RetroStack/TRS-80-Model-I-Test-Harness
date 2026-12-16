@@ -47,8 +47,12 @@ void ROMDetectionConsole::_executeOnce() {
   logInfo(TX("ROM: START target=%S board=%S"), Globals.getTargetString(),
           Globals.getBoardRevisionString());
 
+  // Whether this takeover reads the start of the ROM as earlier ones did:
+  // for the text of a set that is not recognised, below. Where it does not,
+  // the bus is taken again first, up to twice (acquireTrusted()).
   BusScope bus;
-  if (!bus.acquire(romDetectionWho())) {
+  bool busTrusted = false;
+  if (!acquireTrusted(bus, romDetectionWho(), busTrusted)) {
     showBusRefused(*this, F("ROM"), TestArea::ROM);
     return;
   }
@@ -58,10 +62,6 @@ void ROMDetectionConsole::_executeOnce() {
   // Nothing waits for a button while the bus is held: a page that fills up
   // on a small panel is cleared and the run goes on.
   setAutoClearPaging(*this);
-
-  // Whether this takeover reads the start of the ROM as earlier ones did:
-  // for the text of a set that is not recognised, below.
-  const bool busTrusted = busCanaryAgrees(romDetectionWho());
 
   // While the bus is held, one line of progress. What it reads - the four
   // sums and the set they make - is printed once the bus is back, under the

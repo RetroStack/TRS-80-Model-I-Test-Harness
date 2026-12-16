@@ -138,12 +138,20 @@ healthy". Route that to `INCONCLUSIVE` rather than silently retrying into a `PAS
 
 ### What is built
 
-A first slice of the canary, without retries and without the liveness check
-(`BusCanary.h`, `busCanaryAgrees()`):
+A first slice of the canary, with retries and without the liveness check (`BusCanary.h`,
+`busCanaryAgrees()`, `acquireTrusted()`):
 
 - The DRAM, VRAM and EI RAM tests ask it after taking the bus and again when their passes
   are done; ROM detection, hardware detection, EI Check and EI Writes ask it once. The other
   takeovers - viewers, mirror, menus - do not.
+- The first question comes before anything is written, and there a takeover the canary does
+  not agree with, `UNSTABLE` or `CHANGED`, is tried again (1.8.0): the bus is given back,
+  taken again about 100 ms later through `BusScope` and the canary asked again, at most
+  twice (k = 2: each retry is one more roll of the dice). Without a retry the verdict stands
+  as below; after one, only `SAME` is trusted - `CHANGED` and then `SAME` means two
+  takeovers agree on what the ROM reads now. A retake that is refused ends the run as a
+  refused takeover. The RAM tests' second question comes after their writes and is not
+  retried. `Bus: canary retry 1 (DRAM Tests)` is logged with the bus given back.
 - It reads `0x0000`-`0x00FF` twice and compares a CRC-16 of the bytes, not their sum: a sum
   is the same when two bytes change places or when a data line reads inverted in every byte.
 - Two readings that differ are `UNSTABLE`. A steady reading that is not what an earlier
@@ -151,7 +159,7 @@ A first slice of the canary, without retries and without the liveness check
   because which of the two was the bad one cannot be known. One value in every byte with
   nothing known from before is `NO_ROM`: no ROM answers, which says nothing about the
   takeover.
-- A RAM test whose takeover is `UNSTABLE` or `CHANGED` ends `INCONCLUSIVE`, with its counts
+- A RAM test whose takeover stays `UNSTABLE` or `CHANGED` ends `INCONCLUSIVE`, with its counts
   shown and the advice on chips replaced by "The ROM read differently than before". Hardware
   detection is then not complete. ROM detection keeps its verdicts and says the same in
   place of its general advice.
@@ -176,9 +184,10 @@ unmodified machine cannot be distinguished from a lucky one.
 run-all yet. `BusCanary::Tally` counts every takeover through `BusScope` that got the bus
 and every one refused (`TEST*` read LOW already, or did not go LOW), each `TEST*` the bus
 check and the signal generator assert themselves (`countRawTakeover()`, called beside
-their `assertTestPin()`), and the canary's `UNSTABLE` and `CHANGED` verdicts. The report
-writes them, `Report: takeovers=12 refused=0 raw=1 canaryUnstable=0 canaryChanged=0`.
-They count from start-up: clearing the ledger, which forgets the machine, keeps them, as
+their `assertTestPin()`), the canary's `UNSTABLE` and `CHANGED` verdicts, and the takeovers
+given back and taken again because of them. The report writes them, `Report: takeovers=12
+refused=0 raw=1 canaryUnstable=0 canaryChanged=1 retries=1`: a result that needed a retry
+is not a silent `PASS`. They count from start-up: clearing the ledger, which forgets the machine, keeps them, as
 they are about the session. Each stops at its largest value rather than wrap. Open:
 blocks per run, liveness failures, the declared TESTMod fix, the measured corruption rate.
 

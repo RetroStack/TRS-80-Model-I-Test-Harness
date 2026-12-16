@@ -16,11 +16,15 @@ wait    "opening screen 'ROM'" 5000
 select  "ROM Detection"
 expect  "Bus: ROM canary changed (ROM detection), was " 30000
 expect  "now silent" 5000
+# Before anything is written the bus is given back and taken again, twice
+# (1.8.0): silence is not remembered, and each takeover reads it again.
+expect  "Bus: canary retry 1 (ROM detection)" 10000
+expect  "Bus: canary retry 2 (ROM detection)" 10000
 # ROM C still answers: not a set the table knows, and the verdict says
 # that the takeover was not trusted.
 expect  "[WARN] ROM: RESULT INCONCLUSIVE type=- A=F000 B=F000 C=F88B D=FC00, ROM canary" 30000
 # The report counts the canary's verdicts that distrusted a takeover since
-# the start (1.8.0): this one.
+# the start, and the retries (1.8.0): these three, and two.
 press   MENU
 wait    "opening screen 'ROM'" 5000
 press   MENU
@@ -29,7 +33,7 @@ select  "About"
 wait    "opening screen 'About'" 5000
 press   RIGHT
 expect  "Report: takeovers=" 10000
-expect  " canaryUnstable=0 canaryChanged=1" 5000
+expect  " canaryUnstable=0 canaryChanged=3 retries=2" 5000
 
 rules   clean
 fights  none

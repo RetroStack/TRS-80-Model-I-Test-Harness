@@ -517,8 +517,14 @@ void RAMTestSuiteConsole::runSpecializedTest(uint16_t start, uint32_t requestedL
           Globals.getBoardRevisionString(), Text::yesNo(_soak));
   const unsigned long startedAt = millis();
 
+  // Before a wrong byte is counted against a chip, and before anything is
+  // written: does this takeover read the ROM as the earlier ones did? Where
+  // it does not, the bus is taken again, up to twice (acquireTrusted()).
+  // Asked once more when the passes are done, then without a retry. The
+  // lines written while the run goes on are at the level it has so far.
   BusScope bus;
-  if (!bus.acquire(_screenName())) {
+  bool busTrusted = false;
+  if (!acquireTrusted(bus, _screenName(), busTrusted)) {
     showBusRefused(*this, _tag);  // the whole suite's result was cleared at its start
     return;
   }
@@ -527,11 +533,6 @@ void RAMTestSuiteConsole::runSpecializedTest(uint16_t start, uint32_t requestedL
   // title how to stop it, until the bus is back.
   cueInTitle(*this, Hint::holdToStop());
   setTextInk(*this);
-
-  // Before a wrong byte is counted against a chip: does this takeover read
-  // the ROM as the earlier ones did? Asked again when the passes are done.
-  // The lines written while the run goes on are at the level it has so far.
-  bool busTrusted = busCanaryAgrees(_screenName());
   const TestOutcome found = busTrusted ? TestOutcome::FAIL : TestOutcome::INCONCLUSIVE;
 
   // The per-bit totals are kept per bank in _bankTotals, filled in as the
