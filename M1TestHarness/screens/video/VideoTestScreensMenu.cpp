@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <Model1.h>
 
+#include "../../BoardRevision.h"
 #include "../../BusScope.h"
 #include "../../Buttons.h"
 #include "../../CountOf.h"
@@ -28,7 +29,8 @@ constexpr char TEST_SCREEN_LABELS[] PROGMEM =
     "Black\0"
     "All @\0"
     "All 1st Char\0"
-    "Looks right?\0";
+    "Looks right\0"
+    "Looks wrong\0";
 const uint8_t TEST_SCREEN_LABEL_SIZE = FlashList::longest(TEST_SCREEN_LABELS) + 1;
 
 // What the Model I's monitor should show for each screen, in the order of
@@ -36,11 +38,21 @@ const uint8_t TEST_SCREEN_LABEL_SIZE = FlashList::longest(TEST_SCREEN_LABELS) + 
 // generator cannot be read from the bus, so looking is the whole test, and
 // this says what to look for, each a notification (Texts.h): an entry that
 // does not fit one does not compile.
+//
+// All 1st Char writes code 0. A US board stores seven bits and makes bit 6
+// from bits 5 and 7 (BoardRevision.h), so a 0 reads back as 0x40 and shows
+// an "@"; with the lower-case modification it is kept as 0 and still drawn
+// as "@" (TRS80_M1_Info, docs/video.md; the emulator agrees). There it
+// looks like All @, which checks that bit 6 is made. A Japanese board keeps
+// all eight bits and has character generators of its own: its glyph 0 is
+// its own (FIRST_CHAR_JAPANESE).
 const uint8_t TEST_SCREEN_EXPECT_SIZE = NOTIFICATION_CHARS + 1;
 const char TEST_SCREEN_EXPECT[][TEST_SCREEN_EXPECT_SIZE] PROGMEM = {
     "256 codes, 4 times", "Border, all 4 edges", "Every cell lit",     "Screen blank",
-    "Every cell an @",    "Every cell: 0x00",    "256 codes, 2 times",
+    "Every cell an @",    "Same as All @",       "256 codes, 2 times",
 };
+const char FIRST_CHAR_JAPANESE[] PROGMEM = "Cells: glyph 0x00";
+static_assert(sizeof(FIRST_CHAR_JAPANESE) <= TEST_SCREEN_EXPECT_SIZE, "a notification");
 
 }  // namespace
 
@@ -75,21 +87,26 @@ Screen* VideoTestScreensMenu::_getSelectedMenuItemScreen(int index) {
   // would flip and the pattern be written again and again.
   oneActionPerPress();
 
-  if (index == ITEM_LOOKS_RIGHT) {
+  if (index >= ITEM_LOOKS_RIGHT) {
     // An answer is about a pattern: without one there is nothing to judge.
     if (_currentTestScreen == NO_TEST_SCREEN) {
       logInfo(TX("Video: no test screen is shown, nothing to judge"));
       notifyOnEveryPanel(*this, F("Show a screen first"));
       return nullptr;
     }
+    const Answer answer = index == ITEM_LOOKS_RIGHT ? Answer::YES : Answer::NO;
+    if (answer == _answer) {
+      return nullptr;  // given already: nothing changes, nothing is logged
+    }
     const uint8_t needed = (uint8_t)((1 << ITEM_ALL_CHARACTERS) | (1 << ITEM_FRAME));
-    if (_answer != Answer::YES && (_seen & needed) != needed) {
+    if (answer == Answer::YES && (_seen & needed) != needed) {
       logInfo(TX("Video: show All Characters and Frame first"));
       notifyOnEveryPanel(*this, F("Show Chars+Frame"));
       return nullptr;
     }
-    // Which patterns the answer is about, for whoever reads it later.
-    char seen[ITEM_COUNT * TEST_SCREEN_LABEL_SIZE];
+    // Which patterns the answer is about, for whoever reads it later: each
+    // label and its ", ".
+    char seen[PATTERN_COUNT * (TEST_SCREEN_LABEL_SIZE + 1)];
     seen[0] = '\0';
     for (uint8_t pattern = 0; pattern < PATTERN_COUNT; pattern++) {
       if (_seen & (1 << pattern)) {
@@ -100,8 +117,8 @@ Screen* VideoTestScreensMenu::_getSelectedMenuItemScreen(int index) {
       }
     }
     logInfo(TX("Video: judged with %s shown"), seen);
-    _answer = _answer == Answer::YES ? Answer::NO : Answer::YES;
-    Globals.setPictureJudged(_answer == Answer::YES);
+    _answer = answer;
+    Globals.setPictureJudged(answer == Answer::YES);
     refreshMenu();
     return nullptr;
   }
@@ -176,8 +193,13 @@ Screen* VideoTestScreensMenu::_getSelectedMenuItemScreen(int index) {
   // Redraw the menu to show updated config value
   refreshMenu();
 
-  notifyOnEveryPanel(
-      *this, (const __FlashStringHelper*)TEST_SCREEN_EXPECT[thirtyTwo ? PATTERN_COUNT : index]);
+  // What to look for; for All 1st Char by the board's family.
+  const char* expect = TEST_SCREEN_EXPECT[thirtyTwo ? PATTERN_COUNT : index];
+  if (index == ITEM_ALL_FIRST_CHAR &&
+      familyOf(Globals.getBoardRevision()) == BoardFamily::JAPANESE) {
+    expect = FIRST_CHAR_JAPANESE;
+  }
+  notifyOnEveryPanel(*this, (const __FlashStringHelper*)expect);
 
   return nullptr;
 }
@@ -186,11 +208,10 @@ const __FlashStringHelper* VideoTestScreensMenu::_getMenuItemConfigValueF(uint8_
   if (_refused.is(index)) {
     return busRefusedRowValue();
   }
-  if (index == _currentTestScreen) {
-    return F("<");  // the pattern on the Model I's screen now
-  }
-  if (index == ITEM_LOOKS_RIGHT) {
-    return _answer == Answer::NONE ? F("-") : Text::yesNo(_answer == Answer::YES);
+  // The pattern on the Model I's screen now, and the answer given.
+  if (index == _currentTestScreen || (index == ITEM_LOOKS_RIGHT && _answer == Answer::YES) ||
+      (index == ITEM_LOOKS_WRONG && _answer == Answer::NO)) {
+    return F("<");
   }
   return nullptr;  // No config value for other indices
 }

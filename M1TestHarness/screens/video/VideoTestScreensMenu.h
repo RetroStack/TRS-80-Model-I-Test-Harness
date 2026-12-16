@@ -20,12 +20,14 @@
 // every one of the 256 is on a cell that is shown. Frame's right edge is
 // two columns wide for the same reason.
 //
-// The last row is a question, not a pattern: "Looks right?". The answer is
-// the one piece of evidence there is for the video chain - counters, sync,
-// character generator, shift register, mixer - which the harness cannot
-// read. Yes puts those parts into the parts ledger as judged by eye; No
-// takes that back. Yes can be answered once All Characters and Frame have
-// been shown in this visit; No at any time a pattern is on the screen.
+// The last two rows are the operator's answer, not patterns: "Looks right"
+// and "Looks wrong", the one given marked "<". The answer is the one piece
+// of evidence there is for the video chain - counters, sync, character
+// generator, shift register, mixer - which the harness cannot read. Looks
+// right puts those parts into the parts ledger as judged by eye; Looks wrong
+// takes that back. Looks right is taken once All Characters and Frame have
+// been shown in this visit, Looks wrong whenever a pattern is on the screen;
+// the answer that is given already changes nothing.
 class VideoTestScreensMenu : public MenuScreen {
  public:
   VideoTestScreensMenu();
@@ -50,7 +52,8 @@ class VideoTestScreensMenu : public MenuScreen {
     ITEM_BLACK,
     ITEM_ALL_AT,
     ITEM_ALL_FIRST_CHAR,
-    ITEM_LOOKS_RIGHT,  // the question; the rows before it are the patterns
+    ITEM_LOOKS_RIGHT,  // the answers; the rows before them are the patterns
+    ITEM_LOOKS_WRONG,
     ITEM_COUNT
   };
   static const uint8_t PATTERN_COUNT = ITEM_LOOKS_RIGHT;

@@ -1,9 +1,9 @@
-name    A menu's notices show on every panel, a 128x64 one too: Board Rev's caution, and why Looks right? waits
+name    A menu's notices show on every panel, a 128x64 one too: Board Rev's caution, and why Looks right waits
 
 # A menu says a short notice in a notification: in the footer's place, or
 # on a panel 128 pixels high or lower in a band over its last row, which it
 # draws again when the band goes. Up to 1.7.0 the harness sent none to those
-# panels: there the first press on Rev A, and Looks right? before a pattern
+# panels: there the first press on Rev A, and Looks right before a pattern
 # was shown, seemed to do nothing but log. The OLED images run it (sh
 # sim/run.sh oled), the colour panels with the short set.
 
@@ -25,7 +25,7 @@ select  "Video"
 wait    "opening screen 'Video'" 5000
 select  "Test Screens"
 wait    "opening screen 'Test Screens'" 5000
-select  "Looks right?"
+select  "Looks right"
 expect  "Video: no test screen is shown, nothing to judge" 5000
 expect  "notify(): 'Show a screen first' for 3000 ms" 1000
 press   MENU

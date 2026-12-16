@@ -90,7 +90,8 @@ White
 Black
 All @
 All 1st Char
-Looks right?
+Looks right
+Looks wrong
 
 menu   Exp Interface
 from   M1TestHarness/screens/expansion/ExpansionMenu.cpp menuItems

@@ -693,16 +693,22 @@ Needs the Model I's cassette cable connected to the shield.
   its bit (video bit 6) is tested by VRAM Tests and left out of the ledger - and what the
   ledger had of that bit goes when you set it.
 - **Test Screens** - fills the Model I's screen with a pattern: all characters, a frame,
-  white, black, all `@`, all the first character (code 0). The harness says what the monitor should show; you compare. This
-  is the only way to check the character generator and the video output, which the harness
-  cannot read.
-  The last row, **Looks right?**, is a question for you: with a pattern on the monitor,
-  SELECT answers Yes, and again No. Yes is the one piece of evidence there is for the
-  video chain - counters, sync, character generator, mixer - and puts its parts into the
-  parts ledger as *by eye* ([Diagnosis](#diagnosis)). Yes is taken only once All Characters
-  and Frame have been on the monitor since you opened this menu: a blank screen shows
-  nothing of the character generator. With Char Mode at 32 the Model I shows every second
-  cell, so All Characters then writes each code to two cells in a row: "256 codes, 2
+  white, black, all `@`, all the first character (code 0). The harness says what the
+  monitor should show; you compare. This is the only way to check the character generator
+  and the video output, which the harness cannot read. On a US board All 1st Char looks
+  like All @ ("Same as All @"): its video RAM keeps seven bits and makes bit 6 from bits 5
+  and 7, so code 0 reads back as `@` - the picture checks that bit 6 is made - and with the
+  lower-case modification the 0 is kept and drawn as `@` all the same. A Japanese board
+  keeps all eight bits and shows its own character generator's glyph 0 ("Cells: glyph
+  0x00").
+  The last two rows, **Looks right** and **Looks wrong**, take your answer, with a pattern
+  on the monitor; `<` marks the one given, and selecting it again changes nothing. Looks
+  right is the one piece of evidence there is for the video chain - counters, sync,
+  character generator, mixer - and puts its parts into the parts ledger as *by eye*
+  ([Diagnosis](#diagnosis)); Looks wrong takes that back. Looks right is taken only once All
+  Characters and Frame have been on the monitor since you opened this menu: a blank screen
+  shows nothing of the character generator. With Char Mode at 32 the Model I shows every
+  second cell, so All Characters then writes each code to two cells in a row: "256 codes, 2
   times", every one of them on the monitor.
 
 ## Keyboard

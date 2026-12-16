@@ -22,7 +22,7 @@ select  "Frame"
 expect  "Video: test screen Frame written" 10000
 select  "All Characters"
 expect  "Video: test screen All Characters written, 32 to the line" 10000
-select  "Looks right?"
+select  "Looks right"
 expect  "Video: judged with All Characters, Frame shown" 5000
 press   MENU
 wait    "opening screen 'Video'" 5000

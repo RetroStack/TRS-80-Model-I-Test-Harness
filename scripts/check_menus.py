@@ -88,7 +88,7 @@ ROW_VALUES = {
     "Video": {"Screen Mirror": ["again"], "VRAM Tests": ["mark", "again"],
               "Char Mode": ["64", "32", "?", "no bus"],
               "Char Gen": ["A", "B", "Not set", "no bus"], "Lowercase Mod": ["yes/no"]},
-    "Test Screens": {"*": ["<", "no bus"], "Looks right?": ["yes/no", "-"]},
+    "Test Screens": {"*": ["<", "no bus"], "Looks right": ["<"], "Looks wrong": ["<"]},
     "Exp Interface": {"EI Check": ["mark"], "EI Writes": ["mark"], "EI RAM": ["mark", "again"]},
     "Advanced": {"Signal Gen": ["no bus", "LOW"]},
     "DRAM Single": {"*": ["again"]},

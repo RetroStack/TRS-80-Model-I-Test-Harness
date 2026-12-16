@@ -47,6 +47,11 @@ new, which makes it a minor version.
 - **LEFT steps back in Signal Gen**: it takes the option before, where it took the next one
   as RIGHT does - stepping back one pattern put every pattern in between on the bus. RIGHT
   and SELECT take the next, as before (Screens and messages, below).
+- **Test Screens take the answer on two rows, Looks right and Looks wrong**, where one row,
+  "Looks right?", took Yes at the first press and No only after a Yes: an operator who
+  pressed it about a garbled picture put the video chain into the ledger as seen by eye.
+  `<` marks the answer given; selecting it again changes nothing (Screens and messages,
+  below).
 
 ### What could harm a machine
 
@@ -571,6 +576,18 @@ new, which makes it a minor version.
   line names them with the same numbers, `Suspects: 1 Z19 2 Z33 3 Z34 4 Z68`; without a
   digit on the board, without numbers. The board is still visited once: the boxes are
   noted on the way and numbered after it.
+- Video > Test Screens answers with two rows, Looks right and Looks wrong, the one given
+  marked `<`, where the last row, "Looks right?", turned Yes into No and back: its first
+  press recorded Yes whatever the monitor showed, nothing on the screen said so, and No
+  could only follow a Yes. Looks right still needs All Characters and Frame shown first;
+  Looks wrong is taken whenever a pattern is on the monitor, the first answer too; the one
+  given, selected again, changes nothing and logs nothing. The log lines are those of
+  1.7.0. `ledger-by-eye` answers wrong on a blank screen first, and gives each answer twice.
+- All 1st Char says what the monitor shows: "Same as All @" on a US board, where it said
+  "Every cell: 0x00" - a stock board makes bit 6 of video RAM from bits 5 and 7, so the 0
+  written reads back as 0x40 and shows an `@`, and with the lower-case modification the 0
+  is kept and drawn as `@` all the same (the emulator shows both) - and "Cells: glyph 0x00"
+  on a Japanese board, whose eight bits and character generators are its own.
 
 ### Report and log format
 
