@@ -513,7 +513,9 @@ Three runs are written otherwise:
 - The keyboard test writes `Keyboard: START` when it opens, and then what it saw. It writes
   its `RESULT` - PASS or FAIL, with `passedRows=` and the other masks - only when its Done
   page records, once a session; a session left without recording has a `START` and no
-  `RESULT`.
+  `RESULT`. Where the ROM canary did not agree as it took the bus, the `RESULT` is
+  `INCONCLUSIVE ..., ROM canary`, followed by `Keyboard: not kept for the ledger (ROM
+  canary)` (1.8.0).
 - Shield Test writes what it saw when it closes, `Shield: buttons seen=6 of 6`, and no
   `START` and no `RESULT`: it tests the harness, not the Model I.
 

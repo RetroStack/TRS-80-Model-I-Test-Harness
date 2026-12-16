@@ -49,6 +49,7 @@ KeyboardTester::KeyboardTester() : ContentScreen() {
   _recorded = false;
   _shownFooter = NOTHING_SHOWN;  // set in open(), once the bus is asked for
   _notice = nullptr;
+  _busTrusted = false;
 
   // The view's name: the log names the screen by it as it opens, before the
   // bus is asked for (open()).
@@ -113,8 +114,12 @@ void KeyboardTester::_updateModeTitle() {
 bool KeyboardTester::open() {
   // The bus is taken, and the keys read, before the screen is drawn: drawn
   // first, it showed "Bus not available" for a frame each time it opened,
-  // the bus not being held yet. A takeover needs no active screen.
-  if (_bus.acquire(F("keyboard test"))) {
+  // the bus not being held yet. A takeover needs no active screen. The ROM
+  // canary is asked before a key is read, and where it does not agree the
+  // bus is taken again, up to twice (acquireTrusted()): the keys are read
+  // either way, and what is recorded is kept for the ledger only where it
+  // agreed (_record()).
+  if (acquireTrusted(_bus, F("keyboard test"), _busTrusted)) {
     // The library reports changes from here on, so a key that is already
     // closed never shows up as one. What is closed now is read separately.
     Globals.keyboard.update();
@@ -782,22 +787,32 @@ void KeyboardTester::_record() {
     return;
   }
   _recorded = true;
+  _done = false;
   const bool failed = (lines.rowsFailed | lines.columnsFailed) != 0;
-  const TestOutcome outcome = outcomeOf(failed);
+  // Where the ROM canary did not agree as the bus was taken, what the keys
+  // showed may be the bus's, not theirs: no verdict, and nothing for the
+  // ledger.
+  const TestOutcome outcome = _busTrusted ? outcomeOf(failed) : TestOutcome::INCONCLUSIVE;
   Globals.setLastOutcome(TestArea::KEYBOARD, outcome);
-  if (failed) {
-    logErr(TX("Keyboard: RESULT FAIL passedRows=%02X passedColumns=%02X deadRows=%02X "
-              "deadColumns=%02X"),
-           lines.rowsPassed, lines.columnsPassed, lines.rowsFailed, lines.columnsFailed);
-  } else {
+  if (outcome == TestOutcome::PASS) {
     logInfo(TX("Keyboard: RESULT PASS passedRows=%02X passedColumns=%02X"), lines.rowsPassed,
             lines.columnsPassed);
+  } else {
+    logByOutcome(outcome,
+                 TX("Keyboard: RESULT %S passedRows=%02X passedColumns=%02X deadRows=%02X "
+                    "deadColumns=%02X%S"),
+                 Text::outcomeWord(outcome), lines.rowsPassed, lines.columnsPassed,
+                 lines.rowsFailed, lines.columnsFailed, _busTrusted ? F("") : F(", ROM canary"));
+  }
+  if (!_busTrusted) {
+    logWarn(TX("Keyboard: not kept for the ledger (ROM canary)"));
+    _notice = F("Not kept");
+    return;
   }
   Probes::Findings findings;
   findings.clear();
   KeyboardEvidence::note(lines, findings);
   Globals.recordEvidence(findings, F("Keyboard"), TestArea::KEYBOARD);
-  _done = false;
   _notice = F("Recorded");
 }
 
@@ -818,7 +833,15 @@ bool KeyboardTester::_drawDone() {
   // the line is recorded dead.
   gfx.print(count == 0 ? F("A key seen in every") : F("Tick: all keys tried"));
   y = (int16_t)(y + 9);
-  const uint16_t listRows = rows > 3 ? (uint16_t)(rows - 3) : 1;
+  // Why RIGHT records no verdict here, in place of a line of the list.
+  const uint16_t chrome = _busTrusted ? 3 : 4;
+  if (!_busTrusted) {
+    gfx.setTextColor(Ink::device(Ink::WARN));
+    gfx.setCursor(left, y);
+    gfx.print(F("Bus not reliable"));
+    y = (int16_t)(y + 9);
+  }
+  const uint16_t listRows = rows > chrome ? (uint16_t)(rows - chrome) : 1;
   if (count == 0) {
     gfx.setTextColor(Ink::device(Ink::PASS));
     gfx.setCursor(left, y);

@@ -251,6 +251,13 @@ new, which makes it a minor version.
   log says `Bus: canary retry 1 (DRAM Tests)` and the report counts the retries,
   `retries=`, so that a PASS after one is not a silent PASS. Nothing is tried again once a
   test has written. A new scenario, `canary-retry`.
+- The keyboard test asks the ROM canary too. It took the bus and recorded what its Done page
+  said with no check: after a takeover that went wrong, garbage read from the keyboard's
+  addresses could pass rows and columns and clear their chips in the ledger. It now asks as
+  it takes the bus, takes it again up to twice as the other tests do, and where no takeover
+  agrees still shows the keys, but its Done page says "Bus not reliable", `RT` records
+  `Keyboard: RESULT INCONCLUSIVE ..., ROM canary` and the ledger takes nothing (`Keyboard:
+  not kept for the ledger (ROM canary)`). A new scenario, `keyboard-canary`.
 
 ### Libraries
 

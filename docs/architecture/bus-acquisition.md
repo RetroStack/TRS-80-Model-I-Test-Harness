@@ -142,8 +142,8 @@ A first slice of the canary, with retries and without the liveness check (`BusCa
 `busCanaryAgrees()`, `acquireTrusted()`):
 
 - The DRAM, VRAM and EI RAM tests ask it after taking the bus and again when their passes
-  are done; ROM detection, hardware detection, EI Check and EI Writes ask it once. The other
-  takeovers - viewers, mirror, menus - do not.
+  are done; ROM detection, hardware detection, EI Check, EI Writes and the keyboard test (1.8.0)
+  ask it once. The other takeovers - viewers, mirror, menus - do not.
 - The first question comes before anything is written, and there a takeover the canary does
   not agree with, `UNSTABLE` or `CHANGED`, is tried again (1.8.0): the bus is given back,
   taken again about 100 ms later through `BusScope` and the canary asked again, at most
@@ -162,7 +162,9 @@ A first slice of the canary, with retries and without the liveness check (`BusCa
 - A RAM test whose takeover stays `UNSTABLE` or `CHANGED` ends `INCONCLUSIVE`, with its counts
   shown and the advice on chips replaced by "The ROM read differently than before". Hardware
   detection is then not complete. ROM detection keeps its verdicts and says the same in
-  place of its general advice.
+  place of its general advice. The keyboard test reads and shows the keys, but what its Done
+  page records is `INCONCLUSIVE` and kept out of the ledger: garbage read from the keyboard's
+  addresses would pass its rows and columns.
 - It cannot tell a good ROM from one that is wrong the same way every time.
 
 ## Accounting

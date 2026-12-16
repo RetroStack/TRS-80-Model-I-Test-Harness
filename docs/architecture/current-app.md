@@ -83,7 +83,7 @@ with the takeover, and releases exactly once.
 | `CassetteTestSuiteConsole` | For the run, seconds | On | Writes port `0xFF`; drives the shield's cassette pins |
 | `ScreenMirror` | Every 500 ms while live; not while held. Refused: again when `TEST*` reads HIGH, never on an interface's outward connector, up to 8 s apart while `TEST*` does not go LOW | On | Reads video RAM and port `0xFF` |
 | `VideoTestScreensMenu` | Per test screen | On | Fills the video RAM |
-| `KeyboardTester` | From `open()` to `close()`, as a member scope | On | Reads the keyboard's addresses |
+| `KeyboardTester` | From `open()` to `close()`, as a member scope, taken again up to twice where the ROM canary does not agree (`acquireTrusted()`) | On | Reads the keyboard's addresses |
 | `SignalGeneratorMenu`, `SignalOscilloscope` | Only when the operator switches `TEST*` on in the generator - in its menu or in the oscilloscope's bar. The pins belong to `AdvancedSignalController` from the moment the Advanced menu opens until it is left | **Off** | The generator drives what the operator sets, or Walk all; the oscilloscope's plot only reads |
 | All others | Never | - | Nothing |
 
@@ -93,7 +93,7 @@ pins directly are the exceptions to `BusScope`; the song player takes the bus th
 and then switches the refresh off (constraints, section 5).
 
 A takeover is not known to have worked. The RAM suites (DRAM, VRAM, EI RAM), ROM
-detection, hardware detection, EI Check and EI Writes check it against the ROM (`BusCanary.h`,
+detection, hardware detection, EI Check, EI Writes and the keyboard test check it against the ROM (`BusCanary.h`,
 described in [bus-acquisition.md](bus-acquisition.md#what-is-built)); the bus check listens
 for a running machine before it starts (`Presence.h`). Every takeover, refusal and canary
 verdict is counted for the report (`BusCanary::Tally`, bus-acquisition.md "Accounting").

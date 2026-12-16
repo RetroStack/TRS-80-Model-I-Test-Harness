@@ -36,6 +36,11 @@
 // column names its driver or buffer (KeyboardEvidence.h). The keys are still
 // read there: a line a key of which goes down leaves the list, its tick with
 // it. MENU there goes back to the keys. Once a session.
+//
+// The ROM canary is asked as the bus is taken (acquireTrusted()). Where no
+// takeover agrees with it, the keys are still read and shown, but what the
+// Done page records is INCONCLUSIVE and the ledger takes nothing: garbage
+// read from the keyboard's addresses would pass rows and columns.
 class KeyboardTester : public ContentScreen {
  public:
   KeyboardTester();
@@ -120,6 +125,7 @@ class KeyboardTester : public ContentScreen {
   // taken in open(), given back in close(). When the bus could not be taken
   // the screen stays up but does not poll the keyboard.
   BusScope _bus;
+  bool _busTrusted;  // the ROM canary agreed as the bus was taken
 };
 
 #endif  // KEYBOARD_TESTER_H

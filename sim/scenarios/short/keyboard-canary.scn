@@ -1,0 +1,44 @@
+name    The keyboard on a takeover the ROM canary rejects: the keys are read, the result is INCONCLUSIVE and the ledger takes nothing
+#
+# The start's HW Detection learns the ROM canary (BusCanary.h). Then ROM A
+# (Z33) comes out: every takeover after it reads the start of the ROM as
+# one value, which is no longer what was learnt. The keyboard test asks the
+# canary as it takes the bus, gives it back and takes it again twice, and
+# no takeover agrees. The keys are still read and the Done page opens, but
+# RIGHT records no verdict on them: garbage read from the keyboard's
+# addresses would pass rows and columns and clear their chips. Before 1.8.0
+# the keyboard asked nothing and the ledger took what it recorded.
+
+target  model-i revg
+
+expect  "Bus: ROM canary learnt (hardware detection), " 60000
+wait    "opening screen 'Main Menu'" 60000
+fault   remove Z33
+select  "Keyboard"
+expect  "Bus: ROM canary changed (keyboard test), was " 10000
+expect  "Bus: canary retry 1 (keyboard test)" 10000
+expect  "Bus: canary retry 2 (keyboard test)" 10000
+expect  "Keyboard: START keys=52" 10000
+idle
+key     A down
+expect  "Keyboard: key A down (row 0, col 1)" 5000
+key     A up
+press   SELECT
+expect  "Keyboard: done asked, unseenRows=FE unseenColumns=FD" 5000
+press   RIGHT
+expect  "[WARN] Keyboard: RESULT INCONCLUSIVE passedRows=01 passedColumns=02 deadRows=00 deadColumns=00, ROM canary" 5000
+expect  "[WARN] Keyboard: not kept for the ledger (ROM canary)" 5000
+refuse  "Ledger: Keyboard,"
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+
+# The report keeps the verdict that was given.
+select  "About"
+wait    "opening screen 'About'" 5000
+press   RIGHT
+expect  "Report: keyboard=INCONCLUSIVE " 10000
+expect  "Report: END" 10000
+
+rules   clean
+fights  none
+refresh below 1750

@@ -88,6 +88,7 @@ LONGER_LINES = ("Ledger: evidence ", "Ledger: map ")
 # composed at run time, and where it comes from.
 REFUSED_COMPOSED = {
     "Ledger: hardware detection,": 'globals.cpp "Ledger: %S, %u probes", with F("hardware detection")',
+    "Ledger: Keyboard,": 'globals.cpp "Ledger: %S, %u probes", with F("Keyboard")',
 }
 # What a scenario may expect although no string of the firmware holds it whole: the start
 # of a text composed at run time, as a pattern, and where it comes from.

@@ -761,6 +761,12 @@ while it is open.
   session; with no key pressed and nothing ticked nothing is recorded. `M` goes back to the
   keys. The page's footer says so (`M:Back SEL:Tick RT:Record`), and where the panel is wide
   enough a ticked line reads `[x] Row 3 (A3) dead`.
+- **`Bus not reliable`** on the Done page: as the screen opened, the start of the ROM read
+  differently than at earlier takeovers, and again after the bus was taken twice more (the
+  ROM canary, as for the [RAM tests](#the-ram-test-suite)). The keys are still read, but
+  what they show may be the bus's: `RT` records `INCONCLUSIVE`, and the parts ledger takes
+  nothing (`Keyboard: not kept for the ledger (ROM canary)`). Leave and open the keyboard
+  again; if it repeats, run Bus Check.
 - The LED follows the keys, not the result: **green** for a moment when a key goes down for
   the first time, **white** while a key is down, **blue** while none is. The recorded result
   is the mark beside the row and the log's `Keyboard: RESULT`.
