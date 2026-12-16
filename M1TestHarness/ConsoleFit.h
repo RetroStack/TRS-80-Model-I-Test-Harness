@@ -59,8 +59,51 @@ inline uint8_t valueIndent(uint8_t columns, uint16_t length) {
   return fitsOnLine(columns, (uint16_t)(2 + length)) ? 2 : 0;
 }
 
-// "ROM Type: ", ROM Detection's label for the set it found.
-const uint8_t ROM_TYPE_LABEL = 10;
+// Where the value of a label goes, after the `used` columns of its label: on
+// the same line where the two fit, SAME_LINE; else on the next line, after
+// the spaces of valueIndent(). "Quick probes: 28 passed" is 23: on 21
+// columns "Quick probes:" and under it "  28 passed" (printLabelled(),
+// Texts.h).
+const uint8_t SAME_LINE = 0xFF;
+inline uint8_t valueBreak(uint8_t columns, uint16_t used, uint16_t length) {
+  return fitsOnLine(columns, (uint16_t)(used + length)) ? SAME_LINE : valueIndent(columns, length);
+}
+
+// A step of a run (docs/conventions.md, 2.5): its label while it runs,
+// "Testing data bus...", completed on the same line by its result, " done",
+// or a word and a detail in brackets, " OK (HIGH)". The label where it and
+// the step's longest result fit the line; else the step's short label,
+// "Data bus...", which leaves its word room on 21 columns (printStep(),
+// Texts.h).
+inline bool stepLabelFits(uint8_t columns, uint8_t labelLength, uint8_t longestResult) {
+  return fitsOnLine(columns, (uint16_t)(labelLength + longestResult));
+}
+
+// Where a step's result of `length` characters breaks, after the `used`
+// columns of its label: at `length`, not at all, where it fits; else before
+// its detail in brackets, which begins at `detail` (" OK" and " (HIGH)"),
+// where the word before it fits; else before the whole of it, at 0. What goes on the
+// next line goes without its first space, after the spaces of
+// valueIndent() (printStepResult(), Texts.h).
+inline uint8_t stepResultBreak(uint8_t columns, uint8_t used, uint8_t detail, uint8_t length) {
+  if (fitsOnLine(columns, (uint16_t)(used + length))) {
+    return length;
+  }
+  if (detail < length && fitsOnLine(columns, (uint16_t)(used + detail))) {
+    return detail;
+  }
+  return 0;
+}
+
+// The characters a number takes in decimal.
+inline uint8_t digits(uint16_t value) {
+  uint8_t count = 1;
+  while (value >= 10) {
+    value = (uint16_t)(value / 10);
+    count++;
+  }
+  return count;
+}
 
 // A line under the cassette tests' "Did not pass:": "  Output levels: FAIL",
 // two spaces, the step's name and a colon, a space and its word - 30 at the

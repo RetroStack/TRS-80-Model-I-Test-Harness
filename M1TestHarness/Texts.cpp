@@ -127,20 +127,25 @@ uint8_t consoleColumns() {
 
 namespace {
 
-// A text in flash, in RAM or packed, read forward a character at a time:
-// what printWrapped() breaks into lines. One kind of reader for the three, so
-// that the line breaker is in the firmware once.
+// A text in flash, in RAM or packed - or a packed one and one in RAM after
+// it - read forward a character at a time: what printWrapped() breaks into
+// lines. One kind of reader for them all, so that the line breaker is in
+// the firmware once.
 class TextSource {
  public:
-  enum Kind : uint8_t { FLASH, RAM, PACKED };
+  enum Kind : uint8_t { FLASH, RAM, PACKED, PACKED_THEN_RAM };
 
   TextSource(const char* plain, PackedText packed, Kind kind)
       : _plain(plain), _packed(packed), _kind(kind) {}
 
   // The next character; '\0' at the end, and again after it.
   char next() {
-    if (_kind == PACKED) {
-      return _packed.next();
+    if (_kind >= PACKED) {
+      const char c = _packed.next();
+      if (c != '\0' || _kind == PACKED) {
+        return c;
+      }
+      _kind = RAM;  // the packed lead has ended: the text in RAM follows it
     }
     const char c = _kind == FLASH ? (char)pgm_read_byte(_plain) : *_plain;
     if (c != '\0') {
@@ -281,6 +286,99 @@ void printLabel(ConsoleScreen& console, const __FlashStringHelper* label, uint16
 
 void printWrappedRam(ConsoleScreen& console, const char* text, uint8_t indent) {
   printLines(console, text, nullptr, TextSource::RAM, indent);
+}
+
+void printWrapped(ConsoleScreen& console, PackedText lead, const char* text, uint8_t indent) {
+  printLines(console, text, lead, TextSource::PACKED_THEN_RAM, indent);
+}
+
+uint8_t textLength(PackedText text) {
+  TextReader reader(text);
+  uint8_t length = 0;
+  while (reader.next() != '\0') {
+    length++;
+  }
+  return length;
+}
+
+namespace {
+
+void printSpaces(ConsoleScreen& console, uint8_t count) {
+  for (; count != 0; count--) {
+    console.print(' ');
+  }
+}
+
+}  // namespace
+
+void breakForValue(ConsoleScreen& console, uint8_t used, uint8_t valueLength) {
+  const uint8_t indent = ConsoleFit::valueBreak(consoleColumns(), used, valueLength);
+  if (indent != ConsoleFit::SAME_LINE) {
+    console.println();
+    printSpaces(console, indent);
+  }
+}
+
+void printLabelFor(ConsoleScreen& console, PackedText label, uint16_t valueInk,
+                   uint8_t valueLength) {
+  printLabel(console, label, valueInk);
+  breakForValue(console, textLength(label), valueLength);
+}
+
+void printLabelled(ConsoleScreen& console, PackedText label, const __FlashStringHelper* value,
+                   uint16_t valueInk) {
+  printLabelFor(console, label, valueInk, (uint8_t)strlen_P((PGM_P)value));
+  console.println(value);
+}
+
+void printLabelled(ConsoleScreen& console, PackedText label, PackedText value, uint16_t valueInk) {
+  printLabelFor(console, label, valueInk, textLength(value));
+  printLine(console, value);
+}
+
+uint8_t printStep(ConsoleScreen& console, PackedText label, PackedText shortLabel,
+                  PackedText longest) {
+  const uint8_t length = textLength(label);
+  if (!ConsoleFit::stepLabelFits(consoleColumns(), length,
+                                 longest != nullptr ? textLength(longest) : 0)) {
+    label = shortLabel;
+  }
+  printText(console, label);
+  return textLength(label);
+}
+
+void printStepResult(ConsoleScreen& console, uint8_t used, PackedText result) {
+  // Its length, and where its detail in brackets begins: " (".
+  uint8_t length = 0;
+  uint8_t detail = 0xFF;
+  char previous = '\0';
+  TextReader measure(result);
+  for (char c = measure.next(); c != '\0'; c = measure.next()) {
+    if (c == '(' && previous == ' ' && detail == 0xFF) {
+      detail = (uint8_t)(length - 1);
+    }
+    previous = c;
+    length++;
+  }
+  const uint8_t columns = consoleColumns();
+  const uint8_t at =
+      ConsoleFit::stepResultBreak(columns, used, detail == 0xFF ? length : detail, length);
+  if (at == length) {
+    printLine(console, result);
+    return;
+  }
+  // The space at `at` becomes the line's end and the indent of the rest.
+  TextReader reader(result);
+  for (uint8_t i = 0; i < length; i++) {
+    const char c = reader.next();
+    if (i == at) {
+      console.println();
+      printSpaces(console, ConsoleFit::valueIndent(columns, (uint16_t)(length - at - 1)));
+    } else {
+      console.print(c);
+    }
+  }
+  console.println();
 }
 
 namespace {

@@ -80,8 +80,8 @@ class BusCheckConsole : public ConsoleScreen {
   static PackedText _intLowText();
   void _recordHeldLines(const Results& results);
   bool _detectionFollows() const;
-  void _beginStep(PackedText label, uint8_t progress);
-  void _endStep(uint8_t progress);
+  uint8_t _beginStep(PackedText label, PackedText shortLabel, uint8_t progress);
+  void _endStep(uint8_t used, uint8_t progress);
   void _printSectionTitle(PackedText title);
   void _printPass();
   // A section's verdict in `ink` ("  FAIL (not released)"), and under it,

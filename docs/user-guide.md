@@ -86,7 +86,8 @@ A test ends with one of three results:
 
 The result comes first: once a test has run, its page opens with `=== RESULT: FAIL ===` (or
 PASS, or INCONCLUSIVE) and what it found, and the details follow, on a small panel on the
-pages after it.
+pages after it. Where a label and its value do not fit a line - on the 128x64 panels most of
+all - the value stands on the line under its label: "Quick probes:" over "28 passed".
 
 A run that was stopped with MENU, or that could not take the bus, has no result at all:
 `ABORTED` or `SKIPPED`. The LED goes off, and the main menu shows nothing beside the test
@@ -217,7 +218,9 @@ start-up and from the main menu.
 **What it does to the Model I:** it holds the bus for a few seconds. DRAM is not refreshed
 during that time, so the machine's memory is lost.
 
-In order:
+In order - each step's line ends in "done" or what it read once the step is over. Where a
+step's line would not fit, as on the 128x64 panels, the step has a short label, "Model I...
+running", "Data bus... done", and what it read in brackets goes on the line under it:
 
 1. **Listening for the Model I.** Before driving anything it watches `RAS*` and `RD*` for
    ten milliseconds. A running machine moves them thousands of times. "no activity" means

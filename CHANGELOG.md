@@ -457,6 +457,16 @@ new, which makes it a minor version.
   the sums of A to C off the page: there it is now `ROM A... AE5D`, one line an area, the
   same sum as ROM Detection's in the same form. The larger panels keep
   `ROM A 0000-0FFF... 0xAE5D`.
+- The start-up checks no longer break a word or a number on the 128x64 panels. Bus Check's
+  steps broke at the character there, "Listening for the Mod|el I... running", "Testing
+  control signa|ls... done", and so did HW Detection's lines, "Quick probes: 28 pass|ed",
+  "Lowercase Mod: inconc|lusive". A step whose line does not fit has a short label now,
+  "Model I... running", "Data bus... done", and what it read in brackets goes on the line
+  under it where it does not fit after the word: "Taking bus... OK" over "(pin LOW)". A
+  value that does not fit beside its label stands on the line under it, indented: "Quick
+  probes:" over "28 passed", "8000 answers," over "wrong bits 08". ROM Detection's "ROM
+  Type:" follows the same rule. A line that fits keeps its form, so the larger panels show
+  what they showed.
 
 ### Report and log format
 

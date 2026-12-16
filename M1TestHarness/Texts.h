@@ -5,7 +5,8 @@
 // the names of the screens (ScreenName) and the footer's hints (Hint), each
 // stored once, in flash, so that its wording cannot drift from screen to
 // screen (docs/conventions.md, section 2). Then the console's printing -
-// printWrapped() and the others, printPrompt(), printLabel(), printVerdict() - and what a
+// printWrapped() and the others, printPrompt(), printLabel(), printLabelled(),
+// printStep(), printVerdict() - and what a
 // menu needs of its footer, its notifications and its title's page
 // (setMenuFooter(), notifyOnEveryPanel(), showMenuPage()), and a console's
 // notifications (notifyIfShown()).
@@ -127,8 +128,42 @@ void printPrompt(ConsoleScreen& console, PackedText text);
 void printLabel(ConsoleScreen& console, PackedText label, uint16_t valueInk);
 void printLabel(ConsoleScreen& console, const __FlashStringHelper* label, uint16_t valueInk);
 
+// A label and its value (docs/conventions.md, 2.5), in the inks of
+// printLabel(): on one line where the two fit, else the value on the next
+// line, indented 2 where that fits (ConsoleFit::valueBreak()) - on 21
+// columns "Quick probes:" and under it "  28 passed". printLabelled() prints
+// the whole line, its value in flash or packed. printLabelFor() prints the
+// label and where the value goes, for a value of `valueLength` characters
+// that the caller prints after it, with the line's end; breakForValue() only
+// where it goes, after the `used` columns of a label the caller printed.
+void printLabelled(ConsoleScreen& console, PackedText label, const __FlashStringHelper* value,
+                   uint16_t valueInk);
+void printLabelled(ConsoleScreen& console, PackedText label, PackedText value, uint16_t valueInk);
+void printLabelFor(ConsoleScreen& console, PackedText label, uint16_t valueInk,
+                   uint8_t valueLength);
+void breakForValue(ConsoleScreen& console, uint8_t used, uint8_t valueLength);
+// The characters of a packed text.
+uint8_t textLength(PackedText text);
+
+// A step in progress (docs/conventions.md, 2.5), "Testing data bus...", in
+// the ink it is given, completed on the same line by printStepResult(). In
+// its place `shortLabel`, "Data bus...", where the label and the step's
+// longest result, `longest` (nullptr: none), would not fit the line
+// (ConsoleFit::stepLabelFits()). Returns the columns the label took.
+uint8_t printStep(ConsoleScreen& console, PackedText label, PackedText shortLabel,
+                  PackedText longest);
+// A step's result after its label of `used` columns, and the line's end:
+// " done", or a word and a detail in brackets, " OK (HIGH)". A result
+// begins with its space. Where it does not fit, its detail goes on the next
+// line, indented - or the whole of it, where not even its word fits
+// (ConsoleFit::stepResultBreak()).
+void printStepResult(ConsoleScreen& console, uint8_t used, PackedText result);
+
 // The same for a text in RAM: a sentence with a number in it.
 void printWrappedRam(ConsoleScreen& console, const char* text, uint8_t indent = 0);
+// A packed lead and a text in RAM after it, broken into lines as one
+// sentence, with nothing copied: "looks like " and "Rev A, D or E".
+void printWrapped(ConsoleScreen& console, PackedText lead, const char* text, uint8_t indent);
 // The console's columns on this display (ConsoleFit.h).
 uint8_t consoleColumns();
 

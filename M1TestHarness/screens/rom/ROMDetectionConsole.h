@@ -34,7 +34,6 @@ class ROMDetectionConsole : public ConsoleScreen {
   void _executeOnce() override;
 
  private:
-  void _printRomType(const __FlashStringHelper* value, uint16_t ink);
   void _checkWrites();
 
   bool _ran;  // the run took the bus: SELECT asks about writes

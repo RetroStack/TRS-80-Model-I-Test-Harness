@@ -388,13 +388,19 @@ usable without a footer and without notifications.
 - A message about a failure says what was measured, and then what to check - the cheapest
   cause first, which is nearly always "Is the Model I on, and the connector seated?". It
   does not name a cause the check cannot tell from others.
-- A step in progress ends in three dots and is completed on the same line: `Reading ROM
-  A... done`. Nothing else ends in dots, and nothing ends in an exclamation mark.
+- A step in progress ends in three dots and is completed on the same line: `Reading
+  ROMs... done`. Nothing else ends in dots, and nothing ends in an exclamation mark. Where
+  the label and the step's longest result do not fit the line, the step has a short label
+  that leaves its word room on 21 columns, `Data bus... done`, and a detail in brackets
+  that does not fit after the word goes on the next line, indented: `Taking bus... OK` over
+  `(pin LOW)` (`printStep()`, `Texts.h`).
 - A sentence is given to `printWrapped()` (`Texts.h`) whole. It breaks the text between
   words for the width of the display: the panels show from 21 to 79 characters to the line,
   and the console itself breaks at the character. A text printed with `println()` is one
   that fits 21 characters, or a line built from parts - a label and a value - that is as
-  short as it can be.
+  short as it can be. A label and its value go through `printLabelled()`: on one line where
+  the two fit, else the value on the next line, indented 2 - `Quick probes:` over
+  `28 passed` on 21 columns - so that neither breaks inside a word or a number.
 - Where even the wrapped text is too much for a panel 128 pixels high - five lines, six when
   the console auto-clears (`Paging::pageLines()`) - the screen has a short one for it
   (`isSmallDisplay()`), as the welcome screen does. A longer page waits for a button, and the

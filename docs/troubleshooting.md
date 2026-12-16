@@ -7,7 +7,7 @@ Two questions come before any of the tables:
 
 1. **Is the Model I switched on, and is the connector seated?** A machine that is off reads
    like a board full of faults. The bus check's first line tells you: "Listening for the
-   Model I... running" or "no activity".
+   Model I... running" ("Model I... running" on a narrow panel) or "no activity".
 2. **Does it happen every time?** Taking the Model I's bus does not always work
    ([constraints.md](constraints.md), section 1). Run a test again before acting on it; a
    fault that is there is there every time.

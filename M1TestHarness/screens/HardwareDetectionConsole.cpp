@@ -6,6 +6,7 @@
 #include "../BusIo.h"
 #include "../BusScope.h"
 #include "../ConsoleAccess.h"
+#include "../ConsoleFit.h"
 #include "../ConsoleStyle.h"
 #include "../CountOf.h"
 #include "../Detection.h"
@@ -387,14 +388,19 @@ void HardwareDetectionConsole::_displayResults(bool complete) {
   printLineIn(*this, Ink::STEP, TX("DETECTED"));
 
   // The board revision cannot be detected from the expansion connector. It is
-  // the operator's setting, shown as such and never changed here.
-  printLabel(*this, TX("Board Rev: "), Ink::VALUE);
-  print(Globals.getBoardRevisionString());
-  if (Globals.getBoardRevision() == BoardRevision::UNKNOWN) {
+  // the operator's setting, shown as such and never changed here. Each
+  // label's value goes under it where the two do not fit (printLabelled()).
+  const __FlashStringHelper* board = Globals.getBoardRevisionString();
+  const bool boardSet = Globals.getBoardRevision() != BoardRevision::UNKNOWN;
+  const PackedText manual = TX(" (manual)");
+  printLabelFor(*this, TX("Board Rev: "), Ink::VALUE,
+                (uint8_t)(strlen_P((PGM_P)board) + (boardSet ? textLength(manual) : 0)));
+  print(board);
+  if (!boardSet) {
     println();
     printWrappedIn(*this, Ink::TEXT, TX("Set Board Rev in the main menu."), 2);
   } else {
-    printLine(*this, TX(" (manual)"));
+    printLine(*this, manual);
   }
   // What it looks like from here: a hint, with its other explanations in
   // the guide. No line when nothing is ruled out.
@@ -406,8 +412,7 @@ void HardwareDetectionConsole::_displayResults(bool complete) {
     if (_fittingBoards == 0) {
       printWrapped(*this, TX("Pin 39 and RAS*, CAS* fit no board together: see Bus Check."), 2);
     } else {
-      printText(*this, wrong ? TX("  does not fit: looks like ") : TX("  looks like "));
-      println(boards);
+      printWrapped(*this, wrong ? TX("does not fit: looks like ") : TX("looks like "), boards, 2);
     }
   }
 
@@ -416,12 +421,12 @@ void HardwareDetectionConsole::_displayResults(bool complete) {
     printWrapped(*this, TX("Nothing was probed. Settings kept."));
   } else {
     // What was read, and what is kept where it was not stored.
-    printLabel(*this, TX("Lowercase Mod: "),
-               _lowerCase.verdict == Detection::LowerCase::INCONCLUSIVE ? Ink::WARN : Ink::VALUE);
+    const PackedText lowerCase = TX("Lowercase Mod: ");
     if (_lowerCase.verdict == Detection::LowerCase::INCONCLUSIVE) {
-      printLine(*this, TX("inconclusive"));
+      printLabelled(*this, lowerCase, TX("inconclusive"), Ink::WARN);
     } else {
-      println(Text::yesNo(_lowerCase.verdict == Detection::LowerCase::FITTED));
+      printLabelled(*this, lowerCase,
+                    Text::yesNo(_lowerCase.verdict == Detection::LowerCase::FITTED), Ink::VALUE);
     }
     if (_lowerCase.verdict == Detection::LowerCase::INCONCLUSIVE || !_busTrusted) {
       setInk(*this, Ink::VALUE);
@@ -446,7 +451,14 @@ void HardwareDetectionConsole::_displayResults(bool complete) {
       print(F("  "));
       printHex(*this, _dram.endAddress, 4);
       if (faulty != 0) {
-        printText(*this, TX(" answers, wrong bits "));
+        // "  8000 answers, wrong bits 08": on 21 columns the bits go under
+        // the address.
+        const PackedText answers = TX(" answers, ");
+        const PackedText bits = TX("wrong bits ");
+        printText(*this, answers);
+        breakForValue(*this, (uint8_t)(2 + 4 + textLength(answers)),
+                      (uint8_t)(textLength(bits) + 2));
+        printText(*this, bits);
         printHex(*this, faulty, 2);
       } else {
         printText(*this, TX(" repeats "));
@@ -457,15 +469,23 @@ void HardwareDetectionConsole::_displayResults(bool complete) {
 
     // What the quick probes found is the diagnosis's to explain: the line
     // under the verdict says so.
-    printLabel(*this, TX("Quick probes: "), _quickProbesFailed == 0 ? Ink::PASS : Ink::FAIL);
+    const PackedText probes = TX("Quick probes: ");
     if (_quickProbesFailed == 0) {
+      const PackedText passed = TX(" passed");
+      printLabelFor(*this, probes, Ink::PASS,
+                    (uint8_t)(ConsoleFit::digits(_quickProbes) + textLength(passed)));
       print(_quickProbes);
-      printLine(*this, TX(" passed"));
+      printLine(*this, passed);
     } else {
+      const PackedText of = TX(" of ");
+      const PackedText failed = TX(" failed");
+      printLabelFor(*this, probes, Ink::FAIL,
+                    (uint8_t)(ConsoleFit::digits(_quickProbesFailed) + textLength(of) +
+                              ConsoleFit::digits(_quickProbes) + textLength(failed)));
       print(_quickProbesFailed);
-      printText(*this, TX(" of "));
+      printText(*this, of);
       print(_quickProbes);
-      printLine(*this, TX(" failed"));
+      printLine(*this, failed);
     }
     if (!_kept) {
       printWrappedIn(*this, Ink::WARN, Text::notKeptForDiagnosis());
@@ -474,24 +494,29 @@ void HardwareDetectionConsole::_displayResults(bool complete) {
     // Shown, not judged: between the ROM and the keyboard, and its edges.
     setTextInk(*this);
     printHex(*this, _region.first, 4);
-    printText(*this, TX("-37DF: "));
+    const PackedText gap = TX("-37DF: ");
+    printText(*this, gap);
     setInk(*this, _region.changing == 0 ? Ink::VALUE : Ink::WARN);
     if (_region.changing == 0) {
       printLine(*this, TX("quiet"));
     } else {
+      const PackedText change = TX(" of 16 change");
+      breakForValue(*this, (uint8_t)(4 + textLength(gap)),
+                    (uint8_t)(ConsoleFit::digits(_region.changing) + textLength(change)));
       print(_region.changing);
-      printLine(*this, TX(" of 16 change"));
+      printLine(*this, change);
     }
     const Detection::Edges edges =
         Detection::edgesOf(_region, familyOf(Globals.getBoardRevision()) == BoardFamily::JAPANESE);
-    printLabel(*this, TX("Edges: "), edges == Detection::Edges::ODD ? Ink::WARN : Ink::VALUE);
-    printLine(*this, edges == Detection::Edges::AS_EXPECTED ? TX("as on a stock board")
-                     : edges == Detection::Edges::ODD       ? TX("odd, see log")
-                                                            : TX("not judged"));
+    printLabelled(*this, TX("Edges: "),
+                  edges == Detection::Edges::AS_EXPECTED ? TX("as on a stock board")
+                  : edges == Detection::Edges::ODD       ? TX("odd, see log")
+                                                         : TX("not judged"),
+                  edges == Detection::Edges::ODD ? Ink::WARN : Ink::VALUE);
 
     // Not settings, and not part of the result: what else the machine is.
-    printLabel(*this, TX("ROM: "), _romType != nullptr ? Ink::VALUE : Ink::WARN);
-    println(_romType != nullptr ? _romType : detectionRomNotRecognised());
+    printLabelled(*this, TX("ROM: "), _romType != nullptr ? _romType : detectionRomNotRecognised(),
+                  _romType != nullptr ? Ink::VALUE : Ink::WARN);
     printLabel(*this, TX("Char Mode: "), Ink::VALUE);
     println(_is64Characters ? F("64") : F("32"));
 
@@ -505,11 +530,15 @@ void HardwareDetectionConsole::_displayResults(bool complete) {
 
   // Configured size can differ from detected once the operator overrides it
   // in DRAMMenu.
-  printLabel(*this, TX("DRAM Configured: "), Ink::VALUE);
-  if (Globals.getDRAMSizeKB() == 0) {
-    printLine(*this, TX("not set"));
+  const PackedText configured = TX("DRAM Configured: ");
+  const uint16_t sizeKB = Globals.getDRAMSizeKB();
+  if (sizeKB == 0) {
+    printLabelled(*this, configured, TX("not set"), Ink::VALUE);
   } else {
-    print(Globals.getDRAMSizeKB());
-    println(_dramAssumed ? F("KB (assumed)") : F("KB"));
+    const __FlashStringHelper* unit = _dramAssumed ? F("KB (assumed)") : F("KB");
+    printLabelFor(*this, configured, Ink::VALUE,
+                  (uint8_t)(ConsoleFit::digits(sizeKB) + strlen_P((PGM_P)unit)));
+    print(sizeKB);
+    println(unit);
   }
 }

@@ -127,7 +127,7 @@ void ROMDetectionConsole::_executeOnce() {
   const __FlashStringHelper* value = outcome == TestOutcome::PASS   ? romType
                                      : outcome == TestOutcome::FAIL ? F("no ROM answers")
                                                                     : F("not recognised");
-  _printRomType(value, inkOf(outcome));
+  printLabelled(*this, TX("ROM Type: "), value, inkOf(outcome));
   setTextInk(*this);
   if (outcome == TestOutcome::FAIL) {
     printWrapped(*this, TX("Every address reads the same value."));
@@ -168,23 +168,6 @@ void ROMDetectionConsole::_executeOnce() {
 
 void ROMDetectionConsole::close() {
   closeLedOff(*this);
-}
-
-// "ROM Type: " and the set's name, or why there is none, in `ink`: on one
-// line where the two fit, the value on a line of its own under the label
-// where they do not - a set's name is up to 21 characters
-// (ConsoleFit::fitsOnLine(), valueIndent()).
-void ROMDetectionConsole::_printRomType(const __FlashStringHelper* value, uint16_t ink) {
-  printLabel(*this, TX("ROM Type: "), ink);
-  const uint8_t columns = consoleColumns();
-  const uint8_t length = (uint8_t)strlen_P((PGM_P)value);
-  if (!ConsoleFit::fitsOnLine(columns, (uint16_t)(ConsoleFit::ROM_TYPE_LABEL + length))) {
-    println();
-    for (uint8_t indent = ConsoleFit::valueIndent(columns, length); indent != 0; indent--) {
-      print(' ');
-    }
-  }
-  println(value);
 }
 
 Screen* ROMDetectionConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {

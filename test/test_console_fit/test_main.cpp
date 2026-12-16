@@ -22,6 +22,20 @@ uint8_t length(const char* text) {
   return (uint8_t)strlen(text);
 }
 
+// A label of `label` characters and its value of `value` on one line where
+// printLabelled() keeps them together, else each on a line of its own:
+// within the line either way, and on one line wherever they fit it.
+void assertLabelledFits(uint8_t columns, uint8_t label, uint8_t value, const char* panel) {
+  const uint8_t indent = ConsoleFit::valueBreak(columns, label, value);
+  if (indent == ConsoleFit::SAME_LINE) {
+    TEST_ASSERT_LESS_OR_EQUAL_UINT8_MESSAGE(columns, label + value, panel);
+  } else {
+    TEST_ASSERT_TRUE_MESSAGE(label + value > columns, panel);  // broken only where it must be
+    TEST_ASSERT_LESS_OR_EQUAL_UINT8_MESSAGE(columns, label, panel);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT8_MESSAGE(columns, indent + value, panel);
+  }
+}
+
 }  // namespace
 
 void test_columns_of_each_panel() {
@@ -112,33 +126,26 @@ void test_rom_dumps_line_for_an_area_fits_every_panel() {
 }
 
 // "ROM Type:" and its value on one line where they fit; else the value on a
-// line of its own, indented where that still fits. A ROM set's name is up to
-// 21 characters (the library's ROMSignatures.h), the line of a 128x64 panel.
+// line of its own, indented where that still fits (printLabelled()). A ROM
+// set's name is up to 21 characters (the library's ROMSignatures.h), the line
+// of a 128x64 panel.
 void test_rom_type_and_its_value_fit_every_panel() {
-  TEST_ASSERT_EQUAL_UINT8(ConsoleFit::ROM_TYPE_LABEL, length("ROM Type: "));
+  const uint8_t label = length("ROM Type: ");
   const char* const values[] = {"LII v1.3", "not recognised", "no ROM answers",
                                 "System-80-ROM-5 Black"};
   for (uint8_t i = 0; i < Panels::COUNT; i++) {
     const Panels::Panel& panel = Panels::ALL[i];
     const uint8_t columns = ConsoleFit::columns(panel.width);
     for (const char* value : values) {
-      const uint8_t valueLength = length(value);
-      if (ConsoleFit::fitsOnLine(columns, ConsoleFit::ROM_TYPE_LABEL + valueLength)) {
-        TEST_ASSERT_LESS_OR_EQUAL_UINT8_MESSAGE(columns, ConsoleFit::ROM_TYPE_LABEL + valueLength,
-                                                panel.name);
-      } else {
-        const uint8_t indent = ConsoleFit::valueIndent(columns, valueLength);
-        TEST_ASSERT_LESS_OR_EQUAL_UINT8_MESSAGE(columns, indent + valueLength, panel.name);
-      }
+      assertLabelledFits(columns, label, length(value), panel.name);
     }
   }
   // On 21 columns: "ROM Type: LII v1.3" whole, "not recognised" under it,
   // indented, and a name of 21 at the start of its line.
-  TEST_ASSERT_TRUE(ConsoleFit::fitsOnLine(OLED, ConsoleFit::ROM_TYPE_LABEL + length("LII v1.3")));
-  TEST_ASSERT_FALSE(
-      ConsoleFit::fitsOnLine(OLED, ConsoleFit::ROM_TYPE_LABEL + length("not recognised")));
-  TEST_ASSERT_EQUAL_UINT8(2, ConsoleFit::valueIndent(OLED, length("not recognised")));
-  TEST_ASSERT_EQUAL_UINT8(0, ConsoleFit::valueIndent(OLED, length("System-80-ROM-5 Black")));
+  TEST_ASSERT_EQUAL_UINT8(ConsoleFit::SAME_LINE,
+                          ConsoleFit::valueBreak(OLED, label, length("LII v1.3")));
+  TEST_ASSERT_EQUAL_UINT8(2, ConsoleFit::valueBreak(OLED, label, length("not recognised")));
+  TEST_ASSERT_EQUAL_UINT8(0, ConsoleFit::valueBreak(OLED, label, length("System-80-ROM-5 Black")));
   // A line exactly as wide as the panel is not wrapped.
   TEST_ASSERT_TRUE(ConsoleFit::fitsOnLine(OLED, OLED));
 }
@@ -171,6 +178,185 @@ void test_a_cassette_step_and_its_word_fit_every_panel() {
   TEST_ASSERT_TRUE(ConsoleFit::fitsOnLine(OLED, ConsoleFit::notPassedLine(13, 4)));  // FAIL
 }
 
+// The steps of Bus Check as the boot chain shows them (BusCheckConsole.cpp):
+// the label while the step runs, the short one where the label and the
+// step's longest result would not fit, and the results that complete it.
+struct Step {
+  const char* label;
+  const char* shortLabel;
+  const char* results[3];
+};
+
+const Step BUS_STEPS[] = {
+    {"Listening for the Model I...", "Model I...", {" running", " no activity", nullptr}},
+    {"Checking TEST*...", "TEST*...", {" OK (HIGH)", " FAILED", nullptr}},
+    {"Taking the bus (TEST* LOW)...", "Taking bus...", {" OK (pin LOW)", " FAILED", nullptr}},
+    {"Testing data bus...", "Data bus...", {" done", nullptr, nullptr}},
+    {"Testing address bus...", "Address bus...", {" done", nullptr, nullptr}},
+    {"Testing control signals...", "Control bus...", {" done", nullptr, nullptr}},
+    {"Testing crosstalk...", "Crosstalk...", {" done", nullptr, nullptr}},
+    {"Releasing TEST*...", "Releasing...", {" OK (released)", " ? (floating)", " FAILED"}},
+    {"Testing reset button...", "Reset button...", {"", nullptr, nullptr}},
+};
+
+// Where a result's detail in brackets begins: its length where it has none.
+uint8_t wordOf(const char* result) {
+  const char* detail = strstr(result, " (");
+  return detail != nullptr ? (uint8_t)(detail - result) : length(result);
+}
+
+uint8_t longestOf(const Step& step) {
+  uint8_t longest = 0;
+  for (const char* result : step.results) {
+    if (result != nullptr && length(result) > longest) {
+      longest = length(result);
+    }
+  }
+  return longest;
+}
+
+// The label printStep() shows on `columns`.
+const char* labelOf(const Step& step, uint8_t columns) {
+  return ConsoleFit::stepLabelFits(columns, length(step.label), longestOf(step)) ? step.label
+                                                                                 : step.shortLabel;
+}
+
+// Every step of the boot chain's Bus Check is whole on every panel: its
+// label on one line, its result after it, its detail or the result itself
+// on the next line only where it does not fit - never broken at the
+// character, as "Testing data bus... d|one" and "Releasing TEST*... OK (re|
+// leased)" were on 21 columns.
+void test_every_bus_check_step_fits_every_panel() {
+  for (uint8_t i = 0; i < Panels::COUNT; i++) {
+    const Panels::Panel& panel = Panels::ALL[i];
+    const uint8_t columns = ConsoleFit::columns(panel.width);
+    for (const Step& step : BUS_STEPS) {
+      const uint8_t label = length(labelOf(step, columns));
+      TEST_ASSERT_LESS_OR_EQUAL_UINT8_MESSAGE(columns, label, step.label);
+      for (const char* result : step.results) {
+        if (result == nullptr) {
+          continue;
+        }
+        const uint8_t size = length(result);
+        const uint8_t at = ConsoleFit::stepResultBreak(columns, label, wordOf(result), size);
+        if (at == size) {
+          TEST_ASSERT_LESS_OR_EQUAL_UINT8_MESSAGE(columns, label + size, result);
+          continue;
+        }
+        TEST_ASSERT_TRUE_MESSAGE(label + size > columns, result);  // broken only where it must be
+        TEST_ASSERT_LESS_OR_EQUAL_UINT8_MESSAGE(columns, label + at, result);
+        const uint8_t rest = (uint8_t)(size - at - 1);  // without its space
+        TEST_ASSERT_LESS_OR_EQUAL_UINT8_MESSAGE(
+            columns, ConsoleFit::valueIndent(columns, rest) + rest, result);
+      }
+    }
+  }
+}
+
+// What a step completes its line with, whatever the panel: "done", "FAILED"
+// (the abort writes it after the label, not through the break) and every
+// word of a result. Only a detail in brackets, and "no activity" after
+// "Model I..." on 21 columns, go on the next line.
+void test_a_steps_word_stays_on_its_line() {
+  for (uint8_t i = 0; i < Panels::COUNT; i++) {
+    const uint8_t columns = ConsoleFit::columns(Panels::ALL[i].width);
+    for (const Step& step : BUS_STEPS) {
+      const uint8_t label = length(labelOf(step, columns));
+      for (const char* result : step.results) {
+        if (result == nullptr || strcmp(result, " no activity") == 0) {
+          continue;
+        }
+        TEST_ASSERT_TRUE_MESSAGE(ConsoleFit::fitsOnLine(columns, label + wordOf(result)), result);
+      }
+    }
+  }
+  // On 21 columns: the short labels, the detail of "Taking bus... OK" under
+  // it, and "no activity" under "Model I...".
+  const Step& take = BUS_STEPS[2];
+  TEST_ASSERT_EQUAL_STRING("Taking bus...", labelOf(take, OLED));
+  TEST_ASSERT_EQUAL_UINT8(length(" OK"),
+                          ConsoleFit::stepResultBreak(OLED, length("Taking bus..."), length(" OK"),
+                                                      length(" OK (pin LOW)")));
+  TEST_ASSERT_EQUAL_UINT8(
+      0, ConsoleFit::stepResultBreak(OLED, length("Model I..."), length(" no activity"),
+                                     length(" no activity")));
+  TEST_ASSERT_EQUAL_STRING("Data bus...", labelOf(BUS_STEPS[3], OLED));
+  // The ST7735's 26 columns keep the labels whose lines fit.
+  TEST_ASSERT_EQUAL_STRING("Testing data bus...", labelOf(BUS_STEPS[3], ST7735));
+  TEST_ASSERT_EQUAL_STRING("Address bus...", labelOf(BUS_STEPS[4], ST7735));
+}
+
+// The panels of 53 columns and more show every step as before: the long
+// label, and the result on its line.
+void test_wide_panels_keep_every_step_as_it_was() {
+  for (uint8_t i = 0; i < Panels::COUNT; i++) {
+    const uint8_t columns = ConsoleFit::columns(Panels::ALL[i].width);
+    if (columns < 53) {
+      continue;
+    }
+    for (const Step& step : BUS_STEPS) {
+      TEST_ASSERT_EQUAL_STRING_MESSAGE(step.label, labelOf(step, columns), Panels::ALL[i].name);
+      for (const char* result : step.results) {
+        if (result != nullptr) {
+          TEST_ASSERT_EQUAL_UINT8(length(result),
+                                  ConsoleFit::stepResultBreak(columns, length(step.label),
+                                                              wordOf(result), length(result)));
+        }
+      }
+    }
+  }
+  // On 39 columns too where a step's line fits: the two that do not are
+  // the listening and the takeover (40 and 42 characters).
+  TEST_ASSERT_EQUAL_STRING("Testing control signals...", labelOf(BUS_STEPS[5], NARROW));
+  TEST_ASSERT_EQUAL_STRING("Model I...", labelOf(BUS_STEPS[0], NARROW));
+  TEST_ASSERT_EQUAL_STRING("Taking bus...", labelOf(BUS_STEPS[2], NARROW));
+}
+
+// HW Detection's labels and the longest of their values
+// (HardwareDetectionConsole.cpp): one line wherever they fit - every panel
+// of 39 columns and more - and else the value under its label, whole.
+void test_hw_detections_lines_fit_every_panel() {
+  struct Labelled {
+    const char* label;
+    const char* value;
+  };
+  const Labelled lines[] = {
+      {"Board Rev: ", "TEC 10 (manual)"},    {"Lowercase Mod: ", "inconclusive"},
+      {"  8000 answers, ", "wrong bits 08"}, {"Quick probes: ", "28 of 28 failed"},
+      {"3000-37DF: ", "16 of 16 change"},    {"Edges: ", "as on a stock board"},
+      {"ROM: ", "System-80-ROM-5 Black"},    {"DRAM Configured: ", "48KB (assumed)"},
+  };
+  for (uint8_t i = 0; i < Panels::COUNT; i++) {
+    const Panels::Panel& panel = Panels::ALL[i];
+    const uint8_t columns = ConsoleFit::columns(panel.width);
+    for (const Labelled& line : lines) {
+      assertLabelledFits(columns, length(line.label), length(line.value), line.label);
+      if (columns >= NARROW) {
+        TEST_ASSERT_EQUAL_UINT8_MESSAGE(
+            ConsoleFit::SAME_LINE,
+            ConsoleFit::valueBreak(columns, length(line.label), length(line.value)), line.label);
+      }
+    }
+  }
+  // "  8000 answers, wrong bits 08", 29 characters, on 21 columns: the
+  // address, and under it the bits.
+  TEST_ASSERT_EQUAL_UINT8(
+      2, ConsoleFit::valueBreak(OLED, length("  8000 answers, "), length("wrong bits 08")));
+  // "DRAM Configured: 48KB" is 21: whole.
+  TEST_ASSERT_EQUAL_UINT8(
+      ConsoleFit::SAME_LINE,
+      ConsoleFit::valueBreak(OLED, length("DRAM Configured: "), length("48KB")));
+}
+
+void test_digits_of_a_number() {
+  TEST_ASSERT_EQUAL_UINT8(1, ConsoleFit::digits(0));
+  TEST_ASSERT_EQUAL_UINT8(1, ConsoleFit::digits(9));
+  TEST_ASSERT_EQUAL_UINT8(2, ConsoleFit::digits(10));
+  TEST_ASSERT_EQUAL_UINT8(2, ConsoleFit::digits(48));
+  TEST_ASSERT_EQUAL_UINT8(3, ConsoleFit::digits(100));
+  TEST_ASSERT_EQUAL_UINT8(5, ConsoleFit::digits(65535));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_columns_of_each_panel);
@@ -182,5 +368,10 @@ int main(int, char**) {
   RUN_TEST(test_rom_dumps_line_for_an_area_fits_every_panel);
   RUN_TEST(test_rom_type_and_its_value_fit_every_panel);
   RUN_TEST(test_a_cassette_step_and_its_word_fit_every_panel);
+  RUN_TEST(test_every_bus_check_step_fits_every_panel);
+  RUN_TEST(test_a_steps_word_stays_on_its_line);
+  RUN_TEST(test_wide_panels_keep_every_step_as_it_was);
+  RUN_TEST(test_hw_detections_lines_fit_every_panel);
+  RUN_TEST(test_digits_of_a_number);
   return UNITY_END();
 }

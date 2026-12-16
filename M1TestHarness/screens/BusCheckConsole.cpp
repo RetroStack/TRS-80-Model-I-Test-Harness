@@ -284,14 +284,17 @@ void BusCheckConsole::_logBusResults(const Results& results) {
                BusChecks::CONFIRM_LOOPS);
 }
 
-// One step of the run on screen: its label, then " done" when it returns.
-void BusCheckConsole::_beginStep(PackedText label, uint8_t progress) {
-  printText(*this, label);
+// One step of the run on screen: its label - the short one where the line
+// would not fit (printStep()) - then " done" when it returns. _beginStep()
+// returns the columns the label took, for _endStep().
+uint8_t BusCheckConsole::_beginStep(PackedText label, PackedText shortLabel, uint8_t progress) {
+  const uint8_t used = printStep(*this, label, shortLabel, TX(" done"));
   setProgressValue(progress);
+  return used;
 }
 
-void BusCheckConsole::_endStep(uint8_t progress) {
-  printLine(*this, TX(" done"));
+void BusCheckConsole::_endStep(uint8_t used, uint8_t progress) {
+  printStepResult(*this, used, TX(" done"));
   setProgressValue(progress);
 }
 
@@ -513,7 +516,9 @@ void BusCheckConsole::_recordEvidence(const Results& results) {
 // board full of faults.
 void BusCheckConsole::_listenForModel1() {
   setInk(*this, Ink::STEP);
-  printText(*this, TX("Listening for the Model I..."));
+  const PackedText silent = TX(" no activity");
+  const uint8_t used =
+      printStep(*this, TX("Listening for the Model I..."), TX("Model I..."), silent);
 
   ControlLines::release(ControlLine::RAS);
   ControlLines::release(ControlLine::RD);
@@ -524,9 +529,10 @@ void BusCheckConsole::_listenForModel1() {
   // The log line after the screen's text, where it has always come: the
   // bench's bus-check-test-held-after-takeover times its fault from it.
   if (_modelRunning) {
-    printLine(*this, TX(" running"));
+    printStepResult(*this, used, TX(" running"));
   } else {
-    printLineIn(*this, Ink::WARN, TX(" no activity"));
+    setInk(*this, Ink::WARN);
+    printStepResult(*this, used, silent);
     printWrapped(*this,
                  TX("Nothing moves on RAS* or RD*: the Model I is off, not connected, held in "
                     "reset, or its CPU does not run. The checks go on."),
@@ -550,7 +556,8 @@ void BusCheckConsole::_listenForModel1() {
 // is: the run has been aborted.
 bool BusCheckConsole::_checkTestInactive() {
   setInk(*this, Ink::STEP);
-  printText(*this, TX("Checking TEST*..."));
+  const PackedText high = TX(" OK (HIGH)");
+  const uint8_t used = printStep(*this, TX("Checking TEST*..."), TX("TEST*..."), high);
 
   // First, whether TEST* is already LOW (it should not be). The line's
   // pull-up is on the main board; without one the Mega's own stands in, or
@@ -583,7 +590,7 @@ bool BusCheckConsole::_checkTestInactive() {
     _abortBusTests(false);  // the pin was never driven
     return false;
   }
-  printLine(*this, TX(" OK (HIGH)"));
+  printStepResult(*this, used, high);
   setProgressValue(2);
   return true;
 }
@@ -592,7 +599,9 @@ bool BusCheckConsole::_checkTestInactive() {
 // run has been aborted. On true the harness holds the bus.
 bool BusCheckConsole::_activateTest() {
   setInk(*this, Ink::STEP);
-  printText(*this, TX("Taking the bus (TEST* LOW)..."));
+  const PackedText low = TX(" OK (pin LOW)");
+  const uint8_t used =
+      printStep(*this, TX("Taking the bus (TEST* LOW)..."), TX("Taking bus..."), low);
   // TEST*, which takes the Model I's bus, asserted as the library asserts it:
   // the latch LOW, then the pin an output, so that it never drives HIGH.
   assertTestPin();
@@ -614,7 +623,7 @@ bool BusCheckConsole::_activateTest() {
     _abortBusTests(true);  // the pin drives LOW: release the Z80
     return false;
   }
-  printLine(*this, TX(" OK (pin LOW)"));
+  printStepResult(*this, used, low);
   setProgressValue(5);
   return true;
 }
@@ -622,7 +631,7 @@ bool BusCheckConsole::_activateTest() {
 // The checks that need the bus. TEST* is asserted.
 void BusCheckConsole::_runBusChecks(Results& results) {
   setInk(*this, Ink::STEP);
-  _beginStep(TX("Testing data bus..."), 10);
+  uint8_t used = _beginStep(TX("Testing data bus..."), TX("Data bus..."), 10);
   results.data = BusChecks::verifyDataBus();
   // A Japanese board holds D0-D7 high through its 4.7k pack (RevisionHints.h):
   // each line held high is driven LOW for a moment. On a board set to one,
@@ -638,13 +647,13 @@ void BusCheckConsole::_runBusChecks(Results& results) {
       familyOf(Globals.getBoardRevision()) != BoardFamily::JAPANESE &&
       (Target::hasModelI(target) || target == Target::Kind::UNKNOWN) &&
       RevisionHints::showsPullUpPack(results.data.stuckHigh, results.dataGaveWay);
-  _endStep(25);
+  _endStep(used, 25);
 
-  _beginStep(TX("Testing address bus..."), 30);
+  used = _beginStep(TX("Testing address bus..."), TX("Address bus..."), 30);
   results.address = BusChecks::verifyAddressBus();
-  _endStep(45);
+  _endStep(used, 45);
 
-  _beginStep(TX("Testing control signals..."), 50);
+  used = _beginStep(TX("Testing control signals..."), TX("Control bus..."), 50);
   results.control = BusChecks::verifyControlBus(_plan);
   // A Rev A keeps driving RAS* and CAS* high and MUX low with TEST* held
   // (docs/constraints.md, section 19). On a board set to Rev A that is how
@@ -657,7 +666,7 @@ void BusCheckConsole::_runBusChecks(Results& results) {
   results.looksLikeRevA =
       !setToRevA && RevisionHints::showsRevAPattern(results.control.lines.stuckHigh,
                                                     results.control.lines.stuckLow);
-  _endStep(65);
+  _endStep(used, 65);
 
   // Lines that follow each other. Experimental (config.h): not yet proven on
   // a machine that is known to be good.
@@ -666,10 +675,10 @@ void BusCheckConsole::_runBusChecks(Results& results) {
   if (results.data.any() || results.address.any() || results.control.lines.any()) {
     results.crosstalkRun = Results::CrosstalkRun::SKIPPED;
   } else {
-    _beginStep(TX("Testing crosstalk..."), 70);
+    used = _beginStep(TX("Testing crosstalk..."), TX("Crosstalk..."), 70);
     BusChecks::verifyCrosstalk(_plan, results.crosstalk);
     results.crosstalkRun = Results::CrosstalkRun::DONE;
-    _endStep(85);
+    _endStep(used, 85);
   }
 }
 
@@ -687,7 +696,8 @@ void BusCheckConsole::_runBusChecks(Results& results) {
 // is still held off its bus - and a line that reads both levels floats, which
 // is what the pin does with no Model I attached: INCONCLUSIVE.
 void BusCheckConsole::_releaseTest(Results& results) {
-  printText(*this, TX("Releasing TEST*..."));
+  const PackedText released = TX(" OK (released)");
+  const uint8_t used = printStep(*this, TX("Releasing TEST*..."), TX("Releasing..."), released);
   // TEST* released as the library releases it: the pin an input, then its
   // pull-up on. It never drives HIGH.
   releaseTestPin();
@@ -715,8 +725,8 @@ void BusCheckConsole::_releaseTest(Results& results) {
   // Back to how the library leaves the line while it is idle: an input with
   // its pull-up on.
   Model1LowLevel::writeTEST(HIGH);
-  printLine(*this,
-            results.testRelease == TestOutcome::PASS ? TX(" OK (released)") : TX(" ? (floating)"));
+  printStepResult(*this, used,
+                  results.testRelease == TestOutcome::PASS ? released : TX(" ? (floating)"));
 }
 
 // The one check that needs the operator, and no bus.
@@ -729,7 +739,7 @@ void BusCheckConsole::_runResetButtonCheck(Results& results) {
     logInfo(TX("Diag: reset not run, no Model I"));
     return;
   }
-  printText(*this, TX("Testing reset button..."));
+  printStep(*this, TX("Testing reset button..."), TX("Reset button..."), nullptr);
   setProgressValue(87);    // Starting reset button test
   StatusLed::attention();  // the operator is asked to press RESET
   results.reset = _verifyResetButton();
