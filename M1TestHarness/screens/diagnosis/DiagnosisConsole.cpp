@@ -505,7 +505,7 @@ void DiagnosisConsole::_executeOnce() {
                                  "that say most; RIGHT opens the first."));
     _next = (uint8_t)TestArea::BUS_CHECK;
     Ledger::logEmpty();
-    printWrapped(*this, Text::pressMenuForBack());
+    printPrompt(*this, Text::pressMenuForBack());
     _showFooter();
     return;
   }
@@ -556,10 +556,11 @@ void DiagnosisConsole::_executeOnce() {
     printWrapped(*this, TX("Tested good means: not stuck, open or missing, at the harness's "
                            "speed. A slow or a warm-only fault passes."));
   }
-  // The smallest panels have no footer to say so.
-  printWrapped(*this, _next != SwapCheck::NO_AREA
-                          ? TX("RIGHT: the next test. LEFT: clear the ledger. MENU: back.")
-                          : TX("LEFT: clear the ledger. MENU: back."));
+  // The smallest panels have no footer to say so. Each button's line is a
+  // prompt, in its ink (conventions 2.5).
+  printPrompt(*this, _next != SwapCheck::NO_AREA
+                         ? TX("RIGHT: the next test. LEFT: clear the ledger. MENU: back.")
+                         : TX("LEFT: clear the ledger. MENU: back."));
   if (_parts) {
     printWrapped(*this, TX("DOWN: every part, by state."));
 #if HARNESS_BOARD_MAP
@@ -567,7 +568,6 @@ void DiagnosisConsole::_executeOnce() {
 #endif
   }
   if (_offerFrom != SwapCheck::NO_PART) {
-    setInk(*this, Ink::PROMPT);
     printText(*this, TX("SELECT: swap "));
     println(page.offer);
   }

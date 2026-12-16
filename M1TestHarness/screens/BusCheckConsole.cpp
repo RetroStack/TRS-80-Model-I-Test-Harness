@@ -141,8 +141,8 @@ void BusCheckConsole::close() {
   ConsoleScreen::close();
 }
 
-// An abort is three steps: _beginAbort(), _logAbort() and, after the text
-// that says why, _abortBusTests().
+// An abort is three steps: _beginAbort(), _logAbort() - with the verdict
+// that opens the page - and, after the text that says why, _abortBusTests().
 //
 // testWasDriven: the pin is an output driving LOW, so the Z80 is held off its
 // bus until the pin is released.
@@ -170,7 +170,9 @@ void BusCheckConsole::_beginAbort(bool testWasDriven) {
 // menu mark and the evidence come before the text, whose page waits for a
 // button on a small panel - and they would wait with it. TEST* is let go,
 // so the log may be written. lowSamples: how many of the CONFIRM_LOOPS
-// samples of the pin read LOW.
+// samples of the pin read LOW. Then the page opens with the verdict, in the
+// form of every result (conventions 2.1): FAIL, which the menu keeps - a
+// fault was measured - and that the run stopped.
 void BusCheckConsole::_logAbort(bool testWasDriven, uint16_t lowSamples) {
   Globals.logger.errF(testWasDriven
                           ? F("Diag: TEST* pin does not read LOW when driven (%u of %u LOW)")
@@ -187,6 +189,9 @@ void BusCheckConsole::_logAbort(bool testWasDriven, uint16_t lowSamples) {
     findings.note(Probes::id(Probes::OTHER_LINE, Probes::TEST_NOT_HIGH), false);
   }
   Globals.recordEvidence(findings, busCheckWho(), TestArea::BUS_CHECK);
+
+  printVerdict(*this, TestOutcome::FAIL);
+  printLine(*this, TX("Bus tests aborted."));
 }
 
 // The end of a run that could not take the bus: the message's last lines and
@@ -202,10 +207,9 @@ void BusCheckConsole::_logAbort(bool testWasDriven, uint16_t lowSamples) {
 // diagnostic can be run again.
 void BusCheckConsole::_abortBusTests(bool testWasDriven) {
   println();
-  printLineIn(*this, Ink::FAIL, TX("*** BUS TESTS ABORTED ***"));
   printWrappedIn(*this, Ink::TEXT, TX("Fix, then run Bus Check from the main menu."));
   println();
-  printWrappedIn(*this, Ink::YELLOW, Text::pressForWayBack());
+  printPrompt(*this, Text::pressForWayBack());
 
   _autoForward.cancel();
   _aborted = true;
@@ -369,11 +373,12 @@ void BusCheckConsole::_run() {
   setProgressValue(0);
   if (busMustNotBeTaken(busCheckWho())) {
     // Every step of this check drives a line. No result, in the log and the
-    // menu's mark, before the text: the refusal every test shows here.
+    // menu's mark, before the text: the refusal every test shows here, which
+    // stands for a SKIPPED on the screen (conventions 2.1).
     logErr(TX("Diag: RESULT SKIPPED bus must not be taken"));
     Globals.clearLastOutcome(TestArea::BUS_CHECK);
     printBusRefused(*this);
-    printWrappedIn(*this, Ink::YELLOW, Text::pressForWayBack());
+    printPrompt(*this, Text::pressForWayBack());
     _aborted = true;  // the next screen is the main menu, or Diagnosis
     return;
   }
@@ -381,6 +386,7 @@ void BusCheckConsole::_run() {
   // RESET to press: it says so below.
   _plan = Target::busCheckPlan(Globals.getTarget());
   if (_plan.resetButton) {
+    setInk(*this, Ink::PROMPT);
     if (isSmallDisplay()) {
       printLine(*this, TX("Press RESET if asked."));
     } else {
@@ -428,10 +434,12 @@ void BusCheckConsole::_run() {
   _recordEvidence(results);
   // The verdict before the pages - LED, menu mark and the RESULT line: a
   // full page waits for a button, and they would wait with it. Nothing is
-  // logged while the results print, so the log's order is as it was.
+  // logged while the results print, so the log's order is as it was. Then
+  // the results' page opens with the verdict and what it found, and each
+  // check's section follows (conventions 2.1, RESULT first).
   const TestOutcome overall = _announceOverall(results);
-  _printResults(results);
   _printOverall(results, overall);
+  _printResults(results);
   _finish(overall);
 }
 
@@ -557,10 +565,8 @@ bool BusCheckConsole::_checkTestInactive() {
   if (lowSamples >= BusChecks::CONFIRM_LOOPS) {
     _beginAbort(false);
     _logAbort(false, lowSamples);
-    setInk(*this, Ink::FAIL);
-    printWrapped(
-        *this,
-        TX("ABORTED: TEST* reads LOW before the harness drives it. The bus cannot be taken."));
+    printWrappedIn(*this, Ink::FAIL,
+                   TX("TEST* reads LOW before the harness drives it: the bus cannot be taken."));
     println();
     setTextInk(*this);
     if (_modelRunning) {
@@ -600,8 +606,7 @@ bool BusCheckConsole::_activateTest() {
   if (lowSamples < BusChecks::TEST_ACTIVE_SAMPLES) {
     _beginAbort(true);
     _logAbort(true, lowSamples);
-    printWrappedIn(*this, Ink::FAIL,
-                   TX("ABORTED: the TEST* pin does not read LOW when driven LOW."));
+    printWrappedIn(*this, Ink::FAIL, TX("The TEST* pin does not read LOW when driven LOW."));
     println();
     printLineIn(*this, Ink::TEXT, TX("Possible causes:"));
     printWrapped(*this, TX("- TEST* shorted to +5V"));
@@ -783,7 +788,7 @@ BusCheckConsole::ResetButtonTestResult BusCheckConsole::_verifyResetButton() {
   println();
   printWrapped(*this, TX("Press and release RESET on the Model I."));
   println();
-  setInk(*this, Ink::YELLOW);
+  // The request goes on, in its ink, and so does the countdown after it.
   printText(*this, TX("Waiting for RESET: "));
 
   // SYS_RES was HIGH when this wait begins (or the function returned above),
@@ -827,10 +832,9 @@ BusCheckConsole::ResetButtonTestResult BusCheckConsole::_verifyResetButton() {
   return result;
 }
 
-// A section per check, and what the run did not check.
+// A section per check, and what the run did not check: under the verdict.
 void BusCheckConsole::_printResults(const Results& results) {
-  setProgressValue(90);  // All tests complete, starting results
-  Paging::newPage(*this);
+  setProgressValue(95);
 
   if (!_printBusSection(TX("Data Bus Results:"), results.data, 8, LineList::dataLineName)) {
     _printPass();
@@ -1016,22 +1020,17 @@ TestOutcome BusCheckConsole::_announceOverall(const Results& results) {
   return overall;
 }
 
+// The verdict, at the top of the results' page, and what it found: each of
+// the sections below has the detail, and on a small panel they are pages
+// further on - so nothing here points at them (conventions 2.1).
 void BusCheckConsole::_printOverall(const Results& results, TestOutcome overall) {
-  println();
-  setProgressValue(95);  // Final results processing
+  setProgressValue(90);  // All tests complete, starting results
+  Paging::newPage(*this);
 
   // Three states, not two. A test that timed out has not been shown to be
   // good - it has not been shown to be anything. Folded into PASS, the
   // screen would say that no faults were found directly beneath its own
   // "INCONCLUSIVE" line.
-  //
-  // Four results can be inconclusive: the reset test, which needs an
-  // operator to press a button within the timeout; the control bus when INT*
-  // reads LOW, which is normal with an Expansion Interface and a fault without
-  // one, or when INT_ACK* does; the experimental crosstalk check when it
-  // finds a pair; and the release of TEST* when the line floats.
-  const uint8_t inconclusiveCount = _inconclusiveCount(results);
-
   printVerdict(*this, overall);
   if (overall == TestOutcome::PASS) {
     printWrapped(*this, results.resetRun
@@ -1040,12 +1039,29 @@ void BusCheckConsole::_printOverall(const Results& results, TestOutcome overall)
                             : TX("No faults in the data, address and control checks, and TEST* "
                                  "was released."));
   } else if (overall == TestOutcome::INCONCLUSIVE) {
-    printLine(*this, TX("No faults found;"));
-    print(inconclusiveCount);
-    printLine(*this,
-              inconclusiveCount == 1 ? TX(" check inconclusive.") : TX(" checks inconclusive."));
-    printWrapped(*this,
-                 TX("See the INCONCLUSIVE entries above. To re-run: Bus Check in the main menu."));
+    // The checks that could not decide, by name (_inconclusiveCount()): the
+    // reset test, which needs an operator to press a button within the
+    // timeout; the control bus when INT* reads LOW, which is normal with an
+    // Expansion Interface and a fault without one, or when INT_ACK* does;
+    // the experimental crosstalk check when it finds a pair; and the release
+    // of TEST* when the line floats.
+    printWrapped(*this, TX("No faults found. Inconclusive:"));
+    if (results.reset.outcome == TestOutcome::INCONCLUSIVE) {
+      printWrapped(*this, TX("RESET not pressed"), 2);
+    }
+    if (results.control.intLow) {
+      printWrapped(*this, TX("INT* is LOW"), 2);
+    }
+    if (results.control.intAckLow) {
+      printWrapped(*this, TX("INT_ACK* is LOW"), 2);
+    }
+    if (results.crosstalkOutcome() == TestOutcome::INCONCLUSIVE) {
+      printWrapped(*this, TX("Crosstalk pairs"), 2);
+    }
+    if (results.testRelease == TestOutcome::INCONCLUSIVE) {
+      printWrapped(*this, TX("TEST* floats"), 2);
+    }
+    printWrapped(*this, TX("To re-run: Bus Check in the main menu."));
   } else {
     // The next step depends on how much is wrong: one line points at that
     // line, several at something they share.
@@ -1061,16 +1077,36 @@ void BusCheckConsole::_printOverall(const Results& results, TestOutcome overall)
       // The machine was seen running: it is on, and at least part of the
       // cable carries signals.
       printWrapped(*this, TX("Several lines are stuck although the Model I runs. Check the "
-                             "connector and the cable for the lines above, then the shield."));
+                             "connector and the cable for the lines below, then the shield."));
     } else if (stuckLines == 1) {
-      printWrapped(*this, TX("One line is stuck. Check its buffer and trace (see above)."));
+      _printOneStuck(results);
     } else if (results.testRelease == TestOutcome::FAIL) {
-      printLine(*this, TX("See TEST* Release above."));
+      printWrapped(*this, TX("TEST* stays LOW after its release."));
+    } else if (results.reset.pressSeen) {
+      printWrapped(*this, TX("RESET was not released."));
     } else {
-      printLine(*this, TX("See Reset Button Test above."));
+      printWrapped(*this, TX("SYS_RES* was LOW from the start."));
     }
   }
   println();
+}
+
+// The one stuck line by name, at its level: "D3 is stuck LOW: check its
+// buffer and trace." Put together in RAM and wrapped between its words.
+void BusCheckConsole::_printOneStuck(const Results& results) {
+  const bool data = results.data.any();
+  const bool address = !data && results.address.any();
+  const BusChecks::StuckLines& lines =
+      data ? results.data : (address ? results.address : results.control.lines);
+  char name[LineList::MAX_NAME_LENGTH + 1];
+  const bool high = LineList::nameFirstStuck(
+      data ? LineList::dataLineName
+           : (address ? LineList::addressLineName : LineList::controlLineName),
+      lines.stuckHigh, lines.stuckLow, name);
+  char text[LineList::MAX_NAME_LENGTH + 44];
+  snprintf_P(text, sizeof(text), PSTR("%s is stuck %S: check its buffer and trace."), name,
+             high ? PSTR("HIGH") : PSTR("LOW"));
+  printWrappedRam(*this, text);
 }
 
 // Where the run leads: back to the menu it was started from, or on to
@@ -1079,13 +1115,9 @@ void BusCheckConsole::_finish(TestOutcome overall) {
   setProgressValue(100);  // All tests complete
 
   // Where a button leads from here: see actionTaken.
-  const bool goesBack = !_detectionFollows();
-  setInk(*this, Ink::GREEN);
-  if (goesBack) {
-    printWrapped(*this, Text::pressForWayBack());
-  } else {
-    printWrapped(*this, TX("Press any button for HW Detection."));
-  }
+  println();
+  printPrompt(*this, _detectionFollows() ? TX("Press any button for HW Detection.")
+                                         : Text::pressForWayBack());
   println();
 
   // Run on request, the result stays until the operator leaves. The same

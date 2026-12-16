@@ -42,7 +42,7 @@ void RAMTestSuiteConsole::_introDram() {
   if (dramSizeKB == 0) {
     printWrappedIn(*this, Ink::FAIL, Text::dramSizeNotSet());
     logErr(TX("DRAM: RESULT SKIPPED DRAM size is not set"));
-    printWrappedIn(*this, Ink::TEXT, Text::pressMenuForBack());
+    printPrompt(*this, Text::pressMenuForBack());
     _cannotStart();
     return;
   }

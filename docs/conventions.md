@@ -240,6 +240,15 @@ A result is one of three words, in upper case, wherever it appears:
 A screen announces its result with `printVerdict()` (`Texts.h`): `=== RESULT: FAIL ===`, in
 the ink of the outcome. No other line has that form.
 
+**RESULT first.** Once a run has given the bus back, its results open with that line - under
+the line that said what ran, or at the top of a page of their own. Then, where the word
+alone does not say it, what it means in a line or two: the finding (`D3 is stuck LOW: check
+its buffer and trace.`, the checks that could not decide, the steps that did not pass) and
+what to check first. The details follow, and the prompt is last. Nothing in those first
+lines points at text above them: on a panel 128 pixels high that text has gone with an
+earlier page. The LED, the menu's mark and the log's `RESULT` line come before any of it, as
+a page that waits would hold them too.
+
 The result of a test's last run is shown beside the menu rows that lead to it. Four
 characters are what such a row has left: PASS, FAIL, and `INC.` for INCONCLUSIVE. A run
 without a result shows nothing there.
@@ -247,12 +256,16 @@ without a result shows nothing there.
 Three more words say that there is no result. SKIPPED: the check did not run (the bus was
 not available). ABORTED: the run was stopped, by the operator or by the harness. DONE: the
 step only drives outputs and checks nothing. A run that ends SKIPPED or ABORTED clears the
-result its menu row shows, turns the LED off and ends with "Press MENU to go back." One
-exception: Bus Check aborted at `TEST*` - held LOW before the harness drives it, or not LOW
-when it does - has measured a fault, and keeps FAIL. For a refused bus `showBusRefused()`
-(`BusRefusal.h`) prints the refusal and the prompt, logs the SKIPPED line and turns the LED
-off; given the test's area it clears the result too (a RAM suite clears its own at the start
-of a whole run). `keepOutcome()` and `keepNoOutcome()` (`globals.h`) set the LED and the
+result its menu row shows, turns the LED off and ends with "Press MENU to go back." An
+ABORTED run says so with `printNoVerdict()`, `=== RESULT: ABORTED ===`. A SKIPPED one shows
+no RESULT line: the text that says what stopped it - the refusal of the bus, "DRAM size is
+not set", "WR* is held LOW" - stands for it, so that a refusal still fits the page of a small
+panel. One exception: Bus Check aborted at `TEST*` - held LOW before the harness drives it,
+or not LOW when it does - has measured a fault, and keeps FAIL: its page opens with
+`=== RESULT: FAIL ===` and "Bus tests aborted.", and its log line says `RESULT ABORTED`. For
+a refused bus `showBusRefused()` (`BusRefusal.h`) prints the refusal and the prompt, logs the
+SKIPPED line and turns the LED off; given the test's area it clears the result too (a RAM
+suite clears its own at the start of a whole run). `keepOutcome()` and `keepNoOutcome()` (`globals.h`) set the LED and the
 mark together. A step that is shown and not judged - ROM Detection's write check -
 writes no RESULT when its bus is refused, and leaves the run's verdict, LED and mark as they
 are. `test_types.h` holds the outcome type and its LED colour (`StatusLed.h`); a screen does
@@ -367,6 +380,11 @@ usable without a footer and without notifications.
   the main menu". It is not "to continue" when the next screen takes the bus. A screen that
   only MENU leaves ends with "Press MENU to go back.", because the smallest panels have no
   footer to say so.
+- A prompt is drawn in `Ink::PROMPT` (`printPrompt()`, `Texts.h`): the one that starts a run
+  and the one that leads away at its end alike, and a page's line of buttons ("RIGHT: the
+  next test. LEFT: clear the ledger. MENU: back."). Never in the green of a PASS or the
+  yellow of a warning: a prompt under a FAIL is not green. A hue is used directly only where
+  a colour identifies something (`ConsoleStyle.h`).
 - A message about a failure says what was measured, and then what to check - the cheapest
   cause first, which is nearly always "Is the Model I on, and the connector seated?". It
   does not name a cause the check cannot tell from others.

@@ -159,7 +159,7 @@ void ROMDetectionConsole::_executeOnce() {
   }
 
   println();
-  printWrappedIn(*this, Ink::TEXT, TX("SELECT: does the ROM ignore writes? (3 bytes, put back)"));
+  printPrompt(*this, TX("SELECT: does the ROM ignore writes? (3 bytes, put back)"));
   printWrapped(*this, Text::pressMenuForBack());
   const __FlashStringHelper* buttons[] = {Hint::back(), F("SEL:Writes")};
   setButtonItemsF(buttons, countOf(buttons));

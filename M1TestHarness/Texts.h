@@ -5,7 +5,7 @@
 // the names of the screens (ScreenName) and the footer's hints (Hint), each
 // stored once, in flash, so that its wording cannot drift from screen to
 // screen (docs/conventions.md, section 2). Then the console's printing -
-// printWrapped() and the others, printLabel(), printVerdict() - and what a
+// printWrapped() and the others, printPrompt(), printLabel(), printVerdict() - and what a
 // menu needs of its footer, its notifications and its title's page
 // (setMenuFooter(), notifyOnEveryPanel(), showMenuPage()), and a console's
 // notifications (notifyIfShown()).
@@ -116,6 +116,11 @@ void printLineIn(ConsoleScreen& console, uint16_t ink, PackedText text);
 void printText(ConsoleScreen& console, PackedText text);
 void printLine(ConsoleScreen& console, PackedText text);
 
+// A prompt - what the operator is asked to do, and where a button leads -
+// wrapped, in Ink::PROMPT: the start of a run and the way back at its end
+// alike (docs/conventions.md, 2.5). The console is left in that ink.
+void printPrompt(ConsoleScreen& console, PackedText text);
+
 // The label in front of a value, in the ink for body text, and then the ink
 // the value is printed in (ConsoleStyle.h): "Motor timer: " and the number
 // after it in Ink::VALUE. A packed label, or an F() one.
@@ -130,7 +135,8 @@ uint8_t consoleColumns();
 // The line a result is announced with, in the ink of the outcome:
 //   === RESULT: FAIL ===
 // without its frame where that would not fit the line ("RESULT:
-// INCONCLUSIVE" on 21 columns).
+// INCONCLUSIVE" on 21 columns). The first line of a run's results
+// (docs/conventions.md, 2.1: RESULT first).
 // The console is left with the ink for body text.
 void printVerdict(ConsoleScreen& console, TestOutcome outcome);
 

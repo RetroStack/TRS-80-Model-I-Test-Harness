@@ -53,7 +53,7 @@ void showBusRefused(ConsoleScreen& screen, const __FlashStringHelper* tag) {
   printBusRefused(screen);
   logBusSkipped(tag);
   StatusLed::off();
-  printWrappedIn(screen, Ink::TEXT, Text::pressMenuForBack());
+  printPrompt(screen, Text::pressMenuForBack());
 }
 
 void showBusRefused(ConsoleScreen& screen, const __FlashStringHelper* tag, TestArea area) {

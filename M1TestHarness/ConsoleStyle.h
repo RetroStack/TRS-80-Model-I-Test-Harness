@@ -25,11 +25,12 @@ namespace Ink {
 // ---------------------------------------------------------------------------
 // Hues, as RGB565 (DisplayBasics.h).
 //
-// A hue is used directly in two cases. Where a colour identifies something:
-// the oscilloscope gives each group of signals its own. And where a text's
-// colour does not fit a role yet: those texts are the open questions of the
-// colour scheme, and searching the console screens for "Ink::RED",
-// "Ink::GREEN", "Ink::YELLOW" or "Ink::MAGENTA" lists them.
+// A hue is used directly only where a colour identifies something rather
+// than says what a text is: the oscilloscope's groups of signals, the LED's
+// colours on the Help page, the welcome screen's name of the machine, the
+// keyboard matrix's numbers. Every other text takes the ink of its role
+// below - a prompt Ink::PROMPT, never the green of a PASS or the yellow of
+// a warning (docs/conventions.md, 2.5).
 // ---------------------------------------------------------------------------
 
 constexpr uint16_t BLACK = DisplayBasics::BLACK;
@@ -52,7 +53,7 @@ constexpr uint16_t FAIL = RED;      // a fault, an error, a run that was aborted
 constexpr uint16_t WARN = YELLOW;   // a warning or notice; an inconclusive result
 constexpr uint16_t VALUE = YELLOW;  // a measured or configured value; the address column of a dump
 constexpr uint16_t STEP = CYAN;     // what the harness is doing right now; the heading of a test
-constexpr uint16_t PROMPT = CYAN;   // what the operator is asked to do
+constexpr uint16_t PROMPT = CYAN;   // what the operator is asked to do: a start's and a way back's
 constexpr uint16_t DATA = CYAN;     // bytes read from the Model I: checksums, the hex of a dump
 
 // The ink to use on this display: the one asked for, or white where the

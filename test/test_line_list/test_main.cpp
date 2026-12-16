@@ -137,8 +137,31 @@ void test_a_name_longer_than_the_piece_is_still_written() {
   TEST_ASSERT_EQUAL_UINT8(8, next);
 }
 
+// Bus Check's verdict names the one line that is stuck, at its level ("D3 is
+// stuck LOW"): the lowest line stuck HIGH of a bus, or else its lowest stuck
+// LOW, by the name every other text gives it.
+void test_the_finding_of_one_stuck_line_names_it_and_its_level() {
+  char name[LineList::MAX_NAME_LENGTH + 1];
+  TEST_ASSERT_FALSE(LineList::nameFirstStuck(LineList::dataLineName, 0x00, 0x08, name));
+  TEST_ASSERT_EQUAL_STRING("D3", name);
+  TEST_ASSERT_TRUE(LineList::nameFirstStuck(LineList::addressLineName, 0x1000, 0x0000, name));
+  TEST_ASSERT_EQUAL_STRING("A12", name);
+  TEST_ASSERT_TRUE(LineList::nameFirstStuck(LineList::addressLineName, 0x8000, 0x0000, name));
+  TEST_ASSERT_EQUAL_STRING("A15", name);
+  TEST_ASSERT_FALSE(LineList::nameFirstStuck(LineList::controlLineName, 0,
+                                             (uint16_t)(1U << (uint8_t)ControlLine::WR), name));
+  TEST_ASSERT_EQUAL_STRING("WR*", name);
+  TEST_ASSERT_TRUE(LineList::nameFirstStuck(
+      LineList::controlLineName, (uint16_t)(1U << (uint8_t)ControlLine::INT_ACK), 0, name));
+  TEST_ASSERT_EQUAL_STRING("INT_ACK*", name);
+  // Several, which the verdict does not name one by one: HIGH comes first.
+  TEST_ASSERT_TRUE(LineList::nameFirstStuck(LineList::dataLineName, 0x40, 0x01, name));
+  TEST_ASSERT_EQUAL_STRING("D6", name);
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
+  RUN_TEST(test_the_finding_of_one_stuck_line_names_it_and_its_level);
   RUN_TEST(test_lines_1_and_2_do_not_read_like_line_12);
   RUN_TEST(test_data_lines);
   RUN_TEST(test_an_empty_mask_is_an_empty_list);

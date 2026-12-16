@@ -149,9 +149,8 @@ void HardwareDetectionConsole::_executeOnce() {
 
   _displayResults(complete);
 
-  setTextInk(*this);
   println();
-  printWrapped(*this, Text::pressForWayBack());
+  printPrompt(*this, Text::pressForWayBack());
   println();
 
   if (!_onRequest) {
@@ -370,6 +369,21 @@ void HardwareDetectionConsole::_detectDRAMSize() {
 
 void HardwareDetectionConsole::_displayResults(bool complete) {
   println();
+  // The verdict first (conventions 2.1), about the settings. Quick probes
+  // that failed are the ledger's and leave it as it is, but they are said
+  // under it, where a small panel shows them: further down they are pages
+  // away. Without the bus there is no verdict: the refusal below says why.
+  if (_probed) {
+    printVerdict(*this, complete ? TestOutcome::PASS : TestOutcome::INCONCLUSIVE);
+    printWrapped(*this,
+                 complete ? TX("The settings were read.") : TX("Not every setting could be read."));
+    if (_quickProbesFailed != 0) {
+      printWrappedIn(*this, Ink::WARN,
+                     _kept ? TX("Quick probes found faults: Diagnosis names the parts.")
+                           : TX("Quick probes found faults."));
+    }
+    println();
+  }
   printLineIn(*this, Ink::STEP, TX("DETECTED"));
 
   // The board revision cannot be detected from the expansion connector. It is
@@ -441,7 +455,8 @@ void HardwareDetectionConsole::_displayResults(bool complete) {
       println();
     }
 
-    // What the quick probes found is the diagnosis's to explain.
+    // What the quick probes found is the diagnosis's to explain: the line
+    // under the verdict says so.
     printLabel(*this, TX("Quick probes: "), _quickProbesFailed == 0 ? Ink::PASS : Ink::FAIL);
     if (_quickProbesFailed == 0) {
       print(_quickProbes);
@@ -451,9 +466,6 @@ void HardwareDetectionConsole::_displayResults(bool complete) {
       printText(*this, TX(" of "));
       print(_quickProbes);
       printLine(*this, TX(" failed"));
-      if (_kept) {
-        printWrappedIn(*this, Ink::TEXT, Text::diagnosisNamesParts());
-      }
     }
     if (!_kept) {
       printWrappedIn(*this, Ink::WARN, Text::notKeptForDiagnosis());
@@ -499,11 +511,5 @@ void HardwareDetectionConsole::_displayResults(bool complete) {
   } else {
     print(Globals.getDRAMSizeKB());
     println(_dramAssumed ? F("KB (assumed)") : F("KB"));
-  }
-
-  // The result is about the settings; failed quick probes are the ledger's.
-  // Without the bus there is none.
-  if (_probed) {
-    printVerdict(*this, complete ? TestOutcome::PASS : TestOutcome::INCONCLUSIVE);
   }
 }

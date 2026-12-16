@@ -120,10 +120,10 @@ void ShieldTestConsole::_show() {
   }
 
   char names[ShieldButtons::NAMES_SIZE];
-  setTextInk(*this);
-  printWrapped(*this, TX("Press every button. Each is shown while it is down."));
+  printPrompt(*this, TX("Press every button. Each is shown while it is down."));
   println();
 
+  setTextInk(*this);
   printText(*this, TX("Down: "));
   ShieldButtons::formatNames(_buttons.down, names);
   setInk(*this, Ink::VALUE);

@@ -42,7 +42,7 @@ void ROMDumpConsole::_executeOnce() {
     printBusRefused(*this);
     logErr(TX("ROM: DUMP SKIPPED bus not available"));
     println();
-    printWrapped(*this, Text::pressMenuForBack());
+    printPrompt(*this, Text::pressMenuForBack());
     showOneHint(*this, Hint::back());
     return;
   }
@@ -97,7 +97,7 @@ void ROMDumpConsole::_executeOnce() {
                            "shows it."));
   }
   println();
-  printWrapped(*this, Text::pressMenuForBack());
+  printPrompt(*this, Text::pressMenuForBack());
   showOneHint(*this, Hint::back());
 
   if (stopped) {

@@ -26,7 +26,9 @@ struct StuckLines;
 // again.
 //
 // How it ends. It waits for the operator once: five seconds for a press of
-// RESET. In the boot chain it then moves on to hardware detection by itself,
+// RESET. Its results open with the verdict and what it found, the sections of
+// each check below (docs/conventions.md, 2.1). In the boot chain it then
+// moves on to hardware detection by itself,
 // unless the result is FAIL, which stays on the screen. Run from the menu, a
 // button leads back to it. When TEST* could not be asserted, or was not
 // released, the bus is not usable: the way on is the main menu, and nothing
@@ -61,8 +63,9 @@ class BusCheckConsole : public ConsoleScreen {
   void _releaseTest(Results& results);
   void _runResetButtonCheck(Results& results);
   ResetButtonTestResult _verifyResetButton();
-  void _printResults(const Results& results);
   void _printOverall(const Results& results, TestOutcome overall);
+  void _printOneStuck(const Results& results);
+  void _printResults(const Results& results);
   static TestOutcome _overallOf(const Results& results);
   static uint8_t _inconclusiveCount(const Results& results);
   static uint8_t _stuckLineCount(const Results& results);

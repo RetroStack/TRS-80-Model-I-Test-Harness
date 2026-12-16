@@ -203,7 +203,7 @@ void CassetteTestSuiteConsole::_runAllTests() {
     printText(*this, TX(" of "));
     print(STEP_COUNT);
     println('.');
-    printWrapped(*this, Text::pressMenuForBack());
+    printPrompt(*this, Text::pressMenuForBack());
     keepNoOutcome(TestArea::CASSETTE);  // no verdict: no mark
     logWarn(TX("Cassette: RESULT ABORTED step=%u ms=%lu"), (unsigned int)(done + 1), elapsedMs);
     // The press that stopped the run must not also leave the screen.
@@ -247,7 +247,7 @@ void CassetteTestSuiteConsole::_runAllTests() {
                     "confirmed on machines."));
   printWrapped(*this, Text::powerCycleNotice());
   println();
-  printWrappedIn(*this, Ink::TEXT, Text::pressMenuForBack());
+  printPrompt(*this, Text::pressMenuForBack());
 
   keepOutcome(TestArea::CASSETTE, outcome);
 

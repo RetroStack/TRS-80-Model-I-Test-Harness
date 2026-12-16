@@ -210,7 +210,7 @@ bool eiTakeBus(ConsoleScreen& console, BusScope& bus, const __FlashStringHelper*
   printWrappedIn(console, Ink::TEXT,
                  TX("Not run: each read at 37E0-37FF would be a write to the interface. Find "
                     "what holds WR*, then run Bus Check again."));
-  printWrappedIn(console, Ink::TEXT, Text::pressMenuForBack());
+  printPrompt(console, Text::pressMenuForBack());
   return false;
 }
 
@@ -344,9 +344,8 @@ __attribute__((noinline)) void EiCheckConsole::_runWrites() {
              "Nothing was written.");
     }
     printVerdict(*this, TestOutcome::INCONCLUSIVE);
-    setTextInk(*this);
     printWrapped(*this, why);
-    printWrapped(*this, Text::pressMenuForBack());
+    printPrompt(*this, Text::pressMenuForBack());
     return;
   }
 
@@ -362,7 +361,9 @@ __attribute__((noinline)) void EiCheckConsole::_runWrites() {
 
   eiLogWrites(result, outcome, registersFailed, drivesFailed, printerFailed, motorFailed);
 
-  // Then what was logged, on the screen.
+  // Then what was logged, on the screen: the verdict first (conventions
+  // 2.1), each check under it.
+  printVerdict(*this, outcome);
   eiPrintCheck(*this, TX("Controller idle, not ready  "), result.statusDriven);
   if (result.refused) {
     printWrappedIn(*this, Ink::WARN,
@@ -398,8 +399,7 @@ __attribute__((noinline)) void EiCheckConsole::_runWrites() {
   printLineIn(*this, Ink::TEXT, F(" ms"));
 
   println();
-  printVerdict(*this, outcome);
-  printWrappedIn(*this, Ink::TEXT, Text::pressMenuForBack());
+  printPrompt(*this, Text::pressMenuForBack());
 }
 
 __attribute__((noinline)) void EiCheckConsole::_runCheck() {
@@ -473,14 +473,9 @@ __attribute__((noinline)) void EiCheckConsole::_runCheck() {
            Text::outcomeWord(outcomeOf(ramFailed)), silent ? F(" nothing answers") : F(""));
   }
 
-  // Then the screen, in the log's order.
-  _printClock(results);
-  _printRam(results, names);
-  _printShown(results, card);
-
-  println();
+  // Then the screen: the verdict and what it means first (conventions 2.1),
+  // then each check in the log's order.
   printVerdict(*this, outcome);
-  setTextInk(*this);
   if (silent) {
     printWrapped(*this, TX("Nothing answers."));
     printWrapped(*this, Text::isInterfaceOn());
@@ -492,9 +487,13 @@ __attribute__((noinline)) void EiCheckConsole::_runCheck() {
   if (!kept && results.trusted) {
     printWrappedIn(*this, Ink::WARN, Text::notKeptForDiagnosis());
   }
+  _printClock(results);
+  _printRam(results, names);
+  _printShown(results, card);
 
   // The smallest panels have no footer to say so.
-  printWrappedIn(*this, Ink::TEXT, Text::pressMenuForBack());
+  println();
+  printPrompt(*this, Text::pressMenuForBack());
 }
 
 // The steps of _runCheck() once the bus is back, in its frame.

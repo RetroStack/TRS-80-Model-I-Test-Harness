@@ -503,7 +503,7 @@ void RAMTestSuiteConsole::runSpecializedTest(uint16_t start, uint32_t requestedL
     logErr(TX("%S: RESULT SKIPPED start=%04X length=%lu: %S"), _tag, start,
            (unsigned long)requestedLength, reason);
     StatusLed::off();
-    printWrappedIn(*this, Ink::TEXT, Text::pressMenuForBack());
+    printPrompt(*this, Text::pressMenuForBack());
     return;
   }
   const uint16_t length = (uint16_t)requestedLength;  // fits once the check has passed
@@ -887,7 +887,6 @@ void RAMTestSuiteConsole::_printSummary(bool clear) {
     }
   }
   printWrappedIn(*this, Ink::WARN, Text::powerCycleNotice());
-  setTextInk(*this);
   // The smallest panels have no footer to say so.
-  printWrapped(*this, TX("RIGHT: this summary again. MENU: back."));
+  printPrompt(*this, TX("RIGHT: this summary again. MENU: back."));
 }

@@ -243,7 +243,7 @@ void TargetConsole::_ask() {
 // it is; another target than the one set forgets what the tests recorded.
 // On the small panels, in the form of the footers they lack: a line each.
 void TargetConsole::_printPrompt() {
-  setTextInk(*this);
+  setInk(*this, Ink::PROMPT);
   if (isSmallDisplay()) {
     printLine(*this, TX("UP/DN:Change SEL:OK"));
     if (_onRequest) {

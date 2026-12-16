@@ -82,6 +82,22 @@ inline uint8_t controlLineName(uint8_t line, char* out) {
   return length;
 }
 
+// The line a finding of one stuck line names, "D3 is stuck LOW": of a bus's
+// lines found stuck HIGH and stuck LOW, the lowest stuck HIGH, or else the
+// lowest stuck LOW. Writes its name to `out` (MAX_NAME_LENGTH + 1) and
+// returns whether it is stuck HIGH. A bus with none names its line 0, LOW:
+// the caller asks only where there is one.
+inline bool nameFirstStuck(Namer namer, uint16_t stuckHigh, uint16_t stuckLow, char* out) {
+  const bool high = stuckHigh != 0;
+  const uint16_t mask = high ? stuckHigh : stuckLow;
+  uint8_t line = 0;
+  while (line < 15 && (mask & (uint16_t)(1U << line)) == 0) {
+    line++;
+  }
+  namer(line, out);
+  return high;
+}
+
 // Writes one display line of the list to `out` (terminated; `out` must hold
 // maxChars + 1 characters): the names of the lines whose bit is set in
 // `mask`, from bit `from` upwards, separated by ", ", as many as fit in

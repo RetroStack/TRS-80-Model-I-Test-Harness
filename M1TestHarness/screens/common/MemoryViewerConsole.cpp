@@ -123,7 +123,7 @@ void MemoryViewerConsole::_dump() {
   print(' ');
   printRange(*this, start, (uint16_t)(end - 1));
   println();
-  printWrapped(*this, TX("Sending to the serial port, 115200 baud. Hold MENU to stop."));
+  printPrompt(*this, TX("Sending to the serial port, 115200 baud. Hold MENU to stop."));
   showOneHint(*this, Hint::holdToStop());  // while the region is being sent
 
   // Taken under the viewer's own name, as its pages are. Refused, the log
@@ -188,7 +188,7 @@ void MemoryViewerConsole::_showPage() {
   if (end <= start) {
     // Only DRAM can be empty: its size has not been set or detected yet.
     printWrappedIn(*this, Ink::WARN, Text::dramSizeNotSet());
-    printWrappedIn(*this, Ink::TEXT, Text::pressMenuForBack());
+    printPrompt(*this, Text::pressMenuForBack());
     return;
   }
 
@@ -214,7 +214,7 @@ void MemoryViewerConsole::_showPage() {
   const __FlashStringHelper* who = (const __FlashStringHelper*)viewerNamesOf(_region).who;
   if (!bus.acquire(who)) {
     printBusRefused(*this);
-    printWrapped(*this, Text::pressMenuForBack());
+    printPrompt(*this, Text::pressMenuForBack());
     return;
   }
 

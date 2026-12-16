@@ -263,6 +263,10 @@ void printLineIn(ConsoleScreen& console, uint16_t ink, PackedText text) {
   printLine(console, text);
 }
 
+void printPrompt(ConsoleScreen& console, PackedText text) {
+  printWrappedIn(console, Ink::PROMPT, text);
+}
+
 void printLabel(ConsoleScreen& console, PackedText label, uint16_t valueInk) {
   setTextInk(console);
   printText(console, label);

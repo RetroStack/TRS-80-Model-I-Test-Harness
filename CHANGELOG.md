@@ -415,6 +415,26 @@ new, which makes it a minor version.
   Single...`. The title's page stays there, alone and whole; the larger panels keep the
   library's `7/15`. A name too long for the title's line is cut, never its page, which a
   title of 21 characters lost on a 128-pixel line of 20.
+- A result page opens with its verdict. Bus Check printed a section per check and its
+  verdict last, about four waiting pages on from the first on a 128x64 panel, with "See the
+  INCONCLUSIVE entries above" or "(see above)" on a console that cannot scroll back; HW
+  Detection, EI Check and EI Writes put theirs under every detail too. Now
+  `=== RESULT: ... ===` comes first, then what it found, then the details. Bus Check names
+  its finding: the one stuck line ("D3 is stuck LOW: check its buffer and trace."), the
+  checks that could not decide ("RESET not pressed", "INT* is LOW", "INT_ACK* is LOW",
+  "Crosstalk pairs", "TEST* floats"), or what `TEST*` or RESET did. HW Detection, whose
+  PASS is about the settings, says under it in yellow "Quick probes found faults: Diagnosis
+  names the parts." where it ended on a green PASS below a red count. Conventions 2.1 makes
+  it a rule, "RESULT first", and says that a SKIPPED run shows its refusal in place of a
+  RESULT line.
+- Bus Check stopped at `TEST*` opens its page with `=== RESULT: FAIL ===` and "Bus tests
+  aborted.", the form of every other result, where it printed "*** BUS TESTS ABORTED ***";
+  it still counts as FAIL, and the log still says `Diag: RESULT ABORTED`.
+- Every prompt is drawn in the prompt's cyan. Bus Check drew its way back in green, under a
+  FAIL too, and the one after an abort, the outward connector's and "Waiting for RESET:" in
+  yellow; the end of a run, Diagnosis's line of buttons, Target's, About's and Shield Test's
+  were white. Conventions 2.5 says so, and `ConsoleStyle.h` no longer lists texts whose
+  colour has no role.
 
 ### Report and log format
 

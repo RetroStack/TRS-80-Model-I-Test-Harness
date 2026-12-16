@@ -84,6 +84,10 @@ A test ends with one of three results:
 | FAIL | The test found a fault and says where |
 | INCONCLUSIVE | The test could not tell. It is not a pass. The screen says why: a button was not pressed in time, a line reads a level that is normal in one setup and a fault in another, the bus could not be trusted |
 
+The result comes first: once a test has run, its page opens with `=== RESULT: FAIL ===` (or
+PASS, or INCONCLUSIVE) and what it found, and the details follow, on a small panel on the
+pages after it.
+
 A run that was stopped with MENU, or that could not take the bus, has no result at all:
 `ABORTED` or `SKIPPED`. The LED goes off, and the main menu shows nothing beside the test
 until it runs again.
@@ -220,9 +224,10 @@ In order:
    the Model I is off, not connected, held in reset, or its CPU does not run. The check goes
    on either way, and what it says later starts from this.
 2. **TEST\*.** It must read HIGH before the harness pulls it, and LOW once it does. If not,
-   the bus cannot be taken: the check stops there with the likely causes, and the next
-   screen is the main menu. Its result line says ABORTED, and it counts as FAIL - in the
-   main menu, on the LED and in the report: it has measured a fault.
+   the bus cannot be taken: the check stops there, and the next screen is the main menu.
+   Its page opens with `=== RESULT: FAIL ===` and "Bus tests aborted.", then the likely
+   causes. It counts as FAIL - in the main menu, on the LED and in the report: it has
+   measured a fault. The log's line says `RESULT ABORTED`.
 3. **Data, address and control lines.** Each is checked for being stuck HIGH or stuck LOW.
 4. **Crosstalk** (experimental). Where no line is stuck, the harness pulls one line LOW at a
    time against the pull-ups on the others and notes the lines that follow it - a bridge
@@ -233,16 +238,19 @@ In order:
 6. **Reset button.** You have five seconds to press and release RESET on the Model I. The
    harness watches `SYS_RES*` go LOW and HIGH again.
 
-The results name every stuck line (`A12`, `D3`, `RD*`). Then the verdict:
+The results open with the verdict and what it found; a section for each check follows, and
+names every stuck line (`A12`, `D3`, `RD*`):
 
 - **PASS**: no stuck line, `TEST*` was released, RESET was seen.
-- **INCONCLUSIVE**: nothing is stuck, but something could not be judged. The usual one is
-  that RESET was not pressed in time. Two readings are inconclusive by nature: `INT*` LOW,
-  which is normal with an Expansion Interface attached and a fault without one, and
-  `INT_ACK*` LOW. So is a pair of lines that follow each other.
-- **FAIL**: with one stuck line, look at that line: its buffer and its trace. With several,
-  the question is what they share - first of all whether the Model I is on and the
-  connector seated, which is also what the listening step tells you.
+- **INCONCLUSIVE**: nothing is stuck, but something could not be judged, and the lines
+  under the verdict say what: "RESET not pressed", the usual one; "INT\* is LOW", which is
+  normal with an Expansion Interface attached and a fault without one; "INT_ACK\* is LOW";
+  "Crosstalk pairs", lines that follow each other; "TEST\* floats".
+- **FAIL**: with one stuck line, the verdict names it - "D3 is stuck LOW: check its buffer
+  and trace." With several, the question is what they share - first of all whether the
+  Model I is on and the connector seated, which is also what the listening step tells you.
+  With none, it says what `TEST*` or RESET did: "TEST\* stays LOW after its release.",
+  "RESET was not released.", "SYS_RES\* was LOW from the start."
 
 What it does not check is listed under "Not checked": with the crosstalk check run, a bridge
 between `WR*` and `OUT*`; where lines are stuck, the crosstalk check itself.
@@ -331,11 +339,12 @@ Diagnosis it stays on the screen until you press a button.
 | 3000-37DF, Edges | Between the ROM and the keyboard nothing answers (`3400-37DF` on a Japanese board, whose ROM socket D is at `3000`). Sixteen addresses there are read eight times each: "quiet", or how many of them read differently from one read to the next - something that drives now and then. The edges: the ROM's last byte and the first and last of video RAM drive all eight lines, the gap's first and last byte none - "as on a stock board", or "odd, see log". Shown, not judged: the quick probes ask the gap already. On a TEC board the edges say "not judged": its pull-up pack makes every line read as driven, and the quick probes do not count the ROM's place or the gap there either. `37E0-37FF` is never read here |
 | DRAM Configured | The size the DRAM tests and viewer will use. Every detection sets it until you set it in the DRAM menu; from then on it is yours. "(assumed)" when it is not what answered: no DRAM answered and the standard 16 KB was taken, or a chip with a wrong bit, or memory that repeats, ended the count and its 16K bank is counted in, so that the tests reach it |
 
-The last line is the result, `=== RESULT: PASS ===` when every probe of a setting answered.
-It is about the settings: quick probes that failed are the parts ledger's, and the line under
-them points to Diagnosis. If the result is not complete - something was inconclusive, or the
-bus could not be trusted - it says INCONCLUSIVE, the LED is yellow and the main menu shows
-`INC.`. Without the bus nothing is probed:
+The page opens with the result, `=== RESULT: PASS ===` when every probe of a setting
+answered, and the lines of the table above follow it. It is about the settings: quick probes that failed
+are the parts ledger's and leave it as it is, and a line under it, in yellow, says "Quick
+probes found faults: Diagnosis names the parts." If the result is not complete - something
+was inconclusive, or the bus could not be trusted - it says INCONCLUSIVE, the LED is yellow
+and the main menu shows `INC.`. Without the bus nothing is probed:
 the LED is off and the main menu shows nothing beside HW Detection. You can set the DRAM size and
 the lower-case modification by hand in the DRAM and Video menus.
 
