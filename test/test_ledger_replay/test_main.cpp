@@ -379,10 +379,39 @@ void test_an_earlier_ledger_is_not_replayed_for_the_last() {
              "passed= has 39 digits");
 }
 
+// The longest swap line - three digits wherever a number can have them, every
+// probe set and every socket cleared - is written whole into LINE_SIZE: the
+// sockets' text holds CLEARED_MAX of them and nothing is cut.
+void test_the_longest_swap_line_is_written_whole() {
+  SwapCheck::Swap swap;
+  swap.clear();
+  swap.pending = true;
+  swap.from = 255;
+  swap.with = 255;
+  swap.areasFailedBefore = 0x1FF;  // the nine areas the ledger keeps
+  memset(swap.ranBefore.bits, 0xFF, Probes::Set::BYTES);
+  memset(swap.failedBefore.bits, 0xFF, Probes::Set::BYTES);
+  std::string cleared;
+  for (uint8_t i = 0; i < SwapCheck::CLEARED_MAX; i++) {
+    swap.cleared[i] = 255;
+    cleared += i == 0 ? "255" : ",255";
+  }
+  swap.clearedCount = SwapCheck::CLEARED_MAX;
+  const std::string all(2 * Probes::Set::BYTES, 'F');
+  const std::string expected =
+      "Ledger: evidence swap pending=1 from=255 with=255 areas=1FF ran=" + all + " failed=" + all +
+      " cleared=" + cleared;
+
+  char line[Ledger::LINE_SIZE];
+  TEST_ASSERT_TRUE(Ledger::swapLine(line, sizeof(line), swap));
+  TEST_ASSERT_EQUAL_STRING(expected.c_str(), line);
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_a_set_is_written_byte_by_byte_the_first_first);
   RUN_TEST(test_the_evidence_lines_read_back_as_they_are_written);
+  RUN_TEST(test_the_longest_swap_line_is_written_whole);
   RUN_TEST(test_a_board_without_a_table_replays_as_logged);
   RUN_TEST(test_a_swap_offered_replays_as_logged);
   RUN_TEST(test_the_last_ledger_of_a_log_replays_as_logged);

@@ -304,7 +304,9 @@ inline bool swapLine(char* out, size_t size, const SwapCheck::Swap& swap) {
   char failed[SET_TEXT_SIZE];
   setText(swap.ranBefore, ran);
   setText(swap.failedBefore, failed);
-  char cleared[4 * SwapCheck::CLEARED_MAX + 2] = "-";
+  // Three digits and a comma a socket, the last comma's place the end: no
+  // more, so that GCC's bound on the line is the one LINE_SIZE is made for.
+  char cleared[4 * SwapCheck::CLEARED_MAX] = "-";
   size_t used = 0;
   for (uint8_t i = 0; i < swap.clearedCount && i < SwapCheck::CLEARED_MAX; i++) {
     if (i != 0) {
