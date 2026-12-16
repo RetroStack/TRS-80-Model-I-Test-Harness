@@ -204,8 +204,9 @@ void ROMDetectionConsole::_checkWrites() {
   const uint8_t changed = Detection::romWritesKept(io);  // bit n: area n kept what was written
   bus.release();
   println();
-  printLabel(*this, TX("Writes to the ROM: "), changed == 0 ? Ink::VALUE : Ink::WARN);
-  printLine(*this, changed == 0 ? TX("ignored") : TX("kept, memory answers"));
+  printLabelled(*this, TX("Writes to the ROM: "),
+                changed == 0 ? TX("ignored") : TX("kept, memory answers"),
+                changed == 0 ? Ink::VALUE : Ink::WARN);
   M1Shield.display();
   logInfo(TX("ROM: writes ignored A=%u B=%u C=%u (shown, not judged)"),
           (changed & 1) == 0 ? 1u : 0u, (changed & 2) == 0 ? 1u : 0u, (changed & 4) == 0 ? 1u : 0u);

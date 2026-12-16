@@ -348,6 +348,48 @@ void test_hw_detections_lines_fit_every_panel() {
       ConsoleFit::valueBreak(OLED, length("DRAM Configured: "), length("48KB")));
 }
 
+// The label-and-value lines of EI Check and EI Writes, the RAM suites and
+// Diagnosis, with the longest of their values: one line wherever they fit -
+// every panel of 39 columns and more - else the value under its label.
+void test_the_other_label_and_value_lines_fit_every_panel() {
+  struct Labelled {
+    const char* label;
+    const char* value;
+  };
+  const Labelled lines[] = {
+      // EI Check (EiCheckConsole.cpp)
+      {"Requests 37E0: ", "40 driven 40"},
+      {"37E1-37E3 as 37E0: ", "Yes"},
+      {"RS-232 E8-EB: ", "a card answers"},
+      {"RAM 8000: ", "nothing answers"},
+      // ROM Detection
+      {"Writes to the ROM: ", "kept, memory answers"},
+      // The RAM suites (RAMTestSuiteConsole.cpp)
+      {"Bit 3 (Z19): ", "n/a (not tested)"},
+      {"First: 4000 exp 0x55 ", "wrong bits 0x08"},
+      {"Failed passes: ", "18 of 19"},
+      // Diagnosis (DiagnosisConsole.cpp): the heading, and a suspect
+      {"PARTS LEDGER  ", "TEC 10 + EI"},
+      {"Z19 4116: ", "DRAM 4000 bit 3 ~"},
+  };
+  for (uint8_t i = 0; i < Panels::COUNT; i++) {
+    const uint8_t columns = ConsoleFit::columns(Panels::ALL[i].width);
+    for (const Labelled& line : lines) {
+      assertLabelledFits(columns, length(line.label), length(line.value), line.label);
+      if (columns >= NARROW) {
+        TEST_ASSERT_EQUAL_UINT8_MESSAGE(
+            ConsoleFit::SAME_LINE,
+            ConsoleFit::valueBreak(columns, length(line.label), length(line.value)), line.label);
+      }
+    }
+  }
+  // "Bit 3 (Z19): " and a count of up to eight digits fit 21 columns: the
+  // count stays on its line.
+  TEST_ASSERT_TRUE(ConsoleFit::fitsOnLine(OLED, length("Bit 3 (Z19): 12345678")));
+  // The drive rows are EI rows: below 32 columns the word under the label.
+  TEST_ASSERT_EQUAL_UINT8(ConsoleFit::EI_ROW, length("Drive 0 selected: READY     PASS"));
+}
+
 void test_digits_of_a_number() {
   TEST_ASSERT_EQUAL_UINT8(1, ConsoleFit::digits(0));
   TEST_ASSERT_EQUAL_UINT8(1, ConsoleFit::digits(9));
@@ -372,6 +414,7 @@ int main(int, char**) {
   RUN_TEST(test_a_steps_word_stays_on_its_line);
   RUN_TEST(test_wide_panels_keep_every_step_as_it_was);
   RUN_TEST(test_hw_detections_lines_fit_every_panel);
+  RUN_TEST(test_the_other_label_and_value_lines_fit_every_panel);
   RUN_TEST(test_digits_of_a_number);
   return UNITY_END();
 }

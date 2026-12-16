@@ -412,7 +412,10 @@ void HardwareDetectionConsole::_displayResults(bool complete) {
     if (_fittingBoards == 0) {
       printWrapped(*this, TX("Pin 39 and RAS*, CAS* fit no board together: see Bus Check."), 2);
     } else {
-      printWrapped(*this, wrong ? TX("does not fit: looks like ") : TX("looks like "), boards, 2);
+      printWrapped(
+          *this,
+          Sentence().add(wrong ? TX("does not fit: looks like ") : TX("looks like ")).add(boards),
+          2);
     }
   }
 

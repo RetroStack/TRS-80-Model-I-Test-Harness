@@ -467,6 +467,17 @@ new, which makes it a minor version.
   probes:" over "28 passed", "8000 answers," over "wrong bits 08". ROM Detection's "ROM
   Type:" follows the same rule. A line that fits keeps its form, so the larger panels show
   what they showed.
+- Diagnosis, EI Check, EI Writes and the RAM suites no longer break a word or a number on
+  the 128x64 panels either. Diagnosis printed its sentences in pieces, "NEXT: ROM Detection
+  (" over "RIGHT): decides 12 fa" and "ults", and EI Writes' drive rows were a copy of EI
+  Check's rows without their narrow form, "Drive 0 selected: REA|DY". Now a sentence put
+  together from names and numbers is broken between its words as one, read from its parts
+  where they are, with nothing copied on the ledger's deep stack; a suspect's failures go
+  under the part where the two do not fit; the drive rows put their word under the label
+  below 32 columns, as every other row of the screen does; Bus Check's section verdicts,
+  "INCONCLUSIVE (timeout)", break between words; and "Requests 37E0:", "RS-232 E8-EB:",
+  "Failed passes:" and "Writes to the ROM:" put their values under them where the two do
+  not fit. The larger panels show what they showed.
 
 ### Report and log format
 

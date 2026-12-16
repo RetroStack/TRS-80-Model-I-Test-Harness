@@ -73,9 +73,12 @@ class DiagnosisConsole::Page : public Ledger::Reader {
     if (_parts) {
       return;
     }
+    // The sentences of the page are wrapped as one, their parts read where
+    // they are (Sentence.h): nothing is put together on this deep stack.
     setInk(_console, Ink::WARN);
-    printText(_console, TX("No table of parts for "));
-    _console.println(Globals.getBoardRevisionString());
+    printWrapped(
+        _console,
+        Sentence().add(TX("No table of parts for ")).add(Globals.getBoardRevisionString()));
     printWrappedIn(_console, Ink::TEXT,
                    TX("The ledger knows the Rev G main board, with an Expansion "
                       "Interface or without, and an interface alone. If this is a "
@@ -86,8 +89,7 @@ class DiagnosisConsole::Page : public Ledger::Reader {
       char text[RevisionHints::TEXT_SIZE];
       RevisionHints::describe(boards, text, sizeof(text));
       setInk(_console, Ink::VALUE);
-      printText(_console, TX("HW Detection: looks like "));
-      _console.println(text);
+      printWrapped(_console, Sentence().add(TX("HW Detection: looks like ")).add(text));
     }
   }
 
@@ -145,32 +147,28 @@ class DiagnosisConsole::Page : public Ledger::Reader {
     }
     stayed = outcome == SwapCheck::Outcome::STAYED;
     setInk(_console, Ink::STEP);
-    printText(_console, TX("SWAPPED "));
-    _console.print(from);
-    printText(_console, TX(" AND "));
-    _console.println(with);
+    printWrapped(_console, Sentence().add(TX("SWAPPED ")).add(from).add(TX(" AND ")).add(with));
     switch (outcome) {
       case SwapCheck::Outcome::WAITING:
         runAgain = area;
         setInk(_console, Ink::PROMPT);
-        printText(_console, TX("Run again: "));
-        _console.print(Ledger::areaName((TestArea)area));
-        printLine(_console, TX(" (RIGHT)"));
+        printWrapped(_console, Sentence()
+                                   .add(TX("Run again: "))
+                                   .add(Ledger::areaName((TestArea)area))
+                                   .add(TX(" (RIGHT)")));
         break;
       case SwapCheck::Outcome::FOLLOWED:
         setInk(_console, Ink::FAIL);
-        printText(_console, TX("Now at "));
-        _console.print(with);
-        printLine(_console, TX(": it went with the chip."));
+        printWrapped(_console,
+                     Sentence().add(TX("Now at ")).add(with).add(TX(": it went with the chip.")));
         printWrappedIn(_console, Ink::TEXT,
                        TX("The chip in that socket now is the faulty one. Replace it, "
                           "then clear the ledger (LEFT)."));
         break;
       case SwapCheck::Outcome::STAYED:
         setInk(_console, Ink::WARN);
-        printText(_console, TX("Still at "));
-        _console.print(from);
-        printLine(_console, TX(", with another chip."));
+        printWrapped(_console,
+                     Sentence().add(TX("Still at ")).add(from).add(TX(", with another chip.")));
         printWrappedIn(_console, Ink::TEXT,
                        TX("The chip that was there is good. Left are its socket, the "
                           "solder and traces there, and the other suspects."));
@@ -216,13 +214,18 @@ class DiagnosisConsole::Page : public Ledger::Reader {
     setInk(_console, Ink::VALUE);
     _console.print(part);
     setTextInk(_console);
+    uint8_t used = (uint8_t)(strlen(part) + 2);
     if (value[0] != '\0') {
       _console.print(' ');
       _console.print(value);
+      used = (uint8_t)(used + 1 + strlen(value));
     }
     _console.print(F(": "));
+    // What it explains on the line, or on the next one, indented, where the
+    // two do not fit (printLabelled(), Texts.h). " ~": one fault of it does
+    // not explain everything that failed.
+    breakForValue(_console, used, (uint8_t)(strlen(explains) + (alone ? 0 : 2)));
     _console.print(explains);
-    // One fault of it does not explain everything that failed.
     _console.println(alone ? F("") : F(" ~"));
     _partial = _partial || !alone;
     // "D3 held low +7": the first failure and how many more (LedgerText).
@@ -252,8 +255,7 @@ class DiagnosisConsole::Page : public Ledger::Reader {
                                                                : TX("FAILED"));
     }
     setTextInk(_console);
-    _console.print(' ');
-    _console.println(what);
+    printWrappedRam(_console, what, 1);
   }
 
   void next(Diagnosis::Test test, uint16_t decides, uint8_t then) override {
@@ -274,11 +276,12 @@ class DiagnosisConsole::Page : public Ledger::Reader {
     }
     _console.println();
     setInk(_console, Ink::PROMPT);
-    printText(_console, TX("NEXT: "));
-    _console.print(Ledger::testName(test));
-    printText(_console, TX(" (RIGHT): decides "));
-    _console.print(decides);
-    printLine(_console, TX(" faults"));
+    printWrapped(_console, Sentence()
+                               .add(TX("NEXT: "))
+                               .add(Ledger::testName(test))
+                               .add(TX(" (RIGHT): decides "))
+                               .add(decides)
+                               .add(TX(" faults")));
   }
 
   void stateBegin(Diagnosis::PartState state, uint8_t count) override {
@@ -407,16 +410,14 @@ void DiagnosisConsole::_printSwap() {
   logInfo(TX("Swap: offered %s and %s (%s)"), from, with, value);
 
   setInk(*this, Ink::STEP);
-  printText(*this, TX("SWAP "));
-  print(from);
-  printText(*this, TX(" AND "));
-  println(with);
+  printWrapped(*this, Sentence().add(TX("SWAP ")).add(from).add(TX(" AND ")).add(with));
   setTextInk(*this);
-  printText(*this, TX("Both are "));
-  print(value);
-  print(F("; "));
-  print(with);
-  printLine(*this, TX(" is tested good."));
+  printWrapped(*this, Sentence()
+                          .add(TX("Both are "))
+                          .add(value)
+                          .add(F("; "))
+                          .add(with)
+                          .add(TX(" is tested good.")));
   println();
   printWrapped(*this, onInterface ? TX("1. Switch the Expansion Interface off, and the Model I.")
                                   : TX("1. Switch the Model I off."));
@@ -483,14 +484,18 @@ void DiagnosisConsole::_executeOnce() {
   // Whose parts: the main board that is set, an Expansion Interface's, or
   // those of both.
   const Target::Kind target = Globals.getTarget();
+  // Its value under it where the two do not fit (printLabelled()).
   setInk(*this, Ink::STEP);
-  printText(*this, TX("PARTS LEDGER  "));
-  if (target == Target::Kind::EI_ALONE) {
-    println(Globals.getTargetString());
-  } else {
-    print(Globals.getBoardRevisionString());
-    println(target == Target::Kind::MODEL_I_WITH_EI ? F(" + EI") : F(""));
-  }
+  const PackedText heading = TX("PARTS LEDGER  ");
+  printText(*this, heading);
+  const __FlashStringHelper* whose = target == Target::Kind::EI_ALONE
+                                         ? Globals.getTargetString()
+                                         : Globals.getBoardRevisionString();
+  const __FlashStringHelper* withEi = target == Target::Kind::MODEL_I_WITH_EI ? F(" + EI") : F("");
+  breakForValue(*this, textLength(heading),
+                (uint8_t)(strlen_P((PGM_P)whose) + strlen_P((PGM_P)withEi)));
+  print(whose);
+  println(withEi);
 
   // After a swap nothing is recorded either, and the ledger says what to
   // run again.
@@ -535,11 +540,12 @@ void DiagnosisConsole::_executeOnce() {
     println();
     setInk(*this, Ink::PROMPT);
     if (_next == SwapCheck::NO_AREA) {
-      printLine(*this, TX("NEXT: nothing is left to ask."));
+      printWrapped(*this, TX("NEXT: nothing is left to ask."));
     } else {
-      printText(*this, TX("NEXT: "));
-      print(Ledger::areaName((TestArea)_next));
-      printLine(*this, TX(" (RIGHT): tests every cell"));
+      printWrapped(*this, Sentence()
+                              .add(TX("NEXT: "))
+                              .add(Ledger::areaName((TestArea)_next))
+                              .add(TX(" (RIGHT): tests every cell")));
     }
   }
 
@@ -568,8 +574,7 @@ void DiagnosisConsole::_executeOnce() {
 #endif
   }
   if (_offerFrom != SwapCheck::NO_PART) {
-    printText(*this, TX("SELECT: swap "));
-    println(page.offer);
+    printWrapped(*this, Sentence().add(TX("SELECT: swap ")).add(page.offer));
   }
   _showFooter();
 }

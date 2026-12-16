@@ -308,8 +308,7 @@ void BusCheckConsole::_printPass() {
 }
 
 void BusCheckConsole::_printFinding(uint16_t ink, PackedText verdict, PackedText explanation) {
-  setInk(*this, ink);
-  printLine(*this, verdict);
+  printWrappedIn(*this, ink, verdict, 2);
   printWrappedIn(*this, Ink::TEXT, explanation, 2);
 }
 
@@ -879,10 +878,10 @@ void BusCheckConsole::_printResults(const Results& results) {
     }
   } else if (results.control.intLow || results.control.intAckLow) {
     if (results.control.intLow) {
-      _printFinding(Ink::WARN, TX("  INCONCLUSIVE (INT* is LOW)"), _intLowText());
+      _printFinding(Ink::WARN, TX("INCONCLUSIVE (INT* is LOW)"), _intLowText());
     }
     if (results.control.intAckLow) {
-      _printFinding(Ink::WARN, TX("  INCONCLUSIVE (INT_ACK* is LOW)"),
+      _printFinding(Ink::WARN, TX("INCONCLUSIVE (INT_ACK* is LOW)"),
                     TX("INT_ACK* should read HIGH while the Z80 is off its bus. Check the line "
                        "for a short to GND, then the gate that drives it (Z73 on US boards)."));
     }
@@ -908,7 +907,7 @@ void BusCheckConsole::_printResults(const Results& results) {
     if (crosstalk.count == 0) {
       _printPass();
     } else {
-      printLineIn(*this, Ink::WARN, TX("  INCONCLUSIVE (lines follow)"));
+      printWrappedIn(*this, Ink::WARN, TX("INCONCLUSIVE (lines follow)"), 2);
       for (uint8_t i = 0; i < crosstalk.count; i++) {
         char name[LineList::MAX_NAME_LENGTH + 1];
         printText(*this, TX("    "));
@@ -944,12 +943,12 @@ void BusCheckConsole::_printResults(const Results& results) {
 
   _printSectionTitle(TX("TEST* Release:"));
   if (results.testRelease == TestOutcome::FAIL) {
-    _printFinding(Ink::FAIL, TX("  FAIL (still LOW)"),
+    _printFinding(Ink::FAIL, TX("FAIL (still LOW)"),
                   TX("TEST* reads LOW after the harness let go of it: the Z80 is still held off "
                      "its bus. Check TEST* for a short to GND and for an expansion device that "
                      "holds it."));
   } else if (results.testRelease == TestOutcome::INCONCLUSIVE) {
-    _printFinding(Ink::WARN, TX("  INCONCLUSIVE (floating)"),
+    _printFinding(Ink::WARN, TX("INCONCLUSIVE (floating)"),
                   TX("TEST* read both HIGH and LOW once it was let go: nothing pulls it up."));
     printWrapped(*this, Text::isModelIOn(), 2);
   } else {
@@ -958,20 +957,19 @@ void BusCheckConsole::_printResults(const Results& results) {
 
   _printSectionTitle(TX("Reset Button Test:"));
   if (!results.resetRun) {
-    printLineIn(*this, Ink::TEXT, TX("  not run (no Model I)"));
+    printWrappedIn(*this, Ink::TEXT, TX("not run (no Model I)"), 2);
   } else if (results.reset.outcome == TestOutcome::FAIL && results.reset.pressSeen) {
     // The press was seen, the release was not.
-    _printFinding(Ink::FAIL, TX("  FAIL (not released)"),
+    _printFinding(Ink::FAIL, TX("FAIL (not released)"),
                   TX("RESET held over 5 s, or SYS_RES* is stuck. Re-run and release promptly."));
   } else if (results.reset.outcome == TestOutcome::FAIL) {
     // SYS_RES* was LOW before the prompt and stayed LOW.
-    _printFinding(Ink::FAIL, TX("  FAIL (SYS_RES* LOW)"),
+    _printFinding(Ink::FAIL, TX("FAIL (SYS_RES* LOW)"),
                   TX("SYS_RES* stayed LOW for 5 s from before the prompt: RESET is held, or its "
                      "switch or line is stuck."));
   } else if (results.reset.outcome == TestOutcome::INCONCLUSIVE) {
     // Inconclusive: timeout, but not a hardware issue
-    _printFinding(Ink::WARN, TX("  INCONCLUSIVE (timeout)"),
-                  TX("RESET was not pressed within 5 s."));
+    _printFinding(Ink::WARN, TX("INCONCLUSIVE (timeout)"), TX("RESET was not pressed within 5 s."));
   } else {
     // Test completed successfully
     _printPass();

@@ -19,6 +19,7 @@
 
 #include "./Notices.h"
 #include "./PackedTexts.h"
+#include "./Sentence.h"
 #include "./test_types.h"
 
 class ConsoleScreen;
@@ -161,9 +162,9 @@ void printStepResult(ConsoleScreen& console, uint8_t used, PackedText result);
 
 // The same for a text in RAM: a sentence with a number in it.
 void printWrappedRam(ConsoleScreen& console, const char* text, uint8_t indent = 0);
-// A packed lead and a text in RAM after it, broken into lines as one
-// sentence, with nothing copied: "looks like " and "Rev A, D or E".
-void printWrapped(ConsoleScreen& console, PackedText lead, const char* text, uint8_t indent);
+// A sentence of parts, broken into lines as one, with nothing copied
+// (Sentence.h): "looks like " and "Rev A, D or E".
+void printWrapped(ConsoleScreen& console, const Sentence& sentence, uint8_t indent = 0);
 // The console's columns on this display (ConsoleFit.h).
 uint8_t consoleColumns();
 

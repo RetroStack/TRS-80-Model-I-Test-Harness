@@ -772,15 +772,24 @@ void RAMTestSuiteConsole::_printBanks(bool& everyBitWrong) {
     }
     bool allWrong = true;
     for (uint8_t b = 0; b < 8; b++) {
+      // "Bit 3 (Z19): 12": 13 characters and a count, which fits 21 columns
+      // up to eight digits. "n/a (not tested)" goes under it where it does
+      // not fit (printLabelled(), Texts.h).
       setTextInk(*this);
-      printText(*this, TX("Bit "));
+      const PackedText bit = TX("Bit ");
+      printText(*this, bit);
       print(b);
       print(F(" ("));
-      print((const __FlashStringHelper*)RamIcNames::bankAt(banks, bank)->ics[b]);
+      const __FlashStringHelper* ic =
+          (const __FlashStringHelper*)RamIcNames::bankAt(banks, bank)->ics[b];
+      print(ic);
       print(F("): "));
       if ((_testedBits & (1 << b)) == 0) {
         // Not memory in this range, so not compared and not counted.
-        printLineIn(*this, Ink::WARN, TX("n/a (not tested)"));
+        const PackedText untested = TX("n/a (not tested)");
+        breakForValue(*this, (uint8_t)(textLength(bit) + 1 + 2 + strlen_P((PGM_P)ic) + 3),
+                      textLength(untested));
+        printLineIn(*this, Ink::WARN, untested);
         continue;
       }
       const uint32_t errors = _bankTotals.bitErrors[bank][b];
@@ -805,16 +814,16 @@ void RAMTestSuiteConsole::_printSummary(bool clear) {
   bool everyBitWrong = false;
   if (run.stopped) {
     printNoVerdict(*this, Text::aborted());
-    printText(*this, TX("Stopped in pass "));
-    print(run.started);
-    printText(*this, TX(" of "));
-    print(run.passesToRun);
-    printLine(*this, TX("; no verdict."));
+    printWrapped(*this, Sentence()
+                            .add(TX("Stopped in pass "))
+                            .add(run.started)
+                            .add(TX(" of "))
+                            .add(run.passesToRun)
+                            .add(TX("; no verdict.")));
     if (run.totalErrors != 0) {
       _printBanks(everyBitWrong);  // what the passes that ran counted
     }
-    printText(*this, TX("Wrong reads until then: "));
-    println(run.totalErrors);
+    printWrapped(*this, Sentence().add(TX("Wrong reads until then: ")).add(run.totalErrors));
   } else {
     printVerdict(*this, run.outcome);
     printRange(*this, _rangeStart, (uint16_t)(_rangeStart + (run.length - 1)));
@@ -843,24 +852,42 @@ void RAMTestSuiteConsole::_printSummary(bool clear) {
     } else if (run.outcome == TestOutcome::FAIL) {
       // Where the first wrong read was: a count alone cannot tell one stuck
       // cell from a row of them.
-      printText(*this, TX("First: "));
+      // "First: 4000 exp 0x55 wrong bits 0x08": on 21 columns the bits on
+      // the next line.
+      const PackedText first = TX("First: ");
+      const PackedText expected = TX(" exp 0x");
+      const PackedText bits = TX("wrong bits 0x");
+      printText(*this, first);
       printHex(*this, run.firstAddress, 4);
-      printText(*this, TX(" exp 0x"));
+      printText(*this, expected);
       printHex(*this, run.firstExpected, 2);
-      printText(*this, TX(" wrong bits 0x"));
+      print(' ');
+      breakForValue(*this, (uint8_t)(textLength(first) + 4 + textLength(expected) + 2 + 1),
+                    (uint8_t)(textLength(bits) + 2));
+      printText(*this, bits);
       printHex(*this, run.firstDiff, 2);
       println();
 
       // Which passes found something: an algorithm looks for one kind of
       // fault, and a chip that is dead fails them all.
       if (run.passesToRun > 1) {
-        printText(*this, TX("Failed passes: "));
+        // "Failed passes: 3 of 19", the count under its label where the two
+        // do not fit.
+        const PackedText failedPasses = TX("Failed passes: ");
         if (run.failed == _passes) {
-          printText(*this, TX("all "));
+          const PackedText all = TX("all ");
+          printLabelFor(*this, failedPasses, Ink::TEXT,
+                        (uint8_t)(textLength(all) + ConsoleFit::digits(run.passesToRun)));
+          printText(*this, all);
           println(run.passesToRun);
         } else {
-          print(RamTests::passCount(run.failed));
-          printText(*this, TX(" of "));
+          const PackedText of = TX(" of ");
+          const uint8_t failedCount = RamTests::passCount(run.failed);
+          printLabelFor(*this, failedPasses, Ink::TEXT,
+                        (uint8_t)(ConsoleFit::digits(failedCount) + textLength(of) +
+                                  ConsoleFit::digits(run.passesToRun)));
+          print(failedCount);
+          printText(*this, of);
           println(run.passesToRun);
           for (uint8_t pass = 0; pass < RamTests::PASS_COUNT; pass++) {
             if (RamTests::hasPass(run.failed, pass)) {

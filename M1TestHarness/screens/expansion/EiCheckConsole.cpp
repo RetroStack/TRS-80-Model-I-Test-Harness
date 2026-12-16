@@ -62,8 +62,17 @@ const __FlashStringHelper* eiWritesWho() {
 const char EI_WRITES_AGAIN[] PROGMEM = "RIGHT again: start";
 static_assert(fitsNotification(sizeof(EI_WRITES_AGAIN)), "a notification (Texts.h)");
 
-// One check's line: what it is, PASS or FAIL. Not a verdict (printVerdict(),
-// Texts.h).
+// The end of a check's line: PASS or FAIL, in its ink. Not a verdict
+// (printVerdict(), Texts.h).
+void eiPrintWord(ConsoleScreen& console, bool passed) {
+  setInk(console, passed ? Ink::PASS : Ink::FAIL);
+  console.println(passed ? Text::outcomeWord(TestOutcome::PASS)
+                         : Text::outcomeWord(TestOutcome::FAIL));
+}
+
+// One check's line: what it is, a label padded to 28 columns, and its word.
+// Below ConsoleFit::EI_ROW columns the label goes alone, wrapped, and the
+// word under it.
 void eiPrintCheck(ConsoleScreen& console, PackedText what, bool passed) {
   setTextInk(console);
   if (ConsoleFit::eiRowOnOneLine(consoleColumns())) {
@@ -72,16 +81,29 @@ void eiPrintCheck(ConsoleScreen& console, PackedText what, bool passed) {
     printWrapped(console, what);  // the label alone, the word under it
     console.print(F("  "));
   }
-  setInk(console, passed ? Ink::PASS : Ink::FAIL);
-  console.println(passed ? Text::outcomeWord(TestOutcome::PASS)
-                         : Text::outcomeWord(TestOutcome::FAIL));
+  eiPrintWord(console, passed);
 }
 
+// The same for a label in RAM: a drive's row, "Drive 0 selected: READY".
+void eiPrintCheckRam(ConsoleScreen& console, const char* what, bool passed) {
+  setTextInk(console);
+  if (ConsoleFit::eiRowOnOneLine(consoleColumns())) {
+    console.print(what);
+  } else {
+    printWrappedRam(console, what);
+    console.print(F("  "));
+  }
+  eiPrintWord(console, passed);
+}
+
+// "Requests 37E0: 00 driven 40", the value under its label where the two do
+// not fit (printLabelled(), Texts.h).
 void eiPrintStatus(ConsoleScreen& console, PackedText what, const EiChecks::Status& status) {
-  printLabel(console, what, Ink::DATA);
+  const PackedText driven = TX(" driven ");
+  printLabelFor(console, what, Ink::DATA, (uint8_t)(2 + textLength(driven) + 2));
   printHex(console, status.value, 2);
   setTextInk(console);
-  printText(console, TX(" driven "));
+  printText(console, driven);
   printHex(console, status.driven, 2);
   console.println();
 }
@@ -125,20 +147,33 @@ __attribute__((noinline)) void eiLogBank(RamIcNames::RamBanks names, uint8_t ban
 __attribute__((noinline)) void eiPrintBank(ConsoleScreen& console, RamIcNames::RamBanks names,
                                            uint8_t bank, const EiChecks::Bank& found) {
   setTextInk(console);
-  printText(console, TX("RAM "));
+  const PackedText ram = TX("RAM ");
+  printText(console, ram);
   printHex(console, EiChecks::bankStart(bank), 4);
   console.print(F(": "));
+  const uint8_t used = (uint8_t)(textLength(ram) + 4 + 2);
   if (!found.answers) {
-    printLine(console, TX("nothing answers"));
+    const PackedText none = TX("nothing answers");
+    breakForValue(console, used, textLength(none));
+    printLine(console, none);
   } else if (found.wrong == 0) {
     setInk(console, Ink::PASS);
     console.println(Text::outcomeWord(TestOutcome::PASS));
   } else {
     setInk(console, Ink::FAIL);
-    console.print(Text::outcomeWord(TestOutcome::FAIL));
+    const __FlashStringHelper* fail = Text::outcomeWord(TestOutcome::FAIL);
+    console.print(fail);
     char ics[EI_CHIPS_SIZE];
     eiWrongChips(names, bank, found.wrong, ics);
-    console.println(ics);
+    // The chips after the word where they fit; else under it, wrapped
+    // between their names.
+    if (ConsoleFit::fitsOnLine(consoleColumns(),
+                               (uint16_t)(used + strlen_P((PGM_P)fail) + strlen(ics)))) {
+      console.println(ics);
+    } else {
+      console.println();
+      printWrappedRam(console, ics + 1, 2);
+    }
   }
 }
 
@@ -380,11 +415,7 @@ __attribute__((noinline)) void EiCheckConsole::_runWrites() {
     char label[29];
     strcpy_P(label, PSTR("Drive 0 selected: READY     "));
     label[6] = (char)('0' + drive);
-    setTextInk(*this);
-    print(label);
-    const bool passed = (result.drives & (1 << drive)) != 0;
-    setInk(*this, passed ? Ink::PASS : Ink::FAIL);
-    println(Text::outcomeWord(outcomeOf(!passed)));
+    eiPrintCheckRam(*this, label, (result.drives & (1 << drive)) != 0);
   }
   eiPrintCheck(*this, TX("37E4 leaves the drive       "), result.cassetteApart);
   if (result.printerAsked && result.printerSeen) {
@@ -565,9 +596,21 @@ void EiCheckConsole::_printClock(const CheckResults& results) {
   }
   eiPrintCheck(*this, TX("INT* low when it asks       "), clock.intFollows);
   eiPrintCheck(*this, TX("INT* let go by the read     "), clock.intReleased);
-  printLabel(*this, TX("Asks "), Ink::VALUE);
-  print(clock.ticks);
-  printLabel(*this, TX(" times a second: "), rate == EiChecks::Rate::RIGHT ? Ink::PASS : Ink::FAIL);
+  // As a check's row: below ConsoleFit::EI_ROW columns the label wrapped,
+  // in one ink, and the word under it.
+  const PackedText asks = TX("Asks ");
+  const PackedText perSecond = TX(" times a second: ");
+  const uint16_t rateInk = rate == EiChecks::Rate::RIGHT ? Ink::PASS : Ink::FAIL;
+  if (ConsoleFit::eiRowOnOneLine(consoleColumns())) {
+    printLabel(*this, asks, Ink::VALUE);
+    print(clock.ticks);
+    printLabel(*this, perSecond, rateInk);
+  } else {
+    setTextInk(*this);
+    printWrapped(*this, Sentence().add(asks).add(clock.ticks).add(perSecond));
+    print(F("  "));
+    setInk(*this, rateInk);
+  }
   println(rate == EiChecks::Rate::RIGHT    ? Text::outcomeWord(TestOutcome::PASS)
           : rate == EiChecks::Rate::NONE   ? F("never")
           : rate == EiChecks::Rate::ALWAYS ? F("INT* is held")
@@ -594,13 +637,13 @@ void EiCheckConsole::_printShown(const CheckResults& results, Rs232Check::Verdic
   eiPrintStatus(*this, TX("Floppy 37EC: "), results.floppy);
   eiPrintStatus(*this, TX("Requests 37E0: "), results.requests);
   const bool allAliases = results.aliases == EiAliases::ALL;
-  printLabel(*this, TX("37E1-37E3 as 37E0: "), allAliases ? Ink::VALUE : Ink::WARN);
-  println(Text::yesNo(allAliases));
-  printLabel(*this, TX("RS-232 E8-EB: "),
-             card == Rs232Check::Verdict::ODDLY ? Ink::WARN : Ink::VALUE);
-  printLine(*this, card == Rs232Check::Verdict::NO_CARD   ? TX("no card")
-                   : card == Rs232Check::Verdict::ANSWERS ? TX("a card answers")
-                                                          : TX("answers oddly"));
+  printLabelled(*this, TX("37E1-37E3 as 37E0: "), Text::yesNo(allAliases),
+                allAliases ? Ink::VALUE : Ink::WARN);
+  printLabelled(*this, TX("RS-232 E8-EB: "),
+                card == Rs232Check::Verdict::NO_CARD   ? TX("no card")
+                : card == Rs232Check::Verdict::ANSWERS ? TX("a card answers")
+                                                       : TX("answers oddly"),
+                card == Rs232Check::Verdict::ODDLY ? Ink::WARN : Ink::VALUE);
 }
 
 Screen* EiCheckConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {

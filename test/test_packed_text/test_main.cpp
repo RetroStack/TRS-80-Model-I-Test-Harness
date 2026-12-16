@@ -9,6 +9,8 @@
 #include <unity.h>
 
 #include "PackedTexts.cpp"  // the packed texts, as the firmware has them
+#include "Panels.h"
+#include "Sentence.h"
 #include "TextWrap.h"
 #include "texts.h"
 
@@ -264,6 +266,117 @@ void test_a_long_line_is_cut_as_vsnprintf_cuts_it() {
   TEST_FAIL_MESSAGE("no format with one text in it");
 }
 
+namespace {
+
+// What a reader gives, to its end.
+void readAll(SentenceReader& reader, char* out, size_t size) {
+  size_t length = 0;
+  for (char c = reader.next(); c != '\0' && length + 1 < size; c = reader.next()) {
+    out[length++] = c;
+  }
+  out[length] = '\0';
+}
+
+const __FlashStringHelper* flash(const char* text) {
+  return reinterpret_cast<const __FlashStringHelper*>(text);  // the host has one memory
+}
+
+}  // namespace
+
+// A sentence is read as one text, its parts where they are - packed, in
+// flash, in RAM - and its numbers as their digits (Sentence.h): Diagnosis's
+// "NEXT:" line, put together from five parts with nothing copied.
+void test_a_sentence_reads_its_parts_as_one_text() {
+  char part[] = "Z19";
+  Sentence sentence;
+  sentence.add(TX("NEXT: "))
+      .add(flash("ROM Detection"))
+      .add(TX(" (RIGHT): decides "))
+      .add((uint32_t)12)
+      .add(TX(" faults"));
+  SentenceReader reader(sentence);
+  char out[80];
+  readAll(reader, out, sizeof(out));
+  TEST_ASSERT_EQUAL_STRING("NEXT: ROM Detection (RIGHT): decides 12 faults", out);
+  TEST_ASSERT_EQUAL_CHAR('\0', reader.next());  // and the end again
+
+  Sentence ram;
+  ram.add(TX("Now at ")).add(part).add(TX(": it went with the chip."));
+  SentenceReader again(ram);
+  readAll(again, out, sizeof(out));
+  TEST_ASSERT_EQUAL_STRING("Now at Z19: it went with the chip.", out);
+}
+
+// A number is its digits, from 0 to the largest count a RAM suite keeps; a
+// part beyond Sentence::PARTS is left out, not written past the end.
+void test_a_sentences_numbers_and_its_last_part() {
+  const uint32_t numbers[] = {0, 7, 10, 65535, 4294967295u};
+  const char* const digits[] = {"0", "7", "10", "65535", "4294967295"};
+  for (uint8_t i = 0; i < 5; i++) {
+    Sentence sentence;
+    sentence.add(numbers[i]);
+    SentenceReader reader(sentence);
+    char out[16];
+    readAll(reader, out, sizeof(out));
+    TEST_ASSERT_EQUAL_STRING(digits[i], out);
+  }
+  Sentence full;
+  for (uint8_t i = 0; i < Sentence::PARTS + 1; i++) {
+    full.add((uint32_t)i);
+  }
+  TEST_ASSERT_EQUAL_UINT8(Sentence::PARTS, full.count());
+  SentenceReader reader(full);
+  char out[16];
+  readAll(reader, out, sizeof(out));
+  TEST_ASSERT_EQUAL_STRING("01234", out);
+  // An empty sentence is an empty text.
+  Sentence none;
+  SentenceReader empty(none);
+  TEST_ASSERT_EQUAL_CHAR('\0', empty.next());
+}
+
+// One text of each kind reads as it is.
+void test_a_reader_of_one_text_reads_it_whole() {
+  char out[40];
+  SentenceReader packed(TX("Did not pass:"), Sentence::PACKED);
+  readAll(packed, out, sizeof(out));
+  TEST_ASSERT_EQUAL_STRING("Did not pass:", out);
+  SentenceReader inFlash("Rev G", Sentence::FLASH);
+  readAll(inFlash, out, sizeof(out));
+  TEST_ASSERT_EQUAL_STRING("Rev G", out);
+  SentenceReader inRam("Z19 with Z18 (4116)", Sentence::RAM);
+  readAll(inRam, out, sizeof(out));
+  TEST_ASSERT_EQUAL_STRING("Z19 with Z18 (4116)", out);
+}
+
+// Diagnosis's sentences break between their words on every panel, as the
+// text they read as: "NEXT: ROM Detection (RIGHT): decides 12 faults" was
+// printed in parts and broke at the character on 21 columns ("NEXT: ROM
+// Detection (|RIGHT): decides 12 fa|ults").
+void test_diagnosis_sentences_wrap_as_their_text_on_every_panel() {
+  char with[] = "Z18";
+  char offer[] = "Z19 with Z18 (4116)";
+  for (uint8_t i = 0; i < Panels::COUNT; i++) {
+    const uint8_t columns = (uint8_t)((Panels::ALL[i].width - 2) / 6);
+    Sentence next;
+    next.add(TX("NEXT: "))
+        .add(flash("ROM Detection"))
+        .add(TX(" (RIGHT): decides "))
+        .add((uint32_t)12)
+        .add(TX(" faults"));
+    SentenceReader nextReader(next);
+    requireSameLines(nextReader, "NEXT: ROM Detection (RIGHT): decides 12 faults", columns, 0);
+    Sentence swap;
+    swap.add(TX("SELECT: swap ")).add(offer);
+    SentenceReader swapReader(swap);
+    requireSameLines(swapReader, "SELECT: swap Z19 with Z18 (4116)", columns, 0);
+    Sentence followed;
+    followed.add(TX("Now at ")).add(with).add(TX(": it went with the chip."));
+    SentenceReader followedReader(followed);
+    requireSameLines(followedReader, "Now at Z18: it went with the chip.", columns, 2);
+  }
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_the_compilers_hash_is_the_generators);
@@ -274,5 +387,9 @@ int main(int, char**) {
   RUN_TEST(test_the_window_breaks_awkward_texts_as_firstLineOf);
   RUN_TEST(test_every_format_formats_as_vsnprintf);
   RUN_TEST(test_a_long_line_is_cut_as_vsnprintf_cuts_it);
+  RUN_TEST(test_a_sentence_reads_its_parts_as_one_text);
+  RUN_TEST(test_a_sentences_numbers_and_its_last_part);
+  RUN_TEST(test_a_reader_of_one_text_reads_it_whole);
+  RUN_TEST(test_diagnosis_sentences_wrap_as_their_text_on_every_panel);
   return UNITY_END();
 }

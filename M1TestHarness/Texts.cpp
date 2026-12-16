@@ -127,39 +127,6 @@ uint8_t consoleColumns() {
 
 namespace {
 
-// A text in flash, in RAM or packed - or a packed one and one in RAM after
-// it - read forward a character at a time: what printWrapped() breaks into
-// lines. One kind of reader for them all, so that the line breaker is in
-// the firmware once.
-class TextSource {
- public:
-  enum Kind : uint8_t { FLASH, RAM, PACKED, PACKED_THEN_RAM };
-
-  TextSource(const char* plain, PackedText packed, Kind kind)
-      : _plain(plain), _packed(packed), _kind(kind) {}
-
-  // The next character; '\0' at the end, and again after it.
-  char next() {
-    if (_kind >= PACKED) {
-      const char c = _packed.next();
-      if (c != '\0' || _kind == PACKED) {
-        return c;
-      }
-      _kind = RAM;  // the packed lead has ended: the text in RAM follows it
-    }
-    const char c = _kind == FLASH ? (char)pgm_read_byte(_plain) : *_plain;
-    if (c != '\0') {
-      _plain++;
-    }
-    return c;
-  }
-
- private:
-  const char* _plain;
-  TextReader _packed;
-  Kind _kind;
-};
-
 // The columns a line has after `indent`, which is made 0 on a display that
 // has no room for it.
 uint8_t columnsAfter(uint8_t& indent) {
@@ -170,23 +137,26 @@ uint8_t columnsAfter(uint8_t& indent) {
   return (uint8_t)(columns - indent);
 }
 
-// A text, broken for the columns there are after `indent`, each line after
-// `indent` spaces. Each line is read into its place in `piece`, after the
+// A text of `kind`, or a sentence where `sentence` is not null, broken for
+// the columns there are after `indent`, each line after `indent` spaces. One
+// reader for them all (Sentence.h), so that the line breaker is in the
+// firmware once. Each line is read into its place in `piece`, after the
 // indent, and goes to the console from there in one piece: it draws a piece
 // faster than the characters one by one.
-__attribute__((noinline)) void printLines(ConsoleScreen& console, const char* plain,
-                                          PackedText packed, TextSource::Kind kind,
+__attribute__((noinline)) void printLines(ConsoleScreen& console, const void* text,
+                                          Sentence::Kind kind, const Sentence* sentence,
                                           uint8_t indent) {
-  TextSource source(plain, packed, kind);
+  SentenceReader source =
+      sentence != nullptr ? SentenceReader(*sentence) : SentenceReader(text, kind);
   const uint8_t columns = columnsAfter(indent);
   char piece[ConsoleFit::MAX_COLUMNS + 1];
   memset(piece, ' ', indent);
-  TextWrap::Window<TextSource> text(source, piece + indent, (uint8_t)(sizeof(piece) - indent));
-  while (text(0) != 0) {
-    const TextWrap::Line line = TextWrap::firstLineAt(text, columns);
+  TextWrap::Window<SentenceReader> lines(source, piece + indent, (uint8_t)(sizeof(piece) - indent));
+  while (lines(0) != 0) {
+    const TextWrap::Line line = TextWrap::firstLineAt(lines, columns);
     console.write((const uint8_t*)piece, (size_t)(indent + line.length));
     console.println();
-    text.advance(line.next);
+    lines.advance(line.next);
   }
 }
 
@@ -218,7 +188,7 @@ __attribute__((noinline)) void printPacked(ConsoleScreen& console, PackedText te
 
 __attribute__((noinline)) void printWrapped(ConsoleScreen& console, const __FlashStringHelper* text,
                                             uint8_t indent) {
-  printLines(console, (const char*)text, nullptr, TextSource::FLASH, indent);
+  printLines(console, text, Sentence::FLASH, nullptr, indent);
 }
 
 __attribute__((noinline)) void printWrapped(ConsoleScreen& console,
@@ -246,7 +216,7 @@ void printLine(ConsoleScreen& console, PackedText text) {
 
 __attribute__((noinline)) void printWrapped(ConsoleScreen& console, PackedText text,
                                             uint8_t indent) {
-  printLines(console, nullptr, text, TextSource::PACKED, indent);
+  printLines(console, text, Sentence::PACKED, nullptr, indent);
 }
 
 __attribute__((noinline)) void printWrapped(ConsoleScreen& console, PackedText text) {
@@ -285,11 +255,11 @@ void printLabel(ConsoleScreen& console, const __FlashStringHelper* label, uint16
 }
 
 void printWrappedRam(ConsoleScreen& console, const char* text, uint8_t indent) {
-  printLines(console, text, nullptr, TextSource::RAM, indent);
+  printLines(console, text, Sentence::RAM, nullptr, indent);
 }
 
-void printWrapped(ConsoleScreen& console, PackedText lead, const char* text, uint8_t indent) {
-  printLines(console, text, lead, TextSource::PACKED_THEN_RAM, indent);
+void printWrapped(ConsoleScreen& console, const Sentence& sentence, uint8_t indent) {
+  printLines(console, nullptr, Sentence::RAM, &sentence, indent);
 }
 
 uint8_t textLength(PackedText text) {
