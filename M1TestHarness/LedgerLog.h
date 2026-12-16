@@ -18,9 +18,10 @@
 // (each one line in the log). target is a Target::Kind and board a
 // BoardRevision, by number. A set of probes is its Probes::Set::BYTES bytes
 // (20, so 40 hex digits, since 1.6.0; 16 before), the first first: probe n
-// is bit (n % 8) of byte n / 8. results has bit a set when test area
-// a (TestArea) has a result from its last run, areas when it has recorded
-// something since the evidence was last forgotten. bridges (1.8.0) counts
+// is bit (n % 8) of byte n / 8. picture is the answer on Test Screens: 0
+// none, 1 right, 2 wrong (1.8.0; 0 before, as none). results has bit a set
+// when test area a (TestArea) has a result from its last run, areas when it
+// has recorded something since the evidence was last forgotten. bridges (1.8.0) counts
 // the pairs of lines the last Bus Check found following each other, which
 // the bridged line names (BridgedLines.h): said, not judged, and so not
 // computed again by a replay. The swap line comes while a swap is being
@@ -242,6 +243,19 @@ class LineWriter : public Reader {
     _flush();
   }
 
+  // A picture judged wrong on Video > Test Screens: the parts a picture
+  // found right would put BY EYE, to look at - after the monitor itself.
+  // In lines as a state's parts, after them: "Ledger: picture wrong, look
+  // at Q1-2 Z5-6 ...".
+  void lookAt(const FaultDictionary::Dictionary& dictionary) {
+    _state = Diagnosis::PartState::COUNT;  // _flush()'s mark for these lines
+    _used = 0;
+    forEachByEyeWord(
+        dictionary, [](const char* text, void* writer) { ((LineWriter*)writer)->word(text); },
+        this);
+    _flush();
+  }
+
  private:
   // A line from a format in flash.
   LEDGER_PRINTF_LIKE(3, 4) void _put(Level level, const char* format, ...) {
@@ -258,7 +272,11 @@ class LineWriter : public Reader {
       return;
     }
     _line[_used] = '\0';
-    _put(Level::INFO, LEDGER_P("Ledger: " LEDGER_FS ": %s"), stateNameOf(_state), _line);
+    if (_state == Diagnosis::PartState::COUNT) {
+      _put(Level::WARN, LEDGER_P("Ledger: picture wrong, look at %s"), _line);
+    } else {
+      _put(Level::INFO, LEDGER_P("Ledger: " LEDGER_FS ": %s"), stateNameOf(_state), _line);
+    }
     _used = 0;
   }
 
@@ -286,10 +304,11 @@ inline void setText(const Probes::Set& set, char* out) {
 }
 
 // "Ledger: evidence target=2 board=4 ran=0 ...", the first line. `bridges`:
-// the pairs the last Bus Check found (BridgedLines::pairs()).
+// the pairs the last Bus Check found (BridgedLines::pairs()); pictureWrong:
+// the picture was judged wrong, which the evidence does not keep.
 inline void evidenceLine(char* out, size_t size, uint8_t target, uint8_t board,
                          const Diagnosis::Evidence& evidence, uint16_t results, uint16_t areas,
-                         uint8_t bridges) {
+                         uint8_t bridges, bool pictureWrong) {
   char passed[SET_TEXT_SIZE];
   char failed[SET_TEXT_SIZE];
   setText(evidence.passed, passed);
@@ -298,8 +317,10 @@ inline void evidenceLine(char* out, size_t size, uint8_t target, uint8_t board,
                 "Ledger: evidence target=%u board=%u ran=%u picture=%u results=%02X areas=%02X "
                 "bridges=%u passed=%s failed=%s",
                 (unsigned)target, (unsigned)board, evidence.machineRan ? 1u : 0u,
-                evidence.pictureGood ? 1u : 0u, (unsigned)results, (unsigned)areas,
-                (unsigned)bridges, passed, failed);
+                evidence.pictureGood ? 1u
+                : pictureWrong       ? 2u
+                                     : 0u,
+                (unsigned)results, (unsigned)areas, (unsigned)bridges, passed, failed);
 }
 
 // "Ledger: bridged D3 D4, A5 WR* +1": the pairs the last Bus Check found

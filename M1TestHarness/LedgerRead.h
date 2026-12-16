@@ -339,6 +339,29 @@ inline void judgeLedger(const FaultDictionary::Dictionary& dictionary,
   }
 }
 
+// The parts a picture found right on Video > Test Screens puts BY EYE: the
+// video chain, which no probe sees (FaultDictionary::BY_EYE, nothing
+// detected). As words, one call of `visit` each: "Q1-2", "Z5-6". For a
+// picture judged wrong, the parts to look at (Ledger.cpp, LedgerLog.h). Not
+// inlined: one copy for the log and the screen.
+__attribute__((noinline)) inline void forEachByEyeWord(
+    const FaultDictionary::Dictionary& dictionary, void (*visit)(const char* word, void* context),
+    void* context) {
+  LedgerText::Runs runs;
+  char word[LedgerText::WORD_SIZE];
+  for (uint8_t i = 0; i < dictionary.partCount; i++) {
+    FaultDictionary::Part part;
+    FaultDictionary::partAt(dictionary, i, part);
+    if (part.evidence == FaultDictionary::BY_EYE && part.detected == 0 &&
+        runs.add(part, word, sizeof(word))) {
+      visit(word, context);
+    }
+  }
+  if (runs.end(word, sizeof(word))) {
+    visit(word, context);
+  }
+}
+
 // A board without a table of parts: only what failed.
 inline void tellWithoutTable(Reader& reader, const Diagnosis::Evidence& evidence) {
   reader.noTable();

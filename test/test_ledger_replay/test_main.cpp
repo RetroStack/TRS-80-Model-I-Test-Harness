@@ -236,7 +236,7 @@ void test_the_evidence_lines_read_back_as_they_are_written() {
 
   char line[Ledger::LINE_SIZE];
   Ledger::evidenceLine(line, sizeof(line), (uint8_t)Target::Kind::MODEL_I_WITH_EI,
-                       (uint8_t)BoardRevision::REV_G, evidence, 0x15, 0x05, 3);
+                       (uint8_t)BoardRevision::REV_G, evidence, 0x15, 0x05, 3, false);
   LedgerReplay::Recorded read;
   TEST_ASSERT_TRUE(LedgerReplay::parseEvidence(std::string("[INFO] ") + line, read));
   TEST_ASSERT_EQUAL_UINT8((uint8_t)Target::Kind::MODEL_I_WITH_EI, read.target);
@@ -246,6 +246,7 @@ void test_the_evidence_lines_read_back_as_they_are_written() {
   TEST_ASSERT_EQUAL_HEX8(0x15, read.results);
   TEST_ASSERT_EQUAL_HEX8(0x05, read.areas);
   TEST_ASSERT_EQUAL_UINT8(3, read.bridges);
+  TEST_ASSERT_FALSE(read.pictureWrong);
   TEST_ASSERT_EQUAL_HEX8_ARRAY(evidence.passed.bits, read.evidence.passed.bits, Probes::Set::BYTES);
   TEST_ASSERT_EQUAL_HEX8_ARRAY(evidence.failed.bits, read.evidence.failed.bits, Probes::Set::BYTES);
 
@@ -342,6 +343,64 @@ void test_a_garbled_bridges_count_is_refused() {
              "bridges=9 is no count of up to 8 pairs");
   refusedFor(garbled(OFFERED, "areas=13 passed=", "areas=13 bridges=1x passed="),
              "bridges=1x is no count");
+}
+
+// The answer on Test Screens in the evidence line: 1 a picture found right,
+// which the evidence keeps; 2 one found wrong, which it does not - the flag
+// beside it says so (1.8.0); 0 none. Before 1.8.0 there was no 2, and a 1
+// read as anything not 0.
+void test_the_picture_reads_back_as_none_right_or_wrong() {
+  Diagnosis::Evidence evidence;
+  evidence.clear();
+  char line[Ledger::LINE_SIZE];
+  const uint8_t revG = (uint8_t)BoardRevision::REV_G;
+  const uint8_t modelI = (uint8_t)Target::Kind::MODEL_I;
+
+  Ledger::evidenceLine(line, sizeof(line), modelI, revG, evidence, 0, 0, 0, true);
+  TEST_ASSERT_NOT_NULL(strstr(line, " picture=2 "));
+  LedgerReplay::Recorded wrong;
+  TEST_ASSERT_TRUE(LedgerReplay::parseEvidence(line, wrong));
+  TEST_ASSERT_FALSE(wrong.evidence.pictureGood);
+  TEST_ASSERT_TRUE(wrong.pictureWrong);
+
+  evidence.pictureGood = true;  // a picture found right is never wrong
+  Ledger::evidenceLine(line, sizeof(line), modelI, revG, evidence, 0, 0, 0, false);
+  TEST_ASSERT_NOT_NULL(strstr(line, " picture=1 "));
+  LedgerReplay::Recorded right;
+  TEST_ASSERT_TRUE(LedgerReplay::parseEvidence(line, right));
+  TEST_ASSERT_TRUE(right.evidence.pictureGood);
+  TEST_ASSERT_FALSE(right.pictureWrong);
+
+  const LedgerReplay::Recorded none = readOf(OFFERED);
+  TEST_ASSERT_FALSE(none.evidence.pictureGood);
+  TEST_ASSERT_FALSE(none.pictureWrong);
+  refusedFor(garbled(OFFERED, "picture=0", "picture=3"), "picture=3 is none of 0, 1 and 2");
+}
+
+// A picture judged wrong: the ledger names the parts a picture found right
+// would have put by eye - the video chain, which no probe sees - to look at
+// after the monitor, after the states and before the map. Replayed as the
+// harness writes it; found right, they are BY EYE and nothing is to look at.
+void test_a_picture_judged_wrong_names_the_parts_to_look_at() {
+  const char* const lookAt =
+      "[WARN] Ledger: picture wrong, look at Q1-2 Z5-6 Z8-12 Z26 Z29 Z32 Z50 Z57-58 Z65-66";
+  std::string log = garbled(OFFERED, "picture=0", "picture=2");
+  log.insert(log.find("[INFO] Ledger: map "), std::string(lookAt) + "\n");
+  const LedgerReplay::Recorded recorded = readOf(log.c_str());
+  TEST_ASSERT_TRUE(recorded.pictureWrong);
+  replaysAsLogged(log.c_str());
+  TEST_ASSERT_TRUE(anyHas(recorded.lines, "eye=0 "));
+
+  LedgerReplay::Recorded right = readOf(garbled(OFFERED, "picture=0", "picture=1").c_str());
+  const std::vector<std::string> lines = LedgerReplay::replay(right);
+  TEST_ASSERT_FALSE(anyHas(lines, "picture wrong"));
+  TEST_ASSERT_TRUE(anyHas(lines, "eye=17 "));
+  TEST_ASSERT_TRUE(anyHas(lines, "Ledger: BY EYE: Q1-2 Z5-6 Z8-12 Z26 Z29 Z32 Z50 Z57-58 Z65-66"));
+
+  // Without a table there is nothing to name.
+  const std::vector<std::string> none =
+      LedgerReplay::replay(readOf(garbled(NO_TABLE, "picture=0", "picture=2").c_str()));
+  TEST_ASSERT_FALSE(anyHas(none, "picture wrong"));
 }
 
 // A log of a firmware before 1.3.0 has no evidence lines: nothing to replay,
@@ -464,6 +523,8 @@ int main(int, char**) {
   RUN_TEST(test_the_last_ledger_of_a_log_replays_as_logged);
   RUN_TEST(test_a_report_without_map_lines_replays_as_logged);
   RUN_TEST(test_a_report_with_map_lines_replays_as_logged);
+  RUN_TEST(test_the_picture_reads_back_as_none_right_or_wrong);
+  RUN_TEST(test_a_picture_judged_wrong_names_the_parts_to_look_at);
   RUN_TEST(test_the_bridged_lines_are_read_as_evidence_and_replay_as_logged);
   RUN_TEST(test_the_bridged_line_names_the_first_two_pairs);
   RUN_TEST(test_a_garbled_bridges_count_is_refused);

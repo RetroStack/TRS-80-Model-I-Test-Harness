@@ -31,6 +31,12 @@ bool hasResult(TestArea area) {
   return Globals.hasLastOutcome(area);
 }
 
+// The operator found the picture on Test Screens wrong: Globals keeps the
+// answer (Diagnosis::Evidence keeps only a picture found right).
+bool pictureWrong() {
+  return Globals.getPictureJudged() == Picture::WRONG;
+}
+
 // The table of parts for what is on the cable and the board revision that
 // is set (LedgerTables.h). False when there is none.
 bool tableInUse(FaultDictionary::Dictionary& dictionary) {
@@ -50,6 +56,9 @@ __attribute__((noinline)) void logJudged(LineWriter& log,
                                          const Judged& judged) {
   tellLedger(log, dictionary, judged, Globals.getEvidence(), Globals.getSwap(),
              Globals.getAreasRecorded(), hasResult, (uint8_t)Globals.getTarget());
+  if (pictureWrong()) {
+    log.lookAt(dictionary);
+  }
   mapLines(dictionary, judged, logLine);
   logEnd();
 }
@@ -92,7 +101,16 @@ __attribute__((noinline)) void judgeThenRead(Reader* page) {
 }  // namespace
 
 bool hasAnything() {
-  return !Globals.getEvidence().empty() || Globals.getSwap().pending;
+  return !Globals.getEvidence().empty() || Globals.getSwap().pending || pictureWrong();
+}
+
+bool lookAtWords(void (*visit)(const char* word, void* context), void* context) {
+  FaultDictionary::Dictionary dictionary;
+  if (!pictureWrong() || !tableInUse(dictionary)) {
+    return false;
+  }
+  forEachByEyeWord(dictionary, visit, context);
+  return true;
 }
 
 void logEmpty() {
@@ -209,7 +227,7 @@ __attribute__((noinline)) void logBegin() {
   const BridgedLines::Record& bridged = Globals.getBridgedLines();
   evidenceLine(text, sizeof(text), (uint8_t)Globals.getTarget(),
                (uint8_t)Globals.getBoardRevision(), evidence, results, Globals.getAreasRecorded(),
-               BridgedLines::pairs(bridged));
+               BridgedLines::pairs(bridged), pictureWrong());
   logLine(Level::INFO, text);
   if (swapLine(text, sizeof(text), Globals.getSwap())) {
     logLine(Level::INFO, text);

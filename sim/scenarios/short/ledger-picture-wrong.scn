@@ -1,0 +1,71 @@
+name    A healthy Rev G whose picture the operator finds wrong: the ledger names the video chain's parts to look at, and the answer is kept
+#
+# Looks wrong on Video > Test Screens is the answer most useful to a
+# repair: the video chain - counters, sync, character generator, shift
+# registers, mixer - is out of every probe's reach. Until 1.8.0 it was
+# logged and then dropped: the ledger read it as no answer, and the row
+# forgot it. Now Diagnosis names the parts a picture found right would have
+# put by eye, to look at once another monitor shows the same, and the
+# ledger's evidence keeps the answer (picture=2). Opened again, the menu has
+# Looks wrong marked: given again, it changes nothing and logs nothing.
+
+target  model-i revg
+
+wait    "opening screen 'Main Menu'" 60000
+select  "Board Rev"
+wait    "opening screen 'Board Rev'" 5000
+select  "Rev G"
+wait    "opening screen 'Main Menu'" 5000
+select  "Video"
+wait    "opening screen 'Video'" 5000
+select  "Test Screens"
+wait    "opening screen 'Test Screens'" 5000
+select  "Black"
+expect  "Video: test screen Black written" 10000
+select  "Looks wrong"
+expect  "[WARN] Ledger: picture judged wrong by the operator" 5000
+press   MENU
+wait    "opening screen 'Video'" 5000
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+
+# The 17 parts no probe sees, now to look at - none of them by eye.
+select  "Diagnosis"
+expect  "Ledger: BEGIN board=Rev G passed=96 failed=0 ran=no target=Model I" 20000
+expect  " seen=0 eye=0 unreached=31" 5000
+expect  "[WARN] Ledger: picture wrong, look at Q1-2 Z5-6 Z8-12 Z26 Z29 Z32 Z50 Z57-58 Z65-66" 5000
+expect  "Ledger: END" 5000
+refuse  "Ledger: BY EYE"
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+
+# Test Screens again: Looks wrong is the answer kept. Given again it
+# changes nothing; until 1.8.0 the menu forgot it and logged it again.
+select  "Video"
+wait    "opening screen 'Video'" 5000
+select  "Test Screens"
+wait    "opening screen 'Test Screens'" 5000
+select  "Black"
+expect  "Video: test screen Black written" 10000
+select  "Looks wrong"
+select  "Looks right"
+expect  "Video: show All Characters and Frame first" 5000
+atmost  "Ledger: picture judged wrong by the operator" 1
+
+# Clearing the ledger forgets the answer with the evidence.
+press   MENU
+wait    "opening screen 'Video'" 5000
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+select  "Diagnosis"
+expect  "[WARN] Ledger: picture wrong, look at " 20000
+expect  "Ledger: END" 5000
+press   LEFT
+expect  "Ledger: clear asked" 5000
+press   RIGHT
+expect  "Ledger: cleared" 5000
+expect  "Ledger: empty" 10000
+
+rules   clean
+fights  none
+refresh below 1750

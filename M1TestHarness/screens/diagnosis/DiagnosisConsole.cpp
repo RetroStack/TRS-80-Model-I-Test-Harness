@@ -49,6 +49,28 @@ void printLineName(ConsoleScreen& console, uint8_t line) {
   console.print(data ? line : (uint8_t)(line - Crosstalk::ADDRESS_FIRST));
 }
 
+// The words of a list printed as the parts' page prints them, a blank
+// between two and a new line where the next would not fit.
+struct Words {
+  ConsoleScreen& console;
+  uint8_t used;  // columns used on the line
+};
+
+void printWord(const char* word, void* context) {
+  Words& words = *(Words*)context;
+  const uint8_t length = (uint8_t)strlen(word);
+  if (words.used != 0 && (uint16_t)(words.used + 1 + length) > consoleColumns()) {
+    words.console.println();
+    words.used = 0;
+  }
+  if (words.used != 0) {
+    words.console.print(' ');
+    words.used++;
+  }
+  words.console.print(word);
+  words.used = (uint8_t)(words.used + length);
+}
+
 }  // namespace
 
 // Prints the ledger as it is read. The log has had it before, from a reader
@@ -523,6 +545,27 @@ __attribute__((noinline)) void DiagnosisConsole::_printBridged() {
   }
 }
 
+// The picture on Test Screens judged wrong: the parts a picture found right
+// would have put by eye - the video chain, which no probe sees - to look at
+// once the monitor itself is ruled out; where the board has a table of
+// them. Out of line, as _printBridged(): the words are put together in
+// Ledger.cpp's frame (Ledger::lookAtWords()), not on the ledger's.
+__attribute__((noinline)) void DiagnosisConsole::_printLookAt() {
+  if (!_parts || Globals.getPictureJudged() != Picture::WRONG) {
+    return;
+  }
+  println();
+  printWrappedIn(*this, Ink::WARN, TX("PICTURE LOOKS WRONG"));
+  printWrappedIn(*this, Ink::TEXT,
+                 TX("Try another monitor. If it looks wrong there too, look at:"));
+  setInk(*this, Ink::VALUE);
+  Words words = {*this, 0};
+  Ledger::lookAtWords(printWord, &words);
+  if (words.used != 0) {
+    println();
+  }
+}
+
 // The third page: whether to clear the ledger.
 void DiagnosisConsole::_printClear() {
   setPagingMode(PAGING_WAIT_BUTTON);
@@ -612,6 +655,7 @@ void DiagnosisConsole::_executeOnce() {
   }
   _parts = page.hasTable;
   _printBridged();
+  _printLookAt();
 
   _offerFrom = page.offerFrom;
   _offerWith = page.offerWith;

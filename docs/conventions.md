@@ -606,13 +606,15 @@ Scope: snapshot addr=3C00 data=41 low=RD*,RAS*
   tests have run (`results=` and `areas=`, a bit each of the nine areas: two hexadecimal
   digits, three once EI Writes has a bit), `bridges=`, the pairs of lines the last Bus Check
   found following each other (1.8.0; a `Ledger: bridged D3 D4` line names the first two, at
-  warning level: said, not judged), and a swap - so that
+  warning level: said, not judged), `picture=` - the answer on Test Screens, 0 none, 1 right,
+  2 wrong (2 since 1.8.0) - and a swap - so that
   `scripts/diagnosis/replay.cpp` can compute it again; they and the `map` lines at the end are
   two of the three kinds of line longer than 100 characters (section 3.3). Then the counts of
   each state, a swap offered, the suspects with what each explains, the failures no part
   explains or that come and go, `next` - the test that would decide most - and, where that
   test does not stand, `then`: the suite the screen offers, or `nothing`. The parts follow,
-  state by state, and last a `Ledger: map <link>` line for each board of the table: the board
+  state by state; where the picture was judged wrong, `Ledger: picture wrong, look at Q1-2
+  Z5-6 ...`, the video chain's parts (1.8.0); and last a `Ledger: map <link>` line for each board of the table: the board
   on RetroStack's site with every part coloured by its state (`MapLink.h` has the format;
   about 120 characters).
 - **A dump** (RIGHT in a viewer, and ROM > ROM Dump): the lines between `DUMP BEGIN` and

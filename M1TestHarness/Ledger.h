@@ -45,10 +45,16 @@ LineWriter logWriter();
 void logBegin();
 void logEnd();  // "Ledger: END"
 
-// Whether there is a ledger to read: something is recorded, or a swap is
-// being judged - after a swap nothing is recorded, and the ledger says what
-// to run again. The Diagnosis screen and the report ask this.
+// Whether there is a ledger to read: something is recorded, a swap is being
+// judged - after a swap nothing is recorded, and the ledger says what to run
+// again - or the picture on Test Screens was judged wrong. The Diagnosis
+// screen and the report ask this.
 bool hasAnything();
+// Where the picture on Test Screens was judged wrong and the table in use
+// has the video chain: `visit` once a word of its parts, "Q1-2", in the
+// table's order - the parts to look at after the monitor (LedgerLog.h's
+// lookAt()). False where there is nothing to list.
+bool lookAtWords(void (*visit)(const char* word, void* context), void* context);
 // "Ledger: empty", for the log of a reader that found nothing to read.
 void logEmpty();
 

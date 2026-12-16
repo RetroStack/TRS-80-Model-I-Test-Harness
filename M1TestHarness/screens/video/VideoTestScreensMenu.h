@@ -25,9 +25,11 @@
 // of evidence there is for the video chain - counters, sync, character
 // generator, shift register, mixer - which the harness cannot read. Looks
 // right puts those parts into the parts ledger as judged by eye; Looks wrong
-// takes that back. Looks right is taken once All Characters and Frame have
-// been shown in this visit, Looks wrong whenever a pattern is on the screen;
-// the answer that is given already changes nothing.
+// takes that back, and Diagnosis names them as the parts to look at after
+// the monitor. Looks right is taken once All Characters and Frame have been
+// shown in this visit, Looks wrong whenever a pattern is on the screen; the
+// answer that is given already, in this visit or an earlier one, changes
+// nothing.
 class VideoTestScreensMenu : public MenuScreen {
  public:
   VideoTestScreensMenu();

@@ -180,7 +180,8 @@ class GlobalsClass {
   // it right, or not: the evidence there is for the video chain. The answer
   // is kept here, the one place the Test Screens' answer lives, and
   // forgotten with the evidence; the ledger's evidence has a picture found
-  // right (Diagnosis::Evidence::pictureGood).
+  // right (Diagnosis::Evidence::pictureGood), and for one found wrong the
+  // ledger names the video chain's parts to look at (Ledger::lookAtWords()).
   void setPictureJudged(bool right);
   Picture getPictureJudged() const;
   // The ROM set the last ROM Detection or HW Detection recognised, a name in

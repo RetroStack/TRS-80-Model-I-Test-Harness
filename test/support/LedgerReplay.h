@@ -36,6 +36,9 @@ struct Recorded {
   uint8_t target = 0;  // Target::Kind
   uint8_t board = 0;   // BoardRevision
   Diagnosis::Evidence evidence;
+  // picture=2 (1.8.0): the picture was judged wrong, which the evidence does
+  // not keep; the ledger then names the parts to look at.
+  bool pictureWrong = false;
   uint16_t results = 0;  // a bit per TestArea with a result from its last run
   uint16_t areas = 0;    // a bit per TestArea that has recorded something
   // The pairs of lines the last Bus Check found following each other
@@ -136,10 +139,15 @@ inline bool parseEvidence(const std::string& line, Recorded& out) {
              &board, &ran, &picture, &results, &areas) != 6) {
     return malformed(out, "target= to areas= do not read");
   }
+  if (picture > 2) {
+    return malformed(out, "picture=" + std::to_string(picture) + " is none of 0, 1 and 2");
+  }
   out.target = (uint8_t)target;
   out.board = (uint8_t)board;
   out.evidence.machineRan = ran != 0;
-  out.evidence.pictureGood = picture != 0;
+  // 0 none, 1 right, 2 wrong (1.8.0; before, 0 or 1).
+  out.evidence.pictureGood = picture == 1;
+  out.pictureWrong = picture == 2;
   out.results = (uint16_t)results;
   out.areas = (uint16_t)areas;
   // After areas= since 1.8.0, and not in an older log: none known.
@@ -331,6 +339,10 @@ inline std::vector<std::string> replay(const Recorded& recorded, bool* mapLeftOu
       Ledger::tableFor((Target::Kind)recorded.target, (BoardRevision)recorded.board, dictionary);
   Ledger::readLedger(writer, table ? &dictionary : nullptr, recorded.evidence, recorded.swap,
                      recorded.areas, detail::hasResult, recorded.target);
+  // A picture judged wrong: the parts to look at, after the states (1.8.0).
+  if (table && recorded.pictureWrong) {
+    writer.lookAt(dictionary);
+  }
   if (mapLeftOut != nullptr) {
     *mapLeftOut = table && !recorded.mapped;
   }

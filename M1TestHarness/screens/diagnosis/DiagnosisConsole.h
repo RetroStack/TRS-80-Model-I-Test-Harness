@@ -21,8 +21,10 @@
 // on the panels of 26 columns or fewer the counts come after the test, of
 // Suspect and the states some part is in (ConsoleFit::ledgerCountsLast()).
 // After the ledger come the lines the last Bus Check found following each
-// other, said and not judged (BridgedLines.h). DOWN shows every part, state
-// by state, read again but not logged again; any button there leads back.
+// other, said and not judged (BridgedLines.h), and where the picture on
+// Test Screens was judged wrong the parts of the video chain to look at,
+// after the monitor. DOWN shows every part, state by state, read again but
+// not logged again; any button there leads back.
 //
 // RIGHT opens the test it names, and that test's MENU leads back here
 // (backToDiagnosis()) - at a second press where the test would drive a line
@@ -78,6 +80,7 @@ class DiagnosisConsole : public ConsoleScreen {
   void _printClear();
   void _printParts();
   void _printBridged();
+  void _printLookAt();
   bool _mayOpenNext();  // RIGHT, before _openNext(): asked first?
   Screen* _openNext();  // the test RIGHT opens
   Screen* _back();      // where MENU leads from this page

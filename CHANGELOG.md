@@ -60,9 +60,11 @@ new, which makes it a minor version.
   by the order of its lines, or takes `none` for "not run", reads them too (Report and log
   format, below).
 - **The ledger's evidence line has `bridges=`**, after `areas=`, and a `Ledger: bridged D3 D4`
-  line can follow it, in Diagnosis's log and the report's. `replay` reads both, and a log
-  without them as before; a program of your own that reads the evidence line by the order of
-  its fields reads one more (Report and log format, below).
+  line can follow it, in Diagnosis's log and the report's; its `picture=` reads 2 for a
+  picture judged wrong, where it read 0 as for no answer, and the ledger then ends its parts
+  with `Ledger: picture wrong, look at ...`. `replay` reads them, and a log without them as
+  before; a program of your own that reads the evidence line by the order of its fields
+  reads one more (Report and log format, below).
 
 ### What could harm a machine
 
@@ -609,6 +611,13 @@ new, which makes it a minor version.
   Looks wrong is taken whenever a pattern is on the monitor, the first answer too; the one
   given, selected again, changes nothing and logs nothing. The log lines are those of
   1.7.0. `ledger-by-eye` answers wrong on a blank screen first, and gives each answer twice.
+- A picture judged wrong names the parts to look at. Looks wrong was logged and then
+  dropped: the ledger read it as no answer, and the menu forgot it. Diagnosis now lists the
+  video chain's parts - those a picture found right puts by eye - under "PICTURE LOOKS
+  WRONG", after "Try another monitor", as a monitor can be the fault; its log says `Ledger:
+  picture wrong, look at Q1-2 Z5-6 ...` and its evidence `picture=2`; the answer alone is
+  something to read and to clear. Test Screens marks Looks wrong again when it opens, as it
+  did Looks right. A new scenario, `ledger-picture-wrong`.
 - All 1st Char says what the monitor shows: "Same as All @" on a US board, where it said
   "Every cell: 0x00" - a stock board makes bit 6 of video RAM from bits 5 and 7, so the 0
   written reads back as 0x40 and shows an `@`, and with the lower-case modification the 0

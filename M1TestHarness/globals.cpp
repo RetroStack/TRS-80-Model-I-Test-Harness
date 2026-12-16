@@ -442,7 +442,8 @@ void GlobalsClass::setBridgedLines(const Crosstalk::Result* found) {
 }
 
 void GlobalsClass::_forgetEvidence() {
-  if (!_evidence.empty()) {
+  // A picture judged wrong is something to forget too (Ledger::hasAnything()).
+  if (!_evidence.empty() || _picture == Picture::WRONG) {
     logInfo(TX("Ledger: cleared"));
   }
   _evidence.clear();

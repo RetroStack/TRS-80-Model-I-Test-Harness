@@ -232,8 +232,8 @@ supply self-check in E.
 
 Smaller ones, each an extension of something that is there:
 
-- **Video > Test Screens > Looks wrong** could name the video chain's parts as suspects.
-  Today it only withholds "by eye".
+- **Video > Test Screens > Looks wrong** names the video chain's parts to look at since
+  1.8.0, said and not judged; it could make them suspects of a table that knows them.
 - **The cassette loop** could feed the ledger. It does not: the cassette tests are
   experimental. The keyboard tester does since 1.6.0, through its Done page.
 - **Parts tables for Rev A, D and E.** Their models exist and pass the reference checks;

@@ -412,7 +412,9 @@ the faults that would have made it fail, and of no other;
 The first page is what the ledger concludes: how many parts are in each state, the suspects,
 what failed, the test worth running next and the buttons. On the 160 x 128 and 128x64 panels
 the counts come after the test worth running next, and leave out the states no part is in but
-Suspect: the suspects and NEXT are on the first pages there. **LINES THAT FOLLOW EACH OTHER**
+Suspect: the suspects and NEXT are on the first pages there. **PICTURE LOOKS WRONG** follows
+where you answered Looks wrong on [Test Screens](#video): the video chain's parts, to look at
+once another monitor shows the same picture. **LINES THAT FOLLOW EACH OTHER**
 follows where the last Bus Check found lines bridged, the first two pairs by their lines and
 `+N` for the others: a bridge on the connector or the board is no part of the ledger, which
 suspects the chips on those lines for what fails through it. Look at the bridge first. It is
@@ -729,10 +731,13 @@ Needs the Model I's cassette cable connected to the shield.
   keeps all eight bits and shows its own character generator's glyph 0 ("Cells: glyph
   0x00").
   The last two rows, **Looks right** and **Looks wrong**, take your answer, with a pattern
-  on the monitor; `<` marks the one given, and selecting it again changes nothing. Looks
-  right is the one piece of evidence there is for the video chain - counters, sync,
-  character generator, mixer - and puts its parts into the parts ledger as *by eye*
-  ([Diagnosis](#diagnosis)); Looks wrong takes that back. Looks right is taken only once All
+  on the monitor; `<` marks the one given, also when you come back, and selecting it again
+  changes nothing. Looks right is the one piece of evidence there is for the video chain -
+  counters, sync, character generator, mixer - and puts its parts into the parts ledger as
+  *by eye* ([Diagnosis](#diagnosis)). Looks wrong takes that back, and Diagnosis then lists
+  the same parts under "PICTURE LOOKS WRONG" as the ones to look at - after the monitor: try
+  another one first, as a monitor can be the fault (`Ledger: picture wrong, look at ...` in
+  the log). Clearing the ledger forgets the answer. Looks right is taken only once All
   Characters and Frame have been on the monitor since you opened this menu: a blank screen
   shows nothing of the character generator. With Char Mode at 32 the Model I shows every
   second cell, so All Characters then writes each code to two cells in a row: "256 codes, 2
