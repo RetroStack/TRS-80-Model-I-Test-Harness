@@ -189,13 +189,13 @@ struct Step {
 
 const Step BUS_STEPS[] = {
     {"Listening for the Model I...", "Model I...", {" running", " no activity", nullptr}},
-    {"Checking TEST*...", "TEST*...", {" OK (HIGH)", " FAILED", nullptr}},
-    {"Taking the bus (TEST* LOW)...", "Taking bus...", {" OK (pin LOW)", " FAILED", nullptr}},
+    {"Checking TEST*...", "TEST*...", {" OK (HIGH)", " FAIL", nullptr}},
+    {"Taking the bus (TEST* LOW)...", "Taking bus...", {" OK (pin LOW)", " FAIL", nullptr}},
     {"Testing data bus...", "Data bus...", {" done", nullptr, nullptr}},
     {"Testing address bus...", "Address bus...", {" done", nullptr, nullptr}},
     {"Testing control signals...", "Control bus...", {" done", nullptr, nullptr}},
     {"Testing crosstalk...", "Crosstalk...", {" done", nullptr, nullptr}},
-    {"Releasing TEST*...", "Releasing...", {" OK (released)", " ? (floating)", " FAILED"}},
+    {"Releasing TEST*...", "Releasing...", {" OK (released)", " ? (floating)", " FAIL"}},
     {"Testing reset button...", "Reset button...", {"", nullptr, nullptr}},
 };
 
@@ -253,7 +253,7 @@ void test_every_bus_check_step_fits_every_panel() {
   }
 }
 
-// What a step completes its line with, whatever the panel: "done", "FAILED"
+// What a step completes its line with, whatever the panel: "done", "FAIL"
 // (the abort writes it after the label, not through the break) and every
 // word of a result. Only a detail in brackets, and "no activity" after
 // "Model I..." on 21 columns, go on the next line.
@@ -321,10 +321,10 @@ void test_hw_detections_lines_fit_every_panel() {
     const char* value;
   };
   const Labelled lines[] = {
-      {"Board Rev: ", "TEC 10 (manual)"},    {"Lowercase Mod: ", "inconclusive"},
-      {"  8000 answers, ", "wrong bits 08"}, {"Quick probes: ", "28 of 28 failed"},
-      {"3000-37DF: ", "16 of 16 change"},    {"Edges: ", "as on a stock board"},
-      {"ROM: ", "System-80-ROM-5 Black"},    {"DRAM Configured: ", "48KB (assumed)"},
+      {"Board Rev: ", "TEC 10 (manual)"},      {"Lowercase Mod: ", "INCONCLUSIVE"},
+      {"  8000 answers, ", "wrong bits 0x08"}, {"Quick probes: ", "28 of 28 failed"},
+      {"3000-37DF: ", "16 of 16 change"},      {"Edges: ", "as on a stock board"},
+      {"ROM: ", "System-80-ROM-5 Black"},      {"DRAM Configured: ", "48KB (assumed)"},
   };
   for (uint8_t i = 0; i < Panels::COUNT; i++) {
     const Panels::Panel& panel = Panels::ALL[i];
@@ -338,10 +338,10 @@ void test_hw_detections_lines_fit_every_panel() {
       }
     }
   }
-  // "  8000 answers, wrong bits 08", 29 characters, on 21 columns: the
+  // "  8000 answers, wrong bits 0x08", 31 characters, on 21 columns: the
   // address, and under it the bits.
   TEST_ASSERT_EQUAL_UINT8(
-      2, ConsoleFit::valueBreak(OLED, length("  8000 answers, "), length("wrong bits 08")));
+      2, ConsoleFit::valueBreak(OLED, length("  8000 answers, "), length("wrong bits 0x08")));
   // "DRAM Configured: 48KB" is 21: whole.
   TEST_ASSERT_EQUAL_UINT8(
       ConsoleFit::SAME_LINE,

@@ -35,7 +35,7 @@ void ROMDumpConsole::_executeOnce() {
   setProgressValue(0);
   printWrappedIn(*this, Ink::TEXT,
                  TX("Sends the four ROM areas to the serial port as text, at 115200 baud: "
-                    "13 KB, about five seconds."));
+                    "13KB, about five seconds."));
   println();
 
   BusScope bus;

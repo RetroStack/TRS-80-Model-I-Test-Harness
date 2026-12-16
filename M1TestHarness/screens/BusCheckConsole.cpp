@@ -9,6 +9,7 @@
 #include "../BusIo.h"
 #include "../BusLineCheck.h"
 #include "../BusScope.h"
+#include "../ConsoleAccess.h"
 #include "../ConsoleStyle.h"
 #include "../ControlLines.h"
 #include "../Crosstalk.h"
@@ -147,7 +148,7 @@ void BusCheckConsole::close() {
 // testWasDriven: the pin is an output driving LOW, so the Z80 is held off its
 // bus until the pin is released.
 
-// The start of an abort, before its text: the LED and " FAILED" after the
+// The start of an abort, before its text: the LED and " FAIL" after the
 // step's label, as soon as it has failed; then TEST* is let go - released as
 // the library releases it, an input and then its pull-up, if the harness
 // drives it, so the Z80 is not held off its bus while the text prints - and
@@ -156,7 +157,7 @@ void BusCheckConsole::close() {
 // or fewer.
 void BusCheckConsole::_beginAbort(bool testWasDriven) {
   StatusLed::show(TestOutcome::FAIL);
-  printLineIn(*this, Ink::FAIL, TX(" FAILED"));
+  printLineIn(*this, Ink::FAIL, TX(" FAIL"));
   if (testWasDriven) {
     releaseTestPin();
   } else {
@@ -360,6 +361,9 @@ void BusCheckConsole::_printLineList(const __FlashStringHelper* label, uint16_t 
 // in the moment before the screen has said what it is, would skip it.
 void BusCheckConsole::_executeOnce() {
   _run();
+  // However the run ends, a button leads where its prompt says
+  // (actionTaken()): the footer says it too (conventions 2.4).
+  showOneHint(*this, _detectionFollows() ? F("Any:Detect") : Hint::anyBack());
   _ready = true;
 }
 
@@ -370,7 +374,7 @@ void BusCheckConsole::_executeOnce() {
 void BusCheckConsole::_run() {
   Paging::newPage(*this);
   setTextSize(1);
-  printLineIn(*this, Ink::TEXT, TX("Running Bus Check..."));
+  printLineIn(*this, Ink::TEXT, TX("Checking the bus."));
 
   setProgressValue(0);
   if (busMustNotBeTaken(busCheckWho())) {
@@ -468,14 +472,14 @@ bool BusCheckConsole::_detectionFollows() const {
 }
 
 // What INT* low means here. With an Expansion Interface it asks for its
-// clock's interrupt; Target saying there is none makes it a line held low,
+// clock's interrupt; Target saying there is none makes it a line held LOW,
 // which Diagnosis counts (_recordEvidence).
 PackedText BusCheckConsole::_intLowText() {
   return Globals.getTarget() == Target::Kind::MODEL_I
-             ? TX("INT* is LOW and Target says there is no Expansion Interface: held low, and "
+             ? TX("INT* is LOW and Target says there is no Expansion Interface: held LOW, and "
                   "Diagnosis counts it.")
              : TX("INT* is LOW: normal with an Expansion Interface attached. Without one, it is "
-                  "held low.");
+                  "held LOW.");
 }
 
 // What the run found, line by line, for the diagnosis.
@@ -716,7 +720,7 @@ void BusCheckConsole::_releaseTest(Results& results) {
     // work.
     _aborted = true;
     _testHeldLow = true;
-    printLineIn(*this, Ink::FAIL, TX(" FAILED"));
+    printLineIn(*this, Ink::FAIL, TX(" FAIL"));
     setInk(*this, Ink::STEP);
     return;
   }

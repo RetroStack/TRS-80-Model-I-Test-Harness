@@ -349,9 +349,16 @@ character and divides the width evenly between its hints.
   takes it up again is `Run` for the oscilloscope's plot and `Live` for the screen mirror.
   While it is held, its title says so: `Hold 2/6`, `Mirror: Hold`.
 - `M:Back` comes first on every screen that MENU leaves, and "Back" is the only word for it.
+  Where every button leaves, the hint is `Any:Back`. One exception: the welcome screen's
+  `M:Main menu`, where MENU skips the start and nothing lies behind the screen.
 - At most four hints. With four, a hint is at most 8 characters long; with three, 10; with
-  two, 13. A fifth is shown only where the panel is at least 320 pixels wide; the button
-  does the same on a narrower one.
+  two, 13: what a 240-pixel panel, the narrowest with a footer, spreads evenly. A fifth is
+  shown only where the panel is at least 320 pixels wide; the button does the same on a
+  narrower one. A footer whose hints are chosen at run time shows them through
+  `Notices::hintsShown()` (`Notices.h`), which counts them so. The held-line question's
+  `RT:Again?` is 9 characters: while it waits, its footer has three hints at most.
+  `scripts/check_menus.py` (check.sh rule 17) holds every footer of the firmware to these
+  limits.
 - A hint is never stale. When a button stops doing what the footer says - a run has ended,
   a view was switched - the footer changes with it.
 

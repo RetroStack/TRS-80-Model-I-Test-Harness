@@ -73,10 +73,15 @@ MemoryViewerConsole::MemoryViewerConsole(MemoryViewer::Region region) : ConsoleS
 }
 
 // What the buttons do on a page. While it asks about a held line, RIGHT
-// dumps at its second press.
+// dumps at its second press: "RT:Again?" is longer than four hints hold, and
+// UP and DOWN share one hint (conventions 2.4).
 void MemoryViewerConsole::_setFooter() {
-  const __FlashStringHelper* buttons[] = {Hint::back(), F("UP:Prev"), F("DN:Next"),
-                                          _heldLineGate.waitsOn(0) ? F("RT:Again?") : F("RT:Dump")};
+  if (_heldLineGate.waitsOn(0)) {
+    const __FlashStringHelper* asking[] = {Hint::back(), F("UP/DN:Page"), Hint::again()};
+    setButtonItemsF(asking, countOf(asking));
+    return;
+  }
+  const __FlashStringHelper* buttons[] = {Hint::back(), F("UP:Prev"), F("DN:Next"), F("RT:Dump")};
   setButtonItemsF(buttons, countOf(buttons));
 }
 

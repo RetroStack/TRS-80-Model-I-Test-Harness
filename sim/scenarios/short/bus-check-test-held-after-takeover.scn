@@ -13,7 +13,7 @@ run     40
 fault   net ~{TEST} low
 expect  "Diag: control stuckHigh=0000 stuckLow=0000" 10000
 expect  "[ERR ] Diag: TEST* release FAIL (200 of 200 LOW)" 5000
-expect  "[WARN] Ledger: bus check, 68 probes, 1 failed: TEST* low at rest" 15000
+expect  "[WARN] Ledger: bus check, 68 probes, 1 failed: TEST* LOW at rest" 15000
 expect  "[ERR ] Diag: RESULT FAIL inconclusive=1" 5000
 
 rules   clean

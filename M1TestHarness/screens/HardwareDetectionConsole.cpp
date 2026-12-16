@@ -61,7 +61,7 @@ HardwareDetectionConsole::HardwareDetectionConsole(bool onRequest) : ConsoleScre
   setTitleF(ScreenName::hwDetection());
 
   if (_onRequest) {
-    const __FlashStringHelper* buttons[] = {Hint::back()};
+    const __FlashStringHelper* buttons[] = {Hint::anyBack()};
     setButtonItemsF(buttons, countOf(buttons));
   } else {
     clearButtonItems();
@@ -74,8 +74,6 @@ void HardwareDetectionConsole::loop() {
 }
 
 void HardwareDetectionConsole::_executeOnce() {
-  printWrappedIn(*this, Ink::STEP, TX("Detecting hardware configuration..."));
-
   StatusLed::working();
   // What it records depends on the target and the board, as the other tests'
   // START lines say.
@@ -87,6 +85,12 @@ void HardwareDetectionConsole::_executeOnce() {
   BusScope bus;
   _probed = bus.acquire(detectionWho());
   if (_probed) {
+    // While the bus is held, one line of progress, completed once the probes
+    // are done (conventions 2.5). Without the bus the refusal stands for it.
+    setInk(*this, Ink::STEP);
+    const PackedText done = TX(" done");
+    const uint8_t used =
+        printStep(*this, TX("Detecting hardware configuration..."), TX("Detecting..."), done);
     _busTrusted = busCanaryAgrees(detectionWho());
     _lookForPrompt();  // before anything is written to video RAM
     _detectLowerCaseMod();
@@ -102,6 +106,7 @@ void HardwareDetectionConsole::_executeOnce() {
     // detection was complete.
     _romType = Globals.rom.identifyROM();
     _is64Characters = Globals.cassette.is64CharacterMode();
+    printStepResult(*this, used, done);
     bus.release();
     if (_onRequest) {
       // The results are read, not watched: a full page waits for a button.
@@ -426,7 +431,7 @@ void HardwareDetectionConsole::_displayResults(bool complete) {
     // What was read, and what is kept where it was not stored.
     const PackedText lowerCase = TX("Lowercase Mod: ");
     if (_lowerCase.verdict == Detection::LowerCase::INCONCLUSIVE) {
-      printLabelled(*this, lowerCase, TX("inconclusive"), Ink::WARN);
+      printLabelled(*this, lowerCase, TX("INCONCLUSIVE"), Ink::WARN);
     } else {
       printLabelled(*this, lowerCase,
                     Text::yesNo(_lowerCase.verdict == Detection::LowerCase::FITTED), Ink::VALUE);
@@ -454,10 +459,10 @@ void HardwareDetectionConsole::_displayResults(bool complete) {
       print(F("  "));
       printHex(*this, _dram.endAddress, 4);
       if (faulty != 0) {
-        // "  8000 answers, wrong bits 08": on 21 columns the bits go under
+        // "  8000 answers, wrong bits 0x08": on 21 columns the bits go under
         // the address.
         const PackedText answers = TX(" answers, ");
-        const PackedText bits = TX("wrong bits ");
+        const PackedText bits = TX("wrong bits 0x");
         printText(*this, answers);
         breakForValue(*this, (uint8_t)(2 + 4 + textLength(answers)),
                       (uint8_t)(textLength(bits) + 2));

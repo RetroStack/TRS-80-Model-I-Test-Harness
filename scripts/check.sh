@@ -376,6 +376,11 @@ py_rule -t 20 "rule 20 reads every form of log call and fails each planted line"
 #     word (scripts/test_check_texts.py).
 py_rule -t 20 "rule 26 reads the table of words and fails each planted text" \
   "scripts/test_check_texts.py:" scripts/test_check_texts.py
+#     check_menus.py, rule 17, holds each footer to the limits of conventions
+#     2.4, written whole or filled at run time, and fails a planted footer
+#     that breaks each of them (scripts/test_check_menus.py).
+py_rule -t 20 "rule 17 holds each footer to its limits and fails each planted one" \
+  "scripts/test_check_menus.py:" scripts/test_check_menus.py
 #     check_preprocessor.py, rules 27 and 28, names a header's guard as
 #     conventions 1.5 do, and fails a planted guard, #endif or screen macro
 #     that breaks each rule (scripts/test_check_preprocessor.py).
@@ -525,9 +530,12 @@ fi
 #     And a main-menu row with its longest value fits a 240-pixel panel, as
 #     does every title in its 13 characters: each screen's name (ScreenName),
 #     and each text a setTitleF() call sets or a function it names returns.
+#     And every footer keeps the limits of conventions 2.4: at most four
+#     hints, of at most 8, 10 or 13 characters for four, three or two, a fifth
+#     only through Notices::hintsShown() (scripts/test_check_menus.py, rule 13).
 rule=17
-py_rule "the bench's menu table has the firmware's rows, and they and the titles fit" \
-  "the bench's menu table, the table of conventions 2.3, the main menu's row widths or the titles:" \
+py_rule "the bench's menu table has the firmware's rows, and they, the titles and the footers fit" \
+  "the bench's menu table, the table of conventions 2.3, the main menu's row widths, the titles or the footers:" \
   scripts/check_menus.py
 
 # 18. The console changes pages in one spelling (M1TestHarness/Paging.h):

@@ -10,6 +10,7 @@
 #include "../../CountOf.h"
 #include "../../Ledger.h"
 #include "../../LedgerText.h"
+#include "../../Notices.h"
 #include "../../RevisionHints.h"
 #include "../../ScreenFactory.h"
 #include "../../Texts.h"
@@ -228,7 +229,7 @@ class DiagnosisConsole::Page : public Ledger::Reader {
     _console.print(explains);
     _console.println(alone ? F("") : F(" ~"));
     _partial = _partial || !alone;
-    // "D3 held low +7": the first failure and how many more (LedgerText).
+    // "D3 held LOW +7": the first failure and how many more (LedgerText).
     _more = _more || strstr_P(explains, PSTR(" +")) != nullptr;
   }
 
@@ -372,11 +373,11 @@ DiagnosisConsole::DiagnosisConsole(Mode mode, uint8_t board)
     setTitleF(F("Map"));  // drawn over: the map takes the whole panel
   } else if (mode == Mode::CLEAR) {
     setTitleF(F("Clear"));
-    const __FlashStringHelper* buttons[] = {F("M:Keep"), F("RT:Clear")};
+    const __FlashStringHelper* buttons[] = {Hint::back(), F("RT:Clear")};
     setButtonItemsF(buttons, countOf(buttons));
   } else if (mode == Mode::PARTS) {
     setTitleF(F("Parts"));
-    const __FlashStringHelper* buttons[] = {Hint::back()};
+    const __FlashStringHelper* buttons[] = {Hint::anyBack()};
     setButtonItemsF(buttons, countOf(buttons));
   } else {
     setTitleF(ScreenName::diagnosis());
@@ -474,6 +475,8 @@ void DiagnosisConsole::_executeOnce() {
   if (_mode == Mode::LINK) {
     if (!BoardMapView::drawLink(_board)) {
       printWrappedIn(*this, Ink::WARN, TX("No link for this board."));
+      printPrompt(*this, TX("Press any button for the map."));
+      showOneHint(*this, Hint::anyBack());
     }
     return;
   }
@@ -580,28 +583,31 @@ void DiagnosisConsole::_executeOnce() {
 }
 
 // The footer once the ledger has been read: RIGHT only where it opens a
-// test, SELECT only where a swap is offered (conventions 2.4), DOWN where
-// there are parts and room. The page says all of them.
+// test, SELECT only where a swap is offered (conventions 2.4), DOWN and UP
+// where there are parts - the first four, five where the panel has the room,
+// three while RIGHT asks again (Notices::hintsShown()). The page says all of
+// them.
 void DiagnosisConsole::_showFooter() {
-  const __FlashStringHelper* buttons[4] = {Hint::back(), diagnosisClearHint()};
+  const __FlashStringHelper* buttons[5] = {Hint::back(), diagnosisClearHint()};
   uint8_t count = 2;
+  // While it asks about a held line, RIGHT opens the test at its second
+  // press.
+  const bool asking = _next != SwapCheck::NO_AREA && _heldLineGate.waitsOn((int8_t)_next);
   if (_next != SwapCheck::NO_AREA) {
-    // While it asks about a held line, RIGHT opens the test at its second
-    // press.
-    buttons[count++] = _heldLineGate.waitsOn((int8_t)_next) ? F("RT:Again?") : F("RT:Next");
+    buttons[count++] = asking ? Hint::again() : F("RT:Next");
   }
   if (_offerFrom != SwapCheck::NO_PART) {
     buttons[count++] = F("SEL:Swap");
   }
-  if (_parts && count < 4) {
+  if (_parts) {
     buttons[count++] = F("DN:Parts");
   }
 #if HARNESS_BOARD_MAP
-  if (_parts && count < 4) {
+  if (_parts && count < 5) {
     buttons[count++] = F("UP:Map");
   }
 #endif
-  showHints(*this, buttons, count);
+  showHints(*this, buttons, Notices::hintsShown(count, M1Shield.getScreenWidth(), asking));
 }
 
 Screen* DiagnosisConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {

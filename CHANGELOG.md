@@ -464,7 +464,7 @@ new, which makes it a minor version.
   "Model I... running", "Data bus... done", and what it read in brackets goes on the line
   under it where it does not fit after the word: "Taking bus... OK" over "(pin LOW)". A
   value that does not fit beside its label stands on the line under it, indented: "Quick
-  probes:" over "28 passed", "8000 answers," over "wrong bits 08". ROM Detection's "ROM
+  probes:" over "28 passed", "8000 answers," over "wrong bits 0x08". ROM Detection's "ROM
   Type:" follows the same rule. A line that fits keeps its form, so the larger panels show
   what they showed.
 - Diagnosis, EI Check, EI Writes and the RAM suites no longer break a word or a number on
@@ -496,10 +496,34 @@ new, which makes it a minor version.
   ledger. The larger panels added a "YOU SAY:" line per press until the page was full, and the
   press after that only turned it: a new scenario, `target-choice-pages`, presses DOWN
   twenty-one times and SELECT, which took the target set before on a 480x320 panel. On the
-  small panels the buttons are a sentence, "UP/DN: change. MENU: keep. Other: take it.", where
+  small panels the buttons are a sentence, "UP/DN: change. MENU: back. Other: take it.", where
   `UP/DN:Change SEL:OK` and `M:Back` said less than the buttons do, and "Forgets the ledger."
   comes only where the choice is another target than the one set: taking the same one keeps
   the ledger. The larger panels keep their texts.
+- Every footer says what the buttons do in the conventions' words, and fits. The board map's
+  line is `M:Back LT/RT:Brd SEL:Link`, MENU first, where it was `L/R:Board SEL:Link M:Back`;
+  its link page says "Any button: back" - a key is one of the Model I's - and where a board
+  has no link, "Press any button for the map.". Diagnosis's Clear page says `M:Back`, where
+  it said `M:Keep`; its parts page, and HW Detection opened from a menu, say `Any:Back`, as
+  every button leaves them; Target says `UP/DN:Pick`, where `UP/DN:Change` was cut. Bus
+  Check, which had no footer, says `Any:Back` once it has run - at the start `Any:Detect`,
+  where a button opens HW Detection. On a panel 320 pixels wide or more Diagnosis shows
+  `DN:Parts` as a fifth hint. The RAM suites say `SEL:Soak` beside `RT:Start` where SELECT
+  soaks, and `RT:Summary` after a run, where `RT:Again` read as if RIGHT ran it again. While
+  RIGHT asks again about a held line, Diagnosis's footer has three hints and a viewer's reads
+  `M:Back UP/DN:Page RT:Again?`: four hints do not hold `RT:Again?` on a 240-pixel panel.
+  `scripts/check.sh` rule 17 holds every footer to the limits of the conventions now.
+- Words written as the conventions write them. Bus Check's aborted step ends in " FAIL",
+  where it said " FAILED"; HW Detection says "Lowercase Mod: INCONCLUSIVE" and "8000
+  answers, wrong bits 0x08", ROM Dump "13KB". "Running Bus Check..." and "Detecting hardware
+  configuration...", which nothing completed, are "Checking the bus." and a step completed
+  once the probes are done, "Detecting... done" on the narrow panels. Target's short
+  buttons from the main menu say "MENU: back.".
+- The parts ledger writes the levels in upper case, as Bus Check does: "D3 held LOW",
+  "TEST* LOW at rest", "INT* not pulled LOW", where it said "D3 held low" beside Bus Check's
+  "Stuck LOW: D3". Its log lines change with it: a search for "held low" finds them no more.
+  [reference/parts-coverage.md](docs/reference/parts-coverage.md), which the generator of the
+  fault tables writes, keeps its own wording until the tables are made again.
 
 ### Report and log format
 

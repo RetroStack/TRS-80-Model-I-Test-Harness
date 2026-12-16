@@ -23,11 +23,12 @@ namespace LedgerText {
 // What a failed probe means
 // ---------------------------------------------------------------------------
 
-const char HELD_HIGH[] PROGMEM = " held high";
-const char HELD_LOW[] PROGMEM = " held low";
+// The driven levels in upper case, as Bus Check writes them (conventions 2.1).
+const char HELD_HIGH[] PROGMEM = " held HIGH";
+const char HELD_LOW[] PROGMEM = " held LOW";
 const char OTHER_NAMES[] PROGMEM =
-    "TEST* low at rest\0TEST* does not go low\0WAIT* held low\0INT* held low\0INT_ACK* held "
-    "low\0SYS_RES* held low\0";
+    "TEST* LOW at rest\0TEST* does not go LOW\0WAIT* held LOW\0INT* held LOW\0INT_ACK* held "
+    "LOW\0SYS_RES* held LOW\0";
 const char ROM_AREA_TEXT[] PROGMEM = "ROM ";
 const char ROM_WRONG[] PROGMEM = " wrong";
 const char ROM_SILENT[] PROGMEM = "ROM does not drive";
@@ -41,7 +42,7 @@ const char GAP_TEXT[] PROGMEM = "3000-37DF answers";
 const char GAP_3400_TEXT[] PROGMEM = "3400-37DF answers";
 const char EI_TEXTS[] PROGMEM =
     "EI clock bit stays 1\0EI clock bit stays 0\0EI clock not at 37F0\0EI clock bit not "
-    "kept\0EI decode incomplete\0INT* not pulled low\0INT* not let go\0EI clock not 40 Hz\0EI "
+    "kept\0EI decode incomplete\0INT* not pulled LOW\0INT* not let go\0EI clock not 40 Hz\0EI "
     "A11 A14 A15 decode\0";
 // EI_FLOPPY's, less the drives and the printer's bits, which are numbered.
 const char FDC_TEXTS[] PROGMEM =
@@ -58,7 +59,7 @@ const char DEAD[] PROGMEM = " dead";
 // The n-th of several texts that follow each other in flash, each ended.
 using FlashList::nth;
 
-// What it means that this probe failed: "D3 held low", "DRAM 4000 bit 3".
+// What it means that this probe failed: "D3 held LOW", "DRAM 4000 bit 3".
 // At most 21 characters.
 const uint8_t FAILURE_SIZE = 22;
 
@@ -148,7 +149,7 @@ inline void failure(uint8_t probe, char* out, uint8_t size) {
 }
 
 // A set of failed probes in one line: the first of them by name, and how
-// many more there are: "D7 held low +7".
+// many more there are: "D7 held LOW +7".
 inline void failures(const Probes::Set& set, char* out, uint8_t size) {
   uint8_t count = 0;
   int16_t first = -1;

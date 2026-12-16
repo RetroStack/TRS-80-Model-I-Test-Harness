@@ -267,6 +267,12 @@ namespace Hint {
 const __FlashStringHelper* back();
 // "Hold M:Stop" - MENU, held until a step ends, stops a run.
 const __FlashStringHelper* holdToStop();
+// "Any:Back" - every button leaves the screen for the one above it.
+const __FlashStringHelper* anyBack();
+// "RT:Again?" - RIGHT, pressed again within the held-line question's window,
+// goes ahead (HeldLineGate.h). Nine characters: a footer of three hints at
+// most holds it (Notices::hintsShown()).
+const __FlashStringHelper* again();
 
 }  // namespace Hint
 

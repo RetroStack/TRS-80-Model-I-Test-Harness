@@ -25,6 +25,15 @@ screen's name (ScreenName), and each F() text a setTitleF() call of the firmware
 the call, or returned by a function it names, or by one that function returns, wherever
 it is defined. A title put together at run time, with setTitle(), is its code's to size.
 
+And every footer to the limits of conventions 2.4, read the same way from each
+setButtonItemsF(), showHints() and showOneHint() call: at most four hints; with four a hint
+is at most 8 characters, with three 10, with two 13. A footer written whole - an array with
+its initializer - is held to the limit of its count; one filled at run time
+(NAME[count++] = ...) to its array's size, and each hint to 13, since which hints stand
+together is chosen at run time. Such an array may hold a fifth where the count it is shown
+with goes through Notices::hintsShown(), which shows a fifth only where the panel has the
+room and is host-tested (test/test_notices).
+
 menus.txt is read as the bench reads it (sim/bench.cpp, readMenus()): a word, then blanks or
 tabs, then the rest; "opens" is followed by first, revision or kept <name>, one blank between,
 and anything else is refused by both, as is a line before the first menu.
@@ -54,6 +63,11 @@ ROW_COLUMNS = 16
 CUT = {"Exp Interface", "HW Detection"}
 # The characters a title has on a 240-pixel panel (conventions 2.3).
 TITLE_MOST = 13
+# The longest hint of a footer of 2, 3 and 4 hints, and the most hints (conventions 2.4).
+HINT_LIMITS = {2: 13, 3: 10, 4: 8}
+HINTS_MOST = 4
+# What shows a fifth hint only where it fits (M1TestHarness/Notices.h).
+FIFTH_HINT = re.compile(r"\bhintsShown\s*\(")
 
 
 def read_table(path):
@@ -321,14 +335,18 @@ def returned_titles(expression, texts, seen):
     return titles
 
 
-def title_problems():
+def firmware_texts():
+    """{path: text, comments blanked} of every source of the firmware."""
+    return {shown(path): check_log.without_comments(check_log.read(shown(path)))
+            for path in check_log.sources()}
+
+
+def title_problems(texts):
     """Each screen's name and each title set with setTitleF() - a text in the call, or one
     a function it names returns - that is longer than TITLE_MOST."""
     problems = ['ScreenName::%s() is "%s", %d characters: a title has at most %d'
                 % (function, name, len(name), TITLE_MOST)
                 for function, name in sorted(screen_names().items()) if len(name) > TITLE_MOST]
-    texts = {shown(path): check_log.without_comments(check_log.read(shown(path)))
-             for path in check_log.sources()}
     for path, text in sorted(texts.items()):
         for call in re.finditer(r"\bsetTitleF\s*\(", text):
             parsed = check_log.arguments(text, call.end() - 1)
@@ -337,6 +355,71 @@ def title_problems():
                     problems.append('%s:%d: the title "%s" is %d characters, at most %d'
                                     % (path, text.count("\n", 0, call.start()) + 1, title,
                                        len(title), TITLE_MOST))
+    return problems
+
+
+def footer_problems(texts):
+    """Each footer of `texts` ({path: text, comments blanked}) that breaks the limits of
+    conventions 2.4: too many hints, or a hint too long for their count."""
+    problems = []
+    known = {}  # the texts of each expression read so far: Hint::back() stands in many
+
+    def hints_of(expression):
+        if expression not in known:
+            known[expression] = returned_titles(expression, texts, set())
+        return known[expression]
+
+    for path, text in sorted(texts.items()):
+        for call in re.finditer(r"\b(setButtonItemsF|showHints|showOneHint)\s*\(", text):
+            parsed = check_log.arguments(text, call.end() - 1)
+            if not parsed:
+                continue
+            args = [argument for argument, _ in parsed[0]]
+            line = text.count("\n", 0, call.start()) + 1
+            where = "%s:%d" % (path, line)
+            if call.group(1) == "showOneHint":
+                for hint in hints_of(args[-1]):
+                    if len(hint) > HINT_LIMITS[2]:
+                        problems.append('%s: the hint "%s" is %d characters, at most %d'
+                                        % (where, hint, len(hint), HINT_LIMITS[2]))
+                continue
+            array, count = (args[0], args[1]) if call.group(1) == "setButtonItemsF" else args[1:3]
+            name = re.match(r"\w+", array)
+            # ConsoleAccess.h's own showHints(), which passes its argument on.
+            if not name or (name.group(0) == "hints" and path.endswith("ConsoleAccess.h")):
+                continue
+            name = name.group(0)
+            start = check_log.function_start(text, call.start())
+            region = text[start:call.start()]
+            declared = list(re.finditer(r"\b%s\s*\[\s*(\d*)\s*\]\s*(=\s*\{)?" % name, region))
+            if not declared:
+                continue
+            declared = declared[-1]
+            size = int(declared.group(1)) if declared.group(1) else None
+            hints = []
+            if declared.group(2):
+                inner = check_log.arguments(text, start + declared.end() - 1)
+                hints = [hints_of(a) for a, _ in inner[0]] if inner else []
+            assigned = [hints_of(region[m.end():check_log.statement_end(region, m.end())])
+                        for m in re.finditer(r"\b%s\s*\[\s*\w+\s*\+\+\s*\]\s*=" % name,
+                                             region)]
+            if assigned:
+                most = HINTS_MOST + 1 if FIFTH_HINT.search(count) else HINTS_MOST
+                if (size or len(hints)) > most:
+                    problems.append("%s: a footer of up to %d hints, at most %d"
+                                    % (where, size or len(hints), most))
+                limit, of = HINT_LIMITS[2], ""
+            else:
+                if len(hints) > HINTS_MOST:
+                    problems.append("%s: a footer of %d hints, at most %d"
+                                    % (where, len(hints), HINTS_MOST))
+                    continue
+                limit, of = HINT_LIMITS.get(len(hints), HINT_LIMITS[2]), " with %d" % len(hints)
+            for each in hints + assigned:
+                for hint in each:
+                    if len(hint) > limit:
+                        problems.append('%s: the hint "%s" is %d characters, at most %d%s'
+                                        % (where, hint, len(hint), limit, of))
     return problems
 
 
@@ -353,7 +436,8 @@ def unreadable(error):
 
 
 def problems_found():
-    problems = row_widths() + title_problems()
+    texts = firmware_texts()
+    problems = row_widths() + title_problems(texts) + footer_problems(texts)
     menus = read_table(TABLE)
     problems += conventions_problems(menus)
     for menu in menus:

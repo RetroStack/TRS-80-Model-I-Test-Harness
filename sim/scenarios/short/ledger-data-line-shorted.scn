@@ -25,14 +25,14 @@ select  "Diagnosis"
 expect  "Ledger: BEGIN board=Rev G passed=91 failed=5" 20000
 expect  "Ledger: suspect=9 undecided=11" 5000
 expect  "Ledger: suspect J4" 5000
-expect  "Ledger: suspect Z13 4116 explains \"D7 held low +4\" alone=1" 5000
-expect  "Ledger: suspect Z44 74LS367 explains \"D7 held low +4\" alone=1" 5000
-expect  "Ledger: suspect Z60 74LS367 explains \"D7 held low +4\" alone=1" 5000
-expect  "Ledger: suspect Z63 2102 explains \"D7 held low +4\" alone=1" 5000
-expect  "Ledger: suspect Z67 74LS367 explains \"D7 held low +4\" alone=1" 5000
-expect  "Ledger: suspect Z75 74LS367 explains \"D7 held low +4\" alone=1" 5000
-expect  "Ledger: suspect Z76 74LS367 explains \"D7 held low +4\" alone=1" 5000
-expect  "Ledger: suspect kb.Z4 74LS368 explains \"D7 held low +4\" alone=1" 5000
+expect  "Ledger: suspect Z13 4116 explains \"D7 held LOW +4\" alone=1" 5000
+expect  "Ledger: suspect Z44 74LS367 explains \"D7 held LOW +4\" alone=1" 5000
+expect  "Ledger: suspect Z60 74LS367 explains \"D7 held LOW +4\" alone=1" 5000
+expect  "Ledger: suspect Z63 2102 explains \"D7 held LOW +4\" alone=1" 5000
+expect  "Ledger: suspect Z67 74LS367 explains \"D7 held LOW +4\" alone=1" 5000
+expect  "Ledger: suspect Z75 74LS367 explains \"D7 held LOW +4\" alone=1" 5000
+expect  "Ledger: suspect Z76 74LS367 explains \"D7 held LOW +4\" alone=1" 5000
+expect  "Ledger: suspect kb.Z4 74LS368 explains \"D7 held LOW +4\" alone=1" 5000
 expect  "Ledger: UNDECIDED: Z21 Z27 Z30 Z33-34 Z36-37 Z42 Z71 Z73-74" 5000
 expect  "Ledger: END" 5000
 refuse  "Ledger: suspect Z33"

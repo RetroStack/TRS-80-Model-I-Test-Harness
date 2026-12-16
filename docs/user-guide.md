@@ -190,7 +190,7 @@ machine.
 
 On a panel 128 pixels high or lower the page is the proposal and the buttons only -
 `LOOKS: Model I` and `UP/DN: change. Other: take it.`, from the main menu `UP/DN: change.
-MENU: keep. Other: take it.` and, where the choice is another target than the one set and
+MENU: back. Other: take it.` and, where the choice is another target than the one set and
 the ledger holds something, `Forgets the ledger.` - with a line above them where something
 stopped the questions; what is set is on the main menu's Target row, and the signs it heard
 are in the log (`Target: ras=...`).
@@ -337,8 +337,8 @@ Diagnosis it stays on the screen until you press a button.
 | Line | What it is |
 | --- | --- |
 | Board Rev | Your setting, never detected. Under it, when the harness can narrow it down: "looks like Rev G", or "does not fit: looks like Rev A, D or E" when your setting is not among the boards that fit. See [Board Rev](#board-rev) |
-| Lowercase Mod | Whether the machine stores bit 6 of video RAM. "inconclusive" keeps the setting as it was |
-| DRAM Detected | How much dynamic RAM answers from `0x4000` up, or "none". A line "8000 answers, wrong bits 08" under it: where the count stopped there is memory, but with those bits wrong - a bad chip, not the end of memory. A line "6000 repeats 4000": from there the memory answers with the cells of the block it names - an address line that does not reach the chips, or the multiplexer that gives it to them, not a chip |
+| Lowercase Mod | Whether the machine stores bit 6 of video RAM. "INCONCLUSIVE" keeps the setting as it was |
+| DRAM Detected | How much dynamic RAM answers from `0x4000` up, or "none". A line "8000 answers, wrong bits 0x08" under it: where the count stopped there is memory, but with those bits wrong - a bad chip, not the end of memory. A line "6000 repeats 4000": from there the memory answers with the cells of the block it names - an address line that does not reach the chips, or the multiplexer that gives it to them, not a chip |
 | Quick probes | A short look at everything the bus reaches, while the bus is held anyway: is the ROM's place driven and the gap behind it silent, does each bit of video RAM and of each 16K of DRAM keep what is written, does port FF answer, is the keyboard at rest. "28 passed", or "1 of 28 failed". They decide nothing on this screen; what they found goes to the parts ledger, which says which parts it clears and which it puts under suspicion |
 | ROM | The ROM set, if its checksums are in the library's table |
 | Char Mode | 64 or 32 characters to the line, as the machine reports it |
@@ -432,7 +432,7 @@ in About's report alike.
 The suspects come first, the most telling at the top, each with what it explains: `Z19
 4116: DRAM 4000 bit 3`. A `~` after a line means that this part explains only some of what
 failed: there is more than one fault. `+N` after a failure means N more that the part
-explains: `D3 held low +7`. Often several parts are named for one failure. They
+explains: `D3 held LOW +7`. Often several parts are named for one failure. They
 are the ones no test can tell apart - for one bit of the DRAM wrong after the start, the
 chip of that bit, the two ROMs and a data buffer, which all sit on the same line.
 

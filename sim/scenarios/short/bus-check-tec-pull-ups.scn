@@ -23,7 +23,7 @@ pull-up data
 wait    "opening screen 'Bus Check'" 60000
 expect  "[ERR ] Diag: data stuckHigh=00FF stuckLow=0000" 60000
 expect  "[WARN] Diag: D0-D7 held HIGH but give way to LOW, as on a Japanese board - set Board Rev if this is one" 5000
-expect  "[WARN] Ledger: bus check, 68 probes, 8 failed: D0 held high +7" 20000
+expect  "[WARN] Ledger: bus check, 68 probes, 8 failed: D0 held HIGH +7" 20000
 expect  "[ERR ] Diag: RESULT FAIL inconclusive=1" 5000
 # Hardware detection reads the data lines, it does not drive them: the start
 # goes on to it at a press.

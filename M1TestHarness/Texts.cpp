@@ -533,6 +533,14 @@ const __FlashStringHelper* holdToStop() {
   return F("Hold M:Stop");
 }
 
+const __FlashStringHelper* anyBack() {
+  return F("Any:Back");
+}
+
+const __FlashStringHelper* again() {
+  return F("RT:Again?");
+}
+
 }  // namespace Hint
 
 namespace {

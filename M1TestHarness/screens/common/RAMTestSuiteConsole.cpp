@@ -102,8 +102,9 @@ RAMTestSuiteConsole::RAMTestSuiteConsole(TestArea memory, RamTests::PassSet pass
 
   setTitleF(_screenName());
 
-  const __FlashStringHelper* buttons[] = {Hint::back(), F("RT:Start")};
-  setButtonItemsF(buttons, countOf(buttons));
+  // SELECT soaks the whole suite; one algorithm alone has no soak.
+  const __FlashStringHelper* buttons[] = {Hint::back(), F("RT:Start"), F("SEL:Soak")};
+  setButtonItemsF(buttons, passes == RamTests::ALL_PASSES ? countOf(buttons) : 2);
 }
 
 void RAMTestSuiteConsole::_executeOnce() {
@@ -177,7 +178,7 @@ void RAMTestSuiteConsole::loop() {
   _runSuite();
   _phase = Phase::DONE;
   if (_summary.valid) {
-    const __FlashStringHelper* buttons[] = {Hint::back(), F("RT:Again")};
+    const __FlashStringHelper* buttons[] = {Hint::back(), F("RT:Summary")};
     showHints(*this, buttons, countOf(buttons));
   } else {
     showOneHint(*this, Hint::back());

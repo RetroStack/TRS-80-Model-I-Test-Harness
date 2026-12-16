@@ -20,6 +20,7 @@
 //   the header line    ContentScreen.cpp:20, 645-668 (HEADER_MARGIN, _drawHeaderParts())
 //   a menu's page      MenuScreen.cpp:16-17, 42-49 (ROW_HEIGHT, _getItemsPerPage())
 //   a lit 1-bit pixel  utils.cpp:1361-1382 (rgb565Luminance(), rgb565IsMonoForeground())
+//   the footer's hints ContentScreen.cpp:852-923, utils.cpp:1480-1530 (footerLabelSlot())
 // A new library commit is checked against these lines, and the layout tests
 // run, before the commit above changes. No screen of the firmware has a
 // secondary content area, which would take its height and a padding from the
@@ -153,6 +154,15 @@ inline uint16_t overlayTop(const Panel& panel) {
 inline uint16_t notificationChars(const Panel& panel) {
   const uint16_t charWidth = isSmall(panel) ? 6 : 12;
   return (uint16_t)((panel.width - 4) / charWidth);
+}
+
+// The characters each of `count` hints of a footer has, its text size 1 and
+// 6 pixels to the character: the library centres hint i at width / (count +
+// 1) * (i + 1), and where two would run into each other it gives each an
+// equal share of the width and cuts what is longer. Spread evenly, each holds
+// what lies between two centres.
+inline uint16_t footerHintChars(const Panel& panel, uint8_t count) {
+  return (uint16_t)(panel.width / (uint16_t)(count + 1u) / 6u);
 }
 
 // The characters of size-1 text the header line holds: the panel's width

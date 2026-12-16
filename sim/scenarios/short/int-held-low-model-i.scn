@@ -21,7 +21,7 @@ wait    "opening screen 'Main Menu'" 5000
 select  "Diagnosis"
 expect  "Ledger: suspect=2 undecided=0" 20000
 expect  "Ledger: suspect J4" 5000
-expect  "Ledger: suspect R50 4.7k explains \"INT* held low\"" 5000
+expect  "Ledger: suspect R50 4.7k explains \"INT* held LOW\"" 5000
 wait    "Ledger: END" 5000
 refuse  "Ledger: next Bus Check"
 

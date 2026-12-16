@@ -66,7 +66,7 @@ TargetConsole::TargetConsole(bool onRequest)
   setTitleF(ScreenName::target());
   // From the main menu MENU goes back, the setting as it was; at boot every
   // button but UP and DOWN takes the proposal, and M:Back is left out.
-  const __FlashStringHelper* buttons[] = {Hint::back(), F("UP/DN:Change"), F("SEL:OK")};
+  const __FlashStringHelper* buttons[] = {Hint::back(), F("UP/DN:Pick"), F("SEL:OK")};
   const uint8_t first = _onRequest ? 0 : 1;
   setButtonItemsF(buttons + first, (uint8_t)(countOf(buttons) - first));
 }

@@ -23,7 +23,7 @@ namespace TargetPage {
 // was set.
 inline PackedText prompt(bool small, bool onRequest) {
   if (small) {
-    return onRequest ? TX("UP/DN: change. MENU: keep. Other: take it.")
+    return onRequest ? TX("UP/DN: change. MENU: back. Other: take it.")
                      : TX("UP/DN: change. Other: take it.");
   }
   return onRequest ? TX("UP, DOWN: something else. MENU: leave it as it is. Any other button: "

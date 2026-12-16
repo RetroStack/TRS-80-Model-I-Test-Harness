@@ -72,7 +72,7 @@ void test_the_expansion_interface_probes_say_what_the_clock_did() {
   TEST_ASSERT_EQUAL_STRING(
       "EI decode incomplete",
       failureOf(Probes::id(Probes::EI_CHECK, Probes::EI_TIMER_DECODED)).c_str());
-  TEST_ASSERT_EQUAL_STRING("INT* not pulled low",
+  TEST_ASSERT_EQUAL_STRING("INT* not pulled LOW",
                            failureOf(Probes::id(Probes::EI_CHECK, Probes::EI_INT_FOLLOWS)).c_str());
   TEST_ASSERT_EQUAL_STRING(
       "INT* not let go", failureOf(Probes::id(Probes::EI_CHECK, Probes::EI_INT_RELEASED)).c_str());
@@ -87,21 +87,29 @@ void test_the_expansion_interface_probes_say_what_the_clock_did() {
 }
 
 void test_failures_are_said_as_what_is_wrong() {
-  TEST_ASSERT_EQUAL_STRING("D3 held low", failureOf(Probes::id(Probes::DATA_NOT_LOW, 3)).c_str());
-  TEST_ASSERT_EQUAL_STRING("D7 held high", failureOf(Probes::id(Probes::DATA_NOT_HIGH, 7)).c_str());
-  TEST_ASSERT_EQUAL_STRING("A15 held low",
+  TEST_ASSERT_EQUAL_STRING("D3 held LOW", failureOf(Probes::id(Probes::DATA_NOT_LOW, 3)).c_str());
+  TEST_ASSERT_EQUAL_STRING("D7 held HIGH", failureOf(Probes::id(Probes::DATA_NOT_HIGH, 7)).c_str());
+  TEST_ASSERT_EQUAL_STRING("A15 held LOW",
                            failureOf(Probes::id(Probes::ADDRESS_NOT_LOW, 15)).c_str());
-  TEST_ASSERT_EQUAL_STRING("RAS* held high",
+  TEST_ASSERT_EQUAL_STRING("RAS* held HIGH",
                            failureOf(Probes::id(Probes::CONTROL_NOT_HIGH, 0)).c_str());
-  TEST_ASSERT_EQUAL_STRING("OUT* held low",
+  TEST_ASSERT_EQUAL_STRING("OUT* held LOW",
                            failureOf(Probes::id(Probes::CONTROL_NOT_LOW, 6)).c_str());
-  TEST_ASSERT_EQUAL_STRING("TEST* low at rest",
+  TEST_ASSERT_EQUAL_STRING("TEST* LOW at rest",
                            failureOf(Probes::id(Probes::OTHER_LINE, Probes::TEST_NOT_LOW)).c_str());
+  // The longest of them fills its 21 characters.
   TEST_ASSERT_EQUAL_STRING(
-      "SYS_RES* held low",
+      "TEST* does not go LOW",
+      failureOf(Probes::id(Probes::OTHER_LINE, Probes::TEST_NOT_HIGH)).c_str());
+  TEST_ASSERT_EQUAL_STRING("WAIT* held LOW",
+                           failureOf(Probes::id(Probes::OTHER_LINE, Probes::WAIT_NOT_LOW)).c_str());
+  TEST_ASSERT_EQUAL_STRING("INT* held LOW",
+                           failureOf(Probes::id(Probes::OTHER_LINE, Probes::INT_NOT_LOW)).c_str());
+  TEST_ASSERT_EQUAL_STRING(
+      "SYS_RES* held LOW",
       failureOf(Probes::id(Probes::OTHER_LINE, Probes::SYS_RES_NOT_LOW)).c_str());
   TEST_ASSERT_EQUAL_STRING(
-      "INT_ACK* held low",
+      "INT_ACK* held LOW",
       failureOf(Probes::id(Probes::OTHER_LINE, Probes::INT_ACK_NOT_LOW)).c_str());
   TEST_ASSERT_EQUAL_STRING("ROM B wrong", failureOf(Probes::id(Probes::ROM_AREA, 1)).c_str());
   TEST_ASSERT_EQUAL_STRING("VRAM bit 6", failureOf(Probes::id(Probes::VIDEO_BIT, 6)).c_str());
@@ -167,7 +175,7 @@ void test_several_failures_are_the_first_and_a_count() {
   set.add(Probes::id(Probes::DATA_NOT_LOW, 3));
   set.add(Probes::id(Probes::VIDEO_BIT, 3));
   LedgerText::failures(set, text, sizeof(text));
-  TEST_ASSERT_EQUAL_STRING("D3 held low +2", text);
+  TEST_ASSERT_EQUAL_STRING("D3 held LOW +2", text);
 }
 
 void test_parts_in_a_row_are_one_word() {

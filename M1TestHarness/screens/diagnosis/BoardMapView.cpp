@@ -162,7 +162,7 @@ __attribute__((noinline)) void drawMap(uint8_t n) {
   gfx.print(boardName(board));
   gfx.setCursor(1, (int16_t)(1 + LINE));
   gfx.setTextColor(colour(Ink::TEXT));
-  gfx.print(boardCount() > 1 ? F("L/R:Board SEL:Link M:Back") : F("SEL:Link M:Back"));
+  gfx.print(boardCount() > 1 ? F("M:Back LT/RT:Brd SEL:Link") : F("M:Back SEL:Link"));
   gfx.fillRect(drawing.fit.left, drawing.fit.top, (int16_t)drawing.fit.width,
                (int16_t)drawing.fit.height, colour(BoardMap::PCB));
   Ledger::visitBoard(board, drawPart, &drawing);
@@ -217,7 +217,7 @@ bool drawLink(uint8_t n) {
     gfx.setCursor(textX, (int16_t)(textY + LINE));
     gfx.print(F("retrostack.github.io/h"));
     gfx.setCursor(textX, (int16_t)(textY + 2 * LINE));
-    gfx.print(F("Any key: back"));
+    gfx.print(F("Any button: back"));
   }
   M1Shield.display();
   return true;
