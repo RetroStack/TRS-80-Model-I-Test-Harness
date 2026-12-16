@@ -9,6 +9,7 @@
 #include <stdint.h>
 #include <string.h>
 
+#include "./Diagnosis.h"
 #include "./FaultDictionary.h"
 #include "./FlashData.h"
 #include "./FlashList.h"
@@ -18,6 +19,29 @@
 #include "./TextBuilder.h"
 
 namespace LedgerText {
+
+// ---------------------------------------------------------------------------
+// The states of the parts
+// ---------------------------------------------------------------------------
+
+// A state's word on the Diagnosis page and in the board map's legend
+// (BoardMap.h), by Diagnosis::PartState: one list, so that the two name a
+// state alike. The log and the parts page write the states in capitals
+// (LedgerLog.h). In a function: one copy, whichever sources read it.
+inline const char* stateWord(Diagnosis::PartState state) {
+  static constexpr char WORDS[] PROGMEM =
+      "Suspect\0"
+      "Undecided\0"
+      "Not tested\0"
+      "Partly\0"
+      "Tested good\0"
+      "Seen working\0"
+      "By eye\0"
+      "Out of reach\0";
+  static_assert(FlashList::entries(WORDS) == (uint8_t)Diagnosis::PartState::COUNT,
+                "a word for each state, in the order of Diagnosis::PartState");
+  return FlashList::nth(WORDS, (uint8_t)state);
+}
 
 // ---------------------------------------------------------------------------
 // What a failed probe means

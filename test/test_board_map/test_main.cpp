@@ -1,12 +1,15 @@
 // The board map (BoardMap.h, BoardMaps.h): every part of the ledger has a
 // place on its board, every place is on the board, each board fits each
-// colour panel the right way round, and the states look apart.
+// colour panel the right way round, the states look apart, and the texts
+// around the board end within every colour panel.
 #include <stdint.h>
 #include <stdio.h>
+#include <string.h>
 #include <unity.h>
 
 #include "BoardMap.h"
 #include "FaultDictionary.h"
+#include "LedgerText.h"
 #include "Panels.h"
 #include "dictionaries/DictionaryEi.h"
 #include "dictionaries/DictionaryRevG.h"
@@ -19,30 +22,6 @@ void setUp() {}
 void tearDown() {}
 
 namespace {
-
-// The map's area on a colour panel (BoardMapView.cpp, drawMap()): the whole
-// panel (test/support/Panels.h), less a pixel each side, two lines of 10
-// rows at the top - the board's name and the buttons - and at the bottom the
-// legend, one line on a panel 400 pixels wide or more, two on the others,
-// with the suspects line below it and a pixel above it.
-struct Area {
-  int16_t left;
-  int16_t top;
-  uint16_t width;
-  uint16_t height;
-};
-
-Area mapArea(const Panels::Panel& panel) {
-  const uint16_t line = 10;
-  const uint16_t legendLines = panel.width >= 400 ? 1 : 2;
-  const uint16_t bottom = (uint16_t)(panel.height - (legendLines + 1) * line);
-  Area area;
-  area.left = 1;
-  area.top = (int16_t)(2 * line);
-  area.width = (uint16_t)(panel.width - 2);
-  area.height = (uint16_t)(bottom - 2 * line - 1);
-  return area;
-}
 
 void assertEveryPartPlaced(const FaultDictionary::Dictionary& dictionary, const char* name) {
   for (uint8_t i = 0; i < dictionary.partCount; i++) {
@@ -89,7 +68,7 @@ void test_each_board_fits_each_panel_the_right_way_round() {
     if (!panel.colour) {
       continue;  // no board map on the 128x64 panels
     }
-    const Area area = mapArea(panel);
+    const BoardMap::Area area = BoardMap::boardArea(panel.width, panel.height);
     const bool portrait = panel.height > panel.width;
     for (uint8_t b = 0; b < (uint8_t)Board::COUNT; b++) {
       const Layout layout = BoardMap::layoutOf((Board)b);
@@ -130,7 +109,8 @@ void test_a_reference_finds_its_place_in_the_runs() {
 // panel's top right.
 void test_a_turned_board_has_its_top_left_at_the_top_right() {
   const Layout layout = BoardMap::layoutOf(Board::MAIN);
-  const Area area = mapArea(Panels::ALL[Panels::HX8357]);  // 318 x 429
+  const Panels::Panel& panel = Panels::ALL[Panels::HX8357];
+  const BoardMap::Area area = BoardMap::boardArea(panel.width, panel.height);  // 318 x 429
   const BoardMap::Fit fit = BoardMap::fit(area.left, area.top, area.width, area.height, layout);
   TEST_ASSERT_TRUE(fit.turned);
   const BoardMaps::Box corner = {0, 0, 3, 3};
@@ -160,6 +140,130 @@ void test_the_states_look_apart() {
   }
 }
 
+namespace {
+
+uint16_t textWidth(const char* text) {
+  return (uint16_t)(DisplayBasics::FONT_WIDTH * strlen(text));
+}
+
+// What the legend takes on each panel, by Panels::Index: its lines, all
+// eight states' words in Diagnosis's order (0 for the 128x64 panels, which
+// have no map).
+const uint8_t LEGEND_LINES[Panels::COUNT] = {2, 2, 2, 3, 2, 4, 0};
+
+}  // namespace
+
+// The two lines at the top: "Map: " and the longest board's name, and the
+// buttons, whole on the narrowest colour panel too.
+void test_the_name_and_the_buttons_fit_every_colour_panel() {
+  for (uint8_t a = 0; a < Panels::COUNT; a++) {
+    const Panels::Panel& panel = Panels::ALL[a];
+    if (!panel.colour) {
+      continue;
+    }
+    const uint8_t columns = BoardMap::columnsOf(panel.width);
+    for (uint8_t b = 0; b < (uint8_t)Board::COUNT; b++) {
+      const char* name = BoardMap::boardName((Board)b, 255);
+      TEST_ASSERT_TRUE_MESSAGE(strlen(BoardMap::TITLE) + strlen(name) <= columns, panel.name);
+    }
+    TEST_ASSERT_TRUE_MESSAGE(strlen(BoardMap::BUTTONS) <= columns, panel.name);
+    TEST_ASSERT_TRUE_MESSAGE(strlen(BoardMap::BUTTONS_ONE_BOARD) <= columns, panel.name);
+  }
+  TEST_ASSERT_EQUAL_STRING("Expansion Interface", BoardMap::boardName(Board::EI, 19));
+  TEST_ASSERT_EQUAL_STRING("EI", BoardMap::boardName(Board::EI, 18));
+  TEST_ASSERT_EQUAL_STRING("Main board", BoardMap::boardName(Board::MAIN, 2));
+}
+
+// The legend names every state once, in the Diagnosis page's words; each
+// entry - its swatch and word - ends within the panel, an entry starts a
+// line only where it would not end within the one before, and the lines
+// are those the board's area leaves room for.
+void test_the_legend_ends_within_every_colour_panel() {
+  uint8_t named = 0;
+  for (uint8_t entry = 0; entry < BoardMap::LEGEND_COUNT; entry++) {
+    named = (uint8_t)(named | (1u << (uint8_t)BoardMap::legendState(entry)));
+    TEST_ASSERT_EQUAL_UINT16(
+        BoardMap::SWATCH_ROOM + textWidth(LedgerText::stateWord(BoardMap::legendState(entry))),
+        BoardMap::legendWidth(entry));
+  }
+  TEST_ASSERT_EQUAL_HEX8(0xFF, named);
+  TEST_ASSERT_EQUAL_STRING("Partly", LedgerText::stateWord(Diagnosis::PartState::PARTLY_TESTED));
+  TEST_ASSERT_EQUAL_STRING("By eye", LedgerText::stateWord(Diagnosis::PartState::BY_EYE));
+
+  for (uint8_t a = 0; a < Panels::COUNT; a++) {
+    const Panels::Panel& panel = Panels::ALL[a];
+    if (!panel.colour) {
+      continue;
+    }
+    BoardMap::LegendSpot before = {0, 0};
+    for (uint8_t entry = 0; entry < BoardMap::LEGEND_COUNT; entry++) {
+      const BoardMap::LegendSpot spot = BoardMap::legendSpot(panel.width, entry);
+      char message[80];
+      snprintf(message, sizeof(message), "%s: %s", panel.name,
+               LedgerText::stateWord(BoardMap::legendState(entry)));
+      TEST_ASSERT_TRUE_MESSAGE(spot.x >= BoardMap::TEXT_LEFT, message);
+      TEST_ASSERT_TRUE_MESSAGE(spot.x + BoardMap::legendWidth(entry) <= panel.width, message);
+      if (entry > 0 && spot.line == before.line) {
+        TEST_ASSERT_TRUE_MESSAGE(
+            spot.x >= before.x + BoardMap::legendWidth((uint8_t)(entry - 1)) + BoardMap::LEGEND_GAP,
+            message);
+      } else if (entry > 0) {
+        TEST_ASSERT_EQUAL_UINT8_MESSAGE(before.line + 1, spot.line, message);
+        TEST_ASSERT_EQUAL_INT16_MESSAGE(BoardMap::TEXT_LEFT, spot.x, message);
+        TEST_ASSERT_TRUE_MESSAGE(before.x + BoardMap::legendWidth((uint8_t)(entry - 1)) +
+                                         BoardMap::LEGEND_GAP + BoardMap::legendWidth(entry) >
+                                     panel.width,
+                                 message);
+      }
+      before = spot;
+    }
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE(LEGEND_LINES[a], BoardMap::legendLines(panel.width),
+                                    panel.name);
+    // The legend and the suspects' line under the board, the last line's
+    // glyphs within the panel.
+    const BoardMap::Area area = BoardMap::boardArea(panel.width, panel.height);
+    const int16_t top = BoardMap::legendTop(panel.width, panel.height);
+    TEST_ASSERT_TRUE_MESSAGE(area.top + (int16_t)area.height < top, panel.name);
+    TEST_ASSERT_EQUAL_INT16_MESSAGE(panel.height - BoardMap::LINE,
+                                    top + BoardMap::legendLines(panel.width) * BoardMap::LINE,
+                                    panel.name);
+  }
+}
+
+// The suspects' line: "Suspects: ", the references in the room it leaves
+// and " +NN" end within every colour panel, and the room holds the longest
+// reference of each board.
+void test_the_suspects_line_ends_within_every_colour_panel() {
+  const uint8_t ROOM[Panels::COUNT] = {65, 39, 39, 25, 39, 12, 0};
+  for (uint8_t a = 0; a < Panels::COUNT; a++) {
+    const Panels::Panel& panel = Panels::ALL[a];
+    if (!panel.colour) {
+      continue;
+    }
+    const uint8_t room = BoardMap::suspectsRoom(panel.width);
+    TEST_ASSERT_TRUE_MESSAGE(
+        BoardMap::TEXT_LEFT + DisplayBasics::FONT_WIDTH *
+                                  (strlen(BoardMap::SUSPECTS) + room + BoardMap::MORE_ROOM) <=
+            panel.width,
+        panel.name);
+    for (uint8_t b = 0; b < (uint8_t)Board::COUNT; b++) {
+      const Layout layout = BoardMap::layoutOf((Board)b);
+      for (uint8_t r = 0; r < layout.runCount; r++) {
+        char ref[16];
+        snprintf(ref, sizeof(ref), "%s%u", layout.runs[r].prefix,
+                 (unsigned)(layout.runs[r].first + layout.runs[r].count - 1));
+        TEST_ASSERT_TRUE_MESSAGE(strlen(ref) <= room, panel.name);
+      }
+    }
+  }
+  for (uint8_t a = 0; a < Panels::COUNT; a++) {
+    if (Panels::ALL[a].colour) {
+      TEST_ASSERT_EQUAL_UINT8_MESSAGE(ROOM[a], BoardMap::suspectsRoom(Panels::ALL[a].width),
+                                      Panels::ALL[a].name);
+    }
+  }
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_every_part_of_the_ledger_has_a_place);
@@ -168,5 +272,8 @@ int main(int, char**) {
   RUN_TEST(test_a_reference_finds_its_place_in_the_runs);
   RUN_TEST(test_a_turned_board_has_its_top_left_at_the_top_right);
   RUN_TEST(test_the_states_look_apart);
+  RUN_TEST(test_the_name_and_the_buttons_fit_every_colour_panel);
+  RUN_TEST(test_the_legend_ends_within_every_colour_panel);
+  RUN_TEST(test_the_suspects_line_ends_within_every_colour_panel);
   return UNITY_END();
 }

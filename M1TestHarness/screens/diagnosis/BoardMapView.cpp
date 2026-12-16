@@ -10,6 +10,7 @@
 #include "../../FaultDictionary.h"
 #include "../../Ledger.h"
 #include "../../LedgerMap.h"
+#include "../../LedgerText.h"
 #include "../../QrCode.h"
 #include "../../QrPicture.h"
 #include "../common/QrDraw.h"
@@ -20,18 +21,20 @@ namespace BoardMapView {
 // screen source as one translation unit (docs/constraints.md, section 11).
 namespace {
 
-const uint8_t LINE = 10;  // a line of text, size 1, with its gap
-const uint8_t SUSPECTS_TEXT = 40;
+using BoardMap::LINE;
+using BoardMap::TEXT_LEFT;
 
-// The map's names of the boards, by FaultDictionary::Board.
-const __FlashStringHelper* boardName(uint8_t board) {
-  return board == FaultDictionary::KEYBOARD              ? F("Keyboard")
-         : board == FaultDictionary::EXPANSION_INTERFACE ? F("Expansion Interface")
-                                                         : F("Main board");
-}
+const uint8_t SUSPECTS_TEXT = 40;
 
 uint16_t colour(uint16_t rgb565) {
   return M1Shield.convertColor(rgb565);
+}
+
+// A text in flash at the start of a line, and the line under it.
+int16_t printLine(Adafruit_GFX& gfx, int16_t x, int16_t y, const char* text) {
+  gfx.setCursor(x, y);
+  gfx.print((const __FlashStringHelper*)text);
+  return (int16_t)(y + LINE);
 }
 
 // A part's look in a box: its outline, or the box filled, with a white frame
@@ -52,6 +55,7 @@ struct Drawing {
   BoardMap::Layout layout;
   BoardMap::Fit fit;
   char suspects[SUSPECTS_TEXT];
+  uint8_t room;  // the characters of the suspects' line the references take
   uint8_t named;
   uint8_t more;
 };
@@ -67,7 +71,7 @@ void drawPart(const char* ref, uint8_t state, void* context) {
   drawLook(M1Shield.getGFX(), p.x, p.y, (int16_t)p.w, (int16_t)p.h, BoardMap::lookOf(state));
   if (state == (uint8_t)Diagnosis::PartState::SUSPECT) {
     const uint8_t used = (uint8_t)strlen(drawing.suspects);
-    if (used + strlen(ref) + 2 < sizeof(drawing.suspects) - 4) {
+    if (used + (used != 0 ? 1 : 0) + strlen(ref) <= drawing.room) {
       if (used != 0) {
         drawing.suspects[used] = ' ';
         drawing.suspects[used + 1] = '\0';
@@ -80,33 +84,19 @@ void drawPart(const char* ref, uint8_t state, void* context) {
   }
 }
 
-// One entry of the legend: a swatch in the state's look, and its word.
-int16_t legendEntry(int16_t x, int16_t y, uint8_t state, const __FlashStringHelper* word) {
-  Adafruit_GFX& gfx = M1Shield.getGFX();
-  gfx.fillRect(x, y, 7, 7, colour(BoardMap::PCB));
-  drawLook(gfx, x, y, 7, 7, BoardMap::lookOf(state));
-  gfx.setCursor((int16_t)(x + 9), y);
-  gfx.setTextColor(colour(Ink::TEXT));
-  gfx.print(word);
-  return (int16_t)(gfx.getCursorX() + 6);
-}
-
-// The states' looks along the bottom, in two lines where one is too narrow.
+// The states' looks along the bottom, each with its word, in as many lines
+// as the panel's width needs (BoardMap::legendSpot()).
 void drawLegend(int16_t top) {
   Adafruit_GFX& gfx = M1Shield.getGFX();
-  const bool wide = gfx.width() >= 400;
-  int16_t x = 1;
-  x = legendEntry(x, top, (uint8_t)Diagnosis::PartState::SUSPECT, F("Suspect"));
-  x = legendEntry(x, top, (uint8_t)Diagnosis::PartState::UNDECIDED, F("Undecided"));
-  x = legendEntry(x, top, (uint8_t)Diagnosis::PartState::PARTLY_TESTED, F("Partly"));
-  x = legendEntry(x, top, (uint8_t)Diagnosis::PartState::NOT_TESTED, F("Untested"));
-  if (!wide) {
-    x = 1;
-    top = (int16_t)(top + LINE);
+  gfx.setTextColor(colour(Ink::TEXT));
+  for (uint8_t entry = 0; entry < BoardMap::LEGEND_COUNT; entry++) {
+    const Diagnosis::PartState state = BoardMap::legendState(entry);
+    const BoardMap::LegendSpot spot = BoardMap::legendSpot((uint16_t)gfx.width(), entry);
+    const int16_t y = (int16_t)(top + spot.line * LINE);
+    gfx.fillRect(spot.x, y, BoardMap::SWATCH, BoardMap::SWATCH, colour(BoardMap::PCB));
+    drawLook(gfx, spot.x, y, BoardMap::SWATCH, BoardMap::SWATCH, BoardMap::lookOf((uint8_t)state));
+    printLine(gfx, (int16_t)(spot.x + BoardMap::SWATCH_ROOM), y, LedgerText::stateWord(state));
   }
-  x = legendEntry(x, top, (uint8_t)Diagnosis::PartState::TESTED_GOOD, F("Good"));
-  x = legendEntry(x, top, (uint8_t)Diagnosis::PartState::SEEN_WORKING, F("Seen"));
-  legendEntry(x, top, (uint8_t)Diagnosis::PartState::NOT_REACHED, F("Out of reach"));
 }
 
 }  // namespace
@@ -136,44 +126,45 @@ uint8_t boardAt(uint8_t n) {
 __attribute__((noinline)) void drawMap(uint8_t n) {
   Adafruit_GFX& gfx = M1Shield.getGFX();
   const uint8_t board = boardAt(n);
+  const uint16_t width = (uint16_t)gfx.width();
   gfx.fillScreen(colour(BoardMap::BACKGROUND));
   gfx.setTextSize(1);
   gfx.setTextWrap(false);
   gfx.setTextColor(colour(Ink::TEXT));
-  gfx.setCursor(1, 1);
+  gfx.setCursor(TEXT_LEFT, 1);
   gfx.print(F("Reading the ledger..."));
   M1Shield.display();
 
-  const bool wide = gfx.width() >= 400;
-  const int16_t legendLines = wide ? 1 : 2;
-  const int16_t bottom = (int16_t)(gfx.height() - (legendLines + 1) * LINE);
+  const int16_t bottom = BoardMap::legendTop(width, (uint16_t)gfx.height());
+  const BoardMap::Area area = BoardMap::boardArea(width, (uint16_t)gfx.height());
   Drawing drawing;
   drawing.layout = BoardMap::layoutOf(BoardMap::boardOf(board));
-  drawing.fit = BoardMap::fit(1, (int16_t)(2 * LINE), (uint16_t)(gfx.width() - 2),
-                              (uint16_t)(bottom - 2 * LINE - 1), drawing.layout);
+  drawing.fit = BoardMap::fit(area.left, area.top, area.width, area.height, drawing.layout);
   drawing.suspects[0] = '\0';
+  const uint8_t room = BoardMap::suspectsRoom(width);
+  drawing.room = room < SUSPECTS_TEXT - 1 ? room : (uint8_t)(SUSPECTS_TEXT - 1);
   drawing.named = 0;
   drawing.more = 0;
 
-  gfx.fillRect(0, 0, gfx.width(), (int16_t)(2 * LINE), colour(BoardMap::BACKGROUND));
-  gfx.setCursor(1, 1);
+  gfx.fillRect(0, 0, (int16_t)width, area.top, colour(BoardMap::BACKGROUND));
+  gfx.setCursor(TEXT_LEFT, 1);
   gfx.setTextColor(colour(Ink::STEP));
-  gfx.print(F("Map: "));
-  gfx.print(boardName(board));
-  gfx.setCursor(1, (int16_t)(1 + LINE));
+  gfx.print((const __FlashStringHelper*)BoardMap::TITLE);
+  gfx.print((const __FlashStringHelper*)BoardMap::boardName(BoardMap::boardOf(board), 255));
   gfx.setTextColor(colour(Ink::TEXT));
-  gfx.print(boardCount() > 1 ? F("M:Back LT/RT:Brd SEL:Link") : F("M:Back SEL:Link"));
+  printLine(gfx, TEXT_LEFT, (int16_t)(1 + LINE),
+            boardCount() > 1 ? BoardMap::BUTTONS : BoardMap::BUTTONS_ONE_BOARD);
   gfx.fillRect(drawing.fit.left, drawing.fit.top, (int16_t)drawing.fit.width,
                (int16_t)drawing.fit.height, colour(BoardMap::PCB));
   Ledger::visitBoard(board, drawPart, &drawing);
 
   drawLegend(bottom);
-  gfx.setCursor(1, (int16_t)(bottom + legendLines * LINE));
+  gfx.setCursor(TEXT_LEFT, (int16_t)(gfx.height() - LINE));
   gfx.setTextColor(colour(drawing.named != 0 ? Ink::FAIL : Ink::TEXT));
   if (drawing.named == 0) {
     gfx.print(F("No suspect"));
   } else {
-    gfx.print(F("Suspects: "));
+    gfx.print((const __FlashStringHelper*)BoardMap::SUSPECTS);
     gfx.print(drawing.suspects);
     if (drawing.more != 0) {
       gfx.print(F(" +"));
@@ -195,29 +186,21 @@ bool drawLink(uint8_t n) {
   }
   Adafruit_GFX& gfx = M1Shield.getGFX();
   gfx.fillScreen(colour(BoardMap::BACKGROUND));
-  const uint16_t width = (uint16_t)gfx.width();
-  const uint16_t height = (uint16_t)gfx.height();
-  const uint8_t module = QrPicture::moduleFor(width, height, matrix.size);
-  const int16_t side = (int16_t)((matrix.size + 2 * QrPicture::QUIET) * module);
-  const bool besides = width >= height;
-  const int16_t x = besides ? 0 : (int16_t)((width - side) / 2);
-  const int16_t y = besides ? (int16_t)((height - side) / 2) : 0;
-  QrDraw::code(matrix.bits, false, matrix.size, x, y, module);
-  // The board and the site where there is room: beside the code on a wide
-  // panel, under it on a tall one.
-  const int16_t textX = besides ? (int16_t)(side + 4) : 2;
-  const int16_t textY = besides ? 2 : (int16_t)(side + 4);
-  if ((besides && (int16_t)width - side >= 60) || (!besides && (int16_t)height - side >= 30)) {
-    gfx.setTextSize(1);
-    gfx.setTextWrap(false);
-    gfx.setTextColor(colour(Ink::STEP));
-    gfx.setCursor(textX, textY);
-    gfx.print(boardName(board));
-    gfx.setTextColor(colour(Ink::TEXT));
-    gfx.setCursor(textX, (int16_t)(textY + LINE));
-    gfx.print(F("retrostack.github.io/h"));
-    gfx.setCursor(textX, (int16_t)(textY + 2 * LINE));
-    gfx.print(F("Any button: back"));
+  const QrPicture::LinkLayout layout =
+      QrPicture::linkLayout((uint16_t)gfx.width(), (uint16_t)gfx.height(), matrix.size);
+  QrDraw::code(matrix.bits, false, matrix.size, layout.codeX, layout.codeY, layout.module);
+  // The board, the site and the way back where there is room
+  // (QrPicture::linkLayout()).
+  gfx.setTextSize(1);
+  gfx.setTextWrap(false);
+  uint8_t first = 0;
+  const uint8_t lines = QrPicture::linkLines(layout.text, first);
+  for (uint8_t i = 0; i < lines; i++) {
+    const char* text = (const char*)pgm_read_ptr(&QrPicture::LINK_LINES[first + i]);
+    gfx.setTextColor(colour(text == nullptr ? Ink::STEP : Ink::TEXT));
+    printLine(
+        gfx, layout.textX, (int16_t)(layout.textY + i * LINE),
+        text != nullptr ? text : BoardMap::boardName(BoardMap::boardOf(board), layout.columns));
   }
   M1Shield.display();
   return true;

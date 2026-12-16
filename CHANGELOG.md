@@ -543,6 +543,21 @@ new, which makes it a minor version.
   HIGH: a change of level showed as a line grown a pixel thicker. HIGH now starts at the top
   of a trace, LOW is under it, and the trace's last row stays empty as the gap to the next
   (`ScopeLayout::levelRows()`, host-tested on every panel).
+- The board map's texts end within every colour panel. Its legend names the states in the
+  ledger page's words and order - "Tested good", "Not tested", "Seen working", "By eye" -
+  where it said "Good", "Untested" and "Seen" and showed By eye as Seen, and it starts a
+  line where the next entry would not fit: on the 160x128 panel "Partly" was cut and
+  "Untested" lay off the panel. The legend takes four lines there, three on the 240x240
+  panel and two on the others, the 480x320 one included; the board is drawn smaller on the
+  160x128 panel to make room. The suspects line names the parts that fit before its `+N`,
+  which ran off the 160- and 240-pixel-wide panels. The link page writes what fits beside
+  its code or under it: "retrostack." over "github.io/h", and "EI" for the interface, where
+  the site was cut on the 320x240 and 160x128 panels; on the 240x240 panel, where nothing
+  was written, the code goes to the top with the text under it - "Any button: back" alone
+  under the main board's larger code; on the 160x128
+  panel the keyboard's and the interface's codes, which left no room, are a pixel a module
+  smaller. Each layout is a function of `BoardMap.h` and `QrPicture.h`, host-tested on
+  every colour panel.
 
 ### Report and log format
 

@@ -411,7 +411,9 @@ black, each part where it sits on the board and coloured by its state. The main 
 the keyboard on a Rev G, the interface's board with an Expansion Interface. LEFT and RIGHT
 change board, MENU leads back to the ledger. The parts are drawn from RetroStack's KiCad
 projects of the Rev G, the ALPS keyboard and the interface's Rev D board: on another
-revision a part may sit elsewhere.
+revision a part may sit elsewhere. The legend under the board names the states as the
+ledger's first page does, in as many lines as the panel's width needs - four on a 160x128
+panel - and the last line names the suspects that fit, with `+N` for the others.
 
 | On the map | State |
 | --- | --- |
@@ -425,8 +427,9 @@ revision a part may sit elsewhere.
 
 On the map **SELECT** shows the board's link as a QR code: scanned with a phone, it opens
 the board on RetroStack's site with every part coloured the same way, beside its schematic.
-Any button leads back to the map. The link holds the parts and their states and nothing
-else. The 128x64 panels have no map: the board would be 13 pixels tall, and the parts'
+Any button leads back to the map. Beside the code, or under it, are the board's name and
+the site, as far as the panel has room: on a 240x240 panel only "Any button: back" under the
+main board's code. The link holds the parts and their states and nothing else. The 128x64 panels have no map: the board would be 13 pixels tall, and the parts'
 states, told apart by colour, could not be. The serial log has each board's link, as the
 ledger's last `Ledger: map` lines, on every panel - the Diagnosis screen's ledger and the one
 in About's report alike.

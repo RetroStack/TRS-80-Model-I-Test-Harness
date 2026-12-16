@@ -68,6 +68,93 @@ inline HelpLayout helpLayout(int16_t left, int16_t top, uint16_t width, uint16_t
   return layout;
 }
 
+// The board map's link page (BoardMapView.cpp, drawLink()), over the whole
+// panel: the code as large as the panel takes it, at the left of a panel
+// wider than high and at the top of one higher than wide, and the text in
+// the room beside it or under it. Where that leaves no room for the text,
+// the code goes to the top and the way back under it; where not even that
+// fits, the code is made smaller, as the Help page's is, to leave 11
+// columns beside it.
+//
+// The text, size 1: the board's name, the site and the way back, a line
+// each where 22 columns fit; in 11 columns two lines each, the interface's
+// name "EI" (BoardMap::boardName()); the way back alone where only a line
+// is left.
+enum LinkText : uint8_t { NO_TEXT, BACK_ONLY, NARROW, WIDE };
+const uint8_t LINK_LINE = 10;  // a line of text with its gap
+
+const char LINK_SITE[] PROGMEM = "retrostack.github.io/h";
+const char LINK_SITE_1[] PROGMEM = "retrostack.";
+const char LINK_SITE_2[] PROGMEM = "github.io/h";
+const char LINK_BACK[] PROGMEM = "Any button: back";
+const char LINK_BACK_1[] PROGMEM = "Any button:";
+const char LINK_BACK_2[] PROGMEM = "back";
+// The lines of the texts: nullptr is the board's name.
+const char* const LINK_LINES[] PROGMEM = {
+    nullptr, LINK_SITE,   LINK_BACK,                               // WIDE; BACK_ONLY its last
+    nullptr, LINK_SITE_1, LINK_SITE_2, LINK_BACK_1, LINK_BACK_2};  // NARROW
+
+// The lines a text takes, and the first of them in LINK_LINES.
+inline uint8_t linkLines(uint8_t text, uint8_t& first) {
+  first = text == NARROW ? 3 : text == BACK_ONLY ? 2 : 0;
+  return text == NARROW ? 5 : text == WIDE ? 3 : text == BACK_ONLY ? 1 : 0;
+}
+
+struct LinkLayout {
+  uint8_t module;
+  int16_t codeX;  // the top left of the white square
+  int16_t codeY;
+  uint16_t codeSide;  // the white square's side, quiet zone included
+  int16_t textX;      // the first line's top left
+  int16_t textY;
+  uint8_t columns;  // characters a line of text takes
+  uint8_t text;     // LinkText
+};
+
+// The text that so many columns and lines hold.
+inline uint8_t linkTextFor(uint16_t columns, uint16_t lines) {
+  return columns >= sizeof(LINK_SITE) - 1 && lines >= 3   ? WIDE
+         : columns >= SHORT_COLUMNS && lines >= 5         ? NARROW
+         : columns >= sizeof(LINK_BACK) - 1 && lines >= 1 ? BACK_ONLY
+                                                          : NO_TEXT;
+}
+
+// The code at `module` pixels a module, with the text under it or beside it.
+// Not inlined: linkLayout() tries up to three.
+__attribute__((noinline)) inline LinkLayout linkAt(uint16_t width, uint16_t height, uint8_t modules,
+                                                   uint8_t module, bool under) {
+  LinkLayout layout;
+  layout.module = module;
+  layout.codeSide = (uint16_t)((modules + 2 * QUIET) * module);
+  layout.codeX = under ? (int16_t)((width - layout.codeSide) / 2) : 0;
+  layout.codeY = under ? 0 : (int16_t)((height - layout.codeSide) / 2);
+  layout.textX = under ? 2 : (int16_t)(layout.codeSide + GAP);
+  layout.textY = under ? (int16_t)(layout.codeSide + GAP) : 2;
+  const uint16_t across = width > (uint16_t)layout.textX ? width - layout.textX : 0;
+  const uint16_t down = height > (uint16_t)layout.textY ? height - layout.textY : 0;
+  const uint16_t columns = across / GLYPH_WIDTH;
+  layout.columns = columns > 255 ? 255 : (uint8_t)columns;
+  // The last line needs only its glyphs, not the gap under them.
+  layout.text = linkTextFor(columns, (uint16_t)((down + LINK_LINE - GLYPH_HEIGHT) / LINK_LINE));
+  return layout;
+}
+
+inline LinkLayout linkLayout(uint16_t width, uint16_t height, uint8_t modules) {
+  const uint8_t largest = moduleFor(width, height, modules);
+  LinkLayout layout = linkAt(width, height, modules, largest, height > width);
+  if (layout.text == NO_TEXT) {
+    layout = linkAt(width, height, modules, largest, true);
+  }
+  if (layout.text == NO_TEXT) {
+    const uint16_t room = (uint16_t)(SHORT_COLUMNS * GLYPH_WIDTH + GAP);
+    const uint8_t smaller = moduleFor(width > room ? (uint16_t)(width - room) : 0, height, modules);
+    if (smaller > 0) {
+      layout = linkAt(width, height, modules, smaller, false);
+    }
+  }
+  return layout;
+}
+
 // The Help page's code: the guide's short link, written out as the
 // encoder makes it (test/test_qr_picture holds them to each other) so that
 // the images without a board map do not carry the encoder. Version 2, mask

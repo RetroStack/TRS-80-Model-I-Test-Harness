@@ -98,18 +98,19 @@ class DiagnosisConsole::Page : public Ledger::Reader {
     if (_parts) {
       return;
     }
-    // The bad news first, then how far the testing has got.
-    _count(F("Suspect "), byState[(uint8_t)Diagnosis::PartState::SUSPECT], Ink::FAIL);
-    _count(F("  Undecided "), byState[(uint8_t)Diagnosis::PartState::UNDECIDED], Ink::WARN);
+    // The bad news first, then how far the testing has got; in the words
+    // of the map's legend (LedgerText::stateWord()).
+    _count(Diagnosis::PartState::SUSPECT, byState, Ink::FAIL);
+    _count(Diagnosis::PartState::UNDECIDED, byState, Ink::WARN);
     _endLine();
-    _count(F("Tested good "), byState[(uint8_t)Diagnosis::PartState::TESTED_GOOD], Ink::PASS);
-    _count(F("  Partly "), byState[(uint8_t)Diagnosis::PartState::PARTLY_TESTED], Ink::WARN);
-    _count(F("  Not tested "), byState[(uint8_t)Diagnosis::PartState::NOT_TESTED], Ink::WARN);
+    _count(Diagnosis::PartState::TESTED_GOOD, byState, Ink::PASS);
+    _count(Diagnosis::PartState::PARTLY_TESTED, byState, Ink::WARN);
+    _count(Diagnosis::PartState::NOT_TESTED, byState, Ink::WARN);
     _endLine();
     // What no test reaches, and what can be said of it all the same.
-    _count(F("Out of reach "), byState[(uint8_t)Diagnosis::PartState::NOT_REACHED], Ink::TEXT);
-    _count(F("  Seen working "), byState[(uint8_t)Diagnosis::PartState::SEEN_WORKING], Ink::PASS);
-    _count(F("  By eye "), byState[(uint8_t)Diagnosis::PartState::BY_EYE], Ink::PASS);
+    _count(Diagnosis::PartState::NOT_REACHED, byState, Ink::TEXT);
+    _count(Diagnosis::PartState::SEEN_WORKING, byState, Ink::PASS);
+    _count(Diagnosis::PartState::BY_EYE, byState, Ink::PASS);
     _endLine();
   }
 
@@ -333,24 +334,24 @@ class DiagnosisConsole::Page : public Ledger::Reader {
     return consoleColumns();
   }
 
-  // A count on the line so far where label and number fit; otherwise on a
-  // line of its own, without the spaces that part it from the one before.
-  void _count(const __FlashStringHelper* label, uint8_t count, uint16_t inkWhenAny) {
-    const char* text = (const char*)label;
-    uint8_t length = (uint8_t)strlen_P(text);
+  // A state's count, "Partly 3", on the line so far, two spaces after the
+  // one before, where it fits; otherwise on a line of its own.
+  void _count(Diagnosis::PartState state, const uint8_t* byState, uint16_t inkWhenAny) {
+    const char* name = LedgerText::stateWord(state);
+    const uint8_t count = byState[(uint8_t)state];
     const uint8_t digits = (uint8_t)(count >= 100 ? 3 : count >= 10 ? 2 : 1);
-    if (_used != 0 && (uint16_t)(_used + length + digits) > _columns()) {
+    const uint8_t length = (uint8_t)(strlen_P(name) + 1 + digits);
+    if (_used != 0 && (uint16_t)(_used + 2 + length) > _columns()) {
       _endLine();
     }
-    if (_used == 0) {
-      while (pgm_read_byte(text) == ' ') {
-        text++;
-        length--;
-      }
+    if (_used != 0) {
+      _console.print(F("  "));
+      _used = (uint8_t)(_used + 2);
     }
-    printLabel(_console, (const __FlashStringHelper*)text, count != 0 ? inkWhenAny : Ink::TEXT);
+    printLabel(_console, (const __FlashStringHelper*)name, count != 0 ? inkWhenAny : Ink::TEXT);
+    _console.print(' ');
     _console.print(count);
-    _used = (uint8_t)(_used + length + digits);
+    _used = (uint8_t)(_used + length);
   }
 
   void _endLine() {

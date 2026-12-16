@@ -14,9 +14,12 @@
 #include <string.h>
 
 #include "./BoardMaps.h"
+#include "./Diagnosis.h"
 #include "./DisplayBasics.h"
 #include "./FaultDictionary.h"
 #include "./FlashData.h"
+#include "./FlashList.h"
+#include "./LedgerText.h"
 #include "./PartRef.h"
 
 namespace BoardMap {
@@ -198,6 +201,148 @@ inline Look lookOf(uint8_t state) {
   Look look;
   memcpy_P(&look, &LOOKS[state & 7], sizeof(look));
   return look;
+}
+
+// ---------------------------------------------------------------------------
+// The texts around the board
+// ---------------------------------------------------------------------------
+//
+// The map takes the whole panel (BoardMapView.cpp, drawMap()): the board's
+// name and the buttons in two lines at the top, the board, the legend in as
+// many lines as the panel's width needs, and the suspects in the last line.
+// Text is size 1, from a pixel in, and never wraps: each text is laid out
+// here so that it ends within the panel.
+
+const uint8_t LINE = 10;      // a line of text with its gap
+const int16_t TEXT_LEFT = 1;  // where a line starts
+
+// The length of a text in flash.
+inline uint8_t flashLength(const char* text) {
+  uint8_t length = 0;
+  while (pgm_read_byte(text + length) != '\0') {
+    length++;
+  }
+  return length;
+}
+
+// The characters a line holds on a panel this wide.
+inline uint8_t columnsOf(uint16_t width) {
+  const uint16_t columns = (uint16_t)(width - TEXT_LEFT) / DisplayBasics::FONT_WIDTH;
+  return columns > 255 ? 255 : (uint8_t)columns;
+}
+
+// The boards' names by Board; the interface's is "EI" where a line of this
+// many columns has no room for it (conventions 2.1: where a column is too
+// narrow).
+__attribute__((noinline)) inline const char* boardName(Board board, uint8_t columns) {
+  static constexpr char NAMES[] PROGMEM =
+      "Main board\0"
+      "Keyboard\0"
+      "Expansion Interface\0"
+      "EI\0";
+  static_assert(FlashList::entries(NAMES) == (uint8_t)Board::COUNT + 1, "a name a board, and EI");
+  const char* name = FlashList::nth(NAMES, (uint8_t)board);
+  return board != Board::EI || flashLength(name) <= columns
+             ? name
+             : FlashList::nth(NAMES, (uint8_t)Board::COUNT);
+}
+
+// The first line: "Map: " and the board's name, written out.
+const char TITLE[] PROGMEM = "Map: ";
+
+// The second line, the buttons: with more than one board LEFT and RIGHT
+// change it.
+const char BUTTONS[] PROGMEM = "M:Back LT/RT:Brd SEL:Link";
+const char BUTTONS_ONE_BOARD[] PROGMEM = "M:Back SEL:Link";
+
+// The legend: a swatch in each state's look and its word on the Diagnosis
+// page (LedgerText::stateWord()), in that page's order. An entry goes on
+// the line of the one before where it ends within the panel, else at the
+// start of the next line; the lines are counted before the board is placed.
+const Diagnosis::PartState LEGEND[] PROGMEM = {
+    Diagnosis::PartState::SUSPECT,      Diagnosis::PartState::UNDECIDED,
+    Diagnosis::PartState::TESTED_GOOD,  Diagnosis::PartState::PARTLY_TESTED,
+    Diagnosis::PartState::NOT_TESTED,   Diagnosis::PartState::NOT_REACHED,
+    Diagnosis::PartState::SEEN_WORKING, Diagnosis::PartState::BY_EYE};
+const uint8_t LEGEND_COUNT = sizeof(LEGEND) / sizeof(LEGEND[0]);
+static_assert(LEGEND_COUNT == (uint8_t)Diagnosis::PartState::COUNT, "every state in the legend");
+const uint8_t SWATCH = 7;                              // a swatch's side
+const uint8_t SWATCH_ROOM = SWATCH + 2;                // and the gap before its word
+const uint8_t LEGEND_GAP = DisplayBasics::FONT_WIDTH;  // between two entries
+
+inline Diagnosis::PartState legendState(uint8_t entry) {
+  return (Diagnosis::PartState)pgm_read_byte(&LEGEND[entry]);
+}
+
+inline uint16_t legendWidth(uint8_t entry) {
+  return (uint16_t)(SWATCH_ROOM + DisplayBasics::FONT_WIDTH *
+                                      flashLength(LedgerText::stateWord(legendState(entry))));
+}
+
+// Where an entry of the legend goes on a panel this wide: its left edge,
+// and its line from the legend's first.
+struct LegendSpot {
+  int16_t x;
+  uint8_t line;
+};
+
+inline LegendSpot legendSpot(uint16_t width, uint8_t entry) {
+  LegendSpot spot = {TEXT_LEFT, 0};
+  for (uint8_t i = 0;; i++) {
+    const uint16_t room = legendWidth(i);
+    if (spot.x != TEXT_LEFT && (uint16_t)spot.x + room > width) {
+      spot.x = TEXT_LEFT;
+      spot.line++;
+    }
+    if (i == entry) {
+      return spot;
+    }
+    spot.x = (int16_t)(spot.x + room + LEGEND_GAP);
+  }
+}
+
+inline uint8_t legendLines(uint16_t width) {
+  return (uint8_t)(legendSpot(width, LEGEND_COUNT - 1).line + 1);
+}
+
+// The legend's top, under the board: the legend's lines and the suspects'
+// above the bottom of the panel.
+inline int16_t legendTop(uint16_t width, uint16_t height) {
+  return (int16_t)(height - (legendLines(width) + 1) * LINE);
+}
+
+// The area the board is fitted to (fit()): the panel less a pixel each side,
+// the two lines at the top, and below a pixel and the legend.
+struct Area {
+  int16_t left;
+  int16_t top;
+  uint16_t width;
+  uint16_t height;
+};
+
+inline Area boardArea(uint16_t width, uint16_t height) {
+  Area area;
+  area.left = 1;
+  area.top = (int16_t)(2 * LINE);
+  area.width = (uint16_t)(width - 2);
+  area.height = (uint16_t)(legendTop(width, height) - 2 * LINE - 1);
+  return area;
+}
+
+// The suspects' line: "Suspects: Z19 Z33 Z34 +1", the references as many
+// as fit, the count of the others last. A board has fewer than 100 parts.
+const char SUSPECTS[] PROGMEM = "Suspects: ";
+const uint8_t MORE_ROOM = 4;  // " +NN"
+static_assert(BoardMaps::MAIN_COUNT < 100 && BoardMaps::KEYBOARD_COUNT < 100 &&
+                  BoardMaps::EI_COUNT < 100,
+              "the count of the suspects not named has two digits at most");
+
+// The characters the references take at most on a panel this wide, their
+// spaces included.
+inline uint8_t suspectsRoom(uint16_t width) {
+  const uint8_t columns = columnsOf(width);
+  const uint8_t used = (uint8_t)(sizeof(SUSPECTS) - 1 + MORE_ROOM);
+  return columns > used ? (uint8_t)(columns - used) : 0;
 }
 
 }  // namespace BoardMap
