@@ -26,8 +26,8 @@ class OneShotTimer {
  public:
   OneShotTimer() : _since(0), _delayMs(0), _armed(false) {}
 
-  // Start, or restart, the delay.
-  void arm(uint32_t now, uint32_t delayMs) {
+  // Start, or restart, the delay. Not inlined: one copy for its many callers.
+  __attribute__((noinline)) void arm(uint32_t now, uint32_t delayMs) {
     _since = now;
     _delayMs = delayMs;
     _armed = true;

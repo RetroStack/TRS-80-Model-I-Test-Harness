@@ -87,7 +87,8 @@ const uint16_t MAX_LOW = 40;
 const uint16_t MAX_SPREAD = 12;
 
 // Whether a reading has left the spread of the level it is compared with.
-inline bool moved(uint16_t level, uint16_t reading) {
+// Not inlined: one copy for its many callers.
+__attribute__((noinline)) inline bool moved(uint16_t level, uint16_t reading) {
   const uint16_t difference = reading > level ? reading - level : level - reading;
   return difference > MAX_SPREAD;
 }

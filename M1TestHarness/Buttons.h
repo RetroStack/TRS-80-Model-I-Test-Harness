@@ -60,8 +60,9 @@ inline void waitForMenuRelease() {
 
 // The press that is down now has acted: it sends nothing more to the screen
 // until it has been let go - the stick until it has been at the centre
-// (M1Shield.dropHeldInput(), 2.2.0). A press after that is a new one.
-inline void oneActionPerPress() {
+// (M1Shield.dropHeldInput(), 2.2.0). A press after that is a new one. Not
+// inlined: one copy for its many callers.
+__attribute__((noinline)) inline void oneActionPerPress() {
   M1Shield.dropHeldInput();
 }
 

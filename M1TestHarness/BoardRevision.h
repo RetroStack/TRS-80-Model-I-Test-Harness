@@ -44,8 +44,9 @@ static_assert((uint8_t)BoardRevision::REV_TEC_50 + 1 == BOARD_REVISION_COUNT,
 enum class BoardFamily : uint8_t { US, JAPANESE };
 
 // A revision that is not set is taken for a US board. (A comparison, no
-// switch: a switch that maps values becomes a table in RAM on the Mega.)
-inline BoardFamily familyOf(BoardRevision revision) {
+// switch: a switch that maps values becomes a table in RAM on the Mega.) Not
+// inlined: one copy for its many callers.
+__attribute__((noinline)) inline BoardFamily familyOf(BoardRevision revision) {
   return revision >= BoardRevision::REV_TEC_10 && revision <= BoardRevision::REV_TEC_50
              ? BoardFamily::JAPANESE
              : BoardFamily::US;

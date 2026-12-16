@@ -237,7 +237,8 @@ bool RAMTestSuiteConsole::_runsWholeSuite() const {
   return _passes == RamTests::ALL_PASSES;
 }
 
-void RAMTestSuiteConsole::_keepNoVerdict(NoVerdict why) {
+// Not inlined: one copy for its callers.
+__attribute__((noinline)) void RAMTestSuiteConsole::_keepNoVerdict(NoVerdict why) {
   if (_runsWholeSuite()) {
     Globals.setLastOutcome(_area, why);
   }

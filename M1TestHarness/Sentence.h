@@ -37,16 +37,16 @@ class Sentence {
   Sentence() : _count(0) {}
 
   Sentence& add(PackedText text) {
-    return _add(PACKED, text, 0);
+    return _addText(PACKED, text);
   }
   Sentence& add(const __FlashStringHelper* text) {
-    return _add(FLASH, text, 0);
+    return _addText(FLASH, text);
   }
   Sentence& add(const char* text) {
-    return _add(RAM, text, 0);
+    return _addText(RAM, text);
   }
   Sentence& add(uint32_t number) {
-    return _add(NUMBER, nullptr, number);
+    return _addNumber(number);
   }
 
   uint8_t count() const {
@@ -57,15 +57,21 @@ class Sentence {
   }
 
  private:
-  Sentence& _add(Kind kind, const void* text, uint32_t number) {
+  // Not inlined, nor is _addNumber(): a sentence is put together in many
+  // places, a part at a time.
+  __attribute__((noinline)) Sentence& _addText(Kind kind, const void* text) {
     if (_count < PARTS) {
       Part& part = _parts[_count++];
       part.kind = kind;
-      if (kind == NUMBER) {
-        part.number = number;
-      } else {
-        part.text = text;
-      }
+      part.text = text;
+    }
+    return *this;
+  }
+  __attribute__((noinline)) Sentence& _addNumber(uint32_t number) {
+    if (_count < PARTS) {
+      Part& part = _parts[_count++];
+      part.kind = NUMBER;
+      part.number = number;
     }
     return *this;
   }

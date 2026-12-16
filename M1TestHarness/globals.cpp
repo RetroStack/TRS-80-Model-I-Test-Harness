@@ -166,7 +166,9 @@ const __FlashStringHelper* GlobalsClass::getTargetString(Target::Kind target, bo
   return (const __FlashStringHelper*)FlashList::nth(TARGET_NAMES, row);
 }
 
-const __FlashStringHelper* GlobalsClass::getTargetString() const {
+// Not inlined, as getLastOutcomeMark() and getLastOutcomeWord(): one copy for
+// their many callers.
+__attribute__((noinline)) const __FlashStringHelper* GlobalsClass::getTargetString() const {
   return getTargetString(_target);
 }
 
@@ -255,11 +257,13 @@ void GlobalsClass::clearLastOutcome(TestArea area) {
   _lastOutcome[(uint8_t)area] = KEPT_NONE;
 }
 
-const __FlashStringHelper* GlobalsClass::getLastOutcomeMark(TestArea area) const {
+__attribute__((noinline)) const __FlashStringHelper* GlobalsClass::getLastOutcomeMark(
+    TestArea area) const {
   return markOfKept(_lastOutcome[(uint8_t)area]);
 }
 
-const __FlashStringHelper* GlobalsClass::getLastOutcomeWord(TestArea area) const {
+__attribute__((noinline)) const __FlashStringHelper* GlobalsClass::getLastOutcomeWord(
+    TestArea area) const {
   return Text::keptWord(_lastOutcome[(uint8_t)area]);
 }
 
