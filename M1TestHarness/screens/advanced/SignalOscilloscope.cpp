@@ -442,7 +442,7 @@ void SignalOscilloscope::_toggleRunning() {
   _isRunning = !_isRunning;
   _barStale = true;    // the cell says the opposite now
   _titleStale = true;  // and the title says which it is
-  Globals.logger.infoF(_isRunning ? F("Scope: running") : F("Scope: held"));
+  logInfo(_isRunning ? TX("Scope: running") : TX("Scope: held"));
 }
 
 // Reset: loop() clears the plot.

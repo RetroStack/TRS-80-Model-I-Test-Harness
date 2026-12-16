@@ -202,8 +202,7 @@ void ScreenMirror::_toggleHold() {
     // after refusals too, which is how to ask for the bus at once.
     _model1VideoLoadTime = millis() - MirrorView::retryAfterMs(_refused);
   }
-  Globals.logger.infoF(_held ? F("Video: mirror held, the bus is left alone")
-                             : F("Video: mirror live"));
+  logInfo(_held ? TX("Video: mirror held, the bus is left alone") : TX("Video: mirror live"));
 }
 
 // The twelve scanlines of a cell, each with its pixels from bit 7 down: a

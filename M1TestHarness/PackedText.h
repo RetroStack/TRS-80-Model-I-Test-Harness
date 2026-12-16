@@ -162,7 +162,7 @@ __attribute__((noinline)) void formatPacked(char* out, size_t size, PackedText f
       *at++ = c;
       continue;
     }
-    char spec[8];
+    char spec[7];  // '%', at most five more - the letter among them - and the 0
     char* end = spec;
     *end++ = '%';
     do {

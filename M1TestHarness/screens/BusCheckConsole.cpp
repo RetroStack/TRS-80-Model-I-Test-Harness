@@ -175,10 +175,9 @@ void BusCheckConsole::_beginAbort(bool testWasDriven) {
 // form of every result (conventions 2.1): FAIL, which the menu keeps - a
 // fault was measured - and that the run stopped.
 void BusCheckConsole::_logAbort(bool testWasDriven, uint16_t lowSamples) {
-  Globals.logger.errF(testWasDriven
-                          ? F("Diag: TEST* pin does not read LOW when driven (%u of %u LOW)")
-                          : F("Diag: TEST* LOW before the harness drives it (%u of %u LOW)"),
-                      lowSamples, BusChecks::CONFIRM_LOOPS);
+  logErr(testWasDriven ? TX("Diag: TEST* pin does not read LOW when driven (%u of %u LOW)")
+                       : TX("Diag: TEST* LOW before the harness drives it (%u of %u LOW)"),
+         lowSamples, BusChecks::CONFIRM_LOOPS);
   logErr(TX("Diag: RESULT ABORTED"));
   Globals.setLastOutcome(TestArea::BUS_CHECK, TestOutcome::FAIL);  // as the LED shows it
   Globals.setBridgedLines(nullptr);                                // no crosstalk check ran
@@ -766,10 +765,10 @@ void BusCheckConsole::_runResetButtonCheck(Results& results) {
       logWarn(TX("Diag: reset INCONCLUSIVE, no press within %u ms"), waitMs);
       break;
     case TestOutcome::FAIL:
-      Globals.logger.errF(results.reset.pressSeen
-                              ? F("Diag: reset FAIL, not released within %u ms")
-                              : F("Diag: reset FAIL, SYS_RES* LOW from the start for %u ms"),
-                          waitMs);
+      logErr(results.reset.pressSeen
+                 ? TX("Diag: reset FAIL, not released within %u ms")
+                 : TX("Diag: reset FAIL, SYS_RES* LOW from the start for %u ms"),
+             waitMs);
       break;
   }
 }

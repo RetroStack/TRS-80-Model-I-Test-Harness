@@ -342,8 +342,8 @@ const __FlashStringHelper* AdvancedSignalController::askAgain(
     return F("Again: Rev A drives");
   }
   const bool isWrite = hazard == SignalRules::SignalHazard::WRITE_STROBE;
-  Globals.logger.warnF(isWrite ? F("SigGen: write strobe, press again to assert")
-                               : F("SigGen: data bus conflict, press again to drive"));
+  logWarn(isWrite ? TX("SigGen: write strobe, press again to assert")
+                  : TX("SigGen: data bus conflict, press again to drive"));
   return isWrite ? F("Again: write strobe") : F("Again: bus conflict");
 }
 
