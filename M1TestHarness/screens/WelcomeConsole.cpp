@@ -22,7 +22,8 @@ void WelcomeConsole::loop() {
   ConsoleScreen::loop();
   // By itself the screen continues the way every button but MENU does: to
   // Target, and from there to the bus check.
-  autoForwardIfDue(_autoForward, *this, BUTTON_SELECT);  // may delete this screen: keep it last
+  autoForwardIfDue(_autoForward, *this,
+                   BUTTON_SELECT);  // last: the screen it asks for follows loop()
 }
 
 // One page on a 320 x 240 panel: a heading and at most 17 lines. On a panel

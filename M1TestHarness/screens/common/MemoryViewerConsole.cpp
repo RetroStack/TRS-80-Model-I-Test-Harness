@@ -12,6 +12,7 @@
 #include "../../EiChecks.h"
 #include "../../MemoryDump.h"
 #include "../../ScreenFactory.h"
+#include "../../StatusLed.h"
 #include "../../Texts.h"
 #include "../../globals.h"
 #include "../dram/DRAMMenu.h"
@@ -138,11 +139,13 @@ void MemoryViewerConsole::_dump() {
   if (!bus.acquire((const __FlashStringHelper*)viewerNamesOf(_region).who)) {
     logErr(TX("%S: DUMP SKIPPED bus not available"), _regionName());
   } else {
+    StatusLed::working();  // seconds with the bus held (StatusLed.h)
     // What the lines that follow are, and where they end: a captured log is
     // cut apart at these two lines.
     logInfo(TX("%S: DUMP BEGIN range=%04X-%04X"), _regionName(), start, (uint16_t)(end - 1));
     const MemoryDump dump = dumpMemoryToSerial(start, end);
     bus.release();
+    StatusLed::off();
 
     if (dump.stopped) {
       logWarn(TX("%S: DUMP ABORTED bytes=%lu"), _regionName(), (unsigned long)dump.bytes);
@@ -162,6 +165,10 @@ void MemoryViewerConsole::_dump() {
   if (notice != nullptr) {
     notifyF(notice);
   }
+}
+
+void MemoryViewerConsole::close() {
+  closeLedOff(*this);
 }
 
 void MemoryViewerConsole::_executeOnce() {

@@ -5,7 +5,8 @@ name    A healthy Rev G: the motor relay on and off, and a few notes of a song
 # the relay on switches it off. The song player holds the bus without DRAM
 # refresh while it plays - on purpose, for the pitch (docs/constraints.md,
 # section 5) - and says so when it stops, or when the song has played to
-# its end.
+# its end. The first song of a visit is followed by the power-cycle notice,
+# the second is not.
 
 target  model-i revg
 wait    "opening screen 'Main Menu'" 60000
@@ -28,12 +29,15 @@ run     2500
 hold    MENU 1500
 expect  "[WARN] Cassette: Ode to Joy stopped at note" 10000
 expect  "bus held" 5000
+expect  "notify(): 'Power-cycle Model I'" 5000
 
 # The shortest song, the third: Fur Elise, about seven seconds, to its end.
 press   DOWN 2
 press   SELECT
 expect  "[WARN] Cassette: played Fur Elise, bus held " 20000
 expect  " ms without DRAM refresh" 5000
+run     1000
+atmost  "notify(): 'Power-cycle Model I'" 1
 
 rules   clean
 fights  none

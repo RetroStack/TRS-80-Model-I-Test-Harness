@@ -14,8 +14,17 @@
 // carries over into the next screen. It also switches it off when a run
 // begins, or ends without a verdict.
 //
+// Blue is for a hold an operator can watch, seconds long: the tests, ROM
+// Dump and a memory viewer's dump. The takeovers of a few milliseconds do not
+// light it - a memory viewer's page, a load of the Screen Mirror, a test
+// screen's fill, the port writes of the Video and Cassette menus (character
+// mode, character generator, motor relay), EI RAM's look for its banks before
+// its introduction, ROM Detection's write check: the LED would only flicker.
+//
 // Two screens use the LED differently while they are open: the keyboard
-// tester shows key activity with it (KeyboardTester.cpp), and the shield
+// tester shows key activity with it - green as a key goes down for the first
+// time, white while one is down, blue while none is (KeyboardTester.cpp; the
+// user guide's Keyboard section) - and the shield
 // test shows the LED itself, every colour in turn (showTestColor()). And
 // under Advanced it follows TEST* rather than a screen: blue for as long as
 // the Signal Generator holds the bus - through the Advanced menu and the

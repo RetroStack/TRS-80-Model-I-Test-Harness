@@ -73,7 +73,8 @@ TargetConsole::TargetConsole(bool onRequest)
 
 void TargetConsole::loop() {
   ConsoleScreen::loop();
-  autoForwardIfDue(_autoForward, *this, BUTTON_SELECT);  // may delete this screen: keep it last
+  autoForwardIfDue(_autoForward, *this,
+                   BUTTON_SELECT);  // last: the screen it asks for follows loop()
 }
 
 // Buttons count once the screen has asked and proposed: before that the
@@ -295,6 +296,7 @@ Screen* TargetConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t of
         (action & DOWN_ANY) ? (uint8_t)((at + 1) % count) : (uint8_t)((at + count - 1) % count);
     _choice = (Target::Kind)(first + next);
     _autoForward.cancel();  // the operator is choosing
+    setProgressValue(0);    // and nothing counts down (AutoForward.h)
     // A page of its own on every panel: what it looked like, what the
     // operator says, the prompt and the warning. Appended, the choices
     // filled the page, and the press after that only turned it.

@@ -196,5 +196,28 @@ class RowsAndCells(unittest.TestCase):
                           "SONG(")
 
 
+class Titles(unittest.TestCase):
+    """A title set with setTitleF(), or put in its place while a run holds the bus with
+    cueInTitle() - its second argument - is held to 13 characters, a text in the call or one
+    a function it names returns."""
+
+    def problems(self, source):
+        texts = {"M1TestHarness/t.cpp": check_log.without_comments(source),
+                 "M1TestHarness/Texts.cpp": HINTS}
+        return [p for p in check_menus.title_problems(texts) if p.startswith("M1Test")]
+
+    def test_a_cue_of_up_to_13_passes(self):
+        self.assertEqual(self.problems('cueInTitle(*this, F("Hold M:Stop"));\n'
+                                       'cueInTitle(*this, Hint::back());\n'), [])
+
+    def test_a_longer_cue_fails_as_a_longer_title_does(self):
+        self.assertEqual(self.problems('setTitleF(F("Hold MENU: stop"));\n'
+                                       'cueInTitle(*this, F("Hold MENU: stop"));\n'),
+                         ['M1TestHarness/t.cpp:1: the title "Hold MENU: stop" is 15 '
+                          'characters, at most 13',
+                          'M1TestHarness/t.cpp:2: the title "Hold MENU: stop" is 15 '
+                          'characters, at most 13'])
+
+
 if __name__ == "__main__":
     unittest.main()

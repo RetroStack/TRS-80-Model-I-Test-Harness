@@ -162,6 +162,7 @@ void CassetteTestSuiteConsole::_runAllTests() {
     return;
   }
   StatusLed::working();
+  cueInTitle(*this, Hint::holdToStop());  // where there is no footer to say it
 
   // What the latch of port 0xFF holds besides the cassette bits - the video
   // mode - is read once, so that the writes of the steps keep it.
@@ -205,6 +206,7 @@ void CassetteTestSuiteConsole::_runAllTests() {
 
   _restoreIdle();
   bus.release();
+  cueInTitle(*this, ScreenName::cassTests());
   const unsigned long elapsedMs = millis() - startedAt;
 
   // MENU was held: the steps that ran are on the screen, and there is no

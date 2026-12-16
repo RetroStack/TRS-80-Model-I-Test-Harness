@@ -7,10 +7,12 @@
 #include "../../RefusedRow.h"
 
 // Plays one of the songs of CassetteSongData.h on the cassette output: one
-// menu item per song. A song shows its progress and stops when MENU is held.
-// The harness holds the Model I's bus for as long as a song plays, without
-// DRAM refresh: a song asks first where that would drive a line the last
-// Bus Check found held (HeldLineGate.h).
+// menu item per song. A song shows its progress and stops when MENU is held;
+// the footer says so, or on a panel without one the title. The harness
+// holds the Model I's bus for as long as a song plays, without DRAM refresh:
+// a song asks first where that would drive a line the last Bus Check found
+// held (HeldLineGate.h), and the first song of a visit is followed by the
+// power-cycle notice.
 class CassetteSongPlayerMenu : public MenuScreen {
  public:
   CassetteSongPlayerMenu();
@@ -32,7 +34,8 @@ class CassetteSongPlayerMenu : public MenuScreen {
   void _playSong(int songIndex);
   void _showFooter(bool playing);
 
-  uint8_t _titlePage = 0xFF;  // the page the title says (showMenuPage)
+  uint8_t _titlePage = 0xFF;     // the page the title says (showMenuPage)
+  bool _powerCycleSaid = false;  // the notice after the first song of a visit
   RefusedRow _refused;
   HeldLineGate _heldLineGate;  // see HeldLineGate.h
 };

@@ -76,7 +76,8 @@ On every other screen the line at the bottom says what the buttons do there, as
 `button:what` - `M:Back`, `RT:Start`, `UP/DN:Page`. `M` is MENU, `LT` `RT` `UP` `DN` the
 direction buttons, `SEL` SELECT. A hint that begins with "Hold" needs the button held down,
 because the harness is busy and only looks at it now and then. Displays 128 pixels high or
-lower have no such line; the screen says it in its text.
+lower have no such line; the screen says it in its text, and while a run holds the bus -
+a RAM test, Cass. Tests, ROM Dump, a song - its title reads `Hold M:Stop`.
 
 A test ends with one of three results:
 
@@ -97,7 +98,9 @@ until it runs again.
 
 The LED: **blue** while a test works or the harness holds the bus, **yellow** when you are
 asked to do something or a result is inconclusive, **green** for pass, **red** for fail. It
-goes off when you leave the screen.
+goes off when you leave the screen. A hold of a few milliseconds - a viewer's page, a load
+of the Screen Mirror, a test screen - does not light it. The keyboard tester uses it for the
+keys (Keyboard, below).
 
 The main menu shows beside Bus Check, HW Detection, DRAM, ROM, Cassette, Video, Keyboard and
 Exp Interface what that test said when it last ran: `PASS`, `FAIL` or `INC.`. Exp Interface
@@ -119,6 +122,9 @@ another Target forgets these results along with what the parts ledger recorded.
    A FAIL stays on the screen. Anything else moves on after five seconds.
 5. **HW Detection**, described below. It moves on to the main menu after five seconds or on
    a button.
+
+While a screen waits to move on, the progress bar at the bottom fills; it is full when the
+screen moves on, and a button that keeps you on the screen empties it.
 
 If the bus check could not take the bus, the next screen is the main menu, and nothing has
 been detected. Fix the cause and run Bus Check and HW Detection from the menu.
@@ -638,17 +644,19 @@ How to read it:
 - **ROM Viewer** - `0x0000` to `0x33FF` as hex and characters; `RT` sends it to the serial
   port.
 - **ROM Dump** - sends the four areas to the serial port one after the other, each with its
-  checksum, for comparison with a known image. It starts when you open it; hold MENU to
-  stop. The screen shows each area's range and checksum, `ROM A 0000-0FFF... 0xAE5D`; on a
-  128x64 panel the area's letter and its checksum, `ROM A... AE5D`.
+  checksum, for comparison with a known image. It starts when you open it, with the LED
+  blue while it sends; hold MENU to stop. The screen shows each area's range and checksum,
+  `ROM A 0000-0FFF... 0xAE5D`; on a 128x64 panel the area's letter and its checksum,
+  `ROM A... AE5D`.
 
 ## Cassette
 
 Needs the Model I's cassette cable connected to the shield.
 
 - **Song Player** - plays a tune on the Model I's cassette output. It shows how far it is;
-  hold MENU to stop. **DRAM is not refreshed while a tune plays**: the machine's memory is
-  lost.
+  hold MENU to stop - on a panel without a footer the title says `Hold M:Stop` while it
+  plays. **DRAM is not refreshed while a tune plays**: the machine's memory is lost, and
+  after the first tune of a visit a notice says "Power-cycle Model I".
 - **Motor Relay** - switches the cassette motor relay, which you can hear click. It is
   switched off again when you leave the menu. Where the bus is not available then, it stays
   on: the log says `Cassette: motor relay left On, bus not available`, and the row shows On
@@ -739,6 +747,9 @@ while it is open.
   session; with no key pressed and nothing ticked nothing is recorded. `M` goes back to the
   keys. The page's footer says so (`M:Back SEL:Tick RT:Record`), and where the panel is wide
   enough a ticked line reads `[x] Row 3 (A3) dead`.
+- The LED follows the keys, not the result: **green** for a moment when a key goes down for
+  the first time, **white** while a key is down, **blue** while none is. The recorded result
+  is the mark beside the row and the log's `Keyboard: RESULT`.
 - When you leave, the serial log lists the keys that were not pressed, and the row or
   column they share if they share one.
 - **Without the bus** - Target set to EI outward, `TEST*` held - no key is read. The title

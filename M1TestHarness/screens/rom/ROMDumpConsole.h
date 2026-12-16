@@ -8,7 +8,8 @@
 // ROM set that ROM Detection does not recognise.
 //
 // It starts when the screen opens: it only reads. It takes the bus once, for
-// about five seconds, with DRAM refresh running. Holding MENU stops it.
+// about five seconds, with DRAM refresh running and the LED blue. Holding
+// MENU stops it: the footer says so, or on a panel without one the title.
 //
 // The screen shows the range and the checksum of each area - on a 128x64
 // panel the area's letter and its checksum, one line each. The checksum is
@@ -20,6 +21,8 @@ class ROMDumpConsole : public ConsoleScreen {
 
   // MENU: back to the ROM menu.
   Screen* actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) override;
+  // The LED off (StatusLed.h).
+  void close() override;
 
  protected:
   void _executeOnce() override;

@@ -333,8 +333,11 @@ Matrix; its Done page is `Keys: Done`, and either view without the bus `Keys: No
 oscilloscope has pages, and a plot that can be held; its title says which page is shown and
 whether the plot runs: `Scope 2/6`, `Hold 2/6`. The screen mirror is
 `Mirror: Hold` while its picture is held, and `Mirror: Stale` while the bus is refused for
-the next read of it. A title is set when
-what it says changes, never per frame: setting one copies it to the heap.
+the next read of it. On a panel without a footer (128 pixels high or lower), a run that MENU
+held stops - a RAM suite, Cass. Tests, ROM Dump, a song - is titled `Hold M:Stop`, the
+footer's hint, from the moment it has the bus until it gives it back (`cueInTitle()`,
+`Texts.h`): its introduction, which said so, is cleared as the run begins. A title is set
+when what it says changes, never per frame: setting one copies it to the heap.
 
 A screen that draws its own content takes its sizes from the content area, not from the
 panel it was written on: the functions that do this are in headers without an Arduino

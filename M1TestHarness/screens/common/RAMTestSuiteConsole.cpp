@@ -523,6 +523,9 @@ void RAMTestSuiteConsole::runSpecializedTest(uint16_t start, uint32_t requestedL
     return;
   }
   StatusLed::working();
+  // The run holds the bus for minutes; a panel without a footer says in the
+  // title how to stop it, until the bus is back.
+  cueInTitle(*this, Hint::holdToStop());
   setTextInk(*this);
 
   // Before a wrong byte is counted against a chip: does this takeover read
@@ -624,6 +627,7 @@ void RAMTestSuiteConsole::runSpecializedTest(uint16_t start, uint32_t requestedL
   // All reads and writes are done: give the bus back before the summary,
   // which can wait at a paging prompt.
   bus.release();
+  cueInTitle(*this, _screenName());
   const unsigned long elapsedMs = millis() - startedAt;
 
   // What the summary is printed from, now and again on RIGHT.

@@ -28,8 +28,8 @@ void test_due_exactly_when_the_delay_has_passed() {
 }
 
 void test_due_only_once() {
-  // The caller switches screens on the first true; a second one would act on
-  // a screen that no longer exists.
+  // The caller switches screens on the first true; a second one would ask
+  // for the next screen again.
   OneShotTimer timer;
   timer.arm(0, 100);
   TEST_ASSERT_TRUE(timer.due(100));
@@ -71,6 +71,33 @@ void test_reload_interval_just_before_the_rollover() {
   TEST_ASSERT_FALSE(Timing::elapsed(0xFFFFFF10UL, loadTime, 500));  // 16 ms later
   TEST_ASSERT_FALSE(Timing::elapsed(0x000000F3UL, loadTime, 500));  // 499 ms later
   TEST_ASSERT_TRUE(Timing::elapsed(0x000000F4UL, loadTime, 500));   // 500 ms later
+}
+
+// The boot screens' progress bar counts the wait down with this
+// (autoForwardIfDue(), AutoForward.cpp): empty at the start, full when the
+// screen goes on, empty again once nothing is pending.
+void test_percent_follows_the_wait_and_is_zero_when_nothing_is_pending() {
+  OneShotTimer timer;
+  TEST_ASSERT_EQUAL_UINT8(0, timer.percent(1000));  // not armed
+  timer.arm(1000, 5000);
+  TEST_ASSERT_EQUAL_UINT8(0, timer.percent(1000));
+  TEST_ASSERT_EQUAL_UINT8(4, timer.percent(1249));  // rounded down
+  TEST_ASSERT_EQUAL_UINT8(50, timer.percent(3500));
+  TEST_ASSERT_EQUAL_UINT8(99, timer.percent(5999));
+  TEST_ASSERT_EQUAL_UINT8(100, timer.percent(6000));
+  TEST_ASSERT_EQUAL_UINT8(100, timer.percent(9000));  // due, and not yet asked
+  TEST_ASSERT_TRUE(timer.due(9000));
+  TEST_ASSERT_EQUAL_UINT8(0, timer.percent(9001));  // gone on
+  timer.arm(10000, 5000);
+  timer.cancel();
+  TEST_ASSERT_EQUAL_UINT8(0, timer.percent(12500));  // cancelled
+}
+
+void test_percent_is_kept_across_the_rollover() {
+  OneShotTimer timer;
+  timer.arm(0xFFFFF63CUL, 5000);                      // 2500 ms before the counter wraps
+  TEST_ASSERT_EQUAL_UINT8(50, timer.percent(0));      // 2500 ms later, wrapped
+  TEST_ASSERT_EQUAL_UINT8(100, timer.percent(2500));  // 5000 ms later
 }
 
 void test_rearming_restarts_the_delay() {
@@ -273,6 +300,8 @@ int main(int, char**) {
   RUN_TEST(test_correct_across_the_millis_rollover);
   RUN_TEST(test_elapsed_across_the_rollover);
   RUN_TEST(test_reload_interval_just_before_the_rollover);
+  RUN_TEST(test_percent_follows_the_wait_and_is_zero_when_nothing_is_pending);
+  RUN_TEST(test_percent_is_kept_across_the_rollover);
   RUN_TEST(test_rearming_restarts_the_delay);
   RUN_TEST(test_a_repeating_input_is_let_through_once_per_interval);
   RUN_TEST(test_the_first_input_is_let_through_whenever_it_comes);

@@ -6,7 +6,8 @@
 // for a few seconds in the footer's place, or on a panel without a footer
 // (128 pixels high or lower) in a band over the content's last line; or in a
 // line the screen prints itself. Texts.h sends them (notifyOnEveryPanel(),
-// notifyIfShown()). And how many hints a footer shows (hintsShown()).
+// notifyIfShown()). And whether a panel has a footer (footerShown()), and how
+// many hints it shows (hintsShown()).
 //
 // No Arduino dependency: test/test_notices holds it to every panel the
 // firmware is built for (test/support/Panels.h).
@@ -29,10 +30,18 @@ enum class Under : uint8_t {
   TEXT,
 };
 
+// Whether the panel draws a footer: not one 128 pixels high or lower
+// (isSmallDisplay()). Where it draws none, the footer's "Hold M:Stop" - MENU,
+// held, stops a run that holds the bus - is the title's for as long as the
+// run holds it (cueInTitle(), Texts.h; conventions 2.3).
+constexpr bool footerShown(bool smallPanel) {
+  return !smallPanel;
+}
+
 // Whether a notice goes out as a notification: over what is drawn again on
 // every panel, over text only where the panel has a footer to draw it in.
 constexpr bool notifies(Under under, bool smallPanel) {
-  return under == Under::REDRAWN || !smallPanel;
+  return under == Under::REDRAWN || footerShown(smallPanel);
 }
 
 }  // namespace Notices

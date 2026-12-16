@@ -10,6 +10,7 @@
 #include "../../CountOf.h"
 #include "../../MemoryDump.h"
 #include "../../ScreenFactory.h"
+#include "../../StatusLed.h"
 #include "../../Texts.h"
 #include "../../globals.h"
 #include "../../memory_map.h"
@@ -30,12 +31,18 @@ Screen* ROMDumpConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t o
   return nullptr;
 }
 
+void ROMDumpConsole::close() {
+  closeLedOff(*this);
+}
+
 void ROMDumpConsole::_executeOnce() {
   Paging::newPage(*this);
   setProgressValue(0);
+  // Five lines on 21 columns, as before the way to stop it was added: a sixth
+  // would wait for a button before the dump.
   printWrappedIn(*this, Ink::TEXT,
-                 TX("Sends the four ROM areas to the serial port as text, at 115200 baud: "
-                    "13KB, about five seconds."));
+                 TX("Sends the four ROM areas to the serial port, 115200 baud: 13KB, "
+                    "about 5 s. Hold MENU to stop."));
   println();
 
   BusScope bus;
@@ -48,6 +55,10 @@ void ROMDumpConsole::_executeOnce() {
     return;
   }
 
+  // Blue while the bus is held (StatusLed.h), and on a panel without a footer
+  // the way to stop it in the title.
+  StatusLed::working();
+  cueInTitle(*this, Hint::holdToStop());
   // Nothing waits for a button while the bus is held.
   setAutoClearPaging(*this);
 
@@ -91,6 +102,8 @@ void ROMDumpConsole::_executeOnce() {
   }
 
   bus.release();
+  StatusLed::off();  // no verdict: nothing to report
+  cueInTitle(*this, ScreenName::romDump());
   // What was sent is read, not watched: a full page waits for a button.
   setPagingMode(PAGING_WAIT_BUTTON);
   setProgressValue(100);

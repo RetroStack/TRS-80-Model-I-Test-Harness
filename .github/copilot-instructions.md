@@ -70,7 +70,8 @@ Each is in docs/constraints.md; the section is in parentheses.
   When it is false the bus is not yours: show `busRefusedText()` and touch nothing (1, 5).
 - **`Model1.begin(2)` only in `setup()`.** It reprograms the DRAM refresh timer (4).
 - **The LED only through `StatusLed.h`.** The other `setLEDColor` overload can reprogram
-  the refresh timer (3).
+  the refresh timer (3). The one exception is the keyboard tester's key colours (green,
+  white, blue), set with the `LEDColor` overload and documented in `StatusLed.h`.
 - **Never write `0x37E0`-`0x37FF`.** A write there is a floppy controller command (14).
   A memory test takes its range through `MemoryMap::checkTestRange()`.
 - **CR1 and CR2 are never both outputs.** They are the two contacts of the motor relay (12).

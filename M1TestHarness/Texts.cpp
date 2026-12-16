@@ -545,7 +545,8 @@ const __FlashStringHelper* again() {
 
 namespace {
 
-// What a menu's page depends on the library keeps protected (MenuScreen.h). A
+// What a menu's page depends on the library keeps protected (MenuScreen.h),
+// and the header any screen draws (ContentScreen.h, for cueInTitle()). A
 // class of the sketch's own reaches it through member pointers, the way C++
 // allows from outside: it is never made, so no table of virtual functions
 // comes of it to take static RAM.
@@ -556,8 +557,8 @@ struct MenuAccess : MenuScreen {
   static uint16_t contentHeight(const MenuScreen& menu) {
     return (menu.*&MenuAccess::_getContentHeight)();
   }
-  static void drawHeader(MenuScreen& menu) {
-    (menu.*&MenuAccess::_drawHeader)();
+  static void drawHeader(ContentScreen& screen) {
+    (screen.*&MenuAccess::_drawHeader)();
   }
 };
 
@@ -586,6 +587,15 @@ void showMenuPage(MenuScreen& menu, const __FlashStringHelper* name, uint8_t row
   MenuPages::titleOf(title, (const char*)name, page, pages);
   menu.setTitle(title);
   MenuAccess::drawHeader(menu);
+  M1Shield.display();
+}
+
+void cueInTitle(ContentScreen& screen, const __FlashStringHelper* title) {
+  if (Notices::footerShown(screen.isSmallDisplay())) {
+    return;
+  }
+  screen.setTitleF(title);
+  MenuAccess::drawHeader(screen);
   M1Shield.display();
 }
 

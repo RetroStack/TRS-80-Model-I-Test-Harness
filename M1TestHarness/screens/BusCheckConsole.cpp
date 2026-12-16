@@ -115,7 +115,7 @@ BusCheckConsole::BusCheckConsole(bool onRequest) : ConsoleScreen() {
 
 void BusCheckConsole::loop() {
   ConsoleScreen::loop();
-  autoForwardIfDue(_autoForward, *this);  // may delete this screen: keep it last
+  autoForwardIfDue(_autoForward, *this);  // last: the screen it asks for follows loop()
 }
 
 bool BusCheckConsole::open() {

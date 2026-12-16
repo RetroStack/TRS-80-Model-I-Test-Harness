@@ -29,13 +29,18 @@ CassetteSongPlayerMenu::CassetteSongPlayerMenu() : MenuScreen() {
   setMenuItemsF(menuItems, CassetteSongData::SONG_COUNT);
 }
 
-// The footer while a song plays, and the menu's own again after it.
+// The footer while a song plays, and the menu's own again after it. A panel
+// without a footer says it in the title; the title's page comes back with
+// the next loop(), which does not run while a song plays (showMenuPage()).
 void CassetteSongPlayerMenu::_showFooter(bool playing) {
   if (playing) {
     const __FlashStringHelper* buttons[] = {Hint::holdToStop()};
     setButtonItemsF(buttons, countOf(buttons));
+    cueInTitle(*this, Hint::holdToStop());
   } else {
     setMenuFooter(*this);
+    cueInTitle(*this, ScreenName::songPlayer());
+    _titlePage = 0xFF;
   }
   _drawFooter();
 }
@@ -130,6 +135,13 @@ void CassetteSongPlayerMenu::_playSong(int songIndex) {
   } else {
     logWarn(TX("Cassette: played %S, bus held %lu ms without DRAM refresh"),
             CassetteSongData::songName((uint8_t)songIndex), heldMs);
+  }
+
+  // What every destructive feature says (Texts.h): the Model I's memory is
+  // lost. Once a visit, after its first song, played or stopped.
+  if (!_powerCycleSaid) {
+    _powerCycleSaid = true;
+    notifyOnEveryPanel(*this, Text::powerCycleShort());
   }
 }
 

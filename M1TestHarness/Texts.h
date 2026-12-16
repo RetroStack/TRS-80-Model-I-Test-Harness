@@ -295,6 +295,14 @@ void notifyOnEveryPanel(ContentScreen& screen, const __FlashStringHelper* text,
 void notifyIfShown(ContentScreen& screen, const __FlashStringHelper* text,
                    unsigned long durationMs = 3000);
 
+// A run that MENU, held, stops - a RAM suite, Cass. Tests, ROM Dump, a song -
+// says so in its footer, "Hold M:Stop" (Hint::holdToStop()). A panel without
+// a footer (Notices::footerShown()) says it in the title, from the moment
+// the run has the bus until it gives it back: cueInTitle(screen,
+// Hint::holdToStop()), then cueInTitle(screen, <its title>). Drawn at once;
+// nothing on the other panels.
+void cueInTitle(ContentScreen& screen, const __FlashStringHelper* title);
+
 // A menu that runs over a page on the panels 128 pixels high or lower says in
 // its title which page is shown: "Main Menu 2/3" (MenuPages.h). From the
 // menu's loop(), with its name and its rows; `shown` is the page the title

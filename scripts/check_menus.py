@@ -26,9 +26,10 @@ hand - to menus.txt: each menu the conventions list has the rows menus.txt has, 
 order, with "(setting)" and "(settings)" left out.
 
 And every title to the 13 characters a 240-pixel panel shows (conventions 2.3): each
-screen's name (ScreenName), and each F() text a setTitleF() call of the firmware sets - in
-the call, or returned by a function it names, or by one that function returns, wherever
-it is defined. A title put together at run time, with setTitle(), is its code's to size.
+screen's name (ScreenName), and each F() text a setTitleF() or cueInTitle() call of the
+firmware sets - in the call, or returned by a function it names, or by one that function
+returns, wherever it is defined. A title put together at run time, with setTitle(), is its
+code's to size.
 
 And every footer to the limits of conventions 2.4, read the same way from each
 setButtonItemsF(), showHints() and showOneHint() call: at most four hints; with four a hint
@@ -531,15 +532,18 @@ def firmware_texts():
 
 
 def title_problems(texts):
-    """Each screen's name and each title set with setTitleF() - a text in the call, or one
-    a function it names returns - that is longer than TITLE_MOST."""
+    """Each screen's name and each title set with setTitleF(), or with cueInTitle() (its
+    second argument) - a text in the call, or one a function it names returns - that is
+    longer than TITLE_MOST."""
     problems = ['ScreenName::%s() is "%s", %d characters: a title has at most %d'
                 % (function, name, len(name), TITLE_MOST)
                 for function, name in sorted(screen_names().items()) if len(name) > TITLE_MOST]
     for path, text in sorted(texts.items()):
-        for call in re.finditer(r"\bsetTitleF\s*\(", text):
+        for call in re.finditer(r"\b(setTitleF|cueInTitle)\s*\(", text):
             parsed = check_log.arguments(text, call.end() - 1)
-            for title in returned_titles(parsed[0][0][0] if parsed else "", texts, set()):
+            at = 1 if call.group(1) == "cueInTitle" else 0
+            title_text = parsed[0][at][0] if parsed and len(parsed[0]) > at else ""
+            for title in returned_titles(title_text, texts, set()):
                 if len(title) > TITLE_MOST:
                     problems.append('%s:%d: the title "%s" is %d characters, at most %d'
                                     % (path, text.count("\n", 0, call.start()) + 1, title,

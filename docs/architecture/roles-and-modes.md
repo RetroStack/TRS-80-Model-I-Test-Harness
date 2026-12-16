@@ -173,7 +173,9 @@ working pattern is a file-scope `const` table of fixed-width `char` arrays marke
 Today: logo -> `WelcomeConsole` -> `TargetConsole` -> `BusCheckConsole` ->
 `HardwareDetectionConsole` -> `MainMenu`. Each moves on by itself after five seconds, with
 `autoForwardIfDue()` and a `OneShotTimer` (`AutoForward.h`), or on a button. The library's
-own `setAutoForward()` must not be used: it deletes the screen it is called from.
+own `setAutoForward()` is not used: it always goes where MENU goes, and Welcome and Target
+keep MENU for another way. (Up to library 1.4.0 it also ran on in the screen it had
+deleted; 2.1.0 fixed that.)
 
 **The role must be known before `BusCheckConsole`**, because that screen asserts `TEST*`
 and drives the bus - precisely what must not happen in a blocked role. It is: `TargetConsole`

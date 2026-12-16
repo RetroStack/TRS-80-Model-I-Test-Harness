@@ -333,8 +333,10 @@ are not lost.
       driven HIGH.
 - [x] `Model1::deactivateTestSignal()` returns without letting go when `TEST*` reads HIGH.
       Since 2.2.0 it releases the bus pins on every call.
-- [ ] `ContentScreen::setAutoForward()` forwards from a screen that may already be deleted:
-      the sketch does not use it (`AutoForward.h`).
+- [x] `ConsoleScreen::setAutoForward()` forwarded from a screen that `M1Shield.setScreen()`
+      had already deleted. Since 2.1.0 a switch asked for from inside a screen is made once
+      M1Shield's call into it has returned. The sketch keeps its own timer all the same
+      (`AutoForward.h`): the library's always goes where MENU goes.
 - [ ] `DisplayProviderBase.h` deletes an `Adafruit_ST7796S` through a pointer to a class without
       a virtual destructor (a warning in every build; `Display_ST7796.h` until 1.4.0).
 - [x] `asmWait()` loads its argument into an 8-bit register: above 255 it waits `wait & 0xFF`

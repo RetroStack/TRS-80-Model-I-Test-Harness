@@ -1,6 +1,7 @@
 #include "./AutoForward.h"
 
 #include <ConsoleScreen.h>
+#include <M1Shield.h>
 
 #include "./Texts.h"
 
@@ -20,5 +21,28 @@ void announceAutoForward(ConsoleScreen& console) {
     console.println(notice);
   } else {
     console.notifyF(notice, BOOT_AUTO_FORWARD_MS);
+  }
+}
+
+void autoForwardIfDue(OneShotTimer& timer, ConsoleScreen& screen, ActionTaken button) {
+  if (!timer.isArmed()) {
+    return;  // the bar is the screen's
+  }
+  // Drawn when it has moved 5% or gone back to empty: the countdown's first
+  // pass empties the bar of the run before it.
+  const uint8_t percent = timer.percent(millis());
+  const uint8_t shown = screen.getProgressValue();
+  if (percent < shown || percent >= shown + 5) {
+    screen.setProgressValue(percent);
+  }
+  if (percent < 100) {
+    return;
+  }
+  // Due: once. The four screens always lead on from where it is armed, and
+  // the next one draws its own bar.
+  timer.cancel();
+  Screen* next = screen.actionTaken(button, 0, 0);
+  if (next != nullptr) {
+    M1Shield.setScreen(next);
   }
 }

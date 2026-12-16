@@ -329,9 +329,6 @@ const PlainText PLAIN_TEXTS[] = {
     {0x6BAEB291u, PackedTexts::T_6BAEB291,
      "Bus: not taken (%S), TEST* does not go LOW when driven"},
     {0x6BB5823Du, PackedTexts::T_6BB5823D, "SigGen: walk all started, %u lines"},
-    {0x6C321175u, PackedTexts::T_6C321175,
-     "Sends the four ROM areas to the serial port as text, at 115200 baud: 13KB, about five "
-     "seconds."},
     {0x6C5700A2u, PackedTexts::T_6C5700A2, "Video: mirror draws %u characters to the line"},
     {0x6C59565Cu, PackedTexts::T_6C59565C, "Swap: offered %s and %s (%s)"},
     {0x6C765456u, PackedTexts::T_6C765456, "SWAP "},
@@ -650,6 +647,9 @@ const PlainText PLAIN_TEXTS[] = {
     {0xCE90C578u, PackedTexts::T_CE90C578,
      "Detect: gap %04X-37DF changing=%u at=%04X edges %04X=%02X %04X=%02X 37DF=%02X 3C00=%02X "
      "3FFF=%02X"},
+    {0xCEBD4328u, PackedTexts::T_CEBD4328,
+     "Sends the four ROM areas to the serial port, 115200 baud: 13KB, about 5 s. Hold MENU to "
+     "stop."},
     {0xCEF52A00u, PackedTexts::T_CEF52A00, "Run again: "},
     {0xCF15A6EBu, PackedTexts::T_CF15A6EB, "Keyboard: key %s down (row %u, col %u)"},
     {0xCF21969Cu, PackedTexts::T_CF21969C, "odd, see log"},

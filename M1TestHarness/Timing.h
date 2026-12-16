@@ -41,6 +41,17 @@ class OneShotTimer {
     return _armed;
   }
 
+  // How much of the delay has passed at `now`, 0 to 100: what a progress bar
+  // shows of the wait. 0 when nothing is pending - not armed, cancelled, or
+  // due() has said so. The delays are seconds: the product stays in 32 bits.
+  uint8_t percent(uint32_t now) const {
+    if (!_armed) {
+      return 0;
+    }
+    const uint32_t passed = now - _since;
+    return passed >= _delayMs ? (uint8_t)100 : (uint8_t)(passed * 100UL / _delayMs);
+  }
+
   // True exactly once, on the first call after the delay has passed.
   bool due(uint32_t now) {
     if (!_armed || !Timing::elapsed(now, _since, _delayMs)) {

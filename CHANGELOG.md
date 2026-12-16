@@ -588,6 +588,22 @@ new, which makes it a minor version.
   written reads back as 0x40 and shows an `@`, and with the lower-case modification the 0
   is kept and drawn as `@` all the same (the emulator shows both) - and "Cells: glyph 0x00"
   on a Japanese board, whose eight bits and character generators are its own.
+- A run that holding MENU stops says so on the panels without a footer too: while it holds
+  the bus, the title of a RAM suite, Cass. Tests, ROM Dump and the Song Player reads `Hold
+  M:Stop`, the footer's hint. On the 128x64 and 160x128 panels the hint was the footer's
+  alone, and the introduction that said it was cleared as the run began - a 48 KB soak runs
+  for hours. ROM Dump's introduction says "Hold MENU to stop." as well, in the five lines it
+  had on a 128x64 panel.
+- The Song Player says "Power-cycle Model I" after the first song of a visit, played or
+  stopped, as every feature that overwrites the Model I's memory does: a song holds the bus
+  without DRAM refresh.
+- ROM Dump and a memory viewer's dump light the LED blue while they hold the bus, for five
+  and up to fifteen seconds, as the tests do; it was off. The takeovers of a few
+  milliseconds - a viewer's page, a load of the Screen Mirror - still do not light it. The
+  user guide names the keyboard tester's own colours: green as a key first goes down, white
+  while one is down, blue while none is.
+- The start's screens fill the progress bar while they wait to move on by themselves, as
+  the library's own auto-forward does; a button on Target that keeps it there empties it.
 
 ### Report and log format
 

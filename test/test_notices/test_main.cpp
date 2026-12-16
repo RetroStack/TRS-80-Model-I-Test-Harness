@@ -44,6 +44,22 @@ void test_a_console_notifies_where_the_panel_has_a_footer() {
   }
 }
 
+// "Hold M:Stop" reaches every panel while a run holds the bus: in the footer
+// where the library draws one, in the title where it does not - and there
+// the header shows a title of the 13 characters rule 17 allows whole. Up to
+// 1.7.0 it was the footer's alone, and the panels without one said it in an
+// introduction that the run's first page cleared.
+void test_the_footer_or_else_the_title_says_how_to_stop_a_run() {
+  for (uint8_t p = 0; p < Panels::COUNT; p++) {
+    const Panels::Panel& panel = Panels::ALL[p];
+    const bool footer = Panels::chromeOf(panel).footerHeight > 0;
+    TEST_ASSERT_EQUAL_MESSAGE(footer, Notices::footerShown(Panels::isSmall(panel)), panel.name);
+    if (!footer) {
+      TEST_ASSERT_TRUE_MESSAGE(Panels::headerChars(panel) >= 13, panel.name);
+    }
+  }
+}
+
 // A notice of NOTIFICATION_CHARS characters - every notice of the harness is
 // held to it (fitsNotification()) - is shown whole on every panel: 19 on the
 // 240-pixel panel, the narrowest with a footer, 20 on the 128x64 ones, 26 on
@@ -139,6 +155,7 @@ int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_a_menu_notifies_on_every_panel);
   RUN_TEST(test_a_console_notifies_where_the_panel_has_a_footer);
+  RUN_TEST(test_the_footer_or_else_the_title_says_how_to_stop_a_run);
   RUN_TEST(test_a_notification_shows_its_text_whole_on_every_panel);
   RUN_TEST(test_the_hint_limits_are_what_a_footer_spreads);
   RUN_TEST(test_a_footer_shows_what_it_spreads_whole);

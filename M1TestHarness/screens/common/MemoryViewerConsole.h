@@ -31,6 +31,8 @@ class MemoryViewerConsole : public ConsoleScreen {
 
   // MENU: back. UP, DOWN: a page. RIGHT: the whole region to the serial port.
   Screen* actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) override;
+  // The LED off (StatusLed.h): it is blue while the region is sent.
+  void close() override;
 
  protected:
   void _executeOnce() override;
