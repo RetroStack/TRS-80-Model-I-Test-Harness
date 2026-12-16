@@ -188,6 +188,15 @@ inline TestOutcome overall(const Step* steps, uint8_t count, bool cableAnswers) 
   return noAnswer ? TestOutcome::FAIL : TestOutcome::PASS;
 }
 
+// Whether the summary of a run names a step under "Did not pass:" - by name
+// and word, under the verdict, where the steps printed while the bus was
+// held have gone from a small panel's page. A step that failed, and one
+// that gave no answer: under a FAIL that is a fault of what it tests
+// (overall()). Not one that passed, nor one that only drove outputs.
+inline bool listed(Step step) {
+  return step == Step::FAIL || step == Step::NO_ANSWER;
+}
+
 // A reading as the voltage it stands for, in millivolts.
 inline uint16_t toMillivolts(uint16_t counts) {
   return (uint16_t)(((uint32_t)counts * 5000UL) / 1023UL);

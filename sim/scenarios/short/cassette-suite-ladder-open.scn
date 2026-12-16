@@ -24,9 +24,8 @@ expect  "[INFO] Cassette: Output held DONE (no check): not run: needs the output
 expect  "[INFO] Cassette: Crosstalk DONE (no check): not run: needs the output levels" 5000
 expect  "[INFO] Cassette: Relay pattern PASS" 5000
 expect  "[INFO] Cassette: Endurance DONE (no check): not run: needs the output levels" 20000
-# The result is read, not watched: a full page of it waits for a button.
-press   RIGHT
-press   RIGHT
+# The verdict before its page: the LED, the mark and the RESULT line come
+# first, then the summary, which a small panel's page holds for a button.
 expect  "[ERR ] Cassette: RESULT FAIL passed=4 failed=1 noAnswer=0" 20000
 
 rules   clean

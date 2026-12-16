@@ -22,9 +22,8 @@ expect  "[INFO] Cassette: Output levels PASS" 5000
 expect  "[INFO] Cassette: Input flip-flop PASS" 5000
 expect  "[WARN] Cassette: Relay pattern NO ANSWER: not run: needs the motor relay" 5000
 expect  "[INFO] Cassette: Endurance PASS" 20000
-# The result is read, not watched: a full page of it waits for a button.
-press   RIGHT
-press   RIGHT
+# The verdict before its page: the LED, the mark and the RESULT line come
+# first, then the summary, which a small panel's page holds for a button.
 expect  "[ERR ] Cassette: RESULT FAIL passed=7 failed=0 noAnswer=2" 20000
 
 rules   clean

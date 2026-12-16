@@ -42,6 +42,8 @@ new, which makes it a minor version.
 - **More screens ask again while Bus Check has found a line held**: a row of DRAM, VRAM or
   EI Single, Diagnosis's RIGHT, Screen Mirror, a viewer's dump, ROM Dump, Cass. Tests and
   each song. The first press names the line; a second within three seconds goes ahead.
+- **Cass. Tests start on RIGHT**, as the RAM suites do, where any button but MENU started
+  them (Screens and messages, below).
 
 ### What could harm a machine
 
@@ -435,6 +437,17 @@ new, which makes it a minor version.
   yellow; the end of a run, Diagnosis's line of buttons, Target's, About's and Shield Test's
   were white. Conventions 2.5 says so, and `ConsoleStyle.h` no longer lists texts whose
   colour has no role.
+- Cass. Tests start on a deliberate RIGHT, `RT:Start` and "Press RIGHT to start, MENU to go
+  back. While it runs: hold MENU to stop.", as the RAM suites do. Any button started them -
+  an UP pressed to look back over the introduction's first page on a small panel took the
+  bus and clicked the relay - under "Press any button to start, MENU to go back.", which
+  counted MENU among them. Their results open with the verdict, and under a FAIL "Did not
+  pass:" names each step that failed or gave no answer ("Output levels: FAIL"), where the
+  summary said "See the steps above" over steps most panels had cleared; the advice on a
+  step with no answer comes only where there is one. The LED, the menu's mark and the
+  `Cassette: RESULT` line come before the summary, whose pages held them on a 128x64 panel.
+  `verdicts-before-pages` runs the suite on the 128x64 images now, and
+  `cassette-suite-no-cable` presses SELECT and UP before RIGHT.
 
 ### Report and log format
 

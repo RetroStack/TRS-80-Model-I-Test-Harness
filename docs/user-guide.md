@@ -635,10 +635,12 @@ Needs the Model I's cassette cable connected to the shield.
   three voltage levels of the
   output and the input, through the cassette cable with no recorder on it, plugged into the
   Model I's own socket: an Expansion Interface's cassette sockets go through its relay,
-  which the harness does not switch. Each step says
-  PASS, FAIL, NO ANSWER or "DONE (no check)" and what it measured. Its limits come from the
-  circuit diagrams and have not been confirmed on machines: do not change a part on its
-  word alone. With no cable connected the result is INCONCLUSIVE. The result stays beside
+  which the harness does not switch. **RIGHT starts it** (`RT:Start`); hold MENU to stop it.
+  Each step says PASS, FAIL, NO ANSWER or "DONE (no check)" and what it measured. The
+  result comes first, then under a FAIL each step that did not pass, by name - "Output
+  levels: FAIL". Its limits come from the circuit diagrams and have not been confirmed on
+  machines: do not change a part on its word alone. With no cable connected the result is
+  INCONCLUSIVE. The result stays beside
   the row, and in the report as `cassette=`. The two steps without a check log the input
   flip-flop after each pulse rate and each level, a `1` where it was set.
 

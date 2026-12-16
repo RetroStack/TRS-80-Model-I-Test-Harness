@@ -5,9 +5,9 @@ name    The cassette tests with no cassette cable: every step runs, and nothing 
 # the cable. The bench has no cable: the contacts at rest read HIGH, which
 # passes, and every loop has no answer - inconclusive, not a failure. The
 # relay pins are never both outputs (rule both-relays), and the bus is held
-# with the refresh running. Run again, with MENU held in its first steps,
-# it gives no verdict over a part of the run, and the mark of the first run
-# goes with it: the report says the suite has not run.
+# with the refresh running. Only RIGHT starts it. Run again, with MENU held
+# in its first steps, it gives no verdict over a part of the run, and the
+# mark of the first run goes with it: the report says the suite has not run.
 
 target  model-i revg
 wait    "opening screen 'Main Menu'" 60000
@@ -15,6 +15,12 @@ select  "Cassette"
 wait    "opening screen 'Cassette'" 5000
 select  "Cass. Tests"
 wait    "opening screen 'Cass. Tests'" 5000
+# RIGHT starts the run, as it starts the RAM suites. Before 1.8.0 any button
+# did: an UP to look back over the introduction took the bus.
+press   SELECT
+press   UP
+run     1000
+refuse  "Cassette: START"
 press   RIGHT
 # Experimental, as its screen says: the log says it too.
 expect  "Cassette: START steps=11 experimental=1" 5000
@@ -24,9 +30,8 @@ expect  "[INFO] Cassette: Contacts at rest PASS" 5000
 # last characters to a buffer of 40: "... CR1 at 5, 10, 2").
 expect  "[INFO] Cassette: Input pulse rates DONE (no check): rates set 00000; CR1 5, 10, 25 Hz" 30000
 expect  "[WARN] Cassette: Endurance NO ANSWER" 60000
-# The result is read, not watched: a full page of it waits for a button.
-press   RIGHT
-press   RIGHT
+# The verdict before its page: the LED, the mark and the RESULT line come
+# first, then the summary, which a small panel's page holds for a button.
 expect  "[WARN] Cassette: RESULT INCONCLUSIVE passed=1 failed=0 noAnswer=8" 20000
 
 press   MENU

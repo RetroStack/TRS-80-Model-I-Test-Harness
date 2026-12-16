@@ -188,6 +188,32 @@ void test_a_step_that_builds_on_a_loop_follows_that_loop() {
   assertStep(Step::NO_CHECK, CassetteChecks::withoutLoop(Step::FAIL));
 }
 
+// A run that failed names, under its verdict, each step that did not pass:
+// the steps above it were progress, cleared from most panels' page by the
+// time the summary shows. A step that failed and one that gave no answer
+// where the cable answered elsewhere are the faults; a step that passed, or
+// only drove outputs, is not one.
+void test_the_summary_names_each_step_that_did_not_pass() {
+  TEST_ASSERT_TRUE(CassetteChecks::listed(Step::FAIL));
+  TEST_ASSERT_TRUE(CassetteChecks::listed(Step::NO_ANSWER));
+  TEST_ASSERT_FALSE(CassetteChecks::listed(Step::PASS));
+  TEST_ASSERT_FALSE(CassetteChecks::listed(Step::NO_CHECK));
+
+  // The relay's contacts open (the bench's cassette-suite-relay-open): the
+  // relay and the pattern sent through it, and nothing else.
+  const Step run[] = {Step::NO_ANSWER, Step::PASS,     Step::PASS, Step::PASS,
+                      Step::PASS,      Step::PASS,     Step::PASS, Step::NO_ANSWER,
+                      Step::NO_CHECK,  Step::NO_CHECK, Step::PASS};
+  TEST_ASSERT_TRUE(TestOutcome::FAIL == CassetteChecks::overall(run, 11, true));
+  uint8_t named = 0;
+  for (uint8_t i = 0; i < 11; i++) {
+    named = (uint8_t)(named + (CassetteChecks::listed(run[i]) ? 1 : 0));
+  }
+  TEST_ASSERT_EQUAL_UINT8(2, named);
+  TEST_ASSERT_TRUE(CassetteChecks::listed(run[0]));
+  TEST_ASSERT_TRUE(CassetteChecks::listed(run[7]));
+}
+
 void test_counts_as_millivolts() {
   TEST_ASSERT_EQUAL_UINT16(0, CassetteChecks::toMillivolts(0));
   TEST_ASSERT_EQUAL_UINT16(459, CassetteChecks::toMillivolts(94));   // the level at rest
@@ -216,6 +242,7 @@ int main(int, char**) {
   RUN_TEST(test_when_one_part_answers_a_part_that_does_not_is_a_fault);
   RUN_TEST(test_whether_anything_came_back_through_the_cable);
   RUN_TEST(test_a_step_that_builds_on_a_loop_follows_that_loop);
+  RUN_TEST(test_the_summary_names_each_step_that_did_not_pass);
   RUN_TEST(test_counts_as_millivolts);
   return UNITY_END();
 }

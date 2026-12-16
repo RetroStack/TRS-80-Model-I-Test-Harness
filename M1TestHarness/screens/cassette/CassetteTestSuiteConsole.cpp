@@ -24,6 +24,9 @@ namespace {
 const char CASSETTE_NEEDS_LEVELS[] PROGMEM = "not run: needs the output levels";
 const char CASSETTE_NEEDS_RELAY[] PROGMEM = "not run: needs the motor relay";
 
+// A step that gave no answer, on its line and under "Did not pass:".
+const char CASSETTE_NO_ANSWER[] PROGMEM = "NO ANSWER";
+
 // The steps, as the console names them.
 constexpr char CASSETTE_STEP_NAMES[] PROGMEM =
     "Motor relay\0"
@@ -57,6 +60,12 @@ constexpr uint16_t CASSETTE_INPUT_HALF_PERIOD_US = 500;
 
 constexpr uint8_t CASSETTE_ENDURANCE_CYCLES = 100;
 
+// A line under "Did not pass:", "Input pulse rates: NO ANSWER", and its end.
+constexpr uint8_t CASSETTE_NOT_PASSED_SIZE = 32;
+static_assert(FlashList::longest(CASSETTE_STEP_NAMES) + 2 + sizeof(CASSETTE_NO_ANSWER) <=
+                  CASSETTE_NOT_PASSED_SIZE,
+              "a step's name and its word fit the line");
+
 }  // namespace
 
 CassetteTestSuiteConsole::CassetteTestSuiteConsole() : ConsoleScreen() {
@@ -69,7 +78,7 @@ CassetteTestSuiteConsole::CassetteTestSuiteConsole() : ConsoleScreen() {
   _inputStep = CassetteChecks::Step::NO_ANSWER;
 
   // Set button navigation
-  const __FlashStringHelper* buttons[] = {Hint::back(), F("Any:Start")};
+  const __FlashStringHelper* buttons[] = {Hint::back(), F("RT:Start")};
   setButtonItemsF(buttons, countOf(buttons));
 }
 
@@ -78,8 +87,11 @@ Screen* CassetteTestSuiteConsole::actionTaken(ActionTaken action, int8_t offsetX
     return makeScreen<CassetteMenu>();
   }
 
-  // Any other button starts the tests, once. loop() runs them.
-  if ((action & BUTTON_ANY) && _phase == Phase::GATE) {
+  // RIGHT starts the tests, once, as it starts the RAM suites: a button's
+  // press, the stick at rest. The run takes the bus and clicks the relay, so
+  // UP pressed to look back over the introduction, or the stick pushed by
+  // the way, starts nothing. loop() runs them.
+  if ((action & RIGHT_ANY) && _phase == Phase::GATE && pressIsDeliberate()) {
     _phase = Phase::START_REQUESTED;
   }
   return nullptr;
@@ -128,7 +140,8 @@ void CassetteTestSuiteConsole::_showConnectionInstructions() {
   printWrapped(*this, Text::powerCycleNotice());
   println();
 
-  printWrappedIn(*this, Ink::PROMPT, TX("Press any button to start, MENU to go back."));
+  printPrompt(*this,
+              TX("Press RIGHT to start, MENU to go back. While it runs: hold MENU to stop."));
   setTextInk(*this);
 }
 
@@ -225,9 +238,18 @@ void CassetteTestSuiteConsole::_runAllTests() {
   const TestOutcome outcome = CassetteChecks::overall(
       steps, STEP_COUNT, CassetteChecks::anyLoopAnswered(_relayStep, _outputStep, _inputStep));
 
-  println();
+  // The verdict before the text - the LED, the menu's mark and the one line
+  // a captured log is searched for: a full page waits for a button, and they
+  // would wait with it.
+  keepOutcome(TestArea::CASSETTE, outcome);
+  logByOutcome(outcome, TX("Cassette: RESULT %S passed=%u failed=%u noAnswer=%u ms=%lu"),
+               Text::outcomeWord(outcome), passed, failed, noAnswer, elapsedMs);
+
+  // Then the results' page, the verdict first (conventions 2.1). The steps'
+  // lines were progress, which most panels' pages have cleared by now: a
+  // FAIL names here the steps that did not pass.
+  Paging::newPage(*this);
   printVerdict(*this, outcome);
-  setTextInk(*this);
   printText(*this, TX("Passed "));
   print(passed);
   printText(*this, TX(", failed "));
@@ -239,8 +261,10 @@ void CassetteTestSuiteConsole::_runAllTests() {
     printWrapped(*this, TX("Nothing came back through the cable. Is it plugged into the Model "
                            "I's own socket and the shield, and the Model I on?"));
   } else if (outcome == TestOutcome::FAIL) {
-    printWrapped(*this, TX("See the steps above. Where a step has no answer, check that line "
-                           "of the cable first."));
+    _printNotPassed(steps);
+    if (noAnswer != 0) {
+      printWrapped(*this, TX("Where a step has no answer, check that line of the cable first."));
+    }
   }
   printWrappedIn(*this, Ink::WARN,
                  TX("Experimental: the limits come from the circuit and are not yet "
@@ -248,12 +272,26 @@ void CassetteTestSuiteConsole::_runAllTests() {
   printWrapped(*this, Text::powerCycleNotice());
   println();
   printPrompt(*this, Text::pressMenuForBack());
+}
 
-  keepOutcome(TestArea::CASSETTE, outcome);
-
-  // The one line a captured log is searched for.
-  logByOutcome(outcome, TX("Cassette: RESULT %S passed=%u failed=%u noAnswer=%u ms=%lu"),
-               Text::outcomeWord(outcome), passed, failed, noAnswer, elapsedMs);
+// Under a FAIL, each step that did not pass (CassetteChecks::listed()), by
+// name and in the ink of its word: "Output levels: FAIL". Put together in
+// RAM and wrapped between its words: the longest is wider than a 128x64
+// panel's line.
+void CassetteTestSuiteConsole::_printNotPassed(const CassetteChecks::Step* steps) {
+  printLine(*this, TX("Did not pass:"));
+  for (uint8_t i = 0; i < STEP_COUNT; i++) {
+    if (!CassetteChecks::listed(steps[i])) {
+      continue;
+    }
+    const bool fault = steps[i] == CassetteChecks::Step::FAIL;
+    char line[CASSETTE_NOT_PASSED_SIZE];
+    snprintf_P(line, sizeof(line), PSTR("%S: %S"), FlashList::nth(CASSETTE_STEP_NAMES, i),
+               fault ? (const char*)Text::outcomeWord(TestOutcome::FAIL) : CASSETTE_NO_ANSWER);
+    setInk(*this, fault ? Ink::FAIL : Ink::WARN);
+    printWrappedRam(*this, line, 2);
+  }
+  setTextInk(*this);
 }
 
 CassetteChecks::Step CassetteTestSuiteConsole::_runStep(uint8_t index, char* detail) {
@@ -298,7 +336,7 @@ const __FlashStringHelper* CassetteTestSuiteConsole::_printStepResult(CassetteCh
       ink = Ink::FAIL;
       break;
     case CassetteChecks::Step::NO_ANSWER:
-      text = F("NO ANSWER");
+      text = (const __FlashStringHelper*)CASSETTE_NO_ANSWER;
       ink = Ink::WARN;
       break;
     case CassetteChecks::Step::NO_CHECK:

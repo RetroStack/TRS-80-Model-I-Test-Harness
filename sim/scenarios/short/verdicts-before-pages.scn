@@ -2,13 +2,14 @@ name    Rev G, Z19's output stuck low: each verdict is in the log before a page 
 
 # A page that waits for a button holds five lines on a 128x64 panel, and
 # library 2.2.1 holds every write while it waits. ROM Detection, HW
-# Detection opened from the menu, Diagnosis's swap and clear pages and an
-# aborted Bus Check printed six lines or more before their verdict: on the
-# OLEDs the RESULT line, and ROM Detection's LED and mark, waited for the
-# operator to turn the pages. Each now comes before the text. Here no page
-# is turned before the line is expected; the presses after it only turn
-# them, with buttons that do nothing else there. The OLED images run it (sh
-# sim/run.sh oled), the colour panels with the short set.
+# Detection opened from the menu, the cassette tests, Diagnosis's swap and
+# clear pages and an aborted Bus Check printed six lines or more before
+# their verdict: on the OLEDs the RESULT line, and ROM Detection's and the
+# cassette tests' LED and mark, waited for the operator to turn the pages.
+# Each now comes before the text. Here no page is turned before the line is
+# expected; the presses after it only turn them, with buttons that do
+# nothing else there. The OLED images run it (sh sim/run.sh oled), the
+# colour panels with the short set.
 
 target  model-i revg
 fault   pin Z19 14 low
@@ -38,6 +39,24 @@ wait    "opening screen 'Main Menu'" 5000
 select  "HW Detection"
 expect  "[WARN] Detect: RESULT INCONCLUSIVE" 30000
 oled    press MENU 8
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+
+# Cass. Tests without a cable: the verdict, and the LED and mark with it,
+# before the summary's pages - until 1.8.0 it came after them. Its long
+# introduction pages on a 128x64 panel: DOWN turns those pages and starts
+# nothing, RIGHT starts the run; DOWN then turns the summary's pages.
+select  "Cassette"
+wait    "opening screen 'Cassette'" 5000
+select  "Cass. Tests"
+wait    "opening screen 'Cass. Tests'" 5000
+oled    press DOWN 8
+press   RIGHT
+expect  "Cassette: START steps=11" 10000
+expect  "[WARN] Cassette: RESULT INCONCLUSIVE passed=1 failed=0 noAnswer=8" 60000
+oled    press DOWN 6
+press   MENU
+wait    "opening screen 'Cassette'" 5000
 press   MENU
 wait    "opening screen 'Main Menu'" 5000
 

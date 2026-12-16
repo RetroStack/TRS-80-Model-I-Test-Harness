@@ -32,9 +32,8 @@ expect  "[INFO] Cassette: Relay pattern PASS: sent 0xB2  got 0xB2" 5000
 expect  "[INFO] Cassette: Input pulse rates DONE (no check): rates set 11111; CR1 5, 10, 25 Hz" 10000
 expect  "[INFO] Cassette: Input levels DONE (no check): LOW below 128, HIGH from 128; set 00100" 5000
 expect  "[INFO] Cassette: Endurance PASS: 100 cycles, 0 wrong" 20000
-# The result is read, not watched: a full page of it waits for a button.
-press   RIGHT
-press   RIGHT
+# The verdict before its page: the LED, the mark and the RESULT line come
+# first, then the summary, which a small panel's page holds for a button.
 expect  "[INFO] Cassette: RESULT PASS passed=9 failed=0 noAnswer=0" 20000
 
 press   MENU

@@ -16,9 +16,11 @@
 // and the shield, with nothing else on it, and the Model I's bus: the relay
 // and the output are set, and the input flip-flop is read, through port 0xFF.
 //
-// What it does to the Model I. It holds the bus for the run, some seconds
-// (the bench measures about eight with a cable), with DRAM refresh running.
-// Holding MENU stops it after the step that is running. The motor relay
+// What it does to the Model I. Started with RIGHT, as the RAM suites are,
+// it holds the bus for the run, some seconds (the bench measures about
+// eight with a cable), with DRAM refresh running. Holding MENU stops it
+// after the step that is running. Its results open with the verdict and the
+// steps that did not pass (docs/conventions.md, 2.1). The motor relay
 // clicks. Port 0xFF is left with the relay off, the output at rest and the
 // video mode as found.
 //
@@ -34,15 +36,16 @@ class CassetteTestSuiteConsole : public ConsoleScreen {
   // Switches the LED off: a result is shown for as long as the screen is open.
   void close() override;
 
-  // MENU: back to the Cassette menu. Any other button: start the tests.
+  // MENU: back to the Cassette menu. RIGHT, a deliberate press: start the
+  // tests.
   Screen* actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) override;
 
  protected:
-  // Prints the introduction. The tests start on a button, not by themselves.
+  // Prints the introduction. The tests start on RIGHT, not by themselves.
   void _executeOnce() override;
 
  private:
-  // GATE: the introduction is shown and a button starts the tests.
+  // GATE: the introduction is shown and RIGHT starts the tests.
   // INTRO until the introduction is on the screen: a press before it
   // starts nothing.
   enum class Phase : uint8_t { INTRO, GATE, START_REQUESTED, DONE };
@@ -58,6 +61,7 @@ class CassetteTestSuiteConsole : public ConsoleScreen {
   void _runAllTests();
   CassetteChecks::Step _runStep(uint8_t index, char* detail);
   const __FlashStringHelper* _printStepResult(CassetteChecks::Step result);
+  void _printNotPassed(const CassetteChecks::Step* steps);
 
   // The steps, in the order they run. Each writes what it measured to
   // `detail`, which holds DETAIL_SIZE characters.

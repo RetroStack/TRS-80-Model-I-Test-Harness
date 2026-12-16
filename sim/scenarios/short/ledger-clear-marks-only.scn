@@ -18,9 +18,8 @@ wait    "opening screen 'Cass. Tests'" 5000
 press   RIGHT
 expect  "Cassette: START steps=11" 5000
 expect  "[WARN] Cassette: Endurance NO ANSWER" 120000
-# The result is read, not watched: a full page of it waits for a button.
-press   RIGHT
-press   RIGHT
+# The verdict before its page: the LED, the mark and the RESULT line come
+# first, then the summary, which a small panel's page holds for a button.
 expect  "[WARN] Cassette: RESULT INCONCLUSIVE" 20000
 press   MENU
 wait    "opening screen 'Cassette'" 5000
