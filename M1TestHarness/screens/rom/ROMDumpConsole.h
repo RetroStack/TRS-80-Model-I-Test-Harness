@@ -10,9 +10,10 @@
 // It starts when the screen opens: it only reads. It takes the bus once, for
 // about five seconds, with DRAM refresh running. Holding MENU stops it.
 //
-// The screen shows the range and the checksum of each area. The checksum is
-// the sum of the bytes that were sent, the same sum that ROM Detection shows:
-// two readings of the ROMs that can be compared.
+// The screen shows the range and the checksum of each area - on a 128x64
+// panel the area's letter and its checksum, one line each. The checksum is
+// the sum of the bytes that were sent, the same sum that ROM Detection shows
+// (printRomSum(), ROMMenu.h): two readings of the ROMs that can be compared.
 class ROMDumpConsole : public ConsoleScreen {
  public:
   ROMDumpConsole();

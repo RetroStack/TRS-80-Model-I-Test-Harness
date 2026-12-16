@@ -1,10 +1,12 @@
 // ConsoleFit.h: the lines that take another form on the narrowest panels,
 // at the console widths of the panels the harness is built for.
 #include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 #include <unity.h>
 
 #include "ConsoleFit.h"
+#include "Panels.h"
 
 void setUp() {}
 void tearDown() {}
@@ -85,6 +87,90 @@ void test_about_names_the_display_and_its_size_where_they_fit() {
   TEST_ASSERT_TRUE(length("Display: ST7735 160x128") <= ST7735);
 }
 
+// ROM Dump's line for an area while it is sent: "ROM A 0000-0FFF..." and
+// its sum or " stopped" where the panel has the columns, "ROM A..." and the
+// sum where it has not - whole on every panel. The long one broke "0x" from
+// "AE5D" on the 128x64 panels, where auto-clear then took the sums of A to C
+// off the page.
+void test_rom_dumps_line_for_an_area_fits_every_panel() {
+  TEST_ASSERT_EQUAL_UINT8(ConsoleFit::ROM_DUMP_LINE, length("ROM A 0000-0FFF... stopped"));
+  for (uint8_t i = 0; i < Panels::COUNT; i++) {
+    const Panels::Panel& panel = Panels::ALL[i];
+    const uint8_t columns = ConsoleFit::columns(panel.width);
+    const bool whole = ConsoleFit::romDumpLineFits(columns);
+    const char* lead = whole ? "ROM A 0000-0FFF..." : "ROM A...";
+    char line[40];
+    snprintf(line, sizeof(line), "%s %sAE5D", lead,
+             ConsoleFit::romSumPrefixed(columns) ? "0x" : "");
+    TEST_ASSERT_LESS_OR_EQUAL_UINT8_MESSAGE(columns, length(line), panel.name);
+    snprintf(line, sizeof(line), "%s stopped", lead);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT8_MESSAGE(columns, length(line), panel.name);
+  }
+  // The range goes only where it has to: the 128x64 panels.
+  TEST_ASSERT_FALSE(ConsoleFit::romDumpLineFits(OLED));
+  TEST_ASSERT_TRUE(ConsoleFit::romDumpLineFits(ST7735));
+}
+
+// "ROM Type:" and its value on one line where they fit; else the value on a
+// line of its own, indented where that still fits. A ROM set's name is up to
+// 21 characters (the library's ROMSignatures.h), the line of a 128x64 panel.
+void test_rom_type_and_its_value_fit_every_panel() {
+  TEST_ASSERT_EQUAL_UINT8(ConsoleFit::ROM_TYPE_LABEL, length("ROM Type: "));
+  const char* const values[] = {"LII v1.3", "not recognised", "no ROM answers",
+                                "System-80-ROM-5 Black"};
+  for (uint8_t i = 0; i < Panels::COUNT; i++) {
+    const Panels::Panel& panel = Panels::ALL[i];
+    const uint8_t columns = ConsoleFit::columns(panel.width);
+    for (const char* value : values) {
+      const uint8_t valueLength = length(value);
+      if (ConsoleFit::fitsOnLine(columns, ConsoleFit::ROM_TYPE_LABEL + valueLength)) {
+        TEST_ASSERT_LESS_OR_EQUAL_UINT8_MESSAGE(columns, ConsoleFit::ROM_TYPE_LABEL + valueLength,
+                                                panel.name);
+      } else {
+        const uint8_t indent = ConsoleFit::valueIndent(columns, valueLength);
+        TEST_ASSERT_LESS_OR_EQUAL_UINT8_MESSAGE(columns, indent + valueLength, panel.name);
+      }
+    }
+  }
+  // On 21 columns: "ROM Type: LII v1.3" whole, "not recognised" under it,
+  // indented, and a name of 21 at the start of its line.
+  TEST_ASSERT_TRUE(ConsoleFit::fitsOnLine(OLED, ConsoleFit::ROM_TYPE_LABEL + length("LII v1.3")));
+  TEST_ASSERT_FALSE(
+      ConsoleFit::fitsOnLine(OLED, ConsoleFit::ROM_TYPE_LABEL + length("not recognised")));
+  TEST_ASSERT_EQUAL_UINT8(2, ConsoleFit::valueIndent(OLED, length("not recognised")));
+  TEST_ASSERT_EQUAL_UINT8(0, ConsoleFit::valueIndent(OLED, length("System-80-ROM-5 Black")));
+  // A line exactly as wide as the panel is not wrapped.
+  TEST_ASSERT_TRUE(ConsoleFit::fitsOnLine(OLED, OLED));
+}
+
+// Under the cassette tests' "Did not pass:", a step and its word on one line
+// where they fit, else the word under the name: whole on every panel, and
+// "NO ANSWER" never broken between its words, as a wrapped line broke it on
+// 21 columns ("  Motor relay: NO" and "  ANSWER").
+void test_a_cassette_step_and_its_word_fit_every_panel() {
+  TEST_ASSERT_EQUAL_UINT8(ConsoleFit::CASSETTE_STEP_NAME, length("Input pulse rates"));
+  TEST_ASSERT_EQUAL_UINT8(ConsoleFit::CASSETTE_STEP_WORD, length("NO ANSWER"));
+  TEST_ASSERT_EQUAL_UINT16(
+      length("  Input pulse rates: NO ANSWER"),
+      ConsoleFit::notPassedLine(ConsoleFit::CASSETTE_STEP_NAME, ConsoleFit::CASSETTE_STEP_WORD));
+  for (uint8_t i = 0; i < Panels::COUNT; i++) {
+    const Panels::Panel& panel = Panels::ALL[i];
+    const uint8_t columns = ConsoleFit::columns(panel.width);
+    const uint16_t line =
+        ConsoleFit::notPassedLine(ConsoleFit::CASSETTE_STEP_NAME, ConsoleFit::CASSETTE_STEP_WORD);
+    if (ConsoleFit::fitsOnLine(columns, line)) {
+      TEST_ASSERT_LESS_OR_EQUAL_UINT16_MESSAGE(columns, line, panel.name);
+    } else {
+      TEST_ASSERT_LESS_OR_EQUAL_UINT8_MESSAGE(columns, length("  Input pulse rates:"), panel.name);
+      TEST_ASSERT_LESS_OR_EQUAL_UINT8_MESSAGE(columns, length("    NO ANSWER"), panel.name);
+    }
+  }
+  // "  Motor relay: NO ANSWER" is 24: two lines on 21 columns, one on 26.
+  TEST_ASSERT_FALSE(ConsoleFit::fitsOnLine(OLED, ConsoleFit::notPassedLine(11, 9)));
+  TEST_ASSERT_TRUE(ConsoleFit::fitsOnLine(ST7735, ConsoleFit::notPassedLine(11, 9)));
+  TEST_ASSERT_TRUE(ConsoleFit::fitsOnLine(OLED, ConsoleFit::notPassedLine(13, 4)));  // FAIL
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_columns_of_each_panel);
@@ -93,5 +179,8 @@ int main(int, char**) {
   RUN_TEST(test_a_chip_name_goes_whole_onto_the_next_line);
   RUN_TEST(test_an_ei_row_splits_below_32_columns);
   RUN_TEST(test_about_names_the_display_and_its_size_where_they_fit);
+  RUN_TEST(test_rom_dumps_line_for_an_area_fits_every_panel);
+  RUN_TEST(test_rom_type_and_its_value_fit_every_panel);
+  RUN_TEST(test_a_cassette_step_and_its_word_fit_every_panel);
   return UNITY_END();
 }

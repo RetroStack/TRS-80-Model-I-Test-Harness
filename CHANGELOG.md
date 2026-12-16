@@ -448,6 +448,15 @@ new, which makes it a minor version.
   `Cassette: RESULT` line come before the summary, whose pages held them on a 128x64 panel.
   `verdicts-before-pages` runs the suite on the 128x64 images now, and
   `cassette-suite-no-cable` presses SELECT and UP before RIGHT.
+- ROM Detection keeps its sums on the 128x64 panels. It printed the four sums while it
+  held the bus, in auto-clear, and "Identifying ROM type..." cleared them before the result:
+  "If the checksums repeat" pointed at nothing. Now one line, "Reading ROMs... done", while
+  the bus is held; then the verdict, "ROM Type:" with the set - its value on a line of its
+  own where the two do not fit, as on 21 and 26 columns - what it means, and the four sums.
+  ROM Dump's line for an area broke inside its sum on the 128x64 panels, and auto-clear took
+  the sums of A to C off the page: there it is now `ROM A... AE5D`, one line an area, the
+  same sum as ROM Detection's in the same form. The larger panels keep
+  `ROM A 0000-0FFF... 0xAE5D`.
 
 ### Report and log format
 

@@ -13,7 +13,9 @@
 // version the table lacks reads no differently from a set with a bad chip.
 //
 // What it does to the Model I. One takeover of the bus with DRAM refresh
-// running; it reads 13 KB and writes nothing. It starts when it is opened.
+// running; it reads 13 KB and writes nothing. It starts when it is opened,
+// says "Reading ROMs..." while the bus is held, and once it is back the
+// verdict, the set and the four sums (docs/conventions.md, 2.1).
 //
 // SELECT afterwards, and only after a run that took the bus, asks whether
 // the ROM ignores writes: one byte written at 0000, 1000 and 2000, each the
@@ -32,6 +34,7 @@ class ROMDetectionConsole : public ConsoleScreen {
   void _executeOnce() override;
 
  private:
+  void _printRomType(const __FlashStringHelper* value, uint16_t ink);
   void _checkWrites();
 
   bool _ran;  // the run took the bus: SELECT asks about writes

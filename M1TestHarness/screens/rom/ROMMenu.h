@@ -35,7 +35,11 @@ class ROMMenu : public MenuScreen {
   HeldLineGate _heldLineGate;  // see HeldLineGate.h
 };
 
-// The start of a ROM screen's line for a socket: "ROM A 0000-0FFF".
-void printRomSocket(Print& out, uint8_t socket, uint16_t first, uint16_t last);
+// The start of a ROM screen's line for a socket: "ROM A 0000-0FFF", or
+// "ROM A" without its range.
+void printRomSocket(Print& out, uint8_t socket, uint16_t first, uint16_t last, bool range = true);
+// A ROM area's sum, as ROM Detection and ROM Dump show it: four digits, after
+// "0x" where `prefixed` (ConsoleFit::romSumPrefixed()).
+void printRomSum(Print& out, uint16_t sum, bool prefixed);
 
 #endif  // ROM_MENU_H

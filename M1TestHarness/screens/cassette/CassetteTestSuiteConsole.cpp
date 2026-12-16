@@ -7,6 +7,7 @@
 #include "../../Buttons.h"
 #include "../../CassetteChecks.h"
 #include "../../ConsoleAccess.h"
+#include "../../ConsoleFit.h"
 #include "../../ConsoleStyle.h"
 #include "../../CountOf.h"
 #include "../../FlashList.h"
@@ -60,11 +61,11 @@ constexpr uint16_t CASSETTE_INPUT_HALF_PERIOD_US = 500;
 
 constexpr uint8_t CASSETTE_ENDURANCE_CYCLES = 100;
 
-// A line under "Did not pass:", "Input pulse rates: NO ANSWER", and its end.
-constexpr uint8_t CASSETTE_NOT_PASSED_SIZE = 32;
-static_assert(FlashList::longest(CASSETTE_STEP_NAMES) + 2 + sizeof(CASSETTE_NO_ANSWER) <=
-                  CASSETTE_NOT_PASSED_SIZE,
-              "a step's name and its word fit the line");
+// A line under "Did not pass:", "  Input pulse rates: NO ANSWER": the
+// longest the name and the word take there (ConsoleFit::notPassedLine()).
+static_assert(FlashList::longest(CASSETTE_STEP_NAMES) == ConsoleFit::CASSETTE_STEP_NAME &&
+                  sizeof(CASSETTE_NO_ANSWER) - 1 == ConsoleFit::CASSETTE_STEP_WORD,
+              "ConsoleFit has the longest step name and word");
 
 }  // namespace
 
@@ -275,21 +276,33 @@ void CassetteTestSuiteConsole::_runAllTests() {
 }
 
 // Under a FAIL, each step that did not pass (CassetteChecks::listed()), by
-// name and in the ink of its word: "Output levels: FAIL". Put together in
-// RAM and wrapped between its words: the longest is wider than a 128x64
-// panel's line.
+// name and in the ink of its word: "  Output levels: FAIL" where the line
+// has room, else the word under the name, "    NO ANSWER" - never "NO" at
+// the end of one line and "ANSWER" on the next (ConsoleFit::fitsOnLine()).
 void CassetteTestSuiteConsole::_printNotPassed(const CassetteChecks::Step* steps) {
   printLine(*this, TX("Did not pass:"));
+  const uint8_t columns = consoleColumns();
   for (uint8_t i = 0; i < STEP_COUNT; i++) {
     if (!CassetteChecks::listed(steps[i])) {
       continue;
     }
     const bool fault = steps[i] == CassetteChecks::Step::FAIL;
-    char line[CASSETTE_NOT_PASSED_SIZE];
-    snprintf_P(line, sizeof(line), PSTR("%S: %S"), FlashList::nth(CASSETTE_STEP_NAMES, i),
-               fault ? (const char*)Text::outcomeWord(TestOutcome::FAIL) : CASSETTE_NO_ANSWER);
+    const char* name = FlashList::nth(CASSETTE_STEP_NAMES, i);
+    const __FlashStringHelper* said = fault ? Text::outcomeWord(TestOutcome::FAIL)
+                                            : (const __FlashStringHelper*)CASSETTE_NO_ANSWER;
     setInk(*this, fault ? Ink::FAIL : Ink::WARN);
-    printWrappedRam(*this, line, 2);
+    print(F("  "));
+    print((const __FlashStringHelper*)name);
+    print(':');
+    if (ConsoleFit::fitsOnLine(
+            columns,
+            ConsoleFit::notPassedLine((uint8_t)strlen_P(name), (uint8_t)strlen_P((PGM_P)said)))) {
+      print(' ');
+    } else {
+      println();
+      print(F("    "));
+    }
+    println(said);
   }
   setTextInk(*this);
 }

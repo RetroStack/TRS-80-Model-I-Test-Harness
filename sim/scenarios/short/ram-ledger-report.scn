@@ -30,9 +30,9 @@ select  "ROM"
 wait    "opening screen 'ROM'" 5000
 select  "ROM Detection"
 wait    "[WARN] ROM: RESULT INCONCLUSIVE" 60000
-# Three pages after its verdict: DOWN, which does nothing else there,
-# turns them.
-oled    press DOWN 3
+# Its pages after the verdict - four since the sums come under it (1.8.0):
+# DOWN, which does nothing else there, turns them, with room to spare.
+oled    press DOWN 6
 press   MENU
 wait    "opening screen 'ROM'" 5000
 press   MENU

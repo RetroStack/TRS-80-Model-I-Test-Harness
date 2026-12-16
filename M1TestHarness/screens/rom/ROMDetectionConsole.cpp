@@ -63,29 +63,18 @@ void ROMDetectionConsole::_executeOnce() {
   // for the text of a set that is not recognised, below.
   const bool busTrusted = busCanaryAgrees(romDetectionWho());
 
-  // The checksum of each of the four ROM sockets, A to D, with the addresses
-  // it covers: "ROM A 0000-0FFF: 0xAE5D". A line appears when its checksum is
-  // there.
+  // While the bus is held, one line of progress. What it reads - the four
+  // sums and the set they make - is printed once the bus is back, under the
+  // verdict: printed here, auto-clear took the sums off a 128x64 panel's
+  // page before the result came.
+  setInk(*this, Ink::STEP);
+  printText(*this, TX("Reading ROMs..."));
   uint16_t checksums[MemoryMap::ROM_SOCKETS];
   for (uint8_t socket = 0; socket < MemoryMap::ROM_SOCKETS; socket++) {
     setProgressValue((uint8_t)(10 + 20 * socket));
-    const uint16_t start = Globals.rom.getROMStartAddress(socket);
-    setTextInk(*this);
-    printRomSocket(*this, socket, start, (uint16_t)(start + Globals.rom.getROMLength(socket) - 1));
-    print(F(": "));
     checksums[socket] = Globals.rom.getChecksum(socket);
-    setInk(*this, Ink::DATA);
-    if (ConsoleFit::romSumPrefixed(consoleColumns())) {
-      print(F("0x"));
-    }
-    printHex(*this, checksums[socket], 4);
-    println();
   }
-  println();
-
   setProgressValue(85);
-  setInk(*this, Ink::STEP);
-  printText(*this, TX("Identifying ROM type..."));
   const __FlashStringHelper* romType = Globals.rom.identifyROM();
   printLine(*this, TX(" done"));
 
@@ -132,30 +121,42 @@ void ROMDetectionConsole::_executeOnce() {
                Text::outcomeWord(outcome), type, checksums[0], checksums[1], checksums[2],
                checksums[3], why);
 
-  printLabel(*this, TX("ROM Type: "), inkOf(outcome));
-  if (outcome == TestOutcome::PASS) {
-    println(romType);
-  } else if (outcome == TestOutcome::FAIL) {
-    printLine(*this, TX("no ROM answers"));
-    printWrappedIn(*this, Ink::TEXT, TX("Every address reads the same value."));
+  // Then the screen: the verdict first (conventions 2.1), the set it found
+  // and what that means, then the sums it was found by.
+  printVerdict(*this, outcome);
+  const __FlashStringHelper* value = outcome == TestOutcome::PASS   ? romType
+                                     : outcome == TestOutcome::FAIL ? F("no ROM answers")
+                                                                    : F("not recognised");
+  _printRomType(value, inkOf(outcome));
+  setTextInk(*this);
+  if (outcome == TestOutcome::FAIL) {
+    printWrapped(*this, TX("Every address reads the same value."));
     printWrapped(*this, Text::isModelIOn());
     printWrapped(*this, TX("Then run this again."));
-  } else {
-    printLine(*this, TX("not recognised"));
-    setTextInk(*this);
-    if (!busTrusted) {
-      // It is known that this takeover went wrong, or the one before it.
-      printWrapped(*this, busUnreliableText());
-    } else {
-      printWrapped(*this, TX("Run this again: a takeover of the bus can go wrong. If the checksums "
-                             "repeat, the ROMs are a version that is not in the table, or a ROM "
-                             "chip or an address line is at fault."));
-    }
+  } else if (outcome == TestOutcome::INCONCLUSIVE && !busTrusted) {
+    // It is known that this takeover went wrong, or the one before it.
+    printWrapped(*this, busUnreliableText());
+  } else if (outcome == TestOutcome::INCONCLUSIVE) {
+    printWrapped(*this, TX("Run this again: a takeover of the bus can go wrong. If the checksums "
+                           "repeat, the ROMs are a version that is not in the table, or a ROM "
+                           "chip or an address line is at fault."));
   }
-  printVerdict(*this, outcome);
   if (!kept) {
-    println();
     printWrappedIn(*this, Ink::WARN, Text::notKeptForDiagnosis());
+  }
+
+  // The checksum of each of the four ROM sockets, A to D, with the addresses
+  // it covers: "ROM A 0000-0FFF: 0xAE5D", without "0x" where that would not
+  // fit (ConsoleFit::romSumPrefixed()).
+  const bool prefixed = ConsoleFit::romSumPrefixed(consoleColumns());
+  for (uint8_t socket = 0; socket < MemoryMap::ROM_SOCKETS; socket++) {
+    const uint16_t start = Globals.rom.getROMStartAddress(socket);
+    setTextInk(*this);
+    printRomSocket(*this, socket, start, (uint16_t)(start + Globals.rom.getROMLength(socket) - 1));
+    print(F(": "));
+    setInk(*this, Ink::DATA);
+    printRomSum(*this, checksums[socket], prefixed);
+    println();
   }
 
   println();
@@ -167,6 +168,23 @@ void ROMDetectionConsole::_executeOnce() {
 
 void ROMDetectionConsole::close() {
   closeLedOff(*this);
+}
+
+// "ROM Type: " and the set's name, or why there is none, in `ink`: on one
+// line where the two fit, the value on a line of its own under the label
+// where they do not - a set's name is up to 21 characters
+// (ConsoleFit::fitsOnLine(), valueIndent()).
+void ROMDetectionConsole::_printRomType(const __FlashStringHelper* value, uint16_t ink) {
+  printLabel(*this, TX("ROM Type: "), ink);
+  const uint8_t columns = consoleColumns();
+  const uint8_t length = (uint8_t)strlen_P((PGM_P)value);
+  if (!ConsoleFit::fitsOnLine(columns, (uint16_t)(ConsoleFit::ROM_TYPE_LABEL + length))) {
+    println();
+    for (uint8_t indent = ConsoleFit::valueIndent(columns, length); indent != 0; indent--) {
+      print(' ');
+    }
+  }
+  println(value);
 }
 
 Screen* ROMDetectionConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {

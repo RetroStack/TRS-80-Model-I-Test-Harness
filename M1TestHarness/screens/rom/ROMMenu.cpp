@@ -66,9 +66,18 @@ void ROMMenu::loop() {
   }
 }
 
-void printRomSocket(Print& out, uint8_t socket, uint16_t first, uint16_t last) {
+void printRomSocket(Print& out, uint8_t socket, uint16_t first, uint16_t last, bool range) {
   out.print(F("ROM "));
   out.print((char)('A' + socket));
-  out.print(' ');
-  printRange(out, first, last);
+  if (range) {
+    out.print(' ');
+    printRange(out, first, last);
+  }
+}
+
+void printRomSum(Print& out, uint16_t sum, bool prefixed) {
+  if (prefixed) {
+    out.print(F("0x"));
+  }
+  printHex(out, sum, 4);
 }

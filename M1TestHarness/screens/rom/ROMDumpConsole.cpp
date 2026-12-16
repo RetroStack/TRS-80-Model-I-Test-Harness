@@ -5,6 +5,7 @@
 #include "../../BusScope.h"
 #include "../../Buttons.h"
 #include "../../ConsoleAccess.h"
+#include "../../ConsoleFit.h"
 #include "../../ConsoleStyle.h"
 #include "../../CountOf.h"
 #include "../../MemoryDump.h"
@@ -50,6 +51,13 @@ void ROMDumpConsole::_executeOnce() {
   // Nothing waits for a button while the bus is held.
   setAutoClearPaging(*this);
 
+  // "ROM A 0000-0FFF... 0xAE5D" where it fits; on a 128x64 panel "ROM A...
+  // AE5D", one line, whose range ROM Detection shows - the long line broke
+  // inside the sum there, two lines an area (ConsoleFit::romDumpLineFits()).
+  const uint8_t columns = consoleColumns();
+  const bool range = ConsoleFit::romDumpLineFits(columns);
+  const bool prefixed = ConsoleFit::romSumPrefixed(columns);
+
   uint32_t sent = 0;
   bool stopped = false;
   for (uint8_t socket = 0; socket < MemoryMap::ROM_SOCKETS && !stopped; socket++) {
@@ -59,7 +67,7 @@ void ROMDumpConsole::_executeOnce() {
     const uint32_t end = (uint32_t)start + Globals.rom.getROMLength(socket);
 
     setTextInk(*this);
-    printRomSocket(*this, socket, start, (uint16_t)(end - 1));
+    printRomSocket(*this, socket, start, (uint16_t)(end - 1), range);
     print(F("..."));
 
     // What the lines that follow are, and where they end: a captured log is
@@ -74,8 +82,8 @@ void ROMDumpConsole::_executeOnce() {
       logWarn(TX("ROM: DUMP ABORTED rom=%c bytes=%lu"), letter, (unsigned long)dump.bytes);
     } else {
       setInk(*this, Ink::DATA);
-      print(F(" 0x"));
-      printHex(*this, dump.checksum, 4);
+      print(' ');
+      printRomSum(*this, dump.checksum, prefixed);
       println();
       logInfo(TX("ROM: DUMP END rom=%c bytes=%lu checksum=%04X"), letter, (unsigned long)dump.bytes,
               dump.checksum);
@@ -93,7 +101,7 @@ void ROMDumpConsole::_executeOnce() {
   print(sent);
   printLine(*this, TX(" bytes."));
   if (!stopped) {
-    printWrapped(*this, TX("The value after each range is the sum of its bytes, as ROM Detection "
+    printWrapped(*this, TX("The value after each ROM is the sum of its bytes, as ROM Detection "
                            "shows it."));
   }
   println();

@@ -36,6 +36,42 @@ inline bool romSumPrefixed(uint8_t columns) {
   return columns >= ROM_SUM_LINE;
 }
 
+// ROM Dump's line for an area while it is sent: "ROM A 0000-0FFF..." and its
+// sum, " 0xAE5D", or " stopped" - 26 at most. Where that does not fit, the
+// line is "ROM A..." and the sum, whose range ROM Detection shows: on the
+// 128x64 panels, where the long one broke inside the sum.
+const uint8_t ROM_DUMP_LINE = 26;
+inline bool romDumpLineFits(uint8_t columns) {
+  return columns >= ROM_DUMP_LINE;
+}
+
+// Whether a line of `length` characters - a label and its value - fits a
+// line of `columns` whole. A line that just fits is not wrapped. Where it
+// does not, the value goes on a line of its own (valueIndent()).
+inline bool fitsOnLine(uint8_t columns, uint16_t length) {
+  return length <= columns;
+}
+
+// The indent of a value of `length` characters on a line of its own, under
+// its label: 2 where that still fits, else none. A ROM set's name is up to
+// 21 characters, the line of a 128x64 panel.
+inline uint8_t valueIndent(uint8_t columns, uint16_t length) {
+  return fitsOnLine(columns, (uint16_t)(2 + length)) ? 2 : 0;
+}
+
+// "ROM Type: ", ROM Detection's label for the set it found.
+const uint8_t ROM_TYPE_LABEL = 10;
+
+// A line under the cassette tests' "Did not pass:": "  Output levels: FAIL",
+// two spaces, the step's name and a colon, a space and its word - 30 at the
+// longest, "Input pulse rates" and "NO ANSWER". Where it does not fit
+// (fitsOnLine()), the word goes under the name, after four spaces.
+const uint8_t CASSETTE_STEP_NAME = 17;  // "Input pulse rates"
+const uint8_t CASSETTE_STEP_WORD = 9;   // "NO ANSWER"
+inline uint16_t notPassedLine(uint8_t nameLength, uint8_t wordLength) {
+  return (uint16_t)(2 + nameLength + 2 + wordLength);
+}
+
 // A list of names after a lead, "IC References: Z48,Z47,...": whether a
 // name of `length` and its comma still fit a line that has `used` columns.
 inline bool nameFits(uint8_t used, uint8_t length, uint8_t columns) {

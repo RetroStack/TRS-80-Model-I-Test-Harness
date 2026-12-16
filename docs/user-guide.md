@@ -600,7 +600,8 @@ How to read it:
 ## ROM
 
 - **ROM Detection** - the checksum of each of the four ROM areas with its address range,
-  and the ROM set if the checksums are known:
+  and the ROM set if the checksums are known. While it holds the bus it says "Reading
+  ROMs..."; then come the result, the set and what it means, and the four checksums:
   - a name: the ROMs read correctly and are that set (PASS);
   - "no ROM answers": every address reads the same value - is the Model I on? (FAIL);
   - "not recognised": the ROMs answer, but their checksums are not in the table. That is a
@@ -618,7 +619,8 @@ How to read it:
   port.
 - **ROM Dump** - sends the four areas to the serial port one after the other, each with its
   checksum, for comparison with a known image. It starts when you open it; hold MENU to
-  stop.
+  stop. The screen shows each area's range and checksum, `ROM A 0000-0FFF... 0xAE5D`; on a
+  128x64 panel the area's letter and its checksum, `ROM A... AE5D`.
 
 ## Cassette
 
