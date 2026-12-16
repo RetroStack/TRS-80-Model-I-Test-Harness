@@ -215,6 +215,58 @@ void test_walking_down_and_up_again_visits_the_same_pages() {
   }
 }
 
+// SELECT and LEFT jump a KB, round the region: from its start SELECT visits
+// every KB of it, each on a 1 KB boundary inside the region, and comes back
+// to the start; LEFT visits them the other way round, the last KB first. On
+// every region and DRAM size - ROM's 13 KB end with socket D's, and 48 KB
+// of DRAM at the top of memory, where a 16-bit address would wrap to 0.
+void test_select_and_left_jump_a_kb_round_the_region() {
+  const Region regions[] = {Region::ROM, Region::VIDEO_RAM, Region::DRAM, Region::EI_RAM};
+  const uint16_t sizes[] = {4, 16, 32, 48};
+  for (uint8_t r = 0; r < sizeof(regions) / sizeof(regions[0]); r++) {
+    for (uint8_t s = 0; s < sizeof(sizes) / sizeof(sizes[0]); s++) {
+      const uint16_t start = MemoryViewer::regionStart(regions[r]);
+      const uint32_t end = MemoryViewer::regionEnd(regions[r], sizes[s]);
+      const uint32_t kbs = (end - start) / MemoryViewer::JUMP_BYTES;
+      uint16_t forward = start;
+      uint16_t back = start;
+      for (uint32_t step = 1; step <= kbs; step++) {
+        forward = MemoryViewer::jumpForward(forward, start, end);
+        back = MemoryViewer::jumpBack(back, start, end);
+        const uint16_t expectedForward = (uint16_t)(step == kbs ? start : start + step * 1024);
+        const uint16_t expectedBack = (uint16_t)(step == kbs ? start : end - step * 1024);
+        TEST_ASSERT_EQUAL_HEX16(expectedForward, forward);
+        TEST_ASSERT_EQUAL_HEX16(expectedBack, back);
+        TEST_ASSERT_TRUE(MemoryViewer::inRegion(forward, start, end));
+        TEST_ASSERT_TRUE(MemoryViewer::inRegion(back, start, end));
+      }
+    }
+  }
+  TEST_ASSERT_EQUAL_UINT32(13, (MemoryViewer::regionEnd(Region::ROM, 0) - 0) / 1024);
+  TEST_ASSERT_EQUAL_HEX16(0x3000, MemoryViewer::jumpBack(0x0000, 0x0000, 0x3400));
+  TEST_ASSERT_EQUAL_HEX16(0x4000, MemoryViewer::jumpForward(0xFC00, 0x4000, 0x10000UL));
+  // Video RAM is one KB: both stay on it.
+  TEST_ASSERT_EQUAL_HEX16(0x3C00, MemoryViewer::jumpForward(0x3C00, 0x3C00, 0x4000));
+  TEST_ASSERT_EQUAL_HEX16(0x3C00, MemoryViewer::jumpBack(0x3C00, 0x3C00, 0x4000));
+}
+
+// From a page inside a KB - UP and DOWN step by pages of 16 to 152 bytes -
+// SELECT goes on to the next KB and LEFT back to the start of this one.
+void test_a_jump_from_inside_a_kb_lands_on_a_boundary() {
+  TEST_ASSERT_EQUAL_HEX16(0x4400, MemoryViewer::jumpForward(0x4010, 0x4000, 0x8000));
+  TEST_ASSERT_EQUAL_HEX16(0x4000, MemoryViewer::jumpBack(0x4010, 0x4000, 0x8000));
+  TEST_ASSERT_EQUAL_HEX16(0x4400, MemoryViewer::jumpBack(0x47F0, 0x4000, 0x8000));
+  TEST_ASSERT_EQUAL_HEX16(0x4000, MemoryViewer::jumpForward(0x7FF0, 0x4000, 0x8000));
+  TEST_ASSERT_EQUAL_HEX16(0x3C00, MemoryViewer::jumpBack(0x3FF0, 0x3C00, 0x4000));
+}
+
+// DRAM of no size has nothing to jump to: the viewer stays at its start.
+void test_a_region_with_nothing_in_it_does_not_jump() {
+  const uint32_t end = MemoryViewer::regionEnd(Region::DRAM, 0);
+  TEST_ASSERT_EQUAL_HEX16(0x4000, MemoryViewer::jumpForward(0x4000, 0x4000, end));
+  TEST_ASSERT_EQUAL_HEX16(0x4000, MemoryViewer::jumpBack(0x4000, 0x4000, end));
+}
+
 void test_only_lines_inside_the_region_are_shown() {
   // 0x4000 bytes, 16 per line, 33 lines per page.
   TEST_ASSERT_EQUAL_UINT16(33, MemoryViewer::linesOnPage(0x4000, 0x8000, 16, 33));
@@ -291,6 +343,38 @@ void test_a_line_that_runs_past_the_top_of_memory_wraps_to_addresses_outside_the
   char hex[MemoryViewer::HEX_TEXT_SIZE];
   MemoryViewer::formatHex(0xFFFC, 8, 0x4000, 0x10000UL, bytes, hex);
   TEST_ASSERT_EQUAL_STRING("01 02 03 04 -- -- -- -- ", hex);
+}
+
+// The 128x64 panels, and no other panel, take the compact line: four bytes
+// with their characters in the 21 columns, the address without its colon.
+void test_the_compact_line_is_the_128x64_panels_and_fills_their_width() {
+  for (uint8_t i = 0; i < Panels::COUNT; i++) {
+    const Panels::Area area = Panels::content(Panels::ALL[i]);
+    const MemoryViewer::Layout layout = MemoryViewer::layoutFor(area.width, area.height);
+    TEST_ASSERT_EQUAL_MESSAGE(i == Panels::OLED, MemoryViewer::compactLineFits(area.width, layout),
+                              Panels::ALL[i].name);
+  }
+  const Panels::Area oled = Panels::content(Panels::ALL[Panels::OLED]);
+  TEST_ASSERT_EQUAL_UINT16(oled.width / 6, MemoryViewer::COMPACT_LINE_CHARS);
+}
+
+// The compact line follows the hex and the character column's rules: two
+// digits and a space a byte, a dot where the console would draw nothing,
+// dashes and spaces outside the region.
+void test_the_compact_line_has_the_hex_and_the_characters() {
+  char text[MemoryViewer::HEX_TEXT_SIZE];
+  const uint8_t ready[4] = {'R', 'E', 'A', 'D'};
+  MemoryViewer::formatCompactLine(0x3C00, 0x3C00, 0x4000, ready, text);
+  TEST_ASSERT_EQUAL_STRING("3C00 52 45 41 44 READ", text);
+  TEST_ASSERT_EQUAL_UINT(MemoryViewer::COMPACT_LINE_CHARS, strlen(text));
+  const uint8_t odd[4] = {0x00, 0x7F, 0x20, 'z'};
+  MemoryViewer::formatCompactLine(0x4000, 0x4000, 0x8000, odd, text);
+  TEST_ASSERT_EQUAL_STRING("4000 00 7F 20 7A .. z", text);
+  // Two bytes before the end of video RAM.
+  const uint8_t ok[4] = {'O', 'K', 0xAA, 0xBB};
+  MemoryViewer::formatCompactLine(0x3FFE, 0x3C00, 0x4000, ok, text);
+  TEST_ASSERT_EQUAL_STRING("3FFE 4F 4B -- -- OK  ", text);
+  TEST_ASSERT_EQUAL_UINT(MemoryViewer::COMPACT_LINE_CHARS, strlen(text));
 }
 
 void test_the_longest_line_fits_its_buffers() {
@@ -406,6 +490,9 @@ int main(int, char**) {
   RUN_TEST(test_page_down_never_lands_on_a_page_that_starts_at_the_end);
   RUN_TEST(test_page_down_at_the_top_of_memory_does_not_wrap_to_zero);
   RUN_TEST(test_walking_down_and_up_again_visits_the_same_pages);
+  RUN_TEST(test_select_and_left_jump_a_kb_round_the_region);
+  RUN_TEST(test_a_jump_from_inside_a_kb_lands_on_a_boundary);
+  RUN_TEST(test_a_region_with_nothing_in_it_does_not_jump);
   RUN_TEST(test_only_lines_inside_the_region_are_shown);
   RUN_TEST(test_position_line);
   RUN_TEST(test_address_is_four_upper_case_hex_digits_a_colon_and_a_space);
@@ -413,6 +500,8 @@ int main(int, char**) {
   RUN_TEST(test_ascii_column_shows_printable_characters_and_dots);
   RUN_TEST(test_addresses_outside_the_region_are_dashes_and_spaces);
   RUN_TEST(test_a_line_that_runs_past_the_top_of_memory_wraps_to_addresses_outside_the_region);
+  RUN_TEST(test_the_compact_line_is_the_128x64_panels_and_fills_their_width);
+  RUN_TEST(test_the_compact_line_has_the_hex_and_the_characters);
   RUN_TEST(test_the_longest_line_fits_its_buffers);
   RUN_TEST(test_a_dump_line_is_the_address_and_its_bytes);
   RUN_TEST(test_how_many_bytes_a_dump_line_holds);

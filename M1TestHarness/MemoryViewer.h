@@ -128,6 +128,24 @@ inline bool canPageDown(uint16_t current, uint32_t end, uint16_t pageSize) {
   return (uint32_t)current + pageSize < end;
 }
 
+// SELECT and LEFT jump a KB: to the next 1 KB boundary after `current`, and
+// to the one before it, inside the region [start, end) - past its last KB to
+// its first, before its first to its last, round the region. Every region
+// starts on a 1 KB boundary (dumpPieceStarts()). A region with nothing in it,
+// DRAM of no size, stays at its start.
+const uint16_t JUMP_BYTES = 1024;
+inline uint16_t jumpForward(uint16_t current, uint16_t start, uint32_t end) {
+  const uint32_t next = ((uint32_t)current | (JUMP_BYTES - 1u)) + 1u;
+  return next < end ? (uint16_t)next : start;
+}
+inline uint16_t jumpBack(uint16_t current, uint16_t start, uint32_t end) {
+  if (end <= start) {
+    return start;
+  }
+  const uint32_t from = current > start ? current : end;
+  return (uint16_t)((from - 1u) & ~(uint32_t)(JUMP_BYTES - 1u));
+}
+
 // How many lines of the page that starts at `current` begin inside the region.
 inline uint16_t linesOnPage(uint16_t current, uint32_t end, uint8_t bytesPerLine,
                             uint16_t linesPerPage) {
@@ -213,6 +231,30 @@ inline void formatAscii(uint16_t lineAddress, uint8_t count, uint16_t start, uin
     }
   }
   *out = '\0';
+}
+
+// The line of the 128x64 panels. Their 21 columns are two short of four
+// bytes with the character column after "4000: " (lineChars(4, true), 23),
+// and layoutFor() gives them the hex alone. Without the colon and its space
+// the characters fit as well, exactly: "4000 52 45 41 44 READ". Video RAM's
+// "READY" and the ROM's strings can be read so. The viewer builds it into
+// the images for those panels only (MemoryViewerConsole.cpp).
+const uint8_t COMPACT_BYTES = 4;
+const uint8_t COMPACT_LINE_CHARS = 4 + 1 + 3 * COMPACT_BYTES + COMPACT_BYTES;
+inline bool compactLineFits(uint16_t contentWidth, const Layout& layout) {
+  return !layout.showText && layout.bytesPerLine == COMPACT_BYTES &&
+         contentWidth / CHAR_WIDTH_PX >= COMPACT_LINE_CHARS;
+}
+
+// That line: the address and a space, the hex as formatHex() writes it, and
+// the characters as formatAscii() writes them, whose leading space is the
+// last of the hex. `out` holds COMPACT_LINE_CHARS and the terminator.
+inline void formatCompactLine(uint16_t lineAddress, uint16_t start, uint32_t end,
+                              const uint8_t* bytes, char* out) {
+  out = putHex(out, lineAddress, 4);
+  *out++ = ' ';
+  formatHex(lineAddress, COMPACT_BYTES, start, end, bytes, out);
+  formatAscii(lineAddress, COMPACT_BYTES, start, end, bytes, out + 3 * COMPACT_BYTES - 1);
 }
 
 // ---------------------------------------------------------------------------

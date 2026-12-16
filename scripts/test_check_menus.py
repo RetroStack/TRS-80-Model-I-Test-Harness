@@ -3,7 +3,7 @@
 
 Conventions 2.4 hold a footer to four hints, each of at most 8 characters with four, 10
 with three and 13 with two. A footer written whole is held to the limit of its count; one
-filled at run time to its array's size and each hint to 13, and to a fifth only where the
+filled at run time to its array's size and each hint to 13; either to a fifth only where the
 count goes through Notices::hintsShown(). The hints are read where they are written: in the
 array, in what it is given at run time, and in what a function it names returns. And the
 firmware's own footers pass.
@@ -80,6 +80,16 @@ class Whole(unittest.TestCase):
         found = findings(whole(*['F("M:%d")' % i for i in range(5)]))
         self.assertEqual(found, ["M1TestHarness/f.cpp:4: a footer of 5 hints, at most 4"])
 
+    def test_a_fifth_written_whole_only_through_hintsshown(self):
+        hints = ['Hint::back()', 'F("UP:Prev")', 'F("DN:Next")', 'F("RT:Dump")', 'F("SEL:+1KB")']
+        shown = "setButtonItemsF(buttons, Notices::hintsShown(countOf(buttons), width, false));"
+        self.assertEqual(findings(whole(*hints, call=shown)), [])
+        found = findings(whole(*(hints[:4] + ['F("SEL:Jump1KB")']), call=shown))
+        self.assertEqual(found, ['M1TestHarness/f.cpp:4: the hint "SEL:Jump1KB" is 11 characters, '
+                                 'at most 8 with 5'])
+        self.assertEqual(findings(whole(*(hints + ['F("LT:-1KB")']), call=shown)),
+                         ["M1TestHarness/f.cpp:4: a footer of 6 hints, at most 5"])
+
     def test_a_footer_shown_with_showhints_is_read_too(self):
         found = findings(whole('Hint::back()', 'F("RT:Summary of it")',
                                call="showHints(*this, buttons, countOf(buttons));"))
@@ -121,14 +131,14 @@ class TheFirmware(unittest.TestCase):
 
     def test_its_footers_are_read(self):
         texts = check_menus.firmware_texts()
-        # Diagnosis's footer, which may hold a fifth, and the memory viewer's two.
-        diagnosis = texts["M1TestHarness/screens/diagnosis/DiagnosisConsole.cpp"]
-        self.assertIn("hintsShown(", diagnosis)
-        planted = dict(texts)
-        planted["M1TestHarness/screens/diagnosis/DiagnosisConsole.cpp"] = diagnosis.replace(
-            "Notices::hintsShown(", "(")
-        self.assertTrue(any("DiagnosisConsole.cpp" in problem
-                            for problem in check_menus.footer_problems(planted)))
+        # Diagnosis's footer and the memory viewer's, which may hold a fifth.
+        for name in ("diagnosis/DiagnosisConsole.cpp", "common/MemoryViewerConsole.cpp"):
+            path = "M1TestHarness/screens/" + name
+            self.assertIn("hintsShown(", texts[path])
+            planted = dict(texts)
+            planted[path] = texts[path].replace("Notices::hintsShown(", "(")
+            self.assertTrue(any(name in problem
+                                for problem in check_menus.footer_problems(planted)), name)
 
 
 def planted(path, old, new):

@@ -36,9 +36,9 @@ setButtonItemsF(), showHints() and showOneHint() call: at most four hints; with 
 is at most 8 characters, with three 10, with two 13. A footer written whole - an array with
 its initializer - is held to the limit of its count; one filled at run time
 (NAME[count++] = ...) to its array's size, and each hint to 13, since which hints stand
-together is chosen at run time. Such an array may hold a fifth where the count it is shown
-with goes through Notices::hintsShown(), which shows a fifth only where the panel has the
-room and is host-tested (test/test_notices).
+together is chosen at run time. Either may hold a fifth, of at most 8 characters as the
+other four, where the count it is shown with goes through Notices::hintsShown(), which shows
+a fifth only where the panel has the room and is host-tested (test/test_notices).
 
 menus.txt is read as the bench reads it (sim/bench.cpp, readMenus()): a word, then blanks or
 tabs, then the rest; "opens" is followed by first, revision or kept <name>, one blank between,
@@ -98,8 +98,9 @@ ROW_VALUES = {
 }
 # The characters a title has on a 240-pixel panel (conventions 2.3).
 TITLE_MOST = 13
-# The longest hint of a footer of 2, 3 and 4 hints, and the most hints (conventions 2.4).
-HINT_LIMITS = {2: 13, 3: 10, 4: 8}
+# The longest hint of a footer of 2, 3, 4 and - through hintsShown() - 5 hints, and the most
+# hints (conventions 2.4).
+HINT_LIMITS = {2: 13, 3: 10, 4: 8, 5: 8}
 HINTS_MOST = 4
 # What shows a fifth hint only where it fits (M1TestHarness/Notices.h).
 FIFTH_HINT = re.compile(r"\bhintsShown\s*\(")
@@ -603,9 +604,10 @@ def footer_problems(texts):
                                     % (where, size or len(hints), most))
                 limit, of = HINT_LIMITS[2], ""
             else:
-                if len(hints) > HINTS_MOST:
+                most = HINTS_MOST + 1 if FIFTH_HINT.search(count) else HINTS_MOST
+                if len(hints) > most:
                     problems.append("%s: a footer of %d hints, at most %d"
-                                    % (where, len(hints), HINTS_MOST))
+                                    % (where, len(hints), most))
                     continue
                 limit, of = HINT_LIMITS.get(len(hints), HINT_LIMITS[2]), " with %d" % len(hints)
             for each in hints + assigned:

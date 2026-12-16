@@ -1,9 +1,11 @@
-name    A healthy Rev G: the VRAM, DRAM and ROM viewers each turn a page
+name    A healthy Rev G: the VRAM, DRAM and ROM viewers each turn a page, and the DRAM viewer jumps a KB
 #
 # Each viewer takes the bus for every page it reads, and logs the page once
 # it has let go (a debug line). One press of DOWN turns the page, and UP
 # turns it back: the first press after a page is not lost (TODO.md, closed
-# in 1.8.0; with library 1.4.0 a press more was needed).
+# in 1.8.0; with library 1.4.0 a press more was needed). SELECT and LEFT
+# jump to the next and the previous 1 KB boundary, round the region: on
+# 16 KB of DRAM, LEFT from 4000 goes to 7C00 and SELECT from there to 4000.
 #
 # The OLED images run it too (sh sim/run.sh oled), whose viewers show a
 # 128x64 page. At the start the Bus Check's and HW Detection's pages there
@@ -38,6 +40,14 @@ expect  "DRAM: viewer page 4000" 20000
 press   DOWN
 expect  "DRAM: viewer page " 20000
 press   UP
+expect  "DRAM: viewer page 4000" 20000
+press   SELECT
+expect  "DRAM: viewer page 4400" 20000
+press   LEFT
+expect  "DRAM: viewer page 4000" 20000
+press   LEFT
+expect  "DRAM: viewer page 7C00" 20000
+press   SELECT
 expect  "DRAM: viewer page 4000" 20000
 press   MENU
 wait    "opening screen 'DRAM'" 5000

@@ -18,7 +18,9 @@
 // screen waits for a button. Reading does not change the Model I's memory,
 // but it does stop its program for the time of the read.
 //
-// UP and DOWN page; MENU returns to the menu the region belongs to. RIGHT
+// UP and DOWN page; SELECT and LEFT jump to the next and the previous 1 KB
+// boundary, round the region, a page each (MemoryViewer::jumpForward()).
+// MENU returns to the menu the region belongs to. RIGHT
 // sends the whole region, which holds the bus for seconds: it asks first
 // where that would drive a line the last Bus Check found held
 // (HeldLineGate.h).
@@ -29,7 +31,8 @@ class MemoryViewerConsole : public ConsoleScreen {
   // Sends the region to the serial port once RIGHT has asked for it.
   void loop() override;
 
-  // MENU: back. UP, DOWN: a page. RIGHT: the whole region to the serial port.
+  // MENU: back. UP, DOWN: a page. SELECT, LEFT: a KB on or back. RIGHT: the
+  // whole region to the serial port.
   Screen* actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) override;
   // The LED off (StatusLed.h): it is blue while the region is sent.
   void close() override;

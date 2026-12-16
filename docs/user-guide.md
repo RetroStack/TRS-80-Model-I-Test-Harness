@@ -552,8 +552,12 @@ also part of the report that About sends to the serial port.
   each run of HW Detection sets it; once you have, detection leaves it, and DRAM Tests warns
   when it is more or less than what was detected.
 - **DRAM Viewer** - the memory from `0x4000` as hex and characters. `UP` and `DN` turn the
-  pages; **`RT` sends the whole range to the serial port** as text, with the LED blue and the
-  progress bar moving on 1 KB at a time - 48 KB take about fifteen seconds.
+  pages; `SEL` jumps to the next 1 KB and `LT` to the one before, round the range - from the
+  first KB `LT` goes to the last - where a 128x64 panel shows 16 bytes a page (the footer
+  says `SEL:+1KB` from 320 pixels wide). **`RT` sends the whole range to the serial port** as
+  text, with the LED blue and the progress bar moving on 1 KB at a time - 48 KB take about
+  fifteen seconds. On a 128x64 panel a line is four bytes and their characters, its address
+  without a colon: `4000 52 45 41 44 READ`.
 - **DRAM Tests** - the test suite, below.
 - **DRAM Single** - one algorithm of the suite on its own. Pick it from the list; the rest
   is as for the suite. Its result does not replace the one shown beside "DRAM Tests". Some
@@ -647,8 +651,8 @@ How to read it:
   it waits for you; the board models show no fight on the bus for such a write on any
   revision. It is offered once a run has taken the bus (`SEL:Writes` in the footer); where
   the bus is not available for it, it says so and the run's result stands.
-- **ROM Viewer** - `0x0000` to `0x33FF` as hex and characters; `RT` sends it to the serial
-  port.
+- **ROM Viewer** - `0x0000` to `0x33FF` as hex and characters, with the DRAM Viewer's
+  buttons; `RT` sends it to the serial port.
 - **ROM Dump** - sends the four areas to the serial port one after the other, each with its
   checksum, for comparison with a known image. It starts when you open it, with the LED
   blue while it sends; hold MENU to stop. The screen shows each area's range and checksum,
@@ -691,8 +695,9 @@ Needs the Model I's cassette cable connected to the shield.
   read, or the area says why where none was; the mirror reads again as soon as `TEST*`
   lets go, and where `TEST*` does not go LOW it tries ever less often, up to every 8
   seconds - `SEL` twice tries at once.
-- **VRAM Viewer** - the video RAM, `0x3C00` to `0x3FFF`, as hex and characters; `RT` sends
-  it to the serial port.
+- **VRAM Viewer** - the video RAM, `0x3C00` to `0x3FFF`, as hex and characters, with the
+  DRAM Viewer's buttons (one KB: `SEL` and `LT` go to its start); `RT` sends it to the serial
+  port.
 - **VRAM Tests**, **VRAM Single** - the RAM test suite on the video RAM. The Model I's
   screen flickers while it runs. On a US board without the lower-case modification
   **bit 6 is "n/a (not tested)"**: such a board has no chip for it. If your machine has the
@@ -941,7 +946,8 @@ The chips are named as in the DRAM tests: bit 0 to 7 are `Z16` down to `Z9` at `
 - **EI Single** - one algorithm of the suite on the same banks, as DRAM Single is for the main
   board's memory. Like it, it leaves no result beside the menu row.
 - **EI Viewer** - the interface's memory from `8000` as hex and characters, as the DRAM
-  Viewer shows the main board's; RIGHT dumps it to the serial port (`EI RAM: DUMP BEGIN`). A
+  Viewer shows the main board's, with its buttons; RIGHT dumps it to the serial port (`EI
+  RAM: DUMP BEGIN`). A
   bank where nothing answers reads `FF`.
 
 ## About, Shield Test, Help

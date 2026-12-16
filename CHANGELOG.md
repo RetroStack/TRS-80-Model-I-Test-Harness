@@ -630,6 +630,14 @@ new, which makes it a minor version.
   where it said `RT:Run`.
 - The keyboard tester's matrix names its rows `A0`-`A7` and its columns `D0`-`D7`, the
   address and data lines the Done page names, where it showed bare numbers.
+- The memory viewers jump a KB: SELECT to the next 1 KB boundary, LEFT to the one before,
+  round the region, one page and one takeover each. A 128x64 panel shows 16 bytes a page, so
+  48 KB of DRAM were 3,072 presses of DOWN from end to end, each taking the bus. The footer
+  says `SEL:+1KB` from 320 pixels wide, as a fifth hint; LEFT is in the user guide.
+- On a 128x64 panel a viewer's line has its characters beside the hex, its address without
+  the colon - `4000 52 45 41 44 READ`, the 21 columns exactly - where it showed the hex alone:
+  the video RAM's `READY` and the ROM's strings can be read there. The colour panels' lines
+  and the dump are as before.
 
 ### Report and log format
 

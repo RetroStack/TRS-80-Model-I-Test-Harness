@@ -11,9 +11,11 @@
 #include "../../CountOf.h"
 #include "../../EiChecks.h"
 #include "../../MemoryDump.h"
+#include "../../Notices.h"
 #include "../../ScreenFactory.h"
 #include "../../StatusLed.h"
 #include "../../Texts.h"
+#include "../../config.h"
 #include "../../globals.h"
 #include "../dram/DRAMMenu.h"
 #include "../expansion/ExpansionMenu.h"
@@ -46,6 +48,15 @@ const ViewerNames& viewerNamesOf(MemoryViewer::Region region) {
   return VIEWER_NAMES[(uint8_t)region];
 }
 
+// The 128x64 panels' line with its characters (MemoryViewer::
+// compactLineFits()): in their images only, so that the colour panels'
+// images do not carry it.
+#if HARNESS_DISPLAY == HARNESS_DISPLAY_SSD1306 || HARNESS_DISPLAY == HARNESS_DISPLAY_SH1106
+constexpr bool VIEWER_COMPACT_LINE = true;
+#else
+constexpr bool VIEWER_COMPACT_LINE = false;
+#endif
+
 // The title: the name of the menu row that opens it (ScreenName). Chosen in
 // turn, not by a switch, for the same reason.
 const __FlashStringHelper* viewerTitleOf(MemoryViewer::Region region) {
@@ -73,17 +84,20 @@ MemoryViewerConsole::MemoryViewerConsole(MemoryViewer::Region region) : ConsoleS
   _setFooter();
 }
 
-// What the buttons do on a page. While it asks about a held line, RIGHT
-// dumps at its second press: "RT:Again?" is longer than four hints hold, and
-// UP and DOWN share one hint (conventions 2.4).
+// What the buttons do on a page: SELECT's jump a fifth hint where the panel
+// has the room (Notices::hintsShown()), and LEFT's in the user guide. While
+// it asks about a held line, RIGHT dumps at its second press: "RT:Again?" is
+// longer than four hints hold, and UP and DOWN share one hint (conventions
+// 2.4).
 void MemoryViewerConsole::_setFooter() {
   if (_heldLineGate.waitsOn(0)) {
     const __FlashStringHelper* asking[] = {Hint::back(), F("UP/DN:Page"), Hint::again()};
     setButtonItemsF(asking, countOf(asking));
     return;
   }
-  const __FlashStringHelper* buttons[] = {Hint::back(), F("UP:Prev"), F("DN:Next"), F("RT:Dump")};
-  setButtonItemsF(buttons, countOf(buttons));
+  const __FlashStringHelper* buttons[] = {Hint::back(), F("UP:Prev"), F("DN:Next"), F("RT:Dump"),
+                                          F("SEL:+1KB")};
+  setButtonItemsF(buttons, Notices::hintsShown(countOf(buttons), M1Shield.getScreenWidth(), false));
 }
 
 // The region as the log names it.
@@ -236,6 +250,8 @@ void MemoryViewerConsole::_showPage() {
 
   uint8_t bytes[MemoryViewer::MAX_BYTES_PER_LINE];
   const uint8_t bytesPerLine = layout.bytesPerLine;
+  const bool compact =
+      VIEWER_COMPACT_LINE && MemoryViewer::compactLineFits(_getContentWidth(), layout);
   const uint16_t lines =
       MemoryViewer::linesOnPage(_currentAddress, end, bytesPerLine, layout.linesPerPage);
 
@@ -250,21 +266,28 @@ void MemoryViewerConsole::_showPage() {
       }
     }
 
-    setInk(*this, Ink::VALUE);
-    MemoryViewer::formatAddress(lineAddress, text);
-    print(text);
-
-    setInk(*this, Ink::DATA);
-    MemoryViewer::formatHex(lineAddress, bytesPerLine, start, end, bytes, text);
-    if (!layout.showText) {
-      text[bytesPerLine * 3 - 1] = '\0';  // nothing follows the hex: no space after it
-    }
-    print(text);
-
-    if (layout.showText) {
-      setTextInk(*this);
-      MemoryViewer::formatAscii(lineAddress, bytesPerLine, start, end, bytes, text);
+    if (compact) {
+      // In one piece and one ink: the panel shows no colours.
+      setInk(*this, Ink::DATA);
+      MemoryViewer::formatCompactLine(lineAddress, start, end, bytes, text);
       print(text);
+    } else {
+      setInk(*this, Ink::VALUE);
+      MemoryViewer::formatAddress(lineAddress, text);
+      print(text);
+
+      setInk(*this, Ink::DATA);
+      MemoryViewer::formatHex(lineAddress, bytesPerLine, start, end, bytes, text);
+      if (!layout.showText) {
+        text[bytesPerLine * 3 - 1] = '\0';  // nothing follows the hex: no space after it
+      }
+      print(text);
+
+      if (layout.showText) {
+        setTextInk(*this);
+        MemoryViewer::formatAscii(lineAddress, bytesPerLine, start, end, bytes, text);
+        print(text);
+      }
     }
 
     // No newline after the last line: it would move the cursor to the line
@@ -310,6 +333,21 @@ Screen* MemoryViewerConsole::actionTaken(ActionTaken action, int8_t offsetX, int
     const uint16_t pageSize = _pageSize();
     if (MemoryViewer::canPageDown(_currentAddress, _regionEnd(), pageSize)) {
       _currentAddress += pageSize;
+      _showPage();
+    }
+    return nullptr;
+  }
+
+  // A KB on, a KB back, round the region (MemoryViewer.h): one page, one
+  // takeover, as UP and DOWN take.
+  if (action & (BUTTON_SELECT | LEFT_ANY)) {
+    const uint16_t start = MemoryViewer::regionStart(_region);
+    const uint32_t end = _regionEnd();
+    const uint16_t to = (action & BUTTON_SELECT)
+                            ? MemoryViewer::jumpForward(_currentAddress, start, end)
+                            : MemoryViewer::jumpBack(_currentAddress, start, end);
+    if (to != _currentAddress) {
+      _currentAddress = to;
       _showPage();
     }
     return nullptr;
