@@ -52,9 +52,13 @@ new, which makes it a minor version.
   pressed it about a garbled picture put the video chain into the ledger as seen by eye.
   `<` marks the answer given; selecting it again changes nothing (Screens and messages,
   below).
-- **The report has more lines**: `Report: takeovers= refused= raw= canaryUnstable=
-  canaryChanged= retries=` before `Report: freeRam=`. A program that reads the report by the
-  order of its lines reads them too (Report and log format, below).
+- **The report has more lines, and two more words**: `Report: held address= data= control=
+  dramChosen=` and `Report: picture= fits=` after `Report: charGen=`, `Report: romSet=` after
+  `Report: rom=`, and `Report: takeovers= refused= raw= canaryUnstable= canaryChanged=
+  retries=` before `Report: freeRam=`; a test whose last run could not begin or was stopped
+  reads `skipped` or `aborted` there, where it read `none`. A program that reads the report
+  by the order of its lines, or takes `none` for "not run", reads them too (Report and log
+  format, below).
 
 ### What could harm a machine
 
@@ -786,6 +790,21 @@ new, which makes it a minor version.
   again after one (Verdicts, above). The bus design asked for them, so that a clean run on a
   machine without the TESTMod fix can be told from a lucky one; nothing counted them. They
   count from start-up: clearing the ledger keeps them.
+- The report says what the session learnt. `Report: held address=0000 data=00 control=0000
+  dramChosen=No`: the lines the last Bus Check found held, which make the screens that drive
+  them ask twice and which clearing the ledger keeps, and whether the DRAM size was chosen by
+  hand, which HW Detection then leaves alone. `Report: picture=right fits=Rev G or
+  Japanese`: the answer on Test Screens, and the boards that fit what HW Detection saw, the
+  hint Diagnosis shows. `Report: romSet=LII v1.3`: the ROM set the last ROM or HW Detection
+  recognised. Each was kept, or logged once, and the report had none of them: it could not
+  say why a screen asked twice, why `dramSize=` differed from `dramDetected=`, whether the
+  picture was found wrong or not looked at, or which Board Rev to set.
+  The hardware-variant form asks for the start's `Detect: revision hint` and `Target: ras=`
+  lines as well.
+- The report keeps a test that was skipped or stopped: `dram=aborted`, `rom=skipped`, where
+  both read `none`, as for a test that never ran - the failure a report that leaves out what
+  it did not run was to avoid. The menus' marks, the LED and the ledger take them as no
+  result, as before.
 
 ### Host tests and checks
 

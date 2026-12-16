@@ -31,3 +31,12 @@ body:
       label: System report, if the harness runs on this board
       description: About, RIGHT, with a serial terminal at 115200 baud.
       render: text
+  - type: textarea
+    id: hints
+    attributes:
+      label: What the start said of the board, if the harness runs on it
+      description: >
+        From the serial log since power-on, the line that starts "Detect: revision hint"
+        and the one that starts "Target: ras=" - what HW Detection and Target saw of the
+        board, which the report does not repeat.
+      render: text

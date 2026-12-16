@@ -95,7 +95,9 @@ Run-all reports into the model that is there, so that nothing has two places:
 `TestOutcome { PASS, FAIL, INCONCLUSIVE }` exists (`test_types.h`) and every test rolls
 its findings up into it. `TestVerdict` adds the three states that are not the outcome of a
 test. Today those are words in the log (`RESULT SKIPPED`, `RESULT ABORTED`), and `Globals`
-keeps one outcome per test area, or none.
+keeps one result per test area: an outcome, `SKIPPED`, `ABORTED`, or none (since 1.8.0;
+`keptOf()` in `test_types.h`), which the report writes and every other reader takes as
+none.
 
 `SKIPPED` and `ABORTED` both matter: a report that silently omits what it did not run is
 the failure mode the current diagnostic already had to be fixed for once.

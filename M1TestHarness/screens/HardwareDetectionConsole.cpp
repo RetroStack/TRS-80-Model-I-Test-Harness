@@ -102,9 +102,10 @@ void HardwareDetectionConsole::_executeOnce() {
     _readRegion();
     _hintAtRevision();
     // While the bus is held anyway: which ROMs these are, and the video mode.
-    // Both are only reported. Nothing is stored, and neither decides whether
-    // detection was complete.
+    // Both are only reported - the set's name in the report too - and
+    // neither decides whether detection was complete.
     _romType = Globals.rom.identifyROM();
+    Globals.setRomSet(_romType);
     _is64Characters = Globals.cassette.is64CharacterMode();
     printStepResult(*this, used, done);
     bus.release();
@@ -131,7 +132,7 @@ void HardwareDetectionConsole::_executeOnce() {
   if (_probed) {
     keepOutcome(TestArea::DETECTION, complete ? TestOutcome::PASS : TestOutcome::INCONCLUSIVE);
   } else {
-    keepNoOutcome(TestArea::DETECTION);
+    keepNoOutcome(TestArea::DETECTION, NoVerdict::SKIPPED);
   }
 
   // What is set after this run, whether detection set it or left it. The

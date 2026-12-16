@@ -268,7 +268,7 @@ struct EiWritesIo : Model1Io {
 // is read at 37E0-37FF: where it does not agree the bus is taken again, up
 // to twice (acquireTrusted()), and `trusted` says how that ended. False when
 // the bus is not taken: the screen and the log say why, the LED is off and
-// the last result of `area` is cleared, as for a bus that is not available.
+// `area` is kept as skipped, as for a bus that is not available.
 // `who` names the run to the bus, `tag` in its RESULT line.
 bool eiTakeBus(ConsoleScreen& console, BusScope& bus, const __FlashStringHelper* who,
                const __FlashStringHelper* tag, TestArea area, bool& trusted) {
@@ -294,7 +294,7 @@ bool eiTakeBus(ConsoleScreen& console, BusScope& bus, const __FlashStringHelper*
   }
   // No result, before the text: a full page waits for a button.
   logErr(TX("%S: RESULT SKIPPED WR* held LOW, a read at 37E0-37FF would be a write"), tag);
-  keepNoOutcome(area);
+  keepNoOutcome(area, NoVerdict::SKIPPED);
   printLineIn(console, Ink::FAIL, TX("WR* is held LOW"));
   printWrappedIn(console, Ink::TEXT,
                  TX("Not run: each read at 37E0-37FF would be a write to the interface. Find "

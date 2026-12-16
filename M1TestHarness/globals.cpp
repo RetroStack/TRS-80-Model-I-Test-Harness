@@ -39,6 +39,8 @@ GlobalsClass::GlobalsClass()
       _detectedDRAMSizeKB(0),
       _dramSizeChosen(false),
       _fittingBoards(0),
+      _picture(Picture::NOT_JUDGED),
+      _romSet(nullptr),
       _openedFromDiagnosis(false),
       _menuItem(),
       _lastOutcome(),
@@ -91,9 +93,10 @@ static_assert(FlashList::entries(TARGET_NAMES) == (uint8_t)Target::Kind::COUNT &
               "TARGET_NAMES is in the order of Target::Kind");
 
 // A menu row's mark (Text::outcomeMark()) of a result kept as _lastOutcome
-// keeps one - 0: none, otherwise 1 + TestOutcome - or null for none.
+// keeps one (keptOf()), or null where it is no verdict: none, skipped,
+// aborted.
 const __FlashStringHelper* markOfKept(uint8_t kept) {
-  if (kept == 0) {
+  if (!keptVerdict(kept)) {
     return nullptr;
   }
   return Text::outcomeMark((TestOutcome)(kept - 1));
@@ -240,11 +243,15 @@ void GlobalsClass::setMenuItem(MenuId menu, uint8_t index) {
 }
 
 void GlobalsClass::setLastOutcome(TestArea area, TestOutcome outcome) {
-  _lastOutcome[(uint8_t)area] = (uint8_t)(1 + (uint8_t)outcome);
+  _lastOutcome[(uint8_t)area] = keptOf(outcome);
+}
+
+void GlobalsClass::setLastOutcome(TestArea area, NoVerdict why) {
+  _lastOutcome[(uint8_t)area] = keptOf(why);
 }
 
 void GlobalsClass::clearLastOutcome(TestArea area) {
-  _lastOutcome[(uint8_t)area] = 0;
+  _lastOutcome[(uint8_t)area] = KEPT_NONE;
 }
 
 const __FlashStringHelper* GlobalsClass::getLastOutcomeMark(TestArea area) const {
@@ -252,15 +259,11 @@ const __FlashStringHelper* GlobalsClass::getLastOutcomeMark(TestArea area) const
 }
 
 const __FlashStringHelper* GlobalsClass::getLastOutcomeWord(TestArea area) const {
-  const uint8_t stored = _lastOutcome[(uint8_t)area];
-  if (stored == 0) {
-    return F("none");
-  }
-  return Text::outcomeWord((TestOutcome)(stored - 1));
+  return Text::keptWord(_lastOutcome[(uint8_t)area]);
 }
 
 bool GlobalsClass::hasLastOutcome(TestArea area) const {
-  return _lastOutcome[(uint8_t)area] != 0;
+  return keptVerdict(_lastOutcome[(uint8_t)area]);
 }
 
 const __FlashStringHelper* GlobalsClass::getExpansionRowMark() const {
@@ -360,7 +363,20 @@ void GlobalsClass::setPictureJudged(bool right) {
   } else {
     logWarn(TX("Ledger: picture judged wrong by the operator"));
   }
+  _picture = right ? Picture::RIGHT : Picture::WRONG;
   _evidence.pictureGood = right;
+}
+
+Picture GlobalsClass::getPictureJudged() const {
+  return _picture;
+}
+
+const __FlashStringHelper* GlobalsClass::getRomSet() const {
+  return _romSet;
+}
+
+void GlobalsClass::setRomSet(const __FlashStringHelper* name) {
+  _romSet = name;
 }
 
 void GlobalsClass::clearEvidence() {
@@ -369,7 +385,7 @@ void GlobalsClass::clearEvidence() {
   // so here, where _forgetEvidence() has nothing to say.
   if (_evidence.empty()) {
     for (uint8_t area = 0; area < TEST_AREA_COUNT; area++) {
-      if (_lastOutcome[area] != 0) {
+      if (keptVerdict(_lastOutcome[area])) {
         logInfo(TX("Ledger: cleared"));
         break;
       }
@@ -384,9 +400,10 @@ void GlobalsClass::clearEvidence() {
   memset(_lastOutcome, 0, sizeof(_lastOutcome));
   // Nor is the start of the ROM, by which a takeover is judged, known any
   // more: another machine, or one that has been repaired. Nor what HW
-  // Detection saw of its board.
+  // Detection saw of its board, nor the ROM set it or ROM Detection read.
   forgetBusCanary();
   _fittingBoards = 0;
+  _romSet = nullptr;
 }
 
 const SwapCheck::Swap& GlobalsClass::getSwap() const {
@@ -418,6 +435,7 @@ void GlobalsClass::_forgetEvidence() {
     logInfo(TX("Ledger: cleared"));
   }
   _evidence.clear();
+  _picture = Picture::NOT_JUDGED;  // as the evidence's picture
   _areasRecorded = 0;
   _areasFailed = 0;
   _ramSuites.clear();
@@ -450,9 +468,9 @@ void keepOutcome(TestArea area, TestOutcome outcome) {
   Globals.setLastOutcome(area, outcome);
 }
 
-void keepNoOutcome(TestArea area) {
+void keepNoOutcome(TestArea area, NoVerdict why) {
   StatusLed::off();
-  Globals.clearLastOutcome(area);
+  Globals.setLastOutcome(area, why);
 }
 
 const __FlashStringHelper* dramSizeAssumedText() {

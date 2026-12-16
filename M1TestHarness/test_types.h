@@ -65,17 +65,45 @@ inline TestOutcome busCheckOverall(TestOutcome data, TestOutcome address, TestOu
                  combine(release, reset));
 }
 
+// A run that ended without a verdict: it could not begin - the bus refused,
+// a setting missing, WR* held LOW - or MENU stopped it. Its RESULT line says
+// SKIPPED or ABORTED.
+enum class NoVerdict : uint8_t { SKIPPED, ABORTED };
+
+// A test's last result as Globals keeps it, in one byte: KEPT_NONE where it
+// has not run since the start or since the ledger was cleared, 1 +
+// TestOutcome for a verdict, and 4 and 5 for a run that was SKIPPED or
+// ABORTED. Only a verdict is a result: a menu row's mark, the ledger's "has
+// run" and the Exp Interface row take 4 and 5 as none. The report alone
+// tells them apart: "none", "skipped", "aborted".
+const uint8_t KEPT_NONE = 0;
+const uint8_t KEPT_KINDS = 6;  // none, the three verdicts, skipped, aborted
+inline uint8_t keptOf(TestOutcome outcome) {
+  return (uint8_t)(1 + (uint8_t)outcome);
+}
+inline uint8_t keptOf(NoVerdict why) {
+  return (uint8_t)(4 + (uint8_t)why);
+}
+// Whether a kept result is a verdict, and so a result at all.
+inline bool keptVerdict(uint8_t kept) {
+  return kept >= 1 && kept <= 3;
+}
+static_assert((uint8_t)TestOutcome::INCONCLUSIVE + 1 == 3 &&
+                  (uint8_t)NoVerdict::ABORTED + 5 == KEPT_KINDS,
+              "verdicts at 1-3, then SKIPPED and ABORTED");
+
 // The last results of two tests behind one menu row, kept as Globals keeps
-// them - 0: none, otherwise 1 + TestOutcome. Both taken together where both
-// have run, otherwise the one that has, and 0 where neither has.
+// them (keptOf()). Both taken together where both have a verdict, otherwise
+// the one that has, and KEPT_NONE where neither has: a run that was skipped
+// or aborted says nothing about the row.
 inline uint8_t combineKept(uint8_t a, uint8_t b) {
-  if (a == 0) {
-    return b;
+  if (!keptVerdict(a)) {
+    return keptVerdict(b) ? b : KEPT_NONE;
   }
-  if (b == 0) {
+  if (!keptVerdict(b)) {
     return a;
   }
-  return (uint8_t)(1 + (uint8_t)combine((TestOutcome)(a - 1), (TestOutcome)(b - 1)));
+  return keptOf(combine((TestOutcome)(a - 1), (TestOutcome)(b - 1)));
 }
 
 // What the main menu's Exp Interface row shows, from `kept`, a kept result

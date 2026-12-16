@@ -67,6 +67,9 @@ PackedText dramSizeNotSet();
 
 // PASS, FAIL or INCONCLUSIVE.
 const __FlashStringHelper* outcomeWord(TestOutcome outcome);
+// A last result as Globals keeps it (keptOf(), test_types.h), for the
+// report: "none", PASS, FAIL, INCONCLUSIVE, "skipped" or "aborted".
+const __FlashStringHelper* keptWord(uint8_t kept);
 // The same as a menu row's value, four characters: PASS, FAIL, INC.
 const __FlashStringHelper* outcomeMark(TestOutcome outcome);
 // "Again?": what a row or a cell shows while it waits for a second press

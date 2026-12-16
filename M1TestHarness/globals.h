@@ -28,6 +28,10 @@
 enum class CharGen : uint8_t { UNKNOWN, A, B };
 enum class CharMode : uint8_t { UNKNOWN, CHARS_32, CHARS_64 };
 
+// The operator's answer on Video > Test Screens: none given since the
+// evidence was last forgotten, Looks right, or Looks wrong.
+enum class Picture : uint8_t { NOT_JUDGED, RIGHT, WRONG };
+
 // The menus that other screens return to. Each remembers the row it was left
 // from, so that coming back does not start at the top again.
 enum class MenuId : uint8_t { MAIN, DRAM, ROM, CASSETTE, VIDEO, ADVANCED, RAM_SINGLE, EXPANSION };
@@ -111,18 +115,22 @@ class GlobalsClass {
   uint8_t getMenuItem(MenuId menu) const;
   void setMenuItem(MenuId menu, uint8_t index);
 
-  // What a test said when it last ran. A run without a verdict - stopped,
-  // or not started - clears it: the earlier result no longer describes the
-  // machine as the run left it.
+  // What a test said when it last ran (keptOf(), test_types.h). A run
+  // without a verdict - skipped, stopped - replaces it too, as SKIPPED or
+  // ABORTED: the earlier result no longer describes the machine as the run
+  // left it. clear...(): none, until a run that has begun has its verdict.
   void setLastOutcome(TestArea area, TestOutcome outcome);
+  void setLastOutcome(TestArea area, NoVerdict why);
   void clearLastOutcome(TestArea area);
   // For the value column of a menu row: "PASS", "FAIL", "INC." for
   // INCONCLUSIVE - four characters are what a row has left - or null when
-  // there is no result.
+  // there is no verdict.
   const __FlashStringHelper* getLastOutcomeMark(TestArea area) const;
-  // The same in full, for the log: "PASS", "FAIL", "INCONCLUSIVE", or "none".
+  // The same in full, for the report: "PASS", "FAIL", "INCONCLUSIVE",
+  // "skipped", "aborted", or "none".
   const __FlashStringHelper* getLastOutcomeWord(TestArea area) const;
-  // Whether the area has a result from its last run.
+  // Whether the area has a verdict from its last run: skipped and aborted
+  // are none.
   bool hasLastOutcome(TestArea area) const;
   // getLastOutcomeMark() for the main menu's Exp Interface row, whose tests
   // are taken together (expansionRowKept()).
@@ -168,8 +176,17 @@ class GlobalsClass {
   // log: "prompt on the screen".
   void noteMachineRan(const __FlashStringHelper* how);
   // The operator looked at a test screen on the Model I's monitor and found
-  // it right, or not: the evidence there is for the video chain.
+  // it right, or not: the evidence there is for the video chain. The answer
+  // is kept here, the one place the Test Screens' answer lives, and
+  // forgotten with the evidence; the ledger's evidence has a picture found
+  // right (Diagnosis::Evidence::pictureGood).
   void setPictureJudged(bool right);
+  Picture getPictureJudged() const;
+  // The ROM set the last ROM Detection or HW Detection recognised, a name in
+  // the library's flash; null where none was, or none has run. Forgotten
+  // with the evidence: it is about the machine on the cable.
+  const __FlashStringHelper* getRomSet() const;
+  void setRomSet(const __FlashStringHelper* name);
   // Forgets all of it, a swap that is being judged included, and the last
   // results with it: LEFT on Diagnosis, and another target.
   void clearEvidence();
@@ -202,13 +219,15 @@ class GlobalsClass {
   bool _hasLowerCaseMod;
   CharGen _charGenWritten;
   CharMode _charModeWritten;
-  uint16_t _dramSizeKB;          // what the tests and the viewer use; 0: not set
-  uint16_t _detectedDRAMSizeKB;  // what hardware detection found; 0: none, or not run
-  bool _dramSizeChosen;          // set by the operator, not by detection
-  uint8_t _fittingBoards;        // see getFittingBoards()
-  bool _openedFromDiagnosis;     // see setOpenedFromDiagnosis()
+  uint16_t _dramSizeKB;                // what the tests and the viewer use; 0: not set
+  uint16_t _detectedDRAMSizeKB;        // what hardware detection found; 0: none, or not run
+  bool _dramSizeChosen;                // set by the operator, not by detection
+  uint8_t _fittingBoards;              // see getFittingBoards()
+  Picture _picture;                    // see getPictureJudged()
+  const __FlashStringHelper* _romSet;  // see getRomSet()
+  bool _openedFromDiagnosis;           // see setOpenedFromDiagnosis()
   uint8_t _menuItem[MENU_ID_COUNT];
-  uint8_t _lastOutcome[TEST_AREA_COUNT];  // 0: none, otherwise 1 + TestOutcome
+  uint8_t _lastOutcome[TEST_AREA_COUNT];  // keptOf(), test_types.h
   Diagnosis::Evidence _evidence;
   uint16_t _areasRecorded;              // the tests that have recorded evidence, a bit each
   uint16_t _areasFailed;                // and the ones that have recorded a failure
@@ -221,10 +240,10 @@ extern GlobalsClass Globals;
 
 // A run's verdict, kept: the LED shows it (StatusLed.h) and the menu row of
 // `area` marks it (GlobalsClass::setLastOutcome()). And a run that ended
-// without one: the LED off and the mark cleared. Free functions, so that
-// Globals itself drives no LED.
+// without one, skipped or stopped: the LED off, no mark, and the report says
+// which. Free functions, so that Globals itself drives no LED.
 void keepOutcome(TestArea area, TestOutcome outcome);
-void keepNoOutcome(TestArea area);
+void keepNoOutcome(TestArea area, NoVerdict why);
 
 // " assumed" after a DRAM size in the log where detection set it to other
 // than what answered - the fallback where nothing did, or the 16K bank a fault

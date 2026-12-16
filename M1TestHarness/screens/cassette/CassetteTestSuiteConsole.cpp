@@ -221,7 +221,7 @@ void CassetteTestSuiteConsole::_runAllTests() {
                             .add(STEP_COUNT)
                             .add(F(".")));
     printPrompt(*this, Text::pressMenuForBack());
-    keepNoOutcome(TestArea::CASSETTE);  // no verdict: no mark
+    keepNoOutcome(TestArea::CASSETTE, NoVerdict::ABORTED);  // no verdict: no mark
     logWarn(TX("Cassette: RESULT ABORTED step=%u ms=%lu"), (unsigned int)(done + 1), elapsedMs);
     // The press that stopped the run must not also leave the screen.
     waitForMenuRelease();

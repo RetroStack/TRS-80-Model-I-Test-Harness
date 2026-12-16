@@ -382,7 +382,7 @@ void BusCheckConsole::_run() {
     // menu's mark, before the text: the refusal every test shows here, which
     // stands for a SKIPPED on the screen (conventions 2.1).
     logErr(TX("Diag: RESULT SKIPPED bus must not be taken"));
-    Globals.clearLastOutcome(TestArea::BUS_CHECK);
+    Globals.setLastOutcome(TestArea::BUS_CHECK, NoVerdict::SKIPPED);
     printBusRefused(*this);
     printPrompt(*this, Text::pressForWayBack());
     _aborted = true;  // the next screen is the main menu, or Diagnosis

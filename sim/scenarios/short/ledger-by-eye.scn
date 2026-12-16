@@ -69,6 +69,35 @@ expect  "good=112 seen=0 eye=17 unreached=14" 5000
 expect  "Ledger: BY EYE: Q1-2 Z5-6 Z8-12 Z26 Z29 Z32 Z50 Z57-58 Z65-66" 5000
 expect  "Ledger: END" 5000
 
+# The report says what the operator answered (1.8.0): right, and wrong once
+# Looks wrong is given in a later visit - which finds Looks right marked.
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+select  "About"
+wait    "opening screen 'About'" 5000
+press   RIGHT
+expect  "Report: picture=right fits=" 10000
+expect  "Report: END" 10000
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+select  "Video"
+wait    "opening screen 'Video'" 5000
+select  "Test Screens"
+wait    "opening screen 'Test Screens'" 5000
+select  "Black"
+expect  "Video: test screen Black written" 10000
+select  "Looks wrong"
+expect  "[WARN] Ledger: picture judged wrong by the operator" 5000
+press   MENU
+wait    "opening screen 'Video'" 5000
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+select  "About"
+wait    "opening screen 'About'" 5000
+press   RIGHT
+expect  "Report: picture=wrong fits=" 10000
+expect  "Report: END" 10000
+
 # A healthy machine: nothing at error level, start to end.
 refuse  "[ERR"
 

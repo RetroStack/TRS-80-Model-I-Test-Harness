@@ -63,7 +63,9 @@ VideoTestScreensMenu::VideoTestScreensMenu() : MenuScreen() {
   setTitleF(ScreenName::testScreens());
 
   _currentTestScreen = NO_TEST_SCREEN;
-  _answer = Globals.getEvidence().pictureGood ? Answer::YES : Answer::NONE;
+  // The answer an earlier visit gave, from where it is kept: Looks right is
+  // marked again; Looks wrong is not yet.
+  _answer = Globals.getPictureJudged() == Picture::RIGHT ? Answer::YES : Answer::NONE;
   _seen = 0;
 
   static_assert(FlashList::entries(TEST_SCREEN_LABELS) == ITEM_COUNT,

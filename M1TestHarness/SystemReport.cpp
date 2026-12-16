@@ -8,8 +8,35 @@
 #include "./BusScope.h"
 #include "./FreeRam.h"
 #include "./Ledger.h"
+#include "./RevisionHints.h"
 #include "./Texts.h"
 #include "./globals.h"
+
+namespace {
+
+// The operator's answer on Test Screens and the boards that fit what HW
+// Detection saw, the text that can hold spaces last: "Rev A, D or E"; "none
+// fits" where the signs fit no board together, "not run" before HW
+// Detection has a verdict (RevisionHints.h). Out of line: the text has a
+// frame of its own, gone before the ledger is judged on the stack.
+__attribute__((noinline)) void logPictureAndBoards() {
+  char boards[RevisionHints::TEXT_SIZE];
+  const uint8_t fitting = Globals.getFittingBoards();
+  if (fitting != 0) {
+    RevisionHints::describe(fitting, boards, sizeof(boards));
+  } else {
+    strcpy_P(boards,
+             Globals.hasLastOutcome(TestArea::DETECTION) ? PSTR("none fits") : PSTR("not run"));
+  }
+  const Picture picture = Globals.getPictureJudged();
+  logInfo(TX("Report: picture=%S fits=%s"),
+          picture == Picture::RIGHT   ? F("right")
+          : picture == Picture::WRONG ? F("wrong")
+                                      : F("-"),
+          boards);
+}
+
+}  // namespace
 
 void logSystemReport() {
   logInfo(TX("Report: BEGIN"));
@@ -42,10 +69,19 @@ void logSystemReport() {
           Text::yesNo(Globals.getHasLowerCaseMod()), Globals.getDRAMSizeKB(), dramSizeAssumedText(),
           Globals.getDetectedDRAMSizeKB());
   logInfo(TX("Report: charGen=%S charMode=%S"), charGen, charMode);
+  // What the session learnt that changes what the harness does: the lines
+  // the last Bus Check found held - the screens that drive them ask twice,
+  // with the flags above them in control= (HeldLines.h) - and whether the
+  // operator chose the DRAM size, which HW Detection then leaves alone.
+  const HeldLines::Record& held = Globals.getHeldLines();
+  logInfo(TX("Report: held address=%04X data=%02X control=%04X dramChosen=%S"), held.address,
+          held.data, held.control, Text::yesNo(Globals.isDRAMSizeChosen()));
+  logPictureAndBoards();
 
-  // What each test said when it last ran; "none" where it has not, or where
-  // its last run was stopped. Two lines, each within the log's 100
-  // characters with every word INCONCLUSIVE (1.8.0; one line before).
+  // What each test said when it last ran; "none" where it has not, "skipped"
+  // where its last run could not begin and "aborted" where it was stopped
+  // (1.8.0). Two lines, each within the log's 100 characters with every word
+  // INCONCLUSIVE (1.8.0; one line before).
   logInfo(TX("Report: busCheck=%S detection=%S dram=%S vram=%S"),
           Globals.getLastOutcomeWord(TestArea::BUS_CHECK),
           Globals.getLastOutcomeWord(TestArea::DETECTION),
@@ -53,6 +89,10 @@ void logSystemReport() {
   logInfo(TX("Report: rom=%S eiCheck=%S eiRam=%S"), Globals.getLastOutcomeWord(TestArea::ROM),
           Globals.getLastOutcomeWord(TestArea::EI_CHECK),
           Globals.getLastOutcomeWord(TestArea::EI_RAM));
+  // The ROM set the last ROM or HW Detection recognised: its own line, as a
+  // name holds spaces ("LII v1.3").
+  const __FlashStringHelper* romSet = Globals.getRomSet();
+  logInfo(TX("Report: romSet=%S"), romSet != nullptr ? romSet : F("-"));
   logInfo(TX("Report: keyboard=%S eiWrites=%S"), Globals.getLastOutcomeWord(TestArea::KEYBOARD),
           Globals.getLastOutcomeWord(TestArea::EI_WRITES));
   logInfo(TX("Report: cassette=%S"), Globals.getLastOutcomeWord(TestArea::CASSETTE));

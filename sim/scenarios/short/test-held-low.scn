@@ -73,6 +73,25 @@ run     3000
 refuse  "ROM: writes ignored"
 refuse  "ROM: write check not run"
 
+# The report keeps what the start and ROM Detection came to (1.8.0): no HW
+# Detection, so no board fits yet; the Bus Check's FAIL, ROM Detection
+# skipped - "none" before, as for a test that never ran - and the six
+# takeovers the line refused: Target's, the video menu's, the ROM viewer's
+# three and ROM Detection's. Signal Gen and the Bus Check ask first
+# themselves and asserted nothing (raw=0).
+press   MENU
+wait    "opening screen 'ROM'" 5000
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+select  "About"
+wait    "opening screen 'About'" 5000
+press   RIGHT
+expect  "Report: picture=- fits=not run" 10000
+expect  "Report: busCheck=FAIL detection=none" 5000
+expect  "Report: rom=skipped eiCheck=none eiRam=none" 5000
+expect  "Report: takeovers=0 refused=6 raw=0 " 5000
+expect  "Report: END" 10000
+
 # Nothing asks the library either: TEST* is never asserted against the line.
 never   "Model1: activateTestSignal(): taking the bus"
 

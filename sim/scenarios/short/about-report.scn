@@ -25,8 +25,14 @@ expect  " libraryId=" 5000
 expect  "Report: display=ST7796S 480x320 480x320 refresh=OCR2A:200 joystick=0" 5000
 expect  "Report: target=Model I board=Unknown lowerCase=No dramSize=16KB assumed dramDetected=0KB" 5000
 expect  "Report: charGen=not written charMode=not written" 5000
+# What the session learnt (1.8.0): no line held, the size not chosen; no
+# answer on Test Screens and the boards that fit what HW Detection saw; and
+# the ROM set it recognised, none of the bench's made-up ROM.
+expect  "Report: held address=0000 data=00 control=0000 dramChosen=No" 5000
+expect  "Report: picture=- fits=Rev G" 5000
 expect  "Report: busCheck=" 5000
 expect  "Report: rom=" 5000
+expect  "Report: romSet=-" 5000
 expect  "Report: keyboard=none eiWrites=none" 5000
 expect  "Report: cassette=none" 5000
 # The session's takeovers since the start (1.8.0): Target's and HW

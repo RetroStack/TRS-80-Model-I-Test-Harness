@@ -260,6 +260,8 @@ const PlainText PLAIN_TEXTS[] = {
     {0x57C5D12Fu, PackedTexts::T_57C5D12F, "Kept by 37E4, 37E8, 37EC    "},
     {0x58B5C0A9u, PackedTexts::T_58B5C0A9, "SigGen: %S = %S"},
     {0x58C687CDu, PackedTexts::T_58C687CD, "WR* is held LOW"},
+    {0x59396557u, PackedTexts::T_59396557,
+     "Report: held address=%04X data=%02X control=%04X dramChosen=%S"},
     {0x599D3219u, PackedTexts::T_599D3219, "- TEST* shorted to +5V"},
     {0x59A2E2FEu, PackedTexts::T_59A2E2FE, "SigGen: address skipped to %04X"},
     {0x59C31F19u, PackedTexts::T_59C31F19, "Reset Button Test:"},
@@ -345,6 +347,7 @@ const PlainText PLAIN_TEXTS[] = {
     {0x6FDBCB4Au, PackedTexts::T_6FDBCB4A,
      "EI Writes: RESULT INCONCLUSIVE, the read checks fail: nothing written"},
     {0x70B62D36u, PackedTexts::T_70B62D36, "INT* low when it asks       "},
+    {0x70C310E4u, PackedTexts::T_70C310E4, "Report: romSet=%S"},
     {0x72D40813u, PackedTexts::T_72D40813, "Motor timer holds 1.5 s     "},
     {0x7387009Fu, PackedTexts::T_7387009F,
      "Not kept for Diagnosis: Target does not have this board. If it is on the cable, set Main "
@@ -778,6 +781,7 @@ const PlainText PLAIN_TEXTS[] = {
     {0xF31AF9D5u, PackedTexts::T_F31AF9D5, "Keyboard: progress reset"},
     {0xF3955CD1u, PackedTexts::T_F3955CD1, "Wrong reads: "},
     {0xF41BF210u, PackedTexts::T_F41BF210, "and lets go within 5 s      "},
+    {0xF4403B7Eu, PackedTexts::T_F4403B7E, "Report: picture=%S fits=%s"},
     {0xF4F3501Eu, PackedTexts::T_F4F3501E,
      "The Model I runs, so its own TEST* is not LOW: the harness's pin does not reach it. Check "
      "TEST* on the cable and the shield."},

@@ -525,8 +525,8 @@ Config: DRAM size 16KB -> 48KB
 
 Four things are written on request, as text to attach to a support request. These are
 from the simulated bench (a Rev G with one DRAM output stuck, 1.3.0; the first three lines as
-1.4.0 writes them, the display line and `cassette=` as 1.7.0 does, the results in two lines and
-`takeovers=` as 1.8.0 does). The ledger's evidence line is as before 1.6.0, with sets of 32 digits: since then
+1.4.0 writes them, the display line and `cassette=` as 1.7.0 does, the results in two lines,
+`held`, `picture=`, `romSet=` and `takeovers=` as 1.8.0 does). The ledger's evidence line is as before 1.6.0, with sets of 32 digits: since then
 they are 40, and `scripts/diagnosis/replay.cpp` refuses the older form:
 
 ```text
@@ -536,8 +536,11 @@ Report: path=PlatformIO libraryId=75512219b9c1
 Report: display=ST7796S 480x320 480x320 refresh=OCR2A:200 joystick=0
 Report: target=Model I board=Unknown lowerCase=No dramSize=16KB assumed dramDetected=0KB
 Report: charGen=not written charMode=not written
+Report: held address=0000 data=00 control=0000 dramChosen=No
+Report: picture=- fits=Rev G
 Report: busCheck=INCONCLUSIVE detection=INCONCLUSIVE dram=none vram=none
 Report: rom=none eiCheck=none eiRam=none
+Report: romSet=-
 Report: keyboard=none eiWrites=none
 Report: cassette=none
 Report: takeovers=2 refused=0 raw=1 canaryUnstable=0 canaryChanged=0 retries=0
@@ -568,8 +571,9 @@ Scope: snapshot addr=3C00 data=41 low=RD*,RAS*
 ```
 
 - **The report** (About, RIGHT): the firmware, how it was built, the display, what is set,
-  and what each test said when it last ran - `none` where it has not, or where its last run
-  was stopped - and the ledger. Bus Check aborted at `TEST*` says `FAIL` there, beside its
+  what the session learnt, and what each test said when it last ran - `none` where it has
+  not, `skipped` where its last run could not begin and `aborted` where MENU stopped it
+  (1.8.0; both read `none` before, as the menus' marks still do) - and the ledger. Bus Check aborted at `TEST*` says `FAIL` there, beside its
   `Diag: RESULT ABORTED` line: it has measured a fault (section 2.1). The two tests the
   operator takes part in, Keyboard and EI Writes, have a line of their own (1.6.0), and the
   cassette tests one more, `Report: cassette=` (in every build since 1.7.0). The other seven
@@ -581,7 +585,15 @@ Scope: snapshot addr=3C00 data=41 low=RD*,RAS*
   canary's distrusting verdicts, and the takeovers given back and taken again because of
   them, `retries=` ([bus-acquisition.md](architecture/bus-acquisition.md#accounting)). A
   result that needed a retry says so there, and in the log before it, `Bus: canary retry 1
-  (DRAM Tests)`.
+  (DRAM Tests)`. What the session learnt, also since 1.8.0: `Report: held` - the lines the
+  last Bus Check found held, as masks (bit n for line n, the control lines in the order of
+  `ControlLine`; above them in `control=` three flags of `HeldLines.h`: 8000 a Rev A's own
+  pattern seen, 4000 `WR*` held LOW, 2000 a takeover has said it drove one) - and
+  `dramChosen=`, the size set by hand, which HW Detection then leaves alone; `Report:
+  picture=` - the operator's answer on Test Screens, `right`, `wrong` or `-` - and `fits=`,
+  the boards that fit what HW Detection saw (`RevisionHints.h`), `none fits`, or `not run`;
+  and `Report: romSet=`, the ROM set the last ROM or HW Detection recognised, `-` for none.
+  A value that can hold spaces is the last on its line.
 - **The ledger** (Diagnosis, and in the report): the Diagnosis screen in words, between
   `Ledger: BEGIN` and `Ledger: END`. The `Ledger: evidence` lines after `BEGIN` are what it is
   computed from - the probes passed and failed as 156 bits each (128 before 1.6.0), which

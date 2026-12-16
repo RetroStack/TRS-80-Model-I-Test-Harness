@@ -146,6 +146,53 @@ void test_the_expansion_row_shows_its_three_tests_together() {
   TEST_ASSERT_EQUAL_UINT8(none, expansionRowKept(kept));
 }
 
+// What Globals keeps of a run without a verdict (1.8.0): SKIPPED and ABORTED
+// in the byte that holds the verdicts, each a value of its own and none a
+// verdict, so that no reader takes one for PASS, FAIL or INCONCLUSIVE.
+void test_a_run_without_a_verdict_is_kept_apart_from_the_verdicts() {
+  TEST_ASSERT_EQUAL_UINT8(1, keptOf(TestOutcome::PASS));
+  TEST_ASSERT_EQUAL_UINT8(2, keptOf(TestOutcome::FAIL));
+  TEST_ASSERT_EQUAL_UINT8(3, keptOf(TestOutcome::INCONCLUSIVE));
+  TEST_ASSERT_EQUAL_UINT8(4, keptOf(NoVerdict::SKIPPED));
+  TEST_ASSERT_EQUAL_UINT8(5, keptOf(NoVerdict::ABORTED));
+  TEST_ASSERT_TRUE(keptVerdict(keptOf(TestOutcome::PASS)));
+  TEST_ASSERT_TRUE(keptVerdict(keptOf(TestOutcome::FAIL)));
+  TEST_ASSERT_TRUE(keptVerdict(keptOf(TestOutcome::INCONCLUSIVE)));
+  TEST_ASSERT_FALSE(keptVerdict(KEPT_NONE));
+  TEST_ASSERT_FALSE(keptVerdict(keptOf(NoVerdict::SKIPPED)));
+  TEST_ASSERT_FALSE(keptVerdict(keptOf(NoVerdict::ABORTED)));
+  TEST_ASSERT_FALSE(keptVerdict(KEPT_KINDS));
+  TEST_ASSERT_FALSE(keptVerdict(0xFF));
+}
+
+// A skipped or an aborted run beside another: the row shows the other's
+// verdict, or nothing - never a verdict made of the byte. Read as 1 +
+// TestOutcome, 4 was an outcome past INCONCLUSIVE and its mark was read past
+// the end of the marks.
+void test_a_skipped_or_aborted_run_is_no_result_beside_another() {
+  // As Globals keeps them (the test above).
+  const uint8_t none = 0;
+  const uint8_t pass = 1;
+  const uint8_t fail = 2;
+  const uint8_t skipped = 4;
+  const uint8_t aborted = 5;
+  TEST_ASSERT_EQUAL_UINT8(none, combineKept(skipped, none));
+  TEST_ASSERT_EQUAL_UINT8(none, combineKept(none, aborted));
+  TEST_ASSERT_EQUAL_UINT8(none, combineKept(skipped, aborted));
+  TEST_ASSERT_EQUAL_UINT8(pass, combineKept(aborted, pass));
+  TEST_ASSERT_EQUAL_UINT8(fail, combineKept(fail, skipped));
+
+  uint8_t kept[TEST_AREA_COUNT] = {};
+  kept[(uint8_t)TestArea::EI_CHECK] = skipped;
+  kept[(uint8_t)TestArea::EI_RAM] = aborted;
+  TEST_ASSERT_EQUAL_UINT8(none, expansionRowKept(kept));
+  kept[(uint8_t)TestArea::EI_WRITES] = fail;
+  TEST_ASSERT_EQUAL_UINT8(fail, expansionRowKept(kept));
+  kept[(uint8_t)TestArea::EI_WRITES] = skipped;
+  kept[(uint8_t)TestArea::EI_RAM] = pass;
+  TEST_ASSERT_EQUAL_UINT8(pass, expansionRowKept(kept));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_a_two_state_check_passes_or_fails);
@@ -159,5 +206,7 @@ int main(int, char**) {
   RUN_TEST(test_no_samples_show_nothing);
   RUN_TEST(test_two_kept_results_are_shown_together);
   RUN_TEST(test_the_expansion_row_shows_its_three_tests_together);
+  RUN_TEST(test_a_run_without_a_verdict_is_kept_apart_from_the_verdicts);
+  RUN_TEST(test_a_skipped_or_aborted_run_is_no_result_beside_another);
   return UNITY_END();
 }

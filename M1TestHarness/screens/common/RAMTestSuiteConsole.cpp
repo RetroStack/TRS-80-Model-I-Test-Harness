@@ -219,12 +219,10 @@ Screen* RAMTestSuiteConsole::actionTaken(ActionTaken action, int8_t offsetX, int
 
 // The introduction ended without anything to start: the reason and the
 // prompt to go back are on the screen, and only MENU does something. The
-// suite has not run, so the result of its last run is cleared; one algorithm
-// alone keeps none.
+// suite has not run: the result of its last run goes, and the report says
+// skipped.
 void RAMTestSuiteConsole::_cannotStart() {
-  if (_runsWholeSuite()) {
-    Globals.clearLastOutcome(_area);
-  }
+  _keepNoVerdict(NoVerdict::SKIPPED);
   StatusLed::off();
   _phase = Phase::DONE;
   showOneHint(*this, Hint::back());
@@ -237,6 +235,12 @@ void RAMTestSuiteConsole::_beginIntro() {
 
 bool RAMTestSuiteConsole::_runsWholeSuite() const {
   return _passes == RamTests::ALL_PASSES;
+}
+
+void RAMTestSuiteConsole::_keepNoVerdict(NoVerdict why) {
+  if (_runsWholeSuite()) {
+    Globals.setLastOutcome(_area, why);
+  }
 }
 
 const __FlashStringHelper* RAMTestSuiteConsole::_screenName() const {
@@ -503,6 +507,7 @@ void RAMTestSuiteConsole::runSpecializedTest(uint16_t start, uint32_t requestedL
     println(reason);
     logErr(TX("%S: RESULT SKIPPED start=%04X length=%lu: %S"), _tag, start,
            (unsigned long)requestedLength, reason);
+    _keepNoVerdict(NoVerdict::SKIPPED);
     StatusLed::off();
     printPrompt(*this, Text::pressMenuForBack());
     return;
@@ -525,7 +530,8 @@ void RAMTestSuiteConsole::runSpecializedTest(uint16_t start, uint32_t requestedL
   BusScope bus;
   bool busTrusted = false;
   if (!acquireTrusted(bus, _screenName(), busTrusted)) {
-    showBusRefused(*this, _tag);  // the whole suite's result was cleared at its start
+    _keepNoVerdict(NoVerdict::SKIPPED);
+    showBusRefused(*this, _tag);
     return;
   }
   StatusLed::working();
@@ -670,6 +676,7 @@ __attribute__((noinline)) void RAMTestSuiteConsole::_finishRun(uint16_t start,
     // counted is kept, chip by chip, in the log and on the screen - with no
     // mark and nothing for the ledger. The line a log is searched for last.
     StatusLed::off();  // no verdict: nothing to report
+    _keepNoVerdict(NoVerdict::ABORTED);
     // The chips at the error level: what the passes counted are real reads.
     _logChips(TestOutcome::FAIL);
     logWarn(TX("%S: RESULT ABORTED pass=%u errors=%lu ms=%lu"), _tag, _summary.started,

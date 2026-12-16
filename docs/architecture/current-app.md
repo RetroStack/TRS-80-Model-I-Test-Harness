@@ -103,7 +103,7 @@ verdict is counted for the report (`BusCanary::Tally`, bus-acquisition.md "Accou
 `Globals` (`globals.h`) is the one object that outlives screens: the library objects
 (`logger`, `cassette`, `keyboard`, `rom`, `video`), the settings (board revision, what is on
 the cable, lower-case modification, DRAM size set and detected, the video settings last
-written), the row each menu was left on, one `TestOutcome` per test area for the menus and
+written), the row each menu was left on, one last result per test area for the menus and
 the report, and the evidence for the parts ledger: which probes have passed and which have
 failed, a bit each (`Diagnosis::Evidence`). Every test that judges something records it
 there; changing the target forgets it, and so does clearing the ledger on the Diagnosis screen
@@ -111,7 +111,10 @@ there; changing the target forgets it, and so does clearing the ledger on the Di
 are kept which tests have recorded and which have recorded a failure, a bit each, and a
 swap that is being judged (`SwapCheck::Swap`): its two parts and what had run and failed
 before it. Entering a swap forgets the evidence and keeps that; a change of target or of
-board revision, and LEFT, forget the swap as well.
+board revision, and LEFT, forget the swap as well. The boards HW Detection found to fit,
+the ROM set last recognised and the operator's answer on Video > Test Screens (Looks right,
+Looks wrong, or none) are kept beside it, and forgotten with it on LEFT and with another
+target - the answer on a swap as well; the report writes them.
 Nothing is written to EEPROM: a power cycle of the harness starts from the defaults.
 
 Four things outlive screens outside `Globals`, each private to the file that uses it: what
@@ -241,9 +244,11 @@ Each list names the files a change touches and the documents that follow it.
 - `TestArea` in `test_types.h`; the ledger's areas come first, nine of them since 1.6.0,
   and sixteen fit - a bit each in the 16-bit masks of the ledger and of a swap
   (`SwapCheck.h`).
-- `keepOutcome()` when it has a verdict, `keepNoOutcome()` when it has none (a stopped or
-  skipped run; `showBusRefused()` with its area for a refused bus): the LED and the mark
-  beside its menu row together; its field in the report (About, the `Report:` lines).
+- `keepOutcome()` when it has a verdict, `keepNoOutcome(area, NoVerdict::SKIPPED` or
+  `ABORTED)` when it has none (`showBusRefused()` with its area for a refused bus): the LED
+  and the mark beside its menu row together; its field in the report (About, the `Report:`
+  lines), where a run without a verdict reads `skipped` or `aborted` (`keptOf()`,
+  `test_types.h`: every other reader takes those as none).
 - If it notes probes: `Globals.recordEvidence()`, its name in the ledger's areas
   (`LedgerLog.h`), and `Diagnosis::Test` if Diagnosis is to ask for it.
 - Its `RESULT` line and its log tag (conventions 3.1), and a scenario that ends in each

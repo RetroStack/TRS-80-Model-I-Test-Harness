@@ -99,6 +99,7 @@ void ROMDetectionConsole::_executeOnce() {
   // with it. For the diagnosis: each area against the sets that are known.
   // Sums of a takeover that is not to be trusted are not held against a ROM.
   keepOutcome(TestArea::ROM, outcome);
+  Globals.setRomSet(romType);  // for the report: the set, or none recognised
   bool kept = true;
   if (busTrusted) {
     Probes::Findings findings;

@@ -26,13 +26,12 @@ void printBusRefused(ConsoleScreen& screen);
 const __FlashStringHelper* busRefusedRowValue();
 // A run that could not take the bus ends with this: the refusal on the
 // screen, "<tag>: RESULT SKIPPED bus not available" in the log, the LED off
-// and the prompt to go back. It clears no kept result: a run whose result
-// is kept elsewhere - a RAM suite's, cleared at the start of a whole run -
-// takes this form.
+// and the prompt to go back. It keeps no result: a run whose result is kept
+// elsewhere - a RAM suite's - takes this form.
 void showBusRefused(ConsoleScreen& screen, const __FlashStringHelper* tag);
 // The same for a test whose last result is kept for its menu row
-// (GlobalsClass::setLastOutcome()): a run without a verdict leaves none, so
-// this clears the result of `area` too.
+// (GlobalsClass::setLastOutcome()): a run without a verdict leaves no mark,
+// and the report says "skipped" for `area`.
 void showBusRefused(ConsoleScreen& screen, const __FlashStringHelper* tag, TestArea area);
 // Its line in the log alone, for a run that says so on screen its own way.
 void logBusSkipped(const __FlashStringHelper* tag);

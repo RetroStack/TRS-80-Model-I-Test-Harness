@@ -95,6 +95,9 @@ class RAMTestSuiteConsole : public ConsoleScreen {
 
   // Whether this screen runs the whole suite.
   bool _runsWholeSuite() const;
+  // A whole suite's run that ends without a verdict, kept as such for the
+  // report (GlobalsClass::setLastOutcome()); one algorithm alone keeps none.
+  void _keepNoVerdict(NoVerdict why);
 
   // The screen's name, its title: "DRAM Tests", "VRAM Single", ... What the
   // bus and the canary call the run in the log, so that DRAM Tests and DRAM

@@ -69,22 +69,31 @@ PackedText notKeptForDiagnosis() {
 
 namespace {
 
-// By TestOutcome. A list, not a switch: the compiler would turn a switch
-// that only returns addresses into a table of its own, in RAM.
-constexpr char OUTCOME_WORDS[] PROGMEM =
+// By a last result as Globals keeps it (keptOf(), test_types.h): none, the
+// three verdicts by TestOutcome, then the two runs without one. A list, not
+// a switch: the compiler would turn a switch that only returns addresses
+// into a table of its own, in RAM.
+constexpr char KEPT_WORDS[] PROGMEM =
+    "none\0"
     "PASS\0"
     "FAIL\0"
-    "INCONCLUSIVE\0";
-static_assert(FlashList::entries(OUTCOME_WORDS) == 3 && (uint8_t)TestOutcome::PASS == 0 &&
-                  (uint8_t)TestOutcome::INCONCLUSIVE == 2,
-              "OUTCOME_WORDS is in the order of TestOutcome");
+    "INCONCLUSIVE\0"
+    "skipped\0"
+    "aborted\0";
+static_assert(FlashList::entries(KEPT_WORDS) == KEPT_KINDS && KEPT_NONE == 0 &&
+                  (uint8_t)TestOutcome::PASS == 0 && (uint8_t)TestOutcome::INCONCLUSIVE == 2,
+              "KEPT_WORDS is in the order of the kept results");
 // By TestOutcome: a row's value.
 const char OUTCOME_MARKS[3][5] PROGMEM = {"PASS", "FAIL", "INC."};
 
 }  // namespace
 
 const __FlashStringHelper* outcomeWord(TestOutcome outcome) {
-  return (const __FlashStringHelper*)FlashList::nth(OUTCOME_WORDS, (uint8_t)outcome);
+  return keptWord(keptOf(outcome));
+}
+
+const __FlashStringHelper* keptWord(uint8_t kept) {
+  return (const __FlashStringHelper*)FlashList::nth(KEPT_WORDS, kept < KEPT_KINDS ? kept : 0);
 }
 
 const __FlashStringHelper* outcomeMark(TestOutcome outcome) {

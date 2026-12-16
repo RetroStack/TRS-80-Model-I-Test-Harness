@@ -57,7 +57,7 @@ void showBusRefused(ConsoleScreen& screen, const __FlashStringHelper* tag) {
 }
 
 void showBusRefused(ConsoleScreen& screen, const __FlashStringHelper* tag, TestArea area) {
-  Globals.clearLastOutcome(area);  // no verdict: no mark
+  Globals.setLastOutcome(area, NoVerdict::SKIPPED);  // no verdict: no mark
   showBusRefused(screen, tag);
 }
 

@@ -960,9 +960,11 @@ The chips are named as in the DRAM tests: bit 0 to 7 are `Z16` down to `Z9` at `
   report's `minFree=`, which a question about memory needs. On 21 and 26 columns its lines
   take a short form, `Least free: 702B`. **`RT` sends a report to the serial port**: the
   same, how the firmware was built (`path=`, and the library's commit, `libraryId=`), what
-  each test said when it last ran, and how often the bus was taken since the start
-  (`takeovers=`, with those refused and taken again), between `Report: BEGIN` and `Report:
-  END`. Paste it into a bug report.
+  each test said when it last ran - `skipped` or `aborted` for a run without a verdict -
+  what the session found out (the lines Bus Check found held, the ROM set, the board
+  revisions that fit what HW Detection saw, your answer on Test Screens) and how often the
+  bus was taken since the start (`takeovers=`, with those refused and taken again), between
+  `Report: BEGIN` and `Report: END`. Paste it into a bug report.
 - **Shield Test** - the harness's own buttons and LED. Each button shows while it is down
   and is counted once seen; the LED goes through red, green, blue, yellow, magenta, cyan and
   white. MENU is one of the buttons under test: press it twice to leave. Use it when you
