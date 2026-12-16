@@ -96,8 +96,10 @@ Started in the code and not complete. These are to be finished, not removed.
       an empty pin reads full scale and a stick holds one near the middle
       (`JoystickPresence.h`); the bench models both (`joystick-found`). A screen that steps
       on a direction steps once per 250 ms while the stick is held; a run, a second press
-      and a swap take a button (1.3.0). Open: try the detection and the stick on a shield
-      with the module and on one without.
+      and a swap take a button (1.3.0). Shield Test tallies its eight directions and its
+      button and logs what it did not see (`Shield: joystick seen=`, 1.8.0). Open: try the
+      detection and the stick on a shield with the module and on one without - the line
+      Shield Test writes is the record of that trial.
 - [x] **Room in RAM for the OLED images.** Screen Mirror is where the heap and the stack hold
       the most: 3,256 B on the ST7796 image in 1.8.0 (3,240 B in 1.4.0, 3,500 B in 1.3.0).
       `scripts/size_check.sh` budgets static RAM by its `HEAP_STACK_MOST`, 3,272 B, 16 B

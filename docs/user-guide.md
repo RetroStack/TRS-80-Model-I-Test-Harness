@@ -1001,10 +1001,13 @@ The chips are named as in the DRAM tests: bit 0 to 7 are `Z16` down to `Z9` at `
 - **Shield Test** - the harness's own buttons and LED. Each button shows while it is down
   and is counted once seen; the LED goes through red, green, blue, yellow, magenta, cyan and
   white. MENU is one of the buttons under test: press it twice to leave. Use it when you
-  doubt the harness rather than the Model I. With a joystick it shows where the stick is;
-  without one, "Joystick: none found at power-on". On a panel 128 pixels high or lower it
-  says the same in five short lines: `Stick: down-right +` is the stick held down-right with
-  its button down.
+  doubt the harness rather than the Model I. With a joystick it shows where the stick is,
+  and counts what it has seen of it - its eight directions and its button, "Stick seen: 3 of
+  9" - and the log names those not seen when you leave: `Shield: joystick seen=3 of 9, not
+  seen: left down ...`, a warning until all nine are. Without one, "Joystick: none found at
+  power-on", and the log says `Shield: joystick none at power-on`. On a panel 128 pixels high
+  or lower it says the same in six short lines at most: `Stick: down-right +` is the stick
+  held down-right with its button down.
 - **Help** - one page: a QR code that opens this guide on a phone
   (`retrostack.github.io/h`, a short link to it), the link written out, and what the LED's
   colours say. On the 128x64 panels the page covers the title band and the colours are in

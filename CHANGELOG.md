@@ -640,6 +640,13 @@ new, which makes it a minor version.
   Diagnosis, not where the revision is chosen: the rows that fit now say `fits` (Rev D and
   Rev E together, the five TEC boards together), the row that is set keeps `<`, and none
   says it where the hint rules nothing out. It sets nothing.
+- Shield Test tallies the joystick. It showed where the stick was and kept nothing, and
+  its closing line named only the six buttons: a trial of the module left no record of a
+  dead direction. It now counts the eight directions and the stick's button, "Stick seen: 3
+  of 9" (in the six lines of the small form too), and logs `Shield: joystick seen=3 of 9,
+  not seen: left down ...` when it closes - at warning level until all nine are seen - or
+  `Shield: joystick none at power-on`. `joystick-found` moves the stick and presses it,
+  `shield-test-small` expects the line without one.
 - All 1st Char says what the monitor shows: "Same as All @" on a US board, where it said
   "Every cell: 0x00" - a stock board makes bit 6 of video RAM from bits 5 and 7, so the 0
   written reads back as 0x40 and shows an `@`, and with the lower-case modification the 0

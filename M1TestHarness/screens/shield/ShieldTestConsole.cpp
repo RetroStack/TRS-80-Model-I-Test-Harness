@@ -39,6 +39,17 @@ uint8_t shieldButtonsOf(ActionTaken action) {
 const uint16_t SHIELD_SMALL_FORM_INKS[] PROGMEM = {Ink::TEXT, Ink::WARN, Ink::PASS, Ink::PROMPT};
 static_assert((uint8_t)ShieldButtons::Look::PROMPT == 3, "an ink for every look");
 
+// What Shield Test saw of the buttons or of the joystick, when it closes:
+// "Shield: buttons seen=6 of 6", or at warning level with what it did not
+// see (ShieldButtons.h names it).
+void logSeen(const __FlashStringHelper* what, uint8_t seen, uint8_t of, const char* missing) {
+  if (seen == of) {
+    logInfo(TX("Shield: %S seen=%u of %u"), what, seen, of);
+  } else {
+    logWarn(TX("Shield: %S seen=%u of %u, not seen: %s"), what, seen, of, missing);
+  }
+}
+
 }  // namespace
 
 ShieldTestConsole::ShieldTestConsole() : ConsoleScreen() {
@@ -79,10 +90,11 @@ void ShieldTestConsole::loop() {
   // Without a joystick its inputs float: they are read only where one was
   // found at power-on.
   if (M1Shield.isJoystickActive()) {
+    const ShieldButtons::Stick stick = {true, (uint8_t)M1Shield.getJoystickDirection(),
+                                        M1Shield.isJoystickPressed()};
     const uint8_t joystick =
-        (uint8_t)((uint8_t)M1Shield.getJoystickDirection() |
-                  (M1Shield.isJoystickPressed() ? SHIELD_JOYSTICK_PRESSED : 0));
-    changed = changed || joystick != _joystick;
+        (uint8_t)(stick.direction | (stick.pressed ? SHIELD_JOYSTICK_PRESSED : 0));
+    changed = ShieldButtons::update(_buttons, stick) || changed || joystick != _joystick;
     _joystick = joystick;
   }
 
@@ -109,7 +121,7 @@ void ShieldTestConsole::_show() {
                                         (uint8_t)(_joystick & (uint8_t)~SHIELD_JOYSTICK_PRESSED),
                                         (_joystick & SHIELD_JOYSTICK_PRESSED) != 0};
     char line[ShieldButtons::SMALL_LINE_SIZE];
-    const uint8_t lines = ShieldButtons::smallLineCount(_buttons);
+    const uint8_t lines = ShieldButtons::smallLineCount(_buttons, stick);
     for (uint8_t i = 0; i < lines; i++) {
       const ShieldButtons::Look look = ShieldButtons::smallLine(_buttons, stick, i, line);
       setInk(*this, pgm_read_word(&SHIELD_SMALL_FORM_INKS[(uint8_t)look]));
@@ -150,6 +162,10 @@ void ShieldTestConsole::_show() {
     print((const __FlashStringHelper*)ShieldButtons::directionName(
         (uint8_t)(_joystick & (uint8_t)~SHIELD_JOYSTICK_PRESSED)));
     println((_joystick & SHIELD_JOYSTICK_PRESSED) != 0 ? F(", pressed") : F(""));
+    char line[ShieldButtons::SMALL_LINE_SIZE];
+    const ShieldButtons::Look look = ShieldButtons::stickSeenLine(_buttons, line);
+    setInk(*this, pgm_read_word(&SHIELD_SMALL_FORM_INKS[(uint8_t)look]));
+    println(line);
   } else {
     printLine(*this, TX("none found at power-on"));
   }
@@ -175,14 +191,16 @@ void ShieldTestConsole::close() {
   // The press that leaves is one of them.
   ShieldButtons::update(_buttons, 0, _taken);
 
-  // What a report about a button that does not work needs.
-  if (ShieldButtons::allSeen(_buttons)) {
-    logInfo(TX("Shield: buttons seen=%u of %u"), ShieldButtons::COUNT, ShieldButtons::COUNT);
+  // What a report about a button that does not work needs - and of the
+  // joystick, where one was found: its directions and its button.
+  char names[ShieldButtons::STICK_NAMES_SIZE];
+  ShieldButtons::formatNames(ShieldButtons::missing(_buttons), names);
+  logSeen(F("buttons"), ShieldButtons::count(_buttons.seen), ShieldButtons::COUNT, names);
+  if (!M1Shield.isJoystickActive()) {
+    logInfo(TX("Shield: joystick none at power-on"));
   } else {
-    char names[ShieldButtons::NAMES_SIZE];
-    ShieldButtons::formatNames(ShieldButtons::missing(_buttons), names);
-    logWarn(TX("Shield: buttons seen=%u of %u, not seen: %s"), ShieldButtons::count(_buttons.seen),
-            ShieldButtons::COUNT, names);
+    ShieldButtons::formatStickMissing(_buttons, names);
+    logSeen(F("joystick"), ShieldButtons::stickCount(_buttons), ShieldButtons::STICK_PARTS, names);
   }
 
   closeLedOff(*this);

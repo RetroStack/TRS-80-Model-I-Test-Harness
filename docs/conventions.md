@@ -516,8 +516,11 @@ Three runs are written otherwise:
   `RESULT`. Where the ROM canary did not agree as it took the bus, the `RESULT` is
   `INCONCLUSIVE ..., ROM canary`, followed by `Keyboard: not kept for the ledger (ROM
   canary)` (1.8.0).
-- Shield Test writes what it saw when it closes, `Shield: buttons seen=6 of 6`, and no
-  `START` and no `RESULT`: it tests the harness, not the Model I.
+- Shield Test writes what it saw when it closes, `Shield: buttons seen=6 of 6`, and of the
+  joystick `Shield: joystick seen=3 of 9, not seen: left down up-left ...` (its eight
+  directions and its button; a warning while one is not seen; `not seen: all` for none) or
+  `Shield: joystick none at power-on` (1.8.0), and no `START` and no `RESULT`: it tests the
+  harness, not the Model I.
 
 A setting is logged where it is stored, once, and only when it changes:
 

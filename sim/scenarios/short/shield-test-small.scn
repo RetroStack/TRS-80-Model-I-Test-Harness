@@ -28,6 +28,8 @@ press   RIGHT
 press   MENU
 press   MENU
 expect  "[INFO] Shield: buttons seen=6 of 6" 5000
+# No joystick on this shield: said, as the start said it (1.8.0).
+expect  "[INFO] Shield: joystick none at power-on" 5000
 wait    "opening screen 'Main Menu'" 5000
 
 never   "[ERR"
