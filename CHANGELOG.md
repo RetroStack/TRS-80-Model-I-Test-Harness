@@ -44,6 +44,9 @@ new, which makes it a minor version.
   each song. The first press names the line; a second within three seconds goes ahead.
 - **Cass. Tests start on RIGHT**, as the RAM suites do, where any button but MENU started
   them (Screens and messages, below).
+- **LEFT steps back in Signal Gen**: it takes the option before, where it took the next one
+  as RIGHT does - stepping back one pattern put every pattern in between on the bus. RIGHT
+  and SELECT take the next, as before (Screens and messages, below).
 
 ### What could harm a machine
 
@@ -524,6 +527,22 @@ new, which makes it a minor version.
   "Stuck LOW: D3". Its log lines change with it: a search for "held low" finds them no more.
   [reference/parts-coverage.md](docs/reference/parts-coverage.md), which the generator of the
   fault tables writes, keeps its own wording until the tables are made again.
+- Signal Gen steps back on LEFT: the option before, and from the first to the last - Addr
+  from Float to Multi0 - as DRAM Size does. LEFT took the next one, as RIGHT does, so that
+  going back one pattern of twelve drove the ten in between, each put on the bus at once; a
+  choice that asks for a second press still asks, whichever way it goes. Its rows fit a
+  240-pixel panel: a row that cannot be set without `TEST*` reads `TEST*?`, where "Walk all
+  needs TEST*" and "Addr Step needs TEST*" were cut, and the oscilloscope's bar names Walk
+  all `Walk`, so that `Walk Off` is whole where it read `Walk all Of`. Rule 17 holds every
+  menu's rows and the bar's cells to their characters now, and conventions 2.3 name the
+  rows that are cut rather than renamed: screen names asking again, the songs, the RAM
+  tests' algorithms, Motor Relay and two test screens without the bus, and Addr's moving
+  value.
+- The oscilloscope's overview tells HIGH from LOW on the 240-, 170- and 128-pixel-high
+  panels. Its traces are 3 or 4 pixels there, and the pixel for LOW lay inside the two for
+  HIGH: a change of level showed as a line grown a pixel thicker. HIGH now starts at the top
+  of a trace, LOW is under it, and the trace's last row stays empty as the gap to the next
+  (`ScopeLayout::levelRows()`, host-tested on every panel).
 
 ### Report and log format
 

@@ -62,7 +62,9 @@ module, moves like UP, DOWN, LEFT and RIGHT where one was found at power-on; a p
 starts or confirms something is taken only with the stick at rest. A full page waits: any
 button shows the rest, and does nothing else; where the page also goes on by itself, LEFT holds
 its countdown. In a menu UP and DOWN move and LEFT, RIGHT or SELECT opens the
-row. A row that shows a value on its right is a setting: LEFT or RIGHT changes it. `<` marks
+row. A row that shows a value on its right is a setting: LEFT or RIGHT changes it - where
+it has more than two values (DRAM Size, Signal Gen), RIGHT or SELECT takes the next and
+LEFT the one before. `<` marks
 the current choice in a list.
 
 A full page that waits says so in the line at the bottom of the screen; on a panel 128
@@ -737,8 +739,8 @@ Opening this menu hands the bus pins to these two tools; leaving it gives them b
   along it, `SEL` acts on the highlighted cell. Its cells:
   - **Hold** (Run while the plot is held), **Clear**, and **Log**, which **writes the bus to
     the serial log as one line**: address, data, and the control lines that are LOW.
-  - Then the **Signal Generator's settings**, each with its value: `TEST*`, Walk all, Addr,
-    AStep, Data, DStep and the nine lines. `TEST*` and Walk all change at a press. The others
+  - Then the **Signal Generator's settings**, each with its value: `TEST*`, Walk (Walk all),
+    Addr, AStep, Data, DStep and the nine lines. `TEST*` and Walk all change at a press. The others
     open a **pop-up** of their options, the one the setting is at marked `>`: `UP/DN` walks
     it, `SEL` chooses, `M`, `LT` or `RT` leave it unchanged. The plot stands still while a
     pop-up is open. A cell greyed out cannot be set now (it needs `TEST*`, or Walk all runs).
@@ -754,7 +756,10 @@ Opening this menu hands the bus pins to these two tools; leaving it gives them b
   test signal on, the CPU is off the bus and DRAM is not refreshed. It stays on when you go
   back to the Advanced menu or the oscilloscope: the LED is blue and the Signal Gen row says
   `LOW` for as long as it is, and leaving Advanced lets it go. Its settings are the ones the
-  oscilloscope's bar shows; here a press on a row takes the next value.
+  oscilloscope's bar shows; here RIGHT or SELECT on a row takes the next value, LEFT the one
+  before - from Float back to Multi0, never through the patterns in between, each of which
+  would be put on the bus. A row that cannot be set now is grey and says why: `TEST*?` where
+  it needs `TEST*` first, `Walk` while Walk all sets it.
   - **Patterns:** Float, `0x0000`, `0x5555`, `0xAAAA`, `0xFFFF`, Count, and six walks:
     **Walk1** (one HIGH line from the lowest to the highest, then again), **Sweep1** (one HIGH
     line up to the highest and back down), **Multi1** (one line, then every second line,
@@ -763,7 +768,8 @@ Opening this menu hands the bus pins to these two tools; leaving it gives them b
   - **Addr Step** and **Data Step:** how long a moving bus stays on a value, 100 ms to
     60 s. They can be set before the pattern starts. A row shows the moving value -
     `Sweep1 0x0100` - while its bus steps once a second or slower; faster steps are for the
-    oscilloscope, and the row names the pattern.
+    oscilloscope, and the row names the pattern. On a 240-pixel panel the Addr row is cut
+    to make room for that value.
   - **Walk all** asserts every line in turn, one at a time, the others idle, at the Addr Step
     rate: A0-A15, D0-D7, then `RAS*`, `CAS*`, `MUX`, `RD*`, `IN*`, `WAIT*` and `INT*`. At
     100 ms a lap of 31 lines takes about 3 seconds - on the oscilloscope a staircase across

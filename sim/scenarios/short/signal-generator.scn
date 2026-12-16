@@ -20,7 +20,17 @@ expect  "SigGen: TEST* = LOW, bus taken" 5000
 # Walk all lies between TEST* and Addr.
 press   DOWN 2
 press   SELECT
-expect  "SigGen: Address = " 5000
+expect  "SigGen: Address = 0x0000" 5000
+# LEFT takes the option before - back to Float, then from the first to the
+# last - where it took the next one, as RIGHT does, and stepping back one
+# drove every pattern in between. SELECT goes on from there.
+press   LEFT
+expect  "SigGen: Address = Float" 5000
+press   LEFT
+expect  "SigGen: Address = Multi0" 5000
+refuse  "SigGen: Address = 0x5555"
+press   SELECT
+expect  "SigGen: Address = Float" 5000
 # Addr Step, Data and Data Step lie between Addr and RAS*: with TEST* LOW the
 # step rows can be set before their bus moves.
 press   DOWN 4

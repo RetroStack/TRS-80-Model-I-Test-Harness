@@ -10,11 +10,11 @@
 // on a part of the Model I's bus - TEST*, Walk all, a pattern on the
 // address bus and one on the data bus with their step rates, and a level on
 // each of nine control lines (floating, LOW or HIGH). The rows are the controller's
-// settings, in its order (SignalRules::GeneratorSetting); a press on one
-// chooses its next option. The settings live in AdvancedSignalController
-// and stay in force in the oscilloscope. AdvancedMenu starts the controller
-// and ends it when the operator leaves the menu; a second way into this
-// screen would have to start it as well.
+// settings, in its order (SignalRules::GeneratorSetting); RIGHT or SELECT on
+// one chooses its next option, LEFT the one before. The settings live in
+// AdvancedSignalController and stay in force in the oscilloscope.
+// AdvancedMenu starts the controller and ends it when the operator leaves the
+// menu; a second way into this screen would have to start it as well.
 //
 // What it does to the Model I. Whatever the operator sets. With TEST* on, the
 // CPU is off the bus and DRAM is not refreshed: the machine's memory is lost.
@@ -33,6 +33,8 @@ class SignalGeneratorMenu : public MenuScreen {
   SignalGeneratorMenu();
 
   void loop() override;
+  // Notes whether LEFT chose the row, before the menu acts on it.
+  Screen* actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) override;
 
  protected:
   // No row count beside the title's page on the small panels
@@ -56,6 +58,7 @@ class SignalGeneratorMenu : public MenuScreen {
 
   uint8_t _titlePage = 0xFF;  // the page the title says (showMenuPage)
   PendingChoice _pending;     // the row and the option waiting for a second press
+  bool _stepBack = false;     // LEFT chose the row: the option before
   // A moving bus shows its value: the text of that row, and the values the
   // menu was last drawn with, and when.
   char _valueText[14];  // "Sweep1 0x0100"

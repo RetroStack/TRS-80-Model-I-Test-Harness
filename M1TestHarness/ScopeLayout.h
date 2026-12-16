@@ -18,7 +18,7 @@ namespace ScopeLayout {
 const uint8_t SIGNAL_COUNT = 37;
 
 // The overview shows every trace at once. A trace needs three pixels there:
-// one for LOW, and two above it for HIGH.
+// HIGH, LOW under it, and an empty row under that (levelRows()).
 inline bool hasOverview(uint16_t plotHeight) {
   return plotHeight >= (uint16_t)(SIGNAL_COUNT * 3);
 }
@@ -83,6 +83,27 @@ inline Rows rows(uint16_t plotHeight, uint8_t signals, bool overview) {
   result.height = (uint8_t)(height > 255 - 2 ? 255 - 2 : height);
   result.pitch = (uint8_t)(result.height + 2);
   return result;
+}
+
+// Where a trace draws its levels, in rows from its top: HIGH from `highTop`,
+// `highRows` high, and LOW on `lowRow`. In the overview, where a trace is 3
+// to 11 pixels and nothing lies between two traces, HIGH starts at the top -
+// two rows where the trace has four or more, one in three - and LOW is on the
+// row above the last, which stays empty to part the trace from the next: a
+// change of level is a step. A page of fewer traces has two pixels between
+// them, and HIGH a row lower and three high, as it always had.
+struct LevelRows {
+  uint8_t highTop;
+  uint8_t highRows;
+  uint8_t lowRow;
+};
+
+inline LevelRows levelRows(uint8_t height, bool overview) {
+  LevelRows rows;
+  rows.highTop = overview ? 0 : 1;
+  rows.highRows = overview ? (height >= 4 ? 2 : 1) : 3;
+  rows.lowRow = (uint8_t)(height >= 2 ? height - 2 : 0);
+  return rows;
 }
 
 // The text size of the labels of a page that is not the overview: the large

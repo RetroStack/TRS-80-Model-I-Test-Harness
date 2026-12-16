@@ -62,6 +62,11 @@ void SignalGeneratorMenu::loop() {
   _shownWalk = walk;
 }
 
+Screen* SignalGeneratorMenu::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
+  _stepBack = (action & LEFT_ANY) != 0;
+  return MenuScreen::actionTaken(action, offsetX, offsetY);
+}
+
 ListPosition SignalGeneratorMenu::_getListPosition() const {
   return pagedListPosition(*this, MenuScreen::_getListPosition());
 }
@@ -114,11 +119,13 @@ Screen* SignalGeneratorMenu::_getSelectedMenuItemScreen(int index) {
     return nullptr;  // not a row of this menu
   }
 
-  // A press chooses the next option of the row's setting, or asks first:
-  // once, however long it is held.
+  // A press chooses the next option of the row's setting - LEFT the one
+  // before - or asks first: once, however long it is held.
   oneActionPerPress();
   const SignalRules::GeneratorSetting setting = (SignalRules::GeneratorSetting)index;
-  const uint8_t next = SignalRules::nextOption(setting, AdvancedSignals.option(setting));
+  const uint8_t now = AdvancedSignals.option(setting);
+  const uint8_t next =
+      _stepBack ? SignalRules::previousOption(setting, now) : SignalRules::nextOption(setting, now);
   if (!_confirmPress(setting, next)) {
     return nullptr;
   }
@@ -140,10 +147,11 @@ const __FlashStringHelper* SignalGeneratorMenu::_getMenuItemConfigValueF(uint8_t
 
   // A row that cannot be set now is greyed out, and its value says why: it
   // needs the bus (its line floats: without TEST* nothing is driven), or
-  // Walk all sets it.
+  // Walk all sets it. Short, so that the longest label keeps its room beside
+  // it (conventions 2.3).
   const SignalRules::GeneratorSetting setting = (SignalRules::GeneratorSetting)index;
   if (!AdvancedSignals.available(setting)) {
-    return AdvancedSignals.isWalkingAll() ? F("Walk") : F("needs TEST*");
+    return AdvancedSignals.isWalkingAll() ? F("Walk") : F("TEST*?");
   }
 
   // A moving bus shows its live value: see _getMenuItemConfigValue().

@@ -159,6 +159,47 @@ void test_every_page_of_a_display_has_the_same_label_size() {
   TEST_ASSERT_EQUAL_UINT8(20, ScopeLayout::rows(plotOn(Panels::ST7789_320x170), 5, false).pitch);
 }
 
+// In the overview a trace has no rows between it and the next: HIGH and LOW
+// must lie on rows of their own, and its last row stays empty, so that a
+// change of level is a step and not a line grown a pixel thicker. Up to 1.7.0
+// HIGH took rows 1-2 and LOW row height-2: on the 3- and 4-pixel traces of
+// the 320 x 170, 160 x 128, 320 x 240 and 240 x 240 panels the LOW pixel lay
+// inside HIGH.
+void test_the_overview_tells_high_from_low_on_every_panel() {
+  uint8_t panels = 0;
+  for (uint8_t i = 0; i < Panels::COUNT; i++) {
+    const uint16_t plot = plotOn((Panels::Index)i);
+    if (!ScopeLayout::hasOverview(plot)) {
+      continue;
+    }
+    panels++;
+    const uint8_t height = ScopeLayout::rows(plot, ScopeLayout::SIGNAL_COUNT, true).height;
+    const ScopeLayout::LevelRows levels = ScopeLayout::levelRows(height, true);
+    const char* name = Panels::ALL[i].name;
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT8_MESSAGE(1, levels.highRows, name);
+    TEST_ASSERT_TRUE_MESSAGE(
+        levels.lowRow < levels.highTop || levels.lowRow >= levels.highTop + levels.highRows, name);
+    TEST_ASSERT_LESS_THAN_UINT8_MESSAGE(height - 1, levels.highTop + levels.highRows - 1, name);
+    TEST_ASSERT_LESS_THAN_UINT8_MESSAGE(height - 1, levels.lowRow, name);
+  }
+  TEST_ASSERT_EQUAL_UINT8(6, panels);  // all but the 128 x 64 panels
+  // The heights the panels give - 3, 4, 6 (480 x 320) and 11 (320 x 480) -
+  // and HIGH two rows high where there is room for it.
+  const uint8_t heights[] = {3, 4, 6, 11};
+  for (uint8_t i = 0; i < sizeof(heights); i++) {
+    const ScopeLayout::LevelRows levels = ScopeLayout::levelRows(heights[i], true);
+    TEST_ASSERT_EQUAL_UINT8(0, levels.highTop);
+    TEST_ASSERT_EQUAL_UINT8(heights[i] >= 4 ? 2 : 1, levels.highRows);
+    TEST_ASSERT_EQUAL_UINT8(heights[i] - 2, levels.lowRow);
+  }
+  // The pages of fewer traces stay as they were: HIGH rows 1-3, LOW above
+  // the last row.
+  const ScopeLayout::LevelRows detail = ScopeLayout::levelRows(18, false);
+  TEST_ASSERT_EQUAL_UINT8(1, detail.highTop);
+  TEST_ASSERT_EQUAL_UINT8(3, detail.highRows);
+  TEST_ASSERT_EQUAL_UINT8(16, detail.lowRow);
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_a_240_pixel_panel_is_laid_out_as_it_always_was);
@@ -169,5 +210,6 @@ int main(int, char**) {
   RUN_TEST(test_the_rows_of_a_page_fit_the_plot_and_hold_a_label);
   RUN_TEST(test_labels_are_large_only_where_rows_and_width_allow);
   RUN_TEST(test_every_page_of_a_display_has_the_same_label_size);
+  RUN_TEST(test_the_overview_tells_high_from_low_on_every_panel);
   return UNITY_END();
 }

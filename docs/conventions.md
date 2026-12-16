@@ -73,7 +73,9 @@ that can wait ends above it. A new page and auto-clear both turn a page that wai
 5. A screen that leaves on any button tests `BUTTON_ANY`, and its text says "any button".
 
 In a menu, the item handler either returns a new screen, or runs one action and returns
-`nullptr`. A menu that other screens return to opens on the row it was left from
+`nullptr`. A row that steps a setting through more than two values takes the next on RIGHT
+or SELECT and the one before on LEFT (DRAM Size, Signal Gen): the library opens a row on
+all three, so the menu notes LEFT in `actionTaken()` before it hands the press on. A menu that other screens return to opens on the row it was left from
 (`Globals.getMenuItem()`), and a list of choices opens on the current one. Items are named
 by a private `enum Item` whose first enumerator is `ITEM_BACK = -1`, and a `static_assert`
 ties the number of labels to `ITEM_COUNT`. A menu whose rows are a table - row n is entry n,
@@ -298,11 +300,17 @@ never its page.
 A menu row that changes a setting is not a screen. Its label says what is set and its value
 shows the setting. Label and value together are at most 16 characters long: a row is drawn 12
 pixels to the character, and 16 is what a 240-pixel panel shows beside the selection mark. The
-same holds for a row that shows the result of its test's last run (`PASS`, `FAIL`, `INC.`) or
-asks again (`Again?`); `scripts/check_menus.py` adds each main-menu label to its longest value.
-Three rows are longer and are cut on a 240-pixel panel: Exp Interface with a result
-(`Exp Inter... PASS`), HW Detection asking again, and the ROM menu's ROM Detection with a
-result.
+same holds for a row that shows the result of its test's last run (`PASS`, `FAIL`, `INC.`),
+asks again (`Again?`) or could not take the bus (`No bus`). A row that cannot be set now says
+why as briefly: `TEST*?` where it needs `TEST*` first, `Walk` while Walk all sets it (Signal
+Gen). `scripts/check_menus.py` adds each row of every menu to the longest value it can show.
+These rows are longer, and are cut on a 240-pixel panel rather than renamed - a screen's,
+a song's or an algorithm's name stays whole elsewhere: Exp Interface with a result
+(`Exp Inter... PASS`), HW Detection asking again, the ROM menu's ROM Detection with a
+result, Cass. Tests asking again, Motor Relay without the bus, Screen Mirror asking again,
+the test screens All Characters and All 1st Char without the bus, the Song Player's songs
+and the DRAM, VRAM and EI Single algorithms asking again or without the bus, and Signal
+Gen's Addr while its bus moves (`Sweep1 0x0100`: the pattern and the value are both needed).
 
 | Menu | Rows |
 | --- | --- |
@@ -364,7 +372,8 @@ character and divides the width evenly between its hints.
 
 The oscilloscope's footer is the one that is not hints: it is a bar of soft keys, as on an
 oscilloscope (`ScopeBar.h`). Each cell is a label and a value in at most 11 characters
-(`Addr Multi1`, `AStep 100ms`), the highlighted one inverted, a greyed one dim; `<` and `>`
+(`Addr Multi1`, `AStep 100ms`, `Walk Off`; `scripts/check_menus.py` holds them to it), the
+highlighted one inverted, a greyed one dim; `<` and `>`
 mark that there are more. `LT` and `RT` walk along it and `SEL` acts on the highlighted
 cell or opens its pop-up, a framed list of the cell's options above the bar, with the
 current one marked `>`. On a panel without a footer the bar is shown on demand, in the band

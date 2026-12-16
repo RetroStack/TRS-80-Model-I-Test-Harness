@@ -10,11 +10,16 @@ A source is an array of labels: its initializer is read in order. A label is a s
 literal, F("...") or ScreenName::<name>(), whose text is read from Texts.cpp - an F() string,
 or the ledger's name of a test area (LedgerLog.h, in the order of TestArea).
 
-It also adds each row of the main menu that shows a value to the longest value it can
-show: label and value together fit the 16 characters a 240-pixel panel shows beside the
-selection mark (docs/conventions.md, 2.3), but for the rows named there as cut. The values
-are read from the firmware too: a test's mark (OUTCOME_MARKS in Texts.cpp), "Again?" (the
-F() text of Text::again()), the board revisions and the targets.
+It also adds each row of a menu that shows a value to the longest value it can show:
+label and value together fit the 16 characters a 240-pixel panel shows beside the
+selection mark (docs/conventions.md, 2.3), but for the rows named there as cut (CUT). The
+values are read from the firmware too: a test's mark (OUTCOME_MARKS in Texts.cpp), "Again?"
+(the F() text of Text::again()), "No bus", On/Off, Yes/No, the board revisions and the
+targets; which row shows which is ROW_VALUES's, as each menu's _getMenuItemConfigValueF()
+says. Signal Gen's rows and values - its settings, their options, and what a row shows
+where it cannot be set - and the Song Player's songs are read from their sources, and so
+is each cell of the oscilloscope's bar, the setting's short name and its value in the 11
+characters of conventions 2.4.
 
 And it holds the menu table of docs/conventions.md, section 2.3 - binding, and written by
 hand - to menus.txt: each menu the conventions list has the rows menus.txt has, in its
@@ -59,8 +64,37 @@ NAMES_SECTION = "### 2.3 Names of screens"
 OPENS = re.compile(r"first|revision|kept [^ \t]+")
 
 ROW_COLUMNS = 16
-# Rows the conventions name as cut on a 240-pixel panel.
-CUT = {"Exp Interface", "HW Detection"}
+# The rows conventions 2.3 name as cut on a 240-pixel panel, by menu; "*" for every row of
+# the menu whose label and value do not fit.
+CUT = {
+    "Main Menu": {"Exp Interface", "HW Detection"},
+    "ROM": {"ROM Detection"},
+    "Cassette": {"Cass. Tests", "Motor Relay"},
+    "Video": {"Screen Mirror"},
+    "Test Screens": {"All Characters", "All 1st Char"},
+    "DRAM Single": {"*"}, "VRAM Single": {"*"}, "EI Single": {"*"},
+    "Song Player": {"*"},
+    "Signal Gen": {"Addr"},
+}
+# What the rows of a menu in menus.txt show beside their labels, as its
+# _getMenuItemConfigValueF() and _getMenuItemConfigValue() return them: a kind several
+# menus share (shared_values()), or the menu's own text. A row not named shows none; "*"
+# names every row of its menu. The main menu's are row_widths()'s, Signal Gen's and the
+# Song Player's value_problems()'s.
+ROW_VALUES = {
+    "DRAM": {"DRAM Size": ["not set", "48KB*"], "DRAM Tests": ["mark", "again"]},
+    "ROM": {"ROM Detection": ["mark"], "ROM Dump": ["again"]},
+    "Cassette": {"Cass. Tests": ["mark", "again"], "Motor Relay": ["on/off", "no bus"]},
+    "Video": {"Screen Mirror": ["again"], "VRAM Tests": ["mark", "again"],
+              "Char Mode": ["64", "32", "?", "no bus"],
+              "Char Gen": ["A", "B", "Not set", "no bus"], "Lowercase Mod": ["yes/no"]},
+    "Test Screens": {"*": ["<", "no bus"], "Looks right?": ["yes/no", "-"]},
+    "Exp Interface": {"EI Check": ["mark"], "EI Writes": ["mark"], "EI RAM": ["mark", "again"]},
+    "Advanced": {"Signal Gen": ["no bus", "LOW"]},
+    "DRAM Single": {"*": ["again"]},
+    "VRAM Single": {"*": ["again"]},
+    "EI Single": {"*": ["again"]},
+}
 # The characters a title has on a 240-pixel panel (conventions 2.3).
 TITLE_MOST = 13
 # The longest hint of a footer of 2, 3 and 4 hints, and the most hints (conventions 2.4).
@@ -248,11 +282,11 @@ def target_row_names(globals_text):
     return names
 
 
-def marks_and_again():
+def marks_and_again(read=source):
     """A test's marks (Globals.getLastOutcomeMark(): OUTCOME_MARKS in Texts.cpp) and the
     text a row shows while it waits for a second press (HeldLineGate::value():
     Text::again()), as lists. ValueError where Texts.cpp has either no longer."""
-    texts = source("M1TestHarness/Texts.cpp")
+    texts = read("M1TestHarness/Texts.cpp")
     marks = strings_of_array(texts, "OUTCOME_MARKS")
     if not marks:
         raise ValueError("M1TestHarness/Texts.cpp: no OUTCOME_MARKS to read the marks from")
@@ -289,22 +323,163 @@ def row_widths():
             problems.append("main menu: no values found for %s" % label)
         else:
             longest = max(shown, key=len)
-            if len(label) + len(longest) > ROW_COLUMNS and label not in CUT:
+            if len(label) + len(longest) > ROW_COLUMNS and label not in CUT["Main Menu"]:
                 problems.append("main menu: %s and %s are %d characters, more than %d"
                                 % (label, longest, len(label) + len(longest), ROW_COLUMNS))
+    return problems
+
+
+def shared_values(read=source):
+    """{kind: [texts]} of the values that several menus' rows show (ROW_VALUES)."""
+    marks, again = marks_and_again(read)
+    texts = {path: check_log.without_comments(read(path))
+             for path in ("M1TestHarness/Texts.cpp", "M1TestHarness/BusRefusal.cpp")}
+    found = {"mark": marks, "again": again,
+             "no bus": returned_titles("busRefusedRowValue()", texts, set()),
+             "on/off": returned_titles("Text::onOff(on)", texts, set()),
+             "yes/no": returned_titles("Text::yesNo(yes)", texts, set())}
+    for kind, values in sorted(found.items()):
+        if not values:
+            raise ValueError("no texts found for the rows' value %s" % kind)
+    return found
+
+
+SIGNALS = "M1TestHarness/screens/advanced/AdvancedSignalController.cpp"
+SIGNAL_MENU = "M1TestHarness/screens/advanced/SignalGeneratorMenu.cpp"
+SCOPE = "M1TestHarness/screens/advanced/SignalOscilloscope.cpp"
+# The digits of a moving bus's value on its row, after its pattern and " 0x"
+# (SignalGeneratorMenu::_getMenuItemConfigValue(): "Sweep1 0x0100", "Walk0 0xFE").
+LIVE_DIGITS = {"ADDRESS": 4, "DATA": 2}
+
+
+def enum_of(text, name, where):
+    """The names of `enum class <name> : uint8_t` in `text`, in order."""
+    found = re.search(r"enum class %s : uint8_t \{([^}]*)\}" % name, text)
+    if not found:
+        raise ValueError("%s: no enum class %s : uint8_t" % (where, name))
+    body = re.sub(r"//[^\n]*", "", found.group(1))
+    return [item.split("=")[0].strip() for item in body.split(",") if item.strip()]
+
+
+def signal_settings(read=source):
+    """Signal Gen's settings in the order of its rows, each (setting, label, its options,
+    whether a choice of it can ask for a second press), and what a row shows in place of
+    a value - all read from SignalRules.h, AdvancedSignalController.cpp,
+    SignalGeneratorMenu.cpp, LineList.h and ControlLine.h."""
+    rules = read("M1TestHarness/SignalRules.h")
+    controller = check_log.without_comments(read(SIGNALS))
+    texts = {SIGNALS: controller, SIGNAL_MENU: check_log.without_comments(read(SIGNAL_MENU)),
+             "M1TestHarness/Texts.cpp": check_log.without_comments(read("M1TestHarness/Texts.cpp"))}
+    settings = enum_of(rules, "GeneratorSetting", "M1TestHarness/SignalRules.h")
+    names = texts_of(initializer(read("M1TestHarness/LineList.h"), "NAMES") or "")
+    lines = [line for line in enum_of(read("M1TestHarness/ControlLine.h"), "ControlLine",
+                                      "M1TestHarness/ControlLine.h") if line != "COUNT"]
+    pins = re.findall(r"ControlLine::(\w+)", initializer(controller, "SIGGEN_CONTROL_LINES") or "")
+    if len(names) != len(lines) or not pins or any(pin not in lines for pin in pins):
+        raise ValueError("%s: no SIGGEN_CONTROL_LINES, or LineList.h's NAMES are not "
+                         "ControlLine's" % SIGNALS)
+    # The rows' labels: AdvancedSignalController::settingName().
+    named = dict(re.findall(r"setting == SignalRules::GeneratorSetting::(\w+)\) \{\s*"
+                            r"return F\(\"([^\"]*)\"\);", controller))
+    test = re.search(r"return ControlLines::name\(ControlLine::(\w+)\);", controller)
+    if test and "TEST" in settings:
+        named["TEST"] = names[lines.index(test.group(1))]
+    for setting, pin in zip(settings[len(settings) - len(pins):], pins):
+        named.setdefault(setting, names[lines.index(pin)])
+    # The options: AdvancedSignalController::optionName().
+    patterns = (returned_titles("siggenPatternString(p, w)", texts, set())
+                + (strings_of_array(controller, "SIGGEN_WALK_NAMES") or []))
+    periods = strings_of_array(controller, "SIGGEN_COUNT_PERIOD_NAMES") or []
+    option_name = function_bodies("AdvancedSignalController::optionName", texts)
+    levels = re.search(r"if \(setting == SignalRules::GeneratorSetting::TEST\) \{(.*?)\n  \}",
+                       option_name[0] if option_name else "", re.S)
+    options = {"TEST": check_log.texts_in(levels.group(1)) if levels else [],
+               "WALK_ALL": returned_titles("Text::onOff(on)", texts, set()),
+               "ADDRESS": patterns, "DATA": patterns,
+               "ADDRESS_STEP": periods, "DATA_STEP": periods}
+    drives = returned_titles("siggenDriveString(d)", texts, set())
+    # The settings a choice of which may ask first: SignalRules::choiceHazard().
+    hazard = re.search(r"inline SignalHazard choiceHazard\((.*?)\n\}", rules, re.S)
+    asks = set(re.findall(r"GeneratorSetting::(\w+)", hazard.group(1))) if hazard else set()
+    found = [(setting, named.get(setting), options.get(setting, drives), setting in asks)
+             for setting in settings]
+    if not asks or any(label is None or not values or None in values
+                       for _, label, values, _ in found):
+        raise ValueError("%s: a Signal Gen setting without its name or its options" % SIGNALS)
+    instead = returned_titles("SignalGeneratorMenu::_getMenuItemConfigValueF(i)", texts, set())
+    return found, instead
+
+
+def value_problems(menus, read=source):
+    """The rows of the menus of menus.txt (`menus`), of Signal Gen and of the Song Player
+    whose label and longest value exceed ROW_COLUMNS and are not in CUT; and the cells of
+    the oscilloscope's bar that exceed its 11 characters."""
+    shared = shared_values(read)
+    rows = {menu["title"]: menu["rows"] for menu in menus}
+    values = {}
+    for title, of in ROW_VALUES.items():
+        for label in rows.get(title, []):
+            kinds = of.get(label, of.get("*", []))
+            values[(title, label)] = [v for kind in kinds for v in shared.get(kind, [kind])]
+    songs = re.findall(r'SONG_ENTRY\("([^"]*)"',
+                       read("M1TestHarness/screens/cassette/CassetteSongData.cpp"))
+    if not songs:
+        raise ValueError("M1TestHarness/screens/cassette/CassetteSongData.cpp: no SONG_ENTRY")
+    for song in songs:
+        values[("Song Player", song)] = shared["again"] + shared["no bus"]
+    settings, instead = signal_settings(read)
+    names = texts_of(initializer(read("M1TestHarness/LineList.h"), "NAMES") or "")
+    moving = (strings_of_array(check_log.without_comments(read(SIGNALS)), "SIGGEN_WALK_NAMES")
+              or []) + ["Count"]
+    for setting, label, options, asks in settings:
+        shown = list(options) + (instead if setting != "TEST" else [])
+        if setting in LIVE_DIGITS:
+            shown.append(max(moving, key=len) + " 0x" + "0" * LIVE_DIGITS[setting])
+        if setting == "WALK_ALL":
+            shown.append(max(names, key=len))  # the line it asserts, "RD*"
+        values[("Signal Gen", label)] = shown
+    problems = []
+    for (title, label), shown in sorted(values.items()):
+        longest = max(shown, key=len) if shown else ""
+        if not shown or len(label) + len(longest) <= ROW_COLUMNS:
+            continue
+        cut = CUT.get(title, set())
+        if label not in cut and "*" not in cut:
+            problems.append("menu %s: %s and %s are %d characters, more than %d"
+                            % (title, label, longest, len(label) + len(longest), ROW_COLUMNS))
+    # The bar's cells: SignalOscilloscope::_cellText(), "<name> <value>".
+    scope = check_log.without_comments(read(SCOPE))
+    short = dict(re.findall(r"setting == SignalRules::GeneratorSetting::(\w+)\) \{\s*"
+                            r"name = F\(\"([^\"]*)\"\);", scope))
+    chars = re.search(r"const uint8_t CELL_CHARS = (\d+);", read("M1TestHarness/ScopeBar.h"))
+    if not short or not chars:
+        raise ValueError("%s or ScopeBar.h: no short cell names or no CELL_CHARS" % SCOPE)
+    room = int(chars.group(1)) - 1  # and a space before the next cell
+    _, again = marks_and_again(read)
+    for setting, label, options, asks in settings:
+        cell = "%s %s" % (short.get(setting, label), max(options + (again if asks else []),
+                                                          key=len))
+        if len(cell) > room:
+            problems.append('the oscilloscope\'s bar: the cell "%s" is %d characters, more '
+                            'than %d' % (cell, len(cell), room))
     return problems
 
 
 def function_bodies(name, texts):
     """The bodies of the functions called `name` ("_modeTitle", "Class::titleOf") defined in
     the sources `texts` ({path: text, comments blanked}), each from its opening brace. A
-    function of a namespace is defined inside it: "Hint::back" is found as "back" there."""
+    function of a namespace is defined inside it: "Hint::back" is found as "back" there,
+    and "Text::again" not as Hint's again()."""
     *owner, function = name.split("::")
+    inside = owner[-1] if owner else None
     bodies = []
-    for prefix in ["".join(re.escape(part) + "::" for part in owner), r"(?:\w+::)*"]:
+    for prefix, within in [("".join(re.escape(part) + "::" for part in owner), None),
+                           (r"(?:\w+::)*", inside), (r"(?:\w+::)*", None)]:
         head = re.compile(r"(?<![\w.>:])%s%s\s*\(" % (prefix, re.escape(function)))
         for text in texts.values():
             for found in head.finditer(text):
+                if within is not None and not in_namespace(text, found.start(), within):
+                    continue
                 parsed = check_log.arguments(text, found.end() - 1)
                 brace = re.match(r"\s*(?:const\s*)?\{", text[parsed[1]:]) if parsed else None
                 if brace:
@@ -312,6 +487,20 @@ def function_bodies(name, texts):
         if bodies:
             break
     return bodies
+
+
+def in_namespace(text, at, name):
+    """Whether `at` lies inside a namespace `name` of `text`: after its opening brace and
+    before the brace that closes it."""
+    for opened in re.finditer(r"\bnamespace %s\s*\{" % re.escape(name), text[:at]):
+        depth = 0
+        for i, c in check_log.code_characters(text, opened.end() - 1):
+            depth += {"{": 1, "}": -1}.get(c, 0)
+            if depth == 0:
+                if i > at:
+                    return True
+                break
+    return False
 
 
 def returned_titles(expression, texts, seen):
@@ -439,7 +628,7 @@ def problems_found():
     texts = firmware_texts()
     problems = row_widths() + title_problems(texts) + footer_problems(texts)
     menus = read_table(TABLE)
-    problems += conventions_problems(menus)
+    problems += conventions_problems(menus) + value_problems(menus)
     for menu in menus:
         if menu["from"] is None:
             problems.append("menu %s: no from line" % menu["title"])

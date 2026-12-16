@@ -375,6 +375,52 @@ void test_a_press_steps_through_each_settings_options() {
       SignalRules::nextOption(GeneratorSetting::TEST, SignalRules::TEST_ASSERTED));
 }
 
+// LEFT takes the option before: one step back, and from the first to the
+// last, never through the others - each of them a press would drive. A step
+// back and the press after it come to where the setting was.
+void test_left_steps_back_one_option() {
+  for (uint8_t i = 0; i < SignalRules::GENERATOR_SETTING_COUNT; i++) {
+    const GeneratorSetting s = ALL_SETTINGS[i];
+    const uint8_t count = SignalRules::optionCount(s);
+    TEST_ASSERT_EQUAL_UINT8((uint8_t)(count - 1), SignalRules::previousOption(s, 0));
+    for (uint8_t o = 0; o < count; o++) {
+      TEST_ASSERT_EQUAL_UINT8(o, SignalRules::nextOption(s, SignalRules::previousOption(s, o)));
+      TEST_ASSERT_LESS_THAN_UINT8(count, SignalRules::previousOption(s, o));
+    }
+  }
+  // Addr from Float to the last pattern, Multi0; a step from 1 s to 500 ms.
+  TEST_ASSERT_EQUAL_UINT8(
+      (uint8_t)BusPattern::MULTI_ZERO,
+      SignalRules::previousOption(GeneratorSetting::ADDRESS, (uint8_t)BusPattern::FLOATING));
+  TEST_ASSERT_EQUAL_UINT8(2, SignalRules::previousOption(GeneratorSetting::ADDRESS_STEP,
+                                                         SignalRules::DEFAULT_COUNT_PERIOD));
+}
+
+// A step back asks as a step forward does: the data bus from Float to Multi0
+// while RD* is LOW drives against the Model I's read.
+void test_a_step_back_asks_as_a_step_forward() {
+  const uint8_t from = (uint8_t)BusPattern::FLOATING;
+  const uint8_t to = SignalRules::previousOption(GeneratorSetting::DATA, from);
+  TEST_ASSERT_EQUAL_UINT8((uint8_t)BusPattern::MULTI_ZERO, to);
+  TEST_ASSERT_TRUE(SignalHazard::READ_CONTENTION ==
+                   SignalRules::choiceHazard(GeneratorSetting::DATA, from, to, BusPattern::FLOATING,
+                                             LOW_LEVEL, FLOATING, false));
+  TEST_ASSERT_TRUE(SignalHazard::NONE == SignalRules::choiceHazard(GeneratorSetting::DATA, from, to,
+                                                                   BusPattern::FLOATING, FLOATING,
+                                                                   FLOATING, false));
+  // WR* from Float back to HIGH asks nothing, from HIGH back to LOW asserts it.
+  const uint8_t high = SignalRules::previousOption(GeneratorSetting::WR, (uint8_t)FLOATING);
+  TEST_ASSERT_EQUAL_UINT8((uint8_t)HIGH_LEVEL, high);
+  TEST_ASSERT_TRUE(SignalHazard::NONE ==
+                   SignalRules::choiceHazard(GeneratorSetting::WR, (uint8_t)FLOATING, high,
+                                             BusPattern::FLOATING, FLOATING, FLOATING, false));
+  const uint8_t low = SignalRules::previousOption(GeneratorSetting::WR, high);
+  TEST_ASSERT_EQUAL_UINT8((uint8_t)LOW_LEVEL, low);
+  TEST_ASSERT_TRUE(SignalHazard::NONE != SignalRules::choiceHazard(GeneratorSetting::WR, high, low,
+                                                                   BusPattern::FLOATING, FLOATING,
+                                                                   FLOATING, false));
+}
+
 void test_what_can_be_set_with_and_without_the_bus() {
   for (uint8_t i = 0; i < SignalRules::GENERATOR_SETTING_COUNT; i++) {
     const GeneratorSetting s = ALL_SETTINGS[i];
@@ -610,6 +656,8 @@ int main(int, char**) {
   RUN_TEST(test_count_periods);
   RUN_TEST(test_the_settings_are_listed_in_menu_order);
   RUN_TEST(test_a_press_steps_through_each_settings_options);
+  RUN_TEST(test_left_steps_back_one_option);
+  RUN_TEST(test_a_step_back_asks_as_a_step_forward);
   RUN_TEST(test_what_can_be_set_with_and_without_the_bus);
   RUN_TEST(test_a_press_asks_exactly_what_its_choice_asks);
   RUN_TEST(test_a_write_strobe_asks_whenever_it_becomes_low);

@@ -324,6 +324,13 @@ inline uint8_t nextOption(GeneratorSetting setting, uint8_t option) {
   return (uint8_t)((option + 1) % optionCount(setting));
 }
 
+// LEFT on a row: the option before, and from the first to the last - one
+// step back, not through every option in between, each of which a press
+// would drive (choiceHazard() asks of a step back as of any other).
+inline uint8_t previousOption(GeneratorSetting setting, uint8_t option) {
+  return (uint8_t)((option + optionCount(setting) - 1) % optionCount(setting));
+}
+
 // Whether a setting can be changed now. TEST* always. While Walk all runs it
 // sets every line and both buses itself: only Walk all and its rate, the
 // address step, can be changed. Otherwise WAIT* and INT*, which are requests

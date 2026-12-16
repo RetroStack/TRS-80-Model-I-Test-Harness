@@ -203,7 +203,8 @@ uint16_t SignalOscilloscope::_plotBottom() const {
 
 // The text of a cell: what SELECT does there - "Hold" stops a running plot,
 // "Run" starts a held one - or a setting's name and value, "Addr Multi1".
-// The two steps go by short names, so that "AStep 100ms" fits a cell.
+// The two steps and Walk all go by short names, so that "AStep 100ms" and
+// "Walk Off" fit a cell (conventions 2.4; scripts/check_menus.py).
 void SignalOscilloscope::_cellText(uint8_t cell, char* out, uint8_t size) const {
   if (cell >= FIRST_SETTING_CELL) {
     const SignalRules::GeneratorSetting setting = _settingOf(cell);
@@ -212,6 +213,8 @@ void SignalOscilloscope::_cellText(uint8_t cell, char* out, uint8_t size) const 
       name = F("AStep");
     } else if (setting == SignalRules::GeneratorSetting::DATA_STEP) {
       name = F("DStep");
+    } else if (setting == SignalRules::GeneratorSetting::WALK_ALL) {
+      name = F("Walk");
     }
     const bool asks = !_popUpOpen && _pending.waitsOn(cell);
     snprintf_P(out, size, PSTR("%S %S"), name,
@@ -688,6 +691,7 @@ void SignalOscilloscope::_drawSignalColumn(int x, uint64_t stateData) {
 
   const bool overview = _onOverview();
   const ScopeLayout::Rows rows = _rows();
+  const ScopeLayout::LevelRows levels = ScopeLayout::levelRows(rows.height, overview);
   const int bottom = (int)_plotBottom();  // not into the bar's band
 
   for (int i = 0; i < signalsOnPage; i++) {
@@ -700,19 +704,14 @@ void SignalOscilloscope::_drawSignalColumn(int x, uint64_t stateData) {
     }
     bool signalValue = _extractSignalFromState(stateData, actualSignalIndex);
 
-    // Calculate position for this signal on the page
-    int baseY = plot.y + (i * rows.pitch);
-    int yPos = baseY + (signalValue ? 1 : rows.height - 2);
-
-    // Draw thicker line when signal is high, thinner when low
-    uint16_t color = _signalColor(actualSignalIndex);
+    // HIGH a thick line at the top of the trace, LOW a pixel near its
+    // bottom (ScopeLayout::levelRows()).
+    const int baseY = plot.y + (i * rows.pitch);
+    const uint16_t color = _signalColor(actualSignalIndex);
     if (signalValue) {
-      // For larger pages, draw thicker lines
-      int thickness = overview ? 2 : 3;
-      gfx.drawFastVLine(plotX, yPos, thickness, color);
+      gfx.drawFastVLine(plotX, baseY + levels.highTop, levels.highRows, color);
     } else {
-      // Draw single pixel for low signal
-      gfx.drawPixel(plotX, yPos, color);
+      gfx.drawPixel(plotX, baseY + levels.lowRow, color);
     }
   }
 }

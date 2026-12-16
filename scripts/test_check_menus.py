@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests of check_menus.py's footers: python3 -B scripts/test_check_menus.py
+"""Tests of check_menus.py's footers and rows: python3 -B scripts/test_check_menus.py
 
 Conventions 2.4 hold a footer to four hints, each of at most 8 characters with four, 10
 with three and 13 with two. A footer written whole is held to the limit of its count; one
@@ -7,6 +7,10 @@ filled at run time to its array's size and each hint to 13, and to a fifth only 
 count goes through Notices::hintsShown(). The hints are read where they are written: in the
 array, in what it is given at run time, and in what a function it names returns. And the
 firmware's own footers pass.
+
+Conventions 2.3 hold a row's label and its longest value to 16 characters, and 2.4 a cell
+of the oscilloscope's bar to 11: the firmware's rows and cells pass, and a value, a label
+or a cell made longer in its source fails.
 """
 
 import os
@@ -125,6 +129,71 @@ class TheFirmware(unittest.TestCase):
             "Notices::hintsShown(", "(")
         self.assertTrue(any("DiagnosisConsole.cpp" in problem
                             for problem in check_menus.footer_problems(planted)))
+
+
+def planted(path, old, new):
+    """A reader of the firmware's sources with one text of one file changed."""
+    def read(name):
+        text = check_menus.source(name)
+        if name == path:
+            if old not in text:
+                raise AssertionError("%s has no %s to plant in" % (path, old))
+            text = text.replace(old, new)
+        return text
+    return read
+
+
+class RowsAndCells(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.menus = check_menus.read_table(check_menus.TABLE)
+
+    def problems(self, path, old, new):
+        return check_menus.value_problems(self.menus, planted(path, old, new))
+
+    def test_the_firmwares_rows_and_cells_fit(self):
+        self.assertEqual(check_menus.value_problems(self.menus), [])
+
+    def test_signal_gens_rows_and_options_are_read(self):
+        settings, instead = check_menus.signal_settings()
+        labels = [label for _, label, _, _ in settings]
+        self.assertEqual(labels[:6], ["TEST*", "Walk all", "Addr", "Addr Step", "Data",
+                                      "Data Step"])
+        self.assertEqual(labels[-2:], ["WAIT*", "INT*"])
+        self.assertIn("TEST*?", instead)
+        self.assertIn("Again?", instead)
+        self.assertNotIn("RT:Again?", instead)  # Hint::again(), not the row's
+        asks = {setting for setting, _, _, asks in settings if asks}
+        self.assertEqual(asks, {"RAS", "CAS", "MUX", "WR", "OUT", "RD", "IN", "DATA"})
+
+    def test_a_longer_unavailable_value_fails(self):
+        found = self.problems(check_menus.SIGNAL_MENU, 'F("TEST*?")', 'F("needs TEST*")')
+        self.assertIn("menu Signal Gen: Addr Step and needs TEST* are 20 characters, more "
+                      "than 16", found)
+        self.assertEqual(len(found), 3)
+
+    def test_a_longer_label_fails(self):
+        found = self.problems(check_menus.SIGNALS, 'F("Data Step")', 'F("Data Step Size")')
+        self.assertEqual(len(found), 1)
+        self.assertRegex(found[0], r"^menu Signal Gen: Data Step Size and \S+ are 20 "
+                                   r"characters, more than 16$")
+
+    def test_a_longer_shared_value_fails_in_each_menu(self):
+        found = self.problems("M1TestHarness/BusRefusal.cpp", 'F("No bus")', 'F("No bus now")')
+        self.assertIn("menu Advanced: Signal Gen and No bus now are 20 characters, more than "
+                      "16", found)
+        self.assertIn("menu Video: Char Gen and No bus now are 18 characters, more than 16",
+                      found)
+
+    def test_a_cell_too_long_for_the_bar_fails(self):
+        found = self.problems(check_menus.SCOPE, 'name = F("Walk");', 'name = F("Walk all");')
+        self.assertEqual(found, ['the oscilloscope\'s bar: the cell "Walk all Off" is 12 '
+                                 'characters, more than 11'])
+
+    def test_a_source_without_what_is_read_is_named(self):
+        with self.assertRaises(ValueError):
+            self.problems("M1TestHarness/screens/cassette/CassetteSongData.cpp", "SONG_ENTRY(",
+                          "SONG(")
 
 
 if __name__ == "__main__":
