@@ -1151,6 +1151,13 @@ new, which makes it a minor version.
   lists the commands in all four, and the 254 other bytes - a capital R, a line's end, NUL
   and FF among them - answer nothing.
 
+- `test_settings_store` holds the EEPROM's blocks to their layout: every setting comes back
+  as stored; a blank EEPROM is absent, not invalid, and so is a block whose first byte was
+  erased; another magic, another version, any bit changed (the crc8), a value out of range
+  and results of other tables are each refused with their reason; only the bytes that
+  differ are written, counted by a fake EEPROM; and the tables' hash the store keeps is the
+  one the generated tables carry.
+
 ### Simulated bench
 
 - `sim/run.sh` takes `--build` anywhere among its options, and exits 2, not 1 - "could not
