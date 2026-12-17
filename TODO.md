@@ -195,9 +195,13 @@ Designed in `docs/`, with little or no code yet.
 - [ ] Expansion Interface tests: floppy controller, printer, RS-232, and the registers
       behind a write to `37E0`-`37FF`
       ([docs/architecture/ei-test-design.md](docs/architecture/ei-test-design.md)). The
-      clock and the RAM banks are built (Exp Interface in the main menu). Open before
-      anything else: the design's step 5, one cell written in both orders of `WR*` and
-      `RAS*` - a write path that does not reach the chips reads "nothing answers" today
+      clock and the RAM banks are built (Exp Interface in the main menu), and since 1.8.0
+      the design's step 5 in EI Check: one cell of each bank written in both orders of
+      `WR*` and `RAS*`, shown and not judged, with "Reads answer, writes do not." where a
+      write path that does not reach the chips reads "nothing answers"; and the overlap
+      marker at `4000`/`8000` and `37E8` read a hundred times. Open: making step 5 a probe
+      of the ledger (a regeneration of the tables), the bank-independence step, the RTC
+      fallback
 - [ ] SD card: dumps, result files, logging without a PC
 - [ ] Program injection from SD ([docs/spikes/program-injection.md](docs/spikes/program-injection.md))
 - [ ] Whether the TEST\* takeover flaw can be worked around in software
@@ -258,7 +262,12 @@ relied on:
 - [ ] EI Check on a powered interface: the count of 40, `INT*` with the Mega's pull-up, and
       the two banks of RAM.
 - [ ] An interface known to have 32K: that EI Check shows 8000 and C000 answering. "Nothing
-      answers" there would be the write path of the design's step 5, not missing memory.
+      answers" there would be the write path of the design's step 5, not missing memory:
+      since 1.8.0 the line under each bank says which order of `WR*` and `RAS*` the chips
+      keep - "Writes kept: WR* first only" is the Rev D risk the design flags (the
+      library's own writes lost), "Reads answer, writes do not." neither - and the log's
+      `EI: write path` lines say it for both banks. A real Rev D's answer, and whether the
+      bench's "both orders" holds on a board with its delay line
 - [ ] On an interface's outward connector (`J3`), the interface on and the Model I behind it
       off: what the address lines and `RD*` read, against a Model I that is switched off.
       If they differ, Target can ask instead of taking the bus (the item under "Unfinished").

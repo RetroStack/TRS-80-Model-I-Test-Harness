@@ -80,6 +80,12 @@ new, which makes it a minor version.
   card answers, `EI: RS-232 E8 CTS=1 ... (programming model)`; the scan writes `EI: START
   ports=00-FF`, `EI: port scan driven=` and a `RESULT INCONCLUSIVE` that judges nothing
   (Screens and messages, below).
+- **EI Check writes three more lines and more cells**: `EI: write path 8000 RAS-first=1
+  WR-first=1 readsAnswer=1` after each bank's `EI: RAM` line, `EI: printer 37E8 read 100 times
+  more, differ=0` after the status line and, with a Model I, `EI: overlap 4000/8000
+  independent=1 read=5A/A5` last. It writes one cell of each bank twice and, with a Model I,
+  one at `4000` and `8000`, each put back; its verdict is as before (Screens and messages,
+  below).
 
 ### What could harm a machine
 
@@ -688,6 +694,21 @@ new, which makes it a minor version.
   an IN cycle is not measured. It runs with `WR*` held LOW, where EI Check does not: an IN
   cycle's address is never one of the latches at `37E0`-`37FF`. `port-scan-revg` and
   `port-scan-with-ei` run it.
+- EI Check tries the interface's write path in both orders, the design's step 5. "Nothing
+  answers" at `8000` or `C000` could mean no memory or writes that never reach the chips,
+  and nothing told them apart: the interface makes its RAM's `RAS*` and `CAS*` from the
+  Model I's `RAS*` through a delay line, so the harness's usual write - `RAS*`, then `WR*` -
+  may be a late write there, which a board can lose. Now one cell of each bank is written in
+  that order and again with `WR*` low before `RAS*` (the address and data on the bus first,
+  only at `8000-FFFF`), read back and put back, and the page says under each bank "Writes
+  kept: both orders" - on the 128x64 panels and the 160x128 one only where it says more -
+  "WR* first only", "RAS* first only", or "Reads answer, writes do not." where a chip
+  answers reads and keeps neither. EI Check also reads `37E8` a hundred times more and
+  counts the reads that differ ("100 reads, differ: 0"), and with a Model I writes a marker
+  to `4000` and another to `8000` and reads both back ("4000, 8000 apart: Yes"): the
+  design's status stability and mainboard overlap. All three are shown, not judged: the
+  verdict, the ledger and the report are as before. `ei-check-alone` and
+  `ei-check-with-model-i` expect them.
 - All 1st Char says what the monitor shows: "Same as All @" on a US board, where it said
   "Every cell: 0x00" - a stock board makes bit 6 of video RAM from bits 5 and 7, so the 0
   written reads back as 0x40 and shows an `@`, and with the lower-case modification the 0

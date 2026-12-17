@@ -37,9 +37,11 @@ bit in the Target step - and, since 1.2.1, as memory at `8000` or `C000` with no
 EI RAM, on the banks where memory answers - and with it 7, where both answer and are
 tested as one range; and 10. Rules in `EiChecks.h`, screens under `screens/expansion/`,
 what the operator sees in [../user-guide.md](../user-guide.md#exp-interface). Nothing built
-writes to `37E0`-`37FF`, so all of step 9 is open; so are step 5's two write orders. Steps
+writes to `37E0`-`37FF`, so all of step 9 is open. Steps
 1 and 2 are still the operator's. It has run against a model of the interface generated
-from its netlist, and against no interface.
+from its netlist, and against no interface. Since 1.8.0 step 5 too, in EI Check: one cell
+of each bank in both write orders, shown and not judged (section 3); and the overlap
+marker of section 2 and the status stability of section 6.
 
 Two things came out differently from what this document expected:
 
@@ -91,8 +93,16 @@ Run before any subsystem test.
 keep the bit through reads of `37E4`, `37E8` and `37EC` (the quadrants), and through reads
 with one decoded line low (`37C0` ... `17E0`, 1.3.0) and high (`3FE0`, `77E0`, `B7E0` for
 A11, A14 and A15, 1.6.0). The `37E1-37E3` aliases are shown, not judged: no fault of the
-board model makes them differ. **Not built:** the marker test against the main board's
-range.
+board model makes them differ.
+
+**As built (1.8.0): the mainboard overlap.** With a Model I set as the target, where the
+interface's memory answers at `8000` and the Model I's keeps a marker at `4000` by itself,
+EI Check writes `5A` to `4000` and `A5` to `8000`, reads both back and puts both back
+(`EiWritePath::overlap()`): `EI: overlap 4000/8000 independent=1 read=5A/A5`, a warning
+where the two are not independent, and "4000, 8000 apart: No" on the page. Each read
+follows the other marker on the bus, so a cell that does not answer cannot pass for its own.
+Shown, not judged: no fault of the board models joins the two ranges. Without a Model I, or
+without memory at `4000`, it is not asked and nothing is said.
 
 - **Expected-alias verification.** 0x37F0 must behave as 0x37E0 (A4 undecoded). This is
   *correct behaviour* - the same trap class as the keyboard's 3x shadow. Confirm also that
@@ -150,6 +160,28 @@ Reasoning about what that implies:
 orders on a single cell - the stock sequence, and `WR` before `RAS` via `Model1LowLevel` -
 and report which works. That converts a multi-day mystery into a ten-minute answer, and it is
 exactly what a never-powered board needs.
+
+**As built (1.8.0): step 5 in EI Check** (`EiWritePath.h`, after every read the checks above
+judge, with the bus already held and the refresh running). In each bank one cell, its first
+byte: written in the library's order (`RAS*`, then `WR*`, `Model1.writeMemory()`), then with
+`WR*` low before `RAS*` (`Model1Io::writeWrFirst()`, the library's cycle with the address
+and the data on the bus before `WR*` falls, only at `8000-FFFF` - `WriteGuard::
+allowsWrFirst()` - so no decode of `37E0-37FF` can see it), each read back with the bus
+pulled to the byte before it, and put back in an order the cell keeps. Kept is five bits of
+eight, as `memoryAnswers()` counts. `EI: write path 8000 RAS-first=1 WR-first=1
+readsAnswer=1`, a warning where an order is lost or where neither is kept and the reads
+answer; on the page "Writes kept: both orders" (on the small panels only where it says
+more), "RAS* first only", "WR* first only" - the risk above: EI RAM's writes and EI Check's
+own cells do not reach the chips - or "Reads answer, writes do not.": a line driven LOW at
+the cell, which a chip does and an empty socket does not (the interface's buffers drive
+`FF` for empty sockets, their inputs floating high). One cell that holds `FF` reads as an
+empty socket. Shown, not judged: the verdict, the ledger and `EiChecks.h` are unchanged.
+
+What the reference says about the two orders is in `EiWritePath.h`: the interface makes its
+RAM's `RAS*`, `MUX` and `CAS*` from the Model I's `RAS*` alone, through the delay line
+`Z37`, and its WE is the bus's `WR*`; a 4116 takes both cycles, and which one a board keeps
+depends on the taps' delays, which the reference does not give. The bench's 4116 model
+keeps both orders.
 
 **Bank independence** deserves its own step: write 0x00 across one bank and 0xFF across the
 other, then verify both. A `Z40`/`Z27` fault that CAS-es both banks together will not show up
@@ -289,6 +321,12 @@ test that would report noise.
 every read is `F0` the page says that no plug was seen, and nothing is noted for the printer.
 The latch is left at `00`. Status presence, stability and quadrant isolation are EI Check's
 reads.
+
+**As built (1.8.0): status stability.** EI Check reads `37E8` a hundred times more, each a
+primed read of value and driven lines (`EiChecks::statusAt()`), in the same takeover with
+the refresh running, and counts those that differ from the first: `EI: printer 37E8 read
+100 times more, differ=0` (a warning where any differs), "100 reads, differ: 0" on the page
+(on the small panels only where one differs). Shown, not judged.
 
 ## 7. RS-232
 

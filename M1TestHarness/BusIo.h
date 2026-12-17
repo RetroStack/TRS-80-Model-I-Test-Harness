@@ -27,6 +27,11 @@
 // one place every write of a check passes (BusIo.cpp).
 void guardedWrite(uint16_t address, uint8_t value);
 
+// The same write with WR* low before RAS* falls - the order the library's
+// is not - in the Expansion Interface's RAM alone (WriteGuard::
+// allowsWrFirst(); EiWritePath.h says why both orders are asked).
+void guardedWriteWrFirst(uint16_t address, uint8_t value);
+
 struct Model1Io {
   uint8_t read(uint16_t address) {
     return Model1.readMemory(address);
@@ -36,6 +41,9 @@ struct Model1Io {
   // range is checked before they start, write past it (RAMTestSuiteConsole).
   void write(uint16_t address, uint8_t value) {
     guardedWrite(address, value);
+  }
+  void writeWrFirst(uint16_t address, uint8_t value) {
+    guardedWriteWrFirst(address, value);
   }
   void out(uint8_t port, uint8_t value) {
     Model1.writeIO(port, value);

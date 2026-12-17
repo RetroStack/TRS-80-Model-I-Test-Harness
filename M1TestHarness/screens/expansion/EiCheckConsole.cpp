@@ -12,6 +12,7 @@
 #include "../../CountOf.h"
 #include "../../EiAliases.h"
 #include "../../EiChecks.h"
+#include "../../EiWritePath.h"
 #include "../../EiWrites.h"
 #include "../../HeldLineGate.h"
 #include "../../HeldLines.h"
@@ -44,6 +45,10 @@ static_assert(EiChecks::RATE_WINDOW_MS == 1000 && EiChecks::RATE == 40,
 static_assert(EiWrites::MOTOR_HOLDS_MS == 1500, "the motor timer's line says 'holds 1.5 s'");
 static_assert(EiWrites::MOTOR_RELEASES_MS == 5000,
               "the motor timer's line says 'lets go within 5 s'");
+static_assert(EiWritePath::STATUS_READS == 100, "37E8's lines say '100 reads'");
+static_assert(EiWritePath::MODEL_I_CELL == 0x4000 &&
+                  Probes::DRAM + EiChecks::FIRST_BANK * Probes::DRAM_BANK_BYTES == 0x8000,
+              "the overlap's lines say '4000' and '8000'");
 
 namespace {
 
@@ -127,25 +132,34 @@ void eiWrongChips(RamIcNames::RamBanks names, uint8_t bank, uint8_t wrong, char*
 }
 
 // A bank of the interface's RAM in the log, with the chips of the bits that
-// are wrong. Out of line, as eiPrintBank() below and eiLogWrites(): the run
-// logs all before it prints, and in its frame, past the reach of the AVR's
-// short loads, each value read twice cost a few hundred bytes of flash.
+// are wrong, and its write path (EiWritePath.h): a warning where an order
+// is lost, or where the reads answer and no write was kept. Out of line, as
+// eiPrintBank() below and eiLogWrites(): the run logs all before it prints,
+// and in its frame, past the reach of the AVR's short loads, each value
+// read twice cost a few hundred bytes of flash.
 __attribute__((noinline)) void eiLogBank(RamIcNames::RamBanks names, uint8_t bank,
-                                         const EiChecks::Bank& found) {
+                                         const EiChecks::Bank& found,
+                                         const EiWritePath::Bank& path) {
+  const uint16_t start = EiChecks::bankStart(bank);
   if (found.wrong == 0) {
-    logInfo(TX("EI: RAM %04X answers=%u wrongBits=%02X"), EiChecks::bankStart(bank), found.answers,
-            found.wrong);
-    return;
+    logInfo(TX("EI: RAM %04X answers=%u wrongBits=%02X"), start, found.answers, found.wrong);
+  } else {
+    char ics[EI_CHIPS_SIZE];
+    eiWrongChips(names, bank, found.wrong, ics);
+    logErr(TX("EI: RAM %04X answers=%u wrongBits=%02X%s"), start, found.answers, found.wrong, ics);
   }
-  char ics[EI_CHIPS_SIZE];
-  eiWrongChips(names, bank, found.wrong, ics);
-  logErr(TX("EI: RAM %04X answers=%u wrongBits=%02X%s"), EiChecks::bankStart(bank), found.answers,
-         found.wrong, ics);
+  logByOutcome(EiWritePath::notable(EiWritePath::keptOf(path)) ? TestOutcome::INCONCLUSIVE
+                                                               : TestOutcome::PASS,
+               TX("EI: write path %04X RAS-first=%u WR-first=%u readsAnswer=%u"), start,
+               path.rasFirst, path.wrFirst, EiWritePath::readsAnswer(path));
 }
 
-// And on the screen.
+// And on the screen, the write path under the bank's line: on the small
+// panels only where it says more than that line (EiWritePath::notable()),
+// and nowhere for a bank with no memory, where "nothing answers" says it.
 __attribute__((noinline)) void eiPrintBank(ConsoleScreen& console, RamIcNames::RamBanks names,
-                                           uint8_t bank, const EiChecks::Bank& found) {
+                                           uint8_t bank, const EiChecks::Bank& found,
+                                           const EiWritePath::Bank& path) {
   setTextInk(console);
   const PackedText ram = TX("RAM ");
   printText(console, ram);
@@ -174,6 +188,17 @@ __attribute__((noinline)) void eiPrintBank(ConsoleScreen& console, RamIcNames::R
       console.println();
       printWrappedRam(console, ics + 1, 2);
     }
+  }
+  const EiWritePath::Kept kept = EiWritePath::keptOf(path);
+  const bool notable = EiWritePath::notable(kept);
+  if (kept == EiWritePath::Kept::READS_ONLY) {
+    printWrappedIn(console, Ink::WARN, TX("Reads answer, writes do not."), 2);
+  } else if (notable || (kept == EiWritePath::Kept::BOTH && !console.isSmallDisplay())) {
+    printLabelled(console, TX("Writes kept: "),
+                  kept == EiWritePath::Kept::BOTH        ? TX("both orders")
+                  : kept == EiWritePath::Kept::RAS_FIRST ? TX("RAS* first only")
+                                                         : TX("WR* first only"),
+                  notable ? Ink::WARN : Ink::VALUE);
   }
 }
 
@@ -316,8 +341,15 @@ struct EiCheckConsole::CheckResults {
   EiChecks::Status printer;
   EiChecks::Status requests;
   EiChecks::Status floppy;
-  Rs232Check::Result rs232;   // shown, not judged (Rs232Check.h)
-  uint8_t aliases;            // 37E1-37E3 that answer as 37E0 (EiAliases.h)
+  Rs232Check::Result rs232;  // shown, not judged (Rs232Check.h)
+  uint8_t aliases;           // 37E1-37E3 that answer as 37E0 (EiAliases.h)
+  // Shown, not judged (EiWritePath.h): each bank's write path in both
+  // orders, of 100 more reads of 37E8 those that differ, and with a Model I
+  // the overlap marker, where it was asked.
+  EiWritePath::Bank paths[EiChecks::BANKS];
+  uint8_t printerDiffers;
+  bool overlapAsked;
+  EiWritePath::Overlap overlap;
   bool trusted;               // the ROM canary agrees: the takeover holds
   Probes::Findings findings;  // for the ledger
 };
@@ -555,6 +587,19 @@ __attribute__((noinline)) void EiCheckConsole::_runCheck() {
   Rs232Check::read(io, results.rs232);
   // 37E1-37E3 answer as 37E0: shown, not judged (EiAliases.h).
   results.aliases = EiAliases::check(io);
+  // Shown, not judged (EiWritePath.h), and last: a millisecond or two that
+  // move no read above in time. One cell of each bank written in both
+  // orders of WR* and RAS*; 37E8 a hundred times more; and with a Model I,
+  // where the interface's memory answers at 8000 and the Model I's at 4000,
+  // a marker in each. Every cell is put back.
+  for (uint8_t bank = 0; bank < EiChecks::BANKS; bank++) {
+    EiWritePath::check(io, bank, results.paths[bank]);
+  }
+  results.printerDiffers = EiWritePath::statusDiffers(io, EiChecks::PRINTER, results.printer);
+  const Target::Kind target = Globals.getTarget();
+  results.overlapAsked =
+      (target == Target::Kind::MODEL_I || target == Target::Kind::MODEL_I_WITH_EI) &&
+      results.banks[0].answers && EiWritePath::overlap(io, results.overlap);
 
   ControlLines::release(ControlLine::INT);
   bus.release();
@@ -678,7 +723,7 @@ void EiCheckConsole::_logCheck(const CheckResults& results, RamIcNames::RamBanks
                clock.clears, clock.sets, clock.mirror, clock.kept, clock.keptAsked, clock.decoded,
                clock.intFollows, clock.intReleased, clock.ticks, clock.highLines);
   for (uint8_t bank = 0; bank < EiChecks::BANKS; bank++) {
-    eiLogBank(names, bank, results.banks[bank]);
+    eiLogBank(names, bank, results.banks[bank], results.paths[bank]);
   }
   const EiChecks::Status& printer = results.printer;
   const EiChecks::Status& floppy = results.floppy;
@@ -687,6 +732,8 @@ void EiCheckConsole::_logCheck(const CheckResults& results, RamIcNames::RamBanks
              "requests 37E0=%02X driven=%02X, not judged"),
           printer.value, printer.driven, floppy.value, floppy.driven, requests.value,
           requests.driven);
+  logByOutcome(results.printerDiffers != 0 ? TestOutcome::INCONCLUSIVE : TestOutcome::PASS,
+               TX("EI: printer 37E8 read 100 times more, differ=%u"), results.printerDiffers);
   logInfo(TX("EI: aliases 37E1-37E3 answered=%X of 7"), results.aliases);
   const Rs232Check::Port* ports = results.rs232.ports;
   logInfo(TX("EI: RS-232 %S E8=%02X/%02X E9=%02X/%02X EA=%02X/%02X EB=%02X/%02X "
@@ -699,6 +746,12 @@ void EiCheckConsole::_logCheck(const CheckResults& results, RamIcNames::RamBanks
           (uint8_t)(ports[4].driven | ports[5].driven | ports[6].driven | ports[7].driven));
   if (card == Rs232Check::Verdict::ANSWERS) {
     logInfo(TX("EI: RS-232 %s (programming model)"), cardBits);
+  }
+  if (results.overlapAsked) {
+    const bool apart = EiWritePath::independent(results.overlap);
+    logByOutcome(apart ? TestOutcome::PASS : TestOutcome::INCONCLUSIVE,
+                 TX("EI: overlap 4000/8000 independent=%u read=%02X/%02X"), apart,
+                 results.overlap.modelI, results.overlap.ei);
   }
 }
 
@@ -763,18 +816,27 @@ void EiCheckConsole::_printClock(const CheckResults& results) {
   }
 }
 
-// The RAM, with the chips the log names.
+// The RAM, with the chips the log names, and each bank's write path.
 void EiCheckConsole::_printRam(const CheckResults& results, RamIcNames::RamBanks names) {
   for (uint8_t bank = 0; bank < EiChecks::BANKS; bank++) {
-    eiPrintBank(*this, names, bank, results.banks[bank]);
+    eiPrintBank(*this, names, bank, results.banks[bank], results.paths[bank]);
   }
 }
 
 // What is shown, not judged: the status registers, the aliases of 37E0 and
-// the RS-232 card, and where one answers what its E8 and EA say.
+// the RS-232 card, and where one answers what its E8 and EA say. 37E8's
+// hundred reads and the overlap marker on the small panels only where they
+// say more than that all is well.
 void EiCheckConsole::_printShown(const CheckResults& results, Rs232Check::Verdict card,
                                  const char* cardBits) {
+  const bool small = isSmallDisplay();
   eiPrintStatus(*this, TX("Printer 37E8: "), results.printer);
+  const uint8_t differ = results.printerDiffers;
+  if (differ != 0 || !small) {
+    printLabelFor(*this, TX("100 reads, differ: "), differ != 0 ? Ink::WARN : Ink::VALUE,
+                  ConsoleFit::digits(differ));
+    println(differ);
+  }
   eiPrintStatus(*this, TX("Floppy 37EC: "), results.floppy);
   eiPrintStatus(*this, TX("Requests 37E0: "), results.requests);
   const bool allAliases = results.aliases == EiAliases::ALL;
@@ -788,6 +850,13 @@ void EiCheckConsole::_printShown(const CheckResults& results, Rs232Check::Verdic
   if (card == Rs232Check::Verdict::ANSWERS) {
     setTextInk(*this);
     printWrappedRam(*this, cardBits, 2);
+  }
+  if (results.overlapAsked) {
+    const bool apart = EiWritePath::independent(results.overlap);
+    if (!apart || !small) {
+      printLabelled(*this, TX("4000, 8000 apart: "), Text::yesNo(apart),
+                    apart ? Ink::VALUE : Ink::WARN);
+    }
   }
 }
 

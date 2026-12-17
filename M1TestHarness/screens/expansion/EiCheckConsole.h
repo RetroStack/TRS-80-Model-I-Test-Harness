@@ -15,7 +15,9 @@
 // no byte goes to a printer and the floppy controller gets no command. The
 // reads answer the clock's interrupt, which nobody else is counting while
 // the bus is held. In each bank of RAM where memory answers, fifteen cells
-// are written and put back.
+// are written and put back; in each bank one cell in both orders of WR* and
+// RAS*, and with a Model I one cell at 4000 and one at 8000, each put back
+// (EiWritePath.h).
 //
 // With WR* held LOW a read at 37E0-37FF is a write there: EI Check and EI
 // Writes do not run then, at any press, whether the last Bus Check found the
@@ -26,8 +28,10 @@
 // and memory keeps two different bytes. A bank where nothing answers is
 // not judged: an interface may have 32K, 16K or none. The printer's and
 // the floppy controller's status are shown, not judged, and so are the
-// clock's aliases at 37E1-37E3 (EiAliases.h) and the RS-232 card, asked
-// with IN cycles at E8-EF (Rs232Check.h). The rules are in EiChecks.h.
+// clock's aliases at 37E1-37E3 (EiAliases.h), the RS-232 card, asked
+// with IN cycles at E8-EF (Rs232Check.h), and which order of WR* and RAS*
+// each bank keeps, 37E8 read a hundred times more and the overlap marker
+// (EiWritePath.h). The rules are in EiChecks.h.
 //
 // What it finds goes to the parts ledger - unless the target that is set
 // has no Expansion Interface: then it is shown and not kept.

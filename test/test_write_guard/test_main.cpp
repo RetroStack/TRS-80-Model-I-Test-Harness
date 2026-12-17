@@ -1,7 +1,8 @@
 // The writes Model1Io::write() lets through (WriteGuard.h): nothing in the
 // keyboard's window, in the Expansion Interface's block only what EI Writes
 // may write there, and everywhere else anything (docs/constraints.md,
-// sections 14 and 24).
+// sections 14 and 24). And those Model1Io::writeWrFirst() does: the
+// interface's RAM alone.
 #include <stdint.h>
 #include <stdio.h>
 #include <unity.h>
@@ -98,8 +99,23 @@ void test_every_range_the_suites_may_test_is_allowed() {
   TEST_ASSERT_TRUE(ok > 20);  // the loop judged ranges on both sides of the blocks
 }
 
+// The write with WR* low before RAS* (Model1Io::writeWrFirst()) only in the
+// interface's RAM: every address from 8000 up, and none below - neither the
+// two blocks nor the Model I's own memory.
+void test_wr_first_only_in_the_interface_ram() {
+  for (uint32_t address = 0; address < MemoryMap::ADDRESS_SPACE; address++) {
+    TEST_ASSERT_EQUAL(address >= 0x8000, WriteGuard::allowsWrFirst((uint16_t)address));
+  }
+  TEST_ASSERT_FALSE(WriteGuard::allowsWrFirst(MemoryMap::EI_IO_FIRST));
+  TEST_ASSERT_FALSE(WriteGuard::allowsWrFirst(MemoryMap::KEYBOARD_FIRST));
+  TEST_ASSERT_FALSE(WriteGuard::allowsWrFirst(MemoryMap::DRAM_START));
+  TEST_ASSERT_TRUE(WriteGuard::allowsWrFirst(EiChecks::bankStart(0)));
+  TEST_ASSERT_TRUE(WriteGuard::allowsWrFirst(EiChecks::bankStart(1)));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
+  RUN_TEST(test_wr_first_only_in_the_interface_ram);
   RUN_TEST(test_the_named_cases);
   RUN_TEST(test_nothing_is_written_to_the_keyboard);
   RUN_TEST(test_the_interface_block_takes_exactly_the_list);

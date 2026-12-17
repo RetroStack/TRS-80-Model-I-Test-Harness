@@ -5,7 +5,8 @@ name    A healthy Rev G with its Expansion Interface: EI Check passes with the M
 # own comes on top of it for the check and goes off again; the memory of
 # both banks answers, as hardware detection found before. An RS-232 card
 # sits in the interface's J10 (sim/Rs232Card.h): it answers at E8, EA and
-# EB, and nowhere above EB - a card, as EI Check reads it.
+# EB, and nowhere above EB - a card, as EI Check reads it. With the Model I
+# its memory at 4000 takes the overlap marker beside the interface's 8000.
 
 target  model-i+ei revg
 plug    rs232
@@ -20,11 +21,19 @@ select  "EI Check"
 expect  "EI: START target=Model I + EI" 5000
 expect  "EI: clock clears=1 sets=1 mirror=1 kept=1/1 decoded=1 intFollows=1 intReleased=1 ticks=" 30000
 expect  "EI: RAM 8000 answers=1 wrongBits=00" 5000
+# Both orders of WR* and RAS* kept, through the main board's connector too.
+expect  "[INFO] EI: write path 8000 RAS-first=1 WR-first=1" 5000
 expect  "EI: RAM C000 answers=1 wrongBits=00" 5000
+expect  "[INFO] EI: write path C000 RAS-first=1 WR-first=1" 5000
+expect  "[INFO] EI: printer 37E8 read 100 times more, differ=0" 5000
 expect  "EI: RS-232 card E8=AF/F1 E9=FF/00 EA=47/F8 EB=55/FF EC-EF driven=00" 5000
 # Where a card answers, its E8 and EA bit by bit (1.8.0), EA's by the
 # published programming model.
 expect  "EI: RS-232 E8 CTS=1 DSR=0 CD=1 RI=0 RXD=1, EA DR=0 TBE=1 OE=0 FE=0 PE=0 (programming model)" 5000
+# The overlap marker (1.8.0): 5A at the main board's 4000 and A5 at the
+# interface's 8000 at once, each read back - the interface does not take
+# the main board's range.
+expect  "[INFO] EI: overlap 4000/8000 independent=1 read=5A/A5" 5000
 expect  "Ledger: EI check, 25 probes, 0 failed" 5000
 expect  "[INFO] EI: RESULT PASS" 5000
 press   MENU

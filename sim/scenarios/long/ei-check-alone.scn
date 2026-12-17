@@ -23,10 +23,16 @@ select  "EI Check"
 expect  "EI: START target=EI alone" 5000
 expect  "EI: clock clears=1 sets=1 mirror=1 kept=1/1 decoded=1 intFollows=1 intReleased=1 ticks=" 30000
 expect  "EI: RAM 8000 answers=1 wrongBits=00" 5000
+# The design's step 5 (1.8.0): a cell of each bank written in the library's
+# order, RAS* and then WR*, and with WR* before RAS*. The bench's 4116 keeps
+# both; the trace has WR* fall with the address at 8000 or C000 already.
+expect  "[INFO] EI: write path 8000 RAS-first=1 WR-first=1" 5000
 expect  "EI: RAM C000 answers=1 wrongBits=00" 5000
+expect  "[INFO] EI: write path C000 RAS-first=1 WR-first=1" 5000
 # No printer: the four status bits are driven and read 1; the rest is the
-# harness's pull-ups.
+# harness's pull-ups. Read a hundred times more, it reads the same.
 expect  "EI: printer 37E8=FF driven=F0" 5000
+expect  "[INFO] EI: printer 37E8 read 100 times more, differ=0" 5000
 # 37E1-37E3 answer as 37E0: A0 and A1 are not decoded there.
 expect  "EI: aliases 37E1-37E3 answered=7 of 7" 5000
 # No RS-232 card in the model: nothing answers at E8-EF, and no bit is
@@ -36,6 +42,8 @@ never   "(programming model)"
 expect  "Ledger: EI check, 25 probes, 0 failed" 5000
 expect  "[INFO] EI: RESULT PASS ticks=" 5000
 refuse  "ticks=0"
+# No Model I: no overlap marker at 4000.
+never   "EI: overlap"
 
 # The ledger: the interface's parts, and no table of a main board missed.
 press   MENU

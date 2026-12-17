@@ -578,6 +578,13 @@ refused (`EiWrites::Result::unlisted`): `RESULT INCONCLUSIVE`, nothing for the l
 RAM suites, whose range `MemoryMap::checkTestRange()` checks first, write past it, and so do
 the test screens, at fixed addresses in video RAM.
 
+**A write with `WR*` low before `RAS*`** (1.8.0, EI Check's write path, `Model1Io::
+writeWrFirst()`): the library's write cycle with `WR*` moved first. The block's strobes need
+the interface's `RAS*` low, but `WR*` is low here before `RAS*` falls, so the address and
+the data are on the bus before `WR*` goes low, and it is made only at `8000-FFFF`
+(`WriteGuard::allowsWrFirst()`, the same refusal line) - no address of the block, the
+keyboard's window or the Model I's own memory can be on the lines while `WR*` is low.
+
 What keeps a write that goes astray harmless is that **no drive is selected while the
 controller's registers are written**: the FD1771 runs Restore, Seek and Step whether a drive
 is ready or not, and with no drive selected a step pulse reaches none. The registers are
