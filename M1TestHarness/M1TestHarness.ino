@@ -1,4 +1,5 @@
 #include <Arduino.h>
+#include <ContentScreen.h>
 #include <M1Shield.h>
 #include <Model1.h>
 
@@ -12,6 +13,7 @@
 #include "./FreeRam.h"
 #include "./Logo.h"  // the boot logo; its data and drawing in Logo.cpp
 #include "./ScreenFactory.h"
+#include "./SerialCommands.h"
 #include "./StatusLed.h"
 #include "./SystemReport.h"
 #include "./Texts.h"
@@ -281,6 +283,49 @@ ISR(TIMER2_COMPA_vect) {
   Model1.nextUpdate();
 }
 
+// Whether the screen shown is a menu. The AVR build has no type information,
+// so by what only a MenuScreen answers: an item past any list it can hold is
+// not enabled there, while every other screen of the harness - each a
+// ContentScreen without items - calls any item enabled. The library keeps
+// the question protected; this lends it, as MenuAccess (Texts.cpp) lends its
+// own, and is never made.
+struct ScreenKind : ContentScreen {
+  static bool isMenu(Screen* screen) {
+    return screen != nullptr &&
+           !(static_cast<ContentScreen*>(screen)->*&ScreenKind::_isItemEnabled)(UINT8_MAX);
+  }
+};
+
+// The serial port's commands (SerialCommands.h): a byte at a time, read
+// between two runs of M1Shield.loop(), so never inside a screen's work.
+// READ-ONLY: no command may take the bus, drive a pin or change a setting
+// (docs/constraints.md, section 6). The most one does is the report, which
+// reads nothing from the Model I, and only from a menu with the bus let go.
+void answerSerial() {
+  const int received = Serial.read();
+  if (received < 0) {
+    return;
+  }
+  switch (SerialCommands::answerTo((uint8_t)received, harnessHoldsBus(),
+                                   ScreenKind::isMenu(M1Shield.getScreen()))) {
+    case SerialCommands::Answer::REPORT:
+      logSystemReport();
+      break;
+    case SerialCommands::Answer::BUSY:
+      logInfo(TX("Serial: busy, r answers in a menu with the bus released"));
+      break;
+    case SerialCommands::Answer::HELP:
+      logInfo(TX("Serial: r writes the report (in a menu, bus released), ? lists the commands"));
+      break;
+    case SerialCommands::Answer::NOTHING:
+      return;
+  }
+  // What came in while it was answered - a key held down, a text pasted -
+  // is passed over: one answer a burst.
+  while (Serial.read() >= 0) {}
+}
+
 void loop() {
   M1Shield.loop();
+  answerSerial();
 }

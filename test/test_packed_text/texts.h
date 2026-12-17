@@ -293,6 +293,8 @@ const PlainText PLAIN_TEXTS[] = {
     {0x57B38B67u, PackedTexts::T_57B38B67,
      "ROM: writes ignored A=%u B=%u C=%u (shown, not judged)"},
     {0x57C5D12Fu, PackedTexts::T_57C5D12F, "Kept by 37E4, 37E8, 37EC    "},
+    {0x58265DA0u, PackedTexts::T_58265DA0,
+     "Serial: r writes the report (in a menu, bus released), ? lists the commands"},
     {0x58B5C0A9u, PackedTexts::T_58B5C0A9, "SigGen: %S = %S"},
     {0x58C687CDu, PackedTexts::T_58C687CD, "WR* is held LOW"},
     {0x59396557u, PackedTexts::T_59396557,
@@ -934,5 +936,7 @@ const PlainText PLAIN_TEXTS[] = {
      "fault passes."},
     {0xFF207050u, PackedTexts::T_FF207050, "Requests 37E0: "},
     {0xFFA62DC5u, PackedTexts::T_FFA62DC5, "Something else fails now."},
+    {0xFFC7FAB6u, PackedTexts::T_FFC7FAB6,
+     "Serial: busy, r answers in a menu with the bus released"},
     {0xFFDF7674u, PackedTexts::T_FFDF7674, "Swap: dropped"},
 };

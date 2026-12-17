@@ -257,6 +257,15 @@ __attribute__((always_inline)) inline void assertTestPin() {
   Model1LowLevel::configWriteTEST(OUTPUT);
 }
 
+// Whether the harness holds the bus now, whoever took it: TEST* is an output
+// only while the harness drives it LOW - a BusScope through the library,
+// Bus Check and Signal Gen raw, above - and an input again once it is let
+// go. A TEST* that something else holds LOW is not the harness's hold. Only
+// read: the serial port's commands ask it (SerialCommands.h).
+inline bool harnessHoldsBus() {
+  return Model1LowLevel::configReadTEST() != 0;
+}
+
 // TEST* let go as the library lets it go: the pin an input, then its pull-up
 // on - never driven HIGH (docs/constraints.md, section 22). `pullUp` false
 // leaves the pull-up off: for a line something else holds LOW, which is not

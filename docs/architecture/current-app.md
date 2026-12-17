@@ -25,9 +25,11 @@ The four boot screens move on by a timer (`AutoForward.h`) or a button. Target l
 main menu when its choice is "EI outward", where the bus must not be taken; the bus check
 leads there when it could not take the bus, when only an Expansion Interface is on the cable,
 and when it found a line held that HW Detection would drive (`HeldLines.h`). The bus check
-does not move on from a FAIL by itself. `loop()` in the sketch only calls `M1Shield.loop()`, which
+does not move on from a FAIL by itself. `loop()` in the sketch calls `M1Shield.loop()`, which
 reads the buttons, calls the open screen's `loop()`, and passes button presses to its
-`actionTaken()`. A screen leaves by returning the next screen from there.
+`actionTaken()`. A screen leaves by returning the next screen from there. Then it reads a
+character from the serial port, if one has come, and answers it (`answerSerial()`,
+`SerialCommands.h`): between two runs of the screen's work, never inside one.
 
 ## Screens
 
@@ -155,6 +157,7 @@ without an Arduino dependency, which the host tests compile as it is:
 | `MirrorView.h`, `MirrorFont.h` | Scrolling, bars and 32-character columns of the mirror; the Model I's character shapes, five bytes each, and its block graphics, computed | Screen mirror |
 | `SignalRules.h`, `BusWalk.h` | The generator's settings as a list; which choices need confirming; which addresses the counter skips and how a new address reaches the bus; the walks' values, and Walk all's steps | Signal generator, the oscilloscope's bar |
 | `ShieldButtons.h` | Buttons down and seen | Shield test |
+| `SerialCommands.h` | What a character typed on the serial port does: `r` the report, only from a menu with no bus held, `?` the list, anything else nothing | The sketch's `loop()` |
 | `Probes.h`, `ProbeEvidence.h` | A probe is one yes or no about the machine. The quick probes, as templates over a bus; what each test's own result is in probes | HW Detection; Bus Check, the RAM suites, ROM detection |
 | `BusLineCheck.h`, `ControlLine.h`, `HeldLines.h` | The bus check's verdict on each line, as templates over the pins (the fault tables run the same code on the board models); the control lines in one order; the lines the last run found held, and which screens may still drive them | Bus Check; HW Detection, the RAM suites, Keyboard |
 | `Diagnosis.h`, `FaultDictionary.h`, `LedgerText.h` | Elimination over a fault dictionary: what a pass clears, what a failure suspects, which test to run next. Reading the generated tables. The ledger's words | `Ledger.cpp`, Diagnosis |

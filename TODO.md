@@ -173,9 +173,15 @@ API a port would build on. Building any of them is a separate decision.
 - [x] **System summary** - the bus pin directions (`model1_th.cpp`): the oscilloscope's Log
       writes them as a second line, `Scope: snapshot out` (1.8.0). The other half, ROM
       identity and video mode in the detection summary, is in HW Detection.
-- [ ] **Serial console** - commands typed over the serial port (`menu_th.cpp`,
-      `utils_th.cpp`). The application reads nothing from serial today.
-- [ ] **Upload data from the serial port** into the Model I's memory.
+- [x] **Serial console** - commands typed over the serial port (`menu_th.cpp`,
+      `utils_th.cpp`), read-only since 1.8.0 (`SerialCommands.h`): `r` writes the system
+      report - from a menu, with no bus held, else one line says it is busy - and `?` lists
+      the commands; every other byte is passed over. No command takes the bus, drives a pin
+      or changes a setting (docs/constraints.md, section 6). Nothing more is planned for it;
+      what writes memory is the entry below.
+- [ ] **Upload data from the serial port** into the Model I's memory. It writes memory and
+      holds the bus for as long as the data takes, which the serial commands may not do: a
+      design of its own, with the same need as the memory tools above for an address.
 
 Not to be ported: the embedded game image (`ram_th.h`, about 9.5 KB, no recorded licence) and
 its upload routine, which never worked.

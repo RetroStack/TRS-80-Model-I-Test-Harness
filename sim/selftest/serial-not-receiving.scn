@@ -1,0 +1,4 @@
+# must fail: the firmware's serial port is not receiving
+name    A byte typed before the firmware has started its serial port, where it would be lost
+target  model-i revg
+serial  "r"

@@ -336,6 +336,26 @@ class Bench {
   // The operator
   // ---------------------------------------------------------------------
 
+  // Typed into a terminal on the Mega's serial port: each byte handed to
+  // UART0's receiver, which simavr queues and passes to the firmware at the
+  // rate the firmware set, as a terminal's bytes arrive. False, and nothing
+  // sent, while the receiver is off - the firmware has not started its
+  // serial port yet, or has switched it off - where a byte would be lost
+  // without a word; or for more than the queue holds.
+  bool typeOnSerial(const std::string& text) {
+    if ((avr_->data[UCSR0B_ADDRESS] & (1 << RXEN0_BIT)) == 0 || text.size() > SERIAL_QUEUE) {
+      return false;
+    }
+    avr_irq_t* in = avr_io_getirq(avr_, AVR_IOCTL_UART_GETIRQ('0'), UART_IRQ_INPUT);
+    for (const char c : text) {
+      avr_raise_irq(in, (uint8_t)c);
+    }
+    return true;
+  }
+  // What simavr's receive queue holds (avr_uart.h), less one: it reports the
+  // queue full at the last byte.
+  static const size_t SERIAL_QUEUE = 63;
+
   // The shield's joystick, an optional module: not fitted unless a step
   // fits it. Fitted, its axes are where setJoystick() put them, centred
   // until then. Not fitted, nothing drives A12 and A13: each reads the
@@ -495,6 +515,11 @@ class Bench {
 
   // The address of the panel on I2C (connectI2cPanel_()).
   static const uint8_t I2C_PANEL = 0x3C;
+
+  // UART0's control register B and its receiver's enable bit
+  // (typeOnSerial()).
+  static const uint16_t UCSR0B_ADDRESS = 0xC1;
+  static const uint8_t RXEN0_BIT = 4;
 
   // The addresses of avr-libc's __brkval and __heap_start, from the ELF
   // next to the image. Without them closestHeapAndStack() has no figure.

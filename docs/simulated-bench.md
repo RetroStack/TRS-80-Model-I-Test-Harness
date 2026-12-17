@@ -161,6 +161,7 @@ fights  none
 | `mega reset` | the Mega reset, as by its reset button or by a terminal opening the serial port |
 | `mega jump 0` | the Mega jumps to address 0 without a reset, as a program that runs away wraps around to it |
 | `restart allowed` | the firmware may start again once more without failing the scenario |
+| `serial "<text>"` | typed into a terminal on the Mega's serial port: each character handed to the UART's receiver, which passes them to the firmware at its baud rate, 63 at most. Fails while the firmware has not started its serial port, where they would be lost: `serial "r"` asks for the report from a menu (`serial-commands`) |
 | `oled <step>` | the step - `wait`, `expect`, `refuse`, `atleast`, `atmost`, `press`, `hold`, `select`, `idle` or `run` - taken only on an OLED image (`HARNESS_DISPLAY` `SSD1306` or `SH1106`), skipped on the others: for a 128x64 page that waits to be turned where the other panels' do not. What a scenario judges - `rules`, `fights`, `never`, the refresh and the RAM - is the same on every panel and cannot be marked. A step marked so is checked by rule 20 as the step it marks |
 
 A part or net of the Expansion Interface is written `ei:Z13`, one of the keyboard `kb:Z1`; on a

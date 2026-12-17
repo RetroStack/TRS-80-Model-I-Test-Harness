@@ -1,0 +1,103 @@
+name    Commands typed on the serial port: r writes the report from a menu with the bus let go, ? lists them
+
+# Two characters answer on the serial port (1.8.0, SerialCommands.h): r
+# writes the system report, as About's RIGHT does, and ? a line that lists
+# the commands. The report is the deepest the stack goes, so r is answered
+# only from a menu while the harness holds no bus: with the keyboard tester
+# open, which holds it throughout, and in Advanced with Signal Gen's TEST*
+# left LOW, one line says it is busy, and no report begins. Any other byte
+# is passed over without a word.
+#
+# Board Rev is Rev G and ROM Detection adds its evidence, so each report
+# judges the ledger against the Rev G table, as ram-ledger-report's does: the
+# report at its deepest, here from a menu. Diagnosis is a console, not a
+# menu: the first report comes from the ROM menu, one level down, the second
+# from the main menu. A report's minFree= comes before its own ledger, so
+# the second one's holds the first, and the third, at the end, the second
+# and the rest, all at least 400 bytes.
+#
+# The OLED images run it too (HARNESS_DISPLAY=SH1106 or SSD1306): at the
+# start the Bus Check's and HW Detection's pages there each wait out their
+# time, and ROM Detection's verdict has pages that wait for a button.
+
+target  model-i revg
+fault   pin Z19 14 low
+
+oled    wait "opening screen 'HW Detection'" 90000
+wait    "opening screen 'Main Menu'" 90000
+select  "Board Rev"
+wait    "opening screen 'Board Rev'" 5000
+select  "Rev G"
+wait    "Config: board revision Unknown -> Rev G" 5000
+wait    "opening screen 'Main Menu'" 5000
+select  "ROM"
+wait    "opening screen 'ROM'" 5000
+select  "ROM Detection"
+wait    "[WARN] ROM: RESULT INCONCLUSIVE" 60000
+oled    press DOWN 6
+press   MENU
+wait    "opening screen 'ROM'" 5000
+
+# From the ROM menu.
+serial  "r"
+expect  "Report: BEGIN" 5000
+expect  "Ledger: BEGIN board=Rev G" 20000
+expect  "Ledger: suspect Z19 4116 explains \"DRAM 4000 bit 3\" alone=1" 20000
+expect  "Report: END" 20000
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+
+# From the main menu; its minFree= holds the report before.
+serial  "r"
+expect  "Report: BEGIN" 5000
+expect  "Report: freeRam=" 5000
+expect  "Report: END" 20000
+atleast "minFree=" 400
+
+# The list, in any state; then a few letters that are no command.
+serial  "?"
+expect  "Serial: r writes the report (in a menu, bus released), ? lists the commands" 5000
+serial  "hello"
+run     1000
+refuse  "Serial: busy"
+atmost  "Report: BEGIN" 2
+
+# The keyboard tester holds the bus from its start to its end.
+select  "Keyboard"
+expect  "Keyboard: START keys=52" 10000
+serial  "r"
+expect  "Serial: busy, r answers in a menu with the bus released" 5000
+run     1000
+atmost  "Report: BEGIN" 2
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+
+# Signal Gen leaves TEST* LOW in Advanced: a menu, and the bus held.
+select  "Advanced"
+wait    "opening screen 'Advanced'" 5000
+select  "Signal Gen"
+wait    "opening screen 'Signal Gen'" 5000
+press   SELECT
+expect  "SigGen: TEST* = LOW, bus taken" 5000
+press   MENU
+wait    "opening screen 'Advanced'" 5000
+serial  "r"
+expect  "Serial: busy, r answers in a menu with the bus released" 5000
+run     1000
+atmost  "Report: BEGIN" 2
+press   MENU
+expect  "SigGen: TEST* = HIGH, bus released on leaving" 5000
+wait    "opening screen 'Main Menu'" 5000
+
+# The bus let go, from the main menu again: everything above in minFree=.
+serial  "r"
+expect  "Report: BEGIN" 5000
+expect  "Report: freeRam=" 5000
+expect  "Report: END" 20000
+atleast "minFree=" 400
+atmost  "Report: BEGIN" 3
+
+rules   clean
+fights  none
+refresh below 1750
+ram     used below 3272 oled 4298

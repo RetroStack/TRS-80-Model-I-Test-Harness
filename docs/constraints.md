@@ -253,6 +253,14 @@ The Mega's three spare UARTs are all consumed by bus signals. From
 
 Only `Serial` (USB, pins 0/1) is available, and it is used for logging at 115200 baud.
 
+**What the serial port may do in the other direction:** since 1.8.0 the sketch's `loop()`
+reads one character at a time (`SerialCommands.h`): `r` writes the system report - only
+from a menu, with no bus held - and `?` lists the commands; every other byte is passed
+over. A command only writes to the log. **No command may take the bus, drive a pin or
+change a setting**: a terminal sends bytes of its own as it opens, and the person typing
+may not see the panel. Uploading data into the Model I's memory is a design of its own
+(TODO.md).
+
 Free pins are **7, 20 (SDA), 21 (SCL), 53**, each with a condition:
 
 - **Pin 53 is the AVR's hardware SPI `SS` pin. Use it as an output only.** The display and

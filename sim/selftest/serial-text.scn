@@ -1,0 +1,4 @@
+# must fail: serial: "<text>", 1 to 63 characters
+name    Nothing typed on the serial port
+target  model-i revg
+serial  ""

@@ -23,8 +23,8 @@
 // This is the one way the sketch reaches a protected member of the library:
 // a struct derived from the library's class, never made, with a static
 // function for each member it lends, so that no caller spells a member
-// pointer. MenuAccess (Texts.cpp) and LoggerAccess (Log.cpp) are the others,
-// each kept where it is used.
+// pointer. MenuAccess (Texts.cpp), LoggerAccess (Log.cpp) and ScreenKind
+// (M1TestHarness.ino) are the others, each kept where it is used.
 struct ConsoleAccess : ConsoleScreen {
   static void drawFooter(ConsoleScreen& console) {
     (console.*&ConsoleAccess::_drawFooter)();

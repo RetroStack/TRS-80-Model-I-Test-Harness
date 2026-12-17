@@ -223,6 +223,7 @@ const char* usageOf(const std::string& verb) {
        "joystick: fitted | centre | up | down | left | right | up-left | up-right | down-left | "
        "down-right | press | release"},
       {"restart", "restart: allowed"},
+      {"serial", "serial: \"<text>\", 1 to 63 characters"},
       {"oled",
        "oled: wait | expect | refuse | atleast | atmost | press | hold | select | idle | run, as "
        "a step"},
@@ -561,7 +562,8 @@ class Run {
         {"allow", &Run::allow_},       {"plug", &Run::plug_},       {"cassette", &Run::cassette_},
         {"rules", &Run::rules_},       {"fights", &Run::fights_},   {"refresh", &Run::refresh_},
         {"ram", &Run::ram_},           {"trace", &Run::trace_},     {"mega", &Run::mega_},
-        {"joystick", &Run::joystick_}, {"restart", &Run::restart_}, {"oled", &Run::oled_},
+        {"joystick", &Run::joystick_}, {"restart", &Run::restart_}, {"serial", &Run::serial_},
+        {"oled", &Run::oled_},
     };
     for (size_t i = 0; i < sizeof(HANDLERS) / sizeof(HANDLERS[0]); i++) {
       if (verb == HANDLERS[i].verb) {
@@ -1042,6 +1044,15 @@ class Run {
       return Verdict::PASS;
     }
     return usage_("restart");
+  }
+
+  Verdict serial_(const std::vector<std::string>& parts) {
+    if (parts.size() == 2 && text_(parts[1]) && parts[1].size() <= SimBench::Bench::SERIAL_QUEUE) {
+      return bench_->typeOnSerial(parts[1])
+                 ? Verdict::PASS
+                 : fail_("the firmware's serial port is not receiving: it has not started it");
+    }
+    return usage_("serial");
   }
 
   // What an operator does and what the log says on the way, taken on an OLED

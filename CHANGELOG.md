@@ -95,6 +95,10 @@ new, which makes it a minor version.
   Diagnosis after a run whose probes the ledger kept; it led back as every button does, and
   still does where nothing was kept. The log gets `Detect: SOAK` lines and the ledger one or
   two lines at the soak's end (Screens and messages, below).
+- **The serial port takes two commands**: `r` writes the report, as About's RIGHT does, while
+  a menu is shown and no bus is held - elsewhere one line, `Serial: busy, ...` - and `?` lists
+  them. Every other character is passed over. `Serial:` is a new tag in the log (Screens and
+  messages, below).
 
 ### What could harm a machine
 
@@ -797,6 +801,19 @@ new, which makes it a minor version.
   the video RAM's `READY` and the ROM's strings can be read there. The colour panels' lines
   and the dump are as before.
 
+- The harness reads what is typed on the serial port, a character at a time between two
+  runs of the screen's work (`SerialCommands.h`): it read nothing, and a support session had
+  to reach About's RIGHT for the report. `r` writes the system report, the same function; it
+  is answered only while a menu is shown and the harness holds no bus - the report is the
+  deepest the stack goes, and the keyboard tester holds the bus from start to end, Signal
+  Gen leaves `TEST*` LOW in its menus - and otherwise with `Serial: busy, r answers in a menu
+  with the bus released`. `?` writes `Serial: r writes the report (in a menu, bus released),
+  ? lists the commands`. Any other byte - a line's end, what a terminal sends as it opens -
+  is passed over, and so is what comes in while an answer is written: one answer a burst.
+  No command takes the bus, drives a pin or changes a setting (constraints section 6). No
+  byte of RAM: the receive buffer was there. Uploading into the Model I's memory stays
+  open (TODO.md).
+
 ### Report and log format
 
 - The report's ledger has its map lines. 1.6.0 ended every ledger with a `Ledger: map` line
@@ -1109,6 +1126,11 @@ new, which makes it a minor version.
   13 characters (conventions 2.3): each screen's name and each text `setTitleF()` sets. The
   images are the same: Screen Mirror's flag and the guards change no byte.
 
+- `test_serial_commands` holds the serial port's answers to every byte in every state: `r`
+  writes the report only from a menu with no bus held and is busy in the other three, `?`
+  lists the commands in all four, and the 254 other bytes - a capital R, a line's end, NUL
+  and FF among them - answer nothing.
+
 ### Simulated bench
 
 - `sim/run.sh` takes `--build` anywhere among its options, and exits 2, not 1 - "could not
@@ -1271,6 +1293,15 @@ new, which makes it a minor version.
   answers at `E8`, `EA` and `EB` with the lines its drawing drives, and nowhere else;
   `ei-check-with-model-i` fits it and expects EI Check's `RS-232 card` line, and
   `test_sim_rig` reads every port through it.
+
+- A new step, `serial "<text>"`, types on the Mega's serial port: each character goes to
+  the UART's receiver, which hands it to the firmware at its baud rate. It fails before the
+  firmware has started the port, where the bytes would be lost; three self-tests pin its
+  refusals. A new scenario, `serial-commands`, asks for the report from the ROM menu and the
+  main menu - the ledger judged against the Rev G table, each report's `minFree=` holding
+  the one before, at least 400 bytes - lists the commands, types letters that are none, and
+  gets the busy line and no report from the keyboard tester and from Advanced with Signal
+  Gen's `TEST*` left LOW.
 
 ### Repository set-up
 

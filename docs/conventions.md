@@ -467,7 +467,8 @@ Every line starts with the area it comes from:
 | `Keyboard` | The keyboard test |
 | `Cassette` | The cassette menu, songs, the cassette tests |
 | `SigGen`, `Scope` | The signal generator and the oscilloscope |
-| `Report` | The system report that About sends |
+| `Report` | The system report that About sends, and `r` on the serial port |
+| `Serial` | The serial port's commands: the list (`?`), and `r` answered busy outside a menu or with the bus held |
 | `Shield` | The shield test: which buttons were seen |
 | `UI` | The harness itself: a screen that could not be created |
 
@@ -600,7 +601,8 @@ Scope: snapshot addr=3C00 data=41 low=RD*,RAS*
 Scope: snapshot out addr=0000 data=00 ctrl=-
 ```
 
-- **The report** (About, RIGHT): the firmware, how it was built, the display, what is set,
+- **The report** (About, RIGHT; and since 1.8.0 `r` typed on the serial port, from a menu
+  with the bus let go - `Serial: busy, ...` otherwise, and `?` lists the commands): the firmware, how it was built, the display, what is set,
   what the session learnt, and what each test said when it last ran - `none` where it has
   not, `skipped` where its last run could not begin and `aborted` where MENU stopped it
   (1.8.0; both read `none` before, as the menus' marks still do) - and the ledger. Bus Check aborted at `TEST*` says `FAIL` there, beside its

@@ -1060,7 +1060,8 @@ shown with "the bus is not reliable right now", and the log's `RESULT` ends `, R
   each other, the ROM set, the board revisions that fit what HW Detection saw, your answer on
   Test Screens) and how often the
   bus was taken since the start (`takeovers=`, with those refused and taken again), between
-  `Report: BEGIN` and `Report: END`. Paste it into a bug report.
+  `Report: BEGIN` and `Report: END`. Paste it into a bug report. The same report can be asked
+  for from the serial terminal, `r` from any menu (below, "Serial commands").
 - **Shield Test** - the harness's own buttons and LED. Each button shows while it is down
   and is counted once seen; the LED goes through red, green, blue, yellow, magenta, cyan and
   white. MENU is one of the buttons under test: press it twice to leave. Use it when you
@@ -1125,6 +1126,13 @@ Checkerboard run on it:
   what it is computed from.
   With them a ledger that blames the wrong chip can be computed again on a PC
   (`scripts/diagnosis/replay.cpp`): keep them in a report.
+
+**Serial commands.** The harness also reads what is typed in the terminal, a character at a
+time (1.8.0). `r` writes the report, as About's `RT` does, while a menu is shown and no test
+holds the bus; elsewhere - a test, a viewer, the keyboard test, or a menu with Signal Gen's
+`TEST*` left LOW - it answers `Serial: busy, r answers in a menu with the bus released`. `?`
+lists the commands. Anything else is passed over, as are characters typed while an answer is
+being written. Nothing typed takes the bus, drives a line or changes a setting.
 
 The format is described in [conventions.md](conventions.md), section 3.
 
