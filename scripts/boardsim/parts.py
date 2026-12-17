@@ -23,7 +23,7 @@ ENABLE1_HIGH = 2    # DEC4, TRI: the (first) enable is active high
 # How many of an element's pins are outputs; they are the last ones. One,
 # unless the kind is listed here. (BoardSim.h has the same numbers.)
 OUTPUT_PINS = {"DEC4": 4, "DFF": 2, "ROM": 8, "DIV_2_5": 4, "BCD_COUNTER": 4, "FD1771": 9,
-               "MONOSTABLE": 2}
+               "MONOSTABLE": 2, "RAM4": 4}
 
 
 def output_pins(kind, param):
@@ -53,6 +53,14 @@ def octal_buffer(kind):
     return [(kind, 0, 0, [i, enable, o]) for i, enable, o in channels]
 
 
+def octal_transceiver():
+    """74LS245: A0-A7 on pins 2-9, B0-B7 on pins 18-11. A to B while pin 1 is
+    high, B to A while it is low; either only while pin 19 is low."""
+    pairs = [(2 + i, 18 - i) for i in range(8)]
+    return ([("TRI", ENABLE1_HIGH, 0, [a, 1, 19, b]) for a, b in pairs] +
+            [("TRI", 0, 0, [b, 1, 19, a]) for a, b in pairs])
+
+
 def d_flip_flops(shared_clock, shared_clear, cells):
     """D flip-flops with a common clock and clear: each cell is (d, q, qn)."""
     return [("DFF", 0, 0, [d, shared_clock, 0, shared_clear, q, qn]) for d, q, qn in cells]
@@ -65,15 +73,18 @@ PART_TYPES = {
     "74C00": gates("NAND", QUAD_2_INPUT),
     "74LS132": gates("NAND", QUAD_2_INPUT),
     "74LS32": gates("OR", QUAD_2_INPUT),
+    "74LS08": gates("AND", QUAD_2_INPUT),
     "74LS02": gates("NOR", [((2, 3), 1), ((5, 6), 4), ((8, 9), 10), ((11, 12), 13)]),
     "74LS04": gates("INV", HEX_1_INPUT),
     "74C04": gates("INV", HEX_1_INPUT),
+    "74LS14": gates("INV", HEX_1_INPUT),  # Schmitt-trigger inputs: the same to the model
     "74LS05": gates("INV", HEX_1_INPUT, OPEN_COLLECTOR),
     "7416": gates("INV", HEX_1_INPUT, OPEN_COLLECTOR),
     "4049B": gates("INV", [((3,), 2), ((5,), 4), ((7,), 6), ((9,), 10), ((11,), 12), ((14,), 15)]),
     # Dual peripheral driver: two NANDs with open-collector outputs.
     "75452": gates("NAND", [((1, 2), 3), ((6, 7), 5)], OPEN_COLLECTOR),
     "74LS11": gates("AND", [((1, 2, 13), 12), ((3, 4, 5), 6), ((9, 10, 11), 8)]),
+    "74LS10": gates("NAND", [((1, 2, 13), 12), ((3, 4, 5), 6), ((9, 10, 11), 8)]),
     "74LS20": gates("NAND", [((1, 2, 4, 5), 6), ((9, 10, 12, 13), 8)]),
     "74LS30": gates("NAND", [((1, 2, 3, 4, 5, 6, 11, 12), 8)]),
     "74LS367": tri_state("TRI"),
@@ -85,6 +96,7 @@ PART_TYPES = {
     # Quad bus transceiver: A to B while pin 1 is low, B to A while pin 13 is high.
     "74LS243": ([("TRI", 0, 0, [a, 1, b]) for a, b in [(3, 11), (4, 10), (5, 9), (6, 8)]] +
                 [("TRI", ENABLE1_HIGH, 0, [b, 13, a]) for a, b in [(3, 11), (4, 10), (5, 9), (6, 8)]]),
+    "74LS245": octal_transceiver(),
     # Quad 2-to-1 multiplexer: select 1, strobe 15; pins are select, strobe, a, b, y.
     "74LS157": [("MUX2", 0, 0, [1, 15, a, b, y])
                 for a, b, y in [(2, 3, 4), (5, 6, 7), (11, 10, 9), (14, 13, 12)]],
@@ -119,14 +131,28 @@ PART_TYPES = {
              ("BCD_COUNTER", 0, 0, [9, 10, 15, 11, 12, 13, 14])],
 }
 
+# Another name a schematic gives one of the parts here or in MEMORIES. An
+# alias is taken only where its symbol agrees, pin by pin (gen_board.py):
+# for a part of PART_TYPES, each pin an element reads is an input of the
+# symbol and each pin it drives an output; a memory's pins are found by
+# their names anyway, and a symbol without one of them is refused.
+ALIASES = {
+    "7404": "74LS04",     # the Japanese boards' RetroStack symbol of the 7404
+    "DRAM_4116": "4116",  # the value the Japanese boards give their 4116s
+}
+
 # Memories and the floppy controller, by the schematic's value. Their pins
 # are found by the names the KiCad symbol gives them, which the netlist
 # carries.
 #
 #   kind, address pin names, then the kind's other pins by name.
 DRAM_PINS = ("DRAM", ["A%d" % i for i in range(7)], ["IN", "~{WR}", "~{RAS}", "~{CAS}", "OUT"])
+SRAM_2114_DATA = ["D%d" % i for i in range(4)]
 MEMORIES = {
     "2102": ("RAM1", ["A%d" % i for i in range(10)], ["IN", "~{CE}", "R/~{W}", "OUT"]),
+    # Four data pins that go both ways: read as inputs, then driven.
+    "SRAM_2114": ("RAM4", ["A%d" % i for i in range(10)],
+                  ["~{CE}", "~{WR}"] + SRAM_2114_DATA + SRAM_2114_DATA),
     "4116": DRAM_PINS,
     "MK4116": DRAM_PINS,
     "FD1771": ("FD1771", [], ["~{WE}", "~{CS}", "~{RE}", "A0", "A1", "~{MR}", "READY"] +
@@ -157,11 +183,20 @@ CRYSTAL_LIBRARY_PART = "Crystal"
 ROM_LIBRARY_PREFIX = "ROM_"
 
 # Strapping blocks: a position whose pin n can be joined to the pin across
-# from it - pin 17-n of 16, or pin 15-n of the 14 on Rev A. For each board,
-# the pairs (by their lower pin) that are joined in the configuration the
-# model starts in. Others can be set by a test.
+# from it - pin 17-n of 16, or pin 15-n of the 14 on Rev A, pin 2 of a
+# Japanese board's two-pin jumper. For each board, the pairs (by their lower
+# pin) that are joined in the configuration the model starts in. Others can
+# be set by a test.
+#
+# The Japanese boards' three-pin jumpers (JP4-JP8 and JP10) are not straps of
+# the model: their middle pin is joined to one end or the other, not across.
+# Left open, each middle pin floats and reads high. On JP4 and JP5 that is
+# what the switchable setting gives the character generator's flip-flop (both
+# ends there pulled up); JP6-JP8 and JP10 choose PAL or NTSC for the video
+# counters, which the model does not simulate.
 STRAP_LIBRARY_PARTS = ("TRS80_Model_I_X3", "TRS80_Model_I_X71",
-                       "TRS80_Model_I_X3_A", "TRS80_Model_I_X71_A")
+                       "TRS80_Model_I_X3_A", "TRS80_Model_I_X71_A",
+                       "TRS80_Model_I_Jumper_2_Jap")
 
 # Every board as a machine with 16K of DRAM and ROM in both sockets.
 #
@@ -181,11 +216,22 @@ STRAP_LIBRARY_PARTS = ("TRS80_Model_I_X3", "TRS80_Model_I_X71",
 # Rev A (14 pins): blocks 4000 and 0000 are wired without a strap.
 #   Z3  3..5: blocks 5000-7FFF select the RAM;  6, 7: blocks 2000 and 1000 the ROMs
 #   Z71 1, 3, 5: as on Rev G
+#
+# The Japanese TEC 20 board (an 8K ROM at 0000 and a 4K ROM at 2000, each
+# with its own select, as on Rev G). The decoder Z61 selects each 1K or 4K
+# block; the jumpers of the Address Decoder sheet take three of them:
+#   JP1  block 1000 selects ROM A, beside block 0000, which is wired
+#   JP2  block 2000 selects ROM B
+#   JP3  block 3000-33FF reads through the board's buffers, from the bus the
+#        ROMs and the keyboard share: ROM socket D (memory_map.h)
+#   JP9  +5 V to pin 1 of the monitor socket, which nothing of the model
+#        reads: left open
 STRAPS = {
     "reva": {"Z3": [3, 4, 5, 6, 7], "Z71": [1, 3, 5]},
     "revd": {"Z3": [3, 4, 5, 6, 7, 8], "Z71": [1, 3, 5]},
     "reve": {"Z3": [3, 4, 5, 6, 7, 8], "Z71": [1, 3, 5]},
     "revg": {"Z3": [2, 3, 4, 5, 6, 7, 8], "Z71": [1, 3, 5]},
+    "jap20": {"JP1": [1], "JP2": [1], "JP3": [1], "JP9": []},
 }
 
 # Resistor networks with one common pin (pin 1): "R_Network08_Split".

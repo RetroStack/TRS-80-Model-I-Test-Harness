@@ -1,4 +1,4 @@
-# must fail: rom sums: on a Rev G only
-name    ROM sums on a board that is not a Rev G
+# must fail: rom sums: on a Rev G or jap20 only
+name    ROM sums on a board with two 4K ROMs on one select
 target  model-i revd
 rom     sums B078 DA45 4006

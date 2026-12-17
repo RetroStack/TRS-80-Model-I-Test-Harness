@@ -87,7 +87,8 @@ Started in the code and not complete. These are to be finished, not removed.
       `TEST*`, bit 6 of video RAM - and warns when the setting is not among them; the Board
       Rev menu marks the rows that fit (`fits`, 1.8.0); it sets nothing. A stock Rev G and a Rev A are singled out; Rev D and E look the same from the
       connector. Open: a parts table for the boards other than Rev G (Diagnosis names
-      parts on Rev G only), and the Japanese boards, of which there is no model.
+      parts on Rev G only), the Japanese boards' among them: the board model has the TEC 20
+      since 1.8.0 (`test_boardsim_japanese`, the bench's `boot-jap20`), without a table.
 - [ ] **Target and an interface's outward connector with the Model I off.** Target tells the
       outward connector (`J3`) only while the Model I behind it runs: `RD*` moves and `RAS*`
       does not (`Target.h`). With that Model I off it hears nothing, asks, and the bus check

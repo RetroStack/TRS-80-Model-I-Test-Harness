@@ -1269,6 +1269,14 @@ new, which makes it a minor version.
   tables passing rule 11. They are listed now, with the formatter the tables are written
   through, and the tables are the same but for the hash. `gen_dictionary.py --check` names
   `SettingsStore::TABLES_HASH` among the steps after a run.
+- The board model has the Japanese board: TEC 20, from its schematic netlist (TEC 50's is
+  the same board), with the ALPS keyboard on the Tandy-to-TEC adapter. `test_boardsim_japanese`
+  holds it to what the reference says of the board and to what the firmware's Japanese rules
+  rest on: all eight bits of video RAM stored, ROM socket D at `3000` and nothing from `3400`,
+  the 4.7k pack holding the data lines high under `TEST*` and giving way to a LOW, ground on
+  pin 39, and a healthy board failing only what the pack makes - none of which the ledger
+  keeps on a board set to TEC. No table of parts is computed for it, and the fault tables
+  are the same but for their hash.
 
 - `test_ledger_replay` has five tests more: the firmware read from the boot's and the
   report's lines, this tree's version, another firmware's evidence with the tag or commit to
@@ -1508,6 +1516,12 @@ new, which makes it a minor version.
   (`mega eeprom 0002 02`), and the start says so and waits for a button. The bench's new
   step, `mega eeprom <address> <byte>`, writes a byte of the Mega's EEPROM from outside; a
   selftest holds its address to the 4 KB.
+
+- `target model-i jap20` puts the model of the Japanese board on the cable. `boot-jap20`
+  boots it: the start's Bus Check FAILs the data lines its pack holds and hints at Board
+  Rev; set to TEC 20, they are not counted, HW Detection fails nothing, and Diagnosis has
+  no table for the board. Its Bus Check reads what `bus-check-tec-pull-ups` reads of a
+  Rev G with the bench's own pack.
 
 ### Repository set-up
 

@@ -1,5 +1,5 @@
 // The chips of the board simulator that have a behaviour of their own, from
-// their pins: a 2102 (video RAM), a 4116 (main memory) and the two counters
+// their pins: a 2102 and a 2114 (video RAM), a 4116 (main memory) and the two counters
 // of the Expansion Interface's timer (its floppy controller and one-shot are
 // in test_boardsim_floppy). What is checked
 // here is what the data sheets say the chips do with what they are given.
@@ -18,6 +18,7 @@ using BoardSim::L1;
 using BoardSim::Level;
 using BoardSim::LZ;
 using BoardSim::StaticRam2102;
+using BoardSim::StaticRam2114;
 
 void setUp() {}
 void tearDown() {}
@@ -126,6 +127,44 @@ void test_a_2102_does_not_come_up_all_zero_or_all_one() {
     ones = (uint16_t)(ones + (chip.step(cell, true, false, 0) == L1 ? 1 : 0));
   }
   TEST_ASSERT_TRUE(ones > 256 && ones < 768);
+}
+
+// ---------------------------------------------------------------------------
+// 2114
+// ---------------------------------------------------------------------------
+
+void test_a_2114_keeps_every_cell_and_bit_apart() {
+  StaticRam2114 chip;
+  chip.powerUp(1);
+  for (uint16_t cell = 0; cell < 1024; cell++) {
+    TEST_ASSERT_EQUAL(-1, chip.step(cell, true, true, (uint8_t)((cell ^ (cell >> 4)) & 0x0F)));
+  }
+  for (uint16_t cell = 0; cell < 1024; cell++) {
+    TEST_ASSERT_EQUAL((cell ^ (cell >> 4)) & 0x0F, chip.step(cell, true, false, 0));
+  }
+}
+
+void test_a_2114_drives_only_while_enabled_and_not_writing() {
+  StaticRam2114 chip;
+  chip.powerUp(1);
+  TEST_ASSERT_EQUAL(-1, chip.step(5, true, true, 0x0A));  // its pins are the board's
+  TEST_ASSERT_EQUAL(-1, chip.step(5, false, false, 0));
+  TEST_ASSERT_EQUAL(0x0A, chip.step(5, true, false, 0x05));  // what the pins read is not taken
+  TEST_ASSERT_EQUAL(-1, chip.step(5, false, true, 0x05));    // the write line alone
+  TEST_ASSERT_EQUAL(0x0A, chip.step(5, true, false, 0));
+}
+
+void test_a_2114_does_not_come_up_all_zero_or_all_one() {
+  StaticRam2114 chip;
+  chip.powerUp(7);
+  uint16_t ones = 0;
+  for (uint16_t cell = 0; cell < 1024; cell++) {
+    const int value = chip.step(cell, true, false, 0);
+    for (uint8_t bit = 0; bit < 4; bit++) {
+      ones = (uint16_t)(ones + ((value >> bit) & 1));
+    }
+  }
+  TEST_ASSERT_TRUE(ones > 1024 && ones < 3072);
 }
 
 // ---------------------------------------------------------------------------
@@ -362,6 +401,9 @@ int main(int, char**) {
   RUN_TEST(test_a_2102_drives_only_while_enabled);
   RUN_TEST(test_a_2102_writes_only_while_enabled);
   RUN_TEST(test_a_2102_does_not_come_up_all_zero_or_all_one);
+  RUN_TEST(test_a_2114_keeps_every_cell_and_bit_apart);
+  RUN_TEST(test_a_2114_drives_only_while_enabled_and_not_writing);
+  RUN_TEST(test_a_2114_does_not_come_up_all_zero_or_all_one);
   RUN_TEST(test_a_4116_keeps_every_cell_apart);
   RUN_TEST(test_a_4116_puts_data_out_only_between_the_cas_edges);
   RUN_TEST(test_a_4116_write_does_not_put_data_out);

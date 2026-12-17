@@ -1,9 +1,10 @@
 #ifndef BOARDSIM_MEMORY_CHIPS_H
 #define BOARDSIM_MEMORY_CHIPS_H
 
-// What the two RAM chips of the Model I do, seen from their pins: the 2102
-// of the video RAM and the 4116 of the main memory. BoardSim.h reads their
-// pins and puts their output on its net; nothing here knows about nets.
+// What the RAM chips of the Model I do, seen from their pins: the 2102 of
+// the US boards' video RAM, the 2114 of the Japanese boards' and the 4116 of
+// the main memory. BoardSim.h reads their pins and puts their output on its
+// net; nothing here knows about nets.
 //
 // Each has a step(): given what the pins see now, it updates the chip and
 // returns what the data output does. The simulator calls it whenever one of
@@ -57,6 +58,37 @@ struct StaticRam2102 {
       setMemoryBit(bits, address, dataIn);
     }
     return enabled ? (Level)memoryBit(bits, address) : LZ;
+  }
+};
+
+// A 2114: 1024 cells of four bits, on four pins that go both ways. While it
+// is enabled and told to write, the addressed cell follows the pins and the
+// chip drives none of them; enabled and not writing, it puts the cell out.
+// Cell n is bits 4n to 4n+3.
+struct StaticRam2114 {
+  uint8_t bits[512];
+
+  void powerUp(uint32_t seed) {
+    scrambleMemory(bits, sizeof(bits), seed);
+  }
+
+  // dataIn: what the four pins read, d0 in bit 0. Returns the cell to put out,
+  // or -1 for none.
+  int step(uint16_t address, bool enabled, bool writing, uint8_t dataIn) {
+    if (!enabled) {
+      return -1;
+    }
+    if (writing) {
+      for (uint8_t i = 0; i < 4; i++) {
+        setMemoryBit(bits, (uint16_t)(address * 4 + i), (uint8_t)((dataIn >> i) & 1));
+      }
+      return -1;
+    }
+    uint8_t cell = 0;
+    for (uint8_t i = 0; i < 4; i++) {
+      cell = (uint8_t)(cell | (memoryBit(bits, (uint16_t)(address * 4 + i)) << i));
+    }
+    return cell;
   }
 };
 

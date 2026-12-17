@@ -121,14 +121,14 @@ fights  none
 | Step | Meaning |
 | --- | --- |
 | `name <text>` | what the scenario shows, as its verdict line names it; not a step, it may stand anywhere |
-| `target` | `nothing`, `model-i <rev>`, `model-i+ei <rev>`, `ei`, `ei-outward`; `<rev>` is `reva`, `revd`, `reve`, `revg`. `ei-outward` puts the cable on the outward connector of an Expansion Interface |
+| `target` | `nothing`, `model-i <rev>`, `model-i+ei <rev>`, `ei`, `ei-outward`; `<rev>` is `reva`, `revd`, `reve`, `revg`, or `jap20`, the Japanese board (TEC 20 and 50), whose keyboard is the ALPS keyboard on the Tandy-to-TEC adapter. `ei-outward` puts the cable on the outward connector of an Expansion Interface |
 | `crystal <Hz>` | the crystal fitted in the Expansion Interface, 4000000 unless said: for a clock at the wrong rate |
 | `z80 running` | with `ei` or `ei-outward`: a Model I runs behind the interface. `RAS*` and `RD*` move on its bus connector, which is all of a Z80 that the harness listens for. With `model-i` or `model-i+ei`: the Model I's Z80 waits at the ROM's prompt and scans the keyboard, one row after the other, driving its own side of the board's buffers - the address lines, `MREQ*` and `RD*` (`sim/Rig.h`; `test/test_sim_rig` holds it to a read of a row every 55 T-states). Both let go while `TEST*` is held, as the Model I's buffers do; a Rev A's `RAS*` goes on (`docs/constraints.md`, section 19) |
-| `rom level2` | the image named by `TRS80_M1_ROM` in the ROM sockets (Rev G) |
-| `rom sums <A> <B> <C>` | the made-up contents changed in a few bytes at the end of each 4K, so that the three areas sum to these: `rom sums B078 DA45 4006` is Level II 1.3 (Rev G) |
+| `rom level2` | the image named by `TRS80_M1_ROM` in the ROM sockets (Rev G, `jap20`) |
+| `rom sums <A> <B> <C>` | the made-up contents changed in a few bytes at the end of each 4K, so that the three areas sum to these: `rom sums B078 DA45 4006` is Level II 1.3 (Rev G, `jap20`) |
 | `screen <line> "<text>"` | a line of the Model I's screen, 0 to 15, as its ROM left it: the models have no Z80 to print one. Before the firmware runs |
 | `float high` / `low` | what the Mega reads on a line that nothing drives; `low` unless said |
-| `pull-up data` | a 4.7k resistor from each of `D0`-`D7` to +5 V on the board the cable is on: the pack a Japanese (TEC) main board has there (`RP1`), for which the bench has no model yet. A weak pull: whatever drives a line wins over it, the Mega's pin included, and it fights nothing. With Board Rev set to a TEC board in the scenario, a Rev G stands in for the part of such a board that the bus check and the quick probes meet (`bus-check-tec-pull-ups`). Refused on a target without a Model I |
+| `pull-up data` | a 4.7k resistor from each of `D0`-`D7` to +5 V on the board the cable is on: the pack a Japanese (TEC) main board has there (`RP1`), without the rest of that board. A weak pull: whatever drives a line wins over it, the Mega's pin included, and it fights nothing. With Board Rev set to a TEC board in the scenario, a Rev G stands in for the part of such a board that the bus check and the quick probes meet (`bus-check-tec-pull-ups`): the cross-check of the model's own pack (`target model-i jap20`, `boot-jap20`), which the bus check reads the same. Refused on a target without a Model I |
 | `fault remove <part>` | a part out of its socket |
 | `fault pin <part> <pin> low` / `high` / `open` / `none` | one pin of a part; `none` takes the fault back, for a chip that has been pulled or swapped |
 | `fault net <name> low` / `high` / `none` | a line shorted to a rail; `none` takes the short away again, as a line held from outside that lets go |

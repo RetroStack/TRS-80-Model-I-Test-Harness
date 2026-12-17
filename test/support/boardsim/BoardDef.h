@@ -44,7 +44,9 @@ enum class Kind : uint8_t {
   OR,
   NOR,
   INV,
-  TRI,      // a, enable (low, or high with ENABLE1_HIGH), y
+  // a, enable (low, or high with ENABLE1_HIGH), y; or, with four pins, a,
+  // enable, enable 2 (low), y: driving only while both enable it
+  TRI,
   TRI_INV,  // the same, inverting
   MUX2,     // select, strobe (low), a, b, y: a when select is low
   DEC4,     // select a, select b, enable 1, enable 2 (low), y0..y3 (low when chosen)
@@ -65,6 +67,9 @@ enum class Kind : uint8_t {
   // Half a 74LS123: a, b, clear (low), q, qn. Its period, from the timing
   // resistor and capacitor, is param * 10^flags nanoseconds.
   MONOSTABLE,
+  // A 2114: a0..a9, enable (low), write (low), d0..d3 as they are read,
+  // then d0..d3 as they are driven - the same four pins, which go both ways
+  RAM4,
 };
 
 struct NetDef {

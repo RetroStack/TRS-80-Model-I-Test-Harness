@@ -354,9 +354,12 @@ inline Probes::Findings runProbes(ModelIMachine& machine, uint8_t banks = 1, boo
         areaSum(area, [&machine](uint16_t address) { return machine.romAt(address); });
     findings.note(Probes::ROM_AREA, area, romAreaSum(machine.bus, area) == expected);
   }
+  // As hardware detection asks a board set to what this one is: a Japanese
+  // board has ROM socket D at 3000 and stores bit 6 of video RAM.
+  const bool japanese = machine.revision == Revision::JAP20;
   ProbeBus bus(machine.bus);
-  Probes::probeDecoding(bus, findings);
-  Probes::probeVideoRam(bus, false, findings);
+  Probes::probeDecoding(bus, findings, japanese);
+  Probes::probeVideoRam(bus, japanese, findings);
   for (uint8_t bank = 0; bank < banks; bank++) {
     Probes::probeDram(bus, bank, findings);
   }

@@ -691,6 +691,11 @@ class Board {
         ram1s_.back().powerUp((uint32_t)ram1s_.size());
         return (uint32_t)(ram1s_.size() - 1);
       }
+      case Kind::RAM4: {
+        ram4s_.push_back(StaticRam2114());
+        ram4s_.back().powerUp((uint32_t)(ram4s_.size() + 200));
+        return (uint32_t)(ram4s_.size() - 1);
+      }
       case Kind::DRAM: {
         drams_.push_back(DynamicRam4116());
         drams_.back().powerUp((uint32_t)(drams_.size() + 100));
@@ -735,6 +740,7 @@ class Board {
       case Kind::DEC4:
       case Kind::DIV_2_5:
       case Kind::BCD_COUNTER:
+      case Kind::RAM4:
         return 4;
       case Kind::DFF:
       case Kind::MONOSTABLE:
@@ -754,7 +760,8 @@ class Board {
   // so that a glitch on the way there is not taken for a clock edge.
   static bool isSequential_(Kind kind) {
     return kind == Kind::DFF || kind == Kind::RAM1 || kind == Kind::DRAM || kind == Kind::DIV_2_5 ||
-           kind == Kind::BCD_COUNTER || kind == Kind::FD1771 || kind == Kind::MONOSTABLE;
+           kind == Kind::BCD_COUNTER || kind == Kind::FD1771 || kind == Kind::MONOSTABLE ||
+           kind == Kind::RAM4;
   }
 
   // -- nets ---------------------------------------------------------------
@@ -1070,6 +1077,29 @@ class Board {
     out_(element, 13, out);
   }
 
+  // A 2114 lets go of its data pins before it reads them: while it writes,
+  // what is on them is what the board puts there.
+  void evaluateStaticRam4_(const Element& element) {
+    const bool enabled = in_(element, 10) == 0;
+    const bool writing = in_(element, 11) == 0;
+    if (!enabled || writing) {
+      for (uint8_t i = 0; i < 4; i++) {
+        out_(element, (uint8_t)(16 + i), LZ);
+      }
+    }
+    const uint16_t address = enabled ? address_(element, 0, 10) : (uint16_t)0;
+    uint8_t dataIn = 0;
+    for (uint8_t i = 0; i < 4; i++) {
+      dataIn = (uint8_t)(dataIn | (in_(element, (uint8_t)(12 + i)) << i));
+    }
+    const int cell = ram4s_[element.state].step(address, enabled, writing, dataIn);
+    if (cell >= 0) {
+      for (uint8_t i = 0; i < 4; i++) {
+        out_(element, (uint8_t)(16 + i), (Level)((cell >> i) & 1));
+      }
+    }
+  }
+
   void evaluateDynamicRam_(const Element& element) {
     DynamicRam4116& chip = drams_[element.state];
     const uint8_t ras = in_(element, 9);
@@ -1151,7 +1181,9 @@ class Board {
       case Kind::TRI_INV: {
         const uint8_t value = (uint8_t)(in_(element, 0) ^ (element.kind == Kind::TRI_INV ? 1 : 0));
         const uint8_t enabledAt = (element.flags & ENABLE1_HIGH) ? 1 : 0;
-        out_(element, 2, in_(element, 1) == enabledAt ? (Level)value : LZ);
+        const bool enabled =
+            in_(element, 1) == enabledAt && (element.pinCount < 4 || in_(element, 2) == 0);
+        out_(element, (uint8_t)(element.pinCount - 1), enabled ? (Level)value : LZ);
         break;
       }
       case Kind::CLOCK:
@@ -1190,6 +1222,9 @@ class Board {
         break;
       case Kind::RAM1:
         evaluateStaticRam_(element);
+        break;
+      case Kind::RAM4:
+        evaluateStaticRam4_(element);
         break;
       case Kind::DRAM:
         evaluateDynamicRam_(element);
@@ -1289,6 +1324,7 @@ class Board {
 
   std::vector<DffState> dffs_;
   std::vector<StaticRam2102> ram1s_;
+  std::vector<StaticRam2114> ram4s_;
   std::vector<DynamicRam4116> drams_;
   std::vector<RomState> roms_;
   std::vector<Divider7490> dividers_;

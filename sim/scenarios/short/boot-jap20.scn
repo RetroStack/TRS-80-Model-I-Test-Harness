@@ -1,0 +1,77 @@
+name    A healthy Japanese (TEC 20) board: the data pack a FAIL with a hint, then not counted
+#
+# The model of the Japanese main board (jap20.net; TEC 20 and 50 are one
+# board), with the ALPS keyboard on the Tandy-to-TEC adapter. Its 4.7k pack
+# (RP1) holds D0-D7 high, and with TEST* held nothing else drives them.
+#
+# Board Rev is Unknown at the start: the bus check FAILs the eight lines and
+# says that they give way to a LOW drive, as a Japanese board's do. Set to
+# TEC 20, they are not counted, and hardware detection keeps neither the
+# ROM's place nor the gap at 3400. The lines are those of
+# bus-check-tec-pull-ups, where a Rev G carries the bench's own pack (the
+# step "pull-up data"): the model and that stand-in give the bus check the
+# same readings. Unlike the stand-in, this board stores bit 6 of video RAM,
+# so nothing fails, and the hint names Rev G or a Japanese board.
+
+target  model-i jap20
+
+# Ground on pin 39; the ROM's place and the keyboard port answer.
+wait    "opening screen 'Target'" 15000
+expect  "Target: ras=0 rd=0 pin39low=1 asked=1 rom=1 keyboard=1 clock=0" 10000
+expect  "Config: target not set -> Model I" 15000
+
+wait    "opening screen 'Bus Check'" 15000
+expect  "[ERR ] Diag: data stuckHigh=00FF stuckLow=0000" 60000
+expect  "Diag: address stuckHigh=0000 stuckLow=0000" 5000
+expect  "Diag: control stuckHigh=0000 stuckLow=0000" 5000
+expect  "[WARN] Diag: D0-D7 held HIGH but give way to LOW, as on a Japanese board - set Board Rev if this is one" 5000
+expect  "[WARN] Ledger: bus check, 68 probes, 8 failed: D0 held HIGH +7" 20000
+expect  "[ERR ] Diag: RESULT FAIL inconclusive=1" 5000
+press   SELECT
+wait    "opening screen 'HW Detection'" 10000
+# All eight bits of video RAM are stored: the lower-case question says
+# fitted, as it does of a US board with the modification.
+expect  "Detect: lower-case mod fitted (3C00: 00 read 00, 60 read 60)" 10000
+expect  "Detect: DRAM 16KB" 10000
+# Under Unknown the gap is asked from 3000, where socket D answers.
+expect  "[WARN] Ledger: hardware detection, 27 probes, 1 failed: 3000-37DF answers" 20000
+expect  "Detect: revision hint: Rev G or Japanese (answers=1 pin39low=1 rasCasHeld=0/1 bit6=1/1)" 20000
+expect  "[INFO] Detect: RESULT PASS board=Unknown" 20000
+wait    "opening screen 'Main Menu'" 30000
+
+select  "Board Rev"
+wait    "opening screen 'Board Rev'" 5000
+select  "TEC 20"
+expect  "Config: board revision Unknown -> TEC 20" 5000
+# The eight data lines held high, the gap at 3000 and the ROM's place.
+expect  "[INFO] Ledger: dropped probes=10, not facts of TEC 20" 5000
+wait    "opening screen 'Main Menu'" 5000
+
+select  "Bus Check"
+expect  "Diag: START from=menu target=Model I board=TEC 20" 10000
+expect  "[INFO] Diag: data stuckHigh=0000 stuckLow=0000" 60000
+expect  "[INFO] Diag: data held HIGH by the board's 4.7k pack - not counted (read stuckHigh=00FF gaveWay=FF)" 5000
+expect  "[INFO] Diag: crosstalk pairs=0 more=No notJudged data=00 address=0000 control=000" 5000
+expect  "[INFO] Ledger: bus check, 60 probes, 0 failed" 20000
+expect  "[WARN] Diag: RESULT INCONCLUSIVE inconclusive=1" 5000
+press   SELECT
+wait    "opening screen 'Main Menu'" 30000
+
+select  "HW Detection"
+# The ROM's place and the gap at 3400 are not kept: 26 probes, not 28.
+expect  "[INFO] Ledger: hardware detection, 26 probes, 0 failed" 60000
+# Shown, not judged: with the pack every line reads as driven.
+expect  "Detect: gap 3400-37DF changing=0 at=0000 edges 33FF=FF 3400=FF 37DF=FF 3C00=FF 3FFF=FF" 20000
+expect  "[INFO] Detect: RESULT PASS board=TEC 20" 20000
+press   MENU
+wait    "opening screen 'Main Menu'" 30000
+
+# No table of parts for a Japanese board, and nothing failed.
+select  "Diagnosis"
+expect  "[INFO] Ledger: BEGIN board=TEC 20 passed=86 failed=0 ran=no target=Model I" 30000
+expect  "[WARN] Ledger: no table of parts for target Model I, board TEC 20" 5000
+expect  "[INFO] Ledger: END" 5000
+
+rules   clean
+fights  none
+refresh below 1750

@@ -8,7 +8,9 @@
 //   ModelIMachine  a main board and its keyboard, ROMs in both sockets, and
 //                  an Expansion Interface on its connector if asked for
 //                  (RevGMachine and RevGWithEiMachine are the two of them
-//                  the fault dictionaries are computed for)
+//                  the fault dictionaries are computed for). The Japanese
+//                  board has the ALPS keyboard on the Tandy-to-TEC adapter:
+//                  the reference has no netlist of its own keyboard.
 //   EiMachine      an Expansion Interface with nothing else
 //
 // The ROMs' contents are not Radio Shack's. Every byte says where it is, so
@@ -25,6 +27,8 @@
 #include "SimBus.h"
 #include "boards/BoardAlps.h"
 #include "boards/BoardEi.h"
+#include "boards/BoardJap20.h"
+#include "boards/BoardKbAdapter.h"
 #include "boards/BoardRevA.h"
 #include "boards/BoardRevD.h"
 #include "boards/BoardRevE.h"
@@ -32,8 +36,9 @@
 
 namespace BoardSim {
 
-// The main boards there is a model of.
-enum class Revision : uint8_t { A, D, E, G };
+// The main boards there is a model of. JAP20 is the Japanese board, TEC 20
+// and 50: the reference finds their two netlists electrically identical.
+enum class Revision : uint8_t { A, D, E, G, JAP20 };
 
 inline const BoardDef& mainBoardOf(Revision revision) {
   switch (revision) {
@@ -43,8 +48,41 @@ inline const BoardDef& mainBoardOf(Revision revision) {
       return BoardRevD::DEF;
     case Revision::E:
       return BoardRevE::DEF;
+    case Revision::JAP20:
+      return BoardJap20::DEF;
     default:
       return BoardRevG::DEF;
+  }
+}
+
+// The two ROM sockets of a main board, and whether each has a select of its
+// own: an 8K ROM at 0000 and a 4K ROM at 2000 on a Rev G and on the Japanese
+// board; before Rev G two 4K ROMs on one select, the first where A12 is low
+// and the second where it is high - so the first answers at 0000 and again
+// at 2000.
+struct RomSockets {
+  const char* first;
+  const char* second;
+  bool twoSelects;
+};
+
+inline RomSockets romSocketsOf(Revision revision) {
+  if (revision == Revision::JAP20) {
+    return {"Z42", "Z43", true};
+  }
+  return {"Z33", "Z34", revision == Revision::G};
+}
+
+// The keyboard on its main board, before powerUp(): on a US board the ALPS
+// keyboard's connector on the board's own (J100), pin for pin; on the
+// Japanese board through the keyboard adapter, whose TEC side is on CN1.
+inline void joinKeyboard(Board& board, Revision revision, uint8_t main, uint8_t keyboard) {
+  if (revision == Revision::JAP20) {
+    const uint8_t adapter = board.add(BoardKbAdapter::DEF);
+    board.join(main, "CN1", adapter, "J2");
+    board.join(adapter, "J1", keyboard, "J1");
+  } else {
+    board.join(main, "J100", keyboard, "J1");
   }
 }
 
@@ -118,23 +156,21 @@ struct ModelIMachine : MachineBase {
         keyboard(board.add(BoardAlps::DEF)),
         ei(withExpansionInterface ? board.add(BoardEi::DEF) : main),
         bus(board, main, "J4") {
-    // Rev G: an 8K ROM at 0000 and a 4K ROM at 2000. Before it: two 4K ROMs
-    // on one select, the first where A12 is low and the second where it is
-    // high - so the first answers at 0000 and again at 2000.
-    const bool twoSelects = revision == Revision::G;
+    const RomSockets sockets = romSocketsOf(revision);
+    const bool twoSelects = sockets.twoSelects;
     for (uint16_t i = 0; i < sizeof(romA); i++) {
       romA[i] = romByteAt(i);
     }
     for (uint16_t i = 0; i < sizeof(romB); i++) {
       romB[i] = romByteAt((uint16_t)((twoSelects ? 0x2000 : 0x1000) + i));
     }
-    board.join(main, "J100", keyboard, "J1");
+    joinKeyboard(board, revision, main, keyboard);
     if (withExpansionInterface) {
       board.join(main, "J4", ei, "J2");  // pin for pin, as its cable does
     }
     board.powerUp();
-    board.setRom(board.part("Z33"), romA, twoSelects ? 0x2000 : 0x1000);
-    board.setRom(board.part("Z34"), romB, sizeof(romB));
+    board.setRom(part(sockets.first), romA, twoSelects ? 0x2000 : 0x1000);
+    board.setRom(part(sockets.second), romB, sizeof(romB));
     if (withExpansionInterface) {
       eiClock = board.clockOf(board.part("Z19", ei));
     }
@@ -163,7 +199,7 @@ struct ModelIMachine : MachineBase {
 
   // What a read of ROM returns at an address, 0000 to 2FFF.
   uint8_t romAt(uint16_t address) const {
-    if (revision != Revision::G && address >= 0x2000) {
+    if (!romSocketsOf(revision).twoSelects && address >= 0x2000) {
       address = (uint16_t)(address - 0x2000);
     }
     return romByteAt(address);

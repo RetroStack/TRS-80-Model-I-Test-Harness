@@ -135,6 +135,8 @@ bool revisionOf(const std::string& word, BoardSim::Revision& revision) {
     revision = BoardSim::Revision::E;
   } else if (word == "revg") {
     revision = BoardSim::Revision::G;
+  } else if (word == "jap20") {
+    revision = BoardSim::Revision::JAP20;
   } else {
     return false;
   }
@@ -616,7 +618,7 @@ class Run {
         return Verdict::SKIPPED;
       }
       if (!rig.loadRom(path)) {
-        return fail_("cannot load the ROM image (12K, Rev G)");
+        return fail_("cannot load the ROM image (12K, Rev G or jap20)");
       }
       bench_->boardChanged();
       return Verdict::PASS;
@@ -625,7 +627,7 @@ class Run {
     if (parts.size() == 5 && parts[1] == "sums" && hexWordOf(parts[2], sums[0]) &&
         hexWordOf(parts[3], sums[1]) && hexWordOf(parts[4], sums[2])) {
       if (!rig.setRomSums(sums[0], sums[1], sums[2])) {
-        return fail_("rom sums: on a Rev G only");
+        return fail_("rom sums: on a Rev G or jap20 only");
       }
       bench_->boardChanged();
       return Verdict::PASS;

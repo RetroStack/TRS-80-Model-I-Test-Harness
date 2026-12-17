@@ -158,26 +158,45 @@ void test_sum_to_refuses_a_sum_the_area_cannot_reach() {
 
 // The "rom sums" step: the three 4K areas of a Rev G's ROMs, read through
 // the edge connector and added up as ROM Detection adds them, are the sums
-// asked for - those of Level II 1.3 here. The older boards hold 8K.
+// asked for - those of Level II 1.3 here. The same on the Japanese board,
+// whose ROMs are in other sockets (Z42, Z43). The older boards hold 8K.
 void test_rom_sums_are_what_the_roms_read_through_the_connector_add_up_to() {
-  Rig rig(Target::MODEL_I, Revision::G);
-  TEST_ASSERT_TRUE(rig.setRomSums(0xB078, 0xDA45, 0x4006));
+  const Revision boards[] = {Revision::G, Revision::JAP20};
+  for (uint8_t b = 0; b < 2; b++) {
+    Rig rig(Target::MODEL_I, boards[b]);
+    TEST_ASSERT_TRUE(rig.setRomSums(0xB078, 0xDA45, 0x4006));
+    BoardSim::SimBus bus(rig.board, rig.cable, rig.connector);
+    bus.begin();
+    bus.releaseSharedLines();
+    TEST_ASSERT_TRUE(bus.takeBus());
+    const uint16_t expected[] = {0xB078, 0xDA45, 0x4006};
+    for (uint8_t part = 0; part < 3; part++) {
+      std::vector<uint8_t> area(0x1000);
+      for (uint16_t i = 0; i < 0x1000; i++) {
+        area[i] = bus.readMemory((uint16_t)(part * 0x1000 + i));
+      }
+      TEST_ASSERT_EQUAL_HEX16(expected[part], sumOf(area));
+    }
+    bus.releaseBus();
+  }
+
+  Rig revD(Target::MODEL_I, Revision::D);
+  TEST_ASSERT_FALSE(revD.setRomSums(0xB078, 0xDA45, 0x4006));
+}
+
+// The Japanese board's keyboard is the ALPS keyboard on the Tandy-to-TEC
+// adapter, on CN1: a key reads at its row through the edge connector.
+void test_the_japanese_board_has_its_keyboard_on_the_adapter() {
+  Rig rig(Target::MODEL_I, Revision::JAP20);
+  TEST_ASSERT_TRUE(rig.keyboard != SimBench::NO_BOARD);
   BoardSim::SimBus bus(rig.board, rig.cable, rig.connector);
   bus.begin();
   bus.releaseSharedLines();
   TEST_ASSERT_TRUE(bus.takeBus());
-  const uint16_t expected[] = {0xB078, 0xDA45, 0x4006};
-  for (uint8_t part = 0; part < 3; part++) {
-    std::vector<uint8_t> area(0x1000);
-    for (uint16_t i = 0; i < 0x1000; i++) {
-      area[i] = bus.readMemory((uint16_t)(part * 0x1000 + i));
-    }
-    TEST_ASSERT_EQUAL_HEX16(expected[part], sumOf(area));
-  }
+  TEST_ASSERT_EQUAL_HEX8(0x00, bus.readMemory(0x3801));
+  rig.board.setLink(rig.board.partByValue("A", rig.keyboard), 0, true);
+  TEST_ASSERT_EQUAL_HEX8(0x02, bus.readMemory(0x3801));
   bus.releaseBus();
-
-  Rig revD(Target::MODEL_I, Revision::D);
-  TEST_ASSERT_FALSE(revD.setRomSums(0xB078, 0xDA45, 0x4006));
 }
 
 // The Z80 of a Model I at the ROM's prompt, as the edge connector shows it:
@@ -301,6 +320,7 @@ int main(int, char**) {
   RUN_TEST(test_sum_to_changes_an_area_from_its_end_until_it_sums_to_the_target);
   RUN_TEST(test_sum_to_refuses_a_sum_the_area_cannot_reach);
   RUN_TEST(test_rom_sums_are_what_the_roms_read_through_the_connector_add_up_to);
+  RUN_TEST(test_the_japanese_board_has_its_keyboard_on_the_adapter);
   RUN_TEST(test_the_z80_on_the_board_reads_a_row_of_the_keyboard_every_55_t_states);
   RUN_TEST(test_the_rs232_card_answers_in_cycles_at_e8_to_eb);
   return UNITY_END();

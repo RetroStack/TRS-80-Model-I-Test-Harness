@@ -284,6 +284,21 @@ void test_a_rev_a_gives_itself_away_by_holding_ras_and_cas() {
       RevisionHints::contradicts(BoardRevision::REV_A, RevisionHints::fitting(signs)));
 }
 
+void test_a_japanese_board_shows_ground_on_pin_39_and_all_eight_bits() {
+  // The pin-39 hint does not tell it from a Rev G; nothing it shows says it
+  // is not one of the Japanese boards, and pin 39 says it is no older US
+  // board.
+  const Signs signs = signsOf(BoardSim::Revision::JAP20);
+  TEST_ASSERT_TRUE(signs.modelIAnswers && signs.pin39Low && signs.busChecked);
+  TEST_ASSERT_FALSE(signs.rasCasHeldHigh);
+  TEST_ASSERT_TRUE(signs.videoKnown && signs.storesBit6);
+  const uint8_t boards = RevisionHints::fitting(signs);
+  TEST_ASSERT_EQUAL_STRING("Rev G or Japanese", textOf(boards).c_str());
+  TEST_ASSERT_FALSE(RevisionHints::contradicts(BoardRevision::REV_TEC_20, boards));
+  TEST_ASSERT_FALSE(RevisionHints::contradicts(BoardRevision::REV_TEC_50, boards));
+  TEST_ASSERT_TRUE(RevisionHints::contradicts(BoardRevision::REV_D, boards));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_a_board_that_does_not_answer_gives_no_hint);
@@ -300,5 +315,6 @@ int main(int, char**) {
   RUN_TEST(test_a_rev_g_is_told_apart_from_all_others);
   RUN_TEST(test_rev_d_and_rev_e_look_the_same);
   RUN_TEST(test_a_rev_a_gives_itself_away_by_holding_ras_and_cas);
+  RUN_TEST(test_a_japanese_board_shows_ground_on_pin_39_and_all_eight_bits);
   return UNITY_END();
 }

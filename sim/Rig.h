@@ -60,7 +60,7 @@ class Rig {
       cable = board.add(BoardSim::mainBoardOf(revision));
       connector = "J4";
       keyboard = board.add(BoardAlps::DEF);
-      board.join(cable, "J100", keyboard, "J1");
+      BoardSim::joinKeyboard(board, revision, cable, keyboard);
     }
     if (expansion) {
       ei = board.add(BoardEi::DEF);
@@ -79,18 +79,19 @@ class Rig {
       eiClock_ = board.clockOf(board.part("Z19", ei));
     }
     if (modelI) {
-      // Rev G: 8K and 4K; before it two 4K parts told apart by A12
-      // (ModelIMachine.h). Contents that say where they are, unless a ROM
-      // image is loaded over them.
-      const bool twoSelects = revision == BoardSim::Revision::G;
+      // Rev G and the Japanese board: 8K and 4K; before Rev G two 4K parts
+      // told apart by A12 (ModelIMachine.h). Contents that say where they
+      // are, unless a ROM image is loaded over them.
+      const BoardSim::RomSockets sockets = BoardSim::romSocketsOf(revision);
+      const bool twoSelects = sockets.twoSelects;
       for (uint16_t i = 0; i < sizeof(romA_); i++) {
         romA_[i] = BoardSim::romByteAt(i);
       }
       for (uint16_t i = 0; i < sizeof(romB_); i++) {
         romB_[i] = BoardSim::romByteAt((uint16_t)((twoSelects ? 0x2000 : 0x1000) + i));
       }
-      board.setRom(board.part("Z33", cable), romA_, twoSelects ? 0x2000 : 0x1000);
-      board.setRom(board.part("Z34", cable), romB_, sizeof(romB_));
+      board.setRom(board.part(sockets.first, cable), romA_, twoSelects ? 0x2000 : 0x1000);
+      board.setRom(board.part(sockets.second, cable), romB_, sizeof(romB_));
     }
   }
 
@@ -207,11 +208,11 @@ class Rig {
 
   // A 4.7k resistor from each of D0-D7 of the connector the cable is on to
   // +5 V: the pack a Japanese main board has there (RP1 in the TEC 20 and 50
-  // netlists), and no US board. The bench has no model of those boards yet;
-  // this is the part of one that the bus check and the quick probes meet,
-  // on the board that is on the cable. A weak pull: whatever drives a line
-  // wins over it, the Mega's pin included, and it fights nothing. False on a
-  // target without a Model I.
+  // netlists), and no US board. The model of the Japanese board (target
+  // model-i jap20) has its own; this one, on any board on the cable, is that
+  // part of one without the rest - what the bus check and the quick probes
+  // meet of it. A weak pull: whatever drives a line wins over it, the Mega's
+  // pin included, and it fights nothing. False on a target without a Model I.
   bool fitDataPullUps() {
     if (!hasModelI(target)) {
       return false;
@@ -333,9 +334,9 @@ class Rig {
   // The made-up contents changed in a few bytes at the end of each 4K, so
   // that the three areas sum - as ROM Detection sums them, the bytes added
   // in 16 bits - to a, b and c: a known set without its image, which is not
-  // in the repository. Rev G only, as for loadRom().
+  // in the repository. Rev G and the Japanese board only, as for loadRom().
   bool setRomSums(uint16_t a, uint16_t b, uint16_t c) {
-    if (revision != BoardSim::Revision::G) {
+    if (!BoardSim::romSocketsOf(revision).twoSelects) {
       return false;
     }
     return sumTo(romA_, a) && sumTo(romA_ + 0x1000, b) && sumTo(romB_, c);
@@ -360,10 +361,10 @@ class Rig {
     return delta == 0;
   }
 
-  // A ROM image of 12K (Level II) over the made-up contents. Rev G only:
-  // the older boards hold 8K in their two sockets.
+  // A ROM image of 12K (Level II) over the made-up contents. Rev G and the
+  // Japanese board only: the older boards hold 8K in their two sockets.
   bool loadRom(const char* path) {
-    if (revision != BoardSim::Revision::G) {
+    if (!BoardSim::romSocketsOf(revision).twoSelects) {
       return false;
     }
     FILE* file = fopen(path, "rb");

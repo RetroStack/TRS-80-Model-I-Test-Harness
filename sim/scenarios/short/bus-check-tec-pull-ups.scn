@@ -2,11 +2,12 @@ name    A Japanese board's data pull-up pack: a FAIL with a hint, then not count
 #
 # A Japanese (TEC) main board holds D0-D7 high through a 4.7k pack (RP1 in
 # the TEC 20 and 50 netlists), and with TEST* held nothing else drives them.
-# The bench has no model of those boards yet: a Rev G with that pack on its
-# connector stands in for the part of one that the bus check and the quick
-# probes meet. (Its video RAM keeps seven bits, which a Japanese board's does
-# not: on TEC 20 the quick probe of bit 6 fails, and the revision hint says
-# Rev G.)
+# Here a Rev G with that pack on its connector (the bench's own, "pull-up
+# data") stands in for the part of one that the bus check and the quick
+# probes meet; boot-jap20 runs the model of the Japanese board, and the bus
+# check reads the same on both. (The stand-in's video RAM keeps seven bits,
+# which a Japanese board's does not: on TEC 20 the quick probe of bit 6
+# fails, and the revision hint says Rev G.)
 #
 # Board Rev is Unknown at every start, so the start's bus check FAILs the
 # eight lines held high, as on any board, and says that they give way to a

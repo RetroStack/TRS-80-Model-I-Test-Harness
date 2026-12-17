@@ -51,24 +51,29 @@ where nothing answers depends on the shield and the library, not on the Model I.
 
 `support/boardsim/` holds a second, much more detailed model: the main board at the level of
 its parts. `boards/` holds every net and every part of the four US main boards (Rev A, D, E
-and G), the keyboard and the Expansion Interface, generated from the KiCad netlists in
-RetroStack's hardware reference. `BoardSim.h` simulates them at logic level, joined by their
-connectors: every gate, buffer channel, flip-flop, counter, memory chip and key, with the nets
-between them. `ModelIMachine.h` puts them together as the machines the tests use.
+and G), the Japanese board (TEC 20; the reference finds TEC 50's netlist electrically the
+same), the keyboard, the Tandy-to-TEC keyboard adapter and the Expansion Interface,
+generated from the KiCad netlists in RetroStack's hardware reference. `BoardSim.h` simulates
+them at logic level, joined by their connectors: every gate, buffer channel, flip-flop,
+counter, memory chip and key, with the nets between them. `ModelIMachine.h` puts them together as the machines the tests use.
 Nothing about how the board behaves is written by hand except what a part type does
 (`scripts/boardsim/parts.py`). The Z80, the video timing chain and everything analogue are
 not simulated; of the floppy controller only its registers and its interrupt request are. The
-Japanese boards have no model yet.
+Japanese board carries the ALPS keyboard on the adapter, since the reference has no netlist
+of its own keyboard; of its jumpers the ROM selects (`JP1`-`JP3`) are set as a Level II
+machine with ROM socket D at `3000` has them (`scripts/boardsim/parts.py`). No table of parts
+is computed for it (the fault dictionary, below).
 
 It exists so that faults can be put where faults are - an output pin stuck, a net shorted, a
 chip missing - and the firmware's logic run against the result. What a test then reports
 for a given fault is found out, not assumed.
 
-`test_boardsim_reference` and `test_boardsim_ei` are the models' own tests: behaviours the
-reference documents for the real machine (port FF, the video RAM's rebuilt bit, the keyboard
-matrix and its repeats, what answers where, what `TEST*` switches off, the Expansion
-Interface's 40 Hz timer and how it is acknowledged), each of which the model has to show
-without having been told. The firmware's keyboard table is checked there against the
+`test_boardsim_reference`, `test_boardsim_japanese` and `test_boardsim_ei` are the models'
+own tests: behaviours the reference documents for the real machine (port FF, the video RAM's
+rebuilt bit - all eight bits stored on the Japanese board - the keyboard matrix and its
+repeats, what answers where, ROM socket D at `3000` and the 4.7k pack on the Japanese
+board's data lines, what `TEST*` switches off, the Expansion Interface's 40 Hz timer and how
+it is acknowledged), each of which the model has to show without having been told. The firmware's keyboard table is checked there against the
 netlists, key by key. Its tables of RAM chips (`RamIcNames.h`) are checked chip by chip in
 `test_boardsim_faults` (the main board) and `test_boardsim_ei` (the interface's banks): each
 chip is taken out of the model, and the bit it is named for has to be the one that goes

@@ -47,12 +47,19 @@ GENERATOR = "scripts/boardsim/gen_board.py"
 OUT_DIR = REPO / "test" / "support" / "boardsim" / "boards"
 
 # board key -> (netlist file, C++ namespace, title)
+#
+# The Japanese board is jap20 alone: the reference finds jap20.net and jap50.net
+# electrically identical, and BoardRevision.h takes TEC 20 and 50 for one board.
+# kbadapter is the Tandy-to-TEC keyboard adapter, which puts the ALPS keyboard
+# on a Japanese board: the reference has no netlist of that board's own keyboard.
 BOARDS = {
     "reva": ("reva.net", "BoardRevA", "Model I main board, Rev A"),
     "revd": ("revd.net", "BoardRevD", "Model I main board, Rev D"),
     "reve": ("reve.net", "BoardRevE", "Model I main board, Rev E"),
     "revg": ("revg.net", "BoardRevG", "Model I main board, Rev G"),
+    "jap20": ("jap20.net", "BoardJap20", "Japanese main board, TEC 20"),
     "alps": ("alps.net", "BoardAlps", "ALPS keyboard"),
+    "kbadapter": ("kbadapter.net", "BoardKbAdapter", "Keyboard adapter, Tandy to TEC"),
     "ei": ("ei.net", "BoardEi", "Expansion Interface"),
 }
 
@@ -183,9 +190,23 @@ class Model:
         self.elements.append((kind, flags, param, self.part_index[ref], first, len(pin_numbers)))
         self.simulated.add(ref)
 
+    def check_alias(self, ref, value):
+        """A part of PART_TYPES by another name: each pin its elements read must be
+        an input of the symbol, and each pin they drive an output."""
+        symbol = self.lib_pins(ref)
+        for kind, _flags, param, pin_numbers in parts.PART_TYPES[value]:
+            outputs = parts.output_pins(kind, param)
+            for place, number in enumerate(pin_numbers):
+                wanted = "output" if place >= len(pin_numbers) - outputs else "input"
+                if number and symbol.get(str(number), ("", ""))[1] != wanted:
+                    fail("%s (%s) is not a %s: pin %d of its symbol is no %s" % (
+                        ref, self.nl.value(ref), value, number, wanted))
+
     def add_part(self, ref):
         comp = self.nl.comps[ref]
-        value = comp["value"]
+        value = parts.ALIASES.get(comp["value"], comp["value"])
+        if value != comp["value"] and value in parts.PART_TYPES:
+            self.check_alias(ref, value)
         lib_part = comp["lib"][1] if comp["lib"] else ""
         if value in parts.PART_TYPES:
             for kind, flags, param, pin_numbers in parts.PART_TYPES[value]:
@@ -394,12 +415,16 @@ class Model:
         w("const BoardSim::PinDef PINS[] = {")
         for net, number in self.pins:
             w("    {%d, %d}," % (net, number))
+        if not self.pins:
+            w("    {0, 0},  // none: an array cannot be empty")
         w("};")
         w("")
         w("const BoardSim::ElementDef ELEMENTS[] = {")
         for kind, flags, param, part, first, count in self.elements:
             w("    {BoardSim::Kind::%s, %d, %d, %d, %d, %d},  // %s" % (
                 kind, flags, param, part, first, count, self.refs[part]))
+        if not self.elements:
+            w("    {BoardSim::Kind::AND, 0, 0, 0, 0, 0},  // none: an array cannot be empty")
         w("};")
         w("")
         w("const BoardSim::LinkDef LINKS[] = {")
