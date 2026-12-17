@@ -830,6 +830,14 @@ new, which makes it a minor version.
   part past its table was read from beyond the table. It now names the set and its length,
   or says that the log is of 1.5.0 or earlier and that version's tool replays it, and it does
   not replay an earlier ledger of the log in place of the last.
+- `scripts/diagnosis/replay.cpp` says what it replays: the firmware and build the log names
+  before the ledger beside this tree's version (`log: firmware 1.7.0 build 0c36106; this tree:
+  1.8.0`), the ledger's `BEGIN` line, and a warning where a later ledger is cut off before its
+  `END` or the evidence is cleared after it - it took the last whole ledger without a word,
+  one the session could have gone past. Evidence of another firmware's width exits 3 and
+  names the tag or commit to build the tool from, where it read as a garbled line or only as
+  "1.5.0 or earlier". A difference shows the first pair of lines that differ, with its line in
+  the log, before the whole block.
 - A soak stopped in its first lap keeps what its passes counted. MENU drops the lap it
   stops, and in the first lap that was everything: passes that had FAILed were followed by
   "Wrong reads until then: 0", no chip lines and `RESULT ABORTED ... errors=0`. With no lap
@@ -1126,6 +1134,9 @@ new, which makes it a minor version.
   13 characters (conventions 2.3): each screen's name and each text `setTitleF()` sets. The
   images are the same: Screen Mirror's flag and the guards change no byte.
 
+- `test_ledger_replay` has five tests more: the firmware read from the boot's and the
+  report's lines, this tree's version, another firmware's evidence with the tag or commit to
+  build from, a later ledger cut off and a later clear, and the first difference first.
 - `test_serial_commands` holds the serial port's answers to every byte in every state: `r`
   writes the report only from a menu with no bus held and is busy in the other three, `?`
   lists the commands in all four, and the 254 other bytes - a capital R, a line's end, NUL

@@ -7,9 +7,13 @@
 // this tree and written as the harness writes it. The lines Bus Check found
 // following each other (bridges=, and the "Ledger: bridged" line, 1.8.0) are
 // evidence too: said, not judged, so not computed again. Evidence lines it cannot
-// read - of 1.3.0 to 1.5.x, whose probes were others, or garbled in the
-// capture - are refused with the reason. scripts/diagnosis/replay.cpp is the
-// tool, test/test_ledger_replay its test. Host only.
+// read - of another firmware, whose probes are others (1.3.0 to 1.5.x), or
+// garbled in the capture - are refused with the reason: for the first, with
+// the firmware and build the log names before the ledger, to build the tool
+// from. The ledger's BEGIN line is kept, and what follows it that it does not
+// answer for: a later ledger cut off, the evidence cleared.
+// scripts/diagnosis/replay.cpp is the tool, test/test_ledger_replay its test.
+// Host only.
 
 #include <ctype.h>
 #include <stdio.h>
@@ -54,6 +58,20 @@ struct Recorded {
   // Whether a "Ledger: map" line is among them: every ledger with a table
   // ends with them since 1.6.0, but the system report's only since 1.8.0.
   bool mapped = false;
+  // The firmware that wrote it: the version and build the log names last
+  // before its BEGIN, in the boot's first two lines or the report's
+  // firmware= line; empty where it names none.
+  std::string firmware;
+  std::string build;
+  // The log's line of its BEGIN, and of each of `lines`, from 1.
+  size_t beginLine = 0;
+  std::vector<size_t> lineNumbers;
+  // Its evidence is another firmware's: sets of another width than this
+  // tree's, the same in both (`why` names the firmware to build from).
+  bool otherFirmware = false;
+  // What comes after it in the log that a ledger replayed should not hide:
+  // a later ledger cut off before its END, the evidence cleared.
+  std::vector<std::string> later;
 
   Recorded() {
     evidence.clear();
@@ -95,6 +113,43 @@ inline uint8_t hexValue(char digit) {
   return (uint8_t)(digit <= '9' ? digit - '0' : (digit | 0x20) - 'a' + 10);
 }
 
+// Where the tree to replay another firmware's evidence is: the build the log
+// names - a commit, or the tag a release is built with (v1.8.0) - or the tag
+// of the version it names where the build says nothing ("dev", an Arduino IDE
+// build). A log of 1.3.0 to 1.5.x that names neither is known by its 32
+// digits alone.
+inline std::string otherFirmwareText(const Recorded& out, size_t digits) {
+  const bool build = !out.build.empty() && out.build != "dev";
+  const std::string probes = "evidence of " + std::to_string(4 * digits) + " probes, ";
+  if (out.firmware.empty() && !build) {
+    return probes + (digits == SET_DIGITS_BEFORE_1_6_0
+                         ? "a log of 1.5.0 or earlier (sets of 32 digits, 40 since 1.6.0) that "
+                           "names no firmware: build replay from that version's tag"
+                         : "of a firmware the log does not name before its ledger: build replay "
+                           "from the tag or commit that wrote it");
+  }
+  return probes + "firmware " + (out.firmware.empty() ? "not named" : out.firmware) + " (build " +
+         (out.build.empty() ? "not named" : out.build) + "): build replay from " +
+         (build ? "tag or commit " + out.build : "tag v" + out.firmware);
+}
+
+// Sets of another width than this tree's in both of an evidence line, a
+// whole number of bytes: another firmware's probes (32 digits up to 1.5.x),
+// which no table here reads. A set of a width the other does not share is a
+// line garbled in the capture, which parseSet() refuses as malformed.
+inline bool otherWidth(const std::string& line, Recorded& out) {
+  const std::string passed = field(line, " passed=");
+  const std::string failed = field(line, " failed=");
+  if (passed.size() == SET_DIGITS || passed.size() != failed.size() || passed.empty() ||
+      passed.size() % 2 != 0 ||
+      (passed + failed).find_first_not_of("0123456789ABCDEFabcdef") != std::string::npos) {
+    return false;
+  }
+  out.otherFirmware = true;
+  refuse(out, otherFirmwareText(out, passed.size()));
+  return true;
+}
+
 // The set after `key` (" passed="), the first byte first: exactly SET_DIGITS
 // hexadecimal digits, or a reason in `out`.
 inline bool parseSet(const std::string& line, const char* key, Probes::Set& set, Recorded& out) {
@@ -104,11 +159,6 @@ inline bool parseSet(const std::string& line, const char* key, Probes::Set& set,
     if (!isxdigit((unsigned char)digit)) {
       return malformed(out, name + " has '" + digit + "', no hexadecimal digit");
     }
-  }
-  if (text.size() == SET_DIGITS_BEFORE_1_6_0) {
-    return refuse(out,
-                  "a log of 1.5.0 or earlier (sets of 32 digits, 40 since 1.6.0): replay "
-                  "with that version's tool");
   }
   if (text.size() != SET_DIGITS) {
     return malformed(out, name + " has " + std::to_string(text.size()) + " digits, not " +
@@ -159,7 +209,7 @@ inline bool parseEvidence(const std::string& line, Recorded& out) {
                               std::to_string(Crosstalk::MAX_PAIRS) + " pairs");
   }
   out.bridges = (uint8_t)atoi(bridges.c_str());
-  return parseSet(line, " passed=", out.evidence.passed, out) &&
+  return !otherWidth(line, out) && parseSet(line, " passed=", out.evidence.passed, out) &&
          parseSet(line, " failed=", out.evidence.failed, out);
 }
 
@@ -251,22 +301,61 @@ inline std::string ledgerLine(const std::string& line) {
   return text;
 }
 
+// The firmware a log line names, kept in `firmware` and `build` - the boot's
+// first two lines, "Boot: TRS-80 Model I Test Harness 1.8.0" and "Boot: build
+// 0c36106 (PlatformIO), ...", and the report's "Report: firmware=1.8.0
+// build=0c36106 library=...", as since 1.4.0. A boot's first line forgets the
+// build of the boot before it.
+inline void noteFirmware(const std::string& line, std::string& firmware, std::string& build) {
+  static const char PRODUCT[] = "] Boot: TRS-80 Model I Test Harness ";
+  static const char BUILD[] = "] Boot: build ";
+  static const char REPORT[] = "] Report: firmware=";
+  size_t at = line.find(PRODUCT);
+  if (at != std::string::npos) {
+    firmware = field(line.substr(at), "Harness ");
+    build.clear();
+  } else if ((at = line.find(BUILD)) != std::string::npos) {
+    build = field(line.substr(at), "build ");
+  } else if ((at = line.find(REPORT)) != std::string::npos) {
+    firmware = field(line.substr(at), "firmware=");
+    build = field(line.substr(at), " build=");
+  }
+}
+
+// The text after the level of a ledger line that says the evidence is gone:
+// "Ledger: cleared" (LEFT on Diagnosis, another target, ...) or a report's
+// "Ledger: empty".
+inline bool clearsTheLedger(const std::string& text) {
+  return text.compare(7, std::string::npos, "Ledger: cleared") == 0 ||
+         text.compare(7, std::string::npos, "Ledger: empty") == 0;
+}
+
 // The last ledger in `in` that has its evidence lines and its END: found,
 // or with why it cannot be replayed. An earlier ledger is not taken in its
-// place.
+// place, and what follows it in the log that it does not answer for - a
+// later ledger cut off before its END, the evidence cleared - is in `later`.
 inline Recorded readLog(std::istream& in) {
   Recorded last;
   Recorded current;
   bool open = false;
+  std::string firmware;
+  std::string build;
+  std::vector<std::string> later;  // since `last` ended
+  size_t number = 0;
   std::string line;
   while (std::getline(in, line)) {
+    number++;
     const std::string text = ledgerLine(line);
     if (text.empty()) {
+      noteFirmware(line, firmware, build);
       continue;
     }
     if (text.find("Ledger: BEGIN ") != std::string::npos) {
       current = Recorded();
       open = true;
+      current.firmware = firmware;
+      current.build = build;
+      current.beginLine = number;
       // "board=Rev G passed=96 failed=0 ran=no target=Model I + EI"
       const size_t board = text.find(" board=") + 7;
       current.boardName = text.substr(board, text.find(" passed=") - board);
@@ -274,6 +363,10 @@ inline Recorded readLog(std::istream& in) {
       continue;
     }
     if (!open) {
+      if (clearsTheLedger(text)) {
+        later.push_back("line " + std::to_string(number) + " says \"" + text.substr(7) +
+                        "\" after it: the session's evidence is not this ledger's");
+      }
       continue;
     }
     if (text.find("Ledger: evidence swap ") != std::string::npos) {
@@ -289,14 +382,76 @@ inline Recorded readLog(std::istream& in) {
       current.found = current.found && current.why.empty();
       if (current.found || !current.why.empty()) {
         last = current;
+        later.clear();
       }
       open = false;
     } else {
       current.mapped = current.mapped || text.find("Ledger: map ") != std::string::npos;
       current.lines.push_back(text);
+      current.lineNumbers.push_back(number);
     }
   }
+  if (open) {
+    later.push_back("the ledger of line " + std::to_string(current.beginLine) +
+                    " is cut off before its END: the one replayed is earlier");
+  }
+  last.later = later;
   return last;
+}
+
+// "log: firmware 1.8.0 build 0c36106; this tree: 1.8.0" - what wrote the
+// ledger, and what replays it. `tree` is this tree's version (treeVersion()).
+inline std::string firmwareLine(const Recorded& recorded, const std::string& tree) {
+  return "log: firmware " + (recorded.firmware.empty() ? "not named" : recorded.firmware) +
+         " build " + (recorded.build.empty() ? "not named" : recorded.build) +
+         "; this tree: " + (tree.empty() ? "not known" : tree);
+}
+
+// This tree's version, from M1TestHarness/globals.cpp, as scripts/version.sh
+// reads it: the one place the firmware's version is written, which check.sh
+// (rule 8) holds the others to. Empty where `globals` has no such line.
+inline std::string treeVersion(std::istream& globals) {
+  static const char HEAD[] = "const char GlobalsClass::VERSION[] PROGMEM = \"";
+  const size_t head = sizeof(HEAD) - 1;
+  std::string line;
+  while (std::getline(globals, line)) {
+    const size_t end = line.find('"', head);
+    if (line.compare(0, head, HEAD) == 0 && end != std::string::npos) {
+      return line.substr(head, end - head);
+    }
+  }
+  return std::string();
+}
+
+// Where the replay of `recorded` differs from the log: the first pair that
+// differs - the log's line and the line computed in its place, by the log's
+// line number - and then the log's ledger whole. Empty where they are the
+// same.
+inline std::vector<std::string> differences(const Recorded& recorded,
+                                            const std::vector<std::string>& replayed) {
+  std::vector<std::string> out;
+  const std::vector<std::string>& logged = recorded.lines;
+  size_t first = 0;
+  while (first < logged.size() && first < replayed.size() && logged[first] == replayed[first]) {
+    first++;
+  }
+  if (first == logged.size() && first == replayed.size()) {
+    return out;
+  }
+  out.push_back(first < logged.size() ? "differs from the log, first at its line " +
+                                            std::to_string(recorded.lineNumbers[first]) + ":"
+                                      : "differs from the log, first after its last line, " +
+                                            std::to_string(recorded.lineNumbers.empty()
+                                                               ? recorded.beginLine
+                                                               : recorded.lineNumbers.back()) +
+                                            ":");
+  out.push_back("  log:    " + (first < logged.size() ? logged[first] : "(no more lines)"));
+  out.push_back("  replay: " + (first < replayed.size() ? replayed[first] : "(no more lines)"));
+  out.push_back("the log's ledger, from line " + std::to_string(recorded.beginLine) + ":");
+  for (const std::string& line : logged) {
+    out.push_back("  " + line);
+  }
+  return out;
 }
 
 namespace detail {

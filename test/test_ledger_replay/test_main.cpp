@@ -5,6 +5,7 @@
 #include <string.h>
 #include <unity.h>
 
+#include <fstream>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -194,6 +195,51 @@ bool anyHas(const std::vector<std::string>& lines, const char* text) {
     }
   }
   return false;
+}
+
+// The boot's first two lines, as a firmware of 1.4.0 and later writes them.
+std::string boot(const char* version, const char* build) {
+  return std::string("[INFO] Boot: TRS-80 Model I Test Harness ") + version +
+         "\n[INFO] Boot: build " + build + " (Arduino), library 2.2.1 75512219b9c1\n";
+}
+
+// `log` with every set of its evidence lines `digits` wide: cut, or longer
+// by 0s - another firmware's probes. A set is SET_DIGITS hexadecimal digits
+// after its key: the BEGIN line's passed= and failed= are counts, and the
+// evidence line's ran= a flag.
+std::string withSets(const char* log, size_t digits) {
+  std::string text(log);
+  const char* const keys[] = {" passed=", " failed=", " ran="};
+  for (const char* key : keys) {
+    for (size_t at = text.find(key); at != std::string::npos; at = text.find(key, at + 1)) {
+      const size_t from = at + strlen(key);
+      const std::string set = text.substr(from, LedgerReplay::SET_DIGITS);
+      if (set.size() != LedgerReplay::SET_DIGITS ||
+          set.find_first_not_of("0123456789ABCDEF") != std::string::npos) {
+        continue;
+      }
+      text.replace(from, LedgerReplay::SET_DIGITS,
+                   digits < LedgerReplay::SET_DIGITS
+                       ? text.substr(from, digits)
+                       : text.substr(from, LedgerReplay::SET_DIGITS) +
+                             std::string(digits - LedgerReplay::SET_DIGITS, '0'));
+    }
+  }
+  return text;
+}
+
+// The line of `log`, from 1, on which `text` stands the `nth` time.
+size_t lineOf(const std::string& log, const char* text, int nth = 1) {
+  size_t at = std::string::npos;
+  for (int i = 0; i < nth; i++) {
+    at = log.find(text, at == std::string::npos ? 0 : at + 1);
+  }
+  TEST_ASSERT_TRUE_MESSAGE(at != std::string::npos, text);
+  size_t line = 1;
+  for (size_t i = 0; i < at; i++) {
+    line += log[i] == '\n';
+  }
+  return line;
 }
 
 }  // namespace
@@ -516,6 +562,192 @@ void test_the_longest_swap_line_is_written_whole() {
   TEST_ASSERT_EQUAL_STRING(expected.c_str(), line);
 }
 
+// The firmware that wrote the ledger is the last the log names before its
+// BEGIN: the boot's two lines, or the report's firmware= line. A boot after
+// the ledger is another session's; a boot whose build line is not there
+// names no build, the one before it being another start's.
+void test_the_firmware_is_the_last_the_log_names_before_the_ledger() {
+  LedgerReplay::Recorded recorded = readOf((boot("1.7.0", "0c36106") + OFFERED).c_str());
+  TEST_ASSERT_EQUAL_STRING("1.7.0", recorded.firmware.c_str());
+  TEST_ASSERT_EQUAL_STRING("0c36106", recorded.build.c_str());
+  TEST_ASSERT_EQUAL_STRING("log: firmware 1.7.0 build 0c36106; this tree: 1.8.0",
+                           LedgerReplay::firmwareLine(recorded, "1.8.0").c_str());
+
+  const std::string report =
+      boot("1.7.0", "0c36106") +
+      garbled(REPORT, "Report: BEGIN\n",
+              "Report: BEGIN\n[INFO] Report: firmware=1.8.0 build=v1.8.0 library=2.2.1\n") +
+      boot("1.9.0", "abcdef0");
+  recorded = readOf(report.c_str());
+  TEST_ASSERT_TRUE(recorded.found);
+  TEST_ASSERT_EQUAL_STRING("1.8.0", recorded.firmware.c_str());
+  TEST_ASSERT_EQUAL_STRING("v1.8.0", recorded.build.c_str());
+
+  const std::string cut =
+      boot("1.7.0", "0c36106") + "[INFO] Boot: TRS-80 Model I Test Harness 1.8.0\n" + OFFERED;
+  recorded = readOf(cut.c_str());
+  TEST_ASSERT_EQUAL_STRING("1.8.0", recorded.firmware.c_str());
+  TEST_ASSERT_EQUAL_STRING("", recorded.build.c_str());
+  TEST_ASSERT_EQUAL_STRING("log: firmware 1.8.0 build not named; this tree: not known",
+                           LedgerReplay::firmwareLine(recorded, "").c_str());
+  TEST_ASSERT_EQUAL_STRING("log: firmware not named build not named; this tree: 1.8.0",
+                           LedgerReplay::firmwareLine(readOf(OFFERED), "1.8.0").c_str());
+}
+
+// This tree's version is the one M1TestHarness/globals.cpp gives the
+// firmware, read as scripts/version.sh reads it - no fifth place that states
+// it.
+void test_this_tree_is_the_version_globals_cpp_has() {
+  std::istringstream globals(
+      "#include \"./globals.h\"\n"
+      "// const char GlobalsClass::VERSION[] PROGMEM = \"0.0.1\";\n"
+      "const char GlobalsClass::VERSION[] PROGMEM = \"1.8.0\";\n"
+      "const char GlobalsClass::BUILD_ID[] PROGMEM = HARNESS_BUILD_ID;\n");
+  TEST_ASSERT_EQUAL_STRING("1.8.0", LedgerReplay::treeVersion(globals).c_str());
+  std::istringstream none("const char GlobalsClass::BUILD_ID[] PROGMEM = HARNESS_BUILD_ID;\n");
+  TEST_ASSERT_EQUAL_STRING("", LedgerReplay::treeVersion(none).c_str());
+
+  // And the tree's own, beside this test.
+  const std::string source = __FILE__;
+  const size_t at = source.rfind("test/test_ledger_replay/");
+  std::ifstream own((at == std::string::npos ? "" : source.substr(0, at)) +
+                    "M1TestHarness/globals.cpp");
+  TEST_ASSERT_TRUE_MESSAGE(own.good(), "M1TestHarness/globals.cpp is found from the test");
+  const std::string version = LedgerReplay::treeVersion(own);
+  TEST_ASSERT_TRUE_MESSAGE(
+      version.size() >= 5 && version.find_first_not_of("0123456789.") == std::string::npos,
+      version.c_str());
+}
+
+// Evidence of another width than this tree's, the same in both sets, is
+// another firmware's: it is refused (the tool exits 3) with the tag or
+// commit to build the tool from - the build the log names, a release's tag,
+// or the version's tag where the build says nothing. Without a firmware
+// named, 32 digits are still a log of 1.5.0 or earlier. A set of another
+// width than its partner's is a line garbled in the capture, as before.
+void test_evidence_of_another_firmware_names_the_tag_or_commit_to_build_from() {
+  LedgerReplay::Recorded recorded =
+      readOf((boot("1.5.0", "2ee422b") + withSets(OFFERED, 32)).c_str());
+  TEST_ASSERT_FALSE(recorded.found);
+  TEST_ASSERT_TRUE(recorded.otherFirmware);
+  TEST_ASSERT_EQUAL_STRING(
+      "evidence of 128 probes, firmware 1.5.0 (build 2ee422b): build replay from tag or commit "
+      "2ee422b",
+      recorded.why.c_str());
+
+  recorded = readOf((boot("1.9.0", "v1.9.0") + withSets(OFFERED, 48)).c_str());
+  TEST_ASSERT_TRUE(recorded.otherFirmware);
+  TEST_ASSERT_EQUAL_STRING(
+      "evidence of 192 probes, firmware 1.9.0 (build v1.9.0): build replay from tag or commit "
+      "v1.9.0",
+      recorded.why.c_str());
+
+  recorded = readOf((boot("1.5.0", "dev") + withSets(OFFERED, 32)).c_str());
+  TEST_ASSERT_EQUAL_STRING(
+      "evidence of 128 probes, firmware 1.5.0 (build dev): build replay from tag v1.5.0",
+      recorded.why.c_str());
+
+  recorded = readOf(withSets(OFFERED, 32).c_str());
+  TEST_ASSERT_TRUE(recorded.otherFirmware);
+  TEST_ASSERT_TRUE_MESSAGE(
+      recorded.why.find("evidence of 128 probes, a log of 1.5.0 or earlier") == 0,
+      recorded.why.c_str());
+  recorded = readOf(withSets(OFFERED, 48).c_str());
+  TEST_ASSERT_TRUE(recorded.otherFirmware);
+  TEST_ASSERT_TRUE_MESSAGE(
+      recorded.why.find("evidence of 192 probes, of a firmware the log does not name") == 0,
+      recorded.why.c_str());
+
+  // One set cut short, the other whole: garbled, not another firmware's.
+  recorded = readOf(garbled(OFFERED, "passed=FFFFFFFFFFFFFFFF8FFFF70000FF070000000000",
+                            "passed=FFFFFFFFFFFFFFFF8FFFF70000FF0700")
+                        .c_str());
+  TEST_ASSERT_FALSE(recorded.otherFirmware);
+  TEST_ASSERT_TRUE_MESSAGE(recorded.why.find("passed= has 32 digits, not 40") != std::string::npos,
+                           recorded.why.c_str());
+}
+
+// The ledger replayed is named by its BEGIN line, and each of its lines by
+// the log's line. What follows it that it does not answer for is said: the
+// evidence cleared after it ("Ledger: cleared", a report's "Ledger: empty"),
+// or a later ledger cut off before its END - an earlier ledger is never
+// replayed in silence. A clear before it, as JUDGED has, says nothing.
+void test_the_ledger_replayed_and_what_follows_it_are_said() {
+  LedgerReplay::Recorded recorded = readOf(OFFERED);
+  TEST_ASSERT_EQUAL_UINT32(1, recorded.beginLine);
+  TEST_ASSERT_EQUAL_UINT32(3, recorded.lineNumbers[0]);
+  TEST_ASSERT_EQUAL_UINT32(recorded.lines.size(), recorded.lineNumbers.size());
+  TEST_ASSERT_EQUAL_UINT32(0, recorded.later.size());
+
+  recorded = readOf(JUDGED);
+  TEST_ASSERT_EQUAL_UINT32(lineOf(JUDGED, "Ledger: BEGIN", 2), recorded.beginLine);
+  TEST_ASSERT_EQUAL_UINT32(0, recorded.later.size());
+
+  std::string log = std::string(OFFERED) + "[INFO] Ledger: cleared\n";
+  recorded = readOf(log.c_str());
+  TEST_ASSERT_TRUE(recorded.found);
+  TEST_ASSERT_EQUAL_UINT32(1, recorded.later.size());
+  TEST_ASSERT_EQUAL_STRING(
+      "line 19 says \"Ledger: cleared\" after it: the session's evidence is not this ledger's",
+      recorded.later[0].c_str());
+  log = std::string(OFFERED) + "[INFO] Report: BEGIN\n[INFO] Ledger: empty\n[INFO] Report: END\n";
+  TEST_ASSERT_EQUAL_UINT32(1, readOf(log.c_str()).later.size());
+
+  // The log ends inside a later ledger: the one before is replayed, and said.
+  log = std::string(OFFERED) + std::string(OFFERED).substr(0, std::string(OFFERED).find("[ERR"));
+  recorded = readOf(log.c_str());
+  TEST_ASSERT_TRUE(recorded.found);
+  TEST_ASSERT_EQUAL_UINT32(1, recorded.beginLine);
+  TEST_ASSERT_EQUAL_UINT32(1, recorded.later.size());
+  TEST_ASSERT_EQUAL_STRING(
+      "the ledger of line 19 is cut off before its END: the one replayed is "
+      "earlier",
+      recorded.later[0].c_str());
+}
+
+// On a difference the first pair that differs comes first, with the log's
+// line, before the log's ledger whole: the line that changed, not the block
+// to compare by eye. A line the log has more, or less, is a pair with no
+// line on one side.
+void test_a_difference_names_its_first_pair_first() {
+  LedgerReplay::Recorded recorded = readOf(OFFERED);
+  TEST_ASSERT_EQUAL_UINT32(
+      0, LedgerReplay::differences(recorded, LedgerReplay::replay(recorded)).size());
+
+  const std::string changed = garbled(OFFERED, "Z33 2364_20L explains \"DRAM 4000 bit 3\" alone=1",
+                                      "Z33 2364_20L explains \"DRAM 4000 bit 3\" alone=2");
+  recorded = readOf(changed.c_str());
+  std::vector<std::string> said =
+      LedgerReplay::differences(recorded, LedgerReplay::replay(recorded));
+  TEST_ASSERT_TRUE(said.size() > 4);
+  TEST_ASSERT_EQUAL_STRING("differs from the log, first at its line 6:", said[0].c_str());
+  TEST_ASSERT_EQUAL_STRING(
+      "  log:    [ERR ] Ledger: suspect Z33 2364_20L explains \"DRAM 4000 bit 3\" alone=2",
+      said[1].c_str());
+  TEST_ASSERT_EQUAL_STRING(
+      "  replay: [ERR ] Ledger: suspect Z33 2364_20L explains \"DRAM 4000 bit 3\" alone=1",
+      said[2].c_str());
+  TEST_ASSERT_EQUAL_STRING("the log's ledger, from line 1:", said[3].c_str());
+  TEST_ASSERT_EQUAL_UINT32(4 + recorded.lines.size(), said.size());
+
+  // Its first line, the counts: named as any other.
+  recorded = readOf(garbled(OFFERED, "suspect=4 undecided=0", "suspect=5 undecided=0").c_str());
+  said = LedgerReplay::differences(recorded, LedgerReplay::replay(recorded));
+  TEST_ASSERT_EQUAL_STRING("differs from the log, first at its line 3:", said[0].c_str());
+  TEST_ASSERT_TRUE(said[1].find("  log:    [INFO] Ledger: suspect=5 ") == 0);
+
+  // The log's last line lost: the replay has one more.
+  const std::string lost =
+      garbled(OFFERED, "[INFO] Ledger: map https://retrostack.github.io/h/?v=1&b=k",
+              "[INFO] Ledger: END\n[INFO] Ledger: map https://");
+  recorded = readOf(lost.c_str());
+  said = LedgerReplay::differences(recorded, LedgerReplay::replay(recorded));
+  TEST_ASSERT_EQUAL_STRING("differs from the log, first after its last line, 16:", said[0].c_str());
+  TEST_ASSERT_EQUAL_STRING("  log:    (no more lines)", said[1].c_str());
+  TEST_ASSERT_TRUE(
+      said[2].find("  replay: [INFO] Ledger: map https://retrostack.github.io/h/?v=1&b=k") == 0);
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_a_set_is_written_byte_by_byte_the_first_first);
@@ -537,5 +769,10 @@ int main(int, char**) {
   RUN_TEST(test_a_log_of_1_5_0_or_earlier_is_refused_for_its_version);
   RUN_TEST(test_a_swap_past_its_table_is_refused);
   RUN_TEST(test_an_earlier_ledger_is_not_replayed_for_the_last);
+  RUN_TEST(test_the_firmware_is_the_last_the_log_names_before_the_ledger);
+  RUN_TEST(test_this_tree_is_the_version_globals_cpp_has);
+  RUN_TEST(test_evidence_of_another_firmware_names_the_tag_or_commit_to_build_from);
+  RUN_TEST(test_the_ledger_replayed_and_what_follows_it_are_said);
+  RUN_TEST(test_a_difference_names_its_first_pair_first);
   return UNITY_END();
 }

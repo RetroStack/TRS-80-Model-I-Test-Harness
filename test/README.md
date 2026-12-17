@@ -136,6 +136,21 @@ c++ -std=gnu++11 -I M1TestHarness -I test/support scripts/diagnosis/replay.cpp -
 ./replay serial.log
 ```
 
+It first says what wrote the log, what replays it and which ledger it takes (1.8.0):
+`replay: log: firmware 1.7.0 build 0c36106; this tree: 1.8.0` - the last firmware and build
+the log names before the ledger, in the boot's first two lines or the report's `firmware=`
+line, and the version in `M1TestHarness/globals.cpp`, read as the tool runs (build it again
+after a checkout) - and `replay: the last ledger with evidence lines, Ledger: BEGIN at line
+1234`. A warning follows where the log goes on in a way that ledger does not answer for: a
+later ledger cut off before its `END`, or `Ledger: cleared` or `Ledger: empty` after it. On a
+difference the first pair of lines that differ comes first, with its line in the log, and
+then the log's ledger whole. The exit status is 0 for the same lines, 1 for others, 2 for a
+log without a ledger with evidence lines or with one garbled in the capture, and 3 for
+another firmware's evidence - sets of another width than this tree's, 32 digits up to 1.5.x
+- with the tag or commit to build the tool from: `evidence of 128 probes, firmware 1.5.0
+(build 2ee422b): build replay from tag or commit 2ee422b`. A release's build is its tag
+(`v1.8.0`).
+
 ## The packed texts
 
 `test_packed_text` takes every text the firmware writes as `TX("...")` from
