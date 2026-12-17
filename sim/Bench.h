@@ -31,6 +31,7 @@
 
 extern "C" {
 #include "avr_adc.h"
+#include "avr_eeprom.h"
 #include "avr_ioport.h"
 #include "avr_spi.h"
 #include "avr_twi.h"
@@ -330,6 +331,14 @@ class Bench {
     for (uint8_t i = 0; i < MEGA_PORT_COUNT; i++) {
       applyPort_(MEGA_PORTS[i], true, 0);
     }
+  }
+
+  // A byte of the Mega's 4 KB EEPROM changed from outside, as a programmer
+  // would write it: what the firmware reads at its next start - a block the
+  // store has to refuse. False for an address past the EEPROM.
+  bool pokeEeprom(uint16_t address, uint8_t value) {
+    avr_eeprom_desc_t cell = {&value, address, 1};
+    return avr_ioctl(avr_, AVR_IOCTL_EEPROM_SET, &cell) == 0;
   }
 
   // ---------------------------------------------------------------------

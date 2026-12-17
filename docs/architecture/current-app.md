@@ -125,7 +125,8 @@ what the tests found, from the evidence to the answer, is one member, a
 Three settings are kept in EEPROM as well (1.8.0): the board revision, the DRAM size chosen
 in the DRAM menu and TESTMod (`SettingsStore.h`, the bytes; `SettingsStore.cpp`, the
 EEPROM). `loadStoredSettings()` reads them in `setup()`, before the first screen, and applies
-them through their setters, which log each one that changes; a setter marks them changed
+them through their setters, which log each one that changes - and says what it found, which
+`WelcomeConsole` shows (applied, or invalid: then it waits for a button); a setter marks them changed
 (`markUnsaved()`, in the byte that holds TESTMod), and `storeChanges()`, from the
 sketch's `loop()` while the harness holds no bus (`harnessHoldsBus()`), writes the bytes that
 differ. So is what the tests found, that one member, marked as each finding lands and

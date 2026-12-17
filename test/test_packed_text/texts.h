@@ -592,6 +592,7 @@ const PlainText PLAIN_TEXTS[] = {
      "runs about 3 s. With the loopback plug, the printer port too."},
     {0xA700A8ACu, PackedTexts::T_A700A8AC, "SigGen: TEST* = LOW, bus taken, all lines float"},
     {0xA7101717u, PackedTexts::T_A7101717, "Quick probes found faults."},
+    {0xA77CCB67u, PackedTexts::T_A77CCB67, "Any: start. MENU: main menu."},
     {0xA795FB7Au, PackedTexts::T_A795FB7A, "Press any button for the map."},
     {0xA7C9FA86u, PackedTexts::T_A7C9FA86, "Testing crosstalk..."},
     {0xA83AA0CBu, PackedTexts::T_A83AA0CB, "Target: MENU, the target stays %S"},
@@ -630,6 +631,7 @@ const PlainText PLAIN_TEXTS[] = {
     {0xADAD71CAu, PackedTexts::T_ADAD71CA, "Video: judged with %s shown"},
     {0xAE0C7E74u, PackedTexts::T_AE0C7E74,
      "RESET held over 5 s, or SYS_RES* is stuck. Re-run and release promptly."},
+    {0xAE3B8601u, PackedTexts::T_AE3B8601, "Settings invalid."},
     {0xAEE45532u, PackedTexts::T_AEE45532, "Diag: target %S, without the Model I's steps"},
     {0xAF06A1E3u, PackedTexts::T_AF06A1E3, "LEFT: clear the ledger. MENU: back."},
     {0xAF83DF91u, PackedTexts::T_AF83DF91, "Sent "},
@@ -668,6 +670,7 @@ const PlainText PLAIN_TEXTS[] = {
     {0xB8377A5Eu, PackedTexts::T_B8377A5E,
      "This table assumes none: if an Expansion Interface is on the cable, set Target to Model I + "
      "EI."},
+    {0xB84742E0u, PackedTexts::T_B84742E0, "Kept: board %S, DRAM %uKB, TESTMod %S"},
     {0xB9401D04u, PackedTexts::T_B9401D04, "Report: BEGIN"},
     {0xB9DA7C86u, PackedTexts::T_B9DA7C86,
      "A bad contact, or a fault the chip's new place does not use. Clear the ledger (LEFT), swap "

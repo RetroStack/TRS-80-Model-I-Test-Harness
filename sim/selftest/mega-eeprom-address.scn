@@ -1,0 +1,4 @@
+# must fail: mega: reset | jump 0 | eeprom <address 0000-0FFF> <byte 00-FF>
+name    A byte of the EEPROM past its 4 KB
+target  nothing
+mega    eeprom 1000 00

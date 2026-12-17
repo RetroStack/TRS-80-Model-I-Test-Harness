@@ -53,7 +53,7 @@ uint8_t resultsBoard() {
 
 // Out of line: its blocks are on the stack while it runs, not under every
 // screen for as long as the harness runs (setup() is inlined into main()).
-__attribute__((noinline)) void loadStoredSettings() {
+__attribute__((noinline)) SettingsStore::Status loadStoredSettings() {
   Eeprom eeprom;
   // The results first, only checked: Diagnosis offers them, at the operator's
   // word (storedResults()). Until then the store keeps them as they are.
@@ -72,13 +72,13 @@ __attribute__((noinline)) void loadStoredSettings() {
   SettingsStore::Settings stored;
   const SettingsStore::Status status = SettingsStore::decode(block, stored);
   if (status == SettingsStore::Status::ABSENT) {
-    return;  // never stored: the harness starts as it always did
+    return status;  // never stored: the harness starts as it always did
   }
   if (status != SettingsStore::Status::VALID) {
     sayInvalid(F("settings"), status);
     // Written again, with what is set then, at the first chance loop() has.
     Globals.markUnsaved();
-    return;
+    return status;
   }
   // Each setter logs what it changes, as when the operator sets it.
   logInfo(TX("Config: stored settings applied"));
@@ -87,6 +87,7 @@ __attribute__((noinline)) void loadStoredSettings() {
     Globals.chooseDRAMSizeKB(stored.dramKB);
   }
   Globals.setTestMod(stored.testMod);
+  return status;
 }
 
 // Asked at every pass of loop(), and so between two runs of a screen's work:

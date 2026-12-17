@@ -11,7 +11,7 @@
 #include "./MainMenu.h"
 #include "./target/TargetConsole.h"
 
-WelcomeConsole::WelcomeConsole() : ConsoleScreen() {
+WelcomeConsole::WelcomeConsole(SettingsStore::Status stored) : ConsoleScreen(), _stored(stored) {
   setTitleF(F("Test Harness"));
 
   const __FlashStringHelper* buttons[] = {F("M:Main menu"), F("Any:Start")};
@@ -31,6 +31,11 @@ void WelcomeConsole::loop() {
 // the five lines of 21 characters a page that can wait holds there
 // (Paging::pageLines()): a sixth would wait for a button before the timer
 // is armed, and MENU would only turn the page.
+//
+// Settings stored but invalid take the version's line on a small panel, the
+// blank line under it on the others, and the prompt says a button starts.
+// Settings applied are said in that blank line on the others: on a small
+// panel there is no sixth line for them, and they are the main menu's rows.
 void WelcomeConsole::_executeOnce() {
   static_assert(BOOT_AUTO_FORWARD_MS == 5000, "the texts below say 5 seconds");
 
@@ -38,13 +43,24 @@ void WelcomeConsole::_executeOnce() {
   // What both layouts show.
   const PackedText harness = TX("Test Harness ");
   const PackedText overwrites = TX("Tests overwrite the Model I's memory.");
+  const PackedText invalid = TX("Settings invalid.");
+  const PackedText onAButton = TX("Any: start. MENU: main menu.");
+  const bool waits =
+      _stored != SettingsStore::Status::VALID && _stored != SettingsStore::Status::ABSENT;
   if (isSmallDisplay()) {
-    setTextInk(*this);
-    printText(*this, harness);
-    println(reinterpret_cast<const __FlashStringHelper*>(GlobalsClass::VERSION));
+    if (waits) {
+      printWrappedIn(*this, Ink::WARN, invalid);
+    } else {
+      setTextInk(*this);
+      printText(*this, harness);
+      println(reinterpret_cast<const __FlashStringHelper*>(GlobalsClass::VERSION));
+    }
     printWrappedIn(*this, Ink::WARN, overwrites);
-    printWrappedIn(*this, Ink::PROMPT, TX("Target, bus check in 5 s. MENU: main menu."));
-    _autoForward.arm(millis(), BOOT_AUTO_FORWARD_MS);
+    printWrappedIn(*this, Ink::PROMPT,
+                   waits ? onAButton : TX("Target, bus check in 5 s. MENU: main menu."));
+    if (!waits) {
+      _autoForward.arm(millis(), BOOT_AUTO_FORWARD_MS);
+    }
     return;
   }
 
@@ -56,7 +72,18 @@ void WelcomeConsole::_executeOnce() {
   setTextInk(*this);
   printText(*this, harness);
   println(reinterpret_cast<const __FlashStringHelper*>(GlobalsClass::VERSION));
-  println();
+  if (waits) {
+    printWrappedIn(*this, Ink::WARN, invalid);
+  } else if (_stored == SettingsStore::Status::VALID) {
+    // At most 47 characters: one line from 320 pixels on.
+    char kept[48];
+    formatText(kept, sizeof(kept), TX("Kept: board %S, DRAM %uKB, TESTMod %S"),
+               Globals.getBoardRevisionString(), Globals.getDRAMSizeKB(),
+               Globals.getTestModString());
+    printWrappedRam(*this, kept);
+  } else {
+    println();
+  }
   printWrapped(*this, TX("Tests the Model I through its edge connector, one feature at a time."));
   println();
 
@@ -71,15 +98,21 @@ void WelcomeConsole::_executeOnce() {
                     "press RESET on the Model I."));
   println();
 
-  printWrappedIn(*this, Ink::PROMPT, TX("They start in 5 seconds, or on a button."));
-  printWrapped(*this, TX("MENU: main menu, without them."));
+  if (waits) {
+    printWrappedIn(*this, Ink::PROMPT, onAButton);
+  } else {
+    printWrappedIn(*this, Ink::PROMPT, TX("They start in 5 seconds, or on a button."));
+    printWrapped(*this, TX("MENU: main menu, without them."));
+  }
   println();
 
   setTextInk(*this);
   printLine(*this, Text::repositoryHost());
   printLine(*this, Text::repositoryName());
 
-  _autoForward.arm(millis(), BOOT_AUTO_FORWARD_MS);
+  if (!waits) {
+    _autoForward.arm(millis(), BOOT_AUTO_FORWARD_MS);
+  }
 }
 
 // MENU leads past the start-up checks - Target, the bus check, hardware

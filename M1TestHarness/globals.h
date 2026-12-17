@@ -281,13 +281,14 @@ void keepNoOutcome(TestArea area, NoVerdict why);
 // The settings in EEPROM (SettingsStore.h), in SettingsStore.cpp. Read once,
 // at start-up before the first screen: those kept are applied through the
 // setters, which log each that changes, after one line that says where they
-// come from; an invalid block is said in one line and not used. The results
+// come from; an invalid block is said in one line and not used - the
+// Welcome page shows what it found (WelcomeConsole.h). The results
 // beside them (StoredResults.h) are only checked there: Diagnosis offers
 // them. Written from loop(), never from setup() and never while the harness
 // holds the bus - a BusScope's hold or a raw one (harnessHoldsBus()): only
 // when a setter or a record point has marked them, and then only the bytes
 // that differ, with one line in the log.
-void loadStoredSettings();
+SettingsStore::Status loadStoredSettings();
 void storeChanges();
 // Diagnosis's offer of the results stored before this start
 // (DiagnosisConsole.h). ASK: whether they add something to what the session

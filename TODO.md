@@ -204,9 +204,10 @@ Designed in `docs/`, with little or no code yet.
       where nothing takes the bus (`busMustNotBeTaken()`); since 1.8.0 the TESTMod flag (the
       main menu's TESTMod row, operator-declared; with Yes a takeover is refused while `WAIT*`
       reads LOW) and the EEPROM's settings block (`SettingsStore.h`: Board Rev, the DRAM size
-      chosen, TESTMod, applied at every start), and the tests' findings beside it
-      (`StoredResults.h`), offered on Diagnosis after a reset. Open: a role, the EI revision and the
-      lower-case flag in EEPROM, which need fields of the design; Bus Check and Signal Gen
+      chosen, TESTMod, applied at every start and shown on the Welcome page, an invalid
+      block stopping its countdown), and the tests' findings beside it (`StoredResults.h`),
+      offered on Diagnosis after a reset. Open: a role, the EI revision and the lower-case
+      flag in EEPROM, which need fields of the design; Bus Check and Signal Gen
       asking about `WAIT*` with TESTMod Yes as `BusScope` does; several units
 - [ ] Expansion Interface tests: floppy controller, printer, RS-232, and the registers
       behind a write to `37E0`-`37FF`

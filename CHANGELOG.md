@@ -108,6 +108,11 @@ new, which makes it a minor version.
   does not take the bus while `WAIT*` reads LOW. The report has a line of its own for it,
   `Report: testMod=` (Screens and messages, Report and log format, below).
 
+- **Settings that do not check out stop the start.** Where the kept settings cannot be read,
+  the Welcome page says "Settings invalid." and waits for a button instead of counting down
+  to Target and the bus check: set Board Rev, TESTMod and the DRAM size again. Kept settings
+  that were applied are shown under the version on the colour panels.
+
 - **A reset no longer forgets what the tests found.** The results, the parts ledger and a
   swap being judged are kept in the Mega's EEPROM as well, written as each verdict lands.
   After a reset - its button, a terminal opening the serial port, a power cycle - the first
@@ -861,6 +866,14 @@ new, which makes it a minor version.
   session's are stored over them. Target and the lines Bus Check found held are not kept.
   The swap page's "Leave the harness on: it remembers what failed." holds after a reset too.
 
+- The Welcome page shows what the start found kept (`WelcomeConsole`, which takes
+  `loadStoredSettings()`'s answer): `Kept: board Rev G, DRAM 16KB, TESTMod Yes` under the
+  version on the colour panels, in the blank line that was there; "Settings invalid." in
+  that line - in the version's on the 128x64 panels - and "Any: start. MENU: main menu." for
+  the countdown, which does not run. A first start, with nothing kept, is as before. A
+  revision kept from another machine meets HW Detection at the start, which says it does
+  not fit.
+
 ### Report and log format
 
 - The report's ledger has its map lines. 1.6.0 ended every ledger with a `Ledger: map` line
@@ -1405,6 +1418,12 @@ new, which makes it a minor version.
   reset - in the OLED set too, whose heap and stack it holds to ram-ledger-report's
   figures. `stored-results-forgotten`: LEFT, the start's ledger and report, and a second
   reset offers nothing.
+
+- `stored-settings-at-start`: Rev D kept on a Rev G - the start applies it and HW Detection
+  says it does not fit; then a programmer's byte makes the block invalid
+  (`mega eeprom 0002 02`), and the start says so and waits for a button. The bench's new
+  step, `mega eeprom <address> <byte>`, writes a byte of the Mega's EEPROM from outside; a
+  selftest holds its address to the 4 KB.
 
 ### Repository set-up
 

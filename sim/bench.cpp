@@ -218,7 +218,7 @@ const char* usageOf(const std::string& verb) {
       {"refresh", "refresh: below <microseconds 1-1000000>"},
       {"ram", "ram: used below <bytes 1-8192> [oled <bytes 1-8192>]"},
       {"trace", "trace: start <name of letters, digits, - and _> | stop"},
-      {"mega", "mega: reset | jump 0"},
+      {"mega", "mega: reset | jump 0 | eeprom <address 0000-0FFF> <byte 00-FF>"},
       {"joystick",
        "joystick: fitted | centre | up | down | left | right | up-left | up-right | down-left | "
        "down-right | press | release"},
@@ -999,6 +999,13 @@ class Run {
     }
     if (parts.size() == 3 && parts[1] == "jump" && parts[2] == "0") {
       bench_->jumpToStart();
+      return Verdict::PASS;
+    }
+    uint16_t address = 0;
+    uint16_t value = 0;
+    if (parts.size() == 4 && parts[1] == "eeprom" && hexWordOf(parts[2], address) &&
+        address < 0x1000 && parts[3].size() == 2 && hexWordOf("00" + parts[3], value) &&
+        bench_->pokeEeprom(address, (uint8_t)value)) {
       return Verdict::PASS;
     }
     return usage_("mega");

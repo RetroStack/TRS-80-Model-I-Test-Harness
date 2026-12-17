@@ -117,9 +117,10 @@ another Target forgets them.
 ## Start-up
 
 1. **Logo.** Five seconds, or until a button is pressed.
-2. **Welcome.** Says that tests overwrite the Model I's memory and what comes next. It
-   moves on after five seconds or on a button. **MENU goes straight to the main menu**
-   without the steps below - for a harness that is not plugged in yet.
+2. **Welcome.** Says that tests overwrite the Model I's memory and what comes next, and on
+   the colour panels the settings kept from before (below). It moves on after five seconds
+   or on a button. **MENU goes straight to the main menu** without the steps below - for a
+   harness that is not plugged in yet.
 3. **Target**, described below: what is on the cable. It moves on after five seconds or on
    a button, and waits for you where its answer changes what the harness does to the bus.
 4. **Bus Check**, described below. It needs you: it asks you to press RESET on the Model I.
@@ -135,13 +136,19 @@ been detected. Fix the cause and run Bus Check and HW Detection from the menu.
 
 **Your settings are kept** (1.8.0): Board Rev, the size you chose in DRAM > DRAM Size and
 TESTMod are written to the harness's own memory (the Mega's EEPROM) once you change one,
-and set again before the Welcome page at every start - after a power cycle too. The log
-says `Config: stored settings applied`, then each setting as it changes. Target is asked
+and set again before the Welcome page at every start - after a power cycle too. The
+colour panels say so under the version, `Kept: board Rev G, DRAM 16KB, TESTMod Yes`; on
+the small panels the main menu's rows show them. The log says `Config: stored settings
+applied`, then each setting as it changes. A board revision kept from another machine is
+caught by the start's HW Detection where pin 39 or RAS* and CAS* do not fit it, as one you
+set: "does not fit" (see [HW Detection](#hw-detection)). Target is asked
 again at every start, and the lower-case modification starts afresh. What the tests found
 is kept too, and offered on [Diagnosis](#diagnosis). If
 what is kept cannot be read - written by a firmware with another layout, or damaged - the
 log says `Config: stored settings invalid (crc), not used` (or `magic`, `version`,
-`field`), the defaults stay, and what is set is written again.
+`field`), the defaults stay, and what is set is written again. The Welcome page says
+"Settings invalid." and **does not move on by itself**: set Board Rev, TESTMod and the DRAM
+size again - any button goes on to Target, MENU to the main menu.
 
 ## Board Rev
 

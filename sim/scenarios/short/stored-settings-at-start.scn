@@ -1,0 +1,49 @@
+name    Rev G: the settings kept in EEPROM at the start - a revision the board contradicts is warned of; a block that does not check out is said, and the start waits for a button
+
+# The start applies the settings kept in EEPROM before the Welcome page,
+# which says what they are, and counts down to Target as always
+# (settings-kept). A revision kept from another machine reaches the start's
+# HW Detection, which finds that pin 39 does not fit it and warns, as for
+# one the operator set (revision-does-not-fit). A block that does not check
+# out - here a programmer's write puts another version in it - is said in one
+# line and not used; the Welcome page says so too, and waits for a button:
+# the operator sets the settings again before a test runs. What is set is
+# written over it.
+
+target  model-i revg
+wait    "opening screen 'Test Harness'" 10000
+press   MENU
+wait    "opening screen 'Main Menu'" 10000
+select  "Board Rev"
+wait    "opening screen 'Board Rev'" 5000
+select  "Rev D"
+expect  "Config: board revision Unknown -> Rev D" 5000
+wait    "opening screen 'Main Menu'" 5000
+expect  "Config: EEPROM written, " 5000
+
+restart allowed
+mega    reset
+expect  "Config: stored settings applied" 10000
+expect  "Config: board revision Unknown -> Rev D" 1000
+wait    "opening screen 'Test Harness'" 10000
+wait    "opening screen 'Target'" 10000
+expect  "Detect: revision hint: Rev G (answers=1 pin39low=1 rasCasHeld=0/1 bit6=0/1)" 90000
+expect  "Detect: board revision is set to Rev D, which does not fit" 5000
+wait    "opening screen 'Main Menu'" 90000
+refuse  "Config: board revision Rev D ->"
+
+restart allowed
+mega    eeprom 0002 02
+mega    reset
+expect  "[WARN] Config: stored settings invalid (version), not used" 10000
+wait    "opening screen 'Test Harness'" 10000
+expect  "Config: EEPROM written, " 5000
+run     8000
+atmost  "opening screen 'Target'" 1
+press   RIGHT
+wait    "opening screen 'Target'" 5000
+wait    "opening screen 'Main Menu'" 90000
+
+rules   clean
+fights  none
+refresh below 1750

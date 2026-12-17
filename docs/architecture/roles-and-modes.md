@@ -201,6 +201,16 @@ stands where a `RoleConsole` was to go. What a stored role would add to it:
 - Stored role has an unmet safety precondition (loop-through with an unknown EI revision) ->
   **no auto-forward**, require explicit confirmation.
 
+**As built (1.8.0)** for the settings the harness keeps (below): `WelcomeConsole` stands for
+the page. Applied, they are one line under the version on the colour panels (`Kept: board
+Rev G, DRAM 16KB, TESTMod Yes`), and the countdown runs; the 128x64 page has no sixth line,
+and the main menu's rows show them. Absent - a first start - nothing changes: the
+countdown runs, as before 1.8.0 (not the design's "no auto-forward": a start with nothing
+stored is today's start). Invalid: "Settings invalid." on every panel and no auto-forward;
+any button goes on to Target, MENU to the main menu, as always - the operator sets them
+again. A stored revision the board contradicts is HW Detection's "does not fit" at the
+start, the signal there was (`RevisionHints::contradicts()`, C133).
+
 ### EEPROM layout
 
 4 KB, entirely unused today.

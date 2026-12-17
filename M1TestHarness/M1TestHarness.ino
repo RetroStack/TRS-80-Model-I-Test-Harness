@@ -237,7 +237,7 @@ void setup() {
   // The settings kept from before (SettingsStore.h), before the first screen
   // and so before anything takes the bus. Only read here: setup() writes
   // nothing to the EEPROM.
-  loadStoredSettings();
+  const SettingsStore::Status stored = loadStoredSettings();
 
   // The logo, for HARNESS_BOOT_LOGO_MS or until a button is pressed.
   drawLogo(displayProvider.getGFX(), displayProvider.getScreenWidth(),
@@ -252,7 +252,7 @@ void setup() {
   logInfo(TX("Boot: free RAM %u bytes"), freeRamBytes());
 
   // Start with the welcome console
-  Screen* first = makeScreen<WelcomeConsole>();
+  Screen* first = makeScreen<WelcomeConsole>(stored);
   if (first == nullptr) {
     // Nothing can be shown. The failure is already on the serial port;
     // the LED is the only other way to say so.
