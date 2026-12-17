@@ -197,8 +197,8 @@ inline Tally tallyOf(const FaultDictionary::Dictionary& dictionary, const Verdic
     const uint16_t end = (uint16_t)(first + FaultDictionary::classSize(dictionary, fault));
     const Verdict verdict = verdicts.of(fault);
     if (verdict != Verdict::OPEN) {
-      for (uint16_t m = first; m < end; m++) {
-        const FaultDictionary::Member member = FaultDictionary::memberAt(dictionary, m);
+      for (uint16_t m = first; m < end;) {
+        const FaultDictionary::Member member = FaultDictionary::readMember(dictionary, m);
         if (member.part == part) {
           uint8_t& count = verdict == Verdict::CLEARED   ? tally.cleared
                            : verdict == Verdict::SUSPECT ? tally.suspect
@@ -265,8 +265,8 @@ inline PartState stateOf(const FaultDictionary::Dictionary& dictionary, const Ve
 inline bool classHasPart(const FaultDictionary::Dictionary& dictionary, uint16_t fault,
                          uint8_t part) {
   const uint16_t end = FaultDictionary::firstMemberOf(dictionary, (uint16_t)(fault + 1));
-  for (uint16_t m = FaultDictionary::firstMemberOf(dictionary, fault); m < end; m++) {
-    if (FaultDictionary::memberAt(dictionary, m).part == part) {
+  for (uint16_t m = FaultDictionary::firstMemberOf(dictionary, fault); m < end;) {
+    if (FaultDictionary::readMember(dictionary, m).part == part) {
       return true;
     }
   }
@@ -417,8 +417,8 @@ inline Test nextTest(const FaultDictionary::Dictionary& dictionary, const Eviden
     const Verdict verdict = verdicts.of(fault);
     if (verdict != Verdict::CLEARED) {
       uint16_t faults = 0;
-      for (uint16_t m = first; m < end; m++) {
-        faults = (uint16_t)(faults + FaultDictionary::memberAt(dictionary, m).faults);
+      for (uint16_t m = first; m < end;) {
+        faults = (uint16_t)(faults + FaultDictionary::readMember(dictionary, m).faults);
       }
       Probes::Set fails;
       FaultDictionary::probesOf(dictionary, fault, fails);

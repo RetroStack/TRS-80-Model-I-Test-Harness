@@ -24,6 +24,7 @@
 
 #include <stdint.h>
 
+#include "./Bits.h"
 #include "./FlashData.h"
 #include "./FlashList.h"
 #include "./Probes.h"
@@ -110,15 +111,33 @@ struct Member {
   uint8_t faults;  // how many of the part's faults are in the class
 };
 
-// The probes of a class are stored without the bytes of its set that are 0:
-// a header of PROBE_HEADER bytes, then the set's other bytes in order. The
-// header, little-endian, holds in its low 20 bits which bytes of the set
-// follow (bit i for byte i) and in its top 4 bits how many, so a class is
-// passed over by reading its last byte.
-const uint8_t PROBE_HEADER = 3;
-static_assert(Probes::Set::BYTES > 8 * (PROBE_HEADER - 1) && Probes::Set::BYTES <= 8 * PROBE_HEADER,
-              "probesOf() reads a header of three bytes, the last one not full");
-static_assert(Probes::Set::BYTES <= 20, "a class's header has 20 bits for the bytes of its set");
+// The members of the classes are stored one after another, a class's in
+// the order of their parts, in one to three bytes each (readMember()):
+//  - a part with one fault in the class is its number, below the table's
+//    part count;
+//  - with more, a code comes first - the part count plus the faults less 2
+//    (countCode()) - and then the part's number;
+//  - with too many for the codes below 255, MANY_FAULTS, the part's number
+//    and how many.
+const uint8_t MANY_FAULTS = 255;
+
+// The code of a member with `faults` faults, 2 or more, in a table of
+// `partCount` parts.
+constexpr uint8_t countCode(uint8_t partCount, uint8_t faults) {
+  return partCount + faults - 2 < MANY_FAULTS ? (uint8_t)(partCount + faults - 2) : MANY_FAULTS;
+}
+
+// The probes of a class are stored without the bytes of its set that are 0.
+// Some bytes of a set are 0 in every class of a table. The table's records
+// begin with PROBE_FORMAT bytes: how many bytes a class's header has, then
+// which bytes of a set a class of the table can have - three bytes,
+// little-endian, bit i for byte i. A class's header has a bit for each of
+// those bytes in their order, bit 0 of its first byte for the first, set
+// where the class has the byte; the bytes follow in that order. A class is
+// passed over by counting its header's bits.
+const uint8_t PROBE_FORMAT = 4;
+const uint8_t PROBE_HEADER_MOST = 3;
+static_assert(Probes::Set::BYTES <= 8 * PROBE_HEADER_MOST, "a header has a bit for every byte");
 
 // Where a walk through a table stands: class `at` begins at `offset`.
 struct Cursor {
@@ -137,12 +156,12 @@ struct Cursor {
 struct Dictionary {
   uint_farptr_t parts;        // partCount PackedParts
   const char* values;         // every value, each ended by its 0 (DictionaryValues.h)
-  uint_farptr_t classProbes;  // classCount records, see PROBE_HEADER
-  uint_farptr_t classSizes;   // classCount bytes: how many members each class has
-  uint_farptr_t members;      // Members, the classes' one after another
+  uint_farptr_t classProbes;  // PROBE_FORMAT, then classCount records
+  uint_farptr_t classSizes;   // classCount bytes: how many bytes of `members` each class has
+  uint_farptr_t members;      // the classes' members one after another, see MANY_FAULTS
   uint8_t partCount;
   uint16_t classCount;
-  mutable Cursor probeCursor;   // into classProbes
+  mutable Cursor probeCursor;   // into classProbes' records
   mutable Cursor memberCursor;  // into members
 };
 
@@ -182,50 +201,93 @@ inline void valueOf(const Dictionary& dictionary, const Part& part, char* out, u
 // The probes a class fails.
 __attribute__((noinline)) inline void probesOf(const Dictionary& dictionary, uint16_t fault,
                                                Probes::Set& out) {
+  const uint_farptr_t records = dictionary.classProbes + PROBE_FORMAT;
+  const uint8_t header = pgm_read_byte_far(dictionary.classProbes);
   Cursor& cursor = dictionary.probeCursor;
   if (fault < cursor.at) {
     cursor.at = 0;
     cursor.offset = 0;
   }
   while (cursor.at < fault) {
-    const uint8_t last = pgm_read_byte_far(dictionary.classProbes + cursor.offset + 2);
-    cursor.offset = (uint16_t)(cursor.offset + PROBE_HEADER + (last >> 4));
+    uint8_t length = header;
+    for (uint8_t i = 0; i < header; i++) {
+      length = (uint8_t)(length + bitCount(pgm_read_byte_far(records + cursor.offset + i)));
+    }
+    cursor.offset = (uint16_t)(cursor.offset + length);
     cursor.at++;
   }
-  // The header, then the bytes it keeps, in one copy; then each byte of the
-  // set from the next kept byte where the header's bit says so.
-  uint8_t record[PROBE_HEADER + Probes::Set::BYTES];
-  const uint_farptr_t at = dictionary.classProbes + cursor.offset;
-  memcpy_PF(record, at, (size_t)(PROBE_HEADER + (pgm_read_byte_far(at + 2) >> 4)));
-  const uint8_t* next = record + PROBE_HEADER;
-  uint8_t* bits = out.bits;
-  for (uint8_t byte = 0; byte < PROBE_HEADER; byte++) {
-    uint8_t mask = record[byte];
-    uint8_t count = byte < PROBE_HEADER - 1 ? 8 : (uint8_t)(Probes::Set::BYTES - 16);
-    do {
-      *bits++ = (mask & 1) != 0 ? *next++ : 0;
-      mask = (uint8_t)(mask >> 1);
-    } while (--count != 0);
+  // The header's bits, then each byte of the set: from the next stored byte
+  // where the table has the byte and the class's bit says so, else 0. Both
+  // little-endian, as the AVR and the hosts are.
+  uint_farptr_t at = records + cursor.offset;
+  uint32_t has = 0;
+  memcpy_PF(&has, at, header);
+  at += header;
+  uint32_t bytes = 0;
+  memcpy_PF(&bytes, dictionary.classProbes + 1, PROBE_FORMAT - 1);
+  for (uint8_t i = 0; i < Probes::Set::BYTES; i++) {
+    uint8_t value = 0;
+    if ((bytes & 1) != 0) {
+      if ((has & 1) != 0) {
+        value = pgm_read_byte_far(at++);
+      }
+      has >>= 1;
+    }
+    bytes >>= 1;
+    out.bits[i] = value;
   }
 }
 
 #ifndef __AVR__
-// A class's record as the generator writes it, into `out`; returns its
-// length. For the host tests that build tables of their own.
-inline uint8_t packProbes(const Probes::Set& set, uint8_t* out) {
-  uint32_t mask = 0;
-  uint8_t kept = 0;
+// The beginning of a table's records as the generator writes it, into `out`:
+// PROBE_FORMAT bytes. For the host tests that build tables of their own.
+inline void packProbeFormat(uint32_t probeBytes, uint8_t probeHeader, uint8_t* out) {
+  out[0] = probeHeader;
+  out[1] = (uint8_t)probeBytes;
+  out[2] = (uint8_t)(probeBytes >> 8);
+  out[3] = (uint8_t)(probeBytes >> 16);
+}
+
+// A class's record as the generator writes it for a table whose classes have
+// the bytes `probeBytes` of a set, with a header of `probeHeader` bytes, into
+// `out`; returns its length.
+inline uint8_t packProbes(const Probes::Set& set, uint32_t probeBytes, uint8_t probeHeader,
+                          uint8_t* out) {
+  uint32_t has = 0;
+  uint8_t bit = 0;
+  uint8_t length = probeHeader;
   for (uint8_t i = 0; i < Probes::Set::BYTES; i++) {
-    if (set.bits[i] != 0) {
-      mask |= (uint32_t)1 << i;
-      out[PROBE_HEADER + kept++] = set.bits[i];
+    if (((probeBytes >> i) & 1) != 0) {
+      if (set.bits[i] != 0) {
+        has |= (uint32_t)1 << bit;
+        out[length++] = set.bits[i];
+      }
+      bit++;
     }
   }
-  mask |= (uint32_t)kept << 20;
-  out[0] = (uint8_t)mask;
-  out[1] = (uint8_t)(mask >> 8);
-  out[2] = (uint8_t)(mask >> 16);
-  return (uint8_t)(PROBE_HEADER + kept);
+  for (uint8_t i = 0; i < probeHeader; i++) {
+    out[i] = (uint8_t)(has >> (8 * i));
+  }
+  return length;
+}
+
+// Every byte of a set: a table built by hand with packProbes().
+const uint32_t EVERY_PROBE_BYTE = ((uint32_t)1 << Probes::Set::BYTES) - 1;
+
+// A member as the generator writes it in a table of `partCount` parts, into
+// `out`; returns its length.
+inline uint8_t packMember(uint8_t part, uint8_t faults, uint8_t partCount, uint8_t* out) {
+  if (faults == 1) {
+    out[0] = part;
+    return 1;
+  }
+  out[0] = countCode(partCount, faults);
+  out[1] = part;
+  if (out[0] != MANY_FAULTS) {
+    return 2;
+  }
+  out[2] = faults;
+  return 3;
 }
 #endif
 
@@ -236,14 +298,15 @@ inline bool fails(const Dictionary& dictionary, uint16_t fault, uint8_t probe) {
   return set.has(probe);
 }
 
-// How many members a class has: a loop that goes through the classes in
-// order adds them up from 0, which is faster than asking firstMemberOf().
+// How many bytes of the members a class has: a loop that goes through the
+// classes in order adds them up from 0, which is faster than asking
+// firstMemberOf().
 inline uint8_t classSize(const Dictionary& dictionary, uint16_t fault) {
   return pgm_read_byte_far(dictionary.classSizes + fault);
 }
 
-// The members of a class are members[first] to members[end - 1], where end
-// is the first of the next class.
+// The members of a class are those from its first byte of the members up to
+// the first of the next class, read with readMember().
 __attribute__((noinline)) inline uint16_t firstMemberOf(const Dictionary& dictionary,
                                                         uint16_t fault) {
   Cursor& cursor = dictionary.memberCursor;
@@ -264,9 +327,23 @@ __attribute__((noinline)) inline uint16_t firstMemberOf(const Dictionary& dictio
   return cursor.offset;
 }
 
-inline Member memberAt(const Dictionary& dictionary, uint16_t index) {
-  Member member;
-  memcpy_PF(&member, dictionary.members + (uint32_t)index * sizeof(member), sizeof(member));
+// The member at byte `at` of the members; `at` moves on past it.
+__attribute__((noinline)) inline Member readMember(const Dictionary& dictionary, uint16_t& at) {
+  const uint_farptr_t from = dictionary.members + at;
+  const uint8_t code = pgm_read_byte_far(from);
+  Member member = {code, 1};
+  uint8_t length = 1;
+  if (code >= dictionary.partCount) {
+    member.part = pgm_read_byte_far(from + 1);
+    length = 2;
+    if (code != MANY_FAULTS) {
+      member.faults = (uint8_t)(code - dictionary.partCount + 2);
+    } else {
+      member.faults = pgm_read_byte_far(from + 2);
+      length = 3;
+    }
+  }
+  at = (uint16_t)(at + length);
   return member;
 }
 

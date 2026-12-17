@@ -239,6 +239,10 @@ LISTED = re.compile(r"^(Z|Q|Y)\d+$")
 # nothing changes, and the part would only take one of the 255 numbers.
 PULL_OPEN = re.compile(r"^(pin \d+ )?pull-(up|down) open$")
 
+# A member of a class with more faults of its part than the codes below this
+# one can count (FaultDictionary::MANY_FAULTS).
+MANY_FAULTS = 255
+
 
 def fail(message):
     sys.exit("gen_dictionary.py: " + message)
@@ -407,8 +411,8 @@ def dictionary_of(parts, evidence_of_sheet):
               if (part["faults"] or part["unsettled"] or LISTED.match(part["ref"]))
               and part not in quiet]
     listed.sort(key=lambda part: (BOARDS.index(part["board"]), natural(part["ref"])))
-    if len(listed) > 255:
-        fail("more than 255 parts: FaultDictionary::Member counts them in a byte")
+    if len(listed) > MANY_FAULTS:
+        fail("more than 255 parts: a member names its part in a byte below 255")
     classes = collections.defaultdict(lambda: collections.Counter())
     for index, part in enumerate(listed):
         part["index"] = index
@@ -434,22 +438,43 @@ def flash_value(part):
     return "" if part["value"] in ("~", "-") else part["value"]
 
 
-def probe_record(probes):
-    """A class's probes as FaultDictionary.h stores them: a 3-byte header, its
-    low 20 bits which bytes of the set follow and its top 4 bits how many, then
-    those bytes."""
-    width = (PROBE_COUNT + 7) // 8
-    if width > 20:
-        fail("more than 160 probes: a class's header has 20 bits for the bytes of its set")
-    data = bytearray(width)
+def set_bytes(probes):
+    """A set of probes as the bytes of a Probes::Set."""
+    data = bytearray((PROBE_COUNT + 7) // 8)
     for probe in probes:
         data[probe >> 3] |= 1 << (probe & 7)
-    kept = [byte for byte in data if byte]
-    mask = sum(1 << i for i, byte in enumerate(data) if byte)
-    if len(kept) > 15:
-        fail("a class with more than 15 bytes of probes: its header counts them in 4 bits")
-    header = mask | (len(kept) << 20)
-    return bytes([header & 0xFF, (header >> 8) & 0xFF, header >> 16]) + bytes(kept)
+    return data
+
+
+def probe_bytes(classes):
+    """The bytes of a set that a class of the table has, bit i for byte i, and
+    how many bytes a class's header has: a bit for each of them."""
+    if (PROBE_COUNT + 7) // 8 > 24:
+        fail("more than 192 probes: a class's header has 24 bits at most")
+    used = 0
+    for probes, _ in classes:
+        used |= sum(1 << i for i, byte in enumerate(set_bytes(probes)) if byte)
+    return used, (bin(used).count("1") + 7) // 8
+
+
+def probe_record(probes, used, header):
+    """A class's probes as FaultDictionary.h stores them: `header` bytes, a bit
+    for each byte of `used` in their order, set where the class has it, then
+    those bytes."""
+    data = set_bytes(probes)
+    places = [i for i in range(len(data)) if used >> i & 1]
+    has = sum(1 << n for n, i in enumerate(places) if data[i])
+    return bytes((has >> (8 * k)) & 0xFF for k in range(header)) + \
+        bytes(data[i] for i in places if data[i])
+
+
+def member_record(part, faults, part_count):
+    """A member as FaultDictionary.h stores it: the part's number with one
+    fault, else a code of the faults, or MANY_FAULTS and the count after it."""
+    if faults == 1:
+        return [part]
+    code = part_count + faults - 2
+    return [code, part] if code < MANY_FAULTS else [MANY_FAULTS, part, faults]
 
 
 def shared_values(parts):
@@ -524,26 +549,38 @@ def header_text(machine, listed, classes, digest, values):
     lines.append("#endif")
     lines.append("")
     lines.append("const uint16_t CLASS_COUNT = %d;" % len(classes))
-    records = [probe_record(probes) for probes, _ in classes]
-    lines.append("// Each class: the header, then the bytes of its set that are not 0")
-    lines.append("// (FaultDictionary::PROBE_HEADER).")
+    used, header = probe_bytes(classes)
+    records = [bytes([header, used & 0xFF, (used >> 8) & 0xFF, used >> 16])]
+    records += [probe_record(probes, used, header) for probes, _ in classes]
+    lines.append("// First how many bytes each class's header has; then, in three bytes, which")
+    lines.append("// bytes of a set of probes a class here can have, bit i for byte i (here %s)." %
+                 ranges([i for i in range(24) if used >> i & 1]))
+    lines.append("// Then each class: its header, a bit for each of those bytes in their order,")
+    lines.append("// set where the class has it, then those bytes (FaultDictionary::PROBE_FORMAT).")
     lines.append("const uint8_t CLASS_PROBES[%d] FAR_FLASH = {" % sum(len(r) for r in records))
     for record in records:
         lines.append("    " + " ".join("0x%02X," % byte for byte in record))
     lines.append("};")
     lines.append("")
-    sizes, members = [], []
+    sizes, streams = [], []
     for _, counts in classes:
-        if len(counts) > 255:
-            fail("a class of more than 255 parts: its size is a byte")
-        sizes.append(len(counts))
-        for index in sorted(counts):
-            members.append("{%d, %d}" % (index, counts[index]))
+        stream = [byte for index in sorted(counts)
+                  for byte in member_record(index, counts[index], len(listed))]
+        if len(stream) > 255:
+            fail("a class of more than 255 bytes of members: its size is a byte")
+        sizes.append(len(stream))
+        streams.append(stream)
+    lines.append("// How many bytes of MEMBERS each class has.")
     lines.append("const uint8_t CLASS_SIZES[CLASS_COUNT] FAR_FLASH = {%s};" %
                  ", ".join(str(size) for size in sizes))
     lines.append("")
-    lines.append("const FaultDictionary::Member MEMBERS[%d] FAR_FLASH = {%s};" %
-                 (len(members), ", ".join(members)))
+    lines.append("// The parts of each class, one class after the other: a part with one fault in")
+    lines.append("// it is its number; with more, PART_COUNT plus the faults less 2 comes first,")
+    lines.append("// then the number; or 255, the number and how many (FaultDictionary::MANY_FAULTS).")
+    lines.append("const uint8_t MEMBERS[%d] FAR_FLASH = {" % sum(len(x) for x in streams))
+    for stream in streams:
+        lines.append("    " + " ".join("%d," % byte for byte in stream))
+    lines.append("};")
     lines.append("")
     lines.append("// The tables as one thing. Nothing of it is kept in RAM; four of them are")
     lines.append("// in far flash (FlashData.h).")
