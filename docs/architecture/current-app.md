@@ -48,7 +48,7 @@ Folders under `M1TestHarness/screens/` follow the main menu. Titles are the menu
 | Video | `video/VideoMenu` | `video/ScreenMirror`, `common/MemoryViewerConsole(VIDEO_RAM)`, `common/RAMTestSuiteConsole(VRAM)`, `common/RamSingleTestMenu(VRAM)`, `video/VideoTestScreensMenu` |
 | Keyboard | `keyboard/KeyboardTester` | - (its Done page is drawn in place of the view) |
 | Advanced | `advanced/AdvancedMenu` | `advanced/SignalOscilloscope`, `advanced/SignalGeneratorMenu` |
-| Exp Interface | `expansion/ExpansionMenu` | `expansion/EiCheckConsole`, `expansion/EiCheckConsole(Mode::ASK)` and from there `Mode::WRITES` (EI Writes), `common/RAMTestSuiteConsole(EI_RAM)` |
+| Exp Interface | `expansion/ExpansionMenu` | `expansion/EiCheckConsole`, `expansion/EiCheckConsole(Mode::ASK)` and from there `Mode::WRITES` (EI Writes), `common/RAMTestSuiteConsole(EI_RAM)`, `expansion/EiCheckConsole(Mode::SCAN)` (Port Scan) |
 | About | `about/AboutConsole` | - |
 | Shield Test | `shield/ShieldTestConsole` | - |
 | Help | `about/AboutConsole`, its `HELP` mode | - |
@@ -74,6 +74,7 @@ with the takeover, and releases exactly once.
 | `target/TargetConsole` | Once, for three reads; not at all when it hears the outward connector of an Expansion Interface | On | Reads the ROM's place, the keyboard port, `37E0` (which answers the interface's clock). Where those found nothing and no data line is held, writes two cells at `8000`, at `C000` and at `4000` and puts them back (`TargetMemory.h`) |
 | `expansion/EiCheckConsole` | Once, about two seconds | On | Reads `37E0`-`37FF` (and `37E1-37E3` twice each, for the aliases - three times where the clock ticks between the two), and ports `E8-EF` with IN cycles (the RS-232 card); writes fifteen cells of each bank of the interface's RAM that answers and puts them back. No write to `37E0`-`37FF` |
 | `expansion/EiCheckConsole`, EI Writes (`Mode::WRITES`) | Once, about ten seconds, after the operator agreed (`Mode::ASK`) | On | Writes the floppy controller's registers, the drive select (each drive in turn, which starts the motor timer), `37E4`, and with the loopback plug the printer latch - only what `EiWriteList.h` lists (constraints, section 14); leaves them cleared |
+| `expansion/EiCheckConsole`, Port Scan (`Mode::SCAN`) | Once, about 55 ms, taken again up to twice where the ROM canary does not agree (`acquireTrusted()`) | On | IN cycles at every port `00`-`FF`, two each (the data lines pulled low, then high); writes nothing |
 | `RAMTestSuiteConsole(EI_RAM)` | Briefly for its introduction (two cells per bank, put back), then for the whole run | On | Overwrites `8000`-`FFFF`, or the bank of it that answers |
 | `MemoryViewerConsole` | Per page shown, and once for a dump | On | Reads only |
 | `RAMTestSuiteConsole(DRAM)`, `(VRAM)` | For the whole run, minutes; a soak for every lap until MENU, hours if left | On | Overwrites its range many times |
@@ -164,7 +165,7 @@ without an Arduino dependency, which the host tests compile as it is:
 | `EiChecks.h` | The Expansion Interface's clock, its interrupt line and its RAM: what a bus with nothing on it cannot pass | EI Check, EI RAM |
 | `EiWrites.h`, `EiWriteList.h` | EI Writes: the sequence, as a template over the bus, and the one list of what it may write | EI Writes; the bench's rule `latch-write` |
 | `WriteGuard.h` | Which memory writes may be made at all: none in the keyboard's window, in the interface's block only what `EiWriteList.h` lists | `Model1Io::write()`, so every check's writes but the RAM suites' |
-| `Rs232Check.h`, `EiAliases.h` | What the RS-232 card's ports read, and whether that is no card, a card, or a card that answers oddly; whether `37E1-37E3` answer as `37E0` | EI Check |
+| `Rs232Check.h`, `EiAliases.h` | What the RS-232 card's ports read, and whether that is no card, a card, or a card that answers oddly, and what its `E8` and `EA` say bit by bit; every port's read for the port scan; whether `37E1-37E3` answer as `37E0` | EI Check, Port Scan |
 | `KeyboardEvidence.h` | The keyboard's rows and columns from the keys seen, the Done page's lines and ticks, and what that gives the ledger | Keyboard test |
 | `Soak.h` | A soak's laps, failing laps, and the minutes of the first and last failing one | The RAM suites |
 | `MapLink.h`, `LedgerMap.h`, `PartRef.h` | A board's link to RetroStack's map (format v1), and one board of the judged ledger as the map and the link need it; a part's reference as its letters and number, as all who read one read it | `Ledger.cpp`, the board map, `replay.cpp` |

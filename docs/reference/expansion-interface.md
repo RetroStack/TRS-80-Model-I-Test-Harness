@@ -215,7 +215,10 @@ power switch.
 
 ### RS-232 registers
 
-No code in this repository touches these ports. Two descriptions exist, they describe two
+EI Check reads these ports with IN cycles only (`Rs232Check.h`) and writes none. Since 1.8.0
+it names the bits of `0xE8` and `0xEA` where a card answers, by the positions (b) below and
+the emulator's `serial.rs` agree on - each bit as it reads, its polarity not judged - and Exp
+Interface > Port Scan reads every port the same way. Two descriptions exist, they describe two
 different cards, and neither has been checked against hardware from here. **Verify against
 the manual of the card actually fitted before building a test on either.**
 

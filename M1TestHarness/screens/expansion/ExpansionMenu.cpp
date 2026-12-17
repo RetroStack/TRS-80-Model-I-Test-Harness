@@ -15,9 +15,9 @@
 ExpansionMenu::ExpansionMenu() : MenuScreen() {
   setMenuFooter(*this);
   setTitleF(ScreenName::expInterface());
-  const __FlashStringHelper* menuItems[] = {ScreenName::eiCheck(), ScreenName::eiWrites(),
-                                            ScreenName::eiRam(), ScreenName::eiSingle(),
-                                            ScreenName::eiViewer()};
+  const __FlashStringHelper* menuItems[] = {ScreenName::eiCheck(),  ScreenName::eiWrites(),
+                                            ScreenName::eiRam(),    ScreenName::eiSingle(),
+                                            ScreenName::eiViewer(), ScreenName::portScan()};
   static_assert(countOf(menuItems) == ITEM_COUNT, "menu items and Item enum differ");
   setMenuItemsF(menuItems, countOf(menuItems));
   _setSelectedMenuItemIndex(Globals.getMenuItem(MenuId::EXPANSION));  // where it was left
@@ -45,6 +45,9 @@ Screen* ExpansionMenu::_getSelectedMenuItemScreen(int index) {
 
     case ITEM_VIEWER:
       return makeScreen<MemoryViewerConsole>(MemoryViewer::Region::EI_RAM);
+
+    case ITEM_SCAN:  // reads every port; not asked first: a read of a few ms
+      return makeScreen<EiCheckConsole>(EiCheckConsole::Mode::SCAN, false);
 
     case ITEM_BACK:
       return makeScreen<MainMenu>();

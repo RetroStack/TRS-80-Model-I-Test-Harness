@@ -155,9 +155,11 @@ API a port would build on. Building any of them is a separate decision.
       are there for the ranges the application knows: one algorithm on the configured range
       (DRAM > DRAM Single, Video > VRAM Single), and RIGHT in a viewer sends its region to
       the serial port.
-- [ ] **Port tools** - read a port, write a port, scan all ports, show the RS-232 card's
-      registers (`ports_th.cpp`; `Model1::readIO`, `writeIO`). The RS-232 register tables are
-      preserved in [docs/reference/expansion-interface.md](docs/reference/expansion-interface.md#rs-232-registers).
+- [ ] **Port tools** - read a port and write a port (`ports_th.cpp`; `Model1::readIO`,
+      `writeIO`), which need a way to enter a port number. Built (1.8.0): Exp Interface > Port
+      Scan reads every port and lists those where a line is driven, and EI Check decodes the
+      RS-232 card's `E8` and `EA`. The RS-232 register tables are preserved in
+      [docs/reference/expansion-interface.md](docs/reference/expansion-interface.md#rs-232-registers).
       `readIO` waits 1.25 us before it samples (docs/constraints.md, section 16), a time no
       board has confirmed; verify it first.
 - [x] **ROM tools** - each ROM's range beside its checksum in ROM Detection, and ROM > ROM

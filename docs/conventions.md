@@ -320,7 +320,7 @@ Gen's Addr while its bus moves (`Sweep1 0x0100`: the pattern and the value are b
 | Cassette | Cass. Tests, Song Player, Motor Relay (setting) |
 | Video | Screen Mirror, VRAM Viewer, VRAM Tests, VRAM Single, Char Mode, Char Gen, Lowercase Mod (settings), Test Screens |
 | Advanced | Oscilloscope, Signal Gen |
-| Exp Interface | EI Check, EI Writes, EI RAM, EI Single, EI Viewer |
+| Exp Interface | EI Check, EI Writes, EI RAM, EI Single, EI Viewer, Port Scan |
 
 A name used in more than one place - a row and a title - is stored once, as a function of
 `ScreenName` in `Texts.h`. The tests whose results the ledger keeps (nine) take theirs from
@@ -508,7 +508,7 @@ the bus is refused before the run is offered (EI RAM's introduction). A run that
 has written its `START`; refused the bus then, it ends with `RESULT SKIPPED bus not
 available`. So a `RESULT SKIPPED` may stand alone, and any other `RESULT` follows a `START`.
 
-Three runs are written otherwise:
+Four runs are written otherwise:
 
 - Target ends with `Target: RESULT proposed=Model I`: what it proposes, which the operator
   then takes or changes. It is the one `RESULT` without a verdict.
@@ -522,6 +522,13 @@ Three runs are written otherwise:
   at 12 s` for each key that goes down during it, and at its end `Keyboard: watch 60 s, 2
   keys closed by themselves` - the time it ran, a warning when a key closed - with the keys
   a row at a time, as the test's other lists: `Keyboard: closed by itself, row 2 (3804): Q`.
+- The port scan (Exp Interface > Port Scan, 1.8.0) writes `EI: START ports=00-FF
+  target=Model I`, then `EI: port scan driven=4: E8=AF/F1 EA=47/F8 EB=55/FF FF=7F/C0` - each
+  port where a line is driven, its value with the pull-ups on and its driven lines; past
+  seven ports a second line of the same form, fourteen ports named at most while `driven=`
+  counts them all - and `EI: RESULT INCONCLUSIVE port scan, not judged` (`, ROM canary`
+  where the canary did not agree): it shows the ports and judges none, and keeps no mark or
+  report line.
 - Shield Test writes what it saw when it closes, `Shield: buttons seen=6 of 6`, and of the
   joystick `Shield: joystick seen=3 of 9, not seen: left down up-left ...` (its eight
   directions and its button; a warning while one is not seen; `not seen: all` for none) or

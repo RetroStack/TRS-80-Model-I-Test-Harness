@@ -22,6 +22,9 @@ expect  "EI: clock clears=1 sets=1 mirror=1 kept=1/1 decoded=1 intFollows=1 intR
 expect  "EI: RAM 8000 answers=1 wrongBits=00" 5000
 expect  "EI: RAM C000 answers=1 wrongBits=00" 5000
 expect  "EI: RS-232 card E8=AF/F1 E9=FF/00 EA=47/F8 EB=55/FF EC-EF driven=00" 5000
+# Where a card answers, its E8 and EA bit by bit (1.8.0), EA's by the
+# published programming model.
+expect  "EI: RS-232 E8 CTS=1 DSR=0 CD=1 RI=0 RXD=1, EA DR=0 TBE=1 OE=0 FE=0 PE=0 (programming model)" 5000
 expect  "Ledger: EI check, 25 probes, 0 failed" 5000
 expect  "[INFO] EI: RESULT PASS" 5000
 press   MENU

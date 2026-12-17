@@ -38,12 +38,22 @@
 // first, and writes nothing; SELECT says whether the plug is fitted - in
 // place, a line under the page - and RIGHT twice starts. WRITES runs the
 // read checks as a gate and then EiWrites.h, which writes only what
-// EiWriteList.h lists (docs/constraints.md, section 14). A class of its own
+// EiWriteList.h lists (docs/constraints.md, section 14).
+//
+// And the port scan (Exp Interface > Port Scan, SCAN): every port, 00 to
+// FF, read with IN cycles as EI Check reads E8-EF, and the ports where
+// something drives a line shown and logged, not judged (Rs232Check::scan()).
+// A read only, about 55 ms on the bench: no held-line question, which is for
+// holds of a second and more (HeldLineGate.h); and WR* held LOW writes
+// nothing with it - the interface passes IN* and OUT* to the
+// card's J10 alone, whose writes OUT* strobes, port FF's latch is OUT*'s,
+// and an IN cycle's address, 0000-00FF, is no latch's in 37E0-37FF
+// (TRS80_M1_Info, ei.md and rs232.md). A class of its own for any of these
 // would take some 62 bytes of static RAM for its table of virtual
 // functions.
 class EiCheckConsole : public ConsoleScreen {
  public:
-  enum class Mode : uint8_t { CHECK, ASK, WRITES };
+  enum class Mode : uint8_t { CHECK, ASK, WRITES, SCAN };
 
   explicit EiCheckConsole(Mode mode = Mode::CHECK, bool plug = false);
   Screen* actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) override;
@@ -62,15 +72,16 @@ class EiCheckConsole : public ConsoleScreen {
   // ledger and the screen take what it read, in this order.
   void _runCheck();
   static void _logCheck(const CheckResults& results, RamIcNames::RamBanks names,
-                        Rs232Check::Verdict card);
+                        Rs232Check::Verdict card, const char* cardBits);
   static bool _recordCheck(const CheckResults& results);
   static bool _nothingAnswers(const CheckResults& results);
   void _printClock(const CheckResults& results);
   void _printRam(const CheckResults& results, RamIcNames::RamBanks names);
-  void _printShown(const CheckResults& results, Rs232Check::Verdict card);
+  void _printShown(const CheckResults& results, Rs232Check::Verdict card, const char* cardBits);
   void _showAsk();
   void _printPlug();
   void _runWrites();
+  void _runScan();
 
   Mode _mode;
   bool _plug;            // EI Writes: the operator says the loopback plug is fitted

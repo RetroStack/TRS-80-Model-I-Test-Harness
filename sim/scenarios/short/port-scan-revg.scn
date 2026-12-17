@@ -1,0 +1,44 @@
+name    Port Scan on a Rev G alone: FF is the one port driven, listed and not judged; refused with TEST* held
+
+# Exp Interface > Port Scan reads every port, 00 to FF, as EI Check reads
+# E8-EF: two IN cycles each, the data lines pulled low and then high, all in
+# one takeover of about 55 ms with the refresh running. It lists the ports
+# where a line is driven. On a Model I alone that is FF, where Z44 drives D7,
+# the cassette input's flip-flop, and D6, the display's width read back. The
+# scan writes nothing - no OUT cycle, no write strobe - and judges nothing:
+# its RESULT is INCONCLUSIVE, and the row keeps no mark. The ROM canary,
+# learnt by hardware detection, agrees: no ", ROM canary".
+
+target  model-i revg
+oled    wait "opening screen 'HW Detection'" 90000
+wait    "opening screen 'Main Menu'" 90000
+select  "Exp Interface"
+wait    "opening screen 'Exp Interface'" 5000
+select  "Port Scan"
+wait    "opening screen 'Port Scan'" 5000
+expect  "[INFO] EI: START ports=00-FF target=Model I" 5000
+expect  "[INFO] EI: port scan driven=1: FF=7F/C0" 5000
+expect  "[WARN] EI: RESULT INCONCLUSIVE port scan, not judged" 5000
+refuse  "port scan, not judged, ROM canary"
+# On a 128x64 panel the page waits for a button: DOWN turns it.
+oled    press DOWN 5
+press   MENU
+wait    "opening screen 'Exp Interface'" 5000
+refuse  "[ERR"
+
+# TEST* held low: the scan is refused the bus, as every screen that takes
+# it, and ends SKIPPED.
+fault   net ~{TEST} low
+select  "Port Scan"
+wait    "opening screen 'Port Scan'" 5000
+expect  "[ERR ] Bus: not taken (port scan), TEST* is already LOW" 5000
+expect  "[ERR ] EI: RESULT SKIPPED bus not available" 5000
+atmost  "EI: port scan driven=" 1
+oled    press DOWN 5
+press   MENU
+wait    "opening screen 'Exp Interface'" 5000
+fault   net ~{TEST} none
+
+rules   clean
+fights  none
+refresh below 1750

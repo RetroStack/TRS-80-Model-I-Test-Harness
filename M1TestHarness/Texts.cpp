@@ -518,6 +518,10 @@ const __FlashStringHelper* eiViewer() {
   return F("EI Viewer");
 }
 
+const __FlashStringHelper* portScan() {
+  return F("Port Scan");
+}
+
 const __FlashStringHelper* about() {
   return F("About");
 }

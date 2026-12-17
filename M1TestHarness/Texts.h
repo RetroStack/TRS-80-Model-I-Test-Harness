@@ -254,6 +254,8 @@ const __FlashStringHelper* eiRam();
 const __FlashStringHelper* eiSingle();
 // "EI Viewer"
 const __FlashStringHelper* eiViewer();
+// "Port Scan"
+const __FlashStringHelper* portScan();
 // "About"
 const __FlashStringHelper* about();
 // "Shield Test"

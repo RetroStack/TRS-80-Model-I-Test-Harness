@@ -8,8 +8,8 @@
 // Exp Interface: what the harness can ask an Expansion Interface, with a
 // Model I on its cable or without one: EI Check, the checks that write to its
 // latches once the operator agrees (EI Writes), the RAM suite on its memory
-// (EI RAM), one algorithm of it (EI Single), and that memory in the viewer
-// (EI Viewer).
+// (EI RAM), one algorithm of it (EI Single), that memory in the viewer (EI
+// Viewer), and a read of every port (Port Scan).
 class ExpansionMenu : public MenuScreen {
  public:
   ExpansionMenu();
@@ -28,6 +28,7 @@ class ExpansionMenu : public MenuScreen {
     ITEM_RAM_TESTS,
     ITEM_SINGLE_TEST,
     ITEM_VIEWER,
+    ITEM_SCAN,
     ITEM_COUNT
   };
 

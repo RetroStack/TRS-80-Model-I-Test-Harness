@@ -101,6 +101,7 @@ EI Writes
 EI RAM
 EI Single
 EI Viewer
+Port Scan
 
 menu   Advanced
 from   M1TestHarness/screens/advanced/AdvancedMenu.cpp menuItems

@@ -298,7 +298,9 @@ The card is not on the EI - see the hardware reference.
 on EI Check): ports `E8-EF` read with IN cycles, "no card" where nothing drives them, "a card
 answers" where `E8`, `EA` and `EB` drive what the rebuilt card's tables say and `EC-EF` stay
 undriven, "answers oddly" otherwise. Shown, not judged: the card is not in the board models.
-**Not built:** the loopback.
+Since 1.8.0 a card that answers has its `E8` and `EA` decoded bit by bit, `EA` by the published
+programming model, and Exp Interface > Port Scan reads every port the same way; the bench has a
+behavioural card (`plug rs232`). **Not built:** the loopback.
 
 - **Presence**: `readDriven(0xE8).drivenMask == 0x00` means absent, with no false positive.
 - **Register decode**: start from the tables in

@@ -922,7 +922,7 @@ proves nothing on a bus where the harness's own pull-ups decide what an undriven
 | RAM 8000, RAM C000 | PASS; FAIL with the chips of the bits that are wrong; or "nothing answers". No memory in a bank is not a fault: an interface has 32K, 16K or none. On an interface known to have the memory, "nothing answers" can also mean writes that do not reach the chips, which nothing here checks yet |
 | Printer 37E8, Floppy 37EC, Requests 37E0 | What they read and which bits are driven. Shown, not judged. With no printer the top four bits read 1. At `37E0` bit 7 is the clock's request and bit 6 the floppy controller's; where `INT*` is held and bit 6 is set, the screen says the floppy controller asks |
 | 37E1-37E3 as 37E0 | The interface decodes neither A0 nor A1 there, so a read of `37E1`, `37E2` or `37E3` answers as one of `37E0` does: the clock's bit set, and cleared by the read. "Yes" where all three do, "No" where one of them does not. Shown, not judged: no fault the tables hold makes them differ |
-| RS-232 E8-EB | The RS-232 card in the interface, if one is fitted, read with IN cycles only: "no card" when nothing answers at `E8-EF`, "a card answers" when `E8` drives its five modem lines (`D7-D4`, `D0`), `EA` a status that is not zero and `EB` all eight lines while nothing answers at `EC-EF`, and "answers oddly" otherwise. Shown, not judged: the card is not in the ledger, and how fast a card answers an IN cycle has not been measured. The log has each port's value and driven lines |
+| RS-232 E8-EB | The RS-232 card in the interface, if one is fitted, read with IN cycles only: "no card" when nothing answers at `E8-EF`, "a card answers" when `E8` drives its five modem lines (`D7-D4`, `D0`), `EA` a status that is not zero and `EB` all eight lines while nothing answers at `EC-EF`, and "answers oddly" otherwise. Shown, not judged: the card is not in the ledger, and how fast a card answers an IN cycle has not been measured. The log has each port's value and driven lines. Where a card answers, the page and the log (`EI: RS-232 E8 CTS=1 DSR=0 CD=1 ...`) say what `E8` and `EA` read, bit by bit: `CTS`, `DSR`, `CD`, `RI` and `RXD` at `E8`; at `EA` data received (`DR`), transmit buffer empty (`TBE`), overrun (`OE`), framing error (`FE`) and parity error (`PE`) - `EA`'s bits by the Model I's published programming model, which the card's drawing does not settle |
 
 When nothing answers at all, the interface is not there or has no power, and the screen
 says so.
@@ -996,6 +996,25 @@ The chips are named as in the DRAM tests: bit 0 to 7 are `Z16` down to `Z9` at `
   Viewer shows the main board's, with its buttons; RIGHT dumps it to the serial port (`EI
   RAM: DUMP BEGIN`). A
   bank where nothing answers reads `FF`.
+
+### Port Scan
+
+Reads every port, `00` to `FF`, as EI Check reads `E8`-`EF` - two IN cycles each, with the
+data lines pulled low and then high - in one takeover of about 55 ms, and lists the
+ports where something drives a line: the port, what it reads with the pull-ups on, and which
+lines are driven, `FF=7F/C0`. On a Model I alone that is `FF` (bit 7 the cassette input,
+bit 6 the display's width); with an interface and its RS-232 card, `E8`, `EA` and `EB` as
+well. Shown, not judged: how soon after `IN*` a board drives a port has not been measured
+on a machine. The page and the log name the first fourteen ports, and count them all
+(`Ports driven: 256` where a data line held drives every port); the log's `RESULT` is always
+`INCONCLUSIVE`, and the scan leaves no mark beside the row.
+
+**It writes nothing**, and of the ports of the Model I, the interface and the RS-232 card
+only one changes anything when it is read: **`EB` takes the byte the card has received**,
+which a program waiting for it would then not see. It runs with `WR*` held LOW, where EI
+Check does not: an IN cycle's address is `0000`-`00FF`, never the latches at `37E0`-`37FF`,
+and no port is written without `OUT*`. Where the ROM canary does not agree, the list is
+shown with "the bus is not reliable right now", and the log's `RESULT` ends `, ROM canary`.
 
 ## About, Shield Test, Help
 

@@ -1,0 +1,48 @@
+name    Port Scan with an interface and its RS-232 card: E8, EA, EB and FF; with WR* held low it writes nothing still
+
+# The RS-232 card in the interface's J10 (plug rs232, sim/Rs232Card.h)
+# answers at E8, EA and EB, the Model I at FF; nothing else drives a line.
+# The start-up checks are skipped: an interface's take minutes on the bench.
+#
+# Then WR* held low. EI Check refuses there, since each of its reads at
+# 37E0-37FF would be a write to the interface. The scan does not: an IN
+# cycle's address is 00XX, never one of the interface's latches, and no
+# port is written without OUT*, which the scan never asserts (the
+# interface's and the card's write strobes are OUT*'s): latch-write stays
+# clean, and the list is the same. The harness drives WR* high against the
+# short for the takeover, about 53 ms, as every screen that holds the bus
+# does; only those that hold it for more than about a second ask first
+# (HeldLineGate.h), and the scan is one of those that read a little and are
+# done, as EI Check and Target.
+
+target  model-i+ei revg
+plug    rs232
+wait    "opening screen 'Test Harness'" 10000
+press   MENU
+expect  "Boot: start-up checks skipped by the operator, target not set" 5000
+wait    "opening screen 'Main Menu'" 5000
+select  "Exp Interface"
+wait    "opening screen 'Exp Interface'" 5000
+select  "Port Scan"
+wait    "opening screen 'Port Scan'" 5000
+expect  "[INFO] EI: START ports=00-FF target=" 5000
+expect  "[INFO] EI: port scan driven=4: E8=AF/F1 EA=47/F8 EB=55/FF FF=FF/C0" 5000
+expect  "[WARN] EI: RESULT INCONCLUSIVE port scan, not judged" 5000
+press   MENU
+wait    "opening screen 'Exp Interface'" 5000
+rules   clean
+fights  none
+
+fault   net ~{WR} low
+select  "Port Scan"
+wait    "opening screen 'Port Scan'" 5000
+expect  "[INFO] EI: START ports=00-FF target=" 5000
+expect  "[INFO] EI: port scan driven=4: E8=AF/F1 EA=47/F8 EB=55/FF FF=FF/C0" 5000
+expect  "[WARN] EI: RESULT INCONCLUSIVE port scan, not judged" 5000
+press   MENU
+wait    "opening screen 'Exp Interface'" 5000
+
+never   "[ERR"
+rules   clean
+fights  none but WR* 60ms
+refresh below 1750

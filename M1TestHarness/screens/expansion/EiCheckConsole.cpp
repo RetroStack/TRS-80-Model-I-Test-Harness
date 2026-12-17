@@ -330,7 +330,9 @@ EiCheckConsole::EiCheckConsole(Mode mode, bool plug)
     setButtonItemsF(buttons, countOf(buttons));
     return;
   }
-  setTitleF(mode == Mode::WRITES ? ScreenName::eiWrites() : ScreenName::eiCheck());
+  setTitleF(mode == Mode::WRITES ? ScreenName::eiWrites()
+            : mode == Mode::SCAN ? ScreenName::portScan()
+                                 : ScreenName::eiCheck());
   const __FlashStringHelper* buttons[] = {Hint::back()};
   setButtonItemsF(buttons, countOf(buttons));
 }
@@ -342,6 +344,8 @@ void EiCheckConsole::_executeOnce() {
     _showAsk();
   } else if (_mode == Mode::WRITES) {
     _runWrites();
+  } else if (_mode == Mode::SCAN) {
+    _runScan();
   } else {
     _runCheck();
   }
@@ -574,7 +578,10 @@ __attribute__((noinline)) void EiCheckConsole::_runCheck() {
   // what the RS-232 ports say serve the log and the screen alike.
   const RamIcNames::RamBanks names = RAMTestSuiteConsole::dramBanks() + EiChecks::FIRST_BANK;
   const Rs232Check::Verdict card = Rs232Check::verdictOf(results.rs232);
-  _logCheck(results, names, card);
+  // What a card's E8 and EA say, where one answers.
+  char cardBits[Rs232Check::DECODE_SIZE];
+  Rs232Check::decode(results.rs232, cardBits);
+  _logCheck(results, names, card, cardBits);
   const bool kept = _recordCheck(results);
   const bool silent = _nothingAnswers(results);
   if (outcome == TestOutcome::PASS) {
@@ -602,9 +609,57 @@ __attribute__((noinline)) void EiCheckConsole::_runCheck() {
   }
   _printClock(results);
   _printRam(results, names);
-  _printShown(results, card);
+  _printShown(results, card, cardBits);
 
   // The smallest panels have no footer to say so.
+  println();
+  printPrompt(*this, Text::pressMenuForBack());
+}
+
+// The port scan (Mode::SCAN): every port read in one takeover, with the
+// refresh running, and what drives a line logged and shown, not judged
+// (Rs232Check::scan()). No verdict: its RESULT is INCONCLUSIVE, and no menu
+// mark or report line keeps it.
+__attribute__((noinline)) void EiCheckConsole::_runScan() {
+  Paging::newPage(*this);
+  printLineIn(*this, Ink::STEP, TX("Port scan: 00-FF"));
+  StatusLed::working();
+  logInfo(TX("EI: START ports=00-FF target=%S"), Globals.getTargetString());
+
+  BusScope bus;
+  bool trusted = false;
+  if (!acquireTrusted(bus, F("port scan"), trusted)) {
+    showBusRefused(*this, F("EI"));
+    return;
+  }
+  Model1Io io;
+  Rs232Check::Scan scan;
+  Rs232Check::scan(io, scan);
+  bus.release();
+  StatusLed::off();
+  setPagingMode(PAGING_WAIT_BUTTON);
+
+  // The log first: a full page waits for a button.
+  char text[Rs232Check::SCAN_TEXT_SIZE];
+  const uint8_t lines = Rs232Check::scanLines(scan);
+  for (uint8_t line = 0; line < lines; line++) {
+    Rs232Check::formatScan(scan, line, text);
+    logInfo(TX("EI: port scan driven=%u: %s"), scan.driven, text);
+  }
+  logWarn(TX("EI: RESULT INCONCLUSIVE port scan, not judged%S"),
+          trusted ? F("") : F(", ROM canary"));
+
+  printLabel(*this, TX("Ports driven: "), Ink::VALUE);
+  println(scan.driven);
+  setInk(*this, Ink::DATA);
+  for (uint8_t line = 0; line < lines; line++) {
+    Rs232Check::formatScan(scan, line, text);
+    printWrappedRam(*this, text, 2);
+  }
+  if (!trusted) {
+    printWrappedIn(*this, Ink::WARN, busUnreliableText());
+  }
+  printWrappedIn(*this, Ink::TEXT, TX("Not judged. Read only: reading EB takes a received byte."));
   println();
   printPrompt(*this, Text::pressMenuForBack());
 }
@@ -615,7 +670,7 @@ __attribute__((noinline)) void EiCheckConsole::_runCheck() {
 // shows - a clock that fails is an error; the RAM, bank by bank, with the
 // chips of the bits that are wrong; then what is shown, not judged.
 void EiCheckConsole::_logCheck(const CheckResults& results, RamIcNames::RamBanks names,
-                               Rs232Check::Verdict card) {
+                               Rs232Check::Verdict card, const char* cardBits) {
   const EiChecks::Clock& clock = results.clock;
   logByOutcome(outcomeOf(!EiChecks::passed(clock)),
                TX("EI: clock clears=%u sets=%u mirror=%u kept=%u/%u decoded=%u intFollows=%u "
@@ -642,6 +697,9 @@ void EiCheckConsole::_logCheck(const CheckResults& results, RamIcNames::RamBanks
           ports[0].value, ports[0].driven, ports[1].value, ports[1].driven, ports[2].value,
           ports[2].driven, ports[3].value, ports[3].driven,
           (uint8_t)(ports[4].driven | ports[5].driven | ports[6].driven | ports[7].driven));
+  if (card == Rs232Check::Verdict::ANSWERS) {
+    logInfo(TX("EI: RS-232 %s (programming model)"), cardBits);
+  }
 }
 
 // For the ledger - where the takeover holds, and where there is an interface
@@ -713,8 +771,9 @@ void EiCheckConsole::_printRam(const CheckResults& results, RamIcNames::RamBanks
 }
 
 // What is shown, not judged: the status registers, the aliases of 37E0 and
-// the RS-232 card.
-void EiCheckConsole::_printShown(const CheckResults& results, Rs232Check::Verdict card) {
+// the RS-232 card, and where one answers what its E8 and EA say.
+void EiCheckConsole::_printShown(const CheckResults& results, Rs232Check::Verdict card,
+                                 const char* cardBits) {
   eiPrintStatus(*this, TX("Printer 37E8: "), results.printer);
   eiPrintStatus(*this, TX("Floppy 37EC: "), results.floppy);
   eiPrintStatus(*this, TX("Requests 37E0: "), results.requests);
@@ -726,6 +785,10 @@ void EiCheckConsole::_printShown(const CheckResults& results, Rs232Check::Verdic
                 : card == Rs232Check::Verdict::ANSWERS ? TX("a card answers")
                                                        : TX("answers oddly"),
                 card == Rs232Check::Verdict::ODDLY ? Ink::WARN : Ink::VALUE);
+  if (card == Rs232Check::Verdict::ANSWERS) {
+    setTextInk(*this);
+    printWrappedRam(*this, cardBits, 2);
+  }
 }
 
 Screen* EiCheckConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {

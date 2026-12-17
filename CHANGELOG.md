@@ -76,6 +76,10 @@ new, which makes it a minor version.
   the keys that go down are logged as closing by themselves (`Keyboard: WATCH key Q closed at
   12 s`, then `Keyboard: watch 60 s, 1 keys closed by themselves` and `Keyboard: closed by
   itself, row 2 (3804): Q`) and are not counted as pressed (Screens and messages, below).
+- **Exp Interface has a sixth row, Port Scan**, and EI Check one more log line where an RS-232
+  card answers, `EI: RS-232 E8 CTS=1 ... (programming model)`; the scan writes `EI: START
+  ports=00-FF`, `EI: port scan driven=` and a `RESULT INCONCLUSIVE` that judges nothing
+  (Screens and messages, below).
 
 ### What could harm a machine
 
@@ -671,6 +675,19 @@ new, which makes it a minor version.
   keys are not counted as pressed: neither the count, the Done page nor the ledger takes
   them. Not on a bus the ROM canary did not trust. `LT:Watch` is a fifth hint, on panels 320
   pixels wide or more. `keyboard-watch` closes Q during one watch and nothing in another.
+- EI Check decodes the RS-232 card's registers. Where a card answers, the page and the log
+  say what `E8` and `EA` read, bit by bit - `CTS`, `DSR`, `CD`, `RI`, `RXD`, and `DR`,
+  `TBE`, `OE`, `FE`, `PE` - with `EA`'s bits by the Model I's published programming model,
+  which the card's drawing does not settle. Shown, not judged.
+- Exp Interface > Port Scan reads every port, `00` to `FF`, as EI Check reads `E8`-`EF` - two
+  IN cycles each, in one takeover of about 55 ms with the refresh running - and lists
+  the ports where something drives a line, `FF=7F/C0`: on a Model I alone `FF`, with an
+  interface and its card `E8`, `EA` and `EB` too. It writes nothing; of the Model I's, the
+  interface's and the card's ports only `EB` changes anything when it is read, taking the
+  card's received byte, and the screen says so. Shown, not judged: how soon a board answers
+  an IN cycle is not measured. It runs with `WR*` held LOW, where EI Check does not: an IN
+  cycle's address is never one of the latches at `37E0`-`37FF`. `port-scan-revg` and
+  `port-scan-with-ei` run it.
 - All 1st Char says what the monitor shows: "Same as All @" on a US board, where it said
   "Every cell: 0x00" - a stock board makes bit 6 of video RAM from bits 5 and 7, so the 0
   written reads back as 0x40 and shows an `@`, and with the lower-case modification the 0

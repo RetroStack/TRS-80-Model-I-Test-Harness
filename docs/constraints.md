@@ -639,7 +639,8 @@ port `0xFF` each time it opens (the 32/64 column state), `VideoMenu` and `Casset
 write it on every toggle, and the song player writes it thousands of times per song. Until
 1.6.0 no other port was read or written. Since then EI Check reads `0xE8-0xEF`, the RS-232
 card's ports, with IN cycles only (`Rs232Check.h`), and shows what it reads without judging
-it: nothing is written to the card.
+it: nothing is written to the card. And since 1.8.0 Exp Interface > Port Scan reads every
+port the same way, `00` to `FF`, and writes none.
 
 The library's read is what `VideoMenu` shows as "64/32 chars". That makes the menu the
 cheapest place to settle the timing question before any RS-232 work depends on it. For
