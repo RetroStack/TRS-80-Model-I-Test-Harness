@@ -17,6 +17,7 @@
 #include "./PackedTexts.h"
 #include "./ProbeEvidence.h"
 #include "./SettingsStore.h"
+#include "./StoredResults.h"
 #include "./SwapCheck.h"
 #include "./Target.h"
 #include "./config.h"  // the build options, for every file that includes globals.h
@@ -29,10 +30,6 @@
 // and a power cycle of the Model I resets both.
 enum class CharGen : uint8_t { UNKNOWN, A, B };
 enum class CharMode : uint8_t { UNKNOWN, CHARS_32, CHARS_64 };
-
-// The operator's answer on Video > Test Screens: none given since the
-// evidence was last forgotten, Looks right, or Looks wrong.
-enum class Picture : uint8_t { NOT_JUDGED, RIGHT, WRONG };
 
 // The menus that other screens return to. Each remembers the row it was left
 // from, so that coming back does not start at the top again.
@@ -246,22 +243,16 @@ class GlobalsClass {
   CharGen _charGenWritten;
   CharMode _charModeWritten;
   uint16_t _dramSizeKB;                // what the tests and the viewer use; 0: not set
-  uint16_t _detectedDRAMSizeKB;        // what hardware detection found; 0: none, or not run
   bool _dramSizeChosen;                // set by the operator, not by detection
-  uint8_t _fittingBoards;              // see getFittingBoards()
-  Picture _picture;                    // see getPictureJudged()
   const __FlashStringHelper* _romSet;  // see getRomSet()
   bool _openedFromDiagnosis;           // see setOpenedFromDiagnosis()
   uint8_t _stored;                     // TESTMod in bits 0-1, and markUnsaved()'s bit
   uint8_t _menuItem[MENU_ID_COUNT];
-  uint8_t _lastOutcome[TEST_AREA_COUNT];  // keptOf(), test_types.h
-  Diagnosis::Evidence _evidence;
-  uint16_t _areasRecorded;              // the tests that have recorded evidence, a bit each
-  uint16_t _areasFailed;                // and the ones that have recorded a failure
-  ProbeEvidence::RamSuites _ramSuites;  // what the RAM suites found of each bit
-  SwapCheck::Swap _swap;
+  // What the tests found - the evidence, the results, a swap, what HW
+  // Detection saw, the lines that follow each other, the answer on Test
+  // Screens - in one piece.
+  StoredResults::Results _results;
   HeldLines::Record _heldLines;
-  BridgedLines::Record _bridgedLines;
 };
 
 extern GlobalsClass Globals;

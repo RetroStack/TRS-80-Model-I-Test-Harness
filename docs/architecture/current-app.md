@@ -119,7 +119,9 @@ board revision, and LEFT, forget the swap as well. The boards HW Detection found
 the ROM set last recognised, the lines the last Bus Check found following each other
 (`BridgedLines.h`: the count and the first two pairs) and the operator's answer on Video >
 Test Screens (Looks right, Looks wrong, or none) are kept beside it, and forgotten with it on
-LEFT and with another target - the answer on a swap as well; the report writes them.
+LEFT and with another target - the answer on a swap as well; the report writes them. All of
+what the tests found, from the evidence to the answer, is one member, a
+`StoredResults::Results` (`StoredResults.h`, 1.8.0).
 Three settings are kept in EEPROM as well (1.8.0): the board revision, the DRAM size chosen
 in the DRAM menu and TESTMod (`SettingsStore.h`, the bytes; `SettingsStore.cpp`, the
 EEPROM). `loadStoredSettings()` reads them in `setup()`, before the first screen, and applies
@@ -166,6 +168,7 @@ without an Arduino dependency, which the host tests compile as it is:
 | `SignalRules.h`, `BusWalk.h` | The generator's settings as a list; which choices need confirming; which addresses the counter skips and how a new address reaches the bus; the walks' values, and Walk all's steps | Signal generator, the oscilloscope's bar |
 | `ShieldButtons.h` | Buttons down and seen | Shield test |
 | `SerialCommands.h` | What a character typed on the serial port does: `r` the report, only from a menu with no bus held, `?` the list, anything else nothing | The sketch's `loop()` |
+| `StoredResults.h` | What the tests found, in one piece: the evidence, the results, a swap, what HW Detection and Bus Check found of the board, the answer on Test Screens | `Globals` |
 | `SettingsStore.h` | The EEPROM's blocks, each with its magic, version and crc8, made and read as bytes: the settings (board revision, DRAM size chosen, TESTMod), the results' header with the tables' hash, the run's room at `0040`; why a block is absent or invalid; writing only the bytes that differ | `SettingsStore.cpp` (setup() and loop()) |
 | `Probes.h`, `ProbeEvidence.h` | A probe is one yes or no about the machine. The quick probes, as templates over a bus; what each test's own result is in probes | HW Detection; Bus Check, the RAM suites, ROM detection |
 | `BusLineCheck.h`, `ControlLine.h`, `HeldLines.h` | The bus check's verdict on each line, as templates over the pins (the fault tables run the same code on the board models); the control lines in one order; the lines the last run found held, and which screens may still drive them | Bus Check; HW Detection, the RAM suites, Keyboard |

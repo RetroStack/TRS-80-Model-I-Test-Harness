@@ -36,22 +36,16 @@ GlobalsClass::GlobalsClass()
       _charGenWritten(CharGen::UNKNOWN),
       _charModeWritten(CharMode::UNKNOWN),
       _dramSizeKB(0),
-      _detectedDRAMSizeKB(0),
       _dramSizeChosen(false),
-      _fittingBoards(0),
-      _picture(Picture::NOT_JUDGED),
       _romSet(nullptr),
       _openedFromDiagnosis(false),
       _stored((uint8_t)TestMod::UNKNOWN),
       _menuItem(),
-      _lastOutcome(),
-      _areasRecorded(0),
-      _areasFailed(0),
-      _heldLines(HeldLines::none()),
-      _bridgedLines(BridgedLines::notRun()) {
-  _evidence.clear();
-  _ramSuites.clear();
-  _swap.clear();
+      _results(),
+      _heldLines(HeldLines::none()) {
+  // Zeros but these: a swap's parts and the pairs not checked yet.
+  _results.swap.clear();
+  _results.bridged = BridgedLines::notRun();
 }
 
 void GlobalsClass::begin() {
@@ -111,7 +105,7 @@ const __FlashStringHelper* testModString(TestMod mod) {
   return (const __FlashStringHelper*)FlashList::nth(TEST_MOD_NAMES, (uint8_t)mod);
 }
 
-// A menu row's mark (Text::outcomeMark()) of a result kept as _lastOutcome
+// A menu row's mark (Text::outcomeMark()) of a result kept as _results.lastOutcome
 // keeps one (keptOf()), or null where it is no verdict: none, skipped,
 // aborted.
 const __FlashStringHelper* markOfKept(uint8_t kept) {
@@ -281,14 +275,14 @@ bool GlobalsClass::takeUnsaved() {
 }
 
 uint16_t GlobalsClass::getDetectedDRAMSizeKB() const {
-  return _detectedDRAMSizeKB;
+  return _results.detectedDRAMSizeKB;
 }
 
 void GlobalsClass::setDetectedDRAMSizeKB(uint16_t sizeKB) {
   // Records the detected size and nothing else. The size the tests use is a
   // setting of its own (setDRAMSizeKB()); hardware detection sets it from
   // this one where the operator has not chosen.
-  _detectedDRAMSizeKB = sizeKB;
+  _results.detectedDRAMSizeKB = sizeKB;
 }
 
 uint8_t GlobalsClass::getMenuItem(MenuId menu) const {
@@ -300,41 +294,41 @@ void GlobalsClass::setMenuItem(MenuId menu, uint8_t index) {
 }
 
 void GlobalsClass::setLastOutcome(TestArea area, TestOutcome outcome) {
-  _lastOutcome[(uint8_t)area] = keptOf(outcome);
+  _results.lastOutcome[(uint8_t)area] = keptOf(outcome);
 }
 
 void GlobalsClass::setLastOutcome(TestArea area, NoVerdict why) {
-  _lastOutcome[(uint8_t)area] = keptOf(why);
+  _results.lastOutcome[(uint8_t)area] = keptOf(why);
 }
 
 void GlobalsClass::clearLastOutcome(TestArea area) {
-  _lastOutcome[(uint8_t)area] = KEPT_NONE;
+  _results.lastOutcome[(uint8_t)area] = KEPT_NONE;
 }
 
 __attribute__((noinline)) const __FlashStringHelper* GlobalsClass::getLastOutcomeMark(
     TestArea area) const {
-  return markOfKept(_lastOutcome[(uint8_t)area]);
+  return markOfKept(_results.lastOutcome[(uint8_t)area]);
 }
 
 __attribute__((noinline)) const __FlashStringHelper* GlobalsClass::getLastOutcomeWord(
     TestArea area) const {
-  return Text::keptWord(_lastOutcome[(uint8_t)area]);
+  return Text::keptWord(_results.lastOutcome[(uint8_t)area]);
 }
 
 bool GlobalsClass::hasLastOutcome(TestArea area) const {
-  return keptVerdict(_lastOutcome[(uint8_t)area]);
+  return keptVerdict(_results.lastOutcome[(uint8_t)area]);
 }
 
 const __FlashStringHelper* GlobalsClass::getExpansionRowMark() const {
-  return markOfKept(expansionRowKept(_lastOutcome));
+  return markOfKept(expansionRowKept(_results.lastOutcome));
 }
 
 uint8_t GlobalsClass::getFittingBoards() const {
-  return _fittingBoards;
+  return _results.fittingBoards;
 }
 
 void GlobalsClass::setFittingBoards(uint8_t boards) {
-  _fittingBoards = boards;
+  _results.fittingBoards = boards;
 }
 
 void GlobalsClass::setOpenedFromDiagnosis(bool opened) {
@@ -352,7 +346,7 @@ bool GlobalsClass::isOpenedFromDiagnosis() const {
 }
 
 const Diagnosis::Evidence& GlobalsClass::getEvidence() const {
-  return _evidence;
+  return _results.evidence;
 }
 
 bool GlobalsClass::keepsEvidenceOf(TestArea area) const {
@@ -378,7 +372,7 @@ bool GlobalsClass::recordEvidence(const Probes::Findings& findings, const __Flas
   // it no longer. One algorithm of a RAM suite is not the suite
   // (SwapCheck.h): a swap goes on waiting for that.
   if (completesArea) {
-    _areasRecorded = (uint16_t)(_areasRecorded | SwapCheck::bitOf(area));
+    _results.areasRecorded = (uint16_t)(_results.areasRecorded | SwapCheck::bitOf(area));
   }
   if (ran == 0) {
     return true;
@@ -388,10 +382,10 @@ bool GlobalsClass::recordEvidence(const Probes::Findings& findings, const __Flas
   Probes::Findings kept = findings;
   ProbeEvidence::supersedeQuickPasses(
       area == TestArea::DRAM || area == TestArea::VRAM || area == TestArea::EI_RAM, kept,
-      _evidence.passed, _ramSuites);
-  _evidence.record(kept);
+      _results.evidence.passed, _results.ramSuites);
+  _results.evidence.record(kept);
   if (failed != 0) {
-    _areasFailed = (uint16_t)(_areasFailed | SwapCheck::bitOf(area));
+    _results.areasFailed = (uint16_t)(_results.areasFailed | SwapCheck::bitOf(area));
   }
   if (failed == 0) {
     logInfo(TX("Ledger: %S, %u probes, %u failed"), from, ran, failed);
@@ -406,14 +400,14 @@ bool GlobalsClass::recordEvidence(const Probes::Findings& findings, const __Flas
 }
 
 uint16_t GlobalsClass::getAreasRecorded() const {
-  return _areasRecorded;
+  return _results.areasRecorded;
 }
 
 void GlobalsClass::noteMachineRan(const __FlashStringHelper* how) {
-  if (!_evidence.machineRan) {
+  if (!_results.evidence.machineRan) {
     logInfo(TX("Ledger: machine seen running its ROM (%S)"), how);
   }
-  _evidence.machineRan = true;
+  _results.evidence.machineRan = true;
 }
 
 void GlobalsClass::setPictureJudged(bool right) {
@@ -422,12 +416,12 @@ void GlobalsClass::setPictureJudged(bool right) {
   } else {
     logWarn(TX("Ledger: picture judged wrong by the operator"));
   }
-  _picture = right ? Picture::RIGHT : Picture::WRONG;
-  _evidence.pictureGood = right;
+  _results.picture = right ? Picture::RIGHT : Picture::WRONG;
+  _results.evidence.pictureGood = right;
 }
 
 Picture GlobalsClass::getPictureJudged() const {
-  return _picture;
+  return _results.picture;
 }
 
 const __FlashStringHelper* GlobalsClass::getRomSet() const {
@@ -442,9 +436,9 @@ void GlobalsClass::clearEvidence() {
   // Marks with no evidence behind them - a test that keeps none, such as the
   // cassette suite, or a target without the board - go as well: the log says
   // so here, where _forgetEvidence() has nothing to say.
-  if (_evidence.empty()) {
+  if (_results.evidence.empty()) {
     for (uint8_t area = 0; area < TEST_AREA_COUNT; area++) {
-      if (keptVerdict(_lastOutcome[area])) {
+      if (keptVerdict(_results.lastOutcome[area])) {
         logInfo(TX("Ledger: cleared"));
         break;
       }
@@ -456,23 +450,23 @@ void GlobalsClass::clearEvidence() {
   // the ledger offers a swap, and Diagnosis the suites, by them. Forgetting
   // everything forgets them too. A swap keeps them (beginSwap()): it is the
   // same machine, and the tests that ran are what it is judged by.
-  memset(_lastOutcome, 0, sizeof(_lastOutcome));
+  memset(_results.lastOutcome, 0, sizeof(_results.lastOutcome));
   // Nor is the start of the ROM, by which a takeover is judged, known any
   // more: another machine, or one that has been repaired. Nor what HW
   // Detection saw of its board, nor the ROM set it or ROM Detection read,
   // nor the lines Bus Check found following each other.
   forgetBusCanary();
-  _fittingBoards = 0;
+  _results.fittingBoards = 0;
   _romSet = nullptr;
   setBridgedLines(nullptr);
 }
 
 const SwapCheck::Swap& GlobalsClass::getSwap() const {
-  return _swap;
+  return _results.swap;
 }
 
 void GlobalsClass::beginSwap(uint8_t from, uint8_t with, bool stayed) {
-  _swap.begin(from, with, _evidence, _areasFailed, stayed);
+  _results.swap.begin(from, with, _results.evidence, _results.areasFailed, stayed);
   _forgetEvidence();
   // A swap can change what the start of the ROM reads, by which a takeover
   // is judged: it is learnt again.
@@ -492,42 +486,42 @@ void GlobalsClass::setHeldLines(const HeldLines::Record& lines) {
 }
 
 const BridgedLines::Record& GlobalsClass::getBridgedLines() const {
-  return _bridgedLines;
+  return _results.bridged;
 }
 
 void GlobalsClass::setBridgedLines(const Crosstalk::Result* found) {
-  _bridgedLines = found != nullptr ? BridgedLines::of(*found) : BridgedLines::notRun();
+  _results.bridged = found != nullptr ? BridgedLines::of(*found) : BridgedLines::notRun();
 }
 
 void GlobalsClass::_forgetEvidence() {
   // A picture judged wrong is something to forget too (Ledger::hasAnything()).
-  if (!_evidence.empty() || _picture == Picture::WRONG) {
+  if (!_results.evidence.empty() || _results.picture == Picture::WRONG) {
     logInfo(TX("Ledger: cleared"));
   }
-  _evidence.clear();
-  _picture = Picture::NOT_JUDGED;  // as the evidence's picture
-  _areasRecorded = 0;
-  _areasFailed = 0;
-  _ramSuites.clear();
+  _results.evidence.clear();
+  _results.picture = Picture::NOT_JUDGED;  // as the evidence's picture
+  _results.areasRecorded = 0;
+  _results.areasFailed = 0;
+  _results.ramSuites.clear();
 }
 
 // A swap being judged that goes says so: "Ledger: cleared" is written only
 // when there was evidence, and right after "Swap: entered" there is none.
 void GlobalsClass::_forgetSwap() {
-  if (_swap.pending) {
+  if (_results.swap.pending) {
     logInfo(TX("Swap: dropped"));
   }
-  _swap.clear();
+  _results.swap.clear();
 }
 
 // The evidence kept, and a swap being judged, without what does not hold for
 // the board as it is set now (ProbeEvidence::forgetForBoard). The log says
 // how much went, and for which setting.
 void GlobalsClass::_forgetForBoard(const __FlashStringHelper* setting) {
-  const uint8_t dropped = ProbeEvidence::forgetForBoard(_boardRevision, _hasLowerCaseMod,
-                                                        _evidence.passed, _evidence.failed);
-  ProbeEvidence::forgetForBoard(_boardRevision, _hasLowerCaseMod, _swap.ranBefore,
-                                _swap.failedBefore);
+  const uint8_t dropped = ProbeEvidence::forgetForBoard(
+      _boardRevision, _hasLowerCaseMod, _results.evidence.passed, _results.evidence.failed);
+  ProbeEvidence::forgetForBoard(_boardRevision, _hasLowerCaseMod, _results.swap.ranBefore,
+                                _results.swap.failedBefore);
   if (dropped != 0) {
     logInfo(TX("Ledger: dropped probes=%u, not facts of %S"), dropped, setting);
   }
