@@ -4,7 +4,8 @@ name    Rev G alone, then TEST* stuck high: a test that cannot take the bus clea
 # its interface; then TEST* stays high when the harness drives it low (a
 # short to +5 V), and HW Detection and EI Check cannot take the bus. Before 1.3.0 HW Detection stored INC. for a
 # run that probed nothing, and EI Check kept its old FAIL beside the menu
-# row and in the report.
+# row and in the report. Since 1.8.0 the report says such a run was
+# skipped, where it said none: the old FAIL is gone either way.
 
 target  model-i revg
 wait    "Detect: RESULT" 90000
@@ -34,8 +35,8 @@ wait    "opening screen 'Main Menu'" 5000
 select  "About"
 wait    "opening screen 'About'" 5000
 press   RIGHT
-expect  "detection=none dram=none vram=none" 10000
-expect  "Report: rom=none eiCheck=none eiRam=none" 5000
+expect  "detection=skipped dram=none vram=none" 10000
+expect  "Report: rom=none eiCheck=skipped eiRam=none" 5000
 
 rules   clean
 # Each takeover drives TEST* low for a few microseconds to see it go low.
