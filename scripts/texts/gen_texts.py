@@ -46,7 +46,8 @@ PAIR_CODES = list(range(0x80, 0x100)) + [c for c in range(1, 0x20) if c != 0x0A]
 SLOTS = 160  # PackedTexts::SLOTS
 DEPTH = 3  # PackedTexts::DEPTH
 PHRASE = 0x7F  # PackedTexts::PHRASE: the byte before a phrase's number
-PHRASE_LIMIT = 255  # numbers 1 to 255: a 0 after PHRASE would end the text for strlen()
+PHRASE_LIMIT = 253  # PackedTexts::PHRASE_LIMIT: one past the last below PHRASE_PAGES' end
+PHRASE_PAGES_END = 0xFF  # PackedTexts::PHRASE_PAGES_END
 PHRASE_LONGEST = 24  # the bytes of a phrase at most, as the trainer looks for them
 LONGEST = 500  # a text's characters at most
 HASH_BASE = 0x01000193  # PackedTexts::HASH_BASE
@@ -245,7 +246,7 @@ def pair_codes(text, pairs):
 
 def train_phrases(corpus, pairs):
     """The phrases that save the most over `corpus` packed with `pairs`, at most
-    PHRASE_LIMIT: [codes]. A phrase costs its bytes, its 0 and its place in PHRASE_AT, and
+    PHRASE_LIMIT: [codes]. A phrase costs its bytes and its byte in PHRASE_LOW, and
     saves each time it stands for three bytes or more; one never holds another."""
     sequences = [pair_codes(text, pairs) for text in sorted(set(corpus))]
     phrases = []
@@ -262,7 +263,7 @@ def train_phrases(corpus, pairs):
                     counts[piece] += 1
         best, saving = None, 0
         for piece, count in counts.items():
-            gain = count * (len(piece) - 2) - (len(piece) + 3)
+            gain = count * (len(piece) - 2) - (len(piece) + 1)
             if gain > saving or (gain == saving and best is not None and piece < best):
                 best, saving = piece, gain
         if best is None:
@@ -356,12 +357,16 @@ def files_text(texts, pairs, phrases):
     entries = sorted((text_hash(text), text) for text in texts)
     packed = {text: pack(text, pairs, phrases) for _, text in entries}
     plain = sum(len(text) + 1 for _, text in entries)
-    phrase_bytes = [byte for phrase in phrases for byte in phrase + [0]]
-    phrase_at = [0]  # by number: 0 is none
+    phrase_bytes = [byte for phrase in phrases for byte in phrase]
+    phrase_at = [0]  # where each begins, and where the last ends
     for phrase in phrases:
-        phrase_at.append(sum(len(p) + 1 for p in phrases[:len(phrase_at) - 1]))
+        phrase_at.append(phrase_at[-1] + len(phrase))
+    phrase_low = [at & 0xFF for at in phrase_at]  # number 1 first
+    # The first number of each 256 bytes from the second on (PackedTexts::phraseAt()).
+    phrase_pages = [next(number for number, at in enumerate(phrase_at, 1) if at >> 8 >= page)
+                    for page in range(1, (phrase_at[-1] >> 8) + 1)]
     stored = (sum(len(packed[text]) for _, text in entries) + 2 * SLOTS + len(phrase_bytes) +
-              2 * len(phrase_at))
+              len(phrase_low) + len(phrase_pages) + 1)
     slots = [(0, 0)] * SLOTS
     for code, first, second in pairs:
         slots[slot_of(code)] = (first, second)
@@ -415,7 +420,9 @@ def files_text(texts, pairs, phrases):
         "",
         "const uint8_t PHRASES[] PROGMEM = {%s};" % ", ".join("%d" % byte for byte in phrase_bytes
                                                               or [0]),
-        "const uint16_t PHRASE_AT[] PROGMEM = {%s};" % ", ".join("%d" % at for at in phrase_at),
+        "const uint8_t PHRASE_LOW[] PROGMEM = {%s};" % ", ".join("%d" % low for low in phrase_low),
+        "const uint8_t PHRASE_PAGES[] PROGMEM = {%s};" % ", ".join(
+            "%d" % number for number in phrase_pages + [PHRASE_PAGES_END]),
         "",
     ]
     for h, text in entries:

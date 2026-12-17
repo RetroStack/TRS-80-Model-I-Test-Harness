@@ -15,9 +15,9 @@
 // that ends the text, or PHRASE before the number of a phrase. The pairs are
 // the bytes 128 to 255 and the control characters but '\n', which no text
 // holds: each two bytes, characters or pairs themselves (PAIRS). A phrase,
-// numbered 1 to 255, is a run of characters and pairs that several texts
-// share (PHRASES); it holds no other phrase. Both are the ones that save the
-// most over the texts of the firmware, worked out once and kept
+// numbered 1 to PHRASE_LIMIT, is a run of characters and pairs that several
+// texts share (PHRASES); it holds no other phrase. Both are the ones that
+// save the most over the texts of the firmware, worked out once and kept
 // (scripts/texts/pairs.txt and phrases.txt), so that a text that changes
 // changes only its own bytes. A text takes about half its length, and the
 // same text written twice is stored once.
@@ -61,12 +61,28 @@ inline uint8_t slotOf(uint8_t code) {
 const uint8_t DEPTH = 3;
 
 // The byte before a phrase's number: neither a character a text may hold nor
-// a pair. PHRASES holds the phrases one after another, each ended by its 0;
-// PHRASE_AT[number] is where a phrase begins in it, PHRASE_AT[0] unused
-// (PackedTexts.cpp, generated).
+// a pair. PHRASES holds the phrases one after another, with nothing between
+// them: a phrase ends where the next begins. Where phrase `number` begins is
+// phraseAt(number), from 1 to one past the last, which is where the last
+// ends: the low byte of each in PHRASE_LOW (number 1 first), and the high
+// byte the count of PHRASE_PAGES - the first number of each 256 bytes from
+// the second on, then PHRASE_PAGES_END - that are `number` or below
+// (PackedTexts.cpp, generated). Numbers 1 to PHRASE_LIMIT: one past the last
+// stays below the end.
 const uint8_t PHRASE = 0x7F;
+const uint8_t PHRASE_PAGES_END = 0xFF;
+const uint8_t PHRASE_LIMIT = PHRASE_PAGES_END - 2;
 extern const uint8_t PHRASES[] PROGMEM;
-extern const uint16_t PHRASE_AT[] PROGMEM;
+extern const uint8_t PHRASE_LOW[] PROGMEM;
+extern const uint8_t PHRASE_PAGES[] PROGMEM;
+
+inline const uint8_t* phraseAt(uint8_t number) {
+  uint8_t high = 0;
+  while (number >= pgm_read_byte(&PHRASE_PAGES[high])) {
+    high++;
+  }
+  return &PHRASES[(uint16_t)((uint16_t)high << 8 | pgm_read_byte(&PHRASE_LOW[number - 1]))];
+}
 
 // The hash of a literal: the bytes as the digits of a number to the base
 // HASH_BASE, modulo 2^32, plus the length times HASH_LENGTH. Worked out on
@@ -108,7 +124,7 @@ struct Of;
 class TextReader {
  public:
   explicit TextReader(PackedText text)
-      : _at(reinterpret_cast<const uint8_t*>(text)), _resume(nullptr), _depth(0) {}
+      : _at(reinterpret_cast<const uint8_t*>(text)), _resume(nullptr), _end(nullptr), _depth(0) {}
 
   // The next character; '\0' at the end, and again after it. Not inlined:
   // one copy for every reader.
@@ -119,17 +135,18 @@ class TextReader {
     } else {
       const uint8_t* at = _at;
       for (;;) {
-        code = pgm_read_byte(at);
-        if (code == PackedTexts::PHRASE) {
-          _resume = at + 2;  // after the phrase's number
-          at = &PackedTexts::PHRASES[pgm_read_word(&PackedTexts::PHRASE_AT[pgm_read_byte(at + 1)])];
-          continue;
+        if (at == _end) {  // the end of a phrase
+          at = _resume;
+          _end = nullptr;
         }
-        if (code != 0 || _resume == nullptr) {
+        code = pgm_read_byte(at);
+        if (code != PackedTexts::PHRASE) {
           break;
         }
-        at = _resume;  // the end of a phrase
-        _resume = nullptr;
+        const uint8_t number = pgm_read_byte(at + 1);
+        _resume = at + 2;  // after the phrase's number
+        at = PackedTexts::phraseAt(number);
+        _end = PackedTexts::phraseAt((uint8_t)(number + 1));
       }
       if (code == 0) {
         _at = at;
@@ -148,6 +165,7 @@ class TextReader {
  private:
   const uint8_t* _at;
   const uint8_t* _resume;             // in a phrase: where the text goes on after it
+  const uint8_t* _end;                // in a phrase: where it ends; else null
   uint8_t _kept[PackedTexts::DEPTH];  // the second bytes of pairs, for later
   uint8_t _depth;
 };

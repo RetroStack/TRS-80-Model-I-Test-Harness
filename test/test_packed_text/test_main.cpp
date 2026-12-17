@@ -116,7 +116,7 @@ void test_a_reader_gives_the_end_again_after_the_end() {
 namespace {
 
 const uint8_t PHRASE_COUNT =
-    (uint8_t)(sizeof(PackedTexts::PHRASE_AT) / sizeof(PackedTexts::PHRASE_AT[0]) - 1);
+    (uint8_t)(sizeof(PackedTexts::PHRASE_LOW) / sizeof(PackedTexts::PHRASE_LOW[0]) - 1);
 
 // What a reader of packed bytes gives, to its end; and the end again after it.
 void readPacked(const uint8_t* packed, char* out, size_t size) {
@@ -129,9 +129,10 @@ void readPacked(const uint8_t* packed, char* out, size_t size) {
   TEST_ASSERT_EQUAL_CHAR('\0', reader.next());
 }
 
-// A phrase read on its own: its bytes are a packed text themselves.
+// A phrase read on its own: a text that is the phrase alone.
 void readPhrase(uint8_t number, char* out, size_t size) {
-  readPacked(&PackedTexts::PHRASES[PackedTexts::PHRASE_AT[number]], out, size);
+  const uint8_t alone[] = {PackedTexts::PHRASE, number, 0};
+  readPacked(alone, out, size);
 }
 
 }  // namespace
@@ -193,6 +194,39 @@ void test_a_phrase_reads_in_place_wherever_it_stands() {
     }
   }
   TEST_ASSERT_GREATER_THAN_UINT16(COUNT / 4, holding);
+}
+
+// The phrases lie end to end in PHRASES, with nothing between them, and
+// phraseAt() finds each on its page of 256 bytes: phrase 1 begins at the
+// start, one past the last is the end, and each phrase between is 3 to 24
+// bytes (gen_texts.py's PHRASE_LONGEST) of characters and pairs - no 0 and no
+// PHRASE in it. The page list has an entry for every page after the first,
+// in order, and then its end. The firmware's phrases fill more than one page,
+// so the high byte is used.
+void test_the_phrases_lie_end_to_end_each_found_on_its_page() {
+  const uint8_t* const phrases = PackedTexts::PHRASES;
+  const size_t bytes = sizeof(PackedTexts::PHRASES);
+  const size_t pages = sizeof(PackedTexts::PHRASE_PAGES);
+  TEST_ASSERT_GREATER_THAN_UINT32(256, bytes);
+  TEST_ASSERT_LESS_OR_EQUAL_UINT8(PackedTexts::PHRASE_LIMIT, PHRASE_COUNT);
+  TEST_ASSERT_EQUAL_UINT32(bytes / 256 + 1, pages);
+  TEST_ASSERT_EQUAL_UINT8(PackedTexts::PHRASE_PAGES_END, PackedTexts::PHRASE_PAGES[pages - 1]);
+  for (size_t page = 1; page < pages; page++) {
+    TEST_ASSERT_LESS_THAN_UINT8(PackedTexts::PHRASE_PAGES[page],
+                                PackedTexts::PHRASE_PAGES[page - 1]);
+  }
+  TEST_ASSERT_EQUAL_PTR(phrases, PackedTexts::phraseAt(1));
+  TEST_ASSERT_EQUAL_PTR(phrases + bytes, PackedTexts::phraseAt((uint8_t)(PHRASE_COUNT + 1)));
+  for (uint8_t number = 1; number <= PHRASE_COUNT; number++) {
+    const uint8_t* const begin = PackedTexts::phraseAt(number);
+    const uint8_t* const end = PackedTexts::phraseAt((uint8_t)(number + 1));
+    TEST_ASSERT_GREATER_OR_EQUAL_INT32(3, end - begin);
+    TEST_ASSERT_LESS_OR_EQUAL_INT32(24, end - begin);
+    for (const uint8_t* at = begin; at < end; at++) {
+      TEST_ASSERT_NOT_EQUAL_UINT8(0, *at);
+      TEST_ASSERT_NOT_EQUAL_UINT8(PackedTexts::PHRASE, *at);
+    }
+  }
 }
 
 // Every text breaks into the same lines packed as plain, on every width of
@@ -466,6 +500,7 @@ int main(int, char**) {
   RUN_TEST(test_every_text_is_stored_shorter_and_once);
   RUN_TEST(test_a_reader_gives_the_end_again_after_the_end);
   RUN_TEST(test_a_phrase_reads_in_place_wherever_it_stands);
+  RUN_TEST(test_the_phrases_lie_end_to_end_each_found_on_its_page);
   RUN_TEST(test_every_text_wraps_as_the_text_itself);
   RUN_TEST(test_the_window_breaks_awkward_texts_as_firstLineOf);
   RUN_TEST(test_every_format_formats_as_vsnprintf);
