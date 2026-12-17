@@ -146,7 +146,8 @@ class ConfirmWindow {
 
   // True exactly once, on the first call after the window has lapsed
   // unanswered.
-  bool lapsed(uint32_t now) {
+  // Not inlined: three callers.
+  __attribute__((noinline)) bool lapsed(uint32_t now) {
     if (!_armed || !Timing::elapsed(now, _since, WINDOW_MS)) {
       return false;
     }

@@ -60,6 +60,19 @@ __attribute__((noinline)) void logWords(ILogger::Level level, PackedText format,
 }
 #endif
 
+// Not inlined, or every caller would push the level and the format again.
+__attribute__((noinline)) void logInfo(PackedText format) {
+  logPacked(ILogger::LOGGER_LEVEL_INFO, format);
+}
+
+__attribute__((noinline)) void logWarn(PackedText format) {
+  logPacked(ILogger::LOGGER_LEVEL_WARN, format);
+}
+
+__attribute__((noinline)) void logErr(PackedText format) {
+  logPacked(ILogger::LOGGER_LEVEL_ERROR, format);
+}
+
 // What infoF() and the others do with a line once it is formatted.
 void logText(ILogger::Level level, const char* text) {
   ILogger& logger = Globals.logger;

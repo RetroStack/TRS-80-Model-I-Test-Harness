@@ -81,7 +81,8 @@ void printWord(const char* word, void* context) {
 // the parts (`parts`) has only those.
 class DiagnosisConsole::Page : public Ledger::Reader {
  public:
-  explicit Page(ConsoleScreen& console, bool parts = false)
+  // Not inlined: two make one, _executeOnce() and _printParts().
+  __attribute__((noinline)) explicit Page(ConsoleScreen& console, bool parts = false)
       : asked(Diagnosis::Test::NONE),
         offered(Ledger::NO_SUITE_OFFERED),
         hasTable(true),

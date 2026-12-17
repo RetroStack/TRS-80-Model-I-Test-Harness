@@ -29,7 +29,9 @@ uint16_t colour(uint16_t rgb565) {
 }
 
 // A text in flash at the start of a line, and the line under it.
-int16_t printLine(Adafruit_GFX& gfx, int16_t x, int16_t y, const char* text) {
+// Not inlined: three callers.
+__attribute__((noinline)) int16_t printLine(Adafruit_GFX& gfx, int16_t x, int16_t y,
+                                            const char* text) {
   gfx.setCursor(x, y);
   gfx.print((const __FlashStringHelper*)text);
   return (int16_t)(y + LINE);

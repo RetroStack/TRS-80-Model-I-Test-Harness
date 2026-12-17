@@ -23,7 +23,9 @@ const uint8_t GLYPH_HEIGHT = DisplayBasics::FONT_HEIGHT;
 
 // The pixels a module takes, the largest that fits a symbol of this many
 // modules a side and its quiet zone into the box; 0 if not even one does.
-inline uint8_t moduleFor(uint16_t width, uint16_t height, uint8_t modules) {
+// Not inlined: three callers.
+__attribute__((noinline)) inline uint8_t moduleFor(uint16_t width, uint16_t height,
+                                                   uint8_t modules) {
   const uint16_t side = (uint16_t)(modules + 2 * QUIET);
   const uint16_t across = width / side;
   const uint16_t down = height / side;

@@ -85,7 +85,8 @@ struct Matrix {
     }
   }
 
-  void flip(uint8_t x, uint8_t y) {
+  // Not inlined: applyMask() would hold a copy for each of the eight masks.
+  __attribute__((noinline)) void flip(uint8_t x, uint8_t y) {
     const uint16_t i = (uint16_t)y * size + x;
     bits[i >> 3] ^= (uint8_t)(0x80 >> (i & 7));
   }

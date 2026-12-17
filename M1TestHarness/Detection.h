@@ -149,7 +149,8 @@ inline uint16_t dramRepeatOf(const DramSize& size) {
 // when so much is wrong that it cannot be told from noise.
 const uint8_t DRAM_FAULT_BITS_MAX = 3;
 
-inline uint8_t dramFaultyBits(const DramSize& size) {
+// Not inlined: three callers.
+__attribute__((noinline)) inline uint8_t dramFaultyBits(const DramSize& size) {
   if (size.endAddress == 0 || size.readFirst == size.readSecond || dramRepeatOf(size) != 0) {
     return 0;
   }

@@ -71,7 +71,8 @@ inline Layout layoutOf(Board board) {
   return layout;
 }
 
-inline BoardMaps::Box boxAt(const Layout& layout, uint8_t index) {
+// Not inlined: two callers.
+__attribute__((noinline)) inline BoardMaps::Box boxAt(const Layout& layout, uint8_t index) {
   BoardMaps::Box box;
   memcpy_PF(&box, layout.boxes + (uint_farptr_t)index * sizeof(BoardMaps::Box), sizeof(box));
   return box;
@@ -113,8 +114,9 @@ struct Fit {
   bool turned;  // the board's x runs down the panel, its y right to left
 };
 
-inline uint16_t scaleFor(uint16_t areaWidth, uint16_t areaHeight, uint16_t boardWidth,
-                         uint16_t boardHeight) {
+// Not inlined: fit() asks it twice.
+__attribute__((noinline)) inline uint16_t scaleFor(uint16_t areaWidth, uint16_t areaHeight,
+                                                   uint16_t boardWidth, uint16_t boardHeight) {
   const uint32_t across = (uint32_t)areaWidth * 1000 / boardWidth;
   const uint32_t down = (uint32_t)areaHeight * 1000 / boardHeight;
   return (uint16_t)(across < down ? across : down);

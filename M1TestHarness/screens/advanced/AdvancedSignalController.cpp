@@ -112,7 +112,8 @@ const char SIGGEN_COUNT_PERIOD_NAMES[SignalRules::COUNT_PERIOD_COUNT][6] PROGMEM
 
 // The name of a count period; an index out of the list is the period it
 // means, 1 s.
-const __FlashStringHelper* siggenDurationString(uint8_t index) {
+// Not inlined: three callers.
+__attribute__((noinline)) const __FlashStringHelper* siggenDurationString(uint8_t index) {
   const uint8_t row =
       index < SignalRules::COUNT_PERIOD_COUNT ? index : SignalRules::DEFAULT_COUNT_PERIOD;
   return (const __FlashStringHelper*)SIGGEN_COUNT_PERIOD_NAMES[row];

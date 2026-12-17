@@ -32,7 +32,8 @@ const uint8_t MARK_WIDTH = GLYPH_WIDTH;
 
 // How many cells a bar this wide shows: as many whole cells as fit between
 // the marks, at least one, and not more than there are.
-inline uint8_t cellsShown(uint16_t width, uint8_t count) {
+// Not inlined: two callers.
+__attribute__((noinline)) inline uint8_t cellsShown(uint16_t width, uint8_t count) {
   const uint16_t room = width > 2 * MARK_WIDTH ? (uint16_t)(width - 2 * MARK_WIDTH) : 0;
   uint16_t shown = (uint16_t)(room / CELL_WIDTH);
   if (shown < 1) {
@@ -59,7 +60,9 @@ inline uint8_t cellChars(uint16_t cellWidthPixels) {
 
 // The first cell shown, so that the highlighted one is: the window moves no
 // further than it has to, and shows no room past the last cell.
-inline uint8_t firstShown(uint8_t first, uint8_t selected, uint8_t shown, uint8_t count) {
+// Not inlined: two callers.
+__attribute__((noinline)) inline uint8_t firstShown(uint8_t first, uint8_t selected, uint8_t shown,
+                                                    uint8_t count) {
   if (count <= shown) {
     return 0;
   }

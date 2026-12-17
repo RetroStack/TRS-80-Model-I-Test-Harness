@@ -142,7 +142,8 @@ struct Swap {
     clearedCount = 0;
   }
 
-  bool isCleared(uint8_t part) const {
+  // Not inlined: two callers.
+  __attribute__((noinline)) bool isCleared(uint8_t part) const {
     for (uint8_t i = 0; i < clearedCount; i++) {
       if (cleared[i] == part) {
         return true;

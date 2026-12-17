@@ -103,6 +103,14 @@ struct LogSend<true> {
 // LOG_MESSAGE_SIZE - 1 characters, as that copy would cut it.
 void logText(ILogger::Level level, const char* text);
 
+// A line with no argument: the format alone, passed in registers to one
+// function per level that pushes it for logPacked() - a variadic call would
+// push the level and the format, and take them off again, at every call.
+// Chosen over the templates below for a call with the format alone.
+void logInfo(PackedText format);
+void logWarn(PackedText format);
+void logErr(PackedText format);
+
 template <typename... Args>
 void logInfo(PackedText format, Args... args) {
   static_assert(NonePacked<Args...>::value, "a %S argument cannot be packed: F() it");
