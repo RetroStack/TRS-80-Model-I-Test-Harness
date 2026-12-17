@@ -27,7 +27,7 @@ run     200
 joystick centre
 run     200
 press   SELECT
-expect  "MenuScreen[Main Menu]: actionTaken(): item 13 'Shield Test' activated" 5000
+expect  "MenuScreen[Main Menu]: actionTaken(): item 14 'Shield Test' activated" 5000
 wait    "opening screen 'Shield Test'" 5000
 
 # Each button once, then MENU twice. Shield Test counts a press once the
