@@ -86,6 +86,10 @@ new, which makes it a minor version.
   independent=1 read=5A/A5` last. It writes one cell of each bank twice and, with a Model I,
   one at `4000` and `8000`, each put back; its verdict is as before (Screens and messages,
   below).
+- **RIGHT waits for RESET again on Bus Check's result** where nobody pressed RESET in time
+  and the check was run from the main menu or Diagnosis; it led back as every button does.
+  The log has `Diag: START reset again` and a second `Diag: RESULT` after it (Screens and
+  messages, below).
 
 ### What could harm a machine
 
@@ -709,6 +713,16 @@ new, which makes it a minor version.
   design's status stability and mainboard overlap. All three are shown, not judged: the
   verdict, the ledger and the report are as before. `ei-check-alone` and
   `ei-check-with-model-i` expect them.
+- Bus Check waits for RESET again without the whole check. Run from the main menu or
+  Diagnosis, a reset step nobody answered in five seconds - the usual INCONCLUSIVE - could be
+  redone only with every other check again, which takes the bus without the refresh and
+  drives every line. Now its page says "RIGHT: wait for RESET again. Any other button: the
+  main menu." (or "Diagnosis."), its footer `RT:Retry`, and RIGHT takes the reset step alone:
+  five seconds with the bus let go, then the verdict from it and from what the other checks
+  found, its LED and its mark, in the log `Diag: START reset again`, the step's line and the
+  `RESULT`. It is offered again while nobody presses RESET; the evidence is recorded again
+  only where `SYS_RES*` is now found held. At start-up every button moves on, as before. A new
+  scenario, `bus-check-reset-again`.
 - All 1st Char says what the monitor shows: "Same as All @" on a US board, where it said
   "Every cell: 0x00" - a stock board makes bit 6 of video RAM from bits 5 and 7, so the 0
   written reads back as 0x40 and shows an `@`, and with the lower-case modification the 0

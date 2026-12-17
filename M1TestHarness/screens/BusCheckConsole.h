@@ -3,15 +3,13 @@
 
 #include <ConsoleScreen.h>
 
+#include "../BusLineCheck.h"
+#include "../Crosstalk.h"
 #include "../LineList.h"
 #include "../PackedText.h"
 #include "../Target.h"
 #include "../Timing.h"
 #include "../test_types.h"
-
-namespace BusLineCheck {
-struct StuckLines;
-}
 
 // The bus check: looks for lines of the Model I's bus that are stuck, checks
 // that TEST* can be asserted and is released again, and that the RESET
@@ -30,9 +28,10 @@ struct StuckLines;
 // each check below (docs/conventions.md, 2.1). In the boot chain it then
 // moves on to hardware detection by itself,
 // unless the result is FAIL, which stays on the screen. Run from the menu, a
-// button leads back to it. When TEST* could not be asserted, or was not
-// released, the bus is not usable: the way on is the main menu, and nothing
-// moves on by itself.
+// button leads back to it - and where nobody pressed RESET in time, RIGHT
+// waits for it again, that step alone (_run()). When TEST* could not be asserted, or
+// was not released, the bus is not usable: the way on is the main menu, and nothing moves on by
+// itself.
 class BusCheckConsole : public ConsoleScreen {
  public:
   // onRequest: run on request - from the main menu or from Diagnosis - instead
@@ -48,14 +47,70 @@ class BusCheckConsole : public ConsoleScreen {
   void _executeOnce() override;
 
  private:
-  // What the RESET dialogue found, and what one run found. Defined in the
-  // .cpp; the checks on the pins are in BusChecks.h.
-  struct ResetButtonTestResult;
-  struct Results;
+  // What the RESET dialogue found (_verifyResetButton()), and what one run
+  // found; the checks on the pins are in BusChecks.h.
+  struct ResetButtonTestResult {
+    // PASS: SYS_RES* went LOW on the press and HIGH on release.
+    // FAIL: SYS_RES* was LOW from the start, or the release never came.
+    // INCONCLUSIVE: nobody pressed RESET in time.
+    TestOutcome outcome;
+    bool pressSeen;  // a press was seen and SYS_RES* was still LOW 100 ms later
+  };
+
+  // What one run found.
+  struct Results {
+    BusLineCheck::StuckLines data;
+    BusLineCheck::StuckLines address;
+    BusLineCheck::ControlResult control;
+    ResetButtonTestResult reset;
+    bool resetRun;  // false with an Expansion Interface alone: `reset` is then a filler
+
+    // The data lines as they were read, before what a Japanese board's pack
+    // holds was taken out of `data` (RevisionHints.h), and of those held high
+    // the ones that gave way when driven LOW: for the evidence, as below.
+    BusLineCheck::StuckLines dataAsRead;
+    uint8_t dataGaveWay;
+    bool heldByPack;     // the board is set to a Japanese one and lines gave way: not counted
+    bool looksLikePack;  // it is not set so, and all eight were held high and gave way
+
+    // The control lines as they were read, before what a Rev A holds by
+    // design was taken out of `control` (RevisionHints.h): for the evidence,
+    // which is about what the lines do and not about what is forgiven.
+    BusLineCheck::StuckLines controlAsRead;
+    bool heldAsRevA;     // the board is set to Rev A and holds RAS*, CAS* or MUX: not counted
+    bool looksLikeRevA;  // it is not set to Rev A and holds exactly those three
+
+    // Whether TEST* read HIGH once the harness had let go of it, and how many
+    // of the CONFIRM_LOOPS samples read LOW.
+    TestOutcome testRelease;
+    uint16_t releaseLowSamples;
+
+    // Lines that follow each other (Crosstalk.h). SKIPPED: lines are stuck,
+    // and a stuck line follows nothing or everything. `crosstalk` is valid
+    // when DONE.
+    enum class CrosstalkRun : uint8_t { SKIPPED, DONE };
+    CrosstalkRun crosstalkRun;
+    Crosstalk::Result crosstalk;
+
+    bool crosstalkDone() const {
+      return crosstalkRun == CrosstalkRun::DONE;
+    }
+    bool crosstalkSkipped() const {
+      return crosstalkRun == CrosstalkRun::SKIPPED;
+    }
+
+    // Pairs of lines were found. The check is experimental (config.h): that is
+    // INCONCLUSIVE, not FAIL, until it has been confirmed on a machine that is
+    // known to be good.
+    TestOutcome crosstalkOutcome() const {
+      return crosstalkDone() && crosstalk.count > 0 ? TestOutcome::INCONCLUSIVE : TestOutcome::PASS;
+    }
+  };
 
   // The run, then its steps in this order. _checkTestInactive() and
   // _activateTest() return false when they aborted it.
   void _run();
+  bool _runChecks(Results& results);
   void _listenForModel1();
   bool _checkTestInactive();
   bool _activateTest();
@@ -73,6 +128,8 @@ class BusCheckConsole : public ConsoleScreen {
   void _beginAbort(bool testWasDriven);
   void _logAbort(bool testWasDriven, uint16_t lowSamples);
   void _finish(TestOutcome overall);
+  bool _offersResetAgain() const;
+  void _showFooter();
 
   void _abortBusTests(bool testWasDriven);
   void _logBusResults(const Results& results);
@@ -111,6 +168,10 @@ class BusCheckConsole : public ConsoleScreen {
   // (Presence.h). Without that, a row of stuck lines is first of all a
   // machine that is off or not connected.
   bool _modelRunning;
+  // What the run found, kept for RIGHT's wait for RESET again: on the heap
+  // with the screen.
+  Results _results;
+  bool _resetAgain;  // RIGHT asked for the reset step again: loop() runs it
 };
 
 #endif  // BUS_CHECK_CONSOLE_H

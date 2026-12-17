@@ -278,6 +278,15 @@ names every stuck line (`A12`, `D3`, `RD*`):
 What it does not check is listed under "Not checked": with the crosstalk check run, a bridge
 between `WR*` and `OUT*`; where lines are stuck, the crosstalk check itself.
 
+**RESET not pressed in time**, with the check run from the main menu or from Diagnosis: the
+prompt says "RIGHT: wait for RESET again. Any other button: the main menu." (or "Diagnosis."),
+the footer `RT:Retry` (1.8.0). RIGHT takes the reset step alone, once more - five seconds to
+press and release RESET, with the bus let go and nothing driven, as in the run - and the
+verdict follows from it and from what the other checks found, with its LED and its mark in
+the main menu. While nobody presses RESET, RIGHT is offered again. The log has a `Diag:
+START reset again` line before the step's and the new `RESULT`. At start-up every button moves
+on, as before.
+
 **With an Expansion Interface alone as the target** the check leaves out what only a main
 board has. It does not listen for a Z80 and does not ask for RESET. `TEST*`, `INT*` and
 `WAIT*` have their pull-up resistors on the main board; without one the harness reads them

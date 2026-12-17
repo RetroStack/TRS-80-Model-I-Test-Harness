@@ -507,6 +507,9 @@ written), the target must not be driven (Bus Check on an interface's outward con
 the bus is refused before the run is offered (EI RAM's introduction). A run that has begun
 has written its `START`; refused the bus then, it ends with `RESULT SKIPPED bus not
 available`. So a `RESULT SKIPPED` may stand alone, and any other `RESULT` follows a `START`.
+Bus Check's wait for RESET again (RIGHT after a reset step nobody answered, run from a menu,
+1.8.0) is a run of its own: `Diag: START reset again`, the step's `Diag: reset PASS` line,
+and a `Diag: RESULT` from it and from what the run's other checks found.
 
 Four runs are written otherwise:
 

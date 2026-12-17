@@ -1,0 +1,64 @@
+name    A healthy Rev G, Bus Check from the menu with nobody at RESET: RIGHT waits for RESET again, the step alone
+
+# Bus Check run from the menu waits five seconds for RESET; nobody presses
+# it, and the step and the verdict are INCONCLUSIVE. RIGHT then waits for
+# RESET again - that step alone: no takeover, no line driven, the other
+# checks as they were - with a START and a RESULT of its own. Repeated while
+# nobody presses it; pressed, the step and the verdict pass. Before 1.8.0
+# the way out was the whole check again, which takes the bus without the
+# refresh. At boot, and once the step has passed, every button leads on as
+# before.
+
+target  model-i revg
+wait    "opening screen 'Main Menu'" 90000
+select  "Bus Check"
+expect  "Diag: START from=menu target=Model I" 10000
+expect  "Diag: reset INCONCLUSIVE, no press within 5000 ms" 60000
+expect  "[WARN] Diag: RESULT INCONCLUSIVE inconclusive=1 stuck=0 release=PASS reset=INCONCLUSIVE" 5000
+
+# Nobody presses it again: the same verdict, and RIGHT is offered again.
+press   RIGHT
+expect  "[INFO] Diag: START reset again" 5000
+expect  "Diag: reset INCONCLUSIVE, no press within 5000 ms" 10000
+expect  "[WARN] Diag: RESULT INCONCLUSIVE inconclusive=1 stuck=0 release=PASS reset=INCONCLUSIVE" 5000
+atmost  "opening screen 'Main Menu'" 1
+
+# Pressed this time: the step passes, and with it the check.
+press   RIGHT
+expect  "[INFO] Diag: START reset again" 5000
+run     1000
+reset   200
+expect  "[INFO] Diag: reset PASS" 10000
+expect  "[INFO] Diag: RESULT PASS inconclusive=0 stuck=0 release=PASS reset=PASS" 5000
+# The step alone: the lines were driven and recorded once, by the run.
+atmost  "Diag: data stuckHigh=" 2
+atmost  "Ledger: bus check, 68 probes, 0 failed" 2
+atmost  "Diag: START from=menu" 1
+
+# Passed, RIGHT is any other button again: back to the main menu.
+press   RIGHT
+wait    "opening screen 'Main Menu'" 10000
+
+# Once more, and while RIGHT is asked RESET is held down: the step fails, and
+# the one probe it decides is recorded again - SYS_RES* held LOW - with the
+# lines the run found. Failed, it is not offered again.
+select  "Bus Check"
+expect  "[WARN] Diag: RESULT INCONCLUSIVE inconclusive=1 stuck=0 release=PASS reset=INCONCLUSIVE" 60000
+fault   net ~{SYSRES} low
+press   RIGHT
+expect  "[INFO] Diag: START reset again" 5000
+expect  "[ERR ] Diag: reset FAIL, SYS_RES* LOW from the start for 5000 ms" 10000
+expect  "[WARN] Ledger: bus check, 68 probes, 1 failed" 5000
+expect  "[ERR ] Diag: RESULT FAIL inconclusive=0 stuck=0 release=PASS reset=FAIL" 5000
+fault   net ~{SYSRES} none
+atmost  "Diag: START reset again" 3
+press   RIGHT
+wait    "opening screen 'Main Menu'" 10000
+select  "About"
+wait    "opening screen 'About'" 5000
+press   RIGHT
+expect  "Report: busCheck=FAIL" 10000
+
+rules   clean
+fights  none
+refresh below 1750

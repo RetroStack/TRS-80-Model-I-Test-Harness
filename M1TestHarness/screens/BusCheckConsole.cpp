@@ -9,9 +9,11 @@
 #include "../BusIo.h"
 #include "../BusLineCheck.h"
 #include "../BusScope.h"
+#include "../Buttons.h"
 #include "../ConsoleAccess.h"
 #include "../ConsoleStyle.h"
 #include "../ControlLines.h"
+#include "../CountOf.h"
 #include "../Crosstalk.h"
 #include "../LineList.h"
 #include "../Presence.h"
@@ -40,65 +42,6 @@ PackedText busCheckResetReleased() {
 
 }  // namespace
 
-// What the RESET dialogue found (_verifyResetButton()).
-struct BusCheckConsole::ResetButtonTestResult {
-  // PASS: SYS_RES* went LOW on the press and HIGH on release.
-  // FAIL: SYS_RES* was LOW from the start, or the release never came.
-  // INCONCLUSIVE: nobody pressed RESET in time.
-  TestOutcome outcome;
-  bool pressSeen;  // a press was seen and SYS_RES* was still LOW 100 ms later
-};
-
-// What one run found.
-struct BusCheckConsole::Results {
-  BusChecks::StuckLines data;
-  BusChecks::StuckLines address;
-  BusChecks::ControlBusVerificationResult control;
-  ResetButtonTestResult reset;
-  bool resetRun;  // false with an Expansion Interface alone: `reset` is then a filler
-
-  // The data lines as they were read, before what a Japanese board's pack
-  // holds was taken out of `data` (RevisionHints.h), and of those held high
-  // the ones that gave way when driven LOW: for the evidence, as below.
-  BusChecks::StuckLines dataAsRead;
-  uint8_t dataGaveWay;
-  bool heldByPack;     // the board is set to a Japanese one and lines gave way: not counted
-  bool looksLikePack;  // it is not set so, and all eight were held high and gave way
-
-  // The control lines as they were read, before what a Rev A holds by
-  // design was taken out of `control` (RevisionHints.h): for the evidence,
-  // which is about what the lines do and not about what is forgiven.
-  BusChecks::StuckLines controlAsRead;
-  bool heldAsRevA;     // the board is set to Rev A and holds RAS*, CAS* or MUX: not counted
-  bool looksLikeRevA;  // it is not set to Rev A and holds exactly those three
-
-  // Whether TEST* read HIGH once the harness had let go of it, and how many
-  // of the CONFIRM_LOOPS samples read LOW.
-  TestOutcome testRelease;
-  uint16_t releaseLowSamples;
-
-  // Lines that follow each other (Crosstalk.h). SKIPPED: lines are stuck,
-  // and a stuck line follows nothing or everything. `crosstalk` is valid
-  // when DONE.
-  enum class CrosstalkRun : uint8_t { SKIPPED, DONE };
-  CrosstalkRun crosstalkRun;
-  Crosstalk::Result crosstalk;
-
-  bool crosstalkDone() const {
-    return crosstalkRun == CrosstalkRun::DONE;
-  }
-  bool crosstalkSkipped() const {
-    return crosstalkRun == CrosstalkRun::SKIPPED;
-  }
-
-  // Pairs of lines were found. The check is experimental (config.h): that is
-  // INCONCLUSIVE, not FAIL, until it has been confirmed on a machine that is
-  // known to be good.
-  TestOutcome crosstalkOutcome() const {
-    return crosstalkDone() && crosstalk.count > 0 ? TestOutcome::INCONCLUSIVE : TestOutcome::PASS;
-  }
-};
-
 BusCheckConsole::BusCheckConsole(bool onRequest) : ConsoleScreen() {
   _onRequest = onRequest;
   _ready = false;
@@ -107,14 +50,21 @@ BusCheckConsole::BusCheckConsole(bool onRequest) : ConsoleScreen() {
   _modelRunning = false;
   _plan = Target::busCheckPlan(Target::Kind::UNKNOWN);
   _failed = false;
+  _resetAgain = false;
 
   setTitleF(ScreenName::busCheck());
 
   clearButtonItems();
 }
 
+// RIGHT's wait for RESET again runs here and not in the button handler: it
+// waits five seconds. The run again, which takes that step alone (_run()).
 void BusCheckConsole::loop() {
   ConsoleScreen::loop();
+  if (_resetAgain) {
+    _executeOnce();
+    _resetAgain = false;
+  }
   autoForwardIfDue(_autoForward, *this);  // last: the screen it asks for follows loop()
 }
 
@@ -361,19 +311,29 @@ void BusCheckConsole::_printLineList(const __FlashStringHelper* label, uint16_t 
 // in the moment before the screen has said what it is, would skip it.
 void BusCheckConsole::_executeOnce() {
   _run();
-  // However the run ends, a button leads where its prompt says
-  // (actionTaken()): the footer says it too (conventions 2.4).
-  showOneHint(*this, _detectionFollows() ? F("Any:Detect") : Hint::anyBack());
+  _showFooter();
   _ready = true;
+}
+
+// However the run ends, a button leads where its prompt says
+// (actionTaken()): the footer says it too (conventions 2.4).
+void BusCheckConsole::_showFooter() {
+  if (_offersResetAgain()) {
+    const __FlashStringHelper* buttons[] = {Hint::anyBack(), F("RT:Retry")};
+    showHints(*this, buttons, countOf(buttons));
+  } else {
+    showOneHint(*this, _detectionFollows() ? F("Any:Detect") : Hint::anyBack());
+  }
 }
 
 // On a panel 128 pixels high or lower the intro is one line, and the
 // refusal on the outward connector four more - the refusal, what to do, and
 // the way back in two: the five a page that can wait holds there
 // (Paging::pageLines()).
-void BusCheckConsole::_run() {
-  Paging::newPage(*this);
-  setTextSize(1);
+// The checks up to the reset step: false where the run ends before it - the
+// bus must not be taken, or TEST* aborted it - with the reason on screen and
+// in the log, and TEST* let go.
+bool BusCheckConsole::_runChecks(Results& results) {
   printLineIn(*this, Ink::TEXT, TX("Checking the bus."));
 
   setProgressValue(0);
@@ -387,7 +347,7 @@ void BusCheckConsole::_run() {
     printBusRefused(*this);
     printPrompt(*this, Text::pressForWayBack());
     _aborted = true;  // the next screen is the main menu, or Diagnosis
-    return;
+    return false;
   }
   // What the check does on this target. An Expansion Interface alone has no
   // RESET to press: it says so below.
@@ -408,7 +368,6 @@ void BusCheckConsole::_run() {
   // While the checks run, a full page is cleared and the run goes on: this
   // screen holds the Model I's bus without DRAM refresh and must not stop
   // there for a button.
-  const ConsolePagingMode pagingAtEntry = getPagingMode();
   setAutoClearPaging(*this);
 
   if (_plan.listenForZ80) {
@@ -420,17 +379,37 @@ void BusCheckConsole::_run() {
     logInfo(TX("Diag: target %S, without the Model I's steps"), Globals.getTargetString());
   }
   if (!_checkTestInactive() || !_activateTest()) {
-    return;  // aborted: the reason is on screen and in the log, TEST* is let go
+    return false;  // aborted: the reason is on screen and in the log, TEST* is let go
   }
 
   // DRAM is not refreshed while this screen holds the bus, so nothing is
   // logged in between: what the checks found is logged once the bus is back.
-  Results results;
   _runBusChecks(results);
   _releaseTest(results);
   _logBusResults(results);
   _recordHeldLines(results);
+  return true;
+}
+
+void BusCheckConsole::_run() {
+  Paging::newPage(*this);
+  setTextSize(1);
+  // What the run finds is kept: RIGHT may ask for the reset step again
+  // (_resetAgain), which is then taken alone - the other checks stand. A
+  // copy in the frame while it runs, where the AVR reaches it in one
+  // instruction.
+  Results results = _results;
+  const ConsolePagingMode pagingAtEntry = getPagingMode();
+  if (_resetAgain) {
+    // Its five seconds in auto-clear: a page that waits for a button would
+    // eat them. It only reads SYS_RES* and drives nothing, as in the run.
+    setAutoClearPaging(*this);
+    logInfo(TX("Diag: START reset again"));
+  } else if (!_runChecks(results)) {
+    return;
+  }
   _runResetButtonCheck(results);
+  _results = results;
 
   // The results are read, not watched. Run from the menu, a full page waits
   // for a button. At boot it waits as long as the boot chain allows, and
@@ -438,7 +417,12 @@ void BusCheckConsole::_run() {
   // button there too.
   setPagingMode(_onRequest || _overallOf(results) == TestOutcome::FAIL ? PAGING_WAIT_BUTTON
                                                                        : pagingAtEntry);
-  _recordEvidence(results);
+  // Recorded again after the reset step alone only where it now finds
+  // SYS_RES* held LOW, the one probe it decides: one left unanswered
+  // recorded it as passed.
+  if (!_resetAgain || (results.reset.outcome == TestOutcome::FAIL && !results.reset.pressSeen)) {
+    _recordEvidence(results);
+  }
   // The verdict before the pages - LED, menu mark and the RESULT line: a
   // full page waits for a button, and they would wait with it. Nothing is
   // logged while the results print, so the log's order is as it was. Then
@@ -1134,8 +1118,12 @@ void BusCheckConsole::_finish(TestOutcome overall) {
 
   // Where a button leads from here: see actionTaken.
   println();
-  printPrompt(*this, _detectionFollows() ? TX("Press any button for HW Detection.")
-                                         : Text::pressForWayBack());
+  if (_offersResetAgain()) {
+    printPromptOr(*this, TX("RIGHT: wait for RESET again."));
+  } else {
+    printPrompt(*this, _detectionFollows() ? TX("Press any button for HW Detection.")
+                                           : Text::pressForWayBack());
+  }
   println();
 
   // Run on request, the result stays until the operator leaves. The same
@@ -1151,8 +1139,21 @@ void BusCheckConsole::_finish(TestOutcome overall) {
   _autoForward.arm(millis(), BOOT_AUTO_FORWARD_MS);
 }
 
+// Run from a menu, after a reset step that nobody answered: RIGHT waits for
+// RESET again, that step alone (conventions 2.5's prompt says so).
+// The step is INCONCLUSIVE only where it ran: with no Model I its outcome is
+// a PASS that does not count (_runResetButtonCheck()).
+bool BusCheckConsole::_offersResetAgain() const {
+  return _onRequest && !_aborted && _results.reset.outcome == TestOutcome::INCONCLUSIVE;
+}
+
 Screen* BusCheckConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
   if (!_ready) {
+    return nullptr;
+  }
+  if ((action & RIGHT_ANY) && _offersResetAgain() && pressIsDeliberate()) {
+    oneActionPerPress();  // once: held, RIGHT would ask again
+    _resetAgain = true;   // loop() runs it
     return nullptr;
   }
   if (action & BUTTON_ANY) {

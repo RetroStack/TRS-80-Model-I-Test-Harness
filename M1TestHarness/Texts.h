@@ -125,6 +125,10 @@ void printLine(ConsoleScreen& console, PackedText text);
 // wrapped, in Ink::PROMPT: the start of a run and the way back at its end
 // alike (docs/conventions.md, 2.5). The console is left in that ink.
 void printPrompt(ConsoleScreen& console, PackedText text);
+// The same for a screen where one button does something and every other
+// leads back: `first`, then where the others lead (Text::pressForWayBack()'s
+// two) - "RIGHT: wait for RESET again. Any other button: Diagnosis."
+void printPromptOr(ConsoleScreen& console, PackedText first);
 
 // The label in front of a value, in the ink for body text, and then the ink
 // the value is printed in (ConsoleStyle.h): "Motor timer: " and the number

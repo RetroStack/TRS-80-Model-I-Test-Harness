@@ -251,6 +251,15 @@ void printPrompt(ConsoleScreen& console, PackedText text) {
   printWrappedIn(console, Ink::PROMPT, text);
 }
 
+void printPromptOr(ConsoleScreen& console, PackedText first) {
+  setInk(console, Ink::PROMPT);
+  printWrapped(console,
+               Sentence()
+                   .add(first)
+                   .add(TX(" Any other button: "))
+                   .add(Globals.isOpenedFromDiagnosis() ? TX("Diagnosis.") : TX("the main menu.")));
+}
+
 void printLabel(ConsoleScreen& console, PackedText label, uint16_t valueInk) {
   setTextInk(console);
   printText(console, label);
