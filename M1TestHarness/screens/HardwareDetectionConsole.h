@@ -4,6 +4,8 @@
 #include <ConsoleScreen.h>
 
 #include "../Detection.h"
+#include "../HeldLineGate.h"
+#include "../ProbeSoak.h"
 #include "../RevisionHints.h"
 #include "../Timing.h"
 
@@ -36,6 +38,12 @@
 // stays until a button is pressed, and a full page of results waits for one.
 // A button counts once the run has said what it found, as in Bus Check and
 // Target: a press before it would skip the run.
+//
+// There, after a run whose quick probes the ledger kept, SELECT soaks them
+// (_soak()): lap after lap in one more takeover, with the refresh running,
+// until MENU is held - asked twice while a line Bus Check found held would
+// be driven (HeldLineGate.h). Nothing is detected again; the ledger gets
+// what passed and what failed in the laps, once at the end (ProbeSoak.h).
 class HardwareDetectionConsole : public ConsoleScreen {
  public:
   explicit HardwareDetectionConsole(bool onRequest = false);
@@ -55,6 +63,10 @@ class HardwareDetectionConsole : public ConsoleScreen {
   void _readRegion();
   void _displayResults(bool complete);
   void _logWhyInconclusive() const;
+  bool _soaks() const;
+  void _askQuickProbes(Probes::Findings& findings);
+  void _printPrompt();
+  void _soak();
 
   // What this run found, for _displayResults().
   bool _probed;       // the bus was available and the probes ran
@@ -72,8 +84,13 @@ class HardwareDetectionConsole : public ConsoleScreen {
   bool _kept;                           // and whether the ledger kept them
   bool _onRequest;                      // opened from a menu, not by the boot chain
   bool _ready;                          // the run has said what it found: buttons count
+  bool _soakRequested;                  // SELECT asked for the soak: loop() runs it
 
-  OneShotTimer _autoForward;  // see AutoForward.h
+  OneShotTimer _autoForward;   // see AutoForward.h
+  HeldLineGate _heldLineGate;  // see HeldLineGate.h
+  // The soak's laps and what they gathered, while it runs and for its
+  // summary: on the heap with the screen, where one pointer reaches them.
+  ProbeSoak::Run _soakRun;
 };
 
 #endif  // HARDWARE_DETECTION_CONSOLE_H

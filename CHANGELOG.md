@@ -91,6 +91,10 @@ new, which makes it a minor version.
   and the check was run from the main menu or Diagnosis; it led back as every button does.
   The log has `Diag: START reset again` and a second `Diag: RESULT` after it (Screens and
   messages, below).
+- **SELECT soaks HW Detection's quick probes** on its result, opened from the main menu or
+  Diagnosis after a run whose probes the ledger kept; it led back as every button does, and
+  still does where nothing was kept. The log gets `Detect: SOAK` lines and the ledger one or
+  two lines at the soak's end (Screens and messages, below).
 
 ### What could harm a machine
 
@@ -724,6 +728,19 @@ new, which makes it a minor version.
   `RESULT`. It is offered again while nobody presses RESET; the evidence is recorded again
   only where `SYS_RES*` is now found held. At start-up every button moves on, as before. A new
   scenario, `bus-check-reset-again`.
+- HW Detection soaks its quick probes, the test catalogue's second idea, which 1.6.0 built for
+  the RAM suites alone. A fault that comes when the machine is warm, or now and then, showed
+  in one quick probe or not at all; the ledger tells a probe that passed and failed as one
+  that "comes and goes", and only runs repeated by hand fed it. SELECT on the result (from a menu,
+  after a run whose probes the ledger kept; asked twice while a line Bus Check found held
+  would be driven) runs the probes lap after lap in one hold of the bus with the refresh on,
+  until MENU is held - `Hold M:Stop` in the footer, or the title on the small panels, the LED
+  blue. Nothing is detected again and no setting changes. The log has `Detect: SOAK lap 12, 1
+  failing` when a probe fails for the first time and `Detect: SOAK laps=4210 failing=DRAM 4000
+  bit 3` at the end - never a line a lap - and the ledger what passed and what failed, a
+  line each, once, where the ROM canary still agrees at the end. No verdict of its own: the run's
+  stays. The page has the RAM soak's summary line, `Soak: 4210 laps, 37 failing (minutes
+  0-2)`. `ProbeSoak.h` (host-tested) gathers the laps; a new scenario, `detection-soak`.
 - All 1st Char says what the monitor shows: "Same as All @" on a US board, where it said
   "Every cell: 0x00" - a stock board makes bit 6 of video RAM from bits 5 and 7, so the 0
   written reads back as 0x40 and shows an `@`, and with the lower-case modification the 0

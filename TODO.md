@@ -75,7 +75,8 @@ Started in the code and not complete. These are to be finished, not removed.
       lines, as a held line does (`HeldLineGate.h`): today it gates nothing.
 - [ ] **The held-line question and screens that draw while they hold the bus.** Since 1.8.0
       every screen that holds the bus for more than about a second asks before it drives a
-      line Bus Check found held (`HeldLineGate.h`). ROM Detection and a viewer's page read
+      line Bus Check found held (`HeldLineGate.h`) - HW Detection's soak too, at SELECT
+      (1.8.0). ROM Detection and a viewer's page read
       little, and do not ask, but keep the bus while they draw what they read: on the bench
       about 2 s for ROM Detection and 8 s for a viewer's page on the ST7796, with a line held
       against a short at its short-circuit current all that time. Open: read first and draw

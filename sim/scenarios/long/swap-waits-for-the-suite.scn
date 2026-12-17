@@ -65,7 +65,7 @@ expect  "Ledger: swapped Z19 and Z18: waiting, run again HW Detection" 20000
 wait    "Ledger: END" 5000
 press   RIGHT
 wait    "Detect: RESULT" 60000
-press   SELECT
+press   MENU
 expect  "opening screen 'Diagnosis'" 10000
 expect  "Ledger: swapped Z19 and Z18: waiting, run again DRAM Tests" 20000
 wait    "Ledger: END" 5000

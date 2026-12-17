@@ -51,8 +51,10 @@ expect  " startedWithoutReset=No" 5000
 # Nothing recorded: RIGHT opens Bus Check, the first of the two that say
 # most, and HW Detection after it. Opened from Diagnosis, each ends with
 # "Press any button for Diagnosis." - before 1.8.0 "for the main menu" -
-# and a button leads back there. The prompt is on the screen only; what the
-# bench sees is that asking for it does not use up the way back.
+# and a button leads back there; HW Detection's "Any other button:
+# Diagnosis.", SELECT soaking its quick probes (1.8.0). The prompt is on the
+# screen only; what the bench sees is that asking for it does not use up
+# the way back.
 press   MENU
 wait    "opening screen 'Main Menu'" 5000
 select  "Diagnosis"
@@ -67,7 +69,7 @@ wait    "Ledger: END" 5000
 press   RIGHT
 expect  "Detect: START" 10000
 expect  "[INFO] Detect: RESULT PASS" 60000
-press   SELECT
+press   MENU
 expect  "opening screen 'Diagnosis'" 10000
 
 rules   clean

@@ -85,6 +85,11 @@ class RAMTestSuiteConsole : public ConsoleScreen {
   // "DRAM Single" for a run of one algorithm and the list of them.
   static const __FlashStringHelper* titleOf(TestArea memory, bool whole);
 
+  // A soak's line on `console`: as a lap begins, its number and how many
+  // laps before it failed, or in the `summary` the laps, the failing ones and
+  // their minutes. HW Detection's soak prints its summary with it too.
+  static void printLaps(ConsoleScreen& console, const Soak::Laps& laps, bool summary);
+
  protected:
   void _executeOnce() override;  // the memory's introduction; RIGHT starts the run
 
@@ -152,9 +157,6 @@ class RAMTestSuiteConsole : public ConsoleScreen {
   // Each bank's bits and their counts. `everyBitWrong`: in some bank every
   // tested bit has errors.
   void _printBanks(bool& everyBitWrong);
-  // A soak's line as a lap begins, or in the summary: its laps, and those
-  // that failed.
-  void _printLaps(bool summary);
   // "DRAM: Main board bit 3 (Z19) errors=412", for every bit with errors,
   // at the level of `outcome`.
   void _logChips(TestOutcome outcome);

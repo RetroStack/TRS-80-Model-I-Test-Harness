@@ -511,7 +511,7 @@ Bus Check's wait for RESET again (RIGHT after a reset step nobody answered, run 
 1.8.0) is a run of its own: `Diag: START reset again`, the step's `Diag: reset PASS` line,
 and a `Diag: RESULT` from it and from what the run's other checks found.
 
-Four runs are written otherwise:
+Five runs are written otherwise:
 
 - Target ends with `Target: RESULT proposed=Model I`: what it proposes, which the operator
   then takes or changes. It is the one `RESULT` without a verdict.
@@ -532,6 +532,12 @@ Four runs are written otherwise:
   counts them all - and `EI: RESULT INCONCLUSIVE port scan, not judged` (`, ROM canary`
   where the canary did not agree): it shows the ports and judges none, and keeps no mark or
   report line.
+- HW Detection's soak (SELECT after a run whose quick probes the ledger kept, 1.8.0) writes no
+  `START` or `RESULT` of its own - it judges nothing new, and the run's verdict stands: `Detect:
+  SOAK lap 12, 1 failing` each time a probe fails for the first time in it, the number of
+  probes failed so far; at its end `Detect: SOAK laps=4210 failing=DRAM 4000 bit 3` - the
+  first that failed and how many more (`+2`), `-` for none - and the ledger's one or two
+  lines, the probes that passed and those that failed, never one a lap.
 - Shield Test writes what it saw when it closes, `Shield: buttons seen=6 of 6`, and of the
   joystick `Shield: joystick seen=3 of 9, not seen: left down up-left ...` (its eight
   directions and its button; a warning while one is not seen; `not seen: all` for none) or

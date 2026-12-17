@@ -62,7 +62,7 @@ wait    "Ledger: END" 5000
 press   RIGHT
 wait    "Ledger: hardware detection, 28 probes, 1 failed" 60000
 wait    "Detect: RESULT" 30000
-press   SELECT
+press   MENU
 expect  "opening screen 'Diagnosis'" 10000
 expect  "Ledger: swapped Z19 and Z18: went with the chip" 20000
 expect  "[INFO] Ledger: cleared by swap Z33 Z34 Z68" 5000

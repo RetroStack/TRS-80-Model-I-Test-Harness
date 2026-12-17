@@ -13,7 +13,8 @@
 // read for seconds; the cassette tests and the Song Player, which write the
 // cassette port. Each asks from its menu row - the Single menus and the Song
 // Player from each of their rows - and Diagnosis asks before RIGHT opens one
-// of them. EI Writes asks for RIGHT twice anyway; its page names the line.
+// of them; Hardware Detection asks again before SELECT's soak. EI Writes asks
+// for RIGHT twice anyway; its page names the line.
 //
 // Not asked: what reads or writes a little and is done - Target, ROM
 // Detection, EI Check, a viewer's page, a test screen, a port write - and

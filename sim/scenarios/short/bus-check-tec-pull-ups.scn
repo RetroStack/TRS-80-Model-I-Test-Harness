@@ -59,7 +59,7 @@ expect  "[WARN] Ledger: hardware detection, 26 probes, 1 failed: VRAM bit 6" 600
 # Shown, not judged: with the pack every line reads as driven.
 expect  "Detect: gap 3400-37DF changing=0 at=0000 edges 33FF=FF 3400=FF 37DF=FF 3C00=FF 3FFF=FF" 20000
 expect  "[INFO] Detect: RESULT PASS board=TEC 20" 20000
-press   SELECT
+press   MENU
 wait    "opening screen 'Main Menu'" 30000
 
 # No table of parts for a Japanese board: the ledger lists what failed, and

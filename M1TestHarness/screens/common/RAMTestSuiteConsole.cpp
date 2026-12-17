@@ -561,7 +561,7 @@ void RAMTestSuiteConsole::runSpecializedTest(uint16_t start, uint32_t requestedL
     const RamTests::PassSet failedBefore = failed;
     started = 0;
     if (_soak) {
-      _printLaps(false);
+      printLaps(*this, _summary.soak, false);
     }
     for (uint8_t pass = 0; pass < RamTests::PASS_COUNT && !_stopRequested; pass++) {
       if (!RamTests::hasPass(_passes, pass)) {
@@ -823,7 +823,7 @@ void RAMTestSuiteConsole::_printBanks(bool& everyBitWrong) {
 
 namespace {
 
-// A soak's lines (_printLaps()), by whether it is the summary's and whether a
+// A soak's lines (printLaps()), by whether it is the summary's and whether a
 // lap failed. Each takes the four numbers: the format says which it shows.
 const char LAPS_RUNNING[] PROGMEM = "Lap %u";
 const char LAPS_RUNNING_FAILING[] PROGMEM = "Lap %u, %u failing";
@@ -836,19 +836,20 @@ const uint8_t LAPS_LINE_SIZE = 54;
 
 }  // namespace
 
-// A soak's line, from _summary.soak: as a lap begins, "Lap 3, 1 failing" -
-// which lap, and how many before it failed: in hours of pass lines nothing
-// else says it - and in the summary, "Soak: 37 laps, 2 failing (minutes
-// 14-52)", what the log's SOAK laps= line says, for whoever watches the
-// panel and not a terminal. Out of line: its buffer is on the stack only
-// here, not in runSpecializedTest()'s frame.
-__attribute__((noinline)) void RAMTestSuiteConsole::_printLaps(bool summary) {
-  const Soak::Laps& laps = _summary.soak;
+// A soak's line, from its laps: as a lap begins, "Lap 3, 1 failing" - which
+// lap, and how many before it failed: in hours of pass lines nothing else
+// says it - and in the summary, "Soak: 37 laps, 2 failing (minutes 14-52)",
+// what the log's SOAK laps= line says, for whoever watches the panel and not
+// a terminal. Out of line: its buffer is on the stack only here, not in
+// runSpecializedTest()'s frame.
+__attribute__((noinline)) void RAMTestSuiteConsole::printLaps(ConsoleScreen& console,
+                                                              const Soak::Laps& laps,
+                                                              bool summary) {
   char line[LAPS_LINE_SIZE];
   snprintf_P(line, sizeof(line),
              (PGM_P)pgm_read_ptr(&LAPS_FORMATS[(summary ? 2 : 0) + (laps.failing != 0 ? 1 : 0)]),
              summary ? laps.done : laps.done + 1, laps.failing, laps.firstMinute, laps.lastMinute);
-  printWrappedRam(*this, line);
+  printWrappedRam(console, line);
 }
 
 void RAMTestSuiteConsole::_printSummary(bool clear) {
@@ -877,7 +878,7 @@ void RAMTestSuiteConsole::_printSummary(bool clear) {
     print(F(", "));
     _printPasses();
     if (run.soak.done != 0) {
-      _printLaps(true);
+      printLaps(*this, run.soak, true);
     }
     _printBanks(everyBitWrong);
 

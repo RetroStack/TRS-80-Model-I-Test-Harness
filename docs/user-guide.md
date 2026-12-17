@@ -380,6 +380,23 @@ and the main menu shows `INC.`. Without the bus nothing is probed:
 the LED is off and the main menu shows nothing beside HW Detection. You can set the DRAM size and
 the lower-case modification by hand in the DRAM and Video menus.
 
+**SELECT soaks the quick probes** (1.8.0), for a fault that comes when the machine is warm, or
+now and then: opened from the main menu or Diagnosis, after a run whose quick probes went to
+the ledger, the prompt says "SELECT: soak the quick probes. Any other button: the main menu."
+(or "Diagnosis."), the footer `SEL:Soak`. The probes then run lap after lap - about thirty a
+second - in one hold of the bus with the refresh running, as the RAM suites hold it, until you
+hold MENU; the footer says `Hold M:Stop`, on the small panels the title. Nothing is detected
+again and no setting changes: the laps ask what the run found. While a line Bus Check found
+held would be driven, SELECT asks first ("A12 held: again?"), as the other long runs do. The
+log counts the probes that have failed each time one fails for the first time, `Detect: SOAK
+lap 12, 1 failing`, and at the end `Detect: SOAK laps=4210 failing=DRAM 4000 bit 3`. The page
+then has the laps, `Soak: 4210 laps, 37 failing (minutes 0-2)`, as a RAM soak's summary. What
+passed and what failed go to the parts ledger once, at the end - a probe that did both
+"comes and goes" in Diagnosis - unless the ROM reads otherwise at the end than at the start:
+then the page says the bus is not reliable and nothing of the soak is kept. The soak has no
+verdict of its own: the LED goes out, and the run's result stays in the main menu and the
+report.
+
 ## Diagnosis
 
 The parts ledger. Every test that runs leaves behind what it found, one yes or no at a

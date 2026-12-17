@@ -5,21 +5,27 @@
 #include "../AutoForward.h"
 #include "../BusIo.h"
 #include "../BusScope.h"
+#include "../Buttons.h"
 #include "../ConsoleAccess.h"
 #include "../ConsoleFit.h"
 #include "../ConsoleStyle.h"
 #include "../CountOf.h"
 #include "../Detection.h"
 #include "../EdgePin39.h"
+#include "../LedgerText.h"
+#include "../Paging.h"
 #include "../ProbeEvidence.h"
+#include "../ProbeSoak.h"
 #include "../Probes.h"
 #include "../ScreenFactory.h"
 #include "../SeenWorking.h"
+#include "../Soak.h"
 #include "../StatusLed.h"
 #include "../TargetMemory.h"
 #include "../Texts.h"
 #include "../globals.h"
 #include "./MainMenu.h"
+#include "./common/RAMTestSuiteConsole.h"
 #include "./diagnosis/DiagnosisConsole.h"
 
 namespace {
@@ -58,6 +64,7 @@ HardwareDetectionConsole::HardwareDetectionConsole(bool onRequest) : ConsoleScre
   _kept = true;
   _onRequest = onRequest;
   _ready = false;
+  _soakRequested = false;
 
   setTitleF(ScreenName::hwDetection());
 
@@ -69,8 +76,14 @@ HardwareDetectionConsole::HardwareDetectionConsole(bool onRequest) : ConsoleScre
   }
 }
 
+// The soak runs here and not in the button handler: it holds the bus until
+// MENU is held.
 void HardwareDetectionConsole::loop() {
   ConsoleScreen::loop();
+  if (_soakRequested) {
+    _soakRequested = false;
+    _soak();
+  }
   autoForwardIfDue(_autoForward, *this);  // last: the screen it asks for follows loop()
 }
 
@@ -158,7 +171,7 @@ void HardwareDetectionConsole::_executeOnce() {
   _displayResults(complete);
 
   println();
-  printPrompt(*this, Text::pressForWayBack());
+  _printPrompt();
   println();
 
   if (!_onRequest) {
@@ -171,6 +184,14 @@ void HardwareDetectionConsole::_executeOnce() {
 Screen* HardwareDetectionConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t offsetY) {
   if (!_ready) {
     return nullptr;  // the run has not said what it found yet
+  }
+  // SELECT soaks where the prompt offers it, at the second press while a
+  // line found held would be driven; any other button leads back.
+  if ((action & BUTTON_SELECT) && _soaks()) {
+    if (pressIsDeliberate() && _heldLineGate.ask(*this, 0, true) == HeldLineGate::Press::GO) {
+      _soakRequested = true;  // loop() runs it
+    }
+    return nullptr;
   }
   if (action & BUTTON_ANY) {
     if (Screen* back = backToDiagnosis()) {
@@ -230,12 +251,33 @@ void HardwareDetectionConsole::_hintAtRevision() {
   }
 }
 
+// Whether SELECT soaks: opened on request, after a run whose quick probes the
+// ledger kept - the takeover trusted, and a target whose evidence counts.
+bool HardwareDetectionConsole::_soaks() const {
+  return _onRequest && _probed && _busTrusted && _kept;
+}
+
 // The quick probes, for the diagnosis. They run on what detection has just
 // found: with or without a stored bit 6 in video RAM, and on as many banks
 // of DRAM as answered.
 void HardwareDetectionConsole::_runQuickProbes() {
-  Model1Io io;
   Probes::Findings findings;
+  _askQuickProbes(findings);
+  _quickProbes = (uint8_t)(_quickProbes + findings.ran.count());
+  _quickProbesFailed = (uint8_t)(_quickProbesFailed + findings.failed.count());
+  if (_busTrusted) {
+    _kept = Globals.recordEvidence(findings, detectionWho(), TestArea::DETECTION);
+  } else {
+    // A takeover that reads the ROM differently says nothing about a part.
+    logWarn(TX("Detect: quick probes not kept, ROM canary (%u of %u failed)"), _quickProbesFailed,
+            _quickProbes);
+  }
+}
+
+// One round of the quick probes, as far as they hold for this board: for the
+// run, and for each lap of the soak.
+void HardwareDetectionConsole::_askQuickProbes(Probes::Findings& findings) {
+  Model1Io io;
   findings.clear();
   Probes::probeDecoding(io, findings,
                         familyOf(Globals.getBoardRevision()) == BoardFamily::JAPANESE);
@@ -265,16 +307,97 @@ void HardwareDetectionConsole::_runQuickProbes() {
   _romDrives = !findings.failed.has(Probes::id(Probes::ROM_DRIVEN));
   // Counted, shown and kept as far as they hold for this board.
   ProbeEvidence::keepForBoard(Globals.getBoardRevision(), Globals.getHasLowerCaseMod(), findings);
+}
 
-  _quickProbes = (uint8_t)(_quickProbes + findings.ran.count());
-  _quickProbesFailed = (uint8_t)(_quickProbesFailed + findings.failed.count());
-  if (_busTrusted) {
-    _kept = Globals.recordEvidence(findings, detectionWho(), TestArea::DETECTION);
-  } else {
-    // A takeover that reads the ROM differently says nothing about a part.
-    logWarn(TX("Detect: quick probes not kept, ROM canary (%u of %u failed)"), _quickProbesFailed,
-            _quickProbes);
+// Where the buttons lead once the run has said what it found, in the prompt
+// and the footer: SELECT soaks where it can (_soaks()).
+void HardwareDetectionConsole::_printPrompt() {
+  if (!_soaks()) {
+    printPrompt(*this, Text::pressForWayBack());
+    return;
   }
+  printPromptOr(*this, TX("SELECT: soak the quick probes."));
+  const __FlashStringHelper* buttons[] = {Hint::anyBack(), F("SEL:Soak")};
+  showHints(*this, buttons, countOf(buttons));
+}
+
+// SELECT's soak, for a fault that comes when the machine is warm, or now and
+// then: the quick probes lap after lap in one takeover with the refresh
+// running, as the RAM suites hold the bus, until MENU is held between two
+// laps. Asked only of a takeover the canary trusts, and asked again at the
+// end: a takeover it does not trust keeps nothing. The laps ask what the run
+// found - its banks, its lower-case reading - and set nothing. The log says
+// how many probes have failed when one fails for the first time, and at the
+// end which; the ledger then takes what passed and what failed, two lines
+// (ProbeSoak.h). There is no verdict: the LED goes out, and the run's
+// verdict stays where it is kept. Not inlined: loop() calls it.
+__attribute__((noinline)) void HardwareDetectionConsole::_soak() {
+  Paging::newPage(*this);
+  // A full page is cleared and the laps go on: no page waits with the bus
+  // held.
+  setAutoClearPaging(*this);
+  setInk(*this, Ink::STEP);
+  const PackedText label = TX("Soaking...");
+  const PackedText done = TX(" done");
+  const uint8_t used = printStep(*this, label, label, done);
+  BusScope bus;
+  bool trusted = false;
+  const bool taken = acquireTrusted(bus, detectionWho(), trusted);
+  bool kept = taken && trusted;
+  if (kept) {
+    StatusLed::working();
+    // Held for as long as the operator likes: a panel without a footer says
+    // in the title how to stop it, until the bus is back.
+    cueInTitle(*this, Hint::holdToStop());
+    showOneHint(*this, Hint::holdToStop());
+    ProbeSoak::Run& run = _soakRun;
+    run.clear();
+    const unsigned long startedAt = millis();
+    do {
+      _askQuickProbes(run.lap);
+      const uint32_t soakMs = millis() - startedAt;
+      run.lapEnded(soakMs);
+      if (!run.lap.failed.empty()) {
+        logWarn(TX("Detect: SOAK lap %u, %u failing"), run.laps.done, run.gathered.failed.count());
+      }
+    } while (!menuHeld());
+    kept = busCanaryAgrees(detectionWho(), true);
+    bus.release();
+    StatusLed::off();  // no verdict: the run's stays where it is kept
+    cueInTitle(*this, ScreenName::hwDetection());
+    printStepResult(*this, used, done);
+    char names[LedgerText::FAILURE_SIZE + 5];
+    LedgerText::failures(run.gathered.failed, names, sizeof(names));
+    if (names[0] == '\0') {
+      names[0] = '-';
+      names[1] = '\0';
+    }
+    logInfo(TX("Detect: SOAK laps=%u failing=%s"), run.laps.done, names);
+    if (kept) {
+      run.gathered.passes(run.lap);
+      Globals.recordEvidence(run.lap, detectionWho(), TestArea::DETECTION);
+      run.gathered.failures(run.lap);
+      Globals.recordEvidence(run.lap, detectionWho(), TestArea::DETECTION);
+    }
+    waitForMenuRelease();  // the press that ended the soak does not also leave the screen
+
+    // Read, not watched: a full page of it waits for a button.
+    setPagingMode(PAGING_WAIT_BUTTON);
+    RAMTestSuiteConsole::printLaps(*this, run.laps, true);
+    if (kept && !run.gathered.failed.empty()) {
+      printWrappedIn(*this, Ink::WARN, TX("Quick probes found faults: Diagnosis names the parts."));
+    }
+  } else {
+    bus.release();
+    println();
+  }
+  if (!taken) {
+    printBusRefused(*this);
+  } else if (!kept) {
+    printWrappedIn(*this, Ink::WARN, busUnreliableText());
+  }
+  println();
+  _printPrompt();
 }
 
 // Between the ROM and the keyboard, and the edges around it: in the log

@@ -1,0 +1,57 @@
+name    Rev G with one DRAM output stuck low: HW Detection's soak gathers the quick probes lap after lap, and keeps nothing where the ROM reads otherwise at its end
+
+# SELECT on HW Detection's result, from the main menu, soaks its quick
+# probes: lap after lap in one takeover with the refresh running, until MENU
+# is held. The stuck output fails bit 3 of the first bank in every lap; the
+# log counts it once, as it first fails, and not in every lap after. The
+# soak ends with one line of its laps and one record each of what passed and
+# what failed: two ledger lines, not one a lap. Nothing is detected again,
+# and the run's verdict stays. Soaked again, the fault is taken back halfway:
+# the ROM reads otherwise at the end (the stuck line was on the data bus),
+# and the canary keeps nothing of that soak.
+
+target  model-i revg
+fault   pin Z19 14 low
+wait    "Ledger: hardware detection, 28 probes, 1 failed" 90000
+wait    "opening screen 'Main Menu'" 90000
+select  "Board Rev"
+wait    "opening screen 'Board Rev'" 5000
+select  "Rev G"
+wait    "opening screen 'Main Menu'" 5000
+
+select  "HW Detection"
+expect  "[WARN] Ledger: hardware detection, 28 probes, 1 failed: DRAM 4000 bit 3" 60000
+expect  "[WARN] Detect: RESULT INCONCLUSIVE board=Rev G" 10000
+oled    press DOWN 6
+press   SELECT
+expect  "[WARN] Detect: SOAK lap 1, 1 failing" 10000
+run     2000
+refuse  "Detect: SOAK lap 2,"
+hold    MENU 1000
+expect  "[INFO] Detect: SOAK laps=" 10000
+expect  " failing=DRAM 4000 bit 3" 1000
+expect  "[INFO] Ledger: hardware detection, 27 probes, 0 failed" 5000
+expect  "[WARN] Ledger: hardware detection, 1 probes, 1 failed: DRAM 4000 bit 3" 5000
+
+oled    press DOWN 2
+press   SELECT
+expect  "[WARN] Detect: SOAK lap 1, 1 failing" 10000
+fault   pin Z19 14 none
+run     2000
+hold    MENU 1000
+expect  "[WARN] Bus: ROM canary changed (hardware detection)" 10000
+expect  "[INFO] Detect: SOAK laps=" 10000
+# The boot's run, the menu's and the first soak's two: never one a lap, and
+# none from a soak the canary distrusts. Nothing is detected again.
+atmost  "Ledger: hardware detection," 4
+atmost  "Detect: START" 2
+atmost  "Detect: DRAM scan ended at" 2
+
+# Any other button leads back.
+oled    press DOWN 2
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+
+rules   clean
+fights  none
+refresh below 1750

@@ -41,8 +41,9 @@ struct Laps {
     reported = 0;
   }
 
-  // A lap ran to its end, `ms` after the soak began.
-  void lapEnded(bool failed, uint32_t ms) {
+  // A lap ran to its end, `ms` after the soak began. Not inlined: the RAM
+  // suites and HW Detection's soak share one copy.
+  __attribute__((noinline)) void lapEnded(bool failed, uint32_t ms) {
     done = (uint16_t)(done < 0xFFFF ? done + 1 : done);
     if (!failed) {
       return;
