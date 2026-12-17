@@ -83,15 +83,15 @@ void RAMTestSuiteConsole::_introDram() {
     char warning[64];
     const bool pastFault = dramSizeKB > detectedKB && !Globals.isDRAMSizeChosen();
     if (pastFault) {
-      snprintf_P(warning, sizeof(warning),
-                 PSTR("Detection found a fault at %04X: errors there are the fault."),
+      formatText(warning, sizeof(warning),
+                 TX("Detection found a fault at %04X: errors there are the fault."),
                  (uint16_t)MemoryMap::dramEnd(detectedKB));
     } else if (dramSizeKB > detectedKB) {
-      snprintf_P(warning, sizeof(warning),
-                 PSTR("Only %uKB was detected: errors from %04X up are to be expected."),
-                 detectedKB, (uint16_t)MemoryMap::dramEnd(detectedKB));
+      formatText(warning, sizeof(warning),
+                 TX("Only %uKB was detected: errors from %04X up are to be expected."), detectedKB,
+                 (uint16_t)MemoryMap::dramEnd(detectedKB));
     } else {
-      snprintf_P(warning, sizeof(warning), PSTR("%uKB was detected: from %04X up is not tested."),
+      formatText(warning, sizeof(warning), TX("%uKB was detected: from %04X up is not tested."),
                  detectedKB, (uint16_t)MemoryMap::dramEnd(dramSizeKB));
     }
     printWrappedRam(*this, warning);

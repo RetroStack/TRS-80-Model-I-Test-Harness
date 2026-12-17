@@ -41,26 +41,22 @@
 #include "./FlashData.h"
 #include "./FlashList.h"
 #include "./LedgerRead.h"
+#include "./PackedTexts.h"
 #include "./Probes.h"
 #include "./SwapCheck.h"
 #include "./TextBuilder.h"
 #include "./test_types.h"
 
-// A format, or a text, in flash on the Mega and an ordinary string on a PC;
-// LEDGER_FS the conversion for a text in flash, which avr-libc writes %S.
-// PSTR(), snprintf_P() and vsnprintf_P() come with FlashData.h.
+// A text in flash on the Mega and an ordinary string on a PC, for a %S of a
+// format. The formats themselves are packed (TX(), PackedText.h): %S reads
+// an argument in flash on the Mega, as avr-libc writes it, and as %s on a
+// PC (formatPacked()). PSTR() and snprintf_P() come with FlashData.h.
 #ifdef __AVR__
 #define LEDGER_P(text) PSTR(text)
-#define LEDGER_FS "%S"
 #define LEDGER_FORMAT(out, size, format, ...) snprintf_P(out, size, PSTR(format), ##__VA_ARGS__)
-#define LEDGER_VFORMAT vsnprintf_P
-#define LEDGER_PRINTF_LIKE(formatAt, argsAt)
 #else
 #define LEDGER_P(text) (text)
-#define LEDGER_FS "%s"
 #define LEDGER_FORMAT(out, size, format, ...) snprintf(out, size, format, ##__VA_ARGS__)
-#define LEDGER_VFORMAT vsnprintf
-#define LEDGER_PRINTF_LIKE(formatAt, argsAt) __attribute__((format(printf, formatAt, argsAt)))
 #endif
 
 namespace Ledger {
@@ -145,43 +141,40 @@ class LineWriter : public Reader {
         _used(0) {}
 
   void noTable() override {
-    _put(Level::WARN,
-         LEDGER_P("Ledger: no table of parts for target " LEDGER_FS ", board " LEDGER_FS), _target,
-         _board);
+    _put(Level::WARN, TX("Ledger: no table of parts for target %S, board %S"), _target, _board);
   }
 
   void counts(const uint8_t* byState) override {
     _put(Level::INFO,
-         LEDGER_P("Ledger: suspect=%u undecided=%u untested=%u partly=%u good=%u seen=%u eye=%u "
-                  "unreached=%u"),
+         TX("Ledger: suspect=%u undecided=%u untested=%u partly=%u good=%u seen=%u eye=%u "
+            "unreached=%u"),
          (unsigned)byState[0], (unsigned)byState[1], (unsigned)byState[2], (unsigned)byState[3],
          (unsigned)byState[4], (unsigned)byState[5], (unsigned)byState[6], (unsigned)byState[7]);
   }
 
   void nothingAnswers() override {
-    _put(Level::WARN,
-         LEDGER_P("Ledger: nothing answers - is the Model I on, the connector seated?"));
+    _put(Level::WARN, TX("Ledger: nothing answers - is the Model I on, the connector seated?"));
   }
 
   void answeredSince() override {
-    _put(Level::WARN, LEDGER_P("Ledger: everything failed once and has answered since"));
+    _put(Level::WARN, TX("Ledger: everything failed once and has answered since"));
   }
 
   void interfaceSilent() override {
-    _put(Level::WARN, LEDGER_P("Ledger: the Expansion Interface gives no sign of itself - is it "
-                               "there, has it power?"));
+    _put(Level::WARN, TX("Ledger: the Expansion Interface gives no sign of itself - is it "
+                         "there, has it power?"));
   }
 
   void swapPending(const char* from, const char* with, SwapCheck::Outcome outcome,
                    uint8_t runAgain) override {
     if (outcome == SwapCheck::Outcome::WAITING) {
-      _put(Level::INFO, LEDGER_P("Ledger: swapped %s and %s: waiting, run again " LEDGER_FS), from,
-           with, areaNameOf(runAgain));
+      _put(Level::INFO, TX("Ledger: swapped %s and %s: waiting, run again %S"), from, with,
+           areaNameOf(runAgain));
       return;
     }
     // The line that convicts a chip is an error.
     _put(outcome == SwapCheck::Outcome::FOLLOWED ? Level::ERR : Level::WARN,
-         LEDGER_P("Ledger: swapped %s and %s: " LEDGER_FS), from, with,
+         TX("Ledger: swapped %s and %s: %S"), from, with,
          outcome == SwapCheck::Outcome::FOLLOWED ? LEDGER_P("went with the chip")
          : outcome == SwapCheck::Outcome::STAYED ? LEDGER_P("stayed")
          : outcome == SwapCheck::Outcome::GONE   ? LEDGER_P("gone")
@@ -189,20 +182,20 @@ class LineWriter : public Reader {
   }
 
   void swapOffer(const char* part, const char* with, const char* value, uint8_t, uint8_t) override {
-    _put(Level::INFO, LEDGER_P("Ledger: swap %s with %s (%s)"), part, with, value);
+    _put(Level::INFO, TX("Ledger: swap %s with %s (%s)"), part, with, value);
   }
 
   void suspect(const char* part, const char* value, const char* explains, bool alone) override {
-    _put(Level::ERR, LEDGER_P("Ledger: suspect %s %s explains \"%s\" alone=%u"), part, value,
-         explains, alone ? 1u : 0u);
+    _put(Level::ERR, TX("Ledger: suspect %s %s explains \"%s\" alone=%u"), part, value, explains,
+         alone ? 1u : 0u);
   }
 
   void moreSuspects(uint8_t count) override {
-    _put(Level::ERR, LEDGER_P("Ledger: and %u more suspects"), (unsigned)count);
+    _put(Level::ERR, TX("Ledger: and %u more suspects"), (unsigned)count);
   }
 
   void failure(const char* what, Failure kind) override {
-    _put(Level::WARN, LEDGER_P("Ledger: " LEDGER_FS " \"%s\""),
+    _put(Level::WARN, TX("Ledger: %S \"%s\""),
          kind == Failure::COMES_AND_GOES  ? LEDGER_P("comes and goes")
          : kind == Failure::NOT_EXPLAINED ? LEDGER_P("not explained")
                                           : LEDGER_P("failed"),
@@ -212,12 +205,11 @@ class LineWriter : public Reader {
   // The test asked for, and - where it does not stand - what the screen
   // offers instead: "Ledger: then DRAM Tests", "Ledger: then nothing".
   void next(Diagnosis::Test test, uint16_t decides, uint8_t then) override {
-    _put(Level::INFO, LEDGER_P("Ledger: next " LEDGER_FS " decides=%u"), testNameOf(test),
-         (unsigned)decides);
+    _put(Level::INFO, TX("Ledger: next %S decides=%u"), testNameOf(test), (unsigned)decides);
     if (then == SwapCheck::NO_AREA) {
-      _put(Level::INFO, LEDGER_P("Ledger: then nothing"));
+      _put(Level::INFO, TX("Ledger: then nothing"));
     } else if (then != NO_SUITE_OFFERED) {
-      _put(Level::INFO, LEDGER_P("Ledger: then " LEDGER_FS), areaNameOf(then));
+      _put(Level::INFO, TX("Ledger: then %S"), areaNameOf(then));
     }
   }
 
@@ -257,12 +249,13 @@ class LineWriter : public Reader {
   }
 
  private:
-  // A line from a format in flash.
-  LEDGER_PRINTF_LIKE(3, 4) void _put(Level level, const char* format, ...) {
+  // A line from a packed format.
+  void _put(Level level, PackedText format, ...) {
     char text[LINE_SIZE];
     va_list args;
     va_start(args, format);
-    LEDGER_VFORMAT(text, sizeof(text), format, args);
+    VaArguments arguments = {&args};
+    formatPacked(text, sizeof(text), format, arguments);
     va_end(args);
     _sink(level, text);
   }
@@ -273,13 +266,13 @@ class LineWriter : public Reader {
     }
     _line[_used] = '\0';
     if (_state == Diagnosis::PartState::COUNT) {
-      _put(Level::WARN, LEDGER_P("Ledger: picture wrong, look at %s"), _line);
+      _put(Level::WARN, TX("Ledger: picture wrong, look at %s"), _line);
     } else if (_state == CLEARED_BY_SWAP) {
       // The suspects a swap the fault went with has cleared, in lines as a
       // state's parts (LedgerRead.h).
-      _put(Level::INFO, LEDGER_P("Ledger: cleared by swap %s"), _line);
+      _put(Level::INFO, TX("Ledger: cleared by swap %s"), _line);
     } else {
-      _put(Level::INFO, LEDGER_P("Ledger: " LEDGER_FS ": %s"), stateNameOf(_state), _line);
+      _put(Level::INFO, TX("Ledger: %S: %s"), stateNameOf(_state), _line);
     }
     _used = 0;
   }
@@ -317,14 +310,14 @@ inline void evidenceLine(char* out, size_t size, uint8_t target, uint8_t board,
   char failed[SET_TEXT_SIZE];
   setText(evidence.passed, passed);
   setText(evidence.failed, failed);
-  LEDGER_FORMAT(out, size,
-                "Ledger: evidence target=%u board=%u ran=%u picture=%u results=%02X areas=%02X "
-                "bridges=%u passed=%s failed=%s",
-                (unsigned)target, (unsigned)board, evidence.machineRan ? 1u : 0u,
-                evidence.pictureGood ? 1u
-                : pictureWrong       ? 2u
-                                     : 0u,
-                (unsigned)results, (unsigned)areas, (unsigned)bridges, passed, failed);
+  formatText(out, size,
+             TX("Ledger: evidence target=%u board=%u ran=%u picture=%u results=%02X areas=%02X "
+                "bridges=%u passed=%s failed=%s"),
+             (unsigned)target, (unsigned)board, evidence.machineRan ? 1u : 0u,
+             evidence.pictureGood ? 1u
+             : pictureWrong       ? 2u
+                                  : 0u,
+             (unsigned)results, (unsigned)areas, (unsigned)bridges, passed, failed);
 }
 
 // "Ledger: bridged D3 D4, A5 WR* +1": the pairs the last Bus Check found
@@ -363,11 +356,11 @@ inline bool swapLine(char* out, size_t size, const SwapCheck::Swap& swap) {
     used += (size_t)LEDGER_FORMAT(&cleared[used], sizeof(cleared) - used, "%u",
                                   (unsigned)swap.cleared[i]);
   }
-  LEDGER_FORMAT(out, size,
-                "Ledger: evidence swap pending=%u from=%u with=%u areas=%02X ran=%s failed=%s "
-                "cleared=%s",
-                swap.pending ? 1u : 0u, (unsigned)swap.from, (unsigned)swap.with,
-                (unsigned)swap.areasFailedBefore, ran, failed, cleared);
+  formatText(out, size,
+             TX("Ledger: evidence swap pending=%u from=%u with=%u areas=%02X ran=%s failed=%s "
+                "cleared=%s"),
+             swap.pending ? 1u : 0u, (unsigned)swap.from, (unsigned)swap.with,
+             (unsigned)swap.areasFailedBefore, ran, failed, cleared);
   return true;
 }
 

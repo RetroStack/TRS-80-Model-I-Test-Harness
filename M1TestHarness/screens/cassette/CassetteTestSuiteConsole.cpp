@@ -491,7 +491,7 @@ CassetteChecks::Step CassetteTestSuiteConsole::_steadyOutput(bool high, uint8_t 
   _outputAt(false, false);
 
   const CassetteChecks::Range range = CassetteChecks::rangeOf(values, readings);
-  snprintf_P(detail, DETAIL_SIZE, PSTR("%u to %u mV"), CassetteChecks::toMillivolts(range.lowest),
+  formatText(detail, DETAIL_SIZE, TX("%u to %u mV"), CassetteChecks::toMillivolts(range.lowest),
              CassetteChecks::toMillivolts(range.highest));
   static_assert(sizeof("65535 to 65535 mV") <= DETAIL_SIZE, "the detail at its longest");
   return CassetteChecks::steady(values, readings);
@@ -519,10 +519,11 @@ CassetteChecks::Step CassetteTestSuiteConsole::_testMotorRelay(char* detail) {
   _setRelay(false);
   const bool closedWhenOffAgain = _relayClosed();
 
-  snprintf_P(detail, DETAIL_SIZE, PSTR("off: %S  on: %S  off: %S"),
-             closedWhenOff ? PSTR("closed") : PSTR("open"),
-             closedWhenOn ? PSTR("closed") : PSTR("open"),
-             closedWhenOffAgain ? PSTR("closed") : PSTR("open"));
+  const char* const closedWord = PSTR("closed");
+  const char* const openWord = PSTR("open");
+  formatText(detail, DETAIL_SIZE, TX("off: %S  on: %S  off: %S"),
+             closedWhenOff ? closedWord : openWord, closedWhenOn ? closedWord : openWord,
+             closedWhenOffAgain ? closedWord : openWord);
   static_assert(sizeof("off: closed  on: closed  off: closed") <= DETAIL_SIZE,
                 "the detail at its longest");
   _relayStep = CassetteChecks::relay(closedWhenOff, closedWhenOn, closedWhenOffAgain);
@@ -538,8 +539,10 @@ CassetteChecks::Step CassetteTestSuiteConsole::_testContactsAtRest(char* detail)
   const bool cr2 = M1Shield.readCR2();
   _releaseCR();
 
-  snprintf_P(detail, DETAIL_SIZE, PSTR("CR1: %S  CR2: %S"), cr1 ? PSTR("HIGH") : PSTR("LOW"),
-             cr2 ? PSTR("HIGH") : PSTR("LOW"));
+  const char* const highWord = PSTR("HIGH");
+  const char* const lowWord = PSTR("LOW");
+  formatText(detail, DETAIL_SIZE, TX("CR1: %S  CR2: %S"), cr1 ? highWord : lowWord,
+             cr2 ? highWord : lowWord);
   static_assert(sizeof("CR1: HIGH  CR2: HIGH") <= DETAIL_SIZE, "the detail at its longest");
   return cr1 && cr2 ? CassetteChecks::Step::PASS : CassetteChecks::Step::FAIL;
 }
@@ -551,7 +554,7 @@ CassetteChecks::Step CassetteTestSuiteConsole::_testOutputLevels(char* detail) {
   const uint16_t high = _outputAt(true, false);
   _outputAt(false, false);
 
-  snprintf_P(detail, DETAIL_SIZE, PSTR("%u, %u, %u mV (0, 460, 850)"),
+  formatText(detail, DETAIL_SIZE, TX("%u, %u, %u mV (0, 460, 850)"),
              CassetteChecks::toMillivolts(low), CassetteChecks::toMillivolts(idle),
              CassetteChecks::toMillivolts(high));
   static_assert(sizeof("65535, 65535, 65535 mV (0, 460, 850)") <= DETAIL_SIZE,
@@ -574,7 +577,7 @@ CassetteChecks::Step CassetteTestSuiteConsole::_testInputFlipFlop(char* detail) 
   delay(CASSETTE_OUTPUT_SETTLE_MS);
   const bool setAfterClear = Globals.cassette.readRaw();
 
-  snprintf_P(detail, DETAIL_SIZE, PSTR("quiet: %u  pulses: %u  cleared: %u"), setWhenQuiet ? 1 : 0,
+  formatText(detail, DETAIL_SIZE, TX("quiet: %u  pulses: %u  cleared: %u"), setWhenQuiet ? 1 : 0,
              setAfterPulses ? 1 : 0, setAfterClear ? 1 : 0);
   static_assert(sizeof("quiet: 1  pulses: 1  cleared: 1") <= DETAIL_SIZE,
                 "the detail at its longest");
@@ -618,8 +621,7 @@ CassetteChecks::Step CassetteTestSuiteConsole::_testCrosstalk(char* detail) {
   _releaseCR();
   Globals.cassette.readRaw();  // the pulses set the flip-flop
 
-  snprintf_P(detail, DETAIL_SIZE, PSTR("output moved: %u  contact LOW: %u"), outputMoved,
-             contactLow);
+  formatText(detail, DETAIL_SIZE, TX("output moved: %u  contact LOW: %u"), outputMoved, contactLow);
   static_assert(sizeof("output moved: 255  contact LOW: 255") <= DETAIL_SIZE,
                 "the detail at its longest");
   return outputMoved == 0 && contactLow == 0 ? CassetteChecks::Step::PASS
@@ -643,7 +645,7 @@ CassetteChecks::Step CassetteTestSuiteConsole::_testRelayPattern(char* detail) {
   _releaseCR();
   _setRelay(false);
 
-  snprintf_P(detail, DETAIL_SIZE, PSTR("sent 0x%02X  got 0x%02X"), CassetteChecks::RELAY_PATTERN,
+  formatText(detail, DETAIL_SIZE, TX("sent 0x%02X  got 0x%02X"), CassetteChecks::RELAY_PATTERN,
              received);
   static_assert(sizeof("sent 0xFF  got 0xFF") <= DETAIL_SIZE, "the detail at its longest");
   return CassetteChecks::wrongBits(CassetteChecks::RELAY_PATTERN, received) == 0
@@ -679,7 +681,7 @@ CassetteChecks::Step CassetteTestSuiteConsole::_testInputPulseRates(char* detail
   _releaseCR();
 
   // A digit a rate: "rates set 01111; CR1 5, 10, 25 Hz", 33 characters.
-  snprintf_P(detail, DETAIL_SIZE, PSTR("rates set %s; CR1 5, 10, 25 Hz"), set);
+  formatText(detail, DETAIL_SIZE, TX("rates set %s; CR1 5, 10, 25 Hz"), set);
   static_assert(sizeof("rates set ; CR1 5, 10, 25 Hz") + countOf(halfPeriodsUs) <= DETAIL_SIZE,
                 "the detail at its longest");
   return CassetteChecks::Step::NO_CHECK;
@@ -702,7 +704,7 @@ CassetteChecks::Step CassetteTestSuiteConsole::_testInputLevels(char* detail) {
   M1Shield.writeCassetteIn(0);
   Globals.cassette.readRaw();  // the last edge, cleared
 
-  snprintf_P(detail, DETAIL_SIZE, PSTR("LOW below 128, HIGH from 128; set %s"), set);
+  formatText(detail, DETAIL_SIZE, TX("LOW below 128, HIGH from 128; set %s"), set);
   static_assert(sizeof("LOW below 128, HIGH from 128; set ") + countOf(values) <= DETAIL_SIZE,
                 "the detail at its longest");
   return CassetteChecks::Step::NO_CHECK;
@@ -721,7 +723,7 @@ CassetteChecks::Step CassetteTestSuiteConsole::_testEndurance(char* detail) {
     wrong = (uint8_t)(wrong + (high >= idle + CassetteChecks::MIN_STEP ? 0 : 1));
   }
 
-  snprintf_P(detail, DETAIL_SIZE, PSTR("%u cycles, %u wrong"), CASSETTE_ENDURANCE_CYCLES, wrong);
+  formatText(detail, DETAIL_SIZE, TX("%u cycles, %u wrong"), CASSETTE_ENDURANCE_CYCLES, wrong);
   static_assert(sizeof("255 cycles, 255 wrong") <= DETAIL_SIZE, "the detail at its longest");
   return wrong == 0 ? CassetteChecks::Step::PASS : CassetteChecks::Step::FAIL;
 }

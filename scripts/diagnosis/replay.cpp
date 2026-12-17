@@ -24,6 +24,7 @@
 #include <iostream>
 
 #include "LedgerReplay.h"
+#include "PackedTexts.cpp"  // the ledger's formats, packed as the firmware has them
 
 int main(int argc, char** argv) {
   if (argc != 2) {

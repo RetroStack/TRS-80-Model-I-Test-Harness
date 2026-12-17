@@ -92,11 +92,11 @@ and every step after it.
   image before it and on the one after, then `python3 -B scripts/trace/compare.py --lines`
   and `python3 -B scripts/log_normalise.py` on the two folders (`docs/simulated-bench.md`,
   "Two images compared").
-- Strings stay in flash (`F()`, `PROGMEM`); sources are ASCII. A text a console prints
-  or a log line is formatted from is written `TX("...")` where the readers take one -
-  `printText`, `printLine`, `printWrapped` and the others of `Texts.h` - and is stored
-  packed, at about half its length and once however often it is written
-  (`M1TestHarness/PackedText.h`). Run `scripts/texts/gen_texts.py` after adding or
+- Strings stay in flash (`F()`, `PROGMEM`); sources are ASCII. A text a console prints, or
+  a log line or a buffer is formatted from (`formatText()`), is written `TX("...")` where
+  the readers take one - `printText`, `printLine`, `printWrapped` and the others of
+  `Texts.h` - and is stored packed, at about half its length and once however often it is
+  written (`M1TestHarness/PackedText.h`). Run `scripts/texts/gen_texts.py` after adding or
   rewording one: until then it does not compile. An argument for `%S`, and a text the
   library reads itself - a title, a menu row, a footer - stay `F()`. Every text uses the
   words of `docs/conventions.md` section 2.1, and no sentence ends in "!":

@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "LedgerReplay.h"
+#include "PackedTexts.cpp"  // the packed texts, as the firmware has them
 
 void setUp() {}
 void tearDown() {}

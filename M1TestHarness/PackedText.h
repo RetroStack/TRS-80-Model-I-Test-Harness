@@ -257,4 +257,15 @@ struct VaArguments {
   }
 };
 
+// A packed format formatted into `out` as snprintf() formats one, cut to
+// `size` - 1 characters and ended (formatPacked()). Not inlined: one copy
+// for every caller.
+__attribute__((noinline)) inline void formatText(char* out, size_t size, PackedText format, ...) {
+  va_list args;
+  va_start(args, format);
+  VaArguments arguments = {&args};
+  formatPacked(out, size, format, arguments);
+  va_end(args);
+}
+
 #endif  // PACKED_TEXT_H

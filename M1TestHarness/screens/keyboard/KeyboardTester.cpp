@@ -41,6 +41,28 @@ constexpr uint16_t KEY_NO_BORDER = 0x001F;
 // How large the two views are drawn depends on the display, and so do the
 // lines under them: KeyGeometry.h.
 
+namespace {
+
+// The GFX, its next text in `ink` (as Ink::device() gives it on this
+// display) from (x, y): where each line of the test's own text begins. Not
+// inlined: a copy at every line.
+__attribute__((noinline)) Adafruit_GFX& textAt(int16_t x, int16_t y, uint16_t ink) {
+  Adafruit_GFX& gfx = M1Shield.getGFX();
+  gfx.setTextColor(Ink::device(ink));
+  gfx.setCursor(x, y);
+  return gfx;
+}
+
+// A packed text where the GFX's cursor is (PackedText.h).
+__attribute__((noinline)) void printOn(Print& out, PackedText text) {
+  TextReader reader(text);
+  for (char c = reader.next(); c != '\0'; c = reader.next()) {
+    out.write(c);
+  }
+}
+
+}  // namespace
+
 KeyboardTester::KeyboardTester() : ContentScreen() {
   _lastUpdate = 0;
   _currentMode = Mode::GRAPHICAL;
@@ -445,11 +467,9 @@ void KeyboardTester::_drawStatusLines(int x, int y, uint8_t lines) {
     }
     Adafruit_GFX& gfx = M1Shield.getGFX();
     gfx.setTextSize(1);
-    gfx.setTextColor(Ink::device(Ink::FAIL));
-    gfx.setCursor(x, y);
-    gfx.print(busRefusedText());
+    textAt(x, y, Ink::FAIL).print(busRefusedText());
     gfx.setCursor(x, y + KeyGeometry::STATUS_LINE);
-    gfx.print(F("Keys are not read."));
+    printOn(gfx, TX("Keys are not read."));
     return;
   }
   _drawTestedCount();
@@ -462,18 +482,18 @@ void KeyboardTester::_drawStatusLines(int x, int y, uint8_t lines) {
 
   Adafruit_GFX& gfx = M1Shield.getGFX();
   gfx.setTextSize(1);
-  gfx.setTextColor(Ink::device(Ink::WARN));
-  gfx.setCursor(x, y);
+  textAt(x, y, Ink::WARN);
   if (_keys.everyPositionClosedAtEntry()) {
-    gfx.print(F("Every key reads closed."));
+    printOn(gfx, TX("Every key reads closed."));
     gfx.setCursor(x, y + KeyGeometry::STATUS_LINE);
-    gfx.print(F("Is the Model I on?"));
+    printOn(gfx, TX("Is the Model I on?"));
     return;
   }
   gfx.print(_shownClosedAtEntry);
-  gfx.print(_shownClosedAtEntry == 1 ? F(" key closed at entry.") : F(" keys closed at entry."));
+  printOn(gfx,
+          _shownClosedAtEntry == 1 ? TX(" key closed at entry.") : TX(" keys closed at entry."));
   gfx.setCursor(x, y + KeyGeometry::STATUS_LINE);
-  gfx.print(F("Not held by you? Stuck."));
+  printOn(gfx, TX("Not held by you? Stuck."));
 }
 
 // Without the bus, where the two lines that say so do not fit under a view
@@ -490,16 +510,11 @@ bool KeyboardTester::_drawRefusedInPlaceOf(uint16_t viewHeight) {
   const int16_t left = (int16_t)(_getContentLeft() + 2);
   const int16_t top = (int16_t)(_getContentTop() + 1);
   gfx.setTextSize(1);
-  gfx.setTextColor(Ink::device(Ink::FAIL));
-  gfx.setCursor(left, top);
-  gfx.print(busRefusedText());
-  gfx.setTextColor(Ink::device(Ink::TEXT));
-  gfx.setCursor(left, (int16_t)(top + KeyGeometry::STATUS_LINE));
-  gfx.print(F("Keys are not read."));
+  textAt(left, top, Ink::FAIL).print(busRefusedText());
+  printOn(textAt(left, (int16_t)(top + KeyGeometry::STATUS_LINE), Ink::TEXT),
+          TX("Keys are not read."));
   // In footer notation: a panel this small has no footer to say it.
-  gfx.setTextColor(Ink::device(Ink::PROMPT));
-  gfx.setCursor(left, (int16_t)(top + 2 * KeyGeometry::STATUS_LINE));
-  gfx.print(Hint::back());
+  textAt(left, (int16_t)(top + 2 * KeyGeometry::STATUS_LINE), Ink::PROMPT).print(Hint::back());
   return true;
 }
 
@@ -517,16 +532,15 @@ bool KeyboardTester::_drawTestedCount() {
   Adafruit_GFX& gfx = M1Shield.getGFX();
   gfx.fillRect(_statusX, _statusY, 14 * 6, 8, M1Shield.convertColor(Ink::BACKGROUND));
   gfx.setTextSize(1);
-  gfx.setTextColor(Ink::device(tested == KeyTest::State::keyCount() ? Ink::PASS : Ink::TEXT));
-  gfx.setCursor(_statusX, _statusY);
+  textAt(_statusX, _statusY, tested == KeyTest::State::keyCount() ? Ink::PASS : Ink::TEXT);
   if (_watch.on()) {
     gfx.print((const __FlashStringHelper*)KEY_WATCH_LINE);
     return true;
   }
   gfx.print(tested);
-  gfx.print(F(" of "));
+  printOn(gfx, TX(" of "));
   gfx.print(KeyTest::State::keyCount());
-  gfx.print(F(" keys"));
+  printOn(gfx, TX(" keys"));
   return true;
 }
 
@@ -908,26 +922,21 @@ bool KeyboardTester::_drawDone() {
   gfx.setTextSize(1);
   gfx.setTextWrap(false);
   int16_t y = top;
-  gfx.setTextColor(Ink::device(Ink::STEP));
-  gfx.setCursor(left, y);
+  textAt(left, y, Ink::STEP);
   const uint8_t count = _page.count();
   // A tick says that every key of the line was tried and none went down:
   // the line is recorded dead.
-  gfx.print(count == 0 ? F("A key seen in every") : F("Tick: all keys tried"));
+  printOn(gfx, count == 0 ? TX("A key seen in every") : TX("Tick: all keys tried"));
   y = (int16_t)(y + 9);
   // Why RIGHT records no verdict here, in place of a line of the list.
   const uint16_t chrome = _busTrusted ? 3 : 4;
   if (!_busTrusted) {
-    gfx.setTextColor(Ink::device(Ink::WARN));
-    gfx.setCursor(left, y);
-    gfx.print(F("Bus not reliable"));
+    printOn(textAt(left, y, Ink::WARN), TX("Bus not reliable"));
     y = (int16_t)(y + 9);
   }
   const uint16_t listRows = rows > chrome ? (uint16_t)(rows - chrome) : 1;
   if (count == 0) {
-    gfx.setTextColor(Ink::device(Ink::PASS));
-    gfx.setCursor(left, y);
-    gfx.print(F("row and column."));
+    printOn(textAt(left, y, Ink::PASS), TX("row and column."));
     y = (int16_t)(y + 9);
   }
   const uint8_t first =
@@ -939,8 +948,7 @@ bool KeyboardTester::_drawDone() {
     bool isRow = false;
     uint8_t index = 0;
     _page.lineAt(i, isRow, index);
-    gfx.setTextColor(Ink::device(i == _page.cursor ? Ink::VALUE : Ink::TEXT));
-    gfx.setCursor(left, y);
+    textAt(left, y, i == _page.cursor ? Ink::VALUE : Ink::TEXT);
     gfx.print(i == _page.cursor ? F("> ") : F("  "));
     gfx.print(_page.ticked(i) ? F("[x] ") : F("[ ] "));
     gfx.print(isRow ? F("Row ") : F("Col "));
@@ -955,10 +963,8 @@ bool KeyboardTester::_drawDone() {
   }
   // In footer notation, as the footer says it where there is one.
   y = (int16_t)(_getContentTop() + _getContentHeight() - 18);
-  gfx.setTextColor(Ink::device(Ink::PROMPT));
-  gfx.setCursor(left, y);
-  gfx.print(count == 0 ? F("") : F("SEL:Tick"));
+  textAt(left, y, Ink::PROMPT).print(count == 0 ? F("") : F("SEL:Tick"));
   gfx.setCursor(left, (int16_t)(y + 9));
-  gfx.print(_recorded ? F("Recorded. M:Back") : F("RT:Record M:Back"));
+  printOn(gfx, _recorded ? TX("Recorded. M:Back") : TX("RT:Record M:Back"));
   return true;
 }
