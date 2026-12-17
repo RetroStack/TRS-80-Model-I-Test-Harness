@@ -237,6 +237,63 @@ void test_the_z80_on_the_board_reads_a_row_of_the_keyboard_every_55_t_states() {
   }
 }
 
+// The RS-232 card in the interface's J10 (Rs232Card.h), through the Model
+// I's connector as an IN cycle sees it, with the lines pulled low and then
+// high as Rs232Check::readPort() reads a port: E8 drives D7-D4 and D0, EA
+// D7-D3, EB all eight; E9, EC-EF and every other port nothing, and an OUT
+// cycle or a memory read at E8 nothing either. The card answers only once
+// it is fitted, and only on a target with an interface.
+void test_the_rs232_card_answers_in_cycles_at_e8_to_eb() {
+  Rig alone(Target::MODEL_I, Revision::G);
+  TEST_ASSERT_FALSE(alone.fitRs232Card());
+
+  Rig rig(Target::MODEL_I_WITH_EI, Revision::G);
+  BoardSim::SimBus bus(rig.board, rig.cable, rig.connector);
+  bus.begin();
+  bus.releaseSharedLines();
+  TEST_ASSERT_TRUE(bus.takeBus());
+  // One IN cycle, the card told of each pin the Mega sets, as Bench.h does;
+  // what the data lines read with the pull-ups of `pulled`.
+  struct Cycle {
+    Rig& rig;
+    BoardSim::SimBus& bus;
+    uint8_t in(uint8_t port, uint8_t pulled, BoardSim::BusLine strobe = BoardSim::BusLine::IN) {
+      bus.pull(pulled);
+      bus.writeAddressBus(port);
+      rig.rs232.update(rig.board);
+      bus.writeLine(strobe, false);
+      rig.rs232.update(rig.board);
+      const uint8_t data = bus.readDataBus();
+      bus.writeLine(strobe, true);
+      rig.rs232.update(rig.board);
+      return data;
+    }
+  } cycle = {rig, bus};
+  TEST_ASSERT_EQUAL_HEX8(0x00, cycle.in(0xE8, 0x00));  // not fitted yet: nothing drives
+  TEST_ASSERT_TRUE(rig.fitRs232Card());
+
+  const uint8_t driven[4] = {0xF1, 0x00, 0xF8, 0xFF};
+  const uint8_t value[4] = {0xA1, 0x00, 0x40, 0x55};
+  for (uint16_t port = 0; port < 256; port++) {
+    const uint8_t low = cycle.in((uint8_t)port, 0x00);
+    const uint8_t high = cycle.in((uint8_t)port, 0xFF);
+    const uint8_t mask = (uint8_t)~(low ^ high);
+    char where[8];
+    snprintf(where, sizeof(where), "port %02X", (unsigned)port);
+    if (port >= 0xE8 && port <= 0xEB) {
+      TEST_ASSERT_EQUAL_HEX8_MESSAGE(driven[port - 0xE8], mask, where);
+      TEST_ASSERT_EQUAL_HEX8_MESSAGE(value[port - 0xE8] | (uint8_t)~driven[port - 0xE8], high,
+                                     where);
+    } else if (port != 0xFF) {  // FF: the Model I's own port
+      TEST_ASSERT_EQUAL_HEX8_MESSAGE(0x00, mask, where);
+    }
+  }
+  // An OUT cycle and a memory read at E8 find nothing driven by the card.
+  TEST_ASSERT_EQUAL_HEX8(0x00, cycle.in(0xE8, 0x00, BoardSim::BusLine::OUT));
+  TEST_ASSERT_EQUAL_HEX8(0xFF, cycle.in(0xE8, 0xFF, BoardSim::BusLine::OUT));
+  bus.releaseBus();
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_an_image_is_read_into_one_block_from_where_it_begins);
@@ -245,5 +302,6 @@ int main(int, char**) {
   RUN_TEST(test_sum_to_refuses_a_sum_the_area_cannot_reach);
   RUN_TEST(test_rom_sums_are_what_the_roms_read_through_the_connector_add_up_to);
   RUN_TEST(test_the_z80_on_the_board_reads_a_row_of_the_keyboard_every_55_t_states);
+  RUN_TEST(test_the_rs232_card_answers_in_cycles_at_e8_to_eb);
   return UNITY_END();
 }

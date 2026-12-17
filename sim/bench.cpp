@@ -211,7 +211,7 @@ const char* usageOf(const std::string& verb) {
       {"key", "key: <legend> down | up"},
       {"run", "run: <ms 1-3600000>"},
       {"allow", "allow: ei-writes [but <address 37E0-37FF>...]"},
-      {"plug", "plug: printer"},
+      {"plug", "plug: printer | rs232"},
       {"cassette", "cassette: cable | fault relay | ladder | input"},
       {"rules", "rules: clean [but <rule>...]"},
       {"fights", "fights: none [but <line> <time like 40us or 300ms>...]"},
@@ -866,6 +866,14 @@ class Run {
         return Verdict::FAIL;
       }
       BoardSim::fitPrinterPlug(rig.board, rig.ei);
+      return Verdict::PASS;
+    }
+    if (parts.size() == 2 && parts[1] == "rs232") {
+      SimBench::Rig& rig = bench_->rig;
+      if (!needBoard_(rig.ei, "plug rs232: no Expansion Interface on this target")) {
+        return Verdict::FAIL;
+      }
+      rig.fitRs232Card();
       return Verdict::PASS;
     }
     return usage_("plug");

@@ -1,0 +1,4 @@
+# must fail: plug rs232: no Expansion Interface on this target
+name    The RS-232 card on a target without an Expansion Interface
+target  model-i revg
+plug    rs232

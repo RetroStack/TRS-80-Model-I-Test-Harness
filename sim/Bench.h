@@ -686,6 +686,7 @@ class Bench {
       }
     }
     rig.board.release();
+    rig.rs232.update(rig.board);  // a card asked or let go by the pins just set
     writing_ = port;
     writingDirection_ = direction;
     writingValue_ = value;

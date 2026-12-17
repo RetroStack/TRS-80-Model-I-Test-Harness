@@ -16,6 +16,7 @@
 
 #include "CassetteCable.h"
 #include "PinMap.h"
+#include "Rs232Card.h"
 #include "boardsim/ModelIMachine.h"
 #include "boardsim/OpenCable.h"
 
@@ -192,6 +193,16 @@ class Rig {
   // a target without a Model I.
   bool fitCassetteCable() {
     return hasModelI(target) && cassette.fit(board, cable);
+  }
+
+  // The RS-232 card in the interface's J10 (Rs232Card.h). False on a target
+  // without an interface.
+  bool fitRs232Card() {
+    if (!hasEi(target)) {
+      return false;
+    }
+    rs232.fit(board, ei);
+    return true;
   }
 
   // A 4.7k resistor from each of D0-D7 of the connector the cable is on to
@@ -378,6 +389,7 @@ class Rig {
   uint8_t keyboard;        // the Model I's keyboard, or NO_BOARD
   uint8_t ei;              // the Expansion Interface, or NO_BOARD
   CassetteCable cassette;  // fitted by a step, or not
+  Rs232Card rs232;         // the same
 
  private:
   void setZ80Address_(uint16_t address) {

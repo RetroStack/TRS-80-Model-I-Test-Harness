@@ -1186,6 +1186,11 @@ new, which makes it a minor version.
 - A new rule, `pin-53-input`: Mega pin 53, the SPI's `SS`, an input while the SPI is the
   master (constraints section 6) - pulled low, it would make the SPI a slave and stop the
   display. The bench hears port B's direction and `SPCR` for it, which no other rule reads.
+- An RS-232 card for the Expansion Interface, `plug rs232` (`sim/Rs232Card.h`): the board
+  models have none, so EI Check's "a card answers" had never run. On an IN cycle the card
+  answers at `E8`, `EA` and `EB` with the lines its drawing drives, and nowhere else;
+  `ei-check-with-model-i` fits it and expects EI Check's `RS-232 card` line, and
+  `test_sim_rig` reads every port through it.
 
 ### Repository set-up
 

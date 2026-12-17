@@ -1,4 +1,4 @@
-# must fail: plug: printer
+# must fail: plug: printer | rs232
 name    A plug the bench does not have
 target  ei
 plug    keyboard
