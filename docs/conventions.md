@@ -452,7 +452,7 @@ Every line starts with the area it comes from:
 
 | Tag | Area |
 | --- | --- |
-| `Boot` | Start-up: version, build, the library's version and commit, display, the joystick found or not, free RAM |
+| `Boot` | Start-up: version, build, the library's version and commit, a start without a reset, display, the joystick found or not, free RAM |
 | `Config` | A setting that changed, and the caution shown before one changes (Board Rev's first press on Rev A) |
 | `Target` | What is on the cable: the signs heard, the questions asked, what is proposed |
 | `Bus` | Taking and releasing the Model I's bus; the takeover canary |
@@ -547,7 +547,8 @@ Config: DRAM size 16KB -> 48KB
 Four things are written on request, as text to attach to a support request. These are
 from the simulated bench (a Rev G with one DRAM output stuck, 1.3.0; the first three lines as
 1.4.0 writes them, the display line and `cassette=` as 1.7.0 does, the results in two lines,
-`held`, `crosstalk=`, `picture=`, `romSet=` and `takeovers=` as 1.8.0 does). The ledger's evidence line is as before 1.6.0, with sets of 32 digits: since then
+`held`, `crosstalk=`, `picture=`, `romSet=`, `takeovers=` and `startedWithoutReset=` as 1.8.0
+does). The ledger's evidence line is as before 1.6.0, with sets of 32 digits: since then
 they are 40, and `scripts/diagnosis/replay.cpp` refuses the older form:
 
 ```text
@@ -566,7 +567,7 @@ Report: romSet=-
 Report: keyboard=none eiWrites=none
 Report: cassette=none
 Report: takeovers=2 refused=0 raw=1 canaryUnstable=0 canaryChanged=0 retries=0
-Report: freeRam=4412 minFree=3432 uptime=50s
+Report: freeRam=4412 minFree=3432 uptime=50s startedWithoutReset=No
 Ledger: BEGIN board=Unknown passed=95 failed=1 ran=no target=Model I
 ...
 Ledger: END
@@ -618,7 +619,10 @@ Scope: snapshot out addr=0000 data=00 ctrl=-
   its crosstalk check did not run; `Report:
   picture=` - the operator's answer on Test Screens, `right`, `wrong` or `-` - and `fits=`,
   the boards that fit what HW Detection saw (`RevisionHints.h`), `none fits`, or `not run`;
-  and `Report: romSet=`, the ROM set the last ROM or HW Detection recognised, `-` for none.
+  and `Report: romSet=`, the ROM set the last ROM or HW Detection recognised, `-` for none;
+  and at the end of `Report: freeRam=`, `startedWithoutReset=` - `Yes` where the firmware
+  started again without a reset, a jump to address 0, which `Boot: started without a reset`
+  said as it started (with `, the bus was held` where the refresh was running).
   A value that can hold spaces is the last on its line.
 - **The ledger** (Diagnosis, and in the report): the Diagnosis screen in words, between
   `Ledger: BEGIN` and `Ledger: END`. The `Ledger: evidence` lines after `BEGIN` are what it is

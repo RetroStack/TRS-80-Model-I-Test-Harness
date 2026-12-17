@@ -13,6 +13,7 @@
 #include "./Logo.h"  // the boot logo; its data and drawing in Logo.cpp
 #include "./ScreenFactory.h"
 #include "./StatusLed.h"
+#include "./SystemReport.h"
 #include "./Texts.h"
 #include "./config.h"
 #include "./globals.h"
@@ -107,10 +108,18 @@ static inline void releaseBusPins() {
 // room that never comes - the firmware was not heard again
 // (sim/scenarios/short/restart-while-sending.scn). The I2C display's TWI
 // interrupt would survive a jump the same way.
+// First of all it notes whether this is such a start, for the log and the
+// report (startedWithoutReset(), SystemReport.h): init() starts Timer 0, a
+// reset stops it and the bootloader does not start it (stk500v2, 1.8.8's
+// image: no write to TCCR0A/B, TIMSK0 or GPIOR0), so TCCR0B is not 0 only
+// where the firmware ran before - and the refresh interrupt on is the bus
+// held through the library. Registers only: there is no frame here.
 // (avr-libc runs .init3 after the stack and the zero register are set up; a
 // function there is naked and must not return.)
 void releaseBusAtStart() __attribute__((naked, used, section(".init3")));
 void releaseBusAtStart() {
+  GPIOR0 = (uint8_t)((TCCR0B != 0 ? STARTED_WITHOUT_RESET : 0) |
+                     ((TIMSK2 & (1 << OCIE2A)) != 0 ? BUS_HELD_AT_START : 0));
   UCSR0B = 0;
   TWCR = 0;
   releaseBusPins();
@@ -186,6 +195,12 @@ void setup() {
   logInfo(TX("Boot: build %S (%S), library %u.%u.%u %S"), GlobalsClass::BUILD_ID,
           GlobalsClass::buildPath(), Model1.getVersionMajor(), Model1.getVersionMinor(),
           Model1.getVersionRevision(), (const __FlashStringHelper*)GlobalsClass::LIBRARY_ID);
+  // A start that was not a reset is a fault of the firmware - it ran away
+  // to address 0 - and the lines before it in a captured log are its cause.
+  if (startedWithoutReset()) {
+    logWarn(TX("Boot: started without a reset%S - a firmware fault, report it with the log above"),
+            busHeldAtStart() ? F(", the bus was held") : F(""));
+  }
 
   startLibrary();
   // F(), not TX(): the generated PackedTexts.h quotes every packed text, and

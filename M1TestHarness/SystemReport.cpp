@@ -115,8 +115,9 @@ void logSystemReport() {
              "retries=%u"),
           (unsigned long)tally.taken, tally.refused, tally.raw, tally.canaryUnstable,
           tally.canaryChanged, tally.retried);
-  logInfo(TX("Report: freeRam=%u minFree=%u uptime=%lus"), freeRamBytes(), minFreeRamBytes(),
-          millis() / 1000UL);
+  // And whether this start was a reset (startedWithoutReset()).
+  logInfo(TX("Report: freeRam=%u minFree=%u uptime=%lus startedWithoutReset=%S"), freeRamBytes(),
+          minFreeRamBytes(), millis() / 1000UL, Text::yesNo(startedWithoutReset()));
 
   // The parts ledger, as the Diagnosis screen has it.
   // The ledger, also while a swap is being judged and nothing is recorded

@@ -7,6 +7,11 @@ name    The firmware starts again without a reset while it holds the bus: it let
 # was never heard again. Now it lets go of the bus before anything else and
 # starts as after a reset.
 #
+# Since 1.8.0 the restarted firmware says so after its first lines, and that
+# the bus was held - the refresh interrupt was on - and its report keeps it:
+# a restart that is not a reset is a fault of the firmware, where a DTR or
+# RESET restart looks the same otherwise.
+#
 # The jump comes half a second into the first pass of DRAM Single's
 # Checkerboard: the bus is held, the refresh runs, and nothing is being sent -
 # the START line has gone out, and the pass writes its line when it ends,
@@ -29,9 +34,15 @@ refuse  "DRAM: Checkerboard normal errors="
 restart allowed
 mega    jump 0
 expect  "Boot: TRS-80 Model I Test Harness" 5000
+expect  "[WARN] Boot: started without a reset, the bus was held - a firmware fault, report it with the log above" 5000
 expect  "Boot: free RAM" 20000
 wait    "opening screen 'Target'" 15000
 expect  "Target: RESULT proposed=Model I" 10000
+wait    "opening screen 'Main Menu'" 90000
+select  "About"
+wait    "opening screen 'About'" 5000
+press   RIGHT
+expect  " startedWithoutReset=Yes" 10000
 
 refuse  "[ERR"
 rules   clean

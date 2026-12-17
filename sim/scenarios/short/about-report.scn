@@ -42,6 +42,8 @@ expect  "Report: cassette=none" 5000
 expect  "Report: takeovers=2 refused=0 raw=1 canaryUnstable=0 canaryChanged=0 retries=0" 5000
 expect  "Report: freeRam=" 5000
 expect  " uptime=" 5000
+# Power-on is a reset (1.8.0).
+expect  " startedWithoutReset=No" 1000
 expect  "Ledger: BEGIN board=Unknown" 5000
 expect  "Ledger: evidence target=2 board=0" 5000
 expect  "Report: END" 10000

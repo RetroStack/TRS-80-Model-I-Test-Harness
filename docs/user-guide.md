@@ -1038,7 +1038,8 @@ shown with "the bus is not reliable right now", and the log's `RESULT` ends `, R
   take a short form, `Least free: 702B`. **`RT` sends a report to the serial port**: the
   same, how the firmware was built (`path=`, and the library's commit, `libraryId=`), what
   each test said when it last ran - `skipped` or `aborted` for a run without a verdict -
-  what the session found out (the lines Bus Check found held and those it found following
+  whether the harness started without a reset (`startedWithoutReset=`, below), what the
+  session found out (the lines Bus Check found held and those it found following
   each other, the ROM set, the board revisions that fit what HW Detection saw, your answer on
   Test Screens) and how often the
   bus was taken since the start (`takeovers=`, with those refused and taken again), between
@@ -1080,7 +1081,12 @@ Checkerboard run on it:
 [ERR ] DRAM: RESULT FAIL errors=16384 first=4001 exp=AA bits=08 failedPasses=2 ms=6063
 ```
 
-- The first lines after power-on say what the firmware is. Include them in a report.
+- The first lines after power-on say what the firmware is. Include them in a report. A
+  warning after them, `Boot: started without a reset` (`, the bus was held` where a test held
+  it), means the firmware ran away and started again by itself, not by power-on, the Mega's
+  RESET or the serial port: a fault of the firmware. Report it with the lines before it,
+  which show what it was doing; the report says `startedWithoutReset=Yes` until the next
+  reset.
 - Every test writes `START` and exactly one `RESULT` line; a run that cannot begin - a
   setting missing, say - writes only `RESULT SKIPPED`. Searching a captured log for
   `RESULT` lists every verdict. The keyboard test writes its `START` when it opens and its

@@ -55,8 +55,9 @@ new, which makes it a minor version.
 - **The report has more lines, and two more words**: `Report: held address= data= control=
   dramChosen=`, `Report: crosstalk=` and `Report: picture= fits=` after `Report: charGen=`, `Report: romSet=` after
   `Report: rom=`, and `Report: takeovers= refused= raw= canaryUnstable= canaryChanged=
-  retries=` before `Report: freeRam=`; a test whose last run could not begin or was stopped
-  reads `skipped` or `aborted` there, where it read `none`. A program that reads the report
+  retries=` before `Report: freeRam=`, and `startedWithoutReset=` at the end of that line; a
+  test whose last run could not begin or was stopped reads `skipped` or `aborted` there, where
+  it read `none`. A program that reads the report
   by the order of its lines, or takes `none` for "not run", reads them too (Report and log
   format, below).
 - **The ledger's evidence line has `bridges=`**, after `areas=`, and a `Ledger: bridged D3 D4`
@@ -940,6 +941,16 @@ new, which makes it a minor version.
   both read `none`, as for a test that never ran - the failure a report that leaves out what
   it did not run was to avoid. The menus' marks, the LED and the ledger take them as no
   result, as before.
+- A start without a reset says so. The firmware that runs away to address 0 starts again
+  with its registers as they were; since 1.7.0 it lets the bus go first, but its log looked
+  like that of a restart by the serial port's DTR or the Mega's RESET, and nothing kept the
+  difference. Before anything else it now notes whether Timer 0 runs - `init()` starts it, a
+  reset stops it, and the Mega's bootloader does not start it - and whether the refresh
+  interrupt was on, the bus held: a warning after the first two lines, `Boot: started without
+  a reset, the bus was held - a firmware fault, report it with the log above`, and in the
+  report `startedWithoutReset=Yes` at the end of `Report: freeRam=`. No byte of RAM: the
+  processor's register GPIOR0 keeps it until the next reset. `restart-without-reset` expects
+  both; `boot-revg` never sees the warning.
 
 ### Host tests and checks
 

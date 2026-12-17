@@ -57,6 +57,8 @@ expect  "Detect: revision hint: Rev G (answers=1 pin39low=1 rasCasHeld=0/1 bit6=
 expect  "[INFO] Detect: RESULT PASS" 5000
 wait    "opening screen 'Main Menu'" 15000
 
+# Power-on is a reset: no start without one (1.8.0).
+never   "started without a reset"
 refuse  "[ERR"
 rules   clean
 fights  none

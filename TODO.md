@@ -135,7 +135,11 @@ Started in the code and not complete. These are to be finished, not removed.
       I2C port too (`TWCR = 0`). `restart-while-sending.scn` jumps in the middle of a line,
       just after a line's text and inside ROM Dump's stream - each hung before - and
       `restart-without-reset.scn` where nothing is sent. The bench's serial port is simavr's;
-      a real Mega has not been tried.
+      a real Mega has not been tried. Since 1.8.0 such a start says so - `Boot: started
+      without a reset`, and `startedWithoutReset=Yes` in the report - from Timer 0 running
+      (`init()` starts it; a reset stops it, and the stk500v2 bootloader of AVR core 1.8.8
+      writes none of its registers), noted in GPIOR0 before the bus is let go. Not tried: a
+      bootloader that starts Timer 0 would make every start read so.
 
 ## Not ported from the serial tool
 

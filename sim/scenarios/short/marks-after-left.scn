@@ -46,6 +46,7 @@ expect  "Report: busCheck=none detection=none dram=none vram=none" 10000
 expect  "Report: rom=none eiCheck=none eiRam=none" 5000
 expect  "Report: keyboard=none eiWrites=none" 5000
 expect  "Report: cassette=none" 5000
+expect  " startedWithoutReset=No" 5000
 
 # Nothing recorded: RIGHT opens Bus Check, the first of the two that say
 # most, and HW Detection after it. Opened from Diagnosis, each ends with
