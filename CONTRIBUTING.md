@@ -54,7 +54,7 @@ cannot run here says `skip:` with the reason: it did not run, and says nothing e
 (6), `format` (7, 23), `boards` (10), `versions` (15) and `boardmap` (22). CI requires the
 formatting rule (`CHECK_REQUIRE=format`), so there a skip of it fails. The last line counts
 the rules that passed, were skipped and failed, and names the last two:
-`32 ok, 2 skipped (10, 22), 1 failed (17).`
+`35 ok, 2 skipped (10, 22), 1 failed (17).`
 
 | Check | Here | Needs | Variable |
 | --- | --- | --- | --- |
@@ -111,7 +111,9 @@ and every step after it.
 - An entry in [CHANGELOG.md](CHANGELOG.md) for anything a user of the firmware can notice.
 - A change to a source of the fault dictionary - the `SOURCES` listed in
   `scripts/diagnosis/gen_dictionary.py`, a comment included - means computing the tables again:
-  about an hour, with the hardware reference and clang-format 19.1.7 (`test/README.md`).
+  about an hour, with the hardware reference and clang-format 19.1.7 (`test/README.md`). A
+  header that one of them comes to include joins the list: `scripts/check.sh` rule 30 names
+  each file the dictionary's tools include and the list does not.
 - A new or changed test of the Model I says in its pull request what it was tried on: the
   board revision, with or without an Expansion Interface, or "not tried on hardware".
 

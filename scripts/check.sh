@@ -765,6 +765,19 @@ else
   pass "ports A, C and F are written only where M1TestHarness.ino lets the bus go"
 fi
 
+# 30. The fault tables' hash covers everything they are computed from (rule
+#     11): every file that the tools gen_dictionary.py builds, faults.cpp and
+#     verify.cpp, include as the compiler finds them is in its SOURCES, and
+#     every C++ file there is included. A header that a source comes to
+#     include and the list does not name would change without rule 11
+#     noticing. The tables themselves are not sources: verify.cpp reads
+#     them. The comparison is made once more with a header taken out of the
+#     list, and has to name it (scripts/diagnosis/check_sources.py).
+rule=30
+py_rule "gen_dictionary.py's SOURCES are what the fault tables' tools include" \
+  "the fault tables' tools against gen_dictionary.py's SOURCES:" \
+  scripts/diagnosis/check_sources.py
+
 summary="$passes ok, $skips skipped${skipped:+ ($skipped)}, $failures failed${failed:+ ($failed)}"
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
   echo "scripts/check.sh: $summary" >>"$GITHUB_STEP_SUMMARY"

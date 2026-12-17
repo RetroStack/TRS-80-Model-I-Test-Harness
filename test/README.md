@@ -87,7 +87,11 @@ TRS80_M1_INFO=/path/to/TRS80_M1_Info sh scripts/check.sh
 
 The model knows levels and nothing else: no voltages, no delays, no timing. A net that
 nothing drives is "floating", and what an input pin of the Mega reads there is a setting of
-the test, because on the real bus it is not known.
+the test, because on the real bus it is not known. A loop that never comes to rest - through
+gates, or through a flip-flop's own preset and clear - is reported (`Board::unstable()`, and
+the part it gave up at). A part the board does not have - `part()`'s -1 for a reference it
+does not know - stops the program in any call that takes a part; a test looks parts up
+with `test/support/PartLookup.h`, which fails it with the name instead.
 
 ## The fault dictionary
 
@@ -108,8 +112,10 @@ took about an hour on a busy 16-core machine, most of it for the machine of both
 
 Both generators need clang-format 19.1.7 - the version `scripts/check.sh` names - and refuse
 another, before anything has run. The tables carry a hash of what they are computed from (the
-`SOURCES` of the script: the probes, the board models, the tools); `scripts/check.sh` fails when
-a source has changed since, so a change to one of them - even to a comment - costs this run.
+`SOURCES` of the script: the probes, the board models, the tools and the formatter they are
+written through); `scripts/check.sh` fails when a source has changed since (rule 11), so a
+change to one of them - even to a comment - costs this run, and when the tools include a file
+the list does not name (rule 30).
 The script names the machine and the probes when something does not add up, reports the faults
 with which the model does not settle (it does not leave them out), and writes the tables only to
 keep them when the check of every fault below has passed. `test_fault_dictionary` checks that the tables hang together and hold a few

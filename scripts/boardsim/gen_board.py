@@ -22,8 +22,8 @@ Options:
     --full-check   do not write; fail if the committed file differs from what
                    would be written (scripts/check.sh uses this with the reference)
 
-After writing, run scripts/diagnosis/gen_dictionary.py (three of the boards are
-its sources) and then scripts/generated_manifest.py --write.
+After writing, run scripts/diagnosis/gen_dictionary.py (the boards are among its
+sources) and then scripts/generated_manifest.py --write.
 """
 import argparse
 import hashlib

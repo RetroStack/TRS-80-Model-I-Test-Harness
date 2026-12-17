@@ -1135,6 +1135,12 @@ new, which makes it a minor version.
   as the generator wrote them - 1,800 ns, and the motor timer's 2.97 s held as 3.00 s; and
   the interface's tables keep the open inputs of its three CMOS chips, and only those, in
   the class that fails nothing.
+- The board model stops, saying what it was asked, where a call names a part the board does
+  not have - `part()`'s -1 for a reference it does not know: a fault put on it went nowhere,
+  and out of its socket wrote one byte before the list of parts. A loop through a
+  flip-flop's own preset and clear, which never comes to rest, is reported as a loop of
+  gates is, with its part; it hung the model, and would have hung the fault tables'
+  generator on such a fault. Every result that settled is the same, and so are the tables.
 - The layout tests - the keyboard tester, the oscilloscope and its bar, the video mirror,
   the Help page, the board map and the boot logo - take every panel and the areas the
   library lays out on it from one table (`test/support/Panels.h`), copied from library
@@ -1257,6 +1263,12 @@ new, which makes it a minor version.
   bus go, writes ports A, C and F (constraints section 8). Rule 17 holds every title to its
   13 characters (conventions 2.3): each screen's name and each text `setTitleF()` sets. The
   images are the same: Screen Mirror's flag and the guards change no byte.
+- `scripts/check.sh` rule 30 holds the fault tables' list of sources to what their tools
+  include, as the compiler finds it: four headers were compiled into the tables and not in
+  their hash - `test_types.h` and the Rev A, D and E boards - so a change to them left the
+  tables passing rule 11. They are listed now, with the formatter the tables are written
+  through, and the tables are the same but for the hash. `gen_dictionary.py --check` names
+  `SettingsStore::TABLES_HASH` among the steps after a run.
 
 - `test_ledger_replay` has five tests more: the firmware read from the boot's and the
   report's lines, this tree's version, another firmware's evidence with the tag or commit to

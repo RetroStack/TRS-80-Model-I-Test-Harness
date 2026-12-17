@@ -3,10 +3,10 @@
 
 // A part or a net of the board models by its name, the test failing - with
 // the name in its message - where there is no such thing. The models' own
-// lookups answer -1 for a part and 0 for a net they do not know, and a fault
-// put on part -1 goes nowhere: removePart(-1) writes before its buffer, and
-// faultPin(-1, ...) does nothing, so a test of what a fault changes would
-// pass without one. Test code: it is not a source of the fault tables.
+// lookups answer -1 for a part and 0 for a net they do not know. A call of
+// the board that takes a part stops the program on -1, without the name;
+// a fault put on net 0 goes nowhere, so a test of what it changes would pass
+// without one. Test code: it is not a source of the fault tables.
 
 #include <stdint.h>
 #include <stdio.h>
@@ -37,10 +37,15 @@ inline int checkedPart(const BoardSim::Board& board, const char* ref, uint8_t nu
   return part;
 }
 
-// A part of the Expansion Interface of a Model I that has one.
-inline int checkedEiPart(const BoardSim::ModelIMachine& machine, const char* ref) {
-  TEST_ASSERT_TRUE_MESSAGE(machine.ei != machine.main, "the machine has no Expansion Interface");
-  return checkedPart(machine.board, ref, machine.ei);
+// A part of the Expansion Interface: of a Model I that has one, or of an
+// interface alone (EiMachine) - eiPart() of either machine.
+template <typename Machine>
+int checkedEiPart(const Machine& machine, const char* ref) {
+  const int part = machine.eiPart(ref);
+  char message[48];
+  snprintf(message, sizeof(message), "no part %s on an Expansion Interface", ref);
+  TEST_ASSERT_TRUE_MESSAGE(part >= 0, message);
+  return part;
 }
 
 // A net of board `number` of `board`, which was made from `def`, by its name

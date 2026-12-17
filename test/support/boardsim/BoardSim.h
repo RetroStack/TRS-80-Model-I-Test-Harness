@@ -1,5 +1,5 @@
-#ifndef BOARD_SIM_H
-#define BOARD_SIM_H
+#ifndef BOARDSIM_BOARD_SIM_H
+#define BOARDSIM_BOARD_SIM_H
 
 // A logic-level model of one or more boards, built from the tables that
 // scripts/boardsim/gen_board.py writes from KiCad netlists.
@@ -29,6 +29,8 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include <vector>
@@ -153,6 +155,8 @@ class Board {
 
   // ---------------------------------------------------------------------
   // Finding things. 0 (a net) or -1 (a part) when there is no such thing.
+  // Every call that takes a part stops the program on that -1, or on any
+  // other number that is no part of the board (needPart_()).
   // ---------------------------------------------------------------------
 
   // A net by its name in the netlist, with or without its sheet path.
@@ -203,6 +207,7 @@ class Board {
   }
 
   const PartDef& partDef(int part) const {
+    needPart_(part, "partDef");
     return *partDef_[(size_t)part];
   }
   size_t partCount() const {
@@ -226,6 +231,7 @@ class Board {
 
   // The board a part is on.
   uint8_t boardOf(int part) const {
+    needPart_(part, "boardOf");
     uint8_t board = 0;
     while ((size_t)(board + 1) < partBase_.size() && partBase_[board + 1] <= (uint16_t)part) {
       board++;
@@ -235,6 +241,7 @@ class Board {
 
   // The pins of a part that the model knows, each once, lowest first.
   std::vector<PartPin> pinsOf(int part) const {
+    needPart_(part, "pinsOf");
     bool seen[256] = {false};
     bool drives[256] = {false};
     uint16_t nets[256] = {0};
@@ -271,6 +278,7 @@ class Board {
     uint16_t net;
   };
   std::vector<PartPull> pullsOf(int part) const {
+    needPart_(part, "pullsOf");
     std::vector<PartPull> pulls;
     for (size_t i = 0; i < pulls_.size(); i++) {
       if (pulls_[i].part == part) {
@@ -283,6 +291,7 @@ class Board {
 
   // The links of a part: the pairs of a strapping block, or a switch.
   std::vector<PartLink> linksOf(int part) const {
+    needPart_(part, "linksOf");
     std::vector<PartLink> links;
     for (size_t i = 0; i < links_.size(); i++) {
       if (links_[i].part == part && links_[i].a != 0 && links_[i].b != 0) {
@@ -338,6 +347,7 @@ class Board {
 
   // The oscillator of a part (a crystal's inverter), or -1.
   int clockOf(int part) const {
+    needPart_(part, "clockOf");
     for (size_t i = 0; i < clocks_.size(); i++) {
       if (elements_[clocks_[i]].part == part) {
         return (int)i;
@@ -347,7 +357,12 @@ class Board {
   }
 
   // Half a period: the oscillator's output turns over and the board settles.
+  // A number that is no oscillator - clockOf()'s -1 - stops the program.
   void tick(int clock) {
+    if (clock < 0 || (size_t)clock >= clocks_.size()) {
+      fprintf(stderr, "BoardSim: tick(%d): no such oscillator\n", clock);
+      abort();
+    }
     const Element& element = elements_[clocks_[(size_t)clock]];
     const Slot& slot = slots_[element.firstSlot];
     out_(element, 0, slot.drive == L1 ? L0 : L1);
@@ -382,6 +397,7 @@ class Board {
   // The interrupt request of a floppy controller, as it stands: a test's way
   // to start from a known state.
   void setInterruptRequest(int part, bool asking) {
+    needPart_(part, "setInterruptRequest");
     for (size_t e = 0; e < elements_.size(); e++) {
       if (elements_[e].kind == Kind::FD1771 && elements_[e].part == part) {
         fdcs_[elements_[e].state].interruptRequest = asking;
@@ -422,6 +438,7 @@ class Board {
 
   // The contents of a ROM. Without contents the socket is empty.
   void setRom(int part, const uint8_t* data, uint32_t size) {
+    needPart_(part, "setRom");
     for (size_t e = 0; e < elements_.size(); e++) {
       if (elements_[e].kind == Kind::ROM && elements_[e].part == part) {
         roms_[elements_[e].state].data = data;
@@ -437,6 +454,7 @@ class Board {
   // Opens or closes a link of a part: a strap pair by its lower pin number,
   // or a switch (pair 0).
   void setLink(int part, uint8_t pair, bool closed) {
+    needPart_(part, "setLink");
     for (size_t i = 0; i < links_.size(); i++) {
       if (links_[i].part == part && links_[i].pair == pair) {
         links_[i].closed = closed;
@@ -449,6 +467,7 @@ class Board {
 
   // Whether that link is closed now - a fault may have changed it.
   bool linkClosed(int part, uint8_t pair) const {
+    needPart_(part, "linkClosed");
     for (size_t i = 0; i < links_.size(); i++) {
       if (links_[i].part == part && links_[i].pair == pair) {
         return links_[i].closed;
@@ -463,6 +482,7 @@ class Board {
 
   // A fault on every element pin that is this pin of this part.
   void faultPin(int part, uint8_t pin, PinFault fault) {
+    needPart_(part, "faultPin");
     for (size_t e = 0; e < elements_.size(); e++) {
       if (elements_[e].part != part) {
         continue;
@@ -479,6 +499,7 @@ class Board {
 
   // The net a pin of a part is on; 0 for a pin the model does not have.
   uint16_t pinNet(int part, uint8_t pin) const {
+    needPart_(part, "pinNet");
     for (size_t e = 0; e < elements_.size(); e++) {
       if (elements_[e].part != part) {
         continue;
@@ -530,6 +551,7 @@ class Board {
 
   // A pull resistor of a part open, by its pin on the net: it pulls no more.
   void openPull(int part, uint8_t pin) {
+    needPart_(part, "openPull");
     for (size_t i = 0; i < pulls_.size(); i++) {
       if (pulls_[i].part == part && pulls_[i].pin == pin) {
         pulls_[i].open = true;
@@ -540,6 +562,7 @@ class Board {
 
   // A part that is not there, or dead: none of its outputs drives.
   void removePart(int part) {
+    needPart_(part, "removePart");
     partRemoved_[(size_t)part] = 1;
     rebuildIfPowered_();
   }
@@ -630,6 +653,18 @@ class Board {
   };
 
   // -- construction helpers ---------------------------------------------
+
+  // The part a call above was given, `call` naming the call: a number that
+  // is no part of the board - part()'s -1 for a reference it does not know -
+  // stops the program with what was asked. A fault put on it would go
+  // nowhere, or out of its socket one byte before the list of parts, and a
+  // test of what the fault changes would pass without one.
+  void needPart_(int part, const char* call) const {
+    if (part < 0 || (size_t)part >= partDef_.size()) {
+      fprintf(stderr, "BoardSim: %s(%d): no such part\n", call, part);
+      abort();
+    }
+  }
 
   uint16_t globalNet_(uint8_t board, uint16_t local) const {
     return local == 0 ? (uint16_t)0 : (uint16_t)(netBase_[board] + local);
@@ -1187,27 +1222,38 @@ class Board {
         queued_[element] = 0;
         evaluate_(element);
         if (evaluations_ > MAX_EVALUATIONS) {
-          unstable_ = true;
-          unstableAt_ = elements_[element].part;
-          combQueue_.clear();
-          seqQueue_.clear();
-          delayQueue_.clear();
-          queued_.assign(elements_.size(), 0);
-          return false;
+          return givenUp_(element);
         }
       }
       // What is due now is looked at with the levels as they are; what that
-      // makes due is for the next round.
+      // makes due is for the next round. A loop with no gate in it - a
+      // flip-flop's output on its own preset or clear - goes round here.
       seqDue_.swap(seqQueue_);
       for (size_t i = 0; i < seqDue_.size(); i++) {
         queued_[seqDue_[i]] = 0;
       }
       for (size_t i = 0; i < seqDue_.size(); i++) {
         evaluate_(seqDue_[i]);
+        if (evaluations_ > MAX_EVALUATIONS) {
+          return givenUp_(seqDue_[i]);
+        }
       }
       seqDue_.clear();
     }
     return true;
+  }
+
+  // The logic did not come to rest: the part of the element worked out last
+  // is noted, and nothing is due any more. False, settleLogic_()'s answer.
+  bool givenUp_(uint32_t element) {
+    unstable_ = true;
+    unstableAt_ = elements_[element].part;
+    combQueue_.clear();
+    seqQueue_.clear();
+    seqDue_.clear();
+    delayQueue_.clear();
+    queued_.assign(elements_.size(), 0);
+    return false;
   }
 
   bool powered_;
@@ -1272,4 +1318,4 @@ class Board {
 
 }  // namespace BoardSim
 
-#endif  // BOARD_SIM_H
+#endif  // BOARDSIM_BOARD_SIM_H

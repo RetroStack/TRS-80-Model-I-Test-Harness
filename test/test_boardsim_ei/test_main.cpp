@@ -210,7 +210,7 @@ void test_the_floppy_request_is_a_buffer_and_not_a_latch() {
   // "it reports the FD1771's INTRQ pin as it stands ... reading the status
   // register clears it, and /37E0_READ has no effect on it whatsoever."
   EiMachine machine;
-  machine.board.setInterruptRequest(checkedPart(machine, "Z42"), true);
+  machine.board.setInterruptRequest(checkedEiPart(machine, "Z42"), true);
   machine.bus.readMemory(0x37E0);  // the timer's, if any
   TEST_ASSERT_EQUAL_HEX8(0x40, machine.bus.readMemory(0x37E0) & 0x40);
   TEST_ASSERT_EQUAL_HEX8(0x40, machine.bus.readMemory(0x37E0) & 0x40);  // still there
@@ -310,7 +310,7 @@ void test_each_chip_the_firmware_names_is_the_chip_on_that_bit_of_that_bank() {
     for (uint8_t bit = 0; bit < 8; bit++) {
       const RamKit::ChipName chip = RamKit::chipOf(info, bit);
       EiMachine machine;
-      machine.board.removePart(checkedPart(machine, chip.text));
+      machine.board.removePart(checkedEiPart(machine, chip.text));
       const uint8_t lower = wrongBits(machine.bus, 0x8000);
       const uint8_t upper = wrongBits(machine.bus, 0xC000);
       TEST_ASSERT_EQUAL_HEX8_MESSAGE(bank == 0 ? 1 << bit : 0, lower, chip.text);

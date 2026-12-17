@@ -9,8 +9,8 @@ gen_board.py or parts.py that was not followed by a run of it. Each difference n
 generator to run and every step after it.
 
 The files are in four groups (GROUPS), one per generator:
-    board models   scripts/boardsim/gen_board.py, from the netlists (TRS80_M1_INFO); three
-                   of the boards are sources of the fault tables, so those follow
+    board models   scripts/boardsim/gen_board.py, from the netlists (TRS80_M1_INFO); the
+                   boards are sources of the fault tables, so those follow
     fault tables   scripts/diagnosis/gen_dictionary.py, about an hour on all cores
     QR vectors     scripts/qr/make_vectors.py, with the encoders its docstring names
     board map      scripts/boardmap/gen_board_map.py, from the KiCad boards (TRS80_KICAD)
@@ -60,8 +60,8 @@ class Group:
 
 GROUPS = [
     # What scripts/boardsim/gen_board.py writes, and the files it is made of: the
-    # dictionaries' own sources hash covers the three boards they are computed on, not the
-    # other three.
+    # dictionaries' own sources hash covers the boards, which their tools include, and not
+    # the generator.
     Group("board models", "scripts/boardsim/gen_board.py", "TRS80_M1_INFO",
           ["scripts/diagnosis/gen_dictionary.py"],
           ["scripts/boardsim/gen_board.py",

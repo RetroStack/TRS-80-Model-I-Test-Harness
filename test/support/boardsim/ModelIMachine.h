@@ -155,9 +155,10 @@ struct ModelIMachine : MachineBase {
     }
   }
 
-  // A part of the Expansion Interface by its reference.
+  // A part of the Expansion Interface by its reference; -1 for a reference
+  // it does not have, and for any on a machine without an interface.
   int eiPart(const char* ref) const {
-    return board.part(ref, ei);
+    return ei != main ? board.part(ref, ei) : -1;
   }
 
   // What a read of ROM returns at an address, 0000 to 2FFF.
@@ -168,8 +169,9 @@ struct ModelIMachine : MachineBase {
     return romByteAt(address);
   }
 
-  // A part of the main board by its reference; the test fails to link a
-  // fault to nothing if the reference is wrong, so it is checked here.
+  // A part of the main board by its reference; -1 for a reference it does
+  // not have, which a call of the board that takes a part refuses (a test
+  // looks a part up with PartLookup.h's checkedPart(), which names it).
   int part(const char* ref) const {
     return board.part(ref, main);
   }
@@ -249,8 +251,14 @@ struct EiMachine : MachineBase {
     }
   }
 
+  // A part of the interface by its reference, or -1. The interface is all
+  // there is, so part() is the interface's here, and eiPart() is the same:
+  // the name a ModelIMachine gives the interface's parts.
   int part(const char* ref) const {
     return board.part(ref, ei);
+  }
+  int eiPart(const char* ref) const {
+    return part(ref);
   }
 
   void fitPrinterPlug() {

@@ -3,8 +3,13 @@
 // The real boards are generated from netlists; what each kind of element
 // does, how nets resolve and what a fault does to them is written in
 // BoardSim.h and tested here, one behaviour at a time.
+#include <signal.h>
 #include <stdint.h>
+#include <sys/wait.h>
+#include <unistd.h>
 #include <unity.h>
+
+#include <string>
 
 #include "CellPattern.h"
 #include "boardsim/BoardSim.h"
@@ -379,6 +384,45 @@ void test_a_loop_that_cannot_rest_is_reported() {
   TEST_ASSERT_TRUE(ring.unstable());
 }
 
+namespace {
+
+// A flip-flop that clears itself while it is set and sets itself while it is
+// clear: Q on its own PRE*, Q-bar on its own CLR*, D and CLK on +5 V. There
+// is no gate in the loop, only the two inputs that act without a clock.
+enum LoopNet : uint16_t { LOOP_NONE, LOOP_VCC, LOOP_Q, LOOP_QN, LOOP_NET_COUNT };
+
+const BoardSim::NetDef LOOP_NETS[LOOP_NET_COUNT] = {
+    {"", BoardSim::NET_PLAIN},
+    {"+5V", BoardSim::NET_HIGH},
+    {"/Q", BoardSim::NET_PLAIN},
+    {"/QN", BoardSim::NET_PLAIN},
+};
+
+const BoardSim::PartDef LOOP_PARTS[] = {{"U30", "74LS74", "Test", true}};
+
+const BoardSim::PinDef LOOP_PINS[] = {
+    {LOOP_VCC, 2}, {LOOP_VCC, 3}, {LOOP_Q, 4}, {LOOP_QN, 1}, {LOOP_Q, 5}, {LOOP_QN, 6},
+};
+
+const BoardSim::ElementDef LOOP_ELEMENTS[] = {{Kind::DFF, 0, 0, 0, 0, 6}};
+
+const BoardSim::BoardDef LOOP_DEF = {
+    LOOP_NETS, LOOP_NET_COUNT, LOOP_PARTS, 1,       LOOP_PINS, LOOP_ELEMENTS, 1, nullptr,
+    0,         nullptr,        0,          nullptr, 0,
+};
+
+}  // namespace
+
+void test_a_loop_through_a_flip_flops_preset_and_clear_is_reported() {
+  // The flip-flop is looked at once the gates are at rest, and each of its
+  // turns makes it due again: a loop with no gate in it goes round there.
+  Board loop;
+  loop.add(LOOP_DEF);
+  loop.powerUp();
+  TEST_ASSERT_TRUE(loop.unstable());
+  TEST_ASSERT_EQUAL_STRING("U30", loop.unstableAt());
+}
+
 // ---------------------------------------------------------------------------
 // Finding things
 // ---------------------------------------------------------------------------
@@ -399,6 +443,74 @@ void test_nets_and_parts_are_found_by_name() {
   TEST_ASSERT_EQUAL_UINT16(NAND_Y, bench.board.connectorNet(0, "J1", 3));
   TEST_ASSERT_EQUAL_UINT16(0, bench.board.connectorNet(0, "J1", 5));
   TEST_ASSERT_EQUAL_UINT16(0, bench.board.connectorNet(0, "J9", 1));
+}
+
+namespace {
+
+// A call on the test board, made in a child process - this program forked,
+// so that a stop ends the child and not the tests: whether it stopped the
+// child (abort()), and what the child wrote to stderr.
+bool stops(void (*call)(Board&), std::string& said) {
+  int ends[2];
+  TEST_ASSERT_EQUAL_INT(0, pipe(ends));
+  fflush(stdout);
+  fflush(stderr);
+  const pid_t child = fork();
+  TEST_ASSERT_TRUE(child >= 0);
+  if (child == 0) {
+    close(ends[0]);
+    dup2(ends[1], 2);
+    Bench bench;
+    call(bench.board);
+    _exit(0);
+  }
+  close(ends[1]);
+  char buffer[128];
+  ssize_t got;
+  while ((got = read(ends[0], buffer, sizeof(buffer))) > 0) {
+    said.append(buffer, (size_t)got);
+  }
+  close(ends[0]);
+  int status = 0;
+  waitpid(child, &status, 0);
+  return WIFSIGNALED(status) && WTERMSIG(status) == SIGABRT;
+}
+
+}  // namespace
+
+void test_a_part_the_board_does_not_have_stops_the_model() {
+  // part() answers -1 for a reference it does not know. A fault put on that
+  // went nowhere - out of its socket, one byte before the list of parts - and
+  // a test of what the fault changes passed without one. Every call that
+  // takes a part stops instead, and says what it was asked.
+  const struct {
+    void (*call)(Board&);
+    const char* said;
+  } CALLS[] = {
+      {[](Board& board) { board.removePart(-1); }, "removePart(-1)"},
+      {[](Board& board) { board.removePart(PART_COUNT); }, "removePart(8)"},
+      {[](Board& board) { board.faultPin(-1, 3, PinFault::STUCK_LOW); }, "faultPin(-1)"},
+      {[](Board& board) { board.openPull(-1, 1); }, "openPull(-1)"},
+      {[](Board& board) { board.setLink(-1, 1, false); }, "setLink(-1)"},
+      {[](Board& board) { board.linkClosed(-1, 1); }, "linkClosed(-1)"},
+      {[](Board& board) { board.setRom(-1, nullptr, 0); }, "setRom(-1)"},
+      {[](Board& board) { board.setInterruptRequest(-1, true); }, "setInterruptRequest(-1)"},
+      {[](Board& board) { board.pinNet(-1, 3); }, "pinNet(-1)"},
+      {[](Board& board) { board.partDef(-1); }, "partDef(-1)"},
+      {[](Board& board) { board.boardOf(-1); }, "boardOf(-1)"},
+      {[](Board& board) { board.pinsOf(-1); }, "pinsOf(-1)"},
+      {[](Board& board) { board.pullsOf(-1); }, "pullsOf(-1)"},
+      {[](Board& board) { board.linksOf(-1); }, "linksOf(-1)"},
+      {[](Board& board) { board.clockOf(-1); }, "clockOf(-1)"},
+      {[](Board& board) { board.tick(-1); }, "tick(-1)"},
+  };
+  for (const auto& call : CALLS) {
+    std::string said;
+    TEST_ASSERT_TRUE_MESSAGE(stops(call.call, said), call.said);
+    TEST_ASSERT_TRUE_MESSAGE(
+        said.find(std::string("BoardSim: ") + call.said + ": no such") != std::string::npos,
+        said.c_str());
+  }
 }
 
 void test_two_boards_joined_by_a_cable() {
@@ -976,7 +1088,9 @@ int main(int, char**) {
   RUN_TEST(test_a_flip_flop_clear_and_preset);
   RUN_TEST(test_a_closed_link_makes_two_nets_one);
   RUN_TEST(test_a_loop_that_cannot_rest_is_reported);
+  RUN_TEST(test_a_loop_through_a_flip_flops_preset_and_clear_is_reported);
   RUN_TEST(test_nets_and_parts_are_found_by_name);
+  RUN_TEST(test_a_part_the_board_does_not_have_stops_the_model);
   RUN_TEST(test_two_boards_joined_by_a_cable);
   RUN_TEST(test_an_output_stuck_low_or_high);
   RUN_TEST(test_an_open_output_drives_nothing);

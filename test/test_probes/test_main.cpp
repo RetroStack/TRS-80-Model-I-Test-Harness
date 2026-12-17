@@ -399,7 +399,7 @@ void test_a_healthy_interface_alone_passes_every_write_check() {
 // asked all the same, and the motor timer is not, with no drive to time.
 void test_the_drive_latch_out_fails_the_four_drives_and_nothing_else() {
   BoardSim::EiMachine machine;
-  machine.board.removePart(checkedPart(machine, "Z47"));
+  machine.board.removePart(checkedEiPart(machine, "Z47"));
   const Findings findings = eiWritesOn(machine);
   const uint8_t expected[] = {floppy(Probes::FDC_DRIVE_0), floppy(Probes::FDC_DRIVE_1),
                               floppy(Probes::FDC_DRIVE_2), floppy(Probes::FDC_DRIVE_3), 0xFF};
@@ -412,7 +412,7 @@ void test_the_drive_latch_out_fails_the_four_drives_and_nothing_else() {
 // cleared, and READY stays after the 5 s.
 void test_the_motor_one_shot_out_fails_the_release_alone() {
   BoardSim::EiMachine machine;
-  machine.board.removePart(checkedPart(machine, "Z33"));
+  machine.board.removePart(checkedEiPart(machine, "Z33"));
   const uint8_t expected[] = {floppy(Probes::FDC_MOTOR_RELEASES), 0xFF};
   assertFailedOnly(eiWritesOn(machine), expected, "EI Z33 out");
 }
@@ -421,7 +421,7 @@ void test_the_motor_one_shot_out_fails_the_release_alone() {
 // selected, and its registers are left alone - not one of them is written.
 void test_ready_held_high_leaves_the_registers_alone() {
   BoardSim::EiMachine machine;
-  machine.board.faultPin(checkedPart(machine, "Z46"), 6, PinFault::STUCK_HIGH);
+  machine.board.faultPin(checkedEiPart(machine, "Z46"), 6, PinFault::STUCK_HIGH);
   const Findings findings = eiWritesOn(machine);
   const uint8_t expected[] = {floppy(Probes::FDC_STATUS_DRIVEN), floppy(Probes::FDC_DRIVE_0),
                               floppy(Probes::FDC_DRIVE_1),       floppy(Probes::FDC_DRIVE_2),
@@ -436,7 +436,7 @@ void test_ready_held_high_leaves_the_registers_alone() {
 // arrives; the registers lose those bits, and with them the three apart.
 void test_the_low_bits_buffer_not_writing_fails_the_low_bits() {
   BoardSim::EiMachine machine;
-  machine.board.faultPin(checkedPart(machine, "Z50"), 1, PinFault::STUCK_HIGH);
+  machine.board.faultPin(checkedEiPart(machine, "Z50"), 1, PinFault::STUCK_HIGH);
   const uint8_t expected[] = {floppy(Probes::FDC_LOW_BITS), floppy(Probes::FDC_APART), 0xFF};
   assertFailedOnly(eiWritesOn(machine), expected, "EI Z50 pin 1 high");
 }
@@ -445,7 +445,7 @@ void test_the_low_bits_buffer_not_writing_fails_the_low_bits() {
 // DATA1, written as D0 - is always 0.
 void test_a_printer_status_line_held_fails_its_loopback_bit() {
   BoardSim::EiMachine machine;
-  machine.board.faultPin(checkedPart(machine, "Z49"), 10, PinFault::STUCK_LOW);
+  machine.board.faultPin(checkedEiPart(machine, "Z49"), 10, PinFault::STUCK_LOW);
   const uint8_t expected[] = {floppy(Probes::PRINTER_LOOP_0), 0xFF};
   assertFailedOnly(eiWritesOn(machine), expected, "EI Z49 pin 10 low");
 }
@@ -454,7 +454,7 @@ void test_a_printer_status_line_held_fails_its_loopback_bit() {
 // clock. The lines that are high in 37E0 are still decoded.
 void test_a11_not_decoded_fails_the_high_lines_probe() {
   BoardSim::EiMachine machine;
-  machine.board.faultPin(checkedPart(machine, "Z40"), 13, PinFault::STUCK_LOW);
+  machine.board.faultPin(checkedEiPart(machine, "Z40"), 13, PinFault::STUCK_LOW);
   const Findings findings = BoardSim::runEiProbes(machine);
   TEST_ASSERT_TRUE(findings.failed.has(Probes::id(Probes::EI_CHECK, Probes::EI_TIMER_HIGH_LINES)));
   TEST_ASSERT_FALSE(findings.failed.has(Probes::id(Probes::EI_CHECK, Probes::EI_TIMER_DECODED)));

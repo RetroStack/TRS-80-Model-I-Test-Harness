@@ -44,7 +44,10 @@ VALUES_HEADER = "M1TestHarness/dictionaries/DictionaryValues.h"
 
 # What the tables and the document are computed from, the elimination among
 # them: the document says how narrow its answers are. A change to any of
-# them makes both stale.
+# them makes both stale. Every file the two tools include is here - rule 30
+# of scripts/check.sh holds the list to what the compiler finds
+# (scripts/diagnosis/check_sources.py) - and so is the formatter the tables
+# are written through.
 SOURCES = [
     "M1TestHarness/Bits.h",
     "M1TestHarness/BusLineCheck.h",
@@ -62,6 +65,8 @@ SOURCES = [
     "M1TestHarness/Probes.h",
     "M1TestHarness/Target.h",
     "M1TestHarness/memory_map.h",
+    "M1TestHarness/test_types.h",
+    "scripts/clang_format_tool.py",
     "scripts/diagnosis/MachineArgs.h",
     "scripts/diagnosis/faults.cpp",
     "scripts/diagnosis/gen_dictionary.py",
@@ -78,6 +83,9 @@ SOURCES = [
     "test/support/boardsim/SimBus.h",
     "test/support/boardsim/boards/BoardAlps.h",
     "test/support/boardsim/boards/BoardEi.h",
+    "test/support/boardsim/boards/BoardRevA.h",
+    "test/support/boardsim/boards/BoardRevD.h",
+    "test/support/boardsim/boards/BoardRevE.h",
     "test/support/boardsim/boards/BoardRevG.h",
 ]
 
@@ -248,7 +256,8 @@ MANY_FAULTS = 255
 
 # What to do when the committed tables are not what their sources give.
 RUN_AGAIN = ("run scripts/diagnosis/gen_dictionary.py (about an hour on all cores), then "
-             "scripts/generated_manifest.py --write")
+             "scripts/generated_manifest.py --write, and set SettingsStore::TABLES_HASH "
+             "(M1TestHarness/SettingsStore.h) to the first 8 digits of the tables' new sha256")
 
 
 def fail(message):
@@ -276,14 +285,20 @@ def natural(ref):
 # Running the model
 # ---------------------------------------------------------------------------
 
+def compile_command(name, *options):
+    """How the tool scripts/diagnosis/<name>.cpp is compiled, with these options: the
+    compiler, the standard and where its includes are found. check_sources.py lists the
+    includes with the same command."""
+    return ([os.environ.get("CXX", "c++"), "-std=gnu++11"] + list(options) +
+            ["-I", "M1TestHarness", "-I", "test/support", "scripts/diagnosis/%s.cpp" % name])
+
+
 def build_tool(directory, name):
     tool = os.path.join(directory, name)
-    source = "scripts/diagnosis/%s.cpp" % name
-    command = [os.environ.get("CXX", "c++"), "-std=gnu++11", "-O2", "-Wall", "-Wextra", "-Werror",
-               "-I", "M1TestHarness", "-I", "test/support", source, "-o", tool]
+    command = compile_command(name, "-O2", "-Wall", "-Wextra", "-Werror") + ["-o", tool]
     result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
     if result.returncode != 0:
-        fail("%s does not build:\n%s" % (source, result.stderr))
+        fail("scripts/diagnosis/%s.cpp does not build:\n%s" % (name, result.stderr))
     return tool
 
 
