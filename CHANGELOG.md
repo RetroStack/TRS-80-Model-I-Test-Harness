@@ -1228,6 +1228,15 @@ new, which makes it a minor version.
   differ are written, counted by a fake EEPROM; and the tables' hash the store keeps is the
   one the generated tables carry.
 
+- `test_run_all`: a run opens what the ledger names, stops before the Keyboard tester and
+  EI Writes, at the first FAIL of the run (not one from before it), at MENU - a run MENU
+  stopped, or MENU on a test's page - before a test it has had a verdict from (a ledger that
+  asks round and round stops at the second time), and is done when nothing is left; a
+  verdict counts only in a run; the report's words. Its block: a run going on comes back
+  offered with what it had done, one that ended offers nothing, a blank EEPROM has no run,
+  and a block with any bit changed, another magic or another version is no run, with its
+  reason.
+
 - `test_stored_results`: the results come back as stored, with their boards; results of
   other tables, damaged or of another version are not read; into a session that found
   nothing RIGHT puts exactly what was stored; the probes of both count; what the session
