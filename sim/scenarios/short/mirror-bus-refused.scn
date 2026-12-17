@@ -29,7 +29,10 @@ run     3000
 atmost  "Bus: not taken (screen mirror)" 1
 fault   net ~{TEST} none
 expect  "Video: mirror reads again" 5000
-run     2000
+# The whole area is drawn again: the first sweeps after it take about 6 s
+# together, and a takeover waits for the top of a sweep. TEST* is held HIGH
+# once they are done, so that the retries below are not held up by them.
+run     8000
 
 fault   net ~{TEST} high
 expect  "[ERR ] Model1: activateTestSignal(): TEST* does not read low after 5 us" 5000
@@ -46,7 +49,7 @@ atleast "refused " 6
 wait    "opening screen 'Video'" 10000
 
 rules   clean
-# Measured with -v in 1.8.0: 5 fights, 45 to 53 us together by the image
+# Measured with -v in 1.8.0: 5 fights, 37 to 53 us together by the image
 # (20 fights, 219 us, while every attempt came 500 ms after the last).
 fights  none but TEST* 100us
 refresh below 1750
