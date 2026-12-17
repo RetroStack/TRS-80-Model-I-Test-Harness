@@ -46,6 +46,13 @@
 // leaves everything as it is. SELECT does nothing on that page: two presses
 // of one button must not forget the record.
 //
+// After a reset of the harness, where the results stored before it add
+// something to what the session has found (StoredResults.h), the ledger's
+// page first offers them, once: "Stored results from before the reset: RIGHT
+// keeps them, LEFT forgets them." RIGHT adds them to the session's and LEFT
+// lets the session's be stored over them; either way the ledger follows.
+// MENU leaves the offer for the next visit. These meanings hold only there.
+//
 // On the colour panels (HARNESS_BOARD_MAP) UP shows the board map: each
 // board of the table drawn with its parts in the colour of their state
 // (BoardMapView). LEFT and RIGHT change board, SELECT shows the board's
@@ -55,8 +62,9 @@
 class DiagnosisConsole : public ConsoleScreen {
  public:
   // LEDGER_SEEN: the ledger again, from its parts: the log has it already.
-  // MAP and LINK: the board map and its link (HARNESS_BOARD_MAP).
-  enum class Mode : uint8_t { LEDGER, SWAP, CLEAR, PARTS, LEDGER_SEEN, MAP, LINK };
+  // MAP and LINK: the board map and its link (HARNESS_BOARD_MAP). OFFER: the
+  // stored results offered, which LEDGER becomes where they wait.
+  enum class Mode : uint8_t { LEDGER, SWAP, CLEAR, PARTS, LEDGER_SEEN, MAP, LINK, OFFER };
 
   // The ledger (Mode::LEDGER), the page that asks before it is cleared
   // (CLEAR), every part by state (PARTS), the ledger again (LEDGER_SEEN), or

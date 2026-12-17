@@ -27,7 +27,9 @@ Part of this exists, under other names:
 
 - **The EEPROM** (1.8.0, `SettingsStore.h`): the settings block of the layout below, with
   the board revision, the DRAM size chosen and the TESTMod flag - the main menu's TESTMod
-  row, operator-declared as below. See "As built (1.8.0)" under the layout.
+  row, operator-declared as below - and, after it, what the tests found
+  (`StoredResults.h`), which Diagnosis offers after a reset. See "As built (1.8.0)" under the
+  layout.
 
 What stays design: persisting a role in EEPROM, the CPU-socket and loop-through roles with
 their own drivers, and multi-unit coordination.
@@ -261,6 +263,16 @@ is written in its place. The settings are read once, in `setup()`, and applied t
 setters, each logging what it changes. They are written from `loop()` only, after a setter
 has marked them and while the harness holds no bus, and only the bytes that differ: a few
 cells for each change by hand, none at a start whose settings were stored.
+
+The results block is what `Globals` holds of the tests' findings, as one piece
+(`StoredResults::Results`): the evidence, the results, a swap, what HW Detection and Bus
+Check found of the board, the answer on Test Screens - not what is on the cable, nor the
+lines Bus Check found held. Behind it a byte says the boards it was found on (revision,
+interface beside or alone, lower-case), and the tables' hash in its header ties it to the
+generated tables: another hash is invalid (`tables`). It is written as each verdict lands,
+the cells that differ. After a reset Diagnosis offers it where it adds something on the same
+boards; until the operator answers, the session's own findings are not written over it. A
+cell that changes with every verdict lasts thousands of sessions.
 
 ### Handling a stale or wrong role - three layers
 

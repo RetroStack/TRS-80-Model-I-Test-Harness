@@ -97,9 +97,11 @@ static_assert(FlashList::entries(TEST_MOD_NAMES) == TEST_MOD_COUNT &&
                   (uint8_t)TestMod::UNKNOWN == 0 && (uint8_t)TestMod::YES == 2,
               "TEST_MOD_NAMES is in the order of TestMod");
 
-// _stored: TESTMod in its two lowest bits, markUnsaved()'s above them.
+// _stored: TESTMod in its two lowest bits, markUnsaved()'s and
+// setResultsOffered()'s above them.
 const uint8_t TEST_MOD_BITS = 0x03;
 const uint8_t UNSAVED = 0x04;
+const uint8_t OFFERED = 0x08;
 
 const __FlashStringHelper* testModString(TestMod mod) {
   return (const __FlashStringHelper*)FlashList::nth(TEST_MOD_NAMES, (uint8_t)mod);
@@ -264,7 +266,8 @@ SettingsStore::Settings GlobalsClass::getStoredSettings() const {
   return settings;
 }
 
-void GlobalsClass::markUnsaved() {
+// Not inlined: every record point of the ledger calls it.
+__attribute__((noinline)) void GlobalsClass::markUnsaved() {
   _stored = (uint8_t)(_stored | UNSAVED);
 }
 
@@ -272,6 +275,23 @@ bool GlobalsClass::takeUnsaved() {
   const bool unsaved = (_stored & UNSAVED) != 0;
   _stored = (uint8_t)(_stored & ~UNSAVED);
   return unsaved;
+}
+
+const StoredResults::Results& GlobalsClass::getResults() const {
+  return _results;
+}
+
+bool GlobalsClass::resultsOffered() const {
+  return (_stored & OFFERED) != 0;
+}
+
+void GlobalsClass::setResultsOffered(bool offered) {
+  _stored = (uint8_t)(offered ? _stored | OFFERED : _stored & ~OFFERED);
+}
+
+void GlobalsClass::restoreResults(const StoredResults::Results& stored) {
+  StoredResults::restore(_results, stored);
+  markUnsaved();
 }
 
 uint16_t GlobalsClass::getDetectedDRAMSizeKB() const {
@@ -295,10 +315,12 @@ void GlobalsClass::setMenuItem(MenuId menu, uint8_t index) {
 
 void GlobalsClass::setLastOutcome(TestArea area, TestOutcome outcome) {
   _results.lastOutcome[(uint8_t)area] = keptOf(outcome);
+  markUnsaved();
 }
 
 void GlobalsClass::setLastOutcome(TestArea area, NoVerdict why) {
   _results.lastOutcome[(uint8_t)area] = keptOf(why);
+  markUnsaved();
 }
 
 void GlobalsClass::clearLastOutcome(TestArea area) {
@@ -365,6 +387,7 @@ bool GlobalsClass::recordEvidence(const Probes::Findings& findings, const __Flas
     logWarn(TX("Ledger: %S not kept, the target is %S"), from, getTargetString());
     return false;
   }
+  markUnsaved();
   const uint8_t ran = findings.ran.count();
   const uint8_t failed = findings.failed.count();
   // The test has run, whether or not it noted a probe - ROM Detection on
@@ -408,6 +431,7 @@ void GlobalsClass::noteMachineRan(const __FlashStringHelper* how) {
     logInfo(TX("Ledger: machine seen running its ROM (%S)"), how);
   }
   _results.evidence.machineRan = true;
+  markUnsaved();
 }
 
 void GlobalsClass::setPictureJudged(bool right) {
@@ -418,6 +442,7 @@ void GlobalsClass::setPictureJudged(bool right) {
   }
   _results.picture = right ? Picture::RIGHT : Picture::WRONG;
   _results.evidence.pictureGood = right;
+  markUnsaved();
 }
 
 Picture GlobalsClass::getPictureJudged() const {
@@ -503,6 +528,7 @@ void GlobalsClass::_forgetEvidence() {
   _results.areasRecorded = 0;
   _results.areasFailed = 0;
   _results.ramSuites.clear();
+  markUnsaved();
 }
 
 // A swap being judged that goes says so: "Ledger: cleared" is written only
@@ -518,6 +544,7 @@ void GlobalsClass::_forgetSwap() {
 // the board as it is set now (ProbeEvidence::forgetForBoard). The log says
 // how much went, and for which setting.
 void GlobalsClass::_forgetForBoard(const __FlashStringHelper* setting) {
+  markUnsaved();
   const uint8_t dropped = ProbeEvidence::forgetForBoard(
       _boardRevision, _hasLowerCaseMod, _results.evidence.passed, _results.evidence.failed);
   ProbeEvidence::forgetForBoard(_boardRevision, _hasLowerCaseMod, _results.swap.ranBefore,

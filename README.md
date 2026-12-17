@@ -182,7 +182,8 @@ is inconclusive, green for pass, red for fail.
 ## Reporting a problem
 
 Connect a serial terminal (115200 baud) before the harness starts and keep it open: opening
-the port normally restarts the Mega, and the restart loses every result. Then open About and
+the port normally restarts the Mega, and the results come back only once Diagnosis has
+offered them and you pressed RIGHT (1.8.0). Then open About and
 press RIGHT: the lines between `Report: BEGIN` and `Report: END` say what the unit is and
 what its tests said. Without a computer, photograph the result screen before you leave it,
 the main menu with its marks and Target, About, and Diagnosis page by page. The

@@ -11,7 +11,7 @@
 //                     TESTMod, a byte kept for the lower-case flag, crc8
 //   0x0040  the run of all tests (C146 defines it), to 0x00FF
 //   0x0100  results   'M','E', version, the tables' hash, what the tests
-//                     found (C145), crc8
+//                     found (StoredResults.h), crc8
 //
 // A block whose first byte reads FF was never written, or was erased: it is
 // absent, not invalid. Any other block that does not check out - another
@@ -96,7 +96,9 @@ inline void seal(uint8_t* block, uint8_t kind, uint8_t version, uint8_t size) {
 }
 
 // Whether a block read back is one seal() made with that kind and version.
-inline Status check(const uint8_t* block, uint8_t kind, uint8_t version, uint8_t size) {
+// Not inlined: the settings and the results ask it.
+__attribute__((noinline)) inline Status check(const uint8_t* block, uint8_t kind, uint8_t version,
+                                              uint8_t size) {
   if (block[0] == BLANK) {
     return Status::ABSENT;
   }
@@ -187,8 +189,10 @@ inline void sealResults(uint8_t* block, uint8_t version, uint32_t hash, uint8_t 
 }
 
 // Whether a results block read back is one sealResults() made with that
-// version for the tables of `hash`.
-inline Status checkResults(const uint8_t* block, uint8_t version, uint32_t hash, uint8_t size) {
+// version for the tables of `hash`. Not inlined: the start and Diagnosis
+// ask it.
+__attribute__((noinline)) inline Status checkResults(const uint8_t* block, uint8_t version,
+                                                     uint32_t hash, uint8_t size) {
   const Status status = check(block, RESULTS_KIND, version, size);
   if (status != Status::VALID) {
     return status;

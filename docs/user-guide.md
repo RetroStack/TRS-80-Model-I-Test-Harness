@@ -42,10 +42,11 @@ This describes firmware 1.8.0.
 - Have the Model I switched on when the harness starts: its first step is a check of the
   bus.
 - **Connect the serial terminal before you start, if you want a report.** Opening the Mega's
-  USB port normally restarts it (the port's DTR line resets the board), and a restart loses
-  every result, the parts ledger and a swap being judged - and runs the start-up checks
-  again. Some terminals can open the port with DTR off; then it does not restart. Your
-  settings are kept: Board Rev, the DRAM size you chose and TESTMod (1.8.0, [Start-up](#start-up)).
+  USB port normally restarts it (the port's DTR line resets the board), and a restart runs
+  the start-up checks again. Some terminals can open the port with DTR off; then it does not
+  restart. Nothing is lost (1.8.0): your settings - Board Rev, the DRAM size you chose and
+  TESTMod - come back at the start ([Start-up](#start-up)), and Diagnosis offers every
+  result, the parts ledger and a swap being judged back ([Diagnosis](#diagnosis)).
 - Connect a serial terminal at 115200 baud if you can. Everything a test finds is written
   there, in more detail than the display has room for.
 
@@ -108,9 +109,10 @@ The main menu shows beside Bus Check, HW Detection, DRAM, ROM, Cassette, Video, 
 Exp Interface what that test said when it last ran: `PASS`, `FAIL` or `INC.`. Exp Interface
 has three tests behind it, EI Check, EI Writes and EI RAM: it shows them together, `FAIL` when
 any of them failed. In their own menus the rows DRAM Tests, ROM Detection, Cass. Tests, VRAM
-Tests, EI Check, EI Writes and EI RAM show the same for their test. Nothing is kept when the
-harness loses power, and clearing the ledger on Diagnosis (LEFT, then RIGHT) or choosing
-another Target forgets these results along with what the parts ledger recorded.
+Tests, EI Check, EI Writes and EI RAM show the same for their test. They are kept in the
+harness's EEPROM with what the parts ledger recorded (1.8.0): after a reset or a power cycle
+Diagnosis offers them back. Clearing the ledger on Diagnosis (LEFT, then RIGHT) or choosing
+another Target forgets them.
 
 ## Start-up
 
@@ -135,7 +137,8 @@ been detected. Fix the cause and run Bus Check and HW Detection from the menu.
 TESTMod are written to the harness's own memory (the Mega's EEPROM) once you change one,
 and set again before the Welcome page at every start - after a power cycle too. The log
 says `Config: stored settings applied`, then each setting as it changes. Target is asked
-again at every start, and the lower-case modification and every result start afresh. If
+again at every start, and the lower-case modification starts afresh. What the tests found
+is kept too, and offered on [Diagnosis](#diagnosis). If
 what is kept cannot be read - written by a firmware with another layout, or damaged - the
 log says `Config: stored settings invalid (crc), not used` (or `magic`, `version`,
 `field`), the defaults stay, and what is set is written again.
@@ -437,6 +440,25 @@ time: this line is not held low, that bit of the DRAM keeps what is written to i
 screen puts those together and says, for every part of the board, where it stands. It reads
 nothing from the Model I.
 
+**After a reset** - the Mega's button, a terminal opening the port, a power cycle - the
+first visit asks first (1.8.0): "Stored results from before the reset: RIGHT keeps them, LEFT
+forgets them." What the tests found before it is kept in the harness's EEPROM, written as
+each test's verdict lands.
+
+- **RIGHT** adds it to what this start has found, as if this session had found it too: the
+  ledger, the results beside the menu rows, the report and a swap being judged read as they
+  did before the reset. Where this start found something itself - a result, a swap - that
+  stands.
+- **LEFT** forgets it: the ledger is this start's, and this start's results are kept in its
+  place.
+- MENU leaves the question for the next visit. Until you answer, what this start finds is
+  not kept: answer before you run tests you want to keep.
+
+It asks only where the stored results add something to what the start's checks found
+again, and only on the boards they were found on - Board Rev, Target, Lowercase Mod as they
+were. Otherwise the ledger opens as always and this start's results are kept from then on.
+The log says `Ledger: stored results offered`, then `kept` or `forgotten`.
+
 **Set Board Rev to Rev G first.** The ledger has the parts of that main board. On any other
 setting it lists what failed and names no part of it. What the tests recorded before you set
 it is kept - but for what is no fact of the board you set. Set to a Japanese (TEC) board after
@@ -560,8 +582,8 @@ straps.
    to its end first: while a page waits for a button, SELECT only turns it.)
 2. Switch the Model I off - and the Expansion Interface, for a part of it - and swap the two
    chips, if both sit in sockets. Mind the notch. Switch on again. **Leave the harness on**:
-   it holds what failed before in its memory, and nowhere else. Do not open a serial
-   terminal now if none is open: that normally restarts the harness.
+   it holds what failed before. Should it restart - a serial terminal opened now, if none
+   was open - Diagnosis offers it back: RIGHT, and the swap goes on (1.8.0).
 3. RIGHT says "they are swapped". What was recorded is then forgotten - it was found about
    another arrangement of chips - and the ledger leads you through the tests that had run:
    `Run again: Bus Check (RIGHT)`, then the next. Each test leads back to the ledger when you

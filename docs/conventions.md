@@ -554,9 +554,13 @@ Config: DRAM size 16KB -> 48KB
 The three kept in EEPROM (1.8.0) - Board Rev, the DRAM size chosen, TESTMod - are applied at
 the start through the same setters, after `Config: stored settings applied`, so each that
 differs from the default has its line; a block that does not check out is `[WARN] Config:
-stored settings invalid (crc), not used` (`magic`, `version`, `field`). Writing them is one
-line, `Config: EEPROM written, 2 bytes` - the cells written, only those that changed - and
-none where no byte changed.
+stored settings invalid (crc), not used` (`magic`, `version`, `field`). What the tests found
+is kept beside them, and checked at the start: `Config: stored results invalid (tables), not
+used` where the generated tables have changed since (`magic`, `version`, `crc` as well).
+Writing either is one line, `Config: EEPROM written, 2 bytes` - the cells written, only those
+that changed - and none where no byte changed. Diagnosis's offer of the stored results
+(1.8.0) logs `Ledger: stored results offered` as it asks, and the answer, `Ledger: stored
+results kept` or `Ledger: stored results forgotten`, before the ledger that follows.
 
 Four things are written on request, as text to attach to a support request. These are
 from the simulated bench (a Rev G with one DRAM output stuck, 1.3.0; the first three lines as

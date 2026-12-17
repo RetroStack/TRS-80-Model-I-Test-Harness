@@ -128,8 +128,13 @@ EEPROM). `loadStoredSettings()` reads them in `setup()`, before the first screen
 them through their setters, which log each one that changes; a setter marks them changed
 (`markUnsaved()`, in the byte that holds TESTMod), and `storeChanges()`, from the
 sketch's `loop()` while the harness holds no bus (`harnessHoldsBus()`), writes the bytes that
-differ. Target, the lower-case modification and everything the tests found start afresh
-with every reset.
+differ. So is what the tests found, that one member, marked as each finding lands and
+written behind the settings. After a reset the block found is not written over until
+Diagnosis has offered it (`resultsOffered()`): `storedResults()` asks whether it adds
+anything on the boards that are set (`StoredResults::offers()`), and RIGHT on the offer adds
+it to the session's (`restoreResults()`), LEFT lets the session's be stored over it. Target,
+the lower-case modification and the lines the last Bus Check found held start afresh with
+every reset.
 
 Four things outlive screens outside `Globals`, each private to the file that uses it: what
 the start of the ROM read at the last takeover (`busCanaryKnown`, `BusScope.cpp`; forgotten
@@ -168,7 +173,7 @@ without an Arduino dependency, which the host tests compile as it is:
 | `SignalRules.h`, `BusWalk.h` | The generator's settings as a list; which choices need confirming; which addresses the counter skips and how a new address reaches the bus; the walks' values, and Walk all's steps | Signal generator, the oscilloscope's bar |
 | `ShieldButtons.h` | Buttons down and seen | Shield test |
 | `SerialCommands.h` | What a character typed on the serial port does: `r` the report, only from a menu with no bus held, `?` the list, anything else nothing | The sketch's `loop()` |
-| `StoredResults.h` | What the tests found, in one piece: the evidence, the results, a swap, what HW Detection and Bus Check found of the board, the answer on Test Screens | `Globals` |
+| `StoredResults.h` | What the tests found as the EEPROM keeps it: one `Results` in Globals, the boards it was found on, the block it makes and reads; what RIGHT on Diagnosis's offer adds to the session's, and whether it adds anything at all | `Globals`; `SettingsStore.cpp`, for the store and Diagnosis's offer |
 | `SettingsStore.h` | The EEPROM's blocks, each with its magic, version and crc8, made and read as bytes: the settings (board revision, DRAM size chosen, TESTMod), the results' header with the tables' hash, the run's room at `0040`; why a block is absent or invalid; writing only the bytes that differ | `SettingsStore.cpp` (setup() and loop()) |
 | `Probes.h`, `ProbeEvidence.h` | A probe is one yes or no about the machine. The quick probes, as templates over a bus; what each test's own result is in probes | HW Detection; Bus Check, the RAM suites, ROM detection |
 | `BusLineCheck.h`, `ControlLine.h`, `HeldLines.h` | The bus check's verdict on each line, as templates over the pins (the fault tables run the same code on the board models); the control lines in one order; the lines the last run found held, and which screens may still drive them | Bus Check; HW Detection, the RAM suites, Keyboard |
@@ -226,8 +231,9 @@ the blocks they may reach, `BusListener` without), `ControlLines.{h,cpp}`,
 `StatusLed.h`, `ConsoleStyle.h`, `ConsoleAccess.h` (what several consoles do alike, as free
 functions), `Texts.{h,cpp}`, `Log.{h,cpp}` (the harness's log calls, through `Globals.logger`;
 `globals.h` includes it), `SystemReport.{h,cpp}` (the report About writes to the log),
-`SettingsStore.cpp` (the EEPROM under `SettingsStore.h`: the settings read at the start and
-written when one has changed),
+`SettingsStore.cpp` (the EEPROM under `SettingsStore.h` and `StoredResults.h`: the settings
+read at the start, the results checked there and offered by Diagnosis, both written when
+they have changed),
 `FreeRam.{h,cpp}` (free RAM now, and the least since the start), `Buttons.h`, `ScreenFactory.h`,
 `MemoryDump.{h,cpp}`, `AutoForward.h`, `Ledger.{h,cpp}` (the ledger read from `Globals` for
 the screen and for the log), `EdgePin39.h` (the one place that names connector pin 39).

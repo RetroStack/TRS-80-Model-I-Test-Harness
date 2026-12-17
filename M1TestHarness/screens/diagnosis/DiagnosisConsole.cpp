@@ -635,6 +635,19 @@ void DiagnosisConsole::_executeOnce() {
   // The ledger is read, not watched: a full page waits for a button.
   setPagingMode(PAGING_WAIT_BUTTON);
 
+  // After a reset, the results stored before it first, where they add
+  // something: the page asks, and the ledger follows the answer.
+  if (_mode == Mode::LEDGER && Globals.resultsOffered() && storedResults(StoredAnswer::ASK)) {
+    _mode = Mode::OFFER;
+    logInfo(TX("Ledger: stored results offered"));  // before a page that can wait
+    printWrappedIn(*this, Ink::PROMPT,
+                   TX("Stored results from before the reset: RIGHT keeps them, LEFT forgets "
+                      "them."));
+    const __FlashStringHelper* buttons[] = {Hint::back(), F("LT:Forget"), F("RT:Keep")};
+    showHints(*this, buttons, countOf(buttons));
+    return;
+  }
+
   // Whose parts: the main board that is set, an Expansion Interface's, or
   // those of both.
   const Target::Kind target = Globals.getTarget();
@@ -762,11 +775,19 @@ Screen* DiagnosisConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t
   if (isJoystickRepeat(action, _joystickRepeat)) {
     return nullptr;  // a joystick held to one side steps once per interval
   }
-  if (_mode == Mode::CLEAR) {
-    if ((action & RIGHT_ANY) && pressIsDeliberate()) {
-      Screen* next = makeScreen<DiagnosisConsole>();  // the empty ledger
+  // The offer: RIGHT keeps the stored results, LEFT forgets them. The page
+  // that asks before the ledger is cleared: RIGHT clears it. Either leads to
+  // the ledger, made first.
+  if (_mode == Mode::OFFER || _mode == Mode::CLEAR) {
+    const bool right = (action & RIGHT_ANY) != 0;
+    if ((right || (_mode == Mode::OFFER && (action & LEFT_ANY))) && pressIsDeliberate()) {
+      Screen* next = makeScreen<DiagnosisConsole>();
       if (next != nullptr) {
-        Globals.clearEvidence();
+        if (_mode == Mode::CLEAR) {
+          Globals.clearEvidence();  // the empty ledger
+        } else {
+          storedResults(right ? StoredAnswer::KEEP : StoredAnswer::FORGET);
+        }
       }
       return next;
     }

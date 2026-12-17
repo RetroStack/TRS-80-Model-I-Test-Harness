@@ -43,8 +43,10 @@ static_assert((uint8_t)MenuId::EXPANSION + 1 == MENU_ID_COUNT, "a row kept for e
 // All of it is RAM. The settings the operator makes - the board revision,
 // the DRAM size chosen, TESTMod - are kept in EEPROM as well
 // (SettingsStore.h): read at start-up, written back when one has changed
-// (loadStoredSettings(), storeChanges() below). The rest starts
-// again with every reset: no test has a result.
+// (loadStoredSettings(), storeChanges() below). So is what the tests found
+// (StoredResults.h), which Diagnosis offers after a reset. What is on the
+// cable, the lower-case modification and the lines the last Bus Check found
+// held start again with every reset.
 //
 // A setter logs the change ("Config: DRAM size 16KB -> 48KB") when the value
 // really changes, so a setting is logged where it is stored and nowhere
@@ -123,6 +125,18 @@ class GlobalsClass {
   // each setter, taken - asked once and forgotten - by storeChanges().
   void markUnsaved();
   bool takeUnsaved();
+
+  // What the tests found, in one piece, as the store keeps it
+  // (StoredResults.h).
+  const StoredResults::Results& getResults() const;
+  // Results stored before this start, which Diagnosis offers and the
+  // operator has not answered yet: until then the store does not write over
+  // them. Set at start-up where a block was found (loadStoredSettings()).
+  bool resultsOffered() const;
+  void setResultsOffered(bool offered);
+  // RIGHT on Diagnosis's offer: what was stored is added to what the session
+  // has found (StoredResults::restore()), and stored again.
+  void restoreResults(const StoredResults::Results& stored);
 
   uint16_t getDetectedDRAMSizeKB() const;
   void setDetectedDRAMSizeKB(uint16_t sizeKB);
@@ -246,11 +260,11 @@ class GlobalsClass {
   bool _dramSizeChosen;                // set by the operator, not by detection
   const __FlashStringHelper* _romSet;  // see getRomSet()
   bool _openedFromDiagnosis;           // see setOpenedFromDiagnosis()
-  uint8_t _stored;                     // TESTMod in bits 0-1, and markUnsaved()'s bit
+  uint8_t _stored;  // TESTMod in bits 0-1, markUnsaved()'s and setResultsOffered()'s bits
   uint8_t _menuItem[MENU_ID_COUNT];
   // What the tests found - the evidence, the results, a swap, what HW
   // Detection saw, the lines that follow each other, the answer on Test
-  // Screens - in one piece.
+  // Screens - as the store keeps it.
   StoredResults::Results _results;
   HeldLines::Record _heldLines;
 };
@@ -267,12 +281,23 @@ void keepNoOutcome(TestArea area, NoVerdict why);
 // The settings in EEPROM (SettingsStore.h), in SettingsStore.cpp. Read once,
 // at start-up before the first screen: those kept are applied through the
 // setters, which log each that changes, after one line that says where they
-// come from; an invalid block is said in one line and not used. Written from
-// loop(), never from setup() and never while the harness holds the bus - a
-// BusScope's hold or a raw one (harnessHoldsBus()): only when a setter has
-// marked them, and then only the bytes that differ, with one line in the log.
+// come from; an invalid block is said in one line and not used. The results
+// beside them (StoredResults.h) are only checked there: Diagnosis offers
+// them. Written from loop(), never from setup() and never while the harness
+// holds the bus - a BusScope's hold or a raw one (harnessHoldsBus()): only
+// when a setter or a record point has marked them, and then only the bytes
+// that differ, with one line in the log.
 void loadStoredSettings();
 void storeChanges();
+// Diagnosis's offer of the results stored before this start
+// (DiagnosisConsole.h). ASK: whether they add something to what the session
+// has found, on the boards it is set to (StoredResults::offers()) - where
+// not, the offer goes. KEEP, RIGHT: added to the session's
+// (restoreResults()); FORGET, LEFT: not; the log says which. Once the offer
+// has gone, the session's own results are stored over them. True only for
+// an ASK that offers.
+enum class StoredAnswer : uint8_t { ASK, KEEP, FORGET };
+bool storedResults(StoredAnswer answer);
 
 // " assumed" after a DRAM size in the log where detection set it to other
 // than what answered - the fallback where nothing did, or the 16K bank a fault

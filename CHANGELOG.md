@@ -108,6 +108,14 @@ new, which makes it a minor version.
   does not take the bus while `WAIT*` reads LOW. The report has a line of its own for it,
   `Report: testMod=` (Screens and messages, Report and log format, below).
 
+- **A reset no longer forgets what the tests found.** The results, the parts ledger and a
+  swap being judged are kept in the Mega's EEPROM as well, written as each verdict lands.
+  After a reset - its button, a terminal opening the serial port, a power cycle - the first
+  visit to Diagnosis asks: "Stored results from before the reset: RIGHT keeps them, LEFT
+  forgets them." RIGHT and the ledger, the menus' marks and the report read as before the
+  reset; LEFT and they are this start's alone. Until you answer, what the start finds is not
+  stored. It asks only where they add something, on the boards they were found on.
+
 ### What could harm a machine
 
 - One long press no longer answers the harness's own questions. Library 2.2.1 sends a held
@@ -842,8 +850,16 @@ new, which makes it a minor version.
   crc8), read before the first screen and applied through their setters - each logs what it
   changes - and written from the main loop once one has changed and no bus is held, only
   the bytes that differ, with `Config: EEPROM written, 2 bytes`. A block that does not check out is
-  said in one line, `Config: stored settings invalid (crc), not used`, and not used. Target,
-  the lower-case modification and every result still start afresh.
+  said in one line, `Config: stored settings invalid (crc), not used`, and not used. Target
+  and the lower-case modification still start afresh.
+
+- What the tests found outlives a reset (`StoredResults.h`): the evidence, the results, a
+  swap, HW Detection's boards and Bus Check's pairs, as `Globals` holds them, behind the
+  board they were found on and the generated tables' hash. Diagnosis offers them after a
+  reset - RIGHT keeps (`M:Back LT:Forget RT:Keep`), MENU leaves the question for the next
+  visit - where they would change the session's and the boards are the same; else the
+  session's are stored over them. Target and the lines Bus Check found held are not kept.
+  The swap page's "Leave the harness on: it remembers what failed." holds after a reset too.
 
 ### Report and log format
 
@@ -1036,6 +1052,11 @@ new, which makes it a minor version.
   `Config: stored settings invalid (...), not used` and `Config: EEPROM written, 2 bytes` are new
   lines, and `Bus: not taken (<who>), WAIT* is LOW: the Z80 cannot let go`.
 
+- `Ledger: stored results offered`, then `Ledger: stored results kept` or `Ledger: stored
+  results forgotten`, before the ledger, are new; so is `Config: stored results invalid
+  (tables), not used`, where the stored results are of other generated tables (or `magic`,
+  `version`, `crc`).
+
 ### Host tests and checks
 
 - The host tests compile with glibc: three headers named a constant `CHAR_WIDTH`, which
@@ -1193,6 +1214,13 @@ new, which makes it a minor version.
   and results of other tables are each refused with their reason; only the bytes that
   differ are written, counted by a fake EEPROM; and the tables' hash the store keeps is the
   one the generated tables carry.
+
+- `test_stored_results`: the results come back as stored, with their boards; results of
+  other tables, damaged or of another version are not read; into a session that found
+  nothing RIGHT puts exactly what was stored; the probes of both count; what the session
+  found itself - a result, a swap, its Bus Check's pairs, its answer, its HW Detection -
+  stands; keeping twice is keeping once; and the offer is made only where it adds something
+  and only on the boards they were found on.
 
 ### Simulated bench
 
@@ -1371,6 +1399,12 @@ new, which makes it a minor version.
   `settings-kept` sets Board Rev, TESTMod and the DRAM size, resets the Mega and finds them
   applied again, and not written again. simavr keeps the EEPROM across a reset; every
   scenario starts with a blank one.
+
+- `stored-results-kept`: a Rev G with Z19 stuck, ROM Detection run, the ledger read; the
+  Mega reset; Diagnosis offers, RIGHT, and the ledger's lines are the same as before the
+  reset - in the OLED set too, whose heap and stack it holds to ram-ledger-report's
+  figures. `stored-results-forgotten`: LEFT, the start's ledger and report, and a second
+  reset offers nothing.
 
 ### Repository set-up
 

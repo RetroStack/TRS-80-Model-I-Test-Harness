@@ -1,0 +1,47 @@
+name    Rev G, Z19 stuck: LEFT on Diagnosis's offer forgets what was stored, and a later reset offers nothing
+
+# After a reset Diagnosis offers what the tests found before it
+# (stored-results-kept). LEFT forgets it: the ledger is the session's own -
+# the start's checks - and the session's results are stored in its place,
+# so that the next reset has nothing to add and offers nothing.
+
+target  model-i revg
+fault   pin Z19 14 low
+wait    "opening screen 'Main Menu'" 90000
+select  "ROM"
+wait    "opening screen 'ROM'" 5000
+select  "ROM Detection"
+wait    "[WARN] ROM: RESULT INCONCLUSIVE" 60000
+press   MENU
+wait    "opening screen 'ROM'" 5000
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+
+restart allowed
+mega    reset
+wait    "opening screen 'Main Menu'" 90000
+select  "Diagnosis"
+expect  "Ledger: stored results offered" 10000
+press   LEFT
+expect  "Ledger: stored results forgotten" 5000
+expect  "Ledger: BEGIN board=Unknown" 20000
+wait    "Ledger: END" 20000
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+select  "About"
+wait    "opening screen 'About'" 5000
+press   RIGHT
+expect  "Report: rom=none " 10000
+expect  "Report: END" 20000
+
+restart allowed
+mega    reset
+wait    "opening screen 'Main Menu'" 90000
+select  "Diagnosis"
+expect  "Ledger: BEGIN board=Unknown" 20000
+atmost  "Ledger: stored results offered" 1
+refuse  "Ledger: stored results kept"
+
+rules   clean
+fights  none
+refresh below 1750

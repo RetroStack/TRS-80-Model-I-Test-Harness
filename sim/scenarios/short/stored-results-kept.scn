@@ -1,0 +1,85 @@
+name    Rev G, Z19 stuck: what the tests found is kept across a reset of the Mega, and RIGHT on Diagnosis's offer gives the ledger as it was
+
+# Before 1.8.0 a reset of the Mega - its button, a terminal opening the
+# serial port, a crash - forgot every result and the parts ledger. What the
+# tests find is kept in the EEPROM now as each verdict lands
+# (StoredResults.h), and not written over after a reset until Diagnosis has
+# offered it: "Stored results from before the reset: RIGHT keeps them, LEFT
+# forgets them." RIGHT adds them to what the start's checks found again, as
+# if the session had found it too: here ROM Detection's verdict, which the
+# start does not run, and the ledger reads as it did before the reset, line
+# for line.
+#
+# The OLED images run it too (sh sim/run.sh oled): the offer is the
+# deepest moment of the start's heap and stack after a reset, held to the
+# figures ram-ledger-report is. The steps for their 128x64 pages are
+# ram-ledger-report's; the offer's four lines fit one.
+
+target  model-i revg
+fault   pin Z19 14 low
+oled    wait "opening screen 'HW Detection'" 90000
+wait    "opening screen 'Main Menu'" 90000
+select  "Board Rev"
+wait    "opening screen 'Board Rev'" 5000
+select  "Rev G"
+wait    "Config: board revision Unknown -> Rev G" 5000
+wait    "opening screen 'Main Menu'" 5000
+select  "ROM"
+wait    "opening screen 'ROM'" 5000
+select  "ROM Detection"
+wait    "[WARN] ROM: RESULT INCONCLUSIVE" 60000
+oled    press DOWN 6
+press   MENU
+wait    "opening screen 'ROM'" 5000
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+select  "Diagnosis"
+expect  "Ledger: BEGIN board=Rev G passed=95 failed=1 ran=no target=Model I" 20000
+expect  "Ledger: evidence target=2 board=4 ran=0 picture=0 results=13 areas=13 bridges=0 passed=FFFFFFFFFFFFFFFF8FFFF70000FF070000000000 failed=0000000000000000000008000000000000000000" 5000
+expect  "Ledger: suspect=4 undecided=0 untested=0 partly=11 good=110 seen=0 eye=0 unreached=31" 5000
+expect  "Ledger: next ROM Detection decides=7" 5000
+wait    "Ledger: END" 20000
+oled    press UP 6
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+
+restart allowed
+mega    reset
+expect  "Config: stored settings applied" 10000
+expect  "Config: board revision Unknown -> Rev G" 1000
+oled    wait "opening screen 'HW Detection'" 90000
+wait    "opening screen 'Main Menu'" 90000
+select  "Diagnosis"
+expect  "Ledger: stored results offered" 10000
+atmost  "Ledger: BEGIN" 1
+press   RIGHT
+expect  "Ledger: stored results kept" 5000
+expect  "Ledger: BEGIN board=Rev G passed=95 failed=1 ran=no target=Model I" 20000
+expect  "Ledger: evidence target=2 board=4 ran=0 picture=0 results=13 areas=13 bridges=0 passed=FFFFFFFFFFFFFFFF8FFFF70000FF070000000000 failed=0000000000000000000008000000000000000000" 5000
+expect  "Ledger: suspect=4 undecided=0 untested=0 partly=11 good=110 seen=0 eye=0 unreached=31" 5000
+expect  "Ledger: next ROM Detection decides=7" 5000
+wait    "Ledger: END" 20000
+oled    press UP 6
+
+# Kept: offered once, and the report has ROM Detection's verdict again.
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+select  "Diagnosis"
+expect  "Ledger: BEGIN board=Rev G" 20000
+atmost  "Ledger: stored results offered" 1
+wait    "Ledger: END" 20000
+oled    press UP 6
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+select  "About"
+wait    "opening screen 'About'" 5000
+oled    press RIGHT 5
+press   RIGHT
+expect  "Report: rom=INCONCLUSIVE " 10000
+expect  "Report: END" 20000
+atleast "minFree=" 400
+
+rules   clean
+fights  none
+refresh below 1750
+ram     used below 3272 oled 4298
