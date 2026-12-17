@@ -139,7 +139,7 @@ void test_dram_extent_for_each_size() {
 
 void test_every_standard_dram_size_is_a_range_the_tests_accept() {
   for (uint8_t i = 0; i < MemoryMap::STANDARD_DRAM_SIZE_COUNT; i++) {
-    const uint16_t sizeKB = MemoryMap::STANDARD_DRAM_SIZES_KB[i];
+    const uint16_t sizeKB = MemoryMap::standardDramSizeKB(i);
     const uint32_t length = MemoryMap::dramBytes(sizeKB);
     TEST_ASSERT_TRUE(RangeCheck::OK == MemoryMap::checkTestRange(MemoryMap::DRAM_START, length));
   }

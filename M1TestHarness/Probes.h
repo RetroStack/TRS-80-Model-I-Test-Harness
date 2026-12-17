@@ -286,7 +286,7 @@ uint8_t drivenBits(Bus& bus, uint16_t address) {
 // the first four inverted, so that every cell holds both values.
 template <typename Bus>
 uint8_t cellFaults(Bus& bus, uint16_t base, uint8_t lines) {
-  static const uint8_t apart[4] = {0x00, 0x55, 0x33, 0x0F};
+  static const uint8_t apart[4] PROGMEM = {0x00, 0x55, 0x33, 0x0F};
   const uint8_t cells = (uint8_t)(lines + 1);
   uint8_t saved[17];
   for (uint8_t k = 0; k < cells; k++) {
@@ -295,7 +295,7 @@ uint8_t cellFaults(Bus& bus, uint16_t base, uint8_t lines) {
   uint8_t wrong = 0;
   for (uint8_t round = 0; round < 8; round++) {
     const uint8_t j = (uint8_t)(round & 3);
-    const uint8_t flip = (uint8_t)(apart[j] ^ (round >= 4 ? 0xFF : 0x00));
+    const uint8_t flip = (uint8_t)(pgm_read_byte(&apart[j]) ^ (round >= 4 ? 0xFF : 0x00));
     for (uint8_t k = 0; k < cells; k++) {
       const uint8_t value = (uint8_t)((((k >> j) & 1) ? 0xFF : 0x00) ^ flip);
       bus.write(k == 0 ? base : (uint16_t)(base | (1U << (k - 1))), value);
@@ -316,12 +316,13 @@ uint8_t cellFaults(Bus& bus, uint16_t base, uint8_t lines) {
 // bits 5 and 7 of the same byte, whatever was written to it.
 template <typename Bus>
 bool videoBit6IsMade(Bus& bus) {
-  static const uint8_t values[6] = {0x00, 0x40, 0x20, 0x60, 0x80, 0xE0};
+  static const uint8_t values[6] PROGMEM = {0x00, 0x40, 0x20, 0x60, 0x80, 0xE0};
   const uint8_t saved = bus.read(VIDEO_RAM);
   bool made = true;
   for (uint8_t i = 0; i < 6; i++) {
-    bus.write(VIDEO_RAM, values[i]);
-    const bool expected = (values[i] & 0xA0) == 0;
+    const uint8_t value = pgm_read_byte(&values[i]);
+    bus.write(VIDEO_RAM, value);
+    const bool expected = (value & 0xA0) == 0;
     made = made && ((bus.read(VIDEO_RAM) & 0x40) != 0) == expected;
   }
   bus.write(VIDEO_RAM, saved);

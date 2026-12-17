@@ -11,10 +11,10 @@
 // condemned on a single read.
 //
 // No Arduino dependency: the steps are templates over the pins they run on,
-// as Crosstalk::run() is over its bus. BusCheckConsole.cpp runs them on the
-// Mega's pins; test/test_bus_line_check runs them on the board model and
-// holds what they find against probeBusLines() (boardsim/ProbeRun.h), the
-// copy the fault tables are computed from.
+// as Crosstalk::run() is over its bus. BusChecks.h runs them on the Mega's
+// pins (MegaPins), for Bus Check's screen; test/test_bus_line_check runs
+// them on the board model and holds what they find against probeBusLines()
+// (boardsim/ProbeRun.h), the copy the fault tables are computed from.
 //
 // What Pins has. A line is its number in its bus, a control line its
 // ControlLine:

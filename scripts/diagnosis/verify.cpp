@@ -52,18 +52,23 @@ struct Verify {
   }
 };
 
+// For a command line this does not read: what to type, and exit status 2.
+int usage() {
+  fprintf(stderr, "usage: verify revg|ei|revg+ei <of> <which>\n");
+  return 2;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
   const MachineArgs::Machine machine =
       argc == 4 ? MachineArgs::machineNamed(argv[1]) : MachineArgs::Machine::NONE;
   if (machine == MachineArgs::Machine::NONE) {
-    fprintf(stderr, "usage: verify revg|ei|revg+ei <of> <which>\n");
-    return 2;
+    return usage();
   }
   Verify run;
   if (!MachineArgs::shareOf(argv[2], argv[3], run.of, run.which)) {
-    return 2;
+    return usage();
   }
   run.dictionary = machine == MachineArgs::Machine::REV_G ? DictionaryRevG::dictionary()
                    : machine == MachineArgs::Machine::EI  ? DictionaryEi::dictionary()

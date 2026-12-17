@@ -170,7 +170,7 @@ void test_summary_lists_the_keys_not_pressed_by_row() {
   KeyTest::formatLabels(6, state.notPressed(6), text);
   TEST_ASSERT_EQUAL_STRING("ENT RT SP", text);
   KeyTest::formatLabels(6, 0xFF, text);
-  TEST_ASSERT_EQUAL_STRING("ENT CLR BRK UP DN LF RT SP", text);
+  TEST_ASSERT_EQUAL_STRING("ENT CLR BRK UP DN LT RT SP", text);
   TEST_ASSERT_TRUE(strlen(text) < KeyTest::ROW_LABELS_SIZE);
   KeyTest::formatLabels(0, 0x00, text);
   TEST_ASSERT_EQUAL_STRING("", text);

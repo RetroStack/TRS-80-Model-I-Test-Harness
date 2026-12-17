@@ -7,11 +7,13 @@
 #   scripts/size_check.sh takes it.
 #
 # Prints the largest symbols in flash and in static RAM, what the tables of virtual
-# functions take of static RAM (each polymorphic class keeps one there on the AVR), and
-# where the flash data that 16-bit reads reach ends against 64 KB (scripts/size_check.sh
-# holds it NEAR_MARGIN below). Given an older image, the symbols whose size changed, the
-# largest change first. Reports; never fails on what it finds. CI adds it to the job's
-# summary; scripts/size_check.sh is what holds the budgets.
+# functions take of static RAM (each polymorphic class keeps one there on the AVR), every
+# other symbol that the start-up copies from flash into static RAM (.data: a constant
+# among them is one that PROGMEM would leave in flash), and where the flash data that
+# 16-bit reads reach ends against 64 KB (scripts/size_check.sh holds it NEAR_MARGIN
+# below). Given an older image, the symbols whose size changed, the largest change first.
+# Reports; never fails on what it finds. CI adds it to the job's summary;
+# scripts/size_check.sh is what holds the budgets.
 set -eu
 
 if [ "$#" -lt 2 ]; then
@@ -47,11 +49,16 @@ symbols "$elf" | awk '$2 ~ /^[DdBb]$/' | sort -k1,1nr | head -n "$top" |
 echo
 symbols "$elf" | awk '$2 ~ /^[DdBb]$/ && /vtable for / { total += $1; count++ }
   END { printf "Tables of virtual functions: %d B of static RAM in %d tables\n", total, count }'
+echo
+echo "Copied from flash into static RAM at start-up, the tables of virtual functions left out:"
+symbols "$elf" | awk '$2 ~ /^[Dd]$/ && !/vtable for /' | sort -k1,1nr |
+  awk '{ size = $1; $1 = $2 = ""; sub(/^ +/, ""); printf "  %7d  %s\n", size, $0 }'
 # The same rule as scripts/size_check.sh's, which holds the end NEAR_MARGIN below 64 KB; an
 # image without the symbol is left unsaid here, and stops the budget check there.
 ctors="$("$nm" "$elf" | awk '$3 == "__ctors_start" { print $1 }')"
 if [ -n "$ctors" ]; then
   end=$((0x$ctors))
+  echo
   echo "Flash data that 16-bit reads reach ends at $(printf '0x%X' "$end"), $((65536 - end)) B below 64 KB"
 fi
 

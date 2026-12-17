@@ -364,9 +364,6 @@ class Board {
   // The board's clock, in nanoseconds since it was built. It moves only
   // here: an oscillator's ticks do not move it, whoever turns one says how
   // long that took. A one-shot whose pulse ends on the way ends then.
-  uint64_t now() const {
-    return now_;
-  }
   void elapse(uint64_t nanoseconds) {
     now_ += nanoseconds;
     bool due = false;

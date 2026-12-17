@@ -19,8 +19,11 @@
 
 #include <avr/pgmspace.h>
 
-// .fini7: the linker puts it inside .text, after all the code (avr6.x).
-// What is there would run after main() returned, which it never does.
+// .fini7: the linker puts it inside .text, after all the code (avr6.x),
+// among the sections abort() and exit() run through on their way to the
+// halt: from _exit, .fini8 down to .fini0. haltAtExit() in M1TestHarness.ino
+// fills .fini8 with a halt of its own, so that nothing runs these bytes as
+// code; scripts/size_check.sh fails an image where it is not at _exit.
 #define FAR_FLASH __attribute__((section(".fini7")))
 
 #else
@@ -50,24 +53,6 @@ inline void* memcpy_P(void* to, const void* from, size_t size) {
 
 inline uint16_t pgm_read_word(const void* address) {
   uint16_t value;
-  memcpy(&value, address, sizeof(value));
-  return value;
-}
-
-inline uint32_t pgm_read_dword(const void* address) {
-  uint32_t value;
-  memcpy(&value, address, sizeof(value));
-  return value;
-}
-
-inline float pgm_read_float(const void* address) {
-  float value;
-  memcpy(&value, address, sizeof(value));
-  return value;
-}
-
-inline const void* pgm_read_ptr(const void* address) {
-  const void* value;
   memcpy(&value, address, sizeof(value));
   return value;
 }

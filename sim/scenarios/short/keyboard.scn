@@ -10,7 +10,8 @@ name    A healthy Rev G: the keyboard tester sees the keys of the netlist
 # the band under the keys (before 1.8.0 it showed nothing there, and a
 # second RIGHT cleared the session unasked); the question lapses unanswered.
 # MENU leaves with the summary: the keys pressed, and those nobody pressed,
-# row by row.
+# row by row - the left arrow is LT, as the shield calls its button (LF
+# before 1.8.0).
 #
 # The OLED images run it too (sh sim/run.sh oled). At the start the Bus
 # Check's and HW Detection's pages there hold five lines and each waits out
@@ -44,6 +45,7 @@ press   MENU
 expect  "Keyboard: 4 of 52 keys pressed" 5000
 expect  "Keyboard: not pressed, row 0 (3801): @ B C D E F G" 5000
 expect  "Keyboard: not pressed, row 3 (3808): X Y" 5000
+expect  "Keyboard: not pressed, row 6 (3840): CLR BRK UP DN LT RT SP" 5000
 wait    "opening screen 'Main Menu'" 5000
 refuse  "Keyboard: progress reset"
 

@@ -29,7 +29,7 @@ enum class SharedLine : uint8_t {
   COLUMN,  // one column: a data bit
 };
 
-// "ENT CLR BRK UP DN LF RT SP" and the end.
+// "ENT CLR BRK UP DN LT RT SP" and the end.
 const uint8_t ROW_LABELS_SIZE = 27;
 
 // Writes the labels of the keys in `mask` of a row to `out` (ROW_LABELS_SIZE

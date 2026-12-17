@@ -8,7 +8,8 @@
 // firmware's own code (Probes.h, BusLineCheck.h). Two things are written
 // here, because the firmware has them in a screen and in the library:
 //
-//   TEST*           as BusCheckConsole.cpp asks it: read before it is
+//   TEST*           as the bus check asks it (BusCheckConsole.cpp, with
+//                   BusChecks.h's testLowSamples()): read before it is
 //                   driven, then held with the raw call; and the probes the
 //                   line checks' results are noted as (ProbeEvidence.h, which
 //                   the screen uses, is not a source of the tables)
@@ -105,7 +106,7 @@ struct EiIo {
   bool clockRuns;
 };
 
-// The harness's pins on the model, as BusCheckConsole's MegaPins drives the
+// The harness's pins on the model, as BusChecks.h's MegaPins drives the
 // Mega's: level before direction, direction before level, one line at a
 // time. The line checks of BusLineCheck.h run on them.
 struct LinePins {

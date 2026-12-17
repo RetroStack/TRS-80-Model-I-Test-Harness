@@ -67,7 +67,7 @@ void testAlone(BoardSim::SimBus& bus) {
 // The legend of the key switch behind a label of the firmware's layout table.
 const char* legendOf(const char* label) {
   static const char* const names[][2] = {{"ENT", "ENTER"}, {"CLR", "CLEAR"}, {"BRK", "BREAK"},
-                                         {"DN", "DOWN"},   {"LF", "LEFT"},   {"RT", "RIGHT"},
+                                         {"DN", "DOWN"},   {"LT", "LEFT"},   {"RT", "RIGHT"},
                                          {"SP", "SPACE"},  {"SHF", "LSHIFT"}};
   for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
     if (strcmp(label, names[i][0]) == 0) {

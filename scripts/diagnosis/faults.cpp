@@ -152,16 +152,21 @@ struct RunFaults {
   }
 };
 
+// For a command line this does not read: what to type, and exit status 2.
+int usage() {
+  fprintf(stderr,
+          "usage: faults <machine> <of> <which> | faults <machine> parts | "
+          "faults <machine> probes        machine: revg, ei, revg+ei\n");
+  return 2;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
   const MachineArgs::Machine machine =
       argc >= 3 ? MachineArgs::machineNamed(argv[1]) : MachineArgs::Machine::NONE;
   if (machine == MachineArgs::Machine::NONE) {
-    fprintf(stderr,
-            "usage: faults <machine> <of> <which> | faults <machine> parts | "
-            "faults <machine> probes        machine: revg, ei, revg+ei\n");
-    return 2;
+    return usage();
   }
   if (argc == 3 && strcmp(argv[2], "probes") == 0) {
     for (uint8_t group = 0; group < Probes::GROUP_COUNT; group++) {
@@ -176,7 +181,7 @@ int main(int argc, char** argv) {
   }
   RunFaults run;
   if (argc != 4 || !MachineArgs::shareOf(argv[2], argv[3], run.of, run.which)) {
-    return 2;
+    return usage();
   }
   MachineArgs::runOn(machine, run);
   return 0;

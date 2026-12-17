@@ -20,13 +20,13 @@ namespace MemoryMap {
 inline uint16_t previousDramSizeKB(uint16_t currentKB, uint16_t detectedKB) {
   const int8_t index = standardDramSizeIndex(currentKB);
   if (index > 0) {
-    return STANDARD_DRAM_SIZES_KB[index - 1];
+    return standardDramSizeKB((uint8_t)(index - 1));
   }
   const bool detectedIsOdd = detectedKB > 0 && standardDramSizeIndex(detectedKB) < 0;
   if (index == 0 && detectedIsOdd) {
     return detectedKB;
   }
-  return STANDARD_DRAM_SIZES_KB[STANDARD_DRAM_SIZE_COUNT - 1];
+  return standardDramSizeKB(STANDARD_DRAM_SIZE_COUNT - 1);
 }
 
 }  // namespace MemoryMap

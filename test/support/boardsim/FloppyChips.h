@@ -147,12 +147,6 @@ struct Monostable123 {
   }
 };
 
-// A one-shot's period from its timing resistor and capacitor, as the data
-// sheet gives it for large capacitors: 0.45 R C.
-inline uint64_t monostablePeriodNs(double ohms, double farads) {
-  return (uint64_t)(0.45 * ohms * farads * 1e9 + 0.5);
-}
-
 }  // namespace BoardSim
 
 #endif  // BOARDSIM_FLOPPY_CHIPS_H

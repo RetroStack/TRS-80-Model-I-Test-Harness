@@ -4,10 +4,12 @@
 // The Model I's memory map, as far as the harness needs it, and the rules
 // that follow from it.
 //
-// No Arduino dependency: the host tests in test/test_memory_map run this as
-// it is.
+// No Arduino dependency (FlashData.h stands in for flash access on the
+// host): the host tests in test/test_memory_map run this as it is.
 
 #include <stdint.h>
+
+#include "./FlashData.h"
 
 namespace MemoryMap {
 
@@ -73,15 +75,21 @@ __attribute__((noinline)) inline uint32_t dramEnd(uint16_t sizeKB) {
   return (uint32_t)DRAM_START + dramBytes(sizeKB);
 }
 
-// The sizes the DRAM menu steps through, in KB. Detection measures in 4 KB
-// steps and can report a size that is not in this list.
+// The sizes the DRAM menu steps through, in KB: the one at `index` of
+// STANDARD_DRAM_SIZE_COUNT. Detection measures in 4 KB steps and can report
+// a size that is not in this list. In flash, and in a function: one copy,
+// whichever sources read it.
 const uint8_t STANDARD_DRAM_SIZE_COUNT = 5;
-const uint16_t STANDARD_DRAM_SIZES_KB[STANDARD_DRAM_SIZE_COUNT] = {4, 8, 16, 32, 48};
 
-// Position of a size in STANDARD_DRAM_SIZES_KB, or -1 when it is not one.
+inline uint16_t standardDramSizeKB(uint8_t index) {
+  static const uint16_t SIZES_KB[STANDARD_DRAM_SIZE_COUNT] PROGMEM = {4, 8, 16, 32, 48};
+  return pgm_read_word(&SIZES_KB[index]);
+}
+
+// Position of a size in the standard list, or -1 when it is not one.
 inline int8_t standardDramSizeIndex(uint16_t sizeKB) {
   for (uint8_t i = 0; i < STANDARD_DRAM_SIZE_COUNT; i++) {
-    if (STANDARD_DRAM_SIZES_KB[i] == sizeKB) {
+    if (standardDramSizeKB(i) == sizeKB) {
       return (int8_t)i;
     }
   }
@@ -96,13 +104,13 @@ inline int8_t standardDramSizeIndex(uint16_t sizeKB) {
 inline uint16_t nextDramSizeKB(uint16_t currentKB, uint16_t detectedKB) {
   const int8_t index = standardDramSizeIndex(currentKB);
   if (index < 0) {
-    return STANDARD_DRAM_SIZES_KB[0];
+    return standardDramSizeKB(0);
   }
   if (index + 1 < STANDARD_DRAM_SIZE_COUNT) {
-    return STANDARD_DRAM_SIZES_KB[index + 1];
+    return standardDramSizeKB((uint8_t)(index + 1));
   }
   const bool detectedIsOdd = detectedKB > 0 && standardDramSizeIndex(detectedKB) < 0;
-  return detectedIsOdd ? detectedKB : STANDARD_DRAM_SIZES_KB[0];
+  return detectedIsOdd ? detectedKB : standardDramSizeKB(0);
 }
 
 // The bits of a video RAM byte that the machine stores. A stock US board has

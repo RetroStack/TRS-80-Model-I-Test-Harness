@@ -77,6 +77,9 @@ new, which makes it a minor version.
   the keys that go down are logged as closing by themselves (`Keyboard: WATCH key Q closed at
   12 s`, then `Keyboard: watch 60 s, 1 keys closed by themselves` and `Keyboard: closed by
   itself, row 2 (3804): Q`) and are not counted as pressed (Screens and messages, below).
+- **The keyboard tester calls the left-arrow key `LT`**, where it said `LF`: `Keyboard: key LT
+  down (row 6, col 5)`, and `LT` in the lists of keys not pressed or closed. A search for
+  `key LF` finds nothing more (Report and log format, below).
 - **Exp Interface has a sixth row, Port Scan**, and EI Check one more log line where an RS-232
   card answers, `EI: RS-232 E8 CTS=1 ... (programming model)`; the scan writes `EI: START
   ports=00-FF`, `EI: port scan driven=` and a `RESULT INCONCLUSIVE` that judges nothing
@@ -634,7 +637,8 @@ new, which makes it a minor version.
   "TEST* LOW at rest", "INT* not pulled LOW", where it said "D3 held low" beside Bus Check's
   "Stuck LOW: D3". Its log lines change with it: a search for "held low" finds them no more.
   [reference/parts-coverage.md](docs/reference/parts-coverage.md), which the generator of the
-  fault tables writes, keeps its own wording until the tables are made again.
+  fault tables writes, writes them so too, in its probes and its faults: "D0-D7 not held
+  HIGH", "pin 3 LOW".
 - Signal Gen steps back on LEFT: the option before, and from the first to the last - Addr
   from Float to Multi0 - as DRAM Size does. LEFT took the next one, as RIGHT does, so that
   going back one pattern of twelve drove the ten in between, each put on the bus at once; a
@@ -1105,6 +1109,12 @@ new, which makes it a minor version.
   (tables), not used`, where the stored results are of other generated tables (or `magic`,
   `version`, `crc`).
 
+- The keyboard tester calls the left-arrow key `LT`, as the shield calls its left button,
+  where it said `LF` beside `RT` - in a log, `Keyboard: key LF down` read like a line feed.
+  Every line that names that key changes: `Keyboard: key LT down (row 6, col 5)`, its `up`
+  and `WATCH` lines, and the rows of keys not pressed or closed, `ENT CLR BRK UP DN LT RT SP`.
+  The tester's picture of the keyboard says `LT` too.
+
 ### Host tests and checks
 
 - The host tests compile with glibc: three headers named a constant `CHAR_WIDTH`, which
@@ -1136,10 +1146,13 @@ new, which makes it a minor version.
   `gen_board_map.py`, not the hour-long `gen_dictionary.py`; every generated file that
   differs names its generator and each step after it, down to
   `generated_manifest.py --write`, and a changed generator script is told so in its own
-  words. `gen_board.py --check` fails where the manifest cannot be compared - a board file
-  or the manifest missing - where it passed. `scripts/emu_facts.py` checks all ten of its
-  facts again: the emulator took the first call for the value of a bare `--lowercase` and
-  stopped it after two.
+  words. `gen_dictionary.py --check` and `--full-check` name that step too, and the hour
+  the tables take; the tools it builds, `faults` and `verify`, print their usage where a
+  command line they cannot read - a share of 0 - ended them without a word.
+  `gen_board.py --check` fails where the manifest cannot be compared - a board file or the
+  manifest missing - where it passed. `scripts/emu_facts.py` checks all ten of its facts
+  again: the emulator took the first call for the value of a bare `--lowercase` and stopped
+  it after two.
 - `scripts/check.sh` sees every form of what it guards. Rule 7 checks the formatting of the
   sources under `M1TestHarness/screens/` and of the fault tables, which the shell's own
   expansion of its patterns had kept from it (one header was not formatted). Rule 12
@@ -1278,6 +1291,11 @@ new, which makes it a minor version.
   found itself - a result, a swap, its Bus Check's pairs, its answer, its HW Detection -
   stands; keeping twice is keeping once; and the offer is made only where it adds something
   and only on the boards they were found on.
+
+- `scripts/size_report.sh`, which CI adds to its summary, lists every symbol the start-up
+  copies from flash into static RAM but the tables of virtual functions, so that a table of
+  constants without `PROGMEM` shows. Three had none - the DRAM menu's sizes and two of the
+  probes' patterns, 20 B - and are read from flash now.
 
 ### Simulated bench
 

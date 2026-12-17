@@ -162,13 +162,15 @@ BOARDS = ["main", "keyboard", "ei"]
 BOARD_TITLES = {"main": "Main board", "keyboard": "Keyboard", "ei": "Expansion Interface"}
 
 # The probe groups of Probes.h, in their order: how a probe is called, and the
-# test that asks it. The sizes are checked against what the tool reports.
+# test that asks it. The sizes are checked against what the tool reports. The
+# driven levels in upper case, as the ledger and Bus Check write them
+# (docs/conventions.md, section 2.1).
 CONTROL = ["RAS*", "MUX", "CAS*", "RD*", "WR*", "IN*", "OUT*"]
-OTHER = ["TEST* high at rest", "TEST* low when driven", "WAIT* not held low",
-         "INT* not held low", "INT_ACK* not held low", "SYS_RES* not held low"]
+OTHER = ["TEST* HIGH at rest", "TEST* LOW when driven", "WAIT* not held LOW",
+         "INT* not held LOW", "INT_ACK* not held LOW", "SYS_RES* not held LOW"]
 EI_CLOCK = ["clock bit clear after a read", "clock bit set again within 30 ms",
             "clock bit the same at 37F0", "clock bit kept by reads of 37E4, 37E8, 37EC",
-            "clock bit kept by reads of 37C0 to 17E0", "INT* low when the clock asks",
+            "clock bit kept by reads of 37C0 to 17E0", "INT* LOW when the clock asks",
             "INT* let go by the read", "clock asks 40 times a second",
             "clock bit kept by reads of 3FE0, 77E0, B7E0"]
 EI_FLOPPY = ["controller status driven, NOT READY, idle", "controller registers keep bits 0-3",
@@ -181,12 +183,12 @@ EI_FLOPPY = ["controller status driven, NOT READY, idle", "controller registers 
 # By the name of the group's enumerator in Probes.h, which the tool prints with
 # its size: a group moved, added or renamed there is not taken for another here.
 GROUP_TEXTS = {
-    "DATA_NOT_HIGH": ("Bus Check", 8, lambda i: "D%d not held high" % i),
-    "DATA_NOT_LOW": ("Bus Check", 8, lambda i: "D%d not held low" % i),
-    "ADDRESS_NOT_HIGH": ("Bus Check", 16, lambda i: "A%d not held high" % i),
-    "ADDRESS_NOT_LOW": ("Bus Check", 16, lambda i: "A%d not held low" % i),
-    "CONTROL_NOT_HIGH": ("Bus Check", 7, lambda i: "%s not held high" % CONTROL[i]),
-    "CONTROL_NOT_LOW": ("Bus Check", 7, lambda i: "%s not held low" % CONTROL[i]),
+    "DATA_NOT_HIGH": ("Bus Check", 8, lambda i: "D%d not held HIGH" % i),
+    "DATA_NOT_LOW": ("Bus Check", 8, lambda i: "D%d not held LOW" % i),
+    "ADDRESS_NOT_HIGH": ("Bus Check", 16, lambda i: "A%d not held HIGH" % i),
+    "ADDRESS_NOT_LOW": ("Bus Check", 16, lambda i: "A%d not held LOW" % i),
+    "CONTROL_NOT_HIGH": ("Bus Check", 7, lambda i: "%s not held HIGH" % CONTROL[i]),
+    "CONTROL_NOT_LOW": ("Bus Check", 7, lambda i: "%s not held LOW" % CONTROL[i]),
     "OTHER_LINE": ("Bus Check", 6, lambda i: OTHER[i]),
     "ROM_AREA": ("ROM", 3, lambda i: "ROM %s contents" % "ABC"[i]),
     "ROM_DRIVEN": ("Decoding", 1, lambda i: "ROM drives the data bus"),
@@ -242,6 +244,11 @@ PULL_OPEN = re.compile(r"^(pin \d+ )?pull-(up|down) open$")
 # A member of a class with more faults of its part than the codes below this
 # one can count (FaultDictionary::MANY_FAULTS).
 MANY_FAULTS = 255
+
+
+# What to do when the committed tables are not what their sources give.
+RUN_AGAIN = ("run scripts/diagnosis/gen_dictionary.py (about an hour on all cores), then "
+             "scripts/generated_manifest.py --write")
 
 
 def fail(message):
@@ -629,11 +636,11 @@ def probe_names(probes):
         if not inside:
             continue
         names = [name(i) for i in inside]
-        # "D0 not held low", "D1 not held low" as "D0, D1 not held low", and
+        # "D0 not held LOW", "D1 not held LOW" as "D0, D1 not held LOW", and
         # "video RAM bit 0" to "bit 7" as "video RAM bits 0-7".
         heads = [re.match(r"^(DRAM [0-9A-F]{4} bit|video RAM bit|keyboard at rest bit) (\d)$", n)
                  for n in names]
-        tails = [re.match(r"^(\S+) (not held (?:high|low))$", n) for n in names]
+        tails = [re.match(r"^(\S+) (not held (?:HIGH|LOW))$", n) for n in names]
         if len(names) > 1 and all(heads):
             for prefix in dict.fromkeys(m.group(1) for m in heads):
                 bits = [int(m.group(2)) for m in heads if m.group(1) == prefix]
@@ -682,6 +689,13 @@ def by_pin(whats):
     return "; ".join(out + other)
 
 
+def levels(text):
+    """The model's names of faults ("pin 3 low", "pin 5 holds its line high", "INT* shorted
+    high": boardsim/FaultList.h) with the driven levels in upper case, as the rest of the
+    document writes them."""
+    return re.sub(r"\b(low|high)\b", lambda match: match.group(1).upper(), text)
+
+
 def unseen_text(part):
     unseen = [what for what, probes in part["faults"]
               if not probes and what not in part["floating"]]
@@ -692,7 +706,7 @@ def unseen_text(part):
         out.append(by_pin(sorted(part["floating"], key=fault_order)) + ": never cleared")
     if part["unsettled"]:
         out.append(by_pin(part["unsettled"]) + ": not judged, the model does not settle")
-    return "; ".join(out) or "-"
+    return levels("; ".join(out)) or "-"
 
 
 def cell(text):
@@ -711,38 +725,39 @@ def document_text(results, digest):
         "Nobody wrote this table. A model of each board is generated from its KiCad netlist",
         "(`scripts/boardsim/gen_board.py`). Onto that model goes one fault at a time:",
         "",
-        "- each pin of each part held low, held high and - for a pin the part drives - open;",
+        "- each pin of each part held LOW, held HIGH and - for a pin the part drives - open;",
         "  for a pin the part only reads, held is what its own gate sees;",
         "- each input of each part shorted inside its chip, to ground and to +5 V, which holds",
         "  the whole line for every part on it;",
         "- each input of a CMOS part (74C00, 74C04, 4049B, 4518) open. It floats and may read",
-        "  either level: where the pin held low or high is seen, a probe may see it, and none",
+        "  either level: where the pin held LOW or HIGH is seen, a probe may see it, and none",
         "  can clear it. A CMOS part is at best partly tested;",
         "- each part out of its socket;",
         "- each resistor that pulls a line up or down, open. It is in the tables only where a",
-        "  probe sees it: most pulls hold an input that reads high anyway when it floats;",
+        "  probe sees it: most pulls hold an input that reads HIGH anyway when it floats;",
         "- each pair of a strapping block and each key the other way round from how the board",
         "  is built;",
         "- each signal of the connector the harness's cable is on, shorted to ground and to",
         "  +5 V.",
         "",
-        "With each fault every probe the machine can be asked (`Probes.h`, `EiChecks.h`) is run",
-        "through the harness's own bus cycles, and what failed is kept. A fault is **seen** when",
-        "at least one probe fails for it. The",
+        "With each fault every probe the machine can be asked is run through the harness's own",
+        "bus cycles, by the firmware's own code for each test as `test/support/boardsim/ProbeRun.h`",
+        "runs it (`Probes.h`, `BusLineCheck.h`, `EiChecks.h`, `EiWrites.h`, `KeyboardEvidence.h`),",
+        "and what failed is kept. A fault is **seen** when at least one probe fails for it. The",
         "firmware's Diagnosis works from the same tables (`M1TestHarness/dictionaries/`): a probe",
         "that passes clears a part of exactly the faults listed here as failing it, and no other.",
         "",
         "What this is not:",
         "",
         "- **Not a statement about speed, levels or margins.** The model is logic: a line is",
-        "  high, low or not driven, and every part answers at once. A chip that is too slow, a",
+        "  HIGH, LOW or not driven, and every part answers at once. A chip that is too slow, a",
         "  weak output and a fault that comes and goes are not in the list of faults.",
         "- **Not a statement about the Z80 side.** While the harness holds the bus, the buffers",
         "  between the Z80 and the bus are off. Nothing the harness does passes through them.",
         "- **Not a statement about resistors in series.** One of 1 kOhm or less between two",
         "  logic lines is a wire to the model; the others, and every capacitor, are not in it.",
         "- **Not certain where a line floats.** A line nothing drives or pulls - an open pull-up",
-        "  is one - is read by the model as low where the harness reads it without its own",
+        "  is one - is read by the model as LOW where the harness reads it without its own",
         "  pull-up. A real pin may read it either way.",
         "- **Not measured.** No Model I and no Expansion Interface has been asked. Where the",
         "  model is wrong about a board, this table is wrong with it.",
@@ -836,8 +851,8 @@ def document_text(results, digest):
         ]
         for probes, counts in classes:
             fails = probe_names(probes) if probes else \
-                "nothing for sure: open CMOS inputs, which may fail what their pin held low " \
-                "or high fails, and which no probe clears"
+                "nothing for sure: open CMOS inputs, which may fail what their pin held LOW " \
+                "or HIGH fails, and which no probe clears"
             members = ", ".join("%s%s (%d)" % (
                 "" if listed[index]["board"] == "main" else
                 BOARD_TITLES[listed[index]["board"]].lower() + " ",
@@ -870,8 +885,8 @@ def main():
         old = [path for path in [m["header"] for m in MACHINES] + [VALUES_HEADER, COVERAGE]
                if not os.path.exists(os.path.join(ROOT, path)) or marker not in read(path)]
         if old:
-            fail("the fault dictionary is older than its sources (%s): run "
-                 "scripts/diagnosis/gen_dictionary.py" % ", ".join(old))
+            fail("the fault dictionary is older than its sources (%s): %s" %
+                 (", ".join(old), RUN_AGAIN))
         return
 
     def write(path, text):
@@ -897,8 +912,7 @@ def main():
         if arguments.full_check:
             differing = [path for path, text in headers.items() if stale(path, text)]
             if differing:
-                fail("not what the model gives: %s (run scripts/diagnosis/gen_dictionary.py)" %
-                     ", ".join(differing))
+                fail("not what the model gives: %s: %s" % (", ".join(differing), RUN_AGAIN))
         # verify.cpp reads the tables from the tree: they are written for it,
         # and put back as they were if it fails.
         before = {path: read(path) if os.path.exists(os.path.join(ROOT, path)) else None
@@ -931,7 +945,7 @@ def main():
     document = document_text(results, digest)
     if arguments.full_check:
         if stale(COVERAGE, document):
-            fail("not what the model gives: %s (run scripts/diagnosis/gen_dictionary.py)" % COVERAGE)
+            fail("not what the model gives: %s: %s" % (COVERAGE, RUN_AGAIN))
         # One result broken in memory: the first class loses a probe. The
         # comparison above has to notice, or it compares nothing.
         machine, listed, classes, _, _ = results[0]

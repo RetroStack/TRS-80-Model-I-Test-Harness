@@ -63,7 +63,7 @@ struct Evidence {
     return passed.has(probe) || failed.has(probe);
   }
   // comesAndGoes() and clears(): host tests only. The firmware asks the
-  // same with masks of whole sets (judge() below, Ledger.cpp).
+  // same with masks of whole sets (judge() below, LedgerRead.h).
   bool comesAndGoes(uint8_t probe) const {
     return passed.has(probe) && failed.has(probe);
   }
@@ -90,8 +90,9 @@ enum class Verdict : uint8_t {
 };
 
 // The most classes a dictionary may have: Verdicts holds two bits for
-// each. The static_assert in Ledger.cpp guards the firmware's dictionaries;
-// judge() does not cut a larger one short, it would only judge it wrong.
+// each. The static_assert in LedgerTables.h guards the firmware's
+// dictionaries; judge() does not cut a larger one short, it would only judge
+// it wrong.
 const uint16_t MAX_CLASSES = 512;
 
 // A verdict for every class of a dictionary.

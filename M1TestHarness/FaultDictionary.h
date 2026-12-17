@@ -33,7 +33,8 @@ namespace FaultDictionary {
 
 const uint8_t REF_SIZE = 6;  // "SW65" and its end
 
-// BOARD_COUNT: host tests only.
+// BOARD_COUNT: how many boards there are, for a loop over them (the ledger,
+// the board map).
 enum Board : uint8_t { MAIN_BOARD, KEYBOARD, EXPANSION_INTERFACE, BOARD_COUNT };
 
 // What can still be said about the faults of a part that no probe sees, by

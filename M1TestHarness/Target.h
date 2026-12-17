@@ -13,7 +13,7 @@
 // main board with a dead ROM must not be taken for an empty cable, and a
 // check too many on an Expansion Interface costs a line of text, where a
 // check too few on a Model I hides a fault. One thing is the other way
-// round: the pass-through connector of an Expansion Interface, where the
+// round: the outward connector (J3) of an Expansion Interface, where the
 // bus must not be taken at all, is told by listening alone, before anything
 // is driven.
 //
@@ -54,7 +54,7 @@ struct Signs {
   bool timerAnswers;    // the Expansion Interface's clock, see below
 };
 
-// What is heard on the pass-through connector of an Expansion Interface
+// What is heard on the outward connector (J3) of an Expansion Interface
 // whose buffers face outward (Rev D): RD* comes through them from the
 // running Model I and RAS* is not on that connector at all. Taking the bus
 // there drives some eighteen outputs against outputs. It can be told only
@@ -83,7 +83,6 @@ inline bool needsConfirmation(Kind kind) {
   return kind == Kind::EI_ALONE || kind == Kind::PASS_THROUGH;
 }
 
-// Host tests only.
 inline bool hasModelI(Kind kind) {
   return kind == Kind::MODEL_I || kind == Kind::MODEL_I_WITH_EI;
 }
