@@ -387,6 +387,11 @@ py_rule -t 20 "rule 17 holds each footer, row and cell to its limits and fails e
 #     that breaks each rule (scripts/test_check_preprocessor.py).
 py_rule -t 20 "rules 27 and 28 name each guard and fail each planted macro and guard" \
   "scripts/test_check_preprocessor.py:" scripts/test_check_preprocessor.py
+#     dump2bin.py turns a dump of the log back into its bytes, refuses one
+#     garbled or cut short in the capture, and names the data or address line
+#     a known image points at (scripts/dump/test_dump2bin.py).
+py_rule -t 20 "dump2bin.py turns dumps back into bytes and names what they differ by" \
+  "scripts/dump/test_dump2bin.py:" scripts/dump/test_dump2bin.py
 
 # 14. What changes the DRAM refresh, holds the bus without it, or shorts the
 #     cassette relay's contacts appears only where docs/constraints.md allows

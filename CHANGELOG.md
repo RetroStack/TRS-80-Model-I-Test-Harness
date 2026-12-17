@@ -838,6 +838,12 @@ new, which makes it a minor version.
   names the tag or commit to build the tool from, where it read as a garbled line or only as
   "1.5.0 or earlier". A difference shows the first pair of lines that differ, with its line in
   the log, before the whole block.
+- `scripts/dump/dump2bin.py` turns the dumps in a log back into bytes, as their format was
+  made for: it checks each dump's addresses, its count and its 16-bit sum, writes one `.bin`
+  file for each whole dump, names one that was stopped or skipped, and with `--compare` holds
+  the bytes against a known image - a data bit stuck at 0 or 1, and an address line whose
+  flip explains every difference. Nothing read a dump back before: a line garbled in the
+  capture went unseen, and so did a ROM that differs from its image only in a line.
 - A soak stopped in its first lap keeps what its passes counted. MENU drops the lap it
   stops, and in the first lap that was everything: passes that had FAILed were followed by
   "Wrong reads until then: 0", no chip lines and `RESULT ABORTED ... errors=0`. With no lap
@@ -1137,6 +1143,9 @@ new, which makes it a minor version.
 - `test_ledger_replay` has five tests more: the firmware read from the boot's and the
   report's lines, this tree's version, another firmware's evidence with the tag or commit to
   build from, a later ledger cut off and a later clear, and the first difference first.
+- `scripts/dump/test_dump2bin.py`, which rule 13 runs, writes a log as the firmware writes a
+  dump and turns it back into its bytes; then garbles a digit, loses a line and a byte, and
+  plants a data bit and an address line stuck, and each is named.
 - `test_serial_commands` holds the serial port's answers to every byte in every state: `r`
   writes the report only from a menu with no bus held and is busy in the other three, `?`
   lists the commands in all four, and the 254 other bytes - a capital R, a line's end, NUL

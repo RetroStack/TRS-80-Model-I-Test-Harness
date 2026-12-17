@@ -1120,6 +1120,10 @@ Checkerboard run on it:
   in a report; they can be skipped when reading.
 - A dump is the lines between `DUMP BEGIN` and `DUMP END`: an address and sixteen bytes
   each, without a level in front, so that a program can read them back.
+  `scripts/dump/dump2bin.py` does: it checks each dump's addresses, its byte count and its
+  checksum - a line garbled or lost in the capture fails one of them - writes the bytes to a
+  `.bin` file, and with `--compare` holds them against a known image, naming a data line
+  that never changes or an address line whose flip explains every difference.
 - The parts ledger is the lines between `Ledger: BEGIN` and `Ledger: END`: the Diagnosis
   screen in words - its suspects, `next` (the test that would decide most) and, where none
   does, `then` (the suite the screen offers). The `Ledger: evidence` lines after `BEGIN` are

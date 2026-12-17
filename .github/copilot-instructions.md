@@ -36,6 +36,7 @@ sim/                        the simulated bench: the image in an AVR simulator o
 scripts/                    check.sh (project rules), version.sh, size_check.sh
   boardsim/, diagnosis/     the generators of the board models and of the fault tables
   trace/                    the bench's bus cycles compared with a logic analyser's
+  dump/                     the dumps of a serial log back into bytes, against an image
 docs/                       constraints, conventions, design documents
 ```
 
