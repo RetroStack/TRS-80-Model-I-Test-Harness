@@ -78,6 +78,9 @@ void logSystemReport() {
           Text::yesNo(Globals.getHasLowerCaseMod()), Globals.getDRAMSizeKB(), dramSizeAssumedText(),
           Globals.getDetectedDRAMSizeKB());
   logInfo(TX("Report: charGen=%S charMode=%S"), charGen, charMode);
+  // What the operator says of the TESTMod fix (1.8.0), on a line of its own:
+  // a run of all tests will say its state on it too.
+  logInfo(TX("Report: testMod=%S"), Globals.getTestModString());
   // What the session learnt that changes what the harness does: the lines
   // the last Bus Check found held - the screens that drive them ask twice,
   // with the flags above them in control= (HeldLines.h) - and whether the

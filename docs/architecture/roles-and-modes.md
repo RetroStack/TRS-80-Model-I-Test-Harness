@@ -25,6 +25,10 @@ Part of this exists, under other names:
   states it: from the interface's outward connector the harness can address nothing in the
   interface.
 
+- **The EEPROM** (1.8.0, `SettingsStore.h`): the settings block of the layout below, with
+  the board revision, the DRAM size chosen and the TESTMod flag - the main menu's TESTMod
+  row, operator-declared as below. See "As built (1.8.0)" under the layout.
+
 What stays design: persisting a role in EEPROM, the CPU-socket and loop-through roles with
 their own drivers, and multi-unit coordination.
 
@@ -129,9 +133,10 @@ in the UI.
 
 **Correction.** An earlier revision of this document said the role would be "persisted like
 board revision already is in `GlobalsClass`". That is false: `boardRevision` is a plain RAM
-member reset to `UNKNOWN` on every power-up (the `GlobalsClass` constructor), and there is **no EEPROM use
-anywhere in the application or the library**. Role persistence would be the first, with no
-existing pattern to copy. See the next section.
+member reset to `UNKNOWN` on every power-up (the `GlobalsClass` constructor), and there was
+**no EEPROM use anywhere in the application or the library**. Since 1.8.0 the board
+revision is kept in EEPROM with two other settings (`SettingsStore.h`, "As built" under the
+layout below): a role would be one more field of that block. See the next section.
 
 The board revision is not detected at all - nothing on the expansion connector tells the
 boards apart - and the stub that pretended to was removed in 1.1.0; the operator sets it.
@@ -227,6 +232,35 @@ stands where a `RoleConsole` was to go. What a stored role would add to it:
   not observable without the lead described in
   [../spikes/reliable-bus-takeover.md](../spikes/reliable-bus-takeover.md). The
   corruption-rate test is how the declaration gets checked.
+
+**As built (1.8.0).** `SettingsStore.h` makes and checks the bytes, host-tested
+(`test/test_settings_store`); `SettingsStore.cpp` reads and writes them with avr-libc's
+`eeprom_read_byte()` and `eeprom_update_byte()`. Each block begins with `'M'` and a letter
+that says which it is, then its version, and ends with a CRC-8 (polynomial `0x07`) of what is
+before it:
+
+```
+0x0000  'M','1'      the settings, version 1
+0x0003  boardRev     uint8   BoardRevision, 0-9
+0x0004  dramSizeKB   uint8   the size chosen in the DRAM menu: 0 none, 4, 8, 16, 32, 48
+0x0005  testMod      uint8   0 Unknown, 1 No, 2 Yes - the row's three answers
+0x0006  lowerCase    uint8   kept, FF: waits for a field of the design
+0x0007  crc8         uint8   over 0x0000..0x0006
+0x0040+              the run of all tests (C146 of the 1.8.0 work)
+0x0100  'M','E'      what the tests found, version 1, then the tables' hash (4 bytes)
+```
+
+The design's role, EI revision, unit and attachments wait for their features: there is no
+role setting, and Target - what is on the cable - is asked at every start and never stored.
+TESTMod has three answers where the design has a flag, so that "not said" is not "no". A
+first byte of `FF` is a block never written, or erased: absent, and the start is as it
+always was. Any other block that does not check out is invalid - another magic or version,
+a wrong crc8, a value out of range (a board revision past the list, a DRAM size the menu
+does not step through) - and nothing of it is used; it says so in one line, and what is set
+is written in its place. The settings are read once, in `setup()`, and applied through the
+setters, each logging what it changes. They are written from `loop()` only, after a setter
+has marked them and while the harness holds no bus, and only the bytes that differ: a few
+cells for each change by hand, none at a start whose settings were stored.
 
 ### Handling a stale or wrong role - three layers
 

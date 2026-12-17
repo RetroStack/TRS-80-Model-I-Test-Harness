@@ -18,6 +18,7 @@ menu   Main Menu
 from   M1TestHarness/screens/MainMenu.cpp menuItems
 opens  kept main
 Board Rev
+TESTMod
 Target
 Bus Check
 HW Detection

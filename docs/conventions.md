@@ -314,7 +314,7 @@ Gen's Addr while its bus moves (`Sweep1 0x0100`: the pattern and the value are b
 
 | Menu | Rows |
 | --- | --- |
-| Main Menu | Board Rev, Target (settings), Bus Check, HW Detection, Diagnosis, DRAM, ROM, Cassette, Video, Keyboard, Advanced, Exp Interface, About, Shield Test, Help |
+| Main Menu | Board Rev, TESTMod, Target (settings), Bus Check, HW Detection, Diagnosis, DRAM, ROM, Cassette, Video, Keyboard, Advanced, Exp Interface, About, Shield Test, Help |
 | DRAM | DRAM Size (setting), DRAM Viewer, DRAM Tests, DRAM Single |
 | ROM | ROM Detection, ROM Viewer, ROM Dump |
 | Cassette | Cass. Tests, Song Player, Motor Relay (setting) |
@@ -453,7 +453,7 @@ Every line starts with the area it comes from:
 | Tag | Area |
 | --- | --- |
 | `Boot` | Start-up: version, build, the library's version and commit, a start without a reset, display, the joystick found or not, free RAM |
-| `Config` | A setting that changed, and the caution shown before one changes (Board Rev's first press on Rev A) |
+| `Config` | A setting that changed, and the caution shown before one changes (Board Rev's first press on Rev A); the settings kept in EEPROM - applied at the start, found invalid, stored again (1.8.0) |
 | `Target` | What is on the cable: the signs heard, the questions asked, what is proposed |
 | `Bus` | Taking and releasing the Model I's bus; the takeover canary |
 | `Diag` | The bus check |
@@ -551,11 +551,18 @@ A setting is logged where it is stored, once, and only when it changes:
 Config: DRAM size 16KB -> 48KB
 ```
 
+The three kept in EEPROM (1.8.0) - Board Rev, the DRAM size chosen, TESTMod - are applied at
+the start through the same setters, after `Config: stored settings applied`, so each that
+differs from the default has its line; a block that does not check out is `[WARN] Config:
+stored settings invalid (crc), not used` (`magic`, `version`, `field`). Writing them is one
+line, `Config: EEPROM written, 2 bytes` - the cells written, only those that changed - and
+none where no byte changed.
+
 Four things are written on request, as text to attach to a support request. These are
 from the simulated bench (a Rev G with one DRAM output stuck, 1.3.0; the first three lines as
 1.4.0 writes them, the display line and `cassette=` as 1.7.0 does, the results in two lines,
-`held`, `crosstalk=`, `picture=`, `romSet=`, `takeovers=` and `startedWithoutReset=` as 1.8.0
-does). The ledger's evidence line is as before 1.6.0, with sets of 32 digits: since then
+`held`, `crosstalk=`, `picture=`, `romSet=`, `takeovers=`, `testMod=` and `startedWithoutReset=`
+as 1.8.0 does). The ledger's evidence line is as before 1.6.0, with sets of 32 digits: since then
 they are 40, and `scripts/diagnosis/replay.cpp` refuses the older form:
 
 ```text
@@ -565,6 +572,7 @@ Report: path=PlatformIO libraryId=75512219b9c1
 Report: display=ST7796S 480x320 480x320 refresh=OCR2A:200 joystick=0
 Report: target=Model I board=Unknown lowerCase=No dramSize=16KB assumed dramDetected=0KB
 Report: charGen=not written charMode=not written
+Report: testMod=Unknown
 Report: held address=0000 data=00 control=0000 dramChosen=No
 Report: crosstalk=none
 Report: picture=- fits=Rev G
@@ -622,6 +630,8 @@ Scope: snapshot out addr=0000 data=00 ctrl=-
   `ControlLine`; above them in `control=` three flags of `HeldLines.h`: 8000 a Rev A's own
   pattern seen, 4000 `WR*` held LOW, 2000 a takeover has said it drove one) - and
   `dramChosen=`, the size set by hand, which HW Detection then leaves alone; `Report:
+  testMod=` - what the operator says of the TESTMod fix in the main menu, `Unknown`, `No` or
+  `Yes`, on a line of its own; `Report:
   crosstalk=` - the pairs of lines the last Bus Check found following each other, the first
   two by their lines and `+N` for the others (`D3 D4, A5 WR* +1`), `none`, or `not run` where
   its crosstalk check did not run; `Report:

@@ -20,6 +20,10 @@ void reportTestStaysHigh(const __FlashStringHelper* who) {
   logPacked(ILogger::LOGGER_LEVEL_ERROR,
             TX("Bus: not taken (%S), TEST* does not go LOW when driven"), who);
 }
+void reportWaitHeld(const __FlashStringHelper* who) {
+  logPacked(ILogger::LOGGER_LEVEL_ERROR,
+            TX("Bus: not taken (%S), WAIT* is LOW: the Z80 cannot let go"), who);
+}
 
 namespace {
 
@@ -52,13 +56,34 @@ bool waitReadsLow() {
 
 }  // namespace
 
-void checkWaitBeforeTakeover(const __FlashStringHelper* who) {
+namespace {
+
+// With TESTMod Yes, WAIT* LOW refuses the takeover. Out of line: the
+// takeover's own code stays as it was, register for register.
+__attribute__((noinline)) bool refusedForWait(const __FlashStringHelper* who, bool quiet) {
+  if (Globals.getTestMod() != TestMod::YES) {
+    return false;
+  }
+  waitLowSaidFor = who;  // what busRefusedForWait() asks
+  countTakeover(false);
+  if (!quiet) {
+    reportWaitHeld(who);
+  }
+  return true;
+}
+
+}  // namespace
+
+bool checkWaitBeforeTakeover(const __FlashStringHelper* who, bool quiet) {
   if (!waitReadsLow()) {
     waitLowSaidFor = nullptr;
-    return;
+    return true;
+  }
+  if (refusedForWait(who, quiet)) {
+    return false;
   }
   if (who == waitLowSaidFor) {
-    return;
+    return true;
   }
   waitLowSaidFor = who;
   logPacked(ILogger::LOGGER_LEVEL_WARN,
@@ -71,6 +96,12 @@ void checkWaitBeforeTakeover(const __FlashStringHelper* who) {
   if (screen != nullptr) {
     notifyIfShown(*static_cast<ContentScreen*>(screen), F("Caution: WAIT* LOW"));
   }
+  return true;
+}
+
+bool busRefusedForWait() {
+  return waitLowSaidFor != nullptr && Globals.getTestMod() == TestMod::YES &&
+         !Model1.hasActiveTestSignal();
 }
 
 void sayHeldLineDriven(const __FlashStringHelper* who) {

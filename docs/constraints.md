@@ -84,11 +84,16 @@ its pull-up (`R51` on Rev G), and `TEST*` switches the buffers off by itself, wh
 the Z80 waits in. With the `TESTMod.md` fix the buffers wait for `BUSAK*`, which then never
 comes, and the harness would drive against them. Before every takeover through `BusScope`,
 while the Z80 still has its bus, the harness reads `WAIT*` with the Mega's pull-up on for up
-to 50 us. LOW throughout, it takes the bus anyway and says so: `Bus: WAIT* is LOW (<who>):
-taken anyway, harmless on a stock board` in the log, once a caller while the line stays
-LOW, and "Caution: WAIT* LOW" on a panel with a footer (1.8.0). Refusing on a
-board with the fix needs a setting that says the fix is there, which the harness does not
-have yet (TODO.md, "Harness roles"). The library refuses only while it holds `WAIT*` itself.
+to 50 us (1.8.0). The harness cannot see the fix - `BUSAK*` is not on the edge connector -
+so the operator declares it, in the main menu's TESTMod row (Unknown at the first start,
+kept in EEPROM). With TESTMod Yes, `WAIT*` LOW throughout refuses the takeover: `Bus: not
+taken (<who>), WAIT* is LOW: the Z80 cannot let go` in the log and "No bus: WAIT* LOW" on
+the screen, and nothing is driven. With No or Unknown it takes the bus anyway and says so:
+`Bus: WAIT* is LOW (<who>): taken anyway, harmless on a stock board` in the log, once a
+caller while the line stays LOW, and "Caution: WAIT* LOW" on a panel with a footer. Bus
+Check and Signal Gen, which assert `TEST*` themselves, do not ask: the bus check is what
+names `WAIT*` stuck LOW, and Signal Gen drives what the operator sets. The library refuses
+only while it holds `WAIT*` itself.
 
 ## 2. DRAM refresh margin is about 20 percent
 

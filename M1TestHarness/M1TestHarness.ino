@@ -234,6 +234,11 @@ void setup() {
   logInfo(TX("Boot: joystick %S x=%u y=%u"), joystickFound ? F("found") : F("none"), joystickX,
           joystickY);
 
+  // The settings kept from before (SettingsStore.h), before the first screen
+  // and so before anything takes the bus. Only read here: setup() writes
+  // nothing to the EEPROM.
+  loadStoredSettings();
+
   // The logo, for HARNESS_BOOT_LOGO_MS or until a button is pressed.
   drawLogo(displayProvider.getGFX(), displayProvider.getScreenWidth(),
            displayProvider.getScreenHeight());
@@ -328,4 +333,6 @@ void answerSerial() {
 void loop() {
   M1Shield.loop();
   answerSerial();
+  // A setting changed: stored, with the bus let go (globals.h).
+  storeChanges();
 }

@@ -16,6 +16,7 @@
 #include "./HeldLines.h"
 #include "./PackedTexts.h"
 #include "./ProbeEvidence.h"
+#include "./SettingsStore.h"
 #include "./SwapCheck.h"
 #include "./Target.h"
 #include "./config.h"  // the build options, for every file that includes globals.h
@@ -42,9 +43,11 @@ static_assert((uint8_t)MenuId::EXPANSION + 1 == MENU_ID_COUNT, "a row kept for e
 // What outlives a screen: the library's objects, the settings, and what the
 // tests said when they last ran. One object, `Globals`.
 //
-// All of it is RAM. Nothing is written to EEPROM: after a power cycle of the
-// harness the board revision is unknown again, no DRAM size is set, and no
-// test has a result.
+// All of it is RAM. The settings the operator makes - the board revision,
+// the DRAM size chosen, TESTMod - are kept in EEPROM as well
+// (SettingsStore.h): read at start-up, written back when one has changed
+// (loadStoredSettings(), storeChanges() below). The rest starts
+// again with every reset: no test has a result.
 //
 // A setter logs the change ("Config: DRAM size 16KB -> 48KB") when the value
 // really changes, so a setting is logged where it is stored and nowhere
@@ -108,6 +111,21 @@ class GlobalsClass {
   // theirs. Until then every hardware detection sets it.
   bool isDRAMSizeChosen() const;
   void chooseDRAMSizeKB(uint16_t sizeKB);
+
+  // Whether the TESTMod fix is on the board, as the operator says: the
+  // harness cannot see it (SettingsStore.h). With Yes a takeover is refused
+  // while WAIT* reads LOW (BusScope.h).
+  TestMod getTestMod() const;
+  void setTestMod(TestMod mod);
+  const __FlashStringHelper* getTestModString() const;  // "Unknown", "No" or "Yes"
+
+  // What the store keeps of the settings (SettingsStore::Settings): the size
+  // chosen in the DRAM menu, not one detection set.
+  SettingsStore::Settings getStoredSettings() const;
+  // Something the store keeps has changed since it last wrote it: marked by
+  // each setter, taken - asked once and forgotten - by storeChanges().
+  void markUnsaved();
+  bool takeUnsaved();
 
   uint16_t getDetectedDRAMSizeKB() const;
   void setDetectedDRAMSizeKB(uint16_t sizeKB);
@@ -234,6 +252,7 @@ class GlobalsClass {
   Picture _picture;                    // see getPictureJudged()
   const __FlashStringHelper* _romSet;  // see getRomSet()
   bool _openedFromDiagnosis;           // see setOpenedFromDiagnosis()
+  uint8_t _stored;                     // TESTMod in bits 0-1, and markUnsaved()'s bit
   uint8_t _menuItem[MENU_ID_COUNT];
   uint8_t _lastOutcome[TEST_AREA_COUNT];  // keptOf(), test_types.h
   Diagnosis::Evidence _evidence;
@@ -253,6 +272,16 @@ extern GlobalsClass Globals;
 // which. Free functions, so that Globals itself drives no LED.
 void keepOutcome(TestArea area, TestOutcome outcome);
 void keepNoOutcome(TestArea area, NoVerdict why);
+
+// The settings in EEPROM (SettingsStore.h), in SettingsStore.cpp. Read once,
+// at start-up before the first screen: those kept are applied through the
+// setters, which log each that changes, after one line that says where they
+// come from; an invalid block is said in one line and not used. Written from
+// loop(), never from setup() and never while the harness holds the bus - a
+// BusScope's hold or a raw one (harnessHoldsBus()): only when a setter has
+// marked them, and then only the bytes that differ, with one line in the log.
+void loadStoredSettings();
+void storeChanges();
 
 // " assumed" after a DRAM size in the log where detection set it to other
 // than what answered - the fallback where nothing did, or the 16K bank a fault

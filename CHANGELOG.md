@@ -100,6 +100,14 @@ new, which makes it a minor version.
   them. Every other character is passed over. `Serial:` is a new tag in the log (Screens and
   messages, below).
 
+- **Your settings are kept, and the main menu has a TESTMod row.** Board Rev, the DRAM size
+  chosen in DRAM > DRAM Size and TESTMod are written to the Mega's EEPROM once one changes,
+  and set again at every start, a reset and a power cycle included: the log says `Config:
+  stored settings applied` and each setting it changes. TESTMod, after Board Rev, is
+  whether the board has the TESTMod fix - `Unknown` until you say; with `Yes` a screen
+  does not take the bus while `WAIT*` reads LOW. The report has a line of its own for it,
+  `Report: testMod=` (Screens and messages, Report and log format, below).
+
 ### What could harm a machine
 
 - One long press no longer answers the harness's own questions. Library 2.2.1 sends a held
@@ -182,6 +190,16 @@ new, which makes it a minor version.
   selected after the run had given the bus back. The run now writes `00` to `37E0` before
   it lets go, a write its list has. `long/ei-writes-motor-timer-out` runs EI Check after it,
   which reads the floppy controller NOT READY.
+
+- With TESTMod Yes, a takeover while `WAIT*` reads LOW is refused. 1.8.0's first answer
+  took the bus all the same and said so, which on a board with the TESTMod fix drives
+  against buffers that wait for a grant the held Z80 never gives - and the harness cannot
+  see the fix. The operator now says it in the main menu's TESTMod row; with Yes, `Bus: not
+  taken (ROM detection), WAIT* is LOW: the Z80 cannot let go` in the log, "No bus: WAIT*
+  LOW" on the screen - Target and every screen that shows a refused bus - and nothing is
+  driven. With No or Unknown the warning stands, as on a stock board. Bus Check and Signal
+  Gen, which assert `TEST*` themselves, do not ask. A new scenario, `testmod-wait-refused`;
+  `wait-held-low` still takes the bus with the warning.
 
 ### Verdicts
 
@@ -814,6 +832,19 @@ new, which makes it a minor version.
   byte of RAM: the receive buffer was there. Uploading into the Model I's memory stays
   open (TODO.md).
 
+- A TESTMod row in the main menu, after Board Rev: `Unknown` at the first start, SELECT
+  steps it to `No`, `Yes` and back. The harness cannot see the fix (the library's
+  `docs/TESTMod.md`), so the row is what you say. The user guide's TESTMod section says
+  what Yes changes.
+- The settings outlive a reset. Board Rev, the DRAM size chosen and TESTMod were RAM only,
+  forgotten when a terminal opened the serial port; they are kept in the EEPROM now
+  (`SettingsStore.h`, the layout of `docs/architecture/roles-and-modes.md`: magic, version,
+  crc8), read before the first screen and applied through their setters - each logs what it
+  changes - and written from the main loop once one has changed and no bus is held, only
+  the bytes that differ, with `Config: EEPROM written, 2 bytes`. A block that does not check out is
+  said in one line, `Config: stored settings invalid (crc), not used`, and not used. Target,
+  the lower-case modification and every result still start afresh.
+
 ### Report and log format
 
 - The report's ledger has its map lines. 1.6.0 ended every ledger with a `Ledger: map` line
@@ -999,6 +1030,11 @@ new, which makes it a minor version.
   report `startedWithoutReset=Yes` at the end of `Report: freeRam=`. No byte of RAM: the
   processor's register GPIOR0 keeps it until the next reset. `restart-without-reset` expects
   both; `boot-revg` never sees the warning.
+
+- `Report: testMod=Unknown|No|Yes`, a line of its own after `charGen=`: what the operator
+  says of the TESTMod fix. `Config: TESTMod No -> Yes`, `Config: stored settings applied`,
+  `Config: stored settings invalid (...), not used` and `Config: EEPROM written, 2 bytes` are new
+  lines, and `Bus: not taken (<who>), WAIT* is LOW: the Z80 cannot let go`.
 
 ### Host tests and checks
 
@@ -1329,6 +1365,12 @@ new, which makes it a minor version.
   the one before, at least 400 bytes - lists the commands, types letters that are none, and
   gets the busy line and no report from the keyboard tester and from Advanced with Signal
   Gen's `TEST*` left LOW.
+
+- Two new scenarios: `testmod-wait-refused` says TESTMod Yes, shorts `WAIT*` and visits
+  every screen that takes the bus - each refuses, and nothing is driven or taken;
+  `settings-kept` sets Board Rev, TESTMod and the DRAM size, resets the Mega and finds them
+  applied again, and not written again. simavr keeps the EEPROM across a reset; every
+  scenario starts with a blank one.
 
 ### Repository set-up
 

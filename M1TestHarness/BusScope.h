@@ -62,16 +62,26 @@ static_assert(M1_VERSION >= 20200, "the library reads TEST* back itself since 2.
 void reportBusRefused(const __FlashStringHelper* who);
 // One log line: the bus is not taken, because TEST* does not go LOW.
 void reportTestStaysHigh(const __FlashStringHelper* who);
+// One log line: the bus is not taken, because WAIT* reads LOW on a board
+// with the TESTMod fix (checkWaitBeforeTakeover() below).
+void reportWaitHeld(const __FlashStringHelper* who);
 // Asked before every takeover, while the Z80 still has its bus: WAIT*, with
 // the Mega's pull-up on, read until it reads HIGH, for about 50 us at most,
 // and let go again. LOW throughout, the Z80 is held in a wait state and
-// never grants the bus. On a stock board that is harmless - TEST* switches
-// the buffers off by itself, and the Z80 waits in a read - so the bus is
-// taken anyway, with a warning in the log and a notification on the panels
-// that show one (Texts.h), once a caller while the line stays LOW. On a
-// board with the TESTMod fix the buffers wait for the grant, which never
-// comes (docs/constraints.md, section 1).
-void checkWaitBeforeTakeover(const __FlashStringHelper* who);
+// never grants the bus. On a board with the TESTMod fix the buffers wait for
+// the grant, which never comes, and the harness would drive against them:
+// where the operator has said the fix is there (TESTMod Yes, globals.h) the
+// takeover is refused - counted, and reportWaitHeld()'s line unless
+// `quiet` - and false is the answer. On a stock board, or where it is not known, that is harmless -
+// TEST* switches the buffers off by itself, and the Z80 waits in a read - so
+// the bus is taken anyway, with a warning in the log and a notification on
+// the panels that show one (Texts.h), once a caller while the line stays LOW
+// (docs/constraints.md, section 1).
+bool checkWaitBeforeTakeover(const __FlashStringHelper* who, bool quiet);
+// Whether the bus was refused because of WAIT*: the last takeover found it
+// LOW with TESTMod Yes, and TEST* does not read LOW now. BusRefusal.cpp says
+// so: "No bus: WAIT* LOW".
+bool busRefusedForWait();
 // Said after every takeover that has the bus: a line the last Bus Check
 // found held, which a takeover drives - an address line or a strobe
 // (HeldLines::drivenHeld) - is driven now, against what holds it. Only the
@@ -144,8 +154,8 @@ class BusScope {
   // holds the bus, or the line is stuck - and when it does not go LOW when
   // the library drives it: a short to +5 V, or a dead pin or trace, keeps it
   // HIGH, the Z80 has not been asked for its bus, and the library has logged
-  // a line of its own first. WAIT* held LOW is said, not refused
-  // (checkWaitBeforeTakeover() above).
+  // a line of its own first. WAIT* held LOW is refused with TESTMod Yes, and
+  // said otherwise (checkWaitBeforeTakeover() above).
   //
   // `quiet`: a refusal logs no line of the harness's - for a screen that asks
   // again while a refusal it has logged lasts (Screen Mirror). The library's
@@ -190,7 +200,9 @@ class BusScope {
       }
       return false;
     }
-    checkWaitBeforeTakeover(who);
+    if (!checkWaitBeforeTakeover(who, quiet)) {
+      return false;  // counted and logged there
+    }
     // The one assertion: the library reads TEST* back 5 us after it asserts
     // it and, when it still reads HIGH, lets it go and refuses with a line of
     // its own; the bus pins stay inputs then.

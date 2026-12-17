@@ -6,8 +6,9 @@
 #include "../HeldLineGate.h"
 
 // The main menu: one row per area of the harness. A row opens a screen or a
-// menu. Beside the rows of the tests it shows what each said when it last ran
-// (Globals), and beside Board Rev the revision that is set.
+// menu, but TESTMod, which SELECT steps through Unknown, No and Yes. Beside
+// the rows of the tests it shows what each said when it last ran (Globals),
+// beside Board Rev the revision that is set and beside TESTMod the answer.
 //
 // Nothing is above it: MENU does nothing here. It does not touch the Model I.
 class MainMenu : public MenuScreen {
@@ -28,6 +29,7 @@ class MainMenu : public MenuScreen {
   // The menu's items, in the order they are shown.
   enum Item : int8_t {
     ITEM_BOARD_REVISION,
+    ITEM_TEST_MOD,
     ITEM_TARGET,
     ITEM_BUS_CHECK,
     ITEM_HARDWARE_DETECTION,

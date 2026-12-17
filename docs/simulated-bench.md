@@ -158,7 +158,7 @@ fights  none
 | `trace start <name>`, `trace stop` | from here to there the six strobes, `MUX` and `TEST*` are written to `sim/build/traces/<name>.vcd`, as a logic analyser on the cable would record them: for [the comparison below](#the-bench-against-a-logic-analyser). `stop` fails when no line moved |
 | `joystick fitted` | the shield's joystick, an optional module, fitted: centred and released. Without it, nothing drives its axes: each reads the supply while the firmware has its pull-up on, and otherwise what an undriven line reads (`float`), so the firmware finds no joystick at power-on (`Boot: joystick none`) |
 | `joystick <position>` / `press` / `release` | the fitted joystick: `centre`, `up`, `down`, `left`, `right`, `up-left`, `up-right`, `down-left`, `down-right`; its button pressed or released. Refused before `joystick fitted` |
-| `mega reset` | the Mega reset, as by its reset button or by a terminal opening the serial port |
+| `mega reset` | the Mega reset, as by its reset button or by a terminal opening the serial port. Its EEPROM keeps what was written, as the part does (simavr leaves it alone at a reset): the settings come back (`settings-kept`). Each scenario starts with a blank EEPROM |
 | `mega jump 0` | the Mega jumps to address 0 without a reset, as a program that runs away wraps around to it |
 | `restart allowed` | the firmware may start again once more without failing the scenario |
 | `serial "<text>"` | typed into a terminal on the Mega's serial port: each character handed to the UART's receiver, which passes them to the firmware at its baud rate, 63 at most. Fails while the firmware has not started its serial port, where they would be lost: `serial "r"` asks for the report from a menu (`serial-commands`) |
@@ -175,7 +175,8 @@ label, at its debug level (`MenuScreen[Main Menu]: actionTaken(): item 12 'About
 which the step checks. The bench reads the table when the scenario begins, so a `press UP` or
 `DOWN` before the first `select` is followed too; and when the firmware starts again - `mega
 reset`, `mega jump 0`, or a crash that wraps around, its first log line coming again - its
-menus stand on their first rows and the revision is Unknown, as after a power-on. A row added
+menus stand on their first rows and the revision is Unknown, as after a power-on, until the
+settings kept in EEPROM set it again (`Config: board revision Unknown -> Rev G`, 1.8.0). A row added
 to a menu then changes `sim/scenarios/menus.txt`, which `scripts/check.sh` compares with the
 firmware's sources, and no scenario. The menu that greys out rows (Signal
 Gen) is not in the table: its rows are counted with `press DOWN`, and greyed-out rows are

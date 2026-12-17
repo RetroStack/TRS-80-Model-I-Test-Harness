@@ -307,6 +307,7 @@ def row_widths():
     marks, again = marks_and_again()
     values = {
         "Board Rev": strings_of_array(globals_text, "BOARD_REVISION_NAMES"),
+        "TESTMod": strings_of_array(globals_text, "TEST_MOD_NAMES"),
         "Target": target_row_names(globals_text),
         "Bus Check": marks,
         "HW Detection": marks + again,

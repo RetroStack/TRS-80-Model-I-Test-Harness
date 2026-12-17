@@ -190,8 +190,11 @@ their `assertTestPin()`), the canary's `UNSTABLE` and `CHANGED` verdicts, and th
 given back and taken again because of them. The report writes them, `Report: takeovers=12
 refused=0 raw=1 canaryUnstable=0 canaryChanged=1 retries=1`: a result that needed a retry
 is not a silent `PASS`. They count from start-up: clearing the ledger, which forgets the machine, keeps them, as
-they are about the session. Each stops at its largest value rather than wrap. Open:
-blocks per run, liveness failures, the declared TESTMod fix, the measured corruption rate.
+they are about the session. Each stops at its largest value rather than wrap. The declared
+TESTMod fix is the main menu's TESTMod row, kept in EEPROM with the other settings and
+written in the report, `Report: testMod=Yes`; with Yes a takeover while `WAIT*` reads LOW is
+refused (constraints section 1). Open: blocks per run, liveness failures, the measured
+corruption rate.
 
 ## What this does not do
 

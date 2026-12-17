@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 
+#include "../Buttons.h"
 #include "../CountOf.h"
 #include "../ScreenFactory.h"
 #include "../Texts.h"
@@ -25,12 +26,14 @@ MainMenu::MainMenu() {
   Globals.setOpenedFromDiagnosis(false);  // the way back is through here now
   setMenuFooter(*this, false);            // nothing is above the main menu
   setTitleF(ScreenName::mainMenu());
-  const __FlashStringHelper* menuItems[] = {
-      ScreenName::boardRev(),    ScreenName::target(),     ScreenName::busCheck(),
-      ScreenName::hwDetection(), ScreenName::diagnosis(),  ScreenName::dram(),
-      ScreenName::rom(),         ScreenName::cassette(),   ScreenName::video(),
-      ScreenName::keyboard(),    ScreenName::advanced(),   ScreenName::expInterface(),
-      ScreenName::about(),       ScreenName::shieldTest(), ScreenName::help()};
+  const __FlashStringHelper* menuItems[] = {ScreenName::boardRev(),     F("TESTMod"),
+                                            ScreenName::target(),       ScreenName::busCheck(),
+                                            ScreenName::hwDetection(),  ScreenName::diagnosis(),
+                                            ScreenName::dram(),         ScreenName::rom(),
+                                            ScreenName::cassette(),     ScreenName::video(),
+                                            ScreenName::keyboard(),     ScreenName::advanced(),
+                                            ScreenName::expInterface(), ScreenName::about(),
+                                            ScreenName::shieldTest(),   ScreenName::help()};
   static_assert(countOf(menuItems) == ITEM_COUNT, "menu items and Item enum differ");
   setMenuItemsF(menuItems, countOf(menuItems));
   _setSelectedMenuItemIndex(Globals.getMenuItem(MenuId::MAIN));  // where it was left
@@ -43,6 +46,15 @@ Screen* MainMenu::_getSelectedMenuItemScreen(int index) {
   switch (index) {
     case ITEM_BOARD_REVISION:
       return makeScreen<BoardRevisionMenu>();
+
+    // What the operator says of the TESTMod fix: Unknown, No, Yes and round
+    // again, once a press. No first: a press too many does not say the fix
+    // is there.
+    case ITEM_TEST_MOD:
+      Globals.setTestMod((TestMod)(((uint8_t)Globals.getTestMod() + 1) % TEST_MOD_COUNT));
+      oneActionPerPress();
+      refreshMenu();
+      return nullptr;
 
     case ITEM_TARGET:  // what is on the cable, asked again
       return makeScreen<TargetConsole>(true);
@@ -106,6 +118,8 @@ const __FlashStringHelper* MainMenu::_getMenuItemConfigValueF(uint8_t index) {
   switch (index) {
     case ITEM_BOARD_REVISION:
       return Globals.getBoardRevisionString();
+    case ITEM_TEST_MOD:
+      return Globals.getTestModString();
     case ITEM_TARGET:
       // The target's name, short where label and value would not fit a
       // 240-pixel panel; the log and the Target screen keep the long names.

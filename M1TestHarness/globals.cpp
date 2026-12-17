@@ -42,6 +42,7 @@ GlobalsClass::GlobalsClass()
       _picture(Picture::NOT_JUDGED),
       _romSet(nullptr),
       _openedFromDiagnosis(false),
+      _stored((uint8_t)TestMod::UNKNOWN),
       _menuItem(),
       _lastOutcome(),
       _areasRecorded(0),
@@ -93,6 +94,23 @@ static_assert(FlashList::entries(TARGET_NAMES) == (uint8_t)Target::Kind::COUNT &
                   (uint8_t)Target::Kind::UNKNOWN == 0 && (uint8_t)Target::Kind::PASS_THROUGH == 5,
               "TARGET_NAMES is in the order of Target::Kind");
 
+// By TestMod, "Unknown" first: the main menu's row and the log.
+constexpr char TEST_MOD_NAMES[] PROGMEM =
+    "Unknown\0"
+    "No\0"
+    "Yes\0";
+static_assert(FlashList::entries(TEST_MOD_NAMES) == TEST_MOD_COUNT &&
+                  (uint8_t)TestMod::UNKNOWN == 0 && (uint8_t)TestMod::YES == 2,
+              "TEST_MOD_NAMES is in the order of TestMod");
+
+// _stored: TESTMod in its two lowest bits, markUnsaved()'s above them.
+const uint8_t TEST_MOD_BITS = 0x03;
+const uint8_t UNSAVED = 0x04;
+
+const __FlashStringHelper* testModString(TestMod mod) {
+  return (const __FlashStringHelper*)FlashList::nth(TEST_MOD_NAMES, (uint8_t)mod);
+}
+
 // A menu row's mark (Text::outcomeMark()) of a result kept as _lastOutcome
 // keeps one (keptOf()), or null where it is no verdict: none, skipped,
 // aborted.
@@ -127,6 +145,7 @@ void GlobalsClass::setBoardRevision(BoardRevision rev) {
   // parts are numbers in a table of parts.
   const bool otherFamily = familyOf(rev) != familyOf(_boardRevision);
   _boardRevision = rev;
+  markUnsaved();
   _forgetSwap();
   if (otherFamily) {
     _forgetForBoard(getBoardRevisionString());
@@ -224,6 +243,41 @@ bool GlobalsClass::isDRAMSizeChosen() const {
 void GlobalsClass::chooseDRAMSizeKB(uint16_t sizeKB) {
   setDRAMSizeKB(sizeKB);
   _dramSizeChosen = true;
+  markUnsaved();
+}
+
+TestMod GlobalsClass::getTestMod() const {
+  return (TestMod)(_stored & TEST_MOD_BITS);
+}
+
+void GlobalsClass::setTestMod(TestMod mod) {
+  if (mod == getTestMod()) {
+    return;
+  }
+  logInfo(TX("Config: TESTMod %S -> %S"), getTestModString(), testModString(mod));
+  _stored = (uint8_t)((_stored & ~TEST_MOD_BITS) | (uint8_t)mod | UNSAVED);
+}
+
+const __FlashStringHelper* GlobalsClass::getTestModString() const {
+  return testModString(getTestMod());
+}
+
+SettingsStore::Settings GlobalsClass::getStoredSettings() const {
+  SettingsStore::Settings settings;
+  settings.board = _boardRevision;
+  settings.dramKB = _dramSizeChosen ? (uint8_t)_dramSizeKB : 0;
+  settings.testMod = getTestMod();
+  return settings;
+}
+
+void GlobalsClass::markUnsaved() {
+  _stored = (uint8_t)(_stored | UNSAVED);
+}
+
+bool GlobalsClass::takeUnsaved() {
+  const bool unsaved = (_stored & UNSAVED) != 0;
+  _stored = (uint8_t)(_stored & ~UNSAVED);
+  return unsaved;
 }
 
 uint16_t GlobalsClass::getDetectedDRAMSizeKB() const {

@@ -14,8 +14,10 @@ namespace {
 // Each a notification (Texts.h).
 const char BUS_REFUSED[] PROGMEM = "Bus not available";
 const char BUS_REFUSED_OUTWARD[] PROGMEM = "No bus: EI outward";
+const char BUS_REFUSED_WAIT[] PROGMEM = "No bus: WAIT* LOW";
 static_assert(fitsNotification(sizeof(BUS_REFUSED)) &&
-                  fitsNotification(sizeof(BUS_REFUSED_OUTWARD)),
+                  fitsNotification(sizeof(BUS_REFUSED_OUTWARD)) &&
+                  fitsNotification(sizeof(BUS_REFUSED_WAIT)),
               "a refusal fits a notification");
 
 }  // namespace
@@ -23,7 +25,8 @@ static_assert(fitsNotification(sizeof(BUS_REFUSED)) &&
 const __FlashStringHelper* busRefusedText() {
   return (const __FlashStringHelper*)(Globals.getTarget() == Target::Kind::PASS_THROUGH
                                           ? BUS_REFUSED_OUTWARD
-                                          : BUS_REFUSED);
+                                      : busRefusedForWait() ? BUS_REFUSED_WAIT
+                                                            : BUS_REFUSED);
 }
 
 const __FlashStringHelper* busRefusedRowValue() {
@@ -42,7 +45,10 @@ void printBusRefused(ConsoleScreen& screen) {
   }
   printWrappedIn(screen, Ink::TEXT,
                  outward ? TX("Target is EI outward: move the cable, then run Target.")
-                         : TX("TEST* reads LOW, or does not go LOW: Bus Check says which."));
+                 : busRefusedForWait() ? TX("WAIT* reads LOW and TESTMod is Yes: the Z80 cannot "
+                                            "let go of the bus.")
+                                       : TX("TEST* reads LOW, or does not go LOW: Bus Check says "
+                                            "which."));
 }
 
 void logBusSkipped(const __FlashStringHelper* tag) {

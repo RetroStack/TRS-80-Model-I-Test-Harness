@@ -12,6 +12,7 @@ This describes firmware 1.8.0.
 - [Buttons, results and the LED](#buttons-results-and-the-led)
 - [Start-up](#start-up)
 - [Board Rev](#board-rev)
+- [TESTMod](#testmod)
 - [Target](#target)
 - [Bus Check](#bus-check)
 - [HW Detection](#hw-detection)
@@ -43,7 +44,8 @@ This describes firmware 1.8.0.
 - **Connect the serial terminal before you start, if you want a report.** Opening the Mega's
   USB port normally restarts it (the port's DTR line resets the board), and a restart loses
   every result, the parts ledger and a swap being judged - and runs the start-up checks
-  again. Some terminals can open the port with DTR off; then it does not restart.
+  again. Some terminals can open the port with DTR off; then it does not restart. Your
+  settings are kept: Board Rev, the DRAM size you chose and TESTMod (1.8.0, [Start-up](#start-up)).
 - Connect a serial terminal at 115200 baud if you can. Everything a test finds is written
   there, in more detail than the display has room for.
 
@@ -129,6 +131,15 @@ screen moves on, and a button that keeps you on the screen empties it.
 If the bus check could not take the bus, the next screen is the main menu, and nothing has
 been detected. Fix the cause and run Bus Check and HW Detection from the menu.
 
+**Your settings are kept** (1.8.0): Board Rev, the size you chose in DRAM > DRAM Size and
+TESTMod are written to the harness's own memory (the Mega's EEPROM) once you change one,
+and set again before the Welcome page at every start - after a power cycle too. The log
+says `Config: stored settings applied`, then each setting as it changes. Target is asked
+again at every start, and the lower-case modification and every result start afresh. If
+what is kept cannot be read - written by a firmware with another layout, or damaged - the
+log says `Config: stored settings invalid (crc), not used` (or `magic`, `version`,
+`field`), the defaults stay, and what is set is written again.
+
 ## Board Rev
 
 The revision of the Model I's main board: Rev A, D, E, G, or one of the Japanese boards
@@ -165,6 +176,27 @@ The Board Rev menu shows the same hint where you choose: once HW Detection has r
 rows that fit say `fits` - Rev D and Rev E both, or all five TEC boards - and the row that
 is set keeps its `<`. No row says it where the hint rules nothing out, or where nothing
 fits. Choosing still sets nothing but what you choose.
+
+## TESTMod
+
+Whether your Model I has the TESTMod fix: the trace from `TEST*` to the bus buffers cut, and
+the Z80's `BUSAK*` wired in its place, so that the buffers switch off only once the CPU has
+let go of the bus (the TRS-80 Model I Arduino Library's `docs/TESTMod.md`). The harness
+cannot see it - `BUSAK*` is not on the edge connector - so you say so: the main menu's
+TESTMod row, `Unknown` at the first start. SELECT steps it to `No`, then `Yes`, then back to
+`Unknown`. It is kept with your other settings.
+
+What it changes:
+
+- **Yes** - a screen does not take the bus while `WAIT*` reads LOW: a Z80 held in a wait
+  state never lets go, and with the fix its buffers would stay on while the harness drives
+  the bus. The screen shows "No bus: WAIT* LOW" and the log `Bus: not taken (<screen>),
+  WAIT* is LOW: the Z80 cannot let go`. Find what holds `WAIT*` - Bus Check names it stuck
+  LOW - and the screens take the bus again.
+- **No** or **Unknown** - they take it with a caution, as on a Model I as it left the
+  factory (Bus Check, below).
+
+The report says what you set, `Report: testMod=Yes`.
 
 ## Target
 
@@ -328,8 +360,9 @@ whatever holds it, and no screen takes the bus until a Bus Check finds the line 
 The screens take the bus all the same: on a Model I as it left the factory that does no
 harm, since `TEST*` switches the Z80's buffers off by itself. Each says so at its first
 takeover, `Bus: WAIT* is LOW (...)` in the log and "Caution: WAIT* LOW" on a panel with a
-footer. On a Model I with the TESTMod modification, whose buffers wait for the Z80 to let go,
-fix `WAIT*` first: the harness cannot tell that the modification is there.
+footer. On a Model I with the TESTMod fix, whose buffers wait for the Z80 to let go, set
+TESTMod to Yes (above): the screens then refuse the bus, "No bus: WAIT* LOW", until `WAIT*`
+is fixed. The harness cannot tell that the fix is there.
 
 **A `TEST*` that does not go LOW when driven** stops the bus check too. Every later attempt to
 take the bus is refused with "TEST* does not go LOW when driven" in the log, and nothing is
@@ -1055,7 +1088,8 @@ shown with "the bus is not reliable right now", and the log's `RESULT` ends `, R
   take a short form, `Least free: 702B`. **`RT` sends a report to the serial port**: the
   same, how the firmware was built (`path=`, and the library's commit, `libraryId=`), what
   each test said when it last ran - `skipped` or `aborted` for a run without a verdict -
-  whether the harness started without a reset (`startedWithoutReset=`, below), what the
+  whether the harness started without a reset (`startedWithoutReset=`, below), what you said
+  of the TESTMod fix (`testMod=`), what the
   session found out (the lines Bus Check found held and those it found following
   each other, the ROM set, the board revisions that fit what HW Detection saw, your answer on
   Test Screens) and how often the

@@ -29,7 +29,8 @@ does not move on from a FAIL by itself. `loop()` in the sketch calls `M1Shield.l
 reads the buttons, calls the open screen's `loop()`, and passes button presses to its
 `actionTaken()`. A screen leaves by returning the next screen from there. Then it reads a
 character from the serial port, if one has come, and answers it (`answerSerial()`,
-`SerialCommands.h`): between two runs of the screen's work, never inside one.
+`SerialCommands.h`), and writes the settings to EEPROM where one has changed and no bus is
+held (`storeChanges()`): between two runs of the screen's work, never inside one.
 
 ## Screens
 
@@ -105,8 +106,8 @@ verdict is counted for the report (`BusCanary::Tally`, bus-acquisition.md "Accou
 
 `Globals` (`globals.h`) is the one object that outlives screens: the library objects
 (`logger`, `cassette`, `keyboard`, `rom`, `video`), the settings (board revision, what is on
-the cable, lower-case modification, DRAM size set and detected, the video settings last
-written), the row each menu was left on, one last result per test area for the menus and
+the cable, lower-case modification, DRAM size set and detected, TESTMod, the video settings
+last written), the row each menu was left on, one last result per test area for the menus and
 the report, and the evidence for the parts ledger: which probes have passed and which have
 failed, a bit each (`Diagnosis::Evidence`). Every test that judges something records it
 there; changing the target forgets it, and so does clearing the ledger on the Diagnosis screen
@@ -119,7 +120,14 @@ the ROM set last recognised, the lines the last Bus Check found following each o
 (`BridgedLines.h`: the count and the first two pairs) and the operator's answer on Video >
 Test Screens (Looks right, Looks wrong, or none) are kept beside it, and forgotten with it on
 LEFT and with another target - the answer on a swap as well; the report writes them.
-Nothing is written to EEPROM: a power cycle of the harness starts from the defaults.
+Three settings are kept in EEPROM as well (1.8.0): the board revision, the DRAM size chosen
+in the DRAM menu and TESTMod (`SettingsStore.h`, the bytes; `SettingsStore.cpp`, the
+EEPROM). `loadStoredSettings()` reads them in `setup()`, before the first screen, and applies
+them through their setters, which log each one that changes; a setter marks them changed
+(`markUnsaved()`, in the byte that holds TESTMod), and `storeChanges()`, from the
+sketch's `loop()` while the harness holds no bus (`harnessHoldsBus()`), writes the bytes that
+differ. Target, the lower-case modification and everything the tests found start afresh
+with every reset.
 
 Four things outlive screens outside `Globals`, each private to the file that uses it: what
 the start of the ROM read at the last takeover (`busCanaryKnown`, `BusScope.cpp`; forgotten
@@ -158,7 +166,7 @@ without an Arduino dependency, which the host tests compile as it is:
 | `SignalRules.h`, `BusWalk.h` | The generator's settings as a list; which choices need confirming; which addresses the counter skips and how a new address reaches the bus; the walks' values, and Walk all's steps | Signal generator, the oscilloscope's bar |
 | `ShieldButtons.h` | Buttons down and seen | Shield test |
 | `SerialCommands.h` | What a character typed on the serial port does: `r` the report, only from a menu with no bus held, `?` the list, anything else nothing | The sketch's `loop()` |
-| `SettingsStore.h` | The EEPROM's blocks, each with its magic, version and crc8, made and read as bytes: the settings (board revision, DRAM size chosen, TESTMod), the results' header with the tables' hash, the run's room at `0040`; why a block is absent or invalid; writing only the bytes that differ | `test/test_settings_store` (put to use by the settings, 1.8.0) |
+| `SettingsStore.h` | The EEPROM's blocks, each with its magic, version and crc8, made and read as bytes: the settings (board revision, DRAM size chosen, TESTMod), the results' header with the tables' hash, the run's room at `0040`; why a block is absent or invalid; writing only the bytes that differ | `SettingsStore.cpp` (setup() and loop()) |
 | `Probes.h`, `ProbeEvidence.h` | A probe is one yes or no about the machine. The quick probes, as templates over a bus; what each test's own result is in probes | HW Detection; Bus Check, the RAM suites, ROM detection |
 | `BusLineCheck.h`, `ControlLine.h`, `HeldLines.h` | The bus check's verdict on each line, as templates over the pins (the fault tables run the same code on the board models); the control lines in one order; the lines the last run found held, and which screens may still drive them | Bus Check; HW Detection, the RAM suites, Keyboard |
 | `Diagnosis.h`, `FaultDictionary.h`, `LedgerText.h` | Elimination over a fault dictionary: what a pass clears, what a failure suspects, which test to run next. Reading the generated tables. The ledger's words | `Ledger.cpp`, Diagnosis |
@@ -215,6 +223,8 @@ the blocks they may reach, `BusListener` without), `ControlLines.{h,cpp}`,
 `StatusLed.h`, `ConsoleStyle.h`, `ConsoleAccess.h` (what several consoles do alike, as free
 functions), `Texts.{h,cpp}`, `Log.{h,cpp}` (the harness's log calls, through `Globals.logger`;
 `globals.h` includes it), `SystemReport.{h,cpp}` (the report About writes to the log),
+`SettingsStore.cpp` (the EEPROM under `SettingsStore.h`: the settings read at the start and
+written when one has changed),
 `FreeRam.{h,cpp}` (free RAM now, and the least since the start), `Buttons.h`, `ScreenFactory.h`,
 `MemoryDump.{h,cpp}`, `AutoForward.h`, `Ledger.{h,cpp}` (the ledger read from `Globals` for
 the screen and for the log), `EdgePin39.h` (the one place that names connector pin 39).
@@ -282,7 +292,8 @@ Each list names the files a change touches and the documents that follow it.
 
 ## What is not here
 
-No test registry and no run-all ([test-framework.md](test-framework.md)), no persistence,
+No test registry and no run-all ([test-framework.md](test-framework.md)), no persistence
+but the settings,
 no SD card use, no Expansion Interface tests beyond its clock, its interrupt line, its RAM,
 EI Writes and a read of the RS-232 card ([ei-test-design.md](ei-test-design.md)), no roles
 ([roles-and-modes.md](roles-and-modes.md)). The backlog is [`../../TODO.md`](../../TODO.md).

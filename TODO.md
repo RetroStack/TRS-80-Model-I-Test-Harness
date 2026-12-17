@@ -201,8 +201,12 @@ Designed in `docs/`, with little or no code yet.
 - [ ] Harness roles, settings kept in EEPROM, multi-unit coordination
       ([docs/architecture/roles-and-modes.md](docs/architecture/roles-and-modes.md)). Built:
       the Model I and the Expansion Interface alone as targets, and the outward connector,
-      where nothing takes the bus (`busMustNotBeTaken()`). Open: EEPROM, the TESTMod flag,
-      several units
+      where nothing takes the bus (`busMustNotBeTaken()`); since 1.8.0 the TESTMod flag (the
+      main menu's TESTMod row, operator-declared; with Yes a takeover is refused while `WAIT*`
+      reads LOW) and the EEPROM's settings block (`SettingsStore.h`: Board Rev, the DRAM size
+      chosen, TESTMod, applied at every start). Open: a role, the EI revision and the
+      lower-case flag in EEPROM, which need fields of the design; Bus Check and Signal Gen
+      asking about `WAIT*` with TESTMod Yes as `BusScope` does; several units
 - [ ] Expansion Interface tests: floppy controller, printer, RS-232, and the registers
       behind a write to `37E0`-`37FF`
       ([docs/architecture/ei-test-design.md](docs/architecture/ei-test-design.md)). The

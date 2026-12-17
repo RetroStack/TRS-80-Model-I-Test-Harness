@@ -1,0 +1,61 @@
+name    Rev G: Board Rev, the DRAM size chosen and TESTMod are kept in EEPROM, and come back after a reset of the Mega
+
+# Before 1.8.0 a reset of the Mega - its button, or a terminal that opens the
+# serial port - forgot every setting. They are kept in its EEPROM now
+# (SettingsStore.h), written from loop() once a setting has changed and the
+# bus is let go, only the bytes that differ. At the next start they are read
+# before the first screen and applied through the setters, which log each
+# one as the operator's changes are logged. simavr keeps the EEPROM across
+# the reset, as the part does.
+
+target  model-i revg
+wait    "opening screen 'Test Harness'" 10000
+press   MENU
+wait    "opening screen 'Main Menu'" 10000
+refuse  "Config: stored settings"
+
+select  "Board Rev"
+wait    "opening screen 'Board Rev'" 5000
+select  "Rev G"
+expect  "Config: board revision Unknown -> Rev G" 5000
+wait    "opening screen 'Main Menu'" 5000
+expect  "Config: EEPROM written, " 5000
+select  "TESTMod"
+expect  "Config: TESTMod Unknown -> No" 5000
+select  "TESTMod"
+expect  "Config: TESTMod No -> Yes" 5000
+expect  "Config: EEPROM written, " 5000
+select  "DRAM"
+wait    "opening screen 'DRAM'" 5000
+select  "DRAM Size"
+expect  "Config: DRAM size 0KB -> 4KB" 5000
+select  "DRAM Size"
+select  "DRAM Size"
+expect  "Config: DRAM size 8KB -> 16KB" 5000
+expect  "Config: EEPROM written, " 5000
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+
+restart allowed
+mega    reset
+expect  "Boot: build " 10000
+expect  "Config: stored settings applied" 10000
+expect  "Config: board revision Unknown -> Rev G" 1000
+expect  "Config: DRAM size 0KB -> 16KB" 1000
+expect  "Config: TESTMod Unknown -> Yes" 1000
+wait    "opening screen 'Test Harness'" 10000
+press   MENU
+wait    "opening screen 'Main Menu'" 10000
+select  "About"
+wait    "opening screen 'About'" 5000
+press   RIGHT
+expect  "Report: target=not set board=Rev G lowerCase=No dramSize=16KB dramDetected=0KB" 10000
+expect  "Report: testMod=Yes" 5000
+expect  "Report: held address=0000 data=00 control=0000 dramChosen=Yes" 5000
+expect  "Report: END" 10000
+# Applied at the start, they were not written again: the bytes are the same.
+atmost  "Config: EEPROM written, " 6
+
+rules   clean
+fights  none
+# No refresh line: nothing here takes the bus.

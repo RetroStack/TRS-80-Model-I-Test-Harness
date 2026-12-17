@@ -1,0 +1,98 @@
+name    WAIT* shorted to ground on a board said to have the TESTMod fix: no screen takes the bus
+
+# With the TESTMod fix (the library's docs/TESTMod.md) the bus buffers wait
+# for BUSAK*, which a Z80 held in a wait state never gives: a harness that
+# took the bus would drive against them. The harness cannot see the fix; once
+# the operator says it is there - TESTMod Yes in the main menu, 1.8.0 - a
+# takeover while WAIT* reads LOW is refused, and each screen says why: "No
+# bus: WAIT* LOW". On a stock board it is taken with a warning
+# (wait-held-low). The bench's board has no fix, so what shows is that
+# nothing takes the bus: no takeover, no warning, and no line driven.
+# Bus Check and Signal Gen, which assert TEST* themselves, are not run here.
+
+target  model-i revg
+wait    "opening screen 'Test Harness'" 10000
+press   MENU
+wait    "opening screen 'Main Menu'" 10000
+
+# Unknown at the first start; SELECT says No first, then Yes. Each answer is
+# kept in EEPROM once the bus is let go.
+select  "TESTMod"
+expect  "Config: TESTMod Unknown -> No" 5000
+expect  "Config: EEPROM written, " 5000
+select  "TESTMod"
+expect  "Config: TESTMod No -> Yes" 5000
+expect  "Config: EEPROM written, " 5000
+fault   net ~{WAIT} low
+
+select  "Target"
+expect  "Target: START from=menu" 5000
+expect  "[ERR ] Bus: not taken (target), WAIT* is LOW: the Z80 cannot let go" 10000
+expect  "Target: RESULT proposed=" 10000
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+
+select  "HW Detection"
+wait    "opening screen 'HW Detection'" 5000
+expect  "[ERR ] Bus: not taken (hardware detection), WAIT* is LOW: the Z80 cannot let go" 10000
+expect  "[ERR ] Detect: RESULT SKIPPED bus not available" 5000
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+
+select  "ROM"
+wait    "opening screen 'ROM'" 5000
+select  "ROM Detection"
+expect  "[ERR ] Bus: not taken (ROM detection), WAIT* is LOW: the Z80 cannot let go" 10000
+expect  "[ERR ] ROM: RESULT SKIPPED bus not available" 5000
+press   MENU
+wait    "opening screen 'ROM'" 5000
+select  "ROM Viewer"
+wait    "opening screen 'ROM Viewer'" 5000
+expect  "[ERR ] Bus: not taken (ROM viewer), WAIT* is LOW: the Z80 cannot let go" 5000
+press   MENU
+wait    "opening screen 'ROM'" 5000
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+
+# The Video menu reads the character mode as it opens: refused, its
+# notification names WAIT*. Screen Mirror is refused as well.
+select  "Video"
+wait    "opening screen 'Video'" 5000
+expect  "[ERR ] Bus: not taken (video menu), WAIT* is LOW: the Z80 cannot let go" 5000
+expect  "notify(): 'No bus: WAIT* LOW'" 5000
+select  "VRAM Tests"
+wait    "opening screen 'VRAM Tests'" 5000
+press   RIGHT
+expect  "[ERR ] Bus: not taken (VRAM Tests), WAIT* is LOW: the Z80 cannot let go" 10000
+expect  "[ERR ] VRAM: RESULT SKIPPED bus not available" 5000
+press   MENU
+wait    "opening screen 'Video'" 5000
+select  "Screen Mirror"
+wait    "opening screen 'Screen Mirror'" 5000
+expect  "[ERR ] Bus: not taken (screen mirror), WAIT* is LOW: the Z80 cannot let go" 5000
+run     3000
+press   MENU
+wait    "opening screen 'Video'" 5000
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+
+select  "Keyboard"
+wait    "opening screen 'Keyboard'" 5000
+expect  "[ERR ] Bus: not taken (keyboard test), WAIT* is LOW: the Z80 cannot let go" 5000
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+
+# Each refusal counted, none taken; and the report says what the operator
+# said of the board (1.8.0).
+select  "About"
+wait    "opening screen 'About'" 5000
+press   RIGHT
+expect  "Report: testMod=Yes" 10000
+expect  "Report: takeovers=0 refused=12 raw=0 " 5000
+expect  "Report: END" 10000
+
+never   "Model1: activateTestSignal(): taking the bus"
+never   "Bus: WAIT* is LOW ("
+rules   clean
+fights  none
+# No refresh line: every takeover is refused, so the bus is never held.
