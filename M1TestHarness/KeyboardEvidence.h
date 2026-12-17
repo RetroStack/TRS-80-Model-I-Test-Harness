@@ -24,22 +24,11 @@
 
 namespace KeyboardEvidence {
 
-// The positions of a row that have a key, and the columns that have one in
-// any row.
-inline uint8_t keysOf(uint8_t row) {
-  uint8_t mask = 0;
-  for (uint8_t column = 0; column < KeyboardLayout::COLUMNS; column++) {
-    if (KeyboardLayout::hasKeyAt(row, column)) {
-      mask = (uint8_t)(mask | (1 << column));
-    }
-  }
-  return mask;
-}
-
+// The columns that have a key in any row, and the rows that have one.
 inline uint8_t columnsWithKeys() {
   uint8_t mask = 0;
   for (uint8_t row = 0; row < KeyboardLayout::ROWS; row++) {
-    mask = (uint8_t)(mask | keysOf(row));
+    mask = (uint8_t)(mask | KeyboardLayout::keysOf(row));
   }
   return mask;
 }
@@ -47,7 +36,7 @@ inline uint8_t columnsWithKeys() {
 inline uint8_t rowsWithKeys() {
   uint8_t mask = 0;
   for (uint8_t row = 0; row < KeyboardLayout::ROWS; row++) {
-    if (keysOf(row) != 0) {
+    if (KeyboardLayout::keysOf(row) != 0) {
       mask = (uint8_t)(mask | (1 << row));
     }
   }
@@ -63,7 +52,7 @@ struct Seen {
 inline Seen seenIn(const KeyTest::State& keys) {
   Seen seen = {0, 0};
   for (uint8_t row = 0; row < KeyboardLayout::ROWS; row++) {
-    const uint8_t pressed = (uint8_t)(keysOf(row) & ~keys.notPressed(row));
+    const uint8_t pressed = (uint8_t)(KeyboardLayout::keysOf(row) & ~keys.notPressed(row));
     if (pressed != 0) {
       seen.rows = (uint8_t)(seen.rows | (1 << row));
       seen.columns = (uint8_t)(seen.columns | pressed);
@@ -122,7 +111,7 @@ struct DonePage {
   }
 
   // The cursor one line up or down, held at the ends.
-  void move(int8_t step) {
+  __attribute__((noinline)) void move(int8_t step) {
     const int16_t to = (int16_t)cursor + step;
     if (to >= 0 && to < count()) {
       cursor = (uint8_t)to;

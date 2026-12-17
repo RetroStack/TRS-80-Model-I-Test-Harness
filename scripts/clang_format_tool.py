@@ -1,12 +1,11 @@
 """clang-format for the generators: the version CI installs, found once, and a text laid out
 with it as a file of the repository.
 
-scripts/boardsim/gen_board.py, scripts/boardmap/gen_board_map.py, scripts/texts/gen_texts.py
-and scripts/qr/make_vectors.py format what they write with it, so that rule 7 of
-scripts/check.sh finds the files formatted. The version is the one .github/requirements-ci.in
-pins for CI; rule 21 (scripts/check_pins.py) holds it to the one scripts/check.sh compares
-against. scripts/diagnosis/gen_dictionary.py has a copy of its own until the fault tables are
-next written: it is one of their hashed sources.
+scripts/boardsim/gen_board.py, scripts/boardmap/gen_board_map.py, scripts/texts/gen_texts.py,
+scripts/qr/make_vectors.py and scripts/diagnosis/gen_dictionary.py format what they write with
+it, so that rule 7 of scripts/check.sh finds the files formatted. The version is the one
+.github/requirements-ci.in pins for CI; rule 21 (scripts/check_pins.py) holds it to the one
+scripts/check.sh compares against.
 
 A missing clang-format, or one of another version, ends the generator with one line that
 says which is wanted and how to install it; nothing has been written by then.

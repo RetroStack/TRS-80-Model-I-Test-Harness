@@ -151,8 +151,11 @@ struct Set {
       bits[i] = 0;
     }
   }
-  void add(uint8_t probe) {
+  __attribute__((noinline)) void add(uint8_t probe) {
     bits[probe >> 3] = (uint8_t)(bits[probe >> 3] | (1 << (probe & 7)));
+  }
+  void remove(uint8_t probe) {
+    bits[probe >> 3] = (uint8_t)(bits[probe >> 3] & ~(1 << (probe & 7)));
   }
   bool has(uint8_t probe) const {
     return (bits[probe >> 3] & (1 << (probe & 7))) != 0;
@@ -225,6 +228,10 @@ struct Findings {
     if (!passed) {
       failed.add(probe);
     }
+  }
+  // The probe of a group by its index there.
+  void note(Group group, uint8_t index, bool passed) {
+    note(id(group, index), passed);
   }
   // One probe per bit of `wrong`: bit n of a group whose index is base + n.
   void noteBits(Group group, uint8_t base, uint8_t tested, uint8_t wrong) {
@@ -328,7 +335,7 @@ void probeVideoRam(Bus& bus, bool storesBit6, Findings& findings) {
   const uint8_t wrong = cellFaults(bus, VIDEO_RAM, VIDEO_ADDRESS_LINES);
   findings.noteBits(VIDEO_BIT, 0, storesBit6 ? 0xFF : 0xBF, wrong);
   if (!storesBit6) {
-    findings.note(id(VIDEO_BIT, 6), videoBit6IsMade(bus));
+    findings.note(VIDEO_BIT, 6, videoBit6IsMade(bus));
   }
 }
 
@@ -358,9 +365,9 @@ void probeModePort(Bus& bus, Findings& findings) {
   const uint8_t normal = bus.in(MODE_PORT);
   bus.out(MODE_PORT, (before & 0x40) ? 0x00 : 0x08);
   const bool answers = (wide & 0x40) == 0 && (normal & 0x40) != 0;
-  findings.note(id(MODE_LATCH), answers);
+  findings.note(MODE_LATCH, 0, answers);
   if (answers) {
-    findings.note(id(CASSETTE_LATCH), ((wide | normal) & 0x80) == 0);
+    findings.note(CASSETTE_LATCH, 0, ((wide | normal) & 0x80) == 0);
   }
 }
 
@@ -386,15 +393,17 @@ void probeKeyboardAtRest(Bus& bus, Findings& findings) {
 // 3000-33FF. The gap is 3400-37DF there, and a probe of its own.
 template <typename Bus>
 void probeDecoding(Bus& bus, Findings& findings, bool socketDAt3000 = false) {
-  const bool romDrives = drivenBits(bus, 0x0000) == 0xFF;
-  findings.note(id(ROM_DRIVEN), romDrives);
+  const bool romDrives = drivenBits(bus, MemoryMap::ROM_START) == 0xFF;
+  findings.note(ROM_DRIVEN, 0, romDrives);
   if (!romDrives) {
     return;
   }
   if (socketDAt3000) {
-    findings.note(id(GAP_3400), drivenBits(bus, 0x3400) == 0x00);
+    findings.note(GAP_3400, 0, drivenBits(bus, MemoryMap::ROM_END) == 0x00);
   } else {
-    findings.note(id(GAP_3000), drivenBits(bus, 0x3000) == 0x00 && drivenBits(bus, 0x3400) == 0x00);
+    findings.note(GAP_3000, 0,
+                  drivenBits(bus, MemoryMap::ROM_ABC_END) == 0x00 &&
+                      drivenBits(bus, MemoryMap::ROM_END) == 0x00);
   }
 }
 

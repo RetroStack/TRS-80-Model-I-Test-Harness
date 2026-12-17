@@ -19,6 +19,17 @@ namespace MemoryMap {
 const uint16_t EI_IO_FIRST = 0x37E0;
 const uint16_t EI_IO_LAST = 0x37FF;
 
+// Its registers (TRS80_M1_Info, schematics-model-1-ei-rev-d.md). Each answers
+// at the addresses its group does not decode as well: EiChecks.h asks the
+// status at 37F0, A4 set, and EiWriteList.h lists what may be written.
+const uint16_t EI_DRIVE_SELECT = EI_IO_FIRST;         // written: drives; read: the interrupt status
+const uint16_t EI_CASSETTE_SELECT = EI_IO_FIRST + 4;  // written: the cassette; nothing is read
+const uint16_t EI_PRINTER = EI_IO_FIRST + 8;          // written: data; read: the status
+const uint16_t EI_FDC_COMMAND = EI_IO_FIRST + 12;     // written: a command; read: the status
+const uint16_t EI_FDC_TRACK = EI_IO_FIRST + 13;
+const uint16_t EI_FDC_SECTOR = EI_IO_FIRST + 14;
+const uint16_t EI_FDC_DATA = EI_IO_FIRST + 15;
+
 // The keyboard: eight rows at 0x3801, 0x3802 ... 0x3880, and the same again
 // three more times up to 0x3BFF. It is selected by the address and RAS*
 // alone, so its buffers drive the data bus in a write cycle as well. Nothing
@@ -39,7 +50,7 @@ const uint32_t ADDRESS_SPACE = 0x10000UL;
 // Interface's I/O block, where a read has side effects.
 const uint8_t ROM_SOCKETS = 4;  // A, B, C and D
 const uint16_t ROM_START = 0x0000;
-const uint16_t ROM_ABC_END = 0x3000;  // host tests only
+const uint16_t ROM_ABC_END = 0x3000;
 const uint16_t ROM_END = 0x3400;
 
 // Video RAM: one byte for each of the 64 x 16 characters.
@@ -51,14 +62,14 @@ const uint16_t VIDEO_RAM_END = 0x4000;
 const uint16_t DRAM_START = 0x4000;
 
 // Bytes of DRAM for a size in KB. 32 bits wide: 64 KB is 0x10000.
-inline uint32_t dramBytes(uint16_t sizeKB) {
+__attribute__((noinline)) inline uint32_t dramBytes(uint16_t sizeKB) {
   return (uint32_t)sizeKB * 1024UL;
 }
 
 // One past the last DRAM address for a size in KB. 32 bits wide: with 48 KB
 // it is 0x10000, which is 0 in 16 bits. The last address itself always fits:
 // (uint16_t)(dramEnd(sizeKB) - 1).
-inline uint32_t dramEnd(uint16_t sizeKB) {
+__attribute__((noinline)) inline uint32_t dramEnd(uint16_t sizeKB) {
   return (uint32_t)DRAM_START + dramBytes(sizeKB);
 }
 

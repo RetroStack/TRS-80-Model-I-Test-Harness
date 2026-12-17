@@ -37,6 +37,8 @@ import sys
 import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import clang_format_tool  # noqa: E402
 COVERAGE = "docs/reference/parts-coverage.md"
 VALUES_HEADER = "M1TestHarness/dictionaries/DictionaryValues.h"
 
@@ -53,12 +55,14 @@ SOURCES = [
     "M1TestHarness/EiWrites.h",
     "M1TestHarness/FaultDictionary.h",
     "M1TestHarness/FlashData.h",
+    "M1TestHarness/FlashList.h",
     "M1TestHarness/KeyTestState.h",
     "M1TestHarness/KeyboardEvidence.h",
     "M1TestHarness/KeyboardLayout.h",
     "M1TestHarness/Probes.h",
     "M1TestHarness/Target.h",
     "M1TestHarness/memory_map.h",
+    "scripts/diagnosis/MachineArgs.h",
     "scripts/diagnosis/faults.cpp",
     "scripts/diagnosis/gen_dictionary.py",
     "scripts/diagnosis/verify.cpp",
@@ -557,30 +561,10 @@ def header_text(machine, listed, classes, digest, values):
     return clang_format("\n".join(lines) + "\n", machine["header"])
 
 
-CLANG_FORMAT_VERSION = "19.1.7"  # as .github/workflows/build.yml installs
-
-
-def formatter():
-    """clang-format of the version the repository is formatted with. Asked first
-    thing: the faults take an hour, and their tables are written formatted."""
-    tool = os.environ.get("CLANG_FORMAT") or shutil.which("clang-format")
-    if not tool:
-        fail("clang-format %s wanted (pip install clang-format==%s, or set CLANG_FORMAT); "
-             "none found" % (CLANG_FORMAT_VERSION, CLANG_FORMAT_VERSION))
-    version = subprocess.run([tool, "--version"], capture_output=True, text=True).stdout.strip()
-    if CLANG_FORMAT_VERSION not in version.split():
-        fail("clang-format %s wanted (pip install clang-format==%s), found %s" %
-             (CLANG_FORMAT_VERSION, CLANG_FORMAT_VERSION, version or tool))
-    return tool
-
-
 def clang_format(text, path):
-    tool = formatter()
-    result = subprocess.run([tool, "--assume-filename=" + os.path.join(ROOT, path)], input=text,
-                            capture_output=True, text=True, cwd=ROOT)
-    if result.returncode != 0:
-        fail("clang-format failed: " + result.stderr)
-    return result.stdout
+    """The text laid out as the file `path` with the clang-format the repository is
+    formatted with (scripts/clang_format_tool.py)."""
+    return clang_format_tool.format_text(text, path, "gen_dictionary.py")
 
 
 # ---------------------------------------------------------------------------
@@ -840,7 +824,9 @@ def main():
     arguments = parser.parse_args()
     digest = sources_hash()
     if not arguments.check:
-        formatter()
+        # Asked first thing: the faults take an hour, and their tables are
+        # written formatted.
+        clang_format_tool.tool("gen_dictionary.py")
 
     if arguments.check:
         marker = "sha256 " + digest

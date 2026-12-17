@@ -207,13 +207,12 @@ inline bool probeBusLines(SimBus& bus, Probes::Findings& findings, const Target:
   // With a main board no pull-up: the line, not the Mega.
   bus.writeLine(BusLine::TEST, plan.sharedPullUps);
   const bool testFree = bus.readLine(BusLine::TEST);
-  findings.note(Probes::id(Probes::OTHER_LINE, Probes::TEST_NOT_LOW), testFree);
+  findings.note(Probes::OTHER_LINE, Probes::TEST_NOT_LOW, testFree);
   if (!testFree) {
     return false;
   }
   if (plan.resetButton) {
-    findings.note(Probes::id(Probes::OTHER_LINE, Probes::SYS_RES_NOT_LOW),
-                  bus.readLine(BusLine::SYS_RES));
+    findings.note(Probes::OTHER_LINE, Probes::SYS_RES_NOT_LOW, bus.readLine(BusLine::SYS_RES));
   }
 
   bus.writeLine(BusLine::TEST, false);
@@ -222,7 +221,7 @@ inline bool probeBusLines(SimBus& bus, Probes::Findings& findings, const Target:
     // The pin does not go low: the Z80 was not asked for its bus, and the
     // bus check stops here as well, and lets the pin go: an input, then its
     // pull-up.
-    findings.note(Probes::id(Probes::OTHER_LINE, Probes::TEST_NOT_HIGH), false);
+    findings.note(Probes::OTHER_LINE, Probes::TEST_NOT_HIGH, false);
     bus.configLine(BusLine::TEST, false);
     bus.writeLine(BusLine::TEST, true);
     return false;
@@ -242,15 +241,15 @@ inline bool probeBusLines(SimBus& bus, Probes::Findings& findings, const Target:
   const uint8_t busControl = (uint8_t)((1 << ControlLines::BUS_CONTROL_COUNT) - 1);
   findings.noteBits(Probes::CONTROL_NOT_HIGH, 0, busControl, (uint8_t)control.lines.stuckHigh);
   findings.noteBits(Probes::CONTROL_NOT_LOW, 0, busControl, (uint8_t)control.lines.stuckLow);
-  findings.note(Probes::id(Probes::OTHER_LINE, Probes::TEST_NOT_HIGH),
+  findings.note(Probes::OTHER_LINE, Probes::TEST_NOT_HIGH,
                 (control.lines.stuckHigh & ControlLines::maskOf(ControlLine::TEST)) == 0);
-  findings.note(Probes::id(Probes::OTHER_LINE, Probes::WAIT_NOT_LOW),
+  findings.note(Probes::OTHER_LINE, Probes::WAIT_NOT_LOW,
                 (control.lines.stuckLow & ControlLines::maskOf(ControlLine::WAIT)) == 0);
   if (plan.judgeIntAck) {
-    findings.note(Probes::id(Probes::OTHER_LINE, Probes::INT_ACK_NOT_LOW), !control.intAckLow);
+    findings.note(Probes::OTHER_LINE, Probes::INT_ACK_NOT_LOW, !control.intAckLow);
   }
   if (!control.intLow || !interfaceAsks) {
-    findings.note(Probes::id(Probes::OTHER_LINE, Probes::INT_NOT_LOW), !control.intLow);
+    findings.note(Probes::OTHER_LINE, Probes::INT_NOT_LOW, !control.intLow);
   }
 
   // Back to where the firmware is between two takeovers.
@@ -262,13 +261,20 @@ inline bool probeBusLines(SimBus& bus, Probes::Findings& findings, const Target:
   return true;
 }
 
-// The sum of a ROM area as the library makes it: 4K of bytes, modulo 65536.
-inline uint16_t romAreaSum(SimBus& bus, uint8_t area) {
+// The sum of a ROM area as the library makes it: 4K of bytes, modulo 65536,
+// each byte from `read(address)`, in the order of the addresses.
+template <typename Read>
+uint16_t areaSum(uint8_t area, Read read) {
   uint16_t sum = 0;
   for (uint16_t i = 0; i < 0x1000; i++) {
-    sum = (uint16_t)(sum + bus.readMemory((uint16_t)(area * 0x1000 + i)));
+    sum = (uint16_t)(sum + read((uint16_t)(area * 0x1000 + i)));
   }
   return sum;
+}
+
+// The sum read through the bus.
+inline uint16_t romAreaSum(SimBus& bus, uint8_t area) {
+  return areaSum(area, [&bus](uint16_t address) { return bus.readMemory(address); });
 }
 
 // Every row of the keyboard, as the library reads it.
@@ -343,11 +349,9 @@ inline Probes::Findings runProbes(ModelIMachine& machine, uint8_t banks = 1, boo
     return findings;  // TEST* is held by something: nothing more can be asked
   }
   for (uint8_t area = 0; area < 3; area++) {
-    uint16_t expected = 0;
-    for (uint16_t i = 0; i < 0x1000; i++) {
-      expected = (uint16_t)(expected + machine.romAt((uint16_t)(area * 0x1000 + i)));
-    }
-    findings.note(Probes::id(Probes::ROM_AREA, area), romAreaSum(machine.bus, area) == expected);
+    const uint16_t expected =
+        areaSum(area, [&machine](uint16_t address) { return machine.romAt(address); });
+    findings.note(Probes::ROM_AREA, area, romAreaSum(machine.bus, area) == expected);
   }
   ProbeBus bus(machine.bus);
   Probes::probeDecoding(bus, findings);

@@ -55,14 +55,14 @@ inline void formatLabels(uint8_t row, uint8_t mask, char* out) {
 class State {
  public:
   State() {
-    clear();
+    _clear();
   }
 
   // The test begins. `rows` is what each row of the matrix reads now: bit c
   // of rows[r] is set when the key at row r, column c is closed. Those keys
   // are closed at entry - held by the operator, or stuck.
   void begin(const uint8_t rows[KeyboardLayout::ROWS]) {
-    clear();
+    _clear();
     for (uint8_t row = 0; row < KeyboardLayout::ROWS; row++) {
       _down[row] = rows[row];
       _closedAtEntry[row] = rows[row];
@@ -128,7 +128,8 @@ class State {
   uint8_t closedAtEntryCount() const {
     uint8_t count = 0;
     for (uint8_t row = 0; row < KeyboardLayout::ROWS; row++) {
-      count = (uint8_t)(count + bits((uint8_t)(_closedAtEntry[row] & keysOf(row))));
+      count =
+          (uint8_t)(count + bitCount((uint8_t)(_closedAtEntry[row] & KeyboardLayout::keysOf(row))));
     }
     return count;
   }
@@ -172,7 +173,7 @@ class State {
   static uint8_t keyCount() {
     uint8_t count = 0;
     for (uint8_t row = 0; row < KeyboardLayout::ROWS; row++) {
-      count = (uint8_t)(count + bits(keysOf(row)));
+      count = (uint8_t)(count + bitCount(KeyboardLayout::keysOf(row)));
     }
     return count;
   }
@@ -180,14 +181,14 @@ class State {
   uint8_t testedCount() const {
     uint8_t count = 0;
     for (uint8_t row = 0; row < KeyboardLayout::ROWS; row++) {
-      count = (uint8_t)(count + bits((uint8_t)(_tested[row] & keysOf(row))));
+      count = (uint8_t)(count + bitCount((uint8_t)(_tested[row] & KeyboardLayout::keysOf(row))));
     }
     return count;
   }
 
   // The keys of a row that were never pressed.
   uint8_t notPressed(uint8_t row) const {
-    return (uint8_t)(keysOf(row) & ~_tested[row]);
+    return (uint8_t)(KeyboardLayout::keysOf(row) & ~_tested[row]);
   }
 
   // Whether the keys that were never pressed all lie in one row or in one
@@ -204,7 +205,7 @@ class State {
         rowsUsed++;
         lastRow = row;
         columns |= mask;
-        count = (uint8_t)(count + bits(mask));
+        count = (uint8_t)(count + bitCount(mask));
       }
     }
     if (count < 2) {
@@ -214,7 +215,7 @@ class State {
       index = lastRow;
       return SharedLine::ROW;
     }
-    if (bits(columns) == 1) {
+    if (bitCount(columns) == 1) {
       index = 0;
       while ((columns & (1 << index)) == 0) {
         index++;
@@ -225,12 +226,7 @@ class State {
   }
 
  private:
-  uint8_t _down[KeyboardLayout::ROWS];
-  uint8_t _tested[KeyboardLayout::ROWS];
-  uint8_t _closedAtEntry[KeyboardLayout::ROWS];
-  uint8_t _dirty[KeyboardLayout::ROWS];
-
-  void clear() {
+  void _clear() {
     for (uint8_t row = 0; row < KeyboardLayout::ROWS; row++) {
       _down[row] = 0;
       _tested[row] = 0;
@@ -239,20 +235,10 @@ class State {
     }
   }
 
-  static uint8_t bits(uint8_t mask) {
-    return bitCount(mask);
-  }
-
-  // The positions of a row that have a key.
-  static uint8_t keysOf(uint8_t row) {
-    uint8_t mask = 0;
-    for (uint8_t column = 0; column < KeyboardLayout::COLUMNS; column++) {
-      if (KeyboardLayout::hasKeyAt(row, column)) {
-        mask |= (uint8_t)(1 << column);
-      }
-    }
-    return mask;
-  }
+  uint8_t _down[KeyboardLayout::ROWS];
+  uint8_t _tested[KeyboardLayout::ROWS];
+  uint8_t _closedAtEntry[KeyboardLayout::ROWS];
+  uint8_t _dirty[KeyboardLayout::ROWS];
 };
 
 }  // namespace KeyTest

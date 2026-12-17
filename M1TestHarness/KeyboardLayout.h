@@ -43,7 +43,7 @@ const char LABELS[ROWS][COLUMNS][LABEL_SIZE] PROGMEM = {
 
 // Copies the label of a matrix position to `out`, which holds LABEL_SIZE
 // characters.
-inline void copyLabel(uint8_t row, uint8_t column, char* out) {
+__attribute__((noinline)) inline void copyLabel(uint8_t row, uint8_t column, char* out) {
   strncpy_P(out, LABELS[row][column], LABEL_SIZE);
   out[LABEL_SIZE - 1] = '\0';
 }
@@ -51,6 +51,17 @@ inline void copyLabel(uint8_t row, uint8_t column, char* out) {
 // Whether there is a key at this position.
 inline bool hasKeyAt(uint8_t row, uint8_t column) {
   return pgm_read_byte(&LABELS[row][column][0]) != '\0';
+}
+
+// The positions of a row that have a key: bit c for column c.
+inline uint8_t keysOf(uint8_t row) {
+  uint8_t mask = 0;
+  for (uint8_t column = 0; column < COLUMNS; column++) {
+    if (hasKeyAt(row, column)) {
+      mask = (uint8_t)(mask | (1 << column));
+    }
+  }
+  return mask;
 }
 
 // ---------------------------------------------------------------------------

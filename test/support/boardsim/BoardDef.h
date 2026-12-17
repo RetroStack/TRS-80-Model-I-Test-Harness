@@ -20,6 +20,11 @@ enum Level : uint8_t {
   LZ = 2,  // not driven
 };
 
+// A pin's last level as a chip of CounterChips.h or FloppyChips.h keeps it,
+// "not seen yet": the first step of the chip finds no edge, whatever the
+// level.
+const uint8_t LEVEL_UNKNOWN = 2;
+
 // What gen_board.py knows about a net before anything is simulated.
 const uint8_t NET_PLAIN = 0;
 const uint8_t NET_LOW = 1;        // a ground rail

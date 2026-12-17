@@ -137,7 +137,7 @@ void BusCheckConsole::_logAbort(bool testWasDriven, uint16_t lowSamples) {
   findings.clear();
   ProbeEvidence::ofTestAtRest(!testWasDriven, findings);
   if (testWasDriven) {
-    findings.note(Probes::id(Probes::OTHER_LINE, Probes::TEST_NOT_HIGH), false);
+    findings.note(Probes::OTHER_LINE, Probes::TEST_NOT_HIGH, false);
   }
   Globals.recordEvidence(findings, busCheckWho(), TestArea::BUS_CHECK);
 

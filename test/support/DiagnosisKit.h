@@ -29,7 +29,7 @@ const FaultDictionary::Dictionary EI = DictionaryEi::dictionary();
 const FaultDictionary::Dictionary PAIR = DictionaryRevGEi::dictionary();
 
 // Every part of every board; for suspectCount().
-const int EVERY_BOARD = -1;
+const int EVERY_BOARD = BoardSim::EVERY_BOARD;
 
 // The number of part `ref` on `board` in `dictionary`.
 inline uint8_t partIndex(const FaultDictionary::Dictionary& dictionary, const char* ref,
@@ -75,20 +75,7 @@ inline Diagnosis::PartState stateOf(const FaultDictionary::Dictionary& dictionar
 // How many parts are suspects: of every board, or of `board` alone.
 inline uint8_t suspectCount(const FaultDictionary::Dictionary& dictionary,
                             const Diagnosed& diagnosed, int board = EVERY_BOARD) {
-  uint8_t count = 0;
-  for (uint8_t i = 0; i < dictionary.partCount; i++) {
-    if (board != EVERY_BOARD) {
-      FaultDictionary::Part part;
-      FaultDictionary::partAt(dictionary, i, part);
-      if (part.board != board) {
-        continue;
-      }
-    }
-    if (Diagnosis::tallyOf(dictionary, diagnosed.verdicts, i).suspect != 0) {
-      count++;
-    }
-  }
-  return count;
+  return BoardSim::suspectCount(dictionary, diagnosed.verdicts, board);
 }
 
 // The class of `dictionary` that fails exactly `probes`, or -1.

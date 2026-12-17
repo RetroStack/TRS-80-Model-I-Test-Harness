@@ -33,16 +33,17 @@
 
 #include <stdint.h>
 
+#include "./Bits.h"
 #include "./Probes.h"
 
 namespace EiChecks {
 
-const uint16_t STATUS =
-    MemoryMap::EI_IO_FIRST;             // bit 7: the clock asks. Bit 6: the floppy controller
-const uint16_t STATUS_MIRROR = 0x37F0;  // the same register, A4 set
-const uint16_t NO_REGISTER = 0x37E4;    // nothing is read here
-const uint16_t PRINTER = 0x37E8;        // the printer's status, bits 7 to 4
-const uint16_t FLOPPY = 0x37EC;         // the floppy controller's status
+// The interrupt status - bit 7: the clock asks; bit 6: the floppy controller.
+const uint16_t STATUS = MemoryMap::EI_DRIVE_SELECT;
+const uint16_t STATUS_MIRROR = STATUS + 0x10;                // the same register, A4 set
+const uint16_t NO_REGISTER = MemoryMap::EI_CASSETTE_SELECT;  // nothing is read here
+const uint16_t PRINTER = MemoryMap::EI_PRINTER;              // the printer's status, bits 7 to 4
+const uint16_t FLOPPY = MemoryMap::EI_FDC_COMMAND;           // the floppy controller's status
 const uint8_t CLOCK_BIT = 0x80;
 const uint8_t TICK_WAIT_MS = 30;  // a tick comes every 25 ms
 const uint16_t RATE_WINDOW_MS = 1000;
@@ -199,18 +200,17 @@ inline bool passed(const Clock& clock) {
 }
 
 inline void note(const Clock& clock, Probes::Findings& findings) {
-  findings.note(Probes::id(Probes::EI_CHECK, Probes::EI_TIMER_CLEARS), clock.clears);
-  findings.note(Probes::id(Probes::EI_CHECK, Probes::EI_TIMER_SETS), clock.sets);
-  findings.note(Probes::id(Probes::EI_CHECK, Probes::EI_TIMER_MIRROR), clock.mirror);
+  findings.note(Probes::EI_CHECK, Probes::EI_TIMER_CLEARS, clock.clears);
+  findings.note(Probes::EI_CHECK, Probes::EI_TIMER_SETS, clock.sets);
+  findings.note(Probes::EI_CHECK, Probes::EI_TIMER_MIRROR, clock.mirror);
   if (clock.keptAsked) {
-    findings.note(Probes::id(Probes::EI_CHECK, Probes::EI_TIMER_KEPT), clock.kept);
-    findings.note(Probes::id(Probes::EI_CHECK, Probes::EI_TIMER_DECODED), clock.decoded);
-    findings.note(Probes::id(Probes::EI_CHECK, Probes::EI_TIMER_HIGH_LINES), clock.highLines);
+    findings.note(Probes::EI_CHECK, Probes::EI_TIMER_KEPT, clock.kept);
+    findings.note(Probes::EI_CHECK, Probes::EI_TIMER_DECODED, clock.decoded);
+    findings.note(Probes::EI_CHECK, Probes::EI_TIMER_HIGH_LINES, clock.highLines);
   }
-  findings.note(Probes::id(Probes::EI_CHECK, Probes::EI_INT_FOLLOWS), clock.intFollows);
-  findings.note(Probes::id(Probes::EI_CHECK, Probes::EI_INT_RELEASED), clock.intReleased);
-  findings.note(Probes::id(Probes::EI_CHECK, Probes::EI_TIMER_RATE),
-                rateOf(clock.ticks) == Rate::RIGHT);
+  findings.note(Probes::EI_CHECK, Probes::EI_INT_FOLLOWS, clock.intFollows);
+  findings.note(Probes::EI_CHECK, Probes::EI_INT_RELEASED, clock.intReleased);
+  findings.note(Probes::EI_CHECK, Probes::EI_TIMER_RATE, rateOf(clock.ticks) == Rate::RIGHT);
 }
 
 // ---------------------------------------------------------------------------
@@ -243,14 +243,10 @@ bool memoryAnswers(Io& io, uint16_t address) {
   const uint8_t second = io.read((uint16_t)(address + 1));
   io.write(address, 0xA5);
   io.write((uint16_t)(address + 1), 0x5A);
-  uint8_t differ = (uint8_t)(io.read(address) ^ io.read((uint16_t)(address + 1)));
+  const uint8_t differ = (uint8_t)(io.read(address) ^ io.read((uint16_t)(address + 1)));
   io.write(address, first);
   io.write((uint16_t)(address + 1), second);
-  uint8_t count = 0;
-  for (; differ != 0; differ = (uint8_t)(differ & (differ - 1))) {
-    count++;
-  }
-  return count >= 5;
+  return bitCount(differ) >= 5;
 }
 
 // One bank, 0 or 1. A bank where nothing answers is not judged: an

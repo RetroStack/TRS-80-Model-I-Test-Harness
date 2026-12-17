@@ -87,24 +87,11 @@ class SimBus {
   // The address bus is two ports of the Mega, the low byte and the high
   // byte: the pins of one port change together, the low byte first.
   void configAddressBus(bool output) {
-    for (uint8_t port = 0; port < 2; port++) {
-      board_.hold();
-      for (uint8_t i = (uint8_t)(port * 8); i < (uint8_t)(port * 8 + 8); i++) {
-        address_[i].output = output;
-        apply_(address_[i]);
-      }
-      board_.release();
-    }
+    configAddressPins(output ? 0xFFFF : 0x0000);
   }
   void writeAddressBus(uint16_t value) {
-    for (uint8_t port = 0; port < 2; port++) {
-      board_.hold();
-      for (uint8_t i = (uint8_t)(port * 8); i < (uint8_t)(port * 8 + 8); i++) {
-        address_[i].latch = ((value >> i) & 1) != 0;
-        apply_(address_[i]);
-      }
-      board_.release();
-    }
+    setPins_(address_, 0, LATCH, value);
+    setPins_(address_, 8, LATCH, value);
   }
   uint16_t readAddressBus() const {
     uint16_t value = 0;
@@ -118,40 +105,19 @@ class SimBus {
   // Model1LowLevel::configWriteDataBus(mask) does: the bus check drives one
   // line at a time.
   void configDataPins(uint8_t outputs) {
-    board_.hold();
-    for (uint8_t i = 0; i < 8; i++) {
-      data_[i].output = ((outputs >> i) & 1) != 0;
-      apply_(data_[i]);
-    }
-    board_.release();
+    setPins_(data_, 0, DIRECTION, outputs);
   }
   void configAddressPins(uint16_t outputs) {
-    for (uint8_t port = 0; port < 2; port++) {
-      board_.hold();
-      for (uint8_t i = (uint8_t)(port * 8); i < (uint8_t)(port * 8 + 8); i++) {
-        address_[i].output = ((outputs >> i) & 1) != 0;
-        apply_(address_[i]);
-      }
-      board_.release();
-    }
+    setPins_(address_, 0, DIRECTION, outputs);
+    setPins_(address_, 8, DIRECTION, outputs);
   }
 
   // The data bus is one port: its eight pins change together.
   void configDataBus(bool output) {
-    board_.hold();
-    for (uint8_t i = 0; i < 8; i++) {
-      data_[i].output = output;
-      apply_(data_[i]);
-    }
-    board_.release();
+    configDataPins(output ? 0xFF : 0x00);
   }
   void writeDataBus(uint8_t value) {
-    board_.hold();
-    for (uint8_t i = 0; i < 8; i++) {
-      data_[i].latch = ((value >> i) & 1) != 0;
-      apply_(data_[i]);
-    }
-    board_.release();
+    setPins_(data_, 0, LATCH, value);
   }
   // The pull(value) of Probes.h, as the firmware does it: the value driven
   // for a moment, then let go with the pull-ups of its 1 bits. The model
@@ -428,6 +394,9 @@ class SimBus {
     bool latch;
   };
 
+  // What setPins_() sets of each pin.
+  enum Field : uint8_t { DIRECTION, LATCH };
+
   void attach_(Pin& pin, uint8_t boardNumber, const char* connector, uint8_t connectorPin) {
     pin.net = board_.connectorNet(boardNumber, connector, connectorPin);
     pin.driver = board_.addDriver(pin.net);
@@ -441,6 +410,23 @@ class SimBus {
     } else {
       board_.drive(pin.driver, LZ, pin.latch);
     }
+  }
+
+  // One port of the Mega: pins[first] to pins[first + 7], each given bit i
+  // of `bits` as its direction (1: output) or its latch, in the order of the
+  // pins, and the eight changed together.
+  void setPins_(Pin* pins, uint8_t first, Field field, uint16_t bits) {
+    board_.hold();
+    for (uint8_t i = first; i < (uint8_t)(first + 8); i++) {
+      const bool on = ((bits >> i) & 1) != 0;
+      if (field == DIRECTION) {
+        pins[i].output = on;
+      } else {
+        pins[i].latch = on;
+      }
+      apply_(pins[i]);
+    }
+    board_.release();
   }
 
   bool read_(const Pin& pin) const {

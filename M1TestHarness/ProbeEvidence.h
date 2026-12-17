@@ -45,7 +45,7 @@ struct BusCheck {
 // TEST* before the harness drives it: the first thing the bus check asks,
 // and when it is low the last.
 inline void ofTestAtRest(bool low, Probes::Findings& findings) {
-  findings.note(Probes::id(Probes::OTHER_LINE, Probes::TEST_NOT_LOW), !low);
+  findings.note(Probes::OTHER_LINE, Probes::TEST_NOT_LOW, !low);
 }
 
 // TEST* once a run that took the bus has let go of it (the bus check's
@@ -61,7 +61,7 @@ inline void ofTestReleased(TestOutcome release, Probes::Findings& findings) {
 // The reset-button step: SYS_RES* low from the start is a line held low,
 // whatever else the step says about the button.
 inline void ofSysRes(bool low, Probes::Findings& findings) {
-  findings.note(Probes::id(Probes::OTHER_LINE, Probes::SYS_RES_NOT_LOW), !low);
+  findings.note(Probes::OTHER_LINE, Probes::SYS_RES_NOT_LOW, !low);
 }
 
 // The stuck-line tests, which ran with TEST* held.
@@ -80,15 +80,15 @@ inline void ofBusCheck(const BusCheck& found, bool intLowIsAFault, Probes::Findi
   findings.noteBits(Probes::CONTROL_NOT_HIGH, 0, busControl, (uint8_t)found.controlHigh);
   findings.noteBits(Probes::CONTROL_NOT_LOW, 0, busControl, (uint8_t)found.controlLow);
 
-  findings.note(Probes::id(Probes::OTHER_LINE, Probes::TEST_NOT_HIGH),
+  findings.note(Probes::OTHER_LINE, Probes::TEST_NOT_HIGH,
                 (found.controlHigh & (1U << TEST_BIT)) == 0);
-  findings.note(Probes::id(Probes::OTHER_LINE, Probes::WAIT_NOT_LOW),
+  findings.note(Probes::OTHER_LINE, Probes::WAIT_NOT_LOW,
                 (found.controlLow & (1U << WAIT_BIT)) == 0);
   if (found.intAckJudged) {
-    findings.note(Probes::id(Probes::OTHER_LINE, Probes::INT_ACK_NOT_LOW), !found.intAckLow);
+    findings.note(Probes::OTHER_LINE, Probes::INT_ACK_NOT_LOW, !found.intAckLow);
   }
   if (!found.intLow || intLowIsAFault) {
-    findings.note(Probes::id(Probes::OTHER_LINE, Probes::INT_NOT_LOW), !found.intLow);
+    findings.note(Probes::OTHER_LINE, Probes::INT_NOT_LOW, !found.intLow);
   }
 }
 
@@ -187,7 +187,7 @@ inline void ofRom(const uint16_t* sums, Probes::Findings& findings) {
       }
     }
     if (judged) {
-      findings.note(Probes::id(Probes::ROM_AREA, area), matched);
+      findings.note(Probes::ROM_AREA, area, matched);
     }
   }
 }
@@ -196,20 +196,14 @@ inline void ofRom(const uint16_t* sums, Probes::Findings& findings) {
 // What a table of parts can take on this board
 // ---------------------------------------------------------------------------
 
-// A probe taken out of a set. Here and not Probes::Set::remove(): Probes.h
-// is a source of the fault tables (scripts/diagnosis/gen_dictionary.py).
-inline void drop(Probes::Set& set, uint8_t probe) {
-  set.bits[probe >> 3] = (uint8_t)(set.bits[probe >> 3] & ~(1 << (probe & 7)));
-}
-
 // A probe taken out of two sets: what ran and what failed of a test's
 // findings, or what passed and what failed of the evidence kept. True when
 // either had it.
 inline bool forget(Probes::Set& first, Probes::Set& second, uint8_t probe) {
   const uint8_t mask = (uint8_t)(1 << (probe & 7));
   const bool had = ((first.bits[probe >> 3] | second.bits[probe >> 3]) & mask) != 0;
-  drop(first, probe);
-  drop(second, probe);
+  first.remove(probe);
+  second.remove(probe);
   return had;
 }
 
@@ -367,7 +361,7 @@ inline void supersedeQuickPasses(bool bySuite, Probes::Findings& findings, Probe
     const bool fails = findings.failed.has(probe);
     if (bySuite && fails) {
       if (!suites.passed.has(bit)) {
-        drop(passed, probe);
+        passed.remove(probe);
       }
       suites.failed.add(bit);
     } else if (bySuite) {

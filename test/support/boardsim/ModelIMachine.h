@@ -78,7 +78,37 @@ inline uint8_t romByteAt(uint16_t address) {
   return (uint8_t)x;
 }
 
-struct ModelIMachine {
+// What the two kinds of machine below share: the boards, and the Expansion
+// Interface's oscillator and printer port where there is an interface.
+struct MachineBase {
+  // Time passes, if there is an Expansion Interface to know of it.
+  void run(uint32_t microseconds) {
+    if (eiClock >= 0) {
+      board.run(eiClock, microseconds * EI_TICKS_PER_MICROSECOND);
+      board.elapse((uint64_t)microseconds * 1000);
+    }
+  }
+
+  // Time passes with the oscillator standing still.
+  void idle(uint32_t microseconds) {
+    board.elapse((uint64_t)microseconds * 1000);
+  }
+
+  Board board;
+  int eiClock = -1;  // the interface's oscillator; -1 without an interface
+  bool printerPlug = false;
+
+ protected:
+  // The loopback plug on the printer port of the interface's board, once.
+  void fitPrinterPlugOn(uint8_t ei) {
+    if (!printerPlug) {
+      BoardSim::fitPrinterPlug(board, ei);
+      printerPlug = true;
+    }
+  }
+};
+
+struct ModelIMachine : MachineBase {
   // takeBus: whether the harness holds the bus when the constructor is done,
   // as it does inside every test of the firmware.
   explicit ModelIMachine(Revision boardRevision = Revision::G, bool takeBus = true,
@@ -87,9 +117,7 @@ struct ModelIMachine {
         main(board.add(mainBoardOf(boardRevision))),
         keyboard(board.add(BoardAlps::DEF)),
         ei(withExpansionInterface ? board.add(BoardEi::DEF) : main),
-        bus(board, main, "J4"),
-        eiClock(-1),
-        printerPlug(false) {
+        bus(board, main, "J4") {
     // Rev G: an 8K ROM at 0000 and a 4K ROM at 2000. Before it: two 4K ROMs
     // on one select, the first where A12 is low and the second where it is
     // high - so the first answers at 0000 and again at 2000.
@@ -120,24 +148,10 @@ struct ModelIMachine {
     }
   }
 
-  // Time passes, if there is an Expansion Interface to know of it.
-  void run(uint32_t microseconds) {
-    if (eiClock >= 0) {
-      board.run(eiClock, microseconds * EI_TICKS_PER_MICROSECOND);
-      board.elapse((uint64_t)microseconds * 1000);
-    }
-  }
-
-  // Time passes with the oscillator standing still.
-  void idle(uint32_t microseconds) {
-    board.elapse((uint64_t)microseconds * 1000);
-  }
-
   // The loopback plug on the interface's printer port, once.
   void fitPrinterPlug() {
-    if (ei != main && !printerPlug) {
-      BoardSim::fitPrinterPlug(board, ei);
-      printerPlug = true;
+    if (ei != main) {
+      fitPrinterPlugOn(ei);
     }
   }
 
@@ -200,13 +214,10 @@ struct ModelIMachine {
   }
 
   Revision revision;
-  Board board;
   uint8_t main;
   uint8_t keyboard;
   uint8_t ei;  // the Expansion Interface's board, or `main` when there is none
   SimBus bus;
-  int eiClock;
-  bool printerPlug;
   uint8_t romA[0x2000];
   uint8_t romB[0x1000];
 };
@@ -223,11 +234,10 @@ struct RevGWithEiMachine : ModelIMachine {
 
 // An Expansion Interface with no Model I on its cable: the harness is the
 // only thing on its bus connector.
-struct EiMachine {
-  explicit EiMachine(bool takeBus = true)
-      : ei(board.add(BoardEi::DEF)), bus(board, ei, "J2"), printerPlug(false) {
+struct EiMachine : MachineBase {
+  explicit EiMachine(bool takeBus = true) : ei(board.add(BoardEi::DEF)), bus(board, ei, "J2") {
     board.powerUp();
-    clock = board.clockOf(board.part("Z19", ei));
+    eiClock = board.clockOf(board.part("Z19", ei));
     bus.begin();
     bus.releaseSharedLines();
     board.resetContentions();  // counted from here on, as in ModelIMachine
@@ -243,20 +253,8 @@ struct EiMachine {
     return board.part(ref, ei);
   }
 
-  void run(uint32_t microseconds) {
-    board.run(clock, microseconds * EI_TICKS_PER_MICROSECOND);
-    board.elapse((uint64_t)microseconds * 1000);
-  }
-
-  void idle(uint32_t microseconds) {
-    board.elapse((uint64_t)microseconds * 1000);
-  }
-
   void fitPrinterPlug() {
-    if (!printerPlug) {
-      BoardSim::fitPrinterPlug(board, ei);
-      printerPlug = true;
-    }
+    fitPrinterPlugOn(ei);
   }
 
   // Whether INT* is pulled low right now.
@@ -264,11 +262,8 @@ struct EiMachine {
     return board.level(bus.netOfLine(BusLine::INT)) == L0;
   }
 
-  Board board;
   uint8_t ei;
   SimBus bus;
-  int clock;
-  bool printerPlug;
 };
 
 }  // namespace BoardSim

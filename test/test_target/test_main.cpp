@@ -248,7 +248,7 @@ void test_an_expansion_interface_alone() {
   BoardSim::EiMachine machine;
   Signs signs = nothingHeard();
   signs.pin39Low = pin39Low(machine.board, machine.ei, "J2");
-  AskingBus bus(machine.board, machine.bus, machine.clock);
+  AskingBus bus(machine.board, machine.bus, machine.eiClock);
   Target::ask(bus, signs);
   TEST_ASSERT_FALSE(signs.pin39Low);  // nothing on its pin 39
   TEST_ASSERT_FALSE(signs.romDrives);
@@ -317,7 +317,7 @@ void test_an_interface_whose_clock_is_dead_gives_no_sign_to_the_reading() {
   BoardSim::EiMachine machine;
   machine.board.removePart(checkedPart(machine, "Z19"));
   Signs signs = nothingHeard();
-  AskingBus bus(machine.board, machine.bus, machine.clock);
+  AskingBus bus(machine.board, machine.bus, machine.eiClock);
   Target::ask(bus, signs);
   TEST_ASSERT_FALSE(signs.timerAnswers);
   TEST_ASSERT_EQUAL((int)Kind::NOTHING, (int)Target::classify(signs));
@@ -464,7 +464,7 @@ void test_an_interface_whose_clock_is_dead_is_known_by_its_memory() {
   machine.board.removePart(checkedPart(machine, "Z19"));
   machine.bus.writeMemory(0x8000, 0x12);
   machine.bus.writeMemory(0x8001, 0x34);
-  WritingBus bus(machine.board, machine.bus, machine.clock);
+  WritingBus bus(machine.board, machine.bus, machine.eiClock);
   Memory memory;
   const Kind proposed = proposalOn(bus, nothingHeard(), memory);
   TEST_ASSERT_TRUE(memory.asked && memory.high);
@@ -484,7 +484,7 @@ void test_an_interface_whose_status_buffer_is_dead_is_known_by_its_memory() {
   // pull-ups, and the clock is not seen.
   BoardSim::EiMachine machine;
   machine.board.faultPin(checkedPart(machine, "Z49"), 11, BoardSim::PinFault::OPEN);
-  WritingBus bus(machine.board, machine.bus, machine.clock);
+  WritingBus bus(machine.board, machine.bus, machine.eiClock);
   Memory memory;
   TEST_ASSERT_EQUAL((int)Kind::EI_ALONE, (int)proposalOn(bus, nothingHeard(), memory));
   TEST_ASSERT_TRUE(memory.high);
@@ -499,7 +499,7 @@ void test_memory_in_the_second_bank_alone_is_a_sign_as_well() {
   for (uint8_t i = 0; i < 8; i++) {
     machine.board.removePart(checkedPart(machine, lower[i]));
   }
-  WritingBus bus(machine.board, machine.bus, machine.clock);
+  WritingBus bus(machine.board, machine.bus, machine.eiClock);
   Memory memory;
   TEST_ASSERT_EQUAL((int)Kind::EI_ALONE, (int)proposalOn(bus, nothingHeard(), memory));
   TEST_ASSERT_EQUAL_UINT16(12, bus.writes);  // 8000, C000, 4000
@@ -514,7 +514,7 @@ void test_an_interface_without_memory_and_without_a_clock_is_nothing() {
     snprintf(ref, sizeof(ref), "Z%u", (unsigned)chip);
     machine.board.removePart(checkedPart(machine, ref));
   }
-  WritingBus bus(machine.board, machine.bus, machine.clock);
+  WritingBus bus(machine.board, machine.bus, machine.eiClock);
   Memory memory;
   TEST_ASSERT_EQUAL((int)Kind::NOTHING, (int)proposalOn(bus, nothingHeard(), memory));
   TEST_ASSERT_TRUE(memory.asked);
@@ -524,7 +524,7 @@ void test_an_interface_without_memory_and_without_a_clock_is_nothing() {
 
 void test_an_interface_that_shows_its_clock_is_not_written_to() {
   BoardSim::EiMachine machine;
-  WritingBus bus(machine.board, machine.bus, machine.clock);
+  WritingBus bus(machine.board, machine.bus, machine.eiClock);
   Memory memory;
   TEST_ASSERT_EQUAL((int)Kind::EI_ALONE, (int)proposalOn(bus, nothingHeard(), memory));
   TEST_ASSERT_FALSE(memory.asked);

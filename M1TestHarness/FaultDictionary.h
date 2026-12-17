@@ -25,6 +25,7 @@
 #include <stdint.h>
 
 #include "./FlashData.h"
+#include "./FlashList.h"
 #include "./Probes.h"
 
 namespace FaultDictionary {
@@ -174,11 +175,7 @@ __attribute__((noinline)) inline void partAt(const Dictionary& dictionary, uint8
 
 // The value of a part ("4116"; empty for a part that has none), into `out`.
 inline void valueOf(const Dictionary& dictionary, const Part& part, char* out, uint8_t size) {
-  const char* text = dictionary.values;
-  for (uint8_t skip = part.value; skip != 0; skip--) {
-    while (pgm_read_byte(text++) != '\0') {}
-  }
-  strncpy_P(out, text, size);
+  strncpy_P(out, FlashList::nth(dictionary.values, part.value), size);
   out[size - 1] = '\0';
 }
 

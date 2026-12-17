@@ -10,8 +10,10 @@
 
 #include <vector>
 
+#include "EiChecks.h"
 #include "EiWriteList.h"
 #include "EiWrites.h"
+#include "memory_map.h"
 
 void setUp() {}
 void tearDown() {}
@@ -295,6 +297,34 @@ void test_the_registers_are_put_back_within_the_list() {
   TEST_ASSERT_EQUAL_HEX8(0x07, ei.sector);
 }
 
+// EiWriteList.h writes its addresses as numbers, so that the bench's rule
+// (sim/Rules.h) does not take them from the code it checks. The names
+// EiWrites.h writes through (memory_map.h) are those numbers, and the list
+// allows each register the values EiWrites.h writes there.
+void test_the_registers_named_are_the_addresses_the_list_allows() {
+  TEST_ASSERT_EQUAL_HEX16(0x37E0, MemoryMap::EI_DRIVE_SELECT);
+  TEST_ASSERT_EQUAL_HEX16(0x37E4, MemoryMap::EI_CASSETTE_SELECT);
+  TEST_ASSERT_EQUAL_HEX16(0x37E8, MemoryMap::EI_PRINTER);
+  TEST_ASSERT_EQUAL_HEX16(0x37EC, MemoryMap::EI_FDC_COMMAND);
+  TEST_ASSERT_EQUAL_HEX16(0x37ED, MemoryMap::EI_FDC_TRACK);
+  TEST_ASSERT_EQUAL_HEX16(0x37EE, MemoryMap::EI_FDC_SECTOR);
+  TEST_ASSERT_EQUAL_HEX16(0x37EF, MemoryMap::EI_FDC_DATA);
+
+  TEST_ASSERT_TRUE(EiWriteList::allowed(EiWrites::DRIVE_SELECT, 0x08));
+  TEST_ASSERT_TRUE(EiWriteList::allowed(EiWrites::CASSETTE_SELECT, 0x00));
+  TEST_ASSERT_TRUE(EiWriteList::allowed(EiWrites::PRINTER, 0x0F));
+  TEST_ASSERT_TRUE(EiWriteList::allowed(EiWrites::COMMAND, EiWrites::FORCE_INTERRUPT));
+  TEST_ASSERT_TRUE(EiWriteList::allowed(EiWrites::TRACK, 0xFF));
+  TEST_ASSERT_TRUE(EiWriteList::allowed(EiWrites::SECTOR, EiWrites::SECTOR_LIMIT));
+  TEST_ASSERT_FALSE(EiWriteList::allowed(EiWrites::SECTOR, EiWrites::SECTOR_LIMIT + 1));
+  TEST_ASSERT_TRUE(EiWriteList::allowed(EiWrites::DATA, 0xA5));
+  // The status the EI Check reads is the drive select's address, and its
+  // mirror at 37F0 is never written.
+  TEST_ASSERT_EQUAL_HEX16(EiWrites::DRIVE_SELECT, EiChecks::STATUS);
+  TEST_ASSERT_EQUAL_HEX16(0x37F0, EiChecks::STATUS_MIRROR);
+  TEST_ASSERT_FALSE(EiWriteList::allowed(EiChecks::STATUS_MIRROR, 0x00));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_a_sound_interface_passes_and_the_printer_port_is_not_written);
@@ -309,5 +339,6 @@ int main(int, char**) {
   RUN_TEST(test_registers_that_are_one_are_not_apart);
   RUN_TEST(test_writes_that_reach_the_drive_latch_are_not_apart);
   RUN_TEST(test_the_registers_are_put_back_within_the_list);
+  RUN_TEST(test_the_registers_named_are_the_addresses_the_list_allows);
   return UNITY_END();
 }

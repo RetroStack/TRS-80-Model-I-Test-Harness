@@ -39,16 +39,17 @@
 
 #include "./EiWriteList.h"
 #include "./Probes.h"
+#include "./memory_map.h"
 
 namespace EiWrites {
 
-const uint16_t DRIVE_SELECT = 0x37E0;
-const uint16_t CASSETTE_SELECT = 0x37E4;
-const uint16_t PRINTER = 0x37E8;
-const uint16_t COMMAND = 0x37EC;  // written: a command; read: the status
-const uint16_t TRACK = 0x37ED;
-const uint16_t SECTOR = 0x37EE;
-const uint16_t DATA = 0x37EF;
+const uint16_t DRIVE_SELECT = MemoryMap::EI_DRIVE_SELECT;
+const uint16_t CASSETTE_SELECT = MemoryMap::EI_CASSETTE_SELECT;
+const uint16_t PRINTER = MemoryMap::EI_PRINTER;
+const uint16_t COMMAND = MemoryMap::EI_FDC_COMMAND;  // written: a command; read: the status
+const uint16_t TRACK = MemoryMap::EI_FDC_TRACK;
+const uint16_t SECTOR = MemoryMap::EI_FDC_SECTOR;
+const uint16_t DATA = MemoryMap::EI_FDC_DATA;
 
 const uint8_t FORCE_INTERRUPT = 0xD0;
 const uint8_t NOT_READY = 0x80;  // status bit 7
@@ -296,24 +297,21 @@ void run(Io& io, bool plug, Result& result) {
 // fitted and seen. 37E4 counts with the other writes where drive 0 was
 // there to show it.
 inline void note(const Result& result, Probes::Findings& findings) {
-  findings.note(Probes::id(Probes::EI_FLOPPY, Probes::FDC_STATUS_DRIVEN), result.statusDriven);
+  findings.note(Probes::EI_FLOPPY, Probes::FDC_STATUS_DRIVEN, result.statusDriven);
   if (result.walked) {
-    findings.note(Probes::id(Probes::EI_FLOPPY, Probes::FDC_LOW_BITS),
-                  (result.badBits & 0x0F) == 0);
-    findings.note(Probes::id(Probes::EI_FLOPPY, Probes::FDC_HIGH_BITS),
-                  (result.badBits & 0xF0) == 0);
-    findings.note(Probes::id(Probes::EI_FLOPPY, Probes::FDC_APART),
-                  result.apart && result.busyClears);
-    findings.note(Probes::id(Probes::EI_FLOPPY, Probes::FDC_WRITES_APART),
+    findings.note(Probes::EI_FLOPPY, Probes::FDC_LOW_BITS, (result.badBits & 0x0F) == 0);
+    findings.note(Probes::EI_FLOPPY, Probes::FDC_HIGH_BITS, (result.badBits & 0xF0) == 0);
+    findings.note(Probes::EI_FLOPPY, Probes::FDC_APART, result.apart && result.busyClears);
+    findings.note(Probes::EI_FLOPPY, Probes::FDC_WRITES_APART,
                   result.writesApart && ((result.drives & 1) == 0 || result.cassetteApart));
   }
   for (uint8_t drive = 0; drive < DRIVES; drive++) {
-    findings.note(Probes::id(Probes::EI_FLOPPY, (uint8_t)(Probes::FDC_DRIVE_0 + drive)),
+    findings.note(Probes::EI_FLOPPY, (uint8_t)(Probes::FDC_DRIVE_0 + drive),
                   (result.drives & (1 << drive)) != 0);
   }
   if ((result.drives & 1) != 0) {
-    findings.note(Probes::id(Probes::EI_FLOPPY, Probes::FDC_MOTOR_HOLDS), result.motorHolds);
-    findings.note(Probes::id(Probes::EI_FLOPPY, Probes::FDC_MOTOR_RELEASES), result.motorReleases);
+    findings.note(Probes::EI_FLOPPY, Probes::FDC_MOTOR_HOLDS, result.motorHolds);
+    findings.note(Probes::EI_FLOPPY, Probes::FDC_MOTOR_RELEASES, result.motorReleases);
   }
   if (result.printerAsked && result.printerSeen) {
     findings.noteBits(Probes::EI_FLOPPY, Probes::PRINTER_LOOP_0, 0x0F,

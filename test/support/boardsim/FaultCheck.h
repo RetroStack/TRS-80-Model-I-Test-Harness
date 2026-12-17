@@ -52,6 +52,28 @@ inline int dictionaryPart(const FaultDictionary::Dictionary& dictionary, const c
   return -1;
 }
 
+// Every part of every board, for suspectCount().
+const int EVERY_BOARD = -1;
+
+// How many parts are suspects: of every board, or of `board` alone.
+inline uint8_t suspectCount(const FaultDictionary::Dictionary& dictionary,
+                            const Diagnosis::Verdicts& verdicts, int board = EVERY_BOARD) {
+  uint8_t count = 0;
+  for (uint8_t i = 0; i < dictionary.partCount; i++) {
+    if (board != EVERY_BOARD) {
+      FaultDictionary::Part part;
+      FaultDictionary::partAt(dictionary, i, part);
+      if (part.board != board) {
+        continue;
+      }
+    }
+    if (Diagnosis::tallyOf(dictionary, verdicts, i).suspect != 0) {
+      count++;
+    }
+  }
+  return count;
+}
+
 // The part a fault is a fault of, as the dictionary numbers it.
 template <typename Machine>
 int faultyPart(const FaultDictionary::Dictionary& dictionary, const Machine& machine,
@@ -104,11 +126,7 @@ FaultOutcome checkFault(const FaultDictionary::Dictionary& dictionary, size_t in
           outcome.nothingElse && memcmp(which.bits, evidence.failed.bits, Probes::Set::BYTES) == 0;
     }
   }
-  for (uint8_t i = 0; i < dictionary.partCount; i++) {
-    outcome.suspects =
-        (uint8_t)(outcome.suspects +
-                  (Diagnosis::tallyOf(dictionary, verdicts, i).suspect != 0 ? 1 : 0));
-  }
+  outcome.suspects = suspectCount(dictionary, verdicts);
   Probes::Set left = evidence.failed;
   Diagnosis::removeExplained(dictionary, verdicts, left);
   outcome.allExplained = left.empty();

@@ -11,9 +11,8 @@ action installs, and no workflow may install a library on its own.
 clang-format's version is the one scripts/check.sh compares against (rule 7). CI installs
 it from requirements-ci.txt, and the generators format with the one
 .github/requirements-ci.in pins (scripts/clang_format_tool.py); a script under scripts/
-that still writes a version of its own - gen_dictionary.py's CLANG_FORMAT_VERSION, a
-source of the fault tables, until they are next written - or names one in its text, as
-make_vectors.py's docstring does, has to write the same.
+that writes a version of its own (a CLANG_FORMAT_VERSION constant), or names one in its
+text, as make_vectors.py's docstring does, has to write the same.
 
 Exit status 1 with a line per difference. Run by scripts/check.sh, rule 21.
 """

@@ -9,10 +9,9 @@
 
 #include <stdint.h>
 
-namespace BoardSim {
+#include "BoardDef.h"
 
-// "Not seen yet": the first step of a chip finds no edge, whatever the level.
-const uint8_t LEVEL_UNKNOWN = 2;
+namespace BoardSim {
 
 // A 7490: a divide-by-two and a divide-by-five, each counting on the falling
 // edge of its own clock. Wired output to clock they divide by ten.

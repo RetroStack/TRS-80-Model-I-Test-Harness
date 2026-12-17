@@ -9,6 +9,8 @@
 
 #include <stdint.h>
 
+#include "BoardDef.h"
+
 namespace BoardSim {
 
 // An FD1771 with no drive behind it: its four registers, its READY input
@@ -47,7 +49,7 @@ struct FloppyController {
     data = 0x00;
     busy = true;
     interruptRequest = true;
-    lastWrite = 2;  // not seen yet: no edge on the first step
+    lastWrite = LEVEL_UNKNOWN;
     written = 0;
   }
 
@@ -114,9 +116,9 @@ struct Monostable123 {
   void powerUp(uint64_t period) {
     periodNs = period;
     until = 0;
-    lastA = 2;
-    lastB = 2;
-    lastClr = 2;
+    lastA = LEVEL_UNKNOWN;
+    lastB = LEVEL_UNKNOWN;
+    lastClr = LEVEL_UNKNOWN;
   }
 
   bool q(uint64_t now) const {

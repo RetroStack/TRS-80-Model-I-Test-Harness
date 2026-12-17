@@ -33,9 +33,9 @@
 //   every signal of the connector the harness's cable is on, shorted to
 //     ground and to +5 V
 #include <cstdio>
-#include <cstdlib>
 #include <cstring>
 
+#include "MachineArgs.h"
 #include "boardsim/FaultCheck.h"
 
 namespace {
@@ -135,13 +135,29 @@ void runFaults(unsigned of, unsigned which) {
   }
 }
 
+struct ListParts {
+  template <typename Machine>
+  void on() {
+    listParts<Machine>();
+  }
+};
+
+struct RunFaults {
+  unsigned of;
+  unsigned which;
+
+  template <typename Machine>
+  void on() {
+    runFaults<Machine>(of, which);
+  }
+};
+
 }  // namespace
 
 int main(int argc, char** argv) {
-  const bool revG = argc >= 3 && strcmp(argv[1], "revg") == 0;
-  const bool ei = argc >= 3 && strcmp(argv[1], "ei") == 0;
-  const bool both = argc >= 3 && strcmp(argv[1], "revg+ei") == 0;
-  if (!revG && !ei && !both) {
+  const MachineArgs::Machine machine =
+      argc >= 3 ? MachineArgs::machineNamed(argv[1]) : MachineArgs::Machine::NONE;
+  if (machine == MachineArgs::Machine::NONE) {
     fprintf(stderr,
             "usage: faults <machine> <of> <which> | faults <machine> parts | "
             "faults <machine> probes        machine: revg, ei, revg+ei\n");
@@ -154,29 +170,14 @@ int main(int argc, char** argv) {
     return 0;
   }
   if (argc == 3 && strcmp(argv[2], "parts") == 0) {
-    if (revG) {
-      listParts<BoardSim::RevGMachine>();
-    } else if (ei) {
-      listParts<BoardSim::EiMachine>();
-    } else {
-      listParts<BoardSim::RevGWithEiMachine>();
-    }
+    ListParts list;
+    MachineArgs::runOn(machine, list);
     return 0;
   }
-  if (argc != 4) {
+  RunFaults run;
+  if (argc != 4 || !MachineArgs::shareOf(argv[2], argv[3], run.of, run.which)) {
     return 2;
   }
-  const unsigned of = (unsigned)atoi(argv[2]);
-  const unsigned which = (unsigned)atoi(argv[3]);
-  if (of == 0 || which >= of) {
-    return 2;
-  }
-  if (revG) {
-    runFaults<BoardSim::RevGMachine>(of, which);
-  } else if (ei) {
-    runFaults<BoardSim::EiMachine>(of, which);
-  } else {
-    runFaults<BoardSim::RevGWithEiMachine>(of, which);
-  }
+  MachineArgs::runOn(machine, run);
   return 0;
 }

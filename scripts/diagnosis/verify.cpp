@@ -15,9 +15,8 @@
 // and runs this after it has written the tables, and fails if a line is not
 // right.
 #include <cstdio>
-#include <cstdlib>
-#include <cstring>
 
+#include "MachineArgs.h"
 #include "boardsim/FaultCheck.h"
 #include "dictionaries/DictionaryEi.h"
 #include "dictionaries/DictionaryRevG.h"
@@ -42,27 +41,33 @@ void verify(const FaultDictionary::Dictionary& dictionary, unsigned of, unsigned
   }
 }
 
+struct Verify {
+  FaultDictionary::Dictionary dictionary;
+  unsigned of;
+  unsigned which;
+
+  template <typename Machine>
+  void on() {
+    verify<Machine>(dictionary, of, which);
+  }
+};
+
 }  // namespace
 
 int main(int argc, char** argv) {
-  const bool revG = argc == 4 && strcmp(argv[1], "revg") == 0;
-  const bool ei = argc == 4 && strcmp(argv[1], "ei") == 0;
-  const bool both = argc == 4 && strcmp(argv[1], "revg+ei") == 0;
-  if (!revG && !ei && !both) {
+  const MachineArgs::Machine machine =
+      argc == 4 ? MachineArgs::machineNamed(argv[1]) : MachineArgs::Machine::NONE;
+  if (machine == MachineArgs::Machine::NONE) {
     fprintf(stderr, "usage: verify revg|ei|revg+ei <of> <which>\n");
     return 2;
   }
-  const unsigned of = (unsigned)atoi(argv[2]);
-  const unsigned which = (unsigned)atoi(argv[3]);
-  if (of == 0 || which >= of) {
+  Verify run;
+  if (!MachineArgs::shareOf(argv[2], argv[3], run.of, run.which)) {
     return 2;
   }
-  if (revG) {
-    verify<BoardSim::RevGMachine>(DictionaryRevG::dictionary(), of, which);
-  } else if (ei) {
-    verify<BoardSim::EiMachine>(DictionaryEi::dictionary(), of, which);
-  } else {
-    verify<BoardSim::RevGWithEiMachine>(DictionaryRevGEi::dictionary(), of, which);
-  }
+  run.dictionary = machine == MachineArgs::Machine::REV_G ? DictionaryRevG::dictionary()
+                   : machine == MachineArgs::Machine::EI  ? DictionaryEi::dictionary()
+                                                          : DictionaryRevGEi::dictionary();
+  MachineArgs::runOn(machine, run);
   return 0;
 }

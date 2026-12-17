@@ -9,6 +9,7 @@
 #include "DiagnosisKit.h"
 #include "FloatingBus.h"
 #include "PartLookup.h"
+#include "ProbeEvidence.h"
 #include "boardsim/FaultCheck.h"
 #include "boardsim/ProbeRun.h"
 #include "dictionaries/DictionaryEi.h"
@@ -603,6 +604,11 @@ void test_a_sample_of_the_interface_faults_leads_back_to_the_part() {
   DiagnosisKit::assertSampleLeadsBack<BoardSim::EiMachine>(EI, 1500, 173, 34, 3);
 }
 
+// What the ledger asks of the evidence (ProbeEvidence.h, LedgerRead.h).
+bool answersNothing(const Evidence& evidence) {
+  return ProbeEvidence::nothingAnswers(evidence.passed, evidence.failed);
+}
+
 void test_a_machine_that_does_not_answer_is_told_from_one_with_a_fault() {
   // Nothing at the other end: every quick probe that can fail does.
   FloatingBus echo(0);
@@ -614,7 +620,7 @@ void test_a_machine_that_does_not_answer_is_told_from_one_with_a_fault() {
   Probes::probeModePort(echo, findings);
   Evidence silent = nothingKnown();
   silent.record(findings);
-  TEST_ASSERT_TRUE(Diagnosis::nothingAnswers(silent));
+  TEST_ASSERT_TRUE(answersNothing(silent));
   // And what would pass by that silence was not asked.
   TEST_ASSERT_FALSE(silent.ran(Probes::id(Probes::GAP_3000)));
   TEST_ASSERT_FALSE(silent.ran(Probes::id(Probes::CASSETTE_LATCH)));
@@ -627,16 +633,16 @@ void test_a_machine_that_does_not_answer_is_told_from_one_with_a_fault() {
   const Diagnosed withoutDecoder = diagnose(REV_G, decoderGone);
   TEST_ASSERT_TRUE(withoutDecoder.evidence.failed.has(Probes::id(Probes::ROM_DRIVEN)));
   TEST_ASSERT_TRUE(withoutDecoder.evidence.clears(Probes::id(Probes::MODE_LATCH)));
-  TEST_ASSERT_FALSE(Diagnosis::nothingAnswers(withoutDecoder.evidence));
+  TEST_ASSERT_FALSE(answersNothing(withoutDecoder.evidence));
 
   // A data line held low breaks a lot, and the machine answers.
   BoardSim::RevGMachine shorted;
   shorted.board.stickNet(shorted.bus.netOfData(7), BoardSim::L0);
-  TEST_ASSERT_FALSE(Diagnosis::nothingAnswers(diagnose(REV_G, shorted).evidence));
+  TEST_ASSERT_FALSE(answersNothing(diagnose(REV_G, shorted).evidence));
 
   BoardSim::RevGMachine healthy;
-  TEST_ASSERT_FALSE(Diagnosis::nothingAnswers(diagnose(REV_G, healthy).evidence));
-  TEST_ASSERT_FALSE(Diagnosis::nothingAnswers(nothingKnown()));
+  TEST_ASSERT_FALSE(answersNothing(diagnose(REV_G, healthy).evidence));
+  TEST_ASSERT_FALSE(answersNothing(nothingKnown()));
 }
 
 void test_the_machine_without_a_fault_has_no_suspect() {
