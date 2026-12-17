@@ -604,8 +604,9 @@ __attribute__((noinline)) void EiCheckConsole::_runCheck() {
   ControlLines::release(ControlLine::INT);
   bus.release();
   setProgressValue(100);
-  // The checks are read, not watched: a full page waits for a button.
-  setPagingMode(PAGING_WAIT_BUTTON);
+  // The checks are read, not watched: a full page waits for a button (in a
+  // run of all tests, or its time).
+  setPagingMode(resultsPaging());
 
   // The verdict first, on the LED and in the menu's mark: a full page of
   // results waits for a button, and they would wait with it.

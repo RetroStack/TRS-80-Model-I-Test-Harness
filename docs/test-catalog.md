@@ -224,7 +224,7 @@ ledger where Target says "Model I", without an interface.
 | 10 | Breadboard target | An EPROM and a static RAM on the connector as a known-good "machine" | Parts | Medium |
 | 12 | Results to SD; the report as a QR code | A report without a PC. 1.6.0 has a QR encoder (`QrCode.h`) and shows each board's link as one, which carries the ledger's states; the whole report does not fit a code a phone reads off these panels | SD, flash | Medium |
 | 13 | Known-good baseline | A healthy machine's signatures stored and compared | EEPROM or SD | Medium |
-| 15 | Run-all with stop on a failed gate | Unattended diagnosis. Designed in [architecture/test-framework.md](architecture/test-framework.md) | The test framework | High |
+| 15 | Run-all with stop on a failed gate | Unattended diagnosis. Designed in [architecture/test-framework.md](architecture/test-framework.md); 1.8.0 has its smallest form, Diagnosis's run of all tests, which stops at the first FAIL | The test framework | High |
 
 Ideas 3, 7, 11 and 14 were the same as rows of the sections above and are kept there: the
 takeover rate and the `WAIT*` round trip in D, the Expansion Interface's writes in B, the

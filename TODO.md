@@ -191,7 +191,13 @@ its upload routine, which never worked.
 Designed in `docs/`, with little or no code yet.
 
 - [ ] Test framework: a registry of tests, one result type, single-test and run-all
-      ([docs/architecture/test-framework.md](docs/architecture/test-framework.md))
+      ([docs/architecture/test-framework.md](docs/architecture/test-framework.md)). Built
+      (1.8.0): run-all in its smallest form, a mode of Diagnosis (`RunAll.h`) - SELECT runs
+      the tests in the ledger's order with TESTMod Yes, stops at the first FAIL, MENU, a test
+      that needs the operator, a held line and a test asked for twice, and is kept in EEPROM
+      and offered again after a reset. Open: the registry, test bodies apart from their
+      screens, a run of a chosen set or of tests the ledger does not ask for, "test N of M"
+      and a time estimate, a report of the run apart from the log
 - [ ] Bus ownership as a scoped, verified, counted resource
       ([docs/architecture/bus-acquisition.md](docs/architecture/bus-acquisition.md)). Built:
       one guard for every takeover (`BusScope`), a first slice of the takeover check
@@ -205,8 +211,9 @@ Designed in `docs/`, with little or no code yet.
       main menu's TESTMod row, operator-declared; with Yes a takeover is refused while `WAIT*`
       reads LOW) and the EEPROM's settings block (`SettingsStore.h`: Board Rev, the DRAM size
       chosen, TESTMod, applied at every start and shown on the Welcome page, an invalid
-      block stopping its countdown), and the tests' findings beside it (`StoredResults.h`),
-      offered on Diagnosis after a reset. Open: a role, the EI revision and the lower-case
+      block stopping its countdown), the tests' findings beside it (`StoredResults.h`),
+      offered on Diagnosis after a reset, and a run of all tests at `0040` (`RunAll.h`),
+      offered there to continue. Open: a role, the EI revision and the lower-case
       flag in EEPROM, which need fields of the design; Bus Check and Signal Gen
       asking about `WAIT*` with TESTMod Yes as `BusScope` does; several units
 - [ ] Expansion Interface tests: floppy controller, printer, RS-232, and the registers

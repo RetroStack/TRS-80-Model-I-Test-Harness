@@ -78,6 +78,15 @@ test after it.
   costs at most one result, and must be **resumable**.
 - Treat interruption as the expected case, not an error path.
 
+**What run-all does to meet them (1.8.0).** Diagnosis runs all tests (SELECT on its page,
+`RunAll.h`) only with the main menu's TESTMod row at Yes; with No or Unknown it refuses,
+says why in the log and on the page, and opens nothing - the operator steps through with
+RIGHT as before. The report says both, `Report: runAll=stopped-fail testMod=Yes`. Each
+verdict is written to EEPROM as it lands, with the run beside it (never while the bus is
+held), so a crash costs the result of the test it cut short; after a reset Diagnosis offers
+to continue, from that test. It also stops at the first FAIL, so that a fault is seen before
+more takeovers are made on top of it.
+
 **`WAIT*` held LOW.** A Z80 in a wait state does not end its machine cycle, and so never
 grants the bus. On a stock board that does no harm: `WAIT*` reaches only the Z80's pin and
 its pull-up (`R51` on Rev G), and `TEST*` switches the buffers off by itself, whatever cycle

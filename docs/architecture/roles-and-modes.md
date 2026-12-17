@@ -27,9 +27,9 @@ Part of this exists, under other names:
 
 - **The EEPROM** (1.8.0, `SettingsStore.h`): the settings block of the layout below, with
   the board revision, the DRAM size chosen and the TESTMod flag - the main menu's TESTMod
-  row, operator-declared as below - and, after it, what the tests found
-  (`StoredResults.h`), which Diagnosis offers after a reset. See "As built (1.8.0)" under the
-  layout.
+  row, operator-declared as below - and, after it, a run of all tests from Diagnosis
+  (`RunAll.h`) and what the tests found (`StoredResults.h`), which Diagnosis offers after a
+  reset. See "As built (1.8.0)" under the layout.
 
 What stays design: persisting a role in EEPROM, the CPU-socket and loop-through roles with
 their own drivers, and multi-unit coordination.
@@ -258,7 +258,10 @@ before it:
 0x0005  testMod      uint8   0 Unknown, 1 No, 2 Yes - the row's three answers
 0x0006  lowerCase    uint8   kept, FF: waits for a field of the design
 0x0007  crc8         uint8   over 0x0000..0x0006
-0x0040+              the run of all tests (C146 of the 1.8.0 work)
+0x0040  'M','R'      the run of all tests, version 1
+0x0043  phase        uint8   RunAll::Phase: 2 a run going on, 0 none, 5-10 done or stopped
+0x0044  done         uint8   the tests it has had a verdict from, bit n for TestArea n (0-6)
+0x0045  crc8         uint8   over 0x0040..0x0044
 0x0100  'M','E'      what the tests found, version 1, then the tables' hash (4 bytes)
 ```
 
@@ -283,6 +286,16 @@ generated tables: another hash is invalid (`tables`). It is written as each verd
 the cells that differ. After a reset Diagnosis offers it where it adds something on the same
 boards; until the operator answers, the session's own findings are not written over it. A
 cell that changes with every verdict lasts thousands of sessions.
+
+The run block is the design's resume cursor in its smallest form (`RunAll.h`): where a run
+of all tests is, and a bit for each test it has had a verdict from - not a nibble per test:
+the verdicts are in the results block already, which is written before it, so a reset
+between the two leaves a verdict the run runs again, never one it counts and lacks. A run
+going on is kept as one, whatever the screen it is on; at the next start Diagnosis offers
+to continue it, from the test the ledger names then (the one cut short, without a verdict).
+One that was done or stopped is kept as it ended and offers nothing. Absent or invalid is
+no run; invalid is said in the log (`Config: stored run invalid (crc), not used`) and
+written again as none.
 
 ### Handling a stale or wrong role - three layers
 

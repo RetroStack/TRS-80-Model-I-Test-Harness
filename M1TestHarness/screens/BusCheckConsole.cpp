@@ -412,10 +412,10 @@ void BusCheckConsole::_run() {
   _results = results;
 
   // The results are read, not watched. Run from the menu, a full page waits
-  // for a button. At boot it waits as long as the boot chain allows, and
-  // moves on by itself - unless something failed: then it waits for a
-  // button there too.
-  setPagingMode(_onRequest || _overallOf(results) == TestOutcome::FAIL ? PAGING_WAIT_BUTTON
+  // for a button (in a run of all tests, or its time). At boot it waits as
+  // long as the boot chain allows, and moves on by itself - unless
+  // something failed: then it waits for a button there too.
+  setPagingMode(_onRequest || _overallOf(results) == TestOutcome::FAIL ? resultsPaging()
                                                                        : pagingAtEntry);
   // Recorded again after the reset step alone only where it now finds
   // SYS_RES* held LOW, the one probe it decides: one left unanswered

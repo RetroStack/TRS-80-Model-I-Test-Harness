@@ -21,10 +21,49 @@ the ledger asks for and comes back to it. Results leave their screens: `Globals`
 probes each test noted (`recordEvidence()`, `ProbeEvidence.h`), from which the ledger works
 out which parts are cleared and which test decides most (`Diagnosis::nextTest()`).
 
-What is missing is run-all, because a test is still not a thing apart from its screen.
-`RAMTestSuiteConsole` is the UI (a `ConsoleScreen`), the navigation (`actionTaken` returns
-the next screen) and the run (`_executeOnce()` runs it inline): an orchestrator has nothing
-to call.
+What is missing is the framework, because a test is still not a thing apart from its
+screen. `RAMTestSuiteConsole` is the UI (a `ConsoleScreen`), the navigation (`actionTaken`
+returns the next screen) and the run (`_executeOnce()` runs it inline): an orchestrator has
+nothing to call. Run-all exists since 1.8.0 in a minimal form that needs none of it - the
+fallback path below, through Diagnosis - see "As built (1.8.0)".
+
+## As built (1.8.0)
+
+Run all is a mode of Diagnosis, not an orchestrator screen: the "automatic except for a few
+pauses" of the migration below, with every test on its fallback path. `RunAll.h` holds the
+decision and the stored run, host-tested (`test/test_run_all`); `DiagnosisConsole` and
+`Globals` hold the rest.
+
+- **Order and registry.** No descriptor table: the order is the ledger's
+  (`Diagnosis::nextTest()`, the suite it offers in its place), the "test" is a `TestArea`,
+  and the screen is the one RIGHT opens (`DiagnosisConsole::_openNext()`). The seven areas
+  from Bus Check to EI RAM run by themselves; Keyboard and EI Writes are the operator's.
+- **Chaining.** SELECT on the ledger's page, with TESTMod Yes, sets the run going
+  (`Globals`' `RunAll::Run`, 2 bytes: where it is, and a bit per area whose verdict landed in
+  it). Diagnosis opens the next test as RIGHT does. A verdict lands through
+  `GlobalsClass::setLastOutcome()`, the one place every test keeps one (`RunAll::land()`);
+  the sketch's `loop()` then turns the test's page into a countdown
+  (`runAllForward()`: the library's `ConsoleScreen::setAutoForward()`, the bar, "Hold
+  M:Stop") whose end is the test's own MENU, `backToDiagnosis()`. A RAM suite asks for its
+  start itself where a run opened it; a page of results turns after its time as well
+  (`resultsPaging()`).
+- **Stop rules** (`RunAll::decide()`): the first FAIL, a run MENU stopped (ABORTED) or MENU
+  on a test's page, nothing left to ask, a test that needs the operator, an area that has
+  had its verdict in this run - and, applied by Diagnosis after them, the held-line gate,
+  whose second press a run never gives. Each stop is one line in the log, `RunAll: stopped
+  at DRAM Tests (fail)`, and the page's last line.
+- **Persistence** - this design's "Result persistence" - by what exists: each verdict lands
+  in the results the store keeps (`StoredResults.h`, written by `storeChanges()` as it lands,
+  with the bus let go), and the run beside it in EEPROM at `0040`
+  ([roles-and-modes.md](roles-and-modes.md#eeprom-layout)). After a reset Diagnosis offers to
+  continue it: RIGHT restores the results and goes on from the test the ledger names, which
+  is the one the reset cut short.
+- **The report**: `Report: runAll=<idle|running|done|stopped-<why>> testMod=<Yes|No|Unknown>`.
+
+What stays design: the descriptor table and test bodies apart from their screens, a run of
+a chosen set, a run of tests the ledger does not ask for (the cassette suite, Signal Gen),
+`TestResultRecord` and its history, progress as "test N of M" and an estimate of the time,
+one report of the run apart from the log, and SD.
 
 ## The mechanism
 

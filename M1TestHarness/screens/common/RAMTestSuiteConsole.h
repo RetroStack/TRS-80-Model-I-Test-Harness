@@ -20,12 +20,13 @@
 //
 // What it does to the Model I. It overwrites the whole range, many times, and
 // holds the bus for the whole run - minutes for 48 KB - with DRAM refresh
-// running. Nothing is written before the operator has pressed RIGHT.
+// running. Nothing is written before the operator has pressed RIGHT - or
+// SELECT on Diagnosis's page, for a run of all tests (RunAll.h).
 //
 // How it runs. The memory's introduction (_executeOnce()) ends with
-// _printStartPrompt(). RIGHT asks for the run, and loop() starts it:
-// a run blocks. While it runs the console shows one line per pass, the
-// progress bar follows the passes, the LED is blue, and MENU is looked at
+// _printStartPrompt(). RIGHT asks for the run - a run of all tests that
+// opened it asks at once - and loop() starts it: a run blocks. While it runs the console shows one
+// line per pass, the progress bar follows the passes, the LED is blue, and MENU is looked at
 // between the phases of a pass - holding it stops the run, which then has no
 // verdict. Afterwards come the summary, the LED in the colour of the result,
 // one RESULT line in the log and, for a run of the whole suite, the result
@@ -163,8 +164,8 @@ class RAMTestSuiteConsole : public ConsoleScreen {
   void _finishRun(uint16_t start, unsigned long elapsedMs);
 
   // Where the screen is. The introduction waits at GATE; RIGHT asks for the
-  // run and loop() starts it; after it, and when there is nothing to run,
-  // only MENU is left.
+  // run - in a run of all tests the introduction does - and loop() starts
+  // it; after it, and when there is nothing to run, only MENU is left.
   // INTRO until the introduction has asked for RIGHT: a press before it,
   // in the moment before the screen has said what it does, starts nothing.
   // AGAIN_REQUESTED: RIGHT after a run asks for its summary again (loop()).

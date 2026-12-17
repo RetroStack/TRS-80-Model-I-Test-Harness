@@ -8,6 +8,7 @@
 
 #include "./BusScope.h"
 #include "./FlashList.h"
+#include "./RunAll.h"
 #include "./StoredResults.h"
 #include "./globals.h"
 
@@ -66,6 +67,19 @@ __attribute__((noinline)) SettingsStore::Status loadStoredSettings() {
   } else if (found != SettingsStore::Status::ABSENT) {
     sayInvalid(F("results"), found);
   }
+  // A run of all tests that the reset cut short: Diagnosis offers to go on
+  // with it (RunAll.h). Any other is no run; one that does not check out is
+  // said, and written again as none.
+  uint8_t run[RunAll::BLOCK_SIZE];
+  SettingsStore::load(eeprom, SettingsStore::RUN_AT, run, sizeof(run));
+  RunAll::Run started;
+  const SettingsStore::Status runFound = RunAll::decode(run, started);
+  if (runFound != SettingsStore::Status::VALID && runFound != SettingsStore::Status::ABSENT) {
+    sayInvalid(F("run"), runFound);
+    Globals.markUnsaved();
+  } else if (started.phase == RunAll::Phase::OFFERED) {
+    Globals.setRun(started);
+  }
 
   uint8_t block[SettingsStore::SETTINGS_SIZE];
   SettingsStore::load(eeprom, SettingsStore::SETTINGS_AT, block, sizeof(block));
@@ -110,6 +124,7 @@ __attribute__((noinline)) void storeChanges() {
   union {
     uint8_t settings[SettingsStore::SETTINGS_SIZE];
     StoredResults::Block results;
+    uint8_t run[RunAll::BLOCK_SIZE];
   } block;
   SettingsStore::encode(Globals.getStoredSettings(), block.settings);
   uint8_t written = SettingsStore::store(eeprom, SettingsStore::SETTINGS_AT, block.settings,
@@ -122,6 +137,13 @@ __attribute__((noinline)) void storeChanges() {
     written = (uint8_t)(written + SettingsStore::store(eeprom, SettingsStore::RESULTS_AT,
                                                        block.results, sizeof(block.results)));
   }
+  // A run of all tests after the results it counts on: a reset between the
+  // two leaves a verdict that the run does not count yet, which it runs
+  // again, never one it counts and does not have. One offered and not
+  // answered is the same bytes as the run stored.
+  RunAll::encode(Globals.getRun(), block.run);
+  written = (uint8_t)(written + SettingsStore::store(eeprom, SettingsStore::RUN_AT, block.run,
+                                                     sizeof(block.run)));
   if (written != 0) {
     logInfo(TX("Config: EEPROM written, %u bytes"), written);
   }

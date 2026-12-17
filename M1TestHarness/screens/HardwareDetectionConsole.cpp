@@ -124,8 +124,9 @@ void HardwareDetectionConsole::_executeOnce() {
     printStepResult(*this, used, done);
     bus.release();
     if (_onRequest) {
-      // The results are read, not watched: a full page waits for a button.
-      setPagingMode(PAGING_WAIT_BUTTON);
+      // The results are read, not watched: a full page waits for a button
+      // (in a run of all tests, or its time).
+      setPagingMode(resultsPaging());
     }
     // A set that is not recognised is shown as a warning, and logged as one.
     const bool recognised = _romType != nullptr;

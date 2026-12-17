@@ -150,9 +150,11 @@ const __FlashStringHelper* RAMTestSuiteConsole::titleOf(TestArea memory, bool wh
 }
 
 // The suite does not start by itself: it overwrites memory, and the operator
-// says when. The memory's _executeOnce() has shown what is about to be
-// tested; RIGHT asks for the run, and it starts here, in loop() - a run
-// blocks for minutes and must not be started from inside a button handler.
+// says when - except in a run of all tests from Diagnosis, which the operator
+// started with TESTMod Yes (RunAll.h). The memory's _executeOnce() has shown
+// what is about to be tested; RIGHT asks for the run, or the run of all tests
+// has, and it starts here, in loop() - a run blocks for minutes and must not
+// be started from inside a button handler.
 void RAMTestSuiteConsole::loop() {
   ConsoleScreen::loop();
 
@@ -280,7 +282,11 @@ void RAMTestSuiteConsole::_printStartPrompt() {
     printWrapped(*this, TX("SELECT: run it again and again until MENU is held (soak)."));
   }
   setTextInk(*this);
-  _phase = Phase::GATE;  // asked for: RIGHT starts it from here on
+  // Asked for: RIGHT starts it from here on - or a run of all tests, which
+  // opened it, at once (loop()).
+  _phase = RunAll::goesOn(Globals.getRun().phase) && Globals.isOpenedFromDiagnosis()
+               ? Phase::START_REQUESTED
+               : Phase::GATE;
 }
 
 void RAMTestSuiteConsole::close() {
@@ -854,8 +860,9 @@ __attribute__((noinline)) void RAMTestSuiteConsole::printLaps(ConsoleScreen& con
 
 void RAMTestSuiteConsole::_printSummary(bool clear) {
   const Summary& run = _summary;
-  // Read, not watched: a full page of it waits for a button.
-  setPagingMode(PAGING_WAIT_BUTTON);
+  // Read, not watched: a full page of it waits for a button (in a run of all
+  // tests, or its time).
+  setPagingMode(resultsPaging());
   if (clear) {
     Paging::newPage(*this);
   }

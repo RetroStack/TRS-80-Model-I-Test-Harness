@@ -182,8 +182,8 @@ The run report must carry, alongside the results themselves:
 Without those, two runs on two machines are not comparable, and a clean-looking run on an
 unmodified machine cannot be distinguished from a lucky one.
 
-**Built (1.8.0):** the first of them, for the session rather than for a run - there is no
-run-all yet. `BusCanary::Tally` counts every takeover through `BusScope` that got the bus
+**Built (1.8.0):** the first of them, for the session rather than for a run - Diagnosis's
+run of all tests (`RunAll.h`) is not counted apart. `BusCanary::Tally` counts every takeover through `BusScope` that got the bus
 and every one refused (`TEST*` read LOW already, or did not go LOW), each `TEST*` the bus
 check and the signal generator assert themselves (`countRawTakeover()`, called beside
 their `assertTestPin()`), the canary's `UNSTABLE` and `CHANGED` verdicts, and the takeovers

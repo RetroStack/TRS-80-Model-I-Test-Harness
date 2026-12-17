@@ -1,0 +1,50 @@
+name    Rev G, A12 shorted to ground, TESTMod Yes: a run of all tests stops at the held line's question and never drives it
+
+# The ledger names HW Detection next, which holds the address lines for as
+# long as it runs. RIGHT asks first where Bus Check found a line held, and
+# opens it at a second press (held-line-asks-first). A run of all tests
+# (1.8.0, RunAll.h) asks as RIGHT does, and never gives the second press: it
+# stops there, with the question's own line. The OLED images run it too
+# (HARNESS_DISPLAY=SH1106 or SSD1306): there the Bus Check's FAIL has pages
+# that wait for a button, which MENU turns before it leaves; on the main menu
+# MENU does nothing.
+
+target  model-i revg
+fault   net A12 low
+
+expect  "Diag: address stuck LOW: A12" 60000
+expect  "[ERR ] Diag: RESULT FAIL" 20000
+oled    press MENU 10
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+select  "Board Rev"
+wait    "opening screen 'Board Rev'" 5000
+select  "Rev G"
+wait    "opening screen 'Main Menu'" 5000
+select  "TESTMod"
+expect  "Config: TESTMod Unknown -> No" 5000
+select  "TESTMod"
+expect  "Config: TESTMod No -> Yes" 5000
+select  "Diagnosis"
+expect  "Ledger: next HW Detection" 20000
+wait    "Ledger: END" 5000
+# Six suspects fill more pages of 128x64 than most ledgers: UP, which does
+# nothing else there, turns them.
+oled    press UP 12
+press   SELECT
+expect  "RunAll: started" 5000
+expect  "Bus: A12 was found held, press again to drive it" 5000
+expect  "[WARN] RunAll: stopped at HW Detection (held)" 5000
+run     5000
+never   "opening screen 'HW Detection'"
+never   "Detect: START"
+
+press   MENU
+wait    "opening screen 'Main Menu'" 10000
+serial  "r"
+expect  "Report: runAll=stopped-held testMod=Yes" 10000
+expect  "Report: END" 30000
+
+rules   clean
+fights  none but A12 3ms
+refresh below 1750

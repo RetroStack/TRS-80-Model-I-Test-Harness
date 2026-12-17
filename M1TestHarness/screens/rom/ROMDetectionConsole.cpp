@@ -79,8 +79,9 @@ void ROMDetectionConsole::_executeOnce() {
   printLine(*this, TX(" done"));
 
   bus.release();
-  // The checksums are read, not watched: a full page waits for a button.
-  setPagingMode(PAGING_WAIT_BUTTON);
+  // The checksums are read, not watched: a full page waits for a button (in
+  // a run of all tests, or its time).
+  setPagingMode(resultsPaging());
   setProgressValue(100);
 
   // Three results. The ROMs are a set the library knows. Or nothing drives

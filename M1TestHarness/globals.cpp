@@ -40,6 +40,7 @@ GlobalsClass::GlobalsClass()
       _romSet(nullptr),
       _openedFromDiagnosis(false),
       _stored((uint8_t)TestMod::UNKNOWN),
+      _run(),
       _menuItem(),
       _results(),
       _heldLines(HeldLines::none()) {
@@ -315,12 +316,22 @@ void GlobalsClass::setMenuItem(MenuId menu, uint8_t index) {
 
 void GlobalsClass::setLastOutcome(TestArea area, TestOutcome outcome) {
   _results.lastOutcome[(uint8_t)area] = keptOf(outcome);
-  markUnsaved();
+  _landed(area);
 }
 
 void GlobalsClass::setLastOutcome(TestArea area, NoVerdict why) {
   _results.lastOutcome[(uint8_t)area] = keptOf(why);
+  _landed(area);
+}
+
+// A verdict has landed: stored, and in a run of all tests, where the test
+// was opened from Diagnosis, counted there (RunAll::land()). Not inlined:
+// both setLastOutcome() call it.
+__attribute__((noinline)) void GlobalsClass::_landed(TestArea area) {
   markUnsaved();
+  if (_openedFromDiagnosis) {
+    RunAll::land(_run, (uint8_t)area);
+  }
 }
 
 void GlobalsClass::clearLastOutcome(TestArea area) {
@@ -365,6 +376,23 @@ bool GlobalsClass::takeOpenedFromDiagnosis() {
 
 bool GlobalsClass::isOpenedFromDiagnosis() const {
   return _openedFromDiagnosis;
+}
+
+const RunAll::Run& GlobalsClass::getRun() const {
+  return _run;
+}
+
+void GlobalsClass::setRun(RunAll::Run run) {
+  _run = run;
+  markUnsaved();
+}
+
+bool GlobalsClass::takeRunLanded() {
+  if (_run.phase != RunAll::Phase::LANDED) {
+    return false;
+  }
+  _run.phase = RunAll::Phase::RUNNING;
+  return true;
 }
 
 const Diagnosis::Evidence& GlobalsClass::getEvidence() const {

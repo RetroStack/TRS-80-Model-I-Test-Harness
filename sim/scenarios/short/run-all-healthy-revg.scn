@@ -1,0 +1,95 @@
+name    Rev G, TESTMod Yes: SELECT on Diagnosis runs the tests the ledger names without a press, MENU stops it, and it stops at the Keyboard tester
+
+# Run all (1.8.0, RunAll.h). SELECT on the ledger's page, where no swap is
+# offered, runs the tests in the ledger's order: Diagnosis opens the test
+# NEXT names, its page counts down once it has its verdict and leads back by
+# itself, and Diagnosis opens the next - a RAM suite starts there without
+# its RIGHT. With TESTMod Unknown it is refused and nothing opens: an
+# unattended run of takeovers needs the fix (docs/constraints.md, section
+# 1). MENU during a countdown stops the run before the next test; SELECT
+# runs again, and the run stops before the Keyboard tester, which needs the
+# operator. The ROMs hold the made-up contents with Level II 1.3's sums, so
+# ROM Detection passes (ledger-elimination-sums). The OLED images run it too
+# (HARNESS_DISPLAY=SH1106 or SSD1306): in a run their pages turn after their
+# time; before one, and for MENU to land in ROM Detection's countdown, UP on
+# Diagnosis and DOWN on ROM Detection turn them, buttons that do nothing else
+# there.
+
+target  model-i revg
+rom     sums B078 DA45 4006
+
+oled    wait "opening screen 'HW Detection'" 90000
+wait    "opening screen 'Main Menu'" 90000
+select  "Board Rev"
+wait    "opening screen 'Board Rev'" 5000
+select  "Rev G"
+wait    "opening screen 'Main Menu'" 5000
+
+# TESTMod Unknown: one line says why, and nothing is opened.
+select  "Diagnosis"
+expect  "Ledger: next ROM Detection" 20000
+wait    "Ledger: END" 5000
+# The ledger fills seven pages of 128x64, which wait for a button there:
+# UP, which does nothing else there, turns them.
+oled    press UP 6
+press   SELECT
+expect  "[WARN] RunAll: refused, TESTMod is not Yes" 5000
+run     2000
+refuse  "RunAll: started"
+refuse  "ROM: START"
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+select  "TESTMod"
+expect  "Config: TESTMod Unknown -> No" 5000
+select  "TESTMod"
+expect  "Config: TESTMod No -> Yes" 5000
+
+# TESTMod Yes: ROM Detection without a press, and back to Diagnosis by
+# itself after its countdown - unless MENU is pressed during it: then the run
+# stops before the test the ledger names next.
+select  "Diagnosis"
+wait    "Ledger: END" 20000
+oled    press UP 6
+press   SELECT
+expect  "RunAll: started" 5000
+expect  "opening screen 'ROM Detection'" 5000
+expect  "[INFO] ROM: RESULT PASS" 60000
+oled    press DOWN 6
+press   MENU
+expect  "opening screen 'Diagnosis'" 10000
+expect  "Ledger: next Keyboard" 20000
+expect  "Ledger: then DRAM Tests" 5000
+expect  "[WARN] RunAll: stopped at DRAM Tests (menu)" 60000
+refuse  "DRAM: START"
+
+# SELECT runs again: the DRAM and VRAM tests one after the other, each
+# leading back by itself, and the run stops before the Keyboard tester.
+oled    press UP 6
+press   SELECT
+expect  "RunAll: started" 5000
+# On 128x64 the suite's introduction has pages, which turn after their time.
+expect  "DRAM: START range=4000-7FFF tested=FF passes=19" 60000
+expect  "[INFO] DRAM: RESULT PASS" 600000
+expect  "opening screen 'Diagnosis'" 60000
+expect  "VRAM: START range=3C00-3FFF" 120000
+expect  "[INFO] VRAM: RESULT PASS" 120000
+expect  "opening screen 'Diagnosis'" 60000
+expect  "Ledger: next Keyboard" 120000
+expect  "[WARN] RunAll: stopped at Keyboard (operator)" 120000
+refuse  "Keyboard: START"
+
+# The report says where the run is, with TESTMod: from the main menu. On
+# 128x64 the stop's line can begin a page that waits: MENU turns it, then
+# leaves, and does nothing on the main menu.
+oled    press MENU 2
+press   MENU
+wait    "opening screen 'Main Menu'" 10000
+serial  "r"
+expect  "Report: BEGIN" 5000
+expect  "Report: runAll=stopped-operator testMod=Yes" 10000
+expect  "Report: END" 30000
+atleast "minFree=" 400
+
+rules   clean
+fights  none
+refresh below 1750

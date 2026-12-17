@@ -53,6 +53,15 @@
 // lets the session's be stored over them; either way the ledger follows.
 // MENU leaves the offer for the next visit. These meanings hold only there.
 //
+// Where no swap is offered, SELECT runs all tests (RunAll.h): with TESTMod
+// Yes this page opens the test it names next without a press, each test
+// counts down on its page and leads back here by itself, until the run
+// stops - here, with the line that says where and why. With No or Unknown it
+// says what is missing and opens nothing. A run a reset cut short is offered
+// before the stored results: "A run of all tests was cut short: RIGHT
+// continues, LEFT forgets it." RIGHT keeps the results stored with it and
+// goes on; LEFT forgets the run alone, and the results are offered next.
+//
 // On the colour panels (HARNESS_BOARD_MAP) UP shows the board map: each
 // board of the table drawn with its parts in the colour of their state
 // (BoardMapView). LEFT and RIGHT change board, SELECT shows the board's
@@ -94,6 +103,9 @@ class DiagnosisConsole : public ConsoleScreen {
   Screen* _openNext();  // the test RIGHT opens
   Screen* _back();      // where MENU leads from this page
   void _showFooter();
+  void _finishPage();  // the ledger's page: SELECT's line, a run's step, the footer
+  bool _runAllowed();  // TESTMod Yes, or the run is refused, said where
+  void _runStep();     // in a run: the next test opened, or the run stopped
 
   JoystickRepeat _joystickRepeat;  // a stick held to one side steps once per interval
   // What RIGHT opens, a TestArea: the test to run again after a swap, the
@@ -114,7 +126,20 @@ class DiagnosisConsole : public ConsoleScreen {
 
 // For the tests Diagnosis opens, in their way out: Diagnosis again when this
 // one was opened from it, nullptr otherwise - the screen's own way out then.
-// Asked once.
+// Asked once. MENU held as it is asked stops a run of all tests.
 Screen* backToDiagnosis();
+
+// From loop(), once a test Diagnosis opened in a run of all tests has its
+// verdict and has said what it found: the test's page counts down - its bar,
+// "Hold M:Stop" in the footer, or in the title and with "Next screen in 5 s"
+// on the panels without one - and leads back to Diagnosis as its MENU does
+// (the library's auto-forward). Any press goes back at once; MENU stops the
+// run.
+void runAllForward();
+
+// How a test's results page: read, not watched - a full page waits for a
+// button; in a run of all tests for a button or its time, so that the run
+// goes on with nobody there.
+ConsolePagingMode resultsPaging();
 
 #endif  // DIAGNOSIS_CONSOLE_H

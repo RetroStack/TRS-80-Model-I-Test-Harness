@@ -25,8 +25,9 @@ expect  " libraryId=" 5000
 expect  "Report: display=ST7796S 480x320 480x320 refresh=OCR2A:200 joystick=0" 5000
 expect  "Report: target=Model I board=Unknown lowerCase=No dramSize=16KB assumed dramDetected=0KB" 5000
 expect  "Report: charGen=not written charMode=not written" 5000
-# What the operator says of the TESTMod fix (1.8.0): not said yet.
-expect  "Report: testMod=Unknown" 5000
+# No run of all tests from Diagnosis, and what the operator says of the
+# TESTMod fix, which a run needs (1.8.0): not said yet.
+expect  "Report: runAll=idle testMod=Unknown" 5000
 # What the session learnt (1.8.0): no line held, the size not chosen, and
 # no lines that follow each other; no answer on Test Screens and the boards
 # that fit what HW Detection saw; and the ROM set it recognised, none of the

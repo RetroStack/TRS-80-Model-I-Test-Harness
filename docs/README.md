@@ -64,7 +64,8 @@ to build may depend on an unresolved Spike.** Read it before trusting a document
 
 - **Adding a test?** `constraints.md`, then the checklists at the end of
   `architecture/current-app.md` - a screen, a test area, a probe, a scenario - for what is
-  built today. Run-all is designed in `architecture/test-framework.md`; ideas are in
+  built today. Run-all is designed in `architecture/test-framework.md`, which says what of
+  it Diagnosis has built (1.8.0); ideas are in
   `test-catalog.md`.
 - **Working on hardware or a new plug position?** `architecture/roles-and-modes.md`.
 - **Touching anything timing-sensitive, the LED, or `Model1.begin()`?**
@@ -161,7 +162,8 @@ their chips (`KeyboardEvidence.h`); the RS-232 card's ports read (`Rs232Check.h`
 in the RAM suites (`Soak.h`). All of it has run on the simulated bench
 ([simulated-bench.md](simulated-bench.md)) and on no machine.
 
-**What does not exist.** Any run-all; any port I/O beyond port `0xFF` (the library's
+**What does not exist.** Any run-all but Diagnosis's (SELECT, 1.8.0: the ledger's tests in
+its order, `RunAll.h`); any port I/O beyond port `0xFF` (the library's
 `Cassette` class reads and writes it through `Model1::readIO`/`writeIO` for the video and
 cassette menus and the song player, and hardware detection's quick probe writes it with
 `writeIO` and reads it with a settled cycle of its own) and the reads of ports `E8`-`EF`

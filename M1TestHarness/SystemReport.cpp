@@ -78,9 +78,11 @@ void logSystemReport() {
           Text::yesNo(Globals.getHasLowerCaseMod()), Globals.getDRAMSizeKB(), dramSizeAssumedText(),
           Globals.getDetectedDRAMSizeKB());
   logInfo(TX("Report: charGen=%S charMode=%S"), charGen, charMode);
-  // What the operator says of the TESTMod fix (1.8.0), on a line of its own:
-  // a run of all tests will say its state on it too.
-  logInfo(TX("Report: testMod=%S"), Globals.getTestModString());
+  // Where a run of all tests from Diagnosis is, and what the operator says
+  // of the TESTMod fix, which it runs only with (1.8.0; RunAll.h).
+  const RunAll::Phase run = Globals.getRun().phase;
+  logInfo(TX("Report: runAll=%S%S testMod=%S"), RunAll::stopped(run) ? F("stopped-") : F(""),
+          (const __FlashStringHelper*)RunAll::wordOf(run), Globals.getTestModString());
   // What the session learnt that changes what the harness does: the lines
   // the last Bus Check found held - the screens that drive them ask twice,
   // with the flags above them in control= (HeldLines.h) - and whether the

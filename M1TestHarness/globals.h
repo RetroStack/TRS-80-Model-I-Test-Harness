@@ -16,6 +16,7 @@
 #include "./HeldLines.h"
 #include "./PackedTexts.h"
 #include "./ProbeEvidence.h"
+#include "./RunAll.h"
 #include "./SettingsStore.h"
 #include "./StoredResults.h"
 #include "./SwapCheck.h"
@@ -179,6 +180,16 @@ class GlobalsClass {
   bool takeOpenedFromDiagnosis();
   bool isOpenedFromDiagnosis() const;
 
+  // A run of all tests from Diagnosis (RunAll.h): where it is, and the tests
+  // it has had a verdict from. Kept in EEPROM with what the tests found
+  // (storeChanges()): setRun() marks it unsaved. The verdict of a test
+  // Diagnosis opened lands in it (setLastOutcome()); takeRunLanded() asks
+  // once whether one has, for the test's countdown (runAllForward(),
+  // DiagnosisConsole.h).
+  const RunAll::Run& getRun() const;
+  void setRun(RunAll::Run run);
+  bool takeRunLanded();
+
   // What the tests have found out about the machine so far, probe by probe:
   // what the Diagnosis screen eliminates with (Diagnosis.h). It is about one
   // machine, and the operator clears it for the next one. Setting the board
@@ -246,7 +257,8 @@ class GlobalsClass {
 
  private:
   void _forgetEvidence();
-  void _forgetSwap();  // a swap being judged is dropped, and logged
+  void _landed(TestArea area);  // a verdict, for a run of all tests
+  void _forgetSwap();           // a swap being judged is dropped, and logged
   // What does not hold for the board as set now is dropped; `setting` names
   // the setting that changed, for the log.
   void _forgetForBoard(const __FlashStringHelper* setting);
@@ -260,7 +272,8 @@ class GlobalsClass {
   bool _dramSizeChosen;                // set by the operator, not by detection
   const __FlashStringHelper* _romSet;  // see getRomSet()
   bool _openedFromDiagnosis;           // see setOpenedFromDiagnosis()
-  uint8_t _stored;  // TESTMod in bits 0-1, markUnsaved()'s and setResultsOffered()'s bits
+  uint8_t _stored;   // TESTMod in bits 0-1, markUnsaved()'s and setResultsOffered()'s bits
+  RunAll::Run _run;  // see getRun()
   uint8_t _menuItem[MENU_ID_COUNT];
   // What the tests found - the evidence, the results, a swap, what HW
   // Detection saw, the lines that follow each other, the answer on Test

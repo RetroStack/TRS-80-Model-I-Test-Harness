@@ -50,7 +50,7 @@ select  "About"
 wait    "opening screen 'About'" 5000
 press   RIGHT
 expect  "Report: target=not set board=Rev G lowerCase=No dramSize=16KB dramDetected=0KB" 10000
-expect  "Report: testMod=Yes" 5000
+expect  "Report: runAll=idle testMod=Yes" 5000
 expect  "Report: held address=0000 data=00 control=0000 dramChosen=Yes" 5000
 expect  "Report: END" 10000
 # Applied at the start, they were not written again: the bytes are the same.

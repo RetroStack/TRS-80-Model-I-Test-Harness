@@ -106,7 +106,7 @@ new, which makes it a minor version.
   stored settings applied` and each setting it changes. TESTMod, after Board Rev, is
   whether the board has the TESTMod fix - `Unknown` until you say; with `Yes` a screen
   does not take the bus while `WAIT*` reads LOW. The report has a line of its own for it,
-  `Report: testMod=` (Screens and messages, Report and log format, below).
+  `Report: runAll=idle testMod=Yes` (Screens and messages, Report and log format, below).
 
 - **Settings that do not check out stop the start.** Where the kept settings cannot be read,
   the Welcome page says "Settings invalid." and waits for a button instead of counting down
@@ -120,6 +120,16 @@ new, which makes it a minor version.
   forgets them." RIGHT and the ledger, the menus' marks and the report read as before the
   reset; LEFT and they are this start's alone. Until you answer, what the start finds is not
   stored. It asks only where they add something, on the boards they were found on.
+
+- **SELECT on Diagnosis's page runs all tests**, where no swap is offered (it did nothing
+  there): with TESTMod Yes, the tests the ledger names one after the other, each leading back
+  to Diagnosis by itself after a five-second countdown, until the first FAIL, MENU, a test
+  that needs you or a held line stops it. **A RAM suite then starts without its RIGHT** - the
+  one place where it does - and a page of results turns after its time as well as at a
+  button. With TESTMod No or Unknown, SELECT says what is missing and opens nothing. A run a
+  reset cut short is offered at the next visit, before the stored results. The log has
+  `RunAll:` lines, a new tag, and the report's `Report: testMod=` line is `Report: runAll=idle
+  testMod=Yes` (Screens and messages, Report and log format, below).
 
 ### What could harm a machine
 
@@ -866,6 +876,25 @@ new, which makes it a minor version.
   session's are stored over them. Target and the lines Bus Check found held are not kept.
   The swap page's "Leave the harness on: it remembers what failed." holds after a reset too.
 
+- Run all from Diagnosis (`RunAll.h`; the test framework's run-all in its smallest form,
+  `docs/architecture/test-framework.md`, "As built"). SELECT on the ledger's page, where no
+  swap is offered (`SEL:All`, "SELECT: run all tests."), opens the test NEXT names as RIGHT
+  does; once its verdict has landed its page counts down five seconds - the bar, `Hold
+  M:Stop` in the footer, on the 128x64 panels in the title with "Next screen in 5 s" - and
+  leads back as its MENU does, and Diagnosis opens the next. It runs only with TESTMod Yes
+  (constraints, section 1: an unattended run of takeovers needs the fix); with No or
+  Unknown "Run all needs TESTMod Yes, in the main menu." and nothing opens. It stops at the
+  first FAIL, at MENU on a test's page or a run MENU stopped, before the Keyboard tester and
+  EI Writes, before a test it has run already, and where the held-line question asks - a
+  run never gives the second press - each with the page's last line, "Run all stopped at
+  DRAM Tests (fail).", or "Run all: done." where nothing is left to ask. A RAM suite starts
+  by itself in a run: RAMTestSuiteConsole's rule that it never does, and the guide's, now
+  say "except in a run of all tests from Diagnosis". Pages of results that wait for a button
+  wait for their time too while a run goes on. The run is kept in the EEPROM beside the
+  results, at `0040`: after a reset Diagnosis asks "A run of all tests was cut short: RIGHT
+  continues, LEFT forgets it." before the stored results - RIGHT keeps them and goes on from
+  the test the reset cut short, LEFT forgets the run alone. 2 bytes of RAM.
+
 - The Welcome page shows what the start found kept (`WelcomeConsole`, which takes
   `loadStoredSettings()`'s answer): `Kept: board Rev G, DRAM 16KB, TESTMod Yes` under the
   version on the colour panels, in the blank line that was there; "Settings invalid." in
@@ -1060,8 +1089,14 @@ new, which makes it a minor version.
   processor's register GPIOR0 keeps it until the next reset. `restart-without-reset` expects
   both; `boot-revg` never sees the warning.
 
-- `Report: testMod=Unknown|No|Yes`, a line of its own after `charGen=`: what the operator
-  says of the TESTMod fix. `Config: TESTMod No -> Yes`, `Config: stored settings applied`,
+- `Report: runAll=idle|running|done|stopped-<why> testMod=Unknown|No|Yes`, a line of its
+  own after `charGen=`: where Diagnosis's run of all tests is - `stopped-fail`,
+  `stopped-menu`, `stopped-operator`, `stopped-held`, `stopped-again` - and what the operator
+  says of the TESTMod fix, which a run needs. The run's lines carry a new tag: `RunAll:
+  started`, `[WARN] RunAll: refused, TESTMod is not Yes`, `[WARN] RunAll: stopped at DRAM
+  Tests (fail)`, `RunAll: done`, and after a reset `RunAll: offered`, `RunAll: continued` or
+  `RunAll: forgotten`; `Config: stored run invalid (crc), not used` where its block does
+  not check out. `Config: TESTMod No -> Yes`, `Config: stored settings applied`,
   `Config: stored settings invalid (...), not used` and `Config: EEPROM written, 2 bytes` are new
   lines, and `Bus: not taken (<who>), WAIT* is LOW: the Z80 cannot let go`.
 
@@ -1427,6 +1462,16 @@ new, which makes it a minor version.
   reset - in the OLED set too, whose heap and stack it holds to ram-ledger-report's
   figures. `stored-results-forgotten`: LEFT, the start's ledger and report, and a second
   reset offers nothing.
+
+- `run-all-healthy-revg`: TESTMod Unknown refuses and opens nothing; with Yes ROM Detection
+  runs without a press and MENU during its countdown stops the run before the DRAM tests;
+  SELECT again runs DRAM and VRAM Tests, each back at Diagnosis by itself, and stops before
+  the Keyboard tester; the report says `runAll=stopped-operator testMod=Yes`.
+  `run-all-fail-resumed`: Z19's output open - the Mega reset during the DRAM suite; RIGHT on
+  the offer, the ledger as before, the suite again, its FAIL stops the run and no VRAM test
+  starts. `run-all-held-line`: A12 held - the run stops at HW Detection's question, which it
+  never answers. `about-report`, `marks-after-left`, `settings-kept` and
+  `testmod-wait-refused` expect `Report: runAll=idle testMod=`.
 
 - `stored-settings-at-start`: Rev D kept on a Rev G - the start applies it and HW Detection
   says it does not fit; then a programmer's byte makes the block invalid

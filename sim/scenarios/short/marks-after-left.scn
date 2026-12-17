@@ -42,7 +42,7 @@ wait    "opening screen 'Main Menu'" 5000
 select  "About"
 wait    "opening screen 'About'" 5000
 press   RIGHT
-expect  "Report: testMod=Unknown" 10000
+expect  "Report: runAll=idle testMod=Unknown" 10000
 expect  "Report: busCheck=none detection=none dram=none vram=none" 5000
 expect  "Report: rom=none eiCheck=none eiRam=none" 5000
 expect  "Report: keyboard=none eiWrites=none" 5000

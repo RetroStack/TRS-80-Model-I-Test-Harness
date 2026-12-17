@@ -205,8 +205,11 @@ What it changes:
   LOW - and the screens take the bus again.
 - **No** or **Unknown** - they take it with a caution, as on a Model I as it left the
   factory (Bus Check, below).
+- **Run all** in Diagnosis runs only with **Yes**: an unattended run of many takeovers is
+  what the fix is for ([Diagnosis](#diagnosis), "Run all").
 
-The report says what you set, `Report: testMod=Yes`.
+The report says what you set, with where a run of all tests is: `Report: runAll=idle
+testMod=Yes`.
 
 ## Target
 
@@ -572,6 +575,49 @@ place, which go through every cell where hardware detection tries a few, and EI 
 there is an Expansion Interface; once they have run, "NEXT: nothing is left to ask." There
 is one NEXT line, and RIGHT opens what it names.
 
+**RUN ALL** (1.8.0). Where no swap is offered, **SELECT** runs the tests one after the
+other without a press, in the order NEXT names them: the page says "SELECT: run all
+tests.", the footer `SEL:All` where it has the room. Diagnosis opens the test NEXT names,
+as RIGHT does; once that test has its verdict, its page counts down five seconds - the bar
+fills, the footer says `Hold M:Stop` (on the 128x64 panels the title, and "Next screen in
+5 s") - and leads back here, which opens the next. A RAM test starts by itself there, and
+only there: from its menu nothing is written before your RIGHT. A page of results that
+fills the panel turns after its time as well as at a button, so that the run goes on with
+nobody there. Any other button on a test's page comes back here at once, and the run goes
+on. A Bus Check it opens - on a ledger with nothing recorded - waits its five seconds for
+RESET, as at the start, and nobody pressing it is INCONCLUSIVE, as there.
+
+**Run all needs TESTMod Yes.** Each test takes the bus, and on a Model I without the
+[TESTMod](#testmod) fix any takeover can go wrong: a run of many of them with nobody there
+is a gamble the fix is for. With No or Unknown, SELECT says "Run all needs TESTMod Yes, in
+the main menu." and opens nothing; the log says `RunAll: refused, TESTMod is not Yes`. RIGHT
+still opens one test at a time.
+
+It stops with a last line on the page, "Run all stopped at DRAM Tests (fail).", and in the
+log `RunAll: stopped at DRAM Tests (fail)`, where:
+
+| Word | It stopped |
+| --- | --- |
+| fail | at the first test that FAILs: you see it before anything else runs |
+| menu | at MENU: pressed on a test's page, its countdown too, or held to stop a RAM test. The test named is the one MENU stopped, or the next |
+| operator | before the Keyboard tester or EI Writes, which need you |
+| held | before a test that would drive a line the last Bus Check found held: the question RIGHT asks is on the page, and a run never gives the second press. RIGHT twice goes ahead |
+| again | before a test it has run already: one that was INCONCLUSIVE, or could not take the bus, and that NEXT names again |
+
+Where NEXT has nothing left to ask, "Run all: done." (`RunAll: done`). From there RIGHT
+opens one test at a time, and SELECT runs again.
+
+What each test finds is kept as its verdict lands, and the run with it. **After a reset in
+the middle of a run** - a crash, the Mega's button, a terminal opening the port - the first
+visit to Diagnosis asks, before the stored results: "A run of all tests was cut short:
+RIGHT continues, LEFT forgets it." RIGHT keeps the results stored with it, as RIGHT on
+their own question does, and goes on - still only with TESTMod Yes - from the test NEXT
+names then: the one the reset cut short, which has no verdict, first. LEFT forgets the run
+and nothing else: the stored results are asked about next, as after any reset. MENU leaves
+both for the next visit. A run that was done or stopped is not offered. The report says
+where a run is: `Report: runAll=running testMod=Yes` - `idle`, `running`, `done`, or
+`stopped-` and the word above.
+
 The two tests that need you - the [keyboard](#keyboard), every key pressed, and
 [EI Writes](#ei-writes), which writes to the interface once you agree - are named only where
 no other test would decide anything, and after those RAM tests. A swap is offered beside
@@ -687,7 +733,9 @@ keeps running, so memory outside the range is not lost by the test itself - but 
 has been stopped mid-program and will not go on sensibly.
 
 1. The first page says what will be tested and which ICs hold which bit. **Nothing is
-   written until you press RIGHT.** MENU goes back with the memory untouched.
+   written until you press RIGHT** - except in a run of all tests from Diagnosis, which you
+   started with SELECT, and which starts it by itself ([Diagnosis](#diagnosis), "Run all").
+   MENU goes back with the memory untouched.
 2. While it runs, each pass is one line: its name, a dot for each stage, and PASS or FAIL
    with the number of wrong reads. **Hold MENU to stop**; a stopped run has no verdict, and
    shows and logs what its passes counted until then, chip by chip.
@@ -1118,7 +1166,7 @@ shown with "the bus is not reliable right now", and the log's `RESULT` ends `, R
   same, how the firmware was built (`path=`, and the library's commit, `libraryId=`), what
   each test said when it last ran - `skipped` or `aborted` for a run without a verdict -
   whether the harness started without a reset (`startedWithoutReset=`, below), what you said
-  of the TESTMod fix (`testMod=`), what the
+  of the TESTMod fix and where a run of all tests is (`runAll= testMod=`), what the
   session found out (the lines Bus Check found held and those it found following
   each other, the ROM set, the board revisions that fit what HW Detection saw, your answer on
   Test Screens) and how often the

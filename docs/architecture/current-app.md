@@ -62,7 +62,9 @@ the run, the stop and the summary; the subclasses say which range and which ICs.
 soak (SELECT at the start) runs the whole suite lap after lap in the same screen.
 MENU leads from every screen to the menu it was opened from; from a test that Diagnosis
 opened (RIGHT), back to Diagnosis (`backToDiagnosis()`, a mark in `Globals` that the main
-menu clears).
+menu clears). In a run of all tests (SELECT on Diagnosis, `RunAll.h`, 1.8.0) Diagnosis opens
+each test itself, and a test's page leads back once its verdict has landed: the sketch's
+`loop()` arms the library's auto-forward on it (`runAllForward()`), which ends in that MENU.
 
 ## Who takes the bus
 
@@ -135,7 +137,10 @@ Diagnosis has offered it (`resultsOffered()`): `storedResults()` asks whether it
 anything on the boards that are set (`StoredResults::offers()`), and RIGHT on the offer adds
 it to the session's (`restoreResults()`), LEFT lets the session's be stored over it. Target,
 the lower-case modification and the lines the last Bus Check found held start afresh with
-every reset.
+every reset. A run of all tests is two bytes beside them (`RunAll::Run`: where it is, a bit
+for each test whose verdict landed in it, set by `setLastOutcome()` for a test Diagnosis
+opened), stored after the results at `0040` and offered by Diagnosis after a reset that cut
+it short.
 
 Four things outlive screens outside `Globals`, each private to the file that uses it: what
 the start of the ROM read at the last takeover (`busCanaryKnown`, `BusScope.cpp`; forgotten
@@ -176,6 +181,7 @@ without an Arduino dependency, which the host tests compile as it is:
 | `SerialCommands.h` | What a character typed on the serial port does: `r` the report, only from a menu with no bus held, `?` the list, anything else nothing | The sketch's `loop()` |
 | `StoredResults.h` | What the tests found as the EEPROM keeps it: one `Results` in Globals, the boards it was found on, the block it makes and reads; what RIGHT on Diagnosis's offer adds to the session's, and whether it adds anything at all | `Globals`; `SettingsStore.cpp`, for the store and Diagnosis's offer |
 | `SettingsStore.h` | The EEPROM's blocks, each with its magic, version and crc8, made and read as bytes: the settings (board revision, DRAM size chosen, TESTMod), the results' header with the tables' hash, the run's room at `0040`; why a block is absent or invalid; writing only the bytes that differ | `SettingsStore.cpp` (setup() and loop()) |
+| `RunAll.h` | A run of all tests from Diagnosis: where it is, the tests it has had a verdict from, what it does at each visit of Diagnosis - the next test, or a stop and why - and its block at `0040` | `Globals`, Diagnosis, `SettingsStore.cpp`, the report |
 | `Probes.h`, `ProbeEvidence.h` | A probe is one yes or no about the machine. The quick probes, as templates over a bus; what each test's own result is in probes | HW Detection; Bus Check, the RAM suites, ROM detection |
 | `BusLineCheck.h`, `ControlLine.h`, `HeldLines.h` | The bus check's verdict on each line, as templates over the pins (the fault tables run the same code on the board models); the control lines in one order; the lines the last run found held, and which screens may still drive them | Bus Check; HW Detection, the RAM suites, Keyboard |
 | `Diagnosis.h`, `FaultDictionary.h`, `LedgerText.h` | Elimination over a fault dictionary: what a pass clears, what a failure suspects, which test to run next. Reading the generated tables. The ledger's words | `Ledger.cpp`, Diagnosis |
@@ -232,9 +238,9 @@ the blocks they may reach, `BusListener` without), `ControlLines.{h,cpp}`,
 `StatusLed.h`, `ConsoleStyle.h`, `ConsoleAccess.h` (what several consoles do alike, as free
 functions), `Texts.{h,cpp}`, `Log.{h,cpp}` (the harness's log calls, through `Globals.logger`;
 `globals.h` includes it), `SystemReport.{h,cpp}` (the report About writes to the log),
-`SettingsStore.cpp` (the EEPROM under `SettingsStore.h` and `StoredResults.h`: the settings
-read at the start, the results checked there and offered by Diagnosis, both written when
-they have changed),
+`SettingsStore.cpp` (the EEPROM under `SettingsStore.h`, `StoredResults.h` and `RunAll.h`:
+the settings read at the start, the results and a run checked there and offered by
+Diagnosis, all written when they have changed),
 `FreeRam.{h,cpp}` (free RAM now, and the least since the start), `Buttons.h`, `ScreenFactory.h`,
 `MemoryDump.{h,cpp}`, `AutoForward.h`, `Ledger.{h,cpp}` (the ledger read from `Globals` for
 the screen and for the log), `EdgePin39.h` (the one place that names connector pin 39).
@@ -302,8 +308,8 @@ Each list names the files a change touches and the documents that follow it.
 
 ## What is not here
 
-No test registry and no run-all ([test-framework.md](test-framework.md)), no persistence
-but the settings,
+No test registry, and run-all only as Diagnosis's mode ([test-framework.md](test-framework.md),
+"As built"), no persistence but the settings, what the tests found and a run of all tests,
 no SD card use, no Expansion Interface tests beyond its clock, its interrupt line, its RAM,
 EI Writes and a read of the RS-232 card ([ei-test-design.md](ei-test-design.md)), no roles
 ([roles-and-modes.md](roles-and-modes.md)). The backlog is [`../../TODO.md`](../../TODO.md).

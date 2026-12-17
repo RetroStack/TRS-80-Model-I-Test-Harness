@@ -20,6 +20,7 @@
 #include "./config.h"
 #include "./globals.h"
 #include "./screens/WelcomeConsole.h"
+#include "./screens/diagnosis/DiagnosisConsole.h"
 
 // Arduino IDE helper - include all source files
 #include "./arduino_ide_includes.h"
@@ -333,6 +334,9 @@ void answerSerial() {
 void loop() {
   M1Shield.loop();
   answerSerial();
-  // A setting changed: stored, with the bus let go (globals.h).
+  // In a run of all tests, a verdict: the test counts down to Diagnosis.
+  runAllForward();
+  // A setting changed, or a verdict: stored, with the bus let go
+  // (globals.h).
   storeChanges();
 }

@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <M1Shield.h>
 
+#include "../../AutoForward.h"
 #include "../../BoardRevision.h"
 #include "../../BridgedLines.h"
 #include "../../Buttons.h"
@@ -15,6 +16,7 @@
 #include "../../LedgerText.h"
 #include "../../Notices.h"
 #include "../../RevisionHints.h"
+#include "../../RunAll.h"
 #include "../../ScreenFactory.h"
 #include "../../TargetMemory.h"
 #include "../../Texts.h"
@@ -632,20 +634,28 @@ void DiagnosisConsole::_executeOnce() {
     return;
   }
 #endif
-  // The ledger is read, not watched: a full page waits for a button.
-  setPagingMode(PAGING_WAIT_BUTTON);
+  // The ledger is read, not watched: a full page waits for a button - in a
+  // run of all tests for a button or its time.
+  setPagingMode(resultsPaging());
 
-  // After a reset, the results stored before it first, where they add
-  // something: the page asks, and the ledger follows the answer.
-  if (_mode == Mode::LEDGER && Globals.resultsOffered() && storedResults(StoredAnswer::ASK)) {
-    _mode = Mode::OFFER;
-    logInfo(TX("Ledger: stored results offered"));  // before a page that can wait
-    printWrappedIn(*this, Ink::PROMPT,
-                   TX("Stored results from before the reset: RIGHT keeps them, LEFT forgets "
-                      "them."));
-    const __FlashStringHelper* buttons[] = {Hint::back(), F("LT:Forget"), F("RT:Keep")};
-    showHints(*this, buttons, countOf(buttons));
-    return;
+  // After a reset, a run of all tests it cut short, and the results stored
+  // before it, where they add something: the page asks, and the ledger
+  // follows the answer. The run first: going on with it keeps the results.
+  if (_mode == Mode::LEDGER) {
+    const bool run = Globals.getRun().phase == RunAll::Phase::OFFERED;
+    if (run || (Globals.resultsOffered() && storedResults(StoredAnswer::ASK))) {
+      _mode = Mode::OFFER;
+      // Before a page that can wait.
+      logInfo(run ? TX("RunAll: offered") : TX("Ledger: stored results offered"));
+      printWrappedIn(*this, Ink::PROMPT,
+                     run ? TX("A run of all tests was cut short: RIGHT continues, LEFT forgets "
+                              "it.")
+                         : TX("Stored results from before the reset: RIGHT keeps them, LEFT "
+                              "forgets them."));
+      const __FlashStringHelper* buttons[] = {Hint::back(), F("LT:Forget"), F("RT:Keep")};
+      showHints(*this, buttons, countOf(buttons));
+      return;
+    }
   }
 
   // Whose parts: the main board that is set, an Expansion Interface's, or
@@ -678,7 +688,7 @@ void DiagnosisConsole::_executeOnce() {
     _next = (uint8_t)TestArea::BUS_CHECK;
     Ledger::logEmpty();
     printPrompt(*this, Text::pressMenuForBack());
-    _showFooter();
+    _finishPage();
     return;
   }
 
@@ -735,14 +745,80 @@ void DiagnosisConsole::_executeOnce() {
   if (_offerFrom != SwapCheck::NO_PART) {
     printWrapped(*this, Sentence().add(TX("SELECT: swap ")).add(page.offer));
   }
+  _finishPage();
+}
+
+// The end of the ledger's page: SELECT's run of all tests where no swap is
+// offered and there is a test to run, a run's next step, and the footer.
+// Out of line: under it, nothing of the frame the ledger was read in.
+__attribute__((noinline)) void DiagnosisConsole::_finishPage() {
+  if (_offerFrom == SwapCheck::NO_PART && _next != SwapCheck::NO_AREA) {
+    printWrapped(*this, TX("SELECT: run all tests."));
+  }
   _showFooter();
+  if (RunAll::goesOn(Globals.getRun().phase)) {
+    _runStep();
+  }
+}
+
+// A run of all tests at Diagnosis (RunAll.h), at the end of the ledger's page
+// or at SELECT: the test the ledger names opened, as RIGHT opens it - asked
+// first where it would drive a line found held, and then the run stops
+// there: it never gives the second press - or the run stopped, or done, in
+// the log and as the page's last line.
+__attribute__((noinline)) void DiagnosisConsole::_runStep() {
+  static_assert(RunAll::NO_AREA == SwapCheck::NO_AREA, "nothing to ask, alike");
+  RunAll::Run run = Globals.getRun();
+  const RunAll::Step step = RunAll::decide(run, _next, Globals.getResults().lastOutcome);
+  run.phase = step.phase;
+  if (step.phase == RunAll::Phase::RUNNING) {
+    // As RIGHT. M1Shield switches once this screen's call has returned.
+    Screen* test = actionTaken(BUTTON_RIGHT, 0, 0);
+    if (test != nullptr) {
+      M1Shield.setScreen(test);
+      return;
+    }
+    if (!_heldLineGate.waitsOn((int8_t)_next)) {
+      return;  // no room for the test: makeScreen() has said so
+    }
+    run.phase = RunAll::Phase::HELD;  // the gate's question is on the page
+  }
+  Globals.setRun(run);
+  if (run.phase == RunAll::Phase::DONE) {
+    logInfo(TX("RunAll: done"));
+    printWrappedIn(*this, Ink::TEXT, TX("Run all: done."));
+    return;
+  }
+  const __FlashStringHelper* name = Ledger::areaName((TestArea)step.area);
+  const __FlashStringHelper* why = (const __FlashStringHelper*)RunAll::wordOf(run.phase);
+  logWarn(TX("RunAll: stopped at %S (%S)"), name, why);
+  setInk(*this, Ink::WARN);
+  printWrapped(
+      *this,
+      Sentence().add(TX("Run all stopped at ")).add(name).add(F(" (")).add(why).add(F(").")));
+}
+
+// Run all runs only with TESTMod Yes (docs/constraints.md, section 1).
+// Otherwise one line in the log and one on the page - on a page of its own
+// on the small panels, as the held-line question - say why and what to do,
+// and nothing is opened: RIGHT still opens the next test.
+__attribute__((noinline)) bool DiagnosisConsole::_runAllowed() {
+  if (Globals.getTestMod() == TestMod::YES) {
+    return true;
+  }
+  logWarn(TX("RunAll: refused, TESTMod is not Yes"));
+  if (isSmallDisplay()) {
+    Paging::newPage(*this);
+  }
+  printPrompt(*this, TX("Run all needs TESTMod Yes, in the main menu."));
+  return false;
 }
 
 // The footer once the ledger has been read: RIGHT only where it opens a
-// test, SELECT only where a swap is offered (conventions 2.4), DOWN and UP
-// where there are parts - the first four, five where the panel has the room,
-// three while RIGHT asks again (Notices::hintsShown()). The page says all of
-// them.
+// test, SELECT where a swap is offered - or else, with a test to open, runs
+// all (conventions 2.4) - DOWN and UP where there are parts: the first four,
+// five where the panel has the room, three while RIGHT asks again
+// (Notices::hintsShown()). The page says all of them.
 void DiagnosisConsole::_showFooter() {
   const __FlashStringHelper* buttons[5] = {Hint::back(), diagnosisClearHint()};
   uint8_t count = 2;
@@ -754,6 +830,8 @@ void DiagnosisConsole::_showFooter() {
   }
   if (_offerFrom != SwapCheck::NO_PART) {
     buttons[count++] = F("SEL:Swap");
+  } else if (_next != SwapCheck::NO_AREA) {
+    buttons[count++] = F("SEL:All");  // run all tests
   }
   if (_parts) {
     buttons[count++] = F("DN:Parts");
@@ -775,16 +853,35 @@ Screen* DiagnosisConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t
   if (isJoystickRepeat(action, _joystickRepeat)) {
     return nullptr;  // a joystick held to one side steps once per interval
   }
-  // The offer: RIGHT keeps the stored results, LEFT forgets them. The page
-  // that asks before the ledger is cleared: RIGHT clears it. Either leads to
-  // the ledger, made first.
+  // The offers: RIGHT goes on with a run cut short, keeping the results
+  // stored with it - only with TESTMod Yes - and LEFT forgets the run alone;
+  // RIGHT keeps the stored results, LEFT forgets them. The page that asks
+  // before the ledger is cleared: RIGHT clears it. Each leads to the ledger,
+  // made first, once a press.
   if (_mode == Mode::OFFER || _mode == Mode::CLEAR) {
     const bool right = (action & RIGHT_ANY) != 0;
     if ((right || (_mode == Mode::OFFER && (action & LEFT_ANY))) && pressIsDeliberate()) {
+      oneActionPerPress();
+      RunAll::Run run = Globals.getRun();
+      const bool offered = _mode == Mode::OFFER && run.phase == RunAll::Phase::OFFERED;
+      if (offered && right && !_runAllowed()) {
+        return nullptr;  // refused, said on the page
+      }
       Screen* next = makeScreen<DiagnosisConsole>();
       if (next != nullptr) {
         if (_mode == Mode::CLEAR) {
           Globals.clearEvidence();  // the empty ledger
+        } else if (offered) {
+          logInfo(right ? TX("RunAll: continued") : TX("RunAll: forgotten"));
+          if (right) {
+            if (Globals.resultsOffered() && storedResults(StoredAnswer::ASK)) {
+              storedResults(StoredAnswer::KEEP);
+            }
+            run.phase = RunAll::Phase::RUNNING;
+          } else {
+            run = {RunAll::Phase::IDLE, 0};
+          }
+          Globals.setRun(run);
         } else {
           storedResults(right ? StoredAnswer::KEEP : StoredAnswer::FORGET);
         }
@@ -842,6 +939,17 @@ Screen* DiagnosisConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t
 #endif
   if ((action & BUTTON_SELECT) && _offerFrom != SwapCheck::NO_PART) {
     return makeScreen<DiagnosisConsole>(_offerFrom, _offerWith, _stayed);
+  }
+  // Run all: from this page, its first step. Once a press: held, SELECT
+  // would reach the test it opens.
+  if ((action & BUTTON_SELECT) && _next != SwapCheck::NO_AREA && pressIsDeliberate()) {
+    oneActionPerPress();
+    if (_runAllowed()) {
+      logInfo(TX("RunAll: started"));
+      Globals.setRun({RunAll::Phase::RUNNING, 0});
+      _runStep();
+    }
+    return nullptr;
   }
   if ((action & RIGHT_ANY) && _next != SwapCheck::NO_AREA) {
     if (!_mayOpenNext()) {
@@ -937,5 +1045,35 @@ Screen* DiagnosisConsole::_openNext() {
 }
 
 Screen* backToDiagnosis() {
-  return Globals.takeOpenedFromDiagnosis() ? makeScreen<DiagnosisConsole>() : nullptr;
+  if (!Globals.takeOpenedFromDiagnosis()) {
+    return nullptr;
+  }
+  // MENU, not the countdown: a run of all tests stops (RunAll::menu()).
+  if (menuHeld()) {
+    RunAll::Run run = Globals.getRun();
+    RunAll::menu(run);
+    Globals.setRun(run);
+  }
+  return makeScreen<DiagnosisConsole>();
+}
+
+void runAllForward() {
+  if (!Globals.takeRunLanded() || !Globals.isOpenedFromDiagnosis()) {
+    return;
+  }
+  // Every test a run opens is a console (RunAll::AREAS, _openNext()).
+  ConsoleScreen& test = *static_cast<ConsoleScreen*>(M1Shield.getScreen());
+  showOneHint(test, Hint::holdToStop());
+  cueInTitle(test, Hint::holdToStop());
+  // Two pixels of bar do not say it there (AutoForward.h).
+  if (test.isSmallDisplay()) {
+    announceAutoForward(test);
+  }
+  // The library counts the wait in the bar from empty, and from now.
+  test.setProgressValue(0);
+  test.setAutoForward(true, BOOT_AUTO_FORWARD_MS);
+}
+
+ConsolePagingMode resultsPaging() {
+  return RunAll::goesOn(Globals.getRun().phase) ? PAGING_WAIT_BOTH : PAGING_WAIT_BUTTON;
 }
