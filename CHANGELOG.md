@@ -1575,6 +1575,10 @@ new, which makes it a minor version.
   says "not found or not that version".
 - The weekly host tests on macOS run on `macos-15`, where they ran on whatever macOS was
   newest.
+- The PlatformIO job's page lists the packages it resolved. `platformio.ini` and the build
+  workflow say what arrives unpinned through the libraries' `depends=`: fifteen libraries in
+  `mega2560_ci`, the drivers of the other displays among them, none of them compiled. They
+  said Adafruit seesaw was the only one, and compiled.
 
 ### Repository set-up
 

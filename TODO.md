@@ -388,6 +388,12 @@ are not lost.
       had already deleted. Since 2.1.0 a switch asked for from inside a screen is made once
       M1Shield's call into it has returned. The sketch keeps its own timer all the same
       (`AutoForward.h`): the library's always goes where MENU goes.
+- [ ] `library.properties`' `depends=` names the drivers of every display the library
+      supports (HX8357, ILI9341, SSD1306, SH110X, each `>=` a version). PlatformIO installs
+      them and what they name in turn - fifteen libraries at the registry's newest, for a
+      sketch that compiles none of them (platformio.ini, 1.8.0). A lighter `depends=` - GFX,
+      the ST7735 and ST7789 library and SD - would leave a display's driver to the sketch
+      that uses it.
 - [ ] `DisplayProviderBase.h` deletes an `Adafruit_ST7796S` through a pointer to a class without
       a virtual destructor (a warning in every build; `Display_ST7796.h` until 1.4.0).
 - [x] `asmWait()` loads its argument into an 8-bit register: above 255 it waits `wait & 0xFF`

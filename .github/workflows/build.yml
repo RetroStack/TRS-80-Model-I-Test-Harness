@@ -9,8 +9,10 @@ name: Build
 # comment), tools and libraries by exact version, the Python packages
 # PlatformIO and clang-format come with by version and hash
 # (.github/requirements-ci.txt), and the co-developed TRS-80 Model I library by
-# commit. One library is left to the registry: Adafruit seesaw, which another
-# names for its examples and nothing built uses (platformio.ini says why).
+# commit. The libraries that others name in their depends= are left to the
+# registry - fifteen in the PlatformIO job, the drivers of the other displays
+# among them - and none of them is compiled (platformio.ini says which; the
+# job's page lists what was resolved). The Arduino IDE jobs install none.
 # Dependabot proposes updates of the actions and the Python packages.
 on:
   push:
@@ -78,9 +80,11 @@ jobs:
         with:
           python-version: "3.12"
 
-      # The key covers platformio.ini, where every version is pinned, and the
-      # requirements that pin PlatformIO itself, so a cached library or tool
-      # can never be older or newer than the one asked for.
+      # The key covers platformio.ini and the requirements that pin PlatformIO
+      # itself, so a pinned library or tool is never older or newer than the
+      # one asked for. What the libraries' depends= bring, which nothing
+      # compiles, is not pinned: a cache keeps the versions of the fetch that
+      # filled it, a cold start takes the registry's newest.
       - name: Cache PlatformIO
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -108,6 +112,19 @@ jobs:
       # in platformio.ini), so this step is also the warning gate.
       - name: Build
         run: pio run -e mega2560_ci
+
+      # What PlatformIO resolved, on the job's page: the pinned libraries and
+      # those the libraries' depends= brought at the registry's newest
+      # (platformio.ini says which, and that none of them is compiled).
+      - name: The libraries PlatformIO resolved
+        run: |
+          {
+            echo "### Packages, mega2560_ci"
+            echo
+            echo '```text'
+            pio pkg list -e mega2560_ci
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       # The toolchain only warns when static data fills the 8 KB of SRAM.
       # This fails the job when flash or static RAM pass their budget, or when
