@@ -30,6 +30,12 @@
 // seconds - except where the proposal changes what the harness does to the
 // bus: an Expansion Interface alone, and the outward connector, wait for a
 // button. No screen is closed because of what is set here.
+//
+// Taken at the start, it leads on to the bus check - to the main menu on
+// the outward connector. Opened from the main menu, it leads back there:
+// MENU with the target as it was, any other button but UP and DOWN with the
+// proposal taken. A target that changes forgets what the tests recorded,
+// which was found about something else (Globals.setTarget()).
 class TargetConsole : public ConsoleScreen {
  public:
   explicit TargetConsole(bool onRequest = false);

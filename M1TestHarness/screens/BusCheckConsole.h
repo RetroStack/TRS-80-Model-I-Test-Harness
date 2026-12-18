@@ -26,12 +26,17 @@
 // How it ends. It waits for the operator once: five seconds for a press of
 // RESET. Its results open with the verdict and what it found, the sections of
 // each check below (docs/conventions.md, 2.1). In the boot chain it then
-// moves on to hardware detection by itself,
-// unless the result is FAIL, which stays on the screen. Run from the menu, a
-// button leads back to it - and where nobody pressed RESET in time, RIGHT
-// waits for it again, that step alone (_run()). When TEST* could not be asserted, or
-// was not released, the bus is not usable: the way on is the main menu, and nothing moves on by
-// itself.
+// moves on by itself, unless the result is FAIL, which stays on the screen:
+// to hardware detection, or to the main menu where the target is an
+// Expansion Interface alone or its outward connector, where lines are held
+// on a cable with nothing found on it, or where detection would drive a line
+// found held (_detectionFollows(), Target.h). Run from the main menu
+// or from Diagnosis, a button leads back there (backToDiagnosis(); to
+// Diagnosis in a run of all tests by itself, after a countdown) - and where
+// nobody pressed RESET in time, RIGHT waits for it again, that step alone
+// (_run()). When TEST* could not be asserted, or was not released, the bus
+// is not usable: the way on is the main menu, or Diagnosis where the check
+// was opened from there, and nothing moves on by itself.
 class BusCheckConsole : public ConsoleScreen {
  public:
   // onRequest: run on request - from the main menu or from Diagnosis - instead

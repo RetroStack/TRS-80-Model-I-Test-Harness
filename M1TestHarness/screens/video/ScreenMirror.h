@@ -51,7 +51,9 @@ const uint16_t MIRROR_WRITTEN_CELLS = MemoryMap::VIDEO_RAM_BYTES;
 //
 // SELECT holds the picture. While it is held the mirror leaves the bus
 // alone: that is the way to look at a screen without halting the program
-// that drew it twice a second. The mirror is live when it opens.
+// that drew it twice a second. The mirror is live when it opens. MENU leads
+// back to the Video menu, and the log says how often the visit took the bus
+// and how often it was refused.
 //
 // 32 characters to the line. Each read also asks port 0xFF which mode the
 // Model I is in. In 32-character mode it shows the even columns of video

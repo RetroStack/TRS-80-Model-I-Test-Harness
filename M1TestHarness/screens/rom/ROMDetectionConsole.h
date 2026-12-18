@@ -24,6 +24,10 @@
 // ledger: a refused bus writes no second RESULT. The board models show no
 // fight on the bus for such a write on any revision: the ROMs' selects are
 // qualified by a read.
+//
+// MENU leads back to Diagnosis where the test was opened from there
+// (backToDiagnosis(); in a run of all tests by itself, after a countdown),
+// and otherwise to the ROM menu.
 class ROMDetectionConsole : public ConsoleScreen {
  public:
   ROMDetectionConsole();

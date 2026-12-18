@@ -29,7 +29,9 @@
 // the monitor. Looks right is taken once All Characters and Frame have been
 // shown in this visit, Looks wrong whenever a pattern is on the screen; the
 // answer that is given already, in this visit or an earlier one, changes
-// nothing.
+// nothing. An answer takes no bus.
+//
+// MENU leads back to the Video menu; video RAM keeps the last pattern.
 class VideoTestScreensMenu : public MenuScreen {
  public:
   VideoTestScreensMenu();

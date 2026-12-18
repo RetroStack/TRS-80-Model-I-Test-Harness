@@ -14,9 +14,13 @@
 // and reads 37E0-37FF; nothing is written there, so no drive is selected,
 // no byte goes to a printer and the floppy controller gets no command. The
 // reads answer the clock's interrupt, which nobody else is counting while
-// the bus is held. In each bank of RAM where memory answers, fifteen cells
-// are written and put back; in each bank one cell in both orders of WR* and
-// RAS*, and with a Model I one cell at 4000 and one at 8000, each put back
+// the bus is held. To see what the clock's select decodes it also reads,
+// once each, 37C0, 37A0, 3760, 36E0, 35E0, 33E0, 27E0 and 17E0 - between the
+// ROM and the keyboard, or in the ROM - and 3FE0, 77E0 and B7E0, in video
+// RAM, the main board's memory and the interface's own (EiChecks.h): reads
+// only. In each bank of RAM where memory answers, fifteen cells are written
+// and put back; in each bank one cell in both orders of WR* and RAS*, and
+// with a Model I one cell at 4000 and one at 8000, each put back
 // (EiWritePath.h).
 //
 // With WR* held LOW a read at 37E0-37FF is a write there: EI Check and EI
@@ -55,6 +59,10 @@
 // (TRS80_M1_Info, ei.md and rs232.md). A class of its own for any of these
 // would take some 62 bytes of static RAM for its table of virtual
 // functions.
+//
+// MENU leads back to Diagnosis where EI Check or EI Writes was opened from
+// there (backToDiagnosis(); EI Check in a run of all tests by itself, after
+// a countdown), and otherwise to the Exp Interface menu.
 class EiCheckConsole : public ConsoleScreen {
  public:
   enum class Mode : uint8_t { CHECK, ASK, WRITES, SCAN };

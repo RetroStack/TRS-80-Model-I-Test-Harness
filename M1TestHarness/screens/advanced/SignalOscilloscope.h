@@ -19,8 +19,10 @@
 // reads now - and then the Signal Generator's settings, each as its name and
 // value: TEST* and Walk all change at a press, the others open a pop-up list
 // of their options, walked with UP and DOWN, chosen with SELECT and left
-// with MENU, LEFT or RIGHT. A hazardous choice takes a second press, as in
-// the Signal Gen menu. UP and DOWN turn the pages, MENU leads back. On a
+// with MENU, LEFT or RIGHT. Such a choice drives the lines at once, as the
+// Signal Gen menu's row does (AdvancedSignalController), and stays in force
+// when the screen is left; a hazardous one takes a second press, as there.
+// UP and DOWN turn the pages, MENU leads back to the Advanced menu. On a
 // panel without a footer (128 pixels or less) the bar is shown on demand:
 // the first press of LEFT, RIGHT or SELECT shows it over the bottom of the
 // plot, and it goes BAR_SHOWN_MS after the last. On an interface's outward

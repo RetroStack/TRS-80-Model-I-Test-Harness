@@ -17,7 +17,7 @@
 // has been changed, without the whole suite. Like the suite's row, a row
 // asks first where the run would drive a line the last Bus Check found held
 // (HeldLineGate.h). The menu does not touch the Model I; the run it opens
-// does.
+// does. MENU leads back to the memory's menu: DRAM, Video or Exp Interface.
 class RamSingleTestMenu : public MenuScreen {
  public:
   // `area` is TestArea::DRAM, TestArea::VRAM or TestArea::EI_RAM.

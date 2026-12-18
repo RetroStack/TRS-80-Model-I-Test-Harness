@@ -16,7 +16,11 @@
 // write that port; the mode is read back afterwards, the character generator
 // cannot be and is shown as last written, "Not set" before. "Lowercase Mod"
 // is a setting of the harness alone: whether bit 6 of video RAM is tested as
-// memory.
+// memory. Screen Mirror and VRAM Tests ask first where they would drive a
+// line the last Bus Check found held (HeldLineGate.h); beside VRAM Tests is
+// what the suite said when it last ran.
+//
+// MENU leads back to the main menu.
 class VideoMenu : public MenuScreen {
  public:
   VideoMenu();

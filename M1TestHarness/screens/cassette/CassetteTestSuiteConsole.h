@@ -22,7 +22,8 @@
 // after the step that is running. Its results open with the verdict and the
 // steps that did not pass (docs/conventions.md, 2.1). The motor relay
 // clicks. Port 0xFF is left with the relay off, the output at rest and the
-// video mode as found.
+// video mode as found. MENU leads back to the Cassette menu, before the run
+// or after it.
 //
 // CR1 and CR2 are the two contacts of the motor relay and are never both
 // outputs: see _relayClosed() and docs/constraints.md, section 12.

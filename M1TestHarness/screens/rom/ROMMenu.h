@@ -9,7 +9,8 @@
 // dump of the four ROM areas to the serial port. The menu itself does not
 // touch the Model I. ROM Dump holds the bus for seconds: its row asks first
 // where that would drive a line the last Bus Check found held
-// (HeldLineGate.h).
+// (HeldLineGate.h). Beside ROM Detection is what it said when it last ran.
+// MENU leads back to the main menu.
 class ROMMenu : public MenuScreen {
  public:
   ROMMenu();

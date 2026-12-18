@@ -14,7 +14,8 @@
 // worth running next. "Diagnosis" in the main menu.
 //
 // It only reads what the tests recorded (Ledger.h) and writes the same to
-// the serial log. It does not touch the Model I.
+// the serial log. It does not touch the Model I; the tests it opens do, each
+// as its own class says.
 //
 // The first page is what the ledger concludes and what to do: the counts,
 // the suspects, what failed, the test worth running next and the buttons -
@@ -53,14 +54,15 @@
 // lets the session's be stored over them; either way the ledger follows.
 // MENU leaves the offer for the next visit. These meanings hold only there.
 //
-// Where no swap is offered, SELECT runs all tests (RunAll.h): with TESTMod
-// Yes this page opens the test it names next without a press, each test
-// counts down on its page and leads back here by itself, until the run
-// stops - here, with the line that says where and why. With No or Unknown it
-// says what is missing and opens nothing. A run a reset cut short is offered
-// before the stored results: "A run of all tests was cut short: RIGHT
-// continues, LEFT forgets it." RIGHT keeps the results stored with it and
-// goes on; LEFT forgets the run alone, and the results are offered next.
+// Where no swap is offered and a test is named, SELECT runs all tests
+// (RunAll.h): with TESTMod Yes this page opens the test it names next
+// without a press, each test counts down on its page and leads back here by
+// itself, until the run stops - here, with the line that says where and why.
+// With No or Unknown it says what is missing and opens nothing. A run a
+// reset cut short is offered before the stored results: "A run of all tests
+// was cut short: RIGHT continues, LEFT forgets it." RIGHT, only with TESTMod
+// Yes as for SELECT, keeps the results stored with it and goes on; LEFT
+// forgets the run alone, and the results are offered next.
 //
 // On the colour panels (HARNESS_BOARD_MAP) UP shows the board map: each
 // board of the table drawn with its parts in the colour of their state

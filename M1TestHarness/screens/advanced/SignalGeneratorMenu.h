@@ -23,11 +23,14 @@
 //
 // What it guards (SignalRules.h). It asks for a second press before a
 // setting that makes the harness and the Model I drive the data bus against
-// each other, and before a write strobe is asserted. While WR* is asserted
-// the address does not enter 0x37E0-0x37FF, where a write is a command to
-// the floppy controller. While RAS* is asserted and the data bus is driven it
-// does not enter 0x3800-0x3BFF, where the keyboard would drive the data bus
-// as well. Everything else is the operator's to know.
+// each other, before a write strobe is asserted, and on a Rev A before RAS*,
+// CAS* or MUX is driven to the level the board does not drive itself. While
+// WR* is asserted the address does not enter 37E0-37FF, where a write is a
+// command to the floppy controller. While RAS* is asserted and the data bus
+// is driven it does not enter 3800-3BFF, where the keyboard would drive the
+// data bus as well. Everything else is the operator's to know.
+//
+// MENU leads back to the Advanced menu, with every setting still in force.
 class SignalGeneratorMenu : public MenuScreen {
  public:
   SignalGeneratorMenu();

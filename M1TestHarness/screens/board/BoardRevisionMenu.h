@@ -16,7 +16,8 @@
 // driving RAS*, CAS* and MUX while the harness holds the bus
 // (docs/constraints.md, section 19).
 //
-// The menu does not touch the Model I.
+// The menu does not touch the Model I. A row sets its revision and leads
+// back to the main menu; MENU leads back without a change.
 class BoardRevisionMenu : public MenuScreen {
  public:
   BoardRevisionMenu();

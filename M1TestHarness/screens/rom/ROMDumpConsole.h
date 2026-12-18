@@ -10,6 +10,7 @@
 // It starts when the screen opens: it only reads. It takes the bus once, for
 // about five seconds, with DRAM refresh running and the LED blue. Holding
 // MENU stops it: the footer says so, or on a panel without one the title.
+// Once the bus is back, MENU leads back to the ROM menu.
 //
 // The screen shows the range and the checksum of each area - on a 128x64
 // panel the area's letter and its checksum, one line each. The checksum is

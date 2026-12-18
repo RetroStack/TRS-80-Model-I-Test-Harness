@@ -14,7 +14,7 @@
 // bit, so the value shown is what was written last, which the library's
 // Cassette keeps (Globals.cassette) from one visit to the next. On the way
 // out a relay that is on is switched off; where the bus is not available
-// then, it stays on, and the log says so.
+// then, it stays on, and the log says so. MENU leads back to the main menu.
 //
 // The cassette tests hold the bus for seconds, and write the port: their
 // row asks first where that would drive a line the last Bus Check found held

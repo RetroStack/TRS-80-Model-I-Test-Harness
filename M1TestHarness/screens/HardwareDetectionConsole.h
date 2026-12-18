@@ -35,7 +35,10 @@
 //
 // In the boot chain it moves on to the main menu after five seconds or on
 // any button. Opened on request - from the main menu or from Diagnosis - it
-// stays until a button is pressed, and a full page of results waits for one.
+// stays until a button is pressed, and a full page of results waits for one;
+// a button - but SELECT where it soaks, below - leads back to where it was
+// opened from (backToDiagnosis(); to Diagnosis in a run of all tests by
+// itself, after a countdown).
 // A button counts once the run has said what it found, as in Bus Check and
 // Target: a press before it would skip the run.
 //

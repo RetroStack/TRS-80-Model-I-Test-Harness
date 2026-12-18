@@ -12,7 +12,10 @@
 // holds the Model I's bus for as long as a song plays, without DRAM refresh:
 // a song asks first where that would drive a line the last Bus Check found
 // held (HeldLineGate.h), and the first song of a visit is followed by the
-// power-cycle notice.
+// power-cycle notice. Where the bus is refused, the song's row says "No bus"
+// until the next press.
+//
+// The menu stays open after a song. MENU leads back to the Cassette menu.
 class CassetteSongPlayerMenu : public MenuScreen {
  public:
   CassetteSongPlayerMenu();

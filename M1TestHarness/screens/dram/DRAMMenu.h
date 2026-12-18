@@ -11,8 +11,10 @@
 // "DRAM Size" is a setting. RIGHT and SELECT take the next of the standard
 // sizes (4, 8, 16, 32, 48 KB), LEFT the one before; a size marked "*" is one
 // that hardware detection found and that is not a standard size, and "not
-// set" is none yet. Beside "DRAM Tests" is what the
-// suite said when it last ran. The menu itself does not touch the Model I.
+// set" is none yet. Beside "DRAM Tests" is what the suite said when it last
+// ran, and its row asks first where the run would drive a line the last Bus
+// Check found held (HeldLineGate.h). The menu itself does not touch the
+// Model I. MENU leads back to the main menu.
 class DRAMMenu : public MenuScreen {
  public:
   DRAMMenu();

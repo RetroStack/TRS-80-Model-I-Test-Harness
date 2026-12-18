@@ -20,7 +20,8 @@
 //
 // What it does to the Model I. It holds the bus from open() to close(), with
 // DRAM refresh running, and reads the eight rows ten times a second.
-// The machine's program is stopped for as long as the screen is open.
+// The machine's program is stopped for as long as the screen is open. Where
+// the bus is refused nothing is read, and the title says "Keys: No bus".
 //
 // What it shows beyond presses. Keys that are down when the screen opens are
 // marked as stuck: nobody is holding them yet. On leaving, the log lists the
@@ -50,6 +51,10 @@
 // takeover agrees with it, the keys are still read and shown, but what the
 // Done page records is INCONCLUSIVE and the ledger takes nothing: garbage
 // read from the keyboard's addresses would pass rows and columns.
+//
+// MENU leads back to Diagnosis where the test was opened from there
+// (backToDiagnosis()), and otherwise to the main menu; close() gives the bus
+// back.
 class KeyboardTester : public ContentScreen {
  public:
   KeyboardTester();

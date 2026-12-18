@@ -17,7 +17,9 @@
 // screen holds the loop while the library has yet to see a press.
 //
 // It does not touch the Model I. MENU is one of the buttons under test: its
-// first press is shown, its second one leaves.
+// first press is shown, its second one leads back to the main menu. The log
+// then lists what was never seen down: buttons, and the joystick's parts
+// where one was found.
 class ShieldTestConsole : public ConsoleScreen {
  public:
   ShieldTestConsole();
