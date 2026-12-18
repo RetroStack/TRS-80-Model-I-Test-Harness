@@ -67,7 +67,9 @@ jobs:
   platformio:
     name: PlatformIO (mega2560)
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    # The short set runs its scenarios one after the other: 1 h 42 min to 4 h on the
+    # development computer in 1.8.0 (docs/simulated-bench.md), so the job may take hours.
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -197,7 +199,8 @@ jobs:
   arduino-ide:
     name: Arduino IDE (arduino:avr:mega, ${{ matrix.display }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    # The ST7796 leg runs the short set (see the PlatformIO job); the others end early.
+    timeout-minutes: 240
     strategy:
       fail-fast: false
       matrix:

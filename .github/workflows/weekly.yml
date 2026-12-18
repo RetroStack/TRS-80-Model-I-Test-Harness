@@ -27,7 +27,9 @@ jobs:
   long-bench:
     name: Simulated bench, long set
     runs-on: ubuntu-24.04
-    timeout-minutes: 240
+    # 2 h 47 min to 7 h on the development computer in 1.8.0 (docs/simulated-bench.md);
+    # a hosted runner stops a job at 6 h. If it does, the set has to be split.
+    timeout-minutes: 355
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
