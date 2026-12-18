@@ -2,7 +2,7 @@
 #define DIAGNOSIS_KIT_H
 
 // What the host tests that judge with the fault dictionaries share: the
-// three tables; a part's number in one of them, the test failing where the
+// four tables; a part's number in one of them, the test failing where the
 // part is not there; a machine's probes as evidence, and what a table makes
 // of them; and a sample of a machine's faults followed back to their parts.
 // Test code: no table is computed from it.
@@ -19,6 +19,7 @@
 #include "boardsim/FaultCheck.h"
 #include "boardsim/ProbeRun.h"
 #include "dictionaries/DictionaryEi.h"
+#include "dictionaries/DictionaryRevDE.h"
 #include "dictionaries/DictionaryRevG.h"
 #include "dictionaries/DictionaryRevGEi.h"
 
@@ -27,6 +28,7 @@ namespace DiagnosisKit {
 const FaultDictionary::Dictionary REV_G = DictionaryRevG::dictionary();
 const FaultDictionary::Dictionary EI = DictionaryEi::dictionary();
 const FaultDictionary::Dictionary PAIR = DictionaryRevGEi::dictionary();
+const FaultDictionary::Dictionary REV_DE = DictionaryRevDE::dictionary();
 
 // Every part of every board; for suspectCount().
 const int EVERY_BOARD = BoardSim::EVERY_BOARD;

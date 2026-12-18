@@ -1,6 +1,7 @@
 // Diagnosis.h: the rules of elimination, each on a dictionary small enough
 // to follow by hand, and then on the Rev G dictionary with evidence from
-// the board model.
+// the board model, and a sample of the Rev G's, the Rev D's and the
+// interface's faults led back to their parts.
 #include <stdint.h>
 #include <stdio.h>
 #include <unity.h>
@@ -24,6 +25,7 @@ using DiagnosisKit::diagnose;
 using DiagnosisKit::Diagnosed;
 using DiagnosisKit::EI;
 using DiagnosisKit::partIndex;
+using DiagnosisKit::REV_DE;
 using DiagnosisKit::REV_G;
 using DiagnosisKit::stateOf;
 using DiagnosisKit::suspectCount;
@@ -602,6 +604,15 @@ void test_a_sample_of_all_faults_leads_back_to_the_part() {
   DiagnosisKit::assertSampleLeadsBack<BoardSim::RevGMachine>(REV_G, 2000, 89, 16, 8);
 }
 
+void test_a_sample_of_the_rev_d_faults_leads_back_to_the_part() {
+  // The same for the Rev D and its table, which a Rev E is judged by too:
+  // every 89th of its more than 3000 faults here, all of them when the table
+  // is written; at least 8 of them seen. At most 17 suspects, the widest
+  // class of parts-coverage.md for these boards: every DRAM bit wrong, the
+  // Rev G's sixteen and the ROM Z33, one fault of which does the same there.
+  DiagnosisKit::assertSampleLeadsBack<BoardSim::RevDMachine>(REV_DE, 3000, 89, 17, 8);
+}
+
 void test_a_sample_of_the_interface_faults_leads_back_to_the_part() {
   // The same for an Expansion Interface alone and its own table: every
   // 173rd of its more than 1500 faults here, all of them when the table is
@@ -690,6 +701,7 @@ int main(int, char**) {
   RUN_TEST(test_a_machine_that_does_not_answer_is_told_from_one_with_a_fault);
   RUN_TEST(test_the_machine_without_a_fault_has_no_suspect);
   RUN_TEST(test_a_sample_of_all_faults_leads_back_to_the_part);
+  RUN_TEST(test_a_sample_of_the_rev_d_faults_leads_back_to_the_part);
   RUN_TEST(test_a_sample_of_the_interface_faults_leads_back_to_the_part);
   return UNITY_END();
 }

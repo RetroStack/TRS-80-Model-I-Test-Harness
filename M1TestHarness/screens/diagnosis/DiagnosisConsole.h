@@ -64,10 +64,12 @@
 //
 // On the colour panels (HARNESS_BOARD_MAP) UP shows the board map: each
 // board of the table drawn with its parts in the colour of their state
-// (BoardMapView). LEFT and RIGHT change board, SELECT shows the board's
-// link to RetroStack's site as a QR code, which any button leaves, and
-// MENU leads back to the ledger. They are modes of this screen, not
-// screens of their own: a class takes some 62 bytes of static RAM.
+// (BoardMapView), where the table's boards have a map - the Rev D/E
+// table's have none (Ledger::mapped()). LEFT and RIGHT change board,
+// SELECT shows the board's link to RetroStack's site as a QR code, which
+// any button leaves, and MENU leads back to the ledger. They are modes of
+// this screen, not screens of their own: a class takes some 62 bytes of
+// static RAM.
 class DiagnosisConsole : public ConsoleScreen {
  public:
   // LEDGER_SEEN: the ledger again, from its parts: the log has it already.

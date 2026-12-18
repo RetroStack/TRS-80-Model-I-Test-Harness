@@ -7,8 +7,9 @@
 //
 //   ModelIMachine  a main board and its keyboard, ROMs in both sockets, and
 //                  an Expansion Interface on its connector if asked for
-//                  (RevGMachine and RevGWithEiMachine are the two of them
-//                  the fault dictionaries are computed for). The Japanese
+//                  (RevGMachine, RevGWithEiMachine and RevDMachine are the
+//                  three of them the fault dictionaries are computed for;
+//                  a Rev E is a Rev D to the model). The Japanese
 //                  board has the ALPS keyboard on the Tandy-to-TEC adapter:
 //                  the reference has no netlist of its own keyboard.
 //   EiMachine      an Expansion Interface with nothing else
@@ -268,6 +269,12 @@ struct RevGMachine : ModelIMachine {
 // The same board with an Expansion Interface on its connector.
 struct RevGWithEiMachine : ModelIMachine {
   explicit RevGWithEiMachine(bool takeBus = true) : ModelIMachine(Revision::G, takeBus, true) {}
+};
+
+// The Rev D board, which stands for a Rev E as well: the reference's two
+// netlists give the same parts, nets and links (BoardRevD.h, BoardRevE.h).
+struct RevDMachine : ModelIMachine {
+  explicit RevDMachine(bool takeBus = true) : ModelIMachine(Revision::D, takeBus) {}
 };
 
 // An Expansion Interface with no Model I on its cable: the harness is the

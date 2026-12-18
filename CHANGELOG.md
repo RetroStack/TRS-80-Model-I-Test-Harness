@@ -69,6 +69,12 @@ new, which makes it a minor version.
   the ledger's `END`. `replay` reads them, and a log without them as
   before; a program of your own that reads the evidence line by the order of its fields
   reads one more (Report and log format, below).
+- **Diagnosis names parts on a Rev D or E.** With Board Rev set to Rev D or Rev E and Target
+  Model I or not set, the ledger - on the screen, in the log and in the report - has the
+  suspects, every part's state and NEXT, where it said `Ledger: no table of parts for
+  target Model I, board Rev D` and listed the failures. It has no `Ledger: map` line: there
+  is no map of those boards. With an Expansion Interface on the cable a Rev D or E still has
+  no table (Screens and messages, below).
 - **Two more lines outside the ledger**: Shield Test writes a `Shield: joystick` line after
   its buttons' line, and the oscilloscope's Log a second line, `Scope: snapshot out ...`,
   after its first - a program that takes every `Scope: snapshot` line for the levels reads
@@ -716,6 +722,17 @@ new, which makes it a minor version.
   Diagnosis, not where the revision is chosen: the rows that fit now say `fits` (Rev D and
   Rev E together, the five TEC boards together), the row that is set keeps `<`, and none
   says it where the hint rules nothing out. It sets nothing.
+- Diagnosis names parts on a Rev D or E. The ledger had tables of parts for a Rev G, alone
+  or with an Expansion Interface, and for an interface alone; on every other board it listed
+  the failures and named no part. A fourth table, computed from the Rev D's netlist, serves
+  the Rev E as well - the two are the same board to the model - with Target Model I or not
+  set: the suspects, the parts by state, NEXT and the swap, as on a Rev G
+  (`docs/reference/parts-coverage.md`, its last section). A Rev D or E with an interface
+  has no table: one for those boards alone would judge the interface's memory as the
+  board's. There is no map of these boards: UP does nothing on their ledger, and the log
+  has no `Ledger: map` line. The page without a table names the boards that have one. Rev
+  A's table waits for a later regeneration of the tables (TODO.md). A new scenario,
+  `ledger-revd-report`.
 - Shield Test tallies the joystick. It showed where the stick was and kept nothing, and
   its closing line named only the six buttons: a trial of the module left no record of a
   dead direction. It now counts the eight directions and the stick's button, "Stick seen: 3
@@ -1317,6 +1334,14 @@ new, which makes it a minor version.
   constants without `PROGMEM` shows. Three had none - the DRAM menu's sizes and two of the
   probes' patterns, 20 B - and are read from flash now.
 
+- `test_ledger_tables` holds which table each board revision and target is judged by -
+  ten revisions by six targets, the Rev D/E table only for a Model I or a target not looked
+  at yet - and that only the tables of the Rev G and the interface have a map. The Rev D/E
+  table hangs together and judges the Rev D's model in `test_fault_dictionary`,
+  `test_diagnosis` and `test_ledger_tables`; `test_settings_store` holds the tables' hash to
+  it too. `gen_dictionary.py` refuses a machine whose sheets of evidence its main board does
+  not have, before it runs a fault.
+
 ### Simulated bench
 
 - `sim/run.sh` takes `--build` anywhere among its options, and exits 2, not 1 - "could not
@@ -1522,6 +1547,11 @@ new, which makes it a minor version.
   Rev; set to TEC 20, they are not counted, HW Detection fails nothing, and Diagnosis has
   no table for the board. Its Bus Check reads what `bus-check-tec-pull-ups` reads of a
   Rev G with the bench's own pack.
+
+- `ledger-revd-report`: a Rev D with the output of one DRAM stuck, Board Rev set to Rev D:
+  Diagnosis and About's report judge the ledger with the Rev D/E table and name the chip,
+  with no map line, within the heap and stack `ram-ledger-report` holds the Rev G's to; in
+  the oled set too.
 
 ### Repository set-up
 

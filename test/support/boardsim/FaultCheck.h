@@ -10,9 +10,9 @@
 // (scripts/diagnosis/verify.cpp, by gen_dictionary.py) and for a sample of
 // them with the host tests (test_diagnosis).
 //
-// The machine is RevGMachine, EiMachine or RevGWithEiMachine: each has a
-// constructor that takes "the harness holds the bus", a list of faults
-// (FaultList.h) and its own run of probes (allProbes).
+// The machine is RevGMachine, EiMachine, RevGWithEiMachine or RevDMachine:
+// each has a constructor that takes "the harness holds the bus", a list of
+// faults (FaultList.h) and its own run of probes (allProbes).
 
 #include <stdint.h>
 #include <string.h>

@@ -147,6 +147,27 @@ const char* const REPORT =
 [INFO] Report: END
 )";
 
+// A Rev D with Z19's output stuck, Board Rev set to Rev D, as the bench
+// logged it (sim/scenarios/short/ledger-revd-report): the Rev D/E table of
+// 1.8.0 names the parts, and the ledger has no map line - there is no map of
+// these boards.
+const char* const REV_D =
+    R"([INFO] Ledger: BEGIN board=Rev D passed=95 failed=1 ran=no target=Model I
+[INFO] Ledger: evidence target=2 board=2 ran=0 picture=0 results=03 areas=03 bridges=0 passed=FFFFFFFFFFFFFFFF8FFFF70000FF070000000000 failed=0000000000000000000008000000000000000000
+[INFO] Ledger: suspect=4 undecided=0 untested=0 partly=9 good=112 seen=0 eye=0 unreached=31
+[ERR ] Ledger: suspect Z19 4116 explains "DRAM 4000 bit 3" alone=1
+[ERR ] Ledger: suspect Z33 2332_20L_21L explains "DRAM 4000 bit 3" alone=1
+[ERR ] Ledger: suspect Z34 2332_20L_21H explains "DRAM 4000 bit 3" alone=1
+[ERR ] Ledger: suspect Z68 74LS367 explains "DRAM 4000 bit 3" alone=1
+[INFO] Ledger: next ROM Detection decides=7
+[INFO] Ledger: PARTLY TESTED: Z3 Z21 Z36 Z52 Z67 kb.Z1-4
+[INFO] Ledger: TESTED GOOD: J4 R50-51 R58 Z7 Z13-18 Z20 Z22 Z24-25 Z27-28 Z30-31 Z35 Z37-39
+[INFO] Ledger: TESTED GOOD: Z42-49 Z51 Z53-55 Z59-64 Z71-76 kb.SW1-65
+[INFO] Ledger: OUT OF REACH: Q1-6 Y1 Z1-2 Z4-6 Z8-12 Z23 Z26 Z29 Z32 Z40-41 Z50 Z56-58
+[INFO] Ledger: OUT OF REACH: Z65-66 Z69-70
+[INFO] Ledger: END
+)";
+
 LedgerReplay::Recorded readOf(const char* log) {
   std::istringstream in(log);
   return LedgerReplay::readLog(in);
@@ -338,6 +359,15 @@ void test_the_last_ledger_of_a_log_replays_as_logged() {
 void test_a_report_without_map_lines_replays_as_logged() {
   TEST_ASSERT_FALSE(readOf(REPORT_WITHOUT_MAP).mapped);
   replaysAsLogged(REPORT_WITHOUT_MAP, true);
+}
+
+// A Rev D's ledger is computed on the Rev D/E table and has no map line,
+// which is not one left out: the replay writes none and says nothing of it.
+void test_a_rev_d_ledger_replays_as_logged_without_a_map() {
+  const LedgerReplay::Recorded recorded = readOf(REV_D);
+  TEST_ASSERT_EQUAL_UINT8((uint8_t)BoardRevision::REV_D, recorded.board);
+  TEST_ASSERT_FALSE(recorded.mapped);
+  replaysAsLogged(REV_D);
 }
 
 // A report of 1.8.0 ends its ledger with the map lines, which are replayed.
@@ -758,6 +788,7 @@ int main(int, char**) {
   RUN_TEST(test_the_last_ledger_of_a_log_replays_as_logged);
   RUN_TEST(test_a_report_without_map_lines_replays_as_logged);
   RUN_TEST(test_a_report_with_map_lines_replays_as_logged);
+  RUN_TEST(test_a_rev_d_ledger_replays_as_logged_without_a_map);
   RUN_TEST(test_the_picture_reads_back_as_none_right_or_wrong);
   RUN_TEST(test_a_picture_judged_wrong_names_the_parts_to_look_at);
   RUN_TEST(test_the_bridged_lines_are_read_as_evidence_and_replay_as_logged);

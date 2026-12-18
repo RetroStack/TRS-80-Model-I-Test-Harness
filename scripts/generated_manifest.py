@@ -76,6 +76,7 @@ GROUPS = [
     # files themselves (gen_dictionary.py --check); this covers their bodies.
     Group("fault tables", "scripts/diagnosis/gen_dictionary.py", "", [], [],
           ["M1TestHarness/dictionaries/DictionaryEi.h",
+           "M1TestHarness/dictionaries/DictionaryRevDE.h",
            "M1TestHarness/dictionaries/DictionaryRevG.h",
            "M1TestHarness/dictionaries/DictionaryRevGEi.h",
            "M1TestHarness/dictionaries/DictionaryValues.h",

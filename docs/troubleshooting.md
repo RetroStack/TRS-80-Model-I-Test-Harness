@@ -83,7 +83,7 @@ Two questions come before any of the tables:
 
 | You see | Most likely | Do this |
 | --- | --- | --- |
-| "No table of parts for ..." | The ledger has the parts of a Rev G main board, with an Expansion Interface or without, and of an interface alone | If the machine is a Rev G, set Board Rev. What was recorded is kept. On another board the failures are listed and no part is named |
+| "No table of parts for ..." | The ledger has the parts of a Rev G main board, with an Expansion Interface or without, of a Rev D or E without one, and of an interface alone | If the machine is one of them, set Board Rev. What was recorded is kept. On another board the failures are listed and no part is named |
 | "Nothing answers", then a long list of suspects | The Model I is off or the cable is not seated. Everything fails then, and the list is what could explain everything | Power and connector first. The list means something only if the machine is on |
 | "Everything failed once and has answered since" | A test ran while the Model I was off or the connector loose, and later ones found it answering. The failures of then are still in the ledger | LEFT and RIGHT on Diagnosis (clear the ledger), and run the tests again with the machine on |
 | "The Expansion Interface gives no sign of itself" | The interface is not on the cable or has no power | Its own supply, then the cable |
@@ -97,7 +97,7 @@ Two questions come before any of the tables:
 | "Comes and goes" | The same question has passed once and failed once: a takeover that went wrong, or a fault that is not always there. One bad cell that HW Detection's few cells missed and a RAM suite found is not listed here: it is a failure | Run the test again. If it keeps changing, think of heat and of contacts |
 | Parts stay "seen working" or "by eye" at 0 | The machine was not at its prompt when the harness started; nobody answered "Looks right" on the test screens | Let the Model I reach its prompt, then restart the harness. Video > Test Screens > Looks right |
 | The ledger describes another machine | It keeps what the tests recorded until it is told otherwise | LEFT on the Diagnosis screen, then RIGHT, clears it. Changing Target does too |
-| UP does nothing on Diagnosis | A 128x64 panel: it has no board map. Or no table of parts for this board | The log's `Ledger: map` lines are the same boards as links: open one in a browser |
+| UP does nothing on Diagnosis | A 128x64 panel: it has no board map. Or no table of parts for this board, or a Rev D or E, whose table has no map | On a 128x64 panel the log's `Ledger: map` lines are the same boards as links: open one in a browser |
 | A part sits elsewhere on the map than on the board | The map is drawn from RetroStack's KiCad projects of the Rev G, the ALPS keyboard and the interface's Rev D; another revision may place it elsewhere | Go by the reference printed on the board |
 | The map's QR code does not scan | The code is large: on the small panels each module is two or three pixels | Hold the phone closer and steady; or take the `Ledger: map` line from the log |
 

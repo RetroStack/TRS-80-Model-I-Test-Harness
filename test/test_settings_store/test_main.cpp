@@ -324,7 +324,7 @@ void test_the_tables_hash_is_the_generated_tables() {
   const size_t at = source.rfind("test/test_settings_store/");
   const std::string root = at == std::string::npos ? "" : source.substr(0, at);
   const char* const tables[] = {"DictionaryRevG.h", "DictionaryRevGEi.h", "DictionaryEi.h",
-                                "DictionaryValues.h"};
+                                "DictionaryRevDE.h", "DictionaryValues.h"};
   char expected[9];
   snprintf(expected, sizeof(expected), "%08lx", (unsigned long)SettingsStore::TABLES_HASH);
   for (const char* table : tables) {

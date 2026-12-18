@@ -236,9 +236,9 @@ Smaller ones, each an extension of something that is there:
   1.8.0, said and not judged; it could make them suspects of a table that knows them.
 - **The cassette loop** could feed the ledger. It does not: the cassette tests are
   experimental. The keyboard tester does since 1.6.0, through its Done page.
-- **Parts tables for Rev A, D and E.** Their models exist and pass the reference checks;
-  each table is about 7 KB of flash; with all three in the 32 KB the image has left (1.7.0)
-  would barely fit.
+- **A parts table for Rev A.** Its model exists and passes the reference checks; Rev D and
+  E have had one table since 1.8.0 (3,109 B of flash in the format 1.8.0 packs them in),
+  and Rev A's waits for the next regeneration of the fault tables (TODO.md).
 - **The interface's crystal** is listed as out of reach while its clock demonstrably runs
   at 40 Hz: it is not a part of the model. A fourth kind of evidence would say so.
 - **After a swap that went with the chip** the other parts on the chip's line - in the

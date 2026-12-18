@@ -179,7 +179,8 @@ harness sees anyway narrow it down. HW Detection shows what fits under the Board
 | Video RAM does not keep bit 6 | Not a Japanese board | a chip of bit 6 is missing |
 
 Together they single out a stock Rev G and a Rev A. Rev D and Rev E look the same from the
-connector. A Rev G with the lower-case modification looks like a Japanese board. A board
+connector; for Diagnosis it does not matter which of the two you set, they share one table
+of parts. A Rev G with the lower-case modification looks like a Japanese board. A board
 that is off gives no hint at all.
 
 The Board Rev menu shows the same hint where you choose: once HW Detection has run, the
@@ -469,9 +470,10 @@ again, and only on the boards they were found on - Board Rev, Target, Lowercase 
 were. Otherwise the ledger opens as always and this start's results are kept from then on.
 The log says `Ledger: stored results offered`, then `kept` or `forgotten`.
 
-**Set Board Rev to Rev G first.** The ledger has the parts of that main board. On any other
-setting it lists what failed and names no part of it. What the tests recorded before you set
-it is kept - but for what is no fact of the board you set. Set to a Japanese (TEC) board after
+**Set Board Rev first.** The ledger has the parts of a Rev G main board and, since 1.8.0, of
+a Rev D or E, which are the same board to it. On any other setting - Rev A, a Japanese board,
+Unknown - it lists what failed and names no part of it. What the tests recorded before you
+set it is kept - but for what is no fact of the board you set. Set to a Japanese (TEC) board after
 the start, the ledger drops what the start recorded with Board Rev Unknown and that board
 cannot answer: whether the data lines are held high (its pull-up pack holds them), the ROM's
 place, and the gap at `3000`, where its ROM socket D answers. Set back to a US board, they
@@ -484,11 +486,13 @@ type shown, not the number.
 
 - "EI alone": the parts are the interface's, whatever Board Rev is set to.
 - "Model I + EI" on a Rev G: the parts of both boards, in one ledger.
+- "Model I + EI" on a Rev D or E: no part is named. There is no table of those boards
+  together, and the Rev D/E table alone would judge the interface's memory as the board's.
 
-[EI Check](#ei-check) is the test that asks about most of the interface's parts. The three
-ledgers - a Rev G, a Rev G with an interface, an interface alone - are three tables, each
-worked out for exactly those boards on the cable. So say what is there before you read it:
-a table for one set of boards judges another set wrongly.
+[EI Check](#ei-check) is the test that asks about most of the interface's parts. The four
+ledgers - a Rev G, a Rev G with an interface, an interface alone, a Rev D or E - are four
+tables, each worked out for exactly those boards on the cable. So say what is there before
+you read it: a table for one set of boards judges another set wrongly.
 
 | State | What it means |
 | --- | --- |
@@ -524,7 +528,8 @@ board's alone, and judges an interface's memory as the board's (see [Target](#ta
 
 **UP** shows the board map, on the colour panels: the board as it is laid out, green on
 black, each part where it sits on the board and coloured by its state. The main board and
-the keyboard on a Rev G, the interface's board with an Expansion Interface. LEFT and RIGHT
+the keyboard on a Rev G, the interface's board with an Expansion Interface. A Rev D or E has
+no map: its ledger names the parts, and UP does nothing there. LEFT and RIGHT
 change board, MENU leads back to the ledger. The parts are drawn from RetroStack's KiCad
 projects of the Rev G, the ALPS keyboard and the interface's Rev D board: on another
 revision a part may sit elsewhere. The legend under the board names the states as the
@@ -557,7 +562,7 @@ the site, as far as the panel has room: on a 240x240 panel only "Any button: bac
 main board's code. The link holds the parts and their states and nothing else. The 128x64 panels have no map: the board would be 13 pixels tall, and the parts'
 states, told apart by colour, could not be. The serial log has each board's link, as the
 ledger's last `Ledger: map` lines, on every panel - the Diagnosis screen's ledger and the one
-in About's report alike.
+in About's report alike - except on a Rev D or E, which has no map.
 
 The suspects come first, the most telling at the top, each with what it explains: `Z19
 4116: DRAM 4000 bit 3`. A `~` after a line means that this part explains only some of what
@@ -1286,9 +1291,10 @@ The format is described in [conventions.md](conventions.md), section 3.
 - **The joystick is found at power-on**, and this has not been tried on a shield yet. A
   stick held down and to the right while the harness starts is not found: start it with the
   stick at rest.
-- **The parts ledger knows three machines:** a Rev G main board, a Rev G with an Expansion
-  Interface, and an Expansion Interface alone. On any other board Diagnosis lists what
-  failed and names no part.
+- **The parts ledger knows four machines:** a Rev G main board, a Rev G with an Expansion
+  Interface, an Expansion Interface alone, and a Rev D or E main board without an interface.
+  On any other board - Rev A, the Japanese boards, a Rev D or E with an interface - Diagnosis
+  lists what failed and names no part.
 - **A swap is judged for one fault at a time.** Two faults that change together, or a
   partner whose chip is bad in a gate its old place did not use, can lead it astray. It
   is remembered only while the harness stays on.

@@ -30,6 +30,7 @@ class TheGuardsName(unittest.TestCase):
                             ("RAMTestSuiteConsole.h", "RAM_TEST_SUITE_CONSOLE_H"),
                             ("ROMDetectionConsole.h", "ROM_DETECTION_CONSOLE_H"),
                             ("DictionaryRevGEi.h", "DICTIONARY_REV_G_EI_H"),
+                            ("DictionaryRevDE.h", "DICTIONARY_REV_DE_H"),
                             ("Rs232Check.h", "RS232_CHECK_H"), ("EdgePin39.h", "EDGE_PIN39_H"),
                             ("memory_map.h", "MEMORY_MAP_H"), ("config.h", "HARNESS_CONFIG_H")):
             self.assertEqual(check_preprocessor.guard_of("M1TestHarness/" + name), guard)

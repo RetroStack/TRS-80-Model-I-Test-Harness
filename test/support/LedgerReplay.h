@@ -480,10 +480,11 @@ inline bool hasResult(TestArea area) {
 }  // namespace detail
 
 // The ledger of `recorded`, computed again and written as the harness
-// writes it: the lines Recorded::lines has. A ledger with a table and no map
-// line - the system report's from 1.6.0 to 1.7.0 - is written without them,
-// so that such a report replays as logged; `mapLeftOut`, where given, says
-// whether that was the case.
+// writes it: the lines Recorded::lines has. The map lines only where the
+// table's boards have a map (Ledger::hasMap(): not on the Rev D/E table). A
+// ledger with such a table and no map line - the system report's from 1.6.0
+// to 1.7.0 - is written without them, so that such a report replays as
+// logged; `mapLeftOut`, where given, says whether that was the case.
 inline std::vector<std::string> replay(const Recorded& recorded, bool* mapLeftOut = nullptr) {
   std::vector<std::string> lines;
   detail::written() = &lines;
@@ -498,11 +499,13 @@ inline std::vector<std::string> replay(const Recorded& recorded, bool* mapLeftOu
   if (table && recorded.pictureWrong) {
     writer.lookAt(dictionary);
   }
+  const bool mapped =
+      table && Ledger::hasMap((Target::Kind)recorded.target, (BoardRevision)recorded.board);
   if (mapLeftOut != nullptr) {
-    *mapLeftOut = table && !recorded.mapped;
+    *mapLeftOut = mapped && !recorded.mapped;
   }
   // And each board's link, as the harness ends its ledger (1.6.0).
-  if (table && recorded.mapped) {
+  if (mapped && recorded.mapped) {
     Ledger::Judged judged;
     Ledger::judgeLedger(dictionary, recorded.evidence, judged);
     Ledger::mapLines(dictionary, judged, detail::keep);

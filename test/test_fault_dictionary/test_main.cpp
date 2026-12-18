@@ -1,7 +1,7 @@
 // The generated fault dictionaries (dictionaries/, FaultDictionary.h): that
-// their tables hang together, and a few things about the Rev G board and
-// the Expansion Interface that have to be in them, each known from the
-// board models' own tests.
+// their tables hang together, and a few things about the Rev G board, the
+// Rev D/E board and the Expansion Interface that have to be in them, each
+// known from the board models' own tests.
 //
 // That every fault leads back to its part is the generator's business and
 // is checked there, over all of them: scripts/diagnosis/gen_dictionary.py.
@@ -18,6 +18,7 @@ using DiagnosisKit::classFailing;
 using DiagnosisKit::EI;
 using DiagnosisKit::PAIR;
 using DiagnosisKit::partIndex;
+using DiagnosisKit::REV_DE;
 using DiagnosisKit::REV_G;
 using FaultDictionary::Dictionary;
 using FaultDictionary::Member;
@@ -43,7 +44,7 @@ uint8_t shareOf(const Dictionary& dictionary, int fault, uint8_t part) {
 }  // namespace
 
 // ---------------------------------------------------------------------------
-// The tables hang together: each of these for all three
+// The tables hang together: each of these for all four
 // ---------------------------------------------------------------------------
 
 namespace {
@@ -198,36 +199,42 @@ void test_every_class_fails_something_and_no_two_fail_the_same() {
   every_class_fails_something_and_no_two_fail_the_same(REV_G);
   every_class_fails_something_and_no_two_fail_the_same(EI);
   every_class_fails_something_and_no_two_fail_the_same(PAIR);
+  every_class_fails_something_and_no_two_fail_the_same(REV_DE);
 }
 
 void test_fails_agrees_with_the_set_of_every_class() {
   fails_agrees_with_the_set_of_every_class(REV_G);
   fails_agrees_with_the_set_of_every_class(EI);
   fails_agrees_with_the_set_of_every_class(PAIR);
+  fails_agrees_with_the_set_of_every_class(REV_DE);
 }
 
 void test_every_class_reads_the_same_in_any_order() {
   every_class_reads_the_same_in_any_order(REV_G);
   every_class_reads_the_same_in_any_order(EI);
   every_class_reads_the_same_in_any_order(PAIR);
+  every_class_reads_the_same_in_any_order(REV_DE);
 }
 
 void test_every_record_packs_back_to_itself() {
   every_record_packs_back_to_itself(REV_G);
   every_record_packs_back_to_itself(EI);
   every_record_packs_back_to_itself(PAIR);
+  every_record_packs_back_to_itself(REV_DE);
 }
 
 void test_every_class_has_members_and_they_are_parts() {
   every_class_has_members_and_they_are_parts(REV_G);
   every_class_has_members_and_they_are_parts(EI);
   every_class_has_members_and_they_are_parts(PAIR);
+  every_class_has_members_and_they_are_parts(REV_DE);
 }
 
 void test_a_parts_detected_faults_are_the_ones_in_the_classes() {
   a_parts_detected_faults_are_the_ones_in_the_classes(REV_G, DictionaryRevG::PART_FAULTS);
   a_parts_detected_faults_are_the_ones_in_the_classes(EI, DictionaryEi::PART_FAULTS);
   a_parts_detected_faults_are_the_ones_in_the_classes(PAIR, DictionaryRevGEi::PART_FAULTS);
+  a_parts_detected_faults_are_the_ones_in_the_classes(REV_DE, DictionaryRevDE::PART_FAULTS);
 }
 
 // ---------------------------------------------------------------------------
@@ -326,6 +333,62 @@ void test_what_no_probe_reaches_is_listed_with_what_else_can_show_it() {
   // A DRAM is reached entirely: nothing else is needed for it.
   FaultDictionary::partAt(REV_G, partIndex(REV_G, "Z19"), part);
   TEST_ASSERT_EQUAL_UINT8(FaultDictionary::NOT_REACHED, part.evidence);
+}
+
+// ---------------------------------------------------------------------------
+// The Rev D/E table: the Rev D board, which a Rev E is too
+// ---------------------------------------------------------------------------
+
+void test_a_rev_d_part_has_its_own_value_from_the_shared_list() {
+  // The ROMs are not the Rev G's: two 2332s, the second selected where A12
+  // is high - a value no other table has, in the list they all share.
+  Part part;
+  char value[16];
+  FaultDictionary::partAt(REV_DE, partIndex(REV_DE, "Z33"), part);
+  FaultDictionary::valueOf(REV_DE, part, value, sizeof(value));
+  TEST_ASSERT_EQUAL_STRING("2332_20L_21L", value);
+  FaultDictionary::partAt(REV_DE, partIndex(REV_DE, "Z34"), part);
+  FaultDictionary::valueOf(REV_DE, part, value, sizeof(value));
+  TEST_ASSERT_EQUAL_STRING("2332_20L_21H", value);
+  const uint8_t z19 = partIndex(REV_DE, "Z19");
+  FaultDictionary::partAt(REV_DE, z19, part);
+  FaultDictionary::valueOf(REV_DE, part, value, sizeof(value));
+  TEST_ASSERT_EQUAL_STRING("4116", value);
+  TEST_ASSERT_EQUAL_UINT8(DictionaryRevDE::PART_FAULTS[z19], part.detected);
+  // The same keyboard as with the Rev G.
+  FaultDictionary::partAt(REV_DE, partIndex(REV_DE, "Z3", FaultDictionary::KEYBOARD), part);
+  FaultDictionary::valueOf(REV_DE, part, value, sizeof(value));
+  TEST_ASSERT_EQUAL_STRING("74LS368", value);
+}
+
+void test_one_dram_bit_wrong_on_a_rev_d_is_that_bits_chip() {
+  // Bit 3 of the memory is Z19 on the Rev D as on the Rev G, and no other
+  // DRAM fails that probe alone.
+  const uint8_t probes[] = {Probes::id(Probes::DRAM_BIT, 3), 0xFF};
+  const int fault = classFailing(REV_DE, probes);
+  TEST_ASSERT_TRUE(fault >= 0);
+  TEST_ASSERT_TRUE(shareOf(REV_DE, fault, partIndex(REV_DE, "Z19")) > 0);
+  static const char* const others[] = {"Z13", "Z14", "Z15", "Z16", "Z17", "Z18", "Z20"};
+  for (uint8_t i = 0; i < 7; i++) {
+    TEST_ASSERT_EQUAL_UINT8(0, shareOf(REV_DE, fault, partIndex(REV_DE, others[i])));
+  }
+}
+
+void test_the_rev_d_sheets_say_what_else_can_show_a_part() {
+  // The Rev D's schematic names its sheets as the Rev G's does: the CPU is
+  // seen working, the video chain by eye, and a DRAM needs nothing else.
+  Part part;
+  FaultDictionary::partAt(REV_DE, partIndex(REV_DE, "Z40"), part);
+  TEST_ASSERT_EQUAL_UINT8(FaultDictionary::SEEN_WORKING, part.evidence);
+  FaultDictionary::partAt(REV_DE, partIndex(REV_DE, "Z29"), part);
+  TEST_ASSERT_EQUAL_UINT8(FaultDictionary::BY_EYE, part.evidence);
+  FaultDictionary::partAt(REV_DE, partIndex(REV_DE, "Z19"), part);
+  TEST_ASSERT_EQUAL_UINT8(FaultDictionary::NOT_REACHED, part.evidence);
+  // Every part is on the main board or the keyboard: no interface here.
+  for (uint8_t i = 0; i < REV_DE.partCount; i++) {
+    FaultDictionary::partAt(REV_DE, i, part);
+    TEST_ASSERT_TRUE_MESSAGE(part.board != FaultDictionary::EXPANSION_INTERFACE, part.ref);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -668,6 +731,9 @@ int main(int, char**) {
   RUN_TEST(test_every_bit_of_the_dram_wrong_is_what_the_chips_share_and_every_chip_alike);
   RUN_TEST(test_a_key_that_sticks_is_told_from_its_columns_buffer_by_the_keys);
   RUN_TEST(test_what_no_probe_reaches_is_listed_with_what_else_can_show_it);
+  RUN_TEST(test_a_rev_d_part_has_its_own_value_from_the_shared_list);
+  RUN_TEST(test_one_dram_bit_wrong_on_a_rev_d_is_that_bits_chip);
+  RUN_TEST(test_the_rev_d_sheets_say_what_else_can_show_a_part);
   RUN_TEST(test_every_part_of_the_interface_table_is_on_the_interface);
   RUN_TEST(test_class_0_is_the_interfaces_open_cmos_inputs);
   RUN_TEST(test_a_clock_that_does_not_run_is_the_oscillator_the_dividers_or_the_latch);

@@ -6,7 +6,8 @@
 //
 // The boards of a table: the main board and the keyboard on Rev G, the
 // interface alone, or all three. The map's letter for each is permanent
-// (MapLink.h): g, k, i.
+// (MapLink.h): g, k, i. The Rev D/E table has no map (LedgerTables.h's
+// hasMap()): its ledger is not given to these.
 //
 // No Arduino dependency: test/test_map_link builds the links of the three
 // tables on the evidence of a healthy machine.

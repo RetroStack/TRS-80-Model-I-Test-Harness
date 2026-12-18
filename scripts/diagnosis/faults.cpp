@@ -5,7 +5,9 @@
 //
 // machine: "revg"    - the Rev G main board with its keyboard;
 //          "ei"      - an Expansion Interface alone on the harness's cable;
-//          "revg+ei" - the Rev G with an Expansion Interface on its connector.
+//          "revg+ei" - the Rev G with an Expansion Interface on its connector;
+//          "revde"   - the Rev D main board with its keyboard, which a Rev E
+//                      is too.
 // Runs the faults whose number modulo <of> is <which>, so that several of
 // these can share the work, and prints a line for each:
 //
@@ -156,7 +158,7 @@ struct RunFaults {
 int usage() {
   fprintf(stderr,
           "usage: faults <machine> <of> <which> | faults <machine> parts | "
-          "faults <machine> probes        machine: revg, ei, revg+ei\n");
+          "faults <machine> probes        machine: revg, ei, revg+ei, revde\n");
   return 2;
 }
 

@@ -3,7 +3,7 @@
 
 // What faults.cpp and verify.cpp read from their command line: the machine,
 // by the name scripts/diagnosis/gen_dictionary.py gives it, and the share of
-// its faults to run. Both tools run the same three machines.
+// its faults to run. Both tools run the same machines.
 
 #include <stdint.h>
 
@@ -18,12 +18,13 @@ enum class Machine : uint8_t {
   REV_G,          // "revg": the Rev G main board with its keyboard
   EI,             // "ei": an Expansion Interface alone on the harness's cable
   REV_G_WITH_EI,  // "revg+ei": the Rev G with an Expansion Interface on its connector
+  REV_DE,         // "revde": the Rev D main board with its keyboard, which a Rev E is too
   NONE
 };
 
 // The machine called `name`, or NONE.
 inline Machine machineNamed(const char* name) {
-  static const char* const NAMES[] = {"revg", "ei", "revg+ei"};
+  static const char* const NAMES[] = {"revg", "ei", "revg+ei", "revde"};
   for (uint8_t i = 0; i < (uint8_t)Machine::NONE; i++) {
     if (strcmp(name, NAMES[i]) == 0) {
       return (Machine)i;
@@ -52,6 +53,9 @@ void runOn(Machine machine, Run& run) {
       break;
     case Machine::REV_G_WITH_EI:
       run.template on<BoardSim::RevGWithEiMachine>();
+      break;
+    case Machine::REV_DE:
+      run.template on<BoardSim::RevDMachine>();
       break;
     case Machine::NONE:
       break;

@@ -111,9 +111,11 @@ python3 -B scripts/diagnosis/gen_dictionary.py                # write the tables
 python3 -B scripts/diagnosis/gen_dictionary.py --full-check   # compute again and compare
 ```
 
-Three machines are computed: a Rev G with its keyboard, an Expansion Interface alone on the
-cable, and the two together. With the check of every fault at the end, described below, that
-took about an hour on a busy 16-core machine, most of it for the machine of both boards.
+Four machines are computed: a Rev G with its keyboard, an Expansion Interface alone on the
+cable, the two together, and a Rev D with its keyboard, whose table a Rev E is judged by too -
+the two boards' models are the same, part for part and net for net. With the check of every
+fault at the end, described below, that took about an hour on a busy 16-core machine, most of
+it for the machine of both boards.
 
 Both generators need clang-format 19.1.7 - the version `scripts/check.sh` names - and refuse
 another, before anything has run. The tables carry a hash of what they are computed from (the
@@ -126,7 +128,8 @@ with which the model does not settle (it does not leave them out), and writes th
 keep them when the check of every fault below has passed. `test_fault_dictionary` checks that the tables hang together and hold a few
 things the board model's own tests have established. `test_probes` runs the probes themselves.
 `test_two_boards` is about the table of both boards, and shows why it is a table of its own
-and not the other two side by side.
+and not the other two side by side. `test_ledger_tables` holds which table the firmware
+judges each board revision and target by (`LedgerTables.h`), and which of them have a map.
 
 After writing the tables the script puts every fault back onto the model and takes it through
 the firmware's own elimination (`Diagnosis.h`) with them: the part has to come out as a
@@ -140,7 +143,8 @@ the last ledger of a log back and writes it from the tables and rules of this tr
 lines as the log's mean that the rules say so for that evidence; others, that the tables or
 the rules have changed since. `test_ledger_replay` replays ledgers the simulated bench logged,
 line for line. A report of 1.6.0 to 1.7.0 has no `Ledger: map` lines in its ledger: the replay
-leaves them out there too, and says so.
+leaves them out there too, and says so. A ledger of a Rev D or E has none either, as its table
+has no map: the replay writes none, and has nothing to say about it.
 
 ```sh
 c++ -std=gnu++11 -I M1TestHarness -I test/support scripts/diagnosis/replay.cpp -o replay

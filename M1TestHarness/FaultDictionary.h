@@ -148,7 +148,7 @@ struct Cursor {
 
 // The tables of one board, all of them in flash. Four are too big for the
 // first 64 KB and are read from far flash (FlashData.h): their addresses
-// are 32-bit. The values, one list the three boards share, stay near.
+// are 32-bit. The values, one list every table shares, stay near.
 //
 // The firmware goes through the classes from the first to the last, so a
 // class is found by walking on from the last one asked for; the two cursors

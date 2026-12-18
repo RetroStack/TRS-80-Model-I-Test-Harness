@@ -1,0 +1,60 @@
+name    A Rev D with Z19 stuck, Board Rev set: Diagnosis and the report with the Rev D/E table of parts, and what heap and stack need
+
+# Pin 14 of Z19 is the output of the 4116 that holds bit 3 of the main
+# board's memory, on a Rev D as on a Rev G. With Board Rev set to Rev D the
+# ledger is judged against the table of the Rev D and E (1.8.0) - on the
+# Diagnosis screen, and again from inside the log when About sends the
+# report - and names the chip, as ledger-z19-output-stuck does on a Rev G.
+# Those boards have no map: neither ledger ends with a map line. Its heap
+# and stack are held to the figures ram-ledger-report holds the Rev G's
+# path to, and the firmware's own low-water mark to 400 bytes.
+#
+# The OLED images run it too (sh sim/run.sh oled). Their 128x64 pages hold
+# five lines and wait to be turned: at the start each waits out its time;
+# Diagnosis and About wait for a button.
+
+target  model-i revd
+fault   pin Z19 14 low
+
+oled    wait "opening screen 'HW Detection'" 90000
+wait    "Ledger: hardware detection, 28 probes, 1 failed: DRAM 4000 bit 3" 90000
+wait    "opening screen 'Main Menu'" 90000
+select  "Board Rev"
+wait    "opening screen 'Board Rev'" 5000
+select  "Rev D"
+wait    "Config: board revision Unknown -> Rev D" 5000
+wait    "opening screen 'Main Menu'" 5000
+select  "Diagnosis"
+expect  "Ledger: BEGIN board=Rev D" 20000
+# The four parts with a fault that does that, as on a Rev G: the DRAM of
+# the bit, the two ROMs - a Rev D's own, the second selected where A12 is
+# high - and the data buffer, which share the line the DRAM puts its bit on.
+expect  "Ledger: suspect=4 undecided=0" 5000
+expect  "Ledger: suspect Z19 4116 explains \"DRAM 4000 bit 3\" alone=1" 5000
+expect  "Ledger: suspect Z33 2332_20L_21L" 5000
+expect  "Ledger: suspect Z34 2332_20L_21H" 5000
+expect  "Ledger: suspect Z68 74LS367 explains \"DRAM 4000 bit 3\" alone=1" 5000
+expect  "Ledger: next ROM Detection" 5000
+wait    "Ledger: END" 20000
+# The ledger fills its pages of 128x64: UP, which does nothing else there,
+# turns them.
+oled    press UP 6
+press   MENU
+wait    "opening screen 'Main Menu'" 5000
+select  "About"
+wait    "opening screen 'About'" 5000
+# About fills six pages: RIGHT turns five, and the sixth sends the report.
+oled    press RIGHT 5
+press   RIGHT
+expect  "Report: BEGIN" 10000
+expect  "Ledger: BEGIN board=Rev D" 20000
+expect  "Ledger: suspect Z19 4116 explains \"DRAM 4000 bit 3\" alone=1" 20000
+expect  "Report: END" 20000
+atleast "minFree=" 400
+never   "Ledger: map"
+never   "Ledger: no table of parts"
+
+rules   clean
+fights  none
+refresh below 1750
+ram     used below 3272 oled 4298

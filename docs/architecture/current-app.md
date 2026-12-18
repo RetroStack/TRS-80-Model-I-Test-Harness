@@ -227,9 +227,12 @@ now. The fifth is run by CI:
 | What the firmware image does on those models, pin by pin | `sim/`: the image in an AVR simulator, the board models on its pins | `sim/run.sh` ([../simulated-bench.md](../simulated-bench.md)) | CI, and whoever changes something that touches the bus |
 
 A dictionary is computed for exactly the boards that are on the cable together: the Rev G
-alone, the Expansion Interface alone, and the two together. They are not combined at run
-time. A fault on an address or select line of one board makes it answer where the other
-board's memory is, so a table computed for one board judges findings from two wrongly.
+alone, the Expansion Interface alone, the two together, and the Rev D alone - which serves a
+Rev E as well, the same board to the model (1.8.0). They are not combined at run time. A
+fault on an address or select line of one board makes it answer where the other board's
+memory is, so a table computed for one board judges findings from two wrongly: a Rev D or E
+with an interface has no table (`LedgerTables.h`'s `tableFor()`), and only the tables of the
+Rev G and the interface have a board map (`hasMap()`).
 
 Shared code that does depend on the Arduino core: `BusScope.h`, `BusRefusal.{h,cpp}` (what the
 operator is shown of a refused bus), `BusIo.{h,cpp}` (the Model I as the

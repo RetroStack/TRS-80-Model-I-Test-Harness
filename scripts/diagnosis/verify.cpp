@@ -5,7 +5,7 @@
 // has to explain everything that failed, and nobody may be suspected beside
 // it but the parts no probe can tell from it.
 //
-//   verify <machine> <of> <which>     machine: revg, ei, revg+ei (see faults.cpp)
+//   verify <machine> <of> <which>     machine: revg, ei, revg+ei, revde (see faults.cpp)
 //
 // Runs the faults whose number modulo <of> is <which> and prints for each
 //
@@ -19,6 +19,7 @@
 #include "MachineArgs.h"
 #include "boardsim/FaultCheck.h"
 #include "dictionaries/DictionaryEi.h"
+#include "dictionaries/DictionaryRevDE.h"
 #include "dictionaries/DictionaryRevG.h"
 #include "dictionaries/DictionaryRevGEi.h"
 
@@ -54,7 +55,7 @@ struct Verify {
 
 // For a command line this does not read: what to type, and exit status 2.
 int usage() {
-  fprintf(stderr, "usage: verify revg|ei|revg+ei <of> <which>\n");
+  fprintf(stderr, "usage: verify revg|ei|revg+ei|revde <of> <which>\n");
   return 2;
 }
 
@@ -70,9 +71,10 @@ int main(int argc, char** argv) {
   if (!MachineArgs::shareOf(argv[2], argv[3], run.of, run.which)) {
     return usage();
   }
-  run.dictionary = machine == MachineArgs::Machine::REV_G ? DictionaryRevG::dictionary()
-                   : machine == MachineArgs::Machine::EI  ? DictionaryEi::dictionary()
-                                                          : DictionaryRevGEi::dictionary();
+  run.dictionary = machine == MachineArgs::Machine::REV_G    ? DictionaryRevG::dictionary()
+                   : machine == MachineArgs::Machine::EI     ? DictionaryEi::dictionary()
+                   : machine == MachineArgs::Machine::REV_DE ? DictionaryRevDE::dictionary()
+                                                             : DictionaryRevGEi::dictionary();
   MachineArgs::runOn(machine, run);
   return 0;
 }

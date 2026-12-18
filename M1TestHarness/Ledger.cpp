@@ -44,9 +44,10 @@ bool tableInUse(FaultDictionary::Dictionary& dictionary) {
   return tableFor(Globals.getTarget(), Globals.getBoardRevision(), dictionary);
 }
 
-// The table in use, where it has parts on `board`.
+// The table in use, where its boards have a map and it has parts on
+// `board`.
 bool currentBoard(uint8_t board, FaultDictionary::Dictionary& dictionary) {
-  return tableInUse(dictionary) && hasBoard(dictionary, board);
+  return mapped() && tableInUse(dictionary) && hasBoard(dictionary, board);
 }
 
 // The judged ledger into the log, to its END line. Out of line: the line a
@@ -62,7 +63,9 @@ __attribute__((noinline)) void logJudged(LineWriter& log,
   if (pictureWrong()) {
     log.lookAt(dictionary);
   }
-  mapLines(dictionary, judged, logLine);
+  if (mapped()) {
+    mapLines(dictionary, judged, logLine);
+  }
   logEnd();
   const uint16_t detectedKB = Globals.getDetectedDRAMSizeKB();
   if (Target::boardAloneAbove16K(Globals.getTarget(), detectedKB)) {
@@ -168,9 +171,13 @@ bool describePart(uint8_t index, char* name, uint8_t nameSize, char* value, uint
   return true;
 }
 
+bool mapped() {
+  return hasMap(Globals.getTarget(), Globals.getBoardRevision());
+}
+
 uint8_t mapBoards() {
   FaultDictionary::Dictionary dictionary;
-  if (!tableInUse(dictionary)) {
+  if (!mapped() || !tableInUse(dictionary)) {
     return 0;
   }
   uint8_t boards = 0;

@@ -125,10 +125,10 @@ class DiagnosisConsole::Page : public Ledger::Reader {
         _console,
         Sentence().add(TX("No table of parts for ")).add(Globals.getBoardRevisionString()));
     printWrappedIn(_console, Ink::TEXT,
-                   TX("The ledger knows the Rev G main board, with an Expansion "
-                      "Interface or without, and an interface alone. If this is a "
-                      "Rev G, set Board Rev in the main menu: what was recorded is "
-                      "kept."));
+                   TX("The ledger knows a Rev G main board, with an Expansion "
+                      "Interface or without, a Rev D or E without one, and an "
+                      "interface alone. If this is one of them, set Board Rev in the "
+                      "main menu: what was recorded is kept."));
     const uint8_t boards = Globals.getFittingBoards();
     if (boards != 0 && RevisionHints::narrows(boards)) {
       char text[RevisionHints::TEXT_SIZE];
@@ -739,7 +739,9 @@ void DiagnosisConsole::_executeOnce() {
   if (_parts) {
     printWrapped(*this, TX("DOWN: every part, by state."));
 #if HARNESS_BOARD_MAP
-    printWrapped(*this, TX("UP: the board map."));
+    if (Ledger::mapped()) {
+      printWrapped(*this, TX("UP: the board map."));
+    }
 #endif
   }
   if (_offerFrom != SwapCheck::NO_PART) {
@@ -837,7 +839,7 @@ void DiagnosisConsole::_showFooter() {
     buttons[count++] = F("DN:Parts");
   }
 #if HARNESS_BOARD_MAP
-  if (_parts && count < 5) {
+  if (_parts && count < 5 && Ledger::mapped()) {
     buttons[count++] = F("UP:Map");
   }
 #endif
@@ -933,7 +935,7 @@ Screen* DiagnosisConsole::actionTaken(ActionTaken action, int8_t offsetX, int8_t
     return makeScreen<DiagnosisConsole>(Mode::PARTS);
   }
 #if HARNESS_BOARD_MAP
-  if ((action & UP_ANY) && _parts) {
+  if ((action & UP_ANY) && _parts && Ledger::mapped()) {
     return makeScreen<DiagnosisConsole>(Mode::MAP);
   }
 #endif

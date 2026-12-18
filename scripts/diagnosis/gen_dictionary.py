@@ -4,8 +4,9 @@
 Builds scripts/diagnosis/faults.cpp, which puts every fault a board model
 can hold onto the model and runs every probe of Probes.h, and writes from
 what it prints, for each machine there is a model of - the Rev G main board
-with its keyboard, an Expansion Interface alone on the harness's cable, and
-the two together -
+with its keyboard, an Expansion Interface alone on the harness's cable, the
+two together, and the Rev D main board with its keyboard, which a Rev E is
+too -
 
     M1TestHarness/dictionaries/Dictionary<Board>.h   the tables the firmware
                                                      eliminates with
@@ -96,11 +97,13 @@ SOURCES = [
 # shows it working. 2: the picture shows it working, to whoever looks.
 NOT_REACHED, SEEN_WORKING, BY_EYE = 0, 1, 2
 
-# By sheet of the main board's schematic. The sheets of an Expansion
+# By sheet of the main board's schematic: the Rev G's and the Rev D's name
+# their sheets alike, and each sheet named here has to be one of the
+# machine's main board (check_evidence()). The sheets of an Expansion
 # Interface have names of their own, one of them the same - "Clock": nothing
 # of an interface shows in a prompt or a picture, whatever its sheet is
 # called, and what no probe reaches there is out of reach.
-REV_G_EVIDENCE = {
+MAIN_BOARD_EVIDENCE = {
     "CPU": SEEN_WORKING, "CPU Gating": SEEN_WORKING, "Clock": SEEN_WORKING,
     "Video Counter": BY_EYE, "Video Generator": BY_EYE, "Video Latch": BY_EYE,
     "Video Mixer": BY_EYE, "Video Sync": BY_EYE,
@@ -121,7 +124,7 @@ MACHINES = [
             "Computed with the main board and its keyboard on the harness's cable, and no",
             "Expansion Interface.",
         ],
-        "evidence": REV_G_EVIDENCE,
+        "evidence": MAIN_BOARD_EVIDENCE,
     },
     {
         "name": "ei",
@@ -164,7 +167,24 @@ MACHINES = [
             "",
             *REV_D_NOTE,
         ],
-        "evidence": REV_G_EVIDENCE,
+        "evidence": MAIN_BOARD_EVIDENCE,
+    },
+    {
+        "name": "revde",
+        "title": "Rev D or E main board with its keyboard",
+        "namespace": "DictionaryRevDE",
+        "header": "M1TestHarness/dictionaries/DictionaryRevDE.h",
+        "note": [
+            "Computed with the Rev D main board and its keyboard on the harness's cable, and no",
+            "Expansion Interface. A Rev E is the same board to the model: the reference's two",
+            "netlists give the same parts, nets and links. The keyboard is the one of the Rev G",
+            "table; the reference has one keyboard netlist.",
+            "",
+            "The firmware uses this table for a Rev D or E when Target says Model I or has not",
+            "asked yet. With an Expansion Interface on the cable there is no table for these",
+            "boards: the failures are listed, and no part is named.",
+        ],
+        "evidence": MAIN_BOARD_EVIDENCE,
     },
 ]
 
@@ -353,21 +373,23 @@ def probes_of(text):
 
 def run_machine(tool, machine):
     """Every part of the machine, and every fault with the probes it fails."""
-    groups = subprocess.run([tool, machine, "probes"], capture_output=True, text=True, check=True)
+    called = machine["name"]
+    groups = subprocess.run([tool, called, "probes"], capture_output=True, text=True, check=True)
     told = [tuple(line.split("\t")) for line in groups.stdout.splitlines()]
     named = [(name, str(GROUP_TEXTS[name][1])) for name in GROUP_ORDER]
     if told != named:
         fail("the probe groups of Probes.h are not the ones named in this script: %s" % told)
 
-    listing = subprocess.run([tool, machine, "parts"], capture_output=True, text=True, check=True)
+    listing = subprocess.run([tool, called, "parts"], capture_output=True, text=True, check=True)
     parts = collections.OrderedDict()
     for line in listing.stdout.splitlines():
         board, ref, value, sheet = line.split("\t")
         parts[(board, ref)] = {"board": board, "ref": ref, "value": value, "sheet": sheet,
                                "faults": [], "unsettled": []}
+    check_evidence(machine, parts)
 
     healthy = None
-    for line in in_parallel(tool, machine):
+    for line in in_parallel(tool, called):
         board, ref, value, what, failed, wobbles = line.split("\t")
         if what == "none":
             healthy = probes_of(failed)
@@ -382,17 +404,28 @@ def run_machine(tool, machine):
             continue
         part["faults"].append((what, probes_of(failed)))
     if healthy is None:
-        fail("%s: no line for the healthy machine (fault \"none\")" % machine)
+        fail("%s: no line for the healthy machine (fault \"none\")" % called)
     if healthy:
         fail("%s: the healthy machine fails %s: nothing can be told from that" %
-             (machine, probe_names(healthy)))
+             (called, probe_names(healthy)))
     for part in parts.values():
         part["faults"].sort(key=lambda fault: fault_order(fault[0]))
         part["unsettled"].sort(key=fault_order)
         for what in part["unsettled"]:
             print("%s: the model does not settle with %s %s %s: not judged" %
-                  (machine, part["board"], part["ref"], what))
+                  (called, part["board"], part["ref"], what))
     return parts
+
+
+def check_evidence(machine, parts):
+    """Every sheet the machine's evidence names is a sheet of its main board: a
+    name that is not would leave the parts of that sheet out of reach without a
+    word."""
+    sheets = set(part["sheet"] for part in parts.values() if part["board"] == "main")
+    missing = sorted(set(machine["evidence"]) - sheets)
+    if missing:
+        fail("%s: the evidence names sheets its main board does not have: %s" %
+             (machine["name"], ", ".join(missing)))
 
 
 def fault_order(what):
@@ -514,8 +547,8 @@ def values_text(values, digest):
         "// GENERATED by scripts/diagnosis/gen_dictionary.py - do not edit.",
         "// Sources: sha256 " + digest,
         "//",
-        "// The values of the parts of the three fault dictionaries, in one list they",
-        "// share, each ended by its 0: a part's value is the how-manyth of them",
+        "// The values of the parts of every fault dictionary, in one list they share,",
+        "// each ended by its 0: a part's value is the how-manyth of them",
         "// (FaultDictionary::valueOf).",
         "",
         '#include "../FlashData.h"',
@@ -537,7 +570,10 @@ def values_text(values, digest):
 
 
 def header_text(machine, listed, classes, digest, values):
-    guard = re.sub(r"(?<!^)(?=[A-Z])", "_", machine["namespace"]).upper() + "_H"
+    # The header's name with "_" before each word, as docs/conventions.md 1.5 says
+    # (scripts/check.sh rule 28): an acronym is one word, DictionaryRevDE.h's DE.
+    stem = os.path.splitext(os.path.basename(machine["header"]))[0]
+    guard = re.sub(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", "_", stem).upper() + "_H"
     lines = [
         "#ifndef " + guard,
         "#define " + guard,
@@ -917,7 +953,7 @@ def main():
         tool = build_tool(directory, "faults")
         results = []
         for machine in MACHINES:
-            parts = run_machine(tool, machine["name"])
+            parts = run_machine(tool, machine)
             listed, classes = dictionary_of(parts, machine["evidence"])
             results.append([machine, listed, classes, None, unseen_pulls(parts)])
         values = shared_values([part for result in results for part in result[1]])

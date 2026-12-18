@@ -61,7 +61,7 @@ const uint8_t BLANK = 0xFF;
 // found is stored as the probes and the parts of these tables number them,
 // and means nothing with others. test_settings_store holds it to the tables;
 // a regeneration of the tables changes it.
-const uint32_t TABLES_HASH = 0x29b1d2e7UL;
+const uint32_t TABLES_HASH = 0x09c423c5UL;
 
 // What a block was found to be.
 enum class Status : uint8_t {

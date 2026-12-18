@@ -27,7 +27,8 @@ what the serial tool this firmware replaced could do that it cannot yet.
       interface alone, nothing - proposed at the start, changed by the operator
 - [x] The parts ledger (Diagnosis): every test leaves what it found, and a table computed
       from the board's netlist says which parts that clears and which it suspects. Rev G,
-      with an Expansion Interface or without, and an Expansion Interface alone. Where no
+      with an Expansion Interface or without, Rev D and E without one (one table: the same
+      board to the model, 1.8.0), and an Expansion Interface alone. Where no
       test tells the suspects apart it offers a swap with a part that is tested good, and
       says after the tests have run again whether the fault went with the chip
 - [x] Expansion Interface: its clock, its interrupt line and its RAM (EI Check, EI RAM),
@@ -86,9 +87,13 @@ Started in the code and not complete. These are to be finished, not removed.
       Detection says which revisions fit what it sees - pin 39, what the board holds under
       `TEST*`, bit 6 of video RAM - and warns when the setting is not among them; the Board
       Rev menu marks the rows that fit (`fits`, 1.8.0); it sets nothing. A stock Rev G and a Rev A are singled out; Rev D and E look the same from the
-      connector. Open: a parts table for the boards other than Rev G (Diagnosis names
-      parts on Rev G only), the Japanese boards' among them: the board model has the TEC 20
-      since 1.8.0 (`test_boardsim_japanese`, the bench's `boot-jap20`), without a table.
+      connector. Open: a parts table for the boards other than Rev G, D and E (Diagnosis
+      names parts on those only, 1.8.0) - Rev A's waits for the next regeneration of the
+      fault tables (a 'reva' machine in `gen_dictionary.py`, with the three lines a healthy
+      Rev A holds - `RAS*`, `CAS*`, `MUX` - as its baseline); the Japanese boards' too: the
+      board model has the TEC 20 since 1.8.0 (`test_boardsim_japanese`, the bench's
+      `boot-jap20`), without a table. A Rev D or E with an Expansion Interface has no table
+      either (a 'revde+ei' machine would be one), nor a board map.
 - [ ] **Target and an interface's outward connector with the Model I off.** Target tells the
       outward connector (`J3`) only while the Model I behind it runs: `RD*` moves and `RAS*`
       does not (`Target.h`). With that Model I off it hears nothing, asks, and the bus check

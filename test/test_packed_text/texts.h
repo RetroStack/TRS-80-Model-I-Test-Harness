@@ -469,10 +469,6 @@ const PlainText PLAIN_TEXTS[] = {
      "D0-D7 held HIGH that give way when driven LOW is what a Japanese board's 4.7k pack does. If "
      "this is one, set Board Rev: it is then no fault."},
     {0x82B5CBD5u, PackedTexts::T_82B5CBD5, "Report: busCheck=%S detection=%S dram=%S vram=%S"},
-    {0x83175843u, PackedTexts::T_83175843,
-     "The ledger knows the Rev G main board, with an Expansion Interface or without, and an "
-     "interface alone. If this is a Rev G, set Board Rev in the main menu: what was recorded is "
-     "kept."},
     {0x8348FF25u, PackedTexts::T_8348FF25, "Config: lower-case mod %S"},
     {0x835E67E2u, PackedTexts::T_835E67E2, "Video: character mode %u set, port reads %u"},
     {0x839B9CA4u, PackedTexts::T_839B9CA4, "SigGen: walk all, lap done"},
@@ -911,6 +907,10 @@ const PlainText PLAIN_TEXTS[] = {
     {0xF0C507D0u, PackedTexts::T_F0C507D0, "DRAM: RESULT SKIPPED DRAM size is not set"},
     {0xF163D41Du, PackedTexts::T_F163D41D, "RIGHT: they are swapped. MENU: not now."},
     {0xF178122Eu, PackedTexts::T_F178122E, "Swap: entered %s and %s"},
+    {0xF1A83C59u, PackedTexts::T_F1A83C59,
+     "The ledger knows a Rev G main board, with an Expansion Interface or without, a Rev D or E "
+     "without one, and an interface alone. If this is one of them, set Board Rev in the main menu: "
+     "what was recorded is kept."},
     {0xF1E23B09u, PackedTexts::T_F1E23B09, "Display: "},
     {0xF20F5236u, PackedTexts::T_F20F5236, "SigGen: address moved from %04X to %04X"},
     {0xF26F7ECBu, PackedTexts::T_F26F7ECB, "%u to %u mV"},
