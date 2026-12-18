@@ -168,8 +168,8 @@ API a port would build on. Building any of them is a separate decision.
       `Model1::readMemory`, `writeMemory`, `fillMemory`, `copyMemory`, `printMemoryContents`).
       All of them need a way to enter an address, which the application does not have. Two
       are there for the ranges the application knows: one algorithm on the configured range
-      (DRAM > DRAM Single, Video > VRAM Single), and RIGHT in a viewer sends its region to
-      the serial port.
+      (DRAM > DRAM Single, Video > VRAM Single, Exp Interface > EI Single), and RIGHT in a
+      viewer sends its region to the serial port.
 - [ ] **Port tools** - read a port and write a port (`ports_th.cpp`; `Model1::readIO`,
       `writeIO`), which need a way to enter a port number. Built, reads only: EI Check reads
       the RS-232 card's ports `E8-EF` (1.6.0) and decodes its `E8` and `EA` (1.8.0), and Exp
@@ -213,8 +213,9 @@ Designed in `docs/`, with little or no code yet.
       ([docs/architecture/bus-acquisition.md](docs/architecture/bus-acquisition.md)). Built:
       one guard for every takeover (`BusScope`), a first slice of the takeover check
       (`BusCanary.h`) and the session's takeovers counted in the report (`Report:
-      takeovers=`), with up to two retries before a test writes. Open: nesting, the
-      `SYS_RES*` liveness check, counting by run
+      takeovers=`), with up to two retries before a test writes. Open: nesting, a liveness
+      check - the ROM's keyboard scan heard after the bus is given back, since `SYS_RES*`
+      cannot show a crash (docs/constraints.md, section 25) - counting by run
 - [ ] Harness roles, settings kept in EEPROM, multi-unit coordination
       ([docs/architecture/roles-and-modes.md](docs/architecture/roles-and-modes.md)). Built:
       the Model I and the Expansion Interface alone as targets, and the outward connector,
@@ -236,9 +237,11 @@ Designed in `docs/`, with little or no code yet.
       `RAS*`, shown and not judged, with "Reads answer, writes do not." where a write path
       that does not reach the chips reads "nothing answers"; and the overlap marker at
       `4000`/`8000` and `37E8` read a hundred times. Open: making step 5 a probe of the
-      ledger (a regeneration of the tables), the bank-independence step, the RTC fallback,
-      the printer strobe's timing, the RS-232 registers judged and the loopback, and floppy
-      work that needs a disk
+      ledger (a regeneration of the tables), the bank-independence step, the printer
+      strobe's timing, the floppy controller's interrupt path (Force Interrupt `0xD8`, which
+      docs/constraints.md section 14 does not allow yet), the RS-232 registers judged and
+      the loopback, and floppy work that needs a disk. The RTC fallback is not needed:
+      since library 2.2.0 nothing drives `INT*` HIGH
 - [ ] SD card: dumps, result files, logging without a PC
 - [ ] Program injection from SD ([docs/spikes/program-injection.md](docs/spikes/program-injection.md))
 - [ ] Whether the TEST\* takeover flaw can be worked around in software
@@ -350,6 +353,11 @@ are not lost.
 
 - [ ] `Model1.activateWaitSignal()` and `Model1.activateInterruptRequestSignal()` were noted
       as not working. No symptom was recorded: reproduce first.
+- [ ] `Model1.activateTestSignal()` refuses while this board holds `WAIT*` (2.2.0): right
+      for a board with the TESTMod fix, and in the way of rung 5 of the bus-takeover spike,
+      which stalls the Z80 with `WAIT*` and takes the bus before letting go of it
+      ([docs/spikes/reliable-bus-takeover.md](docs/spikes/reliable-bus-takeover.md#rung-5-wait-stall-then-take)).
+      An explicit opt-in would serve it; without one, rung 5 needs a raw hold of `TEST*`.
 - [ ] `Model1.getState()` returns a `malloc`ed string the caller must `free()`; easy to leak.
 - [ ] `Model1.cpp` and `Video.cpp` include `SD.h` for `dumpMemoryToSD()` and `captureToSD()`.
       That links the SD library's global object into every sketch, and its constructor keeps

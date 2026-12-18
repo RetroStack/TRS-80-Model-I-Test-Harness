@@ -12,10 +12,10 @@ re-deriving the hardware, and to make the derivations auditable.
 
 Sources: `Expansion_Interface_D/KiCAD/*.kicad_sch` and `TRS80_Model_I_EI_RevD.kicad_pcb`,
 `Expansion_Interface_C/KiCAD/*`. Items marked **[verified]** were extracted directly from the
-Rev D PCB netlist during this round; the rest are from schematic review.
+Rev D PCB netlist; the rest are read from the schematics.
 
 > **Do not cite `Expansion_Interface_C/README 2.md` for anything about the EI.** It is
-> misfiled content describing the M1_G mainboard replica.
+> misfiled content describing the M1_G main board replica.
 
 ## Which revision
 
@@ -262,8 +262,8 @@ the set of flags in `0xEA`.
 
 | Ref | Pins | What it is |
 | --- | --- | --- |
-| `J2` | 40 | Model I side (cable from the keyboard unit) |
-| `J3` | 40 | **Loop-through** - "Card-Edge Interface Extension". Buffered on Rev D, unbuffered on Rev C |
+| `J2` | 40 | Bus connector: the cable from the Model I |
+| `J3` | 40 | Outward connector - the schematic's "Card-Edge Interface Extension". Buffered on Rev D, unbuffered on Rev C |
 | `J4` | 34 | Line printer |
 | `J5` | 34 | Shugart floppy bus |
 | `J10` | 34 | **Internal expansion** - the RS-232 card plugs in here |

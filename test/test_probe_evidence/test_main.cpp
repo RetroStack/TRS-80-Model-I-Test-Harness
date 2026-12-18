@@ -235,8 +235,8 @@ void test_roms_nobody_knows_are_not_judged() {
 }
 
 // Level I 1.0, 4K: area A is a known set's, B and C are not asked. ROM
-// Detection on the screen says "not recognised" for these sums all the
-// same: the library compares area B too (TODO, for the library).
+// Detection names it from the same sums: since library 2.2.0 a 0 for B in
+// its table stands for any checksum (TODO.md, "For the library").
 void test_a_4k_rom_is_not_asked_for_areas_it_does_not_have() {
   const uint16_t level1[3] = {0xF6CE, 0xF000, 0xF000};
   Findings findings = none();

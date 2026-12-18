@@ -983,7 +983,11 @@ ROM, DRAM and video RAM are different: their data buffers are enabled only toget
 On Rev A, D, E and G, pin 2 of the connector is driven by a gate with a totem-pole output
 (`Z37` pin 1, a 74LS02) and connects to nothing else; on the Japanese boards it also goes to
 the daughter-board connector. It is LOW while the RESET button is held or the power-on delay
-runs.
+runs, and for a moment when the Z80 halts: on Rev A, D, E and G `Z53` (a 74LS132) NANDs the
+RESET button's RC node with `HALT*` (pins 1 and 2), and its output (pin 3) drives both
+`SYS_RES*`'s gate and, inverted (`Z37` pin 13), the Z80's `NMI*` - which ends the halt at
+once. A Z80 that has crashed without halting leaves `SYS_RES*` HIGH: the line cannot tell a
+running Model I from one that has gone astray.
 
 - **The harness must never drive `SYS_RES*` while a main board is on the cable.** It would
   fight that gate.

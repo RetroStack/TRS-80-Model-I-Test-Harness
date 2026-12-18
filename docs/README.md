@@ -37,6 +37,7 @@ to build may depend on an unresolved Spike.** Read it before trusting a document
 | **Design ready** | Shape is settled, but some parts need hardware that does not exist yet. |
 | **Living backlog** | An evolving list. Entries are added and re-prioritised freely. |
 | **Schematic-derived, unconfirmed** | Read off a schematic for hardware that has never been powered on. Structurally sound, but not one claim has been observed on a working board. |
+| **Generated** | Written by a generator from the board models; never edited by hand, and as true as the models are. |
 | **Spike** | Research. Has an explicit go/no-go gate that must be passed before committing effort. |
 
 ## The documents
@@ -73,8 +74,8 @@ to build may depend on an unresolved Spike.** Read it before trusting a document
 - **Want to see what a change does on a machine, without one?** `simulated-bench.md`, and
   read its last section first.
 - **Looking for what is unfinished or was never ported from the old serial tool?**
-  [`../TODO.md`](../TODO.md), the engineering backlog. `test-catalog.md` holds test ideas;
-  the two do not overlap.
+  [`../TODO.md`](../TODO.md), the engineering backlog, which also names the larger designs
+  the catalog's ideas depend on. `test-catalog.md` holds test ideas.
 
 ## Current state, in one page
 

@@ -13,8 +13,8 @@ Prerequisite reading: [../constraints.md](../constraints.md) sections 1, 2 and 1
 
 ## The question
 
-> "I wonder if there is a way to do this without this fix.. somehow the screenprinter seem
-> to be doing it"
+Screen printers took the bus with `TEST*` on unmodified machines. Can the harness do the same
+without the hardware fix?
 
 ## The answer: the screen printers did not solve it
 
@@ -40,7 +40,7 @@ and `INT*`, and drives the bus through 74LS241/74LS367 buffers sequenced by a 74
 
 ## The flaw, at netlist level
 
-From the user's own Rev G reproduction:
+From RetroStack's Rev G recreation (`M1_G/KiCAD`):
 
 - `M1_G/KiCAD/CPU.kicad_sch`: the Z80 is `Z40`. Pin 25 (`~BUSRQ`) sits on net `~TEST`.
   **Pin 23 (`~BUSACK`) is unconnected** - it goes nowhere on the entire board.
@@ -93,17 +93,59 @@ reference it rather than duplicating its description.
 This is the whole gate, and it costs about a day.
 
 ```
-Fill 0x7F00-0x7FFF with a pattern.        // above the Level II idle loop's working set
+Choose the canary: 256 bytes of free RAM, from the size HW Detection found or from
+MEMSIZ (40B1-40B2) - 6000-60FF on 16K, A000-A0FF on 48K. Never 4000-42FF (the ROM's
+own variables), never the stack (from about 4A bytes below MEMSIZ: 7FB5 on 16K, FFB5
+on 48K), never video RAM.
+Fill it with a pattern once, under the bus.
 Repeat N times (N >= 200):
     acquire TEST*
     verify ROM checksum                    // takeover validity
     verify the canary pattern              // data corruption
-    verify SYS_RES* has not asserted       // crash / reset
-    rewrite the pattern
     release
     delay 5 ms                             // let the CPU run
+    listen for the ROM's keyboard scan     // still running (Presence.h)
 Report: acquisitions, ROM failures, canary failures, liveness failures, still-alive.
 ```
+
+**Where the canary goes.** An earlier revision filled `7F00-7FFF`, "above the Level II idle
+loop's working set". On a 16K machine that is where the ROM keeps its stack, so every
+takeover would have counted the ROM's own pushes as corruption and condemned every machine.
+RetroStack's TRS-80 Model I emulator (`trs80` 0.3.0, Level II 1.3), run from a scratch
+folder, shows it - at the `READY` prompt, then after 200 ms with the pattern in place (each
+reply's status line, the screen it echoes and the CPU's further lines left out):
+
+```sh
+P=$(python3 -c 'print("55" * 256)')
+trs80 tool --preset base-16k '{"tool":"trs80_state","what":["cpu"]}' \
+  '{"tool":"trs80_mem","addr":"0x40B1","len":2,"as":"u16"}' \
+  "{\"tool\":\"trs80_mem\",\"addr\":\"0x7F00\",\"data\":\"$P\"}" \
+  '{"tool":"trs80_run","ms":200}' '{"tool":"trs80_mem","addr":"0x7F00","len":256,"as":"rle"}' \
+  '{"tool":"trs80_state","what":["cpu"]}'
+```
+
+```text
+PC=03E6 SP=7FB5 AF=0193 BC=0100 DE=4015 HL=4036 IX=4015 IY=FFFF I=00 R=10 IM=0 IFF1=0 halted=0
+7FFF
+7F00: 55 *181
+7FB5: 7D
+7FB6: B6
+7FB7: 55 *73
+PC=BD17 SP=7FB7 AF=0080 BC=3880 DE=3D00 HL=403D IX=4015 IY=FFFF I=00 R=53 IM=0 IFF1=1 halted=0
+```
+
+The stack is at `7FB5`, `4A` bytes below `MEMSIZ` `7FFF`; the pattern there is gone, and
+the Z80 has run off into `BD17`, where a 16K machine has no memory. Where it goes differs
+from run to run (another run of the same call ended at `B9BE`, with ten bytes of
+`7FB5-7FC0` changed). The same call at `0x6000` leaves `6000: 55 *256` and the Z80 at the
+prompt (`PC=03CF SP=7FB5`); with `--preset ei-48k` and `0xA000` the prompt has `SP=FFB5`,
+`MEMSIZ` is `FFFF`, and `A000: 55 *256` is kept.
+
+**Liveness is not `SYS_RES*`.** That line goes LOW for a RESET press, the power-on delay and
+a moment when the Z80 halts, and stays HIGH for a Z80 that has gone astray
+([constraints.md section 25](../constraints.md#25-sys_res-is-an-output-of-the-main-board)).
+What says the machine still runs is its ROM heard once the bus is given back: the keyboard
+scan the bus check listens for (`Presence.h`).
 
 **Run it in three configurations and diff them: stock, quiescence-gated, WAIT-stalled.**
 That single comparison is the entire justification for or against rungs 4 and 5. Report the
@@ -163,12 +205,21 @@ Three non-obvious points that must survive into any implementation:
   `delayMicroseconds()` further - so this budget must be respected deliberately.
 - **It does not fix the read case.** If the frozen cycle is an opcode fetch, cutting the
   buffers leaves the CPU latching a floating bus. A plausible explanation for why the stock
-  sequence works 70-80% of the time is that bus capacitance holds the correct value long
+  sequence works most of the time is that bus capacitance holds the correct value long
   enough. Which also implies that **driving a benign value during that window would make
   reads worse, not better** - do not do it.
 
-`TODO.md` lists `activateWaitSignal()` under Bugs, so this rung doubles as that function's
-acceptance test.
+**Step 4 is refused as written.** Since library 2.2.0 `activateTestSignal()` refuses while
+this board holds `WAIT*` ("WAIT* is active and the CPU cannot give up the bus"), which is
+right for a board with the hardware fix and is exactly the state step 4 is in. Step 4
+therefore needs `TEST*` asserted raw, through `Model1LowLevel` - a hold that
+[constraints.md section 5](../constraints.md#5-who-refreshes-dram-and-when) has to list and
+`scripts/check.sh` rule 14 allow, with the refresh armed by hand - or a library change: an
+explicit opt-in to take the bus while `WAIT*` is held (`TODO.md`, "For the library").
+Record which before rung 0's WAIT-stalled configuration is built.
+
+`TODO.md` lists `activateWaitSignal()` under "For the library", so this rung doubles as that
+function's acceptance test.
 
 ## Rung 6: BUSAK observation
 
@@ -196,5 +247,6 @@ actually released the bus.
 
 - Does rung 5 actually help? Only rung 0 can answer.
 - How much does rung 4 add on top of rung 5, if anything?
-- What is the real per-machine spread of `p`? The 70-80% figure is a single source.
+- What is the real per-machine spread of `p`? No per-machine figure is measured; up to
+  library 1.4.0 `TESTMod.md` gave 70-80%, without a source.
 - Does the Model I's own bus capacitance behave as hypothesised during a truncated read?

@@ -1,7 +1,8 @@
 # Test Framework
 
-**Maturity: Ready to build.** Designed against verified code; no dependency on an
-unresolved spike.
+**Maturity: Ready to build** - on the OLED builds once the static RAM it needs has been
+found there ("SRAM budget" below). Designed against verified code; no dependency on an
+unresolved spike. Run-all is built in its smallest form (1.8.0, "As built").
 
 Prerequisite reading: [../constraints.md](../constraints.md).
 
@@ -40,7 +41,8 @@ decision and the stored run, host-tested (`test/test_run_all`); `DiagnosisConsol
   from Bus Check to EI RAM run by themselves; Keyboard and EI Writes are the operator's.
 - **Chaining.** SELECT on the ledger's page, with TESTMod Yes, sets the run going
   (`Globals`' `RunAll::Run`, 2 bytes: where it is, and a bit per area whose verdict landed in
-  it). Diagnosis opens the next test as RIGHT does. A verdict lands through
+  it); with TESTMod No or Unknown it is refused (`RunAll: refused, TESTMod is not Yes`).
+  Diagnosis opens the next test as RIGHT does. A verdict lands through
   `GlobalsClass::setLastOutcome()`, the one place every test keeps one (`RunAll::land()`);
   the sketch's `loop()` then turns the test's page into a countdown
   (`runAllForward()`: the library's `ConsoleScreen::setAutoForward()`, the bar, "Hold
@@ -86,7 +88,7 @@ typedef TestResultRecord (*TestBodyFn)(Print& out);
 
 struct TestDescriptor {          // PROGMEM: 0 bytes of SRAM per entry
   const __FlashStringHelper* name;
-  uint8_t  area;                 // DRAM, VRAM, ROM, ADDR_DECODE, EI, Z80, SIGNAL, CASSETTE
+  uint8_t  area;                 // a TestArea (test_types.h), or one added to it: Z80, SIGNAL
   uint16_t roleMask;             // physical positions that support it (see roles-and-modes.md)
   uint16_t flags;                // NEEDS_TEST_SIGNAL, NEEDS_SD, DESTRUCTIVE, INTERACTIVE
   TestBodyFn run;                // nullptr if not yet extracted from its screen
@@ -122,8 +124,10 @@ struct TestResultRecord {        // 5 bytes
 Run-all reports into the model that is there, so that nothing has two places:
 
 - `TestDescriptor::area` is a `TestArea` (`test_types.h`) where one exists; an area
-  without one (Z80, signal) is added to it, not kept beside it. Eight fit today: a swap
-  keeps a bit per area in one byte (`SwapCheck.h`), and a ninth has to widen that first.
+  without one (Z80, signal) is added to it, not kept beside it. Sixteen fit: the ledger and
+  a swap keep a bit per area in 16-bit masks (`SwapCheck::bitOf()`). Nine are used since
+  1.6.0; the cassette suite, which records no evidence, is the tenth `TestArea`. An area
+  that records evidence goes before `CASSETTE` (the `static_assert`s in `test_types.h`).
 - An orchestrated run records what a run from its menu records: `setLastOutcome()` for its
   area, and its probes through `Globals.recordEvidence()`, so that the menus' marks, the
   report and the ledger see it. `TestResultRecord` adds only what an outcome cannot say:

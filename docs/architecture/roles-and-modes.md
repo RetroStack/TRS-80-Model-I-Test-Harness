@@ -61,7 +61,7 @@ ceiling from every test that already exists.
 | **Edge connector** (today's default) | Peripheral | Everything the app does now: ROM, DRAM, VRAM, keyboard, cassette, bus integrity | Testing the Z80 itself; anything needing the CPU out of the way | Built and in use |
 | **CPU socket** (Z80 removed) | Master | All of the above, but **immune to the TEST\* flaw**; plus Z80 exerciser tests that cannot exist otherwise; plus `CLK`, which is unreachable elsewhere | Testing the customer's own Z80 - it has been removed | `Arduino_Z80_Hat` exists as KiCad only. Needs assembly **and** a master-mode driver core, which is the real cost |
 | **Expansion Interface, EI detached from the Model I** | Master | EI address decode, FDC registers, RS-232 registers, EI RAM, the real-time clock - all in isolation, with no Model I decode logic to confound results | Anything needing the Model I itself: video, keyboard | **No new driver.** The EI uses only `RAS*`, the address, the strobes and the data, which the library's existing cycles drive, and it ignores `TEST*` ([constraints section 23](../constraints.md#23-the-expansion-interface-is-not-a-transparent-extension-of-the-bus)). Needed: the EI's own power supply, a pull-up on `INT*`, and a cable checked pin by pin. An earlier revision of this table demanded a master-mode core here; that was wrong. **A first slice is built (1.2.0):** Target "EI alone", the bus check without the Model I's steps and with the Mega's own pull-ups on `INT*`, `WAIT*` and `TEST*`, EI Check, EI RAM, and a parts ledger of the interface; since 1.6.0 EI Writes, which writes the floppy controller's registers, the drive select and the printer latch once the operator agrees. On the simulated bench only |
-| **Loop-through**, EI Rev C (`J3`) | Peripheral | Whatever the edge connector tests, but through the EI - useful for isolating an EI fault from a mainboard fault | Nothing extra | Rev C's `J3` carries the full bus unbuffered. Needs a cable, not new firmware |
+| **Loop-through**, EI Rev C (`J3`) | Peripheral | Whatever the edge connector tests, but through the EI - useful for isolating an EI fault from a main board fault | Nothing extra | Rev C's `J3` carries the full bus unbuffered. Needs a cable, not new firmware |
 | **Loop-through**, EI Rev D (`J3`) | **Observe only** | Passive observation of D0-D7 and the unbuffered control lines | **Taking the bus at all.** See the hazard note below | Needs a cable **and** a capability block |
 | **Serial, bus side** (ports 0xE8-0xEB) | Peripheral | TR-1602 UART status, sense switches, baud selection, RX data | Anything at RS-232 line level | Read since 1.6.0, not judged: EI Check reads ports `E8-EF` with IN cycles and shows what it reads (`Rs232Check.h`), since 1.8.0 with `E8` and `EA` decoded bit by bit; Port Scan reads every port. Nothing writes there. The read waits 1.75 us before it samples, a time no board has confirmed ([constraints section 16](../constraints.md#16-readio-waits-125-us-before-it-samples)) |
 | **Serial, wire side** (DB25) | Not on the bus at all | End-to-end loopback through the real UART and its line drivers | Nothing, but 5 V logic cannot touch RS-232 +/-12 V directly | Needs a level shifter - **or** sidestep it entirely with an off-the-shelf DB25 loopback plug and stay on the register side |
@@ -69,8 +69,11 @@ ceiling from every test that already exists.
 
 ### Hazard: loop-through on EI Rev D
 
-**Status: review-sourced, not yet independently confirmed. Treat as true until verified,
-because the conservative action costs nothing.**
+**Status: confirmed from the Rev D netlist**
+([constraints section 23](../constraints.md#23-the-expansion-interface-is-not-a-transparent-extension-of-the-bus)):
+`J3` pins 1, 3 and 16 are not connected, and its address pins are buffer outputs. Not yet
+seen on a board. The firmware's gate is the target "EI outward", with which no screen takes
+the bus (`busMustNotBeTaken()`).
 
 The two revisions differ in a way that changes what is electrically safe, not merely what is
 useful:
@@ -82,7 +85,7 @@ useful:
   It also generates `RAS`/`CAS`/`MUX` locally from the Model I's `RAS` via delay line `Z37`,
   leaving `J3` pins 1, 3 and 16 unconnected.
 
-If that is right, then from `J3` on a Rev D board:
+So from `J3` on a Rev D board:
 
 - `readMemory()`, `writeMemory()` and DRAM refresh **cannot work at all**, because they
   depend entirely on driving `RAS`/`CAS`/`MUX`.
@@ -140,9 +143,14 @@ member reset to `UNKNOWN` on every power-up (the `GlobalsClass` constructor), an
 revision is kept in EEPROM with two other settings (`SettingsStore.h`, "As built" under the
 layout below): a role would be one more field of that block. See the next section.
 
-The board revision is not detected at all - nothing on the expansion connector tells the
-boards apart - and the stub that pretended to was removed in 1.1.0; the operator sets it.
-Board revision and harness role are independent axes and should not be conflated.
+The board revision is not set by the harness: the operator sets it, and the stub that
+pretended to detect it was removed in 1.1.0. What the connector shows narrows it down: pin
+39 is +5 V on Rev A, D and E and ground on Rev G and the Japanese boards
+([constraints section 21](../constraints.md#21-edge-connector-pin-39-is-not-the-same-on-every-board)),
+and HW Detection says which revisions fit what it sees - pin 39, what the board holds
+under `TEST*`, bit 6 of video RAM (`RevisionHints.h`) - and the Board Rev menu marks them
+(1.8.0); it sets nothing. Rev D and E look the same from the connector. Board revision and
+harness role are independent axes and should not be conflated.
 
 ## Selecting, persisting, and validating a role
 
@@ -386,7 +394,7 @@ physically separated units later, but needs new hardware and blocks nothing now)
 
 ### TEST\* ownership is mandatory
 
-The reviews were emphatic on this and it is worth stating as a hard rule:
+It is a hard rule:
 
 > **Only one unit may assert `TEST*` at any time, and only after an explicit grant from
 > the PRIMARY.**
@@ -431,5 +439,5 @@ abstraction.
 
 Treat `CPU_SOCKET` as **a separate hardware abstraction layer**, not merely another value
 in the `roleMask`, until that review happens. Two specific unknowns to close first:
-whether the hat sources `CLK` from the mainboard or generates its own, and how much of
+whether the hat sources `CLK` from the main board or generates its own, and how much of
 the existing `Model1` code can be reused at all in master mode.

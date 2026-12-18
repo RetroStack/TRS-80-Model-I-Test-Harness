@@ -77,7 +77,7 @@ microseconds. **Every naive read test on this board is a false-positive generato
 
 ```
 readDriven(addr) -> { value, drivenMask }:
-    write 0x00 to a known-good mainboard RAM address    // prime the bus low
+    write 0x00 to a known-good main board RAM address   // prime the bus low
     v0 = readMemory(addr)
     write 0xFF to the same address                      // prime the bus high
     v1 = readMemory(addr)
@@ -112,7 +112,7 @@ with one decoded line low (`37C0` ... `17E0`, 1.3.0) and high (`3FE0`, `77E0`, `
 A11, A14 and A15, 1.6.0). The `37E1-37E3` aliases are shown, not judged: no fault of the
 board model makes them differ.
 
-**As built (1.8.0): the mainboard overlap.** With a Model I set as the target, where the
+**As built (1.8.0): the main board overlap.** With a Model I set as the target, where the
 interface's memory answers at `8000` and the Model I's keeps a marker at `4000` by itself,
 EI Check writes `5A` to `4000` and `A5` to `8000`, reads both back and puts both back
 (`EiWritePath::overlap()`): `EI: overlap 4000/8000 independent=1 read=5A/A5`, a warning
@@ -129,7 +129,7 @@ without memory at `4000`, it is not asked and nothing is said.
   catch. Let the RTC latch set (wait 30 ms), read 0x37E8, then read 0x37E0: **D7 must still
   be 1.** If reading the printer quadrant clears the real-time clock, `Z39` or `Z43` is
   faulty. Repeat across all four quadrants and both strobes.
-- **Mainboard overlap.** Marker at 0x4000 and at 0x8000, confirm independence. Catches an EI
+- **Main board overlap.** Marker at 0x4000 and at 0x8000, confirm independence. Catches an EI
   decoder claiming the Model I's own range - which `Z40` pin 5 being unconnected is supposed
   to prevent.
 
@@ -160,7 +160,7 @@ test still sees a fault that makes an address in one bank select a cell in anoth
 
 Rev D does not use the Model I's `CAS` or `MUX`; it regenerates `RAS`/`MUX`/`CAS` locally
 from the Model I's `RAS` through delay line `Z37`. The harness's bit-banged timing was built
-against the bare mainboard and has never been validated against this.
+against the bare main board and has never been validated against this.
 
 Reasoning about what that implies:
 
@@ -169,7 +169,7 @@ Reasoning about what that implies:
 - **Refresh should work.** Both boards end up with row = A0-A6 and column = A7-A13, and
   A14/A15 are low during refresh so no spurious quadrant strobes fire.
 - **Writes become a read-modify-write.** `writeMemory` asserts `WR` after `RAS` falls, but the
-  EI's local `CAS` falls before that - so what is an early write on the mainboard becomes an
+  EI's local `CAS` falls before that - so what is an early write on the main board becomes an
   RMW cycle on the EI. That is legal for a 4116, but it is **the single most likely reason EI
   writes fail while reads succeed on first power-on.**
 
@@ -207,8 +207,8 @@ cleanly in per-cell algorithms.
 ## 4. Floppy controller
 
 **As built (1.6.0): EI Writes** (`EiWrites.h`, `EiCheckConsole`'s ASK and WRITES modes,
-[user-guide.md](../user-guide.md#ei-writes)). It differs from the design below where the
-review of 1.6.0 found a safer or a closer way:
+[user-guide.md](../user-guide.md#ei-writes)). It differs from the design below where 1.6.0
+found a safer or a closer way:
 
 - **It runs only with the operator's consent**, and writes only what `EiWriteList.h` lists
   ([constraints.md section 14](../constraints.md#14-writing-0x37ec-issues-a-floppy-command---it-is-not-a-register-write)).
@@ -270,8 +270,9 @@ proves a multi-IC closed loop with nothing plugged in.
 again within 30 ms, the same at `37F0`, and the reads of `37E4`, `37E8` and `37EC` keep it;
 `INT*` is counted for one second with only the harness's own pull-up on it - it is never
 driven HIGH (constraints, section 22) - and a count of 38 to 42 passes: the window is cut by
-the harness's own clock. **Not built:** the floppy controller's Force Interrupt of step 1,
-and the fallback.
+the harness's own clock. **Not built:** the floppy controller's Force Interrupt of step 1.
+The fallback below is not needed: since library 2.2.0 nothing drives `INT*` HIGH, so the
+count always reads the line itself.
 
 **The rate cannot be measured by polling 0x37E0** - every read clears the latch being
 measured ([constraints.md section 15](../constraints.md#15-reading-0x37e0-has-a-side-effect)).
@@ -311,9 +312,9 @@ On an interface that is not connected to a Model I, nothing has reset the floppy
 (`SYS_RES*` has only a pull-up there), so its interrupt request is undefined after power-on.
 Read `0x37EC` once before counting; that clears it.
 
-**Fallback** if `INT*` must keep being driven: clear 0x37E0, wait 100 ms, `readDriven(0x37E0)`
-and expect D7 = 1. That proves it ticks but does not measure the rate. Report which method
-was used.
+**Fallback** if `INT*` must keep being driven (no longer the case, above): clear 0x37E0,
+wait 100 ms, `readDriven(0x37E0)` and expect D7 = 1. That proves it ticks but does not
+measure the rate. Report which method was used.
 
 Do not run this against a Rev C board built from the current sources without first checking
 the capture defects noted in the hardware reference.

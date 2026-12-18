@@ -96,10 +96,14 @@ fixed tone rather than data.
 Expect **tens of seconds to over a minute** at roughly 50-60 bytes per second. Surface
 this prominently; it is the entire motivation for wanting path 2.
 
-A possible refinement, worth deferring: `CR1`/`CR2` mirror the real cassette remote motor
-lines, so the harness could plausibly detect the ROM entering its cassette routine and
-drop the manual confirmation in step 3. Ship the button first, since it works regardless
-of whether that behaviour holds on real hardware.
+A refinement that the existing sensing makes feasible: `CR1`/`CR2` are the contacts of the
+cassette motor relay, and the ROM switches the motor on as it enters its cassette routine
+(port `FF` bit 2: the hardware reference's assertion `rom-cason-sets-bit-2`). The harness
+reads the relay as Cass. Tests does, with no bus taken
+(`CassetteTestSuiteConsole::_relayClosed()`: `CR1` driven LOW, `CR2` an input with its
+pull-up), so it could see the ROM start reading and drop the manual confirmation in
+step 3. Keep the button as the fallback, since it works regardless of whether a relay and
+its contacts behave so on real hardware.
 
 ### Go/no-go gates
 
@@ -132,7 +136,7 @@ part, and an earlier proposal for this design was simply wrong. Candidates, rate
 | Mechanism | Verdict |
 | --- | --- |
 | **`SYSTEM` then `/<address>`** | **Recommended.** Level II BASIC's `SYSTEM` command accepts `/` followed by an address at the `*?` prompt and jumps to resident code. ROM-native, needs no bus trickery, and costs one keystroke sequence the operator is already typing |
-| IM0 RST injection via `triggerInterrupt()` | **Dead end.** The library can drive a byte during `INT_ACK*` (`Model1.cpp:689`), but Level II ROM runs in **IM1**, where the CPU ignores that byte and always vectors to 0x0038 - which is ROM. And every RST target is in ROM regardless |
+| IM0 RST injection via `triggerInterrupt()` | **Dead end.** The library can drive a byte during `INT_ACK*` (`Model1.cpp:689`). The Level II ROM holds no `IM` instruction, so the Z80 stays in **IM 0** from its reset - where it would execute that byte - but at the `READY` prompt interrupts are disabled (`IFF1=0`), so no interrupt is taken there at all. And every RST target is in ROM regardless. (An earlier revision said the ROM runs in IM 1: the emulator, below, finds no `IM` instruction) |
 | IM2 RAM vector table | **Not usable.** Depends on the running program having switched to IM2 and on register `I`, which the harness cannot read non-invasively |
 | RAM hook-vector patching | **Possible but fragile.** The 0x4000-0x41FF system region holds RAM vectors, but the specific layout is ROM-version-specific and would need verification against a disassembly. Strictly worse than `SYSTEM /` for more effort |
 | Reset-synchronised takeover | **Deferred.** Detect `SYS_RES*` release, grab the bus at a known state, patch, release. Needs an interrupt-latency budget against ROM cold-start timing |
@@ -150,7 +154,67 @@ matrix directly, which is a different connector than any currently in scope.
   [../test-catalog.md](../test-catalog.md), so its risk can be quoted as a measured
   per-machine number rather than a generic estimate.
 - **Scope.** Restrict to a stock Level II machine at the BASIC prompt, and verify the
-  `SYSTEM /` entry behaviour against the target ROM before relying on it.
+  `SYSTEM /` entry behaviour against the target ROM before relying on it. Level II 1.3 does
+  it on the emulator (below).
+
+### What the emulator shows
+
+RetroStack's TRS-80 Model I emulator (`trs80` 0.3.0, its built-in Level II 1.3, preset
+`base-16k`), run from a scratch folder. Each reply's status line, the screen it echoes and
+the CPU's further lines are left out.
+
+**No `IM` instruction, and interrupts off at the prompt.** A search of all of memory for
+`IM 0`, `IM 1` and `IM 2` (`ED 46`, `ED 56`, `ED 5E`), and the CPU at `READY`:
+
+```sh
+trs80 tool --preset base-16k '{"tool":"trs80_mem","addr":"0x0000","find":"ED 46"}' \
+  '{"tool":"trs80_mem","addr":"0x0000","find":"ED 56"}' \
+  '{"tool":"trs80_mem","addr":"0x0000","find":"ED 5E"}' '{"tool":"trs80_state","what":["cpu"]}'
+```
+
+```text
+not found in 0000-FFFF
+not found in 0000-FFFF
+not found in 0000-FFFF
+PC=03E6 SP=7FB5 AF=0193 BC=0100 DE=4015 HL=4036 IX=4015 IY=FFFF I=00 R=21 IM=0 IFF1=0 halted=0
+```
+
+`--preset ei-48k` shows `IM=0 IFF1=0` at the prompt as well.
+
+**`SYSTEM` then `/24576` runs code at `6000`.** A routine that writes `X` to `3C00` and
+loops (`3E 58 32 00 3C 18 FE`), put at `6000`:
+
+```sh
+trs80 tool --preset base-16k '{"tool":"trs80_mem","addr":"0x6000","data":"3E58 32003C 18FE"}' \
+  '{"tool":"trs80_key","text":"SYSTEM\n"}' '{"tool":"trs80_key","text":"/24576\n","settle":"none"}' \
+  '{"tool":"trs80_run","ms":200}' '{"tool":"trs80_state","what":["cpu"]}' \
+  '{"tool":"trs80_mem","addr":"0x3C00","len":1}'
+```
+
+```text
+PC=6005 SP=4288 AF=5842 BC=02B2 DE=41EE HL=6000 IX=FFFF IY=FFFF I=00 R=21 IM=0 IFF1=0 halted=0
+3C00: 58
+```
+
+The Z80 loops at `6005` (the `JR` to itself), and `58` - `X` - is at the top left of the
+screen.
+
+**`SYSTEM` and a name start the cassette motor.** The ROM waits in its tape read (the
+emulator names the routine at `0235` CASRD) with the motor on:
+
+```sh
+trs80 tool --preset base-16k '{"tool":"trs80_state","what":["tape"]}' \
+  '{"tool":"trs80_key","text":"SYSTEM\n"}' '{"tool":"trs80_key","text":"PROG\n","settle":"none"}' \
+  '{"tool":"trs80_run","ms":300}' '{"tool":"trs80_state","what":["tape","cpu"]}'
+```
+
+```text
+deck0 empty
+motor=off unit=deck0
+PC=0246 SP=427E AF=FE6C BC=02B2 DE=401D HL=41E8 IX=FFFF IY=FFFF I=00 R=1E IM=0 IFF1=0 halted=0
+deck0 empty
+motor=on unit=deck0
+```
 
 ## Shared parsing layer
 
@@ -187,7 +251,8 @@ memory.
 
 - Exact `.CAS` bit-cell timing constants and `.CMD` tag values - verify against a
   reference capture before implementation.
-- Whether `CR1`/`CR2` can reliably detect the ROM entering its cassette routine.
+- Whether the relay's contacts, read through `CR1`/`CR2`, follow the motor bit on a real
+  machine closely enough to replace the button (feasible with the existing sensing, path 1).
 - Worst-case SD read latency on representative cards, which sets the buffer size and
   therefore whether this fits the SRAM budget at all.
 - Whether `SYSTEM /<address>` behaves identically across the ROM revisions in

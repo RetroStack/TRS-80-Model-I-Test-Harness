@@ -35,7 +35,7 @@ silently mirroring or dropping others.
 | MMIO chip-select isolation (0x37E0-0x37FF) | Decode logic bleeding writes across drive-select, cassette-select, printer, and FDC ranges - a classic intermittent-glitch cause | `TEST*` | Edge, CPU socket | Low-medium | Reads built: EI Check's reads next to `37E0` (1.2.0), with one decoded line low (1.3.0), and at `3FE0`, `77E0` and `B7E0` for `A11`, `A14` and `A15` (1.6.0). Writes in part in 1.6.0: EI Writes writes `37ED-37EF` (and `37E8` with the plug) with `D0-D3` set and asks that no drive becomes ready - a write that reached `37E0` would select one |
 | Unused-region determinism (0x3000-0x37DF) | Bus driver contention. A floating bus should read *stable*, repeatable garbage; per-read randomness means something is fighting for the bus | `TEST*` | Edge, CPU socket | **Low** | Shown in 1.6.0, not judged: HW Detection reads sixteen addresses across it eight times each and says "quiet" or where it changes. No fault of the board models makes it change, so it is not a probe |
 | ROM write-protect check | ROM socket or decode fault allowing writes into what should be read-only | `TEST*` | Edge, CPU socket | Low | Shown in 1.6.0, not judged, on request: SELECT after ROM Detection's result writes the inverse of one byte at `0000`, `1000` and `2000` and reads it back. On a Rev G the ROM select has no `RD*`, so a write cycle there meets a ROM that drives the bus; the board models show no fight for it on any revision, and it waits for the operator all the same |
-| EI decode overlap | An EI decoder claiming ranges the mainboard already claims - miswiring or a bad decode PROM | `TEST*`, EI attached | EI standalone (cleanest), edge with EI inline | Medium | Shown in 1.8.0, not judged: with a Model I, EI Check writes a marker to `4000` and another to `8000` and reads both back (`EiWritePath.h`); the other ranges are open |
+| EI decode overlap | An EI decoder claiming ranges the main board already claims - miswiring or a bad decode PROM | `TEST*`, EI attached | EI standalone (cleanest), edge with EI inline | Medium | Shown in 1.8.0, not judged: with a Model I, EI Check writes a marker to `4000` and another to `8000` and reads both back (`EiWritePath.h`); the other ranges are open |
 
 **The correctness trap.** The keyboard is *intentionally* shadowed three times at
 0x3900-0x3BFF (`Model1.cpp:322`), and decodes A0-A7 as one-hot row selects with 0x38FF
@@ -147,7 +147,7 @@ inspection tools. These are automated and produce a verdict.
 
 | Test | Fault caught | Prereq | Roles | Effort | Status |
 | --- | --- | --- | --- | --- | --- |
-| **TEST\* takeover corruption rate** | Quantifies this machine's actual takeover reliability | `TEST*` | Edge | **Low-medium** | Open; wants the bench to tell a corrupt takeover from a fault (was F3) |
+| **TEST\* takeover corruption rate** | Quantifies this machine's actual takeover reliability | `TEST*` | Edge | **Low-medium** | Open; wants the bench to tell a corrupt takeover from a fault (was F3). Its canary goes in free RAM, never on the ROM's stack (the bus-takeover spike, rung 0) |
 | RAS/CAS/MUX ordering sanity | Grossly wrong ordering, stuck lines, badly out-of-spec mux delay | Passive read | Edge | Medium-high | Open |
 | WAIT-state round trip | Broken wait-state generation or handling | `TEST*` | Edge, CPU socket | Medium | Open; a library bug first (was F14) |
 | Crosstalk matrix | Adjacent-line coupling | `TEST*` | Edge | Medium (repair, not new) | Built, experimental: bridged lines (1.1.0; in every build since 1.7.0) |
@@ -155,11 +155,12 @@ inspection tools. These are automated and produce a verdict.
 | Reset propagation | Reset button or reset circuit faults | Operator interaction | Edge | Already exists | Built (Bus Check's reset step) |
 
 **The takeover corruption-rate test is unusually high-leverage for its cost.** It repeats
-TEST\* acquisition against a known pattern and counts corruption, turning the generic
-"70-80%" from `TESTMod.md` into a *measured, per-machine number*. That number then
-qualifies every other result: it tells the operator whether run-all can be trusted on this
-specific machine, and it gives a hard before-and-after measurement for anyone deciding
-whether to perform the TESTMod hardware fix.
+TEST\* acquisition against a known pattern and counts corruption, turning the assumed rate
+([constraints.md section 1](constraints.md#1-the-test-bus-takeover-flaw)) into a *measured,
+per-machine number*. That number then qualifies every other result: it tells the operator
+whether run-all can be trusted on this specific machine, and it gives a hard
+before-and-after measurement for anyone deciding whether to perform the TESTMod hardware
+fix.
 
 **Crosstalk has been revived** (`Crosstalk.h`, run by every bus check since 1.7.0, and
 experimental). The old `verifyUnifiedCrosstalk()` compared a baseline read
@@ -282,6 +283,10 @@ value-to-effort ratio and between them exercise every part of the new machinery:
    other result.
 4. **TEST\* takeover corruption rate** - tells the operator whether run-all can be trusted
    on this machine, which is a prerequisite for trusting run-all at all.
+
+Of these, the keyboard's mirrors are read into one probe and the unused region is shown,
+not judged, since 1.6.0 (HW Detection): what is left of the first two is a verdict. The
+AVR self-Vcc check and the corruption rate are open.
 
 EI RAM was on this list; it was built in 1.2.0, and proves the reuse of the suite with a
 third table of chips.

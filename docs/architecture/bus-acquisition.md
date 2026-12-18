@@ -47,8 +47,9 @@ session's takeovers, refusals and canary verdicts are counted and the report car
 ## Why the count matters more than anything else
 
 The probability a run completes without a bad takeover is `(1 - p)^N`, where `p` is the
-per-acquisition failure rate (0.20-0.30 per `TESTMod.md`) and `N` is the number of
-acquisitions. `N` is the only term the firmware controls.
+per-acquisition failure rate (assumed 0.20-0.30: nothing has measured it,
+[constraints.md section 1](../constraints.md#1-the-test-bus-takeover-flaw)) and `N` is the
+number of acquisitions. `N` is the only term the firmware controls.
 
 | p | N = 1 | N = 5 | N = 10 | N = 30 |
 | --- | --- | --- | --- | --- |
@@ -145,9 +146,17 @@ screen that re-acquires twice a second.
 ### Two failure modes, two checks
 
 `TESTMod.md` names both **data corruption** and **crash or reset**. The ROM canary catches
-the first. For the second, check liveness after acquiring - `SYS_RES*` is readable
-(`Model1::readSystemResetSignal()`), and a target that has reset is not a target whose test
-results mean anything.
+the first. The second cannot be read from `SYS_RES*`, although the line is readable
+(`Model1::readSystemResetSignal()`): on the main boards it goes LOW for a RESET press, the
+power-on delay, and a moment when the Z80 halts
+([constraints.md section 25](../constraints.md#25-sys_res-is-an-output-of-the-main-board)).
+A Z80 that a bad takeover sends astray without halting leaves it HIGH, so a check of it
+would call the very failure it is for alive. What shows a crash is the machine no longer
+running its ROM once the bus is given back: the keyboard scan the bus check listens for
+(`Presence.h`, `BusListener` in `BusIo.h`), heard after a takeover that overwrote nothing.
+`SYS_RES*` LOW during a takeover, if it is ever looked at, says that RESET was held or the
+power came on - a counted warning, never worded as a crash. A target that has reset is not
+a target whose test results mean anything.
 
 A canary-only pass therefore means "the bytes I checked survived", not "the machine is
 healthy". Route that to `INCONCLUSIVE` rather than silently retrying into a `PASS`.

@@ -8,8 +8,10 @@
 
 #include <stdint.h>
 
-// The operator chooses the board (Board Rev in the main menu); nothing on the
-// expansion connector tells the boards apart, so it cannot be detected.
+// The operator chooses the board (Board Rev in the main menu): the
+// connector does not name it. What it shows narrows it down - pin 39, what
+// the board holds under TEST*, bit 6 of video RAM - and HW Detection says
+// which revisions fit (RevisionHints.h); it sets nothing.
 //
 // REV_A to REV_G are the US boards. The REV_TEC entries are the boards of the
 // Japanese Model I, which carry the name TEC; the number is that series'
