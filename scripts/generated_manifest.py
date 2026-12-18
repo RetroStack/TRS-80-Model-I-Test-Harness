@@ -68,6 +68,8 @@ GROUPS = [
            "scripts/boardsim/parts.py"],
           ["test/support/boardsim/boards/BoardAlps.h",
            "test/support/boardsim/boards/BoardEi.h",
+           "test/support/boardsim/boards/BoardJap20.h",
+           "test/support/boardsim/boards/BoardKbAdapter.h",
            "test/support/boardsim/boards/BoardRevA.h",
            "test/support/boardsim/boards/BoardRevD.h",
            "test/support/boardsim/boards/BoardRevE.h",
