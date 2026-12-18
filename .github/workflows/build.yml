@@ -6,11 +6,16 @@ name: Build
 # One path can break while the other keeps working.
 #
 # Everything here is pinned: actions by commit SHA (the tag is in the trailing
-# comment), tools and libraries by exact version, the Python packages
-# PlatformIO and clang-format come with by version and hash
+# comment; scripts/check.sh rule 31 holds every workflow and action to that, to
+# a permissions block, to checkouts that drop the token and to scripts that
+# take no one else's text), tools and libraries by exact version, the Python
+# packages PlatformIO and clang-format come with by version and hash
 # (.github/requirements-ci.txt), and the co-developed TRS-80 Model I library by
 # commit, written once, in platformio.ini ([env:mega2560_ci]), where the
-# Arduino set-up reads it (scripts/check.sh rules 5, 9). Python and those
+# Arduino set-up reads it (scripts/check.sh rules 5, 9). That commit cannot be
+# moved as a tag or a branch can: PlatformIO clones the library whole and
+# resets it to the commit, and the Arduino set-up checks the commit out, so
+# what is pushed to the library later changes nothing here. Python and those
 # packages come from one set-up action (.github/actions/python-setup). The
 # libraries that others name in their depends= are left to the registry -
 # fifteen in the PlatformIO job, the drivers of the other displays among

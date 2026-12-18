@@ -54,7 +54,7 @@ cannot run here says `skip:` with the reason: it did not run, and says nothing e
 (6), `format` (7, 23), `boards` (10), `versions` (15) and `boardmap` (22). CI requires the
 formatting rule (`CHECK_REQUIRE=format`), so there a skip of it fails. The last line counts
 the rules that passed, were skipped and failed, and names the last two:
-`35 ok, 2 skipped (10, 22), 1 failed (17).`
+`38 ok, 2 skipped (10, 22), 1 failed (17).`
 
 | Check | Here | Needs | Variable |
 | --- | --- | --- | --- |
@@ -129,7 +129,7 @@ one place. Change them together; `scripts/check.sh` fails where they differ.
 | PlatformIO, and the Python packages it needs | `.github/requirements-ci.in`, compiled with their hashes into `requirements-ci.txt` by the command at its top (uv), for the Python version of `.github/actions/python-setup`, which installs them for every job (rule 21) | Both PlatformIO jobs |
 | simavr | `SIMAVR_COMMIT` in `sim/build_simavr.sh`; its tag in the comment beside it and in `docs/simulated-bench.md` (rule 21). The version the simulator states comes from the checkout | The whole bench and its self-test |
 | clang-format | `scripts/check.sh` (rule 7) and `.github/requirements-ci.in`, compiled as above; the generators `gen_board.py`, `gen_board_map.py`, `gen_texts.py`, `make_vectors.py` and `gen_dictionary.py` read the pin through `scripts/clang_format_tool.py`; the version `make_vectors.py`'s docstring and the documents name - this page, `docs/conventions.md`, `test/README.md`, `.github/copilot-instructions.md` (rule 21) | `scripts/check.sh`, and every generator's output written again: a new version can format differently, the fault tables too |
-| The actions | by commit SHA in the workflows and in `.github/actions/` | Dependabot proposes updates monthly, of the Python packages too, each version seven days after its release at the earliest (`cooldown` in `.github/dependabot.yml`); read what changed before merging |
+| The actions | by commit SHA, with the version in a comment, in the workflows and in `.github/actions/` (rule 31, which also wants each workflow's `permissions:` block at the top, `persist-credentials: false` on every checkout, no `pull_request_target` or `workflow_run`, and no event text, branch name or input pasted into a `run:` script: through `env:`) | Dependabot proposes updates monthly, of the Python packages too, each version seven days after its release at the earliest (`cooldown` in `.github/dependabot.yml`); read what changed before merging |
 
 ## Releases
 

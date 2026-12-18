@@ -401,6 +401,12 @@ py_rule -t 20 "dump2bin.py turns dumps back into bytes and names what they diffe
 #     planted in (scripts/test_check_pins.py).
 py_rule -t 20 "rule 21 names each display list and version planted out of step" \
   "scripts/test_check_pins.py:" scripts/test_check_pins.py
+#     check_workflows.py, rule 31, passes a workflow and an action written as
+#     the repository's are, and fails each snippet that breaks one of its
+#     demands, at its line, and each break planted in the repository's own
+#     files (scripts/test_check_workflows.py).
+py_rule -t 20 "rule 31 passes the workflows as they are written and fails each planted break" \
+  "scripts/test_check_workflows.py:" scripts/test_check_workflows.py
 
 # 14. What changes the DRAM refresh, holds the bus without it, or shorts the
 #     cassette relay's contacts appears only where docs/constraints.md allows
@@ -795,6 +801,19 @@ rule=30
 py_rule "gen_dictionary.py's SOURCES are what the fault tables' tools include" \
   "the fault tables' tools against gen_dictionary.py's SOURCES:" \
   scripts/diagnosis/check_sources.py
+
+# 31. The workflows and the actions keep their hardening: every action they
+#     use is pinned to a commit, with its version in a comment, or is this
+#     repository's own; a workflow's token has the permissions its top-level
+#     block names; no checkout leaves the token in .git/config; no workflow
+#     runs on pull_request_target or workflow_run; and no run: script has
+#     github.event, github.head_ref or inputs pasted into it - they reach a
+#     script through env: (scripts/check_workflows.py; its tests are rule
+#     13's). A tag, a missing block or a pasted title passes every other check
+#     and the run itself.
+rule=31
+py_rule "the workflows pin every action to a commit, limit the token and paste nobody's text into a script" \
+  "the workflows' and the actions' hardening:" scripts/check_workflows.py
 
 summary="$passes ok, $skips skipped${skipped:+ ($skipped)}, $failures failed${failed:+ ($failed)}"
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then

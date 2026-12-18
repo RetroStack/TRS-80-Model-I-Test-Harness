@@ -1590,6 +1590,12 @@ new, which makes it a minor version.
   board models and the panels.
 - Dependabot proposes an action or a Python package once its version is seven days old, not
   on the day it is published. Security updates are not held back.
+- `scripts/check.sh` rule 31 (`scripts/check_workflows.py`) holds the workflows and the
+  actions to their hardening, which was policy nothing checked: every action pinned to a
+  commit with its version in a comment, a `permissions:` block at the top of each workflow,
+  `persist-credentials: false` on every checkout, no `pull_request_target` or `workflow_run`
+  trigger, and no event text, branch name or input pasted into a `run:` script. Rule 13 runs
+  its tests. The build workflow says why the library's commit cannot be moved under it.
 
 ### Repository set-up
 
