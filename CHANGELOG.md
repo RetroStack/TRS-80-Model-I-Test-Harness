@@ -1596,6 +1596,15 @@ new, which makes it a minor version.
   `persist-credentials: false` on every checkout, no `pull_request_target` or `workflow_run`
   trigger, and no event text, branch name or input pasted into a `run:` script. Rule 13 runs
   its tests. The build workflow says why the library's commit cannot be moved under it.
+- Publishing a release checks, after the reviewer has approved it, that the tag is still on
+  the commit the files were built from, and stops if it has moved; it checked only that the
+  tag existed.
+- The release notes give the command that checks a file's provenance with the repository,
+  the workflow that signed it and the tag filled in (`--signer-workflow`, `--source-ref`):
+  they gave placeholders the workflow never replaced, and a command that took an attestation
+  from any workflow of the repository. `SHA256SUMS` is attested with the files, and
+  `sha256sum --ignore-missing -c SHA256SUMS` checks the files that were downloaded. The
+  README says to check a file before writing it to the Mega, and how.
 
 ### Repository set-up
 
@@ -1603,6 +1612,10 @@ new, which makes it a minor version.
   this repository - push library commit `7551221` and tag it 2.2.1, switch on private
   vulnerability reporting, and write the site's `/h` and `/h/?v=1` pages against the links
   the host tests of the QR code and the map link hold.
+- CONTRIBUTING, "Releases", describes what protects a release - the environment `release`
+  with its reviewer and tags, the rulesets on the release tags, immutable releases - and the
+  commands that show how they are set; TODO's "Repository set-up" lists them for the owner,
+  with a dry run of the release workflow before the first tag.
 - README's install steps name the library's tag 2.2.1 and its archive.
 - CONTRIBUTING, "Updating a pin": a library commit is on GitHub before a harness commit that
   pins it is pushed.

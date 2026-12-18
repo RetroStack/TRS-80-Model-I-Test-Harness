@@ -78,6 +78,13 @@ switched off or the cable unplugged. A file for another colour display does not 
 error: the screen stays white or garbled, and the serial log's `Boot: display` line names
 the display it is for.
 
+The image drives the Model I's bus, so check a file before you write it: in the folder you
+downloaded it to, `sha256sum --ignore-missing -c SHA256SUMS` (the release's list of
+checksums) has to say `OK` for it, and the GitHub CLI's `gh attestation verify <file> --repo
+RetroStack/TRS-80-Model-I-Test-Harness --signer-workflow
+RetroStack/TRS-80-Model-I-Test-Harness/.github/workflows/release.yml` shows that this
+repository's release workflow built it. The release notes give the command with the tag.
+
 ```sh
 avrdude -p atmega2560 -c wiring -P <port> -b 115200 -D -U flash:w:<file>.hex:i
 ```

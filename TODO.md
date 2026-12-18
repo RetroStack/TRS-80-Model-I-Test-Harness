@@ -320,6 +320,13 @@ What only the owner can do, outside this repository. Each one blocks something h
       and `pio run -e mega2560_ci` need it (1.7.0). Until then CI fails at its set-up.
 - [ ] Enable private vulnerability reporting (repository Settings > Code security): SECURITY.md
       and the issue form's contact link send damage reports there.
+- [ ] Before the first tag, set what protects a release (CONTRIBUTING.md, "Releases", with
+      the commands that show it): the environment `release` with a required reviewer and
+      the tags `v*.*.*` only; a ruleset on `refs/tags/v*` that restricts creations to the
+      maintainer and admin roles, and a second that restricts updates and deletions with no
+      bypass; immutable releases. Then run the release workflow by hand once (a dry run).
+      Until then the first publishing creates the environment unprotected, and a release
+      tag can be moved or deleted.
 - [ ] Write and deploy the `/h` and `/h/?v=1` pages of RetroStack's site: `/h/` leads to the
       user guide (Help's QR code, `QrPicture.h`), `/h/?v=1&b=<board>&p=<parts>&s=<states>`
       opens the board with its parts coloured (the board map's links, `MapLink.h`). The

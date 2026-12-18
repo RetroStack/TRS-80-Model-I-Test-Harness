@@ -137,9 +137,39 @@ The version is in `M1TestHarness/globals.cpp` and heads the top entry of `CHANGE
 `scripts/check.sh` fails when the two differ. Pushing the tag `v<version>` - on `main` - runs
 the build workflow, builds the firmware for every display option, runs the bench on the ST7796
 image and publishes a GitHub release: the `.hex` files, `SHA256SUMS`, the notices, a source
-archive and the provenance of each file (`gh attestation verify <file> --repo <owner>/<repo>`).
-Publishing waits for the `release` environment, whose protection rules are set in the
-repository's settings.
+archive and the provenance of the images, the archive and `SHA256SUMS`, which anyone can
+check - for 1.8.0's ST7796 image, say:
+
+```sh
+gh attestation verify M1TestHarness-v1.8.0-ST7796.hex --repo RetroStack/TRS-80-Model-I-Test-Harness \
+  --signer-workflow RetroStack/TRS-80-Model-I-Test-Harness/.github/workflows/release.yml \
+  --source-ref refs/tags/v1.8.0
+```
+
+Publishing waits for the `release` environment's reviewer, then checks that the tag is still
+on the commit that was built. Three settings of the repository protect a release; an admin
+sets them before the first tag (TODO.md, "Repository set-up"):
+
+- **The environment `release`** (Settings, Environments): a required reviewer, who approves
+  each publishing, and "Deployment branches and tags" limited to the tags `v*.*.*`. An
+  environment that does not exist is created on its first use, without either.
+- **Rulesets on the tags `refs/tags/v*`** (Settings, Rules, Rulesets, target tags): one
+  restricts creations, with the maintainer and admin roles allowed to bypass it; a second
+  restricts updates and deletions, with no bypass - a bypass covers every rule of its
+  ruleset, so moving or deleting a release tag needs its own.
+- **Immutable releases** (Settings, General, Releases): once published, a release's files
+  and its tag cannot be changed.
+
+What they are set to, with the GitHub CLI:
+
+```sh
+repo=repos/RetroStack/TRS-80-Model-I-Test-Harness
+gh api "$repo/environments/release" --jq '.protection_rules, .deployment_branch_policy'
+gh api "$repo/environments/release/deployment-branch-policies" --jq '.branch_policies[] | {name, type}'
+gh api "$repo/rulesets" --jq '.[] | select(.target == "tag") | {id, name, enforcement}'
+gh api "$repo/rulesets/<id>" --jq '{conditions, rules: [.rules[].type], bypass_actors}'
+gh api "$repo/immutable-releases"
+```
 
 Before the first tag, run the release workflow by hand (Actions, Release, Run workflow): a dry
 run does everything but publish and keeps the files as the artefact `release-files`.

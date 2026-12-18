@@ -17,7 +17,11 @@ name: Release
 # and the files are kept as the artefact "release-files".
 #
 # Two jobs. The one that builds may only read; the one that publishes gets
-# write access, and nothing else of the build runs where that token is.
+# write access, and nothing else of the build runs where that token is. It
+# waits for the "release" environment's reviewer, then checks that the tag is
+# still on the commit that was built before it attests or attaches anything.
+# The settings that protect a release - that environment, the rulesets on the
+# tags, immutable releases - are described in CONTRIBUTING.md, "Releases".
 #
 # Pinned like the build workflow: actions by commit SHA, tools and libraries by
 # exact version, the TRS-80 Model I library by the commit platformio.ini pins,
@@ -146,13 +150,16 @@ jobs:
 
       # The top entry of the changelog, its links made absolute - the notes
       # are read on the release page, not in the repository - and how to put a
-      # file on the board.
+      # file on the board and check it. That text is a quoted heredoc, so that
+      # its backticks are not run; sed fills in this repository and the tag,
+      # and the verification command has nothing left to replace.
       - name: Write the release notes
         run: |
           base="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/blob/${LINK_REF}"
           awk '/^## /{entry++} entry==1' CHANGELOG.md |
             sed -E "s|\]\(([^):#]+)(#[^)]*)?\)|](${base}/\1\2)|g" > release/notes.md
-          cat >> release/notes.md <<'NOTES'
+          sed -e "s|<owner>/<repository>|${GITHUB_REPOSITORY}|g" -e "s|<tag>|${TAG}|g" \
+            >> release/notes.md <<'NOTES'
 
           ## Installing
 
@@ -166,9 +173,13 @@ jobs:
           A file for another colour display shows no error: the screen stays white or
           garbled, and the serial log's `Boot: display` line names the display it is for.
 
-          `SHA256SUMS` has the checksum of every file: `sha256sum -c SHA256SUMS`. Each file's
-          provenance - built by this repository's release workflow, from this tag - can be
-          checked with `gh attestation verify <file> --repo <owner>/<repository>`.
+          `SHA256SUMS` has the checksum of every file: `sha256sum --ignore-missing -c SHA256SUMS`
+          in the folder you downloaded to checks the ones there (on Windows, PowerShell's
+          `Get-FileHash <file>` prints the one to compare). The provenance of each file - built
+          by this repository's release workflow, from this tag - is checked with the GitHub CLI,
+          `SHA256SUMS` too; for another file, its name in place of the first:
+
+              gh attestation verify M1TestHarness-<tag>-ST7796.hex --repo <owner>/<repository> --signer-workflow <owner>/<repository>/.github/workflows/release.yml --source-ref refs/tags/<tag>
 
           ## Licence
 
@@ -195,14 +206,29 @@ jobs:
     if: github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    # Protection rules on this environment (reviewers, which tags) are set in
-    # the repository's settings.
+    # Protection rules on this environment - a required reviewer, tags
+    # v*.*.* only - are set in the repository's settings (CONTRIBUTING.md,
+    # "Releases"); one that does not exist yet is created without them.
     environment: release
     permissions:
       contents: write # to create the release and attach the files
-      id-token: write # with attestations: the provenance of the files
-      attestations: write
+      id-token: write # to sign the provenance of the files
+      attestations: write # to store that provenance with the repository
     steps:
+      # Publishing waits for the environment's reviewer, for hours perhaps,
+      # and a tag can be moved meanwhile: the files are of GITHUB_SHA, and are
+      # attached only to a tag that is still on it. --verify-tag below only
+      # asks that the tag exists. A token of its own, as the publishing step.
+      - name: The tag is still on the commit that was built
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tagged="$(gh api "repos/${GITHUB_REPOSITORY}/commits/tags/${GITHUB_REF_NAME}" --jq .sha)"
+          if [ "$tagged" != "$GITHUB_SHA" ]; then
+            echo "The tag ${GITHUB_REF_NAME} has moved since it was built: it is on ${tagged}, the files are of ${GITHUB_SHA}." >&2
+            exit 1
+          fi
+
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-files
@@ -212,11 +238,15 @@ jobs:
         working-directory: release
         run: sha256sum -c SHA256SUMS
 
+      # subject-path takes a list of paths and globs (the action's input, at
+      # this commit). SHA256SUMS among them: a file checked against it is then
+      # checked against a list this workflow is known to have written.
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: |
             release/*.hex
             release/*.tar.gz
+            release/SHA256SUMS
 
       - name: Publish the release
         env:
