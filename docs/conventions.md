@@ -575,54 +575,62 @@ RunAll: stopped at DRAM Tests (fail)` - the test and why: `fail`, `menu`, `opera
 asks, and `RunAll: continued` or `RunAll: forgotten`.
 
 Four things are written on request, as text to attach to a support request. These are
-from the simulated bench (a Rev G with one DRAM output stuck, 1.3.0; the first three lines as
-1.4.0 writes them, the display line and `cassette=` as 1.7.0 does, the results in two lines,
-`held`, `crosstalk=`, `picture=`, `romSet=`, `takeovers=`, `runAll= testMod=` and
-`startedWithoutReset=` as 1.8.0 does). The ledger's evidence line is as before 1.6.0, with sets of 32 digits: since then
-they are 40, and `scripts/diagnosis/replay.cpp` refuses the older form:
+from the simulated bench, firmware 1.8.0: the report and the ledger from
+`ram-ledger-report.scn` - a Rev G with one DRAM output stuck, Board Rev set, and ROM
+Detection run on the bench's ROM, which is not a set the library knows - the dump from
+`video-all-characters-32.scn` and the snapshot from `scope-bar.scn`. `...` stands for lines
+left out. The build, the library's commit (`unknown` where the build was not given it) and
+the memory figures differ from build to build:
 
 ```text
-Report: BEGIN
-Report: firmware=1.4.0 build=8a3039a library=2.2.1
-Report: path=PlatformIO libraryId=75512219b9c1
-Report: display=ST7796S 480x320 480x320 refresh=OCR2A:200 joystick=0
-Report: target=Model I board=Unknown lowerCase=No dramSize=16KB assumed dramDetected=0KB
-Report: charGen=not written charMode=not written
-Report: runAll=idle testMod=Unknown
-Report: held address=0000 data=00 control=0000 dramChosen=No
-Report: crosstalk=none
-Report: picture=- fits=Rev G
-Report: busCheck=INCONCLUSIVE detection=INCONCLUSIVE dram=none vram=none
-Report: rom=none eiCheck=none eiRam=none
-Report: romSet=-
-Report: keyboard=none eiWrites=none
-Report: cassette=none
-Report: takeovers=2 refused=0 raw=1 canaryUnstable=0 canaryChanged=0 retries=0
-Report: freeRam=4412 minFree=3432 uptime=50s startedWithoutReset=No
-Ledger: BEGIN board=Unknown passed=95 failed=1 ran=no target=Model I
+[INFO] Report: BEGIN
+[INFO] Report: firmware=1.8.0 build=33a1345 library=2.2.1
+[INFO] Report: path=PlatformIO libraryId=unknown
+[INFO] Report: display=ST7796S 480x320 480x320 refresh=OCR2A:200 joystick=0
+[INFO] Report: target=Model I board=Rev G lowerCase=No dramSize=16KB assumed dramDetected=0KB
+[INFO] Report: charGen=not written charMode=not written
+[INFO] Report: runAll=idle testMod=Unknown
+[INFO] Report: held address=0000 data=00 control=0000 dramChosen=No
+[INFO] Report: crosstalk=none
+[INFO] Report: picture=- fits=Rev G
+[INFO] Report: busCheck=INCONCLUSIVE detection=INCONCLUSIVE dram=none vram=none
+[INFO] Report: rom=INCONCLUSIVE eiCheck=none eiRam=none
+[INFO] Report: romSet=-
+[INFO] Report: keyboard=none eiWrites=none
+[INFO] Report: cassette=none
+[INFO] Report: takeovers=3 refused=0 raw=1 canaryUnstable=0 canaryChanged=0 retries=0
+[INFO] Report: freeRam=4387 minFree=2464 uptime=69s startedWithoutReset=No
+[INFO] Ledger: BEGIN board=Rev G passed=95 failed=1 ran=no target=Model I
 ...
-Ledger: END
-Report: END
+[INFO] Ledger: END
+[INFO] Report: END
 
-Ledger: BEGIN board=Rev G passed=98 failed=1 ran=no target=Model I
-Ledger: evidence target=2 board=4 ran=0 picture=0 results=13 areas=13 passed=FFFFFFFFFFFFFFFFFFFFF70000FF0700 failed=00000000000000000000080000000000
-Ledger: suspect=1 undecided=0 untested=0 partly=0 good=124 seen=0 eye=0 unreached=31
-Ledger: swap Z19 with Z18 (4116)
-Ledger: suspect Z19 4116 explains "DRAM 4000 bit 3" alone=1
-Ledger: next none decides=0
-Ledger: then DRAM Tests
-Ledger: TESTED GOOD: J4 R50-51 R58 Z3 Z7 Z13-18 Z20-22 Z24-25 Z27-28 Z30-31 Z33-39
-Ledger: TESTED GOOD: Z42-49 Z51-55 Z59-64 Z67-68 Z71-76 kb.SW1-65 kb.Z1-4
-Ledger: OUT OF REACH: Q1-6 Y1 Z1-2 Z4-6 Z8-12 Z23 Z26 Z29 Z32 Z40-41 Z50 Z56-58
-Ledger: OUT OF REACH: Z65-66 Z69-70
-Ledger: END
+[INFO] Ledger: BEGIN board=Rev G passed=95 failed=1 ran=no target=Model I
+[INFO] Ledger: evidence target=2 board=4 ran=0 picture=0 results=13 areas=13 bridges=0 passed=FFFFFFFFFFFFFFFF8FFFF70000FF070000000000 failed=0000000000000000000008000000000000000000
+[INFO] Ledger: suspect=4 undecided=0 untested=0 partly=11 good=110 seen=0 eye=0 unreached=31
+[INFO] Ledger: swap Z19 with Z18 (4116)
+[ERR ] Ledger: suspect Z19 4116 explains "DRAM 4000 bit 3" alone=1
+[ERR ] Ledger: suspect Z33 2364_20L explains "DRAM 4000 bit 3" alone=1
+[ERR ] Ledger: suspect Z34 2332_20L_21L explains "DRAM 4000 bit 3" alone=1
+[ERR ] Ledger: suspect Z68 74LS367 explains "DRAM 4000 bit 3" alone=1
+[INFO] Ledger: next ROM Detection decides=7
+[INFO] Ledger: then DRAM Tests
+[INFO] Ledger: PARTLY TESTED: Z3 Z21 Z36 Z52 Z67 Z73-74 kb.Z1-4
+[INFO] Ledger: TESTED GOOD: J4 R50-51 R58 Z7 Z13-18 Z20 Z22 Z24-25 Z27-28 Z30-31 Z35 Z37-39
+[INFO] Ledger: TESTED GOOD: Z42-49 Z51 Z53-55 Z59-64 Z71-72 Z75-76 kb.SW1-65
+[INFO] Ledger: OUT OF REACH: Q1-6 Y1 Z1-2 Z4-6 Z8-12 Z23 Z26 Z29 Z32 Z40-41 Z50 Z56-58
+[INFO] Ledger: OUT OF REACH: Z65-66 Z69-70
+[INFO] Ledger: map https://retrostack.github.io/h/?v=1&b=g&p=J4.Q1-6.R50-51.R58.Y1.Z1-76&s=n__8k_7_8__8kkgjnk8nk4Eck_kkkk8ck_8kkn7H8jcn
+[INFO] Ledger: map https://retrostack.github.io/h/?v=1&b=k&p=SW1-65.Z1-4&s=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkjbf
+[INFO] Ledger: END
 
-VRAM: DUMP BEGIN range=3C00-3FFF
-3C00: 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20
-VRAM: DUMP END bytes=1024 checksum=8000
+[INFO] VRAM: DUMP BEGIN range=3C00-3FFF
+3C00: 40 40 41 41 42 42 43 43 44 44 45 45 46 46 47 47
+...
+[INFO] VRAM: DUMP END bytes=1024 checksum=BE00
 
-Scope: snapshot addr=3C00 data=41 low=RD*,RAS*
-Scope: snapshot out addr=0000 data=00 ctrl=-
+[INFO] Scope: snapshot addr=FFFF data=FF low=MUX
+[INFO] Scope: snapshot out addr=0000 data=00 ctrl=-
 ```
 
 - **The report** (About, RIGHT; and since 1.8.0 `r` typed on the serial port, from a menu

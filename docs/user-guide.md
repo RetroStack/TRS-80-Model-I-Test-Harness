@@ -414,7 +414,7 @@ Diagnosis it stays on the screen until you press a button.
 | --- | --- |
 | Board Rev | Your setting, never detected. Under it, when the harness can narrow it down: "looks like Rev G", or "does not fit: looks like Rev A, D or E" when your setting is not among the boards that fit. See [Board Rev](#board-rev) |
 | Lowercase Mod | Whether the machine stores bit 6 of video RAM. "INCONCLUSIVE" keeps the setting as it was |
-| DRAM Detected | How much dynamic RAM answers from `0x4000` up, or "none". A line "8000 answers, wrong bits 0x08" under it: where the count stopped there is memory, but with those bits wrong - a bad chip, not the end of memory. A line "6000 repeats 4000": from there the memory answers with the cells of the block it names - an address line that does not reach the chips, or the multiplexer that gives it to them, not a chip. "Memory above 16K, Target says no interface." where more than 16K answers and [Target](#target) is Model I or not set: a 48K main board, or an interface Target did not see - the ledger then judges that memory by the table of the main board alone, which can clear a faulty part. Set Target to Model I + EI if an interface is on the cable |
+| DRAM Detected | How much dynamic RAM answers from `4000` up, or "none". A line "8000 answers, wrong bits 0x08" under it: where the count stopped there is memory, but with those bits wrong - a bad chip, not the end of memory. A line "6000 repeats 4000": from there the memory answers with the cells of the block it names - an address line that does not reach the chips, or the multiplexer that gives it to them, not a chip. "Memory above 16K, Target says no interface." where more than 16K answers and [Target](#target) is Model I or not set: a 48K main board, or an interface Target did not see - the ledger then judges that memory by the table of the main board alone, which can clear a faulty part. Set Target to Model I + EI if an interface is on the cable |
 | Quick probes | A short look at everything the bus reaches, while the bus is held anyway: is the ROM's place driven and the gap behind it silent, does each bit of video RAM and of each 16K of DRAM keep what is written, does port FF answer, is the keyboard at rest. "28 passed", or "1 of 28 failed". They decide nothing on this screen; what they found goes to the parts ledger, which says which parts it clears and which it puts under suspicion |
 | 3000-37DF, Edges | Between the ROM and the keyboard nothing answers (`3400-37DF` on a Japanese board, whose ROM socket D is at `3000`). Sixteen addresses there are read eight times each: "quiet", or how many of them read differently from one read to the next - something that drives now and then. The edges: the ROM's last byte and the first and last of video RAM drive all eight lines, the gap's first and last byte none - "as on a stock board", or "odd, see log". Shown, not judged: the quick probes ask the gap already. On a TEC board the edges say "not judged": its pull-up pack makes every line read as driven, and the quick probes do not count the ROM's place or the gap there either. `37E0-37FF` is never read here |
 | ROM | The ROM set, if its checksums are in the library's table |
@@ -717,7 +717,7 @@ also part of the report that About sends to the serial port.
   the bus. Above 16 KB the memory is in the Expansion Interface. Until you set it here,
   each run of HW Detection sets it; once you have, detection leaves it, and DRAM Tests warns
   when it is more or less than what was detected.
-- **DRAM Viewer** - the memory from `0x4000` as hex and characters. `UP` and `DN` turn the
+- **DRAM Viewer** - the memory from `4000` as hex and characters. `UP` and `DN` turn the
   pages; `SEL` jumps to the next 1 KB and `LT` to the one before, round the range - from the
   first KB `LT` goes to the last - where a 128x64 panel shows 16 bytes a page (the footer
   says `SEL:+1KB` from 320 pixels wide). **`RT` sends the whole range to the serial port** as
@@ -822,7 +822,7 @@ How to read it:
   it waits for you; the board models show no fight on the bus for such a write on any
   revision. It is offered once a run has taken the bus (`SEL:Writes` in the footer); where
   the bus is not available for it, it says so and the run's result stands.
-- **ROM Viewer** - `0x0000` to `0x33FF` as hex and characters, with the DRAM Viewer's
+- **ROM Viewer** - `0000-33FF` as hex and characters, with the DRAM Viewer's
   buttons; `RT` sends it to the serial port.
 - **ROM Dump** - sends the four areas to the serial port one after the other, each with its
   checksum, for comparison with a known image. It starts when you open it, with the LED
@@ -867,7 +867,7 @@ Needs the Model I's cassette cable connected to the shield.
   read, or the area says why where none was; the mirror reads again as soon as `TEST*`
   lets go, and where `TEST*` does not go LOW it tries ever less often, up to every 8
   seconds - `SEL` twice tries at once.
-- **VRAM Viewer** - the video RAM, `0x3C00` to `0x3FFF`, as hex and characters, with the
+- **VRAM Viewer** - the video RAM, `3C00-3FFF`, as hex and characters, with the
   DRAM Viewer's buttons (one KB: `SEL` and `LT` go to its start); `RT` sends it to the serial
   port.
 - **VRAM Tests**, **VRAM Single** - the RAM test suite on the video RAM. The Model I's
@@ -1202,23 +1202,46 @@ shown with "the bus is not reliable right now", and the log's `RESULT` ends `, R
 ## The serial log
 
 115200 baud, 8 data bits, no parity. Each line starts with a level and the area it comes
-from. From the simulated bench, a Rev G with one DRAM output stuck low and DRAM Single's
-Checkerboard run on it:
+from. An excerpt from the simulated bench, firmware 1.8.0 (`dram-z19-output-stuck.scn`): a
+Rev G with one DRAM output stuck low, the start's checks, and DRAM Single's Checkerboard
+run on it. `...` stands for lines left out. The build, the free RAM and the times differ
+from build to build; `unknown` is the library's commit where the build was not given it:
 
 ```text
-[INFO] Boot: TRS-80 Model I Test Harness 1.4.0
+[INFO] Boot: TRS-80 Model I Test Harness 1.8.0
+[INFO] Boot: build 33a1345 (PlatformIO), library 2.2.1 unknown
+...
+[INFO] Boot: free RAM 4706 bytes
+...
 [INFO] Target: RESULT proposed=Model I
+...
+[INFO] Config: target not set -> Model I
+...
 [INFO] Diag: START from=boot target=Model I board=Unknown
+...
 [INFO] Ledger: bus check, 68 probes, 0 failed
-[WARN] Diag: RESULT INCONCLUSIVE inconclusive=1
+[WARN] Diag: RESULT INCONCLUSIVE inconclusive=1 stuck=0 release=PASS reset=INCONCLUSIVE
+...
+[INFO] Detect: START from=boot target=Model I board=Unknown
+...
 [INFO] Bus: ROM canary learnt (hardware detection), C5C5
+[INFO] Detect: lower-case mod not fitted (3C00: 00 read 40, 60 read 20)
+[INFO] Detect: DRAM scan ended at 4000 (wrote A0/5F, read A0/57)
+[INFO] Config: DRAM size 0KB -> 16KB
+[WARN] Detect: DRAM at 4000 answers with bits 08 wrong - a chip or a data line, run the DRAM tests
 [WARN] Ledger: hardware detection, 28 probes, 1 failed: DRAM 4000 bit 3
+...
+[WARN] Detect: inconclusive: lowerCaseProbe=PASS dramScan=INCONCLUSIVE canary=PASS
 [WARN] Detect: RESULT INCONCLUSIVE board=Unknown lowerCase=No dramDetected=0KB dramSize=16KB assumed
-[INFO] DRAM: START range=4000-7FFF tested=FF passes=2 board=Unknown
+...
+[INFO] DRAM: START range=4000-7FFF tested=FF passes=2 board=Unknown soak=No
+[DBUG] Model1: activateTestSignal(): taking the bus
 [ERR ] DRAM: Checkerboard normal errors=8192 first=4001 exp=AA bits=08
 [ERR ] DRAM: Checkerboard inverted errors=8192 first=4000 exp=AA bits=08
+[DBUG] Model1: deactivateTestSignal(): bus released
 [ERR ] DRAM: Main board bit 3 (Z19) errors=16384
-[ERR ] DRAM: RESULT FAIL errors=16384 first=4001 exp=AA bits=08 failedPasses=2 ms=6063
+[WARN] Ledger: DRAM test, 1 probes, 1 failed: DRAM 4000 bit 3
+[ERR ] DRAM: RESULT FAIL errors=16384 first=4001 exp=AA bits=08 failedPasses=2 ms=6095
 ```
 
 - The first lines after power-on say what the firmware is. Include them in a report. A

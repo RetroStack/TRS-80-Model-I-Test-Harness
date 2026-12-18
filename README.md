@@ -199,7 +199,7 @@ is inconclusive, green for pass, red for fail.
 `RESULT` line, the RAM tests a line per pass and per IC with errors:
 
 ```text
-[INFO] DRAM: START range=4000-7FFF tested=FF passes=19 board=Rev G
+[INFO] DRAM: START range=4000-7FFF tested=FF passes=19 board=Rev G soak=No
 [ERR ] DRAM: March C- errors=12 first=4A31 exp=FF bits=08
 [ERR ] DRAM: RESULT FAIL errors=12 first=4A31 exp=FF bits=08 failedPasses=1 ms=184220
 ```
