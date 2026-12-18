@@ -1,22 +1,32 @@
 name: Arduino set-up
 description: >
   arduino-cli, the Arduino AVR core and the libraries at the versions the
-  firmware is built with, and the TRS-80 Model I library at its commit, in
-  .ci-libraries. The one place in CI these versions are written:
-  scripts/check.sh holds the local Arduino libraries (rule 15) and
-  platformio.ini, config.h, README.md and THIRD_PARTY_NOTICES.md (rule 21)
-  to them; the release asks arduino-cli for its version and the core's.
-  Sets AVR_SIZE and AVR_INCLUDE, the core toolchain's avr-size and AVR
-  headers, for the job's later steps.
-
-inputs:
-  library-ref:
-    description: The commit of RetroStack/TRS-80-Model-I-Arduino-Library (M1_LIBRARY_REF)
-    required: true
+  firmware is built with, and the TRS-80 Model I library at the commit
+  platformio.ini pins, in .ci-libraries. The one place in CI these versions
+  are written: scripts/check.sh holds the local Arduino libraries (rule 15)
+  and platformio.ini, config.h, README.md and THIRD_PARTY_NOTICES.md (rule
+  21) to them; the release asks arduino-cli for its version and the core's.
+  Sets M1_LIBRARY_REF, the library's commit, and AVR_SIZE and AVR_INCLUDE,
+  the core toolchain's avr-size and AVR headers, for the job's later steps.
 
 runs:
   using: composite
   steps:
+    # The commit [env:mega2560_ci] of platformio.ini pins, the one place it
+    # is written for both build paths (scripts/check.sh rules 5 and 9): its
+    # 40 hex digits or nothing, so that nothing else reaches GITHUB_ENV.
+    - name: The TRS-80 Model I library's commit
+      id: library
+      shell: bash
+      run: |
+        ref="$(sed -n 's|.*TRS-80-Model-I-Arduino-Library\.git#\([0-9a-f]\{40\}\).*|\1|p' platformio.ini | head -n 1)"
+        if [ -z "$ref" ]; then
+          echo "platformio.ini pins no commit of the TRS-80 Model I library." >&2
+          exit 1
+        fi
+        echo "ref=$ref" >> "$GITHUB_OUTPUT"
+        echo "M1_LIBRARY_REF=$ref" >> "$GITHUB_ENV"
+
     # Checked out at the pinned commit instead of `arduino-cli lib install
     # --git-url`, which needs the "unsafe install" switch and follows the
     # default branch.
@@ -24,7 +34,7 @@ runs:
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         repository: RetroStack/TRS-80-Model-I-Arduino-Library
-        ref: ${{ inputs.library-ref }}
+        ref: ${{ steps.library.outputs.ref }}
         path: .ci-libraries/TRS-80-Model-I-Arduino-Library
         persist-credentials: false
 

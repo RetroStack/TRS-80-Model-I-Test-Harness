@@ -1,0 +1,41 @@
+name: Python set-up
+description: >
+  Python and the packages CI installs with pip - PlatformIO and clang-format,
+  with everything they need - at the versions and hashes of
+  .github/requirements-ci.txt, which is compiled for this Python version.
+  scripts/check.sh rule 21 holds the two together, and the workflows and the
+  actions to installing packages from that file alone. With platformio-cache
+  it also keeps PlatformIO's packages and the project's .pio between runs.
+
+inputs:
+  platformio-cache:
+    description: >
+      "true": restore ~/.platformio and .pio, and save them at the end of
+      the job, under a key over platformio.ini and the requirements
+    required: false
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: "3.12"
+
+    # The key covers platformio.ini and the requirements that pin PlatformIO
+    # itself, so a pinned library or tool is never older or newer than the
+    # one asked for. What the libraries' depends= bring, which nothing
+    # compiles, is not pinned: a cache keeps the versions of the fetch that
+    # filled it, a cold start takes the registry's newest.
+    - name: Cache PlatformIO
+      if: inputs.platformio-cache == 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.platformio
+          .pio
+        key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini', '.github/requirements-ci.txt') }}
+
+    - name: Install PlatformIO and clang-format
+      shell: bash
+      run: pip install --require-hashes -r .github/requirements-ci.txt

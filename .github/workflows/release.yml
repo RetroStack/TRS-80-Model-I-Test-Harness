@@ -20,8 +20,8 @@ name: Release
 # write access, and nothing else of the build runs where that token is.
 #
 # Pinned like the build workflow: actions by commit SHA, tools and libraries by
-# exact version, the TRS-80 Model I library by commit (scripts/check.sh keeps
-# that commit the same here, in build.yml and in platformio.ini).
+# exact version, the TRS-80 Model I library by the commit platformio.ini pins,
+# which the Arduino set-up reads there (scripts/check.sh rules 5, 9).
 on:
   push:
     tags:
@@ -32,9 +32,6 @@ on:
 # it needs.
 permissions:
   contents: read
-
-env:
-  M1_LIBRARY_REF: 75512219b9c167e1e0170a01bd9b33a315f189f4
 
 jobs:
   checks:
@@ -74,12 +71,10 @@ jobs:
             echo "LINK_REF=$GITHUB_SHA" >> "$GITHUB_ENV"
           fi
 
-      # The same set-up as the build workflow's Arduino job; it sets AVR_SIZE
-      # and AVR_INCLUDE for the steps below.
+      # The same set-up as the build workflow's Arduino job; it sets
+      # M1_LIBRARY_REF, AVR_SIZE and AVR_INCLUDE for the steps below.
       - name: Arduino set-up
         uses: ./.github/actions/arduino-setup
-        with:
-          library-ref: ${{ env.M1_LIBRARY_REF }}
 
       # One image per display option of M1TestHarness/config.h, compiled as
       # the build workflow's legs compile them (scripts/arduino_compile.sh).

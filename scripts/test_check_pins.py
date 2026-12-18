@@ -93,6 +93,25 @@ class Versions(Plant):
                          "adafruit/Adafruit BusIO@1.17.3", "1.17.3", "1.17.4")
 
 
+class Installs(Plant):
+    def test_a_package_installed_otherwise_in_a_workflow(self):
+        step = "      - name: Check the tag, and name the release\n"
+        self.assertNamed(check_pins.RELEASE, step, "      - run: pip install platformio\n" + step,
+                         "pip install platformio", "install from")
+
+    def test_a_package_installed_otherwise_in_an_action(self):
+        self.assertNamed(check_pins.PYTHON_SETUP, "pip install --require-hashes -r",
+                         "pip install -r", "pip install -r .github/requirements-ci.txt",
+                         "install from")
+        self.assertNamed(check_pins.ACTION, "        arduino-cli core update-index\n",
+                         "        pip install pyserial\n        arduino-cli core update-index\n",
+                         "pip install pyserial", "install from")
+
+    def test_another_python_than_the_requirements_are_compiled_for(self):
+        self.assertNamed(check_pins.PYTHON_SETUP, 'python-version: "3.12"',
+                         'python-version: "3.13"', "Python 3.13", "compiled for 3.12")
+
+
 class Restated(Plant):
     def test_the_core_in_a_workflow(self):
         self.assertNamed(check_pins.RELEASE, '"source/${name}/arduino-avr-core-${core}"',

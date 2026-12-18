@@ -11,7 +11,7 @@ version; the documents it points to are the rules.
 - **[docs/conventions.md](docs/conventions.md)** has the wording of screens and log lines,
   the footer hints, and the code conventions.
 - The library, `TRS-80-Model-I-Arduino-Library`, is a separate repository. This firmware is
-  built against one pinned commit of it (`platformio.ini`, `.github/workflows/build.yml`).
+  built against one pinned commit of it (`platformio.ini`).
 
 ## Set-up
 
@@ -124,12 +124,12 @@ one place. Change them together; `scripts/check.sh` fails where they differ.
 
 | Pin | Where | Then |
 | --- | --- | --- |
-| The TRS-80 Model I library's commit | `M1_LIBRARY_REF` in `.github/workflows/build.yml` and `release.yml`, `[env:mega2560_ci]` in `platformio.ini`, `test/support/boardsim/SimBus.h`, `test/support/Panels.h` (rules 5, 9); with the library's version in `THIRD_PARTY_NOTICES.md`, and its short form in `README.md` and `docs/README.md` (rule 21) | The commit has to be on the library's GitHub repository before a harness commit that pins it is pushed: CI and every build elsewhere fetch it from there. Keep your local checkout on it. The pin map may have moved: the build refuses wrong masks (`static_assert`s against `sim/PinMap.h`); run the whole bench, the refresh check with it. The chrome may have moved: compare `Panels.h` with the lines of the library it names, and run the host tests |
+| The TRS-80 Model I library's commit | `[env:mega2560_ci]` in `platformio.ini`, where the workflows' Arduino set-up reads it (rule 9); `test/support/boardsim/SimBus.h`, `test/support/Panels.h` (rule 5); with the library's version in `THIRD_PARTY_NOTICES.md`, and its short form in `README.md` and `docs/README.md` (rule 21) | The commit has to be on the library's GitHub repository before a harness commit that pins it is pushed: CI and every build elsewhere fetch it from there. Keep your local checkout on it. The pin map may have moved: the build refuses wrong masks (`static_assert`s against `sim/PinMap.h`); run the whole bench, the refresh check with it. The chrome may have moved: compare `Panels.h` with the lines of the library it names, and run the host tests |
 | Arduino AVR core, the libraries, arduino-cli | `.github/actions/arduino-setup/action.yml`; the libraries also in `platformio.ini`, the display drivers in `M1TestHarness/config.h`, both in `README.md`, the core in `README.md`, and all of them in `THIRD_PARTY_NOTICES.md` (rules 15, 21). PlatformIO's `framework-arduino-avr` in `platformio.ini` is the same core: its comment names the core's version (rule 21). The release asks arduino-cli for its version and the core's | Both build paths, the nine displays, the short bench set on both images |
-| PlatformIO, and the Python packages it needs | `.github/requirements-ci.in`, compiled with their hashes into `requirements-ci.txt` by the command at its top (uv) (rule 21) | Both PlatformIO jobs |
+| PlatformIO, and the Python packages it needs | `.github/requirements-ci.in`, compiled with their hashes into `requirements-ci.txt` by the command at its top (uv), for the Python version of `.github/actions/python-setup`, which installs them for every job (rule 21) | Both PlatformIO jobs |
 | simavr | `SIMAVR_COMMIT` in `sim/build_simavr.sh`; its tag in the comment beside it and in `docs/simulated-bench.md` (rule 21). The version the simulator states comes from the checkout | The whole bench and its self-test |
 | clang-format | `scripts/check.sh` (rule 7) and `.github/requirements-ci.in`, compiled as above; the generators `gen_board.py`, `gen_board_map.py`, `gen_texts.py`, `make_vectors.py` and `gen_dictionary.py` read the pin through `scripts/clang_format_tool.py`; the version `make_vectors.py`'s docstring and the documents name - this page, `docs/conventions.md`, `test/README.md`, `.github/copilot-instructions.md` (rule 21) | `scripts/check.sh`, and every generator's output written again: a new version can format differently, the fault tables too |
-| The actions | by commit SHA in the workflows and in `.github/actions/arduino-setup/` | Dependabot proposes updates monthly; read what changed before merging |
+| The actions | by commit SHA in the workflows and in `.github/actions/` | Dependabot proposes updates monthly, of the Python packages too, each version seven days after its release at the earliest (`cooldown` in `.github/dependabot.yml`); read what changed before merging |
 
 ## Releases
 

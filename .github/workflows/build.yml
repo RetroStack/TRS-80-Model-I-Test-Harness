@@ -9,11 +9,15 @@ name: Build
 # comment), tools and libraries by exact version, the Python packages
 # PlatformIO and clang-format come with by version and hash
 # (.github/requirements-ci.txt), and the co-developed TRS-80 Model I library by
-# commit. The libraries that others name in their depends= are left to the
-# registry - fifteen in the PlatformIO job, the drivers of the other displays
-# among them - and none of them is compiled (platformio.ini says which; the
-# job's page lists what was resolved). The Arduino IDE jobs install none.
-# Dependabot proposes updates of the actions and the Python packages.
+# commit, written once, in platformio.ini ([env:mega2560_ci]), where the
+# Arduino set-up reads it (scripts/check.sh rules 5, 9). Python and those
+# packages come from one set-up action (.github/actions/python-setup). The
+# libraries that others name in their depends= are left to the registry -
+# fifteen in the PlatformIO job, the drivers of the other displays among
+# them - and none of them is compiled (platformio.ini says which; the job's
+# page lists what was resolved). The Arduino IDE jobs install none.
+# Dependabot proposes updates of the actions and the Python packages, each a
+# week after its release at the earliest (.github/dependabot.yml).
 on:
   push:
     branches: [main]
@@ -32,14 +36,6 @@ concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  # Commit of RetroStack/TRS-80-Model-I-Arduino-Library the firmware is tested
-  # against. platformio.ini ([env:mega2560_ci]) and release.yml pin the same
-  # commit, and THIRD_PARTY_NOTICES.md, README.md and docs/README.md name it:
-  # change them together (CONTRIBUTING.md, "Updating a pin"; scripts/check.sh
-  # rules 5, 9, 21).
-  M1_LIBRARY_REF: 75512219b9c167e1e0170a01bd9b33a315f189f4
-
 jobs:
   checks:
     name: Project rules
@@ -50,15 +46,11 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.12"
-
       # The formatter the check compares against, at the version
       # scripts/check.sh names (rule 21 holds the two together), with every
       # other Python package CI uses, each at its version and hash.
-      - name: Install clang-format
-        run: pip install --require-hashes -r .github/requirements-ci.txt
+      - name: Python set-up
+        uses: ./.github/actions/python-setup
 
       # The rules are listed and explained in scripts/check.sh. Here the
       # formatting rule must run: a skipped one fails the job.
@@ -76,22 +68,12 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      # PlatformIO, and its packages and .pio kept between runs (the action
+      # says under which key).
+      - name: Python set-up
+        uses: ./.github/actions/python-setup
         with:
-          python-version: "3.12"
-
-      # The key covers platformio.ini and the requirements that pin PlatformIO
-      # itself, so a pinned library or tool is never older or newer than the
-      # one asked for. What the libraries' depends= bring, which nothing
-      # compiles, is not pinned: a cache keeps the versions of the fetch that
-      # filled it, a cold start takes the registry's newest.
-      - name: Cache PlatformIO
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.platformio
-            .pio
-          key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini', '.github/requirements-ci.txt') }}
+          platformio-cache: true
 
       # simavr is built from its pinned commit; the key covers the script that
       # pins it.
@@ -100,9 +82,6 @@ jobs:
         with:
           path: sim/build/simavr
           key: simavr-${{ runner.os }}-${{ hashFiles('sim/build_simavr.sh') }}
-
-      - name: Install PlatformIO
-        run: pip install --require-hashes -r .github/requirements-ci.txt
 
       # mega2560_ci resolves the TRS-80 Model I library from git at the pinned
       # commit. The default mega2560 env expects it in the local Arduino
@@ -191,12 +170,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.12"
-
-      - name: Install PlatformIO
-        run: pip install --require-hashes -r .github/requirements-ci.txt
+      - name: Python set-up
+        uses: ./.github/actions/python-setup
 
       - name: Run host tests
         run: pio test -e native
@@ -242,11 +217,9 @@ jobs:
 
       # arduino-cli, the core and the libraries at their versions, the same
       # set-up as the release workflow's (.github/actions/arduino-setup); it
-      # sets AVR_SIZE and AVR_INCLUDE for the steps below.
+      # sets M1_LIBRARY_REF, AVR_SIZE and AVR_INCLUDE for the steps below.
       - name: Arduino set-up
         uses: ./.github/actions/arduino-setup
-        with:
-          library-ref: ${{ env.M1_LIBRARY_REF }}
 
       # The command the release builds its images with too
       # (scripts/arduino_compile.sh): the same warning set as the PlatformIO

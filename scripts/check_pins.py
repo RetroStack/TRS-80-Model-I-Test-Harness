@@ -3,7 +3,9 @@
 
 .github/actions/arduino-setup/action.yml is the one place in CI that writes the Arduino
 core's version, arduino-cli's and each library's; .github/requirements-ci.txt the one that
-writes the Python packages', every workflow installing them with --require-hashes.
+writes the Python packages', which .github/actions/python-setup installs with
+--require-hashes, for the Python version the file is compiled for: no workflow or action
+installs a package any other way.
 platformio.ini (the libraries the PlatformIO build fetches, and the core its
 framework-arduino-avr is, in a comment), M1TestHarness/config.h (the drivers of the other
 displays), README.md (what to install by hand) and THIRD_PARTY_NOTICES.md (what a release
@@ -49,6 +51,7 @@ NOTICES = "THIRD_PARTY_NOTICES.md"
 LIBRARY = "TRS-80 Model I Arduino Library"
 REQUIREMENTS = ".github/requirements-ci.txt"
 INSTALL = "pip install --require-hashes -r " + REQUIREMENTS
+PYTHON_SETUP = ".github/actions/python-setup/action.yml"
 # A version of clang-format a script writes: a constant of its own, or one its text names
 # after "clang-format" and a blank or "==". The value starts with a digit, so that this
 # pattern, written here, is not one.
@@ -300,8 +303,19 @@ def check(read=read):
             if "%s==%s " % (name, version) not in requirements:
                 findings.append("%s: %s %s, not in %s: compile it again" %
                                 (source, name, version, REQUIREMENTS))
-    for workflow in sorted(glob.glob(os.path.join(ROOT, ".github", "workflows", "*.yml"))):
-        path = os.path.relpath(workflow, ROOT)
+    python = re.search(r'^ +python-version: "([0-9.]+)"$', read(PYTHON_SETUP), re.M)
+    compiled = re.search(r"--python-version ([0-9.]+) ", requirements)
+    if not python or not compiled:
+        findings.append("%s or %s: the Python version not found (scripts/check_pins.py reads "
+                        "it as it is written now)" % (PYTHON_SETUP, REQUIREMENTS))
+    elif python.group(1) != compiled.group(1):
+        findings.append("%s: Python %s, %s is compiled for %s: compile it again" %
+                        (PYTHON_SETUP, python.group(1), REQUIREMENTS, compiled.group(1)))
+    workflows = [os.path.relpath(path, ROOT) for path in
+                 sorted(glob.glob(os.path.join(ROOT, ".github", "workflows", "*.yml")))]
+    actions = [os.path.relpath(path, ROOT) for path in
+               sorted(glob.glob(os.path.join(ROOT, ".github", "actions", "*", "action.yml")))]
+    for path in workflows:
         text = read(path)
         if "arduino-cli lib install" in text:
             findings.append("%s installs libraries itself: use %s" % (path, ACTION))
@@ -312,7 +326,8 @@ def check(read=read):
         for version in CLI_NAMED.findall(text):
             if version != cli:
                 findings.append("%s: arduino-cli %s, CI installs %s" % (path, version, cli))
-        for line in re.findall(r"^.*\bpip install\b.*$", text, re.M):
+    for path in workflows + actions:
+        for line in re.findall(r"^.*\bpip install\b.*$", read(path), re.M):
             if INSTALL not in line:
                 findings.append("%s: %s - install from %s instead" %
                                 (path, line.strip(), REQUIREMENTS))

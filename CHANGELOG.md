@@ -1579,6 +1579,17 @@ new, which makes it a minor version.
   workflow say what arrives unpinned through the libraries' `depends=`: fifteen libraries in
   `mega2560_ci`, the drivers of the other displays among them, none of them compiled. They
   said Adafruit seesaw was the only one, and compiled.
+- One set-up action, `.github/actions/python-setup`, installs Python 3.12 and CI's Python
+  packages with their hashes, where six jobs wrote both out; it holds the PlatformIO cache
+  the two PlatformIO builds keep, under the same key. Rule 21 holds the actions' `pip
+  install` lines to the requirements too, and the Python version to the one the
+  requirements are compiled for.
+- The library's commit is written once for CI, in `platformio.ini`: the Arduino set-up reads
+  it there, where both workflows wrote it again. Rule 9 fails a commit written into a
+  workflow or an action outside a `uses:` line; rule 5 compares `platformio.ini` with the
+  board models and the panels.
+- Dependabot proposes an action or a Python package once its version is seven days old, not
+  on the day it is published. Security updates are not held back.
 
 ### Repository set-up
 

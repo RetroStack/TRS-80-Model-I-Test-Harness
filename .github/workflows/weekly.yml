@@ -28,26 +28,17 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      # PlatformIO, with the build workflow's cache of its packages and .pio.
+      - name: Python set-up
+        uses: ./.github/actions/python-setup
         with:
-          python-version: "3.12"
-
-      - name: Cache PlatformIO
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.platformio
-            .pio
-          key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini', '.github/requirements-ci.txt') }}
+          platformio-cache: true
 
       - name: Cache simavr
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: sim/build/simavr
           key: simavr-${{ runner.os }}-${{ hashFiles('sim/build_simavr.sh') }}
-
-      - name: Install PlatformIO
-        run: pip install --require-hashes -r .github/requirements-ci.txt
 
       - name: Build
         run: pio run -e mega2560_ci
@@ -77,12 +68,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.12"
-
-      - name: Install PlatformIO
-        run: pip install --require-hashes -r .github/requirements-ci.txt
+      - name: Python set-up
+        uses: ./.github/actions/python-setup
 
       # Reported, not judged: what cppcheck says has not been gone through
       # finding by finding yet (platformio.ini, check_flags).
@@ -122,12 +109,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.12"
-
-      - name: Install PlatformIO
-        run: pip install --require-hashes -r .github/requirements-ci.txt
+      - name: Python set-up
+        uses: ./.github/actions/python-setup
 
       - name: Run host tests
         run: pio test -e native

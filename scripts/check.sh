@@ -74,11 +74,6 @@ indent() {
   sed 's/^/        /'
 }
 
-# The library commit a workflow builds against: workflow_ref <workflow file>
-workflow_ref() {
-  sed -n 's|^ *M1_LIBRARY_REF: *\([0-9a-f]\{40\}\).*|\1|p' "$1" | head -n 1
-}
-
 # A rule that is a Python script: py_rule [-t <lines>] <pass> <fail> <script> [<argument>...]
 # runs it with python3 -B. It passes when the script ends with status 0; otherwise the
 # rule fails, and what the script printed - its last <lines> with -t, a test's report -
@@ -173,27 +168,26 @@ else
   pass "no machine-specific home paths in tracked files"
 fi
 
-# 5. Both build paths pin the same commit of the TRS-80 Model I library.
-#    The library's pin map has changed between commits with the same version
-#    number, so the two paths must not drift apart. The board models' bus
-#    cycles (test/support/boardsim/SimBus.h) and the panels' content areas the
-#    layout tests use (test/support/Panels.h) are retyped from that commit
-#    and name it: a new pin fails here until both have been checked against it.
+# 5. Both build paths build the same commit of the TRS-80 Model I library:
+#    the one platformio.ini pins for PlatformIO, which the workflows' Arduino
+#    set-up reads there (rule 9). The library's pin map has changed between
+#    commits with the same version number, so the two paths must not drift
+#    apart. The board models' bus cycles (test/support/boardsim/SimBus.h) and
+#    the panels' content areas the layout tests use (test/support/Panels.h)
+#    are retyped from that commit and name it: a new pin fails here until
+#    both have been checked against it.
 rule=5
 pio_ref="$(sed -n 's|.*TRS-80-Model-I-Arduino-Library\.git#\([0-9a-f]\{40\}\).*|\1|p' platformio.ini | head -n 1)"
-ci_ref="$(workflow_ref .github/workflows/build.yml)"
 sim_ref="$(grep -o '[0-9a-f]\{40\}' test/support/boardsim/SimBus.h | head -n 1)"
 panels_ref="$(grep -o '[0-9a-f]\{40\}' test/support/Panels.h | head -n 1)"
-if [ -z "$pio_ref" ] || [ -z "$ci_ref" ]; then
-  fail "could not find the pinned library commit in platformio.ini and .github/workflows/build.yml"
-elif [ "$pio_ref" != "$ci_ref" ]; then
-  fail "library pin differs: platformio.ini has $pio_ref, build.yml has $ci_ref"
+if [ -z "$pio_ref" ]; then
+  fail "could not find the pinned library commit in platformio.ini"
 elif [ "$sim_ref" != "$pio_ref" ]; then
   fail "the board models' bus cycles (SimBus.h) are from library commit ${sim_ref:-none}, platformio.ini pins $pio_ref: check them against it and compute the dictionaries again"
 elif [ "$panels_ref" != "$pio_ref" ]; then
   fail "the panels' areas (test/support/Panels.h) are from library commit ${panels_ref:-none}, platformio.ini pins $pio_ref: check them against its UITheme.h, RenderTarget.h and ContentScreen.cpp"
 else
-  pass "both build paths pin library commit $(printf '%s' "$pio_ref" | cut -c1-7)"
+  pass "both build paths build library commit $(printf '%s' "$pio_ref" | cut -c1-7), platformio.ini's, and the board models and panels name it"
 fi
 
 # 6. Local builds compile the library from the Arduino libraries folder (the
@@ -266,13 +260,22 @@ else
   fail "$version"
 fi
 
-# 9. The release workflow builds against the same library commit as the rest.
+# 9. The workflows build the library at platformio.ini's commit and write no
+#    commit of their own: .github/actions/arduino-setup reads the pin from
+#    platformio.ini, and no line of a workflow or an action names a commit
+#    but a uses: line's. A commit written into one of them again would be a
+#    second pin, which rule 5 does not compare.
 rule=9
-release_ref="$(workflow_ref .github/workflows/release.yml)"
-if [ "$release_ref" != "$pio_ref" ]; then
-  fail "library pin differs: platformio.ini has $pio_ref, release.yml has ${release_ref:-none}"
+setup_action=.github/actions/arduino-setup/action.yml
+own_commits="$(grep -nE '[0-9a-f]{40}' .github/workflows/*.yml .github/actions/*/action.yml |
+  grep -vE '^[^:]+:[0-9]+:[[:space:]]*(-[[:space:]]+)?uses:' || true)"
+if ! grep -F 'TRS-80-Model-I-Arduino-Library\.git#' "$setup_action" | grep -qF platformio.ini; then
+  fail "$setup_action does not read the library's commit from platformio.ini"
+elif [ -n "$own_commits" ]; then
+  fail "commits written in the workflows or the actions outside a uses: line (the library's is platformio.ini's, which $setup_action reads):"
+  echo "$own_commits" | indent
 else
-  pass "the release workflow pins the same library commit"
+  pass "the workflows build the library at platformio.ini's commit and write none of their own"
 fi
 
 # 10. The board models are what the generator writes from the netlists.
@@ -602,12 +605,14 @@ py_rule "log lines follow conventions 3.1 to 3.3; scenarios pin verdict levels a
 #     notices, README.md and docs/README.md name the library's commit, which
 #     is platformio.ini's, and docs/simulated-bench.md simavr's tag, which is
 #     sim/build_simavr.sh's. The Python packages are written once, in
-#     .github/requirements-ci.txt, and no workflow installs a library or a
-#     package any other way; clang-format's version, in requirements-ci.in, in
-#     the scripts and in the documents, is rule 7's. The displays config.h can
-#     build are the ones build.yml compiles, release.yml publishes and
-#     README.md lists, and its 128x64 ones those size_check.sh gives a frame
-#     buffer (scripts/check_pins.py; its tests are rule 13's).
+#     .github/requirements-ci.txt, compiled for the Python version of
+#     .github/actions/python-setup; no workflow installs a library, and no
+#     workflow or action a package, any other way; clang-format's version,
+#     in requirements-ci.in, in the scripts and in the documents, is rule
+#     7's. The displays config.h can build are the ones build.yml compiles,
+#     release.yml publishes and README.md lists, and its 128x64 ones those
+#     size_check.sh gives a frame buffer (scripts/check_pins.py; its tests are
+#     rule 13's).
 rule=21
 py_rule "the pins CI installs and the displays it builds agree wherever they are written" \
   "pins, installs or displays that differ from where they are written for CI:" \

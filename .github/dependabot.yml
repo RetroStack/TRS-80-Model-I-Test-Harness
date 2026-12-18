@@ -1,19 +1,37 @@
 # Workflow actions are pinned by commit SHA, CI's Python packages by version
 # and hash. Dependabot keeps those pins current by proposing updates, so a pin
 # does not turn into a stale action or package.
+#
+# cooldown: a version is proposed once it has been out for seven days, not on
+# the day it is published. A pin protects a known version, not a malicious new
+# one; the week gives such a release time to be found and withdrawn before it
+# is proposed. Security updates do not wait (GitHub applies cooldown to
+# version updates only).
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: monthly
+    cooldown:
+      default-days: 7
   # .github/requirements-ci.txt, compiled from requirements-ci.in.
   - package-ecosystem: pip
     directory: /.github
     schedule:
       interval: monthly
-  # The actions the composite set-up action uses.
+    cooldown:
+      default-days: 7
+  # The actions the composite set-up actions use, a folder each.
   - package-ecosystem: github-actions
     directory: /.github/actions/arduino-setup
     schedule:
       interval: monthly
+    cooldown:
+      default-days: 7
+  - package-ecosystem: github-actions
+    directory: /.github/actions/python-setup
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7

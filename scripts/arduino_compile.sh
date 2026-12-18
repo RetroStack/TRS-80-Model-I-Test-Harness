@@ -13,10 +13,11 @@
 #   <build path>  where arduino-cli writes M1TestHarness.ino.hex and .elf;
 #                 a relative path is taken from the repository's root
 #
-# M1_LIBRARY_REF is the TRS-80 Model I library's commit, as the workflows
-# pin it; its first 12 digits are HARNESS_LIBRARY_ID, which the boot line and
-# the report show. The library is the one .github/actions/arduino-setup checks
-# out into .ci-libraries; the others are those arduino-cli installed.
+# M1_LIBRARY_REF is the TRS-80 Model I library's commit, as platformio.ini
+# pins it; its first 12 digits are HARNESS_LIBRARY_ID, which the boot line and
+# the report show. .github/actions/arduino-setup reads it there, sets it, and
+# checks that commit out into .ci-libraries; the other libraries are those
+# arduino-cli installed.
 #
 # The warnings are the PlatformIO build's (-Wall -Wextra -Wshadow, minus unused
 # parameters; --warnings all gives the first two). arduino-cli cannot limit
