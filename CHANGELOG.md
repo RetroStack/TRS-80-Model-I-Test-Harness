@@ -1565,6 +1565,16 @@ new, which makes it a minor version.
   its two 128x64 displays are the ones `scripts/size_check.sh` gives the smaller budget. A
   display missing from the release's list was tested and never published. Rule 13 runs its
   tests, which plant each difference.
+- A pin written twice is checked where it is written again. Rule 21 also holds
+  `THIRD_PARTY_NOTICES.md`'s versions and library commit, the library commit the README and
+  `docs/README.md` name, the AVR core that PlatformIO's `framework-arduino-avr` is,
+  simavr's tag in `docs/simulated-bench.md` and the clang-format version the documents name
+  to their pins. The release's source archive takes the core's version and arduino-cli's
+  from arduino-cli, where it wrote them by hand: a new core no longer fails the release after
+  every image is built. The bench's simavr states the version of its checkout. Rule 7, skipped,
+  says "not found or not that version".
+- The weekly host tests on macOS run on `macos-15`, where they ran on whatever macOS was
+  newest.
 
 ### Repository set-up
 

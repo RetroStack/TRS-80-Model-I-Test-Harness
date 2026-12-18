@@ -14,6 +14,8 @@
 set -eu
 
 SIMAVR_URL="https://github.com/buserror/simavr.git"
+# Its tag is named beside it and in docs/simulated-bench.md (scripts/check.sh,
+# rule 21); the version the simulator states is asked of the checkout.
 SIMAVR_COMMIT="f44723e8c42431136d5b4de81f789ded56d7e8fa" # v1.8
 
 cd "$(dirname "$0")"
@@ -45,6 +47,9 @@ if [ -n "$(git -C "$source" status --porcelain --untracked-files=no)" ]; then
   echo "$source has local changes: remove it to fetch it again." >&2
   exit 1
 fi
+# The tag of the pinned commit, or the tag before it and how far past it
+# (simavr's own Makefile names that tag alone); without tags, the commit.
+version="$(git -C "$source" describe --tags --always)"
 
 rm -rf "$out"
 mkdir -p "$out/include/avr-headers" "$out/obj"
@@ -53,12 +58,13 @@ mkdir -p "$out/include/avr-headers" "$out/obj"
 # stdlib.h that are not the host's.
 ln -s "$avr_include/avr" "$out/include/avr-headers/avr"
 
-# What simavr's own Makefile generates: which cores exist. One does.
-cat >"$out/include/sim_core_config.h" <<'CONFIG'
+# What simavr's own Makefile generates: which cores exist (one does), and the
+# version, which a VCD trace's header names.
+cat >"$out/include/sim_core_config.h" <<CONFIG
 #ifndef __SIM_CORE_CONFIG_H__
 #define __SIM_CORE_CONFIG_H__
 #define CONFIG_MEGA2560 1
-#define CONFIG_SIMAVR_VERSION "v1.8"
+#define CONFIG_SIMAVR_VERSION "$version"
 #endif
 CONFIG
 cat >"$out/include/sim_core_decl.h" <<'DECL'
@@ -103,4 +109,4 @@ ar rcs "$out/libsimavr.a" "$out"/obj/*.o
 cp "$source"/simavr/sim/*.h "$out/include/"
 # Which commit this is, for run.sh to notice a new pin.
 echo "$SIMAVR_COMMIT" >"$out/COMMIT"
-echo "simavr $(git -C "$source" describe --tags) built: $out/libsimavr.a"
+echo "simavr $version built: $out/libsimavr.a"

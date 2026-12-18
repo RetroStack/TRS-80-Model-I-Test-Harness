@@ -110,9 +110,12 @@ jobs:
           path: cppcheck.txt
           if-no-files-found: warn
 
+  # The image's clang is what this job tests. The numbered label holds the
+  # macOS major version; the Xcode, and with it clang, is the one the image
+  # comes with, which GitHub updates within that version.
   host-tests-macos:
     name: Host tests (macOS, clang)
-    runs-on: macos-latest
+    runs-on: macos-15
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

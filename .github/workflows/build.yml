@@ -32,8 +32,10 @@ concurrency:
 
 env:
   # Commit of RetroStack/TRS-80-Model-I-Arduino-Library the firmware is tested
-  # against. platformio.ini ([env:mega2560_ci]) pins the same commit - change
-  # both together.
+  # against. platformio.ini ([env:mega2560_ci]) and release.yml pin the same
+  # commit, and THIRD_PARTY_NOTICES.md, README.md and docs/README.md name it:
+  # change them together (CONTRIBUTING.md, "Updating a pin"; scripts/check.sh
+  # rules 5, 9, 21).
   M1_LIBRARY_REF: 75512219b9c167e1e0170a01bd9b33a315f189f4
 
 jobs:

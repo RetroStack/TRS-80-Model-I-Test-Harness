@@ -2,9 +2,10 @@
 """Tests of check_pins.py: python3 -B scripts/test_check_pins.py
 
 Rule 21 reads the repository's files as they are. Each test plants one difference in one of
-them - a display left out of a list, a version or a commit written otherwise - and the rule
-has to name it in that file, beside whatever it finds in the files as they are. A list it
-cannot find is a finding of its own, so that a reworded file is not passed unread.
+them - a display left out of a list, a version, a tag or a commit written otherwise - and the
+rule has to name it in that file, beside whatever it finds in the files as they are. A list
+or a pin it cannot find is a finding of its own, so that a reworded file is not passed
+unread.
 """
 
 import os
@@ -13,6 +14,8 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import check_pins  # noqa: E402
+
+AS_THEY_ARE = check_pins.check()
 
 
 def planted(path, old, new):
@@ -25,7 +28,7 @@ def planted(path, old, new):
                 raise AssertionError("the plant %r is not once in %s" % (old, path))
             text = text.replace(old, new)
         return text
-    return [line for line in check_pins.check(read) if line not in check_pins.check()]
+    return [line for line in check_pins.check(read) if line not in AS_THEY_ARE]
 
 
 class Plant(unittest.TestCase):
@@ -88,6 +91,55 @@ class Versions(Plant):
     def test_a_library_in_platformio_ini(self):
         self.assertNamed("platformio.ini", "adafruit/Adafruit BusIO@1.17.4",
                          "adafruit/Adafruit BusIO@1.17.3", "1.17.3", "1.17.4")
+
+
+class Restated(Plant):
+    def test_the_core_in_a_workflow(self):
+        self.assertNamed(check_pins.RELEASE, '"source/${name}/arduino-avr-core-${core}"',
+                         '"source/${name}/arduino-avr-core-1.8.7"', "core 1.8.7", "1.8.8")
+
+    def test_arduino_cli_in_a_workflow(self):
+        self.assertNamed(check_pins.RELEASE, "Built with arduino-cli ${cli}:",
+                         "Built with arduino-cli 1.4.0:", "arduino-cli 1.4.0", "1.4.1")
+
+    def test_a_row_of_the_notices(self):
+        self.assertNamed(check_pins.NOTICES, "| Adafruit SH110X | 2.1.15 |",
+                         "| Adafruit SH110X | 2.1.14 |", "SH110X 2.1.14", "2.1.15")
+        self.assertNamed(check_pins.NOTICES, "| Adafruit SH110X | 2.1.15 |", "| SH110X | 2.1.15 |",
+                         "no row for Adafruit SH110X")
+        self.assertNamed(check_pins.NOTICES, "`arduino:avr` 1.8.8", "`arduino:avr` 1.8.7",
+                         "core 1.8.7")
+
+    def test_the_library_commit(self):
+        self.assertNamed(check_pins.NOTICES, "commit `75512219b9c1", "commit `75512219b9c2",
+                         "library commit 75512219b9c2")
+        self.assertNamed("README.md", "commit `7551221`", "commit `a2b61ed`",
+                         "library commit a2b61ed")
+        self.assertNamed("docs/README.md", "Commit `7551221`, 2.2.1", "Commit `7551222`, 2.2.1",
+                         "library commit 7551222")
+        self.assertNamed("docs/README.md", "Commit `7551221`, 2.2.1", "Commit `7551221`, 2.2.0",
+                         "library 2.2.0")
+        self.assertNamed("README.md", "at its tag `2.2.1`, commit", "at tag `2.2.1`, commit",
+                         "not found")
+
+    def test_the_platformio_core(self):
+        self.assertNamed("platformio.ini", "Arduino AVR core 1.8.8,", "Arduino AVR core 1.8.7,",
+                         "named the core 1.8.7")
+        self.assertNamed("platformio.ini", "framework-arduino-avr@5.4.0",
+                         "framework-arduino-avr@5.4.1", "names framework-arduino-avr 5.4.0",
+                         "5.4.1")
+
+    def test_simavr_tag(self):
+        self.assertNamed("docs/simulated-bench.md", "buserror/simavr) 1.8:",
+                         "buserror/simavr) 1.9:", "simavr 1.9", "v1.8")
+
+    def test_clang_format_in_a_document(self):
+        # The name and the version apart, or rule 21 would find them in this file.
+        name = "clang-format"
+        self.assertNamed("CONTRIBUTING.md", name + " 19.1.7 for rules", name + " 19.1.8 for rules",
+                         " 19.1.8,", "against 19.1.7")
+        self.assertNamed(".github/copilot-instructions.md", name + "\n  19.1.7.",
+                         name + "\n  18.1.0.", " 18.1.0,")
 
 
 if __name__ == "__main__":

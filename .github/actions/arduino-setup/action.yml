@@ -4,9 +4,10 @@ description: >
   firmware is built with, and the TRS-80 Model I library at its commit, in
   .ci-libraries. The one place in CI these versions are written:
   scripts/check.sh holds the local Arduino libraries (rule 15) and
-  platformio.ini, config.h and README.md (rule 21) to them. Sets AVR_SIZE
-  and AVR_INCLUDE, the core toolchain's avr-size and AVR headers, for the
-  job's later steps.
+  platformio.ini, config.h, README.md and THIRD_PARTY_NOTICES.md (rule 21)
+  to them; the release asks arduino-cli for its version and the core's.
+  Sets AVR_SIZE and AVR_INCLUDE, the core toolchain's avr-size and AVR
+  headers, for the job's later steps.
 
 inputs:
   library-ref:

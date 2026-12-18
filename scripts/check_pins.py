@@ -2,17 +2,23 @@
 """The versions CI installs, against the other places that state them.
 
 .github/actions/arduino-setup/action.yml is the one place in CI that writes the Arduino
-core's version and each library's; .github/requirements-ci.txt the one that writes the
-Python packages', every workflow installing them with --require-hashes. platformio.ini (the libraries the PlatformIO build
-fetches), M1TestHarness/config.h (the drivers of the other displays) and README.md (what
-to install by hand) state them too; every version stated there has to be the one the
-action installs, and no workflow may install a library on its own.
+core's version, arduino-cli's and each library's; .github/requirements-ci.txt the one that
+writes the Python packages', every workflow installing them with --require-hashes.
+platformio.ini (the libraries the PlatformIO build fetches, and the core its
+framework-arduino-avr is, in a comment), M1TestHarness/config.h (the drivers of the other
+displays), README.md (what to install by hand) and THIRD_PARTY_NOTICES.md (what a release
+links) state them too; every version stated there has to be the one the action installs, a
+workflow that names the core or arduino-cli has to name those, and no workflow may install
+a library on its own. The notices, README.md and docs/README.md name the TRS-80 Model I
+library's commit and version: the commit is platformio.ini's pin, the version one.
+sim/build_simavr.sh names the tag of simavr's commit, and docs/simulated-bench.md the same.
 
 clang-format's version is the one scripts/check.sh compares against (rule 7). CI installs
 it from requirements-ci.txt, and the generators format with the one
 .github/requirements-ci.in pins (scripts/clang_format_tool.py); a script under scripts/
 that writes a version of its own (a CLANG_FORMAT_VERSION constant), or names one in its
-text, as make_vectors.py's docstring does, has to write the same.
+text, as make_vectors.py's docstring does, has to write the same, and so does a document
+(a tracked .md file but the changelog, and scripts/check.sh's comments) that names one.
 
 The displays a build is made for are those config.h defines, less the one it says cannot
 be built; build.yml's matrix of Arduino IDE legs, release.yml's loop that builds the images
@@ -28,6 +34,7 @@ scripts/test_check_pins.py.
 import glob
 import os
 import re
+import subprocess
 import sys
 
 import clang_format_tool
@@ -38,6 +45,8 @@ CONFIG = "M1TestHarness/config.h"
 BUILD = ".github/workflows/build.yml"
 RELEASE = ".github/workflows/release.yml"
 SIZE_CHECK = "scripts/size_check.sh"
+NOTICES = "THIRD_PARTY_NOTICES.md"
+LIBRARY = "TRS-80 Model I Arduino Library"
 REQUIREMENTS = ".github/requirements-ci.txt"
 INSTALL = "pip install --require-hashes -r " + REQUIREMENTS
 # A version of clang-format a script writes: a constant of its own, or one its text names
@@ -45,6 +54,13 @@ INSTALL = "pip install --require-hashes -r " + REQUIREMENTS
 # pattern, written here, is not one.
 CLANG_FORMAT_COPY = re.compile(r'\bCLANG_FORMAT_VERSION\s*=\s*"([0-9][^"]*)"'
                                r"|\bclang-format(?:==| )([0-9]+(?:\.[0-9]+)+)")
+# The same in a document, where a line may break between the name and the version.
+CLANG_FORMAT_NAMED = re.compile(r"\bclang-format(?:==|\s+)([0-9]+(?:\.[0-9]+)+)")
+# The versions of the core and of arduino-cli a workflow may write: what it installs, the
+# folder it copies, the name of a copy, a sentence.
+CORE_NAMED = re.compile(r"arduino:avr@([0-9][0-9.]*)|hardware/avr/([0-9][0-9.]*)"
+                        r"|arduino-avr-core-([0-9][0-9.]*)")
+CLI_NAMED = re.compile(r"\barduino-cli ([0-9]+\.[0-9]+\.[0-9]+)")
 
 
 def read(path):
@@ -129,9 +145,16 @@ def display_lists(read):
     return findings
 
 
-def clang_format_copies(wanted):
-    """Where the pin the generators read, or a script under scripts/, states another
-    clang-format than `wanted`, scripts/check.sh's."""
+def tracked(pattern):
+    """The repository's files that match a pathspec, from its root."""
+    listed = subprocess.run(["git", "ls-files", "-z", "--", pattern], cwd=ROOT,
+                            capture_output=True, text=True)
+    return sorted(name for name in listed.stdout.split("\0") if name)
+
+
+def clang_format_copies(wanted, read):
+    """Where the pin the generators read, a script under scripts/ or a document states
+    another clang-format than `wanted`, scripts/check.sh's."""
     findings = []
     pinned = clang_format_tool.version()
     if pinned != wanted:
@@ -145,6 +168,91 @@ def clang_format_copies(wanted):
                 if (constant or named) != wanted:
                     findings.append("%s:%d: clang-format %s, scripts/check.sh compares against "
                                     "%s" % (rel, number, constant or named, wanted))
+    documents = [path for path in tracked("*.md") if path != "CHANGELOG.md"]
+    for path in documents + ["scripts/check.sh"]:
+        text = read(path)
+        for match in CLANG_FORMAT_NAMED.finditer(text):
+            if match.group(1) != wanted:
+                findings.append("%s:%d: clang-format %s, scripts/check.sh compares against %s" %
+                                (path, text.count("\n", 0, match.start()) + 1, match.group(1),
+                                 wanted))
+    return findings
+
+
+def library_named(read, commit):
+    """Where THIRD_PARTY_NOTICES.md, README.md or docs/README.md name another commit of the
+    TRS-80 Model I library than `commit`, platformio.ini's pin, or another version than the
+    notices."""
+    findings = []
+    places = [
+        (NOTICES, r"^\| " + LIBRARY +
+         r" \| (?P<version>[0-9.]+), commit `(?P<commit>[0-9a-f]+)` \|"),
+        ("README.md", r"at its tag `(?P<version>[0-9.]+)`, commit `(?P<commit>[0-9a-f]+)`"),
+        ("docs/README.md", r"Commit `(?P<commit>[0-9a-f]+)`, (?P<version>[0-9.]+)\. Both build "
+                           r"paths are pinned to it"),
+    ]
+    version = None
+    for path, pattern in places:
+        named = re.search(pattern, read(path), re.M)
+        if not named:
+            findings.append("%s: the library's commit and version not found (scripts/"
+                            "check_pins.py reads them as they are written now)" % path)
+            continue
+        if len(named.group("commit")) < 7 or not commit.startswith(named.group("commit")) or (
+                path == NOTICES and named.group("commit") != commit):
+            findings.append("%s: library commit %s, platformio.ini pins %s" %
+                            (path, named.group("commit"), commit))
+        version = version or named.group("version")
+        if named.group("version") != version:
+            findings.append("%s: library %s, %s names %s" %
+                            (path, named.group("version"), NOTICES, version))
+    return findings
+
+
+def notices(read, pinned, core):
+    """Where THIRD_PARTY_NOTICES.md's table states another version of a library or of the
+    core than CI installs, or has no row for a library CI installs."""
+    findings = []
+    rows = dict(re.findall(r"^\| ([^|]+?) \| ([^|]+?) \|", read(NOTICES), re.M))
+    for name, version in sorted(pinned.items()):
+        if name not in rows:
+            findings.append("%s: no row for %s, which CI installs" % (NOTICES, name))
+        elif rows[name] != version:
+            findings.append("%s: %s %s, CI installs %s" % (NOTICES, name, rows[name], version))
+    named = re.fullmatch(r"`arduino:avr` ([0-9.]+)", rows.get("Arduino AVR core", ""))
+    if not named or named.group(1) != core:
+        findings.append("%s: the Arduino AVR core %s, CI installs %s" %
+                        (NOTICES, named.group(1) if named else "not found", core))
+    return findings
+
+
+def other_pins(read, core):
+    """Where platformio.ini's comment on framework-arduino-avr, or the tag of simavr's
+    commit, is out of step."""
+    findings = []
+    ini = read("platformio.ini")
+    package = re.search(r"^\s+platformio/framework-arduino-avr@([0-9.]+)\s*$", ini, re.M)
+    comment = re.search(r"^; framework-arduino-avr ([0-9.]+) is the Arduino AVR core ([0-9.]+),",
+                        ini, re.M)
+    if not package or not comment:
+        findings.append("platformio.ini: the framework-arduino-avr pin, or the comment that "
+                        "names its core, not found")
+    elif comment.group(1) != package.group(1):
+        findings.append("platformio.ini: the comment names framework-arduino-avr %s, "
+                        "platform_packages pins %s" % (comment.group(1), package.group(1)))
+    elif comment.group(2) != core:
+        findings.append("platformio.ini: framework-arduino-avr %s is named the core %s, the "
+                        "Arduino IDE build installs %s" %
+                        (package.group(1), comment.group(2), core))
+    tag = re.search(r'^SIMAVR_COMMIT="[0-9a-f]{40}" # (v[0-9.]+)$', read("sim/build_simavr.sh"),
+                    re.M)
+    named = re.search(r"\[simavr\]\(https://github\.com/buserror/simavr\) ([0-9.]+)",
+                      read("docs/simulated-bench.md"))
+    if not tag or not named:
+        findings.append("sim/build_simavr.sh or docs/simulated-bench.md: simavr's tag not found")
+    elif tag.group(1) != "v" + named.group(1):
+        findings.append("docs/simulated-bench.md: simavr %s, sim/build_simavr.sh pins %s" %
+                        (named.group(1), tag.group(1)))
     return findings
 
 
@@ -154,6 +262,9 @@ def check(read=read):
     action = read(ACTION)
     pinned = dict(re.findall(r'^ *"([^"@]+)@([0-9][0-9.]*)"', action, re.M))
     core = re.search(r"arduino:avr@([0-9.]+)", action).group(1)
+    cli = re.search(r"setup-arduino-cli@.*\n +with:\n +version: ([0-9.]+)", action).group(1)
+    commit = re.search(r"TRS-80-Model-I-Arduino-Library\.git#([0-9a-f]{40})",
+                       read("platformio.ini")).group(1)
     findings = []
 
     def against(where, name, version):
@@ -180,7 +291,7 @@ def check(read=read):
         findings.append("%s: not clang-format %s, which scripts/check.sh compares against" %
                         (REQUIREMENTS, clang_format.group(1)))
     if clang_format:
-        findings.extend(clang_format_copies(clang_format.group(1)))
+        findings.extend(clang_format_copies(clang_format.group(1), read))
     else:
         findings.append('scripts/check.sh: no clang_format_version="..." to hold the other '
                         "versions of clang-format to")
@@ -194,10 +305,20 @@ def check(read=read):
         text = read(path)
         if "arduino-cli lib install" in text:
             findings.append("%s installs libraries itself: use %s" % (path, ACTION))
+        for named in CORE_NAMED.finditer(text):
+            version = next(group for group in named.groups() if group)
+            if version != core:
+                findings.append("%s: the AVR core %s, CI installs %s" % (path, version, core))
+        for version in CLI_NAMED.findall(text):
+            if version != cli:
+                findings.append("%s: arduino-cli %s, CI installs %s" % (path, version, cli))
         for line in re.findall(r"^.*\bpip install\b.*$", text, re.M):
             if INSTALL not in line:
                 findings.append("%s: %s - install from %s instead" %
                                 (path, line.strip(), REQUIREMENTS))
+    findings.extend(notices(read, pinned, core))
+    findings.extend(library_named(read, commit))
+    findings.extend(other_pins(read, core))
     findings.extend(display_lists(read))
     return findings
 

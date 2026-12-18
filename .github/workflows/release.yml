@@ -122,20 +122,28 @@ jobs:
       # GPL-3.0, section 6: the images go with their Corresponding Source - this
       # repository at the tag, the TRS-80 Model I library at its commit, the
       # libraries at the versions installed above, and the Arduino AVR core.
+      # The core's version and arduino-cli's are asked of arduino-cli: they are
+      # written in .github/actions/arduino-setup alone.
       - name: The source archive
         run: |
           name="M1TestHarness-${TAG}-source"
+          core="$(arduino-cli core list | awk '$1 == "arduino:avr" { print $2 }')"
+          cli="$(arduino-cli version | awk '{ for (i = 1; i < NF; i++) if ($i == "Version:") print $(i + 1) }')"
+          if [ -z "$core" ] || [ -z "$cli" ]; then
+            echo "arduino-cli names no arduino:avr core (${core:-none}) or no version (${cli:-none})." >&2
+            exit 1
+          fi
           mkdir -p "source/${name}"
           git archive --format=tar --prefix="M1TestHarness/" HEAD | tar -x -C "source/${name}"
           cp -R "$(arduino-cli config get directories.user)/libraries" "source/${name}/libraries"
           cp -R .ci-libraries/TRS-80-Model-I-Arduino-Library "source/${name}/libraries/"
           rm -rf "source/${name}/libraries/TRS-80-Model-I-Arduino-Library/.git"
-          cp -R "$HOME/.arduino15/packages/arduino/hardware/avr/1.8.8" \
-            "source/${name}/arduino-avr-core-1.8.8"
+          cp -R "$(arduino-cli config get directories.data)/packages/arduino/hardware/avr/${core}" \
+            "source/${name}/arduino-avr-core-${core}"
           cat > "source/${name}/SOURCE.txt" <<SOURCE
           The source of the images of ${TAG}: M1TestHarness/ is the firmware (MIT), libraries/
           the libraries it was built with (SD under the GPL-3.0; the others as each says), and
-          arduino-avr-core-1.8.8/ the Arduino AVR core. Built with arduino-cli 1.4.1:
+          arduino-avr-core-${core}/ the Arduino AVR core. Built with arduino-cli ${cli}:
           arduino-cli compile --fqbn arduino:avr:mega --libraries libraries M1TestHarness
           (with -DHARNESS_DISPLAY=HARNESS_DISPLAY_<display>; see M1TestHarness/config.h).
           SOURCE

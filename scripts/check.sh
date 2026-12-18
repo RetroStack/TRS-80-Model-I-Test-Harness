@@ -227,9 +227,10 @@ fi
 #      pip install clang-format==19.1.7
 #    CI installs it from .github/requirements-ci.txt, and the generators format
 #    with the one .github/requirements-ci.in pins (scripts/clang_format_tool.py);
-#    rule 21 holds those files, and every version a script under scripts/
-#    writes, to the version written here. Whether it is here is asked once:
-#    rules 10, 22 and 23 run the generators, which format what they write with it.
+#    rule 21 holds those files, and every version a script under scripts/ or
+#    a document writes, to the version written here. Whether it is here is
+#    asked once: rules 10, 22 and 23 run the generators, which format what
+#    they write with it.
 rule=7
 clang_format_version="19.1.7"
 clang_format="${CLANG_FORMAT:-clang-format}"
@@ -252,7 +253,7 @@ if [ -n "$clang_format_ok" ]; then
     pass "sources are formatted"
   fi
 else
-  skip format "clang-format $clang_format_version not found; formatting is checked in CI"
+  skip format "clang-format $clang_format_version not found or not that version; formatting is checked in CI"
 fi
 
 # 8. The firmware's version, the top entry of the changelog, the status line of
@@ -393,8 +394,8 @@ py_rule -t 20 "rules 27 and 28 name each guard and fail each planted macro and g
 py_rule -t 20 "dump2bin.py turns dumps back into bytes and names what they differ by" \
   "scripts/dump/test_dump2bin.py:" scripts/dump/test_dump2bin.py
 #     check_pins.py, rule 21, names a display left out of each of its lists,
-#     and a version written otherwise, in the file it is planted in
-#     (scripts/test_check_pins.py).
+#     and a version, a tag or a commit written otherwise, in the file it is
+#     planted in (scripts/test_check_pins.py).
 py_rule -t 20 "rule 21 names each display list and version planted out of step" \
   "scripts/test_check_pins.py:" scripts/test_check_pins.py
 
@@ -593,19 +594,23 @@ rule=20
 py_rule "log lines follow conventions 3.1 to 3.3; scenarios pin verdict levels and name real lines" \
   "log lines or scenarios against conventions 3.1:" scripts/check_log.py
 
-# 21. The versions of the core and the libraries are written once for CI, in
-#     .github/actions/arduino-setup/action.yml; platformio.ini, config.h and
-#     README.md state them as well, for the other build path and for whoever
-#     builds by hand, and have to agree. The Python packages are written once,
-#     in .github/requirements-ci.txt, and no workflow installs a library or a
-#     package any other way; clang-format's version, in requirements-ci.in and
-#     in the scripts, is rule 7's. The displays config.h can build are the
-#     ones build.yml compiles, release.yml publishes and README.md lists, and
-#     its 128x64 ones those size_check.sh gives a frame buffer
-#     (scripts/check_pins.py; its tests are rule 13's).
+# 21. The versions of the core, arduino-cli and the libraries are written once
+#     for CI, in .github/actions/arduino-setup/action.yml; platformio.ini,
+#     config.h, README.md and THIRD_PARTY_NOTICES.md state them as well, for
+#     the other build path, for whoever builds by hand and for a release's
+#     notices, and have to agree, as a workflow that names them does. The
+#     notices, README.md and docs/README.md name the library's commit, which
+#     is platformio.ini's, and docs/simulated-bench.md simavr's tag, which is
+#     sim/build_simavr.sh's. The Python packages are written once, in
+#     .github/requirements-ci.txt, and no workflow installs a library or a
+#     package any other way; clang-format's version, in requirements-ci.in, in
+#     the scripts and in the documents, is rule 7's. The displays config.h can
+#     build are the ones build.yml compiles, release.yml publishes and
+#     README.md lists, and its 128x64 ones those size_check.sh gives a frame
+#     buffer (scripts/check_pins.py; its tests are rule 13's).
 rule=21
-py_rule "the versions CI installs and the displays it builds agree wherever they are written" \
-  "versions, installs or displays that differ from where they are written for CI:" \
+py_rule "the pins CI installs and the displays it builds agree wherever they are written" \
+  "pins, installs or displays that differ from where they are written for CI:" \
   scripts/check_pins.py
 
 # 22. The board map's places are what the generator writes from the KiCad
