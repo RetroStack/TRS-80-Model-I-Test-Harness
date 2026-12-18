@@ -1605,6 +1605,18 @@ new, which makes it a minor version.
   from any workflow of the repository. `SHA256SUMS` is attested with the files, and
   `sha256sum --ignore-missing -c SHA256SUMS` checks the files that were downloaded. The
   README says to check a file before writing it to the Mega, and how.
+- A release publishes each image's ELF beside it, named as the image with `.elf`, where the
+  simulated bench looks for it: the bench, a size report and a crash address need the ELF of
+  the very image, and a rebuild is not the same file. The release's bench runs the published
+  ST7796 files. The ELFs are in `SHA256SUMS` and attested.
+- The LGPL-2.1, the AVR core's licence, is a file of each release (`LICENSES/LGPL-2.1.txt`),
+  as `THIRD_PARTY_NOTICES.md` said; it was not. The notices reproduce avr-libc's licence,
+  which its terms ask of a binary, and the TRS-80 Model I library's 2026 copyright line.
+- The source archive's `SOURCE.txt` builds the images: it names the sketch inside the
+  archive, the core to install, the displays and the whole compile command with the release's
+  build and library ids. Its command could not open the sketch, and an image built by it said
+  `dev` and `unknown`. The release builds ST7796 from the archive, unpacked into an empty
+  folder, and stops unless the image is the one it publishes, byte for byte.
 
 ### Repository set-up
 

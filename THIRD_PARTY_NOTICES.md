@@ -1,12 +1,13 @@
 # Third-party notices
 
-The firmware images of a release - one `.hex` file per display - are built from this
-repository's source, which is under the [MIT License](LICENSE), and link the code listed
-below. One part of it, the SD library, is under the GNU General Public License version 3.
-**The combined images are therefore distributed under the terms of the GPL-3.0.** Their
-Corresponding Source is this repository at the release's tag - GitHub attaches an archive
-of it to each release - together with the libraries at the versions and sources below.
-The source files of this repository stay under the MIT License.
+The firmware images of a release - one `.hex` file per display, with its `.elf` - are built
+from this repository's source, which is under the [MIT License](LICENSE), and link the code
+listed below. One part of it, the SD library, is under the GNU General Public License version
+3. **The combined images are therefore distributed under the terms of the GPL-3.0.** Their
+Corresponding Source is the source archive of the release,
+`M1TestHarness-v<version>-source.tar.gz`: this repository at the release's tag, the libraries
+at the versions below and the Arduino AVR core, with a `SOURCE.txt` that says how to build
+each image from it. The source files of this repository stay under the MIT License.
 
 | Component | Version | Licence | Source |
 | --- | --- | --- | --- |
@@ -27,8 +28,9 @@ and avr-libc, and the driver of its own display: ST7735 and ST7789 for the ST77x
 ILI9341, HX8357, SSD1306 or SH110X. The SD library is linked through the TRS-80 Model I
 library, although the harness has no SD card (TODO.md, "For the library").
 
-The texts of the GPL-3.0 (`GPL-3.0.txt`, from the SD library) and the LGPL-2.1
-(https://www.gnu.org/licenses/old-licenses/lgpl-2.1.txt) go with each release.
+The texts of the GPL-3.0 (`GPL-3.0.txt`, from the SD library) and of the LGPL-2.1, the AVR
+core's licence (`LGPL-2.1.txt`, this repository's [LICENSES/LGPL-2.1.txt](LICENSES/LGPL-2.1.txt),
+as https://www.gnu.org/licenses/old-licenses/lgpl-2.1.txt gives it), are files of each release.
 
 **Not in any image:** the simulated bench (`sim/`) is built with simavr
 (https://github.com/buserror/simavr), which is GPL-3.0. A built bench is GPL-3.0 and is not
@@ -73,6 +75,7 @@ against are made at development time by qrcodegen 1.8.0 and qrcode 8.2
 MIT License
 
 Copyright (c) 2024-2025 Ven Reddy, Marcel Erz
+Copyright (c) 2026 Marcel Erz
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -186,6 +189,78 @@ SOFTWARE.
 Each says in its README: "Written by Limor Fried/Ladyada for Adafruit Industries. MIT
 license, all text above must be included in any redistribution." The MIT License's text is
 the one of Adafruit BusIO above, with "Copyright (c) Adafruit Industries".
+
+### avr-libc
+
+The C library of the AVR toolchain, part of every image; the AVR core's compiler carries
+avr-libc 2.0.0. Its `LICENSE` file at that release:
+
+```text
+The contents of avr-libc are licensed with a Modified BSD License.
+
+All of this is supposed to be Free Software, Open Source, DFSG-free,
+GPL-compatible, and OK to use in both free and proprietary applications.
+
+See the license information in the individual source files for details.
+
+Additions and corrections to this file are welcome.
+
+*******************************************************************************
+Portions of avr-libc are Copyright (c) 1999-2010
+Keith Gudger,
+Bjoern Haase,
+Steinar Haugen,
+Peter Jansen,
+Reinhard Jessich,
+Magnus Johansson,
+Artur Lipowski,
+Marek Michalkiewicz,
+Colin O'Flynn,
+Bob Paddock,
+Reiner Patommel,
+Michael Rickman,
+Theodore A. Roth,
+Juergen Schilling,
+Philip Soeberg,
+Anatoly Sokolov,
+Nils Kristian Strom,
+Michael Stumpf,
+Stefan Swanepoel,
+Eric B. Weddington,
+Joerg Wunsch,
+Dmitry Xmelkov,
+The Regents of the University of California.
+All rights reserved.
+
+   Redistribution and use in source and binary forms, with or without
+   modification, are permitted provided that the following conditions are met:
+
+   * Redistributions of source code must retain the above copyright
+     notice, this list of conditions and the following disclaimer.
+
+   * Redistributions in binary form must reproduce the above copyright
+     notice, this list of conditions and the following disclaimer in
+     the documentation and/or other materials provided with the
+     distribution.
+
+   * Neither the name of the copyright holders nor the names of
+     contributors may be used to endorse or promote products derived
+     from this software without specific prior written permission.
+
+   THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+   AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+   IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+   ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE
+   LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+   CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+   SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+   INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+   CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+   ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+   POSSIBILITY OF SUCH DAMAGE.
+
+*******************************************************************************
+```
 
 ### QR Code generator library (Project Nayuki)
 

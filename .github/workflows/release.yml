@@ -1,8 +1,9 @@
 name: Release
 
 # Pushing a tag "v<version>" builds the firmware for every display option and
-# publishes a GitHub release with one .hex file per display, SHA256SUMS, the
-# provenance of the files, the notices and a source archive.
+# publishes a GitHub release with one .hex file per display and its .elf,
+# SHA256SUMS, the provenance of the files, the notices and licence texts, and
+# a source archive that builds the images (its SOURCE.txt).
 #
 # The tag has to be the version the firmware states (M1TestHarness/globals.cpp)
 # and the top entry of CHANGELOG.md; scripts/version.sh checks that first, and
@@ -83,7 +84,11 @@ jobs:
       # One image per display option of M1TestHarness/config.h, compiled as
       # the build workflow's legs compile them (scripts/arduino_compile.sh).
       # The build identifier the firmware shows is the tag. scripts/check.sh
-      # (rule 21) holds this list to config.h and to build.yml's.
+      # (rule 21) holds this list to config.h and to build.yml's. Each image's
+      # ELF goes with it, under the name the simulated bench looks for beside
+      # an image (the same name, .elf): the bench, a size report and a crash
+      # address need the ELF of the very image, and a rebuild elsewhere is not
+      # the same file.
       - name: Build the firmware for every display
         run: |
           mkdir -p release
@@ -94,14 +99,17 @@ jobs:
               "build/${display}/M1TestHarness.ino.elf"
             cp "build/${display}/M1TestHarness.ino.hex" \
               "release/M1TestHarness-${TAG}-${display}.hex"
+            cp "build/${display}/M1TestHarness.ino.elf" \
+              "release/M1TestHarness-${TAG}-${display}.elf"
           done
 
-      # The image that is published for the default display, on the bench,
-      # with the ELF the bench reads the heap's end from beside it. -v: what
+      # The image that is published for the default display, on the bench, as
+      # it is published: the bench reads the heap's end from the ELF beside it,
+      # and fails a scenario that asks for it where there is none. -v: what
       # the run judged, on the job's page; -L: each scenario's whole log, kept
       # in the next step.
       - name: Simulated bench, short set, on the ST7796 image
-        run: FIRMWARE_HEX=build/ST7796/M1TestHarness.ino.hex sh sim/run.sh short -v -L
+        run: FIRMWARE_HEX="release/M1TestHarness-${TAG}-ST7796.hex" sh sim/run.sh short -v -L
 
       # The bench's logs, also when it failed: an artefact of the run, not a
       # file of the release (release/ is what is published).
@@ -113,16 +121,22 @@ jobs:
           path: sim/build/logs/
           if-no-files-found: warn
 
+      # The GPL-3.0's text from the SD library, the LGPL-2.1's - the AVR
+      # core's licence - from this repository (LICENSES/), and the notices.
       - name: The licence texts that go with the images
         run: |
           cp "$(arduino-cli config get directories.user)/libraries/SD/LICENSE.txt" release/GPL-3.0.txt
-          cp THIRD_PARTY_NOTICES.md release/
+          cp LICENSES/LGPL-2.1.txt THIRD_PARTY_NOTICES.md release/
 
       # GPL-3.0, section 6: the images go with their Corresponding Source - this
       # repository at the tag, the TRS-80 Model I library at its commit, the
       # libraries at the versions installed above, and the Arduino AVR core.
       # The core's version and arduino-cli's are asked of arduino-cli: they are
-      # written in .github/actions/arduino-setup alone.
+      # written in .github/actions/arduino-setup alone. SOURCE.txt says how to
+      # build an image from the archive: the command scripts/arduino_compile.sh
+      # runs, with the archive's folders and every flag written out, for the
+      # displays of the images above. The command is one line, which the next
+      # step runs.
       - name: The source archive
         run: |
           name="M1TestHarness-${TAG}-source"
@@ -132,6 +146,12 @@ jobs:
             echo "arduino-cli names no arduino:avr core (${core:-none}) or no version (${cli:-none})." >&2
             exit 1
           fi
+          library_id="$(printf '%.12s' "$M1_LIBRARY_REF")"
+          displays=""
+          for hex in release/M1TestHarness-"${TAG}"-*.hex; do
+            hex="${hex#release/M1TestHarness-"${TAG}"-}"
+            displays="${displays:+$displays, }${hex%.hex}"
+          done
           mkdir -p "source/${name}"
           git archive --format=tar --prefix="M1TestHarness/" HEAD | tar -x -C "source/${name}"
           cp -R "$(arduino-cli config get directories.user)/libraries" "source/${name}/libraries"
@@ -140,13 +160,56 @@ jobs:
           cp -R "$(arduino-cli config get directories.data)/packages/arduino/hardware/avr/${core}" \
             "source/${name}/arduino-avr-core-${core}"
           cat > "source/${name}/SOURCE.txt" <<SOURCE
-          The source of the images of ${TAG}: M1TestHarness/ is the firmware (MIT), libraries/
-          the libraries it was built with (SD under the GPL-3.0; the others as each says), and
-          arduino-avr-core-${core}/ the Arduino AVR core. Built with arduino-cli ${cli}:
-          arduino-cli compile --fqbn arduino:avr:mega --libraries libraries M1TestHarness
-          (with -DHARNESS_DISPLAY=HARNESS_DISPLAY_<display>; see M1TestHarness/config.h).
+          The source of the firmware images of ${TAG}, in three folders:
+
+          - M1TestHarness/ is this repository at ${TAG} (MIT License);
+          - libraries/ holds the libraries the images were built with, the TRS-80 Model I
+            library at commit ${M1_LIBRARY_REF} among them (SD is
+            under the GPL-3.0, the others are under the licence each names);
+          - arduino-avr-core-${core}/ is the Arduino AVR core (LGPL-2.1), as arduino-cli
+            installs it.
+
+          Built with arduino-cli ${cli}. Install it, then the core, which brings its compiler:
+
+              arduino-cli core install arduino:avr@${core}
+
+          Then, in the folder this file is in, build the image for <display>, one of
+          ${displays}
+          (M1TestHarness/M1TestHarness/config.h describes them), with:
+
+              arduino-cli compile --fqbn arduino:avr:mega --warnings all --build-property "compiler.cpp.extra_flags=-Wshadow -Wno-unused-parameter -DHARNESS_DISPLAY=HARNESS_DISPLAY_<display> -DHARNESS_BUILD_ID=\"${TAG}\" -DHARNESS_LIBRARY_ID=\"${library_id}\"" --libraries libraries --build-path build/<display> M1TestHarness/M1TestHarness
+
+          The image is build/<display>/M1TestHarness.ino.hex, with its ELF beside it. The
+          release workflow builds ST7796 so from this archive, in an empty folder, before it
+          publishes, and compares it with M1TestHarness-${TAG}-ST7796.hex: the same, byte for
+          byte. The command is the one M1TestHarness/scripts/arduino_compile.sh runs, with
+          this archive's folders.
           SOURCE
           tar -czf "release/${name}.tar.gz" -C source "${name}"
+
+      # What someone who has only the archive does: it is unpacked into an
+      # empty folder, and SOURCE.txt's command run there for ST7796 with an
+      # empty sketchbook, so that every library is the archive's. The image
+      # has to be the one published.
+      - name: The source archive builds the published ST7796 image
+        run: |
+          name="M1TestHarness-${TAG}-source"
+          published="$PWD/release/M1TestHarness-${TAG}-ST7796.hex"
+          folder="$(mktemp -d)"
+          tar -xzf "release/${name}.tar.gz" -C "$folder"
+          command="$(sed -n 's/^ *\(arduino-cli compile .*\)$/\1/p' "$folder/${name}/SOURCE.txt")"
+          if [ -z "$command" ]; then
+            echo "SOURCE.txt gives no arduino-cli compile command." >&2
+            exit 1
+          fi
+          mkdir "$folder/sketchbook"
+          cd "$folder/${name}"
+          ARDUINO_DIRECTORIES_USER="$folder/sketchbook" sh -c "$(printf '%s\n' "$command" | sed 's/<display>/ST7796/g')"
+          if ! cmp build/ST7796/M1TestHarness.ino.hex "$published"; then
+            echo "SOURCE.txt's command does not build the published ST7796 image." >&2
+            exit 1
+          fi
+          echo "SOURCE.txt's command builds M1TestHarness-${TAG}-ST7796.hex, byte for byte."
 
       # The top entry of the changelog, its links made absolute - the notes
       # are read on the release page, not in the repository - and how to put a
@@ -184,15 +247,18 @@ jobs:
           ## Licence
 
           The images link the SD library, which is under the GPL-3.0, and are distributed
-          under its terms (GPL-3.0.txt). THIRD_PARTY_NOTICES.md lists every component and
-          its notice. The source archive has the source of the images: this repository at
-          this tag, the libraries at the versions they were built with, and the Arduino AVR
-          core.
+          under its terms (GPL-3.0.txt); the Arduino AVR core they link is under the
+          LGPL-2.1 (LGPL-2.1.txt). THIRD_PARTY_NOTICES.md lists every component and its
+          notice. The source archive has the source of the images - this repository at this
+          tag, the libraries at the versions they were built with, and the Arduino AVR core -
+          and its SOURCE.txt says how to build them from it.
           NOTES
 
       - name: Checksums
         working-directory: release
-        run: sha256sum -- *.hex *.tar.gz GPL-3.0.txt THIRD_PARTY_NOTICES.md > SHA256SUMS
+        run: >
+          sha256sum -- *.hex *.elf *.tar.gz GPL-3.0.txt LGPL-2.1.txt THIRD_PARTY_NOTICES.md
+          > SHA256SUMS
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -245,6 +311,7 @@ jobs:
         with:
           subject-path: |
             release/*.hex
+            release/*.elf
             release/*.tar.gz
             release/SHA256SUMS
 
@@ -252,8 +319,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: >
-          gh release create "$GITHUB_REF_NAME" release/*.hex release/*.tar.gz
+          gh release create "$GITHUB_REF_NAME" release/*.hex release/*.elf release/*.tar.gz
           release/SHA256SUMS release/THIRD_PARTY_NOTICES.md release/GPL-3.0.txt
+          release/LGPL-2.1.txt
           --repo "$GITHUB_REPOSITORY"
           --title "$GITHUB_REF_NAME"
           --notes-file release/notes.md

@@ -118,8 +118,8 @@ class Restated(Plant):
                          '"source/${name}/arduino-avr-core-1.8.7"', "core 1.8.7", "1.8.8")
 
     def test_arduino_cli_in_a_workflow(self):
-        self.assertNamed(check_pins.RELEASE, "Built with arduino-cli ${cli}:",
-                         "Built with arduino-cli 1.4.0:", "arduino-cli 1.4.0", "1.4.1")
+        self.assertNamed(check_pins.RELEASE, "Built with arduino-cli ${cli}.",
+                         "Built with arduino-cli 1.4.0.", "arduino-cli 1.4.0", "1.4.1")
 
     def test_a_row_of_the_notices(self):
         self.assertNamed(check_pins.NOTICES, "| Adafruit SH110X | 2.1.15 |",

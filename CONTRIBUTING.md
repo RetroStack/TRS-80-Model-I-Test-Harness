@@ -136,9 +136,11 @@ one place. Change them together; `scripts/check.sh` fails where they differ.
 The version is in `M1TestHarness/globals.cpp` and heads the top entry of `CHANGELOG.md`;
 `scripts/check.sh` fails when the two differ. Pushing the tag `v<version>` - on `main` - runs
 the build workflow, builds the firmware for every display option, runs the bench on the ST7796
-image and publishes a GitHub release: the `.hex` files, `SHA256SUMS`, the notices, a source
-archive and the provenance of the images, the archive and `SHA256SUMS`, which anyone can
-check - for 1.8.0's ST7796 image, say:
+image and publishes a GitHub release: the `.hex` files and their `.elf` files, `SHA256SUMS`,
+the notices and licence texts (`LICENSES/` holds the LGPL-2.1's), a source archive whose
+`SOURCE.txt` builds the images - the workflow builds ST7796 from it, unpacked into an empty
+folder, and compares the image with the one it publishes - and the provenance of the images,
+the archive and `SHA256SUMS`, which anyone can check - for 1.8.0's ST7796 image, say:
 
 ```sh
 gh attestation verify M1TestHarness-v1.8.0-ST7796.hex --repo RetroStack/TRS-80-Model-I-Test-Harness \
