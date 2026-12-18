@@ -3,7 +3,7 @@
 Newest entry first. Versions follow `major.minor.revision`: revision for additions and
 non-breaking changes, minor for breaking changes, major for rewrites.
 
-## 1.8.0 - 13 December 2026 - Codebase sweep: one action per press, verdicts that hold, small panels that fit, unfinished features built
+## 1.8.0 - 17 December 2026 - Codebase sweep: one action per press, verdicts that hold, small panels that fit, unfinished features built
 
 A third sweep of the whole codebase - 37 finders over twelve subjects, a verifier for each,
 a critic, an independent pass and an adversarial review - found 517 things to do. This
@@ -11,12 +11,14 @@ release does them in ten phases: the instruments that test the firmware first, t
 could harm a machine or send a repair the wrong way, the other bugs, the log lines and
 messages, a cleanup that changes nothing visible, the screens, the features that were half
 built, the fault tables, CI and releases, and the documents. Some buttons mean something
-new, which makes it a minor version.
+new, which makes it a minor version. The largest image is 245,821 B of the 248,000 B
+budget (Footprint, below).
 
 **Read before installing:**
 
 - **None of it has run on a machine yet**, as for 1.7.0: builds, host tests and the
-  simulated bench.
+  simulated bench. A run on yours, healthy or not, is what the issue form "I ran it on a
+  machine" asks for (README, its status).
 - **Your library copy has to be the library's tag 2.2.1, commit `7551221`** (README,
   "Building with the Arduino IDE"). That commit is not on GitHub yet: until it is, CI fails
   at its set-up, as it has since 4 December, and a build anywhere else has no library to
@@ -32,6 +34,15 @@ new, which makes it a minor version.
   board, the data lines its pull-up pack holds high are no longer a FAIL; the start, which
   runs with Board Rev Unknown, still FAILs them and now says why. Set Board Rev, then run
   Bus Check again (Verdicts, below).
+- **Other verdicts change** (Verdicts, below): one RAM algorithm no longer settles a swap -
+  the ledger waits for the whole suite; Address Uniqueness sees `A6` in video RAM; DRAM
+  that repeats a lower block is an address fault, `Detect: DRAM at 6000 repeats 4000`, not
+  wrong bits of a chip; setting Board Rev to the other family, or Lowercase Mod, drops from
+  the ledger what is no fact of the new setting (`Ledger: dropped probes=`), and Diagnosis
+  can say "Nothing answers." with Lowercase Mod set; a keyboard row or column a key of
+  which went down is not recorded dead, and where the ROM canary did not agree the
+  Done page records INCONCLUSIVE and the ledger takes nothing; a takeover the canary
+  rejects is tried again, up to twice, before anything is written (`Bus: canary retry`).
 - **A held button acts once.** Held down, a direction still moves through a list, a page or
   a view, but a setting, a write, a song or a report happens once a press, and a question
   that asks for a second press needs a second press. A held RIGHT no longer steps through
@@ -42,6 +53,10 @@ new, which makes it a minor version.
 - **More screens ask again while Bus Check has found a line held**: a row of DRAM, VRAM or
   EI Single, Diagnosis's RIGHT, Screen Mirror, a viewer's dump, ROM Dump, Cass. Tests and
   each song. The first press names the line; a second within three seconds goes ahead.
+- **EI Check and EI Writes refuse while `WR*` is held LOW**, found so by the last Bus Check
+  or read back LOW once the bus is held: a read at `37E0-37FF` is a write there then. The
+  screen says "WR* is held LOW", the log `RESULT SKIPPED` (What could harm a machine,
+  below).
 - **Cass. Tests start on RIGHT**, as the RAM suites do, where any button but MENU started
   them (Screens and messages, below).
 - **LEFT steps back in Signal Gen**: it takes the option before, where it took the next one
@@ -52,14 +67,28 @@ new, which makes it a minor version.
   pressed it about a garbled picture put the video chain into the ledger as seen by eye.
   `<` marks the answer given; selecting it again changes nothing (Screens and messages,
   below).
-- **The report has more lines, and two more words**: `Report: held address= data= control=
-  dramChosen=`, `Report: crosstalk=` and `Report: picture= fits=` after `Report: charGen=`, `Report: romSet=` after
+- **The memory viewers jump a KB**: SELECT to the next 1 KB boundary, LEFT to the one
+  before, where both did nothing (Screens and messages, below).
+- **The report's results are two lines, and it has more lines and two more words**:
+  `Report: busCheck= detection= dram= vram=` and `Report: rom= eiCheck= eiRam=`, where the
+  results were one line; `Report: held address= data= control= dramChosen=`, `Report:
+  crosstalk=` and `Report: picture= fits=` after `Report: charGen=`, `Report: romSet=` after
   `Report: rom=`, and `Report: takeovers= refused= raw= canaryUnstable= canaryChanged=
   retries=` before `Report: freeRam=`, and `startedWithoutReset=` at the end of that line; a
-  test whose last run could not begin or was stopped reads `skipped` or `aborted` there, where
-  it read `none`. A program that reads the report
-  by the order of its lines, or takes `none` for "not run", reads them too (Report and log
-  format, below).
+  test whose last run could not begin or was stopped reads `skipped` or `aborted` there,
+  where it read `none`. A program that reads the report by the order of its lines, or takes
+  `none` for "not run", reads them too (Report and log format, below).
+- **Log lines a program may read differently** (Report and log format, below): Bus Check's
+  `RESULT` ends with `stuck= release= reset=`, and `Detect: START` and `ROM: START` carry the
+  target and the board; the keyboard tester's `RESULT` says
+  `passedRows= passedColumns= deadRows= deadColumns=` and its Done page
+  `unseenRows= unseenColumns=`; Bus Check's Rev A line ends `(read high= low=)`, EI Check's
+  clock line says `high=` and its status line ends `, not judged`; the ledger writes levels
+  in upper case, `D3 held LOW`; `Detect: DRAM 16KB` has no space; the RAM suites' `Bus:`
+  lines name the screen, `(DRAM Single)`; a RAM run the ROM canary does not trust logs its
+  chip and pass lines as `[WARN]`; EI Writes' `RESULT FAIL` says `none` for a check that did
+  not run; the boot line names the library's commit; and Address Uniqueness writes other
+  values (`exp=`).
 - **The ledger's evidence line has `bridges=`**, after `areas=`, and a `Ledger: bridged D3 D4`
   line can follow it, in Diagnosis's log and the report's; its `picture=` reads 2 for a
   picture judged wrong, where it read 0 as for no answer, and the ledger then ends its parts
@@ -108,7 +137,6 @@ new, which makes it a minor version.
   a menu is shown and no bus is held - elsewhere one line, `Serial: busy, ...` - and `?` lists
   them. Every other character is passed over. `Serial:` is a new tag in the log (Screens and
   messages, below).
-
 - **Your settings are kept, and the main menu has a TESTMod row.** Board Rev, the DRAM size
   chosen in DRAM > DRAM Size and TESTMod are written to the Mega's EEPROM once one changes,
   and set again at every start, a reset and a power cycle included: the log says `Config:
@@ -116,12 +144,10 @@ new, which makes it a minor version.
   whether the board has the TESTMod fix - `Unknown` until you say; with `Yes` a screen
   does not take the bus while `WAIT*` reads LOW. The report has a line of its own for it,
   `Report: runAll=idle testMod=Yes` (Screens and messages, Report and log format, below).
-
 - **Settings that do not check out stop the start.** Where the kept settings cannot be read,
   the Welcome page says "Settings invalid." and waits for a button instead of counting down
   to Target and the bus check: set Board Rev, TESTMod and the DRAM size again. Kept settings
   that were applied are shown under the version on the colour panels.
-
 - **A reset no longer forgets what the tests found.** The results, the parts ledger and a
   swap being judged are kept in the Mega's EEPROM as well, written as each verdict lands.
   After a reset - its button, a terminal opening the serial port, a power cycle - the first
@@ -129,7 +155,6 @@ new, which makes it a minor version.
   forgets them." RIGHT and the ledger, the menus' marks and the report read as before the
   reset; LEFT and they are this start's alone. Until you answer, what the start finds is not
   stored. It asks only where they add something, on the boards they were found on.
-
 - **SELECT on Diagnosis's page runs all tests**, where no swap is offered (it did nothing
   there): with TESTMod Yes, the tests the ledger names one after the other, each leading back
   to Diagnosis by itself after a five-second countdown, until the first FAIL, MENU, a test
@@ -357,11 +382,28 @@ new, which makes it a minor version.
   1.8.8 (1.8.7), with the same compiler. BusIO 1.17.4 and SD 1.3.0 are unchanged.
 - Every image is about 1.4 KB larger in flash and holds about 20 B more static RAM (22 B on
   the ST7796): GFX 2.0 draws characters and lines with larger routines, and its classes
-  have two more virtual functions, whose tables are kept in RAM. The largest image, the
-  ST7735 one, is 225,917 B of the 248,000 B budget; the SH1106 image, 3,650 B of static
-  RAM, has 180 B of its budget to spare (200 B), the SSD1306 307 B (325 B). Heap and stack
-  hold 3,256 B at most in `ram-mirror-report.scn` (3,244 B); its untouched RAM is 549 B on
-  the PlatformIO image (583 B) and 431 B on the arduino-cli one (462 B).
+  have two more virtual functions, whose tables are kept in RAM. Measured at that step,
+  before the rest of 1.8.0: the largest image, the ST7735 one, was 225,917 B of the
+  248,000 B budget; the SH1106 image, 3,650 B of static RAM, had 180 B of its budget to
+  spare (200 B), the SSD1306 307 B (325 B). Heap and stack held 3,256 B at most in
+  `ram-mirror-report.scn` (3,244 B); its untouched RAM was 549 B on the PlatformIO image
+  (583 B) and 431 B on the arduino-cli one (462 B). The release's figures are under
+  Footprint, below.
+
+### Footprint
+
+Measured for 1.8.0 on 17 December 2026 ([docs/README.md](docs/README.md#build-footprint),
+"Build footprint"); 1.7.0's in brackets:
+
+- The largest image in flash is the ST7735 one, 245,821 B of the 248,000 B budget, 2,179 B
+  to spare (224,489 B). The PlatformIO image is 244,607 B with 3,366 B of static RAM
+  (223,363 B and 3,336 B), the arduino-cli ST7796 one 245,647 B and 3,479 B.
+- The SH1106 image holds the most static RAM, 3,658 B, and has 172 B of its budget to spare
+  (200 B); the SSD1306 image 299 B (325 B).
+- Heap and stack hold 3,267 B at most, on Screen Mirror in `ram-mirror-report.scn`, on both
+  ST7796 images (3,244 B): 5 B below `HEAP_STACK_MOST`. The RAM neither has touched there,
+  the report's `minFree`, is 1,117 B on the PlatformIO image (583 B) and 1,004 B on the
+  arduino-cli one (462 B), 689 B on the SH1106 and 807 B on the SSD1306.
 
 ### Screens and messages
 
@@ -1295,7 +1337,9 @@ new, which makes it a minor version.
   the 4.7k pack holding the data lines high under `TEST*` and giving way to a LOW, ground on
   pin 39, and a healthy board failing only what the pack makes - none of which the ledger
   keeps on a board set to TEC. No table of parts is computed for it, and the fault tables
-  are the same but for their hash.
+  are the same but for their hash. `scripts/generated_manifest.py` holds its two files,
+  `BoardJap20.h` and `BoardKbAdapter.h`, with the other boards, so that rule 19 sees a hand
+  edit of them.
 
 - `test_ledger_replay` has five tests more: the firmware read from the boot's and the
   report's lines, this tree's version, another firmware's evidence with the tag or commit to
@@ -1639,6 +1683,10 @@ new, which makes it a minor version.
   `M1TestHarness/BoardMaps.h` names - public repositories it clones for the run. A step that
   checks Help's link and a board map link waits, skipped, for the site's `/h` pages
   (TODO.md).
+- The jobs that run the bench have time limits it can meet: 240 min for the PlatformIO job,
+  each Arduino leg and the release build, 355 min for the weekly long set. They had the 45,
+  40, 60 and 240 min of a short set of about 60 quick scenarios; the short set is 116 now,
+  2 h 6 min of the Mega's time (`docs/simulated-bench.md`).
 
 ### Repository set-up
 
@@ -1658,6 +1706,13 @@ new, which makes it a minor version.
 - Troubleshooting: what to do while Help's QR code leads to a missing page.
 - `.gitignore` leaves out `/plans/`: working plans handed to an implementing agent, not
   versioned, like `docs/audit/`.
+- The issue forms: the bug form takes photos and log files in a field of its own - its
+  report field, rendered as text, could take no attachment - and asks what turned out to be
+  faulty, what the Model I does without the harness and which commits a build of one's own
+  came from; a new form, "I ran it on a machine", takes a run on a real machine, healthy or
+  not; the chooser links troubleshooting and the user guide. The labels `hardware`, `rom`
+  and `field-run` the forms set do not exist yet: TODO's "Repository set-up" has them for
+  the owner.
 
 ## 1.7.0 - 8 December 2026 - One firmware, with everything
 
