@@ -43,8 +43,6 @@ jobs:
       - name: Build
         run: pio run -e mega2560_ci
 
-      # The Level II ROM some scenarios need is not in this repository; those
-      # are skipped here and say so.
       - name: Simulated bench, long set
         run: FIRMWARE_HEX=.pio/build/mega2560_ci/firmware.hex sh sim/run.sh long -v -L
 

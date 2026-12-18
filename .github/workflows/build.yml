@@ -122,11 +122,6 @@ jobs:
           "$HOME/.platformio/packages/toolchain-atmelavr/bin/avr-size"
           .pio/build/mega2560_ci/firmware.elf | tee .pio/build/mega2560_ci/sizes.txt
 
-      # The image that was just built, run in an AVR simulator with its pins on
-      # models of the Model I's boards (docs/simulated-bench.md): it has to
-      # boot, find what the models hold and name the part a scenario breaks,
-      # without breaking a binding rule. simavr is fetched at a pinned commit
-      # by sim/build_simavr.sh and is not part of this repository.
       # Where flash and static RAM go, symbol by symbol, the tables of virtual
       # functions and the end of near flash, on the job's page.
       - name: Size report
@@ -141,6 +136,13 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+      # The image that was just built, run in an AVR simulator with its pins on
+      # models of the Model I's boards (docs/simulated-bench.md): it has to
+      # boot, find what the models hold and name the part a scenario breaks,
+      # without breaking a binding rule. simavr is fetched at a pinned commit
+      # by sim/build_simavr.sh and is not part of this repository. Two
+      # scenarios of the short set need a Level II ROM, which is not in this
+      # repository either (TRS80_M1_ROM): they are skipped here and say so.
       # -v: what the run judged, with the worst refresh gap and the fights,
       # on the job's page; -L: each scenario's whole log, kept below.
       - name: Simulated bench, short set
@@ -188,9 +190,10 @@ jobs:
   # One leg per display option of M1TestHarness/config.h, so that none of them
   # stops compiling unnoticed: a screen that draws its own content, or a
   # library header that changes, can break a panel nobody has on the bench.
-  # ST7796 is the default, the one a release is built for. ILI9325 is not in
-  # the list: it cannot be built (see config.h). scripts/check.sh (rule 21)
-  # holds the list to config.h's, to release.yml's and to README.md's table.
+  # ST7796 is the default display; a release publishes an image for each of
+  # them. ILI9325 is not in the list: it cannot be built (see config.h).
+  # scripts/check.sh (rule 21) holds the list to config.h's, to release.yml's
+  # loop and notes and to README.md's table.
   arduino-ide:
     name: Arduino IDE (arduino:avr:mega, ${{ matrix.display }})
     runs-on: ubuntu-24.04

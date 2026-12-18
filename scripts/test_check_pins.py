@@ -42,6 +42,11 @@ class Displays(Plant):
     def test_one_left_out_of_the_release(self):
         self.assertNamed(check_pins.RELEASE, " SH1106; do", "; do", "lacks SH1106")
 
+    def test_one_left_out_of_the_release_notes(self):
+        self.assertNamed(check_pins.RELEASE, "| `M1TestHarness-<tag>-SH1106.hex` |",
+                         "| `M1TestHarness-<tag>-SH1107.hex` |", "release notes",
+                         "lacks SH1106", "has SH1107")
+
     def test_one_only_in_the_matrix(self):
         self.assertNamed(check_pins.BUILD, "          - SH1106\n",
                          "          - SH1106\n          - ILI9488\n", "has ILI9488")

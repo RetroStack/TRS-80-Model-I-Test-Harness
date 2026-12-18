@@ -23,9 +23,10 @@ text, as make_vectors.py's docstring does, has to write the same, and so does a 
 (a tracked .md file but the changelog, and scripts/check.sh's comments) that names one.
 
 The displays a build is made for are those config.h defines, less the one it says cannot
-be built; build.yml's matrix of Arduino IDE legs, release.yml's loop that builds the images
-and README.md's table of displays list the same ones, so that none is tested and never
-published, or published and never tested. The 128x64 displays, which keep a frame buffer
+be built; build.yml's matrix of Arduino IDE legs, release.yml's loop that builds the images,
+the table of files its release notes give and README.md's table of displays list the same
+ones, so that none is tested and never published, published and never tested, or published
+and not named to whoever picks a file. The 128x64 displays, which keep a frame buffer
 on the heap and have no board map, are the same in config.h and in scripts/size_check.sh,
 which gives them the smaller static RAM budget. A list that cannot be found is a finding.
 
@@ -111,13 +112,16 @@ def display_lists(read):
     defined = set(re.findall(r"^#define HARNESS_DISPLAY_(\w+) [0-9]+$", config, re.M))
     unbuilt = set(re.findall(r"^//\s+HARNESS_DISPLAY_(\w+)\s+cannot be built", config, re.M))
     matrix = re.search(r"^ +matrix:\n +display:\n((?: +- \w+\n)+)", read(BUILD), re.M)
-    loop = re.search(r"\bfor display in ((?:[^;\n]|\\\n)+); do", read(RELEASE))
+    release = read(RELEASE)
+    loop = re.search(r"\bfor display in ((?:[^;\n]|\\\n)+); do", release)
+    notes = re.findall(r"^ *\| `M1TestHarness-<tag>-(\w+)\.hex` \|", release, re.M)
     lists = [
         ("%s, less what cannot be built" % CONFIG, defined - unbuilt),
         ("%s, the matrix of the arduino-ide job" % BUILD,
          set(re.findall(r"- (\w+)", matrix.group(1))) if matrix else set()),
         ("%s, the loop that builds the images" % RELEASE,
          set(re.findall(r"\w+", loop.group(1))) if loop else set()),
+        ("%s, the release notes' table of files" % RELEASE, set(notes)),
         ("README.md, the table of displays", readme_displays(read("README.md")) or set()),
     ]
     oled_config = re.search(r"^#if (HARNESS_DISPLAY == HARNESS_DISPLAY_\w+(?: \|\| .*)?)\n"

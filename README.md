@@ -72,11 +72,14 @@ reports. The ST7735 is turned to landscape and reported as 160 x 128.
 
 ### A release file
 
-Each release has one `.hex` file per display, named `M1TestHarness-<version>-<display>.hex`;
-none has been published yet. Write the one for your display to the Mega, with the Model I
-switched off or the cable unplugged. A file for another colour display does not show an
-error: the screen stays white or garbled, and the serial log's `Boot: display` line names
-the display it is for.
+Each release has one `.hex` file per display, named
+`M1TestHarness-v<version>-<display>.hex` - `M1TestHarness-v1.8.0-ST7796.hex`, say - where
+`<display>` is the build option of the table above without `HARNESS_DISPLAY_`; none has been
+published yet. A 128x64 OLED module of 0.96 in is usually an SSD1306, one of 1.3 in an
+SH1106. The `.elf` file beside each is for maintainers (the simulated bench, decoding an
+address); write the `.hex` to the Mega, with the Model I switched off or the cable
+unplugged. A file for another colour display does not show an error: the screen stays white
+or garbled, and the serial log's `Boot: display` line names the display it is for.
 
 The image drives the Model I's bus, so check a file before you write it: in the folder you
 downloaded it to, `sha256sum --ignore-missing -c SHA256SUMS` (the release's list of
@@ -85,9 +88,24 @@ RetroStack/TRS-80-Model-I-Test-Harness --signer-workflow
 RetroStack/TRS-80-Model-I-Test-Harness/.github/workflows/release.yml` shows that this
 repository's release workflow built it. The release notes give the command with the tag.
 
+avrdude writes the file. It comes with the board package "Arduino AVR Boards" of the Arduino
+IDE (or `arduino-cli core install arduino:avr`) and is not on the PATH: it is in
+`packages/arduino/tools/avrdude/<its version>/` of the Arduino data folder -
+`~/Library/Arduino15` on macOS, `~/.arduino15` on Linux, `%LOCALAPPDATA%\Arduino15` on
+Windows - and needs the configuration file beside it. In that folder:
+
 ```sh
-avrdude -p atmega2560 -c wiring -P <port> -b 115200 -D -U flash:w:<file>.hex:i
+bin/avrdude -C etc/avrdude.conf -p atmega2560 -c wiring -P <port> -b 115200 -D -U flash:w:<file>.hex:i
 ```
+
+`<port>` is the Mega's serial port, which the IDE's Tools > Port names: `/dev/cu.usbmodem...`
+on macOS, `/dev/ttyACM0` on Linux, `COM3` on Windows, for example; `<file>` the path of the
+`.hex`. The release notes give the command for each system.
+
+**Updating** is the same: write the new file over the old one. The settings and results the
+harness keeps in the Mega's EEPROM stay; a version that stores them differently says
+"Settings invalid." at its start, waits for a button and keeps its defaults
+([user guide](docs/user-guide.md#start-up)). About shows the version that runs.
 
 ### Building with the Arduino IDE
 

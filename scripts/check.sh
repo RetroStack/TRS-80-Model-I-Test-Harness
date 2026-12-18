@@ -616,9 +616,9 @@ py_rule "log lines follow conventions 3.1 to 3.3; scenarios pin verdict levels a
 #     workflow or action a package, any other way; clang-format's version,
 #     in requirements-ci.in, in the scripts and in the documents, is rule
 #     7's. The displays config.h can build are the ones build.yml compiles,
-#     release.yml publishes and README.md lists, and its 128x64 ones those
-#     size_check.sh gives a frame buffer (scripts/check_pins.py; its tests are
-#     rule 13's).
+#     release.yml publishes and names in its notes and README.md lists, and
+#     its 128x64 ones those size_check.sh gives a frame buffer
+#     (scripts/check_pins.py; its tests are rule 13's).
 rule=21
 py_rule "the pins CI installs and the displays it builds agree wherever they are written" \
   "pins, installs or displays that differ from where they are written for CI:" \

@@ -36,6 +36,6 @@ runs:
           .pio
         key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini', '.github/requirements-ci.txt') }}
 
-    - name: Install PlatformIO and clang-format
+    - name: Install the CI Python packages (PlatformIO, clang-format)
       shell: bash
       run: pip install --require-hashes -r .github/requirements-ci.txt

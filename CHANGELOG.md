@@ -1617,6 +1617,19 @@ new, which makes it a minor version.
   build and library ids. Its command could not open the sketch, and an image built by it said
   `dev` and `unknown`. The release builds ST7796 from the archive, unpacked into an empty
   folder, and stops unless the image is the one it publishes, byte for byte.
+- The release notes say how to install a file to someone who has not done it before: which
+  file is for which display, with its pixels (a 0.96 in OLED module is usually an SSD1306, a
+  1.3 in one an SH1106), where avrdude and its configuration file are on macOS, Linux and
+  Windows with a command and a port for each, the power order that protects the Mega's pin
+  17 (README), and that the `.elf` files are not for writing. Rule 21 holds the notes'
+  table of files to the displays the release builds.
+- The README names the files as they are, `M1TestHarness-v<version>-<display>.hex`, says
+  where avrdude is and how to update.
+- The workflows' comments say what their steps do: the bench's description is on the
+  bench's step, the Level II ROM's skip on the short set (the long set has no scenario that
+  needs it), ST7796 is the default display (a release publishes all nine), and all four
+  places of the version are named, in CONTRIBUTING too. The Python set-up's step says it
+  installs every CI package. CONTRIBUTING's table lists the weekly host tests on macOS.
 
 ### Repository set-up
 

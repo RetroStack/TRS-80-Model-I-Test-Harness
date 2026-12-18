@@ -5,10 +5,12 @@ name: Release
 # SHA256SUMS, the provenance of the files, the notices and licence texts, and
 # a source archive that builds the images (its SOURCE.txt).
 #
-# The tag has to be the version the firmware states (M1TestHarness/globals.cpp)
-# and the top entry of CHANGELOG.md; scripts/version.sh checks that first, and
-# nothing is built or published when they differ. The tag has to be on main.
-# The release notes are that changelog entry, with its links made absolute.
+# The tag has to be the version the firmware states (M1TestHarness/globals.cpp),
+# which the top entry of CHANGELOG.md, the status line of README.md and
+# docs/user-guide.md state too; scripts/version.sh checks all four against the
+# tag first, and nothing is built or published when they differ. The tag has
+# to be on main. The release notes are that changelog entry, with its links
+# made absolute, and how to check and install a file.
 #
 # Nothing is published unless the whole build workflow passes on the tag first
 # (the project rules, both build paths, the host tests, the bench), and the
@@ -212,29 +214,75 @@ jobs:
           echo "SOURCE.txt's command builds M1TestHarness-${TAG}-ST7796.hex, byte for byte."
 
       # The top entry of the changelog, its links made absolute - the notes
-      # are read on the release page, not in the repository - and how to put a
-      # file on the board and check it. That text is a quoted heredoc, so that
-      # its backticks are not run; sed fills in this repository and the tag,
-      # and the verification command has nothing left to replace.
+      # are read on the release page, not in the repository - and how to
+      # install a file and check it, for someone who has not built firmware
+      # before. That text is a quoted heredoc, so that its backticks and
+      # dollars are not the shell's; sed makes its links absolute as the
+      # changelog's and fills in this repository and the tag, so that the
+      # commands have nothing left to replace. scripts/check.sh (rule 21)
+      # holds its table of files to the displays of the loop above.
       - name: Write the release notes
         run: |
           base="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/blob/${LINK_REF}"
-          awk '/^## /{entry++} entry==1' CHANGELOG.md |
-            sed -E "s|\]\(([^):#]+)(#[^)]*)?\)|](${base}/\1\2)|g" > release/notes.md
-          sed -e "s|<owner>/<repository>|${GITHUB_REPOSITORY}|g" -e "s|<tag>|${TAG}|g" \
-            >> release/notes.md <<'NOTES'
+          links="s|\]\(([^):#]+)(#[^)]*)?\)|](${base}/\1\2)|g"
+          awk '/^## /{entry++} entry==1' CHANGELOG.md | sed -E "$links" > release/notes.md
+          sed -E -e "$links" -e "s|<owner>/<repository>|${GITHUB_REPOSITORY}|g" \
+            -e "s|<tag>|${TAG}|g" >> release/notes.md <<'NOTES'
 
           ## Installing
 
-          Pick the file for the display on your shield (ST7796, 480x320, is the one the
-          firmware is built for by default) and write it to the Arduino Mega 2560:
+          Switch the Model I off, or unplug the harness's cable, before you write a file to
+          the Arduino Mega 2560: on a Rev A, D or E board a Model I that is on feeds the
+          harness through a pin that is not made for it
+          ([Read this before you connect it](README.md#read-this-before-you-connect-it)).
 
-              avrdude -p atmega2560 -c wiring -P <port> -b 115200 -D -U flash:w:<file>.hex:i
+          Pick the file for the display on your shield:
 
-          `<port>` is the serial port of the Mega, for example `/dev/ttyACM0` or `COM3`.
-          Disconnect the harness from the Model I, or switch the Model I off, while you do.
+          | File | Display | Pixels | |
+          | --- | --- | --- | --- |
+          | `M1TestHarness-<tag>-ST7796.hex` | ST7796 | 480 x 320 | the default |
+          | `M1TestHarness-<tag>-HX8357.hex` | HX8357 | 320 x 480, upright | |
+          | `M1TestHarness-<tag>-ILI9341.hex` | ILI9341 | 320 x 240 | |
+          | `M1TestHarness-<tag>-ST7789_320x240.hex` | ST7789 | 320 x 240 | |
+          | `M1TestHarness-<tag>-ST7789_240x240.hex` | ST7789 | 240 x 240 | |
+          | `M1TestHarness-<tag>-ST7789_320x170.hex` | ST7789 | 320 x 170 | |
+          | `M1TestHarness-<tag>-ST7735.hex` | ST7735 | 160 x 128 | |
+          | `M1TestHarness-<tag>-SSD1306.hex` | SSD1306 | 128 x 64, monochrome | a 0.96 in OLED module usually is one |
+          | `M1TestHarness-<tag>-SH1106.hex` | SH1106 | 128 x 64, monochrome | a 1.3 in OLED module usually is one |
+
           A file for another colour display shows no error: the screen stays white or
-          garbled, and the serial log's `Boot: display` line names the display it is for.
+          garbled, and the serial log's `Boot: display` line names the display it is for. The
+          two OLED files are easily taken for each other: the one for the other panel shows a
+          shifted or garbled picture, or none. The `.elf` files are for maintainers - the
+          simulated bench and decoding an address need the image's own; write the `.hex`.
+
+          avrdude writes the file. It comes with "Arduino AVR Boards", which the Arduino IDE
+          installs (Tools > Board > Boards Manager), or `arduino-cli core install
+          arduino:avr`, but it is not on the PATH: it is in a folder named after its version,
+          with the configuration file it needs beside it. Go to that folder, then give the
+          Mega's port and where the file is (Downloads, here):
+
+          - macOS, in Terminal:
+
+                cd ~/Library/Arduino15/packages/arduino/tools/avrdude/*/
+                bin/avrdude -C etc/avrdude.conf -p atmega2560 -c wiring -P /dev/cu.usbmodem14101 -b 115200 -D -U flash:w:$HOME/Downloads/M1TestHarness-<tag>-ST7796.hex:i
+
+          - Linux:
+
+                cd ~/.arduino15/packages/arduino/tools/avrdude/*/
+                bin/avrdude -C etc/avrdude.conf -p atmega2560 -c wiring -P /dev/ttyACM0 -b 115200 -D -U flash:w:$HOME/Downloads/M1TestHarness-<tag>-ST7796.hex:i
+
+          - Windows, in PowerShell:
+
+                cd (Resolve-Path "$env:LOCALAPPDATA\Arduino15\packages\arduino\tools\avrdude\*")
+                .\bin\avrdude -C etc\avrdude.conf -p atmega2560 -c wiring -P COM3 -b 115200 -D -U "flash:w:$HOME\Downloads\M1TestHarness-<tag>-ST7796.hex:i"
+
+          The Arduino IDE's Tools > Port names the port, as do `ls /dev/cu.usb*` (macOS),
+          `ls /dev/ttyACM* /dev/ttyUSB*` (Linux) and the Device Manager's "Ports (COM & LPT)"
+          (Windows). A Mega with a CH340 USB chip, as many clones have, shows up as
+          `/dev/cu.wchusbserial...`, `/dev/ttyUSB0` or a COM port of its own.
+
+          ## Checking a file
 
           `SHA256SUMS` has the checksum of every file: `sha256sum --ignore-missing -c SHA256SUMS`
           in the folder you downloaded to checks the ones there (on Windows, PowerShell's

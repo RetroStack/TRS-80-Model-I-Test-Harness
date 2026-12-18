@@ -61,10 +61,10 @@ the rules that passed, were skipped and failed, and names the last two:
 | Project rules | `sh scripts/check.sh` | clang-format 19.1.7 for rules 7, 10, 22 and 23; a checkout of the hardware reference for rule 10; the KiCad projects for rule 22; your library checkout for rules 6 and 15 | `CLANG_FORMAT`, `TRS80_M1_INFO`, `TRS80_KICAD`, `CHECK_REQUIRE` |
 | PlatformIO build, the packages it resolved, budgets and size report | `pio run -e mega2560_ci`, `pio pkg list -e mega2560_ci`, then `sh scripts/size_check.sh <avr-size> <elf>` and `sh scripts/size_report.sh <avr-size> <elf>` | - | - |
 | Host tests, plain and with sanitizers | `pio test -e native`, `pio test -e native_asan` | - | - |
-| Arduino IDE build of the nine displays, no warning in the sketch's files; the release's images are built the same way | `arduino-cli compile --fqbn arduino:avr:mega M1TestHarness`, the display chosen in `config.h`; CI's command, with its warnings and ids, is `scripts/arduino_compile.sh`. The displays are those `config.h` can build: rule 21 holds build.yml's matrix, release.yml's loop and README's table to them | arduino-cli with the core and libraries of `.github/actions/arduino-setup` | - |
+| Arduino IDE build of the nine displays, no warning in the sketch's files; the release's images are built the same way | `arduino-cli compile --fqbn arduino:avr:mega M1TestHarness`, the display chosen in `config.h`; CI's command, with its warnings and ids, is `scripts/arduino_compile.sh`. The displays are those `config.h` can build: rule 21 holds build.yml's matrix, release.yml's loop and its notes' table of files, and README's table to them | arduino-cli with the core and libraries of `.github/actions/arduino-setup` | - |
 | Simulated bench, short set, on both images; its own test | `FIRMWARE_HEX=<image> sh sim/run.sh short`, `sh sim/selftest.sh` | simavr, which `sim/run.sh` builds the first time; a Level II ROM for two scenarios, skipped without it | `FIRMWARE_HEX`, `TRS80_M1_ROM` |
 | Simulated bench, the oled set, on the SSD1306 and SH1106 images of the Arduino IDE build | `HARNESS_DISPLAY=<display> FIRMWARE_HEX=<image> sh sim/run.sh oled`, the ELF beside the image | as the bench | `HARNESS_DISPLAY`, `FIRMWARE_HEX` |
-| Weekly: the long set, and cppcheck as a report | `FIRMWARE_HEX=.pio/build/mega2560_ci/firmware.hex sh sim/run.sh long`, `pio check -e mega2560_ci` | as the bench | `FIRMWARE_HEX` |
+| Weekly: the long set, cppcheck as a report, and the host tests on macOS, built with clang | `FIRMWARE_HEX=.pio/build/mega2560_ci/firmware.hex sh sim/run.sh long`, `pio check -e mega2560_ci`, `pio test -e native` | as the bench | `FIRMWARE_HEX` |
 
 ## Generated files
 
@@ -133,8 +133,10 @@ one place. Change them together; `scripts/check.sh` fails where they differ.
 
 ## Releases
 
-The version is in `M1TestHarness/globals.cpp` and heads the top entry of `CHANGELOG.md`;
-`scripts/check.sh` fails when the two differ. Pushing the tag `v<version>` - on `main` - runs
+The version is in `M1TestHarness/globals.cpp`, and is stated by the top entry of
+`CHANGELOG.md`, the status line of `README.md` and `docs/user-guide.md` too: `scripts/version.sh`
+compares the four, `scripts/check.sh` fails when they differ (rule 8), and the release
+workflow when the tag is another. Pushing the tag `v<version>` - on `main` - runs
 the build workflow, builds the firmware for every display option, runs the bench on the ST7796
 image and publishes a GitHub release: the `.hex` files and their `.elf` files, `SHA256SUMS`,
 the notices and licence texts (`LICENSES/` holds the LGPL-2.1's), a source archive whose
