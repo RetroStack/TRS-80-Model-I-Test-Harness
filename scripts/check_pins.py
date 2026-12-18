@@ -14,7 +14,15 @@ it from requirements-ci.txt, and the generators format with the one
 that writes a version of its own (a CLANG_FORMAT_VERSION constant), or names one in its
 text, as make_vectors.py's docstring does, has to write the same.
 
-Exit status 1 with a line per difference. Run by scripts/check.sh, rule 21.
+The displays a build is made for are those config.h defines, less the one it says cannot
+be built; build.yml's matrix of Arduino IDE legs, release.yml's loop that builds the images
+and README.md's table of displays list the same ones, so that none is tested and never
+published, or published and never tested. The 128x64 displays, which keep a frame buffer
+on the heap and have no board map, are the same in config.h and in scripts/size_check.sh,
+which gives them the smaller static RAM budget. A list that cannot be found is a finding.
+
+Exit status 1 with a line per difference. Run by scripts/check.sh, rule 21; its tests are
+scripts/test_check_pins.py.
 """
 
 import glob
@@ -26,6 +34,10 @@ import clang_format_tool
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ACTION = ".github/actions/arduino-setup/action.yml"
+CONFIG = "M1TestHarness/config.h"
+BUILD = ".github/workflows/build.yml"
+RELEASE = ".github/workflows/release.yml"
+SIZE_CHECK = "scripts/size_check.sh"
 REQUIREMENTS = ".github/requirements-ci.txt"
 INSTALL = "pip install --require-hashes -r " + REQUIREMENTS
 # A version of clang-format a script writes: a constant of its own, or one its text names
@@ -50,6 +62,73 @@ def firmware_libraries(ini):
                       re.M)
 
 
+def readme_displays(readme):
+    """The displays of README.md's table, each build option of its last column: written
+    whole, HARNESS_DISPLAY_ST7789_320x240, or as the one before it with its last part
+    replaced, ..._240x240. None where there is no such table or a short form follows
+    nothing it can shorten."""
+    table = re.search(r"^\| Display \| Size \| Build option \|\n\|[-| ]+\|\n((?:\|.*\|\n)+)",
+                      readme, re.M)
+    if not table:
+        return None
+    names = set()
+    for row in table.group(1).splitlines():
+        whole = None
+        for name, short in re.findall(r"HARNESS_DISPLAY_(\w+)|\.\.\._(\w+)", row.split("|")[-2]):
+            if name:
+                whole = name
+            elif whole and "_" in whole:
+                name = whole.rsplit("_", 1)[0] + "_" + short
+            else:
+                return None
+            names.add(name)
+    return names
+
+
+def display_lists(read):
+    """Where the displays a build is made for, or the 128x64 ones, are not config.h's."""
+    findings = []
+    config = read(CONFIG)
+    defined = set(re.findall(r"^#define HARNESS_DISPLAY_(\w+) [0-9]+$", config, re.M))
+    unbuilt = set(re.findall(r"^//\s+HARNESS_DISPLAY_(\w+)\s+cannot be built", config, re.M))
+    matrix = re.search(r"^ +matrix:\n +display:\n((?: +- \w+\n)+)", read(BUILD), re.M)
+    loop = re.search(r"\bfor display in ((?:[^;\n]|\\\n)+); do", read(RELEASE))
+    lists = [
+        ("%s, less what cannot be built" % CONFIG, defined - unbuilt),
+        ("%s, the matrix of the arduino-ide job" % BUILD,
+         set(re.findall(r"- (\w+)", matrix.group(1))) if matrix else set()),
+        ("%s, the loop that builds the images" % RELEASE,
+         set(re.findall(r"\w+", loop.group(1))) if loop else set()),
+        ("README.md, the table of displays", readme_displays(read("README.md")) or set()),
+    ]
+    oled_config = re.search(r"^#if (HARNESS_DISPLAY == HARNESS_DISPLAY_\w+(?: \|\| .*)?)\n"
+                            r"#define HARNESS_BOARD_MAP 0$", config, re.M)
+    oled_size = re.search(r"^ *(\w+(?: *\| *\w+)*)\) frame_buffer=\$OLED_FRAME_BUFFER",
+                          read(SIZE_CHECK), re.M)
+    oled = [
+        ("%s, the displays without a board map" % CONFIG,
+         set(re.findall(r"HARNESS_DISPLAY_(\w+)", oled_config.group(1))) if oled_config else set()),
+        ("%s, the displays with a frame buffer" % SIZE_CHECK,
+         set(re.findall(r"\w+", oled_size.group(1))) if oled_size else set()),
+    ]
+    for group in (lists, oled):
+        reference = group[0][1]
+        for where, names in group:
+            if not names:
+                findings.append("%s: not found (scripts/check_pins.py reads it as it is "
+                                "written now)" % where)
+                continue
+            differences = []
+            if reference and reference - names:
+                differences.append("lacks " + ", ".join(sorted(reference - names)))
+            if reference and names - reference:
+                differences.append("has %s, which %s does not list" %
+                                   (", ".join(sorted(names - reference)), CONFIG))
+            if differences:
+                findings.append("%s: %s" % (where, "; ".join(differences)))
+    return findings
+
+
 def clang_format_copies(wanted):
     """Where the pin the generators read, or a script under scripts/, states another
     clang-format than `wanted`, scripts/check.sh's."""
@@ -69,7 +148,9 @@ def clang_format_copies(wanted):
     return findings
 
 
-def main():
+def check(read=read):
+    """Every difference, a line each: `read` gives a file's text by its path from the
+    repository's root (the tests plant differences through it)."""
     action = read(ACTION)
     pinned = dict(re.findall(r'^ *"([^"@]+)@([0-9][0-9.]*)"', action, re.M))
     core = re.search(r"arduino:avr@([0-9.]+)", action).group(1)
@@ -84,8 +165,8 @@ def main():
     for name, version in firmware_libraries(read("platformio.ini")):
         against("platformio.ini", name.strip(), version)
     for name, version in re.findall(r"^//\s+\d+\s+(.+?)\s{2,}([0-9]+\.[0-9]+\.[0-9]+)",
-                                    read("M1TestHarness/config.h"), re.M):
-        against("M1TestHarness/config.h", name.strip(), version)
+                                    read(CONFIG), re.M):
+        against(CONFIG, name.strip(), version)
     readme = read("README.md")
     for name in pinned:
         for version in re.findall(re.escape(name) + r" ([0-9]+\.[0-9]+\.[0-9]+)", readme):
@@ -117,6 +198,12 @@ def main():
             if INSTALL not in line:
                 findings.append("%s: %s - install from %s instead" %
                                 (path, line.strip(), REQUIREMENTS))
+    findings.extend(display_lists(read))
+    return findings
+
+
+def main():
+    findings = check()
     for finding in findings:
         print(finding)
     return 1 if findings else 0

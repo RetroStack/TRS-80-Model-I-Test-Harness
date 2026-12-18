@@ -1553,6 +1553,19 @@ new, which makes it a minor version.
   with no map line, within the heap and stack `ram-ledger-report` holds the Rev G's to; in
   the oled set too.
 
+### CI and releases
+
+- The images a release publishes are compiled by the command CI checks the nine displays
+  with, `scripts/arduino_compile.sh`: the release wrote its own, without the warning flags.
+  The images are the same, byte for byte. The release's bench runs as CI's does, with what
+  it judged on the job's page, and keeps its logs, also when it fails
+  (`release-bench-logs`, not a file of the release).
+- `scripts/check.sh` rule 21 holds the list of displays together: the ones `config.h` can
+  build are the ones CI compiles, the release publishes and the README's table lists, and
+  its two 128x64 displays are the ones `scripts/size_check.sh` gives the smaller budget. A
+  display missing from the release's list was tested and never published. Rule 13 runs its
+  tests, which plant each difference.
+
 ### Repository set-up
 
 - TODO's "Before the first push" is "Repository set-up": what only the owner can do outside

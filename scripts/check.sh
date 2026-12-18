@@ -392,6 +392,11 @@ py_rule -t 20 "rules 27 and 28 name each guard and fail each planted macro and g
 #     a known image points at (scripts/dump/test_dump2bin.py).
 py_rule -t 20 "dump2bin.py turns dumps back into bytes and names what they differ by" \
   "scripts/dump/test_dump2bin.py:" scripts/dump/test_dump2bin.py
+#     check_pins.py, rule 21, names a display left out of each of its lists,
+#     and a version written otherwise, in the file it is planted in
+#     (scripts/test_check_pins.py).
+py_rule -t 20 "rule 21 names each display list and version planted out of step" \
+  "scripts/test_check_pins.py:" scripts/test_check_pins.py
 
 # 14. What changes the DRAM refresh, holds the bus without it, or shorts the
 #     cassette relay's contacts appears only where docs/constraints.md allows
@@ -594,10 +599,13 @@ py_rule "log lines follow conventions 3.1 to 3.3; scenarios pin verdict levels a
 #     builds by hand, and have to agree. The Python packages are written once,
 #     in .github/requirements-ci.txt, and no workflow installs a library or a
 #     package any other way; clang-format's version, in requirements-ci.in and
-#     in the scripts, is rule 7's (scripts/check_pins.py).
+#     in the scripts, is rule 7's. The displays config.h can build are the
+#     ones build.yml compiles, release.yml publishes and README.md lists, and
+#     its 128x64 ones those size_check.sh gives a frame buffer
+#     (scripts/check_pins.py; its tests are rule 13's).
 rule=21
-py_rule "platformio.ini, config.h and README.md state the versions CI installs" \
-  "versions or installs that differ from .github/actions/arduino-setup and requirements-ci.txt:" \
+py_rule "the versions CI installs and the displays it builds agree wherever they are written" \
+  "versions, installs or displays that differ from where they are written for CI:" \
   scripts/check_pins.py
 
 # 22. The board map's places are what the generator writes from the KiCad

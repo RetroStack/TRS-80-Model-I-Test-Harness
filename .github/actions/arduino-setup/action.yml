@@ -4,7 +4,9 @@ description: >
   firmware is built with, and the TRS-80 Model I library at its commit, in
   .ci-libraries. The one place in CI these versions are written:
   scripts/check.sh holds the local Arduino libraries (rule 15) and
-  platformio.ini, config.h and README.md (rule 21) to them.
+  platformio.ini, config.h and README.md (rule 21) to them. Sets AVR_SIZE
+  and AVR_INCLUDE, the core toolchain's avr-size and AVR headers, for the
+  job's later steps.
 
 inputs:
   library-ref:
@@ -49,3 +51,15 @@ runs:
           "Adafruit HX8357 Library@1.2.0" \
           "Adafruit SSD1306@2.5.18" \
           "Adafruit SH110X@2.1.15"
+
+    # Where the core's toolchain is, for the job's later steps: AVR_SIZE for
+    # scripts/size_check.sh, AVR_INCLUDE for the AVR headers the simulated
+    # bench builds simavr with (sim/build_simavr.sh).
+    - name: The toolchain's avr-size and AVR headers
+      shell: bash
+      run: |
+        set -- "$HOME"/.arduino15/packages/arduino/tools/avr-gcc/*/bin/avr-size
+        test -x "$1"
+        toolchain="${1%/bin/avr-size}"
+        echo "AVR_SIZE=$1" >> "$GITHUB_ENV"
+        echo "AVR_INCLUDE=$toolchain/avr/include" >> "$GITHUB_ENV"

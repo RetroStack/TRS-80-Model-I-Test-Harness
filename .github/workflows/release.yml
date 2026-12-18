@@ -74,36 +74,45 @@ jobs:
             echo "LINK_REF=$GITHUB_SHA" >> "$GITHUB_ENV"
           fi
 
-      # The same set-up as the build workflow's Arduino job.
+      # The same set-up as the build workflow's Arduino job; it sets AVR_SIZE
+      # and AVR_INCLUDE for the steps below.
       - name: Arduino set-up
         uses: ./.github/actions/arduino-setup
         with:
           library-ref: ${{ env.M1_LIBRARY_REF }}
 
-      # One image per display option of M1TestHarness/config.h. The build
-      # identifier the firmware shows is the tag.
+      # One image per display option of M1TestHarness/config.h, compiled as
+      # the build workflow's legs compile them (scripts/arduino_compile.sh).
+      # The build identifier the firmware shows is the tag. scripts/check.sh
+      # (rule 21) holds this list to config.h and to build.yml's.
       - name: Build the firmware for every display
         run: |
           mkdir -p release
           for display in ST7796 ST7789_320x240 ST7789_240x240 ST7789_320x170 ST7735 \
                          ILI9341 HX8357 SSD1306 SH1106; do
-            arduino-cli compile --fqbn arduino:avr:mega \
-              --build-property "compiler.cpp.extra_flags=-DHARNESS_DISPLAY=HARNESS_DISPLAY_${display} -DHARNESS_BUILD_ID=\"${TAG}\" -DHARNESS_LIBRARY_ID=\"${M1_LIBRARY_REF:0:12}\"" \
-              --libraries .ci-libraries --build-path "build/${display}" M1TestHarness
-            HARNESS_DISPLAY="${display}" sh scripts/size_check.sh \
-              "$(ls "$HOME"/.arduino15/packages/arduino/tools/avr-gcc/*/bin/avr-size | head -n 1)" \
+            sh scripts/arduino_compile.sh "${display}" "${TAG}" "build/${display}"
+            HARNESS_DISPLAY="${display}" sh scripts/size_check.sh "$AVR_SIZE" \
               "build/${display}/M1TestHarness.ino.elf"
             cp "build/${display}/M1TestHarness.ino.hex" \
               "release/M1TestHarness-${TAG}-${display}.hex"
           done
 
       # The image that is published for the default display, on the bench,
-      # with the ELF the bench reads the heap's end from beside it.
+      # with the ELF the bench reads the heap's end from beside it. -v: what
+      # the run judged, on the job's page; -L: each scenario's whole log, kept
+      # in the next step.
       - name: Simulated bench, short set, on the ST7796 image
-        run: |
-          AVR_INCLUDE="$(ls -d "$HOME"/.arduino15/packages/arduino/tools/avr-gcc/*/avr/include | head -n 1)"
-          export AVR_INCLUDE
-          FIRMWARE_HEX=build/ST7796/M1TestHarness.ino.hex sh sim/run.sh short
+        run: FIRMWARE_HEX=build/ST7796/M1TestHarness.ino.hex sh sim/run.sh short -v -L
+
+      # The bench's logs, also when it failed: an artefact of the run, not a
+      # file of the release (release/ is what is published).
+      - name: Keep the bench's logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-bench-logs
+          path: sim/build/logs/
+          if-no-files-found: warn
 
       - name: The licence texts that go with the images
         run: |
