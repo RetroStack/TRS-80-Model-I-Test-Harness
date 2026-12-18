@@ -17,11 +17,15 @@
 - [ ] No generated file is edited by hand; a generator that was run is named in the commit
       (CONTRIBUTING, "Generated files")
 - [ ] A new `.cpp` under `M1TestHarness/screens/` is in `arduino_ide_includes.h`
-- [ ] Strings are in flash (`F()`, `PROGMEM`); sources are ASCII
-- [ ] Nothing in [docs/constraints.md](../docs/constraints.md) is broken: no `Model1.begin(2)`
-      outside `setup()`, the LED only through `StatusLed.h` (the keyboard tester's key
-      colours its one exception), no write to `0x37E0`-`0x37FF`, CR1 and CR2 never both
-      outputs, edge pin 39 only read, no data driven at `0x3800`-`0x3BFF`, code that drives
-      pins asks `busMustNotBeTaken()`
+- [ ] Strings are in flash (`TX()` for what the harness prints, `F()` for what the library
+      reads, `PROGMEM`); sources are ASCII
+- [ ] A `TX()` text added, reworded or removed: `scripts/texts/gen_texts.py` was run (rule 23)
+- [ ] A file in `SOURCES` of `scripts/diagnosis/gen_dictionary.py` changed, a comment
+      included: the fault tables were computed again (rule 11)
+- [ ] Nothing in [docs/constraints.md](https://github.com/RetroStack/TRS-80-Model-I-Test-Harness/blob/main/docs/constraints.md)
+      is broken: no `Model1.begin(2)` outside `setup()`, the LED only through `StatusLed.h`
+      (the keyboard tester's key colours its one exception), no write to `0x37E0`-`0x37FF`
+      outside `EiWriteList.h`, CR1 and CR2 never both outputs, edge pin 39 only read, no
+      data driven at `0x3800`-`0x3BFF`, code that drives pins asks `busMustNotBeTaken()`
 - [ ] Static RAM added is stated in the commit message
 - [ ] `CHANGELOG.md` has an entry for what a user can notice
