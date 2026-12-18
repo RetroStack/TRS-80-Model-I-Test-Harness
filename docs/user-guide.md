@@ -48,7 +48,14 @@ This describes firmware 1.8.0.
   TESTMod - come back at the start ([Start-up](#start-up)), and Diagnosis offers every
   result, the parts ledger and a swap being judged back ([Diagnosis](#diagnosis)).
 - Connect a serial terminal at 115200 baud if you can. Everything a test finds is written
-  there, in more detail than the display has room for.
+  there, in more detail than the display has room for. To keep it in a file, see
+  [Capturing the serial log](#capturing-the-serial-log).
+- **If the harness stops answering** - the screen does not change and no button does
+  anything - hold MENU for a few seconds: a long run, whose hint says `Hold M:Stop`, looks
+  at MENU only now and then. If nothing changes, press the RESET button on the shield, not
+  the Model I's: the Mega starts again and lets go of `TEST*`, which the Model I's pull-up
+  takes back HIGH. Do not pull the USB cable to stop it while the Model I is on (above).
+  Then switch the Model I off and on: its program has stopped.
 
 **Taking the bus.** To read or write the Model I's memory the harness pulls the `TEST*`
 line, which stops the CPU and disconnects it from the bus. The Model I does this without
@@ -1263,6 +1270,13 @@ from build to build; `unknown` is the library's commit where the build was not g
   opened, a key let go in the keyboard test, a page of the oscilloscope turned, a page of
   a memory viewer shown. Keep them
   in a report; they can be skipped when reading.
+- Two warnings of the TRS-80 Model I library are normal, not findings. `Model1: begin():
+  timer 2 runs memory refresh; ...` comes each time the library starts: at power-on, and
+  after Bus Check and Signal Gen, which drive the pins themselves. `Model1:
+  activateTestSignal(): DETECT_5V (pin 17) reads low, so the Model I appears to be off,
+  ...; TEST* is activated anyway` comes at the first takeover after each start on a Rev G
+  or a Japanese board, whose connector has ground on pin 39 where Rev A, D and E have
+  +5 V. On a Rev A, D or E it means what it says: the Model I looks switched off.
 - A dump is the lines between `DUMP BEGIN` and `DUMP END`: an address and sixteen bytes
   each, without a level in front, so that a program can read them back.
   `scripts/dump/dump2bin.py` does: it checks each dump's addresses, its byte count and its
@@ -1284,6 +1298,46 @@ lists the commands. Anything else is passed over, as are characters typed while 
 being written. Nothing typed takes the bus, drives a line or changes a setting.
 
 The format is described in [conventions.md](conventions.md), section 3.
+
+### Capturing the serial log
+
+A support request rests on the log, so save it to a file rather than copy it out of a
+window: a dump, the ledger's evidence lines and its map lines are long, and a line that is
+cut or wrapped can no longer be read back. Start the capture before the harness starts and
+keep it running until the report is written. Opening the port normally restarts the Mega
+([Before you start](#before-you-start)): do not close and open it while a test runs - the
+restart stops the test where it is. If that happens anyway, Diagnosis offers back what the
+tests had found (1.8.0). The port runs at 115200 baud, 8 data bits, no parity.
+
+- **PlatformIO:** `pio device monitor -b 115200 -f log2file`, in the repository's folder.
+  It prints where it writes the file (`logs/` there, with PlatformIO 6).
+- **macOS and Linux:** `screen -L <port> 115200` writes `screenlog.0` in the current
+  folder; Ctrl-A, then K and y, ends it. The port is `/dev/cu.usbmodem...` or
+  `/dev/cu.usbserial-...` on macOS, `/dev/ttyACM0` or `/dev/ttyUSB0` on Linux.
+- **Windows:** PuTTY, connection type Serial, the Mega's COM port, speed 115200; under
+  Session > Logging, "All session output" and a file name, before you open it.
+- **Arduino IDE:** its Serial Monitor (115200 baud) cannot save to a file. Select its text
+  and copy it into one - for a short session only: a dump or a long run is easily cut
+  short that way.
+
+One program at a time: close the IDE's monitor before a terminal opens the port.
+
+**Reading a capture on a PC**, from a checkout of this repository, in its folder:
+
+```sh
+c++ -std=gnu++11 -I M1TestHarness -I test/support scripts/diagnosis/replay.cpp -o replay
+./replay serial.log
+python3 -B scripts/dump/dump2bin.py serial.log
+python3 -B scripts/dump/dump2bin.py serial.log --compare reference.bin
+```
+
+`replay` computes the last parts ledger of the log again and says which firmware wrote
+the log and whether the ledger reads the same; where the evidence is another firmware's,
+it says which tag or commit to build it from ([test/README.md](../test/README.md)).
+`dump2bin.py` checks each dump in the log and writes it to a `.bin` file in the current
+folder (`-o` names another); `--compare` holds it against a known image whose first byte
+is at `0000` (`--base` names another address), and names a data line stuck, or an address
+line whose flip explains every byte that differs.
 
 ## Known limitations
 

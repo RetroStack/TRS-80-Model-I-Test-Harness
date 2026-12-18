@@ -34,7 +34,10 @@ body:
       label: Serial log of the run
       description: >
         From the test's START line to its RESULT line, or everything since power-on. For
-        a wrong RAM result, the lines of the passes are what matters.
+        a wrong RAM result, the lines of the passes are what matters. Save the log to a
+        file rather than copy it out of a window, as the user guide's
+        [Capturing the serial log](https://github.com/RetroStack/TRS-80-Model-I-Test-Harness/blob/main/docs/user-guide.md#capturing-the-serial-log)
+        says.
       render: text
   - type: input
     id: machine

@@ -213,8 +213,9 @@ press RIGHT: the lines between `Report: BEGIN` and `Report: END` say what the un
 what its tests said. Without a computer, photograph the result screen before you leave it,
 the main menu with its marks and Target, About, and Diagnosis page by page. The
 [bug report form](https://github.com/RetroStack/TRS-80-Model-I-Test-Harness/issues/new/choose)
-asks for either, and for the log of the run. A defect that can damage hardware goes through
-[SECURITY.md](SECURITY.md) instead.
+asks for either, and for the log of the run: save it to a file, as
+[Capturing the serial log](docs/user-guide.md#capturing-the-serial-log) says. A defect that
+can damage hardware goes through [SECURITY.md](SECURITY.md) instead.
 
 ## Documentation
 
