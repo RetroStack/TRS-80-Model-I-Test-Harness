@@ -32,7 +32,11 @@ what the serial tool this firmware replaced could do that it cannot yet.
       test tells the suspects apart it offers a swap with a part that is tested good, and
       says after the tests have run again whether the fault went with the chip
 - [x] Expansion Interface: its clock, its interrupt line and its RAM (EI Check, EI RAM),
-      with no write to `37E0`-`37FF`
+      with no write to `37E0`-`37FF`; the RS-232 card's ports read and shown (EI Check,
+      1.6.0; Port Scan, 1.8.0)
+- [x] EI Writes (1.6.0): once the operator agrees, the floppy controller's registers, the
+      drive select and its motor timer, and with a loopback plug the printer latch - only
+      what `EiWriteList.h` lists (docs/constraints.md, section 14)
 - [x] A simulated bench: the firmware image against models of the boards, with the rules of
       [docs/constraints.md](docs/constraints.md) as assertions
       ([docs/simulated-bench.md](docs/simulated-bench.md)), and a tool that compares its
@@ -167,12 +171,13 @@ API a port would build on. Building any of them is a separate decision.
       (DRAM > DRAM Single, Video > VRAM Single), and RIGHT in a viewer sends its region to
       the serial port.
 - [ ] **Port tools** - read a port and write a port (`ports_th.cpp`; `Model1::readIO`,
-      `writeIO`), which need a way to enter a port number. Built (1.8.0): Exp Interface > Port
-      Scan reads every port and lists those where a line is driven, and EI Check decodes the
-      RS-232 card's `E8` and `EA`. The RS-232 register tables are preserved in
+      `writeIO`), which need a way to enter a port number. Built, reads only: EI Check reads
+      the RS-232 card's ports `E8-EF` (1.6.0) and decodes its `E8` and `EA` (1.8.0), and Exp
+      Interface > Port Scan reads every port and lists those where a line is driven (1.8.0);
+      neither writes a port. The RS-232 register tables are preserved in
       [docs/reference/expansion-interface.md](docs/reference/expansion-interface.md#rs-232-registers).
-      `readIO` waits 1.25 us before it samples (docs/constraints.md, section 16), a time no
-      board has confirmed; verify it first.
+      Those reads wait 1.75 us before they sample, `readIO` 1.25 us (docs/constraints.md,
+      section 16), times no board has confirmed; verify them first.
 - [x] **ROM tools** - each ROM's range beside its checksum in ROM Detection, and ROM > ROM
       Dump, which sends the four ROM areas to the serial port as text. Still open: a dump
       to SD (`ROM::dumpROMToSD`), which waits for SD card support.
@@ -222,16 +227,18 @@ Designed in `docs/`, with little or no code yet.
       offered there to continue. Open: a role, the EI revision and the lower-case
       flag in EEPROM, which need fields of the design; Bus Check and Signal Gen
       asking about `WAIT*` with TESTMod Yes as `BusScope` does; several units
-- [ ] Expansion Interface tests: floppy controller, printer, RS-232, and the registers
-      behind a write to `37E0`-`37FF`
-      ([docs/architecture/ei-test-design.md](docs/architecture/ei-test-design.md)). The
-      clock and the RAM banks are built (Exp Interface in the main menu), and since 1.8.0
-      the design's step 5 in EI Check: one cell of each bank written in both orders of
-      `WR*` and `RAS*`, shown and not judged, with "Reads answer, writes do not." where a
-      write path that does not reach the chips reads "nothing answers"; and the overlap
-      marker at `4000`/`8000` and `37E8` read a hundred times. Open: making step 5 a probe
-      of the ledger (a regeneration of the tables), the bank-independence step, the RTC
-      fallback
+- [ ] Expansion Interface tests
+      ([docs/architecture/ei-test-design.md](docs/architecture/ei-test-design.md)). Built
+      (Exp Interface in the main menu): the clock and the RAM banks; since 1.6.0 EI Writes -
+      the floppy controller's registers, the drive select and its motor timer, the printer
+      latch with a loopback plug - and the RS-232 card's ports read; since 1.8.0 the
+      design's step 5 in EI Check: one cell of each bank written in both orders of `WR*` and
+      `RAS*`, shown and not judged, with "Reads answer, writes do not." where a write path
+      that does not reach the chips reads "nothing answers"; and the overlap marker at
+      `4000`/`8000` and `37E8` read a hundred times. Open: making step 5 a probe of the
+      ledger (a regeneration of the tables), the bank-independence step, the RTC fallback,
+      the printer strobe's timing, the RS-232 registers judged and the loopback, and floppy
+      work that needs a disk
 - [ ] SD card: dumps, result files, logging without a PC
 - [ ] Program injection from SD ([docs/spikes/program-injection.md](docs/spikes/program-injection.md))
 - [ ] Whether the TEST\* takeover flaw can be worked around in software

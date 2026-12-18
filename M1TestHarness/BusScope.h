@@ -4,12 +4,19 @@
 // BusScope: guarded ownership of the Model I bus.
 //
 // Taking the bus means asserting TEST*. The library call that does it,
-// Model1.activateTestSignal(), says whether it took the bus, but it does not
-// ask whether TEST* already reads LOW: it asserts the line and refuses only
-// when the line still reads HIGH 5 us later. Against a line that something
-// else holds LOW it takes a bus that is not free. A caller that carried on
-// regardless of a refusal read zeros from a bus it did not own, with one
-// library error per byte, and reported them as chip faults.
+// Model1.activateTestSignal(), says whether it took the bus. It refuses
+// before begin() and while this board drives WAIT*; it asserts TEST* and,
+// where the line still reads HIGH 5 us later, lets it go and refuses; where
+// this board drives TEST* already it warns and answers whether it holds the
+// bus. Here only the HIGH line can refuse: begin(2) runs at the start and
+// again as each low-level hold ends (startLibrary()), WAIT* is driven only
+// inside a low-level hold and startLibrary() leaves it an input, and a TEST*
+// that reads LOW - this board's own hold too - is refused below before the
+// library is asked. What the call does not ask is whether TEST* already
+// reads LOW: against a line that something else holds LOW it takes a bus
+// that is not free. A caller that carried on regardless of a refusal read
+// zeros from a bus it did not own, with one library error per byte, and
+// reported them as chip faults.
 //
 // A BusScope takes the bus through that same call, but first checks that it
 // is free, goes by what the call says, tells the caller whether it got it,

@@ -135,8 +135,10 @@ bool busMustNotBeTaken(const __FlashStringHelper* who, bool quiet) {
 
 namespace {
 
-// What the canary read at earlier takeovers. One for the session: it is the
-// machine that is compared with itself.
+// What the canary read at earlier takeovers: the machine is compared with
+// itself. Kept until the machine may have changed - forgotten with the
+// evidence (clearEvidence(): another target, the ledger cleared) and on a
+// swap (beginSwap()), through forgetBusCanary().
 BusCanary::Known busCanaryKnown = {false, 0};
 
 // What the session's takeovers came to (BusCanary::Tally), since start-up.

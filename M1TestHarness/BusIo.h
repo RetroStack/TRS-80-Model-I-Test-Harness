@@ -121,7 +121,7 @@ struct Model1Io {
 // return around each of the four reads made a sample of the keyboard scan
 // some 50 cycles of the Mega long - where a Z80 at 1.774 MHz holds RD* low
 // for two T-states in a read, 18 cycles: on the bench's running Z80
-// (sim/Bench.h, timed as the Z80's data sheet draws it), not one read in
+// (sim/Rig.h, timed as the Z80's data sheet draws it), not one read in
 // 20000 samples was heard. Whether a real Model I is heard is for a real
 // machine to say (TODO.md).
 struct BusListener {

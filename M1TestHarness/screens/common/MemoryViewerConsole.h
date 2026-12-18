@@ -7,8 +7,9 @@
 #include "../../HeldLineGate.h"
 #include "../../MemoryViewer.h"
 
-// A paged hex dump of one region of the Model I's memory: the ROMs, video RAM
-// or DRAM. The ROM, Video and DRAM menus each open it with their region.
+// A paged hex dump of one region of the Model I's memory: the ROMs, video RAM,
+// DRAM or the Expansion Interface's RAM. The ROM, Video, DRAM and Exp
+// Interface (EI Viewer) menus each open it with their region.
 //
 // The first line says where the page is ("DRAM 4000-420F of 7FFF"). How many
 // bytes a line holds, and whether there is room for the character column,

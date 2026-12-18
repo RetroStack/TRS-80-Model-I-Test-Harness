@@ -15,7 +15,7 @@ missing abstraction:
 3. Run-all - execute everything in sequence and produce one report.
 
 Part of this exists. The boot chain runs Target, Bus Check and HW Detection; every test is
-in a menu, the DRAM and VRAM Single menus run one algorithm, and Diagnosis opens the test
+in a menu, the DRAM, VRAM and EI Single menus run one algorithm, and Diagnosis opens the test
 the ledger asks for and comes back to it. Results leave their screens: `Globals` keeps one
 `TestOutcome` per `TestArea` (`setLastOutcome()`: the menus' marks and the report) and the
 probes each test noted (`recordEvidence()`, `ProbeEvidence.h`), from which the ledger works

@@ -16,7 +16,8 @@
 // for: a fault that one algorithm shows can be looked at again, after a chip
 // has been changed, without the whole suite. Like the suite's row, a row
 // asks first where the run would drive a line the last Bus Check found held
-// (HeldLineGate.h).
+// (HeldLineGate.h). The menu does not touch the Model I; the run it opens
+// does.
 class RamSingleTestMenu : public MenuScreen {
  public:
   // `area` is TestArea::DRAM, TestArea::VRAM or TestArea::EI_RAM.

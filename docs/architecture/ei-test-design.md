@@ -9,8 +9,8 @@ Prerequisites: [../constraints.md](../constraints.md) sections 14-18, 20, 22 and
 
 ## Read this first: the order matters more than the tests
 
-You are bringing up a board that has never run. Running the 19-algorithm memory suite as the
-first act will produce roughly 300,000 errors and tell you nothing.
+You are bringing up a board that has never run. Running the memory suite (19 passes of 12
+algorithms) as the first act will produce roughly 300,000 errors and tell you nothing.
 
 **Each step is a gate. Stop on failure; do not proceed to the next.**
 
@@ -30,18 +30,35 @@ first act will produce roughly 300,000 errors and tell you nothing.
 
 The framework has no notion of "stop the run because a prerequisite failed"
 ([test-framework.md](test-framework.md)). This is the use case that justifies adding one.
+Two gates are built, each for one screen or one run, and neither follows the order above.
+EI Writes is the first: it writes nothing unless the ROM canary agrees with its takeover and
+EI Check's clock check passes first, and ends INCONCLUSIVE otherwise ("nothing written",
+section 4). Diagnosis's run of all tests (1.8.0, `RunAll.h`) stops at the first FAIL.
 
-**What is built (1.2.0, 1.2.1).** Of the steps above: 3, the presence probe, as the clock's
-bit in the Target step - and, since 1.2.1, as memory at `8000` or `C000` with none at
-`4000` where the clock gives no sign; the read side of 4; 6, as fifteen cells of each bank in EI Check; 8 as
-EI RAM, on the banks where memory answers - and with it 7, where both answer and are
-tested as one range; and 10. Rules in `EiChecks.h`, screens under `screens/expansion/`,
-what the operator sees in [../user-guide.md](../user-guide.md#exp-interface). Nothing built
-writes to `37E0`-`37FF`, so all of step 9 is open. Steps
-1 and 2 are still the operator's. It has run against a model of the interface generated
-from its netlist, and against no interface. Since 1.8.0 step 5 too, in EI Check: one cell
-of each bank in both write orders, shown and not judged (section 3); and the overlap
-marker of section 2 and the status stability of section 6.
+**What is built (1.2.0 to 1.8.0).** Of the steps above:
+
+- 3, the presence probe: the clock's bit in the Target step (1.2.0), and memory at `8000`
+  or `C000` with none at `4000` where the clock gives no sign (1.2.1);
+- the read side of 4, in EI Check (1.2.0; more decoded lines in 1.3.0 and 1.6.0), and the
+  overlap marker at `4000` and `8000` (1.8.0, section 2);
+- 5, in EI Check (1.8.0): one cell of each bank in both write orders, shown and not judged
+  (section 3);
+- 6, as fifteen cells of each bank in EI Check; 8 as EI RAM, on the banks where memory
+  answers - and with it 7, where both answer and are tested as one range (1.2.0);
+- 9, in EI Writes (1.6.0), once the operator has agreed: the status, the register walk, the
+  drive-select loopback and the motor timer (section 4). The polarity calibration is folded
+  into the walk;
+- 10, the clock's rate, in EI Check (1.2.0);
+- 11: the printer's status in EI Check (1.2.0; read a hundred times more since 1.8.0) and
+  its loopback in EI Writes, with a plug (1.6.0); the RS-232 card's ports `E8-EF` read in
+  EI Check (1.6.0), with `E8` and `EA` decoded bit by bit, and every port by Port Scan
+  (1.8.0). Read with IN cycles only, and judged nowhere (section 7).
+
+Rules in `EiChecks.h` and `EiWrites.h`, screens under `screens/expansion/`, what the operator
+sees in [../user-guide.md](../user-guide.md#exp-interface). Still open: steps 1 and 2,
+which are the operator's; a gate in the order above; step 5 as a probe the ledger judges;
+the bank-independence step of section 3; the RS-232 loopback. It has run against a model of
+the interface generated from its netlist, and against no interface.
 
 Two things came out differently from what this document expected:
 
@@ -348,11 +365,14 @@ behavioural card (`plug rs232`). **Not built:** the loopback.
 - **Loopback**: an off-the-shelf DB25 plug (TX-RX, RTS-CTS, DTR-DSR/CD) avoids needing a
   level shifter. Write 0xEB, poll data-ready in 0xEA, read 0xEB.
 
-**Blocker to clear first:** `Model1::readIO()` waits 1.25 us before it samples, a time no
-board has confirmed
-([constraints.md section 16](../constraints.md#16-readio-waits-125-us-before-it-samples)), and it has
-only ever been used on port `0xFF`. A working card can look dead. Verify the port path before concluding
-anything from an RS-232 result.
+**Blocker to clear first:** no board has confirmed how long a port read has to wait before
+it samples
+([constraints.md section 16](../constraints.md#16-readio-waits-125-us-before-it-samples)).
+`Model1::readIO()` waits 1.25 us, and is used on port `0xFF` alone. EI Check's reads of
+`E8-EF` (1.6.0) and Port Scan's of every port (1.8.0) are a cycle of the harness's own
+(`BusIo.h`, `in()`), which waits 1.75 us, as `readMemory()` does; they have run on the board
+models alone. A working card can look dead. Verify the port path before concluding anything
+from an RS-232 result.
 
 ## Reporting
 

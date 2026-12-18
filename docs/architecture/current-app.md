@@ -11,7 +11,7 @@ One screen is open at a time. A screen is an object of a class derived from the 
 `ConsoleScreen` (scrolling text), `MenuScreen` (a list) or `ContentScreen` (draws for
 itself). It is created with `makeScreen<T>()`, handed to the library, and deleted by the
 library when the next one replaces it. Nothing of a screen survives it: what has to outlive
-a screen is in `Globals`, with three exceptions kept next to the code that uses them (see
+a screen is in `Globals`, with a few exceptions kept next to the code that uses them (see
 "Where state lives").
 
 ```text
@@ -51,7 +51,7 @@ Folders under `M1TestHarness/screens/` follow the main menu. Titles are the menu
 | Video | `video/VideoMenu` | `video/ScreenMirror`, `common/MemoryViewerConsole(VIDEO_RAM)`, `common/RAMTestSuiteConsole(VRAM)`, `common/RamSingleTestMenu(VRAM)`, `video/VideoTestScreensMenu` |
 | Keyboard | `keyboard/KeyboardTester` | - (its Done page is drawn in place of the view) |
 | Advanced | `advanced/AdvancedMenu` | `advanced/SignalOscilloscope`, `advanced/SignalGeneratorMenu` |
-| Exp Interface | `expansion/ExpansionMenu` | `expansion/EiCheckConsole`, `expansion/EiCheckConsole(Mode::ASK)` and from there `Mode::WRITES` (EI Writes), `common/RAMTestSuiteConsole(EI_RAM)`, `expansion/EiCheckConsole(Mode::SCAN)` (Port Scan) |
+| Exp Interface | `expansion/ExpansionMenu` | `expansion/EiCheckConsole`, `expansion/EiCheckConsole(Mode::ASK)` and from there `Mode::WRITES` (EI Writes), `common/RAMTestSuiteConsole(EI_RAM)`, `common/RamSingleTestMenu(EI_RAM)` (EI Single), `common/MemoryViewerConsole(EI_RAM)` (EI Viewer), `expansion/EiCheckConsole(Mode::SCAN)` (Port Scan) |
 | About | `about/AboutConsole` | - |
 | Shield Test | `shield/ShieldTestConsole` | - |
 | Help | `about/AboutConsole`, its `HELP` mode | - |
@@ -69,8 +69,9 @@ each test itself, and a test's page leads back once its verdict has landed: the 
 ## Who takes the bus
 
 Taking the bus means asserting `TEST*`. Everything that does it through the library goes
-through `BusScope` (`BusScope.h`), which checks that the line is free, arms DRAM refresh
-with the takeover, and releases exactly once.
+through `BusScope` (`BusScope.h`), which checks that the line is free, reads `WAIT*` first
+(LOW throughout: refused with TESTMod Yes, taken with a warning otherwise), arms DRAM
+refresh with the takeover, and releases exactly once.
 
 | Screen | Holds the bus | DRAM refresh | What it does to the Model I |
 | --- | --- | --- | --- |
@@ -78,7 +79,7 @@ with the takeover, and releases exactly once.
 | `HardwareDetectionConsole` | Once, for all probes; SELECT's soak once more, for its laps until MENU, hours if left (1.8.0) | On | Writes eleven cells of video RAM and fifteen of each 16K of DRAM it probes, eight rounds each (`Probes::cellFaults`), and puts back what was there; writes port `0xFF` - the display width toggled and set back, the cassette output and the motor off; reads the ROM, the keyboard and its mirrors, and sixteen addresses of `3000-37DF` and the region edges (never `37E0-37FF`) |
 | `target/TargetConsole` | Once, for three reads; not at all when it hears the outward connector of an Expansion Interface | On | Reads the ROM's place, the keyboard port, `37E0` (which answers the interface's clock). Where those found nothing and no data line is held, writes two cells at `8000`, at `C000` and at `4000` and puts them back (`TargetMemory.h`) |
 | `expansion/EiCheckConsole` | Once, about two seconds | On | Reads `37E0`-`37FF` (and `37E1-37E3` twice each, for the aliases - three times where the clock ticks between the two), and ports `E8-EF` with IN cycles (the RS-232 card); writes fifteen cells of each bank of the interface's RAM that answers and puts them back; one cell of each bank in the library's order and with `WR*` before `RAS*` (`Model1Io::writeWrFirst()`, only at `8000-FFFF`), `37E8` a hundred times more, and with a Model I a marker at `4000` and `8000`, each put back (`EiWritePath.h`, 1.8.0). No write to `37E0`-`37FF` |
-| `expansion/EiCheckConsole`, EI Writes (`Mode::WRITES`) | Once, about ten seconds, after the operator agreed (`Mode::ASK`) | On | Writes the floppy controller's registers, the drive select (each drive in turn, which starts the motor timer), `37E4`, and with the loopback plug the printer latch - only what `EiWriteList.h` lists (constraints, section 14); leaves them cleared |
+| `expansion/EiCheckConsole`, EI Writes (`Mode::WRITES`) | Once, after the operator agreed (`Mode::ASK`): about four seconds - the clock check, about a second, the writes, then the motor timer, 2.97 s by its parts and at most 5 s - so at most about six. On the simulated bench 4.2 s, 3.0 s of it the motor timer (1.8.0, `long/ei-writes-alone.scn`) | On | Writes the floppy controller's registers, the drive select (each drive in turn, which starts the motor timer), `37E4`, and with the loopback plug the printer latch - only what `EiWriteList.h` lists (constraints, section 14); leaves them cleared |
 | `expansion/EiCheckConsole`, Port Scan (`Mode::SCAN`) | Once, about 55 ms, taken again up to twice where the ROM canary does not agree (`acquireTrusted()`) | On | IN cycles at every port `00`-`FF`, two each (the data lines pulled low, then high); writes nothing |
 | `RAMTestSuiteConsole(EI_RAM)` | Briefly for its introduction (two cells per bank, put back), then for the whole run | On | Overwrites `8000`-`FFFF`, or the bank of it that answers |
 | `MemoryViewerConsole` | Per page shown, and once for a dump | On | Reads only |
@@ -99,9 +100,11 @@ pins directly are the exceptions to `BusScope`; the song player takes the bus th
 and then switches the refresh off (constraints, section 5).
 
 A takeover is not known to have worked. The RAM suites (DRAM, VRAM, EI RAM), ROM
-detection, hardware detection, EI Check, EI Writes and the keyboard test check it against the ROM (`BusCanary.h`,
-described in [bus-acquisition.md](bus-acquisition.md#what-is-built)); the bus check listens
-for a running machine before it starts (`Presence.h`). Every takeover, refusal and canary
+detection, hardware detection and its soak, EI Check, EI Writes, Port Scan and the keyboard
+test check it against the ROM (`BusCanary.h`, described in
+[bus-acquisition.md](bus-acquisition.md#what-is-built)); where it does not agree, EI Writes
+writes nothing and ends INCONCLUSIVE. The bus check listens for a running machine before it
+starts (`Presence.h`). Every takeover, refusal and canary
 verdict is counted for the report (`BusCanary::Tally`, bus-acquisition.md "Accounting").
 
 ## Where state lives
@@ -142,11 +145,16 @@ for each test whose verdict landed in it, set by `setLastOutcome()` for a test D
 opened), stored after the results at `0040` and offered by Diagnosis after a reset that cut
 it short.
 
-Four things outlive screens outside `Globals`, each private to the file that uses it: what
-the start of the ROM read at the last takeover (`busCanaryKnown`, `BusScope.cpp`; forgotten
-with the evidence and on a swap), the session's takeovers counted (`busTallied`,
-`BusScope.cpp`; kept from start-up, whatever is forgotten), and whether the Signal Generator has shown its refresh
-notice and its power-cycle notice (`SignalGeneratorMenu.cpp`; once per power-up).
+Some things outlive screens outside `Globals`, each in the file that uses it. In
+`BusScope.cpp`, private to it: what the start of the ROM read at the last takeover
+(`busCanaryKnown`; forgotten with the evidence and on a swap), the session's takeovers
+counted (`busTallied`; kept from start-up, whatever is forgotten), and the caller `WAIT*`
+was last found LOW for (`waitLowSaidFor`; its warning is given once a caller). In
+`screens/advanced/AdvancedSignalController.cpp`: the controller of the Signal Generator,
+`AdvancedSignals` - what it drives, and the pins it holds from the moment the Advanced menu
+opens until it is left - and whether its refresh notice and its power-cycle notice have
+been shown (`siggenRefreshNoticeShown`, `siggenPowerCycleNoticeShown`, once per power-up),
+which the generator's menu and the oscilloscope's bar share.
 
 One setting stops the bus being taken at all: with the target "EI outward", `BusScope`
 refuses, and so do the two paths that work on the pins directly.
@@ -170,7 +178,7 @@ without an Arduino dependency, which the host tests compile as it is:
 | `memory_map.h` | Addresses, DRAM sizes, which ranges a test may write, stored video bits | Everything that names an address |
 | `BoardRevision.h` | Revisions, their family, whether video bit 6 is stored | Board Rev, the RAM suites |
 | `MemoryViewer.h` | Page layout and paging, the text of a dump line | The viewers, `MemoryDump` |
-| `BusCanary.h`, `Presence.h` | Takeover canary; listening for a running machine | RAM suites, detections; bus check |
+| `BusCanary.h`, `Presence.h` | Takeover canary, its retries and the session's tally; listening for a running machine | RAM suites, detections, EI Check, EI Writes, Port Scan, keyboard test; bus check |
 | `Crosstalk.h`, `LineList.h` | Lines that follow each other; lists of line names | Bus check |
 | `CassetteChecks.h` | What each cassette measurement has to be | Cassette tests |
 | `KeyboardLayout.h`, `KeyGeometry.h`, `KeyTestState.h`, `KeyWatch.h` | Keys, their sizes on a display, what was pressed; LEFT's hands-off watch, the keys that closed by themselves in it, which the tally never counts | Keyboard test |

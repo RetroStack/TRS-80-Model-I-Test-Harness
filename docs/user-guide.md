@@ -1083,8 +1083,9 @@ interface. The bus check is always kept.
 
 The checks that EI Check cannot make without writing to the interface's latches: the floppy
 controller's registers, the drive select and its motor timer, and with a loopback plug the
-printer port. About seven seconds, most of it the motor timer, with the progress bar filling
-with the time it takes and full at the end. **It writes to `37E0`-`37EF`**,
+printer port. About four seconds, most of it the motor timer, and at most about six, with
+the progress bar filling with the time it takes and full at the end. **It writes to
+`37E0`-`37EF`**,
 and only what `M1TestHarness/EiWriteList.h` lists: one drive at a time at `37E0`, `00` at
 `37E4`, Force Interrupt and no other command at `37EC`, the track and data registers, sector
 numbers up to `1F` (a Radio Shack doubler takes the top bits for density, side and
@@ -1261,8 +1262,9 @@ The format is described in [conventions.md](conventions.md), section 3.
 - **The harness cannot test the CPU, the clock or the power supply.** It works by taking
   the CPU off the bus. It cannot read the character generator ROM or press keys.
 - **A bus takeover can fail** (see "Taking the bus"). The RAM tests, ROM detection, HW
-  detection, EI Check and EI Writes notice when the ROM reads differently than before, and
-  take the bus again before they write anything; the other screens do not. The report
+  detection, EI Check, EI Writes, Port Scan and the keyboard test notice when the ROM reads
+  differently than before, and take the bus again before they write anything; the other
+  screens do not. Where it still reads differently, EI Writes writes nothing. The report
   counts the takeovers, the refused ones and the retries since the start.
 - **The board revision is yours to set.** The chip names for Japanese boards come from the
   schematics of the TEC 20 and 50; nothing is known here about TEC 10, 30 and 40. The

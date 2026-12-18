@@ -430,7 +430,8 @@ void EiCheckConsole::loop() {
 }
 
 // EI Writes, agreed to: the read checks as the gate, then the writes
-// (EiWrites.h), with the bus held about seven seconds.
+// (EiWrites.h), with the bus held about four seconds: about one for the
+// clock check, then the motor timer's 2.97 s, 5 s at most.
 __attribute__((noinline)) void EiCheckConsole::_runWrites() {
   Paging::newPage(*this);
   printLineIn(*this, Ink::STEP, TX("Expansion Interface: writes"));

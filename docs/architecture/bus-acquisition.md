@@ -10,21 +10,32 @@ Prerequisite reading: [../constraints.md](../constraints.md), sections 1, 2 and 
 ## The idea
 
 Since 1.1.0 every takeover goes through one guard, `BusScope` (`BusScope.h`), which is the
-only caller of `Model1.activateTestSignal()`: every screen that takes the bus uses it. Two places assert
-`TEST*` raw with `Model1LowLevel::writeTEST(LOW)` instead, without the library's refresh
-arming, because they work on the pins themselves: the bus check and the signal generator.
-Each takeover asserts `TEST*` once. From 1.3.0 to 1.7.0 a `BusScope` asserted it twice - a
-check of the pin, `testPinGoesLow()`, and then the library's call, which since library 2.2.0
-reads the pin back itself - so every acquisition below counted as two rolls of the dice.
+only caller of `Model1.activateTestSignal()`: every screen that takes the bus uses it. Two
+places assert `TEST*` raw instead, without the library's refresh arming, because they work
+on the pins themselves: the bus check and the signal generator. Both call `assertTestPin()`
+(`BusScope.h`: the latch LOW with `Model1LowLevel::writeTEST(LOW)`, then the pin an output)
+and let go with `releaseTestPin()`; `scripts/check.sh` rule 14 allows the raw writes in
+`BusScope.h` alone. Each takeover asserts `TEST*` once. From 1.3.0 to 1.7.0 a `BusScope`
+asserted it twice - a check of the pin, `testPinGoesLow()`, and then the library's call,
+which since library 2.2.0 reads the pin back itself - so every acquisition below counted as
+two rolls of the dice.
 One screen, the video mirror, re-acquires about twice a second for as long as it is open
 and live - the highest acquisition count of any screen. SELECT holds its picture and stops
 the acquisitions, and on leaving it logs how many there were, and how many were refused.
 
 Each acquisition is an independent roll of the dice described in
 [constraints.md section 1](../constraints.md#1-the-test-bus-takeover-flaw). The guard knows
-that `TEST*` was free and that the request was made. Six tests go further and check the
-takeover against the ROM (see "What is built" below). Since 1.8.0 the session's takeovers,
-refusals and canary verdicts are counted and the report carries them ("Accounting" below).
+that `TEST*` was free and that the request was made. Since 1.8.0 it also reads `WAIT*`
+before each takeover (`checkWaitBeforeTakeover()`), with the Mega's pull-up on, for about
+50 us: LOW throughout, the Z80 is held in a wait state and does not let go of the bus. A
+stock board's buffers let go regardless, so the bus is taken with a warning in the log and a
+notification; where the main menu's TESTMod row says Yes, whose fix waits for the Z80's
+grant, the takeover is refused (`Bus: not taken (<who>), WAIT* is LOW: the Z80 cannot let
+go`). The bus check and the signal generator do not ask (TODO.md). The RAM tests, ROM
+detection, hardware detection, EI Check, EI Writes, Port Scan and the keyboard test go
+further and check the takeover against the ROM (see "What is built" below). Since 1.8.0 the
+session's takeovers, refusals and canary verdicts are counted and the report carries them
+("Accounting" below).
 
 **Treat bus ownership as a first-class, budgeted, verified resource.** Three properties:
 
@@ -50,11 +61,16 @@ a run from "cannot complete" to "usually completes".
 
 ## Scoped acquisition
 
-**To build.** `BusScope.h` is the guard as it is: acquire, release, no nesting, no purpose,
-no `valid()`. What follows is what it would grow into.
+**To build.** `BusScope.h` is the guard as it is: `acquire(who)`, which names the caller in
+the log, `release()` and `held()`; `acquireMovedCable(who)` for Target, and beside it
+`acquireTrusted()`, which asks the canary and takes the bus again (below). No nesting
+across scopes, no purpose, no `valid()`. What follows is what it would grow into.
 
-Wrap the library call rather than replacing it. `Model1::activateTestSignal()` already warns
-and no-ops when `TEST*` is asserted, so a reference-counting wrapper composes cleanly:
+Wrap the library call rather than replacing it. `Model1::activateTestSignal()` (library 2.2)
+says whether it took the bus: it refuses before `begin()` and while this board drives
+`WAIT*`; it asserts `TEST*`, and lets it go and refuses when the line does not read LOW
+5 us later; where this board holds `TEST*` already it warns and answers whether it holds
+the bus. A reference-counting wrapper composes with that:
 
 ```cpp
 class BusScope {                 // RAII; nests safely
@@ -72,13 +88,13 @@ Rules:
   inner scopes are free.
 - `valid()` must be checked. An invalid scope produces `INCONCLUSIVE`, never `FAIL` - the
   test did not observe a fault, it failed to observe anything.
-- A raw `Model1LowLevel::writeTEST(LOW)` either goes through `BusScope` or is exempted
-  explicitly, with its reason stated at the call site and in
+- A raw assertion of `TEST*` (`assertTestPin()`) either goes through `BusScope` or is
+  exempted explicitly, with its reason stated at the call site and in
   [constraints.md section 5](../constraints.md#5-who-refreshes-dram-and-when). The two
   exemptions today are the bus diagnostic (refresh would disturb the line checks) and the
   signal generator (the operator drives `RAS*`/`CAS*` by hand). A migration that wraps only
-  the library call would miss both, and the mirror's periodic re-acquisition has to be
-  counted too.
+  the library call would miss both - the tally counts them apart, `countRawTakeover()` -
+  and the mirror's periodic re-acquisition has to be counted too.
 
 ### This is a trade, not a free win
 
@@ -142,8 +158,9 @@ A first slice of the canary, with retries and without the liveness check (`BusCa
 `busCanaryAgrees()`, `acquireTrusted()`):
 
 - The DRAM, VRAM and EI RAM tests ask it after taking the bus and again when their passes
-  are done; ROM detection, hardware detection, EI Check, EI Writes and the keyboard test (1.8.0)
-  ask it once. The other takeovers - viewers, mirror, menus - do not.
+  are done, and so does hardware detection's soak (1.8.0); ROM detection, hardware
+  detection, EI Check, EI Writes, Port Scan (1.8.0) and the keyboard test (1.8.0) ask it
+  once. The other takeovers - viewers, mirror, menus - do not.
 - The first question comes before anything is written, and there a takeover the canary does
   not agree with, `UNSTABLE` or `CHANGED`, is tried again (1.8.0): the bus is given back,
   taken again about 100 ms later through `BusScope` and the canary asked again, at most
@@ -151,7 +168,13 @@ A first slice of the canary, with retries and without the liveness check (`BusCa
   as below; after one, only `SAME` is trusted - `CHANGED` and then `SAME` means two
   takeovers agree on what the ROM reads now. A retake that is refused ends the run as a
   refused takeover. The RAM tests' second question comes after their writes and is not
-  retried. `Bus: canary retry 1 (DRAM Tests)` is logged with the bus given back.
+  retried. On the simulated bench (1.8.0, `canary-retry.scn`: the ROM's `D0` held LOW
+  after the start), with the bus given back between the two lines:
+
+  ```text
+  [WARN] Bus: ROM canary changed (VRAM Single), was 4191 now DA75
+  [INFO] Bus: canary retry 1 (VRAM Single)
+  ```
 - It reads `0x0000`-`0x00FF` twice and compares a CRC-16 of the bytes, not their sum: a sum
   is the same when two bytes change places or when a data line reads inverted in every byte.
 - Two readings that differ are `UNSTABLE`. A steady reading that is not what an earlier
@@ -164,7 +187,12 @@ A first slice of the canary, with retries and without the liveness check (`BusCa
   detection is then not complete. ROM detection keeps its verdicts and says the same in
   place of its general advice. The keyboard test reads and shows the keys, but what its Done
   page records is `INCONCLUSIVE` and kept out of the ledger: garbage read from the keyboard's
-  addresses would pass its rows and columns.
+  addresses would pass its rows and columns. EI Check ends `INCONCLUSIVE` and keeps nothing
+  for the ledger (`EI: RESULT INCONCLUSIVE, ROM canary`). EI Writes writes nothing at all
+  and ends `INCONCLUSIVE` (`EI Writes: RESULT INCONCLUSIVE, ROM canary: nothing written`):
+  for a screen that writes the floppy controller's latches, a takeover it cannot trust is
+  one it does not write through. Port Scan names the canary in its line, and hardware
+  detection's soak keeps none of its laps for the ledger.
 - It cannot tell a good ROM from one that is wrong the same way every time.
 
 ## Accounting
@@ -184,12 +212,15 @@ unmodified machine cannot be distinguished from a lucky one.
 
 **Built (1.8.0):** the first of them, for the session rather than for a run - Diagnosis's
 run of all tests (`RunAll.h`) is not counted apart. `BusCanary::Tally` counts every takeover through `BusScope` that got the bus
-and every one refused (`TEST*` read LOW already, or did not go LOW), each `TEST*` the bus
-check and the signal generator assert themselves (`countRawTakeover()`, called beside
-their `assertTestPin()`), the canary's `UNSTABLE` and `CHANGED` verdicts, and the takeovers
-given back and taken again because of them. The report writes them, `Report: takeovers=12
-refused=0 raw=1 canaryUnstable=0 canaryChanged=1 retries=1`: a result that needed a retry
-is not a silent `PASS`. They count from start-up: clearing the ledger, which forgets the machine, keeps them, as
+and every one refused (`TEST*` read LOW already, or did not go LOW, or `WAIT*` LOW with
+TESTMod Yes), each `TEST*` the bus check and the signal generator assert themselves
+(`countRawTakeover()`, called beside their `assertTestPin()`), the canary's `UNSTABLE` and
+`CHANGED` verdicts, and the takeovers given back and taken again because of them. A
+takeover not made because the target is an interface's outward connector
+(`busMustNotBeTaken()`) is a setting, not a roll of the dice, and is not counted. The
+report writes them - after the run above, `Report: takeovers=6 refused=0 raw=1
+canaryUnstable=0 canaryChanged=1 retries=1`: a result that needed a retry is not a silent
+`PASS`. They count from start-up: clearing the ledger, which forgets the machine, keeps them, as
 they are about the session. Each stops at its largest value rather than wrap. The declared
 TESTMod fix is the main menu's TESTMod row, kept in EEPROM with the other settings and
 written in the report, `Report: testMod=Yes`; with Yes a takeover while `WAIT*` reads LOW is
