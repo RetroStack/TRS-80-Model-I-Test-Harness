@@ -138,6 +138,10 @@ void CassetteTestSuiteConsole::_showConnectionInstructions() {
 
   printWrappedIn(*this, Ink::WARN,
                  TX("Takes the Model I's bus for some seconds. The motor relay clicks."));
+  // Experimental: said before the run as after it, by the result (one text,
+  // stored once).
+  printWrapped(*this, TX("Experimental: the limits come from the circuit and are not yet "
+                         "confirmed on machines."));
   printWrapped(*this, Text::powerCycleNotice());
   println();
 
@@ -658,7 +662,8 @@ CassetteChecks::Step CassetteTestSuiteConsole::_testRelayPattern(char* detail) {
 //
 // After each rate the flip-flop is read (and so cleared): a 1 or a 0 per
 // rate, slowest last, for the log. Not judged until the limits are known
-// from a machine that works (TODO).
+// from a machine that works (TODO.md, "Unfinished features": Cassette test
+// suite).
 CassetteChecks::Step CassetteTestSuiteConsole::_testInputPulseRates(char* detail) {
   static const uint16_t halfPeriodsUs[] PROGMEM = {100, 250, 500, 1000, 2000};
   char set[countOf(halfPeriodsUs) + 1];

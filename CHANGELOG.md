@@ -567,7 +567,9 @@ new, which makes it a minor version.
   step with no answer comes only where there is one. The LED, the menu's mark and the
   `Cassette: RESULT` line come before the summary, whose pages held them on a 128x64 panel.
   `verdicts-before-pages` runs the suite on the 128x64 images now, and
-  `cassette-suite-no-cable` presses SELECT and UP before RIGHT.
+  `cassette-suite-no-cable` presses SELECT and UP before RIGHT. Their introduction says
+  before the run what only the result said: "Experimental: the limits come from the circuit
+  and are not yet confirmed on machines." - as 1.7.0 said every experimental screen would.
 - ROM Detection keeps its sums on the 128x64 panels. It printed the four sums while it
   held the bus, in auto-clear, and "Identifying ROM type..." cleared them before the result:
   "If the checksums repeat" pointed at nothing. Now one line, "Reading ROMs... done", while

@@ -13,8 +13,8 @@
 
 // The bus check: looks for lines of the Model I's bus that are stuck, checks
 // that TEST* can be asserted and is released again, and that the RESET
-// button reaches SYS_RES*. It is the second screen of the boot chain and
-// "Bus Check" in the main menu.
+// button reaches SYS_RES*. In the boot chain after Target, before hardware
+// detection; "Bus Check" in the main menu.
 //
 // What it does to the Model I. It stops the library (open()) and works on the
 // pins itself, through Model1LowLevel and ControlLines (BusChecks.h). TEST*

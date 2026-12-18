@@ -10,8 +10,8 @@
 #include "../Timing.h"
 
 // Hardware detection: what can be found out about the machine through its
-// bus, and the settings the other screens take from it. The third screen of
-// the boot chain and "HW Detection" in the main menu.
+// bus, and the settings the other screens take from it. In the boot chain
+// after Bus Check, before the main menu; "HW Detection" in the main menu.
 //
 // It probes for the lower-case modification and for the size of the DRAM
 // (Detection.h) and stores what it finds; a probe without an answer leaves

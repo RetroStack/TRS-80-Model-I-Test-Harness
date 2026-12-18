@@ -10,19 +10,49 @@ what the serial tool this firmware replaced could do that it cannot yet.
 
 ## Works today
 
-- [x] Bus diagnostic at boot: data, address and control lines, reset button
-- [x] Hardware detection: DRAM size, lower-case modification
+As of 1.8.0. Nothing since 1.1.0 has run on a machine: see "To check on real hardware".
+
+- [x] Bus diagnostic at boot: data, address and control lines, reset button; from a menu,
+      RIGHT waits for RESET again where nobody pressed it in time (1.8.0)
+- [x] Hardware detection: DRAM size, lower-case modification, the ROM set and character
+      mode, the gap `3000-37DF` and its edges, and the quick probes the parts ledger takes;
+      which board revisions fit what it saw (Board Rev marks them, 1.8.0); SELECT soaks the
+      quick probes, lap after lap until MENU is held (1.8.0)
 - [x] DRAM and video RAM test suites (19 passes over 12 algorithms) with failing bit mapped to
-      the IC; the DRAM range follows the selected memory size
-- [x] ROM checksums and identification
-- [x] ROM, DRAM and video RAM content viewers
+      the IC; the DRAM range follows the selected memory size. One algorithm alone (DRAM
+      Single, VRAM Single), and SELECT at the start soaks the suite lap after lap (1.6.0)
+- [x] ROM checksums and identification, each ROM's range beside its checksum, and on SELECT
+      after the result whether the ROM ignores writes - shown, not judged (1.6.0)
+- [x] ROM, DRAM, video RAM and EI RAM content viewers; RIGHT sends the range to the serial
+      port, and `scripts/dump/dump2bin.py` turns such a block back into bytes and compares a
+      ROM dump with a reference (1.8.0)
 - [x] Keyboard matrix tester: keys pressed while it is open, keys held, and keys that are
-      already closed when it opens (held, or stuck); the keys never pressed go to the serial log
+      already closed when it opens (held, or stuck); the keys never pressed go to the serial
+      log. Its Done page records each row and column for the parts ledger (1.6.0), only
+      where the takeover agrees with the ROM (1.8.0); LEFT watches 60 s, hands off, for keys
+      that close by themselves (1.8.0)
 - [x] Video: 64x16 mirror of the Model I screen, 32/64 column toggle with read-back,
-      character generator select, test screens including the full character set
-- [x] Cassette: motor relay toggle, song player
-- [x] Signal generator (drive any bus signal) and oscilloscope (watch them)
-- [x] Buttons, status LED and display through the library; no separate LCD code
+      character generator select, test screens including the full character set, and your
+      answer on them for the parts ledger: Looks right or Looks wrong (two rows since 1.8.0;
+      a picture judged wrong names the parts to look at)
+- [x] Cassette: motor relay toggle, song player (eight songs); the cassette tests are under
+      "Unfinished features"
+- [x] Signal generator (drive any bus signal) and oscilloscope (watch them); the
+      oscilloscope's Log writes the levels and, since 1.8.0, the pins' directions
+- [x] Buttons, status LED and display through the library; no separate LCD code. Shield
+      Test shows each button and the LED's colours, and with a joystick tallies its eight
+      directions and its button and logs those not seen (1.8.0)
+- [x] About and its report: the firmware, the display, the settings and free RAM with the
+      least since the start; RIGHT - or `r` typed on the serial port, from a menu (1.8.0) -
+      writes the report to the log: every test's last result (`skipped` and `aborted` too,
+      1.8.0), the ledger, and what the session found out - held and bridged lines, the ROM
+      set, the boards that fit, the answer on Test Screens, the takeovers counted (1.8.0)
+- [x] Takeovers checked against the ROM (the canary) by the tests that judge what they read,
+      and taken again up to twice where it does not agree (1.8.0); every takeover, refusal
+      and retry counted for the report (1.8.0)
+- [x] Settings and findings kept across a reset (1.8.0): Board Rev, the DRAM size chosen
+      and TESTMod applied at every start; the results, the parts ledger and a swap being
+      judged offered back by Diagnosis (`SettingsStore.h`, `StoredResults.h`)
 - [x] What is on the cable (Target): a Model I, one with an Expansion Interface, an
       interface alone, nothing - proposed at the start, changed by the operator
 - [x] The parts ledger (Diagnosis): every test leaves what it found, and a table computed
@@ -30,10 +60,20 @@ what the serial tool this firmware replaced could do that it cannot yet.
       with an Expansion Interface or without, Rev D and E without one (one table: the same
       board to the model, 1.8.0), and an Expansion Interface alone. Where no
       test tells the suspects apart it offers a swap with a part that is tested good, and
-      says after the tests have run again whether the fault went with the chip
-- [x] Expansion Interface: its clock, its interrupt line and its RAM (EI Check, EI RAM),
-      with no write to `37E0`-`37FF`; the RS-232 card's ports read and shown (EI Check,
-      1.6.0; Port Scan, 1.8.0)
+      says after the tests have run again whether the fault went with the chip - and, since
+      1.8.0, which suspects that swap has cleared. On the colour panels the board map, each
+      part coloured by its state, and its link to RetroStack's site as a QR code (1.6.0).
+      Since 1.8.0 it also says the lines Bus Check found following each other (said, not
+      judged), the parts to look at for a picture judged wrong, and that memory above 16K
+      was judged by a main board's table alone
+- [x] Run all (1.8.0): SELECT on Diagnosis, with TESTMod Yes, runs the tests the ledger
+      names one after the other until the first FAIL, MENU, a test that needs the operator,
+      a held line or a test asked for twice; kept in EEPROM and offered again after a reset
+      (`RunAll.h`)
+- [x] Expansion Interface: its clock, its interrupt line and its RAM (EI Check, EI RAM,
+      EI Single), with no write to `37E0`-`37FF`; the RS-232 card's ports read
+      and shown (EI Check, 1.6.0; decoded, and Port Scan, 1.8.0); the write path in both
+      orders of `WR*` and `RAS*` (EI Check, 1.8.0)
 - [x] EI Writes (1.6.0): once the operator agrees, the floppy controller's registers, the
       drive select and its motor timer, and with a loopback plug the printer latch - only
       what `EiWriteList.h` lists (docs/constraints.md, section 14)
@@ -49,7 +89,10 @@ what the serial tool this firmware replaced could do that it cannot yet.
       fault. SYS_RES\* stuck LOW is the reset-button test's finding, which can tell it from
       a button that is held.
 - [x] Help. Main menu > Help: one page, a QR code that opens the user guide on a phone,
-      the link written out, and what the LED's colours say.
+      the link written out, and what the LED's colours say (1.6.0).
+- [x] Tools on a PC: `scripts/diagnosis/replay.cpp` computes a serial log's ledger again
+      with this tree's tables, and since 1.8.0 names the firmware the log came from;
+      `scripts/dump/dump2bin.py` (1.8.0), above
 
 ## Unfinished features
 
@@ -249,8 +292,8 @@ Designed in `docs/`, with little or no code yet.
 
 ## To check on real hardware
 
-What 1.2.0 and 1.2.1 added has run against models of the boards only. Before any of it is
-relied on:
+Everything since 1.1.0, to 1.8.0, has run against models of the boards only, not on a
+machine (README, its status). Before any of it is relied on:
 
 - [ ] Whether opening the serial port resets the Mega (DTR, the board's design), on the
       owner's Mega and on a clone with a CH340: the documents and the bug form say it

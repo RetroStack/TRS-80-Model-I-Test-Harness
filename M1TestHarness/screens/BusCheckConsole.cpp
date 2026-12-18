@@ -661,8 +661,8 @@ void BusCheckConsole::_runBusChecks(Results& results) {
                                                     results.control.lines.stuckLow);
   _endStep(used, 65);
 
-  // Lines that follow each other. Experimental (config.h): not yet proven on
-  // a machine that is known to be good.
+  // Lines that follow each other. Experimental: not yet proven on a machine
+  // that is known to be good, and a pair it finds says so.
   results.crosstalk.count = 0;
   results.crosstalk.more = false;
   if (results.data.any() || results.address.any() || results.control.lines.any()) {

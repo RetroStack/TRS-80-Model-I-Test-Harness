@@ -21,7 +21,7 @@ BoardRevisionMenu::BoardRevisionMenu() : MenuScreen() {
   setMenuFooter(*this);
   setTitleF(ScreenName::boardRev());
 
-  // Item n is the revision with the value n (globals.h). The menu copies the
+  // Item n is the revision with the value n (BoardRevision.h). The menu copies the
   // list.
   const __FlashStringHelper* menuItems[BOARD_REVISION_COUNT];
   for (uint8_t i = 0; i < BOARD_REVISION_COUNT; i++) {

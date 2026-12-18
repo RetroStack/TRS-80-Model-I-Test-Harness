@@ -9,8 +9,8 @@
 // cassette port, through the cassette cable. CassetteChecks.h says what the
 // paths are and what a reading has to be.
 //
-// Experimental (config.h): the limits are derived from the circuit and have
-// not been confirmed on machines, and the introduction says so.
+// Experimental: the limits are derived from the circuit and have not been
+// confirmed on machines. The introduction says so, and the result again.
 //
 // What it needs. The cassette cable between the Model I's cassette socket
 // and the shield, with nothing else on it, and the Model I's bus: the relay

@@ -140,11 +140,11 @@ this matters far more than it first appears.
 [architecture/current-app.md](architecture/current-app.md) and, for its user, in
 [user-guide.md](user-guide.md). In short: bus verification (`BusCheckConsole`), hardware
 detection, 12 memory-test algorithms in 19 passes with failing-bit-to-IC mapping
-(`RAMTestSuiteConsole`, reused by DRAM and VRAM, on the algorithms of `RamTests.h`), ROM
-checksums, identification and dump, a full 64x16 video mirror, video test screens, a
-keyboard matrix tester, memory viewers with serial dumps, a manual signal generator and an
-oscilloscope, a serial log with a report, a shield test, and a Help page whose QR code leads
-to the user guide.
+(`RAMTestSuiteConsole`, one screen for DRAM, VRAM and EI RAM, on the algorithms of
+`RamTests.h`), ROM checksums, identification and dump, a full 64x16 video mirror, video
+test screens, a keyboard matrix tester, memory viewers with serial dumps, a manual signal
+generator and an oscilloscope, a serial log with a report, a shield test, and a Help page
+whose QR code leads to the user guide.
 
 Since 1.2.0 also: a step that says what is on the cable (`Target.h`); a parts ledger that
 puts the results of all tests together and says which parts they clear and which they

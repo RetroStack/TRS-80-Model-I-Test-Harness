@@ -56,8 +56,10 @@ Folders under `M1TestHarness/screens/` follow the main menu. Titles are the menu
 | Shield Test | `shield/ShieldTestConsole` | - |
 | Help | `about/AboutConsole`, its `HELP` mode | - |
 
-`common/RAMTestSuiteConsole` is the base of the three RAM suites: it owns the start prompt,
-the run, the stop and the summary; the subclasses say which range and which ICs.
+`common/RAMTestSuiteConsole` is the one screen of the three RAM suites, told apart by its
+`TestArea` (`DRAM`, `VRAM`, `EI_RAM`): it owns the start prompt, the run, the stop and the
+summary. Each memory's introduction, range and ICs are its members too, defined in its
+folder's source - `dram/DRAMSuite.cpp`, `video/VRAMSuite.cpp`, `expansion/EiRamSuite.cpp`.
 `RamSingleTestMenu` opens the same suite screens with the passes of one algorithm. The
 soak (SELECT at the start) runs the whole suite lap after lap in the same screen.
 MENU leads from every screen to the menu it was opened from; from a test that Diagnosis
@@ -186,6 +188,8 @@ without an Arduino dependency, which the host tests compile as it is:
 | `MirrorView.h`, `MirrorFont.h` | Scrolling, bars and 32-character columns of the mirror; the Model I's character shapes, five bytes each, and its block graphics, computed | Screen mirror |
 | `SignalRules.h`, `BusWalk.h` | The generator's settings as a list; which choices need confirming; which addresses the counter skips and how a new address reaches the bus; the walks' values, and Walk all's steps | Signal generator, the oscilloscope's bar |
 | `ShieldButtons.h` | Buttons down and seen | Shield test |
+| `JoystickPresence.h` | Whether the shield's joystick is fitted, from one reading of its two axes with the pins' pull-ups on (1.7.0) | `findJoystick()` in `Buttons.h`, at power-on |
+| `HeldLineGate.h` | The second press asked for before a screen drives a line the last Bus Check found held: which row it waits on, its window, the stick that asked | The menus that open a long run, Diagnosis's RIGHT, a viewer's dump, HW Detection's soak (`HeldLineGate.cpp` shows it) |
 | `SerialCommands.h` | What a character typed on the serial port does: `r` the report, only from a menu with no bus held, `?` the list, anything else nothing | The sketch's `loop()` |
 | `StoredResults.h` | What the tests found as the EEPROM keeps it: one `Results` in Globals, the boards it was found on, the block it makes and reads; what RIGHT on Diagnosis's offer adds to the session's, and whether it adds anything at all | `Globals`; `SettingsStore.cpp`, for the store and Diagnosis's offer |
 | `SettingsStore.h` | The EEPROM's blocks, each with its magic, version and crc8, made and read as bytes: the settings (board revision, DRAM size chosen, TESTMod), the results' header with the tables' hash, the run's room at `0040`; why a block is absent or invalid; writing only the bytes that differ | `SettingsStore.cpp` (setup() and loop()) |
@@ -196,7 +200,7 @@ without an Arduino dependency, which the host tests compile as it is:
 | `LedgerRead.h`, `LedgerTables.h`, `LedgerLog.h` | The ledger read from the evidence, page by page; which table is for what is on the cable; the ledger as log lines | `Ledger.cpp`; `scripts/diagnosis/replay.cpp` replays a log on a PC with the same code |
 | `SwapCheck.h` | Swap and confirm: which part a suspect changes places with, which tests are owed again after the swap, and what they then say - went with the chip, stayed, gone, unclear - and which suspects a swap the fault went with has cleared | `Ledger.cpp`, Diagnosis |
 | `SeenWorking.h` | The ROM's prompt in video RAM; its keyboard scan heard on the bus | HW Detection, Bus Check |
-| `Target.h`, `TargetMemory.h`, `RevisionHints.h` | What is on the cable, from what is heard and read - and, where that is nothing, from where memory answers; whether memory above 16K is judged by a main board's table alone; what the bus check leaves out for it; which board revisions fit what was seen | Target, Bus Check, HW Detection, Diagnosis, Board Rev |
+| `Target.h`, `TargetMemory.h`, `RevisionHints.h`, `TargetPage.h` | What is on the cable, from what is heard and read - and, where that is nothing, from where memory answers; whether memory above 16K is judged by a main board's table alone; what the bus check leaves out for it; which board revisions fit what was seen; Target's page once it has asked, in a short form on the panels 128 pixels high or lower | Target, Bus Check, HW Detection, Diagnosis, Board Rev |
 | `EiChecks.h` | The Expansion Interface's clock, its interrupt line and its RAM: what a bus with nothing on it cannot pass | EI Check, EI RAM |
 | `EiWrites.h`, `EiWriteList.h` | EI Writes: the sequence, as a template over the bus, and the one list of what it may write | EI Writes; the bench's rule `latch-write` |
 | `WriteGuard.h` | Which memory writes may be made at all: none in the keyboard's window, in the interface's block only what `EiWriteList.h` lists; one with `WR*` before `RAS*` only in the interface's RAM | `Model1Io::write()`, so every check's writes but the RAM suites'; `Model1Io::writeWrFirst()` |
@@ -211,27 +215,34 @@ without an Arduino dependency, which the host tests compile as it is:
 | `RamIcNames.h`, `DramSizes.h` | The chip behind each data bit of each bank, per board family; the sizes the DRAM menu steps through | The RAM suites, EI Check; the DRAM menu |
 | `MenuPages.h`, `Notices.h`, `Paging.h`, `ConsoleFit.h`, `RefusedRow.h` | Pages of a menu on the small panels, which screens send their notices to which panels, the one spelling of a console's new page and auto-clear, what fits a line, the row that showed "No bus" | The menus, the consoles |
 | `PackedText.h`, `FlashList.h`, `LogWords.h` | Texts stored as byte pairs and phrases, `TX()`: read a character at a time, broken into lines, formatted as a log line or into a buffer; names one after the other in flash, without padding; which log lines pass their arguments as words | Every console, the log |
-| `TextWrap.h`, `Sentence.h`, `TextBuilder.h`, `Bits.h`, `CountOf.h`, `Timing.h`, `SongTiming.h`, `SongNotes.h`, `LogoLayout.h`, `Logo.h`, `IntRise.h`, `FlashData.h`, `DisplayBasics.h`, `test_types.h` | Word wrap, a sentence read from its parts, text in a buffer, bit counts, array sizes, timers, the songs' notes, logo scale and image, `INT*` read once it has risen, flash tables on the host, the hues and the size-1 font's cell, `TestOutcome` | Several |
+| `TextWrap.h`, `Sentence.h`, `TextBuilder.h`, `Bits.h`, `CountOf.h`, `Timing.h`, `SongTiming.h`, `SongNotes.h`, `LogoLayout.h`, `IntRise.h`, `FlashData.h`, `DisplayBasics.h`, `test_types.h` | Word wrap, a sentence read from its parts, text in a buffer, bit counts, array sizes, timers, the songs' notes, the logo's scale and place, `INT*` read once it has risen, flash tables on the host, the hues and the size-1 font's cell, `TestOutcome` | Several |
 
 The tests are in `test/test_*`, one folder per header, and run with `pio test -e native`.
 `test/support/` holds a model of the Model I's memory that the RAM and detection tests run
 against, and the board models (`boardsim/`) that the probes, the elimination and the
 interface checks are tested on; `scripts/emu_facts.py` checks the memory model's rules
-against an emulator.
+against an emulator. It also holds what several test programs share: the panels the
+firmware is built for, with the areas the library lays out on them (`Panels.h`), for every
+test of a layout; a ledger read back from a serial log (`LedgerReplay.h`, which
+`scripts/diagnosis/replay.cpp` uses too); and the kits of the RAM, keyboard and dictionary
+tests ([../../test/README.md](../../test/README.md)).
 
-Five things are computed, not written. `scripts/check.sh` checks the first four: their files
-against `scripts/generated.sha256` everywhere, CI included; the dictionaries' sources against
-the hash they carry; the packed texts against what their generator writes from the sources
-now; and, only with a checkout of the reference (`TRS80_M1_INFO`) or of the KiCad projects
-(`TRS80_KICAD`), the board models and the board map against what their generators write
-now. The fifth is run by CI:
+Six things are computed, not written. `scripts/check.sh` checks the first five: their files
+against `scripts/generated.sha256` everywhere, CI included (rule 19; the packed texts are
+not in it); the dictionaries' sources against the hash they carry (rule 11); the packed
+texts against what their generator writes from the sources now (rule 23); and, only with a
+checkout of the reference (`TRS80_M1_INFO`) or of the KiCad projects (`TRS80_KICAD`), the
+board models and the board map against what their generators write now (rules 10 and 22).
+The sixth is run by CI. How to run each generator, and what it needs, is CONTRIBUTING.md's
+"Generated files"; the table here says what each is for:
 
 | What | From | By | Used by |
 | --- | --- | --- | --- |
-| `test/support/boardsim/boards/Board*.h`: a model of each board, part by part and net by net | The KiCad netlists of the reference (`TRS80_M1_INFO`) | `scripts/boardsim/gen_board.py` | The host tests of the probes, of the elimination and of the interface checks; the dictionaries; the simulated bench |
-| `M1TestHarness/dictionaries/Dictionary*.h` and [../reference/parts-coverage.md](../reference/parts-coverage.md): which probe fails for which fault of which part | The board models, with every fault put onto them and the firmware's own probe code run against each | `scripts/diagnosis/gen_dictionary.py` | `Ledger.cpp` |
-| `M1TestHarness/PackedTexts.{h,cpp}`: every `TX()` text, packed | The `TX("...")` texts of `M1TestHarness`, and the pairs and phrases in `scripts/texts/pairs.txt` and `phrases.txt` | `scripts/texts/gen_texts.py` | The consoles and the log, through `PackedText.h` |
+| `test/support/boardsim/boards/Board*.h`: a model of each board, part by part and net by net - the Rev A, D, E and G, the TEC 20 (1.8.0), the Expansion Interface, the ALPS keyboard and the Tandy-to-TEC keyboard adapter | The KiCad netlists of the reference (`TRS80_M1_INFO`) | `scripts/boardsim/gen_board.py` | The host tests of the probes, of the elimination and of the interface checks; the dictionaries; the simulated bench |
+| `M1TestHarness/dictionaries/Dictionary*.h` and [../reference/parts-coverage.md](../reference/parts-coverage.md): which probe fails for which fault of which part - four tables: the Rev G, the Rev G with an interface, the interface alone and the Rev D or E (1.8.0) | The board models, with every fault put onto them and the firmware's own probe code run against each | `scripts/diagnosis/gen_dictionary.py` | `Ledger.cpp` |
+| `M1TestHarness/PackedTexts.{h,cpp}`: every `TX()` text, packed; and `test/test_packed_text/texts.h`, every text as written, for the test that unpacks them | The `TX("...")` texts of `M1TestHarness`, and the pairs and phrases in `scripts/texts/pairs.txt` and `phrases.txt` | `scripts/texts/gen_texts.py` | The consoles and the log, through `PackedText.h`; `test_packed_text` |
 | `M1TestHarness/BoardMaps.h`: where each part of the ledger sits on its board | RetroStack's KiCad projects of the Rev G, the ALPS keyboard and the interface's Rev D (`TRS80_KICAD`) | `scripts/boardmap/gen_board_map.py` | The board map |
+| `test/test_qr_code/vectors.h`: QR symbols made by two other encoders | The links Help and the board map encode | `scripts/qr/make_vectors.py`, with qrcodegen 1.8.0 and qrcode 8.2 | `test_qr_code`, which holds `QrCode.h` to them |
 | What the firmware image does on those models, pin by pin | `sim/`: the image in an AVR simulator, the board models on its pins | `sim/run.sh` ([../simulated-bench.md](../simulated-bench.md)) | CI, and whoever changes something that touches the bus |
 
 A dictionary is computed for exactly the boards that are on the cable together: the Rev G
@@ -242,8 +253,11 @@ memory is, so a table computed for one board judges findings from two wrongly: a
 with an interface has no table (`LedgerTables.h`'s `tableFor()`), and only the tables of the
 Rev G and the interface have a board map (`hasMap()`).
 
-Shared code that does depend on the Arduino core: `BusScope.h`, `BusRefusal.{h,cpp}` (what the
-operator is shown of a refused bus), `BusIo.{h,cpp}` (the Model I as the
+Shared code that does depend on the Arduino core: `BusScope.{h,cpp}` (the takeover, the
+canary's state and the refusals' log lines), `BusChecks.h` (the bus check's work on the pins,
+for `BusCheckConsole` alone), `BusRefusal.{h,cpp}` (what the
+operator is shown of a refused bus), `HeldLineGate.cpp` (what a menu or a console shows of
+the held-line question), `BusIo.{h,cpp}` (the Model I as the
 host-tested checks see it: `Model1Io` with the bus held, whose writes `WriteGuard.h` holds to
 the blocks they may reach, `BusListener` without), `ControlLines.{h,cpp}`,
 `StatusLed.h`, `ConsoleStyle.h`, `ConsoleAccess.h` (what several consoles do alike, as free
@@ -252,9 +266,14 @@ functions), `Texts.{h,cpp}`, `Log.{h,cpp}` (the harness's log calls, through `Gl
 `SettingsStore.cpp` (the EEPROM under `SettingsStore.h`, `StoredResults.h` and `RunAll.h`:
 the settings read at the start, the results and a run checked there and offered by
 Diagnosis, all written when they have changed),
-`FreeRam.{h,cpp}` (free RAM now, and the least since the start), `Buttons.h`, `ScreenFactory.h`,
-`MemoryDump.{h,cpp}`, `AutoForward.h`, `Ledger.{h,cpp}` (the ledger read from `Globals` for
-the screen and for the log), `EdgePin39.h` (the one place that names connector pin 39).
+`FreeRam.{h,cpp}` (free RAM now, and the least since the start), `Buttons.h`,
+`ScreenFactory.{h,cpp}`, `MemoryDump.{h,cpp}`, `AutoForward.{h,cpp}`, `Ledger.{h,cpp}` (the
+ledger read from `Globals` for the screen and for the log), `EdgePin39.h` (the one place that
+names connector pin 39), `Logo.{h,cpp}` (the boot logo, its runs in flash), and
+`screens/common/QrDraw.{h,cpp}` (a QR symbol on the panel, for Help and the board map: free
+functions, which cost no table of virtual functions). A screen's own folder may hold a module
+only its screens use: `cassette/CassetteSongData` (the songs),
+`advanced/AdvancedSignalController` (the pins of the Signal Generator and the oscilloscope).
 
 ## Two build paths
 

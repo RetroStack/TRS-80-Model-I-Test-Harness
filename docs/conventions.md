@@ -161,9 +161,9 @@ Model I (the bus, the refresh, what it overwrites) and how it is left.
 
 | Where | What |
 | --- | --- |
-| `M1TestHarness/screens/` | The boot chain - `WelcomeConsole`, `BusCheckConsole`, `HardwareDetectionConsole` - and `MainMenu`. Two of the boot screens are main-menu entries as well. |
-| `screens/<entry>/` | One folder for each other entry of the main menu: `about` (About and Help), `advanced`, `board`, `cassette`, `diagnosis`, `dram`, `expansion` (Exp Interface), `keyboard`, `rom`, `shield`, `target`, `video`. It holds the entry's menu, the screens reached from it, and a module that only they use (the signal controller, the song data). |
-| `screens/common/` | A class that the screens of several folders use or derive from: `RAMTestSuiteConsole`, `RamSingleTestMenu`, `MemoryViewerConsole`. |
+| `M1TestHarness/screens/` | The boot chain - `WelcomeConsole`, then `TargetConsole` (kept in `target/`), `BusCheckConsole`, `HardwareDetectionConsole` - and `MainMenu`. Three of the boot screens are main-menu entries as well. |
+| `screens/<entry>/` | One folder for each other entry of the main menu: `about` (About, and Help, which is About's `HELP` mode), `advanced`, `board`, `cassette`, `diagnosis`, `dram`, `expansion` (Exp Interface), `keyboard`, `rom`, `shield`, `target`, `video`. It holds the entry's menu, the screens reached from it, a module that only they use (the signal controller, the song data), and the part of a common class that is the entry's own (`dram/DRAMSuite.cpp`, `video/VRAMSuite.cpp` and `expansion/EiRamSuite.cpp` for `RAMTestSuiteConsole`). |
+| `screens/common/` | A class that the screens of several folders use or derive from: `RAMTestSuiteConsole`, `RamSingleTestMenu`, `MemoryViewerConsole`; and `QrDraw`, free functions that draw a QR symbol for Help and the board map. |
 | `M1TestHarness/` | Everything that is not a screen. Most of it is headers without an Arduino dependency, which the host tests compile. |
 
 Every `.cpp` under `screens/` is listed in `arduino_ide_includes.h`, and a `.cpp` next to the
